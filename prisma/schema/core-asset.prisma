@@ -1,0 +1,71 @@
+model Asset {
+  id             String         @id @default(uuid()) @db.Uuid
+  assetNo        String         @unique @map("asset_no")
+  serial         String?
+  name           String
+  classId        String?        @map("class_id") @db.Uuid
+  attrs          Json           @default("{}")
+  opStatus       OpStatus       @default(IN_STOCK) @map("op_status")
+  incidentStatus IncidentStatus @default(NONE) @map("incident_status")
+  auditFlag      Boolean        @default(false) @map("audit_flag")
+  warrantyUntil  DateTime?      @map("warranty_until") @db.Date
+  eolUntil       DateTime?      @map("eol_until") @db.Date
+  holderId       String?        @map("holder_id") @db.Uuid
+  ciaC           Int            @default(1) @map("cia_c")
+  ciaI           Int            @default(1) @map("cia_i")
+  ciaA           Int            @default(1) @map("cia_a")
+  ciaSource      CiaSource      @default(INHERITED) @map("cia_source")
+  inheritedFrom  String?        @map("inherited_from") @db.Uuid
+  model          String?
+  osProduct      String?        @map("os_product")
+  osRelease      String?        @map("os_release")
+  osEdition      String?        @map("os_edition")
+  version        Int            @default(0)
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  holder      Person?      @relation(fields: [holderId], references: [id])
+  events      AssetEvent[]
+  attachments Attachment[]
+
+  @@index([opStatus])
+  @@index([holderId])
+  @@index([osProduct, osRelease, osEdition])
+  @@map("asset")
+}
+
+model AssetEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  assetId    String   @map("asset_id") @db.Uuid
+  type       String
+  before     Json?
+  after      Json?
+  actorId    String?  @map("actor_id")
+  occurredAt DateTime @default(now()) @map("occurred_at")
+  source     String   @default("ui")
+
+  asset Asset @relation(fields: [assetId], references: [id])
+
+  @@index([assetId, occurredAt])
+  @@map("asset_event")
+}
+
+enum OpStatus {
+  IN_USE
+  WIPE_PENDING
+  IN_STOCK
+  REPAIR
+  DISPOSED
+}
+
+enum IncidentStatus {
+  NONE
+  SUSPECT_LOST
+  INVESTIGATING
+  LOST
+}
+
+enum CiaSource {
+  INHERITED
+  MANUAL
+}

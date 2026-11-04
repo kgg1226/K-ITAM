@@ -12,6 +12,7 @@
 | React | 19.3.1 | MIT | 매우 높음 |
 | PostgreSQL | 18.6 (2030-11 까지) | PostgreSQL | 높음 |
 | Prisma | **7.10.1 고정** | Apache-2.0 | 중간 |
+| @prisma/adapter-pg | 7.10.1 | Apache-2.0 | 낮음 |
 | Better Auth | 1.7.16 | MIT | 중간 |
 | Zod | 4.6.7 | MIT | 낮음 |
 | Vitest | 5.1.0 | MIT | 낮음 |
@@ -34,11 +35,25 @@
 
 **탈락**: Auth.js v5(npm 정식 태그가 아직 `4.24.15`, v5 는 `beta.32`, 코어는 `0.41.3`), Clerk·Auth0(외부 의존 + 수탁자 증가), 직접 구현(세션 실수가 바로 침해).
 
+**CLI 패키지 이름**: 스키마 생성기는 `@better-auth/cli` 에서 `auth` 로 옮겨갔음. `@better-auth/cli` 는 `latest` 가 1.4.21 에서 멈춰 1.7.x 와 짝이 맞지 않으므로 `npx auth@1.7.17 generate` 를 씀.
+
 ### Prisma 7
 
 Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하나로 갈렸다.** `drizzle-kit` 이 아직 `0.31.11` 이다. 자산 원장은 분류 속성이 늘며 스키마가 자주 바뀐다.
 
 **재검토 조건**: `drizzle-kit` 1.0 정식 출시.
+
+**7 에서 6 과 달라진 것** (7.10.1 에서 직접 확인함)
+
+| 항목 | 내용 | 영향 |
+|---|---|---|
+| `datasource.url` | 스키마에서 지원 중단 (P1012) | 연결 문자열을 `prisma.config.ts` 로 옮김 |
+| 스키마 폴더 | 자동 인식 안 함 | `prisma.config.ts` 의 `schema` 로 지정 |
+| `.env` | CLI 가 자동 로드하지 않음 | `prisma.config.ts` 에서 `process.loadEnvFile` 로 읽음 |
+| `PrismaClient` | `adapter` 또는 `accelerateUrl` 필수 | `@prisma/adapter-pg` 를 의존성에 추가 |
+| `migrate diff` | `--to-schema-datamodel` 제거 | `--to-schema` 를 씀 |
+
+드라이버 어댑터가 필수가 된 것은 의존성이 하나 늘어난 것이므로 수탁자 기준에서 짚어둘 것 — 다만 Prisma 가 직접 내는 패키지이고 내부는 `pg` 드라이버라 외부 업체가 느는 것은 아님.
 
 ### PostgreSQL 18
 

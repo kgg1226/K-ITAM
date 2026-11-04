@@ -14,9 +14,10 @@
     "db:seed": "node --env-file=.env --import tsx prisma/seed.ts",
     "db:studio": "prisma studio",
     "ip-allowlist:disable": "node --env-file=.env --import tsx scripts/ip-allowlist-disable.ts",
-    "auth:generate": "npx @better-auth/cli@1.7.16 generate --config lib/auth.ts"
+    "auth:generate": "npx auth@1.7.17 generate --config lib/auth.ts --output prisma/schema/auth.prisma -y"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "better-auth": "1.7.16",
     "next": "16.4.5",
