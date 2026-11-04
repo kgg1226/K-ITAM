@@ -1,0 +1,108 @@
+# 06 기술 선택
+
+버전과 라이선스는 2026-11-04 에 npm 레지스트리와 endoflife.date 에서 직접 확인한 값이다.
+
+## 스택
+
+| 기술 | 버전 | 라이선스 | 교체 비용 |
+|---|---|---|---|
+| Node.js | 26 LTS (2029-04 까지) | MIT 계열 | 낮음 |
+| TypeScript | 5.x | Apache-2.0 | 매우 높음 |
+| Next.js | 16.4.5 | MIT | 매우 높음 |
+| React | 19.3.1 | MIT | 매우 높음 |
+| PostgreSQL | 18.6 (2030-11 까지) | PostgreSQL | 높음 |
+| Prisma | **7.10.1 고정** | Apache-2.0 | 중간 |
+| Better Auth | 1.7.16 | MIT | 중간 |
+| Zod | 4.6.7 | MIT | 낮음 |
+| Vitest | 5.1.0 | MIT | 낮음 |
+| Playwright | 최신 | Apache-2.0 | 낮음 |
+| i18n | **라이브러리 없음** | — | 낮음 |
+
+> `npm i prisma` 는 현재 `8.0.0-rc.30` 을 당겨온다. 반드시 `prisma@7.10.1` 로 고정한다.
+
+## 왜 이것인가
+
+### Next.js 16
+
+15 는 2027-01-31 지원 종료라 착수 시점에 3개월 남았다. 미들웨어가 IP 검사에 맞고 참고 자료가 가장 많다는 점이 실질 근거다. 1인 개발에서 모르는 것을 찾아보는 시간이 전체 공수에서 큰 비중을 차지한다.
+
+**탈락**: React Router 7(전환기), SvelteKit(자료 부족), Express 직접(공수 과다).
+
+### Better Auth
+
+세 가지가 한 패키지에 들어 있어 조립할 것이 적다 — SSO 플러그인이 OIDC 와 SAML 2.0 을 모두 지원하고, 속도 제한이 내장이고, Prisma 공식 어댑터가 있다.
+
+**탈락**: Auth.js v5(npm 정식 태그가 아직 `4.24.15`, v5 는 `beta.32`, 코어는 `0.41.3`), Clerk·Auth0(외부 의존 + 수탁자 증가), 직접 구현(세션 실수가 바로 침해).
+
+### Prisma 7
+
+Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하나로 갈렸다.** `drizzle-kit` 이 아직 `0.31.11` 이다. 자산 원장은 분류 속성이 늘며 스키마가 자주 바뀐다.
+
+**재검토 조건**: `drizzle-kit` 1.0 정식 출시.
+
+### PostgreSQL 18
+
+`asset_event` 의 jsonb 질의가 핵심 기능이라 SQLite 가 탈락했다. SQLite 도 합리적 선택이었다 — 백업이 파일 복사 하나로 끝나 회복성에 유리하다.
+
+### Docker Compose + 단일 EC2
+
+**기준이 성능이 아니라 수탁자 수다.** Vercel + Neon 을 쓰면 업체가 둘로 늘고 ISMS-P 에서 계약·점검·증적이 그만큼 는다. 1인 운영에서 그게 실제 비용이다.
+
+**탈락**: Kubernetes(과함), Vercel+Neon(수탁자 증가), RDS(비용 — 담당자 추가 시 재검토).
+
+## 쓰지 않는 것
+
+| 범주 | 이유 |
+|---|---|
+| 인증 SaaS | 로그인이 외부 가용성에 묶임 |
+| 서버리스 | DB 연결 수와 콜드 스타트 |
+| 마이크로서비스 | 혼자 운영하는데 통신 장애를 더함. 모듈 분리로 같은 목적 달성 |
+| GraphQL | 클라이언트가 하나뿐 |
+| 전역 상태 관리 | 서버 컴포넌트와 URL 질의로 충분 |
+| UI 컴포넌트 라이브러리 | 덮어쓰는 비용이 직접 만드는 비용보다 큼 |
+| Tailwind | 화면 수가 적고 토큰이 이미 정해짐. 화면이 두 배로 늘면 재검토 |
+| 작업 큐 전용 도구 | 스케줄이 대부분 일·월 단위이고 IP 유예만 요청 경로에서 처리됨. `node-cron` 으로 충분하며 Redis 를 하나 더 띄울 부하가 아님 |
+| 모니터링 SaaS | 비용과 데이터 반출 |
+
+**라이브러리를 추가하려면 먼저 묻는다.** 위 목록에 없는 것도 마찬가지다.
+
+## 재검토 시점
+
+| 항목 | 조건 |
+|---|---|
+| Next.js | 연 1회. 메이저 출시 후 3개월 |
+| Prisma | `drizzle-kit` 1.0 정식 출시 |
+| Better Auth | 6개월마다 · 보안 공지 발생 시 |
+| PostgreSQL | 지원 종료 1년 전 (18 기준 2029-11) |
+| Node.js | LTS 종료 1년 전 (26 기준 2028-04) |
+| 관리형 DB | 담당자 추가 또는 서버 증설 |
+| Tailwind | 화면 수가 두 배 |
+
+## 다국어 처리
+
+라이브러리를 쓰지 않는다. MVP 는 한국어 한 가지이고, 필요한 것이 "키로 문자열 꺼내기"뿐이다.
+
+```ts
+// core/i18n.ts
+import ko from '@/locales/ko.json'
+
+const DICTS: Record<string, Record<string, string>> = { ko }
+export const LOCALES = ['ko'] as const
+export const DEFAULT_LOCALE = 'ko'
+
+export function t(locale: string, key: string): string {
+  return DICTS[locale]?.[key] ?? DICTS[DEFAULT_LOCALE][key] ?? key
+}
+```
+
+| 항목 | 값 |
+|---|---|
+| 지원 locale | `ko` 만. `en` 은 페이즈 3 |
+| 기본 | `ko` |
+| 모르는 locale 로 접근 | `/ko` 로 리다이렉트 |
+| 메시지 키 | `<모듈>.<화면>.<요소>` — 예: `lifecycle.assetList.emptyTitle` |
+| 모듈 번역 | `modules/<이름>/locales/ko.json` 을 빌드 시 `locales/ko.json` 으로 병합 |
+
+사용자 정의 데이터(분류명·속성 라벨·직무명)의 다국어는 MVP 에 넣지 않는다. 라벨 조회를 한 함수로 모아 나중에 그 함수만 고치면 되게 한다.
+
+`next-intl` 을 쓰지 않은 이유는 단일 언어에 의존성을 더할 이유가 없기 때문이다. 언어가 둘 이상 되고 복수형·날짜 형식이 필요해지면 그때 바꾼다 — 교체 비용은 `t()` 호출부뿐이다.

@@ -1,0 +1,135 @@
+# 03 서비스
+
+## service 함수의 모양
+
+```ts
+export async function 동사명사(ctx: Ctx, input: Input): Promise<Dto> {
+  // 1 객체 인가
+  // 2 트랜잭션 안에서 상태 변경 + 이력 기록
+  // 3 dto 로 변환해 반환
+}
+```
+
+`ctx` 는 항상 첫 인자다. 누가 호출했는지 모르면 인가를 확인할 수 없다.
+
+`uow` 는 두 번째 인자로 받거나 모듈 상단에서 import 한다. 테스트에서 가짜로 바꿔 끼울 수 있게 인자로 받는 쪽을 권한다.
+
+| 무엇 | 어디 |
+|---|---|
+| `UnitOfWork` 인터페이스 | `core/domain/asset/repo.ts` |
+| Prisma 구현 (`unitOfWork`) | `core/infra/prisma/asset-repo.ts` |
+| `Ctx` 타입 | `core/domain/auth/ctx.ts` |
+| `requireCtx()` | `core/auth/require-ctx.ts` — 세션에서 Ctx 를 만든다 |
+
+저장소 메서드 이름은 `findById` · `findByAssetNo` · `save` 다. `find` 라고 쓰지 않는다.
+
+```ts
+export type Ctx = {
+  userId: string
+  role: 'USER' | 'ADMIN' | 'SUPERADMIN'
+  personId: string | null
+}
+```
+
+## 트랜잭션 경계
+
+상태를 바꾸는 함수는 반드시 `uow.run` 안에서 끝낸다.
+
+```ts
+// 올바름
+return uow.run(async ({ asset, event }) => {
+  const before = await asset.findById(id)
+  const after = assign(before, holderId, cia)
+  await asset.save(after)
+  await event.append({ assetId: id, type: 'ASSIGN', before, after, actorId: ctx.userId, source: 'ui' })
+  return after
+})
+```
+
+```ts
+// 금지 — 이력이 트랜잭션 밖에 있다
+await uow.run(({ asset }) => asset.save(after))
+await logEvent(...)   // 여기서 실패하면 이력 없는 변경이 남는다
+```
+
+읽기만 하는 조회는 트랜잭션에 넣지 않는다. 잠금이 길어진다.
+
+## 커밋 후에 할 일
+
+알림 발송·파일 쓰기·외부 호출은 트랜잭션 **밖**에서 한다.
+
+```ts
+const result = await uow.run(...)
+await queueNotification({ kind: 'ASSIGNED', targetId: result.id })  // 커밋 후
+return result
+```
+
+메일 서버가 느리면 트랜잭션이 그만큼 열려 있게 되고, 알림 실패가 상태 변경을 되돌리는 것도 맞지 않다.
+
+## 객체 단위 인가
+
+역할 권한과 dto 는 "이 건을 볼 자격"을 확인하지 않는다. 네 지점에서 따로 본다.
+
+| 지점 | 확인 |
+|---|---|
+| 조회 | `canRead(ctx, asset)` |
+| 수정 | `canWrite(ctx, asset)` |
+| 첨부 다운로드 | `canRead(ctx, attachment.asset)` |
+| 내보내기 | 범위를 먼저 좁힌 뒤 조회 |
+
+```ts
+// 금지 — id 만 받아서 그대로 조회
+const asset = await repo.findById(input.id)
+return toDto(asset)
+```
+
+```ts
+// 올바름
+const asset = await repo.findById(input.id)
+if (!asset) throw new NotFound()
+if (!canRead(ctx, asset)) throw new Forbidden()
+return toDto(asset)
+```
+
+없는 것과 권한 없는 것을 구분해 응답하지 않는다. 둘 다 404 로 내보낸다. 존재 여부가 드러난다.
+
+## api 가 하는 일
+
+입력을 검증하고 service 를 부르는 것까지다.
+
+```ts
+// modules/<이름>/api/assign.ts
+export async function POST(req: Request) {
+  const ctx = await requireCtx()
+  const input = AssignInput.parse(await req.json())   // zod
+  const result = await assignAsset(ctx, input)
+  return Response.json(result)
+}
+```
+
+api 에서 권한을 판단하지 않는다. 경로가 늘 때마다 빠뜨릴 자리가 생긴다.
+
+## 에러
+
+| 상황 | 던질 것 | 응답 |
+|---|---|---|
+| 없음 | `NotFound` | 404 |
+| 권한 없음 | `Forbidden` | 404 |
+| 입력 오류 | zod 오류 | 400 |
+| 상태 전이 불가 | `Error` | 409 |
+
+에러 메시지에 이름·이메일·토큰을 넣지 않는다. id 만 넣는다.
+
+## 로그
+
+```ts
+// 금지
+logger.info({ user: session.user }, '로그인')     // 이름·이메일이 통째로 들어간다
+logger.info({ token: session.token }, '세션')     // 토큰 원문
+
+// 올바름
+logger.info({ userId, ip }, '로그인')
+logger.info({ sessionHash: sha256(token) }, '세션')
+```
+
+이 규칙은 **애플리케이션 로그**에 대한 것이다. DB 의 `login_log.attemptedId` 는 다르다. 없는 계정으로 시도한 식별자를 남겨야 공격 패턴을 볼 수 있으므로 원문을 저장하고, 보관 1년이 지나면 정리 작업이 지운다. 목적과 보관 기간이 정해진 기록은 로그가 아니라 데이터다.

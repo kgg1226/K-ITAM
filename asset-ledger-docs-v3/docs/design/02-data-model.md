@@ -1,0 +1,331 @@
+# 02 데이터 모델
+
+테이블 **33개**. Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 33개 안에 포함한다.
+
+> **이름 충돌 주의.** Better Auth 가 `account` 테이블을 만든다. 소프트웨어 계정 테이블은 `software_account` 로 둔다. 모듈 이름은 `account` 로 쓰되 테이블만 다르게 한다.
+
+## 설계 원칙 네 가지
+
+| 원칙 | 내용 |
+|---|---|
+| 불변 내부 ID | 모든 참조는 `id`(uuid)로 한다. 자산번호·시리얼은 바뀔 수 있어 키로 쓰지 않는다 |
+| 상태 축 분리 | 운영·사고·점검을 각각 다른 칸에 둔다. "사용 중이면서 실사 미확인"이 동시에 성립한다 |
+| 계약 분리 | 계약은 자산 바깥에 있다. 계약 하나가 자산 여러 대를 덮는다 |
+| 비용 이중 기록 | 실제 지출(`payment`)과 관리용 월 환산(`cost_accrual`)은 다른 숫자다 |
+
+---
+
+## 기반 (11) — 처음부터 만든다
+
+### asset — 자산
+
+| 칸 | 타입 | 비고 |
+|---|---|---|
+| id | uuid | PK. 모든 참조는 이것으로 |
+| assetNo | string | 유일. 설정에서 양식 변경 가능 |
+| serial | string? | **부분 유니크** — 값이 있는 행에서만 유일 |
+| name | string | |
+| classId | uuid? | classification |
+| attrs | jsonb | 분류별 속성. GIN 인덱스 |
+| opStatus | enum | IN_USE / WIPE_PENDING / IN_STOCK / REPAIR / DISPOSED |
+| incidentStatus | enum | NONE / SUSPECT_LOST / INVESTIGATING / LOST |
+| auditFlag | boolean | 실사 미확인 |
+| warrantyUntil | date? | 상태가 아님. 지나도 사용 중 |
+| eolUntil | date? | 내용연수. 상태가 아님 |
+| holderId | uuid? | person |
+| ciaC / ciaI / ciaA | int | 1~3 |
+| ciaSource | enum | INHERITED / MANUAL. 직무 등급 변경 시 갱신 대상 판별 |
+| inheritedFrom | uuid? | 등급을 물려준 `job_role`. 재고가 되면 비움 |
+| version | int | 낙관적 잠금. 저장할 때마다 1 올라감 |
+| model | string? | 제조사 모델명. `hw_support` 조인 키 |
+| osProduct | string? | macos / windows / ubuntu. `os_eol` 조인 키 |
+| osRelease | string? | 26 / 11-25h2 |
+| osEdition | string? | home / pro / enterprise |
+
+OS 세 칸과 `model` 을 `attrs` 에 넣지 않고 고정 칸으로 둔 이유는 **`os_eol` · `hw_support` 와 조인해야 하기 때문**이다. `attrs` 의 키는 분류마다 사용자가 자유롭게 정하므로 고정 조인 키가 될 수 없다. MDM 수집기가 붙기 전에는 자산 등록 시 수동으로 적는다.
+
+`EXPIRED` 상태는 없다. 보증·내용연수는 날짜일 뿐이다.
+
+### asset_event — 자산 이력
+
+| 칸 | 타입 | 비고 |
+|---|---|---|
+| id | uuid | PK |
+| assetId | uuid | asset.id |
+| type | string | ASSIGN / RETURN / WIPE_DONE / DISPOSE / LOST_REPORT 등 |
+| before / after | jsonb | 변경 전후 전체 |
+| actorId | string? | 수행자 |
+| occurredAt | datetime | |
+| source | string | ui / csv / api / system |
+
+append-only. 수정·삭제하지 않는다. 보관 3년.
+
+### person — 임직원
+
+| 칸 | 타입 | 비고 |
+|---|---|---|
+| id | uuid | PK |
+| email | string | 유일 |
+| name | string | |
+| orgId | uuid? | org |
+| jobRoleId | uuid? | job_role. 페이즈 0 에서 관계 추가 |
+| status | enum | ACTIVE / LEAVE / LEFT |
+| retainUntil | date? | 파기 예정일 |
+
+### org — 조직
+
+id, parentId(자기참조), name, sortOrder. 상·하위 구조이며 조직 수와 이름 모두 편집 가능.
+
+### user — 시스템 계정 (Better Auth 생성)
+
+Better Auth 가 만들고 `additionalFields` 로 아래를 더한다.
+
+| 추가 칸 | 비고 |
+|---|---|
+| role | USER / ADMIN / SUPERADMIN |
+| mustChangePassword | 최초 로그인 시 강제 변경 |
+| personId | person 연결. 없을 수 있음 |
+
+`person` 과 `user` 는 다르다. 모든 임직원이 사용자는 아니고, 퇴사자의 접속 기록은 남아야 한다.
+
+### login_log — 접속 기록
+
+id, userId?, attemptedId?, ip, userAgent?, **sessionHash?**, result(SUCCESS/FAIL/BLOCKED), failReason?, at
+
+토큰 원문을 남기지 않는다. 해상도·언어·지문도 수집하지 않는다. 보관 1년.
+
+### permission_change — 권한 변경 이력
+
+id, userId, changedBy, beforeRole?, afterRole, reason?, at — 보관 5년.
+
+### attachment — 첨부 파일
+
+id, assetId?, contractId?, **s3Key**, filename, size, uploadedBy, at
+
+파일 본체는 S3. 다운로드는 인가 확인 후 짧은 만료의 서명 URL 로만.
+
+### notification_log — 알림 발송 이력
+
+id, kind, targetId?, channel, sentAt?, result, retryCount, createdAt
+
+"만료 30일 전에 통지했음"을 증명하는 기록. 외부 발송 실패도 남긴다.
+
+### app_setting — 전역 설정
+
+| 칸 | 비고 |
+|---|---|
+| id | 고정 1. upsert 로만 다룬다 |
+| companyName | 상단에 표시 |
+| logoS3Key? | 아이콘 |
+| assetNoFormat | 예: `{분류}-{YYYY}-{seq:4}` |
+| assetNoSeq | 일련번호 카운터 |
+| notifyChannels | jsonb. 알림 종류별·채널별 수신 여부 |
+| updatedAt | |
+
+`ip_setting` 과 별개다. 저것은 접근 통제 전용이고 이것은 일반 설정이다.
+
+### person_disposal — 파기 이력
+
+id, personId, retainedUntil, disposedAt, disposedBy, method
+
+퇴사자를 `status` 만 바꾸고 영구 보관하면 보유기간 초과다.
+
+---
+
+## 페이즈 0 (3)
+
+### classification — 분류
+
+| 칸 | 비고 |
+|---|---|
+| id | PK |
+| parentId? | 상위 분류 |
+| level | 1 대 / 2 중 / 3 소 |
+| name | 화면 표시 이름 |
+| code | 자산번호 양식의 `{분류}` 자리에 들어감. 영문 대문자 2~4자 |
+
+대/중/소 3단계다.
+
+**`asset.classId` 는 말단 분류(소분류가 있으면 소분류)만 가리킨다.** 속성은 **상위에서 상속된다** — 중분류에 정의한 속성은 그 아래 모든 소분류의 자산에 나타난다. 같은 `key` 가 상위와 하위에 있으면 하위가 이긴다.
+
+### attr_def — 분류별 속성 정의
+
+id, classId, key, label, **type**, required, options?, order
+
+`type` 허용값은 아래 다섯 개뿐이다. 다른 값을 쓰지 않는다.
+
+| type | 저장 형태 | 검증 |
+|---|---|---|
+| `text` | string | 길이 상한 500 |
+| `number` | number | 숫자 여부 |
+| `select` | string | `options` 배열 안의 값인지 |
+| `date` | string (YYYY-MM-DD) | 형식과 유효 날짜 |
+| `boolean` | boolean | |
+
+`options` 는 `select` 일 때만 쓰며 `["값1","값2"]` 형태의 문자열 배열이다.
+
+분류를 바꿔 기존 `attrs` 에 고아 키가 생기면 **지우지 않고 그대로 둔다.** 화면에는 표시하지 않고 이력에는 남는다. 분류를 되돌렸을 때 값이 살아나야 하기 때문이다.
+
+값은 `asset.attrs` jsonb 에 들어간다. 이 표는 **등록 화면·목록 열·내보내기 칼럼·검증** 네 곳을 한꺼번에 만든다.
+
+> jsonb 는 DB 가 타입을 검사하지 않는다. `type` 에 따른 검증을 반드시 service 에서 한다.
+
+### job_role — 직무
+
+id, name, ciaC, ciaI, ciaA. 자산 배정 시 이 등급이 자산으로 복사된다.
+
+---
+
+## 페이즈 1 (10)
+
+### software — 소프트웨어
+
+id, name, vendor, type(saas / internal / package), contractId?
+
+내부 시스템도 포함한다. 좌석 수는 없어도 관리자/사용자 계정이 나뉘기 때문이다.
+
+### license_tier — 라이선스 등급
+
+id, softwareId, name, seatTotal, unitPrice, currency
+
+Figma 의 뷰어·데브·풀처럼 한 소프트웨어 아래 등급이 여럿일 때 쓴다.
+
+### software_account — 계정
+
+| 칸 | 비고 |
+|---|---|
+| id, softwareId, personId? | 공용계정이면 personId 없음 |
+| tierId? | license_tier |
+| **isAdmin** | 권한 |
+| **consumesSeat** | 좌석 소비 여부 |
+| isShared | 공용계정 |
+| ownerId? | 공용계정 책임자 |
+| status | |
+
+`isAdmin` 과 `consumesSeat` 는 별개 축이다. 관리자이면서 좌석을 쓰지 않는 계정이 실제로 있다. 좌석 집계는 `consumesSeat` 만 센다.
+
+### shared_account_access — 공용계정 접근자
+
+id, accountId, personId, recordedAt, recordedBy
+
+**시점마다 행이 쌓인다.** 현재 명단을 덮어쓰지 않는다. 연 1회 실사와 책임자 변경 때 기록한다.
+
+### contract — 계약
+
+id, name, vendor, cycle(annual/monthly/onetime), amount, currency, startDate, endDate, renewDate, autoRenew
+
+### contract_target — 계약 대상
+
+id, contractId, **assetId?**, **softwareId?**
+
+CHECK 제약으로 둘 중 정확히 하나만 채운다. 폴리모픽 FK 를 쓰지 않는 이유는 외래키 제약과 Prisma relation 을 잃기 때문이다.
+
+### payment — 실제 결제
+
+id, contractId, paidAt, amountForeign, currency, **fxRate**, **fxSource**, amountKrw
+
+환율 고정 시점이 자산 종류마다 다르다.
+
+| 종류 | 고정 시점 |
+|---|---|
+| IT 자산 | 구매일 |
+| 연간 계약 | 갱신일 |
+| 월간 자동 결제 | 결제일 |
+
+### cost_accrual — 관리용 월 환산
+
+id, contractId, paymentId?, period(YYYY-MM), amountKrw
+
+연 396만원을 3월에 결제하면 `payment` 는 3월에 396만, `cost_accrual` 은 매월 33만이다. 합계는 같지만 달별 값이 다르다. 화면에서 "월 비용"이라고만 적지 않는다.
+
+### os_eol — OS 지원 종료일
+
+id, product, release, **edition**, eolDate, fetchedAt
+
+`endoflife.date` API 에서 월 1회 수집. 에디션 칸이 있어야 Windows Home·Pro 와 Enterprise 가 갈린다.
+
+### hw_support — 하드웨어 상위 OS 지원
+
+id, model, maxOs, updatedBy, updatedAt
+
+담당자가 신규 OS 발표 시 수동 갱신. 자동화할 공개 API 가 없다.
+
+---
+
+## 페이즈 2 (8)
+
+### ip_allowlist — 허용 IP
+
+id, cidr, note?, createdBy, createdAt. IPv4 만.
+
+### ip_setting — IP 제한 설정
+
+id(고정 1), enabled, scope, **pendingUntil**, **confirmedAt**, noticeMutedAt
+
+`pendingUntil` 과 `confirmedAt` 이 15분 유예와 자동 원복을 담당한다. 잘못 설정해 스스로 잠기는 사고를 막는 장치다. **설정이나 목록을 고칠 때마다 `confirmedAt` 을 비우고 `pendingUntil` 을 다시 세운다.** 한 번 확인했다고 영구히 풀리면 장치가 1회용이 된다.
+
+### block — 자동 차단
+
+id, ip, userId?, reason, blockedAt, releasedBy?, **permanent**
+
+시간이 지나도 저절로 풀리지 않는다. 사람이 해제하거나 영구로 올린다.
+
+### device_cookie — 신뢰된 기기
+
+id, userId, tokenHash, label, registeredAt, lastSeenAt
+
+### import_batch — CSV 가져오기
+
+id, filename, **s3Key**, uploadedBy, at, rowCount, conflictCount. 원본 1개월 보관.
+
+### import_conflict — 충돌 기록
+
+id, batchId, **rowNo**, **matchType**, **field**, oldValue, newValue, action
+
+자산번호와 시리얼을 모두 대조한다. 어느 필드가 어긋났는지까지 보여줘야 사용자가 원인을 찾는다.
+
+### audit_round / audit_item — 실사
+
+회차와 자산별 확인 결과. 실사 시점은 담당자가 정한다. 미확인 자산은 1개월 유예 후 **조사 대상으로 승격**되며, 자동으로 분실 확정하지 않는다.
+
+---
+
+## 페이즈 3 (1)
+
+### export_snapshot — 월간 내보내기
+
+id, period, kind(current/change/disposed), generatedAt, s3Key
+
+매월 1일 09시에 전월 말일 기준으로 세 건 생성. 보관 5년.
+
+---
+
+## 보관 기간 정리
+
+| 대상 | 기간 |
+|---|---|
+| 자산 이력 | 3년 |
+| 권한 변경 | 5년 |
+| 접속 기록 | 1년 |
+| 월간 내보내기 | 5년 |
+| 원본 CSV | 1개월 |
+| 되돌리기 | 3개월 · 최대 3개 버전 |
+
+## 언제 무엇을 스키마에 넣나
+
+**단계별로 추가한다.** 미리 만들어 두지 않는다. Prisma 는 나중 테이블 추가 비용이 거의 없고, 쓰지 않을 테이블을 미리 만들면 마이그레이션 이력만 복잡해진다.
+
+| 단계 | 추가할 테이블 | 누적 |
+|---|---|---|
+| 1 골격 | asset, asset_event, person, org, login_log, permission_change, ip_allowlist, ip_setting, attachment, notification_log, person_disposal, app_setting (12) | 12 |
+| 2 첫 모듈 | classification, attr_def (2) | 14 |
+| 3 자산 기본 | job_role (1) | 15 |
+| 4 소프트웨어·비용 | software, license_tier, software_account, shared_account_access, contract, contract_target, payment, cost_accrual (8) | 23 |
+| 5 지원 종료 | os_eol, hw_support (2) | 25 |
+| 6 접근 통제 | block, device_cookie (2) | 27 |
+| 7 운영 기능 | audit_round, audit_item, import_batch, import_conflict (4) | 31 |
+| 8 증적 | export_snapshot (1) | 32 |
+
+Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다.
+
+단계 1 에 `ip_allowlist` 와 `ip_setting` 이 들어가는 이유는 `proxy.ts` 가 그것을 읽기 때문이다. 화면은 단계 6 에서 만든다.
