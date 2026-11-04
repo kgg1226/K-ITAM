@@ -227,6 +227,9 @@ export default defineConfig({
     url: env('DATABASE_URL'),
   },
   migrations: {
+    // 스키마를 폴더로 둔 경우 7 은 마이그레이션도 그 폴더 밑에서 찾는다.
+    // 적지 않으면 prisma/schema/migrations 를 보고 "마이그레이션 없음" 으로 조용히 넘어간다.
+    path: 'prisma/migrations',
     seed: 'node --import tsx prisma/seed.ts',
   },
 })
@@ -1056,7 +1059,7 @@ describe('의존 규칙', () => {
 - [ ] 되돌린 뒤 다시 통과함
 
 ## 단계 5 · 인증과 기본 계정
-> Better Auth · admin@local / 1234
+> Better Auth · admin@asset-ledger.local / 1234
 
 **`lib/password.ts`**
 
@@ -1182,7 +1185,7 @@ import { prismaAdapter } from 'better-auth/adapters/prisma'
 import { prisma } from '../core/infra/db'
 import { hashPassword, verifyPassword } from '../lib/password'
 
-const ADMIN_EMAIL = 'admin@local'
+const ADMIN_EMAIL = 'admin@asset-ledger.local'
 const ADMIN_PASSWORD = '1234'
 
 const seedAuth = betterAuth({
@@ -1226,7 +1229,9 @@ main()
   })
 ```
 
-> **주의.** 로그인 ID 가 admin 이 아니라 admin@local 임. Better Auth 의 기본 로그인은 이메일 형식을 요구함. admin 만으로 들어가려면 username 플러그인을 붙여야 하는데, 1단계에서는 넣지 않음. 계정이 없어 못 들어가는 상황을 막는다는 목적은 이대로 충족됨.
+> **주의.** 로그인 ID 가 admin 이 아니라 admin@asset-ledger.local 임. Better Auth 의 기본 로그인은 이메일 형식을 요구함. admin 만으로 들어가려면 username 플러그인을 붙여야 하는데, 1단계에서는 넣지 않음. 계정이 없어 못 들어가는 상황을 막는다는 목적은 이대로 충족됨.
+>
+> 처음에는 `admin@local` 로 적었으나 **1.7.16 이 점 없는 도메인을 거부함** — `[body.email] Invalid email address` 로 시드가 400 을 받음. 점이 들어간 도메인이어야 하므로 `asset-ledger.local` 을 씀. `.local` 은 외부로 나가지 않는 이름이고 이 계정은 메일을 받지 않음.
 
 **`app/[locale]/login/page.tsx`**
 
@@ -1234,11 +1239,9 @@ main()
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { signIn } from '@/lib/auth-client'
 
 export default function LoginPage() {
-  const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -1254,7 +1257,8 @@ export default function LoginPage() {
       setError('아이디 또는 비밀번호가 올바르지 않습니다.')
       return
     }
-    router.push('/ko')
+    // 세션 쿠키가 막 생겼으므로 라우터 캐시를 믿지 않고 통째로 다시 불러온다.
+    window.location.assign('/ko')
   }
 
   return (
@@ -1285,11 +1289,9 @@ export default function LoginPage() {
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { authClient } from '@/lib/auth-client'
 
 export default function PasswordPage() {
-  const router = useRouter()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [again, setAgain] = useState('')
@@ -1310,7 +1312,10 @@ export default function PasswordPage() {
     setBusy(false)
     if (res.error) { setError('현재 비밀번호가 올바르지 않습니다.'); return }
     await fetch('/api/me/password-changed', { method: 'POST' })
-    router.push('/ko')
+    // 클라이언트 라우터 캐시에는 조금 전 /ko 요청이 변경 화면으로 돌려보내진 결과가 남아 있다.
+    // router.push 는 그 캐시를 재생해 제자리에 머문다. 인증 상태가 바뀐 직후에는
+    // 캐시를 믿지 않고 통째로 다시 불러온다.
+    window.location.assign('/ko')
   }
 
   return (
@@ -1401,14 +1406,14 @@ export async function POST() {
 ```bash
 npm run db:seed
 npm run dev
-# http://localhost:3000/ko/login 에서 admin@local / 1234 로 로그인
+# http://localhost:3000/ko/login 에서 admin@asset-ledger.local / 1234 로 로그인
 ```
 
 **완료 조건**
 
 - [ ] npm run db:seed 가 기본 계정 생성 완료를 출력함
 - [ ] 두 번 실행하면 건너뛴다고 출력함
-- [ ] 로그인 화면에서 admin@local / 1234 로 들어가짐
+- [ ] 로그인 화면에서 admin@asset-ledger.local / 1234 로 들어가짐
 - [ ] 로그인하면 비밀번호 변경 화면이 뜨고, 바꾸면 /ko 로 넘어감
 - [ ] user 테이블에 role = SUPERADMIN, mustChangePassword = true 가 보임
 - [ ] 틀린 비밀번호로 20회 넘게 시도하면 속도 제한에 걸림
@@ -1543,6 +1548,10 @@ import { loadGuard } from '@/core/infra/ip-setting'
 
 const PUBLIC = [/^\/api\/auth\//, /^\/[a-z]{2}\/login$/]
 
+// 강제 변경 중에도 지나갈 수 있어야 하는 경로.
+// 플래그를 내리는 api 를 여기서 막으면 변경을 마쳐도 계속 변경 화면으로 끌려온다.
+const PASSWORD_FLOW = [/\/password$/, /^\/api\/me\/password-changed$/]
+
 /**
  * 출처 IP.
  * nginx 가 proxy_set_header X-Real-IP $remote_addr 로 덮어쓴 값만 읽는다.
@@ -1574,7 +1583,7 @@ export async function proxy(req: NextRequest) {
 
   // 3 · 비밀번호 강제 변경
   const mustChange = (session.user as { mustChangePassword?: boolean }).mustChangePassword
-  if (mustChange && !pathname.endsWith('/password')) {
+  if (mustChange && !PASSWORD_FLOW.some((p) => p.test(pathname))) {
     return NextResponse.redirect(new URL('/ko/password', req.url))
   }
 
@@ -1582,7 +1591,9 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.).*)'],
+  // _next 전체를 뺀다. static·image 만 빼면 dev 의 /_next/hmr 웹소켓까지 이 함수를 타고,
+  // 업그레이드 요청에 리다이렉트가 돌아가 핸드셰이크가 깨진다.
+  matcher: ['/((?!_next/|favicon.ico|.*\\.).*)'],
 }
 ```
 
@@ -1771,7 +1782,7 @@ npm run dev
 | 2 | 테이블 12개와 인덱스 asset_serial_key · asset_attrs_gin |
 | 3 | npm test 로 상태 전이 5건 통과 |
 | 4 | npm run test:arch 5건 통과 · 일부러 어기면 실패 |
-| 5 | 테이블 16개 (코어 12 + Better Auth 4) · admin@local / 1234 로 로그인됨 |
+| 5 | 테이블 16개 (코어 12 + Better Auth 4) · admin@asset-ledger.local / 1234 로 로그인됨 |
 | 6 | 비로그인 접근이 로그인 화면으로 보내짐 · CIDR 테스트 통과 |
 | 7 | /ko 에 사이드바가 보이고 폰에서 가로 스크롤 없음 |
 

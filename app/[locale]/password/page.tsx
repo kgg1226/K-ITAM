@@ -1,11 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { authClient } from '@/lib/auth-client'
 
 export default function PasswordPage() {
-  const router = useRouter()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [again, setAgain] = useState('')
@@ -26,7 +24,10 @@ export default function PasswordPage() {
     setBusy(false)
     if (res.error) { setError('현재 비밀번호가 올바르지 않습니다.'); return }
     await fetch('/api/me/password-changed', { method: 'POST' })
-    router.push('/ko')
+    // 클라이언트 라우터 캐시에는 조금 전 /ko 요청이 변경 화면으로 돌려보내진 결과가 남아 있다.
+    // router.push 는 그 캐시를 재생해 제자리에 머문다. 인증 상태가 바뀐 직후에는 캐시를 믿지 않고
+    // 통째로 다시 불러온다.
+    window.location.assign('/ko')
   }
 
   return (

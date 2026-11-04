@@ -29,7 +29,7 @@
 | 2 | Prisma 기반 스키마 12개 + 부분 인덱스 · GIN (`02-data-model.md` 의 단계별 표 참조) |
 | 3 | 코어 골격 · 의존 역전 |
 | 4 | `tests/arch` 층 규칙 검사 |
-| 5 | Better Auth · `admin@local` / `1234` · 비밀번호 변경 화면 |
+| 5 | Better Auth · `admin@asset-ledger.local` / `1234` · 비밀번호 변경 화면 |
 | 6 | `proxy.ts` IP 검사 · 로그인 성공·실패를 `login_log` 에 기록 |
 | 7 | 레이아웃과 slots |
 

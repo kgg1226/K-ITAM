@@ -17,6 +17,9 @@ export default defineConfig({
     url: env('DATABASE_URL'),
   },
   migrations: {
+    // 스키마를 폴더로 둔 경우 7 은 마이그레이션도 그 폴더 밑에서 찾는다.
+    // 적지 않으면 prisma/schema/migrations 를 보고 "마이그레이션 없음" 으로 넘어간다.
+    path: 'prisma/migrations',
     seed: 'node --import tsx prisma/seed.ts',
   },
 })

@@ -6,7 +6,7 @@ import { prismaAdapter } from 'better-auth/adapters/prisma'
 import { prisma } from '../core/infra/db'
 import { hashPassword, verifyPassword } from '../lib/password'
 
-const ADMIN_EMAIL = 'admin@local'
+const ADMIN_EMAIL = 'admin@asset-ledger.local'
 const ADMIN_PASSWORD = '1234'
 
 const seedAuth = betterAuth({
