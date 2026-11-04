@@ -1,0 +1,11 @@
+model AppSetting {
+  id             Int      @id @default(1)
+  companyName    String   @default("회사명")
+  logoS3Key      String?  @map("logo_s3_key")
+  assetNoFormat  String   @default("{분류}-{YYYY}-{seq:4}") @map("asset_no_format")
+  assetNoSeq     Int      @default(0) @map("asset_no_seq")
+  notifyChannels Json     @default("{}") @map("notify_channels")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("app_setting")
+}

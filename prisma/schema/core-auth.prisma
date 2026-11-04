@@ -1,0 +1,56 @@
+model LoginLog {
+  id          String      @id @default(uuid()) @db.Uuid
+  userId      String?     @map("user_id")
+  attemptedId String?     @map("attempted_id")
+  ip          String
+  userAgent   String?     @map("user_agent")
+  sessionHash String?     @map("session_hash")
+  result      LoginResult
+  failReason  String?     @map("fail_reason")
+  at          DateTime    @default(now())
+
+  @@index([at])
+  @@index([ip, at])
+  @@map("login_log")
+}
+
+model PermissionChange {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id")
+  changedBy  String   @map("changed_by")
+  beforeRole String?  @map("before_role")
+  afterRole  String   @map("after_role")
+  reason     String?
+  at         DateTime @default(now())
+
+  @@index([userId, at])
+  @@map("permission_change")
+}
+
+model IpAllowlist {
+  id        String   @id @default(uuid()) @db.Uuid
+  cidr      String
+  note      String?
+  createdBy String   @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("ip_allowlist")
+}
+
+model IpSetting {
+  id            Int       @id @default(1)
+  enabled       Boolean   @default(false)
+  scope         String    @default("SUPERADMIN")
+  pendingUntil  DateTime? @map("pending_until")
+  confirmedAt   DateTime? @map("confirmed_at")
+  noticeMutedAt DateTime? @map("notice_muted_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@map("ip_setting")
+}
+
+enum LoginResult {
+  SUCCESS
+  FAIL
+  BLOCKED
+}

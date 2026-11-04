@@ -11,6 +11,7 @@
 | DB·외부 연동 | `core/infra/` |
 | 공통 화면 부품 | `core/ui/` |
 | 스키마 | `prisma/schema/*.prisma` |
+| Prisma 설정(연결·스키마 경로) | 루트 `prisma.config.ts` |
 | 테스트 | 대상 옆 `*.test.ts` + `tests/arch` + `tests/e2e` |
 
 `src/` 는 쓰지 않는다. 루트에 바로 둔다.

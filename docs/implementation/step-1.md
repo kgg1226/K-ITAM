@@ -39,6 +39,7 @@ rm -f app/page.module.css app/globals.css
 
 ```bash
 npm i prisma@7.10.1 @prisma/client@7.10.1
+npm i @prisma/adapter-pg@7.10.1   # Prisma 7 은 드라이버 어댑터로 접속함
 npm i better-auth@1.7.16
 npm i zod@4.6.7 pino@9 pino-pretty@13
 npm i -D vitest@5.1.0 tsx@4
@@ -62,7 +63,7 @@ npx playwright install chromium
     "db:seed": "node --env-file=.env --import tsx prisma/seed.ts",
     "db:studio": "prisma studio",
     "ip-allowlist:disable": "node --env-file=.env --import tsx scripts/ip-allowlist-disable.ts",
-    "auth:generate": "npx @better-auth/cli@1.7.16 generate --config lib/auth.ts"
+    "auth:generate": "npx auth@1.7.17 generate --config lib/auth.ts --output prisma/schema/auth.prisma -y"
   }
 }
 ```
@@ -194,7 +195,42 @@ docker compose ps         # healthy 가 뜰 때까지 기다림
 ## 단계 2 · Prisma 스키마
 > 기반 테이블 12개와 인덱스 2개
 
-Prisma 7 은 prisma/schema/ 폴더 안의 모든 .prisma 파일을 읽음. 폴더 이름이 정해져 있어 임의로 바꾸면 오류 없이 무시되고 해당 테이블만 빠진 채 마이그레이션이 만들어짐. 아래 prisma validate 로 반드시 확인할 것. [불확실] 경로 규칙은 버전에 따라 달라질 수 있으므로 검증 명령으로 확인하는 쪽이 안전함.
+Prisma 7 에서 바뀐 것 세 가지를 먼저 짚는다. 7.10.1 에서 직접 확인함.
+
+| 6 까지 | 7 | 결과 |
+|---|---|---|
+| `prisma/schema/` 폴더를 자동 인식 | 인식하지 않음 | `prisma.config.ts` 에 `schema` 를 적어야 함 |
+| `datasource` 의 `url = env(...)` | 지원 중단 (P1012) | 연결 문자열을 `prisma.config.ts` 로 옮김 |
+| CLI 가 `.env` 를 자동 로드 | 하지 않음 | `prisma.config.ts` 에서 직접 읽음 |
+
+**`prisma.config.ts`**
+
+> 저장소 루트. 스키마 폴더와 연결 문자열을 CLI 에 알려주는 유일한 경로임
+
+```ts
+// Prisma 7 은 schema 의 datasource 에서 url 을 읽지 않는다. 연결 문자열은 이 파일로 넘긴다.
+// 스키마를 여러 파일로 쪼갠 것도 7 에서는 이 파일로 알려줘야 인식된다.
+// 7 은 .env 를 자동으로 읽지 않으므로 직접 읽는다. 운영에서는 파일이 없고
+// 환경변수로 주입되므로 없을 때는 조용히 넘어간다.
+import process from 'node:process'
+import { defineConfig, env } from 'prisma/config'
+
+try {
+  process.loadEnvFile('.env')
+} catch {
+  // .env 가 없으면 이미 주입된 환경변수를 쓴다
+}
+
+export default defineConfig({
+  schema: 'prisma/schema',
+  datasource: {
+    url: env('DATABASE_URL'),
+  },
+  migrations: {
+    seed: 'node --import tsx prisma/seed.ts',
+  },
+})
+```
 
 **`prisma/schema/schema.prisma`**
 
@@ -205,9 +241,10 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 ```
+
+`url` 을 여기에 적으면 P1012 로 막힌다. provider 만 남긴다.
 
 **`prisma/schema/core-person.prisma`**
 
@@ -466,9 +503,20 @@ contractId 는 컬럼만 두고 관계를 걸지 않았음. contract 테이블�
 **`터미널 — 마이그레이션`**
 
 ```bash
-npx prisma validate      # 폴더 인식과 문법 확인. 여기서 모델 12개가 보여야 함
+npx prisma validate      # 폴더 인식과 문법 확인. 모델 12개가 유효해야 함
 npx prisma migrate dev --name init
 ```
+
+데이터베이스 없이 먼저 만들어 두려면 아래로 SQL 만 뽑는다. 접속하지 않으므로 Docker 가 아직 안 떠 있어도 됨. 폴더 이름은 `YYYYMMDDHHMMSS_이름` 꼴이어야 Prisma 가 순서대로 적용함.
+
+```bash
+mkdir -p prisma/migrations/20261105000000_init
+npx prisma migrate diff --from-empty --to-schema prisma/schema \
+  --script -o prisma/migrations/20261105000000_init/migration.sql
+printf 'provider = "postgresql"\n' > prisma/migrations/migration_lock.toml
+```
+
+`--to-schema-datamodel` 은 7 에서 없어졌음. `--to-schema` 로 씀.
 
 부분 유니크 인덱스와 GIN 인덱스는 Prisma 문법으로 선언할 수 없음. 빈 마이그레이션을 만들어 직접 적음.
 
@@ -477,6 +525,9 @@ npx prisma migrate dev --name init
 ```bash
 npx prisma migrate dev --create-only --name asset_indexes
 # 생성된 prisma/migrations/*_asset_indexes/migration.sql 을 열어 아래를 적음
+
+# 데이터베이스 없이 할 때는 폴더만 만들고 파일을 직접 씀
+mkdir -p prisma/migrations/20261105000100_asset_indexes
 ```
 
 **`prisma/migrations/*_asset_indexes/migration.sql`**
@@ -652,7 +703,7 @@ import { acceptReturn, assign, canAssign, completeWipe } from './rules'
 import type { Asset, Cia } from './types'
 
 const base: Asset = {
-  id: 'a1', assetNo: 'NB-0001', serial: 'SN1', name: 'MacBook Pro 14',
+  id: 'a1', version: 0, assetNo: 'NB-0001', serial: 'SN1', name: 'MacBook Pro 14',
   attrs: {}, opStatus: 'IN_STOCK', incidentStatus: 'NONE', auditFlag: false,
   holderId: null, cia: { c: 1, i: 1, a: 1 }, ciaSource: 'INHERITED',
 }
@@ -699,18 +750,29 @@ describe('자산 상태 전이', () => {
 **`core/infra/db.ts`**
 
 ```ts
+// PrismaClient 는 프로세스 전체에서 하나만 유지한다.
+// Prisma 7 은 연결 문자열을 schema 에서 읽지 않으므로 드라이버 어댑터로 넘긴다.
+import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
 
 const g = globalThis as unknown as { prisma?: PrismaClient }
 
-export const prisma =
-  g.prisma ??
-  new PrismaClient({
+function create() {
+  const url = process.env.DATABASE_URL
+  if (!url) throw new Error('DATABASE_URL 이 없다')
+
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString: url }),
     log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
   })
+}
+
+export const prisma = g.prisma ?? create()
 
 if (process.env.NODE_ENV !== 'production') g.prisma = prisma
 ```
+
+어댑터를 빼고 `new PrismaClient()` 로 두면 7 에서는 접속 자체가 되지 않음. `adapter` 나 `accelerateUrl` 중 하나가 반드시 있어야 함.
 
 **`core/infra/prisma/asset-repo.ts`**
 
@@ -1089,12 +1151,25 @@ export const { signIn, signOut, useSession } = authClient
 **`터미널 — Better Auth 스키마 생성`**
 
 ```bash
-npm run auth:generate     # prisma/schema 에 user·session·account·verification 을 추가함
+npm run auth:generate     # prisma/schema/auth.prisma 에 user·session·account·verification 을 씀
 npx prisma format
 npx prisma migrate dev --name better_auth
 ```
 
+CLI 패키지 이름이 `@better-auth/cli` 에서 `auth` 로 바뀜. `@better-auth/cli` 는 1.4.21 에서 멈춰 있어 1.7.x 와 짝이 맞지 않음 — `npx auth@1.7.17 generate` 를 씀.
+
+생성된 `prisma/schema/auth.prisma` 머리에 `generator client` 와 `datasource db` 블록이 함께 붙어 나옴. `schema.prisma` 와 중복되어 validate 가 막히므로 **두 블록을 지운다.** 모델만 남긴다.
+
 생성된 모델 이름과 필드를 한 번 열어볼 것. 다음 시드 스크립트가 그 구조를 전제로 함.
+
+데이터베이스 없이 할 때는 이 단계의 마이그레이션도 SQL 로 뽑아 둔다.
+
+```bash
+# auth.prisma 를 뺀 사본을 만들어 그 차이만 뽑는다
+mkdir -p prisma/migrations/20261105000200_better_auth
+npx prisma migrate diff --from-schema <auth.prisma 없는 사본> --to-schema prisma/schema \
+  --script -o prisma/migrations/20261105000200_better_auth/migration.sql
+```
 
 **`prisma/seed.ts`**
 
@@ -1263,26 +1338,63 @@ export default function PasswordPage() {
 }
 ```
 
+비밀번호를 바꾼 뒤 `mustChangePassword` 를 내리는 일은 Better Auth 가 대신해 주지 않으므로 작은 경로를 하나 둔다. 절대 규칙 1 에 따라 api 는 Prisma 를 직접 부르지 못하므로 세 겹으로 나눈다. 단계 4 의 층 검사가 이걸 잡아냄.
+
+**`core/domain/account/repo.ts`**
+
+```ts
+// 계정 저장소 인터페이스. 구현은 core/infra 에 둔다.
+export type AccountRepo = {
+  /** 강제 변경 표시를 내린다. */
+  clearMustChangePassword(userId: string): Promise<void>
+}
+```
+
+**`core/infra/prisma/account-repo.ts`**
+
+```ts
+import type { AccountRepo } from '@/core/domain/account/repo'
+import { prisma } from '@/core/infra/db'
+
+export const accountRepo: AccountRepo = {
+  async clearMustChangePassword(userId) {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { mustChangePassword: false },
+    })
+  },
+}
+```
+
+**`core/app/account/password.ts`**
+
+```ts
+import { accountRepo } from '@/core/infra/prisma/account-repo'
+
+/**
+ * 비밀번호를 바꾼 직후 강제 변경 표시를 내린다.
+ * api 는 Prisma 를 직접 부르지 않으므로 이 함수를 거친다.
+ */
+export async function markPasswordChanged(userId: string) {
+  await accountRepo.clearMustChangePassword(userId)
+}
+```
+
 **`app/api/me/password-changed/route.ts`**
 
 ```ts
-import { auth } from '@/lib/auth'
-import { prisma } from '@/core/infra/db'
 import { headers } from 'next/headers'
+import { markPasswordChanged } from '@/core/app/account/password'
+import { auth } from '@/lib/auth'
 
 export async function POST() {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session) return new Response(null, { status: 401 })
 
-  await prisma.user.update({
-    where: { id: session.user.id },
-    data: { mustChangePassword: false },
-  })
+  await markPasswordChanged(session.user.id)
   return new Response(null, { status: 204 })
 }
 ```
-
-비밀번호를 바꾼 뒤 `mustChangePassword` 를 내리는 일은 Better Auth 가 대신해 주지 않으므로 작은 경로를 하나 둔다.
 
 **`터미널`**
 
@@ -1659,7 +1771,7 @@ npm run dev
 | 2 | 테이블 12개와 인덱스 asset_serial_key · asset_attrs_gin |
 | 3 | npm test 로 상태 전이 5건 통과 |
 | 4 | npm run test:arch 5건 통과 · 일부러 어기면 실패 |
-| 5 | admin@local / 1234 로 로그인됨 |
+| 5 | 테이블 16개 (코어 12 + Better Auth 4) · admin@local / 1234 로 로그인됨 |
 | 6 | 비로그인 접근이 로그인 화면으로 보내짐 · CIDR 테스트 통과 |
 | 7 | /ko 에 사이드바가 보이고 폰에서 가로 스크롤 없음 |
 

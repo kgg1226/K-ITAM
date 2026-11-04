@@ -13,6 +13,18 @@
 
 모든 모델에 `@@map` 을 붙인다. 모든 camelCase 필드에 `@map` 을 붙인다.
 
+### 예외 — `prisma/schema/auth.prisma`
+
+Better Auth 가 생성하는 `User` · `Session` · `Account` · `Verification` 네 모델은 위 규칙 밖이다. 손으로 고치지 않는다.
+
+| 규칙 | 이 파일에서 | 이유 |
+|---|---|---|
+| 컬럼 snake_case | camelCase 그대로 (`emailVerified`) | Better Auth 가 그 이름으로 질의함 |
+| `cascade delete` 금지 | `session`·`account` 는 Cascade | 세션 정리가 라이브러리 책임임 |
+| PK `@db.Uuid` | `String @id` (uuid 아님) | 라이브러리가 id 를 직접 만듦 |
+
+필드를 더해야 하면 `lib/auth.ts` 의 `user.additionalFields` 에 적고 `npm run auth:generate` 를 다시 돌린다. 생성물 머리에 붙어 나오는 `generator` · `datasource` 블록은 지운다 — `schema.prisma` 와 중복되어 validate 가 막힌다.
+
 ## 기본값
 
 - PK 는 `String @id @default(uuid()) @db.Uuid`. 자동 증가 정수를 쓰지 않는다.
@@ -27,6 +39,12 @@
 - 분류별 속성을 테이블로 만들지 않는다. `asset.attrs` jsonb 에 넣는다.
 - 폴리모픽 외래키(`targetType` + `targetId`)를 쓰지 않는다. 조인 테이블과 nullable FK 로 푼다.
 - `cascade delete` 를 쓰지 않는다. 이력이 함께 사라진다.
+
+## 설정 파일
+
+연결 문자열과 스키마 폴더는 저장소 루트의 `prisma.config.ts` 에만 적는다. Prisma 7 은 `datasource` 의 `url` 을 읽지 않고(P1012), `prisma/schema/` 폴더를 자동으로 찾지도 않으며, `.env` 를 자동으로 읽지도 않는다. 세 가지가 모두 이 파일에서 해결된다.
+
+`PrismaClient` 는 `@prisma/adapter-pg` 어댑터를 받는다. `core/infra/db.ts` 한 곳에서만 만든다.
 
 ## 마이그레이션
 
