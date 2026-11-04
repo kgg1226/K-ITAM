@@ -1,0 +1,147 @@
+# 07 권한
+
+## 기준
+
+**조회는 전사 공개, 변경은 관리자.** 수십 명 규모에서 본인 자산만 보이게 하면 자산 목록·조직 필터·일괄 선택이 쓸모없어진다.
+
+다만 **비용과 접속 기록은 조회도 제한한다.** 역할에 따라 dto 에서 필드를 빼는 방식으로 처리한다.
+
+## 역할 세 가지
+
+| 역할 | 누구 |
+|---|---|
+| `USER` | 일반 임직원. SSO 로 들어옴 |
+| `ADMIN` | 자산 담당자 |
+| `SUPERADMIN` | 시스템 운영자. 1명 |
+
+## 동작별 권한
+
+| 동작 | USER | ADMIN | SUPERADMIN |
+|---|---|---|---|
+| 자산 조회 | 전체 | 전체 | 전체 |
+| 자산 등록·수정 | — | O | O |
+| 배정·회수 | — | O | O |
+| 초기화 완료 | — | O | O |
+| 폐기 | — | — | O |
+| 분실 신고 | **자기 자산만** | O | O |
+| 분실 판정 | — | O | O |
+| 자산 첨부 조회·다운로드 | 전체 | 전체 | 전체 |
+| **계약 첨부 조회·다운로드** | **—** | O | O |
+| 첨부 업로드·삭제 | — | O | O |
+| 소프트웨어·좌석 조회 | 전체 | 전체 | 전체 |
+| 계정 할당·해제 | — | O | O |
+| **비용 조회** | **—** | O | O |
+| 계약 등록·수정 | — | O | O |
+| 임직원 조회 | 전체 | 전체 | 전체 |
+| 임직원 등록·수정 | — | O | O |
+| 퇴사 처리·파기 | — | — | O |
+| 조직·직무 편집 | — | O | O |
+| 분류·속성 정의 | — | O | O |
+| 실사 진행 | — | O | O |
+| CSV 가져오기 | — | O | O |
+| 되돌리기 | — | — | O |
+| 내보내기 | — | O | O |
+| **접속 기록 조회** | **—** | **—** | O |
+| IP 제한 설정 | — | — | O |
+| 차단 해제 | — | — | O |
+| 권한 변경 | — | — | O |
+| 일반 설정 | — | O | O |
+| 회사명·아이콘 | — | — | O |
+
+## 코드
+
+```ts
+// core/domain/auth/policy.ts — 순수 함수. DB 를 모른다.
+import type { Ctx } from './ctx'
+import type { Asset } from '../asset/types'
+
+const ADMIN = ['ADMIN', 'SUPERADMIN'] as const
+
+export const isAdmin = (ctx: Ctx) => ADMIN.includes(ctx.role as never)
+export const isSuper = (ctx: Ctx) => ctx.role === 'SUPERADMIN'
+
+/** 자산 조회는 전사 공개. 필드 제한은 dto 가 한다. */
+export const canReadAsset = (_ctx: Ctx, _asset: Asset) => true
+
+export const canWriteAsset = (ctx: Ctx, _asset: Asset) => isAdmin(ctx)
+
+export const canDisposeAsset = (ctx: Ctx, _asset: Asset) => isSuper(ctx)
+
+/** 일반 사용자는 자기가 들고 있는 자산만 신고할 수 있다. */
+export const canReportLost = (ctx: Ctx, asset: Asset) =>
+  isAdmin(ctx) || asset.holderId === ctx.personId
+
+export const canSeeCost = (ctx: Ctx) => isAdmin(ctx)
+
+/**
+ * 첨부는 붙은 대상에 따라 판단이 다르다.
+ * 계약 첨부에는 금액이 적혀 있으므로 비용 권한을 따른다.
+ */
+export const canReadAttachment = (
+  ctx: Ctx,
+  a: { assetId: string | null; contractId: string | null },
+) => (a.contractId ? canSeeCost(ctx) : true)
+export const canSeeAccessLog = (ctx: Ctx) => isSuper(ctx)
+```
+
+`canReadAsset` 이 항상 `true` 라고 해서 **호출을 생략하지 않는다.** 정책이 바뀌면 이 함수 하나만 고치면 되도록 호출 지점을 전부 남긴다.
+
+## dto 가 거르는 것
+
+같은 자산이라도 역할에 따라 내려보내는 필드가 다르다.
+
+| 필드 | USER | ADMIN 이상 |
+|---|---|---|
+| 자산 기본 정보 | O | O |
+| 보유자 이름 | O | O |
+| 구매가·계약 금액 | **—** | O |
+| 자산 첨부 목록 | O | O |
+| 계약 첨부 목록 | — | O |
+| 변경 이력 | 최근 5건 | 전체 |
+
+```ts
+export function toAssetDto(ctx: Ctx, a: Asset): AssetDto {
+  return {
+    id: a.id, assetNo: a.assetNo, name: a.name,
+    opStatus: a.opStatus, incidentStatus: a.incidentStatus,
+    holderName: a.holder?.name ?? null,
+    ...(canSeeCost(ctx) ? { purchaseAmount: a.purchaseAmount } : {}),
+  }
+}
+```
+
+## 테스트로 못 박을 것
+
+```ts
+it('일반 사용자는 남의 자산을 신고할 수 없다', ...)
+it('일반 사용자 dto 에 금액이 들어가지 않는다', ...)
+it('관리자도 폐기는 못 한다', ...)
+it('일반 사용자는 접속 기록을 볼 수 없다', ...)
+```
+
+## 세션 정책
+
+| 항목 | 값 | 근거 |
+|---|---|---|
+| 세션 만료 | 8시간 | 업무 시간 한 번 |
+| 유휴 타임아웃 | 30분 | 자리를 비운 채 열려 있지 않게 |
+| 갱신 | 활동이 있으면 유휴 시간만 초기화. 8시간은 연장하지 않음 | |
+| 동시 세션 | 허용. 다만 기기 목록에서 개별 종료 가능 | |
+| 비밀번호 변경 시 | 다른 세션 전부 종료 (`revokeOtherSessions: true`) | |
+| 권한 변경 시 | 그 사용자의 세션 전부 종료 | 바뀐 권한이 즉시 적용되어야 함 |
+| 퇴사 처리 시 | 그 사용자의 세션 전부 종료 | |
+
+Better Auth 설정에 넣는다.
+
+```ts
+session: {
+  expiresIn: 60 * 60 * 8,
+  updateAge: 60 * 30,
+},
+```
+
+## ISMS-P 관점
+
+2.6 접근통제에서 요구하는 것은 **권한 부여 기준이 문서로 있고, 그대로 적용되며, 변경이 기록되는 것**이다. 이 문서가 기준이고, `core/domain/auth/policy.ts` 가 적용이며, `permission_change` 테이블이 기록이다.
+
+역할을 바꿀 때마다 `permission_change` 에 누가·언제·무엇을·왜 바꿨는지 남긴다. 보관 5년.

@@ -1,0 +1,59 @@
+# 자산 원장 (asset-ledger)
+
+ISMS-P 대응 IT 자산관리 시스템. 1인 운영. 설계 문서를 벗어나지 않는 것이 최우선이다.
+
+## 작업 전에 읽을 것
+
+| 하려는 일 | 읽을 파일 |
+|---|---|
+| 이 프로젝트를 처음 봄 | `docs/design/01-overview.md` → `docs/roadmap.md` |
+| 다음에 뭘 만들지 모름 | `docs/roadmap.md` |
+| 모듈을 새로 만들거나 파일을 옮김 | `docs/rulebook/01-structure.md` |
+| 스키마·마이그레이션을 건드림 | `docs/design/02-data-model.md` + `docs/rulebook/02-data.md` |
+| 기능이 어떻게 동작해야 하는지 모름 | `docs/design/03-flows.md` |
+| 누가 무엇을 할 수 있는지 | `docs/design/07-permissions.md` |
+| service·api 를 씀 | `docs/design/04-architecture.md` + `docs/rulebook/03-service.md` |
+| 화면을 만듦 | `docs/screens.md` + `docs/design-system.md` + `docs/rulebook/04-ui.md` |
+| 테스트를 씀 | `docs/rulebook/05-test.md` |
+| 배포·백업·스케줄을 건드림 | `docs/design/05-operations.md` |
+| 라이브러리를 추가하려 함 | `docs/design/06-tech-choices.md` |
+| 이름을 정함 (변수·테이블·함수) | `docs/rulebook/06-glossary.md` |
+| 막히거나 애매함 | `docs/rulebook/07-pitfalls.md` |
+
+읽지 않고 쓰면 거의 틀린다. 짧은 파일이니 먼저 읽는다.
+
+**설계와 다르게 가야 할 이유가 생기면 코드를 먼저 바꾸지 않는다.** `docs/design/` 을 고치고, 룰북을 고치고, 그다음 코드로 간다.
+
+## 절대 규칙
+
+1. 화면과 api 는 Prisma 를 직접 호출하지 않는다. service 를 거친다.
+2. 서버가 화면으로 보내는 값은 dto 에 적은 필드만 포함한다.
+3. 모듈은 자기보다 낮은 층만 참조한다. 상대 모듈의 reads.ts 만 호출한다.
+4. core 는 modules/index.ts 외에 모듈을 import 하지 않는다.
+5. core/domain 은 외부 라이브러리를 import 하지 않는다.
+6. service 함수 하나가 트랜잭션 하나다. 상태 변경과 이력 기록을 같은 경계에 둔다.
+7. 조회·수정·첨부 다운로드·내보내기 네 지점에서 객체 단위 인가를 확인한다.
+8. 출처 IP 는 nginx 가 $remote_addr 로 덮어쓴 X-Real-IP 만 읽는다.
+9. 애플리케이션 로그(pino)에 세션 토큰 원문·비밀번호·이름·이메일을 남기지 않는다. DB 의 `login_log.attemptedId` 는 침해 조사용 예외이며 1년 뒤 삭제된다.
+10. 스키마를 바꾸면 마이그레이션을 만든다. DB 에 직접 SQL 을 치지 않는다.
+
+## 모듈 층
+
+- 0: classification, directory
+- 1: lifecycle, account, cost, expiry, eol
+- 2: loss, inventory-audit, integrity, ip-guard
+- 3: evidence, asset-map, pii-flow
+
+낮은 번호만 참조할 수 있다. 같은 층끼리도 금지.
+
+## 작업 방식
+
+- 한 번에 한 단계만. 완료 조건을 확인하고 다음으로.
+- 파일을 추가하기 전에 `npm run test:arch` 를 돌린다.
+- 설계와 다르게 가야 할 이유가 생기면 코드를 바꾸지 말고 먼저 묻는다.
+
+## 환경
+
+Node 26 / TypeScript 5 / Next.js 16 (App Router, Turbopack) / PostgreSQL 18 / Prisma 7 / Better Auth 1.7 / Vitest / Playwright
+
+Next.js 16 주의: `middleware.ts` 는 `proxy.ts` 로 바뀌었다. `cookies()` `headers()` `params` 는 전부 await 한다.
