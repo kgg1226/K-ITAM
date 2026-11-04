@@ -66,6 +66,22 @@ npx playwright install chromium
 }
 ```
 
+**`next.config.ts — 교체`**
+
+```ts
+import type { NextConfig } from 'next'
+
+const nextConfig: NextConfig = {
+  // next dev 가 AI 도구 실행 시 AGENTS.md 에 안내문을 덧붙이지 않게 함.
+  // 규칙은 CLAUDE.md 한 곳에만 둔다.
+  agentRules: false,
+}
+
+export default nextConfig
+```
+
+create-next-app 이 기본으로 켜는 `cacheComponents`·`partialPrefetching` 은 넣지 않는다. 화면 대부분이 로그인 사용자마다 달라 캐시 이득이 작고, 이 문서의 코드는 두 옵션이 꺼진 상태를 전제로 한다.
+
 **`.gitignore — 끝에 추가`**
 
 ```
