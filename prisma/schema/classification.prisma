@@ -1,0 +1,46 @@
+/// 대/중/소 3단계 트리. docs/design/02-data-model.md 의 classification.
+model Classification {
+  id        String           @id @default(uuid()) @db.Uuid
+  parentId  String?          @map("parent_id") @db.Uuid
+  parent    Classification?  @relation("class_tree", fields: [parentId], references: [id], onDelete: Restrict)
+  children  Classification[] @relation("class_tree")
+  /// 1 대 / 2 중 / 3 소
+  level     Int
+  name      String
+  /// 자산번호 양식의 {분류} 자리. 영문 대문자 2~4자
+  code      String
+  /// 같은 부모 안에서의 표시 순서
+  order     Int              @default(0)
+  version   Int              @default(0)
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  attrDefs  AttrDef[]
+  assets    Asset[]
+
+  /// 자산번호에 들어가므로 트리 전체에서 유일해야 한다.
+  @@unique([code])
+  @@index([parentId])
+  @@map("classification")
+}
+
+/// 분류별 속성 정의. 등록 화면·목록 열·내보내기 칼럼·검증을 한꺼번에 만든다.
+model AttrDef {
+  id       String         @id @default(uuid()) @db.Uuid
+  classId  String         @map("class_id") @db.Uuid
+  class    Classification @relation(fields: [classId], references: [id], onDelete: Restrict)
+  /// asset.attrs 의 키
+  key      String
+  label    String
+  /// text / number / select / date / boolean 다섯 개뿐
+  type     String
+  required Boolean        @default(false)
+  /// select 일 때만. ["값1","값2"]
+  options  Json?
+  order    Int            @default(0)
+  version  Int            @default(0)
+
+  @@unique([classId, key])
+  @@index([classId])
+  @@map("attr_def")
+}
