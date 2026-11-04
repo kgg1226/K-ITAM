@@ -30,3 +30,5 @@
 ## 코드를 쓸 때
 
 `docs/implementation/step-1.md` 에 단계 1 의 전체 코드가 있다. 단계 2 이후는 `roadmap.md` 를 보고 이 문서들을 근거로 직접 만든다.
+
+단계를 닫기 전에 `docs/implementation/verify.md` 대로 한 번 돌린다. `tsc`·단위 테스트·빌드가 통과한 코드도 실제로는 동작하지 않을 수 있다 — 1단계에서 그런 결함이 5건 나왔다.

@@ -1,0 +1,202 @@
+# 검증 레시피 — 돌려서 확인하는 절차
+
+> `tsc` · 단위 테스트 · 빌드가 통과한 코드가 실제로는 동작하지 않을 수 있다.
+> 1단계에서 그런 결함이 5건 나왔고 전부 **실제로 돌려봐야** 드러나는 것이었다.
+> 단계를 닫기 전에 이 문서대로 한 번 돌린다.
+
+## 무엇을 잡아내는가
+
+| 결함 | 정적 검사로 잡히나 | 돌려보면 |
+|---|---|---|
+| `migrate deploy` 가 마이그레이션을 못 찾고 조용히 성공 | 안 잡힘 | 테이블 0개로 드러남 |
+| 시드가 이메일 형식 때문에 400 | 안 잡힘 | 계정 생성 실패로 드러남 |
+| proxy 가 상태를 푸는 api 까지 막아 영구 교착 | 안 잡힘 | 화면에서 빠져나오지 못함 |
+| 인증 상태 변경 직후 라우터 캐시로 제자리 | 안 잡힘 | 눌러보면 안 넘어감 |
+| 부분 유니크 인덱스가 의도대로 거는지 | 안 잡힘 | 행 두 건 넣어보면 드러남 |
+
+## 1 · 데이터베이스 띄우기
+
+운영과 같은 PostgreSQL 18 을 쓴다. Docker 가 없는 환경에서도 npm 으로 공식 바이너리를 받을 수 있다.
+
+> 아래 명령은 `sudo` 를 붙여 적었다. 이미 root 로 돌고 있고 `sudo` 가 깔려 있지 않은 환경이면 `sudo` 를 떼고 그대로 쓴다. 다만 **`initdb` 와 서버는 root 로 띄울 수 없다** — `sudo -u pgrun` 자리는 `su pgrun -c "..."` 로 바꾼다.
+
+```bash
+# 패키지 설치 (저장소 밖, 작업용 폴더에서)
+mkdir -p ~/pgsetup && cd ~/pgsetup && npm init -y
+npm i embedded-postgres@18.6.0-beta.19
+```
+
+> [불확실] `embedded-postgres` 의 최신 태그는 바뀔 수 있음. `npm view embedded-postgres version` 으로 18.x 인지 확인하고 쓸 것. 내부는 공식 PostgreSQL 바이너리임.
+
+**바이너리를 고정 경로로 옮긴다.** 임시 폴더(스크래치패드 등)에 데이터 디렉터리를 두면 중간에 권한이 되돌아가면서 `PANIC: could not open file ... pg_control: Permission denied` 로 서버가 죽는다. 1단계 검증에서 실제로 한 번 날아갔다.
+
+```bash
+sudo mkdir -p /opt/pg18
+sudo cp -r ~/pgsetup/node_modules/@embedded-postgres/linux-x64/native/* /opt/pg18/
+sudo chmod -R a+rX /opt/pg18
+```
+
+**비권한 계정으로 띄운다.** `initdb` 는 root 로 실행되지 않는다.
+
+```bash
+sudo useradd -M -s /bin/bash pgrun 2>/dev/null || true
+sudo install -d -o pgrun -g pgrun -m 700 /var/lib/pgledger /var/lib/pgledger-sock
+
+# 비밀번호는 생성해서 파일로만 넘긴다. 명령줄에 적지 않는다.
+python3 -c "import secrets,string; a=string.ascii_letters+string.digits; print(''.join(secrets.choice(a) for _ in range(24)))" \
+  | sudo tee /var/lib/pgledger.pw > /dev/null
+sudo chown pgrun /var/lib/pgledger.pw && sudo chmod 600 /var/lib/pgledger.pw
+
+sudo -u pgrun /opt/pg18/bin/initdb -D /var/lib/pgledger -U ledger \
+  --auth-host=scram-sha-256 --auth-local=trust --pwfile=/var/lib/pgledger.pw -E UTF8
+sudo -u pgrun /opt/pg18/bin/pg_ctl -D /var/lib/pgledger -l /var/lib/pgledger/pg.log \
+  -o '-p 5432 -h 127.0.0.1 -k /var/lib/pgledger-sock' start
+```
+
+`psql` 은 시스템에 깔린 것으로도 된다. 클라이언트가 16 이어도 18 서버에 붙는다. `embedded-postgres` 는 `psql` · `createdb` · `pg_isready` 를 담고 있지 않다.
+
+```bash
+export PGPASSWORD=$(sudo cat /var/lib/pgledger.pw)
+psql -h 127.0.0.1 -p 5432 -U ledger -d postgres -c "CREATE DATABASE ledger"
+psql -h 127.0.0.1 -p 5432 -U ledger -d ledger -Atc "select version()"   # 18.x 가 나와야 함
+```
+
+## 2 · `.env` 작성
+
+```bash
+cd <저장소>
+{ printf 'DATABASE_URL=postgresql://ledger:%s@127.0.0.1:5432/ledger\n' "$(sudo cat /var/lib/pgledger.pw)"
+  printf 'BETTER_AUTH_SECRET=%s\n' "$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')"
+  printf 'BETTER_AUTH_URL=http://localhost:3000\n'
+} > .env
+chmod 600 .env
+```
+
+> **`BETTER_AUTH_URL` 과 브라우저가 접속하는 출처가 반드시 같아야 한다.** 여기에 `localhost` 를 적고 `127.0.0.1` 로 접속하면 로그인이 **403** 으로 막힌다. Better Auth 의 출처 검사다. 아래 브라우저 확인도 `localhost` 로 접속한다.
+
+## 3 · 스키마와 계정
+
+```bash
+npx prisma migrate deploy
+npx prisma generate
+npm run db:seed      # 1회차: 생성
+npm run db:seed      # 2회차: "이미 있습니다" 가 떠야 함
+```
+
+**확인 쿼리.** 숫자만 보지 말고 인덱스가 의도대로 거는지 직접 넣어본다.
+
+```bash
+export PGPASSWORD=$(sudo cat /var/lib/pgledger.pw)
+Q() { psql -h 127.0.0.1 -p 5432 -U ledger -d ledger -Atc "$1"; }
+
+# 테이블 수 — 모델 수 + _prisma_migrations
+Q "select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'"
+
+# 문법으로 선언할 수 없는 인덱스가 실제로 있는지
+Q "select indexname, indexdef from pg_indexes where indexname in ('asset_serial_key','asset_attrs_gin')"
+
+# 부분 유니크 인덱스가 의도대로 거는지 — 시리얼 없는 자산은 여러 건 되어야 함
+Q "insert into asset (id, asset_no, name, updated_at) values
+   (gen_random_uuid(),'V-1','검증1',now()), (gen_random_uuid(),'V-2','검증2',now())"
+Q "insert into asset (id, asset_no, serial, name, updated_at) values (gen_random_uuid(),'V-3','V-DUP','검증3',now())"
+Q "insert into asset (id, asset_no, serial, name, updated_at) values (gen_random_uuid(),'V-4','V-DUP','검증4',now())"  # 거부되어야 함
+Q "delete from asset where asset_no like 'V-%'"
+
+# 시드 결과
+Q "select email, role, \"mustChangePassword\" from \"user\""
+```
+
+## 4 · 서버는 운영 빌드로 띄운다
+
+```bash
+npm run build && npm run start
+```
+
+**`npm run dev` 로 화면을 검증하지 않는다.** 개발 서버는 `/_next/hmr` 웹소켓을 쓰고, 그 연결이 깨지면 하이드레이션이 멈춰 **폼이 통째로 먹통인 것처럼 보인다.** 애플리케이션 결함과 구분되지 않는다. 운영 빌드에는 그 연결이 없다.
+
+## 5 · 브라우저로 끝까지 눌러보기
+
+Playwright 로 자동화한다. 환경에 미리 깔린 브라우저와 패키지 버전이 어긋나면 `executablePath` 로 직접 가리킨다.
+
+```bash
+ls /opt/pw-browsers/            # chromium-<빌드번호> 확인
+node -e "console.log(require.resolve('playwright'))"
+```
+
+```js
+// 저장소 밖에 두고 실행. CommonJS 패키지이므로 기본 import 로 받는다.
+import playwrightPkg from '<playwright 경로>/index.js'
+const { chromium } = playwrightPkg
+
+const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-<빌드번호>/chrome-linux/chrome' })
+const p = await b.newPage()
+p.on('pageerror', (e) => console.log('PAGEERROR', e.message))
+```
+
+확인할 순서. **각 단계의 URL 을 찍어두면 어디서 어긋났는지 바로 보인다.**
+
+| 순서 | 동작 | 기대 |
+|---|---|---|
+| 1 | 비로그인으로 `/ko` | `/ko/login` 으로 보내짐 |
+| 2 | 틀린 비밀번호 | 401, 화면에 머무름 |
+| 3 | 올바른 로그인 | `/ko/password` 로 강제 이동 |
+| 4 | 12자 미만 새 비밀번호 | 거부, 안내 문구 |
+| 5 | 현재 비밀번호를 틀리게 | 거부, 안내 문구 |
+| 6 | 정상 변경 | `/ko` 로 넘어감 |
+| 7 | `/ko` 재접속 | 변경 화면으로 끌려가지 않음 |
+| 8 | 390px 폭 | 가로 스크롤 0 |
+| 9 | 쿠키 비우고 새 비밀번호로 로그인 | `/ko` |
+
+**7번을 빠뜨리지 않는다.** 6번만 보면 통과처럼 보이지만 플래그가 안 내려간 경우 다음 접속에서 다시 갇힌다. 1단계의 가장 심한 결함이 여기서 잡혔다.
+
+비밀번호 입력 칸이 여러 개인 화면은 **id 로 각각 채운다.** 전부 같은 값으로 채우면 "현재 비밀번호 불일치"가 나서 멀쩡한 화면을 결함으로 오진한다.
+
+재시도를 반복하면 속도 제한에 걸려 **429** 가 돌아온다. 그 자체가 정상 동작이다. 창이 지나갈 때까지 기다린 뒤 다시 돌린다.
+
+```bash
+until [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:3000/api/auth/sign-in/email \
+  -H 'Content-Type: application/json' -H 'Origin: http://localhost:3000' \
+  -d '{"email":"nobody@asset-ledger.local","password":"xxxxxxxxxxxx"}')" != "429" ]; do sleep 5; done
+```
+
+**계정을 처음 상태로 되돌릴 때**는 지우고 다시 시드한다.
+
+```bash
+psql -h 127.0.0.1 -p 5432 -U ledger -d ledger -c 'truncate "session", account, "user" cascade'
+npm run db:seed
+```
+
+## 6 · 서버 단독 확인
+
+화면이 의심스러우면 api 를 직접 때려 서버와 화면을 분리한다. 서버가 200 인데 화면이 안 넘어가면 클라이언트 문제다.
+
+```bash
+C=/tmp/c.txt; rm -f $C
+curl -s -c $C -X POST http://localhost:3000/api/auth/sign-in/email \
+  -H 'Content-Type: application/json' -H 'Origin: http://localhost:3000' \
+  -d '{"email":"admin@asset-ledger.local","password":"1234"}' -o /dev/null -w "로그인 %{http_code}\n"
+```
+
+**307 이 돌아오면 proxy 가 가로챈 것이다.** 라우트까지 가지도 않았다는 뜻이므로 `proxy.ts` 의 예외 목록을 본다.
+
+## 완료 조건
+
+- [ ] 서버가 18.x 로 응답함
+- [ ] 테이블 수가 모델 수 + 1 과 일치함
+- [ ] 문법으로 선언할 수 없는 인덱스가 `pg_indexes` 에 있고, 넣어본 결과가 의도와 같음
+- [ ] 시드 2회차가 건너뜀
+- [ ] 위 9단계가 전부 통과함
+- [ ] `npx tsc --noEmit` · `npm run test` · `npm run build` 통과함
+
+## 검증 범위 밖
+
+- **IP 화이트리스트.** 절대 규칙 8 은 nginx 가 `$remote_addr` 로 덮어쓴 `X-Real-IP` 만 읽는 것을 전제로 한다. 이 환경에는 nginx 가 없어 헤더를 채우는 주체가 다르다. 통과해도 운영에서 같다는 보장이 없으므로 EC2 에서 따로 확인한다.
+- **TLS 종료 · 요청 크기 제한 · 백업 · 스케줄 작업.** 모두 EC2 전제다.
+
+## 끝나면
+
+```bash
+sudo -u pgrun /opt/pg18/bin/pg_ctl -D /var/lib/pgledger stop
+```
+
+데이터와 `.env` 는 남기지 않는다. 검증용 가짜 데이터만 들어 있어야 하며, 실제 임직원 정보를 넣은 적이 있으면 그 환경은 폐기 대상이다.
