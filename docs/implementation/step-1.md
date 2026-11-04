@@ -553,7 +553,7 @@ npx prisma migrate dev   # 위에서 적은 SQL 을 적용
 npx prisma generate
 ```
 
-> **주의.** `asset_serial_key` 는 스키마에 표현할 수 없으므로 이후 `migrate dev` 가 이 인덱스를 **빠진 것으로 보고 DROP 하는 마이그레이션을 제안할 수 있음.** [불확실] 7.10.1 에서 실제 제안 여부는 DB 를 붙여 확인해야 함. 제안이 나오면 생성된 파일에서 DROP 문을 지우고 위 CREATE 문을 그대로 다시 붙인다. 지우고 넘기면 시리얼 중복이 조용히 들어온다.
+> **주의.** `asset_serial_key` 는 스키마에 표현할 수 없다. 단계 2 에서 `migrate dev` 를 한 번 더 돌려 확인했고 **7.10.1 은 이 인덱스를 건드리지 않았다.** 다만 보장된 동작은 아니므로, DROP 을 제안하는 마이그레이션이 생기면 그 문장을 지우고 위 CREATE 문을 다시 붙인다. 지우고 넘기면 시리얼 중복이 조용히 들어온다.
 
 **완료 조건**
 
@@ -910,11 +910,19 @@ export async function assignAsset(
 }
 ```
 
-**`vitest.config.ts`**
+**`vitest.config.mts`**
 
 ```ts
-import { defineConfig } from 'vitest/config'
 import { resolve } from 'node:path'
+import { defineConfig } from 'vitest/config'
+
+// service 테스트가 DATABASE_URL 을 필요로 한다. 없으면 조용히 넘어간다.
+// 확장자가 .mts 인 이유 — .ts 로 두면 CommonJS 로 읽혀 import.meta 를 쓸 수 없다.
+try {
+  process.loadEnvFile('.env')
+} catch {
+  // 환경변수로 이미 주입된 경우
+}
 
 export default defineConfig({
   test: {
@@ -923,7 +931,7 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '.next/**', 'tests/e2e/**'],
   },
   resolve: {
-    alias: { '@': resolve(__dirname, '.') },
+    alias: { '@': resolve(import.meta.dirname, '.') },
   },
 })
 ```

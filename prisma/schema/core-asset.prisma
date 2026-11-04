@@ -4,6 +4,8 @@ model Asset {
   serial         String?
   name           String
   classId        String?        @map("class_id") @db.Uuid
+  // 분류를 쓰는 자산이 있으면 DB 가 삭제를 막는다. 선택 관계의 기본값 SetNull 을 쓰지 않는다.
+  class          Classification? @relation(fields: [classId], references: [id], onDelete: Restrict)
   attrs          Json           @default("{}")
   opStatus       OpStatus       @default(IN_STOCK) @map("op_status")
   incidentStatus IncidentStatus @default(NONE) @map("incident_status")

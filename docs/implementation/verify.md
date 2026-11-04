@@ -53,6 +53,8 @@ sudo -u pgrun /opt/pg18/bin/pg_ctl -D /var/lib/pgledger -l /var/lib/pgledger/pg.
   -o '-p 5432 -h 127.0.0.1 -k /var/lib/pgledger-sock' start
 ```
 
+작업 환경이 한동안 쉬면 서버 프로세스가 사라진다. 다음 명령이 `P1001` 로 막히면 죽은 것이므로 같은 `pg_ctl ... start` 를 다시 돌린다. 데이터는 그대로 남아 있다.
+
 `psql` 은 시스템에 깔린 것으로도 된다. 클라이언트가 16 이어도 18 서버에 붙는다. `embedded-postgres` 는 `psql` · `createdb` · `pg_isready` 를 담고 있지 않다.
 
 ```bash

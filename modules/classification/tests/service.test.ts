@@ -1,0 +1,103 @@
+// DB 를 쓰는 테스트다. npm run test:db 로 돌린다.
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { prisma } from '@/core/infra/db'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { Conflict, Forbidden } from '@/core/domain/errors'
+import {
+  createAttrDef, createClass, deleteClass, listAttrDefs, listClassTree, updateClass,
+} from '../service'
+
+const admin: Ctx = { userId: 'u-admin', role: 'ADMIN', personId: null }
+const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
+
+beforeEach(async () => {
+  await prisma.$executeRawUnsafe('TRUNCATE "attr_def", "classification" CASCADE')
+})
+
+afterAll(async () => {
+  await prisma.$executeRawUnsafe('TRUNCATE "attr_def", "classification" CASCADE')
+  await prisma.$disconnect()
+})
+
+describe('인가', () => {
+  it('USER 는 분류를 만들 수 없다', async () => {
+    await expect(createClass(user, { parentId: null, name: '노트북', code: 'NB' }))
+      .rejects.toThrow(Forbidden)
+  })
+
+  it('USER 도 조회는 된다 — 자산 등록 화면이 읽어야 한다', async () => {
+    await createClass(admin, { parentId: null, name: '노트북', code: 'NB' })
+    expect(await listClassTree(user)).toHaveLength(1)
+  })
+})
+
+describe('트리', () => {
+  it('3단계까지만 만들 수 있다', async () => {
+    const a = await createClass(admin, { parentId: null, name: '대', code: 'AA' })
+    const b = await createClass(admin, { parentId: a.id, name: '중', code: 'BB' })
+    const c = await createClass(admin, { parentId: b.id, name: '소', code: 'CC' })
+    expect([a.level, b.level, c.level]).toEqual([1, 2, 3])
+    await expect(createClass(admin, { parentId: c.id, name: '세', code: 'DD' })).rejects.toThrow()
+  })
+
+  it('코드는 트리 전체에서 유일하다 — 자산번호에 들어가기 때문', async () => {
+    await createClass(admin, { parentId: null, name: '노트북', code: 'NB' })
+    await expect(createClass(admin, { parentId: null, name: '넷북', code: 'NB' }))
+      .rejects.toThrow(Conflict)
+  })
+})
+
+describe('삭제 보호', () => {
+  it('하위 분류가 있으면 지울 수 없다', async () => {
+    const a = await createClass(admin, { parentId: null, name: '대', code: 'AA' })
+    await createClass(admin, { parentId: a.id, name: '중', code: 'BB' })
+    await expect(deleteClass(admin, a.id)).rejects.toThrow(Conflict)
+  })
+
+  it('그 분류를 쓰는 자산이 있으면 지울 수 없다', async () => {
+    const a = await createClass(admin, { parentId: null, name: '대', code: 'AA' })
+    await prisma.asset.create({
+      data: { assetNo: 'T-DEL-1', name: '테스트', classId: a.id },
+    })
+    await expect(deleteClass(admin, a.id)).rejects.toThrow(Conflict)
+    await prisma.asset.deleteMany({ where: { assetNo: 'T-DEL-1' } })
+  })
+
+  it('딸린 속성 정의는 분류와 함께 지워진다', async () => {
+    const a = await createClass(admin, { parentId: null, name: '대', code: 'AA' })
+    await createAttrDef(admin, {
+      classId: a.id, key: 'ram', label: '램', type: 'text', required: false, options: null,
+    })
+    await deleteClass(admin, a.id)
+    expect(await prisma.attrDef.count()).toBe(0)
+  })
+})
+
+describe('속성 상속', () => {
+  it('중분류에 정의한 속성이 소분류 조회에 나온다', async () => {
+    const a = await createClass(admin, { parentId: null, name: '대', code: 'AA' })
+    const b = await createClass(admin, { parentId: a.id, name: '중', code: 'BB' })
+    const c = await createClass(admin, { parentId: b.id, name: '소', code: 'CC' })
+
+    await createAttrDef(admin, {
+      classId: b.id, key: 'ram', label: '램', type: 'text', required: false, options: null,
+    })
+    await createAttrDef(admin, {
+      classId: c.id, key: 'ssd', label: 'SSD', type: 'number', required: true, options: null,
+    })
+
+    const defs = await listAttrDefs(admin, c.id)
+    expect(defs.map((d) => d.key).sort()).toEqual(['ram', 'ssd'])
+    expect(defs.find((d) => d.key === 'ram')!.inherited).toBe(true)
+    expect(defs.find((d) => d.key === 'ssd')!.inherited).toBe(false)
+  })
+})
+
+describe('낙관적 잠금', () => {
+  it('그 사이 남이 고쳤으면 저장이 막힌다', async () => {
+    const a = await createClass(admin, { parentId: null, name: '대', code: 'AA' })
+    await updateClass(admin, { id: a.id, version: 0, name: '먼저' })
+    await expect(updateClass(admin, { id: a.id, version: 0, name: '나중' }))
+      .rejects.toThrow(Conflict)
+  })
+})

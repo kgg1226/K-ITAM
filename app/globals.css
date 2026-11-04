@@ -48,3 +48,56 @@ main { padding: 24px 28px; min-width: 0; }
   .shell { grid-template-columns: 1fr; }
   aside { border-right: 0; border-bottom: 1px solid var(--line); }
 }
+
+/* 분류 관리 · 속성 정의 — 클래스 이름은 화면 이름을 접두로 둔다 */
+.cls, .attr { padding: 24px 16px; max-width: 900px; }
+.cls__head h1, .attr__head h1 { font-size: 20px; margin: 0 0 4px; }
+.cls__head p, .attr__head p { color: var(--ink2); font-size: 13px; margin: 0 0 20px; }
+
+.cls__scroll, .attr__scroll { overflow-x: auto; }
+.cls__table, .attr__table {
+  width: 100%; min-width: 420px; border-collapse: collapse; table-layout: fixed;
+}
+.cls__table th, .attr__table th {
+  text-align: left; font-size: 12px; font-weight: 500; color: var(--ink3);
+  padding: 7px 10px; border-bottom: 1px solid var(--line);
+}
+.cls__table td, .attr__table td {
+  padding: 7px 10px; border-bottom: 1px solid var(--line); font-size: 13px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cls__table tbody tr:hover, .attr__table tbody tr:hover { background: var(--sunk); }
+.cls__code, .attr__key { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.cls__actions { text-align: right; }
+
+.chip {
+  display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 999px;
+  background: var(--navyF); color: var(--navy);
+}
+
+.cls__form, .attr__form, .attr__pick {
+  display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-end;
+  margin-top: 20px; padding: 20px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--surface);
+}
+.cls__form label, .attr__form label, .attr__pick label {
+  display: block; font-size: 12.5px; color: var(--ink2); margin-bottom: 4px;
+}
+.cls__form input, .cls__form select,
+.attr__form input, .attr__form select, .attr__pick select {
+  height: 32px; border: 1px solid var(--line2); border-radius: 6px;
+  background: var(--surface); color: var(--ink); padding: 0 8px; font-size: 13px;
+}
+.cls__form input:focus, .attr__form input:focus, .attr__pick select:focus { outline: 1px solid var(--green); }
+.attr__check { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+
+.btn {
+  height: 32px; border-radius: 6px; font-size: 13px; padding: 0 12px;
+  border: 1px solid var(--line2); background: transparent; color: var(--ink2); cursor: pointer;
+}
+.btn--primary { background: var(--green); border-color: var(--green); color: #fff; }
+.btn--danger { border-color: var(--coral); color: var(--coral); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.cls__empty, .attr__empty { color: var(--ink2); font-size: 13px; }
+.cls__error, .attr__error { color: var(--coral); font-size: 12px; margin: 8px 0 0; }
