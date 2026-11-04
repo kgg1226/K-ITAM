@@ -54,7 +54,8 @@ npx prisma migrate dev --name <무엇을_바꿨는지>
 
 - 이름은 영문 snake_case 로 적는다. `add_contract_target` 처럼 내용을 알 수 있게.
 - DB 에 직접 SQL 을 치지 않는다. 쳤다면 스키마와 어긋난다.
-- Prisma 문법으로 안 되는 것(부분 인덱스, GIN)은 `--create-only` 로 빈 마이그레이션을 만들어 직접 적는다.
+- GIN 인덱스는 Prisma 가 지원한다. `@@index([attrs(ops: JsonbOps)], type: Gin, map: "...")` 로 스키마에 적는다.
+- **부분 인덱스**는 문법이 없다. `--create-only` 로 빈 마이그레이션을 만들어 직접 적는다. 스키마에 흔적이 남지 않으므로 이후 `migrate dev` 가 DROP 을 제안할 수 있다 — 제안이 나오면 DROP 문을 지우고 원래 CREATE 문을 다시 붙인다.
 
 ## 앞으로만 가는 마이그레이션
 

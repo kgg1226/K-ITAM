@@ -202,6 +202,9 @@ CREATE INDEX "asset_holder_id_idx" ON "asset"("holder_id");
 CREATE INDEX "asset_os_product_os_release_os_edition_idx" ON "asset"("os_product", "os_release", "os_edition");
 
 -- CreateIndex
+CREATE INDEX "asset_attrs_gin" ON "asset" USING GIN ("attrs" jsonb_ops);
+
+-- CreateIndex
 CREATE INDEX "asset_event_asset_id_occurred_at_idx" ON "asset_event"("asset_id", "occurred_at");
 
 -- CreateIndex

@@ -31,6 +31,8 @@ model Asset {
   @@index([opStatus])
   @@index([holderId])
   @@index([osProduct, osRelease, osEdition])
+  // 분류별 속성 조회용. Prisma 가 GIN 을 직접 지원하므로 스키마에 둔다.
+  @@index([attrs(ops: JsonbOps)], type: Gin, map: "asset_attrs_gin")
   @@map("asset")
 }
 
