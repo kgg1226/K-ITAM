@@ -324,6 +324,8 @@ model Asset {
   @@index([opStatus])
   @@index([holderId])
   @@index([osProduct, osRelease, osEdition])
+  // 분류별 속성 조회용. attrs 안의 키를 조건으로 거는 질의가 이 인덱스를 씀.
+  @@index([attrs(ops: JsonbOps)], type: Gin, map: "asset_attrs_gin")
   @@map("asset")
 }
 
@@ -518,7 +520,7 @@ printf 'provider = "postgresql"\n' > prisma/migrations/migration_lock.toml
 
 `--to-schema-datamodel` 은 7 에서 없어졌음. `--to-schema` 로 씀.
 
-부분 유니크 인덱스와 GIN 인덱스는 Prisma 문법으로 선언할 수 없음. 빈 마이그레이션을 만들어 직접 적음.
+GIN 인덱스는 Prisma 가 `type: Gin` 으로 지원하므로 위 스키마에 적어 둠. **부분 유니크 인덱스만** 문법이 없어 빈 마이그레이션에 직접 적음.
 
 **`터미널 — 인덱스 추가`**
 
@@ -535,14 +537,10 @@ mkdir -p prisma/migrations/20261105000100_asset_indexes
 ```
 -- 시리얼은 값이 있는 행에서만 유일함.
 -- SaaS 계정이나 소모품처럼 시리얼이 없는 자산을 여러 건 등록할 수 있어야 함.
+-- 부분 유니크 인덱스는 Prisma 문법으로 선언할 수 없어 여기에 직접 적음.
 CREATE UNIQUE INDEX "asset_serial_key"
   ON "asset" ("serial")
   WHERE "serial" IS NOT NULL;
-
--- 분류별 속성 조회용. attrs 안의 키를 조건으로 거는 질의가 이 인덱스를 씀.
-CREATE INDEX "asset_attrs_gin"
-  ON "asset"
-  USING GIN ("attrs");
 ```
 
 **`터미널`**
@@ -551,6 +549,8 @@ CREATE INDEX "asset_attrs_gin"
 npx prisma migrate dev   # 위에서 적은 SQL 을 적용
 npx prisma generate
 ```
+
+> **주의.** `asset_serial_key` 는 스키마에 표현할 수 없으므로 이후 `migrate dev` 가 이 인덱스를 **빠진 것으로 보고 DROP 하는 마이그레이션을 제안할 수 있음.** [불확실] 7.10.1 에서 실제 제안 여부는 DB 를 붙여 확인해야 함. 제안이 나오면 생성된 파일에서 DROP 문을 지우고 위 CREATE 문을 그대로 다시 붙인다. 지우고 넘기면 시리얼 중복이 조용히 들어온다.
 
 **완료 조건**
 
