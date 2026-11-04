@@ -1,11 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { signIn } from '@/lib/auth-client'
 
 export default function LoginPage() {
-  const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -21,7 +19,8 @@ export default function LoginPage() {
       setError('아이디 또는 비밀번호가 올바르지 않습니다.')
       return
     }
-    router.push('/ko')
+    // 세션 쿠키가 막 생겼으므로 라우터 캐시를 믿지 않고 통째로 다시 불러온다.
+    window.location.assign('/ko')
   }
 
   return (

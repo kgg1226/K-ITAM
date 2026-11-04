@@ -7,6 +7,10 @@ import { loadGuard } from '@/core/infra/ip-setting'
 
 const PUBLIC = [/^\/api\/auth\//, /^\/[a-z]{2}\/login$/]
 
+// 강제 변경 중에도 지나갈 수 있어야 하는 경로.
+// 플래그를 내리는 api 를 여기서 막으면 변경을 마쳐도 계속 변경 화면으로 끌려온다.
+const PASSWORD_FLOW = [/\/password$/, /^\/api\/me\/password-changed$/]
+
 /**
  * 출처 IP.
  * nginx 가 proxy_set_header X-Real-IP $remote_addr 로 덮어쓴 값만 읽는다.
@@ -38,7 +42,7 @@ export async function proxy(req: NextRequest) {
 
   // 3 · 비밀번호 강제 변경
   const mustChange = (session.user as { mustChangePassword?: boolean }).mustChangePassword
-  if (mustChange && !pathname.endsWith('/password')) {
+  if (mustChange && !PASSWORD_FLOW.some((p) => p.test(pathname))) {
     return NextResponse.redirect(new URL('/ko/password', req.url))
   }
 
@@ -46,5 +50,7 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.).*)'],
+  // _next 전체를 뺀다. static·image 만 빼면 dev 의 /_next/hmr 웹소켓까지 이 함수를 타고,
+  // 업그레이드 요청에 리다이렉트가 돌아가 핸드셰이크가 깨진다.
+  matcher: ['/((?!_next/|favicon.ico|.*\\.).*)'],
 }
