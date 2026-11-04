@@ -15,6 +15,7 @@ ISMS-P 대응 IT 자산관리 시스템. 1인 운영. 설계 문서를 벗어나
 | service·api 를 씀 | `docs/design/04-architecture.md` + `docs/rulebook/03-service.md` |
 | 화면을 만듦 | `docs/screens.md` + `docs/design-system.md` + `docs/rulebook/04-ui.md` |
 | 테스트를 씀 | `docs/rulebook/05-test.md` |
+| 단계를 닫기 전에 돌려서 확인함 | `docs/implementation/verify.md` |
 | 배포·백업·스케줄을 건드림 | `docs/design/05-operations.md` |
 | 라이브러리를 추가하려 함 | `docs/design/06-tech-choices.md` |
 | 이름을 정함 (변수·테이블·함수) | `docs/rulebook/06-glossary.md` |
@@ -49,6 +50,7 @@ ISMS-P 대응 IT 자산관리 시스템. 1인 운영. 설계 문서를 벗어나
 ## 작업 방식
 
 - 한 번에 한 단계만. 완료 조건을 확인하고 다음으로.
+- 단계를 닫기 전에 `docs/implementation/verify.md` 대로 한 번 돌린다. 정적 검사만 통과한 코드는 검증된 것이 아니다.
 - 파일을 추가하기 전에 `npm run test:arch` 를 돌린다.
 - 설계와 다르게 가야 할 이유가 생기면 코드를 바꾸지 말고 먼저 묻는다.
 
