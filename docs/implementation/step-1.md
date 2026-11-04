@@ -29,9 +29,10 @@ npx create-next-app@16.4.5 asset-ledger \
 
 cd asset-ledger
 
-# 스캐폴드가 만든 루트 레이아웃과 페이지를 지운다.
-# app/[locale]/layout.tsx 가 <html> 을 렌더하므로 두면 중첩된다.
-rm app/layout.tsx app/page.tsx app/globals.css
+# 스캐폴드가 만든 페이지와 스타일만 지운다.
+# app/layout.tsx 는 지우지 않는다 — Next.js App Router 의 필수 파일이고
+# <html> 은 이 파일에서만 렌더해야 한다. 아래에서 내용만 최소로 바꾼다.
+rm -f app/page.module.css app/globals.css
 ```
 
 **`터미널 — 의존성 고정 설치`**
@@ -66,22 +67,6 @@ npx playwright install chromium
 }
 ```
 
-**`next.config.ts — 교체`**
-
-```ts
-import type { NextConfig } from 'next'
-
-const nextConfig: NextConfig = {
-  // next dev 가 AI 도구 실행 시 AGENTS.md 에 안내문을 덧붙이지 않게 함.
-  // 규칙은 CLAUDE.md 한 곳에만 둔다.
-  agentRules: false,
-}
-
-export default nextConfig
-```
-
-create-next-app 이 기본으로 켜는 `cacheComponents`·`partialPrefetching` 은 넣지 않는다. 화면 대부분이 로그인 사용자마다 달라 캐시 이득이 작고, 이 문서의 코드는 두 옵션이 꺼진 상태를 전제로 한다.
-
 **`.gitignore — 끝에 추가`**
 
 ```
@@ -92,9 +77,56 @@ create-next-app 이 기본으로 켜는 `cacheComponents`·`partialPrefetching` 
 /.next-profiles
 ```
 
+스캐폴드가 만든 `app/layout.tsx` 와 `app/page.tsx` 의 내용을 아래로 바꾼다.
+
+**`app/layout.tsx`**
+
+```tsx
+// Next.js App Router 의 루트 레이아웃. <html> 과 <body> 는 여기서만 렌더한다.
+// app/[locale]/layout.tsx 가 단계 7 에 생기지만 그것은 사이드바만 그리는 <div> 다.
+import './globals.css'
+
+export const metadata = { title: '자산 원장' }
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="ko">
+      <body>{children}</body>
+    </html>
+  )
+}
+```
+
+**`app/page.tsx`**
+
+```tsx
+import { redirect } from 'next/navigation'
+
+export default function Root() {
+  redirect('/ko')
+}
+```
+
+`app/globals.css` 는 단계 7 에서 채운다. 지금은 빈 파일로 만들어 둔다.
+
+```bash
+touch app/globals.css
+```
+
+**버전 고정.** `npm i` 는 `^7.10.1` 처럼 캐럿을 붙인다. 아래 세 개는 캐럿을 떼고 정확히 박는다.
+
+```bash
+npm pkg set dependencies.prisma=7.10.1
+npm pkg set dependencies.@prisma/client=7.10.1
+npm pkg set dependencies.better-auth=1.7.16
+npm install
+```
+
 **완료 조건**
 
 - [ ] npm run dev 로 기본 화면이 뜸
+- [ ] / 로 가면 /ko 로 넘어가고 404 가 뜸 (단계 7 까지는 정상)
+- [ ] package.json 의 prisma · @prisma/client · better-auth 에 캐럿이 없음
 - [ ] git status 에 .env 가 보이지 않음
 - [ ] npx prisma --version 이 7.10.1 을 출력함
 
@@ -1504,32 +1536,28 @@ export const slots: Slot[] = []
 
 ```tsx
 import { navItems } from '@/core/slots'
-import '../globals.css'
 
+// <html> 과 <body> 는 app/layout.tsx 에만 있다. 여기서 또 렌더하면 중첩된다.
 export default async function LocaleLayout(props: LayoutProps<'/[locale]'>) {
   const { locale } = await props.params
   const items = navItems()
 
   return (
-    <html lang={locale}>
-      <body>
-        <div className="shell">
-          <aside>
-            <div className="brand">자산 원장</div>
-            <nav>
-              {items.length === 0 ? (
-                <p className="empty">아직 등록된 모듈이 없습니다</p>
-              ) : (
-                items.map((i) => (
-                  <a key={i.href} href={`/${locale}${i.href}`}>{i.label}</a>
-                ))
-              )}
-            </nav>
-          </aside>
-          <main>{props.children}</main>
-        </div>
-      </body>
-    </html>
+    <div className="shell">
+      <aside>
+        <div className="brand">자산 원장</div>
+        <nav>
+          {items.length === 0 ? (
+            <p className="empty">아직 등록된 모듈이 없습니다</p>
+          ) : (
+            items.map((i) => (
+              <a key={i.href} href={`/${locale}${i.href}`}>{i.label}</a>
+            ))
+          )}
+        </nav>
+      </aside>
+      <main>{props.children}</main>
+    </div>
   )
 }
 ```

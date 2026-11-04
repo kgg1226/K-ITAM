@@ -68,6 +68,8 @@ Next.js 는 파일시스템 라우팅이라 `slot.ts` 가 라우트를 만들 �
 export { default } from '@/modules/lifecycle/pages/asset-list'
 ```
 
+**`<html>` 과 `<body>` 는 `app/layout.tsx` 에만 있다.** Next.js App Router 의 필수 파일이고, `app/[locale]/layout.tsx` 가 또 렌더하면 중첩된다. `[locale]` 쪽은 사이드바를 그리는 `<div>` 만 반환한다.
+
 `slot.ts` 의 `routes` 는 사이드바 링크를 만들기 위한 선언일 뿐이고, 실제 라우트는 위 파일이 만든다. 둘이 어긋나면 사이드바 링크가 404 로 간다.
 
 **모듈을 제거할 때 이 re-export 파일도 함께 지운다.** 라우트는 자동으로 사라지지 않는다. 사이드바 항목과 번역만 자동으로 사라진다.
