@@ -45,3 +45,6 @@ next-env.d.ts
 !.env.example
 /prisma/*.db
 /.next-profiles
+
+# 문서 배포용 압축 파일
+asset-ledger-docs-*.zip
