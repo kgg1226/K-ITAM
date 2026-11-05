@@ -293,6 +293,14 @@ describe('결제와 월 환산', () => {
     const row = await prisma.contract.findUniqueOrThrow({ where: { id: CON } })
     expect(row.terminatedAt?.toISOString().slice(0, 10)).toBe('2026-06-30')
   })
+
+  it('보관은 해지와 별개로 적힌다', async () => {
+    // 보관은 목록에서 치우기만 한다. 해지와 섞으면 비용 숫자가 틀어진다.
+    await allowed(`update contract set archived_at = now() where id = '${CON}'`)
+    const row = await prisma.contract.findUniqueOrThrow({ where: { id: CON } })
+    expect(row.archivedAt).not.toBeNull()
+    expect(row.terminatedAt).toBeNull()
+  })
 })
 
 describe('첨부', () => {
