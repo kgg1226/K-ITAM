@@ -233,6 +233,8 @@ service 가 지킬 것:
 
 ## 4-D · 화면 6개
 
+모두 만들었다. 계약은 목록만으로 쓸 수 없어 **상세와 등록·수정 폼**을 함께 붙였다.
+
 | 화면 | 경로 | 소유 모듈 | 비고 |
 |---|---|---|---|
 | 소프트웨어 현황 | `/[locale]/software` | **cost** | 좌석(account.reads) + 월 비용·만료일(자기 테이블). 조합 화면이라 층 2 가 소유 |
@@ -241,6 +243,8 @@ service 가 지킬 것:
 | 공용계정 | `/[locale]/accounts/shared` | account | 책임자 변경 시 명단 입력 요구 |
 | 비용 대시보드 | `/[locale]/costs` | cost | 실제 지출과 월 환산을 **나란히** |
 | 계약 목록 | `/[locale]/contracts` | cost | 대상(자산 또는 소프트웨어), 갱신일, 자동 갱신 |
+| 계약 상세 | `/[locale]/contracts/[id]` | cost | 결제·월 환산 이력, 해지·보관·삭제 |
+| 계약 등록·수정 | `/[locale]/contracts/new`, `/[id]/edit` | cost | 환율 자동 적용 체크, 대상 고르기 |
 
 좌석 바는 사용률 5단계, D-day 는 `60/30/15` 네 단계다 (`design-system.md`). D-day 는 단계 3 에서 만든 `dayClass`·`dayText` 를 그대로 쓴다.
 

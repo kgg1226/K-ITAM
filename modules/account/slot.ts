@@ -6,4 +6,8 @@ import type { Slot } from '@/core/slots'
 export const slot: Slot = {
   id: 'account',
   layer: 1,
+  navs: [
+    { label: '계정', href: '/accounts', order: 14 },
+    { label: '공용계정', href: '/accounts/shared', order: 15 },
+  ],
 }

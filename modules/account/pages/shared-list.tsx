@@ -1,0 +1,55 @@
+import { requireCtx } from '@/core/auth/require-ctx'
+import { canManageAccount } from '@/core/domain/auth/policy'
+import { NotFound } from '@/core/domain/errors'
+import { listAssignablePeople } from '@/modules/directory/reads'
+import { listAccessRecords, listAccounts } from '../service'
+import { ko } from '../locales/ko'
+import { SharedCard } from './shared-card'
+
+/**
+ * 공용계정. 사람에게 묶이지 않는 계정이라 **책임자가 반드시 있어야 하고**,
+ * 책임자를 바꿀 때 접근 가능자 명단을 함께 받는다 — 03-flows 11.
+ */
+export default async function SharedListPage(props: {
+  params: Promise<{ locale: string }>
+}) {
+  const ctx = await requireCtx()
+  await props.params
+  // 접근자 명단은 담당자만 본다. 권한이 없으면 화면 자체를 숨긴다 — 07-permissions.
+  if (!canManageAccount(ctx)) throw new NotFound()
+
+  const [rows, people] = await Promise.all([
+    listAccounts(ctx, { isShared: true }),
+    listAssignablePeople(ctx),
+  ])
+
+  const records = await Promise.all(
+    rows.map(async (a) => [a.id, await listAccessRecords(ctx, a.id)] as const),
+  )
+  const byAccount = new Map(records)
+
+  return (
+    <section className="shared-page">
+      <header className="software__head">
+        <h1>{ko.sharedTitle}</h1>
+        <p>{ko.accessNeeded}</p>
+      </header>
+
+      {rows.length === 0 ? (
+        <p className="empty">{ko.sharedEmpty}</p>
+      ) : (
+        <ul className="shared-page__list">
+          {rows.map((a) => (
+            <li key={a.id}>
+              <SharedCard
+                account={a}
+                people={people.map((p) => ({ id: p.id, name: p.name }))}
+                records={byAccount.get(a.id) ?? []}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
