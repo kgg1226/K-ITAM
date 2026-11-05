@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
+import { zDay } from '@/core/http/zod'
 import { changePersonStatus, updatePerson } from '../service'
 
 const Id = z.string().uuid()
@@ -10,14 +11,20 @@ const UpdateInput = z.union([
   z.object({
     version: z.number().int().min(0),
     status: z.enum(['ACTIVE', 'LEAVE', 'LEFT']),
-    retainUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    retainUntil: zDay.optional(),
   }),
-  z.object({
-    version: z.number().int().min(0),
-    name: z.string().trim().min(1).max(60).optional(),
-    orgId: z.string().uuid().nullable().optional(),
-    jobRoleId: z.string().uuid().nullable().optional(),
-  }),
+  z
+    .object({
+      version: z.number().int().min(0),
+      name: z.string().trim().min(1).max(60).optional(),
+      orgId: z.string().uuid().nullable().optional(),
+      jobRoleId: z.string().uuid().nullable().optional(),
+    })
+    // 아무 칸도 없는 요청은 version 만 올리고 빈 이력을 남긴다. 거부한다.
+    .refine(
+      (v) => v.name !== undefined || v.orgId !== undefined || v.jobRoleId !== undefined,
+      '고칠 내용이 없습니다.',
+    ),
 ])
 
 type Params = { params: Promise<{ id: string }> }

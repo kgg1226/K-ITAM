@@ -1,7 +1,11 @@
-import type { Prisma } from '@prisma/client'
+import { Prisma } from '@prisma/client'
 import type { Asset, Grade } from '@/core/domain/asset/types'
-import type { AssetEventRepo, AssetRepo, UnitOfWork } from '@/core/domain/asset/repo'
+import type {
+  AssetEventRepo, AssetNoIssuer, AssetRepo, UnitOfWork,
+} from '@/core/domain/asset/repo'
 import { Conflict } from '@/core/domain/errors'
+import { issueAssetNo } from '@/core/app/asset/asset-no'
+import { dayOf, dayToDate } from '@/core/domain/day'
 import { prisma } from '../db'
 
 type Row = Prisma.AssetGetPayload<Record<string, never>>
@@ -32,9 +36,7 @@ function toDomain(r: Row): Asset {
 }
 
 /** DATE 칸은 화면까지 YYYY-MM-DD 문자열로 다닌다 — 룰북 02. */
-function day(d: Date | null): string | null {
-  return d ? d.toISOString().slice(0, 10) : null
-}
+const day = dayOf
 
 class PrismaAssetRepo implements AssetRepo {
   constructor(private tx: Prisma.TransactionClient) {}
@@ -49,6 +51,11 @@ class PrismaAssetRepo implements AssetRepo {
     return r ? toDomain(r) : null
   }
 
+  async findBySerial(serial: string) {
+    const r = await this.tx.asset.findFirst({ where: { serial } })
+    return r ? toDomain(r) : null
+  }
+
   async create(a: Omit<Asset, 'id' | 'version'>) {
     const r = await this.tx.asset.create({
       data: {
@@ -59,8 +66,8 @@ class PrismaAssetRepo implements AssetRepo {
         holderId: a.holderId,
         ciaC: a.cia.c, ciaI: a.cia.i, ciaA: a.cia.a, ciaSource: a.ciaSource,
         inheritedFrom: a.inheritedFrom,
-        warrantyUntil: a.warrantyUntil ? new Date(a.warrantyUntil) : null,
-        eolUntil: a.eolUntil ? new Date(a.eolUntil) : null,
+        warrantyUntil: a.warrantyUntil ? dayToDate(a.warrantyUntil) : null,
+        eolUntil: a.eolUntil ? dayToDate(a.eolUntil) : null,
         model: a.model, osProduct: a.osProduct,
         osRelease: a.osRelease, osEdition: a.osEdition,
       },
@@ -81,8 +88,8 @@ class PrismaAssetRepo implements AssetRepo {
         auditFlag: a.auditFlag, holderId: a.holderId,
         ciaC: a.cia.c, ciaI: a.cia.i, ciaA: a.cia.a, ciaSource: a.ciaSource,
         inheritedFrom: a.inheritedFrom,
-        warrantyUntil: a.warrantyUntil ? new Date(a.warrantyUntil) : null,
-        eolUntil: a.eolUntil ? new Date(a.eolUntil) : null,
+        warrantyUntil: a.warrantyUntil ? dayToDate(a.warrantyUntil) : null,
+        eolUntil: a.eolUntil ? dayToDate(a.eolUntil) : null,
         model: a.model, osProduct: a.osProduct,
         osRelease: a.osRelease, osEdition: a.osEdition,
       },
@@ -93,6 +100,11 @@ class PrismaAssetRepo implements AssetRepo {
   }
 }
 
+/** 도메인은 DbNull 을 모른다. 경계에서 바꿔 넣는다. */
+function json(v: unknown): Prisma.InputJsonValue | typeof Prisma.DbNull {
+  return v === null || v === undefined ? Prisma.DbNull : (v as Prisma.InputJsonValue)
+}
+
 class PrismaAssetEventRepo implements AssetEventRepo {
   constructor(private tx: Prisma.TransactionClient) {}
 
@@ -100,18 +112,31 @@ class PrismaAssetEventRepo implements AssetEventRepo {
     await this.tx.assetEvent.create({
       data: {
         assetId: e.assetId, type: e.type,
-        before: e.before as Prisma.InputJsonValue,
-        after: e.after as Prisma.InputJsonValue,
+        // 등록 이벤트의 before 는 비어 있다. nullable Json 에 JS null 을 넣으면 Prisma 가 거부한다.
+        before: json(e.before),
+        after: json(e.after),
         actorId: e.actorId, source: e.source,
       },
     })
   }
 }
 
+class PrismaAssetNoIssuer implements AssetNoIssuer {
+  constructor(private tx: Prisma.TransactionClient) {}
+
+  issue(classCode: string | null) {
+    return issueAssetNo(this.tx, classCode)
+  }
+}
+
 export const unitOfWork: UnitOfWork = {
   run(fn) {
     return prisma.$transaction((tx) =>
-      fn({ asset: new PrismaAssetRepo(tx), event: new PrismaAssetEventRepo(tx) }),
+      fn({
+        asset: new PrismaAssetRepo(tx),
+        event: new PrismaAssetEventRepo(tx),
+        assetNo: new PrismaAssetNoIssuer(tx),
+      }),
     )
   },
 }

@@ -3,11 +3,11 @@ import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadDirectory } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
-import type { Cia, PersonDto } from './dto'
+import type { Cia, PersonDto, PersonStatus as PersonStatusValue } from './dto'
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
 export type { Cia, Grade, PersonDto, PersonStatus } from './dto'
-import { listPeople } from './service'
+import { listOrgTree, listPeople } from './service'
 
 function requireRead(ctx: Ctx) {
   if (!canReadDirectory(ctx)) throw new NotFound()
@@ -41,6 +41,50 @@ export async function getPersonGrade(
       a: p.jobRole.ciaA as 1 | 2 | 3,
     },
     jobRoleId: p.jobRole.id,
+  }
+}
+
+/** 자산 목록의 조직 필터용. 트리를 "본사 > 개발팀" 한 줄로 펴서 돌려준다. */
+export async function listOrgOptions(ctx: Ctx): Promise<{ id: string; path: string }[]> {
+  const tree = await listOrgTree(ctx)
+  const out: { id: string; path: string }[] = []
+  const walk = (nodes: typeof tree, prefix: string) => {
+    for (const n of nodes) {
+      const path = prefix ? `${prefix} > ${n.name}` : n.name
+      out.push({ id: n.id, path })
+      walk(n.children, path)
+    }
+  }
+  walk(tree, '')
+  return out
+}
+
+/**
+ * 배정 대상의 상태와 물려줄 등급. 화면이 퇴사자를 걸러도 api 로 직접 부르면 통과하므로
+ * service 가 저장 직전에 다시 본다 — 룰북 03: 화면의 필터는 인가가 아니다.
+ */
+export async function getAssignTarget(
+  ctx: Ctx,
+  personId: string,
+): Promise<{ status: PersonStatusValue; grade: { cia: Cia; jobRoleId: string } | null }> {
+  requireRead(ctx)
+  const p = await prisma.person.findUnique({
+    where: { id: personId },
+    include: { jobRole: true },
+  })
+  if (!p) throw new NotFound(personId)
+  return {
+    status: p.status as PersonStatusValue,
+    grade: p.jobRole
+      ? {
+          cia: {
+            c: p.jobRole.ciaC as 1 | 2 | 3,
+            i: p.jobRole.ciaI as 1 | 2 | 3,
+            a: p.jobRole.ciaA as 1 | 2 | 3,
+          },
+          jobRoleId: p.jobRole.id,
+        }
+      : null,
   }
 }
 

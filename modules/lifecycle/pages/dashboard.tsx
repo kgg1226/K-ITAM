@@ -31,11 +31,11 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
               <span className="dash__label">{ko.dashWipe}</span>
               <strong className="dash__num">{d.wipePending}</strong>
             </Link>
-            <Link className="dash__card" href={assets}>
+            <Link className="dash__card" href={`${assets}?auditFlag=1`}>
               <span className="dash__label">{ko.dashAudit}</span>
               <strong className="dash__num">{d.auditFlagged}</strong>
             </Link>
-            <Link className="dash__card" href={assets}>
+            <Link className="dash__card" href={`${assets}?warranty=month`}>
               <span className="dash__label">{ko.dashWarranty}</span>
               <strong className="dash__num">{d.warrantyThisMonth}</strong>
             </Link>

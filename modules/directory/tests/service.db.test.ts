@@ -20,6 +20,10 @@ async function clean() {
   await prisma.person.deleteMany()
   await prisma.org.deleteMany()
   await prisma.jobRole.deleteMany()
+  // 분류·속성·설정까지 지운다. 앞 파일이 남긴 자산번호 카운터가 다음 파일에 섞이지 않게 한다.
+  await prisma.attrDef.deleteMany()
+  await prisma.classification.deleteMany()
+  await prisma.appSetting.deleteMany()
 }
 
 beforeEach(clean)

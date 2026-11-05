@@ -119,7 +119,7 @@ id, kind, targetId?, channel, sentAt?, result, retryCount, createdAt
 | id | 고정 1. upsert 로만 다룬다 |
 | companyName | 상단에 표시 |
 | logoS3Key? | 아이콘 |
-| assetNoFormat | 예: `{분류}-{YYYY}-{seq:4}` |
+| assetNoFormat | 예: `{분류}-{YYYY}-{seq:4}`. `{YYYY}` 는 **한국 달력 연도**다 (05-operations 시각 규정) |
 | assetNoSeq | 일련번호 카운터 |
 | notifyChannels | jsonb. 알림 종류별·채널별 수신 여부 |
 | updatedAt | |

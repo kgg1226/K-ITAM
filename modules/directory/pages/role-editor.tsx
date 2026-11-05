@@ -29,6 +29,10 @@ export function RoleEditor({ roles, canManage }: { roles: JobRoleDto[]; canManag
   const [draftName, setDraftName] = useState('')
   const [draftCia, setDraftCia] = useState<Cia>({ c: 1, i: 1, a: 1 })
   const [impact, setImpact] = useState<number | null>(null)
+  // 영향 범위를 보고도 한 번 더 누르게 한다 — 등급 변경은 자산 여러 건을 동시에 바꾼다.
+  const [confirming, setConfirming] = useState(false)
+  // 일괄 갱신이 중간에 끊겼을 때 남은 건수. 직무 저장과 무관하게 이어 갱신할 수 있다.
+  const [pending, setPending] = useState<{ roleId: string; count: number } | null>(null)
   const [name, setName] = useState('')
   const [cia, setCia] = useState<Cia>({ c: 1, i: 1, a: 1 })
 
@@ -51,19 +55,51 @@ export function RoleEditor({ roles, canManage }: { roles: JobRoleDto[]; canManag
 
   /** 수정에 들어가면 영향 범위를 먼저 읽어 보여준다 — 설계 1단계. */
   async function startEdit(r: JobRoleDto) {
-    setEditing(r.id); setDraftName(r.name); setDraftCia(r.cia); setError(''); setNotice('')
+    setEditing(r.id); setDraftName(r.name); setDraftCia(r.cia)
+    setError(''); setNotice(''); setConfirming(false); setPending(null)
     const res = await fetch(`/api/directory/job-roles?impact=${r.id}`)
     setImpact(res.ok ? (await res.json()).affected : null)
   }
 
+  function closeEdit() {
+    setEditing(null); setImpact(null); setConfirming(false)
+  }
+
+  /** 아직 등급을 물려받지 못한 자산이 남았는지 본다. */
+  async function loadPending(roleId: string) {
+    const res = await fetch(`/api/directory/job-roles?pending=${roleId}`)
+    if (!res.ok) return
+    const count = (await res.json()).affected as number
+    setPending(count > 0 ? { roleId, count } : null)
+  }
+
   async function saveEdit(r: JobRoleDto) {
+    // 등급이 바뀌는데 물려받은 자산이 있으면 한 번 더 확인한다.
+    const gradeChanged =
+      draftCia.c !== r.cia.c || draftCia.i !== r.cia.i || draftCia.a !== r.cia.a
+    if (gradeChanged && impact !== null && impact > 0 && !confirming) {
+      setConfirming(true)
+      return
+    }
+
     const out = await send(`/api/directory/job-roles/${r.id}`, 'PATCH', {
       version: r.version, name: draftName, cia: draftCia,
     })
     if (out) {
-      setEditing(null)
-      const n = (out as { regraded?: number }).regraded ?? 0
-      if (n > 0) setNotice(`${n}${ko.regraded}`)
+      closeEdit()
+      const { regraded = 0, skipped = 0 } = out as { regraded?: number; skipped?: number }
+      if (regraded > 0) setNotice(`${regraded}${ko.regraded}`)
+      // 건너뛴 건이 있으면 남은 건수를 보여주고 이어 갱신할 길을 준다.
+      if (skipped > 0) await loadPending(r.id)
+    }
+  }
+
+  async function continueRegrade(roleId: string) {
+    const out = await send(`/api/directory/job-roles/${roleId}/regrade`, 'POST')
+    if (out) {
+      const { regraded = 0 } = out as { regraded?: number }
+      setNotice(`${regraded}${ko.regraded}`)
+      await loadPending(roleId)
     }
   }
 
@@ -114,9 +150,11 @@ export function RoleEditor({ roles, canManage }: { roles: JobRoleDto[]; canManag
                         {open ? (
                           <>
                             <button type="button" className="btn btn--primary" disabled={busy}
-                              onClick={() => saveEdit(r)}>{ko.save}</button>
+                              onClick={() => saveEdit(r)}>
+                              {confirming ? ko.regradeGo : ko.save}
+                            </button>
                             <button type="button" className="btn" disabled={busy}
-                              onClick={() => { setEditing(null); setImpact(null) }}>{ko.cancel}</button>
+                              onClick={closeEdit}>{ko.cancel}</button>
                           </>
                         ) : (
                           <>
@@ -139,7 +177,16 @@ export function RoleEditor({ roles, canManage }: { roles: JobRoleDto[]; canManag
       )}
 
       {editing && impact !== null && impact > 0 && (
-        <p className="role__impact" role="status">{impact}{ko.impactOne}</p>
+        <p className="role__impact" role={confirming ? 'alert' : 'status'}>
+          {impact}{confirming ? ko.regradeConfirm : ko.impactOne}
+        </p>
+      )}
+      {pending && (
+        <p className="role__impact" role="alert">
+          {pending.count}{ko.pendingLeft}{' '}
+          <button type="button" className="btn" disabled={busy}
+            onClick={() => continueRegrade(pending.roleId)}>{ko.pendingGo}</button>
+        </p>
       )}
       {notice && <p className="role__notice" role="status">{notice}</p>}
       {error && <p className="role__error" role="alert">{error}</p>}

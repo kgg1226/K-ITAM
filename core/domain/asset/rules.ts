@@ -3,7 +3,8 @@
 import { Conflict } from '@/core/domain/errors'
 import type { Asset, Cia, OpStatus } from './types'
 
-const STOCK_CIA: Cia = { c: 1, i: 1, a: 1 }
+/** 재고 등급. 보유자가 없는 자산은 이 등급이다 — 등록 직후와 초기화 완료 뒤. */
+export const STOCK_CIA: Cia = { c: 1, i: 1, a: 1 }
 
 /** 표에 없는 전이는 거부한다. */
 const ALLOWED: Record<OpStatus, OpStatus[]> = {

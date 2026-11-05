@@ -2,33 +2,59 @@ import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canWriteAsset } from '@/core/domain/auth/policy'
 import { listLeafClasses } from '@/modules/classification/reads'
-import { listAssets } from '../service'
+import { listAssignablePeople, listOrgOptions } from '@/modules/directory/reads'
+import { listAssets, type DateWindow } from '../service'
 import type { IncidentStatus, OpStatus } from '../dto'
-import { isDateUrgent } from '../rules'
+import { dayClass, dayText } from '../rules'
 import { ko } from '../locales/ko'
 
 const OPS: OpStatus[] = ['IN_USE', 'WIPE_PENDING', 'IN_STOCK', 'REPAIR', 'DISPOSED']
 const INCIDENTS: IncidentStatus[] = ['SUSPECT_LOST', 'INVESTIGATING', 'LOST']
+const WINDOWS: DateWindow[] = ['month', 'past']
+
+type Query = {
+  classId?: string
+  opStatus?: string
+  incidentStatus?: string
+  holderId?: string
+  orgId?: string
+  warranty?: string
+  eol?: string
+  auditFlag?: string
+  q?: string
+}
+
+/** 질의 값을 목록 안의 값으로만 좁힌다. 그대로 넘기면 Prisma 까지 내려가 500 이 된다. */
+function pick<T extends string>(value: string | undefined, allowed: readonly T[]): T | undefined {
+  return value && (allowed as readonly string[]).includes(value) ? (value as T) : undefined
+}
 
 export default async function AssetListPage(props: {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ classId?: string; opStatus?: string; incidentStatus?: string; q?: string }>
+  searchParams: Promise<Query>
 }) {
   const ctx = await requireCtx()
   const { locale } = await props.params
   const q = await props.searchParams
 
-  const [rows, classes] = await Promise.all([
-    listAssets(ctx, {
-      classId: q.classId || undefined,
-      opStatus: OPS.includes(q.opStatus as OpStatus) ? (q.opStatus as OpStatus) : undefined,
-      incidentStatus: INCIDENTS.includes(q.incidentStatus as IncidentStatus)
-        ? (q.incidentStatus as IncidentStatus)
-        : undefined,
-      q: q.q || undefined,
-    }),
+  // 고를 수 있는 값을 먼저 읽는다. 자산 질의는 이 목록에 있는 id 만 받는다.
+  const [classes, people, orgs] = await Promise.all([
     listLeafClasses(ctx),
+    listAssignablePeople(ctx),
+    listOrgOptions(ctx),
   ])
+
+  const rows = await listAssets(ctx, {
+    classId: pick(q.classId, classes.map((c) => c.id)),
+    opStatus: pick(q.opStatus, OPS),
+    incidentStatus: pick(q.incidentStatus, INCIDENTS),
+    holderId: pick(q.holderId, people.map((p) => p.id)),
+    orgId: pick(q.orgId, orgs.map((o) => o.id)),
+    warranty: pick(q.warranty, WINDOWS),
+    eol: pick(q.eol, WINDOWS),
+    auditFlag: q.auditFlag === '1' || undefined,
+    q: q.q?.trim() || undefined,
+  })
 
   return (
     <section className="assets">
@@ -53,11 +79,46 @@ export default async function AssetListPage(props: {
           </select>
         </div>
         <div>
-          <label htmlFor="incidentStatus">사고 상태</label>
+          <label htmlFor="incidentStatus">{ko.colIncident}</label>
           <select id="incidentStatus" name="incidentStatus" defaultValue={q.incidentStatus ?? ''}>
             <option value="">{ko.filterAll}</option>
             {INCIDENTS.map((s) => <option key={s} value={s}>{ko.incidentStatus[s]}</option>)}
           </select>
+        </div>
+        <div>
+          <label htmlFor="holderId">{ko.filterHolder}</label>
+          <select id="holderId" name="holderId" defaultValue={q.holderId ?? ''}>
+            <option value="">{ko.filterAll}</option>
+            {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="orgId">{ko.filterOrg}</label>
+          <select id="orgId" name="orgId" defaultValue={q.orgId ?? ''}>
+            <option value="">{ko.filterAll}</option>
+            {orgs.map((o) => <option key={o.id} value={o.id}>{o.path}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="warranty">{ko.filterWarranty}</label>
+          <select id="warranty" name="warranty" defaultValue={q.warranty ?? ''}>
+            <option value="">{ko.filterAll}</option>
+            <option value="month">{ko.windowMonth}</option>
+            <option value="past">{ko.windowPast}</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor="eol">{ko.filterEol}</label>
+          <select id="eol" name="eol" defaultValue={q.eol ?? ''}>
+            <option value="">{ko.filterAll}</option>
+            <option value="month">{ko.windowMonth}</option>
+            <option value="past">{ko.windowPast}</option>
+          </select>
+        </div>
+        <div className="assets__check">
+          <input id="auditFlag" name="auditFlag" type="checkbox" value="1"
+            defaultChecked={q.auditFlag === '1'} />
+          <label htmlFor="auditFlag">{ko.filterAudit}</label>
         </div>
         <div>
           <label htmlFor="q">{ko.search}</label>
@@ -97,16 +158,20 @@ export default async function AssetListPage(props: {
                   </td>
                   <td>
                     {r.incidentStatus !== 'NONE' && (
-                      <span className="chip chip--incident">{ko.incidentStatus[r.incidentStatus]}</span>
+                      <span className={`chip chip--${r.incidentStatus.toLowerCase()}`}>
+                        {ko.incidentStatus[r.incidentStatus]}
+                      </span>
                     )}
                     {r.auditFlag && <span className="tag">{ko.auditTag}</span>}
                   </td>
                   <td className="assets__num">
                     {r.warrantyUntil ? (
-                      <span className={isDateUrgent(r.warrantyDays) ? 'is-urgent' : undefined}>
+                      <>
                         {r.warrantyUntil}
-                        {r.warrantyDays !== null && r.warrantyDays < 0 && ` (${ko.expired})`}
-                      </span>
+                        <small className={`dday ${dayClass(r.warrantyDays)}`}>
+                          {dayText(r.warrantyDays, ko.warrantyEnded)}
+                        </small>
+                      </>
                     ) : ''}
                   </td>
                 </tr>

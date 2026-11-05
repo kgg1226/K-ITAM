@@ -1,8 +1,11 @@
+import { Fragment } from 'react'
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { kstStamp } from '@/core/domain/day'
 import { canDisposeAsset, canWriteAsset } from '@/core/domain/auth/policy'
 import { listAssignablePeople } from '@/modules/directory/reads'
 import { getAsset } from '../service'
+import { dayClass, dayText, daysUntil } from '../rules'
 import { ko } from '../locales/ko'
 import { AssetActions } from './asset-actions'
 
@@ -26,7 +29,9 @@ export default async function AssetDetailPage(props: {
           {a.name}
           <span className={`chip chip--${a.opStatus.toLowerCase()}`}>{ko.opStatus[a.opStatus]}</span>
           {a.incidentStatus !== 'NONE' && (
-            <span className="chip chip--incident">{ko.incidentStatus[a.incidentStatus]}</span>
+            <span className={`chip chip--${a.incidentStatus.toLowerCase()}`}>
+              {ko.incidentStatus[a.incidentStatus]}
+            </span>
           )}
           {a.auditFlag && <span className="tag">{ko.auditTag}</span>}
         </p>
@@ -43,6 +48,7 @@ export default async function AssetDetailPage(props: {
           assetId={a.id}
           allowed={allowed}
           people={people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName }))}
+          hasHolder={Boolean(a.holderId)}
         />
       )}
 
@@ -56,8 +62,10 @@ export default async function AssetDetailPage(props: {
             <dt>{ko.fieldModel}</dt><dd>{a.model ?? '—'}</dd>
             <dt>{ko.fieldOsProduct}</dt>
             <dd>{[a.osProduct, a.osRelease, a.osEdition].filter(Boolean).join(' ') || '—'}</dd>
-            <dt>{ko.fieldWarranty}</dt><dd className="mono">{a.warrantyUntil ?? '—'}</dd>
-            <dt>{ko.fieldEol}</dt><dd className="mono">{a.eolUntil ?? '—'}</dd>
+            <dt>{ko.fieldWarranty}</dt>
+            <dd className="mono"><DayCell day={a.warrantyUntil} past={ko.warrantyEnded} /></dd>
+            <dt>{ko.fieldEol}</dt>
+            <dd className="mono"><DayCell day={a.eolUntil} past={ko.eolEnded} /></dd>
           </dl>
         </div>
 
@@ -72,13 +80,14 @@ export default async function AssetDetailPage(props: {
             <h2>{ko.attrsTitle}</h2>
             <dl>
               {a.attrDefs.map((d) => (
-                <>
-                  <dt key={`${d.key}-t`}>{d.label}</dt>
-                  <dd key={`${d.key}-d`}>
+                // dt·dd 두 칸을 묶으므로 Fragment 에 key 를 준다. <> 에는 key 를 줄 수 없다.
+                <Fragment key={d.key}>
+                  <dt>{d.label}</dt>
+                  <dd>
                     {formatAttr(a.attrs[d.key])}
                     {d.inherited && <span className="tag">상위</span>}
                   </dd>
-                </>
+                </Fragment>
               ))}
             </dl>
           </div>
@@ -94,7 +103,7 @@ export default async function AssetDetailPage(props: {
           <tbody>
             {a.events.map((e) => (
               <tr key={e.id}>
-                <td className="mono">{e.at.replace('T', ' ').slice(0, 16)}</td>
+                <td className="mono">{kstStamp(e.at)}</td>
                 <td>{ko.eventType[e.type] ?? e.type}</td>
                 <td className="mono">{e.actorId ?? ''}</td>
                 <td>{e.source}</td>
@@ -104,6 +113,18 @@ export default async function AssetDetailPage(props: {
         </table>
       </div>
     </section>
+  )
+}
+
+/** 만료일 한 칸. 날짜 아래에 D-day 를 작게 붙인다. */
+function DayCell({ day, past }: { day: string | null; past: string }) {
+  if (!day) return <>—</>
+  const d = daysUntil(day)
+  return (
+    <>
+      {day}
+      <small className={`dday ${dayClass(d)}`}>{dayText(d, past)}</small>
+    </>
   )
 }
 

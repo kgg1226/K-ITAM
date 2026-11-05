@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { actionsFor, daysUntil, isDateUrgent, isHeld } from './rules'
+import { actionsFor, dayClass, dayText, daysUntil, isHeld } from './rules'
 
+// 한국 시각으로 11월 5일 오후 6시. UTC 로 세면 아직 11월 5일 오전이다.
 const today = new Date('2026-11-05T09:00:00Z')
 
 describe('날짜', () => {
@@ -11,11 +12,36 @@ describe('날짜', () => {
     expect(daysUntil(null, today)).toBeNull()
   })
 
-  it('30일 이하와 지난 건만 급한 것으로 본다', () => {
-    expect(isDateUrgent(31)).toBe(false)
-    expect(isDateUrgent(30)).toBe(true)
-    expect(isDateUrgent(-1)).toBe(true)
-    expect(isDateUrgent(null)).toBe(false)
+  it('양식이 아닌 값은 센 척하지 않는다', () => {
+    expect(daysUntil('2026-11', today)).toBeNull()
+    expect(daysUntil('어제', today)).toBeNull()
+  })
+
+  it('한국 시각 기준으로 센다', () => {
+    // UTC 로는 11월 5일, 한국으로는 11월 6일인 시각.
+    const night = new Date('2026-11-05T16:00:00Z')
+    expect(daysUntil('2026-11-06', night)).toBe(0)
+    expect(daysUntil('2026-11-06', today)).toBe(1)
+  })
+
+  it('D-day 를 네 단계로 가른다', () => {
+    expect(dayClass(61)).toBe('d0')
+    expect(dayClass(60)).toBe('d1')
+    expect(dayClass(31)).toBe('d1')
+    expect(dayClass(30)).toBe('d2')
+    expect(dayClass(16)).toBe('d2')
+    expect(dayClass(15)).toBe('d3')
+    expect(dayClass(-1)).toBe('d3')
+    expect(dayClass(null)).toBe('')
+  })
+
+  it('지난 건은 D+ 로, 1년 넘게 지난 건은 말로 적는다', () => {
+    expect(dayText(12)).toBe('D-12')
+    expect(dayText(0)).toBe('D-0')
+    expect(dayText(-3)).toBe('D+3')
+    expect(dayText(-400, '보증 종료')).toBe('보증 종료')
+    expect(dayText(-400)).toBe('D+400')
+    expect(dayText(null)).toBe('')
   })
 })
 
@@ -36,9 +62,16 @@ describe('화면에 띄울 동작', () => {
     expect(actionsFor('IN_USE', true)).not.toContain('DISPOSE')
   })
 
-  it('수리 중 보유자가 없으면 돌려줄 곳이 없다', () => {
+  it('수리 중에는 보유자가 없어도 꺼낼 길을 준다', () => {
+    // 전이표에 REPAIR → WIPE_PENDING 이 있다. 빈 배열을 주면 화면에서 자산이 갇힌다.
     expect(actionsFor('REPAIR', true)).toEqual(['REPAIR_OUT'])
-    expect(actionsFor('REPAIR', false)).toEqual([])
+    expect(actionsFor('REPAIR', false)).toEqual(['REPAIR_OUT'])
+  })
+
+  it('사고가 난 자산은 배정하지 않는다', () => {
+    expect(actionsFor('IN_STOCK', false, 'LOST')).toEqual(['REPAIR_IN', 'DISPOSE'])
+    expect(actionsFor('IN_STOCK', false, 'SUSPECT_LOST')).not.toContain('ASSIGN')
+    expect(actionsFor('IN_STOCK', false, 'NONE')).toContain('ASSIGN')
   })
 
   it('폐기에서는 할 수 있는 것이 없다', () => {

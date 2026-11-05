@@ -16,6 +16,12 @@ export const canManageClassification = (ctx: Ctx) => isAdmin(ctx)
 /** 자산 밖의 변경 이력은 ADMIN 이상만 본다. 설정·권한 변경 내역이 들어 있다. */
 export const canReadChangeLog = (ctx: Ctx) => isAdmin(ctx)
 
+/**
+ * 자산 이력 전체를 볼 수 있는지. 07-permissions.md 의 dto 표 —
+ * USER 는 최근 5건, ADMIN 이상은 전체다.
+ */
+export const canSeeFullAssetHistory = (ctx: Ctx) => isAdmin(ctx)
+
 /** 임직원·조직·직무 조회는 전사 공개. 자산 배정 화면이 사람 목록을 읽어야 한다. */
 export const canReadDirectory = (_ctx: Ctx) => true
 
