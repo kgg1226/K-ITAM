@@ -54,6 +54,14 @@ export const canReadSoftware = (_ctx: Ctx) => true
 export const canManageAccount = (ctx: Ctx) => isAdmin(ctx)
 
 /**
+ * 남의 계정까지 볼 수 있는지. **USER 는 자기 계정만 본다** — 07-permissions.
+ *
+ * 좌석 숫자를 보여주는 일과 계정 식별자를 보여주는 일은 다른 결정이다.
+ * 계정 식별자(`ops-root` 같은)와 관리자 여부는 공격 표면이다.
+ */
+export const canReadAllAccounts = (ctx: Ctx) => isAdmin(ctx)
+
+/**
  * 금액을 볼 수 있는지. 구매가·계약 금액·플랜 단가가 모두 여기 걸린다.
  * 다른 권한과 달리 **조회 자체를 제한한다** — dto 에서 필드를 뺀다.
  */

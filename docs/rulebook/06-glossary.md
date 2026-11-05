@@ -36,7 +36,7 @@
 | 뜻 | 쓸 이름 | 쓰지 말 것 |
 |---|---|---|
 | 소프트웨어 | `software` | app, saas, service, product |
-| 라이선스 등급 | `licenseTier` | plan, edition |
+| 라이선스 플랜 | `licensePlan` / `license_plan` | `licenseTier`, `등급`, `tier` |
 | 좌석 | `seat` | license (좌석 의미로), slot |
 | 계정 | `account` | credential, login |
 | 공용계정 | `sharedAccount` | commonAccount, groupAccount |

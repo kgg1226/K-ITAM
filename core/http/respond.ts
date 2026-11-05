@@ -10,6 +10,8 @@ const PRISMA_STATUS: Record<string, number> = {
   P2025: 404, // 대상 행이 그 사이 사라짐
   P2023: 400, // 값의 형식이 컬럼 타입과 맞지 않음 (uuid 아닌 문자열 등)
   P2007: 400, // 값이 컬럼 제약을 벗어남 (길이 초과 등)
+  P2000: 400, // 값이 컬럼 길이를 넘음
+  P2020: 400, // 숫자가 컬럼 범위를 넘음 (Decimal 자리 초과)
 }
 
 function prismaCode(e: unknown): string | null {

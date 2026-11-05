@@ -31,7 +31,7 @@ export type SoftwareDto = {
   note: string | null
   /** 플랜별 좌석. 상한이 없는 플랜도 들어온다. */
   plans: PlanDto[]
-  /** 활성 계정 수 (좌석 소비 여부와 무관). 관리 전용 계정까지 센다. */
+  /** 해제되지 않은 계정 수 (좌석 소비 여부와 무관). 관리 전용 계정까지 센다. */
   accountCount: number
 }
 
@@ -49,18 +49,33 @@ export type AccountDto = {
   isShared: boolean
   ownerId: string | null
   ownerName: string | null
-  loginId: string | null
+  /**
+   * 그 서비스에서의 계정 식별자. 남의 계정은 관리자에게만 온다 — 07-permissions.
+   * 없는 것과 가려진 것을 구분할 수 있게 필드를 아예 뺀다.
+   */
+  loginId?: string | null
   status: AccountStatus
 }
 
-/** 퇴사자가 아직 들고 있는 활성 계정. 비어야 정상인 목록이다. */
+/**
+ * 퇴사자가 아직 들고 있는 계정. 비어야 정상인 목록이다.
+ * 정지된 계정도 올라온다 — 정지는 원장 안의 표시일 뿐 SaaS 쪽 계정은 남아 있다.
+ */
 export type ReclaimRowDto = {
   accountId: string
+  /** 목록에서 바로 해제를 누를 수 있게 함께 보낸다 — 함정 22. */
+  version: number
   softwareName: string
   planName: string | null
+  /** SaaS 쪽에서 무엇을 지울지 알려면 필요하다. 이 목록은 관리자만 본다. */
+  loginId: string | null
+  status: AccountStatus
   personId: string
   personName: string
-  /** 공용계정 책임자가 퇴사한 경우. 보유자 쪽과 이유가 다르다. */
+  /**
+   * 할 일이 다르다. `HOLDER_LEFT` 는 계정을 지우고 해제하는 일,
+   * `OWNER_LEFT` 는 책임자를 새로 지정하는 일이다 — 03-flows 10.
+   */
   reason: 'HOLDER_LEFT' | 'OWNER_LEFT'
 }
 
@@ -78,5 +93,15 @@ export type AccessRecordDto = {
 export type AssignResultDto = {
   id: string
   /** 상한을 넘겼으면 넘긴 수. 0 이면 넘지 않았다. */
+  over: number
+}
+
+/** 플랜 하나의 좌석. cost 가 현황 화면의 막대를 그릴 때 쓴다. */
+export type SeatCountDto = {
+  planId: string
+  name: string
+  /** null 이면 상한이 없다. 막대를 그리지 않고 이용자 수만 적는다. */
+  seatTotal: number | null
+  used: number
   over: number
 }

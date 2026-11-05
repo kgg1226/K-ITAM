@@ -312,14 +312,30 @@ psql -h 127.0.0.1 -p 5432 -U ledger -d postgres -c "drop database ledger_fresh"
 ### 소프트웨어 · 계정 (단계 4-B)
 
 화면은 4-D 에서 만든다. 이 조각은 **DB 테스트와 api 왕복**이 검증의 전부다.
-`modules/account/tests/service.db.test.ts` 30건이 service 를, 로그인 뒤 `fetch` 로 도는
+`modules/account/tests/service.db.test.ts` 47건이 service 를, 로그인 뒤 `fetch` 로 도는
 api 왕복이 입력 검증과 상태 코드를 본다.
+
+**`USER` 행을 api 로 확인하려면** 검증 DB 에 역할이 `USER` 인 계정이 필요하다. 없으면
+`update "user" set role='USER' where email='admin@asset-ledger.local'` 로 잠시 바꿔 확인하고
+되돌린다. service 쪽은 DB 테스트가 `personId` 를 넣은 `Ctx` 로 덮는다.
 
 | 확인 | 기대 |
 |---|---|
-| USER 로 소프트웨어 등록 | 403 |
+| USER 로 소프트웨어 등록 | **404** — 없는 것과 권한 없는 것을 구분해 응답하지 않는다 |
 | USER 로 소프트웨어 조회 | 200 — 전사 공개 |
 | USER 의 플랜에 단가 | **필드가 없다** (0 이 아니다) |
+| USER 로 계정 목록 | **자기 계정만** 온다. 남의 id 로 질의해도 자기 것만 |
+| USER 로 접근자 명단 · 회수 대기 | 404 |
+| USER 에게 남의 계정 식별자 | 필드가 없다. 자기 계정의 것은 온다 |
+| 정지(SUSPENDED) 계정 | 좌석에서 빠지고, 퇴사하면 회수 대기에는 올라온다 |
+| 좌석 상한 `0` 에 한 명 | `over: 1` — `null` 과 뜻이 다르다 |
+| 낡은 `version` 으로 저장 | 409 (소프트웨어·플랜·계정·해제 모두) |
+| 해제된 계정 수정·책임자 변경·명단 기록 | 모두 409 |
+| 개인 계정에 명단 | 400, 접근자 표에 행이 생기지 않는다 |
+| 명단에 없는 임직원 uuid | 400, 계정도 함께 롤백 |
+| 플랜 없는 계정 둘 | 409 — 한 사람에게 하나만 |
+| 단가 13자리 | 400 (500 아님) |
+| 해제 뒤 `accountCount` | 0 — `listAccounts` 와 숫자가 맞는다 |
 | 좌석 소비 끈 계정 | 좌석 수에 안 세어진다 |
 | 관리자 토글만 켜기 | 좌석 수가 변하지 않는다 |
 | 상한 없는 플랜에 계정 3개 | `seatTotal` null · `over` 0 |

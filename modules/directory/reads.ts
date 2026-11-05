@@ -88,6 +88,38 @@ export async function getAssignTarget(
   }
 }
 
+/**
+ * 사람의 상태. 계정을 줄 수 있는 사람인지 판단하는 데 쓴다.
+ * 이름을 함께 읽는 조인과 달리 **판단에 쓰는 값은 reads 를 거친다** — 절대 규칙 3.
+ * directory 가 LEFT 의 뜻을 바꾸면 여기 한 곳만 보면 된다.
+ */
+export async function getPersonStatus(
+  ctx: Ctx,
+  personId: string,
+): Promise<PersonStatusValue> {
+  requireRead(ctx)
+  const p = await prisma.person.findUnique({
+    where: { id: personId },
+    select: { status: true },
+  })
+  if (!p) throw new NotFound(personId)
+  return p.status as PersonStatusValue
+}
+
+/** 여러 사람의 이름을 한 번에. 목록에서 건마다 부르지 않게 둔다. */
+export async function listPersonNames(
+  ctx: Ctx,
+  ids: string[],
+): Promise<Map<string, string>> {
+  requireRead(ctx)
+  if (ids.length === 0) return new Map()
+  const rows = await prisma.person.findMany({
+    where: { id: { in: [...new Set(ids)] } },
+    select: { id: true, name: true },
+  })
+  return new Map(rows.map((r) => [r.id, r.name]))
+}
+
 /** 자산 목록·상세에서 보유자 이름을 보여줄 때 쓴다. */
 export async function getPersonName(ctx: Ctx, personId: string): Promise<string> {
   requireRead(ctx)
