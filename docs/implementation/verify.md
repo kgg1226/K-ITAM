@@ -283,6 +283,32 @@ curl -s -c $C -X POST http://localhost:3000/api/auth/sign-in/email \
 
 8번과 9번을 빠뜨리지 않는다. dto 에 `version` 이 없으면 두 번째 저장이 영구히 409 가 되는데, 한 번만 눌러 보면 통과처럼 보인다.
 
+### 스키마 제약 (단계 4-A)
+
+화면이 없는 조각이므로 psql 과 DB 테스트가 검증의 전부다. `npm run test:db` 가 `tests/schema/` 를 함께 돌린다.
+
+```bash
+# 빈 DB 에서 끝까지 도는지 — 이것을 건너뛰면 배포에서 처음 깨진다
+psql -h 127.0.0.1 -p 5432 -U ledger -d postgres -c "create database ledger_fresh owner ledger"
+DATABASE_URL="postgresql://ledger:$PGPASSWORD@127.0.0.1:5432/ledger_fresh" npx prisma migrate deploy
+psql ... -d ledger_fresh -Atc "select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'"
+psql ... -d ledger_fresh -Atc "select count(*) from pg_constraint where contype='c' and connamespace='public'::regnamespace"
+psql -h 127.0.0.1 -p 5432 -U ledger -d postgres -c "drop database ledger_fresh"
+```
+
+| 확인 | 기대 |
+|---|---|
+| 빈 DB 에 `migrate deploy` | 전부 적용. 테이블 29개, CHECK 10개 |
+| `select conname from pg_constraint where contype='c'` | 10개가 다 보임 — 마이그레이션을 손으로 고치다 빠뜨리기 쉽다 |
+| 계약 대상에 자산과 소프트웨어를 둘 다 | 막힘 |
+| 공용계정에 보유자를 넣음 | 막힘 |
+| 좌석 수 `null` / `0` / `-1` | 받음 / 받음 / 막힘 |
+| 월 환산 `2026-13` · `2026-1` | 둘 다 막힘 |
+| 등급이 달린 소프트웨어 삭제 | 막힘 |
+| 계약 삭제 | 그 계약의 대상·월 환산만 함께 사라짐 |
+
+**CHECK 제약은 Prisma 스키마 문법으로 선언할 수 없다.** 마이그레이션 SQL 에만 있으므로 아무도 지켜 주지 않는다. `tests/schema/constraints.db.test.ts` 가 그 자리를 메운다.
+
 ## 검증 범위 밖
 
 - **IP 화이트리스트.** 절대 규칙 8 은 nginx 가 `$remote_addr` 로 덮어쓴 `X-Real-IP` 만 읽는 것을 전제로 한다. 이 환경에는 nginx 가 없어 헤더를 채우는 주체가 다르다. 통과해도 운영에서 같다는 보장이 없으므로 EC2 에서 따로 확인한다.

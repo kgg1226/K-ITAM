@@ -31,6 +31,10 @@ model Person {
   jobRole   JobRole?         @relation(fields: [jobRoleId], references: [id], onDelete: Restrict)
   assets    Asset[]
   disposals PersonDisposal[]
+  // 소프트웨어 계정. 보유자와 공용계정 책임자를 갈라 둔다.
+  accounts      SoftwareAccount[]     @relation("AccountHolder")
+  ownedAccounts SoftwareAccount[]     @relation("AccountOwner")
+  accesses      SharedAccountAccess[]
 
   @@index([orgId])
   @@index([jobRoleId])

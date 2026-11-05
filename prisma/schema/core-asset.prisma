@@ -29,6 +29,8 @@ model Asset {
   holder      Person?      @relation(fields: [holderId], references: [id])
   events      AssetEvent[]
   attachments Attachment[]
+  // 계약 대상. 자산을 지울 때 계약이 걸려 있으면 DB 가 막는다.
+  contractTargets ContractTarget[]
 
   @@index([opStatus])
   @@index([holderId])

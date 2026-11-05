@@ -1,0 +1,108 @@
+/// 소프트웨어 · 라이선스 등급 · 계정 · 공용계정 접근자.
+/// docs/design/02-data-model.md 의 페이즈 1, docs/implementation/step-4.md 의 4-A.
+/// 계약을 가리키는 칸을 두지 않는다 — 소프트웨어 ↔ 계약은 contract_target 하나로만 잇는다.
+model Software {
+  id        String       @id @default(uuid()) @db.Uuid
+  name      String       @unique
+  vendor    String?
+  type      SoftwareType
+  note      String?
+  version   Int          @default(0)
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+
+  tiers    LicenseTier[]
+  accounts SoftwareAccount[]
+  targets  ContractTarget[]
+
+  @@index([type])
+  @@map("software")
+}
+
+/// Figma 의 뷰어·데브·풀처럼 한 소프트웨어 아래 등급이 여럿일 때 쓴다.
+model LicenseTier {
+  id         String   @id @default(uuid()) @db.Uuid
+  softwareId String   @map("software_id") @db.Uuid
+  name       String
+  /// null 이면 좌석 개념이 없다 (내부 시스템). 0 은 "좌석을 다 뺐다" 로 뜻이 다르다.
+  seatTotal  Int?     @map("seat_total")
+  unitPrice  Decimal? @map("unit_price") @db.Decimal(14, 2)
+  /// ISO 4217 세 자리
+  currency   String?
+  order      Int      @default(0)
+  version    Int      @default(0)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  // 등급을 쓰는 계정이 있으면 DB 가 삭제를 막는다.
+  software Software          @relation(fields: [softwareId], references: [id], onDelete: Restrict)
+  accounts SoftwareAccount[]
+
+  @@unique([softwareId, name])
+  @@index([softwareId])
+  @@map("license_tier")
+}
+
+/// SaaS·내부시스템 계정. isAdmin 과 consumesSeat 는 별개 축이다 — docs/design/03-flows.md 10.
+/// "회수 대기" 칸을 두지 않는다. personId 가 가리키는 사람이 LEFT 인데 status 가 ACTIVE 면 그것이 회수 대기다.
+model SoftwareAccount {
+  id           String        @id @default(uuid()) @db.Uuid
+  softwareId   String        @map("software_id") @db.Uuid
+  tierId       String?       @map("tier_id") @db.Uuid
+  /// 공용계정이면 비운다. CHECK 가 isShared 와 짝을 맞춘다.
+  personId     String?       @map("person_id") @db.Uuid
+  /// 권한. 좌석 수에 영향을 주지 않는다.
+  isAdmin      Boolean       @default(false) @map("is_admin")
+  /// 좌석 집계는 이 칸만 센다.
+  consumesSeat Boolean       @default(true) @map("consumes_seat")
+  isShared     Boolean       @default(false) @map("is_shared")
+  /// 공용계정 책임자. 상시 1명 유지한다.
+  ownerId      String?       @map("owner_id") @db.Uuid
+  /// 그 서비스에서의 계정 식별자
+  loginId      String?       @map("login_id")
+  status       AccountStatus @default(ACTIVE)
+  version      Int           @default(0)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  software Software    @relation(fields: [softwareId], references: [id], onDelete: Restrict)
+  tier     LicenseTier? @relation(fields: [tierId], references: [id], onDelete: Restrict)
+  person   Person?     @relation("AccountHolder", fields: [personId], references: [id], onDelete: Restrict)
+  owner    Person?     @relation("AccountOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  accesses SharedAccountAccess[]
+
+  @@index([softwareId, tierId])
+  @@index([personId])
+  @@index([ownerId])
+  @@map("software_account")
+}
+
+/// 공용계정 접근 가능자. 시점마다 행이 쌓인다 — 현재 명단을 덮어쓰지 않는다.
+/// docs/design/03-flows.md 11. 그래서 유니크 제약을 걸지 않는다.
+model SharedAccountAccess {
+  id         String   @id @default(uuid()) @db.Uuid
+  accountId  String   @map("account_id") @db.Uuid
+  personId   String   @map("person_id") @db.Uuid
+  recordedAt DateTime @default(now()) @map("recorded_at")
+  /// 기록한 사람 (user.id)
+  recordedBy String?  @map("recorded_by")
+
+  account SoftwareAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  person  Person          @relation(fields: [personId], references: [id], onDelete: Restrict)
+
+  @@index([accountId, recordedAt])
+  @@index([personId])
+  @@map("shared_account_access")
+}
+
+enum SoftwareType {
+  saas
+  internal
+  package
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  CLOSED
+}
