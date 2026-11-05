@@ -14,6 +14,8 @@ export type Asset = {
   assetNo: string
   serial: string | null
   name: string
+  /** 말단 분류. 속성 입력칸과 자산번호의 {분류} 자리를 정한다. */
+  classId: string | null
   attrs: Record<string, unknown>
   opStatus: OpStatus
   incidentStatus: IncidentStatus
@@ -21,6 +23,15 @@ export type Asset = {
   holderId: string | null
   cia: Cia
   ciaSource: CiaSource
+  /** 등급을 물려준 직무. 재고가 되면 비운다. */
+  inheritedFrom: string | null
+  /** 상태가 아니라 날짜다. 지나도 계속 쓴다. */
+  warrantyUntil: string | null
+  eolUntil: string | null
+  model: string | null
+  osProduct: string | null
+  osRelease: string | null
+  osEdition: string | null
 }
 
 export type AssetEventInput = {

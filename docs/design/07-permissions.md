@@ -105,6 +105,8 @@ export const canManageDirectory = (ctx: Ctx) => isAdmin(ctx)
 export const canMarkPersonLeft = (ctx: Ctx) => isSuper(ctx)
 ```
 
+> 위 블록의 `canReadAsset` · `canWriteAsset` · `canDisposeAsset` 는 자산을 인자로 받지 않는 형태로 구현되어 있다. 자산 조회·수정 권한이 지금은 역할만으로 갈리기 때문이다. 건별 판단이 필요해지면(예: 본인 자산만 수정) 인자를 늘리고 호출 지점을 고친다 — 호출 지점은 이미 전부 남아 있다.
+
 `canReadAsset` 이 항상 `true` 라고 해서 **호출을 생략하지 않는다.** 정책이 바뀌면 이 함수 하나만 고치면 되도록 호출 지점을 전부 남긴다.
 
 ## dto 가 거르는 것

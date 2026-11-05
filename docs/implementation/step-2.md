@@ -106,6 +106,18 @@ export const canManageDirectory = (ctx: Ctx) => isAdmin(ctx)
 
 /** 퇴사 처리와 파기는 최고관리자만. 되돌릴 수 없는 처리다. */
 export const canMarkPersonLeft = (ctx: Ctx) => isSuper(ctx)
+
+// ── 자산 ──────────────────────────────────────────────
+// 07-permissions 의 표: 조회는 전사, 등록·수정·배정·회수·초기화는 ADMIN,
+// 폐기는 SUPERADMIN 전용이다.
+
+/** 자산 조회는 전사 공개. 필드 제한은 dto 가 한다. 늘 true 라도 호출을 생략하지 않는다. */
+export const canReadAsset = (_ctx: Ctx) => true
+
+export const canWriteAsset = (ctx: Ctx) => isAdmin(ctx)
+
+/** 폐기는 되돌릴 수 없으므로 최고관리자만. */
+export const canDisposeAsset = (ctx: Ctx) => isSuper(ctx)
 ```
 
 **`core/auth/require-ctx.ts`**
@@ -968,6 +980,9 @@ import { canReadClassification } from '@/core/domain/auth/policy'
 import { prisma } from '@/core/infra/db'
 import { Conflict, NotFound } from '@/core/domain/errors'
 import type { AttrDefDto, ClassDto, ClassPathDto } from './dto'
+
+// 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
+export type { AttrDefDto, AttrType, ClassDto, ClassPathDto } from './dto'
 import { listAttrDefs } from './service'
 import { validateAttrValues } from './rules'
 
@@ -1055,9 +1070,10 @@ export const slot: Slot = {
 import type { Slot } from '@/core/slots'
 import { slot as classification } from './classification/slot'
 import { slot as directory } from './directory/slot'
+import { slot as lifecycle } from './lifecycle/slot'
 
 // 모듈을 추가할 때 여기에 한 줄씩 넣는다. 지울 때도 여기서 한 줄을 뺀다.
-export const slots: Slot[] = [classification, directory]
+export const slots: Slot[] = [classification, directory, lifecycle]
 ```
 
 **`modules/classification/locales/ko.ts`**

@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import type { Asset, Grade } from '@/core/domain/asset/types'
 import type { AssetEventRepo, AssetRepo, UnitOfWork } from '@/core/domain/asset/repo'
+import { Conflict } from '@/core/domain/errors'
 import { prisma } from '../db'
 
 type Row = Prisma.AssetGetPayload<Record<string, never>>
@@ -12,6 +13,7 @@ function toDomain(r: Row): Asset {
     assetNo: r.assetNo,
     serial: r.serial,
     name: r.name,
+    classId: r.classId,
     attrs: (r.attrs ?? {}) as Record<string, unknown>,
     opStatus: r.opStatus,
     incidentStatus: r.incidentStatus,
@@ -19,7 +21,19 @@ function toDomain(r: Row): Asset {
     holderId: r.holderId,
     cia: { c: r.ciaC as Grade, i: r.ciaI as Grade, a: r.ciaA as Grade },
     ciaSource: r.ciaSource,
+    inheritedFrom: r.inheritedFrom,
+    warrantyUntil: day(r.warrantyUntil),
+    eolUntil: day(r.eolUntil),
+    model: r.model,
+    osProduct: r.osProduct,
+    osRelease: r.osRelease,
+    osEdition: r.osEdition,
   }
+}
+
+/** DATE 칸은 화면까지 YYYY-MM-DD 문자열로 다닌다 — 룰북 02. */
+function day(d: Date | null): string | null {
+  return d ? d.toISOString().slice(0, 10) : null
 }
 
 class PrismaAssetRepo implements AssetRepo {
@@ -39,10 +53,16 @@ class PrismaAssetRepo implements AssetRepo {
     const r = await this.tx.asset.create({
       data: {
         assetNo: a.assetNo, serial: a.serial, name: a.name,
+        classId: a.classId,
         attrs: a.attrs as Prisma.InputJsonValue,
         opStatus: a.opStatus, incidentStatus: a.incidentStatus,
         holderId: a.holderId,
         ciaC: a.cia.c, ciaI: a.cia.i, ciaA: a.cia.a, ciaSource: a.ciaSource,
+        inheritedFrom: a.inheritedFrom,
+        warrantyUntil: a.warrantyUntil ? new Date(a.warrantyUntil) : null,
+        eolUntil: a.eolUntil ? new Date(a.eolUntil) : null,
+        model: a.model, osProduct: a.osProduct,
+        osRelease: a.osRelease, osEdition: a.osEdition,
       },
     })
     return toDomain(r)
@@ -55,14 +75,20 @@ class PrismaAssetRepo implements AssetRepo {
       data: {
         version: { increment: 1 },
         assetNo: a.assetNo, serial: a.serial, name: a.name,
+        classId: a.classId,
         attrs: a.attrs as Prisma.InputJsonValue,
         opStatus: a.opStatus, incidentStatus: a.incidentStatus,
         auditFlag: a.auditFlag, holderId: a.holderId,
         ciaC: a.cia.c, ciaI: a.cia.i, ciaA: a.cia.a, ciaSource: a.ciaSource,
+        inheritedFrom: a.inheritedFrom,
+        warrantyUntil: a.warrantyUntil ? new Date(a.warrantyUntil) : null,
+        eolUntil: a.eolUntil ? new Date(a.eolUntil) : null,
+        model: a.model, osProduct: a.osProduct,
+        osRelease: a.osRelease, osEdition: a.osEdition,
       },
     })
     if (n.count === 0) {
-      throw new Error('다른 사람이 먼저 수정했습니다. 새로고침 후 다시 시도하십시오.')
+      throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
     }
   }
 }

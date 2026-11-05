@@ -4,6 +4,9 @@ import { canReadClassification } from '@/core/domain/auth/policy'
 import { prisma } from '@/core/infra/db'
 import { Conflict, NotFound } from '@/core/domain/errors'
 import type { AttrDefDto, ClassDto, ClassPathDto } from './dto'
+
+// 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
+export type { AttrDefDto, AttrType, ClassDto, ClassPathDto } from './dto'
 import { listAttrDefs } from './service'
 import { validateAttrValues } from './rules'
 
