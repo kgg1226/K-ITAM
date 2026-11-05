@@ -24,3 +24,15 @@ export const canManageDirectory = (ctx: Ctx) => isAdmin(ctx)
 
 /** 퇴사 처리와 파기는 최고관리자만. 되돌릴 수 없는 처리다. */
 export const canMarkPersonLeft = (ctx: Ctx) => isSuper(ctx)
+
+// ── 자산 ──────────────────────────────────────────────
+// 07-permissions 의 표: 조회는 전사, 등록·수정·배정·회수·초기화는 ADMIN,
+// 폐기는 SUPERADMIN 전용이다.
+
+/** 자산 조회는 전사 공개. 필드 제한은 dto 가 한다. 늘 true 라도 호출을 생략하지 않는다. */
+export const canReadAsset = (_ctx: Ctx) => true
+
+export const canWriteAsset = (ctx: Ctx) => isAdmin(ctx)
+
+/** 폐기는 되돌릴 수 없으므로 최고관리자만. */
+export const canDisposeAsset = (ctx: Ctx) => isSuper(ctx)

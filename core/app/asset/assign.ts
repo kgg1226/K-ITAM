@@ -1,6 +1,7 @@
 import type { UnitOfWork } from '@/core/domain/asset/repo'
 import type { Cia } from '@/core/domain/asset/types'
 import { assign } from '@/core/domain/asset/rules'
+import { NotFound } from '@/core/domain/errors'
 
 /**
  * 배정 유스케이스.
@@ -9,13 +10,19 @@ import { assign } from '@/core/domain/asset/rules'
  */
 export async function assignAsset(
   uow: UnitOfWork,
-  input: { assetId: string; holderId: string; holderCia: Cia; actorId: string },
+  input: {
+    assetId: string
+    holderId: string
+    /** 보유자의 직무 등급과 그 직무. 직무가 없으면 null. */
+    grade: { cia: Cia; jobRoleId: string } | null
+    actorId: string
+  },
 ) {
   return uow.run(async ({ asset: repo, event }) => {
     const before = await repo.findById(input.assetId)
-    if (!before) throw new Error('자산을 찾을 수 없습니다')
+    if (!before) throw new NotFound(input.assetId)
 
-    const after = assign(before, input.holderId, input.holderCia)
+    const after = assign(before, input.holderId, input.grade)
 
     await repo.save(after)
     await event.append({

@@ -1,36 +1,62 @@
-import type { Asset, Cia } from './types'
+// 상태 전이 규칙. 순수 함수이며 DB 를 모른다.
+// 전이표는 docs/design/03-flows.md 의 "운영 상태 전이표" 가 정본이다.
+import { Conflict } from '@/core/domain/errors'
+import type { Asset, Cia, OpStatus } from './types'
 
 const STOCK_CIA: Cia = { c: 1, i: 1, a: 1 }
 
-export function canAssign(asset: Asset): boolean {
-  return asset.opStatus === 'IN_STOCK' && asset.incidentStatus === 'NONE'
+/** 표에 없는 전이는 거부한다. */
+const ALLOWED: Record<OpStatus, OpStatus[]> = {
+  IN_STOCK: ['IN_USE', 'REPAIR', 'DISPOSED'],
+  IN_USE: ['WIPE_PENDING', 'REPAIR'],
+  WIPE_PENDING: ['IN_STOCK', 'REPAIR', 'DISPOSED'],
+  REPAIR: ['IN_USE', 'WIPE_PENDING'],
+  DISPOSED: [],
 }
 
-export function assign(asset: Asset, holderId: string, holderCia: Cia): Asset {
-  if (!canAssign(asset)) {
-    throw new Error(`배정할 수 없는 상태입니다: ${asset.opStatus} / ${asset.incidentStatus}`)
+export function canTransition(from: OpStatus, to: OpStatus): boolean {
+  return ALLOWED[from].includes(to)
+}
+
+function assertTransition(asset: Asset, to: OpStatus) {
+  if (!canTransition(asset.opStatus, to)) {
+    throw new Conflict(`${asset.opStatus} 에서 ${to} 로는 바꿀 수 없습니다.`)
+  }
+}
+
+export function canAssign(asset: Asset): boolean {
+  return canTransition(asset.opStatus, 'IN_USE') && asset.incidentStatus === 'NONE'
+}
+
+/** 배정. 보유자의 직무 등급을 자산에 복사하고 출처를 남긴다. */
+export function assign(
+  asset: Asset,
+  holderId: string,
+  grade: { cia: Cia; jobRoleId: string } | null,
+): Asset {
+  assertTransition(asset, 'IN_USE')
+  if (asset.incidentStatus !== 'NONE') {
+    throw new Conflict(`사고 상태가 ${asset.incidentStatus} 인 자산은 배정하지 않습니다.`)
   }
   return {
     ...asset,
     holderId,
     opStatus: 'IN_USE',
-    cia: holderCia,
-    ciaSource: 'INHERITED',
+    // 직무가 없으면 물려받을 등급이 없다. 재고 등급을 그대로 둔다.
+    cia: grade ? grade.cia : asset.cia,
+    ciaSource: grade ? 'INHERITED' : asset.ciaSource,
+    inheritedFrom: grade ? grade.jobRoleId : null,
   }
 }
 
 export function acceptReturn(asset: Asset): Asset {
-  if (asset.opStatus !== 'IN_USE') {
-    throw new Error(`사용 중인 자산만 회수할 수 있습니다: ${asset.opStatus}`)
-  }
+  assertTransition(asset, 'WIPE_PENDING')
   // 등급을 낮추지 않는다. 초기화 전까지 기기에 데이터가 남아 있다.
   return { ...asset, opStatus: 'WIPE_PENDING' }
 }
 
 export function completeWipe(asset: Asset): Asset {
-  if (asset.opStatus !== 'WIPE_PENDING') {
-    throw new Error(`초기화 대기 상태가 아닙니다: ${asset.opStatus}`)
-  }
+  assertTransition(asset, 'IN_STOCK')
   // 이 시점에 비로소 등급이 떨어진다.
   return {
     ...asset,
@@ -38,5 +64,30 @@ export function completeWipe(asset: Asset): Asset {
     holderId: null,
     cia: STOCK_CIA,
     ciaSource: 'INHERITED',
+    inheritedFrom: null,
   }
+}
+
+/** 수리 입고. 보유자와 등급은 그대로 둔다 — 수리 중에도 그 사람의 자산이고 데이터도 남아 있다. */
+export function repairIn(asset: Asset): Asset {
+  assertTransition(asset, 'REPAIR')
+  return { ...asset, opStatus: 'REPAIR' }
+}
+
+/**
+ * 수리 완료. 원래 보유자에게 돌려주거나 회수 절차를 탄다.
+ * 재고·폐기로 바로 갈 수 없다 — 초기화를 건너뛰는 샛길이 생긴다.
+ */
+export function repairOut(asset: Asset, to: 'IN_USE' | 'WIPE_PENDING'): Asset {
+  assertTransition(asset, to)
+  if (to === 'IN_USE' && !asset.holderId) {
+    throw new Conflict('보유자가 없어 사용 중으로 돌릴 수 없습니다. 회수 절차를 타세요.')
+  }
+  return { ...asset, opStatus: to }
+}
+
+/** 폐기. 데이터가 남은 채로 폐기되지 않도록 사용 중에서 바로 올 수 없다. */
+export function dispose(asset: Asset): Asset {
+  assertTransition(asset, 'DISPOSED')
+  return { ...asset, opStatus: 'DISPOSED', holderId: null, inheritedFrom: null }
 }

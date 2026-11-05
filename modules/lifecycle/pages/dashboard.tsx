@@ -1,0 +1,71 @@
+import Link from 'next/link'
+import { requireCtx } from '@/core/auth/require-ctx'
+import { getDashboard } from '../service'
+import type { OpStatus } from '../dto'
+import { ko } from '../locales/ko'
+
+const ORDER: OpStatus[] = ['IN_USE', 'WIPE_PENDING', 'IN_STOCK', 'REPAIR', 'DISPOSED']
+
+export default async function DashboardPage(props: { params: Promise<{ locale: string }> }) {
+  const ctx = await requireCtx()
+  const { locale } = await props.params
+  const d = await getDashboard(ctx)
+  const assets = `/${locale}/assets`
+
+  return (
+    <section className="dash">
+      <header className="dash__head">
+        <h1>{ko.dashTitle}</h1>
+      </header>
+
+      {d.total === 0 ? (
+        <p className="dash__empty">{ko.dashEmpty}</p>
+      ) : (
+        <>
+          <div className="dash__cards">
+            <Link className="dash__card" href={assets}>
+              <span className="dash__label">{ko.dashTotal}</span>
+              <strong className="dash__num">{d.total}</strong>
+            </Link>
+            <Link className="dash__card" href={`${assets}?opStatus=WIPE_PENDING`}>
+              <span className="dash__label">{ko.dashWipe}</span>
+              <strong className="dash__num">{d.wipePending}</strong>
+            </Link>
+            <Link className="dash__card" href={assets}>
+              <span className="dash__label">{ko.dashAudit}</span>
+              <strong className="dash__num">{d.auditFlagged}</strong>
+            </Link>
+            <Link className="dash__card" href={assets}>
+              <span className="dash__label">{ko.dashWarranty}</span>
+              <strong className="dash__num">{d.warrantyThisMonth}</strong>
+            </Link>
+          </div>
+
+          <h2 className="dash__sub">{ko.dashByStatus}</h2>
+          <div className="dash__scroll">
+            <table className="dash__table">
+              <tbody>
+                {ORDER.map((s) => {
+                  const n = d.byStatus.find((x) => x.status === s)?.count ?? 0
+                  return (
+                    <tr key={s}>
+                      <td>
+                        <span className={`chip chip--${s.toLowerCase()}`}>{ko.opStatus[s]}</span>
+                      </td>
+                      <td className="dash__bar">
+                        <span style={{ width: `${d.total ? (n / d.total) * 100 : 0}%` }} />
+                      </td>
+                      <td className="dash__num">
+                        <Link href={`${assets}?opStatus=${s}`}>{n}</Link>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
+  )
+}
