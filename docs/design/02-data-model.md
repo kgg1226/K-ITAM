@@ -124,6 +124,27 @@ id, kind, targetId?, channel, sentAt?, result, retryCount, createdAt
 
 `ip_setting` 과 별개다. 저것은 접근 통제 전용이고 이것은 일반 설정이다.
 
+### change_log — 자산 밖의 모든 변경 이력
+
+`asset_event` 는 자산 전용이다. 분류·속성 정의·설정처럼 **자산이 아닌 것의 변경은 여기에 남는다.** 둘을 합치지 않는 이유는 자산 쪽 이력 어휘(`ASSIGN` · `WIPE_DONE` 등)와 섞이고, 보유 이력 조회가 무거워지기 때문이다.
+
+| 칸 | 비고 |
+|---|---|
+| id | PK |
+| entity | 어느 테이블인지. `classification` / `attr_def` / `app_setting` … |
+| entityId | 어느 행인지. uuid 가 아닌 키도 있어 문자열 |
+| type | 이벤트 이름. 목록에 그대로 보여줌 |
+| label | 목록에 보여줄 **최소 식별 정보**. 자산번호, 분류 이름(코드) 등 |
+| action | CREATE / UPDATE / DELETE |
+| before / after | 변경 전후 전체 (jsonb). 목록에서는 보여주지 않음 |
+| actorId | 수행자 |
+| at | |
+| source | ui / csv / api / system |
+
+append-only. 수정·삭제하지 않는다. 보관 3년 — `asset_event` 와 같다.
+
+**`label` 이 있는 이유.** 목록에서 `before`·`after` 를 펼쳐 읽게 하면 한 건을 확인할 때마다 jsonb 를 눈으로 비교해야 한다. 목록은 "무엇이 언제 바뀌었는지" 까지만 보여주고, 상세와 내보내기에서 전후 값을 준다.
+
 ### person_disposal — 파기 이력
 
 id, personId, retainedUntil, disposedAt, disposedBy, method
@@ -147,7 +168,9 @@ id, personId, retainedUntil, disposedAt, disposedBy, method
 | version | 낙관적 잠금 |
 | createdAt / updatedAt | |
 
-`code` 는 **트리 전체에서 유일**하게 걸어 두었다. 자산번호에 들어가는 것은 말단 분류의 코드뿐이므로 말단만 유일하게 해도 되지만, 전역으로 두면 "NB 가 어느 분류인지" 가 사람 눈에도 한 가지로 정해진다. 2~4자라 여유가 넉넉하지는 않다 — 분류가 수십 개를 넘어가면 이 범위를 말단만으로 좁힌다.
+`code` 는 **트리 전체에서 유일**하다. 자산번호 양식(`{분류}-{YYYY}-{seq:4}`)에 들어가는 것은 말단 분류의 코드 하나뿐이고, **그 코드만 보고 어느 분류인지 알 수 있어야 한다.** 말단만 유일하게 하면 대분류 `NB` 와 말단 `NB` 가 공존할 수 있어 `NB-2026-0001` 이 어느 쪽인지 모호해진다.
+
+조합 수는 문제가 아니다 — 2글자 676, 3글자 17,576, 4글자 456,976 개다. 실제로 겹치는 것은 뜻이 통하는 2글자뿐이므로, 그 경우 3글자로 늘린다.
 
 대/중/소 3단계다.
 

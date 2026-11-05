@@ -40,3 +40,34 @@ model PersonDisposal {
 
   @@map("person_disposal")
 }
+
+/// 자산 밖의 모든 변경 이력. 자산 자체는 asset_event 에 남는다.
+/// append-only — 수정·삭제하지 않는다. 보관 3년.
+model ChangeLog {
+  id       String       @id @default(uuid()) @db.Uuid
+  /// 어느 테이블인지. classification / attr_def / app_setting ...
+  entity   String
+  /// 어느 행인지. uuid 가 아닌 키도 있어 문자열로 둔다.
+  entityId String       @map("entity_id")
+  /// 이벤트 이름. docs/design/03-flows.md 의 목록에서만 고른다.
+  type     String
+  /// 목록에 보여줄 최소 식별 정보. 자산번호, 분류 이름(코드) 등.
+  label    String?
+  action   ChangeAction
+  /// 변경 전후 전체. 목록에서는 보여주지 않고 상세와 내보내기에서만 쓴다.
+  before   Json?
+  after    Json?
+  actorId  String?      @map("actor_id")
+  at       DateTime     @default(now())
+  source   String       @default("ui")
+
+  @@index([at])
+  @@index([entity, entityId, at])
+  @@map("change_log")
+}
+
+enum ChangeAction {
+  CREATE
+  UPDATE
+  DELETE
+}

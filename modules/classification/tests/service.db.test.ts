@@ -1,6 +1,7 @@
 // DB 를 쓰는 테스트다. npm run test:db 로 돌린다.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
+import { exportChangesCsv, listChanges } from '@/core/app/record/change-log'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Forbidden } from '@/core/domain/errors'
 import {
@@ -12,12 +13,14 @@ const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
 
 beforeEach(async () => {
   // CASCADE 를 쓰지 않는다. asset.class_id FK 때문에 asset·asset_event·attachment 까지 비워진다.
+  await prisma.changeLog.deleteMany()
   await prisma.attrDef.deleteMany()
   await prisma.classification.deleteMany()
 })
 
 afterAll(async () => {
   // CASCADE 를 쓰지 않는다. asset.class_id FK 때문에 asset·asset_event·attachment 까지 비워진다.
+  await prisma.changeLog.deleteMany()
   await prisma.attrDef.deleteMany()
   await prisma.classification.deleteMany()
   await prisma.$disconnect()
@@ -104,5 +107,66 @@ describe('낙관적 잠금', () => {
     await updateClass(admin, { id: a.id, version: 0, name: '먼저' })
     await expect(updateClass(admin, { id: a.id, version: 0, name: '나중' }))
       .rejects.toThrow(Conflict)
+  })
+})
+
+describe('변경 이력', () => {
+  it('분류를 만들면 CLASS_CREATE 가 같은 트랜잭션에서 남는다', async () => {
+    const a = await createClass(admin, { parentId: null, name: '노트북', code: 'NB' })
+    const logs = await prisma.changeLog.findMany({ where: { entityId: a.id } })
+    expect(logs).toHaveLength(1)
+    expect(logs[0].type).toBe('CLASS_CREATE')
+    expect(logs[0].label).toBe('노트북 (NB)')
+    expect(logs[0].actorId).toBe(admin.userId)
+    expect(logs[0].before).toBeNull()
+    expect(logs[0].after).not.toBeNull()
+  })
+
+  it('수정 이력에 전후 값이 모두 남는다', async () => {
+    const a = await createClass(admin, { parentId: null, name: '노트북', code: 'NB' })
+    await updateClass(admin, { id: a.id, version: 0, name: '랩톱' })
+    const log = await prisma.changeLog.findFirst({
+      where: { entityId: a.id, type: 'CLASS_UPDATE' },
+    })
+    expect((log!.before as { name: string }).name).toBe('노트북')
+    expect((log!.after as { name: string }).name).toBe('랩톱')
+  })
+
+  it('변경이 막히면 이력도 남지 않는다', async () => {
+    const a = await createClass(admin, { parentId: null, name: '대', code: 'AA' })
+    await createClass(admin, { parentId: a.id, name: '중', code: 'BB' })
+    await expect(deleteClass(admin, a.id)).rejects.toThrow(Conflict)
+    const logs = await prisma.changeLog.findMany({ where: { type: 'CLASS_DELETE' } })
+    expect(logs).toHaveLength(0)
+  })
+
+  it('낙관적 잠금 충돌이면 이력도 남지 않는다', async () => {
+    const a = await createClass(admin, { parentId: null, name: '대', code: 'AA' })
+    await updateClass(admin, { id: a.id, version: 0, name: '먼저' })
+    await expect(updateClass(admin, { id: a.id, version: 0, name: '나중' })).rejects.toThrow(Conflict)
+    const logs = await prisma.changeLog.findMany({ where: { entityId: a.id, type: 'CLASS_UPDATE' } })
+    expect(logs).toHaveLength(1)
+  })
+
+  it('USER 는 이력을 볼 수 없다', async () => {
+    await expect(listChanges(user)).rejects.toThrow(Forbidden)
+  })
+
+  it('목록에는 전후 값이 담기지 않는다', async () => {
+    await createClass(admin, { parentId: null, name: '노트북', code: 'NB' })
+    const rows = await listChanges(admin)
+    expect(rows).toHaveLength(1)
+    expect(Object.keys(rows[0])).not.toContain('before')
+    expect(rows[0].hasDetail).toBe(true)
+  })
+
+  it('CSV 내보내기에는 전후 값이 들어간다', async () => {
+    const a = await createClass(admin, { parentId: null, name: '노트북', code: 'NB' })
+    await updateClass(admin, { id: a.id, version: 0, name: '랩톱' })
+    const csv = await exportChangesCsv(admin)
+    expect(csv).toContain('변경 전')
+    expect(csv).toContain('노트북')
+    expect(csv).toContain('랩톱')
+    expect(csv.startsWith('﻿')).toBe(true)
   })
 })
