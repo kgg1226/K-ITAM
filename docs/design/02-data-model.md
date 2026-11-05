@@ -216,9 +216,13 @@ id, name(유일), ciaC, ciaI, ciaA, order, version, createdAt, updatedAt. 자산
 
 ### software — 소프트웨어
 
-id, name, vendor, type(saas / internal / package), contractId?
+id, name, vendor, type(saas / internal / package), note?, version
 
 내부 시스템도 포함한다. 좌석 수는 없어도 관리자/사용자 계정이 나뉘기 때문이다.
+
+**계약을 가리키는 칸을 두지 않는다.** 소프트웨어 ↔ 계약은 `contract_target` **하나로만** 잇는다. 양쪽에 적으면 한쪽만 고쳐졌을 때 어느 짝이 맞는지 알 수 없다 — 연간에서 월간으로 새 계약을 맺으면서 `software.contractId` 만 바꾸고 `contract_target` 을 그대로 두는 식이다. 한 소프트웨어에 계약이 여러 개일 수 있고(월간 계약 + 좌석 추가 계약) 한 계약이 여러 대상을 덮을 수도 있으므로 관계표가 맞는 모양이다.
+
+"지금 유효한 계약" 은 `contract_target` 을 타고 `contract.endDate` 로 고른다. 칸으로 들고 있지 않는다.
 
 ### license_tier — 라이선스 등급
 
@@ -236,7 +240,9 @@ Figma 의 뷰어·데브·풀처럼 한 소프트웨어 아래 등급이 여럿�
 | **consumesSeat** | 좌석 소비 여부 |
 | isShared | 공용계정 |
 | ownerId? | 공용계정 책임자 |
-| status | |
+| status | ACTIVE / SUSPENDED / CLOSED |
+
+`status` 는 **계정 자체의 상태**다. "회수 대기" 는 여기에 넣지 않는다 — `personId` 가 가리키는 사람이 `LEFT` 인데 계정이 `ACTIVE` 면 그것이 회수 대기이므로, 칸을 따로 두면 두 값이 어긋날 자리가 생긴다. 상태는 **파생**으로 본다.
 
 `isAdmin` 과 `consumesSeat` 는 별개 축이다. 관리자이면서 좌석을 쓰지 않는 계정이 실제로 있다. 좌석 집계는 `consumesSeat` 만 센다.
 
@@ -270,7 +276,9 @@ id, contractId, paidAt, amountForeign, currency, **fxRate**, **fxSource**, amoun
 
 ### cost_accrual — 관리용 월 환산
 
-id, contractId, paymentId?, period(YYYY-MM), amountKrw
+id, contractId, paymentId?, period(YYYY-MM), amountKrw, note?
+
+**계약을 저장할 때 계약 기간 전체를 한 번에 만든다.** 스케줄 작업으로 매월 한 행씩 쌓지 않는다 — 스케줄이 멈추면 별표가 비고, 무엇보다 **내년 예산이 보이지 않는다.** 계약을 고쳐 저장하면 그 계약의 기간 행을 다시 만든다(이미 `payment` 가 붙은 행은 남긴다). 할인·중도 해지 같은 월별 보정은 행을 직접 고치고 `note` 에 이유를 적는다.
 
 연 396만원을 3월에 결제하면 `payment` 는 3월에 396만, `cost_accrual` 은 매월 33만이다. 합계는 같지만 달별 값이 다르다. 화면에서 "월 비용"이라고만 적지 않는다.
 

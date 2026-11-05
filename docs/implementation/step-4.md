@@ -1,0 +1,253 @@
+# 단계 4 — 소프트웨어 · 계정 · 계약 · 비용
+
+`docs/roadmap.md` 의 단계 4 를 실제로 만드는 순서. 모듈 본보기와 복제 절차는 `step-2.md` 가 정본이므로 여기서 다시 적지 않는다. 이 문서는 **무엇을 어떤 순서로 만들고, 무엇이 이미 정해졌는지**만 적는다.
+
+완료 조건: **월간 엑셀 수기 작업을 대체할 수 있다.**
+
+## 시작 전에 정해진 것
+
+단계 4 를 짜면서 설계에 빈 자리가 다섯 군데 드러났고 전부 답을 받았다. 코드를 쓰기 전에 설계 문서를 먼저 고쳤다.
+
+| 무엇 | 정한 것 | 고친 문서 |
+|---|---|---|
+| 계약 ↔ 소프트웨어 연결 | `contract_target` **하나로만** 잇는다. `software.contractId` 를 두지 않는다 | 02-data-model |
+| 퇴사자의 SaaS 계정 | 퇴사 처리를 **막지 않고** "회수 대기" 로 올린다 (자산은 막는다 — 기준이 다른 것이 의도다) | 03-flows |
+| 좌석 초과 할당 | **경고하고 허용**한다. 막으면 원장을 거치지 않고 SaaS 에서만 추가한다 | 03-flows |
+| 월 환산(`cost_accrual`) 생성 | **계약을 저장할 때 기간 전체를 한 번에** 만든다. 스케줄로 매월 쌓지 않는다 | 02-data-model |
+| 모듈 층 | `cost`·`eol` → 층 2, `expiry` → 층 3. 전부 층 1 이면 같은 층끼리 부르게 되어 만들 수 없다 | 04-architecture · CLAUDE.md · roadmap |
+
+### 모듈 층과 호출 방향
+
+```
+expiry (3)  ─┬→ cost (2)      계약 갱신일
+             ├→ eol (2)       지원 종료        ← 단계 5 에서 붙는다
+             └→ lifecycle (1) 보증 만료
+cost (2)    ─┬→ lifecycle (1) 계약 대상이 자산
+             └→ account (1)   계약 대상이 소프트웨어
+account (1) ─→  directory (0) 계정 보유자
+```
+
+`expiry` 는 단계 4 에서 **보증 만료와 계약 갱신만** 본다. 지원 종료는 `eol` 이 단계 5 에 생기므로 그때 한 줄 더 붙인다.
+
+## 순서
+
+표를 먼저 다 만들고 화면을 나중에 붙인다. 스키마가 한 번에 드러나야 테이블 사이 제약을 빠뜨리지 않는다.
+
+| 조각 | 내용 | 끝났다고 보는 기준 |
+|---|---|---|
+| **4-A** | 테이블 8개 · 마이그레이션 · 시드 | `migrate deploy` 가 빈 DB 에서 끝까지 돌고, 제약이 의도대로 막는지 psql 로 확인 |
+| **4-B** | `account` 모듈 — service · reads · dto · api | DB 테스트로 좌석 집계와 회수 대기가 맞는지 |
+| **4-C** | `cost` 모듈 — service · reads · dto · api | 계약 저장이 월 환산을 만들고, 대상 이름이 양쪽(자산·소프트웨어)에서 나오는지 |
+| **4-D** | 화면 6개 | 브라우저로 끝까지 눌러보기 |
+| **4-E** | `expiry` 모듈 + 스케줄러 토대 | 만료 알림이 하루치를 모아 한 통으로 남는지 |
+
+조각마다 `docs/implementation/verify.md` 대로 돌리고 리뷰를 받는다. 4-A 는 화면이 없으므로 psql 과 DB 테스트가 검증의 전부다.
+
+## 4-A · 테이블 8개
+
+`prisma/schema/` 에 두 파일로 나눈다 — `account.prisma`, `cost.prisma`. 모듈과 파일을 맞춰 두면 모듈을 지울 때 무엇을 지울지 분명하다.
+
+### software
+
+| 칸 | 타입 | 비고 |
+|---|---|---|
+| id | uuid | |
+| name | string | 유일 |
+| vendor | string? | |
+| type | enum | `saas` / `internal` / `package` |
+| note | text? | |
+| version | int | 낙관적 잠금 |
+
+계약을 가리키는 칸이 없다. "지금 유효한 계약" 은 `contract_target` 을 타고 `contract.endDate` 로 고른다.
+
+### license_tier
+
+| 칸 | 타입 | 비고 |
+|---|---|---|
+| id | uuid | |
+| softwareId | uuid | → software |
+| name | string | `(softwareId, name)` 유일 |
+| seatTotal | int? | **없을 수 있다** — 내부 시스템은 좌석 개념이 없다 |
+| unitPrice | decimal? | |
+| currency | string? | ISO 4217 세 자리 |
+| order | int | 화면 순서 |
+| version | int | |
+
+`seatTotal` 이 `null` 이면 좌석 바를 그리지 않고 계정 수만 센다. `0` 과 `null` 은 다르다 — `0` 은 "좌석을 다 뺐다", `null` 은 "좌석 개념이 없다".
+
+### software_account
+
+| 칸 | 타입 | 비고 |
+|---|---|---|
+| id | uuid | |
+| softwareId | uuid | → software |
+| tierId | uuid? | → license_tier |
+| personId | uuid? | 공용계정이면 없음 |
+| isAdmin | bool | 권한 |
+| consumesSeat | bool | **좌석 집계는 이것만 센다** |
+| isShared | bool | 공용계정 |
+| ownerId | uuid? | 공용계정 책임자 → person |
+| loginId | string? | 그 서비스에서의 계정 식별자 |
+| status | enum | `ACTIVE` / `SUSPENDED` / `CLOSED` |
+| version | int | |
+
+- `isAdmin` 과 `consumesSeat` 는 별개 축이다 (03-flows 10). 관리자이면서 좌석을 쓰지 않는 계정이 실제로 있다.
+- **"회수 대기" 칸을 두지 않는다.** `personId` 가 가리키는 사람이 `LEFT` 인데 `status = ACTIVE` 면 그것이 회수 대기다. 칸으로 두면 두 값이 어긋날 자리가 생긴다.
+- CHECK: `isShared = true` 면 `personId IS NULL`, `isShared = false` 면 `personId IS NOT NULL`.
+- 인덱스: `(softwareId, tierId)`, `(personId)`, 부분 인덱스 `(personId) WHERE status = 'ACTIVE'`.
+
+### shared_account_access
+
+| 칸 | 타입 | 비고 |
+|---|---|---|
+| id, accountId, personId | | → software_account, person |
+| recordedAt, recordedBy | | 기록 시각과 기록한 사람 |
+
+**시점마다 행이 쌓인다.** 현재 명단을 덮어쓰지 않는다 (03-flows 11). 연 1회 실사와 책임자 변경 때 기록한다. 그래서 유니크 제약을 걸지 않는다 — 같은 사람이 여러 시점에 나온다.
+
+### contract
+
+| 칸 | 타입 | 비고 |
+|---|---|---|
+| id | uuid | |
+| name | string | |
+| vendor | string? | |
+| cycle | enum | `annual` / `monthly` / `onetime` |
+| amount | decimal | 계약 금액 (외화 그대로) |
+| currency | string | |
+| startDate, endDate | date | |
+| renewDate | date? | 갱신 기준일. 없으면 `endDate` 를 쓴다 |
+| autoRenew | bool | |
+| version | int | |
+
+### contract_target
+
+| 칸 | 타입 | 비고 |
+|---|---|---|
+| id, contractId | | → contract |
+| assetId | uuid? | → asset |
+| softwareId | uuid? | → software |
+
+**CHECK 로 둘 중 정확히 하나만 채운다.** 폴리모픽 FK 를 쓰지 않는 이유는 외래키 제약과 Prisma relation 을 잃기 때문이다 (02-data-model). 유니크: `(contractId, assetId)`, `(contractId, softwareId)`.
+
+### payment
+
+| 칸 | 타입 | 비고 |
+|---|---|---|
+| id, contractId | | |
+| paidAt | date | |
+| amountForeign | decimal? | 외화 금액 |
+| currency | string? | |
+| fxRate | decimal? | **수기 입력** |
+| fxSource | string? | 환율을 어디서 봤는지 적는 칸. 자유 입력 |
+| amountKrw | decimal | 원화 확정 금액 |
+| note | text? | |
+
+환율 API 를 붙이지 않는다 — 수탁자를 늘리지 않는다는 판단 기준 2번. `fxRate` 와 `fxSource` 를 사람이 적고, 고정 시점은 자산 종류마다 다르다(02-data-model 의 표).
+
+### cost_accrual
+
+| 칸 | 타입 | 비고 |
+|---|---|---|
+| id, contractId | | |
+| paymentId | uuid? | 실제 결제와 묶인 행 |
+| period | string | `YYYY-MM` |
+| amountKrw | decimal | |
+| note | text? | 수기 보정 이유 |
+
+**계약을 저장할 때 계약 기간 전체를 한 번에 만든다.** 유니크 `(contractId, period)`. 계약을 고쳐 저장하면 그 계약의 기간 행을 다시 만들되 **`paymentId` 가 붙은 행은 남긴다** — 이미 회계와 맞춰 둔 숫자를 지우지 않는다.
+
+### 마이그레이션 주의
+
+- 폴더 이름은 **만드는 날 기준**으로 둔다. 미래 날짜를 손으로 적으면 이후 생성물이 그 앞에 끼어들어 빈 DB 배포가 깨진다 (07-pitfalls 20).
+- CHECK 제약은 Prisma 스키마 문법으로 선언할 수 없다. 마이그레이션 SQL 에 직접 적고, **제약이 실제로 막는지 psql 로 넣어 본다** (verify.md 3단계와 같은 방식).
+- 금액은 `Decimal` 로 둔다. 부동소수점으로 두면 월 환산 합계가 계약 금액과 어긋난다.
+
+## 4-B · account 모듈 (층 1)
+
+```
+modules/account/
+  slot.ts  reads.ts  dto.ts  service.ts  api/  pages/  locales/  tests/
+```
+
+`reads.ts` 가 공개할 것 — 층 2 의 `cost` 가 이것만 부른다.
+
+| 함수 | 쓰는 곳 |
+|---|---|
+| `listSoftware(ctx)` | 계약 대상 고르기, 소프트웨어 현황 |
+| `getSoftware(ctx, id)` | 계약 목록의 대상 이름 |
+| `countSeats(ctx, softwareId)` | 현황의 좌석 바 (`consumesSeat` 만 센다) |
+| `listReclaimPending(ctx)` | 회수 대기 — 퇴사자가 들고 있는 활성 계정 |
+
+service 가 지킬 것:
+
+- 좌석 초과는 **막지 않고** 결과에 초과 수를 담아 돌려준다. 화면이 경고를 띄운다.
+- 공용계정 책임자를 바꿔 저장할 때 **접근자 명단 입력을 요구한다** (03-flows 11). 명단 없이 저장되는 길을 두지 않는다.
+- 계정 할당·해제와 `change_log` 기록을 같은 트랜잭션에 둔다. 자산이 아니므로 `asset_event` 가 아니라 `change_log` 다.
+- 퇴사 처리는 `directory` 가 그대로 통과시킨다. `account` 는 회수 대기 목록을 **파생으로** 계산한다.
+
+## 4-C · cost 모듈 (층 2)
+
+`reads.ts` 가 공개할 것 — 층 3 의 `expiry` 가 부른다.
+
+| 함수 | 쓰는 곳 |
+|---|---|
+| `listRenewals(ctx, within)` | 만료 알림 |
+| `monthlyCost(ctx, target)` | 소프트웨어 현황의 월 비용 열 |
+
+service 가 지킬 것:
+
+- 계약 저장 → `cost_accrual` 기간 행 생성이 **한 트랜잭션**이다. 금액만 저장되고 별표가 비는 상태를 만들지 않는다.
+- 월 환산 행이 많아질 수 있다(연 계약 12행, 3년 계약 36행). 100건을 넘기면 묶어 끊는다 — 직무 등급 일괄 갱신과 같은 방식(07-pitfalls 25).
+- 대상 이름은 `lifecycle.reads` 와 `account.reads` 로 읽는다. 두 테이블을 직접 조인하지 않는다.
+- 화면에 "월 비용"이라고만 적지 않는다. **실제 지출(`payment`)과 관리용 월 환산(`cost_accrual`)에 각각 이름을 붙인다** (03-flows 12).
+
+## 4-D · 화면 6개
+
+| 화면 | 경로 | 소유 모듈 | 비고 |
+|---|---|---|---|
+| 소프트웨어 현황 | `/[locale]/software` | **cost** | 좌석(account.reads) + 월 비용·만료일(자기 테이블). 조합 화면이라 층 2 가 소유 |
+| 소프트웨어 상세 | `/[locale]/software/[id]` | cost | 등급별 좌석, 계정 목록, 계약·결제 이력, 공용계정 책임자 |
+| 계정 관리 | `/[locale]/accounts` | account | 양방향 조회, 관리자·좌석 토글 **각각**, 맨 위에 회수 대기 |
+| 공용계정 | `/[locale]/accounts/shared` | account | 책임자 변경 시 명단 입력 요구 |
+| 비용 대시보드 | `/[locale]/costs` | cost | 실제 지출과 월 환산을 **나란히** |
+| 계약 목록 | `/[locale]/contracts` | cost | 대상(자산 또는 소프트웨어), 갱신일, 자동 갱신 |
+
+좌석 바는 사용률 5단계, D-day 는 `60/30/15` 네 단계다 (`design-system.md`). D-day 는 단계 3 에서 만든 `dayClass`·`dayText` 를 그대로 쓴다.
+
+## 4-E · expiry 모듈 (층 3) 과 스케줄러
+
+단계 4 에서 **스케줄 작업이 처음 생긴다.** `05-operations.md` 의 규정대로 만든다.
+
+- `node-cron` 을 app 컨테이너 안에서 돌린다. 컨테이너를 늘리지 않는다.
+- 작업마다 `pg_try_advisory_lock(hashtext('job:...'))` 을 잡고 시작한다. 배포 중 구·신 컨테이너가 60초쯤 함께 떠 있어 **인스턴스가 하나라는 가정이 깨진다.**
+- 알림은 **외부 발송과 시스템 내 기록을 분리한다.** 메일이 못 가도 `notification_log` 에는 남아 로그인하면 알림함에서 보인다.
+- 발송 경로는 `core/app/notify/` 에 둔다. 여러 모듈이 알림을 쓰므로 모듈 안에 두면 서로 부르게 된다.
+
+만료 알림(매일 09:00)이 단계 4 에서 보는 것: 자산 보증 만료(`lifecycle.reads`), 계약 갱신일(`cost.reads`). 지원 종료는 단계 5.
+
+## 완료 조건
+
+| 확인 | 기준 |
+|---|---|
+| 소프트웨어와 등급을 등록하고 계정을 할당 | 좌석 수가 `consumesSeat` 만 세어 움직인다 |
+| 좌석을 넘겨 할당 | 저장되고 현황에 `10석 중 11 사용` 으로 드러난다 |
+| 관리자 토글만 켜기 | 좌석 수가 **변하지 않는다** |
+| 퇴사 처리 | 자산은 막히고, 계정은 통과하며 회수 대기에 올라온다 |
+| 공용계정 책임자 변경 | 접근자 명단을 적지 않으면 저장되지 않는다 |
+| 연 396만원 계약을 저장 | `cost_accrual` 12행이 생기고 합계가 396만원이다 |
+| 3월에 396만원 결제 입력 | `payment` 는 3월에 396만, 월 환산은 매월 33만 |
+| 비용 대시보드 | 두 숫자가 각각 이름을 달고 나란히 보인다 |
+| 월간 내보내기 | 엑셀 수기 작업을 대체할 내용이 다 들어 있다 |
+| 390px | 여섯 화면 모두 가로 스크롤 없음 |
+
+## 미리 아는 함정
+
+1. **`seatTotal = null` 과 `0` 을 같게 다루면** 내부 시스템에 좌석 바가 그려지거나 "좌석 없음" 과 "좌석 소진" 이 같은 화면이 된다.
+2. **`consumesSeat` 대신 계정 수를 세면** 관리자 계정 때문에 좌석 수가 틀린다. 집계 질의에 조건을 넣는다.
+3. **CHECK 제약을 Prisma 스키마에 적으려 하면** 조용히 빠진다. 마이그레이션 SQL 에 적고 psql 로 확인한다.
+4. **금액을 `Float` 로 두면** 월 환산 12행 합계가 계약 금액과 1원씩 어긋난다. `Decimal` 과 나머지 보정(마지막 달에 잔액을 몰아주기)을 함께 쓴다.
+5. **계약을 고쳐 저장할 때 월 환산을 전부 지우고 다시 만들면** 이미 결제와 묶어 둔 행이 사라진다. `paymentId` 가 있는 행은 남긴다.
+6. **회수 대기를 칸으로 두면** 퇴사 처리와 계정 상태가 어긋난다. 파생으로 계산한다.
+7. **`cost` 가 `asset`·`software` 를 직접 조인하면** 층 검사는 통과하지만(같은 DB) 모듈 경계가 깨진다. `reads` 로만 읽는다.
+8. **스케줄 작업에 잠금을 걸지 않으면** 배포 중 알림이 두 번 간다.

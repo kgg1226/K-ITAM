@@ -9,6 +9,8 @@
 | 기반 | 1 |
 | 0 | 2 (classification) · 3 (directory) |
 | 1 | 3 (lifecycle) · 4 (account·cost·expiry) · 5 (eol) |
+
+단계 4 를 짜면서 층 표를 고쳤다. `cost`·`eol` 은 아래 원장을 읽어 판단하므로 층 2, `expiry` 는 여러 곳의 만료를 모으므로 층 3 이다. 전부 층 1 에 두면 같은 층끼리 부르게 되어 만들 수 없다 — `docs/design/04-architecture.md` 의 모듈 층을 보라.
 | 2 | 6 (ip-guard) · 7 (loss·inventory-audit·integrity) |
 | 3 | 8 (evidence) |
 
@@ -75,13 +77,13 @@
 | 모듈 | 층 | 내용 |
 |---|---|---|
 | `account` | 1 | 소프트웨어·계정·좌석 |
-| `cost` | 1 | 계약·결제·월 환산 |
-| `expiry` | 1 | 만료 알림 |
+| `cost` | **2** | 계약·결제·월 환산. 소프트웨어 현황 화면도 여기 |
+| `expiry` | **3** | 여러 곳의 만료를 모아 알림 |
 
 | 만들 것 | 내용 |
 |---|---|
 | 테이블 | `software`, `license_tier`, `software_account`, `shared_account_access`, `contract`, `contract_target`, `payment`, `cost_accrual` |
-| 화면 | 소프트웨어 현황·상세, 계정 관리, 공용계정, 비용 대시보드, 계약 목록 |
+| 화면 | 소프트웨어 현황·상세, 계정 관리(회수 대기 포함), 공용계정, 비용 대시보드, 계약 목록 |
 | 핵심 | 권한과 좌석 분리, 실제 지출과 월 환산 분리 |
 | 함께 | **퇴사 처리 시 계정 잠금과 세션 종료** |
 
@@ -93,7 +95,7 @@
 
 | 모듈 | 층 | 내용 |
 |---|---|---|
-| `eol` | 1 | OS 종료일 수집과 교체 판정 |
+| `eol` | **2** | OS 종료일 수집과 교체 판정 |
 
 테이블 `os_eol`, `hw_support`. 화면은 보안 지원 종료 목록. 월 1회 수집 작업을 붙인다.
 
