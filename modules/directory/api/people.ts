@@ -1,7 +1,9 @@
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
-import { createPerson, listPeople } from '../service'
+import {
+  createPerson, getHolderImpact, getPendingHolderRegrade, listPeople,
+} from '../service'
 
 const STATUS = z.enum(['ACTIVE', 'LEAVE', 'LEFT'])
 
@@ -15,6 +17,16 @@ const CreateInput = z.object({
 export const GET = handler(async (req: Request) => {
   const ctx = await requireCtx()
   const p = new URL(req.url).searchParams
+  const Id = z.string().uuid()
+
+  // ?impact=<임직원 id> 는 직무를 옮기면 함께 갱신될 보유 자산 수.
+  const impact = p.get('impact')
+  if (impact) return Response.json(await getHolderImpact(ctx, Id.parse(impact)))
+
+  // ?pending=<임직원 id> 는 아직 새 직무 등급을 받지 못한 보유 자산 수.
+  const pending = p.get('pending')
+  if (pending) return Response.json(await getPendingHolderRegrade(ctx, Id.parse(pending)))
+
   const status = p.get('status')
   return Response.json(
     await listPeople(ctx, {

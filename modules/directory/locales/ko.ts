@@ -31,6 +31,7 @@ export const ko = {
   impactOne: '건의 자산이 이 직무의 등급을 물려받고 있습니다. 저장하면 함께 바뀝니다.',
   regraded: '건의 자산 등급을 함께 바꿨습니다.',
   regradeConfirm: '건의 자산 등급이 함께 바뀝니다. 계속할까요?',
+  moveConfirm: '건의 보유 자산 등급이 새 직무를 따라 바뀝니다. 계속할까요?',
   regradeGo: '확인하고 저장',
   pendingLeft: '건이 아직 바뀌지 않았습니다.',
   pendingGo: '남은 건 이어 갱신',

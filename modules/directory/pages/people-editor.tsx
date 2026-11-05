@@ -26,6 +26,12 @@ export function PeopleEditor({
   const [roleId, setRoleId] = useState('')
   const [leaving, setLeaving] = useState<string | null>(null)
   const [retainUntil, setRetainUntil] = useState('')
+  // 직무를 옮기면 보유 자산 등급이 함께 바뀐다. 건수를 보여주고 한 번 더 확인받는다.
+  const [moving, setMoving] = useState<
+    { personId: string; roleId: string | null; affected: number } | null
+  >(null)
+  // 일괄 갱신이 중간에 끊겼을 때 남은 건수.
+  const [pending, setPending] = useState<{ personId: string; count: number } | null>(null)
 
   async function send(url: string, method: string, body?: unknown) {
     setBusy(true); setError(''); setNotice('')
@@ -38,10 +44,10 @@ export function PeopleEditor({
     if (!res.ok) {
       const j = await res.json().catch(() => ({ message: ko.failed }))
       setError(j.message ?? ko.failed)
-      return false
+      return null
     }
     router.refresh()
-    return true
+    return res.status === 204 ? {} : await res.json().catch(() => ({}))
   }
 
   async function add(e: React.FormEvent) {
@@ -54,6 +60,38 @@ export function PeopleEditor({
 
   const patch = (p: PersonDto, body: Record<string, unknown>) =>
     send(`/api/directory/people/${p.id}`, 'PATCH', { version: p.version, ...body })
+
+  async function loadPending(personId: string) {
+    const res = await fetch(`/api/directory/people?pending=${personId}`)
+    if (!res.ok) return
+    const count = (await res.json()).affected as number
+    setPending(count > 0 ? { personId, count } : null)
+  }
+
+  /** 직무를 고르면 바로 저장하지 않는다. 함께 바뀔 자산이 있으면 먼저 건수를 보여준다. */
+  async function pickRole(p: PersonDto, roleId: string | null) {
+    setError(''); setNotice(''); setPending(null)
+    const res = await fetch(`/api/directory/people?impact=${p.id}`)
+    const affected = res.ok ? ((await res.json()).affected as number) : 0
+    if (affected === 0) { await saveRole(p, roleId); return }
+    setMoving({ personId: p.id, roleId, affected })
+  }
+
+  async function saveRole(p: PersonDto, roleId: string | null) {
+    const out = await patch(p, { jobRoleId: roleId })
+    setMoving(null)
+    if (!out) return
+    const { regraded = 0, skipped = 0 } = out as { regraded?: number; skipped?: number }
+    if (regraded > 0) setNotice(`${regraded}${ko.regraded}`)
+    if (skipped > 0) await loadPending(p.id)
+  }
+
+  async function continueRegrade(personId: string) {
+    const out = await send(`/api/directory/people/${personId}/regrade`, 'POST')
+    if (!out) return
+    setNotice(`${(out as { regraded?: number }).regraded ?? 0}${ko.regraded}`)
+    await loadPending(personId)
+  }
 
   return (
     <>
@@ -92,8 +130,13 @@ export function PeopleEditor({
                   <td>
                     {canManage && p.status !== 'LEFT' ? (
                       <select
-                        aria-label={`${p.name} ${ko.colRole}`} value={p.jobRoleId ?? ''} disabled={busy}
-                        onChange={(e) => patch(p, { jobRoleId: e.target.value || null })}
+                        aria-label={`${p.name} ${ko.colRole}`} disabled={busy}
+                        value={
+                          moving?.personId === p.id
+                            ? (moving.roleId ?? '')
+                            : (p.jobRoleId ?? '')
+                        }
+                        onChange={(e) => pickRole(p, e.target.value || null)}
                       >
                         <option value="">—</option>
                         {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
@@ -156,6 +199,29 @@ export function PeopleEditor({
         </div>
       )}
 
+      {moving && (
+        <p className="people__notice" role="alert">
+          {moving.affected}{ko.moveConfirm}{' '}
+          <button
+            type="button" className="btn btn--primary" disabled={busy}
+            onClick={() => {
+              const p = people.find((x) => x.id === moving.personId)
+              if (p) saveRole(p, moving.roleId)
+            }}
+          >
+            {ko.regradeGo}
+          </button>
+          <button type="button" className="btn" disabled={busy}
+            onClick={() => setMoving(null)}>{ko.cancel}</button>
+        </p>
+      )}
+      {pending && (
+        <p className="people__notice" role="alert">
+          {pending.count}{ko.pendingLeft}{' '}
+          <button type="button" className="btn" disabled={busy}
+            onClick={() => continueRegrade(pending.personId)}>{ko.pendingGo}</button>
+        </p>
+      )}
       {notice && <p className="people__notice">{notice}</p>}
       {error && <p className="people__error" role="alert">{error}</p>}
 
