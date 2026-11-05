@@ -1,12 +1,14 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
-import { canSeeCost } from '@/core/domain/auth/policy'
+import { canManageAccount, canSeeCost } from '@/core/domain/auth/policy'
 import { dayClass, dayText } from '@/core/domain/day'
 import { listSoftware, type SoftwareType } from '@/modules/account/reads'
+import { SoftwareNew } from '@/modules/account/ui'
 import { getTargetCosts } from '../service'
 import { monthOf } from '../rules'
 import { kstToday } from '@/core/domain/day'
 import type { TargetCostDto } from '../dto'
+import { seatClass, seatWidth } from '@/core/domain/seat'
 import { ko } from '../locales/ko'
 
 const TYPES: SoftwareType[] = ['SAAS', 'INTERNAL', 'PACKAGE']
@@ -17,17 +19,6 @@ function pick<T extends string>(value: string | undefined, allowed: readonly T[]
 }
 
 const won = (v: string) => Number(v).toLocaleString('ko-KR')
-
-/** 좌석 사용률 5단계 — design-system.md. */
-function useClass(used: number, total: number | null): string {
-  if (total === null || total === 0) return ''
-  const r = (used / total) * 100
-  if (r > 100) return 'u4'
-  if (r >= 95) return 'u3'
-  if (r >= 80) return 'u2'
-  if (r >= 60) return 'u1'
-  return 'u0'
-}
 
 /**
  * 소프트웨어 현황. 좌석은 account(층 1), 비용은 이 모듈이 들고 있어 cost 가 소유한다.
@@ -43,6 +34,7 @@ export default async function SoftwareListPage(props: {
   const { locale } = await props.params
   const q = await props.searchParams
   const showCost = canSeeCost(ctx)
+  const canWrite = canManageAccount(ctx)
 
   const rows = await listSoftware(ctx, {
     type: pick(q.type, TYPES),
@@ -60,6 +52,9 @@ export default async function SoftwareListPage(props: {
         <h1>{ko.softwareTitle}</h1>
         <p>{showCost ? ko.softwareHelp : ko.softwareHelpNoCost}</p>
       </header>
+
+      {/* 등록은 별도 화면을 만들지 않고 여기서 접었다 편다 — screens.md 의 화면 수. */}
+      {canWrite && <SoftwareNew />}
 
       <form className="software__filter" method="get">
         <div>
@@ -105,14 +100,14 @@ export default async function SoftwareListPage(props: {
                         <div className="seat__row">
                           <span className="seat__name">{p.name}</span>
                           <span className="seat__count num">
-                            {/* 상한이 없으면 좌석이 아니라 이용자 수를 보여준다. */}
+                            {/*
+                              상한이 없으면 `12 / 무제한` 으로 적고 막대를 그리지 않는다
+                              (screens.md). 좌석이 아니라 **이용자 수**를 센다 —
+                              뷰어는 좌석을 소비하지 않아 used 가 늘 0 이다.
+                            */}
                             {p.seatTotal === null
-                              ? `${p.members}${ko.seatUnit}`
+                              ? `${p.members} / ${ko.seatUnlimited}`
                               : `${p.used} / ${p.seatTotal}`}
-                            {/* 상한이 없는 플랜은 막대를 그리지 않는다 — 비교할 기준이 없다. */}
-                            {p.seatTotal === null && (
-                              <span className="tag tag--quiet">{ko.seatUnlimited}</span>
-                            )}
                             {p.over > 0 && (
                               <span className="tag tag--warn">
                                 {ko.seatOver} {p.over}
@@ -123,10 +118,8 @@ export default async function SoftwareListPage(props: {
                         {p.seatTotal !== null && (
                           <span className="seat__bar">
                             <span
-                              className={useClass(p.used, p.seatTotal)}
-                              style={{
-                                width: `${Math.min(100, p.seatTotal === 0 ? 100 : (p.used / p.seatTotal) * 100)}%`,
-                              }}
+                              className={seatClass(p.used, p.seatTotal)}
+                              style={{ width: `${seatWidth(p.used, p.seatTotal)}%` }}
                             />
                           </span>
                         )}
@@ -144,7 +137,15 @@ export default async function SoftwareListPage(props: {
                     <>
                       <div>
                         <dt>{ko.monthlyCost}</dt>
-                        <dd className="num">{c ? won(c.monthlyKrw) : '—'}</dd>
+                        <dd className="num">
+                          {c ? won(c.monthlyKrw) : '—'}
+                          {/* 해지하면 월 비용이 0 이 된다. 왜 0 인지 함께 적는다 — screens.md */}
+                          {c?.terminatedOn && (
+                            <span className="tag tag--warn">
+                              {ko.terminated} {c.terminatedOn}
+                            </span>
+                          )}
+                        </dd>
                       </div>
                       {c && BigInt(c.onetimeKrw) > 0n && (
                         <div>

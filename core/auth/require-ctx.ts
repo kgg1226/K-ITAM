@@ -15,3 +15,15 @@ export async function requireCtx(): Promise<Ctx> {
     personId: u.personId ?? null,
   }
 }
+
+/**
+ * 로그인하지 않았으면 `null`. **레이아웃처럼 로그인 화면도 지나는 자리**에서 쓴다 —
+ * 거기서 `requireCtx()` 를 부르면 로그인 화면 자체가 500 이 된다.
+ * 화면 본문은 `requireCtx()` 를 그대로 쓴다.
+ */
+export async function optionalCtx(): Promise<Ctx | null> {
+  const session = await auth.api.getSession({ headers: await headers() })
+  if (!session) return null
+  const u = session.user as { id: string; role?: string; personId?: string | null }
+  return { userId: u.id, role: (u.role ?? 'USER') as Role, personId: u.personId ?? null }
+}

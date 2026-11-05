@@ -33,18 +33,21 @@ export function ContractForm({
     endDate: contract?.endDate ?? '',
     renewDate: contract?.renewDate ?? '',
     autoRenew: contract?.autoRenew ?? false,
-    fxAuto: contract?.fxAuto ?? true,
+    // 원화 계약은 DB CHECK 때문에 fxAuto 가 늘 false 다. 그 값을 물려받으면
+    // 통화를 외화로 바꿀 때 자동 적용이 꺼진 채 열린다 — service 와 같은 기본을 쓴다.
+    fxAuto: contract && contract.currency !== 'KRW' ? contract.fxAuto : true,
     fxRate: contract?.fxRate ?? '',
     fxSource: contract?.fxSource ?? '',
   })
 
+  // targetId 가 자산·소프트웨어의 id 다. 조인 행 id 를 보내면 저장이 통째로 막힌다.
   const [softwareIds, setSoftwareIds] = useState<string[]>(
-    contract?.targets.filter((t) => t.kind === 'SOFTWARE').map((t) => t.id) ?? [],
+    contract?.targets.filter((t) => t.kind === 'SOFTWARE').map((t) => t.targetId) ?? [],
   )
   const [assets, setAssets] = useState<AssetHit[]>(
     contract?.targets
       .filter((t) => t.kind === 'ASSET')
-      .map((t) => ({ id: t.id, assetNo: '', name: t.name })) ?? [],
+      .map((t) => ({ id: t.targetId, assetNo: '', name: t.name })) ?? [],
   )
   const [assetQuery, setAssetQuery] = useState('')
   const [hits, setHits] = useState<AssetHit[]>([])
@@ -188,7 +191,7 @@ export function ContractForm({
           />
           <small>{ko.renewHelp}</small>
         </div>
-        <label className="contract-form__check">
+        <label className="inline-check">
           <input
             type="checkbox" checked={f.autoRenew}
             onChange={(e) => setF({ ...f, autoRenew: e.target.checked })}
@@ -200,7 +203,7 @@ export function ContractForm({
       {foreign && (
         <fieldset className="contract-form__fx">
           <legend>{ko.fxLegend}</legend>
-          <label className="contract-form__check">
+          <label className="inline-check">
             <input
               type="checkbox" checked={f.fxAuto}
               onChange={(e) => setF({ ...f, fxAuto: e.target.checked })}
@@ -208,7 +211,7 @@ export function ContractForm({
             {ko.fxAutoLabel}
           </label>
           {f.fxAuto ? (
-            <p className="contract-form__help">{ko.fxAutoHelp}</p>
+            <p className="form-help">{ko.fxAutoHelp}</p>
           ) : (
             <div className="contract-form__grid">
               <div>
@@ -232,14 +235,14 @@ export function ContractForm({
 
       <fieldset className="contract-form__targets">
         <legend>{ko.colTarget}</legend>
-        <p className="contract-form__help">{ko.targetHelp}</p>
+        <p className="form-help">{ko.targetHelp}</p>
 
         <div className="contract-form__software">
           {software.length === 0 ? (
             <p className="empty">{ko.noSoftware}</p>
           ) : (
             software.map((s) => (
-              <label key={s.id} className="contract-form__check">
+              <label key={s.id} className="inline-check">
                 <input
                   type="checkbox" checked={softwareIds.includes(s.id)}
                   onChange={() => toggleSoftware(s.id)}
@@ -296,7 +299,7 @@ export function ContractForm({
         </div>
       </fieldset>
 
-      {error && <p className="contract__error">{error}</p>}
+      {error && <p className="field-error">{error}</p>}
 
       <div className="contract-form__tools">
         <button type="submit" className="btn btn--primary" disabled={busy}>

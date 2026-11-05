@@ -1,0 +1,81 @@
+import { expect, test } from '@playwright/test'
+
+/**
+ * **화면만으로 끝까지 등록할 수 있는지.** 목록·상세만 만들고 등록 경로를 빠뜨리면
+ * api 가 다 있어 모든 검사가 초록인데 시드 없이는 아무것도 만들 수 없다(07-pitfalls 38).
+ *
+ * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 보므로 몇 번을 돌려도 같다.
+ */
+test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 해제', async ({ page }) => {
+  const tag = String(Date.now()).slice(-6)
+  const sw = `E2E 흐름 ${tag}`
+
+  // ── 소프트웨어 등록 ──
+  await page.goto('/ko/software')
+  await page.click('button:has-text("소프트웨어 등록")')
+  await page.fill('#sw-name', sw)
+  await page.click('.inline-form button:has-text("저장")')
+  const card = page.locator('.software__card').filter({ hasText: sw })
+  await expect(card).toHaveCount(1)
+
+  // ── 플랜 둘: 상한 있는 것과 없는 것 ──
+  await card.locator('a').click()
+  await page.waitForURL(/\/ko\/software\/[0-9a-f-]{36}$/)
+  const detail = page.url()
+
+  await page.click('.costs__block:has-text("플랜") button:has-text("추가")')
+  await page.fill('#plan-name', '상한 3석')
+  await page.fill('#plan-seats', '3')
+  await page.click('.inline-form button:has-text("저장")')
+  await expect(page.locator('.plans__row')).toHaveCount(1)
+
+  await page.click('.costs__block:has-text("플랜") button:has-text("추가")')
+  await page.fill('#plan-name', '상한 없음')
+  // 좌석을 비운다 — null 은 0 과 뜻이 다르다(03-flows 10)
+  await page.click('.inline-form button:has-text("저장")')
+  await expect(page.locator('.plans__row')).toHaveCount(2)
+  await expect(page.locator('.plans__seat')).toContainText(['무제한'])
+
+  // ── 계정 할당: 여러 명을 한 번에 ──
+  await page.click('button:has-text("계정 할당")')
+  const people = page.locator('.assign fieldset input[type=checkbox]')
+  const n = Math.min(3, await people.count())
+  test.skip(n === 0, '임직원이 없으면 할당을 확인할 수 없다')
+  for (let i = 0; i < n; i++) await people.nth(i).check()
+  await page.locator('#assign-plan').selectOption({ label: '상한 3석' })
+  await page.click('.assign button:has-text("계정 할당")')
+  await expect(page.locator('.assign .field-done')).toContainText(`${n}명`)
+
+  // 좌석 집계에 바로 반영된다
+  await page.goto(detail)
+  const capped = page.locator('.plans__row').filter({ has: page.locator('.seat__bar') })
+  await expect(capped.locator('.plans__seat .num')).toContainText(`${n} / 3`)
+
+  // ── 공용계정: 책임자와 명단이 둘 다 있어야 저장된다 ──
+  await page.goto('/ko/accounts/shared')
+  await page.click('button:has-text("공용계정 등록")')
+  await page.locator('#shared-sw').selectOption({ label: sw })
+  await page.click('.assign button:has-text("저장")')
+  await expect(page.locator('.assign .field-error')).toContainText('책임자')
+
+  await page.locator('#shared-owner').selectOption({ index: 1 })
+  await page.click('.assign button:has-text("저장")')
+  await expect(page.locator('.assign .field-error')).toContainText('접근 가능자')
+
+  await page.fill('#shared-login', `shared-${tag}`)
+  const access = page.locator('.assign fieldset input[type=checkbox]')
+  await access.nth(0).check()
+  await page.click('.assign button:has-text("저장")')
+  await expect(page.locator('.shared-card').filter({ hasText: `shared-${tag}` })).toHaveCount(1)
+
+  // ── 일괄 해제: DELETE 가 version 을 받으므로 본문 없이 보내면 400 이다 ──
+  await page.goto(`/ko/accounts?softwareId=`)
+  const rows = page.locator('.accounts tbody tr').filter({ hasText: sw })
+  const count = await rows.count()
+  expect(count).toBeGreaterThan(0)
+  for (let i = 0; i < Math.min(2, count); i++) {
+    await rows.nth(i).locator('td:first-child input[type=checkbox]').check()
+  }
+  await page.click('button:has-text("선택 해제 처리")')
+  await expect(page.locator('.field-done')).toContainText('해제')
+})

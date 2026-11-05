@@ -146,12 +146,12 @@ function toTargets(
   return c.targets.map((t) =>
     t.assetId
       ? {
-          id: t.id, kind: 'ASSET' as const, targetId: t.assetId,
+          kind: 'ASSET' as const, targetId: t.assetId,
           // 지워진 대상은 외래키가 막으므로 빈 이름은 권한으로 못 읽은 경우다.
           name: names.assets.get(t.assetId) ?? '',
         }
       : {
-          id: t.id, kind: 'SOFTWARE' as const, targetId: t.softwareId!,
+          kind: 'SOFTWARE' as const, targetId: t.softwareId!,
           name: names.software.get(t.softwareId!) ?? '',
         },
   )
@@ -1073,7 +1073,8 @@ export async function getTargetCosts(
   for (const t of targets) {
     const key = t.assetId ?? t.softwareId!
     const got = out.get(key) ?? {
-      targetId: key, monthlyKrw: '0', onetimeKrw: '0', renewOn: null, renewDays: null,
+      targetId: key, monthlyKrw: '0', onetimeKrw: '0',
+      renewOn: null, renewDays: null, terminatedOn: null,
     }
     const amount = t.contract.accruals.reduce((a, r) => a + BigInt(r.amountKrw.toFixed(0)), 0n)
     if (t.contract.cycle === 'ONETIME') {
@@ -1081,6 +1082,15 @@ export async function getTargetCosts(
     } else {
       got.monthlyKrw = (BigInt(got.monthlyKrw) + amount).toString()
     }
+    /**
+     * 해지일을 가장 최근 것으로 들고 간다. 월 비용이 0 인데 이유가 보이지 않으면
+     * 화면에서 "왜 0 인가" 를 알 수 없다 — screens.md 는 `해지 2026-06-30` 을 적게 한다.
+     */
+    const cut = dayOf(t.contract.terminatedAt)
+    if (cut && (got.terminatedOn === null || cut > got.terminatedOn)) {
+      got.terminatedOn = cut
+    }
+
     // 끝난 계약의 갱신일은 뜻이 없다.
     if (!t.contract.terminatedAt && !t.contract.archivedAt) {
       const on = renewOn(t.contract)

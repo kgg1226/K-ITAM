@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { orNotFound } from '@/core/http/page-guard'
 import { canManageCost } from '@/core/domain/auth/policy'
 import { dayClass, dayText } from '@/core/domain/day'
 import { listContracts, listRenewals } from '../service'
@@ -17,6 +18,13 @@ function pick<T extends string>(value: string | undefined, allowed: readonly T[]
 
 const won = (v: string) => Number(v).toLocaleString('ko-KR')
 
+/**
+ * 환율은 소수 여섯 자리까지 그대로 보여준다. `toLocaleString` 의 기본은 세 자리라
+ * `1466.666667` 이 `1,466.667` 로 깎였다 — **보여준 환율로 보여준 금액이 나오지 않는다.**
+ * 03-flows 13: 어느 환율을 썼는지 모르면 금액을 소명할 수 없다.
+ */
+const rate = (v: string) => Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 6 })
+
 export default async function ContractListPage(props: {
   params: Promise<{ locale: string }>
   searchParams: Promise<Query>
@@ -27,14 +35,15 @@ export default async function ContractListPage(props: {
   const includeArchived = q.archived === '1'
 
   // 갱신 목록을 함께 읽어 맨 위에 둔다. 지난 것이 섞여 있고 그것이 먼저 온다.
-  const [rows, renewals] = await Promise.all([
+  // 비용 권한이 없으면 service 가 NotFound 를 던진다. 잡지 않으면 500 이다.
+  const [rows, renewals] = await orNotFound(Promise.all([
     listContracts(ctx, {
       cycle: pick(q.cycle, CYCLES),
       q: q.q?.trim() || undefined,
       includeArchived,
     }),
     listRenewals(ctx, 60),
-  ])
+  ]))
 
   const canWrite = canManageCost(ctx)
   const overdue = renewals.filter((r) => r.overdue)
@@ -89,7 +98,7 @@ export default async function ContractListPage(props: {
           <label htmlFor="q">{ko.search}</label>
           <input id="q" name="q" type="search" defaultValue={q.q ?? ''} placeholder={ko.searchHint} />
         </div>
-        <label className="contracts__archived">
+        <label className="inline-check">
           <input type="checkbox" name="archived" value="1" defaultChecked={includeArchived} />
           {ko.includeArchived}
         </label>
@@ -132,7 +141,7 @@ export default async function ContractListPage(props: {
                     {won(c.amount)} {c.currency}
                     {c.currency !== 'KRW' && c.fxRate && (
                       <small className="contracts__fx">
-                        × {Number(c.fxRate).toLocaleString('ko-KR')}
+                        × {rate(c.fxRate)}
                       </small>
                     )}
                   </td>

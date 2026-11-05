@@ -44,8 +44,8 @@ export function AccountRows({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ version: a.version, ...body }),
     })
-    setBusy('')
     if (!res.ok) {
+      setBusy('')
       const j = await res.json().catch(() => ({ message: ko.failed }))
       setError(j.message ?? ko.failed)
       setPatched((prev) => {
@@ -55,13 +55,53 @@ export function AccountRows({
       })
       return
     }
-    router.refresh()
+    // 새 값이 닿은 뒤에 컨트롤을 푼다. 먼저 풀면 두 번째 클릭이 낡은 version 으로 나가
+    // "다른 사람이 먼저 고쳤습니다" 가 뜬다 — 혼자 쓰는 시스템에서 틀린 안내다.
+    await router.refresh()
+    setBusy('')
+  }
+
+  /** 일괄 해제. 한 건이 막혀도 나머지는 해제한다 — 어디까지 됐는지 알려준다. */
+  const [checked, setChecked] = useState<string[]>([])
+  const [bulkDone, setBulkDone] = useState('')
+
+  async function releaseMany() {
+    setBusy('bulk')
+    setError('')
+    setBulkDone('')
+    const failed: string[] = []
+    for (const id of checked) {
+      // 해제도 version 을 받는다. 본문 없이 보내면 400 이 돌아온다.
+      const row = rows.find((r) => r.id === id)
+      if (!row) continue
+      const res = await fetch(`/api/account/accounts/${id}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ version: row.version }),
+      })
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({ message: ko.failed }))
+        failed.push(`${row.softwareName}: ${j.message ?? ko.failed}`)
+      }
+    }
+    setBusy('')
+    const ok = checked.length - failed.length
+    if (failed.length > 0) setError(failed.join(' · '))
+    if (ok > 0) {
+      setBulkDone(ko.releasedMany(ok))
+      setChecked([])
+      router.refresh()
+    }
   }
 
   async function release(a: AccountDto) {
     setBusy(a.id)
     setError('')
-    const res = await fetch(`/api/account/accounts/${a.id}`, { method: 'DELETE' })
+    const res = await fetch(`/api/account/accounts/${a.id}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version: a.version }),
+    })
     setBusy('')
     if (!res.ok) {
       const j = await res.json().catch(() => ({ message: ko.failed }))
@@ -73,11 +113,24 @@ export function AccountRows({
 
   return (
     <>
-      {error && <p className="contract__error">{error}</p>}
+      {canWrite && checked.length > 0 && (
+        <div className="accounts__bulk">
+          <span>{ko.picked(checked.length)}</span>
+          <button type="button" className="btn" disabled={busy === 'bulk'} onClick={releaseMany}>
+            {ko.releaseMany}
+          </button>
+          <button type="button" className="btn" onClick={() => setChecked([])}>
+            {ko.clearPick}
+          </button>
+        </div>
+      )}
+      {bulkDone && <p className="field-done">{bulkDone}</p>}
+      {error && <p className="field-error">{error}</p>}
       <div className="table-scroll">
         <table className="accounts">
           <thead>
             <tr>
+              {canWrite && <th className="accounts__pick-col">{ko.pick}</th>}
               {showPerson && <th>{ko.colPerson}</th>}
               <th>{ko.colSoftware}</th>
               <th>{ko.colPlan}</th>
@@ -85,7 +138,11 @@ export function AccountRows({
               <th>{ko.colAdmin}</th>
               <th>{ko.colSeat}</th>
               <th>{ko.colStatus}</th>
-              {canWrite && <th />}
+              {canWrite && (
+                <th>
+                  <span className="sr-only">{ko.release}</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -95,6 +152,24 @@ export function AccountRows({
               const mine = plans.filter((p) => p.softwareId === a.softwareId)
               return (
                 <tr key={a.id} className={closed ? 'is-archived' : undefined}>
+                  {canWrite && (
+                    <td>
+                      {!closed && (
+                        <input
+                          type="checkbox"
+                          aria-label={`${a.softwareName} ${a.personName ?? ''} ${ko.pick}`}
+                          checked={checked.includes(a.id)}
+                          onChange={() =>
+                            setChecked((prev) =>
+                              prev.includes(a.id)
+                                ? prev.filter((x) => x !== a.id)
+                                : [...prev, a.id],
+                            )
+                          }
+                        />
+                      )}
+                    </td>
+                  )}
                   {showPerson && (
                     <td>
                       {a.isShared ? (

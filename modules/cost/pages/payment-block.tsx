@@ -8,6 +8,13 @@ import { ko } from '../locales/ko'
 
 const won = (v: string) => Number(v).toLocaleString('ko-KR')
 
+/**
+ * 환율은 소수 여섯 자리까지 그대로 보여준다. `toLocaleString` 의 기본은 세 자리라
+ * `1466.666667` 이 `1,466.667` 로 깎였다 — **보여준 환율로 보여준 금액이 나오지 않는다.**
+ * 03-flows 13: 어느 환율을 썼는지 모르면 금액을 소명할 수 없다.
+ */
+const rate = (v: string) => Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 6 })
+
 const EMPTY = {
   paidAt: '',
   amountKrw: '',
@@ -85,7 +92,7 @@ export function PaymentBlock({
     <section className="contract__block">
       <h2>
         {ko.paymentTitle}
-        <span className="contract__count">{payments.length}</span>
+        <span className="count">{payments.length}</span>
         {canWrite && (
           <button type="button" className="btn" onClick={() => setOpen(!open)}>
             {open ? ko.cancel : ko.add}
@@ -155,7 +162,7 @@ export function PaymentBlock({
         </form>
       )}
 
-      {error && <p className="contract__error">{error}</p>}
+      {error && <p className="field-error">{error}</p>}
 
       {payments.length === 0 ? (
         <p className="empty">{ko.paymentEmpty}</p>
@@ -168,7 +175,11 @@ export function PaymentBlock({
                 <th className="num">{ko.colAmountKrw}</th>
                 {foreign && <th>{ko.colFx}</th>}
                 <th>{ko.payNote}</th>
-                {canWrite && <th />}
+                {canWrite && (
+                  <th>
+                    <span className="sr-only">{ko.remove}</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -184,7 +195,7 @@ export function PaymentBlock({
                     {foreign && (
                       <td>
                         {p.amountForeign
-                          ? `${won(p.amountForeign)} ${p.currency ?? ''} × ${p.fxRate ?? '—'}`
+                          ? `${won(p.amountForeign)} ${p.currency ?? ''} × ${p.fxRate ? rate(p.fxRate) : '—'}`
                           : '—'}
                       </td>
                     )}

@@ -119,14 +119,20 @@ describe('의존 규칙', () => {
     expect(bad).toEqual([])
   })
 
-  it('모듈 간 호출은 reads 만 거친다', () => {
+  /**
+   * 모듈이 바깥에 여는 문은 둘뿐이다.
+   * `reads` 는 서버 데이터, `ui` 는 다른 모듈 화면에 끼울 UI 조각이다.
+   * 둘 다 층 방향을 지킨다 — 위 검사가 층을 따로 본다.
+   */
+  it('모듈 간 호출은 reads 와 ui 만 거친다', () => {
+    const DOORS = ['reads', 'ui']
     const bad: string[] = []
     for (const f of walk(join(ROOT, 'modules'))) {
       const self = moduleOf(f)
       for (const spec of importsOf(f)) {
         const m = /^@\/modules\/([^/]+)\/(.+)$/.exec(spec)
         if (!m || m[1] === self) continue
-        if (m[2] !== 'reads') bad.push(`${rel(f)} → ${spec} (reads 가 아님)`)
+        if (!DOORS.includes(m[2])) bad.push(`${rel(f)} → ${spec} (reads·ui 가 아님)`)
       }
     }
     expect(bad).toEqual([])
