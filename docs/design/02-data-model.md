@@ -224,18 +224,24 @@ id, name, vendor, type(saas / internal / package), note?, version
 
 "지금 유효한 계약" 은 `contract_target` 을 타고 `contract.endDate` 로 고른다. 칸으로 들고 있지 않는다.
 
-### license_tier — 라이선스 등급
+### license_plan — 라이선스 플랜
 
-id, softwareId, name, seatTotal, unitPrice, currency
+id, softwareId, name, seatTotal, unitPrice, currency, order, version
 
-Figma 의 뷰어·데브·풀처럼 한 소프트웨어 아래 등급이 여럿일 때 쓴다.
+Figma 의 뷰어·데브·풀, MS 365 의 E3·E5 처럼 한 소프트웨어 아래 플랜이 여럿일 때 쓴다.
+
+**"등급" 이라 부르지 않는다.** 이 시스템에는 이미 CIA 등급이 있어 섞인다 — 룰북 06 의 용어를 따라 화면·문서·테이블 모두 "플랜" 이다.
+
+`seatTotal` 이 **null 이면 좌석 상한이 없다**(뷰어처럼 무제한·무료). `0` 은 "좌석을 다 뺐다" 로 뜻이 다르다. 상한이 없으면 화면에 바를 그리지 않고 이용자 수만 적는다.
+
+`(id, softwareId)` 에 유니크를 둔다. 계정이 **같은 소프트웨어의** 플랜만 가리키도록 복합 외래키를 받쳐 주기 위한 것이다.
 
 ### software_account — 계정
 
 | 칸 | 비고 |
 |---|---|
 | id, softwareId, personId? | 공용계정이면 personId 없음 |
-| tierId? | license_tier |
+| planId? | license_plan. `(planId, softwareId)` 복합 외래키 |
 | **isAdmin** | 권한 |
 | **consumesSeat** | 좌석 소비 여부 |
 | isShared | 공용계정 |
@@ -244,7 +250,16 @@ Figma 의 뷰어·데브·풀처럼 한 소프트웨어 아래 등급이 여럿�
 
 `status` 는 **계정 자체의 상태**다. "회수 대기" 는 여기에 넣지 않는다 — `personId` 가 가리키는 사람이 `LEFT` 인데 계정이 `ACTIVE` 면 그것이 회수 대기이므로, 칸을 따로 두면 두 값이 어긋날 자리가 생긴다. 상태는 **파생**으로 본다.
 
-`isAdmin` 과 `consumesSeat` 는 별개 축이다. 관리자이면서 좌석을 쓰지 않는 계정이 실제로 있다. 좌석 집계는 `consumesSeat` 만 센다.
+`isAdmin` 과 `consumesSeat` 는 별개 축이다. 관리자이면서 좌석을 쓰지 않는 계정이 실제로 있다(라이선스 없는 GWS 수퍼관리자). 좌석 집계는 `consumesSeat` 만 센다.
+
+DB 가 막는 것 넷. 전부 service 규율에 맡기면 한 곳만 빠뜨려도 조용히 어긋난다.
+
+| 막는 것 | 이유 |
+|---|---|
+| 다른 소프트웨어의 플랜을 가리킴 | 좌석 집계가 엉뚱한 소프트웨어에 붙는다 |
+| `consumesSeat` 인데 `planId` 가 없음 | 묶을 플랜이 없어 **어느 좌석 바에도 나타나지 않는다.** 10석을 다 썼다고 보이는데 실제로는 11명이 쓴다 |
+| 공용계정에 책임자가 없음 / 개인 계정에 책임자가 있음 | 03-flows 11 의 "책임자 1명 상시 유지" |
+| 같은 사람이 같은 플랜을 두 번 | 라이선스 수량을 한 사람이 둘 차지한다. 다른 플랜 둘(풀 + 뷰어)은 허용한다 |
 
 ### shared_account_access — 공용계정 접근자
 
@@ -254,7 +269,13 @@ id, accountId, personId, recordedAt, recordedBy
 
 ### contract — 계약
 
-id, name, vendor, cycle(annual/monthly/onetime), amount, currency, startDate, endDate, renewDate, autoRenew
+id, name, vendor, cycle(ANNUAL/MONTHLY/ONETIME), amount, currency, startDate, endDate, renewDate, autoRenew, **terminatedAt?**, version
+
+**계약은 업체와의 약속이다.** 라이선스 이름·수량·단가는 `license_plan` 에 있고, 계약서 파일은 `attachment` 에 붙는다. 보통은 단가 × 좌석 × 기간이 계약 금액과 같아야 하지만 할인·협상·중간 좌석 추가 때문에 다르다 — **돈의 정본은 계약 금액이고 플랜 단가는 참고값**이다.
+
+**중도 해지는 삭제가 아니라 `terminatedAt` 이다.** 해지일을 적으면 결제 기록과 해지 전 월 환산은 그대로 남고, **다음 달부터 월 환산이 0 이 된다.** 해지일이 달 중간이면 그 달까지는 그대로 두고 다음 달부터 0 으로 한다 — 일할 계산은 하지 않는다.
+
+계약을 **지울 수 있는 것은 결제가 하나도 없을 때뿐이다.** 결제가 한 건이라도 있으면 DB 가 막는다(`payment.contractId` 가 Restrict). 결제가 없을 때의 월 환산은 전부 결제가 안 붙은 행이므로 계약과 함께 지워도 잃을 숫자가 없다.
 
 ### contract_target — 계약 대상
 
@@ -264,7 +285,13 @@ CHECK 제약으로 둘 중 정확히 하나만 채운다. 폴리모픽 FK 를 �
 
 ### payment — 실제 결제
 
-id, contractId, paidAt, amountForeign, currency, **fxRate**, **fxSource**, amountKrw
+id, contractId, paidAt, amountForeign, currency, **fxRate**, **fxSource**, amountKrw, note
+
+`amountKrw` 는 `Decimal(14,0)` 이다 — 원에 소수점이 없다. 2자리를 두면 `83,333.33` 같은 값이 저장되어 월 환산 12행 합계가 계약 금액과 어긋난다.
+
+**환불은 음수 결제 행으로 남긴다.** 회계 전표와 줄이 1:1 로 맞는다. 그래서 금액에 음수 CHECK 를 걸지 않는다. 외화를 적었으면 통화와 환율도 적어야 한다(CHECK) — 환율 API 를 붙이지 않는 대신 사람이 적기로 했으므로, 비면 근거를 소명할 길이 없다.
+
+`(id, contractId)` 에 유니크를 둔다. 월 환산이 **같은 계약의** 결제만 가리키도록 복합 외래키를 받쳐 주기 위한 것이다. 그 외래키는 Restrict 이므로 **월 환산이 물고 있는 결제는 지워지지 않는다** — "이 행은 남긴다" 는 표시가 조용히 풀리지 않는다.
 
 환율 고정 시점이 자산 종류마다 다르다.
 
@@ -364,7 +391,7 @@ id, period, kind(current/change/disposed), generatedAt, s3Key
 | 1 골격 | asset, asset_event, person, org, login_log, permission_change, ip_allowlist, ip_setting, attachment, notification_log, person_disposal, app_setting (12) | 12 |
 | 2 첫 모듈 | classification, attr_def (2) | 14 |
 | 3 자산 기본 | job_role (1) | 15 |
-| 4 소프트웨어·비용 | software, license_tier, software_account, shared_account_access, contract, contract_target, payment, cost_accrual (8) | 23 |
+| 4 소프트웨어·비용 | software, license_plan, software_account, shared_account_access, contract, contract_target, payment, cost_accrual (8) | 23 |
 | 5 지원 종료 | os_eol, hw_support (2) | 25 |
 | 6 접근 통제 | block, device_cookie (2) | 27 |
 | 7 운영 기능 | audit_round, audit_item, import_batch, import_conflict (4) | 31 |

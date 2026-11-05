@@ -11,6 +11,13 @@
 | 무엇 | 정한 것 | 고친 문서 |
 |---|---|---|
 | 계약 ↔ 소프트웨어 연결 | `contract_target` **하나로만** 잇는다. `software.contractId` 를 두지 않는다 | 02-data-model |
+| 라이선스 종류의 이름 | **"플랜"**(`license_plan`). "등급" 은 CIA 등급과 섞인다 | 06-glossary |
+| 중도 해지 | 삭제가 아니라 `terminatedAt`. 다음 달부터 월 환산 0 | 02-data-model · 03-flows 12 |
+| 계약 삭제 | **결제가 하나도 없을 때만.** 결제가 있으면 DB 가 막는다 | 03-flows 12 |
+| 환불 | 음수 결제 행으로 남긴다. 전표와 1:1 | 02-data-model |
+| 플랜 없는 계정의 좌석 | 좌석을 쓴다고 적으려면 플랜이 있어야 한다 (CHECK) | 03-flows 10 |
+| 같은 플랜 중복 보유 | 막는다. 다른 플랜 둘은 허용 | 03-flows 10 |
+| 상한 없는 플랜 표시 | 막대 없이 `12 / 무제한` | screens · design-system |
 | 퇴사자의 SaaS 계정 | 퇴사 처리를 **막지 않고** "회수 대기" 로 올린다 (자산은 막는다 — 기준이 다른 것이 의도다) | 03-flows |
 | 좌석 초과 할당 | **경고하고 허용**한다. 막으면 원장을 거치지 않고 SaaS 에서만 추가한다 | 03-flows |
 | 월 환산(`cost_accrual`) 생성 | **계약을 저장할 때 기간 전체를 한 번에** 만든다. 스케줄로 매월 쌓지 않는다 | 02-data-model |
@@ -60,20 +67,20 @@ account (1) ─→  directory (0) 계정 보유자
 
 계약을 가리키는 칸이 없다. "지금 유효한 계약" 은 `contract_target` 을 타고 `contract.endDate` 로 고른다.
 
-### license_tier
+### license_plan
 
 | 칸 | 타입 | 비고 |
 |---|---|---|
-| id | uuid | |
+| id | uuid | `(id, softwareId)` 유일 — 복합 외래키를 받친다 |
 | softwareId | uuid | → software |
 | name | string | `(softwareId, name)` 유일 |
-| seatTotal | int? | **없을 수 있다** — 내부 시스템은 좌석 개념이 없다 |
-| unitPrice | decimal? | |
+| seatTotal | int? | **없을 수 있다** — 뷰어처럼 상한 없는 플랜 |
+| unitPrice | decimal? | 참고값. 돈의 정본은 계약 금액이다 |
 | currency | string? | ISO 4217 세 자리 |
 | order | int | 화면 순서 |
 | version | int | |
 
-`seatTotal` 이 `null` 이면 좌석 바를 그리지 않고 계정 수만 센다. `0` 과 `null` 은 다르다 — `0` 은 "좌석을 다 뺐다", `null` 은 "좌석 개념이 없다".
+`seatTotal` 이 `null` 이면 막대를 그리지 않고 이용자 수만 센다. `0` 과 `null` 은 다르다 — `0` 은 "좌석을 다 뺐다", `null` 은 "상한이 없다".
 
 ### software_account
 
@@ -81,7 +88,7 @@ account (1) ─→  directory (0) 계정 보유자
 |---|---|---|
 | id | uuid | |
 | softwareId | uuid | → software |
-| tierId | uuid? | → license_tier |
+| planId | uuid? | → license_plan. `(planId, softwareId)` 복합 외래키 |
 | personId | uuid? | 공용계정이면 없음 |
 | isAdmin | bool | 권한 |
 | consumesSeat | bool | **좌석 집계는 이것만 센다** |
@@ -94,7 +101,9 @@ account (1) ─→  directory (0) 계정 보유자
 - `isAdmin` 과 `consumesSeat` 는 별개 축이다 (03-flows 10). 관리자이면서 좌석을 쓰지 않는 계정이 실제로 있다.
 - **"회수 대기" 칸을 두지 않는다.** `personId` 가 가리키는 사람이 `LEFT` 인데 `status = ACTIVE` 면 그것이 회수 대기다. 칸으로 두면 두 값이 어긋날 자리가 생긴다.
 - CHECK: `isShared = true` 면 `personId IS NULL`, `isShared = false` 면 `personId IS NOT NULL`.
-- 인덱스: `(softwareId, tierId)`, `(personId)`, 부분 인덱스 `(personId) WHERE status = 'ACTIVE'`.
+- 인덱스: `(softwareId, planId)`, `(personId)`, `(ownerId)`, 부분 인덱스 `(personId) WHERE status = 'ACTIVE'`.
+- CHECK: 공용계정에 책임자가 있고 개인 계정에는 없다. `consumesSeat` 를 켜려면 `planId` 가 있다.
+- 부분 유니크: `(softwareId, personId, planId) WHERE status <> 'CLOSED'` — 같은 플랜 중복 보유 차단.
 
 ### shared_account_access
 
@@ -118,7 +127,10 @@ account (1) ─→  directory (0) 계정 보유자
 | startDate, endDate | date | |
 | renewDate | date? | 갱신 기준일. 없으면 `endDate` 를 쓴다 |
 | autoRenew | bool | |
+| terminatedAt | date? | **중도 해지일.** 적으면 다음 달부터 월 환산 0 |
 | version | int | |
+
+계약은 **업체와의 약속**이다. 라이선스 이름·수량·단가는 `license_plan`, 계약서 파일은 `attachment` 에 있다.
 
 ### contract_target
 
@@ -140,8 +152,10 @@ account (1) ─→  directory (0) 계정 보유자
 | currency | string? | |
 | fxRate | decimal? | **수기 입력** |
 | fxSource | string? | 환율을 어디서 봤는지 적는 칸. 자유 입력 |
-| amountKrw | decimal | 원화 확정 금액 |
-| note | text? | |
+| amountKrw | decimal(14,**0**) | 원화 확정 금액. 원에 소수점이 없다 |
+| note | text? | 환불 이유 등 |
+
+`(id, contractId)` 유니크 — 월 환산이 같은 계약의 결제만 가리키게 받친다. **환불은 음수 행으로 남긴다**(전표와 1:1). 외화를 적었으면 통화·환율도 적어야 한다(CHECK).
 
 환율 API 를 붙이지 않는다 — 수탁자를 늘리지 않는다는 판단 기준 2번. `fxRate` 와 `fxSource` 를 사람이 적고, 고정 시점은 자산 종류마다 다르다(02-data-model 의 표).
 
@@ -156,6 +170,10 @@ account (1) ─→  directory (0) 계정 보유자
 | note | text? | 수기 보정 이유 |
 
 **계약을 저장할 때 계약 기간 전체를 한 번에 만든다.** 유니크 `(contractId, period)`. 계약을 고쳐 저장하면 그 계약의 기간 행을 다시 만들되 **`paymentId` 가 붙은 행은 남긴다** — 이미 회계와 맞춰 둔 숫자를 지우지 않는다.
+
+`(paymentId, contractId)` 복합 외래키는 **Restrict** 다. 월 환산이 물고 있는 결제는 지워지지 않는다 — `SetNull` 이면 "이 행은 남긴다" 는 표시가 조용히 풀리고, 그 뒤 계약 삭제로 함께 사라졌다(4-A 리뷰 치명 2).
+
+해지하면 해지일 다음 달부터 금액을 **0 으로 고치고 `note` 에 이유를 적는다.** 행을 지우지 않는다.
 
 ### 마이그레이션 주의
 
@@ -198,6 +216,8 @@ service 가 지킬 것:
 service 가 지킬 것:
 
 - 계약 저장 → `cost_accrual` 기간 행 생성이 **한 트랜잭션**이다. 금액만 저장되고 별표가 비는 상태를 만들지 않는다.
+- 갱신일 질의에 `coalesce(renewDate, endDate)` 를 쓰면 **두 인덱스를 모두 못 쓴다.** `renewDate is not null and renewDate between …` 과 `renewDate is null and endDate between …` 로 쪼개면 둘을 다 쓴다.
+- 계약 삭제는 결제 건수를 먼저 세어 막고, 사람이 읽을 메시지를 준다. DB 도 막지만 메시지가 없다.
 - 월 환산 행이 많아질 수 있다(연 계약 12행, 3년 계약 36행). 100건을 넘기면 묶어 끊는다 — 직무 등급 일괄 갱신과 같은 방식(07-pitfalls 25).
 - 대상 이름은 `lifecycle.reads` 와 `account.reads` 로 읽는다. 두 테이블을 직접 조인하지 않는다.
 - 화면에 "월 비용"이라고만 적지 않는다. **실제 지출(`payment`)과 관리용 월 환산(`cost_accrual`)에 각각 이름을 붙인다** (03-flows 12).
@@ -251,3 +271,7 @@ service 가 지킬 것:
 6. **회수 대기를 칸으로 두면** 퇴사 처리와 계정 상태가 어긋난다. 파생으로 계산한다.
 7. **`cost` 가 `asset`·`software` 를 직접 조인하면** 층 검사는 통과하지만(같은 DB) 모듈 경계가 깨진다. `reads` 로만 읽는다.
 8. **스케줄 작업에 잠금을 걸지 않으면** 배포 중 알림이 두 번 간다.
+
+9. **원화에 소수점을 두면** 월 환산 12행 합계가 계약 금액과 1원씩 어긋난다. `Decimal(14,0)` 과 **마지막 달에 잔액 몰아주기**를 함께 쓴다.
+10. **플랜을 "등급" 이라 적으면** CIA 등급과 섞여 화면 라벨과 코드 변수가 둘 다 모호해진다. 룰북 06 의 용어를 따른다.
+11. **해지된 계약의 월 환산 행을 지우면** 왜 0 인지 알 수 없다. 행을 남기고 금액만 0 으로 하고 `note` 에 이유를 적는다.

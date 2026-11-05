@@ -2131,10 +2131,10 @@ npm run build
 | 1 | classification | 0 | classification, attr_def ← **이 문서** |
 | 2 | directory | 0 | job_role |
 | 3 | lifecycle | 1 | (asset·asset_event 는 코어) |
-| 4 | account | 1 | software, license_tier, software_account, shared_account_access |
-| 5 | cost | 1 | contract, cost_accrual |
-| 6 | expiry | 1 | — |
-| 7 | eol | 1 | os_eol, hw_support |
+| 4 | account | 1 | software, license_plan, software_account, shared_account_access |
+| 5 | cost | **2** | contract, cost_accrual |
+| 6 | expiry | **3** | — |
+| 7 | eol | **2** | os_eol, hw_support |
 | 8 | loss | 2 | — |
 | 9 | inventory-audit | 2 | audit_round, audit_item |
 | 10 | integrity | 2 | — |

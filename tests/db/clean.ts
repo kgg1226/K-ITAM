@@ -6,6 +6,8 @@
 import { prisma } from '@/core/infra/db'
 
 export async function cleanDb(): Promise<void> {
+  // 첨부가 자산과 계약을 모두 물고 있으므로 가장 먼저 지운다.
+  await prisma.attachment.deleteMany()
   // 비용 (층 2)
   await prisma.costAccrual.deleteMany()
   await prisma.payment.deleteMany()
@@ -14,11 +16,10 @@ export async function cleanDb(): Promise<void> {
   // 소프트웨어·계정 (층 1)
   await prisma.sharedAccountAccess.deleteMany()
   await prisma.softwareAccount.deleteMany()
-  await prisma.licenseTier.deleteMany()
+  await prisma.licensePlan.deleteMany()
   await prisma.software.deleteMany()
   // 자산 (층 1)
   await prisma.assetEvent.deleteMany()
-  await prisma.attachment.deleteMany()
   await prisma.asset.deleteMany()
   // 임직원·조직 (층 0)
   await prisma.changeLog.deleteMany()

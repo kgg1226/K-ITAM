@@ -82,7 +82,7 @@
 
 | 만들 것 | 내용 |
 |---|---|
-| 테이블 | `software`, `license_tier`, `software_account`, `shared_account_access`, `contract`, `contract_target`, `payment`, `cost_accrual` |
+| 테이블 | `software`, `license_plan`, `software_account`, `shared_account_access`, `contract`, `contract_target`, `payment`, `cost_accrual` |
 | 화면 | 소프트웨어 현황·상세, 계정 관리(회수 대기 포함), 공용계정, 비용 대시보드, 계약 목록 |
 | 핵심 | 권한과 좌석 분리, 실제 지출과 월 환산 분리 |
 | 함께 | **퇴사 처리 시 계정 잠금과 세션 종료** |

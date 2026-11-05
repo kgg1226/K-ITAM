@@ -8,9 +8,13 @@ model Attachment {
   uploadedBy String   @map("uploaded_by")
   at         DateTime @default(now())
 
-  asset Asset? @relation(fields: [assetId], references: [id])
+  // 자산을 지울 때 첨부가 남아 있으면 DB 가 막는다. SetNull 로 두면 주인 없는 행이 남는다.
+  asset    Asset?    @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  // 계약 첨부는 금액이 적혀 있어 비용 권한을 따른다 — docs/design/07-permissions.md.
+  contract Contract? @relation(fields: [contractId], references: [id], onDelete: Restrict)
 
   @@index([assetId])
+  @@index([contractId])
   @@map("attachment")
 }
 
