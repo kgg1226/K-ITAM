@@ -50,6 +50,9 @@ const SLOT_LAYER = slotLayers()
  */
 const CROSS_RELATION: Record<string, string> = {
   contractTargets: 'cost',
+  // attachment 는 자산과 계약을 모두 물고 있다. 층 1 이 `include: { contract: true }`
+  // 한 줄로 cost 테이블을 읽을 수 있던 길이다 (4-C 리뷰 높음 5).
+  contract: 'cost',
   targets: 'cost',
   payments: 'cost',
   accruals: 'cost',

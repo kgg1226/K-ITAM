@@ -4,6 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
+import { kstToday } from '@/core/domain/day'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { createSoftware } from '@/modules/account/service'
 import { registerAsset } from '@/modules/lifecycle/service'
@@ -14,6 +15,13 @@ import {
 } from '../service'
 
 const admin: Ctx = { userId: 'u-admin', role: 'ADMIN', personId: null }
+
+/** 'YYYY-MM-DD' 에 n 일을 더한다. 실행한 날에 따라 깨지지 않게 오늘에서 센다. */
+function addDays(day: string, n: number): string {
+  const d = new Date(`${day}T00:00:00.000Z`)
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
 const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
 
 beforeEach(clean)
@@ -99,7 +107,7 @@ describe('계약과 월 환산', () => {
     expect(rows[0]!.amountKrw).toBe('100000')
   })
 
-  it('결제가 붙은 달은 다시 만들 때 남는다', async () => {
+  it('결제가 붙은 달은 남고, 그 금액은 잔액에서 빠진다', async () => {
     const c = await annual()
     await createPayment(admin, {
       contractId: c.id, paidAt: '2026-01-05',
@@ -110,10 +118,61 @@ describe('계약과 월 환산', () => {
 
     const rows = await listAccruals(admin, { contractId: c.id })
     expect(rows).toHaveLength(12)
-    // 1월은 결제가 매겨 있으므로 손대지 않는다. 나머지 달만 새 금액으로 쪼갠다.
+    // 1월은 결제가 매겨 있으므로 손대지 않는다.
     expect(rows[0]!.amountKrw).toBe('330000')
     expect(rows[0]!.paymentId).not.toBeNull()
     expect(rows[1]!.paymentId).toBeNull()
+    // **합계가 계약 금액과 같아야 한다.** 남긴 33만원을 빼지 않으면 143만원이 됐다.
+    expect(rows.reduce((a, r) => a + BigInt(r.amountKrw), 0n)).toBe(1200000n)
+    expect(rows[1]!.amountKrw).toBe('79090')
+    expect(rows[11]!.amountKrw).toBe('79100')
+  })
+
+  it('기간을 당겨 기간 밖으로 나간 결제 붙은 달은 남고 이유가 적힌다', async () => {
+    const c = await annual()
+    await createPayment(admin, {
+      contractId: c.id, paidAt: '2026-03-05',
+      amountForeign: null, currency: null, fxRate: null, fxSource: null,
+      amountKrw: '330000', note: null, period: '2026-03',
+    })
+    await updateContract(admin, { id: c.id, version: 0, startDate: '2026-06-01' })
+
+    const rows = await listAccruals(admin, { contractId: c.id })
+    const ghost = rows.find((r) => r.period === '2026-03')!
+    expect(ghost.amountKrw).toBe('330000')
+    expect(ghost.offRule).toBe('OUTSIDE_PERIOD')
+    expect(ghost.note).toContain('계약 기간 밖')
+    // 새 기간(6~12월) 일곱 달은 계약 금액 전액을 나눠 갖는다.
+    const inside = rows.filter((r) => r.period >= '2026-06')
+    expect(inside).toHaveLength(7)
+    expect(inside.reduce((a, r) => a + BigInt(r.amountKrw), 0n)).toBe(3960000n)
+  })
+
+  it('이름만 고치면 손으로 보정한 달이 그대로 남는다', async () => {
+    const c = await annual()
+    const rows = await listAccruals(admin, { contractId: c.id })
+    const march = rows.find((r) => r.period === '2026-03')!
+    await adjustAccrual(admin, { id: march.id, amountKrw: '200000', note: '3월 할인' })
+
+    await updateContract(admin, { id: c.id, version: 0, name: '이름만 바꿈' })
+
+    const after = await listAccruals(admin, { contractId: c.id })
+    const m = after.find((r) => r.period === '2026-03')!
+    expect(m.amountKrw).toBe('200000')
+    expect(m.note).toBe('3월 할인')
+  })
+
+  it('금액을 고치면 보정한 달은 규칙값으로 돌아간다', async () => {
+    const c = await annual()
+    const rows = await listAccruals(admin, { contractId: c.id })
+    const march = rows.find((r) => r.period === '2026-03')!
+    await adjustAccrual(admin, { id: march.id, amountKrw: '200000', note: '3월 할인' })
+
+    await updateContract(admin, { id: c.id, version: 0, amount: '1200000' })
+
+    const after = await listAccruals(admin, { contractId: c.id })
+    expect(after.find((r) => r.period === '2026-03')!.amountKrw).toBe('100000')
+    expect(after.reduce((a, r) => a + BigInt(r.amountKrw), 0n)).toBe(1200000n)
   })
 
   it('월납은 달마다 같은 금액이 들어간다', async () => {
@@ -134,14 +193,38 @@ describe('계약과 월 환산', () => {
 describe('해지와 보관과 삭제', () => {
   it('해지하면 다음 달부터 0 이 되고 그 전은 그대로다', async () => {
     const c = await annual()
-    const { zeroed } = await terminateContract(admin, { id: c.id, version: 0, on: '2026-06-20' })
+    const { zeroed, keptPaid } = await terminateContract(admin, {
+      id: c.id, version: 0, on: '2026-06-20',
+    })
     expect(zeroed).toBe(6)
+    expect(keptPaid).toBe(0)
 
     const rows = await listAccruals(admin, { contractId: c.id })
     expect(rows).toHaveLength(12)
     expect(rows[5]!.amountKrw).toBe('330000') // 6월 — 해지한 달은 받는다
     expect(rows[6]!.amountKrw).toBe('0') // 7월부터 0
     expect(rows.reduce((a, r) => a + BigInt(r.amountKrw), 0n)).toBe(1980000n)
+  })
+
+  it('해지 뒤에도 결제가 붙은 달은 남고, 건수를 정확히 돌려준다', async () => {
+    const c = await annual()
+    await createPayment(admin, {
+      contractId: c.id, paidAt: '2026-09-03',
+      amountForeign: null, currency: null, fxRate: null, fxSource: null,
+      amountKrw: '330000', note: '9월분', period: '2026-09',
+    })
+    const { zeroed, keptPaid } = await terminateContract(admin, {
+      id: c.id, version: 0, on: '2026-06-20',
+    })
+    // 7·8·10·11·12월 다섯 달만 0 이 된다. 전부 세면 6 을 돌려주던 자리.
+    expect(zeroed).toBe(5)
+    expect(keptPaid).toBe(1)
+
+    const rows = await listAccruals(admin, { contractId: c.id })
+    const sep = rows.find((r) => r.period === '2026-09')!
+    expect(sep.amountKrw).toBe('330000')
+    expect(sep.offRule).toBe('AFTER_TERMINATION')
+    expect(rows.find((r) => r.period === '2026-07')!.offRule).toBe('NONE')
   })
 
   it('두 번 해지하지 않는다', async () => {
@@ -303,6 +386,111 @@ describe('외화 계약과 고시 환율', () => {
   })
 })
 
+describe('환율 자동 적용과 유효기간', () => {
+  it('7일 지난 고시는 자동 적용하지 않고 막는다', async () => {
+    // 수집이 끊기면 아주 오래된 고시를 조용히 쓰던 길 (4-C 리뷰 높음 6)
+    await fxRow(addDays(kstToday(), -30), 'USD', '1400')
+    const sw = await software('오래된고시SW')
+    await expect(
+      createContract(admin, {
+        name: '오래된 고시', vendor: null, cycle: 'ANNUAL',
+        amount: '1000', currency: 'USD',
+        startDate: kstToday(), endDate: '2026-12-31',
+        renewDate: null, autoRenew: false, softwareIds: [sw.id],
+      }),
+    ).rejects.toThrow(/30일 지났습니다/)
+  })
+
+  it('7일 안의 고시는 자동 적용한다', async () => {
+    await fxRow(addDays(kstToday(), -5), 'USD', '1400')
+    const sw = await software('최근고시SW')
+    const c = await createContract(admin, {
+      name: '최근 고시', vendor: null, cycle: 'ANNUAL',
+      amount: '1000', currency: 'USD',
+      startDate: kstToday(), endDate: addDays(kstToday(), 300),
+      renewDate: null, autoRenew: false, softwareIds: [sw.id],
+    })
+    const got = await getContract(admin, c.id)
+    expect(got.fxRate).toBe('1400')
+    expect(got.fxAuto).toBe(true)
+  })
+
+  it('자동 적용을 끄면 사람이 적은 환율을 쓰고, 비우면 막는다', async () => {
+    const sw = await software('수기환율SW')
+    await expect(
+      createContract(admin, {
+        name: '수기 환율 없음', vendor: null, cycle: 'ANNUAL',
+        amount: '1000', currency: 'USD',
+        startDate: '2026-01-01', endDate: '2026-12-31',
+        renewDate: null, autoRenew: false, fxAuto: false, softwareIds: [sw.id],
+      }),
+    ).rejects.toThrow(Invalid)
+
+    const c = await createContract(admin, {
+      name: '수기 환율', vendor: null, cycle: 'ANNUAL',
+      amount: '1000', currency: 'USD',
+      startDate: '2026-01-01', endDate: '2026-12-31',
+      renewDate: null, autoRenew: false,
+      fxAuto: false, fxRate: '1500', fxSource: '거래 은행 고시',
+      softwareIds: [sw.id],
+    })
+    const got = await getContract(admin, c.id)
+    expect(got.fxRate).toBe('1500')
+    expect(got.fxAuto).toBe(false)
+  })
+
+  it('자동 적용을 켠 채 환율을 적으면 막는다', async () => {
+    const sw = await software('둘다SW')
+    await expect(
+      createContract(admin, {
+        name: '둘 다', vendor: null, cycle: 'ANNUAL',
+        amount: '1000', currency: 'USD',
+        startDate: '2026-01-01', endDate: '2026-12-31',
+        renewDate: null, autoRenew: false,
+        fxAuto: true, fxRate: '1500', softwareIds: [sw.id],
+      }),
+    ).rejects.toThrow(Invalid)
+  })
+
+  it('수기 환율은 이름을 고쳐도 덮이지 않는다', async () => {
+    await fxRow(kstToday(), 'USD', '1400')
+    const sw = await software('수기유지SW')
+    const c = await createContract(admin, {
+      name: '수기 유지', vendor: null, cycle: 'ANNUAL',
+      amount: '1000', currency: 'USD',
+      startDate: '2026-01-01', endDate: '2026-12-31',
+      renewDate: null, autoRenew: false,
+      fxAuto: false, fxRate: '1500', fxSource: '거래 은행 고시',
+      softwareIds: [sw.id],
+    })
+    await updateContract(admin, { id: c.id, version: 0, name: '이름만' })
+    const got = await getContract(admin, c.id)
+    expect(got.fxRate).toBe('1500')
+  })
+
+  it('통화만 외화로 바꾸면 환율 없이 저장되지 않는다', async () => {
+    // 월 환산이 외화 숫자를 그대로 원화로 적던 길 (4-C 리뷰 치명 1)
+    const c = await annual({ amount: '2700' })
+    await expect(
+      updateContract(admin, { id: c.id, version: 0, currency: 'USD' }),
+    ).rejects.toThrow(Invalid)
+
+    const rows = await listAccruals(admin, { contractId: c.id })
+    expect(rows.reduce((a, r) => a + BigInt(r.amountKrw), 0n)).toBe(2700n)
+  })
+
+  it('통화를 바꾸면서 고시가 있으면 환율이 따라 들어온다', async () => {
+    await fxRow(kstToday(), 'USD', '1400')
+    const c = await annual({ amount: '1000', startDate: kstToday(), endDate: addDays(kstToday(), 300) })
+    await updateContract(admin, { id: c.id, version: 0, currency: 'USD' })
+    const got = await getContract(admin, c.id)
+    expect(got.currency).toBe('USD')
+    expect(got.fxRate).toBe('1400')
+    const rows = await listAccruals(admin, { contractId: c.id })
+    expect(rows.reduce((a, r) => a + BigInt(r.amountKrw), 0n)).toBe(1400000n)
+  })
+})
+
 describe('보정과 갱신과 대상별 비용', () => {
   it('보정에는 이유가 필요하고, 적으면 그 달만 바뀐다', async () => {
     const c = await annual()
@@ -319,28 +507,59 @@ describe('보정과 갱신과 대상별 비용', () => {
     expect(after.find((r) => r.period === '2026-04')!.amountKrw).toBe('330000')
   })
 
-  it('갱신 목록에는 해지·보관된 계약이 들어가지 않는다', async () => {
-    const soon = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10)
-    const sw = await software('Slack')
+  it('갱신 목록에서 해지·보관된 계약은 빠지고 살아 있는 것만 남는다', async () => {
+    const soon = addDays(kstToday(), 10)
     const live = await createContract(admin, {
       name: 'Slack', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
       startDate: '2026-01-01', endDate: soon, renewDate: null, autoRenew: false,
-      softwareIds: [sw.id],
+      softwareIds: [(await software('Slack')).id],
     })
-    const gone = await createContract(admin, {
+    const archived = await createContract(admin, {
       name: 'Zoom', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
       startDate: '2026-01-01', endDate: soon, renewDate: null, autoRenew: false,
       softwareIds: [(await software('Zoom')).id],
     })
-    await archiveContract(admin, { id: gone.id, version: 0, archived: true })
+    await archiveContract(admin, { id: archived.id, version: 0, archived: true })
+
+    const terminated = await createContract(admin, {
+      name: 'Notion', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
+      startDate: '2026-01-01', endDate: soon, renewDate: null, autoRenew: false,
+      softwareIds: [(await software('Notion')).id],
+    })
+    await terminateContract(admin, { id: terminated.id, version: 0, on: kstToday() })
 
     const list = await listRenewals(admin, 30)
     expect(list.map((r) => r.contractId)).toEqual([live.id])
-    expect(list[0]!.days).toBeGreaterThanOrEqual(0)
+    expect(list[0]!.days).toBe(10)
+    expect(list[0]!.overdue).toBe(false)
     expect(await countRenewals(admin, 30)).toBe(1)
   })
 
-  it('대상별 비용은 되풀이와 일회성을 갈라 센다', async () => {
+  it('이미 지난 갱신일은 목록 맨 위에 "지남" 으로 올라온다', async () => {
+    const past = addDays(kstToday(), -40)
+    const soon = addDays(kstToday(), 10)
+    const missed = await createContract(admin, {
+      name: '놓친 계약', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
+      startDate: '2025-06-01', endDate: past, renewDate: null, autoRenew: false,
+      softwareIds: [(await software('놓친SW')).id],
+    })
+    await createContract(admin, {
+      name: '다가오는 계약', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
+      startDate: '2026-01-01', endDate: soon, renewDate: null, autoRenew: false,
+      softwareIds: [(await software('다가오는SW')).id],
+    })
+
+    const list = await listRenewals(admin, 30)
+    expect(list).toHaveLength(2)
+    // 놓친 것이 맨 위다 — 알림에서 조용히 사라지면 만료 관리 증적이 빈다.
+    expect(list[0]!.contractId).toBe(missed.id)
+    expect(list[0]!.days).toBe(-40)
+    expect(list[0]!.overdue).toBe(true)
+    expect(list[1]!.overdue).toBe(false)
+    expect(await countRenewals(admin, 30)).toBe(2)
+  })
+
+  it('대상별 비용은 되풀이와 일회성을 갈라 세고 가장 이른 갱신일을 고른다', async () => {
     const sw = await software('Adobe')
     await createContract(admin, {
       name: 'Adobe 연간', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
@@ -349,14 +568,15 @@ describe('보정과 갱신과 대상별 비용', () => {
     })
     await createContract(admin, {
       name: 'Adobe 플러그인', vendor: null, cycle: 'ONETIME', amount: '120000', currency: 'KRW',
-      startDate: '2026-01-01', endDate: '2026-12-31', renewDate: null, autoRenew: false,
+      // 갱신일을 일부러 더 이르게 둔다 — "가장 이른" 을 고르는지 확인한다.
+      startDate: '2026-01-01', endDate: '2026-12-31', renewDate: '2026-07-01', autoRenew: false,
       softwareIds: [sw.id],
     })
 
     const got = await getTargetCosts(admin, [sw.id], '2026-03')
     expect(got.get(sw.id)!.monthlyKrw).toBe('100000')
     expect(got.get(sw.id)!.onetimeKrw).toBe('10000')
-    expect(got.get(sw.id)!.renewOn).toBe('2026-12-31')
+    expect(got.get(sw.id)!.renewOn).toBe('2026-07-01')
   })
 })
 

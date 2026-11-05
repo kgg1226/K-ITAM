@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
-import { zCurrency, zDay, zFlag, zMoney, zUuid } from '@/core/http/zod'
+import { zCurrency, zDay, zFlag, zFxRate, zMoney, zUuid } from '@/core/http/zod'
 import { createContract, listContracts } from '../service'
 
 const Cycle = z.enum(['ANNUAL', 'MONTHLY', 'ONETIME'])
@@ -16,8 +16,9 @@ const CreateInput = z.object({
   endDate: zDay,
   renewDate: zDay.nullable(),
   autoRenew: z.boolean(),
-  // 비우면 저장할 때 고시 환율을 찾아 채운다. 원화 계약이면 쓰지 않는다.
-  fxRate: zMoney.nullable().optional(),
+  // 켜면 저장할 때 고시 환율을 찾아 채운다. 끄면 fxRate 를 직접 적는다.
+  fxAuto: z.boolean().optional(),
+  fxRate: zFxRate.nullable().optional(),
   fxSource: z.string().trim().max(120).nullable().optional(),
   assetIds: z.array(zUuid).max(500).optional(),
   softwareIds: z.array(zUuid).max(500).optional(),
@@ -29,6 +30,7 @@ const Query = z.object({
   targetId: zUuid.optional(),
   q: z.string().trim().min(1).max(120).optional(),
 })
+
 
 export const GET = handler(async (req: Request) => {
   const ctx = await requireCtx()

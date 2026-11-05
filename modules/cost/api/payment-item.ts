@@ -1,18 +1,18 @@
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
-import { zCurrency, zDay, zUuid } from '@/core/http/zod'
+import { zCurrency, zDay, zFxRate, zUuid, zWon } from '@/core/http/zod'
 import { deletePayment, updatePayment } from '../service'
-import { Signed } from './payments'
+import { SignedForeign } from './payments'
 
 const UpdateInput = z
   .object({
     paidAt: zDay.optional(),
-    amountForeign: Signed.nullable().optional(),
+    amountForeign: SignedForeign.nullable().optional(),
     currency: zCurrency.nullable().optional(),
-    fxRate: z.string().regex(/^\d{1,8}(\.\d{1,6})?$/).nullable().optional(),
+    fxRate: zFxRate.nullable().optional(),
     fxSource: z.string().trim().max(120).nullable().optional(),
-    amountKrw: Signed.optional(),
+    amountKrw: zWon.optional(),
     note: z.string().trim().max(500).nullable().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, '고칠 내용이 없습니다.')

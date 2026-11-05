@@ -26,4 +26,17 @@ export const zMoney = z.string().regex(
 )
 
 /** 질의 문자열의 참/거짓. `1` 과 `true` 를 모두 받는다. */
+/**
+ * 환율. 칸이 `Decimal(14,6)` 이므로 정수부 8자리·소수 6자리까지다.
+ * `zMoney` 는 소수 2자리까지만 받아 고시 환율(1466.666667)을 거부했다 — 4-C 리뷰 높음 4.
+ */
+export const zFxRate = z
+  .string()
+  .regex(/^\d{1,8}(\.\d{1,6})?$/, '환율은 소수점 여섯 자리까지 적습니다.')
+
+/** 원화 금액. 원에는 소수점이 없다. 환불은 앞에 - 를 붙인다. */
+export const zWon = z
+  .string()
+  .regex(/^-?\d{1,12}$/, '원화 금액은 정수로 적습니다. 환불은 앞에 - 를 붙입니다.')
+
 export const zFlag = z.enum(['1', 'true']).transform(() => true)
