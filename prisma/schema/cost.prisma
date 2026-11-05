@@ -14,16 +14,21 @@ model Contract {
   /// 갱신 기준일. 없으면 endDate 를 쓴다.
   renewDate DateTime?     @map("renew_date") @db.Date
   autoRenew Boolean       @default(false) @map("auto_renew")
+  /// 중도 해지일. 적으면 그 다음 달부터 월 환산이 0 이 된다.
+  /// 계약을 지우는 대신 이 칸을 쓴다 — 결제 기록과 해지 전 월 환산이 그대로 남는다.
+  terminatedAt DateTime?  @map("terminated_at") @db.Date
   version   Int           @default(0)
   createdAt DateTime      @default(now()) @map("created_at")
   updatedAt DateTime      @updatedAt @map("updated_at")
 
-  targets  ContractTarget[]
-  payments Payment[]
-  accruals CostAccrual[]
+  targets     ContractTarget[]
+  payments    Payment[]
+  accruals    CostAccrual[]
+  attachments Attachment[]
 
   @@index([endDate])
   @@index([renewDate])
+  @@index([terminatedAt])
   @@map("contract")
 }
 
@@ -56,8 +61,9 @@ model Payment {
   fxRate        Decimal?  @map("fx_rate") @db.Decimal(14, 6)
   /// 환율을 어디서 봤는지 적는 칸. 자유 입력.
   fxSource      String?   @map("fx_source")
-  /// 원화 확정 금액. 회계 전표와 맞추는 숫자다.
-  amountKrw     Decimal   @map("amount_krw") @db.Decimal(14, 2)
+  /// 원화 확정 금액. 회계 전표와 맞추는 숫자다. 원에 소수점이 없으므로 자리를 두지 않는다.
+  /// 환불은 음수 행으로 남긴다 — 전표와 줄이 1:1 로 맞는다. 그래서 음수 CHECK 를 걸지 않는다.
+  amountKrw     Decimal   @map("amount_krw") @db.Decimal(14, 0)
   note          String?
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
@@ -67,6 +73,8 @@ model Payment {
 
   @@index([contractId, paidAt])
   @@index([paidAt])
+  // 월 환산이 "같은 계약의" 결제만 가리키도록 복합 외래키를 받쳐 주는 유니크.
+  @@unique([id, contractId])
   @@map("payment")
 }
 
@@ -78,22 +86,27 @@ model CostAccrual {
   paymentId  String?  @map("payment_id") @db.Uuid
   /// YYYY-MM
   period     String
-  amountKrw  Decimal  @map("amount_krw") @db.Decimal(14, 2)
-  /// 수기 보정 이유 (할인·중도 해지)
+  amountKrw  Decimal  @map("amount_krw") @db.Decimal(14, 0)
+  /// 수기 보정 이유 (할인·중도 해지). 해지로 0 이 된 달은 여기에 이유를 적는다.
   note       String?
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
+  // 계약을 지울 수 있는 것은 결제가 하나도 없을 때뿐이다(payment 쪽이 Restrict).
+  // 그때 월 환산은 전부 결제가 안 붙은 행이므로 함께 지워도 잃을 숫자가 없다.
   contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  payment  Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  // 복합 외래키. 다른 계약의 결제를 가리키면 DB 가 막는다. Restrict 이므로 월 환산이
+  // 물고 있는 결제는 지워지지 않는다 — "이 행은 남긴다" 는 표시가 조용히 풀리지 않는다.
+  payment  Payment? @relation(fields: [paymentId, contractId], references: [id, contractId], onDelete: Restrict)
 
   @@unique([contractId, period])
   @@index([period])
+  @@index([paymentId])
   @@map("cost_accrual")
 }
 
 enum ContractCycle {
-  annual
-  monthly
-  onetime
+  ANNUAL
+  MONTHLY
+  ONETIME
 }

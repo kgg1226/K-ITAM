@@ -1,4 +1,4 @@
-/// 소프트웨어 · 라이선스 등급 · 계정 · 공용계정 접근자.
+/// 소프트웨어 · 라이선스 플랜 · 계정 · 공용계정 접근자.
 /// docs/design/02-data-model.md 의 페이즈 1, docs/implementation/step-4.md 의 4-A.
 /// 계약을 가리키는 칸을 두지 않는다 — 소프트웨어 ↔ 계약은 contract_target 하나로만 잇는다.
 model Software {
@@ -11,20 +11,21 @@ model Software {
   createdAt DateTime     @default(now()) @map("created_at")
   updatedAt DateTime     @updatedAt @map("updated_at")
 
-  tiers    LicenseTier[]
+  plans    LicensePlan[]
   accounts SoftwareAccount[]
   targets  ContractTarget[]
 
-  @@index([type])
   @@map("software")
 }
 
-/// Figma 의 뷰어·데브·풀처럼 한 소프트웨어 아래 등급이 여럿일 때 쓴다.
-model LicenseTier {
+/// Figma 의 뷰어·데브·풀, MS 365 의 E3·E5 처럼 한 소프트웨어 아래 플랜이 여럿일 때 쓴다.
+/// "등급" 이라 부르지 않는다 — CIA 등급과 섞인다 (docs/rulebook/06-glossary.md).
+model LicensePlan {
   id         String   @id @default(uuid()) @db.Uuid
   softwareId String   @map("software_id") @db.Uuid
   name       String
-  /// null 이면 좌석 개념이 없다 (내부 시스템). 0 은 "좌석을 다 뺐다" 로 뜻이 다르다.
+  /// null 이면 좌석 상한이 없다 (뷰어처럼 무제한·무료). 0 은 "좌석을 다 뺐다" 로 뜻이 다르다.
+  /// 상한이 없으면 화면에 바를 그리지 않고 이용자 수만 적는다 — docs/screens.md.
   seatTotal  Int?     @map("seat_total")
   unitPrice  Decimal? @map("unit_price") @db.Decimal(14, 2)
   /// ISO 4217 세 자리
@@ -34,13 +35,14 @@ model LicenseTier {
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
-  // 등급을 쓰는 계정이 있으면 DB 가 삭제를 막는다.
+  // 플랜을 쓰는 계정이 있으면 DB 가 삭제를 막는다.
   software Software          @relation(fields: [softwareId], references: [id], onDelete: Restrict)
   accounts SoftwareAccount[]
 
   @@unique([softwareId, name])
-  @@index([softwareId])
-  @@map("license_tier")
+  // 계정이 "같은 소프트웨어의" 플랜만 가리키도록 복합 외래키를 받쳐 주는 유니크.
+  @@unique([id, softwareId])
+  @@map("license_plan")
 }
 
 /// SaaS·내부시스템 계정. isAdmin 과 consumesSeat 는 별개 축이다 — docs/design/03-flows.md 10.
@@ -48,12 +50,13 @@ model LicenseTier {
 model SoftwareAccount {
   id           String        @id @default(uuid()) @db.Uuid
   softwareId   String        @map("software_id") @db.Uuid
-  tierId       String?       @map("tier_id") @db.Uuid
+  planId       String?       @map("plan_id") @db.Uuid
   /// 공용계정이면 비운다. CHECK 가 isShared 와 짝을 맞춘다.
   personId     String?       @map("person_id") @db.Uuid
   /// 권한. 좌석 수에 영향을 주지 않는다.
   isAdmin      Boolean       @default(false) @map("is_admin")
-  /// 좌석 집계는 이 칸만 센다.
+  /// 좌석 집계는 이 칸만 센다. 켜려면 planId 가 있어야 한다 (CHECK) —
+  /// 플랜 없이 좌석을 쓴다고 적으면 어느 좌석 바에도 나타나지 않는 계정이 된다.
   consumesSeat Boolean       @default(true) @map("consumes_seat")
   isShared     Boolean       @default(false) @map("is_shared")
   /// 공용계정 책임자. 상시 1명 유지한다.
@@ -65,13 +68,15 @@ model SoftwareAccount {
   createdAt    DateTime      @default(now()) @map("created_at")
   updatedAt    DateTime      @updatedAt @map("updated_at")
 
-  software Software    @relation(fields: [softwareId], references: [id], onDelete: Restrict)
-  tier     LicenseTier? @relation(fields: [tierId], references: [id], onDelete: Restrict)
-  person   Person?     @relation("AccountHolder", fields: [personId], references: [id], onDelete: Restrict)
-  owner    Person?     @relation("AccountOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  software Software     @relation(fields: [softwareId], references: [id], onDelete: Restrict)
+  // 복합 외래키. 다른 소프트웨어의 플랜을 가리키면 DB 가 막는다 — 좌석 집계가 엉뚱한
+  // 소프트웨어에 붙는 것을 service 규율에 맡기지 않는다. planId 가 null 이면 통과한다.
+  plan     LicensePlan? @relation(fields: [planId, softwareId], references: [id, softwareId], onDelete: Restrict)
+  person   Person?      @relation("AccountHolder", fields: [personId], references: [id], onDelete: Restrict)
+  owner    Person?      @relation("AccountOwner", fields: [ownerId], references: [id], onDelete: Restrict)
   accesses SharedAccountAccess[]
 
-  @@index([softwareId, tierId])
+  @@index([softwareId, planId])
   @@index([personId])
   @@index([ownerId])
   @@map("software_account")
@@ -84,8 +89,8 @@ model SharedAccountAccess {
   accountId  String   @map("account_id") @db.Uuid
   personId   String   @map("person_id") @db.Uuid
   recordedAt DateTime @default(now()) @map("recorded_at")
-  /// 기록한 사람 (user.id)
-  recordedBy String?  @map("recorded_by")
+  /// 기록한 사람 (user.id). 비울 수 없다 — 이 표의 존재 이유가 책임추적성이다.
+  recordedBy String   @map("recorded_by")
 
   account SoftwareAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
   person  Person          @relation(fields: [personId], references: [id], onDelete: Restrict)
@@ -96,9 +101,9 @@ model SharedAccountAccess {
 }
 
 enum SoftwareType {
-  saas
-  internal
-  package
+  SAAS
+  INTERNAL
+  PACKAGE
 }
 
 enum AccountStatus {

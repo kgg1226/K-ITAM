@@ -6,7 +6,7 @@ import { prisma } from '@/core/infra/db'
 import { cleanDb } from '@/tests/db/clean'
 
 const SW = '11111111-1111-1111-1111-111111111111'
-const TIER = '22222222-2222-2222-2222-222222222222'
+const PLAN = '22222222-2222-2222-2222-222222222222'
 const CON = '33333333-3333-3333-3333-333333333333'
 const PERSON = '44444444-4444-4444-4444-444444444444'
 
@@ -16,11 +16,11 @@ async function fixture() {
     insert into person (id, email, name, updated_at)
       values ('${PERSON}', 'constraint@example.com', '제약검증', now());
     insert into software (id, name, type, updated_at)
-      values ('${SW}', '제약검증', 'saas', now());
-    insert into license_tier (id, software_id, name, updated_at)
-      values ('${TIER}', '${SW}', '풀', now());
+      values ('${SW}', '제약검증', 'SAAS', now());
+    insert into license_plan (id, software_id, name, updated_at)
+      values ('${PLAN}', '${SW}', '풀', now());
     insert into contract (id, name, cycle, amount, currency, start_date, end_date, updated_at)
-      values ('${CON}', '제약검증', 'annual', 1000, 'KRW', '2026-01-01', '2026-12-31', now());
+      values ('${CON}', '제약검증', 'ANNUAL', 1000, 'KRW', '2026-01-01', '2026-12-31', now());
   `)
 }
 
@@ -73,33 +73,36 @@ describe('계정 — 공용과 개인', () => {
   it('공용계정에 보유자를 넣으면 막는다', async () => {
     // 보유자 자리에 실제 사람 id 를 넣는다. 엉뚱한 uuid 를 넣으면 외래키가 먼저 거부해
     // CHECK 가 사라져도 통과한다.
-    await blocked(`insert into software_account (id, software_id, is_shared, person_id, updated_at)
-      values (gen_random_uuid(), '${SW}', true, '${PERSON}', now())`, 'software_account_shared_person')
+    await blocked(`insert into software_account
+      (id, software_id, is_shared, person_id, owner_id, consumes_seat, updated_at)
+      values (gen_random_uuid(), '${SW}', true, '${PERSON}', '${PERSON}', false, now())`,
+      'software_account_shared_person')
   })
 
   it('개인 계정에 보유자가 없으면 막는다', async () => {
-    await blocked(`insert into software_account (id, software_id, is_shared, updated_at)
-      values (gen_random_uuid(), '${SW}', false, now())`, 'software_account_shared_person')
+    await blocked(`insert into software_account (id, software_id, is_shared, consumes_seat, updated_at)
+      values (gen_random_uuid(), '${SW}', false, false, now())`, 'software_account_shared_person')
   })
 
-  it('공용계정은 보유자 없이 받는다', async () => {
-    await allowed(`insert into software_account (id, software_id, is_shared, updated_at)
-      values (gen_random_uuid(), '${SW}', true, now())`)
+  it('공용계정은 보유자 없이 받는다 — 책임자는 있어야 한다', async () => {
+    await allowed(`insert into software_account
+      (id, software_id, is_shared, owner_id, plan_id, updated_at)
+      values (gen_random_uuid(), '${SW}', true, '${PERSON}', '${PLAN}', now())`)
   })
 })
 
-describe('좌석 수 — null 과 0 은 다르다', () => {
+describe('좌석 상한 — null 과 0 은 다르다', () => {
   it('음수는 막는다', async () => {
-    await blocked(`update license_tier set seat_total = -1 where id = '${TIER}'`,
-      'license_tier_seat_total_nonneg')
+    await blocked(`update license_plan set seat_total = -1 where id = '${PLAN}'`,
+      'license_plan_seat_total_nonneg')
   })
 
   it('null 은 받는다 — 좌석 개념이 없는 내부 시스템', async () => {
-    await allowed(`update license_tier set seat_total = null where id = '${TIER}'`)
+    await allowed(`update license_plan set seat_total = null where id = '${PLAN}'`)
   })
 
   it('0 도 받는다 — 좌석을 다 뺀 상태', async () => {
-    await allowed(`update license_tier set seat_total = 0 where id = '${TIER}'`)
+    await allowed(`update license_plan set seat_total = 0 where id = '${PLAN}'`)
   })
 })
 
@@ -139,11 +142,169 @@ describe('월 환산 period', () => {
 })
 
 describe('참조가 남아 있으면 지우지 못한다', () => {
-  it('등급이 달린 소프트웨어는 삭제되지 않는다', async () => {
+  it('플랜이 달린 소프트웨어는 삭제되지 않는다', async () => {
     // 룰북 02 가 cascade delete 를 금지한 이유. 조용히 함께 사라지면 원장이 비어 버린다.
-    await blocked(`delete from software where id = '${SW}'`, 'license_tier_software_id_fkey')
+    await blocked(`delete from software where id = '${SW}'`, 'license_plan_software_id_fkey')
   })
 
   // 계약 삭제의 cascade 는 결함으로 판정됐다(리뷰 치명 2). 회계와 맞춘 월 환산이
   // 흔적 없이 사라진다. 어떻게 둘지 정해지면 그 동작을 여기에 적는다.
+})
+
+describe('계정 — 플랜과 좌석', () => {
+  const OTHER_SW = '55555555-5555-5555-5555-555555555555'
+  const OTHER_PLAN = '66666666-6666-6666-6666-666666666666'
+
+  async function otherSoftware() {
+    await prisma.$executeRawUnsafe(`
+      insert into software (id, name, type, updated_at)
+        values ('${OTHER_SW}', '다른제품', 'SAAS', now());
+      insert into license_plan (id, software_id, name, updated_at)
+        values ('${OTHER_PLAN}', '${OTHER_SW}', '기본', now());
+    `)
+  }
+
+  it('다른 소프트웨어의 플랜을 가리키지 못한다', async () => {
+    await otherSoftware()
+    // 단일 외래키로는 통과한다. 좌석 집계가 엉뚱한 소프트웨어에 붙는다.
+    await blocked(`insert into software_account
+      (id, software_id, plan_id, is_shared, person_id, updated_at)
+      values (gen_random_uuid(), '${SW}', '${OTHER_PLAN}', false, '${PERSON}', now())`,
+      'software_account_plan_id_software_id_fkey')
+  })
+
+  it('좌석을 쓴다고 적으려면 플랜이 있어야 한다', async () => {
+    // 플랜 없이 좌석을 쓰면 묶을 플랜이 없어 어느 좌석 바에도 나타나지 않는다.
+    await blocked(`insert into software_account
+      (id, software_id, is_shared, person_id, consumes_seat, updated_at)
+      values (gen_random_uuid(), '${SW}', false, '${PERSON}', true, now())`,
+      'software_account_seat_needs_plan')
+  })
+
+  it('플랜이 없어도 좌석을 쓰지 않으면 받는다 — 관리 전용·내부시스템 계정', async () => {
+    await allowed(`insert into software_account
+      (id, software_id, is_shared, person_id, consumes_seat, is_admin, updated_at)
+      values (gen_random_uuid(), '${SW}', false, '${PERSON}', false, true, now())`)
+  })
+
+  it('공용계정에는 책임자가 있어야 한다', async () => {
+    await blocked(`insert into software_account
+      (id, software_id, is_shared, consumes_seat, updated_at)
+      values (gen_random_uuid(), '${SW}', true, false, now())`,
+      'software_account_shared_owner')
+  })
+
+  it('개인 계정에는 책임자 칸을 쓰지 않는다', async () => {
+    await blocked(`insert into software_account
+      (id, software_id, is_shared, person_id, owner_id, consumes_seat, updated_at)
+      values (gen_random_uuid(), '${SW}', false, '${PERSON}', '${PERSON}', false, now())`,
+      'software_account_shared_owner')
+  })
+
+  it('같은 사람이 같은 플랜을 두 번 갖지 못한다', async () => {
+    await allowed(`insert into software_account
+      (id, software_id, plan_id, is_shared, person_id, updated_at)
+      values (gen_random_uuid(), '${SW}', '${PLAN}', false, '${PERSON}', now())`)
+    await blocked(`insert into software_account
+      (id, software_id, plan_id, is_shared, person_id, updated_at)
+      values (gen_random_uuid(), '${SW}', '${PLAN}', false, '${PERSON}', now())`,
+      'software_account_one_per_plan')
+  })
+
+  it('다른 플랜이면 둘 다 받는다 — 풀 + 뷰어', async () => {
+    await prisma.$executeRawUnsafe(`insert into license_plan (id, software_id, name, updated_at)
+      values ('77777777-7777-7777-7777-777777777777', '${SW}', '뷰어', now())`)
+    await allowed(`insert into software_account
+      (id, software_id, plan_id, is_shared, person_id, updated_at)
+      values (gen_random_uuid(), '${SW}', '${PLAN}', false, '${PERSON}', now())`)
+    await allowed(`insert into software_account
+      (id, software_id, plan_id, is_shared, person_id, updated_at)
+      values (gen_random_uuid(), '${SW}', '77777777-7777-7777-7777-777777777777', false, '${PERSON}', now())`)
+  })
+})
+
+describe('결제와 월 환산', () => {
+  const PAY = '88888888-8888-8888-8888-888888888888'
+  const CON2 = '99999999-9999-9999-9999-999999999999'
+
+  it('외화를 적었으면 통화와 환율도 적는다', async () => {
+    await blocked(`insert into payment (id, contract_id, paid_at, amount_foreign, amount_krw, updated_at)
+      values (gen_random_uuid(), '${CON}', '2026-03-15', 2700, 3960000, now())`,
+      'payment_foreign_needs_rate')
+    await allowed(`insert into payment
+      (id, contract_id, paid_at, amount_foreign, currency, fx_rate, amount_krw, updated_at)
+      values (gen_random_uuid(), '${CON}', '2026-03-15', 2700, 'USD', 1466.666667, 3960000, now())`)
+  })
+
+  it('환불은 음수 결제 행으로 남긴다', async () => {
+    // 전표와 줄이 1:1 로 맞게 둔다. 그래서 음수 CHECK 를 걸지 않는다.
+    await allowed(`insert into payment (id, contract_id, paid_at, amount_krw, note, updated_at)
+      values (gen_random_uuid(), '${CON}', '2026-05-20', -500000, '중도 해지 환불', now())`)
+  })
+
+  it('원화에 소수점을 적으면 반올림되지 않고 자리가 없다', async () => {
+    await allowed(`insert into payment (id, contract_id, paid_at, amount_krw, updated_at)
+      values ('${PAY}', '${CON}', '2026-03-15', 3960000, now())`)
+    const row = await prisma.payment.findUniqueOrThrow({ where: { id: PAY } })
+    expect(row.amountKrw.toString()).toBe('3960000')
+  })
+
+  it('월 환산이 다른 계약의 결제를 가리키지 못한다', async () => {
+    await prisma.$executeRawUnsafe(`
+      insert into payment (id, contract_id, paid_at, amount_krw, updated_at)
+        values ('${PAY}', '${CON}', '2026-03-15', 3960000, now());
+      insert into contract (id, name, cycle, amount, currency, start_date, end_date, updated_at)
+        values ('${CON2}', '다른계약', 'MONTHLY', 100, 'KRW', '2026-01-01', '2026-12-31', now());
+    `)
+    await blocked(`insert into cost_accrual
+      (id, contract_id, payment_id, period, amount_krw, updated_at)
+      values (gen_random_uuid(), '${CON2}', '${PAY}', '2026-03', 330000, now())`,
+      'cost_accrual_payment_id_contract_id_fkey')
+  })
+
+  it('월 환산이 물고 있는 결제는 지워지지 않는다', async () => {
+    await prisma.$executeRawUnsafe(`
+      insert into payment (id, contract_id, paid_at, amount_krw, updated_at)
+        values ('${PAY}', '${CON}', '2026-03-15', 3960000, now());
+      insert into cost_accrual (id, contract_id, payment_id, period, amount_krw, updated_at)
+        values (gen_random_uuid(), '${CON}', '${PAY}', '2026-03', 330000, now());
+    `)
+    // 결제를 먼저 지워 "이 행은 남긴다" 는 표시를 풀고, 그 뒤 계약을 지우는 경로를 막는다.
+    await blocked(`delete from payment where id = '${PAY}'`,
+      'cost_accrual_payment_id_contract_id_fkey')
+  })
+
+  it('결제가 있으면 계약을 지우지 못한다', async () => {
+    await prisma.$executeRawUnsafe(`insert into payment (id, contract_id, paid_at, amount_krw, updated_at)
+      values ('${PAY}', '${CON}', '2026-03-15', 3960000, now())`)
+    await blocked(`delete from contract where id = '${CON}'`, 'payment_contract_id_fkey')
+  })
+
+  it('결제가 없으면 계약을 지울 수 있고 월 환산도 함께 사라진다', async () => {
+    // 결제가 안 붙은 월 환산은 함께 지워도 잃을 숫자가 없다.
+    await allowed(`insert into cost_accrual (id, contract_id, period, amount_krw, updated_at)
+      values (gen_random_uuid(), '${CON}', '2026-01', 330000, now())`)
+    await allowed(`delete from contract where id = '${CON}'`)
+    expect(await prisma.costAccrual.count()).toBe(0)
+  })
+
+  it('중도 해지일을 적을 수 있다', async () => {
+    await allowed(`update contract set terminated_at = '2026-06-30' where id = '${CON}'`)
+    const row = await prisma.contract.findUniqueOrThrow({ where: { id: CON } })
+    expect(row.terminatedAt?.toISOString().slice(0, 10)).toBe('2026-06-30')
+  })
+})
+
+describe('첨부', () => {
+  it('없는 계약을 가리키는 첨부는 들어가지 않는다', async () => {
+    await blocked(`insert into attachment (id, contract_id, s3_key, filename, size, uploaded_by)
+      values (gen_random_uuid(), '99999999-9999-9999-9999-999999999999', 'k', '계약서.pdf', 1, 'u')`,
+      'attachment_contract_id_fkey')
+  })
+
+  it('첨부가 달린 계약은 지워지지 않는다', async () => {
+    await allowed(`insert into attachment (id, contract_id, s3_key, filename, size, uploaded_by)
+      values (gen_random_uuid(), '${CON}', 'k', '계약서.pdf', 1, 'u')`)
+    await blocked(`delete from contract where id = '${CON}'`, 'attachment_contract_id_fkey')
+  })
 })
