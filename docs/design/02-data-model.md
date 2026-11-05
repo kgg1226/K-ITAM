@@ -269,11 +269,13 @@ id, accountId, personId, recordedAt, recordedBy
 
 ### contract — 계약
 
-id, name, vendor, cycle(ANNUAL/MONTHLY/ONETIME), amount, currency, startDate, endDate, renewDate, autoRenew, **terminatedAt?**, **archivedAt?**, version
+id, name, vendor, cycle(ANNUAL/MONTHLY/ONETIME), amount, currency, startDate, endDate, renewDate, autoRenew, **terminatedAt?**, **archivedAt?**, **fxRate?**, **fxSource?**, version
 
 **계약은 업체와의 약속이다.** 라이선스 이름·수량·단가는 `license_plan` 에 있고, 계약서 파일은 `attachment` 에 붙는다. 보통은 단가 × 좌석 × 기간이 계약 금액과 같아야 하지만 할인·협상·중간 좌석 추가 때문에 다르다 — **돈의 정본은 계약 금액이고 플랜 단가는 참고값**이다.
 
 **중도 해지는 삭제가 아니라 `terminatedAt` 이다.** 해지일을 적으면 결제 기록과 해지 전 월 환산은 그대로 남고, **다음 달부터 월 환산이 0 이 된다.** 해지일이 달 중간이면 그 달까지는 그대로 두고 다음 달부터 0 으로 한다 — 일할 계산은 하지 않는다.
+
+**외화 계약에는 기준 환율을 함께 적는다.** 월 환산은 원화 칸이므로 환율 없이는 만들 수 없다. 환율 고정 시점은 계약 종류마다 다르고(아래 `payment` 표), 연간 계약은 **갱신일** 기준이다. 계약을 저장할 때 `fx_rate` 에서 그 날짜의 환율을 찾아 자동으로 채우고, 사람이 고칠 수 있다. 원화 계약이면 비워 둔다(1 로 계산한다).
 
 **보관은 해지와 다르다.** `archivedAt` 은 목록에서 치우기만 하고 **비용 숫자를 건드리지 않는다** — 치웠다고 나간 돈이 없어지지 않는다. 비용에서 빠뜨리려면 해지일을 적는다. 누가 왜 치웠는지는 `change_log` 에 남으므로 이유 칸을 두지 않는다.
 
@@ -303,9 +305,37 @@ id, contractId, paidAt, amountForeign, currency, **fxRate**, **fxSource**, amoun
 | 연간 계약 | 갱신일 |
 | 월간 자동 결제 | 결제일 |
 
+### fx_rate — 환율 고시
+
+id, date, currency, rate, source, collectedAt
+
+**한국수출입은행 공시 매매기준율**을 날마다 모아 둔다. 유니크 `(date, currency)`.
+
+| 칸 | 비고 |
+|---|---|
+| date | 고시 일자 |
+| currency | ISO 4217 세 자리 |
+| rate | **매매기준율.** 전신환 매도·매입과 다르다 — 회계 환산에 쓰는 값이다 |
+| source | 예: `koreaexim` |
+| collectedAt | 수집 시각. 화면에 함께 보여준다 |
+
+주말·공휴일에는 고시가 없다. 그 날짜의 행이 없으면 **직전 영업일 행**을 쓴다.
+
+자동 수집이 끊겨도 이전 수집분이 남아 있으므로 계약 저장은 막히지 않는다 — 환율 칸을 사람이 적으면 된다. 외부 연동이 끊길 때의 처리는 `docs/design/05-operations.md` 의 외부 연동 표를 따른다.
+
 ### cost_accrual — 관리용 월 환산
 
 id, contractId, paymentId?, period(YYYY-MM), amountKrw, note?
+
+원화 금액은 `amount × fxRate`(원화 계약이면 `amount`)를 계약 기간의 달 수로 나눈다. **나누어떨어지지 않는 나머지는 마지막 달에 몰아준다** — 그래야 12행 합계가 계약 금액과 정확히 맞는다. 원에 소수점이 없으므로 달마다 1원씩 어긋나게 둘 수 없다.
+
+| 주기 | 달마다 넣는 값 |
+|---|---|
+| `MONTHLY` | 월 금액 그대로 |
+| `ANNUAL` | 전체 ÷ 기간 달 수 |
+| `ONETIME` | 전체 ÷ 기간 달 수. **화면에서 색과 필터로 갈라 본다** — 매달 나가는 돈이 아니다 |
+
+일회성 계약을 그 달에 몰지 않는 이유는 월평균이 그 달만 튀어 예산을 읽을 수 없게 되기 때문이다. 대신 **"매달 나가는 돈" 과 섞이지 않게 화면에서 구분한다.**
 
 **계약을 저장할 때 계약 기간 전체를 한 번에 만든다.** 스케줄 작업으로 매월 한 행씩 쌓지 않는다 — 스케줄이 멈추면 별표가 비고, 무엇보다 **내년 예산이 보이지 않는다.** 계약을 고쳐 저장하면 그 계약의 기간 행을 다시 만든다(이미 `payment` 가 붙은 행은 남긴다). 할인·중도 해지 같은 월별 보정은 행을 직접 고치고 `note` 에 이유를 적는다.
 

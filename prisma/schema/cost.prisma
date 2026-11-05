@@ -20,6 +20,12 @@ model Contract {
   /// 보관 처리한 시각. 목록에서 치우기만 하고 **비용 숫자는 건드리지 않는다.**
   /// 조작 시점이므로 timestamptz 다. 누가 왜 치웠는지는 change_log 에 남는다.
   archivedAt   DateTime?  @map("archived_at")
+  /// 외화 계약의 기준 환율. 월 환산이 원화 칸이므로 환율 없이는 만들 수 없다.
+  /// 저장할 때 fx_rate 에서 기준일(갱신일 → 시작일) 환율을 찾아 채우고 사람이 고칠 수 있다.
+  /// 원화 계약이면 비운다 — 계산에서 1 로 본다.
+  fxRate       Decimal?   @map("fx_rate") @db.Decimal(14, 6)
+  /// 그 환율을 어디서 얻었는지. 예: koreaexim 2026-11-05
+  fxSource     String?    @map("fx_source")
   version   Int           @default(0)
   createdAt DateTime      @default(now()) @map("created_at")
   updatedAt DateTime      @updatedAt @map("updated_at")
@@ -113,4 +119,22 @@ enum ContractCycle {
   ANNUAL
   MONTHLY
   ONETIME
+}
+
+/// 환율 고시. 한국수출입은행 공시 **매매기준율** 을 날마다 모아 둔다.
+/// 전신환 매도·매입과 다르다 — 회계 환산에 쓰는 값이다.
+/// 주말·공휴일에는 고시가 없다. 그 날짜 행이 없으면 직전 영업일 행을 쓴다.
+model FxRate {
+  id          String   @id @default(uuid()) @db.Uuid
+  date        DateTime @db.Date
+  /// ISO 4217 세 자리
+  currency    String
+  rate        Decimal  @db.Decimal(14, 6)
+  /// 예: koreaexim
+  source      String
+  collectedAt DateTime @default(now()) @map("collected_at")
+
+  @@unique([date, currency])
+  @@index([currency, date])
+  @@map("fx_rate")
 }

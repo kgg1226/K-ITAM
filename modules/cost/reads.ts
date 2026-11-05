@@ -1,0 +1,16 @@
+// 다른 모듈에 공개하는 읽기 전용 창구. 쓰기는 공개하지 않는다.
+// 층 3 의 expiry 가 만료 알림을 만들 때 이것을 부른다.
+
+// 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
+export type { ContractCycle, RenewalDto, TargetCostDto } from './dto'
+
+import { countRenewals, getTargetCosts, listRenewals } from './service'
+
+/** 갱신이 다가온 계약. 해지·보관된 계약은 들어가지 않는다. */
+export { listRenewals }
+
+/** 갱신 건수. 알림이 쓰는 숫자는 목록 상한과 무관해야 한다. */
+export { countRenewals }
+
+/** 대상별 이번 달 비용과 가장 이른 갱신일. 일회성 몫은 따로 온다. */
+export { getTargetCosts }

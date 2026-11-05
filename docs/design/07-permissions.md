@@ -8,6 +8,8 @@
 
 다만 **비용과 접속 기록은 조회도 제한한다.** 역할에 따라 dto 에서 필드를 빼는 방식으로 처리한다.
 
+**조회가 막힌 사람에게는 쓰기도 404 로 답한다.** 비용 조회를 404 로 숨겼는데 등록 요청에 403 을 주면, 찔러 보기만 해도 비용 기능이 있다는 것이 드러나 숨긴 뜻이 없어진다. 조회는 되는데 쓰기만 막힌 사람에게는 403 을 준다.
+
 ## 역할 세 가지
 
 | 역할 | 누구 |
@@ -98,6 +100,9 @@ export const canReadSoftware = (_ctx: Ctx) => true
  * 관리자 계정 식별자와 관리자 여부는 공격 표면이다.
  */
 export const canReadAllAccounts = (ctx: Ctx) => isAdmin(ctx)
+
+/** 계약·결제·월 환산 편집은 ADMIN 이상. 조회는 canSeeCost 가 가린다. */
+export const canManageCost = (ctx: Ctx) => isAdmin(ctx)
 
 /** 소프트웨어·플랜 편집과 계정 할당·해제는 ADMIN 이상. */
 export const canManageAccount = (ctx: Ctx) => isAdmin(ctx)

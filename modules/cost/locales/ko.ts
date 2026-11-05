@@ -1,0 +1,47 @@
+export const ko = {
+  contractTitle: '계약',
+  contractEmpty: '등록된 계약이 없습니다.',
+  colVendor: '공급자',
+  colCycle: '주기',
+  cycle: { ANNUAL: '연간', MONTHLY: '월간', ONETIME: '일회성' },
+  colAmount: '계약 금액',
+  colPeriod: '기간',
+  colRenew: '갱신일',
+  colTarget: '대상',
+  colAutoRenew: '자동 갱신',
+
+  terminated: '해지',
+  archived: '보관',
+  terminate: '해지 처리',
+  archive: '보관',
+  unarchive: '보관 해제',
+  includeArchived: '보관 포함',
+
+  paymentTitle: '결제',
+  colPaidAt: '결제일',
+  colAmountKrw: '원화 금액',
+  colFx: '적용 환율',
+  refundNote: '환불은 음수 금액으로 적습니다.',
+
+  accrualTitle: '월 환산',
+  colPeriodMonth: '달',
+  onetimeOnly: '일회성만',
+  excludeOnetime: '일회성 제외',
+
+  costTitle: '비용',
+  paidLabel: '실제 지출',
+  accruedLabel: '관리용 월 환산',
+  onetimeLabel: '일회성 몫',
+  bothNote: '실제 지출은 회계 전표와 맞추는 숫자, 월 환산은 월평균을 보는 숫자입니다.',
+
+  fxAuto: '자동 적용',
+  fxManual: '직접 입력',
+  fxOn: '고시 일자',
+
+  add: '추가',
+  save: '저장',
+  cancel: '취소',
+  edit: '수정',
+  remove: '삭제',
+  failed: '처리에 실패했습니다.',
+} as const
