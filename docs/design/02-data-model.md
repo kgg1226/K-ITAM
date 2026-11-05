@@ -71,10 +71,12 @@ append-only. 수정·삭제하지 않는다. 보관 3년.
 | jobRoleId | uuid? | job_role. 페이즈 0 에서 관계 추가 |
 | status | enum | ACTIVE / LEAVE / LEFT |
 | retainUntil | date? | 파기 예정일 |
+| version | int | 낙관적 잠금 |
+| createdAt / updatedAt | | |
 
 ### org — 조직
 
-id, parentId(자기참조), name, sortOrder. 상·하위 구조이며 조직 수와 이름 모두 편집 가능.
+id, parentId(자기참조), name, sortOrder, version, createdAt, updatedAt. 상·하위 구조이며 조직 수와 이름 모두 편집 가능.
 
 ### user — 시스템 계정 (Better Auth 생성)
 
@@ -202,7 +204,9 @@ id, classId, key, label, **type**, required, options?, order, version, createdAt
 
 ### job_role — 직무
 
-id, name, ciaC, ciaI, ciaA. 자산 배정 시 이 등급이 자산으로 복사된다.
+id, name(유일), ciaC, ciaI, ciaA, order, version, createdAt, updatedAt. 자산 배정 시 이 등급이 자산으로 복사된다.
+
+등급을 바꾸면 `ciaSource = INHERITED` 이고 `inheritedFrom` 이 그 직무인 자산만 갱신한다 — `docs/design/03-flows.md` 의 절차를 따른다.
 
 ---
 

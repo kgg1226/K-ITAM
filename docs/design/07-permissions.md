@@ -94,6 +94,15 @@ export const canManageClassification = (ctx: Ctx) => isAdmin(ctx)
 
 /** 자산 밖의 변경 이력은 ADMIN 이상만 본다. 설정·권한 변경 내역이 들어 있다. */
 export const canReadChangeLog = (ctx: Ctx) => isAdmin(ctx)
+
+/** 임직원·조직·직무 조회는 전사 공개. 자산 배정 화면이 사람 목록을 읽어야 한다. */
+export const canReadDirectory = (_ctx: Ctx) => true
+
+/** 임직원 등록·수정, 조직·직무 편집은 ADMIN 이상. */
+export const canManageDirectory = (ctx: Ctx) => isAdmin(ctx)
+
+/** 퇴사 처리와 파기는 최고관리자만. 되돌릴 수 없는 처리다. */
+export const canMarkPersonLeft = (ctx: Ctx) => isSuper(ctx)
 ```
 
 `canReadAsset` 이 항상 `true` 라고 해서 **호출을 생략하지 않는다.** 정책이 바뀌면 이 함수 하나만 고치면 되도록 호출 지점을 전부 남긴다.

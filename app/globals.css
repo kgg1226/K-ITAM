@@ -187,3 +187,80 @@ main { padding: 24px 28px; min-width: 0; }
 @media (max-width: 720px) {
   .changes__pair { grid-template-columns: 1fr; }
 }
+
+/* 임직원 · 조직 · 직무 — 표 모양은 분류 화면과 같다 */
+.people, .org, .role { padding: 24px 16px; max-width: 1000px; }
+.people__head h1, .org__head h1, .role__head h1 { font-size: 22px; font-weight: 650; margin: 0 0 4px; }
+.people__head p, .org__head p, .role__head p { font-size: 12.5px; color: var(--ink3); margin: 0 0 20px; }
+
+.people__scroll, .org__scroll, .role__scroll { overflow-x: auto; }
+.people__table, .org__table, .role__table {
+  width: 100%; border-collapse: collapse; table-layout: fixed;
+}
+.people__table { min-width: 860px; }
+.org__table, .role__table { min-width: 520px; }
+.people__table th, .org__table th, .role__table th {
+  text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line);
+  font-size: 10.5px; font-weight: 600; color: var(--ink3);
+  text-transform: uppercase; letter-spacing: .07em;
+}
+.people__table td, .org__table td, .role__table td {
+  padding: 7px 10px; border-bottom: 1px solid var(--line); font-size: 13px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.people__table tbody tr:hover, .org__table tbody tr:hover, .role__table tbody tr:hover {
+  background: var(--sunk);
+}
+.people__mail { font-family: var(--mono); font-size: 12px; }
+.people__num, .org__num, .role__num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+.people__table th:nth-child(1) { width: 11%; }
+.people__table th:nth-child(2) { width: 17%; }
+.people__table th:nth-child(3) { width: 13%; }
+.people__table th:nth-child(4) { width: 11%; }
+.people__table th:nth-child(5) { width: 14%; }
+.people__table th:nth-child(6) { width: 8%; }
+/* 퇴사 처리에 들어가면 날짜 칸과 버튼 둘이 함께 들어온다.
+   한 줄로 묶으면 칸을 넘쳐 눌리지 않으므로 여기만 줄바꿈을 허용한다. */
+.people__actions { text-align: right; width: 26%; white-space: normal; }
+.people__actions .btn, .people__actions input { margin: 2px 0 2px 4px; }
+
+.org__table th:nth-child(1) { width: 62%; }
+.org__table th:nth-child(2) { width: 12%; }
+.org__actions { text-align: right; white-space: nowrap; width: 26%; }
+
+.role__table th:nth-child(1) { width: 36%; }
+.role__table th:nth-child(2) { width: 26%; }
+.role__table th:nth-child(3) { width: 12%; }
+.role__actions { text-align: right; white-space: nowrap; width: 26%; }
+.role__cia { display: inline-flex; gap: 4px; }
+
+.people__actions .btn, .org__actions .btn, .role__actions .btn { margin-left: 4px; }
+.people__table td input, .people__table td select,
+.org__table td input, .role__table td input, .role__table td select {
+  height: 28px; border: 1px solid var(--line2); border-radius: 6px;
+  background: var(--surface); color: var(--ink); padding: 0 6px; font-size: 12.5px;
+}
+.people__table td input[type=date] { width: 130px; }
+
+.people__form, .people__filter, .org__form, .role__form {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end;
+  margin-top: 20px; padding: 20px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--surface);
+}
+.people__filter { margin-top: 0; margin-bottom: 20px; }
+.people__form label, .people__filter label, .org__form label, .role__form label {
+  display: block; font-size: 12.5px; color: var(--ink2); margin-bottom: 4px;
+}
+.people__form input, .people__form select, .people__filter select,
+.org__form input, .org__form select, .role__form input, .role__form select {
+  height: 32px; border: 1px solid var(--line2); border-radius: 6px;
+  background: var(--surface); color: var(--ink); padding: 0 8px; font-size: 13px;
+}
+
+.people__empty, .org__empty, .role__empty { color: var(--ink2); font-size: 13px; }
+.people__error, .org__error, .role__error { color: var(--coral); font-size: 12px; margin: 8px 0 0; }
+.people__notice, .role__notice, .role__impact {
+  font-size: 12.5px; color: var(--ink2); margin: 8px 0 0;
+  padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+}
