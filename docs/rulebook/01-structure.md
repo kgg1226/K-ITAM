@@ -36,6 +36,7 @@ modules/<이름>/
 
 1. `modules/<이름>/` 에 위 여덟 개를 만든다.
 2. `slot.ts` 에 `layer` 를 선언한다. 층은 CLAUDE.md 의 표를 따른다.
+   화면이 여러 개면 `navs` 에 여러 줄을 적는다. 한 줄만 적으면 나머지 화면은 라우트만 있고 들어갈 길이 없다.
 3. `modules/index.ts` 에 한 줄 추가한다.
 4. 전용 테이블이 있으면 `prisma/schema/<이름>.prisma` 에 둔다. 파일 이름을 모듈 이름과 맞춘다.
 5. `npm run test:arch` 를 돌린다.

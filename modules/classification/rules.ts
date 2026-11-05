@@ -40,13 +40,22 @@ export function childLevel(parentLevel: number | null): 1 | 2 | 3 {
  * 같은 key 가 상위와 하위에 있으면 하위가 이긴다 — docs/design/02-data-model.md.
  */
 export function mergeAttrDefs(chainTopDown: AttrDefDto[][], leafClassId: string): AttrDefDto[] {
-  const byKey = new Map<string, AttrDefDto>()
-  for (const defs of chainTopDown) {
+  // key → {정의, 그 정의가 온 단계}. 같은 key 는 뒤(하위)가 앞을 덮는다.
+  const byKey = new Map<string, { def: AttrDefDto; depth: number }>()
+  chainTopDown.forEach((defs, depth) => {
     for (const d of defs) {
-      byKey.set(d.key, { ...d, inherited: d.classId !== leafClassId })
+      byKey.set(d.key, { def: { ...d, inherited: d.classId !== leafClassId }, depth })
     }
-  }
-  return [...byKey.values()].sort((a, b) => a.order - b.order || a.key.localeCompare(b.key))
+  })
+
+  // 상위 단계부터 보여준다 — order 는 분류마다 0 부터 매겨지므로
+  // 단계를 먼저 보지 않으면 상속 칸이 하위 칸 사이에 끼어든다.
+  return [...byKey.values()]
+    .sort((a, b) =>
+      a.depth - b.depth ||
+      a.def.order - b.def.order ||
+      a.def.key.localeCompare(b.def.key))
+    .map((x) => x.def)
 }
 
 /**
@@ -59,7 +68,9 @@ export function validateAttrValues(
 ): string[] {
   const errors: string[] = []
   for (const d of defs) {
-    const v = attrs[d.key]
+    // 공백만 있는 문자열은 빈 값으로 본다. 그대로 두면 필수 칸을 스페이스로 통과한다.
+    const raw = attrs[d.key]
+    const v = typeof raw === 'string' ? raw.trim() : raw
     const empty = v === undefined || v === null || v === ''
     if (empty) {
       if (d.required) errors.push(`${d.label} 을(를) 입력해야 합니다.`)
@@ -71,10 +82,16 @@ export function validateAttrValues(
         else if (v.length > 500) errors.push(`${d.label} 은(는) 500자를 넘을 수 없습니다.`)
         break
       case 'number':
-        if (typeof v !== 'number' || Number.isNaN(v)) errors.push(`${d.label} 은(는) 숫자여야 합니다.`)
+        // Number.isNaN 만으로는 Infinity 가 통과한다. jsonb 에 무한대를 넣을 수 없다.
+        if (typeof v !== 'number' || !Number.isFinite(v)) {
+          errors.push(`${d.label} 은(는) 유한한 숫자여야 합니다.`)
+        }
         break
       case 'select':
-        if (typeof v !== 'string' || !(d.options ?? []).includes(v)) {
+        if (!d.options || d.options.length === 0) {
+          // 값이 아니라 정의가 잘못된 경우다. 값 탓으로 돌리면 원인을 못 찾는다.
+          errors.push(`${d.label} 의 선택지가 비어 있습니다. 속성 정의를 고쳐야 합니다.`)
+        } else if (typeof v !== 'string' || !d.options.includes(v)) {
           errors.push(`${d.label} 은(는) 목록에 있는 값이어야 합니다.`)
         }
         break

@@ -3,6 +3,8 @@ export type AttrType = 'text' | 'number' | 'select' | 'date' | 'boolean'
 export type AttrDefDto = {
   id: string
   classId: string
+  /** 낙관적 잠금용. 수정 요청에 그대로 돌려줘야 하므로 dto 에 포함한다. */
+  version: number
   key: string
   label: string
   type: AttrType
@@ -15,6 +17,8 @@ export type AttrDefDto = {
 
 export type ClassDto = {
   id: string
+  /** 낙관적 잠금용. 수정 요청에 그대로 돌려줘야 하므로 dto 에 포함한다. */
+  version: number
   parentId: string | null
   level: 1 | 2 | 3
   name: string

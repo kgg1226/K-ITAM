@@ -1,10 +1,13 @@
-// 분류를 고르는 것은 링크로 처리한다. 고르기만 하는 화면에 자바스크립트를 들이지 않는다.
+// 분류를 고르는 것은 폼 이동으로 처리한다. 고르기만 하는 화면에 자바스크립트를 들이지 않는다.
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canManageClassification } from '@/core/domain/auth/policy'
+import { NotFound } from '@/core/domain/errors'
 import { listAttrDefs, listClassTree } from '../service'
-import type { ClassNodeDto } from '../dto'
+import type { AttrDefDto, ClassNodeDto } from '../dto'
 import { ko } from '../locales/ko'
 import { AttrEditor } from './attr-editor'
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function flatten(nodes: ClassNodeDto[], depth = 0): { node: ClassNodeDto; depth: number }[] {
   return nodes.flatMap((n) => [{ node: n, depth }, ...flatten(n.children, depth + 1)])
@@ -14,57 +17,85 @@ export default async function AttrListPage(props: {
   searchParams: Promise<{ classId?: string }>
 }) {
   const ctx = await requireCtx()
-  const { classId } = await props.searchParams
+  const raw = (await props.searchParams).classId
+  // 북마크나 뒤로가기로 지워진 분류가 올 수 있다. 화면이 죽지 않게 여기서 떨어뜨린다.
+  const classId = raw && UUID.test(raw) ? raw : null
+
   const rows = flatten(await listClassTree(ctx))
-  const defs = classId ? await listAttrDefs(ctx, classId) : []
+  let defs: AttrDefDto[] = []
+  let gone = Boolean(raw) && !classId
+
+  if (classId) {
+    try {
+      defs = await listAttrDefs(ctx, classId)
+    } catch (e) {
+      if (!(e instanceof NotFound)) throw e
+      gone = true
+    }
+  }
+
   const canManage = canManageClassification(ctx)
+  const picked = Boolean(classId) && !gone
 
   return (
-    <section className="attr">
-      <header className="attr__head">
+    <section className="attr-def">
+      <header className="attr-def__head">
         <h1>{ko.attrTitle}</h1>
         <p>{ko.attrHelp}</p>
       </header>
 
-      <form className="attr__pick" method="get">
-        <label htmlFor="classId">분류</label>
-        <select id="classId" name="classId" defaultValue={classId ?? ''}>
-          <option value="">{ko.attrPickClass}</option>
-          {rows.map(({ node, depth }) => (
-            <option key={node.id} value={node.id}>
-              {' '.repeat(depth * 2)}{node.name} ({node.code})
-            </option>
-          ))}
-        </select>
-        <button type="submit" className="btn">불러오기</button>
+      <form className="attr-def__pick" method="get">
+        <div>
+          <label htmlFor="classId">{ko.colClass}</label>
+          <select id="classId" name="classId" defaultValue={classId ?? ''}>
+            <option value="">{ko.attrPickClass}</option>
+            {rows.map(({ node, depth }) => (
+              <option key={node.id} value={node.id}>
+                {' '.repeat(depth * 2)}{node.name} ({node.code})
+              </option>
+            ))}
+          </select>
+        </div>
+        <button type="submit" className="btn">{ko.attrLoad}</button>
       </form>
 
-      {!classId ? (
-        <p className="attr__empty">{ko.attrPickClass}</p>
+      {gone && <p className="attr-def__error" role="alert">{ko.attrClassGone}</p>}
+
+      {!picked ? (
+        !gone && <p className="attr-def__empty">{ko.attrPickClass}</p>
       ) : (
         <>
           {defs.length === 0 ? (
-            <p className="attr__empty">{ko.attrEmpty}</p>
+            <p className="attr-def__empty">{ko.attrEmpty}</p>
           ) : (
-            <div className="attr__scroll">
-              <table className="attr__table">
+            <div className="attr-def__scroll">
+              <table className="attr-def__table">
                 <thead>
                   <tr>
-                    <th>키</th><th>라벨</th><th>타입</th><th>필수</th><th>출처</th>
-                    {canManage && <th aria-label="동작" />}
+                    <th>{ko.colKey}</th>
+                    <th>{ko.colLabel}</th>
+                    <th>{ko.colType}</th>
+                    <th>{ko.colRequired}</th>
+                    <th>{ko.colOrder}</th>
+                    <th>{ko.colSource}</th>
+                    {canManage && <th className="attr-def__actions" aria-label={ko.actions} />}
                   </tr>
                 </thead>
                 <tbody>
                   {defs.map((d) => (
                     <tr key={d.id}>
-                      <td className="attr__key">{d.key}</td>
+                      <td className="attr-def__key">{d.key}</td>
                       <td>{d.label}</td>
-                      <td>{d.type}{d.type === 'select' && d.options ? ` (${d.options.join(' · ')})` : ''}</td>
-                      <td>{d.required ? '필수' : ''}</td>
-                      <td>{d.inherited ? <span className="chip">{ko.inherited}</span> : ''}</td>
+                      <td>
+                        {d.type}
+                        {d.type === 'select' && d.options ? ` (${d.options.join(' · ')})` : ''}
+                      </td>
+                      <td>{d.required ? ko.required : ''}</td>
+                      <td className="attr-def__num">{d.order}</td>
+                      <td>{d.inherited ? <span className="tag">{ko.inherited}</span> : ''}</td>
                       {canManage && (
-                        <td>
-                          {d.inherited ? null : <AttrEditor mode="remove" defId={d.id} />}
+                        <td className="attr-def__actions">
+                          {d.inherited ? null : <AttrEditor mode="remove" def={d} />}
                         </td>
                       )}
                     </tr>
@@ -74,7 +105,7 @@ export default async function AttrListPage(props: {
             </div>
           )}
 
-          {canManage && <AttrEditor mode="add" classId={classId} />}
+          {canManage && classId && <AttrEditor mode="add" classId={classId} />}
         </>
       )}
     </section>

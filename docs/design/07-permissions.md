@@ -82,6 +82,14 @@ export const canReadAttachment = (
   a: { assetId: string | null; contractId: string | null },
 ) => (a.contractId ? canSeeCost(ctx) : true)
 export const canSeeAccessLog = (ctx: Ctx) => isSuper(ctx)
+
+// ── 모듈이 늘면 그 모듈의 행을 위 표에 적고 함수를 여기에 더한다 ──
+
+/** 분류·속성 정의 조회는 전사 공개. 자산 등록 화면이 읽어야 한다. */
+export const canReadClassification = (_ctx: Ctx) => true
+
+/** 분류·속성 정의 변경은 ADMIN 이상. 위 표의 "분류·속성 정의" 행이다. */
+export const canManageClassification = (ctx: Ctx) => isAdmin(ctx)
 ```
 
 `canReadAsset` 이 항상 `true` 라고 해서 **호출을 생략하지 않는다.** 정책이 바뀌면 이 함수 하나만 고치면 되도록 호출 지점을 전부 남긴다.

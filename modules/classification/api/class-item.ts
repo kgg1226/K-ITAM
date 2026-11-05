@@ -3,10 +3,12 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
 import { deleteClass, updateClass } from '../service'
 
+const Id = z.string().uuid()
+
 const UpdateInput = z.object({
   version: z.number().int().min(0),
-  name: z.string().min(1).max(60).optional(),
-  code: z.string().min(2).max(4).optional(),
+  name: z.string().trim().min(1).max(60).optional(),
+  code: z.string().regex(/^[A-Z]{2,4}$/, '코드는 영문 대문자 2~4자').optional(),
   order: z.number().int().min(0).optional(),
 })
 
@@ -14,14 +16,15 @@ type Params = { params: Promise<{ id: string }> }
 
 export const PATCH = handler(async (req: Request, { params }: Params) => {
   const ctx = await requireCtx()
-  const { id } = await params
+  // 경로 인자도 검증한다. uuid 가 아닌 값이 Prisma 까지 가면 500 으로 샌다.
+  const id = Id.parse((await params).id)
   const input = UpdateInput.parse(await req.json())
   return Response.json(await updateClass(ctx, { id, ...input }))
 })
 
 export const DELETE = handler(async (_req: Request, { params }: Params) => {
   const ctx = await requireCtx()
-  const { id } = await params
+  const id = Id.parse((await params).id)
   await deleteClass(ctx, id)
   return new Response(null, { status: 204 })
 })

@@ -2,12 +2,14 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import type { AttrType } from '../dto'
+import type { AttrDefDto, AttrType } from '../dto'
 import { ko } from '../locales/ko'
 
 type Props =
-  | { mode: 'add'; classId: string; defId?: never }
-  | { mode: 'remove'; defId: string; classId?: never }
+  | { mode: 'add'; classId: string; def?: never }
+  | { mode: 'remove'; def: AttrDefDto; classId?: never }
+
+const TYPES: AttrType[] = ['text', 'number', 'select', 'date', 'boolean']
 
 export function AttrEditor(props: Props) {
   const router = useRouter()
@@ -29,8 +31,8 @@ export function AttrEditor(props: Props) {
     })
     setBusy(false)
     if (!res.ok) {
-      const j = await res.json().catch(() => ({ message: '처리하지 못했습니다.' }))
-      setError(j.message ?? '처리하지 못했습니다.')
+      const j = await res.json().catch(() => ({ message: ko.failed }))
+      setError(j.message ?? ko.failed)
       return false
     }
     router.refresh()
@@ -42,11 +44,11 @@ export function AttrEditor(props: Props) {
       <>
         <button
           type="button" className="btn btn--danger" disabled={busy}
-          onClick={() => send(`/api/classification/attr-defs/${props.defId}`, 'DELETE')}
+          onClick={() => send(`/api/classification/attr-defs/${props.def.id}`, 'DELETE')}
         >
           {ko.remove}
         </button>
-        {error && <p className="attr__error" role="alert">{error}</p>}
+        {error && <p className="attr-def__error" role="alert">{error}</p>}
       </>
     )
   }
@@ -64,36 +66,36 @@ export function AttrEditor(props: Props) {
   }
 
   return (
-    <form className="attr__form" onSubmit={add}>
-      <label htmlFor="key">키</label>
-      <input id="key" value={key} onChange={(e) => setKey(e.target.value)} required placeholder="cpu_core" />
-
-      <label htmlFor="label">라벨</label>
-      <input id="label" value={label} onChange={(e) => setLabel(e.target.value)} required />
-
-      <label htmlFor="type">타입</label>
-      <select id="type" value={type} onChange={(e) => setType(e.target.value as AttrType)}>
-        <option value="text">text</option>
-        <option value="number">number</option>
-        <option value="select">select</option>
-        <option value="date">date</option>
-        <option value="boolean">boolean</option>
-      </select>
+    <form className="attr-def__form" onSubmit={add}>
+      <div>
+        <label htmlFor="key">{ko.keyLabel}</label>
+        <input id="key" value={key} onChange={(e) => setKey(e.target.value)} required placeholder="cpu_core" />
+      </div>
+      <div>
+        <label htmlFor="label">{ko.labelLabel}</label>
+        <input id="label" value={label} onChange={(e) => setLabel(e.target.value)} required />
+      </div>
+      <div>
+        <label htmlFor="type">{ko.typeLabel}</label>
+        <select id="type" value={type} onChange={(e) => setType(e.target.value as AttrType)}>
+          {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+        </select>
+      </div>
 
       {type === 'select' && (
-        <>
-          <label htmlFor="options">선택지 (쉼표로 구분)</label>
+        <div>
+          <label htmlFor="options">{ko.optionsLabel}</label>
           <input id="options" value={options} onChange={(e) => setOptions(e.target.value)} required />
-        </>
+        </div>
       )}
 
-      <label className="attr__check">
+      <label className="attr-def__check">
         <input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} />
-        필수
+        {ko.required}
       </label>
 
       <button type="submit" className="btn btn--primary" disabled={busy}>{ko.add}</button>
-      {error && <p className="attr__error" role="alert">{error}</p>}
+      {error && <p className="attr-def__error" role="alert">{error}</p>}
     </form>
   )
 }

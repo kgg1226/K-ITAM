@@ -11,11 +11,15 @@ const admin: Ctx = { userId: 'u-admin', role: 'ADMIN', personId: null }
 const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
 
 beforeEach(async () => {
-  await prisma.$executeRawUnsafe('TRUNCATE "attr_def", "classification" CASCADE')
+  // CASCADE 를 쓰지 않는다. asset.class_id FK 때문에 asset·asset_event·attachment 까지 비워진다.
+  await prisma.attrDef.deleteMany()
+  await prisma.classification.deleteMany()
 })
 
 afterAll(async () => {
-  await prisma.$executeRawUnsafe('TRUNCATE "attr_def", "classification" CASCADE')
+  // CASCADE 를 쓰지 않는다. asset.class_id FK 때문에 asset·asset_event·attachment 까지 비워진다.
+  await prisma.attrDef.deleteMany()
+  await prisma.classification.deleteMany()
   await prisma.$disconnect()
 })
 
@@ -37,7 +41,8 @@ describe('트리', () => {
     const b = await createClass(admin, { parentId: a.id, name: '중', code: 'BB' })
     const c = await createClass(admin, { parentId: b.id, name: '소', code: 'CC' })
     expect([a.level, b.level, c.level]).toEqual([1, 2, 3])
-    await expect(createClass(admin, { parentId: c.id, name: '세', code: 'DD' })).rejects.toThrow()
+    await expect(createClass(admin, { parentId: c.id, name: '세', code: 'DD' }))
+      .rejects.toThrow(Conflict)
   })
 
   it('코드는 트리 전체에서 유일하다 — 자산번호에 들어가기 때문', async () => {

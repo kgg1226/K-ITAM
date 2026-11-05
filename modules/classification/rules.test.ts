@@ -3,7 +3,7 @@ import { childLevel, isValidCode, isValidKey, mergeAttrDefs, validateAttrValues 
 import type { AttrDefDto } from './dto'
 
 const def = (o: Partial<AttrDefDto>): AttrDefDto => ({
-  id: 'd', classId: 'c', key: 'k', label: '라벨', type: 'text',
+  id: 'd', classId: 'c', version: 0, key: 'k', label: '라벨', type: 'text',
   required: false, options: null, order: 0, inherited: false, ...o,
 })
 
@@ -77,5 +77,60 @@ describe('값 검증', () => {
 
   it('정의에 없는 고아 키는 오류로 보지 않는다', () => {
     expect(validateAttrValues([def({ key: 'ram' })], { ram: 'x', 지워진키: 'y' })).toHaveLength(0)
+  })
+})
+
+describe('값 검증 — 경계', () => {
+  it('공백만 있는 값은 빈 값으로 본다', () => {
+    expect(validateAttrValues([def({ required: true })], { k: '   ' })).toHaveLength(1)
+  })
+
+  it('무한대는 숫자로 보지 않는다', () => {
+    const d = def({ type: 'number' })
+    expect(validateAttrValues([d], { k: 0 })).toHaveLength(0)
+    expect(validateAttrValues([d], { k: Infinity })).toHaveLength(1)
+    expect(validateAttrValues([d], { k: -Infinity })).toHaveLength(1)
+  })
+
+  it('false 는 boolean 의 유효한 값이다', () => {
+    expect(validateAttrValues([def({ type: 'boolean', required: true })], { k: false })).toHaveLength(0)
+  })
+
+  it('text 는 500자까지 받고 501자를 거부한다', () => {
+    const d = def({ type: 'text' })
+    expect(validateAttrValues([d], { k: 'a'.repeat(500) })).toHaveLength(0)
+    expect(validateAttrValues([d], { k: 'a'.repeat(501) })).toHaveLength(1)
+  })
+
+  it('선택지가 빈 select 정의는 값 문제가 아니라 정의 문제로 알린다', () => {
+    const errs = validateAttrValues([def({ type: 'select', options: [] })], { k: '8GB' })
+    expect(errs[0]).toContain('속성 정의')
+  })
+})
+
+describe('상속 표시 순서', () => {
+  it('상위 단계가 먼저 오고, 같은 단계 안에서 order 순이다', () => {
+    const merged = mergeAttrDefs(
+      [
+        [def({ classId: 'top', key: 'brand', order: 0 })],
+        [def({ classId: 'mid', key: 'ram', order: 0 })],
+        [def({ classId: 'leaf', key: 'aaa', order: 0 }), def({ classId: 'leaf', key: 'bbb', order: 1 })],
+      ],
+      'leaf',
+    )
+    expect(merged.map((d) => d.key)).toEqual(['brand', 'ram', 'aaa', 'bbb'])
+  })
+
+  it('하위가 같은 key 를 덮으면 하위 위치로 간다', () => {
+    const merged = mergeAttrDefs(
+      [
+        [def({ classId: 'mid', key: 'ram', order: 0 })],
+        [def({ classId: 'leaf', key: 'ssd', order: 0 }), def({ classId: 'leaf', key: 'ram', order: 1, label: '하위 램' })],
+      ],
+      'leaf',
+    )
+    expect(merged.map((d) => d.key)).toEqual(['ssd', 'ram'])
+    expect(merged[1].label).toBe('하위 램')
+    expect(merged[1].inherited).toBe(false)
   })
 })

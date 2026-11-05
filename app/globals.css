@@ -7,6 +7,7 @@
   --green: #1f6b5f;  --greenF: #cfe6e1;
   --navy:  #2f3a52;  --navyF:  #dee2eb;
   --u0: #a8c8e8; --u1: #5b8dc8; --u2: #d99a3c; --u3: #c0564a; --u4: #8e2a1e;
+  --on-fill: #ffffff;
   --font: Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --mono: "SF Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
@@ -21,6 +22,8 @@
     --green: #5fc0b0; --greenF: #15302c;
     --navy:  #9cabcc; --navyF:  #242939;
     --u0: #5a7fa8; --u1: #7aa6d8; --u2: #e0ad5e; --u3: #d4776a; --u4: #b04a3c;
+    /* 다크에서 --green 이 밝아지므로 채움 위 글자를 어둡게 둔다 */
+    --on-fill: #0f1419;
     color-scheme: dark;
   }
 }
@@ -50,54 +53,83 @@ main { padding: 24px 28px; min-width: 0; }
 }
 
 /* 분류 관리 · 속성 정의 — 클래스 이름은 화면 이름을 접두로 둔다 */
-.cls, .attr { padding: 24px 16px; max-width: 900px; }
-.cls__head h1, .attr__head h1 { font-size: 20px; margin: 0 0 4px; }
-.cls__head p, .attr__head p { color: var(--ink2); font-size: 13px; margin: 0 0 20px; }
+.classification, .attr-def { padding: 24px 16px; max-width: 900px; }
+.classification__head h1, .attr-def__head h1 {
+  font-size: 22px; font-weight: 650; margin: 0 0 4px;
+}
+.classification__head p, .attr-def__head p {
+  font-size: 12.5px; color: var(--ink3); margin: 0 0 20px;
+}
 
-.cls__scroll, .attr__scroll { overflow-x: auto; }
-.cls__table, .attr__table {
-  width: 100%; min-width: 420px; border-collapse: collapse; table-layout: fixed;
+.classification__scroll, .attr-def__scroll { overflow-x: auto; }
+.classification__table, .attr-def__table {
+  width: 100%; min-width: 680px; border-collapse: collapse; table-layout: fixed;
 }
-.cls__table th, .attr__table th {
-  text-align: left; font-size: 12px; font-weight: 500; color: var(--ink3);
-  padding: 7px 10px; border-bottom: 1px solid var(--line);
+.classification__table th, .attr-def__table th {
+  text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line);
+  font-size: 10.5px; font-weight: 600; color: var(--ink3);
+  text-transform: uppercase; letter-spacing: .07em;
 }
-.cls__table td, .attr__table td {
+.classification__table td, .attr-def__table td {
   padding: 7px 10px; border-bottom: 1px solid var(--line); font-size: 13px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.cls__table tbody tr:hover, .attr__table tbody tr:hover { background: var(--sunk); }
-.cls__code, .attr__key { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.cls__actions { text-align: right; }
+.classification__table tbody tr:hover, .attr-def__table tbody tr:hover { background: var(--sunk); }
+.classification__code, .attr-def__key, .attr-def__num {
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
+}
+/* table-layout: fixed 는 선언한 폭을 그대로 쓴다. 합이 100% 를 넘으면
+   마지막 칸의 내용이 표 밖으로 밀려나 눌리지 않는다 — 백분율로 나눠 합을 맞춘다. */
+.classification__table th:nth-child(1) { width: 40%; }
+.classification__table th:nth-child(2) { width: 16%; }
+.classification__table th:nth-child(3) { width: 10%; }
+.classification__actions { text-align: right; white-space: nowrap; width: 34%; }
 
-.chip {
-  display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 999px;
-  background: var(--navyF); color: var(--navy);
+.attr-def__table th:nth-child(1) { width: 18%; }
+.attr-def__table th:nth-child(2) { width: 20%; }
+.attr-def__table th:nth-child(3) { width: 22%; }
+.attr-def__table th:nth-child(4) { width: 8%; }
+.attr-def__table th:nth-child(5) { width: 8%; }
+.attr-def__table th:nth-child(6) { width: 14%; }
+.attr-def__actions { text-align: right; white-space: nowrap; width: 10%; }
+.classification__actions .btn, .attr-def__actions .btn { margin-left: 4px; }
+.classification__table td input, .attr-def__table td input {
+  height: 28px; width: 100%; border: 1px solid var(--line2); border-radius: 6px;
+  background: var(--surface); color: var(--ink); padding: 0 8px; font-size: 13px;
 }
 
-.cls__form, .attr__form, .attr__pick {
-  display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-end;
+/* 점검·출처 표시는 회색이다. 색은 운영 상태·사고 상태·만료 임박 세 곳에만 쓴다. */
+.tag {
+  display: inline-block; font-size: 10px; line-height: 16px; padding: 0 8px;
+  border-radius: 8px; background: var(--sunk); color: var(--ink3);
+}
+
+.classification__form, .attr-def__form, .attr-def__pick {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end;
   margin-top: 20px; padding: 20px; border: 1px solid var(--line);
   border-radius: 10px; background: var(--surface);
 }
-.cls__form label, .attr__form label, .attr__pick label {
+.classification__form label, .attr-def__form label, .attr-def__pick label {
   display: block; font-size: 12.5px; color: var(--ink2); margin-bottom: 4px;
 }
-.cls__form input, .cls__form select,
-.attr__form input, .attr__form select, .attr__pick select {
+.classification__form input, .classification__form select,
+.attr-def__form input, .attr-def__form select, .attr-def__pick select {
   height: 32px; border: 1px solid var(--line2); border-radius: 6px;
   background: var(--surface); color: var(--ink); padding: 0 8px; font-size: 13px;
 }
-.cls__form input:focus, .attr__form input:focus, .attr__pick select:focus { outline: 1px solid var(--green); }
-.attr__check { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.classification__form input:focus, .classification__form select:focus,
+.attr-def__form input:focus, .attr-def__form select:focus, .attr-def__pick select:focus {
+  outline: none; border-color: var(--green);
+}
+.attr-def__check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 
 .btn {
   height: 32px; border-radius: 6px; font-size: 13px; padding: 0 12px;
   border: 1px solid var(--line2); background: transparent; color: var(--ink2); cursor: pointer;
 }
-.btn--primary { background: var(--green); border-color: var(--green); color: #fff; }
+.btn--primary { background: var(--green); border-color: var(--green); color: var(--on-fill); }
 .btn--danger { border-color: var(--coral); color: var(--coral); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 
-.cls__empty, .attr__empty { color: var(--ink2); font-size: 13px; }
-.cls__error, .attr__error { color: var(--coral); font-size: 12px; margin: 8px 0 0; }
+.classification__empty, .attr-def__empty { color: var(--ink2); font-size: 13px; }
+.classification__error, .attr-def__error { color: var(--coral); font-size: 12px; margin: 8px 0 0; }
