@@ -630,3 +630,184 @@ main { padding: 24px 28px; min-width: 0; }
   font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px;
 }
 .contract-form__tools { display: flex; gap: 8px; }
+
+/* ── 비용 대시보드 ─────────────────────────────────────── */
+
+.costs__head { margin-bottom: 20px; }
+.costs__head p { font-size: 12.5px; color: var(--ink3); margin: 4px 0 0; }
+
+.costs__totals {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 16px;
+  margin-bottom: 20px;
+}
+.costs__totals > div {
+  padding: 16px 20px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface); display: grid; gap: 2px;
+}
+.costs__totals span { font-size: 11px; color: var(--ink3); }
+.costs__totals b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.costs__totals small { font-size: 10.5px; color: var(--ink3); }
+
+.costs__filter {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end;
+  margin-bottom: 24px; padding: 20px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+}
+.costs__filter label { display: block; font-size: 12.5px; color: var(--ink2); margin-bottom: 4px; }
+.costs__filter input, .costs__filter select {
+  height: 32px; border: 1px solid var(--line2); border-radius: 6px;
+  background: var(--surface); color: var(--ink); padding: 0 8px; font-size: 13px;
+}
+.costs__filter input:focus, .costs__filter select:focus { outline: none; border-color: var(--green); }
+
+.costs__block { margin-bottom: 28px; }
+.costs__block h2 {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  font-size: 13px; font-weight: 600; margin: 0 0 12px;
+}
+
+/* 달별 막대. 실제 지출과 월 환산을 나란히 세운다 — 쌓으면 두 숫자가 섞여 보인다. */
+.bars {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; gap: 10px; align-items: flex-end; min-width: 32rem; height: 180px;
+}
+.bars li { flex: 1 1 0; display: flex; flex-direction: column; gap: 6px; height: 100%; min-width: 2.5rem; }
+.bars__pair { flex: 1 1 auto; display: flex; gap: 3px; align-items: flex-end; }
+.bars__bar { flex: 1 1 0; border-radius: 3px 3px 0 0; min-height: 2px; position: relative; }
+.bars__bar--paid { background: var(--u1); }
+.bars__bar--accrued { background: var(--u0); }
+/* 일회성 몫은 환산 막대 안에서 점선으로 끊어 보여준다. 매달 나가는 돈이 아니다. */
+.bars__onetime {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  background: repeating-linear-gradient(45deg, transparent 0 3px, var(--surface) 3px 6px);
+  border-top: 1px dashed var(--ink3);
+}
+.bars__label {
+  font-size: 10px; color: var(--ink3); text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.bars li.is-now .bars__label { color: var(--ink); font-weight: 600; }
+
+.costs__legend {
+  display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center;
+  font-size: 11.5px; color: var(--ink3); margin: 10px 0 0;
+}
+.costs__key { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.costs__key--paid { background: var(--u1); }
+.costs__key--accrued { background: var(--u0); }
+.costs__key--onetime { border: 1px dashed var(--ink3); }
+
+.costs__rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.costs__rank li {
+  display: grid; grid-template-columns: minmax(7rem, 14rem) 5rem 1fr auto;
+  gap: 10px; align-items: center; font-size: 13px;
+}
+.costs__rank-tag { min-width: 0; }
+.costs__rank-bar { height: 6px; border-radius: 3px; background: var(--sunk); overflow: hidden; }
+.costs__rank-bar > span { display: block; height: 100%; background: var(--u1); }
+.costs__rank b { font-variant-numeric: tabular-nums; }
+
+.costs__renew { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.costs__renew li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 13px; }
+.costs__renew .dday { display: inline; font-size: 12px; font-weight: 600; }
+.costs__renew-on { font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 40rem) {
+  .costs__rank li { grid-template-columns: 1fr auto auto; }
+  .costs__rank-bar { grid-column: 1 / -1; }
+}
+
+/* ── 소프트웨어 현황 ───────────────────────────────────── */
+
+.software__head { margin-bottom: 20px; }
+.software__head p { font-size: 12.5px; color: var(--ink3); margin: 4px 0 0; }
+.software__filter {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end;
+  margin-bottom: 20px; padding: 20px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+}
+.software__filter label { display: block; font-size: 12.5px; color: var(--ink2); margin-bottom: 4px; }
+.software__filter input, .software__filter select {
+  height: 32px; border: 1px solid var(--line2); border-radius: 6px;
+  background: var(--surface); color: var(--ink); padding: 0 8px; font-size: 13px;
+}
+.software__filter input:focus, .software__filter select:focus { outline: none; border-color: var(--green); }
+
+.software__list {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); gap: 12px;
+}
+.software__card {
+  padding: 16px 20px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface); display: grid; gap: 12px; align-content: start;
+}
+.software__card-head { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: baseline; }
+.software__card-head a { font-weight: 600; font-size: 14px; }
+.software__vendor { font-size: 12px; color: var(--ink3); }
+.software__plans { display: grid; gap: 10px; }
+
+/* 좌석 막대. 상한이 없는 플랜은 그리지 않는다 — 비교할 기준이 없다. */
+.seat { display: grid; gap: 4px; }
+.seat__row { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; justify-content: space-between; }
+.seat__name { font-size: 12.5px; color: var(--ink2); }
+.seat__count { font-size: 12.5px; display: flex; gap: 6px; align-items: baseline; }
+.seat__bar { display: block; height: 4px; border-radius: 2px; background: var(--sunk); overflow: hidden; }
+.seat__bar > span { display: block; height: 100%; background: var(--u0); }
+.seat__bar > span.u0 { background: var(--u0); }
+.seat__bar > span.u1 { background: var(--u1); }
+.seat__bar > span.u2 { background: var(--u2); }
+.seat__bar > span.u3 { background: var(--u3); }
+.seat__bar > span.u4 { background: var(--u4); }
+
+.software__facts {
+  display: flex; flex-wrap: wrap; gap: 10px 20px; margin: 0;
+  padding-top: 10px; border-top: 1px solid var(--line);
+}
+.software__facts > div { display: grid; gap: 1px; }
+.software__facts dt {
+  font-size: 10px; font-weight: 600; color: var(--ink3);
+  text-transform: uppercase; letter-spacing: .04em;
+}
+.software__facts dd { margin: 0; font-size: 13px; display: flex; gap: 6px; align-items: baseline; }
+.software__facts .dday { display: inline; font-size: 11px; font-weight: 600; }
+/* 일회성은 매달 나가는 돈이 아니다. 숫자도 가라앉혀 둔다. */
+.software__onetime { color: var(--ink3); }
+
+/* ── 소프트웨어 상세 ───────────────────────────────────── */
+
+.software-detail__note {
+  font-size: 12.5px; color: var(--ink2); margin: 0 0 20px;
+  padding: 12px 16px; border-left: 2px solid var(--line2); background: var(--sunk);
+}
+.software-detail__period { font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+
+.plans { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.plans__row {
+  display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(10rem, 16rem) auto;
+  gap: 12px; align-items: center; font-size: 13px;
+  padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+}
+.plans__name { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; font-weight: 500; }
+.plans__seat { display: grid; gap: 4px; }
+.plans__seat .num { font-size: 12.5px; text-align: left; }
+.plans__price { font-size: 12.5px; color: var(--ink2); }
+
+.accounts { width: 100%; border-collapse: collapse; font-size: 13px; }
+.accounts th {
+  text-align: left; font-size: 10.5px; font-weight: 600; color: var(--ink3);
+  text-transform: uppercase; letter-spacing: .04em;
+  padding: 0 10px 8px; border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+.accounts td { padding: 8px 10px; border-bottom: 1px solid var(--line); }
+
+.shared { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.shared li {
+  display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; font-size: 13px;
+  padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+}
+.shared__id { font-weight: 500; }
+.shared__owner { color: var(--ink2); }
+
+@media (max-width: 40rem) {
+  .plans__row { grid-template-columns: 1fr; }
+}

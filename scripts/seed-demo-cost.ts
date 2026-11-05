@@ -6,7 +6,8 @@
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { kstToday } from '@/core/domain/day'
-import { createSoftware } from '@/modules/account/service'
+import { assignAccount, createPlan, createSoftware } from '@/modules/account/service'
+import { createPerson } from '@/modules/directory/service'
 import { createContract, createPayment } from '@/modules/cost/service'
 
 const ctx: Ctx = { userId: 'seed', role: 'SUPERADMIN', personId: null }
@@ -21,6 +22,13 @@ async function software(name: string, type: 'SAAS' | 'PACKAGE', vendor: string) 
   const found = await prisma.software.findUnique({ where: { name } })
   if (found) return found.id
   return (await createSoftware(ctx, { name, vendor, type, note: null })).id
+}
+
+/** 사람이 있어야 계정을 붙인다. 이미 있으면 그대로 쓴다. */
+async function person(email: string, name: string) {
+  const found = await prisma.person.findUnique({ where: { email } })
+  if (found) return found.id
+  return (await createPerson(ctx, { email, name, orgId: null, jobRoleId: null })).id
 }
 
 async function main() {
@@ -52,12 +60,21 @@ async function main() {
     amountKrw: '3960000', note: '연납', period: null,
   })
 
-  await createContract(ctx, {
+  const ms365 = await createContract(ctx, {
     name: 'MS 365 E3', vendor: 'Microsoft', cycle: 'MONTHLY',
     amount: '1850000', currency: 'KRW',
     startDate: '2026-01-01', endDate: day(120),
     renewDate: null, autoRenew: true, softwareIds: [ms],
   })
+
+  // 최근 석 달치 결제. 기본 기간(최근 6달)에 실제 지출이 보여야 화면을 읽을 수 있다.
+  for (const back of [0, 1, 2]) {
+    await createPayment(ctx, {
+      contractId: ms365.id, paidAt: day(-back * 30 - 3),
+      amountForeign: null, currency: null, fxRate: null, fxSource: null,
+      amountKrw: '1850000', note: `${back === 0 ? '이번' : `${back}달 전`} 청구분`, period: null,
+    })
+  }
 
   // 외화 + 수기 환율. 시작일이 과거라 그 날짜 고시가 없다 — 과거 계약을 옮겨 적는
   // 실제 상황과 같다. 갱신일이 이미 지나 "지남" 으로 올라와야 한다.
@@ -84,10 +101,79 @@ async function main() {
     renewDate: null, autoRenew: false, softwareIds: [hwp],
   })
 
+  // ── 플랜과 계정 ──────────────────────────────────────
+  // 좌석 막대의 다섯 단계와 "상한 없음" 을 한 화면에서 보려면 여러 모양이 필요하다.
+  const people = await Promise.all([
+    person('han@example.test', '한지우'),
+    person('seo@example.test', '서민재'),
+    person('oh@example.test', '오하늘'),
+    person('yun@example.test', '윤도현'),
+    person('kang@example.test', '강태희'),
+  ])
+
+  if ((await prisma.licensePlan.count()) === 0) {
+    const figmaFull = await createPlan(ctx, {
+      softwareId: figma, name: '풀 시트', seatTotal: 5, unitPrice: '66000', currency: 'KRW',
+    })
+    // 뷰어는 좌석을 세지 않는다. 상한이 없어 막대를 그리지 않는다.
+    const figmaViewer = await createPlan(ctx, {
+      softwareId: figma, name: '뷰어', seatTotal: null, unitPrice: null, currency: null,
+    })
+    const msE3 = await createPlan(ctx, {
+      softwareId: ms, name: 'E3', seatTotal: 4, unitPrice: '37000', currency: 'KRW',
+    })
+    const adobePlan = await createPlan(ctx, {
+      softwareId: adobe, name: '올 앱', seatTotal: 2, unitPrice: '80000', currency: 'KRW',
+    })
+
+    // 풀 시트 4/5 — 80% 구간
+    for (const p of people.slice(0, 4)) {
+      await assignAccount(ctx, {
+        softwareId: figma, planId: figmaFull.id, personId: p,
+        isAdmin: false, consumesSeat: true, isShared: false, ownerId: null, loginId: null,
+      })
+    }
+    // 뷰어 둘 — 좌석을 세지 않는다
+    for (const p of people.slice(0, 2)) {
+      await assignAccount(ctx, {
+        softwareId: figma, planId: figmaViewer.id, personId: p,
+        isAdmin: false, consumesSeat: false, isShared: false, ownerId: null, loginId: null,
+      })
+    }
+    // E3 4/4 — 꽉 찼다
+    for (const p of people.slice(0, 4)) {
+      await assignAccount(ctx, {
+        softwareId: ms, planId: msE3.id, personId: p,
+        isAdmin: false, consumesSeat: true, isShared: false, ownerId: null, loginId: null,
+      })
+    }
+    // 올 앱 3/2 — 상한을 넘겼다. 경고하고 허용한다 (03-flows 10)
+    for (const p of people.slice(0, 3)) {
+      await assignAccount(ctx, {
+        softwareId: adobe, planId: adobePlan.id, personId: p,
+        isAdmin: false, consumesSeat: true, isShared: false, ownerId: null, loginId: null,
+      })
+    }
+    // 좌석을 차지하지 않는 관리 전용 계정
+    await assignAccount(ctx, {
+      softwareId: ms, planId: null, personId: people[0]!,
+      isAdmin: true, consumesSeat: false, isShared: false, ownerId: null, loginId: 'ms-admin',
+    })
+    // 공용계정 — 책임자와 접근 가능자 명단이 함께 있어야 한다
+    await assignAccount(ctx, {
+      softwareId: hwp, planId: null, personId: null,
+      isAdmin: true, consumesSeat: false, isShared: true,
+      ownerId: people[1]!, loginId: 'hwp-license',
+      access: [people[1]!, people[2]!],
+    })
+  }
+
   console.log(
     '계약', await prisma.contract.count(),
     '· 월 환산', await prisma.costAccrual.count(),
     '· 결제', await prisma.payment.count(),
+    '· 플랜', await prisma.licensePlan.count(),
+    '· 계정', await prisma.softwareAccount.count(),
   )
 }
 

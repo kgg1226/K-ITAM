@@ -16,8 +16,14 @@ export type PlanDto = {
   unitPrice?: string | null
   currency: string | null
   order: number
-  /** consumesSeat 가 켜진 활성 계정 수. */
+  /** consumesSeat 가 켜진 활성 계정 수. 상한과 견주는 숫자다. */
   used: number
+  /**
+   * 그 플랜을 쓰는 활성 계정 수. 좌석을 세지 않는 계정까지 포함한다.
+   * 뷰어처럼 상한이 없는 플랜에서 화면이 보여줄 숫자가 이것이다 —
+   * `used` 를 쓰면 뷰어가 늘 0 명으로 보인다.
+   */
+  members: number
   /** 상한을 넘긴 수. 0 이면 넘지 않았다. 상한이 없으면 늘 0 이다. */
   over: number
 }
