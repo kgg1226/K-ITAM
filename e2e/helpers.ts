@@ -27,8 +27,18 @@ export function watchErrors(page: Page): string[] {
   return errs
 }
 
+/**
+ * **실제로 옆으로 밀리는지**를 본다. `scrollWidth` 로 재면 오탐한다 —
+ * `overflow-x: auto` 안의 넓은 표 때문에 문서 `scrollWidth` 가 688 로 나오지만
+ * 밀리지는 않는 경우가 있고, 그 반대도 있다. 밀어 보고 되돌린다.
+ */
 export async function overflowsX(page: Page): Promise<boolean> {
-  return page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
+  return page.evaluate(() => {
+    window.scrollTo(9999, 0)
+    const x = window.scrollX
+    window.scrollTo(0, 0)
+    return x > 0
+  })
 }
 
 /**

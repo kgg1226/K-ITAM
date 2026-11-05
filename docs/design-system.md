@@ -203,6 +203,8 @@ const dayText = (d: number | null) =>
 | 항목 | 값 |
 |---|---|
 | 기준 | 390px 에서 가로 스크롤 없음 |
+| 넓은 표 | 스크롤 래퍼로 감싸고 표에 `min-width` 를 준다. 래퍼는 `overflow-x: auto` **와 `contain: paint`** 를 함께 받는다 — `auto` 만으로는 넘치는 폭이 문서 가로 스크롤로 전파된다(07-pitfalls 42) |
+| 확인 | `window.scrollTo(9999, 0)` 후 `scrollX` 가 0 인지로 본다. `scrollWidth` 비교는 오탐한다. 표에 행이 있는 상태로 재야 한다 |
 | 좌우 여백 | 최소 16px |
 | 사이드바 | 720px 아래에서 위로 접힘 |
 | 표 | `overflow-x: auto` 로 감쌈 |
