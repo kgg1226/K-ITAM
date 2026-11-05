@@ -84,6 +84,12 @@ export const canReadAttachment = (
 ) => (a.contractId ? canSeeCost(ctx) : true)
 export const canSeeAccessLog = (ctx: Ctx) => isSuper(ctx)
 
+/** 소프트웨어·좌석 조회는 전사 공개. 금액 칸은 dto 가 canSeeCost 로 거른다. */
+export const canReadSoftware = (_ctx: Ctx) => true
+
+/** 소프트웨어·플랜 편집과 계정 할당·해제는 ADMIN 이상. */
+export const canManageAccount = (ctx: Ctx) => isAdmin(ctx)
+
 // ── 모듈이 늘면 그 모듈의 행을 위 표에 적고 함수를 여기에 더한다 ──
 
 /** 분류·속성 정의 조회는 전사 공개. 자산 등록 화면이 읽어야 한다. */

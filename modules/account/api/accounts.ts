@@ -1,0 +1,43 @@
+import { z } from 'zod'
+import { requireCtx } from '@/core/auth/require-ctx'
+import { handler } from '@/core/http/respond'
+import { assignAccount, listAccounts } from '../service'
+
+const Uuid = z.string().uuid()
+
+const AssignInput = z.object({
+  softwareId: Uuid,
+  planId: Uuid.nullable(),
+  personId: Uuid.nullable(),
+  isAdmin: z.boolean(),
+  consumesSeat: z.boolean(),
+  isShared: z.boolean(),
+  ownerId: Uuid.nullable(),
+  loginId: z.string().trim().max(120).nullable(),
+  /** 공용계정이면 접근 가능자 명단. 비어 있으면 service 가 거부한다. */
+  access: z.array(Uuid).max(200).optional(),
+})
+
+const Query = z.object({
+  softwareId: Uuid.optional(),
+  personId: Uuid.optional(),
+  planId: Uuid.optional(),
+  includeClosed: z.enum(['1']).transform(() => true).optional(),
+})
+
+export const GET = handler(async (req: Request) => {
+  const ctx = await requireCtx()
+  const p = new URL(req.url).searchParams
+  const raw = Object.fromEntries([...p.entries()].filter(([, v]) => v !== ''))
+  return Response.json(await listAccounts(ctx, Query.parse(raw)))
+})
+
+export const POST = handler(async (req: Request) => {
+  const ctx = await requireCtx()
+  // 좌석을 넘겼으면 막지 않고 over 를 돌려준다. 화면이 경고를 띄운다 — 03-flows 10.
+  return Response.json(await assignAccount(ctx, AssignInput.parse(await req.json())), {
+    status: 201,
+  })
+})
+
+export { Uuid }

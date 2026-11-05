@@ -42,3 +42,28 @@ export const canWriteAsset = (ctx: Ctx) => isAdmin(ctx)
 
 /** 폐기는 되돌릴 수 없으므로 최고관리자만. */
 export const canDisposeAsset = (ctx: Ctx) => isSuper(ctx)
+
+// ── 소프트웨어 · 계정 · 비용 ───────────────────────────
+// 07-permissions 의 표: 소프트웨어·좌석 조회는 전사, 계정 할당·해제와 계약 편집은
+// ADMIN, 비용 조회는 ADMIN 이상이다. 금액은 조회 자체를 제한한다.
+
+/** 소프트웨어·좌석 조회는 전사 공개. 금액 칸은 dto 가 canSeeCost 로 거른다. */
+export const canReadSoftware = (_ctx: Ctx) => true
+
+/** 소프트웨어·플랜 편집과 계정 할당·해제는 ADMIN 이상. */
+export const canManageAccount = (ctx: Ctx) => isAdmin(ctx)
+
+/**
+ * 금액을 볼 수 있는지. 구매가·계약 금액·플랜 단가가 모두 여기 걸린다.
+ * 다른 권한과 달리 **조회 자체를 제한한다** — dto 에서 필드를 뺀다.
+ */
+export const canSeeCost = (ctx: Ctx) => isAdmin(ctx)
+
+/**
+ * 첨부는 붙은 대상에 따라 판단이 다르다.
+ * 계약 첨부에는 금액이 적혀 있으므로 비용 권한을 따른다 — 07-permissions.
+ */
+export const canReadAttachment = (
+  ctx: Ctx,
+  attachment: { contractId: string | null },
+) => (attachment.contractId ? canSeeCost(ctx) : true)
