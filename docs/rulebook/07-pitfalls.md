@@ -394,3 +394,16 @@ e2e 두 건이 전제가 없을 때 `test.skip()` 으로 빠지게 되어 있었
 - 그래도 비어 있으면 `expect(n).toBeGreaterThan(0)` 으로 **빨개진다.** 건너뛰지 않는다.
 - 돌린 뒤 `passed` 숫자뿐 아니라 `skipped` 가 0 인지 본다.
 
+## 42 `overflow-x: auto` 가 넓은 표를 가두지 못한다
+
+계정 관리 화면이 390px 에서 **298px 옆으로 밀렸다.** 표는 `.table-scroll`(`overflow-x: auto`) 안에 제대로 들어 있었고, 그 컨테이너의 폭은 334px, 표의 `scrollWidth` 는 736px — 수치만 보면 가둬진 모습이다. 그런데 문서가 밀렸다.
+
+`table-layout: fixed` 에 `min-width` 를 준 표는 넘치는 폭이 스크롤 컨테이너를 넘어 **문서 가로 스크롤로 전파된다.** `width: 100%` 나 `max-width: 100%` 를 더해도 그대로다. `contain: paint` 가 그 전파를 끊는다 — 스크롤 래퍼 전부에 걸어 두었다.
+
+- 스크롤 래퍼를 새로 만들면 `app/globals.css` 의 그 묶음에 넣는다. `overflow-x: auto` 만 적으면 같은 일이 반복된다.
+- 그 안에 `position: sticky`·`fixed` 를 두면 기준 박스가 래퍼로 바뀐다. 지금은 쓰는 곳이 없다.
+
+**판정 방식도 틀려 있었다.** `document.documentElement.scrollWidth > innerWidth` 는 오탐한다 — 고친 뒤에도 그 값은 688 로 남지만 실제로는 밀리지 않는다. `window.scrollTo(9999, 0)` 후 `scrollX` 가 0 인지를 본다. 밀어 보는 것 말고는 믿을 수 없다.
+
+**데이터가 없으면 드러나지 않는다.** 표가 비면 `min-width` 가 효력을 내지 못해 좁은 화면이 통과한다. 390px 검사는 `ensureSeatFixture` 로 행을 채운 뒤에 한다(함정 41).
+

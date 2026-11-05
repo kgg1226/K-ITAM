@@ -64,7 +64,6 @@ main { padding: 24px 28px; min-width: 0; }
   font-size: 12.5px; color: var(--ink3); margin: 0 0 20px;
 }
 
-.classification__scroll, .attr-def__scroll { overflow-x: auto; }
 .classification__table, .attr-def__table {
   width: 100%; min-width: 680px; border-collapse: collapse; table-layout: fixed;
 }
@@ -158,7 +157,6 @@ main { padding: 24px 28px; min-width: 0; }
 }
 .changes__filter a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 
-.changes__scroll { overflow-x: auto; }
 .changes__table { width: 100%; min-width: 820px; border-collapse: collapse; table-layout: fixed; }
 .changes__table th {
   text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line);
@@ -200,7 +198,6 @@ main { padding: 24px 28px; min-width: 0; }
 .people__head h1, .org__head h1, .role__head h1 { font-size: 22px; font-weight: 650; margin: 0 0 4px; }
 .people__head p, .org__head p, .role__head p { font-size: 12.5px; color: var(--ink3); margin: 0 0 20px; }
 
-.people__scroll, .org__scroll, .role__scroll { overflow-x: auto; }
 .people__table, .org__table, .role__table {
   width: 100%; border-collapse: collapse; table-layout: fixed;
 }
@@ -318,7 +315,6 @@ main { padding: 24px 28px; min-width: 0; }
 }
 .assets__filter .btn { text-decoration: none; display: inline-flex; align-items: center; }
 
-.assets__scroll, .asset-page__scroll, .dash__scroll { overflow-x: auto; }
 .assets__table, .events__table, .dash__table {
   width: 100%; border-collapse: collapse; table-layout: fixed;
 }
@@ -415,7 +411,17 @@ main { padding: 24px 28px; min-width: 0; }
 /* 넓은 표만 가로로 스크롤한다. 페이지 본문은 절대 옆으로 밀리지 않는다. */
 /* 표마다 min-width 를 따로 준다 — 공통으로 묶으면 4열짜리 표까지 896px 바닥을 받아
    좁은 화면에서 가장 중요한 열이 오른쪽 바깥으로 나간다. */
-.table-scroll, .scroll-x { overflow-x: auto; }
+.table-scroll, .scroll-x,
+.classification__scroll, .attr-def__scroll, .changes__scroll,
+.people__scroll, .org__scroll, .role__scroll,
+.assets__scroll, .asset-page__scroll, .dash__scroll {
+  overflow-x: auto;
+  /* `overflow-x: auto` 만으로는 안 가둬진다. `table-layout: fixed` 에 `min-width` 를
+     준 표는 넘치는 폭이 이 컨테이너를 넘어 **문서 가로 스크롤로 전파된다** —
+     390px 에서 계정 관리 화면이 298px 밀렸다(07-pitfalls 42). `contain: paint` 가
+     그 전파를 끊는다. 안에 sticky·fixed 요소를 두면 기준이 이 박스로 바뀌니 주의한다. */
+  contain: paint;
+}
 /* 잘려 있다는 신호가 없으면 오른쪽에 열이 더 있다는 것을 모른다. */
 .table-scroll, .scroll-x { background:
   linear-gradient(to right, var(--bg) 30%, transparent),
