@@ -26,6 +26,8 @@ model Contract {
   fxRate       Decimal?   @map("fx_rate") @db.Decimal(14, 6)
   /// 그 환율을 어디서 얻었는지. 예: koreaexim 2026-11-05
   fxSource     String?    @map("fx_source")
+  /** 고시 환율을 저장할 때 자동으로 가져올지. 끄면 fxRate 를 사람이 적고 재생성이 덮지 않는다. */
+  fxAuto       Boolean    @default(false) @map("fx_auto")
   version   Int           @default(0)
   createdAt DateTime      @default(now()) @map("created_at")
   updatedAt DateTime      @updatedAt @map("updated_at")

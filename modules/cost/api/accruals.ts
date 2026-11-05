@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
-import { zUuid } from '@/core/http/zod'
+import { zUuid, zWon } from '@/core/http/zod'
 import { adjustAccrual, listAccruals } from '../service'
 
 const Period = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
@@ -15,7 +15,7 @@ const Query = z.object({
 // 보정에는 이유를 반드시 받는다. 왜 다른 달과 다른지 알 수 없으면 쓸모가 없다.
 const AdjustInput = z.object({
   id: zUuid,
-  amountKrw: z.string().regex(/^-?\d{1,12}$/, '원화는 정수로 적습니다.'),
+  amountKrw: zWon,
   note: z.string().trim().min(1).max(500),
 })
 

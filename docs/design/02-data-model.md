@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **33개**. Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 33개 안에 포함한다.
+테이블 **35개**. Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 35개 안에 포함한다. 단계 8 까지 다 만들었을 때의 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **이름 충돌 주의.** Better Auth 가 `account` 테이블을 만든다. 소프트웨어 계정 테이블은 `software_account` 로 둔다. 모듈 이름은 `account` 로 쓰되 테이블만 다르게 한다.
 
@@ -277,6 +277,10 @@ id, name, vendor, cycle(ANNUAL/MONTHLY/ONETIME), amount, currency, startDate, en
 
 **외화 계약에는 기준 환율을 함께 적는다.** 월 환산은 원화 칸이므로 환율 없이는 만들 수 없다. 환율 고정 시점은 계약 종류마다 다르고(아래 `payment` 표), 연간 계약은 **갱신일** 기준이다. 계약을 저장할 때 `fx_rate` 에서 그 날짜의 환율을 찾아 자동으로 채우고, 사람이 고칠 수 있다. 원화 계약이면 비워 둔다(1 로 계산한다).
 
+`fxAuto` 가 그 선택을 담는다. 켜면 저장할 때 고시를 가져오고 끄면 사람이 적은 값을 쓴다. **환율과 통화는 짝이다** — 원화면 환율이 비어 있어야 하고 외화면 채워져 있어야 한다. CHECK `contract_fx_pairs_currency` 가 양쪽을 막는다. 한쪽만 보던 CHECK 로는 통화만 외화로 바꿔 환율 없이 저장되는 길이 열려 있었고, 그 계약의 월 환산은 외화 숫자를 그대로 원화로 적었다. 원화 계약에 자동 적용을 켜 두는 것도 뜻이 없으므로 `contract_krw_no_fx_auto` 로 막는다 — 그래서 `fx_auto` 의 DB 기본값은 `false` 이고, 켜는 쪽을 service 가 정한다.
+
+자동 적용은 **7일 안의 고시만** 쓴다. 공시는 영업일에만 나오므로 직전 영업일 행을 쓰는 것은 정상이지만, 상한이 없으면 수집이 멈췄을 때 1년 전 환율로 조용히 환산한다.
+
 **보관은 해지와 다르다.** `archivedAt` 은 목록에서 치우기만 하고 **비용 숫자를 건드리지 않는다** — 치웠다고 나간 돈이 없어지지 않는다. 비용에서 빠뜨리려면 해지일을 적는다. 누가 왜 치웠는지는 `change_log` 에 남으므로 이유 칸을 두지 않는다.
 
 계약을 **지울 수 있는 것은 결제가 하나도 없을 때뿐이다.** 결제가 한 건이라도 있으면 DB 가 막는다(`payment.contractId` 가 Restrict). 결제가 없을 때의 월 환산은 전부 결제가 안 붙은 행이므로 계약과 함께 지워도 잃을 숫자가 없다.
@@ -293,7 +297,7 @@ id, contractId, paidAt, amountForeign, currency, **fxRate**, **fxSource**, amoun
 
 `amountKrw` 는 `Decimal(14,0)` 이다 — 원에 소수점이 없다. 2자리를 두면 `83,333.33` 같은 값이 저장되어 월 환산 12행 합계가 계약 금액과 어긋난다.
 
-**환불은 음수 결제 행으로 남긴다.** 회계 전표와 줄이 1:1 로 맞는다. 그래서 금액에 음수 CHECK 를 걸지 않는다. 외화를 적었으면 통화와 환율도 적어야 한다(CHECK) — 환율 API 를 붙이지 않는 대신 사람이 적기로 했으므로, 비면 근거를 소명할 길이 없다.
+**환불은 음수 결제 행으로 남긴다.** 회계 전표와 줄이 1:1 로 맞는다. 그래서 금액에 음수 CHECK 를 걸지 않는다. 외화를 적었으면 통화와 환율도 적어야 한다(CHECK) — 비면 그 금액이 어떻게 나왔는지 소명할 길이 없다.
 
 `(id, contractId)` 에 유니크를 둔다. 월 환산이 **같은 계약의** 결제만 가리키도록 복합 외래키를 받쳐 주기 위한 것이다. 그 외래키는 Restrict 이므로 **월 환산이 물고 있는 결제는 지워지지 않는다** — "이 행은 남긴다" 는 표시가 조용히 풀리지 않는다.
 
@@ -327,6 +331,8 @@ id, date, currency, rate, source, collectedAt
 
 id, contractId, paymentId?, period(YYYY-MM), amountKrw, note?
 
+dto 에는 `offRule` 을 하나 더 얹어 보낸다 — 이 행의 금액이 규칙이 만든 값이 아닌 이유다(`NONE` / `AFTER_TERMINATION` / `OUTSIDE_PERIOD`). 저장하지 않고 계약의 기간·해지일과 비교해 계산한다.
+
 원화 금액은 `amount × fxRate`(원화 계약이면 `amount`)를 계약 기간의 달 수로 나눈다. **나누어떨어지지 않는 나머지는 마지막 달에 몰아준다** — 그래야 12행 합계가 계약 금액과 정확히 맞는다. 원에 소수점이 없으므로 달마다 1원씩 어긋나게 둘 수 없다.
 
 | 주기 | 달마다 넣는 값 |
@@ -337,7 +343,9 @@ id, contractId, paymentId?, period(YYYY-MM), amountKrw, note?
 
 일회성 계약을 그 달에 몰지 않는 이유는 월평균이 그 달만 튀어 예산을 읽을 수 없게 되기 때문이다. 대신 **"매달 나가는 돈" 과 섞이지 않게 화면에서 구분한다.**
 
-**계약을 저장할 때 계약 기간 전체를 한 번에 만든다.** 스케줄 작업으로 매월 한 행씩 쌓지 않는다 — 스케줄이 멈추면 별표가 비고, 무엇보다 **내년 예산이 보이지 않는다.** 계약을 고쳐 저장하면 그 계약의 기간 행을 다시 만든다(이미 `payment` 가 붙은 행은 남긴다). 할인·중도 해지 같은 월별 보정은 행을 직접 고치고 `note` 에 이유를 적는다.
+**계약을 저장할 때 계약 기간 전체를 한 번에 만든다.** 스케줄 작업으로 매월 한 행씩 쌓지 않는다 — 스케줄이 멈추면 별표가 비고, 무엇보다 **내년 예산이 보이지 않는다.** 계약을 고쳐 저장하면 그 계약의 기간 행을 다시 만든다. 다만 **금액·기간·주기·환율이 바뀐 때만** 돈다 — 늘 돌면 손으로 보정한 달이 이름만 고쳐도 규칙값으로 돌아간다. 할인·중도 정산 같은 월별 보정은 행을 직접 고치고 `note` 에 이유를 적는다.
+
+다시 만들 때 이미 `payment` 가 붙은 행은 남기고, **그 금액을 총액에서 뺀 잔액을 나머지 달에 쪼갠다.** 빼지 않으면 그만큼 합계가 계약 금액을 넘는다 — 396만원 계약의 1월에 33만원이 붙은 채 120만원으로 고치면 합계가 143만원이 됐다. 기간이 바뀌어 새 기간 밖으로 나간 행은 금액을 그대로 두고 `note` 에 "계약 기간 밖" 을 적는다. 나간 돈을 장부에서 지우지 않는다(03-flows 12).
 
 연 396만원을 3월에 결제하면 `payment` 는 3월에 396만, `cost_accrual` 은 매월 33만이다. 합계는 같지만 달별 값이 다르다. 화면에서 "월 비용"이라고만 적지 않는다.
 
@@ -422,13 +430,13 @@ id, period, kind(current/change/disposed), generatedAt, s3Key
 |---|---|---|
 | 1 골격 | asset, asset_event, person, org, login_log, permission_change, ip_allowlist, ip_setting, attachment, notification_log, person_disposal, app_setting (12) | 12 |
 | 2 첫 모듈 | classification, attr_def (2) | 14 |
-| 3 자산 기본 | job_role (1) | 15 |
-| 4 소프트웨어·비용 | software, license_plan, software_account, shared_account_access, contract, contract_target, payment, cost_accrual (8) | 23 |
-| 5 지원 종료 | os_eol, hw_support (2) | 25 |
-| 6 접근 통제 | block, device_cookie (2) | 27 |
-| 7 운영 기능 | audit_round, audit_item, import_batch, import_conflict (4) | 31 |
-| 8 증적 | export_snapshot (1) | 32 |
+| 3 자산 기본 | job_role, change_log (2) | 16 |
+| 4 소프트웨어·비용 | software, license_plan, software_account, shared_account_access, contract, contract_target, payment, cost_accrual, fx_rate (9) | 25 |
+| 5 지원 종료 | os_eol, hw_support (2) | 27 |
+| 6 접근 통제 | block, device_cookie (2) | 29 |
+| 7 운영 기능 | audit_round, audit_item, import_batch, import_conflict (4) | 33 |
+| 8 증적 | export_snapshot (1) | 34 |
 
-Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다.
+Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 35개는 이 표의 누적 34개에 `user` 를 더한 것이다.
 
 단계 1 에 `ip_allowlist` 와 `ip_setting` 이 들어가는 이유는 `proxy.ts` 가 그것을 읽기 때문이다. 화면은 단계 6 에서 만든다.

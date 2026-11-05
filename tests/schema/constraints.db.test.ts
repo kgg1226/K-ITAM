@@ -117,6 +117,35 @@ describe('계약', () => {
     await blocked(`update contract set currency = 'KRWW' where id = '${CON}'`, 'contract_currency_iso')
   })
 
+  it('외화인데 환율을 비우면 막는다', async () => {
+    // 이 길로 들어온 계약은 월 환산이 외화 숫자를 그대로 원화로 적었다 (4-C 리뷰 치명 1)
+    await blocked(
+      `update contract set currency = 'USD' where id = '${CON}'`,
+      'contract_fx_pairs_currency',
+    )
+  })
+
+  it('원화인데 환율을 적으면 막는다', async () => {
+    await blocked(
+      `update contract set fx_rate = 1400 where id = '${CON}'`,
+      'contract_fx_pairs_currency',
+    )
+  })
+
+  it('외화에 환율을 함께 적으면 받는다', async () => {
+    await allowed(
+      `update contract set currency = 'USD', fx_rate = 1400 where id = '${CON}'`,
+    )
+    await allowed(`update contract set currency = 'KRW', fx_rate = null where id = '${CON}'`)
+  })
+
+  it('원화에 환율 자동 적용을 켜면 막는다', async () => {
+    await blocked(
+      `update contract set fx_auto = true where id = '${CON}'`,
+      'contract_krw_no_fx_auto',
+    )
+  })
+
   it('금액이 음수면 막는다', async () => {
     await blocked(`update contract set amount = -1 where id = '${CON}'`, 'contract_amount_nonneg')
   })

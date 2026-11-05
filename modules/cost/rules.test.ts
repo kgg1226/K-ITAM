@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { applyTermination, monthsBetween, monthOf, splitByMonth, toKrw } from './rules'
+import {
+  applyTermination, monthOf, monthsBetween, splitByMonth, splitRemaining, toKrw,
+} from './rules'
 
 describe('기간의 달 목록', () => {
   it('시작·종료 달을 모두 넣는다', () => {
@@ -103,5 +105,58 @@ describe('원화 환산', () => {
 
   it('소수점 금액도 센다', () => {
     expect(toKrw('100.50', '1400')).toBe('140700')
+  })
+})
+
+describe('splitRemaining', () => {
+  const months12 = Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}`)
+
+  it('남긴 달의 금액을 총액에서 빼고 나머지에 쪼갠다', () => {
+    // 396만원 계약의 1월에 33만원이 붙은 채 120만원으로 고친 경우.
+    // 빼지 않으면 합계가 143만원이 됐다 (4-C 리뷰 치명 1).
+    const out = splitRemaining('ANNUAL', '1200000', months12, new Set(['2026-01']), 330000n)
+    expect(out[0]).toBeNull()
+    const sum = out.reduce<bigint>((a, v) => a + (v ?? 0n), 0n)
+    expect(sum).toBe(870000n)
+    expect(sum + 330000n).toBe(1200000n)
+  })
+
+  it('나머지는 남은 달 중 마지막에 몰린다', () => {
+    const out = splitRemaining('ANNUAL', '1200000', months12, new Set(['2026-01']), 330000n)
+    expect(out[1]).toBe(79090n)
+    expect(out[11]).toBe(79100n)
+  })
+
+  it('남긴 몫이 총액을 넘으면 남은 달은 0 이다', () => {
+    const out = splitRemaining('ANNUAL', '300000', months12, new Set(['2026-01']), 500000n)
+    expect(out.filter((v) => v !== null).every((v) => v === 0n)).toBe(true)
+  })
+
+  it('월납은 남긴 달이 있어도 나머지 달 금액이 그대로다', () => {
+    const out = splitRemaining('MONTHLY', '100000', months12, new Set(['2026-03']), 100000n)
+    expect(out[2]).toBeNull()
+    expect(out[0]).toBe(100000n)
+    expect(out[11]).toBe(100000n)
+  })
+
+  it('남긴 달이 없으면 splitByMonth 와 같다', () => {
+    const a = splitRemaining('ANNUAL', '3960000', months12, new Set(), 0n)
+    const b = splitByMonth('ANNUAL', '3960000', months12)
+    expect(a).toEqual(b)
+  })
+
+  it('모든 달이 남으면 새로 만들 행이 없다', () => {
+    const out = splitRemaining('ANNUAL', '1200000', months12, new Set(months12), 1200000n)
+    expect(out.every((v) => v === null)).toBe(true)
+  })
+})
+
+describe('roundToWon 부호', () => {
+  it('-0.5 를 -1 로 내린다', () => {
+    // BigInt('-0') 이 0n 이라 1 로 뒤집히던 자리 (4-C 리뷰 낮음 24)
+    expect(toKrw('-0.5', null)).toBe('-1')
+  })
+  it('-100.5 는 -101', () => {
+    expect(toKrw('-100.5', null)).toBe('-101')
   })
 })

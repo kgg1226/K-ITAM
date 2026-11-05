@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
-import { zCurrency, zDay, zMoney, zUuid } from '@/core/http/zod'
+import { zCurrency, zDay, zFxRate, zMoney, zUuid } from '@/core/http/zod'
 import { deleteContract, getContract, updateContract } from '../service'
 import { Cycle } from './contracts'
 
@@ -17,7 +17,8 @@ const UpdateInput = z
     endDate: zDay.optional(),
     renewDate: zDay.nullable().optional(),
     autoRenew: z.boolean().optional(),
-    fxRate: zMoney.nullable().optional(),
+    fxAuto: z.boolean().optional(),
+    fxRate: zFxRate.nullable().optional(),
     fxSource: z.string().trim().max(120).nullable().optional(),
     assetIds: z.array(zUuid).max(500).optional(),
     softwareIds: z.array(zUuid).max(500).optional(),

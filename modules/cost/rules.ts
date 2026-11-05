@@ -97,5 +97,45 @@ function roundToWon(v: string): string {
   const up = Number(f[0]) >= 5
   const base = BigInt(i)
   if (!up) return base.toString()
-  return (base >= 0n ? base + 1n : base - 1n).toString()
+  // '-0.5' 의 정수부는 '-0' 이고 BigInt('-0') 은 0n 이라 부호가 사라진다.
+  // 문자열의 - 를 보고 방향을 정한다.
+  const negative = i.startsWith('-')
+  return (negative ? base - 1n : base + 1n).toString()
+}
+
+/**
+ * 이미 결제가 붙어 **남기기로 한 달**을 빼고 나머지 달에 쪼갠다.
+ *
+ * 남긴 금액을 총액에서 빼지 않으면 그만큼 합계가 늘어난다 — 4-C 리뷰 치명 1.
+ * 396만원 계약의 1월에 33만원이 붙은 채 금액을 120만원으로 고치면,
+ * 12달로 나눈 10만원이 11달에 들어가 합계가 143만원이 됐다.
+ *
+ * `MONTHLY` 는 총액을 나누는 구조가 아니라 **한 달 금액이 곧 그 달 금액**이므로
+ * 남긴 달이 있어도 나머지 달은 그대로다.
+ *
+ * @param keptSum 남기는 달들의 금액 합계. 기간 밖 행은 넣지 않는다 — 뺄 달이 없다.
+ * @returns months 와 같은 길이. 남기는 달 자리는 `null`
+ */
+export function splitRemaining(
+  cycle: ContractCycle,
+  amountKrw: string,
+  months: string[],
+  keptPeriods: Set<string>,
+  keptSum: bigint,
+): (bigint | null)[] {
+  if (cycle === 'MONTHLY') {
+    const per = BigInt(amountKrw)
+    return months.map((m) => (keptPeriods.has(m) ? null : per))
+  }
+
+  const open = months.filter((m) => !keptPeriods.has(m))
+  if (open.length === 0) return months.map(() => null)
+
+  // 남긴 몫이 총액을 넘으면 남은 달은 0 이다. 음수를 쪼개지 않는다.
+  const rest = BigInt(amountKrw) - keptSum
+  const budget = rest > 0n ? rest : 0n
+  const shares = splitByMonth('ANNUAL', budget.toString(), open)
+
+  const byPeriod = new Map(open.map((m, i) => [m, shares[i]!]))
+  return months.map((m) => (keptPeriods.has(m) ? null : byPeriod.get(m)!))
 }

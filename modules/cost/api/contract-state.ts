@@ -6,7 +6,8 @@ import { archiveContract, terminateContract } from '../service'
 
 // 해지와 보관은 다른 일을 한다 — 03-flows 12.
 // 해지는 비용을 0 으로 만들고, 보관은 목록에서 치우기만 한다.
-const Input = z.union([
+// discriminatedUnion 이라야 오류에 어느 칸이 틀렸는지 경로가 남는다 — 06-glossary 오류 문구.
+const Input = z.discriminatedUnion('action', [
   z.object({
     version: z.number().int().min(0),
     action: z.literal('TERMINATE'),

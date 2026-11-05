@@ -20,6 +20,8 @@ export type ContractRowDto = {
   cycle: ContractCycle
   amount: string
   currency: string
+  /** 고시 환율을 자동으로 가져오는지. 끄면 사람이 적은 환율을 쓴다. */
+  fxAuto: boolean
   /** 외화 계약의 기준 환율. 원화 계약은 null. */
   fxRate: string | null
   fxSource: string | null
@@ -59,6 +61,12 @@ export type AccrualDto = {
   amountKrw: string
   paymentId: string | null
   note: string | null
+  /**
+   * 규칙이 만든 금액이 아닌 이유. 화면이 색과 라벨로 가른다.
+   * `AFTER_TERMINATION` 해지 뒤인데 결제가 붙어 0 으로 만들지 않은 달,
+   * `OUTSIDE_PERIOD` 기간이 바뀌어 계약 기간 밖에 남은 달.
+   */
+  offRule: 'NONE' | 'AFTER_TERMINATION' | 'OUTSIDE_PERIOD'
 }
 
 /** 한 달의 두 숫자. 이름을 붙여 보내 "월 비용" 이라는 모호한 말을 쓰지 않게 한다. */
@@ -82,6 +90,13 @@ export type CostSummaryDto = {
   totalOnetimeKrw: string
 }
 
+/** 해지 결과. 몇 달이 0 이 됐고 몇 달이 결제 때문에 남았는지. */
+export type TerminateResultDto = {
+  zeroed: number
+  /** 해지일 다음 달인데 결제가 붙어 0 으로 만들지 않은 달 수. */
+  keptPaid: number
+}
+
 /** 갱신이 다가온 계약. 만료 알림과 현황 화면이 쓴다. */
 export type RenewalDto = {
   contractId: string
@@ -90,6 +105,8 @@ export type RenewalDto = {
   /** 갱신 기준일. 없으면 종료일을 쓴다. */
   on: string
   days: number
+  /** 갱신일이 이미 지났다. 놓친 계약을 목록 맨 위에 드러낸다. */
+  overdue: boolean
   autoRenew: boolean
   targets: TargetDto[]
 }

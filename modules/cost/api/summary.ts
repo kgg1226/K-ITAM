@@ -1,7 +1,10 @@
+import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
 import { getCostSummary, listRenewals } from '../service'
 import { Period } from './accruals'
+
+const Within = z.coerce.number().int().min(1).max(365)
 
 /**
  * 실제 지출과 월 환산을 나란히. 어느 쪽인지 이름을 붙여 보낸다 — 03-flows 13.
@@ -13,8 +16,9 @@ export const GET = handler(async (req: Request) => {
 
   const within = p.get('renewals')
   if (within !== null) {
-    const days = Number(within) || 60
-    return Response.json(await listRenewals(ctx, Math.min(Math.max(days, 1), 365)))
+    // 빈 값은 기본 60일, 숫자가 아니면 400 이다. 조용히 60일로 바꾸지 않는다.
+    const days = within === '' ? 60 : Within.parse(within)
+    return Response.json(await listRenewals(ctx, days))
   }
 
   const from = Period.parse(p.get('from'))
