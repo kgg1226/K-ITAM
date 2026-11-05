@@ -1,0 +1,739 @@
+import { Prisma } from '@prisma/client'
+import { prisma } from '@/core/infra/db'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { canManageAccount, canReadSoftware, canSeeCost } from '@/core/domain/auth/policy'
+import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
+import { writeChangeLog } from '@/core/app/record/change-log'
+import type {
+  AccessRecordDto, AccountDto, AccountStatus, AssignResultDto,
+  PlanDto, ReclaimRowDto, SoftwareDto, SoftwareType,
+} from './dto'
+
+function requireRead(ctx: Ctx) {
+  // 없는 것과 권한 없는 것을 구분해 응답하지 않는다 — 04-architecture.
+  if (!canReadSoftware(ctx)) throw new NotFound()
+}
+
+function requireManage(ctx: Ctx) {
+  if (!canManageAccount(ctx)) throw new Forbidden()
+}
+
+const CURRENCY = /^[A-Z]{3}$/
+
+/** Decimal 은 그대로 보내면 직렬화가 흔들린다. 문자열로 담는다. */
+function money(v: Prisma.Decimal | null): string | null {
+  return v === null ? null : v.toString()
+}
+
+// ── 좌석 집계 ─────────────────────────────────────────
+// 세는 기준은 하나다 — consumesSeat 가 켜진 ACTIVE 계정. 관리자 여부는 보지 않는다.
+// docs/design/03-flows.md 10.
+
+async function seatUse(softwareIds: string[]): Promise<Map<string, number>> {
+  if (softwareIds.length === 0) return new Map()
+  const rows = await prisma.softwareAccount.groupBy({
+    by: ['planId'],
+    where: { softwareId: { in: softwareIds }, consumesSeat: true, status: 'ACTIVE' },
+    _count: { _all: true },
+  })
+  const out = new Map<string, number>()
+  for (const r of rows) if (r.planId) out.set(r.planId, r._count._all)
+  return out
+}
+
+/** 상한이 없는 플랜은 넘길 수가 없다. 0 을 돌려준다. */
+function overOf(seatTotal: number | null, used: number): number {
+  return seatTotal === null ? 0 : Math.max(0, used - seatTotal)
+}
+
+type PlanRow = Prisma.LicensePlanGetPayload<Record<string, never>>
+
+function toPlanDto(ctx: Ctx, p: PlanRow, used: number): PlanDto {
+  return {
+    id: p.id, version: p.version, softwareId: p.softwareId, name: p.name,
+    seatTotal: p.seatTotal,
+    // 금액은 비용 권한이 없으면 아예 보내지 않는다 — 07-permissions 의 dto 표.
+    ...(canSeeCost(ctx) ? { unitPrice: money(p.unitPrice) } : {}),
+    currency: p.currency,
+    order: p.order,
+    used,
+    over: overOf(p.seatTotal, used),
+  }
+}
+
+// ── 소프트웨어 조회 ───────────────────────────────────
+
+export type SoftwareFilter = { type?: SoftwareType; q?: string }
+
+export async function listSoftware(ctx: Ctx, f: SoftwareFilter = {}): Promise<SoftwareDto[]> {
+  requireRead(ctx)
+  const rows = await prisma.software.findMany({
+    where: {
+      ...(f.type ? { type: f.type } : {}),
+      ...(f.q
+        ? {
+            OR: [
+              { name: { contains: f.q, mode: 'insensitive' } },
+              { vendor: { contains: f.q, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    },
+    include: {
+      plans: { orderBy: [{ order: 'asc' }, { name: 'asc' }] },
+      _count: { select: { accounts: true } },
+    },
+    orderBy: { name: 'asc' },
+    take: 500,
+  })
+
+  const used = await seatUse(rows.map((r) => r.id))
+  return rows.map((r) => ({
+    id: r.id, version: r.version, name: r.name, vendor: r.vendor,
+    type: r.type as SoftwareType, note: r.note,
+    plans: r.plans.map((p) => toPlanDto(ctx, p, used.get(p.id) ?? 0)),
+    accountCount: r._count.accounts,
+  }))
+}
+
+export async function getSoftware(ctx: Ctx, id: string): Promise<SoftwareDto> {
+  requireRead(ctx)
+  const r = await prisma.software.findUnique({
+    where: { id },
+    include: {
+      plans: { orderBy: [{ order: 'asc' }, { name: 'asc' }] },
+      _count: { select: { accounts: true } },
+    },
+  })
+  if (!r) throw new NotFound(id)
+  const used = await seatUse([r.id])
+  return {
+    id: r.id, version: r.version, name: r.name, vendor: r.vendor,
+    type: r.type as SoftwareType, note: r.note,
+    plans: r.plans.map((p) => toPlanDto(ctx, p, used.get(p.id) ?? 0)),
+    accountCount: r._count.accounts,
+  }
+}
+
+// ── 소프트웨어 쓰기 ───────────────────────────────────
+
+export type SoftwareInput = {
+  name: string
+  vendor: string | null
+  type: SoftwareType
+  note: string | null
+}
+
+function isUnique(e: unknown): boolean {
+  return e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002'
+}
+
+export async function createSoftware(ctx: Ctx, input: SoftwareInput): Promise<{ id: string }> {
+  requireManage(ctx)
+  const name = input.name.trim()
+  if (!name) throw new Invalid('이름을 입력해야 합니다.')
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const row = await tx.software.create({
+        data: { name, vendor: input.vendor, type: input.type, note: input.note },
+      })
+      await writeChangeLog(tx, ctx, {
+        entity: 'software', entityId: row.id, type: 'SW_CREATE',
+        label: row.name, action: 'CREATE', after: row,
+      })
+      return { id: row.id }
+    })
+  } catch (e) {
+    if (isUnique(e)) throw new Conflict(`${name} 은 이미 등록된 소프트웨어입니다.`)
+    throw e
+  }
+}
+
+export async function updateSoftware(
+  ctx: Ctx,
+  input: Partial<SoftwareInput> & { id: string; version: number },
+): Promise<void> {
+  requireManage(ctx)
+  const name = input.name?.trim()
+  if (input.name !== undefined && !name) throw new Invalid('이름을 입력해야 합니다.')
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const before = await tx.software.findUnique({ where: { id: input.id } })
+      if (!before) throw new NotFound(input.id)
+
+      const { count } = await tx.software.updateMany({
+        where: { id: input.id, version: input.version },
+        data: {
+          ...(name !== undefined ? { name } : {}),
+          ...(input.vendor !== undefined ? { vendor: input.vendor } : {}),
+          ...(input.type !== undefined ? { type: input.type } : {}),
+          ...(input.note !== undefined ? { note: input.note } : {}),
+          version: { increment: 1 },
+        },
+      })
+      if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+
+      const after = await tx.software.findUnique({ where: { id: input.id } })
+      await writeChangeLog(tx, ctx, {
+        entity: 'software', entityId: input.id, type: 'SW_UPDATE',
+        label: after!.name, action: 'UPDATE', before, after,
+      })
+    })
+  } catch (e) {
+    if (isUnique(e)) throw new Conflict(`${name} 은 이미 등록된 소프트웨어입니다.`)
+    throw e
+  }
+}
+
+export async function deleteSoftware(ctx: Ctx, id: string): Promise<void> {
+  requireManage(ctx)
+  await prisma.$transaction(async (tx) => {
+    const before = await tx.software.findUnique({ where: { id } })
+    if (!before) throw new NotFound(id)
+
+    // 딸린 것이 있으면 막는다. DB 도 막지만 메시지가 없다.
+    const plans = await tx.licensePlan.count({ where: { softwareId: id } })
+    if (plans > 0) throw new Conflict(`플랜이 ${plans}개 있어 지울 수 없습니다.`)
+    const accounts = await tx.softwareAccount.count({ where: { softwareId: id } })
+    if (accounts > 0) throw new Conflict(`계정이 ${accounts}개 있어 지울 수 없습니다.`)
+    const targets = await tx.contractTarget.count({ where: { softwareId: id } })
+    if (targets > 0) throw new Conflict(`계약 대상으로 걸려 있어 지울 수 없습니다.`)
+
+    await tx.software.delete({ where: { id } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'software', entityId: id, type: 'SW_DELETE',
+      label: before.name, action: 'DELETE', before,
+    })
+  })
+}
+
+// ── 플랜 ──────────────────────────────────────────────
+
+export type PlanInput = {
+  softwareId: string
+  name: string
+  /** null 이면 좌석 상한이 없다. 0 과 뜻이 다르다. */
+  seatTotal: number | null
+  unitPrice: string | null
+  currency: string | null
+  order?: number
+}
+
+function assertPlan(input: Pick<PlanInput, 'seatTotal' | 'unitPrice' | 'currency'>) {
+  if (input.seatTotal !== null && (!Number.isInteger(input.seatTotal) || input.seatTotal < 0)) {
+    throw new Invalid('좌석 수는 0 이상의 정수이거나 비어 있어야 합니다.')
+  }
+  if (input.currency !== null && !CURRENCY.test(input.currency)) {
+    throw new Invalid('통화는 USD 처럼 세 자리 대문자로 적습니다.')
+  }
+  if (input.unitPrice !== null) {
+    const n = Number(input.unitPrice)
+    if (!Number.isFinite(n) || n < 0) throw new Invalid('단가는 0 이상의 숫자여야 합니다.')
+  }
+}
+
+export async function createPlan(ctx: Ctx, input: PlanInput): Promise<{ id: string }> {
+  requireManage(ctx)
+  const name = input.name.trim()
+  if (!name) throw new Invalid('플랜 이름을 입력해야 합니다.')
+  assertPlan(input)
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const sw = await tx.software.findUnique({ where: { id: input.softwareId } })
+      if (!sw) throw new NotFound(input.softwareId)
+
+      const row = await tx.licensePlan.create({
+        data: {
+          softwareId: input.softwareId, name,
+          seatTotal: input.seatTotal,
+          unitPrice: input.unitPrice,
+          currency: input.currency,
+          order: input.order ?? 0,
+        },
+      })
+      await writeChangeLog(tx, ctx, {
+        entity: 'license_plan', entityId: row.id, type: 'PLAN_CREATE',
+        label: `${sw.name} · ${row.name}`, action: 'CREATE', after: row,
+      })
+      return { id: row.id }
+    })
+  } catch (e) {
+    if (isUnique(e)) throw new Conflict(`${name} 은 이미 있는 플랜입니다.`)
+    throw e
+  }
+}
+
+export async function updatePlan(
+  ctx: Ctx,
+  input: Omit<Partial<PlanInput>, 'softwareId'> & { id: string; version: number },
+): Promise<void> {
+  requireManage(ctx)
+  const name = input.name?.trim()
+  if (input.name !== undefined && !name) throw new Invalid('플랜 이름을 입력해야 합니다.')
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const before = await tx.licensePlan.findUnique({
+        where: { id: input.id },
+        include: { software: { select: { name: true } } },
+      })
+      if (!before) throw new NotFound(input.id)
+
+      assertPlan({
+        seatTotal: input.seatTotal !== undefined ? input.seatTotal : before.seatTotal,
+        unitPrice: input.unitPrice !== undefined ? input.unitPrice : money(before.unitPrice),
+        currency: input.currency !== undefined ? input.currency : before.currency,
+      })
+
+      const { count } = await tx.licensePlan.updateMany({
+        where: { id: input.id, version: input.version },
+        data: {
+          ...(name !== undefined ? { name } : {}),
+          ...(input.seatTotal !== undefined ? { seatTotal: input.seatTotal } : {}),
+          ...(input.unitPrice !== undefined ? { unitPrice: input.unitPrice } : {}),
+          ...(input.currency !== undefined ? { currency: input.currency } : {}),
+          ...(input.order !== undefined ? { order: input.order } : {}),
+          version: { increment: 1 },
+        },
+      })
+      if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+
+      const after = await tx.licensePlan.findUnique({ where: { id: input.id } })
+      await writeChangeLog(tx, ctx, {
+        entity: 'license_plan', entityId: input.id, type: 'PLAN_UPDATE',
+        label: `${before.software.name} · ${after!.name}`, action: 'UPDATE', before, after,
+      })
+    })
+  } catch (e) {
+    if (isUnique(e)) throw new Conflict(`${name} 은 이미 있는 플랜입니다.`)
+    throw e
+  }
+}
+
+export async function deletePlan(ctx: Ctx, id: string): Promise<void> {
+  requireManage(ctx)
+  await prisma.$transaction(async (tx) => {
+    const before = await tx.licensePlan.findUnique({
+      where: { id },
+      include: { software: { select: { name: true } } },
+    })
+    if (!before) throw new NotFound(id)
+
+    const accounts = await tx.softwareAccount.count({ where: { planId: id } })
+    if (accounts > 0) throw new Conflict(`이 플랜을 쓰는 계정이 ${accounts}개 있어 지울 수 없습니다.`)
+
+    await tx.licensePlan.delete({ where: { id } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'license_plan', entityId: id, type: 'PLAN_DELETE',
+      label: `${before.software.name} · ${before.name}`, action: 'DELETE', before,
+    })
+  })
+}
+
+// ── 계정 ──────────────────────────────────────────────
+// isAdmin 과 consumesSeat 는 별개 축이다. 좌석 집계는 consumesSeat 만 센다 — 03-flows 10.
+
+type AccountRow = Prisma.SoftwareAccountGetPayload<{
+  include: {
+    software: { select: { name: true } }
+    plan: { select: { name: true } }
+    person: { select: { name: true } }
+    owner: { select: { name: true } }
+  }
+}>
+
+const ACCOUNT_INCLUDE = {
+  software: { select: { name: true } },
+  plan: { select: { name: true } },
+  person: { select: { name: true } },
+  owner: { select: { name: true } },
+} as const
+
+function toAccountDto(r: AccountRow): AccountDto {
+  return {
+    id: r.id, version: r.version,
+    softwareId: r.softwareId, softwareName: r.software.name,
+    planId: r.planId, planName: r.plan?.name ?? null,
+    personId: r.personId, personName: r.person?.name ?? null,
+    isAdmin: r.isAdmin, consumesSeat: r.consumesSeat, isShared: r.isShared,
+    ownerId: r.ownerId, ownerName: r.owner?.name ?? null,
+    loginId: r.loginId, status: r.status as AccountStatus,
+  }
+}
+
+export type AccountFilter = {
+  softwareId?: string
+  personId?: string
+  planId?: string
+  /** 기본은 해제된 계정을 숨긴다. 해제 이력을 볼 때만 켠다. */
+  includeClosed?: boolean
+}
+
+export async function listAccounts(ctx: Ctx, f: AccountFilter = {}): Promise<AccountDto[]> {
+  requireRead(ctx)
+  const rows = await prisma.softwareAccount.findMany({
+    where: {
+      ...(f.softwareId ? { softwareId: f.softwareId } : {}),
+      ...(f.personId ? { personId: f.personId } : {}),
+      ...(f.planId ? { planId: f.planId } : {}),
+      ...(f.includeClosed ? {} : { status: { not: 'CLOSED' } }),
+    },
+    include: ACCOUNT_INCLUDE,
+    orderBy: [{ software: { name: 'asc' } }, { person: { name: 'asc' } }],
+    take: 1000,
+  })
+  return rows.map(toAccountDto)
+}
+
+export type AssignInput = {
+  softwareId: string
+  planId: string | null
+  /** 공용계정이면 비운다. */
+  personId: string | null
+  isAdmin: boolean
+  consumesSeat: boolean
+  isShared: boolean
+  /** 공용계정이면 반드시 있어야 한다. */
+  ownerId: string | null
+  loginId: string | null
+  /** 공용계정이면 접근 가능자 명단을 함께 적는다 — 03-flows 11. */
+  access?: string[]
+}
+
+/** 사람이 자리에 있는지. 퇴사자에게 계정을 새로 주지 않는다. */
+async function assertActivePerson(
+  tx: Prisma.TransactionClient,
+  personId: string,
+  role: '보유자' | '책임자',
+) {
+  const p = await tx.person.findUnique({ where: { id: personId } })
+  if (!p) throw new NotFound(personId)
+  if (p.status === 'LEFT') throw new Conflict(`퇴사한 임직원을 ${role}로 지정할 수 없습니다.`)
+}
+
+/** 공용계정과 개인 계정의 칸을 가린다. DB CHECK 도 막지만 메시지를 준다. */
+function assertShape(input: {
+  isShared: boolean; personId: string | null; ownerId: string | null
+  consumesSeat: boolean; planId: string | null
+}) {
+  if (input.isShared) {
+    if (input.personId) throw new Invalid('공용계정에는 보유자를 지정하지 않습니다.')
+    if (!input.ownerId) throw new Invalid('공용계정에는 책임자가 있어야 합니다.')
+  } else {
+    if (!input.personId) throw new Invalid('보유자를 골라야 합니다.')
+    if (input.ownerId) throw new Invalid('개인 계정에는 책임자를 지정하지 않습니다.')
+  }
+  // 플랜 없이 좌석을 쓴다고 적으면 어느 좌석 바에도 나타나지 않는 계정이 된다.
+  if (input.consumesSeat && !input.planId) {
+    throw new Invalid('좌석을 소비하는 계정은 플랜을 골라야 합니다.')
+  }
+}
+
+/** 그 플랜이 이 소프트웨어의 것인지. DB 복합 외래키도 막지만 메시지를 준다. */
+async function assertPlanOf(
+  tx: Prisma.TransactionClient,
+  softwareId: string,
+  planId: string | null,
+) {
+  if (!planId) return
+  const plan = await tx.licensePlan.findUnique({ where: { id: planId } })
+  if (!plan) throw new NotFound(planId)
+  if (plan.softwareId !== softwareId) {
+    throw new Invalid('다른 소프트웨어의 플랜을 고를 수 없습니다.')
+  }
+}
+
+/** 저장 뒤 그 플랜의 좌석이 상한을 넘겼는지. 막지 않고 알려준다 — 03-flows 10. */
+async function overAfter(
+  tx: Prisma.TransactionClient,
+  planId: string | null,
+): Promise<number> {
+  if (!planId) return 0
+  const plan = await tx.licensePlan.findUnique({ where: { id: planId } })
+  if (!plan || plan.seatTotal === null) return 0
+  const used = await tx.softwareAccount.count({
+    where: { planId, consumesSeat: true, status: 'ACTIVE' },
+  })
+  return overOf(plan.seatTotal, used)
+}
+
+export async function assignAccount(ctx: Ctx, input: AssignInput): Promise<AssignResultDto> {
+  requireManage(ctx)
+  assertShape(input)
+  if (input.isShared && (input.access ?? []).length === 0) {
+    throw new Invalid('공용계정은 접근 가능자 명단을 함께 적어야 합니다.')
+  }
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const sw = await tx.software.findUnique({ where: { id: input.softwareId } })
+      if (!sw) throw new NotFound(input.softwareId)
+      await assertPlanOf(tx, input.softwareId, input.planId)
+      if (input.personId) await assertActivePerson(tx, input.personId, '보유자')
+      if (input.ownerId) await assertActivePerson(tx, input.ownerId, '책임자')
+
+      const row = await tx.softwareAccount.create({
+        data: {
+          softwareId: input.softwareId, planId: input.planId, personId: input.personId,
+          isAdmin: input.isAdmin, consumesSeat: input.consumesSeat, isShared: input.isShared,
+          ownerId: input.ownerId, loginId: input.loginId,
+        },
+      })
+
+      // 공용계정은 만들 때부터 명단을 남긴다. 시점마다 쌓이는 표다 — 03-flows 11.
+      for (const personId of input.access ?? []) {
+        await tx.sharedAccountAccess.create({
+          data: { accountId: row.id, personId, recordedBy: ctx.userId ?? 'system' },
+        })
+      }
+
+      await writeChangeLog(tx, ctx, {
+        entity: 'software_account', entityId: row.id, type: 'ACCOUNT_ASSIGN',
+        label: sw.name, action: 'CREATE', after: row,
+      })
+      return { id: row.id, over: await overAfter(tx, input.planId) }
+    })
+  } catch (e) {
+    if (isUnique(e)) {
+      throw new Conflict('이 사람은 이미 같은 플랜의 계정을 갖고 있습니다.')
+    }
+    throw e
+  }
+}
+
+export type AccountPatch = {
+  id: string
+  version: number
+  planId?: string | null
+  isAdmin?: boolean
+  consumesSeat?: boolean
+  loginId?: string | null
+  status?: Exclude<AccountStatus, 'CLOSED'>
+}
+
+export async function updateAccount(ctx: Ctx, input: AccountPatch): Promise<AssignResultDto> {
+  requireManage(ctx)
+  const keys = ['planId', 'isAdmin', 'consumesSeat', 'loginId', 'status'] as const
+  if (keys.every((k) => input[k] === undefined)) throw new Invalid('고칠 내용이 없습니다.')
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const before = await tx.softwareAccount.findUnique({
+        where: { id: input.id },
+        include: { software: { select: { name: true } } },
+      })
+      if (!before) throw new NotFound(input.id)
+      if (before.status === 'CLOSED') throw new Conflict('해제된 계정은 고칠 수 없습니다.')
+
+      const planId = input.planId !== undefined ? input.planId : before.planId
+      const consumesSeat =
+        input.consumesSeat !== undefined ? input.consumesSeat : before.consumesSeat
+      await assertPlanOf(tx, before.softwareId, planId)
+      if (consumesSeat && !planId) {
+        throw new Invalid('좌석을 소비하는 계정은 플랜을 골라야 합니다.')
+      }
+
+      const { count } = await tx.softwareAccount.updateMany({
+        where: { id: input.id, version: input.version },
+        data: {
+          ...(input.planId !== undefined ? { planId: input.planId } : {}),
+          ...(input.isAdmin !== undefined ? { isAdmin: input.isAdmin } : {}),
+          ...(input.consumesSeat !== undefined ? { consumesSeat: input.consumesSeat } : {}),
+          ...(input.loginId !== undefined ? { loginId: input.loginId } : {}),
+          ...(input.status !== undefined ? { status: input.status } : {}),
+          version: { increment: 1 },
+        },
+      })
+      if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+
+      const after = await tx.softwareAccount.findUnique({ where: { id: input.id } })
+      await writeChangeLog(tx, ctx, {
+        entity: 'software_account', entityId: input.id, type: 'ACCOUNT_UPDATE',
+        label: before.software.name, action: 'UPDATE', before, after,
+      })
+      return { id: input.id, over: await overAfter(tx, planId) }
+    })
+  } catch (e) {
+    if (isUnique(e)) {
+      throw new Conflict('이 사람은 이미 같은 플랜의 계정을 갖고 있습니다.')
+    }
+    throw e
+  }
+}
+
+/**
+ * 해제. 행을 지우지 않고 `CLOSED` 로 둔다 — 누가 언제 썼는지가 남아야 한다.
+ * 부분 유니크가 `CLOSED` 를 비껴가므로 같은 사람에게 다시 할당할 수 있다.
+ */
+export async function releaseAccount(
+  ctx: Ctx,
+  input: { id: string; version: number },
+): Promise<void> {
+  requireManage(ctx)
+  await prisma.$transaction(async (tx) => {
+    const before = await tx.softwareAccount.findUnique({
+      where: { id: input.id },
+      include: { software: { select: { name: true } } },
+    })
+    if (!before) throw new NotFound(input.id)
+    if (before.status === 'CLOSED') throw new Conflict('이미 해제된 계정입니다.')
+
+    const { count } = await tx.softwareAccount.updateMany({
+      where: { id: input.id, version: input.version },
+      data: { status: 'CLOSED', version: { increment: 1 } },
+    })
+    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+
+    await writeChangeLog(tx, ctx, {
+      entity: 'software_account', entityId: input.id, type: 'ACCOUNT_RELEASE',
+      label: before.software.name, action: 'UPDATE',
+      before, after: { ...before, status: 'CLOSED' },
+    })
+  })
+}
+
+// ── 공용계정 ──────────────────────────────────────────
+
+/**
+ * 책임자 변경. **명단 입력을 함께 요구한다** — 03-flows 11.
+ * 상시 관리는 금방 실제와 어긋나므로 시점에만 기록한다.
+ */
+export async function setSharedOwner(
+  ctx: Ctx,
+  input: { id: string; version: number; ownerId: string; access: string[] },
+): Promise<void> {
+  requireManage(ctx)
+  if (input.access.length === 0) {
+    throw new Invalid('책임자를 바꿀 때는 접근 가능자 명단을 함께 적어야 합니다.')
+  }
+
+  await prisma.$transaction(async (tx) => {
+    const before = await tx.softwareAccount.findUnique({
+      where: { id: input.id },
+      include: { software: { select: { name: true } } },
+    })
+    if (!before) throw new NotFound(input.id)
+    if (!before.isShared) throw new Invalid('공용계정이 아닙니다.')
+    await assertActivePerson(tx, input.ownerId, '책임자')
+
+    const { count } = await tx.softwareAccount.updateMany({
+      where: { id: input.id, version: input.version },
+      data: { ownerId: input.ownerId, version: { increment: 1 } },
+    })
+    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+
+    for (const personId of input.access) {
+      await tx.sharedAccountAccess.create({
+        data: { accountId: input.id, personId, recordedBy: ctx.userId ?? 'system' },
+      })
+    }
+
+    await writeChangeLog(tx, ctx, {
+      entity: 'software_account', entityId: input.id, type: 'SHARED_OWNER_CHANGE',
+      label: before.software.name, action: 'UPDATE',
+      before: { ownerId: before.ownerId },
+      after: { ownerId: input.ownerId, access: input.access },
+    })
+  })
+}
+
+/** 명단만 기록한다. 연 1회 실사에서 부른다 — 03-flows 11. */
+export async function recordAccess(
+  ctx: Ctx,
+  input: { accountId: string; personIds: string[] },
+): Promise<{ recorded: number }> {
+  requireManage(ctx)
+  if (input.personIds.length === 0) throw new Invalid('명단이 비어 있습니다.')
+
+  return prisma.$transaction(async (tx) => {
+    const account = await tx.softwareAccount.findUnique({
+      where: { id: input.accountId },
+      include: { software: { select: { name: true } } },
+    })
+    if (!account) throw new NotFound(input.accountId)
+    if (!account.isShared) throw new Invalid('공용계정이 아닙니다.')
+
+    for (const personId of input.personIds) {
+      await tx.sharedAccountAccess.create({
+        data: { accountId: input.accountId, personId, recordedBy: ctx.userId ?? 'system' },
+      })
+    }
+    await writeChangeLog(tx, ctx, {
+      entity: 'software_account', entityId: input.accountId, type: 'SHARED_ACCESS_RECORD',
+      label: account.software.name, action: 'UPDATE',
+      after: { access: input.personIds },
+    })
+    return { recorded: input.personIds.length }
+  })
+}
+
+/** 시점별 기록을 최신 순으로. 현재 명단을 덮어쓰지 않으므로 같은 사람이 여러 번 나온다. */
+export async function listAccessRecords(
+  ctx: Ctx,
+  accountId: string,
+): Promise<AccessRecordDto[]> {
+  requireRead(ctx)
+  const rows = await prisma.sharedAccountAccess.findMany({
+    where: { accountId },
+    include: { person: { select: { name: true } } },
+    orderBy: { recordedAt: 'desc' },
+    take: 500,
+  })
+  return rows.map((r) => ({
+    id: r.id, accountId: r.accountId, personId: r.personId,
+    personName: r.person.name,
+    recordedAt: r.recordedAt.toISOString(),
+    recordedBy: r.recordedBy,
+  }))
+}
+
+// ── 회수 대기 ─────────────────────────────────────────
+
+/**
+ * 퇴사자가 아직 들고 있는 활성 계정. **칸이 아니라 파생이다** — 02-data-model.
+ *
+ * 퇴사 처리는 자산과 달리 막지 않는다(03-flows "퇴사와 계정 회수"). 계정 해제는
+ * SaaS 쪽에서 해야 하므로 원장만으로 끝나지 않기 때문이다. 대신 여기 쌓아 보여준다.
+ * 비어야 정상인 목록이다.
+ */
+export async function listReclaimPending(ctx: Ctx): Promise<ReclaimRowDto[]> {
+  requireRead(ctx)
+  const rows = await prisma.softwareAccount.findMany({
+    where: {
+      status: 'ACTIVE',
+      OR: [{ person: { status: 'LEFT' } }, { owner: { status: 'LEFT' } }],
+    },
+    include: {
+      software: { select: { name: true } },
+      plan: { select: { name: true } },
+      person: { select: { id: true, name: true, status: true } },
+      owner: { select: { id: true, name: true, status: true } },
+    },
+    orderBy: [{ software: { name: 'asc' } }],
+    take: 500,
+  })
+
+  const out: ReclaimRowDto[] = []
+  for (const r of rows) {
+    // 보유자 퇴사와 책임자 퇴사는 이유가 다르다. 둘 다면 보유자 쪽을 먼저 보여준다.
+    const hit =
+      r.person?.status === 'LEFT'
+        ? { who: r.person, reason: 'HOLDER_LEFT' as const }
+        : r.owner?.status === 'LEFT'
+          ? { who: r.owner, reason: 'OWNER_LEFT' as const }
+          : null
+    if (!hit) continue
+    out.push({
+      accountId: r.id,
+      softwareName: r.software.name,
+      planName: r.plan?.name ?? null,
+      personId: hit.who.id,
+      personName: hit.who.name,
+      reason: hit.reason,
+    })
+  }
+  return out
+}
