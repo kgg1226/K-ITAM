@@ -155,3 +155,20 @@ logger.info({ sessionHash: sha256(token) }, '세션')
 ```
 
 이 규칙은 **애플리케이션 로그**에 대한 것이다. DB 의 `login_log.attemptedId` 는 다르다. 없는 계정으로 시도한 식별자를 남겨야 공격 패턴을 볼 수 있으므로 원문을 저장하고, 보관 1년이 지나면 정리 작업이 지운다. 목적과 보관 기간이 정해진 기록은 로그가 아니라 데이터다.
+
+## 역할은 policy.ts 에서만 읽는다
+
+service·api·화면은 `ctx.role` 을 보지 않는다. `core/domain/auth/policy.ts` 의 `can*` 함수를 거친다.
+
+```ts
+// 안 된다
+if (ctx.role === 'USER') throw new NotFound()
+// 이렇게
+if (!canSeeCost(ctx)) throw new NotFound()
+```
+
+판정 자리가 늘어도 호출 모양은 같아야 한다. 나중에 커스텀 권한으로 옮길 때 `policy.ts` 안쪽만 바뀌고 호출부는 그대로 남는다(07-permissions "앞으로"). 한 군데라도 역할을 직접 보면 그 코드만 역할 체계에 남아 따로 고쳐야 한다.
+
+`tests/arch/policy.test.ts` 가 이것을 센다. 역할을 읽어도 되는 곳은 그 파일의 `ALLOWED` 에만 있고, 늘리려면 **왜 거기여야 하는지 쓸 수 있어야 한다.**
+
+새 판정을 만들 때 `can*` 은 **동기 함수로** 둔다. 비동기로 바꾸면 호출부가 전부 `await` 가 된다. 판정에 필요한 값은 `requireCtx()` 가 `Ctx` 에 담아 온다.
