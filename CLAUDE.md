@@ -9,6 +9,7 @@ ISMS-P 대응 IT 자산관리 시스템. 1인 운영. 설계 문서를 벗어나
 | 이 프로젝트를 처음 봄 | `docs/design/01-overview.md` → `docs/roadmap.md` |
 | 다음에 뭘 만들지 모름 | `docs/roadmap.md` |
 | 단계 4 를 만듦 | `docs/implementation/step-4.md` |
+| 단계 5 를 만듦 | `docs/implementation/step-5.md` |
 | 모듈을 새로 만들거나 파일을 옮김 | `docs/rulebook/01-structure.md` |
 | 스키마·마이그레이션을 건드림 | `docs/design/02-data-model.md` + `docs/rulebook/02-data.md` |
 | 기능이 어떻게 동작해야 하는지 모름 | `docs/design/03-flows.md` |
