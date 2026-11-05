@@ -6,7 +6,10 @@ import { Conflict, Forbidden, Invalid } from '@/core/domain/errors'
 import { createJobRole, createPerson, listJobRoles } from '@/modules/directory/service'
 import { createAttrDef, createClass } from '@/modules/classification/service'
 import { kstYear } from '@/core/domain/day'
-import { changePersonStatus, deleteJobRole, updatePerson } from '@/modules/directory/service'
+import {
+  changePersonStatus, createJobRole as makeRole, deleteJobRole,
+  listJobRoles as allRoles, updatePerson,
+} from '@/modules/directory/service'
 import { getAsset, getDashboard, listAssets, registerAsset, runAction, updateAsset } from '../service'
 
 const su: Ctx = { userId: 'u-super', role: 'SUPERADMIN', personId: null }
@@ -357,9 +360,9 @@ describe('직무 삭제와 물려받은 등급', () => {
     const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
     await runAction(admin, { id, action: 'ASSIGN', holderId: person.id })
 
-    // 사람을 직무에서 떼어 "임직원이 있어 못 지운다" 검사를 비껴간다.
-    const p1 = await prisma.person.findUniqueOrThrow({ where: { id: person.id } })
-    await updatePerson(admin, { id: person.id, version: p1.version, jobRoleId: null })
+    // "임직원이 있어 못 지운다" 검사를 비껴가되 자산은 그대로 직무를 가리키게 둔다.
+    // service 로 직무를 비우면 자산 등급까지 함께 정리되므로 여기서는 DB 를 직접 고친다.
+    await prisma.person.update({ where: { id: person.id }, data: { jobRoleId: null } })
 
     // 지우면 asset.inheritedFrom 이 없는 직무를 가리켜 그 자산의 등급을 더는 갱신할 수 없다.
     await expect(deleteJobRole(admin, role.id)).rejects.toThrow(Conflict)
@@ -368,5 +371,92 @@ describe('직무 삭제와 물려받은 등급', () => {
     await runAction(admin, { id, action: 'RETURN' })
     await runAction(admin, { id, action: 'WIPE_DONE' })
     await expect(deleteJobRole(admin, role.id)).resolves.toBeUndefined()
+  })
+})
+
+describe('임직원의 직무가 바뀔 때', () => {
+  /** 개발(3/2/3) 자산을 하나 들고 있는 사람을 만든다. */
+  async function assigned() {
+    const { cls, role, person } = await fixture()
+    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+    await runAction(admin, { id, action: 'ASSIGN', holderId: person.id })
+    expect((await getAsset(admin, id)).cia).toEqual({ c: 3, i: 2, a: 3 })
+    return { id, role, person }
+  }
+
+  async function versionOf(personId: string) {
+    return (await prisma.person.findUniqueOrThrow({ where: { id: personId } })).version
+  }
+
+  it('보유 자산 등급이 새 직무를 따라간다', async () => {
+    const { id, person } = await assigned()
+    await makeRole(admin, { name: '영업', cia: { c: 1, i: 1, a: 2 } })
+    const sales = (await allRoles(admin)).find((r) => r.name === '영업')!
+
+    const out = await updatePerson(admin, {
+      id: person.id, version: await versionOf(person.id), jobRoleId: sales.id,
+    })
+    expect(out.regraded).toBe(1)
+
+    const a = await getAsset(admin, id)
+    expect(a.cia).toEqual({ c: 1, i: 1, a: 2 })
+    expect(a.ciaSource).toBe('INHERITED')
+    // 등급을 물려준 직무도 새 직무로 바뀌어야 한다. 그대로 두면 옛 직무를 지울 수 없다.
+    expect((await prisma.asset.findUniqueOrThrow({ where: { id } })).inheritedFrom).toBe(sales.id)
+
+    const types = (await prisma.assetEvent.findMany({ where: { assetId: id } })).map((e) => e.type)
+    expect(types).toContain('GRADE_CHANGE')
+  })
+
+  it('직무를 비우면 등급은 그대로 두고 출처만 직접 지정으로 바꾼다', async () => {
+    const { id, person } = await assigned()
+
+    const out = await updatePerson(admin, {
+      id: person.id, version: await versionOf(person.id), jobRoleId: null,
+    })
+    expect(out.regraded).toBe(1)
+
+    const a = await getAsset(admin, id)
+    // 직무를 비웠다고 기기에 든 데이터가 사라지지는 않는다. 1/1/1 로 떨어뜨리지 않는다.
+    expect(a.cia).toEqual({ c: 3, i: 2, a: 3 })
+    expect(a.ciaSource).toBe('MANUAL')
+    expect((await prisma.asset.findUniqueOrThrow({ where: { id } })).inheritedFrom).toBeNull()
+  })
+
+  it('손수 지정한 등급은 직무를 옮겨도 건드리지 않는다', async () => {
+    const { id, person } = await assigned()
+    await prisma.asset.update({ where: { id }, data: { ciaSource: 'MANUAL' } })
+
+    await makeRole(admin, { name: '영업', cia: { c: 1, i: 1, a: 2 } })
+    const sales = (await allRoles(admin)).find((r) => r.name === '영업')!
+    const out = await updatePerson(admin, {
+      id: person.id, version: await versionOf(person.id), jobRoleId: sales.id,
+    })
+    expect(out.regraded).toBe(0)
+    expect((await getAsset(admin, id)).cia).toEqual({ c: 3, i: 2, a: 3 })
+  })
+
+  it('이름만 고치면 자산을 건드리지 않는다', async () => {
+    const { id, person } = await assigned()
+    const out = await updatePerson(admin, {
+      id: person.id, version: await versionOf(person.id), name: '홍길순',
+    })
+    expect(out.regraded).toBe(0)
+    expect((await getAsset(admin, id)).cia).toEqual({ c: 3, i: 2, a: 3 })
+  })
+
+  it('배정은 손수 지정한 등급도 덮는다', async () => {
+    const { cls, person } = await fixture()
+    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+    // 임원용으로 3/3/3 을 지정해 둔 자산.
+    await prisma.asset.update({
+      where: { id }, data: { ciaC: 3, ciaI: 3, ciaA: 3, ciaSource: 'MANUAL' },
+    })
+
+    await runAction(admin, { id, action: 'ASSIGN', holderId: person.id })
+    // 등급은 그 기기를 지금 쓰는 사람 기준이다 — 03-flows 6.
+    const a = await getAsset(admin, id)
+    expect(a.cia).toEqual({ c: 3, i: 2, a: 3 })
+    expect(a.ciaSource).toBe('INHERITED')
   })
 })

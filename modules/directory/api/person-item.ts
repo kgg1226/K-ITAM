@@ -36,8 +36,8 @@ export const PATCH = handler(async (req: Request, { params }: Params) => {
 
   if ('status' in input) {
     await changePersonStatus(ctx, { id, ...input })
-  } else {
-    await updatePerson(ctx, { id, ...input })
+    return new Response(null, { status: 204 })
   }
-  return new Response(null, { status: 204 })
+  // 직무가 바뀌면 함께 갱신한 자산 수를 돌려준다. 화면이 그 수를 보여준다.
+  return Response.json(await updatePerson(ctx, { id, ...input }))
 })

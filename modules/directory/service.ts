@@ -5,7 +5,10 @@ import {
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
-import { countInheritedAssets, regradeInheritedAssets } from '@/core/app/asset/regrade'
+import {
+  countHolderAssets, countInheritedAssets, regradeHolderAssets, regradeInheritedAssets,
+  type GradeSource,
+} from '@/core/app/asset/regrade'
 import type {
   Cia, GradeImpactDto, JobRoleDto, OrgNodeDto, PersonDto, PersonStatus,
 } from './dto'
@@ -84,20 +87,44 @@ export async function createPerson(
   }
 }
 
+/** 그 직무의 등급. 직무가 없으면 물려줄 것이 없다. */
+async function gradeOf(jobRoleId: string | null): Promise<GradeSource> {
+  if (!jobRoleId) return null
+  const r = await prisma.jobRole.findUnique({ where: { id: jobRoleId } })
+  if (!r) throw new NotFound(jobRoleId)
+  return {
+    cia: { c: r.ciaC as 1 | 2 | 3, i: r.ciaI as 1 | 2 | 3, a: r.ciaA as 1 | 2 | 3 },
+    jobRoleId: r.id,
+  }
+}
+
+/**
+ * 직무를 옮기면 함께 갱신될 자산 수. 수정 화면에 들어갈 때 먼저 보여준다 —
+ * 직무 등급 변경과 같은 절차다(03-flows 3단계).
+ */
+export async function getHolderImpact(ctx: Ctx, personId: string): Promise<GradeImpactDto> {
+  requireRead(ctx)
+  return { jobRoleId: personId, affected: await countHolderAssets(personId) }
+}
+
 export async function updatePerson(
   ctx: Ctx,
   input: {
     id: string; version: number
     name?: string; orgId?: string | null; jobRoleId?: string | null
   },
-): Promise<void> {
+): Promise<{ regraded: number; skipped: number }> {
   requireManage(ctx)
   const name = input.name?.trim()
   if (input.name !== undefined && !name) throw new Invalid('이름을 입력해야 합니다.')
 
+  let roleChanged = false
+
   await prisma.$transaction(async (tx) => {
     const before = await tx.person.findUnique({ where: { id: input.id } })
     if (!before) throw new NotFound(input.id)
+
+    roleChanged = input.jobRoleId !== undefined && before.jobRoleId !== input.jobRoleId
 
     const { count } = await tx.person.updateMany({
       where: { id: input.id, version: input.version },
@@ -117,6 +144,40 @@ export async function updatePerson(
       action: 'UPDATE', before, after,
     })
   })
+
+  // 직무를 옮기면 그 사람이 들고 있는 자산의 등급도 새 직무를 따라간다.
+  // 수백 건이 될 수 있어 사람 저장과 다른 트랜잭션으로 끊어 돌린다 — 직무 등급 변경과 같다.
+  if (!roleChanged) return { regraded: 0, skipped: 0 }
+  const { updated, skipped } = await regradeHolderAssets(
+    ctx, input.id, await gradeOf(input.jobRoleId ?? null),
+  )
+  return { regraded: updated, skipped }
+}
+
+/** 직무 이동 뒤 아직 갱신되지 못한 보유 자산 수. 끊긴 일괄 갱신을 이어갈 때 쓴다. */
+export async function getPendingHolderRegrade(
+  ctx: Ctx,
+  personId: string,
+): Promise<GradeImpactDto> {
+  requireRead(ctx)
+  const p = await prisma.person.findUnique({ where: { id: personId } })
+  if (!p) throw new NotFound(personId)
+  return {
+    jobRoleId: personId,
+    affected: await countHolderAssets(personId, await gradeOf(p.jobRoleId)),
+  }
+}
+
+/** 남은 보유 자산을 이어 갱신한다. 사람을 다시 저장하지 않아도 부를 수 있다. */
+export async function regradeHolderRemaining(
+  ctx: Ctx,
+  personId: string,
+): Promise<{ regraded: number; skipped: number }> {
+  requireManage(ctx)
+  const p = await prisma.person.findUnique({ where: { id: personId } })
+  if (!p) throw new NotFound(personId)
+  const { updated, skipped } = await regradeHolderAssets(ctx, personId, await gradeOf(p.jobRoleId))
+  return { regraded: updated, skipped }
 }
 
 /**
@@ -402,6 +463,8 @@ export async function regradeRemaining(
   const { updated, skipped } = await regradeInheritedAssets(ctx, jobRoleId, cia)
   return { regraded: updated, skipped }
 }
+
+// 직무 삭제는 물려받은 자산이 남아 있으면 막는다 — deleteJobRole 을 보라.
 
 /**
  * 직무 수정. 등급이 바뀌면 물려받은 자산을 100건씩 끊어 갱신한다.

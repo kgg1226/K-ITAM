@@ -34,7 +34,7 @@
 | eolUntil | date? | 내용연수. 상태가 아님 |
 | holderId | uuid? | person |
 | ciaC / ciaI / ciaA | int | 1~3 |
-| ciaSource | enum | INHERITED / MANUAL. 직무 등급 변경 시 갱신 대상 판별 |
+| ciaSource | enum | INHERITED / MANUAL. 직무 등급 변경 시 갱신 대상 판별. **배정은 MANUAL 도 덮는다** (03-flows 6) |
 | inheritedFrom | uuid? | 등급을 물려준 `job_role`. 재고가 되면 비움 |
 | version | int | 낙관적 잠금. 저장할 때마다 1 올라감 |
 | model | string? | 제조사 모델명. `hw_support` 조인 키 |
@@ -206,7 +206,9 @@ id, classId, key, label, **type**, required, options?, order, version, createdAt
 
 id, name(유일), ciaC, ciaI, ciaA, order, version, createdAt, updatedAt. 자산 배정 시 이 등급이 자산으로 복사된다.
 
-등급을 바꾸면 `ciaSource = INHERITED` 이고 `inheritedFrom` 이 그 직무인 자산만 갱신한다 — `docs/design/03-flows.md` 의 절차를 따른다.
+등급을 바꾸면 `ciaSource = INHERITED` 이고 `inheritedFrom` 이 그 직무인 자산만 갱신한다 — `docs/design/03-flows.md` 의 절차를 따른다. **임직원의 직무가 바뀔 때도 같은 절차로 그 사람의 보유 자산을 갱신한다.**
+
+등급을 물려받은 자산이 남아 있는 직무는 **지울 수 없다.** 지우면 `inheritedFrom` 이 없는 직무를 가리켜 그 자산의 등급을 더는 갱신할 수 없다.
 
 ---
 
