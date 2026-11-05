@@ -1,0 +1,129 @@
+// DB 를 쓰는 테스트다. npm run test:db 로 돌린다.
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { prisma } from '@/core/infra/db'
+import { cleanDb as clean } from '@/tests/db/clean'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { kstToday } from '@/core/domain/day'
+import { createSoftware } from '@/modules/account/service'
+import { createContract } from '@/modules/cost/service'
+import { registerAsset } from '@/modules/lifecycle/service'
+import { getExpiryDigest, runDailyExpiry, SYSTEM_CTX } from '../service'
+
+const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
+
+beforeEach(clean)
+afterAll(async () => { await clean(); await prisma.$disconnect() })
+
+function day(n: number): string {
+  const d = new Date(`${kstToday()}T00:00:00.000Z`)
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+
+async function warrantyAsset(name: string, on: string) {
+  return registerAsset(SYSTEM_CTX, {
+    name, serial: null, classId: null, attrs: {},
+    model: null, osProduct: null, osRelease: null, osEdition: null,
+    warrantyUntil: on, eolUntil: null,
+  })
+}
+
+async function contract(name: string, endDate: string) {
+  const sw = await createSoftware(SYSTEM_CTX, {
+    name: `${name} SW`, vendor: null, type: 'SAAS', note: null,
+  })
+  return createContract(SYSTEM_CTX, {
+    name, vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
+    startDate: day(-200), endDate, renewDate: null, autoRenew: false,
+    softwareIds: [sw.id],
+  })
+}
+
+describe('하루치 모으기', () => {
+  it('보증·갱신·회수를 갈라서 센다', async () => {
+    await warrantyAsset('노트북 A', day(10))
+    await contract('곧 갱신', day(20))
+
+    const d = await getExpiryDigest(SYSTEM_CTX)
+    expect(d.on).toBe(kstToday())
+    expect(d.warranty).toHaveLength(1)
+    expect(d.renewal).toHaveLength(1)
+    expect(d.reclaim).toHaveLength(0)
+    expect(d.total).toBe(2)
+    // 종류마다 할 일이 다르므로 한 덩어리로 섞지 않는다.
+    expect(d.warranty[0]!.label).toContain('노트북 A')
+    expect(d.renewal[0]!.label).toBe('곧 갱신')
+  })
+
+  it('지난 것도 올린다 — 놓친 것이 사라지면 안 된다', async () => {
+    await warrantyAsset('지난 보증', day(-40))
+    const d = await getExpiryDigest(SYSTEM_CTX)
+    expect(d.warranty).toHaveLength(1)
+    expect(d.warranty[0]!.days).toBe(-40)
+  })
+
+  it('창 밖의 것은 올리지 않는다', async () => {
+    await warrantyAsset('먼 보증', day(200))
+    await contract('먼 갱신', day(200))
+    const d = await getExpiryDigest(SYSTEM_CTX)
+    expect(d.total).toBe(0)
+  })
+
+  it('폐기된 자산은 세지 않는다', async () => {
+    const a = await warrantyAsset('폐기될 것', day(10))
+    await prisma.asset.update({ where: { id: a.id }, data: { opStatus: 'DISPOSED' } })
+    const d = await getExpiryDigest(SYSTEM_CTX)
+    expect(d.warranty).toHaveLength(0)
+  })
+
+  it('비용 권한이 없으면 계약만 빠지고 나머지는 남는다', async () => {
+    await warrantyAsset('노트북 B', day(10))
+    await contract('비용 권한 필요', day(20))
+
+    // 던지면 보증까지 함께 사라진다. 볼 수 있는 것만 담아야 한다.
+    const d = await getExpiryDigest(user)
+    expect(d.warranty).toHaveLength(1)
+    expect(d.renewal).toHaveLength(0)
+  })
+})
+
+describe('하루 한 통', () => {
+  it('셋을 모아 한 통으로 남긴다', async () => {
+    await warrantyAsset('노트북 C', day(5))
+    await contract('갱신 임박', day(15))
+
+    const r = await runDailyExpiry(SYSTEM_CTX)
+    expect(r.total).toBe(2)
+    expect(r.notified).toBe(true)
+
+    const rows = await prisma.notificationLog.findMany()
+    expect(rows).toHaveLength(1)
+    const n = rows[0]!
+    expect(n.kind).toBe('EXPIRY_DAILY')
+    expect(n.result).toBe('PENDING')
+    expect(n.title).toContain('2건')
+    // 본문을 함께 저장한다 — 나중에 조립하면 그때의 내용이 남지 않는다.
+    expect(n.body).toContain('노트북 C')
+    expect(n.body).toContain('갱신 임박')
+    expect(n.body).toContain('[보증 만료]')
+    expect(n.body).toContain('[회수 대기]')
+  })
+
+  it('같은 날 두 번 돌아도 한 통만 남는다', async () => {
+    await warrantyAsset('노트북 D', day(5))
+
+    const a = await runDailyExpiry(SYSTEM_CTX)
+    const b = await runDailyExpiry(SYSTEM_CTX)
+    expect(a.notified).toBe(true)
+    // 스케줄러가 두 번 돌거나 배포 중 두 컨테이너가 겹쳐도 DB 가 막는다.
+    expect(b.notified).toBe(false)
+    expect(await prisma.notificationLog.count()).toBe(1)
+  })
+
+  it('챙길 것이 없으면 알림을 만들지 않는다', async () => {
+    const r = await runDailyExpiry(SYSTEM_CTX)
+    expect(r.total).toBe(0)
+    expect(r.notified).toBe(false)
+    expect(await prisma.notificationLog.count()).toBe(0)
+  })
+})

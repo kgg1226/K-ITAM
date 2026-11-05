@@ -476,6 +476,28 @@ sudo -u pgrun /opt/pg18/bin/pg_ctl -D /var/lib/pgledger stop
 
 **해제·삭제 버튼은 반드시 눌러 본다.** 목록이 그려지는 것만 보면 지우는 길이 깨진 채 남는다 — 실제로 세 곳이 본문 없이 DELETE 를 보내 400 을 받고 있었다.
 
+### 만료 알림과 스케줄러 (단계 4-E)
+
+알림은 **기록(PENDING)과 발송을 나눈다.** 하루치를 한 통으로 모으는지, 두 번 돌아도 한 통인지는 행 수로만 드러난다.
+
+```bash
+# 1 · 스케줄러가 뜨는지. SCHEDULER 가 on 이 아니면 띄우지 않는다.
+SCHEDULER=on npm start
+#   {"msg":"스케줄러 시작","jobs":["fx-collect","notify-flush","expiry-daily"]}
+#   1분 뒤  {"msg":"작업 완료","job":"notify-flush","result":{"sent":0,"failed":0}}
+```
+
+| 확인 | 이렇게 보인다 |
+|---|---|
+| 하루치를 한 통으로 모은다 | 갱신 4건이 `notification_log` **한 행**의 본문에 묶여 들어간다 |
+| 같은 날 두 번 돌아도 한 통 | 2회차가 `notified:false` — 부분 유니크 `notification_dedupe` 가 막는다 |
+| 기록과 발송이 분리된다 | 만든 직후 `PENDING`, `flushNotifications()` 뒤 `SENT` 와 `sentAt` |
+| 권한이 없는 종류만 빈다 | 보증 조회 권한이 없어도 갱신·회수는 그대로 들어온다 |
+| 환율 키가 없으면 조용히 끝난다 | `{"saved":0,"skipped":"no-key"}` — 키 원문은 로그에 남지 않는다 |
+| 고시가 오류를 돌려주면 터진다 | `result` 2·3·4 는 값이 전부 null 인 한 줄로 와, 분기가 없으면 **0건 성공으로 끝난다**(05-operations) |
+
+> 검증 때 쓴 스크립트는 저장소에 남기지 않는다. `getExpiryDigest` → `runDailyExpiry` 두 번 → `flushNotifications` → `collectFxRates` 를 차례로 부르고 행 수와 `result` 를 찍으면 된다. 계약은 **service 로** 만든다 — Prisma 로 직접 넣으면 필드 이름이 맞아도 제약을 건너뛴다.
+
 ### 화면 왕복 — `npm run test:e2e`
 
 **손으로 눌러 본 것은 저장소에 남지 않는다.** 4-D 에서 34건을 돌리고도 치명 두 건이 들어갔다(07-pitfalls 39). 깨지면 쓸 수 없게 되는 길만 `e2e/` 에 고정한다.
@@ -492,7 +514,10 @@ npm run test:e2e
 | `contract.spec.ts` | 계약을 **고칠 수 있다**. 수정 화면이 대상을 켜진 채로 연다. 월 환산 합계가 금액과 같다 |
 | `permission.spec.ts` | 없는 id·uuid 아닌 id 가 404(500 아님). 사이드바 모든 메뉴가 200 |
 | `seat.spec.ts` | 좌석 토글이 집계를 바꾸고 관리자 토글은 바꾸지 않는다 |
+| `helpers.ts` | 전제를 화면으로 만든다 — 시드는 계정만 만들고 임직원은 만들지 않는다 |
 
 **빈 DB 를 전제하지 않는다.** 각 테스트가 자기 데이터를 만들고, 상태를 바꾼 것은 끝에서 되돌린다 — 몇 번을 돌려도 같은 결과여야 한다.
+
+**`test.skip()` 을 쓰지 않는다.** 전제가 없을 때 건너뛰면 `7 passed` 가 아니라 `5 passed 2 skipped` 가 되는데, 줄 수만 보면 초록이라 지나친다. 4-E 검증에서 좌석과 등록 흐름 두 건이 **그렇게 조용히 빠져 있었다** — 4-D 치명 두 건을 잡으려고 만든 바로 그 둘이다. 전제는 `helpers.ts` 의 `ensurePeople` · `ensureSeatFixture` 가 **화면으로** 만들고, 그래도 비어 있으면 실패한다(07-pitfalls 41).
 
 **가드가 실제로 잡는지 확인했다.** `contract-form.tsx` 에서 `targetId` 를 조인 행 id 로 되돌리니 계약 수정 테스트만 빨개졌다.

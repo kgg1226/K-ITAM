@@ -1,0 +1,101 @@
+// 만료 알림. **자기 테이블이 없다** — 층 1·2 의 창구를 모아 하루치를 센다.
+//
+// 종류마다 할 일이 다르므로 한 덩어리로 섞지 않는다(03-flows 10).
+// 보증 만료는 교체·연장, 계약 갱신은 갱신·해지, 회수 대기는 계정 해제다.
+
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { kstToday } from '@/core/domain/day'
+import { notify } from '@/core/app/notify'
+import { listReclaimPending } from '@/modules/account/reads'
+import { listRenewals } from '@/modules/cost/reads'
+import { listWarrantyDue } from '@/modules/lifecycle/reads'
+import type { ExpiryDigestDto, ExpiryItemDto } from './dto'
+import { ko } from './locales/ko'
+
+/**
+ * 스케줄 작업이 쓰는 ctx. 사람이 아니라 시스템이 도는 것이라
+ * **최고관리자 권한으로 전부 본다** — 알림이 권한 때문에 비면 안 된다.
+ */
+export const SYSTEM_CTX: Ctx = { userId: 'system', role: 'SUPERADMIN', personId: null }
+
+/** 며칠 앞까지 보나. 화면의 D-day 첫 단계와 같은 60일이다(design-system). */
+export const WINDOW_DAYS = 60
+
+/**
+ * 하루치를 모은다. **비용 권한이 없으면 계약은 비워서 돌려준다** —
+ * 던지면 보증·회수까지 함께 사라진다. 알림은 볼 수 있는 것만 담는다.
+ */
+export async function getExpiryDigest(
+  ctx: Ctx,
+  withinDays = WINDOW_DAYS,
+): Promise<ExpiryDigestDto> {
+  const on = kstToday()
+
+  const [warrantyRows, renewalRows, reclaimRows] = await Promise.all([
+    listWarrantyDue(ctx, withinDays).catch(() => []),
+    listRenewals(ctx, withinDays).catch(() => []),
+    listReclaimPending(ctx).catch(() => []),
+  ])
+
+  const warranty: ExpiryItemDto[] = warrantyRows.map((r) => ({
+    id: r.assetId, label: `${r.assetNo} ${r.name}`, on: r.on, days: r.days,
+  }))
+  const renewal: ExpiryItemDto[] = renewalRows.map((r) => ({
+    id: r.contractId, label: r.name, on: r.on, days: r.days,
+  }))
+  const reclaim: ExpiryItemDto[] = reclaimRows.map((r) => ({
+    id: r.accountId,
+    label: `${r.personName} · ${r.softwareName}`,
+    on: null,
+    days: null,
+  }))
+
+  return {
+    on,
+    warranty,
+    renewal,
+    reclaim,
+    total: warranty.length + renewal.length + reclaim.length,
+  }
+}
+
+/**
+ * 하루치를 **한 통으로** 남긴다. 건마다 보내면 아침마다 수십 통이 와서
+ * 결국 아무도 읽지 않는다.
+ *
+ * `dedupeKey` 가 날짜를 담으므로 하루에 한 번만 만들어진다 — 스케줄러가 두 번
+ * 돌거나 배포 중 두 컨테이너가 겹쳐도 DB 가 막는다.
+ */
+export async function runDailyExpiry(ctx: Ctx): Promise<{ total: number; notified: boolean }> {
+  const digest = await getExpiryDigest(ctx)
+  if (digest.total === 0) return { total: 0, notified: false }
+
+  const id = await notify({
+    kind: 'EXPIRY_DAILY',
+    dedupeKey: `EXPIRY_DAILY:${digest.on}`,
+    title: ko.digestTitle(digest.total),
+    body: digestBody(digest),
+  })
+  return { total: digest.total, notified: id !== null }
+}
+
+/** 알림 본문. 보낸 글 그대로 남으므로 여기서 완성한다(02-data-model). */
+function digestBody(d: ExpiryDigestDto): string {
+  const lines: string[] = [ko.digestHead(d.on)]
+  const block = (title: string, items: ExpiryItemDto[], empty: string) => {
+    lines.push('', title)
+    if (items.length === 0) {
+      lines.push(`  ${empty}`)
+      return
+    }
+    for (const i of items.slice(0, 20)) {
+      const when = i.days === null ? '' : i.days < 0 ? ` (${-i.days}일 지남)` : ` (D-${i.days})`
+      lines.push(`  · ${i.label}${i.on ? ` — ${i.on}` : ''}${when}`)
+    }
+    if (items.length > 20) lines.push(`  … 외 ${items.length - 20}건`)
+  }
+  block(ko.warrantyTitle, d.warranty, ko.none)
+  block(ko.renewalTitle, d.renewal, ko.none)
+  block(ko.reclaimTitle, d.reclaim, ko.none)
+  return lines.join('\n')
+}

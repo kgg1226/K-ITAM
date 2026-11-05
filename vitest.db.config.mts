@@ -12,8 +12,9 @@ try {
 export default defineConfig({
   test: {
     environment: 'node',
-    // 모듈 테스트와 스키마 제약 테스트. 제약은 모듈에 속하지 않으므로 tests/schema 에 둔다.
-    include: ['modules/**/*.db.test.ts', 'tests/schema/*.db.test.ts'],
+    // 모듈 테스트, 스키마 제약, 코어 앱 장치(알림·잠금).
+    // 제약과 코어 장치는 모듈에 속하지 않으므로 tests/ 아래에 둔다.
+    include: ['modules/**/*.db.test.ts', 'tests/**/*.db.test.ts'],
     // 같은 테이블을 건드리는 파일이 동시에 돌면 서로의 행을 지운다.
     fileParallelism: false,
   },

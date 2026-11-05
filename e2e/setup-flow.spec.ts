@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { ensurePeople } from './helpers'
 
 /**
  * **화면만으로 끝까지 등록할 수 있는지.** 목록·상세만 만들고 등록 경로를 빠뜨리면
@@ -7,6 +8,7 @@ import { expect, test } from '@playwright/test'
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 보므로 몇 번을 돌려도 같다.
  */
 test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 해제', async ({ page }) => {
+  await ensurePeople(page, 3)
   const tag = String(Date.now()).slice(-6)
   const sw = `E2E 흐름 ${tag}`
 
@@ -40,7 +42,8 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   await page.click('button:has-text("계정 할당")')
   const people = page.locator('.assign fieldset input[type=checkbox]')
   const n = Math.min(3, await people.count())
-  test.skip(n === 0, '임직원이 없으면 할당을 확인할 수 없다')
+  // 건너뛰지 않는다 — 전제는 위에서 만들었다. 비어 있으면 그것이 결함이다.
+  expect(n, '할당할 임직원이 화면에 없다').toBeGreaterThan(0)
   for (let i = 0; i < n; i++) await people.nth(i).check()
   await page.locator('#assign-plan').selectOption({ label: '상한 3석' })
   await page.click('.assign button:has-text("계정 할당")')

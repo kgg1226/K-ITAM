@@ -23,12 +23,21 @@ model NotificationLog {
   kind       String
   targetId   String?   @map("target_id")
   channel    String
+  /** 보낸 글 그대로. 나중에 조립하면 그때의 내용이 남지 않는다. */
+  title      String
+  body       String
+  /** 같은 알림을 두 번 만들지 않기 위한 열쇠. 부분 유니크 `notification_dedupe`. */
+  dedupeKey  String?   @map("dedupe_key")
+  /** 다음 발송 시각. 1분 → 5분 → 30분. */
+  nextTryAt  DateTime? @map("next_try_at")
   sentAt     DateTime? @map("sent_at")
+  /** PENDING / SENT / FAILED */
   result     String
   retryCount Int       @default(0) @map("retry_count")
   createdAt  DateTime  @default(now()) @map("created_at")
 
   @@index([kind, createdAt])
+  @@index([result, nextTryAt], map: "notification_pending")
   @@map("notification_log")
 }
 

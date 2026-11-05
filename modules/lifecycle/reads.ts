@@ -1,5 +1,6 @@
 // 다른 모듈에 공개하는 읽기 전용 창구. 쓰기는 공개하지 않는다.
 import { prisma } from '@/core/infra/db'
+import { dayOf, daysBetween, kstToday } from '@/core/domain/day'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadAsset } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
@@ -40,4 +41,44 @@ export async function listAssetLabels(
 export async function countByClass(ctx: Ctx, classId: string): Promise<number> {
   requireRead(ctx)
   return prisma.asset.count({ where: { classId } })
+}
+
+/** 보증 만료가 가까운 자산. 만료 알림(expiry, 층 3)이 날마다 센다. */
+export type WarrantyDueDto = {
+  assetId: string
+  assetNo: string
+  name: string
+  /** 'YYYY-MM-DD' */
+  on: string
+  /** 오늘 기준 남은 날. 지난 건은 음수. */
+  days: number
+}
+
+/**
+ * 보증 만료가 `withinDays` 안인 자산. **지난 것도 넣는다** — 놓친 것이
+ * 알림에서 조용히 사라지면 그것이 가장 위험하다(계약 갱신과 같은 규칙).
+ * 폐기된 자산은 뺀다.
+ */
+export async function listWarrantyDue(
+  ctx: Ctx,
+  withinDays = 60,
+): Promise<WarrantyDueDto[]> {
+  requireRead(ctx)
+  const today = kstToday()
+  const until = new Date(`${today}T00:00:00.000Z`)
+  until.setUTCDate(until.getUTCDate() + withinDays)
+
+  const rows = await prisma.asset.findMany({
+    where: {
+      warrantyUntil: { not: null, lte: until },
+      opStatus: { not: 'DISPOSED' },
+    },
+    select: { id: true, assetNo: true, name: true, warrantyUntil: true },
+    orderBy: { warrantyUntil: 'asc' },
+    take: 500,
+  })
+  return rows.map((r) => {
+    const on = dayOf(r.warrantyUntil)!
+    return { assetId: r.id, assetNo: r.assetNo, name: r.name, on, days: daysBetween(today, on) }
+  })
 }
