@@ -1,6 +1,7 @@
 // DB 를 쓰는 테스트다. npm run test:db 로 돌린다.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
+import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Forbidden, Invalid } from '@/core/domain/errors'
 import {
@@ -13,18 +14,6 @@ const su: Ctx = { userId: 'u-super', role: 'SUPERADMIN', personId: null }
 const admin: Ctx = { userId: 'u-admin', role: 'ADMIN', personId: null }
 const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
 
-async function clean() {
-  await prisma.assetEvent.deleteMany()
-  await prisma.asset.deleteMany()
-  await prisma.changeLog.deleteMany()
-  await prisma.person.deleteMany()
-  await prisma.org.deleteMany()
-  await prisma.jobRole.deleteMany()
-  // 분류·속성·설정까지 지운다. 앞 파일이 남긴 자산번호 카운터가 다음 파일에 섞이지 않게 한다.
-  await prisma.attrDef.deleteMany()
-  await prisma.classification.deleteMany()
-  await prisma.appSetting.deleteMany()
-}
 
 beforeEach(clean)
 afterAll(async () => {

@@ -56,6 +56,11 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 목록을 벗어나지 않는다.
 | `IncidentStatus` | `NONE` `SUSPECT_LOST` `INVESTIGATING` `LOST` |
 | `CiaSource` | `INHERITED` `MANUAL` |
 | `LoginResult` | `SUCCESS` `FAIL` `BLOCKED` |
+| `PersonStatus` | `ACTIVE` `LEAVE` `LEFT` |
+| `ChangeAction` | `CREATE` `UPDATE` `DELETE` |
+| `AccountStatus` | `ACTIVE` `SUSPENDED` `CLOSED` |
+| `SoftwareType` | `SAAS` `INTERNAL` `PACKAGE` |
+| `ContractCycle` | `ANNUAL` `MONTHLY` `ONETIME` |
 
 `EXPIRED` 라는 상태는 없다. 보증과 내용연수는 날짜일 뿐 상태가 아니다.
 
