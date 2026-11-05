@@ -515,13 +515,15 @@ npx prisma migrate dev --name init
 데이터베이스 없이 먼저 만들어 두려면 아래로 SQL 만 뽑는다. 접속하지 않으므로 Docker 가 아직 안 떠 있어도 됨. 폴더 이름은 `YYYYMMDDHHMMSS_이름` 꼴이어야 Prisma 가 순서대로 적용함.
 
 ```bash
-mkdir -p prisma/migrations/20261105000000_init
+mkdir -p prisma/migrations/20261101000000_init
 npx prisma migrate diff --from-empty --to-schema prisma/schema \
-  --script -o prisma/migrations/20261105000000_init/migration.sql
+  --script -o prisma/migrations/20261101000000_init/migration.sql
 printf 'provider = "postgresql"\n' > prisma/migrations/migration_lock.toml
 ```
 
 `--to-schema-datamodel` 은 7 에서 없어졌음. `--to-schema` 로 씀.
+
+> **폴더 이름을 미래 날짜로 적지 않는다.** 적용 순서는 폴더 이름의 사전순이고, 나중에 `migrate dev` 가 만드는 폴더는 **그 시점 UTC 시각**을 쓴다. 손으로 `20261105…` 을 적어 두면 11월 4일에 생성되는 마이그레이션이 그 앞에 끼어들어, 빈 DB 에 배포할 때 테이블이 없는 상태에서 인덱스를 만들려다 깨진다. 실제로 단계 2 에서 이 일이 일어나 폴더 세 벌을 `20261101…` 로 내렸다. `date -u` 로 확인한 날짜보다 **과거**를 쓴다.
 
 GIN 인덱스는 Prisma 가 `type: Gin` 으로 지원하므로 위 스키마에 적어 둠. **부분 유니크 인덱스만** 문법이 없어 빈 마이그레이션에 직접 적음.
 
@@ -532,7 +534,7 @@ npx prisma migrate dev --create-only --name asset_indexes
 # 생성된 prisma/migrations/*_asset_indexes/migration.sql 을 열어 아래를 적음
 
 # 데이터베이스 없이 할 때는 폴더만 만들고 파일을 직접 씀
-mkdir -p prisma/migrations/20261105000100_asset_indexes
+mkdir -p prisma/migrations/20261101000100_asset_indexes
 ```
 
 **`prisma/migrations/*_asset_indexes/migration.sql`**
@@ -1177,7 +1179,7 @@ CLI 패키지 이름이 `@better-auth/cli` 에서 `auth` 로 바뀜. `@better-au
 
 ```bash
 # auth.prisma 를 뺀 사본을 만들어 그 차이만 뽑는다
-mkdir -p prisma/migrations/20261105000200_better_auth
+mkdir -p prisma/migrations/20261101000200_better_auth
 npx prisma migrate diff --from-schema <auth.prisma 없는 사본> --to-schema prisma/schema \
   --script -o prisma/migrations/20261105000200_better_auth/migration.sql
 ```

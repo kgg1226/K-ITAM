@@ -24,3 +24,11 @@ export class Conflict extends Error {
     this.name = 'Conflict'
   }
 }
+
+/** 입력 오류. 400 으로 내보낸다. zod 밖에서 형식을 거를 때 쓴다. */
+export class Invalid extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'Invalid'
+  }
+}

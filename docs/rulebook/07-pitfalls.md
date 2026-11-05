@@ -191,3 +191,21 @@ if (mustChange && !PASSWORD_FLOW.some((p) => p.test(pathname))) { ... }
 ## 19 Prisma 7 에서 마이그레이션 폴더를 못 찾음
 
 스키마를 `prisma/schema/` 폴더로 두면 7 은 마이그레이션도 그 폴더 밑에서 찾는다. `prisma.config.ts` 에 `migrations.path` 를 적지 않으면 `migrate deploy` 가 **오류 없이** "No migration found" 로 넘어간다. 테이블이 하나도 없는데 성공처럼 보이는 것이 가장 위험하다.
+
+## 20 마이그레이션 폴더를 미래 날짜로 만듦
+
+적용 순서는 폴더 이름의 사전순이다. 손으로 `20261105000000_init` 을 만들어 두고 11월 4일에 `migrate dev` 를 돌리면 `20261104xxxxxx_...` 가 **init 보다 앞에** 놓인다. 이미 돌아가는 DB 는 멀쩡하지만(적용 기록은 따로 남는다) **빈 DB 에 배포하면 테이블이 없는 상태에서 다음 마이그레이션이 실행되어 깨진다.** 단계 2 에서 실제로 `relation "asset" does not exist` 로 드러났다.
+
+고칠 때는 폴더 이름을 바꾸고 `_prisma_migrations` 의 `migration_name` 도 함께 바꾼다. 한쪽만 바꾸면 Prisma 가 적용 안 된 마이그레이션으로 본다.
+
+## 21 입력 형식 오류를 Conflict 로 던짐
+
+코드 형식·키 형식·허용되지 않은 타입은 **입력 오류**이므로 400 이다. `Conflict` 로 던지면 409 가 나가고, 낙관적 잠금 충돌(진짜 409)과 구분되지 않는다. 형식은 api 의 zod 로 막고, service 는 2차 방어로 `Invalid` 를 던진다.
+
+## 22 dto 에 version 을 넣지 않아 수정이 불가능해짐
+
+낙관적 잠금을 쓰는 테이블은 수정 요청에 `version` 을 받아야 한다. 그런데 화면은 dto 에 적힌 필드만 받으므로(절대 규칙 2) **dto 에 `version` 이 없으면 화면이 수정 요청을 만들 수 없다.** 두 번째 저장이 영구히 409 가 된다. 사람이 고치는 테이블의 dto 에는 `version` 을 넣는다.
+
+## 23 테스트에서 TRUNCATE ... CASCADE
+
+`CASCADE` 는 그 테이블을 참조하는 테이블까지 비운다. `classification` 을 비우면 `asset.class_id` FK 를 타고 `asset`·`asset_event`·`attachment` 가 함께 사라진다. 룰북 02 가 `cascade delete` 를 금지한 이유가 그대로 적용된다. 테스트 정리는 자식부터 `deleteMany()` 로 지운다.

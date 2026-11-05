@@ -1,19 +1,13 @@
 import { resolve } from 'node:path'
 import { defineConfig } from 'vitest/config'
 
-// service 테스트가 DATABASE_URL 을 필요로 한다. 없으면 조용히 넘어간다.
-// 확장자가 .mts 인 이유 — .ts 로 두면 CommonJS 로 읽혀 import.meta 를 쓸 수 없다.
-try {
-  process.loadEnvFile('.env')
-} catch {
-  // 환경변수로 이미 주입된 경우
-}
-
+// DB 가 필요한 테스트(*.db.test.ts)는 여기서 뺀다. npm run test:db 로 따로 돌린다.
+// 섞어 돌리면 DB 없는 환경에서 전부 빨개진다.
 export default defineConfig({
   test: {
     environment: 'node',
     include: ['{app,core,modules,tests}/**/*.test.{ts,tsx}'],
-    exclude: ['**/node_modules/**', '.next/**', 'tests/e2e/**'],
+    exclude: ['**/node_modules/**', '.next/**', 'tests/e2e/**', '**/*.db.test.ts'],
   },
   resolve: {
     alias: { '@': resolve(import.meta.dirname, '.') },

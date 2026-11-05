@@ -1,10 +1,13 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { canManageClassification } from '@/core/domain/auth/policy'
-import { Conflict, Forbidden, NotFound } from '@/core/domain/errors'
+import { canManageClassification, canReadClassification } from '@/core/domain/auth/policy'
+import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import type { AttrDefDto, AttrType, ClassDto, ClassNodeDto } from './dto'
 import { ATTR_TYPES, childLevel, isValidCode, isValidKey, mergeAttrDefs } from './rules'
+
+/** 분류 트리는 3단계다. 체인을 따라갈 때 이 횟수를 넘으면 데이터가 깨진 것이다. */
+const MAX_DEPTH = 3
 
 type Row = {
   id: string; parentId: string | null; level: number
@@ -13,13 +16,33 @@ type Row = {
 
 function toDto(r: Row): ClassDto {
   return {
-    id: r.id, parentId: r.parentId, level: r.level as 1 | 2 | 3,
+    id: r.id, version: r.version, parentId: r.parentId, level: r.level as 1 | 2 | 3,
     name: r.name, code: r.code, order: r.order,
+  }
+}
+
+function toAttrDto(d: {
+  id: string; classId: string; version: number; key: string; label: string
+  type: string; required: boolean; options: Prisma.JsonValue; order: number
+}): AttrDefDto {
+  return {
+    id: d.id, classId: d.classId, version: d.version, key: d.key, label: d.label,
+    type: d.type as AttrType, required: d.required,
+    options: Array.isArray(d.options) ? (d.options as string[]) : null,
+    order: d.order, inherited: false,
   }
 }
 
 function requireManage(ctx: Ctx) {
   if (!canManageClassification(ctx)) throw new Forbidden()
+}
+
+/**
+ * 조회 인가. 지금은 늘 true 지만 호출을 생략하지 않는다 —
+ * docs/design/07-permissions.md 가 정책이 바뀔 때 한 곳만 고치도록 요구한다.
+ */
+function requireRead(ctx: Ctx) {
+  if (!canReadClassification(ctx)) throw new NotFound()
 }
 
 /** 대 > 중 > 소 순서로 조상 체인을 만든다. 자신을 마지막에 포함한다. */
@@ -30,15 +53,29 @@ async function chainTopDown(classId: string): Promise<Row[]> {
   while (cur) {
     chain.unshift(cur)
     if (!cur.parentId) break
+    // parentId 순환이 생기면 여기서 멈춘다. 상한이 없으면 요청이 끝나지 않는다.
+    if (chain.length > MAX_DEPTH) throw new Conflict(`분류 ${classId} 의 상위 관계가 끊어져 있습니다.`)
     cur = await prisma.classification.findUnique({ where: { id: cur.parentId } })
   }
   return chain
 }
 
+function assertCode(code: string) {
+  if (!isValidCode(code)) throw new Invalid('코드는 영문 대문자 2~4자여야 합니다.')
+}
+
+function assertSelectOptions(type: AttrType, options: string[] | null | undefined) {
+  if (type !== 'select') return
+  if (!options || options.length === 0) {
+    throw new Invalid('select 타입은 선택지를 하나 이상 적어야 합니다.')
+  }
+}
+
 // ── 조회 ──────────────────────────────────────────────
 // 읽기만 하는 조회는 트랜잭션에 넣지 않는다. 잠금이 길어진다.
 
-export async function listClassTree(_ctx: Ctx): Promise<ClassNodeDto[]> {
+export async function listClassTree(ctx: Ctx): Promise<ClassNodeDto[]> {
+  requireRead(ctx)
   const rows = await prisma.classification.findMany({
     orderBy: [{ level: 'asc' }, { order: 'asc' }, { name: 'asc' }],
   })
@@ -54,30 +91,23 @@ export async function listClassTree(_ctx: Ctx): Promise<ClassNodeDto[]> {
   return roots
 }
 
-export async function getClass(_ctx: Ctx, id: string): Promise<ClassDto> {
+export async function getClass(ctx: Ctx, id: string): Promise<ClassDto> {
+  requireRead(ctx)
   const row = await prisma.classification.findUnique({ where: { id } })
   if (!row) throw new NotFound(id)
   return toDto(row)
 }
 
 /** 상속을 적용한 속성 정의. 등록 화면·목록 열·내보내기·검증이 모두 이걸 쓴다. */
-export async function listAttrDefs(_ctx: Ctx, classId: string): Promise<AttrDefDto[]> {
+export async function listAttrDefs(ctx: Ctx, classId: string): Promise<AttrDefDto[]> {
+  requireRead(ctx)
   const chain = await chainTopDown(classId)
   const defs = await prisma.attrDef.findMany({
     where: { classId: { in: chain.map((c) => c.id) } },
     orderBy: [{ order: 'asc' }, { key: 'asc' }],
   })
 
-  const perClass = chain.map((c) =>
-    defs
-      .filter((d) => d.classId === c.id)
-      .map((d): AttrDefDto => ({
-        id: d.id, classId: d.classId, key: d.key, label: d.label,
-        type: d.type as AttrType, required: d.required,
-        options: Array.isArray(d.options) ? (d.options as string[]) : null,
-        order: d.order, inherited: false,
-      })),
-  )
+  const perClass = chain.map((c) => defs.filter((d) => d.classId === c.id).map(toAttrDto))
   return mergeAttrDefs(perClass, classId)
 }
 
@@ -88,26 +118,36 @@ export async function createClass(
   input: { parentId: string | null; name: string; code: string },
 ): Promise<ClassDto> {
   requireManage(ctx)
-  if (!isValidCode(input.code)) throw new Conflict('코드는 영문 대문자 2~4자여야 합니다.')
+  assertCode(input.code)
 
-  const parent = input.parentId
-    ? await prisma.classification.findUnique({ where: { id: input.parentId } })
-    : null
-  if (input.parentId && !parent) throw new NotFound(input.parentId)
-
-  const level = childLevel(parent ? parent.level : null)
-
-  const last = await prisma.classification.findFirst({
-    where: { parentId: input.parentId },
-    orderBy: { order: 'desc' },
-  })
+  const name = input.name.trim()
+  if (!name) throw new Invalid('이름을 입력해야 합니다.')
 
   try {
-    const row = await prisma.classification.create({
-      data: {
-        parentId: input.parentId, level, name: input.name.trim(),
-        code: input.code, order: (last?.order ?? -1) + 1,
-      },
+    // 순번 계산과 insert 를 한 경계에 둔다. 밖에서 세면 동시 추가에서 order 가 겹친다.
+    const row = await prisma.$transaction(async (tx) => {
+      const parent = input.parentId
+        ? await tx.classification.findUnique({ where: { id: input.parentId } })
+        : null
+      if (input.parentId && !parent) throw new NotFound(input.parentId)
+      if (parent && parent.level >= MAX_DEPTH) {
+        throw new Conflict(`분류는 ${MAX_DEPTH}단계까지만 만듭니다.`)
+      }
+
+      const last = await tx.classification.findFirst({
+        where: { parentId: input.parentId },
+        orderBy: { order: 'desc' },
+      })
+
+      return tx.classification.create({
+        data: {
+          parentId: input.parentId,
+          level: childLevel(parent ? parent.level : null),
+          name,
+          code: input.code,
+          order: (last?.order ?? -1) + 1,
+        },
+      })
     })
     return toDto(row)
   } catch (e) {
@@ -121,16 +161,17 @@ export async function updateClass(
   input: { id: string; version: number; name?: string; code?: string; order?: number },
 ): Promise<ClassDto> {
   requireManage(ctx)
-  if (input.code !== undefined && !isValidCode(input.code)) {
-    throw new Conflict('코드는 영문 대문자 2~4자여야 합니다.')
-  }
+  if (input.code !== undefined) assertCode(input.code)
+
+  const name = input.name?.trim()
+  if (input.name !== undefined && !name) throw new Invalid('이름을 입력해야 합니다.')
 
   // 낙관적 잠금 — version 이 맞는 행만 바꾼다. 0건이면 그 사이 남이 고쳤다.
   try {
     const { count } = await prisma.classification.updateMany({
       where: { id: input.id, version: input.version },
       data: {
-        ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+        ...(name !== undefined ? { name } : {}),
         ...(input.code !== undefined ? { code: input.code } : {}),
         ...(input.order !== undefined ? { order: input.order } : {}),
         version: { increment: 1 },
@@ -142,7 +183,9 @@ export async function updateClass(
       throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
     }
   } catch (e) {
-    if (isUniqueViolation(e)) throw new Conflict(`코드 ${input.code} 는 이미 쓰고 있습니다.`)
+    if (isUniqueViolation(e) && input.code !== undefined) {
+      throw new Conflict(`코드 ${input.code} 는 이미 쓰고 있습니다.`)
+    }
     throw e
   }
 
@@ -152,6 +195,7 @@ export async function updateClass(
 /**
  * 분류 삭제. 자식이나 이 분류를 쓰는 자산이 있으면 막는다 — docs/screens.md.
  * 속성 정의는 분류에 딸린 것이므로 같은 트랜잭션에서 함께 지운다.
+ * 검사와 삭제 사이에 자산이 생기는 경우는 DB 의 외래키가 막고, 그 오류는 409 로 나간다.
  */
 export async function deleteClass(ctx: Ctx, id: string): Promise<void> {
   requireManage(ctx)
@@ -179,36 +223,34 @@ export async function createAttrDef(
   },
 ): Promise<AttrDefDto> {
   requireManage(ctx)
-  if (!isValidKey(input.key)) throw new Conflict('키는 영소문자로 시작하는 snake_case 여야 합니다.')
-  if (!ATTR_TYPES.includes(input.type)) throw new Conflict('허용되지 않은 타입입니다.')
-  if (input.type === 'select' && (!input.options || input.options.length === 0)) {
-    throw new Conflict('select 타입은 선택지를 하나 이상 적어야 합니다.')
-  }
+  if (!isValidKey(input.key)) throw new Invalid('키는 영소문자로 시작하는 snake_case 여야 합니다.')
+  if (!ATTR_TYPES.includes(input.type)) throw new Invalid('허용되지 않은 타입입니다.')
+  assertSelectOptions(input.type, input.options)
 
-  const cls = await prisma.classification.findUnique({ where: { id: input.classId } })
-  if (!cls) throw new NotFound(input.classId)
-
-  const last = await prisma.attrDef.findFirst({
-    where: { classId: input.classId },
-    orderBy: { order: 'desc' },
-  })
+  const label = input.label.trim()
+  if (!label) throw new Invalid('라벨을 입력해야 합니다.')
 
   try {
-    const d = await prisma.attrDef.create({
-      data: {
-        classId: input.classId, key: input.key, label: input.label.trim(),
-        type: input.type, required: input.required,
-        // nullable Json 에 null 을 그대로 넣을 수 없다. SQL NULL 은 Prisma.DbNull 이다.
-        options: input.type === 'select' && input.options ? input.options : Prisma.DbNull,
-        order: (last?.order ?? -1) + 1,
-      },
+    const d = await prisma.$transaction(async (tx) => {
+      const cls = await tx.classification.findUnique({ where: { id: input.classId } })
+      if (!cls) throw new NotFound(input.classId)
+
+      const last = await tx.attrDef.findFirst({
+        where: { classId: input.classId },
+        orderBy: { order: 'desc' },
+      })
+
+      return tx.attrDef.create({
+        data: {
+          classId: input.classId, key: input.key, label,
+          type: input.type, required: input.required,
+          // nullable Json 에 null 을 그대로 넣을 수 없다. SQL NULL 은 Prisma.DbNull 이다.
+          options: input.type === 'select' && input.options ? input.options : Prisma.DbNull,
+          order: (last?.order ?? -1) + 1,
+        },
+      })
     })
-    return {
-      id: d.id, classId: d.classId, key: d.key, label: d.label,
-      type: d.type as AttrType, required: d.required,
-      options: Array.isArray(d.options) ? (d.options as string[]) : null,
-      order: d.order, inherited: false,
-    }
+    return toAttrDto(d)
   } catch (e) {
     if (isUniqueViolation(e)) throw new Conflict(`키 ${input.key} 는 이 분류에 이미 있습니다.`)
     throw e
@@ -224,22 +266,29 @@ export async function updateAttrDef(
 ): Promise<void> {
   requireManage(ctx)
 
+  const current = await prisma.attrDef.findUnique({ where: { id: input.id } })
+  if (!current) throw new NotFound(input.id)
+
   // 키와 타입은 바꾸지 않는다. 이미 들어간 asset.attrs 의 값이 의미를 잃는다.
+  // select 의 선택지를 비우면 그 분류의 자산을 저장할 수 없게 되므로 막는다.
+  if (input.options !== undefined) {
+    assertSelectOptions(current.type as AttrType, input.options)
+  }
+
+  const label = input.label?.trim()
+  if (input.label !== undefined && !label) throw new Invalid('라벨을 입력해야 합니다.')
+
   const { count } = await prisma.attrDef.updateMany({
     where: { id: input.id, version: input.version },
     data: {
-      ...(input.label !== undefined ? { label: input.label.trim() } : {}),
+      ...(label !== undefined ? { label } : {}),
       ...(input.required !== undefined ? { required: input.required } : {}),
       ...(input.options !== undefined ? { options: input.options ?? Prisma.DbNull } : {}),
       ...(input.order !== undefined ? { order: input.order } : {}),
       version: { increment: 1 },
     },
   })
-  if (count === 0) {
-    const exists = await prisma.attrDef.findUnique({ where: { id: input.id } })
-    if (!exists) throw new NotFound(input.id)
-    throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
-  }
+  if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
 }
 
 /**

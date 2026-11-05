@@ -1,16 +1,18 @@
 // 코어가 모듈을 아는 유일한 지점. 다른 core 파일은 modules 를 import 하지 않는다.
 import { slots } from '@/modules'
 
+export type NavItem = { label: string; href: string; order: number }
+
 export type Slot = {
   id: string
   layer: 0 | 1 | 2 | 3
-  nav?: { label: string; href: string; order: number }
+  /** 화면이 여러 개인 모듈은 여기에 여러 줄을 적는다. */
+  navs?: NavItem[]
 }
 
-export function navItems() {
+export function navItems(): NavItem[] {
   return slots
-    .filter((s): s is Slot & { nav: NonNullable<Slot['nav']> } => Boolean(s.nav))
-    .map((s) => s.nav)
+    .flatMap((s) => s.navs ?? [])
     .sort((a, b) => a.order - b.order)
 }
 

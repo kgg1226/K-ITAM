@@ -11,8 +11,8 @@ export default async function ClassTreePage() {
   const canManage = canManageClassification(ctx)
 
   return (
-    <section className="cls">
-      <header className="cls__head">
+    <section className="classification">
+      <header className="classification__head">
         <h1>{ko.classTitle}</h1>
         <p>{ko.classHelp}</p>
       </header>

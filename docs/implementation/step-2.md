@@ -54,6 +54,14 @@ export class Conflict extends Error {
     this.name = 'Conflict'
   }
 }
+
+/** 입력 오류. 400 으로 내보낸다. zod 밖에서 형식을 거를 때 쓴다. */
+export class Invalid extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'Invalid'
+  }
+}
 ```
 
 **`core/domain/auth/ctx.ts`**
@@ -76,19 +84,16 @@ import type { Ctx } from './ctx'
 
 // 역할 기준은 docs/design/07-permissions.md 의 표다. 여기서만 읽는다.
 
-export function isAdmin(ctx: Ctx): boolean {
-  return ctx.role === 'ADMIN' || ctx.role === 'SUPERADMIN'
-}
+const ADMIN = ['ADMIN', 'SUPERADMIN'] as const
 
-/** 분류·속성 정의 변경. USER 는 불가, ADMIN 이상만 가능. */
-export function canManageClassification(ctx: Ctx): boolean {
-  return isAdmin(ctx)
-}
+export const isAdmin = (ctx: Ctx) => ADMIN.includes(ctx.role as never)
+export const isSuper = (ctx: Ctx) => ctx.role === 'SUPERADMIN'
 
-/** 분류·속성 조회는 전사 공개다. 자산 등록 화면이 이걸 읽어야 한다. */
-export function canReadClassification(_ctx: Ctx): boolean {
-  return true
-}
+/** 분류·속성 정의 조회는 전사 공개. 자산 등록 화면이 읽어야 한다. */
+export const canReadClassification = (_ctx: Ctx) => true
+
+/** 분류·속성 정의 변경은 ADMIN 이상. */
+export const canManageClassification = (ctx: Ctx) => isAdmin(ctx)
 ```
 
 **`core/auth/require-ctx.ts`**
@@ -119,7 +124,20 @@ export async function requireCtx(): Promise<Ctx> {
 // api 가 에러를 상태 코드로 옮기는 유일한 지점.
 // docs/rulebook/03-service.md 의 표를 그대로 구현한다.
 import { ZodError } from 'zod'
-import { Conflict, Forbidden, NotFound } from '@/core/domain/errors'
+import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
+
+/** Prisma 오류 코드 → 상태 코드. 여기서 걸러내지 않으면 전부 500 으로 샌다. */
+const PRISMA_STATUS: Record<string, number> = {
+  P2002: 409, // 유니크 제약 위반
+  P2003: 409, // 외래키 제약 — 참조가 남아 있어 지울 수 없음
+  P2025: 404, // 대상 행이 그 사이 사라짐
+  P2023: 400, // 값의 형식이 컬럼 타입과 맞지 않음 (uuid 아닌 문자열 등)
+}
+
+function prismaCode(e: unknown): string | null {
+  const code = typeof e === 'object' && e !== null ? (e as { code?: unknown }).code : null
+  return typeof code === 'string' && code.startsWith('P') ? code : null
+}
 
 export function toResponse(e: unknown): Response {
   // 없음과 권한 없음을 구분해 내보내지 않는다. 존재 여부가 드러난다.
@@ -127,12 +145,38 @@ export function toResponse(e: unknown): Response {
     return Response.json({ message: '찾을 수 없습니다.' }, { status: 404 })
   }
   if (e instanceof ZodError) {
-    return Response.json({ message: '입력이 올바르지 않습니다.' }, { status: 400 })
+    return Response.json({ message: zodMessage(e) }, { status: 400 })
+  }
+  // 본문이 JSON 이 아닐 때 req.json() 이 던진다. 입력 오류이므로 400 이다.
+  if (e instanceof SyntaxError) {
+    return Response.json({ message: '본문이 올바른 JSON 이 아닙니다.' }, { status: 400 })
+  }
+  if (e instanceof Invalid) {
+    return Response.json({ message: e.message }, { status: 400 })
   }
   if (e instanceof Conflict) {
     return Response.json({ message: e.message }, { status: 409 })
   }
+
+  const code = prismaCode(e)
+  if (code && PRISMA_STATUS[code]) {
+    const status = PRISMA_STATUS[code]
+    const message =
+      status === 409 ? '다른 자료가 이 값을 참조하고 있어 처리할 수 없습니다.'
+      : status === 404 ? '찾을 수 없습니다.'
+      : '입력 값의 형식이 올바르지 않습니다.'
+    return Response.json({ message }, { status })
+  }
+
   return Response.json({ message: '처리 중 문제가 생겼습니다.' }, { status: 500 })
+}
+
+/** 어느 칸이 왜 틀렸는지 적는다. 필드 이름만 쓰므로 개인정보가 섞이지 않는다. */
+function zodMessage(e: ZodError): string {
+  const first = e.issues[0]
+  if (!first) return '입력이 올바르지 않습니다.'
+  const where = first.path.filter((p) => typeof p !== 'number').join('.')
+  return where ? `${where} 칸의 값이 올바르지 않습니다.` : '입력이 올바르지 않습니다.'
 }
 
 /** api 핸들러를 감싼다. 핸들러마다 try/catch 를 반복하지 않는다. */
@@ -199,6 +243,8 @@ model AttrDef {
   options  Json?
   order    Int            @default(0)
   version  Int            @default(0)
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
 
   @@unique([classId, key])
   @@index([classId])
@@ -239,6 +285,8 @@ export type AttrType = 'text' | 'number' | 'select' | 'date' | 'boolean'
 export type AttrDefDto = {
   id: string
   classId: string
+  /** 낙관적 잠금용. 수정 요청에 그대로 돌려줘야 하므로 dto 에 포함한다. */
+  version: number
   key: string
   label: string
   type: AttrType
@@ -251,6 +299,8 @@ export type AttrDefDto = {
 
 export type ClassDto = {
   id: string
+  /** 낙관적 잠금용. 수정 요청에 그대로 돌려줘야 하므로 dto 에 포함한다. */
+  version: number
   parentId: string | null
   level: 1 | 2 | 3
   name: string
@@ -316,13 +366,22 @@ export function childLevel(parentLevel: number | null): 1 | 2 | 3 {
  * 같은 key 가 상위와 하위에 있으면 하위가 이긴다 — docs/design/02-data-model.md.
  */
 export function mergeAttrDefs(chainTopDown: AttrDefDto[][], leafClassId: string): AttrDefDto[] {
-  const byKey = new Map<string, AttrDefDto>()
-  for (const defs of chainTopDown) {
+  // key → {정의, 그 정의가 온 단계}. 같은 key 는 뒤(하위)가 앞을 덮는다.
+  const byKey = new Map<string, { def: AttrDefDto; depth: number }>()
+  chainTopDown.forEach((defs, depth) => {
     for (const d of defs) {
-      byKey.set(d.key, { ...d, inherited: d.classId !== leafClassId })
+      byKey.set(d.key, { def: { ...d, inherited: d.classId !== leafClassId }, depth })
     }
-  }
-  return [...byKey.values()].sort((a, b) => a.order - b.order || a.key.localeCompare(b.key))
+  })
+
+  // 상위 단계부터 보여준다 — order 는 분류마다 0 부터 매겨지므로
+  // 단계를 먼저 보지 않으면 상속 칸이 하위 칸 사이에 끼어든다.
+  return [...byKey.values()]
+    .sort((a, b) =>
+      a.depth - b.depth ||
+      a.def.order - b.def.order ||
+      a.def.key.localeCompare(b.def.key))
+    .map((x) => x.def)
 }
 
 /**
@@ -335,7 +394,9 @@ export function validateAttrValues(
 ): string[] {
   const errors: string[] = []
   for (const d of defs) {
-    const v = attrs[d.key]
+    // 공백만 있는 문자열은 빈 값으로 본다. 그대로 두면 필수 칸을 스페이스로 통과한다.
+    const raw = attrs[d.key]
+    const v = typeof raw === 'string' ? raw.trim() : raw
     const empty = v === undefined || v === null || v === ''
     if (empty) {
       if (d.required) errors.push(`${d.label} 을(를) 입력해야 합니다.`)
@@ -347,10 +408,16 @@ export function validateAttrValues(
         else if (v.length > 500) errors.push(`${d.label} 은(는) 500자를 넘을 수 없습니다.`)
         break
       case 'number':
-        if (typeof v !== 'number' || Number.isNaN(v)) errors.push(`${d.label} 은(는) 숫자여야 합니다.`)
+        // Number.isNaN 만으로는 Infinity 가 통과한다. jsonb 에 무한대를 넣을 수 없다.
+        if (typeof v !== 'number' || !Number.isFinite(v)) {
+          errors.push(`${d.label} 은(는) 유한한 숫자여야 합니다.`)
+        }
         break
       case 'select':
-        if (typeof v !== 'string' || !(d.options ?? []).includes(v)) {
+        if (!d.options || d.options.length === 0) {
+          // 값이 아니라 정의가 잘못된 경우다. 값 탓으로 돌리면 원인을 못 찾는다.
+          errors.push(`${d.label} 의 선택지가 비어 있습니다. 속성 정의를 고쳐야 합니다.`)
+        } else if (typeof v !== 'string' || !d.options.includes(v)) {
           errors.push(`${d.label} 은(는) 목록에 있는 값이어야 합니다.`)
         }
         break
@@ -376,7 +443,7 @@ import { childLevel, isValidCode, isValidKey, mergeAttrDefs, validateAttrValues 
 import type { AttrDefDto } from './dto'
 
 const def = (o: Partial<AttrDefDto>): AttrDefDto => ({
-  id: 'd', classId: 'c', key: 'k', label: '라벨', type: 'text',
+  id: 'd', classId: 'c', version: 0, key: 'k', label: '라벨', type: 'text',
   required: false, options: null, order: 0, inherited: false, ...o,
 })
 
@@ -452,6 +519,61 @@ describe('값 검증', () => {
     expect(validateAttrValues([def({ key: 'ram' })], { ram: 'x', 지워진키: 'y' })).toHaveLength(0)
   })
 })
+
+describe('값 검증 — 경계', () => {
+  it('공백만 있는 값은 빈 값으로 본다', () => {
+    expect(validateAttrValues([def({ required: true })], { k: '   ' })).toHaveLength(1)
+  })
+
+  it('무한대는 숫자로 보지 않는다', () => {
+    const d = def({ type: 'number' })
+    expect(validateAttrValues([d], { k: 0 })).toHaveLength(0)
+    expect(validateAttrValues([d], { k: Infinity })).toHaveLength(1)
+    expect(validateAttrValues([d], { k: -Infinity })).toHaveLength(1)
+  })
+
+  it('false 는 boolean 의 유효한 값이다', () => {
+    expect(validateAttrValues([def({ type: 'boolean', required: true })], { k: false })).toHaveLength(0)
+  })
+
+  it('text 는 500자까지 받고 501자를 거부한다', () => {
+    const d = def({ type: 'text' })
+    expect(validateAttrValues([d], { k: 'a'.repeat(500) })).toHaveLength(0)
+    expect(validateAttrValues([d], { k: 'a'.repeat(501) })).toHaveLength(1)
+  })
+
+  it('선택지가 빈 select 정의는 값 문제가 아니라 정의 문제로 알린다', () => {
+    const errs = validateAttrValues([def({ type: 'select', options: [] })], { k: '8GB' })
+    expect(errs[0]).toContain('속성 정의')
+  })
+})
+
+describe('상속 표시 순서', () => {
+  it('상위 단계가 먼저 오고, 같은 단계 안에서 order 순이다', () => {
+    const merged = mergeAttrDefs(
+      [
+        [def({ classId: 'top', key: 'brand', order: 0 })],
+        [def({ classId: 'mid', key: 'ram', order: 0 })],
+        [def({ classId: 'leaf', key: 'aaa', order: 0 }), def({ classId: 'leaf', key: 'bbb', order: 1 })],
+      ],
+      'leaf',
+    )
+    expect(merged.map((d) => d.key)).toEqual(['brand', 'ram', 'aaa', 'bbb'])
+  })
+
+  it('하위가 같은 key 를 덮으면 하위 위치로 간다', () => {
+    const merged = mergeAttrDefs(
+      [
+        [def({ classId: 'mid', key: 'ram', order: 0 })],
+        [def({ classId: 'leaf', key: 'ssd', order: 0 }), def({ classId: 'leaf', key: 'ram', order: 1, label: '하위 램' })],
+      ],
+      'leaf',
+    )
+    expect(merged.map((d) => d.key)).toEqual(['ssd', 'ram'])
+    expect(merged[1].label).toBe('하위 램')
+    expect(merged[1].inherited).toBe(false)
+  })
+})
 ```
 
 ---
@@ -466,10 +588,13 @@ describe('값 검증', () => {
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { canManageClassification } from '@/core/domain/auth/policy'
-import { Conflict, Forbidden, NotFound } from '@/core/domain/errors'
+import { canManageClassification, canReadClassification } from '@/core/domain/auth/policy'
+import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import type { AttrDefDto, AttrType, ClassDto, ClassNodeDto } from './dto'
 import { ATTR_TYPES, childLevel, isValidCode, isValidKey, mergeAttrDefs } from './rules'
+
+/** 분류 트리는 3단계다. 체인을 따라갈 때 이 횟수를 넘으면 데이터가 깨진 것이다. */
+const MAX_DEPTH = 3
 
 type Row = {
   id: string; parentId: string | null; level: number
@@ -478,13 +603,33 @@ type Row = {
 
 function toDto(r: Row): ClassDto {
   return {
-    id: r.id, parentId: r.parentId, level: r.level as 1 | 2 | 3,
+    id: r.id, version: r.version, parentId: r.parentId, level: r.level as 1 | 2 | 3,
     name: r.name, code: r.code, order: r.order,
+  }
+}
+
+function toAttrDto(d: {
+  id: string; classId: string; version: number; key: string; label: string
+  type: string; required: boolean; options: Prisma.JsonValue; order: number
+}): AttrDefDto {
+  return {
+    id: d.id, classId: d.classId, version: d.version, key: d.key, label: d.label,
+    type: d.type as AttrType, required: d.required,
+    options: Array.isArray(d.options) ? (d.options as string[]) : null,
+    order: d.order, inherited: false,
   }
 }
 
 function requireManage(ctx: Ctx) {
   if (!canManageClassification(ctx)) throw new Forbidden()
+}
+
+/**
+ * 조회 인가. 지금은 늘 true 지만 호출을 생략하지 않는다 —
+ * docs/design/07-permissions.md 가 정책이 바뀔 때 한 곳만 고치도록 요구한다.
+ */
+function requireRead(ctx: Ctx) {
+  if (!canReadClassification(ctx)) throw new NotFound()
 }
 
 /** 대 > 중 > 소 순서로 조상 체인을 만든다. 자신을 마지막에 포함한다. */
@@ -495,15 +640,29 @@ async function chainTopDown(classId: string): Promise<Row[]> {
   while (cur) {
     chain.unshift(cur)
     if (!cur.parentId) break
+    // parentId 순환이 생기면 여기서 멈춘다. 상한이 없으면 요청이 끝나지 않는다.
+    if (chain.length > MAX_DEPTH) throw new Conflict(`분류 ${classId} 의 상위 관계가 끊어져 있습니다.`)
     cur = await prisma.classification.findUnique({ where: { id: cur.parentId } })
   }
   return chain
 }
 
+function assertCode(code: string) {
+  if (!isValidCode(code)) throw new Invalid('코드는 영문 대문자 2~4자여야 합니다.')
+}
+
+function assertSelectOptions(type: AttrType, options: string[] | null | undefined) {
+  if (type !== 'select') return
+  if (!options || options.length === 0) {
+    throw new Invalid('select 타입은 선택지를 하나 이상 적어야 합니다.')
+  }
+}
+
 // ── 조회 ──────────────────────────────────────────────
 // 읽기만 하는 조회는 트랜잭션에 넣지 않는다. 잠금이 길어진다.
 
-export async function listClassTree(_ctx: Ctx): Promise<ClassNodeDto[]> {
+export async function listClassTree(ctx: Ctx): Promise<ClassNodeDto[]> {
+  requireRead(ctx)
   const rows = await prisma.classification.findMany({
     orderBy: [{ level: 'asc' }, { order: 'asc' }, { name: 'asc' }],
   })
@@ -519,30 +678,23 @@ export async function listClassTree(_ctx: Ctx): Promise<ClassNodeDto[]> {
   return roots
 }
 
-export async function getClass(_ctx: Ctx, id: string): Promise<ClassDto> {
+export async function getClass(ctx: Ctx, id: string): Promise<ClassDto> {
+  requireRead(ctx)
   const row = await prisma.classification.findUnique({ where: { id } })
   if (!row) throw new NotFound(id)
   return toDto(row)
 }
 
 /** 상속을 적용한 속성 정의. 등록 화면·목록 열·내보내기·검증이 모두 이걸 쓴다. */
-export async function listAttrDefs(_ctx: Ctx, classId: string): Promise<AttrDefDto[]> {
+export async function listAttrDefs(ctx: Ctx, classId: string): Promise<AttrDefDto[]> {
+  requireRead(ctx)
   const chain = await chainTopDown(classId)
   const defs = await prisma.attrDef.findMany({
     where: { classId: { in: chain.map((c) => c.id) } },
     orderBy: [{ order: 'asc' }, { key: 'asc' }],
   })
 
-  const perClass = chain.map((c) =>
-    defs
-      .filter((d) => d.classId === c.id)
-      .map((d): AttrDefDto => ({
-        id: d.id, classId: d.classId, key: d.key, label: d.label,
-        type: d.type as AttrType, required: d.required,
-        options: Array.isArray(d.options) ? (d.options as string[]) : null,
-        order: d.order, inherited: false,
-      })),
-  )
+  const perClass = chain.map((c) => defs.filter((d) => d.classId === c.id).map(toAttrDto))
   return mergeAttrDefs(perClass, classId)
 }
 
@@ -553,26 +705,36 @@ export async function createClass(
   input: { parentId: string | null; name: string; code: string },
 ): Promise<ClassDto> {
   requireManage(ctx)
-  if (!isValidCode(input.code)) throw new Conflict('코드는 영문 대문자 2~4자여야 합니다.')
+  assertCode(input.code)
 
-  const parent = input.parentId
-    ? await prisma.classification.findUnique({ where: { id: input.parentId } })
-    : null
-  if (input.parentId && !parent) throw new NotFound(input.parentId)
-
-  const level = childLevel(parent ? parent.level : null)
-
-  const last = await prisma.classification.findFirst({
-    where: { parentId: input.parentId },
-    orderBy: { order: 'desc' },
-  })
+  const name = input.name.trim()
+  if (!name) throw new Invalid('이름을 입력해야 합니다.')
 
   try {
-    const row = await prisma.classification.create({
-      data: {
-        parentId: input.parentId, level, name: input.name.trim(),
-        code: input.code, order: (last?.order ?? -1) + 1,
-      },
+    // 순번 계산과 insert 를 한 경계에 둔다. 밖에서 세면 동시 추가에서 order 가 겹친다.
+    const row = await prisma.$transaction(async (tx) => {
+      const parent = input.parentId
+        ? await tx.classification.findUnique({ where: { id: input.parentId } })
+        : null
+      if (input.parentId && !parent) throw new NotFound(input.parentId)
+      if (parent && parent.level >= MAX_DEPTH) {
+        throw new Conflict(`분류는 ${MAX_DEPTH}단계까지만 만듭니다.`)
+      }
+
+      const last = await tx.classification.findFirst({
+        where: { parentId: input.parentId },
+        orderBy: { order: 'desc' },
+      })
+
+      return tx.classification.create({
+        data: {
+          parentId: input.parentId,
+          level: childLevel(parent ? parent.level : null),
+          name,
+          code: input.code,
+          order: (last?.order ?? -1) + 1,
+        },
+      })
     })
     return toDto(row)
   } catch (e) {
@@ -586,16 +748,17 @@ export async function updateClass(
   input: { id: string; version: number; name?: string; code?: string; order?: number },
 ): Promise<ClassDto> {
   requireManage(ctx)
-  if (input.code !== undefined && !isValidCode(input.code)) {
-    throw new Conflict('코드는 영문 대문자 2~4자여야 합니다.')
-  }
+  if (input.code !== undefined) assertCode(input.code)
+
+  const name = input.name?.trim()
+  if (input.name !== undefined && !name) throw new Invalid('이름을 입력해야 합니다.')
 
   // 낙관적 잠금 — version 이 맞는 행만 바꾼다. 0건이면 그 사이 남이 고쳤다.
   try {
     const { count } = await prisma.classification.updateMany({
       where: { id: input.id, version: input.version },
       data: {
-        ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+        ...(name !== undefined ? { name } : {}),
         ...(input.code !== undefined ? { code: input.code } : {}),
         ...(input.order !== undefined ? { order: input.order } : {}),
         version: { increment: 1 },
@@ -607,7 +770,9 @@ export async function updateClass(
       throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
     }
   } catch (e) {
-    if (isUniqueViolation(e)) throw new Conflict(`코드 ${input.code} 는 이미 쓰고 있습니다.`)
+    if (isUniqueViolation(e) && input.code !== undefined) {
+      throw new Conflict(`코드 ${input.code} 는 이미 쓰고 있습니다.`)
+    }
     throw e
   }
 
@@ -617,6 +782,7 @@ export async function updateClass(
 /**
  * 분류 삭제. 자식이나 이 분류를 쓰는 자산이 있으면 막는다 — docs/screens.md.
  * 속성 정의는 분류에 딸린 것이므로 같은 트랜잭션에서 함께 지운다.
+ * 검사와 삭제 사이에 자산이 생기는 경우는 DB 의 외래키가 막고, 그 오류는 409 로 나간다.
  */
 export async function deleteClass(ctx: Ctx, id: string): Promise<void> {
   requireManage(ctx)
@@ -644,36 +810,34 @@ export async function createAttrDef(
   },
 ): Promise<AttrDefDto> {
   requireManage(ctx)
-  if (!isValidKey(input.key)) throw new Conflict('키는 영소문자로 시작하는 snake_case 여야 합니다.')
-  if (!ATTR_TYPES.includes(input.type)) throw new Conflict('허용되지 않은 타입입니다.')
-  if (input.type === 'select' && (!input.options || input.options.length === 0)) {
-    throw new Conflict('select 타입은 선택지를 하나 이상 적어야 합니다.')
-  }
+  if (!isValidKey(input.key)) throw new Invalid('키는 영소문자로 시작하는 snake_case 여야 합니다.')
+  if (!ATTR_TYPES.includes(input.type)) throw new Invalid('허용되지 않은 타입입니다.')
+  assertSelectOptions(input.type, input.options)
 
-  const cls = await prisma.classification.findUnique({ where: { id: input.classId } })
-  if (!cls) throw new NotFound(input.classId)
-
-  const last = await prisma.attrDef.findFirst({
-    where: { classId: input.classId },
-    orderBy: { order: 'desc' },
-  })
+  const label = input.label.trim()
+  if (!label) throw new Invalid('라벨을 입력해야 합니다.')
 
   try {
-    const d = await prisma.attrDef.create({
-      data: {
-        classId: input.classId, key: input.key, label: input.label.trim(),
-        type: input.type, required: input.required,
-        // nullable Json 에 null 을 그대로 넣을 수 없다. SQL NULL 은 Prisma.DbNull 이다.
-        options: input.type === 'select' && input.options ? input.options : Prisma.DbNull,
-        order: (last?.order ?? -1) + 1,
-      },
+    const d = await prisma.$transaction(async (tx) => {
+      const cls = await tx.classification.findUnique({ where: { id: input.classId } })
+      if (!cls) throw new NotFound(input.classId)
+
+      const last = await tx.attrDef.findFirst({
+        where: { classId: input.classId },
+        orderBy: { order: 'desc' },
+      })
+
+      return tx.attrDef.create({
+        data: {
+          classId: input.classId, key: input.key, label,
+          type: input.type, required: input.required,
+          // nullable Json 에 null 을 그대로 넣을 수 없다. SQL NULL 은 Prisma.DbNull 이다.
+          options: input.type === 'select' && input.options ? input.options : Prisma.DbNull,
+          order: (last?.order ?? -1) + 1,
+        },
+      })
     })
-    return {
-      id: d.id, classId: d.classId, key: d.key, label: d.label,
-      type: d.type as AttrType, required: d.required,
-      options: Array.isArray(d.options) ? (d.options as string[]) : null,
-      order: d.order, inherited: false,
-    }
+    return toAttrDto(d)
   } catch (e) {
     if (isUniqueViolation(e)) throw new Conflict(`키 ${input.key} 는 이 분류에 이미 있습니다.`)
     throw e
@@ -689,22 +853,29 @@ export async function updateAttrDef(
 ): Promise<void> {
   requireManage(ctx)
 
+  const current = await prisma.attrDef.findUnique({ where: { id: input.id } })
+  if (!current) throw new NotFound(input.id)
+
   // 키와 타입은 바꾸지 않는다. 이미 들어간 asset.attrs 의 값이 의미를 잃는다.
+  // select 의 선택지를 비우면 그 분류의 자산을 저장할 수 없게 되므로 막는다.
+  if (input.options !== undefined) {
+    assertSelectOptions(current.type as AttrType, input.options)
+  }
+
+  const label = input.label?.trim()
+  if (input.label !== undefined && !label) throw new Invalid('라벨을 입력해야 합니다.')
+
   const { count } = await prisma.attrDef.updateMany({
     where: { id: input.id, version: input.version },
     data: {
-      ...(input.label !== undefined ? { label: input.label.trim() } : {}),
+      ...(label !== undefined ? { label } : {}),
       ...(input.required !== undefined ? { required: input.required } : {}),
       ...(input.options !== undefined ? { options: input.options ?? Prisma.DbNull } : {}),
       ...(input.order !== undefined ? { order: input.order } : {}),
       version: { increment: 1 },
     },
   })
-  if (count === 0) {
-    const exists = await prisma.attrDef.findUnique({ where: { id: input.id } })
-    if (!exists) throw new NotFound(input.id)
-    throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
-  }
+  if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
 }
 
 /**
@@ -734,13 +905,21 @@ function isUniqueViolation(e: unknown): boolean {
 ```ts
 // 다른 모듈에 공개하는 읽기 전용 창구. 쓰기는 공개하지 않는다.
 import type { Ctx } from '@/core/domain/auth/ctx'
+import { canReadClassification } from '@/core/domain/auth/policy'
 import { prisma } from '@/core/infra/db'
+import { Conflict, NotFound } from '@/core/domain/errors'
 import type { AttrDefDto, ClassDto, ClassPathDto } from './dto'
 import { listAttrDefs } from './service'
 import { validateAttrValues } from './rules'
 
+const MAX_DEPTH = 3
+
+function requireRead(ctx: Ctx) {
+  if (!canReadClassification(ctx)) throw new NotFound()
+}
+
 /** 자산 등록·수정 화면이 입력칸을 그릴 때 쓴다. 상속이 적용된 목록이다. */
-export async function getResolvedAttrDefs(ctx: Ctx, classId: string): Promise<AttrDefDto[]> {
+export async function listResolvedAttrDefs(ctx: Ctx, classId: string): Promise<AttrDefDto[]> {
   return listAttrDefs(ctx, classId)
 }
 
@@ -755,22 +934,28 @@ export async function validateAttrs(
 }
 
 /** 목록·상세에서 "노트북 > 맥북 > 14인치" 처럼 보여줄 때 쓴다. */
-export async function getClassPath(_ctx: Ctx, classId: string): Promise<ClassPathDto> {
+export async function getClassPath(ctx: Ctx, classId: string): Promise<ClassPathDto> {
+  requireRead(ctx)
   const names: string[] = []
   const codes: string[] = []
+
   let cur = await prisma.classification.findUnique({ where: { id: classId } })
+  // 없는 분류에 빈 경로를 돌려주면 끊어진 참조가 조용히 묻힌다.
+  if (!cur) throw new NotFound(classId)
+
   while (cur) {
     names.unshift(cur.name)
     codes.unshift(cur.code)
-    cur = cur.parentId
-      ? await prisma.classification.findUnique({ where: { id: cur.parentId } })
-      : null
+    if (!cur.parentId) break
+    if (names.length > MAX_DEPTH) throw new Conflict(`분류 ${classId} 의 상위 관계가 끊어져 있습니다.`)
+    cur = await prisma.classification.findUnique({ where: { id: cur.parentId } })
   }
   return { id: classId, names, codes }
 }
 
 /** 자산에 붙일 수 있는 분류만. asset.classId 는 말단 분류만 가리킨다. */
-export async function listLeafClasses(_ctx: Ctx): Promise<ClassDto[]> {
+export async function listLeafClasses(ctx: Ctx): Promise<ClassDto[]> {
+  requireRead(ctx)
   const rows = await prisma.classification.findMany({
     orderBy: [{ level: 'asc' }, { order: 'asc' }],
     include: { _count: { select: { children: true } } },
@@ -778,7 +963,7 @@ export async function listLeafClasses(_ctx: Ctx): Promise<ClassDto[]> {
   return rows
     .filter((r) => r._count.children === 0)
     .map((r) => ({
-      id: r.id, parentId: r.parentId, level: r.level as 1 | 2 | 3,
+      id: r.id, version: r.version, parentId: r.parentId, level: r.level as 1 | 2 | 3,
       name: r.name, code: r.code, order: r.order,
     }))
 }
@@ -794,10 +979,14 @@ export async function listLeafClasses(_ctx: Ctx): Promise<ClassDto[]> {
 import type { Slot } from '@/core/slots'
 
 // 층 0 — 다른 모듈을 참조하지 않는다. CLAUDE.md 의 층 표를 따른다.
+// 화면이 둘이므로 navs 에 두 줄을 적는다. 하나만 적으면 나머지 화면은 진입점이 없다.
 export const slot: Slot = {
   id: 'classification',
   layer: 0,
-  nav: { label: '분류', href: '/settings/classification', order: 90 },
+  navs: [
+    { label: '분류', href: '/settings/classification', order: 90 },
+    { label: '속성 정의', href: '/settings/attributes', order: 91 },
+  ],
 }
 ```
 
@@ -815,19 +1004,48 @@ export const slots: Slot[] = [classification]
 
 ```ts
 // 화면 문구를 한곳에 모은다. 모듈을 지우면 함께 사라진다.
+// JSX 에 한국어를 직접 박지 않는다 — 반만 지키면 모듈을 지울 때 문구가 남는다.
 export const ko = {
   classTitle: '분류 관리',
   classHelp: '대 · 중 · 소 3단계까지 만들 수 있습니다. 자산번호의 {분류} 자리에 코드가 들어갑니다.',
-  classEmpty: '등록된 분류가 없습니다. 먼저 대분류를 추가하세요.',
+  classEmpty: '등록된 분류가 없습니다. 아래에서 대분류를 먼저 추가하세요.',
+  colClass: '분류',
+  colCode: '코드',
+  colLevel: '단계',
+  levels: ['', '대', '중', '소'],
+  parentLabel: '상위 분류',
+  parentRoot: '(대분류로 추가)',
+  nameLabel: '이름',
+  codeLabel: '코드',
+
   attrTitle: '속성 정의',
   attrHelp: '여기 적은 칸이 자산 등록 화면과 목록 열과 내보내기 칼럼을 함께 만듭니다.',
-  attrEmpty: '이 분류에는 속성이 없습니다. 상위 분류에서 물려받은 것만 아래에 보입니다.',
+  attrEmpty: '이 분류에는 속성이 없습니다. 아래에서 첫 속성을 추가하세요.',
   attrPickClass: '분류를 먼저 고르세요.',
+  attrClassGone: '고른 분류가 없습니다. 지워졌을 수 있습니다. 다시 고르세요.',
+  attrLoad: '불러오기',
+  colKey: '키',
+  colLabel: '라벨',
+  colType: '타입',
+  colRequired: '필수',
+  colOrder: '순서',
+  colSource: '출처',
+  required: '필수',
   inherited: '상위에서 물려받음',
+  keyLabel: '키',
+  labelLabel: '라벨',
+  typeLabel: '타입',
+  optionsLabel: '선택지 (쉼표로 구분)',
+
+  actions: '동작',
   add: '추가',
+  rename: '이름 바꾸기',
   save: '저장',
   remove: '삭제',
   cancel: '취소',
+  up: '위로',
+  down: '아래로',
+  failed: '요청이 처리되지 않았습니다. 잠시 뒤 다시 시도하세요.',
 } as const
 ```
 
@@ -845,10 +1063,11 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
 import { createClass, listClassTree } from '../service'
 
+// 형식은 여기서 막는다. 룰북 03 의 표에서 입력 오류는 400 이다.
 const CreateInput = z.object({
   parentId: z.string().uuid().nullable(),
-  name: z.string().min(1).max(60),
-  code: z.string().min(2).max(4),
+  name: z.string().trim().min(1).max(60),
+  code: z.string().regex(/^[A-Z]{2,4}$/, '코드는 영문 대문자 2~4자'),
 })
 
 export const GET = handler(async () => {
@@ -871,10 +1090,12 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
 import { deleteClass, updateClass } from '../service'
 
+const Id = z.string().uuid()
+
 const UpdateInput = z.object({
   version: z.number().int().min(0),
-  name: z.string().min(1).max(60).optional(),
-  code: z.string().min(2).max(4).optional(),
+  name: z.string().trim().min(1).max(60).optional(),
+  code: z.string().regex(/^[A-Z]{2,4}$/, '코드는 영문 대문자 2~4자').optional(),
   order: z.number().int().min(0).optional(),
 })
 
@@ -882,14 +1103,15 @@ type Params = { params: Promise<{ id: string }> }
 
 export const PATCH = handler(async (req: Request, { params }: Params) => {
   const ctx = await requireCtx()
-  const { id } = await params
+  // 경로 인자도 검증한다. uuid 가 아닌 값이 Prisma 까지 가면 500 으로 샌다.
+  const id = Id.parse((await params).id)
   const input = UpdateInput.parse(await req.json())
   return Response.json(await updateClass(ctx, { id, ...input }))
 })
 
 export const DELETE = handler(async (_req: Request, { params }: Params) => {
   const ctx = await requireCtx()
-  const { id } = await params
+  const id = Id.parse((await params).id)
   await deleteClass(ctx, id)
   return new Response(null, { status: 204 })
 })
@@ -903,26 +1125,42 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
 import { createAttrDef, listAttrDefs } from '../service'
 
-const CreateInput = z.object({
-  classId: z.string().uuid(),
-  key: z.string().min(1).max(30),
-  label: z.string().min(1).max(60),
-  type: z.enum(['text', 'number', 'select', 'date', 'boolean']),
-  required: z.boolean(),
-  options: z.array(z.string().min(1)).nullable(),
-})
+const ClassId = z.string().uuid()
+
+// select 일 때만 선택지를 요구한다. 빈 배열은 받지 않는다 —
+// 선택지가 없는 select 는 그 분류의 자산을 저장할 수 없게 만든다.
+const CreateInput = z.discriminatedUnion('type', [
+  z.object({
+    classId: ClassId,
+    key: z.string().regex(/^[a-z][a-z0-9_]{0,29}$/, '키는 영소문자 snake_case'),
+    label: z.string().trim().min(1).max(60),
+    type: z.literal('select'),
+    required: z.boolean(),
+    options: z.array(z.string().trim().min(1).max(60)).min(1).max(50),
+  }),
+  z.object({
+    classId: ClassId,
+    key: z.string().regex(/^[a-z][a-z0-9_]{0,29}$/, '키는 영소문자 snake_case'),
+    label: z.string().trim().min(1).max(60),
+    type: z.enum(['text', 'number', 'date', 'boolean']),
+    required: z.boolean(),
+    options: z.null().optional(),
+  }),
+])
 
 export const GET = handler(async (req: Request) => {
   const ctx = await requireCtx()
-  const classId = new URL(req.url).searchParams.get('classId')
-  if (!classId) return Response.json({ message: 'classId 가 필요합니다.' }, { status: 400 })
+  const classId = ClassId.parse(new URL(req.url).searchParams.get('classId'))
   return Response.json(await listAttrDefs(ctx, classId))
 })
 
 export const POST = handler(async (req: Request) => {
   const ctx = await requireCtx()
   const input = CreateInput.parse(await req.json())
-  return Response.json(await createAttrDef(ctx, input), { status: 201 })
+  return Response.json(
+    await createAttrDef(ctx, { ...input, options: input.options ?? null }),
+    { status: 201 },
+  )
 })
 ```
 
@@ -934,11 +1172,14 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
 import { deleteAttrDef, updateAttrDef } from '../service'
 
+const Id = z.string().uuid()
+
+// 키와 타입은 바꾸지 않는다. 이미 들어간 asset.attrs 의 값이 의미를 잃는다.
 const UpdateInput = z.object({
   version: z.number().int().min(0),
-  label: z.string().min(1).max(60).optional(),
+  label: z.string().trim().min(1).max(60).optional(),
   required: z.boolean().optional(),
-  options: z.array(z.string().min(1)).nullable().optional(),
+  options: z.array(z.string().trim().min(1).max(60)).min(1).max(50).nullable().optional(),
   order: z.number().int().min(0).optional(),
 })
 
@@ -946,7 +1187,7 @@ type Params = { params: Promise<{ id: string }> }
 
 export const PATCH = handler(async (req: Request, { params }: Params) => {
   const ctx = await requireCtx()
-  const { id } = await params
+  const id = Id.parse((await params).id)
   const input = UpdateInput.parse(await req.json())
   await updateAttrDef(ctx, { id, ...input })
   return new Response(null, { status: 204 })
@@ -954,7 +1195,7 @@ export const PATCH = handler(async (req: Request, { params }: Params) => {
 
 export const DELETE = handler(async (_req: Request, { params }: Params) => {
   const ctx = await requireCtx()
-  const { id } = await params
+  const id = Id.parse((await params).id)
   await deleteAttrDef(ctx, id)
   return new Response(null, { status: 204 })
 })
@@ -1008,8 +1249,8 @@ export default async function ClassTreePage() {
   const canManage = canManageClassification(ctx)
 
   return (
-    <section className="cls">
-      <header className="cls__head">
+    <section className="classification">
+      <header className="classification__head">
         <h1>{ko.classTitle}</h1>
         <p>{ko.classHelp}</p>
       </header>
@@ -1029,10 +1270,13 @@ import { useRouter } from 'next/navigation'
 import type { ClassNodeDto } from '../dto'
 import { ko } from '../locales/ko'
 
-type Flat = { node: ClassNodeDto; depth: number }
+type Flat = { node: ClassNodeDto; depth: number; siblings: ClassNodeDto[]; index: number }
 
 function flatten(nodes: ClassNodeDto[], depth = 0): Flat[] {
-  return nodes.flatMap((n) => [{ node: n, depth }, ...flatten(n.children, depth + 1)])
+  return nodes.flatMap((n, index) => [
+    { node: n, depth, siblings: nodes, index },
+    ...flatten(n.children, depth + 1),
+  ])
 }
 
 export function ClassEditor({ tree, canManage }: { tree: ClassNodeDto[]; canManage: boolean }) {
@@ -1040,7 +1284,10 @@ export function ClassEditor({ tree, canManage }: { tree: ClassNodeDto[]; canMana
   const rows = flatten(tree)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [parentId, setParentId] = useState<string>('')
+  const [editing, setEditing] = useState<string | null>(null)
+  const [draftName, setDraftName] = useState('')
+  const [draftCode, setDraftCode] = useState('')
+  const [parentId, setParentId] = useState('')
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
 
@@ -1054,8 +1301,8 @@ export function ClassEditor({ tree, canManage }: { tree: ClassNodeDto[]; canMana
     })
     setBusy(false)
     if (!res.ok) {
-      const j = await res.json().catch(() => ({ message: '처리하지 못했습니다.' }))
-      setError(j.message ?? '처리하지 못했습니다.')
+      const j = await res.json().catch(() => ({ message: ko.failed }))
+      setError(j.message ?? ko.failed)
       return false
     }
     router.refresh()
@@ -1072,69 +1319,133 @@ export function ClassEditor({ tree, canManage }: { tree: ClassNodeDto[]; canMana
     if (ok) { setName(''); setCode('') }
   }
 
+  function startEdit(n: ClassNodeDto) {
+    setEditing(n.id)
+    setDraftName(n.name)
+    setDraftCode(n.code)
+    setError('')
+  }
+
+  async function saveEdit(n: ClassNodeDto) {
+    const ok = await send(`/api/classification/classes/${n.id}`, 'PATCH', {
+      version: n.version,
+      name: draftName,
+      code: draftCode.toUpperCase(),
+    })
+    if (ok) setEditing(null)
+  }
+
+  /** 형제와 order 를 맞바꾼다. version 을 각각 넘기므로 남이 먼저 고쳤으면 막힌다. */
+  async function swap(row: Flat, delta: -1 | 1) {
+    const other = row.siblings[row.index + delta]
+    if (!other) return
+    const a = row.node
+    if (await send(`/api/classification/classes/${a.id}`, 'PATCH', { version: a.version, order: other.order })) {
+      await send(`/api/classification/classes/${other.id}`, 'PATCH', { version: other.version, order: a.order })
+    }
+  }
+
   return (
     <>
       {rows.length === 0 ? (
-        <p className="cls__empty">{ko.classEmpty}</p>
+        <p className="classification__empty">{ko.classEmpty}</p>
       ) : (
-        <div className="cls__scroll">
-          <table className="cls__table">
+        <div className="classification__scroll">
+          <table className="classification__table">
             <thead>
               <tr>
-                <th>분류</th><th>코드</th><th>단계</th>
-                {canManage && <th aria-label="동작" />}
+                <th>{ko.colClass}</th>
+                <th>{ko.colCode}</th>
+                <th>{ko.colLevel}</th>
+                {canManage && <th className="classification__actions" aria-label={ko.actions} />}
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ node, depth }) => (
-                <tr key={node.id}>
-                  <td style={{ paddingLeft: 10 + depth * 18 }}>{node.name}</td>
-                  <td className="cls__code">{node.code}</td>
-                  <td>{['', '대', '중', '소'][node.level]}</td>
-                  {canManage && (
-                    <td className="cls__actions">
-                      <button
-                        type="button"
-                        className="btn btn--danger"
-                        disabled={busy}
-                        onClick={() => send(`/api/classification/classes/${node.id}`, 'DELETE')}
-                      >
-                        {ko.remove}
-                      </button>
+              {rows.map((row) => {
+                const n = row.node
+                const open = editing === n.id
+                return (
+                  <tr key={n.id}>
+                    <td style={{ paddingLeft: 10 + row.depth * 18 }}>
+                      {open ? (
+                        <input
+                          aria-label={ko.nameLabel} value={draftName}
+                          onChange={(e) => setDraftName(e.target.value)} maxLength={60}
+                        />
+                      ) : n.name}
                     </td>
-                  )}
-                </tr>
-              ))}
+                    <td className="classification__code">
+                      {open ? (
+                        <input
+                          aria-label={ko.codeLabel} value={draftCode}
+                          onChange={(e) => setDraftCode(e.target.value.toUpperCase())}
+                          pattern="[A-Za-z]{2,4}"
+                        />
+                      ) : n.code}
+                    </td>
+                    <td>{ko.levels[n.level]}</td>
+                    {canManage && (
+                      <td className="classification__actions">
+                        {open ? (
+                          <>
+                            <button type="button" className="btn btn--primary" disabled={busy}
+                              onClick={() => saveEdit(n)}>{ko.save}</button>
+                            <button type="button" className="btn" disabled={busy}
+                              onClick={() => setEditing(null)}>{ko.cancel}</button>
+                          </>
+                        ) : (
+                          <>
+                            <button type="button" className="btn" disabled={busy || row.index === 0}
+                              aria-label={ko.up} onClick={() => swap(row, -1)}>↑</button>
+                            <button type="button" className="btn"
+                              disabled={busy || row.index === row.siblings.length - 1}
+                              aria-label={ko.down} onClick={() => swap(row, 1)}>↓</button>
+                            <button type="button" className="btn" disabled={busy}
+                              onClick={() => startEdit(n)}>{ko.rename}</button>
+                            <button type="button" className="btn btn--danger" disabled={busy}
+                              onClick={() => send(`/api/classification/classes/${n.id}`, 'DELETE')}>
+                              {ko.remove}
+                            </button>
+                          </>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
       )}
 
-      {error && <p className="cls__error" role="alert">{error}</p>}
+      {error && <p className="classification__error" role="alert">{error}</p>}
 
       {canManage && (
-        <form className="cls__form" onSubmit={add}>
-          <label htmlFor="parent">상위 분류</label>
-          <select id="parent" value={parentId} onChange={(e) => setParentId(e.target.value)}>
-            <option value="">(대분류로 추가)</option>
-            {rows
-              .filter(({ node }) => node.level < 3)
-              .map(({ node, depth }) => (
-                <option key={node.id} value={node.id}>
-                  {' '.repeat(depth * 2)}{node.name}
-                </option>
-              ))}
-          </select>
-
-          <label htmlFor="name">이름</label>
-          <input id="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} />
-
-          <label htmlFor="code">코드</label>
-          <input
-            id="code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())}
-            required pattern="[A-Za-z]{2,4}" placeholder="NB"
-          />
-
+        <form className="classification__form" onSubmit={add}>
+          <div>
+            <label htmlFor="parent">{ko.parentLabel}</label>
+            <select id="parent" value={parentId} onChange={(e) => setParentId(e.target.value)}>
+              <option value="">{ko.parentRoot}</option>
+              {rows
+                .filter(({ node }) => node.level < 3)
+                .map(({ node, depth }) => (
+                  <option key={node.id} value={node.id}>
+                    {' '.repeat(depth * 2)}{node.name}
+                  </option>
+                ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="name">{ko.nameLabel}</label>
+            <input id="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} />
+          </div>
+          <div>
+            <label htmlFor="code">{ko.codeLabel}</label>
+            <input
+              id="code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())}
+              required pattern="[A-Za-z]{2,4}" placeholder="NB"
+            />
+          </div>
           <button type="submit" className="btn btn--primary" disabled={busy}>{ko.add}</button>
         </form>
       )}
@@ -1146,13 +1457,16 @@ export function ClassEditor({ tree, canManage }: { tree: ClassNodeDto[]; canMana
 **`modules/classification/pages/attr-list.tsx`**
 
 ```tsx
-// 분류를 고르는 것은 링크로 처리한다. 고르기만 하는 화면에 자바스크립트를 들이지 않는다.
+// 분류를 고르는 것은 폼 이동으로 처리한다. 고르기만 하는 화면에 자바스크립트를 들이지 않는다.
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canManageClassification } from '@/core/domain/auth/policy'
+import { NotFound } from '@/core/domain/errors'
 import { listAttrDefs, listClassTree } from '../service'
-import type { ClassNodeDto } from '../dto'
+import type { AttrDefDto, ClassNodeDto } from '../dto'
 import { ko } from '../locales/ko'
 import { AttrEditor } from './attr-editor'
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function flatten(nodes: ClassNodeDto[], depth = 0): { node: ClassNodeDto; depth: number }[] {
   return nodes.flatMap((n) => [{ node: n, depth }, ...flatten(n.children, depth + 1)])
@@ -1162,57 +1476,85 @@ export default async function AttrListPage(props: {
   searchParams: Promise<{ classId?: string }>
 }) {
   const ctx = await requireCtx()
-  const { classId } = await props.searchParams
+  const raw = (await props.searchParams).classId
+  // 북마크나 뒤로가기로 지워진 분류가 올 수 있다. 화면이 죽지 않게 여기서 떨어뜨린다.
+  const classId = raw && UUID.test(raw) ? raw : null
+
   const rows = flatten(await listClassTree(ctx))
-  const defs = classId ? await listAttrDefs(ctx, classId) : []
+  let defs: AttrDefDto[] = []
+  let gone = Boolean(raw) && !classId
+
+  if (classId) {
+    try {
+      defs = await listAttrDefs(ctx, classId)
+    } catch (e) {
+      if (!(e instanceof NotFound)) throw e
+      gone = true
+    }
+  }
+
   const canManage = canManageClassification(ctx)
+  const picked = Boolean(classId) && !gone
 
   return (
-    <section className="attr">
-      <header className="attr__head">
+    <section className="attr-def">
+      <header className="attr-def__head">
         <h1>{ko.attrTitle}</h1>
         <p>{ko.attrHelp}</p>
       </header>
 
-      <form className="attr__pick" method="get">
-        <label htmlFor="classId">분류</label>
-        <select id="classId" name="classId" defaultValue={classId ?? ''}>
-          <option value="">{ko.attrPickClass}</option>
-          {rows.map(({ node, depth }) => (
-            <option key={node.id} value={node.id}>
-              {' '.repeat(depth * 2)}{node.name} ({node.code})
-            </option>
-          ))}
-        </select>
-        <button type="submit" className="btn">불러오기</button>
+      <form className="attr-def__pick" method="get">
+        <div>
+          <label htmlFor="classId">{ko.colClass}</label>
+          <select id="classId" name="classId" defaultValue={classId ?? ''}>
+            <option value="">{ko.attrPickClass}</option>
+            {rows.map(({ node, depth }) => (
+              <option key={node.id} value={node.id}>
+                {' '.repeat(depth * 2)}{node.name} ({node.code})
+              </option>
+            ))}
+          </select>
+        </div>
+        <button type="submit" className="btn">{ko.attrLoad}</button>
       </form>
 
-      {!classId ? (
-        <p className="attr__empty">{ko.attrPickClass}</p>
+      {gone && <p className="attr-def__error" role="alert">{ko.attrClassGone}</p>}
+
+      {!picked ? (
+        !gone && <p className="attr-def__empty">{ko.attrPickClass}</p>
       ) : (
         <>
           {defs.length === 0 ? (
-            <p className="attr__empty">{ko.attrEmpty}</p>
+            <p className="attr-def__empty">{ko.attrEmpty}</p>
           ) : (
-            <div className="attr__scroll">
-              <table className="attr__table">
+            <div className="attr-def__scroll">
+              <table className="attr-def__table">
                 <thead>
                   <tr>
-                    <th>키</th><th>라벨</th><th>타입</th><th>필수</th><th>출처</th>
-                    {canManage && <th aria-label="동작" />}
+                    <th>{ko.colKey}</th>
+                    <th>{ko.colLabel}</th>
+                    <th>{ko.colType}</th>
+                    <th>{ko.colRequired}</th>
+                    <th>{ko.colOrder}</th>
+                    <th>{ko.colSource}</th>
+                    {canManage && <th className="attr-def__actions" aria-label={ko.actions} />}
                   </tr>
                 </thead>
                 <tbody>
                   {defs.map((d) => (
                     <tr key={d.id}>
-                      <td className="attr__key">{d.key}</td>
+                      <td className="attr-def__key">{d.key}</td>
                       <td>{d.label}</td>
-                      <td>{d.type}{d.type === 'select' && d.options ? ` (${d.options.join(' · ')})` : ''}</td>
-                      <td>{d.required ? '필수' : ''}</td>
-                      <td>{d.inherited ? <span className="chip">{ko.inherited}</span> : ''}</td>
+                      <td>
+                        {d.type}
+                        {d.type === 'select' && d.options ? ` (${d.options.join(' · ')})` : ''}
+                      </td>
+                      <td>{d.required ? ko.required : ''}</td>
+                      <td className="attr-def__num">{d.order}</td>
+                      <td>{d.inherited ? <span className="tag">{ko.inherited}</span> : ''}</td>
                       {canManage && (
-                        <td>
-                          {d.inherited ? null : <AttrEditor mode="remove" defId={d.id} />}
+                        <td className="attr-def__actions">
+                          {d.inherited ? null : <AttrEditor mode="remove" def={d} />}
                         </td>
                       )}
                     </tr>
@@ -1222,7 +1564,7 @@ export default async function AttrListPage(props: {
             </div>
           )}
 
-          {canManage && <AttrEditor mode="add" classId={classId} />}
+          {canManage && classId && <AttrEditor mode="add" classId={classId} />}
         </>
       )}
     </section>
@@ -1237,12 +1579,14 @@ export default async function AttrListPage(props: {
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import type { AttrType } from '../dto'
+import type { AttrDefDto, AttrType } from '../dto'
 import { ko } from '../locales/ko'
 
 type Props =
-  | { mode: 'add'; classId: string; defId?: never }
-  | { mode: 'remove'; defId: string; classId?: never }
+  | { mode: 'add'; classId: string; def?: never }
+  | { mode: 'remove'; def: AttrDefDto; classId?: never }
+
+const TYPES: AttrType[] = ['text', 'number', 'select', 'date', 'boolean']
 
 export function AttrEditor(props: Props) {
   const router = useRouter()
@@ -1264,8 +1608,8 @@ export function AttrEditor(props: Props) {
     })
     setBusy(false)
     if (!res.ok) {
-      const j = await res.json().catch(() => ({ message: '처리하지 못했습니다.' }))
-      setError(j.message ?? '처리하지 못했습니다.')
+      const j = await res.json().catch(() => ({ message: ko.failed }))
+      setError(j.message ?? ko.failed)
       return false
     }
     router.refresh()
@@ -1277,11 +1621,11 @@ export function AttrEditor(props: Props) {
       <>
         <button
           type="button" className="btn btn--danger" disabled={busy}
-          onClick={() => send(`/api/classification/attr-defs/${props.defId}`, 'DELETE')}
+          onClick={() => send(`/api/classification/attr-defs/${props.def.id}`, 'DELETE')}
         >
           {ko.remove}
         </button>
-        {error && <p className="attr__error" role="alert">{error}</p>}
+        {error && <p className="attr-def__error" role="alert">{error}</p>}
       </>
     )
   }
@@ -1299,36 +1643,36 @@ export function AttrEditor(props: Props) {
   }
 
   return (
-    <form className="attr__form" onSubmit={add}>
-      <label htmlFor="key">키</label>
-      <input id="key" value={key} onChange={(e) => setKey(e.target.value)} required placeholder="cpu_core" />
-
-      <label htmlFor="label">라벨</label>
-      <input id="label" value={label} onChange={(e) => setLabel(e.target.value)} required />
-
-      <label htmlFor="type">타입</label>
-      <select id="type" value={type} onChange={(e) => setType(e.target.value as AttrType)}>
-        <option value="text">text</option>
-        <option value="number">number</option>
-        <option value="select">select</option>
-        <option value="date">date</option>
-        <option value="boolean">boolean</option>
-      </select>
+    <form className="attr-def__form" onSubmit={add}>
+      <div>
+        <label htmlFor="key">{ko.keyLabel}</label>
+        <input id="key" value={key} onChange={(e) => setKey(e.target.value)} required placeholder="cpu_core" />
+      </div>
+      <div>
+        <label htmlFor="label">{ko.labelLabel}</label>
+        <input id="label" value={label} onChange={(e) => setLabel(e.target.value)} required />
+      </div>
+      <div>
+        <label htmlFor="type">{ko.typeLabel}</label>
+        <select id="type" value={type} onChange={(e) => setType(e.target.value as AttrType)}>
+          {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+        </select>
+      </div>
 
       {type === 'select' && (
-        <>
-          <label htmlFor="options">선택지 (쉼표로 구분)</label>
+        <div>
+          <label htmlFor="options">{ko.optionsLabel}</label>
           <input id="options" value={options} onChange={(e) => setOptions(e.target.value)} required />
-        </>
+        </div>
       )}
 
-      <label className="attr__check">
+      <label className="attr-def__check">
         <input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} />
-        필수
+        {ko.required}
       </label>
 
       <button type="submit" className="btn btn--primary" disabled={busy}>{ko.add}</button>
-      {error && <p className="attr__error" role="alert">{error}</p>}
+      {error && <p className="attr-def__error" role="alert">{error}</p>}
     </form>
   )
 }
@@ -1350,57 +1694,75 @@ export { default } from '@/modules/classification/pages/attr-list'
 
 ```css
 /* 분류 관리 · 속성 정의 — 클래스 이름은 화면 이름을 접두로 둔다 */
-.cls, .attr { padding: 24px 16px; max-width: 900px; }
-.cls__head h1, .attr__head h1 { font-size: 20px; margin: 0 0 4px; }
-.cls__head p, .attr__head p { color: var(--ink2); font-size: 13px; margin: 0 0 20px; }
+.classification, .attr-def { padding: 24px 16px; max-width: 900px; }
+.classification__head h1, .attr-def__head h1 {
+  font-size: 22px; font-weight: 650; margin: 0 0 4px;
+}
+.classification__head p, .attr-def__head p {
+  font-size: 12.5px; color: var(--ink3); margin: 0 0 20px;
+}
 
-.cls__scroll, .attr__scroll { overflow-x: auto; }
-.cls__table, .attr__table {
-  width: 100%; min-width: 420px; border-collapse: collapse; table-layout: fixed;
+.classification__scroll, .attr-def__scroll { overflow-x: auto; }
+.classification__table, .attr-def__table {
+  width: 100%; min-width: 460px; border-collapse: collapse; table-layout: fixed;
 }
-.cls__table th, .attr__table th {
-  text-align: left; font-size: 12px; font-weight: 500; color: var(--ink3);
-  padding: 7px 10px; border-bottom: 1px solid var(--line);
+.classification__table th, .attr-def__table th {
+  text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line);
+  font-size: 10.5px; font-weight: 600; color: var(--ink3);
+  text-transform: uppercase; letter-spacing: .07em;
 }
-.cls__table td, .attr__table td {
+.classification__table td, .attr-def__table td {
   padding: 7px 10px; border-bottom: 1px solid var(--line); font-size: 13px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.cls__table tbody tr:hover, .attr__table tbody tr:hover { background: var(--sunk); }
-.cls__code, .attr__key { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.cls__actions { text-align: right; }
-
-.chip {
-  display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 999px;
-  background: var(--navyF); color: var(--navy);
+.classification__table tbody tr:hover, .attr-def__table tbody tr:hover { background: var(--sunk); }
+.classification__code, .attr-def__key, .attr-def__num {
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
+}
+.classification__actions, .attr-def__actions {
+  text-align: right; white-space: nowrap;
+}
+.classification__actions .btn, .attr-def__actions .btn { margin-left: 4px; }
+.classification__table td input, .attr-def__table td input {
+  height: 28px; width: 100%; border: 1px solid var(--line2); border-radius: 6px;
+  background: var(--surface); color: var(--ink); padding: 0 8px; font-size: 13px;
 }
 
-.cls__form, .attr__form, .attr__pick {
-  display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-end;
+/* 점검·출처 표시는 회색이다. 색은 운영 상태·사고 상태·만료 임박 세 곳에만 쓴다. */
+.tag {
+  display: inline-block; font-size: 10px; line-height: 16px; padding: 0 8px;
+  border-radius: 8px; background: var(--sunk); color: var(--ink3);
+}
+
+.classification__form, .attr-def__form, .attr-def__pick {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end;
   margin-top: 20px; padding: 20px; border: 1px solid var(--line);
   border-radius: 10px; background: var(--surface);
 }
-.cls__form label, .attr__form label, .attr__pick label {
+.classification__form label, .attr-def__form label, .attr-def__pick label {
   display: block; font-size: 12.5px; color: var(--ink2); margin-bottom: 4px;
 }
-.cls__form input, .cls__form select,
-.attr__form input, .attr__form select, .attr__pick select {
+.classification__form input, .classification__form select,
+.attr-def__form input, .attr-def__form select, .attr-def__pick select {
   height: 32px; border: 1px solid var(--line2); border-radius: 6px;
   background: var(--surface); color: var(--ink); padding: 0 8px; font-size: 13px;
 }
-.cls__form input:focus, .attr__form input:focus, .attr__pick select:focus { outline: 1px solid var(--green); }
-.attr__check { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.classification__form input:focus, .classification__form select:focus,
+.attr-def__form input:focus, .attr-def__form select:focus, .attr-def__pick select:focus {
+  outline: none; border-color: var(--green);
+}
+.attr-def__check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 
 .btn {
   height: 32px; border-radius: 6px; font-size: 13px; padding: 0 12px;
   border: 1px solid var(--line2); background: transparent; color: var(--ink2); cursor: pointer;
 }
-.btn--primary { background: var(--green); border-color: var(--green); color: #fff; }
+.btn--primary { background: var(--green); border-color: var(--green); color: var(--on-fill); }
 .btn--danger { border-color: var(--coral); color: var(--coral); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 
-.cls__empty, .attr__empty { color: var(--ink2); font-size: 13px; }
-.cls__error, .attr__error { color: var(--coral); font-size: 12px; margin: 8px 0 0; }
+.classification__empty, .attr-def__empty { color: var(--ink2); font-size: 13px; }
+.classification__error, .attr-def__error { color: var(--coral); font-size: 12px; margin: 8px 0 0; }
 ```
 
 ---
@@ -1409,35 +1771,68 @@ export { default } from '@/modules/classification/pages/attr-list'
 
 인가와 트랜잭션은 눈으로 보고 넘어가기 쉬우므로 테스트로 못 박는다 — `docs/rulebook/05-test.md`.
 
-이 테스트는 **DB 를 쓴다.** 순수 함수 테스트와 섞어 돌리면 DB 없는 환경에서 전부 빨개지므로 명령을 나눈다.
+이 테스트는 **DB 를 쓴다.** 순수 함수 테스트와 섞어 돌리면 DB 없는 환경에서 전부 빨개진다. **파일 이름으로 가른다** — DB 가 필요한 테스트는 `*.db.test.ts` 로 쓰고 기본 실행에서 뺀다. 경로를 박아 두면 모듈이 늘 때마다 설정을 고쳐야 한다.
 
-**`vitest.config.mts` — import 아래에 추가**
+단계 1 에서 이 파일은 `vitest.config.ts` 였다. `.mts` 로 바꾸고 `__dirname` 을 `import.meta.dirname` 으로 고친다. 그대로 두면 테스트를 돌릴 때마다 Vite 가 호환 경고를 낸다.
+
+**`vitest.config.mts`**
 
 ```ts
-// service 테스트가 DATABASE_URL 을 필요로 한다. 없으면 조용히 넘어간다.
-// 확장자가 .mts 인 이유 — .ts 로 두면 CommonJS 로 읽혀 import.meta 를 쓸 수 없다.
+import { resolve } from 'node:path'
+import { defineConfig } from 'vitest/config'
+
+// DB 가 필요한 테스트(*.db.test.ts)는 여기서 뺀다. npm run test:db 로 따로 돌린다.
+// 섞어 돌리면 DB 없는 환경에서 전부 빨개진다.
+export default defineConfig({
+  test: {
+    environment: 'node',
+    include: ['{app,core,modules,tests}/**/*.test.{ts,tsx}'],
+    exclude: ['**/node_modules/**', '.next/**', 'tests/e2e/**', '**/*.db.test.ts'],
+  },
+  resolve: {
+    alias: { '@': resolve(import.meta.dirname, '.') },
+  },
+})
+```
+
+**`vitest.db.config.mts`**
+
+```ts
+import { resolve } from 'node:path'
+import { defineConfig } from 'vitest/config'
+
+// DB 가 필요한 테스트만 돌린다. 이름이 *.db.test.ts 인 것들이다.
+// .env 를 읽어야 DATABASE_URL 이 들어온다 — 운영에서는 환경변수로 주입되므로 없으면 넘어간다.
 try {
   process.loadEnvFile('.env')
 } catch {
-  // 환경변수로 이미 주입된 경우
+  // 이미 주입된 경우
 }
+
+export default defineConfig({
+  test: {
+    environment: 'node',
+    include: ['modules/**/*.db.test.ts'],
+    // 같은 테이블을 건드리는 파일이 동시에 돌면 서로의 행을 지운다.
+    fileParallelism: false,
+  },
+  resolve: {
+    alias: { '@': resolve(import.meta.dirname, '.') },
+  },
+})
 ```
 
-> 단계 1 에서 이 파일은 `vitest.config.ts` 였다. `.mts` 로 바꾸고 `__dirname` 을 `import.meta.dirname` 으로 고친다. 그대로 두면 테스트를 돌릴 때마다 Vite 가 호환 경고를 낸다.
-
-**`package.json — scripts 에 두 줄 추가`**
+**`package.json — scripts 에 한 줄 추가`**
 
 ```
-    "test:unit": "vitest run core modules/classification/rules.test.ts tests/arch",
-    "test:db": "vitest run modules/classification/tests",
+    "test:db": "vitest run --config vitest.db.config.mts",
 ```
 
-**`modules/classification/tests/service.test.ts`**
+**`modules/classification/tests/service.db.test.ts`**
 
 ```ts
 // DB 를 쓰는 테스트다. npm run test:db 로 돌린다.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
-import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Forbidden } from '@/core/domain/errors'
@@ -1449,11 +1844,15 @@ const admin: Ctx = { userId: 'u-admin', role: 'ADMIN', personId: null }
 const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
 
 beforeEach(async () => {
-  await prisma.$executeRawUnsafe('TRUNCATE "attr_def", "classification" CASCADE')
+  // CASCADE 를 쓰지 않는다. asset.class_id FK 때문에 asset·asset_event·attachment 까지 비워진다.
+  await prisma.attrDef.deleteMany()
+  await prisma.classification.deleteMany()
 })
 
 afterAll(async () => {
-  await prisma.$executeRawUnsafe('TRUNCATE "attr_def", "classification" CASCADE')
+  // CASCADE 를 쓰지 않는다. asset.class_id FK 때문에 asset·asset_event·attachment 까지 비워진다.
+  await prisma.attrDef.deleteMany()
+  await prisma.classification.deleteMany()
   await prisma.$disconnect()
 })
 
@@ -1475,7 +1874,8 @@ describe('트리', () => {
     const b = await createClass(admin, { parentId: a.id, name: '중', code: 'BB' })
     const c = await createClass(admin, { parentId: b.id, name: '소', code: 'CC' })
     expect([a.level, b.level, c.level]).toEqual([1, 2, 3])
-    await expect(createClass(admin, { parentId: c.id, name: '세', code: 'DD' })).rejects.toThrow()
+    await expect(createClass(admin, { parentId: c.id, name: '세', code: 'DD' }))
+      .rejects.toThrow(Conflict)
   })
 
   it('코드는 트리 전체에서 유일하다 — 자산번호에 들어가기 때문', async () => {
@@ -1549,7 +1949,7 @@ describe('낙관적 잠금', () => {
 
 ```bash
 npm run test:arch        # 층 규칙
-npm run test:unit        # 순수 함수 — DB 없이
+npm test                 # 순수 함수와 층 규칙 — DB 없이
 npm run test:db          # service — DB 필요
 npx tsc --noEmit
 npm run build
@@ -1605,17 +2005,20 @@ npm run build
 
 각 모듈마다 같은 순서를 반복한다.
 
-1. `prisma/schema/<이름>.prisma` 에 전용 테이블 — 없으면 건너뜀
-2. `dto.ts` — 내려보낼 필드만
-3. `rules.ts` + `rules.test.ts` — DB 없이 되는 판단은 전부 여기
-4. `service.ts` — 인가 → 트랜잭션 → dto
-5. `reads.ts` — 다른 모듈에 공개할 것만. 쓰기는 공개하지 않음
-6. `api/` + `app/api/<이름>/.../route.ts` re-export
-7. `pages/` + `app/[locale]/<경로>/page.tsx` re-export
-8. `locales/ko.ts`
-9. `slot.ts` → `modules/index.ts` 에 한 줄
-10. `tests/service.test.ts`
-11. `npm run test:arch` → `test:unit` → `test:db` → `build`
+1. `docs/design/07-permissions.md` 의 해당 행을 보고 `core/domain/auth/policy.ts` 에 `can...` 함수를 더한다. **설계 문서의 코드 블록도 같이 고친다** — 함수만 늘리면 문서가 코드를 못 따라온다
+2. `prisma/schema/<이름>.prisma` 에 전용 테이블 — 없으면 건너뜀. 폴더 이름을 미래 날짜로 적지 않는다
+3. `dto.ts` — 내려보낼 필드만. 사람이 고치는 테이블이면 `version` 을 넣는다
+4. `rules.ts` + `rules.test.ts` — DB 없이 되는 판단은 전부 여기
+5. `service.ts` — 인가(조회도 호출) → 트랜잭션 → dto
+6. `reads.ts` — 다른 모듈에 공개할 것만. 쓰기는 공개하지 않음
+7. `api/` + `app/api/<이름>/.../route.ts` re-export. 형식 검증은 zod 로 올려 400 으로 내보낸다
+8. `pages/` + `app/[locale]/<경로>/page.tsx` re-export
+9. `locales/ko.ts` — JSX 에 한국어를 박지 않는다
+10. `app/globals.css` 끝에 그 화면의 클래스를 더한다. 수치는 `docs/design-system.md` 를 따른다
+11. `slot.ts` → `modules/index.ts` 에 한 줄. 화면이 여럿이면 `navs` 에 여러 줄
+12. `tests/service.db.test.ts` — 인가·트랜잭션·낙관적 잠금을 못 박는다. 정리는 `deleteMany()` 로 한다(`TRUNCATE CASCADE` 는 코어 테이블까지 비운다)
+13. `npm run test:arch` → `npm test` → `npm run test:db` → `npx tsc --noEmit` → `npm run build`
+14. `docs/implementation/verify.md` 의 브라우저 점검표에 그 화면의 행을 더하고, 그대로 한 번 돌린다
 
 **모듈을 만들기 전에 반드시 읽을 것** — `docs/screens.md` 의 해당 화면, `docs/design/03-flows.md` 의 해당 흐름, `docs/design/07-permissions.md` 의 해당 행. 세 곳에 적힌 것과 다르게 만들면 뒤에서 어긋난다.
 

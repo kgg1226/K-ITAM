@@ -143,6 +143,11 @@ id, personId, retainedUntil, disposedAt, disposedBy, method
 | level | 1 대 / 2 중 / 3 소 |
 | name | 화면 표시 이름 |
 | code | 자산번호 양식의 `{분류}` 자리에 들어감. 영문 대문자 2~4자 |
+| order | 같은 부모 안에서의 표시 순서. `docs/screens.md` 의 순서 변경에 쓰임 |
+| version | 낙관적 잠금 |
+| createdAt / updatedAt | |
+
+`code` 는 **트리 전체에서 유일**하게 걸어 두었다. 자산번호에 들어가는 것은 말단 분류의 코드뿐이므로 말단만 유일하게 해도 되지만, 전역으로 두면 "NB 가 어느 분류인지" 가 사람 눈에도 한 가지로 정해진다. 2~4자라 여유가 넉넉하지는 않다 — 분류가 수십 개를 넘어가면 이 범위를 말단만으로 좁힌다.
 
 대/중/소 3단계다.
 
@@ -150,7 +155,7 @@ id, personId, retainedUntil, disposedAt, disposedBy, method
 
 ### attr_def — 분류별 속성 정의
 
-id, classId, key, label, **type**, required, options?, order
+id, classId, key, label, **type**, required, options?, order, version, createdAt, updatedAt
 
 `type` 허용값은 아래 다섯 개뿐이다. 다른 값을 쓰지 않는다.
 
@@ -163,6 +168,8 @@ id, classId, key, label, **type**, required, options?, order
 | `boolean` | boolean | |
 
 `options` 는 `select` 일 때만 쓰며 `["값1","값2"]` 형태의 문자열 배열이다.
+
+**표시 순서는 상위 단계부터다.** 대분류의 정의가 먼저, 그다음 중분류, 그다음 소분류이고, 같은 단계 안에서는 `order` 순이다. `order` 는 분류마다 0 부터 매겨지므로 단계를 먼저 보지 않으면 상위에서 물려받은 칸이 하위 칸 사이에 끼어든다. 이 순서가 등록 화면의 입력칸·목록 열·내보내기 칼럼 세 곳에 그대로 쓰인다.
 
 분류를 바꿔 기존 `attrs` 에 고아 키가 생기면 **지우지 않고 그대로 둔다.** 화면에는 표시하지 않고 이력에는 남는다. 분류를 되돌렸을 때 값이 살아나야 하기 때문이다.
 
