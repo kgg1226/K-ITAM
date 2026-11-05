@@ -8,6 +8,7 @@ ISMS-P 대응 IT 자산관리 시스템. 1인 운영. 설계 문서를 벗어나
 |---|---|
 | 이 프로젝트를 처음 봄 | `docs/design/01-overview.md` → `docs/roadmap.md` |
 | 다음에 뭘 만들지 모름 | `docs/roadmap.md` |
+| 단계 4 를 만듦 | `docs/implementation/step-4.md` |
 | 모듈을 새로 만들거나 파일을 옮김 | `docs/rulebook/01-structure.md` |
 | 스키마·마이그레이션을 건드림 | `docs/design/02-data-model.md` + `docs/rulebook/02-data.md` |
 | 기능이 어떻게 동작해야 하는지 모름 | `docs/design/03-flows.md` |
@@ -41,11 +42,13 @@ ISMS-P 대응 IT 자산관리 시스템. 1인 운영. 설계 문서를 벗어나
 ## 모듈 층
 
 - 0: classification, directory
-- 1: lifecycle, account, cost, expiry, eol
-- 2: loss, inventory-audit, integrity, ip-guard
-- 3: evidence, asset-map, pii-flow
+- 1: lifecycle, account
+- 2: cost, eol, loss, inventory-audit, integrity, ip-guard
+- 3: evidence, asset-map, pii-flow, expiry
 
 낮은 번호만 참조할 수 있다. 같은 층끼리도 금지.
+
+층 번호는 중요도가 아니라 **누가 누구를 부르는가**다. 원장을 들고 있는 모듈이 아래, 그 원장을 읽어 판단하는 모듈이 위, 여러 곳을 모아 보는 모듈이 맨 위다.
 
 ## 작업 방식
 
