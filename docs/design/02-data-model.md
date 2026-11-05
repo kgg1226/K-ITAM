@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **35개**. Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 35개 안에 포함한다. 단계 8 까지 다 만들었을 때의 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **36개**. Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 36개 안에 포함한다. 단계 8 까지 다 만들었을 때의 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **이름 충돌 주의.** Better Auth 가 `account` 테이블을 만든다. 소프트웨어 계정 테이블은 `software_account` 로 둔다. 모듈 이름은 `account` 로 쓰되 테이블만 다르게 한다.
 
@@ -364,15 +364,40 @@ dto 에는 `offRule` 을 하나 더 얹어 보낸다 — 이 행의 금액이 �
 
 ### os_eol — OS 지원 종료일
 
-id, product, release, **edition**, eolDate, fetchedAt
+id, product, release, **edition**, label, eolDate, policyLink?, fetchedAt
 
-`endoflife.date` API 에서 월 1회 수집. 에디션 칸이 있어야 Windows Home·Pro 와 Enterprise 가 갈린다.
+`endoflife.date` **v1** API(`/api/v1/products/{product}`)에서 월 1회 수집한다. 구 API(`/api/{product}.json`)는 `eol` 이 날짜와 boolean 으로 섞여 와 쓰지 않는다 — `"eol": false` 를 날짜로 읽으면 1970년이 되어 **최신 macOS 가 전부 지원 종료로 판정된다.**
+
+| 칸 | v1 응답의 어디 | 비고 |
+|---|---|---|
+| product | 요청한 제품 | macos / windows / ubuntu |
+| release | `releases[].name` 에서 에디션 접미사를 뗀 부분 | `11-24h2-e` → `11-24h2` |
+| edition | 그 접미사 | `e` · `w` · `e-lts` · `iot-lts` · `iot` · 빈 값 |
+| label | `releases[].label` | `11 24H2 (E)` — 화면 표시용 |
+| eolDate | `releases[].eolFrom` | **보안 지원 종료일.** `result.labels.eol` 이 `"Security Support"` 다 |
+| policyLink | `result.links.releasePolicy` | 벤더 문서. 교체 판정을 확인할 때 누른다 |
+
+**`eolFrom` 이 null 인 릴리스는 저장하지 않는다.** 종료일이 아직 발표되지 않은 것이며(macOS 26·27 등), 빈 값을 넣으면 "종료일 미정"과 "종료일 없음"을 구분할 수 없다. 없는 행은 판정에서 "조치 없음"으로 떨어진다.
+
+**쓰지 않는 필드.** `eoasFrom`(일반 지원 종료)과 `eoesFrom`(연장 보안 업데이트)은 저장하지 않는다. 판정은 보안 지원 종료 한 지점으로만 한다(03-flows 7).
+
+**에디션은 API 가 주는 모양 그대로 둔다.** `home`·`pro`·`enterprise` 로 바꾸지 않는다 — 실제 데이터에 접미사가 없는 릴리스(`10-22h2`, `8.1`, `7-sp1` 등 11건)와 LTSC·IoT 변종(7건)이 있어 세 값으로는 표현되지 않는다. 바꾸면 그 18건이 조인에서 빠지거나 다른 릴리스 날짜로 판정된다. `(E)`·`(W)` 가 무엇의 약자인지는 API 문서에 없으므로 `[불확실]`, 화면 라벨도 "(E) 기업용 계열" 처럼 단정하지 않고 적는다.
 
 ### hw_support — 하드웨어 상위 OS 지원
 
 id, model, maxOs, updatedBy, updatedAt
 
-담당자가 신규 OS 발표 시 수동 갱신. 자동화할 공개 API 가 없다.
+담당자가 신규 OS 발표 시 수동 갱신. 자동화할 공개 API 가 없다. **등록·수정 화면을 함께 만든다** — 수동 갱신 테이블에 등록 경로를 빼면 데이터가 들어갈 길이 없다(07-pitfalls 38).
+
+### eol_review — 교체 판정 확인
+
+id, assetId, verdict, osProduct, osRelease, osEdition, confirmedBy, confirmedAt, note?
+
+**교체 판정은 예산이 걸리므로 벤더 문서로 한 번 확인한 기록을 남긴다**(03-flows 7). `verdict` 는 확인 시점의 판정(`UPGRADE` / `REPLACE`)이다.
+
+OS 세 칸은 **확인 당시의 값을 스냅샷으로** 남긴다. 자산의 현재 OS 와 다르면 그 확인은 무효이며 화면에 "재확인 필요" 로 뜬다. OS 를 올려 판정이 바뀐 뒤에도 옛 확인이 유효한 것처럼 보이면 교체 예산이 잘못 잡힌다.
+
+자산당 여러 행이 쌓인다. 판정에 쓰는 것은 현재 OS 와 일치하는 가장 최근 행 하나다.
 
 ---
 
@@ -445,11 +470,11 @@ id, period, kind(current/change/disposed), generatedAt, s3Key
 | 2 첫 모듈 | classification, attr_def (2) | 14 |
 | 3 자산 기본 | job_role, change_log (2) | 16 |
 | 4 소프트웨어·비용 | software, license_plan, software_account, shared_account_access, contract, contract_target, payment, cost_accrual, fx_rate (9) | 25 |
-| 5 지원 종료 | os_eol, hw_support (2) | 27 |
-| 6 접근 통제 | block, device_cookie (2) | 29 |
-| 7 운영 기능 | audit_round, audit_item, import_batch, import_conflict (4) | 33 |
-| 8 증적 | export_snapshot (1) | 34 |
+| 5 지원 종료 | os_eol, hw_support, eol_review (3) | 28 |
+| 6 접근 통제 | block, device_cookie (2) | 30 |
+| 7 운영 기능 | audit_round, audit_item, import_batch, import_conflict (4) | 34 |
+| 8 증적 | export_snapshot (1) | 35 |
 
-Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 35개는 이 표의 누적 34개에 `user` 를 더한 것이다.
+Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 36개는 이 표의 누적 35개에 `user` 를 더한 것이다.
 
 단계 1 에 `ip_allowlist` 와 `ip_setting` 이 들어가는 이유는 `proxy.ts` 가 그것을 읽기 때문이다. 화면은 단계 6 에서 만든다.
