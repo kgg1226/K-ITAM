@@ -1,0 +1,134 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { kstToday } from '@/core/domain/day'
+import type { ContractRowDto } from '../dto'
+import { ko } from '../locales/ko'
+
+/**
+ * 해지·보관·삭제. 셋이 하는 일이 다르므로 한 버튼에 묶지 않는다 — 03-flows 12.
+ * 해지는 비용을 0 으로 만들고, 보관은 치우기만 하고, 삭제는 결제가 없을 때만 된다.
+ */
+export function ContractActions({
+  locale, contract,
+}: {
+  locale: string
+  contract: ContractRowDto
+}) {
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [asking, setAsking] = useState<'' | 'terminate' | 'delete'>('')
+  const [on, setOn] = useState(kstToday())
+
+  async function send(path: string, init: RequestInit) {
+    setBusy(true)
+    setError('')
+    const res = await fetch(path, {
+      ...init,
+      headers: { 'Content-Type': 'application/json' },
+    })
+    setBusy(false)
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({ message: ko.failed }))
+      setError(j.message ?? ko.failed)
+      return null
+    }
+    return res
+  }
+
+  async function terminate() {
+    const res = await send(`/api/cost/contracts/${contract.id}/state`, {
+      method: 'POST',
+      body: JSON.stringify({ version: contract.version, action: 'TERMINATE', on }),
+    })
+    if (!res) return
+    const r = await res.json()
+    setAsking('')
+    // 몇 달이 0 이 되고 몇 달이 남았는지 함께 알린다 — 결제가 붙은 달은 남는다.
+    alertless(
+      r.keptPaid > 0
+        ? ko.terminatedWithKept(r.zeroed, r.keptPaid)
+        : ko.terminatedPlain(r.zeroed),
+    )
+    router.refresh()
+  }
+
+  // 브라우저 alert 은 쓰지 않는다. 결과는 화면 안에 남긴다.
+  const [done, setDone] = useState('')
+  function alertless(message: string) {
+    setDone(message)
+  }
+
+  async function archive(next: boolean) {
+    const res = await send(`/api/cost/contracts/${contract.id}/state`, {
+      method: 'POST',
+      body: JSON.stringify({ version: contract.version, action: 'ARCHIVE', archived: next }),
+    })
+    if (res) router.refresh()
+  }
+
+  async function remove() {
+    const res = await send(`/api/cost/contracts/${contract.id}`, { method: 'DELETE' })
+    if (res) router.push(`/${locale}/contracts`)
+  }
+
+  return (
+    <div className="contract__actions">
+      <div className="contract__actions-row">
+        {!contract.terminatedAt && (
+          <button type="button" className="btn" disabled={busy} onClick={() => setAsking('terminate')}>
+            {ko.terminate}
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          onClick={() => archive(!contract.archivedAt)}
+        >
+          {contract.archivedAt ? ko.unarchive : ko.archive}
+        </button>
+        {contract.paymentCount === 0 && (
+          <button type="button" className="btn btn--danger" disabled={busy} onClick={() => setAsking('delete')}>
+            {ko.remove}
+          </button>
+        )}
+      </div>
+
+      {asking === 'terminate' && (
+        <div className="contract__confirm">
+          <label htmlFor="termOn">{ko.terminateOn}</label>
+          <input id="termOn" type="date" value={on} onChange={(e) => setOn(e.target.value)} />
+          <p>{ko.terminateHelp}</p>
+          <div className="contract__actions-row">
+            <button type="button" className="btn btn--primary" disabled={busy} onClick={terminate}>
+              {ko.terminate}
+            </button>
+            <button type="button" className="btn" onClick={() => setAsking('')}>
+              {ko.cancel}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {asking === 'delete' && (
+        <div className="contract__confirm">
+          <p>{ko.deleteHelp}</p>
+          <div className="contract__actions-row">
+            <button type="button" className="btn btn--danger" disabled={busy} onClick={remove}>
+              {ko.remove}
+            </button>
+            <button type="button" className="btn" onClick={() => setAsking('')}>
+              {ko.cancel}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {done && <p className="contract__done">{done}</p>}
+      {error && <p className="contract__error">{error}</p>}
+    </div>
+  )
+}

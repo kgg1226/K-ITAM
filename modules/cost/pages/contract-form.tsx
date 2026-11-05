@@ -1,0 +1,311 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import type { ContractCycle, ContractRowDto } from '../dto'
+import { ko } from '../locales/ko'
+
+type SoftwareOpt = { id: string; name: string }
+type AssetHit = { id: string; assetNo: string; name: string }
+
+const CYCLES: ContractCycle[] = ['ANNUAL', 'MONTHLY', 'ONETIME']
+
+/** 등록과 수정이 같은 폼을 쓴다. 환율 칸이 통화와 체크에 달려 있어 한 곳에 둔다. */
+export function ContractForm({
+  locale, software, contract,
+}: {
+  locale: string
+  software: SoftwareOpt[]
+  /** 수정일 때만 들어온다. */
+  contract?: ContractRowDto
+}) {
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const [f, setF] = useState({
+    name: contract?.name ?? '',
+    vendor: contract?.vendor ?? '',
+    cycle: (contract?.cycle ?? 'ANNUAL') as ContractCycle,
+    amount: contract?.amount ?? '',
+    currency: contract?.currency ?? 'KRW',
+    startDate: contract?.startDate ?? '',
+    endDate: contract?.endDate ?? '',
+    renewDate: contract?.renewDate ?? '',
+    autoRenew: contract?.autoRenew ?? false,
+    fxAuto: contract?.fxAuto ?? true,
+    fxRate: contract?.fxRate ?? '',
+    fxSource: contract?.fxSource ?? '',
+  })
+
+  const [softwareIds, setSoftwareIds] = useState<string[]>(
+    contract?.targets.filter((t) => t.kind === 'SOFTWARE').map((t) => t.id) ?? [],
+  )
+  const [assets, setAssets] = useState<AssetHit[]>(
+    contract?.targets
+      .filter((t) => t.kind === 'ASSET')
+      .map((t) => ({ id: t.id, assetNo: '', name: t.name })) ?? [],
+  )
+  const [assetQuery, setAssetQuery] = useState('')
+  const [hits, setHits] = useState<AssetHit[]>([])
+
+  const foreign = f.currency !== 'KRW'
+
+  function toggleSoftware(id: string) {
+    setSoftwareIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
+
+  /** 자산은 수가 많아 목록으로 못 보여준다. 찾아서 더한다. */
+  async function searchAssets() {
+    const q = assetQuery.trim()
+    if (!q) {
+      setHits([])
+      return
+    }
+    const res = await fetch(`/api/lifecycle/assets?q=${encodeURIComponent(q)}`)
+    if (!res.ok) {
+      setHits([])
+      return
+    }
+    const rows: { id: string; assetNo: string; name: string }[] = await res.json()
+    setHits(rows.slice(0, 10))
+  }
+
+  function addAsset(a: AssetHit) {
+    setAssets((prev) => (prev.some((x) => x.id === a.id) ? prev : [...prev, a]))
+    setHits([])
+    setAssetQuery('')
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+
+    const body = {
+      name: f.name.trim(),
+      vendor: f.vendor.trim() || null,
+      cycle: f.cycle,
+      amount: f.amount.trim(),
+      currency: f.currency,
+      startDate: f.startDate,
+      endDate: f.endDate,
+      renewDate: f.renewDate || null,
+      autoRenew: f.autoRenew,
+      // 원화 계약에는 환율 칸을 아예 보내지 않는다. 보내면 service 가 막는다.
+      ...(foreign
+        ? {
+            fxAuto: f.fxAuto,
+            ...(f.fxAuto ? {} : { fxRate: f.fxRate.trim() || null, fxSource: f.fxSource.trim() || null }),
+          }
+        : {}),
+      softwareIds,
+      assetIds: assets.map((a) => a.id),
+      ...(contract ? { version: contract.version } : {}),
+    }
+
+    const res = await fetch(
+      contract ? `/api/cost/contracts/${contract.id}` : '/api/cost/contracts',
+      {
+        method: contract ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+    )
+    setBusy(false)
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({ message: ko.failed }))
+      setError(j.message ?? ko.failed)
+      return
+    }
+    const id = contract ? contract.id : (await res.json()).id
+    router.push(`/${locale}/contracts/${id}`)
+  }
+
+  return (
+    <form className="contract-form" onSubmit={submit}>
+      <div className="contract-form__grid">
+        <div className="contract-form__wide">
+          <label htmlFor="name">{ko.colName}</label>
+          <input
+            id="name" required maxLength={120} value={f.name}
+            onChange={(e) => setF({ ...f, name: e.target.value })}
+          />
+        </div>
+        <div>
+          <label htmlFor="vendor">{ko.colVendor}</label>
+          <input
+            id="vendor" maxLength={120} value={f.vendor}
+            onChange={(e) => setF({ ...f, vendor: e.target.value })}
+          />
+        </div>
+        <div>
+          <label htmlFor="cycle">{ko.colCycle}</label>
+          <select
+            id="cycle" value={f.cycle}
+            onChange={(e) => setF({ ...f, cycle: e.target.value as ContractCycle })}
+          >
+            {CYCLES.map((c) => (
+              <option key={c} value={c}>
+                {ko.cycle[c]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="amount">{ko.colAmount}</label>
+          <input
+            id="amount" required inputMode="decimal" placeholder="0" value={f.amount}
+            onChange={(e) => setF({ ...f, amount: e.target.value })}
+          />
+        </div>
+        <div>
+          <label htmlFor="currency">{ko.fieldCurrency}</label>
+          <input
+            id="currency" required maxLength={3} value={f.currency}
+            onChange={(e) => setF({ ...f, currency: e.target.value.toUpperCase() })}
+          />
+        </div>
+        <div>
+          <label htmlFor="startDate">{ko.fieldStart}</label>
+          <input
+            id="startDate" type="date" required value={f.startDate}
+            onChange={(e) => setF({ ...f, startDate: e.target.value })}
+          />
+        </div>
+        <div>
+          <label htmlFor="endDate">{ko.fieldEnd}</label>
+          <input
+            id="endDate" type="date" required value={f.endDate}
+            onChange={(e) => setF({ ...f, endDate: e.target.value })}
+          />
+        </div>
+        <div>
+          <label htmlFor="renewDate">{ko.colRenew}</label>
+          <input
+            id="renewDate" type="date" value={f.renewDate}
+            onChange={(e) => setF({ ...f, renewDate: e.target.value })}
+          />
+          <small>{ko.renewHelp}</small>
+        </div>
+        <label className="contract-form__check">
+          <input
+            type="checkbox" checked={f.autoRenew}
+            onChange={(e) => setF({ ...f, autoRenew: e.target.checked })}
+          />
+          {ko.fieldAutoRenew}
+        </label>
+      </div>
+
+      {foreign && (
+        <fieldset className="contract-form__fx">
+          <legend>{ko.fxLegend}</legend>
+          <label className="contract-form__check">
+            <input
+              type="checkbox" checked={f.fxAuto}
+              onChange={(e) => setF({ ...f, fxAuto: e.target.checked })}
+            />
+            {ko.fxAutoLabel}
+          </label>
+          {f.fxAuto ? (
+            <p className="contract-form__help">{ko.fxAutoHelp}</p>
+          ) : (
+            <div className="contract-form__grid">
+              <div>
+                <label htmlFor="fxRate">{ko.colFx}</label>
+                <input
+                  id="fxRate" required inputMode="decimal" value={f.fxRate}
+                  onChange={(e) => setF({ ...f, fxRate: e.target.value })}
+                />
+              </div>
+              <div>
+                <label htmlFor="fxSource">{ko.fxSourceLabel}</label>
+                <input
+                  id="fxSource" value={f.fxSource}
+                  onChange={(e) => setF({ ...f, fxSource: e.target.value })}
+                />
+              </div>
+            </div>
+          )}
+        </fieldset>
+      )}
+
+      <fieldset className="contract-form__targets">
+        <legend>{ko.colTarget}</legend>
+        <p className="contract-form__help">{ko.targetHelp}</p>
+
+        <div className="contract-form__software">
+          {software.length === 0 ? (
+            <p className="empty">{ko.noSoftware}</p>
+          ) : (
+            software.map((s) => (
+              <label key={s.id} className="contract-form__check">
+                <input
+                  type="checkbox" checked={softwareIds.includes(s.id)}
+                  onChange={() => toggleSoftware(s.id)}
+                />
+                {s.name}
+              </label>
+            ))
+          )}
+        </div>
+
+        <div className="contract-form__assets">
+          <label htmlFor="assetQuery">{ko.assetSearch}</label>
+          <div className="contract-form__search">
+            <input
+              id="assetQuery" value={assetQuery} placeholder={ko.assetSearchHint}
+              onChange={(e) => setAssetQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  searchAssets()
+                }
+              }}
+            />
+            <button type="button" className="btn" onClick={searchAssets}>
+              {ko.search}
+            </button>
+          </div>
+          {hits.length > 0 && (
+            <ul className="contract-form__hits">
+              {hits.map((a) => (
+                <li key={a.id}>
+                  <button type="button" className="btn" onClick={() => addAsset(a)}>
+                    {a.assetNo} {a.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {assets.length > 0 && (
+            <ul className="contract-form__picked">
+              {assets.map((a) => (
+                <li key={a.id}>
+                  <span>{a.assetNo ? `${a.assetNo} ${a.name}` : a.name}</span>
+                  <button
+                    type="button" className="btn"
+                    onClick={() => setAssets((prev) => prev.filter((x) => x.id !== a.id))}
+                  >
+                    {ko.unpick}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </fieldset>
+
+      {error && <p className="contract__error">{error}</p>}
+
+      <div className="contract-form__tools">
+        <button type="submit" className="btn btn--primary" disabled={busy}>
+          {ko.save}
+        </button>
+        <button type="button" className="btn" onClick={() => router.back()}>
+          {ko.cancel}
+        </button>
+      </div>
+    </form>
+  )
+}

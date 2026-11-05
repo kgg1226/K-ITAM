@@ -1,4 +1,6 @@
+import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { canManageCost } from '@/core/domain/auth/policy'
 import { dayClass, dayText } from '@/core/domain/day'
 import { listContracts, listRenewals } from '../service'
 import type { ContractCycle } from '../dto'
@@ -16,9 +18,11 @@ function pick<T extends string>(value: string | undefined, allowed: readonly T[]
 const won = (v: string) => Number(v).toLocaleString('ko-KR')
 
 export default async function ContractListPage(props: {
+  params: Promise<{ locale: string }>
   searchParams: Promise<Query>
 }) {
   const ctx = await requireCtx()
+  const { locale } = await props.params
   const q = await props.searchParams
   const includeArchived = q.archived === '1'
 
@@ -32,6 +36,7 @@ export default async function ContractListPage(props: {
     listRenewals(ctx, 60),
   ])
 
+  const canWrite = canManageCost(ctx)
   const overdue = renewals.filter((r) => r.overdue)
 
   return (
@@ -39,7 +44,11 @@ export default async function ContractListPage(props: {
       <header className="contracts__head">
         <h1>{ko.contractTitle}</h1>
         <p>{ko.contractHelp}</p>
-        {/* 등록·수정 화면은 계약 상세와 함께 붙인다. 없는 곳으로 가는 버튼을 두지 않는다. */}
+        {canWrite && (
+          <Link className="btn btn--primary" href={`/${locale}/contracts/new`}>
+            {ko.add}
+          </Link>
+        )}
       </header>
 
       {renewals.length > 0 && (
@@ -51,7 +60,7 @@ export default async function ContractListPage(props: {
           <ul>
             {renewals.slice(0, 8).map((r) => (
               <li key={r.contractId}>
-                <span className="contracts__name">{r.name}</span>
+                <Link href={`/${locale}/contracts/${r.contractId}`}>{r.name}</Link>
                 <span className={`dday ${r.overdue ? 'd3' : dayClass(r.days)}`}>
                   {r.overdue ? `${ko.overdue} ${-r.days}${ko.daysUnit}` : dayText(r.days)}
                 </span>
@@ -109,7 +118,7 @@ export default async function ContractListPage(props: {
               {rows.map((c) => (
                 <tr key={c.id} className={c.archivedAt ? 'is-archived' : undefined}>
                   <td>
-                    <span className="contracts__name">{c.name}</span>
+                    <Link href={`/${locale}/contracts/${c.id}`}>{c.name}</Link>
                     {c.terminatedAt && <span className="tag tag--warn">{ko.terminated}</span>}
                     {c.archivedAt && <span className="tag tag--quiet">{ko.archived}</span>}
                   </td>

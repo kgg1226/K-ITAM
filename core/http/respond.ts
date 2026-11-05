@@ -51,10 +51,19 @@ export function toResponse(e: unknown): Response {
   return Response.json({ message: '처리 중 문제가 생겼습니다.' }, { status: 500 })
 }
 
-/** 어느 칸이 왜 틀렸는지 적는다. 필드 이름만 쓰므로 개인정보가 섞이지 않는다. */
+/**
+ * 어느 칸이 왜 틀렸는지 적는다. 값이 아니라 칸 이름만 쓰므로 개인정보가 섞이지 않는다.
+ *
+ * 스키마에 적은 문구를 먼저 쓴다. 그것이 무엇이 틀렸는지 말해 준다 —
+ * "원화 금액은 정수로 적습니다" 가 "amountKrw 칸의 값이 올바르지 않습니다" 보다 낫다.
+ *
+ * zod 의 기본 메시지는 영문이라 사용자에게 보여줄 수 없다. 한글이 섞였는지로 가른다 —
+ * 이 시스템의 사용자 문구는 전부 한국어이므로 그것으로 충분하다.
+ */
 function zodMessage(e: ZodError): string {
   const first = e.issues[0]
   if (!first) return '입력이 올바르지 않습니다.'
+  if (/[가-힣]/.test(first.message)) return first.message
   const where = first.path.filter((p) => typeof p !== 'number').join('.')
   return where ? `${where} 칸의 값이 올바르지 않습니다.` : '입력이 올바르지 않습니다.'
 }
