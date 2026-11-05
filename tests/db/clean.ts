@@ -1,0 +1,35 @@
+// 모든 DB 테스트가 쓰는 정리 함수. 테이블을 더할 때 고칠 자리가 한 곳이어야
+// 자식부터 지우는 순서를 빠뜨리지 않는다 — 룰북 07 의 23번.
+//
+// 외래키가 Restrict 이므로 순서가 틀리면 그 자리에서 실패한다. TRUNCATE CASCADE 를
+// 쓰지 않는 이유도 같다 — 참조하는 테이블까지 조용히 비운다.
+import { prisma } from '@/core/infra/db'
+
+export async function cleanDb(): Promise<void> {
+  // 비용 (층 2)
+  await prisma.costAccrual.deleteMany()
+  await prisma.payment.deleteMany()
+  await prisma.contractTarget.deleteMany()
+  await prisma.contract.deleteMany()
+  // 소프트웨어·계정 (층 1)
+  await prisma.sharedAccountAccess.deleteMany()
+  await prisma.softwareAccount.deleteMany()
+  await prisma.licenseTier.deleteMany()
+  await prisma.software.deleteMany()
+  // 자산 (층 1)
+  await prisma.assetEvent.deleteMany()
+  await prisma.attachment.deleteMany()
+  await prisma.asset.deleteMany()
+  // 임직원·조직 (층 0)
+  await prisma.changeLog.deleteMany()
+  await prisma.personDisposal.deleteMany()
+  await prisma.person.deleteMany()
+  await prisma.org.deleteMany()
+  await prisma.jobRole.deleteMany()
+  // 분류 (층 0)
+  await prisma.attrDef.deleteMany()
+  await prisma.classification.deleteMany()
+  // 설정 — 자산번호 카운터가 다음 파일에 섞이지 않게 한다
+  await prisma.appSetting.deleteMany()
+  // user·session 은 지우지 않는다. 시드로 만든 최고관리자가 살아 있어야 한다.
+}

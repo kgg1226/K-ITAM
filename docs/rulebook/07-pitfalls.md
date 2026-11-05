@@ -252,3 +252,34 @@ const todo = batch.filter((a) => a.ciaC !== cia.c)
 ## 29 `<>` 에 key 를 줌
 
 `dt`·`dd` 처럼 두 칸을 함께 반복할 때 `<>` 로 묶으면 key 를 줄 수 없다. 자식에 key 를 붙여도 경고가 사라지지 않는다. `<Fragment key={...}>` 를 쓴다.
+
+## 30 relation 이 있으니 `include` 로 읽어도 된다고 생각함
+
+Prisma 는 관계의 **양쪽 필드를 모두 요구한다.** `contract_target.asset_id` 에 외래키를 걸면 `Asset.contractTargets` 가 함께 생긴다. 외래키를 지키면서 역관계만 뺄 수는 없다.
+
+그래서 **스키마에는 낮은 층이 높은 층 테이블을 읽는 길이 깔려 있다.** `lifecycle`(1)이 `prisma.asset.findMany({ include: { contractTargets: true } })` 한 줄로 `cost`(2)의 테이블을 읽는다. import 가 없으므로 층 검사의 import 규칙에 걸리지 않는다 — `include` 는 문자열이 아니라 객체 키다.
+
+`tests/arch/layer.test.ts` 가 이것을 따로 검사한다. 같은 층과 더 높은 층의 relation 필드를 `include`·`select` 키로 쓰면 실패한다. 낮은 층을 조인해 읽는 것(자산 목록이 보유자 이름을 함께 읽는 것)은 성능 때문에 허용한다.
+
+## 31 층 번호를 여러 곳에 복사함
+
+층을 재배치할 때 `CLAUDE.md`·`04-architecture.md`·`roadmap.md` 를 고치고 `tests/arch/layer.test.ts` 의 표를 빠뜨렸다. 그 결과 **설계가 하라고 적은 호출을 층 검사가 거부하는** 상태가 됐다. 아직 그 모듈 폴더가 없어 테스트는 초록이었고, 다음 단계에서야 드러날 결함이었다.
+
+지금은 층의 정본이 `CLAUDE.md` 의 "모듈 층" 목록 하나다. 테스트가 그 목록을 읽고, 각 모듈 `slot.ts` 의 `layer` 가 목록과 같은지도 함께 본다. **잘못된 가드는 없는 가드보다 나쁘다** — 없으면 사람이 조심하지만, 틀린 가드는 사람을 틀린 방향으로 떠민다.
+
+## 32 제약 테스트가 "어떤 오류든" 통과로 봄
+
+```ts
+// 틀렸다 — 문법 오류·없는 칸·엉뚱한 외래키로 거부돼도 통과한다
+await expect(prisma.$executeRawUnsafe(sql)).rejects.toThrow()
+```
+
+공용계정 CHECK 를 검사하던 테스트가 보유자 자리에 **엉뚱한 uuid** 를 넣고 있었다. 외래키가 먼저 거부하므로 **CHECK 를 지워도 초록**이었다. 제약 이름까지 본다.
+
+```ts
+await expect(prisma.$executeRawUnsafe(sql)).rejects.toThrow(/software_account_shared_person/)
+```
+
+받아야 하는 쪽도 같다. `resolves.toBeDefined()` 는 `$executeRawUnsafe` 가 돌려주는 **0건 갱신**도 통과시킨다. 밑자료가 깨져 대상 행이 없어도 초록이 된다. `resolves.toBe(1)` 로 적는다.
+
+제약을 고쳤으면 **그 제약을 지워 보고 테스트가 빨개지는지** 확인한다. 통과만 보고 믿으면 아무것도 검증하지 않는 테스트가 쌓인다.

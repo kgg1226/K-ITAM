@@ -4,11 +4,59 @@ import { join, relative } from 'node:path'
 
 const ROOT = process.cwd()
 
-const LAYER: Record<string, number> = {
-  classification: 0, directory: 0,
-  lifecycle: 1, account: 1, cost: 1, expiry: 1, eol: 1,
-  loss: 2, 'inventory-audit': 2, integrity: 2, 'ip-guard': 2,
-  evidence: 3, 'asset-map': 3, 'pii-flow': 3,
+/**
+ * 층의 정본은 **`CLAUDE.md` 의 "모듈 층" 목록**이다. 여기에 표를 복사해 두면 어긋난다 —
+ * 실제로 층을 재배치할 때 문서 세 곳만 고치고 이 파일의 표를 빠뜨려, 설계대로 쓴 호출을
+ * 층 검사가 거부하는 상태가 됐다. 잘못된 가드는 없는 가드보다 나쁘다.
+ *
+ * 아직 폴더가 없는 모듈도 층을 알아야 한다. 스키마에는 그 모듈의 테이블이 이미 있을 수
+ * 있고(단계 4-A 의 cost), 그때 낮은 층이 그 테이블을 읽는 것을 막아야 한다.
+ */
+function declaredLayers(): Record<string, number> {
+  const md = readFileSync(join(ROOT, 'CLAUDE.md'), 'utf8')
+  const block = /## 모듈 층\n([\s\S]*?)\n\n/.exec(md)
+  if (!block) throw new Error('CLAUDE.md 에서 "모듈 층" 목록을 찾지 못했다')
+  const out: Record<string, number> = {}
+  for (const line of block[1].split('\n')) {
+    const m = /^-\s*([0-3]):\s*(.+)$/.exec(line.trim())
+    if (!m) continue
+    for (const name of m[2].split(',')) out[name.trim()] = Number(m[1])
+  }
+  if (Object.keys(out).length === 0) throw new Error('모듈 층 목록이 비어 있다')
+  return out
+}
+
+/** 각 모듈 폴더의 slot.ts 에 적힌 층. 정본과 어긋나면 아래에서 실패한다. */
+function slotLayers(): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const name of readdirSync(join(ROOT, 'modules'))) {
+    const slot = join(ROOT, 'modules', name, 'slot.ts')
+    if (!existsSync(slot)) continue
+    const m = /layer:\s*([0-3])/.exec(readFileSync(slot, 'utf8'))
+    if (m) out[name] = Number(m[1])
+  }
+  return out
+}
+
+const LAYER = declaredLayers()
+const SLOT_LAYER = slotLayers()
+
+/**
+ * 다른 모듈의 테이블로 건너가는 Prisma relation 필드 → 그 테이블을 소유한 모듈.
+ *
+ * Prisma 는 관계의 양쪽 필드를 모두 요구하므로 **외래키를 지키면서 역관계만 뺄 수는 없다.**
+ * 그래서 `Asset.contractTargets` 처럼 낮은 층이 높은 층 테이블을 읽는 길이 스키마에 깔린다.
+ * import 검사는 `include: { contractTargets: true }` 를 잡지 못한다 — 문자열이 아니라 객체 키다.
+ */
+const CROSS_RELATION: Record<string, string> = {
+  contractTargets: 'cost',
+  targets: 'cost',
+  payments: 'cost',
+  accruals: 'cost',
+  accounts: 'account',
+  ownedAccounts: 'account',
+  accesses: 'account',
+  tiers: 'account',
 }
 
 function walk(dir: string): string[] {
@@ -37,6 +85,20 @@ const rel = (f: string) => relative(ROOT, f).replace(/\\/g, '/')
 const moduleOf = (f: string) => /^modules\/([^/]+)\//.exec(rel(f))?.[1] ?? null
 
 describe('의존 규칙', () => {
+  it('모든 모듈이 slot.ts 에 층을 적어 두고, 그 값이 정본과 같다', () => {
+    // 층이 적히지 않은 모듈은 아래 검사에서 조용히 건너뛰어진다. 그 침묵을 막는다.
+    const bad: string[] = []
+    for (const name of readdirSync(join(ROOT, 'modules'))) {
+      if (!statSync(join(ROOT, 'modules', name)).isDirectory()) continue
+      if (!(name in SLOT_LAYER)) { bad.push(`${name}: slot.ts 에 층이 없다`); continue }
+      if (!(name in LAYER)) { bad.push(`${name}: CLAUDE.md 의 모듈 층 목록에 없다`); continue }
+      if (SLOT_LAYER[name] !== LAYER[name]) {
+        bad.push(`${name}: slot.ts 는 층 ${SLOT_LAYER[name]}, CLAUDE.md 는 층 ${LAYER[name]}`)
+      }
+    }
+    expect(bad).toEqual([])
+  })
+
   it('모듈은 자기보다 낮은 층만 참조한다', () => {
     const bad: string[] = []
     for (const f of walk(join(ROOT, 'modules'))) {
@@ -84,6 +146,26 @@ describe('의존 규칙', () => {
       for (const spec of importsOf(f)) {
         const inside = spec.startsWith('.') || spec.startsWith('@/core/domain')
         if (!inside) bad.push(`${rel(f)} → ${spec}`)
+      }
+    }
+    expect(bad).toEqual([])
+  })
+
+  it('relation 을 include 해 층을 건너뛰지 않는다', () => {
+    // 높은 층 테이블을 include 로 읽는 것은 import 없이 층 규칙을 어기는 길이다.
+    // 같은 층과 더 높은 층만 막는다 — 낮은 층을 조인해 읽는 것은 성능 때문에 둔다.
+    const bad: string[] = []
+    for (const f of walk(join(ROOT, 'modules'))) {
+      const self = moduleOf(f)
+      if (!self || !(self in LAYER)) continue
+      const src = readFileSync(f, 'utf8')
+      for (const [field, owner] of Object.entries(CROSS_RELATION)) {
+        if (owner === self || !(owner in LAYER)) continue
+        if (LAYER[owner] < LAYER[self]) continue
+        // include / select 의 키로 쓰였는지 본다.
+        if (new RegExp(`[{,]\\s*${field}\\s*:`).test(src)) {
+          bad.push(`${rel(f)} (층 ${LAYER[self]}) → include ${field} = ${owner} (층 ${LAYER[owner]})`)
+        }
       }
     }
     expect(bad).toEqual([])

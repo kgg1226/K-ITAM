@@ -1,6 +1,7 @@
 // DB 를 쓰는 테스트다. npm run test:db 로 돌린다.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
+import { cleanDb as clean } from '@/tests/db/clean'
 import { exportChangesCsv, listChanges } from '@/core/app/record/change-log'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Forbidden } from '@/core/domain/errors'
