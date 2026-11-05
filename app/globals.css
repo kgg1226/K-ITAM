@@ -7,6 +7,8 @@
   --green: #1f6b5f;  --greenF: #cfe6e1;
   --navy:  #2f3a52;  --navyF:  #dee2eb;
   --u0: #a8c8e8; --u1: #5b8dc8; --u2: #d99a3c; --u3: #c0564a; --u4: #8e2a1e;
+  /* 비용 차트 전용. 좌석 토큰을 가져다 쓰면 다크에서 두 막대가 같은 파랑이 된다. */
+  --paid: #2f6f62; --accrued: #9fb9b2;
   --on-fill: #ffffff;
   --font: Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --mono: "SF Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
@@ -22,6 +24,7 @@
     --green: #5fc0b0; --greenF: #15302c;
     --navy:  #9cabcc; --navyF:  #242939;
     --u0: #5a7fa8; --u1: #7aa6d8; --u2: #e0ad5e; --u3: #d4776a; --u4: #b04a3c;
+    --paid: #5fbfa6; --accrued: #4a6a63;
     /* 다크에서 --green 이 밝아지므로 채움 위 글자를 어둡게 둔다 */
     --on-fill: #0f1419;
     color-scheme: dark;
@@ -410,9 +413,18 @@ main { padding: 24px 28px; min-width: 0; }
 /* ── 공통 조각 (단계 4) ────────────────────────────────── */
 
 /* 넓은 표만 가로로 스크롤한다. 페이지 본문은 절대 옆으로 밀리지 않는다. */
-.table-scroll { overflow-x: auto; }
-/* 좁은 화면에서 열을 쥐어짜면 글자가 한 자씩 끊긴다. 최소 너비를 주고 넘기게 한다. */
-.table-scroll > table { min-width: 56rem; }
+/* 표마다 min-width 를 따로 준다 — 공통으로 묶으면 4열짜리 표까지 896px 바닥을 받아
+   좁은 화면에서 가장 중요한 열이 오른쪽 바깥으로 나간다. */
+.table-scroll, .scroll-x { overflow-x: auto; }
+/* 잘려 있다는 신호가 없으면 오른쪽에 열이 더 있다는 것을 모른다. */
+.table-scroll, .scroll-x { background:
+  linear-gradient(to right, var(--bg) 30%, transparent),
+  linear-gradient(to left, var(--bg) 30%, transparent) 100% 0,
+  radial-gradient(farthest-side at 0 50%, rgba(0,0,0,.12), transparent),
+  radial-gradient(farthest-side at 100% 50%, rgba(0,0,0,.12), transparent) 100% 0;
+  background-repeat: no-repeat; background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%;
+  background-attachment: local, local, scroll, scroll;
+}
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .nowrap { white-space: nowrap; }
 
@@ -466,19 +478,21 @@ main { padding: 24px 28px; min-width: 0; }
 .contracts__archived { display: flex; align-items: center; gap: 6px; font-size: 13px; padding-bottom: 8px; }
 .contracts__archived label { margin: 0; }
 
-.contracts__table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.contracts__table {
+  width: 100%; min-width: 56rem; border-collapse: collapse; table-layout: fixed; font-size: 13px;
+}
+.contracts__table tbody tr:hover { background: var(--sunk); }
+.contracts__table td { overflow: hidden; text-overflow: ellipsis; }
 .contracts__table th {
   text-align: left; font-size: 10.5px; font-weight: 600; color: var(--ink3);
   text-transform: uppercase; letter-spacing: .04em;
   padding: 0 10px 8px; border-bottom: 1px solid var(--line); white-space: nowrap;
 }
 .contracts__table th.num { text-align: right; }
-.contracts__table td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.contracts__table td { padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 /* 보관한 계약은 치운 것이므로 흐리게 둔다. 지운 것이 아니라 숫자는 그대로다. */
 .contracts__table tr.is-archived td { color: var(--ink3); }
 .contracts__fx { display: block; font-size: 10.5px; color: var(--ink3); font-weight: 400; }
-/* 상세 화면을 붙이기 전까지 계약 이름은 평문이다. */
-.contracts__name { font-weight: 500; }
 
 /* ── 계약 상세 ─────────────────────────────────────────── */
 
@@ -561,14 +575,18 @@ main { padding: 24px 28px; min-width: 0; }
 .accruals__why { font-size: 10.5px; color: var(--gold); }
 .accruals__note { font-size: 10.5px; color: var(--ink3); }
 
-.payments { width: 100%; border-collapse: collapse; font-size: 13px; }
+.payments {
+  width: 100%; min-width: 30rem; border-collapse: collapse; table-layout: fixed; font-size: 13px;
+}
+.payments tbody tr:hover { background: var(--sunk); }
+.payments td { overflow: hidden; text-overflow: ellipsis; }
 .payments th {
   text-align: left; font-size: 10.5px; font-weight: 600; color: var(--ink3);
   text-transform: uppercase; letter-spacing: .04em;
   padding: 0 10px 8px; border-bottom: 1px solid var(--line); white-space: nowrap;
 }
 .payments th.num { text-align: right; }
-.payments td { padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.payments td { padding: 7px 10px; border-bottom: 1px solid var(--line); }
 .payments td:last-child:has(.btn) { text-align: right; }
 /* 환불은 음수 행이다. 금액만 색을 바꾼다 — 잘못된 값이 아니다. */
 .payments td.is-refund { color: var(--coral); }
@@ -670,12 +688,15 @@ main { padding: 24px 28px; min-width: 0; }
 .bars {
   list-style: none; margin: 0; padding: 0;
   display: flex; gap: 10px; align-items: flex-end; min-width: 32rem; height: 180px;
+  /* 기준을 잘못 잡아 막대가 칸을 넘으면 잘려 보이게 둔다 — 조용히 같은 높이가 되지 않는다. */
+  overflow: hidden;
 }
 .bars li { flex: 1 1 0; display: flex; flex-direction: column; gap: 6px; height: 100%; min-width: 2.5rem; }
 .bars__pair { flex: 1 1 auto; display: flex; gap: 3px; align-items: flex-end; }
 .bars__bar { flex: 1 1 0; border-radius: 3px 3px 0 0; min-height: 2px; position: relative; }
-.bars__bar--paid { background: var(--u1); }
-.bars__bar--accrued { background: var(--u0); }
+.bars__bar--paid { background: var(--paid); }
+/* 색만으로 가르지 않는다. 환산 막대는 윗선을 둬 흑백에서도 구분된다. */
+.bars__bar--accrued { background: var(--accrued); border-top: 2px solid var(--ink3); }
 /* 일회성 몫은 환산 막대 안에서 점선으로 끊어 보여준다. 매달 나가는 돈이 아니다. */
 .bars__onetime {
   position: absolute; left: 0; right: 0; bottom: 0;
@@ -687,15 +708,20 @@ main { padding: 24px 28px; min-width: 0; }
   font-variant-numeric: tabular-nums;
 }
 .bars li.is-now .bars__label { color: var(--ink); font-weight: 600; }
+/* 환불로 그 달 실지출이 음수가 되면 0 인 달과 똑같이 보인다. 라벨로 가른다. */
+.bars__minus { font-size: 9px; color: var(--coral); text-align: center; }
 
 .costs__legend {
   display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center;
   font-size: 11.5px; color: var(--ink3); margin: 10px 0 0;
 }
 .costs__key { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
-.costs__key--paid { background: var(--u1); }
-.costs__key--accrued { background: var(--u0); }
-.costs__key--onetime { border: 1px dashed var(--ink3); }
+.costs__key--paid { background: var(--paid); }
+.costs__key--accrued { background: var(--accrued); border-top: 2px solid var(--ink3); }
+.costs__key--onetime {
+  border-top: 1px dashed var(--ink3);
+  background: repeating-linear-gradient(45deg, transparent 0 3px, var(--ink3) 3px 4px);
+}
 
 .costs__rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .costs__rank li {
@@ -704,7 +730,7 @@ main { padding: 24px 28px; min-width: 0; }
 }
 .costs__rank-tag { min-width: 0; }
 .costs__rank-bar { height: 6px; border-radius: 3px; background: var(--sunk); overflow: hidden; }
-.costs__rank-bar > span { display: block; height: 100%; background: var(--u1); }
+.costs__rank-bar > span { display: block; height: 100%; background: var(--paid); }
 .costs__rank b { font-variant-numeric: tabular-nums; }
 
 .costs__renew { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
@@ -783,7 +809,7 @@ main { padding: 24px 28px; min-width: 0; }
 
 .plans { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .plans__row {
-  display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(10rem, 16rem) auto;
+  display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(10rem, 16rem) auto auto;
   gap: 12px; align-items: center; font-size: 13px;
   padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
 }
@@ -792,13 +818,17 @@ main { padding: 24px 28px; min-width: 0; }
 .plans__seat .num { font-size: 12.5px; text-align: left; }
 .plans__price { font-size: 12.5px; color: var(--ink2); }
 
-.accounts { width: 100%; border-collapse: collapse; font-size: 13px; }
+.accounts {
+  width: 100%; min-width: 46rem; border-collapse: collapse; table-layout: fixed; font-size: 13px;
+}
+.accounts tbody tr:hover { background: var(--sunk); }
+.accounts td { overflow: hidden; text-overflow: ellipsis; }
 .accounts th {
   text-align: left; font-size: 10.5px; font-weight: 600; color: var(--ink3);
   text-transform: uppercase; letter-spacing: .04em;
   padding: 0 10px 8px; border-bottom: 1px solid var(--line); white-space: nowrap;
 }
-.accounts td { padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.accounts td { padding: 7px 10px; border-bottom: 1px solid var(--line); }
 
 .shared { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .shared li {
@@ -873,3 +903,70 @@ main { padding: 24px 28px; min-width: 0; }
   text-transform: uppercase; letter-spacing: .04em; padding: 0 6px;
 }
 .shared-card__people { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+
+/* ── 화면 안에서 여는 등록 폼 ──────────────────────────── */
+/* 화면 수를 27개로 묶은 설계를 따른다 — 등록만을 위한 화면을 만들지 않는다. */
+
+.software__new { margin-bottom: 20px; }
+.software-edit__form { min-width: 20rem; }
+
+.inline-form {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end;
+  padding: 16px 20px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface);
+}
+.inline-form > div { flex: 0 1 11rem; min-width: 0; }
+.inline-form__wide { flex: 1 1 16rem; }
+.inline-form label { display: block; font-size: 12.5px; color: var(--ink2); margin-bottom: 4px; }
+.inline-form input:not([type='checkbox']), .inline-form select {
+  height: 32px; width: 100%; border: 1px solid var(--line2); border-radius: 6px;
+  background: var(--surface); color: var(--ink); padding: 0 8px; font-size: 13px;
+}
+.inline-form input:focus, .inline-form select:focus { outline: none; border-color: var(--green); }
+.inline-form small { display: block; font-size: 10.5px; color: var(--ink3); margin-top: 4px; }
+.inline-form .contract__error { flex-basis: 100%; margin: 0; }
+
+.assign {
+  display: grid; gap: 12px; margin-bottom: 16px;
+  padding: 16px 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+}
+.assign fieldset {
+  border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 0;
+  display: grid; gap: 8px;
+}
+.assign legend {
+  font-size: 10px; font-weight: 600; color: var(--ink3);
+  text-transform: uppercase; letter-spacing: .04em; padding: 0 6px;
+}
+.assign .inline-form { border: 0; padding: 0; background: transparent; }
+
+.plans__tools { display: flex; gap: 6px; }
+.accounts__pick-col { width: 3rem; }
+.accounts__bulk {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center;
+  margin-bottom: 10px; padding: 10px 14px;
+  border: 1px solid var(--line2); border-radius: 8px; background: var(--sunk);
+  font-size: 13px;
+}
+
+/* ── 공용 조각 ─────────────────────────────────────────── */
+/* 여러 화면이 함께 쓰는 것만 접두 없이 둔다 — 룰북 04. 화면 전용은 접두를 붙인다. */
+
+.count {
+  font-size: 11px; line-height: 18px; padding: 0 7px; border-radius: 9px;
+  background: var(--sunk); color: var(--ink3); font-variant-numeric: tabular-nums;
+}
+.field-error { color: var(--coral); font-size: 12.5px; margin: 10px 0 0; }
+.field-done { color: var(--green); font-size: 12.5px; margin: 10px 0 0; }
+.form-help { font-size: 11.5px; color: var(--ink3); margin: 0; }
+.inline-check {
+  display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink);
+  margin: 0; min-height: 32px;
+}
+.inline-check input { width: auto; height: auto; }
+
+/* 스크린리더에만 읽히는 글자. 빈 <th> 를 두지 않기 위해 쓴다. */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}

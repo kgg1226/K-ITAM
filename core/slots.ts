@@ -1,7 +1,19 @@
 // 코어가 모듈을 아는 유일한 지점. 다른 core 파일은 modules 를 import 하지 않는다.
 import { slots } from '@/modules'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { canReadChangeLog } from '@/core/domain/auth/policy'
 
-export type NavItem = { label: string; href: string; order: number }
+export type NavItem = {
+  label: string
+  href: string
+  order: number
+  /**
+   * 이 메뉴를 볼 수 있는지. 비우면 전사 공개다.
+   * **`policy.ts` 의 `can*` 함수를 그대로 꽂는다** — 역할을 여기서 읽지 않는다.
+   * 나중에 커스텀 권한으로 가도 이 줄은 그대로다(07-permissions "앞으로").
+   */
+  can?: (ctx: Ctx) => boolean
+}
 
 export type Slot = {
   id: string
@@ -15,11 +27,16 @@ export type Slot = {
  * 모듈 화면과 같은 목록에 섞여 order 로 정렬된다.
  */
 const coreNavs: NavItem[] = [
-  { label: '변경 이력', href: '/settings/changes', order: 95 },
+  { label: '변경 이력', href: '/settings/changes', order: 95, can: canReadChangeLog },
 ]
 
-export function navItems(): NavItem[] {
+/**
+ * 사이드바에 올릴 메뉴. **열 수 없는 화면은 올리지 않는다** —
+ * 누르면 404 가 나는 줄을 보여 주면 쓸 수 없는 메뉴를 찾아다니게 된다.
+ */
+export function navItems(ctx: Ctx): NavItem[] {
   return [...coreNavs, ...slots.flatMap((s) => s.navs ?? [])]
+    .filter((n) => !n.can || n.can(ctx))
     .sort((a, b) => a.order - b.order)
 }
 

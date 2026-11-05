@@ -1,49 +1,38 @@
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
 import { requireCtx } from '@/core/auth/require-ctx'
-import { canSeeCost } from '@/core/domain/auth/policy'
+import { canManageAccount, canReadAllAccounts, canSeeCost } from '@/core/domain/auth/policy'
 import { dayClass, dayText, kstToday } from '@/core/domain/day'
-import { NotFound } from '@/core/domain/errors'
+import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { getSoftware, listAccounts } from '@/modules/account/reads'
+import { AssignBlock, PlanBlock, SoftwareEdit } from '@/modules/account/ui'
+import { listAssignablePeople } from '@/modules/directory/reads'
 import { getTargetCosts, listContracts } from '../service'
 import { monthOf } from '../rules'
 import { ko } from '../locales/ko'
 
 const won = (v: string) => Number(v).toLocaleString('ko-KR')
 
-function useClass(used: number, total: number | null): string {
-  if (total === null || total === 0) return ''
-  const r = (used / total) * 100
-  if (r > 100) return 'u4'
-  if (r >= 95) return 'u3'
-  if (r >= 80) return 'u2'
-  if (r >= 60) return 'u1'
-  return 'u0'
-}
-
 export default async function SoftwareDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
 }) {
   const ctx = await requireCtx()
-  const { locale, id } = await props.params
+  const { locale } = await props.params
+  const id = uuidOr404((await props.params).id)
   const showCost = canSeeCost(ctx)
+  const canWrite = canManageAccount(ctx)
+  const canReadAll = canReadAllAccounts(ctx)
 
-  let software
-  try {
-    software = await getSoftware(ctx, id)
-  } catch (e) {
-    if (e instanceof NotFound) notFound()
-    throw e
-  }
+  const software = await orNotFound(getSoftware(ctx, id))
 
   // 비용 권한이 없으면 계약도 비용도 묻지 않는다 — 404 가 돌아와 화면이 빈다.
-  const [accounts, contracts, costs] = await Promise.all([
+  const [accounts, contracts, costs, people] = await orNotFound(Promise.all([
     listAccounts(ctx, { softwareId: id }),
     showCost ? listContracts(ctx, { targetId: id }) : Promise.resolve([]),
     showCost
       ? getTargetCosts(ctx, [id], monthOf(kstToday()))
       : Promise.resolve(new Map()),
-  ])
+    canWrite ? listAssignablePeople(ctx) : Promise.resolve([]),
+  ]))
   const cost = costs.get(id)
 
   const shared = accounts.filter((a) => a.isShared)
@@ -62,61 +51,33 @@ export default async function SoftwareDetailPage(props: {
           </h1>
           <p className="contract__vendor">{software.vendor ?? '—'}</p>
         </div>
+        {canWrite && <SoftwareEdit software={software} />}
       </header>
 
       {software.note && <p className="software-detail__note">{software.note}</p>}
 
-      <section className="costs__block">
-        <h2>
-          {ko.planTitle}
-          <span className="contract__count">{software.plans.length}</span>
-        </h2>
-        {software.plans.length === 0 ? (
-          <p className="empty">{ko.noPlan}</p>
-        ) : (
-          <ul className="plans">
-            {software.plans.map((p) => (
-              <li key={p.id} className="plans__row">
-                <div className="plans__name">
-                  {p.name}
-                  {p.seatTotal === null && <span className="tag tag--quiet">{ko.seatUnlimited}</span>}
-                  {p.over > 0 && (
-                    <span className="tag tag--warn">
-                      {ko.seatOver} {p.over}
-                    </span>
-                  )}
-                </div>
-                <div className="plans__seat">
-                  <span className="num">
-                    {p.seatTotal === null ? `${p.members}${ko.seatUnit}` : `${p.used} / ${p.seatTotal}`}
-                  </span>
-                  {p.seatTotal !== null && (
-                    <span className="seat__bar">
-                      <span
-                        className={useClass(p.used, p.seatTotal)}
-                        style={{
-                          width: `${Math.min(100, p.seatTotal === 0 ? 100 : (p.used / p.seatTotal) * 100)}%`,
-                        }}
-                      />
-                    </span>
-                  )}
-                </div>
-                {showCost && (
-                  <span className="plans__price num">
-                    {p.unitPrice ? `${won(p.unitPrice)} ${p.currency ?? ''}` : '—'}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <PlanBlock
+        softwareId={id}
+        plans={software.plans}
+        canWrite={canWrite}
+        showPrice={showCost}
+      />
 
       <section className="costs__block">
         <h2>
-          {ko.accountTitle}
-          <span className="contract__count">{personal.length}</span>
+          {/* USER 에게는 자기 계정만 온다. 숫자에 이름을 붙이지 않으면 목록의
+              전사 숫자와 달라 보여 틀린 것처럼 읽힌다 — 07-permissions. */}
+          {canReadAll ? ko.accountTitle : ko.myAccountTitle}
+          <span className="count">{personal.length}</span>
+          {!canReadAll && <span className="tag tag--quiet">{ko.allAccounts(software.accountCount)}</span>}
         </h2>
+        {canWrite && (
+          <AssignBlock
+            softwareId={id}
+            plans={software.plans.map((p) => ({ id: p.id, name: p.name }))}
+            people={people.map((p) => ({ id: p.id, name: p.name }))}
+          />
+        )}
         {personal.length === 0 ? (
           <p className="empty">{ko.accountEmpty}</p>
         ) : (
@@ -158,7 +119,7 @@ export default async function SoftwareDetailPage(props: {
         <section className="costs__block">
           <h2>
             {ko.sharedTitle}
-            <span className="contract__count">{shared.length}</span>
+            <span className="count">{shared.length}</span>
           </h2>
           <ul className="shared">
             {shared.map((a) => (
@@ -180,7 +141,7 @@ export default async function SoftwareDetailPage(props: {
         <section className="costs__block">
           <h2>
             {ko.contractTitle}
-            <span className="contract__count">{contracts.length}</span>
+            <span className="count">{contracts.length}</span>
           </h2>
           <div className="contract__sums">
             <div>

@@ -7,8 +7,8 @@ import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { kstToday } from '@/core/domain/day'
 import { assignAccount, createPlan, createSoftware } from '@/modules/account/service'
-import { createPerson } from '@/modules/directory/service'
-import { createContract, createPayment } from '@/modules/cost/service'
+import { changePersonStatus, createPerson } from '@/modules/directory/service'
+import { createContract, createPayment, terminateContract } from '@/modules/cost/service'
 
 const ctx: Ctx = { userId: 'seed', role: 'SUPERADMIN', personId: null }
 
@@ -166,6 +166,57 @@ async function main() {
       ownerId: people[1]!, loginId: 'hwp-license',
       access: [people[1]!, people[2]!],
     })
+  }
+
+  /**
+   * ── 경계 사례 ─────────────────────────────────────────
+   * 4-D 리뷰가 찾은 결함은 **전부 여기 없던 상태**에서 드러났다.
+   * 0석 플랜·해지된 계약·환불·퇴사자·거대 금액을 시드가 만들지 않으면
+   * "스크린샷으로 확인했다" 가 그 경로를 한 번도 보지 않았다는 뜻이 된다.
+   */
+  if ((await prisma.contract.count({ where: { terminatedAt: { not: null } } })) === 0) {
+    // 좌석 상한 0 인데 한 명이 쓰는 플랜 — 막대가 초과 색이어야 한다
+    const zero = await createPlan(ctx, {
+      softwareId: hwp, name: '0석 임시', seatTotal: 0, unitPrice: null, currency: null,
+    })
+    await assignAccount(ctx, {
+      softwareId: hwp, planId: zero.id, personId: people[4]!,
+      isAdmin: false, consumesSeat: true, isShared: false, ownerId: null, loginId: null,
+    })
+
+    // 해지한 계약 — 현황에 "해지 날짜" 가 떠야 한다
+    const ended = await createContract(ctx, {
+      name: '지난 유지보수', vendor: '옛 업체', cycle: 'ANNUAL',
+      amount: '2400000', currency: 'KRW',
+      startDate: day(-300), endDate: day(60),
+      renewDate: null, autoRenew: false, softwareIds: [hwp],
+    })
+    await terminateContract(ctx, { id: ended.id, version: 0, on: day(-30) })
+
+    // 환불 — 그 달 실지출이 음수가 되어야 한다
+    const refunded = await createContract(ctx, {
+      name: '환불 있는 계약', vendor: '벤더', cycle: 'ANNUAL',
+      amount: '1200000', currency: 'KRW',
+      startDate: day(-60), endDate: day(300),
+      renewDate: null, autoRenew: false, softwareIds: [notion],
+    })
+    await createPayment(ctx, {
+      contractId: refunded.id, paidAt: day(-2),
+      amountForeign: null, currency: null, fxRate: null, fxSource: null,
+      amountKrw: '-500000', note: '전액 환불', period: null,
+    })
+
+    // 거대 금액 — 12자리가 자릿수를 잃지 않는지
+    await createContract(ctx, {
+      name: '대형 구축', vendor: 'SI', cycle: 'ONETIME',
+      amount: '999999999999', currency: 'KRW',
+      startDate: day(-30), endDate: day(335),
+      renewDate: null, autoRenew: false, softwareIds: [ms],
+    })
+
+    // 퇴사자 — 회수 대기에 올라와야 한다
+    const left = await prisma.person.findUniqueOrThrow({ where: { id: people[4]! } })
+    await changePersonStatus(ctx, { id: left.id, version: left.version, status: 'LEFT' })
   }
 
   console.log(

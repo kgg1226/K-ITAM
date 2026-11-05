@@ -26,8 +26,15 @@ export function SharedCard({
   const [ownerId, setOwnerId] = useState(account.ownerId ?? '')
   const [access, setAccess] = useState<string[]>([])
 
-  // 가장 최근에 기록된 명단을 접어 보여준다. 같은 사람이 여러 번 나오므로 한 번만 센다.
-  const latest = [...new Map(records.map((r) => [r.personId, r])).values()]
+  /**
+   * **가장 최근 한 묶음만** 고른다. 기록은 시점별로 쌓이므로 전부 합치면
+   * 한 번이라도 명단에 올랐던 사람이 영영 남아, 접근을 뗀 사람이 접근자로 보인다.
+   * ISMS-P 2.5.2 는 시점 스냅샷으로 소명하는 구조다 — 합집합은 소명을 뒤집는다.
+   *
+   * `listAccessRecords` 가 `recordedAt desc` 로 주므로 첫 행과 같은 시각만 남긴다.
+   */
+  const at = records[0]?.recordedAt ?? null
+  const latest = at === null ? [] : records.filter((r) => r.recordedAt === at)
 
   function toggle(id: string) {
     setAccess((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
@@ -76,7 +83,11 @@ export function SharedCard({
           <dd>{account.ownerName ?? '—'}</dd>
         </div>
         <div>
-          <dt>{ko.accessList}</dt>
+          <dt>
+            {ko.accessList}
+            {/* 어느 시점 명단인지 적지 않으면 무엇을 소명하는 기록인지 알 수 없다. */}
+            {at && <span className="shared-card__at">{at.slice(0, 10)}</span>}
+          </dt>
           <dd>
             {latest.length === 0 ? (
               <span className="shared-card__none">{ko.noAccessYet}</span>
@@ -89,6 +100,24 @@ export function SharedCard({
             )}
           </dd>
         </div>
+        {records.length > latest.length && (
+          <div>
+            <dt>{ko.accessHistory}</dt>
+            <dd>
+              <details className="shared-card__history">
+                <summary>{ko.accessHistoryCount(records.length - latest.length)}</summary>
+                <ul>
+                  {records.slice(latest.length).map((r) => (
+                    <li key={r.id}>
+                      <span className="shared-card__at">{r.recordedAt.slice(0, 10)}</span>
+                      {r.personName}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </dd>
+          </div>
+        )}
       </dl>
 
       <button type="button" className="btn" onClick={() => setOpen(!open)}>
@@ -115,10 +144,10 @@ export function SharedCard({
 
           <fieldset>
             <legend>{ko.accessList}</legend>
-            <p className="contract-form__help">{ko.accessNeeded}</p>
+            <p className="form-help">{ko.accessNeeded}</p>
             <div className="shared-card__people">
               {people.map((p) => (
-                <label key={p.id} className="contract-form__check">
+                <label key={p.id} className="inline-check">
                   <input
                     type="checkbox"
                     checked={access.includes(p.id)}
@@ -130,7 +159,7 @@ export function SharedCard({
             </div>
           </fieldset>
 
-          {error && <p className="contract__error">{error}</p>}
+          {error && <p className="field-error">{error}</p>}
           <button type="button" className="btn btn--primary" disabled={busy} onClick={save}>
             {ko.save}
           </button>

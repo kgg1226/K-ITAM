@@ -98,7 +98,7 @@ export default async function AccountListPage(props: {
               ))}
             </select>
           </div>
-          <label className="contracts__archived">
+          <label className="inline-check">
             <input type="checkbox" name="closed" value="1" defaultChecked={q.closed === '1'} />
             {ko.includeClosed}
           </label>

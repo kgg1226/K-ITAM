@@ -1,34 +1,36 @@
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canManageCost } from '@/core/domain/auth/policy'
 import { dayClass, dayText } from '@/core/domain/day'
-import { NotFound } from '@/core/domain/errors'
+import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { getContract, listAccruals, listPayments } from '../service'
 import { ko } from '../locales/ko'
 import { ContractActions } from './contract-actions'
 import { PaymentBlock } from './payment-block'
 
-const won = (v: string) => Number(v).toLocaleString('ko-KR')
+/** 금액. 합계는 BigInt 로 받아 Number 를 거치지 않는다 — 자릿수가 커지면 어긋난다. */
+const won = (v: string | bigint) =>
+  (typeof v === 'bigint' ? v : BigInt(v.split('.')[0] ?? '0')).toLocaleString('ko-KR')
+
+/**
+ * 환율은 소수 여섯 자리까지 그대로 보여준다. `toLocaleString` 의 기본은 세 자리라
+ * `1466.666667` 이 `1,466.667` 로 깎였다 — **보여준 환율로 보여준 금액이 나오지 않는다.**
+ * 03-flows 13: 어느 환율을 썼는지 모르면 금액을 소명할 수 없다.
+ */
+const rate = (v: string) => Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 6 })
 
 export default async function ContractDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
 }) {
   const ctx = await requireCtx()
-  const { locale, id } = await props.params
+  const { locale } = await props.params
+  const id = uuidOr404((await props.params).id)
 
-  let contract
-  try {
-    contract = await getContract(ctx, id)
-  } catch (e) {
-    if (e instanceof NotFound) notFound()
-    throw e
-  }
-
-  const [payments, accruals] = await Promise.all([
+  const contract = await orNotFound(getContract(ctx, id))
+  const [payments, accruals] = await orNotFound(Promise.all([
     listPayments(ctx, id),
     listAccruals(ctx, { contractId: id }),
-  ])
+  ]))
   const canWrite = canManageCost(ctx)
 
   const accruedTotal = accruals.reduce((a, r) => a + BigInt(r.amountKrw), 0n)
@@ -78,7 +80,7 @@ export default async function ContractDetailPage(props: {
           <div>
             <dt>{ko.colFx}</dt>
             <dd>
-              {contract.fxRate ? Number(contract.fxRate).toLocaleString('ko-KR') : '—'}
+              {contract.fxRate ? rate(contract.fxRate) : '—'}
               <span className="tag tag--quiet">
                 {contract.fxAuto ? ko.fxAuto : ko.fxManual}
               </span>
@@ -112,7 +114,7 @@ export default async function ContractDetailPage(props: {
             {contract.targets.length === 0
               ? '—'
               : contract.targets.map((t) => (
-                  <span key={`${t.kind}-${t.id}`} className="tag tag--quiet">
+                  <span key={`${t.kind}-${t.targetId}`} className="tag tag--quiet">
                     {t.name}
                   </span>
                 ))}
@@ -124,11 +126,11 @@ export default async function ContractDetailPage(props: {
       <div className="contract__sums">
         <div>
           <span>{ko.paidLabel}</span>
-          <b className="num">{won(paidTotal.toString())}</b>
+          <b className="num">{won(paidTotal)}</b>
         </div>
         <div>
           <span>{ko.accruedLabel}</span>
-          <b className="num">{won(accruedTotal.toString())}</b>
+          <b className="num">{won(accruedTotal)}</b>
         </div>
         <p>{ko.bothNote}</p>
       </div>
@@ -144,7 +146,7 @@ export default async function ContractDetailPage(props: {
       <section className="contract__block">
         <h2>
           {ko.accrualTitle}
-          <span className="contract__count">{accruals.length}</span>
+          <span className="count">{accruals.length}</span>
         </h2>
         {offRuleCount > 0 && <p className="contract__offrule-note">{ko.offRuleNote}</p>}
         {accruals.length === 0 ? (

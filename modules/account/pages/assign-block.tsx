@@ -1,0 +1,166 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { ko } from '../locales/ko'
+
+type Opt = { id: string; name: string }
+
+/**
+ * 계정 할당. **여러 사람에게 한 번에 붙일 수 있다** — screens.md 의 일괄 할당이다.
+ * 좌석을 넘겨도 막지 않고 넘긴 수를 알려준다(03-flows 10).
+ *
+ * 관리자 여부와 좌석 소비는 별개 축이라 각각 켠다. 관리 전용 계정은 플랜 없이
+ * 좌석을 끄고 만든다.
+ */
+export function AssignBlock({
+  softwareId, plans, people,
+}: {
+  softwareId: string
+  plans: Opt[]
+  people: Opt[]
+}) {
+  const router = useRouter()
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [done, setDone] = useState('')
+
+  const [picked, setPicked] = useState<string[]>([])
+  const [planId, setPlanId] = useState('')
+  const [isAdmin, setIsAdmin] = useState(false)
+  const [consumesSeat, setConsumesSeat] = useState(true)
+  const [loginId, setLoginId] = useState('')
+
+  function toggle(id: string) {
+    setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (picked.length === 0) {
+      setError(ko.pickPerson)
+      return
+    }
+    setBusy(true)
+    setError('')
+    setDone('')
+
+    // 한 사람씩 보낸다. 한 건이 막혀도 나머지는 붙는다 — 어디까지 됐는지 알려준다.
+    const failed: string[] = []
+    let over = 0
+    for (const personId of picked) {
+      const res = await fetch('/api/account/accounts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          softwareId,
+          planId: planId || null,
+          personId,
+          isAdmin,
+          consumesSeat,
+          isShared: false,
+          ownerId: null,
+          // 식별자는 여러 명에게 같은 값을 붙일 수 없다. 한 명일 때만 보낸다.
+          loginId: picked.length === 1 ? loginId.trim() || null : null,
+        }),
+      })
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({ message: ko.failed }))
+        failed.push(`${people.find((p) => p.id === personId)?.name ?? personId}: ${j.message}`)
+        continue
+      }
+      const r = await res.json().catch(() => null)
+      if (r?.over > 0) over = r.over
+    }
+
+    setBusy(false)
+    if (failed.length > 0) setError(failed.join(' · '))
+    const ok = picked.length - failed.length
+    if (ok > 0) {
+      setDone(over > 0 ? ko.assignedOver(ok, over) : ko.assigned(ok))
+      setPicked([])
+      setLoginId('')
+      router.refresh()
+    }
+  }
+
+  if (!open) {
+    return (
+      <button type="button" className="btn" onClick={() => setOpen(true)}>
+        {ko.assign}
+      </button>
+    )
+  }
+
+  return (
+    <form className="assign" onSubmit={submit}>
+      <fieldset>
+        <legend>{ko.pickPeople}</legend>
+        <div className="shared-card__people">
+          {people.length === 0 ? (
+            <p className="empty">{ko.noPeople}</p>
+          ) : (
+            people.map((p) => (
+              <label key={p.id} className="inline-check">
+                <input type="checkbox" checked={picked.includes(p.id)} onChange={() => toggle(p.id)} />
+                {p.name}
+              </label>
+            ))
+          )}
+        </div>
+      </fieldset>
+
+      <div className="inline-form">
+        <div>
+          <label htmlFor="assign-plan">{ko.colPlan}</label>
+          <select id="assign-plan" value={planId} onChange={(e) => setPlanId(e.target.value)}>
+            <option value="">{ko.noPlanOption}</option>
+            {plans.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        {picked.length === 1 && (
+          <div>
+            <label htmlFor="assign-login">{ko.colLoginId}</label>
+            <input
+              id="assign-login" maxLength={120} value={loginId}
+              onChange={(e) => setLoginId(e.target.value)}
+            />
+          </div>
+        )}
+        <label className="inline-check">
+          <input type="checkbox" checked={isAdmin} onChange={(e) => setIsAdmin(e.target.checked)} />
+          {ko.colAdmin}
+        </label>
+        <label className="inline-check">
+          <input
+            type="checkbox" checked={consumesSeat}
+            onChange={(e) => setConsumesSeat(e.target.checked)}
+          />
+          {ko.colSeat}
+        </label>
+        <button type="submit" className="btn btn--primary" disabled={busy}>
+          {ko.assign}
+        </button>
+        <button
+          type="button" className="btn"
+          onClick={() => {
+            setOpen(false)
+            setError('')
+            setDone('')
+          }}
+        >
+          {ko.cancel}
+        </button>
+      </div>
+
+      <p className="form-help">{ko.assignHelp}</p>
+      {done && <p className="field-done">{done}</p>}
+      {error && <p className="field-error">{error}</p>}
+    </form>
+  )
+}

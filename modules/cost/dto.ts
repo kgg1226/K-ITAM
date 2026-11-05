@@ -5,8 +5,12 @@ export type ContractCycle = 'ANNUAL' | 'MONTHLY' | 'ONETIME'
 
 /** 계약이 덮는 대상. 자산이거나 소프트웨어, 하나만. */
 export type TargetDto = {
-  id: string
   kind: 'ASSET' | 'SOFTWARE'
+  /**
+   * 자산 또는 소프트웨어의 id. **계약과 대상을 잇는 조인 행의 id 가 아니다.**
+   * 조인 행 id 는 화면이 쓸 일이 없어 내보내지 않는다 — 둘을 함께 두었더니
+   * 폼이 조인 행 id 를 `softwareIds` 로 되돌려 보내 모든 계약 수정이 막혔다.
+   */
   targetId: string
   /** 이름은 그 모듈의 reads 로 읽는다. 지워졌으면 빈 문자열. */
   name: string
@@ -121,4 +125,9 @@ export type TargetCostDto = {
   /** 가장 이른 갱신일과 남은 날. 없으면 null. */
   renewOn: string | null
   renewDays: number | null
+  /**
+   * 가장 최근 해지일. 월 비용이 0 인 이유를 화면이 적을 수 있게 함께 보낸다 —
+   * 해지했는지 계약이 없는지 숫자만으로는 구분되지 않는다.
+   */
+  terminatedOn: string | null
 }

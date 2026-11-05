@@ -19,6 +19,7 @@ export function ContractActions({
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [done, setDone] = useState('')
   const [asking, setAsking] = useState<'' | 'terminate' | 'delete'>('')
   const [on, setOn] = useState(kstToday())
 
@@ -29,8 +30,8 @@ export function ContractActions({
       ...init,
       headers: { 'Content-Type': 'application/json' },
     })
-    setBusy(false)
     if (!res.ok) {
+      setBusy(false)
       const j = await res.json().catch(() => ({ message: ko.failed }))
       setError(j.message ?? ko.failed)
       return null
@@ -47,18 +48,14 @@ export function ContractActions({
     const r = await res.json()
     setAsking('')
     // 몇 달이 0 이 되고 몇 달이 남았는지 함께 알린다 — 결제가 붙은 달은 남는다.
-    alertless(
+    setDone(
       r.keptPaid > 0
         ? ko.terminatedWithKept(r.zeroed, r.keptPaid)
         : ko.terminatedPlain(r.zeroed),
     )
-    router.refresh()
-  }
-
-  // 브라우저 alert 은 쓰지 않는다. 결과는 화면 안에 남긴다.
-  const [done, setDone] = useState('')
-  function alertless(message: string) {
-    setDone(message)
+    // 새 version 이 닿은 뒤에 버튼을 푼다. 먼저 풀면 이어 누른 보관이 낡은 값으로 나간다.
+    await router.refresh()
+    setBusy(false)
   }
 
   async function archive(next: boolean) {
@@ -66,12 +63,16 @@ export function ContractActions({
       method: 'POST',
       body: JSON.stringify({ version: contract.version, action: 'ARCHIVE', archived: next }),
     })
-    if (res) router.refresh()
+    if (!res) return
+    setDone('')
+    await router.refresh()
+    setBusy(false)
   }
 
   async function remove() {
     const res = await send(`/api/cost/contracts/${contract.id}`, { method: 'DELETE' })
     if (res) router.push(`/${locale}/contracts`)
+    setBusy(false)
   }
 
   return (
@@ -127,8 +128,8 @@ export function ContractActions({
         </div>
       )}
 
-      {done && <p className="contract__done">{done}</p>}
-      {error && <p className="contract__error">{error}</p>}
+      {done && <p className="field-done">{done}</p>}
+      {error && <p className="field-error">{error}</p>}
     </div>
   )
 }

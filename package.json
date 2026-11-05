@@ -15,7 +15,8 @@
     "db:seed": "node --env-file=.env --import tsx prisma/seed.ts",
     "db:studio": "prisma studio",
     "ip-allowlist:disable": "node --env-file=.env --import tsx scripts/ip-allowlist-disable.ts",
-    "auth:generate": "npx auth@1.7.17 generate --config lib/auth.ts --output prisma/schema/auth.prisma -y"
+    "auth:generate": "npx auth@1.7.17 generate --config lib/auth.ts --output prisma/schema/auth.prisma -y",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

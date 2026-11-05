@@ -1,12 +1,15 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { orNotFound } from '@/core/http/page-guard'
 import { dayClass, dayText, kstToday } from '@/core/domain/day'
 import { monthOf } from '../rules'
-import { getCostSummary, listAccruals, listRenewals } from '../service'
+import { getCostSummary, listAccruals, listContracts, listRenewals } from '../service'
 import { ko } from '../locales/ko'
 
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/
-const won = (v: string) => Number(v).toLocaleString('ko-KR')
+/** 금액. 합계는 BigInt 로 받아 Number 를 거치지 않는다 — 자릿수가 커지면 어긋난다. */
+const won = (v: string | bigint) =>
+  (typeof v === 'bigint' ? v : BigInt(v.split('.')[0] ?? '0')).toLocaleString('ko-KR')
 
 type Query = { from?: string; to?: string; onetime?: string }
 
@@ -31,24 +34,68 @@ export default async function CostDashboardPage(props: {
   const to = q.to && PERIOD.test(q.to) ? q.to : addMonths(today, 6)
   const onetime = q.onetime === 'only' ? 'only' : q.onetime === 'off' ? 'off' : 'all'
 
-  const [summary, renewals, accruals] = await Promise.all([
+  const [summary, renewals, accruals, contracts] = await orNotFound(Promise.all([
     getCostSummary(ctx, { from, to }),
     listRenewals(ctx, 60),
     listAccruals(ctx, { from, to }),
-  ])
+    listContracts(ctx, {}),
+  ]))
 
-  // 막대 높이를 맞출 기준. 두 숫자 중 큰 쪽에 맞춘다.
-  const peak = summary.months.reduce(
-    (max, m) => {
-      const p = BigInt(m.paidKrw) > 0n ? BigInt(m.paidKrw) : 0n
-      const a = BigInt(m.accruedKrw) > 0n ? BigInt(m.accruedKrw) : 0n
-      return p > max ? p : a > max ? a : max
-    },
-    1n,
-  )
+  // screens.md: 외화 계약은 적용 환율과 그 환율의 고시 일자를 함께 보여준다.
+  const foreign = contracts.filter((c) => c.currency !== 'KRW')
+  // screens.md: 규칙에서 벗어난 달을 드러낸다. 계약을 하나씩 열지 않아도 보이게.
+  const offRule = accruals.filter((a) => a.offRule !== 'NONE')
+
+  /**
+   * **일회성 필터는 숫자 전체에 건다.** 계약별 순위에만 걸면 "월 얼마 쓰나" 를
+   * 읽을 때 일회성이 섞인 채로 남아, 걸러 보는 뜻이 없어진다(screens.md).
+   * `MonthCostDto` 가 달마다 일회성 몫을 함께 주므로 화면에서 다시 센다.
+   */
+  const months = summary.months.map((m) => {
+    const all = BigInt(m.accruedKrw)
+    const one = BigInt(m.onetimeKrw)
+    const accrued = onetime === 'off' ? all - one : onetime === 'only' ? one : all
+    return {
+      ...m,
+      accruedKrw: accrued.toString(),
+      onetimeKrw: onetime === 'off' ? '0' : one.toString(),
+      // 일회성만 볼 때 실제 지출은 가른 기준이 없다. 섞이지 않게 0 으로 둔다.
+      paidKrw: onetime === 'only' ? '0' : m.paidKrw,
+    }
+  })
+  const totalAccrued = months.reduce((a, m) => a + BigInt(m.accruedKrw), 0n)
+  const totalPaid = months.reduce((a, m) => a + BigInt(m.paidKrw), 0n)
+  const totalOnetime = months.reduce((a, m) => a + BigInt(m.onetimeKrw), 0n)
+
+  /**
+   * 고른 기간을 그대로 펼친다. service 는 **값이 있는 달만** 돌려주므로
+   * 중간에 비용이 0 인 달이 있으면 축이 건너뛰어 그림과 기간이 어긋난다.
+   */
+  const byPeriod = new Map(months.map((m) => [m.period, m]))
+  const filled: typeof months = []
+  for (let cur = from; cur <= to; cur = addMonths(cur, 1)) {
+    filled.push(
+      byPeriod.get(cur) ?? { period: cur, paidKrw: '0', accruedKrw: '0', onetimeKrw: '0' },
+    )
+  }
+
+  /**
+   * 막대 높이를 맞출 기준. 그 달의 두 숫자 중 **큰 쪽**을 보고 전체 최대를 잡는다.
+   *
+   * `p > max ? p : a > max ? a : max` 로 쓰면 지출이 기준을 갱신할 때 같은 달의
+   * 환산액을 보지 않고 넘어간다. 그래서 300배 차이가 같은 높이로 그려졌다.
+   */
+  const peak = months.reduce((max, m) => {
+    const p = BigInt(m.paidKrw)
+    const a = BigInt(m.accruedKrw)
+    const bigger = p > a ? p : a
+    return bigger > max ? bigger : max
+  }, 1n)
   const pct = (v: string) => {
     const n = BigInt(v)
-    return n <= 0n ? 0 : Number((n * 100n) / peak)
+    if (n <= 0n) return 0
+    // 기준을 잘못 잡아도 막대가 칸을 뚫고 나가지 않게 한 번 더 묶는다.
+    return Math.min(100, Number((n * 100n) / peak))
   }
 
   // 계약별로 묶어 이 기간에 돈이 가장 많이 들어간 곳을 보여준다.
@@ -78,17 +125,17 @@ export default async function CostDashboardPage(props: {
       <div className="costs__totals">
         <div>
           <span>{ko.paidLabel}</span>
-          <b className="num">{won(summary.totalPaidKrw)}</b>
+          <b className="num">{won(totalPaid)}</b>
           <small>{ko.paidHelp}</small>
         </div>
         <div>
           <span>{ko.accruedLabel}</span>
-          <b className="num">{won(summary.totalAccruedKrw)}</b>
+          <b className="num">{won(totalAccrued)}</b>
           <small>{ko.accruedHelp}</small>
         </div>
         <div>
           <span>{ko.onetimeLabel}</span>
-          <b className="num">{won(summary.totalOnetimeKrw)}</b>
+          <b className="num">{won(totalOnetime)}</b>
           <small>{ko.onetimeHelp}</small>
         </div>
       </div>
@@ -117,12 +164,13 @@ export default async function CostDashboardPage(props: {
 
       <section className="costs__block">
         <h2>{ko.byMonth}</h2>
-        {summary.months.length === 0 ? (
+        {months.length === 0 ? (
           <p className="empty">{ko.noCost}</p>
         ) : (
-          <div className="table-scroll">
-            <ul className="bars">
-              {summary.months.map((m) => (
+          // 표가 아니다 — 가로로 넘기는 칸이라는 뜻만 있다.
+          <div className="scroll-x">
+            <ul className="bars" role="list">
+              {filled.map((m) => (
                 <li key={m.period} className={m.period === today ? 'is-now' : undefined}>
                   <div className="bars__pair">
                     {/* 실제 지출과 월 환산을 나란히 세운다. 같은 색으로 쌓지 않는다. */}
@@ -147,6 +195,10 @@ export default async function CostDashboardPage(props: {
                     </span>
                   </div>
                   <span className="bars__label">{m.period.slice(2)}</span>
+                  {/* 환불이 커서 그 달 실지출이 음수면 0 인 달과 똑같이 보인다. */}
+                  {BigInt(m.paidKrw) < 0n && (
+                    <span className="bars__minus">{ko.refundMonth}</span>
+                  )}
                 </li>
               ))}
             </ul>
@@ -165,7 +217,7 @@ export default async function CostDashboardPage(props: {
       <section className="costs__block">
         <h2>
           {ko.byContract}
-          <span className="contract__count">{ranked.length}</span>
+          <span className="count">{ranked.length}</span>
         </h2>
         {ranked.length === 0 ? (
           <p className="empty">{ko.noCost}</p>
@@ -185,18 +237,64 @@ export default async function CostDashboardPage(props: {
                     }}
                   />
                 </span>
-                <b className="num">{won(r.total.toString())}</b>
+                <b className="num">{won(r.total)}</b>
               </li>
             ))}
           </ul>
         )}
       </section>
 
+      {foreign.length > 0 && (
+        <section className="costs__block">
+          <h2>
+            {ko.fxApplied}
+            <span className="count">{foreign.length}</span>
+          </h2>
+          <p className="form-help">{ko.fxAppliedHelp}</p>
+          <ul className="costs__renew">
+            {foreign.map((c) => (
+              <li key={c.id}>
+                <Link href={`/${locale}/contracts/${c.id}`}>{c.name}</Link>
+                <span className="num">
+                  {Number(c.amount).toLocaleString('ko-KR')} {c.currency}
+                </span>
+                <span className="costs__renew-on">
+                  × {c.fxRate ? Number(c.fxRate).toLocaleString('ko-KR', { maximumFractionDigits: 6 }) : '—'}
+                </span>
+                {c.fxSource && <span className="form-help">{c.fxSource}</span>}
+                <span className="tag tag--quiet">{c.fxAuto ? ko.fxAuto : ko.fxManual}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {offRule.length > 0 && (
+        <section className="costs__block">
+          <h2>
+            {ko.offRuleTitle}
+            <span className="count">{offRule.length}</span>
+          </h2>
+          <p className="form-help">{ko.offRuleNote}</p>
+          <ul className="costs__renew">
+            {offRule.map((a) => (
+              <li key={a.id}>
+                <Link href={`/${locale}/contracts/${a.contractId}`}>{a.contractName}</Link>
+                <span className="costs__renew-on">{a.period}</span>
+                <span className="num">{won(a.amountKrw)}</span>
+                <span className="tag tag--warn">{ko.offRule[a.offRule]}</span>
+                {a.note && <span className="form-help">{a.note}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {renewals.length > 0 && (
         <section className="costs__block">
           <h2>
             {ko.renewSoon}
-            <span className="contract__count">{renewals.length}</span>
+            <span className="count">{renewals.length}</span>
           </h2>
           <ul className="costs__renew">
             {renewals.slice(0, 10).map((r) => (

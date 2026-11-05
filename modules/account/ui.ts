@@ -1,0 +1,14 @@
+// 다른 모듈의 **화면**에 끼울 수 있는 UI 조각을 공개하는 창구.
+//
+// `reads.ts` 가 서버 데이터의 공개 면이라면 여기는 화면 조각의 공개 면이다.
+// 층 방향은 똑같다 — 낮은 층의 `ui` 만 쓴다. 소프트웨어 현황·상세 화면은
+// 좌석과 비용을 함께 보여주는 조합 화면이라 cost(층 2)가 소유하는데,
+// 거기에 들어갈 소프트웨어·플랜·계정 등록 폼은 account(층 1)의 것이다.
+//
+// 등록만을 위한 화면을 새로 만들지 않는다는 screens.md 의 약속을 지키면서
+// 모듈 경계를 넘지 않으려면 이 창구가 필요하다.
+
+export { SoftwareNew } from './pages/software-new'
+export { SoftwareEdit } from './pages/software-edit'
+export { PlanBlock } from './pages/plan-block'
+export { AssignBlock } from './pages/assign-block'

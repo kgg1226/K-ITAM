@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { useRouter, useParams } from 'next/navigation'
 import type { ReclaimRowDto } from '../dto'
 import { ko } from '../locales/ko'
 
@@ -11,13 +12,18 @@ import { ko } from '../locales/ko'
  */
 export function ReclaimBlock({ rows, canWrite }: { rows: ReclaimRowDto[]; canWrite: boolean }) {
   const router = useRouter()
+  const locale = (useParams().locale as string) ?? 'ko'
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
 
   async function release(r: ReclaimRowDto) {
     setBusy(r.accountId)
     setError('')
-    const res = await fetch(`/api/account/accounts/${r.accountId}`, { method: 'DELETE' })
+    const res = await fetch(`/api/account/accounts/${r.accountId}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version: r.version }),
+    })
     setBusy('')
     if (!res.ok) {
       const j = await res.json().catch(() => ({ message: ko.failed }))
@@ -71,14 +77,17 @@ export function ReclaimBlock({ rows, canWrite }: { rows: ReclaimRowDto[]; canWri
                 <span className="reclaim__person">{r.personName}</span>
                 <span>{r.softwareName}</span>
                 {r.loginId && <span className="reclaim__login">{r.loginId}</span>}
-                <span className="reclaim__todo">{ko.needNewOwner}</span>
+                {/* 할 일만 적고 갈 곳이 없으면 찾아다니게 된다. 조치 화면으로 보낸다. */}
+                <Link className="btn" href={`/${locale}/accounts/shared`}>
+                  {ko.needNewOwner}
+                </Link>
               </li>
             ))}
           </ul>
         </>
       )}
 
-      {error && <p className="contract__error">{error}</p>}
+      {error && <p className="field-error">{error}</p>}
     </aside>
   )
 }

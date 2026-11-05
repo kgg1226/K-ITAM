@@ -48,3 +48,6 @@ next-env.d.ts
 
 # 문서 배포용 압축 파일
 asset-ledger-docs-*.zip
+e2e/.auth/
+test-results/
+playwright-report/

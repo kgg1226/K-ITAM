@@ -1,0 +1,33 @@
+import { defineConfig } from '@playwright/test'
+
+/**
+ * 화면 왕복 검사. **손으로 눌러 본 것은 저장소에 남지 않는다** —
+ * 4-D 에서 "브라우저로 34건 돌렸다" 가 치명 두 건을 놓쳤다(07-pitfalls 39).
+ *
+ * 서버는 미리 띄워 둔다(`npm run build && npm start`). 여기서 띄우면
+ * 빌드 시간이 매번 더해져 돌리지 않게 된다.
+ */
+export default defineConfig({
+  testDir: './e2e',
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  fullyParallel: false,
+  workers: 1,
+  reporter: [['list']],
+  use: {
+    baseURL: 'http://localhost:3000',
+    locale: 'ko-KR',
+    timezoneId: 'Asia/Seoul',
+    launchOptions: { executablePath: process.env.CHROMIUM_PATH || undefined },
+  },
+  projects: [
+    { name: 'setup', testMatch: /auth\.setup\.ts/ },
+    {
+      name: 'screens',
+      dependencies: ['setup'],
+      // 로그인은 setup 에서 한 번만. 테스트마다 다시 들어가면 뒤쪽이 막힌다.
+      use: { storageState: 'e2e/.auth/state.json' },
+      testIgnore: /auth\.setup\.ts/,
+    },
+  ],
+})

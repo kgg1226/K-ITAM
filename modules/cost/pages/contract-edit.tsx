@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canManageCost } from '@/core/domain/auth/policy'
-import { NotFound } from '@/core/domain/errors'
+import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { listSoftware } from '@/modules/account/reads'
 import { getContract } from '../service'
 import { ko } from '../locales/ko'
@@ -11,17 +11,12 @@ export default async function ContractEditPage(props: {
   params: Promise<{ locale: string; id: string }>
 }) {
   const ctx = await requireCtx()
-  if (!canManageCost(ctx)) throw new NotFound()
-  const { locale, id } = await props.params
+  if (!canManageCost(ctx)) notFound()
+  const { locale } = await props.params
+  const id = uuidOr404((await props.params).id)
 
-  let contract
-  try {
-    contract = await getContract(ctx, id)
-  } catch (e) {
-    if (e instanceof NotFound) notFound()
-    throw e
-  }
-  const software = await listSoftware(ctx)
+  const contract = await orNotFound(getContract(ctx, id))
+  const software = await orNotFound(listSoftware(ctx))
 
   return (
     <section className="contract">
