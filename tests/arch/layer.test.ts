@@ -56,7 +56,7 @@ const CROSS_RELATION: Record<string, string> = {
   accounts: 'account',
   ownedAccounts: 'account',
   accesses: 'account',
-  tiers: 'account',
+  plans: 'account',
 }
 
 function walk(dir: string): string[] {

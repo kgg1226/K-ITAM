@@ -1,9 +1,10 @@
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
+import { zFlag, zUuid } from '@/core/http/zod'
 import { assignAccount, listAccounts } from '../service'
 
-const Uuid = z.string().uuid()
+const Uuid = zUuid
 
 const AssignInput = z.object({
   softwareId: Uuid,
@@ -22,7 +23,10 @@ const Query = z.object({
   softwareId: Uuid.optional(),
   personId: Uuid.optional(),
   planId: Uuid.optional(),
-  includeClosed: z.enum(['1']).transform(() => true).optional(),
+  // 공용계정 화면이 서버에서 공용계정만 받을 수 있게 둔다.
+  isShared: zFlag.optional(),
+  status: z.enum(['ACTIVE', 'SUSPENDED', 'CLOSED']).optional(),
+  includeClosed: zFlag.optional(),
 })
 
 export const GET = handler(async (req: Request) => {

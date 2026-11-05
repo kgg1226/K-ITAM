@@ -1,9 +1,13 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { canManageAccount, canReadSoftware, canSeeCost } from '@/core/domain/auth/policy'
+import {
+  canManageAccount, canReadAllAccounts, canReadSoftware, canSeeCost,
+} from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
+import { money } from '@/core/infra/money'
+import { getPersonStatus } from '@/modules/directory/reads'
 import type {
   AccessRecordDto, AccountDto, AccountStatus, AssignResultDto,
   PlanDto, ReclaimRowDto, SoftwareDto, SoftwareType,
@@ -19,14 +23,12 @@ function requireManage(ctx: Ctx) {
 }
 
 const CURRENCY = /^[A-Z]{3}$/
-
-/** Decimal 은 그대로 보내면 직렬화가 흔들린다. 문자열로 담는다. */
-function money(v: Prisma.Decimal | null): string | null {
-  return v === null ? null : v.toString()
-}
+/** 금액 칸의 가장 넓은 자리. Decimal(14,2) 를 넘기면 DB 가 거부한다. */
+const MAX_MONEY = 10 ** 12
 
 // ── 좌석 집계 ─────────────────────────────────────────
 // 세는 기준은 하나다 — consumesSeat 가 켜진 ACTIVE 계정. 관리자 여부는 보지 않는다.
+// **정지(SUSPENDED)는 세지 않는다** — 쓰지 못하게 막아 둔 계정이므로 이용자가 아니다.
 // docs/design/03-flows.md 10.
 
 async function seatUse(softwareIds: string[]): Promise<Map<string, number>> {
@@ -81,7 +83,8 @@ export async function listSoftware(ctx: Ctx, f: SoftwareFilter = {}): Promise<So
     },
     include: {
       plans: { orderBy: [{ order: 'asc' }, { name: 'asc' }] },
-      _count: { select: { accounts: true } },
+      // 해제된 계정은 세지 않는다. 그래야 listAccounts 의 기본 조회와 숫자가 맞는다.
+      _count: { select: { accounts: { where: { status: { not: 'CLOSED' } } } } },
     },
     orderBy: { name: 'asc' },
     take: 500,
@@ -102,7 +105,7 @@ export async function getSoftware(ctx: Ctx, id: string): Promise<SoftwareDto> {
     where: { id },
     include: {
       plans: { orderBy: [{ order: 'asc' }, { name: 'asc' }] },
-      _count: { select: { accounts: true } },
+      _count: { select: { accounts: { where: { status: { not: 'CLOSED' } } } } },
     },
   })
   if (!r) throw new NotFound(id)
@@ -113,6 +116,23 @@ export async function getSoftware(ctx: Ctx, id: string): Promise<SoftwareDto> {
     plans: r.plans.map((p) => toPlanDto(ctx, p, used.get(p.id) ?? 0)),
     accountCount: r._count.accounts,
   }
+}
+
+/**
+ * 여러 소프트웨어의 이름만. 계약 목록이 대상 이름을 채울 때 쓴다 —
+ * 건마다 getSoftware 를 부르면 질의가 건수의 세 배로 늘어난다.
+ */
+export async function listSoftwareNames(
+  ctx: Ctx,
+  ids: string[],
+): Promise<Map<string, string>> {
+  requireRead(ctx)
+  if (ids.length === 0) return new Map()
+  const rows = await prisma.software.findMany({
+    where: { id: { in: [...new Set(ids)] } },
+    select: { id: true, name: true },
+  })
+  return new Map(rows.map((r) => [r.id, r.name]))
 }
 
 // ── 소프트웨어 쓰기 ───────────────────────────────────
@@ -231,6 +251,8 @@ function assertPlan(input: Pick<PlanInput, 'seatTotal' | 'unitPrice' | 'currency
   if (input.unitPrice !== null) {
     const n = Number(input.unitPrice)
     if (!Number.isFinite(n) || n < 0) throw new Invalid('단가는 0 이상의 숫자여야 합니다.')
+    // 상한을 보지 않으면 Decimal 자리를 넘겨 400 이 날 자리에서 500 이 나간다.
+    if (n >= MAX_MONEY) throw new Invalid('단가가 너무 큽니다.')
   }
 }
 
@@ -352,7 +374,11 @@ const ACCOUNT_INCLUDE = {
   owner: { select: { name: true } },
 } as const
 
-function toAccountDto(r: AccountRow): AccountDto {
+/**
+ * `seeAll` 이 아니면 계정 식별자를 보내지 않는다.
+ * 자기 계정의 식별자는 본인이 이미 아는 값이므로 그때는 보낸다.
+ */
+function toAccountDto(r: AccountRow, seeAll: boolean): AccountDto {
   return {
     id: r.id, version: r.version,
     softwareId: r.softwareId, softwareName: r.software.name,
@@ -360,7 +386,8 @@ function toAccountDto(r: AccountRow): AccountDto {
     personId: r.personId, personName: r.person?.name ?? null,
     isAdmin: r.isAdmin, consumesSeat: r.consumesSeat, isShared: r.isShared,
     ownerId: r.ownerId, ownerName: r.owner?.name ?? null,
-    loginId: r.loginId, status: r.status as AccountStatus,
+    ...(seeAll || r.personId ? { loginId: r.loginId } : {}),
+    status: r.status as AccountStatus,
   }
 }
 
@@ -368,24 +395,39 @@ export type AccountFilter = {
   softwareId?: string
   personId?: string
   planId?: string
+  isShared?: boolean
+  status?: AccountStatus
   /** 기본은 해제된 계정을 숨긴다. 해제 이력을 볼 때만 켠다. */
   includeClosed?: boolean
 }
 
+/**
+ * 계정 목록. **USER 는 자기 계정만 본다** — 07-permissions.
+ *
+ * 좌석 숫자는 전사 공개지만 계정 식별자와 관리자 여부는 아니다. 화면이 거르는 것에
+ * 맡기지 않고 질의에서 좁힌다 — 함정 27: 화면의 필터는 인가가 아니다.
+ */
 export async function listAccounts(ctx: Ctx, f: AccountFilter = {}): Promise<AccountDto[]> {
   requireRead(ctx)
+  const all = canReadAllAccounts(ctx)
+  // 자기 계정도 볼 수 없는 상태(임직원 연결이 없는 계정)면 빈 목록이다.
+  if (!all && !ctx.personId) return []
+
   const rows = await prisma.softwareAccount.findMany({
     where: {
       ...(f.softwareId ? { softwareId: f.softwareId } : {}),
-      ...(f.personId ? { personId: f.personId } : {}),
       ...(f.planId ? { planId: f.planId } : {}),
-      ...(f.includeClosed ? {} : { status: { not: 'CLOSED' } }),
+      ...(f.isShared !== undefined ? { isShared: f.isShared } : {}),
+      ...(f.status ? { status: f.status } : {}),
+      ...(f.includeClosed || f.status ? {} : { status: { not: 'CLOSED' } }),
+      // USER 는 자기 계정만. 질의로 남의 id 를 넣어도 자기 것으로 덮는다.
+      ...(all ? (f.personId ? { personId: f.personId } : {}) : { personId: ctx.personId }),
     },
     include: ACCOUNT_INCLUDE,
     orderBy: [{ software: { name: 'asc' } }, { person: { name: 'asc' } }],
     take: 1000,
   })
-  return rows.map(toAccountDto)
+  return rows.map((r) => toAccountDto(r, all))
 }
 
 export type AssignInput = {
@@ -403,21 +445,28 @@ export type AssignInput = {
   access?: string[]
 }
 
-/** 사람이 자리에 있는지. 퇴사자에게 계정을 새로 주지 않는다. */
-async function assertActivePerson(
-  tx: Prisma.TransactionClient,
-  personId: string,
-  role: '보유자' | '책임자',
-) {
-  const p = await tx.person.findUnique({ where: { id: personId } })
-  if (!p) throw new NotFound(personId)
-  if (p.status === 'LEFT') throw new Conflict(`퇴사한 임직원을 ${role}로 지정할 수 없습니다.`)
+/**
+ * 퇴사자가 아닌지. 휴직(LEAVE)은 통과한다 — 돌아올 사람의 계정을 끊지 않는다.
+ *
+ * 상태는 **directory 의 reads 를 거쳐** 읽는다. 이름을 함께 읽는 조인과 달리
+ * 판단에 쓰는 값은 그 모듈이 뜻을 바꿀 때 한 곳만 보면 되게 둔다 — 절대 규칙 3.
+ * 트랜잭션 밖 읽기지만, 퇴사 처리와 계정 할당이 같은 순간에 겹칠 일은 없다.
+ */
+async function assertNotLeft(ctx: Ctx, personId: string, role: '보유자' | '책임자') {
+  if ((await getPersonStatus(ctx, personId)) === 'LEFT') {
+    throw new Conflict(`퇴사한 임직원을 ${role}로 지정할 수 없습니다.`)
+  }
+}
+
+/** 끝난 계정은 더 고치지 않는다. 세 곳이 같은 검사를 쓴다. */
+function assertOpen(status: string) {
+  if (status === 'CLOSED') throw new Conflict('해제된 계정은 고칠 수 없습니다.')
 }
 
 /** 공용계정과 개인 계정의 칸을 가린다. DB CHECK 도 막지만 메시지를 준다. */
 function assertShape(input: {
   isShared: boolean; personId: string | null; ownerId: string | null
-  consumesSeat: boolean; planId: string | null
+  consumesSeat: boolean; planId: string | null; access?: string[]
 }) {
   if (input.isShared) {
     if (input.personId) throw new Invalid('공용계정에는 보유자를 지정하지 않습니다.')
@@ -425,6 +474,10 @@ function assertShape(input: {
   } else {
     if (!input.personId) throw new Invalid('보유자를 골라야 합니다.')
     if (input.ownerId) throw new Invalid('개인 계정에는 책임자를 지정하지 않습니다.')
+    // 접근자 명단은 공용계정 전용 표다. 개인 계정 행이 섞이면 증적에 주인 없는 줄이 생긴다.
+    if ((input.access ?? []).length > 0) {
+      throw new Invalid('개인 계정에는 접근 가능자 명단을 적지 않습니다.')
+    }
   }
   // 플랜 없이 좌석을 쓴다고 적으면 어느 좌석 바에도 나타나지 않는 계정이 된다.
   if (input.consumesSeat && !input.planId) {
@@ -472,8 +525,8 @@ export async function assignAccount(ctx: Ctx, input: AssignInput): Promise<Assig
       const sw = await tx.software.findUnique({ where: { id: input.softwareId } })
       if (!sw) throw new NotFound(input.softwareId)
       await assertPlanOf(tx, input.softwareId, input.planId)
-      if (input.personId) await assertActivePerson(tx, input.personId, '보유자')
-      if (input.ownerId) await assertActivePerson(tx, input.ownerId, '책임자')
+      if (input.personId) await assertNotLeft(ctx, input.personId, '보유자')
+      if (input.ownerId) await assertNotLeft(ctx, input.ownerId, '책임자')
 
       const row = await tx.softwareAccount.create({
         data: {
@@ -484,9 +537,13 @@ export async function assignAccount(ctx: Ctx, input: AssignInput): Promise<Assig
       })
 
       // 공용계정은 만들 때부터 명단을 남긴다. 시점마다 쌓이는 표다 — 03-flows 11.
-      for (const personId of input.access ?? []) {
-        await tx.sharedAccountAccess.create({
-          data: { accountId: row.id, personId, recordedBy: ctx.userId ?? 'system' },
+      const access = input.access ?? []
+      await assertPeopleExist(tx, access)
+      if (access.length > 0) {
+        await tx.sharedAccountAccess.createMany({
+          data: access.map((personId) => ({
+            accountId: row.id, personId, recordedBy: ctx.userId ?? 'system',
+          })),
         })
       }
 
@@ -526,7 +583,7 @@ export async function updateAccount(ctx: Ctx, input: AccountPatch): Promise<Assi
         include: { software: { select: { name: true } } },
       })
       if (!before) throw new NotFound(input.id)
-      if (before.status === 'CLOSED') throw new Conflict('해제된 계정은 고칠 수 없습니다.')
+      assertOpen(before.status)
 
       const planId = input.planId !== undefined ? input.planId : before.planId
       const consumesSeat =
@@ -617,7 +674,8 @@ export async function setSharedOwner(
     })
     if (!before) throw new NotFound(input.id)
     if (!before.isShared) throw new Invalid('공용계정이 아닙니다.')
-    await assertActivePerson(tx, input.ownerId, '책임자')
+    assertOpen(before.status)
+    await assertNotLeft(ctx, input.ownerId, '책임자')
 
     const { count } = await tx.softwareAccount.updateMany({
       where: { id: input.id, version: input.version },
@@ -625,11 +683,12 @@ export async function setSharedOwner(
     })
     if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
 
-    for (const personId of input.access) {
-      await tx.sharedAccountAccess.create({
-        data: { accountId: input.id, personId, recordedBy: ctx.userId ?? 'system' },
-      })
-    }
+    await assertPeopleExist(tx, input.access)
+    await tx.sharedAccountAccess.createMany({
+      data: input.access.map((personId) => ({
+        accountId: input.id, personId, recordedBy: ctx.userId ?? 'system',
+      })),
+    })
 
     await writeChangeLog(tx, ctx, {
       entity: 'software_account', entityId: input.id, type: 'SHARED_OWNER_CHANGE',
@@ -638,6 +697,17 @@ export async function setSharedOwner(
       after: { ownerId: input.ownerId, access: input.access },
     })
   })
+}
+
+/**
+ * 명단에 적힌 사람이 실제로 있는지. 없는 uuid 를 그냥 넣으면 외래키 위반이
+ * 409 "다른 자료가 이 값을 참조하고 있어…" 로 나가 뜻이 정반대가 된다.
+ */
+async function assertPeopleExist(tx: Prisma.TransactionClient, ids: string[]) {
+  if (ids.length === 0) return
+  const unique = [...new Set(ids)]
+  const found = await tx.person.count({ where: { id: { in: unique } } })
+  if (found !== unique.length) throw new Invalid('명단에 없는 임직원이 섞여 있습니다.')
 }
 
 /** 명단만 기록한다. 연 1회 실사에서 부른다 — 03-flows 11. */
@@ -655,12 +725,14 @@ export async function recordAccess(
     })
     if (!account) throw new NotFound(input.accountId)
     if (!account.isShared) throw new Invalid('공용계정이 아닙니다.')
+    assertOpen(account.status)
 
-    for (const personId of input.personIds) {
-      await tx.sharedAccountAccess.create({
-        data: { accountId: input.accountId, personId, recordedBy: ctx.userId ?? 'system' },
-      })
-    }
+    await assertPeopleExist(tx, input.personIds)
+    await tx.sharedAccountAccess.createMany({
+      data: input.personIds.map((personId) => ({
+        accountId: input.accountId, personId, recordedBy: ctx.userId ?? 'system',
+      })),
+    })
     await writeChangeLog(tx, ctx, {
       entity: 'software_account', entityId: input.accountId, type: 'SHARED_ACCESS_RECORD',
       label: account.software.name, action: 'UPDATE',
@@ -675,7 +747,8 @@ export async function listAccessRecords(
   ctx: Ctx,
   accountId: string,
 ): Promise<AccessRecordDto[]> {
-  requireRead(ctx)
+  // 누가 공용계정에 접근할 수 있는지가 담긴 목록이다. 담당자만 본다 — 07-permissions.
+  requireManage(ctx)
   const rows = await prisma.sharedAccountAccess.findMany({
     where: { accountId },
     include: { person: { select: { name: true } } },
@@ -692,6 +765,27 @@ export async function listAccessRecords(
 
 // ── 회수 대기 ─────────────────────────────────────────
 
+/** 목록 상한. 알림이 쓰는 건수는 countReclaimPending 으로 따로 센다. */
+const RECLAIM_TAKE = 500
+
+/**
+ * 퇴사자가 들고 있는 계정. **정지된 계정도 포함한다** — 정지는 원장 안의 표시일 뿐
+ * SaaS 쪽 계정은 그대로 남아 있다. `CLOSED` 만 빠진다.
+ */
+const RECLAIM_WHERE = {
+  status: { not: 'CLOSED' as const },
+  OR: [{ person: { status: 'LEFT' as const } }, { owner: { status: 'LEFT' as const } }],
+}
+
+/**
+ * 회수 대기 건수. 목록이 상한에 걸려 잘려도 이 숫자는 맞는다 —
+ * 만료 알림이 틀린 수를 말하지 않게 따로 센다.
+ */
+export async function countReclaimPending(ctx: Ctx): Promise<number> {
+  requireManage(ctx)
+  return prisma.softwareAccount.count({ where: RECLAIM_WHERE })
+}
+
 /**
  * 퇴사자가 아직 들고 있는 활성 계정. **칸이 아니라 파생이다** — 02-data-model.
  *
@@ -700,12 +794,10 @@ export async function listAccessRecords(
  * 비어야 정상인 목록이다.
  */
 export async function listReclaimPending(ctx: Ctx): Promise<ReclaimRowDto[]> {
-  requireRead(ctx)
+  // 퇴사자 이름과 그가 쓰던 소프트웨어가 담긴 목록이다. 담당자만 본다.
+  requireManage(ctx)
   const rows = await prisma.softwareAccount.findMany({
-    where: {
-      status: 'ACTIVE',
-      OR: [{ person: { status: 'LEFT' } }, { owner: { status: 'LEFT' } }],
-    },
+    where: RECLAIM_WHERE,
     include: {
       software: { select: { name: true } },
       plan: { select: { name: true } },
@@ -713,7 +805,7 @@ export async function listReclaimPending(ctx: Ctx): Promise<ReclaimRowDto[]> {
       owner: { select: { id: true, name: true, status: true } },
     },
     orderBy: [{ software: { name: 'asc' } }],
-    take: 500,
+    take: RECLAIM_TAKE,
   })
 
   const out: ReclaimRowDto[] = []
@@ -728,8 +820,11 @@ export async function listReclaimPending(ctx: Ctx): Promise<ReclaimRowDto[]> {
     if (!hit) continue
     out.push({
       accountId: r.id,
+      version: r.version,
       softwareName: r.software.name,
       planName: r.plan?.name ?? null,
+      loginId: r.loginId,
+      status: r.status as AccountStatus,
       personId: hit.who.id,
       personName: hit.who.name,
       reason: hit.reason,
