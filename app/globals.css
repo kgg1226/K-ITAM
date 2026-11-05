@@ -128,6 +128,8 @@ main { padding: 24px 28px; min-width: 0; }
 .btn {
   height: 32px; border-radius: 6px; font-size: 13px; padding: 0 12px;
   border: 1px solid var(--line2); background: transparent; color: var(--ink2); cursor: pointer;
+  /* 좁은 칸에 들어가면 글자가 한 자씩 끊긴다. */
+  white-space: nowrap; flex: 0 0 auto;
 }
 .btn--primary { background: var(--green); border-color: var(--green); color: var(--on-fill); }
 .btn--danger { border-color: var(--coral); color: var(--coral); }
@@ -477,3 +479,154 @@ main { padding: 24px 28px; min-width: 0; }
 .contracts__fx { display: block; font-size: 10.5px; color: var(--ink3); font-weight: 400; }
 /* 상세 화면을 붙이기 전까지 계약 이름은 평문이다. */
 .contracts__name { font-weight: 500; }
+
+/* ── 계약 상세 ─────────────────────────────────────────── */
+
+.contract__head {
+  display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-start;
+  justify-content: space-between; margin-bottom: 20px;
+}
+.contract__crumb { font-size: 12px; margin: 0 0 4px; }
+.contract__crumb a { color: var(--ink3); }
+.contract__head h1 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; }
+.contract__vendor { font-size: 12.5px; color: var(--ink3); margin: 4px 0 0; }
+.contract__tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+
+.contract__facts {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 16px 20px; margin: 0 0 20px; padding: 20px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+}
+.contract__facts > div { min-width: 0; }
+.contract__facts dt {
+  font-size: 10.5px; font-weight: 600; color: var(--ink3);
+  text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px;
+}
+.contract__facts dd { margin: 0; font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; }
+.contract__amount { font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 600; }
+.contract__facts .dday { display: inline; font-size: 12px; font-weight: 600; }
+.contract__fx-src { flex-basis: 100%; font-size: 10.5px; color: var(--ink3); }
+
+/* 실제 지출과 월 환산을 나란히. 어느 쪽인지 이름을 붙인다 — 03-flows 13. */
+.contract__sums {
+  display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: baseline;
+  margin: 0 0 24px; padding: 16px 20px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--sunk);
+}
+.contract__sums > div { display: flex; flex-direction: column; gap: 2px; }
+.contract__sums span { font-size: 11px; color: var(--ink3); }
+.contract__sums b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.contract__sums p { flex: 1 1 18rem; font-size: 11.5px; color: var(--ink3); margin: 0; }
+
+.contract__block { margin-bottom: 28px; }
+.contract__block h2 {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  font-size: 13px; font-weight: 600; margin: 0 0 12px;
+}
+.contract__count {
+  font-size: 11px; line-height: 18px; padding: 0 7px; border-radius: 9px;
+  background: var(--sunk); color: var(--ink3); font-variant-numeric: tabular-nums;
+}
+.contract__offrule-note { font-size: 12px; color: var(--ink2); margin: 0 0 10px; }
+.contract__error { color: var(--coral); font-size: 12.5px; margin: 10px 0 0; }
+.contract__done { color: var(--green); font-size: 12.5px; margin: 10px 0 0; }
+
+.contract__actions { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+.contract__actions-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.contract__confirm {
+  padding: 12px 16px; border: 1px solid var(--line2); border-radius: 8px;
+  background: var(--surface); display: grid; gap: 8px; justify-items: start;
+  min-width: 15rem;
+}
+.contract__confirm label { font-size: 12.5px; color: var(--ink2); }
+.contract__confirm input {
+  height: 32px; border: 1px solid var(--line2); border-radius: 6px;
+  background: var(--surface); color: var(--ink); padding: 0 8px; font-size: 13px;
+}
+.contract__confirm p { font-size: 12px; color: var(--ink3); margin: 0; }
+
+/* 월 환산 열두 칸. 규칙에서 벗어난 달은 채우지 않고 점선으로 둘러 둔다. */
+.accruals {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 8px;
+}
+.accruals__cell {
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); display: grid; gap: 2px;
+}
+.accruals__period { font-size: 10.5px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.accruals__amount { font-size: 13px; font-weight: 500; text-align: left; }
+.accruals__cell.is-onetime { background: transparent; border-style: dashed; }
+.accruals__cell.is-offrule { border-color: var(--gold); border-style: dashed; }
+.accruals__why { font-size: 10.5px; color: var(--gold); }
+.accruals__note { font-size: 10.5px; color: var(--ink3); }
+
+.payments { width: 100%; border-collapse: collapse; font-size: 13px; }
+.payments th {
+  text-align: left; font-size: 10.5px; font-weight: 600; color: var(--ink3);
+  text-transform: uppercase; letter-spacing: .04em;
+  padding: 0 10px 8px; border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+.payments th.num { text-align: right; }
+.payments td { padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.payments td:last-child:has(.btn) { text-align: right; }
+/* 환불은 음수 행이다. 금액만 색을 바꾼다 — 잘못된 값이 아니다. */
+.payments td.is-refund { color: var(--coral); }
+
+.payment-form {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end;
+  margin-bottom: 16px; padding: 16px 20px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+}
+.payment-form label { display: block; font-size: 12.5px; color: var(--ink2); margin-bottom: 4px; }
+.payment-form input {
+  height: 32px; width: 100%; border: 1px solid var(--line2); border-radius: 6px;
+  background: var(--surface); color: var(--ink); padding: 0 8px; font-size: 13px;
+}
+.payment-form > div { flex: 0 1 9rem; min-width: 0; }
+.payment-form__wide { flex: 1 1 14rem; }
+.payment-form__help { flex-basis: 100%; font-size: 11.5px; color: var(--ink3); margin: 0; }
+
+/* ── 계약 폼 ───────────────────────────────────────────── */
+
+.contract-form { display: grid; gap: 20px; }
+.contract-form__grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 12px 16px;
+  /* end 로 맞추면 도움말이 달린 칸 때문에 줄마다 높이가 어긋난다. */
+  align-items: start;
+}
+.contract-form__wide { grid-column: 1 / -1; }
+.contract-form label { display: block; font-size: 12.5px; color: var(--ink2); margin-bottom: 4px; }
+.contract-form input:not([type='checkbox']), .contract-form select {
+  height: 32px; width: 100%; border: 1px solid var(--line2); border-radius: 6px;
+  background: var(--surface); color: var(--ink); padding: 0 8px; font-size: 13px;
+}
+.contract-form input:focus, .contract-form select:focus { outline: none; border-color: var(--green); }
+.contract-form small { display: block; font-size: 10.5px; color: var(--ink3); margin-top: 4px; }
+.contract-form__check {
+  display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink);
+  margin: 0; min-height: 32px;
+}
+/* 격자 안의 체크박스는 라벨 높이만큼 내려 입력칸과 바닥을 맞춘다. */
+.contract-form__grid > .contract-form__check { margin-top: 21px; }
+.contract-form__check input { width: auto; height: auto; }
+
+.contract-form__fx, .contract-form__targets {
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+  padding: 16px 20px; display: grid; gap: 12px; margin: 0;
+}
+.contract-form__fx legend, .contract-form__targets legend {
+  font-size: 10.5px; font-weight: 600; color: var(--ink3);
+  text-transform: uppercase; letter-spacing: .04em; padding: 0 6px;
+}
+.contract-form__help { font-size: 11.5px; color: var(--ink3); margin: 0; }
+.contract-form__software { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.contract-form__assets { display: grid; gap: 8px; }
+.contract-form__search { display: flex; gap: 8px; }
+.contract-form__search input { flex: 1 1 auto; }
+.contract-form__hits, .contract-form__picked { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.contract-form__picked li {
+  display: flex; gap: 8px; align-items: center; justify-content: space-between;
+  font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px;
+}
+.contract-form__tools { display: flex; gap: 8px; }
