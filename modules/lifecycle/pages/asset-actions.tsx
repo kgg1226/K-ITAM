@@ -9,14 +9,17 @@ type Person = { id: string; name: string; orgName: string | null }
 
 /** 전이표에서 허용된 동작만 버튼으로 받는다. 화면이 규칙을 다시 판단하지 않는다. */
 export function AssetActions({
-  assetId, allowed, people,
-}: { assetId: string; allowed: Action[]; people: Person[] }) {
+  assetId, allowed, people, hasHolder,
+}: { assetId: string; allowed: Action[]; people: Person[]; hasHolder: boolean }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [open, setOpen] = useState<Action | null>(null)
   const [holderId, setHolderId] = useState('')
-  const [repairTo, setRepairTo] = useState<'IN_USE' | 'WIPE_PENDING'>('IN_USE')
+  // 보유자가 없는 수리 건은 사용 중으로 돌릴 수 없다 — 회수 절차만 남는다.
+  const [repairTo, setRepairTo] = useState<'IN_USE' | 'WIPE_PENDING'>(
+    hasHolder ? 'IN_USE' : 'WIPE_PENDING',
+  )
 
   async function run(body: Record<string, unknown>) {
     setBusy(true); setError('')
@@ -79,7 +82,7 @@ export function AssetActions({
           <label htmlFor="repairTo">{ko.repairTo}</label>
           <select id="repairTo" value={repairTo}
             onChange={(e) => setRepairTo(e.target.value as 'IN_USE' | 'WIPE_PENDING')}>
-            <option value="IN_USE">{ko.opStatus.IN_USE}</option>
+            {hasHolder && <option value="IN_USE">{ko.opStatus.IN_USE}</option>}
             <option value="WIPE_PENDING">{ko.opStatus.WIPE_PENDING}</option>
           </select>
           <button type="button" className="btn btn--primary" disabled={busy}

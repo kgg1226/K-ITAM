@@ -1,23 +1,11 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
+import { isRealDay } from '@/core/domain/day'
 import type { AttrDefDto, AttrType } from './dto'
 
 export const ATTR_TYPES: AttrType[] = ['text', 'number', 'select', 'date', 'boolean']
 
 const CODE = /^[A-Z]{2,4}$/
 const KEY = /^[a-z][a-z0-9_]{0,29}$/
-const DATE = /^\d{4}-\d{2}-\d{2}$/
-
-/**
- * 실제로 존재하는 날짜인지 본다.
- * Date.parse 만으로는 안 된다 — '2026-02-31' 을 3월 3일로 굴려서 통과시킨다.
- */
-function isRealDate(value: string): boolean {
-  if (!DATE.test(value)) return false
-  const [y, m, d] = value.split('-').map(Number)
-  const dt = new Date(Date.UTC(y, m - 1, d))
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
-}
-
 export function isValidCode(code: string): boolean {
   return CODE.test(code)
 }
@@ -96,7 +84,7 @@ export function validateAttrValues(
         }
         break
       case 'date':
-        if (typeof v !== 'string' || !isRealDate(v)) {
+        if (typeof v !== 'string' || !isRealDay(v)) {
           errors.push(`${d.label} 은(는) YYYY-MM-DD 형식의 실제 날짜여야 합니다.`)
         }
         break

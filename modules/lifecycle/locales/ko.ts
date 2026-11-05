@@ -23,6 +23,17 @@ export const ko = {
   dLeft: '일 남음',
 
   filterAll: '전체',
+  colIncident: '사고 상태',
+  colEol: '지원 종료',
+  filterHolder: '보유자',
+  filterOrg: '조직',
+  filterWarranty: '보증 만료',
+  filterEol: '지원 종료',
+  filterAudit: '점검 필요만',
+  windowMonth: '이번 달',
+  windowPast: '지남',
+  warrantyEnded: '보증 종료',
+  eolEnded: '지원 종료',
   search: '자산번호 · 이름 · 시리얼',
   find: '조회',
 

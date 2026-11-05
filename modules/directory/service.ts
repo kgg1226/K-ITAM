@@ -78,7 +78,8 @@ export async function createPerson(
     })
     return (await listPeople(ctx, {})).find((p) => p.id === created.id)!
   } catch (e) {
-    if (isUnique(e)) throw new Conflict(`${input.email} 은 이미 등록된 메일입니다.`)
+    // 메시지에 이메일을 넣지 않는다 — 룰북 03. 입력칸 값은 화면에 이미 있다.
+    if (isUnique(e)) throw new Conflict('이미 등록된 메일입니다.')
     throw e
   }
 }
@@ -204,6 +205,18 @@ async function depthOf(tx: { org: { findUnique: typeof prisma.org.findUnique } }
   return depth
 }
 
+/** 그 조직을 뿌리로 한 가지의 높이. 자신만 있으면 1 이다. */
+async function heightOf(
+  tx: { org: { findMany: typeof prisma.org.findMany } },
+  id: string,
+  depth = 1,
+): Promise<number> {
+  const children = await tx.org.findMany({ where: { parentId: id }, select: { id: true } })
+  if (children.length === 0) return depth
+  const heights = await Promise.all(children.map((c) => heightOf(tx, c.id, depth + 1)))
+  return Math.max(...heights)
+}
+
 export async function createOrg(
   ctx: Ctx,
   input: { parentId: string | null; name: string },
@@ -250,13 +263,24 @@ export async function updateOrg(
     if (!before) throw new NotFound(input.id)
 
     // 자기 자손을 상위로 두면 순환이 생긴다.
+    // 상한은 깊이 제한이 아니라 조직 총 건수다 — 깊이 제한을 쓰면 깊은 사슬에서 추적이 끊긴다.
     if (input.parentId) {
+      const limit = await tx.org.count()
       let cur = await tx.org.findUnique({ where: { id: input.parentId } })
       let hops = 0
       while (cur) {
         if (cur.id === input.id) throw new Conflict('하위 조직을 상위로 둘 수 없습니다.')
-        if (++hops > MAX_ORG_DEPTH) break
+        if (++hops > limit) throw new Conflict('조직 상위 관계가 끊어져 있습니다.')
         cur = cur.parentId ? await tx.org.findUnique({ where: { id: cur.parentId } }) : null
+      }
+    }
+
+    // 옮길 때도 깊이를 본다. 추가에만 검사를 두면 이동으로 5단계를 넘길 수 있다.
+    if (input.parentId) {
+      const parentDepth = await depthOf(tx, input.parentId)
+      const subtree = await heightOf(tx, input.id)
+      if (parentDepth + subtree > MAX_ORG_DEPTH) {
+        throw new Conflict(`옮기면 ${parentDepth + subtree}단계가 됩니다. ${MAX_ORG_DEPTH}단계까지만 둘 수 있습니다.`)
       }
     }
 
@@ -352,6 +376,34 @@ export async function getGradeImpact(ctx: Ctx, jobRoleId: string): Promise<Grade
 }
 
 /**
+ * 아직 직무 등급을 물려받지 못한 자산 수.
+ * 일괄 갱신이 중간에 멈췄을 때 남은 건을 보여주고 이어 갱신하는 데 쓴다.
+ */
+export async function getPendingRegrade(ctx: Ctx, jobRoleId: string): Promise<GradeImpactDto> {
+  requireRead(ctx)
+  const role = await prisma.jobRole.findUnique({ where: { id: jobRoleId } })
+  if (!role) throw new NotFound(jobRoleId)
+  const cia = { c: role.ciaC as 1 | 2 | 3, i: role.ciaI as 1 | 2 | 3, a: role.ciaA as 1 | 2 | 3 }
+  return { jobRoleId, affected: await countInheritedAssets(jobRoleId, cia) }
+}
+
+/**
+ * 남은 자산을 이어 갱신한다. 직무를 저장하지 않아도 부를 수 있다 —
+ * 중간에 실패한 일괄 갱신을 재실행으로 이어가라는 docs/design/03-flows.md 3단계.
+ */
+export async function regradeRemaining(
+  ctx: Ctx,
+  jobRoleId: string,
+): Promise<{ regraded: number; skipped: number }> {
+  requireManage(ctx)
+  const role = await prisma.jobRole.findUnique({ where: { id: jobRoleId } })
+  if (!role) throw new NotFound(jobRoleId)
+  const cia = { c: role.ciaC as 1 | 2 | 3, i: role.ciaI as 1 | 2 | 3, a: role.ciaA as 1 | 2 | 3 }
+  const { updated, skipped } = await regradeInheritedAssets(ctx, jobRoleId, cia)
+  return { regraded: updated, skipped }
+}
+
+/**
  * 직무 수정. 등급이 바뀌면 물려받은 자산을 100건씩 끊어 갱신한다.
  * 자산 갱신은 직무 저장 트랜잭션 밖이다 — 수백 건 동안 잠금을 끌지 않기 위해서다.
  */
@@ -413,6 +465,13 @@ export async function deleteJobRole(ctx: Ctx, id: string): Promise<void> {
 
     const people = await tx.person.count({ where: { jobRoleId: id } })
     if (people > 0) throw new Conflict(`이 직무인 임직원이 ${people}명 있어 지울 수 없습니다.`)
+
+    // 등급을 물려받은 자산이 남아 있으면 지울 수 없다.
+    // 지우면 inheritedFrom 이 사라진 직무를 가리켜 그 자산의 등급을 더는 갱신할 수 없다.
+    const assets = await tx.asset.count({ where: { inheritedFrom: id } })
+    if (assets > 0) {
+      throw new Conflict(`이 직무의 등급을 물려받은 자산이 ${assets}건 있어 지울 수 없습니다.`)
+    }
 
     await tx.jobRole.delete({ where: { id } })
     await writeChangeLog(tx, ctx, {

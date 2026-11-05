@@ -9,6 +9,7 @@ const PRISMA_STATUS: Record<string, number> = {
   P2003: 409, // 외래키 제약 — 참조가 남아 있어 지울 수 없음
   P2025: 404, // 대상 행이 그 사이 사라짐
   P2023: 400, // 값의 형식이 컬럼 타입과 맞지 않음 (uuid 아닌 문자열 등)
+  P2007: 400, // 값이 컬럼 제약을 벗어남 (길이 초과 등)
 }
 
 function prismaCode(e: unknown): string | null {

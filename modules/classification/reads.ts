@@ -2,7 +2,7 @@
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadClassification } from '@/core/domain/auth/policy'
 import { prisma } from '@/core/infra/db'
-import { Conflict, NotFound } from '@/core/domain/errors'
+import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import type { AttrDefDto, ClassDto, ClassPathDto } from './dto'
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
@@ -29,6 +29,23 @@ export async function validateAttrs(
 ): Promise<string[]> {
   const defs = await listAttrDefs(ctx, classId)
   return validateAttrValues(defs, attrs)
+}
+
+/**
+ * 자산에 붙일 수 있는 분류인지 본다 — 02-data-model.md: `asset.classId` 는 말단만 가리킨다.
+ * 중간 분류를 허용하면 자산번호의 분류 코드가 어느 분류인지 모호해지고
+ * 나중에 그 아래에 소분류를 만들 때 이미 붙은 자산을 옮길 길이 없다.
+ */
+export async function assertLeafClass(ctx: Ctx, classId: string): Promise<void> {
+  requireRead(ctx)
+  const row = await prisma.classification.findUnique({
+    where: { id: classId },
+    include: { _count: { select: { children: true } } },
+  })
+  if (!row) throw new NotFound(classId)
+  if (row._count.children > 0) {
+    throw new Invalid(`${row.name} 은 하위 분류가 있어 자산에 붙일 수 없습니다. 말단 분류를 고르세요.`)
+  }
 }
 
 /** 목록·상세에서 "노트북 > 맥북 > 14인치" 처럼 보여줄 때 쓴다. */

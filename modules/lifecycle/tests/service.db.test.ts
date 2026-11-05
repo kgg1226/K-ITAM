@@ -5,6 +5,8 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Forbidden, Invalid } from '@/core/domain/errors'
 import { createJobRole, createPerson, listJobRoles } from '@/modules/directory/service'
 import { createAttrDef, createClass } from '@/modules/classification/service'
+import { kstYear } from '@/core/domain/day'
+import { changePersonStatus, deleteJobRole, updatePerson } from '@/modules/directory/service'
 import { getAsset, getDashboard, listAssets, registerAsset, runAction, updateAsset } from '../service'
 
 const su: Ctx = { userId: 'u-super', role: 'SUPERADMIN', personId: null }
@@ -51,7 +53,8 @@ describe('등록', () => {
     const { cls } = await fixture()
     const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
     const a = await getAsset(admin, id)
-    expect(a.assetNo).toBe(`NB-${new Date().getUTCFullYear()}-0001`)
+    // 연도는 한국 달력 기준이다 — UTC 로 세면 1월 1일 오전에 작년이 붙는다.
+    expect(a.assetNo).toBe(`NB-${kstYear()}-0001`)
     expect(a.opStatus).toBe('IN_STOCK')
     expect(a.cia).toEqual({ c: 1, i: 1, a: 1 })
   })
@@ -61,6 +64,14 @@ describe('등록', () => {
     await registerAsset(admin, { name: '1', classId: cls.id, ...blank })
     const { id } = await registerAsset(admin, { name: '2', classId: cls.id, ...blank })
     expect((await getAsset(admin, id)).assetNo).toMatch(/-0002$/)
+  })
+
+  it('하위 분류가 있는 분류에는 붙일 수 없다', async () => {
+    const parent = await createClass(admin, { parentId: null, name: '노트북', code: 'NBP' })
+    await createClass(admin, { parentId: parent.id, name: '맥북', code: 'MB' })
+    // 말단이 아닌 분류를 받으면 자산번호의 분류 코드가 어느 분류인지 모호해진다.
+    await expect(registerAsset(admin, { name: '맥북', classId: parent.id, ...blank }))
+      .rejects.toThrow(Invalid)
   })
 
   it('등록하면 REGISTER 이력이 남는다', async () => {
@@ -284,5 +295,78 @@ describe('목록과 대시보드', () => {
     const f = await fixture()
     await registerAsset(admin, { name: '1', classId: f.cls.id, ...blank })
     expect(await listAssets(user)).toHaveLength(1)
+  })
+})
+
+describe('배정 대상', () => {
+  it('퇴사자에게는 배정하지 않는다', async () => {
+    const { cls, person } = await fixture()
+    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+
+    const before = await prisma.person.findUniqueOrThrow({ where: { id: person.id } })
+    await changePersonStatus(su, { id: person.id, version: before.version, status: 'LEFT' })
+
+    // 화면 목록은 퇴사자를 걸러내지만 api 를 직접 부르면 통과한다. service 가 막아야 한다.
+    await expect(runAction(admin, { id, action: 'ASSIGN', holderId: person.id }))
+      .rejects.toThrow(Conflict)
+  })
+})
+
+describe('수리 전이', () => {
+  it('재고 자산을 수리 입고해도 꺼낼 길이 있다', async () => {
+    const { cls } = await fixture()
+    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+    await runAction(admin, { id, action: 'REPAIR_IN' })
+
+    const a = await getAsset(admin, id)
+    expect(a.opStatus).toBe('REPAIR')
+    // 보유자가 없어도 버튼이 남아야 한다. 빈 배열이면 화면에서 자산이 갇힌다.
+    expect(a.allowed).toContain('REPAIR_OUT')
+
+    await runAction(admin, { id, action: 'REPAIR_OUT', repairTo: 'WIPE_PENDING' })
+    expect((await getAsset(admin, id)).opStatus).toBe('WIPE_PENDING')
+  })
+
+  it('보유자 없는 수리 건을 사용 중으로 돌리지 않는다', async () => {
+    const { cls } = await fixture()
+    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+    await runAction(admin, { id, action: 'REPAIR_IN' })
+    await expect(runAction(admin, { id, action: 'REPAIR_OUT', repairTo: 'IN_USE' }))
+      .rejects.toThrow(Conflict)
+  })
+})
+
+describe('목록 필터', () => {
+  it('점검 표시와 보유자로 좁힌다', async () => {
+    const { cls, person } = await fixture()
+    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+    await registerAsset(admin, { name: '델', classId: cls.id, ...blank })
+    await runAction(admin, { id, action: 'ASSIGN', holderId: person.id })
+
+    expect((await listAssets(admin, { holderId: person.id })).map((r) => r.name)).toEqual(['맥북'])
+    expect(await listAssets(admin, { auditFlag: true })).toEqual([])
+
+    await prisma.asset.update({ where: { id }, data: { auditFlag: true } })
+    expect((await listAssets(admin, { auditFlag: true })).map((r) => r.name)).toEqual(['맥북'])
+  })
+})
+
+describe('직무 삭제와 물려받은 등급', () => {
+  it('등급을 물려받은 자산이 남아 있으면 직무를 지울 수 없다', async () => {
+    const { cls, role, person } = await fixture()
+    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+    await runAction(admin, { id, action: 'ASSIGN', holderId: person.id })
+
+    // 사람을 직무에서 떼어 "임직원이 있어 못 지운다" 검사를 비껴간다.
+    const p1 = await prisma.person.findUniqueOrThrow({ where: { id: person.id } })
+    await updatePerson(admin, { id: person.id, version: p1.version, jobRoleId: null })
+
+    // 지우면 asset.inheritedFrom 이 없는 직무를 가리켜 그 자산의 등급을 더는 갱신할 수 없다.
+    await expect(deleteJobRole(admin, role.id)).rejects.toThrow(Conflict)
+
+    // 자산을 재고로 되돌리면 inheritedFrom 이 비워지고 그때는 지울 수 있다.
+    await runAction(admin, { id, action: 'RETURN' })
+    await runAction(admin, { id, action: 'WIPE_DONE' })
+    await expect(deleteJobRole(admin, role.id)).resolves.toBeUndefined()
   })
 })

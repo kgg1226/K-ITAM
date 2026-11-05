@@ -209,3 +209,46 @@ if (mustChange && !PASSWORD_FLOW.some((p) => p.test(pathname))) { ... }
 ## 23 테스트에서 TRUNCATE ... CASCADE
 
 `CASCADE` 는 그 테이블을 참조하는 테이블까지 비운다. `classification` 을 비우면 `asset.class_id` FK 를 타고 `asset`·`asset_event`·`attachment` 가 함께 사라진다. 룰북 02 가 `cascade delete` 를 금지한 이유가 그대로 적용된다. 테스트 정리는 자식부터 `deleteMany()` 로 지운다.
+
+## 24 `upsert` 의 `update` 를 비워 두고 카운터를 올림
+
+```ts
+// 틀렸다 — 두 요청이 같은 번호를 받는다
+const row = await tx.appSetting.upsert({ where: { id: 1 }, create: {...}, update: {} })
+await tx.appSetting.update({ where: { id: 1 }, data: { assetNoSeq: row.assetNoSeq + 1 } })
+```
+
+`update: {}` 는 아무것도 바꾸지 않으므로 **행 잠금을 걸지 않는다.** 둘이 같은 값을 읽고 같은 번호를 쓴다. 증분 갱신을 한 문장으로 보내고 그 **반환값**을 쓴다.
+
+```ts
+const row = await tx.appSetting.upsert({
+  where: { id: 1 }, create: { id: 1, assetNoSeq: 1 }, update: { assetNoSeq: { increment: 1 } },
+})
+// row.assetNoSeq 가 이번에 쓸 번호다
+```
+
+## 25 `take` 로 묶음을 끊고 조건을 뒤에서 걸러냄
+
+```ts
+// 틀렸다 — 101건째부터 영원히 손대지 못한다
+const batch = await prisma.asset.findMany({ where: { inheritedFrom: id }, take: 100 })
+const todo = batch.filter((a) => a.ciaC !== cia.c)
+```
+
+1회차에 앞 100건을 바꾸면 2회차도 **같은 100건을 읽고** 전부 걸러내 0건이 되어 멈춘다. 끊어 읽는 일괄 작업은 **"아직 처리되지 않은 것" 을 질의 조건에 넣는다.** 그래야 묶음을 처리할수록 대상이 줄어드는 것이 보장된다. 재실행도 같은 조건으로 이어진다.
+
+## 26 "오늘" 을 UTC 로 셈
+
+`new Date().getUTCFullYear()`·`getUTCMonth()` 로 날짜를 세면 한국에서 **오전 9시 이전에 하루가 어긋난다.** 1월 1일 오전에 등록한 자산에 작년 연도가 붙고, 월말 오전에 "이번 달 만료" 가 다음 달을 집는다. 시각 규정은 `docs/design/05-operations.md`, 구현은 `core/domain/day.ts` 한 곳이다.
+
+## 27 화면이 걸러낸 것을 service 가 다시 보지 않음
+
+목록에서 퇴사자를 빼고 버튼을 숨기는 것은 **편의**다. api 를 직접 부르면 그대로 통과한다. 조회·수정·첨부 다운로드·내보내기 네 지점의 인가(절대 규칙 7)와 별도로, **상태에 따라 막아야 하는 일은 service 가 저장 직전에 다시 본다.** 퇴사자 배정, 폐기 자산 수정, 사고 자산 배정이 모두 여기 해당한다.
+
+## 28 화면 버튼 목록이 막다른 길을 만듦
+
+전이표에 길이 있는데 화면이 버튼을 주지 않으면 그 자산은 **화면에서 꺼낼 수 없다.** 보유자 없는 수리 건에 빈 배열을 돌려준 것이 그 예다 — 전이표에는 `REPAIR → WIPE_PENDING` 이 있었다. 버튼 목록을 좁힐 때는 전이표를 보고 **남는 길이 하나라도 있는지** 확인한다. 테스트가 빈 배열을 정답으로 못 박아 두면 결함이 규격이 된다.
+
+## 29 `<>` 에 key 를 줌
+
+`dt`·`dd` 처럼 두 칸을 함께 반복할 때 `<>` 로 묶으면 key 를 줄 수 없다. 자식에 key 를 붙여도 경고가 사라지지 않는다. `<Fragment key={...}>` 를 쓴다.

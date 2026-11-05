@@ -1,9 +1,8 @@
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
+import { zDay } from '@/core/http/zod'
 import { listAssets, registerAsset } from '../service'
-
-const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
 const AssetInput = z.object({
   name: z.string().trim().min(1).max(120),
@@ -14,23 +13,31 @@ const AssetInput = z.object({
   osProduct: z.string().trim().max(60).nullable(),
   osRelease: z.string().trim().max(60).nullable(),
   osEdition: z.string().trim().max(60).nullable(),
-  warrantyUntil: Day.nullable(),
-  eolUntil: Day.nullable(),
+  warrantyUntil: zDay.nullable(),
+  eolUntil: zDay.nullable(),
+})
+
+// 질의도 검증한다. 걸러내지 않으면 uuid 가 아닌 classId 가 Prisma 까지 내려가 500 이 된다.
+const AssetQuery = z.object({
+  classId: z.string().uuid().optional(),
+  opStatus: z.enum(['IN_STOCK', 'IN_USE', 'WIPE_PENDING', 'REPAIR', 'DISPOSED']).optional(),
+  incidentStatus: z.enum(['NONE', 'SUSPECT_LOST', 'INVESTIGATING', 'LOST']).optional(),
+  holderId: z.string().uuid().optional(),
+  orgId: z.string().uuid().optional(),
+  auditFlag: z.enum(['1']).transform(() => true).optional(),
+  warranty: z.enum(['month', 'past']).optional(),
+  eol: z.enum(['month', 'past']).optional(),
+  q: z.string().trim().min(1).max(120).optional(),
 })
 
 export const GET = handler(async (req: Request) => {
   const ctx = await requireCtx()
   const p = new URL(req.url).searchParams
-  return Response.json(
-    await listAssets(ctx, {
-      classId: p.get('classId') ?? undefined,
-      opStatus: (p.get('opStatus') as never) ?? undefined,
-      incidentStatus: (p.get('incidentStatus') as never) ?? undefined,
-      holderId: p.get('holderId') ?? undefined,
-      orgId: p.get('orgId') ?? undefined,
-      q: p.get('q') ?? undefined,
-    }),
+  // 빈 문자열은 "고르지 않음" 이다. zod 에 넘기기 전에 떨어뜨린다.
+  const raw = Object.fromEntries(
+    [...p.entries()].filter(([, v]) => v !== ''),
   )
+  return Response.json(await listAssets(ctx, AssetQuery.parse(raw)))
 })
 
 export const POST = handler(async (req: Request) => {

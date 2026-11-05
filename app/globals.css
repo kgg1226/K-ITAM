@@ -99,9 +99,10 @@ main { padding: 24px 28px; min-width: 0; }
 }
 
 /* 점검·출처 표시는 회색이다. 색은 운영 상태·사고 상태·만료 임박 세 곳에만 쓴다. */
+/* 회색 꼬리표 — 점검 표시처럼 급하지 않은 축에 쓴다. 색 꼬리표와 같은 규격이다. */
 .tag {
-  display: inline-block; font-size: 10px; line-height: 16px; padding: 0 8px;
-  border-radius: 8px; background: var(--sunk); color: var(--ink3);
+  display: inline-block; font-size: 12px; line-height: 20px; padding: 0 8px;
+  border-radius: 10px; background: var(--sunk); color: var(--ink3);
 }
 
 .classification__form, .attr-def__form, .attr-def__pick {
@@ -276,19 +277,30 @@ main { padding: 24px 28px; min-width: 0; }
 .asset-page__nav { display: flex; gap: 8px; margin-bottom: 20px; }
 .asset-page__nav .btn { text-decoration: none; display: inline-flex; align-items: center; }
 
-/* 색 꼬리표 — 운영 상태와 사고 상태에만 쓴다. 나머지는 회색 .tag 다 (04-ui). */
+/* 색 꼬리표 — 운영 상태와 사고 상태에만 쓴다. 나머지는 회색 .tag 다.
+   규격은 design-system.md "상태 꼬리표": border-radius 10px, 12px 글자. */
 .chip {
-  display: inline-block; font-size: 10px; line-height: 16px; padding: 0 8px;
-  border-radius: 8px; background: var(--sunk); color: var(--ink3);
+  display: inline-block; font-size: 12px; line-height: 20px; padding: 0 8px;
+  border-radius: 10px; background: var(--sunk); color: var(--ink3);
 }
 .chip--in_use { background: var(--greenF); color: var(--green); }
 .chip--wipe_pending { background: var(--goldF); color: var(--gold); }
 .chip--repair { background: var(--navyF); color: var(--navy); }
-.chip--incident { background: var(--coralF); color: var(--coral); }
+/* 사고 상태 — 의심·조사 중은 gold, 확정 분실은 coral (design-system.md) */
+.chip--suspect_lost, .chip--investigating { background: var(--goldF); color: var(--gold); }
+.chip--lost { background: var(--coralF); color: var(--coral); }
 /* 재고·폐기는 급한 상태가 아니므로 색을 쓰지 않는다 */
-.is-urgent { color: var(--coral); }
+
+/* D-day — 만료일 아래에 작게. 네 단계로 색을 가른다 (design-system.md). */
+.dday { display: block; font-size: 10px; line-height: 14px; }
+.dday.d0 { color: var(--ink3); }
+.dday.d1 { color: var(--ink2); }
+.dday.d2 { color: var(--gold); }
+.dday.d3 { color: var(--coral); }
 
 .assets__filter, .dash__cards { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
+.assets__check { display: flex; gap: 6px; align-items: center; padding-bottom: 8px; }
+.assets__check label { margin: 0; }
 .assets__filter {
   margin-bottom: 20px; padding: 20px; border: 1px solid var(--line);
   border-radius: 10px; background: var(--surface);

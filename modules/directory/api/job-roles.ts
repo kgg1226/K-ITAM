@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
-import { createJobRole, getGradeImpact, listJobRoles } from '../service'
+import { createJobRole, getGradeImpact, getPendingRegrade, listJobRoles } from '../service'
 
 const Grade = z.union([z.literal(1), z.literal(2), z.literal(3)])
 const Cia = z.object({ c: Grade, i: Grade, a: Grade })
@@ -14,9 +14,15 @@ const CreateInput = z.object({
 export const GET = handler(async (req: Request) => {
   const ctx = await requireCtx()
   // ?impact=<직무 id> 로 부르면 등급을 바꾸기 전 영향 범위를 돌려준다.
-  const impact = new URL(req.url).searchParams.get('impact')
+  const q = new URL(req.url).searchParams
+  const impact = q.get('impact')
   if (impact) {
     return Response.json(await getGradeImpact(ctx, z.string().uuid().parse(impact)))
+  }
+  // ?pending=<직무 id> 는 아직 등급을 물려받지 못한 자산 수. 일괄 갱신이 끊겼는지 본다.
+  const pending = q.get('pending')
+  if (pending) {
+    return Response.json(await getPendingRegrade(ctx, z.string().uuid().parse(pending)))
   }
   return Response.json(await listJobRoles(ctx))
 })
