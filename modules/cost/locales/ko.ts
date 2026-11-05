@@ -1,6 +1,8 @@
 export const ko = {
   contractTitle: '계약',
+  contractHelp: '소프트웨어와 자산에 걸린 계약입니다. 금액은 월 환산으로 비용 화면에 쌓입니다.',
   contractEmpty: '등록된 계약이 없습니다.',
+  colName: '계약',
   colVendor: '공급자',
   colCycle: '주기',
   cycle: { ANNUAL: '연간', MONTHLY: '월간', ONETIME: '일회성' },
@@ -16,6 +18,11 @@ export const ko = {
   archive: '보관',
   unarchive: '보관 해제',
   includeArchived: '보관 포함',
+  autoRenewOn: '자동',
+  renewSoon: '갱신이 다가온 계약',
+  overdue: '지남',
+  daysUnit: '일',
+  overdueNote: '갱신일이 지난 계약이 있습니다. 갱신하거나 해지·보관하면 목록에서 사라집니다.',
 
   paymentTitle: '결제',
   colPaidAt: '결제일',
@@ -37,6 +44,11 @@ export const ko = {
   fxAuto: '자동 적용',
   fxManual: '직접 입력',
   fxOn: '고시 일자',
+
+  filterAll: '전체',
+  search: '검색',
+  searchHint: '계약 이름 · 공급자',
+  apply: '적용',
 
   add: '추가',
   save: '저장',

@@ -2,34 +2,13 @@
 import { DAY_RE, daysBetween, kstToday } from '@/core/domain/day'
 import type { IncidentStatus, OpStatus } from './dto'
 
+// D-day 는 core/domain/day.ts 가 정본이다. 이 모듈의 화면이 쓰던 이름을 그대로 둔다.
+export { dayClass, dayText } from '@/core/domain/day'
+
 /** 오늘 기준 남은 날. 지난 건은 음수. 오늘은 한국 시각으로 센다. */
 export function daysUntil(dateText: string | null, now: Date = new Date()): number | null {
   if (!dateText || !DAY_RE.test(dateText)) return null
   return daysBetween(kstToday(now), dateText)
-}
-
-/**
- * D-day 색 등급 — docs/design-system.md 의 D-day 표.
- * 60일 초과 d0(ink3) / 31~60 d1(ink2) / 16~30 d2(gold) / 15일 이하·지남 d3(coral).
- * 두 단계로 뭉개면 "다음 달"과 "이번 주"가 같은 색이 되어 급한 건이 묻힌다.
- */
-export function dayClass(days: number | null): '' | 'd0' | 'd1' | 'd2' | 'd3' {
-  if (days === null) return ''
-  if (days <= 15) return 'd3'
-  if (days <= 30) return 'd2'
-  if (days <= 60) return 'd1'
-  return 'd0'
-}
-
-/**
- * 만료일 아래에 작게 붙이는 글자. `D-12` `D+3` 처럼 쓴다.
- * 1년 넘게 지난 건은 날수가 의미 없으므로 화면이 넘긴 말(`longPast`)로 바꿔 쓴다.
- */
-export function dayText(days: number | null, longPast = ''): string {
-  if (days === null) return ''
-  if (days >= 0) return `D-${days}`
-  if (-days > 365 && longPast) return longPast
-  return `D+${-days}`
 }
 
 /** 폐기된 자산은 보유로 세지 않는다. 사람의 보유 자산 수와 같은 기준이다. */

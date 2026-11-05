@@ -50,3 +50,31 @@ export function dayToDate(day: string): Date {
 export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
 }
+
+// ── D-day 표시 ────────────────────────────────────────
+// 자산·계약·지원 종료가 같은 눈금을 쓰므로 모듈이 아니라 여기 둔다 —
+// 층 2 가 층 1 의 rules.ts 를 부를 수는 없다(CLAUDE.md 규칙 3).
+
+/**
+ * D-day 색 등급 — docs/design-system.md 의 D-day 표.
+ * 60일 초과 d0(ink3) / 31~60 d1(ink2) / 16~30 d2(gold) / 15일 이하·지남 d3(coral).
+ * 두 단계로 뭉개면 "다음 달"과 "이번 주"가 같은 색이 되어 급한 건이 묻힌다.
+ */
+export function dayClass(days: number | null): '' | 'd0' | 'd1' | 'd2' | 'd3' {
+  if (days === null) return ''
+  if (days <= 15) return 'd3'
+  if (days <= 30) return 'd2'
+  if (days <= 60) return 'd1'
+  return 'd0'
+}
+
+/**
+ * 만료일 아래에 작게 붙이는 글자. `D-12` `D+3` 처럼 쓴다.
+ * 1년 넘게 지난 건은 날수가 의미 없으므로 화면이 넘긴 말(`longPast`)로 바꿔 쓴다.
+ */
+export function dayText(days: number | null, longPast = ''): string {
+  if (days === null) return ''
+  if (days >= 0) return `D-${days}`
+  if (-days > 365 && longPast) return longPast
+  return `D+${-days}`
+}

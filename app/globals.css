@@ -103,6 +103,7 @@ main { padding: 24px 28px; min-width: 0; }
 .tag {
   display: inline-block; font-size: 12px; line-height: 20px; padding: 0 8px;
   border-radius: 10px; background: var(--sunk); color: var(--ink3);
+  white-space: nowrap;
 }
 
 .classification__form, .attr-def__form, .attr-def__pick {
@@ -403,3 +404,76 @@ main { padding: 24px 28px; min-width: 0; }
 @media (max-width: 720px) {
   .card dl { grid-template-columns: 80px 1fr; }
 }
+
+/* ── 공통 조각 (단계 4) ────────────────────────────────── */
+
+/* 넓은 표만 가로로 스크롤한다. 페이지 본문은 절대 옆으로 밀리지 않는다. */
+.table-scroll { overflow-x: auto; }
+/* 좁은 화면에서 열을 쥐어짜면 글자가 한 자씩 끊긴다. 최소 너비를 주고 넘기게 한다. */
+.table-scroll > table { min-width: 56rem; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.nowrap { white-space: nowrap; }
+
+/* 꼬리표 변종. 색은 운영·사고·만료 세 축에만 쓰므로 나머지는 회색이다. */
+.tag--quiet { background: var(--sunk); color: var(--ink3); }
+.tag--warn { background: var(--coralF); color: var(--coral); }
+/* 일회성은 매달 나가는 돈이 아니다. 채우지 않고 테두리만 둔다. */
+.tag--onetime { background: transparent; border: 1px dashed var(--line2); color: var(--ink2); }
+.tag + .tag, a + .tag, .num .tag { margin-left: 6px; }
+
+/* ── 계약 목록 ─────────────────────────────────────────── */
+
+.contracts__head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; }
+.contracts__head h1 { flex: 0 0 auto; }
+.contracts__head p { flex: 1 1 16rem; font-size: 12.5px; color: var(--ink3); margin: 0; }
+
+/* 갱신 알림. 지난 것이 섞이면 테두리까지 경고색으로 바꿔 목록에서 눈에 걸리게 한다. */
+.contracts__renew {
+  margin: 20px 0; padding: 16px 20px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--surface);
+}
+.contracts__renew--late { border-color: var(--coral); }
+.contracts__renew h2 {
+  font-size: 12.5px; font-weight: 600; color: var(--ink2); margin: 0 0 10px;
+  display: flex; align-items: center; gap: 8px;
+}
+.contracts__renew-count {
+  font-size: 11px; line-height: 18px; padding: 0 7px; border-radius: 9px;
+  background: var(--sunk); color: var(--ink3); font-variant-numeric: tabular-nums;
+}
+.contracts__renew ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.contracts__renew li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 13px; }
+/* 목록 안에서는 D-day 를 같은 줄에 둔다. 기본 .dday 는 블록이다. */
+.contracts__renew .dday { display: inline; font-size: 12px; font-weight: 600; }
+.contracts__renew-on { font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.contracts__renew-note { font-size: 12px; color: var(--coral); margin: 10px 0 0; }
+
+.contracts__filter {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end;
+  margin: 20px 0; padding: 20px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--surface);
+}
+.contracts__filter label { display: block; font-size: 12.5px; color: var(--ink2); margin-bottom: 4px; }
+.contracts__filter input, .contracts__filter select {
+  height: 32px; border: 1px solid var(--line2); border-radius: 6px;
+  background: var(--surface); color: var(--ink); padding: 0 8px; font-size: 13px;
+}
+.contracts__filter input:focus, .contracts__filter select:focus {
+  outline: none; border-color: var(--green);
+}
+.contracts__archived { display: flex; align-items: center; gap: 6px; font-size: 13px; padding-bottom: 8px; }
+.contracts__archived label { margin: 0; }
+
+.contracts__table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.contracts__table th {
+  text-align: left; font-size: 10.5px; font-weight: 600; color: var(--ink3);
+  text-transform: uppercase; letter-spacing: .04em;
+  padding: 0 10px 8px; border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+.contracts__table th.num { text-align: right; }
+.contracts__table td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+/* 보관한 계약은 치운 것이므로 흐리게 둔다. 지운 것이 아니라 숫자는 그대로다. */
+.contracts__table tr.is-archived td { color: var(--ink3); }
+.contracts__fx { display: block; font-size: 10.5px; color: var(--ink3); font-weight: 400; }
+/* 상세 화면을 붙이기 전까지 계약 이름은 평문이다. */
+.contracts__name { font-weight: 500; }
