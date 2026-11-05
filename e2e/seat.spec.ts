@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { ensureSeatFixture } from './helpers'
 
 /**
  * 좌석과 관리자는 **별개 축**이다(03-flows 10). 좌석을 끄면 집계가 줄고
@@ -8,6 +9,7 @@ import { expect, test } from '@playwright/test'
  * 테스트가 조용히 건너뛰거나 깨진다.
  */
 test('좌석 토글은 집계를 바꾸고 관리자 토글은 바꾸지 않는다', async ({ page }) => {
+  await ensureSeatFixture(page)
   await page.goto('/ko/accounts')
 
   /**
@@ -19,7 +21,7 @@ test('좌석 토글은 집계를 바꾸고 관리자 토글은 바꾸지 않는�
     .locator('.accounts tbody tr')
     .filter({ has: page.locator('td input[aria-label="좌석"]:checked') })
     .filter({ hasNot: page.locator('td select[aria-label="플랜"] option:checked:text-is("플랜 없음")') })
-  if ((await candidates.count()) === 0) test.skip()
+  expect(await candidates.count(), '좌석을 쓰는 행이 없다').toBeGreaterThan(0)
   const key = (await candidates.first().locator('td').nth(1).textContent())?.trim() ?? ''
   const all = page.locator('.accounts tbody tr')
   let index = -1
@@ -43,7 +45,7 @@ test('좌석 토글은 집계를 바꾸고 관리자 토글은 바꾸지 않는�
   // 좌석을 꺼도 숫자가 그대로다.
   const planLabel = (await row.locator('td select[aria-label="플랜"] option:checked').textContent()) ?? ''
   const planName = planLabel.split('·').pop()?.trim() ?? ''
-  if (!planName || planName === '플랜 없음') test.skip()
+  expect(planName && planName !== '플랜 없음', '상한 있는 플랜이 붙은 행이 없다').toBe(true)
 
   const seatOf = async () => {
     await page.goto('/ko/software')

@@ -49,7 +49,8 @@ test('계약을 등록하고, 대상을 그대로 둔 채 이름만 고칠 수 �
 test('월 환산 합계가 계약 금액과 같다', async ({ page }) => {
   await page.goto('/ko/contracts')
   const first = page.locator('.contracts__table tbody tr a').first()
-  if ((await first.count()) === 0) test.skip()
+  // 앞 테스트가 계약을 하나 남긴다. 비었다면 그 등록이 깨진 것이다.
+  expect(await first.count(), '볼 계약이 없다').toBeGreaterThan(0)
   await first.click()
   await page.waitForURL(/\/ko\/contracts\/[0-9a-f-]{36}$/)
 

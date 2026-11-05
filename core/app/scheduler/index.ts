@@ -1,0 +1,26 @@
+// 스케줄러. app 컨테이너 안에서 `node-cron` 으로 돈다 — 컨테이너를 늘리지 않는다
+// (05-operations). 작업마다 잠금을 잡고 시작한다.
+
+import { log } from '@/core/infra/log'
+import type { Job } from '@/core/slots'
+import { withJobLock } from './lock'
+
+export const TIMEZONE = 'Asia/Seoul'
+
+/**
+ * 한 번 돈다. 잠금을 못 잡으면 건너뛴다.
+ * **던지지 않는다** — 한 작업이 깨져도 스케줄러 자체는 살아 있어야 한다.
+ */
+export async function runJob(job: Job): Promise<void> {
+  const started = Date.now()
+  try {
+    const r = await withJobLock(job.name, job.run)
+    if (!r.ran) {
+      log.debug({ job: job.name }, '다른 인스턴스가 돌고 있어 건너뜀')
+      return
+    }
+    log.info({ job: job.name, ms: Date.now() - started, result: r.value }, '작업 완료')
+  } catch (e) {
+    log.error({ job: job.name, ms: Date.now() - started, err: String(e) }, '작업 실패')
+  }
+}

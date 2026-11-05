@@ -15,11 +15,25 @@ export type NavItem = {
   can?: (ctx: Ctx) => boolean
 }
 
+/**
+ * 스케줄 작업. **모듈이 자기 작업을 선언한다** — core 가 모듈을 import 할 수는
+ * 없으므로(규칙 4) navs 와 같은 방식으로 여기 모은다.
+ */
+export type Job = {
+  /** 잠금 열쇠이자 로그에 남는 이름. */
+  name: string
+  /** 5칸 cron. 한국 시각으로 읽는다. */
+  cron: string
+  run: () => Promise<unknown>
+}
+
 export type Slot = {
   id: string
   layer: 0 | 1 | 2 | 3
   /** 화면이 여러 개인 모듈은 여기에 여러 줄을 적는다. */
   navs?: NavItem[]
+  /** 날마다 도는 일이 있는 모듈은 여기에 적는다. */
+  jobs?: Job[]
 }
 
 /**
@@ -38,6 +52,31 @@ export function navItems(ctx: Ctx): NavItem[] {
   return [...coreNavs, ...slots.flatMap((s) => s.navs ?? [])]
     .filter((n) => !n.can || n.can(ctx))
     .sort((a, b) => a.order - b.order)
+}
+
+/**
+ * 모듈에 속하지 않는 작업. 환율 수집과 알림 발송은 어느 모듈의 것도 아니다.
+ * 함수는 호출 시점에 가져온다 — 여기서 미리 import 하면 스케줄러를 쓰지 않는
+ * 요청 경로까지 그 코드를 끌고 간다.
+ */
+const coreJobs: Job[] = [
+  {
+    name: 'fx-collect',
+    // 매일 11:00 — 고시가 오전에 갱신되므로 그 뒤에 긁는다(05-operations)
+    cron: '0 11 * * *',
+    run: async () => (await import('@/core/app/fx/koreaexim')).collectFxRates(),
+  },
+  {
+    name: 'notify-flush',
+    // 1분마다 보낼 것을 집는다
+    cron: '* * * * *',
+    run: async () => (await import('@/core/app/notify')).flushNotifications(),
+  },
+]
+
+/** 도는 작업 전부. 시각은 05-operations 의 표를 따른다. */
+export function allJobs(): Job[] {
+  return [...coreJobs, ...slots.flatMap((s) => s.jobs ?? [])]
 }
 
 export function layerOf(id: string): number | null {

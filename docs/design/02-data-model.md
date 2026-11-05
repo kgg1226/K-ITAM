@@ -108,9 +108,22 @@ id, assetId?, contractId?, **s3Key**, filename, size, uploadedBy, at
 
 ### notification_log — 알림 발송 이력
 
-id, kind, targetId?, channel, sentAt?, result, retryCount, createdAt
+id, kind, targetId?, channel, **title, body**, **dedupeKey?**, **nextTryAt?**, sentAt?, result, retryCount, createdAt
 
 "만료 30일 전에 통지했음"을 증명하는 기록. 외부 발송 실패도 남긴다.
+
+**본문을 함께 저장한다.** `kind` 와 `targetId` 만 두고 화면에서 다시 조립하면, 알린 **그때의 내용**이 남지 않는다 — 계약이 해지되거나 자산이 폐기된 뒤에는 조립할 거리가 사라진다. 증적은 보낸 문장 그대로여야 한다.
+
+| 칸 | 뜻 |
+|---|---|
+| `title` | 한 줄 제목. 알림함 목록에 그대로 나간다 |
+| `body` | 본문. 메일로도 이 글이 나간다 |
+| `dedupeKey` | 같은 알림을 두 번 만들지 않기 위한 열쇠. `expiry:2026-11-06` 처럼 **작업과 날짜**로 만든다 |
+| `nextTryAt` | 다음 발송 시각. 1분 → 5분 → 30분으로 늘린다 |
+
+`dedupeKey` 에 부분 유니크를 건다(`notification_dedupe`). 스케줄러가 두 번 돌거나 배포 중 두 컨테이너가 겹쳐도 알림이 한 번만 간다 — **잠금이 풀린 틈을 DB 가 막는다.**
+
+`result` 는 `PENDING` / `SENT` / `FAILED` 셋이다. 네 번 실패하면 `FAILED` 로 두고 더 보내지 않는다. 화면에는 그대로 남아, 메일이 못 갔어도 **로그인하면 보인다**(05-operations).
 
 ### app_setting — 전역 설정
 
