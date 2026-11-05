@@ -67,6 +67,9 @@ export const canReadAllAccounts = (ctx: Ctx) => isAdmin(ctx)
  */
 export const canSeeCost = (ctx: Ctx) => isAdmin(ctx)
 
+/** 계약·결제·월 환산 편집은 ADMIN 이상. 조회는 canSeeCost 가 가린다. */
+export const canManageCost = (ctx: Ctx) => isAdmin(ctx)
+
 /**
  * 첨부는 붙은 대상에 따라 판단이 다르다.
  * 계약 첨부에는 금액이 적혀 있으므로 비용 권한을 따른다 — 07-permissions.

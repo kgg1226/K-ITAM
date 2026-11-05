@@ -32,5 +32,13 @@ export async function cleanDb(): Promise<void> {
   await prisma.classification.deleteMany()
   // 설정 — 자산번호 카운터가 다음 파일에 섞이지 않게 한다
   await prisma.appSetting.deleteMany()
+  await prisma.fxRate.deleteMany()
+  // 관계가 없는 기록 표. 아직 쓰는 모듈이 없어도 비워 둔다 — 단계 5·6 에서
+  // 쓰기 시작할 때 다른 테스트에 행이 새는 것을 미리 막는다.
+  await prisma.loginLog.deleteMany()
+  await prisma.permissionChange.deleteMany()
+  await prisma.ipAllowlist.deleteMany()
+  await prisma.ipSetting.deleteMany()
+  await prisma.notificationLog.deleteMany()
   // user·session 은 지우지 않는다. 시드로 만든 최고관리자가 살아 있어야 한다.
 }

@@ -1,0 +1,49 @@
+// cleanDb 가 표를 빠뜨리면 다음에 추가된 표의 행이 테스트 파일 사이에 남아,
+// 전혀 관계없는 테스트가 유니크 제약으로 빨개진다. 표를 늘릴 때마다 반복되는 실수라
+// 사람 기억에 맡기지 않고 여기서 센다. DB 에 붙지 않고 스키마 정의만 읽는다.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { Prisma } from '@prisma/client'
+import { describe, expect, it } from 'vitest'
+
+const ROOT = process.cwd()
+
+/**
+ * 일부러 남기는 표. 지우는 쪽이 아니라 **남기는 쪽에 이유를 적는다.**
+ * 여기에 한 줄 더 넣으려면 왜 테스트 사이에 남아야 하는지 쓸 수 있어야 한다.
+ */
+const KEEP: Record<string, string> = {
+  User: '시드로 만든 최고관리자가 살아 있어야 로그인 왕복 검증을 돌린다',
+  Session: 'User 를 남기므로 세션도 남긴다',
+  Account: 'better-auth 의 비밀번호가 여기 붙어 있다 (소프트웨어 계정이 아니다)',
+  Verification: 'better-auth 가 쓰는 임시 표. 테스트가 만들지 않는다',
+}
+
+/** 모델 이름 → prisma 클라이언트 속성 이름. Prisma 규칙은 첫 글자만 소문자다. */
+function prop(model: string): string {
+  return model.charAt(0).toLowerCase() + model.slice(1)
+}
+
+describe('cleanDb', () => {
+  const source = readFileSync(join(ROOT, 'tests/db/clean.ts'), 'utf8')
+  const models = Prisma.dmmf.datamodel.models.map((m) => m.name)
+
+  it('스키마의 모든 표를 지우거나, 남기는 이유가 적혀 있다', () => {
+    const missing = models.filter(
+      (m) => !KEEP[m] && !source.includes(`prisma.${prop(m)}.deleteMany()`),
+    )
+    expect(missing, `cleanDb 에 없는 표: ${missing.join(', ')}`).toEqual([])
+  })
+
+  it('남기기로 한 표는 지우지 않는다', () => {
+    const wrong = Object.keys(KEEP).filter((m) =>
+      source.includes(`prisma.${prop(m)}.deleteMany()`),
+    )
+    expect(wrong, `남겨야 하는데 지우는 표: ${wrong.join(', ')}`).toEqual([])
+  })
+
+  it('KEEP 에 스키마에 없는 이름이 남아 있지 않다', () => {
+    const stale = Object.keys(KEEP).filter((m) => !models.includes(m))
+    expect(stale, `스키마에 없는 이름: ${stale.join(', ')}`).toEqual([])
+  })
+})

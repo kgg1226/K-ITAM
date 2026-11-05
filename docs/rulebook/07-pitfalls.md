@@ -283,3 +283,24 @@ await expect(prisma.$executeRawUnsafe(sql)).rejects.toThrow(/software_account_sh
 받아야 하는 쪽도 같다. `resolves.toBeDefined()` 는 `$executeRawUnsafe` 가 돌려주는 **0건 갱신**도 통과시킨다. 밑자료가 깨져 대상 행이 없어도 초록이 된다. `resolves.toBe(1)` 로 적는다.
 
 제약을 고쳤으면 **그 제약을 지워 보고 테스트가 빨개지는지** 확인한다. 통과만 보고 믿으면 아무것도 검증하지 않는 테스트가 쌓인다.
+
+## 33 표를 추가하고 `cleanDb` 에 넣지 않음
+
+`fx_rate` 를 만들고 `tests/db/clean.ts` 에 지우는 줄을 넣지 않았다. 그 표를 쓰는 테스트가 **처음 한 번은 초록**이었고, 두 번째 실행에서 유니크 제약으로 터졌다. 터진 곳은 환율을 넣은 줄이지만 원인은 전혀 다른 곳이라 찾는 데 시간이 든다.
+
+표를 늘릴 때 `cleanDb` 를 같이 고친다. 잊어도 `tests/arch/clean-db.test.ts` 가 스키마의 모든 표를 세어 알려 준다. 일부러 남기는 표는 그 테스트의 `KEEP` 에 **남기는 이유와 함께** 적는다.
+
+아직 쓰는 모듈이 없는 표도 미리 비운다. 단계 5·6 에서 쓰기 시작할 때 같은 사고가 반복된다.
+
+## 34 조회를 404 로 숨기고 쓰기는 403 으로 답함
+
+비용은 조회 자체가 ADMIN 이라 USER 에게 `404` 를 준다. 그런데 등록 요청에 `403` 을 주면 **찔러 보기만 해도 비용 기능이 있다는 것이 드러나** 숨긴 뜻이 없어진다.
+
+조회 권한이 없으면 쓰기도 404 다. 조회는 되는데 쓰기만 막힌 사람에게는 403 을 준다.
+
+```ts
+function requireManage(ctx: Ctx) {
+  if (!canSeeCost(ctx)) throw new NotFound()
+  if (!canManageCost(ctx)) throw new Forbidden()
+}
+```
