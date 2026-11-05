@@ -1,0 +1,99 @@
+/// 계약 · 계약 대상 · 실제 결제 · 관리용 월 환산.
+/// docs/design/02-data-model.md 의 페이즈 1, docs/implementation/step-4.md 의 4-A.
+model Contract {
+  id        String        @id @default(uuid()) @db.Uuid
+  name      String
+  vendor    String?
+  cycle     ContractCycle
+  /// 계약 금액. 외화 계약이면 외화 그대로 적는다.
+  amount    Decimal       @db.Decimal(14, 2)
+  /// ISO 4217 세 자리
+  currency  String
+  startDate DateTime      @map("start_date") @db.Date
+  endDate   DateTime      @map("end_date") @db.Date
+  /// 갱신 기준일. 없으면 endDate 를 쓴다.
+  renewDate DateTime?     @map("renew_date") @db.Date
+  autoRenew Boolean       @default(false) @map("auto_renew")
+  version   Int           @default(0)
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
+
+  targets  ContractTarget[]
+  payments Payment[]
+  accruals CostAccrual[]
+
+  @@index([endDate])
+  @@index([renewDate])
+  @@map("contract")
+}
+
+/// 계약 대상. CHECK 로 assetId · softwareId 중 정확히 하나만 채운다.
+/// 폴리모픽 FK 를 쓰지 않는 이유는 외래키 제약과 relation 을 잃기 때문이다 — 02-data-model.
+model ContractTarget {
+  id         String  @id @default(uuid()) @db.Uuid
+  contractId String  @map("contract_id") @db.Uuid
+  assetId    String? @map("asset_id") @db.Uuid
+  softwareId String? @map("software_id") @db.Uuid
+
+  contract Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  asset    Asset?    @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  software Software? @relation(fields: [softwareId], references: [id], onDelete: Restrict)
+
+  @@unique([contractId, assetId])
+  @@unique([contractId, softwareId])
+  @@index([assetId])
+  @@index([softwareId])
+  @@map("contract_target")
+}
+
+/// 실제 결제. 환율은 사람이 적는다 — 외부 환율 API 를 붙이지 않는다(수탁자 억제).
+model Payment {
+  id            String    @id @default(uuid()) @db.Uuid
+  contractId    String    @map("contract_id") @db.Uuid
+  paidAt        DateTime  @map("paid_at") @db.Date
+  amountForeign Decimal?  @map("amount_foreign") @db.Decimal(14, 2)
+  currency      String?
+  fxRate        Decimal?  @map("fx_rate") @db.Decimal(14, 6)
+  /// 환율을 어디서 봤는지 적는 칸. 자유 입력.
+  fxSource      String?   @map("fx_source")
+  /// 원화 확정 금액. 회계 전표와 맞추는 숫자다.
+  amountKrw     Decimal   @map("amount_krw") @db.Decimal(14, 2)
+  note          String?
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  contract Contract     @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  accruals CostAccrual[]
+
+  @@index([contractId, paidAt])
+  @@index([paidAt])
+  @@map("payment")
+}
+
+/// 관리용 월 환산. 계약을 저장할 때 기간 전체를 한 번에 만든다 — 02-data-model.
+/// payment 가 붙은 행은 계약을 다시 저장해도 남긴다. 이미 회계와 맞춰 둔 숫자를 지우지 않는다.
+model CostAccrual {
+  id         String   @id @default(uuid()) @db.Uuid
+  contractId String   @map("contract_id") @db.Uuid
+  paymentId  String?  @map("payment_id") @db.Uuid
+  /// YYYY-MM
+  period     String
+  amountKrw  Decimal  @map("amount_krw") @db.Decimal(14, 2)
+  /// 수기 보정 이유 (할인·중도 해지)
+  note       String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  payment  Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@unique([contractId, period])
+  @@index([period])
+  @@map("cost_accrual")
+}
+
+enum ContractCycle {
+  annual
+  monthly
+  onetime
+}

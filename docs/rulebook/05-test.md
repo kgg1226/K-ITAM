@@ -7,6 +7,7 @@
 | 규칙 함수 (상태 전이, CIDR, 등급 산출) | 대상 옆 `*.test.ts` | 없음 | 저장할 때마다 |
 | 층·import 규칙 | `tests/arch/` | 없음 | 저장할 때마다 |
 | service (인가·트랜잭션 포함) | `modules/<이름>/tests/` | 테스트 DB | 커밋 전 |
+| 스키마 제약 (CHECK·부분 인덱스) | `tests/schema/` | 테스트 DB | 마이그레이션을 건드릴 때 |
 | 브라우저 경로 | `tests/e2e/` | 테스트 DB | 배포 전 |
 
 ## 규칙 함수 테스트

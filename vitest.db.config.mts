@@ -12,7 +12,8 @@ try {
 export default defineConfig({
   test: {
     environment: 'node',
-    include: ['modules/**/*.db.test.ts'],
+    // 모듈 테스트와 스키마 제약 테스트. 제약은 모듈에 속하지 않으므로 tests/schema 에 둔다.
+    include: ['modules/**/*.db.test.ts', 'tests/schema/*.db.test.ts'],
     // 같은 테이블을 건드리는 파일이 동시에 돌면 서로의 행을 지운다.
     fileParallelism: false,
   },
