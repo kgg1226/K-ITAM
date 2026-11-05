@@ -95,8 +95,11 @@ async function resolveFx(
 
   const found = await findFxRate(ctx, input.currency, baseDay)
   if (!found) {
+    // 기준일이 시스템 도입 전이면 그 날짜 고시가 아예 없다. 과거 계약을 옮겨 적는
+    // 초기 작업에서 늘 걸리므로, 수집기 문제처럼 읽히지 않게 날짜를 함께 적는다.
     throw new Invalid(
-      `${input.currency} 고시 환율이 수집되어 있지 않습니다. 자동 적용을 끄고 직접 적어 주세요.`,
+      `${baseDay} 이전의 ${input.currency} 고시 환율이 없습니다. ` +
+        '자동 적용을 끄고 당시 적용 환율을 직접 적어 주세요.',
     )
   }
   if (found.ageDays > FX_MAX_AGE_DAYS) {
