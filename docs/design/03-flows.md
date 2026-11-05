@@ -118,6 +118,17 @@ SSO 전환 시: SSO 설정 → 신규 최고관리자 지정 → **신규 계정
 | 변경 | `GRADE_CHANGE` `ATTR_CHANGE` `FIELD_CHANGE` |
 | 일괄 | `IMPORT_UPDATE` `REVERT` |
 
+`change_log.type` 은 자산 밖의 변경에 쓴다. 아래 값만 쓴다.
+
+| 대상 | 값 |
+|---|---|
+| 분류 | `CLASS_CREATE` `CLASS_UPDATE` `CLASS_DELETE` |
+| 속성 정의 | `ATTR_CREATE` `ATTR_UPDATE` `ATTR_DELETE` |
+| 직무 | `ROLE_CREATE` `ROLE_UPDATE` `ROLE_DELETE` |
+| 설정 | `SETTING_UPDATE` |
+| 권한 | `PERMISSION_CHANGE` |
+| IP 제한 | `IP_GUARD_UPDATE` `IP_ALLOW_ADD` `IP_ALLOW_REMOVE` |
+
 ## 7 보안 지원 종료 판정
 
 ```

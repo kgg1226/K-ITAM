@@ -61,6 +61,8 @@ modules/<이름>/
 
 `core/slots.ts` 만 `@/modules` 를 import 한다. 다른 core 파일은 금지다.
 
+모듈에 속하지 않는 화면(로그인, 비밀번호 변경, 변경 이력)은 `core/slots.ts` 의 `coreNavs` 에 적는다. 모듈 화면과 같은 목록에서 `order` 로 정렬된다.
+
 ## 화면과 라우트 연결
 
 Next.js 는 파일시스템 라우팅이라 `slot.ts` 가 라우트를 만들 수 없다. `app/` 에 **얇은 re-export 파일**을 둔다.

@@ -94,6 +94,9 @@ export const canReadClassification = (_ctx: Ctx) => true
 
 /** 분류·속성 정의 변경은 ADMIN 이상. */
 export const canManageClassification = (ctx: Ctx) => isAdmin(ctx)
+
+/** 자산 밖의 변경 이력은 ADMIN 이상만 본다. 설정·권한 변경 내역이 들어 있다. */
+export const canReadChangeLog = (ctx: Ctx) => isAdmin(ctx)
 ```
 
 **`core/auth/require-ctx.ts`**
@@ -590,6 +593,7 @@ import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canManageClassification, canReadClassification } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
+import { writeChangeLog } from '@/core/app/record/change-log'
 import type { AttrDefDto, AttrType, ClassDto, ClassNodeDto } from './dto'
 import { ATTR_TYPES, childLevel, isValidCode, isValidKey, mergeAttrDefs } from './rules'
 
@@ -726,7 +730,7 @@ export async function createClass(
         orderBy: { order: 'desc' },
       })
 
-      return tx.classification.create({
+      const created = await tx.classification.create({
         data: {
           parentId: input.parentId,
           level: childLevel(parent ? parent.level : null),
@@ -735,6 +739,12 @@ export async function createClass(
           order: (last?.order ?? -1) + 1,
         },
       })
+      await writeChangeLog(tx, ctx, {
+        entity: 'classification', entityId: created.id,
+        type: 'CLASS_CREATE', label: `${created.name} (${created.code})`,
+        action: 'CREATE', after: created,
+      })
+      return created
     })
     return toDto(row)
   } catch (e) {
@@ -754,21 +764,32 @@ export async function updateClass(
   if (input.name !== undefined && !name) throw new Invalid('이름을 입력해야 합니다.')
 
   // 낙관적 잠금 — version 이 맞는 행만 바꾼다. 0건이면 그 사이 남이 고쳤다.
+  // 변경과 이력을 한 경계에 둔다 — 절대 규칙 6.
   try {
-    const { count } = await prisma.classification.updateMany({
-      where: { id: input.id, version: input.version },
-      data: {
-        ...(name !== undefined ? { name } : {}),
-        ...(input.code !== undefined ? { code: input.code } : {}),
-        ...(input.order !== undefined ? { order: input.order } : {}),
-        version: { increment: 1 },
-      },
+    await prisma.$transaction(async (tx) => {
+      const before = await tx.classification.findUnique({ where: { id: input.id } })
+      if (!before) throw new NotFound(input.id)
+
+      const { count } = await tx.classification.updateMany({
+        where: { id: input.id, version: input.version },
+        data: {
+          ...(name !== undefined ? { name } : {}),
+          ...(input.code !== undefined ? { code: input.code } : {}),
+          ...(input.order !== undefined ? { order: input.order } : {}),
+          version: { increment: 1 },
+        },
+      })
+      if (count === 0) {
+        throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+      }
+
+      const after = await tx.classification.findUnique({ where: { id: input.id } })
+      await writeChangeLog(tx, ctx, {
+        entity: 'classification', entityId: input.id,
+        type: 'CLASS_UPDATE', label: `${after!.name} (${after!.code})`,
+        action: 'UPDATE', before, after,
+      })
     })
-    if (count === 0) {
-      const exists = await prisma.classification.findUnique({ where: { id: input.id } })
-      if (!exists) throw new NotFound(input.id)
-      throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
-    }
   } catch (e) {
     if (isUniqueViolation(e) && input.code !== undefined) {
       throw new Conflict(`코드 ${input.code} 는 이미 쓰고 있습니다.`)
@@ -797,8 +818,15 @@ export async function deleteClass(ctx: Ctx, id: string): Promise<void> {
     const assets = await tx.asset.count({ where: { classId: id } })
     if (assets > 0) throw new Conflict(`이 분류를 쓰는 자산이 ${assets}건 있어 지울 수 없습니다.`)
 
+    const defs = await tx.attrDef.findMany({ where: { classId: id } })
     await tx.attrDef.deleteMany({ where: { classId: id } })
     await tx.classification.delete({ where: { id } })
+
+    await writeChangeLog(tx, ctx, {
+      entity: 'classification', entityId: id,
+      type: 'CLASS_DELETE', label: `${row.name} (${row.code})`,
+      action: 'DELETE', before: { ...row, attrDefs: defs },
+    })
   })
 }
 
@@ -827,7 +855,7 @@ export async function createAttrDef(
         orderBy: { order: 'desc' },
       })
 
-      return tx.attrDef.create({
+      const created = await tx.attrDef.create({
         data: {
           classId: input.classId, key: input.key, label,
           type: input.type, required: input.required,
@@ -836,6 +864,12 @@ export async function createAttrDef(
           order: (last?.order ?? -1) + 1,
         },
       })
+      await writeChangeLog(tx, ctx, {
+        entity: 'attr_def', entityId: created.id,
+        type: 'ATTR_CREATE', label: `${cls.name} · ${created.label} (${created.key})`,
+        action: 'CREATE', after: created,
+      })
+      return created
     })
     return toAttrDto(d)
   } catch (e) {
@@ -865,17 +899,26 @@ export async function updateAttrDef(
   const label = input.label?.trim()
   if (input.label !== undefined && !label) throw new Invalid('라벨을 입력해야 합니다.')
 
-  const { count } = await prisma.attrDef.updateMany({
-    where: { id: input.id, version: input.version },
-    data: {
-      ...(label !== undefined ? { label } : {}),
-      ...(input.required !== undefined ? { required: input.required } : {}),
-      ...(input.options !== undefined ? { options: input.options ?? Prisma.DbNull } : {}),
-      ...(input.order !== undefined ? { order: input.order } : {}),
-      version: { increment: 1 },
-    },
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.attrDef.updateMany({
+      where: { id: input.id, version: input.version },
+      data: {
+        ...(label !== undefined ? { label } : {}),
+        ...(input.required !== undefined ? { required: input.required } : {}),
+        ...(input.options !== undefined ? { options: input.options ?? Prisma.DbNull } : {}),
+        ...(input.order !== undefined ? { order: input.order } : {}),
+        version: { increment: 1 },
+      },
+    })
+    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+
+    const after = await tx.attrDef.findUnique({ where: { id: input.id } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'attr_def', entityId: input.id,
+      type: 'ATTR_UPDATE', label: `${after!.label} (${after!.key})`,
+      action: 'UPDATE', before: current, after,
+    })
   })
-  if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
 }
 
 /**
@@ -884,9 +927,16 @@ export async function updateAttrDef(
  */
 export async function deleteAttrDef(ctx: Ctx, id: string): Promise<void> {
   requireManage(ctx)
-  const d = await prisma.attrDef.findUnique({ where: { id } })
-  if (!d) throw new NotFound(id)
-  await prisma.attrDef.delete({ where: { id } })
+  await prisma.$transaction(async (tx) => {
+    const d = await tx.attrDef.findUnique({ where: { id } })
+    if (!d) throw new NotFound(id)
+    await tx.attrDef.delete({ where: { id } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'attr_def', entityId: id,
+      type: 'ATTR_DELETE', label: `${d.label} (${d.key})`,
+      action: 'DELETE', before: d,
+    })
+  })
 }
 
 function isUniqueViolation(e: unknown): boolean {
@@ -1834,6 +1884,7 @@ export default defineConfig({
 // DB 를 쓰는 테스트다. npm run test:db 로 돌린다.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
+import { exportChangesCsv, listChanges } from '@/core/app/record/change-log'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Forbidden } from '@/core/domain/errors'
 import {
@@ -1845,12 +1896,14 @@ const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
 
 beforeEach(async () => {
   // CASCADE 를 쓰지 않는다. asset.class_id FK 때문에 asset·asset_event·attachment 까지 비워진다.
+  await prisma.changeLog.deleteMany()
   await prisma.attrDef.deleteMany()
   await prisma.classification.deleteMany()
 })
 
 afterAll(async () => {
   // CASCADE 를 쓰지 않는다. asset.class_id FK 때문에 asset·asset_event·attachment 까지 비워진다.
+  await prisma.changeLog.deleteMany()
   await prisma.attrDef.deleteMany()
   await prisma.classification.deleteMany()
   await prisma.$disconnect()
@@ -1939,6 +1992,67 @@ describe('낙관적 잠금', () => {
       .rejects.toThrow(Conflict)
   })
 })
+
+describe('변경 이력', () => {
+  it('분류를 만들면 CLASS_CREATE 가 같은 트랜잭션에서 남는다', async () => {
+    const a = await createClass(admin, { parentId: null, name: '노트북', code: 'NB' })
+    const logs = await prisma.changeLog.findMany({ where: { entityId: a.id } })
+    expect(logs).toHaveLength(1)
+    expect(logs[0].type).toBe('CLASS_CREATE')
+    expect(logs[0].label).toBe('노트북 (NB)')
+    expect(logs[0].actorId).toBe(admin.userId)
+    expect(logs[0].before).toBeNull()
+    expect(logs[0].after).not.toBeNull()
+  })
+
+  it('수정 이력에 전후 값이 모두 남는다', async () => {
+    const a = await createClass(admin, { parentId: null, name: '노트북', code: 'NB' })
+    await updateClass(admin, { id: a.id, version: 0, name: '랩톱' })
+    const log = await prisma.changeLog.findFirst({
+      where: { entityId: a.id, type: 'CLASS_UPDATE' },
+    })
+    expect((log!.before as { name: string }).name).toBe('노트북')
+    expect((log!.after as { name: string }).name).toBe('랩톱')
+  })
+
+  it('변경이 막히면 이력도 남지 않는다', async () => {
+    const a = await createClass(admin, { parentId: null, name: '대', code: 'AA' })
+    await createClass(admin, { parentId: a.id, name: '중', code: 'BB' })
+    await expect(deleteClass(admin, a.id)).rejects.toThrow(Conflict)
+    const logs = await prisma.changeLog.findMany({ where: { type: 'CLASS_DELETE' } })
+    expect(logs).toHaveLength(0)
+  })
+
+  it('낙관적 잠금 충돌이면 이력도 남지 않는다', async () => {
+    const a = await createClass(admin, { parentId: null, name: '대', code: 'AA' })
+    await updateClass(admin, { id: a.id, version: 0, name: '먼저' })
+    await expect(updateClass(admin, { id: a.id, version: 0, name: '나중' })).rejects.toThrow(Conflict)
+    const logs = await prisma.changeLog.findMany({ where: { entityId: a.id, type: 'CLASS_UPDATE' } })
+    expect(logs).toHaveLength(1)
+  })
+
+  it('USER 는 이력을 볼 수 없다', async () => {
+    await expect(listChanges(user)).rejects.toThrow(Forbidden)
+  })
+
+  it('목록에는 전후 값이 담기지 않는다', async () => {
+    await createClass(admin, { parentId: null, name: '노트북', code: 'NB' })
+    const rows = await listChanges(admin)
+    expect(rows).toHaveLength(1)
+    expect(Object.keys(rows[0])).not.toContain('before')
+    expect(rows[0].hasDetail).toBe(true)
+  })
+
+  it('CSV 내보내기에는 전후 값이 들어간다', async () => {
+    const a = await createClass(admin, { parentId: null, name: '노트북', code: 'NB' })
+    await updateClass(admin, { id: a.id, version: 0, name: '랩톱' })
+    const csv = await exportChangesCsv(admin)
+    expect(csv).toContain('변경 전')
+    expect(csv).toContain('노트북')
+    expect(csv).toContain('랩톱')
+    expect(csv.startsWith('﻿')).toBe(true)
+  })
+})
 ```
 
 ---
@@ -2009,7 +2123,8 @@ npm run build
 2. `prisma/schema/<이름>.prisma` 에 전용 테이블 — 없으면 건너뜀. 폴더 이름을 미래 날짜로 적지 않는다
 3. `dto.ts` — 내려보낼 필드만. 사람이 고치는 테이블이면 `version` 을 넣는다
 4. `rules.ts` + `rules.test.ts` — DB 없이 되는 판단은 전부 여기
-5. `service.ts` — 인가(조회도 호출) → 트랜잭션 → dto
+5. `service.ts` — 인가(조회도 호출) → 트랜잭션 → dto.
+   **쓰기 지점마다 같은 트랜잭션에서 `writeChangeLog` 를 부른다.** 이벤트 이름은 `docs/design/03-flows.md` 의 목록에서 고르고, `label` 에는 목록에서 바로 알아볼 값을 넣는다
 6. `reads.ts` — 다른 모듈에 공개할 것만. 쓰기는 공개하지 않음
 7. `api/` + `app/api/<이름>/.../route.ts` re-export. 형식 검증은 zod 로 올려 400 으로 내보낸다
 8. `pages/` + `app/[locale]/<경로>/page.tsx` re-export

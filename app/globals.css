@@ -133,3 +133,57 @@ main { padding: 24px 28px; min-width: 0; }
 
 .classification__empty, .attr-def__empty { color: var(--ink2); font-size: 13px; }
 .classification__error, .attr-def__error { color: var(--coral); font-size: 12px; margin: 8px 0 0; }
+
+/* 변경 이력 */
+.changes { padding: 24px 16px; max-width: 1100px; }
+.changes__head h1 { font-size: 22px; font-weight: 650; margin: 0 0 4px; }
+.changes__head p { font-size: 12.5px; color: var(--ink3); margin: 0 0 20px; }
+
+.changes__filter {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end;
+  margin-bottom: 20px; padding: 20px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--surface);
+}
+.changes__filter label { display: block; font-size: 12.5px; color: var(--ink2); margin-bottom: 4px; }
+.changes__filter input, .changes__filter select {
+  height: 32px; border: 1px solid var(--line2); border-radius: 6px;
+  background: var(--surface); color: var(--ink); padding: 0 8px; font-size: 13px;
+}
+.changes__filter a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+
+.changes__scroll { overflow-x: auto; }
+.changes__table { width: 100%; min-width: 820px; border-collapse: collapse; table-layout: fixed; }
+.changes__table th {
+  text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line);
+  font-size: 10.5px; font-weight: 600; color: var(--ink3);
+  text-transform: uppercase; letter-spacing: .07em;
+}
+.changes__table td {
+  padding: 7px 10px; border-bottom: 1px solid var(--line); font-size: 13px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.changes__table tbody tr:hover { background: var(--sunk); }
+.changes__table tbody tr.is-open { background: var(--greenF); }
+.changes__table th:nth-child(1) { width: 14%; }
+.changes__table th:nth-child(2) { width: 16%; }
+.changes__table th:nth-child(3) { width: 11%; }
+.changes__table th:nth-child(4) { width: 25%; }
+.changes__table th:nth-child(5) { width: 8%; }
+.changes__table th:nth-child(6) { width: 16%; }
+.changes__actions { text-align: right; white-space: nowrap; width: 10%; }
+.changes__num, .changes__key { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+.changes__detail td { white-space: normal; background: var(--surface); }
+.changes__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 8px 0; }
+.changes__pair h2 { font-size: 12.5px; color: var(--ink2); margin: 0 0 8px; font-weight: 600; }
+.changes__pair p { font-size: 13px; color: var(--ink3); margin: 0; }
+.changes__json {
+  margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--sunk); font-family: var(--mono); font-size: 12px;
+  white-space: pre-wrap; word-break: break-all; max-height: 320px; overflow: auto;
+}
+.changes__empty { color: var(--ink2); font-size: 13px; }
+
+@media (max-width: 720px) {
+  .changes__pair { grid-template-columns: 1fr; }
+}

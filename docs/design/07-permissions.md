@@ -37,6 +37,7 @@
 | 퇴사 처리·파기 | — | — | O |
 | 조직·직무 편집 | — | O | O |
 | 분류·속성 정의 | — | O | O |
+| 변경 이력 조회·내보내기 | — | O | O |
 | 실사 진행 | — | O | O |
 | CSV 가져오기 | — | O | O |
 | 되돌리기 | — | — | O |
@@ -90,6 +91,9 @@ export const canReadClassification = (_ctx: Ctx) => true
 
 /** 분류·속성 정의 변경은 ADMIN 이상. 위 표의 "분류·속성 정의" 행이다. */
 export const canManageClassification = (ctx: Ctx) => isAdmin(ctx)
+
+/** 자산 밖의 변경 이력은 ADMIN 이상만 본다. 설정·권한 변경 내역이 들어 있다. */
+export const canReadChangeLog = (ctx: Ctx) => isAdmin(ctx)
 ```
 
 `canReadAsset` 이 항상 `true` 라고 해서 **호출을 생략하지 않는다.** 정책이 바뀌면 이 함수 하나만 고치면 되도록 호출 지점을 전부 남긴다.

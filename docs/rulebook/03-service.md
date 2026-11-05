@@ -12,7 +12,9 @@ export async function 동사명사(ctx: Ctx, input: Input): Promise<Dto> {
 
 `ctx` 는 항상 첫 인자다. 누가 호출했는지 모르면 인가를 확인할 수 없다.
 
-`uow` 는 두 번째 인자로 받거나 모듈 상단에서 import 한다. 테스트에서 가짜로 바꿔 끼울 수 있게 인자로 받는 쪽을 권한다.
+**모듈은 `prisma.$transaction` 을 직접 쓴다.** `UnitOfWork` 는 자산(`asset`·`asset_event`)에만 쓴다 — 이미 그렇게 만들어져 있고 상태 전이가 복잡해 가짜 저장소를 끼울 값이 있기 때문이다. 모듈마다 저장소 인터페이스와 구현을 두 벌씩 더 만들면 14개 모듈에서 파일 28개가 늘고, 그 대가로 얻는 "DB 없는 테스트" 는 순수 판단을 `rules.ts` 로 빼면 이미 얻어진다.
+
+`uow` 를 쓰는 자산 쪽에서는 두 번째 인자로 받거나 모듈 상단에서 import 한다.
 
 | 무엇 | 어디 |
 |---|---|
@@ -53,6 +55,26 @@ await logEvent(...)   // 여기서 실패하면 이력 없는 변경이 남는�
 ```
 
 읽기만 하는 조회는 트랜잭션에 넣지 않는다. 잠금이 길어진다.
+
+## 변경 이력을 남긴다
+
+**상태를 바꾸는 service 함수는 같은 트랜잭션에서 이력을 남긴다.** 자산은 `asset_event`, 그 밖은 `change_log` 다. 기록이 실패하면 변경도 되돌아간다 — 절대 규칙 6.
+
+```ts
+await prisma.$transaction(async (tx) => {
+  const before = await tx.classification.findUnique({ where: { id } })
+  const after = await tx.classification.update({ ... })
+  await writeChangeLog(tx, ctx, {
+    entity: 'classification', entityId: id,
+    type: 'CLASS_UPDATE', label: `${after.name} (${after.code})`,
+    action: 'UPDATE', before, after,
+  })
+})
+```
+
+`label` 에는 목록에서 바로 알아볼 수 있는 값을 넣는다 — 자산번호, 분류 이름과 코드처럼. 이것이 없으면 이력 화면에서 매 건마다 전후 jsonb 를 펼쳐 비교해야 한다.
+
+이벤트 이름은 `docs/design/03-flows.md` 의 목록에서 고른다. 새 이름이 필요하면 그 문서를 먼저 고친다.
 
 ## 커밋 후에 할 일
 

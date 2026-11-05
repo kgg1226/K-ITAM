@@ -3,6 +3,7 @@ import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canManageClassification, canReadClassification } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
+import { writeChangeLog } from '@/core/app/record/change-log'
 import type { AttrDefDto, AttrType, ClassDto, ClassNodeDto } from './dto'
 import { ATTR_TYPES, childLevel, isValidCode, isValidKey, mergeAttrDefs } from './rules'
 
@@ -139,7 +140,7 @@ export async function createClass(
         orderBy: { order: 'desc' },
       })
 
-      return tx.classification.create({
+      const created = await tx.classification.create({
         data: {
           parentId: input.parentId,
           level: childLevel(parent ? parent.level : null),
@@ -148,6 +149,12 @@ export async function createClass(
           order: (last?.order ?? -1) + 1,
         },
       })
+      await writeChangeLog(tx, ctx, {
+        entity: 'classification', entityId: created.id,
+        type: 'CLASS_CREATE', label: `${created.name} (${created.code})`,
+        action: 'CREATE', after: created,
+      })
+      return created
     })
     return toDto(row)
   } catch (e) {
@@ -167,21 +174,32 @@ export async function updateClass(
   if (input.name !== undefined && !name) throw new Invalid('이름을 입력해야 합니다.')
 
   // 낙관적 잠금 — version 이 맞는 행만 바꾼다. 0건이면 그 사이 남이 고쳤다.
+  // 변경과 이력을 한 경계에 둔다 — 절대 규칙 6.
   try {
-    const { count } = await prisma.classification.updateMany({
-      where: { id: input.id, version: input.version },
-      data: {
-        ...(name !== undefined ? { name } : {}),
-        ...(input.code !== undefined ? { code: input.code } : {}),
-        ...(input.order !== undefined ? { order: input.order } : {}),
-        version: { increment: 1 },
-      },
+    await prisma.$transaction(async (tx) => {
+      const before = await tx.classification.findUnique({ where: { id: input.id } })
+      if (!before) throw new NotFound(input.id)
+
+      const { count } = await tx.classification.updateMany({
+        where: { id: input.id, version: input.version },
+        data: {
+          ...(name !== undefined ? { name } : {}),
+          ...(input.code !== undefined ? { code: input.code } : {}),
+          ...(input.order !== undefined ? { order: input.order } : {}),
+          version: { increment: 1 },
+        },
+      })
+      if (count === 0) {
+        throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+      }
+
+      const after = await tx.classification.findUnique({ where: { id: input.id } })
+      await writeChangeLog(tx, ctx, {
+        entity: 'classification', entityId: input.id,
+        type: 'CLASS_UPDATE', label: `${after!.name} (${after!.code})`,
+        action: 'UPDATE', before, after,
+      })
     })
-    if (count === 0) {
-      const exists = await prisma.classification.findUnique({ where: { id: input.id } })
-      if (!exists) throw new NotFound(input.id)
-      throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
-    }
   } catch (e) {
     if (isUniqueViolation(e) && input.code !== undefined) {
       throw new Conflict(`코드 ${input.code} 는 이미 쓰고 있습니다.`)
@@ -210,8 +228,15 @@ export async function deleteClass(ctx: Ctx, id: string): Promise<void> {
     const assets = await tx.asset.count({ where: { classId: id } })
     if (assets > 0) throw new Conflict(`이 분류를 쓰는 자산이 ${assets}건 있어 지울 수 없습니다.`)
 
+    const defs = await tx.attrDef.findMany({ where: { classId: id } })
     await tx.attrDef.deleteMany({ where: { classId: id } })
     await tx.classification.delete({ where: { id } })
+
+    await writeChangeLog(tx, ctx, {
+      entity: 'classification', entityId: id,
+      type: 'CLASS_DELETE', label: `${row.name} (${row.code})`,
+      action: 'DELETE', before: { ...row, attrDefs: defs },
+    })
   })
 }
 
@@ -240,7 +265,7 @@ export async function createAttrDef(
         orderBy: { order: 'desc' },
       })
 
-      return tx.attrDef.create({
+      const created = await tx.attrDef.create({
         data: {
           classId: input.classId, key: input.key, label,
           type: input.type, required: input.required,
@@ -249,6 +274,12 @@ export async function createAttrDef(
           order: (last?.order ?? -1) + 1,
         },
       })
+      await writeChangeLog(tx, ctx, {
+        entity: 'attr_def', entityId: created.id,
+        type: 'ATTR_CREATE', label: `${cls.name} · ${created.label} (${created.key})`,
+        action: 'CREATE', after: created,
+      })
+      return created
     })
     return toAttrDto(d)
   } catch (e) {
@@ -278,17 +309,26 @@ export async function updateAttrDef(
   const label = input.label?.trim()
   if (input.label !== undefined && !label) throw new Invalid('라벨을 입력해야 합니다.')
 
-  const { count } = await prisma.attrDef.updateMany({
-    where: { id: input.id, version: input.version },
-    data: {
-      ...(label !== undefined ? { label } : {}),
-      ...(input.required !== undefined ? { required: input.required } : {}),
-      ...(input.options !== undefined ? { options: input.options ?? Prisma.DbNull } : {}),
-      ...(input.order !== undefined ? { order: input.order } : {}),
-      version: { increment: 1 },
-    },
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.attrDef.updateMany({
+      where: { id: input.id, version: input.version },
+      data: {
+        ...(label !== undefined ? { label } : {}),
+        ...(input.required !== undefined ? { required: input.required } : {}),
+        ...(input.options !== undefined ? { options: input.options ?? Prisma.DbNull } : {}),
+        ...(input.order !== undefined ? { order: input.order } : {}),
+        version: { increment: 1 },
+      },
+    })
+    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+
+    const after = await tx.attrDef.findUnique({ where: { id: input.id } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'attr_def', entityId: input.id,
+      type: 'ATTR_UPDATE', label: `${after!.label} (${after!.key})`,
+      action: 'UPDATE', before: current, after,
+    })
   })
-  if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
 }
 
 /**
@@ -297,9 +337,16 @@ export async function updateAttrDef(
  */
 export async function deleteAttrDef(ctx: Ctx, id: string): Promise<void> {
   requireManage(ctx)
-  const d = await prisma.attrDef.findUnique({ where: { id } })
-  if (!d) throw new NotFound(id)
-  await prisma.attrDef.delete({ where: { id } })
+  await prisma.$transaction(async (tx) => {
+    const d = await tx.attrDef.findUnique({ where: { id } })
+    if (!d) throw new NotFound(id)
+    await tx.attrDef.delete({ where: { id } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'attr_def', entityId: id,
+      type: 'ATTR_DELETE', label: `${d.label} (${d.key})`,
+      action: 'DELETE', before: d,
+    })
+  })
 }
 
 function isUniqueViolation(e: unknown): boolean {
