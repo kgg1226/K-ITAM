@@ -13,6 +13,7 @@
 | 계약 ↔ 소프트웨어 연결 | `contract_target` **하나로만** 잇는다. `software.contractId` 를 두지 않는다 | 02-data-model |
 | 라이선스 종류의 이름 | **"플랜"**(`license_plan`). "등급" 은 CIA 등급과 섞인다 | 06-glossary |
 | 중도 해지 | 삭제가 아니라 `terminatedAt`. 다음 달부터 월 환산 0 | 02-data-model · 03-flows 12 |
+| 계약 보관 | `archivedAt`. 목록에서 치우기만 하고 **비용은 그대로** | 03-flows 12 |
 | 계약 삭제 | **결제가 하나도 없을 때만.** 결제가 있으면 DB 가 막는다 | 03-flows 12 |
 | 환불 | 음수 결제 행으로 남긴다. 전표와 1:1 | 02-data-model |
 | 플랜 없는 계정의 좌석 | 좌석을 쓴다고 적으려면 플랜이 있어야 한다 (CHECK) | 03-flows 10 |
@@ -128,6 +129,7 @@ account (1) ─→  directory (0) 계정 보유자
 | renewDate | date? | 갱신 기준일. 없으면 `endDate` 를 쓴다 |
 | autoRenew | bool | |
 | terminatedAt | date? | **중도 해지일.** 적으면 다음 달부터 월 환산 0 |
+| archivedAt | timestamptz? | **보관 시각.** 목록에서 치우기만 한다. 비용에 영향 없음 |
 | version | int | |
 
 계약은 **업체와의 약속**이다. 라이선스 이름·수량·단가는 `license_plan`, 계약서 파일은 `attachment` 에 있다.
@@ -218,6 +220,7 @@ service 가 지킬 것:
 - 계약 저장 → `cost_accrual` 기간 행 생성이 **한 트랜잭션**이다. 금액만 저장되고 별표가 비는 상태를 만들지 않는다.
 - 갱신일 질의에 `coalesce(renewDate, endDate)` 를 쓰면 **두 인덱스를 모두 못 쓴다.** `renewDate is not null and renewDate between …` 과 `renewDate is null and endDate between …` 로 쪼개면 둘을 다 쓴다.
 - 계약 삭제는 결제 건수를 먼저 세어 막고, 사람이 읽을 메시지를 준다. DB 도 막지만 메시지가 없다.
+- 목록 기본 조회는 `archivedAt is null` 이다. 비용 집계는 **보관 여부를 보지 않는다** — 보관은 표시일 뿐이다.
 - 월 환산 행이 많아질 수 있다(연 계약 12행, 3년 계약 36행). 100건을 넘기면 묶어 끊는다 — 직무 등급 일괄 갱신과 같은 방식(07-pitfalls 25).
 - 대상 이름은 `lifecycle.reads` 와 `account.reads` 로 읽는다. 두 테이블을 직접 조인하지 않는다.
 - 화면에 "월 비용"이라고만 적지 않는다. **실제 지출(`payment`)과 관리용 월 환산(`cost_accrual`)에 각각 이름을 붙인다** (03-flows 12).
@@ -275,3 +278,5 @@ service 가 지킬 것:
 9. **원화에 소수점을 두면** 월 환산 12행 합계가 계약 금액과 1원씩 어긋난다. `Decimal(14,0)` 과 **마지막 달에 잔액 몰아주기**를 함께 쓴다.
 10. **플랜을 "등급" 이라 적으면** CIA 등급과 섞여 화면 라벨과 코드 변수가 둘 다 모호해진다. 룰북 06 의 용어를 따른다.
 11. **해지된 계약의 월 환산 행을 지우면** 왜 0 인지 알 수 없다. 행을 남기고 금액만 0 으로 하고 `note` 에 이유를 적는다.
+
+12. **보관을 비용에서 빼면** 치운 계약의 지출이 사라져 회계와 맞지 않는다. 보관은 `archivedAt` 으로 목록만 거르고, 비용 집계 질의에는 그 조건을 넣지 않는다.

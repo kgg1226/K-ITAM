@@ -15,8 +15,11 @@ model Contract {
   renewDate DateTime?     @map("renew_date") @db.Date
   autoRenew Boolean       @default(false) @map("auto_renew")
   /// 중도 해지일. 적으면 그 다음 달부터 월 환산이 0 이 된다.
-  /// 계약을 지우는 대신 이 칸을 쓴다 — 결제 기록과 해지 전 월 환산이 그대로 남는다.
+  /// 계약상의 날짜이므로 date 다.
   terminatedAt DateTime?  @map("terminated_at") @db.Date
+  /// 보관 처리한 시각. 목록에서 치우기만 하고 **비용 숫자는 건드리지 않는다.**
+  /// 조작 시점이므로 timestamptz 다. 누가 왜 치웠는지는 change_log 에 남는다.
+  archivedAt   DateTime?  @map("archived_at")
   version   Int           @default(0)
   createdAt DateTime      @default(now()) @map("created_at")
   updatedAt DateTime      @updatedAt @map("updated_at")
@@ -29,6 +32,7 @@ model Contract {
   @@index([endDate])
   @@index([renewDate])
   @@index([terminatedAt])
+  @@index([archivedAt])
   @@map("contract")
 }
 

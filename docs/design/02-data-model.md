@@ -269,11 +269,13 @@ id, accountId, personId, recordedAt, recordedBy
 
 ### contract — 계약
 
-id, name, vendor, cycle(ANNUAL/MONTHLY/ONETIME), amount, currency, startDate, endDate, renewDate, autoRenew, **terminatedAt?**, version
+id, name, vendor, cycle(ANNUAL/MONTHLY/ONETIME), amount, currency, startDate, endDate, renewDate, autoRenew, **terminatedAt?**, **archivedAt?**, version
 
 **계약은 업체와의 약속이다.** 라이선스 이름·수량·단가는 `license_plan` 에 있고, 계약서 파일은 `attachment` 에 붙는다. 보통은 단가 × 좌석 × 기간이 계약 금액과 같아야 하지만 할인·협상·중간 좌석 추가 때문에 다르다 — **돈의 정본은 계약 금액이고 플랜 단가는 참고값**이다.
 
 **중도 해지는 삭제가 아니라 `terminatedAt` 이다.** 해지일을 적으면 결제 기록과 해지 전 월 환산은 그대로 남고, **다음 달부터 월 환산이 0 이 된다.** 해지일이 달 중간이면 그 달까지는 그대로 두고 다음 달부터 0 으로 한다 — 일할 계산은 하지 않는다.
+
+**보관은 해지와 다르다.** `archivedAt` 은 목록에서 치우기만 하고 **비용 숫자를 건드리지 않는다** — 치웠다고 나간 돈이 없어지지 않는다. 비용에서 빠뜨리려면 해지일을 적는다. 누가 왜 치웠는지는 `change_log` 에 남으므로 이유 칸을 두지 않는다.
 
 계약을 **지울 수 있는 것은 결제가 하나도 없을 때뿐이다.** 결제가 한 건이라도 있으면 DB 가 막는다(`payment.contractId` 가 Restrict). 결제가 없을 때의 월 환산은 전부 결제가 안 붙은 행이므로 계약과 함께 지워도 잃을 숫자가 없다.
 
