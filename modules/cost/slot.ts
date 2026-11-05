@@ -7,6 +7,8 @@ export const slot: Slot = {
   layer: 2,
   // 화면을 만든 것만 켠다. 없는 화면의 메뉴를 먼저 넣으면 깨진 링크가 된다.
   navs: [
+    { label: '소프트웨어', href: '/software', order: 12 },
     { label: '계약', href: '/contracts', order: 16 },
+    { label: '비용', href: '/costs', order: 18 },
   ],
 }

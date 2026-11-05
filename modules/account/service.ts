@@ -31,15 +31,31 @@ const MAX_MONEY = 10 ** 12
 // **정지(SUSPENDED)는 세지 않는다** — 쓰지 못하게 막아 둔 계정이므로 이용자가 아니다.
 // docs/design/03-flows.md 10.
 
-async function seatUse(softwareIds: string[]): Promise<Map<string, number>> {
-  if (softwareIds.length === 0) return new Map()
+/**
+ * 플랜별 숫자 두 가지. **좌석과 이용자 수는 다른 숫자다.**
+ *
+ * `used` 는 좌석을 차지하는 계정만 센다 — 상한과 견주는 숫자다.
+ * `members` 는 그 플랜을 쓰는 활성 계정을 전부 센다 — 뷰어처럼 좌석을 세지 않는
+ * 플랜에서 화면이 보여줄 숫자가 이것이다. `used` 를 쓰면 뷰어가 늘 0 명으로 보인다.
+ */
+async function planCounts(
+  softwareIds: string[],
+): Promise<Map<string, { used: number; members: number }>> {
+  const out = new Map<string, { used: number; members: number }>()
+  if (softwareIds.length === 0) return out
+
   const rows = await prisma.softwareAccount.groupBy({
-    by: ['planId'],
-    where: { softwareId: { in: softwareIds }, consumesSeat: true, status: 'ACTIVE' },
+    by: ['planId', 'consumesSeat'],
+    where: { softwareId: { in: softwareIds }, status: 'ACTIVE' },
     _count: { _all: true },
   })
-  const out = new Map<string, number>()
-  for (const r of rows) if (r.planId) out.set(r.planId, r._count._all)
+  for (const r of rows) {
+    if (!r.planId) continue
+    const got = out.get(r.planId) ?? { used: 0, members: 0 }
+    got.members += r._count._all
+    if (r.consumesSeat) got.used += r._count._all
+    out.set(r.planId, got)
+  }
   return out
 }
 
@@ -50,7 +66,11 @@ function overOf(seatTotal: number | null, used: number): number {
 
 type PlanRow = Prisma.LicensePlanGetPayload<Record<string, never>>
 
-function toPlanDto(ctx: Ctx, p: PlanRow, used: number): PlanDto {
+function toPlanDto(
+  ctx: Ctx,
+  p: PlanRow,
+  n: { used: number; members: number },
+): PlanDto {
   return {
     id: p.id, version: p.version, softwareId: p.softwareId, name: p.name,
     seatTotal: p.seatTotal,
@@ -58,10 +78,13 @@ function toPlanDto(ctx: Ctx, p: PlanRow, used: number): PlanDto {
     ...(canSeeCost(ctx) ? { unitPrice: money(p.unitPrice) } : {}),
     currency: p.currency,
     order: p.order,
-    used,
-    over: overOf(p.seatTotal, used),
+    used: n.used,
+    members: n.members,
+    over: overOf(p.seatTotal, n.used),
   }
 }
+
+const NO_SEATS = { used: 0, members: 0 }
 
 // ── 소프트웨어 조회 ───────────────────────────────────
 
@@ -90,11 +113,11 @@ export async function listSoftware(ctx: Ctx, f: SoftwareFilter = {}): Promise<So
     take: 500,
   })
 
-  const used = await seatUse(rows.map((r) => r.id))
+  const used = await planCounts(rows.map((r) => r.id))
   return rows.map((r) => ({
     id: r.id, version: r.version, name: r.name, vendor: r.vendor,
     type: r.type as SoftwareType, note: r.note,
-    plans: r.plans.map((p) => toPlanDto(ctx, p, used.get(p.id) ?? 0)),
+    plans: r.plans.map((p) => toPlanDto(ctx, p, used.get(p.id) ?? NO_SEATS)),
     accountCount: r._count.accounts,
   }))
 }
@@ -109,11 +132,11 @@ export async function getSoftware(ctx: Ctx, id: string): Promise<SoftwareDto> {
     },
   })
   if (!r) throw new NotFound(id)
-  const used = await seatUse([r.id])
+  const used = await planCounts([r.id])
   return {
     id: r.id, version: r.version, name: r.name, vendor: r.vendor,
     type: r.type as SoftwareType, note: r.note,
-    plans: r.plans.map((p) => toPlanDto(ctx, p, used.get(p.id) ?? 0)),
+    plans: r.plans.map((p) => toPlanDto(ctx, p, used.get(p.id) ?? NO_SEATS)),
     accountCount: r._count.accounts,
   }
 }
