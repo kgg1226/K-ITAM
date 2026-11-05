@@ -1,8 +1,11 @@
 model Org {
-  id        String  @id @default(uuid()) @db.Uuid
-  parentId  String? @map("parent_id") @db.Uuid
+  id        String   @id @default(uuid()) @db.Uuid
+  parentId  String?  @map("parent_id") @db.Uuid
   name      String
-  sortOrder Int     @default(0) @map("sort_order")
+  sortOrder Int      @default(0) @map("sort_order")
+  version   Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   parent   Org?     @relation("OrgTree", fields: [parentId], references: [id])
   children Org[]    @relation("OrgTree")
@@ -16,16 +19,21 @@ model Person {
   email       String       @unique
   name        String
   orgId       String?      @map("org_id") @db.Uuid
+  jobRoleId   String?      @map("job_role_id") @db.Uuid
   status      PersonStatus @default(ACTIVE)
   retainUntil DateTime?    @map("retain_until") @db.Date
+  version     Int          @default(0)
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt @map("updated_at")
 
   org       Org?             @relation(fields: [orgId], references: [id])
+  // 직무를 지울 때 소속 임직원이 있으면 DB 가 막는다. 선택 관계의 기본값 SetNull 을 쓰지 않는다.
+  jobRole   JobRole?         @relation(fields: [jobRoleId], references: [id], onDelete: Restrict)
   assets    Asset[]
   disposals PersonDisposal[]
 
   @@index([orgId])
+  @@index([jobRoleId])
   @@index([status])
   @@map("person")
 }
