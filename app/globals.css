@@ -104,8 +104,7 @@ main { padding: 24px 28px; min-width: 0; }
 }
 .classification__table th, .attr-def__table th {
   text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--bd);
-  font-size: 10.5px; font-weight: 600; color: var(--tx3);
-  text-transform: uppercase; letter-spacing: .07em;
+  font-size: 11.5px; font-weight: 600; color: var(--tx3);
 }
 .classification__table td, .attr-def__table td {
   padding: 7px 10px; border-bottom: 1px solid var(--bd); font-size: 13px;
@@ -197,8 +196,7 @@ main { padding: 24px 28px; min-width: 0; }
 .changes__table { width: 100%; min-width: 820px; border-collapse: collapse; table-layout: fixed; }
 .changes__table th {
   text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--bd);
-  font-size: 10.5px; font-weight: 600; color: var(--tx3);
-  text-transform: uppercase; letter-spacing: .07em;
+  font-size: 11.5px; font-weight: 600; color: var(--tx3);
 }
 .changes__table td {
   padding: 7px 10px; border-bottom: 1px solid var(--bd); font-size: 13px;
@@ -242,8 +240,7 @@ main { padding: 24px 28px; min-width: 0; }
 .org__table, .role__table { min-width: 520px; }
 .people__table th, .org__table th, .role__table th {
   text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--bd);
-  font-size: 10.5px; font-weight: 600; color: var(--tx3);
-  text-transform: uppercase; letter-spacing: .07em;
+  font-size: 11.5px; font-weight: 600; color: var(--tx3);
 }
 .people__table td, .org__table td, .role__table td {
   padding: 7px 10px; border-bottom: 1px solid var(--bd); font-size: 13px;
@@ -359,8 +356,7 @@ main { padding: 24px 28px; min-width: 0; }
 .events__table { min-width: 560px; }
 .assets__table th, .events__table th {
   text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--bd);
-  font-size: 10.5px; font-weight: 600; color: var(--tx3);
-  text-transform: uppercase; letter-spacing: .07em;
+  font-size: 11.5px; font-weight: 600; color: var(--tx3);
 }
 .assets__table td, .events__table td, .dash__table td {
   padding: 7px 10px; border-bottom: 1px solid var(--bd); font-size: 13px;
@@ -393,7 +389,7 @@ main { padding: 24px 28px; min-width: 0; }
 .asset-page__ciaSrc { font-size: 12.5px; color: var(--tx3); margin: 4px 0 0; }
 .asset-page__sub, .dash__sub, .asset-form__sub {
   font-size: 12.5px; font-weight: 600; color: var(--tx2);
-  margin: 24px 0 8px; text-transform: uppercase; letter-spacing: .07em;
+  margin: 24px 0 8px;
 }
 
 /* 상태 전이 버튼 */
@@ -527,8 +523,7 @@ main { padding: 24px 28px; min-width: 0; }
 .contracts__table tbody tr:hover { background: var(--hover); }
 .contracts__table td { overflow: hidden; text-overflow: ellipsis; }
 .contracts__table th {
-  text-align: left; font-size: 10.5px; font-weight: 600; color: var(--tx3);
-  text-transform: uppercase; letter-spacing: .04em;
+  text-align: left; font-size: 11.5px; font-weight: 600; color: var(--tx3);
   padding: 0 10px 8px; border-bottom: 1px solid var(--bd); white-space: nowrap;
 }
 .contracts__table th.num { text-align: right; }
@@ -556,8 +551,8 @@ main { padding: 24px 28px; min-width: 0; }
 }
 .contract__facts > div { min-width: 0; }
 .contract__facts dt {
-  font-size: 10.5px; font-weight: 600; color: var(--tx3);
-  text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px;
+  font-size: 11.5px; font-weight: 600; color: var(--tx3);
+  margin-bottom: 4px;
 }
 .contract__facts dd { margin: 0; font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; }
 .contract__amount { font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 600; }
@@ -624,8 +619,7 @@ main { padding: 24px 28px; min-width: 0; }
 .payments tbody tr:hover { background: var(--hover); }
 .payments td { overflow: hidden; text-overflow: ellipsis; }
 .payments th {
-  text-align: left; font-size: 10.5px; font-weight: 600; color: var(--tx3);
-  text-transform: uppercase; letter-spacing: .04em;
+  text-align: left; font-size: 11.5px; font-weight: 600; color: var(--tx3);
   padding: 0 10px 8px; border-bottom: 1px solid var(--bd); white-space: nowrap;
 }
 .payments th.num { text-align: right; }
@@ -677,8 +671,8 @@ main { padding: 24px 28px; min-width: 0; }
   padding: 16px 20px; display: grid; gap: 12px; margin: 0;
 }
 .contract-form__fx legend, .contract-form__targets legend {
-  font-size: 10.5px; font-weight: 600; color: var(--tx3);
-  text-transform: uppercase; letter-spacing: .04em; padding: 0 6px;
+  font-size: 11.5px; font-weight: 600; color: var(--tx3);
+  padding: 0 6px;
 }
 .contract-form__help { font-size: 11.5px; color: var(--tx3); margin: 0; }
 .contract-form__software { display: flex; flex-wrap: wrap; gap: 4px 16px; }
@@ -834,8 +828,7 @@ main { padding: 24px 28px; min-width: 0; }
 }
 .software__facts > div { display: grid; gap: 1px; }
 .software__facts dt {
-  font-size: 10px; font-weight: 600; color: var(--tx3);
-  text-transform: uppercase; letter-spacing: .04em;
+  font-size: 11.5px; font-weight: 600; color: var(--tx3);
 }
 .software__facts dd { margin: 0; font-size: 13px; display: flex; gap: 6px; align-items: baseline; }
 .software__facts .dday { display: inline; font-size: 11px; font-weight: 600; }
@@ -867,8 +860,7 @@ main { padding: 24px 28px; min-width: 0; }
 .accounts tbody tr:hover { background: var(--hover); }
 .accounts td { overflow: hidden; text-overflow: ellipsis; }
 .accounts th {
-  text-align: left; font-size: 10.5px; font-weight: 600; color: var(--tx3);
-  text-transform: uppercase; letter-spacing: .04em;
+  text-align: left; font-size: 11.5px; font-weight: 600; color: var(--tx3);
   padding: 0 10px 8px; border-bottom: 1px solid var(--bd); white-space: nowrap;
 }
 .accounts td { padding: 7px 10px; border-bottom: 1px solid var(--bd); }
@@ -924,8 +916,8 @@ main { padding: 24px 28px; min-width: 0; }
 .shared-card__name { font-weight: 600; font-size: 14px; }
 .shared-card__facts { display: grid; gap: 10px; margin: 0; }
 .shared-card__facts dt {
-  font-size: 10px; font-weight: 600; color: var(--tx3);
-  text-transform: uppercase; letter-spacing: .04em; margin-bottom: 3px;
+  font-size: 11.5px; font-weight: 600; color: var(--tx3);
+  margin-bottom: 3px;
 }
 .shared-card__facts dd { margin: 0; font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px; }
 .shared-card__none { color: var(--tx3); font-size: 12.5px; }
@@ -942,8 +934,8 @@ main { padding: 24px 28px; min-width: 0; }
   display: grid; gap: 8px;
 }
 .shared-card__form legend {
-  font-size: 10px; font-weight: 600; color: var(--tx3);
-  text-transform: uppercase; letter-spacing: .04em; padding: 0 6px;
+  font-size: 11.5px; font-weight: 600; color: var(--tx3);
+  padding: 0 6px;
 }
 .shared-card__people { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 
@@ -978,8 +970,8 @@ main { padding: 24px 28px; min-width: 0; }
   display: grid; gap: 8px;
 }
 .assign legend {
-  font-size: 10px; font-weight: 600; color: var(--tx3);
-  text-transform: uppercase; letter-spacing: .04em; padding: 0 6px;
+  font-size: 11.5px; font-weight: 600; color: var(--tx3);
+  padding: 0 6px;
 }
 .assign .inline-form { border: 0; padding: 0; background: transparent; }
 
@@ -1035,8 +1027,7 @@ main { padding: 24px 28px; min-width: 0; }
 
 .eol { width: 100%; min-width: 60rem; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
 .eol th {
-  text-align: left; font-size: 10.5px; font-weight: 600; color: var(--tx3);
-  text-transform: uppercase; letter-spacing: .04em;
+  text-align: left; font-size: 11.5px; font-weight: 600; color: var(--tx3);
   padding: 0 10px 8px; border-bottom: 1px solid var(--bd); white-space: nowrap;
 }
 .eol td { padding: 8px 10px; border-bottom: 1px solid var(--bd); vertical-align: top; }
@@ -1078,8 +1069,7 @@ main { padding: 24px 28px; min-width: 0; }
 
 .hw { width: 100%; min-width: 28rem; border-collapse: collapse; font-size: 13px; }
 .hw th {
-  text-align: left; font-size: 10.5px; font-weight: 600; color: var(--tx3);
-  text-transform: uppercase; letter-spacing: .04em;
+  text-align: left; font-size: 11.5px; font-weight: 600; color: var(--tx3);
   padding: 0 10px 8px; border-bottom: 1px solid var(--bd);
 }
 .hw td { padding: 7px 10px; border-bottom: 1px solid var(--bd); }
