@@ -60,7 +60,48 @@ const CROSS_RELATION: Record<string, string> = {
   ownedAccounts: 'account',
   accesses: 'account',
   plans: 'account',
+  // Asset.eolReviews — 층 1 이 `include: { eolReviews: true }` 로 eol 표를 읽는 길이다.
+  eolReviews: 'eol',
 }
+
+/**
+ * **표를 소유한 모듈.** `prisma.<표>` 를 직접 쓸 수 있는 곳은 그 표의 주인과 core 뿐이다.
+ *
+ * import 검사와 `CROSS_RELATION` 으로는 이것을 잡지 못한다 — 남의 모듈을 import 하지
+ * 않고 `prisma.asset.findMany()` 한 줄만 써도 모듈 경계가 뚫린다. step-4.md 의 함정 7 에
+ * 적어 두고도 가드가 없어, 단계 5-B 에서 일부러 넣어 본 위반이 12건 전부 초록이었다
+ * (07-pitfalls 45).
+ *
+ * 여기 없는 표는 core 소유로 본다 — 어느 모듈도 직접 쓰지 않아야 하는 기록 표들이다.
+ */
+const TABLE_OWNER: Record<string, string> = {
+  classification: 'classification',
+  attrDef: 'classification',
+  person: 'directory',
+  org: 'directory',
+  jobRole: 'directory',
+  personDisposal: 'directory',
+  asset: 'lifecycle',
+  assetEvent: 'lifecycle',
+  attachment: 'lifecycle',
+  software: 'account',
+  licensePlan: 'account',
+  softwareAccount: 'account',
+  sharedAccountAccess: 'account',
+  contract: 'cost',
+  contractTarget: 'cost',
+  payment: 'cost',
+  costAccrual: 'cost',
+  osEol: 'eol',
+  hwSupport: 'eol',
+  eolReview: 'eol',
+}
+
+/**
+ * 모듈이 남의 표를 직접 읽어도 되는 예외. **남기는 쪽에 이유를 적는다.**
+ * 여기 한 줄을 넣으려면 왜 `reads.ts` 로 안 되는지 쓸 수 있어야 한다.
+ */
+const DIRECT_OK: Record<string, string> = {}
 
 function walk(dir: string): string[] {
   if (!existsSync(dir)) return []
@@ -193,5 +234,24 @@ describe('의존 규칙', () => {
       }
     }
     expect(bad).toEqual([])
+  })
+
+  it('모듈은 남의 표를 prisma 로 직접 읽지 않는다 — reads.ts 를 거친다', () => {
+    const bad: string[] = []
+    for (const f of walk(join(ROOT, 'modules'))) {
+      if (!f.endsWith('.ts') || f.includes('/tests/') || f.endsWith('.test.ts')) continue
+      const self = relative(join(ROOT, 'modules'), f).split('/')[0]!
+      const src = readFileSync(f, 'utf8')
+      for (const m of src.matchAll(/\bprisma\.(\w+)\s*\./g)) {
+        const table = m[1]!
+        if (table === '$transaction' || table === '$queryRaw' || table === '$executeRaw') continue
+        const owner = TABLE_OWNER[table]
+        if (!owner || owner === self) continue
+        const key = `${self}:${table}`
+        if (key in DIRECT_OK) continue
+        bad.push(`${rel(f)} (모듈 ${self}) → prisma.${table} = ${owner} 소유`)
+      }
+    }
+    expect([...new Set(bad)], '남의 표를 직접 읽는다').toEqual([])
   })
 })

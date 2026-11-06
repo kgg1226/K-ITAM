@@ -67,6 +67,12 @@ export const canReadAllAccounts = (ctx: Ctx) => isAdmin(ctx)
  */
 export const canSeeCost = (ctx: Ctx) => isAdmin(ctx)
 
+/** 보안 지원 종료 조회는 전사 공개다. 자기 기기가 교체 대상인지 누구나 본다(07-permissions). */
+export const canReadEol = (_ctx: Ctx) => true
+
+/** 하드웨어 상위 OS 등록과 교체 판정 확인은 관리자만. 예산이 걸린 기록이다. */
+export const canManageEol = (ctx: Ctx) => isAdmin(ctx)
+
 /** 계약·결제·월 환산 편집은 ADMIN 이상. 조회는 canSeeCost 가 가린다. */
 export const canManageCost = (ctx: Ctx) => isAdmin(ctx)
 

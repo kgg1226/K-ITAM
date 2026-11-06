@@ -82,3 +82,64 @@ export async function listWarrantyDue(
     return { assetId: r.id, assetNo: r.assetNo, name: r.name, on, days: daysBetween(today, on) }
   })
 }
+
+/** OS 가 적힌 자산. 보안 지원 종료 판정(eol, 층 2)이 읽는다. */
+export type OsAssetDto = {
+  assetId: string
+  assetNo: string
+  name: string
+  /** `hw_support` 조인 키. 비어 있으면 상위 OS 지원을 알 수 없다. */
+  model: string | null
+  osProduct: string
+  osRelease: string
+  /** `e` · `w` · `e-lts` 등. **빈 값이면 그 릴리스의 가장 이른 종료일로 판정한다**(03-flows 7). */
+  osEdition: string
+  holderName: string | null
+}
+
+/**
+ * OS 제품과 릴리스가 **둘 다** 적힌 자산. 하나라도 비면 판정할 수 없으므로 뺀다 —
+ * 화면에서 "OS 미기재" 로 따로 세는 것은 자산 목록이 할 일이다.
+ * 폐기된 자산은 뺀다.
+ *
+ * 상한에 닿은 사실을 숨기지 않는다(07-pitfalls 16). `total` 이 `rows.length` 보다
+ * 크면 화면이 그 사실을 적는다.
+ */
+export async function listOsAssets(
+  ctx: Ctx,
+  limit = 1000,
+): Promise<{ rows: OsAssetDto[]; total: number }> {
+  requireRead(ctx)
+  const where = {
+    opStatus: { not: 'DISPOSED' as const },
+    osProduct: { not: null },
+    osRelease: { not: null },
+  }
+  const [total, rows] = await Promise.all([
+    prisma.asset.count({ where }),
+    prisma.asset.findMany({
+      where,
+      select: {
+        id: true, assetNo: true, name: true, model: true,
+        osProduct: true, osRelease: true, osEdition: true,
+        holder: { select: { name: true } },
+      },
+      orderBy: [{ osProduct: 'asc' }, { osRelease: 'asc' }, { assetNo: 'asc' }],
+      take: limit,
+    }),
+  ])
+  return {
+    total,
+    rows: rows.map((r) => ({
+      assetId: r.id,
+      assetNo: r.assetNo,
+      name: r.name,
+      model: r.model,
+      osProduct: r.osProduct!,
+      osRelease: r.osRelease!,
+      osEdition: r.osEdition ?? '',
+      holderName: r.holder?.name ?? null,
+    })),
+  }
+}
+

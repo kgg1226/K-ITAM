@@ -1,0 +1,48 @@
+/** 화면과 알림이 보는 한 줄. 서버가 보내는 값은 여기 적은 칸만 포함한다(절대 규칙 2). */
+export type EolRowDto = {
+  assetId: string
+  assetNo: string
+  name: string
+  holderName: string | null
+  /** 화면에 앞세우는 값. `Windows 11 24H2` 처럼 릴리스가 주 표시다(03-flows 7). */
+  osLabel: string
+  osProduct: string
+  osRelease: string
+  osEdition: string
+  /** 'YYYY-MM-DD'. 보안 지원 종료일. 미수집이면 null. */
+  eolDate: string | null
+  /** 지난 날. 음수면 아직 남았다. */
+  daysPast: number | null
+  verdict: 'NONE' | 'UPGRADE' | 'REPLACE' | 'HOLD'
+  /** 에디션이 비어 가장 이른 종료일을 쓴 경우. 화면에 "에디션 미확인" 을 띄운다. */
+  editionGuessed: boolean
+  /** 그 릴리스가 `os_eol` 에 없는 경우. "종료일 미수집" 을 띄운다. */
+  notCollected: boolean
+  model: string | null
+  /** `hw_support` 에 적힌 상위 OS. 없으면 null — 판정이 보류된다. */
+  maxOs: string | null
+  /** 벤더 문서. 교체 판정을 확인할 때 누른다. */
+  policyLink: string | null
+  /** 현재 OS 에 대한 확인 기록이 있으면 그 시각. OS 가 바뀌면 null 로 돌아간다. */
+  confirmedAt: string | null
+  /** 확인 기록은 있으나 그때의 OS 와 지금이 다른 경우. "재확인 필요" 를 띄운다. */
+  needsRecheck: boolean
+}
+
+export type EolSummaryDto = {
+  /** 수집일. 가장 최근 `fetchedAt`. 비어 있으면 null. */
+  fetchedOn: string | null
+  upgrade: number
+  replace: number
+  hold: number
+  /** 상한에 닿았는지. rows 보다 크면 화면이 그 사실을 적는다(07-pitfalls 16). */
+  total: number
+  shown: number
+}
+
+export type HwSupportDto = {
+  id: string
+  model: string
+  maxOs: string
+  updatedAt: string
+}

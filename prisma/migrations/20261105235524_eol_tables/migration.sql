@@ -1,15 +1,6 @@
 -- CreateEnum
 CREATE TYPE "EolVerdict" AS ENUM ('UPGRADE', 'REPLACE', 'HOLD');
 
--- AlterTable
-ALTER TABLE "contract" ALTER COLUMN "archived_at" SET DATA TYPE TIMESTAMP(3);
-
--- AlterTable
-ALTER TABLE "fx_rate" ALTER COLUMN "collected_at" SET DATA TYPE TIMESTAMP(3);
-
--- AlterTable
-ALTER TABLE "notification_log" ALTER COLUMN "next_try_at" SET DATA TYPE TIMESTAMP(3);
-
 -- CreateTable
 CREATE TABLE "os_eol" (
     "id" UUID NOT NULL,
@@ -29,7 +20,7 @@ CREATE TABLE "hw_support" (
     "id" UUID NOT NULL,
     "model" TEXT NOT NULL,
     "max_os" TEXT NOT NULL,
-    "updated_by" UUID NOT NULL,
+    "updated_by" TEXT NOT NULL,
     "updated_at" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "hw_support_pkey" PRIMARY KEY ("id")
@@ -43,7 +34,7 @@ CREATE TABLE "eol_review" (
     "os_product" TEXT NOT NULL,
     "os_release" TEXT NOT NULL,
     "os_edition" TEXT NOT NULL DEFAULT '',
-    "confirmed_by" UUID NOT NULL,
+    "confirmed_by" TEXT NOT NULL,
     "confirmed_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "note" TEXT,
 

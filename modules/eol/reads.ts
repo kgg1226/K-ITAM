@@ -1,0 +1,35 @@
+// 다른 모듈에 공개하는 읽기 전용 창구. 쓰기는 공개하지 않는다.
+// 만료 알림(expiry, 층 3)이 이것만 본다.
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { listEolAssets } from './service'
+
+export type { EolRowDto, EolSummaryDto } from './dto'
+
+export type EolDueDto = {
+  assetId: string
+  assetNo: string
+  name: string
+  /** `Windows 11 24H2` 처럼 릴리스를 앞세운 표시. */
+  osLabel: string
+  /** 'YYYY-MM-DD'. 미수집이면 null — 그런 행은 여기 오지 않는다. */
+  on: string | null
+  verdict: 'UPGRADE' | 'REPLACE'
+}
+
+/**
+ * 조치가 필요한 자산. **판정 보류는 빼고** 업그레이드·교체만 올린다 —
+ * 알림은 할 일을 말해야 하고, 보류는 화면에서 등록을 유도할 일이다.
+ */
+export async function listEolDue(ctx: Ctx): Promise<EolDueDto[]> {
+  const { rows } = await listEolAssets(ctx)
+  return rows
+    .filter((r) => r.verdict === 'UPGRADE' || r.verdict === 'REPLACE')
+    .map((r) => ({
+      assetId: r.assetId,
+      assetNo: r.assetNo,
+      name: r.name,
+      osLabel: r.osLabel,
+      on: r.eolDate,
+      verdict: r.verdict as 'UPGRADE' | 'REPLACE',
+    }))
+}

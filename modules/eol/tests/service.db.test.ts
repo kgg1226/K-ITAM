@@ -1,0 +1,277 @@
+// DB 를 쓰는 테스트다. npm run test:db 로 돌린다.
+// 테스트는 층 검사의 예외라 다른 모듈의 service 를 직접 불러 밑자료를 만든다.
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { prisma } from '@/core/infra/db'
+import { cleanDb as clean } from '@/tests/db/clean'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { kstToday } from '@/core/domain/day'
+import { Invalid, NotFound } from '@/core/domain/errors'
+import { registerAsset } from '@/modules/lifecycle/service'
+import { confirmEol, listEolAssets, listHwSupport, removeHwSupport, upsertHwSupport } from '../service'
+import { listEolDue } from '../reads'
+
+const admin: Ctx = { userId: 'u-admin', role: 'ADMIN', personId: null }
+const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
+
+function addDays(day: string, n: number): string {
+  const d = new Date(`${day}T00:00:00.000Z`)
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+const T = kstToday()
+const PAST = addDays(T, -30)
+const FUTURE = addDays(T, 365)
+
+beforeEach(clean)
+afterAll(async () => { await clean(); await prisma.$disconnect() })
+
+/** OS 가 적힌 자산. 판정은 이 세 칸으로 돈다. */
+async function pc(over: {
+  model?: string | null
+  osProduct?: string
+  osRelease?: string
+  osEdition?: string
+  name?: string
+} = {}) {
+  return registerAsset(admin, {
+    name: over.name ?? '노트북',
+    serial: null, classId: null, attrs: {},
+    model: over.model ?? 'ThinkPad T14',
+    osProduct: over.osProduct ?? 'windows',
+    osRelease: over.osRelease ?? '10-22h2',
+    osEdition: over.osEdition ?? '',
+    warrantyUntil: null, eolUntil: null,
+  })
+}
+
+async function eolRow(o: {
+  product?: string; release?: string; edition?: string; label?: string; eolDate: string
+}) {
+  return prisma.osEol.create({
+    data: {
+      product: o.product ?? 'windows',
+      release: o.release ?? '10-22h2',
+      edition: o.edition ?? '',
+      label: o.label ?? '10 22H2',
+      eolDate: new Date(`${o.eolDate}T00:00:00Z`),
+      policyLink: 'https://learn.microsoft.com/windows/release-health/',
+    },
+  })
+}
+
+describe('판정 네 갈래', () => {
+  it('수집분이 없으면 목록에 오르지 않는다 — 모르는 것을 종료로 보지 않는다', async () => {
+    await pc()
+    const { rows, summary } = await listEolAssets(admin)
+    expect(rows).toEqual([])
+    expect(summary.fetchedOn).toBeNull()
+  })
+
+  it('아직 지원 중이면 오르지 않는다', async () => {
+    await pc()
+    await eolRow({ eolDate: FUTURE })
+    expect((await listEolAssets(admin)).rows).toEqual([])
+  })
+
+  it('모델이 hw_support 에 없으면 판정 보류다 — 교체로 떨어지지 않는다', async () => {
+    await pc()
+    await eolRow({ eolDate: PAST })
+    const { rows, summary } = await listEolAssets(admin)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.verdict).toBe('HOLD')
+    expect(rows[0]!.maxOs).toBeNull()
+    expect(summary.hold).toBe(1)
+    expect(summary.replace).toBe(0)
+  })
+
+  it('상위 OS 가 지원 중이면 업그레이드다', async () => {
+    await pc()
+    await eolRow({ eolDate: PAST })
+    await eolRow({ release: '11-24h2', edition: 'w', label: '11 24H2 (W)', eolDate: FUTURE })
+    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+
+    const { rows, summary } = await listEolAssets(admin)
+    expect(rows[0]!.verdict).toBe('UPGRADE')
+    expect(rows[0]!.maxOs).toBe('windows 11-24h2')
+    expect(summary.upgrade).toBe(1)
+  })
+
+  it('상위 OS 도 끝났으면 기기 교체다', async () => {
+    await pc()
+    await eolRow({ eolDate: PAST })
+    await eolRow({ release: '11-21h2', edition: 'w', eolDate: addDays(T, -1) })
+    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-21h2' })
+
+    const { rows, summary } = await listEolAssets(admin)
+    expect(rows[0]!.verdict).toBe('REPLACE')
+    expect(summary.replace).toBe(1)
+  })
+
+  it('상위 OS 가 미수집이면 업그레이드로 본다 — 수집 공백으로 예산을 잡지 않는다', async () => {
+    await pc()
+    await eolRow({ eolDate: PAST })
+    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-26h2' })
+    expect((await listEolAssets(admin)).rows[0]!.verdict).toBe('UPGRADE')
+  })
+
+  it('지난 날을 센다', async () => {
+    await pc()
+    await eolRow({ eolDate: addDays(T, -10) })
+    expect((await listEolAssets(admin)).rows[0]!.daysPast).toBe(10)
+  })
+})
+
+describe('에디션', () => {
+  it('에디션이 비면 그 릴리스의 가장 이른 종료일을 쓰고 표시한다', async () => {
+    await pc({ osRelease: '11-26h2', osEdition: '' })
+    await eolRow({ release: '11-26h2', edition: 'e', label: '11 26H2 (E)', eolDate: FUTURE })
+    await eolRow({ release: '11-26h2', edition: 'w', label: '11 26H2 (W)', eolDate: PAST })
+
+    const { rows } = await listEolAssets(admin)
+    expect(rows).toHaveLength(1)
+    // 가장 이른 것(지난 것)을 썼으므로 목록에 올라왔다 — 늦게 경고하지 않는다
+    expect(rows[0]!.eolDate).toBe(PAST)
+    expect(rows[0]!.editionGuessed).toBe(true)
+    expect(rows[0]!.osLabel).toBe('11 26H2 (W)')
+  })
+
+  it('에디션이 적혀 있으면 그 갈래만 본다', async () => {
+    await pc({ osRelease: '11-26h2', osEdition: 'e' })
+    await eolRow({ release: '11-26h2', edition: 'e', eolDate: FUTURE })
+    await eolRow({ release: '11-26h2', edition: 'w', eolDate: PAST })
+    // e 는 아직 지원 중이므로 오르지 않는다
+    expect((await listEolAssets(admin)).rows).toEqual([])
+  })
+
+  it('적힌 에디션이 수집분에 없으면 오르지 않는다 — 다른 에디션 날짜를 끌어다 쓰지 않는다', async () => {
+    await pc({ osRelease: '11-24h2', osEdition: 'e-lts' })
+    await eolRow({ release: '11-24h2', edition: 'e', eolDate: PAST })
+    expect((await listEolAssets(admin)).rows).toEqual([])
+  })
+
+  it('갈래가 하나뿐이면 추측 표시를 하지 않는다', async () => {
+    await pc()
+    await eolRow({ eolDate: PAST })
+    expect((await listEolAssets(admin)).rows[0]!.editionGuessed).toBe(false)
+  })
+})
+
+describe('확인 기록', () => {
+  it('확인하면 판정·시각이 남는다', async () => {
+    const a = await pc()
+    await eolRow({ eolDate: PAST })
+    await eolRow({ release: '11-24h2', edition: 'w', eolDate: FUTURE })
+    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+
+    await confirmEol(admin, { assetId: a.id, note: '벤더 문서 확인' })
+    const { rows } = await listEolAssets(admin)
+    expect(rows[0]!.confirmedAt).not.toBeNull()
+    expect(rows[0]!.needsRecheck).toBe(false)
+
+    // 판정은 서버가 다시 계산해 적는다 — 화면이 보낸 값을 믿지 않는다
+    const saved = await prisma.eolReview.findFirstOrThrow()
+    expect(saved.verdict).toBe('UPGRADE')
+    expect(saved.osRelease).toBe('10-22h2')
+    expect(saved.note).toBe('벤더 문서 확인')
+  })
+
+  it('OS 가 바뀌면 확인이 무효가 되어 재확인 필요가 된다', async () => {
+    const a = await pc()
+    await eolRow({ eolDate: PAST })
+    await eolRow({ release: '11-24h2', edition: 'w', eolDate: FUTURE })
+    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+    await confirmEol(admin, { assetId: a.id })
+
+    // 같은 제품의 다른 릴리스로 올렸고 그것도 종료된 상태
+    await prisma.asset.update({ where: { id: a.id }, data: { osRelease: '10-21h1' } })
+    await eolRow({ release: '10-21h1', eolDate: PAST })
+
+    const { rows } = await listEolAssets(admin)
+    expect(rows[0]!.confirmedAt).toBeNull()
+    expect(rows[0]!.needsRecheck).toBe(true)
+  })
+
+  it('판정 보류는 확인할 수 없다 — 상위 OS 를 먼저 등록해야 한다', async () => {
+    const a = await pc()
+    await eolRow({ eolDate: PAST })
+    await expect(confirmEol(admin, { assetId: a.id })).rejects.toThrow(Invalid)
+  })
+
+  it('목록에 없는 자산은 확인할 수 없다', async () => {
+    const a = await pc()
+    await expect(confirmEol(admin, { assetId: a.id })).rejects.toThrow(NotFound)
+  })
+
+  it('일반 사용자는 확인할 수 없고 404 를 받는다 — 403 이면 기능 존재가 드러난다', async () => {
+    const a = await pc()
+    await eolRow({ eolDate: PAST })
+    await expect(confirmEol(user, { assetId: a.id })).rejects.toThrow(NotFound)
+  })
+})
+
+describe('하드웨어 상위 OS 지원', () => {
+  it('등록하고 같은 모델이면 덮어쓴다', async () => {
+    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-26h2' })
+    const rows = await listHwSupport(admin)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.maxOs).toBe('windows 11-26h2')
+  })
+
+  it('제품과 릴리스를 함께 적지 않으면 막는다', async () => {
+    for (const bad of ['windows', '', '  ', 'windows 11 24h2']) {
+      await expect(upsertHwSupport(admin, { model: 'M', maxOs: bad })).rejects.toThrow(Invalid)
+    }
+  })
+
+  it('모델명이 비면 막는다', async () => {
+    await expect(upsertHwSupport(admin, { model: '  ', maxOs: 'macos 26' })).rejects.toThrow(Invalid)
+  })
+
+  it('삭제하면 판정이 보류로 돌아간다', async () => {
+    await pc()
+    await eolRow({ eolDate: PAST })
+    await eolRow({ release: '11-24h2', edition: 'w', eolDate: FUTURE })
+    const hw = await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+    expect((await listEolAssets(admin)).rows[0]!.verdict).toBe('UPGRADE')
+
+    await removeHwSupport(admin, hw.id)
+    expect((await listEolAssets(admin)).rows[0]!.verdict).toBe('HOLD')
+  })
+
+  it('일반 사용자는 등록·삭제가 404 다', async () => {
+    const hw = await upsertHwSupport(admin, { model: 'M', maxOs: 'macos 26' })
+    await expect(upsertHwSupport(user, { model: 'X', maxOs: 'macos 26' })).rejects.toThrow(NotFound)
+    await expect(removeHwSupport(user, hw.id)).rejects.toThrow(NotFound)
+    // 조회는 전사 공개다
+    expect(await listHwSupport(user)).toHaveLength(1)
+  })
+})
+
+describe('reads — 만료 알림이 보는 창구', () => {
+  it('업그레이드·교체만 올리고 보류는 뺀다', async () => {
+    const a = await pc({ name: '보류될 것', model: '모르는 모델' })
+    const b = await pc({ name: '업그레이드될 것', model: 'ThinkPad T14' })
+    await eolRow({ eolDate: PAST })
+    await eolRow({ release: '11-24h2', edition: 'w', eolDate: FUTURE })
+    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+
+    const due = await listEolDue(admin)
+    expect(due.map((d) => d.assetId)).toEqual([b.id])
+    expect(due[0]!.verdict).toBe('UPGRADE')
+    expect(due[0]!.on).toBe(PAST)
+    // 보류는 알림이 아니라 화면에서 등록을 유도할 일이다
+    expect(due.find((d) => d.assetId === a.id)).toBeUndefined()
+  })
+})
+
+describe('요약', () => {
+  it('수집일과 상한을 함께 알린다', async () => {
+    await pc()
+    await eolRow({ eolDate: PAST })
+    const { summary } = await listEolAssets(admin)
+    expect(summary.fetchedOn).toBe(kstToday())
+    expect(summary.total).toBe(1)
+    expect(summary.shown).toBe(1)
+  })
+})

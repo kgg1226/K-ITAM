@@ -12,9 +12,7 @@ import {
   STOCK_CIA,
 } from '@/core/domain/asset/rules'
 import { dayOf, dayToDate, kstToday } from '@/core/domain/day'
-import {
-  assertLeafClass, getClassPath, listResolvedAttrDefs, validateAttrs,
-} from '@/modules/classification/reads'
+import { assertLeafClass, getClassCode, getClassPath, listResolvedAttrDefs, validateAttrs } from '@/modules/classification/reads'
 import { getAssignTarget } from '@/modules/directory/reads'
 import type {
   AssetDetailDto, AssetRowDto, DashboardDto, IncidentStatus, OpStatus,
@@ -197,9 +195,9 @@ export async function registerAsset(ctx: Ctx, input: AssetInput): Promise<{ id: 
   if (!name) throw new Invalid('이름을 입력해야 합니다.')
   await assertClassAndAttrs(ctx, input.classId, input.attrs)
 
-  const classCode = input.classId
-    ? (await prisma.classification.findUnique({ where: { id: input.classId } }))?.code ?? null
-    : null
+  // 분류는 classification 의 창구로만 읽는다 — `prisma.classification` 을 직접 쓰면
+  // 층 방향은 맞아도 모듈 경계가 뚫린다(절대 규칙 3, 07-pitfalls 45).
+  const classCode = input.classId ? await getClassCode(ctx, input.classId) : null
 
   // 자산번호 발급·자산 생성·이력 기록이 한 트랜잭션이다 — 절대 규칙 6.
   return unitOfWork.run(async ({ asset, event, assetNo }) => {

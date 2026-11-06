@@ -427,3 +427,30 @@ e2e 두 건이 전제가 없을 때 `test.skip()` 으로 빠지게 되어 있었
 - 날짜를 글자로 적어야 할 때는 그 날짜가 지나도 뜻이 변하지 않는 자리에만 적는다(종료일 비교 등).
 - 통과하던 검사가 코드 변경 없이 깨지면 **시계부터 본다.** 이 둘은 단계 5 작업 중에 드러났지만 원인은 4-E 에 있었다.
 
+## 45 층 검사가 `prisma.남의표` 를 보지 않음
+
+`eol`(층 2) 의 service 에 `prisma.asset.findMany()` 한 줄을 일부러 넣고 돌렸더니 **층 검사 12건이 전부 초록이었다.** import 검사는 `@/modules/lifecycle/service` 를 잡고 `CROSS_RELATION` 은 `include: { ... }` 를 잡는데, `prisma.<표>` 를 직접 쓰는 길은 아무도 보지 않았다.
+
+절대 규칙 3 과 step-4.md 의 함정 7 에 "`reads` 로만 읽는다" 고 적어 두고도 가드가 없었다. **적어 둔 규칙은 가드가 아니다.**
+
+- `tests/arch/layer.test.ts` 의 `TABLE_OWNER` 에 표의 주인을 적는다. 표를 더할 때 여기도 더한다.
+- 예외는 `DIRECT_OK` 에 **이유를 적어** 넣는다. 왜 `reads.ts` 로 안 되는지 쓸 수 없으면 예외가 아니다.
+- 가드를 넣자마자 실제 위반 한 건이 나왔다 — `lifecycle/service.ts` 가 `prisma.classification` 을 직접 읽었다. 층 방향(1 → 0)은 맞지만 창구를 거치지 않았다. `classification.reads.getClassCode` 를 열어 고쳤다.
+
+## 46 손으로 적은 미래 날짜 마이그레이션이 뒤에 만든 것을 깨뜨림
+
+룰북 02-data 56번이 경고한 일이 그대로 일어났다. 4-E 에서 `20261106000000_notification_body` 를 손으로 만들었는데 그때 실제 시각은 `2026-11-05T22:5x` 였다 — **미래 시각**이다. 단계 5-A 에서 `migrate dev` 가 `20261105235524_eol_tables` 를 만들자 그것이 **앞에 끼어들었다.**
+
+그 자체로도 깨졌지만, 더 나쁜 것이 함께 들어왔다. `notification_body` 가 `timestamptz` 로 칸을 만들었고 스키마에는 `@db.Timestamptz` 가 없어, Prisma 가 그 차이를 드리프트로 보고 `eol_tables` 안에 **되돌리는 ALTER 세 줄**을 끼워 넣었다.
+
+```sql
+ALTER TABLE "notification_log" ALTER COLUMN "next_try_at" SET DATA TYPE TIMESTAMP(3);
+```
+
+빈 DB 에서는 이 ALTER 가 **아직 만들어지지 않은 칸**을 건드려 `42703` 으로 멈춘다. 운영에 배포되었다면 시간대 정보가 있는 칸이 조용히 시간대 없는 칸으로 바뀌었을 것이다.
+
+- 폴더 이름은 `date -u` 로 확인한 시각보다 **과거**를 쓴다. 예외가 없다.
+- 손으로 쓰는 SQL 도 **룰북의 타입 규정을 따른다** — 시각은 `DateTime`(`timestamp`), 날짜는 `@db.Date`. 스키마에 적지 않은 타입을 SQL 에만 쓰면 다음 `migrate dev` 가 되돌린다.
+- `migrate dev` 가 만든 마이그레이션에 **내가 바꾸지 않은 표의 ALTER 가 섞여 있으면** 그것이 드리프트 신호다. 그대로 커밋하지 않고 왜 생겼는지 먼저 본다.
+- 고친 뒤 `migrate reset` 으로 **빈 DB 에 처음부터 깔아** 16건이 순서대로 들어가는 것과 `migrate status` 가 드리프트 없음을 말하는 것을 확인했다.
+
