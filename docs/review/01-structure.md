@@ -1,0 +1,259 @@
+# 01 구조 리뷰 — 코드가 설계대로 가고 있는가
+
+> v1.0 · 2026-11-06 · 단계 5(MVP) 종료 시점 · 리뷰 범위는 `modules/` 7개와 `core/`
+
+## 이 문서를 쓰는 법
+
+> 코딩 에이전트에게
+
+| 원칙 | 이유 |
+|---|---|
+| 발견 하나씩 고치고 상태를 여기 적는다 | 여러 개를 한꺼번에 건드리면 어디서 깨졌는지 못 찾음 |
+| **설계와 다르게 가야 하면 코드를 먼저 바꾸지 않는다** | `docs/design/` → 룰북 → 코드 순서 (CLAUDE.md) |
+| "따르고 있는 것" 절을 먼저 읽는다 | 정상인 코드를 결함으로 보고 고치는 사고를 막기 위함 |
+| 고친 뒤 `docs/implementation/verify.md` 를 돌린다 | 정적 검사만 통과한 코드는 검증된 것이 아님 |
+
+상태 표기: `열림` · `고치는 중` · `닫힘(커밋 해시)` · `설계 변경 필요`
+
+## 결론
+
+| 축 | 판정 |
+|---|---|
+| 모듈 층과 참조 방향 | **따르고 있음.** 가드가 막고 있음 |
+| 모듈 8파일 구조 | **따르고 있음.** `rules.ts` 는 추가분이라 없어도 됨 |
+| 트랜잭션 관용구 | **따르고 있음.** 아래 "따르고 있는 것" 참고 |
+| 변경 이력 기록 | **구멍 1곳** — `eol` (R-1·R-2) |
+| 절대 규칙의 가드 | **구멍 3개** — 규칙 2·6·9 (R-3) |
+| 로그 민감정보 차단 | **약함** (R-4) |
+
+전체적으로 **틀은 의도대로 서 있다.** 층·창구·인가·메뉴 규정은 가드가 실제로 막고 있고, 단계 4·5 에서 설계 공백 18건을 코드보다 먼저 문서에서 메운 기록도 남아 있다. 구멍은 가장 최근에 만든 `eol` 과, 가드가 아직 없는 규칙 세 개에 몰려 있다.
+
+---
+
+## 따르고 있는 것 — 고치지 말 것
+
+리뷰 중 결함으로 보였으나 **확인해 보니 설계대로**였던 것들이다. 적어 두지 않으면 다음 사람이 또 "고친다".
+
+### 트랜잭션 관용구가 두 가지인 것
+
+`lifecycle` 만 `unitOfWork.run()` 을 쓰고 나머지는 `prisma.$transaction()` 을 쓴다. **의도된 것이다.**
+
+> `rulebook/03-service.md`: 모듈은 `prisma.$transaction` 을 직접 쓴다. `UnitOfWork` 는 자산(`asset`·`asset_event`)에만 쓴다 — 상태 전이가 복잡해 가짜 저장소를 끼울 값이 있기 때문이다.
+
+`$transaction` 만 세면 `lifecycle` 이 트랜잭션 0건으로 보인다. 세는 쪽이 틀린 것이다.
+
+### `cost` 의 쓰기 15건 중 5건에 이력이 없는 것
+
+전부 `cost_accrual`(월 환산 파생값)이다. 그 값을 바꾸는 원인인 계약·결제 변경은 이미 `change_log` 에 남는다. 파생값마다 이력을 또 남기면 한 번의 계약 수정이 이력 수십 건을 만든다. **정당한 생략이다.**
+
+### `account`·`expiry` 에 `rules.ts` 가 없는 것
+
+`step-2.md` 가 "8파일 목록에 없지만 추가해도 된다" 로 적었다. 순수 판단이 없는 모듈은 두지 않는다.
+
+---
+
+## R-1 · `eol` 이 상태 변경을 기록하지 않는다
+
+**상태**: 열림 · **중요도**: 상 · **설계 변경**: 불필요 (설계가 이미 요구함)
+
+### 무엇
+
+`modules/eol/service.ts` 의 상태 변경 세 곳이 `change_log` 를 남기지 않고 트랜잭션도 열지 않는다.
+
+| 행 | 함수 | 쓰기 |
+|---|---|---|
+| 162 | `confirmEol` | `prisma.eolReview.create` |
+| 206 | `upsertHwSupport` | `prisma.hwSupport.upsert` |
+| 219 | `removeHwSupport` | `prisma.hwSupport.delete` |
+
+모듈별 대조다.
+
+| 모듈 | 쓰기 | `writeChangeLog` |
+|---|---|---|
+| classification | 7 | 7 |
+| account | 13 | 12 |
+| directory | 9 | 10 |
+| cost | 15 | 10 (5건은 위 "따르고 있는 것") |
+| lifecycle | — | `asset_event` 로 남김 |
+| **eol** | **3** | **0** |
+
+### 왜 문제인가
+
+`rulebook/03-service.md` 가 "상태를 바꾸는 service 함수는 같은 트랜잭션에서 이력을 남긴다. 자산은 `asset_event`, 그 밖은 `change_log` 다" 로 적었고 절대 규칙 6 이다. `eol` 만 빠졌다 — **가장 최근에 만든 모듈이고, 가드가 없어서 아무도 막지 않았다.**
+
+`confirmEol` 은 `eol_review` 자체가 확인자·시각을 들고 있어 자기 기록이 된다. 다툴 여지가 있으니 아래 "정할 것" 을 먼저 본다.
+
+### 고칠 것
+
+`upsertHwSupport` 와 `removeHwSupport` 를 트랜잭션으로 감싸고 `writeChangeLog` 를 부른다. 이벤트 이름은 `docs/design/03-flows.md` 의 목록에서 고르고, 없으면 **그 문서를 먼저 고친다.**
+
+```ts
+// 보기 — 이름은 03-flows 에서 확정한 뒤 쓴다
+await prisma.$transaction(async (tx) => {
+  const before = await tx.hwSupport.findUnique({ where: { model } })
+  const after = await tx.hwSupport.upsert({ ... })
+  await writeChangeLog(tx, ctx, {
+    entity: 'hw_support', entityId: after.id,
+    type: 'HW_SUPPORT_UPSERT', label: `${after.model} → ${after.maxOs}`,
+    action: before ? 'UPDATE' : 'CREATE', before, after,
+  })
+})
+```
+
+### 정할 것 (사람이 답해야 함)
+
+`confirmEol` 도 `change_log` 에 남길 것인가. `eol_review` 가 이미 판정·확인자·시각을 들고 있어 **이중 기록**이 된다. 둘 중 하나다.
+
+1. `eol_review` 를 이력으로 인정하고 `change_log` 는 생략한다 → `03-service.md` 에 예외를 한 줄 적는다 (`cost_accrual` 처럼).
+2. 일관성을 위해 둘 다 남긴다.
+
+**답이 나오기 전에는 `confirmEol` 을 건드리지 않는다.**
+
+### 완료 조건
+
+- `modules/eol/tests/service.db.test.ts` 에 "상위 OS 지원 등록·삭제가 `change_log` 에 남는다" 가 있고 통과한다.
+- 기록을 일부러 깨뜨리면 변경도 되돌아가는 것을 확인했다.
+
+---
+
+## R-2 · `hw_support` 삭제가 흔적 없이 판정을 뒤집는다
+
+**상태**: 열림 · **중요도**: 상 · **설계 변경**: 불필요
+
+### 무엇
+
+```ts
+export async function removeHwSupport(ctx: Ctx, id: string): Promise<void> {
+  requireManage(ctx)
+  const row = await prisma.hwSupport.findUnique({ where: { id }, select: { id: true } })
+  if (!row) throw new NotFound()
+  await prisma.hwSupport.delete({ where: { id } })   // ← 흔적 0
+}
+```
+
+R-1 의 일부지만 **결과가 달라서 따로 둔다.**
+
+### 왜 문제인가
+
+`hw_support` 행이 사라지면 그 모델의 자산 중 **지원 종료일이 이미 지난 것들**이 전부 `UPGRADE`/`REPLACE` 에서 **HOLD(판정 보류)** 로 떨어진다 — `rules.ts:36` 의 `decide()` 가 `modelKnown` 이 거짓이면 HOLD 를 주기 때문이다. 아직 지원 중인 자산은 그대로 `NONE` 이다. 즉 **한 행을 지우면 이미 교체 대상이던 기기들이 목록에서 "보류" 로 바뀐다.**
+
+그런데 지워지는 행에 들어 있던 `updatedBy` 도 같이 사라진다. 누가 언제 무엇을 지웠는지 **DB 어디에도 남지 않는다.** 되돌릴 근거도 없다.
+
+ISMS-P 관점에서 교체 판단의 근거 자료가 흔적 없이 사라지는 경로다.
+
+### 고칠 것
+
+R-1 과 같은 트랜잭션 + `writeChangeLog`. `before` 에 지워지는 행 전체를 담는다 — `select: { id: true }` 로 읽고 있어 지금은 담을 내용이 없다. **그 `select` 를 먼저 넓힌다.**
+
+### 완료 조건
+
+삭제 후 `change_log` 에서 `maxOs` 옛 값과 지운 사람을 읽을 수 있다.
+
+---
+
+## R-3 · 절대 규칙 세 개에 가드가 없다
+
+**상태**: 열림 · **중요도**: 중 · **설계 변경**: `rulebook/05-test.md` 에 한 줄
+
+### 무엇
+
+| 규칙 | 가드 |
+|---|---|
+| 1 화면·api 가 Prisma 직접 호출 금지 | `layer.test.ts` |
+| 2 **dto 에 적은 필드만 보낸다** | **없음** |
+| 3 모듈 간 창구는 reads·ui | `layer.test.ts` |
+| 4 core 는 모듈을 import 안 함 | `layer.test.ts` |
+| 5 core/domain 은 외부 라이브러리 금지 | `layer.test.ts` |
+| 6 **service 하나가 트랜잭션 하나** | **없음** |
+| 7 네 지점 객체 인가 | 일부 (`policy.test.ts` 는 역할 직접 읽기만) |
+| 8 X-Real-IP 만 읽음 | 없음 (`proxy.ts` 한 곳뿐이라 위험 낮음) |
+| 9 **로그에 민감정보 금지** | **없음** (R-4) |
+| 10 마이그레이션으로만 스키마 변경 | 없음 (절차로 지킴) |
+
+### 왜 문제인가
+
+`01-overview.md` 가 구 시스템 실패 원인을 이렇게 적었다.
+
+> 실패 원인은 규칙을 문서에만 적어둔 것과 … 그래서 이번에는 규칙을 `tests/arch` 가 막게 했다.
+
+**R-1 이 생긴 이유가 정확히 이것이다.** 규칙 6 에 가드가 없어 `eol` 이 빠뜨려도 12건이 초록이었다. 같은 일이 규칙 2 에서 일어나면 dto 에 없는 필드가 화면으로 새는데 아무도 모른다.
+
+### 고칠 것
+
+규칙 6 가드를 먼저 만든다. R-1 을 다시 일어나지 않게 하는 것이 먼저다.
+
+```ts
+// tests/arch/service.test.ts (신설)
+// 쓰기를 하는 service 함수는 트랜잭션 안에 있고 이력을 남긴다.
+//
+// 세는 방법에 주의한다. lifecycle 은 unitOfWork.run() 을 쓰므로
+// $transaction 만 세면 거짓 양성이 난다 (이 리뷰의 "따르고 있는 것").
+// cost_accrual 은 파생값이라 이력을 생략한다 — 예외 목록에 둔다.
+const TX_IDIOMS = ['$transaction', 'unitOfWork.run']
+const LOG_EXEMPT_TABLES = ['costAccrual', 'osEol']   // 파생값·수집값
+```
+
+**만든 뒤 일부러 깨뜨려 빨개지는 것을 확인한다.** `07-pitfalls` 41·43·45·48 이 전부 "통과하지만 아무것도 증명하지 않는 검사" 였다.
+
+규칙 2 가드는 그다음이다 — service 반환 타입이 `*Dto` 인지 본다. 규칙 7 의 첨부·내보내기는 **단계 8 에 생기므로 그때 만든다.**
+
+### 완료 조건
+
+`npm run test:arch` 에 규칙 6 가드가 들어가 있고, `eol` 에서 `writeChangeLog` 를 지우면 빨개진다.
+
+---
+
+## R-4 · 로그 가림막이 열쇠 이름만 본다
+
+**상태**: 열림 · **중요도**: 중 · **설계 변경**: 불필요
+
+### 무엇
+
+`core/infra/log.ts`:
+
+```ts
+const BANNED = ['token', 'sessionToken', 'password', 'passwordHash', 'email', 'name', 'body', 'title']
+out[k] = BANNED.some((b) => k.toLowerCase() === b.toLowerCase()) ? '[가림]' : v
+```
+
+두 가지를 놓친다.
+
+1. **열쇠 이름이 정확히 같을 때만** 가린다. `userEmail`·`personName`·`attemptedId` 는 통과한다.
+2. **값 안은 보지 않는다.** 중첩 객체(`{ user: { email } }`)도, 문자열 안에 들어간 개인정보도 통과한다.
+
+지금 호출부는 깨끗하지만 **두 자리가 위험하다.**
+
+| 호출 | 위험 |
+|---|---|
+| `log.error({ job, ms, err: String(e) })` | Prisma 고유키 충돌 오류 문자열에는 **충돌한 행의 필드 값**이 들어간다. 이메일이 통째로 남는다 |
+| `log.info({ job, ms, result: r.value })` | 작업 반환값에 무엇이든 들어올 수 있다 |
+
+### 왜 문제인가
+
+절대 규칙 9 다. 그리고 이 결함은 **평소에는 안 보이고 오류가 났을 때만 남는다** — 하필 로그를 꺼내 보는 그 순간에.
+
+### 고칠 것
+
+- 열쇠 이름을 **포함 관계**로 본다 (`k.toLowerCase().includes(b)`).
+- 값이 객체면 재귀로 훑는다. 깊이는 2~3 에서 끊는다.
+- 오류는 `String(e)` 대신 **오류 이름과 코드만** 남긴다. Prisma 는 `e.code`(`P2002` 등)를 준다. 메시지 본문은 남기지 않는다.
+
+```ts
+// 보기
+log.error({ job: job.name, ms, errName: e?.name, errCode: e?.code }, '작업 실패')
+```
+
+### 완료 조건
+
+`core/infra/log.test.ts` 가 있고, 중첩 객체와 `userEmail` 같은 변형 열쇠가 가려지는 것을 확인한다. `String(e)` 를 넘기는 호출부가 남아 있지 않다.
+
+---
+
+## 다음 리뷰에서 볼 것
+
+| 항목 | 언제 |
+|---|---|
+| 단계 D 가 지시서대로 끝났는지 (토큰·가드 4개) | 단계 D 종료 후 |
+| 규칙 7 의 네 지점 — 첨부 다운로드·내보내기 | 단계 8 |
+| 규칙 2 가드 | 규칙 6 가드가 선 다음 |
+| `eol` 수집기의 실패 처리와 백오프 | 월 1회 수집이 한 번 돈 뒤 |
