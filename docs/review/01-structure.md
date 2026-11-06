@@ -305,7 +305,7 @@ log.error({ job: job.name, ms, errName: e?.name, errCode: e?.code }, '작업 실
 
 ## R-6 · 공유 창구가 없어 같은 것이 여러 곳에 복제된다
 
-**상태**: 열림 · **중요도**: 중 · **설계 변경**: 필요 (`rulebook/04-ui.md` · `rulebook/03-service.md`)
+**상태**: 고치는 중 — (나) 닫힘(12c064b), (가)(다) 열림 · **중요도**: 중 · **설계 변경**: 필요 (`rulebook/04-ui.md` · `rulebook/03-service.md`)
 
 R-5 와 **뿌리가 같다.** 공유할 자리를 안 만들어 각 파일이 자기 것을 다시 만든다. 축이 셋 더 있다.
 
@@ -325,6 +325,8 @@ R-5 와 **뿌리가 같다.** 공유할 자리를 안 만들어 각 파일이 �
 고칠 것 — 화면용 포맷터를 한 곳에 둔다. `core/infra/money.ts` 는 Prisma 를 import 하므로 화면이 부르는 자리로는 맞지 않다. `core/ui/` 나 `core/domain/money-view.ts` 처럼 **층 규칙에 맞는 자리**를 먼저 정한다.
 
 ### (나) 날짜 표기 — 두 곳은 실제로 틀린다
+
+**상태**: 닫힘(12c064b) — 네 곳과 `scripts/seed-demo-cost.ts` 를 `day.ts` 로 돌리고 `tests/arch/day.test.ts` 를 세웠다
 
 `core/domain/day.ts` 가 정본이고 규정도 그 안에 적혀 있다.
 
