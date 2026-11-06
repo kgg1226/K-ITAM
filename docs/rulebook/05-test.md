@@ -9,6 +9,7 @@
 | 쓰기는 트랜잭션 안, 같은 경계에서 이력 (절대 규칙 6) | `tests/arch/service.test.ts` | 없음 | 저장할 때마다 |
 | 날짜 자르기는 `core/domain/day.ts` 에서만 | `tests/arch/day.test.ts` | 없음 | 저장할 때마다 |
 | 공유 라벨·금액 표기는 한 곳 · service 이름 접두어 | `tests/arch/shared.test.ts` · `service.test.ts` | 없음 | 저장할 때마다 |
+| 디자인 토큰 — 선언·리터럴 색·대문자 머리글·문서와 css 일치 | `tests/arch/design.test.ts` | 없음 | 저장할 때마다 |
 | service (인가·트랜잭션 포함) | `modules/<이름>/tests/` | 테스트 DB | 커밋 전 |
 | 스키마 제약 (CHECK·부분 인덱스) | `tests/schema/` | 테스트 DB | 마이그레이션을 건드릴 때 |
 
