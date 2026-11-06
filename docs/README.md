@@ -14,6 +14,7 @@
 | 코드를 어디에 둘지 모름 | `design/04-architecture.md` + `rulebook/01-structure.md` |
 | service·api 를 씀 | `design/04-architecture.md` + `rulebook/03-service.md` |
 | 화면을 만듦 | `screens.md` + `design-system.md` + `rulebook/04-ui.md` |
+| 색·테마·폰트를 건드림 | `design-system.md` (정본은 화면 시안 `docs/design/mockup/app.html`) |
 | 테스트를 씀 | `rulebook/05-test.md` |
 | 배포·백업·스케줄 | `design/05-operations.md` |
 | 라이브러리를 추가하려 함 | `design/06-tech-choices.md` |

@@ -10,12 +10,14 @@ ISMS-P 대응 IT 자산관리 시스템. 1인 운영. 설계 문서를 벗어나
 | 다음에 뭘 만들지 모름 | `docs/roadmap.md` |
 | 단계 4 를 만듦 | `docs/implementation/step-4.md` |
 | 단계 5 를 만듦 | `docs/implementation/step-5.md` |
+| 디자인 시스템을 교체함 | `docs/implementation/step-D.md` |
 | 모듈을 새로 만들거나 파일을 옮김 | `docs/rulebook/01-structure.md` |
 | 스키마·마이그레이션을 건드림 | `docs/design/02-data-model.md` + `docs/rulebook/02-data.md` |
 | 기능이 어떻게 동작해야 하는지 모름 | `docs/design/03-flows.md` |
 | 누가 무엇을 할 수 있는지 | `docs/design/07-permissions.md` |
 | service·api 를 씀 | `docs/design/04-architecture.md` + `docs/rulebook/03-service.md` |
 | 화면을 만듦 | `docs/screens.md` + `docs/design-system.md` + `docs/rulebook/04-ui.md` |
+| 색·테마·폰트를 건드림 | `docs/design-system.md` (정본은 화면 시안 `docs/design/mockup/app.html`) |
 | 테스트를 씀 | `docs/rulebook/05-test.md` |
 | 단계를 닫기 전에 돌려서 확인함 | `docs/implementation/verify.md` |
 | 배포·백업·스케줄을 건드림 | `docs/design/05-operations.md` |

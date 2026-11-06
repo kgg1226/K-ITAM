@@ -1,0 +1,1563 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>자산 원장 화면 시안</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{
+  --bg:#FFFFFF; --hover:#F6F6F8; --sel:#EDF5F4;
+  --bd:#E7E6EC; --bd2:#D9D8DD;
+  --tx:#242424; --tx2:#6A6A6A; --tx3:#878689;
+  --a900:#0A3F3A; --a700:#0E5C55; --a400:#7FA8A4; --a200:#C9DCDA; --a50:#EDF5F4;
+  --red:#B5392B; --amber:#A66A0D; --green:#2F7D4F; --blue:#375281;
+  --u0:#A8C8E8; --u1:#5B8DC8; --u2:#D99A3C; --u3:#C0564A; --u4:#8E2A1E;
+  --r:6px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);
+  font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Malgun Gothic','Apple SD Gothic Neo',sans-serif;
+  font-size:13px;line-height:1.6;letter-spacing:-0.01em;-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+svg{display:block}
+button{font:inherit;cursor:pointer}
+
+.shell{display:flex;min-height:100vh}
+.nav{width:76px;flex:0 0 76px;border-right:1px solid var(--bd);display:flex;flex-direction:column;
+  align-items:center;padding:10px 0 14px;gap:2px;position:sticky;top:0;height:100vh}
+.nav .logo{width:40px;height:40px;border-radius:9px;background:var(--a700);color:#fff;
+  display:grid;place-items:center;font-size:13px;font-weight:700;margin-bottom:12px;letter-spacing:0}
+.nav button{width:64px;padding:9px 2px 7px;border:0;background:none;border-radius:var(--r);
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+  color:var(--tx2);font-size:11px;font-weight:500;text-align:center;line-height:1.25}
+.nav button:hover{background:var(--hover)}
+.nav button.on{background:var(--sel);color:var(--a700);font-weight:700}
+.nav button.on svg{stroke:var(--a700)}
+.nav svg{width:19px;height:19px;fill:none;stroke:var(--tx2);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.nav .sp{flex:1}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{height:52px;border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:12px;
+  padding:0 20px;position:sticky;top:0;background:var(--bg);z-index:5}
+.org{display:flex;align-items:center;gap:7px;padding:5px 11px;border-radius:var(--r);
+  background:#FFFBE8;border:1px solid #F0E3B0;font-size:12.5px;font-weight:600}
+.odot{width:7px;height:7px;border-radius:50%;background:var(--amber)}
+.picker{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:var(--r);
+  color:var(--tx2);font-size:12.5px;font-weight:500}
+.picker:hover{background:var(--hover)}
+.caret{width:11px;height:11px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;
+  transform:rotate(45deg) translate(-2px,-2px);opacity:.55}
+.gsearch{margin-left:auto;width:280px;height:34px;border:1px solid var(--bd);border-radius:var(--r);
+  display:flex;align-items:center;gap:8px;padding:0 11px;color:var(--tx3);font-size:12.5px}
+.kbd{margin-left:auto;font-size:11px;color:var(--tx3);border:1px solid var(--bd);border-radius:4px;padding:1px 5px}
+.ib{width:30px;height:30px;border-radius:var(--r);display:grid;place-items:center;color:var(--tx2)}
+.ib:hover{background:var(--hover)}
+.ib svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.av{width:30px;height:30px;border-radius:50%;background:var(--a700);color:#fff;display:grid;place-items:center;
+  font-size:11.5px;font-weight:700;letter-spacing:0}
+
+.page{padding:20px 24px 44px;display:none}
+.page.on{display:block}
+.head{display:flex;align-items:flex-start;gap:16px;margin-bottom:16px}
+h1{font-size:24px;font-weight:700;letter-spacing:-0.02em;line-height:1.3}
+.sub{font-size:12.5px;color:var(--tx2);margin-top:3px}
+.head .right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.btn{height:34px;padding:0 13px;border:1px solid var(--bd2);border-radius:var(--r);background:var(--bg);
+  font-size:12.5px;font-weight:600;color:var(--tx);display:inline-flex;align-items:center;gap:7px}
+.btn:hover{background:var(--hover)}
+.btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.btn.pri{background:var(--a700);border-color:var(--a700);color:#fff}
+.btn.pri:hover{background:var(--a900)}
+.btn.sm{height:30px;padding:0 10px;font-size:12px}
+
+.filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.fs{width:220px;height:32px;border:1px solid var(--bd);border-radius:var(--r);display:flex;align-items:center;
+  gap:7px;padding:0 10px;color:var(--tx3);font-size:12.5px}
+.fs svg,.gsearch svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;flex:0 0 auto}
+.tgs{display:flex;gap:3px;padding-left:4px}
+.tg{width:30px;height:30px;border-radius:50%;border:1px solid var(--bd);background:var(--bg);display:grid;place-items:center}
+.tg:hover{background:var(--hover)}
+.tg.on{border-color:var(--a700);background:var(--a50)}
+.tg svg{width:15px;height:15px}
+.chip{height:32px;padding:0 10px 0 12px;border:1px solid var(--a400);background:var(--a50);border-radius:16px;
+  display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--a900);font-weight:500}
+.chip b{font-weight:700}
+.chip .x{opacity:.5;font-size:14px;padding-left:2px}
+.drop{height:32px;padding:0 11px;border:1px solid var(--bd2);border-radius:16px;background:var(--bg);
+  display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:500;color:var(--tx)}
+.drop:hover{background:var(--hover)}
+.drop.gh{border-style:dashed;color:var(--tx2)}
+.cnt{margin-left:auto;font-size:12.5px;color:var(--tx2);white-space:nowrap}
+.cnt b{color:var(--tx);font-weight:700}
+
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}
+.card{border:1px solid var(--bd);border-radius:9px;padding:14px 16px 12px;display:flex;flex-direction:column}
+.card h2{font-size:13.5px;font-weight:700;margin-bottom:8px;display:flex;align-items:center}
+.card h2 .mo{margin-left:auto;color:var(--tx3);font-size:15px;letter-spacing:1px;line-height:1}
+.brow{display:flex;align-items:center;gap:9px;padding:8px 6px;border-radius:5px}
+.brow:hover{background:var(--hover)}
+.brow .sw{width:9px;height:9px;border-radius:2px;flex:0 0 auto}
+.brow .nm{font-size:12.5px}
+.brow .vl{margin-left:auto;font-size:12.5px;font-weight:700}
+.total{display:flex;align-items:center;margin-top:auto;padding-top:12px;border-top:1px solid var(--bd);
+  font-size:12.5px;color:var(--tx2)}
+.total b{margin-left:auto;font-size:14px;font-weight:700;color:var(--tx)}
+.donut{display:flex;align-items:center;gap:16px;padding-top:2px}
+.donut .lgs{flex:1;display:flex;flex-direction:column;gap:5px}
+.lg{display:flex;align-items:center;gap:8px;font-size:12.5px}
+.lg .sw{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+.lg .vl{margin-left:auto;font-weight:700}
+
+.tw{border:1px solid var(--bd);border-radius:9px;overflow:hidden}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+thead th{font-size:11.5px;font-weight:600;color:var(--tx3);text-align:left;padding:9px 10px;
+  border-bottom:1px solid var(--bd2);white-space:nowrap}
+thead th.r{text-align:right}
+tbody td{padding:8px 10px;border-bottom:1px solid var(--bd);vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:var(--hover)}
+td.r{text-align:right}
+.exp{width:24px;color:var(--tx3);text-align:center;font-size:12px}
+.nmc{display:flex;align-items:center;gap:10px;min-width:0}
+.nmc>div{min-width:0}
+.ico{width:28px;height:28px;border-radius:6px;flex:0 0 auto;display:grid;place-items:center;
+  font-size:10.5px;font-weight:700;color:#fff;letter-spacing:-0.03em}
+.t1{font-size:13.5px;font-weight:700;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t2{font-size:11.5px;color:var(--tx2);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mu{color:var(--tx3)}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;white-space:nowrap}
+.st svg{width:15px;height:15px;flex:0 0 auto}
+
+.seat{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.sv{font-size:13px;line-height:1.2;white-space:nowrap}
+.sv b{font-weight:700}
+.sv span{color:var(--tx3);font-weight:500}
+.trk{width:100%;height:4px;border-radius:2px;background:#EDEDF0;overflow:hidden}
+.trk i{display:block;height:100%;border-radius:2px;background:var(--c)}
+.u0{--c:var(--u0)} .u1{--c:var(--u1)} .u2{--c:var(--u2)} .u3{--c:var(--u3)} .u4{--c:var(--u4)}
+
+.sx{font-size:10px;color:var(--tx3);line-height:1.3}
+.t1n{font-size:13.5px;font-weight:700;line-height:1.35}
+.dd{font-size:11px;line-height:1.3;font-weight:700;margin-top:1px}
+.d0{color:var(--tx3)} .d1{color:var(--blue)} .d2{color:var(--amber)} .d3{color:var(--red)}
+.dt{font-size:12.5px;line-height:1.35;white-space:nowrap}
+td .num{white-space:nowrap}
+
+.tag{display:inline-flex;align-items:center;height:21px;padding:0 8px;border-radius:4px;
+  font-size:11.5px;font-weight:700;border:1px solid var(--bd2);color:var(--tx3);white-space:nowrap}
+.tag.on{background:var(--a50);border-color:var(--a400);color:var(--a900)}
+.tag.warn{background:#FDF4E6;border-color:#E3C68C;color:var(--amber)}
+.tag.bad{background:#FBEDEB;border-color:#E6B3AB;color:var(--red)}
+.tag.ok{background:#EDF6F0;border-color:#A9CDB7;color:var(--green)}
+.grade{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:4px;
+  font-size:11.5px;font-weight:700}
+.g-h{background:#FBEDEB;color:var(--red)} .g-m{background:#FDF4E6;color:var(--amber)} .g-l{background:#F1F3F2;color:var(--tx2)}
+.foot{display:flex;align-items:center;gap:14px;padding:9px 12px;border-top:1px solid var(--bd2);
+  font-size:11.5px;color:var(--tx2);flex-wrap:wrap}
+.foot b{color:var(--tx);font-weight:700}
+.foot .lgd{display:inline-flex;align-items:center;gap:5px}
+.foot .lgd i{width:16px;height:4px;border-radius:2px;display:inline-block}
+.note{margin-top:14px;font-size:11.5px;color:var(--tx3);line-height:1.8}
+
+/* 대시보드 */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.kpi{border:1px solid var(--bd);border-radius:9px;padding:14px 16px}
+.kpi .lb{font-size:12px;color:var(--tx2);display:flex;align-items:center;gap:6px}
+.kpi .vv{font-size:28px;font-weight:700;letter-spacing:-0.03em;line-height:1.25;margin-top:4px}
+.kpi .vv small{font-size:14px;font-weight:600;color:var(--tx2);margin-left:2px}
+.kpi .df{font-size:11.5px;margin-top:2px;color:var(--tx3)}
+.kpi .df.up{color:var(--red)} .kpi .df.dn{color:var(--green)}
+.grid2{display:grid;grid-template-columns:1.35fr 1fr;gap:14px;margin-bottom:18px}
+.panel{border:1px solid var(--bd);border-radius:9px;padding:14px 16px 14px}
+.panel h2{font-size:13.5px;font-weight:700;margin-bottom:2px;display:flex;align-items:center}
+.panel h2 .mo{margin-left:auto;color:var(--tx3);font-size:15px;letter-spacing:1px;line-height:1}
+.panel .ph{font-size:11.5px;color:var(--tx3);margin-bottom:12px}
+.bars{display:flex;align-items:flex-end;gap:14px;height:150px;padding:0 2px}
+.bars .b{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.bars .b .v{font-size:11px;color:var(--tx2);font-weight:600}
+.bars .b .r{width:100%;max-width:46px;border-radius:4px 4px 0 0;background:var(--a200)}
+.bars .b.cur .r{background:var(--a700)}
+.bars .b .x{font-size:11px;color:var(--tx3)}
+.hb{display:flex;align-items:center;gap:10px;padding:7px 0}
+.hb .nm{width:104px;font-size:12.5px;flex:0 0 auto}
+.hb .tr{flex:1;height:8px;border-radius:4px;background:#F1F1F4;overflow:hidden}
+.hb .tr i{display:block;height:100%;border-radius:4px}
+.hb .vl{width:92px;text-align:right;font-size:12.5px;font-weight:700}
+.lst{display:flex;flex-direction:column}
+.li{display:flex;align-items:center;gap:10px;padding:9px 6px;border-bottom:1px solid var(--bd)}
+.li:last-child{border-bottom:none}
+.li:hover{background:var(--hover)}
+.li .ic{width:26px;height:26px;border-radius:6px;flex:0 0 auto;display:grid;place-items:center;
+  font-size:10px;font-weight:700;color:#fff}
+.li .tt{font-size:12.5px;font-weight:600;line-height:1.35}
+.li .ss{font-size:11px;color:var(--tx2);line-height:1.35}
+.li .rt{margin-left:auto;text-align:right;white-space:nowrap}
+
+/* 상세 */
+.dhead{display:flex;align-items:flex-start;gap:14px;margin-bottom:6px}
+.dhead .right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.dhead .big{width:46px;height:46px;border-radius:10px;display:grid;place-items:center;
+  color:#fff;font-size:15px;font-weight:700;flex:0 0 auto}
+.crumb{font-size:11.5px;color:var(--tx3);margin-bottom:10px}
+.crumb span{color:var(--tx3)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--bd);margin:18px 0 0}
+.tabs button{border:0;background:none;padding:9px 14px;font-size:13px;font-weight:600;color:var(--tx2);
+  border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button:hover{color:var(--tx)}
+.tabs button.on{color:var(--a700);border-bottom-color:var(--a700)}
+.tabs button .cb{display:inline-block;margin-left:6px;background:var(--hover);border-radius:9px;
+  padding:0 6px;font-size:11px;color:var(--tx2)}
+.tp{display:none;padding-top:16px}
+.tp.on{display:block}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 32px;max-width:1040px}
+.prow{display:flex;gap:14px;padding:9px 2px;border-bottom:1px solid var(--bd)}
+.prow .k{width:118px;flex:0 0 auto;font-size:12.5px;color:var(--tx2)}
+.prow .v{font-size:13px;font-weight:500;min-width:0}
+.sect{font-size:12px;font-weight:700;color:var(--tx3);margin:18px 0 4px;grid-column:1/-1;
+  padding-top:12px;border-top:1px solid var(--bd2)}
+.sect:first-child{margin-top:0;padding-top:0;border-top:none}
+.tl{position:relative;padding-left:22px}
+.tl:before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:1px;background:var(--bd2)}
+.ev{position:relative;padding:10px 0 10px 2px;border-bottom:1px solid var(--bd)}
+.ev:last-child{border-bottom:none}
+.ev:before{content:"";position:absolute;left:-21px;top:16px;width:9px;height:9px;border-radius:50%;
+  background:#fff;border:2px solid var(--a400)}
+.ev.hi:before{border-color:var(--red)}
+.ev .eh{display:flex;align-items:baseline;gap:9px}
+.ev .et{font-size:13px;font-weight:700}
+.ev .ed{font-size:11.5px;color:var(--tx3);margin-left:auto;white-space:nowrap}
+.ev .eb{font-size:12.5px;color:var(--tx2);margin-top:2px}
+.ev .eb code{background:var(--hover);border-radius:3px;padding:1px 5px;font-size:11.5px;
+  font-family:ui-monospace,Menlo,Consolas,monospace}
+.ev .who{font-size:11.5px;color:var(--tx3)}
+
+/* 등록 */
+.newgrid{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:20px;max-width:1180px;align-items:start}
+.side{position:sticky;top:68px;display:flex;flex-direction:column;gap:12px}
+.sbox{border:1px solid var(--bd);border-radius:9px;padding:14px 16px}
+.sbox h3{font-size:12.5px;font-weight:700;margin-bottom:8px}
+.sline{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:12px;color:var(--tx2)}
+.sline b{margin-left:auto;color:var(--tx);font-weight:700}
+.sline.tot{border-top:1px solid var(--bd);margin-top:4px;padding-top:9px;color:var(--tx)}
+.sbox p{font-size:11.5px;color:var(--tx3);line-height:1.75}
+.sbox .ck{display:flex;gap:7px;align-items:flex-start;padding:4px 0;font-size:12px;color:var(--tx2)}
+.sbox .ck i{width:14px;height:14px;border-radius:4px;border:1.5px solid var(--a400);flex:0 0 auto;margin-top:3px}
+.form{min-width:0}
+.fsec{border:1px solid var(--bd);border-radius:9px;padding:16px 18px;margin-bottom:14px}
+.fsec h2{font-size:13.5px;font-weight:700;margin-bottom:3px}
+.fsec .fh{font-size:11.5px;color:var(--tx3);margin-bottom:14px}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px}
+.fi{display:flex;flex-direction:column;gap:5px}
+.fi.full{grid-column:1/-1}
+.fi label{font-size:12px;font-weight:600;color:var(--tx2)}
+.fi label .rq{color:var(--red);margin-left:3px}
+.fi input,.fi select,.fi textarea{height:34px;border:1px solid var(--bd2);border-radius:var(--r);
+  padding:0 10px;font:inherit;font-size:13px;color:var(--tx);background:#fff;width:100%}
+.fi textarea{height:62px;padding:8px 10px;resize:vertical}
+.fi input:focus,.fi select:focus,.fi textarea:focus{outline:2px solid var(--a200);outline-offset:-1px;border-color:var(--a400)}
+.fi .hint{font-size:11px;color:var(--tx3)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{height:34px;padding:0 14px;border:1px solid var(--bd2);background:#fff;border-radius:var(--r);
+  font-size:12.5px;font-weight:600;color:var(--tx2)}
+.seg button:hover{background:var(--hover)}
+.seg button.on{border-color:var(--a700);background:var(--a50);color:var(--a900)}
+.dyn{border:1px dashed var(--a400);background:#FCFEFD;border-radius:9px;padding:16px 18px;margin-bottom:14px}
+.dyn .dh{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;margin-bottom:3px}
+.dyn .dh .pill{background:var(--a50);color:var(--a900);border:1px solid var(--a400);border-radius:10px;
+  padding:1px 9px;font-size:11.5px}
+.dyn .fh{font-size:11.5px;color:var(--tx3);margin-bottom:14px}
+.cia{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.formfoot{display:flex;gap:8px;justify-content:flex-end;padding-top:4px}
+
+/* 드롭다운 */
+.pop{position:absolute;z-index:50;background:#fff;border:1px solid var(--bd2);border-radius:9px;
+  box-shadow:0 8px 28px rgba(16,24,22,.13);min-width:208px;max-height:330px;overflow:auto;padding:6px}
+.pop .ph2{font-size:11px;color:var(--tx3);padding:6px 9px 4px}
+.pop label{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:5px;font-size:12.5px;cursor:pointer}
+.pop label:hover{background:var(--hover)}
+.pop input{width:14px;height:14px;accent-color:var(--a700);margin:0}
+.pop label .c{margin-left:auto;color:var(--tx3);font-size:11.5px}
+.pop .sep{height:1px;background:var(--bd);margin:5px 0}
+.pop .act{display:flex;gap:6px;padding:4px 5px 2px}
+.pop .act button{flex:1;height:28px;border:1px solid var(--bd2);border-radius:5px;background:#fff;
+  font-size:11.5px;font-weight:600;color:var(--tx2)}
+.pop .act button:hover{background:var(--hover)}
+.drop.act2{border-color:var(--a700);background:var(--a50);color:var(--a900)}
+.drop .bdg{background:var(--a700);color:#fff;border-radius:9px;min-width:17px;height:17px;padding:0 5px;
+  display:inline-grid;place-items:center;font-size:10.5px;font-weight:700}
+.picker.act2{background:var(--a50);color:var(--a900);font-weight:700}
+thead th.srt{cursor:pointer;user-select:none}
+thead th.srt:hover{color:var(--tx)}
+thead th .ar{display:inline-block;margin-left:3px;opacity:.45}
+thead th.on{color:var(--a700)}
+thead th.on .ar{opacity:1}
+.gearbtn{border:0;background:none;color:var(--tx3);font-size:14px;line-height:1;padding:2px 4px;border-radius:4px}
+.gearbtn:hover{background:var(--hover);color:var(--tx)}
+.empty{padding:48px 20px;text-align:center;color:var(--tx3);font-size:13px}
+.empty b{display:block;color:var(--tx2);font-size:14px;font-weight:700;margin-bottom:5px}
+.clr{height:32px;padding:0 11px;border:0;background:none;border-radius:16px;font-size:12.5px;
+  font-weight:600;color:var(--tx2)}
+.clr:hover{background:var(--hover);color:var(--red)}
+.bar2{height:4px;border-radius:2px;background:var(--a200);margin-top:5px}
+.card .brow{cursor:pointer}
+.card .brow.sel{background:var(--sel)}
+.rowlink{cursor:pointer}
+
+.bell{position:relative}
+.bdot{position:absolute;top:4px;right:4px;width:15px;height:15px;border-radius:50%;background:var(--red);
+  color:#fff;font-size:9.5px;font-weight:700;display:grid;place-items:center;font-style:normal;line-height:1}
+.steps{display:flex;align-items:center;gap:0;margin-bottom:18px}
+.step{display:flex;align-items:center;gap:8px;padding:0 16px 0 0}
+.step .n{width:24px;height:24px;border-radius:50%;background:var(--hover);color:var(--tx3);
+  display:grid;place-items:center;font-size:11.5px;font-weight:700}
+.step.on .n{background:var(--a700);color:#fff}
+.step.done .n{background:var(--a200);color:var(--a900)}
+.step .l{font-size:12.5px;color:var(--tx3);font-weight:600}
+.step.on .l{color:var(--tx)}
+.step:after{content:"";width:22px;height:1px;background:var(--bd2);margin-left:8px}
+.step:last-child:after{display:none}
+.sumgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:18px}
+.sum{border:1px solid var(--bd);border-radius:9px;padding:12px 14px}
+.sum .l{font-size:12px;color:var(--tx2)}
+.sum .v{font-size:24px;font-weight:700;line-height:1.3;margin-top:2px}
+.sum.err{border-color:#E6B3AB;background:#FDF8F7}
+.sum.err .v{color:var(--red)}
+.sum.warn2{border-color:#E3C68C;background:#FDFAF4}
+.sum.warn2 .v{color:var(--amber)}
+.diff{border:1px solid var(--bd);border-radius:9px;padding:14px 16px;margin-bottom:12px}
+.diff.bad2{border-color:#E6B3AB}
+.diff h3{font-size:13px;font-weight:700;margin-bottom:3px;display:flex;align-items:center;gap:8px}
+.diff .src{font-size:11.5px;color:var(--tx3);margin-bottom:10px}
+.dtab{display:grid;grid-template-columns:76px 1fr 1fr;gap:4px 14px;font-size:12.5px;margin:10px 0}
+.dtab .hd{font-size:11px;color:var(--tx3);font-weight:600}
+.dtab .old{color:var(--tx2)}
+.dtab .new{font-weight:700}
+.hist{background:var(--hover);border-radius:6px;padding:9px 11px;margin:10px 0;font-size:11.5px;color:var(--tx2)}
+.hist .hl{display:flex;gap:10px;padding:2px 0}
+.hist .hl b{font-weight:600;color:var(--tx)}
+.verdict{font-size:12.5px;color:var(--a900);background:var(--a50);border-left:3px solid var(--a400);
+  padding:8px 12px;border-radius:0 5px 5px 0;margin:10px 0}
+.verdict.w{color:var(--amber);background:#FDF8F0;border-left-color:#E3C68C}
+.acts{display:flex;gap:8px;margin-top:12px}
+.chk{display:flex;align-items:flex-start;gap:11px;padding:11px 14px;border-bottom:1px solid var(--bd)}
+.chk:last-child{border-bottom:none}
+.chk .ic2{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;
+  font-size:11px;font-weight:700;color:#fff;margin-top:1px}
+.chk .tt2{font-size:13px;font-weight:600}
+.chk .ds{font-size:11.5px;color:var(--tx2);margin-top:1px}
+.chk .rt2{margin-left:auto;display:flex;align-items:center;gap:10px}
+.tokrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.tok{border:1px solid var(--bd2);border-radius:5px;padding:3px 9px;font-size:11.5px;
+  font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--hover);color:var(--tx2)}
+.prev{background:var(--a50);border:1px solid var(--a400);border-radius:6px;padding:10px 13px;
+  font-size:15px;font-weight:700;font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--a900);margin-top:8px}
+.orgtree{font-size:13px}
+.orgtree .on2{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:5px}
+.orgtree .on2:hover{background:var(--hover)}
+.orgtree .on2 .ed{margin-left:auto;display:flex;gap:4px;opacity:0}
+.orgtree .on2:hover .ed{opacity:1}
+.mini{border:0;background:none;color:var(--tx3);font-size:11.5px;padding:2px 6px;border-radius:4px}
+.mini:hover{background:var(--bd);color:var(--tx)}
+.npop{width:400px;max-height:430px}
+.nitem{display:flex;gap:10px;padding:10px 11px;border-bottom:1px solid var(--bd)}
+.nitem:last-child{border-bottom:none}
+.nitem:hover{background:var(--hover)}
+.nitem .nb{width:7px;height:7px;border-radius:50%;flex:0 0 auto;margin-top:6px}
+.nitem .nt{font-size:12.5px;font-weight:600;line-height:1.4}
+.nitem .nd{font-size:11.5px;color:var(--tx2);line-height:1.4}
+.nitem .nr{margin-left:auto;font-size:11px;color:var(--tx3);white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<nav class="nav">
+  <div class="logo">자산</div>
+  <button data-go="dash"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>대시보드</button>
+  <button data-go="sw" class="on"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>소프트웨어</button>
+  <button data-go="hw"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg>IT 자산</button>
+  <button data-go="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>자산 등록</button>
+  <button data-go="check"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>정합성 점검</button>
+  <div class="sp"></div>
+  <button data-go="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>설정</button>
+</nav>
+
+<div class="main">
+  <div class="top">
+    <div class="org"><span class="odot"></span>예시 회사</div>
+    <button class="picker" id="pk-dept">전체 부서 <i class="caret"></i></button>
+    <button class="picker" id="pk-fy">2026 회계연도 <i class="caret"></i></button>
+    <div class="gsearch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>검색<span class="kbd">⌘K</span></div>
+    <button class="ib bell" id="bell" data-pop="n"><svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 006 8c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10.5 21a2 2 0 003 0"/></svg><i class="bdot" id="bdot"></i></button>
+    <div class="ib"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 113.5 2.3c-.6.3-1 .9-1 1.7"/><path d="M12 17h.01"/></svg></div>
+    <div class="av">SL</div>
+  </div>
+
+<!-- 대시보드 -->
+<div class="page" id="p-dash">
+  <div class="head">
+    <div><h1>대시보드</h1><div class="sub" id="dash-sub">2026년 11월 3일 기준</div></div>
+    <div class="right">
+      <button class="btn"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>증적 내보내기</button>
+      <button class="btn pri" data-go="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>자산 등록</button>
+    </div>
+  </div>
+  <div class="kpis" id="dash-kpi"></div>
+  <div class="grid2">
+    <div class="panel"><h2>월 비용 추이<span class="mo">⋯</span></h2>
+      <div class="ph">환율 변동과 좌석 증감이 반영된 실지출임. 단위 천원</div>
+      <div class="bars" id="dash-bars"></div></div>
+    <div class="panel"><h2>용도별 월 비용<span class="mo">⋯</span></h2>
+      <div class="ph">소프트웨어만 집계함</div><div id="dash-use"></div></div>
+  </div>
+  <div class="grid2">
+    <div class="panel"><h2>만료 임박<span class="mo">⋯</span></h2>
+      <div class="ph">90일 이내에 갱신 판단이 필요한 자산임</div><div class="lst" id="dash-exp"></div></div>
+    <div class="panel"><h2>최근 변경<span class="mo">⋯</span></h2>
+      <div class="ph">기록은 추가만 되고 지워지지 않음</div><div class="lst" id="dash-ev"></div></div>
+  </div>
+  <div class="note">데모 v4.0 · 2026-11-03 · 데이터는 모두 예시임. 사람 이름은 마스킹 처리함</div>
+</div>
+
+<!-- 소프트웨어 -->
+<div class="page on" id="p-sw">
+  <div class="head">
+    <div><h1>소프트웨어 현황</h1><div class="sub">구독 중인 SaaS와 설치형 소프트웨어를 한 곳에서 관리함</div></div>
+    <div class="right">
+      <button class="btn"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7"/></svg>조회 조건 저장</button>
+      <button class="btn" data-go="imp"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 17v3h16v-3"/></svg>가져오기</button>
+      <button class="btn"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>내보내기</button>
+      <button class="btn pri" data-go="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>자산 등록</button>
+    </div>
+  </div>
+  <div class="filters" id="fl-sw"></div>
+  <div class="cards" id="cd-sw"></div>
+  <div class="tw"><table><thead id="th-sw"></thead><tbody id="tb-sw"></tbody></table><div class="foot" id="ft-sw"></div></div>
+  <div class="note">
+    이용자 수가 좌석 수를 넘으면 라이선스 위반임. 막대가 가장 진한 붉은색으로 바뀜<br>
+    요약 카드의 항목을 누르면 그 조건으로 걸러짐. 다시 누르면 풀림
+  </div>
+</div>
+
+<!-- IT 자산 -->
+<div class="page" id="p-hw">
+  <div class="head">
+    <div><h1>IT 자산 현황</h1><div class="sub">PC, 모바일, 주변기기, 네트워크 장비를 한 곳에서 관리함</div></div>
+    <div class="right">
+      <button class="btn"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7"/></svg>조회 조건 저장</button>
+      <button class="btn" data-go="imp"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 17v3h16v-3"/></svg>가져오기</button>
+      <button class="btn"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>내보내기</button>
+      <button class="btn pri" data-go="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>자산 등록</button>
+    </div>
+  </div>
+  <div class="filters" id="fl-hw"></div>
+  <div class="cards" id="cd-hw"></div>
+  <div class="tw"><table><thead id="th-hw"></thead><tbody id="tb-hw"></tbody></table><div class="foot" id="ft-hw"></div></div>
+  <div class="note">
+    보증이 끝난 자산도 쓰고 있으면 상태는 사용 중임. 만료 상태는 내용연수가 끝난 경우이며 폐기와 별개임<br>
+    암호화 열은 PC, 모바일, 서버에만 해당함. 다른 소분류는 입력칸 자체가 없음
+  </div>
+</div>
+
+<!-- 상세 -->
+<div class="page" id="p-detail">
+  <div class="crumb" id="dt-crumb"></div>
+  <div class="dhead" id="dt-head"></div>
+  <div class="tabs" id="dt-tabs"></div>
+  <div id="dt-body"></div>
+</div>
+
+<!-- 등록 -->
+<div class="page" id="p-new">
+  <div class="head">
+    <div><h1>자산 등록</h1><div class="sub">소분류를 고르면 아래 입력칸이 바뀜</div></div>
+  </div>
+  <div class="newgrid">
+    <div class="form">
+      <div class="fsec">
+        <h2>분류</h2><div class="fh">대분류를 먼저 고른 뒤 소분류를 고름</div>
+        <div class="fi full" style="margin-bottom:14px"><label>대분류<span class="rq">*</span></label>
+          <div class="seg" id="seg-major">
+            <button class="on" data-major="sw">소프트웨어 / SaaS</button>
+            <button data-major="hw">IT 자산</button></div></div>
+        <div class="fi full"><label>소분류<span class="rq">*</span></label><div class="seg" id="seg-minor"></div></div>
+      </div>
+      <div class="fsec">
+        <h2>공통 속성</h2><div class="fh">모든 자산이 같이 쓰는 14개 칸임</div>
+        <div class="fg">
+          <div class="fi"><label>자산 번호</label><input id="f-code" readonly><span class="hint">대분류와 연도에 맞춰 자동으로 매겨짐</span></div>
+          <div class="fi"><label>자산명<span class="rq">*</span></label><input class="req" placeholder="예: Slack"></div>
+          <div class="fi"><label>용도<span class="rq">*</span></label><select class="req"><option value="">선택</option><option>업무</option><option>개발</option><option>보안</option><option>디자인</option><option>기타</option></select></div>
+          <div class="fi"><label>상태<span class="rq">*</span></label><select class="req"><option>사용 중</option><option>보관</option><option>수리</option><option>만료</option><option>폐기</option></select></div>
+          <div class="fi"><label>사용 부서<span class="rq">*</span></label><select class="req"><option value="">선택</option><option>전사</option><option>경영지원</option><option>개발</option><option>디자인</option><option>정보보안</option><option>영업</option></select></div>
+          <div class="fi"><label>관리 책임자<span class="rq">*</span></label><select class="req"><option value="">선택</option><option>김○○ · 정보보안</option><option>이○○ · 개발</option></select></div>
+          <div class="fi"><label>사용자</label><select><option>비어 있음</option><option>김○○</option><option>이○○</option><option>박○○</option></select></div>
+          <div class="fi"><label>도입일<span class="rq">*</span></label><input class="req" type="date" value="2026-11-03"></div>
+          <div class="fi"><label>만료일</label><input type="date"><span class="hint">없으면 비워 둠</span></div>
+          <div class="fi"><label>금액</label><input placeholder="0" inputmode="numeric"></div>
+          <div class="fi"><label>통화</label><select><option>KRW</option><option>USD</option><option>JPY</option><option>EUR</option></select></div>
+          <div class="fi"><label>부가세</label><div class="seg"><button class="on">포함</button><button>미포함</button></div></div>
+          <div class="fi full"><label>중요도 등급<span class="rq">*</span></label>
+            <div class="cia">
+              <select class="req cia-s"><option value="">기밀성 선택</option><option>하</option><option>중</option><option>상</option></select>
+              <select class="req cia-s"><option value="">무결성 선택</option><option>하</option><option>중</option><option>상</option></select>
+              <select class="req cia-s"><option value="">가용성 선택</option><option>하</option><option>중</option><option>상</option></select>
+            </div><span class="hint" id="cia-hint">세 값을 고르면 종합 등급이 자동으로 산출됨</span></div>
+          <div class="fi full"><label>비고</label><textarea placeholder="자유 입력"></textarea></div>
+        </div>
+      </div>
+      <div class="dyn">
+        <div class="dh"><span id="dyn-title">SaaS 구독 전용 속성</span></div>
+        <div class="fh">이 영역은 소분류에 따라 통째로 바뀜</div>
+        <div class="fg" id="dyn-fields"></div>
+      </div>
+      <div class="formfoot">
+        <button class="btn">취소</button><button class="btn">임시 저장</button><button class="btn pri">등록</button>
+      </div>
+    </div>
+    <aside class="side">
+      <div class="sbox">
+        <h3>아직 비어 있는 필수 항목</h3>
+        <div id="req-list"></div>
+        <div class="sline tot">남은 항목<b id="req-cnt">0개</b></div>
+      </div>
+      <div class="sbox">
+        <h3>이 자산을 등록하면</h3>
+        <div class="ck"><i></i><span>자산 번호가 매겨지고 목록에 나타남</span></div>
+        <div class="ck"><i></i><span>등록 기록이 남음. 누가 언제 넣었는지 추적됨</span></div>
+        <div class="ck"><i></i><span>만료일을 넣으면 60일 전부터 알림 대상이 됨</span></div>
+        <div class="ck"><i></i><span>중요도 등급은 ISMS-P 증적에 그대로 들어감</span></div>
+      </div>
+      <div class="sbox">
+        <h3>처음이라면 여기만 주의</h3>
+        <p><b style="color:var(--tx2)">중요도 등급</b>은 나중에 바꾸면 5년 보관 기록이 남음. 모르겠으면 관리 책임자에게 묻고 넣는 편이 나음</p>
+        <p style="margin-top:8px"><b style="color:var(--tx2)">라이선스 키와 관리자 계정</b>은 끝 네 자리만 화면에 보임. 전체 값이 필요하면 보안 담당자에게 요청해야 하고, 열람 사실이 기록에 남음</p>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- 가져오기 -->
+<div class="page" id="p-imp">
+  <div class="head">
+    <div><h1>가져오기</h1><div class="sub">저장하기 전에 무엇이 바뀌는지 먼저 보여줌</div></div>
+    <div class="right"><button class="btn" data-go="sw">취소</button></div>
+  </div>
+  <div class="steps">
+    <div class="step done"><span class="n">1</span><span class="l">파일 올림</span></div>
+    <div class="step done"><span class="n">2</span><span class="l">열 맞춤</span></div>
+    <div class="step on"><span class="n">3</span><span class="l">검사와 미리보기</span></div>
+    <div class="step"><span class="n">4</span><span class="l">실행</span></div>
+    <div class="step"><span class="n">5</span><span class="l">결과</span></div>
+  </div>
+
+  <div class="panel" style="margin-bottom:16px">
+    <h2>asset-2026-11.csv</h2>
+    <div class="ph">112행 · 올린 사람 김○○ · 2026-11-03 19:12 · 같은 자산 판정 기준: 자산번호 먼저, 없으면 시리얼</div>
+  </div>
+
+  <div class="sumgrid">
+    <div class="sum"><div class="l">신규</div><div class="v num">38</div></div>
+    <div class="sum"><div class="l">수정</div><div class="v num">24</div></div>
+    <div class="sum"><div class="l">변화 없음</div><div class="v num" style="color:var(--tx3)">47</div></div>
+    <div class="sum warn2"><div class="l">불일치</div><div class="v num">2</div></div>
+    <div class="sum err"><div class="l">오류 · 충돌</div><div class="v num">1</div></div>
+  </div>
+
+  <h2 style="font-size:14px;font-weight:700;margin:0 0 10px">확인이 필요한 3건</h2>
+
+  <div class="diff">
+    <h3>자산번호는 같은데 시리얼이 다름 <span class="tag warn">7행</span></h3>
+    <div class="src">HW-2024-001 · MacBook Pro 14 · 김○○</div>
+    <div class="dtab">
+      <span class="hd"></span><span class="hd">기존</span><span class="hd">CSV</span>
+      <span>시리얼</span><span class="old num">C02XY1234</span><span class="new num">C02ZZ9999</span>
+    </div>
+    <div class="hist">
+      <div class="hl"><b>2024-03-12</b> 등록 · 시리얼 C02XY1234</div>
+      <div class="hl">이후 시리얼이 바뀐 기록 없음</div>
+    </div>
+    <div class="verdict w">시리얼이 한 번도 바뀐 적 없음. CSV 쪽이 다른 장비이거나 잘못 적힌 값일 수 있음</div>
+    <div class="acts"><button class="btn">CSV 값으로 바꿈</button><button class="btn">이 행 건너뜀</button><button class="btn">새 자산으로 등록</button></div>
+  </div>
+
+  <div class="diff">
+    <h3>시리얼은 같은데 자산번호가 다름 <span class="tag warn">23행</span></h3>
+    <div class="src">C02AB5678 · ThinkPad X1 Carbon · 박○○</div>
+    <div class="dtab">
+      <span class="hd"></span><span class="hd">기존</span><span class="hd">CSV</span>
+      <span>자산번호</span><span class="old num">HW-2023-014</span><span class="new num">TC-0042</span>
+    </div>
+    <div class="hist">
+      <div class="hl"><b>2023-08-01</b> 등록 · 번호 TC-0042</div>
+      <div class="hl"><b>2024-01-15</b> 번호 변경 · TC-0042 → HW-2023-014</div>
+    </div>
+    <div class="verdict">CSV가 이전 번호를 쓰고 있음. 같은 자산으로 보임</div>
+    <div class="acts"><button class="btn pri">이 자산으로 연결</button><button class="btn">건너뜀</button></div>
+  </div>
+
+  <div class="diff bad2">
+    <h3>파일 안에서 같은 시리얼이 두 번 나옴 <span class="tag bad">41행, 88행</span></h3>
+    <div class="src">C02QQ7777</div>
+    <div class="dtab">
+      <span class="hd"></span><span class="hd">41행</span><span class="hd">88행</span>
+      <span>자산명</span><span class="old">MacBook Air 13</span><span class="new">MacBook Air 15</span>
+      <span>사용자</span><span class="old">한○○</span><span class="new">윤○○</span>
+    </div>
+    <div class="verdict w">어느 행이 맞는지 알 수 없어 둘 다 제외함. 파일을 고쳐서 다시 올려야 함</div>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h2>덮어쓰지 않는 칸</h2>
+    <div class="ph" style="margin-bottom:8px">자동으로 산출되는 값이라 열 맞춤에서 선택할 수 없음</div>
+    <div class="tokrow">
+      <span class="tok">중요도 등급</span><span class="tok">이용자 수</span>
+      <span class="tok">종합 등급</span><span class="tok">만료 여부</span>
+    </div>
+    <div class="ph" style="margin-top:10px">CSV의 빈 칸은 값을 지우라는 뜻이 아니라 건드리지 말라는 뜻임. 실제로 비우려면 칸에 <b>-</b> 를 적음</div>
+  </div>
+
+  <div class="formfoot" style="margin-top:16px">
+    <button class="btn">파일 다시 올림</button>
+    <button class="btn pri">62건 실행</button>
+  </div>
+  <div class="note">실행 후 3개월 안에는 되돌릴 수 있음. 올린 파일은 1개월 보관함</div>
+</div>
+
+<!-- 정합성 점검 -->
+<div class="page" id="p-check">
+  <div class="head">
+    <div><h1>정합성 점검</h1><div class="sub">데이터가 어긋난 지점을 찾음. 심사 전에 한 번 돌려보는 용도임</div></div>
+    <div class="right">
+      <button class="btn"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-2.3-5.6"/><path d="M20 4v5h-5"/></svg>다시 검사</button>
+      <button class="btn">결과 내보내기</button>
+    </div>
+  </div>
+  <div class="kpis" style="grid-template-columns:repeat(3,1fr)">
+    <div class="kpi"><div class="lb">오류</div><div class="vv num" style="color:var(--red)">4</div><div class="df">고쳐야 넘어감</div></div>
+    <div class="kpi"><div class="lb">경고</div><div class="vv num" style="color:var(--amber)">6</div><div class="df">확인이 필요함</div></div>
+    <div class="kpi"><div class="lb">안내</div><div class="vv num" style="color:var(--tx3)">11</div><div class="df">끌 수 있음</div></div>
+  </div>
+  <div class="tw" id="chk-list"></div>
+  <div class="note">마지막 검사 2026-11-03 19:14 · 자산 147건과 계정 25건을 대상으로 함</div>
+</div>
+
+<!-- 설정 -->
+<div class="page" id="p-set">
+  <div class="head"><div><h1>설정</h1><div class="sub">양식과 조직, 알림 주기를 여기서 바꿈</div></div></div>
+  <div class="tabs" id="set-tabs">
+    <button class="on" data-stab="s1">자산번호 양식</button>
+    <button data-stab="s2">조직과 직무</button>
+    <button data-stab="s3">알림</button>
+    <button data-stab="s4">보관 기간</button>
+  </div>
+  <div class="tp on" id="s1">
+    <div class="newgrid">
+      <div class="form">
+        <div class="fsec">
+          <h2>번호 양식</h2><div class="fh">토큰을 조합해 만듦. 아래에 미리보기가 바로 나옴</div>
+          <div class="fg">
+            <div class="fi full"><label>소프트웨어</label><input id="fmt-sw" value="{대분류}-{연도}-{일련:3}">
+              <div class="prev" id="prev-sw">SW-2026-039</div></div>
+            <div class="fi full"><label>IT 자산</label><input id="fmt-hw" value="{대분류}-{연도}-{일련:3}">
+              <div class="prev" id="prev-hw">HW-2026-110</div></div>
+            <div class="fi full"><label>쓸 수 있는 토큰</label>
+              <div class="tokrow"><span class="tok">{대분류}</span><span class="tok">{소분류}</span>
+                <span class="tok">{연도}</span><span class="tok">{월}</span><span class="tok">{일련:3}</span></div></div>
+            <div class="fi"><label>일련번호 되돌리기</label><select><option>매년 되돌림</option><option>되돌리지 않음</option></select></div>
+            <div class="fi"><label>세는 단위</label><select><option>대분류별로 따로</option><option>전체 통합</option></select></div>
+          </div>
+        </div>
+      </div>
+      <aside class="side">
+        <div class="sbox"><h3>양식을 바꾸면</h3>
+          <p>이미 매겨진 번호는 바뀌지 않음. 바꾼 날 이후 등록하는 자산부터 새 양식이 적용됨</p>
+          <p style="margin-top:8px">한동안 두 형식이 섞임. 이전 번호로도 검색되므로 과거 증적을 찾는 데는 문제가 없음</p></div>
+        <div class="sbox"><h3>번호를 직접 고칠 때</h3>
+          <p>등록과 수정 화면에서 번호를 직접 넣을 수 있음. 겹치면 저장되지 않고 다음 번호를 제안함</p>
+          <p style="margin-top:8px">바꾸면 이전 번호가 따로 보관되고, 변경 기록은 5년 남음</p></div>
+      </aside>
+    </div>
+  </div>
+  <div class="tp" id="s2">
+    <div class="cards" style="grid-template-columns:1fr 1fr">
+      <div class="card"><h2>조직<span class="mo">⋯</span></h2>
+        <div class="ph" style="font-size:11.5px;color:var(--tx3);margin:-2px 0 6px">상위 조직을 지정하는 방식이라 몇 단계든 됨</div>
+        <div class="orgtree" id="orgtree"></div>
+        <div style="margin-top:10px"><button class="btn sm">+ 조직 추가</button></div>
+      </div>
+      <div class="card"><h2>직무와 기본 등급<span class="mo">⋯</span></h2>
+        <div class="ph" style="font-size:11.5px;color:var(--tx3);margin:-2px 0 6px">PC와 모바일의 중요도가 여기서 나옴</div>
+        <div id="roletab"></div>
+        <div style="margin-top:10px"><button class="btn sm">+ 직무 추가</button></div>
+      </div>
+    </div>
+    <div class="note">쓰고 있는 조직이나 직무는 지울 수 없음. 연결된 사람 수를 보여주고 사용 끄기로 안내함</div>
+  </div>
+  <div class="tp" id="s3">
+    <div class="tw"><table><thead><tr><th>알림</th><th style="width:150px">시작</th>
+      <th style="width:110px">반복</th><th style="width:170px">받는 사람</th></tr></thead>
+      <tbody id="alarmtab"></tbody></table>
+      <div class="foot"><span>조건이 풀리면 목록에서 사라짐. 보류를 누르면 7일 뒤에 다시 뜸</span></div></div>
+    <div class="note">1단계에서는 화면 안쪽에만 표시함. Slack과 메일은 2단계에 붙임</div>
+  </div>
+  <div class="tp" id="s4">
+    <div class="tw"><table><thead><tr><th>대상</th><th style="width:140px">보관</th><th>근거</th></tr></thead><tbody>
+      <tr><td>자산 변경 기록</td><td><b>3년</b></td><td class="mu">3년이 지나면 그 시점 현황을 기준선으로 고정하고 앞선 기록을 지움</td></tr>
+      <tr><td>중요 변경 기록</td><td><b>5년</b></td><td class="mu">등급 변경, 폐기, 반출, 분실, 번호 변경</td></tr>
+      <tr><td>조작 기록</td><td><b>5년</b></td><td class="mu">로그인, 권한 변경, 계정 생성, 내보내기, 마스킹 값 열람</td></tr>
+      <tr><td>가져오기 원본 파일</td><td><b>1개월</b></td><td class="mu">사람 이름이 들어가므로 짧게 둠</td></tr>
+      <tr><td>되돌리기</td><td><b>3개월 · 3개 버전</b></td><td class="mu">변경이 있었던 시점 기준</td></tr>
+    </tbody></table></div>
+  </div>
+</div>
+
+</div></div>
+
+<script>
+/* ===== 공통 ===== */
+const TODAY = new Date(2026,10,3);
+const days = s => s ? Math.round((new Date(s+'T00:00:00') - TODAY)/86400000) : null;
+const won  = n => n.toLocaleString('ko-KR');
+const uCls = p => p>100?'u4': p>=95?'u3': p>=80?'u2': p>=60?'u1':'u0';
+const dCls = d => d===null?'': d<=15?'d3': d<=30?'d2': d<=60?'d1':'d0';
+const dTxt = d => d===null?'': (d>=0?'D-'+d : (-d>365?'보증 종료':'D+'+(-d)));
+const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const ICO = {
+  ok:'<svg viewBox="0 0 24 24" fill="none" stroke="#2F7D4F" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.9"/></svg>',
+  warn:'<svg viewBox="0 0 24 24" fill="none" stroke="#A66A0D" stroke-width="1.8"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>',
+  bad:'<svg viewBox="0 0 24 24" fill="none" stroke="#B5392B" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16h.01"/></svg>',
+  rev:'<svg viewBox="0 0 24 24" fill="none" stroke="#878689" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.6a2.5 2.5 0 113.5 2.3c-.6.3-1 .9-1 1.7"/><path d="M12 17h.01"/></svg>',
+  stock:'<svg viewBox="0 0 24 24" fill="none" stroke="#375281" stroke-width="1.8"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M4 11h16"/></svg>',
+  wipe:'<svg viewBox="0 0 24 24" fill="none" stroke="#A66A0D" stroke-width="1.8"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/><path d="M12 11v5"/></svg>',
+  fix:'<svg viewBox="0 0 24 24" fill="none" stroke="#A66A0D" stroke-width="1.8"><path d="M14.5 5.5a4 4 0 00-5.3 5.3L4 16v4h4l5.2-5.2a4 4 0 005.3-5.3l-2.6 2.6-2.4-2.4z"/></svg>'
+};
+const SLBL = {ok:'사용 중',warn:'만료 임박',bad:'만료 지남',rev:'검토 필요',stock:'재고',wipe:'초기화 대기',fix:'수리'};
+const stCell = k => '<span class="st">'+ICO[k]+SLBL[k]+'</span>';
+const SCOL = {ok:'#2F7D4F',warn:'#A66A0D',bad:'#B5392B',rev:'#AFAEB4',stock:'#375281',wipe:'#A66A0D',fix:'#A66A0D'};
+
+/* ===== 데이터 ===== */
+const SWK=['n','bg','ab','mi','us','dp','u','s','pay','cost','exp','intro','pii','sec'];
+const SW=[
+['Slack','#4A154B','Sl','SaaS 구독','업무','전사',33,33,'연간',412500,'2027-03-14','2024-03-14',1,'2026-08-14'],
+['Google Workspace','#1A73E8','G','SaaS 구독','업무','전사',28,33,'연간',330000,'2027-01-31','2023-02-01',1,'2026-08-14'],
+['Claude Code','#C96442','Cl','SaaS 구독','개발','개발',5,5,'월간',465116,'2026-11-24','2025-11-24',0,'2026-09-02'],
+['Notion','#191919','N','SaaS 구독','업무','전사',31,33,'연간',198000,'2027-05-02','2024-05-02',1,'2026-08-14'],
+['Adobe Creative Cloud','#D7263D','Ad','설치형 소프트웨어','디자인','디자인',2,3,'연간',231000,'2026-10-24','2022-10-24',0,'2025-05-20'],
+['GitHub Team','#24292F','Gh','SaaS 구독','개발','개발',8,8,'월간',52800,'2026-12-01','2023-12-01',0,'2026-09-02'],
+['Microsoft 365','#0078D4','MS','설치형 소프트웨어','업무','전사',33,33,'연간',495000,'2027-08-15','2021-08-15',1,'2026-08-14'],
+['1Password','#1D4ED8','1P','SaaS 구독','보안','전사',30,33,'연간',165000,'2027-04-09','2024-04-09',1,'2026-08-14'],
+['ESET Endpoint Security','#0B6E4F','ES','설치형 소프트웨어','보안','정보보안',42,45,'연간',187500,'2027-06-30','2022-06-30',0,'2026-07-11'],
+['Jamf Now','#5A5A5A','Jm','SaaS 구독','보안','정보보안',18,20,'월간',66000,'2026-11-18','2025-11-18',0,'2026-07-11'],
+['Figma','#A259FF','Fg','SaaS 구독','디자인','디자인',7,6,'연간',108000,'2027-02-18','2024-02-18',0,null],
+['Jira','#0052CC','Jr','SaaS 구독','개발','개발',4,10,'월간',44000,'2027-07-01','2025-07-01',0,'2026-09-02'],
+['Zoom','#2D8CFF','Zm','SaaS 구독','업무','전사',3,5,'월간',82500,'2027-03-30','2024-03-30',1,'2026-08-14'],
+['draw.io','#7A8785','dr','무료 · 오픈소스','업무','전사',12,null,'무료',0,null,'2025-04-02',0,null],
+['Confluence','#0052CC','Cf','SaaS 구독','개발','개발',10,10,'월간',38500,'2027-07-01','2025-07-01',0,'2026-09-02'],
+['Sentry','#362D59','Se','SaaS 구독','개발','개발',6,10,'월간',39600,'2027-01-15','2025-01-15',0,'2026-09-02'],
+['Datadog','#632CA6','Dd','SaaS 구독','개발','개발',5,5,'월간',198000,'2026-12-20','2025-12-20',0,'2026-09-02'],
+['Vercel Pro','#000000','Vc','SaaS 구독','개발','개발',4,5,'월간',110000,'2027-04-22','2025-04-22',0,'2026-09-02'],
+['Cloudflare Pro','#F38020','Cf','SaaS 구독','개발','개발',1,1,'월간',33000,'2027-02-05','2024-02-05',0,'2026-09-02'],
+['AWS Support','#FF9900','AW','SaaS 구독','개발','개발',1,1,'월간',132000,'2027-06-01','2023-06-01',0,'2026-09-02'],
+['Postman Team','#FF6C37','Pm','SaaS 구독','개발','개발',6,8,'월간',46200,'2027-05-10','2025-05-10',0,'2026-09-02'],
+['Sourcetree','#0052CC','St','무료 · 오픈소스','개발','개발',8,null,'무료',0,null,'2024-01-10',0,'2026-09-02'],
+['DBeaver CE','#382923','Db','무료 · 오픈소스','개발','개발',5,null,'무료',0,null,'2024-01-10',0,null],
+['Adobe Acrobat Pro','#D7263D','Ac','설치형 소프트웨어','업무','경영지원',4,5,'연간',93500,'2027-09-01','2024-09-01',1,'2026-08-14'],
+['한글과컴퓨터 한컴오피스','#1E6FD9','Hc','설치형 소프트웨어','업무','경영지원',12,15,'영구',0,null,'2023-03-20',0,'2026-08-14'],
+['AhnLab V3','#005BAC','V3','설치형 소프트웨어','보안','정보보안',15,20,'연간',55000,'2027-03-01','2024-03-01',0,'2026-07-11'],
+['Wireshark','#1679A7','Ws','무료 · 오픈소스','보안','정보보안',2,null,'무료',0,null,'2024-06-01',0,'2026-07-11'],
+['Nessus Professional','#00558C','Ns','SaaS 구독','보안','정보보안',1,1,'연간',385000,'2027-05-18','2025-05-18',0,'2026-07-11'],
+['KnowBe4','#FF6B00','Kb','SaaS 구독','보안','정보보안',33,33,'연간',247500,'2027-10-01','2025-10-01',1,'2026-07-11'],
+['Dooray','#0C8CE9','Do','SaaS 구독','업무','경영지원',33,33,'연간',181500,'2027-01-05','2023-01-05',1,'2026-08-14'],
+['더존 iCUBE','#004098','Dz','설치형 소프트웨어','업무','경영지원',6,6,'연간',440000,'2027-04-01','2022-04-01',1,'2026-08-14'],
+['Salesforce Essentials','#00A1E0','Sf','SaaS 구독','업무','영업',5,5,'연간',137500,'2027-02-28','2025-02-28',1,'2026-08-14'],
+['Channel Talk','#3B82F6','Ch','SaaS 구독','업무','영업',8,10,'월간',99000,'2027-08-20','2025-08-20',1,'2026-08-14'],
+['Canva Pro','#00C4CC','Cv','SaaS 구독','디자인','디자인',5,5,'연간',66000,'2027-06-12','2025-06-12',0,'2026-05-20'],
+['Sketch','#F7B500','Sk','설치형 소프트웨어','디자인','디자인',1,2,'연간',27500,'2026-12-08','2024-12-08',0,'2025-05-20'],
+['GIMP','#5C5543','Gi','무료 · 오픈소스','디자인','디자인',3,null,'무료',0,null,'2024-02-14',0,null],
+['Google Workspace 추가 저장소','#1A73E8','GS','SaaS 구독','기타','전사',1,1,'월간',22000,'2027-01-31','2025-01-31',0,'2026-08-14'],
+['도메인 · SSL','#2F6F68','DN','기타','기타','정보보안',1,1,'연간',134084,'2027-05-30','2021-05-30',0,'2026-07-11'],
+['자산 원장 시스템','#0E5C55','AL','내부시스템','업무','정보보안',14,null,'미산정',0,null,'2026-11-01',1,'2026-10-20'],
+['사내 포털','#0E5C55','PT','내부시스템','업무','경영지원',33,null,'미산정',0,null,'2024-05-10',1,'2026-08-14'],
+['운영 관리 콘솔','#0E5C55','OP','내부시스템','개발','개발',6,null,'미산정',0,null,'2023-09-01',1,'2026-09-02']
+].map(r=>Object.fromEntries(SWK.map((k,i)=>[k,r[i]])));
+
+/* 사람 */
+const PPLK=['nm','email','org','role','st'];
+const PPL=[
+['김○○','kim.hw@example.com','정보보안팀','정보보안','재직'],
+['이○○','lee.js@example.com','플랫폼개발팀','개발','재직'],
+['박○○','park.mj@example.com','플랫폼개발팀','개발','재직'],
+['최○○','choi.sy@example.com','디자인팀','디자인','재직'],
+['정○○','jung.dh@example.com','서비스개발팀','개발','재직'],
+['강○○','kang.hj@example.com','경영지원팀','총무','재직'],
+['윤○○','yoon.tk@example.com','서비스개발팀','개발','재직'],
+['한○○','han.sm@example.com','영업팀','영업','재직'],
+['오○○','oh.jw@example.com','영업팀','영업','퇴직'],
+['서○○','seo.yn@example.com','경영지원팀','인사','재직']
+].map(r=>Object.fromEntries(PPLK.map((k,i)=>[k,r[i]])));
+
+/* 조직 트리 */
+const ORG=[
+{id:1,nm:'예시 회사',pid:null},
+{id:2,nm:'경영',pid:1},{id:3,nm:'개발본부',pid:1},{id:4,nm:'디자인팀',pid:1},
+{id:5,nm:'영업팀',pid:1},{id:6,nm:'경영지원팀',pid:1},{id:7,nm:'정보보안팀',pid:2},
+{id:8,nm:'플랫폼개발팀',pid:3},{id:9,nm:'서비스개발팀',pid:3}
+];
+/* 직무와 기본 등급 */
+const ROLES=[
+{nm:'경영진',c:3,i:2,a:2},{nm:'정보보안',c:3,i:3,a:3},{nm:'인사',c:3,i:2,a:2},
+{nm:'재무',c:3,i:2,a:2},{nm:'총무',c:2,i:2,a:2},{nm:'개발',c:2,i:3,a:2},
+{nm:'디자인',c:2,i:2,a:1},{nm:'영업',c:3,i:2,a:1},{nm:'고객지원',c:3,i:2,a:2}
+];
+
+/* 라이선스 등급 — 자산명으로 연결. 없는 자산은 등급 1개로 봄 */
+const TIER={
+ 'Figma':[{nm:'풀',seats:6,cost:27000,use:1},{nm:'데브',seats:4,cost:18000,use:1},{nm:'뷰어',seats:null,cost:0,use:0}],
+ 'Google Workspace':[{nm:'Business Standard',seats:30,cost:11000,use:1},{nm:'Archived User',seats:3,cost:1500,use:1}],
+ 'Microsoft 365':[{nm:'E3',seats:28,cost:16500,use:1},{nm:'F3',seats:5,cost:4400,use:1}]
+};
+
+/* 계정 — 자산명, 이메일, 사람, 유형, 관리자, 좌석소비, 등급, 상태 */
+const ACCK=['asset','email','who','type','adm','seat','tier','st'];
+const ACC=[
+['Slack','kim.hw@example.com','김○○','개인',1,1,null,'활성'],
+['Slack','lee.js@example.com','이○○','개인',0,1,null,'활성'],
+['Slack','park.mj@example.com','박○○','개인',0,1,null,'활성'],
+['Slack','choi.sy@example.com','최○○','개인',0,1,null,'활성'],
+['Slack','info@example.com',null,'공용',0,1,null,'활성'],
+['Slack','oh.jw@example.com','오○○','개인',0,1,null,'활성'],
+['Figma','choi.sy@example.com','최○○','개인',1,1,'풀','활성'],
+['Figma','jung.dh@example.com','정○○','개인',0,1,'데브','활성'],
+['Figma','lee.js@example.com','이○○','개인',0,1,'데브','활성'],
+['Figma','kang.hj@example.com','강○○','개인',0,0,'뷰어','활성'],
+['Google Workspace','kim.hw@example.com','김○○','개인',1,1,'Business Standard','활성'],
+['Google Workspace','kim.admin@example.com','김○○','관리자 전용',1,0,null,'활성'],
+['Google Workspace','info@example.com',null,'공용',0,1,'Business Standard','활성'],
+['Google Workspace','hr@example.com',null,'공용',0,1,'Business Standard','활성'],
+['Google Workspace','oh.jw@example.com','오○○','개인',0,1,'Business Standard','활성'],
+['GitHub Team','lee.js@example.com','이○○','개인',1,1,null,'활성'],
+['GitHub Team','park.mj@example.com','박○○','개인',0,1,null,'활성'],
+['GitHub Team','deploy-bot@example.com',null,'서비스',0,0,null,'활성'],
+['자산 원장 시스템','kim.hw@example.com','김○○','개인',1,0,null,'활성'],
+['자산 원장 시스템','kim.admin@example.com','김○○','관리자 전용',1,0,null,'활성'],
+['자산 원장 시스템','lee.js@example.com','이○○','개인',0,0,null,'활성'],
+['운영 관리 콘솔','ops@example.com',null,'공용',1,0,null,'활성'],
+['운영 관리 콘솔','jung.dh@example.com','정○○','개인',1,0,null,'활성'],
+['Channel Talk','support@example.com',null,'공용',0,1,null,'활성'],
+['1Password','kim.hw@example.com','김○○','개인',1,1,null,'활성']
+].map(r=>Object.fromEntries(ACCK.map((k,i)=>[k,r[i]])));
+
+/* 공용계정 부가 정보 — 이메일로 연결 */
+const SHARED={
+ 'info@example.com':{owner:'강○○',use:'대표 문의 수신',mfa:1,chk:'2026-06-30',alt:'불가'},
+ 'hr@example.com':{owner:'서○○',use:'채용 지원서 수신',mfa:1,chk:'2026-05-12',alt:'검토 필요'},
+ 'support@example.com':{owner:null,use:'고객 문의 대응',mfa:0,chk:'2025-11-20',alt:'불가'},
+ 'ops@example.com':{owner:'정○○',use:'운영 콘솔 공용 접근',mfa:0,chk:'2026-04-02',alt:'가능'},
+ 'deploy-bot@example.com':{owner:'이○○',use:'배포 자동화',mfa:0,chk:'2026-09-02',alt:'불가'}
+};
+
+const HWK=['code','n','mi','user','dp','gr','buy','wty','enc','st','loc','price'];
+const HW=[
+['HW-2024-001','MacBook Pro 14','PC','김○○','정보보안','상','2024-03-12','2027-03-11',1,'ok','본사 4층',3290000],
+['HW-2024-002','MacBook Air 13','PC','이○○','개발','중','2024-05-20','2027-05-19',1,'ok','본사 3층',1890000],
+['HW-2023-014','ThinkPad X1 Carbon','PC','박○○','개발','중','2023-08-01','2026-07-31',1,'fix','본사 3층',2340000],
+['HW-2022-003','iPhone 14','모바일','최○○','영업','상','2022-12-15','2026-12-14',1,'ok','재택',1250000],
+['HW-2025-007','Galaxy S24','모바일','정○○','영업','상','2025-02-14','2028-02-13',1,'ok','본사 4층',1150000],
+['HW-2021-009','Dell U2720Q','모니터','김○○','정보보안','하','2021-06-30','2024-06-29',null,'ok','본사 4층',720000],
+['HW-2020-002','HP LaserJet M428','프린터','공용','경영지원','중','2020-09-15','2023-09-14',null,'ok','본사 3층',540000],
+['HW-2023-021','UniFi Switch 24','네트워크 장비','공용','정보보안','상','2023-04-10','2026-11-30',null,'ok','서버실',890000],
+['HW-2019-004','Synology DS920+','서버','공용','정보보안','상','2019-12-01','2022-11-30',1,'ok','서버실',1180000],
+['HW-2024-030','LG 27UP850','모니터','미배정','경영지원','하','2024-07-22','2027-07-21',null,'stock','창고',540000],
+['HW-2018-001','Mac mini 2018','서버','공용','개발','중','2018-05-03','2021-05-02',1,'bad','서버실',1090000],
+['HW-2025-012','Logitech MX Keys','주변기기','박○○','개발','하','2025-06-11',null,null,'ok','본사 3층',139000],
+['HW-2024-003','MacBook Pro 16','PC','정○○','개발','상','2024-04-02','2027-04-01',1,'ok','본사 3층',4190000],
+['HW-2024-004','MacBook Air 15','PC','최○○','디자인','중','2024-06-18','2027-06-17',1,'ok','본사 4층',2090000],
+['HW-2023-008','Galaxy Book3','PC','강○○','경영지원','중','2023-05-09','2026-05-08',1,'ok','본사 3층',1680000],
+['HW-2022-011','MacBook Pro 13','PC','윤○○','개발','중','2022-09-21','2025-09-20',1,'ok','재택',1890000],
+['HW-2025-001','MacBook Air 13','PC','한○○','영업','중','2025-01-15','2028-01-14',1,'ok','본사 4층',1790000],
+['HW-2021-003','ThinkPad T14','PC','미배정','개발','하','2021-03-08','2024-03-07',1,'stock','창고',1420000],
+['HW-2022-011b','MacBook Pro 13','PC','오○○ 반납','영업','상','2022-09-21','2025-09-20',1,'wipe','본사 3층',1890000],
+['HW-2020-007','MacBook Pro 13','PC','미배정','디자인','하','2020-11-12','2023-11-11',1,'stock','창고',1990000],
+['HW-2025-015','iPhone 15','모바일','김○○','정보보안','상','2025-09-22','2028-09-21',1,'ok','재택',1350000],
+['HW-2024-018','Galaxy S23','모바일','이○○','개발','중','2024-02-28','2027-02-27',1,'ok','본사 3층',990000],
+['HW-2023-025','iPhone 13','모바일','박○○','영업','중','2023-07-14','2026-07-13',1,'ok','재택',890000],
+['HW-2022-019','iPad Pro 11','모바일','최○○','디자인','중','2022-10-05','2025-10-04',1,'ok','본사 4층',1290000],
+['HW-2025-020','Galaxy Tab S9','모바일','공용','경영지원','하','2025-05-30','2028-05-29',1,'ok','본사 3층',850000],
+['HW-2023-031','Dell U2723QE','모니터','이○○','개발','하','2023-09-11','2026-09-10',null,'ok','본사 3층',780000],
+['HW-2024-033','LG 32UN880','모니터','정○○','개발','하','2024-08-19','2027-08-18',null,'ok','본사 3층',690000],
+['HW-2022-028','Samsung S27A800','모니터','박○○','개발','하','2022-04-25','2025-04-24',null,'ok','본사 3층',520000],
+['HW-2021-016','Dell P2419H','모니터','미배정','경영지원','하','2021-02-17','2024-02-16',null,'stock','창고',280000],
+['HW-2025-024','Apple Studio Display','모니터','최○○','디자인','중','2025-03-06','2028-03-05',null,'ok','본사 4층',2290000],
+['HW-2024-040','Logitech MX Master 3S','주변기기','이○○','개발','하','2024-09-03',null,null,'ok','본사 3층',129000],
+['HW-2023-044','Keychron K8','주변기기','윤○○','개발','하','2023-11-20',null,null,'ok','재택',159000],
+['HW-2025-030','CalDigit TS4','주변기기','정○○','개발','중','2025-04-11','2028-04-10',null,'ok','본사 3층',540000],
+['HW-2022-035','Jabra Evolve2 65','주변기기','공용','영업','하','2022-08-08',null,null,'ok','본사 4층',320000],
+['HW-2024-012','Logitech Brio 4K','주변기기','공용','경영지원','하','2024-01-29',null,null,'ok','본사 3층',290000],
+['HW-2024-050','UniFi AP U6 Pro','네트워크 장비','공용','정보보안','상','2024-10-15','2027-10-14',null,'ok','본사 3층',290000],
+['HW-2022-041','FortiGate 60F','네트워크 장비','공용','정보보안','상','2022-03-30','2026-12-29',null,'ok','서버실',1890000],
+['HW-2021-022','UniFi Dream Machine','네트워크 장비','공용','정보보안','상','2021-07-19','2024-07-18',null,'ok','서버실',620000],
+['HW-2023-052','Canon imageRUNNER','프린터','공용','경영지원','중','2023-02-13','2026-11-12',null,'ok','본사 4층',1450000],
+['HW-2021-030','Synology DS1621+','서버','공용','정보보안','상','2021-11-05','2024-11-04',1,'ok','서버실',1890000],
+['HW-2019-010','Dell PowerEdge T40','서버','공용','개발','중','2019-08-22','2022-08-21',1,'bad','서버실',980000]
+].map(r=>Object.fromEntries(HWK.map((k,i)=>[k,r[i]])));
+
+/* 계정 집계 */
+const ACCBY = {};
+ACC.forEach(a=>{ (ACCBY[a.asset] = ACCBY[a.asset]||[]).push(a); });
+function accStat(name){
+  const list = ACCBY[name]||[];
+  const live = list.filter(a=>a.st==='활성');
+  return {has:list.length>0, total:live.length,
+    seat:live.filter(a=>a.seat).length,
+    adm:live.filter(a=>a.adm).length,
+    shared:live.filter(a=>a.type==='공용').length,
+    svc:live.filter(a=>a.type==='서비스').length,
+    list};
+}
+function tierStat(name){
+  const t = TIER[name]; if(!t) return null;
+  const list = (ACCBY[name]||[]).filter(a=>a.st==='활성');
+  return t.map(x=>({...x, used:list.filter(a=>a.tier===x.nm).length}));
+}
+
+/* 상태 산출 */
+SW.forEach(a=>{ const d=days(a.exp);
+  a.st = !a.sec ? 'rev' : (d!==null && d<0) ? 'bad' : (d!==null && d<=30) ? 'warn' : 'ok';
+  const ac = accStat(a.n);
+  a.acc = ac;
+  a.tiers = tierStat(a.n);
+  if(ac.has){ a.u = ac.seat; }
+  a.pct = a.s ? Math.round(a.u/a.s*100) : null;
+  a.empty = a.s ? Math.max(0, a.s - a.u) : 0;
+});
+
+/* ===== 상태 ===== */
+const DEPTS = ['전체 부서','전사','경영지원','개발','디자인','정보보안','영업'];
+const FYS = ['전체 연도','2026','2025','2024','2023'];
+const G = {dept:'전체 부서', fy:'2026'};
+const F = {
+  sw:{q:'',st:new Set(),mi:new Set(),us:new Set(),sort:{k:'n',d:1},
+      cols:new Set(['seat','acc','pay','cost','exp','st','pii','sec'])},
+  hw:{q:'',st:new Set(),mi:new Set(),gr:new Set(),loc:new Set(),sort:{k:'code',d:1},
+      cols:new Set(['user','dp','gr','buy','wty','enc','st','loc'])}
+};
+
+const fyRange = y => y==='전체 연도' ? null : [y+'-01-01', y+'-12-31'];
+function passGlobal(a, kind){
+  if(G.dept!=='전체 부서' && a.dp!==G.dept && a.dp!=='전사') return false;
+  const r = fyRange(G.fy); if(!r) return true;
+  if(kind==='sw'){
+    if(a.intro > r[1]) return false;
+    if(a.exp && a.exp < r[0]) return false;
+  } else {
+    if(a.buy > r[1]) return false;
+  }
+  return true;
+}
+function rows(kind){
+  const f = F[kind], src = kind==='sw'?SW:HW;
+  let out = src.filter(a=>{
+    if(!passGlobal(a,kind)) return false;
+    if(f.st.size && !f.st.has(a.st)) return false;
+    if(f.mi.size && !f.mi.has(a.mi)) return false;
+    if(kind==='sw'){
+      if(f.us.size && !f.us.has(a.us)) return false;
+      if(f.q && !((a.n+a.mi+a.us+a.dp).toLowerCase().includes(f.q.toLowerCase()))) return false;
+    } else {
+      if(f.gr.size && !f.gr.has(a.gr)) return false;
+      if(f.loc.size && !f.loc.has(a.loc)) return false;
+      if(f.q && !((a.n+a.code+a.mi+a.user+a.loc).toLowerCase().includes(f.q.toLowerCase()))) return false;
+    }
+    return true;
+  });
+  const {k,d} = f.sort;
+  out.sort((x,y)=>{
+    let a=x[k], b=y[k];
+    if(k==='seat'){ a=x.pct===null?-1:x.pct; b=y.pct===null?-1:y.pct; }
+    if(k==='exp'||k==='wty'){ a=a||'9999'; b=b||'9999'; }
+    if(a===null||a===undefined) a='';
+    if(b===null||b===undefined) b='';
+    return (a>b?1:a<b?-1:0)*d;
+  });
+  return out;
+}
+const sum = (arr,k) => arr.reduce((s,a)=>s+(a[k]||0),0);
+const grp = (arr,k) => arr.reduce((m,a)=>(m[a[k]]=(m[a[k]]||0)+1,m),{});
+
+/* ===== 팝오버 ===== */
+let openPop=null;
+function closePop(){ if(openPop){openPop.remove(); openPop=null;} }
+document.addEventListener('click',e=>{ if(openPop && !openPop.contains(e.target) && !e.target.closest('[data-pop]')) closePop(); });
+function showPop(anchor, html, bind){
+  closePop();
+  const p = document.createElement('div'); p.className='pop'; p.innerHTML=html;
+  document.body.appendChild(p);
+  const r = anchor.getBoundingClientRect();
+  p.style.left = Math.min(r.left, innerWidth-p.offsetWidth-14)+'px';
+  p.style.top  = (r.bottom+window.scrollY+6)+'px';
+  openPop = p; bind && bind(p);
+}
+function multiPop(btn, title, opts, set, redraw){
+  const html = '<div class="ph2">'+esc(title)+'</div>'
+    + opts.map(o=>'<label><input type="checkbox" value="'+esc(o.v)+'"'+(set.has(o.v)?' checked':'')+'>'
+        +esc(o.v)+'<span class="c num">'+o.c+'</span></label>').join('')
+    + '<div class="sep"></div><div class="act"><button data-all>전체 선택</button><button data-none>해제</button></div>';
+  showPop(btn, html, p=>{
+    p.addEventListener('change',e=>{
+      const v=e.target.value; e.target.checked?set.add(v):set.delete(v); redraw();
+    });
+    p.querySelector('[data-all]').onclick=()=>{opts.forEach(o=>set.add(o.v));p.querySelectorAll('input').forEach(i=>i.checked=true);redraw();};
+    p.querySelector('[data-none]').onclick=()=>{set.clear();p.querySelectorAll('input').forEach(i=>i.checked=false);redraw();};
+  });
+}
+function singlePop(btn, title, opts, cur, pick){
+  const html='<div class="ph2">'+esc(title)+'</div>'
+    + opts.map(o=>'<label><input type="radio" name="r1" value="'+esc(o)+'"'+(o===cur?' checked':'')+'>'+esc(o)+'</label>').join('');
+  showPop(btn, html, p=>p.addEventListener('change',e=>{pick(e.target.value);closePop();}));
+}
+
+/* ===== 열 정의 ===== */
+const seatCell = a => a.s
+  ? '<div class="seat"><div class="sv"><b class="num">'+a.u+'</b><span class="num"> / '+a.s+'</span></div>'
+    +'<div class="trk '+uCls(a.pct)+'"><i style="width:'+Math.min(a.pct,100)+'%"></i></div>'
+    +(a.tiers?'<div class="sx">등급 '+a.tiers.length+'</div>':(a.empty?'<div class="sx">빈 좌석 '+a.empty+'</div>':''))+'</div>'
+  : '<div class="seat"><div class="sv"><b class="num">'+a.u+'</b><span> / 좌석 없음</span></div></div>';
+const accCell = a => { const c=a.acc; if(!c.has) return '<span class="mu">—</span>';
+  const sub=[]; if(c.adm) sub.push('관리자 '+c.adm); if(c.shared) sub.push('공용 '+c.shared); if(c.svc) sub.push('서비스 '+c.svc);
+  return '<div><div class="t1n num">'+c.total+'</div>'+(sub.length?'<div class="t2">'+sub.join(' · ')+'</div>':'')+'</div>'; };
+const dateCell = v => { const d=days(v); return v
+  ? '<div class="dt num">'+v+'</div><div class="dd '+dCls(d)+' num">'+dTxt(d)+'</div>'
+  : '<span class="mu">—</span>'; };
+const secCell = a => { if(!a.sec) return '<span class="tag bad">미실시</span>';
+  const age = Math.round((TODAY-new Date(a.sec+'T00:00:00'))/86400000);
+  return age>365 ? '<span class="tag warn num">'+a.sec+'</span>' : '<span class="num" style="font-size:12.5px">'+a.sec+'</span>'; };
+const GRC={'상':'g-h','중':'g-m','하':'g-l'};
+
+const COLS = {
+ sw:[
+  {k:'n',l:'소프트웨어',fix:1,sort:1,r:a=>'<div class="nmc"><span class="ico" style="background:'+a.bg+'">'+a.ab+'</span>'
+     +'<div><div class="t1">'+esc(a.n)+'</div><div class="t2">'+a.mi+' · '+a.us+' · '+a.dp+'</div></div></div>'},
+  {k:'seat',l:'이용자 / 좌석',w:92,a:'r',sort:1,r:seatCell},
+  {k:'acc',l:'계정',w:88,r:accCell},
+  {k:'pay',l:'결제',w:58,r:a=>a.pay==='무료'?'<span class="mu">무료</span>':(a.pay==='미산정'?'<span class="mu">미산정</span>':a.pay)},
+  {k:'cost',l:'월 비용',w:92,a:'r',sort:1,r:a=>a.cost?'<span class="num">'+won(a.cost)+'</span>':'<span class="mu num">0</span>'},
+  {k:'exp',l:'만료일',w:96,sort:1,r:a=>dateCell(a.exp)},
+  {k:'st',l:'상태',w:96,sort:1,r:a=>stCell(a.st)},
+  {k:'pii',l:'개인정보',w:76,r:a=>a.pii?'<span class="tag on">처리함</span>':'<span class="mu">—</span>'},
+  {k:'sec',l:'보안 검토',w:92,sort:1,r:secCell},
+  {k:'intro',l:'도입일',w:92,sort:1,r:a=>'<span class="num">'+a.intro+'</span>'},
+  {k:'dp',l:'사용 부서',w:84,sort:1,r:a=>a.dp}
+ ],
+ hw:[
+  {k:'n',l:'자산',fix:1,sort:1,r:a=>'<div class="nmc"><span class="ico" style="background:#2F6F68">'+a.mi.slice(0,2)+'</span>'
+     +'<div><div class="t1">'+esc(a.n)+'</div><div class="t2 num">'+a.code+' · '+a.mi+'</div></div></div>'},
+  {k:'user',l:'사용자',w:80,sort:1,r:a=>a.user==='미배정'?'<span class="mu">미배정</span>':a.user},
+  {k:'dp',l:'부서',w:78,sort:1,r:a=>a.dp},
+  {k:'gr',l:'중요도',w:62,sort:1,r:a=>'<span class="grade '+GRC[a.gr]+'">'+a.gr+'</span>'},
+  {k:'buy',l:'구매일',w:98,sort:1,r:a=>'<span class="num">'+a.buy+'</span>'},
+  {k:'wty',l:'보증 만료',w:96,sort:1,r:a=>dateCell(a.wty)},
+  {k:'enc',l:'암호화',w:72,r:a=>a.enc===null?'<span class="mu">해당 없음</span>':(a.enc?'<span class="tag ok">적용</span>':'<span class="tag bad">미적용</span>')},
+  {k:'st',l:'상태',w:88,sort:1,r:a=>stCell(a.st)},
+  {k:'loc',l:'위치',w:84,sort:1,r:a=>'<span class="mu">'+a.loc+'</span>'},
+  {k:'price',l:'취득가',w:96,a:'r',sort:1,r:a=>'<span class="num">'+won(a.price)+'</span>'}
+ ]
+};
+
+/* ===== 목록 렌더 ===== */
+const STOPT = {sw:['ok','warn','bad','rev'], hw:['ok','stock','wipe','fix','bad']};
+function drawFilters(kind){
+  const f=F[kind], el=document.getElementById('fl-'+kind), all=(kind==='sw'?SW:HW).filter(a=>passGlobal(a,kind));
+  const r = rows(kind);
+  const chips=[];
+  const push=(lbl,val,clear)=>chips.push('<button class="chip" data-clear="'+clear+'">'+lbl+' <b>'+val+'</b> <span class="x">×</span></button>');
+  if(f.st.size) push('상태', [...f.st].map(s=>SLBL[s]).join(', '), 'st');
+  if(f.mi.size) push('소분류', [...f.mi].join(', '), 'mi');
+  if(kind==='sw' && f.us.size) push('용도', [...f.us].join(', '), 'us');
+  if(kind==='hw' && f.gr.size) push('중요도', [...f.gr].join(', '), 'gr');
+  if(kind==='hw' && f.loc.size) push('위치', [...f.loc].join(', '), 'loc');
+  if(f.q) push('검색', esc(f.q), 'q');
+
+  const cnt = k => { const m={}; all.forEach(a=>m[a[k]]=(m[a[k]]||0)+1);
+    return Object.keys(m).sort().map(v=>({v,c:m[v]})); };
+
+  let html = '<div class="fs"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'
+    +'<input id="q-'+kind+'" value="'+esc(f.q)+'" placeholder="'+(kind==='sw'?'소프트웨어 검색':'자산명, 자산번호, 사용자')
+    +'" style="border:0;outline:0;flex:1;font:inherit;font-size:12.5px;background:none;color:var(--tx)"></div>';
+  html += '<div class="tgs">'+STOPT[kind].map(s=>'<button class="tg'+(f.st.has(s)?' on':'')+'" data-st="'+s+'" title="'+SLBL[s]+'">'
+    +ICO[s]+'</button>').join('')+'</div>';
+  html += chips.join('');
+  html += '<button class="drop'+(f.mi.size?' act2':'')+'" data-pop="mi">소분류'+(f.mi.size?' <span class="bdg">'+f.mi.size+'</span>':' <i class="caret"></i>')+'</button>';
+  if(kind==='sw'){
+    html += '<button class="drop'+(f.us.size?' act2':'')+'" data-pop="us">용도'+(f.us.size?' <span class="bdg">'+f.us.size+'</span>':' <i class="caret"></i>')+'</button>';
+  } else {
+    html += '<button class="drop'+(f.gr.size?' act2':'')+'" data-pop="gr">중요도'+(f.gr.size?' <span class="bdg">'+f.gr.size+'</span>':' <i class="caret"></i>')+'</button>';
+    html += '<button class="drop'+(f.loc.size?' act2':'')+'" data-pop="loc">위치'+(f.loc.size?' <span class="bdg">'+f.loc.size+'</span>':' <i class="caret"></i>')+'</button>';
+  }
+  const anyF = f.st.size||f.mi.size||f.q||(kind==='sw'?f.us.size:(f.gr.size||f.loc.size));
+  if(anyF) html += '<button class="clr" data-clear="all">조건 모두 지우기</button>';
+  html += '<div class="cnt"><b class="num">'+r.length+'</b>건'
+    + (kind==='sw' ? ' · 월 <b class="num">'+won(sum(r,'cost'))+'</b>원'
+                   : ' · 취득가 <b class="num">'+won(sum(r,'price'))+'</b>원')
+    + (r.length!==all.length ? ' <span class="mu">(전체 '+all.length+'건)</span>' : '') + '</div>';
+  el.innerHTML = html;
+
+  el.querySelector('#q-'+kind).oninput = e=>{ f.q=e.target.value; draw(kind); setTimeout(()=>{
+    const i=document.getElementById('q-'+kind); i.focus(); i.setSelectionRange(i.value.length,i.value.length); },0); };
+  el.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{ const s=b.dataset.st;
+    f.st.has(s)?f.st.delete(s):f.st.add(s); draw(kind); });
+  el.querySelectorAll('[data-clear]').forEach(b=>b.onclick=()=>{ const c=b.dataset.clear;
+    if(c==='all'){ f.st.clear();f.mi.clear();f.q=''; f.us&&f.us.clear(); f.gr&&f.gr.clear(); f.loc&&f.loc.clear(); }
+    else if(c==='q') f.q=''; else f[c].clear(); draw(kind); });
+  const pops = {mi:['소분류','mi'], us:['용도','us'], gr:['중요도 등급','gr'], loc:['위치','loc']};
+  el.querySelectorAll('[data-pop]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation();
+    const [t,k]=pops[b.dataset.pop]; multiPop(b,t,cnt(k),f[k],()=>draw(kind)); });
+}
+
+function drawCards(kind){
+  const r = rows(kind), el=document.getElementById('cd-'+kind), f=F[kind];
+  const bar = (m,key,pal)=>Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([k,v],i)=>
+    '<div class="brow'+(f[key]&&f[key].has(k)?' sel':'')+'" data-f="'+key+'" data-v="'+esc(k)+'">'
+    +'<span class="sw" style="background:'+(pal[i]||'var(--bd2)')+'"></span><span class="nm">'+esc(k)+'</span>'
+    +'<span class="vl num">'+v+'</span></div>').join('');
+  const PAL=['var(--a900)','var(--a700)','var(--a400)','var(--a200)','var(--bd2)'];
+  const stm = {}; r.forEach(a=>stm[a.st]=(stm[a.st]||0)+1);
+  const tot = r.length||1, C=2*Math.PI*44; let off=0;
+  const segs = STOPT[kind].filter(s=>stm[s]).map(s=>{ const len=C*stm[s]/tot;
+    const el='<circle cx="56" cy="56" r="44" stroke="'+SCOL[s]+'" stroke-dasharray="'+len.toFixed(1)+' '+(C-len).toFixed(1)+'" stroke-dashoffset="'+(-off).toFixed(1)+'"/>';
+    off+=len; return el; }).join('');
+  const lg = STOPT[kind].map(s=>'<div class="lg"><span class="sw" style="background:'+SCOL[s]+'"></span>'+SLBL[s]
+    +'<span class="vl num">'+(stm[s]||0)+'</span></div>').join('');
+
+  let c1,c2;
+  if(kind==='sw'){
+    c1='<div class="card"><h2>소분류별<span class="mo">⋯</span></h2>'+bar(grp(r,'mi'),'mi',PAL)
+      +'<div class="total">월 비용 합계<b class="num">'+won(sum(r,'cost'))+'원</b></div></div>';
+    c2='<div class="card"><h2>용도별<span class="mo">⋯</span></h2>'+bar(grp(r,'us'),'us',PAL)+'</div>';
+  } else {
+    c1='<div class="card"><h2>소분류별<span class="mo">⋯</span></h2>'+bar(grp(r,'mi'),'mi',PAL)+'</div>';
+    const enc=r.filter(a=>a.enc!==null), on=enc.filter(a=>a.enc).length;
+    c2='<div class="card"><h2>중요도 등급별<span class="mo">⋯</span></h2>'
+      +'<div class="brow'+(f.gr.has('상')?' sel':'')+'" data-f="gr" data-v="상"><span class="sw" style="background:#B5392B"></span><span class="nm">상</span><span class="vl num">'+r.filter(a=>a.gr==='상').length+'</span></div>'
+      +'<div class="brow'+(f.gr.has('중')?' sel':'')+'" data-f="gr" data-v="중"><span class="sw" style="background:#A66A0D"></span><span class="nm">중</span><span class="vl num">'+r.filter(a=>a.gr==='중').length+'</span></div>'
+      +'<div class="brow'+(f.gr.has('하')?' sel':'')+'" data-f="gr" data-v="하"><span class="sw" style="background:var(--bd2)"></span><span class="nm">하</span><span class="vl num">'+r.filter(a=>a.gr==='하').length+'</span></div>'
+      +'<div class="total">디스크 암호화 적용<b class="num">'+on+' / '+enc.length+'대</b></div></div>';
+  }
+  el.innerHTML = c1 + c2
+    + '<div class="card"><h2>상태별<span class="mo">⋯</span></h2><div class="donut">'
+    + '<svg width="112" height="112" viewBox="0 0 112 112">'
+    + '<circle cx="56" cy="56" r="44" fill="none" stroke="#F2F2F4" stroke-width="13"/>'
+    + '<g transform="rotate(-90 56 56)" fill="none" stroke-width="13">'+segs+'</g>'
+    + '<text x="56" y="53" text-anchor="middle" font-size="21" font-weight="700" fill="#242424">'+r.length+'</text>'
+    + '<text x="56" y="69" text-anchor="middle" font-size="10.5" fill="#878689">표시 중</text></svg>'
+    + '<div class="lgs">'+lg+'</div></div></div>';
+  el.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{
+    const s=F[kind][b.dataset.f], v=b.dataset.v; s.has(v)?s.delete(v):s.add(v); draw(kind); });
+}
+
+function drawTable(kind){
+  const f=F[kind], r=rows(kind), cols=COLS[kind].filter(c=>c.fix||f.cols.has(c.k));
+  const th = '<tr><th style="width:24px"></th>'
+    + cols.map(c=>'<th'+(c.w?' style="width:'+c.w+'px"':'')+' class="'+(c.a==='r'?'r ':'')
+        +(c.sort?'srt ':'')+(f.sort.k===c.k?'on':'')+'" '+(c.sort?'data-sort="'+c.k+'"':'')+'>'
+        +c.l+(f.sort.k===c.k?'<span class="ar">'+(f.sort.d>0?'▲':'▼')+'</span>':'')+'</th>').join('')
+    + '<th style="width:34px"><button class="gearbtn" data-pop="cols">⚙</button></th></tr>';
+  document.getElementById('th-'+kind).innerHTML = th;
+  document.getElementById('tb-'+kind).innerHTML = r.length
+    ? r.map((a,i)=>'<tr class="rowlink" data-row="'+i+'"><td class="exp"></td>'
+        + cols.map(c=>'<td'+(c.a==='r'?' class="r"':'')+'>'+c.r(a)+'</td>').join('')+'<td></td></tr>').join('')
+    : '<tr><td colspan="'+(cols.length+2)+'"><div class="empty"><b>조건에 맞는 자산이 없음</b>조건을 줄이거나 모두 지우고 다시 보면 됨</div></td></tr>';
+
+  const legend = kind==='sw'
+    ? '<span class="lgd"><i style="background:var(--u0)"></i>여유</span><span class="lgd"><i style="background:var(--u1)"></i>60%</span>'
+      +'<span class="lgd"><i style="background:var(--u2)"></i>80%</span><span class="lgd"><i style="background:var(--u3)"></i>95%</span>'
+      +'<span class="lgd"><i style="background:var(--u4)"></i>초과</span>'
+    : '';
+  document.getElementById('ft-'+kind).innerHTML =
+    '<span><b class="num">'+r.length+'</b>건 표시 중</span>'+legend
+    +'<span style="margin-left:auto">'+(kind==='sw'?'만료일':'보증 만료')+' 색 기준 · <b class="d1">60일</b> <b class="d2">30일</b> <b class="d3">15일</b></span>';
+
+  document.querySelectorAll('#th-'+kind+' [data-sort]').forEach(h=>h.onclick=()=>{
+    const k=h.dataset.sort; f.sort = f.sort.k===k ? {k,d:-f.sort.d} : {k,d:1}; draw(kind); });
+  const gb = document.querySelector('#th-'+kind+' [data-pop="cols"]');
+  if(gb) gb.onclick=ev=>{ ev.stopPropagation();
+    const opts = COLS[kind].filter(c=>!c.fix);
+    showPop(gb,'<div class="ph2">표시할 열</div>'
+      + opts.map(c=>'<label><input type="checkbox" value="'+c.k+'"'+(f.cols.has(c.k)?' checked':'')+'>'+c.l+'</label>').join(''),
+      p=>p.addEventListener('change',e=>{ e.target.checked?f.cols.add(e.target.value):f.cols.delete(e.target.value); draw(kind); }));
+  };
+  document.querySelectorAll('#tb-'+kind+' [data-row]').forEach(tr=>tr.onclick=()=>openDetail(kind, r[+tr.dataset.row]));
+}
+function draw(kind){ drawFilters(kind); drawCards(kind); drawTable(kind); }
+
+/* ===== 상세 ===== */
+const EVS = [
+ ['중요도 등급 변경','기밀성 <code>중</code> → <code>상</code> · 개인정보 처리 업무 연결에 따른 재산정','2026-10-15 14:22','5년',1],
+ ['이용자 수 변경','31명 → 33명 · 신규 입사 2명 배정','2026-09-30 09:11','3년',0],
+ ['보안 검토 완료','연 1회 정기 검토 · 결과 이상 없음','2026-08-14 16:40','3년',0],
+ ['금액 변경','4,620,000원 → <code>4,950,000원</code> · 요금제 인상','2026-03-14 10:05','3년',0],
+ ['갱신','만료일 2026-03-14 → <code>2027-03-14</code>','2026-03-14 10:02','3년',0],
+ ['등록','자산 번호 부여','2024-03-14 11:30','3년',0]
+];
+function openDetail(kind,a){
+  const isSW = kind==='sw';
+  document.getElementById('dt-crumb').innerHTML =
+    (isSW?'소프트웨어 현황':'IT 자산 현황')+' <span>›</span> '+a.mi+' <span>›</span> '+esc(a.n);
+  document.getElementById('dt-head').innerHTML =
+    '<div class="big" style="background:'+(isSW?a.bg:'#2F6F68')+'">'+(isSW?a.ab:a.mi.slice(0,2))+'</div>'
+    +'<div><h1 style="font-size:22px">'+esc(a.n)+'</h1><div class="sub">'
+    +(isSW?'SW-····':a.code)+' · '+a.mi+' · '+(isSW?a.us:a.dp)+' &nbsp;'
+    +'<span class="tag '+(a.st==='ok'?'ok':a.st==='bad'?'bad':'warn')+'" style="margin-left:4px">'+SLBL[a.st]+'</span>'
+    +(isSW&&a.pii?'<span class="tag on">개인정보 처리</span>':'')+'</div></div>'
+    +'<div class="right"><button class="btn">수정</button><button class="btn">갱신 처리</button><button class="btn">폐기</button></div>';
+  const ac = isSW ? a.acc : null;
+  document.getElementById('dt-tabs').innerHTML =
+    '<button class="on" data-tab="x1">속성</button>'
+    +'<button data-tab="x2">변경 이력<span class="cb num">'+EVS.length+'</span></button>'
+    +(isSW&&ac&&ac.has?'<button data-tab="x3">계정<span class="cb num">'+ac.total+'</span></button>':'')
+    +(isSW&&a.tiers?'<button data-tab="x5">라이선스 등급<span class="cb num">'+a.tiers.length+'</span></button>':'')
+    +'<button data-tab="x4">연결된 자산<span class="cb num">3</span></button>';
+
+  const row=(k,v)=>'<div class="prow"><span class="k">'+k+'</span><span class="v">'+v+'</span></div>';
+  const common = isSW
+    ? [['자산명',esc(a.n)],['대분류','소프트웨어 / SaaS'],['소분류',a.mi],['용도',a.us],['사용 부서',a.dp],
+       ['상태','<span class="tag '+(a.st==='ok'?'ok':a.st==='bad'?'bad':'warn')+'">'+SLBL[a.st]+'</span>']]
+    : [['자산 번호','<span class="num">'+a.code+'</span>'],['자산명',esc(a.n)],['대분류','IT 자산'],['소분류',a.mi],
+       ['사용자',a.user],['사용 부서',a.dp]];
+  const right = isSW
+    ? [['도입일','<span class="num">'+a.intro+'</span>'],
+       ['만료일',a.exp?'<span class="num">'+a.exp+'</span> <span class="dd '+dCls(days(a.exp))+' num" style="display:inline;margin-left:6px">'+dTxt(days(a.exp))+'</span>':'<span class="mu">—</span>'],
+       ['월 비용','<span class="num">'+won(a.cost)+'원</span>'],['결제 주기',a.pay],
+       ['좌석',a.s?'<span class="num">'+a.u+' / '+a.s+'</span>':'<span class="mu">무제한</span>'],
+       ['보안 검토일',secCell(a)]]
+    : [['구매일','<span class="num">'+a.buy+'</span>'],
+       ['보증 만료',a.wty?'<span class="num">'+a.wty+'</span> <span class="dd '+dCls(days(a.wty))+' num" style="display:inline;margin-left:6px">'+dTxt(days(a.wty))+'</span>':'<span class="mu">—</span>'],
+       ['취득가','<span class="num">'+won(a.price)+'원</span>'],
+       ['중요도 등급','<span class="grade '+GRC[a.gr]+'">'+a.gr+'</span>'],
+       ['디스크 암호화',a.enc===null?'<span class="mu">해당 없음</span>':(a.enc?'<span class="tag ok">적용</span>':'<span class="tag bad">미적용</span>')],
+       ['위치',a.loc]];
+
+  document.getElementById('dt-body').innerHTML =
+    '<div class="tp on" id="x1"><div class="pgrid"><div class="sect">공통 속성</div>'
+      +'<div>'+common.map(c=>row(c[0],c[1])).join('')+'</div>'
+      +'<div>'+right.map(c=>row(c[0],c[1])).join('')+'</div></div></div>'
+   +'<div class="tp" id="x2"><div class="tl">'
+      + EVS.map(e=>'<div class="ev'+(e[4]?' hi':'')+'"><div class="eh"><span class="et">'+e[0]+'</span>'
+        +'<span class="ed num">'+e[2]+'</span></div><div class="eb">'+e[1]+'</div>'
+        +'<div class="who">김○○ · '+e[3]+' 보관</div></div>').join('')
+      +'</div><div class="note">기록은 추가만 되고 수정하거나 지울 수 없음. 일반 변경은 3년, 등급 변경과 폐기는 5년 보관함</div></div>'
+   + (isSW && ac && ac.has ? accTab(a) : '')
+   +'<div class="tp" id="x4"><div class="tw"><table><thead><tr><th>연결된 자산</th><th style="width:140px">관계</th>'
+      +'<th style="width:170px">근거</th></tr></thead><tbody>'
+      +'<tr><td><div class="nmc"><span class="ico" style="background:#1A73E8">G</span><div><div class="t1">Google Workspace</div><div class="t2">SaaS 구독</div></div></div></td><td>SSO 제공</td><td class="mu">계정 연동</td></tr>'
+      +'<tr><td><div class="nmc"><span class="ico" style="background:var(--a700)">개</span><div><div class="t1">임직원 커뮤니케이션</div><div class="t2">개인정보 처리업무</div></div></div></td><td>보유 · 이용</td><td class="mu">이름, 사내 이메일</td></tr>'
+      +'<tr><td><div class="nmc"><span class="ico" style="background:var(--a400)">외</span><div><div class="t1">외부 수신자</div><div class="t2">국외 이전</div></div></div></td><td>제공</td><td class="mu">데이터 저장 국가</td></tr>'
+      +'</tbody></table></div><div class="note">연결 정보는 자산 지도와 개인정보 흐름도가 함께 사용함</div></div>'
+   + (isSW && a.tiers ? tierTab(a) : '');
+  go('detail');
+}
+
+
+const TYC={'개인':'','공용':'tag warn','서비스':'tag','관리자 전용':'tag on'};
+function accTab(a){
+  const c=a.acc, rows=c.list.slice().sort((x,y)=>(y.adm-x.adm)||(x.type>y.type?1:-1));
+  const body = rows.map(x=>{
+    const sh = x.type==='공용' ? SHARED[x.email] : null;
+    const warn = sh && (!sh.owner || !sh.mfa);
+    return '<tr'+(warn?' style="background:#FDF8F0"':'')+'>'
+      +'<td><div class="t1n">'+(x.who||'<span class="mu">공용</span>')+'</div>'
+        +'<div class="t2 num">'+x.email+'</div></td>'
+      +'<td>'+(x.type==='개인'?'<span class="mu">개인</span>':'<span class="'+TYC[x.type]+'">'+x.type+'</span>')+'</td>'
+      +'<td>'+(x.adm?'<span class="tag bad">관리자</span>':'<span class="mu">일반</span>')+'</td>'
+      +'<td>'+(x.seat?'<span class="tag ok">소비</span>':'<span class="mu">안 함</span>')+'</td>'
+      +'<td>'+(x.tier||'<span class="mu">—</span>')+'</td>'
+      +'<td>'+(sh? (sh.owner? sh.owner : '<span class="tag bad">관리자 없음</span>') : '<span class="mu">—</span>')+'</td>'
+      +'<td>'+(sh? (sh.mfa?'<span class="tag ok">적용</span>':'<span class="tag bad">미적용</span>') : '<span class="mu">—</span>')+'</td>'
+      +'</tr>'; }).join('');
+  const shn = c.shared, bad = c.list.filter(x=>x.type==='공용'&&SHARED[x.email]&&(!SHARED[x.email].owner||!SHARED[x.email].mfa)).length;
+  return '<div class="tp" id="x3">'
+   +'<div class="kpis" style="grid-template-columns:repeat(4,1fr);margin-bottom:14px">'
+   +kpi('전체 계정',c.total,'활성 기준')+kpi('좌석 소비',c.seat,(a.s?'좌석 '+a.s+'석 중':'좌석 없음'))
+   +kpi('관리자',c.adm,'특수 권한')+kpi('공용 · 서비스',shn+c.svc, bad?bad+'건 확인 필요':'이상 없음')+'</div>'
+   +'<div class="tw"><table><thead><tr><th>보유자</th><th style="width:96px">유형</th><th style="width:84px">권한</th>'
+   +'<th style="width:78px">좌석</th><th style="width:150px">라이선스 등급</th><th style="width:100px">공용 관리자</th>'
+   +'<th style="width:84px">2단계 인증</th></tr></thead><tbody>'+body+'</tbody>'
+   +'</table><div class="foot"><span>공용계정은 관리자 지정과 2단계 인증이 비면 배경이 표시됨</span>'
+   +'<span style="margin-left:auto">반기마다 점검함</span></div></div>'
+   +'<div class="note">계정을 넣고 빼면 이용자 수가 따라 바뀜. 수기로 숫자를 고치지 않음</div></div>';
+}
+function kpi(l,v,d){ return '<div class="kpi"><div class="lb">'+l+'</div><div class="vv num">'+v+'</div><div class="df">'+d+'</div></div>'; }
+function tierTab(a){
+  const rows=a.tiers.map(t=>{
+    const pct = t.seats? Math.round(t.used/t.seats*100):null;
+    return '<tr><td><div class="t1n">'+t.nm+'</div></td>'
+      +'<td class="r">'+(t.seats? '<div class="seat"><div class="sv"><b class="num">'+t.used+'</b><span class="num"> / '+t.seats+'</span></div>'
+        +'<div class="trk '+uCls(pct)+'"><i style="width:'+Math.min(pct,100)+'%"></i></div></div>'
+        : '<span class="num">'+t.used+'</span> <span class="mu">/ 무제한</span>')+'</td>'
+      +'<td class="r num">'+(t.cost?won(t.cost):'<span class="mu">0</span>')+'</td>'
+      +'<td class="r num">'+(t.seats&&t.cost?won(t.seats*t.cost):'<span class="mu">0</span>')+'</td>'
+      +'<td>'+(t.use?'<span class="tag ok">소비</span>':'<span class="mu">안 함</span>')+'</td>'
+      +'<td class="mu">'+(t.seats&&t.cost? '1석 줄이면 월 '+won(t.cost)+'원':'—')+'</td></tr>'; }).join('');
+  const tot=a.tiers.reduce((s,t)=>s+(t.seats||0)*(t.cost||0),0);
+  return '<div class="tp" id="x5"><div class="tw"><table><thead><tr><th>등급</th>'
+   +'<th class="r" style="width:110px">사용 / 좌석</th><th class="r" style="width:92px">1석 단가</th>'
+   +'<th class="r" style="width:100px">월 비용</th><th style="width:78px">좌석</th><th style="width:170px">절감 여지</th>'
+   +'</tr></thead><tbody>'+rows+'</tbody></table>'
+   +'<div class="foot"><span>합계 <b class="num">'+won(tot)+'</b>원</span>'
+   +'<span style="margin-left:auto">등급마다 좌석과 단가를 따로 둠</span></div></div>'
+   +'<div class="note">등급이 있는 자산만 이 탭이 보임. 등급이 하나뿐인 자산은 속성 탭에서 좌석과 금액을 봄</div></div>';
+}
+
+/* ===== 대시보드 ===== */
+function drawDash(){
+  const sw = SW.filter(a=>passGlobal(a,'sw')), hw = HW.filter(a=>passGlobal(a,'hw'));
+  const exp90 = [...sw.filter(a=>a.exp&&days(a.exp)<=90).map(a=>({n:a.n,s:a.mi+' · '+a.us,d:a.exp,bg:a.bg,ab:a.ab})),
+                 ...hw.filter(a=>a.wty&&days(a.wty)<=90&&days(a.wty)>=-30).map(a=>({n:a.n+' · '+a.code,s:a.mi+' · 보증 만료',d:a.wty,bg:'#2F6F68',ab:a.mi.slice(0,2)}))]
+                .sort((a,b)=>a.d<b.d?-1:1).slice(0,6);
+  const rev = sw.filter(a=>a.st==='rev').length + hw.filter(a=>a.user==='미배정').length;
+  document.getElementById('dash-sub').textContent =
+    '2026년 11월 3일 기준 · '+G.dept+' · '+G.fy+(G.fy==='전체 연도'?'':' 회계연도');
+  document.getElementById('dash-kpi').innerHTML =
+    [['전체 자산',(sw.length+hw.length)+'<small>건</small>','소프트웨어 '+sw.length+' · IT 자산 '+hw.length,''],
+     ['월 비용',won(sum(sw,'cost'))+'<small>원</small>','연 환산 '+won(sum(sw,'cost')*12)+'원',''],
+     ['90일 내 만료',exp90.length+'<small>건</small>','15일 내 '+exp90.filter(e=>days(e.d)<=15).length+'건 포함',''],
+     ['검토 필요',rev+'<small>건</small>','보안 검토 미실시와 미배정 자산','']]
+    .map(k=>'<div class="kpi"><div class="lb">'+k[0]+'</div><div class="vv num">'+k[1]+'</div><div class="df">'+k[2]+'</div></div>').join('');
+  const mon=[3842,3901,3874,4006,4014,Math.round(sum(sw,'cost')/1000)], mx=Math.max(...mon);
+  document.getElementById('dash-bars').innerHTML = mon.map((v,i)=>
+    '<div class="b'+(i===5?' cur':'')+'"><span class="v num">'+won(v)+'</span>'
+    +'<div class="r" style="height:'+Math.round(v/mx*86)+'%"></div><span class="x">'+(i+6)+'월</span></div>').join('');
+  const um={}; sw.forEach(a=>um[a.us]=(um[a.us]||0)+a.cost);
+  const umx=Math.max(1,...Object.values(um)), PAL=['var(--a900)','var(--a700)','var(--a400)','var(--a200)','var(--bd2)'];
+  document.getElementById('dash-use').innerHTML = Object.entries(um).sort((a,b)=>b[1]-a[1]).map(([k,v],i)=>
+    '<div class="hb"><span class="nm">'+k+'</span><span class="tr"><i style="width:'+Math.round(v/umx*100)+'%;background:'+(PAL[i]||'var(--bd2)')+'"></i></span>'
+    +'<span class="vl num">'+won(v)+'</span></div>').join('') || '<div class="empty">표시할 비용이 없음</div>';
+  document.getElementById('dash-exp').innerHTML = exp90.map(e=>
+    '<div class="li"><span class="ic" style="background:'+e.bg+'">'+e.ab+'</span><div><div class="tt">'+esc(e.n)+'</div>'
+    +'<div class="ss">'+e.s+'</div></div><div class="rt"><div class="dt num">'+e.d+'</div>'
+    +'<div class="dd '+dCls(days(e.d))+' num">'+dTxt(days(e.d))+'</div></div></div>').join('')
+    || '<div class="empty">90일 내 만료 예정이 없음</div>';
+  document.getElementById('dash-ev').innerHTML =
+    [['변','Figma 좌석 초과','이용자 7명 · 좌석 6석','11-02','var(--a700)'],
+     ['만','Adobe Creative Cloud 만료','상태 사용 중 → 만료 지남','10-24','var(--red)'],
+     ['배','MacBook Air 배정','보관 → 이○○','10-21','var(--a700)'],
+     ['등','Logitech MX Keys 등록','HW-2025-012','10-18','var(--a700)'],
+     ['등','Slack 중요도 등급 변경','기밀성 중 → 상','10-15','var(--amber)']]
+    .map(e=>'<div class="li"><span class="ic" style="background:'+e[4]+'">'+e[0]+'</span><div><div class="tt">'+e[1]+'</div>'
+      +'<div class="ss">'+e[2]+'</div></div><div class="rt"><div class="ss">'+e[3]+'</div></div></div>').join('');
+}
+
+/* ===== 등록 ===== */
+const MINOR={sw:['SaaS 구독','설치형 소프트웨어','무료 · 오픈소스','기타'],
+  hw:['PC','모바일','모니터','주변기기','네트워크 장비','프린터','서버']};
+const ATTR={
+ 'SaaS 구독':[{l:'좌석 수',t:'num',ph:'33'},{l:'요금제 이름',t:'text',ph:'Business+'},
+   {l:'결제 주기',t:'sel',o:['월간','연간','2년']},{l:'자동 갱신',t:'seg',o:['사용함','사용 안 함']},
+   {l:'관리자 계정',t:'text',ph:'admin@example.com',h:'끝 네 자리만 화면에 보임'},
+   {l:'SSO 연동',t:'sel',o:['없음','Google Workspace','Microsoft Entra','기타']},
+   {l:'데이터 저장 국가',t:'sel',o:['대한민국','미국','일본','유럽','기타'],h:'국외 이전 판정에 쓰임'},
+   {l:'공급사',t:'text',ph:'Salesforce'}],
+ '설치형 소프트웨어':[{l:'라이선스 키',t:'text',ph:'XXXX-XXXX-XXXX',h:'마스킹하여 저장함'},
+   {l:'보유 라이선스 수',t:'num',ph:'45'},{l:'설치 대수',t:'num',ph:'42'},
+   {l:'영구 또는 기간',t:'seg',o:['영구','기간']},
+   {l:'설치된 자산',t:'sel',o:['선택 안 함','PC 전체','지정 자산'],h:'IT 자산과 연결됨'},
+   {l:'관리자 계정',t:'text'},{l:'공급사',t:'text',ph:'Adobe'}],
+ '무료 · 오픈소스':[{l:'라이선스 종류',t:'sel',o:['MIT','Apache 2.0','GPL','BSD','기타']},
+   {l:'배포처',t:'text',ph:'https://...'},{l:'상용 이용 가능',t:'seg',o:['가능','조건부','불가']},
+   {l:'이용자 수',t:'num',ph:'12'},{l:'보안 검토일',t:'date',h:'비용이 없어도 검토 대상임'}],
+ '기타':[{l:'계약 형태',t:'text'},{l:'공급사',t:'text'},{l:'갱신 주기',t:'sel',o:['월간','연간','없음']}],
+ 'PC':[{l:'제조사',t:'text',ph:'Apple'},{l:'모델명',t:'text',ph:'MacBook Pro 14'},{l:'시리얼',t:'text'},
+   {l:'보증 만료일',t:'date'},{l:'OS',t:'sel',o:['macOS','Windows 11','Windows 10','Linux']},
+   {l:'유선 MAC',t:'text',ph:'00:00:00:00:00:00'},{l:'무선 MAC',t:'text'},{l:'CPU',t:'text',ph:'M3 Pro'},
+   {l:'RAM',t:'text',ph:'18GB'},{l:'저장장치',t:'text',ph:'512GB SSD'},{l:'디스크 암호화',t:'seg',o:['적용','미적용']}],
+ '모바일':[{l:'제조사',t:'text'},{l:'모델명',t:'text'},{l:'시리얼',t:'text'},{l:'보증 만료일',t:'date'},
+   {l:'OS',t:'sel',o:['iOS','Android']},{l:'IMEI',t:'text',ph:'숫자 15자리'},{l:'전화번호',t:'text',ph:'010-0000-0000'},
+   {l:'통신사',t:'sel',o:['SKT','KT','LG U+','알뜰폰']},{l:'MDM 등록',t:'seg',o:['등록','미등록']},
+   {l:'무선 MAC',t:'text'},{l:'디스크 암호화',t:'seg',o:['적용','미적용']}],
+ '모니터':[{l:'제조사',t:'text'},{l:'모델명',t:'text'},{l:'시리얼',t:'text'},{l:'보증 만료일',t:'date'},
+   {l:'화면 크기',t:'text',ph:'27인치'},{l:'해상도',t:'text',ph:'3840x2160'}],
+ '주변기기':[{l:'제조사',t:'text'},{l:'모델명',t:'text'},{l:'시리얼',t:'text'},
+   {l:'종류',t:'sel',o:['키보드','마우스','독','헤드셋','웹캠','기타']}],
+ '네트워크 장비':[{l:'제조사',t:'text'},{l:'모델명',t:'text'},{l:'시리얼',t:'text'},{l:'보증 만료일',t:'date'},
+   {l:'IP',t:'text',ph:'10.0.0.1'},{l:'유선 MAC',t:'text'},{l:'관리자 계정',t:'text',h:'마스킹하여 저장함'},
+   {l:'펌웨어 버전',t:'text'},{l:'랙 위치',t:'text'},{l:'망 구역',t:'sel',o:['내부망','DMZ','외부망'],h:'개인정보 흐름 위험 판정에 쓰임'}],
+ '프린터':[{l:'제조사',t:'text'},{l:'모델명',t:'text'},{l:'시리얼',t:'text'},{l:'보증 만료일',t:'date'},
+   {l:'IP',t:'text'},{l:'네트워크 연결',t:'seg',o:['연결','미연결']},{l:'관리자 계정',t:'text'},
+   {l:'망 구역',t:'sel',o:['내부망','DMZ','외부망']}],
+ '서버':[{l:'제조사',t:'text'},{l:'모델명',t:'text'},{l:'시리얼',t:'text'},{l:'보증 만료일',t:'date'},
+   {l:'OS',t:'text'},{l:'IP',t:'text'},{l:'유선 MAC',t:'text'},{l:'CPU',t:'text'},{l:'RAM',t:'text'},
+   {l:'저장장치',t:'text'},{l:'랙 위치',t:'text'},{l:'용도',t:'text'},{l:'디스크 암호화',t:'seg',o:['적용','미적용']},
+   {l:'망 구역',t:'sel',o:['내부망','DMZ','외부망']}]
+};
+let major='sw', minor='SaaS 구독';
+function field(f){
+  let x;
+  if(f.t==='sel') x='<select><option value="">선택</option>'+f.o.map(o=>'<option>'+o+'</option>').join('')+'</select>';
+  else if(f.t==='seg') x='<div class="seg">'+f.o.map((o,i)=>'<button'+(i?'':' class="on"')+'>'+o+'</button>').join('')+'</div>';
+  else if(f.t==='date') x='<input type="date">';
+  else x='<input placeholder="'+(f.ph||'')+'"'+(f.t==='num'?' inputmode="numeric"':'')+'>';
+  return '<div class="fi"><label>'+f.l+'</label>'+x+(f.h?'<span class="hint">'+f.h+'</span>':'')+'</div>';
+}
+function checkReq(){
+  const need=[];
+  document.querySelectorAll('#p-new .req').forEach(el=>{
+    if(!el.value) need.push(el.closest('.fi').querySelector('label').textContent.replace('*','').trim());
+  });
+  const ciaBlank = [...document.querySelectorAll('.cia-s')].filter(s=>!s.value).length;
+  const list = [...new Set(need)].filter(n=>n!=='중요도 등급');
+  if(ciaBlank) list.push('중요도 등급 '+ciaBlank+'개');
+  document.getElementById('req-list').innerHTML = list.length
+    ? list.map(n=>'<div class="ck"><i style="border-color:var(--red)"></i><span>'+n+'</span></div>').join('')
+    : '<p style="color:var(--green)">모두 채웠음. 등록할 수 있음</p>';
+  document.getElementById('req-cnt').textContent = list.length+'개';
+  const cia=[...document.querySelectorAll('.cia-s')].map(s=>s.value).filter(Boolean);
+  document.getElementById('cia-hint').textContent = cia.length===3
+    ? '종합 등급 '+(cia.includes('상')?'상':cia.includes('중')?'중':'하')+' 으로 산출됨'
+    : '세 값을 고르면 종합 등급이 자동으로 산출됨';
+}
+function renderMinor(){
+  document.getElementById('seg-minor').innerHTML = MINOR[major].map(m=>
+    '<button'+(m===minor?' class="on"':'')+' data-minor="'+m+'">'+m+'</button>').join('');
+}
+function renderDyn(){
+  const fs=ATTR[minor]||[];
+  document.getElementById('dyn-title').textContent = minor+' 전용 속성 '+fs.length+'칸';
+  document.getElementById('dyn-fields').innerHTML = fs.map(field).join('');
+  document.getElementById('f-code').value = (major==='sw'?'SW':'HW')+'-2026-'+(major==='sw'?'039':'110');
+  checkReq();
+}
+document.getElementById('seg-minor').onclick=e=>{const b=e.target.closest('[data-minor]');if(!b)return;
+  minor=b.dataset.minor; renderMinor(); renderDyn();};
+document.getElementById('seg-major').onclick=e=>{const b=e.target.closest('[data-major]');if(!b)return;
+  major=b.dataset.major; minor=MINOR[major][0];
+  document.querySelectorAll('#seg-major button').forEach(x=>x.classList.toggle('on',x===b));
+  renderMinor(); renderDyn();};
+document.getElementById('p-new').addEventListener('input',checkReq);
+document.getElementById('p-new').addEventListener('change',checkReq);
+
+
+/* ===== 정합성 점검 ===== */
+const CHECKS=[
+ ['오류','같은 시리얼을 가진 자산이 둘 이상',1,'HW-2024-002 · HW-2025-001 — C02MM3344'],
+ ['오류','공용계정에 관리자가 지정되지 않음',1,'support@····.com · Channel Talk'],
+ ['오류','재고인데 중요도가 1,1,1 이 아님',1,'HW-2021-003 ThinkPad T14 — 기밀성 2'],
+ ['오류','계정 수가 좌석 수를 넘음',1,'Figma — 풀 등급 사용 1 / 좌석 6, 전체 3 / 6'],
+ ['경고','사용 중인데 사용자가 비어 있음',2,'HW-2020-002 · HW-2023-052'],
+ ['경고','소분류상 시리얼이 있어야 하는데 비어 있음',2,'HW-2025-012 · HW-2024-012'],
+ ['경고','공용계정에 2단계 인증이 걸려 있지 않음',2,'support@····.com · ops@····.com'],
+ ['안내','자산번호가 현재 양식과 다름',8,'TC- 로 시작하는 구 번호 8건'],
+ ['안내','보안 검토가 1년을 넘김',3,'Adobe Creative Cloud · Sketch · Canva Pro']
+];
+const CLV={'오류':['var(--red)','!'],'경고':['var(--amber)','?'],'안내':['var(--tx3)','i']};
+function drawCheck(){
+  document.getElementById('chk-list').innerHTML = CHECKS.map(c=>{
+    const [col,ch]=CLV[c[0]];
+    return '<div class="chk"><span class="ic2" style="background:'+col+'">'+ch+'</span>'
+      +'<div style="min-width:0"><div class="tt2">'+c[1]+'</div><div class="ds">'+c[3]+'</div></div>'
+      +'<div class="rt2"><b class="num" style="font-size:15px;color:'+col+'">'+c[2]+'</b>'
+      +'<button class="btn sm">보기</button>'+(c[0]==='안내'?'<button class="mini">끄기</button>':'')+'</div></div>';
+  }).join('') + '<div class="foot"><span>오류 4건을 먼저 처리하면 됨</span>'
+    + '<span style="margin-left:auto">안내는 꺼둘 수 있음</span></div>';
+}
+
+/* ===== 설정 ===== */
+function drawSet(){
+  const kids = p => ORG.filter(o=>o.pid===p);
+  const node = (o,d) => '<div class="on2" style="padding-left:'+(8+d*18)+'px">'
+    + (d?'<span class="mu" style="font-size:11px">└</span>':'')
+    + '<span'+(d?'':' style="font-weight:700"')+'>'+o.nm+'</span>'
+    + '<span class="ed"><button class="mini">이름</button><button class="mini">상위</button><button class="mini">끄기</button></span></div>'
+    + kids(o.id).map(k=>node(k,d+1)).join('');
+  document.getElementById('orgtree').innerHTML = ORG.filter(o=>!o.pid).map(o=>node(o,0)).join('');
+  const G3={1:'하',2:'중',3:'상'}, GC={1:'g-l',2:'g-m',3:'g-h'};
+  document.getElementById('roletab').innerHTML =
+    '<div class="brow" style="padding:4px 6px"><span class="nm" style="font-size:11px;color:var(--tx3)">직무</span>'
+    +'<span style="margin-left:auto;display:flex;gap:6px;font-size:11px;color:var(--tx3)">'
+    +'<span style="width:22px;text-align:center">기</span><span style="width:22px;text-align:center">무</span>'
+    +'<span style="width:22px;text-align:center">가</span></span></div>'
+    + ROLES.map(r=>'<div class="on2"><span>'+r.nm+'</span>'
+      +'<span style="margin-left:auto;display:flex;gap:6px">'
+      +'<span class="grade '+GC[r.c]+'">'+G3[r.c]+'</span>'
+      +'<span class="grade '+GC[r.i]+'">'+G3[r.i]+'</span>'
+      +'<span class="grade '+GC[r.a]+'">'+G3[r.a]+'</span></span>'
+      +'<span class="ed" style="margin-left:8px"><button class="mini">수정</button></span></div>').join('');
+  const AL=[
+   ['초기화 대기','회수 즉시','48시간','자산관리 담당자'],
+   ['퇴직자 자산 미반납','퇴직 처리 즉시','48시간','자산관리 담당자'],
+   ['관리자 계정 미회수','퇴직 처리 즉시','24시간','보안 담당자'],
+   ['만료 60일 전','해당일','1회','자산 책임자'],
+   ['만료 30일 전','해당일','7일','자산 책임자'],
+   ['만료 15일 전','해당일','48시간','자산 책임자'],
+   ['만료 지남','다음 날','24시간','자산 책임자, 관리자'],
+   ['보안 검토 1년 경과','해당일','14일','보안 담당자'],
+   ['공용계정 반기 점검','마지막 점검 후 180일','14일','공용계정 관리자, 보안 담당자'],
+   ['빈 좌석','발생 즉시','7일','자산 책임자'],
+   ['좌석 초과','발생 즉시','7일','자산 책임자']
+  ];
+  document.getElementById('alarmtab').innerHTML = AL.map(a=>
+    '<tr><td><div class="t1n" style="font-size:13px">'+a[0]+'</div></td>'
+    +'<td class="mu">'+a[1]+'</td><td><b>'+a[2]+'</b></td><td class="mu">'+a[3]+'</td></tr>').join('');
+  const fmt=(t,maj)=>t.replace('{대분류}',maj).replace('{소분류}','PC').replace('{연도}','2026')
+    .replace('{월}','11').replace(/\{일련:(\d)\}/,(m,n)=>String(maj==='SW'?39:110).padStart(+n,'0'));
+  const bind=(id,pid,maj)=>{ const el=document.getElementById(id);
+    const up=()=>document.getElementById(pid).textContent=fmt(el.value,maj);
+    el.oninput=up; up(); };
+  bind('fmt-sw','prev-sw','SW'); bind('fmt-hw','prev-hw','HW');
+}
+document.getElementById('set-tabs').onclick=e=>{const b=e.target.closest('[data-stab]');if(!b)return;
+  document.querySelectorAll('#set-tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('#p-set .tp').forEach(p=>p.classList.toggle('on',p.id===b.dataset.stab));};
+
+/* ===== 알림 ===== */
+const NOTI=[
+ ['red','초기화 대기 2건','HW-2022-011b MacBook Pro 13 · 회수 후 3일','3일째'],
+ ['red','공용계정에 관리자 없음','support@····.com · Channel Talk','계속'],
+ ['amber','만료 15일 전','Jamf Now · 2026-11-18','오늘'],
+ ['amber','만료 지남','Adobe Creative Cloud · 10일 지남','매일'],
+ ['amber','공용계정 반기 점검','support@····.com · 348일 경과','14일마다'],
+ ['amber','좌석 초과','Figma · 7명 / 6석','7일마다'],
+ ['blue','빈 좌석 8석','Google Workspace 5 · 1Password 3','7일마다'],
+ ['blue','보안 검토 1년 경과','Adobe Creative Cloud 외 2건','14일마다']
+];
+const NC={red:'var(--red)',amber:'var(--amber)',blue:'var(--blue)'};
+document.getElementById('bdot').textContent = NOTI.filter(n=>n[0]==='red').length;
+document.getElementById('bell').onclick=ev=>{ev.stopPropagation();
+  showPop(ev.currentTarget,'<div class="ph2">처리 필요 '+NOTI.length+'건</div>'
+    + NOTI.map(n=>'<div class="nitem"><span class="nb" style="background:'+NC[n[0]]+'"></span>'
+      +'<div style="min-width:0"><div class="nt">'+n[1]+'</div><div class="nd">'+n[2]+'</div></div>'
+      +'<span class="nr">'+n[3]+'</span></div>').join('')
+    + '<div class="sep"></div><div class="act"><button data-all>모두 읽음</button><button data-none>7일 보류</button></div>',
+    p=>{ p.classList.add('npop'); });
+};
+
+/* ===== 전환 ===== */
+function go(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id==='p-'+id));
+  document.querySelectorAll('.nav button[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===id));
+  if(id==='dash') drawDash();
+  if(id==='check') drawCheck();
+  if(id==='set') drawSet();
+  window.scrollTo(0,0);
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-go]'); if(b){go(b.dataset.go);return;}
+  const t=e.target.closest('[data-tab]');
+  if(t){ document.querySelectorAll('#dt-tabs button').forEach(x=>x.classList.toggle('on',x===t));
+    document.querySelectorAll('#dt-body .tp').forEach(p=>p.classList.toggle('on',p.id===t.dataset.tab)); }
+});
+function redrawAll(){ draw('sw'); draw('hw'); drawDash(); }
+document.getElementById('pk-dept').onclick=ev=>{ev.stopPropagation();
+  singlePop(ev.currentTarget,'사용 부서',DEPTS,G.dept,v=>{G.dept=v;
+    document.getElementById('pk-dept').innerHTML=v+' <i class="caret"></i>';
+    document.getElementById('pk-dept').classList.toggle('act2',v!=='전체 부서'); redrawAll();});};
+document.getElementById('pk-fy').onclick=ev=>{ev.stopPropagation();
+  singlePop(ev.currentTarget,'회계연도',FYS,G.fy,v=>{G.fy=v;
+    document.getElementById('pk-fy').innerHTML=(v==='전체 연도'?v:v+' 회계연도')+' <i class="caret"></i>';
+    document.getElementById('pk-fy').classList.toggle('act2',v!=='2026'); redrawAll();});};
+
+renderMinor(); renderDyn(); redrawAll(); drawCheck(); drawSet();
+</script>
+</body>
+</html>
