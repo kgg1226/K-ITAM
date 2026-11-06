@@ -10,6 +10,7 @@
 | 공통 유스케이스 | `core/app/` |
 | DB·외부 연동 | `core/infra/` |
 | 공통 화면 부품 | `core/ui/` |
+| 여러 모듈이 쓰는 라벨 | `core/locales/` (04-ui "라벨") |
 | 스키마 | `prisma/schema/*.prisma` |
 | Prisma 설정(연결·스키마 경로) | 루트 `prisma.config.ts` |
 | 테스트 | 대상 옆 `*.test.ts` + `tests/arch` + `tests/e2e` |
