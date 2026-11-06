@@ -1,0 +1,124 @@
+// 수집기. 이 컨테이너에서는 외부 네트워크로 나갈 수 없으므로 `fetch` 를 고정한다.
+// 응답 모양은 실제로 받아 본 것(2026-11-06)과 같다 — 그래서 고정값이 진짜와 같다.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { prisma } from '@/core/infra/db'
+import { collectOsEol } from '@/core/app/eol'
+import { cleanDb } from '../db/clean'
+
+function reply(body: unknown, ok = true) {
+  return { ok, status: ok ? 200 : 500, json: async () => body } as Response
+}
+
+const WINDOWS = {
+  schema_version: '1.2.1',
+  result: {
+    links: { releasePolicy: 'https://learn.microsoft.com/windows/release-health/' },
+    releases: [
+      { name: '11-26h2-e', label: '11 26H2 (E)', eolFrom: '2029-10-09' },
+      { name: '11-26h2-w', label: '11 26H2 (W)', eolFrom: '2028-10-10' },
+      { name: '10-22h2', label: '10 22H2', eolFrom: '2025-10-14' },
+    ],
+  },
+}
+const MACOS = {
+  schema_version: '1.2.1',
+  result: {
+    links: { releasePolicy: 'https://support.apple.com/macos' },
+    releases: [
+      { name: '27', eolFrom: null },
+      { name: '14', label: '14 Sonoma', eolFrom: '2026-09-14' },
+    ],
+  },
+}
+
+beforeEach(async () => { await cleanDb() })
+afterEach(() => { vi.unstubAllGlobals() })
+
+describe('collectOsEol', () => {
+  it('받은 릴리스를 저장하고 null 인 것은 버린다', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (u: string) =>
+      reply(u.includes('windows') ? WINDOWS : MACOS)))
+
+    const r = await collectOsEol(['windows', 'macos'])
+    expect(r.failed).toEqual([])
+    expect(r.saved).toBe(4)   // windows 3 + macos 1 (27 은 eolFrom 이 null)
+
+    const rows = await prisma.osEol.findMany({
+      select: { product: true, release: true, edition: true, eolDate: true, policyLink: true },
+      orderBy: [{ product: 'asc' }, { release: 'asc' }, { edition: 'asc' }],
+    })
+    expect(rows.map((x) => `${x.product}/${x.release}/${x.edition}`)).toEqual([
+      'macos/14/', 'windows/10-22h2/', 'windows/11-26h2/e', 'windows/11-26h2/w',
+    ])
+    // 에디션만 다른 두 행이 각기 다른 날짜를 갖는다 — 이것이 edition 칸을 둔 이유다
+    const e = rows.find((x) => x.edition === 'e')!
+    const w = rows.find((x) => x.edition === 'w')!
+    expect(e.eolDate.toISOString().slice(0, 10)).toBe('2029-10-09')
+    expect(w.eolDate.toISOString().slice(0, 10)).toBe('2028-10-10')
+    expect(e.policyLink).toMatch(/^https:\/\/learn\.microsoft\.com/)
+  })
+
+  it('두 번 돌려도 쌓이지 않고 덮지도 않는다', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => reply(WINDOWS)))
+    await collectOsEol(['windows'])
+    const first = await prisma.osEol.findMany({ select: { id: true, fetchedAt: true } })
+
+    const second = await collectOsEol(['windows'])
+    expect(second.saved).toBe(0)
+    const after = await prisma.osEol.findMany({ select: { id: true, fetchedAt: true } })
+    expect(after).toHaveLength(first.length)
+    // 한 번 적용한 종료일이 바뀌면 그 날짜로 세운 예산을 소명할 수 없다
+    expect(after.map((x) => x.id).sort()).toEqual(first.map((x) => x.id).sort())
+  })
+
+  it('스키마가 바뀌면 그 제품만 멈추고 나머지는 저장한다', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (u: string) =>
+      reply(u.includes('windows') ? { ...WINDOWS, schema_version: '9.0.0' } : MACOS)))
+
+    const r = await collectOsEol(['windows', 'macos'])
+    expect(r.saved).toBe(1)
+    expect(r.failed.map((f) => f.product)).toEqual(['windows'])
+    expect(r.failed[0]!.why).toContain('9.0.0')
+    // windows 행은 하나도 들어가지 않았다 — 조용히 빈 값을 넣지 않는다
+    expect(await prisma.osEol.count({ where: { product: 'windows' } })).toBe(0)
+  })
+
+  it('스키마가 바뀌면 알림을 남긴다 — 코드를 고쳐야 하는 일이다', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => reply({ ...WINDOWS, schema_version: '9.0.0' })))
+    await collectOsEol(['windows'])
+
+    const n = await prisma.notificationLog.findMany({
+      where: { kind: 'EOL_SCHEMA' }, select: { title: true, result: true },
+    })
+    expect(n).toHaveLength(1)
+    expect(n[0]!.title).toContain('windows')
+    expect(n[0]!.result).toBe('PENDING')
+  })
+
+  it('같은 날 두 번 실패해도 알림은 한 통이다', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => reply({ ...WINDOWS, schema_version: '9.0.0' })))
+    await collectOsEol(['windows'])
+    await collectOsEol(['windows'])
+    expect(await prisma.notificationLog.count({ where: { kind: 'EOL_SCHEMA' } })).toBe(1)
+  })
+
+  it('HTTP 가 실패하면 그 제품만 실패로 남는다', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (u: string) =>
+      u.includes('windows') ? reply({}, false) : reply(MACOS)))
+
+    const r = await collectOsEol(['windows', 'macos'])
+    expect(r.saved).toBe(1)
+    expect(r.failed[0]!.why).toContain('500')
+    // HTTP 실패는 코드 문제가 아니라 일시적인 것이라 알림을 남기지 않는다
+    expect(await prisma.notificationLog.count({ where: { kind: 'EOL_SCHEMA' } })).toBe(0)
+  })
+
+  it('받은 릴리스가 0건이면 실패로 본다 — 빈 응답을 성공으로 넘기지 않는다', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () =>
+      reply({ schema_version: '1.2.1', result: { releases: [] } })))
+
+    const r = await collectOsEol(['ubuntu'])
+    expect(r.saved).toBe(0)
+    expect(r.failed).toHaveLength(1)
+  })
+})

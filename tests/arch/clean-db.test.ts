@@ -1,9 +1,12 @@
 // cleanDb 가 표를 빠뜨리면 다음에 추가된 표의 행이 테스트 파일 사이에 남아,
 // 전혀 관계없는 테스트가 유니크 제약으로 빨개진다. 표를 늘릴 때마다 반복되는 실수라
-// 사람 기억에 맡기지 않고 여기서 센다. DB 에 붙지 않고 스키마 정의만 읽는다.
-import { readFileSync } from 'node:fs'
+// 사람 기억에 맡기지 않고 여기서 센다. DB 에 붙지 않는다.
+//
+// **`.prisma` 파일을 직접 읽는다.** 생성된 클라이언트(`Prisma.dmmf`)를 읽으면
+// `prisma generate` 를 잊은 사이에는 새 표가 보이지 않아 **가드가 조용히 통과한다** —
+// 단계 5-A 에서 표 3개를 더하고도 12건이 전부 초록이었다(07-pitfalls 43).
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { Prisma } from '@prisma/client'
 import { describe, expect, it } from 'vitest'
 
 const ROOT = process.cwd()
@@ -26,7 +29,11 @@ function prop(model: string): string {
 
 describe('cleanDb', () => {
   const source = readFileSync(join(ROOT, 'tests/db/clean.ts'), 'utf8')
-  const models = Prisma.dmmf.datamodel.models.map((m) => m.name)
+  const dir = join(ROOT, 'prisma/schema')
+  const models = readdirSync(dir)
+    .filter((f) => f.endsWith('.prisma'))
+    .flatMap((f) => [...readFileSync(join(dir, f), 'utf8').matchAll(/^model\s+(\w+)\s*\{/gm)])
+    .map((m) => m[1]!)
 
   it('스키마의 모든 표를 지우거나, 남기는 이유가 적혀 있다', () => {
     const missing = models.filter(

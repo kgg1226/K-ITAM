@@ -206,14 +206,16 @@ main 푸시
 |---|---|
 | 출처 | `endoflife.date` **v1** API — `GET /api/v1/products/{product}` |
 | 제품 | `macos` · `windows` · `ubuntu` (설계가 다루는 `osProduct` 세 값) |
-| 쓰는 값 | `releases[].eolFrom` — **보안 지원 종료일.** `result.labels.eol` 이 `"Security Support"` 다 |
+| 쓰는 값 | `releases[].eolFrom` — **보안 지원 종료일** |
 | 비용 | 무료. 인증키 없음 — **비밀 목록이 늘지 않는다** |
 | 시각 | 매월 1일 03:00 |
 | 끊기면 | 이전 수집분을 유지하고 화면에 수집일을 함께 띄운다. 막지 않는다 |
 
 **구 API 를 쓰지 않는다.** `/api/{product}.json` 은 `eol` 이 날짜(`"2026-09-14"`)와 boolean(`false`)으로 섞여 온다. macOS 15·26·27 이 `false` 이고, 이것을 날짜로 읽으면 1970-01-01 이 되어 **가장 최신 macOS 가 전부 지원 종료로 판정된다.** v1 은 `eolFrom`(날짜 또는 null)과 `isEol`(boolean)을 분리해 준다.
 
-**`schema_version` 을 확인한다.** v1 응답 머리에 있다. 알고 있는 값과 다르면 수집을 중단하고 알림을 남긴다 — 구조가 바뀐 채로 긁으면 조용히 빈 값을 저장한다. 4-E 의 환율 수집에서 `result` 코드를 보지 않아 인증 오류가 0건 성공으로 끝났던 것과 같은 함정이다.
+**라벨 문구는 제품마다 다르다.** `result.labels.eol` 이 Windows 는 `"Security Support"`, Ubuntu 는 `"Maintenance & Security Support"`, macOS 는 `"Service Status"` 다. 문구로 판정하지 않는다 — `eolFrom` 칸이 EOL 지점이라는 점은 세 제품이 같다.
+
+**`schema_version` 을 확인한다.** 확인한 값은 `1.2.1` (2026-11-06)이고 **major 만 고정한다** — minor·patch 는 칸이 늘어나는 변화라 읽는 쪽이 깨지지 않는다. v1 응답 머리에 있다. 알고 있는 값과 다르면 수집을 중단하고 알림을 남긴다 — 구조가 바뀐 채로 긁으면 조용히 빈 값을 저장한다. 4-E 의 환율 수집에서 `result` 코드를 보지 않아 인증 오류가 0건 성공으로 끝났던 것과 같은 함정이다.
 
 **환율 수집과 다른 점.** 환율은 거슬러 쓰는 한도(7일)를 두고 넘으면 막는다. 종료일은 막지 않는다 — 한 달 전 수집분으로 판정해도 결과가 거의 같고(종료일은 몇 년 단위다), 막으면 지원 종료 목록이 통째로 비어 더 위험하다. 대신 수집일을 화면에 띄워 오래된 것을 사람이 알아차리게 한다.
 

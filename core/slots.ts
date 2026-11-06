@@ -67,6 +67,12 @@ const coreJobs: Job[] = [
     run: async () => (await import('@/core/app/fx/koreaexim')).collectFxRates(),
   },
   {
+    name: 'os-eol-collect',
+    // 매월 1일 03:00 — 종료일은 몇 년 단위라 자주 긁을 이유가 없다(05-operations)
+    cron: '0 3 1 * *',
+    run: async () => (await import('@/core/app/eol')).collectOsEol(),
+  },
+  {
     name: 'notify-flush',
     // 1분마다 보낼 것을 집는다
     cron: '* * * * *',
