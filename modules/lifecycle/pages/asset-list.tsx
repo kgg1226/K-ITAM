@@ -76,7 +76,7 @@ export default async function AssetListPage(props: {
           </select>
         </div>
         <div>
-          <label htmlFor="opStatus">{ko.colStatus}</label>
+          <label htmlFor="opStatus">{ko.colOpStatus}</label>
           <select id="opStatus" name="opStatus" defaultValue={q.opStatus ?? ''}>
             <option value="">{ko.filterAll}</option>
             {OPS.map((s) => <option key={s} value={s}>{ko.opStatus[s]}</option>)}
@@ -125,12 +125,12 @@ export default async function AssetListPage(props: {
           <label htmlFor="auditFlag">{ko.filterAudit}</label>
         </div>
         <div>
-          <label htmlFor="q">{ko.search}</label>
+          <label htmlFor="q">{ko.searchAsset}</label>
           <input id="q" name="q" defaultValue={q.q ?? ''} />
         </div>
         <button type="submit" className="btn">{ko.find}</button>
         {canWriteAsset(ctx) && (
-          <Link className="btn btn--primary" href={`/${locale}/assets/new`}>{ko.add}</Link>
+          <Link className="btn btn--primary" href={`/${locale}/assets/new`}>{ko.addAsset}</Link>
         )}
       </form>
 
@@ -142,7 +142,7 @@ export default async function AssetListPage(props: {
             <thead>
               <tr>
                 <th>{ko.colNo}</th><th>{ko.colName}</th><th>{ko.colClass}</th>
-                <th>{ko.colHolder}</th><th>{ko.colStatus}</th><th>{ko.colTags}</th>
+                <th>{ko.colHolder}</th><th>{ko.colOpStatus}</th><th>{ko.colTags}</th>
                 <th>{ko.colWarranty}</th>
               </tr>
             </thead>

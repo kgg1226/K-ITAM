@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
-import { listAccessRecords, recordAccess, setSharedOwner } from '../service'
+import { listAccessRecords, recordAccess, updateSharedOwner } from '../service'
 import { Uuid } from './accounts'
 
 // 책임자를 바꿀 때는 명단을 함께 받는다 — 03-flows 11. 명단 없이 저장되는 길을 두지 않는다.
@@ -26,7 +26,7 @@ export const GET = handler(async (_req: Request, { params }: Params) => {
 export const PATCH = handler(async (req: Request, { params }: Params) => {
   const ctx = await requireCtx()
   const id = Uuid.parse((await params).id)
-  await setSharedOwner(ctx, { id, ...OwnerInput.parse(await req.json()) })
+  await updateSharedOwner(ctx, { id, ...OwnerInput.parse(await req.json()) })
   return new Response(null, { status: 204 })
 })
 

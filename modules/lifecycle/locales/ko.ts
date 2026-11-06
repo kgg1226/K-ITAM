@@ -1,13 +1,14 @@
 // 화면 문구를 한곳에 모은다. JSX 에 한국어를 직접 박지 않는다.
+import { common } from '@/core/locales/ko'
+
 export const ko = {
+  ...common,
+
   listTitle: '자산',
   listHelp: '필터는 주소에 남으므로 새로고침하거나 링크를 넘겨도 유지됩니다.',
   listEmpty: '등록된 자산이 없습니다. [자산 등록] 으로 시작하세요.',
   colNo: '자산번호',
-  colName: '이름',
-  colClass: '분류',
-  colHolder: '보유자',
-  colStatus: '운영 상태',
+  colOpStatus: '운영 상태',
   colTags: '꼬리표',
   colWarranty: '보증',
 
@@ -22,9 +23,7 @@ export const ko = {
   expired: '만료',
   dLeft: '일 남음',
 
-  filterAll: '전체',
   colIncident: '사고 상태',
-  colEol: '지원 종료',
   filterHolder: '보유자',
   filterOrg: '조직',
   filterWarranty: '보증 만료',
@@ -34,10 +33,10 @@ export const ko = {
   windowPast: '지남',
   warrantyEnded: '보증 종료',
   eolEnded: '지원 종료',
-  search: '자산번호 · 이름 · 시리얼',
+  searchAsset: '자산번호 · 이름 · 시리얼',
   find: '조회',
 
-  newTitle: '자산 등록',
+  assetNewTitle: '자산 등록',
   editTitle: '자산 수정',
   formHelp: '분류를 먼저 고르면 그 분류의 입력칸이 나타납니다. 자산번호는 저장할 때 양식에서 자동으로 붙습니다.',
   fieldName: '이름',
@@ -78,10 +77,6 @@ export const ko = {
   dashByStatus: '상태별 분포',
   dashEmpty: '아직 자산이 없습니다. [자산 등록] 으로 시작하세요.',
 
-  add: '자산 등록',
-  save: '저장',
-  edit: '수정',
-  cancel: '취소',
+  addAsset: '자산 등록',
   back: '목록으로',
-  failed: '요청이 처리되지 않았습니다. 잠시 뒤 다시 시도하세요.',
 } as const

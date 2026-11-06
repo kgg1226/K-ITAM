@@ -1,16 +1,12 @@
+import { common } from '@/core/locales/ko'
+
 export const ko = {
+  ...common,
+
   title: '보안 지원 종료',
   help: '설치된 OS 의 보안 지원이 끝난 자산입니다. 업그레이드로 해결되는 것과 기기를 바꿔야 하는 것을 나눠 보여줍니다.',
 
-  verdict: {
-    NONE: '조치 없음',
-    UPGRADE: 'OS 업그레이드 필요',
-    REPLACE: '기기 교체',
-    HOLD: '판정 보류',
-  } as const,
-
   colAsset: '자산',
-  colHolder: '사용자',
   colOs: 'OS',
   colEol: '보안 지원 종료',
   colVerdict: '판정',
@@ -50,5 +46,4 @@ export const ko = {
 
   empty: '보안 지원이 끝난 자산이 없습니다.',
   noOs: 'OS 가 적힌 자산이 없습니다. 자산 등록 화면에서 OS 제품과 릴리스를 적으면 판정이 시작됩니다.',
-  failed: '처리하지 못했습니다.',
 } as const

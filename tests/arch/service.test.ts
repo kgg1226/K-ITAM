@@ -184,3 +184,43 @@ describe('절대 규칙 6 — 쓰기는 트랜잭션 안에서, 같은 경계에
     expect(stale).toEqual([])
   })
 })
+
+/**
+ * 함수 이름 접두어 — rulebook/03-service "함수 이름 접두어".
+ *
+ * **목록의 정본은 그 문서의 표다.** 여기 복사해 두면 문서만 고치고 이 파일을 빠뜨린다
+ * (layer.test.ts 가 CLAUDE.md 의 층을 읽는 것과 같은 이유). 표의 첫 칸에 적힌 `접두어` 만 읽는다.
+ */
+function declaredPrefixes(): string[] {
+  const md = readFileSync(join(ROOT, 'docs/rulebook/03-service.md'), 'utf8')
+  const section = /## 함수 이름 접두어\n([\s\S]*?)\n## /.exec(md)
+  if (!section) throw new Error('03-service.md 에서 "함수 이름 접두어" 절을 찾지 못했다')
+  const out: string[] = []
+  for (const line of section[1]!.split('\n')) {
+    const cells = line.split('|')
+    if (cells.length < 3) continue
+    const first = cells[1]!
+    if (/^\s*-+\s*$/.test(first)) continue
+    for (const m of first.matchAll(/`([a-z]+)`/g)) out.push(m[1]!)
+  }
+  return out
+}
+
+describe('service 함수 이름은 정한 접두어로 시작한다 — 같은 일을 두 가지로 부르지 않는다', () => {
+  const prefixes = declaredPrefixes()
+  const exported = scan().fns.filter((f) => f.exported)
+
+  it('가드가 빈 것을 보고 있지 않다', () => {
+    expect(prefixes.length, '03-service.md 의 표에서 접두어를 못 읽었다').toBeGreaterThan(8)
+    for (const p of ['list', 'get', 'create', 'update', 'delete']) expect(prefixes).toContain(p)
+    expect(exported.length, '내보낸 service 함수를 못 찾았다').toBeGreaterThan(20)
+  })
+
+  it('표에 없는 접두어(remove·set 등)를 쓰지 않는다', () => {
+    const ok = (name: string) => prefixes.some((p) => name.startsWith(p) && /[A-Z]/.test(name[p.length] ?? ''))
+    const bad = exported
+      .filter((f) => !ok(f.name))
+      .map((f) => `${f.module}/${f.name} — 03-service 의 접두어 표를 따르거나 표에 먼저 적는다`)
+    expect(bad).toEqual([])
+  })
+})

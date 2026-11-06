@@ -1,10 +1,13 @@
 // 화면 문구를 한곳에 모은다. 모듈을 지우면 함께 사라진다.
 // JSX 에 한국어를 직접 박지 않는다 — 반만 지키면 모듈을 지울 때 문구가 남는다.
+import { common } from '@/core/locales/ko'
+
 export const ko = {
+  ...common,
+
   classTitle: '분류 관리',
   classHelp: '대 · 중 · 소 3단계까지 만들 수 있습니다. 자산번호의 {분류} 자리에 코드가 들어갑니다.',
   classEmpty: '등록된 분류가 없습니다. 아래에서 대분류를 먼저 추가하세요.',
-  colClass: '분류',
   colCode: '코드',
   colLevel: '단계',
   levels: ['', '대', '중', '소'],
@@ -21,7 +24,7 @@ export const ko = {
   attrLoad: '불러오기',
   colKey: '키',
   colLabel: '라벨',
-  colType: '타입',
+  colAttrType: '타입',
   colRequired: '필수',
   colOrder: '순서',
   colSource: '출처',
@@ -32,13 +35,5 @@ export const ko = {
   typeLabel: '타입',
   optionsLabel: '선택지 (쉼표로 구분)',
 
-  actions: '동작',
-  add: '추가',
   rename: '이름 바꾸기',
-  save: '저장',
-  remove: '삭제',
-  cancel: '취소',
-  up: '위로',
-  down: '아래로',
-  failed: '요청이 처리되지 않았습니다. 잠시 뒤 다시 시도하세요.',
 } as const

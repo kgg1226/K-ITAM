@@ -29,15 +29,15 @@ export default async function EolListPage(props: { params: Promise<{ locale: str
       <div className="eol__stats">
         <div className="eol__stat">
           <b className="eol__num">{summary.replace}</b>
-          <span>{ko.verdict.REPLACE}</span>
+          <span>{ko.eolVerdict.REPLACE}</span>
         </div>
         <div className="eol__stat">
           <b className="eol__num">{summary.upgrade}</b>
-          <span>{ko.verdict.UPGRADE}</span>
+          <span>{ko.eolVerdict.UPGRADE}</span>
         </div>
         <div className="eol__stat">
           <b className="eol__num">{summary.hold}</b>
-          <span>{ko.verdict.HOLD}</span>
+          <span>{ko.eolVerdict.HOLD}</span>
         </div>
         <p className="eol__fetched">
           {summary.fetchedOn ? ko.fetchedOn(summary.fetchedOn) : ko.notFetched}
@@ -99,7 +99,7 @@ export default async function EolListPage(props: { params: Promise<{ locale: str
                   </td>
                   <td>
                     <span className={`eol__verdict v-${r.verdict.toLowerCase()}`}>
-                      {ko.verdict[r.verdict]}
+                      {ko.eolVerdict[r.verdict]}
                     </span>
                     {r.verdict === 'HOLD' && (
                       <span className="eol__hint">{ko.holdHelp}</span>
