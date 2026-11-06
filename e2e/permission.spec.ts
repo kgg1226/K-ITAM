@@ -12,6 +12,9 @@ test('없는 id 와 uuid 가 아닌 id 는 404 다 — 500 이 아니다', async
     '/ko/contracts/nope',
     '/ko/contracts/nope/edit',
     '/ko/software/nope',
+    // 자산은 uuid 를 거르지 않아 Prisma 까지 내려갔다(리뷰 01 R-7).
+    '/ko/assets/nope',
+    '/ko/assets/nope/edit',
     '/ko/contracts/00000000-0000-4000-8000-000000000000',
     '/ko/software/00000000-0000-4000-8000-000000000000',
   ]) {
