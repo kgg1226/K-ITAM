@@ -65,7 +65,7 @@ body {
 aside { border-right: 1px solid var(--bd); padding: 20px 16px; }
 .brand { font-weight: 650; margin-bottom: 20px; }
 aside nav a { display: block; padding: 6px 0; color: var(--tx2); text-decoration: none; }
-aside nav a:hover { color: var(--green); }
+aside nav a:hover { color: var(--a700); }
 .empty { font-size: 12.5px; color: var(--tx3); }
 main { padding: 24px 28px; min-width: 0; }
 
@@ -141,7 +141,7 @@ main { padding: 24px 28px; min-width: 0; }
 }
 .classification__form input:focus, .classification__form select:focus,
 .attr-def__form input:focus, .attr-def__form select:focus, .attr-def__pick select:focus {
-  outline: none; border-color: var(--green);
+  outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400);
 }
 .attr-def__check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 
@@ -496,7 +496,7 @@ main { padding: 24px 28px; min-width: 0; }
   background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
 }
 .contracts__filter input:focus, .contracts__filter select:focus {
-  outline: none; border-color: var(--green);
+  outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400);
 }
 .contracts__archived { display: flex; align-items: center; gap: 6px; font-size: 13px; padding-bottom: 8px; }
 .contracts__archived label { margin: 0; }
@@ -640,7 +640,7 @@ main { padding: 24px 28px; min-width: 0; }
   height: 32px; width: 100%; border: 1px solid var(--bd2); border-radius: 6px;
   background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
 }
-.contract-form input:focus, .contract-form select:focus { outline: none; border-color: var(--green); }
+.contract-form input:focus, .contract-form select:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
 .contract-form small { display: block; font-size: 10.5px; color: var(--tx3); margin-top: 4px; }
 .contract-form__check {
   display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--tx);
@@ -697,7 +697,7 @@ main { padding: 24px 28px; min-width: 0; }
   height: 32px; border: 1px solid var(--bd2); border-radius: 6px;
   background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
 }
-.costs__filter input:focus, .costs__filter select:focus { outline: none; border-color: var(--green); }
+.costs__filter input:focus, .costs__filter select:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
 
 .costs__block { margin-bottom: 28px; }
 .costs__block h2 {
@@ -778,7 +778,7 @@ main { padding: 24px 28px; min-width: 0; }
   height: 32px; border: 1px solid var(--bd2); border-radius: 6px;
   background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
 }
-.software__filter input:focus, .software__filter select:focus { outline: none; border-color: var(--green); }
+.software__filter input:focus, .software__filter select:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
 
 .software__list {
   list-style: none; margin: 0; padding: 0;
@@ -941,7 +941,7 @@ main { padding: 24px 28px; min-width: 0; }
   height: 32px; width: 100%; border: 1px solid var(--bd2); border-radius: 6px;
   background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
 }
-.inline-form input:focus, .inline-form select:focus { outline: none; border-color: var(--green); }
+.inline-form input:focus, .inline-form select:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
 .inline-form small { display: block; font-size: 10.5px; color: var(--tx3); margin-top: 4px; }
 .inline-form .contract__error { flex-basis: 100%; margin: 0; }
 
@@ -1044,7 +1044,7 @@ main { padding: 24px 28px; min-width: 0; }
   cursor: help;
 }
 .eol__actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.eol__doc { font-size: 12px; color: var(--green); }
+.eol__doc { font-size: 12px; color: var(--a700); }
 .eol__done { font-size: 12px; color: var(--tx3); white-space: nowrap; }
 
 .eol__hw { margin: 28px 0 0; padding: 16px; border: 1px solid var(--bd); border-radius: 8px; background: var(--bg); }
@@ -1084,7 +1084,7 @@ main { padding: 24px 28px; min-width: 0; }
 }
 .tabs a:hover { color: var(--tx2); }
 /* 지금 화면을 밑줄로 드러낸다. 색만으로 구분하면 어디 있는지 모른다. */
-.tabs a.tabs__on { color: var(--tx); font-weight: 600; border-bottom-color: var(--green); }
+.tabs a.tabs__on { color: var(--tx); font-weight: 600; border-bottom-color: var(--a700); }
 
 /* 세그먼트 — 화면 시안 .seg. 시안의 흰 바탕은 다크 짝이 없어 --bg 로 둔다. */
 .seg { display: flex; gap: 6px; flex-wrap: wrap; }
