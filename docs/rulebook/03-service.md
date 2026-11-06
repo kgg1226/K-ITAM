@@ -148,11 +148,15 @@ api 에서 권한을 판단하지 않는다. 경로가 늘 때마다 빠뜨릴 �
 // 금지
 logger.info({ user: session.user }, '로그인')     // 이름·이메일이 통째로 들어간다
 logger.info({ token: session.token }, '세션')     // 토큰 원문
+log.error({ job, err: String(e) }, '작업 실패')   // 오류 본문에 충돌한 행의 값이 들어 있다
 
 // 올바름
 logger.info({ userId, ip }, '로그인')
 logger.info({ sessionHash: sha256(token) }, '세션')
+log.error({ job, ...errFields(e) }, '작업 실패')  // 오류는 이름과 코드(P2002 등)만
 ```
+
+`core/infra/log.ts` 의 가림막은 열쇠 이름을 포함 관계로 보고 값 안까지 훑지만 **마지막 그물**이다. 호출부가 넘기지 않는 것이 먼저다.
 
 이 규칙은 **애플리케이션 로그**에 대한 것이다. DB 의 `login_log.attemptedId` 는 다르다. 없는 계정으로 시도한 식별자를 남겨야 공격 패턴을 볼 수 있으므로 원문을 저장하고, 보관 1년이 지나면 정리 작업이 지운다. 목적과 보관 기간이 정해진 기록은 로그가 아니라 데이터다.
 

@@ -4,7 +4,7 @@
 // 층 규칙이 깨진다.
 
 import { prisma } from '@/core/infra/db'
-import { log } from '@/core/infra/log'
+import { errFields, log } from '@/core/infra/log'
 
 export type NotifyInput = {
   /** 무슨 알림인지. `EXPIRY_DAILY` 처럼 작업 이름을 쓴다. */
@@ -103,7 +103,7 @@ export async function flushNotifications(now = new Date()): Promise<{ sent: numb
       })
       if (giveUp) failed += 1
       // 본문에 이름·이메일이 들어갈 수 있다. 로그에는 무엇이 실패했는지만 남긴다(규칙 9).
-      log.warn({ id: r.id, kind: r.kind, tries, giveUp, err: String(e) }, '알림 발송 실패')
+      log.warn({ id: r.id, kind: r.kind, tries, giveUp, ...errFields(e) }, '알림 발송 실패')
     }
   }
   return { sent, failed }
