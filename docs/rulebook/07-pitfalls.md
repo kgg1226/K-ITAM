@@ -35,6 +35,8 @@ await uow.run(async ({ asset, event }) => {
 })
 ```
 
+`tests/arch/service.test.ts` 가 막는다 — 쓰기가 트랜잭션 밖이거나 같은 경계에 이력이 없으면 빨개진다. 가드가 없는 동안 가장 늦게 만든 `eol` 이 세 곳을 빠뜨렸다(리뷰 01 R-1·R-3).
+
 ## 3 Prisma 객체를 화면으로 그대로
 
 ```ts
