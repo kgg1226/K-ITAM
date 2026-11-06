@@ -18,6 +18,10 @@ export async function cleanDb(): Promise<void> {
   await prisma.softwareAccount.deleteMany()
   await prisma.licensePlan.deleteMany()
   await prisma.software.deleteMany()
+  // 지원 종료 (층 2) — eolReview 가 자산을 물고 있으므로 자산보다 먼저 지운다
+  await prisma.eolReview.deleteMany()
+  await prisma.osEol.deleteMany()
+  await prisma.hwSupport.deleteMany()
   // 자산 (층 1)
   await prisma.assetEvent.deleteMany()
   await prisma.asset.deleteMany()

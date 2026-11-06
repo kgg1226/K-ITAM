@@ -1,0 +1,90 @@
+// OS 보안 지원 종료일 수집. `endoflife.date` **v1** API 를 쓴다.
+//
+// 구 API(`/api/{product}.json`)를 쓰지 않는 이유: `eol` 이 날짜와 boolean 으로
+// 섞여 온다. macOS 15·26·27 이 `false` 이고 그것을 날짜로 읽으면 1970-01-01 이
+// 되어 **최신 macOS 가 전부 지원 종료로 판정된다**(05-operations).
+//
+// 인증키가 없다 — 비밀 목록이 늘지 않는다. 보내는 값도 제품 이름뿐이다.
+
+import { prisma } from '@/core/infra/db'
+import { log } from '@/core/infra/log'
+import { notify } from '@/core/app/notify'
+import { SchemaChanged, pickPolicyLink, pickReleases } from './parse'
+
+const BASE = 'https://endoflife.date/api/v1/products'
+
+/** 설계가 다루는 `osProduct` 세 값(02-data-model). 늘리려면 자산 등록 화면도 함께 본다. */
+export const PRODUCTS = ['macos', 'windows', 'ubuntu'] as const
+
+export type CollectResult = {
+  saved: number
+  /** 제품별 결과. 하나가 실패해도 나머지는 저장한다. */
+  failed: { product: string; why: string }[]
+}
+
+/**
+ * 세 제품의 종료일을 긁어 저장한다. 매월 1일 03:00.
+ *
+ * **이미 있는 행은 덮지 않는다**(`skipDuplicates`). 한 번 적용한 종료일이
+ * 나중에 바뀌면 그 날짜로 세운 교체 예산을 소명할 수 없다.
+ *
+ * **막지 않는다.** 환율은 7일을 넘기면 자동 적용을 막지만, 종료일은 한 달 전
+ * 수집분으로 판정해도 결과가 거의 같고(몇 년 단위다) 막으면 목록이 통째로 비어
+ * 더 위험하다. 대신 `fetchedAt` 을 화면에 띄워 사람이 알아차리게 한다.
+ */
+export async function collectOsEol(
+  products: readonly string[] = PRODUCTS,
+): Promise<CollectResult> {
+  let saved = 0
+  const failed: { product: string; why: string }[] = []
+
+  for (const product of products) {
+    try {
+      saved += await collectOne(product)
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e)
+      failed.push({ product, why })
+      log.error({ product, why }, 'OS 종료일 수집 실패')
+      // 스키마가 바뀐 것은 코드를 고쳐야 하는 일이라 알림을 남긴다.
+      // 하루에 한 통만 남게 dedupeKey 에 날짜를 넣는다.
+      if (e instanceof SchemaChanged) {
+        await notify({
+          kind: 'EOL_SCHEMA',
+          dedupeKey: `EOL_SCHEMA:${product}:${new Date().toISOString().slice(0, 10)}`,
+          title: `${product} 종료일 수집이 멈췄습니다`,
+          body: why,
+        })
+      }
+    }
+  }
+
+  log.info({ saved, failedCount: failed.length }, 'OS 종료일 수집')
+  return { saved, failed }
+}
+
+async function collectOne(product: string): Promise<number> {
+  const res = await fetch(`${BASE}/${encodeURIComponent(product)}/`, {
+    headers: { accept: 'application/json' },
+  })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+
+  const payload: unknown = await res.json()
+  // pickReleases 가 schema_version 을 먼저 확인한다 — 바뀌면 여기서 던진다.
+  const rows = pickReleases(payload)
+  const policyLink = pickPolicyLink(payload)
+  if (rows.length === 0) throw new Error('저장할 릴리스가 없습니다')
+
+  const r = await prisma.osEol.createMany({
+    data: rows.map((x) => ({
+      product,
+      release: x.release,
+      edition: x.edition,
+      label: x.label,
+      eolDate: new Date(`${x.eolDate}T00:00:00Z`),
+      policyLink,
+    })),
+    skipDuplicates: true,
+  })
+  log.info({ product, received: rows.length, inserted: r.count }, '종료일 저장')
+  return r.count
+}

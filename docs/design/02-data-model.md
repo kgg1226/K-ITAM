@@ -374,7 +374,7 @@ id, product, release, **edition**, label, eolDate, policyLink?, fetchedAt
 | release | `releases[].name` 에서 에디션 접미사를 뗀 부분 | `11-24h2-e` → `11-24h2` |
 | edition | 그 접미사 | `e` · `w` · `e-lts` · `iot-lts` · `iot` · 빈 값 |
 | label | `releases[].label` | `11 24H2 (E)` — 화면 표시용 |
-| eolDate | `releases[].eolFrom` | **보안 지원 종료일.** `result.labels.eol` 이 `"Security Support"` 다 |
+| eolDate | `releases[].eolFrom` | **보안 지원 종료일.** 라벨 문구는 제품마다 다르나 이 칸의 뜻은 같다(05-operations) |
 | policyLink | `result.links.releasePolicy` | 벤더 문서. 교체 판정을 확인할 때 누른다 |
 
 **`eolFrom` 이 null 인 릴리스는 저장하지 않는다.** 종료일이 아직 발표되지 않은 것이며(macOS 26·27 등), 빈 값을 넣으면 "종료일 미정"과 "종료일 없음"을 구분할 수 없다. 없는 행은 판정에서 "조치 없음"으로 떨어진다.
