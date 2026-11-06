@@ -60,7 +60,7 @@ export const ko = {
   // 회수 대기
   reclaimTitle: '회수 대기',
   reclaimEmpty: '회수 대기 중인 계정이 없습니다.',
-  reclaimReason: { HOLDER_LEFT: '보유자 퇴사', OWNER_LEFT: '책임자 퇴사' },
+  reclaimReason: { HOLDER_LEFT: '사용자 퇴사', OWNER_LEFT: '책임자 퇴사' },
   holderLeft: '퇴사자가 들고 있는 계정입니다. 해제하면 좌석이 돌아옵니다.',
   ownerLeft: '책임자가 퇴사한 공용계정입니다. 새 책임자를 지정해야 합니다.',
   needNewOwner: '새 책임자 지정 필요',

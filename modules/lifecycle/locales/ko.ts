@@ -24,7 +24,7 @@ export const ko = {
   dLeft: '일 남음',
 
   colIncident: '사고 상태',
-  filterHolder: '보유자',
+  filterHolder: '사용자',
   filterOrg: '조직',
   filterWarranty: '보증 만료',
   filterEol: '지원 종료',
@@ -64,9 +64,9 @@ export const ko = {
     REPAIR_IN: '수리 입고', REPAIR_OUT: '수리 완료', DISPOSE: '폐기',
     GRADE_CHANGE: '등급 변경', ATTR_CHANGE: '속성 변경', FIELD_CHANGE: '정보 수정',
   } as Record<string, string>,
-  pickHolder: '보유자',
+  pickHolder: '사용자',
   repairTo: '어디로 돌려보낼지',
-  wipeNote: '초기화를 완료하면 보유자가 비워지고 등급이 1/1/1 로 내려갑니다.',
+  wipeNote: '초기화를 완료하면 사용자가 비워지고 등급이 1/1/1 로 내려갑니다.',
   disposeNote: '폐기는 되돌릴 수 없습니다.',
 
   dashTitle: '대시보드',
