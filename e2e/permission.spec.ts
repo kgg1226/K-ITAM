@@ -31,3 +31,27 @@ test('사이드바의 모든 메뉴가 열린다 — 막다른 길이 없다', a
     expect(res?.status(), href).toBe(200)
   }
 })
+
+/**
+ * **메뉴에서 빼면서 탭이 유일한 진입점이 된 화면이 있다** — 지원 종료·공용 계정·계약.
+ * 사이드바만 돌면 그 셋이 검사에서 빠지므로 탭도 함께 돈다(rulebook 04-ui).
+ */
+test('모든 탭이 열리고 돌아올 길이 있다', async ({ page }) => {
+  const roots = ['/ko/assets', '/ko/accounts', '/ko/costs']
+  for (const root of roots) {
+    await page.goto(root)
+    const tabs = await page.locator('.tabs a').evaluateAll((as) =>
+      as.map((a) => (a as HTMLAnchorElement).getAttribute('href') ?? ''),
+    )
+    // 묶음마다 둘 이상이어야 탭이 그려진다. 하나뿐이면 묶을 이유가 없다.
+    expect(tabs.length, `${root} 의 탭`).toBeGreaterThan(1)
+    // 상위 화면 자신이 탭에 있어야 돌아올 길이 있다.
+    expect(tabs, `${root} 에서 돌아올 길`).toContain(root)
+    for (const href of tabs) {
+      const res = await page.goto(href)
+      expect(res?.status(), href).toBe(200)
+      // 들어간 화면에도 같은 묶음의 탭이 그려진다.
+      await expect(page.locator('.tabs a').first()).toBeVisible()
+    }
+  }
+})

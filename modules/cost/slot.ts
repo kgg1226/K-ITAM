@@ -9,8 +9,9 @@ export const slot: Slot = {
   // 화면을 만든 것만 켠다. 없는 화면의 메뉴를 먼저 넣으면 깨진 링크가 된다.
   navs: [
     // 소프트웨어 현황은 전사 공개다 — 비용 열만 빠진다(07-permissions).
-    { label: '소프트웨어', href: '/software', order: 12 },
-    { label: '계약', href: '/contracts', order: 16, can: canSeeCost },
-    { label: '비용', href: '/costs', order: 18, can: canSeeCost },
+    { label: '소프트웨어', href: '/software', order: 20 },
+    // 계약은 비용의 원천이라 비용 화면의 탭으로 둔다(rulebook 04-ui).
+    { label: '계약', href: '/contracts', order: 30.1, can: canSeeCost, group: '/costs' },
+    { label: '비용', href: '/costs', order: 30, can: canSeeCost },
   ],
 }

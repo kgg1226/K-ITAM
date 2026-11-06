@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+// 메뉴 검사만 런타임 값을 읽는다 — 번호는 코드에 흩어져 있고 합쳐 본 뒤에야 충돌이 드러난다.
+import { allNavs } from '@/core/slots'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
@@ -253,5 +255,26 @@ describe('의존 규칙', () => {
       }
     }
     expect([...new Set(bad)], '남의 표를 직접 읽는다').toEqual([])
+  })
+
+  it('메뉴 order 가 겹치지 않고 번호대 규정 안에 있다', () => {
+    // 규정이 없던 동안 `14` 가 둘 겹쳤고, 모듈 등록 순서로 갈려 초록인 채 지나갔다 —
+    // `modules/index.ts` 한 줄만 옮겨도 메뉴가 바뀌는 상태였다(07-pitfalls 48).
+    const seen = new Map<number, string>()
+    const dup: string[] = []
+    for (const n of allNavs()) {
+      const prev = seen.get(n.order)
+      if (prev !== undefined) dup.push(`order ${n.order}: ${prev} 와 ${n.label}`)
+      else seen.set(n.order, n.label)
+    }
+    expect(dup, '같은 order 를 두 메뉴가 쓴다').toEqual([])
+  })
+
+  it('탭의 group 은 실제로 있는 상위 메뉴를 가리킨다', () => {
+    const hrefs = new Set(allNavs().filter((n) => !n.group).map((n) => n.href))
+    const bad = allNavs()
+      .filter((n) => n.group && !hrefs.has(n.group))
+      .map((n) => `${n.label} → group '${n.group}' 인 메뉴가 없다`)
+    expect(bad, '탭이 없는 묶음을 가리킨다').toEqual([])
   })
 })

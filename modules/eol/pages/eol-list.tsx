@@ -1,4 +1,6 @@
 import { requireCtx } from '@/core/auth/require-ctx'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { canManageEol } from '@/core/domain/auth/policy'
 import { listEolAssets, listHwSupport } from '../service'
 import { ko } from '../locales/ko'
@@ -9,13 +11,16 @@ import { ConfirmButton, HwEditor } from './eol-actions'
  *
  * **릴리스를 앞세운다** — `Windows 11 24H2` 가 주 표시이고 에디션은 보조다(03-flows 7).
  */
-export default async function EolListPage() {
+export default async function EolListPage(props: { params: Promise<{ locale: string }> }) {
   const ctx = await requireCtx()
+  const { locale } = await props.params
+  const tabs = tabsOf(ctx, '/eol')
   const [{ rows, summary }, hw] = await Promise.all([listEolAssets(ctx), listHwSupport(ctx)])
   const canManage = canManageEol(ctx)
 
   return (
     <section className="eol-page">
+      <Tabs items={tabs} current="/eol" locale={locale} />
       <header className="eol__head">
         <h1>{ko.title}</h1>
         <p>{ko.help}</p>

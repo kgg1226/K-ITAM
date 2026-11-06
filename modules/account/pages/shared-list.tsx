@@ -1,4 +1,6 @@
 import { requireCtx } from '@/core/auth/require-ctx'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { canManageAccount } from '@/core/domain/auth/policy'
 import { notFound } from 'next/navigation'
 import { orNotFound } from '@/core/http/page-guard'
@@ -16,7 +18,8 @@ export default async function SharedListPage(props: {
   params: Promise<{ locale: string }>
 }) {
   const ctx = await requireCtx()
-  await props.params
+  const tabs = tabsOf(ctx, '/accounts/shared')
+  const { locale } = await props.params
   // 접근자 명단은 담당자만 본다. 권한이 없으면 화면 자체를 숨긴다 — 07-permissions.
   if (!canManageAccount(ctx)) notFound()
 
@@ -34,6 +37,7 @@ export default async function SharedListPage(props: {
 
   return (
     <section className="shared-page">
+      <Tabs items={tabs} current="/accounts/shared" locale={locale} />
       <header className="software__head">
         <h1>{ko.sharedTitle}</h1>
         <p>{ko.accessNeeded}</p>

@@ -5,7 +5,7 @@ export const slot: Slot = {
   id: 'lifecycle',
   layer: 1,
   navs: [
-    { label: '대시보드', href: '/', order: 1 },
+    { label: '대시보드', href: '/', order: 0 },
     { label: '자산', href: '/assets', order: 10 },
   ],
 }
