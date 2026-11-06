@@ -1,0 +1,144 @@
+import { requireCtx } from '@/core/auth/require-ctx'
+import { canManageEol } from '@/core/domain/auth/policy'
+import { listEolAssets, listHwSupport } from '../service'
+import { ko } from '../locales/ko'
+import { ConfirmButton, HwEditor } from './eol-actions'
+
+/**
+ * 보안 지원 종료 목록. 조회는 전사 공개, 확인과 하드웨어 등록은 관리자만(07-permissions).
+ *
+ * **릴리스를 앞세운다** — `Windows 11 24H2` 가 주 표시이고 에디션은 보조다(03-flows 7).
+ */
+export default async function EolListPage() {
+  const ctx = await requireCtx()
+  const [{ rows, summary }, hw] = await Promise.all([listEolAssets(ctx), listHwSupport(ctx)])
+  const canManage = canManageEol(ctx)
+
+  return (
+    <section className="eol-page">
+      <header className="eol__head">
+        <h1>{ko.title}</h1>
+        <p>{ko.help}</p>
+      </header>
+
+      <div className="eol__stats">
+        <div className="eol__stat">
+          <b className="eol__num">{summary.replace}</b>
+          <span>{ko.verdict.REPLACE}</span>
+        </div>
+        <div className="eol__stat">
+          <b className="eol__num">{summary.upgrade}</b>
+          <span>{ko.verdict.UPGRADE}</span>
+        </div>
+        <div className="eol__stat">
+          <b className="eol__num">{summary.hold}</b>
+          <span>{ko.verdict.HOLD}</span>
+        </div>
+        <p className="eol__fetched">
+          {summary.fetchedOn ? ko.fetchedOn(summary.fetchedOn) : ko.notFetched}
+        </p>
+      </div>
+
+      {summary.shown < summary.total && (
+        <p className="eol__warn">{ko.limited(summary.shown, summary.total)}</p>
+      )}
+
+      {/* 판정하지 못한 자산. 목록에 올리지 않으므로 여기서 세어 알린다. */}
+      {summary.notCollected > 0 && (
+        <p className="eol__warn">{ko.notCollectedCount(summary.notCollected)}</p>
+      )}
+
+      {rows.length === 0 ? (
+        <p className="eol__empty">{summary.shown === 0 ? ko.noOs : ko.empty}</p>
+      ) : (
+        <div className="table-scroll">
+          <table className="eol">
+            <thead>
+              <tr>
+                <th>{ko.colAsset}</th>
+                <th>{ko.colHolder}</th>
+                <th>{ko.colOs}</th>
+                <th>{ko.colEol}</th>
+                <th>{ko.colVerdict}</th>
+                <th>{ko.colMaxOs}</th>
+                <th className="eol__act-col">{ko.colConfirm}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.assetId} className={`v-${r.verdict.toLowerCase()}`}>
+                  <td>
+                    <span className="eol__no">{r.assetNo}</span>
+                    <span className="eol__name">{r.name}</span>
+                  </td>
+                  <td className="eol__holder">{r.holderName ?? '—'}</td>
+                  <td>
+                    {/* 릴리스가 주 표시. 라벨에 에디션이 함께 들어 있다. */}
+                    <span className="eol__os">{r.osLabel}</span>
+                    {r.editionGuessed && (
+                      <span className="eol__tag" title={ko.editionGuessedHelp}>
+                        {ko.editionGuessed}
+                      </span>
+                    )}
+                    {r.notCollected && (
+                      <span className="eol__tag" title={ko.notCollectedHelp}>
+                        {ko.notCollected}
+                      </span>
+                    )}
+                  </td>
+                  <td className="eol__date">
+                    {r.eolDate ?? '—'}
+                    {r.daysPast !== null && (
+                      <span className="eol__days">{ko.daysPast(r.daysPast)}</span>
+                    )}
+                  </td>
+                  <td>
+                    <span className={`eol__verdict v-${r.verdict.toLowerCase()}`}>
+                      {ko.verdict[r.verdict]}
+                    </span>
+                    {r.verdict === 'HOLD' && (
+                      <span className="eol__hint">{ko.holdHelp}</span>
+                    )}
+                  </td>
+                  <td className="eol__maxos">
+                    {r.maxOs ?? '—'}
+                    {r.model && <span className="eol__model">{r.model}</span>}
+                  </td>
+                  <td className="eol__act-col">
+                    {r.confirmedAt && !r.needsRecheck ? (
+                      <span className="eol__done">{ko.confirmed(r.confirmedAt.slice(0, 10))}</span>
+                    ) : (
+                      <>
+                        {r.needsRecheck && (
+                          <span className="eol__tag" title={ko.needsRecheckHelp}>
+                            {ko.needsRecheck}
+                          </span>
+                        )}
+                        {canManage && r.verdict !== 'HOLD' && (
+                          <ConfirmButton assetId={r.assetId} policyLink={r.policyLink} />
+                        )}
+                      </>
+                    )}
+                    {!canManage && r.policyLink && (
+                      <a className="eol__doc" href={r.policyLink} target="_blank" rel="noreferrer">
+                        {ko.policyDoc}
+                      </a>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <section className="eol__hw">
+        <header>
+          <h2>{ko.hwTitle}</h2>
+          <p>{ko.hwHelp}</p>
+        </header>
+        <HwEditor rows={hw} canManage={canManage} />
+      </section>
+    </section>
+  )
+}

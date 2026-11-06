@@ -6,7 +6,9 @@ export type ExpiryDigestDto = {
   renewal: ExpiryItemDto[]
   /** 퇴사자가 아직 들고 있는 계정. 날짜가 없어 days 가 null 이다. */
   reclaim: ExpiryItemDto[]
-  /** 셋을 합친 건수. 0 이면 알림을 만들지 않는다. */
+  /** 보안 지원이 끝난 OS 가 깔린 자산. 판정 보류는 빼고 업그레이드·교체만 온다. */
+  eol: ExpiryItemDto[]
+  /** 넷을 합친 건수. 0 이면 알림을 만들지 않는다. */
   total: number
 }
 

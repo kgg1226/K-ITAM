@@ -1,0 +1,12 @@
+import { requireCtx } from '@/core/auth/require-ctx'
+import { handler } from '@/core/http/respond'
+import { zUuid } from '@/core/http/zod'
+import { removeHwSupport } from '../service'
+
+type Params = { params: Promise<{ id: string }> }
+
+export const DELETE = handler(async (_req: Request, { params }: Params) => {
+  const ctx = await requireCtx()
+  await removeHwSupport(ctx, zUuid.parse((await params).id))
+  return new Response(null, { status: 204 })
+})

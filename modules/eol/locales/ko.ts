@@ -21,6 +21,8 @@ export const ko = {
   editionGuessed: '에디션 미확인',
   editionGuessedHelp: '에디션이 적혀 있지 않아 그 릴리스에서 가장 이른 종료일을 적용했습니다. 에디션을 적으면 정확해집니다.',
   notCollected: '종료일 미수집',
+  notCollectedCount: (n: number) =>
+    `OS 릴리스가 수집 범위 밖인 자산 ${n}건이 있습니다. 판정하지 못했습니다.`,
   notCollectedHelp: '이 릴리스가 아직 수집되지 않았습니다. 다음 수집에서 들어오거나, 벤더가 종료일을 발표하지 않은 것입니다.',
   holdHelp: '이 모델의 상위 OS 지원이 등록되지 않아 판정을 미뤘습니다. 등록하면 업그레이드와 교체가 갈립니다.',
   needsRecheck: '재확인 필요',

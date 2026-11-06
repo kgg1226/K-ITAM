@@ -35,6 +35,12 @@ export type EolSummaryDto = {
   upgrade: number
   replace: number
   hold: number
+  /**
+   * 그 OS 릴리스가 `os_eol` 에 없어 **판정 자체를 못 한** 자산 수.
+   * 목록에는 오르지 않는다(조치가 필요한지 알 수 없다) — 그래서 숫자로 알린다.
+   * 0 이 아니면 수집 범위 밖 OS 가 쓰이고 있다는 뜻이다.
+   */
+  notCollected: number
   /** 상한에 닿았는지. rows 보다 크면 화면이 그 사실을 적는다(07-pitfalls 16). */
   total: number
   shown: number

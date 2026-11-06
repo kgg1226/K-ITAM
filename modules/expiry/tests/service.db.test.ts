@@ -7,6 +7,7 @@ import { kstToday } from '@/core/domain/day'
 import { createSoftware } from '@/modules/account/service'
 import { createContract } from '@/modules/cost/service'
 import { registerAsset } from '@/modules/lifecycle/service'
+import { upsertHwSupport } from '@/modules/eol/service'
 import { getExpiryDigest, runDailyExpiry, SYSTEM_CTX } from '../service'
 
 const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
@@ -18,6 +19,26 @@ function day(n: number): string {
   const d = new Date(`${kstToday()}T00:00:00.000Z`)
   d.setUTCDate(d.getUTCDate() + n)
   return d.toISOString().slice(0, 10)
+}
+
+/** 보안 지원이 끝난 OS 가 깔린 자산 + 올릴 수 있는 상위 OS. 판정이 UPGRADE 가 된다. */
+async function eolAsset(name: string) {
+  const a = await registerAsset(SYSTEM_CTX, {
+    name, serial: null, classId: null, attrs: {},
+    model: 'ThinkPad T14', osProduct: 'windows', osRelease: '10-22h2', osEdition: '',
+    warrantyUntil: null, eolUntil: null,
+  })
+  await prisma.osEol.createMany({
+    data: [
+      { product: 'windows', release: '10-22h2', edition: '', label: '10 22H2',
+        eolDate: new Date(`${day(-30)}T00:00:00Z`) },
+      { product: 'windows', release: '11-24h2', edition: 'w', label: '11 24H2 (W)',
+        eolDate: new Date(`${day(400)}T00:00:00Z`) },
+    ],
+    skipDuplicates: true,
+  })
+  await upsertHwSupport(SYSTEM_CTX, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+  return a
 }
 
 async function warrantyAsset(name: string, on: string) {
@@ -118,6 +139,44 @@ describe('하루 한 통', () => {
     // 스케줄러가 두 번 돌거나 배포 중 두 컨테이너가 겹쳐도 DB 가 막는다.
     expect(b.notified).toBe(false)
     expect(await prisma.notificationLog.count()).toBe(1)
+  })
+
+  it('지원 종료가 하루치에 함께 들어온다', async () => {
+    await eolAsset('낡은 노트북')
+    const d = await getExpiryDigest(SYSTEM_CTX)
+    expect(d.eol).toHaveLength(1)
+    expect(d.eol[0]!.label).toContain('10 22H2')
+    expect(d.eol[0]!.label).toContain('OS 업그레이드 필요')
+    expect(d.total).toBe(1)
+  })
+
+  it('판정 보류는 알림에 넣지 않는다 — 할 일이 아니라 등록할 일이다', async () => {
+    // 모델을 모르는 자산. 화면에서는 보류로 뜨지만 알림에는 오지 않는다.
+    await registerAsset(SYSTEM_CTX, {
+      name: '모델 미등록', serial: null, classId: null, attrs: {},
+      model: '모르는 모델', osProduct: 'windows', osRelease: '10-22h2', osEdition: '',
+      warrantyUntil: null, eolUntil: null,
+    })
+    await prisma.osEol.create({
+      data: { product: 'windows', release: '10-22h2', edition: '', label: '10 22H2',
+              eolDate: new Date(`${day(-30)}T00:00:00Z`) },
+    })
+    const d = await getExpiryDigest(SYSTEM_CTX)
+    expect(d.eol).toEqual([])
+    expect(d.total).toBe(0)
+  })
+
+  it('지원 종료도 한 통에 묶인다', async () => {
+    await eolAsset('낡은 노트북')
+    await warrantyAsset('보증 만료', day(10))
+    const r = await runDailyExpiry(SYSTEM_CTX)
+    expect(r.total).toBe(2)
+    expect(r.notified).toBe(true)
+
+    const row = await prisma.notificationLog.findFirstOrThrow({ where: { kind: 'EXPIRY_DAILY' } })
+    expect(row.body).toContain('[보안 지원 종료]')
+    expect(row.body).toContain('10 22H2')
+    expect(row.title).toContain('2건')
   })
 
   it('챙길 것이 없으면 알림을 만들지 않는다', async () => {

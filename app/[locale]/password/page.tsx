@@ -9,6 +9,17 @@ export default function PasswordPage() {
   const [again, setAgain] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  /** 비밀번호는 바뀌었고 마무리만 남은 상태. 이때는 비밀번호를 다시 묻지 않는다. */
+  const [changed, setChanged] = useState(false)
+
+  /** 마무리 처리만 다시 시도한다. */
+  async function finish() {
+    setBusy(true); setError('')
+    const done = await fetch('/api/me/password-changed', { method: 'POST' }).catch(() => null)
+    setBusy(false)
+    if (!done?.ok) { setError('아직 마무리되지 않았습니다. 잠시 뒤 다시 누르십시오.'); return }
+    window.location.assign('/ko')
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -21,9 +32,22 @@ export default function PasswordPage() {
       newPassword: next,
       revokeOtherSessions: true,
     })
+    if (res.error) {
+      setBusy(false)
+      setError('현재 비밀번호가 올바르지 않습니다.')
+      return
+    }
+
+    // **여기서부터 비밀번호는 이미 바뀌었다.** 강제 플래그를 끄지 못하면 새 비밀번호로
+    // 들어와도 이 화면에 머문다 — 응답을 확인하지 않아 그 상태가 조용히 생겼다(07-pitfalls 47).
+    // 실패하면 그 사실을 말하고 다시 누를 수 있게 둔다. 비밀번호를 또 바꾸게 하지 않는다.
+    const done = await fetch('/api/me/password-changed', { method: 'POST' }).catch(() => null)
     setBusy(false)
-    if (res.error) { setError('현재 비밀번호가 올바르지 않습니다.'); return }
-    await fetch('/api/me/password-changed', { method: 'POST' })
+    if (!done?.ok) {
+      setChanged(true)
+      setError('비밀번호는 바뀌었으나 마무리 처리가 되지 않았습니다. 아래 버튼을 다시 누르십시오.')
+      return
+    }
     // 클라이언트 라우터 캐시에는 조금 전 /ko 요청이 변경 화면으로 돌려보내진 결과가 남아 있다.
     // router.push 는 그 캐시를 재생해 제자리에 머문다. 인증 상태가 바뀐 직후에는 캐시를 믿지 않고
     // 통째로 다시 불러온다.
@@ -48,7 +72,13 @@ export default function PasswordPage() {
           onChange={(e) => setAgain(e.target.value)} required />
 
         {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={busy}>{busy ? '변경 중' : '변경'}</button>
+        {changed ? (
+          <button type="button" onClick={finish} disabled={busy}>
+            {busy ? '처리 중' : '마무리하고 들어가기'}
+          </button>
+        ) : (
+          <button type="submit" disabled={busy}>{busy ? '변경 중' : '변경'}</button>
+        )}
       </form>
     </main>
   )

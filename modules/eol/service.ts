@@ -74,6 +74,9 @@ export async function listEolAssets(
 
   const out: EolRowDto[] = []
   const count = { UPGRADE: 0, REPLACE: 0, HOLD: 0 } as Record<Exclude<Verdict, 'NONE'>, number>
+  // 판정을 못 한 자산. 목록에 올리면 "조치 없음" 이 조치 목록에 섞이고,
+  // 아무 데도 적지 않으면 수집 범위 밖 OS 를 아무도 모른다. 숫자로 알린다.
+  let notCollected = 0
 
   for (const a of assets) {
     const rows = map.get(key(a.osProduct, a.osRelease)) ?? []
@@ -89,6 +92,7 @@ export async function listEolAssets(
       { eolDate: hit?.eolDate ?? null, maxOsEolDate: maxEol, modelKnown: maxOs !== null },
       today,
     )
+    if (hit === null) notCollected += 1
     if (!needsAction(verdict)) continue
     count[verdict as Exclude<Verdict, 'NONE'>] += 1
 
@@ -129,6 +133,7 @@ export async function listEolAssets(
       upgrade: count.UPGRADE,
       replace: count.REPLACE,
       hold: count.HOLD,
+      notCollected,
       total,
       shown: assets.length,
     },
