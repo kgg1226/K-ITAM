@@ -9,7 +9,7 @@ import { changePersonStatus, createPerson } from '@/modules/directory/service'
 import {
   assignAccount, countReclaimPending, createPlan, createSoftware, deletePlan, deleteSoftware,
   getSoftware, listAccessRecords, listAccounts, listReclaimPending, listSoftware,
-  listSoftwareNames, recordAccess, releaseAccount, setSharedOwner,
+  listSoftwareNames, recordAccess, releaseAccount, updateSharedOwner,
   updateAccount, updatePlan, updateSoftware,
 } from '../service'
 
@@ -265,14 +265,14 @@ describe('공용계정', () => {
   it('책임자를 바꿀 때 명단을 함께 요구한다', async () => {
     const { id, member } = await shared()
     const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
-    await expect(setSharedOwner(admin, { id, version: row.version, ownerId: member.id, access: [] }))
+    await expect(updateSharedOwner(admin, { id, version: row.version, ownerId: member.id, access: [] }))
       .rejects.toThrow(Invalid)
   })
 
   it('명단은 덮어쓰지 않고 시점마다 쌓인다', async () => {
     const { id, member } = await shared()
     const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
-    await setSharedOwner(admin, {
+    await updateSharedOwner(admin, {
       id, version: row.version, ownerId: member.id, access: [member.id],
     })
     await recordAccess(admin, { accountId: id, personIds: [member.id] })
@@ -285,7 +285,7 @@ describe('공용계정', () => {
     const { id, member } = await shared()
     await markLeft(member.id)
     const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
-    await expect(setSharedOwner(admin, {
+    await expect(updateSharedOwner(admin, {
       id, version: row.version, ownerId: member.id, access: [member.id],
     })).rejects.toThrow(Conflict)
   })
@@ -504,7 +504,7 @@ describe('끝난 계정', () => {
 
     await expect(updateAccount(admin, { id, version: closed.version, isAdmin: false }))
       .rejects.toThrow(Conflict)
-    await expect(setSharedOwner(admin, {
+    await expect(updateSharedOwner(admin, {
       id, version: closed.version, ownerId: next.id, access: [next.id],
     })).rejects.toThrow(Conflict)
     await expect(recordAccess(admin, { accountId: id, personIds: [next.id] }))
@@ -600,7 +600,7 @@ describe('USER 의 쓰기는 전부 막힌다', () => {
     await expect(updateAccount(user, { id, version: row.version, isAdmin: true }))
       .rejects.toThrow(Forbidden)
     await expect(releaseAccount(user, { id, version: row.version })).rejects.toThrow(Forbidden)
-    await expect(setSharedOwner(user, { id, version: row.version, ownerId: a.id, access: [a.id] }))
+    await expect(updateSharedOwner(user, { id, version: row.version, ownerId: a.id, access: [a.id] }))
       .rejects.toThrow(Forbidden)
     await expect(recordAccess(user, { accountId: id, personIds: [a.id] })).rejects.toThrow(Forbidden)
     await expect(deletePlan(user, full.id)).rejects.toThrow(Forbidden)

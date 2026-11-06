@@ -7,7 +7,7 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { kstToday } from '@/core/domain/day'
 import { Invalid, NotFound } from '@/core/domain/errors'
 import { registerAsset } from '@/modules/lifecycle/service'
-import { confirmEol, listEolAssets, listHwSupport, removeHwSupport, upsertHwSupport } from '../service'
+import { confirmEol, listEolAssets, listHwSupport, deleteHwSupport, upsertHwSupport } from '../service'
 import { listEolDue } from '../reads'
 
 /**
@@ -252,14 +252,14 @@ describe('하드웨어 상위 OS 지원', () => {
     const hw = await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
     expect((await listEolAssets(admin)).rows[0]!.verdict).toBe('UPGRADE')
 
-    await removeHwSupport(admin, hw.id)
+    await deleteHwSupport(admin, hw.id)
     expect((await listEolAssets(admin)).rows[0]!.verdict).toBe('HOLD')
   })
 
   it('일반 사용자는 등록·삭제가 404 다', async () => {
     const hw = await upsertHwSupport(admin, { model: 'M', maxOs: 'macos 26' })
     await expect(upsertHwSupport(user, { model: 'X', maxOs: 'macos 26' })).rejects.toThrow(NotFound)
-    await expect(removeHwSupport(user, hw.id)).rejects.toThrow(NotFound)
+    await expect(deleteHwSupport(user, hw.id)).rejects.toThrow(NotFound)
     // 조회는 전사 공개다
     expect(await listHwSupport(user)).toHaveLength(1)
   })
@@ -272,7 +272,7 @@ describe('하드웨어 상위 OS 지원 — 변경 이력 (절대 규칙 6)', ()
   it('상위 OS 지원 등록·수정·삭제가 change_log 에 남는다', async () => {
     const hw = await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
     await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-26h2' })
-    await removeHwSupport(admin, hw.id)
+    await deleteHwSupport(admin, hw.id)
 
     const rows = await logs()
     expect(rows.map((r) => [r.type, r.action])).toEqual([
@@ -290,7 +290,7 @@ describe('하드웨어 상위 OS 지원 — 변경 이력 (절대 규칙 6)', ()
     // 행이 사라지면 그 안의 updatedBy 도 사라진다. 이력이 유일한 근거다.
     const other: Ctx = { userId: 'u-other-admin', role: 'ADMIN', personId: null }
     const hw = await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
-    await removeHwSupport(other, hw.id)
+    await deleteHwSupport(other, hw.id)
 
     expect(await prisma.hwSupport.count()).toBe(0)
     const del = (await logs()).find((r) => r.type === 'HW_SUPPORT_DELETE')!
@@ -318,13 +318,13 @@ describe('하드웨어 상위 OS 지원 — 변경 이력 (절대 규칙 6)', ()
   it('기록이 실패하면 삭제도 되돌아간다 — 판정이 흔적 없이 보류로 떨어지지 않는다', async () => {
     const hw = await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
     logFault.on = true
-    await expect(removeHwSupport(admin, hw.id)).rejects.toThrow('이력 기록 실패')
+    await expect(deleteHwSupport(admin, hw.id)).rejects.toThrow('이력 기록 실패')
     expect(await prisma.hwSupport.count()).toBe(1)
     expect((await logs()).map((r) => r.type)).toEqual(['HW_SUPPORT_CREATE'])
   })
 
   it('없는 행을 지우면 404 이고 이력이 남지 않는다', async () => {
-    await expect(removeHwSupport(admin, '00000000-0000-0000-0000-000000000000')).rejects.toThrow(NotFound)
+    await expect(deleteHwSupport(admin, '00000000-0000-0000-0000-000000000000')).rejects.toThrow(NotFound)
     expect(await logs()).toEqual([])
   })
 })

@@ -82,7 +82,7 @@ export function SoftwareForm({
         >
           {TYPES.map((t) => (
             <option key={t} value={t}>
-              {ko.swType[t]}
+              {ko.softwareType[t]}
             </option>
           ))}
         </select>

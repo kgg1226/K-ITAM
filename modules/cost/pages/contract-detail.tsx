@@ -7,17 +7,7 @@ import { getContract, listAccruals, listPayments } from '../service'
 import { ko } from '../locales/ko'
 import { ContractActions } from './contract-actions'
 import { PaymentBlock } from './payment-block'
-
-/** 금액. 합계는 BigInt 로 받아 Number 를 거치지 않는다 — 자릿수가 커지면 어긋난다. */
-const won = (v: string | bigint) =>
-  (typeof v === 'bigint' ? v : BigInt(v.split('.')[0] ?? '0')).toLocaleString('ko-KR')
-
-/**
- * 환율은 소수 여섯 자리까지 그대로 보여준다. `toLocaleString` 의 기본은 세 자리라
- * `1466.666667` 이 `1,466.667` 로 깎였다 — **보여준 환율로 보여준 금액이 나오지 않는다.**
- * 03-flows 13: 어느 환율을 썼는지 모르면 금액을 소명할 수 없다.
- */
-const rate = (v: string) => Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 6 })
+import { amount, rate, won } from '@/core/domain/money-view'
 
 export default async function ContractDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
@@ -73,7 +63,7 @@ export default async function ContractDetailPage(props: {
         <div>
           <dt>{ko.colAmount}</dt>
           <dd className="contract__amount">
-            {won(contract.amount)} {contract.currency}
+            {amount(contract.amount)} {contract.currency}
           </dd>
         </div>
         {contract.currency !== 'KRW' && (

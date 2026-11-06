@@ -14,7 +14,7 @@ export default async function AssetNewPage(props: { params: Promise<{ locale: st
   return (
     <section className="asset-page">
       <header className="asset-page__head">
-        <h1>{ko.newTitle}</h1>
+        <h1>{ko.assetNewTitle}</h1>
         <p>{ko.formHelp}</p>
       </header>
       <AssetForm

@@ -227,7 +227,7 @@ export async function upsertHwSupport(
  * 지우면 그 모델의 이미 끝난 자산이 업그레이드·교체에서 **판정 보류로 떨어진다.**
  * 행에 있던 `updatedBy` 도 함께 사라지므로, 지운 행 전체를 `before` 에 담아 남긴다.
  */
-export async function removeHwSupport(ctx: Ctx, id: string): Promise<void> {
+export async function deleteHwSupport(ctx: Ctx, id: string): Promise<void> {
   requireManage(ctx)
   await prisma.$transaction(async (tx) => {
     const before = await tx.hwSupport.findUnique({ where: { id } })

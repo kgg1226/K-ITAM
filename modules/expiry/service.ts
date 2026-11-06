@@ -105,9 +105,9 @@ function digestBody(d: ExpiryDigestDto): string {
     }
     if (items.length > 20) lines.push(`  … 외 ${items.length - 20}건`)
   }
-  block(ko.warrantyTitle, d.warranty, ko.none)
-  block(ko.renewalTitle, d.renewal, ko.none)
-  block(ko.reclaimTitle, d.reclaim, ko.none)
-  block(ko.eolTitle, d.eol, ko.none)
+  block(ko.warrantyBlock, d.warranty, ko.none)
+  block(ko.renewalBlock, d.renewal, ko.none)
+  block(ko.reclaimBlock, d.reclaim, ko.none)
+  block(ko.eolBlock, d.eol, ko.none)
   return lines.join('\n')
 }
