@@ -48,6 +48,8 @@ export type Slot = {
  */
 const coreNavs: NavItem[] = [
   { label: '변경 이력', href: '/settings/changes', order: 95, can: canReadChangeLog },
+  // 화면 테마는 개인 설정이라 누구나 연다. 관리자 항목(회사명·권한)이 들어오면 그 칸만 가린다.
+  { label: '일반 설정', href: '/settings', order: 99 },
 ]
 
 /**
