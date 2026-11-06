@@ -1,6 +1,6 @@
 # 단계 D — 디자인 시스템 교체
 
-> v1.0 · 2026-11-06
+> v1.1 · 2026-11-06 · v1.1: D-1 의 OS 라이트 블록 삭제(PR #4 C-1)
 > 로드맵의 단계 번호가 아니다. 단계 6 **앞에** 끼워 넣는다 — 지금 고치지 않으면 단계 6~8 화면이 전부 틀린 팔레트로 쌓인다.
 
 ## 이 문서를 쓰는 법
@@ -100,27 +100,9 @@
   color-scheme: light;
 }
 
-/* 아무것도 고르지 않았는데 OS 가 라이트면 라이트로 준다. */
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    --bg: #FFFFFF;   --hover: #F6F6F8;  --sel: #EDF5F4;
-    --bd: #E7E6EC;   --bd2: #9693A1;
-    --tx: #242424;   --tx2: #6A6A6A;    --tx3: #717073;
-    --a900: #0A3F3A; --a700: #0E5C55;   --a400: #709D99;
-    --a200: #C9DCDA; --a50:  #EDF5F4;   --on-a: #FFFFFF;
-    --red:   #B5392B; --redF:   #FBEDEB; --redB:   #E6B3AB;
-    --amber: #9D640C; --amberF: #FDF4E6; --amberB: #E3C68C;
-    --green: #2F7D4F; --greenF: #EDF6F0; --greenB: #A9CDB7;
-    --blue:  #375281; --blueF:  #EAF1F8; --blueB:  #AEC0D8;
-    --neutF: #F1F3F2;
-    --u0: #A8C8E8; --u1: #5B8DC8; --u2: #D99A3C; --u3: #C0564A; --u4: #8E2A1E;
-    --paid: #2F6F62; --accrued: #9FB9B2;
-    color-scheme: light;
-  }
-}
 ```
 
-> 라이트 값이 두 번 나오는 것은 의도다. CSS 변수는 `@media` 안에서 선언을 **합칠 수 없다** — `[data-theme="light"]` 와 미디어 질의는 서로 다른 조건이라 한쪽으로 묶으면 다른 쪽이 비어버린다.
+> **OS 설정(`prefers-color-scheme`)을 따르는 블록을 두지 않는다.** 두면 쿠키가 없을 때 OS 가 라이트인 대부분의 환경에서 라이트가 떠 완료 조건 1 과 모순된다. v1.0 이 그 블록을 적었다가 PR #4 리뷰(C-1)에서 지웠다.
 
 ## D-2 · 토큰 이름 바꾸기
 

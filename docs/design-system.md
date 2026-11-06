@@ -1,6 +1,6 @@
 # 디자인 시스템
 
-> v2.0 · 2026-11-06 · 정본은 화면 시안 `docs/design/mockup/app.html`
+> v2.1 · 2026-11-06 · 정본은 화면 시안 `docs/design/mockup/app.html` · v2.1: OS 설정을 따르는 테마 블록 삭제(PR #4 C-1)
 
 화면을 만들 때 이 문서의 토큰과 규격만 쓴다. 새 값이 필요하면 토큰을 먼저 추가한다.
 
@@ -27,15 +27,14 @@
 
 ## 테마
 
-**기본은 다크다.** 라이트는 토글로 고른다.
+**기본은 다크다.** 라이트는 토글로 고른다. **OS 설정을 따르지 않는다** — OS 가 라이트인 사람에게도 다크가 뜬다. 그것이 "기본은 다크" 의 뜻이다.
 
 ```css
 :root { /* 다크 — 기본 */ }
-:root[data-theme="light"] { /* 라이트 */ }
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) { /* 라이트 */ }
-}
+:root[data-theme="light"] { /* 라이트 — 사람이 고를 때만 */ }
 ```
+
+`prefers-color-scheme` 블록을 두지 않는다. 두면 쿠키가 없을 때 대부분의 기본 환경(OS 라이트)에서 라이트가 떠 "기본은 다크" 와 모순된다 — step-D v1.0 이 그렇게 적었다가 고쳤다.
 
 고른 값은 쿠키 `theme` 에 넣고 서버가 `<html data-theme>` 에 그려 준다. `localStorage` 로 하면 첫 그림이 기본 테마로 한 번 번쩍인다.
 
