@@ -7,8 +7,9 @@
 // 인증키가 없다 — 비밀 목록이 늘지 않는다. 보내는 값도 제품 이름뿐이다.
 
 import { prisma } from '@/core/infra/db'
-import { log } from '@/core/infra/log'
+import { errFields, log } from '@/core/infra/log'
 import { notify } from '@/core/app/notify'
+import { kstToday } from '@/core/domain/day'
 import { SchemaChanged, pickPolicyLink, pickReleases } from './parse'
 
 const BASE = 'https://endoflife.date/api/v1/products'
@@ -44,13 +45,15 @@ export async function collectOsEol(
     } catch (e) {
       const why = e instanceof Error ? e.message : String(e)
       failed.push({ product, why })
-      log.error({ product, why }, 'OS 종료일 수집 실패')
+      // `why` 는 알림 본문과 반환값에만 쓴다. 로그에는 이름과 코드만(규칙 9).
+      log.error({ product, ...errFields(e) }, 'OS 종료일 수집 실패')
       // 스키마가 바뀐 것은 코드를 고쳐야 하는 일이라 알림을 남긴다.
-      // 하루에 한 통만 남게 dedupeKey 에 날짜를 넣는다.
+      // 하루에 한 통만 남게 dedupeKey 에 날짜를 넣는다. 하루는 한국 하루다 —
+      // UTC 로 자르면 오전 9시를 사이에 둔 두 실패가 두 통이 된다.
       if (e instanceof SchemaChanged) {
         await notify({
           kind: 'EOL_SCHEMA',
-          dedupeKey: `EOL_SCHEMA:${product}:${new Date().toISOString().slice(0, 10)}`,
+          dedupeKey: `EOL_SCHEMA:${product}:${kstToday()}`,
           title: `${product} 종료일 수집이 멈췄습니다`,
           body: why,
         })

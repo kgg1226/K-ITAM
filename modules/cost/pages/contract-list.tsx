@@ -8,6 +8,7 @@ import { dayClass, dayText } from '@/core/domain/day'
 import { listContracts, listRenewals } from '../service'
 import type { ContractCycle } from '../dto'
 import { ko } from '../locales/ko'
+import { amount, rate } from '@/core/domain/money-view'
 
 const CYCLES: ContractCycle[] = ['ANNUAL', 'MONTHLY', 'ONETIME']
 
@@ -17,15 +18,6 @@ type Query = { cycle?: string; q?: string; archived?: string }
 function pick<T extends string>(value: string | undefined, allowed: readonly T[]): T | undefined {
   return value && (allowed as readonly string[]).includes(value) ? (value as T) : undefined
 }
-
-const won = (v: string) => Number(v).toLocaleString('ko-KR')
-
-/**
- * 환율은 소수 여섯 자리까지 그대로 보여준다. `toLocaleString` 의 기본은 세 자리라
- * `1466.666667` 이 `1,466.667` 로 깎였다 — **보여준 환율로 보여준 금액이 나오지 않는다.**
- * 03-flows 13: 어느 환율을 썼는지 모르면 금액을 소명할 수 없다.
- */
-const rate = (v: string) => Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 6 })
 
 export default async function ContractListPage(props: {
   params: Promise<{ locale: string }>
@@ -118,7 +110,7 @@ export default async function ContractListPage(props: {
           <table className="contracts__table">
             <thead>
               <tr>
-                <th>{ko.colName}</th>
+                <th>{ko.colContract}</th>
                 <th>{ko.colVendor}</th>
                 <th>{ko.colCycle}</th>
                 <th className="num">{ko.colAmount}</th>
@@ -142,7 +134,7 @@ export default async function ContractListPage(props: {
                     </span>
                   </td>
                   <td className="num">
-                    {won(c.amount)} {c.currency}
+                    {amount(c.amount)} {c.currency}
                     {c.currency !== 'KRW' && c.fxRate && (
                       <small className="contracts__fx">
                         × {rate(c.fxRate)}

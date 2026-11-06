@@ -74,7 +74,7 @@ export default async function AttrListPage(props: {
                   <tr>
                     <th>{ko.colKey}</th>
                     <th>{ko.colLabel}</th>
-                    <th>{ko.colType}</th>
+                    <th>{ko.colAttrType}</th>
                     <th>{ko.colRequired}</th>
                     <th>{ko.colOrder}</th>
                     <th>{ko.colSource}</th>

@@ -5,6 +5,7 @@ import {
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
+import { dayOf } from '@/core/domain/day'
 import {
   countHolderAssets, countInheritedAssets, regradeHolderAssets, regradeInheritedAssets,
   type GradeSource,
@@ -51,7 +52,7 @@ export async function listPeople(
     orgId: p.orgId, orgName: p.org?.name ?? null,
     jobRoleId: p.jobRoleId, jobRoleName: p.jobRole?.name ?? null,
     status: p.status as PersonStatus,
-    retainUntil: p.retainUntil ? p.retainUntil.toISOString().slice(0, 10) : null,
+    retainUntil: dayOf(p.retainUntil),
     assetCount: p._count.assets,
   }))
 }

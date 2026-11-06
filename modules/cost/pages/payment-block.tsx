@@ -5,15 +5,7 @@ import { useRouter } from 'next/navigation'
 import { kstToday } from '@/core/domain/day'
 import type { PaymentDto } from '../dto'
 import { ko } from '../locales/ko'
-
-const won = (v: string) => Number(v).toLocaleString('ko-KR')
-
-/**
- * 환율은 소수 여섯 자리까지 그대로 보여준다. `toLocaleString` 의 기본은 세 자리라
- * `1466.666667` 이 `1,466.667` 로 깎였다 — **보여준 환율로 보여준 금액이 나오지 않는다.**
- * 03-flows 13: 어느 환율을 썼는지 모르면 금액을 소명할 수 없다.
- */
-const rate = (v: string) => Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 6 })
+import { amount, rate, won } from '@/core/domain/money-view'
 
 const EMPTY = {
   paidAt: '',
@@ -195,7 +187,7 @@ export function PaymentBlock({
                     {foreign && (
                       <td>
                         {p.amountForeign
-                          ? `${won(p.amountForeign)} ${p.currency ?? ''} × ${p.fxRate ? rate(p.fxRate) : '—'}`
+                          ? `${amount(p.amountForeign)} ${p.currency ?? ''} × ${p.fxRate ? rate(p.fxRate) : '—'}`
                           : '—'}
                       </td>
                     )}

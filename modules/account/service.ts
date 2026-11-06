@@ -681,7 +681,7 @@ export async function releaseAccount(
  * 책임자 변경. **명단 입력을 함께 요구한다** — 03-flows 11.
  * 상시 관리는 금방 실제와 어긋나므로 시점에만 기록한다.
  */
-export async function setSharedOwner(
+export async function updateSharedOwner(
   ctx: Ctx,
   input: { id: string; version: number; ownerId: string; access: string[] },
 ): Promise<void> {

@@ -7,12 +7,9 @@ import { dayClass, dayText, kstToday } from '@/core/domain/day'
 import { monthOf } from '../rules'
 import { getCostSummary, listAccruals, listContracts, listRenewals } from '../service'
 import { ko } from '../locales/ko'
+import { amount, rate, won } from '@/core/domain/money-view'
 
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/
-/** 금액. 합계는 BigInt 로 받아 Number 를 거치지 않는다 — 자릿수가 커지면 어긋난다. */
-const won = (v: string | bigint) =>
-  (typeof v === 'bigint' ? v : BigInt(v.split('.')[0] ?? '0')).toLocaleString('ko-KR')
-
 type Query = { from?: string; to?: string; onetime?: string }
 
 /** 'YYYY-MM' 에 n 달을 더한다. */
@@ -260,10 +257,10 @@ export default async function CostDashboardPage(props: {
               <li key={c.id}>
                 <Link href={`/${locale}/contracts/${c.id}`}>{c.name}</Link>
                 <span className="num">
-                  {Number(c.amount).toLocaleString('ko-KR')} {c.currency}
+                  {amount(c.amount)} {c.currency}
                 </span>
                 <span className="costs__renew-on">
-                  × {c.fxRate ? Number(c.fxRate).toLocaleString('ko-KR', { maximumFractionDigits: 6 }) : '—'}
+                  × {c.fxRate ? rate(c.fxRate) : '—'}
                 </span>
                 {c.fxSource && <span className="form-help">{c.fxSource}</span>}
                 <span className="tag tag--quiet">{c.fxAuto ? ko.fxAuto : ko.fxManual}</span>

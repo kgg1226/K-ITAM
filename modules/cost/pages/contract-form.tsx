@@ -129,7 +129,7 @@ export function ContractForm({
     <form className="contract-form" onSubmit={submit}>
       <div className="contract-form__grid">
         <div className="contract-form__wide">
-          <label htmlFor="name">{ko.colName}</label>
+          <label htmlFor="name">{ko.colContract}</label>
           <input
             id="name" required maxLength={120} value={f.name}
             onChange={(e) => setF({ ...f, name: e.target.value })}
