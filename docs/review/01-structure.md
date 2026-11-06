@@ -360,3 +360,40 @@ R-5 와 **뿌리가 같다.** 공유할 자리를 안 만들어 각 파일이 �
 - (가) 포맷터가 한 곳에 있고 네 파일이 그것을 부른다.
 - (나) `day.ts` 밖의 `toISOString().slice(0, 10)` 가 없고, 가드가 일부러 깨뜨렸을 때 빨개진다.
 - (다) 접두어 목록이 룰북에 있고 코드가 그것을 따른다.
+
+---
+
+## R-7 · `[id]` 경로 다섯 중 둘이 uuid 를 거르지 않는다
+
+**상태**: 열림 · **중요도**: 중 · **설계 변경**: 불필요 · **출처**: PR #4 가 범위 밖에서 찾음. 확인하니 한 건이 아니라 두 건
+
+### 무엇
+
+`core/http/page-guard.ts:35` 에 `uuidOr404` 가 있는데 쓰는 곳과 안 쓰는 곳이 갈린다.
+
+| 경로 | 화면 | `uuidOr404` |
+|---|---|---|
+| `/contracts/[id]` | `cost/pages/contract-detail` | 있음 |
+| `/contracts/[id]/edit` | `cost/pages/contract-edit` | 있음 |
+| `/software/[id]` | `cost/pages/software-detail` | 있음 |
+| `/assets/[id]` | `lifecycle/pages/asset-detail` | **없음** |
+| `/assets/[id]/edit` | `lifecycle/pages/asset-edit` | **없음** |
+
+`cost` 는 셋 다 쓰고 `lifecycle` 은 둘 다 안 쓴다. **모듈 단위로 갈렸다.**
+
+### 왜 문제인가
+
+`/ko/assets/아무거나` 가 Prisma 까지 내려가 DB 가 거절할 때까지 간다. 404 로 끝나야 할 요청이 질의 한 번을 쓰고, 오류 경로로 빠진다. 자산은 로그인 뒤 가장 많이 열리는 화면이라 노출도 가장 크다.
+
+`app/` 쪽 페이지 파일은 전부 한 줄 재수출(`export { default } from '@/modules/…'`)이라 **가드가 낄 자리는 모듈 화면뿐이다.** 재수출 쪽을 고치려 하지 않는다.
+
+### 고칠 것
+
+`asset-detail` 과 `asset-edit` 에서 `uuidOr404((await props.params).id)` 로 받는다. `contract-edit:16` 이 본보기다.
+
+그다음 **가드를 만든다.** `app/` 의 `[id]` 경로를 모아 그 화면이 `uuidOr404` 를 부르는지 본다. 지금은 모듈마다 기억에 기대고 있어서 다음 `[id]` 화면에서 또 빠진다 — R-5 · R-6 과 같은 모양이다.
+
+### 완료 조건
+
+- 다섯 경로 전부 `uuidOr404` 를 거친다.
+- 가드가 있고, `asset-detail` 에서 일부러 빼면 빨개진다.
