@@ -300,3 +300,63 @@ log.error({ job: job.name, ms, errName: e?.name, errCode: e?.code }, '작업 실
 - 32개 중복 중 공유 라벨로 옮길 것이 옮겨졌고, 모듈 locales 에 남은 중복이 없다.
 - 가드를 일부러 깨뜨려 빨개지는 것을 확인했다.
 - 13개 어긋남이 `02-terms.md` 확정분과 같다.
+
+---
+
+## R-6 · 공유 창구가 없어 같은 것이 여러 곳에 복제된다
+
+**상태**: 열림 · **중요도**: 중 · **설계 변경**: 필요 (`rulebook/04-ui.md` · `rulebook/03-service.md`)
+
+R-5 와 **뿌리가 같다.** 공유할 자리를 안 만들어 각 파일이 자기 것을 다시 만든다. 축이 셋 더 있다.
+
+### (가) 금액·환율 표기
+
+`won()` 과 `rate()` 가 **네 파일에 각자 정의되어 있다.**
+
+| 파일 | 무엇 |
+|---|---|
+| `modules/account/pages/plan-block.tsx:11` | `won` |
+| `modules/cost/pages/contract-list.tsx:21·28` | `won` · `rate` |
+| `modules/cost/pages/contract-detail.tsx:13·20` | `won` · `rate` |
+| `modules/cost/pages/cost-dashboard.tsx:14` | `won` |
+
+`core/infra/money.ts` 는 `Decimal` → 문자열 변환만 하고 **화면 표기는 하지 않는다.** 그래서 네 곳이 각자 만들었다.
+
+고칠 것 — 화면용 포맷터를 한 곳에 둔다. `core/infra/money.ts` 는 Prisma 를 import 하므로 화면이 부르는 자리로는 맞지 않다. `core/ui/` 나 `core/domain/money-view.ts` 처럼 **층 규칙에 맞는 자리**를 먼저 정한다.
+
+### (나) 날짜 표기 — 두 곳은 실제로 틀린다
+
+`core/domain/day.ts` 가 정본이고 규정도 그 안에 적혀 있다.
+
+> 날짜만 쓰는 칸은 UTC 자정으로 저장하고 자른 문자열로 읽는다. **"오늘" 은 한국 시각으로 센다.**
+
+그런데 네 곳이 우회한다.
+
+| 위치 | 지금 | 판정 |
+|---|---|---|
+| `modules/directory/service.ts:54` | `p.retainUntil.toISOString().slice(0,10)` | 결과는 맞다. `dayOf()` 와 같은 식을 손으로 다시 쓴 것 |
+| `modules/directory/rules.ts:39` | 같은 식 | 같음 |
+| `app/api/change-log/export/route.ts:13` | `new Date().toISOString().slice(0,10)` | **틀린다.** 한국 시각 00~09시에 내보내면 파일명이 **전날** 날짜가 된다 |
+| `core/app/eol/index.ts:53` | dedupeKey 에 같은 식 | **규정과 어긋난다.** 하루 1회 중복 방지인데 UTC 하루라 KST 하루와 9시간 밀린다 |
+
+고칠 것 — 앞 둘은 `dayOf()` 로, 뒤 둘은 `kstToday()` 로. 그리고 **가드를 만든다**: `day.ts` 밖에서 `toISOString().slice(0, 10)` 를 쓰면 빨개진다(테스트 파일은 뺀다).
+
+### (다) service 동작 이름
+
+| 접두어 | 수 | 어디 |
+|---|---|---|
+| `delete*` | 8 | classification · cost · directory |
+| **`remove*`** | **1** | `removeHwSupport` (eol) |
+| `update*` | 11 | 여섯 모듈 |
+| **`upsert*`** | **1** | `upsertHwSupport` (eol) |
+| **`set*`** | **1** | `setSharedOwner` (account) |
+
+`list`·`get`·`create`·`count` 는 어긋남이 없다. 튀는 셋이 전부 **가장 늦게 만든 자리**다 — R-1 과 같은 흐름이다.
+
+`upsert` 는 실제로 upsert 라서 그대로 두어도 된다. `remove` → `delete`, `set` → `update` 는 맞추는 쪽이 낫다. **`rulebook/03-service.md` 에 접두어 목록을 먼저 적고** 그다음 코드로 간다.
+
+### 완료 조건
+
+- (가) 포맷터가 한 곳에 있고 네 파일이 그것을 부른다.
+- (나) `day.ts` 밖의 `toISOString().slice(0, 10)` 가 없고, 가드가 일부러 깨뜨렸을 때 빨개진다.
+- (다) 접두어 목록이 룰북에 있고 코드가 그것을 따른다.
