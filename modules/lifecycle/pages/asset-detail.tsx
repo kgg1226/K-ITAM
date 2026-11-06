@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { uuidOr404 } from '@/core/http/page-guard'
 import { kstStamp } from '@/core/domain/day'
 import { canDisposeAsset, canWriteAsset } from '@/core/domain/auth/policy'
 import { listAssignablePeople } from '@/modules/directory/reads'
@@ -13,7 +14,8 @@ export default async function AssetDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
 }) {
   const ctx = await requireCtx()
-  const { locale, id } = await props.params
+  const { locale } = await props.params
+  const id = uuidOr404((await props.params).id)
   const a = await getAsset(ctx, id)
   const canWrite = canWriteAsset(ctx)
   const people = canWrite ? await listAssignablePeople(ctx) : []
