@@ -1,6 +1,6 @@
 # 단계 D — 디자인 시스템 교체
 
-> v1.1 · 2026-11-06 · v1.1: D-1 의 OS 라이트 블록 삭제(PR #4 C-1)
+> v1.1 · 2026-11-06 · v1.1: D-1 의 OS 라이트 블록 삭제(PR #4 C-1), `--shadow` 와 D-7 리터럴 색 정규식 확장(C-3)
 > 로드맵의 단계 번호가 아니다. 단계 6 **앞에** 끼워 넣는다 — 지금 고치지 않으면 단계 6~8 화면이 전부 틀린 팔레트로 쌓인다.
 
 ## 이 문서를 쓰는 법
@@ -71,6 +71,8 @@
   --u0: #5A7FA8; --u1: #7AA6D8; --u2: #E0AD5E; --u3: #D4776A; --u4: #B04A3C;
   /* 비용 차트 전용. 좌석 토큰을 가져다 쓰면 다크에서 두 막대가 같은 파랑이 된다. */
   --paid: #5FBFA6; --accrued: #4A6A63;
+  /* 표 가로 스크롤 가장자리 신호. 다크에서는 밝은 쪽으로 뒤집어야 보인다. */
+  --shadow: rgba(255, 255, 255, .10);
 
   --r: 6px;
   --font: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
@@ -96,6 +98,7 @@
 
   --u0: #A8C8E8; --u1: #5B8DC8; --u2: #D99A3C; --u3: #C0564A; --u4: #8E2A1E;
   --paid: #2F6F62; --accrued: #9FB9B2;
+  --shadow: rgba(0, 0, 0, .12);
 
   color-scheme: light;
 }
@@ -188,6 +191,8 @@ sed -i -e 's/text-transform: uppercase; letter-spacing: \.07em;//g' \
 D-1 에서 `--bg` 를 정의했으므로 이제 살아난다. **고치지 말고, 살아난 뒤 모양을 눈으로 확인한다.** 다크에서 흐림 방향이 반대로 보이면 그때 손본다.
 
 이미 `07-pitfalls.md` 50번에 적혀 있다. 가드는 D-7 에 있다.
+
+> **살아난 뒤 본 결과(PR #4 C-3).** 방향은 맞았다. 다만 가장자리 그림자가 `rgba(0,0,0,.12)` 리터럴이라 다크에서 검정 바탕에 묻혀 보이지 않았다. `--shadow` 토큰으로 뺐다 — 라이트는 검정 계열, 다크는 흰색 계열.
 
 ## D-6 · 테마 토글
 
@@ -303,7 +308,8 @@ describe('디자인 토큰', () => {
   it('토큰 블록 밖에 리터럴 색이 없다', () => {
     const outside = css.replace(/:root[^{]*\{[^}]*\}/g, '')
                        .replace(/@media[^{]*\{[\s\S]*?\n\}/g, '')
-    const hits = [...outside.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0])
+    // hex 만 보면 rgba()·hsl() 이 빠져나간다 — 그 구멍으로 다크에서 안 보이는 그림자가 남았다(C-3).
+    const hits = [...outside.matchAll(/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/g)].map((m) => m[0])
     // 리터럴 색은 다크에서 반드시 깨진다.
     expect(hits, `리터럴 색: ${hits.join(', ')}`).toEqual([])
   })
