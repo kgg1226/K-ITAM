@@ -1102,7 +1102,7 @@ main { padding: 24px 28px; min-width: 0; }
 /* 지금 화면을 밑줄로 드러낸다. 색만으로 구분하면 어디 있는지 모른다. */
 .tabs a.tabs__on { color: var(--tx); font-weight: 600; border-bottom-color: var(--green); }
 
-/* 세그먼트 — 화면 시안 .seg. 시안의 흰 바탕(#fff)은 다크 짝이 없어 --bg 로 둔다. */
+/* 세그먼트 — 화면 시안 .seg. 시안의 흰 바탕은 다크 짝이 없어 --bg 로 둔다. */
 .seg { display: flex; gap: 6px; flex-wrap: wrap; }
 .seg button {
   height: 34px; padding: 0 14px; border: 1px solid var(--bd2); background: var(--bg);
