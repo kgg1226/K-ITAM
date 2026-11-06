@@ -24,6 +24,7 @@ ISMS-P 대응 IT 자산관리 시스템. 1인 운영. 설계 문서를 벗어나
 | 라이브러리를 추가하려 함 | `docs/design/06-tech-choices.md` |
 | 이름을 정함 (변수·테이블·함수) | `docs/rulebook/06-glossary.md` |
 | 막히거나 애매함 | `docs/rulebook/07-pitfalls.md` |
+| 리뷰 지적을 고침 | `docs/review/01-structure.md` |
 
 읽지 않고 쓰면 거의 틀린다. 짧은 파일이니 먼저 읽는다.
 
@@ -55,6 +56,7 @@ ISMS-P 대응 IT 자산관리 시스템. 1인 운영. 설계 문서를 벗어나
 
 ## 작업 방식
 
+- 단계를 시작하기 전에 `docs/review/` 에 **열린 지적**이 있는지 본다. 열린 것부터 닫는다.
 - 한 번에 한 단계만. 완료 조건을 확인하고 다음으로.
 - 단계를 닫기 전에 `docs/implementation/verify.md` 대로 한 번 돌린다. 정적 검사만 통과한 코드는 검증된 것이 아니다.
 - 파일을 추가하기 전에 `npm run test:arch` 를 돌린다.

@@ -20,6 +20,7 @@
 | 라이브러리를 추가하려 함 | `design/06-tech-choices.md` |
 | 이름을 정함 | `rulebook/06-glossary.md` |
 | 막힘 | `rulebook/07-pitfalls.md` |
+| 리뷰 지적을 고침 | `review/01-structure.md` |
 
 ## 문서 두 종류
 
