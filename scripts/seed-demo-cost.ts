@@ -5,7 +5,7 @@
  */
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { kstToday } from '@/core/domain/day'
+import { dayOf, kstToday } from '@/core/domain/day'
 import { assignAccount, createPlan, createSoftware } from '@/modules/account/service'
 import { changePersonStatus, createPerson } from '@/modules/directory/service'
 import { createContract, createPayment, terminateContract } from '@/modules/cost/service'
@@ -15,7 +15,7 @@ const ctx: Ctx = { userId: 'seed', role: 'SUPERADMIN', personId: null }
 function day(n: number): string {
   const d = new Date(`${kstToday()}T00:00:00.000Z`)
   d.setUTCDate(d.getUTCDate() + n)
-  return d.toISOString().slice(0, 10)
+  return dayOf(d)!
 }
 
 async function software(name: string, type: 'SAAS' | 'PACKAGE', vendor: string) {

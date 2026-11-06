@@ -1,14 +1,31 @@
 // DB 를 쓰는 테스트다. npm run test:db 로 돌린다.
 // 테스트는 층 검사의 예외라 다른 모듈의 service 를 직접 불러 밑자료를 만든다.
-import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { kstToday } from '@/core/domain/day'
 import { Invalid, NotFound } from '@/core/domain/errors'
 import { registerAsset } from '@/modules/lifecycle/service'
-import { confirmEol, listEolAssets, listHwSupport, removeHwSupport, upsertHwSupport } from '../service'
+import { confirmEol, listEolAssets, listHwSupport, deleteHwSupport, upsertHwSupport } from '../service'
 import { listEolDue } from '../reads'
+
+/**
+ * 이력 기록을 일부러 실패시키는 스위치. 켜지 않으면 진짜 `writeChangeLog` 가 돈다.
+ * 기록이 실패할 때 변경도 함께 되돌아가는지 보려면 기록 쪽을 깨뜨려야 한다(05-test).
+ */
+const logFault = vi.hoisted(() => ({ on: false }))
+vi.mock('@/core/app/record/change-log', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/core/app/record/change-log')>()
+  return {
+    ...real,
+    writeChangeLog: async (...args: Parameters<typeof real.writeChangeLog>) => {
+      if (logFault.on) throw new Error('이력 기록 실패 (테스트가 일부러 냄)')
+      return real.writeChangeLog(...args)
+    },
+  }
+})
+afterEach(() => { logFault.on = false })
 
 const admin: Ctx = { userId: 'u-admin', role: 'ADMIN', personId: null }
 const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
@@ -235,16 +252,80 @@ describe('하드웨어 상위 OS 지원', () => {
     const hw = await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
     expect((await listEolAssets(admin)).rows[0]!.verdict).toBe('UPGRADE')
 
-    await removeHwSupport(admin, hw.id)
+    await deleteHwSupport(admin, hw.id)
     expect((await listEolAssets(admin)).rows[0]!.verdict).toBe('HOLD')
   })
 
   it('일반 사용자는 등록·삭제가 404 다', async () => {
     const hw = await upsertHwSupport(admin, { model: 'M', maxOs: 'macos 26' })
     await expect(upsertHwSupport(user, { model: 'X', maxOs: 'macos 26' })).rejects.toThrow(NotFound)
-    await expect(removeHwSupport(user, hw.id)).rejects.toThrow(NotFound)
+    await expect(deleteHwSupport(user, hw.id)).rejects.toThrow(NotFound)
     // 조회는 전사 공개다
     expect(await listHwSupport(user)).toHaveLength(1)
+  })
+})
+
+describe('하드웨어 상위 OS 지원 — 변경 이력 (절대 규칙 6)', () => {
+  const logs = () =>
+    prisma.changeLog.findMany({ where: { entity: 'hw_support' }, orderBy: { at: 'asc' } })
+
+  it('상위 OS 지원 등록·수정·삭제가 change_log 에 남는다', async () => {
+    const hw = await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-26h2' })
+    await deleteHwSupport(admin, hw.id)
+
+    const rows = await logs()
+    expect(rows.map((r) => [r.type, r.action])).toEqual([
+      ['HW_SUPPORT_CREATE', 'CREATE'],
+      ['HW_SUPPORT_UPDATE', 'UPDATE'],
+      ['HW_SUPPORT_DELETE', 'DELETE'],
+    ])
+    expect(rows.every((r) => r.entityId === hw.id)).toBe(true)
+    expect(rows[1]!.label).toBe('ThinkPad T14 → windows 11-26h2')
+    expect((rows[1]!.before as { maxOs: string }).maxOs).toBe('windows 11-24h2')
+    expect((rows[1]!.after as { maxOs: string }).maxOs).toBe('windows 11-26h2')
+  })
+
+  it('삭제 뒤에도 옛 maxOs 와 지운 사람을 읽을 수 있다 (R-2)', async () => {
+    // 행이 사라지면 그 안의 updatedBy 도 사라진다. 이력이 유일한 근거다.
+    const other: Ctx = { userId: 'u-other-admin', role: 'ADMIN', personId: null }
+    const hw = await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+    await deleteHwSupport(other, hw.id)
+
+    expect(await prisma.hwSupport.count()).toBe(0)
+    const del = (await logs()).find((r) => r.type === 'HW_SUPPORT_DELETE')!
+    expect(del.actorId).toBe('u-other-admin')
+    expect(del.before).toMatchObject({ model: 'ThinkPad T14', maxOs: 'windows 11-24h2', updatedBy: 'u-admin' })
+    expect(del.after).toBeNull()
+  })
+
+  it('기록이 실패하면 등록도 되돌아간다', async () => {
+    logFault.on = true
+    await expect(upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' }))
+      .rejects.toThrow('이력 기록 실패')
+    expect(await prisma.hwSupport.count()).toBe(0)
+    expect(await logs()).toEqual([])
+  })
+
+  it('기록이 실패하면 수정도 되돌아간다', async () => {
+    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+    logFault.on = true
+    await expect(upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-26h2' }))
+      .rejects.toThrow('이력 기록 실패')
+    expect((await listHwSupport(admin))[0]!.maxOs).toBe('windows 11-24h2')
+  })
+
+  it('기록이 실패하면 삭제도 되돌아간다 — 판정이 흔적 없이 보류로 떨어지지 않는다', async () => {
+    const hw = await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+    logFault.on = true
+    await expect(deleteHwSupport(admin, hw.id)).rejects.toThrow('이력 기록 실패')
+    expect(await prisma.hwSupport.count()).toBe(1)
+    expect((await logs()).map((r) => r.type)).toEqual(['HW_SUPPORT_CREATE'])
+  })
+
+  it('없는 행을 지우면 404 이고 이력이 남지 않는다', async () => {
+    await expect(deleteHwSupport(admin, '00000000-0000-0000-0000-000000000000')).rejects.toThrow(NotFound)
+    expect(await logs()).toEqual([])
   })
 })
 

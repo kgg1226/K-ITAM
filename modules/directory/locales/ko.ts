@@ -1,16 +1,17 @@
 // 화면 문구를 한곳에 모은다. JSX 에 한국어를 직접 박지 않는다.
+import { common } from '@/core/locales/ko'
+
 export const ko = {
+  ...common,
+
   peopleTitle: '임직원',
   peopleHelp: '조직과 직무를 여기서 정합니다. 직무의 등급이 자산 배정 때 복사됩니다.',
   peopleEmpty: '등록된 임직원이 없습니다. 아래에서 한 명 추가하세요.',
-  colName: '이름',
   colEmail: '메일',
   colOrg: '조직',
   colRole: '직무',
-  colStatus: '상태',
   colAssets: '보유 자산',
   statusLabel: { ACTIVE: '재직', LEAVE: '휴직', LEFT: '퇴사' } as Record<string, string>,
-  filterAll: '전체',
   retainLabel: '파기 예정일',
   markLeave: '휴직',
   markActive: '재직 복귀',
@@ -35,14 +36,4 @@ export const ko = {
   regradeGo: '확인하고 저장',
   pendingLeft: '건이 아직 바뀌지 않았습니다.',
   pendingGo: '남은 건 이어 갱신',
-
-  actions: '동작',
-  add: '추가',
-  save: '저장',
-  edit: '수정',
-  remove: '삭제',
-  cancel: '취소',
-  up: '위로',
-  down: '아래로',
-  failed: '요청이 처리되지 않았습니다. 잠시 뒤 다시 시도하세요.',
 } as const

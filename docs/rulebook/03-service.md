@@ -12,6 +12,34 @@ export async function 동사명사(ctx: Ctx, input: Input): Promise<Dto> {
 
 `ctx` 는 항상 첫 인자다. 누가 호출했는지 모르면 인가를 확인할 수 없다.
 
+## 함수 이름 접두어
+
+내보내는 service 함수는 아래 접두어로 시작한다. **같은 일을 두 가지로 부르지 않는다** — `delete` 8곳 옆에 `remove` 1곳, `update` 11곳 옆에 `set` 1곳이 가장 늦게 만든 자리에서 튀어나왔다(리뷰 01 R-6 다). `tests/arch/service.test.ts` 가 이 표를 읽어 검사한다.
+
+| 접두어 | 뜻 |
+|---|---|
+| `list` | 여러 건 조회 |
+| `get` | 한 건 조회. 없으면 `NotFound` 를 던진다 |
+| `find` | 조건으로 찾는 조회. 없는 것이 정상이라 `null` 을 돌려준다 |
+| `count` | 건수 |
+| `create` | 새로 만든다 |
+| `update` | 있는 것을 고친다. `set`·`change`·`modify` 로 쓰지 않는다 — 단, 아래 도메인 동작은 예외 |
+| `delete` | 지운다. `remove` 로 쓰지 않는다 |
+| `upsert` | 있으면 고치고 없으면 만든다. **실제로 그럴 때만** 쓴다 |
+
+상태 전이처럼 **이벤트 이름이 있는 동작**은 그 동사를 쓴다(03-flows 의 이벤트 목록). CRUD 로 뭉개면 무엇이 일어나는지 이름에서 안 보인다.
+
+| 접두어 | 쓰는 곳 |
+|---|---|
+| `assign` · `release` · `record` | 계정 할당·해제, 공용계정 명단 기록 |
+| `register` · `run` | 자산 등록, 자산 상태 전이 실행·일일 작업 |
+| `terminate` · `archive` · `adjust` | 계약 해지·보관, 월 환산 보정 |
+| `change` | 임직원 상태 전이(`PERSON_STATUS`) |
+| `confirm` | 지원 종료 판정 확인 |
+| `regrade` | 등급 재산정 |
+
+새 동사가 필요하면 이 표에 먼저 적는다.
+
 **모듈은 `prisma.$transaction` 을 직접 쓴다.** `UnitOfWork` 는 자산(`asset`·`asset_event`)에만 쓴다 — 이미 그렇게 만들어져 있고 상태 전이가 복잡해 가짜 저장소를 끼울 값이 있기 때문이다. 모듈마다 저장소 인터페이스와 구현을 두 벌씩 더 만들면 14개 모듈에서 파일 28개가 늘고, 그 대가로 얻는 "DB 없는 테스트" 는 순수 판단을 `rules.ts` 로 빼면 이미 얻어진다.
 
 `uow` 를 쓰는 자산 쪽에서는 두 번째 인자로 받거나 모듈 상단에서 import 한다.
@@ -148,11 +176,15 @@ api 에서 권한을 판단하지 않는다. 경로가 늘 때마다 빠뜨릴 �
 // 금지
 logger.info({ user: session.user }, '로그인')     // 이름·이메일이 통째로 들어간다
 logger.info({ token: session.token }, '세션')     // 토큰 원문
+log.error({ job, err: String(e) }, '작업 실패')   // 오류 본문에 충돌한 행의 값이 들어 있다
 
 // 올바름
 logger.info({ userId, ip }, '로그인')
 logger.info({ sessionHash: sha256(token) }, '세션')
+log.error({ job, ...errFields(e) }, '작업 실패')  // 오류는 이름과 코드(P2002 등)만
 ```
+
+`core/infra/log.ts` 의 가림막은 열쇠 이름을 포함 관계로 보고 값 안까지 훑지만 **마지막 그물**이다. 호출부가 넘기지 않는 것이 먼저다.
 
 이 규칙은 **애플리케이션 로그**에 대한 것이다. DB 의 `login_log.attemptedId` 는 다르다. 없는 계정으로 시도한 식별자를 남겨야 공격 패턴을 볼 수 있으므로 원문을 저장하고, 보관 1년이 지나면 정리 작업이 지운다. 목적과 보관 기간이 정해진 기록은 로그가 아니라 데이터다.
 

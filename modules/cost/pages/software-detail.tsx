@@ -9,8 +9,7 @@ import { listAssignablePeople } from '@/modules/directory/reads'
 import { getTargetCosts, listContracts } from '../service'
 import { monthOf } from '../rules'
 import { ko } from '../locales/ko'
-
-const won = (v: string) => Number(v).toLocaleString('ko-KR')
+import { amount, won } from '@/core/domain/money-view'
 
 export default async function SoftwareDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
@@ -79,7 +78,7 @@ export default async function SoftwareDetailPage(props: {
           />
         )}
         {personal.length === 0 ? (
-          <p className="empty">{ko.accountEmpty}</p>
+          <p className="empty">{ko.swAccountEmpty}</p>
         ) : (
           <div className="table-scroll">
             <table className="accounts">
@@ -187,7 +186,7 @@ export default async function SoftwareDetailPage(props: {
                     {c.startDate} ~ {c.endDate}
                   </span>
                   <b className="num">
-                    {won(c.amount)} {c.currency}
+                    {amount(c.amount)} {c.currency}
                   </b>
                 </li>
               ))}

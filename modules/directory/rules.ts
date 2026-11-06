@@ -1,4 +1,5 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
+import { dayOf } from '@/core/domain/day'
 import type { Cia, Grade, PersonStatus } from './dto'
 
 export const GRADES: Grade[] = [1, 2, 3]
@@ -36,7 +37,7 @@ export function retainUntilFrom(leftOn: Date, months: number): string {
   // 1월 31일 + 1개월을 그대로 두면 3월 3일로 굴러간다. 그 달의 마지막 날로 맞춘다.
   const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate()
   const d = new Date(Date.UTC(y, m, Math.min(leftOn.getUTCDate(), lastDay)))
-  return d.toISOString().slice(0, 10)
+  return dayOf(d)!
 }
 
 /** 등급이 올라가는 방향인지. 알림 문구를 가르는 데 쓴다. */

@@ -20,7 +20,7 @@ export default async function ContractNewPage(props: {
     <section className="contract">
       <header className="contract__head">
         <div>
-          <h1>{ko.newTitle}</h1>
+          <h1>{ko.contractNewTitle}</h1>
           <p className="contract__vendor">{ko.newHelp}</p>
         </div>
       </header>

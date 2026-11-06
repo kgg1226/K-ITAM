@@ -5,10 +5,9 @@ import { useRouter } from 'next/navigation'
 import type { PlanDto } from '../dto'
 import { seatClass, seatWidth } from '@/core/domain/seat'
 import { ko } from '../locales/ko'
+import { amount } from '@/core/domain/money-view'
 
 const EMPTY = { name: '', seatTotal: '', unitPrice: '', currency: 'KRW' }
-
-const won = (v: string) => Number(v).toLocaleString('ko-KR')
 
 /**
  * 플랜 목록과 등록·수정·삭제. 소프트웨어 상세 안에 둔다.
@@ -189,7 +188,7 @@ export function PlanBlock({
                 </div>
                 {showPrice && (
                   <span className="plans__price num">
-                    {p.unitPrice ? `${won(p.unitPrice)} ${p.currency ?? ''}` : '—'}
+                    {p.unitPrice ? `${amount(p.unitPrice)} ${p.currency ?? ''}` : '—'}
                   </span>
                 )}
                 {canWrite && (

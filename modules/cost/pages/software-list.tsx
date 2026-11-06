@@ -10,6 +10,7 @@ import { kstToday } from '@/core/domain/day'
 import type { TargetCostDto } from '../dto'
 import { seatClass, seatWidth } from '@/core/domain/seat'
 import { ko } from '../locales/ko'
+import { won } from '@/core/domain/money-view'
 
 const TYPES: SoftwareType[] = ['SAAS', 'INTERNAL', 'PACKAGE']
 type Query = { type?: string; q?: string }
@@ -17,8 +18,6 @@ type Query = { type?: string; q?: string }
 function pick<T extends string>(value: string | undefined, allowed: readonly T[]): T | undefined {
   return value && (allowed as readonly string[]).includes(value) ? (value as T) : undefined
 }
-
-const won = (v: string) => Number(v).toLocaleString('ko-KR')
 
 /**
  * 소프트웨어 현황. 좌석은 account(층 1), 비용은 이 모듈이 들고 있어 cost 가 소유한다.
