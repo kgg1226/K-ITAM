@@ -16,7 +16,7 @@ test('390px — 단계 4 의 여섯 화면이 가로로 넘치지 않는다', as
   await ensureSeatFixture(page)
   const errs = watchErrors(page)
 
-  const paths = ['/ko/software', '/ko/accounts', '/ko/accounts/shared', '/ko/costs', '/ko/contracts']
+  const paths = ['/ko/software', '/ko/accounts', '/ko/accounts/shared', '/ko/costs', '/ko/contracts', '/ko/eol']
   for (const path of paths) {
     const res = await page.goto(path)
     expect(res?.status(), path).toBe(200)

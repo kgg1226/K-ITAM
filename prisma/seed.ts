@@ -6,8 +6,16 @@ import { prismaAdapter } from 'better-auth/adapters/prisma'
 import { prisma } from '../core/infra/db'
 import { hashPassword, verifyPassword } from '../lib/password'
 
-const ADMIN_EMAIL = 'admin@asset-ledger.local'
-const ADMIN_PASSWORD = '1234'
+// **비밀번호를 코드에 적지 않는다.** `.env` 의 값을 읽고, 없으면 멈춘다 —
+// 기본값을 두면 그 값이 운영까지 따라간다.
+const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? 'admin@asset-ledger.local'
+function mustEnv(name: string): string {
+  const v = process.env[name]
+  if (!v) throw new Error(`${name} 가 없습니다. .env 에 적은 뒤 다시 돌립니다.`)
+  return v
+}
+
+const ADMIN_PASSWORD = mustEnv('SEED_ADMIN_PASSWORD')
 
 const seedAuth = betterAuth({
   database: prismaAdapter(prisma, { provider: 'postgresql' }),
@@ -37,7 +45,7 @@ async function main() {
 
   console.log('기본 계정 생성 완료')
   console.log(`  ID       ${ADMIN_EMAIL}`)
-  console.log(`  비밀번호 ${ADMIN_PASSWORD}`)
+  console.log('  비밀번호  .env 의 SEED_ADMIN_PASSWORD 를 보십시오')
   console.log('  최초 로그인 후 비밀번호 변경이 강제됩니다.')
 }
 

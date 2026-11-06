@@ -1,8 +1,21 @@
 import { expect, type Page } from '@playwright/test'
 
+/**
+ * **비밀번호를 코드에 적지 않는다.** `.env` 의 값을 읽고 없으면 멈춘다 —
+ * 기본값을 두면 시드와 어긋난 채 로그인만 조용히 실패한다(단계 5-C 에서 그랬다).
+ * `playwright.config.ts` 가 `.env` 를 읽어 둔다.
+ */
 export const ADMIN = {
   email: process.env.E2E_EMAIL ?? 'admin@asset-ledger.local',
-  password: process.env.E2E_PASSWORD ?? 'Asset-Ledger-2026!verify',
+  password: must('E2E_PASSWORD'),
+  /** 최초 로그인 뒤 강제되는 변경에 쓸 값. 12자 이상이어야 한다. */
+  newPassword: must('E2E_NEW_PASSWORD'),
+}
+
+function must(name: string): string {
+  const v = process.env[name]
+  if (!v) throw new Error(`${name} 가 없습니다. .env 에 적은 뒤 다시 돌립니다.`)
+  return v
 }
 
 /**
@@ -14,8 +27,52 @@ export async function login(page: Page) {
   await page.fill('#email', ADMIN.email)
   await page.fill('#password', ADMIN.password)
   await page.click('button[type=submit]')
-  // 로그인 화면에는 세션이 없어 메뉴가 비어 있다. 메뉴가 그려지면 들어온 것이다.
+
+  // **`aside nav a` 로는 들어왔는지 알 수 없다.** 레이아웃이 메뉴를 그리므로 비밀번호
+  // 변경 화면에도 메뉴가 14개 보인다 — 그것을 성공으로 읽어 로그인이 조용히 실패했다
+  // (07-pitfalls 47). `/password` 가 아닌 곳에 도달한 것으로 판정한다.
+  await page.waitForSelector('#cur, aside nav a', { timeout: 20_000 })
+
+  // 시드 계정은 최초 로그인에서 비밀번호 변경이 강제된다. 빈 DB 에 시드만 넣고
+  // 돌리면 반드시 만나는 길이다. 두 번째 실행부터는 이미 바뀌어 있어 건너뛴다.
+  if (page.url().includes('/password')) {
+    await page.fill('#cur', ADMIN.password)
+    await page.fill('#new', ADMIN.newPassword)
+    await page.fill('#again', ADMIN.newPassword)
+    await page.click('button[type=submit]')
+  }
+  await page.waitForURL((u) => !u.pathname.includes('/password'), { timeout: 20_000 })
   await page.waitForSelector('aside nav a', { timeout: 20_000 })
+}
+
+/**
+ * 두 번째 실행부터는 비밀번호가 바뀌어 있으므로 **바뀐 값으로 들어가야 한다.**
+ * 처음 값으로만 시도하면 재실행이 막힌다.
+ */
+export async function loginEither(page: Page) {
+  try {
+    await login(page)
+  } catch {
+    await page.goto('/ko/login')
+    await page.fill('#email', ADMIN.email)
+    await page.fill('#password', ADMIN.newPassword)
+    await page.click('button[type=submit]')
+    // 바뀐 값으로 들어오면 강제 화면은 지나갔다. 그래도 플래그가 남아 있을 수 있으므로
+    // 마무리 버튼이 보이면 눌러 준다.
+    await page.waitForSelector('#cur, aside nav a', { timeout: 20_000 })
+    if (page.url().includes('/password')) {
+      const finish = page.locator('button:has-text("마무리하고 들어가기")')
+      if (await finish.count()) await finish.click()
+      else {
+        await page.fill('#cur', ADMIN.newPassword)
+        await page.fill('#new', ADMIN.newPassword)
+        await page.fill('#again', ADMIN.newPassword)
+        await page.click('button[type=submit]')
+      }
+    }
+    await page.waitForURL((u) => !u.pathname.includes('/password'), { timeout: 20_000 })
+    await page.waitForSelector('aside nav a', { timeout: 20_000 })
+  }
 }
 
 /** 화면이 조용히 깨지지 않았는지. 콘솔 오류와 가로 넘침을 함께 본다. */

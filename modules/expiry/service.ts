@@ -8,6 +8,7 @@ import { kstToday } from '@/core/domain/day'
 import { notify } from '@/core/app/notify'
 import { listReclaimPending } from '@/modules/account/reads'
 import { listRenewals } from '@/modules/cost/reads'
+import { listEolDue } from '@/modules/eol/reads'
 import { listWarrantyDue } from '@/modules/lifecycle/reads'
 import type { ExpiryDigestDto, ExpiryItemDto } from './dto'
 import { ko } from './locales/ko'
@@ -31,10 +32,11 @@ export async function getExpiryDigest(
 ): Promise<ExpiryDigestDto> {
   const on = kstToday()
 
-  const [warrantyRows, renewalRows, reclaimRows] = await Promise.all([
+  const [warrantyRows, renewalRows, reclaimRows, eolRows] = await Promise.all([
     listWarrantyDue(ctx, withinDays).catch(() => []),
     listRenewals(ctx, withinDays).catch(() => []),
     listReclaimPending(ctx).catch(() => []),
+    listEolDue(ctx).catch(() => []),
   ])
 
   const warranty: ExpiryItemDto[] = warrantyRows.map((r) => ({
@@ -50,12 +52,21 @@ export async function getExpiryDigest(
     days: null,
   }))
 
+  // 지원 종료는 날짜가 지난 것만 온다 — `days` 는 항상 음수이거나 0 이다.
+  const eol: ExpiryItemDto[] = eolRows.map((r) => ({
+    id: r.assetId,
+    label: `${r.assetNo} ${r.name} · ${r.osLabel} · ${ko.eolVerdict[r.verdict]}`,
+    on: r.on,
+    days: null,
+  }))
+
   return {
     on,
     warranty,
     renewal,
     reclaim,
-    total: warranty.length + renewal.length + reclaim.length,
+    eol,
+    total: warranty.length + renewal.length + reclaim.length + eol.length,
   }
 }
 
@@ -97,5 +108,6 @@ function digestBody(d: ExpiryDigestDto): string {
   block(ko.warrantyTitle, d.warranty, ko.none)
   block(ko.renewalTitle, d.renewal, ko.none)
   block(ko.reclaimTitle, d.reclaim, ko.none)
+  block(ko.eolTitle, d.eol, ko.none)
   return lines.join('\n')
 }

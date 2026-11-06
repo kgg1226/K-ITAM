@@ -1,5 +1,8 @@
 import { defineConfig } from '@playwright/test'
 
+// 계정 값은 `.env` 에서만 읽는다. 코드에 기본값을 두면 그 값이 저장소에 남는다.
+process.loadEnvFile('.env')
+
 /**
  * 화면 왕복 검사. **손으로 눌러 본 것은 저장소에 남지 않는다** —
  * 4-D 에서 "브라우저로 34건 돌렸다" 가 치명 두 건을 놓쳤다(07-pitfalls 39).
