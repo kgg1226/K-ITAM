@@ -13,6 +13,12 @@ export type NavItem = {
    * 나중에 커스텀 권한으로 가도 이 줄은 그대로다(07-permissions "앞으로").
    */
   can?: (ctx: Ctx) => boolean
+  /**
+   * 상위 메뉴의 `href`. 적으면 **사이드바에 올라가지 않고 그 화면의 탭이 된다.**
+   * 같은 테이블을 보거나 한 흐름에서 이어지는 화면을 묶는다(rulebook 04-ui).
+   * URL 은 그대로 둔다 — 북마크·공유·알림 본문의 링크가 살아 있어야 한다.
+   */
+  group?: string
 }
 
 /**
@@ -48,8 +54,33 @@ const coreNavs: NavItem[] = [
  * 사이드바에 올릴 메뉴. **열 수 없는 화면은 올리지 않는다** —
  * 누르면 404 가 나는 줄을 보여 주면 쓸 수 없는 메뉴를 찾아다니게 된다.
  */
-export function navItems(ctx: Ctx): NavItem[] {
+export function allNavs(): NavItem[] {
   return [...coreNavs, ...slots.flatMap((s) => s.navs ?? [])]
+}
+
+export function navItems(ctx: Ctx): NavItem[] {
+  return allNavs()
+    // `group` 이 있는 것은 탭이다. 사이드바에 올리면 같은 줄이 두 번 보인다.
+    .filter((n) => !n.group)
+    .filter((n) => !n.can || n.can(ctx))
+    .sort((a, b) => a.order - b.order)
+}
+
+/**
+ * 그 화면이 속한 묶음의 탭. 묶음의 **상위 화면 자신도 첫 탭으로** 들어간다 —
+ * 탭에서 돌아올 길이 없으면 막다른 길이 된다.
+ *
+ * `href` 는 묶음의 상위 href(`/costs`) 또는 그 묶음에 속한 href(`/contracts`)
+ * 둘 다 받는다. 화면이 자기 경로만 알고 부를 수 있어야 한다.
+ */
+export function tabsOf(ctx: Ctx, href: string): NavItem[] {
+  const all = allNavs()
+  const self = all.find((n) => n.href === href)
+  const root = self?.group ?? href
+  const members = all.filter((n) => n.group === root)
+  if (members.length === 0) return []
+  const head = all.find((n) => n.href === root && !n.group)
+  return [...(head ? [head] : []), ...members]
     .filter((n) => !n.can || n.can(ctx))
     .sort((a, b) => a.order - b.order)
 }

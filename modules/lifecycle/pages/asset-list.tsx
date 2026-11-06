@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { canWriteAsset } from '@/core/domain/auth/policy'
 import { listLeafClasses } from '@/modules/classification/reads'
 import { listAssignablePeople, listOrgOptions } from '@/modules/directory/reads'
@@ -34,6 +36,7 @@ export default async function AssetListPage(props: {
   searchParams: Promise<Query>
 }) {
   const ctx = await requireCtx()
+  const tabs = tabsOf(ctx, '/assets')
   const { locale } = await props.params
   const q = await props.searchParams
 
@@ -58,6 +61,7 @@ export default async function AssetListPage(props: {
 
   return (
     <section className="assets">
+      <Tabs items={tabs} current="/assets" locale={locale} />
       <header className="assets__head">
         <h1>{ko.listTitle}</h1>
         <p>{ko.listHelp}</p>

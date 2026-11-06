@@ -1,4 +1,6 @@
 import { requireCtx } from '@/core/auth/require-ctx'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { canManageAccount, canReadAllAccounts } from '@/core/domain/auth/policy'
 import { listAssignablePeople } from '@/modules/directory/reads'
 import { listAccounts, listReclaimPending, listSoftware } from '../service'
@@ -29,7 +31,8 @@ export default async function AccountListPage(props: {
   searchParams: Promise<Query>
 }) {
   const ctx = await requireCtx()
-  await props.params
+  const tabs = tabsOf(ctx, '/accounts')
+  const { locale } = await props.params
   const q = await props.searchParams
   const all = canReadAllAccounts(ctx)
   const canWrite = canManageAccount(ctx)
@@ -55,6 +58,7 @@ export default async function AccountListPage(props: {
 
   return (
     <section className="accounts-page">
+      <Tabs items={tabs} current="/accounts" locale={locale} />
       <header className="software__head">
         <h1>{ko.accountTitle}</h1>
         <p>{all ? ko.accountHelp : ko.accountHelpUser}</p>

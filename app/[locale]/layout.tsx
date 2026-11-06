@@ -16,8 +16,12 @@ export default async function LocaleLayout(props: LayoutProps<'/[locale]'>) {
           {items.length === 0 ? (
             <p className="empty">아직 등록된 모듈이 없습니다</p>
           ) : (
-            items.map((i) => (
-              <a key={i.href} href={`/${locale}${i.href}`}>{i.label}</a>
+            items.map((i, idx) => (
+              <div key={i.href}>
+                {/* 업무와 설정은 쓰는 빈도가 다르다. 80 위에서 한 번 끊는다(rulebook 04-ui). */}
+                {i.order >= 80 && (items[idx - 1]?.order ?? 0) < 80 && <hr className="nav__split" />}
+                <a href={`/${locale}${i.href}`}>{i.label}</a>
+              </div>
             ))
           )}
         </nav>

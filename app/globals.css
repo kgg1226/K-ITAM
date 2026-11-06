@@ -1056,3 +1056,21 @@ main { padding: 24px 28px; min-width: 0; }
   .eol__stats { gap: 10px 14px; }
   .eol__fetched { margin-left: 0; }
 }
+
+/* ── 사이드바 구분선과 화면 탭 ─────────────────────────── */
+
+/* 업무와 설정은 쓰는 빈도가 다르다. 80 위에서 한 번 끊는다(rulebook 04-ui). */
+.nav__split { border: 0; border-top: 1px solid var(--line); margin: 10px 0 8px; }
+
+/* 묶음 안의 화면. 메뉴를 늘리는 대신 여기로 묶는다. */
+.tabs {
+  display: flex; flex-wrap: wrap; gap: 2px 18px;
+  margin: 0 0 18px; border-bottom: 1px solid var(--line);
+}
+.tabs a {
+  padding: 7px 2px 9px; font-size: 13px; color: var(--ink3); text-decoration: none;
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.tabs a:hover { color: var(--ink2); }
+/* 지금 화면을 밑줄로 드러낸다. 색만으로 구분하면 어디 있는지 모른다. */
+.tabs a.tabs__on { color: var(--ink); font-weight: 600; border-bottom-color: var(--green); }

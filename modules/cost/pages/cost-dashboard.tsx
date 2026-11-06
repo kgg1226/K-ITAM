@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { orNotFound } from '@/core/http/page-guard'
 import { dayClass, dayText, kstToday } from '@/core/domain/day'
 import { monthOf } from '../rules'
@@ -25,6 +27,7 @@ export default async function CostDashboardPage(props: {
   searchParams: Promise<Query>
 }) {
   const ctx = await requireCtx()
+  const tabs = tabsOf(ctx, '/costs')
   const { locale } = await props.params
   const q = await props.searchParams
 
@@ -117,6 +120,7 @@ export default async function CostDashboardPage(props: {
 
   return (
     <section className="costs">
+      <Tabs items={tabs} current="/costs" locale={locale} />
       <header className="costs__head">
         <h1>{ko.costTitle}</h1>
         <p>{ko.bothNote}</p>

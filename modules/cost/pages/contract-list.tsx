@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { orNotFound } from '@/core/http/page-guard'
 import { canManageCost } from '@/core/domain/auth/policy'
 import { dayClass, dayText } from '@/core/domain/day'
@@ -30,6 +32,7 @@ export default async function ContractListPage(props: {
   searchParams: Promise<Query>
 }) {
   const ctx = await requireCtx()
+  const tabs = tabsOf(ctx, '/contracts')
   const { locale } = await props.params
   const q = await props.searchParams
   const includeArchived = q.archived === '1'
@@ -50,6 +53,7 @@ export default async function ContractListPage(props: {
 
   return (
     <section className="contracts">
+      <Tabs items={tabs} current="/contracts" locale={locale} />
       <header className="contracts__head">
         <h1>{ko.contractTitle}</h1>
         <p>{ko.contractHelp}</p>
