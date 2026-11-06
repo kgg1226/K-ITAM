@@ -1,7 +1,7 @@
 // 스케줄러. app 컨테이너 안에서 `node-cron` 으로 돈다 — 컨테이너를 늘리지 않는다
 // (05-operations). 작업마다 잠금을 잡고 시작한다.
 
-import { log } from '@/core/infra/log'
+import { errFields, log } from '@/core/infra/log'
 import type { Job } from '@/core/slots'
 import { withJobLock } from './lock'
 
@@ -21,6 +21,7 @@ export async function runJob(job: Job): Promise<void> {
     }
     log.info({ job: job.name, ms: Date.now() - started, result: r.value }, '작업 완료')
   } catch (e) {
-    log.error({ job: job.name, ms: Date.now() - started, err: String(e) }, '작업 실패')
+    // 오류 본문은 남기지 않는다 — 고유키 충돌이면 충돌한 행의 값이 들어 있다(규칙 9).
+    log.error({ job: job.name, ms: Date.now() - started, ...errFields(e) }, '작업 실패')
   }
 }
