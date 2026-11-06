@@ -54,7 +54,7 @@
 
 ## R-1 · `eol` 이 상태 변경을 기록하지 않는다
 
-**상태**: 닫힘(d1a8125) — `upsertHwSupport`·`removeHwSupport` 만. **`confirmEol` 은 아래 "정할 것" 이 미결이라 그대로다** — `tests/arch/service.test.ts` 의 `PENDING` 에 이유와 함께 걸려 있고, 결정이 나면 그 줄을 지운다 · **중요도**: 상 · **설계 변경**: 불필요 (설계가 이미 요구함)
+**상태**: 닫힘(d1a8125) — `upsertHwSupport`·`removeHwSupport`(R-6 다 에서 `deleteHwSupport` 로 이름을 바꿨다) 만. **`confirmEol` 은 아래 "정할 것" 이 미결이라 그대로다** — `tests/arch/service.test.ts` 의 `PENDING` 에 이유와 함께 걸려 있고, 결정이 나면 그 줄을 지운다 · **중요도**: 상 · **설계 변경**: 불필요 (설계가 이미 요구함)
 
 ### 무엇
 
@@ -262,7 +262,7 @@ log.error({ job: job.name, ms, errName: e?.name, errCode: e?.code }, '작업 실
 
 ## R-5 · 라벨이 모듈마다 독립 정의되어 어긋난다
 
-**상태**: 열림 · **중요도**: 상 · **설계 변경**: 필요 (`rulebook/04-ui.md` 에 공유 라벨 층을 적어야 함)
+**상태**: 닫힘(9d70484 · 4d364dd) — 룰북 349c608 이 먼저. 32개 중복은 `common` 으로 올리거나 뜻이 드러나는 열쇠로 바꿨고 모듈 사이 중복은 0 이다. 열쇠는 달라도 같은 묶음이던 `softwareType`·`eolVerdict` 도 02-terms 확정 이름으로 올렸다. 열쇠 밖의 "보유자"(service 오류 문구) 는 02-terms "닫는 법" 몫으로 남겼다 · **중요도**: 상 · **설계 변경**: 필요 (`rulebook/04-ui.md` 에 공유 라벨 층을 적어야 함)
 
 ### 무엇
 
@@ -305,7 +305,7 @@ log.error({ job: job.name, ms, errName: e?.name, errCode: e?.code }, '작업 실
 
 ## R-6 · 공유 창구가 없어 같은 것이 여러 곳에 복제된다
 
-**상태**: 고치는 중 — (나) 닫힘(12c064b), (가)(다) 열림 · **중요도**: 중 · **설계 변경**: 필요 (`rulebook/04-ui.md` · `rulebook/03-service.md`)
+**상태**: 닫힘(9d70484) — (가)(다) 9d70484, (나) 12c064b. 룰북 349c608 이 먼저 · **중요도**: 중 · **설계 변경**: 필요 (`rulebook/04-ui.md` · `rulebook/03-service.md`)
 
 R-5 와 **뿌리가 같다.** 공유할 자리를 안 만들어 각 파일이 자기 것을 다시 만든다. 축이 셋 더 있다.
 
