@@ -6,6 +6,7 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { canManageEol, canReadEol } from '@/core/domain/auth/policy'
 import { Invalid, NotFound } from '@/core/domain/errors'
 import { dayOf, daysBetween, kstStamp, kstToday } from '@/core/domain/day'
+import { writeChangeLog } from '@/core/app/record/change-log'
 import { listOsAssets } from '@/modules/lifecycle/reads'
 import type { EolRowDto, EolSummaryDto, HwSupportDto } from './dto'
 import { ko } from './locales/ko'
@@ -203,20 +204,42 @@ export async function upsertHwSupport(
   if (!model) throw new Invalid('모델명을 입력해야 합니다.')
   const maxOs = assertMaxOs(input.maxOs)
 
-  const row = await prisma.hwSupport.upsert({
-    where: { model },
-    create: { model, maxOs, updatedBy: ctx.userId },
-    update: { maxOs, updatedBy: ctx.userId },
-    select: { id: true },
+  // 상위 OS 한 줄이 그 모델 자산 전체의 판정(업그레이드·교체·보류)을 가른다.
+  // 누가 언제 무엇으로 바꿨는지 같은 트랜잭션에서 남긴다 — 절대 규칙 6.
+  return prisma.$transaction(async (tx) => {
+    const before = await tx.hwSupport.findUnique({ where: { model } })
+    const after = await tx.hwSupport.upsert({
+      where: { model },
+      create: { model, maxOs, updatedBy: ctx.userId },
+      update: { maxOs, updatedBy: ctx.userId },
+    })
+    await writeChangeLog(tx, ctx, {
+      entity: 'hw_support', entityId: after.id,
+      type: before ? 'HW_SUPPORT_UPDATE' : 'HW_SUPPORT_CREATE',
+      label: `${after.model} → ${after.maxOs}`,
+      action: before ? 'UPDATE' : 'CREATE', before, after,
+    })
+    return { id: after.id }
   })
-  return row
 }
 
+/**
+ * 지우면 그 모델의 이미 끝난 자산이 업그레이드·교체에서 **판정 보류로 떨어진다.**
+ * 행에 있던 `updatedBy` 도 함께 사라지므로, 지운 행 전체를 `before` 에 담아 남긴다.
+ */
 export async function removeHwSupport(ctx: Ctx, id: string): Promise<void> {
   requireManage(ctx)
-  const row = await prisma.hwSupport.findUnique({ where: { id }, select: { id: true } })
-  if (!row) throw new NotFound()
-  await prisma.hwSupport.delete({ where: { id } })
+  await prisma.$transaction(async (tx) => {
+    const before = await tx.hwSupport.findUnique({ where: { id } })
+    if (!before) throw new NotFound()
+    await tx.hwSupport.delete({ where: { id } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'hw_support', entityId: id,
+      type: 'HW_SUPPORT_DELETE',
+      label: `${before.model} → ${before.maxOs}`,
+      action: 'DELETE', before,
+    })
+  })
 }
 
 export { ko }
