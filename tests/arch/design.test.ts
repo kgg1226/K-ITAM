@@ -22,7 +22,8 @@ describe('디자인 토큰', () => {
   it('토큰 블록 밖에 리터럴 색이 없다', () => {
     const outside = css.replace(/:root[^{]*\{[^}]*\}/g, '')
                        .replace(/@media[^{]*\{[\s\S]*?\n\}/g, '')
-    const hits = [...outside.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0])
+    // hex 만 보면 rgba()·hsl() 이 빠져나간다 — 그 구멍으로 다크에서 안 보이는 그림자가 남았다(PR #4 C-3).
+    const hits = [...outside.matchAll(/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/g)].map((m) => m[0])
     // 리터럴 색은 다크에서 반드시 깨진다.
     expect(hits, `리터럴 색: ${hits.join(', ')}`).toEqual([])
   })

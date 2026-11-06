@@ -18,6 +18,8 @@
   --u0: #5A7FA8; --u1: #7AA6D8; --u2: #E0AD5E; --u3: #D4776A; --u4: #B04A3C;
   /* 비용 차트 전용. 좌석 토큰을 가져다 쓰면 다크에서 두 막대가 같은 파랑이 된다. */
   --paid: #5FBFA6; --accrued: #4A6A63;
+  /* 표 가로 스크롤 가장자리 신호. 다크에서는 밝은 쪽으로 뒤집어야 보인다. */
+  --shadow: rgba(255, 255, 255, .10);
 
   --r: 6px;
   --font: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
@@ -43,6 +45,7 @@
 
   --u0: #A8C8E8; --u1: #5B8DC8; --u2: #D99A3C; --u3: #C0564A; --u4: #8E2A1E;
   --paid: #2F6F62; --accrued: #9FB9B2;
+  --shadow: rgba(0, 0, 0, .12);
 
   color-scheme: light;
 }
@@ -440,8 +443,8 @@ main { padding: 24px 28px; min-width: 0; }
 .table-scroll, .scroll-x { background:
   linear-gradient(to right, var(--bg) 30%, transparent),
   linear-gradient(to left, var(--bg) 30%, transparent) 100% 0,
-  radial-gradient(farthest-side at 0 50%, rgba(0,0,0,.12), transparent),
-  radial-gradient(farthest-side at 100% 50%, rgba(0,0,0,.12), transparent) 100% 0;
+  radial-gradient(farthest-side at 0 50%, var(--shadow), transparent),
+  radial-gradient(farthest-side at 100% 50%, var(--shadow), transparent) 100% 0;
   background-repeat: no-repeat; background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%;
   background-attachment: local, local, scroll, scroll;
 }
