@@ -1,6 +1,12 @@
 // 최초 설치용 계정을 만든다.
-// 운영 정책(12자)을 시드에서 우회하기 위해, 길이 제한만 낮춘 별도 인스턴스를 쓴다.
-// 해시 함수는 운영과 같은 것을 쓰므로 로그인 검증은 정상 동작한다.
+//
+// **길이 제한을 낮춘 별도 인스턴스를 쓰지만, 그것이 짧은 비밀번호를 허용한다는
+// 뜻은 아니다.** 로그인은 `lib/auth.ts` 의 운영 인스턴스를 타고 거기 `minPasswordLength`
+// 가 12 다. 12자 미만으로 시드하면 **계정은 만들어지는데 로그인에서 막히는**
+// 상태가 된다 — 검증 환경에 `1234` 를 넣어 실제로 그랬다(07-pitfalls 49).
+//
+// 그래서 아래에서 길이를 먼저 본다. 별도 인스턴스는 해시 함수를 운영과 맞추기
+// 위한 것이고, 길이 우회는 쓰지 않는다.
 import { betterAuth } from 'better-auth'
 import { prismaAdapter } from 'better-auth/adapters/prisma'
 import { prisma } from '../core/infra/db'
@@ -15,7 +21,16 @@ function mustEnv(name: string): string {
   return v
 }
 
+/** 로그인이 요구하는 최소 길이. `lib/auth.ts` 의 `minPasswordLength` 와 같아야 한다. */
+const LOGIN_MIN_LENGTH = 12
+
 const ADMIN_PASSWORD = mustEnv('SEED_ADMIN_PASSWORD')
+if (ADMIN_PASSWORD.length < LOGIN_MIN_LENGTH) {
+  throw new Error(
+    `SEED_ADMIN_PASSWORD 가 ${LOGIN_MIN_LENGTH}자보다 짧습니다. ` +
+      '계정은 만들어지지만 로그인에서 막혀 아무도 들어갈 수 없습니다.',
+  )
+}
 
 const seedAuth = betterAuth({
   database: prismaAdapter(prisma, { provider: 'postgresql' }),
