@@ -1,35 +1,68 @@
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap');
 
+/* 기본은 다크다. 라이트는 고른 사람에게만 준다. */
 :root {
-  --paper: #f3eadb;  --surface: #fffcf6;  --sunk: #ebe0cd;
-  --ink: #1a2238;    --ink2: #53504b;     --ink3: #857c70;
-  --line: #dccbb5;   --line2: #c5b29a;
-  --coral: #b03e3c;  --coralF: #f4dad7;
-  --gold:  #8a650a;  --goldF:  #f8e6b8;
-  --green: #1f6b5f;  --greenF: #cfe6e1;
-  --navy:  #2f3a52;  --navyF:  #dee2eb;
-  --u0: #a8c8e8; --u1: #5b8dc8; --u2: #d99a3c; --u3: #c0564a; --u4: #8e2a1e;
+  --bg: #17181C;   --hover: #212329;  --sel: #15302C;
+  --bd: #2C2E36;   --bd2: #5F6475;
+  --tx: #ECEDF0;   --tx2: #A6A9B2;    --tx3: #8A8D96;
+
+  --a900: #8FD9CC; --a700: #5FC0B0;   --a400: #3A7E75;
+  --a200: #245049; --a50:  #15302C;   --on-a: #0C1412;
+
+  --red:   #E8817B; --redF:   #3B2322; --redB:   #6E3F3B;
+  --amber: #DFB155; --amberF: #362B15; --amberB: #6B552A;
+  --green: #6DC48A; --greenF: #16301F; --greenB: #35704A;
+  --blue:  #9CABCC; --blueF:  #242939; --blueB:  #4A5570;
+  --neutF: #242529;
+
+  --u0: #5A7FA8; --u1: #7AA6D8; --u2: #E0AD5E; --u3: #D4776A; --u4: #B04A3C;
   /* 비용 차트 전용. 좌석 토큰을 가져다 쓰면 다크에서 두 막대가 같은 파랑이 된다. */
-  --paid: #2f6f62; --accrued: #9fb9b2;
-  --on-fill: #ffffff;
-  --font: Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-  --mono: "SF Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --paid: #5FBFA6; --accrued: #4A6A63;
+
+  --r: 6px;
+  --font: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
+          'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: dark;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --paper: #13151b; --surface: #1b1e26; --sunk: #23262f;
-    --ink: #efe6d6;   --ink2: #bcb2a2;    --ink3: #8a8275;
-    --line: #343843;  --line2: #4a4f5c;
-    --coral: #e8817b; --coralF: #3b2322;
-    --gold:  #dfb155; --goldF:  #362b15;
-    --green: #5fc0b0; --greenF: #15302c;
-    --navy:  #9cabcc; --navyF:  #242939;
-    --u0: #5a7fa8; --u1: #7aa6d8; --u2: #e0ad5e; --u3: #d4776a; --u4: #b04a3c;
-    --paid: #5fbfa6; --accrued: #4a6a63;
-    /* 다크에서 --green 이 밝아지므로 채움 위 글자를 어둡게 둔다 */
-    --on-fill: #0f1419;
-    color-scheme: dark;
+/* 라이트 — 화면 시안의 팔레트. WCAG 보정 네 개가 들어가 있다. */
+:root[data-theme="light"] {
+  --bg: #FFFFFF;   --hover: #F6F6F8;  --sel: #EDF5F4;
+  --bd: #E7E6EC;   --bd2: #9693A1;
+  --tx: #242424;   --tx2: #6A6A6A;    --tx3: #717073;
+
+  --a900: #0A3F3A; --a700: #0E5C55;   --a400: #709D99;
+  --a200: #C9DCDA; --a50:  #EDF5F4;   --on-a: #FFFFFF;
+
+  --red:   #B5392B; --redF:   #FBEDEB; --redB:   #E6B3AB;
+  --amber: #9D640C; --amberF: #FDF4E6; --amberB: #E3C68C;
+  --green: #2F7D4F; --greenF: #EDF6F0; --greenB: #A9CDB7;
+  --blue:  #375281; --blueF:  #EAF1F8; --blueB:  #AEC0D8;
+  --neutF: #F1F3F2;
+
+  --u0: #A8C8E8; --u1: #5B8DC8; --u2: #D99A3C; --u3: #C0564A; --u4: #8E2A1E;
+  --paid: #2F6F62; --accrued: #9FB9B2;
+
+  color-scheme: light;
+}
+
+/* 아무것도 고르지 않았는데 OS 가 라이트면 라이트로 준다. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #FFFFFF;   --hover: #F6F6F8;  --sel: #EDF5F4;
+    --bd: #E7E6EC;   --bd2: #9693A1;
+    --tx: #242424;   --tx2: #6A6A6A;    --tx3: #717073;
+    --a900: #0A3F3A; --a700: #0E5C55;   --a400: #709D99;
+    --a200: #C9DCDA; --a50:  #EDF5F4;   --on-a: #FFFFFF;
+    --red:   #B5392B; --redF:   #FBEDEB; --redB:   #E6B3AB;
+    --amber: #9D640C; --amberF: #FDF4E6; --amberB: #E3C68C;
+    --green: #2F7D4F; --greenF: #EDF6F0; --greenB: #A9CDB7;
+    --blue:  #375281; --blueF:  #EAF1F8; --blueB:  #AEC0D8;
+    --neutF: #F1F3F2;
+    --u0: #A8C8E8; --u1: #5B8DC8; --u2: #D99A3C; --u3: #C0564A; --u4: #8E2A1E;
+    --paid: #2F6F62; --accrued: #9FB9B2;
+    color-scheme: light;
   }
 }
 
