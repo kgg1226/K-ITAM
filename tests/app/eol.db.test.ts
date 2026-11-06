@@ -102,6 +102,24 @@ describe('collectOsEol', () => {
     expect(await prisma.notificationLog.count({ where: { kind: 'EOL_SCHEMA' } })).toBe(1)
   })
 
+  it('하루는 한국 하루다 — 오전 9시를 사이에 둔 두 실패도 한 통이다 (R-6 나)', async () => {
+    // UTC 로 자르던 동안 한국 08:30 과 10:00 의 실패가 UTC 날짜가 달라 두 통이 됐다.
+    vi.stubGlobal('fetch', vi.fn(async () => reply({ ...WINDOWS, schema_version: '9.0.0' })))
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-11-06T23:30:00Z'))   // 한국 11-07 08:30
+      await collectOsEol(['windows'])
+      vi.setSystemTime(new Date('2026-11-07T01:00:00Z'))   // 한국 11-07 10:00
+      await collectOsEol(['windows'])
+    } finally {
+      vi.useRealTimers()
+    }
+    const n = await prisma.notificationLog.findMany({
+      where: { kind: 'EOL_SCHEMA' }, select: { dedupeKey: true },
+    })
+    expect(n.map((x) => x.dedupeKey)).toEqual(['EOL_SCHEMA:windows:2026-11-07'])
+  })
+
   it('HTTP 가 실패하면 그 제품만 실패로 남는다', async () => {
     vi.stubGlobal('fetch', vi.fn(async (u: string) =>
       u.includes('windows') ? reply({}, false) : reply(MACOS)))
