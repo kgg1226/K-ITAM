@@ -68,6 +68,21 @@ export async function getClassPath(ctx: Ctx, classId: string): Promise<ClassPath
   return { id: classId, names, codes }
 }
 
+/**
+ * 그 분류의 코드 한 자. 자산번호 발급(lifecycle, 층 1)이 쓴다.
+ *
+ * 없는 분류면 null 을 돌려준다 — 부르는 쪽이 이미 `assertLeafClass` 로 확인한 뒤
+ * 쓰는 자리이고, 여기서 던지면 번호 발급이 분류 검증을 두 번 하게 된다.
+ */
+export async function getClassCode(ctx: Ctx, classId: string): Promise<string | null> {
+  requireRead(ctx)
+  const row = await prisma.classification.findUnique({
+    where: { id: classId },
+    select: { code: true },
+  })
+  return row?.code ?? null
+}
+
 /** 자산에 붙일 수 있는 분류만. asset.classId 는 말단 분류만 가리킨다. */
 export async function listLeafClasses(ctx: Ctx): Promise<ClassDto[]> {
   requireRead(ctx)

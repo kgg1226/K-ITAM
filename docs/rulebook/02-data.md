@@ -31,6 +31,7 @@ Better Auth 가 생성하는 `User` · `Session` · `Account` · `Verification` 
 - 생성·수정 시각은 `createdAt @default(now())` / `updatedAt @updatedAt`.
 - **사람이 고치는 테이블에는 `version Int @default(0)` 를 둔다.** 저장할 때 `where: { id, version }` 으로 걸고 `version: { increment: 1 }` 로 올린다. 0건이 갱신되면 그 사이 남이 고친 것이므로 오류를 던진다. 조건 없는 `update` 는 뒤에 쓴 쪽이 이기고, `asset_event.before` 에 엉뚱한 값이 남아 되돌리기까지 틀어진다.
 - 날짜만 필요하면 `@db.Date`. 시각까지 필요하면 그냥 `DateTime`.
+- **손으로 쓰는 SQL 도 이 규정을 따른다.** 시각 칸에 `timestamptz` 를 쓰면 스키마의 `DateTime`(= `timestamp(3)`)과 어긋나, 다음 `migrate dev` 가 그것을 되돌리는 ALTER 를 다른 마이그레이션 안에 끼워 넣는다(07-pitfalls 46).
 
 ## 하지 않는 것
 

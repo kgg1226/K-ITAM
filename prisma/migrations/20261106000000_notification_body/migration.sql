@@ -4,7 +4,7 @@ ALTER TABLE "notification_log"
   ADD COLUMN "title" text NOT NULL DEFAULT '',
   ADD COLUMN "body" text NOT NULL DEFAULT '',
   ADD COLUMN "dedupe_key" text,
-  ADD COLUMN "next_try_at" timestamptz;
+  ADD COLUMN "next_try_at" timestamp(3);  -- 룰북 02-data: 시각은 DateTime(timestamp) 으로 둔다
 
 -- 기본값은 기존 행을 위한 것이다. 앞으로는 반드시 적는다.
 ALTER TABLE "notification_log" ALTER COLUMN "title" DROP DEFAULT;

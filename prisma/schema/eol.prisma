@@ -39,7 +39,8 @@ model HwSupport {
   model String @unique
   /// 이 하드웨어가 올라갈 수 있는 가장 높은 OS. `windows 11-24h2` 처럼 제품과 릴리스를 함께 적는다.
   maxOs String @map("max_os")
-  updatedBy String @map("updated_by") @db.Uuid
+  /// better-auth 의 user.id. uuid 가 아니므로 String 으로 둔다 — 기존 actorId·createdBy 와 같다.
+  updatedBy String @map("updated_by")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("hw_support")
@@ -58,7 +59,7 @@ model EolReview {
   osProduct String  @map("os_product")
   osRelease String  @map("os_release")
   osEdition String  @default("") @map("os_edition")
-  confirmedBy String @map("confirmed_by") @db.Uuid
+  confirmedBy String @map("confirmed_by")
   confirmedAt DateTime @default(now()) @map("confirmed_at")
   note        String?
 

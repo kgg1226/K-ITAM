@@ -1,0 +1,217 @@
+// 보안 지원 종료 판정과 확인 기록. 층 2 —
+// 자산은 `lifecycle.reads` 로만 읽는다(절대 규칙 3). 직접 조인하지 않는다.
+
+import { prisma } from '@/core/infra/db'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { canManageEol, canReadEol } from '@/core/domain/auth/policy'
+import { Invalid, NotFound } from '@/core/domain/errors'
+import { dayOf, daysBetween, kstStamp, kstToday } from '@/core/domain/day'
+import { listOsAssets } from '@/modules/lifecycle/reads'
+import type { EolRowDto, EolSummaryDto, HwSupportDto } from './dto'
+import { ko } from './locales/ko'
+import { type Verdict, decide, needsAction, parseMaxOs, pickEol } from './rules'
+
+function requireRead(ctx: Ctx) {
+  if (!canReadEol(ctx)) throw new NotFound()
+}
+
+/**
+ * 쓰기 권한이 없으면 **404 를 던진다.** 조회를 404 로 숨기는 화면에서 쓰기가 403 이면
+ * 찔러 보기로 기능 존재가 드러난다(07-pitfalls 34).
+ */
+function requireManage(ctx: Ctx) {
+  requireRead(ctx)
+  if (!canManageEol(ctx)) throw new NotFound()
+}
+
+type EolKey = `${string}/${string}`
+const key = (product: string, release: string): EolKey => `${product}/${release}`
+
+/** 수집분을 (제품/릴리스) 로 모아 둔다. 에디션 갈래가 여러 줄이다. */
+async function loadEolMap() {
+  const rows = await prisma.osEol.findMany({
+    select: { product: true, release: true, edition: true, label: true, eolDate: true, policyLink: true, fetchedAt: true },
+  })
+  const map = new Map<EolKey, { edition: string; eolDate: string; label: string; policyLink: string | null }[]>()
+  let fetchedOn: string | null = null
+  for (const r of rows) {
+    const k = key(r.product, r.release)
+    const list = map.get(k) ?? []
+    list.push({ edition: r.edition, eolDate: dayOf(r.eolDate)!, label: r.label, policyLink: r.policyLink })
+    map.set(k, list)
+    const day = dayOf(r.fetchedAt)
+    if (day && (!fetchedOn || day > fetchedOn)) fetchedOn = day
+  }
+  return { map, fetchedOn }
+}
+
+/**
+ * 판정 목록. 조치가 필요한 것만 올린다 — 보류도 올린다(등록을 유도해야 한다).
+ *
+ * 자산·수집분·하드웨어·확인기록을 한 번씩 읽어 메모리에서 맞춘다. 수집분은 제품
+ * 세 개에 수백 행이고 하드웨어는 수십 행이라 질의를 쪼개는 쪽이 느리다.
+ */
+export async function listEolAssets(
+  ctx: Ctx,
+): Promise<{ rows: EolRowDto[]; summary: EolSummaryDto }> {
+  requireRead(ctx)
+  const today = kstToday()
+
+  const [{ rows: assets, total }, { map, fetchedOn }, hw, reviews] = await Promise.all([
+    listOsAssets(ctx),
+    loadEolMap(),
+    prisma.hwSupport.findMany({ select: { model: true, maxOs: true } }),
+    prisma.eolReview.findMany({
+      select: { assetId: true, osProduct: true, osRelease: true, osEdition: true, confirmedAt: true },
+      orderBy: { confirmedAt: 'desc' },
+    }),
+  ])
+
+  const hwMap = new Map(hw.map((h) => [h.model, h.maxOs]))
+  // 자산당 가장 최근 확인 하나. 정렬이 내림차순이므로 처음 본 것이 최신이다.
+  const latest = new Map<string, (typeof reviews)[number]>()
+  for (const r of reviews) if (!latest.has(r.assetId)) latest.set(r.assetId, r)
+
+  const out: EolRowDto[] = []
+  const count = { UPGRADE: 0, REPLACE: 0, HOLD: 0 } as Record<Exclude<Verdict, 'NONE'>, number>
+
+  for (const a of assets) {
+    const rows = map.get(key(a.osProduct, a.osRelease)) ?? []
+    const hit = pickEol(rows, a.osEdition)
+
+    const maxOs = a.model ? hwMap.get(a.model) ?? null : null
+    const parsed = parseMaxOs(maxOs)
+    const maxRows = parsed ? map.get(key(parsed.product, parsed.release)) ?? [] : []
+    // 상위 OS 는 에디션을 적지 않으므로 그 릴리스에서 가장 이른 것을 본다.
+    const maxEol = maxRows.length > 0 ? pickEol(maxRows, '')!.eolDate : null
+
+    const verdict = decide(
+      { eolDate: hit?.eolDate ?? null, maxOsEolDate: maxEol, modelKnown: maxOs !== null },
+      today,
+    )
+    if (!needsAction(verdict)) continue
+    count[verdict as Exclude<Verdict, 'NONE'>] += 1
+
+    const review = latest.get(a.assetId)
+    const sameOs =
+      review !== undefined &&
+      review.osProduct === a.osProduct &&
+      review.osRelease === a.osRelease &&
+      review.osEdition === a.osEdition
+
+    out.push({
+      assetId: a.assetId,
+      assetNo: a.assetNo,
+      name: a.name,
+      holderName: a.holderName,
+      // 릴리스를 앞세운다. 수집한 라벨이 있으면 그것을 쓴다(03-flows 7).
+      osLabel: hit?.label ?? `${a.osProduct} ${a.osRelease}`,
+      osProduct: a.osProduct,
+      osRelease: a.osRelease,
+      osEdition: a.osEdition,
+      eolDate: hit?.eolDate ?? null,
+      daysPast: hit ? daysBetween(hit.eolDate, today) : null,
+      verdict,
+      editionGuessed: hit?.guessed ?? false,
+      notCollected: hit === null,
+      model: a.model,
+      maxOs,
+      policyLink: hit?.policyLink ?? null,
+      confirmedAt: sameOs ? kstStamp(review!.confirmedAt) : null,
+      needsRecheck: review !== undefined && !sameOs,
+    })
+  }
+
+  return {
+    rows: out,
+    summary: {
+      fetchedOn,
+      upgrade: count.UPGRADE,
+      replace: count.REPLACE,
+      hold: count.HOLD,
+      total,
+      shown: assets.length,
+    },
+  }
+}
+
+/**
+ * 교체 판정을 확인했다고 남긴다. **확인 당시의 OS 를 스냅샷으로 함께 적는다** —
+ * OS 가 바뀌면 그 확인은 무효가 되어야 한다(03-flows 7).
+ *
+ * 판정은 서버가 다시 계산한다. 화면이 보낸 판정을 그대로 믿으면 오래된 화면에서
+ * 누른 확인이 틀린 판정으로 남는다.
+ */
+export async function confirmEol(
+  ctx: Ctx,
+  input: { assetId: string; note?: string | null },
+): Promise<{ id: string }> {
+  requireManage(ctx)
+  const { rows } = await listEolAssets(ctx)
+  const row = rows.find((r) => r.assetId === input.assetId)
+  if (!row) throw new NotFound()
+  if (row.verdict === 'HOLD') {
+    throw new Invalid('상위 OS 지원을 먼저 등록해야 확인할 수 있습니다.')
+  }
+
+  const created = await prisma.eolReview.create({
+    data: {
+      assetId: row.assetId,
+      verdict: row.verdict as 'UPGRADE' | 'REPLACE',
+      osProduct: row.osProduct,
+      osRelease: row.osRelease,
+      osEdition: row.osEdition,
+      confirmedBy: ctx.userId,
+      note: input.note?.trim() || null,
+    },
+    select: { id: true },
+  })
+  return created
+}
+
+// ── 하드웨어 상위 OS 지원 ──────────────────────────────────
+
+export async function listHwSupport(ctx: Ctx): Promise<HwSupportDto[]> {
+  requireRead(ctx)
+  const rows = await prisma.hwSupport.findMany({
+    select: { id: true, model: true, maxOs: true, updatedAt: true },
+    orderBy: { model: 'asc' },
+    take: 500,
+  })
+  return rows.map((r) => ({ ...r, updatedAt: kstStamp(r.updatedAt) }))
+}
+
+function assertMaxOs(raw: string): string {
+  const v = raw.trim()
+  if (!parseMaxOs(v)) {
+    throw new Invalid(`상위 OS 는 제품과 릴리스를 함께 적습니다. 예: windows 11-24h2`)
+  }
+  return v
+}
+
+export async function upsertHwSupport(
+  ctx: Ctx,
+  input: { model: string; maxOs: string },
+): Promise<{ id: string }> {
+  requireManage(ctx)
+  const model = input.model.trim()
+  if (!model) throw new Invalid('모델명을 입력해야 합니다.')
+  const maxOs = assertMaxOs(input.maxOs)
+
+  const row = await prisma.hwSupport.upsert({
+    where: { model },
+    create: { model, maxOs, updatedBy: ctx.userId },
+    update: { maxOs, updatedBy: ctx.userId },
+    select: { id: true },
+  })
+  return row
+}
+
+export async function removeHwSupport(ctx: Ctx, id: string): Promise<void> {
+  requireManage(ctx)
+  const row = await prisma.hwSupport.findUnique({ where: { id }, select: { id: true } })
+  if (!row) throw new NotFound()
+  await prisma.hwSupport.delete({ where: { id } })
+}
+
+export { ko }
