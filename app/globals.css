@@ -168,7 +168,9 @@ main { padding: 24px 28px; min-width: 0; }
   /* 좁은 칸에 들어가면 글자가 한 자씩 끊긴다. */
   white-space: nowrap; flex: 0 0 auto;
 }
-.btn--primary { background: var(--green); border-color: var(--green); color: var(--on-a); }
+/* 주 동작은 청록. --green 은 "정상" 전용이다 — 한 색에 두 뜻을 담으면 둘 다 안 읽힌다. */
+.btn--primary { background: var(--a700); border-color: var(--a700); color: var(--on-a); }
+.btn--primary:hover { background: var(--a900); border-color: var(--a900); }
 .btn--danger { border-color: var(--red); color: var(--red); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 
