@@ -355,4 +355,19 @@ describe('요약', () => {
     expect(summary.total).toBe(1)
     expect(summary.shown).toBe(1)
   })
+
+  it('수집일은 한국 날짜다 — 한국 01:00 수집분은 UTC 로는 전날이다 (R-8)', async () => {
+    // 위 테스트는 지금 시각으로 수집하므로 한국 00~09시에만 이 결함을 잡았다.
+    // 수집 시각을 그 시간대로 박아 두면 언제 돌려도 같은 것을 본다.
+    await pc()
+    await prisma.osEol.create({
+      data: {
+        product: 'windows', release: '10-22h2', edition: '', label: '10 22H2',
+        eolDate: new Date(`${PAST}T00:00:00Z`), policyLink: null,
+        fetchedAt: new Date('2026-11-06T16:00:00Z'),
+      },
+    })
+    const { summary } = await listEolAssets(admin)
+    expect(summary.fetchedOn).toBe('2026-11-07')
+  })
 })
