@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **36개**. Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 36개 안에 포함한다. 단계 8 까지 다 만들었을 때의 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **37개**. Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 37개 안에 포함한다. 단계 8 까지 다 만들었을 때의 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **이름 충돌 주의.** Better Auth 가 `account` 테이블을 만든다. 소프트웨어 계정 테이블은 `software_account` 로 둔다. 모듈 이름은 `account` 로 쓰되 테이블만 다르게 한다.
 
@@ -57,6 +57,7 @@ OS 세 칸과 `model` 을 `attrs` 에 넣지 않고 고정 칸으로 둔 이유�
 | actorId | string? | 수행자 |
 | occurredAt | datetime | |
 | source | string | ui / csv / api / system |
+| batchId | uuid? | CSV 가져오기 묶음(`import_batch.id`). 가져오기가 남긴 `REGISTER`·`IMPORT_UPDATE`·전이 이벤트와 그 묶음을 되돌린 `REVERT` 에만 있다. 단계 7 에서 더했다 — 03-flows 14 가 "batchId 로 묶어 한 번에 되돌린다" 고 적었는데 칸이 없었다 |
 
 append-only. 수정·삭제하지 않는다. 보관 3년.
 
@@ -439,17 +440,65 @@ id, userId, tokenHash, label, registeredAt, lastSeenAt
 
 ### import_batch — CSV 가져오기
 
-id, filename, **s3Key**, uploadedBy, at, rowCount, conflictCount. 원본 1개월 보관.
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| filename | 올린 파일 이름 |
+| **fileKey** | 원본의 저장 열쇠(`imports/<id>.csv`). 저장소는 `stored_file` 아래 참조. 원본을 지우면 null |
+| status | `READY`(미리보기) / `APPLIED` / `DISCARDED` / `REVERTED` |
+| uploadedBy, uploadedAt | |
+| appliedBy?, appliedAt? | |
+| rowCount | 데이터 행 수 (머리글 제외) |
+| createdCount, updatedCount, unchangedCount, conflictCount, errorCount | 적용 때 확정한 수. 미리보기에서는 비어 있다 |
+| revertedBy?, revertedAt? | |
+| version | 적용·버림·되돌리기가 겹치지 않게 |
+
+**원본은 1개월, 묶음 행은 3개월 둔다**(단계 7 에서 고침). 원래 "import_batch 와 원본 1개월" 이었는데 되돌리기는 3개월이라, 1개월이 지나면 되돌리기의 입구(가져오기 이력)가 사라졌다.
+
+`s3Key` 를 `fileKey` 로 바꿨다 — 원본을 지금은 DB 에 두고(2026-11-07 결정) 나중에 S3 로 옮긴다. 열쇠는 저장소와 무관하게 같다.
 
 ### import_conflict — 충돌 기록
 
 id, batchId, **rowNo**, **matchType**, **field**, oldValue, newValue, action
 
-자산번호와 시리얼을 모두 대조한다. 어느 필드가 어긋났는지까지 보여줘야 사용자가 원인을 찾는다.
+| 칸 | 값 |
+|---|---|
+| matchType | `ASSET_NO_ONLY`(자산번호만 맞음) / `SERIAL_ONLY`(시리얼만 맞음) / `DIFFERENT_ASSETS`(둘이 서로 다른 자산을 가리킴) |
+| field | 어긋난 칸 — `serial` 또는 `assetNo` |
+| action | `SKIPPED` 하나다. **한쪽만 일치는 건너뛰기만**(2026-11-07 결정) |
 
-### audit_round / audit_item — 실사
+자산번호와 시리얼을 모두 대조한다. 어느 필드가 어긋났는지까지 보여줘야 사용자가 원인을 찾는다. 충돌은 적용할 때 확정해 남긴다. 형식 오류(없는 분류, 틀린 날짜 등)는 기록하지 않고 미리보기에서만 보인다 — 원본이 있으니 다시 계산할 수 있다.
 
-회차와 자산별 확인 결과. 실사 시점은 담당자가 정한다. 미확인 자산은 1개월 유예 후 **조사 대상으로 승격**되며, 자동으로 분실 확정하지 않는다.
+### stored_file — 파일 저장소 (core)
+
+id, **key**(유일), contentType, size, bytes, createdAt
+
+`core/domain/storage` 의 `FileStore` 창구를 DB 로 구현한 것이다. 지금은 CSV 원본만 쓴다. **S3 로 옮길 때 이 표 대신 S3 구현을 끼우면 되고 부르는 쪽은 바뀌지 않는다**(2026-11-07 결정). 첨부 파일도 같은 창구를 쓴다.
+
+### audit_round — 실사 회차
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| name | 예: `2026 연간 실사` |
+| status | `OPEN` / `CLOSED`. **열린 회차는 하나뿐**(부분 유니크) |
+| openedBy, openedAt | 시점은 담당자가 정한다 |
+| closedBy?, closedAt? | 마감하면 확인하지 못한 항목이 미확인이 되고 유예가 시작된다 |
+| itemCount, checkedCount | 목록에 바로 보이게 둔다. 항목이 바뀔 때 같은 트랜잭션에서 고친다 |
+| version | |
+
+### audit_item — 실사 항목
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| roundId, assetId | 같은 회차에 같은 자산은 한 줄 (유니크) |
+| status | `PENDING` / `CHECKED` / `MISSING` / `ESCALATED` |
+| checkedBy?, checkedAt? | 유예 중에 확인해도 여기 적는다 |
+| graceUntil? | 마감 시각 + 1개월. `MISSING` 일 때만 |
+| escalatedAt? | 유예가 지나 조사 대상이 된 시각 |
+
+회차를 열 때 **폐기되지 않은 모든 자산**을 항목으로 만든다. 미확인 자산은 1개월 유예 후 **조사 대상으로 승격**되며(`asset.incidentStatus = INVESTIGATING`), 자동으로 분실 확정하지 않는다.
 
 ---
 
@@ -471,7 +520,8 @@ id, period, kind(current/change/disposed), generatedAt, s3Key
 | 권한 변경 | 5년 |
 | 접속 기록 | 1년 |
 | 월간 내보내기 | 5년 |
-| 원본 CSV | 1개월 |
+| 원본 CSV | 1개월 (지금은 DB `stored_file`, 나중에 S3) |
+| 가져오기 묶음·충돌 기록 | 3개월 — 되돌리기 기간과 같다 |
 | 되돌리기 | 3개월 · 최대 3개 버전 |
 
 ## 언제 무엇을 스키마에 넣나
@@ -486,9 +536,9 @@ id, period, kind(current/change/disposed), generatedAt, s3Key
 | 4 소프트웨어·비용 | software, license_plan, software_account, shared_account_access, contract, contract_target, payment, cost_accrual, fx_rate (9) | 25 |
 | 5 지원 종료 | os_eol, hw_support, eol_review (3) | 28 |
 | 6 접근 통제 | block, device_cookie (2) | 30 |
-| 7 운영 기능 | audit_round, audit_item, import_batch, import_conflict (4) | 34 |
-| 8 증적 | export_snapshot (1) | 35 |
+| 7 운영 기능 | audit_round, audit_item, import_batch, import_conflict, stored_file (5) | 35 |
+| 8 증적 | export_snapshot (1) | 36 |
 
-Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 36개는 이 표의 누적 35개에 `user` 를 더한 것이다.
+Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 37개는 이 표의 누적 36개에 `user` 를 더한 것이다. `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
 
 단계 1 에 `ip_allowlist` 와 `ip_setting` 이 들어가는 이유는 `proxy.ts` 가 그것을 읽기 때문이다. 화면은 단계 6 에서 만든다.

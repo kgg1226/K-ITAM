@@ -54,7 +54,7 @@
 | 하드웨어 상위 OS 등록·수정 | — | O | O |
 | 교체 판정 확인 | — | O | O |
 | 실사 진행 | — | O | O |
-| CSV 가져오기 | — | O | O |
+| CSV 가져오기 | — | O | O (폐기 행은 최고관리자만) |
 | 되돌리기 | — | — | O |
 | 내보내기 | — | O | O |
 | **접속 기록 조회** | **—** | **—** | O |
@@ -98,6 +98,20 @@ export const canReadAttachment = (
   a: { assetId: string | null; contractId: string | null },
 ) => (a.contractId ? canSeeCost(ctx) : true)
 export const canSeeAccessLog = (ctx: Ctx) => isSuper(ctx)
+
+// ── 운영 기능 (단계 7) ──
+
+/** 분실 판정(확정·종결). 신고는 위의 canReportLost. */
+export const canJudgeLoss = (ctx: Ctx) => isAdmin(ctx)
+
+/** 실사 회차 열기·확인·마감. */
+export const canRunAudit = (ctx: Ctx) => isAdmin(ctx)
+
+/** CSV 가져오기 — 올리기·미리보기·적용·버리기. 폐기 행은 따로 canDisposeAsset 을 본다. */
+export const canImportAssets = (ctx: Ctx) => isAdmin(ctx)
+
+/** 가져오기 되돌리기. 여러 자산을 한 번에 되돌리므로 최고관리자만(위 표). */
+export const canRevertImport = (ctx: Ctx) => isSuper(ctx)
 
 /** IP 제한이 이 사용자에게 걸리는가. 최고관리자만(ip_setting.scope = 'SUPERADMIN', 03-flows 2). */
 export const isIpRestricted = (ctx: Ctx) => isSuper(ctx)
