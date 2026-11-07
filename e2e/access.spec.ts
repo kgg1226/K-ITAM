@@ -22,7 +22,11 @@ async function asIp(browser: Browser, ip: string) {
   return { ctx, page: await ctx.newPage() }
 }
 
-/** 시작과 끝에 IP 제한을 끄고 목록·차단을 비운다. 다른 e2e 가 막히지 않게. */
+/**
+ * 시작과 끝에 IP 제한을 끄고 목록을 비운다. 다른 e2e 가 막히지 않게.
+ * **proxy 의 설정 캐시(5초)가 풀릴 때까지 기다린다** — 끄자마자 다음 파일이 시작되면 헤더 없는
+ * 요청(출처 IP 모름)이 목록 밖으로 읽혀 403 을 받는다. 계약 e2e 두 건이 그렇게 깨졌다.
+ */
 async function tidy(browser: Browser) {
   const { ctx } = await asIp(browser, HOME)
   const api = ctx.request
@@ -30,7 +34,18 @@ async function tidy(browser: Browser) {
   if (g.state !== 'OFF') await api.patch('/api/ip-guard/setting', { data: { enabled: false, version: g.version } })
   for (const e of g.entries ?? []) await api.delete(`/api/ip-guard/allow/${e.id}`)
   await ctx.close()
+
+  const plain = await browser.newContext({ storageState: STATE })
+  await expect.poll(async () => (await plain.request.get('/ko')).status(), { timeout: 15_000 }).not.toBe(403)
+  await plain.close()
 }
+
+/**
+ * 로그인 시도용 요청 묶음. **쿠키를 비운 채로 만든다** — 프로젝트 설정의 로그인 상태를 물려받으면
+ * 세션이 실려 가 proxy 가 먼저 403 을 내고, 로그인 훅까지 가지 않는다(처음 이 테스트가 그렇게 틀렸다).
+ */
+const anonymous = (playwright: { request: { newContext: (o: object) => Promise<APIRequestContext> } }) =>
+  playwright.request.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] } })
 
 async function signIn(api: APIRequestContext, ip: string, password: string) {
   return api.post('/api/auth/sign-in/email', {
@@ -83,7 +98,7 @@ test('목록 밖의 최고관리자는 막히고, 목록 안에서는 들어간�
 })
 
 test('목록 밖에서의 최고관리자 로그인은 비밀번호가 맞아도 403 이고, 접속 기록에 거부로 남는다', async ({ browser, playwright }) => {
-  const api = await playwright.request.newContext({ baseURL: BASE })
+  const api = await anonymous(playwright)
   // 시드 비밀번호는 첫 로그인에서 바뀐다. 맞는 쪽이 403, 틀린 쪽은 401 이다.
   const a = await signIn(api, AWAY, ADMIN.newPassword)
   const statuses = [a.status()]
@@ -112,7 +127,7 @@ test('끄면 바로 풀린다 — 끄는 쪽에는 유예가 없다', async ({ b
 })
 
 test('같은 IP 에서 로그인이 1초에 6번 오면 그 IP 만 막히고, 해제하면 다시 들어온다', async ({ browser, playwright }) => {
-  const api = await playwright.request.newContext({ baseURL: BASE })
+  const api = await anonymous(playwright)
   const wrong = 'wrong-password-for-e2e'
   const statuses = await Promise.all(Array.from({ length: 6 }, () => signIn(api, BURST, wrong).then((r) => r.status())))
   // 넷째부터는 Better Auth 의 기본 제한(10초 3회)이 429 로 자른다 — 그래도 proxy 는 센다
