@@ -1,0 +1,13 @@
+import type { Slot } from '@/core/slots'
+import { canImportAssets } from '@/core/domain/auth/policy'
+
+// 층 2 — 자산 원장(lifecycle, 층 1)을 reads 로 읽고, 자산은 core/app/asset 을 거쳐 바꾼다.
+// 분류(0)·임직원(0)을 reads 로 읽어 칸을 맞춘다.
+export const slot: Slot = {
+  id: 'integrity',
+  layer: 2,
+  navs: [
+    // 자산 화면의 탭. 원장 전체를 고치는 일이다(rulebook 04-ui).
+    { label: 'CSV 가져오기', href: '/import', order: 10.4, group: '/assets', can: canImportAssets },
+  ],
+}
