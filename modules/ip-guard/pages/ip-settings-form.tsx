@@ -1,0 +1,135 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import type { IpGuardDto } from '../dto'
+import { ko } from '../locales/ko'
+
+/**
+ * 켜기·끄기·확인과 허용 목록 편집. 저장할 때마다 서버가 "현재 IP 가 바뀐 목록에 있는가" 를
+ * 다시 본다 — 여기서 미리 막는 것은 안내일 뿐이고 판단은 서버가 한다(03-flows 2).
+ */
+export function IpGuardEditor({ dto }: { dto: IpGuardDto }) {
+  const router = useRouter()
+  const [cidr, setCidr] = useState(dto.suggestedCidr ?? '')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+
+  async function send(key: string, url: string, method: string, body?: unknown) {
+    setBusy(key); setError('')
+    const res = await fetch(url, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    })
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({ message: ko.failed }))
+      setError(j.message ?? ko.failed)
+      setBusy('')
+      return false
+    }
+    // 서버 왕복이 끝난 뒤에 풀어 준다. 먼저 풀면 눌리지 않은 것처럼 보인다.
+    await router.refresh()
+    setBusy('')
+    return true
+  }
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault()
+    if (await send('add', '/api/ip-guard/allow', 'POST', { cidr, note: note || null })) {
+      setCidr(''); setNote('')
+    }
+  }
+
+  const on = dto.state !== 'OFF'
+
+  return (
+    <div className="ip-guard__body">
+      <div className="ip-guard__status card">
+        <p className="ip-guard__state">
+          <span className={`ip-guard__pill ip-guard__pill--${dto.state.toLowerCase()}`}>{ko.ipState[dto.state]}</span>
+          {dto.state === 'ON' && dto.confirmedAt && <span className="form-help">{ko.ipConfirmedAt(dto.confirmedAt)}</span>}
+        </p>
+        <p className={dto.currentIp && !dto.currentIpAllowed ? 'ip-guard__current ip-guard__current--out' : 'ip-guard__current'}>
+          {dto.currentIp ? ko.ipCurrent(dto.currentIp) : ko.ipCurrentUnknown}
+          {dto.currentIp && !dto.currentIpAllowed && <> — {ko.ipCurrentOutside}</>}
+        </p>
+        <div className="ip-guard__toggle">
+          {on ? (
+            <button type="button" className="btn" disabled={busy !== ''}
+              onClick={() => send('off', '/api/ip-guard/setting', 'PATCH', { enabled: false, version: dto.version })}>
+              {ko.ipTurnOff}
+            </button>
+          ) : (
+            <button type="button" className="btn btn--primary" disabled={busy !== '' || !dto.currentIpAllowed}
+              onClick={() => send('on', '/api/ip-guard/setting', 'PATCH', { enabled: true, version: dto.version })}>
+              {ko.ipTurnOn}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {dto.state === 'PENDING' && dto.pendingUntil && (
+        <div className="band band--wait" role="status">
+          <div>
+            <b>{ko.ipPending(dto.pendingUntil)}</b>
+            <p>{ko.ipPendingHelp}</p>
+          </div>
+          <button type="button" className="btn btn--primary" disabled={busy !== ''}
+            onClick={() => send('confirm', '/api/ip-guard/setting', 'POST', { version: dto.version })}>
+            {ko.ipConfirm}
+          </button>
+        </div>
+      )}
+
+      {error && <p className="field-error" role="alert">{error}</p>}
+
+      <form className="ip-guard__add" onSubmit={add}>
+        <label>
+          <span>{ko.ipColCidr}</span>
+          <input value={cidr} onChange={(e) => setCidr(e.target.value)} placeholder="203.0.113.0/24" required inputMode="decimal" />
+        </label>
+        <label>
+          <span>{ko.ipColNote}</span>
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={ko.ipNotePlaceholder} maxLength={60} />
+        </label>
+        <button type="submit" className="btn btn--primary" disabled={busy !== '' || cidr.trim() === ''}>{ko.add}</button>
+      </form>
+
+      {dto.entries.length === 0 ? (
+        <p className="empty">{ko.ipEmpty}</p>
+      ) : (
+        <div className="table-scroll">
+          <table className="ip-guard__list">
+            <thead>
+              <tr>
+                <th>{ko.ipColCidr}</th>
+                <th>{ko.ipColNote}</th>
+                <th>{ko.ipColBy}</th>
+                <th>{ko.ipColAt}</th>
+                <th className="ip-guard__act">{ko.actions}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {dto.entries.map((e) => (
+                <tr key={e.id}>
+                  <td className="num">{e.cidr}</td>
+                  <td>{e.note ?? '—'}</td>
+                  <td>{e.createdBy ?? '—'}</td>
+                  <td className="num">{e.createdAt}</td>
+                  <td className="ip-guard__act">
+                    <button type="button" className="btn btn--sm btn--danger" disabled={busy !== ''}
+                      onClick={() => send(`del:${e.id}`, `/api/ip-guard/allow/${e.id}`, 'DELETE')}>
+                      {ko.remove}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}

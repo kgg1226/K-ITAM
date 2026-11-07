@@ -460,6 +460,8 @@ ALTER TABLE "notification_log" ALTER COLUMN "next_try_at" SET DATA TYPE TIMESTAM
 - `migrate dev` 가 만든 마이그레이션에 **내가 바꾸지 않은 표의 ALTER 가 섞여 있으면** 그것이 드리프트 신호다. 그대로 커밋하지 않고 왜 생겼는지 먼저 본다.
 - 고친 뒤 `migrate reset` 으로 **빈 DB 에 처음부터 깔아** 16건이 순서대로 들어가는 것과 `migrate status` 가 드리프트 없음을 말하는 것을 확인했다.
 
+**단계 6 에서 같은 일이 또 나왔다.** 단계 4 의 `contract_archive`·`contract_fx` 도 `TIMESTAMPTZ` 였는데 5-A 에서는 `notification_log` 만 고쳤다. `migrate status` 는 칸 타입 차이를 말하지 않는다 — `migrate dev` 가 다음 마이그레이션에 ALTER 를 끼워 넣을 때에야 드러난다. 정정은 `20261107052900_timestamp_drift_fix` 로 따로 두었고, **`USING ... AT TIME ZONE 'UTC'` 를 명시했다** — 생략하면 세션 TimeZone 으로 바뀌어 서울 시간대 DB 에서 값이 9시간 밀린다(직접 돌려 확인함). 이제 `tests/arch/migration.test.ts` 가 막는다.
+
 ## 47 로그인 성공을 레이아웃으로 판정함
 
 e2e 의 `login()` 이 `aside nav a` 가 그려지는 것을 로그인 성공으로 보았다. 그런데 **레이아웃이 메뉴를 그리므로 비밀번호 변경 화면에도 메뉴가 14개 보인다.** 그래서 setup 은 초록인데 저장된 세션으로는 어느 경로를 열어도 `/ko/password` 로 되돌려졌고, 뒤 테스트 6건이 데이터와 무관한 이유로 깨졌다.
@@ -539,3 +541,19 @@ e2e 의 `login()` 이 `aside nav a` 가 그려지는 것을 로그인 성공으�
 - `tests/arch/shared.test.ts` 가 두 모듈의 같은 열쇠·`common` 재정의·화면의 `toLocaleString` 을, `service.test.ts` 가 표에 없는 접두어를 막는다. 가드를 세우자 리뷰 표에 없던 포맷터 복제 두 곳이 더 나왔다.
 - 같은 열쇠가 **뜻이 다르면** `common` 으로 올리지 않는다. 열쇠를 뜻이 드러나게 바꾼다(`colOpStatus`·`colContract`).
 - 공유 라벨을 바꾸면 **같은 화면의 비슷한 라벨도 함께 본다.** `colHolder` 만 "사용자" 로 올리자 자산 목록의 필터가 "보유자" 로 남아 한 화면에서 둘이 갈렸다.
+
+## 53 라이브러리가 출처 IP 를 다른 헤더에서 읽음
+
+절대 규칙 8 은 "nginx 가 덮어쓴 `X-Real-IP` 만 읽는다" 이고 `proxy.ts` 는 그렇게 했다. 그런데 Better Auth 는 **기본값으로 `X-Forwarded-For` 를 읽는다**(`@better-auth/core` 의 `DEFAULT_IP_HEADERS`). 로그인 속도 제한의 열쇠와 세션에 적히는 IP 가 그 값이었다 — 헤더 한 줄을 바꿔 보내면 속도 제한을 매번 새 버킷으로 피할 수 있었다. 우리 코드가 아니라 라이브러리 기본값이라 규칙을 지킨 파일만 보면 보이지 않았다(단계 6 에서 발견).
+
+- 출처 IP 를 읽는 곳은 `core/http/client-ip.ts` 하나다. 다른 파일이 `x-real-ip`·`x-forwarded-for` 를 직접 읽지 않는다.
+- IP 를 스스로 읽는 라이브러리는 **설정으로 같은 헤더에 묶는다.** Better Auth 는 `advanced.ipAddress.ipAddressHeaders: ['x-real-ip']`.
+- `tests/arch/ip.test.ts` 가 두 가지를 막는다 — 헤더를 직접 읽는 파일, `lib/auth.ts` 에 그 설정이 빠진 것.
+
+## 54 라이브러리 제한이 먼저 걸려 우리 차단이 죽은 코드가 됨
+
+설계는 "로그인 1초 5회 초과 → IP 자동 차단" 이다. 처음에는 로그인 훅에서 접속 기록을 세어 판정하게 짰다. 그런데 Better Auth 는 로그인 경로에 **기본 제한(10초 3회)** 을 걸고, 넘은 요청은 429 로 돌려보내며 **훅을 부르지 않는다**(`rate-limiter` 의 `getDefaultSpecialRules`). 훅에서 세면 같은 IP 의 시도가 1초에 3건을 넘을 수 없으므로 차단은 영영 걸리지 않는다 — 테스트는 판정 함수를 직접 부르면 초록이다.
+
+- 횟수는 라이브러리보다 **앞에서** 센다. 그래서 proxy 가 메모리로 센다(`core/app/access/burst.ts`).
+- 라이브러리가 요청을 자르는 자리가 있으면, 우리 판정이 그 뒤에 있는지 앞에 있는지 먼저 본다.
+- 확인은 판정 함수가 아니라 **실제 요청 경로로** 한다 — e2e 가 같은 IP 로 로그인을 몰아 보내 403 을 본다.

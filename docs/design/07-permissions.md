@@ -59,7 +59,7 @@
 | 내보내기 | — | O | O |
 | **접속 기록 조회** | **—** | **—** | O |
 | IP 제한 설정 | — | — | O |
-| 차단 해제 | — | — | O |
+| 차단 해제·영구 전환 | — | — | O |
 | 권한 변경 | — | — | O |
 | 일반 설정 | — | O | O |
 | 회사명·아이콘 | — | — | O |
@@ -98,6 +98,18 @@ export const canReadAttachment = (
   a: { assetId: string | null; contractId: string | null },
 ) => (a.contractId ? canSeeCost(ctx) : true)
 export const canSeeAccessLog = (ctx: Ctx) => isSuper(ctx)
+
+/** IP 제한이 이 사용자에게 걸리는가. 최고관리자만(ip_setting.scope = 'SUPERADMIN', 03-flows 2). */
+export const isIpRestricted = (ctx: Ctx) => isSuper(ctx)
+
+/** 새 기기 로그인을 알릴 계정. 추가 확인 대신 알린다(03-flows 1). */
+export const notifiesNewDevice = (ctx: Ctx) => isSuper(ctx)
+
+/** IP 제한 설정(허용 목록·켜기·끄기·확인). 최고관리자만 — IP 제한이 최고관리자에게만 걸린다. */
+export const canManageIpGuard = (ctx: Ctx) => isSuper(ctx)
+
+/** 자동 차단 해제와 영구 전환. 두 조치 모두 수행자와 시각이 남는다(03-flows 3). */
+export const canReleaseBlock = (ctx: Ctx) => isSuper(ctx)
 
 /** 소프트웨어·좌석 조회는 전사 공개. 금액 칸은 dto 가 canSeeCost 로 거른다. */
 export const canReadSoftware = (_ctx: Ctx) => true

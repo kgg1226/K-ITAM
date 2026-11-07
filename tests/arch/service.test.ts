@@ -21,24 +21,22 @@ const ROOT = process.cwd()
 const TX_IDIOMS = ['$transaction(', 'unitOfWork.run(']
 
 /**
- * 이력을 남기지 않아도 되는 표. **남기는 쪽에 이유를 적는다.**
+ * 이력을 남기지 않아도 되는 표. **정본은 rulebook/03-service "이력을 따로 남기지 않는 두 자리"
+ * 의 표다** — 이유도 거기 적는다. 아래 검사가 이 목록과 그 표가 같은지 본다.
  * - `costAccrual`: 월 환산 파생값. 원인인 계약·결제 변경이 이미 `change_log` 에 남는다.
- *   파생값마다 남기면 계약 한 번 고칠 때 이력이 수십 건 생긴다(01-structure "따르고 있는 것").
- * - `osEol`: 외부에서 수집한 값. 사람이 바꾸지 않는다.
+ * - `eolReview`: 행 하나가 곧 "누가 언제 무엇으로 확인했다" 는 기록이다(2026-11-07 확정).
  *
  * 트랜잭션 요구는 이 표들에도 그대로 걸린다. 빠지는 것은 이력뿐이다.
+ *
+ * `os_eol` 은 여기 없다. 수집기(core/app/eol)만 쓰고 service 는 쓰지 않으므로 이 가드의 범위 밖이다.
  */
-const LOG_EXEMPT_TABLES = ['costAccrual', 'osEol']
+const LOG_EXEMPT_TABLES = ['costAccrual', 'eolReview']
 
 /**
  * 결정이 나지 않아 잠시 비켜 둔 함수. **결정이 나면 이 줄을 지운다.**
  * 더는 위반하지 않는데 여기 남아 있으면 아래 검사가 빨개진다 — 예외가 조용히 굳지 않게.
  */
-const PENDING: Record<string, string> = {
-  'eol/confirmEol':
-    'R-1 정할 것 — eol_review 가 판정·확인자·시각을 들고 있어 change_log 와 이중 기록이 된다. ' +
-    '이력으로 인정할지(03-service 에 예외) 둘 다 남길지 미정.',
-}
+const PENDING: Record<string, string> = {}
 
 const WRITE_OPS = 'create|createMany|update|updateMany|upsert|delete|deleteMany'
 
@@ -183,7 +181,39 @@ describe('절대 규칙 6 — 쓰기는 트랜잭션 안에서, 같은 경계에
     }
     expect(stale).toEqual([])
   })
+
+  it('이력 예외 표는 03-service 의 목록과 같다 — 문서에 없는 예외를 코드에서 만들지 않는다', () => {
+    const declared = declaredLogExempt()
+    expect(declared.length, '03-service.md 의 예외 표에서 자리를 못 읽었다').toBeGreaterThan(0)
+    expect([...LOG_EXEMPT_TABLES].sort()).toEqual([...declared].sort())
+  })
+
+  it('이력 예외 표마다 그것을 쓰는 service 함수가 있다 — 쓰는 곳이 없는 예외는 지운다', () => {
+    const written = new Set(fns.flatMap((f) => f.writes.map((w) => w.table)))
+    const stale = LOG_EXEMPT_TABLES.filter((t) => !written.has(t))
+    expect(stale, 'service 가 쓰지 않는 표를 예외로 두고 있다').toEqual([])
+  })
 })
+
+/**
+ * rulebook/03-service "이력을 따로 남기지 않는 …" 표의 첫 칸에 적힌 표 이름(`snake_case`)을
+ * delegate 이름(camelCase)으로 읽는다. 함수 이름처럼 괄호 안에 적힌 것은 표가 아니다.
+ */
+function declaredLogExempt(): string[] {
+  const md = readFileSync(join(ROOT, 'docs/rulebook/03-service.md'), 'utf8')
+  const section = /### 이력을 따로 남기지 않는[^\n]*\n([\s\S]*?)\n(?:#{2,3} |```)/.exec(md)
+  if (!section) throw new Error('03-service.md 에서 "이력을 따로 남기지 않는" 절을 찾지 못했다')
+  const out: string[] = []
+  for (const line of section[1]!.split('\n')) {
+    const cells = line.split('|')
+    if (cells.length < 3) continue
+    const first = cells[1]!
+    if (/^\s*-+\s*$/.test(first)) continue
+    const m = /^\s*`([a-z_]+)`/.exec(first)
+    if (m) out.push(m[1]!.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()))
+  }
+  return out
+}
 
 /**
  * 함수 이름 접두어 — rulebook/03-service "함수 이름 접두어".

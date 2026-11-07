@@ -345,3 +345,16 @@ describe('첨부', () => {
     await blocked(`delete from contract where id = '${CON}'`, 'attachment_contract_id_fkey')
   })
 })
+
+describe('자동 차단 — 살아 있는 차단은 IP 당 하나 (03-flows 3)', () => {
+  it('풀리지 않은 차단이 있는 IP 에 하나 더 걸지 못한다', async () => {
+    await allowed(`insert into block (id, ip, reason) values (gen_random_uuid(), '203.0.113.7', 'r')`)
+    await blocked(`insert into block (id, ip, reason) values (gen_random_uuid(), '203.0.113.7', 'r')`, 'block_ip_active_key')
+  })
+
+  it('해제된 차단은 몇 개든 남는다 — 이력이다', async () => {
+    await allowed(`insert into block (id, ip, reason, released_at) values (gen_random_uuid(), '203.0.113.7', 'r', now())`)
+    await allowed(`insert into block (id, ip, reason, released_at) values (gen_random_uuid(), '203.0.113.7', 'r', now())`)
+    await allowed(`insert into block (id, ip, reason) values (gen_random_uuid(), '203.0.113.7', 'r')`)
+  })
+})

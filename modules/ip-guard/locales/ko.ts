@@ -1,0 +1,61 @@
+import { common } from '@/core/locales/ko'
+
+export const ko = {
+  ...common,
+
+  // ── IP 제한 ────────────────────────────────────────
+  ipTitle: 'IP 제한',
+  ipScope: '최고관리자 계정에만 걸리는 제한입니다. 직원은 어디서든 접속합니다.',
+  ipHelp: '허용 목록 밖에서 최고관리자로 로그인하거나 접속하면 막힙니다. 켜거나 목록을 고치면 15분 안에 확인해야 하고, 확인하지 않으면 저절로 꺼집니다 — 잘못 설정해 스스로 잠기는 사고를 막는 장치입니다.',
+  ipState: { OFF: '꺼짐', PENDING: '확인 대기', ON: '켜짐' },
+  ipTurnOn: 'IP 제한 켜기',
+  ipTurnOff: 'IP 제한 끄기',
+  ipConfirm: '접속 확인 — 이대로 유지',
+  ipPending: (until: string) => `${until} 까지 확인하지 않으면 IP 제한이 저절로 꺼집니다.`,
+  ipPendingHelp: '이 버튼을 누를 수 있다는 것이 지금 접속이 살아 있다는 증거입니다.',
+  ipConfirmedAt: (at: string) => `${at} 확인`,
+  ipCurrent: (ip: string) => `지금 접속한 IP: ${ip}`,
+  ipCurrentUnknown: '지금 접속한 IP 를 알 수 없습니다. nginx 가 X-Real-IP 를 넘기지 않으면 IP 제한을 켤 수 없습니다.',
+  ipCurrentOutside: '지금 접속한 IP 가 목록에 없습니다. 켜기 전에 먼저 추가하십시오.',
+  ipColCidr: '주소·대역',
+  ipColNote: '메모',
+  ipColBy: '추가한 사람',
+  ipColAt: '추가한 시각',
+  ipNotePlaceholder: '예: 본사 사무실',
+  ipEmpty: '허용 목록이 비어 있습니다. 지금 접속한 IP 가 미리 채워져 있으니 추가부터 하십시오.',
+  ipRecover: '회선이 바뀌어 모두 잠겼으면 서버에 SSH 로 들어가 npm run ip-allowlist:disable 로 끕니다.',
+
+  // ── 접속 기록 ──────────────────────────────────────
+  logTitle: '접속 기록',
+  logHelp: '로그인 성공·실패·거부를 남깁니다. 최근 200건까지 보입니다. 보관은 1년입니다.',
+  logColAt: '시각',
+  logColAccount: '계정',
+  logColIp: 'IP',
+  logColResult: '결과',
+  logColDevice: '기기',
+  logResult: { SUCCESS: '성공', FAIL: '실패', BLOCKED: '거부' },
+  logReason: {
+    INVALID_EMAIL_OR_PASSWORD: '이메일 또는 비밀번호 틀림',
+    IP_NOT_ALLOWED: '허용 목록 밖 최고관리자',
+    IP_BLOCKED: '차단된 IP',
+  } as Record<string, string>,
+  logNewDevice: '새 기기',
+  logEmpty: '아직 로그인 기록이 없습니다. 누군가 로그인하면 여기에 쌓입니다.',
+  logFilterLabel: '결과로 거르기',
+
+  // ── 자동 차단 ──────────────────────────────────────
+  blockTitle: '자동 차단',
+  blockHelp: '같은 IP 에서 1초에 로그인이 6번 이상 오면 그 IP 를 막습니다. 계정은 막지 않습니다. 저절로 풀리지 않습니다.',
+  blockColIp: 'IP',
+  blockColReason: '사유',
+  blockColTarget: '겨눈 계정',
+  blockColAt: '차단 시각',
+  blockColReleased: '해제',
+  blockPermanent: '영구',
+  blockRelease: '차단 해제',
+  blockEscalate: '영구 차단으로 올리기',
+  blockEmpty: '막혀 있는 IP 가 없습니다.',
+  blockReleasedTitle: '해제된 차단',
+  blockReleasedBy: (by: string | null, at: string) => `${at} ${by ?? '알 수 없음'} 해제`,
+  blockNat: '사무실이 공인 IP 하나를 나눠 쓰면 사무실 전체가 함께 막힙니다. 이 화면에 못 들어오면 서버에서 npm run ip-block:release -- <IP> 로 풉니다.',
+}
