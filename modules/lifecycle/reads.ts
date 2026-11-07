@@ -221,3 +221,35 @@ export async function listIncidentEvents(ctx: Ctx, limit = 50): Promise<Incident
     type: r.type, note: r.note, actorId: r.actorId, source: r.source,
   }))
 }
+
+// ── 실사 (단계 7) — inventory-audit 가 쓴다 ──
+
+/** 실사 대상 — 폐기되지 않은 모든 자산(03-flows 9 "회차 열기"). */
+export async function listAuditTargetIds(ctx: Ctx): Promise<string[]> {
+  requireRead(ctx)
+  const rows = await prisma.asset.findMany({ where: { opStatus: { not: 'DISPOSED' } }, select: { id: true } })
+  return rows.map((r) => r.id)
+}
+
+export type AssetBriefDto = {
+  id: string
+  assetNo: string
+  name: string
+  holderName: string | null
+  incidentStatus: string
+  auditFlag: boolean
+}
+
+/** 여러 자산의 목록용 모양. 실사 항목 표가 자산번호·이름·사용자를 함께 보여 준다. */
+export async function listAssetBriefs(ctx: Ctx, ids: string[]): Promise<Map<string, AssetBriefDto>> {
+  requireRead(ctx)
+  if (ids.length === 0) return new Map()
+  const rows = await prisma.asset.findMany({
+    where: { id: { in: [...new Set(ids)] } },
+    select: { id: true, assetNo: true, name: true, incidentStatus: true, auditFlag: true, holder: { select: { name: true } } },
+  })
+  return new Map(rows.map((r) => [r.id, {
+    id: r.id, assetNo: r.assetNo, name: r.name, holderName: r.holder?.name ?? null,
+    incidentStatus: r.incidentStatus, auditFlag: r.auditFlag,
+  }]))
+}

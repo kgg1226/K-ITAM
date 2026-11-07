@@ -7,8 +7,6 @@ model AuditRound {
   openedAt     DateTime         @default(now()) @map("opened_at")
   closedBy     String?          @map("closed_by")
   closedAt     DateTime?        @map("closed_at")
-  itemCount    Int              @default(0) @map("item_count")
-  checkedCount Int              @default(0) @map("checked_count")
   version      Int              @default(0)
   items        AuditItem[]
 

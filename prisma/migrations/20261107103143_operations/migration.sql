@@ -73,8 +73,6 @@ CREATE TABLE "audit_round" (
     "opened_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "closed_by" TEXT,
     "closed_at" TIMESTAMP(3),
-    "item_count" INTEGER NOT NULL DEFAULT 0,
-    "checked_count" INTEGER NOT NULL DEFAULT 0,
     "version" INTEGER NOT NULL DEFAULT 0,
 
     CONSTRAINT "audit_round_pkey" PRIMARY KEY ("id")

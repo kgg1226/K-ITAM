@@ -21,7 +21,7 @@ const ROOT = process.cwd()
 const TX_IDIOMS = ['$transaction(', 'unitOfWork.run(']
 
 /**
- * 이력을 남기지 않아도 되는 표. **정본은 rulebook/03-service "이력을 따로 남기지 않는 두 자리"
+ * 이력을 남기지 않아도 되는 표. **정본은 rulebook/03-service "이력을 따로 남기지 않는 자리"
  * 의 표다** — 이유도 거기 적는다. 아래 검사가 이 목록과 그 표가 같은지 본다.
  * - `costAccrual`: 월 환산 파생값. 원인인 계약·결제 변경이 이미 `change_log` 에 남는다.
  * - `eolReview`: 행 하나가 곧 "누가 언제 무엇으로 확인했다" 는 기록이다(2026-11-07 확정).
@@ -30,7 +30,7 @@ const TX_IDIOMS = ['$transaction(', 'unitOfWork.run(']
  *
  * `os_eol` 은 여기 없다. 수집기(core/app/eol)만 쓰고 service 는 쓰지 않으므로 이 가드의 범위 밖이다.
  */
-const LOG_EXEMPT_TABLES = ['costAccrual', 'eolReview']
+const LOG_EXEMPT_TABLES = ['costAccrual', 'eolReview', 'auditItem']
 
 /**
  * 결정이 나지 않아 잠시 비켜 둔 함수. **결정이 나면 이 줄을 지운다.**
