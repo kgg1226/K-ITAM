@@ -539,3 +539,11 @@ e2e 의 `login()` 이 `aside nav a` 가 그려지는 것을 로그인 성공으�
 - `tests/arch/shared.test.ts` 가 두 모듈의 같은 열쇠·`common` 재정의·화면의 `toLocaleString` 을, `service.test.ts` 가 표에 없는 접두어를 막는다. 가드를 세우자 리뷰 표에 없던 포맷터 복제 두 곳이 더 나왔다.
 - 같은 열쇠가 **뜻이 다르면** `common` 으로 올리지 않는다. 열쇠를 뜻이 드러나게 바꾼다(`colOpStatus`·`colContract`).
 - 공유 라벨을 바꾸면 **같은 화면의 비슷한 라벨도 함께 본다.** `colHolder` 만 "사용자" 로 올리자 자산 목록의 필터가 "보유자" 로 남아 한 화면에서 둘이 갈렸다.
+
+## 53 라이브러리가 출처 IP 를 다른 헤더에서 읽음
+
+절대 규칙 8 은 "nginx 가 덮어쓴 `X-Real-IP` 만 읽는다" 이고 `proxy.ts` 는 그렇게 했다. 그런데 Better Auth 는 **기본값으로 `X-Forwarded-For` 를 읽는다**(`@better-auth/core` 의 `DEFAULT_IP_HEADERS`). 로그인 속도 제한의 열쇠와 세션에 적히는 IP 가 그 값이었다 — 헤더 한 줄을 바꿔 보내면 속도 제한을 매번 새 버킷으로 피할 수 있었다. 우리 코드가 아니라 라이브러리 기본값이라 규칙을 지킨 파일만 보면 보이지 않았다(단계 6 에서 발견).
+
+- 출처 IP 를 읽는 곳은 `core/http/client-ip.ts` 하나다. 다른 파일이 `x-real-ip`·`x-forwarded-for` 를 직접 읽지 않는다.
+- IP 를 스스로 읽는 라이브러리는 **설정으로 같은 헤더에 묶는다.** Better Auth 는 `advanced.ipAddress.ipAddressHeaders: ['x-real-ip']`.
+- `tests/arch/ip.test.ts` 가 두 가지를 막는다 — 헤더를 직접 읽는 파일, `lib/auth.ts` 에 그 설정이 빠진 것.
