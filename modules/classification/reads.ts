@@ -97,3 +97,14 @@ export async function listLeafClasses(ctx: Ctx): Promise<ClassDto[]> {
       name: r.name, code: r.code, order: r.order,
     }))
 }
+
+/** 분류 코드로 말단 분류를 찾는다. CSV 가져오기가 쓴다(03-flows 14). 없거나 말단이 아니면 null. */
+export async function findLeafClassByCode(ctx: Ctx, code: string): Promise<{ id: string; code: string } | null> {
+  requireRead(ctx)
+  const row = await prisma.classification.findFirst({
+    where: { code },
+    select: { id: true, code: true, _count: { select: { children: true } } },
+  })
+  if (!row || row._count.children > 0) return null
+  return { id: row.id, code: row.code }
+}

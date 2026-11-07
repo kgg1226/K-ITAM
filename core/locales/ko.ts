@@ -52,6 +52,11 @@ export const common = {
   accountStatus: { ACTIVE: '활성', SUSPENDED: '비활성', CLOSED: '해제됨' },
   /** 02-terms 확정 — 코드 이름 `softwareType`, INTERNAL 은 "내부 시스템". */
   softwareType: { SAAS: 'SaaS', INTERNAL: '내부 시스템', PACKAGE: '패키지' },
+  /** 운영 상태. 자산 화면과 CSV 가져오기(열 값으로 읽음)가 함께 쓴다(단계 7). */
+  opStatus: {
+    IN_USE: '사용 중', WIPE_PENDING: '초기화 대기', IN_STOCK: '재고',
+    REPAIR: '수리 중', DISPOSED: '폐기',
+  } as Record<string, string>,
   /** 사고 상태. 자산 화면과 분실 처리 화면이 함께 보여 준다(단계 7). NONE 은 표시하지 않는다. */
   incidentStatus: {
     NONE: '', SUSPECT_LOST: '분실 의심', INVESTIGATING: '조사 중', LOST: '분실',
