@@ -95,8 +95,8 @@ IP 유예 만료는 이 표에 없다. 아래 "어디서 도나"를 본다.
 |---|---|
 | `asset_event` 3년 경과 | 삭제 |
 | `login_log` 1년 경과 | 삭제 |
-| CSV 원본 1개월 경과 | 원본만 삭제(`import_batch.fileKey` 를 비움) |
-| `import_batch`·`import_conflict` 3개월 경과 | 삭제 — 되돌리기 기간(3개월)이 끝난 뒤 |
+| CSV 원본 1개월 경과 | 원본만 삭제(`import_batch.fileKey` 를 비움). 적용하지 않은 묶음은 버린 것으로 바꿈. `change_log` 에 `IMPORT_PURGE` |
+| `import_batch`·`import_conflict` 적용 뒤 3개월 경과 | 삭제 — 되돌리기 기간(3개월)이 끝난 뒤. 적용하지 않은 묶음은 올린 뒤 3개월. `change_log` 에 `IMPORT_PURGE` |
 | `notification_log` 1년 경과 | 삭제 |
 | `person.retainUntil` 경과 | **삭제하지 않고 담당자에게 알림.** 확인 후 수동 파기하며 `person_disposal` 에 기록 |
 

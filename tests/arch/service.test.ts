@@ -140,7 +140,8 @@ function violations(fn: Fn, all: Fn[]): string[] {
   }
   const needsLog = writes.some((w) => !LOG_EXEMPT_TABLES.includes(w.table))
   if (needsLog) {
-    const logs = [...fn.body.matchAll(/\bwriteChangeLog\s*\(\s*(\w+)/g)]
+    // 사람이 누르지 않은 변경은 writeSystemChangeLog 로 남긴다(03-service "변경 이력을 남긴다"). 같은 것으로 센다.
+    const logs = [...fn.body.matchAll(/\bwrite(?:System)?ChangeLog\s*\(\s*(\w+)/g)]
     if (logs.length === 0) {
       const tables = [...new Set(writes.filter((w) => !LOG_EXEMPT_TABLES.includes(w.table)).map((w) => w.table))]
       out.push(`${id}: ${tables.join(', ')} 를 바꾸는데 writeChangeLog 를 부르지 않는다`)

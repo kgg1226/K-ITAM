@@ -39,6 +39,7 @@ export async function 동사명사(ctx: Ctx, input: Input): Promise<Dto> {
 | `escalate` | 자동 차단을 영구 차단으로 올림(`BLOCK_PERMANENT`) |
 | `report` · `dismiss` | 분실 신고(`LOST_REPORT`) · 분실 종결(`LOST_DISMISS`). 확정은 `confirm`(`LOST_CONFIRM`) |
 | `check` · `close` | 실사 항목 확인(`AUDIT_CHECK`) · 실사 회차 마감(`AUDIT_ROUND_CLOSE`). 회차 열기는 `create` |
+| `apply` · `discard` · `revert` | CSV 가져오기 적용(`IMPORT_APPLY`) · 버리기(`IMPORT_DISCARD`) · 되돌리기(`IMPORT_REVERT`). 올리기는 `create`(`IMPORT_UPLOAD`) |
 | `regrade` | 등급 재산정 |
 
 새 동사가 필요하면 이 표에 먼저 적는다.
@@ -90,6 +91,8 @@ await logEvent(...)   // 여기서 실패하면 이력 없는 변경이 남는�
 ## 변경 이력을 남긴다
 
 **상태를 바꾸는 service 함수는 같은 트랜잭션에서 이력을 남긴다.** 자산은 `asset_event`, 그 밖은 `change_log` 다. 기록이 실패하면 변경도 되돌아간다 — 절대 규칙 6.
+
+사람이 누르지 않은 변경(일일 작업의 보관 기간 정리 등)은 `writeSystemChangeLog` 로 남긴다. 수행자가 없고 `source` 가 `system` 이다. 가드는 `writeChangeLog` 와 같은 것으로 센다 — 트랜잭션 안에서, 쓰기와 같은 경계에서.
 
 ### 이력을 따로 남기지 않는 자리
 

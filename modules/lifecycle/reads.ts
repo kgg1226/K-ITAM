@@ -253,3 +253,39 @@ export async function listAssetBriefs(ctx: Ctx, ids: string[]): Promise<Map<stri
     incidentStatus: r.incidentStatus, auditFlag: r.auditFlag,
   }]))
 }
+
+// ── CSV 가져오기 (단계 7) — integrity 가 쓴다 ──
+
+export type ImportAssetDto = {
+  id: string
+  version: number
+  assetNo: string
+  serial: string | null
+  name: string
+  classId: string | null
+  attrs: Record<string, unknown>
+  opStatus: 'IN_USE' | 'WIPE_PENDING' | 'IN_STOCK' | 'REPAIR' | 'DISPOSED'
+  holderId: string | null
+  incidentStatus: string
+  model: string | null
+  osProduct: string | null
+  osRelease: string | null
+  osEdition: string | null
+  warrantyUntil: string | null
+  eolUntil: string | null
+}
+
+/** 자산번호·시리얼로 한 번에 찾는다. 가져오기의 대조(03-flows 14)가 쓴다. */
+export async function listAssetsByKeys(ctx: Ctx, assetNos: string[], serials: string[]): Promise<ImportAssetDto[]> {
+  requireRead(ctx)
+  if (assetNos.length === 0 && serials.length === 0) return []
+  const rows = await prisma.asset.findMany({
+    where: { OR: [{ assetNo: { in: [...new Set(assetNos)] } }, { serial: { in: [...new Set(serials)] } }] },
+  })
+  return rows.map((r) => ({
+    id: r.id, version: r.version, assetNo: r.assetNo, serial: r.serial, name: r.name, classId: r.classId,
+    attrs: (r.attrs ?? {}) as Record<string, unknown>, opStatus: r.opStatus, holderId: r.holderId,
+    incidentStatus: r.incidentStatus, model: r.model, osProduct: r.osProduct, osRelease: r.osRelease,
+    osEdition: r.osEdition, warrantyUntil: dayOf(r.warrantyUntil), eolUntil: dayOf(r.eolUntil),
+  }))
+}
