@@ -127,3 +127,16 @@ export async function getPersonName(ctx: Ctx, personId: string): Promise<string>
   if (!p) throw new NotFound(personId)
   return p.name
 }
+
+/** 이메일로 임직원을 찾는다. CSV 가져오기의 보유자 칸이 쓴다(03-flows 14). 없으면 null. */
+export async function findPersonByEmail(
+  ctx: Ctx,
+  email: string,
+): Promise<{ id: string; status: PersonStatusValue } | null> {
+  requireRead(ctx)
+  const p = await prisma.person.findFirst({
+    where: { email: { equals: email.trim(), mode: 'insensitive' } },
+    select: { id: true, status: true },
+  })
+  return p ? { id: p.id, status: p.status as PersonStatusValue } : null
+}

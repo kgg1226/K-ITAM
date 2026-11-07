@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { ATTR_PREFIX, COLUMNS, IGNORED_COLUMNS } from '@/modules/integrity/rules'
+
+/**
+ * CSV 가 바꾸는 칸 — 03-flows 14 "가져오는 칸" · "빼는 칸"(2026-11-07 결정).
+ *
+ * 사고 상태·실사 미확인·CIA 등급은 각자의 흐름(판정·실사·배정)으로만 바뀐다. 가져오기 칸에 하나라도
+ * 섞이면 두 번 확인하는 분실 판정이나 직무 등급 상속을 CSV 한 줄로 건너뛴다. 그래서 열 목록의 정본을
+ * 문서의 표로 두고 코드가 그 표와 같은지 본다 — 한쪽만 고치면 빨개진다.
+ */
+
+const md = readFileSync(join(process.cwd(), 'docs/design/03-flows.md'), 'utf8')
+
+/** "### 가져오는 칸" 절 안의 표 둘 — 빼는 칸, 열 이름. 첫 칸을 읽는다. */
+function tables(): { excluded: string[]; columns: string[] } {
+  const section = /### 가져오는 칸\n([\s\S]*?)\n### /.exec(md)
+  if (!section) throw new Error('03-flows.md 에서 "가져오는 칸" 절을 찾지 못했다')
+  const blocks = section[1]!.split(/\n\s*\n/).filter((b) => b.trim().startsWith('|'))
+  const firstCells = (b: string) =>
+    b.split('\n').slice(2).map((l) => l.split('|')[1]?.trim() ?? '').filter(Boolean)
+  const excludedBlock = blocks.find((b) => b.includes('| 빼는 칸 |'))
+  const columnBlock = blocks.find((b) => b.includes('| 열 이름 |'))
+  if (!excludedBlock || !columnBlock) throw new Error('"빼는 칸" 표나 "열 이름" 표를 찾지 못했다')
+  return {
+    excluded: firstCells(excludedBlock),
+    // "OS 제품 · OS 릴리스 · OS 에디션" 처럼 한 줄에 여럿을 적은 행은 나눈다
+    columns: firstCells(columnBlock).flatMap((c) => c.split('·').map((x) => x.replace(/`/g, '').trim())),
+  }
+}
+
+describe('CSV 가 바꾸는 칸은 03-flows 14 의 표와 같다', () => {
+  const { excluded, columns } = tables()
+
+  it('가드가 빈 것을 보고 있지 않다', () => {
+    expect(excluded).toEqual(['사고 상태', '실사 미확인', 'CIA 등급'])
+    expect(columns.length).toBeGreaterThan(10)
+  })
+
+  it('가져오는 열 이름이 문서와 같다 — 속성 열 포함', () => {
+    const doc = columns.filter((c) => !c.startsWith(ATTR_PREFIX)).sort()
+    expect(Object.keys(COLUMNS).sort()).toEqual(doc)
+    expect(columns.some((c) => c.startsWith(ATTR_PREFIX)), '속성 열이 문서 표에 없다').toBe(true)
+  })
+
+  it('빼는 칸은 가져오는 열에 없고, 미리보기가 알릴 목록에는 있다', () => {
+    for (const x of excluded) {
+      expect(Object.keys(COLUMNS), `${x} 가 가져오는 열에 들어 있다`).not.toContain(x)
+      expect(Object.keys(IGNORED_COLUMNS), `${x} 를 미리보기가 알리지 않는다`).toContain(x)
+    }
+  })
+
+  it('가져오는 칸에 사고·실사·CIA 칸이 없다', () => {
+    const fields = Object.values(COLUMNS) as string[]
+    for (const f of ['incidentStatus', 'auditFlag', 'cia', 'ciaC', 'ciaI', 'ciaA', 'ciaSource']) {
+      expect(fields).not.toContain(f)
+    }
+  })
+})
