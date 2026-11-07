@@ -1,0 +1,54 @@
+/// CSV 가져오기 묶음(03-flows 14). 원본은 FileStore 에 fileKey 로 둔다 — 지금은 DB(stored_file), 나중에 S3.
+/// 원본은 1개월 뒤 지우고(fileKey 를 비움) 이 행은 3개월 남는다 — 되돌리기 기간과 같다.
+model ImportBatch {
+  id             String           @id @default(uuid()) @db.Uuid
+  filename       String
+  fileKey        String?          @map("file_key")
+  status         ImportStatus     @default(READY)
+  uploadedBy     String           @map("uploaded_by")
+  uploadedAt     DateTime         @default(now()) @map("uploaded_at")
+  appliedBy      String?          @map("applied_by")
+  appliedAt      DateTime?        @map("applied_at")
+  rowCount       Int              @map("row_count")
+  createdCount   Int?             @map("created_count")
+  updatedCount   Int?             @map("updated_count")
+  unchangedCount Int?             @map("unchanged_count")
+  conflictCount  Int?             @map("conflict_count")
+  errorCount     Int?             @map("error_count")
+  revertedBy     String?          @map("reverted_by")
+  revertedAt     DateTime?        @map("reverted_at")
+  version        Int              @default(0)
+  conflicts      ImportConflict[]
+
+  @@index([uploadedAt])
+  @@map("import_batch")
+}
+
+/// 한쪽만 일치한 행. 건너뛰기만 한다(2026-11-07) — action 은 SKIPPED 하나.
+model ImportConflict {
+  id        String        @id @default(uuid()) @db.Uuid
+  batchId   String        @map("batch_id") @db.Uuid
+  rowNo     Int           @map("row_no")
+  matchType ConflictMatch @map("match_type")
+  field     String
+  oldValue  String?       @map("old_value")
+  newValue  String?       @map("new_value")
+  action    String        @default("SKIPPED")
+  batch     ImportBatch   @relation(fields: [batchId], references: [id])
+
+  @@index([batchId, rowNo])
+  @@map("import_conflict")
+}
+
+enum ImportStatus {
+  READY
+  APPLIED
+  DISCARDED
+  REVERTED
+}
+
+enum ConflictMatch {
+  ASSET_NO_ONLY
+  SERIAL_ONLY
+  DIFFERENT_ASSETS
+}

@@ -40,6 +40,28 @@ export type Slot = {
   navs?: NavItem[]
   /** 날마다 도는 일이 있는 모듈은 여기에 적는다. */
   jobs?: Job[]
+  /**
+   * 자산 상세에 둘 동작. 위 층 모듈의 동작(분실 신고 등)을 자산 화면(lifecycle, 층 1)에 두려면
+   * 자산 화면이 그 모듈을 알아야 해서 규칙 3 에 걸린다. 탭처럼 core 가 모아 준다(rulebook 04-ui).
+   */
+  assetActions?: AssetAction[]
+}
+
+/** 자산 상세가 동작을 가릴 때 보는 최소한의 자산 모양. 모듈이 lifecycle 의 dto 를 모르게. */
+export type AssetBrief = {
+  id: string
+  holderId: string | null
+  opStatus: string
+  incidentStatus: string
+}
+
+export type AssetAction = {
+  label: string
+  /** 그 모듈의 화면으로 가는 링크. 동작은 링크다 — 확인은 그 화면이 한다. */
+  href: (assetId: string) => string
+  order: number
+  /** `policy.ts` 의 함수와 자산 상태로 보일지를 가린다. */
+  can: (ctx: Ctx, asset: AssetBrief) => boolean
 }
 
 /**
@@ -120,4 +142,13 @@ export function allJobs(): Job[] {
 
 export function layerOf(id: string): number | null {
   return slots.find((s) => s.id === id)?.layer ?? null
+}
+
+/** 이 자산 상세에 보일 동작. 화면은 core 만 부르고 상대 모듈을 모른다. */
+export function assetActionsOf(ctx: Ctx, asset: AssetBrief): { label: string; href: string }[] {
+  return slots
+    .flatMap((s) => s.assetActions ?? [])
+    .filter((a) => a.can(ctx, asset))
+    .sort((a, b) => a.order - b.order)
+    .map((a) => ({ label: a.label, href: a.href(asset.id) }))
 }

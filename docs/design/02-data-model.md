@@ -57,7 +57,8 @@ OS 세 칸과 `model` 을 `attrs` 에 넣지 않고 고정 칸으로 둔 이유�
 | actorId | string? | 수행자 |
 | occurredAt | datetime | |
 | source | string | ui / csv / api / system |
-| batchId | uuid? | CSV 가져오기 묶음(`import_batch.id`). 가져오기가 남긴 `REGISTER`·`IMPORT_UPDATE`·전이 이벤트와 그 묶음을 되돌린 `REVERT` 에만 있다. 단계 7 에서 더했다 — 03-flows 14 가 "batchId 로 묶어 한 번에 되돌린다" 고 적었는데 칸이 없었다 |
+| batchId | uuid? | CSV 가져오기 묶음(`import_batch.id`). 가져오기가 남긴 `REGISTER`·`IMPORT_UPDATE`·전이 이벤트와 그 묶음을 되돌린 `REVERT` 에만 있다. 단계 7 에서 더했다 — 03-flows 14 가 "batchId 로 묶어 한 번에 되돌린다" 고 적었는데 칸이 없었다. **외래키를 걸지 않는다** — 묶음은 3개월 뒤 지우고 이력은 3년 남는다 |
+| note | string? | 사람이 적은 사유. 분실 신고·판정에 쓴다(03-flows 8). 단계 7 에서 더했다 — before/after 는 자산의 모양이라 사유를 담을 자리가 없었다 |
 
 append-only. 수정·삭제하지 않는다. 보관 3년.
 

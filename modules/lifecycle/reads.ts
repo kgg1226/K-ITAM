@@ -1,6 +1,6 @@
 // 다른 모듈에 공개하는 읽기 전용 창구. 쓰기는 공개하지 않는다.
 import { prisma } from '@/core/infra/db'
-import { dayOf, daysBetween, kstToday } from '@/core/domain/day'
+import { dayOf, daysBetween, kstStamp, kstToday } from '@/core/domain/day'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadAsset } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
@@ -143,3 +143,81 @@ export async function listOsAssets(
   }
 }
 
+
+// ── 사고 상태 (단계 7) — loss 가 쓴다. 자산 표의 주인은 이 모듈이라 읽기를 여기서 연다 ──
+
+export type IncidentAssetDto = {
+  id: string
+  assetNo: string
+  name: string
+  holderId: string | null
+  holderName: string | null
+  opStatus: string
+  incidentStatus: 'NONE' | 'SUSPECT_LOST' | 'INVESTIGATING' | 'LOST'
+  auditFlag: boolean
+  /** 기밀성 등급. 체크리스트에서 개인정보·기밀 확인을 먼저 할 자산을 가린다(03-flows 8). */
+  ciaC: number
+  version: number
+}
+
+const INCIDENT_SELECT = {
+  id: true, assetNo: true, name: true, holderId: true, opStatus: true, incidentStatus: true,
+  auditFlag: true, ciaC: true, version: true, holder: { select: { name: true } },
+} as const
+
+function toIncidentDto(r: {
+  id: string; assetNo: string; name: string; holderId: string | null; opStatus: string
+  incidentStatus: IncidentAssetDto['incidentStatus']; auditFlag: boolean; ciaC: number; version: number
+  holder: { name: string } | null
+}): IncidentAssetDto {
+  const { holder, ...rest } = r
+  return { ...rest, holderName: holder?.name ?? null }
+}
+
+/** 사고 상태가 있는 자산. 판정을 기다리는 것과 분실 확정된 것이다. */
+export async function listIncidentAssets(ctx: Ctx): Promise<IncidentAssetDto[]> {
+  requireRead(ctx)
+  const rows = await prisma.asset.findMany({
+    where: { incidentStatus: { not: 'NONE' } },
+    select: INCIDENT_SELECT,
+    orderBy: { assetNo: 'asc' },
+    take: 500,
+  })
+  return rows.map(toIncidentDto)
+}
+
+/** 한 자산의 사고 판단용 모양. 없으면 null — 부르는 쪽이 404 로 바꾼다. */
+export async function findIncidentAsset(ctx: Ctx, id: string): Promise<IncidentAssetDto | null> {
+  requireRead(ctx)
+  const r = await prisma.asset.findUnique({ where: { id }, select: INCIDENT_SELECT })
+  return r ? toIncidentDto(r) : null
+}
+
+export type IncidentEventDto = {
+  id: string
+  at: string
+  assetId: string
+  assetNo: string
+  type: string
+  note: string | null
+  actorId: string | null
+  source: string
+}
+
+/** 최근 사고 이력(신고·승격·확정·종결). 분실 처리 화면의 아래쪽이다. */
+export async function listIncidentEvents(ctx: Ctx, limit = 50): Promise<IncidentEventDto[]> {
+  requireRead(ctx)
+  const rows = await prisma.assetEvent.findMany({
+    where: { type: { in: ['LOST_REPORT', 'AUDIT_ESCALATE', 'LOST_CONFIRM', 'LOST_DISMISS'] } },
+    orderBy: { occurredAt: 'desc' },
+    take: limit,
+    select: {
+      id: true, occurredAt: true, assetId: true, type: true, note: true, actorId: true, source: true,
+      asset: { select: { assetNo: true } },
+    },
+  })
+  return rows.map((r) => ({
+    id: r.id, at: kstStamp(r.occurredAt), assetId: r.assetId, assetNo: r.asset.assetNo,
+    type: r.type, note: r.note, actorId: r.actorId, source: r.source,
+  }))
+}

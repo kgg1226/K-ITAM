@@ -37,6 +37,7 @@ export async function 동사명사(ctx: Ctx, input: Input): Promise<Dto> {
 | `change` | 임직원 상태 전이(`PERSON_STATUS`) |
 | `confirm` | 지원 종료 판정 확인, IP 제한 확인(`IP_GUARD_CONFIRM`) |
 | `escalate` | 자동 차단을 영구 차단으로 올림(`BLOCK_PERMANENT`) |
+| `report` · `dismiss` | 분실 신고(`LOST_REPORT`) · 분실 종결(`LOST_DISMISS`). 확정은 `confirm`(`LOST_CONFIRM`) |
 | `regrade` | 등급 재산정 |
 
 새 동사가 필요하면 이 표에 먼저 적는다.

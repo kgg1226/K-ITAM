@@ -116,6 +116,7 @@ class PrismaAssetEventRepo implements AssetEventRepo {
         before: json(e.before),
         after: json(e.after),
         actorId: e.actorId, source: e.source,
+        batchId: e.batchId ?? null, note: e.note ?? null,
       },
     })
   }
