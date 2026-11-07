@@ -4,6 +4,7 @@ import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api'
 import { deleteSessionCookie } from 'better-auth/cookies'
 import { prisma } from '@/core/infra/db'
 import { CLIENT_IP_HEADER, clientIp } from '@/core/http/client-ip'
+import { AUTH_DEFAULT_LIMIT, CHANGE_PASSWORD_LIMIT, SIGN_IN_LIMIT } from '@/core/domain/access/limits'
 import { DENIED_MESSAGE } from '@/core/app/access/guard'
 import { DEVICE_COOKIE, onSignIn } from '@/core/app/access/sign-in'
 import { hashPassword, verifyPassword } from './password'
@@ -29,10 +30,16 @@ export const auth = betterAuth({
     },
   },
 
+  // 값의 정본은 03-flows 1절 "로그인 속도"(R-9). **경로마다 명시한다** — 최상위 값만 두면
+  // 라이브러리의 경로 기본값(로그인 10초 3회)이 조용히 이겨, 코드만 읽어서는 실제 값을 알 수 없었다.
   rateLimit: {
     enabled: true,
-    window: 10,
-    max: 20,
+    window: AUTH_DEFAULT_LIMIT.window,
+    max: AUTH_DEFAULT_LIMIT.max,
+    customRules: {
+      '/sign-in/email': SIGN_IN_LIMIT,
+      '/change-password': CHANGE_PASSWORD_LIMIT,
+    },
   },
 
   // 속도 제한의 열쇠와 세션에 적히는 IP. **설정하지 않으면 X-Forwarded-For 를 읽는다** —

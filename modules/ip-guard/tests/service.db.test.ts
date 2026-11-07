@@ -5,9 +5,9 @@ import { prisma } from '@/core/infra/db'
 import { cleanDb } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
-import { invalidateBlocks, invalidateGuard, isBlockedIp, isOutsideAllowlist, loadGuard, roleCtx } from '@/core/app/access/guard'
+import { invalidateBlocks, invalidateGuard, isAllowlisted, isBlockedIp, isOutsideAllowlist, loadGuard, roleCtx } from '@/core/app/access/guard'
 import { onSignIn } from '@/core/app/access/sign-in'
-import { BURST_LIMIT, createAutoBlock, noteSignInAttempt, resetBurst } from '@/core/app/access/burst'
+import { BURST_LIMIT, createAutoBlock, isBurst, noteSignInAttempt, resetBurst } from '@/core/app/access/burst'
 import { disableIpGuardFromShell, releaseBlockFromShell } from '@/core/app/access/recover'
 import { shouldSuggestIpGuard, updateIpGuardNotice } from '@/core/app/access/notice'
 import {
@@ -267,14 +267,25 @@ describe('접속 기록과 기기 쿠키 (03-flows 1)', () => {
 })
 
 describe('자동 차단 — IP 만 막는다 (03-flows 3)', () => {
-  it('같은 IP 의 로그인 요청이 1초에 5번까지는 괜찮고 6번째에 넘는다', () => {
+  it('같은 IP 의 로그인 요청이 1초에 3번째가 되면 버스트다 — "3회 이상" (R-9)', () => {
+    expect(BURST_LIMIT).toBe(3)
     const t = 1_000_000
-    for (let i = 0; i < BURST_LIMIT; i++) expect(noteSignInAttempt(HOME, t + i * 10)).toBeLessThanOrEqual(BURST_LIMIT)
-    expect(noteSignInAttempt(HOME, t + 60)).toBe(BURST_LIMIT + 1)
+    expect(isBurst(noteSignInAttempt(HOME, t))).toBe(false)
+    expect(isBurst(noteSignInAttempt(HOME, t + 10))).toBe(false)
+    expect(isBurst(noteSignInAttempt(HOME, t + 20))).toBe(true)
     // 다른 IP 는 따로 센다
-    expect(noteSignInAttempt(AWAY, t + 60)).toBe(1)
+    expect(noteSignInAttempt(AWAY, t + 20)).toBe(1)
     // 1초가 지나면 다시 센다
     expect(noteSignInAttempt(HOME, t + 2000)).toBe(1)
+  })
+
+  it('허용 목록 IP 는 IP 제한이 꺼져 있어도 허용 목록으로 본다 — 버스트 차단에서 뺀다 (R-9)', async () => {
+    await createIpAllow(sup, { cidr: '203.0.113.0/24', note: '사무실' }, HOME)
+    invalidateGuard()
+    expect((await loadGuard()).enabled).toBe(false)
+    expect(await isAllowlisted(HOME)).toBe(true)
+    expect(await isAllowlisted(AWAY)).toBe(false)
+    expect(await isAllowlisted(null)).toBe(false)
   })
 
   it('막으면 차단 행과 최고관리자 알림이 생기고, 같은 IP 에 두 번 걸리지 않는다', async () => {
