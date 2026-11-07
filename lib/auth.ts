@@ -1,6 +1,7 @@
 import { betterAuth } from 'better-auth'
 import { prismaAdapter } from 'better-auth/adapters/prisma'
 import { prisma } from '@/core/infra/db'
+import { CLIENT_IP_HEADER } from '@/core/http/client-ip'
 import { hashPassword, verifyPassword } from './password'
 
 export const auth = betterAuth({
@@ -28,6 +29,12 @@ export const auth = betterAuth({
     enabled: true,
     window: 10,
     max: 20,
+  },
+
+  // 속도 제한의 열쇠와 세션에 적히는 IP. **설정하지 않으면 X-Forwarded-For 를 읽는다** —
+  // 헤더 한 줄로 매번 새 버킷을 받아 속도 제한을 피할 수 있었다(07-pitfalls 53, 절대 규칙 8).
+  advanced: {
+    ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
   },
 })
 

@@ -7,6 +7,11 @@ model LoginLog {
   sessionHash String?     @map("session_hash")
   result      LoginResult
   failReason  String?     @map("fail_reason")
+  /// 성공한 로그인이 온 기기. 실패·거부는 기기를 등록하지 않으므로 비어 있다.
+  deviceId    String?       @map("device_id") @db.Uuid
+  device      DeviceCookie? @relation(fields: [deviceId], references: [id])
+  /// 이 로그인으로 처음 등록된 기기인지. 접속 기록의 "새 기기" 꼬리표다.
+  newDevice   Boolean     @default(false) @map("new_device")
   at          DateTime    @default(now())
 
   @@index([at])
@@ -45,8 +50,45 @@ model IpSetting {
   confirmedAt   DateTime? @map("confirmed_at")
   noticeMutedAt DateTime? @map("notice_muted_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
+  /// 사람이 고치고 자동 원복도 고친다. 엇갈려도 뒤에 쓴 쪽이 조용히 이기지 않게.
+  version       Int       @default(0)
 
   @@map("ip_setting")
+}
+
+/// 자동 차단. **IP 만 막는다** — userId 는 시도가 겨눈 계정을 적어 둘 뿐이다(03-flows 3).
+/// 저절로 풀리지 않는다. releasedAt 이 비어 있으면 살아 있는 차단이고, IP 당 하나다
+/// (부분 유니크 block_ip_active_key — 마이그레이션에 직접 적었다).
+model Block {
+  id         String    @id @default(uuid()) @db.Uuid
+  ip         String
+  userId     String?   @map("user_id")
+  reason     String
+  blockedAt  DateTime  @default(now()) @map("blocked_at")
+  /// "검토했고 계속 막는다". 해제할 수 있는 것은 같다.
+  permanent  Boolean   @default(false)
+  releasedBy String?   @map("released_by")
+  releasedAt DateTime? @map("released_at")
+  version    Int       @default(0)
+
+  @@index([ip])
+  @@index([blockedAt])
+  @@map("block")
+}
+
+/// 신뢰된 기기. 쿠키에는 무작위 토큰, 여기에는 SHA-256 만 남긴다.
+model DeviceCookie {
+  id           String     @id @default(uuid()) @db.Uuid
+  userId       String     @map("user_id")
+  tokenHash    String     @unique @map("token_hash")
+  /// User-Agent 에서 뽑은 브라우저·OS 이름. 지문은 수집하지 않는다.
+  label        String
+  registeredAt DateTime   @default(now()) @map("registered_at")
+  lastSeenAt   DateTime   @default(now()) @map("last_seen_at")
+  logins       LoginLog[]
+
+  @@index([userId])
+  @@map("device_cookie")
 }
 
 enum LoginResult {

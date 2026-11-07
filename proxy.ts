@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { isAllowed } from '@/core/domain/ip/cidr'
 import { loadGuard } from '@/core/infra/ip-setting'
+import { clientIp } from '@/core/http/client-ip'
 
 const PUBLIC = [/^\/api\/auth\//, /^\/[a-z]{2}\/login$/]
 
@@ -11,21 +12,13 @@ const PUBLIC = [/^\/api\/auth\//, /^\/[a-z]{2}\/login$/]
 // 플래그를 내리는 api 를 여기서 막으면 변경을 마쳐도 계속 변경 화면으로 끌려온다.
 const PASSWORD_FLOW = [/\/password$/, /^\/api\/me\/password-changed$/]
 
-/**
- * 출처 IP.
- * nginx 가 proxy_set_header X-Real-IP $remote_addr 로 덮어쓴 값만 읽는다.
- * X-Forwarded-For 는 클라이언트가 위조할 수 있으므로 읽지 않는다.
- */
-function clientIp(req: NextRequest): string | null {
-  return req.headers.get('x-real-ip')
-}
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
 
   // 1 · IP 검사 — 인증보다 앞에 둔다. 막히면 로그인 화면조차 보이지 않는다.
   const guard = await loadGuard()
-  if (guard.enabled && !isAllowed(clientIp(req), guard.cidrs)) {
+  if (guard.enabled && !isAllowed(clientIp(req.headers), guard.cidrs)) {
     return new NextResponse('접속이 허용되지 않은 네트워크입니다.', {
       status: 403,
       headers: { 'content-type': 'text/plain; charset=utf-8' },

@@ -460,6 +460,8 @@ ALTER TABLE "notification_log" ALTER COLUMN "next_try_at" SET DATA TYPE TIMESTAM
 - `migrate dev` 가 만든 마이그레이션에 **내가 바꾸지 않은 표의 ALTER 가 섞여 있으면** 그것이 드리프트 신호다. 그대로 커밋하지 않고 왜 생겼는지 먼저 본다.
 - 고친 뒤 `migrate reset` 으로 **빈 DB 에 처음부터 깔아** 16건이 순서대로 들어가는 것과 `migrate status` 가 드리프트 없음을 말하는 것을 확인했다.
 
+**단계 6 에서 같은 일이 또 나왔다.** 단계 4 의 `contract_archive`·`contract_fx` 도 `TIMESTAMPTZ` 였는데 5-A 에서는 `notification_log` 만 고쳤다. `migrate status` 는 칸 타입 차이를 말하지 않는다 — `migrate dev` 가 다음 마이그레이션에 ALTER 를 끼워 넣을 때에야 드러난다. 정정은 `20261107052900_timestamp_drift_fix` 로 따로 두었고, **`USING ... AT TIME ZONE 'UTC'` 를 명시했다** — 생략하면 세션 TimeZone 으로 바뀌어 서울 시간대 DB 에서 값이 9시간 밀린다(직접 돌려 확인함). 이제 `tests/arch/migration.test.ts` 가 막는다.
+
 ## 47 로그인 성공을 레이아웃으로 판정함
 
 e2e 의 `login()` 이 `aside nav a` 가 그려지는 것을 로그인 성공으로 보았다. 그런데 **레이아웃이 메뉴를 그리므로 비밀번호 변경 화면에도 메뉴가 14개 보인다.** 그래서 setup 은 초록인데 저장된 세션으로는 어느 경로를 열어도 `/ko/password` 로 되돌려졌고, 뒤 테스트 6건이 데이터와 무관한 이유로 깨졌다.
