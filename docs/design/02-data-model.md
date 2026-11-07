@@ -485,8 +485,9 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | status | `OPEN` / `CLOSED`. **열린 회차는 하나뿐**(부분 유니크) |
 | openedBy, openedAt | 시점은 담당자가 정한다 |
 | closedBy?, closedAt? | 마감하면 확인하지 못한 항목이 미확인이 되고 유예가 시작된다 |
-| itemCount, checkedCount | 목록에 바로 보이게 둔다. 항목이 바뀔 때 같은 트랜잭션에서 고친다 |
 | version | |
+
+확인 수는 저장하지 않고 읽을 때 센다 — 저장하면 확인할 때마다 회차 행을 고치게 되어 이력이 따로 생긴다.
 
 ### audit_item — 실사 항목
 

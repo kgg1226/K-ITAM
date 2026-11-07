@@ -1,0 +1,197 @@
+// 연 1회 실사(03-flows 9). 층 2.
+//
+// 회차·항목은 이 모듈의 표다. 자산의 실사 미확인 표시와 이력은 core/app/asset/audit 가 남기고,
+// 둘을 **한 트랜잭션에서** 바꾼다(reposIn) — 절대 규칙 6. 자산은 lifecycle.reads 로만 읽는다.
+//
+// 항목(audit_item) 행은 그 자체가 확인 기록이라 change_log 를 따로 남기지 않는다
+// (03-service "이력을 따로 남기지 않는 자리"). 회차를 열고 닫는 일은 남긴다.
+
+import { prisma } from '@/core/infra/db'
+import { reposIn } from '@/core/infra/prisma/asset-repo'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { canRunAudit } from '@/core/domain/auth/policy'
+import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
+import { kstStamp, kstToday, daysBetween, kstDayOf } from '@/core/domain/day'
+import { writeChangeLog } from '@/core/app/record/change-log'
+import { escalateAuditMiss, recordAuditCheck, recordAuditMiss } from '@/core/app/asset/audit'
+import { notify } from '@/core/app/notify'
+import { listAssetBriefs, listAuditTargetIds } from '@/modules/lifecycle/reads'
+import type { AuditItemDto, AuditRoundDto, AuditRoundSummaryDto, AuditStatus } from './dto'
+import { graceUntilOf } from './rules'
+
+/** 실사 권한이 없으면 404 — 화면이 있다는 것도 드러내지 않는다(07-permissions). */
+function requireAudit(ctx: Ctx) {
+  if (!canRunAudit(ctx)) throw new NotFound()
+}
+
+async function itemsOf(ctx: Ctx, roundId: string): Promise<AuditItemDto[]> {
+  const rows = await prisma.auditItem.findMany({ where: { roundId } })
+  const briefs = await listAssetBriefs(ctx, rows.map((r) => r.assetId))
+  const today = kstToday()
+  return rows
+    .map((r) => {
+      const a = briefs.get(r.assetId)
+      return {
+        id: r.id,
+        assetId: r.assetId,
+        assetNo: a?.assetNo ?? '—',
+        name: a?.name ?? '—',
+        holderName: a?.holderName ?? null,
+        status: r.status as AuditStatus,
+        checkedAt: r.checkedAt ? kstStamp(r.checkedAt) : null,
+        graceUntil: r.graceUntil ? kstStamp(r.graceUntil) : null,
+        graceDaysLeft: r.graceUntil ? daysBetween(today, kstDayOf(r.graceUntil)!) : null,
+        escalatedAt: r.escalatedAt ? kstStamp(r.escalatedAt) : null,
+      }
+    })
+    .sort((x, y) => x.assetNo.localeCompare(y.assetNo))
+}
+
+function summaryOf(r: { id: string; name: string; status: string; openedAt: Date; closedAt: Date | null; version: number }, items: AuditItemDto[]): AuditRoundSummaryDto {
+  const count = (s: AuditStatus) => items.filter((i) => i.status === s).length
+  return {
+    id: r.id,
+    name: r.name,
+    status: r.status as 'OPEN' | 'CLOSED',
+    openedAt: kstStamp(r.openedAt),
+    closedAt: r.closedAt ? kstStamp(r.closedAt) : null,
+    version: r.version,
+    total: items.length,
+    checked: count('CHECKED'),
+    pending: count('PENDING'),
+    missing: count('MISSING'),
+    escalated: count('ESCALATED'),
+  }
+}
+
+// ── 조회 ─────────────────────────────────────────────────
+
+/** 열린 회차와 그 항목. 없으면 null — 화면이 "회차 열기" 를 보여 준다. */
+export async function findOpenAuditRound(ctx: Ctx): Promise<AuditRoundDto | null> {
+  requireAudit(ctx)
+  const r = await prisma.auditRound.findFirst({ where: { status: 'OPEN' } })
+  if (!r) return null
+  const items = await itemsOf(ctx, r.id)
+  return { ...summaryOf(r, items), items }
+}
+
+/** 닫힌 회차들. 유예 중(MISSING)·승격(ESCALATED) 항목은 회차가 닫혀도 계속 보여 준다. */
+export async function listAuditRounds(ctx: Ctx): Promise<AuditRoundDto[]> {
+  requireAudit(ctx)
+  const rounds = await prisma.auditRound.findMany({ where: { status: 'CLOSED' }, orderBy: { openedAt: 'desc' }, take: 10 })
+  const out: AuditRoundDto[] = []
+  for (const r of rounds) {
+    const items = await itemsOf(ctx, r.id)
+    out.push({ ...summaryOf(r, items), items: items.filter((i) => i.status === 'MISSING' || i.status === 'ESCALATED') })
+  }
+  return out
+}
+
+// ── 회차 ─────────────────────────────────────────────────
+
+/** 회차를 연다. 폐기되지 않은 모든 자산이 대상이다. 열린 회차는 하나뿐(부분 유니크). */
+export async function createAuditRound(ctx: Ctx, input: { name: string }): Promise<{ id: string }> {
+  requireAudit(ctx)
+  const name = input.name.trim()
+  if (!name) throw new Invalid('회차 이름을 적어야 합니다. 예: 2026 연간 실사')
+  const targets = await listAuditTargetIds(ctx)
+  return prisma.$transaction(async (tx) => {
+    if (await tx.auditRound.findFirst({ where: { status: 'OPEN' }, select: { id: true } })) {
+      throw new Conflict('이미 열린 실사 회차가 있습니다. 마감한 뒤 새로 엽니다.')
+    }
+    const round = await tx.auditRound.create({ data: { name, openedBy: ctx.userId } })
+    await tx.auditItem.createMany({ data: targets.map((assetId) => ({ roundId: round.id, assetId })) })
+    await writeChangeLog(tx, ctx, {
+      entity: 'audit_round', entityId: round.id,
+      type: 'AUDIT_ROUND_OPEN', label: `${name} — 대상 ${targets.length}대`,
+      action: 'CREATE', after: { ...round, itemCount: targets.length },
+    })
+    return { id: round.id }
+  })
+}
+
+/** 확인. 열린 회차의 미확인 항목, 그리고 닫힌 회차의 유예 중(MISSING) 항목을 확인할 수 있다. */
+export async function checkAuditItem(ctx: Ctx, input: { itemId: string }): Promise<void> {
+  requireAudit(ctx)
+  await prisma.$transaction(async (tx) => {
+    const item = await tx.auditItem.findUnique({ where: { id: input.itemId }, include: { round: true } })
+    if (!item) throw new NotFound()
+    const open = item.round.status === 'OPEN' && item.status === 'PENDING'
+    const inGrace = item.status === 'MISSING'
+    if (!open && !inGrace) {
+      throw new Conflict(item.status === 'CHECKED' ? '이미 확인한 자산입니다.' : '조사 대상으로 넘어간 자산은 분실 처리 화면에서 판정합니다.')
+    }
+    const r = await tx.auditItem.updateMany({
+      where: { id: item.id, status: item.status },
+      data: { status: 'CHECKED', checkedBy: ctx.userId, checkedAt: new Date(), graceUntil: null },
+    })
+    if (r.count === 0) throw new Conflict('그 사이 항목이 바뀌었습니다. 화면을 새로 고치십시오.')
+    await recordAuditCheck(reposIn(tx), { assetId: item.assetId, actorId: ctx.userId })
+  })
+}
+
+/** 마감. 확인하지 못한 항목이 미확인이 되고 자산에 실사 미확인 표시, 1개월 유예가 시작된다. */
+export async function closeAuditRound(ctx: Ctx, input: { roundId: string; version: number }): Promise<{ missing: number }> {
+  requireAudit(ctx)
+  return prisma.$transaction(async (tx) => {
+    const before = await tx.auditRound.findUnique({ where: { id: input.roundId } })
+    if (!before || before.status !== 'OPEN') throw new NotFound()
+    const now = new Date()
+    const r = await tx.auditRound.updateMany({
+      where: { id: before.id, status: 'OPEN', version: input.version },
+      data: { status: 'CLOSED', closedBy: ctx.userId, closedAt: now, version: { increment: 1 } },
+    })
+    if (r.count === 0) throw new Conflict('그 사이 회차가 바뀌었습니다. 화면을 새로 고치십시오.')
+
+    const pending = await tx.auditItem.findMany({ where: { roundId: before.id, status: 'PENDING' }, select: { id: true, assetId: true } })
+    const graceUntil = graceUntilOf(now)
+    await tx.auditItem.updateMany({
+      where: { roundId: before.id, status: 'PENDING' },
+      data: { status: 'MISSING', graceUntil },
+    })
+    const repos = reposIn(tx)
+    for (const p of pending) await recordAuditMiss(repos, { assetId: p.assetId, actorId: ctx.userId })
+
+    const after = await tx.auditRound.findUniqueOrThrow({ where: { id: before.id } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'audit_round', entityId: before.id,
+      type: 'AUDIT_ROUND_CLOSE', label: `${before.name} — 미확인 ${pending.length}대`,
+      action: 'UPDATE', before, after,
+    })
+    return { missing: pending.length }
+  })
+}
+
+// ── 유예 만료 (매일 03:00) ───────────────────────────────
+
+/**
+ * 유예가 지난 미확인 항목을 조사 대상으로 올린다. 항목마다 한 트랜잭션 — 하나가 실패해도
+ * 나머지는 올라간다. 자동으로 분실 확정하지 않는다(03-flows 9).
+ */
+export async function runAuditEscalation(now = new Date()): Promise<{ escalated: number }> {
+  const due = await prisma.auditItem.findMany({
+    where: { status: 'MISSING', graceUntil: { lt: now } },
+    select: { id: true, assetId: true },
+  })
+  let escalated = 0
+  for (const d of due) {
+    await prisma.$transaction(async (tx) => {
+      const r = await tx.auditItem.updateMany({
+        where: { id: d.id, status: 'MISSING' },
+        data: { status: 'ESCALATED', escalatedAt: now },
+      })
+      if (r.count === 0) return // 그 사이 확인했다
+      await escalateAuditMiss(reposIn(tx), { assetId: d.assetId })
+      escalated += 1
+    })
+  }
+  if (escalated > 0) {
+    await notify({
+      kind: 'AUDIT_ESCALATED',
+      title: `실사 미확인 자산 ${escalated}대가 조사 대상이 되었습니다`,
+      body: `유예(1개월)가 지나도록 확인되지 않은 자산 ${escalated}대를 조사 대상으로 올렸습니다. 분실 처리 화면에서 확정하거나 정상 종결하십시오.`,
+      dedupeKey: `audit-escalate:${kstToday(now)}`,
+    })
+  }
+  return { escalated }
+}
