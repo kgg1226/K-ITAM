@@ -99,6 +99,12 @@ export const canReadAttachment = (
 ) => (a.contractId ? canSeeCost(ctx) : true)
 export const canSeeAccessLog = (ctx: Ctx) => isSuper(ctx)
 
+/** IP 제한이 이 사용자에게 걸리는가. 최고관리자만(ip_setting.scope = 'SUPERADMIN', 03-flows 2). */
+export const isIpRestricted = (ctx: Ctx) => isSuper(ctx)
+
+/** 새 기기 로그인을 알릴 계정. 추가 확인 대신 알린다(03-flows 1). */
+export const notifiesNewDevice = (ctx: Ctx) => isSuper(ctx)
+
 /** IP 제한 설정(허용 목록·켜기·끄기·확인). 최고관리자만 — IP 제한이 최고관리자에게만 걸린다. */
 export const canManageIpGuard = (ctx: Ctx) => isSuper(ctx)
 

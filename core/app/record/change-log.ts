@@ -67,6 +67,29 @@ export async function writeChangeLog(
   })
 }
 
+/**
+ * 사람이 누른 것이 아닌 변경 — IP 유예 만료 자동 원복, SSH 복구 스크립트. 수행자가 없고
+ * `source` 가 `system` 이다. **누가 언제 보호를 풀었는지 모르는 상태를 남기지 않는다**(03-flows 2).
+ */
+export async function writeSystemChangeLog(
+  tx: Prisma.TransactionClient,
+  input: Omit<ChangeLogInput, 'source'>,
+): Promise<void> {
+  await tx.changeLog.create({
+    data: {
+      entity: input.entity,
+      entityId: input.entityId,
+      type: input.type,
+      label: input.label,
+      action: input.action,
+      before: toJson(input.before),
+      after: toJson(input.after),
+      actorId: null,
+      source: 'system',
+    },
+  })
+}
+
 export type ChangeFilter = {
   entity?: string
   actorId?: string

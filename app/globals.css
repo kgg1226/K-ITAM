@@ -1101,3 +1101,78 @@ main { padding: 24px 28px; min-width: 0; }
 .settings__sub { font-size: 16px; font-weight: 650; margin: 0 0 12px; }
 .settings__row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .settings__label { font-size: 13px; color: var(--tx2); min-width: 64px; }
+
+/* ── 띠 — 지금 해야 할 일이 있을 때만 (design-system "띠") ─────────── */
+.band {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+  padding: 12px 16px; margin: 0 0 16px; border: 1px solid var(--bd); border-radius: var(--r);
+  font-size: 13px;
+}
+.band p { margin: 2px 0 0; font-size: 12.5px; color: var(--tx2); }
+.band--wait { background: var(--amberF); border-color: var(--amberB); color: var(--amber); }
+.band--info { background: var(--blueF); border-color: var(--blueB); color: var(--tx); }
+.band__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ── 접근 통제 — IP 제한 (단계 6) ─────────────────────────── */
+.ip-guard, .access-log { padding: 24px 16px; max-width: 1100px; }
+.ip-guard__head h1, .access-log__head h1 { margin: 0 0 4px; }
+.ip-guard__head p, .access-log__head p { margin: 0 0 14px; color: var(--tx2); font-size: 13px; }
+.ip-guard__head .ip-guard__scope { color: var(--tx); font-weight: 600; margin-bottom: 6px; }
+
+.ip-guard__status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin: 0 0 16px; }
+.ip-guard__state { display: flex; align-items: center; gap: 10px; margin: 0; }
+.ip-guard__pill {
+  display: inline-block; font-size: 12px; line-height: 20px; padding: 0 10px; border-radius: 10px;
+  border: 1px solid var(--bd2); color: var(--tx2);
+}
+.ip-guard__pill--on { background: var(--greenF); border-color: var(--greenB); color: var(--green); }
+.ip-guard__pill--pending { background: var(--amberF); border-color: var(--amberB); color: var(--amber); }
+.ip-guard__current { margin: 0; font-size: 13px; color: var(--tx2); font-variant-numeric: tabular-nums; }
+.ip-guard__current--out { color: var(--red); }
+.ip-guard__toggle { margin-left: auto; }
+
+.ip-guard__add {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px;
+  margin: 0 0 14px; padding: 16px; border: 1px solid var(--bd); border-radius: 10px;
+}
+.ip-guard__add label span { display: block; font-size: 11.5px; color: var(--tx2); margin-bottom: 4px; }
+.ip-guard__add input {
+  height: 32px; border: 1px solid var(--bd2); border-radius: var(--r);
+  background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
+}
+.ip-guard__add input:focus { border-color: var(--a400); outline: 2px solid var(--a200); }
+
+.ip-guard__list, .access-log__blocks, .access-log__table {
+  width: 100%; border-collapse: collapse; font-size: 13px;
+}
+.ip-guard__list { min-width: 36rem; }
+.access-log__blocks { min-width: 44rem; }
+.access-log__table { min-width: 48rem; }
+.ip-guard__list th, .access-log__blocks th, .access-log__table th {
+  text-align: left; font-size: 11.5px; font-weight: 600; color: var(--tx3);
+  padding: 0 10px 8px; border-bottom: 1px solid var(--bd);
+}
+.ip-guard__list td, .access-log__blocks td, .access-log__table td {
+  padding: 7px 10px; border-bottom: 1px solid var(--bd); vertical-align: top;
+}
+.ip-guard__list td.num, .access-log__blocks td.num, .access-log__table td.num { text-align: left; }
+.ip-guard__act, .access-log__act { text-align: right; white-space: nowrap; }
+.access-log__actions { display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+
+.access-log__head { margin-top: 28px; }
+.access-log__head:first-of-type { margin-top: 0; }
+.access-log__released { margin: 8px 0 0; font-size: 12.5px; color: var(--tx2); }
+.access-log__released ul { margin: 8px 0 0; padding-left: 18px; }
+
+.access-log__filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.access-log__filter a {
+  font-size: 12.5px; padding: 3px 10px; border: 1px solid var(--bd2); border-radius: 14px;
+  color: var(--tx2); text-decoration: none;
+}
+.access-log__filter a[aria-current="page"] { background: var(--a50); border-color: var(--a400); color: var(--a900); }
+
+/* 결과는 실패·거부만 색을 준다. 성공까지 색을 쓰면 무엇이 급한지 안 보인다(04-ui "상태 표시"). */
+.access-log__result { font-weight: 600; }
+.access-log__result--success { color: var(--tx2); font-weight: 400; }
+.access-log__result--fail { color: var(--amber); }
+.access-log__result--blocked { color: var(--red); }

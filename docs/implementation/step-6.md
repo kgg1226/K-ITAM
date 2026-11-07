@@ -15,7 +15,8 @@
 | 기기 쿠키 추가 확인 | **하지 않는다.** 등록하고 접속 기록에 "새 기기" 표시, 최고관리자의 새 기기면 알림. 수단은 메일·SSO 를 붙일 때 정한다 | 03-flows 1 |
 | 출처 IP 를 읽는 곳 | `core/http/client-ip.ts` 하나. Better Auth 도 `X-Real-IP` 만 읽게 설정 — 기본값이 `X-Forwarded-For` 였다 | 03-flows 1 · 07-pitfalls 53 |
 | 접근 통제 표의 위치 | `block`·`device_cookie` 도 core(`core-auth.prisma`). proxy 와 로그인 훅이 읽는다. 집행은 `core/app/access`, 화면·설정은 `ip-guard` 모듈 | 02-data-model |
-| 거부 기록 범위 | 로그인 시도만. 차단 IP 의 다른 요청까지 적으면 차단이 DB 쓰기 통로가 된다 | 03-flows 1 |
+| 거부 기록 범위 | 로그인 훅까지 온 시도만. 차단 IP 의 요청은 proxy 가 기록 없이 막는다 — 적으면 차단이 DB 쓰기 통로가 된다. 막힌 이유는 `block` 행이 기록이다 | 03-flows 1 |
+| 몰림을 세는 곳 | **proxy, 메모리.** 구현하다 찾았다 — Better Auth 의 로그인 기본 제한(10초 3회)에 걸린 요청은 훅까지 오지 않아, 접속 기록으로 세면 차단이 걸리지 않는다 | 03-flows 3 · 07-pitfalls 54 |
 | 해제·영구의 시각 | `block.releasedAt` 추가. `change_log` 에 `BLOCK_RELEASE`·`BLOCK_PERMANENT` | 02-data-model · 03-flows 3·6 |
 | 확인 버튼의 이력 | `IP_GUARD_CONFIRM` 추가 | 03-flows 6 |
 | 자동 원복·복구 스크립트의 이력 | `IP_GUARD_UPDATE`, `source = 'system'`, 수행자 없음 | 03-flows 2 |
