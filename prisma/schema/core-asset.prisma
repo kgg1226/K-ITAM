@@ -33,6 +33,7 @@ model Asset {
   contractTargets ContractTarget[]
   // 교체 판정 확인 기록. 자산을 지우면 함께 지운다.
   eolReviews      EolReview[]
+  auditItems      AuditItem[]
 
   @@index([opStatus])
   @@index([holderId])
@@ -51,10 +52,15 @@ model AssetEvent {
   actorId    String?  @map("actor_id")
   occurredAt DateTime @default(now()) @map("occurred_at")
   source     String   @default("ui")
+  /// CSV 가져오기 묶음. 외래키를 걸지 않는다 — 묶음은 3개월 뒤 지우고 이력은 3년 남는다(02-data-model).
+  batchId    String?  @map("batch_id") @db.Uuid
+  /// 사람이 적은 사유. 분실 신고·판정(03-flows 8).
+  note       String?
 
   asset Asset @relation(fields: [assetId], references: [id])
 
   @@index([assetId, occurredAt])
+  @@index([batchId])
   @@map("asset_event")
 }
 

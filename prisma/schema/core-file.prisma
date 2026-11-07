@@ -1,0 +1,12 @@
+/// 파일 저장소의 DB 구현(core/infra). core/domain/storage 의 FileStore 창구 뒤에 있다.
+/// S3 로 옮길 때 이 표 대신 S3 구현을 끼우면 되고 부르는 쪽은 바뀌지 않는다(2026-11-07).
+model StoredFile {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
+  contentType String   @map("content_type")
+  size        Int
+  bytes       Bytes
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("stored_file")
+}

@@ -41,4 +41,8 @@ export type AssetEventInput = {
   after: unknown
   actorId: string | null
   source: 'ui' | 'csv' | 'api' | 'system'
+  /** CSV 가져오기 묶음. 가져오기와 그 되돌리기만 단다(03-flows 14). */
+  batchId?: string | null
+  /** 사람이 적은 사유. 분실 신고·판정(03-flows 8). */
+  note?: string | null
 }

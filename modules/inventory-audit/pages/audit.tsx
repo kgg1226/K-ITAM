@@ -1,0 +1,112 @@
+import Link from 'next/link'
+import { requireCtx } from '@/core/auth/require-ctx'
+import { orNotFound } from '@/core/http/page-guard'
+import { kstToday } from '@/core/domain/day'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
+import { findOpenAuditRound, listAuditRounds } from '../service'
+import { ko } from '../locales/ko'
+import { AuditControls, CheckButton, OpenRoundForm } from './audit-actions'
+
+/**
+ * 실사(03-flows 9). 열린 회차가 있으면 대상 목록과 확인, 없으면 "회차 열기".
+ * 닫힌 회차의 유예 중·조사 대상 항목은 아래에 계속 보인다 — 유예 중에도 확인할 수 있다.
+ */
+export default async function AuditPage(props: {
+  params: Promise<{ locale: string }>
+  searchParams: Promise<{ pending?: string }>
+}) {
+  const ctx = await requireCtx()
+  const { locale } = await props.params
+  const onlyPending = (await props.searchParams).pending === '1'
+  const [open, past] = await orNotFound(Promise.all([findOpenAuditRound(ctx), listAuditRounds(ctx)]))
+  // 공용계정 접근자 확인은 계정 모듈 화면에서 한다 — 메뉴에 있을 때만 길을 보여 준다(규칙 3·4).
+  const shared = tabsOf(ctx, '/accounts/shared').find((n) => n.href === '/accounts/shared')
+  const items = open ? (onlyPending ? open.items.filter((i) => i.status === 'PENDING') : open.items) : []
+
+  return (
+    <section className="audit">
+      <Tabs items={tabsOf(ctx, '/audit')} current="/audit" locale={locale} />
+      <header className="audit__head">
+        <h1>{ko.auditTitle}</h1>
+        <p>{ko.auditHelp}</p>
+      </header>
+
+      {!open ? (
+        <div className="card audit__empty">
+          <p>{ko.auditNoRound}</p>
+          <OpenRoundForm defaultName={ko.auditNameDefault(kstToday().slice(0, 4))} />
+        </div>
+      ) : (
+        <>
+          <div className="audit__bar">
+            <div>
+              <b>{open.name}</b>
+              <span className="audit__progress num">{ko.auditProgress(open.checked, open.total)}</span>
+            </div>
+            <AuditControls roundId={open.id} version={open.version} pending={open.pending} />
+          </div>
+          {shared && (
+            <p className="form-help">
+              {ko.auditShared} — <Link href={`/${locale}${shared.href}`}>{ko.auditSharedLink}</Link>
+            </p>
+          )}
+          {open.pending === 0 && <p className="field-done">{ko.auditDone}</p>}
+          <nav className="audit__filter">
+            <Link href={`/${locale}/audit`} aria-current={!onlyPending ? 'page' : undefined}>{ko.filterAll}</Link>
+            <Link href={`/${locale}/audit?pending=1`} aria-current={onlyPending ? 'page' : undefined}>{ko.auditOnlyPending}</Link>
+          </nav>
+          <div className="table-scroll">
+            <table className="audit__table">
+              <thead><tr><th>{ko.auditColAsset}</th><th>{ko.colHolder}</th><th>{ko.auditColStatus}</th></tr></thead>
+              <tbody>
+                {items.map((i) => (
+                  <tr key={i.id} className={`audit__row--${i.status.toLowerCase()}`}>
+                    <td><span className="mono">{i.assetNo}</span> <span>{i.name}</span></td>
+                    <td>{i.holderName ?? '—'}</td>
+                    <td>
+                      {i.status === 'PENDING' ? <CheckButton itemId={i.id} /> : (
+                        <span className="tag">{ko.auditStatus[i.status]}{i.checkedAt && ` · ${i.checkedAt}`}</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      <h2 className="audit__sub">{ko.auditPast}</h2>
+      {past.length === 0 ? <p className="empty">{ko.auditPastEmpty}</p> : past.map((r) => (
+        <div key={r.id} className="audit__past">
+          <p><b>{r.name}</b> <span className="form-help">{r.closedAt} · {ko.auditProgress(r.checked, r.total)} · {ko.auditPastLine(r.missing, r.escalated)}</span></p>
+          {r.items.length > 0 && (
+            <div className="table-scroll">
+              <table className="audit__table">
+                <tbody>
+                  {r.items.map((i) => (
+                    <tr key={i.id}>
+                      <td><span className="mono">{i.assetNo}</span> <span>{i.name}</span></td>
+                      <td>{i.holderName ?? '—'}</td>
+                      <td>
+                        {i.status === 'MISSING' ? (
+                          <>
+                            <span className="tag tag--warn">{ko.auditGraceLeft(i.graceDaysLeft ?? 0)}</span>
+                            <CheckButton itemId={i.id} />
+                          </>
+                        ) : (
+                          <Link href={`/${locale}/incidents`}>{ko.auditStatus[i.status]} — {ko.auditToIncidents}</Link>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ))}
+    </section>
+  )
+}

@@ -52,6 +52,15 @@ export const common = {
   accountStatus: { ACTIVE: '활성', SUSPENDED: '비활성', CLOSED: '해제됨' },
   /** 02-terms 확정 — 코드 이름 `softwareType`, INTERNAL 은 "내부 시스템". */
   softwareType: { SAAS: 'SaaS', INTERNAL: '내부 시스템', PACKAGE: '패키지' },
+  /** 운영 상태. 자산 화면과 CSV 가져오기(열 값으로 읽음)가 함께 쓴다(단계 7). */
+  opStatus: {
+    IN_USE: '사용 중', WIPE_PENDING: '초기화 대기', IN_STOCK: '재고',
+    REPAIR: '수리 중', DISPOSED: '폐기',
+  } as Record<string, string>,
+  /** 사고 상태. 자산 화면과 분실 처리 화면이 함께 보여 준다(단계 7). NONE 은 표시하지 않는다. */
+  incidentStatus: {
+    NONE: '', SUSPECT_LOST: '분실 의심', INVESTIGATING: '조사 중', LOST: '분실',
+  } as Record<string, string>,
   /** 02-terms 확정 — 코드 이름 `eolVerdict`, 정의는 한 곳에만. */
   eolVerdict: {
     NONE: '조치 없음',
@@ -59,4 +68,18 @@ export const common = {
     REPLACE: '기기 교체',
     HOLD: '판정 보류',
   },
+} as const
+
+/**
+ * 로그인·비밀번호 변경 화면과 접속 차단 응답. 모듈이 아닌 코어 화면이라 여기 둔다.
+ * 실패 사유를 구체적으로 알리지 않는다 — 없는 계정과 틀린 비밀번호는 같은 문구다(screens).
+ */
+export const authText = {
+  wrongCredentials: '아이디 또는 비밀번호가 올바르지 않습니다.',
+  wrongCurrentPassword: '현재 비밀번호가 올바르지 않습니다.',
+  /** 403. 차단된 IP 의 모든 요청과, 목록 밖 최고관리자 로그인에 같은 문구로 답한다(03-flows 2). */
+  denied: '접속이 허용되지 않은 네트워크입니다.',
+  /** 429 — 속도 제한(03-flows 1 "로그인 속도"). 남은 초를 세어 보여 준다. "먹통" 으로 읽히지 않게. */
+  tooMany: (sec: number) => `시도가 잦아 잠시 막혔습니다. ${sec}초 뒤에 다시 시도할 수 있습니다.`,
+  waitButton: (sec: number) => `${sec}초 뒤 다시 시도`,
 } as const

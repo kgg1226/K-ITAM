@@ -64,6 +64,8 @@ const CROSS_RELATION: Record<string, string> = {
   plans: 'account',
   // Asset.eolReviews — 층 1 이 `include: { eolReviews: true }` 로 eol 표를 읽는 길이다.
   eolReviews: 'eol',
+  // Asset.auditItems — 층 1 이 실사 표를 읽는 길이다(단계 7).
+  auditItems: 'inventory-audit',
 }
 
 /**
@@ -97,6 +99,10 @@ const TABLE_OWNER: Record<string, string> = {
   osEol: 'eol',
   hwSupport: 'eol',
   eolReview: 'eol',
+  auditRound: 'inventory-audit',
+  auditItem: 'inventory-audit',
+  importBatch: 'integrity',
+  importConflict: 'integrity',
 }
 
 /**

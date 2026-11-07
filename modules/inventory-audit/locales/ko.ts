@@ -1,0 +1,28 @@
+import { common } from '@/core/locales/ko'
+
+export const ko = {
+  ...common,
+
+  auditTitle: '실사',
+  auditHelp: '자산을 눈으로 확인합니다. 마감할 때 확인하지 못한 자산은 실사 미확인이 되고, 1개월 안에 확인하지 못하면 조사 대상으로 넘어갑니다. 자동으로 분실 확정하지 않습니다.',
+  auditNoRound: '열린 실사 회차가 없습니다. 회차를 열면 폐기되지 않은 모든 자산이 대상 목록에 올라옵니다.',
+  auditName: '회차 이름',
+  auditNameDefault: (year: string) => `${year} 연간 실사`,
+  auditOpen: '회차 열기',
+  auditClose: '회차 마감',
+  auditCloseConfirm: (n: number) => `확인하지 못한 자산 ${n}대가 실사 미확인이 되고 1개월 유예가 시작됩니다. 마감할까요?`,
+  auditProgress: (checked: number, total: number) => `${total}대 중 ${checked}대 확인`,
+  auditCheck: '확인',
+  auditColAsset: '자산',
+  auditColStatus: '확인',
+  auditStatus: { PENDING: '아직', CHECKED: '확인함', MISSING: '미확인 · 유예 중', ESCALATED: '조사 대상' } as Record<string, string>,
+  auditOnlyPending: '아직 확인하지 않은 것만',
+  auditGraceLeft: (n: number) => (n > 0 ? `유예 ${n}일 남음` : '유예 끝 — 다음 03:00 에 조사 대상'),
+  auditPast: '지난 회차',
+  auditPastEmpty: '지난 회차가 없습니다.',
+  auditPastLine: (missing: number, escalated: number) => `미확인 ${missing}대 · 조사 대상 ${escalated}대`,
+  auditToIncidents: '분실 처리에서 판정',
+  auditShared: '공용계정 접근자도 함께 확인합니다',
+  auditSharedLink: '공용계정 화면으로',
+  auditDone: '모든 자산을 확인했습니다. 마감하면 미확인 없이 닫힙니다.',
+}

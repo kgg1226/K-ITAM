@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { assetActionsOf } from '@/core/slots'
 import { uuidOr404 } from '@/core/http/page-guard'
 import { kstStamp } from '@/core/domain/day'
 import { canDisposeAsset, canWriteAsset } from '@/core/domain/auth/policy'
@@ -22,6 +23,8 @@ export default async function AssetDetailPage(props: {
 
   // 폐기는 최고관리자만 — 권한이 없으면 버튼 자체를 주지 않는다.
   const allowed = a.allowed.filter((x) => x !== 'DISPOSE' || canDisposeAsset(ctx))
+  // 위 층 모듈의 동작(분실 신고 등). core 가 모아 준다 — 이 화면은 그 모듈을 모른다(rulebook 04-ui).
+  const extra = assetActionsOf(ctx, { id: a.id, holderId: a.holderId, opStatus: a.opStatus, incidentStatus: a.incidentStatus })
 
   return (
     <section className="asset-page">
@@ -42,6 +45,9 @@ export default async function AssetDetailPage(props: {
           {canWrite && (
             <Link className="btn" href={`/${locale}/assets/${a.id}/edit`}>{ko.edit}</Link>
           )}
+          {extra.map((x) => (
+            <Link key={x.href} className="btn" href={`/${locale}${x.href}`}>{x.label}</Link>
+          ))}
         </nav>
       </header>
 

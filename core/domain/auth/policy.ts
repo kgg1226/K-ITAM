@@ -104,3 +104,21 @@ export const canManageIpGuard = (ctx: Ctx) => isSuper(ctx)
 
 /** 자동 차단 해제와 영구 전환. 두 조치 모두 수행자와 시각이 남는다(03-flows 3). */
 export const canReleaseBlock = (ctx: Ctx) => isSuper(ctx)
+
+// ── 운영 기능 (단계 7) — 07-permissions ──
+
+/** 분실 신고. 일반 사용자는 자기가 쓰는 자산만, 관리자는 아무 자산이나. */
+export const canReportLost = (ctx: Ctx, asset: { holderId: string | null }) =>
+  isAdmin(ctx) || (ctx.personId !== null && asset.holderId === ctx.personId)
+
+/** 분실 판정(확정·종결·되찾음). */
+export const canJudgeLoss = (ctx: Ctx) => isAdmin(ctx)
+
+/** 실사 회차 열기·확인·마감. */
+export const canRunAudit = (ctx: Ctx) => isAdmin(ctx)
+
+/** CSV 가져오기 — 올리기·미리보기·적용·버리기. 폐기 행은 따로 canDisposeAsset 을 본다. */
+export const canImportAssets = (ctx: Ctx) => isAdmin(ctx)
+
+/** 가져오기 되돌리기. 여러 자산을 한 번에 되돌리므로 최고관리자만. */
+export const canRevertImport = (ctx: Ctx) => isSuper(ctx)

@@ -7,6 +7,7 @@ import { isAllowed } from '@/core/domain/ip/cidr'
 import type { Ctx, Role } from '@/core/domain/auth/ctx'
 import { isIpRestricted } from '@/core/domain/auth/policy'
 import { writeSystemChangeLog } from '@/core/app/record/change-log'
+import { authText } from '@/core/locales/ko'
 
 export type Guard = { enabled: boolean; scope: string; cidrs: string[] }
 
@@ -40,7 +41,8 @@ export async function loadGuard(now = new Date()): Promise<Guard> {
     setting = await prisma.ipSetting.findUnique({ where: { id: 1 } })
   }
 
-  const list = setting?.enabled ? await prisma.ipAllowlist.findMany({ select: { cidr: true } }) : []
+  // 목록은 꺼져 있어도 읽는다 — 허용 목록 IP 는 IP 제한과 별개로 자동 차단에서 빠진다(03-flows 3, R-9).
+  const list = await prisma.ipAllowlist.findMany({ select: { cidr: true } })
   const value: Guard = {
     enabled: setting?.enabled ?? false,
     scope: setting?.scope ?? 'SUPERADMIN',
@@ -89,6 +91,17 @@ export async function isOutsideAllowlist(ctx: Ctx, ip: string | null): Promise<b
   return !isAllowed(ip, g.cidrs)
 }
 
+/**
+ * 허용 목록 안의 IP 인가. **IP 제한이 꺼져 있어도 본다** — 버스트 자동 차단에서 빼는 데 쓴다.
+ * 사무실이 공인 IP 하나를 나눠 쓰면 셋이 같은 초에 로그인하는 것만으로 사무실 전체가 막히기
+ * 때문이다(R-9). 속도 제한(10초 1회)은 그대로 받으므로 대입 속도는 묶인다.
+ */
+export async function isAllowlisted(ip: string | null): Promise<boolean> {
+  if (!ip) return false
+  const g = await loadGuard()
+  return isAllowed(ip, g.cidrs)
+}
+
 /** 자동 차단된 IP 인가. 풀리지 않은 차단(`releasedAt` 없음)만 본다(03-flows 3). */
 export async function isBlockedIp(ip: string | null, now = new Date()): Promise<boolean> {
   if (!ip) return false
@@ -100,4 +113,4 @@ export async function isBlockedIp(ip: string | null, now = new Date()): Promise<
 }
 
 /** 403 본문. 어느 쪽에 걸렸는지 말하지 않는다 — 차단인지 목록 밖인지가 공격자에게 단서가 된다. */
-export const DENIED_MESSAGE = '접속이 허용되지 않은 네트워크입니다.'
+export const DENIED_MESSAGE = authText.denied
