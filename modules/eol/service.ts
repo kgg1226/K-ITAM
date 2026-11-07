@@ -161,19 +161,22 @@ export async function confirmEol(
     throw new Invalid('상위 OS 지원을 먼저 등록해야 확인할 수 있습니다.')
   }
 
-  const created = await prisma.eolReview.create({
-    data: {
-      assetId: row.assetId,
-      verdict: row.verdict as 'UPGRADE' | 'REPLACE',
-      osProduct: row.osProduct,
-      osRelease: row.osRelease,
-      osEdition: row.osEdition,
-      confirmedBy: ctx.userId,
-      note: input.note?.trim() || null,
-    },
-    select: { id: true },
-  })
-  return created
+  // eol_review 행이 곧 이력이다 — change_log 를 따로 남기지 않는다(03-service "이력을 따로
+  // 남기지 않는 두 자리"). 빠지는 것은 이력뿐이고 트랜잭션 경계는 그대로 둔다(절대 규칙 6).
+  return prisma.$transaction((tx) =>
+    tx.eolReview.create({
+      data: {
+        assetId: row.assetId,
+        verdict: row.verdict as 'UPGRADE' | 'REPLACE',
+        osProduct: row.osProduct,
+        osRelease: row.osRelease,
+        osEdition: row.osEdition,
+        confirmedBy: ctx.userId,
+        note: input.note?.trim() || null,
+      },
+      select: { id: true },
+    }),
+  )
 }
 
 // ── 하드웨어 상위 OS 지원 ──────────────────────────────────

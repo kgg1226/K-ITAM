@@ -84,3 +84,23 @@ export const canReadAttachment = (
   ctx: Ctx,
   attachment: { contractId: string | null },
 ) => (attachment.contractId ? canSeeCost(ctx) : true)
+
+// ── 접근 통제 (단계 6) — 셋 다 최고관리자만(07-permissions) ──
+
+/** 접속 기록과 차단 목록 조회. 비용처럼 조회도 제한한다. */
+export const canSeeAccessLog = (ctx: Ctx) => isSuper(ctx)
+
+/**
+ * IP 제한이 이 사용자에게 걸리는가. **최고관리자만**(`ip_setting.scope = 'SUPERADMIN'`, 03-flows 2).
+ * 직원은 어디서든 접속한다.
+ */
+export const isIpRestricted = (ctx: Ctx) => isSuper(ctx)
+
+/** 새 기기 로그인을 알릴 계정. 추가 확인 대신 알린다(03-flows 1, 2026-11-07). */
+export const notifiesNewDevice = (ctx: Ctx) => isSuper(ctx)
+
+/** IP 제한 설정(허용 목록·켜기·끄기·확인). IP 제한이 최고관리자에게만 걸린다(03-flows 2). */
+export const canManageIpGuard = (ctx: Ctx) => isSuper(ctx)
+
+/** 자동 차단 해제와 영구 전환. 두 조치 모두 수행자와 시각이 남는다(03-flows 3). */
+export const canReleaseBlock = (ctx: Ctx) => isSuper(ctx)

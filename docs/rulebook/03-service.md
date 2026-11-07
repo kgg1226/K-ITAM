@@ -31,11 +31,12 @@ export async function 동사명사(ctx: Ctx, input: Input): Promise<Dto> {
 
 | 접두어 | 쓰는 곳 |
 |---|---|
-| `assign` · `release` · `record` | 계정 할당·해제, 공용계정 명단 기록 |
+| `assign` · `release` · `record` | 계정 할당·해제, 공용계정 명단 기록, **자동 차단 해제**(`BLOCK_RELEASE`) |
 | `register` · `run` | 자산 등록, 자산 상태 전이 실행·일일 작업 |
 | `terminate` · `archive` · `adjust` | 계약 해지·보관, 월 환산 보정 |
 | `change` | 임직원 상태 전이(`PERSON_STATUS`) |
-| `confirm` | 지원 종료 판정 확인 |
+| `confirm` | 지원 종료 판정 확인, IP 제한 확인(`IP_GUARD_CONFIRM`) |
+| `escalate` | 자동 차단을 영구 차단으로 올림(`BLOCK_PERMANENT`) |
 | `regrade` | 등급 재산정 |
 
 새 동사가 필요하면 이 표에 먼저 적는다.

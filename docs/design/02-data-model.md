@@ -92,9 +92,11 @@ Better Auth 가 만들고 `additionalFields` 로 아래를 더한다.
 
 ### login_log — 접속 기록
 
-id, userId?, attemptedId?, ip, userAgent?, **sessionHash?**, result(SUCCESS/FAIL/BLOCKED), failReason?, at
+id, userId?, attemptedId?, ip, userAgent?, **sessionHash?**, result(SUCCESS/FAIL/BLOCKED), failReason?, **deviceId?**, **newDevice**, at
 
 토큰 원문을 남기지 않는다. 해상도·언어·지문도 수집하지 않는다. 보관 1년.
+
+`deviceId`·`newDevice` 는 단계 6 에서 더했다. 성공한 로그인이 어느 기기(`device_cookie`)에서 왔는지, 그 로그인으로 처음 등록된 기기인지를 적는다. 실패·거부는 기기를 등록하지 않으므로 비어 있다. `failReason` 은 Better Auth 의 오류 코드(`INVALID_EMAIL_OR_PASSWORD` 등)나 거부 사유(`IP_BLOCKED` · `IP_NOT_ALLOWED`)다.
 
 ### permission_change — 권한 변경 이력
 
@@ -409,19 +411,31 @@ id, cidr, note?, createdBy, createdAt. IPv4 만.
 
 ### ip_setting — IP 제한 설정
 
-id(고정 1), enabled, scope, **pendingUntil**, **confirmedAt**, noticeMutedAt
+id(고정 1), enabled, scope, **pendingUntil**, **confirmedAt**, noticeMutedAt, version
 
 `pendingUntil` 과 `confirmedAt` 이 15분 유예와 자동 원복을 담당한다. 잘못 설정해 스스로 잠기는 사고를 막는 장치다. **설정이나 목록을 고칠 때마다 `confirmedAt` 을 비우고 `pendingUntil` 을 다시 세운다.** 한 번 확인했다고 영구히 풀리면 장치가 1회용이 된다.
 
+`scope` 는 `SUPERADMIN` 하나다 — 최고관리자에게만 적용한다(03-flows 2). 다른 값을 더하려면 검사 지점부터 다시 정해야 한다. 로그인 전 검사로는 역할을 알 수 없다.
+
+`version` 은 단계 6 에서 더했다. 사람이 고치는 표이고, 자동 원복이 같은 행을 고치므로 둘이 엇갈려도 뒤에 쓴 쪽이 조용히 이기지 않게 한다.
+
 ### block — 자동 차단
 
-id, ip, userId?, reason, blockedAt, releasedBy?, **permanent**
+id, ip, userId?, reason, blockedAt, **permanent**, releasedBy?, **releasedAt?**, version
 
-시간이 지나도 저절로 풀리지 않는다. 사람이 해제하거나 영구로 올린다.
+시간이 지나도 저절로 풀리지 않는다. 사람이 해제하거나 영구로 올린다. `releasedAt` 이 비어 있으면 살아 있는 차단이다. **IP 당 살아 있는 차단은 하나** — 부분 유니크 `(ip) WHERE released_at IS NULL`.
+
+**IP 만 막는다.** `userId` 는 시도가 겨눈 계정을 적어 두는 칸이고 그 계정을 막지 않는다(03-flows 3). `releasedAt` 은 단계 6 에서 더했다 — 03-flows 3 이 "수행자와 시각" 을 요구하는데 시각 칸이 없었다.
 
 ### device_cookie — 신뢰된 기기
 
 id, userId, tokenHash, label, registeredAt, lastSeenAt
+
+쿠키에는 무작위 토큰을 넣고 표에는 **SHA-256 만** 남긴다(`tokenHash` 유니크). `label` 은 User-Agent 에서 뽑은 브라우저·OS 이름이다. 지문은 수집하지 않는다.
+
+### 접근 통제 표는 core 에 둔다
+
+`ip_allowlist` · `ip_setting` · `block` · `device_cookie` 는 `prisma/schema/core-auth.prisma` 에 있다. **`proxy.ts` 와 로그인 훅이 이 표들을 읽기 때문이다** — 단계 1 에서 앞의 둘을 core 에 둔 것과 같은 이유다. `ip-guard` 모듈은 화면과 설정·해제 service 를 갖고, 표의 집행(차단·검사·기록)은 `core/app/access` 가 한다. 모듈을 지워도 집행은 남는다.
 
 ### import_batch — CSV 가져오기
 

@@ -1,0 +1,325 @@
+// 접근 통제 — IP 제한 설정, 접속 기록, 자동 차단 해제. 층 2.
+//
+// 표(ip_setting · ip_allowlist · block · login_log · device_cookie)는 core 에 있다. proxy 와 로그인
+// 훅이 읽기 때문이다(02-data-model "접근 통제 표는 core 에 둔다"). 이 모듈은 설정을 바꾸고 보여 준다.
+// 집행(차단·검사·기록)은 core/app/access 가 한다.
+
+import type { Prisma } from '@prisma/client'
+import { prisma } from '@/core/infra/db'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { canManageIpGuard, canReleaseBlock, canSeeAccessLog } from '@/core/domain/auth/policy'
+import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
+import { isAllowed, normalizeCidr, MIN_PREFIX } from '@/core/domain/ip/cidr'
+import { kstStamp } from '@/core/domain/day'
+import { writeChangeLog } from '@/core/app/record/change-log'
+import { invalidateBlocks, invalidateGuard, loadGuard } from '@/core/app/access/guard'
+import type { AccessLogRowDto, BlockDto, IpAllowDto, IpGuardDto, IpGuardState } from './dto'
+
+/** 확인을 기다리는 시간. 지나면 `loadGuard()` 가 끈다(03-flows 2). */
+export const GRACE_MS = 15 * 60_000
+
+/** 권한이 없으면 404 — 조회를 숨기는 화면에서 403 을 주면 기능 존재가 드러난다(07-permissions). */
+function requireManage(ctx: Ctx) {
+  if (!canManageIpGuard(ctx)) throw new NotFound()
+}
+
+function requireLog(ctx: Ctx) {
+  if (!canSeeAccessLog(ctx)) throw new NotFound()
+}
+
+function requireRelease(ctx: Ctx) {
+  if (!canReleaseBlock(ctx)) throw new NotFound()
+}
+
+async function userNames(ids: (string | null)[]): Promise<Map<string, string>> {
+  const want = [...new Set(ids.filter((x): x is string => Boolean(x)))]
+  if (want.length === 0) return new Map()
+  const rows = await prisma.user.findMany({ where: { id: { in: want } }, select: { id: true, name: true, email: true } })
+  return new Map(rows.map((u) => [u.id, u.name || u.email]))
+}
+
+function stateOf(s: { enabled: boolean; pendingUntil: Date | null; confirmedAt: Date | null } | null, now: Date): IpGuardState {
+  if (!s?.enabled) return 'OFF'
+  if (!s.confirmedAt && s.pendingUntil && s.pendingUntil > now) return 'PENDING'
+  return 'ON'
+}
+
+/** 설정 행은 하나(id 1)다. 처음 고칠 때 만든다. */
+async function settingOf(tx: Prisma.TransactionClient) {
+  return tx.ipSetting.upsert({ where: { id: 1 }, create: { id: 1 }, update: {} })
+}
+
+/**
+ * 바뀐 뒤의 목록에 **현재 IP 가 있어야** 저장한다(03-flows 2 "저장 전 검증"). 현재 IP 를 모르면
+ * 검증이 성립하지 않으므로 거부한다 — nginx 가 없어 `X-Real-IP` 가 비는 환경이 그렇다.
+ */
+function assertKeepsMe(currentIp: string | null, cidrs: string[]) {
+  if (!currentIp) {
+    throw new Invalid('현재 접속 IP 를 알 수 없어 IP 제한을 켤 수 없습니다. nginx 가 X-Real-IP 를 넘기는지 확인하십시오.')
+  }
+  if (!isAllowed(currentIp, cidrs)) {
+    throw new Invalid(`지금 접속한 IP(${currentIp})가 허용 목록에 없습니다. 이대로 저장하면 이 화면에 다시 들어올 수 없습니다 — 현재 IP 를 먼저 추가하십시오.`)
+  }
+}
+
+// ── IP 제한 설정 ─────────────────────────────────────────
+
+export async function getIpGuard(ctx: Ctx, currentIp: string | null): Promise<IpGuardDto> {
+  requireManage(ctx)
+  const now = new Date()
+  // 유예가 지났으면 여기서도 원복이 돈다 — 화면이 "유예 중" 으로 남아 있지 않게.
+  await loadGuard(now)
+  const [setting, list] = await Promise.all([
+    prisma.ipSetting.findUnique({ where: { id: 1 } }),
+    prisma.ipAllowlist.findMany({ orderBy: { createdAt: 'asc' } }),
+  ])
+  const names = await userNames(list.map((x) => x.createdBy))
+  const state = stateOf(setting, now)
+  const suggested = currentIp ? normalizeCidr(currentIp) : null
+  return {
+    state,
+    pendingUntil: state === 'PENDING' ? kstStamp(setting!.pendingUntil!) : null,
+    confirmedAt: setting?.confirmedAt ? kstStamp(setting.confirmedAt) : null,
+    version: setting?.version ?? 0,
+    currentIp,
+    currentIpAllowed: currentIp ? isAllowed(currentIp, list.map((x) => x.cidr)) : false,
+    suggestedCidr: suggested,
+    entries: list.map<IpAllowDto>((x) => ({
+      id: x.id,
+      cidr: x.cidr,
+      note: x.note,
+      createdBy: names.get(x.createdBy) ?? null,
+      createdAt: kstStamp(x.createdAt),
+    })),
+  }
+}
+
+/**
+ * 켜고 끈다. **켤 때마다 15분 유예를 새로 건다** — 확인을 누르지 않으면 저절로 꺼진다.
+ * 끄는 쪽은 유예 없이 바로 끈다. 끄는 쪽으로는 잠길 수 없다(03-flows 2).
+ */
+export async function updateIpGuard(
+  ctx: Ctx,
+  input: { enabled: boolean; version: number },
+  currentIp: string | null,
+): Promise<void> {
+  requireManage(ctx)
+  await prisma.$transaction(async (tx) => {
+    const before = await settingOf(tx)
+    if (input.enabled) {
+      const list = await tx.ipAllowlist.findMany({ select: { cidr: true } })
+      assertKeepsMe(currentIp, list.map((x) => x.cidr))
+    }
+    const r = await tx.ipSetting.updateMany({
+      where: { id: 1, version: input.version },
+      data: input.enabled
+        ? { enabled: true, confirmedAt: null, pendingUntil: new Date(Date.now() + GRACE_MS), version: { increment: 1 } }
+        : { enabled: false, confirmedAt: null, pendingUntil: null, version: { increment: 1 } },
+    })
+    if (r.count === 0) throw new Conflict('그 사이 다른 곳에서 설정이 바뀌었습니다. 화면을 새로 고친 뒤 다시 하십시오.')
+    const after = await tx.ipSetting.findUniqueOrThrow({ where: { id: 1 } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'ip_setting', entityId: '1',
+      type: 'IP_GUARD_UPDATE', label: input.enabled ? 'IP 제한 켬 — 15분 안에 확인' : 'IP 제한 끔',
+      action: 'UPDATE', before, after,
+    })
+  })
+  invalidateGuard()
+}
+
+/**
+ * 유예 중인 설정을 확인한다. **누를 수 있다는 것 자체가 접속이 살아 있다는 증거다** — 켜진 뒤로는
+ * 목록 밖의 최고관리자가 이 화면에 오지 못한다(03-flows 2).
+ */
+export async function confirmIpGuard(
+  ctx: Ctx,
+  input: { version: number },
+  currentIp: string | null,
+): Promise<void> {
+  requireManage(ctx)
+  await prisma.$transaction(async (tx) => {
+    const before = await settingOf(tx)
+    const now = new Date()
+    if (stateOf(before, now) !== 'PENDING') throw new Conflict('확인을 기다리는 설정이 없습니다. 화면을 새로 고치십시오.')
+    const list = await tx.ipAllowlist.findMany({ select: { cidr: true } })
+    assertKeepsMe(currentIp, list.map((x) => x.cidr))
+    const r = await tx.ipSetting.updateMany({
+      where: { id: 1, version: input.version, enabled: true, confirmedAt: null, pendingUntil: { gt: now } },
+      data: { confirmedAt: now, pendingUntil: null, version: { increment: 1 } },
+    })
+    if (r.count === 0) throw new Conflict('그 사이 설정이 바뀌었거나 유예가 끝났습니다. 화면을 새로 고치십시오.')
+    const after = await tx.ipSetting.findUniqueOrThrow({ where: { id: 1 } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'ip_setting', entityId: '1',
+      type: 'IP_GUARD_CONFIRM', label: `IP 제한 확인 — ${currentIp}`,
+      action: 'UPDATE', before, after,
+    })
+  })
+  invalidateGuard()
+}
+
+/**
+ * 켜진 상태에서 목록을 고치면 **유예가 다시 걸린다.** 한 번 확인했다고 영구히 풀리면, 목록에서
+ * 자기 IP 를 빼도 자동 원복이 작동하지 않는다(02-data-model ip_setting).
+ */
+async function rearmIfOn(tx: Prisma.TransactionClient) {
+  const s = await settingOf(tx)
+  if (!s.enabled) return
+  await tx.ipSetting.update({
+    where: { id: 1 },
+    data: { confirmedAt: null, pendingUntil: new Date(Date.now() + GRACE_MS), version: { increment: 1 } },
+  })
+}
+
+export async function createIpAllow(
+  ctx: Ctx,
+  input: { cidr: string; note?: string | null },
+  currentIp: string | null,
+): Promise<{ id: string }> {
+  requireManage(ctx)
+  const cidr = normalizeCidr(input.cidr)
+  if (!cidr) {
+    throw new Invalid(`IPv4 주소나 대역으로 적습니다. 예: 203.0.113.7 또는 203.0.113.0/24 — /${MIN_PREFIX} 보다 넓은 대역은 받지 않습니다.`)
+  }
+  const note = input.note?.trim() || null
+  const id = await prisma.$transaction(async (tx) => {
+    const exists = await tx.ipAllowlist.findFirst({ where: { cidr } })
+    if (exists) throw new Conflict(`${cidr} 는 이미 목록에 있습니다.`)
+    const after = await tx.ipAllowlist.create({ data: { cidr, note, createdBy: ctx.userId } })
+    await rearmIfOn(tx)
+    await writeChangeLog(tx, ctx, {
+      entity: 'ip_allowlist', entityId: after.id,
+      type: 'IP_ALLOW_ADD', label: note ? `${cidr} (${note})` : cidr,
+      action: 'CREATE', after,
+    })
+    return after.id
+  })
+  invalidateGuard()
+  return { id }
+}
+
+export async function deleteIpAllow(ctx: Ctx, id: string, currentIp: string | null): Promise<void> {
+  requireManage(ctx)
+  await prisma.$transaction(async (tx) => {
+    const before = await tx.ipAllowlist.findUnique({ where: { id } })
+    if (!before) throw new NotFound()
+    const setting = await settingOf(tx)
+    if (setting.enabled) {
+      const rest = await tx.ipAllowlist.findMany({ where: { id: { not: id } }, select: { cidr: true } })
+      assertKeepsMe(currentIp, rest.map((x) => x.cidr))
+    }
+    await tx.ipAllowlist.delete({ where: { id } })
+    await rearmIfOn(tx)
+    await writeChangeLog(tx, ctx, {
+      entity: 'ip_allowlist', entityId: id,
+      type: 'IP_ALLOW_REMOVE', label: before.note ? `${before.cidr} (${before.note})` : before.cidr,
+      action: 'DELETE', before,
+    })
+  })
+  invalidateGuard()
+}
+
+// ── 접속 기록 ────────────────────────────────────────────
+
+/** 한 화면에 올리는 최근 기록 수. 1년치를 한 번에 내리지 않는다. */
+export const LOG_LIMIT = 200
+
+export async function listAccessLogs(
+  ctx: Ctx,
+  filter: { result?: 'SUCCESS' | 'FAIL' | 'BLOCKED' } = {},
+): Promise<AccessLogRowDto[]> {
+  requireLog(ctx)
+  const rows = await prisma.loginLog.findMany({
+    where: filter.result ? { result: filter.result } : {},
+    orderBy: { at: 'desc' },
+    take: LOG_LIMIT,
+    select: {
+      id: true, at: true, userId: true, attemptedId: true, ip: true, result: true,
+      failReason: true, newDevice: true, device: { select: { label: true } },
+    },
+  })
+  const emails = await prisma.user.findMany({
+    where: { id: { in: [...new Set(rows.map((r) => r.userId).filter((x): x is string => Boolean(x)))] } },
+    select: { id: true, email: true },
+  })
+  const byId = new Map(emails.map((u) => [u.id, u.email]))
+  return rows.map((r) => ({
+    id: r.id,
+    at: kstStamp(r.at),
+    account: (r.userId ? byId.get(r.userId) : null) ?? r.attemptedId,
+    ip: r.ip,
+    result: r.result,
+    failReason: r.failReason,
+    device: r.device?.label ?? null,
+    newDevice: r.newDevice,
+  }))
+}
+
+// ── 자동 차단 ────────────────────────────────────────────
+
+export async function listBlocks(ctx: Ctx): Promise<{ active: BlockDto[]; released: BlockDto[] }> {
+  requireLog(ctx)
+  const [active, released] = await Promise.all([
+    prisma.block.findMany({ where: { releasedAt: null }, orderBy: { blockedAt: 'desc' } }),
+    prisma.block.findMany({ where: { releasedAt: { not: null } }, orderBy: { releasedAt: 'desc' }, take: 50 }),
+  ])
+  const all = [...active, ...released]
+  const names = await userNames(all.flatMap((b) => [b.userId, b.releasedBy]))
+  const dto = (b: (typeof all)[number]): BlockDto => ({
+    id: b.id,
+    ip: b.ip,
+    reason: b.reason,
+    target: b.userId ? names.get(b.userId) ?? null : null,
+    blockedAt: kstStamp(b.blockedAt),
+    permanent: b.permanent,
+    releasedBy: b.releasedBy ? names.get(b.releasedBy) ?? null : null,
+    releasedAt: b.releasedAt ? kstStamp(b.releasedAt) : null,
+    version: b.version,
+  })
+  return { active: active.map(dto), released: released.map(dto) }
+}
+
+/** 해제한다. 영구 차단도 풀 수 있다 — 잘못 올린 것을 되돌릴 길은 남긴다(03-flows 3). */
+export async function releaseBlock(ctx: Ctx, id: string, input: { version: number }): Promise<void> {
+  requireRelease(ctx)
+  await prisma.$transaction(async (tx) => {
+    const before = await tx.block.findUnique({ where: { id } })
+    if (!before) throw new NotFound()
+    if (before.releasedAt) throw new Conflict('이미 해제된 차단입니다.')
+    const r = await tx.block.updateMany({
+      where: { id, version: input.version, releasedAt: null },
+      data: { releasedAt: new Date(), releasedBy: ctx.userId, version: { increment: 1 } },
+    })
+    if (r.count === 0) throw new Conflict('그 사이 차단이 바뀌었습니다. 화면을 새로 고치십시오.')
+    const after = await tx.block.findUniqueOrThrow({ where: { id } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'block', entityId: id,
+      type: 'BLOCK_RELEASE', label: before.permanent ? `${before.ip} (영구)` : before.ip,
+      action: 'UPDATE', before, after,
+    })
+  })
+  invalidateBlocks()
+}
+
+/** 영구 차단으로 올린다 — "검토했고 계속 막는다". 해제할 수 있는 것은 같다. */
+export async function escalateBlock(ctx: Ctx, id: string, input: { version: number }): Promise<void> {
+  requireRelease(ctx)
+  await prisma.$transaction(async (tx) => {
+    const before = await tx.block.findUnique({ where: { id } })
+    if (!before) throw new NotFound()
+    if (before.releasedAt) throw new Conflict('해제된 차단은 영구로 올릴 수 없습니다.')
+    if (before.permanent) throw new Conflict('이미 영구 차단입니다.')
+    const r = await tx.block.updateMany({
+      where: { id, version: input.version, releasedAt: null },
+      data: { permanent: true, version: { increment: 1 } },
+    })
+    if (r.count === 0) throw new Conflict('그 사이 차단이 바뀌었습니다. 화면을 새로 고치십시오.')
+    const after = await tx.block.findUniqueOrThrow({ where: { id } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'block', entityId: id,
+      type: 'BLOCK_PERMANENT', label: before.ip,
+      action: 'UPDATE', before, after,
+    })
+  })
+  invalidateBlocks()
+}

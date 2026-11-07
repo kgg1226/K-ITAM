@@ -54,7 +54,7 @@
 
 ## R-1 · `eol` 이 상태 변경을 기록하지 않는다
 
-**상태**: 닫힘(d1a8125) — `upsertHwSupport`·`removeHwSupport`(R-6 다 에서 `deleteHwSupport` 로 이름을 바꿨다) 만. **`confirmEol` 은 아래 "정할 것" 이 미결이라 그대로다** — `tests/arch/service.test.ts` 의 `PENDING` 에 이유와 함께 걸려 있고, 결정이 나면 그 줄을 지운다 · **중요도**: 상 · **설계 변경**: 불필요 (설계가 이미 요구함)
+**상태**: 닫힘(d1a8125) — `upsertHwSupport`·`removeHwSupport`(R-6 다 에서 `deleteHwSupport` 로 이름을 바꿨다). `confirmEol` 은 "정할 것" 결정(2026-11-07, 예외로 둔다) 뒤 닫힘(08a724b) — `PENDING` 을 비우고 `LOG_EXEMPT_TABLES` 로 옮겼다 · **중요도**: 상 · **설계 변경**: 불필요 (설계가 이미 요구함)
 
 ### 무엇
 
@@ -110,6 +110,8 @@ await prisma.$transaction(async (tx) => {
 **2026-11-07 결정 — 1번(예외로 둔다).** `eol_review` 자체를 이력으로 인정하고 `change_log` 는 생략한다. `rulebook/03-service.md` 의 "이력을 따로 남기지 않는 두 자리" 에 `cost_accrual` 과 나란히 적었다.
 
 남은 일은 코드 쪽뿐이다 — `tests/arch/service.test.ts` 의 `PENDING` 에서 `eol/confirmEol` 을 빼고 `LOG_EXEMPT_TABLES` 로 옮긴다. 미결이 아니라 규정이 된 것이므로, 언젠가 지워야 할 `PENDING` 에 남겨 두면 안 된다.
+
+**코드 반영 — 08a724b.** 옮기자 가드가 빨개졌다. 예외는 이력만 면제하는데 `confirmEol` 은 트랜잭션도 열지 않았기 때문이다. 쓰기를 `$transaction` 으로 감쌌다. 가드는 `LOG_EXEMPT_TABLES` 가 위 표와 같은지 문서를 읽어 보고, 예외 표마다 그것을 쓰는 service 함수가 있는지도 본다 — 그래서 service 가 쓰지 않는 `osEol` 을 목록에서 뺐다.
 
 ### 완료 조건
 
