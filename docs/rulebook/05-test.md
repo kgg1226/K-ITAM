@@ -14,11 +14,12 @@
 | 출처 IP 는 `core/http/client-ip.ts` 한 곳 · Better Auth 도 `X-Real-IP` (절대 규칙 8) | `tests/arch/ip.test.ts` | 없음 | 저장할 때마다 |
 | 손으로 쓴 마이그레이션의 시각 칸은 `timestamp(3)` · 정정은 UTC 명시 | `tests/arch/migration.test.ts` | 없음 | 저장할 때마다 |
 | `change_log` 예외 표가 03-service 목록과 같음 | `tests/arch/service.test.ts` | 없음 | 저장할 때마다 |
+| CSV 가 바꾸는 열이 03-flows 14 의 표와 같음 · 사고·실사·CIA 는 빠짐 | `tests/arch/import-columns.test.ts` | 없음 | 저장할 때마다 |
 | service (인가·트랜잭션 포함) | `modules/<이름>/tests/` | 테스트 DB | 커밋 전 |
 | 스키마 제약 (CHECK·부분 인덱스) | `tests/schema/` | 테스트 DB | 마이그레이션을 건드릴 때 |
+| 브라우저 경로 | `e2e/` | 테스트 DB | 배포 전 |
 
 DB 테스트의 정리는 `tests/db/clean.ts` 의 `cleanDb()` 하나를 쓴다. 파일마다 따로 적으면 테이블을 더할 때 한 곳을 빠뜨려, 자기 코드와 무관한 이유로 다른 스위트가 빨개진다.
-| 브라우저 경로 | `tests/e2e/` | 테스트 DB | 배포 전 |
 
 ## 규칙 함수 테스트
 
