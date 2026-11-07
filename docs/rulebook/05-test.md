@@ -11,6 +11,9 @@
 | 공유 라벨·금액 표기는 한 곳 · service 이름 접두어 | `tests/arch/shared.test.ts` · `service.test.ts` | 없음 | 저장할 때마다 |
 | 디자인 토큰 — 선언·리터럴 색·대문자 머리글·문서와 css 일치 | `tests/arch/design.test.ts` | 없음 | 저장할 때마다 |
 | `[id]` 화면이 경로 값을 `uuidOr404` 로 받음 | `tests/arch/route.test.ts` | 없음 | 저장할 때마다 |
+| 출처 IP 는 `core/http/client-ip.ts` 한 곳 · Better Auth 도 `X-Real-IP` (절대 규칙 8) | `tests/arch/ip.test.ts` | 없음 | 저장할 때마다 |
+| 손으로 쓴 마이그레이션의 시각 칸은 `timestamp(3)` · 정정은 UTC 명시 | `tests/arch/migration.test.ts` | 없음 | 저장할 때마다 |
+| `change_log` 예외 표가 03-service 목록과 같음 | `tests/arch/service.test.ts` | 없음 | 저장할 때마다 |
 | service (인가·트랜잭션 포함) | `modules/<이름>/tests/` | 테스트 DB | 커밋 전 |
 | 스키마 제약 (CHECK·부분 인덱스) | `tests/schema/` | 테스트 DB | 마이그레이션을 건드릴 때 |
 
