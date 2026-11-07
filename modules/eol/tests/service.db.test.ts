@@ -192,6 +192,18 @@ describe('확인 기록', () => {
     expect(saved.note).toBe('벤더 문서 확인')
   })
 
+  it('확인은 eol_review 한 줄이 이력이다 — change_log 를 따로 남기지 않는다 (03-service)', async () => {
+    const a = await pc()
+    await eolRow({ eolDate: PAST })
+    await eolRow({ release: '11-24h2', edition: 'w', eolDate: FUTURE })
+    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+    const logsBefore = await prisma.changeLog.count()
+
+    await confirmEol(admin, { assetId: a.id })
+    expect(await prisma.eolReview.count()).toBe(1)
+    expect(await prisma.changeLog.count()).toBe(logsBefore)
+  })
+
   it('OS 가 바뀌면 확인이 무효가 되어 재확인 필요가 된다', async () => {
     const a = await pc()
     await eolRow({ eolDate: PAST })
