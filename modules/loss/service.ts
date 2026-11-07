@@ -1,0 +1,128 @@
+// 분실 신고와 판정(03-flows 8). 층 2.
+//
+// 사고 상태는 자산(lifecycle 의 표)의 칸이다. 이 모듈은 자산을 직접 고치지 않는다 — 읽기는
+// lifecycle.reads, 쓰기는 core/app/asset 의 changeIncident(상태 변경과 이력이 한 트랜잭션).
+
+import { prisma } from '@/core/infra/db'
+import { unitOfWork } from '@/core/infra/prisma/asset-repo'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { canJudgeLoss, canReportLost } from '@/core/domain/auth/policy'
+import { Invalid, NotFound } from '@/core/domain/errors'
+import { changeIncident } from '@/core/app/asset/incident'
+import { notify } from '@/core/app/notify'
+import { findIncidentAsset, listIncidentAssets, listIncidentEvents } from '@/modules/lifecycle/reads'
+import type { IncidentEventRowDto, IncidentRowDto, ReportTargetDto } from './dto'
+
+/** 판정은 관리자만. 권한이 없으면 404 — 화면이 있다는 것도 드러내지 않는다(07-permissions). */
+function requireJudge(ctx: Ctx) {
+  if (!canJudgeLoss(ctx)) throw new NotFound()
+}
+
+/** 사유. 판정 사유에 무엇을 했는지 적는다 — 체크리스트 상태를 따로 저장하지 않는다(03-flows 8). */
+function reasonOf(raw: string | null | undefined): string {
+  const v = raw?.trim() ?? ''
+  if (!v) throw new Invalid('사유를 적어야 합니다.')
+  if (v.length > 200) throw new Invalid('사유는 200자까지입니다.')
+  return v
+}
+
+async function actorNames(ids: (string | null)[]): Promise<Map<string, string>> {
+  const want = [...new Set(ids.filter((x): x is string => Boolean(x)))]
+  if (want.length === 0) return new Map()
+  const rows = await prisma.user.findMany({ where: { id: { in: want } }, select: { id: true, name: true, email: true } })
+  return new Map(rows.map((u) => [u.id, u.name || u.email]))
+}
+
+// ── 신고 (확인 1: 사용자 재확인) ─────────────────────────
+
+/** 신고할 수 있는 자산인가. 아니면 404 — 남의 자산이 있다는 것도 드러내지 않는다. */
+async function reportable(ctx: Ctx, assetId: string) {
+  const a = await findIncidentAsset(ctx, assetId)
+  if (!a || !canReportLost(ctx, a) || a.incidentStatus !== 'NONE' || a.opStatus === 'DISPOSED') {
+    throw new NotFound()
+  }
+  return a
+}
+
+/** 신고 확인 화면에 다시 보여 줄 자산. */
+export async function getReportTarget(ctx: Ctx, assetId: string): Promise<ReportTargetDto> {
+  const a = await reportable(ctx, assetId)
+  return { assetId: a.id, assetNo: a.assetNo, name: a.name, holderName: a.holderName }
+}
+
+export async function reportLoss(ctx: Ctx, input: { assetId: string; reason: string }): Promise<void> {
+  const a = await reportable(ctx, input.assetId)
+  const note = reasonOf(input.reason)
+  await changeIncident(unitOfWork, {
+    assetId: a.id, action: 'REPORT', actorId: ctx.userId, note, source: 'ui',
+  })
+  // 커밋 뒤에 알린다 — 알림 실패가 신고를 되돌리지 않게(04-architecture "트랜잭션 경계").
+  await notify({
+    kind: 'LOST_REPORTED',
+    title: `분실 신고 — ${a.assetNo} ${a.name}`,
+    body: `${a.assetNo} ${a.name} 이(가) 분실 의심으로 신고되었습니다. 사유: ${note}\n분실 처리 화면에서 체크리스트를 보고 판정하십시오.`,
+    targetId: a.id,
+  })
+}
+
+// ── 판정 (확인 2: 관리자) ─────────────────────────────────
+
+export async function listIncidents(ctx: Ctx): Promise<{
+  awaiting: IncidentRowDto[]
+  lost: IncidentRowDto[]
+  recent: IncidentEventRowDto[]
+}> {
+  requireJudge(ctx)
+  const [assets, events] = await Promise.all([listIncidentAssets(ctx), listIncidentEvents(ctx, 100)])
+  // 자산마다 지금 상태가 된 가장 최근 사건 — 신고 사유나 실사 승격을 함께 보여 준다
+  const cause = new Map<string, (typeof events)[number]>()
+  for (const e of events) {
+    if ((e.type === 'LOST_REPORT' || e.type === 'AUDIT_ESCALATE') && !cause.has(e.assetId)) cause.set(e.assetId, e)
+  }
+  const names = await actorNames(events.map((e) => e.actorId))
+  const row = (a: (typeof assets)[number]): IncidentRowDto => ({
+    assetId: a.id,
+    assetNo: a.assetNo,
+    name: a.name,
+    holderName: a.holderName,
+    incidentStatus: a.incidentStatus as IncidentRowDto['incidentStatus'],
+    auditFlag: a.auditFlag,
+    highConfidentiality: a.ciaC >= 3,
+    version: a.version,
+    reportedAt: cause.get(a.id)?.at ?? null,
+    reportNote: cause.get(a.id)?.note ?? null,
+  })
+  return {
+    awaiting: assets.filter((a) => a.incidentStatus === 'SUSPECT_LOST' || a.incidentStatus === 'INVESTIGATING').map(row),
+    lost: assets.filter((a) => a.incidentStatus === 'LOST').map(row),
+    recent: events.slice(0, 30).map((e) => ({
+      id: e.id, at: e.at, assetId: e.assetId, assetNo: e.assetNo,
+      type: e.type as IncidentEventRowDto['type'], note: e.note,
+      actor: e.source === 'system' ? null : (e.actorId ? names.get(e.actorId) ?? null : null),
+    })),
+  }
+}
+
+/** 분실 확정 — 분실 의심·조사 중에서. */
+export async function confirmLoss(
+  ctx: Ctx,
+  input: { assetId: string; reason: string; version: number },
+): Promise<void> {
+  requireJudge(ctx)
+  await changeIncident(unitOfWork, {
+    assetId: input.assetId, action: 'CONFIRM', actorId: ctx.userId,
+    note: reasonOf(input.reason), source: 'ui', version: input.version,
+  })
+}
+
+/** 종결 — 오탐·정상 종결, 그리고 분실 확정 뒤 되찾음. 기록은 남는다. */
+export async function dismissLoss(
+  ctx: Ctx,
+  input: { assetId: string; reason: string; version: number },
+): Promise<void> {
+  requireJudge(ctx)
+  await changeIncident(unitOfWork, {
+    assetId: input.assetId, action: 'DISMISS', actorId: ctx.userId,
+    note: reasonOf(input.reason), source: 'ui', version: input.version,
+  })
+}

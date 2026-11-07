@@ -1,0 +1,35 @@
+import { requireCtx } from '@/core/auth/require-ctx'
+import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
+import { getReportTarget } from '../service'
+import { ko } from '../locales/ko'
+import { ReportForm } from './report-form'
+
+/**
+ * 분실 신고 — 확인 1: 사용자 재확인(03-flows 8). 자산 상세의 "분실 신고" 가 여기로 온다.
+ * 신고할 수 없는 자산(남의 자산·판정 중·폐기)이면 404 — 있다는 것도 드러내지 않는다.
+ */
+export default async function ReportPage(props: {
+  params: Promise<{ locale: string }>
+  searchParams: Promise<{ asset?: string }>
+}) {
+  const ctx = await requireCtx()
+  const { locale } = await props.params
+  const assetId = uuidOr404((await props.searchParams).asset ?? '')
+  const a = await orNotFound(getReportTarget(ctx, assetId))
+
+  return (
+    <section className="incidents incidents--report">
+      <header className="incidents__head">
+        <h1>{ko.reportTitle}</h1>
+        <p>{ko.reportHelp}</p>
+      </header>
+      <div className="card">
+        <dl>
+          <dt>{ko.lossColAsset}</dt><dd><span className="mono">{a.assetNo}</span> {a.name}</dd>
+          <dt>{ko.colHolder}</dt><dd>{a.holderName ?? '—'}</dd>
+        </dl>
+      </div>
+      <ReportForm assetId={a.assetId} back={`/${locale}/assets/${a.assetId}`} />
+    </section>
+  )
+}
