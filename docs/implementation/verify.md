@@ -524,7 +524,7 @@ LD_PRELOAD=/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1 \
 echo "+16m" > /tmp/ft.rc   # 다음 요청에서 loadGuard() 가 끈다
 ```
 
-`TZ` 만 바꿔서는 안 된다 — 유예는 시각 차이로 판정하므로 시간대와 무관하다.
+`TZ` 만 바꿔서는 안 된다 — 유예는 시각 차이로 판정하므로 시간대와 무관하다. 단계 6 에서 이 방법으로 확인했다(2026-11-07) — 켜고 확인하지 않은 채 목록 밖 최고관리자 403, 서버 시계 +16분 뒤 200, `ip_setting.enabled` 거짓, `change_log` 에 `IP_GUARD_UPDATE / system / 수행자 없음` 한 줄.
 
 ### 만료 알림과 스케줄러 (단계 4-E)
 
