@@ -11,7 +11,7 @@
 | postgres | 데이터베이스 | unless-stopped |
 | backup | 덤프 생성과 S3 업로드 | unless-stopped |
 
-볼륨 네 개: `pgdata`, `uploads`, `imports`, `exports`. 다만 첨부·원본 CSV·내보내기는 S3 로 보내므로 볼륨은 임시 공간이다.
+볼륨 네 개: `pgdata`, `uploads`, `imports`, `exports`. 다만 첨부·내보내기는 S3 로 보내므로 볼륨은 임시 공간이다. **원본 CSV 는 지금 DB(`stored_file`)에 둔다**(2026-11-07) — S3 가 아직 붙지 않았다. `FileStore` 창구 뒤에 있어 S3 구현으로 바꿔 끼우면 된다.
 
 backup 을 별도 컨테이너로 두는 이유는 앱이 죽어도 백업은 계속 돌아야 하기 때문이다.
 
@@ -43,7 +43,7 @@ proxy_set_header X-Forwarded-For "";             # 비워서 넘김
 | 데이터베이스 | pg_dump → S3 | 매일 04:00 | 30일 |
 | 디스크 전체 | EBS 스냅샷 | 주 1회 | 8주 |
 | 첨부 파일 | S3 (원본이 S3) | 상시 | 30일 버전 |
-| 원본 CSV | S3 | 상시 | 1개월 |
+| 원본 CSV | DB (`stored_file`) → 나중에 S3 | 상시 | 1개월 |
 | 월간 내보내기 | S3 | 생성 즉시 | 5년 |
 | 설정·환경 파일 | 저장소 + S3 | 변경 시 | 무기한 |
 
@@ -95,7 +95,8 @@ IP 유예 만료는 이 표에 없다. 아래 "어디서 도나"를 본다.
 |---|---|
 | `asset_event` 3년 경과 | 삭제 |
 | `login_log` 1년 경과 | 삭제 |
-| `import_batch` 와 S3 원본 1개월 경과 | 삭제 |
+| CSV 원본 1개월 경과 | 원본만 삭제(`import_batch.fileKey` 를 비움) |
+| `import_batch`·`import_conflict` 3개월 경과 | 삭제 — 되돌리기 기간(3개월)이 끝난 뒤 |
 | `notification_log` 1년 경과 | 삭제 |
 | `person.retainUntil` 경과 | **삭제하지 않고 담당자에게 알림.** 확인 후 수동 파기하며 `person_disposal` 에 기록 |
 
