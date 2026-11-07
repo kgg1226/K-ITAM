@@ -1,7 +1,8 @@
 // 날짜 한 칸(YYYY-MM-DD)을 다루는 순수 함수. 외부 라이브러리를 쓰지 않는다.
 //
 // 시각 규정 — docs/design/05-operations.md
-//  - 날짜만 쓰는 칸(보증·EOL·보관 기한)은 UTC 자정으로 저장하고 자른 문자열로 읽는다. 왕복이 어긋나지 않는다.
+//  - 날짜만 쓰는 칸(보증·EOL·보관 기한)은 UTC 자정으로 저장하고 자른 문자열로 읽는다(dayOf). 왕복이 어긋나지 않는다.
+//  - 시각 칸을 날짜로 보여줄 때는 한국 시각으로 바꿔 자른다(kstDayOf). dayOf 를 쓰면 UTC 날짜가 나온다.
 //  - "오늘" 은 한국 시각으로 센다. 자산번호의 연도도 한국 달력 연도다.
 //    UTC 로 세면 한국에서 1월 1일 오전 8시에 등록한 자산에 작년 연도가 붙는다.
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000
@@ -36,9 +37,23 @@ export function kstStamp(at: Date | string): string {
   return new Date(d.getTime() + KST_OFFSET_MS).toISOString().replace('T', ' ').slice(0, 16)
 }
 
-/** 날짜 칸을 화면용 문자열로. 저장이 UTC 자정이므로 그대로 자른다. */
+/**
+ * **날짜 전용 칸**(`@db.Date`)을 화면용 문자열로. 저장이 UTC 자정이므로 그대로 자른다.
+ *
+ * 시각 칸(`createdAt`·`fetchedAt` 처럼 `@db.Date` 가 아닌 것)에 쓰면 UTC 날짜가 나와
+ * 한국 시각 00~09시에 전날이 된다. 그 칸은 `kstDayOf()` 다(리뷰 01 R-8).
+ * `tests/arch/day.test.ts` 가 `.prisma` 를 읽어 인자가 날짜 칸인지 본다.
+ */
 export function dayOf(d: Date | null): string | null {
   return d ? d.toISOString().slice(0, 10) : null
+}
+
+/**
+ * **시각 칸**의 한국 날짜 'YYYY-MM-DD'. 수집일처럼 시각을 날짜로만 보여줄 때 쓴다.
+ * `kstStamp(at).slice(0, 10)` 을 화면마다 적지 않게 여기 둔다.
+ */
+export function kstDayOf(at: Date | null): string | null {
+  return at ? new Date(at.getTime() + KST_OFFSET_MS).toISOString().slice(0, 10) : null
 }
 
 /** 화면에서 받은 'YYYY-MM-DD' 를 저장용 Date 로. */

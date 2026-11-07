@@ -5,7 +5,7 @@ import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canManageEol, canReadEol } from '@/core/domain/auth/policy'
 import { Invalid, NotFound } from '@/core/domain/errors'
-import { dayOf, daysBetween, kstStamp, kstToday } from '@/core/domain/day'
+import { dayOf, daysBetween, kstDayOf, kstStamp, kstToday } from '@/core/domain/day'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { listOsAssets } from '@/modules/lifecycle/reads'
 import type { EolRowDto, EolSummaryDto, HwSupportDto } from './dto'
@@ -40,7 +40,8 @@ async function loadEolMap() {
     const list = map.get(k) ?? []
     list.push({ edition: r.edition, eolDate: dayOf(r.eolDate)!, label: r.label, policyLink: r.policyLink })
     map.set(k, list)
-    const day = dayOf(r.fetchedAt)
+    // fetchedAt 은 시각 칸이다. dayOf 로 자르면 한국 00~09시에 수집일이 전날이 된다(R-8).
+    const day = kstDayOf(r.fetchedAt)
     if (day && (!fetchedOn || day > fetchedOn)) fetchedOn = day
   }
   return { map, fetchedOn }
