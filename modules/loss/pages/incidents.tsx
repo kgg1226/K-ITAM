@@ -1,0 +1,96 @@
+import Link from 'next/link'
+import { requireCtx } from '@/core/auth/require-ctx'
+import { orNotFound } from '@/core/http/page-guard'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
+import { listIncidents } from '../service'
+import type { IncidentRowDto } from '../dto'
+import { ko } from '../locales/ko'
+import { JudgeForm } from './judge-form'
+
+/**
+ * 분실 처리 — 확인 2: 관리자 판정(03-flows 8). 판정을 기다리는 것이 위, 분실 확정이 아래.
+ * 체크리스트는 상태를 저장하지 않는다 — 판정 사유에 무엇을 했는지 적는다.
+ */
+export default async function IncidentsPage(props: { params: Promise<{ locale: string }> }) {
+  const ctx = await requireCtx()
+  const { locale } = await props.params
+  const { awaiting, lost, recent } = await orNotFound(listIncidents(ctx))
+
+  const cause = (r: IncidentRowDto) =>
+    r.incidentStatus === 'INVESTIGATING' && !r.reportNote ? ko.lossAuditCause : (r.reportNote ?? '—')
+
+  return (
+    <section className="incidents">
+      <Tabs items={tabsOf(ctx, '/incidents')} current="/incidents" locale={locale} />
+      <header className="incidents__head">
+        <h1>{ko.lossTitle}</h1>
+        <p>{ko.lossHelp}</p>
+      </header>
+
+      <div className="incidents__check card">
+        <h2>{ko.checklistTitle}</h2>
+        <ol>{ko.checklist.map((c) => <li key={c}>{c}</li>)}</ol>
+      </div>
+
+      <h2 className="incidents__sub">{ko.lossAwaiting} <span className="count">{awaiting.length}</span></h2>
+      {awaiting.length === 0 ? <p className="empty">{ko.lossAwaitingEmpty}</p> : (
+        <div className="table-scroll">
+          <table className="incidents__table">
+            <thead>
+              <tr><th>{ko.lossColAsset}</th><th>{ko.colStatus}</th><th>{ko.lossColCause}</th><th>{ko.lossColActions}</th></tr>
+            </thead>
+            <tbody>
+              {awaiting.map((r) => (
+                <tr key={r.assetId}>
+                  <td>
+                    <Link href={`/${locale}/assets/${r.assetId}`} className="mono">{r.assetNo}</Link>
+                    <span className="incidents__name">{r.name}</span>
+                    <span className="form-help">{r.holderName ?? '—'}</span>
+                    {r.highConfidentiality && <span className="tag tag--warn">{ko.lossHighC}</span>}
+                  </td>
+                  <td><span className={`chip chip--${r.incidentStatus.toLowerCase()}`}>{ko.incidentStatus[r.incidentStatus]}</span></td>
+                  <td>{cause(r)}{r.reportedAt && <span className="form-help"> {r.reportedAt}</span>}</td>
+                  <td><JudgeForm assetId={r.assetId} version={r.version} mode="judge" /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <h2 className="incidents__sub">{ko.lossLostTitle} <span className="count">{lost.length}</span></h2>
+      {lost.length === 0 ? <p className="empty">{ko.lossLostEmpty}</p> : (
+        <div className="table-scroll">
+          <table className="incidents__table">
+            <tbody>
+              {lost.map((r) => (
+                <tr key={r.assetId}>
+                  <td>
+                    <Link href={`/${locale}/assets/${r.assetId}`} className="mono">{r.assetNo}</Link>
+                    <span className="incidents__name">{r.name}</span>
+                  </td>
+                  <td><JudgeForm assetId={r.assetId} version={r.version} mode="recover" /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {recent.length > 0 && (
+        <details className="incidents__recent">
+          <summary>{ko.lossRecent} <span className="count">{recent.length}</span></summary>
+          <ul>
+            {recent.map((e) => (
+              <li key={e.id}>
+                <span className="num">{e.at}</span> · <span className="mono">{e.assetNo}</span> · {ko.lossEvent[e.type]}
+                {' · '}{e.actor ?? ko.lossSystem}{e.note && <> — {e.note}</>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  )
+}

@@ -12,13 +12,6 @@ export const ko = {
   colTags: '꼬리표',
   colWarranty: '보증',
 
-  opStatus: {
-    IN_USE: '사용 중', WIPE_PENDING: '초기화 대기', IN_STOCK: '재고',
-    REPAIR: '수리 중', DISPOSED: '폐기',
-  } as Record<string, string>,
-  incidentStatus: {
-    NONE: '', SUSPECT_LOST: '분실 의심', INVESTIGATING: '조사 중', LOST: '분실',
-  } as Record<string, string>,
   auditTag: '실사 미확인',
   expired: '만료',
   dLeft: '일 남음',

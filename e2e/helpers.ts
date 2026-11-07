@@ -19,60 +19,72 @@ function must(name: string): string {
 }
 
 /**
- * 로그인. `BETTER_AUTH_URL` 이 localhost 라 127.0.0.1 로 들어가면 403 이 난다 —
+ * 로그인 화면에서 한 번 시도한다. **속도 제한(10초 1회, 03-flows 1)에 걸리면 화면이 보여 주는
+ * 남은 초를 기다렸다가 다시 누른다** — 틀린 비밀번호 뒤 바른 비밀번호로 곧바로 다시 들어가는
+ * 길(재실행)이 그렇다. `BETTER_AUTH_URL` 이 localhost 라 127.0.0.1 로 들어가면 403 이 난다 —
  * baseURL 을 그대로 쓴다.
+ *
+ * @returns 들어갔으면(메뉴나 변경 화면) true, 비밀번호가 틀렸으면 false
  */
-export async function login(page: Page) {
-  await page.goto('/ko/login')
-  await page.fill('#email', ADMIN.email)
-  await page.fill('#password', ADMIN.password)
-  await page.click('button[type=submit]')
+async function submitLogin(page: Page, password: string): Promise<boolean> {
+  if (!page.url().includes('/login')) await page.goto('/ko/login')
+  const button = page.locator('button[type=submit]')
+  for (let i = 0; i < 4; i++) {
+    await page.fill('#email', ADMIN.email)
+    await page.fill('#password', password)
+    await expect(button).toBeEnabled({ timeout: 15_000 })
+    // 화면의 문구가 아니라 **응답 코드로** 판정한다. 앞 시도의 오류 문구가 남아 있으면 새 결과로 잘못 읽는다.
+    const [res] = await Promise.all([
+      page.waitForResponse((r) => r.url().includes('/api/auth/sign-in/email'), { timeout: 20_000 }),
+      button.click(),
+    ])
+    if (res.status() === 429) {
+      // 화면이 남은 초를 보여 주는지도 여기서 본다 — 보여 주지 않으면 "먹통" 이다(R-9)
+      await expect(page.locator('main.login p[role=alert]')).toContainText('초 뒤에 다시 시도')
+      await expect(button).toBeEnabled({ timeout: 15_000 })
+      continue
+    }
+    if (!res.ok()) return false
+    // **`aside nav a` 만으로는 들어왔는지 알 수 없다.** 비밀번호 변경 화면에도 메뉴가 보인다 —
+    // 그것을 성공으로 읽어 로그인이 조용히 실패했다(07-pitfalls 47). 변경 화면이면 #cur 가 있다.
+    await page.waitForSelector('#cur, aside nav a', { timeout: 20_000 })
+    return true
+  }
+  throw new Error('속도 제한이 풀리지 않는다 — 네 번 기다려도 429 다')
+}
 
-  // **`aside nav a` 로는 들어왔는지 알 수 없다.** 레이아웃이 메뉴를 그리므로 비밀번호
-  // 변경 화면에도 메뉴가 14개 보인다 — 그것을 성공으로 읽어 로그인이 조용히 실패했다
-  // (07-pitfalls 47). `/password` 가 아닌 곳에 도달한 것으로 판정한다.
-  await page.waitForSelector('#cur, aside nav a', { timeout: 20_000 })
-
-  // 시드 계정은 최초 로그인에서 비밀번호 변경이 강제된다. 빈 DB 에 시드만 넣고
-  // 돌리면 반드시 만나는 길이다. 두 번째 실행부터는 이미 바뀌어 있어 건너뛴다.
-  if (page.url().includes('/password')) {
-    await page.fill('#cur', ADMIN.password)
+/** 시드 계정은 최초 로그인에서 비밀번호 변경이 강제된다. 빈 DB 에 시드만 넣고 돌리면 반드시 만나는 길이다. */
+async function finishForcedChange(page: Page, current: string) {
+  if (!page.url().includes('/password')) return
+  const finish = page.locator('button:has-text("마무리하고 들어가기")')
+  if (await finish.count()) await finish.click()
+  else {
+    await page.fill('#cur', current)
     await page.fill('#new', ADMIN.newPassword)
     await page.fill('#again', ADMIN.newPassword)
     await page.click('button[type=submit]')
   }
+}
+
+export async function login(page: Page) {
+  if (!(await submitLogin(page, ADMIN.password))) throw new Error('처음 비밀번호로 들어가지 못했다')
+  await finishForcedChange(page, ADMIN.password)
   await page.waitForURL((u) => !u.pathname.includes('/password'), { timeout: 20_000 })
   await page.waitForSelector('aside nav a', { timeout: 20_000 })
 }
 
 /**
  * 두 번째 실행부터는 비밀번호가 바뀌어 있으므로 **바뀐 값으로 들어가야 한다.**
- * 처음 값으로만 시도하면 재실행이 막힌다.
+ * 처음 값으로만 시도하면 재실행이 막힌다. 처음 값이 틀리면 그 시도가 속도 제한 바구니를 쓰므로
+ * 바뀐 값의 시도는 남은 초를 기다린 뒤에 간다(submitLogin).
  */
 export async function loginEither(page: Page) {
-  try {
-    await login(page)
-  } catch {
-    await page.goto('/ko/login')
-    await page.fill('#email', ADMIN.email)
-    await page.fill('#password', ADMIN.newPassword)
-    await page.click('button[type=submit]')
-    // 바뀐 값으로 들어오면 강제 화면은 지나갔다. 그래도 플래그가 남아 있을 수 있으므로
-    // 마무리 버튼이 보이면 눌러 준다.
-    await page.waitForSelector('#cur, aside nav a', { timeout: 20_000 })
-    if (page.url().includes('/password')) {
-      const finish = page.locator('button:has-text("마무리하고 들어가기")')
-      if (await finish.count()) await finish.click()
-      else {
-        await page.fill('#cur', ADMIN.newPassword)
-        await page.fill('#new', ADMIN.newPassword)
-        await page.fill('#again', ADMIN.newPassword)
-        await page.click('button[type=submit]')
-      }
-    }
-    await page.waitForURL((u) => !u.pathname.includes('/password'), { timeout: 20_000 })
-    await page.waitForSelector('aside nav a', { timeout: 20_000 })
-  }
+  const ok = (await submitLogin(page, ADMIN.password)) || (await submitLogin(page, ADMIN.newPassword))
+  if (!ok) throw new Error('처음 값으로도 바뀐 값으로도 들어가지 못했다')
+  // 바뀐 값으로 들어와도 플래그가 남아 있을 수 있다 — 마무리 버튼이 보이면 눌러 준다
+  await finishForcedChange(page, ADMIN.password)
+  await page.waitForURL((u) => !u.pathname.includes('/password'), { timeout: 20_000 })
+  await page.waitForSelector('aside nav a', { timeout: 20_000 })
 }
 
 /** 화면이 조용히 깨지지 않았는지. 콘솔 오류와 가로 넘침을 함께 본다. */

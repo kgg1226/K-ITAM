@@ -87,4 +87,5 @@ const parsed = validateAttrs(classId, input.attrs)
 | 권한 변경 | 5년 |
 | 접속 기록 | 1년 |
 | 월간 내보내기 | 5년 |
-| 원본 CSV | 1개월 |
+| 원본 CSV | 1개월 (지금은 DB `stored_file`, 나중에 S3) |
+| 가져오기 묶음·충돌 기록 | 적용 뒤 3개월 — 되돌리기 기간과 같다. 적용하지 않은 묶음은 올린 뒤 3개월 |

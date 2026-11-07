@@ -1,0 +1,54 @@
+// 실사가 자산에 남기는 것 — 실사 미확인 표시와 이력(03-flows 9).
+// inventory-audit(층 2)이 자기 표(audit_item)와 자산을 **한 트랜잭션에서** 바꿔야 하므로
+// 트랜잭션을 여기서 열지 않고, 부르는 쪽이 연 트랜잭션의 저장소(reposIn)를 받는다.
+import type { AssetEventRepo, AssetRepo } from '@/core/domain/asset/repo'
+import { applyIncident, INCIDENT_EVENT } from '@/core/domain/asset/incident'
+import { NotFound } from '@/core/domain/errors'
+
+type Repos = { asset: AssetRepo; event: AssetEventRepo }
+
+async function load(repos: Repos, assetId: string) {
+  const a = await repos.asset.findById(assetId)
+  if (!a) throw new NotFound(assetId)
+  return a
+}
+
+/** 확인. 실사 미확인 표시가 있으면 내린다. 확인 자체가 이력이다 — 표시가 없어도 남긴다. */
+export async function recordAuditCheck(repos: Repos, input: { assetId: string; actorId: string }) {
+  const before = await load(repos, input.assetId)
+  const after = { ...before, auditFlag: false }
+  if (before.auditFlag) await repos.asset.save(after)
+  await repos.event.append({
+    assetId: before.id, type: 'AUDIT_CHECK', before, after,
+    actorId: input.actorId, source: 'ui',
+  })
+}
+
+/** 회차 마감 때 확인하지 못한 자산 — 실사 미확인 표시. */
+export async function recordAuditMiss(repos: Repos, input: { assetId: string; actorId: string }) {
+  const before = await load(repos, input.assetId)
+  const after = { ...before, auditFlag: true }
+  await repos.asset.save(after)
+  await repos.event.append({
+    assetId: before.id, type: 'AUDIT_MISS', before, after,
+    actorId: input.actorId, source: 'ui',
+  })
+}
+
+/**
+ * 유예가 지난 미확인 자산을 조사 대상으로 올린다 — 사고 상태 `INVESTIGATING`.
+ * 이미 다른 사고 상태(분실 의심 등)면 그대로 둔다 — 판정할 자리가 이미 있다(03-flows 9).
+ *
+ * @returns 사고 상태를 올렸으면 true
+ */
+export async function escalateAuditMiss(repos: Repos, input: { assetId: string }): Promise<boolean> {
+  const before = await load(repos, input.assetId)
+  if (before.incidentStatus !== 'NONE') return false
+  const after = applyIncident(before, 'ESCALATE')
+  await repos.asset.save(after)
+  await repos.event.append({
+    assetId: before.id, type: INCIDENT_EVENT.ESCALATE, before, after,
+    actorId: null, source: 'system',
+  })
+  return true
+}

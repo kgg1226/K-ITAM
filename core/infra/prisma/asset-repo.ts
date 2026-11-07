@@ -116,6 +116,7 @@ class PrismaAssetEventRepo implements AssetEventRepo {
         before: json(e.before),
         after: json(e.after),
         actorId: e.actorId, source: e.source,
+        batchId: e.batchId ?? null, note: e.note ?? null,
       },
     })
   }
@@ -129,14 +130,20 @@ class PrismaAssetNoIssuer implements AssetNoIssuer {
   }
 }
 
+/**
+ * 이미 열린 트랜잭션 위의 자산 저장소. 모듈이 **자기 표와 자산을 한 트랜잭션에서** 바꿔야 할 때
+ * 쓴다 — 실사 마감(audit_item + 자산 표시), CSV 적용(import_batch + 자산). 절대 규칙 6.
+ */
+export function reposIn(tx: Prisma.TransactionClient) {
+  return {
+    asset: new PrismaAssetRepo(tx),
+    event: new PrismaAssetEventRepo(tx),
+    assetNo: new PrismaAssetNoIssuer(tx),
+  }
+}
+
 export const unitOfWork: UnitOfWork = {
   run(fn) {
-    return prisma.$transaction((tx) =>
-      fn({
-        asset: new PrismaAssetRepo(tx),
-        event: new PrismaAssetEventRepo(tx),
-        assetNo: new PrismaAssetNoIssuer(tx),
-      }),
-    )
+    return prisma.$transaction((tx) => fn(reposIn(tx)))
   },
 }

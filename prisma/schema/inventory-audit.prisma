@@ -1,0 +1,46 @@
+/// 실사 회차(03-flows 9). 열린 회차는 하나뿐 — 부분 유니크 audit_round_open_key(마이그레이션에 직접).
+model AuditRound {
+  id           String           @id @default(uuid()) @db.Uuid
+  name         String
+  status       AuditRoundStatus @default(OPEN)
+  openedBy     String           @map("opened_by")
+  openedAt     DateTime         @default(now()) @map("opened_at")
+  closedBy     String?          @map("closed_by")
+  closedAt     DateTime?        @map("closed_at")
+  version      Int              @default(0)
+  items        AuditItem[]
+
+  @@index([openedAt])
+  @@map("audit_round")
+}
+
+/// 회차별 자산 확인 결과. 회차를 열 때 폐기되지 않은 모든 자산으로 만든다.
+model AuditItem {
+  id          String          @id @default(uuid()) @db.Uuid
+  roundId     String          @map("round_id") @db.Uuid
+  assetId     String          @map("asset_id") @db.Uuid
+  status      AuditItemStatus @default(PENDING)
+  checkedBy   String?         @map("checked_by")
+  checkedAt   DateTime?       @map("checked_at")
+  /// 마감 시각 + 1개월. MISSING 일 때만.
+  graceUntil  DateTime?       @map("grace_until")
+  escalatedAt DateTime?       @map("escalated_at")
+  round       AuditRound      @relation(fields: [roundId], references: [id])
+  asset       Asset           @relation(fields: [assetId], references: [id])
+
+  @@unique([roundId, assetId])
+  @@index([status, graceUntil])
+  @@map("audit_item")
+}
+
+enum AuditRoundStatus {
+  OPEN
+  CLOSED
+}
+
+enum AuditItemStatus {
+  PENDING
+  CHECKED
+  MISSING
+  ESCALATED
+}

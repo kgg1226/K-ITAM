@@ -3,8 +3,8 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { clientIp } from '@/core/http/client-ip'
-import { DENIED_MESSAGE, isBlockedIp, isOutsideAllowlist, roleCtx } from '@/core/app/access/guard'
-import { BURST_LIMIT, createAutoBlock, noteSignInAttempt } from '@/core/app/access/burst'
+import { DENIED_MESSAGE, isAllowlisted, isBlockedIp, isOutsideAllowlist, roleCtx } from '@/core/app/access/guard'
+import { createAutoBlock, isBurst, noteSignInAttempt } from '@/core/app/access/burst'
 
 const PUBLIC = [/^\/api\/auth\//, /^\/[a-z]{2}\/login$/]
 const SIGN_IN = /^\/api\/auth\/sign-in\//
@@ -27,11 +27,12 @@ export async function proxy(req: NextRequest) {
   // 1 · 자동 차단된 IP — 인증보다 앞, 모든 경로. 막히면 로그인 화면조차 보이지 않는다(03-flows 3).
   if (await isBlockedIp(ip)) return denied()
 
-  // 1-1 · 로그인 시도 몰림 — 1초에 5회를 넘으면 그 IP 를 막는다(03-flows 3). 여기서 세는 이유는
-  //       Better Auth 의 기본 제한(10초 3회)에 걸린 시도가 훅까지 오지 않기 때문이다(07-pitfalls 54).
-  if (ip && req.method === 'POST' && SIGN_IN.test(pathname)) {
+  // 1-1 · 로그인 시도 몰림 — 1초에 3회 이상이면 그 IP 를 막는다(03-flows 1·3). 여기서 세는 이유는
+  //       Better Auth 의 속도 제한(10초 1회)에 걸린 시도가 훅까지 오지 않기 때문이다(07-pitfalls 54).
+  //       허용 목록 IP 는 세지 않는다 — 사무실 NAT 로 사무실 전체가 막히지 않게(R-9).
+  if (ip && req.method === 'POST' && SIGN_IN.test(pathname) && !(await isAllowlisted(ip))) {
     const n = noteSignInAttempt(ip)
-    if (n > BURST_LIMIT) {
+    if (isBurst(n)) {
       // 겨눈 계정을 적어 두려고 본문을 한 번 읽는다. 막을 때만 읽는다.
       const body = (await req.clone().json().catch(() => null)) as { email?: unknown } | null
       await createAutoBlock(ip, n, typeof body?.email === 'string' ? body.email : null)

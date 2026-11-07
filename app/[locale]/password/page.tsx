@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { authClient } from '@/lib/auth-client'
+import { authText } from '@/core/locales/ko'
+import { retryAfterOf, useRetryWait } from '@/core/ui/use-retry-wait'
 
 export default function PasswordPage() {
   const [current, setCurrent] = useState('')
@@ -11,6 +13,7 @@ export default function PasswordPage() {
   const [busy, setBusy] = useState(false)
   /** 비밀번호는 바뀌었고 마무리만 남은 상태. 이때는 비밀번호를 다시 묻지 않는다. */
   const [changed, setChanged] = useState(false)
+  const wait = useRetryWait()
 
   /** 마무리 처리만 다시 시도한다. */
   async function finish() {
@@ -27,14 +30,19 @@ export default function PasswordPage() {
     if (next.length < 12) { setError('비밀번호는 12자 이상이어야 합니다.'); return }
     setBusy(true)
     setError('')
+    // 속도 제한(10초 3회, 03-flows 1)의 남은 초는 헤더에만 있다.
+    let retry: number | null = null
     const res = await authClient.changePassword({
       currentPassword: current,
       newPassword: next,
       revokeOtherSessions: true,
+    }, {
+      onError(ctx) { if (ctx.response.status === 429) retry = retryAfterOf(ctx.response) },
     })
     if (res.error) {
       setBusy(false)
-      setError('현재 비밀번호가 올바르지 않습니다.')
+      if (retry !== null) { wait.waitFor(retry); return }
+      setError(authText.wrongCurrentPassword)
       return
     }
 
@@ -71,13 +79,15 @@ export default function PasswordPage() {
         <input id="again" type="password" value={again} autoComplete="new-password"
           onChange={(e) => setAgain(e.target.value)} required />
 
-        {error && <p role="alert">{error}</p>}
+        {wait.left > 0 ? <p role="alert">{authText.tooMany(wait.left)}</p> : error && <p role="alert">{error}</p>}
         {changed ? (
           <button type="button" onClick={finish} disabled={busy}>
             {busy ? '처리 중' : '마무리하고 들어가기'}
           </button>
         ) : (
-          <button type="submit" disabled={busy}>{busy ? '변경 중' : '변경'}</button>
+          <button type="submit" disabled={busy || wait.left > 0}>
+            {busy ? '변경 중' : wait.left > 0 ? authText.waitButton(wait.left) : '변경'}
+          </button>
         )}
       </form>
     </main>
