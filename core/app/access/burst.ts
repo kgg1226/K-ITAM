@@ -1,18 +1,18 @@
-// 로그인 시도 몰림 감지와 자동 차단(03-flows 3 "초당 5회 초과 → IP 자동 차단").
+// 로그인 시도 몰림 감지와 자동 차단(03-flows 3 "1초 3회 이상 → IP 자동 차단").
 //
-// **proxy 에서 메모리로 센다.** Better Auth 는 로그인 경로에 기본 제한(10초 3회, 넘으면 429)을
-// 걸고 그 요청은 훅까지 오지 않는다. 접속 기록으로 세면 1초 5회를 넘을 수가 없어 자동 차단이
-// 영영 걸리지 않는다(07-pitfalls 54). proxy 는 라이브러리보다 앞에서 모든 시도를 본다.
+// **proxy 에서 메모리로 센다.** Better Auth 의 속도 제한(로그인 10초 1회, 넘으면 429)에 걸린
+// 요청은 훅까지 오지 않는다. 접속 기록으로 세면 버스트를 볼 수 없어 자동 차단이 영영 걸리지
+// 않는다(07-pitfalls 54). proxy 는 라이브러리보다 앞에서 모든 시도를 본다.
 //
 // 요청마다 DB 에 쓰지 않는다 — 막으려는 쪽이 요청을 퍼부을수록 쓰기가 늘면 차단이 부하 통로가 된다.
 
 import { prisma } from '@/core/infra/db'
 import { notify } from '@/core/app/notify'
+import { BURST_WINDOW_MS } from '@/core/domain/access/limits'
 import { invalidateBlocks } from './guard'
 
-/** 1초 안에 이 수를 **넘으면** 막는다. */
-export const BURST_LIMIT = 5
-const WINDOW_MS = 1_000
+// 값은 core/domain/access/limits.ts — 정본은 03-flows 1절 "로그인 속도".
+export { BURST_LIMIT, isBurst } from '@/core/domain/access/limits'
 /** IP 를 무한정 들고 있지 않는다. 넘으면 오래된 것부터 버린다. */
 const MAX_IPS = 10_000
 
@@ -20,7 +20,7 @@ const seen = new Map<string, number[]>()
 
 /** 이 IP 의 시도를 하나 적고, 마지막 1초 안의 건수를 돌려준다. */
 export function noteSignInAttempt(ip: string, now = Date.now()): number {
-  const recent = (seen.get(ip) ?? []).filter((t) => now - t < WINDOW_MS)
+  const recent = (seen.get(ip) ?? []).filter((t) => now - t < BURST_WINDOW_MS)
   recent.push(now)
   seen.delete(ip)
   seen.set(ip, recent)

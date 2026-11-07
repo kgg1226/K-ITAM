@@ -45,7 +45,7 @@ export const ko = {
 
   // ── 자동 차단 ──────────────────────────────────────
   blockTitle: '자동 차단',
-  blockHelp: '같은 IP 에서 1초에 로그인이 6번 이상 오면 그 IP 를 막습니다. 계정은 막지 않습니다. 저절로 풀리지 않습니다.',
+  blockHelp: '같은 IP 에서 1초에 로그인이 3번 이상 오면 그 IP 를 막습니다. 계정은 막지 않고, 허용 목록에 넣은 IP 는 막지 않습니다. 저절로 풀리지 않습니다.',
   blockColIp: 'IP',
   blockColReason: '사유',
   blockColTarget: '겨눈 계정',
