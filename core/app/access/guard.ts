@@ -7,6 +7,7 @@ import { isAllowed } from '@/core/domain/ip/cidr'
 import type { Ctx, Role } from '@/core/domain/auth/ctx'
 import { isIpRestricted } from '@/core/domain/auth/policy'
 import { writeSystemChangeLog } from '@/core/app/record/change-log'
+import { authText } from '@/core/locales/ko'
 
 export type Guard = { enabled: boolean; scope: string; cidrs: string[] }
 
@@ -112,4 +113,4 @@ export async function isBlockedIp(ip: string | null, now = new Date()): Promise<
 }
 
 /** 403 본문. 어느 쪽에 걸렸는지 말하지 않는다 — 차단인지 목록 밖인지가 공격자에게 단서가 된다. */
-export const DENIED_MESSAGE = '접속이 허용되지 않은 네트워크입니다.'
+export const DENIED_MESSAGE = authText.denied
