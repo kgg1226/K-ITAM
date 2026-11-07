@@ -56,6 +56,7 @@ lifecycle (1) ─→ core/slots  assetActionsOf()  ← loss 가 "분실 신고" 
 | CSV 가 바꾸지 않는 칸(사고·실사·CIA) | 가져오는 칸 목록이 03-flows 14 의 표와 같은지 문서를 읽어 본다 |
 | 위 층 모듈은 자산 표를 직접 쓰지 않는다 | 이미 있다 — `layer.test.ts` "남의 표를 prisma 로 직접 읽지 않는다" |
 | 가져오기 적용은 한 트랜잭션 | 행 하나를 일부러 실패시켜 전부 되돌아가는지 db 테스트 |
+| 정리 작업도 쓰기마다 트랜잭션과 이력 | 정리를 `service.ts` 의 `runImportCleanup` 에 두어 규칙 6 가드 안으로 넣었다. 수행자 없는 기록(`writeSystemChangeLog`)도 이력으로 센다 — 빼면 빨강 |
 
 ## 하지 않는 것
 
