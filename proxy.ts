@@ -2,38 +2,60 @@
 // 런타임은 nodejs 로 고정이며 바꿀 수 없다. 덕분에 Prisma 를 쓸 수 있다.
 import { NextResponse, type NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
-import { isAllowed } from '@/core/domain/ip/cidr'
-import { loadGuard } from '@/core/infra/ip-setting'
 import { clientIp } from '@/core/http/client-ip'
+import { DENIED_MESSAGE, isBlockedIp, isOutsideAllowlist, roleCtx } from '@/core/app/access/guard'
+import { BURST_LIMIT, createAutoBlock, noteSignInAttempt } from '@/core/app/access/burst'
 
 const PUBLIC = [/^\/api\/auth\//, /^\/[a-z]{2}\/login$/]
+const SIGN_IN = /^\/api\/auth\/sign-in\//
 
 // 강제 변경 중에도 지나갈 수 있어야 하는 경로.
 // 플래그를 내리는 api 를 여기서 막으면 변경을 마쳐도 계속 변경 화면으로 끌려온다.
 const PASSWORD_FLOW = [/\/password$/, /^\/api\/me\/password-changed$/]
 
+function denied() {
+  return new NextResponse(DENIED_MESSAGE, {
+    status: 403,
+    headers: { 'content-type': 'text/plain; charset=utf-8' },
+  })
+}
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
+  const ip = clientIp(req.headers)
 
-  // 1 · IP 검사 — 인증보다 앞에 둔다. 막히면 로그인 화면조차 보이지 않는다.
-  const guard = await loadGuard()
-  if (guard.enabled && !isAllowed(clientIp(req.headers), guard.cidrs)) {
-    return new NextResponse('접속이 허용되지 않은 네트워크입니다.', {
-      status: 403,
-      headers: { 'content-type': 'text/plain; charset=utf-8' },
-    })
+  // 1 · 자동 차단된 IP — 인증보다 앞, 모든 경로. 막히면 로그인 화면조차 보이지 않는다(03-flows 3).
+  if (await isBlockedIp(ip)) return denied()
+
+  // 1-1 · 로그인 시도 몰림 — 1초에 5회를 넘으면 그 IP 를 막는다(03-flows 3). 여기서 세는 이유는
+  //       Better Auth 의 기본 제한(10초 3회)에 걸린 시도가 훅까지 오지 않기 때문이다(07-pitfalls 54).
+  if (ip && req.method === 'POST' && SIGN_IN.test(pathname)) {
+    const n = noteSignInAttempt(ip)
+    if (n > BURST_LIMIT) {
+      // 겨눈 계정을 적어 두려고 본문을 한 번 읽는다. 막을 때만 읽는다.
+      const body = (await req.clone().json().catch(() => null)) as { email?: unknown } | null
+      await createAutoBlock(ip, n, typeof body?.email === 'string' ? body.email : null)
+      return denied()
+    }
+  }
+
+  // 2 · 세션. 공개 경로에서도 본다 — 최고관리자 IP 검사는 /api/auth/* 에도 걸려야 한다.
+  //     그러지 않으면 목록 밖에서 훔친 세션으로 비밀번호 변경 같은 인증 api 를 부를 수 있다.
+  const session = await auth.api.getSession({ headers: req.headers })
+
+  // 3 · IP 제한 — 최고관리자 세션만(03-flows 2). 로그인 전에는 역할을 모르므로 세션 뒤에 둔다.
+  //     목록 밖 로그인 자체는 lib/auth.ts 의 훅이 비밀번호를 확인한 뒤 거부한다.
+  if (session && (await isOutsideAllowlist(roleCtx(session.user.id, (session.user as { role?: string }).role), ip))) {
+    return denied()
   }
 
   if (PUBLIC.some((p) => p.test(pathname))) return NextResponse.next()
 
-  // 2 · 세션
-  const session = await auth.api.getSession({ headers: req.headers })
   if (!session) {
     return NextResponse.redirect(new URL('/ko/login', req.url))
   }
 
-  // 3 · 비밀번호 강제 변경
+  // 4 · 비밀번호 강제 변경
   const mustChange = (session.user as { mustChangePassword?: boolean }).mustChangePassword
   if (mustChange && !PASSWORD_FLOW.some((p) => p.test(pathname))) {
     return NextResponse.redirect(new URL('/ko/password', req.url))

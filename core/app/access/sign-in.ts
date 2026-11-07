@@ -1,0 +1,100 @@
+// 로그인 한 번의 뒤처리 — 접속 기록, 최고관리자 IP 거부, 기기 등록(03-flows 1·2).
+// lib/auth.ts 의 훅이 부른다. Better Auth 를 모르게 두고 훅이 값만 넘긴다.
+// 자동 차단은 여기서 하지 않는다 — 라이브러리 제한에 걸린 시도는 훅까지 오지 않는다(burst.ts).
+
+import { createHash, randomBytes } from 'node:crypto'
+import { prisma } from '@/core/infra/db'
+import { deviceLabel } from '@/core/domain/access/device-label'
+import { notify } from '@/core/app/notify'
+import { notifiesNewDevice } from '@/core/domain/auth/policy'
+import { isOutsideAllowlist, roleCtx } from './guard'
+
+/** 기기 쿠키 이름. 원문 토큰은 쿠키에만 있고 표에는 SHA-256 만 남는다(02-data-model). */
+export const DEVICE_COOKIE = 'ledger_device'
+
+/** X-Real-IP 가 없을 때(검증 환경의 직접 접속) 접속 기록에 적는 값. 칸이 비어 있을 수 없다. */
+const UNKNOWN_IP = 'unknown'
+
+const sha256 = (v: string) => createHash('sha256').update(v).digest('hex')
+
+export type SignInInput = {
+  ip: string | null
+  userAgent: string | null
+  /** 입력한 이메일. 실패·거부 기록의 `attemptedId` 다 — 침해 조사용 예외(절대 규칙 9). */
+  email: string | null
+} & (
+  | { ok: false; reason: string }
+  | { ok: true; userId: string; role: string | undefined; sessionToken: string; deviceToken: string | null }
+)
+
+export type SignInVerdict =
+  /** 비밀번호는 맞았지만 들이지 않는다. 훅이 만든 세션을 지우고 403 을 낸다. */
+  | { deny: true }
+  /** 들인다. `setDeviceToken` 이 있으면 새 기기이므로 쿠키를 심는다. */
+  | { deny: false; setDeviceToken: string | null }
+
+export async function onSignIn(input: SignInInput): Promise<SignInVerdict> {
+  const ip = input.ip ?? UNKNOWN_IP
+  const userAgent = input.userAgent?.slice(0, 400) ?? null
+
+  if (!input.ok) {
+    await prisma.loginLog.create({
+      data: { ip, userAgent, attemptedId: input.email, result: 'FAIL', failReason: input.reason },
+    })
+    return { deny: false, setDeviceToken: null }
+  }
+
+  const sessionHash = sha256(input.sessionToken)
+
+  // 목록 밖의 최고관리자 — 비밀번호가 맞은 **뒤**에 거부한다. 앞에서 거부하면 이메일만
+  // 넣어 봐도 그 계정이 최고관리자인지 드러난다(03-flows 2).
+  const who = roleCtx(input.userId, input.role)
+  if (await isOutsideAllowlist(who, input.ip)) {
+    await prisma.loginLog.create({
+      data: { ip, userAgent, userId: input.userId, sessionHash, result: 'BLOCKED', failReason: 'IP_NOT_ALLOWED' },
+    })
+    return { deny: true }
+  }
+
+  const device = await resolveDevice(input.userId, input.deviceToken, userAgent)
+  await prisma.loginLog.create({
+    data: {
+      ip, userAgent, userId: input.userId, sessionHash, result: 'SUCCESS',
+      deviceId: device.id, newDevice: device.token !== null,
+    },
+  })
+
+  // 추가 확인은 하지 않는다 — 수단이 붙을 때 정한다(03-flows 1, 2026-11-07). 대신 알린다.
+  if (device.token !== null && notifiesNewDevice(who)) {
+    await notify({
+      kind: 'NEW_DEVICE',
+      title: `최고관리자 계정이 새 기기에서 로그인했습니다 — ${device.label}`,
+      body: `IP ${ip} 에서 처음 보는 기기(${device.label})로 로그인했습니다. 본인이 아니면 비밀번호를 바꾸고 접속 기록을 확인하십시오.`,
+      targetId: device.id,
+      dedupeKey: `new-device:${device.id}`,
+    })
+  }
+
+  return { deny: false, setDeviceToken: device.token }
+}
+
+/**
+ * 쿠키의 토큰이 이 사용자의 기기면 마지막 접속만 고치고, 아니면 새로 등록한다.
+ * **남의 기기 토큰은 내 기기로 치지 않는다** — 같은 브라우저를 두 사람이 쓰면 각자 등록된다.
+ */
+async function resolveDevice(userId: string, token: string | null, userAgent: string | null) {
+  if (token) {
+    const found = await prisma.deviceCookie.findUnique({ where: { tokenHash: sha256(token) } })
+    if (found && found.userId === userId) {
+      await prisma.deviceCookie.update({ where: { id: found.id }, data: { lastSeenAt: new Date() } })
+      return { id: found.id, label: found.label, token: null }
+    }
+  }
+  const fresh = randomBytes(32).toString('base64url')
+  const label = deviceLabel(userAgent)
+  const row = await prisma.deviceCookie.create({
+    data: { userId, tokenHash: sha256(fresh), label },
+    select: { id: true },
+  })
+  return { id: row.id, label, token: fresh }
+}
