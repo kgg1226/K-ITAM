@@ -107,7 +107,9 @@ await prisma.$transaction(async (tx) => {
 1. `eol_review` 를 이력으로 인정하고 `change_log` 는 생략한다 → `03-service.md` 에 예외를 한 줄 적는다 (`cost_accrual` 처럼).
 2. 일관성을 위해 둘 다 남긴다.
 
-**답이 나오기 전에는 `confirmEol` 을 건드리지 않는다.**
+**2026-11-07 결정 — 1번(예외로 둔다).** `eol_review` 자체를 이력으로 인정하고 `change_log` 는 생략한다. `rulebook/03-service.md` 의 "이력을 따로 남기지 않는 두 자리" 에 `cost_accrual` 과 나란히 적었다.
+
+남은 일은 코드 쪽뿐이다 — `tests/arch/service.test.ts` 의 `PENDING` 에서 `eol/confirmEol` 을 빼고 `LOG_EXEMPT_TABLES` 로 옮긴다. 미결이 아니라 규정이 된 것이므로, 언젠가 지워야 할 `PENDING` 에 남겨 두면 안 된다.
 
 ### 완료 조건
 

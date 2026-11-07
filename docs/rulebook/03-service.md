@@ -88,6 +88,17 @@ await logEvent(...)   // 여기서 실패하면 이력 없는 변경이 남는�
 
 **상태를 바꾸는 service 함수는 같은 트랜잭션에서 이력을 남긴다.** 자산은 `asset_event`, 그 밖은 `change_log` 다. 기록이 실패하면 변경도 되돌아간다 — 절대 규칙 6.
 
+### 이력을 따로 남기지 않는 두 자리
+
+**그 표 자체가 이력일 때**와 **파생값일 때**는 `change_log` 를 쓰지 않는다. 같은 사실을 두 표에 넣으면 어긋날 자리만 생긴다.
+
+| 자리 | 왜 | 정한 날 |
+|---|---|---|
+| `eol_review` (`confirmEol`) | 행 하나가 곧 "누가 언제 무엇으로 확인했다" 는 기록이다. 판정·확인자·시각·확인 당시 OS 를 전부 들고 있다 | 2026-11-07 |
+| `cost_accrual` | 월 환산 파생값이다. 원인인 계약·결제 변경이 이미 `change_log` 에 남으므로, 파생값마다 또 남기면 계약 한 번 수정에 이력 수십 건이 생긴다 | 단계 4 |
+
+**예외는 여기 적힌 것뿐이다.** `tests/arch/service.test.ts` 의 `LOG_EXEMPT_TABLES` 가 이 목록과 같아야 하고, 더는 위반하지 않는 항목이 남아 있으면 가드가 빨개진다.
+
 ```ts
 await prisma.$transaction(async (tx) => {
   const before = await tx.classification.findUnique({ where: { id } })
