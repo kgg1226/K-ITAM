@@ -85,6 +85,21 @@ export const canReadAttachment = (
   attachment: { contractId: string | null },
 ) => (attachment.contractId ? canSeeCost(ctx) : true)
 
+/** 첨부 올리기·지우기. ADMIN 이상, 계약 첨부면 비용 권한도(07-permissions). */
+export const canWriteAttachment = (
+  ctx: Ctx,
+  attachment: { contractId: string | null },
+) => isAdmin(ctx) && (attachment.contractId ? canSeeCost(ctx) : true)
+
+// ── 월간 내보내기 (단계 8) ──
+
+/** 내보내기 목록과 수동 생성. ADMIN 이상(07-permissions). */
+export const canExport = (ctx: Ctx) => isAdmin(ctx)
+
+/** 묶음 내려받기. 계약·비용 파일이 든 묶음이면 비용 권한도 — 지금은 같은 역할이라 갈리지 않는다. */
+export const canReadExport = (ctx: Ctx, snapshot: { hasCost: boolean }) =>
+  canExport(ctx) && (snapshot.hasCost ? canSeeCost(ctx) : true)
+
 // ── 접근 통제 (단계 6) — 셋 다 최고관리자만(07-permissions) ──
 
 /** 접속 기록과 차단 목록 조회. 비용처럼 조회도 제한한다. */

@@ -5,6 +5,7 @@ import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadChangeLog } from '@/core/domain/auth/policy'
 import { Forbidden } from '@/core/domain/errors'
+import { toCsv } from '@/core/domain/csv/write'
 
 export type ChangeAction = 'CREATE' | 'UPDATE' | 'DELETE'
 
@@ -157,10 +158,9 @@ export async function getChange(ctx: Ctx, id: string): Promise<ChangeDetailDto |
 
 const CSV_HEADER = ['일자', '이벤트', '대상 종류', '대상', '동작', '수행자', '경로', '변경 전', '변경 후']
 
-/** 엑셀이 쉼표·줄바꿈·따옴표를 깨뜨리지 않게 감싼다. */
-function cell(v: unknown): string {
-  const s = v === null || v === undefined ? '' : typeof v === 'string' ? v : JSON.stringify(v)
-  return `"${s.replace(/"/g, '""')}"`
+/** 전후 값(jsonb)은 글자로 펼친다. 감싸기와 수식 차단은 toCsv 가 한다. */
+function text(v: unknown): string | null {
+  return v === null || v === undefined ? null : typeof v === 'string' ? v : JSON.stringify(v)
 }
 
 /** 내보내기는 전후 값까지 모두 담는다 — 화면과 달리 여기서 다 본다. */
@@ -171,13 +171,9 @@ export async function exportChangesCsv(ctx: Ctx, f: ChangeFilter = {}): Promise<
     orderBy: { at: 'desc' },
     take: 50_000,
   })
-  const lines = [CSV_HEADER.join(',')]
-  for (const r of rows) {
-    lines.push([
-      cell(r.at.toISOString()), cell(r.type), cell(r.entity), cell(r.label),
-      cell(r.action), cell(r.actorId), cell(r.source), cell(r.before), cell(r.after),
-    ].join(','))
-  }
-  // 엑셀이 UTF-8 로 읽도록 BOM 을 붙인다.
-  return '﻿' + lines.join('\r\n') + '\r\n'
+  // 감싸기·BOM·수식 차단은 core/domain/csv/write.ts 한 곳에서 한다(rulebook 03-service).
+  return toCsv(CSV_HEADER, rows.map((r) => [
+    r.at.toISOString(), r.type, r.entity, text(r.label),
+    r.action, text(r.actorId), r.source, text(r.before), text(r.after),
+  ]))
 }

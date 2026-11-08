@@ -72,4 +72,15 @@ export const ko = {
 
   addAsset: '자산 등록',
   back: '목록으로',
+
+  // 첨부 (03-flows 16)
+  attachTitle: '첨부',
+  attachContractTitle: '계약서 첨부',
+  attachEmpty: '붙인 파일이 없습니다.',
+  attachHelp: '한 파일 10MB 까지. 누르면 파일로 저장됩니다 — 브라우저에서 열지 않습니다.',
+  attachUpload: '올리기',
+  attachFile: '파일',
+  attachDelete: '지우기',
+  attachDeleteConfirm: (name: string) => `${name} 을 지울까요? 되돌릴 수 없습니다.`,
+  attachFailed: '처리하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
 } as const

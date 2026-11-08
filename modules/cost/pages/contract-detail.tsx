@@ -7,6 +7,7 @@ import { getContract, listAccruals, listPayments } from '../service'
 import { ko } from '../locales/ko'
 import { ContractActions } from './contract-actions'
 import { PaymentBlock } from './payment-block'
+import { AttachmentPanel } from '@/modules/lifecycle/ui'
 import { amount, rate, won } from '@/core/domain/money-view'
 
 export default async function ContractDetailPage(props: {
@@ -161,6 +162,9 @@ export default async function ContractDetailPage(props: {
           </ul>
         )}
       </section>
+
+      {/* 계약서 첨부 — attachment 는 lifecycle 의 표라 그 ui 조각을 쓴다(step-8 "첨부 자리") */}
+      <AttachmentPanel target={{ contractId: id }} />
     </section>
   )
 }
