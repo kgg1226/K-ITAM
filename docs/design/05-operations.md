@@ -11,7 +11,7 @@
 | postgres | 데이터베이스 | unless-stopped |
 | backup | 덤프 생성과 S3 업로드 | unless-stopped |
 
-볼륨 네 개: `pgdata`, `uploads`, `imports`, `exports`. 다만 첨부·내보내기는 S3 로 보내므로 볼륨은 임시 공간이다. **원본 CSV 는 지금 DB(`stored_file`)에 둔다**(2026-11-07) — S3 가 아직 붙지 않았다. `FileStore` 창구 뒤에 있어 S3 구현으로 바꿔 끼우면 된다.
+볼륨 네 개: `pgdata`, `uploads`, `imports`, `exports`. 다만 첨부·내보내기는 S3 로 보내므로 볼륨은 임시 공간이다. **원본 CSV(2026-11-07)·첨부·월간 내보내기(2026-11-08)는 지금 DB(`stored_file`)에 둔다** — S3 가 아직 붙지 않았다. `FileStore` 창구 뒤에 있어 S3 구현으로 바꿔 끼우면 된다.
 
 backup 을 별도 컨테이너로 두는 이유는 앱이 죽어도 백업은 계속 돌아야 하기 때문이다.
 
@@ -32,6 +32,7 @@ backup 을 별도 컨테이너로 두는 이유는 앱이 죽어도 백업은 �
 ```nginx
 proxy_set_header X-Real-IP       $remote_addr;   # 클라이언트가 보낸 값을 덮어씀
 proxy_set_header X-Forwarded-For "";             # 비워서 넘김
+client_max_body_size 11m;                        # 첨부 10MB(03-flows 16) + 양식 머리
 ```
 
 애플리케이션은 `X-Real-IP` 만 읽는다.
@@ -42,9 +43,9 @@ proxy_set_header X-Forwarded-For "";             # 비워서 넘김
 |---|---|---|---|
 | 데이터베이스 | pg_dump → S3 | 매일 04:00 | 30일 |
 | 디스크 전체 | EBS 스냅샷 | 주 1회 | 8주 |
-| 첨부 파일 | S3 (원본이 S3) | 상시 | 30일 버전 |
+| 첨부 파일 | DB (`stored_file`) → 나중에 S3 | DB 덤프와 같이 | DB 덤프와 같이. S3 로 옮기면 30일 버전 |
 | 원본 CSV | DB (`stored_file`) → 나중에 S3 | 상시 | 1개월 |
-| 월간 내보내기 | S3 | 생성 즉시 | 5년 |
+| 월간 내보내기 | DB (`stored_file`) → 나중에 S3 | DB 덤프와 같이 | 5년 (03-flows 15) |
 | 설정·환경 파일 | 저장소 + S3 | 변경 시 | 무기한 |
 
 백업은 **다른 리전**에 둔다. 같은 리전이면 리전 장애에서 함께 사라진다.
@@ -75,8 +76,8 @@ proxy_set_header X-Forwarded-For "";             # 비워서 넘김
 
 | 작업 | 시각 | 실패 시 |
 |---|---|---|
-| 월간 내보내기 | 매월 1일 09:00 | 10분 간격 3회 재시도 후 알림 |
-| 놓친 실행 보정 | 매일 10:00 | 전월 내보내기가 없으면 그 자리에서 생성 |
+| 월간 내보내기 | 매월 1일 09:00 · 09:10 · 09:20 · 09:30 | 이미 있으면 건너뜀. 09:30 도 실패하면 알림 |
+| 놓친 실행 보정 | 매일 10:00 | 전월 내보내기가 없으면 그 자리에서 생성. 실패하면 알림 |
 | OS 종료일 수집 | 매월 1일 03:00 | 이전 수집분 유지 · 화면에 수집일 표시 |
 | 환율 수집 | 매일 11:00 | 이전 수집분 유지 · 화면에 수집일 표시 |
 | DB 덤프와 업로드 | 매일 04:00 | **즉시 알림. 재시도 없음** |
@@ -97,6 +98,7 @@ IP 유예 만료는 이 표에 없다. 아래 "어디서 도나"를 본다.
 | `login_log` 1년 경과 | 삭제 |
 | CSV 원본 1개월 경과 | 원본만 삭제(`import_batch.fileKey` 를 비움). 적용하지 않은 묶음은 버린 것으로 바꿈. `change_log` 에 `IMPORT_PURGE` |
 | `import_batch`·`import_conflict` 적용 뒤 3개월 경과 | 삭제 — 되돌리기 기간(3개월)이 끝난 뒤. 적용하지 않은 묶음은 올린 뒤 3개월. `change_log` 에 `IMPORT_PURGE` |
+| 월간 내보내기 만든 뒤 5년 경과 | 묶음 삭제. `change_log` 에 `EXPORT_PURGE` |
 | `notification_log` 1년 경과 | 삭제 |
 | `person.retainUntil` 경과 | **삭제하지 않고 담당자에게 알림.** 확인 후 수동 파기하며 `person_disposal` 에 기록 |
 
