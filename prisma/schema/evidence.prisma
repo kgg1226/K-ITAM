@@ -1,0 +1,30 @@
+// 단계 8 — 월간 내보내기(03-flows 15). evidence(층 3)의 표.
+
+/// 달마다 한 묶음(zip 하나). **고치지 않는다** — 증적은 만든 모습 그대로다. 5년 뒤 정리 작업이 지운다.
+model ExportSnapshot {
+  id          String       @id @default(uuid()) @db.Uuid
+  /// YYYY-MM. 한 달에 한 묶음 — 동시에 둘이 만들어도 하나만 남는다
+  period      String       @unique
+  /// FileStore 의 열쇠. 지금은 DB(stored_file), 나중에 S3
+  fileKey     String       @map("file_key")
+  /// zip 전체의 SHA-256(hex). 받은 파일이 그때 만든 것과 같은지 본다
+  sha256      String
+  size        Int
+  /// [{ name, rows, sha256 }] — 화면이 zip 을 열지 않고 목록을 보여 준다
+  files       Json
+  /// 계약·비용 파일에 행이 있는지. 내려받기 정책(canReadExport)이 본다
+  hasCost     Boolean      @map("has_cost")
+  origin      ExportOrigin
+  /// 수동 생성한 사람. 자동이면 비어 있다
+  generatedBy String?      @map("generated_by")
+  generatedAt DateTime     @default(now()) @map("generated_at")
+
+  @@index([generatedAt])
+  @@map("export_snapshot")
+}
+
+enum ExportOrigin {
+  SCHEDULE
+  CATCH_UP
+  MANUAL
+}

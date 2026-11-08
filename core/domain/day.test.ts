@@ -24,3 +24,31 @@ describe('dayOf · kstDayOf — 날짜 칸과 시각 칸을 가른다 (리뷰 01
     expect(kstDayOf(now)).toBe(kstToday(now))
   })
 })
+
+describe('달 — 월간 내보내기의 기간 (03-flows 15)', () => {
+  it('이번 달은 한국 달력이다 — 한국 1일 08:00 은 UTC 로는 전달', async () => {
+    const { kstPeriod } = await import('./day')
+    expect(kstPeriod(new Date('2026-11-30T23:30:00Z'))).toBe('2026-12') // 한국 12-01 08:30
+    expect(kstPeriod(new Date('2026-11-30T14:59:59Z'))).toBe('2026-11') // 한국 11-30 23:59
+  })
+
+  it('앞뒤 달은 연도를 넘긴다', async () => {
+    const { shiftPeriod } = await import('./day')
+    expect(shiftPeriod('2027-01', -1)).toBe('2026-12')
+    expect(shiftPeriod('2026-12', 1)).toBe('2027-01')
+    expect(shiftPeriod('2026-11', -12)).toBe('2025-11')
+  })
+
+  it('달의 시작은 한국 1일 00:00 — UTC 로는 전날 15:00', async () => {
+    const { kstMonthStart } = await import('./day')
+    expect(kstMonthStart('2026-11').toISOString()).toBe('2026-10-31T15:00:00.000Z')
+  })
+
+  it('이력 jsonb 의 날짜 글자를 날짜로', async () => {
+    const { dayOfJson } = await import('./day')
+    expect(dayOfJson('2027-03-31T00:00:00.000Z')).toBe('2027-03-31')
+    expect(dayOfJson(null)).toBeNull()
+    expect(dayOfJson('아님')).toBeNull()
+    expect(dayOfJson(new Date('2027-03-31T00:00:00Z'))).toBe('2027-03-31')
+  })
+})

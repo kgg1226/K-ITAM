@@ -93,3 +93,34 @@ export function dayText(days: number | null, longPast = ''): string {
   if (-days > 365 && longPast) return longPast
   return `D+${-days}`
 }
+
+// ── 달(period) — 월간 내보내기(03-flows 15, 단계 8) ─────────────
+
+/** 한국 달력의 이번 달. 'YYYY-MM' */
+export function kstPeriod(now: Date = new Date()): string {
+  return kstToday(now).slice(0, 7)
+}
+
+/** 'YYYY-MM' 의 앞뒤 달. 연도를 넘긴다. */
+export function shiftPeriod(period: string, months: number): string {
+  const [y, m] = period.split('-').map(Number) as [number, number]
+  const d = new Date(Date.UTC(y, m - 1 + months, 1))
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
+}
+
+/** 그 달 1일 00:00(KST) 의 시각. 그 달은 [시작, 다음 달 시작) 이다. */
+export function kstMonthStart(period: string): Date {
+  return new Date(`${period}-01T00:00:00+09:00`)
+}
+
+/**
+ * 이력 jsonb 에 들어 있는 **날짜 칸**(UTC 자정을 ISO 글자로 담은 것)을 'YYYY-MM-DD' 로.
+ * `asset_event.after.warrantyUntil` 처럼 Date 가 JSON 을 지나며 글자가 된 값이다.
+ */
+export function dayOfJson(v: unknown): string | null {
+  // 이력이 아니라 행에서 바로 온 날짜 칸(Date)도 같은 길로 받는다 — 말일 시점의 마지막 대안이 지금 행이다
+  if (v instanceof Date) return dayOf(v)
+  if (typeof v !== 'string' || v === '') return null
+  const d = new Date(v)
+  return Number.isNaN(d.getTime()) ? null : dayOf(d)
+}

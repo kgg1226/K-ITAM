@@ -1,0 +1,241 @@
+// 월간 내보내기(03-flows 15). 층 3.
+//
+// 아래 층은 reads 로만 읽는다(절대 규칙 3). 자기 표는 export_snapshot 하나다. 묶음은 달마다 하나,
+// 만든 모습 그대로 5년 — 고치지 않고 다시 만들지 않는다.
+
+import { createHash } from 'node:crypto'
+import { Prisma } from '@prisma/client'
+import { prisma } from '@/core/infra/db'
+import { fileStore } from '@/core/infra/file-store'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { canExport, canReadExport } from '@/core/domain/auth/policy'
+import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
+import { kstStamp, kstToday } from '@/core/domain/day'
+import { storeZip } from '@/core/domain/archive/zip'
+import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
+import { notify } from '@/core/app/notify'
+import { listAssetEventsBetween, listAssetsAsOf } from '@/modules/lifecycle/reads'
+import { getClassPath, listResolvedAttrDefs } from '@/modules/classification/reads'
+import { listPeopleBriefs } from '@/modules/directory/reads'
+import { listMonthlyCosts } from '@/modules/cost/reads'
+import type { ExportDto, ExportListDto, ExportOrigin } from './dto'
+import {
+  assetsFile, changesFile, costsFile, disposedFile, FILES, isLastMonthlyAttempt, manifestText, manualPeriods,
+  periodRange, previousPeriod, retentionCutoff, type Lookup,
+} from './rules'
+import { ko } from './locales/ko'
+
+/** 일일 작업이 원장을 읽을 때의 신원. 사람이 아니다 — 이력에는 수행자 없음·system 으로 남는다. */
+const SYSTEM_CTX: Ctx = { userId: 'system', role: 'SUPERADMIN', personId: null }
+
+const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/
+
+const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
+
+function requireExport(ctx: Ctx) {
+  if (!canExport(ctx)) throw new NotFound()
+}
+
+// ── 묶음 만들기 ──────────────────────────────────────
+
+/** 이벤트의 수행자 이름. 5년 보관 파일이라 이름만 — 이메일로 대신하지 않는다. */
+async function actorNames(ids: (string | null)[]): Promise<Map<string, string>> {
+  const want = [...new Set(ids.filter((x): x is string => Boolean(x)))]
+  if (want.length === 0) return new Map()
+  const rows = await prisma.user.findMany({ where: { id: { in: want } }, select: { id: true, name: true } })
+  return new Map(rows.map((r) => [r.id, r.name]))
+}
+
+/** 그 달의 파일을 만들어 zip 하나로. 아래 층은 reads 로만 읽는다. */
+async function buildBundle(ctx: Ctx, period: string, generatedAt: Date, origin: ExportOrigin) {
+  const { from, to } = periodRange(period)
+  const [assets, events, costs] = await Promise.all([
+    listAssetsAsOf(ctx, to),
+    listAssetEventsBetween(ctx, from, to),
+    listMonthlyCosts(ctx, period),
+  ])
+
+  const shapes = [...assets, ...events.flatMap((e) => [e.before, e.after])].filter((s) => s !== null)
+  const classIds = [...new Set(shapes.map((s) => s.classId).filter((x): x is string => Boolean(x)))]
+  const [paths, defs, people, actors] = await Promise.all([
+    Promise.all(classIds.map(async (id) => [id, (await getClassPath(ctx, id).catch(() => null))?.names.join(' > ') ?? ''] as const)),
+    Promise.all(classIds.map(async (id) => [id, await listResolvedAttrDefs(ctx, id).catch(() => [])] as const)),
+    listPeopleBriefs(ctx, shapes.map((s) => s.holderId).filter((x): x is string => Boolean(x))),
+    actorNames(events.map((e) => e.actorId)),
+  ])
+  const pathOf = new Map(paths)
+  const defsOf = new Map(defs)
+  const look: Lookup = {
+    classPath: (id) => (id ? pathOf.get(id) ?? '' : ''),
+    attrLabels: (id) => (id ? defsOf.get(id) ?? [] : []).map((d) => ({ key: d.key, label: d.label })),
+    person: (id) => (id ? people.get(id) ?? null : null),
+    actor: (id) => (id ? actors.get(id) ?? ko.exportUnknownActor : ko.exportSystemActor),
+    opStatus: ko.opStatus, incidentStatus: ko.incidentStatus, eventType: ko.eventType,
+    source: ko.exportSource, contractCycle: ko.contractCycle, yes: ko.exportYes, no: ko.exportNo,
+  }
+
+  const disposed = disposedFile(events, look)
+  const csvs = [assetsFile(assets, look), changesFile(events, look), ...(disposed ? [disposed] : []), costsFile(costs, look)]
+  const enc = new TextEncoder()
+  const files = csvs.map((f) => {
+    const bytes = enc.encode(f.text)
+    return { name: f.name, rows: f.rows, sha256: sha256(bytes), bytes }
+  })
+  const manifest = manifestText({
+    period, generatedAt, origin: ko.exportOrigin[origin] ?? origin,
+    files, disposedNone: disposed === null,
+  })
+  // zip 의 시각 칸은 시간대가 없다 — 받는 사람이 보는 한국 시각으로 옮겨 적는다
+  const zip = storeZip(
+    [...files.map((f) => ({ name: f.name, bytes: f.bytes })), { name: FILES.manifest, bytes: enc.encode(manifest) }],
+    new Date(generatedAt.getTime() + 9 * 3_600_000),
+  )
+  return { zip, files: files.map(({ name, rows, sha256 }) => ({ name, rows, sha256 })), hasCost: costs.length > 0 }
+}
+
+/**
+ * 묶음 하나를 만들어 둔다. 파일을 먼저 두고 행을 만든다 — 저장소(S3)는 DB 트랜잭션에 들어오지 않는다.
+ * 같은 달을 동시에 만들면 유일 제약이 하나만 남기고, 진 쪽은 자기 파일을 지우고 물러난다.
+ *
+ * @param actor 수동 생성한 사람. 자동이면 null — 이력은 수행자 없음·system
+ */
+async function saveBundle(
+  period: string, origin: ExportOrigin, actor: Ctx | null, now: Date,
+): Promise<{ id: string; created: boolean }> {
+  const built = await buildBundle(actor ?? SYSTEM_CTX, period, now, origin)
+  const id = crypto.randomUUID()
+  // 열쇠마다 id 를 붙인다 — 같은 달을 동시에 만들 때 서로의 파일을 덮지 않게
+  const fileKey = `exports/${period}-${id}.zip`
+  const digest = sha256(built.zip)
+  await fileStore().put(fileKey, built.zip, 'application/zip')
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.exportSnapshot.create({
+        data: {
+          id, period, fileKey, sha256: digest, size: built.zip.byteLength, files: built.files,
+          hasCost: built.hasCost, origin, generatedBy: actor?.userId ?? null, generatedAt: now,
+        },
+      })
+      const entry = {
+        entity: 'export_snapshot', entityId: id, type: 'EXPORT_CREATE',
+        label: `${period} — ${ko.exportOrigin[origin]}`, action: 'CREATE' as const,
+        after: { period, sha256: digest, size: built.zip.byteLength, origin, files: built.files },
+      }
+      if (actor) await writeChangeLog(tx, actor, entry)
+      else await writeSystemChangeLog(tx, entry)
+    })
+  } catch (e) {
+    await fileStore().delete(fileKey).catch(() => {})
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') return { id: '', created: false }
+    throw e
+  }
+  await notify({
+    kind: 'EXPORT_READY', targetId: id,
+    title: ko.exportReadyTitle(period), body: ko.exportReadyBody(period, built.files.length + 1),
+    dedupeKey: `export:${period}`,
+  })
+  return { id, created: true }
+}
+
+const hasBundle = async (period: string) =>
+  (await prisma.exportSnapshot.count({ where: { period } })) > 0
+
+// ── 화면 ─────────────────────────────────────────────
+
+function toDto(ctx: Ctx, s: {
+  id: string; period: string; generatedAt: Date; origin: string; files: Prisma.JsonValue
+  size: number; sha256: string; hasCost: boolean
+}): ExportDto {
+  return {
+    id: s.id, period: s.period, generatedAt: kstStamp(s.generatedAt), origin: s.origin as ExportOrigin,
+    files: (Array.isArray(s.files) ? s.files : []) as ExportDto['files'],
+    size: s.size, sha256Short: s.sha256.slice(0, 12), canDownload: canReadExport(ctx, s),
+  }
+}
+
+/** 월별 묶음 목록과, 수동으로 만들 수 있는 지난 달(아직 없는 달). */
+export async function listExports(ctx: Ctx, now = new Date()): Promise<ExportListDto> {
+  requireExport(ctx)
+  const rows = await prisma.exportSnapshot.findMany({ orderBy: { period: 'desc' }, take: 60 })
+  return { rows: rows.map((r) => toDto(ctx, r)), missing: manualPeriods(now, new Set(rows.map((r) => r.period))) }
+}
+
+/** 수동 생성 — 아직 묶음이 없는 지난 달(최근 12개월)만. 이미 있는 달은 다시 만들지 않는다. */
+export async function createExport(ctx: Ctx, input: { period: string }, now = new Date()): Promise<{ id: string }> {
+  requireExport(ctx)
+  if (!PERIOD_RE.test(input.period)) throw new Invalid('기간은 YYYY-MM 으로 적습니다.')
+  const existing = await prisma.exportSnapshot.findMany({ select: { period: true } })
+  if (!manualPeriods(now, new Set(existing.map((e) => e.period))).includes(input.period)) {
+    throw new Conflict('이미 묶음이 있거나 만들 수 없는 달입니다. 지난 12개월 중 묶음이 없는 달만 고릅니다.')
+  }
+  const r = await saveBundle(input.period, 'MANUAL', ctx, now)
+  if (!r.created) throw new Conflict('그 사이 같은 달 묶음이 만들어졌습니다. 화면을 새로 고치십시오.')
+  return { id: r.id }
+}
+
+/**
+ * 내려받기 — 절대 규칙 7 의 "내보내기" 지점. **묶음 행을 읽어 정책을 묻고, 그다음에 파일을 읽는다**
+ * (07-permissions "내려받기 지점"). 권한이 없으면 없는 것과 같다.
+ */
+export async function getExportFile(ctx: Ctx, id: string): Promise<{ filename: string; bytes: Uint8Array }> {
+  const s = await prisma.exportSnapshot.findUnique({ where: { id } })
+  if (!s || !canReadExport(ctx, s)) throw new NotFound()
+  const bytes = await fileStore().get(s.fileKey)
+  if (!bytes) throw new NotFound()
+  return { filename: `월간 내보내기 ${s.period}.zip`, bytes }
+}
+
+// ── 일일 작업 ────────────────────────────────────────
+
+/** 매월 1일 09:00·09:10·09:20·09:30. 이미 있으면 건너뛰고, 09:30 도 실패하면 알린다(05-operations). */
+export async function runMonthlyExport(now = new Date()): Promise<{ period: string; created: boolean }> {
+  const period = previousPeriod(now)
+  if (await hasBundle(period)) return { period, created: false }
+  try {
+    return { period, created: (await saveBundle(period, 'SCHEDULE', null, now)).created }
+  } catch (e) {
+    if (isLastMonthlyAttempt(now)) {
+      await notify({
+        kind: 'EXPORT_FAILED', title: ko.exportFailTitle(period), body: ko.exportFailBody(period),
+        dedupeKey: `export-failed:${period}:${kstToday(now)}`,
+      })
+    }
+    throw e
+  }
+}
+
+/** 놓친 실행 보정 — 매일 10:00. 전월 묶음이 없으면 만든다. 실패하면 알린다. */
+export async function runExportCatchUp(now = new Date()): Promise<{ period: string; created: boolean }> {
+  const period = previousPeriod(now)
+  if (await hasBundle(period)) return { period, created: false }
+  try {
+    return { period, created: (await saveBundle(period, 'CATCH_UP', null, now)).created }
+  } catch (e) {
+    await notify({
+      kind: 'EXPORT_FAILED', title: ko.exportFailTitle(period), body: ko.exportFailBody(period),
+      dedupeKey: `export-failed:${period}:${kstToday(now)}`,
+    })
+    throw e
+  }
+}
+
+/**
+ * 만든 뒤 5년이 지난 묶음을 지운다(03-flows 15 "보관과 파기"). 묶음마다 파일을 먼저 지우고, 한
+ * 트랜잭션에서 행을 지우며 `EXPORT_PURGE` 를 남긴다 — CSV 원본 정리(03-flows 14)와 같은 순서.
+ */
+export async function runExportCleanup(now = new Date()): Promise<{ purged: number }> {
+  const old = await prisma.exportSnapshot.findMany({ where: { generatedAt: { lt: retentionCutoff(now) } } })
+  for (const s of old) {
+    await fileStore().delete(s.fileKey)
+    await prisma.$transaction(async (tx) => {
+      const r = await tx.exportSnapshot.deleteMany({ where: { id: s.id } })
+      if (r.count === 0) return
+      await writeSystemChangeLog(tx, {
+        entity: 'export_snapshot', entityId: s.id, type: 'EXPORT_PURGE',
+        label: `${s.period} — 보관 5년 경과`, action: 'DELETE',
+        before: { period: s.period, sha256: s.sha256, generatedAt: s.generatedAt, origin: s.origin },
+      })
+    })
+  }
+  return { purged: old.length }
+}

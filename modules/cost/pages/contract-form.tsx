@@ -150,7 +150,7 @@ export function ContractForm({
           >
             {CYCLES.map((c) => (
               <option key={c} value={c}>
-                {ko.cycle[c]}
+                {ko.contractCycle[c]}
               </option>
             ))}
           </select>

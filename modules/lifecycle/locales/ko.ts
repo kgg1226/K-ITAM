@@ -52,11 +52,6 @@ export const ko = {
     ASSIGN: '배정', RETURN: '회수 접수', WIPE_DONE: '초기화 완료',
     REPAIR_IN: '수리 입고', REPAIR_OUT: '수리 완료', DISPOSE: '폐기',
   } as Record<string, string>,
-  eventType: {
-    REGISTER: '등록', ASSIGN: '배정', RETURN: '회수 접수', WIPE_DONE: '초기화 완료',
-    REPAIR_IN: '수리 입고', REPAIR_OUT: '수리 완료', DISPOSE: '폐기',
-    GRADE_CHANGE: '등급 변경', ATTR_CHANGE: '속성 변경', FIELD_CHANGE: '정보 수정',
-  } as Record<string, string>,
   pickHolder: '사용자',
   repairTo: '어디로 돌려보낼지',
   wipeNote: '초기화를 완료하면 사용자가 비워지고 등급이 1/1/1 로 내려갑니다.',
