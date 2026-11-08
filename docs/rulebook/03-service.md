@@ -142,8 +142,10 @@ return result
 |---|---|
 | 조회 | `canRead(ctx, asset)` |
 | 수정 | `canWrite(ctx, asset)` |
-| 첨부 다운로드 | `canRead(ctx, attachment.asset)` |
-| 내보내기 | 범위를 먼저 좁힌 뒤 조회 |
+| 첨부 다운로드 | `canReadAttachment(ctx, attachment)` — **첨부 행을 읽어 묻고, 그다음에 파일을 읽는다** |
+| 내보내기 | 묶음이면 `canReadExport(ctx, snapshot)` 를 파일보다 먼저. 목록이면 범위를 먼저 좁힌 뒤 조회 |
+
+내려받기 지점의 목록과 정책은 `docs/design/07-permissions.md` "내려받기 지점" 표가 정본이다. `tests/arch/authz.test.ts` 가 그 표와 코드를 맞춰 보고, `[id]` 경로의 service 함수가 정책을 부르는지 본다(단계 8).
 
 ```ts
 // 금지 — id 만 받아서 그대로 조회
@@ -160,6 +162,16 @@ return toDto(asset)
 ```
 
 없는 것과 권한 없는 것을 구분해 응답하지 않는다. 둘 다 404 로 내보낸다. 존재 여부가 드러난다.
+
+## 파일로 내보내는 CSV
+
+CSV 를 만드는 곳은 `core/domain/csv/write.ts` 하나다(단계 8). 변경 이력 내보내기도 이것을 쓴다. `tests/arch/csv.test.ts` 가 다른 파일이 BOM 이나 따옴표 겹치기로 CSV 를 직접 만드는 것을 막는다.
+
+| 무엇 | 왜 |
+|---|---|
+| UTF-8 BOM, CRLF, 모든 칸을 따옴표로 감쌈 | 엑셀이 한글·쉼표·줄바꿈을 깨뜨리지 않는다 |
+| **문자열 칸이 `=` `+` `-` `@` 탭·CR 로 시작하면 앞에 `'`** | 엑셀은 그런 칸을 수식으로 실행한다. 자산 이름·사유 같은 사용자 입력이 그대로 나간다 |
+| 숫자는 숫자로 넘긴다 | 음수 금액에 `'` 가 붙으면 엑셀이 글자로 읽는다. 막는 것은 문자열 칸뿐이다 |
 
 ## api 가 하는 일
 
