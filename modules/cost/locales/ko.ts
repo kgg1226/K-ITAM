@@ -8,7 +8,6 @@ export const ko = {
   contractEmpty: '등록된 계약이 없습니다.',
   colContract: '계약',
   colCycle: '주기',
-  cycle: { ANNUAL: '연간', MONTHLY: '월간', ONETIME: '일회성' },
   colAmount: '계약 금액',
   colPeriod: '기간',
   colRenew: '갱신일',

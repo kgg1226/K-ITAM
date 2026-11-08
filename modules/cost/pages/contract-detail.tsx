@@ -57,7 +57,7 @@ export default async function ContractDetailPage(props: {
           <dt>{ko.colCycle}</dt>
           <dd>
             <span className={contract.cycle === 'ONETIME' ? 'tag tag--onetime' : 'tag tag--quiet'}>
-              {ko.cycle[contract.cycle]}
+              {ko.contractCycle[contract.cycle]}
             </span>
           </dd>
         </div>

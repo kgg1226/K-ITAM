@@ -85,7 +85,7 @@ export default async function ContractListPage(props: {
             <option value="">{ko.filterAll}</option>
             {CYCLES.map((c) => (
               <option key={c} value={c}>
-                {ko.cycle[c]}
+                {ko.contractCycle[c]}
               </option>
             ))}
           </select>
@@ -130,7 +130,7 @@ export default async function ContractListPage(props: {
                   <td>{c.vendor ?? '—'}</td>
                   <td>
                     <span className={c.cycle === 'ONETIME' ? 'tag tag--onetime' : 'tag tag--quiet'}>
-                      {ko.cycle[c.cycle]}
+                      {ko.contractCycle[c.cycle]}
                     </span>
                   </td>
                   <td className="num">

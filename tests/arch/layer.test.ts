@@ -103,6 +103,7 @@ const TABLE_OWNER: Record<string, string> = {
   auditItem: 'inventory-audit',
   importBatch: 'integrity',
   importConflict: 'integrity',
+  exportSnapshot: 'evidence',
 }
 
 /**

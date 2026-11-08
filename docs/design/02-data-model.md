@@ -55,7 +55,8 @@ OS 세 칸과 `model` 을 `attrs` 에 넣지 않고 고정 칸으로 둔 이유�
 | type | string | ASSIGN / RETURN / WIPE_DONE / DISPOSE / LOST_REPORT 등 |
 | before / after | jsonb | 변경 전후 전체 |
 | actorId | string? | 수행자 |
-| occurredAt | datetime | |
+| occurredAt | datetime | 트랜잭션 시작 시각이다(`CURRENT_TIMESTAMP`). 한 트랜잭션의 이벤트는 같은 값을 갖는다 |
+| seq | bigint | 늘어나기만 하는 번호. **같은 시각 안의 순서**다. 단계 8 에서 더했다 — 말일 시점을 되살릴 때 한 트랜잭션에 남은 전이·칸 변경 중 마지막을 골라야 하는데 `occurredAt` 이 같고 `after.version` 은 이벤트마다 저장 전·후 값이 섞여 있다(03-flows 15) |
 | source | string | ui / csv / api / system |
 | batchId | uuid? | CSV 가져오기 묶음(`import_batch.id`). 가져오기가 남긴 `REGISTER`·`IMPORT_UPDATE`·전이 이벤트와 그 묶음을 되돌린 `REVERT` 에만 있다. 단계 7 에서 더했다 — 03-flows 14 가 "batchId 로 묶어 한 번에 되돌린다" 고 적었는데 칸이 없었다. **외래키를 걸지 않는다** — 묶음은 3개월 뒤 지우고 이력은 3년 남는다 |
 | note | string? | 사람이 적은 사유. 분실 신고·판정에 쓴다(03-flows 8). 단계 7 에서 더했다 — before/after 는 자산의 모양이라 사유를 담을 자리가 없었다 |
