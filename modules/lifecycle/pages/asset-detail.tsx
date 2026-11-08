@@ -10,6 +10,7 @@ import { getAsset } from '../service'
 import { dayClass, dayText, daysUntil } from '../rules'
 import { ko } from '../locales/ko'
 import { AssetActions } from './asset-actions'
+import { AttachmentPanel } from './attachment-panel'
 
 export default async function AssetDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
@@ -101,6 +102,8 @@ export default async function AssetDetailPage(props: {
           </div>
         )}
       </div>
+
+      <AttachmentPanel target={{ assetId: a.id }} />
 
       <h2 className="asset-page__sub">{ko.detailEvents}</h2>
       <div className="asset-page__scroll">
