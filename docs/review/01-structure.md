@@ -258,7 +258,7 @@ log.error({ job: job.name, ms, errName: e?.name, errCode: e?.code }, '작업 실
 | 항목 | 언제 |
 |---|---|
 | 단계 D 가 지시서대로 끝났는지 (토큰·가드 4개) | 단계 D 종료 후 |
-| 규칙 7 의 네 지점 — 첨부 다운로드·내보내기 | 단계 8 — 지점이 생겼고 가드 `tests/arch/authz.test.ts` 를 세웠다(07-permissions "객체 단위 인가 — 네 지점"). 리뷰에서 가드의 방식을 볼 것 |
+| 규칙 7 의 네 지점 — 첨부 다운로드·내보내기 | 단계 8 — 지점이 생겼고 가드 `tests/arch/authz.test.ts` 를 세웠다(07-permissions "객체 단위 인가 — 네 지점"). 리뷰 03 이 가드의 방식을 보고 R-11 을 열었고 닫았다(70bb1b6). 가드가 보는 것·못 보는 것은 07-permissions 의 같은 절에 적었다 |
 | 규칙 2 가드 | 규칙 6 가드가 선 다음 |
 | `eol` 수집기의 실패 처리와 백오프 | 월 1회 수집이 한 번 돈 뒤 |
 
@@ -600,7 +600,7 @@ R-6 (나) 가 `toISOString().slice(0,10)` 모양을 없앴더니 결함은 `dayO
 
 ## R-11 · 인가 가드가 import 문을 하나만 읽는다 — 두 번째 import 의 service 함수는 검사받지 않는다
 
-**상태**: 열림 · **중요도**: **높음** (절대 규칙 7 이 통째로 비켜간다) · **설계 변경**: 불필요 · **출처**: 리뷰 03(2026-11-09). 07-permissions "나중에 볼 것" 에 에이전트가 적어 둔 *"리뷰에서 가드의 방식을 볼 것"* 에 답한 결과
+**상태**: 닫힘(70bb1b6) — service 를 들여오는 문을 모두 읽고, 셀 수 없는 모양은 위반으로 올렸다. 아래 "실측 — 닫을 때" · **중요도**: **높음** (절대 규칙 7 이 통째로 비켜간다) · **설계 변경**: 불필요 · **출처**: 리뷰 03(2026-11-09). 07-permissions "나중에 볼 것" 에 에이전트가 적어 둔 *"리뷰에서 가드의 방식을 볼 것"* 에 답한 결과
 
 ### 무엇
 
@@ -644,6 +644,24 @@ R-10 과 같은 병이다 — 가드가 **판정하지 못한 것을 통과로 �
 ### 따르고 있는 것 — 고치지 말 것
 
 `gates()` 는 **정책을 부르기만 하는 것을 통과시키지 않는다.** `requireWrite` 의 `if (!canWriteAsset(ctx)) throw` 를 `void canWriteAsset(ctx)` 로 바꿔 보니 가드가 빨개졌다(실측). pitfall 57 이 실제로 막혀 있다. 이 부분은 건드리지 않는다.
+
+### 실측 — 닫을 때 (2026-11-09, 70bb1b6)
+
+`modules/lifecycle/service.ts` 에 정책을 묻지 않는 `getAssetRaw` 를 심고 `/api/lifecycle/assets/[id]` 의 GET 이 그것으로 응답하게 했다. 심은 코드는 매번 `git checkout` 으로 되돌렸다. 숫자는 `npx vitest run tests/arch/authz.test.ts` 의 결과다.
+
+| 심은 모양 | 고친 가드 | 옛 가드(22cfc1b 의 authz.test.ts) |
+|---|---|---|
+| 없음 | 초록 — 7 passed | 초록 — 7 passed |
+| `import { getAsset, updateAsset }` 아래 줄을 바꿔 `import { getAssetRaw }` | **빨강** — "getAssetRaw 가 정책으로 막지 않는다" | **초록** — 7 passed. R-11 실측과 같다 |
+| 첫 import 문에 `getAssetRaw` | 빨강 — 같은 문구. 고치다 잃지 않았다 | — |
+| `import * as svc from '../service'` 뒤 `svc.getAssetRaw(…)` | 빨강 — "`import * as svc` 로 들여온다 — 부르는 함수를 셀 수 없다" | — |
+| `getAssetRaw as peek` 뒤 `peek(…)` | 빨강 — 별칭을 내보낸 이름으로 되돌려 "getAssetRaw 가 정책으로 막지 않는다" | — |
+| `[getAsset, getAssetRaw][1]` 로 골라 부름 | 빨강 — "부르지 않고 값으로 넘긴다 — 셀 수 없다" | — |
+| 되돌림 | **초록** — 7 passed | — |
+
+`npm run test:arch` — 고치기 전과 같은 **62 passed**(R-10 에서 1건 늘었다).
+
+처음 심을 때 `void getAsset;` 을 함께 넣었더니 그 줄도 "값으로 넘긴다" 로 잡혀 원인이 둘 섞였다. 그 줄을 빼고 다시 심어 위 표의 문구가 **심은 것 하나만** 가리키는 것을 확인했다.
 
 ## R-12 · 층 가드의 표 소유 목록에 표 15개가 빠져 있다 — 빠진 표는 누가 읽든 통과한다
 
