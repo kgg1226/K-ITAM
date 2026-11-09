@@ -14,6 +14,7 @@ import { kstStamp, kstToday } from '@/core/domain/day'
 import { storeZip } from '@/core/domain/archive/zip'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { notify } from '@/core/app/notify'
+import { listAccountNames } from '@/core/app/account/names'
 import { listAssetEventsBetween, listAssetsAsOf } from '@/modules/lifecycle/reads'
 import { getClassPath, listResolvedAttrDefs } from '@/modules/classification/reads'
 import { listPeopleBriefs } from '@/modules/directory/reads'
@@ -38,13 +39,8 @@ function requireExport(ctx: Ctx) {
 
 // ── 묶음 만들기 ──────────────────────────────────────
 
-/** 이벤트의 수행자 이름. 5년 보관 파일이라 이름만 — 이메일로 대신하지 않는다. */
-async function actorNames(ids: (string | null)[]): Promise<Map<string, string>> {
-  const want = [...new Set(ids.filter((x): x is string => Boolean(x)))]
-  if (want.length === 0) return new Map()
-  const rows = await prisma.user.findMany({ where: { id: { in: want } }, select: { id: true, name: true } })
-  return new Map(rows.map((r) => [r.id, r.name]))
-}
+/** 이벤트의 수행자 이름. 5년 보관 파일이라 이름만 — 이메일로 대신하지 않는다. `user` 는 core 창구로(R-12). */
+const actorNames = (ids: (string | null)[]) => listAccountNames(ids)
 
 /** 그 달의 파일을 만들어 zip 하나로. 아래 층은 reads 로만 읽는다. */
 async function buildBundle(ctx: Ctx, period: string, generatedAt: Date, origin: ExportOrigin) {

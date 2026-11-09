@@ -76,7 +76,10 @@ const CROSS_RELATION: Record<string, string> = {
  * 적어 두고도 가드가 없어, 단계 5-B 에서 일부러 넣어 본 위반이 12건 전부 초록이었다
  * (07-pitfalls 45).
  *
- * 여기 없는 표는 core 소유로 본다 — 어느 모듈도 직접 쓰지 않아야 하는 기록 표들이다.
+ * **스키마의 모든 모델이 여기나 `CORE_TABLE`·`SHARED_TABLE` 중 한 곳에 있어야 한다**(리뷰 01 R-12).
+ * 처음에는 "여기 없는 표는 core 소유로 본다" 고 적어 두고 검사는 목록에 없는 표를 그냥 넘겼다 —
+ * 표 15개가 빠져 있었고, 층 1 모듈이 cost 의 환율표를 읽어도 초록이었다. 표를 새로 만들고 주인을
+ * 적지 않으면 그날부터 검사 밖이다. 이제는 적지 않으면 빨개진다(07-pitfalls 56).
  */
 const TABLE_OWNER: Record<string, string> = {
   classification: 'classification',
@@ -104,13 +107,55 @@ const TABLE_OWNER: Record<string, string> = {
   importBatch: 'integrity',
   importConflict: 'integrity',
   exportSnapshot: 'evidence',
+  // 접근 통제 — 화면과 판단은 ip-guard, 요청마다 도는 집행은 core/app/access(core 는 어느 표든 쓴다)
+  ipAllowlist: 'ip-guard',
+  ipSetting: 'ip-guard',
+  block: 'ip-guard',
+  loginLog: 'ip-guard',
+  deviceCookie: 'ip-guard',
+  // 환율 — 수집은 core/app/fx, 계약 환율을 채우는 것은 cost
+  fxRate: 'cost',
 }
+
+/**
+ * **core 가 소유하는 표.** 모듈은 prisma 로 직접 쓰지 않고 core/app 의 창구를 부른다. 이유를 한 줄씩.
+ */
+const CORE_TABLE: Record<string, string> = {
+  user: '로그인 계정(Better Auth). 이름·이메일은 core/app/account/names.ts 로 읽는다(2026-11-09 결정 — 공용으로 열지 않는다)',
+  session: '로그인 세션(Better Auth). 라이브러리가 관리한다',
+  account: '로그인 수단(Better Auth). 라이브러리가 관리한다',
+  verification: '확인 토큰(Better Auth). 라이브러리가 관리한다',
+  permissionChange: '권한 변경 이력. 역할을 바꾸는 core 만 쓴다',
+  storedFile: '파일 저장소의 DB 구현. FileStore 창구(core/infra/file-store.ts)로만 쓴다',
+  notificationLog: '알림 기록. core/app/notify 의 notify() 로만 쓴다',
+  changeLog: '변경 이력. core/app/record/change-log 의 writeChangeLog() 로만 쓴다',
+  appSetting: '앱 설정(자산번호 양식 등). core/app 만 읽고 쓴다',
+}
+
+/**
+ * **어느 모듈이든 직접 읽어도 되는 공용 표.** 지금은 없다 — `user` 를 여기 두지 않고 core 창구로
+ * 돌렸다(2026-11-09). 여기 한 줄을 넣으려면 왜 창구로 안 되는지 쓸 수 있어야 한다.
+ */
+const SHARED_TABLE: Record<string, string> = {}
 
 /**
  * 모듈이 남의 표를 직접 읽어도 되는 예외. **남기는 쪽에 이유를 적는다.**
  * 여기 한 줄을 넣으려면 왜 `reads.ts` 로 안 되는지 쓸 수 있어야 한다.
  */
 const DIRECT_OK: Record<string, string> = {}
+
+/** 스키마 원본(.prisma)의 모델을 delegate 이름(camelCase)으로. 생성물을 보지 않는다(07-pitfalls 43). */
+function schemaDelegates(): string[] {
+  const dir = join(ROOT, 'prisma/schema')
+  const out: string[] = []
+  for (const f of readdirSync(dir)) {
+    if (!f.endsWith('.prisma')) continue
+    for (const m of readFileSync(join(dir, f), 'utf8').matchAll(/^model\s+(\w+)\s*\{/gm)) {
+      out.push(m[1]![0]!.toLowerCase() + m[1]!.slice(1))
+    }
+  }
+  return out
+}
 
 function walk(dir: string): string[] {
   if (!existsSync(dir)) return []
@@ -245,8 +290,28 @@ describe('의존 규칙', () => {
     expect(bad).toEqual([])
   })
 
+  it('스키마의 모든 모델에 주인이 적혀 있다 — 모듈·core·공용 중 한 곳', () => {
+    // 주인이 없는 표는 아래 검사에서 판정할 수 없다. 그 침묵을 막는다(R-12, 위 slot.ts 검사와 같은 방식).
+    const models = schemaDelegates()
+    expect(models.length, '.prisma 에서 모델을 못 읽었다').toBeGreaterThan(30)
+    const lists = { TABLE_OWNER, CORE_TABLE, SHARED_TABLE }
+    const bad: string[] = []
+    for (const m of models) {
+      const where = Object.entries(lists).filter(([, l]) => m in l).map(([n]) => n)
+      if (where.length === 0) bad.push(`${m}: 주인이 없다 — TABLE_OWNER·CORE_TABLE·SHARED_TABLE 중 한 곳에 적는다`)
+      if (where.length > 1) bad.push(`${m}: ${where.join('·')} 에 겹쳐 적혀 있다`)
+    }
+    for (const [name, l] of Object.entries(lists)) {
+      for (const t of Object.keys(l)) if (!models.includes(t)) bad.push(`${name}.${t}: 스키마에 없는 표다 — 목록에서 지운다`)
+    }
+    for (const [t, why] of Object.entries({ ...CORE_TABLE, ...SHARED_TABLE })) if (!why.trim()) bad.push(`${t}: 이유가 없다`)
+    for (const [t, owner] of Object.entries(TABLE_OWNER)) if (!(owner in LAYER)) bad.push(`${t}: 주인 ${owner} 는 모듈이 아니다`)
+    expect(bad).toEqual([])
+  })
+
   it('모듈은 남의 표를 prisma 로 직접 읽지 않는다 — reads.ts 를 거친다', () => {
     const bad: string[] = []
+    const used = new Set<string>()
     for (const f of walk(join(ROOT, 'modules'))) {
       if (!f.endsWith('.ts') || f.includes('/tests/') || f.endsWith('.test.ts')) continue
       const self = relative(join(ROOT, 'modules'), f).split('/')[0]!
@@ -254,14 +319,17 @@ describe('의존 규칙', () => {
       for (const m of src.matchAll(/\bprisma\.(\w+)\s*\./g)) {
         const table = m[1]!
         if (table === '$transaction' || table === '$queryRaw' || table === '$executeRaw') continue
-        const owner = TABLE_OWNER[table]
-        if (!owner || owner === self) continue
         const key = `${self}:${table}`
-        if (key in DIRECT_OK) continue
-        bad.push(`${rel(f)} (모듈 ${self}) → prisma.${table} = ${owner} 소유`)
+        used.add(key)
+        if (table in SHARED_TABLE || TABLE_OWNER[table] === self || key in DIRECT_OK) continue
+        if (table in CORE_TABLE) bad.push(`${rel(f)} (모듈 ${self}) → prisma.${table} = core 소유 — ${CORE_TABLE[table]}`)
+        else if (TABLE_OWNER[table]) bad.push(`${rel(f)} (모듈 ${self}) → prisma.${table} = ${TABLE_OWNER[table]} 소유`)
+        else bad.push(`${rel(f)} (모듈 ${self}) → prisma.${table} = 주인을 모르는 표 — 판정할 수 없다`)
       }
     }
     expect([...new Set(bad)], '남의 표를 직접 읽는다').toEqual([])
+    // 예외가 조용히 굳지 않게 — 더는 쓰지 않는 DIRECT_OK 항목이 남아 있으면 빨강
+    expect(Object.keys(DIRECT_OK).filter((k) => !used.has(k)), '쓰지 않는 DIRECT_OK 항목을 지운다').toEqual([])
   })
 
   it('메뉴 order 가 겹치지 않고 번호대 규정 안에 있다', () => {

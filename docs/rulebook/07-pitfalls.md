@@ -439,7 +439,7 @@ e2e 두 건이 전제가 없을 때 `test.skip()` 으로 빠지게 되어 있었
 
 절대 규칙 3 과 step-4.md 의 함정 7 에 "`reads` 로만 읽는다" 고 적어 두고도 가드가 없었다. **적어 둔 규칙은 가드가 아니다.**
 
-- `tests/arch/layer.test.ts` 의 `TABLE_OWNER` 에 표의 주인을 적는다. 표를 더할 때 여기도 더한다.
+- `tests/arch/layer.test.ts` 의 `TABLE_OWNER` 에 표의 주인을 적는다. 표를 더할 때 여기도 더한다. 모듈이 아니라 core 가 가진 표는 `CORE_TABLE`, 어느 모듈이든 읽어도 되는 표는 `SHARED_TABLE` 에 **이유와 함께** 적는다. 셋 중 어디에도 없는 모델이 있으면 빨개진다(리뷰 01 R-12 — 15개가 빠진 채 초록이었다).
 - 예외는 `DIRECT_OK` 에 **이유를 적어** 넣는다. 왜 `reads.ts` 로 안 되는지 쓸 수 없으면 예외가 아니다.
 - 가드를 넣자마자 실제 위반 한 건이 나왔다 — `lifecycle/service.ts` 가 `prisma.classification` 을 직접 읽었다. 층 방향(1 → 0)은 맞지만 창구를 거치지 않았다. `classification.reads.getClassCode` 를 열어 고쳤다.
 

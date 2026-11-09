@@ -6,6 +6,7 @@
 
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
+import { listAccountEmails, listAccountLabels } from '@/core/app/account/names'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canManageIpGuard, canReleaseBlock, canSeeAccessLog } from '@/core/domain/auth/policy'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
@@ -31,12 +32,8 @@ function requireRelease(ctx: Ctx) {
   if (!canReleaseBlock(ctx)) throw new NotFound()
 }
 
-async function userNames(ids: (string | null)[]): Promise<Map<string, string>> {
-  const want = [...new Set(ids.filter((x): x is string => Boolean(x)))]
-  if (want.length === 0) return new Map()
-  const rows = await prisma.user.findMany({ where: { id: { in: want } }, select: { id: true, name: true, email: true } })
-  return new Map(rows.map((u) => [u.id, u.name || u.email]))
-}
+/** 수행자 표시. `user` 는 core 소유라 창구로 읽는다(R-12). */
+const userNames = (ids: (string | null)[]) => listAccountLabels(ids)
 
 function stateOf(s: { enabled: boolean; pendingUntil: Date | null; confirmedAt: Date | null } | null, now: Date): IpGuardState {
   if (!s?.enabled) return 'OFF'
@@ -238,11 +235,7 @@ export async function listAccessLogs(
       failReason: true, newDevice: true, device: { select: { label: true } },
     },
   })
-  const emails = await prisma.user.findMany({
-    where: { id: { in: [...new Set(rows.map((r) => r.userId).filter((x): x is string => Boolean(x)))] } },
-    select: { id: true, email: true },
-  })
-  const byId = new Map(emails.map((u) => [u.id, u.email]))
+  const byId = await listAccountEmails(rows.map((r) => r.userId))
   return rows.map((r) => ({
     id: r.id,
     at: kstStamp(r.at),
