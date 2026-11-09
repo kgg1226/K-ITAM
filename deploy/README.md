@@ -1,0 +1,66 @@
+# 운영 절차서
+
+EC2 한 대 + Docker Compose(05-operations "서버 구성"). 설계와 실측은 `docs/implementation/step-9.md`, AWS 계정 안의 설정은 `docs/design/08-cloud.md` 다. **이 파일은 손으로 치는 순서만 적는다.**
+
+배포 폴더는 서버의 `/srv/ledger` 다. 이 폴더(`deploy/`)의 내용이 그대로 거기 놓인다. 서버에만 있는 것은 셋 — `.env`(권한 600), `certs/`, `run/`(배포 상태·덤프·리허설 기록). 셋 다 저장소와 이미지에 없다.
+
+## 처음 설치
+
+1. **사내 CA** — 운영자의 오프라인 자리에서 한 번. 루트 키는 서버에 올리지 않는다.
+   ```bash
+   sh deploy/ca/new-ca.sh <CA 폴더>
+   sh deploy/ca/issue-server-cert.sh <CA 폴더> <내부 이름> <출력 폴더>
+   ```
+   접속 기기에 `root.crt` 를 설치하고, 설치한 기기를 기록한다(step-9 "인증서").
+2. **서버** — Docker·Compose 플러그인·SSM 에이전트. 보안그룹·IAM 은 08-cloud 대로.
+3. **배포 폴더**
+   ```bash
+   sudo install -d -m 750 /srv/ledger && cd /srv/ledger
+   # deploy/ 의 내용을 여기에 놓는다(첫 번은 손으로, 그다음부터는 배포가 이미지에서 꺼낸다)
+   cp env.example .env && chmod 600 .env    # 칸을 채운다 — LEDGER_HOST 는 인증서의 이름과 같게
+   install -d -m 700 certs                  # server.crt · server.key(600) · root.crt
+   ```
+4. **첫 배포** — 이미지를 받은 뒤 `bash deploy.sh <이미지>`. 마이그레이션까지 한다.
+5. **최고관리자** — 한 번만. 비밀번호는 명령줄 기록에 남지 않게 변수로 넘긴다.
+   ```bash
+   read -rs SEED_ADMIN_PASSWORD && export SEED_ADMIN_PASSWORD
+   docker compose --env-file .env --env-file run/images.env -f compose.yml run --rm --no-deps \
+     -e SEED_ADMIN_PASSWORD app-blue npm run db:seed
+   ```
+   첫 로그인 뒤 비밀번호 변경이 강제된다.
+
+## 배포
+
+main 에 푸시하면 Actions 가 한다(테스트 → 이미지 → SSM → `deploy.sh`). 손으로 할 때:
+
+```bash
+cd /srv/ledger && bash deploy.sh <이미지>
+```
+
+실패하면 받는 색은 그대로이고 Slack 으로 경보가 온다. 배포 전 덤프는 `run/dumps/predeploy-*.dump`(30일)와 S3 `predeploy/` 에 있다 — **자동 복귀는 이미지만 되돌린다.** DB 를 되돌릴지는 사람이 정한다(아래 "복구").
+
+## 잠겼을 때 — 복구 명령
+
+22번(지정 IP)으로 들어와 받는 색 컨테이너에서 돌린다. 받는 색은 `run/images.env` 의 `ACTIVE`.
+
+```bash
+docker compose --env-file .env --env-file run/images.env -f compose.yml exec app-<색> npm run ip-allowlist:disable
+docker compose --env-file .env --env-file run/images.env -f compose.yml exec app-<색> npm run ip-block:release -- <IP>
+```
+
+## 복구
+
+```bash
+bash restore.sh rehearsal s3://<버킷>/ledger/daily/<덤프>  <수행자>   # 분기 1회 — 기록이 2.9.3 증적
+bash restore.sh live      <덤프 파일 또는 s3://…> --yes                 # 운영 DB 를 되돌린다
+```
+
+`live` 는 앱을 멈추고 되살린 뒤 다시 띄운다. 되살린 DB 가 확인을 통과하지 못하면 되살리기 직전 모습으로 돌아간다. 리허설 기록은 `run/rehearsals/` 에 남는다 — 행 수와 시각만, 개인정보 없음.
+
+## 인증서 갱신
+
+backup 컨테이너가 매일 남은 날을 보고 30일 아래면 Slack 으로 알린다. 오프라인 자리에서 `issue-server-cert.sh` 로 다시 발급해 `certs/` 에 놓고 nginx 를 다시 읽힌다.
+
+```bash
+docker compose --env-file .env --env-file run/images.env -f compose.yml exec nginx nginx -s reload
+```

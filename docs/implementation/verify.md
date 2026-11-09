@@ -416,8 +416,10 @@ api 왕복 39건이 입력 검증과 상태 코드를 본다. USER 경로는 역
 
 ## 검증 범위 밖
 
-- **IP 화이트리스트.** 절대 규칙 8 은 nginx 가 `$remote_addr` 로 덮어쓴 `X-Real-IP` 만 읽는 것을 전제로 한다. 이 환경에는 nginx 가 없어 헤더를 채우는 주체가 다르다. 통과해도 운영에서 같다는 보장이 없으므로 EC2 에서 따로 확인한다. 단계 6 의 e2e 는 헤더를 직접 실어 흉내 낸 것이다 — 클라이언트가 보낸 `X-Real-IP` 를 nginx 가 덮어쓰는지, Better Auth 가 같은 값을 읽는지(`advanced.ipAddress`)를 EC2 에서 본다.
-- **TLS 종료 · 요청 크기 제한 · 백업 · 스케줄 작업.** 모두 EC2 전제다.
+단계 9 부터 **Docker 가 되는 환경이면 운영 구성을 그대로 띄워 볼 수 있다** — 아래 "배포 구성 (단계 9)". nginx 의 `X-Real-IP` 덮어쓰기, TLS, 청록 교대, 백업·복구가 여기서 확인된다. 그래도 남는 것은 EC2 에서만 본다(step-9 "EC2 에서만 볼 수 있는 것").
+
+- **실제 사용자 IP.** 이 환경에서는 nginx 가 도커 게이트웨이 주소만 본다. 덮어쓰기는 확인되지만 그 자리에 사용자 IP 가 들어가는지는 EC2 에서 본다.
+- **보안그룹·IAM·S3 실물·SSM 배포·22번 분리.** AWS 가 있어야 한다.
 
 ## 끝나면
 
@@ -591,6 +593,23 @@ SCHEDULER=on npm start
 | 고시가 오류를 돌려주면 터진다 | `result` 2·3·4 는 값이 전부 null 인 한 줄로 와, 분기가 없으면 **0건 성공으로 끝난다**(05-operations) |
 
 > 검증 때 쓴 스크립트는 저장소에 남기지 않는다. `getExpiryDigest` → `runDailyExpiry` 두 번 → `flushNotifications` → `collectFxRates` 를 차례로 부르고 행 수와 `result` 를 찍으면 된다. 계약은 **service 로** 만든다 — Prisma 로 직접 넣으면 필드 이름이 맞아도 제약을 건너뛴다.
+
+### 배포 구성 (단계 9)
+
+운영 Compose·nginx·스크립트를 **EC2 대신 이 환경의 Docker 로** 띄운다. 절차는 `deploy/README.md` 의 "처음 설치" 와 같다. 이미지는 `docker build -t ledger-app:local .`(TLS 검사 프록시 뒤면 `--secret id=extra_ca,src=<CA 묶음>`), 서버 폴더는 `deploy/` 를 작업용 폴더에 복사해 `.env`·`certs/` 를 채운다. S3·Slack 대역 주소는 `COMPOSE_OVERRIDE` 덧붙임 파일에만 둔다 — 저장소에 넣지 않는다.
+
+| 확인 | 이렇게 보인다 |
+|---|---|
+| `bash deploy.sh ledger-app:local` (첫 배포) | 마이그레이션 → blue healthy → nginx 전환 → nginx 를 거친 확인 3번 → "배포 끝 — 받는 색: blue" |
+| 위조 `X-Real-IP` 를 바꿔 가며 틀린 비밀번호 두 번(1초 넘게 띄움) | 두 번째가 **429** — Better Auth 가 같은 IP 로 셌다. 접속 기록의 IP 는 nginx 가 본 주소 |
+| 헬스체크를 끝내 통과하지 못하는 이미지로 배포 | 새 색을 내리고 받는 색은 그대로, 경보 |
+| 정상 교대 중 0.2초마다 요청 | 전부 200 |
+| `restore.sh rehearsal <덤프>` | 기록 파일 — 결과 성공, 표별 행 수가 원본과 같다 |
+| `restore.sh live <빈 DB 덤프> --yes` | 확인 실패 → 직전 모습으로 돌아가고 앱이 다시 뜬다, 경보 |
+| 다른 이름·IP 로 443 · 80번 | 손잡기 거절 · 연결 안 됨 |
+| `deploy/backup/verify.sh` 를 오래된·깨진 덤프로 | 둘 다 경보 |
+
+**실측 결과는 `step-9.md` "만든 것과 실측" 에 있다(2026-11-09).**
 
 ### 화면 왕복 — `npm run test:e2e`
 
