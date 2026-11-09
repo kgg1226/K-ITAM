@@ -7,7 +7,7 @@
 | 규칙 함수 (상태 전이, CIDR, 등급 산출) | 대상 옆 `*.test.ts` | 없음 | 저장할 때마다 |
 | 층·import 규칙 | `tests/arch/` | 없음 | 저장할 때마다 |
 | 쓰기는 트랜잭션 안, 같은 경계에서 이력 (절대 규칙 6) | `tests/arch/service.test.ts` | 없음 | 저장할 때마다 |
-| 날짜 자르기는 `core/domain/day.ts` 에서만 · `dayOf` 는 `@db.Date` 칸에만 | `tests/arch/day.test.ts` | 없음 | 저장할 때마다 |
+| 날짜 자르기는 `core/domain/day.ts` 에서만 · `dayOf` 는 `@db.Date` 칸에만 · 칸으로 판정 못 한 인자는 위반(허용은 `파일#함수`·인자·이유로, 사라지면 빨강) | `tests/arch/day.test.ts` | 없음 | 저장할 때마다 |
 | 공유 라벨·금액 표기는 한 곳 · service 이름 접두어 | `tests/arch/shared.test.ts` · `service.test.ts` | 없음 | 저장할 때마다 |
 | 디자인 토큰 — 선언·리터럴 색·대문자 머리글·문서와 css 일치 | `tests/arch/design.test.ts` | 없음 | 저장할 때마다 |
 | `[id]` 화면이 경로 값을 `uuidOr404` 로 받음 | `tests/arch/route.test.ts` | 없음 | 저장할 때마다 |

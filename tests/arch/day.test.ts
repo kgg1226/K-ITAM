@@ -70,10 +70,31 @@ describe('날짜 자르기는 core/domain/day.ts 에서만 한다', () => {
  * UTC 날짜가 나와 한국 00~09시에만 틀리고, db 테스트도 하루 중 9시간만 빨개졌다.
  *
  * 그래서 칸의 **종류**를 본다. 스키마 원본(.prisma)을 읽는다 — 생성물을 보지 않는다(07-pitfalls 43).
- * `x.칸이름` 꼴의 인자만 판정한다. 지역 변수(`dayOf(d)`)는 그 자리에서 UTC 자정으로 만든
- * 값이라 칸이 아니다.
+ * `x.칸이름` 꼴의 인자만 칸으로 판정할 수 있다.
+ *
+ * **판정하지 못한 인자는 위반이다**(리뷰 01 R-10). 처음에는 `continue` 로 넘겼는데, 그러면
+ * `const { fetchedAt } = row` 를 한 번 거친 `dayOf(fetchedAt)` 이 같은 시각 칸인데도 초록이었다.
+ * 가드가 "위반이 아니다" 라고 한 것이 아니라 아무 말도 하지 않은 것이다(07-pitfalls 56).
+ * 그 자리에서 UTC 자정으로 만든 값처럼 정말 칸이 아닌 것은 아래 허용 목록에 **자리를 이름으로** 적는다.
  */
 type Kind = 'DATE' | 'TIMESTAMP'
+
+/**
+ * 칸으로 판정하지 못하지만 칸이 아닌 것이 분명한 자리 — `파일#함수`. **왜 칸이 아닌지 한 줄씩 적는다.**
+ * 자리를 이름으로 적어 수가 조용히 늘지 않게 한다 — 새 자리는 목록에 없으니 빨개진다.
+ * 그 자리가 사라졌는데 여기 남아 있으면 아래 검사가 빨개진다 — 예외가 조용히 굳지 않게.
+ */
+const UNRESOLVED_OK: Record<string, { arg: string; why: string }> = {
+  'modules/cost/service.ts#addDays': { arg: 'd', why: 'dayToDate(day) 로 그 자리에서 만든 UTC 자정 값이다. 칸이 아니다' },
+  'modules/directory/rules.ts#retainUntilFrom': { arg: 'd', why: 'Date.UTC(...) 로 그 자리에서 만든 UTC 자정 값이다. 칸이 아니다' },
+  'scripts/seed-demo-cost.ts#day': { arg: 'd', why: '`${kstToday()}T00:00:00.000Z` 로 그 자리에서 만든 UTC 자정 값이다. 칸이 아니다' },
+}
+
+/**
+ * 허용 목록의 자리에서도 **적어 둔 인자 그대로일 때만** 넘긴다. 이름만 보면 허용된 함수 안에 새로
+ * 들어온 `dayOf(fetchedAt)` 까지 같이 넘어간다.
+ */
+const allowed = (place: string, arg: string) => UNRESOLVED_OK[place]?.arg === arg
 
 function dateTimeFields(): Map<string, Set<Kind>> {
   const dir = join(ROOT, 'prisma/schema')
@@ -111,14 +132,54 @@ function dayOfArgs(src: string): { arg: string; at: number }[] {
 
 const lineOf = (src: string, at: number) => src.slice(0, at).split('\n').length
 
+/** 여는 괄호 자리에서 짝이 맞는 닫는 괄호 다음 자리. */
+function matchClose(src: string, open: number, o: string, c: string): number {
+  let depth = 0
+  for (let i = open; i < src.length; i++) {
+    if (src[i] === o) depth += 1
+    else if (src[i] === c && --depth === 0) return i + 1
+  }
+  return src.length
+}
+
+/**
+ * `function 이름(…) {…}` 선언마다 몸통의 범위. 괄호 짝으로 몸통 끝을 찾는다 — 다음 선언까지로
+ * 잘라 보면 그 뒤에 붙은 다른 모양(화살표 함수 등)의 호출이 앞 함수 것으로 잘못 세어진다.
+ * 반환 타입이 `{ … }` 이면 그 뒤의 `{` 가 몸통이다.
+ */
+function functionRanges(src: string): { name: string; from: number; to: number }[] {
+  const out: { name: string; from: number; to: number }[] = []
+  for (const m of src.matchAll(/\bfunction\s+(\w+)\s*(?:<[^>]*>)?\s*\(/g)) {
+    let i = matchClose(src, m.index! + m[0].length - 1, '(', ')')
+    let open = src.indexOf('{', i)
+    while (open >= 0) {
+      const close = matchClose(src, open, '{', '}')
+      const next = src.slice(close).match(/^\s*\{/)
+      if (!next) { out.push({ name: m[1]!, from: open, to: close }); break }
+      i = close
+      open = src.indexOf('{', i)
+    }
+  }
+  return out
+}
+
+/** 호출을 둘러싼 가장 안쪽 `function` 선언의 이름. 없으면 null — 그 자리는 이름으로 허용할 수 없다. */
+function enclosing(src: string, at: number): string | null {
+  const inside = functionRanges(src).filter((r) => r.from <= at && at < r.to)
+  return inside.sort((a, b) => (b.from - a.from))[0]?.name ?? null
+}
+
 describe('dayOf 는 날짜 전용 칸에만 쓴다 — 시각 칸은 kstDayOf', () => {
   const fields = dateTimeFields()
   const calls = walk(ROOT)
     .filter((f) => rel(f) !== CANON)
     .flatMap((f) => {
       const src = readFileSync(f, 'utf8')
-      return dayOfArgs(src).map((c) => ({ ...c, file: rel(f), line: lineOf(src, c.at) }))
+      return dayOfArgs(src).map((c) => ({ ...c, file: rel(f), line: lineOf(src, c.at), fn: enclosing(src, c.at) }))
     })
+  /** 칸으로 판정하지 못한 호출 — `x.칸이름` 꼴이 아니거나 그 이름의 날짜·시각 칸이 스키마에 없다. */
+  const unresolved = calls.filter((c) => !/^new\s+Date\b/.test(c.arg) && !fields.has(/\.(\w+)$/.exec(c.arg)?.[1] ?? ''))
+  const placeOf = (c: { file: string; fn: string | null }) => `${c.file}#${c.fn ?? '(함수 밖)'}`
 
   it('가드가 빈 것을 보고 있지 않다', () => {
     const kinds = [...fields.values()].flatMap((s) => [...s])
@@ -126,6 +187,7 @@ describe('dayOf 는 날짜 전용 칸에만 쓴다 — 시각 칸은 kstDayOf', 
     expect(kinds.filter((k) => k === 'TIMESTAMP').length, '.prisma 에서 시각 칸을 못 읽었다').toBeGreaterThan(5)
     const resolved = calls.filter((c) => fields.has(/\.(\w+)$/.exec(c.arg)?.[1] ?? ''))
     expect(resolved.length, '칸으로 판정한 dayOf 호출이 없다').toBeGreaterThan(10)
+    for (const [place, { why }] of Object.entries(UNRESOLVED_OK)) expect(why.trim(), `${place} 에 이유가 없다`).not.toBe('')
   })
 
   it('dayOf 의 인자가 시각 칸이 아니다', () => {
@@ -137,11 +199,24 @@ describe('dayOf 는 날짜 전용 칸에만 쓴다 — 시각 칸은 kstDayOf', 
       }
       const field = /\.(\w+)$/.exec(c.arg)?.[1]
       const kinds = field ? fields.get(field) : undefined
-      if (!kinds) continue
+      if (!kinds) {
+        // 판정하지 못했다 — 넘기지 않는다(R-10). 정말 칸이 아닌 자리만 이름으로 허용한다
+        if (!allowed(placeOf(c), c.arg)) {
+          bad.push(`${c.file}:${c.line}  dayOf(${c.arg}) — 칸인지 판정하지 못했다. x.칸이름 으로 부르거나, 그 자리에서 만든 값이면 UNRESOLVED_OK 에 ${placeOf(c)} 와 이유를 적는다`)
+        }
+        continue
+      }
       if (kinds.has('TIMESTAMP')) {
         bad.push(`${c.file}:${c.line}  dayOf(${c.arg}) — ${field} 는 시각 칸이다. kstDayOf() 를 쓴다`)
       }
     }
     expect(bad).toEqual([])
+  })
+
+  it('판정 못 한 자리의 허용 목록은 아직 필요한 것만 남아 있다', () => {
+    // service.test.ts 의 "미결 예외는 아직 필요한 것만 남아 있다" 와 같은 방식이다.
+    const live = new Set(unresolved.filter((c) => allowed(placeOf(c), c.arg)).map(placeOf))
+    const stale = Object.keys(UNRESOLVED_OK).filter((place) => !live.has(place))
+    expect(stale, '이 자리에는 더는 판정 못 한 dayOf 가 없다 — 허용 목록에서 지운다').toEqual([])
   })
 })
