@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+
+/**
+ * 배포 파일의 규칙(step-9 "새 규칙과 그 가드"). 사람이 고치다 한 줄 빠뜨리면 운영에서야 드러나는 것들이다.
+ *
+ * - 운영 Compose 는 nginx 만 호스트 포트를 연다 — Docker 가 연 포트는 호스트 방화벽을 우회한다(08-cloud).
+ * - nginx 설정에 05-operations "nginx 설정에서 중요한 줄" 세 줄이 그대로 있다 — 절대 규칙 8 의 전제다.
+ * - 80번을 듣지 않는다(step-9 Q1).
+ * - 워크플로가 앱 비밀을 쓰지 않는다 — 비밀은 EC2 의 .env 에만 있다.
+ * - 헬스체크 경로가 공개 경로에 있다 — 배포가 로그인 없이 부른다.
+ *
+ * **판정하지 못한 입력은 위반이다**(07-pitfalls 56) — 파일이 없거나 서비스를 하나도 못 읽으면 빨갛다.
+ */
+
+const ROOT = process.cwd()
+const read = (p: string) => readFileSync(join(ROOT, p), 'utf8')
+
+/** Compose 의 services 아래 서비스마다 `ports:` 를 가졌는지. YAML 라이브러리 없이 들여쓰기로 읽는다. */
+function servicePorts(yml: string): Map<string, boolean> {
+  const out = new Map<string, boolean>()
+  let inServices = false
+  let current: string | null = null
+  for (const raw of yml.split('\n')) {
+    const line = raw.replace(/#.*$/, '').replace(/\s+$/, '')
+    if (!line) continue
+    if (/^\S/.test(line)) { inServices = line === 'services:'; current = null; continue }
+    if (!inServices) continue
+    const svc = /^ {2}([\w-]+):$/.exec(line)
+    if (svc) { current = svc[1]!; out.set(current, false); continue }
+    if (current && /^ {4}ports:/.test(line)) out.set(current, true)
+  }
+  return out
+}
+
+describe('운영 Compose', () => {
+  const yml = read('deploy/compose.yml')
+  const ports = servicePorts(yml)
+
+  it('서비스를 읽었다 — 다섯(nginx·app-blue·app-green·postgres·backup)', () => {
+    expect([...ports.keys()].sort()).toEqual(['app-blue', 'app-green', 'backup', 'nginx', 'postgres'])
+  })
+
+  it('호스트 포트는 nginx 만 연다', () => {
+    const others = [...ports].filter(([s, has]) => has && s !== 'nginx').map(([s]) => s)
+    expect(others, `nginx 밖에서 ports: 를 연 서비스 — 지운다. 컨테이너끼리는 네트워크로 닿는다(08-cloud)`).toEqual([])
+  })
+
+  it('nginx 가 여는 포트는 443 하나다 — 80 은 열지 않는다(step-9 Q1)', () => {
+    const block = yml.slice(yml.indexOf('  nginx:'), yml.indexOf('\n  app-blue:'))
+    const published = [...block.matchAll(/-\s*"?(\d+):(\d+)"?/g)].map((m) => `${m[1]}:${m[2]}`)
+    expect(published).toEqual(['443:443'])
+  })
+})
+
+describe('nginx 설정', () => {
+  const conf = read('deploy/nginx/templates/default.conf.template')
+  const code = conf.split('\n').map((l) => l.replace(/#.*$/, '').trim()).filter(Boolean)
+  const has = (re: RegExp) => code.some((l) => re.test(l))
+
+  it('05-operations 의 세 줄이 있다 — X-Real-IP 덮어쓰기, X-Forwarded-For 비우기, 11m', () => {
+    expect(has(/^proxy_set_header\s+X-Real-IP\s+\$remote_addr;$/), 'X-Real-IP $remote_addr 덮어쓰기가 없다 — 절대 규칙 8').toBe(true)
+    expect(has(/^proxy_set_header\s+X-Forwarded-For\s+"";$/), 'X-Forwarded-For 비우기가 없다').toBe(true)
+    expect(has(/^client_max_body_size\s+11m;$/), 'client_max_body_size 11m 이 없다 — 첨부 10MB(03-flows 16)').toBe(true)
+  })
+
+  it('80 을 듣지 않는다', () => {
+    expect(code.filter((l) => /^listen\b/.test(l) && !/\b443\b/.test(l))).toEqual([])
+  })
+
+  it('X-Real-IP 를 다른 값으로 다시 정하는 줄이 없다', () => {
+    expect(code.filter((l) => /X-Real-IP/i.test(l) && !/\$remote_addr;$/.test(l))).toEqual([])
+  })
+})
+
+describe('워크플로', () => {
+  const dir = join(ROOT, '.github/workflows')
+  const files = existsSync(dir) ? readdirSync(dir).filter((f) => /\.ya?ml$/.test(f)) : []
+
+  it('워크플로 파일을 읽었다', () => {
+    expect(files.length).toBeGreaterThan(0)
+  })
+
+  /** 비밀이 아닌 저장소 변수만 쓴다. 늘리려면 이유를 적는다 — 지금은 없다. */
+  const SECRETS_OK: Record<string, string> = {}
+
+  it('앱 비밀을 쓰지 않는다 — secrets.* 는 허용 목록에 있는 것만', () => {
+    const used = files.flatMap((f) =>
+      [...readFileSync(join(dir, f), 'utf8').matchAll(/secrets\.([A-Za-z_][\w]*)/g)].map((m) => `${f}: ${m[1]}`))
+    const bad = used.filter((u) => !(u.split(': ')[1]! in SECRETS_OK))
+    expect(bad, '비밀은 EC2 의 .env 에만 둔다(05-operations "환경과 비밀"). 배포는 OIDC 로 역할을 받는다').toEqual([])
+  })
+})
+
+describe('헬스체크', () => {
+  it('/api/health 는 공개 경로다 — 배포가 로그인 없이 부른다', () => {
+    const proxy = read('proxy.ts')
+    const line = proxy.split('\n').find((l) => /^const PUBLIC\s*=/.test(l)) ?? ''
+    expect(line).toContain('\\/api\\/health$')
+  })
+
+  it('본문은 정해진 한 마디다 — 버전·커밋·오류 문구를 내보내지 않는다', () => {
+    const route = read('app/api/health/route.ts')
+    const bodies = [...route.matchAll(/new Response\(\s*'([^']*)'/g)].map((m) => m[1])
+    expect(bodies.sort()).toEqual(['down', 'ok'])
+    expect(route).not.toMatch(/process\.env|version|commit|err\.message|String\(e\)/i)
+  })
+})
