@@ -178,7 +178,7 @@ export default async function SoftwareDetailPage(props: {
                   <Link href={`/${locale}/contracts/${c.id}`}>{c.name}</Link>
                   <span className="costs__rank-tag">
                     {c.cycle === 'ONETIME' && (
-                      <span className="tag tag--onetime">{ko.cycle.ONETIME}</span>
+                      <span className="tag tag--onetime">{ko.contractCycle.ONETIME}</span>
                     )}
                     {c.terminatedAt && <span className="tag tag--warn">{ko.terminated}</span>}
                   </span>

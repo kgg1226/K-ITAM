@@ -334,13 +334,13 @@ describe('결제와 월 환산', () => {
 
 describe('첨부', () => {
   it('없는 계약을 가리키는 첨부는 들어가지 않는다', async () => {
-    await blocked(`insert into attachment (id, contract_id, s3_key, filename, size, uploaded_by)
+    await blocked(`insert into attachment (id, contract_id, file_key, filename, size, uploaded_by)
       values (gen_random_uuid(), '99999999-9999-9999-9999-999999999999', 'k', '계약서.pdf', 1, 'u')`,
       'attachment_contract_id_fkey')
   })
 
   it('첨부가 달린 계약은 지워지지 않는다', async () => {
-    await allowed(`insert into attachment (id, contract_id, s3_key, filename, size, uploaded_by)
+    await allowed(`insert into attachment (id, contract_id, file_key, filename, size, uploaded_by)
       values (gen_random_uuid(), '${CON}', 'k', '계약서.pdf', 1, 'u')`)
     await blocked(`delete from contract where id = '${CON}'`, 'attachment_contract_id_fkey')
   })

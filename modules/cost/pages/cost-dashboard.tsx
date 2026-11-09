@@ -229,7 +229,7 @@ export default async function CostDashboardPage(props: {
                 <Link href={`/${locale}/contracts/${r.id}`}>{r.name}</Link>
                 {/* 태그가 없는 행도 자리를 차지해야 한다. 비우면 격자 열이 밀려 막대가 사라진다. */}
                 <span className="costs__rank-tag">
-                  {r.onetime && <span className="tag tag--onetime">{ko.cycle.ONETIME}</span>}
+                  {r.onetime && <span className="tag tag--onetime">{ko.contractCycle.ONETIME}</span>}
                 </span>
                 <span className="costs__rank-bar">
                   <span

@@ -61,6 +61,20 @@ export const common = {
   incidentStatus: {
     NONE: '', SUSPECT_LOST: '분실 의심', INVESTIGATING: '조사 중', LOST: '분실',
   } as Record<string, string>,
+  /** 계약 주기. 계약 화면과 월간 내보내기의 계약·비용 파일이 함께 쓴다(단계 8 에서 cost 에서 올렸다). */
+  contractCycle: { ANNUAL: '연간', MONTHLY: '월간', ONETIME: '일회성' } as Record<string, string>,
+  /**
+   * asset_event.type 의 이름(03-flows 6 의 목록 전부). 자산 상세의 이력과 월간 내보내기의 변동 이력이
+   * 같은 말을 쓴다(단계 8 에서 lifecycle 에서 올렸다 — 07-pitfalls 52).
+   */
+  eventType: {
+    REGISTER: '등록', ASSIGN: '배정', RETURN: '회수 접수', WIPE_DONE: '초기화 완료',
+    REPAIR_IN: '수리 입고', REPAIR_OUT: '수리 완료', DISPOSE: '폐기',
+    LOST_REPORT: '분실 신고', LOST_CONFIRM: '분실 확정', LOST_DISMISS: '분실 종결',
+    AUDIT_CHECK: '실사 확인', AUDIT_MISS: '실사 미확인', AUDIT_ESCALATE: '실사 조사 대상',
+    GRADE_CHANGE: '등급 변경', ATTR_CHANGE: '속성 변경', FIELD_CHANGE: '정보 수정',
+    IMPORT_UPDATE: 'CSV 가져오기 수정', REVERT: '되돌리기',
+  } as Record<string, string>,
   /** 02-terms 확정 — 코드 이름 `eolVerdict`, 정의는 한 곳에만. */
   eolVerdict: {
     NONE: '조치 없음',

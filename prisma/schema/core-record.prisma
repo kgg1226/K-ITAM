@@ -2,7 +2,8 @@ model Attachment {
   id         String   @id @default(uuid()) @db.Uuid
   assetId    String?  @map("asset_id") @db.Uuid
   contractId String?  @map("contract_id") @db.Uuid
-  s3Key      String   @map("s3_key")
+  /// FileStore 의 열쇠. 지금은 DB(stored_file), 나중에 S3 — 02-data-model "attachment"
+  fileKey    String   @map("file_key")
   filename   String
   size       Int
   uploadedBy String   @map("uploaded_by")

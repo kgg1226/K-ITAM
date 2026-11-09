@@ -131,3 +131,13 @@ export type TargetCostDto = {
    */
   terminatedOn: string | null
 }
+
+/** 한 달의 계약·비용 한 줄 — 월간 내보내기의 넷째 파일(03-flows 15). 금액은 원 단위 글자. */
+export type MonthlyCostDto = {
+  contract: ContractRowDto
+  /** 그달 월 환산(원). 그달 월 환산이 없고 결제만 있으면 null */
+  accrualKrw: string | null
+  accrualNote: string | null
+  /** 그달 결제 합(원) */
+  paidKrw: string
+}

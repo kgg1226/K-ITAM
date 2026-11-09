@@ -12,6 +12,7 @@ ISMS-P 대응 IT 자산관리 시스템. 1인 운영. 설계 문서를 벗어나
 | 단계 5 를 만듦 | `docs/implementation/step-5.md` |
 | 단계 6 을 만듦 | `docs/implementation/step-6.md` |
 | 단계 7 을 만듦 | `docs/implementation/step-7.md` |
+| 단계 8 을 만듦 | `docs/implementation/step-8.md` |
 | 디자인 시스템을 교체함 | `docs/implementation/step-D.md` |
 | 모듈을 새로 만들거나 파일을 옮김 | `docs/rulebook/01-structure.md` |
 | 스키마·마이그레이션을 건드림 | `docs/design/02-data-model.md` + `docs/rulebook/02-data.md` |

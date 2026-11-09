@@ -65,3 +65,11 @@ export type DashboardDto = {
   wipePending: number
   auditFlagged: number
 }
+
+/** 첨부 한 줄(03-flows 16). 열쇠·올린 사람 id 는 내려보내지 않는다. */
+export type AttachmentDto = {
+  id: string
+  filename: string
+  size: number
+  at: string
+}

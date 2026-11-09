@@ -1,0 +1,56 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { ko } from '../locales/ko'
+
+async function message(res: Response) {
+  const j = await res.json().catch(() => ({ message: ko.attachFailed }))
+  return (j.message as string | undefined) ?? ko.attachFailed
+}
+
+export function AttachmentUpload({ target }: { target: { assetId?: string; contractId?: string } }) {
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = e.currentTarget
+    const data = new FormData(form)
+    if (target.assetId) data.set('assetId', target.assetId)
+    if (target.contractId) data.set('contractId', target.contractId)
+    setBusy(true); setError('')
+    const res = await fetch('/api/attachments', { method: 'POST', body: data })
+    if (!res.ok) { setError(await message(res)); setBusy(false); return }
+    form.reset()
+    router.refresh()
+    setBusy(false)
+  }
+  return (
+    <form className="attachments__form" onSubmit={submit}>
+      <label><span className="sr-only">{ko.attachFile}</span><input type="file" name="file" required /></label>
+      <button type="submit" className="btn btn--sm" disabled={busy}>{ko.attachUpload}</button>
+      {error && <p className="field-error" role="alert">{error}</p>}
+    </form>
+  )
+}
+
+export function AttachmentDelete({ id, name }: { id: string; name: string }) {
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function remove() {
+    if (!window.confirm(ko.attachDeleteConfirm(name))) return
+    setBusy(true); setError('')
+    const res = await fetch(`/api/attachments/${id}`, { method: 'DELETE' })
+    if (!res.ok) { setError(await message(res)); setBusy(false); return }
+    router.refresh()
+    setBusy(false)
+  }
+  return (
+    <>
+      <button type="button" className="btn btn--sm" disabled={busy} onClick={remove}>{ko.attachDelete}</button>
+      {error && <span className="field-error">{error}</span>}
+    </>
+  )
+}

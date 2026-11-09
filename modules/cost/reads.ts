@@ -2,9 +2,9 @@
 // 층 3 의 expiry 가 만료 알림을 만들 때 이것을 부른다.
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
-export type { ContractCycle, RenewalDto, TargetCostDto } from './dto'
+export type { ContractCycle, MonthlyCostDto, RenewalDto, TargetCostDto } from './dto'
 
-import { countRenewals, getTargetCosts, listRenewals } from './service'
+import { countRenewals, getTargetCosts, listMonthlyCosts, listRenewals } from './service'
 
 /** 갱신이 다가온 계약. 해지·보관된 계약은 들어가지 않는다. */
 export { listRenewals }
@@ -14,3 +14,6 @@ export { countRenewals }
 
 /** 대상별 이번 달 비용과 가장 이른 갱신일. 일회성 몫은 따로 온다. */
 export { getTargetCosts }
+
+/** 한 달의 계약·월 환산·결제. 월간 내보내기의 넷째 파일(evidence, 단계 8). */
+export { listMonthlyCosts }
