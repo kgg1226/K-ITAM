@@ -5,9 +5,9 @@
 | 대상 | 위치 | DB | 언제 |
 |---|---|---|---|
 | 규칙 함수 (상태 전이, CIDR, 등급 산출) | 대상 옆 `*.test.ts` | 없음 | 저장할 때마다 |
-| 층·import 규칙 | `tests/arch/` | 없음 | 저장할 때마다 |
+| 층·import 규칙 · 표의 주인(스키마의 모든 모델이 모듈·core·공용 중 한 곳에, 모듈은 남의 표를 prisma 로 직접 쓰지 않음) | `tests/arch/layer.test.ts` 외 | 없음 | 저장할 때마다 |
 | 쓰기는 트랜잭션 안, 같은 경계에서 이력 (절대 규칙 6) | `tests/arch/service.test.ts` | 없음 | 저장할 때마다 |
-| 날짜 자르기는 `core/domain/day.ts` 에서만 · `dayOf` 는 `@db.Date` 칸에만 | `tests/arch/day.test.ts` | 없음 | 저장할 때마다 |
+| 날짜 자르기는 `core/domain/day.ts` 에서만 · `dayOf` 는 `@db.Date` 칸에만 · 칸으로 판정 못 한 인자는 위반(허용은 `파일#함수`·인자·이유로, 사라지면 빨강) | `tests/arch/day.test.ts` | 없음 | 저장할 때마다 |
 | 공유 라벨·금액 표기는 한 곳 · service 이름 접두어 | `tests/arch/shared.test.ts` · `service.test.ts` | 없음 | 저장할 때마다 |
 | 디자인 토큰 — 선언·리터럴 색·대문자 머리글·문서와 css 일치 | `tests/arch/design.test.ts` | 없음 | 저장할 때마다 |
 | `[id]` 화면이 경로 값을 `uuidOr404` 로 받음 | `tests/arch/route.test.ts` | 없음 | 저장할 때마다 |
@@ -15,7 +15,7 @@
 | 손으로 쓴 마이그레이션의 시각 칸은 `timestamp(3)` · 정정은 UTC 명시 | `tests/arch/migration.test.ts` | 없음 | 저장할 때마다 |
 | `change_log` 예외 표가 03-service 목록과 같음 | `tests/arch/service.test.ts` | 없음 | 저장할 때마다 |
 | CSV 가 바꾸는 열이 03-flows 14 의 표와 같음 · 사고·실사·CIA 는 빠짐 | `tests/arch/import-columns.test.ts` | 없음 | 저장할 때마다 |
-| 객체 단위 인가 네 지점 — `[id]` 경로의 정책 호출 · 내려받기 지점이 07-permissions 표와 같고 파일보다 정책이 먼저 (절대 규칙 7) | `tests/arch/authz.test.ts` | 없음 | 저장할 때마다 |
+| 객체 단위 인가 네 지점 — `[id]` 경로가 들여온 service 함수(import 문 전부, 셀 수 없는 모양은 위반)가 정책으로 막음 · 내려받기 지점이 07-permissions 표와 같고 파일보다 정책이 먼저 (절대 규칙 7) | `tests/arch/authz.test.ts` | 없음 | 저장할 때마다 |
 | CSV 는 `core/domain/csv/write.ts` 로만 쓴다 | `tests/arch/csv.test.ts` | 없음 | 저장할 때마다 |
 | service (인가·트랜잭션 포함) | `modules/<이름>/tests/` | 테스트 DB | 커밋 전 |
 | 스키마 제약 (CHECK·부분 인덱스) | `tests/schema/` | 테스트 DB | 마이그레이션을 건드릴 때 |

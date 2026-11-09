@@ -13,6 +13,7 @@ ISMS-P 대응 IT 자산관리 시스템. 1인 운영. 설계 문서를 벗어나
 | 단계 6 을 만듦 | `docs/implementation/step-6.md` |
 | 단계 7 을 만듦 | `docs/implementation/step-7.md` |
 | 단계 8 을 만듦 | `docs/implementation/step-8.md` |
+| 단계 9 를 만듦 | `docs/implementation/step-9.md` |
 | 디자인 시스템을 교체함 | `docs/implementation/step-D.md` |
 | 모듈을 새로 만들거나 파일을 옮김 | `docs/rulebook/01-structure.md` |
 | 스키마·마이그레이션을 건드림 | `docs/design/02-data-model.md` + `docs/rulebook/02-data.md` |
@@ -23,7 +24,7 @@ ISMS-P 대응 IT 자산관리 시스템. 1인 운영. 설계 문서를 벗어나
 | 색·테마·폰트를 건드림 | `docs/design-system.md` (정본은 화면 시안 `docs/design/mockup/app.html`) |
 | 테스트를 씀 | `docs/rulebook/05-test.md` |
 | 단계를 닫기 전에 돌려서 확인함 | `docs/implementation/verify.md` |
-| 배포·백업·스케줄을 건드림 | `docs/design/05-operations.md` |
+| 배포·백업·스케줄을 건드림 | `docs/design/05-operations.md` (AWS 보안그룹·IAM·S3 는 `docs/design/08-cloud.md`) |
 | 라이브러리를 추가하려 함 | `docs/design/06-tech-choices.md` |
 | 이름을 정함 (변수·테이블·함수) | `docs/rulebook/06-glossary.md` |
 | 막히거나 애매함 | `docs/rulebook/07-pitfalls.md` |
