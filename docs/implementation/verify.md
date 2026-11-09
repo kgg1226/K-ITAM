@@ -189,7 +189,7 @@ curl -s -c $C -X POST http://localhost:3000/api/auth/sign-in/email \
 - [ ] 문법으로 선언할 수 없는 인덱스가 `pg_indexes` 에 있고, 넣어본 결과가 의도와 같음
 - [ ] 시드 2회차가 건너뜀
 - [ ] 위 9단계가 전부 통과함
-- [ ] `npx tsc --noEmit` · `npm run test:arch` · `npm test` · `npm run test:db` · `npm run build` 통과함
+- [ ] `npx next typegen && npx tsc --noEmit`(깨끗한 체크아웃에는 Next 의 전역 타입이 없다 — CI 가 처음 돌며 드러났다) · `npm run test:arch` · `npm test` · `npm run test:db` · `npm run build` 통과함
 
 ## 모듈 화면 — 단계마다 행을 더한다
 
