@@ -52,11 +52,6 @@ export const ko = {
     ASSIGN: '배정', RETURN: '회수 접수', WIPE_DONE: '초기화 완료',
     REPAIR_IN: '수리 입고', REPAIR_OUT: '수리 완료', DISPOSE: '폐기',
   } as Record<string, string>,
-  eventType: {
-    REGISTER: '등록', ASSIGN: '배정', RETURN: '회수 접수', WIPE_DONE: '초기화 완료',
-    REPAIR_IN: '수리 입고', REPAIR_OUT: '수리 완료', DISPOSE: '폐기',
-    GRADE_CHANGE: '등급 변경', ATTR_CHANGE: '속성 변경', FIELD_CHANGE: '정보 수정',
-  } as Record<string, string>,
   pickHolder: '사용자',
   repairTo: '어디로 돌려보낼지',
   wipeNote: '초기화를 완료하면 사용자가 비워지고 등급이 1/1/1 로 내려갑니다.',
@@ -72,4 +67,15 @@ export const ko = {
 
   addAsset: '자산 등록',
   back: '목록으로',
+
+  // 첨부 (03-flows 16)
+  attachTitle: '첨부',
+  attachContractTitle: '계약서 첨부',
+  attachEmpty: '붙인 파일이 없습니다.',
+  attachHelp: '한 파일 10MB 까지. 누르면 파일로 저장됩니다 — 브라우저에서 열지 않습니다.',
+  attachUpload: '올리기',
+  attachFile: '파일',
+  attachDelete: '지우기',
+  attachDeleteConfirm: (name: string) => `${name} 을 지울까요? 되돌릴 수 없습니다.`,
+  attachFailed: '처리하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
 } as const

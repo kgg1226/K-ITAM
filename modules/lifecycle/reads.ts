@@ -1,6 +1,6 @@
 // 다른 모듈에 공개하는 읽기 전용 창구. 쓰기는 공개하지 않는다.
 import { prisma } from '@/core/infra/db'
-import { dayOf, daysBetween, kstStamp, kstToday } from '@/core/domain/day'
+import { dayOf, dayOfJson, daysBetween, kstStamp, kstToday } from '@/core/domain/day'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadAsset } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
@@ -287,5 +287,109 @@ export async function listAssetsByKeys(ctx: Ctx, assetNos: string[], serials: st
     attrs: (r.attrs ?? {}) as Record<string, unknown>, opStatus: r.opStatus, holderId: r.holderId,
     incidentStatus: r.incidentStatus, model: r.model, osProduct: r.osProduct, osRelease: r.osRelease,
     osEdition: r.osEdition, warrantyUntil: dayOf(r.warrantyUntil), eolUntil: dayOf(r.eolUntil),
+  }))
+}
+
+// ── 월간 내보내기 (단계 8) — evidence 가 쓴다 ──
+
+/** 이력 jsonb(`before`·`after`)에서 꺼낸 자산 모양. 날짜 칸은 'YYYY-MM-DD'. */
+export type AssetShapeDto = {
+  id: string
+  assetNo: string
+  name: string
+  classId: string | null
+  serial: string | null
+  model: string | null
+  opStatus: string
+  incidentStatus: string
+  auditFlag: boolean
+  holderId: string | null
+  cia: { c: number; i: number; a: number }
+  osProduct: string | null
+  osRelease: string | null
+  osEdition: string | null
+  warrantyUntil: string | null
+  eolUntil: string | null
+  attrs: Record<string, unknown>
+}
+
+const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : null)
+
+/** jsonb 한 덩이를 자산 모양으로. 자산이 아니면(빈 before 등) null. */
+function shapeOf(v: unknown): AssetShapeDto | null {
+  if (!v || typeof v !== 'object') return null
+  const a = v as Record<string, unknown>
+  if (typeof a.id !== 'string' || typeof a.assetNo !== 'string') return null
+  return {
+    id: a.id, assetNo: a.assetNo, name: String(a.name ?? ''),
+    classId: str(a.classId), serial: str(a.serial), model: str(a.model),
+    opStatus: String(a.opStatus ?? ''), incidentStatus: String(a.incidentStatus ?? 'NONE'),
+    auditFlag: a.auditFlag === true, holderId: str(a.holderId),
+    // 도메인 모양은 cia 묶음, 행 모양은 ciaC·ciaI·ciaA 다 — 둘 다 받는다
+    cia: typeof a.cia === 'object' && a.cia
+      ? { c: Number((a.cia as Record<string, unknown>).c), i: Number((a.cia as Record<string, unknown>).i), a: Number((a.cia as Record<string, unknown>).a) }
+      : { c: Number(a.ciaC), i: Number(a.ciaI), a: Number(a.ciaA) },
+    osProduct: str(a.osProduct), osRelease: str(a.osRelease), osEdition: str(a.osEdition),
+    warrantyUntil: dayOfJson(a.warrantyUntil), eolUntil: dayOfJson(a.eolUntil),
+    attrs: (a.attrs && typeof a.attrs === 'object' ? a.attrs : {}) as Record<string, unknown>,
+  }
+}
+
+/**
+ * 기준 시각 직전 원장의 모습 — 폐기되지 않은 자산 전체(03-flows 15 "말일 시점을 되살린다").
+ * 자산마다 기준 시각 전 마지막 이벤트의 `after`. 그 이벤트가 보관 기간(3년)으로 지워졌으면 기준
+ * 시각 뒤 첫 이벤트의 `before`, 그것도 없으면 그 뒤로 바뀐 적이 없으므로 지금 행이다.
+ * 시각이 같은 이벤트(한 트랜잭션)는 `seq` 가 큰 쪽이 나중이다.
+ */
+export async function listAssetsAsOf(ctx: Ctx, cutoff: Date): Promise<AssetShapeDto[]> {
+  requireRead(ctx)
+  const existed = await prisma.asset.findMany({ where: { createdAt: { lt: cutoff } } })
+  const ids = existed.map((a) => a.id)
+  const lastBefore = await prisma.assetEvent.findMany({
+    where: { assetId: { in: ids }, occurredAt: { lt: cutoff } },
+    orderBy: [{ assetId: 'asc' }, { occurredAt: 'desc' }, { seq: 'desc' }],
+    distinct: ['assetId'],
+    select: { assetId: true, after: true },
+  })
+  const state = new Map<string, AssetShapeDto | null>(lastBefore.map((e) => [e.assetId, shapeOf(e.after)]))
+  const missing = ids.filter((id) => !state.has(id))
+  if (missing.length > 0) {
+    const firstAfter = await prisma.assetEvent.findMany({
+      where: { assetId: { in: missing }, occurredAt: { gte: cutoff } },
+      orderBy: [{ assetId: 'asc' }, { occurredAt: 'asc' }, { seq: 'asc' }],
+      distinct: ['assetId'],
+      select: { assetId: true, before: true },
+    })
+    for (const e of firstAfter) state.set(e.assetId, shapeOf(e.before))
+  }
+  for (const a of existed) if (!state.get(a.id)) state.set(a.id, shapeOf(a))
+  return [...state.values()]
+    .filter((s): s is AssetShapeDto => s !== null && s.opStatus !== 'DISPOSED')
+    .sort((x, y) => x.assetNo.localeCompare(y.assetNo))
+}
+
+export type AssetEventRowDto = {
+  at: Date
+  assetId: string
+  type: string
+  before: AssetShapeDto | null
+  after: AssetShapeDto | null
+  actorId: string | null
+  source: string
+  note: string | null
+}
+
+/** [from, to) 사이의 자산 이력 전부. 시각, 같은 시각이면 `seq` 순서(03-flows 15 "자산 변동 이력"). */
+export async function listAssetEventsBetween(ctx: Ctx, from: Date, to: Date): Promise<AssetEventRowDto[]> {
+  requireRead(ctx)
+  const rows = await prisma.assetEvent.findMany({
+    where: { occurredAt: { gte: from, lt: to } },
+    orderBy: [{ occurredAt: 'asc' }, { seq: 'asc' }],
+    select: { occurredAt: true, assetId: true, type: true, before: true, after: true, actorId: true, source: true, note: true },
+  })
+  return rows.map((r) => ({
+    at: r.occurredAt, assetId: r.assetId, type: r.type,
+    before: shapeOf(r.before), after: shapeOf(r.after),
+    actorId: r.actorId, source: r.source, note: r.note,
   }))
 }

@@ -50,7 +50,10 @@ model AssetEvent {
   before     Json?
   after      Json?
   actorId    String?  @map("actor_id")
+  /// 트랜잭션 시작 시각(CURRENT_TIMESTAMP). 한 트랜잭션의 이벤트는 같은 값이다.
   occurredAt DateTime @default(now()) @map("occurred_at")
+  /// 같은 시각 안의 순서. 늘어나기만 한다 — 말일 시점을 되살릴 때 마지막을 고른다(02-data-model, 단계 8).
+  seq        BigInt   @default(autoincrement())
   source     String   @default("ui")
   /// CSV 가져오기 묶음. 외래키를 걸지 않는다 — 묶음은 3개월 뒤 지우고 이력은 3년 남는다(02-data-model).
   batchId    String?  @map("batch_id") @db.Uuid

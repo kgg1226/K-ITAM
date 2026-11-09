@@ -140,3 +140,21 @@ export async function findPersonByEmail(
   })
   return p ? { id: p.id, status: p.status as PersonStatusValue } : null
 }
+
+/**
+ * 여러 사람의 이름과 조직 경로. 월간 내보내기가 보유자 칸에 쓴다(03-flows 15) —
+ * **이메일은 돌려주지 않는다.** 5년 보관하는 파일에 넣지 않기로 했다(2026-11-08).
+ */
+export async function listPeopleBriefs(
+  ctx: Ctx,
+  ids: string[],
+): Promise<Map<string, { name: string; orgPath: string | null }>> {
+  requireRead(ctx)
+  if (ids.length === 0) return new Map()
+  const [rows, orgs] = await Promise.all([
+    prisma.person.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, name: true, orgId: true } }),
+    listOrgOptions(ctx),
+  ])
+  const path = new Map(orgs.map((o) => [o.id, o.path]))
+  return new Map(rows.map((r) => [r.id, { name: r.name, orgPath: r.orgId ? (path.get(r.orgId) ?? null) : null }]))
+}

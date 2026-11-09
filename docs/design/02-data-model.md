@@ -55,7 +55,8 @@ OS 세 칸과 `model` 을 `attrs` 에 넣지 않고 고정 칸으로 둔 이유�
 | type | string | ASSIGN / RETURN / WIPE_DONE / DISPOSE / LOST_REPORT 등 |
 | before / after | jsonb | 변경 전후 전체 |
 | actorId | string? | 수행자 |
-| occurredAt | datetime | |
+| occurredAt | datetime | 트랜잭션 시작 시각이다(`CURRENT_TIMESTAMP`). 한 트랜잭션의 이벤트는 같은 값을 갖는다 |
+| seq | bigint | 늘어나기만 하는 번호. **같은 시각 안의 순서**다. 단계 8 에서 더했다 — 말일 시점을 되살릴 때 한 트랜잭션에 남은 전이·칸 변경 중 마지막을 골라야 하는데 `occurredAt` 이 같고 `after.version` 은 이벤트마다 저장 전·후 값이 섞여 있다(03-flows 15) |
 | source | string | ui / csv / api / system |
 | batchId | uuid? | CSV 가져오기 묶음(`import_batch.id`). 가져오기가 남긴 `REGISTER`·`IMPORT_UPDATE`·전이 이벤트와 그 묶음을 되돌린 `REVERT` 에만 있다. 단계 7 에서 더했다 — 03-flows 14 가 "batchId 로 묶어 한 번에 되돌린다" 고 적었는데 칸이 없었다. **외래키를 걸지 않는다** — 묶음은 3개월 뒤 지우고 이력은 3년 남는다 |
 | note | string? | 사람이 적은 사유. 분실 신고·판정에 쓴다(03-flows 8). 단계 7 에서 더했다 — before/after 는 자산의 모양이라 사유를 담을 자리가 없었다 |
@@ -106,9 +107,11 @@ id, userId, changedBy, beforeRole?, afterRole, reason?, at — 보관 5년.
 
 ### attachment — 첨부 파일
 
-id, assetId?, contractId?, **s3Key**, filename, size, uploadedBy, at
+id, assetId?, contractId?, **fileKey**, filename, size, uploadedBy, at
 
-파일 본체는 S3. 다운로드는 인가 확인 후 짧은 만료의 서명 URL 로만.
+파일 본체는 `FileStore` 에 둔다 — 지금은 DB(`stored_file`), 나중에 S3. 내려받기는 첨부 행으로 정책(`canReadAttachment`)을 물은 **뒤에** 파일을 읽는다(절대 규칙 7, 03-flows 16). S3 로 옮기면 짧은 만료의 서명 URL 로 바꾼다.
+
+단계 8 에서 `s3Key` 를 `fileKey` 로 바꿨다 — S3 가 아직 없고 열쇠는 `FileStore` 의 것이다(2026-11-08). 형식(`contentType`)은 두지 않는다. 내려받기는 늘 `application/octet-stream` 이다.
 
 ### notification_log — 알림 발송 이력
 
@@ -474,7 +477,7 @@ id, batchId, **rowNo**, **matchType**, **field**, oldValue, newValue, action
 
 id, **key**(유일), contentType, size, bytes, createdAt
 
-`core/domain/storage` 의 `FileStore` 창구를 DB 로 구현한 것이다. 지금은 CSV 원본만 쓴다. **S3 로 옮길 때 이 표 대신 S3 구현을 끼우면 되고 부르는 쪽은 바뀌지 않는다**(2026-11-07 결정). 첨부 파일도 같은 창구를 쓴다.
+`core/domain/storage` 의 `FileStore` 창구를 DB 로 구현한 것이다. CSV 원본(단계 7), 첨부·월간 내보내기(단계 8)가 쓴다. **S3 로 옮길 때 이 표 대신 S3 구현을 끼우면 되고 부르는 쪽은 바뀌지 않는다**(2026-11-07 결정). 첨부 파일도 같은 창구를 쓴다.
 
 ### audit_round — 실사 회차
 
@@ -508,9 +511,22 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 ### export_snapshot — 월간 내보내기
 
-id, period, kind(current/change/disposed), generatedAt, s3Key
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| period | `YYYY-MM`. **유일** — 한 달에 한 묶음이다. 있으면 다시 만들지 않는다 |
+| fileKey | `FileStore` 의 열쇠. zip 하나 |
+| sha256 | zip 전체의 해시. 받은 파일이 그때 만든 것과 같은지 확인한다 |
+| size | 바이트 |
+| files | jsonb. `[{ name, rows, sha256 }]` — 화면이 zip 을 열지 않고 목록을 보여 준다 |
+| hasCost | 계약·비용 파일이 들었는지. 내려받기 정책이 본다(07-permissions) |
+| origin | `SCHEDULE` / `CATCH_UP` / `MANUAL` |
+| generatedBy? | 수동 생성한 사람. 자동이면 비어 있다 |
+| generatedAt | |
 
-매월 1일 09시에 전월 말일 기준으로 세 건 생성. 보관 5년.
+매월 1일 09시에 전월 말일 기준으로 묶음 하나를 만든다(03-flows 15). 보관 5년.
+
+**파일마다가 아니라 달마다 한 행이다**(2026-11-08). 처음에는 `kind(current/change/disposed)` 와 `s3Key` 로 파일마다 행을 두었으나, 받는 단위가 묶음이고 파일마다 두면 한 달이 반쯤만 있는 상태가 생긴다. 고치지 않으므로 `version` 이 없다.
 
 ---
 

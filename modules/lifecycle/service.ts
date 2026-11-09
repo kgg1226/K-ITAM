@@ -3,7 +3,7 @@ import { prisma } from '@/core/infra/db'
 import { unitOfWork } from '@/core/infra/prisma/asset-repo'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  canDisposeAsset, canReadAsset, canSeeFullAssetHistory, canWriteAsset,
+  canDisposeAsset, canReadAsset, canReadAttachment, canSeeFullAssetHistory, canWriteAsset, canWriteAttachment,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import {
@@ -11,11 +11,14 @@ import {
   dispose as ruleDispose, repairIn as ruleRepairIn, repairOut as ruleRepairOut,
   STOCK_CIA,
 } from '@/core/domain/asset/rules'
-import { dayOf, dayToDate, kstToday } from '@/core/domain/day'
+import { dayOf, dayToDate, kstStamp, kstToday } from '@/core/domain/day'
+import { fileStore } from '@/core/infra/file-store'
+import { errFields, log } from '@/core/infra/log'
+import { writeChangeLog } from '@/core/app/record/change-log'
 import { assertLeafClass, getClassCode, getClassPath, listResolvedAttrDefs, validateAttrs } from '@/modules/classification/reads'
 import { getAssignTarget } from '@/modules/directory/reads'
 import type {
-  AssetDetailDto, AssetRowDto, DashboardDto, IncidentStatus, OpStatus,
+  AssetDetailDto, AssetRowDto, AttachmentDto, DashboardDto, IncidentStatus, OpStatus,
 } from './dto'
 import { actionsFor, daysUntil } from './rules'
 
@@ -376,4 +379,104 @@ export async function getDashboard(ctx: Ctx): Promise<DashboardDto> {
     byStatus: grouped.map((g) => ({ status: g.opStatus as OpStatus, count: g._count._all })),
     warrantyThisMonth, wipePending, auditFlagged,
   }
+}
+
+// ── 첨부 (03-flows 16, 단계 8) ─────────────────────────
+//
+// 자산·계약 첨부 모두 여기다 — attachment 는 lifecycle 의 표다. 계약 화면(cost)은 ui.ts 조각을 쓴다.
+// 계약 표는 읽지 않는다. 계약이 있는지는 외래키가 본다.
+
+/** 한 파일 10MB(03-flows 16). nginx 의 client_max_body_size 도 여기에 맞춘다(05-operations). */
+export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024
+
+export type AttachmentTarget = { assetId: string; contractId?: undefined } | { contractId: string; assetId?: undefined }
+
+const targetOf = (t: AttachmentTarget) => ({ assetId: t.assetId ?? null, contractId: t.contractId ?? null })
+
+/** 경로를 떼고 200자로. 보이지 않는 글자는 지운다 — 목록과 내려받기 이름에 그대로 나간다. */
+function cleanName(name: string): string {
+  const base = name.split(/[\\/]/).pop() ?? ''
+  const s = base.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200)
+  return s || 'file'
+}
+
+function toAttachmentDto(a: { id: string; filename: string; size: number; at: Date }): AttachmentDto {
+  return { id: a.id, filename: a.filename, size: a.size, at: kstStamp(a.at) }
+}
+
+/** 자산 또는 계약의 첨부 목록. 계약 첨부는 비용 권한이 없으면 없는 것과 같다(404). */
+export async function listAttachments(ctx: Ctx, target: AttachmentTarget): Promise<AttachmentDto[]> {
+  if (!canReadAttachment(ctx, targetOf(target))) throw new NotFound()
+  const rows = await prisma.attachment.findMany({
+    where: target.assetId ? { assetId: target.assetId } : { contractId: target.contractId },
+    orderBy: { at: 'desc' },
+  })
+  return rows.map(toAttachmentDto)
+}
+
+/** 올리기. 파일을 먼저 두고 행을 만든다 — 저장소(S3)는 DB 트랜잭션에 들어오지 않는다. 행을 못 만들면 지운다. */
+export async function createAttachment(
+  ctx: Ctx,
+  input: { target: AttachmentTarget; filename: string; bytes: Uint8Array },
+): Promise<{ id: string }> {
+  const target = targetOf(input.target)
+  if (!canWriteAttachment(ctx, target)) throw new NotFound()
+  if (input.bytes.byteLength === 0) throw new Invalid('빈 파일입니다.')
+  if (input.bytes.byteLength > ATTACHMENT_MAX_BYTES) throw new Invalid('10MB 까지 받습니다.')
+  if (target.assetId && !(await prisma.asset.findUnique({ where: { id: target.assetId }, select: { id: true } }))) {
+    throw new NotFound()
+  }
+  const id = crypto.randomUUID()
+  const fileKey = `attachments/${id}`
+  const filename = cleanName(input.filename)
+  await fileStore().put(fileKey, input.bytes, 'application/octet-stream')
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const after = await tx.attachment.create({
+        data: { id, ...target, fileKey, filename, size: input.bytes.byteLength, uploadedBy: ctx.userId },
+      })
+      await writeChangeLog(tx, ctx, {
+        entity: 'attachment', entityId: id, type: 'ATTACHMENT_ADD',
+        label: filename, action: 'CREATE', after,
+      })
+      return { id }
+    })
+  } catch (e) {
+    await fileStore().delete(fileKey).catch(() => {})
+    // 계약이 없으면 외래키가 막는다 — 없는 것과 같다
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2003') throw new NotFound()
+    throw e
+  }
+}
+
+/**
+ * 지우기. 행과 이력을 한 트랜잭션에서 먼저, 파일은 그 뒤(03-flows 16). 파일을 먼저 지웠는데
+ * 트랜잭션이 실패하면 사용자가 지우지 않은 첨부가 사라진다. 남은 바이트는 경고로만 남긴다.
+ */
+export async function deleteAttachment(ctx: Ctx, input: { id: string }): Promise<void> {
+  const before = await prisma.attachment.findUnique({ where: { id: input.id } })
+  if (!before || !canWriteAttachment(ctx, before)) throw new NotFound()
+  await prisma.$transaction(async (tx) => {
+    const r = await tx.attachment.deleteMany({ where: { id: before.id } })
+    if (r.count === 0) throw new NotFound()
+    await writeChangeLog(tx, ctx, {
+      entity: 'attachment', entityId: before.id, type: 'ATTACHMENT_DELETE',
+      label: before.filename, action: 'DELETE', before,
+    })
+  })
+  await fileStore().delete(before.fileKey).catch((e) => {
+    log.warn({ attachmentId: before.id, ...errFields(e) }, '첨부 행은 지웠으나 파일을 지우지 못했다')
+  })
+}
+
+/**
+ * 내려받기 — 절대 규칙 7 의 "첨부 다운로드" 지점. **첨부 행을 읽어 정책을 묻고, 그다음에 파일을
+ * 읽는다**(07-permissions "내려받기 지점"). 권한이 없으면 없는 것과 같다.
+ */
+export async function getAttachmentFile(ctx: Ctx, id: string): Promise<{ filename: string; bytes: Uint8Array }> {
+  const a = await prisma.attachment.findUnique({ where: { id } })
+  if (!a || !canReadAttachment(ctx, a)) throw new NotFound()
+  const bytes = await fileStore().get(a.fileKey)
+  if (!bytes) throw new NotFound()
+  return { filename: a.filename, bytes }
 }

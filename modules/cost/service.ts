@@ -9,6 +9,7 @@ import { dayOf, dayToDate, daysBetween, isRealDay, kstToday } from '@/core/domai
 import { listAssetLabels } from '@/modules/lifecycle/reads'
 import { listSoftwareNames } from '@/modules/account/reads'
 import type {
+  MonthlyCostDto,
   AccrualDto, ContractCycle, ContractRowDto, CostSummaryDto, MonthCostDto,
   PaymentDto, RenewalDto, TargetCostDto, TargetDto, TerminateResultDto,
 } from './dto'
@@ -1102,4 +1103,38 @@ export async function getTargetCosts(
     out.set(key, got)
   }
   return out
+}
+
+// ── 월간 내보내기 (단계 8) — evidence 가 reads 로 쓴다 ──
+
+/**
+ * 한 달의 계약·비용 — 그달 월 환산이 있거나 그달 결제가 있는 계약(03-flows 15 "계약·비용.csv").
+ * 보관한 계약도 넣는다. 보관은 목록에서 치우는 것이지 비용 숫자를 지우는 것이 아니다(03-flows 12).
+ */
+export async function listMonthlyCosts(ctx: Ctx, period: string): Promise<MonthlyCostDto[]> {
+  requireRead(ctx)
+  const [accruals, payments] = await Promise.all([
+    prisma.costAccrual.findMany({ where: { period } }),
+    prisma.payment.findMany({
+      where: { paidAt: { gte: dayToDate(`${period}-01`), lt: dayToDate(nextMonthFirst(period)) } },
+      select: { contractId: true, amountKrw: true },
+    }),
+  ])
+  const ids = [...new Set([...accruals.map((a) => a.contractId), ...payments.map((p) => p.contractId)])]
+  if (ids.length === 0) return []
+  const contracts = await prisma.contract.findMany({ where: { id: { in: ids } }, include: CONTRACT_INCLUDE, orderBy: { name: 'asc' } })
+  const names = await targetNames(ctx, contracts)
+  const today = kstToday()
+  const byContract = new Map(accruals.map((a) => [a.contractId, a]))
+  const paid = new Map<string, bigint>()
+  for (const p of payments) paid.set(p.contractId, (paid.get(p.contractId) ?? 0n) + BigInt(p.amountKrw.toFixed(0)))
+  return contracts.map((c) => {
+    const a = byContract.get(c.id)
+    return {
+      contract: toContractDto(c, names, today),
+      accrualKrw: a ? a.amountKrw.toFixed(0) : null,
+      accrualNote: a?.note ?? null,
+      paidKrw: (paid.get(c.id) ?? 0n).toString(),
+    }
+  })
 }
