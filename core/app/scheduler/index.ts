@@ -3,7 +3,7 @@
 
 import { errFields, log } from '@/core/infra/log'
 import type { Job } from '@/core/slots'
-import { withJobLock } from './lock'
+import { LOCK_LIMIT_MS, withJobLock } from './lock'
 
 export const TIMEZONE = 'Asia/Seoul'
 
@@ -17,6 +17,14 @@ export async function runJob(job: Job): Promise<void> {
     const r = await withJobLock(job.name, job.run)
     if (!r.ran) {
       log.debug({ job: job.name }, '다른 인스턴스가 돌고 있어 건너뜀')
+      return
+    }
+    if (r.overran) {
+      // 일은 끝났다. 실패로 남기면 끝난 작업을 다시 돌리게 된다(step-9 Q7).
+      log.warn(
+        { job: job.name, ms: Date.now() - started, limitMs: LOCK_LIMIT_MS, result: r.value },
+        '작업이 잠금 상한을 넘김 — 일은 끝났으나 그동안 잠금이 풀려 있었다',
+      )
       return
     }
     log.info({ job: job.name, ms: Date.now() - started, result: r.value }, '작업 완료')

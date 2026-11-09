@@ -64,6 +64,8 @@ function isDuplicate(e: unknown): boolean {
 /** 1분 → 5분 → 30분. 네 번째 실패는 포기한다. */
 const BACKOFF_MIN = [1, 5, 30]
 export const MAX_TRIES = BACKOFF_MIN.length + 1
+/** 집은 행을 다른 실행이 다시 집지 못하는 시간. 발송 하나가 이보다 오래 걸리지 않는다. */
+const CLAIM_MS = 5 * 60_000
 
 /**
  * 보낼 것을 집어 내보낸다. 스케줄러가 1분마다 부른다.
@@ -81,18 +83,25 @@ export async function flushNotifications(now = new Date()): Promise<{ sent: numb
   let sent = 0
   let failed = 0
   for (const r of rows) {
+    // **보내기 전에 집는다.** 겹친 다른 실행이 같은 행을 이미 집었으면 건너뛴다 — 보낸 뒤에 상태를
+    // 고치는 것으로는 두 번째 발송을 막지 못한다(step-9 Q7). 집은 채 죽으면 CLAIM_MS 뒤 다시 집힌다.
+    const claimed = await prisma.notificationLog.updateMany({
+      where: { id: r.id, result: 'PENDING', nextTryAt: r.nextTryAt },
+      data: { nextTryAt: new Date(now.getTime() + CLAIM_MS) },
+    })
+    if (claimed.count === 0) continue
     try {
       await deliver(r.channel, r.title, r.body)
-      await prisma.notificationLog.update({
-        where: { id: r.id },
+      await prisma.notificationLog.updateMany({
+        where: { id: r.id, result: 'PENDING' },
         data: { result: 'SENT', sentAt: now, nextTryAt: null },
       })
       sent += 1
     } catch (e) {
       const tries = r.retryCount + 1
       const giveUp = tries >= MAX_TRIES
-      await prisma.notificationLog.update({
-        where: { id: r.id },
+      await prisma.notificationLog.updateMany({
+        where: { id: r.id, result: 'PENDING' },
         data: {
           retryCount: tries,
           result: giveUp ? 'FAILED' : 'PENDING',

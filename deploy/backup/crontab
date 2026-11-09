@@ -1,0 +1,5 @@
+# backup 컨테이너의 예약(KST). 정본은 05-operations "스케줄 작업"·"백업".
+# 분 시 일 월 요일
+0  4 * * *  /backup/backup.sh daily  >> /proc/1/fd/1 2>&1
+0  5 * * *  /backup/verify.sh        >> /proc/1/fd/1 2>&1
+30 5 * * *  /backup/check.sh         >> /proc/1/fd/1 2>&1
