@@ -90,16 +90,74 @@ function reachesPolicy(name: string, fns: Map<string, string>, policies: string[
   return false
 }
 
-/** 진입점이 부르는 service 함수들 — 같은 모듈의 `../service` 또는 `@/modules/<이름>/service` 에서 들여온 것. */
-function serviceCalls(target: string): { service: string; names: string[] } | null {
+/** service 를 가리키는 모듈 이름 — 같은 모듈의 `../service`·`./service` 또는 `@/modules/<이름>/service`. */
+const SERVICE_SPEC = String.raw`(?:\.{1,2}\/service|@\/modules\/[\w-]+\/service)`
+
+type ServiceCalls = {
+  /** service 파일마다 실제로 부른 함수(내보낸 이름) */
+  groups: { service: string; names: string[] }[]
+  /** 셀 수 없는 모양 — 위반으로 올린다(리뷰 01 R-11) */
+  problems: string[]
+}
+
+/**
+ * 진입점이 부르는 service 함수들. **service 를 들여오는 문을 모두 읽는다**(리뷰 01 R-11).
+ *
+ * 처음에는 첫 import 문 하나만 읽었다(`exec`). 인가 없는 함수를 두 번째 import 문으로 들여오면
+ * 가드 전체가 초록이었다. 이름을 셀 수 없는 모양 — `import * as`·기본 import·재수출·동적 import·
+ * 함수를 부르지 않고 값으로 넘기기 — 은 **판정할 수 없으므로 위반**이다(07-pitfalls 56). 별칭(`as`)은
+ * 내보낸 이름으로 되돌려 센다.
+ */
+function serviceCalls(target: string): ServiceCalls | null {
   const src = code(read(target))
-  const m = /import\s*\{([^}]*)\}\s*from\s*['"](\.\.\/service|@\/modules\/([\w-]+)\/service)['"]/.exec(src)
-  if (!m) return null
-  const mod = m[3] ?? /modules\/([\w-]+)\//.exec(rel(target))?.[1]
-  const names = m[1]!.split(',').map((x) => x.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0]!).filter(Boolean)
-  // 값이 아닌 것(상수·타입)은 빼고, 실제로 부른 함수만
-  const called = names.filter((n) => new RegExp(`\\b${n}\\s*\\(`).test(src))
-  return { service: join(ROOT, 'modules', mod!, 'service.ts'), names: called }
+  const here = /modules\/([\w-]+)\//.exec(rel(target))?.[1]
+  const fileOf = (spec: string) => {
+    const mod = /@\/modules\/([\w-]+)\/service/.exec(spec)?.[1] ?? here
+    return mod ? join(ROOT, 'modules', mod, 'service.ts') : null
+  }
+  const problems: string[] = []
+  const bySvc = new Map<string, Set<string>>()
+  let seen = false
+
+  // 재수출과 동적 import 는 무엇을 부르는지 이 파일에서 셀 수 없다
+  for (const m of src.matchAll(new RegExp(String.raw`export\s+(?:\*|\{[^}]*\})\s*from\s*['"](${SERVICE_SPEC})['"]`, 'g'))) {
+    seen = true
+    problems.push(`${m[1]} 를 재수출한다 — 부르는 함수를 셀 수 없다`)
+  }
+  for (const m of src.matchAll(new RegExp(String.raw`\bimport\s*\(\s*['"](${SERVICE_SPEC})['"]\s*\)`, 'g'))) {
+    seen = true
+    problems.push(`${m[1]} 를 동적 import 한다 — 부르는 함수를 셀 수 없다`)
+  }
+
+  for (const m of src.matchAll(new RegExp(String.raw`\bimport\s+(type\s+)?([^'";]*?)\s*from\s*['"](${SERVICE_SPEC})['"]`, 'g'))) {
+    seen = true
+    if (m[1]) continue // 타입만 들여온다
+    const clause = m[2]!.trim()
+    const spec = m[3]!
+    const named = /^\{([\s\S]*)\}$/.exec(clause)
+    if (!named) {
+      // `import * as svc` · `import svc` · `import svc, { … }` — 이름을 셀 수 없다
+      problems.push(`${spec} 를 \`import ${clause}\` 로 들여온다 — 부르는 함수를 셀 수 없다. { 이름 } 으로 들여온다`)
+      continue
+    }
+    const file = fileOf(spec)
+    if (!file || !existsSync(file)) { problems.push(`${spec} 가 가리키는 service.ts 를 못 찾았다`); continue }
+    const fns = functions(code(read(file)))
+    const names = bySvc.get(file) ?? new Set<string>()
+    for (const raw of named[1]!.split(',')) {
+      const item = raw.trim()
+      if (!item || /^type\s/.test(item)) continue
+      const [exported, local = exported] = item.split(/\s+as\s+/).map((x) => x.trim()) as [string, string?]
+      if (!fns.has(exported)) continue // 상수·타입 — 함수가 아니다
+      if (new RegExp(`\\b${local}\\s*\\(`).test(src)) names.add(exported)
+      else if (new RegExp(`\\b${local}\\b`).test(src.replace(m[0], ''))) {
+        problems.push(`${exported}${local !== exported ? ` (${local})` : ''} 를 부르지 않고 값으로 넘긴다 — 셀 수 없다`)
+      }
+    }
+    bySvc.set(file, names)
+  }
+  if (!seen) return null
+  return { groups: [...bySvc].map(([service, names]) => ({ service, names: [...names] })), problems }
 }
 
 describe('절대 규칙 7 — 조회·수정: [id] 경로의 service 함수는 정책으로 막는다', () => {
@@ -107,7 +165,7 @@ describe('절대 규칙 7 — 조회·수정: [id] 경로의 service 함수는 �
 
   it('가드가 빈 것을 보고 있지 않다', () => {
     expect(dynamic.length, '[id] 경로를 못 찾았다').toBeGreaterThan(20)
-    const withService = dynamic.filter((f) => serviceCalls(targetOf(f)))
+    const withService = dynamic.filter((f) => serviceCalls(targetOf(f))?.groups.some((g) => g.names.length > 0))
     expect(withService.length, 'service 를 부르는 [id] 경로를 못 찾았다').toBeGreaterThan(20)
   })
 
@@ -116,12 +174,15 @@ describe('절대 규칙 7 — 조회·수정: [id] 경로의 service 함수는 �
     for (const entry of dynamic) {
       const calls = serviceCalls(targetOf(entry))
       if (!calls) { bad.push(`${urlOf(entry)} — service 를 거치지 않는다(절대 규칙 1)`); continue }
-      const svc = code(read(calls.service))
-      const fns = functions(svc)
-      const policies = policiesIn(svc)
-      for (const n of calls.names) {
-        if (!fns.has(n)) { bad.push(`${urlOf(entry)} → ${n} 를 ${rel(calls.service)} 에서 못 찾았다`); continue }
-        if (!reachesPolicy(n, fns, policies)) bad.push(`${urlOf(entry)} → ${n} 가 정책으로 막지 않는다(!정책(...) → throw)`)
+      for (const p of calls.problems) bad.push(`${urlOf(entry)} — ${p}`)
+      for (const g of calls.groups) {
+        const svc = code(read(g.service))
+        const fns = functions(svc)
+        const policies = policiesIn(svc)
+        for (const n of g.names) {
+          if (!fns.has(n)) { bad.push(`${urlOf(entry)} → ${n} 를 ${rel(g.service)} 에서 못 찾았다`); continue }
+          if (!reachesPolicy(n, fns, policies)) bad.push(`${urlOf(entry)} → ${n} 가 정책으로 막지 않는다(!정책(...) → throw)`)
+        }
       }
     }
     expect(bad).toEqual([])
