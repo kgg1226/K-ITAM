@@ -665,7 +665,7 @@ R-10 과 같은 병이다 — 가드가 **판정하지 못한 것을 통과로 �
 
 ## R-12 · 층 가드의 표 소유 목록에 표 15개가 빠져 있다 — 빠진 표는 누가 읽든 통과한다
 
-**상태**: 열림 · **중요도**: **높음** (절대 규칙 3) · **설계 변경**: 불필요 · **출처**: 리뷰 03 전수 점검(2026-11-09)
+**상태**: 닫힘(dc5250f) — 모든 모델을 `TABLE_OWNER`·`CORE_TABLE`·`SHARED_TABLE` 중 한 곳에 적게 했고, `user` 는 공용으로 열지 않고 core 창구로 돌렸다(2026-11-09 결정). 아래 "실측 — 닫을 때" · **중요도**: **높음** (절대 규칙 3) · **설계 변경**: 불필요 · **출처**: 리뷰 03 전수 점검(2026-11-09)
 
 ### 무엇
 
@@ -711,6 +711,38 @@ R-10·R-11 과 같은 병이다(07-pitfalls 56). 그리고 **목록이 스키마
 - 층 1 모듈에 `prisma.fxRate` 를 심으면 빨개진다.
 - 공용 표를 모듈이 읽는 것은 초록이다 — 공용 목록에 적힌 것만.
 - `npm run test:arch` 가 그대로 통과한다.
+
+### 실측 — 닫을 때 (2026-11-09, dc5250f)
+
+심은 코드는 매번 `git checkout` 으로 되돌렸다. 숫자는 `npx vitest run tests/arch/layer.test.ts` 의 결과다.
+
+| 심은 것 | 고친 가드 | 옛 가드(70bb1b6 의 layer.test.ts) |
+|---|---|---|
+| 없음 | 초록 — 11 passed | 초록 — 10 passed |
+| 스키마에 `model PlantedThing` 을 더하고 목록에 안 적음 | **빨강** — "plantedThing: 주인이 없다" | — |
+| 층 1 `lifecycle` 에 `prisma.fxRate.findFirst()` | **빨강** — "prisma.fxRate = cost 소유" | **초록** — 10 passed. R-12 실측과 같다 |
+| `lifecycle` 에 `prisma.user.findMany()` | 빨강 — "prisma.user = core 소유 — … core/app/account/names.ts 로 읽는다" | — |
+| 같은 심음 + `user` 를 `SHARED_TABLE` 로 옮김 | **초록** — 공용 목록에 적힌 표만 모듈이 읽는다 | — |
+| 쓰지 않는 `DIRECT_OK` 항목 `lifecycle:contract` | 빨강 | — |
+| 스키마에 없는 표를 `CORE_TABLE` 에 | 빨강 — "스키마에 없는 표다" | — |
+| `fxRate` 를 두 목록에 겹쳐 적음 | 빨강 — "겹쳐 적혀 있다" | — |
+| 되돌림 | **초록** — 11 passed | — |
+
+`npm run test:arch` — **63 passed**(R-11 뒤 62 에 모델 주인 검사 1건). 고치기 전에 이 가드는 실제 위반 3건을 품고 있었다 — `ip-guard`·`loss`·`evidence` 가 `prisma.user` 를 직접 읽었다. `user` 를 공용으로 열지 않기로 해서(2026-11-09) `core/app/account/names.ts` 의 창구 셋으로 돌렸다. 이름만 필요한 `evidence` 는 이메일을 받지 않는다. 세 모듈의 db 테스트 62건 통과.
+
+### 닫으면서 찾은 것 — 이 항목 밖, 판단이 필요하다
+
+이 가드는 **`prisma.<표>` 모양만** 본다. 트랜잭션 안에서 `tx.<표>` 로 쓰면 보지 않는다. 받는 쪽 이름에 상관없이 세 보니 다섯 곳이 남의 표를 `tx` 로 읽고 있다. 다섯 다 지우기 전 참조 확인용 `count` 다.
+
+| 자리 | 읽는 표(주인) | 층 |
+|---|---|---|
+| `account/service.ts:244` | `contractTarget`(cost) | 1 → 2 — **위 층을 읽는다** |
+| `account/service.ts:732` | `person`(directory) | 1 → 0 |
+| `classification/service.ts:228` | `asset`(lifecycle) | 0 → 1 — **위 층을 읽는다** |
+| `directory/service.ts:535` | `asset`(lifecycle) | 0 → 1 — **위 층을 읽는다** |
+| `cost/service.ts:624` | `attachment`(lifecycle) | 2 → 1 |
+
+`tx.` 까지 세면 가드가 바로 빨개진다. 셋은 아래 층이 위 층 표를 읽는 것이라 `reads.ts` 로 돌릴 수도 없다(층 규칙상 아래가 위를 부를 수 없다). 외래키(`Restrict`)가 이미 지우기를 막는 자리라면 `count` 를 빼고 외래키 오류를 받아 404·409 로 바꾸는 길도 있다. 설계를 고르는 일이라 R-12 범위에서 고치지 않았다.
 
 ## 가드 14개 전수 점검 (2026-11-09)
 
