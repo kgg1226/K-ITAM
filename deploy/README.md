@@ -11,17 +11,21 @@ EC2 한 대 + Docker Compose(05-operations "서버 구성"). 설계와 실측은
    sh deploy/ca/new-ca.sh <CA 폴더>
    sh deploy/ca/issue-server-cert.sh <CA 폴더> <내부 이름> <출력 폴더>
    ```
-   접속 기기에 `root.crt` 를 설치하고, 설치한 기기를 기록한다(step-9 "인증서").
-2. **서버** — Docker·Compose 플러그인·SSM 에이전트. 보안그룹·IAM 은 08-cloud 대로.
-3. **배포 폴더**
+   내부 이름은 `asset.internal`, 유효기간은 기본 365일이다(step-9 "9-A 에서 정한 것").
+2. **접속 기기마다** — 사내 DNS 를 두지 않는다.
+   - `root.crt` 를 신뢰할 루트로 설치한다.
+   - hosts 에 `<EC2 탄력적 IP> asset.internal` 한 줄을 적는다.
+   - **자산 원장에서 그 기기의 `사내 접속 설정일` 속성에 오늘 날짜를 적는다.** 이것이 설치한 기기 목록이다. 속성은 단말 대분류에 한 번 정의한다(날짜, 열쇠 `internal_access_setup_on`).
+3. **서버** — Docker·Compose 플러그인·SSM 에이전트. 탄력적 IP·보안그룹·IAM 은 08-cloud 대로.
+4. **배포 폴더**
    ```bash
    sudo install -d -m 750 /srv/ledger && cd /srv/ledger
    # deploy/ 의 내용을 여기에 놓는다(첫 번은 손으로, 그다음부터는 배포가 이미지에서 꺼낸다)
    cp env.example .env && chmod 600 .env    # 칸을 채운다 — LEDGER_HOST 는 인증서의 이름과 같게
    install -d -m 700 certs                  # server.crt · server.key(600) · root.crt
    ```
-4. **첫 배포** — 이미지를 받은 뒤 `bash deploy.sh <이미지>`. 마이그레이션까지 한다.
-5. **최고관리자** — 한 번만. 비밀번호는 명령줄 기록에 남지 않게 변수로 넘긴다.
+5. **첫 배포** — 이미지를 받은 뒤 `bash deploy.sh <이미지>`. 마이그레이션까지 한다.
+6. **최고관리자** — 한 번만. 비밀번호는 명령줄 기록에 남지 않게 변수로 넘긴다.
    ```bash
    read -rs SEED_ADMIN_PASSWORD && export SEED_ADMIN_PASSWORD
    docker compose --env-file .env --env-file run/images.env -f compose.yml run --rm --no-deps \
