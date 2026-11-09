@@ -12,10 +12,10 @@
     "test:watch": "vitest",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:seed": "node --env-file=.env --import tsx prisma/seed.ts",
+    "db:seed": "node --env-file-if-exists=.env --import tsx prisma/seed.ts",
     "db:studio": "prisma studio",
-    "ip-allowlist:disable": "node --env-file=.env --import tsx scripts/ip-allowlist-disable.ts",
-    "ip-block:release": "node --env-file=.env --import tsx scripts/ip-block-release.ts",
+    "ip-allowlist:disable": "node --env-file-if-exists=.env --import tsx scripts/ip-allowlist-disable.ts",
+    "ip-block:release": "node --env-file-if-exists=.env --import tsx scripts/ip-block-release.ts",
     "auth:generate": "npx auth@1.7.17 generate --config lib/auth.ts --output prisma/schema/auth.prisma -y",
     "test:e2e": "playwright test"
   },
@@ -30,6 +30,7 @@
     "prisma": "7.10.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -40,7 +41,6 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.5",
-    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.0"
   }

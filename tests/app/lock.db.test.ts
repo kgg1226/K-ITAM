@@ -54,4 +54,23 @@ describe('withJobLock', () => {
     release!()
     await a
   })
+
+  it('상한을 넘긴 작업은 끝난 값을 돌려주고 overran 을 붙인다 — 실패가 아니다(step-9 Q7)', async () => {
+    const r = await withJobLock('test-f', async () => {
+      await new Promise((res) => setTimeout(res, 1_500))
+      return 'done'
+    }, { limitMs: 1_000 })
+    expect(r).toEqual({ ran: true, value: 'done', overran: true })
+  })
+
+  it('상한을 넘기면 그동안 잠금이 풀려 다음 실행이 돈다 — 그래서 작업은 멱등해야 한다', async () => {
+    const first = withJobLock('test-g', async () => {
+      await new Promise((res) => setTimeout(res, 2_000))
+      return 'first'
+    }, { limitMs: 1_000 })
+    await new Promise((res) => setTimeout(res, 1_300))
+    const second = await withJobLock('test-g', async () => 'second')
+    expect(second).toEqual({ ran: true, value: 'second' })
+    expect(await first).toEqual({ ran: true, value: 'first', overran: true })
+  })
 })
