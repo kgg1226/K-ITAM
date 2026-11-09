@@ -10,6 +10,7 @@ import { canJudgeLoss, canReportLost } from '@/core/domain/auth/policy'
 import { Invalid, NotFound } from '@/core/domain/errors'
 import { changeIncident } from '@/core/app/asset/incident'
 import { notify } from '@/core/app/notify'
+import { listAccountLabels } from '@/core/app/account/names'
 import { findIncidentAsset, listIncidentAssets, listIncidentEvents } from '@/modules/lifecycle/reads'
 import type { IncidentEventRowDto, IncidentRowDto, ReportTargetDto } from './dto'
 
@@ -26,12 +27,8 @@ function reasonOf(raw: string | null | undefined): string {
   return v
 }
 
-async function actorNames(ids: (string | null)[]): Promise<Map<string, string>> {
-  const want = [...new Set(ids.filter((x): x is string => Boolean(x)))]
-  if (want.length === 0) return new Map()
-  const rows = await prisma.user.findMany({ where: { id: { in: want } }, select: { id: true, name: true, email: true } })
-  return new Map(rows.map((u) => [u.id, u.name || u.email]))
-}
+/** 수행자 표시. `user` 는 core 소유라 창구로 읽는다(R-12). */
+const actorNames = (ids: (string | null)[]) => listAccountLabels(ids)
 
 // ── 신고 (확인 1: 사용자 재확인) ─────────────────────────
 
