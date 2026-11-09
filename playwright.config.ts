@@ -24,7 +24,7 @@ export default defineConfig({
     launchOptions: {
       executablePath: process.env.CHROMIUM_PATH || undefined,
       // 로캘이 C 인 컨테이너에서는 Chrome 이 한글 파일 이름을 "download" 로 바꾼다 — 첨부·내보내기
-      // 내려받기 이름을 볼 수 없다(07-pitfalls 57). 브라우저만 UTF-8 로캘로 띄운다.
+      // 내려받기 이름을 볼 수 없다(07-pitfalls 58). 브라우저만 UTF-8 로캘로 띄운다.
       env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' },
     },
   },
