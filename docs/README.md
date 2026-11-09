@@ -17,6 +17,7 @@
 | 색·테마·폰트를 건드림 | `design-system.md` (정본은 화면 시안 `docs/design/mockup/app.html`) |
 | 테스트를 씀 | `rulebook/05-test.md` |
 | 배포·백업·스케줄 | `design/05-operations.md` |
+| AWS 보안그룹·IAM·S3 (ISMS-P 2.10.2) | `design/08-cloud.md` |
 | 라이브러리를 추가하려 함 | `design/06-tech-choices.md` |
 | 이름을 정함 | `rulebook/06-glossary.md` |
 | 막힘 | `rulebook/07-pitfalls.md` |
