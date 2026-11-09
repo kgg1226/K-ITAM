@@ -57,7 +57,8 @@ jobs:
       - name: 층 규칙(가드)
         run: npm run test:arch
       - name: 타입
-        run: npx tsc --noEmit
+        # Next 16 의 전역 타입(LayoutProps·PageProps)은 next typegen 이 만든다. 깨끗한 체크아웃에는 없다.
+        run: npx next typegen && npx tsc --noEmit
       - name: 단위
         run: npm test
       - name: 통합(DB)
