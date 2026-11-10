@@ -9,7 +9,7 @@
 #   2. 마이그레이션 — 이미지 교체보다 먼저. 스키마는 앞으로만 간다
 #   3. 꺼져 있는 벌을 새 이미지로 띄운다 → 컨테이너 헬스체크 통과를 기다린다(상한 HEALTH_WAIT)
 #   4. nginx upstream 을 새 벌로 바꾸고 reload → nginx 를 거쳐 헬스체크(상한 HEALTH_WAIT)
-#   5. 통과하면 구 벌을 내린다. 실패하면 upstream 을 구 벌로 되돌리고 새 벌을 내린다
+#   5. 통과하면 이전 벌을 내린다. 실패하면 upstream 을 이전 벌로 되돌리고 새 벌을 내린다
 #   넘긴 뒤에 확인하는 이 순서는 2026-11-10 확정(step-9 "전환과 검사의 순서"). 새 벌이 잘못되면
 #   최대 HEALTH_WAIT 동안 오류가 나간 뒤 자동으로 이전 벌로 돌아간다.
 #
@@ -40,7 +40,7 @@ setstate() { # 키=값 을 상태 파일에 쓴다. 다른 줄은 그대로 둔�
   mv "$tmp" "$STATE"
 }
 health_of() { docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$(compose ps -q "$1")" 2>/dev/null || echo missing; }
-point_nginx_to() { # nginx 가 받는 벌을 바꾼다. 파일은 통째로 바꿔 끼운다(반쯤 쓴 파일을 읽지 않게)
+point_nginx_to() { # nginx 가 요청을 받는 벌을 바꾼다. 파일은 통째로 바꿔 끼운다(반쯤 쓴 파일을 읽지 않게)
   printf 'set $ledger_app %s:3000;\n' "$1" > run/nginx/active-app.conf.tmp
   mv run/nginx/active-app.conf.tmp run/nginx/active-app.conf
   if [ -n "$(compose ps -q --status running nginx)" ]; then
@@ -71,7 +71,7 @@ flock -n 9 || { echo "다른 배포가 돌고 있다" >&2; exit 3; }
 ACTIVE=$(envval ACTIVE "$STATE"); ACTIVE=${ACTIVE:-none}
 case "$ACTIVE" in blue) NEXT=green ;; *) NEXT=blue ;; esac
 OLD_IMAGE_OF_NEXT=$(envval "$(echo "$NEXT" | tr a-z A-Z)_IMAGE" "$STATE")
-echo "지금 받는 벌: $ACTIVE → 새 벌: $NEXT ($IMAGE)"
+echo "지금 요청을 받는 벌: $ACTIVE → 새 벌: $NEXT ($IMAGE)"
 
 # 0 · DB 가 떠 있어야 덤프와 마이그레이션을 한다. backup 도 같은 판으로 맞춘다(바뀐 것이 없으면 그대로).
 compose up -d --wait postgres
@@ -94,7 +94,7 @@ find run/dumps -name 'predeploy-*' -mtime +"$DUMP_KEEP_DAYS" -delete
 setstate "$(echo "$NEXT" | tr a-z A-Z)_IMAGE" "$IMAGE"
 if ! compose run --rm --no-deps "app-$NEXT" npm run --silent db:deploy; then
   setstate "$(echo "$NEXT" | tr a-z A-Z)_IMAGE" "$OLD_IMAGE_OF_NEXT"
-  alert "배포 실패 — 마이그레이션이 실패했다. 받는 벌($ACTIVE)은 그대로다. 덤프: $dump"
+  alert "배포 실패 — 마이그레이션이 실패했다. 요청을 받는 벌($ACTIVE)은 그대로다. 덤프: $dump"
   exit 1
 fi
 
@@ -105,7 +105,7 @@ until [ "$(health_of "app-$NEXT")" = healthy ]; do
   if [ "$waited" -ge "$HEALTH_WAIT" ]; then
     compose stop "app-$NEXT" || true
     setstate "$(echo "$NEXT" | tr a-z A-Z)_IMAGE" "$OLD_IMAGE_OF_NEXT"
-    alert "배포 실패 — 새 벌($NEXT)이 ${HEALTH_WAIT}초 안에 헬스체크를 통과하지 못했다. 받는 벌($ACTIVE)은 그대로다"
+    alert "배포 실패 — 새 벌($NEXT)이 ${HEALTH_WAIT}초 안에 헬스체크를 통과하지 못했다. 요청을 받는 벌($ACTIVE)은 그대로다"
     exit 1
   fi
   sleep 2; waited=$((waited + 2))
@@ -122,7 +122,7 @@ if ! via_nginx_ok; then
   exit 1
 fi
 
-# 5 · 구 벌을 내린다. 지우지 않고 멈춰 둔다 — 다음 배포가 그 자리를 새 이미지로 다시 만든다.
+# 5 · 이전 벌을 내린다. 지우지 않고 멈춰 둔다 — 다음 배포가 그 자리를 새 이미지로 다시 만든다.
 if [ "$ACTIVE" != none ]; then compose stop "app-$ACTIVE"; fi
 setstate ACTIVE "$NEXT"
-echo "배포 끝 — 받는 벌: $NEXT"
+echo "배포 끝 — 요청을 받는 벌: $NEXT"

@@ -105,7 +105,7 @@ if [ "$MODE" = live ]; then
       -c "DROP DATABASE \"$PGD\" WITH (FORCE)" -c "CREATE DATABASE \"$PGD\" OWNER \"$PGU\"" &&
     compose exec -T postgres pg_restore --no-owner --exit-on-error -U "$PGU" -d "$PGD" < "$1"
   }
-  # 쓰기가 들어오지 않게 앱을 멈춘다. 두 벌 모두. **이후 무슨 일이 있어도 받는 벌을 다시 띄운다.**
+  # 쓰기가 들어오지 않게 앱을 멈춘다. 두 벌 모두. **이후 무슨 일이 있어도 요청을 받는 벌을 다시 띄운다.**
   compose stop app-blue app-green || true
   trap '[ -n "$active" ] && compose up -d --no-deps "app-$active" > /dev/null 2>&1; rm -rf "$work"' EXIT
 
