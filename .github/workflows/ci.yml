@@ -2,7 +2,7 @@
 #
 # - PR·main 푸시: 층 규칙 → 타입 → 단위 → 통합(PostgreSQL 18) → 빌드. 전부 통과해야 넘어간다.
 # - main 푸시: 이미지를 ECR 에 올리고(Q4) SSM 으로 EC2 에서 deploy.sh 를 돌린다(Q3).
-#   헬스체크 60초와 이전 색 복귀는 deploy.sh 가 한다.
+#   헬스체크 60초와 이전 벌 복귀는 deploy.sh 가 한다.
 #
 # **앱 비밀을 여기에 두지 않는다.** 비밀은 EC2 의 .env 에만 있다. 이 파일이 쓰는 것은 저장소 변수(vars)
 # 넷뿐이고 모두 비밀이 아니다 — AWS 역할 ARN·리전·ECR 저장소 이름·인스턴스 id. 자격 증명은 OIDC 로 그때그때
@@ -98,7 +98,7 @@ jobs:
           docker push "$IMAGE"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
           echo "REGISTRY=$REGISTRY" >> "$GITHUB_ENV"
-      - name: 배포(SSM) — 덤프·마이그레이션·청록 교대·헬스체크·복귀는 deploy.sh 가 한다
+      - name: 배포(SSM) — 덤프·마이그레이션·두 벌 번갈아 띄우기·헬스체크·복귀는 deploy.sh 가 한다
         run: |
           # 배포 파일(Compose·nginx·스크립트)은 이미지와 같은 판으로 꺼낸다. .env·certs·run 은 서버에만 있다.
           cat > cmd.json <<JSON

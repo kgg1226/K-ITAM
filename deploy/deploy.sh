@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
-# 청록 교대 배포(step-9 Q2·9-C). EC2 의 배포 폴더(이 파일이 있는 곳)에서 돈다.
+# 두 벌 번갈아 띄우는 배포(step-9 Q2·9-C). EC2 의 배포 폴더(이 파일이 있는 곳)에서 돈다.
+# 앱은 두 벌(app-blue·app-green)이다. 이름의 blue·green 은 두 벌을 구분하는 표지일 뿐 색과 관계없다.
 #
 #   bash deploy.sh <이미지>        예) bash deploy.sh 123456789012.dkr.ecr.ap-northeast-2.amazonaws.com/ledger:<커밋>
 #
-# 순서(05-operations "배포", step-9 "청록 교대"):
+# 순서(05-operations "배포", step-9 "두 벌 번갈아 띄우기"):
 #   1. 배포 전 DB 덤프 — 사람이 판단해 쓰는 롤백 지점. 자동 복귀는 이것을 쓰지 않는다
 #   2. 마이그레이션 — 이미지 교체보다 먼저. 스키마는 앞으로만 간다
-#   3. 꺼져 있는 색을 새 이미지로 띄운다 → 컨테이너 헬스체크 통과를 기다린다(상한 HEALTH_WAIT)
-#   4. nginx upstream 을 새 색으로 바꾸고 reload → nginx 를 거쳐 헬스체크(상한 HEALTH_WAIT)
-#   5. 통과하면 구 색을 내린다. 실패하면 upstream 을 구 색으로 되돌리고 새 색을 내린다
+#   3. 꺼져 있는 벌을 새 이미지로 띄운다 → 컨테이너 헬스체크 통과를 기다린다(상한 HEALTH_WAIT)
+#   4. nginx upstream 을 새 벌로 바꾸고 reload → nginx 를 거쳐 헬스체크(상한 HEALTH_WAIT)
+#   5. 통과하면 구 벌을 내린다. 실패하면 upstream 을 구 벌로 되돌리고 새 벌을 내린다
+#   넘긴 뒤에 확인하는 이 순서는 2026-11-10 확정(step-9 "전환과 검사의 순서"). 새 벌이 잘못되면
+#   최대 HEALTH_WAIT 동안 오류가 나간 뒤 자동으로 이전 벌로 돌아간다.
 #
-# 두 색이 함께 뜬 동안 예약 작업이 양쪽에서 돈다. 작업 잠금(withJobLock)이 겹침을 막고,
+# 두 벌이 함께 뜬 동안 예약 작업이 양쪽에서 돈다. 작업 잠금(withJobLock)이 겹침을 막고,
 # 이어서 두 번 도는 것은 작업의 멱등성이 막는다(step-9 실측 1).
 set -euo pipefail
 
@@ -37,7 +40,7 @@ setstate() { # 키=값 을 상태 파일에 쓴다. 다른 줄은 그대로 둔�
   mv "$tmp" "$STATE"
 }
 health_of() { docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$(compose ps -q "$1")" 2>/dev/null || echo missing; }
-point_nginx_to() { # nginx 가 받는 색을 바꾼다. 파일은 통째로 바꿔 끼운다(반쯤 쓴 파일을 읽지 않게)
+point_nginx_to() { # nginx 가 받는 벌을 바꾼다. 파일은 통째로 바꿔 끼운다(반쯤 쓴 파일을 읽지 않게)
   printf 'set $ledger_app %s:3000;\n' "$1" > run/nginx/active-app.conf.tmp
   mv run/nginx/active-app.conf.tmp run/nginx/active-app.conf
   if [ -n "$(compose ps -q --status running nginx)" ]; then
@@ -61,14 +64,14 @@ via_nginx_ok() { # nginx·인증서·app·DB 를 한 번에 본다. 이름은 �
   return 1
 }
 
-# 배포는 한 번에 하나 — 두 배포가 겹치면 두 색이 모두 바뀐다.
+# 배포는 한 번에 하나 — 두 배포가 겹치면 두 벌이 모두 바뀐다.
 exec 9> run/deploy.lock
 flock -n 9 || { echo "다른 배포가 돌고 있다" >&2; exit 3; }
 
 ACTIVE=$(envval ACTIVE "$STATE"); ACTIVE=${ACTIVE:-none}
 case "$ACTIVE" in blue) NEXT=green ;; *) NEXT=blue ;; esac
 OLD_IMAGE_OF_NEXT=$(envval "$(echo "$NEXT" | tr a-z A-Z)_IMAGE" "$STATE")
-echo "지금 받는 색: $ACTIVE → 새 색: $NEXT ($IMAGE)"
+echo "지금 받는 벌: $ACTIVE → 새 벌: $NEXT ($IMAGE)"
 
 # 0 · DB 가 떠 있어야 덤프와 마이그레이션을 한다. backup 도 같은 판으로 맞춘다(바뀐 것이 없으면 그대로).
 compose up -d --wait postgres
@@ -91,35 +94,35 @@ find run/dumps -name 'predeploy-*' -mtime +"$DUMP_KEEP_DAYS" -delete
 setstate "$(echo "$NEXT" | tr a-z A-Z)_IMAGE" "$IMAGE"
 if ! compose run --rm --no-deps "app-$NEXT" npm run --silent db:deploy; then
   setstate "$(echo "$NEXT" | tr a-z A-Z)_IMAGE" "$OLD_IMAGE_OF_NEXT"
-  alert "배포 실패 — 마이그레이션이 실패했다. 받는 색($ACTIVE)은 그대로다. 덤프: $dump"
+  alert "배포 실패 — 마이그레이션이 실패했다. 받는 벌($ACTIVE)은 그대로다. 덤프: $dump"
   exit 1
 fi
 
-# 3 · 새 색을 띄우고 컨테이너 헬스체크를 기다린다.
+# 3 · 새 벌을 띄우고 컨테이너 헬스체크를 기다린다.
 compose up -d --no-deps --force-recreate "app-$NEXT"
 waited=0
 until [ "$(health_of "app-$NEXT")" = healthy ]; do
   if [ "$waited" -ge "$HEALTH_WAIT" ]; then
     compose stop "app-$NEXT" || true
     setstate "$(echo "$NEXT" | tr a-z A-Z)_IMAGE" "$OLD_IMAGE_OF_NEXT"
-    alert "배포 실패 — 새 색($NEXT)이 ${HEALTH_WAIT}초 안에 헬스체크를 통과하지 못했다. 받는 색($ACTIVE)은 그대로다"
+    alert "배포 실패 — 새 벌($NEXT)이 ${HEALTH_WAIT}초 안에 헬스체크를 통과하지 못했다. 받는 벌($ACTIVE)은 그대로다"
     exit 1
   fi
   sleep 2; waited=$((waited + 2))
 done
-echo "새 색 healthy (${waited}초)"
+echo "새 벌 healthy (${waited}초)"
 
-# 4 · nginx 를 새 색으로 돌리고, nginx 를 거쳐 다시 본다.
+# 4 · nginx 를 새 벌로 돌리고, nginx 를 거쳐 다시 본다.
 point_nginx_to "app-$NEXT"
 if ! via_nginx_ok; then
   if [ "$ACTIVE" != none ]; then point_nginx_to "app-$ACTIVE"; fi
   compose stop "app-$NEXT" || true
   setstate "$(echo "$NEXT" | tr a-z A-Z)_IMAGE" "$OLD_IMAGE_OF_NEXT"
-  alert "배포 실패 — nginx 를 거친 헬스체크가 ${HEALTH_WAIT}초 안에 통과하지 못해 이전 색($ACTIVE)으로 되돌렸다"
+  alert "배포 실패 — nginx 를 거친 헬스체크가 ${HEALTH_WAIT}초 안에 통과하지 못해 이전 벌($ACTIVE)로 되돌렸다"
   exit 1
 fi
 
-# 5 · 구 색을 내린다. 지우지 않고 멈춰 둔다 — 다음 배포가 그 자리를 새 이미지로 다시 만든다.
+# 5 · 구 벌을 내린다. 지우지 않고 멈춰 둔다 — 다음 배포가 그 자리를 새 이미지로 다시 만든다.
 if [ "$ACTIVE" != none ]; then compose stop "app-$ACTIVE"; fi
 setstate ACTIVE "$NEXT"
-echo "배포 끝 — 받는 색: $NEXT"
+echo "배포 끝 — 받는 벌: $NEXT"
