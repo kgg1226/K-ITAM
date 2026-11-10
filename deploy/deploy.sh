@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# 두 벌 번갈아 띄우는 배포(step-9 Q2·9-C). EC2 의 배포 폴더(이 파일이 있는 곳)에서 돈다.
+# 앱은 두 벌(app-blue·app-green)이다. 이름의 blue·green 은 두 벌을 구분하는 표지일 뿐 색과 관계없다.
+#
+#   bash deploy.sh <이미지>        예) bash deploy.sh 123456789012.dkr.ecr.ap-northeast-2.amazonaws.com/ledger:<커밋>
+#
+# 순서(05-operations "배포", step-9 "두 벌 번갈아 띄우기"):
+#   1. 배포 전 DB 덤프 — 사람이 판단해 쓰는 롤백 지점. 자동 복귀는 이것을 쓰지 않는다
+#   2. 마이그레이션 — 이미지 교체보다 먼저. 스키마는 앞으로만 간다
+#   3. 꺼져 있는 벌을 새 이미지로 띄운다 → 컨테이너 헬스체크 통과를 기다린다(상한 HEALTH_WAIT)
+#   4. nginx upstream 을 새 벌로 바꾸고 reload → nginx 를 거쳐 헬스체크(상한 HEALTH_WAIT)
+#   5. 통과하면 이전 벌을 내린다. 실패하면 upstream 을 이전 벌로 되돌리고 새 벌을 내린다
+#   넘긴 뒤에 확인하는 이 순서는 2026-11-10 확정(step-9 "전환과 검사의 순서"). 새 벌이 잘못되면
+#   최대 HEALTH_WAIT 동안 오류가 나간 뒤 자동으로 이전 벌로 돌아간다.
+#
+# 두 벌이 함께 뜬 동안 예약 작업이 양쪽에서 돈다. 작업 잠금(withJobLock)이 겹침을 막고,
+# 이어서 두 번 도는 것은 작업의 멱등성이 막는다(step-9 실측 1).
+set -euo pipefail
+
+cd "$(dirname "$0")"
+DIR=$PWD
+IMAGE=${1:?배포할 이미지를 적는다}
+HEALTH_WAIT=${HEALTH_WAIT:-60}      # 05-operations "헬스체크 60초"
+OK_IN_A_ROW=${OK_IN_A_ROW:-3}       # nginx 를 거친 헬스체크가 연달아 이만큼 통과해야 넘어간다
+DUMP_KEEP_DAYS=${DUMP_KEEP_DAYS:-30}
+
+[ -f .env ] || { echo ".env 가 없다 — env.example 을 보고 만든다" >&2; exit 2; }
+mkdir -p run/nginx run/dumps
+STATE=run/images.env
+touch "$STATE"
+
+# COMPOSE_OVERRIDE — 검증용 덧붙임 Compose 파일(S3 호환 저장소 주소 등). 운영에서는 쓰지 않는다.
+compose() { docker compose --env-file .env --env-file "$STATE" -f compose.yml ${COMPOSE_OVERRIDE:+-f "$COMPOSE_OVERRIDE"} "$@"; }
+alert() { sh ./ops/alert.sh "$1" || true; }
+envval() { sed -n "s/^$1=//p" "$2" | tail -1; }
+setstate() { # 키=값 을 상태 파일에 쓴다. 다른 줄은 그대로 둔다
+  local tmp; tmp=$(mktemp "$STATE.XXXX")
+  grep -v "^$1=" "$STATE" > "$tmp" || true
+  echo "$1=$2" >> "$tmp"
+  mv "$tmp" "$STATE"
+}
+health_of() { docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$(compose ps -q "$1")" 2>/dev/null || echo missing; }
+point_nginx_to() { # nginx 가 요청을 받는 벌을 바꾼다. 파일은 통째로 바꿔 끼운다(반쯤 쓴 파일을 읽지 않게)
+  printf 'set $ledger_app %s:3000;\n' "$1" > run/nginx/active-app.conf.tmp
+  mv run/nginx/active-app.conf.tmp run/nginx/active-app.conf
+  if [ -n "$(compose ps -q --status running nginx)" ]; then
+    compose exec -T nginx nginx -t -q && compose exec -T nginx nginx -s reload
+  else
+    compose up -d --no-deps nginx
+  fi
+}
+via_nginx_ok() { # nginx·인증서·app·DB 를 한 번에 본다. 이름은 이 서버 자신으로 풀고, 프록시 변수가 있어도 거치지 않는다
+  local host; host=$(envval LEDGER_HOST .env)
+  local ok=0 waited=0
+  while [ "$waited" -lt "$HEALTH_WAIT" ]; do
+    if curl -fsS --max-time 3 --noproxy '*' --resolve "$host:443:127.0.0.1" --cacert certs/root.crt \
+         "https://$host/api/health" 2>/dev/null | grep -qx ok; then
+      ok=$((ok + 1)); [ "$ok" -ge "$OK_IN_A_ROW" ] && return 0
+    else
+      ok=0
+    fi
+    sleep 2; waited=$((waited + 2))
+  done
+  return 1
+}
+
+# 배포는 한 번에 하나 — 두 배포가 겹치면 두 벌이 모두 바뀐다.
+exec 9> run/deploy.lock
+flock -n 9 || { echo "다른 배포가 돌고 있다" >&2; exit 3; }
+
+ACTIVE=$(envval ACTIVE "$STATE"); ACTIVE=${ACTIVE:-none}
+case "$ACTIVE" in blue) NEXT=green ;; *) NEXT=blue ;; esac
+OLD_IMAGE_OF_NEXT=$(envval "$(echo "$NEXT" | tr a-z A-Z)_IMAGE" "$STATE")
+echo "지금 요청을 받는 벌: $ACTIVE → 새 벌: $NEXT ($IMAGE)"
+
+# 0 · DB 가 떠 있어야 덤프와 마이그레이션을 한다. backup 도 같은 판으로 맞춘다(바뀐 것이 없으면 그대로).
+compose up -d --wait postgres
+compose up -d --build --no-deps backup || alert "backup 컨테이너를 올리지 못했다 — 배포는 계속한다. 백업이 돌지 않을 수 있다"
+
+# 1 · 배포 전 덤프 — 롤백 지점. 이미지 이름은 파일명에 넣지 않고 옆 파일에 적는다.
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+dump="run/dumps/predeploy-$stamp.dump"
+PGU=$(envval POSTGRES_USER .env); PGD=$(envval POSTGRES_DB .env)
+compose exec -T postgres pg_dump -Fc -U "$PGU" -d "$PGD" > "$dump"
+echo "$IMAGE" > "$dump.image"
+echo "배포 전 덤프: $dump ($(wc -c < "$dump") bytes)"
+if [ -n "$(compose ps -q --status running backup 2>/dev/null)" ]; then
+  # 다른 리전으로도 보낸다(9-D). backup 컨테이너가 없으면 서버에만 남는다.
+  compose exec -T backup sh /backup/upload.sh predeploy < "$dump" || alert "배포 전 덤프를 S3 로 보내지 못했다 — 서버에는 남아 있다($dump)"
+fi
+find run/dumps -name 'predeploy-*' -mtime +"$DUMP_KEEP_DAYS" -delete
+
+# 2 · 마이그레이션 — 새 이미지로, 이미지 교체보다 먼저.
+setstate "$(echo "$NEXT" | tr a-z A-Z)_IMAGE" "$IMAGE"
+if ! compose run --rm --no-deps "app-$NEXT" npm run --silent db:deploy; then
+  setstate "$(echo "$NEXT" | tr a-z A-Z)_IMAGE" "$OLD_IMAGE_OF_NEXT"
+  alert "배포 실패 — 마이그레이션이 실패했다. 요청을 받는 벌($ACTIVE)은 그대로다. 덤프: $dump"
+  exit 1
+fi
+
+# 3 · 새 벌을 띄우고 컨테이너 헬스체크를 기다린다.
+compose up -d --no-deps --force-recreate "app-$NEXT"
+waited=0
+until [ "$(health_of "app-$NEXT")" = healthy ]; do
+  if [ "$waited" -ge "$HEALTH_WAIT" ]; then
+    compose stop "app-$NEXT" || true
+    setstate "$(echo "$NEXT" | tr a-z A-Z)_IMAGE" "$OLD_IMAGE_OF_NEXT"
+    alert "배포 실패 — 새 벌($NEXT)이 ${HEALTH_WAIT}초 안에 헬스체크를 통과하지 못했다. 요청을 받는 벌($ACTIVE)은 그대로다"
+    exit 1
+  fi
+  sleep 2; waited=$((waited + 2))
+done
+echo "새 벌 healthy (${waited}초)"
+
+# 4 · nginx 를 새 벌로 돌리고, nginx 를 거쳐 다시 본다.
+point_nginx_to "app-$NEXT"
+if ! via_nginx_ok; then
+  if [ "$ACTIVE" != none ]; then point_nginx_to "app-$ACTIVE"; fi
+  compose stop "app-$NEXT" || true
+  setstate "$(echo "$NEXT" | tr a-z A-Z)_IMAGE" "$OLD_IMAGE_OF_NEXT"
+  alert "배포 실패 — nginx 를 거친 헬스체크가 ${HEALTH_WAIT}초 안에 통과하지 못해 이전 벌($ACTIVE)로 되돌렸다"
+  exit 1
+fi
+
+# 5 · 이전 벌을 내린다. 지우지 않고 멈춰 둔다 — 다음 배포가 그 자리를 새 이미지로 다시 만든다.
+if [ "$ACTIVE" != none ]; then compose stop "app-$ACTIVE"; fi
+setstate ACTIVE "$NEXT"
+echo "배포 끝 — 요청을 받는 벌: $NEXT"

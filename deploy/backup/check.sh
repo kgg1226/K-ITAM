@@ -1,0 +1,25 @@
+#!/bin/sh
+# 매일 05:30(KST) — 디스크와 인증서. 둘 다 1인 운영에서 조용히 터진다(05-operations "장애별 복구").
+#
+#   디스크 80% 이상 → 경보
+#   서버 인증서 남은 날이 CERT_WARN_DAYS(기본 30) 아래 → 경보. 사설 인증서는 알려 주는 곳이 없다(step-9 Q1)
+set -eu
+. /backup/env.sh
+
+# 컨테이너의 / 는 호스트 디스크 위의 overlay 다 — 사용률은 호스트 디스크의 것이다.
+used=$(df -P / | awk 'NR==2 {gsub("%","",$5); print $5}')
+if [ "$used" -ge "${DISK_WARN_PERCENT:-80}" ]; then
+  alert "디스크 ${used}% — 로그·만료 파일을 정리한다(05-operations '디스크 가득')"
+fi
+
+cert=${CERT_FILE:-/certs/server.crt}
+if [ -f "$cert" ]; then
+  end=$(openssl x509 -in "$cert" -noout -enddate | cut -d= -f2)
+  left=$(( ( $(date -u -d "$(echo "$end" | sed 's/ GMT$//')" +%s 2>/dev/null || echo 0) - $(date -u +%s) ) / 86400 ))
+  if [ "$left" -lt "${CERT_WARN_DAYS:-30}" ]; then
+    alert "서버 인증서 만료까지 ${left}일 — 사내 CA 로 다시 발급한다(deploy/ca/issue-server-cert.sh)"
+  fi
+  echo "점검 — 디스크 ${used}%, 인증서 남은 날 ${left}"
+else
+  alert "서버 인증서 파일을 찾지 못했다($cert)"
+fi

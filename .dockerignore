@@ -1,0 +1,14 @@
+# 이미지에 들어가지 않는 것. **비밀(.env)과 로컬 산출물이 이미지로 새지 않게 한다.**
+.env
+.env.*
+**/.env
+node_modules
+.next
+.git
+test-results
+playwright-report
+tsconfig.tsbuildinfo
+deploy/run
+deploy/certs
+**/*.pem
+**/*.key
