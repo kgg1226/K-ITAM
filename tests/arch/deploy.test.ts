@@ -93,6 +93,35 @@ describe('워크플로', () => {
   })
 })
 
+describe('운영 이미지', () => {
+  /**
+   * `npm prune --omit=dev` 는 운영 의존성의 선택적 peer 를 지우지 못한다 — vitest(better-auth),
+   * @playwright/test(next). 운영 이미지의 모든 패키지는 취약점 관리 대상이라 지운다(review R-14).
+   * `tsx` 는 지우면 안 된다 — 복구 명령 둘이 그것으로 돈다.
+   * 지우는 줄은 **빌드 단계**에 있어야 한다. 실행 단계에서 지우면 앞선 COPY 층에 파일이 그대로 남고,
+   * 이미지 검사기는 모든 층을 읽는다.
+   */
+  const TEST_TOOLS = ['node_modules/vitest', 'node_modules/@vitest', 'node_modules/@playwright',
+    'node_modules/playwright', 'node_modules/playwright-core']
+  const lines = read('Dockerfile').replace(/\\\n/g, ' ').split('\n').map((l) => l.replace(/#.*$/, '').trim()).filter(Boolean)
+  const pruneAt = lines.findIndex((l) => /npm prune --omit=dev/.test(l))
+  const runtimeAt = lines.findIndex((l, i) => i > 0 && /^FROM\b/.test(l))
+  const removed = lines
+    .map((l, i) => ({ l, i }))
+    .filter(({ l, i }) => i > pruneAt && i < runtimeAt && /^RUN\b.*\brm -rf\b/.test(l))
+    .flatMap(({ l }) => l.split(/\s+/))
+
+  it('prune 뒤, 실행 단계로 옮기기 전에 테스트 도구 다섯 경로를 지운다', () => {
+    expect(pruneAt, 'npm prune --omit=dev 를 찾지 못했다').toBeGreaterThan(-1)
+    expect(runtimeAt, '실행 단계(두 번째 FROM)를 찾지 못했다').toBeGreaterThan(pruneAt)
+    expect(TEST_TOOLS.filter((t) => !removed.includes(t)), '운영 이미지에 남는 테스트 도구').toEqual([])
+  })
+
+  it('tsx 는 지우지 않는다 — 복구 명령이 그것으로 돈다', () => {
+    expect(removed.filter((t) => /node_modules\/(tsx|esbuild|@esbuild)\b/.test(t))).toEqual([])
+  })
+})
+
 describe('헬스체크', () => {
   it('/api/health 는 공개 경로다 — 배포가 로그인 없이 부른다', () => {
     const proxy = read('proxy.ts')
