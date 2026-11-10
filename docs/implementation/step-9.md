@@ -470,7 +470,7 @@ blue 가 받는 중에 green 을 띄워 **8분** 동안 두 벌을 함께 두었
 | backup 이미지 | 서버에서 빌드(`compose up --build`) | 받는 것이 apk 패키지뿐이다. ECR 저장소를 하나 더 두지 않는다 |
 | 배포 전 덤프 | 서버 `run/dumps/` 30일 + S3 `predeploy/` | 롤백 지점이 서버와 함께 사라지지 않게 |
 | 프록시 뒤 빌드 | 추가 CA 를 **선택적 빌드 비밀**로 받는다 | 사내 TLS 검사 프록시 뒤에서도 빌드된다. 이미지 층에 남지 않는다 |
-| 이미지 크기 | 1.76GB 그대로 | `vitest`·`@playwright` 가 운영 의존성의 peer 로 남는다. 기능 문제가 아니다 — 줄이는 것은 뒤로 |
+| 운영 이미지에 남는 패키지 | 빌드 단계에서 `vitest`·`@vitest`·`@playwright`·`playwright`·`playwright-core` 를 지운다. `tsx` 는 남긴다(review R-14, f465e3d) | **크기가 아니라 취약점 관리 대상이 이유다.** 운영 이미지에 든 패키지는 쓰지 않아도 모두 검사·패치 대상이 된다(ISMS-P 2.10.8 패치관리·2.11.2 취약점 점검). `npm prune --omit=dev` 는 운영 의존성의 선택적 peer(vitest ← better-auth, @playwright/test ← next)를 지우지 못한다. 크기는 관련 패키지를 다 합쳐 36MB 라 문제가 아니었다 |
 
 ## 하지 않는 것
 

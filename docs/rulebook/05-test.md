@@ -17,7 +17,7 @@
 | CSV 가 바꾸는 열이 03-flows 14 의 표와 같음 · 사고·실사·CIA 는 빠짐 | `tests/arch/import-columns.test.ts` | 없음 | 저장할 때마다 |
 | 객체 단위 인가 네 지점 — `[id]` 경로가 들여온 service 함수(import 문 전부, 셀 수 없는 모양은 위반)가 정책으로 막음 · 내려받기 지점이 07-permissions 표와 같고 파일보다 정책이 먼저 (절대 규칙 7) | `tests/arch/authz.test.ts` | 없음 | 저장할 때마다 |
 | CSV 는 `core/domain/csv/write.ts` 로만 쓴다 | `tests/arch/csv.test.ts` | 없음 | 저장할 때마다 |
-| 운영 Compose 는 nginx 443 만 연다 · nginx 세 줄(05-operations)·80 없음 · 워크플로에 앱 비밀 없음 · 헬스체크 공개·한 마디 (step-9) | `tests/arch/deploy.test.ts` | 없음 | 저장할 때마다 |
+| 운영 Compose 는 nginx 443 만 연다 · nginx 세 줄(05-operations)·80 없음 · 워크플로에 앱 비밀 없음 · 헬스체크 공개·한 마디 · 운영 이미지에서 테스트 도구를 빌드 단계에서 지우고 `tsx` 는 남김 (step-9, R-14) | `tests/arch/deploy.test.ts` | 없음 | 저장할 때마다 |
 | service (인가·트랜잭션 포함) | `modules/<이름>/tests/` | 테스트 DB | 커밋 전 |
 | 스키마 제약 (CHECK·부분 인덱스) | `tests/schema/` | 테스트 DB | 마이그레이션을 건드릴 때 |
 | 브라우저 경로 | `e2e/` | 테스트 DB | 배포 전 |
