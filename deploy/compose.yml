@@ -1,6 +1,6 @@
 # 운영 Compose(step-9). 정본은 05-operations "서버 구성" — 컨테이너 넷(nginx·app·postgres·backup),
-# 볼륨 넷(pgdata·uploads·imports·exports). app 은 청록 교대로 두 서비스(app-blue·app-green)를 두고
-# **한 번에 하나만 띄운다**(step-9 Q2). 어느 색을 띄울지는 deploy.sh 가 정한다.
+# 볼륨 넷(pgdata·uploads·imports·exports). app 은 두 벌 번갈아 띄우기로 두 서비스(app-blue·app-green)를 두고
+# **한 번에 하나만 띄운다**(step-9 Q2). 어느 벌을 띄울지는 deploy.sh 가 정한다.
 #
 # - 호스트 포트는 nginx 의 443 하나뿐이다. 다른 서비스에 ports: 를 두지 않는다 — Docker 가 연 포트는
 #   호스트 방화벽을 우회한다(08-cloud). tests/arch/deploy.test.ts 가 막는다.

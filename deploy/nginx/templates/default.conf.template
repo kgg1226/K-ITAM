@@ -4,7 +4,7 @@
 # 공식 이미지의 템플릿 기능이 ${LEDGER_HOST} 만 바꿔 conf.d/default.conf 로 쓴다.
 # 이미지에 들어 있던 80번 기본 설정을 덮어쓴다 — 80번은 열지 않는다(step-9 Q1).
 
-# 앱 이름은 요청마다 Compose 의 DNS 로 푼다. 꺼진 색의 이름을 기동 때 풀다 nginx 가 죽지 않게 한다.
+# 앱 이름은 요청마다 Compose 의 DNS 로 푼다. 꺼진 벌의 이름을 기동 때 풀다 nginx 가 죽지 않게 한다.
 resolver 127.0.0.11 valid=10s ipv6=off;
 
 # 내부 이름이 아닌 SNI 나 IP 로 들어온 TLS 는 손잡기부터 거절한다. 들어오는 문은 하나다.
@@ -27,7 +27,7 @@ server {
 
     client_max_body_size 11m;                        # 첨부 10MB(03-flows 16) + 양식 머리
 
-    # 지금 받는 색. 배포 스크립트가 이 파일만 바꾸고 reload 한다(step-9 "청록 교대").
+    # 지금 받는 벌. 배포 스크립트가 이 파일만 바꾸고 reload 한다(step-9 "두 벌 번갈아 띄우기").
     include /etc/nginx/run/active-app.conf;
 
     location / {
