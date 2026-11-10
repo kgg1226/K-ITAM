@@ -1,0 +1,126 @@
+# 테스트 → 빌드 → 배포 → 헬스체크(step-9 9-B, 05-operations "배포").
+#
+# - PR·main 푸시: 층 규칙 → 타입 → 단위 → 통합(PostgreSQL 18) → 빌드. 전부 통과해야 넘어간다.
+# - main 푸시: 이미지를 ECR 에 올리고(Q4) SSM 으로 EC2 에서 deploy.sh 를 돌린다(Q3).
+#   헬스체크 60초와 이전 벌 복귀는 deploy.sh 가 한다.
+#
+# **앱 비밀을 여기에 두지 않는다.** 비밀은 EC2 의 .env 에만 있다. 이 파일이 쓰는 것은 저장소 변수(vars)
+# 넷뿐이고 모두 비밀이 아니다 — AWS 역할 ARN·리전·ECR 저장소 이름·인스턴스 id. 자격 증명은 OIDC 로 그때그때
+# 받는다(장기 키 없음). tests/arch/deploy.test.ts 가 이 파일에 secrets.* 가 생기면 막는다.
+#
+# vars 가 비어 있으면(AWS 를 아직 붙이지 않았으면) 배포 단계는 건너뛴다 — 테스트·빌드만 돈다.
+# e2e 는 여기서 돌리지 않는다. 단계를 닫을 때 verify.md 로 돌린다(step-9).
+
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18.6-alpine
+        env:
+          POSTGRES_USER: ledger
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+          POSTGRES_DB: ledger
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ledger -d ledger"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # CI 전용 DB 와 값이다. 운영 값이 아니다.
+      DATABASE_URL: postgresql://ledger:ci-only-not-a-secret@127.0.0.1:5432/ledger
+      BETTER_AUTH_SECRET: ci-only-placeholder-000000000000000000
+      BETTER_AUTH_URL: http://localhost:3000
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - name: 층 규칙(가드)
+        run: npm run test:arch
+      - name: 타입
+        # Next 16 의 전역 타입(LayoutProps·PageProps)은 next typegen 이 만든다. 깨끗한 체크아웃에는 없다.
+        run: npx next typegen && npx tsc --noEmit
+      - name: 단위
+        run: npm test
+      - name: 통합(DB)
+        run: npx prisma migrate deploy && npm run test:db
+      - name: 빌드
+        run: npm run build
+
+  release:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write   # OIDC — 장기 키 없이 역할을 받는다(08-cloud "IAM")
+    concurrency:
+      group: deploy-main
+      cancel-in-progress: false
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+      EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: 이미지 빌드·올리기
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          IMAGE="$REGISTRY/$ECR_REPOSITORY:$GITHUB_SHA"
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          echo "REGISTRY=$REGISTRY" >> "$GITHUB_ENV"
+      - name: 배포(SSM) — 덤프·마이그레이션·두 벌 번갈아 띄우기·헬스체크·복귀는 deploy.sh 가 한다
+        run: |
+          # 배포 파일(Compose·nginx·스크립트)은 이미지와 같은 판으로 꺼낸다. .env·certs·run 은 서버에만 있다.
+          cat > cmd.json <<JSON
+          {"commands":[
+            "set -eu",
+            "cd /srv/ledger",
+            "aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $REGISTRY",
+            "docker pull $IMAGE",
+            "docker run --rm --entrypoint tar $IMAGE -C /app/deploy -cf - . | tar -xf - -C /srv/ledger",
+            "bash /srv/ledger/deploy.sh $IMAGE"
+          ]}
+          JSON
+          id=$(aws ssm send-command --instance-ids "$EC2_INSTANCE_ID" --document-name AWS-RunShellScript \
+                 --comment "deploy $GITHUB_SHA" --timeout-seconds 900 \
+                 --parameters file://cmd.json --query Command.CommandId --output text)
+          echo "SSM 명령: $id"
+          for _ in $(seq 1 180); do
+            status=$(aws ssm get-command-invocation --command-id "$id" --instance-id "$EC2_INSTANCE_ID" \
+                       --query Status --output text 2>/dev/null || echo Pending)
+            case "$status" in Pending|InProgress|Delayed) sleep 5 ;; *) break ;; esac
+          done
+          aws ssm get-command-invocation --command-id "$id" --instance-id "$EC2_INSTANCE_ID" \
+            --query '[StandardOutputContent, StandardErrorContent]' --output text | tail -60
+          echo "결과: $status"
+          [ "$status" = Success ]

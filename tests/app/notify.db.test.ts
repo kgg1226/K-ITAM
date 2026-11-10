@@ -94,4 +94,12 @@ describe('발송과 재시도', () => {
     const r = await flushNotifications()
     expect(r.sent + r.failed).toBe(0)
   })
+
+  it('겹쳐 돈 두 실행이 같은 알림을 두 번 보내지 않는다 — 보내기 전에 집는다(step-9 Q7)', async () => {
+    for (let i = 0; i < 20; i++) await notify(base)
+    const now = new Date(Date.now() + 1_000)
+    const [a, b] = await Promise.all([flushNotifications(now), flushNotifications(now)])
+    expect(a.sent + b.sent).toBe(20)
+    expect(await prisma.notificationLog.count({ where: { result: 'SENT' } })).toBe(20)
+  })
 })

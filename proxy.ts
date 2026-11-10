@@ -6,7 +6,8 @@ import { clientIp } from '@/core/http/client-ip'
 import { DENIED_MESSAGE, isAllowlisted, isBlockedIp, isOutsideAllowlist, roleCtx } from '@/core/app/access/guard'
 import { createAutoBlock, isBurst, noteSignInAttempt } from '@/core/app/access/burst'
 
-const PUBLIC = [/^\/api\/auth\//, /^\/[a-z]{2}\/login$/]
+// /api/health 는 배포가 로그인 없이 부른다(step-9). 본문은 ok/down 한 마디다.
+const PUBLIC = [/^\/api\/auth\//, /^\/[a-z]{2}\/login$/, /^\/api\/health$/]
 const SIGN_IN = /^\/api\/auth\/sign-in\//
 
 // 강제 변경 중에도 지나갈 수 있어야 하는 경로.

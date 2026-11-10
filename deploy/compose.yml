@@ -1,0 +1,91 @@
+# 운영 Compose(step-9). 정본은 05-operations "서버 구성" — 컨테이너 넷(nginx·app·postgres·backup),
+# 볼륨 넷(pgdata·uploads·imports·exports). app 은 두 벌 번갈아 띄우기로 두 서비스(app-blue·app-green)를 두고
+# **한 번에 하나만 띄운다**(step-9 Q2). 어느 벌을 띄울지는 deploy.sh 가 정한다.
+#
+# - 호스트 포트는 nginx 의 443 하나뿐이다. 다른 서비스에 ports: 를 두지 않는다 — Docker 가 연 포트는
+#   호스트 방화벽을 우회한다(08-cloud). tests/arch/deploy.test.ts 가 막는다.
+# - 비밀은 이 파일 옆의 .env(권한 600)에서 읽는다. 서비스마다 필요한 값만 넘긴다 —
+#   Slack 웹훅은 backup 만, 앱 비밀은 app 만 본다.
+
+name: ledger
+
+x-app: &app
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+  environment:
+    DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+    BETTER_AUTH_URL: https://${LEDGER_HOST}
+    KOREAEXIM_API_KEY: ${KOREAEXIM_API_KEY:-}
+    SCHEDULER: "on"
+  volumes:
+    - uploads:/var/lib/ledger/uploads
+    - imports:/var/lib/ledger/imports
+    - exports:/var/lib/ledger/exports
+
+services:
+  nginx:
+    image: nginx:1.29-alpine
+    restart: unless-stopped
+    ports:
+      - "443:443"
+    environment:
+      LEDGER_HOST: ${LEDGER_HOST}
+    volumes:
+      - ./nginx/templates:/etc/nginx/templates:ro
+      - ./certs:/etc/nginx/certs:ro
+      - ./run/nginx:/etc/nginx/run:ro
+
+  app-blue:
+    <<: *app
+    image: ${BLUE_IMAGE:-ledger-app:unset}
+
+  app-green:
+    <<: *app
+    image: ${GREEN_IMAGE:-ledger-app:unset}
+
+  postgres:
+    image: postgres:18.6-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      # PostgreSQL 18 이미지부터 데이터는 /var/lib/postgresql/<메이저>/docker 에 둔다. 상위에 묶는다 —
+      # 옛 경로(/var/lib/postgresql/data)에 묶으면 18 은 기동을 거부한다.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backup:
+    # 덤프·업로드·검증·디스크·인증서 검사(step-9 9-D). 이 서버에서 빌드한다 — 받는 것은 apk 패키지뿐이다.
+    build:
+      context: .
+      dockerfile: backup/Dockerfile
+    image: ledger-backup:local
+    hostname: ledger-backup          # 경보에 컨테이너 id 대신 이 이름이 붙는다
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_DB: ${POSTGRES_DB}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_S3_URI: ${BACKUP_S3_URI}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL}
+    volumes:
+      - ./certs:/certs:ro
+
+volumes:
+  pgdata:
+  uploads:
+  imports:
+  exports:
