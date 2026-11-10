@@ -41,11 +41,11 @@ main 에 푸시하면 Actions 가 한다(테스트 → 이미지 → SSM → `de
 cd /srv/ledger && bash deploy.sh <이미지>
 ```
 
-실패하면 받는 벌은 그대로이고 Slack 으로 경보가 온다. 배포 전 덤프는 `run/dumps/predeploy-*.dump`(30일)와 S3 `predeploy/` 에 있다 — **자동 복귀는 이미지만 되돌린다.** DB 를 되돌릴지는 사람이 정한다(아래 "복구").
+실패하면 요청을 받는 벌은 그대로이고 Slack 으로 경보가 온다. 배포 전 덤프는 `run/dumps/predeploy-*.dump`(30일)와 S3 `predeploy/` 에 있다 — **자동 복귀는 이미지만 되돌린다.** DB 를 되돌릴지는 사람이 정한다(아래 "복구").
 
 ## 잠겼을 때 — 복구 명령
 
-22번(지정 IP)으로 들어와 받는 벌 컨테이너에서 돌린다. 받는 벌은 `run/images.env` 의 `ACTIVE`.
+22번(지정 IP)으로 들어와 요청을 받는 벌 컨테이너에서 돌린다. 요청을 받는 벌은 `run/images.env` 의 `ACTIVE`.
 
 ```bash
 docker compose --env-file .env --env-file run/images.env -f compose.yml exec app-<blue 또는 green> npm run ip-allowlist:disable
