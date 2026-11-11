@@ -30,6 +30,7 @@ ISMS-P 대응 IT 자산관리 시스템. 1인 운영. 설계 문서를 벗어나
 | 막히거나 애매함 | `docs/rulebook/07-pitfalls.md` |
 | 리뷰 지적을 고침 | `docs/review/01-structure.md` |
 | PR 을 올림 | `docs/review/00-protocol.md` (PR 에 적을 것 · 설계에서 벗어날 때) |
+| 사람이 정해야 할 것이 막고 있음 | `docs/review/03-decisions.md` (무엇을·왜·어떤 기준으로·언제까지) |
 
 읽지 않고 쓰면 거의 틀린다. 짧은 파일이니 먼저 읽는다.
 
