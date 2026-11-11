@@ -928,7 +928,7 @@ Unhandled Rejection: [TypeError: fetch failed]
 
 ### 닫으며 찾은 것 — `vitest` 를 통해서만 들어온 하위 패키지가 남는다 (결정 대기)
 
-다섯 경로를 지운 이미지에서 `npm ls --omit=dev --all` 이 **29종**(30줄 — `picomatch` 두 판)을 주인 없음(`extraneous`)으로 표시한다. 최상위 경로를 합쳐 **66.4MB** 다. 전부 `vitest` 아래에 있던 것이다 — `vite@8.3.5`·`rolldown`·`@rolldown/*`(약 40MB)·`lightningcss`·`chai`·`tinybench`·`expect-type` 등. 이 R-14 의 이유(운영 이미지의 모든 패키지가 취약점 관리 대상)가 그대로 걸린다.
+다섯 경로를 지운 이미지에서 `npm ls --omit=dev --all` 이 **29종**(30줄 — `picomatch` 두 판)을 주인 없음(`extraneous`)으로 표시한다. 최상위 경로를 합쳐 **66.4MB** 다. 전부 `vitest` 아래에 있던 것이다 — `vite@8.3.5`·`rolldown`·`@rolldown/*`(약 40MB)·`lightningcss`·`chai`·`tinybench`·`expect-type` 등. 이 R-15 의 이유(운영 이미지의 모든 패키지가 취약점 관리 대상)가 그대로 걸린다.
 
 일반적인 방법으로 걷어 낼 수 있는지 재 봤다.
 
