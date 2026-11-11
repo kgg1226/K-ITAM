@@ -10,6 +10,7 @@ import { join } from 'node:path'
  * - 80번을 듣지 않는다(step-9 Q1).
  * - 워크플로가 앱 비밀을 쓰지 않는다 — 비밀은 EC2 의 .env 에만 있다.
  * - 헬스체크 경로가 공개 경로에 있다 — 배포가 로그인 없이 부른다.
+ * - 운영 이미지에 테스트 도구와 그 아래 주인 없는 패키지가 들지 않고, Next 의 네이티브 바이너리는 남는다(review R-15).
  *
  * **판정하지 못한 입력은 위반이다**(07-pitfalls 56) — 파일이 없거나 서비스를 하나도 못 읽으면 빨갛다.
  */
@@ -90,6 +91,83 @@ describe('워크플로', () => {
       [...readFileSync(join(dir, f), 'utf8').matchAll(/secrets\.([A-Za-z_][\w]*)/g)].map((m) => `${f}: ${m[1]}`))
     const bad = used.filter((u) => !(u.split(': ')[1]! in SECRETS_OK))
     expect(bad, '비밀은 EC2 의 .env 에만 둔다(05-operations "환경과 비밀"). 배포는 OIDC 로 역할을 받는다').toEqual([])
+  })
+})
+
+describe('운영 이미지', () => {
+  /**
+   * `npm prune --omit=dev` 는 운영 의존성의 선택적 peer 를 지우지 못한다 — vitest(better-auth),
+   * @playwright/test(next). 운영 이미지의 모든 패키지는 취약점 관리 대상이라 지운다(review R-15).
+   * `tsx` 는 지우면 안 된다 — 복구 명령 둘이 그것으로 돈다.
+   * 지우는 줄은 **빌드 단계**에 있어야 한다. 실행 단계에서 지우면 앞선 COPY 층에 파일이 그대로 남고,
+   * 이미지 검사기는 모든 층을 읽는다.
+   *
+   * 다섯 아래에만 있던 하위(vite·rolldown·chai 등)는 `npm ls` 가 EXTRANEOUS(주인 없음)로 표시하는 것을
+   * 골라 지운다 — 이름 목록이 낡지 않는다(review R-15 결정 다). `--omit=optional` 은 Next 의 네이티브
+   * 바이너리까지 지워 운영에서만 앱이 뜨지 않으므로 금지다(07-pitfalls 65).
+   * 이 글자 검사만으로는 지은 이미지의 내용을 알 수 없다. 그래서 Dockerfile 이 지은 뒤 스스로 세어 보고
+   * 빌드를 멈추게 하고, 여기서는 그 검사 줄이 제자리에 있는지를 본다.
+   *
+   * Next 의 네이티브 바이너리는 gnu·musl 둘 다 깔린다(잠금 파일에 libc 가 없다). alpine 에서 읽히는 것은 musl 이고
+   * gnu 는 읽히지도 않아 지운다(review R-15 결정 나). **gnu 를 지우는 줄과 musl 이 있는지 보는 검사는 같은 전제
+   * (기반 이미지가 alpine)에 서 있다.** 기반 이미지만 glibc 로 바꾸면 앱이 읽을 바이너리가 없어지는데, musl 검사는
+   * 그것을 잡지 못한다 — glibc 이미지에도 npm 이 musl 을 깐다(node:26-slim 실측). 그래서 전제를 여기서 본다.
+   */
+  const TEST_TOOLS = ['node_modules/vitest', 'node_modules/@vitest', 'node_modules/@playwright',
+    'node_modules/playwright', 'node_modules/playwright-core']
+  const lines = read('Dockerfile').replace(/\\\n/g, ' ').split('\n').map((l) => l.replace(/#.*$/, '').trim()).filter(Boolean)
+  const pruneAt = lines.findIndex((l) => /npm prune --omit=dev/.test(l))
+  const runtimeAt = lines.findIndex((l, i) => i > 0 && /^FROM\b/.test(l))
+  const inBuild = (re: RegExp) => lines.findIndex((l, i) => i > pruneAt && i < runtimeAt && re.test(l))
+  const removed = lines
+    .map((l, i) => ({ l, i }))
+    .filter(({ l, i }) => i > pruneAt && i < runtimeAt && /^RUN\b.*\brm -rf\b/.test(l))
+    .flatMap(({ l }) => l.split(/\s+/))
+  const fiveAt = inBuild(/^RUN\b.*\brm -rf\b.*node_modules\/vitest\b/)
+  const extraneousAt = inBuild(/^RUN\b.*\bnpm ls\b.*--parseable\b.*\bEXTRANEOUS\b.*\brm -rf\b/)
+  const recountAt = inBuild(/^RUN\b.*\bnpm ls\b.*--json\b.*extraneous:.*process\.exit\(1\)/)
+  const swcAt = inBuild(/node_modules\/@next\/swc-linux-\*-musl\b.*\bexit 1\b/)
+  /** `@next` 아래에서 이름으로 지워도 되는 것은 이것 하나다 — alpine 에서 읽히지 않는 gnu 판. */
+  const UNREAD_GNU = 'node_modules/@next/swc-linux-*-gnu'
+  const gnuAt = inBuild(/^RUN\b.*\brm -rf\b.*node_modules\/@next\/swc-linux-\*-gnu(\s|$)/)
+  const froms = lines.filter((l) => /^FROM\b/.test(l))
+
+  it('prune 뒤, 실행 단계로 옮기기 전에 테스트 도구 다섯 경로를 지운다', () => {
+    expect(pruneAt, 'npm prune --omit=dev 를 찾지 못했다').toBeGreaterThan(-1)
+    expect(runtimeAt, '실행 단계(두 번째 FROM)를 찾지 못했다').toBeGreaterThan(pruneAt)
+    expect(TEST_TOOLS.filter((t) => !removed.includes(t)), '운영 이미지에 남는 테스트 도구').toEqual([])
+  })
+
+  it('tsx 와 Next 의 musl 바이너리는 지우지 않는다 — 복구 명령과 앱이 그것으로 돈다', () => {
+    const bad = removed.filter((t) => /node_modules\/(tsx|esbuild|@esbuild|@next)\b/.test(t) && t !== UNREAD_GNU)
+    expect(bad, `@next 아래에서 이름으로 지워도 되는 것은 ${UNREAD_GNU} 하나다`).toEqual([])
+  })
+
+  it('읽히지 않는 gnu 바이너리를 빌드 단계에서, musl 검사보다 앞에서 지운다(review R-15 결정 나)', () => {
+    expect(gnuAt, `${UNREAD_GNU} 를 지우는 줄이 빌드 단계(prune 뒤, 두 번째 FROM 앞)에 없다`).toBeGreaterThan(-1)
+    expect(swcAt, 'musl 검사가 gnu 를 지운 뒤에 있어야 한다 — 검사는 마지막 모습을 본다').toBeGreaterThan(gnuAt)
+  })
+
+  it('기반 이미지가 둘 다 alpine 이다 — gnu 를 지우는 줄과 musl 검사가 서 있는 전제', () => {
+    expect(froms.length, 'FROM 을 둘(빌드·실행) 읽지 못했다').toBe(2)
+    expect(
+      froms.filter((f) => !/^FROM\s+\S+-alpine[\d.]*(\s|$)/.test(f)),
+      'alpine 이 아닌 기반 이미지 — glibc 로 바꾸려면 Dockerfile 의 gnu 삭제와 musl 검사를 함께 뒤집고 이 가드도 고친다',
+    ).toEqual([])
+  })
+
+  it('--omit=optional 을 쓰지 않는다 — Next 의 네이티브 바이너리가 optional 이다(07-pitfalls 65)', () => {
+    expect(lines.filter((l) => /--omit[= ]optional\b/.test(l))).toEqual([])
+  })
+
+  it('다섯을 지운 뒤 주인 없는(EXTRANEOUS) 것을 골라 지운다 — 이름 목록 없이(review R-15)', () => {
+    expect(fiveAt, '다섯 경로를 지우는 줄을 찾지 못했다').toBeGreaterThan(-1)
+    expect(extraneousAt, 'EXTRANEOUS 를 골라 지우는 줄이 다섯을 지운 뒤, 빌드 단계 안에 없다').toBeGreaterThan(fiveAt)
+  })
+
+  it('지운 뒤 빌드를 멈추는 검사 둘이 있다 — 주인 없는 것 0건(다른 출력으로 다시 셈), Next 의 musl 바이너리', () => {
+    expect(recountAt, 'JSON problems 로 다시 세어 실패시키는 줄이 지운 뒤에 없다').toBeGreaterThan(extraneousAt)
+    expect(swcAt, '@next/swc-linux-*-musl 이 없으면 실패시키는 줄이 지운 뒤에 없다').toBeGreaterThan(extraneousAt)
   })
 })
 
