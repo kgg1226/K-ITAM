@@ -650,4 +650,7 @@ CSV 원본 정리를 처음에 `modules/integrity/jobs.ts` 로 따로 두었다.
 - 아웃바운드가 열린 곳에서 시험하면 Next 가 조용히 내려받아 정상으로 보인다. 운영은 npm 레지스트리로 나가는 길이 없다(08-cloud) — **운영에서만 깨진다.** 이미지는 망을 끊고(`--network none`) 띄워 본다.
 - `--omit=optional` 계열은 쓰지 않는다. `tests/arch/deploy.test.ts` 가 본다.
 - **alpine 이미지에서 Next 가 읽는 것은 `-musl` 쪽이다.** `-gnu` 는 glibc 로더가 없어 읽지 못한다(`ld-linux-x86-64.so.2` 없음) — gnu 만 남기면 둘 다 없는 것과 같다(2026-11-11 실측). 그래서 빌드 검사는 `@next/swc-linux-*-musl` 이 있는지를 본다. `@next/swc-linux-*` 로 보면 gnu 만 남은 깨진 이미지가 통과한다.
+- **npm 은 libc 를 가리지 않고 둘 다 깐다.** 패키지는 `package.json` 에 `libc` 를 밝히지만 이 잠금 파일에는 그 칸이 없다. alpine 에도 gnu 판이, glibc 이미지(`node:26-slim`)에도 musl 판이 깔린다(2026-11-11 실측). 읽히지 않는 쪽도 취약점 관리 대상이라 빌드 단계에서 지운다(review R-15 결정 나).
+- **"읽히지 않는 쪽을 지우는 줄" 과 "읽히는 쪽이 있는지 보는 검사" 는 같은 전제(기반 이미지의 libc)에 서 있다.** 기반 이미지만 바꾸면 앱이 읽을 바이너리가 없어지는데, 검사는 그것을 잡지 못한다 — 바꾼 이미지에도 반대쪽 판이 깔려 그냥 지난다. 주석으로만 적지 말고 **전제 자체를 가드로 본다**(`tests/arch/deploy.test.ts` — 두 `FROM` 이 alpine).
+- **읽히지 않는 libc 판은 이름으로 찾지 않는다.** `*-gnu` 로 찾았더니 `sharp` 의 glibc 판(`@img/sharp-linux-x64`)을 놓치고 "하나뿐" 이라고 보고했다 — 이름에 `gnu` 가 없다. 각 패키지의 `package.json` 이 밝힌 `libc` 로 찾는다.
 
