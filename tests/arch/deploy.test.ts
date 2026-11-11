@@ -96,7 +96,7 @@ describe('워크플로', () => {
 describe('운영 이미지', () => {
   /**
    * `npm prune --omit=dev` 는 운영 의존성의 선택적 peer 를 지우지 못한다 — vitest(better-auth),
-   * @playwright/test(next). 운영 이미지의 모든 패키지는 취약점 관리 대상이라 지운다(review R-14).
+   * @playwright/test(next). 운영 이미지의 모든 패키지는 취약점 관리 대상이라 지운다(review R-15).
    * `tsx` 는 지우면 안 된다 — 복구 명령 둘이 그것으로 돈다.
    * 지우는 줄은 **빌드 단계**에 있어야 한다. 실행 단계에서 지우면 앞선 COPY 층에 파일이 그대로 남고,
    * 이미지 검사기는 모든 층을 읽는다.

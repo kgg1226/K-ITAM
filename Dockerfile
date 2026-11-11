@@ -24,7 +24,7 @@ RUN --mount=type=secret,id=extra_ca,required=false \
     npx prisma generate && npm run build && npm prune --omit=dev
 # prune 은 운영 의존성의 선택적 peer 를 지우지 못한다 — vitest(better-auth 의 peer)와
 # @playwright/test(next 의 peer)가 남는다. 운영 이미지에 든 패키지는 모두 취약점 관리 대상이므로
-# (ISMS-P 2.10.8·2.11.2) 쓰지 않는 테스트 도구를 지운다(review R-14). tests/arch/deploy.test.ts 가 본다.
+# (ISMS-P 2.10.8·2.11.2) 쓰지 않는 테스트 도구를 지운다(review R-15). tests/arch/deploy.test.ts 가 본다.
 RUN rm -rf node_modules/vitest node_modules/@vitest \
            node_modules/@playwright node_modules/playwright node_modules/playwright-core
 
