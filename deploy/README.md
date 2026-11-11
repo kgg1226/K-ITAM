@@ -1,6 +1,6 @@
 # 운영 절차서
 
-EC2 한 대 + Docker Compose(05-operations "서버 구성"). 설계와 실측은 `docs/implementation/step-9.md`, AWS 계정 안의 설정은 `docs/design/08-cloud.md` 다. **이 파일은 손으로 치는 순서만 적는다.**
+EC2 한 대 + Docker Compose(05-operations "서버 구성"). 설계와 실측은 `docs/implementation/step-9.md`, AWS 계정 안의 설정은 `docs/design/08-cloud.md` 다. 계정을 처음 세우는 순서와 누가 무엇을 하는지는 `docs/implementation/step-9-ec2.md` 에 있다. **이 파일은 서버에서 손으로 치는 순서만 적는다.**
 
 배포 폴더는 서버의 `/srv/ledger` 다. 이 폴더(`deploy/`)의 내용이 그대로 거기 놓인다. 서버에만 있는 것은 셋 — `.env`(권한 600), `certs/`, `run/`(배포 상태·덤프·리허설 기록). 셋 다 저장소와 이미지에 없다.
 
@@ -16,7 +16,7 @@ EC2 한 대 + Docker Compose(05-operations "서버 구성"). 설계와 실측은
    - `root.crt` 를 신뢰할 루트로 설치한다.
    - hosts 에 `<EC2 탄력적 IP> asset.internal` 한 줄을 적는다.
    - **자산 원장에서 그 기기의 `사내 접속 설정일` 속성에 오늘 날짜를 적는다.** 이것이 설치한 기기 목록이다. 속성은 단말 대분류에 한 번 정의한다(날짜, 열쇠 `internal_access_setup_on`).
-3. **서버** — Docker·Compose 플러그인·SSM 에이전트. 탄력적 IP·보안그룹·IAM 은 08-cloud 대로.
+3. **서버** — Docker·Compose 플러그인·SSM 에이전트·**AWS CLI**(자동 배포가 서버에서 `aws ecr get-login-password` 를 부른다). `bash`·`flock`·`curl`·`openssl`·`tar`·`sha256sum` 도 있어야 한다 — `deploy.sh` 와 `restore.sh` 가 쓴다. 탄력적 IP·보안그룹·IAM 은 08-cloud 대로.
 4. **배포 폴더**
    ```bash
    sudo install -d -m 750 /srv/ledger && cd /srv/ledger
