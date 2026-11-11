@@ -849,7 +849,7 @@ DB 덤프(04:00)·백업 검증(05:00)도 표에 있으나 그것은 backup 컨�
 
 ## R-15 · 운영 이미지에 테스트 도구가 들어간다 — 크기가 아니라 취약점 관리 대상의 문제다
 
-**상태**: 닫힘(f465e3d) — 완료 조건 넷 충족. 닫으며 찾은 것 하나는 결정 대기(아래) · **중요도**: 낮음 (동작에는 문제 없음) · **설계 변경**: 불필요 · **출처**: 리뷰 07(2026-11-11). step-9 "답에서 따라 나온 것" 의 마지막 줄을 확인한 결과
+**상태**: 닫힘(f465e3d) — 완료 조건 넷 충족. 닫으며 찾은 하위 30곳은 결정(다)대로 지웠다(아래 "결정을 따른 기록"). 그때 새로 찾은 것 하나(gnu 바이너리)는 결정 대기 · **중요도**: 낮음 (동작에는 문제 없음) · **설계 변경**: 불필요 · **출처**: 리뷰 07(2026-11-11). step-9 "답에서 따라 나온 것" 의 마지막 줄을 확인한 결과
 
 > **번호 정정(2026-11-11, 리뷰 08).** 처음 R-14 로 적었으나 그 번호는 이미 "예약 작업 다섯이 코드에 없다" 가 쓰고 있었다. 리뷰어가 문서 끝을 보지 않고 번호를 붙인 실수다. 이 항목을 R-15 로 옮긴다. PR #12 의 본문과 커밋 메시지는 R-14 로 적혀 있다 — 같은 것이다.
 
@@ -914,6 +914,56 @@ RUN npm prune --omit=dev \
 3. **가드를 하나 더 둔다** — 운영 이미지에 `@next/swc-linux-*` 가 **있어야 한다.**
 4. 첫 시도가 되지 않으면 **(가) 지금대로 두기로 물러나고 보고한다.** 억지로 만들지 않는다.
 
+### 결정을 따른 기록 (2026-11-11)
+
+**첫 시도에서 됐다 — 물러나지 않았다.** 빌드 단계, 다섯 경로를 지운 바로 뒤에 두 줄을 더했다.
+
+```dockerfile
+RUN npm ls --omit=dev --all --parseable --long 2>/dev/null \
+      | awk -F: '$3 == "EXTRANEOUS" { print $1 }' | xargs -r rm -rf
+RUN npm ls --omit=dev --all --json 2>/dev/null | node -e '…problems 중 "extraneous:" 가 있으면 exit 1…' \
+ && { set -- node_modules/@next/swc-linux-*-musl; [ -d "$1" ] || { echo "…" >&2; exit 1; }; }
+```
+
+- 첫 줄이 지운다. `--parseable --long` 은 주인 없는 것에 `EXTRANEOUS` 를 붙인다. 위 표의 [불확실] 은 이렇게 풀렸다 — 다시 재니 30곳이고, 지운 뒤 다시 세면 0곳이다. **한 번에 다 걷힌다**(하위의 하위도 처음부터 주인 없음으로 잡힌다).
+- 둘째 줄이 빌드를 멈추는 검사다. `npm ls` 는 주인 없는 것이 있어도 **종료 코드가 0** 이라 그것으로 판정할 수 없다(실측). 그래서 지울 때와 **다른 출력**(`--json` 의 `problems`)으로 다시 센다. 첫 줄이 판정하지 못하고 지나가도(npm 의 출력 형식이 바뀌어 아무것도 고르지 못해도) 여기서 걸린다(07-pitfalls 56).
+
+| 지킬 것 | 한 것 |
+|---|---|
+| 1. `--omit=optional` 쓰지 않음 | 쓰지 않았다. 글자 가드가 본다. 함정은 07-pitfalls 65 에 규칙으로 남겼다 |
+| 2. 이미지를 띄워 확인 | 이미지 `ledger-app:r15` 를 시뮬레이션 서버에 `deploy.sh` 로 배포했다 — 새 벌(green) healthy 6초 → nginx 를 거친 `/api/health` **200 `ok`**, 로그인 **200** → 세션 조회 **200**, 복구 명령 둘(`ip-allowlist:disable`·`ip-block:release`) 운영 이미지 안에서 exit 0, 앱 로그에 `Downloading swc`·모듈 못 찾음·처리 안 된 오류 0줄, 경보 0건. 망을 끊고(`--network none`) 띄워도 내려받기 시도 없이 뜬다 |
+| 3. `@next/swc-linux-*` 가드 | 둘로 나눴다. 이미지 **내용**은 빌드가 스스로 본다(위 둘째 줄 — 없으면 빌드가 멈춘다). Dockerfile 에서 그 검사 줄이 빠지거나 제자리를 벗어나는 것은 `tests/arch/deploy.test.ts` 가 본다. **검사 대상을 `-musl` 로 좁혔다** — 아래 실측 |
+| 4. 안 되면 물러남 | 해당 없음 — 첫 시도에서 됐다 |
+
+**조건 3 을 `-musl` 로 좁힌 이유 — 실측.** 이 이미지는 alpine(musl)이다. 지은 이미지에 `@next/swc-linux-x64-gnu`(96MB)와 `-musl`(94MB)이 **둘 다** 들어 있다. 하나씩 빼고 망을 끊어 띄웠다.
+
+| 남긴 것 | 결과 |
+|---|---|
+| 둘 다 | 뜬다. 내려받기 시도 없음 |
+| musl 만 | 뜬다. 내려받기 시도 없음 |
+| gnu 만 | **gnu 를 읽지 못한다**(`ld-linux-x86-64.so.2` 없음 — glibc 로더가 없다). wasm 을 내려받으려다 실패한다 |
+
+그래서 이 이미지에서 Next 가 실제로 읽는 것은 musl 이다. `@next/swc-linux-*` 로 보면 gnu 만 남은 깨진 이미지가 통과한다. 조건 1 의 괄호(`-gnu`)도 이 이미지에서는 `-musl` 이 맞다 — 리뷰 08 의 문장은 그대로 두고 여기에 적는다.
+
+**결과** — 이미지 1.73GB → **1.64GB**. 지운 30곳(66MB)은 `vite`·`rolldown`·`@rolldown/*`·`lightningcss`(gnu·musl)·`chai`·`tinybench`·`expect-type`·`@jridgewell/*`·`magic-string`·`postcss`(vite 아래) 등이다. `tsx`·`esbuild`·`prisma`·`@prisma/client`·`next`·`better-auth` 는 남았다. 빈 범위 폴더 셋(`@rolldown`·`@oxc-project`·`@jridgewell`)은 파일이 없어 그대로 두었다.
+
+**심었다 되돌린 것.**
+
+- 글자 가드(`tests/arch/deploy.test.ts` "운영 이미지", 2건 → 5건) — 여섯을 심었고 각각 한 건씩 빨갛다. `--omit=optional` 추가 · 주인 없는 것을 지우는 줄 삭제 · 그 줄을 실행 단계로 옮김 · JSON 재검사 삭제 · `-musl` 을 `*` 로 넓힘 · musl 을 이름으로 지움. 되돌리면 15건 초록.
+- 빌드 검사 — 실제로 지어 봤다. musl 을 지우는 줄을 끼우면 빌드가 "Next 의 musl 네이티브 바이너리(@next/swc-linux-*-musl)가 없다" 로 멈춘다. 첫 줄이 `EXTRANEOUS` 를 고르지 못하게 바꾸면(출력 형식이 바뀐 경우) 둘째 줄이 30곳을 나열하며 멈춘다.
+
+### 결정을 따르며 찾은 것 — 쓰지 않는 gnu 바이너리가 남는다 (결정 대기)
+
+위 실측대로 `@next/swc-linux-x64-gnu`(**96MB**)는 이 이미지에서 **읽히지도 않는다.** 그래도 남는다 — `next` 의 `optionalDependencies` 라 주인 있는 패키지이고, 주인 없는 것을 고르는 처리는 손대지 않는다. 이 항목의 이유(운영 이미지의 모든 패키지가 취약점 관리 대상)가 그대로 걸린다. 지금 이미지의 다른 `-gnu` 패키지는 이것 하나다(`lightningcss`·`@rolldown` 의 gnu 판은 이번에 주인 없는 것으로 함께 빠졌다).
+
+| 길 | 비용 |
+|---|---|
+| 가 · 지금대로 둔다 | 96MB 가 검사 대상으로 남는다. 읽히지 않으므로 동작에는 영향이 없다 |
+| 나 · 빌드 단계에서 `node_modules/@next/swc-linux-*-gnu` 를 지운다 | 한 줄. musl 검사는 이미 있으므로 반대쪽을 잘못 지우면 빌드가 멈춘다. 다만 지금 가드 "Next 의 네이티브 바이너리는 이름으로 지우지 않는다" 를 gnu 에 한해 풀어야 한다. 실행 이미지를 glibc(예: `node:26-slim`)로 바꾸는 날에는 거꾸로 이 줄이 앱을 죽인다 — 그때 musl 검사가 먼저 빌드를 멈춰 알려 준다 |
+| 다 · npm 이 libc 를 보고 고르게 한다 | npm 의 `--libc`·잠금 파일의 `libc` 필드를 쓰는 길. 이 잠금 파일에는 `libc` 필드가 없다(실측). 그런데 같은 이미지의 `sharp` 는 musl 판(`@img/sharp-linuxmusl-x64`·`sharp-libvips-linuxmusl-x64`)만 들어 있다 — 패키지가 스스로 `libc` 를 밝히면 npm 이 골라 까는 것으로 보이나, 왜 `@next/swc` 에는 그렇게 되지 않는지는 재 보지 않았다 [불확실] |
+
+**결정은 형운님 몫이다.** 고치지 않았다.
+
 ### 리뷰 08 이 재 본 것 (2026-11-11) — `--omit=optional` 은 쓰면 안 된다
 
 **리뷰가 제안하려다 접었다.** 잠금 파일이 `vitest`·`@playwright/test` 와 그 아래를 `devOptional` 로 적고 있어, `--omit=dev` 하나로는 빠지지 않는다. 그래서 `npm prune --omit=dev --omit=optional` 이면 이름 목록 없이 뿌리에서 걷힐 것으로 보였다. 실제로 걷혔다 — 이미지가 **1.73GB → 1.28GB**, `vite`·`rolldown`·`lightningcss`·`chai` 전부 사라졌다.
@@ -937,7 +987,7 @@ Unhandled Rejection: [TypeError: fetch failed]
 - 지우고 나면 **지은 이미지를 띄워 헬스체크까지 본다.** Dockerfile 글자만 보는 가드로는 이 결함을 잡을 수 없다.
 - 가드를 하나 더 둔다 — 운영 이미지에 `@next/swc-linux-*` 가 **있어야 한다.** 이 종류의 결함을 바로 잡는다.
 
-### 닫으며 찾은 것 — `vitest` 를 통해서만 들어온 하위 패키지가 남는다 (결정 대기)
+### 닫으며 찾은 것 — `vitest` 를 통해서만 들어온 하위 패키지가 남는다 (2026-11-11 결정 — 다. 아래 "결정을 따른 기록")
 
 다섯 경로를 지운 이미지에서 `npm ls --omit=dev --all` 이 **29종**(30줄 — `picomatch` 두 판)을 주인 없음(`extraneous`)으로 표시한다. 최상위 경로를 합쳐 **66.4MB** 다. 전부 `vitest` 아래에 있던 것이다 — `vite@8.3.5`·`rolldown`·`@rolldown/*`(약 40MB)·`lightningcss`·`chai`·`tinybench`·`expect-type` 등. 이 R-15 의 이유(운영 이미지의 모든 패키지가 취약점 관리 대상)가 그대로 걸린다.
 
@@ -948,7 +998,7 @@ Unhandled Rejection: [TypeError: fetch failed]
 | 깨끗하게 운영 의존성만 깔기(`npm ci --omit=dev`) | 두 도구와 하위가 그대로 들어온다 — 잠금 파일이 선택적 peer 를 풀어 둔다 |
 | `npm ci --omit=dev --omit=peer` | `vite`·`rolldown`·`lightningcss` 셋만 빠지고 두 도구는 남는다 |
 | 지운 뒤 `npm prune` 한 번 더 | 지운 `vitest` 를 다시 받으려 하다 실패한다 — npm 은 여전히 필요한 것으로 본다 |
-| `npm ls --json` 의 extraneous 만 골라 지우기 | 첫 시도에서 JSON 판정이 0건으로 잡혔다 [불확실 — 더 파야 한다] |
+| `npm ls --json` 의 extraneous 만 골라 지우기 | 첫 시도에서 JSON 판정이 0건으로 잡혔다. **다시 재니 30건이다**(`--parseable --long` 의 `EXTRANEOUS` 와 `--json` 의 `problems` 가 같은 30곳). 첫 시도가 왜 0건이었는지는 확인하지 못했다 [불확실] |
 
 고를 길:
 

@@ -641,4 +641,13 @@ CSV 원본 정리를 처음에 `modules/integrity/jobs.ts` 로 따로 두었다.
 - 지우는 줄은 **빌드 단계**에 둔다. 실행 단계에서 지우면 앞선 `COPY` 층에 파일이 남고, 검사기는 모든 층을 읽는다. `tests/arch/deploy.test.ts` 가 본다.
 - 깨끗하게 운영 의존성만 깔아도(`npm ci --omit=dev`) 같다 — 잠금 파일이 선택적 peer 를 풀어 둔다. `--omit=peer` 도 이 둘을 빼지 못한다(2026-11-11 실측).
 - 지운 뒤 **운영 경로를 돌려 본다** — 헬스체크·로그인·복구 명령. 추측하지 않는다.
+- 도구를 지우면 그 아래에만 있던 하위(`vite`·`rolldown`·`chai` 등 30곳, 66MB)가 남는다. 이름으로 지우지 말고 `npm ls --omit=dev --all --parseable --long` 이 `EXTRANEOUS`(주인 없음)로 표시한 것을 골라 지운다 — 목록이 낡지 않는다(review R-15 결정 다). 지운 뒤 **다른 출력(`--json` 의 `problems`)으로 다시 세어** 남았으면 빌드를 멈춘다. `npm ls` 는 주인 없는 것이 있어도 종료 코드가 0 이라 그것으로 판정할 수 없다(2026-11-11 실측).
+
+## 65 `--omit=optional` 이 Next 의 네이티브 바이너리를 지움 — 아웃바운드가 열린 곳에서는 보이지 않음
+
+64 의 하위를 뿌리에서 걷으려고 `npm prune --omit=dev --omit=optional` 을 쓰면 걷히기는 한다. 그런데 Next 의 네이티브 바이너리 `@next/swc-linux-*` 가 잠금 파일에 `optional` 로 적혀 있어 함께 지워진다. Next 는 **실행 중에 npm 레지스트리에서 내려받으려 하고**, 막혀 있으면 헬스체크를 통과하지 못한다(리뷰 08 실측).
+
+- 아웃바운드가 열린 곳에서 시험하면 Next 가 조용히 내려받아 정상으로 보인다. 운영은 npm 레지스트리로 나가는 길이 없다(08-cloud) — **운영에서만 깨진다.** 이미지는 망을 끊고(`--network none`) 띄워 본다.
+- `--omit=optional` 계열은 쓰지 않는다. `tests/arch/deploy.test.ts` 가 본다.
+- **alpine 이미지에서 Next 가 읽는 것은 `-musl` 쪽이다.** `-gnu` 는 glibc 로더가 없어 읽지 못한다(`ld-linux-x86-64.so.2` 없음) — gnu 만 남기면 둘 다 없는 것과 같다(2026-11-11 실측). 그래서 빌드 검사는 `@next/swc-linux-*-musl` 이 있는지를 본다. `@next/swc-linux-*` 로 보면 gnu 만 남은 깨진 이미지가 통과한다.
 
