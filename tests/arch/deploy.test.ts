@@ -107,6 +107,11 @@ describe('운영 이미지', () => {
    * 바이너리까지 지워 운영에서만 앱이 뜨지 않으므로 금지다(07-pitfalls 65).
    * 이 글자 검사만으로는 지은 이미지의 내용을 알 수 없다. 그래서 Dockerfile 이 지은 뒤 스스로 세어 보고
    * 빌드를 멈추게 하고, 여기서는 그 검사 줄이 제자리에 있는지를 본다.
+   *
+   * Next 의 네이티브 바이너리는 gnu·musl 둘 다 깔린다(잠금 파일에 libc 가 없다). alpine 에서 읽히는 것은 musl 이고
+   * gnu 는 읽히지도 않아 지운다(review R-15 결정 나). **gnu 를 지우는 줄과 musl 이 있는지 보는 검사는 같은 전제
+   * (기반 이미지가 alpine)에 서 있다.** 기반 이미지만 glibc 로 바꾸면 앱이 읽을 바이너리가 없어지는데, musl 검사는
+   * 그것을 잡지 못한다 — glibc 이미지에도 npm 이 musl 을 깐다(node:26-slim 실측). 그래서 전제를 여기서 본다.
    */
   const TEST_TOOLS = ['node_modules/vitest', 'node_modules/@vitest', 'node_modules/@playwright',
     'node_modules/playwright', 'node_modules/playwright-core']
@@ -122,6 +127,10 @@ describe('운영 이미지', () => {
   const extraneousAt = inBuild(/^RUN\b.*\bnpm ls\b.*--parseable\b.*\bEXTRANEOUS\b.*\brm -rf\b/)
   const recountAt = inBuild(/^RUN\b.*\bnpm ls\b.*--json\b.*extraneous:.*process\.exit\(1\)/)
   const swcAt = inBuild(/node_modules\/@next\/swc-linux-\*-musl\b.*\bexit 1\b/)
+  /** `@next` 아래에서 이름으로 지워도 되는 것은 이것 하나다 — alpine 에서 읽히지 않는 gnu 판. */
+  const UNREAD_GNU = 'node_modules/@next/swc-linux-*-gnu'
+  const gnuAt = inBuild(/^RUN\b.*\brm -rf\b.*node_modules\/@next\/swc-linux-\*-gnu(\s|$)/)
+  const froms = lines.filter((l) => /^FROM\b/.test(l))
 
   it('prune 뒤, 실행 단계로 옮기기 전에 테스트 도구 다섯 경로를 지운다', () => {
     expect(pruneAt, 'npm prune --omit=dev 를 찾지 못했다').toBeGreaterThan(-1)
@@ -129,8 +138,22 @@ describe('운영 이미지', () => {
     expect(TEST_TOOLS.filter((t) => !removed.includes(t)), '운영 이미지에 남는 테스트 도구').toEqual([])
   })
 
-  it('tsx 와 Next 의 네이티브 바이너리는 지우지 않는다 — 복구 명령과 앱이 그것으로 돈다', () => {
-    expect(removed.filter((t) => /node_modules\/(tsx|esbuild|@esbuild|@next)\b/.test(t))).toEqual([])
+  it('tsx 와 Next 의 musl 바이너리는 지우지 않는다 — 복구 명령과 앱이 그것으로 돈다', () => {
+    const bad = removed.filter((t) => /node_modules\/(tsx|esbuild|@esbuild|@next)\b/.test(t) && t !== UNREAD_GNU)
+    expect(bad, `@next 아래에서 이름으로 지워도 되는 것은 ${UNREAD_GNU} 하나다`).toEqual([])
+  })
+
+  it('읽히지 않는 gnu 바이너리를 빌드 단계에서, musl 검사보다 앞에서 지운다(review R-15 결정 나)', () => {
+    expect(gnuAt, `${UNREAD_GNU} 를 지우는 줄이 빌드 단계(prune 뒤, 두 번째 FROM 앞)에 없다`).toBeGreaterThan(-1)
+    expect(swcAt, 'musl 검사가 gnu 를 지운 뒤에 있어야 한다 — 검사는 마지막 모습을 본다').toBeGreaterThan(gnuAt)
+  })
+
+  it('기반 이미지가 둘 다 alpine 이다 — gnu 를 지우는 줄과 musl 검사가 서 있는 전제', () => {
+    expect(froms.length, 'FROM 을 둘(빌드·실행) 읽지 못했다').toBe(2)
+    expect(
+      froms.filter((f) => !/^FROM\s+\S+-alpine[\d.]*(\s|$)/.test(f)),
+      'alpine 이 아닌 기반 이미지 — glibc 로 바꾸려면 Dockerfile 의 gnu 삭제와 musl 검사를 함께 뒤집고 이 가드도 고친다',
+    ).toEqual([])
   })
 
   it('--omit=optional 을 쓰지 않는다 — Next 의 네이티브 바이너리가 optional 이다(07-pitfalls 65)', () => {

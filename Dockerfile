@@ -33,10 +33,20 @@ RUN rm -rf node_modules/vitest node_modules/@vitest \
 # 바이너리가 optional 이라 함께 지워지고, 운영에서만 앱이 뜨지 않는다(07-pitfalls 65).
 RUN npm ls --omit=dev --all --parseable --long 2>/dev/null \
       | awk -F: '$3 == "EXTRANEOUS" { print $1 }' | xargs -r rm -rf
-# 빌드를 멈추는 검사 둘. 위 줄이 판정하지 못하고 지나가도 여기서 걸린다(07-pitfalls 56).
-# 1. 주인 없는 것이 남지 않았다 — 위와 다른 출력(JSON 의 problems)으로 다시 센다.
-# 2. Next 가 실제로 읽는 네이티브 바이너리(alpine 이므로 musl)가 있다. gnu 만 있으면 Next 는 그것을
-#    읽지 못하고 실행 중에 npm 레지스트리에서 내려받으려 한다 — 운영은 그 길이 막혀 있다(08-cloud).
+# 이 이미지는 alpine(musl)이다. 잠금 파일에 libc 가 적혀 있지 않아 npm 은 Next 의 네이티브 바이너리를
+# gnu·musl 둘 다 깐다. 여기서 Next 가 읽는 것은 musl 이고, gnu(96MB)는 glibc 로더가 없어 읽히지도 않는다.
+# 읽히지 않아도 취약점 관리 대상이므로 지운다(review R-15 결정 나).
+#
+# **아래 두 줄 — gnu 를 지우는 줄과 musl 이 있는지 보는 검사 — 은 같은 전제(기반 이미지가 alpine)에 서 있다.**
+# 기반 이미지를 glibc 계열로 바꾸면 둘을 함께 뒤집는다(musl 을 지우고 gnu 가 있는지 본다). 한쪽만 바꾸면
+# 앱이 읽을 바이너리가 없어 운영에서만 뜨지 않는다. musl 검사는 그 실수를 잡지 못한다 — glibc 이미지에도
+# npm 이 musl 을 깔아 검사를 그냥 지난다(node:26-slim 실측). 그래서 전제 자체를 tests/arch/deploy.test.ts 가
+# 본다 — 두 FROM 이 alpine 이 아니면 빨갛다.
+RUN rm -rf node_modules/@next/swc-linux-*-gnu
+# 빌드를 멈추는 검사 둘. 위 줄들이 판정하지 못하고 지나가도 여기서 걸린다(07-pitfalls 56).
+# 1. 주인 없는 것이 남지 않았다 — 지울 때와 다른 출력(JSON 의 problems)으로 다시 센다.
+# 2. Next 가 실제로 읽는 네이티브 바이너리(alpine 이므로 musl)가 있다. 없으면 Next 는 실행 중에
+#    npm 레지스트리에서 내려받으려 한다 — 운영은 그 길이 막혀 있다(08-cloud).
 RUN npm ls --omit=dev --all --json 2>/dev/null | node -e ' \
       let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { \
         const left = (JSON.parse(s).problems ?? []).filter((p) => p.startsWith("extraneous:")); \
