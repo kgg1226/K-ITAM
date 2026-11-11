@@ -22,6 +22,37 @@ RUN --mount=type=secret,id=extra_ca,required=false \
            BETTER_AUTH_URL=https://build.invalid \
            NEXT_TELEMETRY_DISABLED=1; \
     npx prisma generate && npm run build && npm prune --omit=dev
+# prune 은 운영 의존성의 선택적 peer 를 지우지 못한다 — vitest(better-auth 의 peer)와
+# @playwright/test(next 의 peer)가 남는다. 운영 이미지에 든 패키지는 모두 취약점 관리 대상이므로
+# (ISMS-P 2.10.8·2.11.2) 쓰지 않는 테스트 도구를 지운다(review R-15). tests/arch/deploy.test.ts 가 본다.
+RUN rm -rf node_modules/vitest node_modules/@vitest \
+           node_modules/@playwright node_modules/playwright node_modules/playwright-core
+# 위 다섯 아래에만 있던 하위(vite·rolldown·chai 등)는 이제 어느 운영 의존성에도 매이지 않는다.
+# npm ls 가 그런 것에 EXTRANEOUS(주인 없음)를 붙인다. 그것만 골라 지운다 — 지울 이름을 사람이 들고 있지
+# 않아 목록이 낡지 않는다(review R-15 결정 다). --omit=optional 은 쓰지 않는다 — Next 의 네이티브
+# 바이너리가 optional 이라 함께 지워지고, 운영에서만 앱이 뜨지 않는다(07-pitfalls 65).
+RUN npm ls --omit=dev --all --parseable --long 2>/dev/null \
+      | awk -F: '$3 == "EXTRANEOUS" { print $1 }' | xargs -r rm -rf
+# 이 이미지는 alpine(musl)이다. 잠금 파일에 libc 가 적혀 있지 않아 npm 은 Next 의 네이티브 바이너리를
+# gnu·musl 둘 다 깐다. 여기서 Next 가 읽는 것은 musl 이고, gnu(96MB)는 glibc 로더가 없어 읽히지도 않는다.
+# 읽히지 않아도 취약점 관리 대상이므로 지운다(review R-15 결정 나).
+#
+# **아래 두 줄 — gnu 를 지우는 줄과 musl 이 있는지 보는 검사 — 은 같은 전제(기반 이미지가 alpine)에 서 있다.**
+# 기반 이미지를 glibc 계열로 바꾸면 둘을 함께 뒤집는다(musl 을 지우고 gnu 가 있는지 본다). 한쪽만 바꾸면
+# 앱이 읽을 바이너리가 없어 운영에서만 뜨지 않는다. musl 검사는 그 실수를 잡지 못한다 — glibc 이미지에도
+# npm 이 musl 을 깔아 검사를 그냥 지난다(node:26-slim 실측). 그래서 전제 자체를 tests/arch/deploy.test.ts 가
+# 본다 — 두 FROM 이 alpine 이 아니면 빨갛다.
+RUN rm -rf node_modules/@next/swc-linux-*-gnu
+# 빌드를 멈추는 검사 둘. 위 줄들이 판정하지 못하고 지나가도 여기서 걸린다(07-pitfalls 56).
+# 1. 주인 없는 것이 남지 않았다 — 지울 때와 다른 출력(JSON 의 problems)으로 다시 센다.
+# 2. Next 가 실제로 읽는 네이티브 바이너리(alpine 이므로 musl)가 있다. 없으면 Next 는 실행 중에
+#    npm 레지스트리에서 내려받으려 한다 — 운영은 그 길이 막혀 있다(08-cloud).
+RUN npm ls --omit=dev --all --json 2>/dev/null | node -e ' \
+      let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { \
+        const left = (JSON.parse(s).problems ?? []).filter((p) => p.startsWith("extraneous:")); \
+        if (left.length) { console.error("주인 없는 패키지가 남았다:\n" + left.join("\n")); process.exit(1) } })' \
+ && { set -- node_modules/@next/swc-linux-*-musl; [ -d "$1" ] \
+      || { echo "Next 의 musl 네이티브 바이너리(@next/swc-linux-*-musl)가 없다" >&2; exit 1; }; }
 
 FROM node:26-alpine
 WORKDIR /app
