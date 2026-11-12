@@ -78,4 +78,9 @@ export const ko = {
   attachDelete: '지우기',
   attachDeleteConfirm: (name: string) => `${name} 을 지울까요? 되돌릴 수 없습니다.`,
   attachFailed: '처리하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
+
+  // 초기화 대기 알림 (03-flows 6 · 05-operations) — 알림 본문으로 그대로 남는다
+  wipeRemindTitle: (n: number) => `초기화 대기 자산 ${n}대를 확인하세요`,
+  wipeRemindHead: (on: string) => `${on} 기준으로 회수한 뒤 초기화를 기다리는 자산입니다. 초기화를 마치면 자산 화면에서 "초기화 완료" 를 누르십시오.`,
+  wipeRemindMore: (n: number) => `… 외 ${n}대`,
 } as const

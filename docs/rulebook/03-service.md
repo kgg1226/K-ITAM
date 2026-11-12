@@ -94,6 +94,10 @@ await logEvent(...)   // 여기서 실패하면 이력 없는 변경이 남는�
 
 사람이 누르지 않은 변경(일일 작업의 보관 기간 정리 등)은 `writeSystemChangeLog` 로 남긴다. 수행자가 없고 `source` 가 `system` 이다. 가드는 `writeChangeLog` 와 같은 것으로 센다 — 트랜잭션 안에서, 쓰기와 같은 경계에서.
 
+**로그 표를 기간이 지나 한 번에 지울 때**(`asset_event` · `login_log` · `notification_log`)는 행마다가 아니라 **한 번에 한 줄**을 남긴다. `entityId` 는 기준일(`YYYY-MM-DD`), `before` 는 `{ count, before }` 다. 지운 것이 없으면 남기지 않는다 — 날마다 도는 작업이 빈 기록을 쌓지 않고, 이어서 두 번 돌아도 결과가 같다. 지운 내용(시도한 아이디·알림 본문)을 이력에 다시 적지 않는다.
+
+일일 작업은 쓰기를 하지 않아도 `service.ts` 에 `run` 접두어로 두고 `slot.ts` 의 `jobs` 에 등록한다. 기준 시각은 `now = new Date()` 인자로 받는다 — 테스트가 시각을 넘겨 경계를 본다. 날짜 계산은 `core/domain/day.ts` 로만 한다(`kstToday` · `shiftDayYears` · `kstDayStart` · `dayIndex`).
+
 ### 이력을 따로 남기지 않는 자리
 
 **그 표 자체가 이력일 때**와 **파생값일 때**는 `change_log` 를 쓰지 않는다. 같은 사실을 두 표에 넣으면 어긋날 자리만 생긴다.
