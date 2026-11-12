@@ -44,6 +44,8 @@ export async function 동사명사(ctx: Ctx, input: Input): Promise<Dto> {
 
 새 동사가 필요하면 이 표에 먼저 적는다.
 
+**트랜잭션 클라이언트의 이름은 `tx` 다.** `$transaction(async (tx) => …)` 의 콜백 인자도, 조각 함수가 받는 `Prisma.TransactionClient` 인자도 `tx` 로 적는다. 층 가드가 `prisma.<표>` 와 `tx.<표>` 를 찾아 남의 표를 만지는지 보므로, 다른 이름으로 받으면 그 접근이 판정 밖으로 나간다 — `tests/arch/layer.test.ts` 가 이름을 본다(리뷰 01 R-13).
+
 **모듈은 `prisma.$transaction` 을 직접 쓴다.** `UnitOfWork` 는 자산(`asset`·`asset_event`)에만 쓴다 — 이미 그렇게 만들어져 있고 상태 전이가 복잡해 가짜 저장소를 끼울 값이 있기 때문이다. 모듈마다 저장소 인터페이스와 구현을 두 벌씩 더 만들면 14개 모듈에서 파일 28개가 늘고, 그 대가로 얻는 "DB 없는 테스트" 는 순수 판단을 `rules.ts` 로 빼면 이미 얻어진다.
 
 `uow` 를 쓰는 자산 쪽에서는 두 번째 인자로 받거나 모듈 상단에서 import 한다.

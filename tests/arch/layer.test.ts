@@ -139,10 +139,59 @@ const CORE_TABLE: Record<string, string> = {
 const SHARED_TABLE: Record<string, string> = {}
 
 /**
- * 모듈이 남의 표를 직접 읽어도 되는 예외. **남기는 쪽에 이유를 적는다.**
- * 여기 한 줄을 넣으려면 왜 `reads.ts` 로 안 되는지 쓸 수 있어야 한다.
+ * 표에 닿는 수신자. `prisma` 는 트랜잭션 밖, `tx` 는 `$transaction` 의 콜백 인자다.
+ *
+ * 처음에는 `prisma.<표>.` 만 봤다. 절대 규칙 6 이 쓰기를 트랜잭션 안에 두게 하므로 쓰기는 대부분
+ * `tx.` 로 가고, **표 접근의 36%가 판정 밖**이었다 — 층 1 에 `prisma.fxRate` 를 심으면 빨강,
+ * 같은 것을 `tx.fxRate` 로 쓰면 초록이었다(리뷰 01 R-13). 이름이 `tx` 가 아닌 클라이언트는 여전히
+ * 보지 못하므로, 아래에서 모듈의 트랜잭션 클라이언트 이름이 전부 `tx` 인지도 함께 본다.
  */
-const DIRECT_OK: Record<string, string> = {}
+const RECEIVERS = ['prisma', 'tx']
+
+/**
+ * 모듈이 남의 표를 직접 읽어도 되는 예외. **자리마다 한 줄, 이유와 함께 적는다.**
+ * 자리는 `파일#함수`, 접근은 `수신자.표.메서드` 다. 같은 모듈·같은 표라도 다른 자리는 따로 적는다 —
+ * 모듈과 표로만 적으면 그 표로 가는 두 번째 접근이 같은 줄에 묻혀 들어온다.
+ *
+ * **지금의 다섯은 리뷰 01 R-13 의 결정 (가)다**(2026-11-12). 다섯 다 읽기 한 번(`count`)이고,
+ * 사람이 읽을 메시지를 만들려고 있다. 위층의 표를 읽는 셋은 `reads.ts` 로 돌릴 수 없다 — 아래층이
+ * 위층을 부르는 창구를 만드는 것 자체가 층 위반이다. 여섯 번째를 여기에 더하지 않는다(아래 상한).
+ */
+type DirectOk = { at: string; access: string; why: string }
+const DIRECT_OK: DirectOk[] = [
+  {
+    at: 'modules/classification/service.ts#deleteClass', access: 'tx.asset.count',
+    why: '층 0 → 1(위). 분류를 지우기 전에 그 분류를 쓰는 자산 수를 세어 "N건 있어 지울 수 없습니다" 를 만든다. 실제로 막는 것은 외래키(asset_class_id_fkey, Restrict)다',
+  },
+  {
+    at: 'modules/directory/service.ts#deleteJobRole', access: 'tx.asset.count',
+    why: '층 0 → 1(위). 직무를 지우기 전에 그 직무의 등급을 물려받은 자산 수를 센다. asset.inheritedFrom 에는 외래키가 없다 — 이 count 가 유일한 방어다',
+  },
+  {
+    at: 'modules/account/service.ts#deleteSoftware', access: 'tx.contractTarget.count',
+    why: '층 1 → 2(위). 소프트웨어를 지우기 전에 계약 대상으로 걸려 있는지 세어 메시지를 만든다. 실제로 막는 것은 외래키(contract_target_software_id_fkey, Restrict)다',
+  },
+  {
+    at: 'modules/account/service.ts#assertPeopleExist', access: 'tx.person.count',
+    why: '층 1 → 0(아래). 공용계정 명단의 사람이 실제로 있는지 같은 트랜잭션에서 센다. 외래키 위반은 "다른 자료가 이 값을 참조하고 있어…" 로 나가 뜻이 반대가 된다. reads 로 돌릴 수 있으나 (가)에서 예외로 적었다',
+  },
+  {
+    at: 'modules/cost/service.ts#deleteContract', access: 'tx.attachment.count',
+    why: '층 2 → 1(아래). 계약을 지우기 전에 붙은 첨부 수를 세어 메시지를 만든다. 실제로 막는 것은 외래키(attachment_contract_id_fkey)다. reads 로 돌릴 수 있으나 (가)에서 예외로 적었다',
+  },
+]
+/** 예외의 상한. **늘리지 않는다** — 줄어들면 이 수도 함께 줄인다. 여섯 번째는 reads.ts 로 돌리거나 사람에게 묻는다(R-13). */
+const DIRECT_OK_MAX = 5
+
+/** 그 위치를 감싼 최상위 함수의 이름. 모듈의 service·reads 는 함수 선언으로 쓴다. */
+function fnAt(src: string, index: number): string {
+  let name = '(함수 밖)'
+  for (const m of src.matchAll(/^(?:export\s+)?(?:async\s+)?function\s+(\w+)/gm)) {
+    if (m.index! > index) break
+    name = m[1]!
+  }
+  return name
+}
 
 /** 스키마 원본(.prisma)의 모델을 delegate 이름(camelCase)으로. 생성물을 보지 않는다(07-pitfalls 43). */
 function schemaDelegates(): string[] {
@@ -309,27 +358,58 @@ describe('의존 규칙', () => {
     expect(bad).toEqual([])
   })
 
-  it('모듈은 남의 표를 prisma 로 직접 읽지 않는다 — reads.ts 를 거친다', () => {
+  it('모듈은 남의 표를 직접 만지지 않는다 — prisma 든 트랜잭션(tx)이든. reads.ts 를 거친다', () => {
     const bad: string[] = []
-    const used = new Set<string>()
+    const hits = new Map<DirectOk, number>()
+    const seen: Record<string, number> = {}
+    const access = new RegExp(`\\b(${RECEIVERS.join('|')})\\.(\\w+)\\s*\\.\\s*(\\w+)`, 'g')
     for (const f of walk(join(ROOT, 'modules'))) {
       if (!f.endsWith('.ts') || f.includes('/tests/') || f.endsWith('.test.ts')) continue
       const self = relative(join(ROOT, 'modules'), f).split('/')[0]!
       const src = readFileSync(f, 'utf8')
-      for (const m of src.matchAll(/\bprisma\.(\w+)\s*\./g)) {
-        const table = m[1]!
-        if (table === '$transaction' || table === '$queryRaw' || table === '$executeRaw') continue
-        const key = `${self}:${table}`
-        used.add(key)
-        if (table in SHARED_TABLE || TABLE_OWNER[table] === self || key in DIRECT_OK) continue
-        if (table in CORE_TABLE) bad.push(`${rel(f)} (모듈 ${self}) → prisma.${table} = core 소유 — ${CORE_TABLE[table]}`)
-        else if (TABLE_OWNER[table]) bad.push(`${rel(f)} (모듈 ${self}) → prisma.${table} = ${TABLE_OWNER[table]} 소유`)
-        else bad.push(`${rel(f)} (모듈 ${self}) → prisma.${table} = 주인을 모르는 표 — 판정할 수 없다`)
+      for (const m of src.matchAll(access)) {
+        const [, recv, table, op] = m as unknown as [string, string, string, string]
+        seen[recv] = (seen[recv] ?? 0) + 1
+        if (table in SHARED_TABLE || TABLE_OWNER[table] === self) continue
+        const place = `${rel(f)}#${fnAt(src, m.index!)}`
+        const what = `${recv}.${table}.${op}`
+        const ok = DIRECT_OK.find((d) => d.at === place && d.access === what)
+        if (ok) { hits.set(ok, (hits.get(ok) ?? 0) + 1); continue }
+        if (table in CORE_TABLE) bad.push(`${place} (모듈 ${self}) → ${what} = core 소유 — ${CORE_TABLE[table]}`)
+        else if (TABLE_OWNER[table]) bad.push(`${place} (모듈 ${self}) → ${what} = ${TABLE_OWNER[table]} 소유`)
+        else bad.push(`${place} (모듈 ${self}) → ${what} = 주인을 모르는 표 — 판정할 수 없다`)
       }
     }
-    expect([...new Set(bad)], '남의 표를 직접 읽는다').toEqual([])
-    // 예외가 조용히 굳지 않게 — 더는 쓰지 않는 DIRECT_OK 항목이 남아 있으면 빨강
-    expect(Object.keys(DIRECT_OK).filter((k) => !used.has(k)), '쓰지 않는 DIRECT_OK 항목을 지운다').toEqual([])
+    // 가드가 빈 것을 보고 있지 않다 — 두 수신자 모두 실제로 세었다. `tx.` 를 못 읽으면 예전처럼 초록이 된다.
+    expect(seen.prisma ?? 0, 'prisma.<표>. 를 거의 못 찾았다 — 정규식이 틀렸다').toBeGreaterThan(50)
+    expect(seen.tx ?? 0, 'tx.<표>. 를 거의 못 찾았다 — 정규식이 틀렸다').toBeGreaterThan(100)
+    expect([...new Set(bad)], '남의 표를 직접 만진다').toEqual([])
+    // 예외가 조용히 굳거나 넓어지지 않게 — 쓰지 않는 줄, 두 자리를 덮는 줄, 이유 없는 줄, 상한을 넘는 줄
+    expect(DIRECT_OK.filter((d) => !hits.has(d)).map((d) => `${d.at} → ${d.access}`), '쓰지 않는 DIRECT_OK 항목을 지운다').toEqual([])
+    expect(DIRECT_OK.filter((d) => (hits.get(d) ?? 0) > 1).map((d) => `${d.at} → ${d.access}`), '예외 한 줄이 두 자리를 덮는다').toEqual([])
+    expect(DIRECT_OK.filter((d) => d.why.trim().length < 10).map((d) => d.at), '이유가 없는 예외').toEqual([])
+    expect(DIRECT_OK.length, '예외를 늘리지 않는다 — reads.ts 로 돌리거나 사람에게 묻는다(R-13)').toBeLessThanOrEqual(DIRECT_OK_MAX)
+  })
+
+  it('모듈의 트랜잭션 클라이언트는 이름이 tx 다 — 다른 이름은 위 검사가 보지 못한다', () => {
+    // 위 검사는 수신자 이름으로 표 접근을 찾는다. `$transaction(async (t) => t.asset…)` 처럼 이름을
+    // 바꾸면 그 접근은 판정 밖으로 나간다. 이름을 고정해 그 길을 막는다(R-13).
+    const bad: string[] = []
+    let callbacks = 0
+    for (const f of walk(join(ROOT, 'modules'))) {
+      if (!f.endsWith('.ts') || f.includes('/tests/') || f.endsWith('.test.ts')) continue
+      const src = readFileSync(f, 'utf8')
+      for (const m of src.matchAll(/\$transaction\(\s*(?:async\s*)?\(?\s*([\w{}\s,:]*?)\s*\)?\s*=>/g)) {
+        callbacks += 1
+        if (m[1] !== 'tx') bad.push(`${rel(f)}#${fnAt(src, m.index!)}: $transaction 의 콜백 인자가 "${m[1]}" 다`)
+      }
+      // 배열로 넘기는 $transaction([...]) 은 콜백이 없다 — 표 접근은 prisma.<표> 로 적히므로 위 검사가 본다.
+      for (const m of src.matchAll(/\b(\w+)\s*:\s*(?:Prisma\.)?TransactionClient\b/g)) {
+        if (m[1] !== 'tx') bad.push(`${rel(f)}#${fnAt(src, m.index!)}: TransactionClient 를 "${m[1]}" 로 받는다`)
+      }
+    }
+    expect(callbacks, '$transaction 콜백을 못 찾았다 — 정규식이 틀렸다').toBeGreaterThan(40)
+    expect(bad).toEqual([])
   })
 
   it('메뉴 order 가 겹치지 않고 번호대 규정 안에 있다', () => {
