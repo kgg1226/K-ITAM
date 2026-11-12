@@ -11,6 +11,8 @@ import { join } from 'node:path'
  * - 워크플로가 앱 비밀을 쓰지 않는다 — 비밀은 EC2 의 .env 에만 있다.
  * - 헬스체크 경로가 공개 경로에 있다 — 배포가 로그인 없이 부른다.
  * - 운영 이미지에 테스트 도구와 그 아래 주인 없는 패키지가 들지 않고, Next 의 네이티브 바이너리는 남는다(review R-15).
+ * - 배포가 끝나면 지난 이미지를 지운다. 남길 것은 상태 파일의 두 벌로 정하고, 판정할 수 없으면 지우지 않는다(review R-16).
+ * - 문서만 바뀐 푸시는 배포하지 않는다. 판정할 수 없으면 배포한다(review R-17). 판정의 동작은 tests/app/release-gate.test.ts 가 본다.
  *
  * **판정하지 못한 입력은 위반이다**(07-pitfalls 56) — 파일이 없거나 서비스를 하나도 못 읽으면 빨갛다.
  */
@@ -168,6 +170,134 @@ describe('운영 이미지', () => {
   it('지운 뒤 빌드를 멈추는 검사 둘이 있다 — 주인 없는 것 0건(다른 출력으로 다시 셈), Next 의 musl 바이너리', () => {
     expect(recountAt, 'JSON problems 로 다시 세어 실패시키는 줄이 지운 뒤에 없다').toBeGreaterThan(extraneousAt)
     expect(swcAt, '@next/swc-linux-*-musl 이 없으면 실패시키는 줄이 지운 뒤에 없다').toBeGreaterThan(extraneousAt)
+  })
+})
+
+describe('워크플로 — 문서만 바뀐 푸시는 배포하지 않는다', () => {
+  /**
+   * 05-operations "배포" 의 분기다(review R-17). 리뷰 문서와 결정 기록은 main 에 자주 올라온다. 그때마다 배포하면
+   * 동작이 같은 이미지가 저장소의 세 자리를 채워 되돌릴 이미지가 밀려난다.
+   * 여기서는 그 분기가 ci.yml 에 **제자리에 붙어 있는지**를 본다. 분기를 지우면 조용히 예전처럼 매번 배포한다.
+   * 판정이 맞는지(문서의 범위·푸시 전체·판정할 수 없으면 배포)는 스크립트를 실제로 돌리는 tests/app/release-gate.test.ts 가 본다.
+   */
+  const yml = read('.github/workflows/ci.yml')
+  const all = yml.split('\n').map((l) => l.replace(/(^|\s)#.*$/, '').replace(/\s+$/, ''))
+  /** jobs 아래 한 작업의 줄들. YAML 라이브러리 없이 들여쓰기로 읽는다. */
+  const job = (name: string): string[] => {
+    const at = all.findIndex((l) => l === `  ${name}:`)
+    if (at < 0) return []
+    const next = all.findIndex((l, i) => i > at && /^ {2}[\w-]+:$/.test(l))
+    return all.slice(at + 1, next < 0 ? undefined : next).filter(Boolean)
+  }
+  /** `if:` 값. 여러 줄(`>-`)이면 이어 붙인다. */
+  const cond = (lines: string[]): string => {
+    const at = lines.findIndex((l) => /^ {4}if:/.test(l))
+    if (at < 0) return ''
+    const rest = lines.slice(at + 1)
+    const stop = rest.findIndex((l) => /^ {4}\S/.test(l))
+    return [lines[at]!.replace(/^ {4}if:\s*(>-)?/, ''), ...rest.slice(0, stop < 0 ? undefined : stop)].join(' ').replace(/\s+/g, ' ').trim()
+  }
+  const gate = job('gate')
+  const release = job('release')
+  const script = read('.github/scripts/release-gate.sh').split('\n').map((l) => l.replace(/(^|\s)#.*$/, '').trimEnd()).filter(Boolean)
+
+  it('작업 셋을 읽었다 — test · gate · release', () => {
+    expect(job('test').length, 'test 작업을 읽지 못했다').toBeGreaterThan(0)
+    expect(gate.length, 'gate 작업이 없다 — 문서만 바뀐 푸시도 배포하게 된다').toBeGreaterThan(0)
+    expect(release.length, 'release 작업을 읽지 못했다').toBeGreaterThan(0)
+  })
+
+  it('gate 는 푸시 전체를 판정 스크립트에 넘긴다 — 푸시 전 머리·푸시 후 머리, 이력을 다 받아 와서', () => {
+    const text = gate.join('\n')
+    expect(text, '이력을 다 받아 오지 않으면 푸시 전 머리가 없어 늘 "판정할 수 없다" 가 된다').toMatch(/fetch-depth:\s*0\b/)
+    expect(text).toMatch(/BEFORE:\s*\$\{\{\s*github\.event\.before\s*\}\}/)
+    expect(text).toMatch(/AFTER:\s*\$\{\{\s*github\.sha\s*\}\}/)
+    expect(text).toMatch(/run:\s*bash \.github\/scripts\/release-gate\.sh "\$BEFORE" "\$AFTER"/)
+    expect(text).toMatch(/deploy:\s*\$\{\{\s*steps\.decide\.outputs\.deploy\s*\}\}/)
+  })
+
+  it('release 는 gate 의 답을 조건으로 건다 — "문서만" 일 때만 건너뛴다', () => {
+    expect(release.find((l) => /^ {4}needs:/.test(l)) ?? '', 'release 가 gate 를 기다리지 않는다').toMatch(/\bgate\b/)
+    const c = cond(release)
+    expect(c, "조건에 gate 의 답이 없다 — 문서만 바뀐 푸시도 배포한다").toContain("needs.gate.outputs.deploy != 'false'")
+    expect(c, "'true' 일 때만 배포하게 걸면, gate 가 답을 내지 못했을 때 배포를 건너뛴다(판정할 수 없으면 배포한다)").not.toMatch(/needs\.gate\.outputs\.deploy\s*==/)
+    expect(c, 'gate 가 실패해도 배포하려면 success() 에 기대지 않아야 한다').toContain('!cancelled()')
+    expect(c, '테스트가 실패하면 배포하지 않는다').toContain("needs.test.result == 'success'")
+    expect(c).toContain("github.ref == 'refs/heads/main'")
+  })
+
+  it('테스트·빌드는 문서만 바뀐 푸시에서도 돈다 — 워크플로를 경로로 거르지 않는다', () => {
+    expect(all.filter((l) => /^\s*paths(-ignore)?:/.test(l))).toEqual([])
+    expect(cond(job('test')), 'test 작업에 조건이 붙었다').toBe('')
+  })
+
+  it('판정 스크립트 — "배포하지 않는다" 는 한 곳에서만 나오고, 이름 바꾸기를 따라가지 않는다', () => {
+    expect(script.filter((l) => /\bdecide false\b/.test(l)).length, '"배포하지 않는다" 가 나오는 곳').toBe(1)
+    expect(script.some((l) => /git diff\b.*--no-renames\b.*--name-only\b.*"\$before" "\$after"/.test(l)), '푸시 전·후 머리를 --no-renames 로 비교하지 않는다').toBe(true)
+    expect(script.some((l) => /^\s*docs\/\* \| \*\.md\) ;;$/.test(l)), '문서의 범위(docs/** 와 *.md)가 바뀌었다 — 05-operations "배포" 를 먼저 고친다').toBe(true)
+    expect(script.filter((l) => /^\s*exit\s+[1-9]/.test(l)), '실패로 끝나면 gate 가 답을 내지 못한다').toEqual([])
+  })
+
+  /** 새 액션(외부 의존)을 더하지 않는다. 더하려면 06-tech-choices 를 먼저 거친다. */
+  const ACTIONS_OK = ['actions/checkout@v4', 'actions/setup-node@v4', 'aws-actions/configure-aws-credentials@v4', 'aws-actions/amazon-ecr-login@v2']
+
+  it('쓰는 액션은 넷뿐이다', () => {
+    const used = [...new Set(all.flatMap((l) => [.../\buses:\s*(\S+)/.exec(l)?.slice(1) ?? []]))].sort()
+    expect(used.filter((u) => !ACTIONS_OK.includes(u)), '새 액션 — 06-tech-choices 를 먼저 고친다').toEqual([])
+    expect(used.length).toBeGreaterThan(0)
+  })
+})
+
+describe('배포 스크립트 — 지난 이미지 정리', () => {
+  /**
+   * 배포마다 서버에 app 층이 936MB 씩 쌓인다. 배포가 끝나면 요청을 받는 벌의 이미지와 멈춰 둔 벌의 이미지,
+   * 둘만 남기고 지운다(review R-16, 05-operations "배포").
+   * 잘못 지우면 되돌릴 이미지가 사라지므로, 지키는 것은 넷이다 — 남길 것은 상태 파일로 정한다 · 둘 가운데 하나라도
+   * 읽지 못하면 지우지 않는다(07-pitfalls 56) · 통째로 지우는 명령을 쓰지 않는다 · 정리가 실패해도 배포는 성공이다.
+   */
+  const SCRIPTS = ['deploy/deploy.sh', 'deploy/restore.sh', '.github/workflows/ci.yml']
+  const code = (p: string) => read(p).split('\n').map((l) => l.replace(/(^|\s)#.*$/, '').trimEnd())
+  const lines = code('deploy/deploy.sh')
+  const start = lines.findIndex((l) => /^prune_old_images\(\)\s*\{/.test(l))
+  const end = lines.findIndex((l, i) => i > start && l === '}')
+  const body = start > -1 && end > start ? lines.slice(start + 1, end) : []
+  const emptyCheckAt = body.findIndex((l) => /^\s*if \[ -z "\$blue" \] \|\| \[ -z "\$green" \]; then$/.test(l))
+  const removeAt = body.findIndex((l) => /\bdocker image rm\b/.test(l))
+  const calls = lines.map((l, i) => ({ l, i })).filter(({ l }) => /^prune_old_images\b(?!\()/.test(l))
+  const doneAt = lines.findIndex((l) => /^setstate ACTIVE "\$NEXT"$/.test(l))
+
+  it('정리 함수를 읽었다', () => {
+    expect(start, 'deploy.sh 에서 prune_old_images() 를 찾지 못했다').toBeGreaterThan(-1)
+    expect(body.length, 'prune_old_images() 의 몸통을 읽지 못했다').toBeGreaterThan(0)
+  })
+
+  it('남길 것을 상태 파일에 적힌 두 벌의 이미지로 정한다', () => {
+    const joined = body.join('\n')
+    expect(joined).toMatch(/blue=\$\(envval BLUE_IMAGE "\$STATE"\)/)
+    expect(joined).toMatch(/green=\$\(envval GREEN_IMAGE "\$STATE"\)/)
+    expect(joined, '지우기에서 두 벌의 이미지를 빼는 줄이 없다').toMatch(/case "\$img" in "\$blue"\|"\$green"/)
+  })
+
+  it('둘 가운데 하나라도 비어 있으면 지우지 않고 경보를 낸다 — 지우는 줄보다 앞에서', () => {
+    expect(emptyCheckAt, '두 값이 비었는지 보는 줄이 없다').toBeGreaterThan(-1)
+    expect(removeAt, '지우는 줄(docker image rm)이 없다').toBeGreaterThan(emptyCheckAt)
+    const guard = body.slice(emptyCheckAt + 1, body.findIndex((l, i) => i > emptyCheckAt && /^\s*fi$/.test(l)))
+    expect(guard.some((l) => /^\s*alert\b/.test(l)), '비어 있을 때 경보를 내지 않는다').toBe(true)
+    expect(guard.some((l) => /^\s*return 0$/.test(l)), '비어 있을 때 지우기 전에 돌아가지 않는다').toBe(true)
+  })
+
+  it('통째로 지우는 명령을 쓰지 않는다 · 강제로 지우지 않는다', () => {
+    const bad = SCRIPTS.flatMap((p) => code(p)
+      .filter((l) => /\bdocker\s+(image|system|builder|container|volume)\s+prune\b|\bdocker\s+rmi\b|\bimage\s+rm\s+(-f|--force)\b/.test(l))
+      .map((l) => `${p}: ${l.trim()}`))
+    expect(bad, '이름을 대지 않고 지우면 backup·nginx·postgres 이미지와 되돌릴 이미지까지 지운다').toEqual([])
+  })
+
+  it('배포가 끝난 뒤에 한 번만 부르고, 정리가 실패해도 배포를 실패로 만들지 않는다', () => {
+    expect(doneAt, '배포가 끝났다고 적는 줄(setstate ACTIVE)을 찾지 못했다').toBeGreaterThan(-1)
+    expect(calls.length, 'prune_old_images 를 부르는 곳').toBe(1)
+    expect(calls[0]!.i, '배포가 끝나기 전에 지우면 실패한 배포가 되돌릴 이미지를 지운다').toBeGreaterThan(doneAt)
+    expect(calls[0]!.l, '`|| alert …` 가 없으면 정리 실패가 배포 실패가 된다').toMatch(/^prune_old_images \|\| alert /)
   })
 })
 
