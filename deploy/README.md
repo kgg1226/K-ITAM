@@ -24,6 +24,7 @@ EC2 한 대 + Docker Compose(05-operations "서버 구성"). 설계와 실측은
    cp env.example .env && chmod 600 .env    # 칸을 채운다 — LEDGER_HOST 는 인증서의 이름과 같게
    install -d -m 700 certs                  # server.crt · server.key(600) · root.crt
    ```
+   **`.env` 와 서버 인증서의 사본을 오프라인에 둔다** — 루트 CA 키를 두는 자리. 디스크를 통째로 복사해 두지 않으므로(05-operations "백업") 이 사본이 없으면 서버를 새로 세울 수 없다. 바꿀 때마다 사본도 바꾼다.
 5. **첫 배포** — 이미지를 받은 뒤 `bash deploy.sh <이미지>`. 마이그레이션까지 한다.
 6. **최고관리자** — 한 번만. 비밀번호는 명령줄 기록에 남지 않게 변수로 넘긴다.
    ```bash
@@ -35,13 +36,15 @@ EC2 한 대 + Docker Compose(05-operations "서버 구성"). 설계와 실측은
 
 ## 배포
 
-main 에 푸시하면 Actions 가 한다(테스트 → 이미지 → SSM → `deploy.sh`). 손으로 할 때:
+main 에 푸시하면 Actions 가 한다(테스트 → 이미지 → SSM → `deploy.sh`). **문서(`docs/**` 와 `*.md`)만 바뀐 푸시는 배포하지 않는다** — Actions 의 `gate` 로그에 이유가 남는다. 손으로 할 때:
 
 ```bash
 cd /srv/ledger && bash deploy.sh <이미지>
 ```
 
-실패하면 요청을 받는 벌은 그대로이고 Slack 으로 경보가 온다. 배포 전 덤프는 `run/dumps/predeploy-*.dump`(30일)와 S3 `predeploy/` 에 있다 — **자동 복귀는 이미지만 되돌린다.** DB 를 되돌릴지는 사람이 정한다(아래 "복구").
+배포가 끝나면 지난 이미지를 지운다. 서버에는 app 이미지가 둘 남는다 — 요청을 받는 벌의 것과 멈춰 둔 벌의 것(되돌릴 대상). 처음 배포한 뒤에는 한 벌뿐이라 지우지 않고 경보가 한 통 온다. 정상이다.
+
+실패하면 요청을 받는 벌은 그대로이고 Slack 으로 경보가 온다. 이미지도 지우지 않는다. 배포 전 덤프는 `run/dumps/predeploy-*.dump`(30일)와 S3 `predeploy/` 에 있다 — **자동 복귀는 이미지만 되돌린다.** DB 를 되돌릴지는 사람이 정한다(아래 "복구").
 
 ## 잠겼을 때 — 복구 명령
 
