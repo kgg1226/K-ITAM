@@ -66,6 +66,32 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
 }
 
+// ── 보관 기간 · 주기 (05-operations "보관 기간 정리 작업") ─────────────
+
+/**
+ * 'YYYY-MM-DD' 에서 n년 앞뒤의 같은 날. **2월 29일은 28일로 당긴다** — 보관 기간의 기준일로
+ * 쓰므로 덜 지우는 쪽으로 맞춘다. 3월 1일로 굴리면 하루치를 하루 일찍 지운다.
+ */
+export function shiftDayYears(day: string, years: number): string {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number]
+  const last = new Date(Date.UTC(y + years, m, 0)).getUTCDate()
+  const dt = new Date(Date.UTC(y + years, m - 1, Math.min(d, last)))
+  return dt.toISOString().slice(0, 10)
+}
+
+/** 그 날 00:00(KST) 의 시각. 그 날은 [시작, 다음 날 시작) 이다. 시각 칸을 한국 날짜로 끊을 때 쓴다. */
+export function kstDayStart(day: string): Date {
+  return new Date(`${day}T00:00:00+09:00`)
+}
+
+/**
+ * 1970-01-01 부터 센 날수. "이틀에 한 번" 같은 주기를 달과 무관하게 세는 데 쓴다 —
+ * cron 의 날짜 칸을 "이틀마다" 로 적으면 31일 다음 1일에 하루 만에 다시 돈다.
+ */
+export function dayIndex(day: string): number {
+  return daysBetween('1970-01-01', day)
+}
+
 // ── D-day 표시 ────────────────────────────────────────
 // 자산·계약·지원 종료가 같은 눈금을 쓰므로 모듈이 아니라 여기 둔다 —
 // 층 2 가 층 1 의 rules.ts 를 부를 수는 없다(CLAUDE.md 규칙 3).

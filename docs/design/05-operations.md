@@ -94,33 +94,47 @@ client_max_body_size 11m;                        # 첨부 10MB(03-flows 16) + �
 
 ## 스케줄 작업
 
-| 작업 | 시각 | 실패 시 |
-|---|---|---|
-| 월간 내보내기 | 매월 1일 09:00 · 09:10 · 09:20 · 09:30 | 이미 있으면 건너뜀. 09:30 도 실패하면 알림 |
-| 놓친 실행 보정 | 매일 10:00 | 전월 내보내기가 없으면 그 자리에서 생성. 실패하면 알림 |
-| OS 종료일 수집 | 매월 1일 03:00 | 이전 수집분 유지 · 화면에 수집일 표시 |
-| 환율 수집 | 매일 11:00 | 이전 수집분 유지 · 화면에 수집일 표시 |
-| DB 덤프와 업로드 | 매일 04:00 | **즉시 알림. 재시도 없음** |
-| 백업 검증 | 매일 05:00 | 즉시 알림 |
-| 만료 알림 | 매일 09:00 | 다음 날 |
-| └ 함께 센다 | — | 보증·지원 종료·계약 갱신일, **퇴사자 미회수 계정** |
-| 실사 유예 검사 | 매일 03:00 | 다음 날 |
-| 초기화 대기 알림 | 48시간마다 | 다음 주기 |
-| 보관 기간 정리 | 매일 02:00 | 다음 날 |
+| 작업 | 이름 | 시각 | 실패 시 |
+|---|---|---|---|
+| 월간 내보내기 | `export-monthly` | 매월 1일 09:00 · 09:10 · 09:20 · 09:30 | 이미 있으면 건너뜀. 09:30 도 실패하면 알림 |
+| 놓친 실행 보정 | `export-catch-up` | 매일 10:00 | 전월 내보내기가 없으면 그 자리에서 생성. 실패하면 알림 |
+| OS 종료일 수집 | `os-eol-collect` | 매월 1일 03:00 | 이전 수집분 유지 · 화면에 수집일 표시 |
+| 환율 수집 | `fx-collect` | 매일 11:00 | 이전 수집분 유지 · 화면에 수집일 표시 |
+| DB 덤프와 업로드 | backup 컨테이너 `backup.sh` | 매일 04:00 | **즉시 알림. 재시도 없음** |
+| 백업 검증 | backup 컨테이너 `verify.sh` | 매일 05:00 | 즉시 알림 |
+| 디스크·인증서 검사 | backup 컨테이너 `check.sh` | 매일 05:30 | 즉시 알림 — 디스크 80%, 인증서 만료 30일 전(아래 "외부 연동") |
+| 만료 알림 | `expiry-daily` | 매일 09:00 | 다음 날 |
+| └ 함께 센다 | — | — | 보증·지원 종료·계약 갱신일, **퇴사자 미회수 계정** |
+| 실사 유예 검사 | `audit-escalate` | 매일 03:00 | 다음 날 |
+| 초기화 대기 알림 | `wipe-pending-remind` | 48시간마다 — 이틀에 한 번 09:00 | 다음 주기 |
+| 알림 발송 | `notify-flush` | 1분마다 | 1분 → 5분 → 30분 뒤 다시. 아래 "알림 재시도" |
+| 보관 기간 정리 | 아래 표 | 매일 02:00 | 다음 날 |
+
+**이름 칸이 정본이다.** app 안에서 도는 작업의 이름은 `core/slots.ts` 의 `allJobs()` 가 돌려주는 이름과 같고, backup 컨테이너의 작업은 `deploy/backup/crontab` 의 스크립트와 같다. `tests/arch/jobs.test.ts` 가 이 표·아래 "보관 기간 정리 작업" 표와 그 둘을 맞댄다 — 표에만 있고 코드에 없는 작업이 다섯이나 조용히 남아 있었다(리뷰 01 R-14). 작업을 더하거나 빼면 표와 코드를 함께 고친다.
+
+**초기화 대기 알림의 "48시간마다".** cron 으로는 48시간 간격을 적을 수 없다 — 날짜 칸에 `*/2` 를 쓰면 31일 다음 1일에 하루 만에 다시 돈다. 그래서 작업은 매일 09:00 에 깨어나고, **1970-01-01 부터 센 한국 날짜가 짝수인 날에만** 알림을 만든다. 간격이 달을 넘어도 정확히 48시간이다. 초기화 대기인 자산이 없으면 만들지 않는다. **09:00 은 잠정값이다** — 설계에 시각이 없어 만료 알림과 같은 시각으로 채웠다. 정할 것으로 올려 두었다(03-decisions 5-1).
 
 IP 유예 만료는 이 표에 없다. 아래 "어디서 도나"를 본다.
 
 ### 보관 기간 정리 작업
 
-| 대상 | 처리 |
-|---|---|
-| `asset_event` 3년 경과 | 삭제 |
-| `login_log` 1년 경과 | 삭제 |
-| CSV 원본 1개월 경과 | 원본만 삭제(`import_batch.fileKey` 를 비움). 적용하지 않은 묶음은 버린 것으로 바꿈. `change_log` 에 `IMPORT_PURGE` |
-| `import_batch`·`import_conflict` 적용 뒤 3개월 경과 | 삭제 — 되돌리기 기간(3개월)이 끝난 뒤. 적용하지 않은 묶음은 올린 뒤 3개월. `change_log` 에 `IMPORT_PURGE` |
-| 월간 내보내기 만든 뒤 5년 경과 | 묶음 삭제. `change_log` 에 `EXPORT_PURGE` |
-| `notification_log` 1년 경과 | 삭제 |
-| `person.retainUntil` 경과 | **삭제하지 않고 담당자에게 알림.** 확인 후 수동 파기하며 `person_disposal` 에 기록 |
+| 대상 | 이름 | 처리 |
+|---|---|---|
+| `asset_event` 3년 경과 | `asset-event-cleanup` | 삭제. `change_log` 에 `ASSET_EVENT_PURGE` — 지운 건수와 기준일 |
+| `login_log` 1년 경과 | `login-log-cleanup` | 삭제. `change_log` 에 `LOGIN_LOG_PURGE` — 지운 건수와 기준일 |
+| CSV 원본 1개월 경과 | `import-cleanup` | 원본만 삭제(`import_batch.fileKey` 를 비움). 적용하지 않은 묶음은 버린 것으로 바꿈. `change_log` 에 `IMPORT_PURGE` |
+| `import_batch`·`import_conflict` 적용 뒤 3개월 경과 | `import-cleanup` | 삭제 — 되돌리기 기간(3개월)이 끝난 뒤. 적용하지 않은 묶음은 올린 뒤 3개월. `change_log` 에 `IMPORT_PURGE` |
+| 월간 내보내기 만든 뒤 5년 경과 | `export-cleanup` | 묶음 삭제. `change_log` 에 `EXPORT_PURGE` |
+| `notification_log` 1년 경과 | `notification-cleanup` | 삭제. `change_log` 에 `NOTIFICATION_PURGE` — 지운 건수와 기준일 |
+| `person.retainUntil` 경과 | `person-retention-remind` | **삭제하지 않고 담당자에게 알림.** 확인 후 수동 파기하며 `person_disposal` 에 기록 |
+
+**작업은 표의 주인이 가진다.** 한 작업에 모으지 않는다 — `asset_event` 는 lifecycle, `login_log` 는 ip-guard, `import_*` 는 integrity, 월간 내보내기는 evidence, `person` 은 directory 가 자기 `service.ts` 에 두고 자기 `slot.ts` 에 등록한다. `notification_log` 는 core 의 표라(모듈은 `notify()` 로만 쓴다) `core/app/notify` 가 지우고 `coreJobs` 에 등록한다. 한 곳에 모으면 그 한 곳이 모든 모듈의 표를 직접 만지게 되어 층 규칙이 깨진다.
+
+**"N년 경과" 의 기준은 한국 날짜다.** 오늘(한국 날짜)에서 N년 전 같은 날의 00:00(KST)보다 이른 행을 지운다. 그날 몇 번을 돌려도 기준이 같아 두 번째 실행은 지울 것이 없다. 2월 29일의 N년 전은 2월 28일로 당긴다 — 덜 지우는 쪽이다. 계산은 `core/domain/day.ts` 의 `shiftDayYears` · `kstDayStart` 한 곳에서 한다.
+
+**로그 표 셋(`asset_event` · `login_log` · `notification_log`)은 행마다가 아니라 한 번에 지우고, 지운 사실을 `change_log` 에 한 줄 남긴다**(수행자 없음, `source = system`). 지울 것이 없으면 남기지 않는다. `login_log.attemptedId` 와 알림 본문에는 이름·이메일이 들어 있을 수 있다 — 지운 기록이 없으면 파기했다는 것을 보일 수 없다(CSV 원본과 같은 이유, 03-flows 14).
+
+**`person.retainUntil` 알림.** `retainUntil` 이 오늘(한국 날짜)보다 이르고 `person_disposal` 에 파기 기록이 없는 사람을 센다(`retainUntil` 은 퇴사 처리할 때만 채워진다). 하루에 한 통, **인원수만** 적는다 — 알림 본문은 1년 남으므로 파기할 사람의 이름을 거기에 다시 남기지 않는다. 파기 기록이 생길 때까지 매일 알린다.
 
 사람 정보만 자동 삭제하지 않는다. 보유기간이 지났어도 진행 중인 사안이 있을 수 있고, 파기는 되돌릴 수 없다.
 
@@ -160,6 +174,8 @@ SELECT pg_try_advisory_xact_lock(hashtext('job:<작업 이름>'));
 SSO 만 접속 자체를 막는다. 그래서 로컬 최고관리자 계정을 삭제하지 않고 비활성으로 남긴다.
 
 알림은 외부 발송과 시스템 내 기록을 분리한다. 외부 발송이 못 가도 로그인하면 알림함에서 보인다.
+
+> **알림함 화면은 아직 없다(2026-11-12).** `docs/screens.md` 에도 코드에도 없어, 앱이 만든 알림은 지금 `notification_log` 에 남기만 한다. 정할 것으로 올려 두었다(03-decisions 5-2).
 
 ## 알림 재시도
 

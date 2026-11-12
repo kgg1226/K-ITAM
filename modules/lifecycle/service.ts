@@ -11,16 +11,18 @@ import {
   dispose as ruleDispose, repairIn as ruleRepairIn, repairOut as ruleRepairOut,
   STOCK_CIA,
 } from '@/core/domain/asset/rules'
-import { dayOf, dayToDate, kstStamp, kstToday } from '@/core/domain/day'
+import { dayIndex, dayOf, dayToDate, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
 import { fileStore } from '@/core/infra/file-store'
 import { errFields, log } from '@/core/infra/log'
-import { writeChangeLog } from '@/core/app/record/change-log'
+import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
+import { notify } from '@/core/app/notify'
 import { assertLeafClass, getClassCode, getClassPath, listResolvedAttrDefs, validateAttrs } from '@/modules/classification/reads'
 import { getAssignTarget } from '@/modules/directory/reads'
 import type {
   AssetDetailDto, AssetRowDto, AttachmentDto, DashboardDto, IncidentStatus, OpStatus,
 } from './dto'
 import { actionsFor, daysUntil } from './rules'
+import { ko } from './locales/ko'
 
 function requireRead(ctx: Ctx) {
   if (!canReadAsset(ctx)) throw new NotFound()
@@ -479,4 +481,64 @@ export async function getAttachmentFile(ctx: Ctx, id: string): Promise<{ filenam
   const bytes = await fileStore().get(a.fileKey)
   if (!bytes) throw new NotFound()
   return { filename: a.filename, bytes }
+}
+
+// ── 일일 작업 (05-operations "스케줄 작업") ─────────────────
+
+/** 알림 본문에 적는 자산의 상한. 넘으면 "외 N대" 로 줄인다 — 만료 알림과 같은 수다. */
+const REMIND_LIST_MAX = 20
+
+/**
+ * 초기화 대기 알림 — 48시간마다(03-flows 6). 작업은 매일 09:00 에 깨어나고, 1970-01-01 부터 센
+ * 한국 날짜가 **짝수인 날에만** 알림을 만든다(05-operations "초기화 대기 알림의 48시간마다").
+ * 같은 날 다시 돌면 `dedupeKey` 가 막는다. 초기화 대기인 자산이 없으면 만들지 않는다.
+ */
+export async function runWipePendingReminder(
+  now = new Date(),
+): Promise<{ due: boolean; pending: number; notified: boolean }> {
+  const today = kstToday(now)
+  if (dayIndex(today) % 2 !== 0) return { due: false, pending: 0, notified: false }
+
+  const rows = await prisma.asset.findMany({
+    where: { opStatus: 'WIPE_PENDING' },
+    orderBy: { assetNo: 'asc' },
+    select: { assetNo: true, name: true },
+  })
+  if (rows.length === 0) return { due: true, pending: 0, notified: false }
+
+  // 보낸 글 그대로 남으므로 여기서 완성한다(02-data-model). **보유자 이름은 적지 않는다** — 초기화 완료
+  // 전까지 보유자가 남아 있지만, 알림 본문은 1년 남는다. 자산번호로 자산 화면에서 찾으면 된다.
+  const lines = rows.slice(0, REMIND_LIST_MAX).map((a) => `  · ${a.assetNo} ${a.name}`)
+  if (rows.length > REMIND_LIST_MAX) lines.push(`  ${ko.wipeRemindMore(rows.length - REMIND_LIST_MAX)}`)
+  const id = await notify({
+    kind: 'WIPE_PENDING',
+    dedupeKey: `WIPE_PENDING:${today}`,
+    title: ko.wipeRemindTitle(rows.length),
+    body: [ko.wipeRemindHead(today), '', ...lines].join('\n'),
+  })
+  return { due: true, pending: rows.length, notified: id !== null }
+}
+
+/** `asset_event` 의 보관 기간(02-data-model "보관 3년"). */
+const EVENT_RETAIN_YEARS = 3
+
+/**
+ * 보관 기간 정리 — `asset_event` 3년(05-operations "보관 기간 정리 작업"). 오늘(한국 날짜)에서 3년 전
+ * 같은 날의 00:00 보다 이른 이력을 한 번에 지우고, 지운 사실을 `change_log` 에 한 줄 남긴다.
+ * 그날 다시 돌면 기준이 같아 지울 것이 없고, 지운 것이 없으면 남기지 않는다.
+ * 말일 시점 되살리기(reads 의 `listAssetsAsOf`)는 이력이 지워진 경우를 이미 받는다.
+ */
+export async function runAssetEventCleanup(now = new Date()): Promise<{ deleted: number; before: string }> {
+  const before = shiftDayYears(kstToday(now), -EVENT_RETAIN_YEARS)
+  const deleted = await prisma.$transaction(async (tx) => {
+    const r = await tx.assetEvent.deleteMany({ where: { occurredAt: { lt: kstDayStart(before) } } })
+    if (r.count === 0) return 0
+    await writeSystemChangeLog(tx, {
+      entity: 'asset_event', entityId: before, type: 'ASSET_EVENT_PURGE',
+      label: `자산 이력 ${r.count}건 삭제 — ${before} 이전(보관 ${EVENT_RETAIN_YEARS}년)`,
+      action: 'DELETE', before: { count: r.count, before },
+    })
+    return r.count
+  })
+  return { deleted, before }
 }

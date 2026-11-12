@@ -16,7 +16,7 @@
 | 헬스체크 경로 | 없음. `/api/*` 아래에 health 가 없다 |
 | `restore.sh` | 없음 |
 | 외부 알림 발송 | 없음. `core/app/notify` 의 `deliver()` 는 `SYSTEM` 채널만 받고, 나머지 채널은 던진다 |
-| 스케줄러 | 있음. app 프로세스 안에서 `node-cron` 이 돌며, `SCHEDULER=on` 일 때만 켜진다. 작업은 아홉 개(아래 "작업 아홉 개") |
+| 스케줄러 | 있음. app 프로세스 안에서 `node-cron` 이 돌며, `SCHEDULER=on` 일 때만 켜진다. 작업은 아홉 개(아래 "작업 아홉 개") — **실제로 등록된 것은 여섯이었다. 그 절의 정정을 본다** |
 | 작업 잠금 | 있음. `core/app/scheduler/lock.ts` 의 `withJobLock` |
 | 복구 명령 | `npm run ip-allowlist:disable` · `npm run ip-block:release`. 둘 다 `tsx` 로 `scripts/` 를 돌린다 |
 
@@ -285,6 +285,8 @@ Q2 의 근거다. 이 작업 환경에 Docker 데몬을 띄웠다. 시작·종�
 
 ## 작업 아홉 개 — 두 번 돌아도 같은가
 
+> **정정(2026-11-12, R-14).** 이 절을 쓸 때 실제로 등록돼 돌던 작업은 **여섯**이었다. 아래 표의 `export-*` 셋은 `modules/evidence/slot.ts` 에 선언만 돼 있고 `modules/index.ts` 의 `slots` 에 evidence 가 없어 `allJobs()` 에 들어오지 않았다 — 선언을 세고 모인 결과를 세지 않았다(07-pitfalls 67). 셋의 "두 번째 실행" 은 코드로 본 그대로 맞다. R-14 에서 evidence 를 등록하고 아래 "등록되지 않은 작업" 다섯을 만들어 지금은 **열넷**이다. 정본은 05-operations 의 표이고 `tests/arch/jobs.test.ts` 가 `allJobs()` 와 맞댄다.
+
 실측 1-B 처럼 이어서 두 번 돌면 둘 다 돈다. 그래서 작업마다 두 번째 실행이 무엇을 하는지 코드로 확인했다.
 
 | 작업 | 시각 | 두 번째 실행이 같은 결과를 내는 장치 |
@@ -313,6 +315,18 @@ Q2 의 근거다. 이 작업 환경에 Docker 데몬을 띄웠다. 시작·종�
 | 보관 정리 — `person.retainUntil` 경과 알림 | **없음** | 자동 삭제가 아니라 담당자 알림이다 |
 
 1년·3년짜리는 운영을 시작해도 당장 지울 행이 없다. 단계 9 에 넣지 않고 리뷰 지적 **R-14** 로 열었다(Q8).
+
+**R-14 에서 다섯을 만들었다(2026-11-12).** 각자 표의 주인이 가진다.
+
+| 작업 | 주인 | 시각 | 두 번째 실행이 같은 결과를 내는 장치 |
+|---|---|---|---|
+| `wipe-pending-remind` | lifecycle | 매일 09:00 에 깨어나 이틀에 한 번 | `dedupeKey = WIPE_PENDING:<한국 날짜>`. 날짜 일련번호가 홀수인 날은 아무것도 하지 않음 |
+| `asset-event-cleanup` | lifecycle | 매일 02:00 | 기준이 시각이 아니라 한국 날짜(3년 전 같은 날 00:00). `deleteMany` 의 `count === 0` 이면 기록하지 않음 |
+| `login-log-cleanup` | ip-guard | 매일 02:00 | 위와 같음(1년) |
+| `notification-cleanup` | core(`core/app/notify`) | 매일 02:00 | 위와 같음(1년). `notification_log` 는 core 의 표라 모듈이 지울 수 없다 |
+| `person-retention-remind` | directory | 매일 02:00 | `dedupeKey = PERSON_RETENTION:<한국 날짜>`. 사람은 건드리지 않음 |
+
+코드로 읽은 것이 아니라 **돌려서 본 것이다** — `tests/app/jobs.db.test.ts` 가 다섯을 `allJobs()` 에서 이름으로 꺼내 시계를 고정하고 두 번씩 돌린다.
 
 ## 순서
 

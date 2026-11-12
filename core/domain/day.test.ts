@@ -52,3 +52,42 @@ describe('달 — 월간 내보내기의 기간 (03-flows 15)', () => {
     expect(dayOfJson(new Date('2027-03-31T00:00:00Z'))).toBe('2027-03-31')
   })
 })
+
+describe('보관 기간의 기준일 · 이틀 주기 (05-operations "보관 기간 정리 작업", 리뷰 01 R-14)', () => {
+  it('n년 전 같은 날 — 연도만 바뀐다', async () => {
+    const { shiftDayYears } = await import('./day')
+    expect(shiftDayYears('2026-11-12', -3)).toBe('2023-11-12')
+    expect(shiftDayYears('2026-11-12', -1)).toBe('2025-11-12')
+    expect(shiftDayYears('2026-01-01', -1)).toBe('2025-01-01')
+    expect(shiftDayYears('2026-12-31', 1)).toBe('2027-12-31')
+  })
+
+  it('2월 29일은 28일로 당긴다 — 3월 1일로 굴리면 하루치를 하루 일찍 지운다', async () => {
+    const { shiftDayYears } = await import('./day')
+    expect(shiftDayYears('2028-02-29', -1)).toBe('2027-02-28')
+    expect(shiftDayYears('2028-02-29', -3)).toBe('2025-02-28')
+    // 윤년에서 윤년으로는 그대로다.
+    expect(shiftDayYears('2028-02-29', -4)).toBe('2024-02-29')
+    expect(shiftDayYears('2027-02-28', 1)).toBe('2028-02-28')
+  })
+
+  it('그 날의 시작은 한국 00:00 이다 — UTC 로는 전날 15:00', async () => {
+    const { kstDayStart, kstDayOf } = await import('./day')
+    const start = kstDayStart('2023-11-12')
+    expect(start.toISOString()).toBe('2023-11-11T15:00:00.000Z')
+    // 시작 시각은 그 날에 속하고, 1ms 앞은 전날이다. 보관 기간 정리는 이 경계 앞만 지운다.
+    expect(kstDayOf(start)).toBe('2023-11-12')
+    expect(kstDayOf(new Date(start.getTime() - 1))).toBe('2023-11-11')
+  })
+
+  it('날짜 일련번호는 하루에 1씩 는다 — 달과 해를 넘어도 짝·홀이 번갈아 온다', async () => {
+    const { dayIndex } = await import('./day')
+    expect(dayIndex('1970-01-01')).toBe(0)
+    expect(dayIndex('1970-01-02')).toBe(1)
+    // 31일 → 1일, 12월 31일 → 1월 1일, 2월 28일 → 3월 1일. cron 의 날짜 칸으로는 이 셋에서 간격이 깨진다.
+    expect(dayIndex('2026-11-01') - dayIndex('2026-10-31')).toBe(1)
+    expect(dayIndex('2027-01-01') - dayIndex('2026-12-31')).toBe(1)
+    expect(dayIndex('2027-03-01') - dayIndex('2027-02-28')).toBe(1)
+    expect(dayIndex('2028-03-01') - dayIndex('2028-02-28')).toBe(2)
+  })
+})

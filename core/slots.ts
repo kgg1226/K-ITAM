@@ -110,7 +110,7 @@ export function tabsOf(ctx: Ctx, href: string): NavItem[] {
 }
 
 /**
- * 모듈에 속하지 않는 작업. 환율 수집과 알림 발송은 어느 모듈의 것도 아니다.
+ * 모듈에 속하지 않는 작업. 환율 수집과 알림 발송·알림 기록 정리는 어느 모듈의 것도 아니다.
  * 함수는 호출 시점에 가져온다 — 여기서 미리 import 하면 스케줄러를 쓰지 않는
  * 요청 경로까지 그 코드를 끌고 간다.
  */
@@ -133,9 +133,19 @@ const coreJobs: Job[] = [
     cron: '* * * * *',
     run: async () => (await import('@/core/app/notify')).flushNotifications(),
   },
+  {
+    name: 'notification-cleanup',
+    // 매일 02:00 — notification_log 1년(05-operations "보관 기간 정리 작업"). 이 표는 core 의 것이라
+    // 모듈이 지울 수 없다. 다른 표의 정리는 각자 주인 모듈의 slot.ts 에 있다.
+    cron: '0 2 * * *',
+    run: async () => (await import('@/core/app/notify')).purgeNotifications(),
+  },
 ]
 
-/** 도는 작업 전부. 시각은 05-operations 의 표를 따른다. */
+/**
+ * 도는 작업 전부. 이름과 시각은 05-operations 의 "스케줄 작업"·"보관 기간 정리 작업" 표를 따른다 —
+ * `tests/arch/jobs.test.ts` 가 그 표와 이 목록을 맞댄다(리뷰 01 R-14).
+ */
 export function allJobs(): Job[] {
   return [...coreJobs, ...slots.flatMap((s) => s.jobs ?? [])]
 }

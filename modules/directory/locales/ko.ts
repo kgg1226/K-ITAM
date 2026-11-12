@@ -36,4 +36,9 @@ export const ko = {
   regradeGo: '확인하고 저장',
   pendingLeft: '건이 아직 바뀌지 않았습니다.',
   pendingGo: '남은 건 이어 갱신',
+
+  // 보유기간 경과 알림 (05-operations "보관 기간 정리 작업") — 알림 본문으로 그대로 남는다. 이름은 적지 않는다
+  retentionTitle: (n: number) => `보유기간이 지난 퇴사자 ${n}명을 확인하세요`,
+  retentionBody: (on: string, n: number) =>
+    `${on} 기준으로 보유기간이 지난 퇴사자가 ${n}명 있습니다. 자동으로 지우지 않습니다 — 임직원 화면에서 진행 중인 사안이 없는지 확인한 뒤 파기하고 파기 이력을 남기십시오.`,
 } as const

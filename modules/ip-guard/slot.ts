@@ -10,4 +10,12 @@ export const slot: Slot = {
     // 접근 통제 한 흐름이라 탭으로 묶는다(04-ui "메뉴를 늘리는 대신 탭으로"). 차단을 보다가 목록을 고치러 간다.
     { label: 'IP 제한', href: '/settings/ip', order: 96.1, group: '/settings/access-log', can: canManageIpGuard },
   ],
+  jobs: [
+    {
+      // login_log 1년(05-operations "보관 기간 정리 작업" · 절대 규칙 9).
+      name: 'login-log-cleanup',
+      cron: '0 2 * * *',
+      run: async () => (await import('./service')).runLoginLogCleanup(),
+    },
+  ],
 }
