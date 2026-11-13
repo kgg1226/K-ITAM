@@ -1,6 +1,6 @@
 # 운영 절차서
 
-EC2 한 대 + Docker Compose(05-operations "서버 구성"). 설계와 실측은 `docs/implementation/step-9.md`, AWS 계정 안의 설정은 `docs/design/08-cloud.md` 다. **이 파일은 손으로 치는 순서만 적는다.**
+EC2 한 대 + Docker Compose(05-operations "서버 구성"). 설계와 실측은 `docs/implementation/step-9.md`, AWS 계정 안의 설정은 `docs/design/08-cloud.md` 다. 계정을 처음 세우는 순서와 누가 무엇을 하는지는 `docs/implementation/step-9-ec2.md` 에 있다. **이 파일은 서버에서 손으로 치는 순서만 적는다.**
 
 배포 폴더는 서버의 `/srv/ledger` 다. 이 폴더(`deploy/`)의 내용이 그대로 거기 놓인다. 서버에만 있는 것은 셋 — `.env`(권한 600), `certs/`, `run/`(배포 상태·덤프·리허설 기록). 셋 다 저장소와 이미지에 없다.
 
@@ -16,7 +16,7 @@ EC2 한 대 + Docker Compose(05-operations "서버 구성"). 설계와 실측은
    - `root.crt` 를 신뢰할 루트로 설치한다.
    - hosts 에 `<EC2 탄력적 IP> asset.internal` 한 줄을 적는다.
    - **자산 원장에서 그 기기의 `사내 접속 설정일` 속성에 오늘 날짜를 적는다.** 이것이 설치한 기기 목록이다. 속성은 단말 대분류에 한 번 정의한다(날짜, 열쇠 `internal_access_setup_on`).
-3. **서버** — Docker·Compose 플러그인·SSM 에이전트. 탄력적 IP·보안그룹·IAM 은 08-cloud 대로.
+3. **서버** — Docker·Compose 플러그인·SSM 에이전트·**AWS CLI**(자동 배포가 서버에서 `aws ecr get-login-password` 를 부른다). `bash`·`flock`·`curl`·`openssl`·`tar`·`sha256sum` 도 있어야 한다 — `deploy.sh` 와 `restore.sh` 가 쓴다. 탄력적 IP·보안그룹·IAM 은 08-cloud 대로.
 4. **배포 폴더**
    ```bash
    sudo install -d -m 750 /srv/ledger && cd /srv/ledger
@@ -24,6 +24,7 @@ EC2 한 대 + Docker Compose(05-operations "서버 구성"). 설계와 실측은
    cp env.example .env && chmod 600 .env    # 칸을 채운다 — LEDGER_HOST 는 인증서의 이름과 같게
    install -d -m 700 certs                  # server.crt · server.key(600) · root.crt
    ```
+   **`.env` 와 서버 인증서의 사본을 오프라인에 둔다** — 루트 CA 키를 두는 자리. 디스크를 통째로 복사해 두지 않으므로(05-operations "백업") 이 사본이 없으면 서버를 새로 세울 수 없다. 바꿀 때마다 사본도 바꾼다.
 5. **첫 배포** — 이미지를 받은 뒤 `bash deploy.sh <이미지>`. 마이그레이션까지 한다.
 6. **최고관리자** — 한 번만. 비밀번호는 명령줄 기록에 남지 않게 변수로 넘긴다.
    ```bash
@@ -35,13 +36,15 @@ EC2 한 대 + Docker Compose(05-operations "서버 구성"). 설계와 실측은
 
 ## 배포
 
-main 에 푸시하면 Actions 가 한다(테스트 → 이미지 → SSM → `deploy.sh`). 손으로 할 때:
+main 에 푸시하면 Actions 가 한다(테스트 → 이미지 → SSM → `deploy.sh`). **문서(`docs/**` 와 `*.md`)만 바뀐 푸시는 배포하지 않는다** — Actions 의 `gate` 로그에 이유가 남는다. 손으로 할 때:
 
 ```bash
 cd /srv/ledger && bash deploy.sh <이미지>
 ```
 
-실패하면 요청을 받는 벌은 그대로이고 Slack 으로 경보가 온다. 배포 전 덤프는 `run/dumps/predeploy-*.dump`(30일)와 S3 `predeploy/` 에 있다 — **자동 복귀는 이미지만 되돌린다.** DB 를 되돌릴지는 사람이 정한다(아래 "복구").
+배포가 끝나면 지난 이미지를 지운다. 서버에는 app 이미지가 둘 남는다 — 요청을 받는 벌의 것과 멈춰 둔 벌의 것(되돌릴 대상). 처음 배포한 뒤에는 한 벌뿐이라 지우지 않고 경보가 한 통 온다. 정상이다.
+
+실패하면 요청을 받는 벌은 그대로이고 Slack 으로 경보가 온다. 이미지도 지우지 않는다. 배포 전 덤프는 `run/dumps/predeploy-*.dump`(30일)와 S3 `predeploy/` 에 있다 — **자동 복귀는 이미지만 되돌린다.** DB 를 되돌릴지는 사람이 정한다(아래 "복구").
 
 ## 잠겼을 때 — 복구 명령
 
