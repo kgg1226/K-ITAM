@@ -23,7 +23,7 @@ export async function disableIpGuardFromShell(): Promise<{ wasEnabled: boolean }
   })
 }
 
-/** 이 IP 의 살아 있는 차단을 푼다. 사무실 NAT 로 최고관리자까지 막힌 경우를 위한 길이다. */
+/** 이 IP 의 살아 있는 차단을 푼다. 사무실 NAT 로 시스템 운영자까지 막힌 경우를 위한 길이다. */
 export async function releaseBlockFromShell(ip: string): Promise<{ released: boolean }> {
   return prisma.$transaction(async (tx) => {
     const before = await tx.block.findFirst({ where: { ip, releasedAt: null } })

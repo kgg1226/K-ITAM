@@ -9,7 +9,7 @@ import { ko } from '../locales/ko'
 import { IpGuardEditor } from './ip-settings-form'
 
 /**
- * IP 제한 설정. 최고관리자에게만 걸리는 제한이고 최고관리자만 연다(03-flows 2 · 07-permissions).
+ * IP 제한 설정. 시스템 운영자에게만 걸리는 제한이고 시스템 운영자만 연다(03-flows 2 · 07-permissions).
  * 현재 IP 는 서버가 헤더에서 읽어 미리 채운다 — "현재 IP 자동 입력".
  */
 export default async function IpSettingsPage(props: { params: Promise<{ locale: string }> }) {

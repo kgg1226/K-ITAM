@@ -1,18 +1,18 @@
 model LoginLog {
-  id          String      @id @default(uuid()) @db.Uuid
-  userId      String?     @map("user_id")
-  attemptedId String?     @map("attempted_id")
+  id          String        @id @default(uuid()) @db.Uuid
+  userId      String?       @map("user_id")
+  attemptedId String?       @map("attempted_id")
   ip          String
-  userAgent   String?     @map("user_agent")
-  sessionHash String?     @map("session_hash")
+  userAgent   String?       @map("user_agent")
+  sessionHash String?       @map("session_hash")
   result      LoginResult
-  failReason  String?     @map("fail_reason")
+  failReason  String?       @map("fail_reason")
   /// 성공한 로그인이 온 기기. 실패·거부는 기기를 등록하지 않으므로 비어 있다.
   deviceId    String?       @map("device_id") @db.Uuid
   device      DeviceCookie? @relation(fields: [deviceId], references: [id])
-  /// 이 로그인으로 처음 등록된 기기인지. 접속 기록의 "새 기기" 꼬리표다.
-  newDevice   Boolean     @default(false) @map("new_device")
-  at          DateTime    @default(now())
+  /// 이 로그인으로 처음 등록된 기기인지. 로그인 이력의 "새 기기" 꼬리표다.
+  newDevice   Boolean       @default(false) @map("new_device")
+  at          DateTime      @default(now())
 
   @@index([at])
   @@index([ip, at])

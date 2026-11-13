@@ -16,9 +16,9 @@ export function AssetActions({
   const [error, setError] = useState('')
   const [open, setOpen] = useState<Action | null>(null)
   const [holderId, setHolderId] = useState('')
-  // 보유자가 없는 수리 건은 사용 중으로 돌릴 수 없다 — 회수 절차만 남는다.
-  const [repairTo, setRepairTo] = useState<'IN_USE' | 'WIPE_PENDING'>(
-    hasHolder ? 'IN_USE' : 'WIPE_PENDING',
+  // 사용자가 없는 수리 건은 사용 중으로 돌릴 수 없다 — 회수 절차만 남는다.
+  const [repairTo, setRepairTo] = useState<'IN_USE' | 'WIPE_REQUIRED'>(
+    hasHolder ? 'IN_USE' : 'WIPE_REQUIRED',
   )
 
   async function run(body: Record<string, unknown>) {
@@ -81,9 +81,9 @@ export function AssetActions({
         <div className="actions__panel">
           <label htmlFor="repairTo">{ko.repairTo}</label>
           <select id="repairTo" value={repairTo}
-            onChange={(e) => setRepairTo(e.target.value as 'IN_USE' | 'WIPE_PENDING')}>
+            onChange={(e) => setRepairTo(e.target.value as 'IN_USE' | 'WIPE_REQUIRED')}>
             {hasHolder && <option value="IN_USE">{ko.opStatus.IN_USE}</option>}
-            <option value="WIPE_PENDING">{ko.opStatus.WIPE_PENDING}</option>
+            <option value="WIPE_REQUIRED">{ko.opStatus.WIPE_REQUIRED}</option>
           </select>
           <button type="button" className="btn btn--primary" disabled={busy}
             onClick={() => run({ action: 'REPAIR_OUT', repairTo })}>{ko.save}</button>

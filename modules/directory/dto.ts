@@ -1,4 +1,4 @@
-export type PersonStatus = 'ACTIVE' | 'LEAVE' | 'LEFT'
+export type PersonStatus = 'ACTIVE' | 'ON_LEAVE' | 'LEFT'
 export type Grade = 1 | 2 | 3
 export type Cia = { c: Grade; i: Grade; a: Grade }
 

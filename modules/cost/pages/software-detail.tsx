@@ -125,7 +125,7 @@ export default async function SoftwareDetailPage(props: {
               <li key={a.id}>
                 <span className="shared__id">{a.loginId ?? '—'}</span>
                 <span className="shared__owner">
-                  {ko.owner} {a.ownerName ?? '—'}
+                  {ko.responsible} {a.sharedAccountResponsibleName ?? '—'}
                 </span>
                 <span className={`tag${a.status === 'ACTIVE' ? '' : ' tag--warn'}`}>
                   {ko.accountStatus[a.status]}

@@ -21,8 +21,8 @@ export type AssetAction = 'ASSIGN' | 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' | 'REP
 /**
  * 전이표에서 화면 버튼으로 쓸 동작만 뽑는다 — docs/design/03-flows.md 의 운영 상태 전이표.
  *
- * `REPAIR` 에서는 보유자가 없어도 버튼을 준다. 보유자 없는 수리 건에서 빈 배열을 돌려주면
- * 재고 자산을 수리 입고한 뒤 화면에서 꺼낼 길이 없어진다 — 전이표에는 `REPAIR → WIPE_PENDING`
+ * `REPAIR` 에서는 사용자가 없어도 버튼을 준다. 사용자 없는 수리 건에서 빈 배열을 돌려주면
+ * 재고 자산을 수리 입고한 뒤 화면에서 꺼낼 길이 없어진다 — 전이표에는 `REPAIR → WIPE_REQUIRED`
  * 이 있으므로 막다른 길이 아니다. 어디로 보낼지는 화면이 고른다.
  *
  * 사고 상태는 운영 상태와 독립이지만 배정만은 막는다 — 분실 신고된 자산을 새로 배정하지 않는다.
@@ -39,7 +39,7 @@ export function actionsFor(
       return assignable ? ['ASSIGN', 'REPAIR_IN', 'DISPOSE'] : ['REPAIR_IN', 'DISPOSE']
     case 'IN_USE':
       return ['RETURN', 'REPAIR_IN']
-    case 'WIPE_PENDING':
+    case 'WIPE_REQUIRED':
       return ['WIPE_DONE', 'REPAIR_IN', 'DISPOSE']
     case 'REPAIR':
       return ['REPAIR_OUT']

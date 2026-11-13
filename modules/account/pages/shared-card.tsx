@@ -23,7 +23,7 @@ export function SharedCard({
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [ownerId, setOwnerId] = useState(account.ownerId ?? '')
+  const [sharedAccountResponsibleId, setSharedAccountResponsibleId] = useState(account.sharedAccountResponsibleId ?? '')
   const [access, setAccess] = useState<string[]>([])
 
   /**
@@ -41,8 +41,8 @@ export function SharedCard({
   }
 
   async function save() {
-    if (!ownerId) {
-      setError(ko.ownerRequired)
+    if (!sharedAccountResponsibleId) {
+      setError(ko.responsibleRequired)
       return
     }
     if (access.length === 0) {
@@ -54,7 +54,7 @@ export function SharedCard({
     const res = await fetch(`/api/account/accounts/${account.id}/shared`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ version: account.version, ownerId, access }),
+      body: JSON.stringify({ version: account.version, sharedAccountResponsibleId, access }),
     })
     setBusy(false)
     if (!res.ok) {
@@ -79,8 +79,8 @@ export function SharedCard({
 
       <dl className="shared-card__facts">
         <div>
-          <dt>{ko.colOwner}</dt>
-          <dd>{account.ownerName ?? '—'}</dd>
+          <dt>{ko.colResponsible}</dt>
+          <dd>{account.sharedAccountResponsibleName ?? '—'}</dd>
         </div>
         <div>
           <dt>
@@ -127,11 +127,11 @@ export function SharedCard({
       {open && (
         <div className="shared-card__form">
           <div>
-            <label htmlFor={`owner-${account.id}`}>{ko.colOwner}</label>
+            <label htmlFor={`responsible-${account.id}`}>{ko.colResponsible}</label>
             <select
-              id={`owner-${account.id}`}
-              value={ownerId}
-              onChange={(e) => setOwnerId(e.target.value)}
+              id={`responsible-${account.id}`}
+              value={sharedAccountResponsibleId}
+              onChange={(e) => setSharedAccountResponsibleId(e.target.value)}
             >
               <option value="">—</option>
               {people.map((p) => (

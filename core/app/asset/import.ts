@@ -13,7 +13,7 @@ import { reposIn } from '@/core/infra/prisma/asset-repo'
 
 type Repos = { asset: AssetRepo; event: AssetEventRepo; assetNo: AssetNoIssuer }
 
-/** IMPORT_UPDATE 가 바꾸고 되돌리기가 되돌리는 칸 — 상태·보유자·사고·실사·CIA 는 들지 않는다. */
+/** IMPORT_UPDATE 가 바꾸고 되돌리기가 되돌리는 칸 — 상태·사용자·사고·실사·CIA 는 들지 않는다. */
 export type Descriptive = Pick<Asset,
   'name' | 'serial' | 'classId' | 'attrs' | 'model' | 'osProduct' | 'osRelease' | 'osEdition' | 'warrantyUntil' | 'eolUntil'>
 
@@ -35,7 +35,7 @@ export async function registerImported(
   const created = await repos.asset.create({
     ...input.fields,
     assetNo: input.assetNo ?? (await repos.assetNo.issue(input.classCode)),
-    opStatus: 'IN_STOCK', incidentStatus: 'NONE', auditFlag: false,
+    opStatus: 'IN_STOCK', incidentStatus: 'NONE', auditUnchecked: false,
     holderId: null, cia: STOCK_CIA, ciaSource: 'INHERITED', inheritedFrom: null,
   })
   await repos.event.append({
@@ -49,7 +49,7 @@ export type ImportTransition = {
   action: 'ASSIGN' | 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' | 'REPAIR_OUT' | 'DISPOSE'
   holderId?: string
   grade?: { cia: Cia; jobRoleId: string } | null
-  repairTo?: 'IN_USE' | 'WIPE_PENDING'
+  repairTo?: 'IN_USE' | 'WIPE_REQUIRED'
 }
 
 /** 상태 전이 — 화면의 동작과 같은 규칙과 같은 이벤트 이름. 칸 변경보다 **먼저** 남긴다(03-flows 14). */

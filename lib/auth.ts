@@ -48,7 +48,7 @@ export const auth = betterAuth({
     ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
   },
 
-  // 로그인 한 번의 뒤처리 — 접속 기록·최고관리자 IP 거부·기기 등록(03-flows 1·2).
+  // 로그인 한 번의 뒤처리 — 로그인 이력·시스템 운영자 IP 거부·기기 등록(03-flows 1·2).
   // after 훅은 비밀번호가 틀려 엔드포인트가 오류를 던져도 불린다. 그 오류가 context.returned 에 있다.
   hooks: {
     after: createAuthMiddleware(async (ctx) => {
@@ -77,7 +77,7 @@ export const auth = betterAuth({
       })
 
       if (verdict.deny) {
-        // 비밀번호는 맞았지만 목록 밖의 최고관리자다. 방금 만든 세션을 지우고 쿠키도 거둔다.
+        // 비밀번호는 맞았지만 목록 밖의 시스템 운영자다. 방금 만든 세션을 지우고 쿠키도 거둔다.
         await ctx.context.internalAdapter.deleteSession(fresh.session.token)
         deleteSessionCookie(ctx)
         throw new APIError('FORBIDDEN', { message: DENIED_MESSAGE })

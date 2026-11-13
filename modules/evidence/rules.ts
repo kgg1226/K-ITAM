@@ -94,14 +94,14 @@ export function attrsText(a: AssetShapeDto, look: Lookup): string {
 export type CsvFile = { name: string; text: string; rows: number }
 
 export function assetsFile(assets: AssetShapeDto[], look: Lookup): CsvFile {
-  const header = ['자산번호', '이름', '분류', '시리얼', '모델', '운영 상태', '사고 상태', '실사 미확인', '보유자', '보유자 조직',
+  const header = ['자산번호', '이름', '분류', '시리얼', '모델', '운영 상태', '사고 상태', '실사 미확인', '사용자', '사용자 조직',
     '기밀성', '무결성', '가용성', 'OS', '보증 만료일', '내용연수 만료일', '속성']
   const rows: CsvCell[][] = assets.map((a) => {
     const p = look.person(a.holderId)
     return [
       a.assetNo, a.name, look.classPath(a.classId), a.serial, a.model,
       look.opStatus[a.opStatus] ?? a.opStatus, look.incidentStatus[a.incidentStatus] || null,
-      a.auditFlag ? look.yes : null, p?.name ?? null, p?.orgPath ?? null,
+      a.auditUnchecked ? look.yes : null, p?.name ?? null, p?.orgPath ?? null,
       a.cia.c, a.cia.i, a.cia.a, os(a) || null, a.warrantyUntil, a.eolUntil, attrsText(a, look) || null,
     ]
   })
@@ -126,8 +126,8 @@ export function changeSummary(e: AssetEventRowDto, look: Lookup): string {
     ['모델', show.text(b.model), show.text(a.model)],
     ['운영 상태', look.opStatus[b.opStatus] ?? b.opStatus, look.opStatus[a.opStatus] ?? a.opStatus],
     ['사고 상태', look.incidentStatus[b.incidentStatus] || '없음', look.incidentStatus[a.incidentStatus] || '없음'],
-    ['실사 미확인', show.yesNo(b.auditFlag), show.yesNo(a.auditFlag)],
-    ['보유자', look.person(b.holderId)?.name ?? '', look.person(a.holderId)?.name ?? ''],
+    ['실사 미확인', show.yesNo(b.auditUnchecked), show.yesNo(a.auditUnchecked)],
+    ['사용자', look.person(b.holderId)?.name ?? '', look.person(a.holderId)?.name ?? ''],
     ['CIA', `${b.cia.c}/${b.cia.i}/${b.cia.a}`, `${a.cia.c}/${a.cia.i}/${a.cia.a}`],
     ['OS', os(b), os(a)],
     ['보증 만료일', show.text(b.warrantyUntil), show.text(a.warrantyUntil)],
@@ -196,7 +196,7 @@ export function manifestText(input: {
     ...(input.disposedNone ? [`  ${FILES.disposed}  — 이달 폐기 없음`] : []),
     '',
     `보관: 만든 뒤 ${RETENTION_YEARS}년. 지나면 지우고 그 기록을 남긴다.`,
-    '보유자는 이름과 조직만 적는다. 이메일은 넣지 않는다.',
+    '사용자는 이름과 조직만 적는다. 이메일은 넣지 않는다.',
   ]
   return lines.join('\r\n') + '\r\n'
 }

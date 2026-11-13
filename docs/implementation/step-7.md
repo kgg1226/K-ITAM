@@ -12,7 +12,7 @@
 |---|---|---|
 | CSV 원본 저장 | **지금은 DB, 나중에 S3.** `FileStore` 창구 뒤에 두고 DB 구현(`stored_file`)을 끼운다. 저장소에 S3 코드·자격 증명이 없고 첨부 업로드도 아직 없다 | 02-data-model · 05-operations |
 | CSV 가 바꾸는 칸 | **모든 칸.** 단 사고 상태·실사 미확인·CIA 등급은 뺀다 — 각자의 흐름(판정·실사·배정)으로만 바뀐다 | 03-flows 14 |
-| 상태·보유자 | **전이표로 한 번에 갈 수 있으면** 그 동작으로 실행하고 같은 이벤트를 남긴다. 아니면 그 행은 오류 | 03-flows 14 |
+| 상태·사용자 | **전이표로 한 번에 갈 수 있으면** 그 동작으로 실행하고 같은 이벤트를 남긴다. 아니면 그 행은 오류 | 03-flows 14 |
 | 한쪽만 일치 | **건너뛰기만.** 원래 "건너뛰기 또는 신규값 적용" 이었다 | 03-flows 14 · 02-data-model |
 | 새 자산번호 | **적혀 있으면 그 번호, 비면 자동** | 03-flows 14 |
 | 되돌리기 뒤 변경 | **뒤에 또 바뀐 자산은 건너뛴다.** 칸만 되돌리고 등록·전이는 되돌리지 않는다 | 03-flows 14 |
@@ -34,7 +34,7 @@ loss (2)            ─┐
 inventory-audit (2) ─┼→ core/app/asset   사고 상태 · 실사 표시 · 가져오기 적용 · 되돌리기
 integrity (2)       ─┘        └→ UnitOfWork (asset · asset_event)
 integrity (2) ─→ classification (0)  분류 코드 · 속성 검사     (reads)
-              ─→ directory (0)       보유자 이메일 · 직무 등급 (reads)
+              ─→ directory (0)       사용자 이메일 · 직무 등급 (reads)
 lifecycle (1) ─→ core/slots  assetActionsOf()  ← loss 가 "분실 신고" 를 적는다
 ```
 

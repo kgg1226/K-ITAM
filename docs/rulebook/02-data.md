@@ -8,7 +8,7 @@
 | 테이블 | snake_case 단수 | `@@map("asset")` |
 | 필드 | camelCase | `assetNo`, `opStatus` |
 | 컬럼 | snake_case | `@map("asset_no")` |
-| enum 값 | SCREAMING_SNAKE | `IN_USE`, `WIPE_PENDING` |
+| enum 값 | SCREAMING_SNAKE | `IN_USE`, `WIPE_REQUIRED` |
 | 외래키 필드 | `<대상>Id` | `holderId`, `contractId` |
 
 모든 모델에 `@@map` 을 붙인다. 모든 camelCase 필드에 `@map` 을 붙인다.
@@ -85,7 +85,7 @@ const parsed = validateAttrs(classId, input.attrs)
 |---|---|
 | 자산 이력 | 3년 |
 | 권한 변경 | 5년 |
-| 접속 기록 | 1년 |
+| 로그인 이력 | 1년 |
 | 월간 내보내기 | 5년 |
 | 원본 CSV | 1개월 (지금은 DB `stored_file`, 나중에 S3) |
 | 가져오기 묶음·충돌 기록 | 적용 뒤 3개월 — 되돌리기 기간과 같다. 적용하지 않은 묶음은 올린 뒤 3개월 |

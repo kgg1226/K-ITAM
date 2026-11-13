@@ -1,14 +1,14 @@
 /// 실사 회차(03-flows 9). 열린 회차는 하나뿐 — 부분 유니크 audit_round_open_key(마이그레이션에 직접).
 model AuditRound {
-  id           String           @id @default(uuid()) @db.Uuid
-  name         String
-  status       AuditRoundStatus @default(OPEN)
-  openedBy     String           @map("opened_by")
-  openedAt     DateTime         @default(now()) @map("opened_at")
-  closedBy     String?          @map("closed_by")
-  closedAt     DateTime?        @map("closed_at")
-  version      Int              @default(0)
-  items        AuditItem[]
+  id       String           @id @default(uuid()) @db.Uuid
+  name     String
+  status   AuditRoundStatus @default(OPEN)
+  openedBy String           @map("opened_by")
+  openedAt DateTime         @default(now()) @map("opened_at")
+  closedBy String?          @map("closed_by")
+  closedAt DateTime?        @map("closed_at")
+  version  Int              @default(0)
+  items    AuditItem[]
 
   @@index([openedAt])
   @@map("audit_round")

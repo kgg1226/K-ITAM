@@ -286,7 +286,7 @@ model Person {
 
 enum PersonStatus {
   ACTIVE
-  LEAVE
+  ON_LEAVE
   LEFT
 }
 ```
@@ -303,7 +303,7 @@ model Asset {
   attrs          Json           @default("{}")
   opStatus       OpStatus       @default(IN_STOCK) @map("op_status")
   incidentStatus IncidentStatus @default(NONE) @map("incident_status")
-  auditFlag      Boolean        @default(false) @map("audit_flag")
+  auditUnchecked      Boolean        @default(false) @map("audit_unchecked")
   warrantyUntil  DateTime?      @map("warranty_until") @db.Date
   eolUntil       DateTime?      @map("eol_until") @db.Date
   holderId       String?        @map("holder_id") @db.Uuid
@@ -350,7 +350,7 @@ model AssetEvent {
 
 enum OpStatus {
   IN_USE
-  WIPE_PENDING
+  WIPE_REQUIRED
   IN_STOCK
   REPAIR
   DISPOSED
@@ -592,7 +592,7 @@ core/
 ```ts
 // Prisma 가 만든 타입을 쓰지 않는다. 저장소를 바꿔도 이 파일은 그대로 남는다.
 
-export type OpStatus = 'IN_USE' | 'WIPE_PENDING' | 'IN_STOCK' | 'REPAIR' | 'DISPOSED'
+export type OpStatus = 'IN_USE' | 'WIPE_REQUIRED' | 'IN_STOCK' | 'REPAIR' | 'DISPOSED'
 export type IncidentStatus = 'NONE' | 'SUSPECT_LOST' | 'INVESTIGATING' | 'LOST'
 export type CiaSource = 'INHERITED' | 'MANUAL'
 
@@ -609,7 +609,7 @@ export type Asset = {
   attrs: Record<string, unknown>
   opStatus: OpStatus
   incidentStatus: IncidentStatus
-  auditFlag: boolean
+  auditUnchecked: boolean
   holderId: string | null
   cia: Cia
   ciaSource: CiaSource
@@ -682,12 +682,12 @@ export function acceptReturn(asset: Asset): Asset {
     throw new Error(`사용 중인 자산만 회수할 수 있습니다: ${asset.opStatus}`)
   }
   // 등급을 낮추지 않는다. 초기화 전까지 기기에 데이터가 남아 있다.
-  return { ...asset, opStatus: 'WIPE_PENDING' }
+  return { ...asset, opStatus: 'WIPE_REQUIRED' }
 }
 
 export function completeWipe(asset: Asset): Asset {
-  if (asset.opStatus !== 'WIPE_PENDING') {
-    throw new Error(`초기화 대기 상태가 아닙니다: ${asset.opStatus}`)
+  if (asset.opStatus !== 'WIPE_REQUIRED') {
+    throw new Error(`초기화 필요 상태가 아닙니다: ${asset.opStatus}`)
   }
   // 이 시점에 비로소 등급이 떨어진다.
   return {
@@ -709,7 +709,7 @@ import type { Asset, Cia } from './types'
 
 const base: Asset = {
   id: 'a1', version: 0, assetNo: 'NB-0001', serial: 'SN1', name: 'MacBook Pro 14',
-  attrs: {}, opStatus: 'IN_STOCK', incidentStatus: 'NONE', auditFlag: false,
+  attrs: {}, opStatus: 'IN_STOCK', incidentStatus: 'NONE', auditUnchecked: false,
   holderId: null, cia: { c: 1, i: 1, a: 1 }, ciaSource: 'INHERITED',
 }
 const high: Cia = { c: 3, i: 2, a: 3 }
@@ -721,7 +721,7 @@ describe('자산 상태 전이', () => {
     expect(canAssign({ ...base, incidentStatus: 'LOST' })).toBe(false)
   })
 
-  it('배정하면 보유자의 직무 등급을 물려받는다', () => {
+  it('배정하면 사용자의 직무 등급을 물려받는다', () => {
     const r = assign(base, 'p1', high)
     expect(r.opStatus).toBe('IN_USE')
     expect(r.holderId).toBe('p1')
@@ -732,7 +732,7 @@ describe('자산 상태 전이', () => {
   it('회수를 접수해도 등급은 유지된다', () => {
     const used = assign(base, 'p1', high)
     const r = acceptReturn(used)
-    expect(r.opStatus).toBe('WIPE_PENDING')
+    expect(r.opStatus).toBe('WIPE_REQUIRED')
     expect(r.cia).toEqual(high)
   })
 
@@ -799,7 +799,7 @@ function toDomain(r: Row): Asset {
     attrs: (r.attrs ?? {}) as Record<string, unknown>,
     opStatus: r.opStatus,
     incidentStatus: r.incidentStatus,
-    auditFlag: r.auditFlag,
+    auditUnchecked: r.auditUnchecked,
     holderId: r.holderId,
     cia: { c: r.ciaC as Grade, i: r.ciaI as Grade, a: r.ciaA as Grade },
     ciaSource: r.ciaSource,
@@ -841,7 +841,7 @@ class PrismaAssetRepo implements AssetRepo {
         assetNo: a.assetNo, serial: a.serial, name: a.name,
         attrs: a.attrs as Prisma.InputJsonValue,
         opStatus: a.opStatus, incidentStatus: a.incidentStatus,
-        auditFlag: a.auditFlag, holderId: a.holderId,
+        auditUnchecked: a.auditUnchecked, holderId: a.holderId,
         ciaC: a.cia.c, ciaI: a.cia.i, ciaA: a.cia.a, ciaSource: a.ciaSource,
       },
     })

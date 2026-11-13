@@ -1,70 +1,204 @@
 # 06 용어
 
-같은 것을 다른 이름으로 부르면 코드가 흩어진다. 아래 표의 오른쪽 이름만 쓴다.
+> v2.0 · 2026-11-13 · `docs/review/02-terms.md` 의 확정분과 2026-11-13 의 이름 결정을 옮겼다.
+
+같은 것을 다른 이름으로 부르면 코드가 흩어진다. 아래 표의 이름만 쓴다.
+
+## 이름은 뜻을 담는다
+
+**모든 이름은 그것이 가리키는 상태·속성의 뜻을 담아야 한다**(형운님, 2026-11-13).
+
+- 코드의 이름, 화면의 말, 동작의 이름이 **같은 뜻**을 가리킨다. 단추가 "해제" 이고 동작이 `releaseAccount` 인데 상태만 `CLOSED` 인 것은 어긋난 것이다.
+- **뜻이 바로 떠오르지 않는 말을 만들지 않는다.** `auditFlag` 의 flag 는 무엇의 표시인지 말하지 않는다. `isAdminOrAbove` 의 above 는 무엇의 위인지 말하지 않는다. 역할 이름을 그대로 적는다.
+- **비슷한 글자로 다른 뜻을 부르지 않는다.** `LEAVE`(휴직)와 `LEFT`(퇴사)가 그랬다.
+- **같은 이름으로 다른 뜻을 부르지 않는다.** 정책 함수 `isAdmin`(자산 담당자 이상인가)과 계정의 `isAdmin` 칸(그 소프트웨어의 관리자 계정인가)이 그랬다.
+- 새 상태값을 더하면 아래 "상태값" 표에 **값·화면의 말·뜻**을 먼저 적는다. `tests/arch/glossary.test.ts` 가 이 표와 스키마의 enum, 화면 라벨을 맞댄다.
+- **이름을 바꿔도 이력은 고치지 않는다.** 자산 이력과 변경 이력에 남은 옛 이름은 그대로 두고 읽는 쪽이 받는다. 그래서 이름은 실제 데이터가 쌓이기 전에 바로잡는다 — 아래 "바꾼 이름" 에 옛 이름을 남긴다.
 
 ## 자산
 
-| 뜻 | 쓸 이름 | 쓰지 말 것 |
-|---|---|---|
-| 자산 | `asset` | item, device, equipment, hardware |
-| 자산번호 | `assetNo` | assetCode, assetNumber, tag, label |
-| 시리얼 | `serial` | serialNo, sn |
-| 보유자 | `holder` / `holderId` | owner, user, assignee, possessor |
-| 운영 상태 | `opStatus` | status, state |
-| 사고 상태 | `incidentStatus` | lostStatus, issueStatus |
-| 실사 미확인 | `auditFlag` | checked, verified |
-| 이력 | `event` / `AssetEvent` | log, history, audit, trail |
-| 분류 | `classification` | category, type, kind |
-| 분류별 속성 | `attrs` | properties, meta, custom, extra |
-| 속성 정의 | `attrDef` | fieldDef, schema |
-| 등급 | `cia` | grade, level, rating |
-| 등급 출처 | `ciaSource` | inherited, isManual |
+| 뜻 | 쓸 이름 | 화면의 말 | 쓰지 말 것 |
+|---|---|---|---|
+| 자산 | `asset` | 자산 | item, device, equipment, hardware |
+| 자산번호 | `assetNo` | 자산번호 | assetCode, assetNumber, tag, label |
+| 시리얼 | `serial` | 시리얼 | serialNo, sn |
+| 그 자산을 쓰는 임직원 | `holder` / `holderId` | **사용자** | owner, user, assignee, possessor · 한국어 "보유자" |
+| 운영 상태 | `opStatus` | 운영 상태 | status, state |
+| 사고 상태 | `incidentStatus` | 사고 상태 | lostStatus, issueStatus |
+| 실사에서 확인되지 않음 | `auditUnchecked` | 실사 미확인 | auditFlag, checked, verified |
+| 이력 | `event` / `AssetEvent` | 변경 이력 | log, history, audit, trail |
+| 분류 | `classification` | 분류 | category, type, kind |
+| 분류별 속성 | `attrs` | 분류별 속성 | properties, meta, custom, extra |
+| 속성 정의 | `attrDef` | 속성 정의 | fieldDef, schema |
+| 등급 | `cia` | CIA 등급 | grade, level, rating |
+| 등급 출처 | `ciaSource` | — | inherited, isManual |
+
+**화면과 문서의 말은 "사용자" 하나다.** "보유자" 는 쓰지 않는다 — 가지고 있는 사람이 곧 쓰는 사람이다(2026-11-13). 코드 이름은 `holder` 로 둔다. `user` 는 이 시스템에 로그인하는 계정을 가리키는 이름으로 이미 쓰고 있어, 자산을 쓰는 임직원에 `user` 를 붙이면 둘이 섞인다.
 
 ## 사람과 조직
 
-| 뜻 | 쓸 이름 | 쓰지 말 것 |
-|---|---|---|
-| 임직원 | `person` | employee, member, staff |
-| 시스템 사용자 | `user` | account (계정과 혼동) |
-| 조직 | `org` | department, team, group |
-| 직무 | `jobRole` | position, title, job |
+| 뜻 | 쓸 이름 | 화면의 말 | 쓰지 말 것 |
+|---|---|---|---|
+| 임직원 | `person` | 임직원 | employee, member, staff |
+| 이 시스템에 로그인하는 계정 | `user` | — | account (소프트웨어 계정과 혼동) |
+| 조직 | `org` | 조직 | department, team, group |
+| 직무 | `jobRole` | 직무 | position, title, job |
 
 `person` 과 `user` 는 다르다. 모든 임직원이 이 시스템의 사용자는 아니다.
 
+### 역할
+
+| 역할 | 부르는 말 | 누구 |
+|---|---|---|
+| `USER` | 일반 임직원 | SSO 로 들어오는 임직원 |
+| `ADMIN` | 자산 담당자 | 자산·계정·비용을 다루는 사람 |
+| `SUPERADMIN` | **시스템 운영자** | 1명. 퇴사 처리·폐기·IP 제한·로그인 이력을 다룬다 |
+
+"최고관리자" 라고 쓰지 않는다. 역할표(07-permissions)의 말 하나로 부른다.
+
+권한 표의 동작은 "자산 담당자와 시스템 운영자가 둘 다 하는 것" 과 "시스템 운영자만 하는 것" 둘로 나뉜다. 자산 담당자만 하고 시스템 운영자는 못 하는 동작은 없다. 그래서 `core/domain/auth/policy.ts` 가 묻는 것은 둘이다.
+
+| 묻는 것 | 이름 | 쓰지 말 것 |
+|---|---|---|
+| 역할이 `ADMIN` 이거나 `SUPERADMIN` 인가 | `isAdminOrSuperadmin` | `isAdmin`(정확히 ADMIN 으로 읽힌다) · `isSystemAdmin`(시스템 운영자로 읽힌다) |
+| 역할이 `SUPERADMIN` 인가 | `isSuperadmin` | `isSuper` |
+
+service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수를 부른다(rulebook 03).
+
 ## 소프트웨어와 계약
 
-| 뜻 | 쓸 이름 | 쓰지 말 것 |
-|---|---|---|
-| 소프트웨어 | `software` | app, saas, service, product |
-| 라이선스 플랜 | `licensePlan` / `license_plan` | `licenseTier`, `등급`, `tier` |
-| 좌석 | `seat` | license (좌석 의미로), slot |
-| 계정 | `account` | credential, login |
-| 공용계정 | `sharedAccount` | commonAccount, groupAccount |
-| 계약 | `contract` | subscription, agreement |
-| 실제 결제 | `payment` | billing, charge, invoice |
-| 관리용 월 환산 | `costAccrual` | monthlyCost, amortized |
+| 뜻 | 쓸 이름 | 화면의 말 | 쓰지 말 것 |
+|---|---|---|---|
+| 소프트웨어 | `software` | 소프트웨어 | app, saas, service, product |
+| 라이선스 플랜 | `licensePlan` / `license_plan` | 플랜 | `licenseTier`, `등급`, `tier` |
+| 좌석 | `seat` | 좌석 | license (좌석 의미로), slot |
+| 계정 | `account` | 계정 | credential, login |
+| 그 계정을 쓰는 임직원 | `personId` | 사용자 | 한국어 "보유자" |
+| 공용계정 | `sharedAccount` | 공용계정 | commonAccount, groupAccount |
+| 공용계정 책임자 | `sharedAccountResponsibleId` / `shared_account_responsible_id` | 책임자 | `ownerId`(소유자로 읽힌다) |
+| 그 소프트웨어의 관리자 계정인가 | `isAdmin` (`software_account` 의 칸) | 관리자 | — |
+| 계약 | `contract` | 계약 | subscription, agreement |
+| 실제 결제 | `payment` | 결제 | billing, charge, invoice |
+| 관리용 월 환산 | `costAccrual` | 월 환산 | monthlyCost, amortized |
 
 `payment` 와 `costAccrual` 은 다른 숫자다. "월 비용" 이라는 모호한 이름을 쓰지 않는다.
 
 **라이선스의 종류는 "플랜"(`license_plan`)이다.** "등급" 이라 부르지 않는다 — 이 시스템에는 이미 CIA 등급이 있어 섞인다. Figma 풀·뷰어, MS 365 E3·E5 가 플랜이다. 자산·직무의 `cia` 만 "등급" 이다.
 
+**범주어 "소프트웨어" 는 설치형만이 아니다.** SaaS·내부 시스템·패키지 셋을 담는 상위 개념이다(02-data-model). 좁은 쪽이 `PACKAGE` 다. 라벨 묶음의 코드 이름은 `softwareType`, 지원 종료 판정은 `eolVerdict` 로 한 곳에만 둔다.
+
+### "관리자" 라벨
+
+계정의 `isAdmin` 칸은 화면에서 **"관리자"** 다. 시스템의 역할은 화면에 띄우지 않으므로 겹칠 자리가 없다.
+
+**소프트웨어 이름이 같은 화면에 없으면 `{software.name} 관리자` 로 적는다.**
+
+| 어디 | 어떻게 | 왜 |
+|---|---|---|
+| 소프트웨어 상세 · 계정 관리 목록 | `관리자` | 제목이나 바로 옆 열에 소프트웨어 이름이 있다 |
+| 알림 본문 · 내보내기 파일 | `{software.name} 관리자` | 보낸 글과 파일에는 나중에 맥락이 없다 |
+
+보간하는 값은 `software.name` 이다. `license_plan.name` 이 아니다 — 플랜이 없는 계정(관리 전용·내부 시스템)에는 보간할 값이 없다.
+
+## 표의 한국어 이름
+
+화면의 메뉴·제목과 문서가 표를 부를 때 쓰는 말이다.
+
+| 표 | 한국어 |
+|---|---|
+| `AppSetting` | 앱 설정 |
+| `Attachment` | 첨부자료 |
+| `ChangeLog` | 변경 이력 |
+| `IpAllowlist` | IP 허용목록 |
+| `LoginLog` | 로그인 이력 |
+| `ContractTarget` | 계약 대상 |
+| `FxRate` | 환율 |
+| `OsEol` | OS 지원 종료 |
+| `HwSupport` | 기기 지원 종료 |
+| `NotificationLog` | 알림 이력 |
+| `PermissionChange` | 권한 변경 이력 |
+| `PersonDisposal` | 임직원 개인정보 파기 이력 |
+
+`SoftwareAccount` · `SharedAccountAccess` · `EolReview` · `IpSetting` 은 지금 이름 그대로 둔다(2026-11-12, 03-decisions 3-1). "변경 이력" 은 띄어 쓴다 — 02-terms 는 붙여 적었으나 화면이 띄어 쓰고 있어 그쪽에 맞췄다(2026-11-13).
+
 ## 상태값
 
-enum 값은 SCREAMING_SNAKE 로 쓰고 아래 목록을 벗어나지 않는다.
+enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **값마다 화면의 말과 뜻을 적는다.** 화면에 나오지 않는 값은 화면의 말에 `—` 를 적는다. 이 표가 정본이고 `tests/arch/glossary.test.ts` 가 스키마의 enum(값이 빠짐없이 같은가)과 화면 라벨(말이 같은가)을 맞댄다.
 
-| 축 | 값 |
-|---|---|
-| `OpStatus` | `IN_USE` `WIPE_PENDING` `IN_STOCK` `REPAIR` `DISPOSED` |
-| `IncidentStatus` | `NONE` `SUSPECT_LOST` `INVESTIGATING` `LOST` |
-| `CiaSource` | `INHERITED` `MANUAL` |
-| `LoginResult` | `SUCCESS` `FAIL` `BLOCKED` |
-| `PersonStatus` | `ACTIVE` `LEAVE` `LEFT` |
-| `ChangeAction` | `CREATE` `UPDATE` `DELETE` |
-| `AccountStatus` | `ACTIVE` `SUSPENDED` `CLOSED` |
-| `SoftwareType` | `SAAS` `INTERNAL` `PACKAGE` |
-| `ContractCycle` | `ANNUAL` `MONTHLY` `ONETIME` |
+| 축 | 값 | 화면의 말 | 뜻 |
+|---|---|---|---|
+| `OpStatus` | `IN_USE` | 사용 중 | 임직원이 쓰고 있다 |
+| `OpStatus` | `WIPE_REQUIRED` | 초기화 필요 | 돌려받았으나 아직 초기화하지 않았다. 데이터가 남아 있어 다른 사람에게 줄 수 없다. 담당자가 초기화해야 한다 |
+| `OpStatus` | `IN_STOCK` | 재고 | 초기화를 마쳤고 줄 수 있다 |
+| `OpStatus` | `REPAIR` | 수리 중 | 수리에 들어가 있다 |
+| `OpStatus` | `DISPOSED` | 폐기 | 폐기했다. 되돌리지 않는다 |
+| `IncidentStatus` | `NONE` | — | 사고가 없다 |
+| `IncidentStatus` | `SUSPECT_LOST` | 분실 의심 | 분실 신고가 들어왔고 사용자가 다시 확인하는 중이다 |
+| `IncidentStatus` | `INVESTIGATING` | 조사 중 | 담당자가 판정하기 전이다. 실사에서 유예가 지난 자산도 여기로 온다 |
+| `IncidentStatus` | `LOST` | 분실 | 분실로 확정했다 |
+| `CiaSource` | `INHERITED` | 직무에서 물려받음 | 등급을 사용자의 직무에서 받았다 |
+| `CiaSource` | `MANUAL` | 직접 지정 | 등급을 사람이 손으로 정했다 |
+| `LoginResult` | `SUCCESS` | 성공 | 로그인했다 |
+| `LoginResult` | `FAIL` | 실패 | 아이디나 비밀번호가 틀렸다 |
+| `LoginResult` | `BLOCKED` | 거부 | 맞게 넣었으나 IP 제한이나 차단으로 막았다 |
+| `PersonStatus` | `ACTIVE` | 재직 | 일하고 있다 |
+| `PersonStatus` | `ON_LEAVE` | 휴직 | 쉬는 중이고 돌아온다. 자산과 계정을 그대로 둔다 |
+| `PersonStatus` | `LEFT` | 퇴사 | 떠났다. 되돌리지 않는다 |
+| `ChangeAction` | `CREATE` | 생성 | 새로 만들었다 |
+| `ChangeAction` | `UPDATE` | 편집 | 있는 것을 고쳤다 |
+| `ChangeAction` | `DELETE` | 삭제 | 지웠다 |
+| `AccountStatus` | `ACTIVE` | 활성 | 쓰고 있다. 좌석을 차지한다 |
+| `AccountStatus` | `SUSPENDED` | 비활성 | 잠시 막아 두었다. 공급자 쪽 계정은 남아 있다. 해제로 가는 중간 단계다 |
+| `AccountStatus` | `RELEASED` | 해제됨 | 거둬들여 원장에서 끝냈다. 공급자 쪽 계정을 지운 뒤에 누른다. 행은 이력으로 남고 되돌리지 않는다 |
+| `SoftwareType` | `SAAS` | SaaS | 공급자가 운영하는 서비스 |
+| `SoftwareType` | `INTERNAL` | 내부 시스템 | 회사가 직접 운영하는 시스템 |
+| `SoftwareType` | `PACKAGE` | 패키지 | 기기에 설치하는 소프트웨어 |
+| `ContractCycle` | `ANNUAL` | 연간 | 한 해에 한 번 낸다 |
+| `ContractCycle` | `MONTHLY` | 월간 | 달마다 낸다 |
+| `ContractCycle` | `ONETIME` | 일회성 | 한 번만 낸다 |
+| `EolVerdict` | `UPGRADE` | OS 업그레이드 필요 | 기기가 상위 OS 를 지원한다. 올리면 된다 |
+| `EolVerdict` | `REPLACE` | 기기 교체 | 기기가 상위 OS 를 지원하지 않는다 |
+| `EolVerdict` | `HOLD` | 판정 보류 | 에디션이나 상위 OS 지원을 몰라 정하지 못했다 |
+| `ExportOrigin` | `SCHEDULE` | 자동 | 매월 1일의 예약 작업이 만들었다 |
+| `ExportOrigin` | `CATCH_UP` | 보정 | 놓친 달을 다음 날의 작업이 채웠다 |
+| `ExportOrigin` | `MANUAL` | 수동 | 사람이 화면에서 만들었다 |
+| `ImportStatus` | `READY` | 미리보기 | 올렸고 아직 적용하지 않았다 |
+| `ImportStatus` | `APPLIED` | 적용함 | 원장에 반영했다 |
+| `ImportStatus` | `DISCARDED` | 버림 | 적용하지 않고 버렸다 |
+| `ImportStatus` | `REVERTED` | 되돌림 | 적용했다가 칸을 되돌렸다 |
+| `ConflictMatch` | `ASSET_NO_ONLY` | 자산번호만 맞음 | 자산번호는 같은데 시리얼이 다르다 |
+| `ConflictMatch` | `SERIAL_ONLY` | 시리얼만 맞음 | 시리얼은 같은데 자산번호가 다르다 |
+| `ConflictMatch` | `DIFFERENT_ASSETS` | 자산번호와 시리얼이 서로 다른 자산 | 자산번호와 시리얼이 각각 다른 자산을 가리킨다 |
+| `AuditRoundStatus` | `OPEN` | — | 실사 회차가 열려 있다. 열린 회차는 하나뿐이다 |
+| `AuditRoundStatus` | `CLOSED` | — | 실사 회차를 마감했다 |
+| `AuditItemStatus` | `PENDING` | 아직 | 이 회차에서 아직 확인하지 않았다 |
+| `AuditItemStatus` | `CHECKED` | 확인함 | 눈으로 확인했다 |
+| `AuditItemStatus` | `MISSING` | 미확인 · 유예 중 | 마감 때까지 확인하지 못했다. 1개월 유예가 돈다 |
+| `AuditItemStatus` | `ESCALATED` | 조사 대상 | 유예가 지나도 확인되지 않아 조사 대상으로 올렸다 |
 
 `EXPIRED` 라는 상태는 없다. 보증과 내용연수는 날짜일 뿐 상태가 아니다.
+
+## 바꾼 이름
+
+이력에는 옛 이름이 남아 있다. 읽을 때 여기서 찾는다.
+
+| 옛 이름 | 지금 이름 | 왜 | 언제 |
+|---|---|---|---|
+| `AccountStatus.CLOSED` | `RELEASED` | 단추 "해제"·동작 `releaseAccount` 와 다른 말이었다 | 2026-11-13 |
+| `OpStatus.WIPE_PENDING` · "초기화 대기" | `WIPE_REQUIRED` · "초기화 필요" | 기다리는 것이 아니라 해야 하는 것이다 | 2026-11-13 |
+| `PersonStatus.LEAVE` | `ON_LEAVE` | `LEFT`(퇴사)와 한 글자 차이였다 | 2026-11-13 |
+| 이벤트 `PERSON_LEAVE` | `PERSON_LEFT` | 퇴사 처리를 남기는 이벤트인데 휴직으로 읽혔다 | 2026-11-13 |
+| `asset.auditFlag` · `audit_flag` | `auditUnchecked` · `audit_unchecked` | flag 가 무엇의 표시인지 말하지 않았다 | 2026-11-13 |
+| `software_account.ownerId` · `owner_id` | `sharedAccountResponsibleId` · `shared_account_responsible_id` | owner 는 소유자로 읽혔다. 공용계정의 책임자다 | 2026-11-13 |
+| 이벤트 `SHARED_OWNER_CHANGE` · 사유 `OWNER_LEFT` | `SHARED_RESPONSIBLE_CHANGE` · `RESPONSIBLE_LEFT` | 위와 같다 | 2026-11-13 |
+| `policy.isAdmin` · `isSuper` | `isAdminOrSuperadmin` · `isSuperadmin` | 계정의 `isAdmin` 칸과 이름이 같고 뜻이 달랐다 | 2026-11-13 |
+| 작업 `wipe-pending-remind` · 알림 종류 `WIPE_PENDING` | `wipe-required-remind` · `WIPE_REQUIRED` | 운영 상태의 이름을 따른다 | 2026-11-13 |
+| 화면의 "보유자" | "사용자" | 한 가지 말로 부른다 | 2026-11-13 |
+| 화면의 "최고관리자" | "시스템 운영자" | 역할표의 말 하나로 부른다 | 2026-11-13 |
+| 화면의 "접속 기록" · "첨부" | "로그인 이력" · "첨부자료" | 표의 한국어 이름과 같게 | 2026-11-13 |
+| 변경 이력의 동작 "추가 · 수정" | "생성 · 편집" | 02-terms 확정(2026-11-06)이 화면에 반영되지 않았었다 | 2026-11-13 |
+
+자산 이력(`asset_event` 의 before·after)을 읽는 `modules/lifecycle/reads.ts` 의 `shapeOf` 가 `WIPE_PENDING` 과 `auditFlag` 를 지금 이름으로 받아 준다. 변경 이력의 이벤트 이름은 그때 적힌 글자 그대로 보인다.
 
 ## 함수 이름
 
@@ -77,7 +211,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 목록을 벗어나지 않는다.
 | 상태 변경 | 동사 | `assign`, `acceptReturn`, `completeWipe` |
 | 변환 | `to` | `toDto`, `toDomain` |
 
-`handle`, `process`, `manage`, `doSomething` 같은 이름을 쓰지 않는다. 무엇을 하는지 드러나지 않는다.
+`handle`, `process`, `manage`, `doSomething` 같은 이름을 쓰지 않는다. 무엇을 하는지 드러나지 않는다. service 함수의 접두어 표는 rulebook 03 에 있다.
 
 ## 한국어 문구
 

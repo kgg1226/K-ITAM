@@ -2,7 +2,7 @@
 // 금액 칸은 canSeeCost 가 거른다. 없는 것과 0 을 구분할 수 있게 undefined 로 뺀다.
 
 export type SoftwareType = 'SAAS' | 'INTERNAL' | 'PACKAGE'
-export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'CLOSED'
+export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'RELEASED'
 
 /** 라이선스의 종류. "등급" 이라 부르지 않는다 — CIA 등급과 섞인다. */
 export type PlanDto = {
@@ -53,8 +53,8 @@ export type AccountDto = {
   isAdmin: boolean
   consumesSeat: boolean
   isShared: boolean
-  ownerId: string | null
-  ownerName: string | null
+  sharedAccountResponsibleId: string | null
+  sharedAccountResponsibleName: string | null
   /**
    * 그 서비스에서의 계정 식별자. 남의 계정은 관리자에게만 온다 — 07-permissions.
    * 없는 것과 가려진 것을 구분할 수 있게 필드를 아예 뺀다.
@@ -80,9 +80,9 @@ export type ReclaimRowDto = {
   personName: string
   /**
    * 할 일이 다르다. `HOLDER_LEFT` 는 계정을 지우고 해제하는 일,
-   * `OWNER_LEFT` 는 책임자를 새로 지정하는 일이다 — 03-flows 10.
+   * `RESPONSIBLE_LEFT` 는 책임자를 새로 지정하는 일이다 — 03-flows 10.
    */
-  reason: 'HOLDER_LEFT' | 'OWNER_LEFT'
+  reason: 'HOLDER_LEFT' | 'RESPONSIBLE_LEFT'
 }
 
 /** 공용계정 접근 가능자 기록. 시점마다 쌓인다 — 현재 명단을 덮어쓰지 않는다. */

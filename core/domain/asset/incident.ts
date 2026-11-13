@@ -46,5 +46,5 @@ export function applyIncident(asset: Asset, action: IncidentAction): Asset {
     throw new Conflict(`사고 상태가 ${LABEL[asset.incidentStatus]} 인 자산에는 할 수 없는 처리입니다.`)
   }
   const judged = action === 'CONFIRM' || action === 'DISMISS'
-  return { ...asset, incidentStatus: to, auditFlag: judged ? false : asset.auditFlag }
+  return { ...asset, incidentStatus: to, auditUnchecked: judged ? false : asset.auditUnchecked }
 }

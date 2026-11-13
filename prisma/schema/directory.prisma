@@ -1,18 +1,18 @@
 /// 직무와 CIA 등급. 자산 배정 시 이 등급이 자산으로 복사된다.
 /// docs/design/02-data-model.md 의 job_role.
 model JobRole {
-  id      String @id @default(uuid()) @db.Uuid
-  name    String @unique
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
   /// 1~3. 기밀성 / 무결성 / 가용성
-  ciaC    Int    @default(1) @map("cia_c")
-  ciaI    Int    @default(1) @map("cia_i")
-  ciaA    Int    @default(1) @map("cia_a")
-  order   Int    @default(0)
-  version Int    @default(0)
+  ciaC      Int      @default(1) @map("cia_c")
+  ciaI      Int      @default(1) @map("cia_i")
+  ciaA      Int      @default(1) @map("cia_a")
+  order     Int      @default(0)
+  version   Int      @default(0)
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  people  Person[]
+  people Person[]
 
   @@map("job_role")
 }

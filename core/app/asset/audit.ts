@@ -16,8 +16,8 @@ async function load(repos: Repos, assetId: string) {
 /** 확인. 실사 미확인 표시가 있으면 내린다. 확인 자체가 이력이다 — 표시가 없어도 남긴다. */
 export async function recordAuditCheck(repos: Repos, input: { assetId: string; actorId: string }) {
   const before = await load(repos, input.assetId)
-  const after = { ...before, auditFlag: false }
-  if (before.auditFlag) await repos.asset.save(after)
+  const after = { ...before, auditUnchecked: false }
+  if (before.auditUnchecked) await repos.asset.save(after)
   await repos.event.append({
     assetId: before.id, type: 'AUDIT_CHECK', before, after,
     actorId: input.actorId, source: 'ui',
@@ -27,7 +27,7 @@ export async function recordAuditCheck(repos: Repos, input: { assetId: string; a
 /** 회차 마감 때 확인하지 못한 자산 — 실사 미확인 표시. */
 export async function recordAuditMiss(repos: Repos, input: { assetId: string; actorId: string }) {
   const before = await load(repos, input.assetId)
-  const after = { ...before, auditFlag: true }
+  const after = { ...before, auditUnchecked: true }
   await repos.asset.save(after)
   await repos.event.append({
     assetId: before.id, type: 'AUDIT_MISS', before, after,

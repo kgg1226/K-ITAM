@@ -11,7 +11,7 @@ import { BlockActions } from './block-actions'
 const RESULTS: LoginResultDto[] = ['SUCCESS', 'FAIL', 'BLOCKED']
 
 /**
- * 접속 기록과 자동 차단. 최고관리자만 연다 — 비용처럼 조회도 제한한다(07-permissions).
+ * 로그인 이력과 자동 차단. 시스템 운영자만 연다 — 비용처럼 조회도 제한한다(07-permissions).
  * 살아 있는 차단을 위에 둔다. 막힌 IP 를 풀어 주는 것이 이 화면에서 가장 급한 일이다.
  */
 export default async function AccessLogPage(props: {

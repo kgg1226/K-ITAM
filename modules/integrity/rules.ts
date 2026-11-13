@@ -19,7 +19,7 @@ export const COLUMNS = {
   '보증 만료일': 'warrantyUntil',
   '내용연수 만료일': 'eolUntil',
   '운영 상태': 'opStatus',
-  보유자: 'holderEmail',
+  사용자: 'holderEmail',
 } as const
 
 export type Field = (typeof COLUMNS)[keyof typeof COLUMNS]
@@ -82,7 +82,7 @@ export function readRow(header: Header, cells: string[]): RowValues {
   return out
 }
 
-const OP_CODES: OpStatus[] = ['IN_USE', 'WIPE_PENDING', 'IN_STOCK', 'REPAIR', 'DISPOSED']
+const OP_CODES: OpStatus[] = ['IN_USE', 'WIPE_REQUIRED', 'IN_STOCK', 'REPAIR', 'DISPOSED']
 
 /** 운영 상태 열 — 화면의 이름이나 코드. 모르는 값이면 null. */
 export function readOpStatus(v: string): OpStatus | null {
@@ -140,18 +140,18 @@ export function matchRow(csv: { assetNo?: string; serial?: string }, byNo: Found
   return { kind: 'NEW' }
 }
 
-// ── 운영 상태·보유자 (03-flows 14 "전이표로 한 번에 갈 수 있을 때만") ─────────
+// ── 운영 상태·사용자 (03-flows 14 "전이표로 한 번에 갈 수 있을 때만") ─────────
 
 export type Action = 'ASSIGN' | 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' | 'REPAIR_OUT' | 'DISPOSE'
 
 export type TransitionPlan =
   | { kind: 'NONE' }
-  | { kind: 'ACTION'; action: Action; holderId?: string; repairTo?: 'IN_USE' | 'WIPE_PENDING' }
+  | { kind: 'ACTION'; action: Action; holderId?: string; repairTo?: 'IN_USE' | 'WIPE_REQUIRED' }
   | { kind: 'ERROR'; message: string }
 
 const label = (s: OpStatus) => common.opStatus[s] ?? s
 
-/** 지금 상태에서 CSV 가 적은 상태·보유자로 **한 단계**에 갈 수 있으면 그 동작, 아니면 오류. */
+/** 지금 상태에서 CSV 가 적은 상태·사용자로 **한 단계**에 갈 수 있으면 그 동작, 아니면 오류. */
 export function planTransition(
   cur: { opStatus: OpStatus; holderId: string | null },
   want: { opStatus?: OpStatus; holderId?: string },
@@ -163,7 +163,7 @@ export function planTransition(
   }
   if (to === undefined) return { kind: 'NONE' }
   if (to !== 'IN_USE' && !sameHolder) {
-    return { kind: 'ERROR', message: '보유자는 사용 중으로 배정할 때만 바꿉니다.' }
+    return { kind: 'ERROR', message: '사용자는 사용 중으로 배정할 때만 바꿉니다.' }
   }
   if (to === cur.opStatus) {
     return sameHolder
@@ -177,17 +177,17 @@ export function planTransition(
     case 'IN_STOCK>IN_USE':
       return want.holderId
         ? { kind: 'ACTION', action: 'ASSIGN', holderId: want.holderId }
-        : { kind: 'ERROR', message: '사용 중으로 바꾸려면 보유자(이메일)를 함께 적습니다.' }
-    case 'IN_USE>WIPE_PENDING':
+        : { kind: 'ERROR', message: '사용 중으로 바꾸려면 사용자(이메일)를 함께 적습니다.' }
+    case 'IN_USE>WIPE_REQUIRED':
       return { kind: 'ACTION', action: 'RETURN' }
-    case 'WIPE_PENDING>IN_STOCK':
+    case 'WIPE_REQUIRED>IN_STOCK':
       return { kind: 'ACTION', action: 'WIPE_DONE' }
     case 'REPAIR>IN_USE':
       return sameHolder
         ? { kind: 'ACTION', action: 'REPAIR_OUT', repairTo: 'IN_USE' }
-        : { kind: 'ERROR', message: '수리를 마치면 원래 보유자에게 돌려줍니다. 다른 사람이면 회수 절차를 탑니다.' }
-    case 'REPAIR>WIPE_PENDING':
-      return { kind: 'ACTION', action: 'REPAIR_OUT', repairTo: 'WIPE_PENDING' }
+        : { kind: 'ERROR', message: '수리를 마치면 원래 사용자에게 돌려줍니다. 다른 사람이면 회수 절차를 탑니다.' }
+    case 'REPAIR>WIPE_REQUIRED':
+      return { kind: 'ACTION', action: 'REPAIR_OUT', repairTo: 'WIPE_REQUIRED' }
     default:
       if (to === 'REPAIR') return { kind: 'ACTION', action: 'REPAIR_IN' }
       if (to === 'DISPOSED') return { kind: 'ACTION', action: 'DISPOSE' }
@@ -197,7 +197,7 @@ export function planTransition(
 
 // ── 칸 비교 ──────────────────────────────────────────────
 
-/** IMPORT_UPDATE 가 바꾸고 되돌리기가 되돌리는 칸 — 상태·보유자·사고·실사·CIA 는 들지 않는다. */
+/** IMPORT_UPDATE 가 바꾸고 되돌리기가 되돌리는 칸 — 상태·사용자·사고·실사·CIA 는 들지 않는다. */
 export const DESCRIPTIVE = [
   'name', 'serial', 'classId', 'attrs', 'model', 'osProduct', 'osRelease', 'osEdition', 'warrantyUntil', 'eolUntil',
 ] as const

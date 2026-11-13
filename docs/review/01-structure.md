@@ -915,6 +915,8 @@ DB 덤프(04:00)·백업 검증(05:00)도 표에 있으나 그것은 backup 컨�
 
 **넷은 모듈에, 하나는 core 에 있다.** 위 "왜 단계 9 에 넣지 않는가" 는 "다섯 다 모듈의 일" 이라고 적었지만 `notification_log` 는 모듈의 표가 아니다 — `tests/arch/layer.test.ts` 의 `CORE_TABLE` 에 *"알림 기록. core/app/notify 의 notify() 로만 쓴다"* 로 올라 있다. 모듈이 지우면 층 가드가 빨개진다. 그래서 표의 주인인 `core/app/notify` 가 지운다. "주인이 가진다" 는 원칙은 다섯 모두 같다.
 
+> **이름이 바뀌었다(2026-11-13).** 아래 표의 `wipe-pending-remind` · `runWipePendingReminder` 는 지금 `wipe-required-remind` · `runWipeRequiredReminder` 다. 운영 상태 `WIPE_PENDING` 을 `WIPE_REQUIRED`("초기화 필요")로 바꾸며 따라갔다(06-glossary "바꾼 이름"). 이 기록은 그때의 이름으로 둔다.
+
 **닫는 기준 1 — 등록되고, 이어서 두 번 돌아도 결과가 같다.** `tests/app/jobs.db.test.ts` 가 다섯을 **`allJobs()` 에서 이름으로 꺼내** 시계를 고정하고 두 번씩 돌려, 작업이 바꿀 수 있는 표 여섯(자산·자산 이력·접속 기록·알림·변경 이력·사람)이 두 번째 실행 뒤에 같은지 본다. 함수를 직접 부르지 않는 이유는 아래 "함께 찾은 것" 이다. 경계는 주인 모듈의 `jobs.db.test.ts` 가 시각을 넘겨 본다.
 
 | 무엇 | 장치 | 확인 |

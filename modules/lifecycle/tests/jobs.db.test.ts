@@ -1,11 +1,11 @@
 // DB 를 쓰는 테스트다. npm run test:db 로 돌린다.
-// lifecycle 의 일일 작업 둘 — 초기화 대기 알림(48시간마다)과 asset_event 3년 정리(리뷰 01 R-14).
+// lifecycle 의 일일 작업 둘 — 초기화 필요 알림(48시간마다)과 asset_event 3년 정리(리뷰 01 R-14).
 // 잠금은 겹침만 막는다. 이어서 두 번 돌아도 결과가 같다는 것을 여기서 보인다(05-operations).
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import { dayIndex, kstToday } from '@/core/domain/day'
-import { runAssetEventCleanup, runWipePendingReminder } from '../service'
+import { runAssetEventCleanup, runWipeRequiredReminder } from '../service'
 
 /** 이력 기록을 일부러 실패시키는 스위치 — 기록이 실패하면 삭제도 되돌아가는지 본다(05-test). */
 const logFault = vi.hoisted(() => ({ on: false }))
@@ -31,33 +31,33 @@ const nine = new Date('2026-11-12T00:00:00Z')
 const EVEN = dayIndex(kstToday(nine)) % 2 === 0 ? nine : new Date(nine.getTime() + DAY)
 const ODD = new Date(EVEN.getTime() + DAY)
 
-async function asset(assetNo: string, opStatus: 'WIPE_PENDING' | 'IN_STOCK' | 'IN_USE' = 'WIPE_PENDING') {
+async function asset(assetNo: string, opStatus: 'WIPE_REQUIRED' | 'IN_STOCK' | 'IN_USE' = 'WIPE_REQUIRED') {
   return prisma.asset.create({ data: { assetNo, name: `노트북 ${assetNo}`, opStatus } })
 }
 
-const reminders = () => prisma.notificationLog.findMany({ where: { kind: 'WIPE_PENDING' }, orderBy: { dedupeKey: 'asc' } })
+const reminders = () => prisma.notificationLog.findMany({ where: { kind: 'WIPE_REQUIRED' }, orderBy: { dedupeKey: 'asc' } })
 
-describe('초기화 대기 알림 — 48시간마다 (03-flows 6)', () => {
-  it('초기화 대기인 자산만 적어 알림 하나를 만든다', async () => {
+describe('초기화 필요 알림 — 48시간마다 (03-flows 6)', () => {
+  it('초기화가 필요한 자산만 적어 알림 하나를 만든다', async () => {
     await asset('T-1')
     await asset('T-2')
     await asset('T-3', 'IN_STOCK')
     await asset('T-4', 'IN_USE')
 
-    expect(await runWipePendingReminder(EVEN)).toEqual({ due: true, pending: 2, notified: true })
+    expect(await runWipeRequiredReminder(EVEN)).toEqual({ due: true, pending: 2, notified: true })
     const [n] = await reminders()
     expect(n!.title).toContain('2대')
     expect(n!.body).toContain('T-1')
     expect(n!.body).toContain('T-2')
     expect(n!.body).not.toContain('T-3')
     expect(n!.body).not.toContain('T-4')
-    expect(n!.dedupeKey).toBe(`WIPE_PENDING:${kstToday(EVEN)}`)
+    expect(n!.dedupeKey).toBe(`WIPE_REQUIRED:${kstToday(EVEN)}`)
   })
 
   it('이어서 두 번 돌려도 알림은 하나다', async () => {
     await asset('T-1')
-    const first = await runWipePendingReminder(EVEN)
-    const second = await runWipePendingReminder(EVEN)
+    const first = await runWipeRequiredReminder(EVEN)
+    const second = await runWipeRequiredReminder(EVEN)
     expect(first.notified).toBe(true)
     // 두 번째는 dedupeKey 가 막는다. 센 수는 같다.
     expect(second).toEqual({ due: true, pending: 1, notified: false })
@@ -66,12 +66,12 @@ describe('초기화 대기 알림 — 48시간마다 (03-flows 6)', () => {
 
   it('하루 건너 한 번이다 — 사이 날에는 만들지 않고, 이틀 뒤에 다시 만든다', async () => {
     await asset('T-1')
-    await runWipePendingReminder(EVEN)
-    expect(await runWipePendingReminder(ODD)).toEqual({ due: false, pending: 0, notified: false })
+    await runWipeRequiredReminder(EVEN)
+    expect(await runWipeRequiredReminder(ODD)).toEqual({ due: false, pending: 0, notified: false })
     expect(await reminders()).toHaveLength(1)
 
     const next = new Date(EVEN.getTime() + 2 * DAY)
-    expect(await runWipePendingReminder(next)).toEqual({ due: true, pending: 1, notified: true })
+    expect(await runWipeRequiredReminder(next)).toEqual({ due: true, pending: 1, notified: true })
     const keys = (await reminders()).map((n) => n.dedupeKey!.split(':')[1]!)
     // 두 알림의 날짜가 정확히 이틀 떨어져 있다 — 48시간.
     expect(dayIndex(keys[1]!) - dayIndex(keys[0]!)).toBe(2)
@@ -81,7 +81,7 @@ describe('초기화 대기 알림 — 48시간마다 (03-flows 6)', () => {
     await asset('T-1')
     // 2026-10-27 09:00(KST) 부터 9일. 10월 31일과 11월 1일을 지난다.
     const start = new Date('2026-10-27T00:00:00Z')
-    for (let i = 0; i < 9; i++) await runWipePendingReminder(new Date(start.getTime() + i * DAY))
+    for (let i = 0; i < 9; i++) await runWipeRequiredReminder(new Date(start.getTime() + i * DAY))
     const days = (await reminders()).map((n) => dayIndex(n.dedupeKey!.split(':')[1]!))
     expect(days.length).toBeGreaterThanOrEqual(4)
     expect(days.slice(1).map((d, i) => d - days[i]!)).toEqual(days.slice(1).map(() => 2))
@@ -91,18 +91,18 @@ describe('초기화 대기 알림 — 48시간마다 (03-flows 6)', () => {
     await asset('T-1')
     const eight = new Date(EVEN.getTime() - 3_600_000)
     expect(kstToday(eight)).toBe(kstToday(EVEN))
-    expect((await runWipePendingReminder(eight)).due).toBe(true)
+    expect((await runWipeRequiredReminder(eight)).due).toBe(true)
   })
 
-  it('초기화 대기인 자산이 없으면 만들지 않는다', async () => {
+  it('초기화가 필요한 자산이 없으면 만들지 않는다', async () => {
     await asset('T-1', 'IN_STOCK')
-    expect(await runWipePendingReminder(EVEN)).toEqual({ due: true, pending: 0, notified: false })
+    expect(await runWipeRequiredReminder(EVEN)).toEqual({ due: true, pending: 0, notified: false })
     expect(await reminders()).toHaveLength(0)
   })
 
   it('스무 대까지만 적고 나머지는 수로 줄인다', async () => {
     for (let i = 1; i <= 22; i++) await asset(`T-${String(i).padStart(2, '0')}`)
-    expect((await runWipePendingReminder(EVEN)).pending).toBe(22)
+    expect((await runWipeRequiredReminder(EVEN)).pending).toBe(22)
     const [n] = await reminders()
     expect(n!.title).toContain('22대')
     expect(n!.body).toContain('T-20')

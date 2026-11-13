@@ -130,40 +130,40 @@ async function main() {
     for (const p of people.slice(0, 4)) {
       await assignAccount(ctx, {
         softwareId: figma, planId: figmaFull.id, personId: p,
-        isAdmin: false, consumesSeat: true, isShared: false, ownerId: null, loginId: null,
+        isAdmin: false, consumesSeat: true, isShared: false, sharedAccountResponsibleId: null, loginId: null,
       })
     }
     // 뷰어 둘 — 좌석을 세지 않는다
     for (const p of people.slice(0, 2)) {
       await assignAccount(ctx, {
         softwareId: figma, planId: figmaViewer.id, personId: p,
-        isAdmin: false, consumesSeat: false, isShared: false, ownerId: null, loginId: null,
+        isAdmin: false, consumesSeat: false, isShared: false, sharedAccountResponsibleId: null, loginId: null,
       })
     }
     // E3 4/4 — 꽉 찼다
     for (const p of people.slice(0, 4)) {
       await assignAccount(ctx, {
         softwareId: ms, planId: msE3.id, personId: p,
-        isAdmin: false, consumesSeat: true, isShared: false, ownerId: null, loginId: null,
+        isAdmin: false, consumesSeat: true, isShared: false, sharedAccountResponsibleId: null, loginId: null,
       })
     }
     // 올 앱 3/2 — 상한을 넘겼다. 경고하고 허용한다 (03-flows 10)
     for (const p of people.slice(0, 3)) {
       await assignAccount(ctx, {
         softwareId: adobe, planId: adobePlan.id, personId: p,
-        isAdmin: false, consumesSeat: true, isShared: false, ownerId: null, loginId: null,
+        isAdmin: false, consumesSeat: true, isShared: false, sharedAccountResponsibleId: null, loginId: null,
       })
     }
     // 좌석을 차지하지 않는 관리 전용 계정
     await assignAccount(ctx, {
       softwareId: ms, planId: null, personId: people[0]!,
-      isAdmin: true, consumesSeat: false, isShared: false, ownerId: null, loginId: 'ms-admin',
+      isAdmin: true, consumesSeat: false, isShared: false, sharedAccountResponsibleId: null, loginId: 'ms-admin',
     })
     // 공용계정 — 책임자와 접근 가능자 명단이 함께 있어야 한다
     await assignAccount(ctx, {
       softwareId: hwp, planId: null, personId: null,
       isAdmin: true, consumesSeat: false, isShared: true,
-      ownerId: people[1]!, loginId: 'hwp-license',
+      sharedAccountResponsibleId: people[1]!, loginId: 'hwp-license',
       access: [people[1]!, people[2]!],
     })
   }
@@ -181,7 +181,7 @@ async function main() {
     })
     await assignAccount(ctx, {
       softwareId: hwp, planId: zero.id, personId: people[4]!,
-      isAdmin: false, consumesSeat: true, isShared: false, ownerId: null, loginId: null,
+      isAdmin: false, consumesSeat: true, isShared: false, sharedAccountResponsibleId: null, loginId: null,
     })
 
     // 해지한 계약 — 현황에 "해지 날짜" 가 떠야 한다

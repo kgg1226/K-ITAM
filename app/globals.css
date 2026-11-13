@@ -867,7 +867,7 @@ main { padding: 24px 28px; min-width: 0; }
   height: 28px; border: 1px solid var(--bd2); border-radius: 6px;
   background: var(--bg); color: var(--tx); padding: 0 6px; font-size: 12.5px;
 }
-.accounts__owner { font-size: 12.5px; color: var(--tx2); margin-left: 6px; }
+.accounts__responsible { font-size: 12.5px; color: var(--tx2); margin-left: 6px; }
 .accounts__note { font-size: 11.5px; color: var(--tx3); margin: 10px 0 0; }
 
 /* 회수 대기. 놓치면 퇴사자 계정이 그대로 산다 — 목록 맨 위에 경고색으로 둔다. */

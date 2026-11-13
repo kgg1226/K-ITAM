@@ -9,13 +9,13 @@ import { ko } from '../locales/ko'
 import { AccountRows } from './account-rows'
 import { ReclaimBlock } from './reclaim-block'
 
-const STATUSES: AccountStatus[] = ['ACTIVE', 'SUSPENDED', 'CLOSED']
+const STATUSES: AccountStatus[] = ['ACTIVE', 'SUSPENDED', 'RELEASED']
 
 type Query = {
   softwareId?: string
   personId?: string
   status?: string
-  closed?: string
+  released?: string
 }
 
 function pick<T extends string>(value: string | undefined, allowed: readonly T[]): T | undefined {
@@ -47,7 +47,7 @@ export default async function AccountListPage(props: {
       softwareId: pick(q.softwareId, software.map((s) => s.id)),
       personId: all ? pick(q.personId, people.map((p) => p.id)) : undefined,
       status: pick(q.status, STATUSES),
-      includeClosed: q.closed === '1',
+      includeReleased: q.released === '1',
     }),
     all ? listReclaimPending(ctx) : Promise.resolve([]),
   ])
@@ -103,8 +103,8 @@ export default async function AccountListPage(props: {
             </select>
           </div>
           <label className="inline-check">
-            <input type="checkbox" name="closed" value="1" defaultChecked={q.closed === '1'} />
-            {ko.includeClosed}
+            <input type="checkbox" name="released" value="1" defaultChecked={q.released === '1'} />
+            {ko.includeReleased}
           </label>
           <button type="submit" className="btn">
             {ko.apply}

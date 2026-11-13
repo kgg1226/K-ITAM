@@ -154,7 +154,7 @@ export type IncidentAssetDto = {
   holderName: string | null
   opStatus: string
   incidentStatus: 'NONE' | 'SUSPECT_LOST' | 'INVESTIGATING' | 'LOST'
-  auditFlag: boolean
+  auditUnchecked: boolean
   /** 기밀성 등급. 체크리스트에서 개인정보·기밀 확인을 먼저 할 자산을 가린다(03-flows 8). */
   ciaC: number
   version: number
@@ -162,12 +162,12 @@ export type IncidentAssetDto = {
 
 const INCIDENT_SELECT = {
   id: true, assetNo: true, name: true, holderId: true, opStatus: true, incidentStatus: true,
-  auditFlag: true, ciaC: true, version: true, holder: { select: { name: true } },
+  auditUnchecked: true, ciaC: true, version: true, holder: { select: { name: true } },
 } as const
 
 function toIncidentDto(r: {
   id: string; assetNo: string; name: string; holderId: string | null; opStatus: string
-  incidentStatus: IncidentAssetDto['incidentStatus']; auditFlag: boolean; ciaC: number; version: number
+  incidentStatus: IncidentAssetDto['incidentStatus']; auditUnchecked: boolean; ciaC: number; version: number
   holder: { name: string } | null
 }): IncidentAssetDto {
   const { holder, ...rest } = r
@@ -237,7 +237,7 @@ export type AssetBriefDto = {
   name: string
   holderName: string | null
   incidentStatus: string
-  auditFlag: boolean
+  auditUnchecked: boolean
 }
 
 /** 여러 자산의 목록용 모양. 실사 항목 표가 자산번호·이름·사용자를 함께 보여 준다. */
@@ -246,11 +246,11 @@ export async function listAssetBriefs(ctx: Ctx, ids: string[]): Promise<Map<stri
   if (ids.length === 0) return new Map()
   const rows = await prisma.asset.findMany({
     where: { id: { in: [...new Set(ids)] } },
-    select: { id: true, assetNo: true, name: true, incidentStatus: true, auditFlag: true, holder: { select: { name: true } } },
+    select: { id: true, assetNo: true, name: true, incidentStatus: true, auditUnchecked: true, holder: { select: { name: true } } },
   })
   return new Map(rows.map((r) => [r.id, {
     id: r.id, assetNo: r.assetNo, name: r.name, holderName: r.holder?.name ?? null,
-    incidentStatus: r.incidentStatus, auditFlag: r.auditFlag,
+    incidentStatus: r.incidentStatus, auditUnchecked: r.auditUnchecked,
   }]))
 }
 
@@ -264,7 +264,7 @@ export type ImportAssetDto = {
   name: string
   classId: string | null
   attrs: Record<string, unknown>
-  opStatus: 'IN_USE' | 'WIPE_PENDING' | 'IN_STOCK' | 'REPAIR' | 'DISPOSED'
+  opStatus: 'IN_USE' | 'WIPE_REQUIRED' | 'IN_STOCK' | 'REPAIR' | 'DISPOSED'
   holderId: string | null
   incidentStatus: string
   model: string | null
@@ -302,7 +302,7 @@ export type AssetShapeDto = {
   model: string | null
   opStatus: string
   incidentStatus: string
-  auditFlag: boolean
+  auditUnchecked: boolean
   holderId: string | null
   cia: { c: number; i: number; a: number }
   osProduct: string | null
@@ -315,6 +315,13 @@ export type AssetShapeDto = {
 
 const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : null)
 
+/**
+ * 이력에 남아 있는 옛 이름. **이력은 고치지 않으므로**(02-data-model "append-only") 읽는 쪽이 받는다.
+ * 2026-11-13 에 운영 상태 `WIPE_PENDING` 을 `WIPE_REQUIRED` 로, 실사 미확인 칸 `auditFlag` 를
+ * `auditUnchecked` 로 바꿨다(06-glossary "이름은 뜻을 담는다"). 그전에 남은 이력에는 옛 글자가 있다.
+ */
+const LEGACY_OP_STATUS: Record<string, string> = { WIPE_PENDING: 'WIPE_REQUIRED' }
+
 /** jsonb 한 덩이를 자산 모양으로. 자산이 아니면(빈 before 등) null. */
 function shapeOf(v: unknown): AssetShapeDto | null {
   if (!v || typeof v !== 'object') return null
@@ -323,8 +330,9 @@ function shapeOf(v: unknown): AssetShapeDto | null {
   return {
     id: a.id, assetNo: a.assetNo, name: String(a.name ?? ''),
     classId: str(a.classId), serial: str(a.serial), model: str(a.model),
-    opStatus: String(a.opStatus ?? ''), incidentStatus: String(a.incidentStatus ?? 'NONE'),
-    auditFlag: a.auditFlag === true, holderId: str(a.holderId),
+    opStatus: LEGACY_OP_STATUS[String(a.opStatus ?? '')] ?? String(a.opStatus ?? ''),
+    incidentStatus: String(a.incidentStatus ?? 'NONE'),
+    auditUnchecked: a.auditUnchecked === true || a.auditFlag === true, holderId: str(a.holderId),
     // 도메인 모양은 cia 묶음, 행 모양은 ciaC·ciaI·ciaA 다 — 둘 다 받는다
     cia: typeof a.cia === 'object' && a.cia
       ? { c: Number((a.cia as Record<string, unknown>).c), i: Number((a.cia as Record<string, unknown>).i), a: Number((a.cia as Record<string, unknown>).a) }

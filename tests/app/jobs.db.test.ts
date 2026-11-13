@@ -15,7 +15,7 @@ const YEAR = 366 * DAY
 
 /**
  * 작업은 인자 없이 불려 지금 시각으로 돈다. **시계를 고정한다** — 두 실행 사이에 한국 자정이 끼면
- * 기준일과 `dedupeKey` 가 바뀌어 "두 번 돌려도 같다" 가 우연히 깨진다. 초기화 대기 알림은 이틀에
+ * 기준일과 `dedupeKey` 가 바뀌어 "두 번 돌려도 같다" 가 우연히 깨진다. 초기화 필요 알림은 이틀에
  * 한 번이라 알림을 만드는 날과 아닌 날을 둘 다 본다. 짝·홀은 손으로 세지 않고 day.ts 에 묻는다.
  */
 const nine = new Date('2026-11-12T00:00:00Z') // 한국 09:00
@@ -34,7 +34,7 @@ afterAll(async () => { await clean(); await prisma.$disconnect() })
 
 /** R-14 의 다섯. 05-operations 의 표에 적힌 이름이다. */
 const FIVE = [
-  'wipe-pending-remind',
+  'wipe-required-remind',
   'asset-event-cleanup',
   'login-log-cleanup',
   'notification-cleanup',
@@ -50,7 +50,7 @@ function job(name: string) {
 /** 다섯이 각자 할 일이 있는 상태. 작업은 지금 시각으로 돌므로 지금에서 거슬러 만든다. */
 async function seed() {
   const now = Date.now()
-  const asset = await prisma.asset.create({ data: { assetNo: 'T-1', name: '노트북', opStatus: 'WIPE_PENDING' } })
+  const asset = await prisma.asset.create({ data: { assetNo: 'T-1', name: '노트북', opStatus: 'WIPE_REQUIRED' } })
   await prisma.assetEvent.create({ data: { assetId: asset.id, type: 'REGISTER', occurredAt: new Date(now - 4 * YEAR) } })
   await prisma.assetEvent.create({ data: { assetId: asset.id, type: 'RETURN', occurredAt: new Date(now - DAY) } })
   await prisma.loginLog.create({ data: { at: new Date(now - 2 * YEAR), ip: '203.0.113.7', result: 'FAIL', attemptedId: 'someone@example.com' } })
@@ -105,11 +105,11 @@ describe('R-14 의 다섯 — 등록돼 있고, 이어서 두 번 돌려도 결�
     expect(s.changes.every((c) => (c.before as { count: number }).count === 1)).toBe(true)
     expect(s.notes.map((n) => [n.kind, n.dedupeKey])).toEqual([
       ['PERSON_RETENTION', `PERSON_RETENTION:${kstToday(DUE_DAY)}`],
-      ['WIPE_PENDING', `WIPE_PENDING:${kstToday(DUE_DAY)}`],
+      ['WIPE_REQUIRED', `WIPE_REQUIRED:${kstToday(DUE_DAY)}`],
     ])
     // 사람과 자산은 그대로다.
     expect(s.people).toEqual([{ email: 'left@example.com', status: 'LEFT', version: 0 }])
-    expect(s.assets).toEqual([{ assetNo: 'T-1', opStatus: 'WIPE_PENDING', version: 0 }])
+    expect(s.assets).toEqual([{ assetNo: 'T-1', opStatus: 'WIPE_REQUIRED', version: 0 }])
   })
 
   it('다섯을 통째로 두 바퀴 돌려도 한 바퀴 돌린 것과 같다', async () => {
@@ -121,7 +121,7 @@ describe('R-14 의 다섯 — 등록돼 있고, 이어서 두 번 돌려도 결�
     expect(await state()).toEqual(after1)
   })
 
-  it('사이 날에는 초기화 대기 알림을 만들지 않는다 — 나머지 넷은 날마다 돈다', async () => {
+  it('사이 날에는 초기화 필요 알림을 만들지 않는다 — 나머지 넷은 날마다 돈다', async () => {
     clockAt(OFF_DAY)
     await seed()
     for (const name of FIVE) await job(name).run()

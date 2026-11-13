@@ -8,7 +8,7 @@ import { ko } from '../locales/ko'
 
 /**
  * 회수 대기. 퇴사자가 들고 있는 계정이다. **이유에 따라 할 일이 다르다** — 03-flows 10.
- * `HOLDER_LEFT` 는 계정을 해제하는 일, `OWNER_LEFT` 는 책임자를 새로 지정하는 일이다.
+ * `HOLDER_LEFT` 는 계정을 해제하는 일, `RESPONSIBLE_LEFT` 는 책임자를 새로 지정하는 일이다.
  */
 export function ReclaimBlock({ rows, canWrite }: { rows: ReclaimRowDto[]; canWrite: boolean }) {
   const router = useRouter()
@@ -34,7 +34,7 @@ export function ReclaimBlock({ rows, canWrite }: { rows: ReclaimRowDto[]; canWri
   }
 
   const holders = rows.filter((r) => r.reason === 'HOLDER_LEFT')
-  const owners = rows.filter((r) => r.reason === 'OWNER_LEFT')
+  const responsibles = rows.filter((r) => r.reason === 'RESPONSIBLE_LEFT')
 
   return (
     <aside className="reclaim">
@@ -68,11 +68,11 @@ export function ReclaimBlock({ rows, canWrite }: { rows: ReclaimRowDto[]; canWri
         </>
       )}
 
-      {owners.length > 0 && (
+      {responsibles.length > 0 && (
         <>
-          <p className="reclaim__why">{ko.ownerLeft}</p>
+          <p className="reclaim__why">{ko.responsibleLeft}</p>
           <ul>
-            {owners.map((r) => (
+            {responsibles.map((r) => (
               <li key={r.accountId}>
                 <span className="reclaim__person">{r.personName}</span>
                 <span>{r.softwareName}</span>
