@@ -601,10 +601,13 @@ SCHEDULER=on npm start
 | 확인 | 이렇게 보인다 |
 |---|---|
 | `docker build` (운영 이미지) | 빌드 단계 끝의 검사 둘을 지난다 — 주인 없는 패키지 0건, `@next/swc-linux-*-musl` 있음. 하나라도 어긋나면 **빌드가 멈춘다**(review R-15) |
-| 지은 이미지를 망을 끊고 띄움(`docker run --network none … npx next start`) | `Downloading swc` 없이 뜬다. 운영은 npm 레지스트리로 나가지 못한다(07-pitfalls 65) |
+| 지은 이미지를 망을 끊고 띄움(`docker run --network none … npx next start`) | `Downloading swc` 없이 뜬다. 운영은 아웃바운드가 열려 있어 바이너리가 빠져도 조용히 내려받아 뜬다 — 망을 끊어야 보인다(07-pitfalls 65) |
 | `bash deploy.sh ledger-app:local` (첫 배포) | 마이그레이션 → blue healthy → nginx 전환 → nginx 를 거친 확인 3번 → "배포 끝 — 요청을 받는 벌: blue" |
 | 위조 `X-Real-IP` 를 바꿔 가며 틀린 비밀번호 두 번(1초 넘게 띄움) | 두 번째가 **429** — Better Auth 가 같은 IP 로 셌다. 접속 기록의 IP 는 nginx 가 본 주소 |
-| 헬스체크를 끝내 통과하지 못하는 이미지로 배포 | 새 벌을 내리고 요청을 받는 벌은 그대로, 경보 |
+| 헬스체크를 끝내 통과하지 못하는 이미지로 배포 | 새 벌을 내리고 요청을 받는 벌은 그대로, 경보. **이미지는 하나도 지워지지 않는다** |
+| 배포를 두 번 넘게 한 뒤 `docker image ls` | app 이미지가 **둘** — 요청을 받는 벌의 것과 멈춰 둔 벌의 것. backup·nginx·postgres 이미지는 그대로(review R-16) |
+| 상태 파일을 비우고 배포(처음 배포) | 지우지 않고 경보 한 통 — "상태 파일에 두 벌의 이미지가 다 적혀 있지 않다" |
+| `bash .github/scripts/release-gate.sh <푸시 전> <푸시 후>` 를 실제 커밋 범위로 | 문서만 바뀐 범위는 `deploy=false`, 코드가 섞인 범위는 `deploy=true`(review R-17) |
 | 정상 교대 중 0.2초마다 요청 | 전부 200 |
 | `restore.sh rehearsal <덤프>` | 기록 파일 — 결과 성공, 표별 행 수가 원본과 같다 |
 | `restore.sh live <빈 DB 덤프> --yes` | 확인 실패 → 직전 모습으로 돌아가고 앱이 다시 뜬다, 경보 |

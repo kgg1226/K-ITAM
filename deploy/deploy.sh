@@ -10,6 +10,7 @@
 #   3. 꺼져 있는 벌을 새 이미지로 띄운다 → 컨테이너 헬스체크 통과를 기다린다(상한 HEALTH_WAIT)
 #   4. nginx upstream 을 새 벌로 바꾸고 reload → nginx 를 거쳐 헬스체크(상한 HEALTH_WAIT)
 #   5. 통과하면 이전 벌을 내린다. 실패하면 upstream 을 이전 벌로 되돌리고 새 벌을 내린다
+#   6. 지난 이미지를 지운다 — 요청을 받는 벌의 것과 멈춰 둔 벌의 것, 둘만 남긴다(review R-16)
 #   넘긴 뒤에 확인하는 이 순서는 2026-11-10 확정(step-9 "전환과 검사의 순서"). 새 벌이 잘못되면
 #   최대 HEALTH_WAIT 동안 오류가 나간 뒤 자동으로 이전 벌로 돌아간다.
 #
@@ -62,6 +63,27 @@ via_nginx_ok() { # nginx·인증서·app·DB 를 한 번에 본다. 이름은 �
     sleep 2; waited=$((waited + 2))
   done
   return 1
+}
+prune_old_images() { # 지난 app 이미지를 지운다(review R-16). 배포마다 app 층이 936MB 씩 쌓인다.
+  # 남기는 것은 상태 파일에 적힌 두 벌의 이미지다. 둘 가운데 하나라도 읽지 못하면 아무것도 지우지 않는다 —
+  # 판정할 수 없는 것을 "지워도 된다" 로 처리하지 않는다(07-pitfalls 56). 처음 배포한 뒤에는 한 벌뿐이라 여기로 온다.
+  local blue green
+  blue=$(envval BLUE_IMAGE "$STATE"); green=$(envval GREEN_IMAGE "$STATE")
+  if [ -z "$blue" ] || [ -z "$green" ]; then
+    alert "지난 이미지를 지우지 않았다 — 상태 파일에 두 벌의 이미지가 다 적혀 있지 않다(처음 배포한 뒤라면 정상이다). 배포는 끝났다"
+    return 0
+  fi
+  # 두 벌의 이미지와 같은 저장소 이름을 가진 것만 본다. backup·nginx·postgres 이미지는 이름이 달라 닿지 않는다.
+  local repo img removed=0 failed=0
+  for repo in $(printf '%s\n%s\n' "${blue%:*}" "${green%:*}" | sort -u); do
+    for img in $(docker image ls --format '{{.Repository}}:{{.Tag}}' "$repo"); do
+      case "$img" in "$blue"|"$green"|*":<none>") continue ;; esac
+      # 강제로 지우지 않는다. 컨테이너가 쓰고 있는 이미지는 실패로 남는다.
+      if docker image rm "$img" > /dev/null 2>&1; then removed=$((removed + 1)); else failed=$((failed + 1)); fi
+    done
+  done
+  echo "지난 이미지 정리 — ${removed}개 지움, 남긴 것: $blue · $green"
+  [ "$failed" -eq 0 ] || alert "지난 이미지 ${failed}개를 지우지 못했다 — 배포는 끝났다. 서버에서 docker image ls 로 본다"
 }
 
 # 배포는 한 번에 하나 — 두 배포가 겹치면 두 벌이 모두 바뀐다.
@@ -126,3 +148,6 @@ fi
 if [ "$ACTIVE" != none ]; then compose stop "app-$ACTIVE"; fi
 setstate ACTIVE "$NEXT"
 echo "배포 끝 — 요청을 받는 벌: $NEXT"
+
+# 6 · 지난 이미지를 지운다. 배포는 이미 끝났다 — 여기서 무엇이 잘못돼도 배포를 실패로 만들지 않는다.
+prune_old_images || alert "지난 이미지 정리가 중간에 멈췄다 — 배포는 끝났다"
