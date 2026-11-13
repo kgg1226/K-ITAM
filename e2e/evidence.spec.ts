@@ -98,7 +98,11 @@ test('계약서 첨부 — 계약 상세에 붙는다', async ({ page }) => {
 test('내보내기 — 한 번 받으면 증적 세 건과 계약·비용, 목록이 zip 하나로 온다 (완료 조건)', async ({ page }) => {
   const errors = watchErrors(page)
   await importAsset(page, `E2E-${tagOf()}-EX`, 'E2E 내보내기 대상')
-  await page.goto('/ko/exports')
+  // 주소로 바로 열지 않고 **사이드바에서 들어간다.** evidence 모듈이 `modules/index.ts` 에 없어 메뉴가
+  // 없던 것을, 주소로 여는 검사는 단계 8 부터 보지 못했다(07-pitfalls 67).
+  await page.goto('/ko')
+  await page.locator('aside nav a', { hasText: '내보내기' }).click()
+  await expect(page).toHaveURL(/\/ko\/exports$/)
   await expect(page.locator('.exports__head h1')).toHaveText('내보내기')
 
   const select = page.locator('.exports__form select')

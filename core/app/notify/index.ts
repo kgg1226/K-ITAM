@@ -5,6 +5,8 @@
 
 import { prisma } from '@/core/infra/db'
 import { errFields, log } from '@/core/infra/log'
+import { kstDayStart, kstToday, shiftDayYears } from '@/core/domain/day'
+import { writeSystemChangeLog } from '@/core/app/record/change-log'
 
 export type NotifyInput = {
   /** 무슨 알림인지. `EXPIRY_DAILY` 처럼 작업 이름을 쓴다. */
@@ -125,4 +127,30 @@ export async function flushNotifications(now = new Date()): Promise<{ sent: numb
 async function deliver(channel: string, _title: string, _body: string): Promise<void> {
   if (channel === 'SYSTEM') return
   throw new Error(`아직 붙이지 않은 발송 경로: ${channel}`)
+}
+
+/** `notification_log` 의 보관 기간(05-operations "보관 기간 정리 작업"). */
+const RETAIN_YEARS = 1
+
+/**
+ * 보관 기간 정리 — 만든 지 1년이 지난 알림을 한 번에 지우고, 지운 사실을 `change_log` 에 한 줄 남긴다.
+ * 본문에 이름·이메일이 들어 있을 수 있다 — 지운 기록이 없으면 파기했다는 것을 보일 수 없다.
+ *
+ * 이 표는 core 의 것이라(모듈은 `notify()` 로만 쓴다) 여기서 지운다. 기준은 오늘(한국 날짜)에서
+ * 1년 전 같은 날의 00:00 이다. 그날 다시 돌면 기준이 같아 지울 것이 없고, 없으면 남기지 않는다.
+ * 보내지 못한 채 1년을 넘긴 행은 없다 — 네 번 실패하면 `FAILED` 로 끝난다.
+ */
+export async function purgeNotifications(now = new Date()): Promise<{ deleted: number; before: string }> {
+  const before = shiftDayYears(kstToday(now), -RETAIN_YEARS)
+  const deleted = await prisma.$transaction(async (tx) => {
+    const r = await tx.notificationLog.deleteMany({ where: { createdAt: { lt: kstDayStart(before) } } })
+    if (r.count === 0) return 0
+    await writeSystemChangeLog(tx, {
+      entity: 'notification_log', entityId: before, type: 'NOTIFICATION_PURGE',
+      label: `알림 기록 ${r.count}건 삭제 — ${before} 이전(보관 ${RETAIN_YEARS}년)`,
+      action: 'DELETE', before: { count: r.count, before },
+    })
+    return r.count
+  })
+  return { deleted, before }
 }

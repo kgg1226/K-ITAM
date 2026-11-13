@@ -11,8 +11,8 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { canManageIpGuard, canReleaseBlock, canSeeAccessLog } from '@/core/domain/auth/policy'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { isAllowed, normalizeCidr, MIN_PREFIX } from '@/core/domain/ip/cidr'
-import { kstStamp } from '@/core/domain/day'
-import { writeChangeLog } from '@/core/app/record/change-log'
+import { kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
+import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { invalidateBlocks, invalidateGuard, loadGuard } from '@/core/app/access/guard'
 import type { AccessLogRowDto, BlockDto, IpAllowDto, IpGuardDto, IpGuardState } from './dto'
 
@@ -315,4 +315,30 @@ export async function escalateBlock(ctx: Ctx, id: string, input: { version: numb
     })
   })
   invalidateBlocks()
+}
+
+// ── 보관 기간 정리 (매일 02:00) ─────────────────────────
+
+/** `login_log` 의 보관 기간. 절대 규칙 9 — `attemptedId` 는 침해 조사용 예외이며 1년 뒤 삭제된다. */
+const LOGIN_LOG_RETAIN_YEARS = 1
+
+/**
+ * 보관 기간 정리 — `login_log` 1년(05-operations "보관 기간 정리 작업"). 오늘(한국 날짜)에서 1년 전
+ * 같은 날의 00:00 보다 이른 접속 기록을 한 번에 지우고, 지운 사실을 `change_log` 에 한 줄 남긴다.
+ * 기록에는 시도한 아이디가 들어 있다 — 지운 기록이 없으면 파기했다는 것을 보일 수 없다.
+ * 그날 다시 돌면 기준이 같아 지울 것이 없고, 지운 것이 없으면 남기지 않는다.
+ */
+export async function runLoginLogCleanup(now = new Date()): Promise<{ deleted: number; before: string }> {
+  const before = shiftDayYears(kstToday(now), -LOGIN_LOG_RETAIN_YEARS)
+  const deleted = await prisma.$transaction(async (tx) => {
+    const r = await tx.loginLog.deleteMany({ where: { at: { lt: kstDayStart(before) } } })
+    if (r.count === 0) return 0
+    await writeSystemChangeLog(tx, {
+      entity: 'login_log', entityId: before, type: 'LOGIN_LOG_PURGE',
+      label: `접속 기록 ${r.count}건 삭제 — ${before} 이전(보관 ${LOGIN_LOG_RETAIN_YEARS}년)`,
+      action: 'DELETE', before: { count: r.count, before },
+    })
+    return r.count
+  })
+  return { deleted, before }
 }

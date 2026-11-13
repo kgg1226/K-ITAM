@@ -1,10 +1,24 @@
 // 알림 기록과 재시도. DB 를 쓰는 테스트다.
-import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
-import { MAX_TRIES, flushNotifications, notify } from '@/core/app/notify'
+import { MAX_TRIES, flushNotifications, notify, purgeNotifications } from '@/core/app/notify'
+
+/** 이력 기록을 일부러 실패시키는 스위치 — 기록이 실패하면 삭제도 되돌아가는지 본다(05-test). */
+const logFault = vi.hoisted(() => ({ on: false }))
+vi.mock('@/core/app/record/change-log', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/core/app/record/change-log')>()
+  return {
+    ...real,
+    writeSystemChangeLog: async (...args: Parameters<typeof real.writeSystemChangeLog>) => {
+      if (logFault.on) throw new Error('이력 기록 실패 (테스트가 일부러 냄)')
+      return real.writeSystemChangeLog(...args)
+    },
+  }
+})
 
 beforeEach(clean)
+afterEach(() => { logFault.on = false })
 afterAll(async () => { await clean(); await prisma.$disconnect() })
 
 const base = { kind: 'TEST', title: '제목', body: '본문' }
@@ -101,5 +115,67 @@ describe('발송과 재시도', () => {
     const [a, b] = await Promise.all([flushNotifications(now), flushNotifications(now)])
     expect(a.sent + b.sent).toBe(20)
     expect(await prisma.notificationLog.count({ where: { result: 'SENT' } })).toBe(20)
+  })
+})
+
+describe('보관 기간 정리 — notification_log 1년 (05-operations, 리뷰 01 R-14)', () => {
+  const DAY = 86_400_000
+  // 한국 2026-11-12 02:00. 기준은 1년 전 같은 날의 한국 00:00 = 2025-11-11T15:00:00Z.
+  const now = new Date('2026-11-11T17:00:00Z')
+  const cutoff = new Date('2025-11-11T15:00:00Z')
+
+  async function seed() {
+    const row = (createdAt: Date, title: string, result = 'SENT') =>
+      prisma.notificationLog.create({
+        data: { kind: 'TEST', channel: 'SYSTEM', title, body: '본문 — 홍길동', result, createdAt },
+      })
+    await row(new Date(cutoff.getTime() - 200 * DAY), '오래전')
+    await row(new Date(cutoff.getTime() - 1), '경계 1ms 앞', 'FAILED')
+    await row(cutoff, '경계')
+    await row(new Date(now.getTime() - DAY), '어제', 'PENDING')
+  }
+  const titles = async () => (await prisma.notificationLog.findMany({ orderBy: { createdAt: 'asc' } })).map((r) => r.title)
+  const purges = () => prisma.changeLog.findMany({ where: { type: 'NOTIFICATION_PURGE' } })
+
+  it('1년이 지난 알림만 지우고, 지운 사실을 change_log 에 한 줄 남긴다', async () => {
+    await seed()
+    expect(await purgeNotifications(now)).toEqual({ deleted: 2, before: '2025-11-12' })
+    expect(await titles()).toEqual(['경계', '어제'])
+
+    const [log] = await purges()
+    expect([log!.entity, log!.entityId, log!.action, log!.actorId, log!.source])
+      .toEqual(['notification_log', '2025-11-12', 'DELETE', null, 'system'])
+    expect(log!.before).toEqual({ count: 2, before: '2025-11-12' })
+    // 지운 기록에 본문을 다시 적지 않는다 — 건수와 기준일뿐이다.
+    expect(JSON.stringify(log)).not.toContain('홍길동')
+  })
+
+  it('이어서 두 번 돌려도 결과가 같다 — 두 번째는 지울 것도 남길 것도 없다', async () => {
+    await seed()
+    await purgeNotifications(now)
+    const after1 = { titles: await titles(), logs: (await purges()).length }
+    expect(await purgeNotifications(now)).toEqual({ deleted: 0, before: '2025-11-12' })
+    expect({ titles: await titles(), logs: (await purges()).length }).toEqual(after1)
+    expect(after1.logs).toBe(1)
+  })
+
+  it('지울 것이 없으면 change_log 를 남기지 않는다', async () => {
+    await notify(base)
+    expect((await purgeNotifications(now)).deleted).toBe(0)
+    expect(await purges()).toHaveLength(0)
+  })
+
+  it('지운 뒤에도 아직 보내지 않은 알림은 그대로 나간다', async () => {
+    await seed()
+    await purgeNotifications(now)
+    expect((await flushNotifications(now)).sent).toBe(1)
+  })
+
+  it('이력 기록이 실패하면 삭제도 되돌아간다', async () => {
+    await seed()
+    logFault.on = true
+    await expect(purgeNotifications(now)).rejects.toThrow('이력 기록 실패')
+    expect(await prisma.notificationLog.count()).toBe(4)
+    expect(await purges()).toHaveLength(0)
   })
 })
