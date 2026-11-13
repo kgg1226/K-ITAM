@@ -15,7 +15,7 @@ import { ko } from './locales/ko'
 
 /**
  * 스케줄 작업이 쓰는 ctx. 사람이 아니라 시스템이 도는 것이라
- * **최고관리자 권한으로 전부 본다** — 알림이 권한 때문에 비면 안 된다.
+ * **시스템 운영자 권한으로 전부 본다** — 알림이 권한 때문에 비면 안 된다.
  */
 export const SYSTEM_CTX: Ctx = { userId: 'system', role: 'SUPERADMIN', personId: null }
 

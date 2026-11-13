@@ -20,11 +20,11 @@ const AssetInput = z.object({
 // 질의도 검증한다. 걸러내지 않으면 uuid 가 아닌 classId 가 Prisma 까지 내려가 500 이 된다.
 const AssetQuery = z.object({
   classId: z.string().uuid().optional(),
-  opStatus: z.enum(['IN_STOCK', 'IN_USE', 'WIPE_PENDING', 'REPAIR', 'DISPOSED']).optional(),
+  opStatus: z.enum(['IN_STOCK', 'IN_USE', 'WIPE_REQUIRED', 'REPAIR', 'DISPOSED']).optional(),
   incidentStatus: z.enum(['NONE', 'SUSPECT_LOST', 'INVESTIGATING', 'LOST']).optional(),
   holderId: z.string().uuid().optional(),
   orgId: z.string().uuid().optional(),
-  auditFlag: z.enum(['1']).transform(() => true).optional(),
+  auditUnchecked: z.enum(['1']).transform(() => true).optional(),
   warranty: z.enum(['month', 'past']).optional(),
   eol: z.enum(['month', 'past']).optional(),
   q: z.string().trim().min(1).max(120).optional(),

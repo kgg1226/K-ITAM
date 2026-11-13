@@ -37,24 +37,24 @@ describe('대조 규칙 — 03-flows 14 의 표', () => {
   })
 })
 
-describe('운영 상태·보유자 — 전이표로 한 단계만 (03-flows 14)', () => {
-  const at = (opStatus: 'IN_USE' | 'IN_STOCK' | 'WIPE_PENDING' | 'REPAIR' | 'DISPOSED', holderId: string | null = null) => ({ opStatus, holderId })
+describe('운영 상태·사용자 — 전이표로 한 단계만 (03-flows 14)', () => {
+  const at = (opStatus: 'IN_USE' | 'IN_STOCK' | 'WIPE_REQUIRED' | 'REPAIR' | 'DISPOSED', holderId: string | null = null) => ({ opStatus, holderId })
 
-  it('재고에 보유자를 적으면 배정', () => {
+  it('재고에 사용자를 적으면 배정', () => {
     expect(planTransition(at('IN_STOCK'), { holderId: 'p1' })).toEqual({ kind: 'ACTION', action: 'ASSIGN', holderId: 'p1' })
     expect(planTransition(at('IN_STOCK'), { opStatus: 'IN_USE', holderId: 'p1' })).toEqual({ kind: 'ACTION', action: 'ASSIGN', holderId: 'p1' })
   })
 
-  it('사용 중으로 바꾸는데 보유자가 없으면 오류', () => {
+  it('사용 중으로 바꾸는데 사용자가 없으면 오류', () => {
     expect(planTransition(at('IN_STOCK'), { opStatus: 'IN_USE' }).kind).toBe('ERROR')
   })
 
   it('한 단계로 가는 길은 그 동작이다', () => {
-    expect(planTransition(at('IN_USE', 'p1'), { opStatus: 'WIPE_PENDING' })).toMatchObject({ action: 'RETURN' })
-    expect(planTransition(at('WIPE_PENDING'), { opStatus: 'IN_STOCK' })).toMatchObject({ action: 'WIPE_DONE' })
+    expect(planTransition(at('IN_USE', 'p1'), { opStatus: 'WIPE_REQUIRED' })).toMatchObject({ action: 'RETURN' })
+    expect(planTransition(at('WIPE_REQUIRED'), { opStatus: 'IN_STOCK' })).toMatchObject({ action: 'WIPE_DONE' })
     expect(planTransition(at('IN_USE', 'p1'), { opStatus: 'REPAIR' })).toMatchObject({ action: 'REPAIR_IN' })
     expect(planTransition(at('REPAIR', 'p1'), { opStatus: 'IN_USE' })).toMatchObject({ action: 'REPAIR_OUT', repairTo: 'IN_USE' })
-    expect(planTransition(at('REPAIR', 'p1'), { opStatus: 'WIPE_PENDING' })).toMatchObject({ action: 'REPAIR_OUT', repairTo: 'WIPE_PENDING' })
+    expect(planTransition(at('REPAIR', 'p1'), { opStatus: 'WIPE_REQUIRED' })).toMatchObject({ action: 'REPAIR_OUT', repairTo: 'WIPE_REQUIRED' })
     expect(planTransition(at('IN_STOCK'), { opStatus: 'DISPOSED' })).toMatchObject({ action: 'DISPOSE' })
   })
 

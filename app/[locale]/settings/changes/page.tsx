@@ -2,8 +2,10 @@
 // 자바스크립트를 쓰지 않는다 — 펼치기도 링크로 처리한다.
 import { requireCtx } from '@/core/auth/require-ctx'
 import { getChange, listChanges } from '@/core/app/record/change-log'
+import { common } from '@/core/locales/ko'
 
-const ACTION_LABEL: Record<string, string> = { CREATE: '추가', UPDATE: '수정', DELETE: '삭제' }
+// 동작의 화면 말은 공유 라벨 한 곳에 둔다 — 06-glossary 의 "상태값" 표와 같아야 한다(tests/arch/glossary.test.ts).
+const ACTION_LABEL = common.changeAction
 const ENTITY_LABEL: Record<string, string> = {
   classification: '분류',
   attr_def: '속성 정의',

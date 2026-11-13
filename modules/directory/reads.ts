@@ -120,7 +120,7 @@ export async function listPersonNames(
   return new Map(rows.map((r) => [r.id, r.name]))
 }
 
-/** 자산 목록·상세에서 보유자 이름을 보여줄 때 쓴다. */
+/** 자산 목록·상세에서 사용자 이름을 보여줄 때 쓴다. */
 export async function getPersonName(ctx: Ctx, personId: string): Promise<string> {
   requireRead(ctx)
   const p = await prisma.person.findUnique({ where: { id: personId }, select: { name: true } })
@@ -128,7 +128,7 @@ export async function getPersonName(ctx: Ctx, personId: string): Promise<string>
   return p.name
 }
 
-/** 이메일로 임직원을 찾는다. CSV 가져오기의 보유자 칸이 쓴다(03-flows 14). 없으면 null. */
+/** 이메일로 임직원을 찾는다. CSV 가져오기의 사용자 칸이 쓴다(03-flows 14). 없으면 null. */
 export async function findPersonByEmail(
   ctx: Ctx,
   email: string,
@@ -142,7 +142,7 @@ export async function findPersonByEmail(
 }
 
 /**
- * 여러 사람의 이름과 조직 경로. 월간 내보내기가 보유자 칸에 쓴다(03-flows 15) —
+ * 여러 사람의 이름과 조직 경로. 월간 내보내기가 사용자 칸에 쓴다(03-flows 15) —
  * **이메일은 돌려주지 않는다.** 5년 보관하는 파일에 넣지 않기로 했다(2026-11-08).
  */
 export async function listPeopleBriefs(

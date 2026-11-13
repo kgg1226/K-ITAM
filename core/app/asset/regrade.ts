@@ -134,7 +134,7 @@ function pendingByHolder(holderId: string, to: GradeSource): Prisma.AssetWhereIn
   }
 }
 
-/** 보유자의 직무를 바꿀 때 함께 갱신될 자산 수. */
+/** 사용자의 직무를 바꿀 때 함께 갱신될 자산 수. */
 export async function countHolderAssets(holderId: string, to?: GradeSource): Promise<number> {
   return prisma.asset.count({
     where: to === undefined

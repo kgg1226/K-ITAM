@@ -25,7 +25,7 @@ export const ko = {
   accountEmpty: '해당하는 계정이 없습니다.',
   colSoftware: '소프트웨어',
   noPlanOption: '플랜 없음',
-  includeClosed: '해제된 계정 포함',
+  includeReleased: '해제된 계정 포함',
   shared: '공용',
   pick: '선택',
   picked: (n: number) => `${n}건 선택됨`,
@@ -46,12 +46,12 @@ export const ko = {
   colSeatUse: '좌석 소비',
 
   // 공용계정
-  colOwner: '책임자',
+  colResponsible: '책임자',
   accessList: '접근 가능자',
   accessNeeded: '책임자를 바꿀 때는 접근 가능자 명단을 함께 적어야 합니다.',
   sharedEmpty: '등록된 공용계정이 없습니다.',
   changeOwner: '책임자 변경',
-  ownerRequired: '책임자를 골라야 합니다.',
+  responsibleRequired: '책임자를 골라야 합니다.',
   accessRequired: '접근 가능자를 한 명 이상 골라야 합니다.',
   noAccessYet: '아직 기록된 명단이 없습니다.',
   accessHistory: '지난 기록',
@@ -60,9 +60,9 @@ export const ko = {
   // 회수 대기
   reclaimTitle: '회수 대기',
   reclaimEmpty: '회수 대기 중인 계정이 없습니다.',
-  reclaimReason: { HOLDER_LEFT: '사용자 퇴사', OWNER_LEFT: '책임자 퇴사' },
+  reclaimReason: { HOLDER_LEFT: '사용자 퇴사', RESPONSIBLE_LEFT: '책임자 퇴사' },
   holderLeft: '퇴사자가 들고 있는 계정입니다. 해제하면 좌석이 돌아옵니다.',
-  ownerLeft: '책임자가 퇴사한 공용계정입니다. 새 책임자를 지정해야 합니다.',
+  responsibleLeft: '책임자가 퇴사한 공용계정입니다. 새 책임자를 지정해야 합니다.',
   needNewOwner: '새 책임자 지정 필요',
 
   // 공통

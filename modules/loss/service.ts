@@ -83,7 +83,7 @@ export async function listIncidents(ctx: Ctx): Promise<{
     name: a.name,
     holderName: a.holderName,
     incidentStatus: a.incidentStatus as IncidentRowDto['incidentStatus'],
-    auditFlag: a.auditFlag,
+    auditUnchecked: a.auditUnchecked,
     highConfidentiality: a.ciaC >= 3,
     version: a.version,
     reportedAt: cause.get(a.id)?.at ?? null,

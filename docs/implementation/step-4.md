@@ -32,7 +32,7 @@ expiry (3)  ─┬→ cost (2)      계약 갱신일
              └→ lifecycle (1) 보증 만료
 cost (2)    ─┬→ lifecycle (1) 계약 대상이 자산
              └→ account (1)   계약 대상이 소프트웨어
-account (1) ─→  directory (0) 계정 보유자
+account (1) ─→  directory (0) 계정 사용자
 ```
 
 `expiry` 는 단계 4 에서 **보증 만료와 계약 갱신만** 본다. 지원 종료는 `eol` 이 단계 5 에 생기므로 그때 한 줄 더 붙인다.
@@ -94,17 +94,17 @@ account (1) ─→  directory (0) 계정 보유자
 | isAdmin | bool | 권한 |
 | consumesSeat | bool | **좌석 집계는 이것만 센다** |
 | isShared | bool | 공용계정 |
-| ownerId | uuid? | 공용계정 책임자 → person |
+| sharedAccountResponsibleId | uuid? | 공용계정 책임자 → person |
 | loginId | string? | 그 서비스에서의 계정 식별자 |
-| status | enum | `ACTIVE` / `SUSPENDED` / `CLOSED` |
+| status | enum | `ACTIVE` / `SUSPENDED` / `RELEASED` |
 | version | int | |
 
 - `isAdmin` 과 `consumesSeat` 는 별개 축이다 (03-flows 10). 관리자이면서 좌석을 쓰지 않는 계정이 실제로 있다.
 - **"회수 대기" 칸을 두지 않는다.** `personId` 가 가리키는 사람이 `LEFT` 인데 `status = ACTIVE` 면 그것이 회수 대기다. 칸으로 두면 두 값이 어긋날 자리가 생긴다.
 - CHECK: `isShared = true` 면 `personId IS NULL`, `isShared = false` 면 `personId IS NOT NULL`.
-- 인덱스: `(softwareId, planId)`, `(personId)`, `(ownerId)`, 부분 인덱스 `(personId) WHERE status = 'ACTIVE'`.
+- 인덱스: `(softwareId, planId)`, `(personId)`, `(sharedAccountResponsibleId)`, 부분 인덱스 `(personId) WHERE status = 'ACTIVE'`.
 - CHECK: 공용계정에 책임자가 있고 개인 계정에는 없다. `consumesSeat` 를 켜려면 `planId` 가 있다.
-- 부분 유니크: `(softwareId, personId, planId) WHERE status <> 'CLOSED'` — 같은 플랜 중복 보유 차단.
+- 부분 유니크: `(softwareId, personId, planId) WHERE status <> 'RELEASED'` — 같은 플랜 중복 보유 차단.
 
 ### shared_account_access
 

@@ -6,7 +6,7 @@ import type { Asset, Cia } from './types'
 
 const base: Asset = {
   id: 'a1', version: 0, assetNo: 'NB-0001', serial: 'SN1', name: 'MacBook Pro 14',
-  classId: null, attrs: {}, opStatus: 'IN_STOCK', incidentStatus: 'NONE', auditFlag: false,
+  classId: null, attrs: {}, opStatus: 'IN_STOCK', incidentStatus: 'NONE', auditUnchecked: false,
   holderId: null, cia: { c: 1, i: 1, a: 1 }, ciaSource: 'INHERITED', inheritedFrom: null,
   warrantyUntil: null, eolUntil: null,
   model: null, osProduct: null, osRelease: null, osEdition: null,
@@ -21,7 +21,7 @@ describe('자산 상태 전이', () => {
     expect(canAssign({ ...base, incidentStatus: 'LOST' })).toBe(false)
   })
 
-  it('배정하면 보유자의 직무 등급을 물려받는다', () => {
+  it('배정하면 사용자의 직무 등급을 물려받는다', () => {
     const r = assign(base, 'p1', grade)
     expect(r.opStatus).toBe('IN_USE')
     expect(r.holderId).toBe('p1')
@@ -38,7 +38,7 @@ describe('자산 상태 전이', () => {
 
   it('회수 접수 시점에는 등급이 유지된다', () => {
     const r = acceptReturn(assign(base, 'p1', grade))
-    expect(r.opStatus).toBe('WIPE_PENDING')
+    expect(r.opStatus).toBe('WIPE_REQUIRED')
     expect(r.cia).toEqual(high)
     expect(r.holderId).toBe('p1')
   })
@@ -61,7 +61,7 @@ describe('자산 상태 전이', () => {
     expect(() => dispose(assign(base, 'p1', grade))).toThrow()
   })
 
-  it('수리 중에도 보유자와 등급은 그대로다', () => {
+  it('수리 중에도 사용자와 등급은 그대로다', () => {
     const r = repairIn(assign(base, 'p1', grade))
     expect(r.opStatus).toBe('REPAIR')
     expect(r.holderId).toBe('p1')
@@ -74,18 +74,18 @@ describe('자산 상태 전이', () => {
     expect(canTransition(r.opStatus, 'DISPOSED')).toBe(false)
   })
 
-  it('수리 완료는 사용 중이나 초기화 대기로만 간다', () => {
+  it('수리 완료는 사용 중이나 초기화 필요로만 간다', () => {
     const r = repairIn(assign(base, 'p1', grade))
     expect(repairOut(r, 'IN_USE').opStatus).toBe('IN_USE')
-    expect(repairOut(r, 'WIPE_PENDING').opStatus).toBe('WIPE_PENDING')
+    expect(repairOut(r, 'WIPE_REQUIRED').opStatus).toBe('WIPE_REQUIRED')
   })
 
-  it('보유자가 없으면 수리 완료로 사용 중에 돌릴 수 없다', () => {
+  it('사용자가 없으면 수리 완료로 사용 중에 돌릴 수 없다', () => {
     const r = repairIn({ ...base, opStatus: 'IN_STOCK' })
     expect(() => repairOut(r, 'IN_USE')).toThrow()
   })
 
-  it('재고와 초기화 대기에서는 폐기할 수 있다', () => {
+  it('재고와 초기화 필요에서는 폐기할 수 있다', () => {
     expect(dispose(base).opStatus).toBe('DISPOSED')
     expect(dispose(acceptReturn(assign(base, 'p1', grade))).opStatus).toBe('DISPOSED')
   })

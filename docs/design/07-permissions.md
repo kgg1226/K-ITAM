@@ -6,7 +6,7 @@
 
 **다만 계정은 예외다.** 소프트웨어와 좌석 수는 전사 공개하되 **계정 목록은 자기 것만** 본다. 일반 직원이 남의 계정을 목록으로 볼 일이 없고, 계정 식별자(`ops-root` 같은)와 관리자 여부는 공격 표면이기 때문이다. 공용계정 접근자 명단과 퇴사자 회수 대기는 담당자만 본다.
 
-다만 **비용과 접속 기록은 조회도 제한한다.** 역할에 따라 dto 에서 필드를 빼는 방식으로 처리한다.
+다만 **비용과 로그인 이력은 조회도 제한한다.** 역할에 따라 dto 에서 필드를 빼는 방식으로 처리한다.
 
 **조회가 막힌 사람에게는 쓰기도 404 로 답한다.** 비용 조회를 404 로 숨겼는데 등록 요청에 403 을 주면, 찔러 보기만 해도 비용 기능이 있다는 것이 드러나 숨긴 뜻이 없어진다.
 
@@ -54,10 +54,10 @@
 | 하드웨어 상위 OS 등록·수정 | — | O | O |
 | 교체 판정 확인 | — | O | O |
 | 실사 진행 | — | O | O |
-| CSV 가져오기 | — | O | O (폐기 행은 최고관리자만) |
+| CSV 가져오기 | — | O | O (폐기 행은 시스템 운영자만) |
 | 되돌리기 | — | — | O |
 | 월간 내보내기 조회·생성·내려받기 | — | O | O (계약·비용 파일이 든 묶음은 비용 권한도) |
-| **접속 기록 조회** | **—** | **—** | O |
+| **로그인 이력 조회** | **—** | **—** | O |
 | IP 제한 설정 | — | — | O |
 | 차단 해제·영구 전환 | — | — | O |
 | 권한 변경 | — | — | O |
@@ -103,21 +103,21 @@ import type { Asset } from '../asset/types'
 
 const ADMIN = ['ADMIN', 'SUPERADMIN'] as const
 
-export const isAdmin = (ctx: Ctx) => ADMIN.includes(ctx.role as never)
-export const isSuper = (ctx: Ctx) => ctx.role === 'SUPERADMIN'
+export const isAdminOrSuperadmin = (ctx: Ctx) => ADMIN.includes(ctx.role as never)
+export const isSuperadmin = (ctx: Ctx) => ctx.role === 'SUPERADMIN'
 
 /** 자산 조회는 전사 공개. 필드 제한은 dto 가 한다. */
 export const canReadAsset = (_ctx: Ctx, _asset: Asset) => true
 
-export const canWriteAsset = (ctx: Ctx, _asset: Asset) => isAdmin(ctx)
+export const canWriteAsset = (ctx: Ctx, _asset: Asset) => isAdminOrSuperadmin(ctx)
 
-export const canDisposeAsset = (ctx: Ctx, _asset: Asset) => isSuper(ctx)
+export const canDisposeAsset = (ctx: Ctx, _asset: Asset) => isSuperadmin(ctx)
 
 /** 일반 사용자는 자기가 들고 있는 자산만 신고할 수 있다. */
 export const canReportLost = (ctx: Ctx, asset: Asset) =>
-  isAdmin(ctx) || asset.holderId === ctx.personId
+  isAdminOrSuperadmin(ctx) || asset.holderId === ctx.personId
 
-export const canSeeCost = (ctx: Ctx) => isAdmin(ctx)
+export const canSeeCost = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 
 /**
  * 첨부는 붙은 대상에 따라 판단이 다르다.
@@ -127,33 +127,33 @@ export const canReadAttachment = (
   ctx: Ctx,
   a: { assetId: string | null; contractId: string | null },
 ) => (a.contractId ? canSeeCost(ctx) : true)
-export const canSeeAccessLog = (ctx: Ctx) => isSuper(ctx)
+export const canSeeAccessLog = (ctx: Ctx) => isSuperadmin(ctx)
 
 // ── 운영 기능 (단계 7) ──
 
 /** 분실 판정(확정·종결). 신고는 위의 canReportLost. */
-export const canJudgeLoss = (ctx: Ctx) => isAdmin(ctx)
+export const canJudgeLoss = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 
 /** 실사 회차 열기·확인·마감. */
-export const canRunAudit = (ctx: Ctx) => isAdmin(ctx)
+export const canRunAudit = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 
 /** CSV 가져오기 — 올리기·미리보기·적용·버리기. 폐기 행은 따로 canDisposeAsset 을 본다. */
-export const canImportAssets = (ctx: Ctx) => isAdmin(ctx)
+export const canImportAssets = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 
-/** 가져오기 되돌리기. 여러 자산을 한 번에 되돌리므로 최고관리자만(위 표). */
-export const canRevertImport = (ctx: Ctx) => isSuper(ctx)
+/** 가져오기 되돌리기. 여러 자산을 한 번에 되돌리므로 시스템 운영자만(위 표). */
+export const canRevertImport = (ctx: Ctx) => isSuperadmin(ctx)
 
-/** IP 제한이 이 사용자에게 걸리는가. 최고관리자만(ip_setting.scope = 'SUPERADMIN', 03-flows 2). */
-export const isIpRestricted = (ctx: Ctx) => isSuper(ctx)
+/** IP 제한이 이 사용자에게 걸리는가. 시스템 운영자만(ip_setting.scope = 'SUPERADMIN', 03-flows 2). */
+export const isIpRestricted = (ctx: Ctx) => isSuperadmin(ctx)
 
 /** 새 기기 로그인을 알릴 계정. 추가 확인 대신 알린다(03-flows 1). */
-export const notifiesNewDevice = (ctx: Ctx) => isSuper(ctx)
+export const notifiesNewDevice = (ctx: Ctx) => isSuperadmin(ctx)
 
-/** IP 제한 설정(허용 목록·켜기·끄기·확인). 최고관리자만 — IP 제한이 최고관리자에게만 걸린다. */
-export const canManageIpGuard = (ctx: Ctx) => isSuper(ctx)
+/** IP 제한 설정(허용 목록·켜기·끄기·확인). 시스템 운영자만 — IP 제한이 시스템 운영자에게만 걸린다. */
+export const canManageIpGuard = (ctx: Ctx) => isSuperadmin(ctx)
 
 /** 자동 차단 해제와 영구 전환. 두 조치 모두 수행자와 시각이 남는다(03-flows 3). */
-export const canReleaseBlock = (ctx: Ctx) => isSuper(ctx)
+export const canReleaseBlock = (ctx: Ctx) => isSuperadmin(ctx)
 
 /** 소프트웨어·좌석 조회는 전사 공개. 금액 칸은 dto 가 canSeeCost 로 거른다. */
 export const canReadSoftware = (_ctx: Ctx) => true
@@ -163,13 +163,13 @@ export const canReadSoftware = (_ctx: Ctx) => true
  * 좌석 숫자를 보여주는 일과 계정 식별자를 보여주는 일은 다른 결정이다 —
  * 관리자 계정 식별자와 관리자 여부는 공격 표면이다.
  */
-export const canReadAllAccounts = (ctx: Ctx) => isAdmin(ctx)
+export const canReadAllAccounts = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 
 /** 계약·결제·월 환산 편집은 ADMIN 이상. 조회는 canSeeCost 가 가린다. */
-export const canManageCost = (ctx: Ctx) => isAdmin(ctx)
+export const canManageCost = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 
 /** 소프트웨어·플랜 편집과 계정 할당·해제는 ADMIN 이상. */
-export const canManageAccount = (ctx: Ctx) => isAdmin(ctx)
+export const canManageAccount = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 
 // ── 모듈이 늘면 그 모듈의 행을 위 표에 적고 함수를 여기에 더한다 ──
 
@@ -177,19 +177,19 @@ export const canManageAccount = (ctx: Ctx) => isAdmin(ctx)
 export const canReadClassification = (_ctx: Ctx) => true
 
 /** 분류·속성 정의 변경은 ADMIN 이상. 위 표의 "분류·속성 정의" 행이다. */
-export const canManageClassification = (ctx: Ctx) => isAdmin(ctx)
+export const canManageClassification = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 
 /** 자산 밖의 변경 이력은 ADMIN 이상만 본다. 설정·권한 변경 내역이 들어 있다. */
-export const canReadChangeLog = (ctx: Ctx) => isAdmin(ctx)
+export const canReadChangeLog = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 
 /** 임직원·조직·직무 조회는 전사 공개. 자산 배정 화면이 사람 목록을 읽어야 한다. */
 export const canReadDirectory = (_ctx: Ctx) => true
 
 /** 임직원 등록·수정, 조직·직무 편집은 ADMIN 이상. */
-export const canManageDirectory = (ctx: Ctx) => isAdmin(ctx)
+export const canManageDirectory = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 
-/** 퇴사 처리와 파기는 최고관리자만. 되돌릴 수 없는 처리다. */
-export const canMarkPersonLeft = (ctx: Ctx) => isSuper(ctx)
+/** 퇴사 처리와 파기는 시스템 운영자만. 되돌릴 수 없는 처리다. */
+export const canMarkPersonLeft = (ctx: Ctx) => isSuperadmin(ctx)
 ```
 
 > 위 블록의 `canReadAsset` · `canWriteAsset` · `canDisposeAsset` 는 자산을 인자로 받지 않는 형태로 구현되어 있다. 자산 조회·수정 권한이 지금은 역할만으로 갈리기 때문이다. 건별 판단이 필요해지면(예: 본인 자산만 수정) 인자를 늘리고 호출 지점을 고친다 — 호출 지점은 이미 전부 남아 있다.
@@ -203,7 +203,7 @@ export const canMarkPersonLeft = (ctx: Ctx) => isSuper(ctx)
 | 필드 | USER | ADMIN 이상 |
 |---|---|---|
 | 자산 기본 정보 | O | O |
-| 보유자 이름 | O | O |
+| 사용자 이름 | O | O |
 | 구매가·계약 금액 | **—** | O |
 | 자산 첨부 목록 | O | O |
 | 계약 첨부 목록 | — | O |
@@ -226,7 +226,7 @@ export function toAssetDto(ctx: Ctx, a: Asset): AssetDto {
 it('일반 사용자는 남의 자산을 신고할 수 없다', ...)
 it('일반 사용자 dto 에 금액이 들어가지 않는다', ...)
 it('관리자도 폐기는 못 한다', ...)
-it('일반 사용자는 접속 기록을 볼 수 없다', ...)
+it('일반 사용자는 로그인 이력을 볼 수 없다', ...)
 ```
 
 ## 세션 정책
@@ -266,7 +266,7 @@ session: {
 
 | | 커스텀 권한으로 갈 때 |
 |---|---|
-| `policy.ts` 안쪽 | 바뀐다 — `isAdmin(ctx)` 대신 "권한 집합에 `cost:read` 가 있나" |
+| `policy.ts` 안쪽 | 바뀐다 — `isAdminOrSuperadmin(ctx)` 대신 "권한 집합에 `cost:read` 가 있나" |
 | 호출부 40군데 | **안 바뀐다** — `canSeeCost(ctx)` 그대로 |
 | `Role` 타입 | 없어지거나 기본 템플릿 이름으로 남는다 |
 

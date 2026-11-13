@@ -32,7 +32,7 @@ describe('인가', () => {
     expect(await listPeople(user)).toHaveLength(1)
   })
 
-  it('퇴사 처리는 최고관리자만 한다', async () => {
+  it('퇴사 처리는 시스템 운영자만 한다', async () => {
     const p = await createPerson(admin, { email: 'a@b.com', name: '가', orgId: null, jobRoleId: null })
     await expect(changePersonStatus(admin, { id: p.id, version: 0, status: 'LEFT', retainUntil: '2027-01-01' }))
       .rejects.toThrow(Forbidden)
@@ -197,10 +197,10 @@ describe('변경 이력', () => {
     expect(types).toEqual(['ORG_CREATE', 'ROLE_CREATE', 'PERSON_CREATE'])
   })
 
-  it('퇴사 이력은 PERSON_LEAVE 로 남는다', async () => {
+  it('퇴사 이력은 PERSON_LEFT 로 남는다', async () => {
     const p = await createPerson(admin, { email: 'a@b.com', name: '가', orgId: null, jobRoleId: null })
     await changePersonStatus(su, { id: p.id, version: 0, status: 'LEFT', retainUntil: '2027-01-01' })
-    const log = await prisma.changeLog.findFirst({ where: { type: 'PERSON_LEAVE' } })
+    const log = await prisma.changeLog.findFirst({ where: { type: 'PERSON_LEFT' } })
     expect(log).not.toBeNull()
     expect((log!.after as { status: string }).status).toBe('LEFT')
   })

@@ -148,13 +148,13 @@ export function AccountRows({
           <tbody>
             {rows.map((row) => {
               const a = { ...row, ...patched[row.id] }
-              const closed = a.status === 'CLOSED'
+              const released = a.status === 'RELEASED'
               const mine = plans.filter((p) => p.softwareId === a.softwareId)
               return (
-                <tr key={a.id} className={closed ? 'is-archived' : undefined}>
+                <tr key={a.id} className={released ? 'is-archived' : undefined}>
                   {canWrite && (
                     <td>
-                      {!closed && (
+                      {!released && (
                         <input
                           type="checkbox"
                           aria-label={`${a.softwareName} ${a.personName ?? ''} ${ko.pick}`}
@@ -175,7 +175,7 @@ export function AccountRows({
                       {a.isShared ? (
                         <>
                           <span className="tag tag--quiet">{ko.shared}</span>
-                          <span className="accounts__owner">{a.ownerName ?? '—'}</span>
+                          <span className="accounts__responsible">{a.sharedAccountResponsibleName ?? '—'}</span>
                         </>
                       ) : (
                         (a.personName ?? '—')
@@ -184,7 +184,7 @@ export function AccountRows({
                   )}
                   <td>{a.softwareName}</td>
                   <td>
-                    {canWrite && !closed ? (
+                    {canWrite && !released ? (
                       <select
                         aria-label={ko.colPlan}
                         value={a.planId ?? ''}
@@ -204,7 +204,7 @@ export function AccountRows({
                   </td>
                   <td>{a.loginId ?? '—'}</td>
                   <td>
-                    {canWrite && !closed ? (
+                    {canWrite && !released ? (
                       <input
                         type="checkbox" aria-label={ko.colAdmin}
                         checked={a.isAdmin} disabled={busy === a.id}
@@ -217,7 +217,7 @@ export function AccountRows({
                     )}
                   </td>
                   <td>
-                    {canWrite && !closed ? (
+                    {canWrite && !released ? (
                       <input
                         type="checkbox" aria-label={ko.colSeat}
                         checked={a.consumesSeat} disabled={busy === a.id}
@@ -230,7 +230,7 @@ export function AccountRows({
                     )}
                   </td>
                   <td>
-                    {canWrite && !closed ? (
+                    {canWrite && !released ? (
                       <select
                         aria-label={ko.colStatus}
                         value={a.status} disabled={busy === a.id}
@@ -240,14 +240,14 @@ export function AccountRows({
                         <option value="SUSPENDED">{ko.accountStatus.SUSPENDED}</option>
                       </select>
                     ) : (
-                      <span className={`tag${closed ? ' tag--quiet' : ''}`}>
+                      <span className={`tag${released ? ' tag--quiet' : ''}`}>
                         {ko.accountStatus[a.status]}
                       </span>
                     )}
                   </td>
                   {canWrite && (
                     <td className="num">
-                      {!closed && (
+                      {!released && (
                         <button
                           type="button" className="btn"
                           disabled={busy === a.id}

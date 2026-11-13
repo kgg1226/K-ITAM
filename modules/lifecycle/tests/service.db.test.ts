@@ -127,12 +127,12 @@ describe('배정 · 회수 · 초기화', () => {
     await runAction(admin, { id, action: 'ASSIGN', holderId: person.id })
     await runAction(admin, { id, action: 'RETURN' })
     const a = await getAsset(admin, id)
-    expect(a.opStatus).toBe('WIPE_PENDING')
+    expect(a.opStatus).toBe('WIPE_REQUIRED')
     expect(a.cia).toEqual({ c: 3, i: 2, a: 3 })
     expect(a.holderName).toBe('홍길동')
   })
 
-  it('초기화를 완료한 시점에 등급이 떨어지고 보유자가 비워진다', async () => {
+  it('초기화를 완료한 시점에 등급이 떨어지고 사용자가 비워진다', async () => {
     const { id, person } = await registered()
     await runAction(admin, { id, action: 'ASSIGN', holderId: person.id })
     await runAction(admin, { id, action: 'RETURN' })
@@ -157,14 +157,14 @@ describe('배정 · 회수 · 초기화', () => {
     await expect(runAction(su, { id, action: 'DISPOSE' })).rejects.toThrow(Conflict)
   })
 
-  it('폐기는 최고관리자만 한다', async () => {
+  it('폐기는 시스템 운영자만 한다', async () => {
     const { id } = await registered()
     await expect(runAction(admin, { id, action: 'DISPOSE' })).rejects.toThrow(Forbidden)
     await runAction(su, { id, action: 'DISPOSE' })
     expect((await getAsset(admin, id)).opStatus).toBe('DISPOSED')
   })
 
-  it('수리 중에도 보유자와 등급이 그대로다', async () => {
+  it('수리 중에도 사용자와 등급이 그대로다', async () => {
     const { id, person } = await registered()
     await runAction(admin, { id, action: 'ASSIGN', holderId: person.id })
     await runAction(admin, { id, action: 'REPAIR_IN' })
@@ -174,12 +174,12 @@ describe('배정 · 회수 · 초기화', () => {
     expect(a.cia).toEqual({ c: 3, i: 2, a: 3 })
   })
 
-  it('수리 완료는 사용 중이나 초기화 대기로만 간다', async () => {
+  it('수리 완료는 사용 중이나 초기화 필요로만 간다', async () => {
     const { id, person } = await registered()
     await runAction(admin, { id, action: 'ASSIGN', holderId: person.id })
     await runAction(admin, { id, action: 'REPAIR_IN' })
-    await runAction(admin, { id, action: 'REPAIR_OUT', repairTo: 'WIPE_PENDING' })
-    expect((await getAsset(admin, id)).opStatus).toBe('WIPE_PENDING')
+    await runAction(admin, { id, action: 'REPAIR_OUT', repairTo: 'WIPE_REQUIRED' })
+    expect((await getAsset(admin, id)).opStatus).toBe('WIPE_REQUIRED')
   })
 
   it('직무가 없는 사람에게 배정하면 재고 등급이 유지된다', async () => {
@@ -263,7 +263,7 @@ describe('목록과 대시보드', () => {
     expect(await listAssets(admin, { opStatus: 'IN_STOCK' })).toHaveLength(1)
   })
 
-  it('분류 경로와 보유자 이름이 목록에 들어온다', async () => {
+  it('분류 경로와 사용자 이름이 목록에 들어온다', async () => {
     const f = await fixture()
     const { id } = await registerAsset(admin, { name: '맥북', classId: f.cls.id, ...blank })
     await runAction(admin, { id, action: 'ASSIGN', holderId: f.person.id })
@@ -281,7 +281,7 @@ describe('목록과 대시보드', () => {
 
     const d = await getDashboard(admin)
     expect(d.total).toBe(2)
-    expect(d.wipePending).toBe(1)
+    expect(d.wipeRequired).toBe(1)
     expect(d.byStatus.find((s) => s.status === 'IN_STOCK')!.count).toBe(1)
   })
 
@@ -314,14 +314,14 @@ describe('수리 전이', () => {
 
     const a = await getAsset(admin, id)
     expect(a.opStatus).toBe('REPAIR')
-    // 보유자가 없어도 버튼이 남아야 한다. 빈 배열이면 화면에서 자산이 갇힌다.
+    // 사용자가 없어도 버튼이 남아야 한다. 빈 배열이면 화면에서 자산이 갇힌다.
     expect(a.allowed).toContain('REPAIR_OUT')
 
-    await runAction(admin, { id, action: 'REPAIR_OUT', repairTo: 'WIPE_PENDING' })
-    expect((await getAsset(admin, id)).opStatus).toBe('WIPE_PENDING')
+    await runAction(admin, { id, action: 'REPAIR_OUT', repairTo: 'WIPE_REQUIRED' })
+    expect((await getAsset(admin, id)).opStatus).toBe('WIPE_REQUIRED')
   })
 
-  it('보유자 없는 수리 건을 사용 중으로 돌리지 않는다', async () => {
+  it('사용자 없는 수리 건을 사용 중으로 돌리지 않는다', async () => {
     const { cls } = await fixture()
     const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
     await runAction(admin, { id, action: 'REPAIR_IN' })
@@ -331,17 +331,17 @@ describe('수리 전이', () => {
 })
 
 describe('목록 필터', () => {
-  it('점검 표시와 보유자로 좁힌다', async () => {
+  it('점검 표시와 사용자로 좁힌다', async () => {
     const { cls, person } = await fixture()
     const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
     await registerAsset(admin, { name: '델', classId: cls.id, ...blank })
     await runAction(admin, { id, action: 'ASSIGN', holderId: person.id })
 
     expect((await listAssets(admin, { holderId: person.id })).map((r) => r.name)).toEqual(['맥북'])
-    expect(await listAssets(admin, { auditFlag: true })).toEqual([])
+    expect(await listAssets(admin, { auditUnchecked: true })).toEqual([])
 
-    await prisma.asset.update({ where: { id }, data: { auditFlag: true } })
-    expect((await listAssets(admin, { auditFlag: true })).map((r) => r.name)).toEqual(['맥북'])
+    await prisma.asset.update({ where: { id }, data: { auditUnchecked: true } })
+    expect((await listAssets(admin, { auditUnchecked: true })).map((r) => r.name)).toEqual(['맥북'])
   })
 })
 
@@ -449,5 +449,35 @@ describe('임직원의 직무가 바뀔 때', () => {
     const a = await getAsset(admin, id)
     expect(a.cia).toEqual({ c: 3, i: 2, a: 3 })
     expect(a.ciaSource).toBe('INHERITED')
+  })
+})
+
+describe('이력에 남은 옛 이름을 읽는다 — 이력은 고치지 않는다 (06-glossary "바꾼 이름")', () => {
+  it('WIPE_PENDING 은 WIPE_REQUIRED 로, auditFlag 는 auditUnchecked 로 읽힌다', async () => {
+    const { listAssetEventsBetween, listAssetsAsOf } = await import('../reads')
+    const a = await prisma.asset.create({ data: { assetNo: 'T-OLD', name: '옛 이력', opStatus: 'IN_STOCK' } })
+    // 2026-11-13 이전에 남은 이력의 모양 — 값과 칸의 이름이 옛것이다.
+    const old = { id: a.id, assetNo: 'T-OLD', name: '옛 이력', opStatus: 'WIPE_PENDING', incidentStatus: 'NONE', auditFlag: true, ciaC: 1, ciaI: 1, ciaA: 1 }
+    const at = new Date('2026-10-01T00:00:00Z')
+    await prisma.assetEvent.create({ data: { assetId: a.id, type: 'RETURN', occurredAt: at, before: { ...old, opStatus: 'IN_USE', auditFlag: false }, after: old } })
+
+    const [e] = await listAssetEventsBetween(admin, new Date(at.getTime() - 1000), new Date(at.getTime() + 1000))
+    expect([e!.before!.opStatus, e!.before!.auditUnchecked]).toEqual(['IN_USE', false])
+    expect([e!.after!.opStatus, e!.after!.auditUnchecked]).toEqual(['WIPE_REQUIRED', true])
+
+    // 말일 시점 되살리기도 같은 길로 읽는다.
+    await prisma.asset.update({ where: { id: a.id }, data: { createdAt: new Date('2026-09-01T00:00:00Z') } })
+    const asOf = await listAssetsAsOf(admin, new Date('2026-10-15T00:00:00Z'))
+    expect(asOf.find((s) => s.id === a.id)?.opStatus).toBe('WIPE_REQUIRED')
+  })
+
+  it('지금 이름으로 남은 이력은 그대로 읽힌다', async () => {
+    const { listAssetEventsBetween } = await import('../reads')
+    const a = await prisma.asset.create({ data: { assetNo: 'T-NEW', name: '새 이력' } })
+    const shape = { id: a.id, assetNo: 'T-NEW', name: '새 이력', opStatus: 'WIPE_REQUIRED', incidentStatus: 'NONE', auditUnchecked: true, ciaC: 1, ciaI: 1, ciaA: 1 }
+    const at = new Date('2026-12-01T00:00:00Z')
+    await prisma.assetEvent.create({ data: { assetId: a.id, type: 'RETURN', occurredAt: at, after: shape } })
+    const [e] = await listAssetEventsBetween(admin, new Date(at.getTime() - 1000), new Date(at.getTime() + 1000))
+    expect([e!.after!.opStatus, e!.after!.auditUnchecked]).toEqual(['WIPE_REQUIRED', true])
   })
 })

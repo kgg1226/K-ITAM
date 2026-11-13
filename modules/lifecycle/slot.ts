@@ -12,9 +12,9 @@ export const slot: Slot = {
     {
       // 48시간마다(03-flows 6). 매일 09:00 에 깨어나 이틀에 한 번만 알림을 만든다 —
       // cron 으로는 달을 넘는 48시간 간격을 적을 수 없다(05-operations).
-      name: 'wipe-pending-remind',
+      name: 'wipe-required-remind',
       cron: '0 9 * * *',
-      run: async () => (await import('./service')).runWipePendingReminder(),
+      run: async () => (await import('./service')).runWipeRequiredReminder(),
     },
     {
       // asset_event 3년(05-operations "보관 기간 정리 작업").

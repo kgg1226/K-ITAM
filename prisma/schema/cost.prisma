@@ -1,36 +1,38 @@
 /// 계약 · 계약 대상 · 실제 결제 · 관리용 월 환산.
 /// docs/design/02-data-model.md 의 페이즈 1, docs/implementation/step-4.md 의 4-A.
 model Contract {
-  id        String        @id @default(uuid()) @db.Uuid
-  name      String
-  vendor    String?
-  cycle     ContractCycle
+  id           String        @id @default(uuid()) @db.Uuid
+  name         String
+  vendor       String?
+  cycle        ContractCycle
   /// 계약 금액. 외화 계약이면 외화 그대로 적는다.
-  amount    Decimal       @db.Decimal(14, 2)
+  amount       Decimal       @db.Decimal(14, 2)
   /// ISO 4217 세 자리
-  currency  String
-  startDate DateTime      @map("start_date") @db.Date
-  endDate   DateTime      @map("end_date") @db.Date
+  currency     String
+  startDate    DateTime      @map("start_date") @db.Date
+  endDate      DateTime      @map("end_date") @db.Date
   /// 갱신 기준일. 없으면 endDate 를 쓴다.
-  renewDate DateTime?     @map("renew_date") @db.Date
-  autoRenew Boolean       @default(false) @map("auto_renew")
+  renewDate    DateTime?     @map("renew_date") @db.Date
+  autoRenew    Boolean       @default(false) @map("auto_renew")
   /// 중도 해지일. 적으면 그 다음 달부터 월 환산이 0 이 된다.
   /// 계약상의 날짜이므로 date 다.
-  terminatedAt DateTime?  @map("terminated_at") @db.Date
+  terminatedAt DateTime?     @map("terminated_at") @db.Date
   /// 보관 처리한 시각. 목록에서 치우기만 하고 **비용 숫자는 건드리지 않는다.**
   /// 조작 시점이므로 timestamptz 다. 누가 왜 치웠는지는 change_log 에 남는다.
-  archivedAt   DateTime?  @map("archived_at")
+  archivedAt   DateTime?     @map("archived_at")
   /// 외화 계약의 기준 환율. 월 환산이 원화 칸이므로 환율 없이는 만들 수 없다.
   /// 저장할 때 fx_rate 에서 기준일(갱신일 → 시작일) 환율을 찾아 채우고 사람이 고칠 수 있다.
   /// 원화 계약이면 비운다 — 계산에서 1 로 본다.
-  fxRate       Decimal?   @map("fx_rate") @db.Decimal(14, 6)
+  fxRate       Decimal?      @map("fx_rate") @db.Decimal(14, 6)
   /// 그 환율을 어디서 얻었는지. 예: koreaexim 2026-11-05
-  fxSource     String?    @map("fx_source")
-  /** 고시 환율을 저장할 때 자동으로 가져올지. 끄면 fxRate 를 사람이 적고 재생성이 덮지 않는다. */
-  fxAuto       Boolean    @default(false) @map("fx_auto")
-  version   Int           @default(0)
-  createdAt DateTime      @default(now()) @map("created_at")
-  updatedAt DateTime      @updatedAt @map("updated_at")
+  fxSource     String?       @map("fx_source")
+  /**
+   * 고시 환율을 저장할 때 자동으로 가져올지. 끄면 fxRate 를 사람이 적고 재생성이 덮지 않는다.
+   */
+  fxAuto       Boolean       @default(false) @map("fx_auto")
+  version      Int           @default(0)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
 
   targets     ContractTarget[]
   payments    Payment[]
@@ -65,28 +67,28 @@ model ContractTarget {
 
 /// 실제 결제. 환율은 사람이 적는다 — 외부 환율 API 를 붙이지 않는다(수탁자 억제).
 model Payment {
-  id            String    @id @default(uuid()) @db.Uuid
-  contractId    String    @map("contract_id") @db.Uuid
-  paidAt        DateTime  @map("paid_at") @db.Date
-  amountForeign Decimal?  @map("amount_foreign") @db.Decimal(14, 2)
+  id            String   @id @default(uuid()) @db.Uuid
+  contractId    String   @map("contract_id") @db.Uuid
+  paidAt        DateTime @map("paid_at") @db.Date
+  amountForeign Decimal? @map("amount_foreign") @db.Decimal(14, 2)
   currency      String?
-  fxRate        Decimal?  @map("fx_rate") @db.Decimal(14, 6)
+  fxRate        Decimal? @map("fx_rate") @db.Decimal(14, 6)
   /// 환율을 어디서 봤는지 적는 칸. 자유 입력.
-  fxSource      String?   @map("fx_source")
+  fxSource      String?  @map("fx_source")
   /// 원화 확정 금액. 회계 전표와 맞추는 숫자다. 원에 소수점이 없으므로 자리를 두지 않는다.
   /// 환불은 음수 행으로 남긴다 — 전표와 줄이 1:1 로 맞는다. 그래서 음수 CHECK 를 걸지 않는다.
-  amountKrw     Decimal   @map("amount_krw") @db.Decimal(14, 0)
+  amountKrw     Decimal  @map("amount_krw") @db.Decimal(14, 0)
   note          String?
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
-  contract Contract     @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  contract Contract      @relation(fields: [contractId], references: [id], onDelete: Restrict)
   accruals CostAccrual[]
 
-  @@index([contractId, paidAt])
-  @@index([paidAt])
   // 월 환산이 "같은 계약의" 결제만 가리키도록 복합 외래키를 받쳐 주는 유니크.
   @@unique([id, contractId])
+  @@index([contractId, paidAt])
+  @@index([paidAt])
   @@map("payment")
 }
 

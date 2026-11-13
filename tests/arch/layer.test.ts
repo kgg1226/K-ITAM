@@ -59,7 +59,7 @@ const CROSS_RELATION: Record<string, string> = {
   payments: 'cost',
   accruals: 'cost',
   accounts: 'account',
-  ownedAccounts: 'account',
+  responsibleSharedAccounts: 'account',
   accesses: 'account',
   plans: 'account',
   // Asset.eolReviews — 층 1 이 `include: { eolReviews: true }` 로 eol 표를 읽는 길이다.

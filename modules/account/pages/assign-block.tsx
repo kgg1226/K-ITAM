@@ -60,7 +60,7 @@ export function AssignBlock({
           isAdmin,
           consumesSeat,
           isShared: false,
-          ownerId: null,
+          sharedAccountResponsibleId: null,
           // 식별자는 여러 명에게 같은 값을 붙일 수 없다. 한 명일 때만 보낸다.
           loginId: picked.length === 1 ? loginId.trim() || null : null,
         }),

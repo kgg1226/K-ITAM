@@ -62,8 +62,8 @@ describe('화면에 띄울 동작', () => {
     expect(actionsFor('IN_USE', true)).not.toContain('DISPOSE')
   })
 
-  it('수리 중에는 보유자가 없어도 꺼낼 길을 준다', () => {
-    // 전이표에 REPAIR → WIPE_PENDING 이 있다. 빈 배열을 주면 화면에서 자산이 갇힌다.
+  it('수리 중에는 사용자가 없어도 꺼낼 길을 준다', () => {
+    // 전이표에 REPAIR → WIPE_REQUIRED 이 있다. 빈 배열을 주면 화면에서 자산이 갇힌다.
     expect(actionsFor('REPAIR', true)).toEqual(['REPAIR_OUT'])
     expect(actionsFor('REPAIR', false)).toEqual(['REPAIR_OUT'])
   })

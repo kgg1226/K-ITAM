@@ -16,7 +16,7 @@ const ROOT = process.cwd()
  * 여기에 한 줄 더 넣으려면 왜 테스트 사이에 남아야 하는지 쓸 수 있어야 한다.
  */
 const KEEP: Record<string, string> = {
-  User: '시드로 만든 최고관리자가 살아 있어야 로그인 왕복 검증을 돌린다',
+  User: '시드로 만든 시스템 운영자가 살아 있어야 로그인 왕복 검증을 돌린다',
   Session: 'User 를 남기므로 세션도 남긴다',
   Account: 'better-auth 의 비밀번호가 여기 붙어 있다 (소프트웨어 계정이 아니다)',
   Verification: 'better-auth 가 쓰는 임시 표. 테스트가 만들지 않는다',

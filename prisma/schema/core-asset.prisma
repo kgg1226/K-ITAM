@@ -1,34 +1,34 @@
 model Asset {
-  id             String         @id @default(uuid()) @db.Uuid
-  assetNo        String         @unique @map("asset_no")
+  id             String          @id @default(uuid()) @db.Uuid
+  assetNo        String          @unique @map("asset_no")
   serial         String?
   name           String
-  classId        String?        @map("class_id") @db.Uuid
+  classId        String?         @map("class_id") @db.Uuid
   // 분류를 쓰는 자산이 있으면 DB 가 삭제를 막는다. 선택 관계의 기본값 SetNull 을 쓰지 않는다.
   class          Classification? @relation(fields: [classId], references: [id], onDelete: Restrict)
-  attrs          Json           @default("{}")
-  opStatus       OpStatus       @default(IN_STOCK) @map("op_status")
-  incidentStatus IncidentStatus @default(NONE) @map("incident_status")
-  auditFlag      Boolean        @default(false) @map("audit_flag")
-  warrantyUntil  DateTime?      @map("warranty_until") @db.Date
-  eolUntil       DateTime?      @map("eol_until") @db.Date
-  holderId       String?        @map("holder_id") @db.Uuid
-  ciaC           Int            @default(1) @map("cia_c")
-  ciaI           Int            @default(1) @map("cia_i")
-  ciaA           Int            @default(1) @map("cia_a")
-  ciaSource      CiaSource      @default(INHERITED) @map("cia_source")
-  inheritedFrom  String?        @map("inherited_from") @db.Uuid
+  attrs          Json            @default("{}")
+  opStatus       OpStatus        @default(IN_STOCK) @map("op_status")
+  incidentStatus IncidentStatus  @default(NONE) @map("incident_status")
+  auditUnchecked Boolean         @default(false) @map("audit_unchecked")
+  warrantyUntil  DateTime?       @map("warranty_until") @db.Date
+  eolUntil       DateTime?       @map("eol_until") @db.Date
+  holderId       String?         @map("holder_id") @db.Uuid
+  ciaC           Int             @default(1) @map("cia_c")
+  ciaI           Int             @default(1) @map("cia_i")
+  ciaA           Int             @default(1) @map("cia_a")
+  ciaSource      CiaSource       @default(INHERITED) @map("cia_source")
+  inheritedFrom  String?         @map("inherited_from") @db.Uuid
   model          String?
-  osProduct      String?        @map("os_product")
-  osRelease      String?        @map("os_release")
-  osEdition      String?        @map("os_edition")
-  version        Int            @default(0)
-  createdAt      DateTime       @default(now()) @map("created_at")
-  updatedAt      DateTime       @updatedAt @map("updated_at")
+  osProduct      String?         @map("os_product")
+  osRelease      String?         @map("os_release")
+  osEdition      String?         @map("os_edition")
+  version        Int             @default(0)
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
 
-  holder      Person?      @relation(fields: [holderId], references: [id])
-  events      AssetEvent[]
-  attachments Attachment[]
+  holder          Person?          @relation(fields: [holderId], references: [id])
+  events          AssetEvent[]
+  attachments     Attachment[]
   // 계약 대상. 자산을 지울 때 계약이 걸려 있으면 DB 가 막는다.
   contractTargets ContractTarget[]
   // 교체 판정 확인 기록. 자산을 지우면 함께 지운다.
@@ -69,7 +69,7 @@ model AssetEvent {
 
 enum OpStatus {
   IN_USE
-  WIPE_PENDING
+  WIPE_REQUIRED
   IN_STOCK
   REPAIR
   DISPOSED

@@ -109,7 +109,7 @@ describe('월간 묶음 — 내보내기 한 번으로 증적 세 건 (완료 �
     expect(row.origin).toBe('SCHEDULE')
     expect([...files.keys()]).toEqual(['자산 현황.csv', '자산 변동 이력.csv', '폐기 자산.csv', '계약·비용.csv', '목록.txt'])
 
-    // 자산 현황 — 폐기된 자산은 빠지고, 보유자는 이름만
+    // 자산 현황 — 폐기된 자산은 빠지고, 사용자는 이름만
     const assets = table(files.get('자산 현황.csv')!)
     expect(assets.slice(1).map((r) => [r[1], r[5], r[8]])).toEqual([['업무 노트북', '사용 중', '홍길동']])
     // 변동 이력 — 등록·배정·폐기

@@ -3,15 +3,15 @@
 import { Conflict } from '@/core/domain/errors'
 import type { Asset, Cia, OpStatus } from './types'
 
-/** 재고 등급. 보유자가 없는 자산은 이 등급이다 — 등록 직후와 초기화 완료 뒤. */
+/** 재고 등급. 사용자가 없는 자산은 이 등급이다 — 등록 직후와 초기화 완료 뒤. */
 export const STOCK_CIA: Cia = { c: 1, i: 1, a: 1 }
 
 /** 표에 없는 전이는 거부한다. */
 const ALLOWED: Record<OpStatus, OpStatus[]> = {
   IN_STOCK: ['IN_USE', 'REPAIR', 'DISPOSED'],
-  IN_USE: ['WIPE_PENDING', 'REPAIR'],
-  WIPE_PENDING: ['IN_STOCK', 'REPAIR', 'DISPOSED'],
-  REPAIR: ['IN_USE', 'WIPE_PENDING'],
+  IN_USE: ['WIPE_REQUIRED', 'REPAIR'],
+  WIPE_REQUIRED: ['IN_STOCK', 'REPAIR', 'DISPOSED'],
+  REPAIR: ['IN_USE', 'WIPE_REQUIRED'],
   DISPOSED: [],
 }
 
@@ -29,7 +29,7 @@ export function canAssign(asset: Asset): boolean {
   return canTransition(asset.opStatus, 'IN_USE') && asset.incidentStatus === 'NONE'
 }
 
-/** 배정. 보유자의 직무 등급을 자산에 복사하고 출처를 남긴다. */
+/** 배정. 사용자의 직무 등급을 자산에 복사하고 출처를 남긴다. */
 export function assign(
   asset: Asset,
   holderId: string,
@@ -51,9 +51,9 @@ export function assign(
 }
 
 export function acceptReturn(asset: Asset): Asset {
-  assertTransition(asset, 'WIPE_PENDING')
+  assertTransition(asset, 'WIPE_REQUIRED')
   // 등급을 낮추지 않는다. 초기화 전까지 기기에 데이터가 남아 있다.
-  return { ...asset, opStatus: 'WIPE_PENDING' }
+  return { ...asset, opStatus: 'WIPE_REQUIRED' }
 }
 
 export function completeWipe(asset: Asset): Asset {
@@ -69,20 +69,20 @@ export function completeWipe(asset: Asset): Asset {
   }
 }
 
-/** 수리 입고. 보유자와 등급은 그대로 둔다 — 수리 중에도 그 사람의 자산이고 데이터도 남아 있다. */
+/** 수리 입고. 사용자와 등급은 그대로 둔다 — 수리 중에도 그 사람의 자산이고 데이터도 남아 있다. */
 export function repairIn(asset: Asset): Asset {
   assertTransition(asset, 'REPAIR')
   return { ...asset, opStatus: 'REPAIR' }
 }
 
 /**
- * 수리 완료. 원래 보유자에게 돌려주거나 회수 절차를 탄다.
+ * 수리 완료. 원래 사용자에게 돌려주거나 회수 절차를 탄다.
  * 재고·폐기로 바로 갈 수 없다 — 초기화를 건너뛰는 샛길이 생긴다.
  */
-export function repairOut(asset: Asset, to: 'IN_USE' | 'WIPE_PENDING'): Asset {
+export function repairOut(asset: Asset, to: 'IN_USE' | 'WIPE_REQUIRED'): Asset {
   assertTransition(asset, to)
   if (to === 'IN_USE' && !asset.holderId) {
-    throw new Conflict('보유자가 없어 사용 중으로 돌릴 수 없습니다. 회수 절차를 타세요.')
+    throw new Conflict('사용자가 없어 사용 중으로 돌릴 수 없습니다. 회수 절차를 타세요.')
   }
   return { ...asset, opStatus: to }
 }
