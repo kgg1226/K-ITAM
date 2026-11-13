@@ -28,7 +28,7 @@ export function BlockActions({ id, version, permanent }: { id: string; version: 
   }
 
   return (
-    <span className="access-log__actions">
+    <span className="login-log__actions">
       <button type="button" className="btn btn--sm" disabled={busy} onClick={() => send('release')}>{ko.blockRelease}</button>
       {!permanent && (
         <button type="button" className="btn btn--sm btn--danger" disabled={busy} onClick={() => send('escalate')}>

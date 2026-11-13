@@ -220,14 +220,14 @@ describe('계정 — 플랜과 좌석', () => {
     await blocked(`insert into software_account
       (id, software_id, is_shared, consumes_seat, updated_at)
       values (gen_random_uuid(), '${SW}', true, false, now())`,
-      'software_account_shared_owner')
+      'software_account_shared_responsible')
   })
 
   it('개인 계정에는 책임자 칸을 쓰지 않는다', async () => {
     await blocked(`insert into software_account
       (id, software_id, is_shared, person_id, shared_account_responsible_id, consumes_seat, updated_at)
       values (gen_random_uuid(), '${SW}', false, '${PERSON}', '${PERSON}', false, now())`,
-      'software_account_shared_owner')
+      'software_account_shared_responsible')
   })
 
   it('같은 사람이 같은 플랜을 두 번 갖지 못한다', async () => {

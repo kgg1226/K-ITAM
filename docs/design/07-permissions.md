@@ -127,7 +127,7 @@ export const canReadAttachment = (
   ctx: Ctx,
   a: { assetId: string | null; contractId: string | null },
 ) => (a.contractId ? canSeeCost(ctx) : true)
-export const canSeeAccessLog = (ctx: Ctx) => isSuperadmin(ctx)
+export const canSeeLoginLog = (ctx: Ctx) => isSuperadmin(ctx)
 
 // ── 운영 기능 (단계 7) ──
 

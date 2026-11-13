@@ -12,7 +12,7 @@ import { disableIpGuardFromShell, releaseBlockFromShell } from '@/core/app/acces
 import { shouldSuggestIpGuard, updateIpGuardNotice } from '@/core/app/access/notice'
 import {
   GRACE_MS, confirmIpGuard, createIpAllow, deleteIpAllow, escalateBlock, getIpGuard,
-  listAccessLogs, listBlocks, releaseBlock, updateIpGuard,
+  listLoginLogs, listBlocks, releaseBlock, updateIpGuard,
 } from '../service'
 
 /** 이력 기록을 일부러 실패시키는 스위치 — 기록이 실패하면 변경도 되돌아가는지 본다(05-test). */
@@ -58,7 +58,7 @@ describe('IP 제한 — 시스템 운영자만 다룬다 (07-permissions)', () =
     await expect(getIpGuard(admin, HOME)).rejects.toThrow(NotFound)
     await expect(createIpAllow(admin, { cidr: HOME }, HOME)).rejects.toThrow(NotFound)
     await expect(updateIpGuard(admin, { enabled: true, version: 0 }, HOME)).rejects.toThrow(NotFound)
-    await expect(listAccessLogs(admin)).rejects.toThrow(NotFound)
+    await expect(listLoginLogs(admin)).rejects.toThrow(NotFound)
     await expect(listBlocks(admin)).rejects.toThrow(NotFound)
   })
 })
@@ -221,7 +221,7 @@ describe('로그인 이력과 기기 쿠키 (03-flows 1)', () => {
 
   it('실패는 입력한 이메일과 사유로 남는다', async () => {
     await onSignIn({ ip: HOME, userAgent: ua, email: 'who@example.com', ok: false, reason: 'INVALID_EMAIL_OR_PASSWORD' })
-    const [r] = await listAccessLogs(sup)
+    const [r] = await listLoginLogs(sup)
     expect(r).toMatchObject({ account: 'who@example.com', ip: HOME, result: 'FAIL', failReason: 'INVALID_EMAIL_OR_PASSWORD', device: null })
   })
 
@@ -245,7 +245,7 @@ describe('로그인 이력과 기기 쿠키 (03-flows 1)', () => {
     expect((again as { setDeviceToken: string | null }).setDeviceToken).toBeNull()
     expect(await prisma.deviceCookie.count()).toBe(1)
 
-    const rows = await listAccessLogs(sup)
+    const rows = await listLoginLogs(sup)
     expect(rows.map((r) => r.newDevice)).toEqual([false, true]) // 최근 것이 위
     expect(rows[0]!.device).toBe('Chrome · Windows')
   })
