@@ -769,7 +769,7 @@ R-10·R-11 이 같은 모양이라 **가드 전부에 같은 질문 하나**를 
 
 ## R-13 · 층 가드가 `tx.` 를 보지 않는다 — 표 접근의 36%가 판정 밖
 
-**상태**: 열림 — **지금 한다, (가)로 정했다**(형운님, 2026-11-12 — 03-decisions "확정 (2026-11-12, 둘째)"). 구현 대기. 그전까지는 보류였다(2026-11-09 결정 — 단계 9 를 먼저) · **중요도**: 중 (지금 오동작은 없다. 외래키가 막는다) · **설계 변경**: 필요할 수 있음 — 아래 "고르는 길" · **출처**: 리뷰 04(2026-11-09). R-12 를 닫으며 에이전트가 찾아 올렸고, 리뷰가 받아 확인했다
+**상태**: 닫힘(2026-11-12) — (가)대로 만들었다(아래 "닫은 기록"). 리뷰 확인 전이다. unitOfWork 는 **"지금 그대로" 로 정했다**(형운님, 2026-11-13 — 닫은 기록 끝). **지금 한다, (가)로 정했다**(형운님, 2026-11-12 — 03-decisions "확정 (2026-11-12, 둘째)"). 그전까지는 보류였다(2026-11-09 결정 — 단계 9 를 먼저) · **중요도**: 중 (지금 오동작은 없다. 외래키가 막는다) · **설계 변경**: 필요할 수 있음 — 아래 "고르는 길" · **출처**: 리뷰 04(2026-11-09). R-12 를 닫으며 에이전트가 찾아 올렸고, 리뷰가 받아 확인했다
 
 ### 무엇
 
@@ -819,6 +819,60 @@ for (const m of src.matchAll(/\bprisma\.(\w+)\s*\./g)) {
 즉 **진짜 가드는 외래키이고 `count` 는 사람이 읽을 메시지를 만든다.** 그냥 빼면 메시지를 잃는다. `core/http/respond.ts` 가 이미 `P2003 → 409` 를 하고 있으므로, 거기에 **제약 이름 → 메시지 표**를 더하는 쪽이 맞다.
 
 **[불확실] 성립 조건이 하나 있다** — `P2003` 오류가 제약 이름을 들고 와야 표에서 메시지를 찾을 수 있다. 확인하려 했으나 시드에 분류가 달린 자산이 없어 못 했다. **DB 테스트 한 건으로 확인된다.** 나를 고르면 그 확인부터 한다.
+
+### 닫은 기록 (2026-11-12)
+
+**만든 것.** `tests/arch/layer.test.ts` 의 "남의 표" 검사가 `prisma.<표>.` 와 `tx.<표>.` 를 함께 본다. 코드는 한 줄도 바꾸지 않았다 — 가드와 문서뿐이다.
+
+**먼저 세었다 — 다섯이다.** 가드의 소유 목록(`TABLE_OWNER`)을 그대로 `tx.` 에 대 보니 남의 표에 닿는 자리는 다섯이고, 위 표의 다섯과 같다. 여섯 번째는 없었다. R-14 에서 더한 `tx.assetEvent`(lifecycle) · `tx.loginLog`(ip-guard)는 자기 표다.
+
+| 자리(`파일#함수`) | 접근 | 방향 | 무엇을 하나 | 외래키 |
+|---|---|---|---|---|
+| `classification/service.ts#deleteClass` | `tx.asset.count` | 0 → 1 위 | 지우기 전 참조 확인 — 메시지 | 있음 `asset_class_id_fkey` |
+| `directory/service.ts#deleteJobRole` | `tx.asset.count` | 0 → 1 위 | 지우기 전 참조 확인 | **없음** |
+| `account/service.ts#deleteSoftware` | `tx.contractTarget.count` | 1 → 2 위 | 지우기 전 참조 확인 — 메시지 | 있음 `contract_target_software_id_fkey` |
+| `account/service.ts#assertPeopleExist` | `tx.person.count` | 1 → 0 아래 | **넣기 전** 명단의 사람이 있는지 | 있음 `shared_account_access_person_id_fkey` |
+| `cost/service.ts#deleteContract` | `tx.attachment.count` | 2 → 1 아래 | 지우기 전 참조 확인 — 메시지 | 있음 `attachment_contract_id_fkey` |
+
+**예외를 모듈·표가 아니라 자리로 적었다.** 전에 쓰던 `DIRECT_OK` 의 열쇠는 `모듈:표` 였다. 그렇게 적으면 `classification:asset` 한 줄이 classification 의 모든 파일에서 `asset` 으로 가는 모든 접근을 덮는다 — 여섯 번째가 같은 줄에 묻혀 들어온다. 그래서 `{ at: '파일#함수', access: 'tx.asset.count', why }` 로 적고, 한 줄이 두 자리를 덮으면 빨개지게 했다. 예외에는 상한 다섯을 두었다(`DIRECT_OK_MAX`).
+
+**이름을 고정했다.** 가드는 수신자 이름으로 찾으므로 `$transaction(async (t) => t.asset…)` 처럼 이름을 바꾸면 다시 판정 밖이다. 모듈의 `$transaction` 콜백 인자(61곳)와 `TransactionClient` 를 받는 인자(2곳)가 지금 전부 `tx` 인 것을 세어 확인하고, 그것을 검사로 두었다. 고친 코드는 없다.
+
+**여섯 번째를 심어 본 것(2026-11-12).** 리뷰 04 가 "초록" 이라고 잰 바로 그 모양이다 — 층 1 `lifecycle/service.ts` 의 `$transaction` 안에 `await tx.fxRate.findFirst()`.
+
+- 걸린 검사: "모듈은 남의 표를 직접 만지지 않는다 — prisma 든 트랜잭션(tx)이든"
+- 메시지: `modules/lifecycle/service.ts#runAssetEventCleanup (모듈 lifecycle) → tx.fxRate.findFirst = cost 소유`
+- **왜 걸렸나**: 수신자 목록에 `tx` 가 들어가 그 줄이 표 접근으로 읽혔고, `fxRate` 의 주인(cost)이 그 파일의 모듈(lifecycle)과 다르며, 그 자리·접근이 `DIRECT_OK` 에 없다. 다른 검사는 그대로 초록이었다 — 우연히 다른 가드가 잡은 것이 아니다. 수신자 목록에서 `tx` 를 빼면 같은 줄이 다시 지나가고, 대신 "`tx.<표>.` 를 거의 못 찾았다(0건)" 가 빨개진다.
+- 되돌려 12건 초록.
+
+| 그 밖에 심은 것 | 걸린 것 |
+|---|---|
+| 예외로 적힌 함수 안에 같은 접근을 하나 더 | "예외 한 줄이 두 자리를 덮는다" |
+| 예외 자리의 메서드를 바꿈(`count` → `findMany`) | 남의 표 + "쓰지 않는 DIRECT_OK" |
+| 같은 모듈·같은 표, 다른 함수 | 남의 표 |
+| 콜백 인자를 `t` 로 바꿔 남의 표를 읽음 | "트랜잭션 클라이언트는 이름이 tx 다" — **남의 표 검사는 이것을 보지 못한다. 이름 검사가 있는 이유다** |
+| `TransactionClient` 를 `db` 로 받음 | 같음 |
+| 예외를 여섯으로 늘림(실제 접근도 함께) | "예외를 늘리지 않는다 — expected 6 to be less than or equal to 5" |
+| 예외 한 줄을 지움 | 남의 표 |
+| 모듈이 core 의 표를 `tx` 로 씀 | 남의 표 — core 소유 |
+| 예외의 이유를 비움 | "이유가 없는 예외" |
+
+**알릴 것 — 이 문서의 문장 둘이 실측과 다르다.** 결정 문장이 아니어서 고칠 수 있으나, 고치지 않고 적는다.
+
+1. **"표 접근의 36%가 판정 밖" 은 63% 다.** 위 표의 `prisma.` 295건은 테스트 파일을 넣어 센 수다(지금 세면 318). 가드는 테스트를 보지 않는다. **가드가 보는 범위(모듈, 테스트 제외)에서는 `prisma.` 102건, `tx.` 171건**이고 판정 밖이던 것은 171/273 = 63% 다. 결론(가드를 넓힌다)은 같고, 구멍은 적힌 것보다 컸다.
+2. **"다섯 다 … 외래키가 실제로 막는다" 는 넷만 맞다.** `asset.inherited_from` 에는 외래키가 없다 — 스키마에 관계가 없고 마이그레이션에 제약이 없다(`grep inherited_from prisma/migrations` 는 칸 정의 한 줄뿐). `deleteJobRole` 의 `count` 는 메시지용이 아니라 **유일한 방어**다. 지금 오동작은 없다. 다만 "고르는 길 (나)"(외래키에 맡기고 `count` 를 지운다)를 나중에 꺼내면 이 자리에서 방어가 사라진다. 또 `assertPeopleExist` 는 "지우기 전" 이 아니라 넣기 전 확인이다.
+
+**보지 못하는 것.** 가드는 글자로 찾는다.
+
+- `tx.$queryRaw` 같은 raw SQL 안의 표 이름은 보지 않는다. 모듈의 service·reads 에는 지금 0건이다(`grep '\$queryRaw\|\$executeRaw' modules`).
+- 함수 이름은 최상위 `function` 선언으로 찾는다. 화살표 함수 안의 접근은 그 앞 함수의 이름으로 적힌다.
+
+**물었고 답을 받았다 — unitOfWork 의 인자.** 지시는 "unitOfWork 의 인자 이름이 tx 가 아닌 자리를 세어 보고, 있으면 가드가 그것도 보게 할지 멈추고 묻는다" 였다.
+
+- **센 것**: `unitOfWork.run(...)` 은 모듈에 3곳, 전부 `modules/lifecycle/service.ts`(208·256·330행)다. 인자는 `tx` 가 아니라 `({ asset, event, assetNo })` 다.
+- **그런데 그것은 Prisma 클라이언트가 아니다.** `core/domain/asset/repo.ts` 의 `UnitOfWork` 가 넘기는 것은 저장소 셋(`AssetRepo` · `AssetEventRepo` · `AssetNoIssuer`)이고, 메서드는 `findById` · `save` · `append` · `issue` 뿐이다. `<이름>.<표>.<메서드>` 모양이 없어 가드가 읽을 것이 없고, 그 저장소로는 `asset` · `asset_event` · `app_setting` 밖의 표에 닿을 수 없다.
+- **고를 길**: (가) 지금 그대로 — 가드는 `prisma` · `tx` 만 본다. 저장소 인터페이스가 닿는 범위를 이미 좁히고 있다. (나) `unitOfWork.run` 을 lifecycle 밖의 모듈이 쓰지 못하게 하는 검사를 하나 더 둔다 — 지금 쓰는 곳은 lifecycle 뿐이라 고칠 코드는 없다.
+- **(가)로 정했다**(형운님, 2026-11-13). 가드는 `prisma` · `tx` 만 본다. (나)는 만들지 않는다.
 
 ## R-14 · 05-operations 의 예약 작업 다섯이 코드에 없다 — `login_log` 1년 삭제 포함
 
