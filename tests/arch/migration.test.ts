@@ -82,3 +82,55 @@ describe('마이그레이션의 시각 칸은 timestamp(3) 이다 — timestampt
     expect(bad).toEqual([])
   })
 })
+
+/**
+ * 이름 변경은 삭제와 같다 — design 05-operations "배포", 07-pitfalls 70 (리뷰 13 R-19).
+ *
+ * 표·칸·enum 값의 이름을 한 번에 바꾸면 옛 이름이 사라져 구 이미지가 새 스키마에서 돌지 못한다.
+ * 운영 DB 가 생기기 전에는 되돌릴 구 이미지가 없어 그렇게 바꿨다(아래 셋). **EC2 에 실제 데이터가
+ * 들어간 뒤에는 두 번에 나눈다** — 1차에 새 이름을 더하고, 안정된 뒤 2차에 옛 이름을 지운다.
+ *
+ * 두 번에 나눈 이름 변경에는 `RENAME` 이 없다(더하고 지운다). 그래서 이 문장이 든 마이그레이션은
+ * 아래 목록에 있는 것뿐이어야 한다. 넷째가 생기면 실패한다 — 운영 전인지 뒤인지는 사람이 답한다.
+ * 제약·인덱스의 이름 변경(`RENAME CONSTRAINT` · `ALTER INDEX … RENAME TO`)은 보지 않는다. 앱이 그 이름으로 읽지 않는다.
+ */
+const RENAMED_BEFORE_PRODUCTION: Record<string, string> = {
+  '20261105070000_plan_rename_and_guards': '표 license_tier → license_plan, 칸 tier_id → plan_id, enum 값 여섯을 대문자로',
+  '20261108134220_attachment_file_key': '칸 attachment.s3_key → file_key',
+  '20261113095500_names_carry_meaning': 'enum 값 셋 · 칸 둘 — rulebook 06-glossary "바꾼 이름"',
+}
+
+/** 이 SQL 이 표·칸·enum 값의 이름을 바꾸는 문장. 주석 줄은 뺀다. */
+function renames(raw: string): string[] {
+  const sql = raw.replace(/--[^\n]*/g, '')
+  const re = /ALTER\s+TABLE\s+(?:ONLY\s+)?"?\w+"?\s+RENAME\s+(?:COLUMN\s+"?\w+"?\s+TO|TO)\s+"?\w+"?|ALTER\s+TYPE\s+"?\w+"?\s+RENAME\s+(?:VALUE\s+'[^']*'\s+TO\s+'[^']*'|TO\s+"?\w+"?)/gi
+  return [...sql.matchAll(re)].map((m) => m[0].replace(/\s+/g, ' '))
+}
+
+describe('이름을 바꾸는 마이그레이션은 운영 전의 것뿐이다 — 운영 뒤에는 두 번에 나눈다', () => {
+  const found = migrations().map((m) => ({ name: m.name, hits: renames(m.sql) })).filter((m) => m.hits.length > 0)
+
+  it('가드가 빈 것을 보고 있지 않다', () => {
+    // 아는 셋에서 문장을 실제로 잡아야 정규식이 맞다(07-pitfalls 41). 칸 4 · 표 1 · enum 값 9.
+    expect(found.filter((m) => m.name in RENAMED_BEFORE_PRODUCTION).flatMap((m) => m.hits)).toHaveLength(14)
+    expect(renames('-- ALTER TABLE "a" RENAME COLUMN "b" TO "c";\nALTER TABLE "a" RENAME CONSTRAINT "x" TO "y";\nALTER INDEX "i" RENAME TO "j";')).toEqual([])
+    expect(renames('ALTER TABLE "a"\n  RENAME COLUMN "b" TO "c";\nALTER TYPE "T" RENAME TO "U";\nALTER TABLE a RENAME TO b;')).toHaveLength(3)
+  })
+
+  it('이름을 바꾸는 문장이 든 마이그레이션은 목록의 셋뿐이다', () => {
+    const extra = found.filter((m) => !(m.name in RENAMED_BEFORE_PRODUCTION)).map(
+      (m) =>
+        `${m.name}: ${m.hits[0]} — 이름을 한 번에 바꾸면 구 이미지가 돌지 못한다. EC2 에 실제 데이터가 들어갔으면 두 번에 나눈다(05-operations "배포"). 아직 운영 전이면 RENAMED_BEFORE_PRODUCTION 에 까닭과 함께 더한다`,
+    )
+    expect(extra).toEqual([])
+  })
+
+  it('목록의 줄마다 그 마이그레이션이 있고, 실제로 이름을 바꾸며, 까닭이 적혀 있다', () => {
+    const bad: string[] = []
+    for (const [name, why] of Object.entries(RENAMED_BEFORE_PRODUCTION)) {
+      if (!found.some((m) => m.name === name)) bad.push(`${name}: 이름을 바꾸는 문장이 없다 — 목록에서 지운다`)
+      if (why.trim().length < 2) bad.push(`${name}: 까닭이 비었다`)
+    }
+    expect(bad).toEqual([])
+  })
+})

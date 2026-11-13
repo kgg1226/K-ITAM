@@ -103,7 +103,7 @@ export const canReadExport = (ctx: Ctx, snapshot: { hasCost: boolean }) =>
 // ── 접근 통제 (단계 6) — 셋 다 시스템 운영자만(07-permissions) ──
 
 /** 로그인 이력과 차단 목록 조회. 비용처럼 조회도 제한한다. */
-export const canSeeAccessLog = (ctx: Ctx) => isSuperadmin(ctx)
+export const canSeeLoginLog = (ctx: Ctx) => isSuperadmin(ctx)
 
 /**
  * IP 제한이 이 사용자에게 걸리는가. **시스템 운영자만**(`ip_setting.scope = 'SUPERADMIN'`, 03-flows 2).

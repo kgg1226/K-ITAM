@@ -8,13 +8,13 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import { listAccountEmails, listAccountLabels } from '@/core/app/account/names'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { canManageIpGuard, canReleaseBlock, canSeeAccessLog } from '@/core/domain/auth/policy'
+import { canManageIpGuard, canReleaseBlock, canSeeLoginLog } from '@/core/domain/auth/policy'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { isAllowed, normalizeCidr, MIN_PREFIX } from '@/core/domain/ip/cidr'
 import { kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { invalidateBlocks, invalidateGuard, loadGuard } from '@/core/app/access/guard'
-import type { AccessLogRowDto, BlockDto, IpAllowDto, IpGuardDto, IpGuardState } from './dto'
+import type { LoginLogRowDto, BlockDto, IpAllowDto, IpGuardDto, IpGuardState } from './dto'
 
 /** 확인을 기다리는 시간. 지나면 `loadGuard()` 가 끈다(03-flows 2). */
 export const GRACE_MS = 15 * 60_000
@@ -25,7 +25,7 @@ function requireManage(ctx: Ctx) {
 }
 
 function requireLog(ctx: Ctx) {
-  if (!canSeeAccessLog(ctx)) throw new NotFound()
+  if (!canSeeLoginLog(ctx)) throw new NotFound()
 }
 
 function requireRelease(ctx: Ctx) {
@@ -221,10 +221,10 @@ export async function deleteIpAllow(ctx: Ctx, id: string, currentIp: string | nu
 /** 한 화면에 올리는 최근 기록 수. 1년치를 한 번에 내리지 않는다. */
 export const LOG_LIMIT = 200
 
-export async function listAccessLogs(
+export async function listLoginLogs(
   ctx: Ctx,
   filter: { result?: 'SUCCESS' | 'FAIL' | 'BLOCKED' } = {},
-): Promise<AccessLogRowDto[]> {
+): Promise<LoginLogRowDto[]> {
   requireLog(ctx)
   const rows = await prisma.loginLog.findMany({
     where: filter.result ? { result: filter.result } : {},

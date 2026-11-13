@@ -112,8 +112,8 @@ test('목록 밖에서의 시스템 운영자 로그인은 비밀번호가 맞�
   await api.dispose()
 
   const { ctx, page } = await asIp(browser, HOME)
-  await page.goto('/ko/settings/access-log?result=BLOCKED')
-  const row = page.locator('.access-log__table tbody tr').filter({ hasText: AWAY }).first()
+  await page.goto('/ko/settings/login-log?result=BLOCKED')
+  const row = page.locator('.login-log__table tbody tr').filter({ hasText: AWAY }).first()
   await expect(row).toContainText('거부')
   await expect(row).toContainText('허용 목록 밖 시스템 운영자')
   await ctx.close()
@@ -155,13 +155,13 @@ test('같은 IP 에서 로그인이 1초에 3번 오면 그 IP 만 막히고, �
   expect((await api.get('/ko/login', { headers: { 'x-real-ip': AWAY } })).status()).toBe(200)
 
   const { ctx, page } = await asIp(browser, HOME)
-  await page.goto('/ko/settings/access-log')
-  const row = page.locator('.access-log__blocks tbody tr').filter({ hasText: BURST })
+  await page.goto('/ko/settings/login-log')
+  const row = page.locator('.login-log__blocks tbody tr').filter({ hasText: BURST })
   await expect(row).toHaveCount(1)
   await expect(row).toContainText('로그인 시도 1초에')
   await row.getByRole('button', { name: '차단 해제' }).click()
   await expect(row).toHaveCount(0)
-  await expect(page.locator('.access-log__released')).toContainText(BURST)
+  await expect(page.locator('.login-log__released')).toContainText(BURST)
   await ctx.close()
 
   await expect.poll(async () => (await api.get('/ko/login', { headers: { 'x-real-ip': BURST } })).status(), { timeout: 15_000 }).toBe(200)
@@ -205,10 +205,10 @@ test('로그인 화면은 속도 제한에 걸리면 남은 초를 세고 그동
 
 test('로그인 이력은 기기와 "새 기기" 를 보여 준다', async ({ browser }) => {
   const { ctx, page } = await asIp(browser, HOME)
-  await page.goto('/ko/settings/access-log?result=SUCCESS')
-  const rows = page.locator('.access-log__table tbody tr')
+  await page.goto('/ko/settings/login-log?result=SUCCESS')
+  const rows = page.locator('.login-log__table tbody tr')
   await expect(rows.first()).toContainText('성공')
   // setup 의 로그인이 처음 보는 브라우저였다 — 새 기기 꼬리표가 하나는 있다
-  await expect(page.locator('.access-log__table .tag', { hasText: '새 기기' }).first()).toBeVisible()
+  await expect(page.locator('.login-log__table .tag', { hasText: '새 기기' }).first()).toBeVisible()
   await ctx.close()
 })

@@ -4,6 +4,9 @@
 -- 부분 유니크의 조건(`status <> 'CLOSED'`)과 CHECK(`owner_id` 를 보는 것)는 값과 칸을 이름이 아니라
 -- 번호로 물고 있어 새 이름을 따라온다 — 버려도 되는 DB(PostgreSQL 18.6)에서 돌려 확인했다.
 -- 자산 이력(asset_event 의 before·after)과 변경 이력에 남은 옛 글자는 고치지 않는다. 이력은 고치지 않는다.
+--
+-- **본보기로 삼지 않는다.** 이름을 한 번에 바꾸면 구 이미지가 이 스키마에서 돌지 못한다(05-operations "배포").
+-- 운영 DB 가 생기기 전이라 그 제약을 적용하지 않았다. EC2 에 실제 데이터가 들어간 뒤에는 이름 변경도 두 번에 나눈다.
 
 -- 1 · 계정 상태: CLOSED → RELEASED. 화면의 "해제됨", 단추 "해제", 동작 releaseAccount 와 같은 말이다.
 ALTER TYPE "AccountStatus" RENAME VALUE 'CLOSED' TO 'RELEASED';
@@ -22,3 +25,18 @@ ALTER TABLE "asset" RENAME COLUMN "audit_flag" TO "audit_unchecked";
 ALTER TABLE "software_account" RENAME COLUMN "owner_id" TO "shared_account_responsible_id";
 ALTER INDEX "software_account_owner_id_idx" RENAME TO "software_account_shared_account_responsible_id_idx";
 ALTER TABLE "software_account" RENAME CONSTRAINT "software_account_owner_id_fkey" TO "software_account_shared_account_responsible_id_fkey";
+
+-- 6 · 칸 이름을 따라가지 않은 제약 이름 둘(리뷰 13 R-20). 칸은 바뀌었는데 제약 이름에 옛 말이 남았다.
+ALTER TABLE "software_account" RENAME CONSTRAINT "software_account_shared_owner" TO "software_account_shared_responsible";
+
+--     NOT NULL 제약에 이름이 붙는 것은 PostgreSQL 18 부터다(`asset_audit_flag_not_null`). 17 까지는 그런
+--     객체가 없어 RENAME CONSTRAINT 가 실패한다. 있을 때만 바꾼다 — 18(개발·EC2)과 17 에서 둘 다 돌려 확인했다.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'asset'::regclass AND conname = 'asset_audit_flag_not_null'
+  ) THEN
+    ALTER TABLE "asset" RENAME CONSTRAINT "asset_audit_flag_not_null" TO "asset_audit_unchecked_not_null";
+  END IF;
+END $$;
