@@ -5,7 +5,8 @@ import {
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
-import { dayOf } from '@/core/domain/day'
+import { dayOf, dayToDate, kstToday } from '@/core/domain/day'
+import { notify } from '@/core/app/notify'
 import {
   countHolderAssets, countInheritedAssets, regradeHolderAssets, regradeInheritedAssets,
   type GradeSource,
@@ -14,6 +15,7 @@ import type {
   Cia, GradeImpactDto, JobRoleDto, OrgNodeDto, PersonDto, PersonStatus,
 } from './dto'
 import { canChangeStatus, canMarkLeft, isCia, retainUntilFrom } from './rules'
+import { ko } from './locales/ko'
 
 /** 퇴사자 자료 보유기간. 설계에 적힌 기본값이며 화면에서 바꿀 수 있다. */
 const RETAIN_MONTHS = 12
@@ -547,4 +549,32 @@ export async function deleteJobRole(ctx: Ctx, id: string): Promise<void> {
 
 function isUnique(e: unknown): boolean {
   return typeof e === 'object' && e !== null && (e as { code?: string }).code === 'P2002'
+}
+
+// ── 보관 기간 알림 (매일 02:00) ─────────────────────────
+
+/**
+ * 보유기간(`retainUntil`)이 지난 사람을 알린다 — **지우지 않는다**(05-operations "보관 기간 정리 작업").
+ * 진행 중인 사안이 있을 수 있고 파기는 되돌릴 수 없어, 확인한 사람이 손으로 파기하고
+ * `person_disposal` 에 남긴다. 파기 기록이 생길 때까지 하루에 한 통 알린다.
+ *
+ * **인원수만 적는다.** 알림 본문은 1년 남는다 — 파기할 사람의 이름을 거기에 다시 남기지 않는다.
+ * 같은 날 다시 돌면 `dedupeKey` 가 막는다.
+ */
+export async function runPersonRetentionReminder(
+  now = new Date(),
+): Promise<{ overdue: number; notified: boolean }> {
+  const today = kstToday(now)
+  // retainUntil 은 날짜 칸(UTC 자정)이다. "지났다" 는 오늘보다 이른 것 — 그날까지는 보유기간 안이다.
+  const overdue = await prisma.person.count({
+    where: { retainUntil: { lt: dayToDate(today) }, disposals: { none: {} } },
+  })
+  if (overdue === 0) return { overdue: 0, notified: false }
+  const id = await notify({
+    kind: 'PERSON_RETENTION',
+    dedupeKey: `PERSON_RETENTION:${today}`,
+    title: ko.retentionTitle(overdue),
+    body: ko.retentionBody(today, overdue),
+  })
+  return { overdue, notified: id !== null }
 }

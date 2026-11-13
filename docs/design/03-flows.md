@@ -223,6 +223,7 @@ SSO 전환 시: SSO 설정 → 신규 최고관리자 지정 → **신규 계정
 | CSV 가져오기 | `IMPORT_UPLOAD` `IMPORT_APPLY` `IMPORT_DISCARD` `IMPORT_REVERT` `IMPORT_PURGE` |
 | 월간 내보내기 | `EXPORT_CREATE` `EXPORT_PURGE` |
 | 첨부 | `ATTACHMENT_ADD` `ATTACHMENT_DELETE` |
+| 보관 기간 정리 | `ASSET_EVENT_PURGE` `LOGIN_LOG_PURGE` `NOTIFICATION_PURGE` — 로그 표를 기간이 지나 지웠다는 기록. 한 번에 한 줄, 지운 건수와 기준일(05-operations "보관 기간 정리 작업") |
 
 ## 7 보안 지원 종료 판정
 
