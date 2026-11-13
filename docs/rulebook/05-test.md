@@ -5,7 +5,7 @@
 | 대상 | 위치 | DB | 언제 |
 |---|---|---|---|
 | 규칙 함수 (상태 전이, CIDR, 등급 산출) | 대상 옆 `*.test.ts` | 없음 | 저장할 때마다 |
-| 층·import 규칙 · 표의 주인(스키마의 모든 모델이 모듈·core·공용 중 한 곳에, 모듈은 남의 표를 prisma 로 직접 쓰지 않음) | `tests/arch/layer.test.ts` 외 | 없음 | 저장할 때마다 |
+| 층·import 규칙 · 표의 주인(스키마의 모든 모델이 모듈·core·공용 중 한 곳에, 모듈은 남의 표를 직접 만지지 않음 — `prisma.<표>` 든 트랜잭션의 `tx.<표>` 든. 예외는 자리(`파일#함수`)·접근·이유로 적고 상한 다섯, 모듈의 트랜잭션 클라이언트 이름은 `tx` — R-13) | `tests/arch/layer.test.ts` 외 | 없음 | 저장할 때마다 |
 | 쓰기는 트랜잭션 안, 같은 경계에서 이력 (절대 규칙 6) | `tests/arch/service.test.ts` | 없음 | 저장할 때마다 |
 | 날짜 자르기는 `core/domain/day.ts` 에서만 · `dayOf` 는 `@db.Date` 칸에만 · 칸으로 판정 못 한 인자는 위반(허용은 `파일#함수`·인자·이유로, 사라지면 빨강) | `tests/arch/day.test.ts` | 없음 | 저장할 때마다 |
 | 공유 라벨·금액 표기는 한 곳 · service 이름 접두어 | `tests/arch/shared.test.ts` · `service.test.ts` | 없음 | 저장할 때마다 |
