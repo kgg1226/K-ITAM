@@ -10,6 +10,9 @@ type Opt = { id: string; name: string }
  * 계정 할당. **여러 사람에게 한 번에 붙일 수 있다** — screens.md 의 일괄 할당이다.
  * 좌석을 넘겨도 막지 않고 넘긴 수를 알려준다(03-flows 10).
  *
+ * 사람 목록 위에 이름 검색 · 전체 선택 · 전체 해제가 있다(04-usage-feedback 15). **전체 선택은 검색으로
+ * 좁힌 목록에만 걸린다** — 보이지 않는 사람이 함께 골라지지 않게. 화면 안의 일이라 service 는 그대로다.
+ *
  * 관리자 여부와 좌석 소비는 별개 축이라 각각 켠다. 관리 전용 계정은 플랜 없이
  * 좌석을 끄고 만든다.
  */
@@ -31,9 +34,19 @@ export function AssignBlock({
   const [isAdmin, setIsAdmin] = useState(false)
   const [consumesSeat, setConsumesSeat] = useState(true)
   const [loginId, setLoginId] = useState('')
+  const [query, setQuery] = useState('')
+
+  // 이름으로 좁힌다. 빈칸과 대소문자를 가리지 않는다.
+  const q = query.trim().toLowerCase()
+  const shown = q ? people.filter((p) => p.name.toLowerCase().includes(q)) : people
 
   function toggle(id: string) {
     setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
+
+  /** 보이는 사람만 더한다. 이미 고른 사람(검색 밖 포함)은 그대로 둔다. */
+  function pickShown() {
+    setPicked((prev) => [...new Set([...prev, ...shown.map((p) => p.id)])])
   }
 
   async function submit(e: React.FormEvent) {
@@ -97,11 +110,28 @@ export function AssignBlock({
     <form className="assign" onSubmit={submit}>
       <fieldset>
         <legend>{ko.pickPeople}</legend>
+        {people.length > 0 && (
+          <div className="assign__tools">
+            <input
+              type="search" aria-label={ko.searchPeople} placeholder={ko.searchPeople}
+              value={query} onChange={(e) => setQuery(e.target.value)} maxLength={60}
+            />
+            <button type="button" className="btn" disabled={shown.length === 0} onClick={pickShown}>
+              {ko.pickAll}
+            </button>
+            <button type="button" className="btn" disabled={picked.length === 0} onClick={() => setPicked([])}>
+              {ko.unpickAll}
+            </button>
+            <span className="assign__count">{ko.picked(picked.length)}</span>
+          </div>
+        )}
         <div className="shared-card__people">
           {people.length === 0 ? (
             <p className="empty">{ko.noPeople}</p>
+          ) : shown.length === 0 ? (
+            <p className="empty">{ko.noSearchHit}</p>
           ) : (
-            people.map((p) => (
+            shown.map((p) => (
               <label key={p.id} className="inline-check">
                 <input type="checkbox" checked={picked.includes(p.id)} onChange={() => toggle(p.id)} />
                 {p.name}

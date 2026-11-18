@@ -23,8 +23,6 @@ export const ko = {
   exportSource: { ui: '화면', csv: 'CSV', api: 'API', system: '시스템' } as Record<string, string>,
   exportYes: '예',
   exportNo: '아니오',
-  exportSystemActor: '시스템',
-  exportUnknownActor: '알 수 없음',
   exportReadyTitle: (period: string) => `${period} 월간 내보내기를 만들었습니다`,
   exportReadyBody: (period: string, files: number) => `${period} 말일 기준 묶음(파일 ${files}개)을 만들었습니다. 내보내기 화면에서 받습니다.`,
   exportFailTitle: (period: string) => `${period} 월간 내보내기를 만들지 못했습니다`,

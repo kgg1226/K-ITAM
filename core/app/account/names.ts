@@ -10,15 +10,56 @@ export async function listAccountNames(ids: (string | null | undefined)[]): Prom
   const want = unique(ids)
   if (want.length === 0) return new Map()
   const rows = await prisma.user.findMany({ where: { id: { in: want } }, select: { id: true, name: true } })
-  return new Map(rows.map((u) => [u.id, u.name]))
+  // 이름이 빈 계정은 넣지 않는다 — 부르는 쪽이 "알 수 없음" 으로 적는다. 이메일로 대신하지 않는다.
+  return new Map(rows.filter((u) => u.name).map((u) => [u.id, u.name]))
 }
 
-/** 화면에 적을 수행자 표시 — 이름, 이름이 비었으면 이메일. 관리자 화면(분실 처리·접속 통제)이 쓴다. */
+/** "이름 (이메일)". 이름이 비었으면 이메일만(screens.md "수행자 표시"). */
+function accountLabel(u: { name: string; email: string }): string {
+  return u.name ? `${u.name} (${u.email})` : u.email
+}
+
+/**
+ * 화면에 적을 계정 표시 — **"이름 (이메일)"**(screens.md "수행자 표시"). 관리자 화면(분실 처리·접속 통제)이
+ * 찾은 계정만 쓴다. 이력의 수행자 칸은 못 찾은 경우까지 한 말로 적어야 하므로 아래 `actorLabeler` 를 쓴다.
+ */
 export async function listAccountLabels(ids: (string | null | undefined)[]): Promise<Map<string, string>> {
   const want = unique(ids)
   if (want.length === 0) return new Map()
   const rows = await prisma.user.findMany({ where: { id: { in: want } }, select: { id: true, name: true, email: true } })
-  return new Map(rows.map((u) => [u.id, u.name || u.email]))
+  return new Map(rows.map((u) => [u.id, accountLabel(u)]))
+}
+
+/** 수행자가 없는 기록(예약 작업·서버 명령)의 말. */
+export const SYSTEM_ACTOR = '시스템'
+/** 계정을 찾지 못한 수행자의 말. 뒤에 ID 앞 8자를 붙인다. */
+export const UNKNOWN_ACTOR = '알 수 없음'
+
+/** 이름을 찾지 못한 수행자 — ID 앞 8자를 붙여 같은 사람끼리는 묶여 보이게 한다. */
+export function unknownActor(id: string): string {
+  return `${UNKNOWN_ACTOR} (${id.slice(0, 8)})`
+}
+
+/**
+ * 이력(`asset_event` · `change_log`)의 수행자 칸에 적을 말을 고르는 함수를 돌려준다(2026-11-18, 04-usage-feedback 1 · 9).
+ *
+ * - 찾음 → `이름 (이메일)` · 못 찾음 → `알 수 없음 (앞 8자)` · 수행자 없음 → `시스템`
+ *
+ * **기록에는 ID 만 둔다.** 이름을 기록에 굳혀 넣지 않고, dto 를 만드는 service 가 여기서 한 번에 붙인다 —
+ * 화면마다 이름을 찾지 않는다(절대 규칙 2). 한 번의 조회로 묶음 전체를 받는다.
+ */
+export async function actorLabeler(ids: (string | null | undefined)[]): Promise<(id: string | null) => string> {
+  const labels = await listAccountLabels(ids)
+  return (id) => (id === null ? SYSTEM_ACTOR : labels.get(id) ?? unknownActor(id))
+}
+
+/**
+ * 위와 같되 **이름만** — 5년 보관하는 월간 내보내기의 수행자 열(03-flows 15, 2026-11-18 결정).
+ * 이메일을 넣지 않는다. 못 찾거나 이름이 비면 `알 수 없음 (앞 8자)`, 수행자가 없으면 `시스템` — 화면과 같은 규칙이다.
+ */
+export async function actorNameLabeler(ids: (string | null | undefined)[]): Promise<(id: string | null) => string> {
+  const names = await listAccountNames(ids)
+  return (id) => (id === null ? SYSTEM_ACTOR : names.get(id) ?? unknownActor(id))
 }
 
 /** 이메일. 로그인 이력(시스템 운영자 화면)이 로그인한 계정을 적을 때 쓴다(07-permissions). */

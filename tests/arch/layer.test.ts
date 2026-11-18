@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 // 메뉴 검사만 런타임 값을 읽는다 — 번호는 코드에 흩어져 있고 합쳐 본 뒤에야 충돌이 드러난다.
-import { allNavs } from '@/core/slots'
+import { NAV_SECTIONS, allNavs, sectionOf } from '@/core/slots'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
@@ -431,5 +431,77 @@ describe('의존 규칙', () => {
       .filter((n) => n.group && !hrefs.has(n.group))
       .map((n) => `${n.label} → group '${n.group}' 인 메뉴가 없다`)
     expect(bad, '탭이 없는 묶음을 가리킨다').toEqual([])
+  })
+})
+
+/**
+ * 사이드바 묶음 — rulebook 04-ui "메뉴 번호대" 표의 "사이드바 묶음" 칸이 정본이고, core 가 번호로 묶는다
+ * (`core/slots.ts` 의 `NAV_SECTIONS`). 모듈의 `slot.ts` 는 묶음을 고르지 않는다 — `NavItem` 에 칸이 없어
+ * 적으면 타입 검사가 막는다(04-usage-feedback 3 · 5).
+ */
+describe('사이드바 묶음은 04-ui 의 번호대 표대로 core 가 번호로 정한다', () => {
+  type Band = { text: string; from: number; to: number; section: string | null }
+
+  function bands(): Band[] {
+    const lines = readFileSync(join(ROOT, 'docs/rulebook/04-ui.md'), 'utf8').split('\n')
+    const at = lines.findIndex((l) => l.trim() === '## 메뉴 번호대')
+    if (at < 0) throw new Error('04-ui 에서 "## 메뉴 번호대" 를 찾지 못했다')
+    const table: string[][] = []
+    for (let i = at + 1; i < lines.length && !lines[i]!.startsWith('#'); i++) {
+      if (lines[i]!.startsWith('|')) table.push(lines[i]!.split('|').slice(1, -1).map((c) => c.trim()))
+      else if (table.length > 0) break
+    }
+    const header = ['번호대', '무엇', '지금 쓰는 것', '사이드바 묶음']
+    if ((table[0] ?? []).join('|') !== header.join('|')) {
+      throw new Error(`번호대 표의 머리 행이 바뀌었다(${(table[0] ?? []).join(' | ')}) — 이 가드의 칸 번호를 함께 고친다`)
+    }
+    return table.slice(2).map(([band, , , section]) => {
+      const m = /^(\d+)(?:~(\d+))?$/.exec(band ?? '')
+      if (!m) throw new Error(`번호대를 읽지 못했다: "${band}" — "10~19" 나 "0" 꼴로 적는다`)
+      const from = Number(m[1])
+      // 표의 "10~19" 는 19.x 까지 든다 — 탭은 10.1 처럼 소수를 쓴다. 다음 정수 앞까지로 읽는다.
+      const to = Number(m[2] ?? m[1]) + 1
+      return { text: band!, from, to, section: section === '—' ? null : section ?? '' }
+    })
+  }
+
+  const table = bands()
+
+  it('표를 읽었다 — 0 부터 99 까지 빈틈과 겹침 없이 덮는다', () => {
+    expect(table.length, '번호대 표가 비었다').toBeGreaterThanOrEqual(6)
+    const sorted = [...table].sort((a, b) => a.from - b.from)
+    const bad: string[] = []
+    if (sorted[0]!.from !== 0) bad.push(`첫 번호대가 0 이 아니다(${sorted[0]!.text})`)
+    if (sorted.at(-1)!.to !== 100) bad.push(`마지막 번호대가 99 에서 끝나지 않는다(${sorted.at(-1)!.text})`)
+    for (let i = 1; i < sorted.length; i++) {
+      if (sorted[i]!.from !== sorted[i - 1]!.to) bad.push(`${sorted[i - 1]!.text} 와 ${sorted[i]!.text} 사이가 비거나 겹친다`)
+    }
+    for (const b of table) if (b.section === '') bad.push(`${b.text}: 사이드바 묶음 칸이 비었다 — 묶음에 들지 않으면 — 를 적는다`)
+    expect(bad).toEqual([])
+  })
+
+  it('core 의 NAV_SECTIONS 가 표와 같다 — 번호대마다 같은 묶음에 든다', () => {
+    const bad: string[] = []
+    for (const b of table) {
+      // 번호대의 처음 · 가운데 · 끝(소수 포함)을 찍어 본다
+      for (const x of [b.from, (b.from + b.to) / 2, b.to - 0.01]) {
+        const got = sectionOf(x)
+        if (got !== b.section) bad.push(`order ${x}: 표(${b.text})는 "${b.section ?? '—'}", core 는 "${got ?? '—'}"`)
+      }
+    }
+    const inTable = new Set(table.map((b) => b.section).filter((x): x is string => x !== null))
+    const inCore = new Set<string>(NAV_SECTIONS.map((s) => s.label))
+    for (const l of inCore) if (!inTable.has(l)) bad.push(`core 의 묶음 "${l}" 이 표에 없다`)
+    for (const l of inTable) if (!inCore.has(l)) bad.push(`표의 묶음 "${l}" 이 core 에 없다`)
+    expect(bad).toEqual([])
+  })
+
+  it('사이드바에 오르는 메뉴는 모두 표의 번호대 안에 있다', () => {
+    const top = allNavs().filter((n) => !n.group)
+    expect(top.length, '메뉴를 못 읽었다').toBeGreaterThan(10)
+    const bad = top
+      .filter((n) => !table.some((b) => n.order >= b.from && n.order < b.to))
+      .map((n) => `${n.label}(${n.order}) 가 표의 어느 번호대에도 들지 않는다`)
+    expect(bad).toEqual([])
   })
 })

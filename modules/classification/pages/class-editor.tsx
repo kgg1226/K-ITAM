@@ -136,7 +136,7 @@ export function ClassEditor({ tree, canManage }: { tree: ClassNodeDto[]; canMana
                               disabled={busy || row.index === row.siblings.length - 1}
                               aria-label={ko.down} onClick={() => swap(row, 1)}>↓</button>
                             <button type="button" className="btn" disabled={busy}
-                              onClick={() => startEdit(n)}>{ko.rename}</button>
+                              onClick={() => startEdit(n)}>{ko.edit}</button>
                             <button type="button" className="btn btn--danger" disabled={busy}
                               onClick={() => send(`/api/classification/classes/${n.id}`, 'DELETE')}>
                               {ko.remove}

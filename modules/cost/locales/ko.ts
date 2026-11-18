@@ -67,9 +67,6 @@ export const ko = {
   myAccountTitle: '내 계정',
   allAccounts: (n: number) => `전사 ${n}건`,
   swAccountEmpty: '등록된 계정이 없습니다.',
-  seatYes: '사용',
-  seatNo: '안 씀',
-  isAdmin: '관리자',
   responsible: '책임자',
 
   costTitle: '비용',
