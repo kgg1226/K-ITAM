@@ -1515,3 +1515,51 @@ PR 본문이 "설계와 다른 점 — 없음" 으로 적었다. 03-decisions �
 **사본 DB 에서 다시 돌린 조회(PostgreSQL 18.6, 최종 파일로 22건 적용).** `pg_constraint` 0 · `pg_indexes` 0 · `information_schema.columns` 0 (`owner|audit_flag`). enum 의 옛 값(`CLOSED` · `WIPE_PENDING` · `LEAVE`) 0. 새 이름 셋(`asset_audit_unchecked_not_null` · `software_account_shared_responsible` · `software_account_shared_account_responsible_id_fkey`)이 있다. `audit_round.closed_at` · `closed_by` 는 남아 있고 대상이 아니다.
 
 **N-9 를 함께 했다**(03-decisions "확정 (2026-11-14)"). `/settings/access-log` → `/settings/login-log`, `listAccessLogs` → `listLoginLogs`, `canSeeAccessLog` → `canSeeLoginLog`, `AccessLogRowDto` → `LoginLogRowDto`, 화면 파일과 css 묶음(`.access-log*` → `.login-log*`)까지 옮겼다. 13 파일 64줄이다 — 결정문의 "9 파일 39곳" 에 css 1 파일 22줄과 문서 3 파일 3줄(07-permissions · 04-ui · screens)을 더한 수다. 저장소에 `access-log` · `AccessLog` 는 `docs/review/` 밖에 0건이다. 옛 주소는 돌려보내지 않는다(실제 사용자가 없다 — 결정문).
+
+> **리뷰 14 에서 본 것(2026-11-18).** R-20 은 이미 적용된 마이그레이션 파일을 고쳤다. 고치기 전 판을 적용해 둔 DB 는 `migrate deploy` 가 "No pending migrations" 라 답하고 **옛 제약 이름을 조용히 그대로 둔다** — 리뷰의 로컬 DB 가 그랬고 `test:db` 2건이 실패했다. 새로 만든 DB 에서는 413 통과다. Vercel 검증 DB 는 그 마이그레이션을 적용하기 전이라(21건, 2026-11-18 확인) 문제가 없다. 운영 DB 가 생긴 뒤에는 적용된 파일을 고치지 않는다 — R-19 와 같은 조건이다.
+
+## R-21 · 로그인 화면이 403 을 전부 "접속이 허용되지 않은 네트워크입니다" 로 보여 준다
+
+**상태**: 열림 — 리뷰 14 가 올렸다(2026-11-18) · **중요도**: 중 (원인을 숨긴다. 2026-11-18 에 형운님이 IP 제한을 의심했다) · **설계 변경**: 없음 — `screens.md` 로그인의 문구 규정을 지킨다
+
+### 무엇
+
+`app/[locale]/login/page.tsx` 29행 — `res.error.status === 403 ? authText.denied : authText.wrongCredentials`. 403 이면 이유와 상관없이 "접속이 허용되지 않은 네트워크입니다" 를 띄운다.
+
+403 을 내는 길은 셋이다.
+
+| 길 | 실제 이유 | 지금 보이는 말 |
+|---|---|---|
+| `proxy.ts` 29 · 40 · 51행 | 자동 차단된 IP · 몰림 · 허용 목록 밖 세션 | 접속이 허용되지 않은 네트워크입니다 (맞음) |
+| `lib/auth.ts` 의 로그인 훅 | 허용 목록 밖 시스템 운영자 로그인 | 같음 (맞음) |
+| Better Auth 의 오리진 검사 | 접속 주소가 `BETTER_AUTH_URL` 과 다름 — **설정 오류** | 같음 (**틀림**) |
+
+2026-11-18 15:39 Vercel 검증 환경의 로그인 시도 2건이 셋째였다. `login_log` 에 `INVALID_ORIGIN` 으로 남아 있었고, 원인은 `BETTER_AUTH_URL` 이 팀 주소(`…-kgg1226s-projects.vercel.app`)였던 것이다. 공개 주소로 바꾸고 다시 배포해 풀었다(리뷰, 2026-11-18 — 05-operations 에 적었다).
+
+### 완료 조건
+
+- 403 의 이유를 **응답 본문의 코드**로 가른다. 상태 코드만 보지 않는다.
+- 오리진 불일치는 "서버 설정 문제로 로그인할 수 없습니다. 관리자에게 알려 주십시오." 처럼 **사용자가 할 일이 없는 문제**라는 것을 말한다. IP 를 말하지 않는다.
+- 없는 계정과 틀린 비밀번호를 같은 문구로 답하는 규정(`screens.md` 로그인)은 그대로다 — 이번 일은 그것과 무관하다.
+- 가를 수 없는 403 은 지금 문구가 아니라 **일반 문구**("로그인할 수 없습니다")로 보인다. 모르는 것을 IP 탓으로 돌리지 않는다(07-pitfalls 56 과 같은 생각).
+- e2e — 허용 목록 밖 로그인은 지금 문구, 오리진이 다른 요청은 설정 문구가 나오는지 각각 본다.
+
+## R-22 · 시스템 운영자가 자기 비밀번호를 잊으면 되살릴 길이 설계에 없다
+
+**상태**: 열림 — 리뷰 14 가 올렸다(2026-11-18) · **중요도**: 중 (운영에서 일어나면 DB 에 직접 손을 대야 한다 — 절대 규칙 10 의 정신과 어긋난다) · **설계 변경**: 있음 — 05-operations "복구" 에 절차 한 줄
+
+### 무엇
+
+2026-11-16 형운님이 검증 환경의 관리자 비밀번호를 잊었다. 길이 없어 리뷰가 검증 DB 에 직접 해시를 넣고 `mustChangePassword` 를 켜고 세션을 지웠다 — 가짜 데이터의 검증 환경이라 그렇게 했고, `change_log` 에는 남지 않았다.
+
+- 시드(`prisma/seed.ts` 48행)는 계정이 있으면 건너뛴다.
+- 다른 사람의 비밀번호를 초기화하는 화면도 없다(2026-11-18, 코드에서 `resetPassword` 등 0건). 화면이 생겨도 **시스템 운영자가 한 명뿐이면** 그를 초기화해 줄 사람이 없다.
+- 같은 모양의 비상 명령은 이미 있다 — `scripts/ip-allowlist-disable.ts`(deploy/README 54행, 서버에서 `exec` 로 돌림).
+
+### 완료 조건
+
+- `scripts/` 에 비상 명령 하나 — 이메일을 받아 **임시 비밀번호를 만들어 한 번 출력**하고, `mustChangePassword` 를 켜고, 그 사람의 세션을 모두 지운다. 비밀번호를 인자로 받지 않는다(셸 기록에 남는다).
+- **service 를 거친다**(절대 규칙 1·6). 상태 변경과 `change_log` 기록이 한 트랜잭션이다. 수행자는 "서버 명령" 으로 남긴다.
+- 애플리케이션 로그에 임시 비밀번호를 남기지 않는다(절대 규칙 9). 터미널에 한 번만 보인다.
+- `deploy/README.md` 에 `ip-allowlist:disable` 옆으로 쓰는 법을 적는다. 05-operations "복구" 표에 "시스템 운영자 비밀번호 분실" 한 줄.
+- DB 테스트 — 돌린 뒤 옛 비밀번호로 로그인이 안 되고, 새 비밀번호로 되며, 변경 화면으로 끌려가고, 세션이 없고, `change_log` 가 한 줄인 것.

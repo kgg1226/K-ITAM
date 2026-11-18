@@ -290,6 +290,8 @@ Vercel 은 이 작업 환경의 DB 에 닿을 수 없으므로 관리형 DB 가 
 
 **`BETTER_AUTH_URL` 은 실제 배포 도메인과 같아야 한다.** 다르면 로그인이 403 으로 막힌다 — 같은 실수를 로컬에서 한 번 했다(`e2e/helpers.ts` 의 주석).
 
+검증 환경의 값은 **공개 주소 `https://asset-ledger-verify.vercel.app`** 다(2026-11-18). 팀 주소(`asset-ledger-verify-kgg1226s-projects.vercel.app`)는 Vercel 계정 로그인을 요구하므로 쓰지 않는다. 처음에는 팀 주소로 적혀 있어 공개 주소에서 로그인이 막혔다 — 01-structure R-21.
+
 **검증 범위 밖인 것**
 
 - **IP 화이트리스트.** 절대 규칙 8 은 nginx 가 `$remote_addr` 로 덮어쓴 `X-Real-IP` 만 읽는 것을 전제로 함. 검증 환경에는 그 nginx 가 없어 헤더를 채우는 주체가 다르므로, 여기서 통과해도 운영에서 같다는 보장이 없다. EC2 에 올린 뒤 따로 확인한다.
