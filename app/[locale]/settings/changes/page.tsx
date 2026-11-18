@@ -87,7 +87,7 @@ export default async function ChangesPage(props: {
                       <td>{ENTITY_LABEL[r.entity] ?? r.entity}</td>
                       <td>{r.label ?? ''}</td>
                       <td>{ACTION_LABEL[r.action] ?? r.action}</td>
-                      <td>{r.actorId ?? ''}</td>
+                      <td>{r.actor}</td>
                       <td className="changes__actions">
                         {r.hasDetail && (
                           <a className="btn" href={open ? `${base}?${qs}` : `${base}?${qs}${qs.size ? '&' : ''}detail=${r.id}`}>

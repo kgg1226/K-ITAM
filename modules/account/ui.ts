@@ -12,3 +12,5 @@ export { SoftwareNew } from './pages/software-new'
 export { SoftwareEdit } from './pages/software-edit'
 export { PlanBlock } from './pages/plan-block'
 export { AssignBlock } from './pages/assign-block'
+// 계정 표는 하나다 — 계정 관리와 소프트웨어 상세가 함께 쓴다(04-usage-feedback 18 · 19 · 20).
+export { AccountRows } from './pages/account-rows'

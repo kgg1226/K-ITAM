@@ -14,7 +14,7 @@ import { kstStamp, kstToday } from '@/core/domain/day'
 import { storeZip } from '@/core/domain/archive/zip'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { notify } from '@/core/app/notify'
-import { listAccountNames } from '@/core/app/account/names'
+import { actorNameLabeler } from '@/core/app/account/names'
 import { listAssetEventsBetween, listAssetsAsOf } from '@/modules/lifecycle/reads'
 import { getClassPath, listResolvedAttrDefs } from '@/modules/classification/reads'
 import { listPeopleBriefs } from '@/modules/directory/reads'
@@ -39,8 +39,11 @@ function requireExport(ctx: Ctx) {
 
 // ── 묶음 만들기 ──────────────────────────────────────
 
-/** 이벤트의 수행자 이름. 5년 보관 파일이라 이름만 — 이메일로 대신하지 않는다. `user` 는 core 창구로(R-12). */
-const actorNames = (ids: (string | null)[]) => listAccountNames(ids)
+/**
+ * 이벤트의 수행자. 5년 보관 파일이라 **이름만** — 이메일로 대신하지 않는다(03-flows 15). 못 찾은 수행자와
+ * 시스템은 화면과 같은 규칙으로 적는다(screens.md "수행자 표시"). `user` 는 core 창구로(R-12).
+ */
+const actorNames = (ids: (string | null)[]) => actorNameLabeler(ids)
 
 /** 그 달의 파일을 만들어 zip 하나로. 아래 층은 reads 로만 읽는다. */
 async function buildBundle(ctx: Ctx, period: string, generatedAt: Date, origin: ExportOrigin) {
@@ -65,7 +68,7 @@ async function buildBundle(ctx: Ctx, period: string, generatedAt: Date, origin: 
     classPath: (id) => (id ? pathOf.get(id) ?? '' : ''),
     attrLabels: (id) => (id ? defsOf.get(id) ?? [] : []).map((d) => ({ key: d.key, label: d.label })),
     person: (id) => (id ? people.get(id) ?? null : null),
-    actor: (id) => (id ? actors.get(id) ?? ko.exportUnknownActor : ko.exportSystemActor),
+    actor: actors,
     opStatus: ko.opStatus, incidentStatus: ko.incidentStatus, eventType: ko.eventType,
     source: ko.exportSource, contractCycle: ko.contractCycle, yes: ko.exportYes, no: ko.exportNo,
   }

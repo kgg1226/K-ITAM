@@ -23,7 +23,8 @@ export type AssetEventDto = {
   id: string
   type: string
   at: string
-  actorId: string | null
+  /** 수행자 표시 — "이름 (이메일)" · "알 수 없음 (앞 8자)" · "시스템"(screens.md "수행자 표시"). ID 는 보내지 않는다. */
+  actor: string
   source: string
 }
 

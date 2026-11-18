@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { signIn } from '@/lib/auth-client'
 import { authText } from '@/core/locales/ko'
 import { retryAfterOf, useRetryWait } from '@/core/ui/use-retry-wait'
+import { signInErrorKind } from '@/core/domain/access/sign-in-error'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -25,8 +26,9 @@ export default function LoginPage() {
     if (res.error) {
       // 속도 제한(10초 1회, 03-flows 1). 남은 초를 세어 보여 주고 그동안 버튼을 막는다.
       if (retry !== null) { wait.waitFor(retry); return }
-      // 비밀번호가 맞았지만 목록 밖의 시스템 운영자. 비밀번호를 아는 사람에게만 보이는 문구다.
-      setError(res.error.status === 403 ? authText.denied : authText.wrongCredentials)
+      // 403 은 상태가 아니라 본문의 코드로 가른다(R-21). IP 이유만 "허용되지 않은 네트워크" —
+      // 비밀번호를 아는 사람에게만 보이는 문구다. 오리진 불일치는 설정 문제, 가를 수 없으면 일반 문구.
+      setError(authText[signInErrorKind(res.error.status, res.error.code)])
       return
     }
     // 세션 쿠키가 막 생겼으므로 라우터 캐시를 믿지 않고 통째로 다시 불러온다.
