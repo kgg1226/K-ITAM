@@ -1329,3 +1329,28 @@ aside nav a.nav__on {
 .exports__files { list-style: none; margin: 0; padding: 0; }
 .exports__manual { margin: 20px 0 12px; }
 .exports__form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* ── 알림함 (screens.md "알림함", 03-flows 17) ───────────────────── */
+.inbox__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 10px; }
+.inbox { list-style: none; margin: 0 0 24px; padding: 0; border-top: 1px solid var(--bd); }
+.inbox__item { border-bottom: 1px solid var(--bd); }
+.inbox__item summary {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
+  padding: 10px 6px; cursor: pointer; font-size: 13px; color: var(--tx2);
+}
+/* 안 읽은 줄은 굵게 — 읽은 줄과 한눈에 갈린다(E-2). */
+.inbox__item--unread summary { color: var(--tx); font-weight: 600; }
+.inbox__title { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
+.inbox__time { font-size: 12px; color: var(--tx3); font-variant-numeric: tabular-nums; font-weight: 400; }
+.inbox__read { font-size: 11.5px; color: var(--tx3); font-weight: 400; }
+.inbox__body {
+  margin: 0 6px 12px; padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere;
+  font: inherit; font-size: 12.5px; color: var(--tx2); background: var(--hover); border-radius: 6px;
+}
+/* 받는 계정 정하기 — 시스템 운영자에게만 보인다(E-6). */
+.receivers__table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.receivers__table th, .receivers__table td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--bd); }
+.receivers__table thead th { font-size: 11.5px; font-weight: 600; color: var(--tx3); }
+.receivers__table tbody th { font-weight: 600; white-space: nowrap; }
+.receivers__table tbody th .tag { margin-left: 6px; }
+.receivers__people { display: flex; flex-wrap: wrap; gap: 4px 14px; }

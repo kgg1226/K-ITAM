@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest'
+import { NOTIFY_KINDS, isNotifyKind, slackKindsOf, slackText } from './kinds'
+import { canReceiveNotification } from '../auth/policy'
+import type { Role } from '../auth/ctx'
+
+const as = (role: Role) => ({ userId: 'u', role, personId: null })
+
+describe('알림 종류(03-flows 17)', () => {
+  it('앱이 만드는 알림은 10종이다', () => {
+    expect(NOTIFY_KINDS).toHaveLength(10)
+    expect(new Set(NOTIFY_KINDS).size).toBe(10)
+  })
+
+  it('목록 밖의 종류는 종류가 아니다', () => {
+    expect(isNotifyKind('LOST_REPORTED')).toBe(true)
+    expect(isNotifyKind('TEST')).toBe(false)
+    expect(isNotifyKind(undefined)).toBe(false)
+  })
+})
+
+describe('Slack 으로도 보낼 종류 — 설정 값에서 읽는다(5-2)', () => {
+  it('slack 목록을 읽고, 모르는 종류는 뺀다', () => {
+    expect(slackKindsOf({ slack: ['LOST_REPORTED', 'NOPE', 'NEW_DEVICE'] })).toEqual(['LOST_REPORTED', 'NEW_DEVICE'])
+  })
+
+  it('모양이 틀리면 아무것도 보내지 않는다 — 기본값을 여기서 다시 지어내지 않는다', () => {
+    expect(slackKindsOf({})).toEqual([])
+    expect(slackKindsOf(null)).toEqual([])
+    expect(slackKindsOf({ slack: 'LOST_REPORTED' })).toEqual([])
+  })
+})
+
+describe('Slack 으로 가는 글 — 종류 · 건수 · 알림함 주소만(5-2)', () => {
+  it('세 가지만 담는다', () => {
+    expect(slackText('분실 신고', 2, 'https://ledger.example/ko/notifications')).toBe(
+      '[자산 원장] 분실 신고 2건 — 알림함에서 확인하세요: https://ledger.example/ko/notifications',
+    )
+  })
+
+  it('제목과 본문을 받는 자리가 아예 없다', () => {
+    // 인자가 셋뿐이다 — 알림의 제목(자산 이름)·본문(IP·이름)을 넘길 길이 없다.
+    expect(slackText.length).toBe(3)
+  })
+})
+
+describe('받을 수 있는 역할 — 볼 권한이 있는 역할만(E-3)', () => {
+  it('일반 임직원은 어떤 알림도 받지 않는다', () => {
+    for (const k of NOTIFY_KINDS) expect(canReceiveNotification(as('USER'), k), k).toBe(false)
+  })
+
+  it('시스템 운영자는 모든 종류를 받을 수 있다', () => {
+    for (const k of NOTIFY_KINDS) expect(canReceiveNotification(as('SUPERADMIN'), k), k).toBe(true)
+  })
+
+  it('IP 자동 차단 · 새 기기 로그인 · 보유기간 경과는 자산 담당자가 받지 못한다', () => {
+    const operatorOnly = NOTIFY_KINDS.filter((k) => !canReceiveNotification(as('ADMIN'), k))
+    expect(operatorOnly).toEqual(['IP_BLOCKED', 'NEW_DEVICE', 'PERSON_RETENTION'])
+  })
+})

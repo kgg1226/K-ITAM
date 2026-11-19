@@ -21,7 +21,11 @@ beforeEach(clean)
 afterEach(() => { logFault.on = false })
 afterAll(async () => { await clean(); await prisma.$disconnect() })
 
-const base = { kind: 'TEST', title: '제목', body: '본문' }
+// 만료 알림 — Slack 으로 가지 않는 종류(기본 5종 밖)라 SYSTEM 채널이 된다.
+const base = { kind: 'EXPIRY_DAILY', title: '제목', body: '본문' } as const
+// 분실 신고 — Slack 으로도 가는 종류. 보내기에 실패하는 함수를 끼워 재시도를 본다.
+const slack = { kind: 'LOST_REPORTED', title: '제목', body: '본문' } as const
+const failing = async () => { throw new Error('Slack 이 막혔다 (테스트가 일부러 냄)') }
 
 describe('알림 기록', () => {
   it('항상 PENDING 으로 남는다 — 발송은 나중이다', async () => {
@@ -61,8 +65,8 @@ describe('발송과 재시도', () => {
     expect(row.nextTryAt).toBeNull()
   })
 
-  it('붙이지 않은 채널은 1분 → 5분 → 30분으로 물러났다가 포기한다', async () => {
-    await notify({ ...base, channel: 'EMAIL' })
+  it('보내지 못하면 1분 → 5분 → 30분으로 물러났다가 포기한다', async () => {
+    await notify(slack)
     // **고정 날짜를 쓰지 않는다.** `notify()` 는 `nextTryAt` 을 현재 시각으로 적는데,
     // 고정값을 넘기면 그 시각이 지나간 날부터 행이 집히지 않아 조용히 깨진다 —
     // 2026-11-06 으로 적어 둔 것이 그날 00:00 을 지나며 실제로 깨졌다(07-pitfalls 44).
@@ -70,7 +74,7 @@ describe('발송과 재시도', () => {
     let now = (await prisma.notificationLog.findFirstOrThrow()).nextTryAt!
 
     for (const expectMin of [1, 5, 30]) {
-      const r = await flushNotifications(now)
+      const r = await flushNotifications(now, failing)
       expect(r.failed).toBe(0)
       const row = await prisma.notificationLog.findFirstOrThrow()
       expect(row.result).toBe('PENDING')
@@ -80,7 +84,7 @@ describe('발송과 재시도', () => {
     }
 
     // 네 번째 실패는 포기한다. 화면에는 그대로 남는다.
-    const last = await flushNotifications(now)
+    const last = await flushNotifications(now, failing)
     expect(last.failed).toBe(1)
     const row = await prisma.notificationLog.findFirstOrThrow()
     expect(row.result).toBe('FAILED')
@@ -89,23 +93,23 @@ describe('발송과 재시도', () => {
   })
 
   it('아직 시각이 안 된 것은 집지 않는다', async () => {
-    await notify({ ...base, channel: 'EMAIL' })
+    await notify(slack)
     const now = (await prisma.notificationLog.findFirstOrThrow()).nextTryAt!
-    await flushNotifications(now)
+    await flushNotifications(now, failing)
 
     // 1분 뒤로 밀렸으므로 같은 시각에 다시 돌려도 아무것도 안 집는다.
-    const again = await flushNotifications(now)
+    const again = await flushNotifications(now, failing)
     expect(again.sent + again.failed).toBe(0)
     expect((await prisma.notificationLog.findFirstOrThrow()).retryCount).toBe(1)
   })
 
   it('FAILED 는 다시 보내지 않는다', async () => {
-    const id = await notify({ ...base, channel: 'EMAIL' })
+    const id = await notify(slack)
     await prisma.notificationLog.update({
       where: { id: id! },
       data: { result: 'FAILED', retryCount: MAX_TRIES, nextTryAt: null },
     })
-    const r = await flushNotifications()
+    const r = await flushNotifications(undefined, failing)
     expect(r.sent + r.failed).toBe(0)
   })
 

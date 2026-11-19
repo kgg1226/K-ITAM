@@ -5,7 +5,8 @@
 # - 호스트 포트는 nginx 의 443 하나뿐이다. 다른 서비스에 ports: 를 두지 않는다 — Docker 가 연 포트는
 #   호스트 방화벽을 우회한다(08-cloud). tests/arch/deploy.test.ts 가 막는다.
 # - 비밀은 이 파일 옆의 .env(권한 600)에서 읽는다. 서비스마다 필요한 값만 넘긴다 —
-#   Slack 웹훅은 backup 만, 앱 비밀은 app 만 본다.
+#   앱 비밀은 app 만 본다. Slack 웹훅은 backup(운영 경보)과 app(중요 알림 5종 — 종류·건수·알림함 주소만)이
+#   같은 값을 쓴다(2026-11-19, 03-decisions E-7).
 
 name: ledger
 
@@ -19,6 +20,8 @@ x-app: &app
     BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
     BETTER_AUTH_URL: https://${LEDGER_HOST}
     KOREAEXIM_API_KEY: ${KOREAEXIM_API_KEY:-}
+    # 중요 알림 5종을 Slack 으로도 알린다(03-flows 17). 비어 있으면 보내지 못하고 알림함에만 남는다.
+    SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
     SCHEDULER: "on"
   volumes:
     - uploads:/var/lib/ledger/uploads

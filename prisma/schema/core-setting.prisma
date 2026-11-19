@@ -4,7 +4,9 @@ model AppSetting {
   logoS3Key      String?  @map("logo_s3_key")
   assetNoFormat  String   @default("{분류}-{YYYY}-{seq:4}") @map("asset_no_format")
   assetNoSeq     Int      @default(0) @map("asset_no_seq")
-  notifyChannels Json     @default("{}") @map("notify_channels")
+  /// 채널별로 보낼 알림 종류. Slack 으로도 보낼 종류의 목록이 여기 한 곳에 있다(03-decisions 5-2, 03-flows 17).
+  /// 기본값이 5-2 의 기본 5종이다. 코드는 이 값을 읽고 목록을 따로 적지 않는다.
+  notifyChannels Json     @default("{\"slack\":[\"LOST_REPORTED\",\"WIPE_REQUIRED\",\"AUDIT_ESCALATED\",\"IP_BLOCKED\",\"NEW_DEVICE\"]}") @map("notify_channels")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
   @@map("app_setting")
