@@ -156,16 +156,14 @@ const RECEIVERS = ['prisma', 'tx']
  * 자리는 `파일#함수`, 접근은 `수신자.표.메서드` 다. 같은 모듈·같은 표라도 다른 자리는 따로 적는다 —
  * 모듈과 표로만 적으면 그 표로 가는 두 번째 접근이 같은 줄에 묻혀 들어온다.
  *
- * **지금의 다섯은 리뷰 01 R-13 의 결정 (가)다**(2026-11-12). 다섯 다 읽기 한 번(`count`)이고,
- * 사람이 읽을 메시지를 만들려고 있다. 위층의 표를 읽는 셋은 `reads.ts` 로 돌릴 수 없다 — 아래층이
- * 위층을 부르는 창구를 만드는 것 자체가 층 위반이다. 여섯 번째를 여기에 더하지 않는다(아래 상한).
+ * **지금의 넷은 리뷰 01 R-13 의 결정 (가)다**(2026-11-12). 넷 다 읽기 한 번(`count`)이고,
+ * 사람이 읽을 메시지를 만들려고 있다. 위층의 표를 읽는 둘은 `reads.ts` 로 돌릴 수 없다 — 아래층이
+ * 위층을 부르는 창구를 만드는 것 자체가 층 위반이다. 그런 자리는 공통 창구(`core/app`)로 옮길 수 있다 —
+ * 처음 다섯 가운데 `classification#deleteClass` 의 `tx.asset.count` 는 `core/app/asset/by-class.ts` 로
+ * 옮겨 뺐다(01-structure R-24, 2026-11-19). 다섯 번째를 여기에 더하지 않는다(아래 상한).
  */
 type DirectOk = { at: string; access: string; why: string }
 const DIRECT_OK: DirectOk[] = [
-  {
-    at: 'modules/classification/service.ts#deleteClass', access: 'tx.asset.count',
-    why: '층 0 → 1(위). 분류를 지우기 전에 그 분류를 쓰는 자산 수를 세어 "N건 있어 지울 수 없습니다" 를 만든다. 실제로 막는 것은 외래키(asset_class_id_fkey, Restrict)다',
-  },
   {
     at: 'modules/directory/service.ts#deleteJobRole', access: 'tx.asset.count',
     why: '층 0 → 1(위). 직무를 지우기 전에 그 직무의 등급을 물려받은 자산 수를 센다. asset.inheritedFrom 에는 외래키가 없다 — 이 count 가 유일한 방어다',
@@ -183,8 +181,8 @@ const DIRECT_OK: DirectOk[] = [
     why: '층 2 → 1(아래). 계약을 지우기 전에 붙은 첨부 수를 세어 메시지를 만든다. 실제로 막는 것은 외래키(attachment_contract_id_fkey)다. reads 로 돌릴 수 있으나 (가)에서 예외로 적었다',
   },
 ]
-/** 예외의 상한. **늘리지 않는다** — 줄어들면 이 수도 함께 줄인다. 여섯 번째는 reads.ts 로 돌리거나 사람에게 묻는다(R-13). */
-const DIRECT_OK_MAX = 5
+/** 예외의 상한. **늘리지 않는다** — 줄어들면 이 수도 함께 줄인다(R-24 로 5 → 4). 다섯 번째는 reads.ts · core/app 으로 돌리거나 사람에게 묻는다(R-13). */
+const DIRECT_OK_MAX = 4
 
 /** 그 위치를 감싼 최상위 함수의 이름. 모듈의 service·reads 는 함수 선언으로 쓴다. */
 function fnAt(src: string, index: number): string {
