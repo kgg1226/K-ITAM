@@ -14,6 +14,22 @@ export type TargetDto = {
   targetId: string
   /** 이름은 그 모듈의 reads 로 읽는다. 지워졌으면 빈 문자열. */
   name: string
+  /** 소프트웨어의 한 플랜만 덮는 계약이면 그 플랜(03-flows 13 "플랜별 갱신일"). 소프트웨어 전체거나 자산이면 null. */
+  planId: string | null
+  planName: string | null
+  /** 화면과 내보내기에 적는 말 — 플랜 계약이면 `소프트웨어 · 플랜`, 아니면 이름. 한 곳에서 만든다. */
+  label: string
+}
+
+/** 플랜 하나의 갱신일 — 그 플랜의 계약, 없으면 소프트웨어 전체의 계약을 따른다(03-flows 13 "플랜별 갱신일"). */
+export type PlanRenewalDto = {
+  planId: string
+  planName: string
+  /** 없으면 null — 플랜 계약도 소프트웨어 계약도 없다. */
+  renewOn: string | null
+  renewDays: number | null
+  /** 어느 계약에서 왔나. `PLAN` 그 플랜만 덮는 계약 · `SOFTWARE` 소프트웨어 전체의 계약. */
+  from: 'PLAN' | 'SOFTWARE' | null
 }
 
 export type ContractRowDto = {

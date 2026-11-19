@@ -167,7 +167,7 @@ export function disposedFile(events: AssetEventRowDto[], look: Lookup): CsvFile 
 export function costsFile(costs: MonthlyCostDto[], look: Lookup): CsvFile {
   const header = ['계약', '업체', '대상', '주기', '시작일', '종료일', '계약 금액', '통화', '기준 환율', '월 환산(원)', '보정 사유', '그달 결제(원)', '상태']
   const rows: CsvCell[][] = costs.map(({ contract: c, accrualKrw, accrualNote, paidKrw }) => [
-    c.name, c.vendor, c.targets.map((t) => t.name).filter(Boolean).join(' · ') || null,
+    c.name, c.vendor, c.targets.map((t) => t.label).filter(Boolean).join(', ') || null,
     look.contractCycle[c.cycle] ?? c.cycle, c.startDate, c.endDate,
     Number(c.amount), c.currency, c.fxRate === null ? null : Number(c.fxRate),
     accrualKrw === null ? null : Number(accrualKrw), accrualNote, Number(paidKrw),

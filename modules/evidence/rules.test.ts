@@ -108,7 +108,7 @@ describe('계약·비용', () => {
     const base = {
       id: 'k', version: 0, name: 'Figma', vendor: 'Figma Inc.', cycle: 'ANNUAL' as const, amount: '1200000.00', currency: 'KRW',
       fxAuto: false, fxRate: null, fxSource: null, startDate: '2026-01-01', endDate: '2026-12-31', renewDate: null, autoRenew: false,
-      terminatedAt: null, archivedAt: null, targets: [{ kind: 'SOFTWARE' as const, targetId: 's', name: 'Figma' }], paymentCount: 0, renewDays: null,
+      terminatedAt: null, archivedAt: null, targets: [{ kind: 'SOFTWARE' as const, targetId: 's', name: 'Figma', planId: null, planName: null, label: 'Figma' }], paymentCount: 0, renewDays: null,
     }
     const f = costsFile([
       { contract: base, accrualKrw: '100000', accrualNote: null, paidKrw: '0' },

@@ -158,6 +158,23 @@ export async function listSoftwareNames(
   return new Map(rows.map((r) => [r.id, r.name]))
 }
 
+/**
+ * 여러 플랜의 이름과 소프트웨어를 한 번에. 계약이 한 플랜을 덮을 때(contract_target.planId) cost 가
+ * 대상 이름을 채우고, 그 플랜이 계약의 소프트웨어 것인지 미리 본다(03-flows 13 "플랜별 갱신일").
+ */
+export async function listPlanBriefs(
+  ctx: Ctx,
+  ids: string[],
+): Promise<Map<string, { softwareId: string; name: string }>> {
+  requireRead(ctx)
+  if (ids.length === 0) return new Map()
+  const rows = await prisma.licensePlan.findMany({
+    where: { id: { in: [...new Set(ids)] } },
+    select: { id: true, softwareId: true, name: true },
+  })
+  return new Map(rows.map((r) => [r.id, { softwareId: r.softwareId, name: r.name }]))
+}
+
 // ── 소프트웨어 쓰기 ───────────────────────────────────
 
 export type SoftwareInput = {
@@ -370,7 +387,16 @@ export async function deletePlan(ctx: Ctx, id: string): Promise<void> {
     const accounts = await tx.softwareAccount.count({ where: { planId: id } })
     if (accounts > 0) throw new Conflict(`이 플랜을 쓰는 계정이 ${accounts}개 있어 지울 수 없습니다.`)
 
-    await tx.licensePlan.delete({ where: { id } })
+    // 이 플랜만 덮는 계약이 있으면 외래키(Restrict)가 막는다. 계약은 cost(층 2)의 표라 여기서 세지 않는다 —
+    // 거절을 문구로만 바꾼다(02-data-model contract_target).
+    try {
+      await tx.licensePlan.delete({ where: { id } })
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2003') {
+        throw new Conflict('이 플랜만 덮는 계약이 있어 지울 수 없습니다. 계약에서 플랜을 먼저 빼세요.')
+      }
+      throw e
+    }
     await writeChangeLog(tx, ctx, {
       entity: 'license_plan', entityId: id, type: 'PLAN_DELETE',
       label: `${before.software.name} · ${before.name}`, action: 'DELETE', before,
