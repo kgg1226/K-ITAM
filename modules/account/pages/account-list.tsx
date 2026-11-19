@@ -3,10 +3,12 @@ import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { canManageAccount, canReadAllAccounts } from '@/core/domain/auth/policy'
 import { listAssignablePeople } from '@/modules/directory/reads'
-import { listAccounts, listReclaimPending, listSoftware } from '../service'
+import { getAssignChoices, listAccounts, listReclaimPending, listSoftware } from '../service'
 import type { AccountStatus } from '../dto'
 import { ko } from '../locales/ko'
 import { AccountRows } from './account-rows'
+import { AssignBlock } from './assign-block'
+import { AssignToPersonBlock } from './assign-to-person'
 import { ReclaimBlock } from './reclaim-block'
 
 const STATUSES: AccountStatus[] = ['ACTIVE', 'SUSPENDED', 'RELEASED']
@@ -25,6 +27,10 @@ function pick<T extends string>(value: string | undefined, allowed: readonly T[]
 /**
  * 계정 관리. **양방향 조회** — 소프트웨어로도 사람으로도 좁힌다(screens.md).
  * USER 는 자기 계정만 보이므로 필터를 숨긴다.
+ *
+ * 좁힌 쪽에 따라 여러 건을 한 번에 다루는 묶음이 나온다(03-flows 10 "여러 건을 한 번에").
+ * 사람으로 좁히면 그 사람에게 소프트웨어 여러 개, 소프트웨어로 좁히면 할당 묶음과 직무로 고르기.
+ * 좁히지 않으면 직무로 고르지 않는다 — 여러 소프트웨어의 계정이 함께 골라진다.
  */
 export default async function AccountListPage(props: {
   params: Promise<{ locale: string }>
@@ -37,20 +43,29 @@ export default async function AccountListPage(props: {
   const all = canReadAllAccounts(ctx)
   const canWrite = canManageAccount(ctx)
 
-  const [software, people] = await Promise.all([
+  const [software, people, choices] = await Promise.all([
     listSoftware(ctx),
     all ? listAssignablePeople(ctx) : Promise.resolve([]),
+    canWrite ? getAssignChoices(ctx) : Promise.resolve(null),
   ])
 
-  const [rows, reclaim] = await Promise.all([
+  const softwareId = pick(q.softwareId, software.map((s) => s.id))
+  const personId = all ? pick(q.personId, people.map((p) => p.id)) : undefined
+  const [rows, reclaim, personHolds] = await Promise.all([
     listAccounts(ctx, {
-      softwareId: pick(q.softwareId, software.map((s) => s.id)),
-      personId: all ? pick(q.personId, people.map((p) => p.id)) : undefined,
+      softwareId,
+      personId,
       status: pick(q.status, STATUSES),
       includeReleased: q.released === '1',
     }),
     all ? listReclaimPending(ctx) : Promise.resolve([]),
+    // "계정 있음" 은 상태 필터와 무관하게 센다 — 표가 정지만 보여도 활성 계정은 있다.
+    canWrite && personId ? listAccounts(ctx, { personId }) : Promise.resolve([]),
   ])
+
+  // 좁힌 소프트웨어와 사람. 여러 건을 한 번에 다루는 묶음이 이 둘로 갈린다.
+  const focusSoftware = software.find((s) => s.id === softwareId)
+  const focusPerson = people.find((p) => p.id === personId)
 
   const plans = software.flatMap((s) =>
     s.plans.map((p) => ({ id: p.id, softwareId: s.id, name: `${s.name} · ${p.name}` })),
@@ -112,10 +127,36 @@ export default async function AccountListPage(props: {
         </form>
       )}
 
+      {canWrite && choices && (
+        <div className="accounts__many">
+          {focusPerson && (
+            <AssignToPersonBlock
+              person={{ id: focusPerson.id, name: focusPerson.name }}
+              software={software.map((s) => ({
+                id: s.id, name: s.name, plans: s.plans.map((p) => ({ id: p.id, name: p.name })),
+              }))}
+              hasAccountIn={[...new Set(personHolds.map((r) => r.softwareId))]}
+            />
+          )}
+          {focusSoftware && (
+            <AssignBlock
+              softwareId={focusSoftware.id}
+              plans={focusSoftware.plans.map((p) => ({ id: p.id, name: p.name }))}
+              choices={choices}
+            />
+          )}
+          {!focusPerson && !focusSoftware && <p className="form-help">{ko.narrowToAssign}</p>}
+        </div>
+      )}
+
       {rows.length === 0 ? (
         <p className="empty">{ko.accountEmpty}</p>
       ) : (
-        <AccountRows rows={rows} plans={plans} canWrite={canWrite} showPerson={all} />
+        <AccountRows
+          rows={rows} plans={plans} canWrite={canWrite} showPerson={all}
+          // 한 소프트웨어로 좁혔을 때만 직무로 고른다 — 03-flows 10
+          jobRoles={focusSoftware && choices ? choices.jobRoles : undefined}
+        />
       )}
     </section>
   )

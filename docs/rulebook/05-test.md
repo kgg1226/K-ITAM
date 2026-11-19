@@ -24,11 +24,13 @@
 | 예약 작업이 05-operations 의 "스케줄 작업"·"보관 기간 정리 작업" 표와 같음 — 이름(양쪽), 도는 시각, 이름 겹침 없음, backup 컨테이너의 작업은 `deploy/backup/crontab` 과 · `slot.ts` 를 둔 모듈이 모두 `modules/index.ts` 에 등록됨 (R-14) | `tests/arch/jobs.test.ts` | 없음 | 저장할 때마다 |
 | 용어집(06-glossary)의 "상태값" 표가 정본 — 스키마의 enum 과 값이 빠짐없이 같음 · 값마다 화면의 말과 뜻이 적힘 · 화면 라벨이 표와 같음 · 화면 라벨에 표에 없는 값이 없음 ("이름은 뜻을 담는다", 2026-11-13) · "쓰지 않는 말" 표의 말이 화면에 나가는 글자(`app/` · `core/` · `modules/` 의 주석·테스트 밖 전부 — 메뉴·오류 문구·내보내기 열 머리 포함)에 없음 · 표가 비거나 못 읽으면 실패 · 표의 말이 대신 쓰는 말 안에 들어 있으면 실패 · 용어집 본문이 "쓰지 않는다" 고 적은 말이 표에 있음 · 주석은 TypeScript 파서로 가름 (R-18) | `tests/arch/glossary.test.ts` | 없음 | 저장할 때마다 |
 | 사이드바 묶음은 04-ui 번호대 표의 "사이드바 묶음" 칸대로 core(`NAV_SECTIONS`)가 번호로 정함 — 표가 0~99 를 빈틈 없이 덮음 · 번호대마다 core 와 같은 묶음 · 사이드바 메뉴가 모두 표 안 · `slot.ts` 가 묶음을 고르면 타입 검사가 막음 (04-usage-feedback 3 · 5) | `tests/arch/layer.test.ts` | 없음 | 저장할 때마다 |
+| 계정 쓰기는 account 한 곳 — account 밖의 코드(`modules` · `app` · `core`)가 `/api/account/` 주소를 적지 않음 · 할당 묶음 둘(사람 여럿 × 플랜 하나, 사람 하나 × 소프트웨어 여럿)이 같은 요청 `sendAssign` 을 씀 (04-usage-feedback 14 · 16 · 17) | `tests/arch/layer.test.ts` | 없음 | 저장할 때마다 |
 | 지금 위치 — 경로의 앞이 가장 길게 맞는 메뉴, 마디 단위, 대시보드는 `/` 일 때만 · 로그인 403 문구는 본문 코드로 가름(R-21) | `core/domain/nav.test.ts` · `core/domain/access/sign-in-error.test.ts` | 없음 | 저장할 때마다 |
 | service (인가·트랜잭션 포함) | `modules/<이름>/tests/` | 테스트 DB | 커밋 전 |
 | 수행자 표시 — "이름 (이메일)" · "알 수 없음 (앞 8자)" · "시스템", 변경 이력 목록·상세·CSV 와 자산 상세가 같은 말, dto 에 ID 칸 없음 · 월간 내보내기는 이름만(이메일 없음, 대체 규칙은 같음) (04-usage-feedback 1 · 9) | `tests/app/actor-label.db.test.ts` | 테스트 DB | 커밋 전 |
 | 자산번호를 바꿀 때 — 분류를 바꿔도 기본은 그대로 · 새 번호는 분류가 바뀔 때만 · 직접 고친 번호는 빈칸 뗌·빈 값·60자 · 다른 자산(폐기 포함)의 번호는 막음 · 둘을 함께 보내면 막음 · `ASSET_NO_CHANGE` 에 바뀌기 전·후 번호 · 일반 임직원은 못 고침 (03-decisions 6-1) | `modules/lifecycle/tests/service.db.test.ts` | 테스트 DB | 커밋 전 |
 | 플랜만 덮는 계약 — 대상은 "소프트웨어 · 플랜" · 다른 소프트웨어의 플랜·고르지 않은 소프트웨어의 플랜은 막음 · 대상을 고치면 플랜도 바뀜 · 플랜별 갱신일(플랜 계약 → 소프트웨어 계약, 해지하면 돌아감) · 목록 만료일은 가장 이른 것 · 그 플랜을 가리키는 계약이 있으면 플랜 삭제를 막음 (04-usage-feedback 13) | `modules/cost/tests/service.db.test.ts` · `modules/cost/rules.test.ts` | 테스트 DB · 없음 | 커밋 전 |
+| 직무로 고르기 — 직무마다 재직자(`ACTIVE`)만 · 휴직자·직무 없는 재직자는 수로 셈 · 퇴사자는 어디에도 없음 · 재직자 없는 직무는 오르지 않음 · 이름 순 · 이메일 없음 · USER 는 받지 못함 · 직무로 고른 사람에게 한 건씩 — 한 건이 막혀도 나머지는 들어가고 이력도 한 건씩 (04-usage-feedback 17) | `modules/account/rules.test.ts` · `modules/account/tests/service.db.test.ts` | 없음 · 테스트 DB | 커밋 전 |
 | 일일 작업이 이어서 두 번 돌아도 결과가 같음 — 등록된 작업을 **이름으로 꺼내** 돌린다(시계 고정). 경계(보관 기간·한국 날짜·이틀 간격)는 주인 모듈의 `jobs.db.test.ts` (R-14) | `tests/app/jobs.db.test.ts` · `modules/<이름>/tests/jobs.db.test.ts` | 테스트 DB | 커밋 전 |
 | 스키마 제약 (CHECK·부분 인덱스) | `tests/schema/` | 테스트 DB | 마이그레이션을 건드릴 때 |
 | 브라우저 경로 | `e2e/` | 테스트 DB | 배포 전 |
