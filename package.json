@@ -15,6 +15,7 @@
     "db:seed": "node --env-file-if-exists=.env --import tsx prisma/seed.ts",
     "db:studio": "prisma studio",
     "ip-allowlist:disable": "node --env-file-if-exists=.env --import tsx scripts/ip-allowlist-disable.ts",
+    "password:reset": "node --env-file-if-exists=.env --import tsx scripts/password-reset.ts",
     "ip-block:release": "node --env-file-if-exists=.env --import tsx scripts/ip-block-release.ts",
     "auth:generate": "npx auth@1.7.17 generate --config lib/auth.ts --output prisma/schema/auth.prisma -y",
     "test:e2e": "playwright test"

@@ -246,6 +246,10 @@ main { padding: 24px 28px; min-width: 0; }
    한 줄로 묶으면 칸을 넘쳐 눌리지 않으므로 여기만 줄바꿈을 허용한다. */
 .people__actions { text-align: right; width: 26%; white-space: normal; }
 .people__actions .btn, .people__actions input { margin: 2px 0 2px 4px; }
+/* 파기 확인 — 되돌릴 수 없다는 한 줄(03-flows 18). */
+.people__warn { display: block; font-size: 12px; color: var(--red); margin: 2px 0; text-align: left; }
+/* 퇴사 되돌리기의 사유 칸(R-23) — 한 줄을 다 쓰고 버튼은 다음 줄로 간다. 같은 줄에 두면 칸을 넘쳐 확정 버튼이 잘린다. */
+.people__actions input.people__reason { display: block; width: 100%; margin: 2px 0; }
 
 .org__table th:nth-child(1) { width: 62%; }
 .org__table th:nth-child(2) { width: 12%; }

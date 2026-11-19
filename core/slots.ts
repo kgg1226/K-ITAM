@@ -188,6 +188,13 @@ const coreJobs: Job[] = [
     cron: '0 2 * * *',
     run: async () => (await import('@/core/app/notify')).purgeNotifications(),
   },
+  {
+    name: 'change-log-cleanup',
+    // 매일 02:00 — change_log 3년, 정리 기록(*_PURGE)은 남긴다(05-operations "보관 기간 정리 작업",
+    // 03-decisions 5-4 (다)). 이 표도 core 의 것이다.
+    cron: '0 2 * * *',
+    run: async () => (await import('@/core/app/record/change-log')).purgeChangeLog(),
+  },
 ]
 
 /**

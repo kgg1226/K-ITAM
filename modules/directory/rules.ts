@@ -20,12 +20,18 @@ export function canMarkLeft(assetCount: number): boolean {
   return assetCount === 0
 }
 
-/** 상태 전이. 퇴사에서 되돌아오는 길은 두지 않는다. */
+/**
+ * 상태 전이. 퇴사에서 나가는 길은 여기 두지 않는다 — 퇴사 되돌리기는 시스템 운영자만, 파기 전에만, 사유를 받아
+ * 따로 한다(service `revertPersonLeft`, 01-structure R-23).
+ */
 export function canChangeStatus(from: PersonStatus, to: PersonStatus): boolean {
   if (from === to) return false
   if (from === 'LEFT') return false
   return true
 }
+
+/** 퇴사 되돌리기 사유의 최대 길이(01-structure R-23). service · api · 화면이 같은 값을 쓴다. */
+export const REVERT_REASON_MAX = 200
 
 /**
  * 파기 예정일 기본값. 퇴사일로부터 보유기간이 지난 날.

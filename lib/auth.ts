@@ -6,6 +6,7 @@ import { prisma } from '@/core/infra/db'
 import { CLIENT_IP_HEADER, clientIp } from '@/core/http/client-ip'
 import { AUTH_DEFAULT_LIMIT, CHANGE_PASSWORD_LIMIT, SIGN_IN_LIMIT } from '@/core/domain/access/limits'
 import { DENIED_CODE, DENIED_MESSAGE } from '@/core/app/access/guard'
+import { authText } from '@/core/locales/ko'
 import { DEVICE_COOKIE, onSignIn } from '@/core/app/access/sign-in'
 import { hashPassword, verifyPassword } from './password'
 
@@ -81,11 +82,14 @@ export const auth = betterAuth({
       })
 
       if (verdict.deny) {
-        // 비밀번호는 맞았지만 목록 밖의 시스템 운영자다. 방금 만든 세션을 지우고 쿠키도 거둔다.
+        // 비밀번호는 맞았지만 들이지 않는다 — 목록 밖의 시스템 운영자, 또는 퇴사로 막힌 계정(03-flows 18).
+        // 방금 만든 세션을 지우고 쿠키도 거둔다.
         await ctx.context.internalAdapter.deleteSession(fresh.session.token)
         deleteSessionCookie(ctx)
-        // 코드를 단다 — 로그인 화면은 이 코드일 때만 "허용되지 않은 네트워크" 로 보인다(R-21).
-        throw new APIError('FORBIDDEN', { message: DENIED_MESSAGE, code: DENIED_CODE })
+        // 코드를 단다 — 로그인 화면은 IP_NOT_ALLOWED 일 때만 "허용되지 않은 네트워크" 로 보이고,
+        // 그 밖의 403 은 "로그인할 수 없습니다." 다(R-21). 막힌 계정이라는 사실은 밝히지 않는다.
+        if (verdict.code === DENIED_CODE) throw new APIError('FORBIDDEN', { message: DENIED_MESSAGE, code: DENIED_CODE })
+        throw new APIError('FORBIDDEN', { message: authText.cannotSignIn, code: verdict.code })
       }
       if (verdict.setDeviceToken) {
         ctx.setCookie(DEVICE_COOKIE, verdict.setDeviceToken, {
