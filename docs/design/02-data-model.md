@@ -207,7 +207,7 @@ id, personId, retainedUntil, disposedAt, disposedBy, method
 
 userId, personId?, reason, lockedAt, lockedBy?. **기본 키는 userId** — 한 계정에 한 줄.
 
-퇴사 처리 때 같은 이메일의 로그인 계정을 막는다(03-flows 18). 줄이 있으면 비밀번호가 맞아도 로그인이 거부된다. 퇴사는 되돌리지 않으므로 지우지 않는다.
+퇴사 처리 때 같은 이메일의 로그인 계정을 막는다(03-flows 18). 줄이 있으면 비밀번호가 맞아도 로그인이 거부된다. 퇴사를 되돌릴 때(파기 전, 01-structure R-23)만 지운다.
 
 | 칸 | 뜻 |
 |---|---|

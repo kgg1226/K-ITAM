@@ -77,6 +77,28 @@ export async function lockLoginOfPerson(
 }
 
 /**
+ * 퇴사를 되돌릴 때 같은 이메일의 로그인 계정의 막음을 지운다 — 이력 `LOGIN_UNLOCK`(01-structure R-23, 03-flows 18).
+ * **끊었던 세션은 되살리지 않는다** — 다시 로그인하면 된다. 계정이 없거나 막혀 있지 않으면 할 것이 없다.
+ */
+export async function unlockLoginOfPerson(
+  tx: Tx,
+  ctx: Ctx,
+  person: { email: string },
+): Promise<{ unlockedUserId: string | null }> {
+  const login = await loginOfEmail(tx, person.email)
+  if (!login) return { unlockedUserId: null }
+  const { count } = await tx.loginLock.deleteMany({ where: { userId: login.id } })
+  if (count === 0) return { unlockedUserId: null }
+  // 이름 · 이메일을 적지 않는다 — 계정 id 앞 8자만.
+  await writeChangeLog(tx, ctx, {
+    entity: 'user', entityId: login.id, type: 'LOGIN_UNLOCK',
+    label: `로그인 막음 풀림 — 퇴사 되돌리기(계정 ${login.id.slice(0, 8)})`,
+    action: 'UPDATE', before: { reason: 'PERSON_LEFT' }, after: null,
+  })
+  return { unlockedUserId: login.id }
+}
+
+/**
  * 파기 때 그 사람의 로그인 계정의 이름 · 이메일을 가린다. 세션도 끊는다. 막음은 그대로다.
  * `email` 은 **가리기 전의** 사람 이메일이다 — 사람 행을 먼저 가리면 찾을 수 없다.
  */

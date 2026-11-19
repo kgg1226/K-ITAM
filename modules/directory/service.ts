@@ -7,7 +7,9 @@ import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { dayOf, dayToDate, kstToday } from '@/core/domain/day'
 import { notify } from '@/core/app/notify'
-import { DISPOSED_NAME, disposedEmail, lockLoginOfPerson, maskLoginOfEmail } from '@/core/app/account/lock'
+import {
+  DISPOSED_NAME, disposedEmail, lockLoginOfPerson, maskLoginOfEmail, unlockLoginOfPerson,
+} from '@/core/app/account/lock'
 import {
   countHolderAssets, countInheritedAssets, regradeHolderAssets, regradeInheritedAssets,
   type GradeSource,
@@ -15,7 +17,7 @@ import {
 import type {
   Cia, GradeImpactDto, JobRoleDto, OrgNodeDto, PersonDto, PersonStatus,
 } from './dto'
-import { canChangeStatus, canMarkLeft, isCia, retainUntilFrom } from './rules'
+import { REVERT_REASON_MAX, canChangeStatus, canMarkLeft, isCia, retainUntilFrom } from './rules'
 import { ko } from './locales/ko'
 
 /** 퇴사자 자료 보유기간. 설계에 적힌 기본값이며 화면에서 바꿀 수 있다. */
@@ -241,6 +243,47 @@ export async function changePersonStatus(
       type: input.status === 'LEFT' ? 'PERSON_LEFT' : 'PERSON_STATUS',
       label: `${before.name} → ${input.status}`,
       action: 'UPDATE', before, after,
+    })
+  })
+}
+
+/**
+ * 퇴사 되돌리기 — 파기 전의 퇴사자를 재직으로 되돌린다(01-structure R-23, 03-flows 18, 03-decisions "확정 (2026-11-19, 셋째)").
+ * 시스템 운영자만. 상태는 재직, 보유기한은 비우고, 같은 이메일의 로그인 막음을 지운다. 끊었던 세션은 되살리지 않는다.
+ * 사람 행 · 막음 · 이력(`PERSON_STATUS` + 사유, `LOGIN_UNLOCK`)이 한 트랜잭션이다(절대 규칙 6).
+ * 파기한 사람은 되돌리지 못한다 — 이름 · 이메일이 이미 가려졌다. 새 사람으로 등록한다.
+ */
+export async function revertPersonLeft(
+  ctx: Ctx,
+  input: { id: string; version: number; reason: string },
+): Promise<void> {
+  if (!canMarkPersonLeft(ctx)) throw new Forbidden()
+  const reason = input.reason.trim()
+  if (!reason) throw new Invalid('퇴사를 되돌리는 사유를 적어야 합니다.')
+  if (reason.length > REVERT_REASON_MAX) throw new Invalid(`사유는 ${REVERT_REASON_MAX}자까지 적을 수 있습니다.`)
+
+  await prisma.$transaction(async (tx) => {
+    const found = await tx.person.findUnique({
+      where: { id: input.id },
+      include: { _count: { select: { disposals: true } } },
+    })
+    if (!found) throw new NotFound(input.id)
+    const { _count, ...before } = found
+    if (_count.disposals > 0) throw new Conflict('파기한 사람은 퇴사를 되돌릴 수 없습니다. 새 사람으로 등록하세요.')
+    if (before.status !== 'LEFT') throw new Conflict('퇴사한 사람만 되돌릴 수 있습니다.')
+
+    const { count } = await tx.person.updateMany({
+      where: { id: before.id, version: input.version },
+      data: { status: 'ACTIVE', retainUntil: null, version: { increment: 1 } },
+    })
+    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 하세요.')
+    await unlockLoginOfPerson(tx, ctx, { email: before.email })
+
+    const after = await tx.person.findUniqueOrThrow({ where: { id: before.id } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'person', entityId: before.id, type: 'PERSON_STATUS',
+      label: `${before.name} → ACTIVE (퇴사 되돌리기)`,
+      action: 'UPDATE', before, after: { ...after, reason },
     })
   })
 }

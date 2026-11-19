@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { PersonDto } from '../dto'
 import { ko } from '../locales/ko'
+import { REVERT_REASON_MAX } from '../rules'
 
 type Opt = { id: string; name: string; depth?: number }
 
@@ -27,6 +28,9 @@ export function PeopleEditor({
   const [leaving, setLeaving] = useState<string | null>(null)
   // 파기는 되돌릴 수 없다 — 한 번 더 확인받는다(03-flows 18).
   const [disposing, setDisposing] = useState<string | null>(null)
+  // 퇴사 되돌리기 — 파기 전에만, 사유를 받는다(01-structure R-23).
+  const [reverting, setReverting] = useState<string | null>(null)
+  const [reason, setReason] = useState('')
   const [retainUntil, setRetainUntil] = useState('')
   // 직무를 옮기면 보유 자산 등급이 함께 바뀐다. 건수를 보여주고 한 번 더 확인받는다.
   const [moving, setMoving] = useState<
@@ -157,7 +161,27 @@ export function PeopleEditor({
                   {canManage && (
                     <td className="people__actions">
                       {p.status === 'LEFT' ? (
-                        canMarkLeft && p.disposable ? (
+                        canMarkLeft && !p.disposed && reverting === p.id ? (
+                          <>
+                            <input
+                              className="people__reason"
+                              aria-label={`${p.name} ${ko.revertReason}`} placeholder={ko.revertReason}
+                              value={reason} maxLength={REVERT_REASON_MAX} onChange={(e) => setReason(e.target.value)}
+                            />
+                            <button
+                              type="button" className="btn btn--primary" disabled={busy || !reason.trim()}
+                              onClick={async () => {
+                                if (await send(`/api/directory/people/${p.id}/revert-left`, 'POST', { version: p.version, reason })) {
+                                  setReverting(null)
+                                }
+                              }}
+                            >
+                              {ko.revertConfirm}
+                            </button>
+                            <button type="button" className="btn" disabled={busy}
+                              onClick={() => { setReverting(null); setNotice('') }}>{ko.cancel}</button>
+                          </>
+                        ) : canMarkLeft && p.disposable ? (
                           disposing === p.id ? (
                             <>
                               <span className="people__warn">{ko.disposeWarn}</span>
@@ -173,9 +197,16 @@ export function PeopleEditor({
                                 onClick={() => setDisposing(null)}>{ko.cancel}</button>
                             </>
                           ) : (
-                            <button type="button" className="btn btn--danger" disabled={busy}
-                              onClick={() => setDisposing(p.id)}>{ko.dispose}</button>
+                            <>
+                              <button type="button" className="btn" disabled={busy}
+                                onClick={() => { setReverting(p.id); setReason(''); setNotice(ko.revertWarn) }}>{ko.revertLeft}</button>
+                              <button type="button" className="btn btn--danger" disabled={busy}
+                                onClick={() => setDisposing(p.id)}>{ko.dispose}</button>
+                            </>
                           )
+                        ) : canMarkLeft && !p.disposed ? (
+                          <button type="button" className="btn" disabled={busy}
+                            onClick={() => { setReverting(p.id); setReason(''); setNotice(ko.revertWarn) }}>{ko.revertLeft}</button>
                         ) : null
                       ) : leaving === p.id ? (
                         <>

@@ -4,8 +4,10 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { Conflict, Forbidden } from '@/core/domain/errors'
-import { changePersonStatus, createPerson, disposePerson, listPeople, runPersonRetentionReminder } from '@/modules/directory/service'
+import { Conflict, Forbidden, Invalid } from '@/core/domain/errors'
+import {
+  changePersonStatus, createPerson, disposePerson, listPeople, revertPersonLeft, runPersonRetentionReminder,
+} from '@/modules/directory/service'
 import { onSignIn } from '@/core/app/access/sign-in'
 import { resetPasswordFromShell } from '@/core/app/access/recover'
 import { purgeChangeLog } from '@/core/app/record/change-log'
@@ -132,6 +134,91 @@ describe('퇴사 처리 때 같은 이메일의 로그인 계정을 막는다(F-
     await expect(leave(p.id)).rejects.toThrow(Conflict)
     expect(await prisma.loginLock.count({ where: { userId: uid('op2') } })).toBe(0)
     expect((await prisma.person.findUniqueOrThrow({ where: { id: p.id } })).status).toBe('ACTIVE')
+  })
+})
+
+describe('퇴사 되돌리기 — 파기 전에만, 시스템 운영자만(R-23)', () => {
+  const revert = async (id: string, reason = '퇴사 처리를 잘못 눌렀다', ctx = op) =>
+    revertPersonLeft(ctx, { id, version: await version(id), reason })
+
+  it('재직 · 보유기한 비움 · 막음 지움 · 이력 PERSON_STATUS(사유) 와 LOGIN_UNLOCK — 세션은 되살리지 않고, 다시 로그인된다', async () => {
+    const p = await person('나복귀', `${tag}-back@asset-ledger.local`)
+    await login(uid('back'), `${tag}-back@asset-ledger.local`, 'ADMIN', 'back-password-123456')
+    await leave(p.id, '2999-01-01')
+    expect(await prisma.loginLock.count({ where: { userId: uid('back') } })).toBe(1)
+    expect(await prisma.session.count({ where: { userId: uid('back') } })).toBe(0)
+
+    await revert(p.id, '  다시 입사했다  ')
+
+    const row = await prisma.person.findUniqueOrThrow({ where: { id: p.id } })
+    expect([row.status, row.retainUntil, row.name]).toEqual(['ACTIVE', null, '나복귀'])
+    expect(await prisma.loginLock.count({ where: { userId: uid('back') } })).toBe(0)
+    // 끊었던 세션은 되살리지 않는다
+    expect(await prisma.session.count({ where: { userId: uid('back') } })).toBe(0)
+
+    const st = await prisma.changeLog.findMany({ where: { entityId: p.id, type: 'PERSON_STATUS' } })
+    expect(st).toHaveLength(1)
+    expect(st[0]!.label).toContain('퇴사 되돌리기')
+    expect((st[0]!.after as { reason?: string; status?: string })).toMatchObject({ reason: '다시 입사했다', status: 'ACTIVE' })
+    const un = await prisma.changeLog.findMany({ where: { type: 'LOGIN_UNLOCK' } })
+    expect(un.map((l) => [l.entityId, l.actorId])).toEqual([[uid('back'), OP]])
+    expect(JSON.stringify(un[0]).toLowerCase()).not.toContain(`${tag}-back@`)
+    expect(JSON.stringify(un[0])).not.toContain('나복귀')
+
+    // 실제 로그인 요청(lib/auth)으로 들어간다
+    const { auth } = await import('@/lib/auth')
+    const res = await auth.api.signInEmail({ body: { email: `${tag}-back@asset-ledger.local`, password: 'back-password-123456' } })
+    expect(res.user.id).toBe(uid('back'))
+    const log = await prisma.loginLog.findFirstOrThrow({ where: { userId: uid('back') } })
+    expect(log.result).toBe('SUCCESS')
+    // 되돌렸으므로 보유기간 경과 알림이 세지 않는다
+    expect((await runPersonRetentionReminder()).overdue).toBe(0)
+  })
+
+  it('보유기간이 지났어도 파기 전이면 되돌린다', async () => {
+    const p = await person('늦은 복귀', `${tag}-late@asset-ledger.local`)
+    await leave(p.id, '2020-01-01')
+    await revert(p.id)
+    expect((await prisma.person.findUniqueOrThrow({ where: { id: p.id } })).status).toBe('ACTIVE')
+  })
+
+  it('파기한 사람은 되돌리지 못한다 — 아무것도 바뀌지 않는다', async () => {
+    const p = await person('김파기', `${tag}-kim@asset-ledger.local`)
+    await login(uid('kim'), `${tag}-kim@asset-ledger.local`)
+    await leave(p.id, '2020-01-01')
+    await disposePerson(op, { id: p.id, version: await version(p.id) })
+    await expect(revert(p.id)).rejects.toThrow(Conflict)
+    const row = await prisma.person.findUniqueOrThrow({ where: { id: p.id } })
+    expect([row.status, row.name]).toEqual(['LEFT', '파기됨'])
+    expect(await prisma.loginLock.count({ where: { userId: uid('kim') } })).toBe(1)
+    expect(await prisma.changeLog.count({ where: { type: { in: ['PERSON_STATUS', 'LOGIN_UNLOCK'] } } })).toBe(0)
+  })
+
+  it('시스템 운영자가 아니면 거절한다 — 막음도 그대로다', async () => {
+    const p = await person('나복귀', `${tag}-back@asset-ledger.local`)
+    await login(uid('back'), `${tag}-back@asset-ledger.local`)
+    await leave(p.id)
+    await expect(revert(p.id, '사유', admin)).rejects.toThrow(Forbidden)
+    expect((await prisma.person.findUniqueOrThrow({ where: { id: p.id } })).status).toBe('LEFT')
+    expect(await prisma.loginLock.count({ where: { userId: uid('back') } })).toBe(1)
+  })
+
+  it('사유가 비었거나, 퇴사한 사람이 아니면 거절한다', async () => {
+    const p = await person('나복귀', `${tag}-back@asset-ledger.local`)
+    await leave(p.id)
+    await expect(revert(p.id, '   ')).rejects.toThrow(Invalid)
+    await expect(revert(p.id, 'x'.repeat(201))).rejects.toThrow(Invalid)
+    expect((await prisma.person.findUniqueOrThrow({ where: { id: p.id } })).status).toBe('LEFT')
+    const active = await person('재직자', `${tag}-act@asset-ledger.local`)
+    await expect(revert(active.id)).rejects.toThrow(Conflict)
+  })
+
+  it('같은 이메일의 로그인 계정이 없어도 사람만 되돌린다', async () => {
+    const p = await person('계정 없음', `${tag}-none@asset-ledger.local`)
+    await leave(p.id)
+    await revert(p.id)
+    expect((await prisma.person.findUniqueOrThrow({ where: { id: p.id } })).status).toBe('ACTIVE')
+    expect(await prisma.changeLog.count({ where: { type: 'LOGIN_UNLOCK' } })).toBe(0)
   })
 })
 

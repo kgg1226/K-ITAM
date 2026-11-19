@@ -38,10 +38,53 @@ test('보유기간이 지난 퇴사자를 파기하면 이름 · 이메일이 �
   await expect(masked).toContainText('파기됨')
   await expect(page.locator('tr').filter({ hasText: name })).toHaveCount(0)
   await expect(masked.getByRole('button', { name: '파기' })).toHaveCount(0)
+  // 파기한 사람은 되돌리지 못한다(R-23)
+  await expect(masked.getByRole('button', { name: '퇴사 되돌리기' })).toHaveCount(0)
 
   // 변경 이력에는 이름이 없다
   await page.goto('/ko/settings/changes')
   const log = page.locator('.changes__table tbody tr').filter({ hasText: 'PERSON_DISPOSE' }).filter({ hasText: p.id.slice(0, 8) })
   await expect(log).toHaveCount(1)
   await expect(log).not.toContainText(name)
+})
+
+/**
+ * R-23(03-decisions "확정 (2026-11-19, 셋째)") — 파기 전의 퇴사자는 사유를 적고 재직으로 되돌린다.
+ * 파기한 사람에게 "퇴사 되돌리기" 가 없는 것은 위 시험이 본다.
+ */
+test('파기 전의 퇴사자는 사유를 적어야 재직으로 되돌릴 수 있고, 변경 이력에 남는다', async ({ page }) => {
+  const tag = `${Date.now()}`.slice(-7)
+  const name = `되돌리기 시험 ${tag}`
+  const res = await page.request.post('/api/directory/people', {
+    data: { email: `e2e-revert-${tag}@asset-ledger.local`, name, orgId: null, jobRoleId: null },
+  })
+  expect(res.status()).toBe(201)
+  const p = (await res.json()) as { id: string; version: number }
+  expect((await page.request.patch(`/api/directory/people/${p.id}`, {
+    data: { version: p.version, status: 'LEFT', retainUntil: '2999-01-01' },
+  })).status()).toBe(204)
+
+  await page.goto('/ko/people?status=LEFT')
+  const row = page.locator('tr').filter({ hasText: name })
+  await expect(row).toContainText('퇴사')
+  await row.getByRole('button', { name: '퇴사 되돌리기' }).click()
+  // 로그인 막음도 풀린다는 것을 알린다
+  await expect(page.locator('.people__notice')).toContainText('로그인 계정 막음도 풀립니다')
+  // 사유를 적기 전에는 누를 수 없다
+  const confirm = row.getByRole('button', { name: '되돌리기 확정' })
+  await expect(confirm).toBeDisabled()
+  await row.getByRole('textbox', { name: `${name} 되돌리는 사유` }).fill(`E2E 시험 — 퇴사를 잘못 눌렀다 ${tag}`)
+  await confirm.click()
+
+  // 퇴사 목록에서 빠지고, 재직 목록에 파기 예정일 없이 나온다
+  await expect(page.locator('tr').filter({ hasText: name })).toHaveCount(0)
+  await page.goto('/ko/people?status=ACTIVE')
+  const back = page.locator('tr').filter({ hasText: name })
+  await expect(back).toContainText('재직')
+  await expect(back).not.toContainText('파기 예정일')
+
+  // 변경 이력에 "퇴사 되돌리기" 가 남는다
+  await page.goto('/ko/settings/changes')
+  const log = page.locator('.changes__table tbody tr').filter({ hasText: 'PERSON_STATUS' }).filter({ hasText: name })
+  await expect(log.first()).toContainText('퇴사 되돌리기')
 })
