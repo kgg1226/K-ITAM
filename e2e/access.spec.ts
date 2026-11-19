@@ -254,3 +254,19 @@ test('로그인 이력은 기기와 "새 기기" 를 보여 준다', async ({ br
   await expect(page.locator('.login-log__table .tag', { hasText: '새 기기' }).first()).toBeVisible()
   await ctx.close()
 })
+
+test('가입 주소는 거절된다 — 계정은 가입으로 생기지 않는다(03-decisions S-1)', async ({ playwright }) => {
+  // 다른 시험의 속도 제한과 섞이지 않게 자기 출처 IP 를 쓴다(문서용 예약 대역).
+  const ctx = await playwright.request.newContext({
+    baseURL: BASE,
+    extraHTTPHeaders: { 'x-real-ip': '192.0.2.70', origin: BASE },
+  })
+  const email = `e2e-signup-${Date.now()}@asset-ledger.local`
+  const password = 'sign-up-probe-123456'
+  const res = await ctx.post('/api/auth/sign-up/email', { data: { email, password, name: '가입 시험' } })
+  expect(res.status()).toBe(400)
+  // 만들어지지 않았으므로 그 이메일로는 로그인할 수 없다
+  const signIn = await ctx.post('/api/auth/sign-in/email', { data: { email, password } })
+  expect(signIn.status()).toBe(401)
+  await ctx.dispose()
+})

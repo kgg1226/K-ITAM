@@ -16,6 +16,10 @@ export const auth = betterAuth({
 
   emailAndPassword: {
     enabled: true,
+    // **가입을 끈다**(2026-11-19, 03-decisions S-1). 켜 두면 서버에 닿는 누구나 일반 임직원 계정을 만들어
+    // 임직원 이름 · 이메일과 자산 목록을 읽는다. 계정은 시드(별도 인스턴스)와 나중의 SSO · 계정 만들기로만 생긴다
+    // (07-permissions "계정은 어디서 생기나"). e2e/access.spec.ts 가 실제 주소로 거절되는지 본다.
+    disableSignUp: true,
     // 지시값 12자. NIST SP 800-63B Rev.4 는 15자 이상을 권장함.
     minPasswordLength: 12,
     autoSignIn: false,
