@@ -24,6 +24,11 @@ export function AssetForm({
   const [classId, setClassId] = useState(asset?.classId ?? '')
   const [attrDefs, setAttrDefs] = useState<AttrDefDto[]>(defs)
   const [attrs, setAttrs] = useState<Record<string, unknown>>(asset?.attrs ?? {})
+  // 수정에서만 — 자산번호를 직접 고치거나, 분류를 바꿨을 때 새 번호를 받는다(03-flows "자산번호를 바꿀 때").
+  const [assetNo, setAssetNo] = useState(asset?.assetNo ?? '')
+  const [reissue, setReissue] = useState(false)
+  const classChanged = Boolean(asset) && (classId || null) !== (asset?.classId ?? null)
+  const noTyped = Boolean(asset) && assetNo.trim() !== asset?.assetNo
   const [f, setF] = useState({
     name: asset?.name ?? '',
     serial: asset?.serial ?? '',
@@ -61,7 +66,14 @@ export function AssetForm({
       osEdition: f.osEdition.trim() || null,
       warrantyUntil: f.warrantyUntil || null,
       eolUntil: f.eolUntil || null,
-      ...(asset ? { version: asset.version } : {}),
+      ...(asset
+        ? {
+            version: asset.version,
+            // 바꾼 것만 보낸다. 새 번호는 분류를 바꿨고 번호를 직접 고치지 않았을 때만.
+            ...(noTyped ? { assetNo: assetNo.trim() } : {}),
+            ...(classChanged && reissue && !noTyped ? { reissueAssetNo: true } : {}),
+          }
+        : {}),
     }
     const res = await fetch(
       asset ? `/api/lifecycle/assets/${asset.id}` : '/api/lifecycle/assets',
@@ -84,12 +96,30 @@ export function AssetForm({
   return (
     <form className="asset-form" onSubmit={submit}>
       <div className="asset-form__grid">
+        {asset && (
+          <div>
+            <label htmlFor="assetNo">{ko.fieldAssetNo}</label>
+            <input id="assetNo" value={assetNo} required maxLength={60}
+              onChange={(e) => setAssetNo(e.target.value)} />
+            {noTyped && <p className="form-help">{ko.assetNoHelp}</p>}
+          </div>
+        )}
         <div>
           <label htmlFor="class">{ko.fieldClass}</label>
           <select id="class" value={classId} onChange={(e) => pickClass(e.target.value)}>
             <option value="">—</option>
             {classes.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}
           </select>
+          {classChanged && (
+            <div className="asset-form__reissue">
+              <label className="inline-check">
+                <input type="checkbox" checked={reissue && !noTyped} disabled={noTyped}
+                  onChange={(e) => setReissue(e.target.checked)} />
+                {ko.reissueAssetNo}
+              </label>
+              <p className="form-help">{noTyped ? ko.reissueBlocked : ko.reissueHelp}</p>
+            </div>
+          )}
         </div>
         <div>
           <label htmlFor="name">{ko.fieldName}</label>
