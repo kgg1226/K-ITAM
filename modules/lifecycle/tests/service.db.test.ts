@@ -252,6 +252,90 @@ describe('수정', () => {
   })
 })
 
+describe('자산번호를 바꿀 때 (03-flows, 03-decisions 6-1)', () => {
+  /** 분류 없이 먼저 등록해 GEN 번호를 받은 자산 — 2026-11-18 에 실제로 겪은 모양. */
+  async function genAsset() {
+    const f = await fixture()
+    const { id } = await registerAsset(admin, { name: '맥북', classId: null, ...blank })
+    return { f, id, a: await getAsset(admin, id) }
+  }
+  const lastEvent = async (assetId: string) =>
+    prisma.assetEvent.findFirstOrThrow({ where: { assetId }, orderBy: [{ occurredAt: 'desc' }, { seq: 'desc' }] })
+  const noOf = (snap: unknown) => (snap as { assetNo: string }).assetNo
+
+  it('분류를 바꿔도 기본은 번호를 받지 않는다 — 라벨과 어긋나지 않게', async () => {
+    const { f, id, a } = await genAsset()
+    expect(a.assetNo).toMatch(/^GEN-/)
+    await updateAsset(admin, { id, version: a.version, name: '맥북', classId: f.cls.id, ...blank })
+    expect((await getAsset(admin, id)).assetNo).toBe(a.assetNo)
+    expect((await lastEvent(id)).type).toBe('FIELD_CHANGE')
+  })
+
+  it('분류를 바꾸며 새 번호를 받으면 새 분류의 코드로 발급하고, 바뀌기 전·후 번호가 이력에 남는다', async () => {
+    const { f, id, a } = await genAsset()
+    await updateAsset(admin, { id, version: a.version, name: '맥북', classId: f.cls.id, ...blank, reissueAssetNo: true })
+    const b = await getAsset(admin, id)
+    expect(b.assetNo).toMatch(new RegExp(`^NB-${kstYear()}-\\d{4}$`))
+    expect(b.assetNo).not.toBe(a.assetNo)
+    const e = await lastEvent(id)
+    expect(e.type).toBe('ASSET_NO_CHANGE')
+    expect([noOf(e.before), noOf(e.after)]).toEqual([a.assetNo, b.assetNo])
+    expect(e.actorId).toBe(admin.userId)
+  })
+
+  it('분류가 그대로면 새 번호를 받을 수 없다', async () => {
+    const { f } = await genAsset()
+    const { id } = await registerAsset(admin, { name: '모니터', classId: f.cls.id, ...blank })
+    const a = await getAsset(admin, id)
+    await expect(updateAsset(admin, { id, version: a.version, name: '모니터', classId: f.cls.id, ...blank, reissueAssetNo: true }))
+      .rejects.toThrow(Invalid)
+    expect((await getAsset(admin, id)).assetNo).toBe(a.assetNo)
+  })
+
+  it('자산 담당자는 번호를 직접 고친다 — 앞뒤 빈칸은 뗀다', async () => {
+    const { id, a } = await genAsset()
+    await updateAsset(admin, { id, version: a.version, name: '맥북', classId: null, ...blank, assetNo: '  OLD-LABEL-0007 ' })
+    expect((await getAsset(admin, id)).assetNo).toBe('OLD-LABEL-0007')
+    const e = await lastEvent(id)
+    expect([e.type, noOf(e.before), noOf(e.after)]).toEqual(['ASSET_NO_CHANGE', a.assetNo, 'OLD-LABEL-0007'])
+  })
+
+  it('다른 자산이 쓰는 번호는 막는다 — 폐기된 자산의 번호도', async () => {
+    const { f, id, a } = await genAsset()
+    const other = await registerAsset(admin, { name: '버린 것', classId: f.cls.id, ...blank })
+    const otherNo = (await getAsset(admin, other.id)).assetNo
+    await runAction(su, { id: other.id, action: 'DISPOSE' })
+    await expect(updateAsset(admin, { id, version: a.version, name: '맥북', classId: null, ...blank, assetNo: otherNo }))
+      .rejects.toThrow(Conflict)
+    expect((await getAsset(admin, id)).assetNo).toBe(a.assetNo)
+    expect((await lastEvent(id)).type).toBe('REGISTER')
+  })
+
+  it('번호를 직접 고치면서 새 번호를 함께 받을 수 없다', async () => {
+    const { f, id, a } = await genAsset()
+    await expect(updateAsset(admin, {
+      id, version: a.version, name: '맥북', classId: f.cls.id, ...blank, assetNo: 'X-1', reissueAssetNo: true,
+    })).rejects.toThrow(Invalid)
+    expect((await getAsset(admin, id)).assetNo).toBe(a.assetNo)
+  })
+
+  it('비우거나 60자를 넘기면 막는다. 같은 번호를 보내면 바뀐 것이 아니다', async () => {
+    const { id, a } = await genAsset()
+    await expect(updateAsset(admin, { id, version: a.version, name: '맥북', classId: null, ...blank, assetNo: '   ' }))
+      .rejects.toThrow(Invalid)
+    await expect(updateAsset(admin, { id, version: a.version, name: '맥북', classId: null, ...blank, assetNo: 'A'.repeat(61) }))
+      .rejects.toThrow(Invalid)
+    await updateAsset(admin, { id, version: a.version, name: '맥북 새 이름', classId: null, ...blank, assetNo: a.assetNo })
+    expect((await lastEvent(id)).type).toBe('FIELD_CHANGE')
+  })
+
+  it('일반 임직원은 번호를 고칠 수 없다', async () => {
+    const { id, a } = await genAsset()
+    await expect(updateAsset(user, { id, version: a.version, name: '맥북', classId: null, ...blank, assetNo: 'X-2' }))
+      .rejects.toThrow(Forbidden)
+  })
+})
+
 describe('목록과 대시보드', () => {
   it('상태로 걸러진다', async () => {
     const f = await fixture()
