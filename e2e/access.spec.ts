@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Browser } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 import { ADMIN } from './helpers'
 
 /**
@@ -17,6 +17,9 @@ const BURST = '192.0.2.30'
 const PACE = '192.0.2.40'
 const OFFICE = '203.0.113.70'
 const SCREEN = '192.0.2.50'
+const AWAY_3 = '198.51.100.23'
+const AWAY_4 = '198.51.100.24'
+const ORIGIN_IP = '192.0.2.60'
 const STATE = 'e2e/.auth/state.json'
 const BASE = 'http://localhost:3000'
 
@@ -117,6 +120,45 @@ test('목록 밖에서의 시스템 운영자 로그인은 비밀번호가 맞�
   await expect(row).toContainText('거부')
   await expect(row).toContainText('허용 목록 밖 시스템 운영자')
   await ctx.close()
+})
+
+/** 로그인 화면에서 한 번 누르고 응답을 받는다. 로그인 상태를 물려받지 않는다. */
+async function screenSignIn(browser: Browser, opts: { ip: string; base?: string; password: string }) {
+  const ctx = await browser.newContext({
+    baseURL: opts.base ?? BASE,
+    storageState: { cookies: [], origins: [] },
+    extraHTTPHeaders: { 'x-real-ip': opts.ip },
+  })
+  const page = await ctx.newPage()
+  await page.goto('/ko/login')
+  await page.fill('#email', ADMIN.email)
+  await page.fill('#password', opts.password)
+  const [res] = await Promise.all([
+    page.waitForResponse((r) => r.url().includes('/api/auth/sign-in/email')),
+    page.click('button[type=submit]'),
+  ])
+  return { ctx, page, status: res.status() }
+}
+
+test('로그인 화면은 403 의 이유를 코드로 가른다 — 목록 밖은 네트워크 문구, 오리진이 다르면 설정 문구(R-21)', async ({ browser }) => {
+  const alert = (p: Page) => p.locator('main.login p[role=alert]')
+
+  // 목록 밖의 시스템 운영자 — 비밀번호가 맞으면 403 IP_NOT_ALLOWED. 시드 비밀번호는 첫 로그인에서 바뀐다
+  let away = await screenSignIn(browser, { ip: AWAY_3, password: ADMIN.newPassword })
+  if (away.status === 401) {
+    await away.ctx.close()
+    away = await screenSignIn(browser, { ip: AWAY_4, password: ADMIN.password })
+  }
+  expect(away.status).toBe(403)
+  await expect(alert(away.page)).toHaveText('접속이 허용되지 않은 네트워크입니다.')
+  await away.ctx.close()
+
+  // 오리진이 BETTER_AUTH_URL(localhost)과 다르다 — 서버 설정 문제. IP 를 말하지 않는다.
+  // 2026-11-18 Vercel 검증 환경에서 이것이 IP 문구로 보였다.
+  const other = await screenSignIn(browser, { ip: ORIGIN_IP, base: 'http://127.0.0.1:3000', password: ADMIN.newPassword })
+  expect(other.status).toBe(403)
+  await expect(alert(other.page)).toHaveText('서버 설정 문제로 로그인할 수 없습니다. 관리자에게 알려 주십시오.')
+  await other.ctx.close()
 })
 
 test('끄면 바로 풀린다 — 끄는 쪽에는 유예가 없다', async ({ browser }) => {

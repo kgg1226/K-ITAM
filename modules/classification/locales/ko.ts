@@ -34,6 +34,4 @@ export const ko = {
   labelLabel: '라벨',
   typeLabel: '타입',
   optionsLabel: '선택지 (쉼표로 구분)',
-
-  rename: '이름 바꾸기',
 } as const

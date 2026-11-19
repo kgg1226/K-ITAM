@@ -4,7 +4,7 @@ import { canManageAccount, canReadAllAccounts, canSeeCost } from '@/core/domain/
 import { dayClass, dayText, kstToday } from '@/core/domain/day'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { getSoftware, listAccounts } from '@/modules/account/reads'
-import { AssignBlock, PlanBlock, SoftwareEdit } from '@/modules/account/ui'
+import { AccountRows, AssignBlock, PlanBlock, SoftwareEdit } from '@/modules/account/ui'
 import { listAssignablePeople } from '@/modules/directory/reads'
 import { getTargetCosts, listContracts } from '../service'
 import { monthOf } from '../rules'
@@ -77,40 +77,19 @@ export default async function SoftwareDetailPage(props: {
             people={people.map((p) => ({ id: p.id, name: p.name }))}
           />
         )}
+        {/* 계정 표는 account 의 것 하나다 — 계정 관리와 같은 표에 해제·여러 명 해제가 있다(04-usage-feedback 18 · 20).
+            여기서는 플랜별로 묶고 소프트웨어 열을 끈다 — 이 화면이 그 소프트웨어다(19). */}
         {personal.length === 0 ? (
           <p className="empty">{ko.swAccountEmpty}</p>
         ) : (
-          <div className="table-scroll">
-            <table className="accounts">
-              <thead>
-                <tr>
-                  <th>{ko.colPerson}</th>
-                  <th>{ko.colPlan}</th>
-                  <th>{ko.colLoginId}</th>
-                  <th>{ko.colSeat}</th>
-                  <th>{ko.colStatus}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {personal.map((a) => (
-                  <tr key={a.id}>
-                    <td>
-                      {a.personName ?? '—'}
-                      {a.isAdmin && <span className="tag tag--quiet">{ko.isAdmin}</span>}
-                    </td>
-                    <td>{a.planName ?? '—'}</td>
-                    <td>{a.loginId ?? '—'}</td>
-                    <td>{a.consumesSeat ? ko.seatYes : ko.seatNo}</td>
-                    <td>
-                      <span className={`tag${a.status === 'ACTIVE' ? '' : ' tag--warn'}`}>
-                        {ko.accountStatus[a.status]}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <AccountRows
+            rows={personal}
+            plans={software.plans.map((p) => ({ id: p.id, softwareId: id, name: p.name }))}
+            canWrite={canWrite}
+            showPerson={canReadAll}
+            showSoftware={false}
+            groupByPlan
+          />
         )}
       </section>
 

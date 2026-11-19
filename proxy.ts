@@ -3,7 +3,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { clientIp } from '@/core/http/client-ip'
-import { DENIED_MESSAGE, isAllowlisted, isBlockedIp, isOutsideAllowlist, roleCtx } from '@/core/app/access/guard'
+import { DENIED_CODE, DENIED_MESSAGE, isAllowlisted, isBlockedIp, isOutsideAllowlist, roleCtx } from '@/core/app/access/guard'
 import { createAutoBlock, isBurst, noteSignInAttempt } from '@/core/app/access/burst'
 
 // /api/health 는 배포가 로그인 없이 부른다(step-9). 본문은 ok/down 한 마디다.
@@ -14,7 +14,14 @@ const SIGN_IN = /^\/api\/auth\/sign-in\//
 // 플래그를 내리는 api 를 여기서 막으면 변경을 마쳐도 계속 변경 화면으로 끌려온다.
 const PASSWORD_FLOW = [/\/password$/, /^\/api\/me\/password-changed$/]
 
-function denied() {
+/**
+ * 403. 화면 요청에는 글자 한 줄(screens.md "접속 차단 안내"), api 요청에는 **코드를 단 JSON** 을 준다 —
+ * 로그인 화면은 상태 코드가 아니라 이 코드로 문구를 고른다(R-21). 코드가 없으면 IP 문구를 쓰지 않는다.
+ */
+function denied(pathname: string) {
+  if (pathname.startsWith('/api/')) {
+    return NextResponse.json({ code: DENIED_CODE, message: DENIED_MESSAGE }, { status: 403 })
+  }
   return new NextResponse(DENIED_MESSAGE, {
     status: 403,
     headers: { 'content-type': 'text/plain; charset=utf-8' },
@@ -26,7 +33,7 @@ export async function proxy(req: NextRequest) {
   const ip = clientIp(req.headers)
 
   // 1 · 자동 차단된 IP — 인증보다 앞, 모든 경로. 막히면 로그인 화면조차 보이지 않는다(03-flows 3).
-  if (await isBlockedIp(ip)) return denied()
+  if (await isBlockedIp(ip)) return denied(pathname)
 
   // 1-1 · 로그인 시도 몰림 — 1초에 3회 이상이면 그 IP 를 막는다(03-flows 1·3). 여기서 세는 이유는
   //       Better Auth 의 속도 제한(10초 1회)에 걸린 시도가 훅까지 오지 않기 때문이다(07-pitfalls 54).
@@ -37,7 +44,7 @@ export async function proxy(req: NextRequest) {
       // 겨눈 계정을 적어 두려고 본문을 한 번 읽는다. 막을 때만 읽는다.
       const body = (await req.clone().json().catch(() => null)) as { email?: unknown } | null
       await createAutoBlock(ip, n, typeof body?.email === 'string' ? body.email : null)
-      return denied()
+      return denied(pathname)
     }
   }
 
@@ -48,7 +55,7 @@ export async function proxy(req: NextRequest) {
   // 3 · IP 제한 — 시스템 운영자 세션만(03-flows 2). 로그인 전에는 역할을 모르므로 세션 뒤에 둔다.
   //     목록 밖 로그인 자체는 lib/auth.ts 의 훅이 비밀번호를 확인한 뒤 거부한다.
   if (session && (await isOutsideAllowlist(roleCtx(session.user.id, (session.user as { role?: string }).role), ip))) {
-    return denied()
+    return denied(pathname)
   }
 
   if (PUBLIC.some((p) => p.test(pathname))) return NextResponse.next()

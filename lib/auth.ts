@@ -5,7 +5,7 @@ import { deleteSessionCookie } from 'better-auth/cookies'
 import { prisma } from '@/core/infra/db'
 import { CLIENT_IP_HEADER, clientIp } from '@/core/http/client-ip'
 import { AUTH_DEFAULT_LIMIT, CHANGE_PASSWORD_LIMIT, SIGN_IN_LIMIT } from '@/core/domain/access/limits'
-import { DENIED_MESSAGE } from '@/core/app/access/guard'
+import { DENIED_CODE, DENIED_MESSAGE } from '@/core/app/access/guard'
 import { DEVICE_COOKIE, onSignIn } from '@/core/app/access/sign-in'
 import { hashPassword, verifyPassword } from './password'
 
@@ -80,7 +80,8 @@ export const auth = betterAuth({
         // 비밀번호는 맞았지만 목록 밖의 시스템 운영자다. 방금 만든 세션을 지우고 쿠키도 거둔다.
         await ctx.context.internalAdapter.deleteSession(fresh.session.token)
         deleteSessionCookie(ctx)
-        throw new APIError('FORBIDDEN', { message: DENIED_MESSAGE })
+        // 코드를 단다 — 로그인 화면은 이 코드일 때만 "허용되지 않은 네트워크" 로 보인다(R-21).
+        throw new APIError('FORBIDDEN', { message: DENIED_MESSAGE, code: DENIED_CODE })
       }
       if (verdict.setDeviceToken) {
         ctx.setCookie(DEVICE_COOKIE, verdict.setDeviceToken, {

@@ -848,6 +848,16 @@ main { padding: 24px 28px; min-width: 0; }
   padding: 0 10px 8px; border-bottom: 1px solid var(--bd); white-space: nowrap;
 }
 .accounts td { padding: 7px 10px; border-bottom: 1px solid var(--bd); }
+/* 플랜별 묶음의 머리 행(소프트웨어 상세 — screens.md). 머리글 행과 같은 글씨로 두되 바탕으로 가른다. */
+.accounts tr.accounts__group th {
+  text-align: left; padding: 9px 10px 5px; background: var(--hover);
+  font-size: 12.5px; color: var(--tx2); border-bottom: 1px solid var(--bd);
+}
+.accounts tbody + tbody tr.accounts__group th { border-top: 8px solid var(--bg); }
+/* 할당 묶음의 검색 · 전체 선택 · 전체 해제(04-usage-feedback 15). */
+.assign__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
+.assign__tools input[type="search"] { min-width: 12rem; }
+.assign__count { font-size: 12.5px; color: var(--tx3); }
 
 .shared { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .shared li {
@@ -1070,8 +1080,16 @@ main { padding: 24px 28px; min-width: 0; }
 
 /* ── 사이드바 구분선과 화면 탭 ─────────────────────────── */
 
-/* 업무와 설정은 쓰는 빈도가 다르다. 80 위에서 한 번 끊는다(rulebook 04-ui). */
-.nav__split { border: 0; border-top: 1px solid var(--bd); margin: 10px 0 8px; }
+/* 사이드바 묶음 — 업무 · 기준 정보 · 기록. 묶음은 번호대가 정한다(rulebook 04-ui "사이드바 묶음"). */
+.nav__section + .nav__section { margin-top: 14px; }
+.nav__head { margin: 0 0 2px; font-size: 11.5px; font-weight: 600; color: var(--tx3); letter-spacing: .02em; }
+/* 묶음 머리가 없는 꼬리(일반 설정) 앞에만 선을 긋는다. */
+.nav__split { border: 0; border-top: 1px solid var(--bd); margin: 0 0 8px; }
+/* 지금 위치. 색만으로 가르지 않는다 — 굵기와 왼쪽 막대를 함께 둔다(탭의 밑줄과 같은 생각). */
+aside nav a.nav__on {
+  color: var(--tx); font-weight: 600;
+  margin-left: -16px; padding-left: 13px; border-left: 3px solid var(--a700);
+}
 
 /* 묶음 안의 화면. 메뉴를 늘리는 대신 여기로 묶는다. */
 .tabs {

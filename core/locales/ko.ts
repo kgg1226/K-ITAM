@@ -95,6 +95,10 @@ export const authText = {
   wrongCurrentPassword: '현재 비밀번호가 올바르지 않습니다.',
   /** 403. 차단된 IP 의 모든 요청과, 목록 밖 시스템 운영자 로그인에 같은 문구로 답한다(03-flows 2). */
   denied: '접속이 허용되지 않은 네트워크입니다.',
+  /** 403 · `INVALID_ORIGIN` — 접속 주소가 `BETTER_AUTH_URL` 과 다르다. 사용자가 할 일이 없는 설정 문제다(R-21). */
+  serverConfig: '서버 설정 문제로 로그인할 수 없습니다. 관리자에게 알려 주십시오.',
+  /** 가를 수 없는 403. 모르는 것을 IP 탓으로 돌리지 않는다(R-21). */
+  cannotSignIn: '로그인할 수 없습니다.',
   /** 429 — 속도 제한(03-flows 1 "로그인 속도"). 남은 초를 세어 보여 준다. "먹통" 으로 읽히지 않게. */
   tooMany: (sec: number) => `시도가 잦아 잠시 막혔습니다. ${sec}초 뒤에 다시 시도할 수 있습니다.`,
   waitButton: (sec: number) => `${sec}초 뒤 다시 시도`,

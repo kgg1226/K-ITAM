@@ -6,6 +6,7 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadChangeLog } from '@/core/domain/auth/policy'
 import { Forbidden } from '@/core/domain/errors'
 import { toCsv } from '@/core/domain/csv/write'
+import { actorLabeler } from '@/core/app/account/names'
 
 export type ChangeAction = 'CREATE' | 'UPDATE' | 'DELETE'
 
@@ -30,7 +31,8 @@ export type ChangeRowDto = {
   entity: string
   label: string | null
   action: ChangeAction
-  actorId: string | null
+  /** 수행자 표시 — "이름 (이메일)" · "알 수 없음 (앞 8자)" · "시스템"(screens.md "수행자 표시"). ID 는 보내지 않는다. */
+  actor: string
   source: string
   hasDetail: boolean
 }
@@ -122,6 +124,7 @@ export async function listChanges(ctx: Ctx, f: ChangeFilter = {}): Promise<Chang
     orderBy: { at: 'desc' },
     take: Math.min(f.limit ?? 100, 500),
   })
+  const actor = await actorLabeler(rows.map((r) => r.actorId))
   return rows.map((r) => ({
     id: r.id,
     at: r.at.toISOString(),
@@ -129,7 +132,7 @@ export async function listChanges(ctx: Ctx, f: ChangeFilter = {}): Promise<Chang
     entity: r.entity,
     label: r.label,
     action: r.action as ChangeAction,
-    actorId: r.actorId,
+    actor: actor(r.actorId),
     source: r.source,
     hasDetail: r.before !== null || r.after !== null,
   }))
@@ -140,6 +143,7 @@ export async function getChange(ctx: Ctx, id: string): Promise<ChangeDetailDto |
   if (!canReadChangeLog(ctx)) throw new Forbidden()
   const r = await prisma.changeLog.findUnique({ where: { id } })
   if (!r) return null
+  const actor = await actorLabeler([r.actorId])
   return {
     id: r.id,
     at: r.at.toISOString(),
@@ -148,7 +152,7 @@ export async function getChange(ctx: Ctx, id: string): Promise<ChangeDetailDto |
     entityId: r.entityId,
     label: r.label,
     action: r.action as ChangeAction,
-    actorId: r.actorId,
+    actor: actor(r.actorId),
     source: r.source,
     hasDetail: r.before !== null || r.after !== null,
     before: r.before,
@@ -171,9 +175,11 @@ export async function exportChangesCsv(ctx: Ctx, f: ChangeFilter = {}): Promise<
     orderBy: { at: 'desc' },
     take: 50_000,
   })
+  // 수행자는 화면과 같은 말로 적는다(screens.md "수행자 표시").
+  const actor = await actorLabeler(rows.map((r) => r.actorId))
   // 감싸기·BOM·수식 차단은 core/domain/csv/write.ts 한 곳에서 한다(rulebook 03-service).
   return toCsv(CSV_HEADER, rows.map((r) => [
     r.at.toISOString(), r.type, r.entity, text(r.label),
-    r.action, text(r.actorId), r.source, text(r.before), text(r.after),
+    r.action, actor(r.actorId), r.source, text(r.before), text(r.after),
   ]))
 }

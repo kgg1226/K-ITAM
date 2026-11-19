@@ -1,0 +1,95 @@
+// 수행자 표시 — 이력의 수행자는 "이름 (이메일)" 로 보인다(screens.md "수행자 표시", 04-usage-feedback 1 · 9).
+// 기록에는 ID 만 있고 dto 를 만드는 service 가 core/app/account/names.ts 로 붙인다. DB 를 쓰는 테스트다.
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { prisma } from '@/core/infra/db'
+import { cleanDb as clean } from '@/tests/db/clean'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { actorLabeler, actorNameLabeler } from '@/core/app/account/names'
+import { exportChangesCsv, getChange, listChanges } from '@/core/app/record/change-log'
+import { createClass } from '@/modules/classification/service'
+import { getAsset, registerAsset } from '@/modules/lifecycle/service'
+
+// 계정 표(user)는 cleanDb 가 지우지 않는다(시드의 시스템 운영자). 이 파일이 만든 것만 지운다.
+const IDS = ['u-actor-named', 'u-actor-noname']
+async function users() {
+  await prisma.user.deleteMany({ where: { id: { in: IDS } } })
+  await prisma.user.create({ data: { id: IDS[0]!, email: 'hong@example.com', name: '홍길동', emailVerified: false } })
+  await prisma.user.create({ data: { id: IDS[1]!, email: 'noname@example.com', name: '', emailVerified: false } })
+}
+
+beforeEach(async () => { await clean(); await users() })
+afterAll(async () => {
+  await clean()
+  await prisma.user.deleteMany({ where: { id: { in: IDS } } })
+  await prisma.$disconnect()
+})
+
+const named: Ctx = { userId: 'u-actor-named', role: 'ADMIN', personId: null }
+const gone: Ctx = { userId: '0f1e2d3c-aaaa-bbbb-cccc-000000000000', role: 'ADMIN', personId: null }
+const blank = {
+  serial: null, attrs: {}, model: null, osProduct: null,
+  osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
+}
+
+describe('수행자를 고르는 함수 하나', () => {
+  it('찾으면 "이름 (이메일)", 이름이 비면 이메일, 못 찾으면 "알 수 없음 (앞 8자)", 없으면 "시스템"', async () => {
+    const label = await actorLabeler(['u-actor-named', 'u-actor-noname', gone.userId, null])
+    expect(label('u-actor-named')).toBe('홍길동 (hong@example.com)')
+    expect(label('u-actor-noname')).toBe('noname@example.com')
+    expect(label(gone.userId)).toBe('알 수 없음 (0f1e2d3c)')
+    expect(label(null)).toBe('시스템')
+  })
+
+  it('묶음 전체를 한 번에 받는다 — 빈 목록이면 DB 를 부르지 않아도 시스템은 시스템이다', async () => {
+    const label = await actorLabeler([])
+    expect(label(null)).toBe('시스템')
+    expect(label('u-actor-named')).toBe('알 수 없음 (u-actor-)')
+  })
+})
+
+describe('월간 내보내기 — 이름만, 대체 규칙은 화면과 같다(03-flows 15)', () => {
+  it('이메일을 넣지 않는다 — 이름이 비면 이메일로 대신하지 않고 "알 수 없음"', async () => {
+    const label = await actorNameLabeler(['u-actor-named', 'u-actor-noname', gone.userId, null])
+    expect(label('u-actor-named')).toBe('홍길동')
+    expect(label('u-actor-noname')).toBe('알 수 없음 (u-actor-)')
+    expect(label(gone.userId)).toBe('알 수 없음 (0f1e2d3c)')
+    expect(label(null)).toBe('시스템')
+    for (const id of ['u-actor-named', 'u-actor-noname']) expect(label(id)).not.toContain('@')
+  })
+})
+
+describe('변경 이력 — 화면의 목록·상세와 CSV 가 같은 말을 쓴다', () => {
+  it('목록과 상세에 ID 가 아니라 수행자 표시가 간다', async () => {
+    await createClass(named, { parentId: null, name: '노트북', code: 'NB' })
+    await createClass(gone, { parentId: null, name: '모니터', code: 'MN' })
+    const rows = await listChanges(named)
+    expect(rows.map((r) => r.actor).sort()).toEqual(['알 수 없음 (0f1e2d3c)', '홍길동 (hong@example.com)'])
+    // dto 에 ID 칸이 없다 — 화면으로 보내는 것은 dto 에 적은 칸뿐이다(절대 규칙 2)
+    expect(Object.keys(rows[0]!)).not.toContain('actorId')
+    const one = await getChange(named, rows[0]!.id)
+    expect(one!.actor).toBe(rows[0]!.actor)
+  })
+
+  it('수행자가 없는 기록은 "시스템"', async () => {
+    await prisma.changeLog.create({
+      data: { entity: 'x', entityId: 'x', type: 'TEST', label: null, action: 'DELETE', actorId: null, source: 'system' },
+    })
+    expect((await listChanges(named))[0]!.actor).toBe('시스템')
+  })
+
+  it('CSV 의 수행자 열도 같은 말이다', async () => {
+    await createClass(named, { parentId: null, name: '노트북', code: 'NB' })
+    const csv = await exportChangesCsv(named)
+    expect(csv).toContain('홍길동 (hong@example.com)')
+    expect(csv).not.toContain('u-actor-named')
+  })
+})
+
+describe('자산 상세의 이력', () => {
+  it('수행자 칸이 "이름 (이메일)" 이다', async () => {
+    const { id } = await registerAsset(named, { name: '맥북', classId: null, ...blank })
+    const a = await getAsset(named, id)
+    expect(a.events.map((e) => e.actor)).toEqual(['홍길동 (hong@example.com)'])
+    expect(Object.keys(a.events[0]!)).not.toContain('actorId')
+  })
+})

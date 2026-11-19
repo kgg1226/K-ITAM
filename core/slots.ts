@@ -91,6 +91,52 @@ export function navItems(ctx: Ctx): NavItem[] {
 }
 
 /**
+ * 사이드바 묶음. **번호대로 정한다** — `rulebook/04-ui.md` 번호대 표의 "사이드바 묶음" 칸이 정본이고
+ * `tests/arch/layer.test.ts` 가 맞댄다. 모듈의 `slot.ts` 는 묶음을 고르지 않는다(`NavItem` 에 칸이 없다) —
+ * 모듈이 고르면 모듈 하나를 뺄 때 묶음이 비거나 남의 묶음에 끼어든다(04-usage-feedback 3 · 5).
+ *
+ * `from` 이상 `to` 미만. 어느 묶음에도 들지 않는 번호(99 일반 설정)는 머리 없이 맨 아래에 놓는다.
+ */
+export const NAV_SECTIONS = [
+  { label: '업무', from: 0, to: 80 },
+  { label: '기준 정보', from: 80, to: 95 },
+  { label: '기록', from: 95, to: 99 },
+] as const
+
+export type NavSection = {
+  /** 묶음 머리. 어느 묶음에도 들지 않는 꼬리는 null — 머리 없이 구분선만 둔다. */
+  label: string | null
+  items: { label: string; href: string }[]
+}
+
+/** 그 번호가 드는 묶음의 머리. 들지 않으면 null. */
+export function sectionOf(order: number): string | null {
+  return NAV_SECTIONS.find((s) => order >= s.from && order < s.to)?.label ?? null
+}
+
+/** 사이드바에 그릴 묶음. 빈 묶음은 그리지 않는다 — 권한 없는 사람에게 머리만 남지 않게. */
+export function navSections(ctx: Ctx): NavSection[] {
+  const items = navItems(ctx)
+  const out: NavSection[] = NAV_SECTIONS.map((s) => ({
+    label: s.label,
+    items: items.filter((n) => sectionOf(n.order) === s.label).map(({ label, href }) => ({ label, href })),
+  }))
+  out.push({ label: null, items: items.filter((n) => sectionOf(n.order) === null).map(({ label, href }) => ({ label, href })) })
+  return out.filter((s) => s.items.length > 0)
+}
+
+/**
+ * 지금 위치를 고르는 표 — 볼 수 있는 화면마다 "이 경로면 어느 사이드바 항목을 표시하나".
+ * 탭으로 든 화면은 묶음의 상위 항목을 표시한다(`/contracts` → `/costs`). 경로를 고르는 것은
+ * 클라이언트(`core/ui/sidebar-nav.tsx`)지만 **무엇을 볼 수 있는지는 여기서 정한다.**
+ */
+export function navMatches(ctx: Ctx): { href: string; root: string }[] {
+  return allNavs()
+    .filter((n) => !n.can || n.can(ctx))
+    .map((n) => ({ href: n.href, root: n.group ?? n.href }))
+}
+
+/**
  * 그 화면이 속한 묶음의 탭. 묶음의 **상위 화면 자신도 첫 탭으로** 들어간다 —
  * 탭에서 돌아올 길이 없으면 막다른 길이 된다.
  *

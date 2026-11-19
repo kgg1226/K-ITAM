@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest'
+import { currentRoot, stripLocale } from './nav'
+
+const M = [
+  { href: '/', root: '/' },
+  { href: '/assets', root: '/assets' },
+  { href: '/incidents', root: '/assets' },
+  { href: '/software', root: '/software' },
+  { href: '/costs', root: '/costs' },
+  { href: '/contracts', root: '/costs' },
+  { href: '/settings', root: '/settings' },
+  { href: '/settings/changes', root: '/settings/changes' },
+  { href: '/settings/login-log', root: '/settings/login-log' },
+  { href: '/settings/ip', root: '/settings/login-log' },
+]
+
+describe('지금 위치 — 경로의 앞이 가장 길게 맞는 메뉴의 root', () => {
+  it('목록은 그 항목', () => {
+    expect(currentRoot('/assets', M)).toBe('/assets')
+    expect(currentRoot('/software', M)).toBe('/software')
+  })
+
+  it('상세·등록·수정은 그 목록의 항목', () => {
+    expect(currentRoot('/software/8f0c', M)).toBe('/software')
+    expect(currentRoot('/assets/new', M)).toBe('/assets')
+    expect(currentRoot('/assets/8f0c/edit', M)).toBe('/assets')
+  })
+
+  it('탭으로 든 화면은 묶음의 상위 항목 — 상세도 같다', () => {
+    expect(currentRoot('/contracts', M)).toBe('/costs')
+    expect(currentRoot('/contracts/8f0c', M)).toBe('/costs')
+    expect(currentRoot('/incidents/report', M)).toBe('/assets')
+    expect(currentRoot('/settings/ip', M)).toBe('/settings/login-log')
+  })
+
+  it('가장 긴 것이 이긴다 — /settings/changes 는 일반 설정이 아니다', () => {
+    expect(currentRoot('/settings/changes', M)).toBe('/settings/changes')
+    expect(currentRoot('/settings', M)).toBe('/settings')
+  })
+
+  it('대시보드는 / 일 때만 — 다른 경로를 삼키지 않는다', () => {
+    expect(currentRoot('/', M)).toBe('/')
+    expect(currentRoot('/password', M)).toBeNull()
+  })
+
+  it('마디 단위로 맞춘다 — /assets-old 는 /assets 가 아니다', () => {
+    expect(currentRoot('/assets-old', M)).toBeNull()
+    expect(currentRoot('/software/', M)).toBe('/software')
+  })
+
+  it('볼 수 없는 메뉴는 표에 없으므로 고르지 않는다', () => {
+    expect(currentRoot('/contracts', M.filter((m) => m.root !== '/costs'))).toBeNull()
+  })
+})
+
+describe('로캘 마디 떼기', () => {
+  it('앞의 두 글자 마디만 뗀다', () => {
+    expect(stripLocale('/ko/software/1')).toBe('/software/1')
+    expect(stripLocale('/ko')).toBe('/')
+    expect(stripLocale('/ko/')).toBe('/')
+    expect(stripLocale('/software')).toBe('/software')
+    expect(stripLocale('/kor/x')).toBe('/kor/x')
+  })
+})
