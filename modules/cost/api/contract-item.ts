@@ -22,6 +22,8 @@ const UpdateInput = z
     fxSource: z.string().trim().max(120).nullable().optional(),
     assetIds: z.array(zUuid).max(500).optional(),
     softwareIds: z.array(zUuid).max(500).optional(),
+    // 소프트웨어 id → 그 소프트웨어의 한 플랜. 없는 소프트웨어는 전체를 덮는다(03-flows 13 "플랜별 갱신일").
+    planBySoftware: z.record(zUuid, zUuid).optional(),
   })
   .refine(
     (v) => Object.keys(v).some((k) => k !== 'version'),

@@ -8,7 +8,7 @@ export type {
 } from './dto'
 
 import {
-  countReclaimPending, getSoftware, listAccounts, listReclaimPending, listSoftware,
+  countReclaimPending, getSoftware, listAccounts, listPlanBriefs, listReclaimPending, listSoftware,
   listSoftwareNames,
 } from './service'
 
@@ -29,6 +29,9 @@ export { listReclaimPending, countReclaimPending }
  * 건마다 getSoftware 를 부르면 계약 50건에 질의가 150번 돈다.
  */
 export { listSoftwareNames }
+
+/** 여러 플랜의 이름과 소프트웨어. 한 플랜만 덮는 계약의 대상 이름과 짝 검사에 cost 가 쓴다. */
+export { listPlanBriefs }
 
 // 플랜별 좌석만 따로 세던 countSeats 는 지웠다. SoftwareDto.plans 가 같은 값을
 // 이미 담고 있어 아무도 부르지 않았고, members 가 늘어난 뒤에도 갱신되지 않았다.

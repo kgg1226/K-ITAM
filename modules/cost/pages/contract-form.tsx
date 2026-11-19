@@ -5,19 +5,21 @@ import { useRouter } from 'next/navigation'
 import type { ContractCycle, ContractRowDto } from '../dto'
 import { ko } from '../locales/ko'
 
-type SoftwareOpt = { id: string; name: string }
+type SoftwareOpt = { id: string; name: string; plans: { id: string; name: string }[] }
 type AssetHit = { id: string; assetNo: string; name: string }
 
 const CYCLES: ContractCycle[] = ['ANNUAL', 'MONTHLY', 'ONETIME']
 
 /** 등록과 수정이 같은 폼을 쓴다. 환율 칸이 통화와 체크에 달려 있어 한 곳에 둔다. */
 export function ContractForm({
-  locale, software, contract,
+  locale, software, contract, initial,
 }: {
   locale: string
   software: SoftwareOpt[]
   /** 수정일 때만 들어온다. */
   contract?: ContractRowDto
+  /** 등록 화면을 대상이 채워진 채 열 때(소프트웨어 상세의 "계약 추가", screens.md). */
+  initial?: { softwareId: string; planId: string | null }
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -42,7 +44,16 @@ export function ContractForm({
 
   // targetId 가 자산·소프트웨어의 id 다. 조인 행 id 를 보내면 저장이 통째로 막힌다.
   const [softwareIds, setSoftwareIds] = useState<string[]>(
-    contract?.targets.filter((t) => t.kind === 'SOFTWARE').map((t) => t.targetId) ?? [],
+    contract?.targets.filter((t) => t.kind === 'SOFTWARE').map((t) => t.targetId)
+      ?? (initial ? [initial.softwareId] : []),
+  )
+  // 소프트웨어 id → 그 소프트웨어의 한 플랜. 비우면 소프트웨어 전체를 덮는다(03-flows 13 "플랜별 갱신일").
+  const [planBy, setPlanBy] = useState<Record<string, string>>(
+    contract
+      ? Object.fromEntries(
+          contract.targets.filter((t) => t.kind === 'SOFTWARE' && t.planId).map((t) => [t.targetId, t.planId!]),
+        )
+      : initial?.planId ? { [initial.softwareId]: initial.planId } : {},
   )
   const [assets, setAssets] = useState<AssetHit[]>(
     contract?.targets
@@ -103,6 +114,8 @@ export function ContractForm({
           }
         : {}),
       softwareIds,
+      // 고른 소프트웨어의 플랜만 보낸다. 대상에서 뺀 소프트웨어의 플랜이 남아 있으면 service 가 막는다.
+      planBySoftware: Object.fromEntries(Object.entries(planBy).filter(([sw, plan]) => plan && softwareIds.includes(sw))),
       assetIds: assets.map((a) => a.id),
       ...(contract ? { version: contract.version } : {}),
     }
@@ -242,13 +255,26 @@ export function ContractForm({
             <p className="empty">{ko.noSoftware}</p>
           ) : (
             software.map((s) => (
-              <label key={s.id} className="inline-check">
-                <input
-                  type="checkbox" checked={softwareIds.includes(s.id)}
-                  onChange={() => toggleSoftware(s.id)}
-                />
-                {s.name}
-              </label>
+              <div key={s.id} className="contract-form__sw">
+                <label className="inline-check">
+                  <input
+                    type="checkbox" checked={softwareIds.includes(s.id)}
+                    onChange={() => toggleSoftware(s.id)}
+                  />
+                  {s.name}
+                </label>
+                {/* 고른 소프트웨어에 플랜이 있으면 한 플랜만 덮을지 고른다. 비우면 소프트웨어 전체. */}
+                {softwareIds.includes(s.id) && s.plans.length > 0 && (
+                  <select
+                    aria-label={`${s.name} ${ko.targetPlan}`}
+                    value={planBy[s.id] ?? ''}
+                    onChange={(e) => setPlanBy((prev) => ({ ...prev, [s.id]: e.target.value }))}
+                  >
+                    <option value="">{ko.targetWholeSoftware}</option>
+                    {s.plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                )}
+              </div>
             ))
           )}
         </div>

@@ -307,9 +307,17 @@ id, name, vendor, cycle(ANNUAL/MONTHLY/ONETIME), amount, currency, startDate, en
 
 ### contract_target — 계약 대상
 
-id, contractId, **assetId?**, **softwareId?**
+id, contractId, **assetId?**, **softwareId?**, **planId?**
 
 CHECK 제약으로 둘 중 정확히 하나만 채운다. 폴리모픽 FK 를 쓰지 않는 이유는 외래키 제약과 Prisma relation 을 잃기 때문이다.
+
+**`planId` — 그 소프트웨어의 한 플랜만 덮는 계약**(2026-11-18, 04-usage-feedback 13 · 03-decisions 리뷰 권고). 비우면 지금처럼 소프트웨어 전체의 계약이다.
+
+- **같은 소프트웨어의 플랜만** 가리킨다 — `(planId, softwareId)` 가 `license_plan(id, softwareId)` 를 가리키는 복합 외래키(`license_plan` 의 그 유니크는 이미 있다). 다른 소프트웨어의 플랜을 적으면 DB 가 막는다.
+- `planId` 가 있으면 `softwareId` 도 있어야 한다 — CHECK. 복합 외래키는 칸 하나가 비면 검사하지 않으므로 이것이 없으면 소프트웨어 없이 플랜만 적힌 행이 들어간다.
+- 외래키는 Restrict 다. **그 플랜을 가리키는 계약이 있으면 플랜을 지울 수 없다** — 계약에서 플랜을 먼저 뺀다. `account`(층 1)는 `contract_target`(층 2 `cost` 의 표)을 셀 수 없으므로 외래키가 막고 `account` 는 그 거절을 문구로 바꾼다.
+- 한 계약이 한 소프트웨어를 덮는 줄은 하나다(`(contractId, softwareId)` 유니크 그대로). 한 계약으로 같은 소프트웨어의 플랜 둘을 따로 덮지 않는다 — 그런 계약은 소프트웨어 전체의 계약이다.
+- **`license_plan` 은 바뀌지 않는다.** 갱신일은 업체와의 약속이므로 계약에 있다. 플랜에 갱신일 칸을 두면 "비면 계약을 따른다" 를 `account`(층 1)가 `cost`(층 2)를 읽어 계산해야 해 층 규칙이 깨진다(04-usage-feedback 13).
 
 ### payment — 실제 결제
 

@@ -38,6 +38,9 @@ model LicensePlan {
   // 플랜을 쓰는 계정이 있으면 DB 가 삭제를 막는다.
   software Software          @relation(fields: [softwareId], references: [id], onDelete: Restrict)
   accounts SoftwareAccount[]
+  /// 이 플랜만 덮는 계약의 대상 줄(cost 의 표). 표의 칸은 바뀌지 않는다 — Prisma 의 짝 이름일 뿐이다.
+  /// 가리키는 계약이 있으면 플랜을 지울 수 없다(02-data-model contract_target).
+  contractTargets ContractTarget[]
 
   @@unique([softwareId, name])
   // 계정이 "같은 소프트웨어의" 플랜만 가리키도록 복합 외래키를 받쳐 주는 유니크.

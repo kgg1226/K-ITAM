@@ -6,12 +6,12 @@ import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { kstToday } from '@/core/domain/day'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
-import { createSoftware } from '@/modules/account/service'
+import { createPlan, createSoftware, deletePlan } from '@/modules/account/service'
 import { registerAsset } from '@/modules/lifecycle/service'
 import {
   adjustAccrual, archiveContract, countRenewals, createContract, createPayment, deleteContract,
   deletePayment, getContract, getCostSummary, getTargetCosts, listAccruals, listContracts,
-  listPayments, listRenewals, terminateContract, updateContract, updatePayment,
+  listPayments, listPlanRenewals, listRenewals, terminateContract, updateContract, updatePayment,
 } from '../service'
 
 const admin: Ctx = { userId: 'u-admin', role: 'ADMIN', personId: null }
@@ -600,3 +600,83 @@ describe('인가', () => {
     ).rejects.toThrow(NotFound)
   })
 })
+
+describe('플랜만 덮는 계약 — contract_target.planId (03-flows 13 "플랜별 갱신일")', () => {
+  async function swWithPlans() {
+    const swName = `SW ${Math.random().toString(36).slice(2, 8)}`
+    const sw = { ...(await software(swName)), name: swName }
+    const full = await createPlan(admin, { softwareId: sw.id, name: '풀', seatTotal: 10, unitPrice: null, currency: null })
+    const view = await createPlan(admin, { softwareId: sw.id, name: '뷰어', seatTotal: null, unitPrice: null, currency: null })
+    return { sw, full, view }
+  }
+  const base = {
+    vendor: null, cycle: 'ANNUAL' as const, amount: '1200000', currency: 'KRW',
+    startDate: '2026-01-01', endDate: '2026-12-31', autoRenew: false,
+  }
+
+  it('한 플랜만 덮는 계약을 만들고, 대상은 "소프트웨어 · 플랜" 으로 적는다', async () => {
+    const { sw, full } = await swWithPlans()
+    const { id } = await createContract(admin, {
+      ...base, name: '풀 플랜 계약', renewDate: '2026-03-01', softwareIds: [sw.id], planBySoftware: { [sw.id]: full.id },
+    })
+    const c = await getContract(admin, id)
+    expect(c.targets.map((t) => [t.planId, t.planName, t.label])).toEqual([[full.id, '풀', `${sw.name} · 풀`]])
+  })
+
+  it('다른 소프트웨어의 플랜, 대상으로 고르지 않은 소프트웨어의 플랜은 막는다', async () => {
+    const a = await swWithPlans()
+    const b = await swWithPlans()
+    await expect(createContract(admin, {
+      ...base, name: '엇갈림', renewDate: null, softwareIds: [a.sw.id], planBySoftware: { [a.sw.id]: b.full.id },
+    })).rejects.toThrow(Invalid)
+    await expect(createContract(admin, {
+      ...base, name: '고르지 않음', renewDate: null, softwareIds: [a.sw.id], planBySoftware: { [b.sw.id]: b.full.id },
+    })).rejects.toThrow(Invalid)
+    expect(await prisma.contract.count()).toBe(0)
+  })
+
+  it('대상을 고치면 플랜도 바뀐다 — 플랜을 비우면 소프트웨어 전체', async () => {
+    const { sw, full } = await swWithPlans()
+    const { id } = await createContract(admin, {
+      ...base, name: '바뀌는 계약', renewDate: null, softwareIds: [sw.id], planBySoftware: { [sw.id]: full.id },
+    })
+    const c = await getContract(admin, id)
+    await updateContract(admin, { id, version: c.version, softwareIds: [sw.id], planBySoftware: {} })
+    expect((await getContract(admin, id)).targets[0]!.planId).toBeNull()
+  })
+
+  it('플랜별 갱신일 — 플랜 계약, 없으면 소프트웨어 계약. 해지하면 소프트웨어 계약으로 돌아간다', async () => {
+    const { sw, full } = await swWithPlans()
+    await createContract(admin, { ...base, name: '전체', renewDate: '2026-06-30', softwareIds: [sw.id] })
+    const planContract = await createContract(admin, {
+      ...base, name: '풀만', renewDate: '2026-03-01', softwareIds: [sw.id], planBySoftware: { [sw.id]: full.id },
+    })
+    // 순서는 플랜 블록과 같은 소프트웨어의 플랜 순서다 — 이름으로 짚는다
+    const r = await listPlanRenewals(admin, sw.id)
+    const by = (name: string) => r.find((x) => x.planName === name)!
+    expect([by('풀').renewOn, by('풀').from]).toEqual(['2026-03-01', 'PLAN'])
+    expect([by('뷰어').renewOn, by('뷰어').from]).toEqual(['2026-06-30', 'SOFTWARE'])
+    // 목록의 만료일 열은 플랜 계약까지 넣어 가장 이른 것이다 — 지금 계산 그대로
+    expect((await getTargetCosts(admin, [sw.id], '2026-01')).get(sw.id)!.renewOn).toBe('2026-03-01')
+
+    const pc = await getContract(admin, planContract.id)
+    await terminateContract(admin, { id: pc.id, version: pc.version, on: '2026-02-15' })
+    expect((await listPlanRenewals(admin, sw.id)).find((x) => x.planName === '풀')).toMatchObject({ renewOn: '2026-06-30', from: 'SOFTWARE' })
+  })
+
+  it('일반 임직원은 플랜별 갱신일을 볼 수 없다 — 비용 권한', async () => {
+    const { sw } = await swWithPlans()
+    await expect(listPlanRenewals(user, sw.id)).rejects.toThrow()
+  })
+
+  it('그 플랜만 덮는 계약이 있으면 플랜을 지울 수 없다 — 외래키가 막고 account 가 문구로 바꾼다', async () => {
+    const { sw, full } = await swWithPlans()
+    await createContract(admin, {
+      ...base, name: '풀만', renewDate: null, softwareIds: [sw.id], planBySoftware: { [sw.id]: full.id },
+    })
+    await expect(deletePlan(admin, full.id)).rejects.toThrow(Conflict)
+    expect(await prisma.licensePlan.count({ where: { id: full.id } })).toBe(1)
+    expect(await prisma.changeLog.count({ where: { type: 'PLAN_DELETE' } })).toBe(0)
+  })
+})
+
