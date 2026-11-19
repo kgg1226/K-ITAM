@@ -854,6 +854,13 @@ main { padding: 24px 28px; min-width: 0; }
   font-size: 12.5px; color: var(--tx2); border-bottom: 1px solid var(--bd);
 }
 .accounts tbody + tbody tr.accounts__group th { border-top: 8px solid var(--bg); }
+/* 소프트웨어 상세의 플랜별 갱신일(03-flows 13). 계정 표와 같은 글씨. */
+.plan-renew { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0 14px; }
+.plan-renew caption { text-align: left; font-size: 12.5px; font-weight: 600; color: var(--tx2); padding: 0 0 6px; }
+.plan-renew th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--tx3); padding: 0 10px 6px; border-bottom: 1px solid var(--bd); }
+.plan-renew td { padding: 6px 10px; border-bottom: 1px solid var(--bd); }
+/* 계약 폼 — 소프트웨어 하나와 그 플랜 고르기를 한 줄에. */
+.contract-form__sw { display: inline-flex; align-items: center; gap: 6px; margin: 0 14px 6px 0; }
 /* 할당 묶음의 검색 · 전체 선택 · 전체 해제(04-usage-feedback 15). */
 .assign__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
 .assign__tools input[type="search"] { min-width: 12rem; }

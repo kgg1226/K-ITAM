@@ -151,7 +151,7 @@ export default async function ContractListPage(props: {
                   <td>
                     {c.targets.length === 0
                       ? '—'
-                      : c.targets.map((t) => t.name).join(', ')}
+                      : c.targets.map((t) => t.label).join(', ')}
                   </td>
                 </tr>
               ))}

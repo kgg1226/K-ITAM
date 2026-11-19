@@ -69,6 +69,39 @@ describe('계약 대상 — 자산이거나 소프트웨어, 하나만', () => {
   })
 })
 
+describe('계약 대상의 플랜 — 같은 소프트웨어의 플랜만 (02-data-model contract_target, 2026-11-18)', () => {
+  const OTHER_SW = '77777777-7777-7777-7777-777777777777'
+  const OTHER_PLAN = '88888888-8888-8888-8888-888888888888'
+
+  it('그 소프트웨어의 플랜이면 받는다', async () => {
+    await allowed(`insert into contract_target (id, contract_id, software_id, plan_id)
+      values (gen_random_uuid(), '${CON}', '${SW}', '${PLAN}')`)
+  })
+
+  it('다른 소프트웨어의 플랜은 막는다 — 복합 외래키', async () => {
+    await prisma.$executeRawUnsafe(`
+      insert into software (id, name, type, updated_at) values ('${OTHER_SW}', '다른 제품', 'SAAS', now());
+      insert into license_plan (id, software_id, name, updated_at) values ('${OTHER_PLAN}', '${OTHER_SW}', '기본', now());
+    `)
+    await blocked(`insert into contract_target (id, contract_id, software_id, plan_id)
+      values (gen_random_uuid(), '${CON}', '${SW}', '${OTHER_PLAN}')`,
+      'contract_target_plan_id_software_id_fkey')
+  })
+
+  it('자산 대상에 플랜을 적으면 막는다 — 복합 외래키는 소프트웨어 칸이 비면 보지 않으므로 CHECK 가 막는다', async () => {
+    // 자산 id 는 없는 값이다. CHECK 는 외래키(트리거)보다 먼저 걸리므로 어느 제약이 막았는지 가를 수 있다.
+    await blocked(`insert into contract_target (id, contract_id, asset_id, plan_id)
+      values (gen_random_uuid(), '${CON}', gen_random_uuid(), '${PLAN}')`,
+      'contract_target_plan_needs_software')
+  })
+
+  it('그 플랜을 가리키는 계약이 있으면 플랜을 지우지 못한다 — Restrict', async () => {
+    await allowed(`insert into contract_target (id, contract_id, software_id, plan_id)
+      values (gen_random_uuid(), '${CON}', '${SW}', '${PLAN}')`)
+    await blocked(`delete from license_plan where id = '${PLAN}'`, 'contract_target_plan_id_software_id_fkey')
+  })
+})
+
 describe('계정 — 공용과 개인', () => {
   it('공용계정에 사용자를 넣으면 막는다', async () => {
     // 사용자 자리에 실제 사람 id 를 넣는다. 엉뚱한 uuid 를 넣으면 외래키가 먼저 거부해
