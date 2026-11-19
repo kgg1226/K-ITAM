@@ -16,7 +16,11 @@ export const ko = {
   markOnLeave: '휴직',
   markActive: '재직 복귀',
   markLeft: '퇴사 처리',
-  leftWarn: '보유 자산을 모두 회수한 뒤에만 퇴사 처리가 됩니다.',
+  leftWarn: '보유 자산을 모두 회수한 뒤에만 퇴사 처리가 됩니다. 같은 이메일의 로그인 계정은 막혀 더는 로그인할 수 없습니다.',
+  dispose: '파기',
+  disposeConfirm: '파기 확정',
+  disposeWarn: '되돌릴 수 없습니다 — 이름 · 이메일과 그 로그인 계정의 이름 · 이메일이 가려집니다.',
+  disposed: '파기됨',
 
   orgTitle: '조직',
   orgHelp: '상·하위 조직을 5단계까지 둘 수 있습니다. 소속 임직원이 있는 조직은 지울 수 없습니다.',

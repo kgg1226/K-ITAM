@@ -55,6 +55,12 @@ docker compose --env-file .env --env-file run/images.env -f compose.yml exec app
 docker compose --env-file .env --env-file run/images.env -f compose.yml exec app-<blue 또는 green> npm run ip-block:release -- <IP>
 ```
 
+시스템 운영자가 비밀번호를 잊었으면(03-flows 19, R-22) 아래를 돌린다. **임시 비밀번호가 터미널에 한 번만 보인다** — 받아 적고, 로그인하면 바로 바꾸게 된다. 비밀번호를 인자로 주지 않는다(셸 기록에 남는다).
+
+```bash
+docker compose --env-file .env --env-file run/images.env -f compose.yml exec app-<blue 또는 green> npm run password:reset -- <이메일>
+```
+
 ## 복구
 
 ```bash

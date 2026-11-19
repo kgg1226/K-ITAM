@@ -246,6 +246,8 @@ main { padding: 24px 28px; min-width: 0; }
    한 줄로 묶으면 칸을 넘쳐 눌리지 않으므로 여기만 줄바꿈을 허용한다. */
 .people__actions { text-align: right; width: 26%; white-space: normal; }
 .people__actions .btn, .people__actions input { margin: 2px 0 2px 4px; }
+/* 파기 확인 — 되돌릴 수 없다는 한 줄(03-flows 18). */
+.people__warn { display: block; font-size: 12px; color: var(--red); margin: 2px 0; text-align: left; }
 
 .org__table th:nth-child(1) { width: 62%; }
 .org__table th:nth-child(2) { width: 12%; }

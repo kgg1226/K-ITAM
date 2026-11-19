@@ -7,6 +7,7 @@ import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { dayOf, dayToDate, kstToday } from '@/core/domain/day'
 import { notify } from '@/core/app/notify'
+import { DISPOSED_NAME, disposedEmail, lockLoginOfPerson, maskLoginOfEmail } from '@/core/app/account/lock'
 import {
   countHolderAssets, countInheritedAssets, regradeHolderAssets, regradeInheritedAssets,
   type GradeSource,
@@ -45,10 +46,11 @@ export async function listPeople(
       org: { select: { name: true } },
       jobRole: { select: { name: true } },
       // 보유 중인 자산만 센다. 폐기된 것은 보유로 보지 않는다.
-      _count: { select: { assets: { where: { opStatus: { not: 'DISPOSED' } } } } },
+      _count: { select: { assets: { where: { opStatus: { not: 'DISPOSED' } } }, disposals: true } },
     },
     orderBy: [{ status: 'asc' }, { name: 'asc' }],
   })
+  const today = dayToDate(kstToday())
   return rows.map((p) => ({
     id: p.id, version: p.version, email: p.email, name: p.name,
     orgId: p.orgId, orgName: p.org?.name ?? null,
@@ -56,7 +58,14 @@ export async function listPeople(
     status: p.status as PersonStatus,
     retainUntil: dayOf(p.retainUntil),
     assetCount: p._count.assets,
+    disposed: p._count.disposals > 0,
+    disposable: isDisposable(p.status as PersonStatus, p.retainUntil, p._count.disposals > 0, today),
   }))
+}
+
+/** 파기할 수 있나 — 퇴사했고, 보유기간이 지났고(오늘보다 이른 날), 아직 파기하지 않았다(03-flows 18). */
+function isDisposable(status: PersonStatus, retainUntil: Date | null, disposed: boolean, today: Date): boolean {
+  return status === 'LEFT' && !disposed && retainUntil !== null && retainUntil < today
 }
 
 export async function createPerson(
@@ -212,6 +221,8 @@ export async function changePersonStatus(
         `보유 자산이 ${before._count.assets}건 남아 있어 퇴사 처리할 수 없습니다. 회수를 먼저 끝내세요.`,
       )
     }
+    // 같은 이메일의 로그인 계정을 막는다(03-flows 18, F-1). 같은 트랜잭션 — 막지 못하면 퇴사 처리도 되돌린다.
+    if (input.status === 'LEFT') await lockLoginOfPerson(tx, ctx, { id: before.id, email: before.email })
 
     const retainUntil =
       input.status === 'LEFT'
@@ -230,6 +241,46 @@ export async function changePersonStatus(
       type: input.status === 'LEFT' ? 'PERSON_LEFT' : 'PERSON_STATUS',
       label: `${before.name} → ${input.status}`,
       action: 'UPDATE', before, after,
+    })
+  })
+}
+
+/**
+ * 파기 — 보유기간이 지난 퇴사자의 이름 · 이메일을 되돌릴 수 없는 값으로 바꾼다(2026-11-19, 03-flows 18 · 03-decisions 5-3 (가)).
+ * 행은 지우지 않는다(자산 · 계정 · 이력이 그 행을 가리킨다). 같은 이메일의 로그인 계정도 함께 가린다(F-1).
+ * 사람 행 · 계정 · `person_disposal` · 이력이 한 트랜잭션이다(절대 규칙 6). 이력에는 이름 · 이메일을 적지 않는다.
+ */
+export async function disposePerson(ctx: Ctx, input: { id: string; version: number }, now = new Date()): Promise<void> {
+  if (!canMarkPersonLeft(ctx)) throw new Forbidden()
+  await prisma.$transaction(async (tx) => {
+    const p = await tx.person.findUnique({
+      where: { id: input.id },
+      include: { _count: { select: { disposals: true } } },
+    })
+    if (!p) throw new NotFound(input.id)
+    const disposed = p._count.disposals > 0
+    if (disposed) throw new Conflict('이미 파기한 사람입니다.')
+    if (p.status !== 'LEFT') throw new Conflict('퇴사한 사람만 파기할 수 있습니다.')
+    if (!isDisposable(p.status as PersonStatus, p.retainUntil, disposed, dayToDate(kstToday(now)))) {
+      throw new Conflict(`보유기간(${dayOf(p.retainUntil) ?? '없음'})이 지나야 파기할 수 있습니다.`)
+    }
+
+    const { count } = await tx.person.updateMany({
+      where: { id: p.id, version: input.version },
+      data: { name: DISPOSED_NAME, email: disposedEmail(p.id), version: { increment: 1 } },
+    })
+    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 하세요.')
+    // 가리기 **전의** 이메일로 계정을 찾는다.
+    await maskLoginOfEmail(tx, ctx, p.email)
+    await tx.personDisposal.create({
+      data: { personId: p.id, retainedUntil: p.retainUntil!, disposedAt: now, disposedBy: ctx.userId, method: 'MASK' },
+    })
+    await writeChangeLog(tx, ctx, {
+      entity: 'person', entityId: p.id, type: 'PERSON_DISPOSE',
+      label: `임직원 파기 — ${p.id.slice(0, 8)}`,
+      action: 'UPDATE',
+      before: { status: 'LEFT', retainUntil: dayOf(p.retainUntil) },
+      after: { method: 'MASK' },
     })
   })
 }

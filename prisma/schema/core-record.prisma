@@ -95,6 +95,8 @@ model PersonDisposal {
 
   person Person @relation(fields: [personId], references: [id])
 
+  /// 한 사람에 한 줄 — 두 번 파기하지 않는다(03-flows 18).
+  @@unique([personId])
   @@map("person_disposal")
 }
 
