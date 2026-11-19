@@ -1,0 +1,300 @@
+// 알림함 · 받는 계정 · Slack 글(03-flows 17, 2026-11-19 03-decisions E-1~E-7). DB 를 쓰는 테스트다.
+import { createServer, type IncomingMessage } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { prisma } from '@/core/infra/db'
+import { cleanDb as clean } from '@/tests/db/clean'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { Forbidden, Invalid } from '@/core/domain/errors'
+import { flushNotifications, inboxUrl, notify, postSlack, purgeNotifications } from '@/core/app/notify'
+import { listInbox, listReceiverRows, markInboxRead, setReceivers } from '@/core/app/notify/inbox'
+
+// 이 파일이 만드는 계정. user 는 cleanDb 가 지우지 않으므로(시드 계정을 남긴다) 끝에서 직접 지운다.
+const tag = `inbox-${Date.now().toString(36)}`
+const id = (n: string) => `${tag}-${n}`
+const SU = id('su')
+const AD = id('ad')
+const AD2 = id('ad2')
+const US = id('us')
+const ctx = (userId: string, role: Ctx['role']): Ctx => ({ userId, role, personId: null })
+const su = ctx(SU, 'SUPERADMIN')
+const ad = ctx(AD, 'ADMIN')
+const us = ctx(US, 'USER')
+
+async function makeUsers() {
+  const rows: [string, string, string][] = [
+    [SU, '운영 시험', 'SUPERADMIN'],
+    [AD, '담당 시험 하나', 'ADMIN'],
+    [AD2, '담당 시험 둘', 'ADMIN'],
+    [US, '임직원 시험', 'USER'],
+  ]
+  for (const [userId, name, role] of rows) {
+    await prisma.user.upsert({
+      where: { id: userId },
+      create: { id: userId, name, email: `${userId}@asset-ledger.local`, role },
+      update: { role },
+    })
+  }
+}
+
+/** 지금 DB 의 시스템 운영자 전원. 다른 시험이 남긴 계정도 있을 수 있어 그때그때 센다. */
+const operators = async () =>
+  (await prisma.user.findMany({ where: { role: 'SUPERADMIN' }, select: { id: true } })).map((u) => u.id).sort()
+const inboxOf = async (notificationId: string) =>
+  (await prisma.notificationInbox.findMany({ where: { notificationId }, select: { userId: true } })).map((r) => r.userId).sort()
+
+beforeAll(makeUsers)
+beforeEach(async () => {
+  await clean()
+  await makeUsers() // 역할을 바꾼 시험이 있어 매번 되돌린다
+})
+afterAll(async () => {
+  await clean()
+  await prisma.user.deleteMany({ where: { id: { startsWith: tag } } })
+  await prisma.$disconnect()
+})
+
+const lost = { kind: 'LOST_REPORTED', title: '분실 신고 — A-0007 맥북 프로', body: '사유: 택시. 203.0.113.7 에서 신고' } as const
+const expiry = { kind: 'EXPIRY_DAILY', title: '만료 알림 3건', body: '홍길동 — 노트북 보증 만료' } as const
+
+describe('누가 받나(03-flows 17)', () => {
+  it('받는 계정이 없는 종류는 시스템 운영자 전원이 받는다(E-4)', async () => {
+    const n = await notify(lost)
+    expect(await inboxOf(n!)).toEqual(await operators())
+    expect(await inboxOf(n!)).toContain(SU)
+  })
+
+  it('정해진 계정이 받는다 — 시스템 운영자도 정해지지 않았으면 받지 않는다', async () => {
+    await setReceivers(su, { kind: 'LOST_REPORTED', userIds: [AD] })
+    const n = await notify(lost)
+    expect(await inboxOf(n!)).toEqual([AD])
+  })
+
+  it('알림과 알림함 줄은 함께 생긴다 — 같은 열쇠의 두 번째 알림은 알림함 줄도 만들지 않는다', async () => {
+    await setReceivers(su, { kind: 'EXPIRY_DAILY', userIds: [AD, AD2] })
+    const a = await notify({ ...expiry, dedupeKey: 'EXPIRY_DAILY:2026-11-19' })
+    const b = await notify({ ...expiry, dedupeKey: 'EXPIRY_DAILY:2026-11-19' })
+    expect(b).toBeNull()
+    expect(await prisma.notificationInbox.count()).toBe(2)
+    expect(await inboxOf(a!)).toEqual([AD, AD2].sort())
+  })
+
+  it('정한 뒤 역할이 바뀌어 받을 수 없게 된 계정은 건너뛰고, 아무도 남지 않으면 시스템 운영자가 받는다', async () => {
+    await setReceivers(su, { kind: 'LOST_REPORTED', userIds: [AD] })
+    await prisma.user.update({ where: { id: AD }, data: { role: 'USER' } })
+    const n = await notify(lost)
+    expect(await inboxOf(n!)).toEqual(await operators())
+  })
+
+  it('받는 계정을 바꿔도 이미 들어간 알림은 그대로다 — 새 계정은 다음 알림부터(E-5)', async () => {
+    await setReceivers(su, { kind: 'LOST_REPORTED', userIds: [AD] })
+    const first = await notify(lost)
+    await setReceivers(su, { kind: 'LOST_REPORTED', userIds: [AD2] })
+    const second = await notify(lost)
+    expect(await inboxOf(first!)).toEqual([AD])
+    expect(await inboxOf(second!)).toEqual([AD2])
+  })
+})
+
+describe('받는 계정 정하기 — 시스템 운영자만, 볼 권한이 있는 역할만(E-3 · E-6)', () => {
+  it('자산 담당자와 일반 임직원은 정하지도 보지도 못한다', async () => {
+    await expect(setReceivers(ad, { kind: 'LOST_REPORTED', userIds: [AD] })).rejects.toThrow(Forbidden)
+    await expect(listReceiverRows(ad)).rejects.toThrow(Forbidden)
+    await expect(listReceiverRows(us)).rejects.toThrow(Forbidden)
+  })
+
+  it('볼 권한이 없는 역할의 계정은 받는 계정이 될 수 없다', async () => {
+    // IP 자동 차단은 로그인 이력을 볼 수 있는 시스템 운영자만
+    await expect(setReceivers(su, { kind: 'IP_BLOCKED', userIds: [AD] })).rejects.toThrow(Invalid)
+    // 일반 임직원은 어떤 알림도 받지 않는다
+    await expect(setReceivers(su, { kind: 'LOST_REPORTED', userIds: [US] })).rejects.toThrow(Invalid)
+    expect(await prisma.notificationReceiver.count()).toBe(0)
+  })
+
+  it('없는 계정 · 모르는 종류는 막는다', async () => {
+    await expect(setReceivers(su, { kind: 'LOST_REPORTED', userIds: [id('none')] })).rejects.toThrow(Invalid)
+    await expect(setReceivers(su, { kind: 'TEST', userIds: [] })).rejects.toThrow(Invalid)
+  })
+
+  it('바꾸면 바꾸기 전과 뒤가 변경 이력에 한 줄 남는다', async () => {
+    await setReceivers(su, { kind: 'LOST_REPORTED', userIds: [AD] })
+    await setReceivers(su, { kind: 'LOST_REPORTED', userIds: [AD2, AD] })
+    const logs = await prisma.changeLog.findMany({
+      where: { type: 'NOTIFICATION_RECEIVER_CHANGE' },
+      orderBy: { at: 'asc' },
+    })
+    expect(logs).toHaveLength(2)
+    expect([logs[1]!.entity, logs[1]!.entityId, logs[1]!.label, logs[1]!.actorId])
+      .toEqual(['notification_receiver', 'LOST_REPORTED', '분실 신고', SU])
+    expect(logs[1]!.before).toEqual({ userIds: [AD] })
+    expect(logs[1]!.after).toEqual({ userIds: [AD, AD2].sort() })
+  })
+
+  it('표는 10종이고, 고를 거리는 받을 수 있는 역할의 계정뿐이다', async () => {
+    await setReceivers(su, { kind: 'LOST_REPORTED', userIds: [AD] })
+    const rows = await listReceiverRows(su)
+    expect(rows).toHaveLength(10)
+    const lostRow = rows.find((r) => r.kind === 'LOST_REPORTED')!
+    const ipRow = rows.find((r) => r.kind === 'IP_BLOCKED')!
+    expect(lostRow.receiverIds).toEqual([AD])
+    expect(lostRow.slack).toBe(true)
+    expect(lostRow.roles).toEqual(['ADMIN', 'SUPERADMIN'])
+    expect(lostRow.candidates.map((c) => c.userId)).toEqual(expect.arrayContaining([AD, AD2, SU]))
+    expect(lostRow.candidates.map((c) => c.userId)).not.toContain(US)
+    expect(ipRow.roles).toEqual(['SUPERADMIN'])
+    expect(ipRow.candidates.map((c) => c.userId)).not.toContain(AD)
+    // 계정은 "이름 (이메일)" 로 보인다 — 수행자 표시와 같다
+    expect(lostRow.candidates.find((c) => c.userId === AD)!.label).toBe(`담당 시험 하나 (${AD}@asset-ledger.local)`)
+  })
+})
+
+describe('알림함 — 자기에게 온 것만 보고 고친다(절대 규칙 7)', () => {
+  it('목록은 나에게 온 줄뿐이고, 안 읽은 수를 함께 준다', async () => {
+    await setReceivers(su, { kind: 'LOST_REPORTED', userIds: [AD] })
+    await setReceivers(su, { kind: 'EXPIRY_DAILY', userIds: [AD2] })
+    await notify(lost)
+    await notify(expiry)
+    const mine = await listInbox(ad)
+    expect(mine.items.map((i) => i.kind)).toEqual(['LOST_REPORTED'])
+    expect(mine.unread).toBe(1)
+    expect(mine.items[0]).toMatchObject({ title: lost.title, body: lost.body, read: false, slack: true })
+    expect(mine.items[0]!.receivedAt).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
+    expect(Object.keys(mine.items[0]!).sort()).toEqual(['body', 'id', 'kind', 'read', 'receivedAt', 'slack', 'title'])
+  })
+
+  it('남의 줄 id 를 보내도 읽음이 되지 않는다', async () => {
+    await setReceivers(su, { kind: 'LOST_REPORTED', userIds: [AD, AD2] })
+    await notify(lost)
+    const other = (await listInbox(ctx(AD2, 'ADMIN'))).items[0]!
+    expect((await markInboxRead(ad, { ids: [other.id] })).marked).toBe(0)
+    expect((await listInbox(ctx(AD2, 'ADMIN'))).unread).toBe(1)
+  })
+
+  it('고른 줄만, 또는 내 줄 전부를 읽음으로 — 이미 읽은 줄은 세지 않는다', async () => {
+    await setReceivers(su, { kind: 'LOST_REPORTED', userIds: [AD, AD2] })
+    await notify(lost)
+    await notify(lost)
+    const [first] = (await listInbox(ad)).items
+    expect((await markInboxRead(ad, { ids: [first!.id] })).marked).toBe(1)
+    expect((await markInboxRead(ad, { ids: [first!.id] })).marked).toBe(0)
+    expect((await listInbox(ad, { unreadOnly: true })).items).toHaveLength(1)
+    expect((await markInboxRead(ad, { all: true })).marked).toBe(1)
+    expect((await listInbox(ad)).unread).toBe(0)
+    // 다른 사람의 줄은 그대로다
+    expect((await listInbox(ctx(AD2, 'ADMIN'))).unread).toBe(2)
+  })
+
+  it('읽음은 변경 이력에 남기지 않는다 — 그 사람의 표시다', async () => {
+    await notify(lost)
+    await markInboxRead(su, { all: true })
+    expect(await prisma.changeLog.count()).toBe(0)
+  })
+
+  it('일반 임직원은 알림함이 없다', async () => {
+    await expect(listInbox(us)).rejects.toThrow(Forbidden)
+    await expect(markInboxRead(us, { all: true })).rejects.toThrow(Forbidden)
+  })
+
+  it('종류로 거른다', async () => {
+    await notify(lost)
+    await notify(expiry)
+    expect((await listInbox(su, { kind: 'EXPIRY_DAILY' })).items.map((i) => i.kind)).toEqual(['EXPIRY_DAILY'])
+  })
+
+  it('알림을 1년 뒤 지우면 알림함 줄도 함께 지워진다', async () => {
+    await notify(lost)
+    await prisma.notificationLog.updateMany({ data: { createdAt: new Date('2024-01-01T00:00:00Z') } })
+    expect((await purgeNotifications(new Date('2026-11-19T00:00:00Z'))).deleted).toBe(1)
+    expect(await prisma.notificationInbox.count()).toBe(0)
+  })
+})
+
+describe('Slack — 종류 · 건수 · 알림함 주소만(5-2)', () => {
+  it('Slack 종류는 종류별로 한 통씩 묶어 보내고, 제목과 본문은 보내지 않는다', async () => {
+    await notify(lost)
+    await notify(lost)
+    await notify(expiry)
+    const sent: string[] = []
+    const r = await flushNotifications(new Date(Date.now() + 1_000), async (text) => { sent.push(text) })
+    expect(r.sent).toBe(3)
+    expect(sent).toEqual([`[자산 원장] 분실 신고 2건 — 알림함에서 확인하세요: ${inboxUrl()}`])
+    // 자산 이름 · IP · 사람 이름이 하나도 가지 않는다
+    for (const secret of ['맥북', 'A-0007', '203.0.113.7', '택시', '홍길동']) {
+      expect(sent.join('\n'), secret).not.toContain(secret)
+    }
+    expect(await prisma.notificationLog.count({ where: { result: 'SENT' } })).toBe(3)
+  })
+
+  it('무엇을 Slack 으로 보낼지는 설정 값 한 곳에서 읽는다', async () => {
+    // 설정 줄이 없으면 기본 5종으로 만든다 — 분실 신고는 SLACK, 만료 알림은 SYSTEM
+    const a = await notify(lost)
+    const b = await notify(expiry)
+    expect((await prisma.notificationLog.findUniqueOrThrow({ where: { id: a! } })).channel).toBe('SLACK')
+    expect((await prisma.notificationLog.findUniqueOrThrow({ where: { id: b! } })).channel).toBe('SYSTEM')
+    // 값을 바꾸면 그대로 따른다 — 나중에 화면은 이 값만 고치면 된다
+    await prisma.appSetting.update({ where: { id: 1 }, data: { notifyChannels: { slack: ['EXPIRY_DAILY'] } } })
+    const c = await notify(lost)
+    const d = await notify(expiry)
+    expect((await prisma.notificationLog.findUniqueOrThrow({ where: { id: c! } })).channel).toBe('SYSTEM')
+    expect((await prisma.notificationLog.findUniqueOrThrow({ where: { id: d! } })).channel).toBe('SLACK')
+  })
+
+  it('보내지 못해도 알림함에는 이미 들어가 있다', async () => {
+    const n = await notify(lost)
+    await flushNotifications(new Date(Date.now() + 1_000), async () => { throw new Error('막힘') })
+    expect(await inboxOf(n!)).toEqual(await operators())
+    expect((await prisma.notificationLog.findUniqueOrThrow({ where: { id: n! } })).result).toBe('PENDING')
+  })
+})
+
+describe('웹훅으로 실제로 보낸다 — 본문은 {"text": …} 하나', () => {
+  const got: { body: string; type: string | undefined }[] = []
+  let status = 200
+  const server = createServer((req: IncomingMessage, res) => {
+    let body = ''
+    req.on('data', (c) => (body += c))
+    req.on('end', () => {
+      got.push({ body, type: req.headers['content-type'] })
+      res.statusCode = status
+      res.end('ok')
+    })
+  })
+  let url = ''
+  const before = process.env.SLACK_WEBHOOK_URL
+
+  beforeAll(async () => {
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+    url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/services/secret-path`
+  })
+  afterAll(async () => {
+    process.env.SLACK_WEBHOOK_URL = before
+    await new Promise<void>((r) => server.close(() => r()))
+  })
+
+  it('JSON 의 text 하나로 보낸다', async () => {
+    process.env.SLACK_WEBHOOK_URL = url
+    await postSlack('[자산 원장] 분실 신고 1건')
+    expect(got.at(-1)).toEqual({ body: JSON.stringify({ text: '[자산 원장] 분실 신고 1건' }), type: 'application/json' })
+  })
+
+  it('실패 글에 웹훅 주소를 담지 않는다 — 주소는 비밀이다', async () => {
+    process.env.SLACK_WEBHOOK_URL = url
+    status = 500
+    // 실패가 **반드시** 나야 한다 — 성공하면 아래 비교가 null 과 만나 빨개진다.
+    const failure = (p: Promise<void>) => p.then(() => null, (e: Error) => e.message)
+    const on500 = await failure(postSlack('x'))
+    expect(on500).toBe('Slack 웹훅이 500 로 답했다')
+    expect(on500).not.toContain('secret-path')
+    status = 200
+
+    process.env.SLACK_WEBHOOK_URL = 'http://127.0.0.1:1/services/secret-path'
+    const unreachable = await failure(postSlack('x'))
+    expect(unreachable).toBe('Slack 웹훅에 닿지 못했다')
+    expect(unreachable).not.toContain('secret-path')
+  })
+
+  it('웹훅 주소가 없으면 보내지 못한 것으로 다룬다 — 다시 보낸다', async () => {
+    delete process.env.SLACK_WEBHOOK_URL
+    await expect(postSlack('x')).rejects.toThrow('SLACK_WEBHOOK_URL 이 없어')
+  })
+})

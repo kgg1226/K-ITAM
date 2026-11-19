@@ -1,7 +1,7 @@
 // 코어가 모듈을 아는 유일한 지점. 다른 core 파일은 modules 를 import 하지 않는다.
 import { slots } from '@/modules'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { canReadChangeLog } from '@/core/domain/auth/policy'
+import { canReadChangeLog, canReadInbox } from '@/core/domain/auth/policy'
 
 export type NavItem = {
   label: string
@@ -69,6 +69,8 @@ export type AssetAction = {
  * 모듈 화면과 같은 목록에 섞여 order 로 정렬된다.
  */
 const coreNavs: NavItem[] = [
+  // 알림함 — 받는 계정마다 한 건씩 들어온다(03-flows 17). 일반 임직원은 알림을 받지 않으므로 메뉴가 없다.
+  { label: '알림함', href: '/notifications', order: 2, can: canReadInbox },
   { label: '변경 이력', href: '/settings/changes', order: 95, can: canReadChangeLog },
   // 화면 테마는 개인 설정이라 누구나 연다. 관리자 항목(회사명·권한)이 들어오면 그 칸만 가린다.
   { label: '일반 설정', href: '/settings', order: 99 },
