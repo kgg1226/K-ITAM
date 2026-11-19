@@ -7,9 +7,10 @@ import {
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { money } from '@/core/infra/money'
-import { getPersonStatus } from '@/modules/directory/reads'
+import { getPersonStatus, listAssignablePeople } from '@/modules/directory/reads'
+import { assignChoicesOf } from './rules'
 import type {
-  AccessRecordDto, AccountDto, AccountStatus, AssignResultDto,
+  AccessRecordDto, AccountDto, AccountStatus, AssignChoicesDto, AssignResultDto,
   PlanDto, ReclaimRowDto, SoftwareDto, SoftwareType,
 } from './dto'
 
@@ -608,6 +609,16 @@ export async function assignAccount(ctx: Ctx, input: AssignInput): Promise<Assig
     }
     throw e
   }
+}
+
+/**
+ * 할당 묶음이 고를 수 있는 사람과 직무(03-flows 10 "여러 건을 한 번에"). **직무를 그룹으로 쓴다** —
+ * 새 표 없이 `directory` 의 읽기 창구로 사람을 받아 직무별 재직자로 묶는다.
+ * 소프트웨어 현황·상세(`cost`)와 계정 관리가 모두 이것 하나를 부른다 — 화면마다 따로 묶지 않는다.
+ */
+export async function getAssignChoices(ctx: Ctx): Promise<AssignChoicesDto> {
+  requireManage(ctx)
+  return assignChoicesOf(await listAssignablePeople(ctx))
 }
 
 export type AccountPatch = {

@@ -439,6 +439,35 @@ describe('의존 규칙', () => {
  * (`core/slots.ts` 의 `NAV_SECTIONS`). 모듈의 `slot.ts` 는 묶음을 고르지 않는다 — `NavItem` 에 칸이 없어
  * 적으면 타입 검사가 막는다(04-usage-feedback 3 · 5).
  */
+describe('계정 쓰기는 account 한 곳이다 (03-flows 10 "여러 건을 한 번에")', () => {
+  /**
+   * 소프트웨어 상세(`cost`)가 계정 표를 따로 그리는 동안 해제는 계정 관리에만 있었다(07-pitfalls 73).
+   * 할당·해제도 같다 — **account 의 api 를 부르는 화면 조각은 account 에만 둔다.** 다른 모듈은 `ui.ts` 로
+   * 그 조각을 가져다 놓는다. 위 "reads 와 ui 만 거친다" 는 import 만 보므로, 주소를 글자로 적어
+   * fetch 하는 길은 여기서 막는다.
+   */
+  const ACCOUNT_API = /['"`]\/api\/account\//
+
+  it('account 밖의 코드는 /api/account/ 를 부르지 않는다', () => {
+    const files = ['modules', 'app', 'core'].flatMap((d) => walk(join(ROOT, d)))
+    expect(files.length, '읽은 파일이 없다 — 경로를 확인').toBeGreaterThan(50)
+    const bad = files
+      .filter((f) => moduleOf(f) !== 'account')
+      .filter((f) => ACCOUNT_API.test(readFileSync(f, 'utf8')))
+      .map(rel)
+    expect(bad).toEqual([])
+  })
+
+  it('할당 묶음 둘은 같은 요청(sendAssign)을 쓴다 — 요청 모양을 두 곳에 적지 않는다', () => {
+    const pages = join(ROOT, 'modules/account/pages')
+    for (const name of ['assign-block.tsx', 'assign-to-person.tsx']) {
+      const src = readFileSync(join(pages, name), 'utf8')
+      expect(src, `${name} 가 sendAssign 을 쓰지 않는다`).toMatch(/\bsendAssign\(/)
+      expect(ACCOUNT_API.test(src), `${name} 가 주소를 직접 적었다`).toBe(false)
+    }
+  })
+})
+
 describe('사이드바 묶음은 04-ui 의 번호대 표대로 core 가 번호로 정한다', () => {
   type Band = { text: string; from: number; to: number; section: string | null }
 

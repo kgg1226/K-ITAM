@@ -168,7 +168,7 @@ export async function ensureSeatFixture(page: Page) {
     const people = page.locator('.assign fieldset input[type=checkbox]')
     await expect(people.first()).toBeVisible()
     await people.first().check()
-    await page.locator('#assign-plan').selectOption({ label: SEAT_PLAN })
+    await page.locator('.assign').getByLabel('플랜', { exact: true }).selectOption({ label: SEAT_PLAN })
     await page.click('.assign button:has-text("계정 할당")')
     await expect(page.locator('.assign .field-done')).toBeVisible()
     await page.goto(detail)

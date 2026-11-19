@@ -45,7 +45,7 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   // 건너뛰지 않는다 — 전제는 위에서 만들었다. 비어 있으면 그것이 결함이다.
   expect(n, '할당할 임직원이 화면에 없다').toBeGreaterThan(0)
   for (let i = 0; i < n; i++) await people.nth(i).check()
-  await page.locator('#assign-plan').selectOption({ label: '상한 3석' })
+  await page.locator('.assign').getByLabel('플랜', { exact: true }).selectOption({ label: '상한 3석' })
   await page.click('.assign button:has-text("계정 할당")')
   await expect(page.locator('.assign .field-done')).toContainText(`${n}명`)
 
