@@ -1,0 +1,94 @@
+// 퇴사자의 로그인 계정 — 퇴사 처리 때 막고, 파기 때 가린다(2026-11-19, 03-flows 18 · 03-decisions F-1).
+//
+// user · session 은 core 의 표다. 퇴사 처리와 파기는 directory 의 동작이므로 directory 가 자기 트랜잭션(tx)을
+// 넘겨 이 창구를 부른다 — 사람 상태 변경 · 계정 막기 · 이력이 한 트랜잭션이다(절대 규칙 6).
+
+import type { Prisma } from '@prisma/client'
+import { prisma } from '@/core/infra/db'
+import type { Ctx, Role } from '@/core/domain/auth/ctx'
+import { isSuperadmin } from '@/core/domain/auth/policy'
+import { Conflict } from '@/core/domain/errors'
+import { writeChangeLog } from '@/core/app/record/change-log'
+
+type Tx = Prisma.TransactionClient
+
+/** 파기한 사람 · 계정의 이름. 원래 값에서 만들지 않는다 — 되돌릴 수 없다(03-flows 18). */
+export const DISPOSED_NAME = '파기됨'
+
+/** 파기한 사람 · 계정의 이메일. 행마다 다르게(유일 제약) 하되 원래 값과는 상관없는 id 로 만든다. */
+export const disposedEmail = (id: string) => `disposed-${id}@disposed.invalid`
+
+/** 이 로그인 계정은 막혔나. 로그인 뒤처리가 비밀번호가 맞은 뒤에 묻는다. */
+export async function isLoginLocked(userId: string): Promise<boolean> {
+  return (await prisma.loginLock.count({ where: { userId } })) > 0
+}
+
+/**
+ * 사람과 같은 이메일의 로그인 계정. 대소문자를 가리지 않는다. 로그인 계정과 사람을 잇는 칸(`user.personId`)은
+ * 채우는 곳이 없어 이메일로 찾는다(03-decisions "확정 (2026-11-19, 둘째)").
+ */
+async function loginOfEmail(tx: Tx, email: string) {
+  return tx.user.findFirst({
+    where: { email: { equals: email.trim(), mode: 'insensitive' } },
+    select: { id: true, role: true },
+  })
+}
+
+/**
+ * 퇴사 처리 때 그 사람의 로그인 계정을 막는다 — `login_lock` 한 줄, 세션 모두 끊기, 이력 `LOGIN_LOCK`.
+ * 같은 이메일의 계정이 없으면 막을 것이 없다.
+ *
+ * **스스로를 막지 않는다** — 둘 다 퇴사 처리 전체를 되돌린다(같은 트랜잭션).
+ * ① 퇴사 처리하는 사람 자신의 계정. ② 막히지 않은 마지막 시스템 운영자 계정 — 막으면 들어올 사람이 없다.
+ */
+export async function lockLoginOfPerson(
+  tx: Tx,
+  ctx: Ctx,
+  person: { id: string; email: string },
+): Promise<{ lockedUserId: string | null }> {
+  const login = await loginOfEmail(tx, person.email)
+  if (!login) return { lockedUserId: null }
+  if (login.id === ctx.userId) {
+    throw new Conflict('이 사람의 이메일이 지금 로그인한 계정과 같습니다. 자기 계정은 막을 수 없으니 다른 시스템 운영자가 퇴사 처리해야 합니다.')
+  }
+  if (isSuperadmin({ userId: login.id, role: login.role as Role, personId: null })) {
+    const locked = (await tx.loginLock.findMany({ select: { userId: true } })).map((l) => l.userId)
+    const others = await tx.user.count({
+      where: { role: 'SUPERADMIN', id: { notIn: [login.id, ...locked] } },
+    })
+    if (others === 0) {
+      throw new Conflict('이 사람의 로그인 계정은 막히지 않은 마지막 시스템 운영자 계정입니다. 막으면 들어올 사람이 없어집니다.')
+    }
+  }
+
+  await tx.loginLock.upsert({
+    where: { userId: login.id },
+    create: { userId: login.id, personId: person.id, reason: 'PERSON_LEFT', lockedBy: ctx.userId },
+    update: {},
+  })
+  const ended = await tx.session.deleteMany({ where: { userId: login.id } })
+  // 이름 · 이메일을 적지 않는다 — 계정 id 앞 8자만.
+  await writeChangeLog(tx, ctx, {
+    entity: 'user', entityId: login.id, type: 'LOGIN_LOCK',
+    label: `로그인 막음 — 퇴사 처리(계정 ${login.id.slice(0, 8)})`,
+    action: 'UPDATE', before: null, after: { reason: 'PERSON_LEFT', sessionsEnded: ended.count },
+  })
+  return { lockedUserId: login.id }
+}
+
+/**
+ * 파기 때 그 사람의 로그인 계정의 이름 · 이메일을 가린다. 세션도 끊는다. 막음은 그대로다.
+ * `email` 은 **가리기 전의** 사람 이메일이다 — 사람 행을 먼저 가리면 찾을 수 없다.
+ */
+export async function maskLoginOfEmail(tx: Tx, ctx: Ctx, email: string): Promise<{ maskedUserId: string | null }> {
+  const login = await loginOfEmail(tx, email)
+  if (!login) return { maskedUserId: null }
+  await tx.user.update({ where: { id: login.id }, data: { name: DISPOSED_NAME, email: disposedEmail(login.id) } })
+  await tx.session.deleteMany({ where: { userId: login.id } })
+  await writeChangeLog(tx, ctx, {
+    entity: 'user', entityId: login.id, type: 'LOGIN_MASK',
+    label: `계정 가림 — 파기(계정 ${login.id.slice(0, 8)})`,
+    action: 'UPDATE', before: null, after: { masked: true },
+  })
+  return { maskedUserId: login.id }
+}

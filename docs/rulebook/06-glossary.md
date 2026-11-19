@@ -115,6 +115,17 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 
 받는 계정을 정하는 일의 화면의 말은 "받는 계정 정하기" 다. 소프트웨어 계정의 할당(`ACCOUNT_ASSIGN`)과 섞이지 않도록 다른 말을 쓴다. 이 말은 물러난 말이 아니라 쓰는 자리가 다른 말이다 — 계정 화면에서는 그대로 "할당" 이다.
 
+## 퇴사와 파기 (2026-11-19, 03-flows 18)
+
+| 뜻 | 쓸 이름 | 화면의 말 | 쓰지 말 것 |
+|---|---|---|---|
+| 퇴사로 로그인을 막은 계정 | `loginLock` (`login_lock`) | 로그인 막힘 | ban, suspend(계정 상태 "비활성" 과 섞인다), disable |
+| 보유기간이 지난 사람의 이름 · 이메일을 되돌릴 수 없게 가림 | `dispose` (`person_disposal`) | 파기 | delete, purge(정리 작업의 말이다), anonymize |
+| 계정의 이름 · 이메일을 가림 | `maskLogin` (`LOGIN_MASK`) | 가림 | — |
+| 서버 명령으로 낸 임시 비밀번호 | `resetPasswordFromShell` (`PASSWORD_RESET`) | 임시 비밀번호 | — |
+
+"파기" 와 "정리" 를 섞지 않는다. 정리(`*_PURGE`)는 보관 기간이 지난 **기록 표의 줄을 지우는** 예약 작업이고, 파기는 **사람 행을 가리는** 시스템 운영자의 동작이다.
+
 ## 표의 한국어 이름
 
 화면의 메뉴·제목과 문서가 표를 부를 때 쓰는 말이다.
@@ -133,6 +144,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `NotificationLog` | 알림 이력 |
 | `NotificationReceiver` | 알림 받는 계정 |
 | `NotificationInbox` | 알림함 |
+| `LoginLock` | 로그인 막힘 |
 | `PermissionChange` | 권한 변경 이력 |
 | `PersonDisposal` | 임직원 개인정보 파기 이력 |
 

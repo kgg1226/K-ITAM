@@ -7,6 +7,7 @@ import { canReadChangeLog } from '@/core/domain/auth/policy'
 import { Forbidden } from '@/core/domain/errors'
 import { toCsv } from '@/core/domain/csv/write'
 import { actorLabeler } from '@/core/app/account/names'
+import { kstDayStart, kstToday, shiftDayYears } from '@/core/domain/day'
 
 export type ChangeAction = 'CREATE' | 'UPDATE' | 'DELETE'
 
@@ -183,3 +184,33 @@ export async function exportChangesCsv(ctx: Ctx, f: ChangeFilter = {}): Promise<
     r.action, actor(r.actorId), r.source, text(r.before), text(r.after),
   ]))
 }
+
+/** `change_log` 의 보관 기간(02-data-model "보관 3년", 05-operations "보관 기간 정리 작업"). */
+const CHANGE_LOG_RETAIN_YEARS = 3
+/** 지우지 않는 줄 — 보관 기간 정리 기록. "언제 무엇을 지웠는가" 를 남긴다(03-decisions 5-4 (다)). */
+const PURGE_SUFFIX = '_PURGE'
+
+/**
+ * 보관 기간 정리 — 만든 지 3년이 지난 변경 이력을 한 번에 지운다. **정리 기록(`*_PURGE`)은 남긴다.**
+ * 지운 뒤 `CHANGE_LOG_PURGE` 한 줄(지운 건수 · 기준일)을 남기고, 이 줄도 `_PURGE` 라 다음 정리에서 남는다.
+ *
+ * 퇴사자의 이름 · 이메일이 라벨과 전 · 후 값에 남아도 늦어도 3년 안에 사라진다(5-3 (가)).
+ * 기준은 다른 정리 작업과 같다 — 오늘(한국 날짜)에서 3년 전 같은 날의 00:00. 그날 다시 돌면 지울 것이 없다.
+ */
+export async function purgeChangeLog(now = new Date()): Promise<{ deleted: number; before: string }> {
+  const before = shiftDayYears(kstToday(now), -CHANGE_LOG_RETAIN_YEARS)
+  const deleted = await prisma.$transaction(async (tx) => {
+    const r = await tx.changeLog.deleteMany({
+      where: { at: { lt: kstDayStart(before) }, NOT: { type: { endsWith: PURGE_SUFFIX } } },
+    })
+    if (r.count === 0) return 0
+    await writeSystemChangeLog(tx, {
+      entity: 'change_log', entityId: before, type: 'CHANGE_LOG_PURGE',
+      label: `변경 이력 ${r.count}건 삭제 — ${before} 이전(보관 ${CHANGE_LOG_RETAIN_YEARS}년, 정리 기록은 남김)`,
+      action: 'DELETE', before: { count: r.count, before },
+    })
+    return r.count
+  })
+  return { deleted, before }
+}
+

@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **39개**. Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 39개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘(2026-11-19)을 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **40개**. Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 40개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19)을 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **이름 충돌 주의.** Better Auth 가 `account` 테이블을 만든다. 소프트웨어 계정 테이블은 `software_account` 로 둔다. 모듈 이름은 `account` 로 쓰되 테이블만 다르게 한다.
 
@@ -191,7 +191,7 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | at | |
 | source | ui / csv / api / system |
 
-append-only. 수정·삭제하지 않는다. 보관 3년 — `asset_event` 와 같다.
+append-only. 수정·삭제하지 않는다. 보관 3년 — `asset_event` 와 같다. **3년이 지나면 지우되 보관 기간 정리 기록(`type` 이 `_PURGE` 로 끝나는 줄)은 남긴다**(2026-11-19, 03-decisions 5-4 (다)) — "언제 무엇을 지웠는가" 를 보이기 위해서다. 지우는 작업은 `change-log-cleanup`(05-operations)이다. 퇴사자의 이름 · 이메일이 라벨과 전 · 후 값에 남아도 늦어도 3년 안에 사라진다(5-3 (가)).
 
 **`label` 이 있는 이유.** 목록에서 `before`·`after` 를 펼쳐 읽게 하면 한 건을 확인할 때마다 jsonb 를 눈으로 비교해야 한다. 목록은 "무엇이 언제 바뀌었는지" 까지만 보여주고, 상세와 내보내기에서 전후 값을 준다.
 
@@ -200,6 +200,23 @@ append-only. 수정·삭제하지 않는다. 보관 3년 — `asset_event` 와 �
 id, personId, retainedUntil, disposedAt, disposedBy, method
 
 퇴사자를 `status` 만 바꾸고 영구 보관하면 보유기간 초과다.
+
+**파기는 행을 지우지 않고 가린다**(2026-11-19, 03-decisions 5-3 (가), 03-flows 18). 사람 행의 이름은 `파기됨`, 이메일은 `disposed-<사람 id>@disposed.invalid` 로 바꾸고 여기에 한 줄 남긴다. `method` 는 지금 `MASK` 하나다. 이 표는 지우지 않는다 — 파기했다는 증거다. 한 사람에 한 줄이다(두 번 파기하지 않는다).
+
+### login_lock — 로그인을 막은 계정 (2026-11-19, 03-decisions F-1)
+
+userId, personId?, reason, lockedAt, lockedBy?. **기본 키는 userId** — 한 계정에 한 줄.
+
+퇴사 처리 때 같은 이메일의 로그인 계정을 막는다(03-flows 18). 줄이 있으면 비밀번호가 맞아도 로그인이 거부된다. 퇴사는 되돌리지 않으므로 지우지 않는다.
+
+| 칸 | 뜻 |
+|---|---|
+| `userId` | 막은 로그인 계정(`user.id`). 외래 키를 걸지 않는다 — `user` 는 Better Auth 가 다시 만드는 표다(`notification_receiver` 와 같다) |
+| `personId` | 막게 된 사람(`person.id`). 기록용 |
+| `reason` | 지금은 `PERSON_LEFT` 하나다 |
+| `lockedBy` | 퇴사 처리한 시스템 운영자의 `user.id` |
+
+`user` 표에 칸을 더하지 않는 까닭은 `auth.prisma` 머리의 "손으로 고치지 않는다" 다. 로그인 거부는 로그인 뒤처리(`core/app/access/sign-in.ts`)가 이 표를 보고 한다.
 
 ---
 
@@ -595,7 +612,8 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 7 운영 기능 | audit_round, audit_item, import_batch, import_conflict, stored_file (5) | 35 |
 | 8 증적 | export_snapshot (1) | 36 |
 | 묶음 E 알림함 | notification_receiver, notification_inbox (2) | 38 |
+| 묶음 F 파기 | login_lock (1) | 39 |
 
-Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 39개는 이 표의 누적 38개에 `user` 를 더한 것이다. `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
+Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 40개는 이 표의 누적 39개에 `user` 를 더한 것이다. `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
 
 단계 1 에 `ip_allowlist` 와 `ip_setting` 이 들어가는 이유는 `proxy.ts` 가 그것을 읽기 때문이다. 화면은 단계 6 에서 만든다.
