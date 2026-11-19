@@ -26,6 +26,7 @@
 | 사이드바 묶음은 04-ui 번호대 표의 "사이드바 묶음" 칸대로 core(`NAV_SECTIONS`)가 번호로 정함 — 표가 0~99 를 빈틈 없이 덮음 · 번호대마다 core 와 같은 묶음 · 사이드바 메뉴가 모두 표 안 · `slot.ts` 가 묶음을 고르면 타입 검사가 막음 (04-usage-feedback 3 · 5) | `tests/arch/layer.test.ts` | 없음 | 저장할 때마다 |
 | 계정 쓰기는 account 한 곳 — account 밖의 코드(`modules` · `app` · `core`)가 `/api/account/` 주소를 적지 않음 · 할당 묶음 둘(사람 여럿 × 플랜 하나, 사람 하나 × 소프트웨어 여럿)이 같은 요청 `sendAssign` 을 씀 (04-usage-feedback 14 · 16 · 17) | `tests/arch/layer.test.ts` | 없음 | 저장할 때마다 |
 | 알림 종류 — 03-flows 17 의 표와 코드가 같음: 10종의 순서 · 화면의 말(`common.notifyKind`) · 받을 수 있는 역할(`canReceiveNotification`) · Slack 기본 5종(`app_setting.notifyChannels` 의 기본값과 마이그레이션) (03-decisions 5-2 · E-3) | `tests/arch/notify.test.ts` | 없음 | 저장할 때마다 |
+| 가입은 닫혀 있음 — 운영 인스턴스(`lib/auth.ts`)에 가입을 실제로 시켜 거절(`BAD_REQUEST`)을 본다. 설정 글자를 읽지 않는다 (03-decisions S-1, 07-pitfalls 74) | `tests/arch/sign-up.test.ts` | 없음 | 저장할 때마다 |
 | 지금 위치 — 경로의 앞이 가장 길게 맞는 메뉴, 마디 단위, 대시보드는 `/` 일 때만 · 로그인 403 문구는 본문 코드로 가름(R-21) | `core/domain/nav.test.ts` · `core/domain/access/sign-in-error.test.ts` | 없음 | 저장할 때마다 |
 | service (인가·트랜잭션 포함) | `modules/<이름>/tests/` | 테스트 DB | 커밋 전 |
 | 수행자 표시 — "이름 (이메일)" · "알 수 없음 (앞 8자)" · "시스템", 변경 이력 목록·상세·CSV 와 자산 상세가 같은 말, dto 에 ID 칸 없음 · 월간 내보내기는 이름만(이메일 없음, 대체 규칙은 같음) (04-usage-feedback 1 · 9) | `tests/app/actor-label.db.test.ts` | 테스트 DB | 커밋 전 |
