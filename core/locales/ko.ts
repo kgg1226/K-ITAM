@@ -72,7 +72,7 @@ export const common = {
     REPAIR_IN: '수리 입고', REPAIR_OUT: '수리 완료', DISPOSE: '폐기',
     LOST_REPORT: '분실 신고', LOST_CONFIRM: '분실 확정', LOST_DISMISS: '분실 종결',
     AUDIT_CHECK: '실사 확인', AUDIT_MISS: '실사 미확인', AUDIT_ESCALATE: '실사 조사 대상',
-    GRADE_CHANGE: '등급 변경', ATTR_CHANGE: '속성 변경', FIELD_CHANGE: '정보 수정',
+    GRADE_CHANGE: '등급 변경', ATTR_CHANGE: '속성 변경', FIELD_CHANGE: '정보 수정', ASSET_NO_CHANGE: '자산번호 변경',
     IMPORT_UPDATE: 'CSV 가져오기 수정', REVERT: '되돌리기',
   } as Record<string, string>,
   /** 변경 이력의 동작. 화면의 말은 06-glossary 의 "상태값" 표와 같다(생성 · 편집 · 삭제). */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseCsv } from '@/core/domain/csv/parse'
 import type { AssetEventRowDto, AssetShapeDto } from '@/modules/lifecycle/reads'
 import {
-  assetsFile, changeSummary, costsFile, disposedFile, isLastMonthlyAttempt, manifestText, manualPeriods,
+  assetsFile, changeSummary, changesFile, costsFile, disposedFile, isLastMonthlyAttempt, manifestText, manualPeriods,
   periodRange, previousPeriod, retentionCutoff, type Lookup,
 } from './rules'
 
@@ -83,6 +83,12 @@ describe('자산 변동 이력 — 바뀐 칸', () => {
 
   it('사용자는 이름, 상태는 화면 이름으로 전 → 후', () => {
     expect(changeSummary(ev({}), look)).toBe('운영 상태: 재고 → 사용 중 · 사용자: (빈 칸) → 홍길동')
+  })
+
+  it('자산번호가 바뀌면 옛 번호가 바뀐 칸에 남는다 — 증적에서 옛 번호로 찾는다(03-flows "자산번호를 바꿀 때")', () => {
+    const e = ev({ type: 'ASSET_NO_CHANGE', before: shape({ assetNo: 'GEN-2026-0001' }), after: shape({ assetNo: 'NB-2026-0042' }) })
+    expect(changeSummary(e, look)).toBe('자산번호: GEN-2026-0001 → NB-2026-0042')
+    expect(changesFile([e], look).text).toContain('GEN-2026-0001')
   })
 
   it('등록은 한 마디, 같은 값은 적지 않는다', () => {

@@ -5,7 +5,13 @@ import { getAsset, updateAsset } from '../service'
 import { AssetInput } from './assets'
 
 const Id = z.string().uuid()
-const UpdateInput = AssetInput.extend({ version: z.number().int().min(0) })
+// 자산번호는 수정에서만 받는다 — 직접 고치거나(assetNo) 분류를 바꿀 때 새로 받는다(reissueAssetNo).
+// 길이·빈 값·둘을 함께 보낸 것은 service 가 다시 본다(03-flows "자산번호를 바꿀 때").
+const UpdateInput = AssetInput.extend({
+  version: z.number().int().min(0),
+  assetNo: z.string().max(120).optional(),
+  reissueAssetNo: z.boolean().optional(),
+})
 
 type Params = { params: Promise<{ id: string }> }
 
