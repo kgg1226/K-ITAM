@@ -91,6 +91,22 @@ describe('퇴사 처리 때 같은 이메일의 로그인 계정을 막는다(F-
     expect([row.result, row.failReason]).toEqual(['BLOCKED', 'ACCOUNT_LOCKED'])
   })
 
+  it('실제 로그인 요청도 403 "로그인할 수 없습니다." 로 거절되고, 방금 만든 세션이 남지 않는다', async () => {
+    const p = await person('홍길순', `${tag}-soon@asset-ledger.local`)
+    await login(uid('soon'), `${tag}-soon@asset-ledger.local`, 'ADMIN', 'right-password-123456')
+    await leave(p.id)
+    // 운영 인스턴스(lib/auth)의 로그인 뒤 훅까지 거친다 — 막혔다는 말은 밝히지 않는다(03-flows 18).
+    const { auth } = await import('@/lib/auth')
+    const err = await auth.api
+      .signInEmail({ body: { email: `${tag}-soon@asset-ledger.local`, password: 'right-password-123456' } })
+      .then(() => null, (e: unknown) => e as { statusCode?: number; body?: { code?: string; message?: string } })
+    expect(err?.statusCode).toBe(403)
+    expect([err?.body?.code, err?.body?.message]).toEqual(['ACCOUNT_LOCKED', '로그인할 수 없습니다.'])
+    expect(await prisma.session.count({ where: { userId: uid('soon') } })).toBe(0)
+    const row = await prisma.loginLog.findFirstOrThrow({ where: { userId: uid('soon') } })
+    expect([row.result, row.failReason]).toEqual(['BLOCKED', 'ACCOUNT_LOCKED'])
+  })
+
   it('같은 이메일의 로그인 계정이 없으면 사람 상태만 바뀐다', async () => {
     const p = await person('무계정', `${tag}-none@asset-ledger.local`)
     await leave(p.id)
