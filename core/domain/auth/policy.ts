@@ -29,7 +29,7 @@ export const canReadDirectory = (_ctx: Ctx) => true
 /** 임직원 등록·수정, 조직·직무 편집은 ADMIN 이상. */
 export const canManageDirectory = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 
-/** 퇴사 처리와 파기는 시스템 운영자만. 되돌릴 수 없는 처리다. */
+/** 퇴사 처리 · 퇴사 되돌리기 · 파기는 시스템 운영자만. 파기는 되돌릴 수 없다. */
 export const canMarkPersonLeft = (ctx: Ctx) => isSuperadmin(ctx)
 
 // ── 자산 ──────────────────────────────────────────────

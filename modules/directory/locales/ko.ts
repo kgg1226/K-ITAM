@@ -21,6 +21,10 @@ export const ko = {
   disposeConfirm: '파기 확정',
   disposeWarn: '되돌릴 수 없습니다 — 이름 · 이메일과 그 로그인 계정의 이름 · 이메일이 가려집니다.',
   disposed: '파기됨',
+  revertLeft: '퇴사 되돌리기',
+  revertConfirm: '되돌리기 확정',
+  revertReason: '되돌리는 사유',
+  revertWarn: '파기 전이라 되돌릴 수 있습니다. 상태는 재직이 되고 파기 예정일은 비며, 같은 이메일의 로그인 계정 막음도 풀립니다. 사유를 적으십시오.',
 
   orgTitle: '조직',
   orgHelp: '상·하위 조직을 5단계까지 둘 수 있습니다. 소속 임직원이 있는 조직은 지울 수 없습니다.',
