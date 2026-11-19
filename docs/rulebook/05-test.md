@@ -23,7 +23,10 @@
 | 배포를 건너뛸지 정하는 스크립트 — 문서는 `docs/**` 와 `*.md`, 푸시 전체, 이름 바꾸기는 옛 이름도 봄, 판정할 수 없으면 배포 (R-17). 임시 저장소에 커밋을 만들어 돌린다 | `tests/app/release-gate.test.ts` | 없음 (git) | 저장할 때마다 |
 | 예약 작업이 05-operations 의 "스케줄 작업"·"보관 기간 정리 작업" 표와 같음 — 이름(양쪽), 도는 시각, 이름 겹침 없음, backup 컨테이너의 작업은 `deploy/backup/crontab` 과 · `slot.ts` 를 둔 모듈이 모두 `modules/index.ts` 에 등록됨 (R-14) | `tests/arch/jobs.test.ts` | 없음 | 저장할 때마다 |
 | 용어집(06-glossary)의 "상태값" 표가 정본 — 스키마의 enum 과 값이 빠짐없이 같음 · 값마다 화면의 말과 뜻이 적힘 · 화면 라벨이 표와 같음 · 화면 라벨에 표에 없는 값이 없음 ("이름은 뜻을 담는다", 2026-11-13) · "쓰지 않는 말" 표의 말이 화면에 나가는 글자(`app/` · `core/` · `modules/` 의 주석·테스트 밖 전부 — 메뉴·오류 문구·내보내기 열 머리 포함)에 없음 · 표가 비거나 못 읽으면 실패 · 표의 말이 대신 쓰는 말 안에 들어 있으면 실패 · 용어집 본문이 "쓰지 않는다" 고 적은 말이 표에 있음 · 주석은 TypeScript 파서로 가름 (R-18) | `tests/arch/glossary.test.ts` | 없음 | 저장할 때마다 |
+| 사이드바 묶음은 04-ui 번호대 표의 "사이드바 묶음" 칸대로 core(`NAV_SECTIONS`)가 번호로 정함 — 표가 0~99 를 빈틈 없이 덮음 · 번호대마다 core 와 같은 묶음 · 사이드바 메뉴가 모두 표 안 · `slot.ts` 가 묶음을 고르면 타입 검사가 막음 (04-usage-feedback 3 · 5) | `tests/arch/layer.test.ts` | 없음 | 저장할 때마다 |
+| 지금 위치 — 경로의 앞이 가장 길게 맞는 메뉴, 마디 단위, 대시보드는 `/` 일 때만 · 로그인 403 문구는 본문 코드로 가름(R-21) | `core/domain/nav.test.ts` · `core/domain/access/sign-in-error.test.ts` | 없음 | 저장할 때마다 |
 | service (인가·트랜잭션 포함) | `modules/<이름>/tests/` | 테스트 DB | 커밋 전 |
+| 수행자 표시 — "이름 (이메일)" · "알 수 없음 (앞 8자)" · "시스템", 변경 이력 목록·상세·CSV 와 자산 상세가 같은 말, dto 에 ID 칸 없음 · 월간 내보내기는 이름만(이메일 없음, 대체 규칙은 같음) (04-usage-feedback 1 · 9) | `tests/app/actor-label.db.test.ts` | 테스트 DB | 커밋 전 |
 | 일일 작업이 이어서 두 번 돌아도 결과가 같음 — 등록된 작업을 **이름으로 꺼내** 돌린다(시계 고정). 경계(보관 기간·한국 날짜·이틀 간격)는 주인 모듈의 `jobs.db.test.ts` (R-14) | `tests/app/jobs.db.test.ts` · `modules/<이름>/tests/jobs.db.test.ts` | 테스트 DB | 커밋 전 |
 | 스키마 제약 (CHECK·부분 인덱스) | `tests/schema/` | 테스트 DB | 마이그레이션을 건드릴 때 |
 | 브라우저 경로 | `e2e/` | 테스트 DB | 배포 전 |

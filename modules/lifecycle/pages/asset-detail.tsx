@@ -116,7 +116,7 @@ export default async function AssetDetailPage(props: {
               <tr key={e.id}>
                 <td className="mono">{kstStamp(e.at)}</td>
                 <td>{ko.eventType[e.type] ?? e.type}</td>
-                <td className="mono">{e.actorId ?? ''}</td>
+                <td>{e.actor}</td>
                 <td>{e.source}</td>
               </tr>
             ))}

@@ -114,3 +114,8 @@ export async function isBlockedIp(ip: string | null, now = new Date()): Promise<
 
 /** 403 본문. 어느 쪽에 걸렸는지 말하지 않는다 — 차단인지 목록 밖인지가 공격자에게 단서가 된다. */
 export const DENIED_MESSAGE = authText.denied
+/**
+ * 403 본문의 코드. **IP 이유로 막은 것만 이 코드를 단다** — 로그인 화면이 이 코드일 때만
+ * "허용되지 않은 네트워크" 로 보인다(screens.md 로그인, R-21). 차단·몰림·목록 밖을 가르지 않는 것은 그대로다.
+ */
+export { IP_DENIED_CODE as DENIED_CODE } from '@/core/domain/access/sign-in-error'

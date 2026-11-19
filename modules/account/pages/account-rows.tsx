@@ -7,17 +7,43 @@ import { ko } from '../locales/ko'
 
 type PlanOpt = { id: string; softwareId: string; name: string }
 
+/** 플랜별 묶음 하나. `planId` 가 null 이면 플랜 없는 계정(관리 전용)이다. */
+type Group = { key: string; title: string | null; rows: AccountDto[] }
+
+/**
+ * 플랜별로 나눈다(screens.md 소프트웨어 상세 — 04-usage-feedback 19). 플랜 순서는 받은 `plans` 의 순서,
+ * 플랜 없음은 맨 뒤. 계정이 없는 플랜은 묶음을 만들지 않는다 — 플랜별 좌석은 플랜 블록이 이미 보여 준다.
+ */
+function byPlan(rows: AccountDto[], plans: PlanOpt[]): Group[] {
+  const order = [...plans.map((p) => p.id), null]
+  return order
+    .map((id) => ({
+      key: id ?? 'none',
+      title: id ? (plans.find((p) => p.id === id)?.name ?? '') : ko.noPlanOption,
+      rows: rows.filter((r) => (r.planId ?? null) === id),
+    }))
+    .filter((g) => g.rows.length > 0)
+}
+
 /**
  * 계정 표. **관리자 여부와 좌석 소비는 따로 켠다** — 별개 축이다(03-flows 10).
  * 관리자라서 좌석을 안 쓰는 경우도, 관리자이면서 쓰는 경우도 있다.
+ *
+ * **계정 표는 이것 하나다.** 계정 관리와 소프트웨어 상세(`cost` 의 화면, `account/ui.ts` 로 연다)가 함께 쓴다 —
+ * 표를 둘이 따로 그리면 한쪽에만 기능이 생긴다(04-usage-feedback 18 · 20).
+ *
+ * @param groupByPlan 플랜별로 나눠 묶음마다 이용자 수를 단다(소프트웨어 상세)
+ * @param showSoftware 소프트웨어 열. 한 소프트웨어의 화면에서는 끈다
  */
 export function AccountRows({
-  rows, plans, canWrite, showPerson,
+  rows, plans, canWrite, showPerson, showSoftware = true, groupByPlan = false,
 }: {
   rows: AccountDto[]
   plans: PlanOpt[]
   canWrite: boolean
   showPerson: boolean
+  showSoftware?: boolean
+  groupByPlan?: boolean
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState('')
@@ -81,7 +107,9 @@ export function AccountRows({
       })
       if (!res.ok) {
         const j = await res.json().catch(() => ({ message: ko.failed }))
-        failed.push(`${row.softwareName}: ${j.message ?? ko.failed}`)
+        // 막힌 사람만 알린다. 누구의 어느 계정인지 둘 다 적는다 — 한 사람이 여러 계정을 들 수 있다.
+        const who = [row.personName ?? row.sharedAccountResponsibleName, row.softwareName].filter(Boolean).join(' · ')
+        failed.push(`${who}: ${j.message ?? ko.failed}`)
       }
     }
     setBusy('')
@@ -111,6 +139,126 @@ export function AccountRows({
     router.refresh()
   }
 
+  const groups: Group[] = groupByPlan ? byPlan(rows, plans) : [{ key: 'all', title: null, rows }]
+  // 묶음 머리 행이 표 너비를 다 덮게 열 수를 센다
+  const cols = 6 + (canWrite ? 2 : 0) + (showPerson ? 1 : 0) - (showSoftware ? 0 : 1)
+
+  const renderRow = (row: AccountDto) => {
+    const a = { ...row, ...patched[row.id] }
+    const released = a.status === 'RELEASED'
+    const mine = plans.filter((p) => p.softwareId === a.softwareId)
+    return (
+      <tr key={a.id} className={released ? 'is-archived' : undefined}>
+        {canWrite && (
+          <td>
+            {!released && (
+              <input
+                type="checkbox"
+                aria-label={`${a.softwareName} ${a.personName ?? ''} ${ko.pick}`}
+                checked={checked.includes(a.id)}
+                onChange={() =>
+                  setChecked((prev) =>
+                    prev.includes(a.id)
+                      ? prev.filter((x) => x !== a.id)
+                      : [...prev, a.id],
+                  )
+                }
+              />
+            )}
+          </td>
+        )}
+        {showPerson && (
+          <td>
+            {a.isShared ? (
+              <>
+                <span className="tag tag--quiet">{ko.shared}</span>
+                <span className="accounts__responsible">{a.sharedAccountResponsibleName ?? '—'}</span>
+              </>
+            ) : (
+              (a.personName ?? '—')
+            )}
+          </td>
+        )}
+        {showSoftware && <td>{a.softwareName}</td>}
+        <td>
+          {canWrite && !released ? (
+            <select
+              aria-label={ko.colPlan}
+              value={a.planId ?? ''}
+              disabled={busy === a.id}
+              onChange={(e) => patch(a, { planId: e.target.value || null })}
+            >
+              <option value="">{ko.noPlanOption}</option>
+              {mine.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            (a.planName ?? '—')
+          )}
+        </td>
+        <td>{a.loginId ?? '—'}</td>
+        <td>
+          {canWrite && !released ? (
+            <input
+              type="checkbox" aria-label={ko.colAdmin}
+              checked={a.isAdmin} disabled={busy === a.id}
+              onChange={(e) => patch(a, { isAdmin: e.target.checked })}
+            />
+          ) : a.isAdmin ? (
+            ko.yes
+          ) : (
+            '—'
+          )}
+        </td>
+        <td>
+          {canWrite && !released ? (
+            <input
+              type="checkbox" aria-label={ko.colSeat}
+              checked={a.consumesSeat} disabled={busy === a.id}
+              onChange={(e) => patch(a, { consumesSeat: e.target.checked })}
+            />
+          ) : a.consumesSeat ? (
+            ko.yes
+          ) : (
+            '—'
+          )}
+        </td>
+        <td>
+          {canWrite && !released ? (
+            <select
+              aria-label={ko.colStatus}
+              value={a.status} disabled={busy === a.id}
+              onChange={(e) => patch(a, { status: e.target.value })}
+            >
+              <option value="ACTIVE">{ko.accountStatus.ACTIVE}</option>
+              <option value="SUSPENDED">{ko.accountStatus.SUSPENDED}</option>
+            </select>
+          ) : (
+            <span className={`tag${released ? ' tag--quiet' : ''}`}>
+              {ko.accountStatus[a.status]}
+            </span>
+          )}
+        </td>
+        {canWrite && (
+          <td className="num">
+            {!released && (
+              <button
+                type="button" className="btn"
+                disabled={busy === a.id}
+                onClick={() => release(a)}
+              >
+                {ko.release}
+              </button>
+            )}
+          </td>
+        )}
+      </tr>
+    )
+  }
+
   return (
     <>
       {canWrite && checked.length > 0 && (
@@ -132,7 +280,7 @@ export function AccountRows({
             <tr>
               {canWrite && <th className="accounts__pick-col">{ko.pick}</th>}
               {showPerson && <th>{ko.colPerson}</th>}
-              <th>{ko.colSoftware}</th>
+              {showSoftware && <th>{ko.colSoftware}</th>}
               <th>{ko.colPlan}</th>
               <th>{ko.colLoginId}</th>
               <th>{ko.colAdmin}</th>
@@ -145,123 +293,19 @@ export function AccountRows({
               )}
             </tr>
           </thead>
-          <tbody>
-            {rows.map((row) => {
-              const a = { ...row, ...patched[row.id] }
-              const released = a.status === 'RELEASED'
-              const mine = plans.filter((p) => p.softwareId === a.softwareId)
-              return (
-                <tr key={a.id} className={released ? 'is-archived' : undefined}>
-                  {canWrite && (
-                    <td>
-                      {!released && (
-                        <input
-                          type="checkbox"
-                          aria-label={`${a.softwareName} ${a.personName ?? ''} ${ko.pick}`}
-                          checked={checked.includes(a.id)}
-                          onChange={() =>
-                            setChecked((prev) =>
-                              prev.includes(a.id)
-                                ? prev.filter((x) => x !== a.id)
-                                : [...prev, a.id],
-                            )
-                          }
-                        />
-                      )}
-                    </td>
-                  )}
-                  {showPerson && (
-                    <td>
-                      {a.isShared ? (
-                        <>
-                          <span className="tag tag--quiet">{ko.shared}</span>
-                          <span className="accounts__responsible">{a.sharedAccountResponsibleName ?? '—'}</span>
-                        </>
-                      ) : (
-                        (a.personName ?? '—')
-                      )}
-                    </td>
-                  )}
-                  <td>{a.softwareName}</td>
-                  <td>
-                    {canWrite && !released ? (
-                      <select
-                        aria-label={ko.colPlan}
-                        value={a.planId ?? ''}
-                        disabled={busy === a.id}
-                        onChange={(e) => patch(a, { planId: e.target.value || null })}
-                      >
-                        <option value="">{ko.noPlanOption}</option>
-                        {mine.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      (a.planName ?? '—')
-                    )}
-                  </td>
-                  <td>{a.loginId ?? '—'}</td>
-                  <td>
-                    {canWrite && !released ? (
-                      <input
-                        type="checkbox" aria-label={ko.colAdmin}
-                        checked={a.isAdmin} disabled={busy === a.id}
-                        onChange={(e) => patch(a, { isAdmin: e.target.checked })}
-                      />
-                    ) : a.isAdmin ? (
-                      ko.yes
-                    ) : (
-                      '—'
-                    )}
-                  </td>
-                  <td>
-                    {canWrite && !released ? (
-                      <input
-                        type="checkbox" aria-label={ko.colSeat}
-                        checked={a.consumesSeat} disabled={busy === a.id}
-                        onChange={(e) => patch(a, { consumesSeat: e.target.checked })}
-                      />
-                    ) : a.consumesSeat ? (
-                      ko.yes
-                    ) : (
-                      '—'
-                    )}
-                  </td>
-                  <td>
-                    {canWrite && !released ? (
-                      <select
-                        aria-label={ko.colStatus}
-                        value={a.status} disabled={busy === a.id}
-                        onChange={(e) => patch(a, { status: e.target.value })}
-                      >
-                        <option value="ACTIVE">{ko.accountStatus.ACTIVE}</option>
-                        <option value="SUSPENDED">{ko.accountStatus.SUSPENDED}</option>
-                      </select>
-                    ) : (
-                      <span className={`tag${released ? ' tag--quiet' : ''}`}>
-                        {ko.accountStatus[a.status]}
-                      </span>
-                    )}
-                  </td>
-                  {canWrite && (
-                    <td className="num">
-                      {!released && (
-                        <button
-                          type="button" className="btn"
-                          disabled={busy === a.id}
-                          onClick={() => release(a)}
-                        >
-                          {ko.release}
-                        </button>
-                      )}
-                    </td>
-                  )}
+          {groups.map((g) => (
+            <tbody key={g.key}>
+              {g.title !== null && (
+                <tr className="accounts__group">
+                  <th colSpan={cols} scope="rowgroup">
+                    {g.title}
+                    <span className="count">{g.rows.length}</span>
+                  </th>
                 </tr>
-              )
-            })}
-          </tbody>
+              )}
+              {g.rows.map(renderRow)}
+            </tbody>
+          ))}
         </table>
       </div>
       <p className="accounts__note">{ko.seatNote}</p>

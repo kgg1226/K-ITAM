@@ -16,6 +16,7 @@ import { fileStore } from '@/core/infra/file-store'
 import { errFields, log } from '@/core/infra/log'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { notify } from '@/core/app/notify'
+import { actorLabeler } from '@/core/app/account/names'
 import { assertLeafClass, getClassCode, getClassPath, listResolvedAttrDefs, validateAttrs } from '@/modules/classification/reads'
 import { getAssignTarget } from '@/modules/directory/reads'
 import type {
@@ -140,6 +141,8 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
 
   const path = r.classId ? await classPaths(ctx, [r.classId]) : new Map<string, string>()
   const attrDefs = r.classId ? await listResolvedAttrDefs(ctx, r.classId).catch(() => []) : []
+  // 수행자는 기록에 ID 만 있다. 이름은 여기서 한 번에 붙인다 — 화면이 찾지 않는다(screens.md "수행자 표시").
+  const actor = await actorLabeler(r.events.map((e) => e.actorId))
 
   return {
     id: r.id, version: r.version, assetNo: r.assetNo, serial: r.serial, name: r.name,
@@ -164,7 +167,7 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     ],
     events: r.events.map((e) => ({
       id: e.id, type: e.type, at: e.occurredAt.toISOString(),
-      actorId: e.actorId, source: e.source,
+      actor: actor(e.actorId), source: e.source,
     })),
   }
 }
