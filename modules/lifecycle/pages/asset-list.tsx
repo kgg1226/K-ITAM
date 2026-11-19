@@ -10,7 +10,7 @@ import type { IncidentStatus, OpStatus } from '../dto'
 import { dayClass, dayText } from '../rules'
 import { ko } from '../locales/ko'
 
-const OPS: OpStatus[] = ['IN_USE', 'WIPE_PENDING', 'IN_STOCK', 'REPAIR', 'DISPOSED']
+const OPS: OpStatus[] = ['IN_USE', 'WIPE_REQUIRED', 'IN_STOCK', 'REPAIR', 'DISPOSED']
 const INCIDENTS: IncidentStatus[] = ['SUSPECT_LOST', 'INVESTIGATING', 'LOST']
 const WINDOWS: DateWindow[] = ['month', 'past']
 
@@ -22,7 +22,7 @@ type Query = {
   orgId?: string
   warranty?: string
   eol?: string
-  auditFlag?: string
+  auditUnchecked?: string
   q?: string
 }
 
@@ -55,7 +55,7 @@ export default async function AssetListPage(props: {
     orgId: pick(q.orgId, orgs.map((o) => o.id)),
     warranty: pick(q.warranty, WINDOWS),
     eol: pick(q.eol, WINDOWS),
-    auditFlag: q.auditFlag === '1' || undefined,
+    auditUnchecked: q.auditUnchecked === '1' || undefined,
     q: q.q?.trim() || undefined,
   })
 
@@ -120,9 +120,9 @@ export default async function AssetListPage(props: {
           </select>
         </div>
         <div className="assets__check">
-          <input id="auditFlag" name="auditFlag" type="checkbox" value="1"
-            defaultChecked={q.auditFlag === '1'} />
-          <label htmlFor="auditFlag">{ko.filterAudit}</label>
+          <input id="auditUnchecked" name="auditUnchecked" type="checkbox" value="1"
+            defaultChecked={q.auditUnchecked === '1'} />
+          <label htmlFor="auditUnchecked">{ko.filterAudit}</label>
         </div>
         <div>
           <label htmlFor="q">{ko.searchAsset}</label>
@@ -166,7 +166,7 @@ export default async function AssetListPage(props: {
                         {ko.incidentStatus[r.incidentStatus]}
                       </span>
                     )}
-                    {r.auditFlag && <span className="tag">{ko.auditTag}</span>}
+                    {r.auditUnchecked && <span className="tag">{ko.auditTag}</span>}
                   </td>
                   <td className="assets__num">
                     {r.warrantyUntil ? (

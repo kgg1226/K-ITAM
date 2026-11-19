@@ -1,4 +1,4 @@
-// 접근 통제 — IP 제한 설정, 접속 기록, 자동 차단 해제. 층 2.
+// 접근 통제 — IP 제한 설정, 로그인 이력, 자동 차단 해제. 층 2.
 //
 // 표(ip_setting · ip_allowlist · block · login_log · device_cookie)는 core 에 있다. proxy 와 로그인
 // 훅이 읽기 때문이다(02-data-model "접근 통제 표는 core 에 둔다"). 이 모듈은 설정을 바꾸고 보여 준다.
@@ -8,13 +8,13 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import { listAccountEmails, listAccountLabels } from '@/core/app/account/names'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { canManageIpGuard, canReleaseBlock, canSeeAccessLog } from '@/core/domain/auth/policy'
+import { canManageIpGuard, canReleaseBlock, canSeeLoginLog } from '@/core/domain/auth/policy'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { isAllowed, normalizeCidr, MIN_PREFIX } from '@/core/domain/ip/cidr'
 import { kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { invalidateBlocks, invalidateGuard, loadGuard } from '@/core/app/access/guard'
-import type { AccessLogRowDto, BlockDto, IpAllowDto, IpGuardDto, IpGuardState } from './dto'
+import type { LoginLogRowDto, BlockDto, IpAllowDto, IpGuardDto, IpGuardState } from './dto'
 
 /** 확인을 기다리는 시간. 지나면 `loadGuard()` 가 끈다(03-flows 2). */
 export const GRACE_MS = 15 * 60_000
@@ -25,7 +25,7 @@ function requireManage(ctx: Ctx) {
 }
 
 function requireLog(ctx: Ctx) {
-  if (!canSeeAccessLog(ctx)) throw new NotFound()
+  if (!canSeeLoginLog(ctx)) throw new NotFound()
 }
 
 function requireRelease(ctx: Ctx) {
@@ -126,7 +126,7 @@ export async function updateIpGuard(
 
 /**
  * 유예 중인 설정을 확인한다. **누를 수 있다는 것 자체가 접속이 살아 있다는 증거다** — 켜진 뒤로는
- * 목록 밖의 최고관리자가 이 화면에 오지 못한다(03-flows 2).
+ * 목록 밖의 시스템 운영자가 이 화면에 오지 못한다(03-flows 2).
  */
 export async function confirmIpGuard(
   ctx: Ctx,
@@ -216,15 +216,15 @@ export async function deleteIpAllow(ctx: Ctx, id: string, currentIp: string | nu
   invalidateGuard()
 }
 
-// ── 접속 기록 ────────────────────────────────────────────
+// ── 로그인 이력 ────────────────────────────────────────────
 
 /** 한 화면에 올리는 최근 기록 수. 1년치를 한 번에 내리지 않는다. */
 export const LOG_LIMIT = 200
 
-export async function listAccessLogs(
+export async function listLoginLogs(
   ctx: Ctx,
   filter: { result?: 'SUCCESS' | 'FAIL' | 'BLOCKED' } = {},
-): Promise<AccessLogRowDto[]> {
+): Promise<LoginLogRowDto[]> {
   requireLog(ctx)
   const rows = await prisma.loginLog.findMany({
     where: filter.result ? { result: filter.result } : {},
@@ -324,7 +324,7 @@ const LOGIN_LOG_RETAIN_YEARS = 1
 
 /**
  * 보관 기간 정리 — `login_log` 1년(05-operations "보관 기간 정리 작업"). 오늘(한국 날짜)에서 1년 전
- * 같은 날의 00:00 보다 이른 접속 기록을 한 번에 지우고, 지운 사실을 `change_log` 에 한 줄 남긴다.
+ * 같은 날의 00:00 보다 이른 로그인 이력을 한 번에 지우고, 지운 사실을 `change_log` 에 한 줄 남긴다.
  * 기록에는 시도한 아이디가 들어 있다 — 지운 기록이 없으면 파기했다는 것을 보일 수 없다.
  * 그날 다시 돌면 기준이 같아 지울 것이 없고, 지운 것이 없으면 남기지 않는다.
  */
@@ -335,7 +335,7 @@ export async function runLoginLogCleanup(now = new Date()): Promise<{ deleted: n
     if (r.count === 0) return 0
     await writeSystemChangeLog(tx, {
       entity: 'login_log', entityId: before, type: 'LOGIN_LOG_PURGE',
-      label: `접속 기록 ${r.count}건 삭제 — ${before} 이전(보관 ${LOGIN_LOG_RETAIN_YEARS}년)`,
+      label: `로그인 이력 ${r.count}건 삭제 — ${before} 이전(보관 ${LOGIN_LOG_RETAIN_YEARS}년)`,
       action: 'DELETE', before: { count: r.count, before },
     })
     return r.count

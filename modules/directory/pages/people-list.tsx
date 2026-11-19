@@ -5,7 +5,7 @@ import type { OrgNodeDto, PersonStatus } from '../dto'
 import { ko } from '../locales/ko'
 import { PeopleEditor } from './people-editor'
 
-const STATUSES: PersonStatus[] = ['ACTIVE', 'LEAVE', 'LEFT']
+const STATUSES: PersonStatus[] = ['ACTIVE', 'ON_LEAVE', 'LEFT']
 
 function flat(nodes: OrgNodeDto[], depth = 0): { id: string; name: string; depth: number }[] {
   return nodes.flatMap((n) => [{ id: n.id, name: n.name, depth }, ...flat(n.children, depth + 1)])

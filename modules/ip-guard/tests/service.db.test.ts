@@ -12,7 +12,7 @@ import { disableIpGuardFromShell, releaseBlockFromShell } from '@/core/app/acces
 import { shouldSuggestIpGuard, updateIpGuardNotice } from '@/core/app/access/notice'
 import {
   GRACE_MS, confirmIpGuard, createIpAllow, deleteIpAllow, escalateBlock, getIpGuard,
-  listAccessLogs, listBlocks, releaseBlock, updateIpGuard,
+  listLoginLogs, listBlocks, releaseBlock, updateIpGuard,
 } from '../service'
 
 /** 이력 기록을 일부러 실패시키는 스위치 — 기록이 실패하면 변경도 되돌아가는지 본다(05-test). */
@@ -53,12 +53,12 @@ async function turnOn(ip = HOME) {
   await updateIpGuard(sup, { enabled: true, version }, ip)
 }
 
-describe('IP 제한 — 최고관리자만 다룬다 (07-permissions)', () => {
+describe('IP 제한 — 시스템 운영자만 다룬다 (07-permissions)', () => {
   it('관리자에게는 화면도 쓰기도 없는 것과 같다 — 404', async () => {
     await expect(getIpGuard(admin, HOME)).rejects.toThrow(NotFound)
     await expect(createIpAllow(admin, { cidr: HOME }, HOME)).rejects.toThrow(NotFound)
     await expect(updateIpGuard(admin, { enabled: true, version: 0 }, HOME)).rejects.toThrow(NotFound)
-    await expect(listAccessLogs(admin)).rejects.toThrow(NotFound)
+    await expect(listLoginLogs(admin)).rejects.toThrow(NotFound)
     await expect(listBlocks(admin)).rejects.toThrow(NotFound)
   })
 })
@@ -192,8 +192,8 @@ describe('IP 제한 — 15분 유예와 자동 원복 (완료 조건)', () => {
   })
 })
 
-describe('IP 제한은 최고관리자에게만 걸린다 (03-flows 2)', () => {
-  it('목록 밖의 최고관리자는 막히고, 같은 IP 의 관리자·직원은 막히지 않는다', async () => {
+describe('IP 제한은 시스템 운영자에게만 걸린다 (03-flows 2)', () => {
+  it('목록 밖의 시스템 운영자는 막히고, 같은 IP 의 관리자·직원은 막히지 않는다', async () => {
     await turnOn()
     invalidateGuard()
     expect(await isOutsideAllowlist(roleCtx('s', 'SUPERADMIN'), AWAY)).toBe(true)
@@ -202,7 +202,7 @@ describe('IP 제한은 최고관리자에게만 걸린다 (03-flows 2)', () => {
     expect(await isOutsideAllowlist(roleCtx('u', 'USER'), AWAY)).toBe(false)
   })
 
-  it('목록 밖 최고관리자 로그인은 비밀번호가 맞아도 거부하고 기기를 등록하지 않는다', async () => {
+  it('목록 밖 시스템 운영자 로그인은 비밀번호가 맞아도 거부하고 기기를 등록하지 않는다', async () => {
     await turnOn()
     invalidateGuard()
     const v = await onSignIn({
@@ -216,12 +216,12 @@ describe('IP 제한은 최고관리자에게만 걸린다 (03-flows 2)', () => {
   })
 })
 
-describe('접속 기록과 기기 쿠키 (03-flows 1)', () => {
+describe('로그인 이력과 기기 쿠키 (03-flows 1)', () => {
   const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'
 
   it('실패는 입력한 이메일과 사유로 남는다', async () => {
     await onSignIn({ ip: HOME, userAgent: ua, email: 'who@example.com', ok: false, reason: 'INVALID_EMAIL_OR_PASSWORD' })
-    const [r] = await listAccessLogs(sup)
+    const [r] = await listLoginLogs(sup)
     expect(r).toMatchObject({ account: 'who@example.com', ip: HOME, result: 'FAIL', failReason: 'INVALID_EMAIL_OR_PASSWORD', device: null })
   })
 
@@ -245,7 +245,7 @@ describe('접속 기록과 기기 쿠키 (03-flows 1)', () => {
     expect((again as { setDeviceToken: string | null }).setDeviceToken).toBeNull()
     expect(await prisma.deviceCookie.count()).toBe(1)
 
-    const rows = await listAccessLogs(sup)
+    const rows = await listLoginLogs(sup)
     expect(rows.map((r) => r.newDevice)).toEqual([false, true]) // 최근 것이 위
     expect(rows[0]!.device).toBe('Chrome · Windows')
   })
@@ -258,7 +258,7 @@ describe('접속 기록과 기기 쿠키 (03-flows 1)', () => {
     expect(await prisma.deviceCookie.count()).toBe(2)
   })
 
-  it('최고관리자의 새 기기만 알린다 — 추가 확인 대신 (2026-11-07)', async () => {
+  it('시스템 운영자의 새 기기만 알린다 — 추가 확인 대신 (2026-11-07)', async () => {
     await onSignIn({ ip: HOME, userAgent: ua, email: null, ok: true, userId: 'u1', role: 'USER', sessionToken: 'a', deviceToken: null })
     expect(await prisma.notificationLog.count({ where: { kind: 'NEW_DEVICE' } })).toBe(0)
     await onSignIn({ ip: HOME, userAgent: ua, email: null, ok: true, userId: sup.userId, role: 'SUPERADMIN', sessionToken: 'b', deviceToken: null })
@@ -288,7 +288,7 @@ describe('자동 차단 — IP 만 막는다 (03-flows 3)', () => {
     expect(await isAllowlisted(null)).toBe(false)
   })
 
-  it('막으면 차단 행과 최고관리자 알림이 생기고, 같은 IP 에 두 번 걸리지 않는다', async () => {
+  it('막으면 차단 행과 시스템 운영자 알림이 생기고, 같은 IP 에 두 번 걸리지 않는다', async () => {
     const id = await createAutoBlock(AWAY, 6, null)
     expect(id).toBeTruthy()
     expect(await createAutoBlock(AWAY, 7, null)).toBeNull()
@@ -362,7 +362,7 @@ describe('SSH 복구 스크립트 (03-flows 2·3)', () => {
 })
 
 describe('설정 권유 (03-flows 2)', () => {
-  it('꺼져 있으면 최고관리자에게만 권하고, 30일 동안 보지 않기를 누르면 멈춘다', async () => {
+  it('꺼져 있으면 시스템 운영자에게만 권하고, 30일 동안 보지 않기를 누르면 멈춘다', async () => {
     expect(await shouldSuggestIpGuard(sup)).toBe(true)
     expect(await shouldSuggestIpGuard(admin)).toBe(false)
     await updateIpGuardNotice(sup)

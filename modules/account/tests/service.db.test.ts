@@ -9,7 +9,7 @@ import { changePersonStatus, createPerson } from '@/modules/directory/service'
 import {
   assignAccount, countReclaimPending, createPlan, createSoftware, deletePlan, deleteSoftware,
   getSoftware, listAccessRecords, listAccounts, listReclaimPending, listSoftware,
-  listSoftwareNames, recordAccess, releaseAccount, updateSharedOwner,
+  listSoftwareNames, recordAccess, releaseAccount, updateSharedAccountResponsible,
   updateAccount, updatePlan, updateSoftware,
 } from '../service'
 
@@ -57,7 +57,7 @@ function personal(swId: string, planId: string | null, personId: string, over: P
     softwareId: swId, planId, personId,
     isAdmin: over.isAdmin ?? false,
     consumesSeat: over.consumesSeat ?? true,
-    isShared: false, ownerId: null,
+    isShared: false, sharedAccountResponsibleId: null,
     loginId: over.loginId ?? null,
   }
 }
@@ -174,14 +174,14 @@ describe('계정의 모양', () => {
       .rejects.toThrow(Invalid)
   })
 
-  it('개인 계정에는 보유자가 있어야 하고 책임자는 없어야 한다', async () => {
+  it('개인 계정에는 사용자가 있어야 하고 책임자는 없어야 한다', async () => {
     const { sw, full } = await figma()
     const a = await person('가')
     await expect(assignAccount(admin, {
       ...personal(sw.id, full.id, a.id), personId: null,
     })).rejects.toThrow(Invalid)
     await expect(assignAccount(admin, {
-      ...personal(sw.id, full.id, a.id), ownerId: a.id,
+      ...personal(sw.id, full.id, a.id), sharedAccountResponsibleId: a.id,
     })).rejects.toThrow(Invalid)
   })
 
@@ -217,25 +217,25 @@ describe('중복 보유', () => {
     const { id } = await assignAccount(admin, personal(sw.id, full.id, a.id))
     const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
     await releaseAccount(admin, { id, version: row.version })
-    // 부분 유니크가 CLOSED 를 비껴간다.
+    // 부분 유니크가 RELEASED 를 비껴간다.
     await assignAccount(admin, personal(sw.id, full.id, a.id))
     expect((await listAccounts(admin, { personId: a.id })).length).toBe(1)
-    expect((await listAccounts(admin, { personId: a.id, includeClosed: true })).length).toBe(2)
+    expect((await listAccounts(admin, { personId: a.id, includeReleased: true })).length).toBe(2)
   })
 })
 
 describe('공용계정', () => {
   async function shared() {
     const { sw, full } = await figma()
-    const owner = await person('책임자')
+    const responsible = await person('책임자')
     const member = await person('구성원')
     const { id } = await assignAccount(admin, {
       softwareId: sw.id, planId: full.id, personId: null,
       isAdmin: true, consumesSeat: true, isShared: true,
-      ownerId: owner.id, loginId: 'ops@example.com',
-      access: [owner.id, member.id],
+      sharedAccountResponsibleId: responsible.id, loginId: 'ops@example.com',
+      access: [responsible.id, member.id],
     })
-    return { sw, full, id, owner, member }
+    return { sw, full, id, responsible, member }
   }
 
   it('책임자 없이 만들 수 없다', async () => {
@@ -243,17 +243,17 @@ describe('공용계정', () => {
     await expect(assignAccount(admin, {
       softwareId: sw.id, planId: full.id, personId: null,
       isAdmin: true, consumesSeat: true, isShared: true,
-      ownerId: null, loginId: null, access: [],
+      sharedAccountResponsibleId: null, loginId: null, access: [],
     })).rejects.toThrow(Invalid)
   })
 
   it('명단 없이 만들 수 없다', async () => {
     const { sw, full } = await figma()
-    const owner = await person('책임자')
+    const responsible = await person('책임자')
     await expect(assignAccount(admin, {
       softwareId: sw.id, planId: full.id, personId: null,
       isAdmin: true, consumesSeat: true, isShared: true,
-      ownerId: owner.id, loginId: null, access: [],
+      sharedAccountResponsibleId: responsible.id, loginId: null, access: [],
     })).rejects.toThrow(Invalid)
   })
 
@@ -265,15 +265,15 @@ describe('공용계정', () => {
   it('책임자를 바꿀 때 명단을 함께 요구한다', async () => {
     const { id, member } = await shared()
     const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
-    await expect(updateSharedOwner(admin, { id, version: row.version, ownerId: member.id, access: [] }))
+    await expect(updateSharedAccountResponsible(admin, { id, version: row.version, sharedAccountResponsibleId: member.id, access: [] }))
       .rejects.toThrow(Invalid)
   })
 
   it('명단은 덮어쓰지 않고 시점마다 쌓인다', async () => {
     const { id, member } = await shared()
     const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
-    await updateSharedOwner(admin, {
-      id, version: row.version, ownerId: member.id, access: [member.id],
+    await updateSharedAccountResponsible(admin, {
+      id, version: row.version, sharedAccountResponsibleId: member.id, access: [member.id],
     })
     await recordAccess(admin, { accountId: id, personIds: [member.id] })
 
@@ -285,14 +285,14 @@ describe('공용계정', () => {
     const { id, member } = await shared()
     await markLeft(member.id)
     const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
-    await expect(updateSharedOwner(admin, {
-      id, version: row.version, ownerId: member.id, access: [member.id],
+    await expect(updateSharedAccountResponsible(admin, {
+      id, version: row.version, sharedAccountResponsibleId: member.id, access: [member.id],
     })).rejects.toThrow(Conflict)
   })
 })
 
 describe('회수 대기', () => {
-  it('보유자가 퇴사하면 올라온다', async () => {
+  it('사용자가 퇴사하면 올라온다', async () => {
     const { sw, full } = await figma()
     const a = await person('가')
     await assignAccount(admin, personal(sw.id, full.id, a.id))
@@ -307,17 +307,17 @@ describe('회수 대기', () => {
 
   it('공용계정 책임자가 퇴사해도 올라온다 — 이유가 다르다', async () => {
     const { sw, full } = await figma()
-    const owner = await person('책임자')
+    const responsible = await person('책임자')
     await assignAccount(admin, {
       softwareId: sw.id, planId: full.id, personId: null,
       isAdmin: true, consumesSeat: true, isShared: true,
-      ownerId: owner.id, loginId: null, access: [owner.id],
+      sharedAccountResponsibleId: responsible.id, loginId: null, access: [responsible.id],
     })
-    await markLeft(owner.id)
+    await markLeft(responsible.id)
 
     const rows = await listReclaimPending(admin)
     expect(rows.length).toBe(1)
-    expect(rows[0].reason).toBe('OWNER_LEFT')
+    expect(rows[0].reason).toBe('RESPONSIBLE_LEFT')
   })
 
   it('해제하면 목록에서 빠진다', async () => {
@@ -413,11 +413,11 @@ describe('계정 조회 범위', () => {
 
   it('접근자 명단과 회수 대기는 담당자만 본다', async () => {
     const { sw, full } = await figma()
-    const owner = await person('책임자')
+    const responsible = await person('책임자')
     const { id } = await assignAccount(admin, {
       softwareId: sw.id, planId: full.id, personId: null,
       isAdmin: true, consumesSeat: true, isShared: true,
-      ownerId: owner.id, loginId: 'ops', access: [owner.id],
+      sharedAccountResponsibleId: responsible.id, loginId: 'ops', access: [responsible.id],
     })
     await expect(listAccessRecords(user, id)).rejects.toThrow(Forbidden)
     await expect(listReclaimPending(user)).rejects.toThrow(Forbidden)
@@ -491,21 +491,21 @@ describe('낙관적 잠금', () => {
 describe('끝난 계정', () => {
   it('해제된 계정은 고칠 수도, 책임자를 바꿀 수도, 명단을 쌓을 수도 없다', async () => {
     const { sw, full } = await figma()
-    const owner = await person('책임자')
+    const responsible = await person('책임자')
     const next = await person('다음')
     const { id } = await assignAccount(admin, {
       softwareId: sw.id, planId: full.id, personId: null,
       isAdmin: true, consumesSeat: true, isShared: true,
-      ownerId: owner.id, loginId: 'ops', access: [owner.id],
+      sharedAccountResponsibleId: responsible.id, loginId: 'ops', access: [responsible.id],
     })
     const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
     await releaseAccount(admin, { id, version: row.version })
-    const closed = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
+    const released = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
 
-    await expect(updateAccount(admin, { id, version: closed.version, isAdmin: false }))
+    await expect(updateAccount(admin, { id, version: released.version, isAdmin: false }))
       .rejects.toThrow(Conflict)
-    await expect(updateSharedOwner(admin, {
-      id, version: closed.version, ownerId: next.id, access: [next.id],
+    await expect(updateSharedAccountResponsible(admin, {
+      id, version: released.version, sharedAccountResponsibleId: next.id, access: [next.id],
     })).rejects.toThrow(Conflict)
     await expect(recordAccess(admin, { accountId: id, personIds: [next.id] }))
       .rejects.toThrow(Conflict)
@@ -525,12 +525,12 @@ describe('명단의 주인', () => {
 
   it('명단에 없는 임직원이 섞이면 거부한다', async () => {
     const { sw, full } = await figma()
-    const owner = await person('책임자')
+    const responsible = await person('책임자')
     await expect(assignAccount(admin, {
       softwareId: sw.id, planId: full.id, personId: null,
       isAdmin: true, consumesSeat: true, isShared: true,
-      ownerId: owner.id, loginId: null,
-      access: [owner.id, '00000000-0000-0000-0000-000000000000'],
+      sharedAccountResponsibleId: responsible.id, loginId: null,
+      access: [responsible.id, '00000000-0000-0000-0000-000000000000'],
     })).rejects.toThrow(Invalid)
     // 계정도 함께 롤백되어야 한다 — 절대 규칙 6.
     expect(await prisma.softwareAccount.count()).toBe(0)
@@ -600,7 +600,7 @@ describe('USER 의 쓰기는 전부 막힌다', () => {
     await expect(updateAccount(user, { id, version: row.version, isAdmin: true }))
       .rejects.toThrow(Forbidden)
     await expect(releaseAccount(user, { id, version: row.version })).rejects.toThrow(Forbidden)
-    await expect(updateSharedOwner(user, { id, version: row.version, ownerId: a.id, access: [a.id] }))
+    await expect(updateSharedAccountResponsible(user, { id, version: row.version, sharedAccountResponsibleId: a.id, access: [a.id] }))
       .rejects.toThrow(Forbidden)
     await expect(recordAccess(user, { accountId: id, personIds: [a.id] })).rejects.toThrow(Forbidden)
     await expect(deletePlan(user, full.id)).rejects.toThrow(Forbidden)

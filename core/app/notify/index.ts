@@ -1,4 +1,4 @@
-// 알림. **기록과 발송을 분리한다** — 메일이 못 가도 시스템 안에는 남아야 한다(05-operations).
+// 알림. **기록과 발송을 분리한다** — 외부 발송이 못 가도 시스템 안에는 남아야 한다(05-operations).
 //
 // 여러 모듈이 알림을 쓰므로 모듈 안에 두지 않는다. 모듈 안에 두면 서로 부르게 되고
 // 층 규칙이 깨진다.
@@ -13,7 +13,7 @@ export type NotifyInput = {
   kind: string
   /** 한 줄 제목. 알림함 목록에 그대로 나간다. */
   title: string
-  /** 본문. 메일로도 이 글이 나간다. */
+  /** 본문. 보낸 글 그대로 남는다 — 나중에 다시 조립하지 않는다(02-data-model). */
   body: string
   /** 무엇에 대한 알림인지. 목록에서 눌러 갈 곳이 있으면 적는다. */
   targetId?: string | null
@@ -28,7 +28,7 @@ export type NotifyInput = {
 /**
  * 알림을 남긴다. **항상 성공한다** — 발송은 나중에 스케줄러가 한다.
  *
- * 발송과 한 트랜잭션에 묶지 않는다. 메일 서버가 느리면 트랜잭션이 그만큼 열려 있고,
+ * 발송과 한 트랜잭션에 묶지 않는다. 받는 쪽이 느리면 트랜잭션이 그만큼 열려 있고,
  * 발송이 실패하면 기록까지 롤백되어 "알림이 있었다는 사실" 자체가 사라진다.
  *
  * @returns 만들었으면 id, 같은 열쇠가 이미 있으면 `null`
@@ -72,8 +72,9 @@ const CLAIM_MS = 5 * 60_000
 /**
  * 보낼 것을 집어 내보낸다. 스케줄러가 1분마다 부른다.
  *
- * 지금은 **외부 발송 경로가 없다** — SMTP·Slack 은 단계 6 이다.
- * 그때까지 `SYSTEM` 채널은 기록만으로 끝난 것으로 본다. 화면이 읽으면 그것이 전달이다.
+ * **앱은 알림을 외부로 보내지 않는다.** 외부 경로는 Slack 하나이고(메일은 보내지 않는다 —
+ * 05-operations "외부 연동"), 그것은 앱 밖에서 운영 경보에만 쓴다(step-9 "Slack 으로 보내는 것" —
+ * 이름이 들어가는 알림은 화면에서만 본다). 그래서 `SYSTEM` 채널은 기록만으로 끝난 것으로 본다.
  */
 export async function flushNotifications(now = new Date()): Promise<{ sent: number; failed: number }> {
   const rows = await prisma.notificationLog.findMany({
@@ -122,7 +123,7 @@ export async function flushNotifications(now = new Date()): Promise<{ sent: numb
 
 /**
  * 채널별 발송. `SYSTEM` 은 화면이 읽는 것으로 끝난다.
- * 메일·Slack 은 단계 6 에서 여기에 붙인다 — **인증 정보는 .env 로만 읽는다.**
+ * 다른 채널은 붙이지 않았다. 붙인다면 Slack 이고(메일은 쓰지 않는다), **인증 정보는 .env 로만 읽는다.**
  */
 async function deliver(channel: string, _title: string, _body: string): Promise<void> {
   if (channel === 'SYSTEM') return

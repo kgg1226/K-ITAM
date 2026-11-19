@@ -70,23 +70,23 @@ describe('계약 대상 — 자산이거나 소프트웨어, 하나만', () => {
 })
 
 describe('계정 — 공용과 개인', () => {
-  it('공용계정에 보유자를 넣으면 막는다', async () => {
-    // 보유자 자리에 실제 사람 id 를 넣는다. 엉뚱한 uuid 를 넣으면 외래키가 먼저 거부해
+  it('공용계정에 사용자를 넣으면 막는다', async () => {
+    // 사용자 자리에 실제 사람 id 를 넣는다. 엉뚱한 uuid 를 넣으면 외래키가 먼저 거부해
     // CHECK 가 사라져도 통과한다.
     await blocked(`insert into software_account
-      (id, software_id, is_shared, person_id, owner_id, consumes_seat, updated_at)
+      (id, software_id, is_shared, person_id, shared_account_responsible_id, consumes_seat, updated_at)
       values (gen_random_uuid(), '${SW}', true, '${PERSON}', '${PERSON}', false, now())`,
       'software_account_shared_person')
   })
 
-  it('개인 계정에 보유자가 없으면 막는다', async () => {
+  it('개인 계정에 사용자가 없으면 막는다', async () => {
     await blocked(`insert into software_account (id, software_id, is_shared, consumes_seat, updated_at)
       values (gen_random_uuid(), '${SW}', false, false, now())`, 'software_account_shared_person')
   })
 
-  it('공용계정은 보유자 없이 받는다 — 책임자는 있어야 한다', async () => {
+  it('공용계정은 사용자 없이 받는다 — 책임자는 있어야 한다', async () => {
     await allowed(`insert into software_account
-      (id, software_id, is_shared, owner_id, plan_id, updated_at)
+      (id, software_id, is_shared, shared_account_responsible_id, plan_id, updated_at)
       values (gen_random_uuid(), '${SW}', true, '${PERSON}', '${PLAN}', now())`)
   })
 })
@@ -220,14 +220,14 @@ describe('계정 — 플랜과 좌석', () => {
     await blocked(`insert into software_account
       (id, software_id, is_shared, consumes_seat, updated_at)
       values (gen_random_uuid(), '${SW}', true, false, now())`,
-      'software_account_shared_owner')
+      'software_account_shared_responsible')
   })
 
   it('개인 계정에는 책임자 칸을 쓰지 않는다', async () => {
     await blocked(`insert into software_account
-      (id, software_id, is_shared, person_id, owner_id, consumes_seat, updated_at)
+      (id, software_id, is_shared, person_id, shared_account_responsible_id, consumes_seat, updated_at)
       values (gen_random_uuid(), '${SW}', false, '${PERSON}', '${PERSON}', false, now())`,
-      'software_account_shared_owner')
+      'software_account_shared_responsible')
   })
 
   it('같은 사람이 같은 플랜을 두 번 갖지 못한다', async () => {

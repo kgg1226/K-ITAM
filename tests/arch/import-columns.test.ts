@@ -53,7 +53,7 @@ describe('CSV 가 바꾸는 칸은 03-flows 14 의 표와 같다', () => {
 
   it('가져오는 칸에 사고·실사·CIA 칸이 없다', () => {
     const fields = Object.values(COLUMNS) as string[]
-    for (const f of ['incidentStatus', 'auditFlag', 'cia', 'ciaC', 'ciaI', 'ciaA', 'ciaSource']) {
+    for (const f of ['incidentStatus', 'auditUnchecked', 'cia', 'ciaC', 'ciaI', 'ciaA', 'ciaSource']) {
       expect(fields).not.toContain(f)
     }
   })

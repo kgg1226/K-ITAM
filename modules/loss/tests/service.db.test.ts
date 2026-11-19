@@ -50,7 +50,7 @@ describe('분실 신고 — 확인 1: 사용자 재확인 (03-flows 8)', () => {
 
   it('관리자는 아무 자산이나 신고한다', async () => {
     const { assetId } = await held()
-    await reportLoss(admin, { assetId, reason: '보유자 연락 두절' })
+    await reportLoss(admin, { assetId, reason: '사용자 연락 두절' })
     expect((await assetOf(assetId)).incidentStatus).toBe('SUSPECT_LOST')
   })
 
@@ -87,11 +87,11 @@ describe('판정 — 확인 2: 관리자 (03-flows 8)', () => {
 
   it('확정하면 분실, 사유가 남고, 운영 상태는 그대로다', async () => {
     const { assetId, version } = await reported()
-    await confirmLoss(admin, { assetId, reason: '보유자 확인, 원격 잠금 실행', version })
+    await confirmLoss(admin, { assetId, reason: '사용자 확인, 원격 잠금 실행', version })
     const a = await assetOf(assetId)
     expect([a.incidentStatus, a.opStatus]).toEqual(['LOST', 'IN_USE'])
     const e = (await events(assetId)).at(-1)!
-    expect([e.type, e.note, e.actorId]).toEqual(['LOST_CONFIRM', '보유자 확인, 원격 잠금 실행', admin.userId])
+    expect([e.type, e.note, e.actorId]).toEqual(['LOST_CONFIRM', '사용자 확인, 원격 잠금 실행', admin.userId])
   })
 
   it('오탐 종결은 없음으로 돌리고 기록은 남긴다', async () => {
@@ -110,9 +110,9 @@ describe('판정 — 확인 2: 관리자 (03-flows 8)', () => {
 
   it('판정을 마치면 실사 미확인 표시도 내린다', async () => {
     const { assetId } = await reported()
-    await prisma.asset.update({ where: { id: assetId }, data: { auditFlag: true } })
+    await prisma.asset.update({ where: { id: assetId }, data: { auditUnchecked: true } })
     await confirmLoss(admin, { assetId, reason: '분실', version: (await assetOf(assetId)).version })
-    expect((await assetOf(assetId)).auditFlag).toBe(false)
+    expect((await assetOf(assetId)).auditUnchecked).toBe(false)
   })
 
   it('표에 없는 판정은 거부한다 — 신고되지 않은 자산을 확정하지 않는다', async () => {

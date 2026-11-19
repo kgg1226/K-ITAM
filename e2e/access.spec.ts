@@ -66,7 +66,7 @@ test.afterAll(async ({ browser }) => { await tidy(browser) })
 test('IP 제한 — 현재 IP 가 미리 채워지고, 켜면 15분 확인 띠가 뜨고, 확인하면 켜짐이 된다', async ({ browser }) => {
   const { ctx, page } = await asIp(browser, HOME)
   await page.goto('/ko/settings/ip')
-  await expect(page.getByText('최고관리자 계정에만 걸리는 제한입니다')).toBeVisible()
+  await expect(page.getByText('시스템 운영자 계정에만 걸리는 제한입니다')).toBeVisible()
   await expect(page.getByText(`지금 접속한 IP: ${HOME}`)).toBeVisible()
 
   const cidr = page.locator('.ip-guard__add input').first()
@@ -87,7 +87,7 @@ test('IP 제한 — 현재 IP 가 미리 채워지고, 켜면 15분 확인 띠�
   await ctx.close()
 })
 
-test('목록 밖의 최고관리자는 막히고, 목록 안에서는 들어간다', async ({ browser }) => {
+test('목록 밖의 시스템 운영자는 막히고, 목록 안에서는 들어간다', async ({ browser }) => {
   // proxy 의 설정 캐시(5초)가 지나기를 기다리지 않도록 몇 번 다시 본다.
   const away = await asIp(browser, AWAY)
   await expect.poll(async () => (await away.ctx.request.get('/ko')).status(), { timeout: 15_000 }).toBe(403)
@@ -101,7 +101,7 @@ test('목록 밖의 최고관리자는 막히고, 목록 안에서는 들어간�
   await home.ctx.close()
 })
 
-test('목록 밖에서의 최고관리자 로그인은 비밀번호가 맞아도 403 이고, 접속 기록에 거부로 남는다', async ({ browser, playwright }) => {
+test('목록 밖에서의 시스템 운영자 로그인은 비밀번호가 맞아도 403 이고, 로그인 이력에 거부로 남는다', async ({ browser, playwright }) => {
   const api = await anonymous(playwright)
   // 시드 비밀번호는 첫 로그인에서 바뀐다. 맞는 쪽이 403, 틀린 쪽은 401 이다.
   // 두 번째 시도는 다른 IP 로 — 같은 IP 면 속도 제한(10초 1회)에 걸려 429 다
@@ -112,10 +112,10 @@ test('목록 밖에서의 최고관리자 로그인은 비밀번호가 맞아도
   await api.dispose()
 
   const { ctx, page } = await asIp(browser, HOME)
-  await page.goto('/ko/settings/access-log?result=BLOCKED')
-  const row = page.locator('.access-log__table tbody tr').filter({ hasText: AWAY }).first()
+  await page.goto('/ko/settings/login-log?result=BLOCKED')
+  const row = page.locator('.login-log__table tbody tr').filter({ hasText: AWAY }).first()
   await expect(row).toContainText('거부')
-  await expect(row).toContainText('허용 목록 밖 최고관리자')
+  await expect(row).toContainText('허용 목록 밖 시스템 운영자')
   await ctx.close()
 })
 
@@ -155,13 +155,13 @@ test('같은 IP 에서 로그인이 1초에 3번 오면 그 IP 만 막히고, �
   expect((await api.get('/ko/login', { headers: { 'x-real-ip': AWAY } })).status()).toBe(200)
 
   const { ctx, page } = await asIp(browser, HOME)
-  await page.goto('/ko/settings/access-log')
-  const row = page.locator('.access-log__blocks tbody tr').filter({ hasText: BURST })
+  await page.goto('/ko/settings/login-log')
+  const row = page.locator('.login-log__blocks tbody tr').filter({ hasText: BURST })
   await expect(row).toHaveCount(1)
   await expect(row).toContainText('로그인 시도 1초에')
   await row.getByRole('button', { name: '차단 해제' }).click()
   await expect(row).toHaveCount(0)
-  await expect(page.locator('.access-log__released')).toContainText(BURST)
+  await expect(page.locator('.login-log__released')).toContainText(BURST)
   await ctx.close()
 
   await expect.poll(async () => (await api.get('/ko/login', { headers: { 'x-real-ip': BURST } })).status(), { timeout: 15_000 }).toBe(200)
@@ -203,12 +203,12 @@ test('로그인 화면은 속도 제한에 걸리면 남은 초를 세고 그동
   await ctx.close()
 })
 
-test('접속 기록은 기기와 "새 기기" 를 보여 준다', async ({ browser }) => {
+test('로그인 이력은 기기와 "새 기기" 를 보여 준다', async ({ browser }) => {
   const { ctx, page } = await asIp(browser, HOME)
-  await page.goto('/ko/settings/access-log?result=SUCCESS')
-  const rows = page.locator('.access-log__table tbody tr')
+  await page.goto('/ko/settings/login-log?result=SUCCESS')
+  const rows = page.locator('.login-log__table tbody tr')
   await expect(rows.first()).toContainText('성공')
   // setup 의 로그인이 처음 보는 브라우저였다 — 새 기기 꼬리표가 하나는 있다
-  await expect(page.locator('.access-log__table .tag', { hasText: '새 기기' }).first()).toBeVisible()
+  await expect(page.locator('.login-log__table .tag', { hasText: '새 기기' }).first()).toBeVisible()
   await ctx.close()
 })

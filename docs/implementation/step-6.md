@@ -10,27 +10,27 @@
 
 | 무엇 | 정한 것 | 고친 문서 |
 |---|---|---|
-| 자동 차단 대상 | **IP 만.** 계정까지 막으면 최고관리자 이메일로 1초에 여섯 번 틀리는 것만으로 하나뿐인 최고관리자가 잠긴다(잠금 공격) | 03-flows 3 · 02-data-model |
-| IP 제한 적용 범위 | **최고관리자만**(`scope = 'SUPERADMIN'`). 세션을 확인한 뒤 검사하고, 목록 밖 최고관리자 로그인은 비밀번호가 맞은 뒤 거부 | 03-flows 1·2 · 02-data-model |
-| 기기 쿠키 추가 확인 | **하지 않는다.** 등록하고 접속 기록에 "새 기기" 표시, 최고관리자의 새 기기면 알림. 수단은 메일·SSO 를 붙일 때 정한다 | 03-flows 1 |
+| 자동 차단 대상 | **IP 만.** 계정까지 막으면 시스템 운영자 이메일로 1초에 여섯 번 틀리는 것만으로 하나뿐인 시스템 운영자가 잠긴다(잠금 공격) | 03-flows 3 · 02-data-model |
+| IP 제한 적용 범위 | **시스템 운영자만**(`scope = 'SUPERADMIN'`). 세션을 확인한 뒤 검사하고, 목록 밖 시스템 운영자 로그인은 비밀번호가 맞은 뒤 거부 | 03-flows 1·2 · 02-data-model |
+| 기기 쿠키 추가 확인 | **하지 않는다.** 등록하고 로그인 이력에 "새 기기" 표시, 시스템 운영자의 새 기기면 알림. 수단은 메일·SSO 를 붙일 때 정한다 | 03-flows 1 |
 | 출처 IP 를 읽는 곳 | `core/http/client-ip.ts` 하나. Better Auth 도 `X-Real-IP` 만 읽게 설정 — 기본값이 `X-Forwarded-For` 였다 | 03-flows 1 · 07-pitfalls 53 |
 | 접근 통제 표의 위치 | `block`·`device_cookie` 도 core(`core-auth.prisma`). proxy 와 로그인 훅이 읽는다. 집행은 `core/app/access`, 화면·설정은 `ip-guard` 모듈 | 02-data-model |
 | 거부 기록 범위 | 로그인 훅까지 온 시도만. 차단 IP 의 요청은 proxy 가 기록 없이 막는다 — 적으면 차단이 DB 쓰기 통로가 된다. 막힌 이유는 `block` 행이 기록이다 | 03-flows 1 |
-| 몰림을 세는 곳 | **proxy, 메모리.** 구현하다 찾았다 — Better Auth 의 로그인 기본 제한(10초 3회)에 걸린 요청은 훅까지 오지 않아, 접속 기록으로 세면 차단이 걸리지 않는다 | 03-flows 3 · 07-pitfalls 54 |
+| 몰림을 세는 곳 | **proxy, 메모리.** 구현하다 찾았다 — Better Auth 의 로그인 기본 제한(10초 3회)에 걸린 요청은 훅까지 오지 않아, 로그인 이력으로 세면 차단이 걸리지 않는다 | 03-flows 3 · 07-pitfalls 54 |
 | 값 (R-9 에서 바뀜) | 단계 6 은 버스트 "1초 5회 초과" 였다. R-9(2026-11-07)에서 **로그인 10초 1회 · 버스트 1초 3회 이상 · 허용 목록 IP 는 버스트 제외**로 확정했다. 정본은 03-flows 1절 "로그인 속도" | 03-flows 1·3 |
 | 해제·영구의 시각 | `block.releasedAt` 추가. `change_log` 에 `BLOCK_RELEASE`·`BLOCK_PERMANENT` | 02-data-model · 03-flows 3·6 |
 | 확인 버튼의 이력 | `IP_GUARD_CONFIRM` 추가 | 03-flows 6 |
 | 자동 원복·복구 스크립트의 이력 | `IP_GUARD_UPDATE`, `source = 'system'`, 수행자 없음 | 03-flows 2 |
 | 현재 IP 를 모를 때 | 켜기 거부 | 03-flows 2 |
-| 복구 스크립트 | `ip-allowlist:disable` 는 `package.json` 에만 있고 파일이 없었다. 만든다. 사무실 NAT 로 최고관리자 IP 까지 막힌 경우를 위해 `ip-block:release` 도 둔다 | 03-flows 2·3 |
+| 복구 스크립트 | `ip-allowlist:disable` 는 `package.json` 에만 있고 파일이 없었다. 만든다. 사무실 NAT 로 시스템 운영자 IP 까지 막힌 경우를 위해 `ip-block:release` 도 둔다 | 03-flows 2·3 |
 | 낙관적 잠금 | `ip_setting`·`block` 에 `version`. 사람이 고치고, `ip_setting` 은 자동 원복도 고친다 | 02-data-model |
-| 메뉴 | 접속 기록(96), IP 제한은 그 탭 | 04-ui · screens |
+| 메뉴 | 로그인 이력(96), IP 제한은 그 탭 | 04-ui · screens |
 
 ## 호출 방향
 
 ```
 proxy.ts ─────────┐
-lib/auth.ts 훅 ───┼→ core/app/access   차단 IP 검사 · 최고관리자 IP 검사 · 로그인 기록 · 기기 · 자동 차단 · 자동 원복
+lib/auth.ts 훅 ───┼→ core/app/access   차단 IP 검사 · 시스템 운영자 IP 검사 · 로그인 기록 · 기기 · 자동 차단 · 자동 원복
                   │        └→ core/infra (Prisma)
 modules/ip-guard (2) ─→ core/app/access  캐시 비우기
        service       ─→ core 표 (ip_setting · ip_allowlist · block · login_log · device_cookie)
@@ -44,7 +44,7 @@ modules/ip-guard (2) ─→ core/app/access  캐시 비우기
 |---|---|---|
 | 6-A | 스키마(`block`·`device_cookie`·`login_log` 두 칸·`version` 둘) · IP 읽는 곳 하나 · Better Auth 헤더 · 가드 | 마이그레이션이 빈 DB 에 올라가고, 헤더를 직접 읽는 파일을 넣으면 가드가 빨개짐 |
 | 6-B | IP 제한 설정 — service·api·화면·15분 유예·자동 원복·설정 권유 띠·복구 스크립트 | 켜고 끌 수 있고, 확인하지 않으면 15분 뒤 풀림. 자기 IP 를 빼는 저장은 거부됨 |
-| 6-C | 접속 기록·기기 쿠키·자동 차단·해제·영구 | 로그인 성공·실패·거부가 화면에 뜨고, 1초 6회면 그 IP 가 403, 해제하면 다시 들어옴 |
+| 6-C | 로그인 이력·기기 쿠키·자동 차단·해제·영구 | 로그인 성공·실패·거부가 화면에 뜨고, 1초 6회면 그 IP 가 403, 해제하면 다시 들어옴 |
 
 ## 검증할 때
 

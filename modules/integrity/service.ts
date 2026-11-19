@@ -130,7 +130,7 @@ async function planRows(ctx: Ctx, rows: RowValues[]): Promise<Planned[]> {
       if (e) errors.push(e)
     }
     const opStatus = v.opStatus ? readOpStatus(v.opStatus) : undefined
-    if (v.opStatus && !opStatus) errors.push(`운영 상태 "${v.opStatus}" 를 모릅니다. 사용 중 · 초기화 대기 · 재고 · 수리 중 · 폐기 중 하나로 적습니다.`)
+    if (v.opStatus && !opStatus) errors.push(`운영 상태 "${v.opStatus}" 를 모릅니다. 사용 중 · 초기화 필요 · 재고 · 수리 중 · 폐기 중 하나로 적습니다.`)
 
     let classId: string | null | undefined
     if (v.classCode) {
@@ -143,8 +143,8 @@ async function planRows(ctx: Ctx, rows: RowValues[]): Promise<Planned[]> {
     if (v.holderEmail) {
       if (!people.has(v.holderEmail)) people.set(v.holderEmail, await findPersonByEmail(ctx, v.holderEmail))
       const p = people.get(v.holderEmail)
-      if (!p) errors.push(`보유자 ${v.holderEmail} 를 임직원에서 찾지 못했습니다.`)
-      else if (p.status === 'LEFT') errors.push(`보유자 ${v.holderEmail} 는 퇴사했습니다. 퇴사자에게는 배정하지 않습니다.`)
+      if (!p) errors.push(`사용자 ${v.holderEmail} 를 임직원에서 찾지 못했습니다.`)
+      else if (p.status === 'LEFT') errors.push(`사용자 ${v.holderEmail} 는 퇴사했습니다. 퇴사자에게는 배정하지 않습니다.`)
       else holderId = p.id
     }
 
@@ -174,7 +174,7 @@ async function planRows(ctx: Ctx, rows: RowValues[]): Promise<Planned[]> {
     let transition: ImportTransition | null = null
     if (plan?.kind === 'ERROR') errors.push(plan.message)
     if (plan?.kind === 'ACTION') {
-      if (plan.action === 'DISPOSE' && !canDisposeAsset(ctx)) errors.push('폐기는 최고관리자만 할 수 있습니다.')
+      if (plan.action === 'DISPOSE' && !canDisposeAsset(ctx)) errors.push('폐기는 시스템 운영자만 할 수 있습니다.')
       if (plan.action === 'ASSIGN' && existing && existing.incidentStatus !== 'NONE') errors.push('사고 상태가 있는 자산은 배정하지 않습니다.')
       transition = { action: plan.action, holderId: plan.holderId, repairTo: plan.repairTo }
       if (plan.action === 'ASSIGN' && plan.holderId && errors.length === 0) {
@@ -225,7 +225,7 @@ function toBatchDto(ctx: Ctx, b: {
     revertedAt: b.revertedAt ? kstStamp(b.revertedAt) : null,
     rowCount: b.rowCount, created: b.createdCount, updated: b.updatedCount, unchanged: b.unchangedCount,
     conflict: b.conflictCount, error: b.errorCount, hasOriginal: b.fileKey !== null, version: b.version,
-    // 되돌리기는 최고관리자만, 적용 뒤 3개월까지(03-flows 14)
+    // 되돌리기는 시스템 운영자만, 적용 뒤 3개월까지(03-flows 14)
     revertable: canRevertImport(ctx) && b.status === 'APPLIED' && b.appliedAt !== null && b.appliedAt > revertDeadline(now),
   }
 }
@@ -366,7 +366,7 @@ export async function listImports(ctx: Ctx): Promise<ImportBatchDto[]> {
   return rows.map((b) => toBatchDto(ctx, b))
 }
 
-// ── 되돌리기 (최고관리자, 3개월) ─────────────────────────
+// ── 되돌리기 (시스템 운영자, 3개월) ─────────────────────────
 
 function requireRevert(ctx: Ctx) {
   if (!canRevertImport(ctx)) throw new NotFound()
@@ -421,7 +421,7 @@ function monthsBefore(now: Date, n: number): Date {
 
 /**
  * 원본 1개월 · 묶음·충돌 적용 뒤 3개월(03-flows 14 "원본과 묶음의 보관"). 묶음마다 원본을 먼저 지우고,
- * 한 트랜잭션에서 행을 바꾸고 `IMPORT_PURGE` 를 남긴다. 원본에 보유자 이메일이 있다 — 지운 기록이 남아야 한다.
+ * 한 트랜잭션에서 행을 바꾸고 `IMPORT_PURGE` 를 남긴다. 원본에 사용자 이메일이 있다 — 지운 기록이 남아야 한다.
  */
 export async function runImportCleanup(now = new Date()): Promise<{ files: number; batches: number }> {
   const store = fileStore()

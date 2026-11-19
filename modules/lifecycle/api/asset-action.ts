@@ -11,7 +11,7 @@ const ActionInput = z.discriminatedUnion('action', [
   z.object({ action: z.literal('RETURN') }),
   z.object({ action: z.literal('WIPE_DONE') }),
   z.object({ action: z.literal('REPAIR_IN') }),
-  z.object({ action: z.literal('REPAIR_OUT'), repairTo: z.enum(['IN_USE', 'WIPE_PENDING']) }),
+  z.object({ action: z.literal('REPAIR_OUT'), repairTo: z.enum(['IN_USE', 'WIPE_REQUIRED']) }),
   z.object({ action: z.literal('DISPOSE') }),
 ])
 

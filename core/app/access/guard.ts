@@ -1,4 +1,4 @@
-// 접근 통제의 집행 — 차단 IP 검사와 최고관리자 IP 검사, 유예 만료 자동 원복.
+// 접근 통제의 집행 — 차단 IP 검사와 시스템 운영자 IP 검사, 유예 만료 자동 원복.
 // proxy.ts 와 로그인 훅이 부른다. 표가 core 에 있는 이유와 같다(02-data-model "접근 통제 표는 core 에 둔다").
 // 설정을 바꾸는 화면과 service 는 ip-guard 모듈이 갖는다.
 
@@ -83,7 +83,7 @@ export const roleCtx = (userId: string, role: string | undefined): Ctx => ({
   userId, role: (role ?? 'USER') as Role, personId: null,
 })
 
-/** 최고관리자가 허용 목록 밖에서 왔는가(03-flows 2). 로그인 전에는 역할을 모르므로 세션 뒤에 부른다. */
+/** 시스템 운영자가 허용 목록 밖에서 왔는가(03-flows 2). 로그인 전에는 역할을 모르므로 세션 뒤에 부른다. */
 export async function isOutsideAllowlist(ctx: Ctx, ip: string | null): Promise<boolean> {
   if (!isIpRestricted(ctx)) return false
   const g = await loadGuard()

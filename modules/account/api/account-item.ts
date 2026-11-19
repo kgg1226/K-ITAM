@@ -11,7 +11,7 @@ const UpdateInput = z
     isAdmin: z.boolean().optional(),
     consumesSeat: z.boolean().optional(),
     loginId: z.string().trim().max(120).nullable().optional(),
-    // 해제는 DELETE 로 받는다. 여기서 CLOSED 를 쓰지 않는다.
+    // 해제는 DELETE 로 받는다. 여기서 RELEASED 를 쓰지 않는다.
     status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
   })
   .refine(

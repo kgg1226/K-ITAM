@@ -41,7 +41,7 @@ export type AssetFilter = {
   incidentStatus?: IncidentStatus
   holderId?: string
   orgId?: string
-  auditFlag?: boolean
+  auditUnchecked?: boolean
   warranty?: DateWindow
   eol?: DateWindow
   q?: string
@@ -69,7 +69,7 @@ function where(f: AssetFilter): Prisma.AssetWhereInput {
     ...(f.incidentStatus ? { incidentStatus: f.incidentStatus } : {}),
     ...(f.holderId ? { holderId: f.holderId } : {}),
     ...(f.orgId ? { holder: { orgId: f.orgId } } : {}),
-    ...(f.auditFlag ? { auditFlag: true } : {}),
+    ...(f.auditUnchecked ? { auditUnchecked: true } : {}),
     ...(warranty ? { warrantyUntil: warranty } : {}),
     ...(eol ? { eolUntil: eol } : {}),
     ...(f.q
@@ -118,7 +118,7 @@ export async function listAssets(ctx: Ctx, f: AssetFilter = {}): Promise<AssetRo
       holderName: r.holder?.name ?? null,
       opStatus: r.opStatus as OpStatus,
       incidentStatus: r.incidentStatus as IncidentStatus,
-      auditFlag: r.auditFlag,
+      auditUnchecked: r.auditUnchecked,
       warrantyUntil,
       warrantyDays: daysUntil(warrantyUntil),
     }
@@ -148,7 +148,7 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     attrDefs,
     opStatus: r.opStatus as OpStatus,
     incidentStatus: r.incidentStatus as IncidentStatus,
-    auditFlag: r.auditFlag,
+    auditUnchecked: r.auditUnchecked,
     holderId: r.holderId, holderName: r.holder?.name ?? null,
     cia: { c: r.ciaC as 1 | 2 | 3, i: r.ciaI as 1 | 2 | 3, a: r.ciaA as 1 | 2 | 3 },
     ciaSource: r.ciaSource as 'INHERITED' | 'MANUAL',
@@ -218,10 +218,10 @@ export async function registerAsset(ctx: Ctx, input: AssetInput): Promise<{ id: 
       name,
       classId: input.classId,
       attrs: input.attrs,
-      // 등록 직후는 보유자 없는 재고다. 배정에서 비로소 등급을 물려받는다.
+      // 등록 직후는 사용자 없는 재고다. 배정에서 비로소 등급을 물려받는다.
       opStatus: 'IN_STOCK',
       incidentStatus: 'NONE',
-      auditFlag: false,
+      auditUnchecked: false,
       holderId: null,
       cia: STOCK_CIA,
       ciaSource: 'INHERITED',
@@ -243,7 +243,7 @@ export async function registerAsset(ctx: Ctx, input: AssetInput): Promise<{ id: 
   })
 }
 
-/** 수정. 상태와 보유자는 여기서 바꾸지 않는다 — 전이 함수만 바꾼다. */
+/** 수정. 상태와 사용자는 여기서 바꾸지 않는다 — 전이 함수만 바꾼다. */
 export async function updateAsset(
   ctx: Ctx,
   input: AssetInput & { id: string; version: number },
@@ -307,7 +307,7 @@ export async function runAction(
   input: {
     id: string; action: Action
     holderId?: string
-    repairTo?: 'IN_USE' | 'WIPE_PENDING'
+    repairTo?: 'IN_USE' | 'WIPE_REQUIRED'
   },
 ): Promise<void> {
   if (input.action === 'DISPOSE') {
@@ -316,7 +316,7 @@ export async function runAction(
     requireWrite(ctx)
   }
 
-  // 배정은 보유자의 상태와 직무 등급을 읽어야 한다. 트랜잭션 밖에서 먼저 읽는다.
+  // 배정은 사용자의 상태와 직무 등급을 읽어야 한다. 트랜잭션 밖에서 먼저 읽는다.
   let grade: { cia: { c: 1 | 2 | 3; i: 1 | 2 | 3; a: 1 | 2 | 3 }; jobRoleId: string } | null = null
   if (input.action === 'ASSIGN' && input.holderId) {
     const target = await getAssignTarget(ctx, input.holderId)
@@ -334,7 +334,7 @@ export async function runAction(
     let after
     switch (input.action) {
       case 'ASSIGN':
-        if (!input.holderId) throw new Invalid('보유자를 골라야 합니다.')
+        if (!input.holderId) throw new Invalid('사용자를 골라야 합니다.')
         after = ruleAssign(before, input.holderId, grade)
         break
       case 'RETURN':
@@ -368,18 +368,18 @@ export async function getDashboard(ctx: Ctx): Promise<DashboardDto> {
   // 이번 달은 한국 달력 기준이다 — UTC 로 세면 월말 오전에 다음 달이 걸린다.
   const { start: monthStart, end: monthEnd } = monthRange()
 
-  const [total, grouped, warrantyThisMonth, wipePending, auditFlagged] = await Promise.all([
+  const [total, grouped, warrantyThisMonth, wipeRequired, auditUncheckedCount] = await Promise.all([
     prisma.asset.count(),
     prisma.asset.groupBy({ by: ['opStatus'], _count: { _all: true } }),
     prisma.asset.count({ where: { warrantyUntil: { gte: monthStart, lte: monthEnd } } }),
-    prisma.asset.count({ where: { opStatus: 'WIPE_PENDING' } }),
-    prisma.asset.count({ where: { auditFlag: true } }),
+    prisma.asset.count({ where: { opStatus: 'WIPE_REQUIRED' } }),
+    prisma.asset.count({ where: { auditUnchecked: true } }),
   ])
 
   return {
     total,
     byStatus: grouped.map((g) => ({ status: g.opStatus as OpStatus, count: g._count._all })),
-    warrantyThisMonth, wipePending, auditFlagged,
+    warrantyThisMonth, wipeRequired, auditUncheckedCount,
   }
 }
 
@@ -489,30 +489,30 @@ export async function getAttachmentFile(ctx: Ctx, id: string): Promise<{ filenam
 const REMIND_LIST_MAX = 20
 
 /**
- * 초기화 대기 알림 — 48시간마다(03-flows 6). 작업은 매일 09:00 에 깨어나고, 1970-01-01 부터 센
- * 한국 날짜가 **짝수인 날에만** 알림을 만든다(05-operations "초기화 대기 알림의 48시간마다").
- * 같은 날 다시 돌면 `dedupeKey` 가 막는다. 초기화 대기인 자산이 없으면 만들지 않는다.
+ * 초기화 필요 알림 — 48시간마다(03-flows 6). 작업은 매일 09:00 에 깨어나고, 1970-01-01 부터 센
+ * 한국 날짜가 **짝수인 날에만** 알림을 만든다(05-operations "초기화 필요 알림의 48시간마다").
+ * 같은 날 다시 돌면 `dedupeKey` 가 막는다. 초기화가 필요한 자산이 없으면 만들지 않는다.
  */
-export async function runWipePendingReminder(
+export async function runWipeRequiredReminder(
   now = new Date(),
 ): Promise<{ due: boolean; pending: number; notified: boolean }> {
   const today = kstToday(now)
   if (dayIndex(today) % 2 !== 0) return { due: false, pending: 0, notified: false }
 
   const rows = await prisma.asset.findMany({
-    where: { opStatus: 'WIPE_PENDING' },
+    where: { opStatus: 'WIPE_REQUIRED' },
     orderBy: { assetNo: 'asc' },
     select: { assetNo: true, name: true },
   })
   if (rows.length === 0) return { due: true, pending: 0, notified: false }
 
-  // 보낸 글 그대로 남으므로 여기서 완성한다(02-data-model). **보유자 이름은 적지 않는다** — 초기화 완료
-  // 전까지 보유자가 남아 있지만, 알림 본문은 1년 남는다. 자산번호로 자산 화면에서 찾으면 된다.
+  // 보낸 글 그대로 남으므로 여기서 완성한다(02-data-model). **사용자 이름은 적지 않는다** — 초기화 완료
+  // 전까지 사용자가 남아 있지만, 알림 본문은 1년 남는다. 자산번호로 자산 화면에서 찾으면 된다.
   const lines = rows.slice(0, REMIND_LIST_MAX).map((a) => `  · ${a.assetNo} ${a.name}`)
   if (rows.length > REMIND_LIST_MAX) lines.push(`  ${ko.wipeRemindMore(rows.length - REMIND_LIST_MAX)}`)
   const id = await notify({
-    kind: 'WIPE_PENDING',
-    dedupeKey: `WIPE_PENDING:${today}`,
+    kind: 'WIPE_REQUIRED',
+    dedupeKey: `WIPE_REQUIRED:${today}`,
     title: ko.wipeRemindTitle(rows.length),
     body: [ko.wipeRemindHead(today), '', ...lines].join('\n'),
   })

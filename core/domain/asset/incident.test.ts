@@ -4,7 +4,7 @@ import type { Asset, IncidentStatus } from './types'
 
 const base: Asset = {
   id: 'a1', version: 0, assetNo: 'NB-2026-0001', serial: null, name: '노트북', classId: null, attrs: {},
-  opStatus: 'IN_USE', incidentStatus: 'NONE', auditFlag: false, holderId: 'p1',
+  opStatus: 'IN_USE', incidentStatus: 'NONE', auditUnchecked: false, holderId: 'p1',
   cia: { c: 2, i: 2, a: 2 }, ciaSource: 'INHERITED', inheritedFrom: null,
   warrantyUntil: null, eolUntil: null, model: null, osProduct: null, osRelease: null, osEdition: null,
 }
@@ -40,13 +40,13 @@ describe('사고 상태와 다른 축', () => {
   })
 
   it('판정을 마치면 실사 미확인 표시를 내린다 — 확정이든 종결이든', () => {
-    const flagged = { ...base, incidentStatus: 'INVESTIGATING' as const, auditFlag: true }
-    expect(applyIncident(flagged, 'CONFIRM').auditFlag).toBe(false)
-    expect(applyIncident(flagged, 'DISMISS').auditFlag).toBe(false)
+    const flagged = { ...base, incidentStatus: 'INVESTIGATING' as const, auditUnchecked: true }
+    expect(applyIncident(flagged, 'CONFIRM').auditUnchecked).toBe(false)
+    expect(applyIncident(flagged, 'DISMISS').auditUnchecked).toBe(false)
   })
 
   it('신고와 승격은 실사 표시를 건드리지 않는다', () => {
-    expect(applyIncident({ ...base, auditFlag: true }, 'ESCALATE').auditFlag).toBe(true)
-    expect(applyIncident({ ...base, auditFlag: true }, 'REPORT').auditFlag).toBe(true)
+    expect(applyIncident({ ...base, auditUnchecked: true }, 'ESCALATE').auditUnchecked).toBe(true)
+    expect(applyIncident({ ...base, auditUnchecked: true }, 'REPORT').auditUnchecked).toBe(true)
   })
 })

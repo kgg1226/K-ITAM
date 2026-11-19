@@ -622,7 +622,7 @@ export async function deleteContract(ctx: Ctx, id: string): Promise<void> {
       throw new Conflict(`결제 기록이 ${payments}건 있어 지울 수 없습니다. 해지 처리를 쓰세요.`)
     }
     const attachments = await tx.attachment.count({ where: { contractId: id } })
-    if (attachments > 0) throw new Conflict(`첨부가 ${attachments}건 있어 지울 수 없습니다.`)
+    if (attachments > 0) throw new Conflict(`첨부자료가 ${attachments}건 있어 지울 수 없습니다.`)
 
     await tx.contract.delete({ where: { id } })
     await writeChangeLog(tx, ctx, {

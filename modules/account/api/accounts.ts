@@ -13,7 +13,7 @@ const AssignInput = z.object({
   isAdmin: z.boolean(),
   consumesSeat: z.boolean(),
   isShared: z.boolean(),
-  ownerId: Uuid.nullable(),
+  sharedAccountResponsibleId: Uuid.nullable(),
   loginId: z.string().trim().max(120).nullable(),
   /** 공용계정이면 접근 가능자 명단. 비어 있으면 service 가 거부한다. */
   access: z.array(Uuid).max(200).optional(),
@@ -25,8 +25,8 @@ const Query = z.object({
   planId: Uuid.optional(),
   // 공용계정 화면이 서버에서 공용계정만 받을 수 있게 둔다.
   isShared: zFlag.optional(),
-  status: z.enum(['ACTIVE', 'SUSPENDED', 'CLOSED']).optional(),
-  includeClosed: zFlag.optional(),
+  status: z.enum(['ACTIVE', 'SUSPENDED', 'RELEASED']).optional(),
+  includeReleased: zFlag.optional(),
 })
 
 export const GET = handler(async (req: Request) => {

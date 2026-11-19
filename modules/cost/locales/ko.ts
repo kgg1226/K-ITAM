@@ -70,7 +70,7 @@ export const ko = {
   seatYes: '사용',
   seatNo: '안 씀',
   isAdmin: '관리자',
-  owner: '책임자',
+  responsible: '책임자',
 
   costTitle: '비용',
   paidLabel: '실제 지출',
