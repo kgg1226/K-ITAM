@@ -95,3 +95,97 @@ export function validateAttrValues(
   }
   return errors
 }
+
+// ── 분류 옮기기(03-flows 20, 03-decisions 6-3) ─────────────────────
+
+/** 분류 트리의 한 줄 — 옮기기 계획에 필요한 칸만. */
+export type ClassLink = { id: string; parentId: string | null; level: number }
+
+/** 옮기기를 막는 까닭. 화면의 말은 locales 의 `moveBlocked` 에 있다. */
+export type MoveBlock = 'INTO_ITSELF' | 'SAME_PARENT' | 'TOO_DEEP' | 'PARENT_HAS_ASSETS'
+
+export type MovePlan =
+  | {
+      ok: true
+      /** 옮기는 분류와 그 하위 분류 전체의 id. 옮기는 분류가 맨 앞이다. */
+      subtree: string[]
+      fromLevel: number
+      toLevel: number
+      /** 옮긴 뒤 하위까지 세어 가장 깊은 단계. */
+      deepest: number
+    }
+  | { ok: false; reason: Exclude<MoveBlock, 'PARENT_HAS_ASSETS'>; deepest?: number }
+
+/** 분류는 3단계까지다(02-data-model "classification"). */
+export const MAX_CLASS_LEVEL = 3
+
+/** `id` 와 그 아래 분류 전체. 옮기는 분류가 맨 앞이다. 상위 관계가 고리를 이뤄도 끝난다. */
+export function subtreeOf(rows: ClassLink[], id: string): string[] {
+  const kids = new Map<string, string[]>()
+  for (const r of rows) {
+    if (r.parentId) kids.set(r.parentId, [...(kids.get(r.parentId) ?? []), r.id])
+  }
+  const out: string[] = []
+  const seen = new Set<string>()
+  const stack = [id]
+  while (stack.length > 0) {
+    const cur = stack.shift()!
+    if (seen.has(cur)) continue
+    seen.add(cur)
+    out.push(cur)
+    stack.push(...(kids.get(cur) ?? []))
+  }
+  return out
+}
+
+/**
+ * 옮기기 계획. 막는 경우 셋을 본다 — 자기 자신이나 하위 아래로, 지금 상위와 같은 곳으로,
+ * 옮긴 뒤 하위까지 세어 3단계를 넘는 곳으로. 넷째(새 상위가 자산이 붙은 말단)는 자산 수가 있어야 하므로 service 가 본다.
+ *
+ * `newParentId` 가 null 이면 맨 위(대분류)로 옮긴다. `rows` 에 `id` 와 `newParentId` 가 있어야 한다.
+ */
+export function planClassMove(rows: ClassLink[], id: string, newParentId: string | null): MovePlan {
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  const moving = byId.get(id)
+  if (!moving) throw new Error(`분류 ${id} 가 목록에 없다`)
+  const subtree = subtreeOf(rows, id)
+  if (newParentId !== null && subtree.includes(newParentId)) return { ok: false, reason: 'INTO_ITSELF' }
+  if ((moving.parentId ?? null) === newParentId) return { ok: false, reason: 'SAME_PARENT' }
+
+  const parent = newParentId === null ? null : byId.get(newParentId)
+  if (newParentId !== null && !parent) throw new Error(`분류 ${newParentId} 가 목록에 없다`)
+  const toLevel = parent ? parent.level + 1 : 1
+  const below = Math.max(...subtree.map((x) => byId.get(x)!.level)) - moving.level
+  const deepest = toLevel + below
+  if (deepest > MAX_CLASS_LEVEL) return { ok: false, reason: 'TOO_DEEP', deepest }
+  return { ok: true, subtree, fromLevel: moving.level, toLevel, deepest }
+}
+
+/** 한 분류의 속성이 옮기기 전과 뒤에 어떻게 다른가. 두 목록은 상속을 적용한 것(`mergeAttrDefs`)이다. */
+export type AttrDiff = {
+  /** 앞에는 있고 뒤에는 없는 속성. 값은 지우지 않고 보관한다(6-3 ㄷ (가)). */
+  removed: AttrDefDto[]
+  /** 뒤에서 필수인데 앞에는 없거나 필수가 아니던 속성. */
+  newlyRequired: AttrDefDto[]
+  /** 같은 키인데 형식이 바뀐 속성. 이미 들어간 값이 새 형식에 맞지 않을 수 있다. */
+  typeChanged: { before: AttrDefDto; after: AttrDefDto }[]
+}
+
+export function diffAttrDefs(before: AttrDefDto[], after: AttrDefDto[]): AttrDiff {
+  const b = new Map(before.map((d) => [d.key, d]))
+  const a = new Map(after.map((d) => [d.key, d]))
+  return {
+    removed: before.filter((d) => !a.has(d.key)),
+    newlyRequired: after.filter((d) => d.required && !b.get(d.key)?.required),
+    typeChanged: after.flatMap((d) => {
+      const old = b.get(d.key)
+      return old && old.type !== d.type ? [{ before: old, after: d }] : []
+    }),
+  }
+}
+
+/** 속성 값이 비었나. 공백만 있는 글자도 빈 값이다 — `validateAttrValues` 와 같은 기준이다. */
+export function isEmptyAttrValue(raw: unknown): boolean {
+  const v = typeof raw === 'string' ? raw.trim() : raw
+  return v === undefined || v === null || v === ''
+}

@@ -41,6 +41,7 @@ export async function 동사명사(ctx: Ctx, input: Input): Promise<Dto> {
 | `check` · `close` | 실사 항목 확인(`AUDIT_CHECK`) · 실사 회차 마감(`AUDIT_ROUND_CLOSE`). 회차 열기는 `create` |
 | `apply` · `discard` · `revert` | CSV 가져오기 적용(`IMPORT_APPLY`) · 버리기(`IMPORT_DISCARD`) · 되돌리기(`IMPORT_REVERT`). 올리기는 `create`(`IMPORT_UPLOAD`). 퇴사 되돌리기(`revertPersonLeft`, `PERSON_STATUS`, R-23)도 `revert` 다 |
 | `regrade` | 등급 재산정 |
+| `move` | 분류를 다른 상위 아래로 옮김(`CLASS_MOVE`, 03-flows 20) — 상위와 하위 전체의 단계를 바꾼다. 이름 · 코드 수정(`update`)과 나눈다. 옮기기 전 미리보기는 `get`(`getClassMoveImpact`) |
 | `dispose` | 퇴사자 파기(`PERSON_DISPOSE`) — 보유기간이 지난 사람의 이름 · 이메일을 되돌릴 수 없게 가린다(2026-11-19, 03-flows 18). 지우는 것이 아니라 `delete` 가 아니다 |
 
 새 동사가 필요하면 이 표에 먼저 적는다.

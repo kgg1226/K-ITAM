@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { childLevel, isValidCode, isValidKey, mergeAttrDefs, validateAttrValues } from './rules'
+import {
+  childLevel, diffAttrDefs, isEmptyAttrValue, isValidCode, isValidKey, mergeAttrDefs, planClassMove, subtreeOf,
+  validateAttrValues, type ClassLink,
+} from './rules'
 import type { AttrDefDto } from './dto'
 
 const def = (o: Partial<AttrDefDto>): AttrDefDto => ({
@@ -132,5 +135,63 @@ describe('상속 표시 순서', () => {
     expect(merged.map((d) => d.key)).toEqual(['ssd', 'ram'])
     expect(merged[1].label).toBe('하위 램')
     expect(merged[1].inherited).toBe(false)
+  })
+})
+
+describe('분류 옮기기 계획(03-flows 20)', () => {
+  // 대 A ─ 중 B ─ 소 C,  대 D ─ 중 E,  대 F
+  const rows: ClassLink[] = [
+    { id: 'A', parentId: null, level: 1 }, { id: 'B', parentId: 'A', level: 2 }, { id: 'C', parentId: 'B', level: 3 },
+    { id: 'D', parentId: null, level: 1 }, { id: 'E', parentId: 'D', level: 2 },
+    { id: 'F', parentId: null, level: 1 },
+  ]
+
+  it('하위 분류 전체를 옮기는 분류부터 모은다', () => {
+    expect(subtreeOf(rows, 'A')).toEqual(['A', 'B', 'C'])
+    expect(subtreeOf(rows, 'C')).toEqual(['C'])
+  })
+
+  it('중분류를 대분류로 올리면 하위도 한 단계 올라간다', () => {
+    expect(planClassMove(rows, 'B', null)).toEqual({ ok: true, subtree: ['B', 'C'], fromLevel: 2, toLevel: 1, deepest: 2 })
+  })
+
+  it('다른 대분류 아래로 같은 단계로 옮긴다', () => {
+    expect(planClassMove(rows, 'B', 'D')).toMatchObject({ ok: true, toLevel: 2, deepest: 3 })
+  })
+
+  it('하위까지 세어 3단계를 넘으면 막는다 — 대 A(중·소 포함)를 대 F 아래로', () => {
+    expect(planClassMove(rows, 'A', 'F')).toEqual({ ok: false, reason: 'TOO_DEEP', deepest: 4 })
+    // 하위가 없는 대분류는 내려갈 수 있다
+    expect(planClassMove(rows, 'F', 'E')).toMatchObject({ ok: true, toLevel: 3, deepest: 3 })
+  })
+
+  it('자기 자신이나 자기 하위 아래로는 막는다', () => {
+    expect(planClassMove(rows, 'A', 'A')).toEqual({ ok: false, reason: 'INTO_ITSELF' })
+    expect(planClassMove(rows, 'A', 'C')).toEqual({ ok: false, reason: 'INTO_ITSELF' })
+  })
+
+  it('지금 상위와 같은 곳은 막는다 — 맨 위에서 맨 위도', () => {
+    expect(planClassMove(rows, 'B', 'A')).toEqual({ ok: false, reason: 'SAME_PARENT' })
+    expect(planClassMove(rows, 'F', null)).toEqual({ ok: false, reason: 'SAME_PARENT' })
+  })
+})
+
+describe('옮기면 바뀌는 속성', () => {
+  it('빠지는 것 · 새로 필수인 것 · 형식이 바뀌는 것을 가른다', () => {
+    const before = [def({ key: 'ram' }), def({ key: 'os', required: false }), def({ key: 'size', type: 'number' })]
+    const after = [def({ key: 'os', required: true }), def({ key: 'size', type: 'text' }), def({ key: 'tag', required: true })]
+    const d = diffAttrDefs(before, after)
+    expect(d.removed.map((x) => x.key)).toEqual(['ram'])
+    expect(d.newlyRequired.map((x) => x.key)).toEqual(['os', 'tag'])
+    expect(d.typeChanged.map((x) => [x.after.key, x.before.type, x.after.type])).toEqual([['size', 'number', 'text']])
+  })
+
+  it('이미 필수이던 속성은 새로 필수가 아니다', () => {
+    expect(diffAttrDefs([def({ key: 'os', required: true })], [def({ key: 'os', required: true })]).newlyRequired).toEqual([])
+  })
+
+  it('빈 값은 속성 검증과 같은 기준이다 — 공백만 있는 글자도 비었다', () => {
+    expect([undefined, null, '', '  '].map(isEmptyAttrValue)).toEqual([true, true, true, true])
+    expect([0, false, 'a'].map(isEmptyAttrValue)).toEqual([false, false, false])
   })
 })
