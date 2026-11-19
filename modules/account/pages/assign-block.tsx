@@ -1,8 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import type { AssignChoicesDto, JobRolePickDto } from '../dto'
 import { ko } from '../locales/ko'
+import { sendAssign } from './assign-send'
+import { JobRolePick } from './job-role-pick'
 
 type Opt = { id: string; name: string }
 
@@ -13,16 +16,24 @@ type Opt = { id: string; name: string }
  * 사람 목록 위에 이름 검색 · 전체 선택 · 전체 해제가 있다(04-usage-feedback 15). **전체 선택은 검색으로
  * 좁힌 목록에만 걸린다** — 보이지 않는 사람이 함께 골라지지 않게. 화면 안의 일이라 service 는 그대로다.
  *
+ * **직무로 고른다**(17). 직무를 고르면 그 직무의 재직자가 체크된 채 더해진다 — 이미 고른 사람은 그대로다.
+ * 직무로 들어오지 않는 사람(직무 없는 재직자 · 휴직자)은 수를 적고 이름으로 더하게 한다.
+ *
+ * **이 묶음은 하나다.** 소프트웨어 현황·상세(`cost`)와 계정 관리가 `ui.ts` 로 가져다 쓴다(03-flows 10).
+ *
  * 관리자 여부와 좌석 소비는 별개 축이라 각각 켠다. 관리 전용 계정은 플랜 없이
  * 좌석을 끄고 만든다.
  */
 export function AssignBlock({
-  softwareId, plans, people,
+  softwareId, plans, choices,
 }: {
   softwareId: string
   plans: Opt[]
-  people: Opt[]
+  /** 고를 사람과 직무별 재직자. `getAssignChoices` 가 만든 것을 그대로 받는다. */
+  choices: AssignChoicesDto
 }) {
+  const people = choices.people
+  const uid = useId()
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -49,6 +60,17 @@ export function AssignBlock({
     setPicked((prev) => [...new Set([...prev, ...shown.map((p) => p.id)])])
   }
 
+  /** 직무의 재직자를 더한다. 이미 고른 사람은 그대로 — 직무 둘을 차례로 고르면 합쳐진다. */
+  function pickJobRole(role: JobRolePickDto) {
+    setPicked((prev) => [...new Set([...prev, ...role.activePersonIds])])
+    setDone(ko.jobRolePeoplePicked(role.name, role.activePersonIds.length))
+  }
+
+  const outside =
+    choices.activeWithoutJobRole + choices.onLeave > 0
+      ? ko.jobRolePeopleOutside(choices.activeWithoutJobRole, choices.onLeave)
+      : ''
+
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (picked.length === 0) {
@@ -63,28 +85,20 @@ export function AssignBlock({
     const failed: string[] = []
     let over = 0
     for (const personId of picked) {
-      const res = await fetch('/api/account/accounts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          softwareId,
-          planId: planId || null,
-          personId,
-          isAdmin,
-          consumesSeat,
-          isShared: false,
-          sharedAccountResponsibleId: null,
-          // 식별자는 여러 명에게 같은 값을 붙일 수 없다. 한 명일 때만 보낸다.
-          loginId: picked.length === 1 ? loginId.trim() || null : null,
-        }),
+      const r = await sendAssign({
+        softwareId,
+        planId: planId || null,
+        personId,
+        isAdmin,
+        consumesSeat,
+        // 식별자는 여러 명에게 같은 값을 붙일 수 없다. 한 명일 때만 보낸다.
+        loginId: picked.length === 1 ? loginId.trim() || null : null,
       })
-      if (!res.ok) {
-        const j = await res.json().catch(() => ({ message: ko.failed }))
-        failed.push(`${people.find((p) => p.id === personId)?.name ?? personId}: ${j.message}`)
+      if (!r.ok) {
+        failed.push(`${people.find((p) => p.id === personId)?.name ?? personId}: ${r.message}`)
         continue
       }
-      const r = await res.json().catch(() => null)
-      if (r?.over > 0) over = r.over
+      if (r.over > 0) over = r.over
     }
 
     setBusy(false)
@@ -125,6 +139,7 @@ export function AssignBlock({
             <span className="assign__count">{ko.picked(picked.length)}</span>
           </div>
         )}
+        {people.length > 0 && <JobRolePick jobRoles={choices.jobRoles} onPick={pickJobRole} outside={outside} />}
         <div className="shared-card__people">
           {people.length === 0 ? (
             <p className="empty">{ko.noPeople}</p>
@@ -143,8 +158,8 @@ export function AssignBlock({
 
       <div className="inline-form">
         <div>
-          <label htmlFor="assign-plan">{ko.colPlan}</label>
-          <select id="assign-plan" value={planId} onChange={(e) => setPlanId(e.target.value)}>
+          <label htmlFor={`${uid}-plan`}>{ko.colPlan}</label>
+          <select id={`${uid}-plan`} value={planId} onChange={(e) => setPlanId(e.target.value)}>
             <option value="">{ko.noPlanOption}</option>
             {plans.map((p) => (
               <option key={p.id} value={p.id}>
@@ -155,9 +170,9 @@ export function AssignBlock({
         </div>
         {picked.length === 1 && (
           <div>
-            <label htmlFor="assign-login">{ko.colLoginId}</label>
+            <label htmlFor={`${uid}-login`}>{ko.colLoginId}</label>
             <input
-              id="assign-login" maxLength={120} value={loginId}
+              id={`${uid}-login`} maxLength={120} value={loginId}
               onChange={(e) => setLoginId(e.target.value)}
             />
           </div>

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ensureSeatFixture } from './helpers'
+import { SEAT_SW, ensureSeatFixture } from './helpers'
 
 /**
  * 좌석과 관리자는 **별개 축**이다(03-flows 10). 좌석을 끄면 집계가 줄고
@@ -17,8 +17,11 @@ test('좌석 토글은 집계를 바꾸고 관리자 토글은 바꾸지 않는�
    * `:checked` 필터로 매번 다시 찾으면 좌석을 끈 뒤에는 그 행이 걸리지 않아
    * 되돌리기가 조용히 다른 행에 걸린다.
    */
+  // **자기 고정 데이터의 행만** 고른다. 다른 테스트가 상한 없는 플랜에 남긴 행을 고르면
+  // 좌석을 꺼도 숫자(`n / 무제한` 의 이용자 수)가 그대로라 이 검사가 엉뚱하게 실패한다.
   const candidates = page
     .locator('.accounts tbody tr')
+    .filter({ hasText: SEAT_SW })
     .filter({ has: page.locator('td input[aria-label="좌석"]:checked') })
     .filter({ hasNot: page.locator('td select[aria-label="플랜"] option:checked:text-is("플랜 없음")') })
   expect(await candidates.count(), '좌석을 쓰는 행이 없다').toBeGreaterThan(0)
@@ -31,6 +34,7 @@ test('좌석 토글은 집계를 바꾸고 관리자 토글은 바꾸지 않는�
     if (
       (await seat.count()) > 0 && (await seat.isChecked()) &&
       ((await plan.textContent()) ?? '') !== '플랜 없음' &&
+      ((await all.nth(i).locator('td').nth(2).textContent())?.trim() ?? '') === SEAT_SW &&
       ((await all.nth(i).locator('td').nth(1).textContent())?.trim() ?? '') === key
     ) {
       index = i

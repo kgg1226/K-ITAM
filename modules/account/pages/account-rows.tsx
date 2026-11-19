@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import type { AccountDto } from '../dto'
+import type { AccountDto, JobRolePickDto } from '../dto'
 import { ko } from '../locales/ko'
+import { JobRolePick } from './job-role-pick'
 
 type PlanOpt = { id: string; softwareId: string; name: string }
 
@@ -34,9 +35,11 @@ function byPlan(rows: AccountDto[], plans: PlanOpt[]): Group[] {
  *
  * @param groupByPlan 플랜별로 나눠 묶음마다 이용자 수를 단다(소프트웨어 상세)
  * @param showSoftware 소프트웨어 열. 한 소프트웨어의 화면에서는 끈다
+ * @param jobRoles 주면 "직무로 고르기" 가 나온다. **한 소프트웨어의 계정만 담긴 표에만 준다** —
+ *   여러 소프트웨어가 섞인 표에서 직무로 고르면 그 사람들의 모든 계정이 골라져 뜻한 것보다 많이 풀린다(03-flows 10).
  */
 export function AccountRows({
-  rows, plans, canWrite, showPerson, showSoftware = true, groupByPlan = false,
+  rows, plans, canWrite, showPerson, showSoftware = true, groupByPlan = false, jobRoles,
 }: {
   rows: AccountDto[]
   plans: PlanOpt[]
@@ -44,6 +47,7 @@ export function AccountRows({
   showPerson: boolean
   showSoftware?: boolean
   groupByPlan?: boolean
+  jobRoles?: JobRolePickDto[]
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState('')
@@ -90,6 +94,20 @@ export function AccountRows({
   /** 일괄 해제. 한 건이 막혀도 나머지는 해제한다 — 어디까지 됐는지 알려준다. */
   const [checked, setChecked] = useState<string[]>([])
   const [bulkDone, setBulkDone] = useState('')
+
+  // 직무로 고를 수 있는 계정 — 해제되지 않은 개인 계정이고, 사용자가 어느 직무의 재직자다.
+  const open = rows.filter((r) => r.status !== 'RELEASED' && !r.isShared && r.personId)
+  const inRole = new Set((jobRoles ?? []).flatMap((r) => r.activePersonIds))
+  const outsideCount = open.filter((r) => !inRole.has(r.personId!)).length
+
+  /** 직무의 재직자가 든 계정을 더한다. 이미 고른 것은 그대로 — 고른 뒤 빼고 더할 수 있다. */
+  function pickJobRole(role: JobRolePickDto) {
+    const members = new Set(role.activePersonIds)
+    const ids = open.filter((r) => members.has(r.personId!)).map((r) => r.id)
+    setChecked((prev) => [...new Set([...prev, ...ids])])
+    setError('')
+    setBulkDone(ko.jobRoleAccountsPicked(role.name, ids.length))
+  }
 
   async function releaseMany() {
     setBusy('bulk')
@@ -261,6 +279,13 @@ export function AccountRows({
 
   return (
     <>
+      {canWrite && jobRoles && open.length > 0 && (
+        <JobRolePick
+          jobRoles={jobRoles}
+          onPick={pickJobRole}
+          outside={outsideCount > 0 ? ko.jobRoleAccountsOutside(outsideCount) : ''}
+        />
+      )}
       {canWrite && checked.length > 0 && (
         <div className="accounts__bulk">
           <span>{ko.picked(checked.length)}</span>

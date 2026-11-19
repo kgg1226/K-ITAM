@@ -2,8 +2,8 @@ import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canManageAccount, canSeeCost } from '@/core/domain/auth/policy'
 import { dayClass, dayText } from '@/core/domain/day'
-import { listSoftware, type SoftwareType } from '@/modules/account/reads'
-import { SoftwareNew } from '@/modules/account/ui'
+import { getAssignChoices, listSoftware, type SoftwareType } from '@/modules/account/reads'
+import { AssignBlock, SoftwareNew } from '@/modules/account/ui'
 import { getTargetCosts } from '../service'
 import { monthOf } from '../rules'
 import { kstToday } from '@/core/domain/day'
@@ -24,6 +24,9 @@ function pick<T extends string>(value: string | undefined, allowed: readonly T[]
  *
  * **비용 권한이 없으면 비용을 묻지도 않는다** — 호출해 두고 값을 숨기면 404 가 돌아와
  * 화면 전체가 빈다(07-permissions).
+ *
+ * 카드마다 할당 묶음이 있다(04-usage-feedback 14). 상세와 **같은 묶음**을 `account/ui.ts` 로 가져온다.
+ * 해제는 상세에서 한다 — 목록에 계정 표를 펼치지 않는다(screens.md).
  */
 export default async function SoftwareListPage(props: {
   params: Promise<{ locale: string }>
@@ -35,10 +38,14 @@ export default async function SoftwareListPage(props: {
   const showCost = canSeeCost(ctx)
   const canWrite = canManageAccount(ctx)
 
-  const rows = await listSoftware(ctx, {
-    type: pick(q.type, TYPES),
-    q: q.q?.trim() || undefined,
-  })
+  const [rows, choices] = await Promise.all([
+    listSoftware(ctx, {
+      type: pick(q.type, TYPES),
+      q: q.q?.trim() || undefined,
+    }),
+    // 고를 사람은 한 번만 읽는다 — 카드마다 읽지 않는다.
+    canWrite ? getAssignChoices(ctx) : Promise.resolve(null),
+  ])
 
   let costs = new Map<string, TargetCostDto>()
   if (showCost && rows.length > 0) {
@@ -168,6 +175,16 @@ export default async function SoftwareListPage(props: {
                     </>
                   )}
                 </dl>
+
+                {choices && (
+                  <div className="software__assign">
+                    <AssignBlock
+                      softwareId={s.id}
+                      plans={s.plans.map((p) => ({ id: p.id, name: p.name }))}
+                      choices={choices}
+                    />
+                  </div>
+                )}
               </li>
             )
           })}

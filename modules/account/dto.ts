@@ -111,3 +111,26 @@ export type SeatCountDto = {
   used: number
   over: number
 }
+
+/** 직무 하나와 그 직무의 재직자. 직무로 고르면 이 사람들이 골라진다(03-flows 10 "여러 건을 한 번에"). */
+export type JobRolePickDto = {
+  jobRoleId: string
+  name: string
+  /** `ACTIVE` 인 사람만. 휴직자는 계정을 그대로 두는 사람이라 넣지 않는다. */
+  activePersonIds: string[]
+}
+
+/**
+ * 할당 묶음이 고를 수 있는 것. 소프트웨어 현황·상세와 계정 관리가 모두 이것 하나를 받는다.
+ * 이메일은 담지 않는다 — 고르는 데 이름이면 된다(절대 규칙 2).
+ */
+export type AssignChoicesDto = {
+  /** 계정을 줄 수 있는 사람 — 퇴사자를 뺀 재직자와 휴직자. 이름으로 고른다. */
+  people: { id: string; name: string }[]
+  /** 재직자가 한 명이라도 있는 직무. 이름 순. */
+  jobRoles: JobRolePickDto[]
+  /** 재직자 가운데 직무가 없어 직무로 고를 수 없는 사람 수. */
+  activeWithoutJobRole: number
+  /** 휴직자 수. 직무로 고르지 않는다 — 이름으로는 고를 수 있다. */
+  onLeave: number
+}
