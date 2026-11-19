@@ -4,8 +4,12 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { canManageClassification, canReadClassification } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
-import type { AttrDefDto, AttrType, ClassDto, ClassNodeDto } from './dto'
-import { ATTR_TYPES, childLevel, isValidCode, isValidKey, mergeAttrDefs } from './rules'
+import { countAssetsInClass, listAssetAttrsInClasses } from '@/core/app/asset/by-class'
+import type { AttrDefDto, AttrType, ClassDto, ClassMoveImpactDto, ClassNodeDto, MovedAttrDto } from './dto'
+import {
+  ATTR_TYPES, childLevel, diffAttrDefs, isEmptyAttrValue, isValidCode, isValidKey, mergeAttrDefs, planClassMove,
+} from './rules'
+import { ko } from './locales/ko'
 
 /** 분류 트리는 3단계다. 체인을 따라갈 때 이 횟수를 넘으면 데이터가 깨진 것이다. */
 const MAX_DEPTH = 3
@@ -345,6 +349,173 @@ export async function deleteAttrDef(ctx: Ctx, id: string): Promise<void> {
       entity: 'attr_def', entityId: id,
       type: 'ATTR_DELETE', label: `${d.label} (${d.key})`,
       action: 'DELETE', before: d,
+    })
+  })
+}
+
+// ── 옮기기(03-flows 20, 03-decisions 6-3) ────────────────────────────
+
+type Db = Prisma.TransactionClient
+
+/**
+ * 옮기기 계획과 미리보기를 한 번에 만든다. 미리보기(`getClassMoveImpact`)와 확정(`moveClass`)이 같은 계산을 쓴다 —
+ * 확정은 자기 트랜잭션(`tx`) 안에서 다시 계산해, 미리보기 뒤에 바뀐 것(새로 붙은 자산 등)을 놓치지 않는다.
+ * 분류와 속성 정의는 수백 줄을 넘지 않으므로 통째로 읽어 메모리에서 따진다.
+ */
+async function readMove(db: Db, id: string, newParentId: string | null) {
+  const rows = await db.classification.findMany({
+    select: { id: true, parentId: true, level: true, name: true, code: true, version: true },
+  })
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  const moving = byId.get(id)
+  if (!moving) throw new NotFound(id)
+  if (newParentId !== null && !byId.has(newParentId)) throw new NotFound(newParentId)
+
+  /** 맨 위부터 `cid` 까지. 상위 관계가 끊겨 고리가 생겨도 단계 수를 넘으면 멈춘다. */
+  const pathOf = (cid: string | null) => {
+    const out: typeof rows = []
+    let cur = cid ? byId.get(cid) : undefined
+    while (cur && out.length <= MAX_DEPTH) {
+      out.unshift(cur)
+      cur = cur.parentId ? byId.get(cur.parentId) : undefined
+    }
+    return out
+  }
+
+  const plan = planClassMove(rows, id, newParentId)
+  const base: ClassMoveImpactDto = {
+    classId: id, version: moving.version,
+    fromParentPath: pathOf(moving.parentId).map((c) => c.name),
+    toParentPath: pathOf(newParentId).map((c) => c.name),
+    fromLevel: moving.level,
+    toLevel: newParentId === null ? 1 : byId.get(newParentId)!.level + 1,
+    childClasses: 0, assets: 0, removed: [], newlyRequired: [], typeChanged: [], blocked: null,
+  }
+  if (!plan.ok) return { impact: { ...base, blocked: plan.reason }, plan: null, moving }
+
+  // 새 상위가 자산이 붙은 말단이면 막는다 — 자산은 말단 분류에만 붙는다(02-data-model "classification").
+  let blocked: ClassMoveImpactDto['blocked'] = null
+  if (newParentId !== null && !rows.some((r) => r.parentId === newParentId)) {
+    if ((await countAssetsInClass(db, newParentId)) > 0) blocked = 'PARENT_HAS_ASSETS'
+  }
+
+  // 속성은 분류마다 비교한다 — 하위가 같은 키를 직접 정의했으면 상위가 바뀌어도 그대로다.
+  const involved = new Set([...pathOf(moving.parentId), ...pathOf(newParentId)].map((c) => c.id).concat(plan.subtree))
+  const defs = (await db.attrDef.findMany({
+    where: { classId: { in: [...involved] } },
+    orderBy: [{ order: 'asc' }, { key: 'asc' }],
+  })).map(toAttrDto)
+  const defsOf = (cid: string) => defs.filter((d) => d.classId === cid)
+  const oldTop = pathOf(moving.parentId)
+  const newTop = pathOf(newParentId)
+  const diffs = new Map(plan.subtree.map((cid) => {
+    const within = pathOf(cid).slice(pathOf(cid).findIndex((c) => c.id === id))
+    const before = mergeAttrDefs([...oldTop, ...within].map((c) => defsOf(c.id)), cid)
+    const after = mergeAttrDefs([...newTop, ...within].map((c) => defsOf(c.id)), cid)
+    return [cid, diffAttrDefs(before, after)] as const
+  }))
+
+  const assets = await listAssetAttrsInClasses(db, plan.subtree)
+  /** 키마다 한 줄로 모은다. `count` 가 참인 자산만 센다. 자산이 없어도 줄은 남는다 — 속성 차이는 보인다. */
+  const collect = (
+    pick: (d: ReturnType<typeof diffAttrDefs>) => AttrDefDto[],
+    count: (value: unknown) => boolean,
+  ): MovedAttrDto[] => {
+    const out = new Map<string, MovedAttrDto>()
+    for (const [cid, d] of diffs) {
+      for (const def of pick(d)) {
+        const row = out.get(def.key) ?? { key: def.key, label: def.label, assets: 0 }
+        row.assets += assets.filter((a) => a.classId === cid && count(a.attrs[def.key])).length
+        out.set(def.key, row)
+      }
+    }
+    return [...out.values()]
+  }
+  const typeFrom = new Map<string, { from: AttrType; to: AttrType }>()
+  for (const d of diffs.values()) for (const t of d.typeChanged) typeFrom.set(t.after.key, { from: t.before.type, to: t.after.type })
+
+  const impact: ClassMoveImpactDto = {
+    ...base,
+    toLevel: plan.toLevel,
+    childClasses: plan.subtree.length - 1,
+    assets: assets.length,
+    removed: collect((d) => d.removed, (v) => !isEmptyAttrValue(v)),
+    newlyRequired: collect((d) => d.newlyRequired, (v) => isEmptyAttrValue(v)),
+    typeChanged: collect((d) => d.typeChanged.map((t) => t.after), (v) => !isEmptyAttrValue(v))
+      .map((r) => ({ ...r, ...typeFrom.get(r.key)! })),
+    blocked,
+  }
+  return { impact, plan, moving }
+}
+
+/**
+ * 옮기기 미리보기 — 옮기기 전에 보이고 확인받는 것(03-flows 20). 바꾸는 것이 없다.
+ * `parentId` 가 null 이면 맨 위(대분류)로 옮길 때를 본다.
+ */
+export async function getClassMoveImpact(
+  ctx: Ctx,
+  input: { id: string; parentId: string | null },
+): Promise<ClassMoveImpactDto> {
+  requireManage(ctx)
+  return (await readMove(prisma, input.id, input.parentId)).impact
+}
+
+/**
+ * 분류를 다른 상위 아래로 옮긴다(03-flows 20). 하위 분류도 함께 옮겨지고 단계가 같은 만큼 바뀐다.
+ * 상위 · 단계(하위 전체) · 순서 · 이력(`CLASS_MOVE`)이 한 트랜잭션이다(절대 규칙 6).
+ * 분류 코드 · 자산번호 · 자산의 속성 값은 바꾸지 않는다 — 빠지는 속성의 값은 보관된다(6-3 ㄷ (가)).
+ */
+export async function moveClass(
+  ctx: Ctx,
+  input: { id: string; version: number; parentId: string | null },
+): Promise<void> {
+  requireManage(ctx)
+  await prisma.$transaction(async (tx) => {
+    const { impact, plan, moving } = await readMove(tx, input.id, input.parentId)
+    if (impact.blocked || !plan) throw new Conflict(ko.moveBlocked[impact.blocked ?? 'SAME_PARENT'])
+
+    const last = await tx.classification.findFirst({
+      where: { parentId: input.parentId, NOT: { id: input.id } },
+      orderBy: { order: 'desc' },
+    })
+    const { count } = await tx.classification.updateMany({
+      where: { id: input.id, version: input.version },
+      data: {
+        parentId: input.parentId, level: plan.toLevel, order: (last?.order ?? -1) + 1,
+        version: { increment: 1 },
+      },
+    })
+    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 옮기세요.')
+
+    // 하위 분류 전체의 단계를 같은 만큼 옮긴다. 단계가 그대로면 고칠 것이 없다.
+    const delta = plan.toLevel - plan.fromLevel
+    const below = plan.subtree.slice(1)
+    const levelsBefore = await tx.classification.findMany({
+      where: { id: { in: below } }, select: { id: true, code: true, level: true },
+    })
+    if (delta !== 0 && below.length > 0) {
+      await tx.classification.updateMany({
+        where: { id: { in: below } },
+        data: { level: { increment: delta }, version: { increment: 1 } },
+      })
+    }
+
+    await writeChangeLog(tx, ctx, {
+      entity: 'classification', entityId: input.id, type: 'CLASS_MOVE',
+      label: `${moving.name} (${moving.code})`,
+      action: 'UPDATE',
+      before: {
+        parentId: moving.parentId, parentPath: impact.fromParentPath, level: plan.fromLevel,
+        children: levelsBefore,
+      },
+      after: {
+        parentId: input.parentId, parentPath: impact.toParentPath, level: plan.toLevel,
+        children: levelsBefore.map((c) => ({ ...c, level: c.level + delta })),
+        assets: impact.assets,
+        removed: impact.removed.map((a) => a.key),
+        newlyRequired: impact.newlyRequired.map((a) => a.key),
+        typeChanged: impact.typeChanged.map((a) => a.key),
+      },
     })
   })
 }

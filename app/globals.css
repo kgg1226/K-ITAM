@@ -100,10 +100,11 @@ main { padding: 24px 28px; min-width: 0; }
 }
 /* table-layout: fixed 는 선언한 폭을 그대로 쓴다. 합이 100% 를 넘으면
    마지막 칸의 내용이 표 밖으로 밀려나 눌리지 않는다 — 백분율로 나눠 합을 맞춘다. */
-.classification__table th:nth-child(1) { width: 40%; }
-.classification__table th:nth-child(2) { width: 16%; }
-.classification__table th:nth-child(3) { width: 10%; }
-.classification__actions { text-align: right; white-space: nowrap; width: 34%; }
+.classification__table th:nth-child(1) { width: 34%; }
+.classification__table th:nth-child(2) { width: 14%; }
+.classification__table th:nth-child(3) { width: 9%; }
+/* 단추 다섯(↑ ↓ 수정 옮기기 삭제)이 한 줄에 들어가는 폭. 표의 최소 폭(680px)에서도 잘리지 않게 맞춘다. */
+.classification__actions { text-align: right; white-space: nowrap; width: 43%; }
 
 .attr-def__table th:nth-child(1) { width: 18%; }
 .attr-def__table th:nth-child(2) { width: 20%; }
@@ -158,6 +159,26 @@ main { padding: 24px 28px; min-width: 0; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 
 .classification__empty, .attr-def__empty { color: var(--tx2); font-size: 13px; }
+/* 분류 옮기기(03-flows 20) — 표 아래에 열리는 칸. 미리보기를 보이고 확인받는다. */
+.classification__move {
+  margin-top: 20px; padding: 20px; border: 1px solid var(--bd);
+  border-radius: 10px; background: var(--bg); display: grid; gap: 12px;
+}
+.classification__move h2 { font-size: 15px; font-weight: 650; margin: 0; }
+.classification__move label { display: block; font-size: 12.5px; color: var(--tx2); margin-bottom: 4px; }
+.classification__move select {
+  height: 32px; max-width: 100%; border: 1px solid var(--bd2); border-radius: 6px;
+  background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
+}
+.classification__impact dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; font-size: 13px; }
+.classification__impact dt { color: var(--tx3); }
+.classification__impact dd { margin: 0; overflow-wrap: anywhere; }
+.classification__impact-group { margin-top: 10px; font-size: 13px; }
+.classification__impact-group ul { margin: 4px 0 0; padding-left: 18px; }
+.classification__impact-title { margin: 0; color: var(--tx2); font-weight: 600; font-size: 12.5px; }
+.classification__impact-none { margin: 4px 0 0; color: var(--tx3); font-size: 12.5px; }
+.classification__move-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.classification__notice { color: var(--tx2); font-size: 12.5px; margin: 8px 0 0; }
 .classification__error, .attr-def__error { color: var(--red); font-size: 12px; margin: 8px 0 0; }
 
 /* 변경 이력 */

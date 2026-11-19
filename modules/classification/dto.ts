@@ -31,3 +31,36 @@ export type ClassNodeDto = ClassDto & { children: ClassNodeDto[] }
 
 /** 다른 모듈이 쓰는 경로 표시용. 대 > 중 > 소 */
 export type ClassPathDto = { id: string; names: string[]; codes: string[] }
+
+/** 옮기면 바뀌는 속성 한 줄. */
+export type MovedAttrDto = {
+  key: string
+  label: string
+  /** removed: 값이 들어 있어 보관되는 자산 수. newlyRequired: 값이 빈 자산 수. typeChanged: 값이 들어 있는 자산 수. */
+  assets: number
+}
+
+/**
+ * 옮기기 미리보기 — 옮기기 전에 보이고 확인받는 것(03-flows 20, 03-decisions 6-3 ㄴ (다)).
+ * 화면이 이것만 받는다(절대 규칙 2).
+ */
+export type ClassMoveImpactDto = {
+  classId: string
+  /** 낙관적 잠금용. 확정 요청에 그대로 돌려준다. */
+  version: number
+  /** 지금 상위의 경로(대 > 중). 맨 위면 빈 배열. */
+  fromParentPath: string[]
+  /** 새 상위의 경로. 맨 위로 옮기면 빈 배열. */
+  toParentPath: string[]
+  fromLevel: number
+  toLevel: number
+  /** 함께 옮겨지는 하위 분류 수(옮기는 분류는 빼고). */
+  childClasses: number
+  /** 옮기는 분류와 하위 분류에 붙은 자산 수. */
+  assets: number
+  removed: MovedAttrDto[]
+  newlyRequired: MovedAttrDto[]
+  typeChanged: (MovedAttrDto & { from: AttrType; to: AttrType })[]
+  /** 막는 까닭. null 이면 옮길 수 있다. 화면의 말은 locales 의 `moveBlocked`. */
+  blocked: 'INTO_ITSELF' | 'SAME_PARENT' | 'TOO_DEEP' | 'PARENT_HAS_ASSETS' | null
+}
