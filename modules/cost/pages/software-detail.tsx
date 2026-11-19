@@ -3,9 +3,8 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { canManageAccount, canManageCost, canReadAllAccounts, canSeeCost } from '@/core/domain/auth/policy'
 import { dayClass, dayText, kstToday } from '@/core/domain/day'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
-import { getSoftware, listAccounts } from '@/modules/account/reads'
+import { getAssignChoices, getSoftware, listAccounts } from '@/modules/account/reads'
 import { AccountRows, AssignBlock, PlanBlock, SoftwareEdit } from '@/modules/account/ui'
-import { listAssignablePeople } from '@/modules/directory/reads'
 import { getTargetCosts, listContracts, listPlanRenewals } from '../service'
 import { monthOf } from '../rules'
 import { ko } from '../locales/ko'
@@ -25,13 +24,14 @@ export default async function SoftwareDetailPage(props: {
   const software = await orNotFound(getSoftware(ctx, id))
 
   // 비용 권한이 없으면 계약도 비용도 묻지 않는다 — 404 가 돌아와 화면이 빈다.
-  const [accounts, contracts, costs, people, planRenewals] = await orNotFound(Promise.all([
+  const [accounts, contracts, costs, choices, planRenewals] = await orNotFound(Promise.all([
     listAccounts(ctx, { softwareId: id }),
     showCost ? listContracts(ctx, { targetId: id }) : Promise.resolve([]),
     showCost
       ? getTargetCosts(ctx, [id], monthOf(kstToday()))
       : Promise.resolve(new Map()),
-    canWrite ? listAssignablePeople(ctx) : Promise.resolve([]),
+    // 고를 사람과 직무별 재직자는 account 가 묶는다 — 할당은 account 한 곳이다(03-flows 10).
+    canWrite ? getAssignChoices(ctx) : Promise.resolve(null),
     // 플랜별 갱신일 — 플랜 계약, 없으면 소프트웨어 계약(03-flows 13). 계산은 service 가 한다.
     showCost ? listPlanRenewals(ctx, id) : Promise.resolve([]),
   ]))
@@ -73,11 +73,11 @@ export default async function SoftwareDetailPage(props: {
           <span className="count">{personal.length}</span>
           {!canReadAll && <span className="tag tag--quiet">{ko.allAccounts(software.accountCount)}</span>}
         </h2>
-        {canWrite && (
+        {canWrite && choices && (
           <AssignBlock
             softwareId={id}
             plans={software.plans.map((p) => ({ id: p.id, name: p.name }))}
-            people={people.map((p) => ({ id: p.id, name: p.name }))}
+            choices={choices}
           />
         )}
         {/* 계정 표는 account 의 것 하나다 — 계정 관리와 같은 표에 해제·여러 명 해제가 있다(04-usage-feedback 18 · 20).
@@ -92,6 +92,8 @@ export default async function SoftwareDetailPage(props: {
             showPerson={canReadAll}
             showSoftware={false}
             groupByPlan
+            // 이 화면은 한 소프트웨어다 — 직무로 고르면 그 직무 재직자의 이 소프트웨어 계정만 골라진다(17)
+            jobRoles={choices?.jobRoles}
           />
         )}
       </section>

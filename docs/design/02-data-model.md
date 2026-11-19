@@ -226,6 +226,8 @@ id, classId, key, label, **type**, required, options?, order, version, createdAt
 
 id, name(유일), ciaC, ciaI, ciaA, order, version, createdAt, updatedAt. 자산 배정 시 이 등급이 자산으로 복사된다.
 
+**계정을 여러 명에게 한 번에 할당·해제할 때 묶음으로도 쓴다**(2026-11-19, 04-usage-feedback 17). 그룹 표를 따로 두지 않는다 — 직무를 고르면 그 직무의 재직자가 골라진다(03-flows 10 "여러 건을 한 번에").
+
 등급을 바꾸면 `ciaSource = INHERITED` 이고 `inheritedFrom` 이 그 직무인 자산만 갱신한다 — `docs/design/03-flows.md` 의 절차를 따른다. **임직원의 직무가 바뀔 때도 같은 절차로 그 사람의 보유 자산을 갱신한다.**
 
 등급을 물려받은 자산이 남아 있는 직무는 **지울 수 없다.** 지우면 `inheritedFrom` 이 없는 직무를 가리켜 그 자산의 등급을 더는 갱신할 수 없다.

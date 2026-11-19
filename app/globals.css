@@ -865,6 +865,24 @@ main { padding: 24px 28px; min-width: 0; }
 .assign__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
 .assign__tools input[type="search"] { min-width: 12rem; }
 .assign__count { font-size: 12.5px; color: var(--tx3); }
+/* 직무로 고르기(04-usage-feedback 17) — 할당 묶음과 계정 표가 함께 쓴다. */
+.role-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 13px; }
+.role-pick label { font-size: 12.5px; font-weight: 600; color: var(--tx2); }
+.role-pick__empty { font-size: 12.5px; color: var(--tx3); }
+.role-pick__outside { flex-basis: 100%; margin: 0; }
+/* 한 사람에게 소프트웨어 여러 개(16) — 줄마다 고르기 · 이름 · 계정 있음 · 플랜. */
+.assign__software { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.assign__software li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.assign__software select { margin-left: auto; }
+/* 계정 관리 — 좁힌 쪽에 따라 나오는 여러 건 묶음. */
+.accounts__many { display: grid; gap: 10px; justify-items: start; margin: 0 0 14px; }
+.accounts__many > form { justify-self: stretch; }
+/* 소프트웨어 현황 카드의 할당 묶음(14). 해제는 상세에서 한다. 열면 카드가 줄 전체를 쓴다 — 좁은 카드에
+   사람 목록을 펴면 사람마다 한 줄이 되어 카드가 수천 픽셀로 늘어난다. */
+.software__assign { padding-top: 10px; border-top: 1px solid var(--bd); }
+.software__card:has(.software__assign form) { grid-column: 1 / -1; }
+/* 할당 묶음의 사람 목록은 높이를 정하고 그 안에서 넘긴다. 임직원이 수백 명이어도 버튼이 화면 밖으로 밀리지 않게. */
+.assign .shared-card__people { max-height: 16rem; overflow-y: auto; }
 
 .shared { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .shared li {

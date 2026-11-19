@@ -5,10 +5,10 @@ import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Forbidden, Invalid } from '@/core/domain/errors'
-import { changePersonStatus, createPerson } from '@/modules/directory/service'
+import { changePersonStatus, createJobRole, createPerson } from '@/modules/directory/service'
 import {
   assignAccount, countReclaimPending, createPlan, createSoftware, deletePlan, deleteSoftware,
-  getSoftware, listAccessRecords, listAccounts, listReclaimPending, listSoftware,
+  getAssignChoices, getSoftware, listAccessRecords, listAccounts, listReclaimPending, listSoftware,
   listSoftwareNames, recordAccess, releaseAccount, updateSharedAccountResponsible,
   updateAccount, updatePlan, updateSoftware,
 } from '../service'
@@ -605,5 +605,71 @@ describe('USER 의 쓰기는 전부 막힌다', () => {
     await expect(recordAccess(user, { accountId: id, personIds: [a.id] })).rejects.toThrow(Forbidden)
     await expect(deletePlan(user, full.id)).rejects.toThrow(Forbidden)
     await expect(deleteSoftware(user, sw.id)).rejects.toThrow(Forbidden)
+  })
+})
+
+describe('할당 묶음이 고를 것 — 직무를 그룹으로 쓴다(03-flows 10 "여러 건을 한 번에")', () => {
+  /** 직무 하나를 만들고 id 를 돌려준다. 새 표 없이 directory 의 직무를 쓴다. */
+  async function role(name: string) {
+    await createJobRole(admin, { name, cia: { c: 1, i: 1, a: 1 } })
+    return (await prisma.jobRole.findUniqueOrThrow({ where: { name } })).id
+  }
+  async function personIn(name: string, jobRoleId: string | null) {
+    seq += 1
+    const p = await createPerson(admin, { email: `r${seq}@example.com`, name, orgId: null, jobRoleId })
+    return p.id
+  }
+  async function setStatus(id: string, status: 'ON_LEAVE' | 'LEFT') {
+    const row = await prisma.person.findUniqueOrThrow({ where: { id } })
+    await changePersonStatus(su, { id, version: row.version, status })
+  }
+
+  it('directory 의 직무와 재직자를 묶어 돌려준다 — 휴직·퇴사·직무 없음은 직무로 들어오지 않는다', async () => {
+    const dev = await role('개발')
+    const design = await role('디자인')
+    await role('빈 직무')
+    const a = await personIn('가', dev)
+    const b = await personIn('나', dev)
+    const c = await personIn('다', design)
+    const onLeave = await personIn('라', dev)
+    const left = await personIn('마', dev)
+    const noRole = await personIn('바', null)
+    await setStatus(onLeave, 'ON_LEAVE')
+    await setStatus(left, 'LEFT')
+
+    const choices = await getAssignChoices(admin)
+    expect(choices.jobRoles.map((r) => [r.name, [...r.activePersonIds].sort()])).toEqual([
+      ['개발', [a, b].sort()],
+      ['디자인', [c]],
+    ])
+    expect(choices.activeWithoutJobRole).toBe(1)
+    expect(choices.onLeave).toBe(1)
+    // 이름으로는 휴직자와 직무 없는 사람도 고를 수 있다. 퇴사자는 없다.
+    expect(choices.people.map((p) => p.id).sort()).toEqual([a, b, c, onLeave, noRole].sort())
+    expect(choices.people.every((p) => Object.keys(p).sort().join() === 'id,name')).toBe(true)
+  })
+
+  it('USER 는 받지 못한다 — 할당 권한과 같다(07-permissions)', async () => {
+    await expect(getAssignChoices(user)).rejects.toThrow(Forbidden)
+  })
+
+  it('직무로 고른 사람에게 한 건씩 할당한다 — 한 건이 막혀도 나머지는 들어간다', async () => {
+    const { sw, full } = await figma()
+    const dev = await role('개발')
+    const a = await personIn('가', dev)
+    const b = await personIn('나', dev)
+    // b 는 이미 같은 플랜을 갖고 있다 — 그 한 건만 막힌다
+    await assignAccount(admin, personal(sw.id, full.id, b))
+
+    const picked = (await getAssignChoices(admin)).jobRoles.find((r) => r.name === '개발')!.activePersonIds
+    const results = await Promise.allSettled(picked.map((id) => assignAccount(admin, personal(sw.id, full.id, id))))
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1)
+
+    const rows = await listAccounts(admin, { softwareId: sw.id })
+    expect(rows.map((r) => r.personId).sort()).toEqual([a, b].sort())
+    // 이력도 한 건씩 남는다
+    const logs = await prisma.changeLog.count({ where: { entity: 'software_account', type: 'ACCOUNT_ASSIGN' } })
+    expect(logs).toBe(2)
   })
 })

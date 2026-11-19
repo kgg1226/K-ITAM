@@ -1,14 +1,14 @@
 // 다른 모듈에 공개하는 읽기 전용 창구. 쓰기는 공개하지 않는다.
-// 층 2 의 cost 가 소프트웨어 현황 화면을 그릴 때 이 넷만 부른다.
+// 층 2 의 cost 가 소프트웨어 현황·상세·계약 화면을 그릴 때 여기 있는 것만 부른다.
 import type { Ctx } from '@/core/domain/auth/ctx'
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
 export type {
-  AccountDto, AccountStatus, PlanDto, ReclaimRowDto, SoftwareDto, SoftwareType,
+  AccountDto, AccountStatus, AssignChoicesDto, JobRolePickDto, PlanDto, ReclaimRowDto, SoftwareDto, SoftwareType,
 } from './dto'
 
 import {
-  countReclaimPending, getSoftware, listAccounts, listPlanBriefs, listReclaimPending, listSoftware,
+  countReclaimPending, getAssignChoices, getSoftware, listAccounts, listPlanBriefs, listReclaimPending, listSoftware,
   listSoftwareNames,
 } from './service'
 
@@ -29,6 +29,12 @@ export { listReclaimPending, countReclaimPending }
  * 건마다 getSoftware 를 부르면 계약 50건에 질의가 150번 돈다.
  */
 export { listSoftwareNames }
+
+/**
+ * 할당 묶음이 고를 사람과 직무별 재직자. 소프트웨어 현황·상세가 할당 묶음(`ui.ts`)에 넘긴다 —
+ * `cost` 가 `directory` 를 따로 읽어 묶지 않는다. 할당은 `account` 한 곳이다(03-flows 10).
+ */
+export { getAssignChoices }
 
 /** 여러 플랜의 이름과 소프트웨어. 한 플랜만 덮는 계약의 대상 이름과 짝 검사에 cost 가 쓴다. */
 export { listPlanBriefs }
