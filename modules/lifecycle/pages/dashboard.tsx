@@ -4,7 +4,7 @@ import { getDashboard } from '../service'
 import type { OpStatus } from '../dto'
 import { ko } from '../locales/ko'
 
-const ORDER: OpStatus[] = ['IN_USE', 'WIPE_PENDING', 'IN_STOCK', 'REPAIR', 'DISPOSED']
+const ORDER: OpStatus[] = ['IN_USE', 'WIPE_REQUIRED', 'IN_STOCK', 'REPAIR', 'DISPOSED']
 
 export default async function DashboardPage(props: { params: Promise<{ locale: string }> }) {
   const ctx = await requireCtx()
@@ -27,13 +27,13 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
               <span className="dash__label">{ko.dashTotal}</span>
               <strong className="dash__num">{d.total}</strong>
             </Link>
-            <Link className="dash__card" href={`${assets}?opStatus=WIPE_PENDING`}>
+            <Link className="dash__card" href={`${assets}?opStatus=WIPE_REQUIRED`}>
               <span className="dash__label">{ko.dashWipe}</span>
-              <strong className="dash__num">{d.wipePending}</strong>
+              <strong className="dash__num">{d.wipeRequired}</strong>
             </Link>
-            <Link className="dash__card" href={`${assets}?auditFlag=1`}>
+            <Link className="dash__card" href={`${assets}?auditUnchecked=1`}>
               <span className="dash__label">{ko.dashAudit}</span>
-              <strong className="dash__num">{d.auditFlagged}</strong>
+              <strong className="dash__num">{d.auditUncheckedCount}</strong>
             </Link>
             <Link className="dash__card" href={`${assets}?warranty=month`}>
               <span className="dash__label">{ko.dashWarranty}</span>

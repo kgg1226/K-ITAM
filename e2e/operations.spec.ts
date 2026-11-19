@@ -6,7 +6,7 @@ import { overflowsX, watchErrors } from './helpers'
  * 제대로 잡힌다.** 분실 신고·판정도 화면으로 한 번 지난다(03-flows 8).
  *
  * 자산은 CSV 로 만든다. 자산번호·시리얼에 실행마다 다른 꼬리를 붙여 몇 번을 돌려도 같다.
- * 로그인 계정은 시드의 최고관리자다 — 되돌리기까지 지난다.
+ * 로그인 계정은 시드의 시스템 운영자다 — 되돌리기까지 지난다.
  */
 
 const tagOf = () => String(Date.now()).slice(-7)

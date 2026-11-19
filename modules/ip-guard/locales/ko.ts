@@ -5,8 +5,8 @@ export const ko = {
 
   // ── IP 제한 ────────────────────────────────────────
   ipTitle: 'IP 제한',
-  ipScope: '최고관리자 계정에만 걸리는 제한입니다. 직원은 어디서든 접속합니다.',
-  ipHelp: '허용 목록 밖에서 최고관리자로 로그인하거나 접속하면 막힙니다. 켜거나 목록을 고치면 15분 안에 확인해야 하고, 확인하지 않으면 저절로 꺼집니다 — 잘못 설정해 스스로 잠기는 사고를 막는 장치입니다.',
+  ipScope: '시스템 운영자 계정에만 걸리는 제한입니다. 직원은 어디서든 접속합니다.',
+  ipHelp: '허용 목록 밖에서 시스템 운영자로 로그인하거나 접속하면 막힙니다. 켜거나 목록을 고치면 15분 안에 확인해야 하고, 확인하지 않으면 저절로 꺼집니다 — 잘못 설정해 스스로 잠기는 사고를 막는 장치입니다.',
   ipState: { OFF: '꺼짐', PENDING: '확인 대기', ON: '켜짐' },
   ipTurnOn: 'IP 제한 켜기',
   ipTurnOff: 'IP 제한 끄기',
@@ -25,8 +25,8 @@ export const ko = {
   ipEmpty: '허용 목록이 비어 있습니다. 지금 접속한 IP 가 미리 채워져 있으니 추가부터 하십시오.',
   ipRecover: '회선이 바뀌어 모두 잠겼으면 서버에 SSH 로 들어가 npm run ip-allowlist:disable 로 끕니다.',
 
-  // ── 접속 기록 ──────────────────────────────────────
-  logTitle: '접속 기록',
+  // ── 로그인 이력 ──────────────────────────────────────
+  logTitle: '로그인 이력',
   logHelp: '로그인 성공·실패·거부를 남깁니다. 최근 200건까지 보입니다. 보관은 1년입니다.',
   logColAt: '시각',
   logColAccount: '계정',
@@ -36,7 +36,7 @@ export const ko = {
   logResult: { SUCCESS: '성공', FAIL: '실패', BLOCKED: '거부' },
   logReason: {
     INVALID_EMAIL_OR_PASSWORD: '이메일 또는 비밀번호 틀림',
-    IP_NOT_ALLOWED: '허용 목록 밖 최고관리자',
+    IP_NOT_ALLOWED: '허용 목록 밖 시스템 운영자',
     IP_BLOCKED: '차단된 IP',
   } as Record<string, string>,
   logNewDevice: '새 기기',

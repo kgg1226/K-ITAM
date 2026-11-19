@@ -16,7 +16,7 @@ export type ImportBatchDto = {
   /** 원본이 아직 있는가 — 1개월이 지나면 지운다. */
   hasOriginal: boolean
   version: number
-  /** 최고관리자이고 적용 뒤 3개월 안이면 되돌릴 수 있다. */
+  /** 시스템 운영자이고 적용 뒤 3개월 안이면 되돌릴 수 있다. */
   revertable: boolean
 }
 

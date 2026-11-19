@@ -1,6 +1,6 @@
 import type { AttrDefDto } from '@/modules/classification/reads'
 
-export type OpStatus = 'IN_USE' | 'WIPE_PENDING' | 'IN_STOCK' | 'REPAIR' | 'DISPOSED'
+export type OpStatus = 'IN_USE' | 'WIPE_REQUIRED' | 'IN_STOCK' | 'REPAIR' | 'DISPOSED'
 export type IncidentStatus = 'NONE' | 'SUSPECT_LOST' | 'INVESTIGATING' | 'LOST'
 export type Grade = 1 | 2 | 3
 
@@ -13,7 +13,7 @@ export type AssetRowDto = {
   holderName: string | null
   opStatus: OpStatus
   incidentStatus: IncidentStatus
-  auditFlag: boolean
+  auditUnchecked: boolean
   warrantyUntil: string | null
   /** 보증 만료까지 남은 날. 지난 건은 음수. 없으면 null. */
   warrantyDays: number | null
@@ -40,7 +40,7 @@ export type AssetDetailDto = {
   attrDefs: AttrDefDto[]
   opStatus: OpStatus
   incidentStatus: IncidentStatus
-  auditFlag: boolean
+  auditUnchecked: boolean
   holderId: string | null
   holderName: string | null
   cia: { c: Grade; i: Grade; a: Grade }
@@ -61,9 +61,9 @@ export type DashboardDto = {
   byStatus: { status: OpStatus; count: number }[]
   /** 이번 달 보증 만료 */
   warrantyThisMonth: number
-  /** 조치 필요 — 초기화 대기와 실사 미확인 */
-  wipePending: number
-  auditFlagged: number
+  /** 조치 필요 — 초기화 필요와 실사 미확인 */
+  wipeRequired: number
+  auditUncheckedCount: number
 }
 
 /** 첨부 한 줄(03-flows 16). 열쇠·올린 사람 id 는 내려보내지 않는다. */

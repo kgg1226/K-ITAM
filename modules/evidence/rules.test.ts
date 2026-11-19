@@ -8,7 +8,7 @@ import {
 
 const shape = (over: Partial<AssetShapeDto> = {}): AssetShapeDto => ({
   id: 'a1', assetNo: 'NB-1', name: '노트북', classId: 'c1', serial: 'S1', model: 'T14',
-  opStatus: 'IN_USE', incidentStatus: 'NONE', auditFlag: false, holderId: 'p1',
+  opStatus: 'IN_USE', incidentStatus: 'NONE', auditUnchecked: false, holderId: 'p1',
   cia: { c: 2, i: 2, a: 1 }, osProduct: 'windows', osRelease: '11', osEdition: 'pro',
   warrantyUntil: '2027-03-31', eolUntil: null, attrs: { cpu: 'i5', secret: true },
   ...over,
@@ -60,10 +60,10 @@ describe('기간 — 03-flows 15', () => {
   })
 })
 
-describe('자산 현황 — 보유자는 이름·조직만', () => {
+describe('자산 현황 — 사용자는 이름·조직만', () => {
   it('칸이 03-flows 15 의 순서이고 속성은 정의 순서로 한 칸', () => {
     const [header, row] = csv(assetsFile([shape()], look).text)
-    expect(header).toEqual(['자산번호', '이름', '분류', '시리얼', '모델', '운영 상태', '사고 상태', '실사 미확인', '보유자', '보유자 조직',
+    expect(header).toEqual(['자산번호', '이름', '분류', '시리얼', '모델', '운영 상태', '사고 상태', '실사 미확인', '사용자', '사용자 조직',
       '기밀성', '무결성', '가용성', 'OS', '보증 만료일', '내용연수 만료일', '속성'])
     expect(row).toEqual(['NB-1', '노트북', '노트북 > 업무용', 'S1', 'T14', '사용 중', '', '', '홍길동', '본사 > 개발팀',
       '2', '2', '1', 'windows 11 pro', '2027-03-31', '', 'CPU: i5 · 보안 칩: 예'])
@@ -81,8 +81,8 @@ describe('자산 변동 이력 — 바뀐 칸', () => {
     before: shape({ holderId: null, opStatus: 'IN_STOCK' }), after: shape(), actorId: 'u1', source: 'ui', note: null, ...over,
   })
 
-  it('보유자는 이름, 상태는 화면 이름으로 전 → 후', () => {
-    expect(changeSummary(ev({}), look)).toBe('운영 상태: 재고 → 사용 중 · 보유자: (빈 칸) → 홍길동')
+  it('사용자는 이름, 상태는 화면 이름으로 전 → 후', () => {
+    expect(changeSummary(ev({}), look)).toBe('운영 상태: 재고 → 사용 중 · 사용자: (빈 칸) → 홍길동')
   })
 
   it('등록은 한 마디, 같은 값은 적지 않는다', () => {

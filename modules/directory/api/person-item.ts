@@ -10,7 +10,7 @@ const Id = z.string().uuid()
 const UpdateInput = z.union([
   z.object({
     version: z.number().int().min(0),
-    status: z.enum(['ACTIVE', 'LEAVE', 'LEFT']),
+    status: z.enum(['ACTIVE', 'ON_LEAVE', 'LEFT']),
     retainUntil: zDay.optional(),
   }),
   z

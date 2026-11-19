@@ -61,7 +61,7 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   await page.click('.assign button:has-text("저장")')
   await expect(page.locator('.assign .field-error')).toContainText('책임자')
 
-  await page.locator('#shared-owner').selectOption({ index: 1 })
+  await page.locator('#shared-responsible').selectOption({ index: 1 })
   await page.click('.assign button:has-text("저장")')
   await expect(page.locator('.assign .field-error')).toContainText('접근 가능자')
 

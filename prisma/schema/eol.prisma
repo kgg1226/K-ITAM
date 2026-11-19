@@ -5,22 +5,22 @@
 /// 구 API(`/api/{product}.json`)는 `eol` 이 날짜와 boolean 으로 섞여 와 쓰지 않는다 —
 /// `"eol": false` 를 날짜로 읽으면 1970-01-01 이 되어 최신 macOS 가 전부 종료로 판정된다.
 model OsEol {
-  id      String @id @default(uuid()) @db.Uuid
+  id         String   @id @default(uuid()) @db.Uuid
   /// macos / windows / ubuntu. 자산의 osProduct 와 같은 값.
-  product String
+  product    String
   /// `releases[].name` 에서 에디션 접미사를 뗀 부분. `11-24h2-e` → `11-24h2`
-  release String
+  release    String
   /// 그 접미사. `e` · `w` · `e-lts` · `iot-lts` · `iot` · 빈 문자열.
   /// **NULL 을 쓰지 않는다** — 부분 유니크가 NULL 을 비껴가 같은 릴리스가 여러 번 쌓인다.
-  edition String @default("")
+  edition    String   @default("")
   /// `releases[].label`. 화면 표시용. `11 24H2 (E)`
-  label   String
+  label      String
   /// `releases[].eolFrom` — **보안 지원 종료일.**
   /// `result.labels.eol` 이 "Security Support" 다. 일반 지원(`eoasFrom`)과 다르다.
   /// null 인 릴리스는 행을 만들지 않는다 — 종료일 미발표와 종료일 없음을 섞지 않는다.
-  eolDate DateTime @map("eol_date") @db.Date
+  eolDate    DateTime @map("eol_date") @db.Date
   /// `result.links.releasePolicy`. 교체 판정을 벤더 문서로 확인할 때 누른다.
-  policyLink String? @map("policy_link")
+  policyLink String?  @map("policy_link")
   fetchedAt  DateTime @default(now()) @map("fetched_at")
 
   /// 수집은 덮지 않고 skipDuplicates 로 넣는다. 같은 릴리스가 두 번 쌓이는 것을 막는다.
@@ -34,13 +34,13 @@ model OsEol {
 /// 비어 있는 것이 정상 초기 상태이므로, 모델이 없을 때 "기기 교체" 로
 /// 떨어뜨리지 않는다 — 등록을 안 했다는 이유로 예산이 잡힌다(step-5.md 5-B).
 model HwSupport {
-  id    String @id @default(uuid()) @db.Uuid
+  id        String   @id @default(uuid()) @db.Uuid
   /// 제조사 모델명. 자산의 model 과 조인한다.
-  model String @unique
+  model     String   @unique
   /// 이 하드웨어가 올라갈 수 있는 가장 높은 OS. `windows 11-24h2` 처럼 제품과 릴리스를 함께 적는다.
-  maxOs String @map("max_os")
+  maxOs     String   @map("max_os")
   /// better-auth 의 user.id. uuid 가 아니므로 String 으로 둔다 — 기존 actorId·createdBy 와 같다.
-  updatedBy String @map("updated_by")
+  updatedBy String   @map("updated_by")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("hw_support")
@@ -48,19 +48,19 @@ model HwSupport {
 
 /// 교체 판정을 벤더 문서로 확인한 기록. **예산이 걸리므로 한 번 확인한다**(03-flows 7).
 model EolReview {
-  id      String @id @default(uuid()) @db.Uuid
-  assetId String @map("asset_id") @db.Uuid
+  id          String     @id @default(uuid()) @db.Uuid
+  assetId     String     @map("asset_id") @db.Uuid
   /// 자산이 지워지면 확인 기록도 함께 지운다.
-  asset   Asset  @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  asset       Asset      @relation(fields: [assetId], references: [id], onDelete: Cascade)
   /// 확인 시점의 판정.
-  verdict EolVerdict
+  verdict     EolVerdict
   /// **확인 당시의 OS 를 스냅샷으로 남긴다.** 자산의 현재 OS 와 다르면 그 확인은
   /// 무효이며 화면에 "재확인 필요" 로 뜬다. 옛 확인이 유효해 보이면 예산이 잘못 잡힌다.
-  osProduct String  @map("os_product")
-  osRelease String  @map("os_release")
-  osEdition String  @default("") @map("os_edition")
-  confirmedBy String @map("confirmed_by")
-  confirmedAt DateTime @default(now()) @map("confirmed_at")
+  osProduct   String     @map("os_product")
+  osRelease   String     @map("os_release")
+  osEdition   String     @default("") @map("os_edition")
+  confirmedBy String     @map("confirmed_by")
+  confirmedAt DateTime   @default(now()) @map("confirmed_at")
   note        String?
 
   /// 자산당 여러 행이 쌓인다. 판정에 쓰는 것은 현재 OS 와 일치하는 가장 최근 행 하나다.

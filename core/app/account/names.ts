@@ -21,7 +21,7 @@ export async function listAccountLabels(ids: (string | null | undefined)[]): Pro
   return new Map(rows.map((u) => [u.id, u.name || u.email]))
 }
 
-/** 이메일. 접속 기록(최고관리자 화면)이 로그인한 계정을 적을 때 쓴다(07-permissions). */
+/** 이메일. 로그인 이력(시스템 운영자 화면)이 로그인한 계정을 적을 때 쓴다(07-permissions). */
 export async function listAccountEmails(ids: (string | null | undefined)[]): Promise<Map<string, string>> {
   const want = unique(ids)
   if (want.length === 0) return new Map()

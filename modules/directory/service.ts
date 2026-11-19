@@ -184,7 +184,7 @@ export async function regradeHolderRemaining(
 }
 
 /**
- * 상태 변경. 퇴사는 최고관리자만 하고, 보유 자산이 남아 있으면 막는다.
+ * 상태 변경. 퇴사는 시스템 운영자만 하고, 보유 자산이 남아 있으면 막는다.
  * 퇴사로 바꿀 때 보유기간을 함께 정한다 — docs/screens.md.
  */
 export async function changePersonStatus(
@@ -227,7 +227,7 @@ export async function changePersonStatus(
     const after = await tx.person.findUnique({ where: { id: input.id } })
     await writeChangeLog(tx, ctx, {
       entity: 'person', entityId: input.id,
-      type: input.status === 'LEFT' ? 'PERSON_LEAVE' : 'PERSON_STATUS',
+      type: input.status === 'LEFT' ? 'PERSON_LEFT' : 'PERSON_STATUS',
       label: `${before.name} → ${input.status}`,
       action: 'UPDATE', before, after,
     })

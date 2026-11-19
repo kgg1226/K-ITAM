@@ -5,7 +5,7 @@ import {
   createPerson, getHolderImpact, getPendingHolderRegrade, listPeople,
 } from '../service'
 
-const STATUS = z.enum(['ACTIVE', 'LEAVE', 'LEFT'])
+const STATUS = z.enum(['ACTIVE', 'ON_LEAVE', 'LEFT'])
 
 const CreateInput = z.object({
   email: z.string().trim().email().max(120),

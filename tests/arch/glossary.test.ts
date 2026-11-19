@@ -1,0 +1,349 @@
+import { describe, expect, it } from 'vitest'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import ts from 'typescript'
+// 화면 라벨은 런타임 값으로 읽는다 — 공유 라벨과 모듈 라벨에 흩어져 있다.
+import { common } from '@/core/locales/ko'
+import { ko as directory } from '@/modules/directory/locales/ko'
+import { ko as ipGuard } from '@/modules/ip-guard/locales/ko'
+import { ko as integrity } from '@/modules/integrity/locales/ko'
+import { ko as inventoryAudit } from '@/modules/inventory-audit/locales/ko'
+import { ko as evidence } from '@/modules/evidence/locales/ko'
+import { ko as lifecycle } from '@/modules/lifecycle/locales/ko'
+
+/**
+ * 이름은 뜻을 담는다(rulebook 06-glossary, 2026-11-13).
+ *
+ * 상태값의 정본은 `docs/rulebook/06-glossary.md` 의 "상태값" 표다 — 값마다 화면의 말과 뜻을 적는다.
+ * 그 표가 없던 동안 계정 상태 `CLOSED` 의 화면 말은 "해제됨" 이고 단추는 "해제", 결정문은 "해지됨" 이었다.
+ * 변경 이력의 동작은 용어 결정이 "생성·편집" 인데 화면은 "추가·수정" 이었다. 어느 검사도 보지 않던 자리다.
+ *
+ * 글자로는 "이름이 뜻에 맞는가" 를 판정하지 못한다. 대신 **이름·화면의 말·뜻이 한 곳에 적혀 있고,
+ * 스키마와 화면이 그 한 곳과 같다**는 것을 본다. 새 값을 더하면 표에 뜻부터 적어야 초록이 된다.
+ */
+
+const ROOT = process.cwd()
+const DOC = 'docs/rulebook/06-glossary.md'
+/** 화면에 나오지 않는 값의 "화면의 말". */
+const NOT_SHOWN = '—'
+
+type Row = { axis: string; value: string; label: string; meaning: string }
+
+/**
+ * `제목` 줄 아래의 첫 표를 읽는다. 머리 행이 다르면 던진다 — 칸이 바뀐 표를 옛 칸 번호로 읽지 않는다.
+ * 다음 제목을 넘어가서 찾지 않는다. 표가 없으면 그 아래의 다른 표를 읽어 "읽었다" 고 하게 된다.
+ */
+function tableUnder(heading: string, header: string[]): string[][] {
+  const lines = readFileSync(join(ROOT, DOC), 'utf8').split('\n')
+  const at = lines.findIndex((l) => l.trim() === heading)
+  if (at < 0) throw new Error(`${DOC} 에서 "${heading}" 을 찾지 못했다`)
+  const table: string[][] = []
+  for (let i = at + 1; i < lines.length && !lines[i]!.startsWith('#'); i++) {
+    if (lines[i]!.startsWith('|')) table.push(lines[i]!.split('|').slice(1, -1).map((c) => c.trim()))
+    else if (table.length > 0) break
+  }
+  if (table.length === 0) throw new Error(`${DOC} 의 "${heading}" 아래에 표가 없다`)
+  if (table[0]!.join('|') !== header.join('|')) {
+    throw new Error(`"${heading}" 표의 머리 행이 바뀌었다(${table[0]!.join(' | ')}) — 이 가드의 칸 번호를 함께 고친다`)
+  }
+  return table.slice(2)
+}
+
+function glossary(): Row[] {
+  return tableUnder('## 상태값', ['축', '값', '화면의 말', '뜻']).map(([axis, value, label, meaning]) => {
+    const a = /^`(\w+)`$/.exec(axis ?? '')
+    const v = /^`([A-Z][A-Z0-9_]*)`$/.exec(value ?? '')
+    if (!a || !v) throw new Error(`"상태값" 표의 줄을 읽지 못했다: ${axis} | ${value}`)
+    return { axis: a[1]!, value: v[1]!, label: label ?? '', meaning: meaning ?? '' }
+  })
+}
+
+/** 스키마 원본(.prisma)의 enum. 생성물을 보지 않는다(07-pitfalls 43). */
+function schemaEnums(): Record<string, string[]> {
+  const dir = join(ROOT, 'prisma/schema')
+  const out: Record<string, string[]> = {}
+  for (const f of readdirSync(dir)) {
+    if (!f.endsWith('.prisma')) continue
+    for (const m of readFileSync(join(dir, f), 'utf8').matchAll(/^enum\s+(\w+)\s*\{([\s\S]*?)^\}/gm)) {
+      out[m[1]!] = m[2]!.split('\n').map((l) => l.replace(/\/\/.*$/, '').trim()).filter((l) => /^[A-Z]/.test(l))
+    }
+  }
+  return out
+}
+
+/**
+ * 축마다 화면 라벨이 있는 곳. 없는 축(`AuditRoundStatus`)은 표의 "화면의 말" 이 전부 `—` 여야 한다.
+ * 새 축에 화면 라벨을 만들면 여기에 한 줄 더한다 — 빠뜨리면 아래 "라벨이 있는 곳을 모른다" 가 빨개진다.
+ */
+const SCREEN: Record<string, Record<string, string>> = {
+  OpStatus: common.opStatus,
+  IncidentStatus: common.incidentStatus,
+  AccountStatus: common.accountStatus,
+  SoftwareType: common.softwareType,
+  ContractCycle: common.contractCycle,
+  EolVerdict: common.eolVerdict,
+  ChangeAction: common.changeAction,
+  PersonStatus: directory.statusLabel,
+  LoginResult: ipGuard.logResult,
+  ImportStatus: integrity.importStatus,
+  ConflictMatch: integrity.importMatch,
+  AuditItemStatus: inventoryAudit.auditStatus,
+  ExportOrigin: evidence.exportOrigin,
+  CiaSource: lifecycle.ciaSource,
+}
+
+describe('용어집의 상태값 표 — 이름·화면의 말·뜻이 한 곳에 있고, 스키마와 화면이 그것과 같다', () => {
+  const rows = glossary()
+  const enums = schemaEnums()
+  const axes = [...new Set(rows.map((r) => r.axis))]
+
+  it('가드가 빈 것을 보고 있지 않다', () => {
+    expect(rows.length, '"상태값" 표를 못 읽었다').toBeGreaterThan(40)
+    expect(Object.keys(enums).length, '스키마에서 enum 을 못 읽었다').toBeGreaterThan(10)
+    expect(Object.keys(SCREEN).length).toBeGreaterThan(10)
+  })
+
+  it('스키마의 enum 과 값이 표와 빠짐없이 같다 — 뜻을 적지 않은 값이 없다', () => {
+    const bad: string[] = []
+    for (const [name, values] of Object.entries(enums)) {
+      const inDoc = rows.filter((r) => r.axis === name).map((r) => r.value)
+      if (inDoc.length === 0) { bad.push(`${name}: 스키마에는 있는데 표에 없다`); continue }
+      for (const v of values) if (!inDoc.includes(v)) bad.push(`${name}.${v}: 스키마에는 있는데 표에 없다 — 화면의 말과 뜻을 먼저 적는다`)
+      for (const v of inDoc) if (!values.includes(v)) bad.push(`${name}.${v}: 표에는 있는데 스키마에 없다`)
+    }
+    for (const a of axes) if (!(a in enums)) bad.push(`${a}: 표에는 있는데 스키마에 그런 enum 이 없다`)
+    const dup = rows.map((r) => `${r.axis}.${r.value}`).filter((k, i, all) => all.indexOf(k) !== i)
+    expect([...bad, ...dup.map((k) => `${k}: 표에 두 번 있다`)]).toEqual([])
+  })
+
+  it('값마다 뜻이 적혀 있다', () => {
+    // 뜻이 비면 이름만 남는다. 이름이 뜻을 담는지 볼 기준이 없어진다.
+    const empty = rows.filter((r) => r.meaning.length < 2).map((r) => `${r.axis}.${r.value}`)
+    expect(empty, '뜻이 비었다').toEqual([])
+    const noLabel = rows.filter((r) => r.label === '').map((r) => `${r.axis}.${r.value}`)
+    expect(noLabel, `화면의 말이 비었다 — 화면에 나오지 않으면 ${NOT_SHOWN} 를 적는다`).toEqual([])
+  })
+
+  it('화면의 말이 표와 같다 — 화면만 다른 말을 쓰지 않는다', () => {
+    const bad: string[] = []
+    for (const r of rows) {
+      const map = SCREEN[r.axis]
+      const shown = map?.[r.value] ?? ''
+      if (r.label === NOT_SHOWN) {
+        if (shown !== '') bad.push(`${r.axis}.${r.value}: 표는 "화면에 나오지 않음", 화면은 "${shown}"`)
+      } else if (!map) {
+        bad.push(`${r.axis}.${r.value}: 표의 화면 말은 "${r.label}" 인데 라벨이 있는 곳을 모른다 — 이 가드의 SCREEN 에 더한다`)
+      } else if (shown !== r.label) {
+        bad.push(`${r.axis}.${r.value}: 표는 "${r.label}", 화면은 "${shown || '(없음)'}"`)
+      }
+    }
+    expect(bad).toEqual([])
+  })
+
+  it('화면 라벨에 표에 없는 상태값이 없다', () => {
+    // 라벨 묶음에만 있고 enum 에 없는 열쇠 — 지운 값의 라벨이 남았거나 오타다.
+    // `EolVerdict` 의 NONE 은 판정이 없을 때의 말이라 enum 에 없다. 그것만 둔다.
+    const LABEL_ONLY: Record<string, string[]> = { EolVerdict: ['NONE'] }
+    const bad: string[] = []
+    for (const [axis, map] of Object.entries(SCREEN)) {
+      const known = rows.filter((r) => r.axis === axis).map((r) => r.value)
+      if (known.length === 0) { bad.push(`${axis}: 가드의 SCREEN 에는 있는데 표에 없다`); continue }
+      for (const k of Object.keys(map)) {
+        if (!known.includes(k) && !(LABEL_ONLY[axis] ?? []).includes(k)) bad.push(`${axis}.${k}: 화면 라벨에는 있는데 표에 없다`)
+      }
+    }
+    expect(bad).toEqual([])
+  })
+})
+
+/**
+ * 쓰지 않는 말(리뷰 13 R-18, 2026-11-14).
+ *
+ * 위의 검사는 상태 라벨 14축만 본다. 대시보드 카드·메뉴·안내 띠·오류 문구는 보지 않는다.
+ * 그래서 "초기화 대기" · "접속 기록" · "최고관리자" 를 화면 세 곳에 되돌려 놓아도 106건이 전부 초록이었다.
+ * 물러난 말은 다섯 다 상태 라벨 밖의 글자에서 고쳐졌으니, 지켜야 할 자리가 바로 그곳이다.
+ *
+ * 용어집의 "쓰지 않는 말" 표를 읽어, 화면에 나가는 글자에서 그 말을 찾으면 실패한다.
+ * - 보는 곳은 `app/` · `core/` · `modules/` 의 `.ts` · `.tsx` 다. 라벨 파일과 화면만이 아니다 —
+ *   메뉴는 `slot.ts` 에, 오류 문구는 `service.ts` 에, 내보내기 파일의 열 머리는 `rules.ts` 에 있다
+ *   (라벨·화면·app 밖에서 한국어 문자열을 가진 파일이 102개였다).
+ * - 주석과 테스트는 보지 않는다. 주석은 지우고 읽는다.
+ * - 글자만으로 가를 수 없는 말은 표에 넣지 않는다("표에 넣지 않은 말"). 넣으면 맞는 글자가 실패한다.
+ */
+
+const SCAN_DIRS = ['app', 'core', 'modules']
+
+/** `instead` 는 대신 쓰는 말들. 대신 쓸 말이 하나로 정해지지 않은 줄은 비어 있고 `howTo` 에 쓰는 방법이 있다. */
+type Retired = { word: string; instead: string[]; howTo: string | null; since: string }
+
+function retiredWords(): Retired[] {
+  return tableUnder('## 쓰지 않는 말', ['물러난 말', '대신 쓰는 말', '물러난 날']).map(([word, instead, since]) => {
+    const how = /^\((.+)\)$/.exec(instead ?? '')
+    return {
+      word: word ?? '',
+      // 대신 쓰는 말이 둘이면 ` · ` 로 가른다. 괄호는 말이 아니라 쓰는 방법이다.
+      instead: how ? [] : (instead ?? '').split(' · ').map((w) => w.trim()),
+      howTo: how ? how[1]! : null,
+      since: since ?? '',
+    }
+  })
+}
+
+/** "표에 넣지 않은 말" — 글자만으로 가를 수 없어 가드가 찾지 않는 말과 그 까닭. */
+function leftOut(): { words: string[]; why: string }[] {
+  return tableUnder('### 표에 넣지 않은 말', ['말', '물러난 쓰임', '넣지 않은 까닭', '대신 지키는 것']).map(
+    ([word, , why]) => ({ words: (word ?? '').split(' · ').map((w) => w.trim()), why: why ?? '' }),
+  )
+}
+
+/**
+ * 표의 말을 찾는 식. 표에 든 빈칸은 있든 없든 같은 말로 본다 — 줄바꿈도 빈칸이다(JSX 글자는 줄을 넘겨도 한 칸으로 나간다).
+ * 빈칸 없이 적은 말은 그 글자 그대로만 찾는다.
+ */
+function finder(word: string): RegExp {
+  const parts = word.split(/\s+/).map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  return new RegExp(parts.join('\\s*'), 'g')
+}
+
+/**
+ * 주석을 지운다 — TypeScript 파서가 가른 토큰만 남기고 그 사이의 글자를 지운다. 줄 수는 그대로 둔다.
+ *
+ * 글자를 따라가며 `//` 를 찾는 식으로는 가르지 못한다. 그렇게 만들어 재 보니 정규식 `[/Edg\//, 'Edge']` 의
+ * `\//` 뒤를 주석으로 읽어 그 줄의 `'Edge'` 를 지웠다(8줄 — `core/domain/access/device-label.ts` 일곱,
+ * `core/app/eol/parse.ts` 하나). 지운 줄은 보지 못한 채 초록이 된다(07-pitfalls 56).
+ * 파서는 정규식·JSX 글자 안의 `//` 를 글자로 읽는다. 문서 주석(JSDoc)은 노드로 잡히므로 따로 건너뛴다.
+ */
+function stripComments(file: string, text: string): string {
+  const kind = file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
+  const src = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, kind)
+  const keep: [number, number][] = []
+  const visit = (node: ts.Node) => {
+    if (node.kind >= ts.SyntaxKind.FirstJSDocNode && node.kind <= ts.SyntaxKind.LastJSDocNode) return
+    const kids = node.getChildren(src)
+    if (kids.length > 0) { kids.forEach(visit); return }
+    // JSX 글자는 앞의 빈칸까지 글자다. 다른 토큰은 앞에 붙은 빈칸·주석을 뺀 자리부터다.
+    const start = node.kind === ts.SyntaxKind.JsxText ? node.pos : node.getStart(src)
+    if (node.end > start) keep.push([start, node.end])
+  }
+  visit(src)
+  keep.sort((x, y) => x[0] - y[0])
+  const blank = (gap: string) => gap.replace(/\S/g, '')
+  let out = ''
+  let at = 0
+  for (const [from, to] of keep) {
+    if (from < at) throw new Error(`${file}: 토큰이 겹친다(${from} < ${at}) — 주석 지우개가 이 파일을 읽지 못했다`)
+    out += blank(text.slice(at, from)) + text.slice(from, to)
+    at = to
+  }
+  return out + blank(text.slice(at))
+}
+
+type Source = { file: string; text: string }
+
+function screenSources(): Source[] {
+  const out: Source[] = []
+  const walk = (dir: string) => {
+    for (const e of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${e.name}`
+      if (e.isDirectory()) { if (e.name !== 'tests' && e.name !== 'node_modules') walk(rel); continue }
+      if (!/\.tsx?$/.test(e.name) || /\.test\.tsx?$/.test(e.name)) continue
+      out.push({ file: rel, text: stripComments(rel, readFileSync(join(ROOT, rel), 'utf8')) })
+    }
+  }
+  for (const d of SCAN_DIRS) walk(d)
+  return out
+}
+
+describe('용어집의 "쓰지 않는 말" — 물러난 말이 화면에 나가는 글자로 돌아오지 않는다', () => {
+  const retired = retiredWords()
+  const out = leftOut()
+  const sources = screenSources()
+  const count = (re: RegExp) => sources.reduce((n, s) => n + [...s.text.matchAll(re)].length, 0)
+
+  it('표를 읽었다 — 비어 있지 않고 줄마다 칸이 다 찼다', () => {
+    // 표를 못 읽거나 비면 찾을 말이 없어 "물러난 말 없음" 으로 초록이 된다(07-pitfalls 56).
+    expect(retired.length, '"쓰지 않는 말" 표가 비었다').toBeGreaterThan(0)
+    const bad: string[] = []
+    for (const r of retired) {
+      if (!/[가-힣]/.test(r.word) || /["'`|]/.test(r.word)) bad.push(`물러난 말을 읽지 못했다: [${r.word}] — 따옴표 없이 말만 적는다`)
+      if (r.howTo === null && r.instead.some((w) => w === '')) bad.push(`${r.word}: 대신 쓰는 말이 비었다`)
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(r.since)) bad.push(`${r.word}: 물러난 날을 읽지 못했다(${r.since})`)
+    }
+    const dup = retired.map((r) => r.word).filter((w, i, all) => all.indexOf(w) !== i)
+    expect([...bad, ...dup.map((w) => `${w}: 표에 두 번 있다`)]).toEqual([])
+    expect(out.length, '"표에 넣지 않은 말" 표가 비었다').toBeGreaterThan(0)
+    expect(out.filter((o) => o.why.length < 2).map((o) => o.words.join(' · ')), '넣지 않은 까닭이 비었다').toEqual([])
+  })
+
+  it('가드가 빈 것을 보고 있지 않다 — 화면에 나가는 글자를 실제로 읽는다', () => {
+    expect(sources.length, '읽은 파일이 너무 적다').toBeGreaterThan(200)
+    // 대신 쓰는 말이 읽은 글자에 있어야 한다. 없으면 가드가 그 말이 사는 곳을 못 읽고 있거나,
+    // 표가 화면이 쓰지 않는 말을 "대신 쓰는 말" 로 적은 것이다.
+    const unseen = retired.flatMap((r) => r.instead).filter((w) => count(finder(w)) === 0)
+    expect(unseen, '대신 쓰는 말이 화면 글자에 한 번도 없다').toEqual([])
+  })
+
+  it('주석 지우개가 주석만 지운다 — 문자열·정규식·JSX 글자는 남긴다', () => {
+    // 글자를 통째로 지우면 "물러난 말 없음" 으로 초록이 되고, 주석을 남기면 주석 때문에 빨개진다.
+    const sample = [
+      "const a = '보유자' // 최고관리자",
+      '/* 접속 기록',
+      ' 둘째 줄 */ const b = "http://x" + `초기화 대기 ${a} 끝`',
+      '/** 문서 주석 해지됨 */',
+      "const r: [RegExp, string][] = [[/Edg\\//, 'Edge 변경이력']]",
+      'const el = <p title="월 비용">it\'s https://x 오류가 발생했습니다 {/* JSX 주석 */}</p>',
+    ]
+    const lines = stripComments('sample.tsx', sample.join('\n')).split('\n')
+    expect(lines).toHaveLength(sample.length)
+    expect(lines[0]).toContain("'보유자'")
+    expect(lines[2]).toContain('"http://x"')
+    expect(lines[2]).toContain('초기화 대기')
+    expect(lines[2]).toContain('끝')
+    expect(lines[4]).toContain("'Edge 변경이력'")
+    expect(lines[5]).toContain('"월 비용"')
+    expect(lines[5]).toContain("it's https://x 오류가 발생했습니다")
+    expect(lines.join('\n')).not.toMatch(/최고관리자|접속 기록|둘째 줄|문서 주석|해지됨|JSX 주석/)
+  })
+
+  it('표의 말이 글자만으로 갈린다 — 대신 쓰는 말이나 넣지 않은 말과 겹치지 않는다', () => {
+    const bad: string[] = []
+    for (const r of retired) {
+      const re = finder(r.word)
+      for (const other of retired) {
+        for (const w of other.instead) {
+          if (w.search(re) >= 0) bad.push(`"${r.word}" 가 대신 쓰는 말 "${w}" 안에 있다 — 글자로 가를 수 없다. 표에서 빼고 "표에 넣지 않은 말" 에 까닭을 적는다`)
+        }
+      }
+      if (out.some((o) => o.words.includes(r.word))) bad.push(`"${r.word}" 가 두 표에 다 있다`)
+    }
+    expect(bad).toEqual([])
+  })
+
+  it('물러난 말이 화면에 나가는 글자에 없다', () => {
+    const bad: string[] = []
+    for (const r of retired) {
+      const re = finder(r.word)
+      const to = r.howTo ?? `대신 쓰는 말: "${r.instead.join('" · "')}"`
+      for (const s of sources) {
+        // 파일 전체에서 찾는다. 줄마다 찾으면 줄을 넘긴 "접속⏎기록" 을 놓친다.
+        for (const m of s.text.matchAll(re)) {
+          const line = s.text.slice(0, m.index).split('\n').length
+          bad.push(`${s.file}:${line} — 쓰지 않는 말: "${r.word}" · ${to} (${DOC} "쓰지 않는 말")`)
+        }
+      }
+    }
+    expect(bad).toEqual([])
+  })
+
+  it('용어집 본문이 "쓰지 않는다" 고 적은 말이 두 표 가운데 하나에 있다', () => {
+    // 본문에만 적으면 지키는 것이 없다. "보유자"(36행) · "최고관리자"(57행)가 그렇게 흩어져 있었다.
+    const text = readFileSync(join(ROOT, DOC), 'utf8')
+    const from = text.indexOf('\n## 쓰지 않는 말')
+    const to = text.indexOf('\n## ', from + 1)
+    const prose = (text.slice(0, from) + text.slice(to)).split('\n').filter((l) => !l.startsWith('|')).join('\n')
+    const said = [...prose.matchAll(/"([^"\n]+)"[^"\n.|]{0,24}(?:쓰지|부르지) 않는다/g)].map((m) => m[1]!)
+    expect(said.length, '본문에서 "쓰지 않는다" 문장을 못 찾았다 — 이 검사의 식이 틀렸다').toBeGreaterThanOrEqual(5)
+    const known = [...retired.map((r) => r.word), ...out.flatMap((o) => o.words)]
+    expect(said.filter((w) => !known.includes(w)), '본문은 쓰지 않는다고 했는데 표에 없다').toEqual([])
+  })
+})

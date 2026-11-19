@@ -12,7 +12,7 @@
 |---|---|---|
 | 증적 세 건 | **03-flows 15 대로** — 자산 현황(전월 말일 기준)·자산 변동 이력(전월 `asset_event`)·폐기 자산(전월 폐기분) | 03-flows 15 |
 | 비용·계약 | **월간 묶음의 넷째 파일.** 그달 월 환산이 있는 계약과 그달 결제 | 03-flows 15 · 07-permissions |
-| 보관·파기 | **5년, 만든 모습 그대로.** 지나면 정리 작업이 지우고 `change_log` 에 `EXPORT_PURGE`. 퇴사자 파기와 묶지 않는다. 보유자는 **이름·조직만** 넣고 이메일은 넣지 않는다 | 03-flows 15 · 05-operations · 02-data-model |
+| 보관·파기 | **5년, 만든 모습 그대로.** 지나면 정리 작업이 지우고 `change_log` 에 `EXPORT_PURGE`. 퇴사자 파기와 묶지 않는다. 사용자는 **이름·조직만** 넣고 이메일은 넣지 않는다 | 03-flows 15 · 05-operations · 02-data-model |
 | 형식·받는 사람 | **CSV 묶음(zip 하나), 화면에서 받음.** ADMIN 이상이 내보내기 화면에서 내려받는다. 만들어지면 시스템 알림. 메일로 보내지 않는다 | 03-flows 15 · screens |
 | 첨부 | **단계 8 에 넣는다.** 자산·계약 첨부를 올리고·내려받고·지운다. roadmap 단계 8 에는 없었으나 절대 규칙 7 의 "첨부 다운로드" 지점이 코드로 있어야 가드가 실물을 본다 | 03-flows 16 · 07-permissions · screens |
 
@@ -52,7 +52,7 @@
 ```
 evidence (3) ─→ lifecycle (1)       말일 시점 자산 · 그달 이벤트 · 폐기   (reads)
              ─→ classification (0)  분류 경로 · 속성 정의 라벨          (reads)
-             ─→ directory (0)       보유자 이름 · 조직                  (reads)
+             ─→ directory (0)       사용자 이름 · 조직                  (reads)
              ─→ cost (2)            그달 월 환산 · 결제                  (reads)
              ─→ core/domain/archive zip · core/domain/csv/write  CSV
 cost (2) ────→ lifecycle (1)        계약 첨부 조각                      (ui)
@@ -83,5 +83,5 @@ evidence 는 자기 표(`export_snapshot`)만 쓴다. 아래 층은 `reads.ts` �
 - S3 구현. 창구와 DB 구현만 쓴다(단계 7 과 같다).
 - 메일 발송. 시스템 알림만 남긴다.
 - 지난 폐기 자산 전체 목록을 따로 뽑는 화면.
-- 429 로 막힌 로그인 시도를 접속 기록에 남기는 것 — 지금으로 충분하다고 정했다(2026-11-08). `block` 행이 증적이다.
+- 429 로 막힌 로그인 시도를 로그인 이력에 남기는 것 — 지금으로 충분하다고 정했다(2026-11-08). `block` 행이 증적이다.
 - `docs/review/02-terms.md` 의 용어 미결 5건, 날짜/시각 브랜드 타입.

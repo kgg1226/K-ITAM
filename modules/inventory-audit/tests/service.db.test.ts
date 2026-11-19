@@ -90,8 +90,8 @@ describe('확인과 마감', () => {
     const t0 = Date.now()
     expect(await closeAuditRound(admin, { roundId: r.id, version: r.version })).toEqual({ missing: 1 })
 
-    expect((await assetOf(lost.id)).auditFlag).toBe(true)
-    expect((await assetOf(seen.id)).auditFlag).toBe(false)
+    expect((await assetOf(lost.id)).auditUnchecked).toBe(true)
+    expect((await assetOf(seen.id)).auditUnchecked).toBe(false)
     expect((await lastEvent(lost.id)).type).toBe('AUDIT_MISS')
     const row = await prisma.auditItem.findFirstOrThrow({ where: { assetId: lost.id } })
     expect(row.status).toBe('MISSING')
@@ -119,7 +119,7 @@ describe('확인과 마감', () => {
     await expect(closeAuditRound(admin, { roundId: r.id, version: r.version })).rejects.toThrow(/자산 기록 실패/)
     expect((await findOpenAuditRound(admin))!.status).toBe('OPEN')
     expect((await prisma.auditItem.findMany()).every((i) => i.status === 'PENDING')).toBe(true)
-    expect((await assetOf(a.id)).auditFlag || (await assetOf(b.id)).auditFlag).toBe(false)
+    expect((await assetOf(a.id)).auditUnchecked || (await assetOf(b.id)).auditUnchecked).toBe(false)
   })
 
   it('유예 중에도 확인할 수 있고, 확인하면 표시가 내려간다', async () => {
@@ -132,7 +132,7 @@ describe('확인과 마감', () => {
     expect(missing.status).toBe('MISSING')
     expect(missing.graceDaysLeft).toBeGreaterThan(25)
     await checkAuditItem(admin, { itemId: missing.id })
-    expect((await assetOf(a.id)).auditFlag).toBe(false)
+    expect((await assetOf(a.id)).auditUnchecked).toBe(false)
   })
 })
 
@@ -150,7 +150,7 @@ describe('유예 만료 → 조사 대상 (매일 03:00)', () => {
     const a = await closedWithMissing()
     expect(await runAuditEscalation(later())).toEqual({ escalated: 1 })
     const asset = await assetOf(a.id)
-    expect([asset.incidentStatus, asset.auditFlag]).toEqual(['INVESTIGATING', true])
+    expect([asset.incidentStatus, asset.auditUnchecked]).toEqual(['INVESTIGATING', true])
     const e = await lastEvent(a.id)
     expect([e.type, e.source, e.actorId]).toEqual(['AUDIT_ESCALATE', 'system', null])
     expect((await prisma.auditItem.findFirstOrThrow()).status).toBe('ESCALATED')
@@ -179,6 +179,6 @@ describe('유예 만료 → 조사 대상 (매일 03:00)', () => {
     expect(awaiting.map((r) => [r.assetId, r.incidentStatus])).toEqual([[a.id, 'INVESTIGATING']])
     await confirmLoss(admin, { assetId: a.id, reason: '찾지 못함', version: awaiting[0]!.version })
     const asset = await assetOf(a.id)
-    expect([asset.incidentStatus, asset.auditFlag]).toEqual(['LOST', false])
+    expect([asset.incidentStatus, asset.auditUnchecked]).toEqual(['LOST', false])
   })
 })

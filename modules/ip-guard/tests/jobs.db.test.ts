@@ -42,7 +42,7 @@ const left = async () => (await prisma.loginLog.findMany({ orderBy: { at: 'asc' 
 const purges = () => prisma.changeLog.findMany({ where: { type: 'LOGIN_LOG_PURGE' } })
 
 describe('보관 기간 정리 — login_log 1년 (05-operations · 절대 규칙 9)', () => {
-  it('1년이 지난 접속 기록만 지우고, 지운 사실을 change_log 에 한 줄 남긴다', async () => {
+  it('1년이 지난 로그인 이력만 지우고, 지운 사실을 change_log 에 한 줄 남긴다', async () => {
     await seed()
     expect(await runLoginLogCleanup(now)).toEqual({ deleted: 2, before: '2025-11-12' })
     expect(await left()).toEqual(['경계', '어제'])

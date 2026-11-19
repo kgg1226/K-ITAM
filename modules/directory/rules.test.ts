@@ -28,8 +28,8 @@ describe('퇴사', () => {
   })
 
   it('퇴사에서 되돌아오는 길은 없다', () => {
-    expect(canChangeStatus('ACTIVE', 'LEAVE')).toBe(true)
-    expect(canChangeStatus('LEAVE', 'ACTIVE')).toBe(true)
+    expect(canChangeStatus('ACTIVE', 'ON_LEAVE')).toBe(true)
+    expect(canChangeStatus('ON_LEAVE', 'ACTIVE')).toBe(true)
     expect(canChangeStatus('LEFT', 'ACTIVE')).toBe(false)
     expect(canChangeStatus('ACTIVE', 'ACTIVE')).toBe(false)
   })

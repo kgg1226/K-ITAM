@@ -8,7 +8,7 @@ import { slots } from '@/modules'
 /**
  * 예약 작업의 정본은 `docs/design/05-operations.md` 의 "스케줄 작업"·"보관 기간 정리 작업" 표다.
  *
- * 표에는 있는데 코드에 없는 작업이 다섯 있었다 — 초기화 대기 알림과 보관 기간 정리 넷. 그중 하나는
+ * 표에는 있는데 코드에 없는 작업이 다섯 있었다 — 초기화 필요 알림과 보관 기간 정리 넷. 그중 하나는
  * 절대 규칙 9 가 약속한 `login_log` 1년 삭제였다(리뷰 01 R-14). 또 `modules/evidence/slot.ts` 는
  * 단계 8 부터 `modules/index.ts` 에 없어, 선언해 둔 월간 내보내기 작업 셋이 한 번도 예약되지 않았다.
  * 둘 다 어느 가드도 보지 않던 자리다. 표와 코드를 양쪽에서 맞댄다.
@@ -62,7 +62,7 @@ function named(cell: string): Named {
 
 /**
  * 시각 칸을 cron 으로. 표에 쓰는 모양 넷만 안다. 모르는 모양은 `null` — 위반으로 센다.
- * "이틀에 한 번" 은 매일 깨어나 날짜로 가른다(05-operations "초기화 대기 알림의 48시간마다").
+ * "이틀에 한 번" 은 매일 깨어나 날짜로 가른다(05-operations "초기화 필요 알림의 48시간마다").
  */
 function cronOf(when: string): string | null {
   if (when === '1분마다') return '* * * * *'

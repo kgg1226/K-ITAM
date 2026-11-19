@@ -6,7 +6,7 @@ export type IncidentRowDto = {
   name: string
   holderName: string | null
   incidentStatus: 'SUSPECT_LOST' | 'INVESTIGATING' | 'LOST'
-  auditFlag: boolean
+  auditUnchecked: boolean
   /** 기밀성 등급 3 이면 체크리스트의 개인정보·기밀 확인을 먼저 한다. */
   highConfidentiality: boolean
   /** 판정에 함께 보내 그 사이 바뀐 자산을 판정하지 않게 한다. */

@@ -8,7 +8,7 @@
 | 테이블 | snake_case 단수 | `@@map("asset")` |
 | 필드 | camelCase | `assetNo`, `opStatus` |
 | 컬럼 | snake_case | `@map("asset_no")` |
-| enum 값 | SCREAMING_SNAKE | `IN_USE`, `WIPE_PENDING` |
+| enum 값 | SCREAMING_SNAKE | `IN_USE`, `WIPE_REQUIRED` |
 | 외래키 필드 | `<대상>Id` | `holderId`, `contractId` |
 
 모든 모델에 `@@map` 을 붙인다. 모든 camelCase 필드에 `@map` 을 붙인다.
@@ -70,6 +70,10 @@ npx prisma migrate dev --name <무엇을_바꿨는지>
 
 1차에서 문제가 생기면 코드만 되돌려도 옛 컬럼이 남아 있어 동작한다.
 
+**이름 변경은 삭제와 같다.** 표·칸·enum 값의 이름을 바꾸면 옛 이름이 사라진다. `RENAME COLUMN` · `RENAME VALUE` 한 줄로 바꾸지 않고, 새 이름을 더하는 1차와 옛 이름을 지우는 2차로 나눈다.
+
+**운영 DB 가 생기기 전에는 이 제약을 적용하지 않았다**(design 05-operations "배포"). 이름을 한 번에 바꾼 마이그레이션이 셋 있고, `tests/arch/migration.test.ts` 가 그 셋을 목록으로 묶어 둔다. 넷째가 생기면 실패한다 — **EC2 에 실제 데이터가 들어간 뒤라면 두 번에 나누고**, 아직 운영 전이면 목록에 까닭과 함께 더한다. 제약·인덱스의 이름만 바꾸는 것은 대상이 아니다.
+
 ## jsonb 를 쓸 때
 
 `asset.attrs` 는 DB 가 타입을 검사하지 않는다. `attr_def.type` 에 따른 검증을 반드시 `service` 에서 한다.
@@ -85,7 +89,7 @@ const parsed = validateAttrs(classId, input.attrs)
 |---|---|
 | 자산 이력 | 3년 |
 | 권한 변경 | 5년 |
-| 접속 기록 | 1년 |
+| 로그인 이력 | 1년 |
 | 월간 내보내기 | 5년 |
 | 원본 CSV | 1개월 (지금은 DB `stored_file`, 나중에 S3) |
 | 가져오기 묶음·충돌 기록 | 적용 뒤 3개월 — 되돌리기 기간과 같다. 적용하지 않은 묶음은 올린 뒤 3개월 |

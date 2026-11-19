@@ -16,7 +16,7 @@ export function SharedNew({ software, people }: { software: Opt[]; people: Opt[]
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [softwareId, setSoftwareId] = useState('')
-  const [ownerId, setOwnerId] = useState('')
+  const [sharedAccountResponsibleId, setSharedAccountResponsibleId] = useState('')
   const [loginId, setLoginId] = useState('')
   const [access, setAccess] = useState<string[]>([])
 
@@ -27,7 +27,7 @@ export function SharedNew({ software, people }: { software: Opt[]; people: Opt[]
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (!softwareId) return setError(ko.pickSoftware)
-    if (!ownerId) return setError(ko.ownerRequired)
+    if (!sharedAccountResponsibleId) return setError(ko.responsibleRequired)
     if (access.length === 0) return setError(ko.accessRequired)
 
     setBusy(true)
@@ -42,7 +42,7 @@ export function SharedNew({ software, people }: { software: Opt[]; people: Opt[]
         isAdmin: true,
         consumesSeat: false,
         isShared: true,
-        ownerId,
+        sharedAccountResponsibleId,
         loginId: loginId.trim() || null,
         access,
       }),
@@ -55,7 +55,7 @@ export function SharedNew({ software, people }: { software: Opt[]; people: Opt[]
     }
     setOpen(false)
     setSoftwareId('')
-    setOwnerId('')
+    setSharedAccountResponsibleId('')
     setLoginId('')
     setAccess([])
     router.refresh()
@@ -84,8 +84,8 @@ export function SharedNew({ software, people }: { software: Opt[]; people: Opt[]
           </select>
         </div>
         <div>
-          <label htmlFor="shared-owner">{ko.colOwner}</label>
-          <select id="shared-owner" value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
+          <label htmlFor="shared-responsible">{ko.colResponsible}</label>
+          <select id="shared-responsible" value={sharedAccountResponsibleId} onChange={(e) => setSharedAccountResponsibleId(e.target.value)}>
             <option value="">—</option>
             {people.map((p) => (
               <option key={p.id} value={p.id}>

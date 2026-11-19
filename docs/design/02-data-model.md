@@ -27,9 +27,9 @@
 | name | string | |
 | classId | uuid? | classification |
 | attrs | jsonb | 분류별 속성. GIN 인덱스 |
-| opStatus | enum | IN_USE / WIPE_PENDING / IN_STOCK / REPAIR / DISPOSED |
+| opStatus | enum | IN_USE / WIPE_REQUIRED / IN_STOCK / REPAIR / DISPOSED |
 | incidentStatus | enum | NONE / SUSPECT_LOST / INVESTIGATING / LOST |
-| auditFlag | boolean | 실사 미확인 |
+| auditUnchecked | boolean | 실사 미확인 |
 | warrantyUntil | date? | 상태가 아님. 지나도 사용 중 |
 | eolUntil | date? | 내용연수. 상태가 아님 |
 | holderId | uuid? | person |
@@ -72,7 +72,7 @@ append-only. 수정·삭제하지 않는다. 보관 3년.
 | name | string | |
 | orgId | uuid? | org |
 | jobRoleId | uuid? | job_role. 페이즈 0 에서 관계 추가 |
-| status | enum | ACTIVE / LEAVE / LEFT |
+| status | enum | ACTIVE / ON_LEAVE / LEFT |
 | retainUntil | date? | 파기 예정일 |
 | version | int | 낙관적 잠금 |
 | createdAt / updatedAt | | |
@@ -91,9 +91,9 @@ Better Auth 가 만들고 `additionalFields` 로 아래를 더한다.
 | mustChangePassword | 최초 로그인 시 강제 변경 |
 | personId | person 연결. 없을 수 있음 |
 
-`person` 과 `user` 는 다르다. 모든 임직원이 사용자는 아니고, 퇴사자의 접속 기록은 남아야 한다.
+`person` 과 `user` 는 다르다. 모든 임직원이 사용자는 아니고, 퇴사자의 로그인 이력은 남아야 한다.
 
-### login_log — 접속 기록
+### login_log — 로그인 이력
 
 id, userId?, attemptedId?, ip, userAgent?, **sessionHash?**, result(SUCCESS/FAIL/BLOCKED), failReason?, **deviceId?**, **newDevice**, at
 
@@ -265,8 +265,8 @@ Figma 의 뷰어·데브·풀, MS 365 의 E3·E5 처럼 한 소프트웨어 아�
 | **isAdmin** | 권한 |
 | **consumesSeat** | 좌석 소비 여부 |
 | isShared | 공용계정 |
-| ownerId? | 공용계정 책임자 |
-| status | ACTIVE / SUSPENDED / CLOSED |
+| sharedAccountResponsibleId? | 공용계정 책임자. 칸은 `shared_account_responsible_id` |
+| status | ACTIVE / SUSPENDED / RELEASED |
 
 `status` 는 **계정 자체의 상태**다. "회수 대기" 는 여기에 넣지 않는다 — `personId` 가 가리키는 사람이 `LEFT` 인데 계정이 `ACTIVE` 면 그것이 회수 대기이므로, 칸을 따로 두면 두 값이 어긋날 자리가 생긴다. 상태는 **파생**으로 본다.
 
@@ -420,7 +420,7 @@ id(고정 1), enabled, scope, **pendingUntil**, **confirmedAt**, noticeMutedAt, 
 
 `pendingUntil` 과 `confirmedAt` 이 15분 유예와 자동 원복을 담당한다. 잘못 설정해 스스로 잠기는 사고를 막는 장치다. **설정이나 목록을 고칠 때마다 `confirmedAt` 을 비우고 `pendingUntil` 을 다시 세운다.** 한 번 확인했다고 영구히 풀리면 장치가 1회용이 된다.
 
-`scope` 는 `SUPERADMIN` 하나다 — 최고관리자에게만 적용한다(03-flows 2). 다른 값을 더하려면 검사 지점부터 다시 정해야 한다. 로그인 전 검사로는 역할을 알 수 없다.
+`scope` 는 `SUPERADMIN` 하나다 — 시스템 운영자에게만 적용한다(03-flows 2). 다른 값을 더하려면 검사 지점부터 다시 정해야 한다. 로그인 전 검사로는 역할을 알 수 없다.
 
 `version` 은 단계 6 에서 더했다. 사람이 고치는 표이고, 자동 원복이 같은 행을 고치므로 둘이 엇갈려도 뒤에 쓴 쪽이 조용히 이기지 않게 한다.
 
@@ -536,7 +536,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 |---|---|
 | 자산 이력 | 3년 |
 | 권한 변경 | 5년 |
-| 접속 기록 | 1년 |
+| 로그인 이력 | 1년 |
 | 월간 내보내기 | 5년 |
 | 원본 CSV | 1개월 (지금은 DB `stored_file`, 나중에 S3) |
 | 가져오기 묶음·충돌 기록 | 적용 뒤 3개월 — 되돌리기 기간과 같다. 적용하지 않은 묶음은 올린 뒤 3개월 |

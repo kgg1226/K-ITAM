@@ -3,7 +3,7 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound } from '@/core/http/page-guard'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
-import { listAccessLogs, listBlocks } from '../service'
+import { listLoginLogs, listBlocks } from '../service'
 import type { LoginResultDto } from '../dto'
 import { ko } from '../locales/ko'
 import { BlockActions } from './block-actions'
@@ -11,10 +11,10 @@ import { BlockActions } from './block-actions'
 const RESULTS: LoginResultDto[] = ['SUCCESS', 'FAIL', 'BLOCKED']
 
 /**
- * 접속 기록과 자동 차단. 최고관리자만 연다 — 비용처럼 조회도 제한한다(07-permissions).
+ * 로그인 이력과 자동 차단. 시스템 운영자만 연다 — 비용처럼 조회도 제한한다(07-permissions).
  * 살아 있는 차단을 위에 둔다. 막힌 IP 를 풀어 주는 것이 이 화면에서 가장 급한 일이다.
  */
-export default async function AccessLogPage(props: {
+export default async function LoginLogPage(props: {
   params: Promise<{ locale: string }>
   searchParams: Promise<{ result?: string }>
 }) {
@@ -22,14 +22,14 @@ export default async function AccessLogPage(props: {
   const { locale } = await props.params
   const q = await props.searchParams
   const result = RESULTS.find((r) => r === q.result)
-  const [logs, blocks] = await orNotFound(Promise.all([listAccessLogs(ctx, { result }), listBlocks(ctx)]))
-  const base = `/${locale}/settings/access-log`
+  const [logs, blocks] = await orNotFound(Promise.all([listLoginLogs(ctx, { result }), listBlocks(ctx)]))
+  const base = `/${locale}/settings/login-log`
 
   return (
-    <section className="access-log">
-      <Tabs items={tabsOf(ctx, '/settings/access-log')} current="/settings/access-log" locale={locale} />
+    <section className="login-log">
+      <Tabs items={tabsOf(ctx, '/settings/login-log')} current="/settings/login-log" locale={locale} />
 
-      <header className="access-log__head">
+      <header className="login-log__head">
         <h1>{ko.blockTitle}</h1>
         <p>{ko.blockHelp}</p>
       </header>
@@ -37,14 +37,14 @@ export default async function AccessLogPage(props: {
         <p className="empty">{ko.blockEmpty}</p>
       ) : (
         <div className="table-scroll">
-          <table className="access-log__blocks">
+          <table className="login-log__blocks">
             <thead>
               <tr>
                 <th>{ko.blockColIp}</th>
                 <th>{ko.blockColReason}</th>
                 <th>{ko.blockColTarget}</th>
                 <th>{ko.blockColAt}</th>
-                <th className="access-log__act">{ko.actions}</th>
+                <th className="login-log__act">{ko.actions}</th>
               </tr>
             </thead>
             <tbody>
@@ -57,7 +57,7 @@ export default async function AccessLogPage(props: {
                   <td>{b.reason}</td>
                   <td>{b.target ?? '—'}</td>
                   <td className="num">{b.blockedAt}</td>
-                  <td className="access-log__act">
+                  <td className="login-log__act">
                     <BlockActions id={b.id} version={b.version} permanent={b.permanent} />
                   </td>
                 </tr>
@@ -69,7 +69,7 @@ export default async function AccessLogPage(props: {
       <p className="form-help">{ko.blockNat}</p>
 
       {blocks.released.length > 0 && (
-        <details className="access-log__released">
+        <details className="login-log__released">
           <summary>{ko.blockReleasedTitle} <span className="count">{blocks.released.length}</span></summary>
           <ul>
             {blocks.released.map((b) => (
@@ -81,11 +81,11 @@ export default async function AccessLogPage(props: {
         </details>
       )}
 
-      <header className="access-log__head">
+      <header className="login-log__head">
         <h1>{ko.logTitle} <span className="count">{logs.length}</span></h1>
         <p>{ko.logHelp}</p>
       </header>
-      <nav className="access-log__filter" aria-label={ko.logFilterLabel}>
+      <nav className="login-log__filter" aria-label={ko.logFilterLabel}>
         <Link href={base} aria-current={!result ? 'page' : undefined}>{ko.filterAll}</Link>
         {RESULTS.map((r) => (
           <Link key={r} href={`${base}?result=${r}`} aria-current={result === r ? 'page' : undefined}>
@@ -97,7 +97,7 @@ export default async function AccessLogPage(props: {
         <p className="empty">{ko.logEmpty}</p>
       ) : (
         <div className="table-scroll">
-          <table className="access-log__table">
+          <table className="login-log__table">
             <thead>
               <tr>
                 <th>{ko.logColAt}</th>
@@ -114,7 +114,7 @@ export default async function AccessLogPage(props: {
                   <td>{r.account ?? '—'}</td>
                   <td className="num">{r.ip}</td>
                   <td>
-                    <span className={`access-log__result access-log__result--${r.result.toLowerCase()}`}>
+                    <span className={`login-log__result login-log__result--${r.result.toLowerCase()}`}>
                       {ko.logResult[r.result]}
                     </span>
                     {r.failReason && <span className="form-help"> {ko.logReason[r.failReason] ?? r.failReason}</span>}

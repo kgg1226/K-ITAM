@@ -1,4 +1,4 @@
-// 로그인 한 번의 뒤처리 — 접속 기록, 최고관리자 IP 거부, 기기 등록(03-flows 1·2).
+// 로그인 한 번의 뒤처리 — 로그인 이력, 시스템 운영자 IP 거부, 기기 등록(03-flows 1·2).
 // lib/auth.ts 의 훅이 부른다. Better Auth 를 모르게 두고 훅이 값만 넘긴다.
 // 자동 차단은 여기서 하지 않는다 — 라이브러리 제한에 걸린 시도는 훅까지 오지 않는다(burst.ts).
 
@@ -12,7 +12,7 @@ import { isOutsideAllowlist, roleCtx } from './guard'
 /** 기기 쿠키 이름. 원문 토큰은 쿠키에만 있고 표에는 SHA-256 만 남는다(02-data-model). */
 export const DEVICE_COOKIE = 'ledger_device'
 
-/** X-Real-IP 가 없을 때(검증 환경의 직접 접속) 접속 기록에 적는 값. 칸이 비어 있을 수 없다. */
+/** X-Real-IP 가 없을 때(검증 환경의 직접 접속) 로그인 이력에 적는 값. 칸이 비어 있을 수 없다. */
 const UNKNOWN_IP = 'unknown'
 
 const sha256 = (v: string) => createHash('sha256').update(v).digest('hex')
@@ -46,8 +46,8 @@ export async function onSignIn(input: SignInInput): Promise<SignInVerdict> {
 
   const sessionHash = sha256(input.sessionToken)
 
-  // 목록 밖의 최고관리자 — 비밀번호가 맞은 **뒤**에 거부한다. 앞에서 거부하면 이메일만
-  // 넣어 봐도 그 계정이 최고관리자인지 드러난다(03-flows 2).
+  // 목록 밖의 시스템 운영자 — 비밀번호가 맞은 **뒤**에 거부한다. 앞에서 거부하면 이메일만
+  // 넣어 봐도 그 계정이 시스템 운영자인지 드러난다(03-flows 2).
   const who = roleCtx(input.userId, input.role)
   if (await isOutsideAllowlist(who, input.ip)) {
     await prisma.loginLog.create({
@@ -68,8 +68,8 @@ export async function onSignIn(input: SignInInput): Promise<SignInVerdict> {
   if (device.token !== null && notifiesNewDevice(who)) {
     await notify({
       kind: 'NEW_DEVICE',
-      title: `최고관리자 계정이 새 기기에서 로그인했습니다 — ${device.label}`,
-      body: `IP ${ip} 에서 처음 보는 기기(${device.label})로 로그인했습니다. 본인이 아니면 비밀번호를 바꾸고 접속 기록을 확인하십시오.`,
+      title: `시스템 운영자 계정이 새 기기에서 로그인했습니다 — ${device.label}`,
+      body: `IP ${ip} 에서 처음 보는 기기(${device.label})로 로그인했습니다. 본인이 아니면 비밀번호를 바꾸고 로그인 이력을 확인하십시오.`,
       targetId: device.id,
       dedupeKey: `new-device:${device.id}`,
     })

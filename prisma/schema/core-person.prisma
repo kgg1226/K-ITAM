@@ -26,15 +26,15 @@ model Person {
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt @map("updated_at")
 
-  org       Org?             @relation(fields: [orgId], references: [id])
+  org                       Org?                  @relation(fields: [orgId], references: [id])
   // 직무를 지울 때 소속 임직원이 있으면 DB 가 막는다. 선택 관계의 기본값 SetNull 을 쓰지 않는다.
-  jobRole   JobRole?         @relation(fields: [jobRoleId], references: [id], onDelete: Restrict)
-  assets    Asset[]
-  disposals PersonDisposal[]
-  // 소프트웨어 계정. 보유자와 공용계정 책임자를 갈라 둔다.
-  accounts      SoftwareAccount[]     @relation("AccountHolder")
-  ownedAccounts SoftwareAccount[]     @relation("AccountOwner")
-  accesses      SharedAccountAccess[]
+  jobRole                   JobRole?              @relation(fields: [jobRoleId], references: [id], onDelete: Restrict)
+  assets                    Asset[]
+  disposals                 PersonDisposal[]
+  // 소프트웨어 계정. 사용자와 공용계정 책임자를 갈라 둔다.
+  accounts                  SoftwareAccount[]     @relation("AccountHolder")
+  responsibleSharedAccounts SoftwareAccount[]     @relation("SharedAccountResponsible")
+  accesses                  SharedAccountAccess[]
 
   @@index([orgId])
   @@index([jobRoleId])
@@ -44,6 +44,6 @@ model Person {
 
 enum PersonStatus {
   ACTIVE
-  LEAVE
+  ON_LEAVE
   LEFT
 }

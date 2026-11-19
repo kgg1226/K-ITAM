@@ -12,7 +12,7 @@
 | 디자인 토큰 — 선언·리터럴 색·대문자 머리글·문서와 css 일치 | `tests/arch/design.test.ts` | 없음 | 저장할 때마다 |
 | `[id]` 화면이 경로 값을 `uuidOr404` 로 받음 | `tests/arch/route.test.ts` | 없음 | 저장할 때마다 |
 | 출처 IP 는 `core/http/client-ip.ts` 한 곳 · Better Auth 도 `X-Real-IP` (절대 규칙 8) | `tests/arch/ip.test.ts` | 없음 | 저장할 때마다 |
-| 손으로 쓴 마이그레이션의 시각 칸은 `timestamp(3)` · 정정은 UTC 명시 | `tests/arch/migration.test.ts` | 없음 | 저장할 때마다 |
+| 손으로 쓴 마이그레이션의 시각 칸은 `timestamp(3)` · 정정은 UTC 명시 · 표·칸·enum 값의 이름을 바꾸는 문장이 든 마이그레이션은 운영 전의 셋뿐 — 넷째는 실패, 목록의 줄은 까닭을 들고 실제로 이름을 바꿈 (R-19) | `tests/arch/migration.test.ts` | 없음 | 저장할 때마다 |
 | `change_log` 예외 표가 03-service 목록과 같음 | `tests/arch/service.test.ts` | 없음 | 저장할 때마다 |
 | CSV 가 바꾸는 열이 03-flows 14 의 표와 같음 · 사고·실사·CIA 는 빠짐 | `tests/arch/import-columns.test.ts` | 없음 | 저장할 때마다 |
 | 객체 단위 인가 네 지점 — `[id]` 경로가 들여온 service 함수(import 문 전부, 셀 수 없는 모양은 위반)가 정책으로 막음 · 내려받기 지점이 07-permissions 표와 같고 파일보다 정책이 먼저 (절대 규칙 7) | `tests/arch/authz.test.ts` | 없음 | 저장할 때마다 |
@@ -22,6 +22,7 @@
 | 배포가 끝나면 지난 이미지를 지움 — 남길 것은 상태 파일의 두 벌, 하나라도 비면 지우지 않음, 통째로 지우는 명령·강제 삭제 없음, 정리 실패가 배포 실패가 되지 않음 (R-16) · 문서만 바뀐 푸시는 배포하지 않음 — gate 가 푸시 전체를 판정 스크립트에 넘기고 release 가 그 답을 조건으로 검, 워크플로를 경로로 거르지 않음, 액션은 넷뿐 (R-17) | `tests/arch/deploy.test.ts` | 없음 | 저장할 때마다 |
 | 배포를 건너뛸지 정하는 스크립트 — 문서는 `docs/**` 와 `*.md`, 푸시 전체, 이름 바꾸기는 옛 이름도 봄, 판정할 수 없으면 배포 (R-17). 임시 저장소에 커밋을 만들어 돌린다 | `tests/app/release-gate.test.ts` | 없음 (git) | 저장할 때마다 |
 | 예약 작업이 05-operations 의 "스케줄 작업"·"보관 기간 정리 작업" 표와 같음 — 이름(양쪽), 도는 시각, 이름 겹침 없음, backup 컨테이너의 작업은 `deploy/backup/crontab` 과 · `slot.ts` 를 둔 모듈이 모두 `modules/index.ts` 에 등록됨 (R-14) | `tests/arch/jobs.test.ts` | 없음 | 저장할 때마다 |
+| 용어집(06-glossary)의 "상태값" 표가 정본 — 스키마의 enum 과 값이 빠짐없이 같음 · 값마다 화면의 말과 뜻이 적힘 · 화면 라벨이 표와 같음 · 화면 라벨에 표에 없는 값이 없음 ("이름은 뜻을 담는다", 2026-11-13) · "쓰지 않는 말" 표의 말이 화면에 나가는 글자(`app/` · `core/` · `modules/` 의 주석·테스트 밖 전부 — 메뉴·오류 문구·내보내기 열 머리 포함)에 없음 · 표가 비거나 못 읽으면 실패 · 표의 말이 대신 쓰는 말 안에 들어 있으면 실패 · 용어집 본문이 "쓰지 않는다" 고 적은 말이 표에 있음 · 주석은 TypeScript 파서로 가름 (R-18) | `tests/arch/glossary.test.ts` | 없음 | 저장할 때마다 |
 | service (인가·트랜잭션 포함) | `modules/<이름>/tests/` | 테스트 DB | 커밋 전 |
 | 일일 작업이 이어서 두 번 돌아도 결과가 같음 — 등록된 작업을 **이름으로 꺼내** 돌린다(시계 고정). 경계(보관 기간·한국 날짜·이틀 간격)는 주인 모듈의 `jobs.db.test.ts` (R-14) | `tests/app/jobs.db.test.ts` · `modules/<이름>/tests/jobs.db.test.ts` | 테스트 DB | 커밋 전 |
 | 스키마 제약 (CHECK·부분 인덱스) | `tests/schema/` | 테스트 DB | 마이그레이션을 건드릴 때 |

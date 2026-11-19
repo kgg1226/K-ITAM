@@ -29,7 +29,7 @@ export type IpGuardDto = {
 
 export type LoginResultDto = 'SUCCESS' | 'FAIL' | 'BLOCKED'
 
-export type AccessLogRowDto = {
+export type LoginLogRowDto = {
   id: string
   at: string
   /** 계정 이메일. 실패·거부면 입력한 값(attemptedId). */

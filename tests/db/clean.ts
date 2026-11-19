@@ -54,5 +54,5 @@ export async function cleanDb(): Promise<void> {
   await prisma.ipAllowlist.deleteMany()
   await prisma.ipSetting.deleteMany()
   await prisma.notificationLog.deleteMany()
-  // user·session 은 지우지 않는다. 시드로 만든 최고관리자가 살아 있어야 한다.
+  // user·session 은 지우지 않는다. 시드로 만든 시스템 운영자가 살아 있어야 한다.
 }

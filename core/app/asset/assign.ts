@@ -13,7 +13,7 @@ export async function assignAsset(
   input: {
     assetId: string
     holderId: string
-    /** 보유자의 직무 등급과 그 직무. 직무가 없으면 null. */
+    /** 사용자의 직무 등급과 그 직무. 직무가 없으면 null. */
     grade: { cia: Cia; jobRoleId: string } | null
     actorId: string
   },

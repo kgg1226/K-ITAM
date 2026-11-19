@@ -107,7 +107,7 @@ export async function listSoftware(ctx: Ctx, f: SoftwareFilter = {}): Promise<So
     include: {
       plans: { orderBy: [{ order: 'asc' }, { name: 'asc' }] },
       // 해제된 계정은 세지 않는다. 그래야 listAccounts 의 기본 조회와 숫자가 맞는다.
-      _count: { select: { accounts: { where: { status: { not: 'CLOSED' } } } } },
+      _count: { select: { accounts: { where: { status: { not: 'RELEASED' } } } } },
     },
     orderBy: { name: 'asc' },
     take: 500,
@@ -128,7 +128,7 @@ export async function getSoftware(ctx: Ctx, id: string): Promise<SoftwareDto> {
     where: { id },
     include: {
       plans: { orderBy: [{ order: 'asc' }, { name: 'asc' }] },
-      _count: { select: { accounts: { where: { status: { not: 'CLOSED' } } } } },
+      _count: { select: { accounts: { where: { status: { not: 'RELEASED' } } } } },
     },
   })
   if (!r) throw new NotFound(id)
@@ -386,7 +386,7 @@ type AccountRow = Prisma.SoftwareAccountGetPayload<{
     software: { select: { name: true } }
     plan: { select: { name: true } }
     person: { select: { name: true } }
-    owner: { select: { name: true } }
+    sharedAccountResponsible: { select: { name: true } }
   }
 }>
 
@@ -394,7 +394,7 @@ const ACCOUNT_INCLUDE = {
   software: { select: { name: true } },
   plan: { select: { name: true } },
   person: { select: { name: true } },
-  owner: { select: { name: true } },
+  sharedAccountResponsible: { select: { name: true } },
 } as const
 
 /**
@@ -408,7 +408,7 @@ function toAccountDto(r: AccountRow, seeAll: boolean): AccountDto {
     planId: r.planId, planName: r.plan?.name ?? null,
     personId: r.personId, personName: r.person?.name ?? null,
     isAdmin: r.isAdmin, consumesSeat: r.consumesSeat, isShared: r.isShared,
-    ownerId: r.ownerId, ownerName: r.owner?.name ?? null,
+    sharedAccountResponsibleId: r.sharedAccountResponsibleId, sharedAccountResponsibleName: r.sharedAccountResponsible?.name ?? null,
     ...(seeAll || r.personId ? { loginId: r.loginId } : {}),
     status: r.status as AccountStatus,
   }
@@ -421,7 +421,7 @@ export type AccountFilter = {
   isShared?: boolean
   status?: AccountStatus
   /** 기본은 해제된 계정을 숨긴다. 해제 이력을 볼 때만 켠다. */
-  includeClosed?: boolean
+  includeReleased?: boolean
 }
 
 /**
@@ -442,7 +442,7 @@ export async function listAccounts(ctx: Ctx, f: AccountFilter = {}): Promise<Acc
       ...(f.planId ? { planId: f.planId } : {}),
       ...(f.isShared !== undefined ? { isShared: f.isShared } : {}),
       ...(f.status ? { status: f.status } : {}),
-      ...(f.includeClosed || f.status ? {} : { status: { not: 'CLOSED' } }),
+      ...(f.includeReleased || f.status ? {} : { status: { not: 'RELEASED' } }),
       // USER 는 자기 계정만. 질의로 남의 id 를 넣어도 자기 것으로 덮는다.
       ...(all ? (f.personId ? { personId: f.personId } : {}) : { personId: ctx.personId }),
     },
@@ -462,20 +462,20 @@ export type AssignInput = {
   consumesSeat: boolean
   isShared: boolean
   /** 공용계정이면 반드시 있어야 한다. */
-  ownerId: string | null
+  sharedAccountResponsibleId: string | null
   loginId: string | null
   /** 공용계정이면 접근 가능자 명단을 함께 적는다 — 03-flows 11. */
   access?: string[]
 }
 
 /**
- * 퇴사자가 아닌지. 휴직(LEAVE)은 통과한다 — 돌아올 사람의 계정을 끊지 않는다.
+ * 퇴사자가 아닌지. 휴직(ON_LEAVE)은 통과한다 — 돌아올 사람의 계정을 끊지 않는다.
  *
  * 상태는 **directory 의 reads 를 거쳐** 읽는다. 이름을 함께 읽는 조인과 달리
  * 판단에 쓰는 값은 그 모듈이 뜻을 바꿀 때 한 곳만 보면 되게 둔다 — 절대 규칙 3.
  * 트랜잭션 밖 읽기지만, 퇴사 처리와 계정 할당이 같은 순간에 겹칠 일은 없다.
  */
-async function assertNotLeft(ctx: Ctx, personId: string, role: '보유자' | '책임자') {
+async function assertNotLeft(ctx: Ctx, personId: string, role: '사용자' | '책임자') {
   if ((await getPersonStatus(ctx, personId)) === 'LEFT') {
     throw new Conflict(`퇴사한 임직원을 ${role}로 지정할 수 없습니다.`)
   }
@@ -483,20 +483,20 @@ async function assertNotLeft(ctx: Ctx, personId: string, role: '보유자' | '�
 
 /** 끝난 계정은 더 고치지 않는다. 세 곳이 같은 검사를 쓴다. */
 function assertOpen(status: string) {
-  if (status === 'CLOSED') throw new Conflict('해제된 계정은 고칠 수 없습니다.')
+  if (status === 'RELEASED') throw new Conflict('해제된 계정은 고칠 수 없습니다.')
 }
 
 /** 공용계정과 개인 계정의 칸을 가린다. DB CHECK 도 막지만 메시지를 준다. */
 function assertShape(input: {
-  isShared: boolean; personId: string | null; ownerId: string | null
+  isShared: boolean; personId: string | null; sharedAccountResponsibleId: string | null
   consumesSeat: boolean; planId: string | null; access?: string[]
 }) {
   if (input.isShared) {
-    if (input.personId) throw new Invalid('공용계정에는 보유자를 지정하지 않습니다.')
-    if (!input.ownerId) throw new Invalid('공용계정에는 책임자가 있어야 합니다.')
+    if (input.personId) throw new Invalid('공용계정에는 사용자를 지정하지 않습니다.')
+    if (!input.sharedAccountResponsibleId) throw new Invalid('공용계정에는 책임자가 있어야 합니다.')
   } else {
-    if (!input.personId) throw new Invalid('보유자를 골라야 합니다.')
-    if (input.ownerId) throw new Invalid('개인 계정에는 책임자를 지정하지 않습니다.')
+    if (!input.personId) throw new Invalid('사용자를 골라야 합니다.')
+    if (input.sharedAccountResponsibleId) throw new Invalid('개인 계정에는 책임자를 지정하지 않습니다.')
     // 접근자 명단은 공용계정 전용 표다. 개인 계정 행이 섞이면 증적에 주인 없는 줄이 생긴다.
     if ((input.access ?? []).length > 0) {
       throw new Invalid('개인 계정에는 접근 가능자 명단을 적지 않습니다.')
@@ -548,14 +548,14 @@ export async function assignAccount(ctx: Ctx, input: AssignInput): Promise<Assig
       const sw = await tx.software.findUnique({ where: { id: input.softwareId } })
       if (!sw) throw new NotFound(input.softwareId)
       await assertPlanOf(tx, input.softwareId, input.planId)
-      if (input.personId) await assertNotLeft(ctx, input.personId, '보유자')
-      if (input.ownerId) await assertNotLeft(ctx, input.ownerId, '책임자')
+      if (input.personId) await assertNotLeft(ctx, input.personId, '사용자')
+      if (input.sharedAccountResponsibleId) await assertNotLeft(ctx, input.sharedAccountResponsibleId, '책임자')
 
       const row = await tx.softwareAccount.create({
         data: {
           softwareId: input.softwareId, planId: input.planId, personId: input.personId,
           isAdmin: input.isAdmin, consumesSeat: input.consumesSeat, isShared: input.isShared,
-          ownerId: input.ownerId, loginId: input.loginId,
+          sharedAccountResponsibleId: input.sharedAccountResponsibleId, loginId: input.loginId,
         },
       })
 
@@ -591,7 +591,7 @@ export type AccountPatch = {
   isAdmin?: boolean
   consumesSeat?: boolean
   loginId?: string | null
-  status?: Exclude<AccountStatus, 'CLOSED'>
+  status?: Exclude<AccountStatus, 'RELEASED'>
 }
 
 export async function updateAccount(ctx: Ctx, input: AccountPatch): Promise<AssignResultDto> {
@@ -645,8 +645,8 @@ export async function updateAccount(ctx: Ctx, input: AccountPatch): Promise<Assi
 }
 
 /**
- * 해제. 행을 지우지 않고 `CLOSED` 로 둔다 — 누가 언제 썼는지가 남아야 한다.
- * 부분 유니크가 `CLOSED` 를 비껴가므로 같은 사람에게 다시 할당할 수 있다.
+ * 해제. 행을 지우지 않고 `RELEASED` 로 둔다 — 누가 언제 썼는지가 남아야 한다.
+ * 부분 유니크가 `RELEASED` 를 비껴가므로 같은 사람에게 다시 할당할 수 있다.
  */
 export async function releaseAccount(
   ctx: Ctx,
@@ -659,18 +659,18 @@ export async function releaseAccount(
       include: { software: { select: { name: true } } },
     })
     if (!before) throw new NotFound(input.id)
-    if (before.status === 'CLOSED') throw new Conflict('이미 해제된 계정입니다.')
+    if (before.status === 'RELEASED') throw new Conflict('이미 해제된 계정입니다.')
 
     const { count } = await tx.softwareAccount.updateMany({
       where: { id: input.id, version: input.version },
-      data: { status: 'CLOSED', version: { increment: 1 } },
+      data: { status: 'RELEASED', version: { increment: 1 } },
     })
     if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
 
     await writeChangeLog(tx, ctx, {
       entity: 'software_account', entityId: input.id, type: 'ACCOUNT_RELEASE',
       label: before.software.name, action: 'UPDATE',
-      before, after: { ...before, status: 'CLOSED' },
+      before, after: { ...before, status: 'RELEASED' },
     })
   })
 }
@@ -681,9 +681,9 @@ export async function releaseAccount(
  * 책임자 변경. **명단 입력을 함께 요구한다** — 03-flows 11.
  * 상시 관리는 금방 실제와 어긋나므로 시점에만 기록한다.
  */
-export async function updateSharedOwner(
+export async function updateSharedAccountResponsible(
   ctx: Ctx,
-  input: { id: string; version: number; ownerId: string; access: string[] },
+  input: { id: string; version: number; sharedAccountResponsibleId: string; access: string[] },
 ): Promise<void> {
   requireManage(ctx)
   if (input.access.length === 0) {
@@ -698,11 +698,11 @@ export async function updateSharedOwner(
     if (!before) throw new NotFound(input.id)
     if (!before.isShared) throw new Invalid('공용계정이 아닙니다.')
     assertOpen(before.status)
-    await assertNotLeft(ctx, input.ownerId, '책임자')
+    await assertNotLeft(ctx, input.sharedAccountResponsibleId, '책임자')
 
     const { count } = await tx.softwareAccount.updateMany({
       where: { id: input.id, version: input.version },
-      data: { ownerId: input.ownerId, version: { increment: 1 } },
+      data: { sharedAccountResponsibleId: input.sharedAccountResponsibleId, version: { increment: 1 } },
     })
     if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
 
@@ -714,10 +714,10 @@ export async function updateSharedOwner(
     })
 
     await writeChangeLog(tx, ctx, {
-      entity: 'software_account', entityId: input.id, type: 'SHARED_OWNER_CHANGE',
+      entity: 'software_account', entityId: input.id, type: 'SHARED_RESPONSIBLE_CHANGE',
       label: before.software.name, action: 'UPDATE',
-      before: { ownerId: before.ownerId },
-      after: { ownerId: input.ownerId, access: input.access },
+      before: { sharedAccountResponsibleId: before.sharedAccountResponsibleId },
+      after: { sharedAccountResponsibleId: input.sharedAccountResponsibleId, access: input.access },
     })
   })
 }
@@ -793,11 +793,11 @@ const RECLAIM_TAKE = 500
 
 /**
  * 퇴사자가 들고 있는 계정. **정지된 계정도 포함한다** — 정지는 원장 안의 표시일 뿐
- * SaaS 쪽 계정은 그대로 남아 있다. `CLOSED` 만 빠진다.
+ * SaaS 쪽 계정은 그대로 남아 있다. `RELEASED` 만 빠진다.
  */
 const RECLAIM_WHERE = {
-  status: { not: 'CLOSED' as const },
-  OR: [{ person: { status: 'LEFT' as const } }, { owner: { status: 'LEFT' as const } }],
+  status: { not: 'RELEASED' as const },
+  OR: [{ person: { status: 'LEFT' as const } }, { sharedAccountResponsible: { status: 'LEFT' as const } }],
 }
 
 /**
@@ -825,7 +825,7 @@ export async function listReclaimPending(ctx: Ctx): Promise<ReclaimRowDto[]> {
       software: { select: { name: true } },
       plan: { select: { name: true } },
       person: { select: { id: true, name: true, status: true } },
-      owner: { select: { id: true, name: true, status: true } },
+      sharedAccountResponsible: { select: { id: true, name: true, status: true } },
     },
     orderBy: [{ software: { name: 'asc' } }],
     take: RECLAIM_TAKE,
@@ -833,12 +833,12 @@ export async function listReclaimPending(ctx: Ctx): Promise<ReclaimRowDto[]> {
 
   const out: ReclaimRowDto[] = []
   for (const r of rows) {
-    // 보유자 퇴사와 책임자 퇴사는 이유가 다르다. 둘 다면 보유자 쪽을 먼저 보여준다.
+    // 사용자 퇴사와 책임자 퇴사는 이유가 다르다. 둘 다면 사용자 쪽을 먼저 보여준다.
     const hit =
       r.person?.status === 'LEFT'
         ? { who: r.person, reason: 'HOLDER_LEFT' as const }
-        : r.owner?.status === 'LEFT'
-          ? { who: r.owner, reason: 'OWNER_LEFT' as const }
+        : r.sharedAccountResponsible?.status === 'LEFT'
+          ? { who: r.sharedAccountResponsible, reason: 'RESPONSIBLE_LEFT' as const }
           : null
     if (!hit) continue
     out.push({

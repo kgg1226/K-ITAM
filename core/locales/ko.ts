@@ -25,7 +25,7 @@ export const common = {
   colStatus: '상태',
   /** 소프트웨어 종류. 분류의 속성 타입은 classification 의 `colAttrType` 이다. */
   colType: '종류',
-  /** 자산을 쓰는 임직원(holder). `보유자` 는 더 쓰지 않는다(02-terms). */
+  /** 자산을 쓰는 임직원(holder). 화면·문서의 말은 "사용자" 하나다 — "보유자" 는 쓰지 않는다(06-glossary). */
   colHolder: '사용자',
   /** 계정을 쓰는 임직원(software_account.personId). 02-terms 에서 holder 와 같은 말로 정했다. */
   colPerson: '사용자',
@@ -48,13 +48,13 @@ export const common = {
   seatOver: '초과',
 
   // ── 여러 모듈이 보여주는 값 라벨 ───────────────────
-  /** ACTIVE·SUSPENDED 는 02-terms 확정. CLOSED 는 미결 M-2 라 소유 모듈(account)의 지금 값을 둔다. */
-  accountStatus: { ACTIVE: '활성', SUSPENDED: '비활성', CLOSED: '해제됨' },
+  /** 계정 상태. RELEASED 는 단추 "해제"·동작 `releaseAccount` 와 같은 말이다 — 전에는 CLOSED 였다(2026-11-13, 06-glossary "이름은 뜻을 담는다"). */
+  accountStatus: { ACTIVE: '활성', SUSPENDED: '비활성', RELEASED: '해제됨' },
   /** 02-terms 확정 — 코드 이름 `softwareType`, INTERNAL 은 "내부 시스템". */
   softwareType: { SAAS: 'SaaS', INTERNAL: '내부 시스템', PACKAGE: '패키지' },
   /** 운영 상태. 자산 화면과 CSV 가져오기(열 값으로 읽음)가 함께 쓴다(단계 7). */
   opStatus: {
-    IN_USE: '사용 중', WIPE_PENDING: '초기화 대기', IN_STOCK: '재고',
+    IN_USE: '사용 중', WIPE_REQUIRED: '초기화 필요', IN_STOCK: '재고',
     REPAIR: '수리 중', DISPOSED: '폐기',
   } as Record<string, string>,
   /** 사고 상태. 자산 화면과 분실 처리 화면이 함께 보여 준다(단계 7). NONE 은 표시하지 않는다. */
@@ -75,6 +75,8 @@ export const common = {
     GRADE_CHANGE: '등급 변경', ATTR_CHANGE: '속성 변경', FIELD_CHANGE: '정보 수정',
     IMPORT_UPDATE: 'CSV 가져오기 수정', REVERT: '되돌리기',
   } as Record<string, string>,
+  /** 변경 이력의 동작. 화면의 말은 06-glossary 의 "상태값" 표와 같다(생성 · 편집 · 삭제). */
+  changeAction: { CREATE: '생성', UPDATE: '편집', DELETE: '삭제' } as Record<string, string>,
   /** 02-terms 확정 — 코드 이름 `eolVerdict`, 정의는 한 곳에만. */
   eolVerdict: {
     NONE: '조치 없음',
@@ -91,7 +93,7 @@ export const common = {
 export const authText = {
   wrongCredentials: '아이디 또는 비밀번호가 올바르지 않습니다.',
   wrongCurrentPassword: '현재 비밀번호가 올바르지 않습니다.',
-  /** 403. 차단된 IP 의 모든 요청과, 목록 밖 최고관리자 로그인에 같은 문구로 답한다(03-flows 2). */
+  /** 403. 차단된 IP 의 모든 요청과, 목록 밖 시스템 운영자 로그인에 같은 문구로 답한다(03-flows 2). */
   denied: '접속이 허용되지 않은 네트워크입니다.',
   /** 429 — 속도 제한(03-flows 1 "로그인 속도"). 남은 초를 세어 보여 준다. "먹통" 으로 읽히지 않게. */
   tooMany: (sec: number) => `시도가 잦아 잠시 막혔습니다. ${sec}초 뒤에 다시 시도할 수 있습니다.`,

@@ -181,13 +181,13 @@ describe('가져오는 칸과 빼는 칸', () => {
     expect([(await assetOf(a.id)).name, (await assetOf(a.id)).model]).toEqual(['새 이름', 'X1'])
   })
 
-  it('오류 행은 적용하지 않는다 — 날짜·운영 상태·보유자·파일 안 겹침', async () => {
+  it('오류 행은 적용하지 않는다 — 날짜·운영 상태·사용자·파일 안 겹침', async () => {
     const a = await pc('노트북', 'S-A')
     const id = await upload([
-      '자산번호,시리얼,이름,보증 만료일,운영 상태,보유자',
+      '자산번호,시리얼,이름,보증 만료일,운영 상태,사용자',
       `${a.assetNo},,날짜 틀림,2026-13-01,,`,
       ',S-2,상태 모름,,분실,',
-      ',S-3,보유자 없음,,,nobody@example.com',
+      ',S-3,사용자 없음,,,nobody@example.com',
       ',S-2,겹침,,,',
     ])
     const p = await getImportPreview(admin, id)
@@ -198,11 +198,11 @@ describe('가져오는 칸과 빼는 칸', () => {
   })
 })
 
-describe('운영 상태·보유자 — 전이표로 한 단계만', () => {
-  it('재고 자산에 보유자를 적으면 배정하고 ASSIGN 을 남긴다', async () => {
+describe('운영 상태·사용자 — 전이표로 한 단계만', () => {
+  it('재고 자산에 사용자를 적으면 배정하고 ASSIGN 을 남긴다', async () => {
     const a = await pc('노트북', 'S-A')
     const p = await person()
-    await apply(await upload(['자산번호,운영 상태,보유자', `${a.assetNo},사용 중,${p.email}`]))
+    await apply(await upload(['자산번호,운영 상태,사용자', `${a.assetNo},사용 중,${p.email}`]))
     const after = await assetOf(a.id)
     expect([after.opStatus, after.holderId]).toEqual(['IN_USE', p.id])
     const last = (await eventsOf(a.id)).at(-1)!
@@ -212,21 +212,21 @@ describe('운영 상태·보유자 — 전이표로 한 단계만', () => {
   it('칸도 바꾸고 상태도 옮기면 전이를 먼저, 칸 변경을 나중에 남긴다', async () => {
     const a = await pc('노트북', 'S-A')
     const p = await person()
-    await apply(await upload(['자산번호,운영 상태,보유자,이름', `${a.assetNo},사용 중,${p.email},배정한 노트북`]))
+    await apply(await upload(['자산번호,운영 상태,사용자,이름', `${a.assetNo},사용 중,${p.email},배정한 노트북`]))
     expect((await eventsOf(a.id)).slice(-2).map((e) => e.type)).toEqual(['ASSIGN', 'IMPORT_UPDATE'])
   })
 
   it('두 단계를 건너뛰면 오류 — 초기화를 건너뛰지 않는다', async () => {
     const a = await pc('노트북', 'S-A')
     const p = await person()
-    await apply(await upload(['자산번호,보유자', `${a.assetNo},${p.email}`]))
+    await apply(await upload(['자산번호,사용자', `${a.assetNo},${p.email}`]))
     const id = await upload(['자산번호,운영 상태', `${a.assetNo},재고`])
     expect((await getImportPreview(admin, id)).rows[0]!.kind).toBe('ERROR')
     await apply(id)
     expect((await assetOf(a.id)).opStatus).toBe('IN_USE')
   })
 
-  it('폐기는 최고관리자만 — 관리자의 폐기 행은 오류', async () => {
+  it('폐기는 시스템 운영자만 — 관리자의 폐기 행은 오류', async () => {
     const a = await pc('노트북', 'S-A')
     const lines = ['자산번호,운영 상태', `${a.assetNo},폐기`]
     expect((await getImportPreview(admin, await upload(lines))).rows[0]!.kind).toBe('ERROR')
@@ -306,11 +306,11 @@ describe('올리기', () => {
   })
 })
 
-describe('되돌리기 — 최고관리자, 칸만, 뒤에 또 바뀐 자산은 건너뜀', () => {
+describe('되돌리기 — 시스템 운영자, 칸만, 뒤에 또 바뀐 자산은 건너뜀', () => {
   it('칸을 되돌리고 REVERT 를 남긴다. 등록과 상태 전이는 되돌리지 않는다', async () => {
     const a = await pc('하나', 'S-A')
     const p = await person()
-    const id = await upload(['자산번호,시리얼,이름,보유자', `${a.assetNo},,바뀐 하나,${p.email}`, ',S-NEW,새것,'])
+    const id = await upload(['자산번호,시리얼,이름,사용자', `${a.assetNo},,바뀐 하나,${p.email}`, ',S-NEW,새것,'])
     await apply(id)
 
     expect((await getRevertPlan(su, id)).revert.map((x) => x.assetId)).toEqual([a.id])

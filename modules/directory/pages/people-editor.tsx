@@ -171,7 +171,7 @@ export function PeopleEditor({
                         <>
                           {p.status === 'ACTIVE' ? (
                             <button type="button" className="btn" disabled={busy}
-                              onClick={() => patch(p, { status: 'LEAVE' })}>{ko.markLeave}</button>
+                              onClick={() => patch(p, { status: 'ON_LEAVE' })}>{ko.markOnLeave}</button>
                           ) : (
                             <button type="button" className="btn" disabled={busy}
                               onClick={() => patch(p, { status: 'ACTIVE' })}>{ko.markActive}</button>
