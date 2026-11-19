@@ -22,7 +22,7 @@
 | 칸 | 타입 | 비고 |
 |---|---|---|
 | id | uuid | PK. 모든 참조는 이것으로 |
-| assetNo | string | 유일. 설정에서 양식 변경 가능 |
+| assetNo | string | 유일. 등록 때 양식대로 발급(양식은 설정에서 바꿀 수 있다). **수정 가능** — 분류를 바꿀 때 새 번호를 받거나 자산 담당자 이상이 직접 고친다. 바뀌기 전·후는 `asset_event`(`ASSET_NO_CHANGE`)에 남는다(2026-11-18, 03-decisions 6-1 · 03-flows "자산번호를 바꿀 때") |
 | serial | string? | **부분 유니크** — 값이 있는 행에서만 유일 |
 | name | string | |
 | classId | uuid? | classification |

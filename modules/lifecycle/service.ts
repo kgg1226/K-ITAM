@@ -247,30 +247,68 @@ export async function registerAsset(ctx: Ctx, input: AssetInput): Promise<{ id: 
 }
 
 /** 수정. 상태와 사용자는 여기서 바꾸지 않는다 — 전이 함수만 바꾼다. */
+/** 직접 고친 자산번호의 길이 상한(03-flows "자산번호를 바꿀 때"). */
+const ASSET_NO_MAX = 60
+
+/**
+ * 자산 수정. 자산번호는 둘 중 하나로만 바뀐다(2026-11-18, 03-decisions 6-1 · 03-flows "자산번호를 바꿀 때") —
+ *
+ * - `assetNo` — 자산 담당자 이상이 직접 고친다. 다른 자산(폐기 포함)이 쓰면 막는다.
+ * - `reissueAssetNo` — **분류를 바꿀 때만** 새 분류의 코드로 양식대로 새로 받는다. 기본은 받지 않는다.
+ *
+ * 둘을 함께 보내면 막는다. 번호가 바뀐 수정은 `ASSET_NO_CHANGE` 한 건으로 남는다 — before·after 에
+ * 자산 전체가 있어 바뀐 칸이 모두 보이고, 증적에서 옛 번호로 찾을 수 있다.
+ */
 export async function updateAsset(
   ctx: Ctx,
-  input: AssetInput & { id: string; version: number },
+  input: AssetInput & { id: string; version: number; assetNo?: string; reissueAssetNo?: boolean },
 ): Promise<void> {
   requireWrite(ctx)
   const name = input.name.trim()
   if (!name) throw new Invalid('이름을 입력해야 합니다.')
+  const typedNo = input.assetNo === undefined ? undefined : input.assetNo.trim()
+  if (typedNo !== undefined) {
+    if (!typedNo) throw new Invalid('자산번호를 비울 수 없습니다.')
+    if (typedNo.length > ASSET_NO_MAX) throw new Invalid(`자산번호는 ${ASSET_NO_MAX}자까지입니다.`)
+  }
   await assertClassAndAttrs(ctx, input.classId, input.attrs)
+  // 새 번호를 받을 때만 새 분류의 코드를 읽는다. 분류는 classification 의 창구로(절대 규칙 3).
+  const classCode = input.reissueAssetNo && input.classId ? await getClassCode(ctx, input.classId) : null
 
-  await unitOfWork.run(async ({ asset, event }) => {
-    const before = await asset.findById(input.id)
-    if (!before) throw new NotFound(input.id)
-    if (before.opStatus === 'DISPOSED') throw new Conflict('폐기된 자산은 고칠 수 없습니다.')
+  try {
+    await unitOfWork.run(async ({ asset, event, assetNo }) => {
+      const before = await asset.findById(input.id)
+      if (!before) throw new NotFound(input.id)
+      if (before.opStatus === 'DISPOSED') throw new Conflict('폐기된 자산은 고칠 수 없습니다.')
 
-    if (input.serial && input.serial !== before.serial) {
-      const dup = await asset.findBySerial(input.serial)
-      if (dup) throw new Conflict(`시리얼 ${input.serial} 은 이미 ${dup.assetNo} 에 등록되어 있습니다.`)
-    }
+      if (input.serial && input.serial !== before.serial) {
+        const dup = await asset.findBySerial(input.serial)
+        if (dup) throw new Conflict(`시리얼 ${input.serial} 은 이미 ${dup.assetNo} 에 등록되어 있습니다.`)
+      }
 
-    // 화면이 들고 온 version 으로 저장한다. 어긋나면 repo 가 Conflict 를 던진다.
-    const after = {
-      ...before,
-      version: input.version,
-      name,
+      // ── 자산번호 ──
+      const typedChange = typedNo !== undefined && typedNo !== before.assetNo
+      if (input.reissueAssetNo) {
+        if (typedChange) throw new Invalid('자산번호를 직접 고쳤으면 새 번호를 함께 받을 수 없습니다. 둘 중 하나만 고르세요.')
+        if (input.classId === before.classId) throw new Invalid('새 번호는 분류를 바꿀 때만 받을 수 있습니다.')
+      }
+      let nextNo = before.assetNo
+      if (typedChange) {
+        const dup = await asset.findByAssetNo(typedNo)
+        if (dup && dup.id !== before.id) {
+          throw new Conflict(`자산번호 ${typedNo} 는 이미 다른 자산(${dup.name})이 쓰고 있습니다.`)
+        }
+        nextNo = typedNo
+      } else if (input.reissueAssetNo) {
+        nextNo = await assetNo.issue(classCode)
+      }
+
+      // 화면이 들고 온 version 으로 저장한다. 어긋나면 repo 가 Conflict 를 던진다.
+      const after = {
+        ...before,
+        version: input.version,
+        assetNo: nextNo,
+        name,
       serial: input.serial,
       classId: input.classId,
       attrs: input.attrs,
@@ -279,20 +317,27 @@ export async function updateAsset(
       osRelease: input.osRelease,
       osEdition: input.osEdition,
       warrantyUntil: input.warrantyUntil,
-      eolUntil: input.eolUntil,
-    }
-    await asset.save(after)
+        eolUntil: input.eolUntil,
+      }
+      await asset.save(after)
 
-    // 속성이 바뀌었는지에 따라 이름을 가른다 — 03-flows 의 이벤트 목록.
-    const attrChanged = JSON.stringify(before.attrs) !== JSON.stringify(after.attrs)
-    await event.append({
-      assetId: input.id,
-      type: attrChanged ? 'ATTR_CHANGE' : 'FIELD_CHANGE',
-      before,
-      after: { ...after, version: input.version + 1 },
-      actorId: ctx.userId, source: 'ui',
+      // 이름을 가른다 — 03-flows 의 이벤트 목록. 번호가 바뀌었으면 그 이름 하나로 남긴다.
+      const attrChanged = JSON.stringify(before.attrs) !== JSON.stringify(after.attrs)
+      await event.append({
+        assetId: input.id,
+        type: nextNo !== before.assetNo ? 'ASSET_NO_CHANGE' : attrChanged ? 'ATTR_CHANGE' : 'FIELD_CHANGE',
+        before,
+        after: { ...after, version: input.version + 1 },
+        actorId: ctx.userId, source: 'ui',
+      })
     })
-  })
+  } catch (e) {
+    // 미리 찾은 뒤 저장하기 전에 남이 같은 번호를 썼다 — 유일 제약이 막는다.
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+      throw new Conflict('같은 자산번호나 시리얼을 다른 자산이 먼저 썼습니다. 새로 불러온 뒤 다시 저장하세요.')
+    }
+    throw e
+  }
 }
 
 // ── 상태 전이 ─────────────────────────────────────────

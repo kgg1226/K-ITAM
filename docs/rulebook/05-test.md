@@ -27,6 +27,7 @@
 | 지금 위치 — 경로의 앞이 가장 길게 맞는 메뉴, 마디 단위, 대시보드는 `/` 일 때만 · 로그인 403 문구는 본문 코드로 가름(R-21) | `core/domain/nav.test.ts` · `core/domain/access/sign-in-error.test.ts` | 없음 | 저장할 때마다 |
 | service (인가·트랜잭션 포함) | `modules/<이름>/tests/` | 테스트 DB | 커밋 전 |
 | 수행자 표시 — "이름 (이메일)" · "알 수 없음 (앞 8자)" · "시스템", 변경 이력 목록·상세·CSV 와 자산 상세가 같은 말, dto 에 ID 칸 없음 · 월간 내보내기는 이름만(이메일 없음, 대체 규칙은 같음) (04-usage-feedback 1 · 9) | `tests/app/actor-label.db.test.ts` | 테스트 DB | 커밋 전 |
+| 자산번호를 바꿀 때 — 분류를 바꿔도 기본은 그대로 · 새 번호는 분류가 바뀔 때만 · 직접 고친 번호는 빈칸 뗌·빈 값·60자 · 다른 자산(폐기 포함)의 번호는 막음 · 둘을 함께 보내면 막음 · `ASSET_NO_CHANGE` 에 바뀌기 전·후 번호 · 일반 임직원은 못 고침 (03-decisions 6-1) | `modules/lifecycle/tests/service.db.test.ts` | 테스트 DB | 커밋 전 |
 | 일일 작업이 이어서 두 번 돌아도 결과가 같음 — 등록된 작업을 **이름으로 꺼내** 돌린다(시계 고정). 경계(보관 기간·한국 날짜·이틀 간격)는 주인 모듈의 `jobs.db.test.ts` (R-14) | `tests/app/jobs.db.test.ts` · `modules/<이름>/tests/jobs.db.test.ts` | 테스트 DB | 커밋 전 |
 | 스키마 제약 (CHECK·부분 인덱스) | `tests/schema/` | 테스트 DB | 마이그레이션을 건드릴 때 |
 | 브라우저 경로 | `e2e/` | 테스트 DB | 배포 전 |
