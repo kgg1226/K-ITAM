@@ -1,0 +1,194 @@
+// 알림함과 받는 계정 정하기(03-flows 17, 2026-11-19 03-decisions E-1~E-6).
+//
+// 알림 표는 core 의 것이라(모듈은 notify() 로만 쓴다) 알림함도 여기 둔다. 화면은 app/[locale]/notifications.
+
+import { prisma } from '@/core/infra/db'
+import type { Ctx, Role } from '@/core/domain/auth/ctx'
+import { canAssignNotification, canReadInbox, canReceiveNotification } from '@/core/domain/auth/policy'
+import { Forbidden, Invalid } from '@/core/domain/errors'
+import { kstStamp } from '@/core/domain/day'
+import { NOTIFY_KINDS, isNotifyKind, type NotifyKind } from '@/core/domain/notify/kinds'
+import { listAccountLabels } from '@/core/app/account/names'
+import { writeChangeLog } from '@/core/app/record/change-log'
+import { common } from '@/core/locales/ko'
+import { readSlackKinds } from './index'
+
+/** 알림함 한 줄. 서버가 화면에 보내는 칸은 이것뿐이다(절대 규칙 2). */
+export type InboxItemDto = {
+  /** 알림함 줄의 id. 읽음 표시에 쓴다. */
+  id: string
+  kind: string
+  title: string
+  body: string
+  /** 받은 시각. 한국 시각 'YYYY-MM-DD HH:mm'. */
+  receivedAt: string
+  read: boolean
+  /** Slack 으로도 알린 종류인가. 화면에 "Slack" 표시를 단다. */
+  slack: boolean
+}
+
+export type InboxDto = {
+  items: InboxItemDto[]
+  /** 지금 안 읽은 내 알림 수(거르기와 상관없이). */
+  unread: number
+}
+
+/** 한 화면에 보이는 줄 수. 넘으면 오래된 것부터 잘린다 — 안 읽은 것만 거르면 다 볼 수 있다. */
+const INBOX_TAKE = 200
+
+function requireInbox(ctx: Ctx) {
+  if (!canReadInbox(ctx)) throw new Forbidden()
+}
+
+/**
+ * 나에게 온 알림. **늘 `ctx.userId` 로 좁힌다** — 다른 사람의 알림함은 읽지 못한다(절대 규칙 7 조회).
+ */
+export async function listInbox(
+  ctx: Ctx,
+  f: { unreadOnly?: boolean; kind?: NotifyKind } = {},
+): Promise<InboxDto> {
+  requireInbox(ctx)
+  const [rows, unread] = await Promise.all([
+    prisma.notificationInbox.findMany({
+      where: {
+        userId: ctx.userId,
+        ...(f.unreadOnly ? { readAt: null } : {}),
+        ...(f.kind ? { notification: { kind: f.kind } } : {}),
+      },
+      select: {
+        id: true,
+        readAt: true,
+        createdAt: true,
+        notification: { select: { kind: true, title: true, body: true, channel: true } },
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      take: INBOX_TAKE,
+    }),
+    prisma.notificationInbox.count({ where: { userId: ctx.userId, readAt: null } }),
+  ])
+  return {
+    items: rows.map((r) => ({
+      id: r.id,
+      kind: r.notification.kind,
+      title: r.notification.title,
+      body: r.notification.body,
+      receivedAt: kstStamp(r.createdAt),
+      read: r.readAt !== null,
+      slack: r.notification.channel === 'SLACK',
+    })),
+    unread,
+  }
+}
+
+/**
+ * 읽음으로 표시한다(E-2). 고른 줄, 또는 안 읽은 내 줄 전부. **늘 `ctx.userId` 로 좁힌다** — 남의 줄 id 를
+ * 보내도 고쳐지지 않는다(절대 규칙 7 수정). 읽음은 그 사람의 표시라 change_log 에 남기지 않는다(03-flows 17).
+ *
+ * @returns 이번에 읽음이 된 줄 수. 이미 읽은 줄은 세지 않는다.
+ */
+export async function markInboxRead(
+  ctx: Ctx,
+  input: { ids: string[] } | { all: true },
+  now = new Date(),
+): Promise<{ marked: number }> {
+  requireInbox(ctx)
+  const only = 'ids' in input ? { id: { in: [...new Set(input.ids)] } } : {}
+  const r = await prisma.notificationInbox.updateMany({
+    where: { userId: ctx.userId, readAt: null, ...only },
+    data: { readAt: now },
+  })
+  return { marked: r.count }
+}
+
+// ── 받는 계정 정하기 — 시스템 운영자만(E-6) ─────────────────────────
+
+/** 받는 계정 정하기 표의 한 줄 — 알림 종류 하나. */
+export type ReceiverRowDto = {
+  kind: NotifyKind
+  /** Slack 으로도 보내는 종류인가(설정 값 `notifyChannels.slack`). */
+  slack: boolean
+  /** 이 종류를 받을 수 있는 역할(E-3). */
+  roles: Role[]
+  /** 고를 수 있는 계정 — 받을 수 있는 역할의 계정만. 화면에는 "이름 (이메일)" 로 보인다. */
+  candidates: { userId: string; label: string; role: Role }[]
+  /** 지금 정해진 받는 계정. 비어 있으면 시스템 운영자 전원이 받는다(E-4). */
+  receiverIds: string[]
+}
+
+const asRole = (role: Role): Ctx => ({ userId: '', role, personId: null })
+const ROLES_THAT_RECEIVE: Role[] = ['ADMIN', 'SUPERADMIN']
+
+function requireAssign(ctx: Ctx) {
+  if (!canAssignNotification(ctx)) throw new Forbidden()
+}
+
+/** 받는 계정 정하기 표. 알림 종류 10줄(03-flows 17 의 순서). */
+export async function listReceiverRows(ctx: Ctx): Promise<ReceiverRowDto[]> {
+  requireAssign(ctx)
+  const [users, set, slack] = await Promise.all([
+    // 일반 임직원은 어떤 알림도 받지 않는다(E-3). 고를 거리에도 올리지 않는다.
+    prisma.user.findMany({
+      where: { role: { in: ROLES_THAT_RECEIVE } },
+      select: { id: true, role: true },
+      orderBy: { email: 'asc' },
+    }),
+    prisma.notificationReceiver.findMany({ select: { kind: true, userId: true } }),
+    readSlackKinds(),
+  ])
+  const labels = await listAccountLabels(users.map((u) => u.id))
+
+  return NOTIFY_KINDS.map((kind) => {
+    const can = (role: Role) => canReceiveNotification(asRole(role), kind)
+    return {
+      kind,
+      slack: slack.includes(kind),
+      roles: ROLES_THAT_RECEIVE.filter(can),
+      candidates: users
+        .filter((u) => can(u.role as Role))
+        .map((u) => ({ userId: u.id, label: labels.get(u.id) ?? u.id, role: u.role as Role })),
+      receiverIds: set.filter((r) => r.kind === kind).map((r) => r.userId),
+    }
+  })
+}
+
+/**
+ * 한 종류의 받는 계정을 바꾼다. **다음 알림부터** 새 계정이 받는다 — 이미 알림함에 들어간 줄은 그대로다(E-5).
+ *
+ * 받을 수 있는 역할이 아닌 계정은 막는다(E-3). 저장과 이력(`NOTIFICATION_RECEIVER_CHANGE`)이 한 트랜잭션이다
+ * (절대 규칙 6). 빈 목록이면 그 종류는 시스템 운영자 전원이 받는다(E-4).
+ */
+export async function setReceivers(ctx: Ctx, input: { kind: string; userIds: string[] }): Promise<void> {
+  requireAssign(ctx)
+  if (!isNotifyKind(input.kind)) throw new Invalid('모르는 알림 종류입니다.')
+  const kind = input.kind
+  const ids = [...new Set(input.userIds)]
+
+  const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, role: true } })
+  if (users.length !== ids.length) throw new Invalid('없는 계정이 들어 있습니다.')
+  const refused = users.filter((u) => !canReceiveNotification({ userId: u.id, role: u.role as Role, personId: null }, kind))
+  if (refused.length > 0) {
+    const labels = await listAccountLabels(refused.map((u) => u.id))
+    throw new Invalid(
+      `${refused.map((u) => labels.get(u.id) ?? u.id).join(', ')} 은(는) "${common.notifyKind[kind]}" 알림을 볼 권한이 없어 받을 수 없습니다.`,
+    )
+  }
+
+  await prisma.$transaction(async (tx) => {
+    const before = (await tx.notificationReceiver.findMany({ where: { kind }, select: { userId: true } }))
+      .map((r) => r.userId)
+      .sort()
+    await tx.notificationReceiver.deleteMany({ where: { kind } })
+    if (ids.length > 0) {
+      await tx.notificationReceiver.createMany({ data: ids.map((userId) => ({ kind, userId, assignedBy: ctx.userId })) })
+    }
+    await writeChangeLog(tx, ctx, {
+      entity: 'notification_receiver',
+      entityId: kind,
+      type: 'NOTIFICATION_RECEIVER_CHANGE',
+      label: common.notifyKind[kind],
+      action: 'UPDATE',
+      before: { userIds: before },
+      after: { userIds: [...ids].sort() },
+    })
+  })
+}

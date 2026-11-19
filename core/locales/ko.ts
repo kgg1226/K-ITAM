@@ -1,3 +1,4 @@
+import type { NotifyKind } from '@/core/domain/notify/kinds'
 // 여러 모듈이 함께 쓰는 라벨 — rulebook/04-ui "라벨".
 //
 // 모듈 locales 는 `...common` 으로 펼쳐 합친다. **여기 있는 열쇠를 모듈에 다시 적지 않는다.**
@@ -77,6 +78,22 @@ export const common = {
   } as Record<string, string>,
   /** 변경 이력의 동작. 화면의 말은 06-glossary 의 "상태값" 표와 같다(생성 · 편집 · 삭제). */
   changeAction: { CREATE: '생성', UPDATE: '편집', DELETE: '삭제' } as Record<string, string>,
+  /**
+   * 알림 종류의 화면 말(03-flows 17 의 표). 알림함 · 받는 계정 정하기 · Slack 글이 같은 말을 쓴다.
+   * 정본은 03-flows 17 이고 tests/app 이 그 표와 맞댄다.
+   */
+  notifyKind: {
+    LOST_REPORTED: '분실 신고',
+    WIPE_REQUIRED: '초기화 필요',
+    AUDIT_ESCALATED: '실사 조사 대상',
+    IP_BLOCKED: 'IP 자동 차단',
+    NEW_DEVICE: '새 기기 로그인',
+    EXPORT_FAILED: '월간 내보내기 실패',
+    EOL_SCHEMA: 'OS 종료일 수집 실패',
+    EXPIRY_DAILY: '만료 알림',
+    EXPORT_READY: '월간 내보내기 준비됨',
+    PERSON_RETENTION: '보유기간 경과',
+  } satisfies Record<NotifyKind, string>,
   /** 02-terms 확정 — 코드 이름 `eolVerdict`, 정의는 한 곳에만. */
   eolVerdict: {
     NONE: '조치 없음',
@@ -103,3 +120,37 @@ export const authText = {
   tooMany: (sec: number) => `시도가 잦아 잠시 막혔습니다. ${sec}초 뒤에 다시 시도할 수 있습니다.`,
   waitButton: (sec: number) => `${sec}초 뒤 다시 시도`,
 } as const
+
+/**
+ * 알림함 화면(03-flows 17 · screens.md "알림함"). 모듈이 아닌 코어 화면이라 여기 둔다.
+ * 화면의 말은 06-glossary "알림" 표대로 — 알림함 · 받는 계정 · 읽음.
+ */
+export const inboxText = {
+  title: '알림함',
+  help: '나에게 온 알림입니다. 줄을 누르면 본문이 펼쳐지고 읽음으로 바뀝니다.',
+  unread: (n: number) => `안 읽음 ${n}`,
+  filterKind: '종류',
+  filterAll: '전체',
+  unreadOnly: '안 읽은 것만',
+  apply: '적용',
+  readAll: '모두 읽음',
+  read: '읽음',
+  empty: '받은 알림이 없습니다.',
+  slack: 'Slack',
+  slackHelp: 'Slack 에는 종류 · 건수 · 이 화면 주소만 갑니다.',
+  failed: '처리하지 못했습니다.',
+  // 받는 계정 정하기 — 시스템 운영자에게만 보인다(E-6)
+  receiversTitle: '받는 계정 정하기',
+  receiversHelp:
+    '알림 종류마다 받을 계정을 고릅니다. 그 알림을 볼 권한이 있는 역할의 계정만 고를 수 있습니다. 저장하면 다음 알림부터 새 계정이 받고, 이미 들어간 알림은 그대로입니다.',
+  colKind: '종류',
+  colRoles: '받을 수 있는 역할',
+  colReceivers: '받는 계정',
+  role: { ADMIN: '자산 담당자', SUPERADMIN: '시스템 운영자', USER: '일반 임직원' } as Record<string, string>,
+  fallback: '아무도 고르지 않으면 시스템 운영자가 받습니다.',
+  fallbackNow: '지금은 시스템 운영자가 받습니다.',
+  noCandidate: '받을 수 있는 계정이 없습니다.',
+  save: '저장',
+  saved: '저장했습니다. 다음 알림부터 적용됩니다.',
+} as const
+

@@ -1,0 +1,83 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/**
+ * 묶음 E(03-flows 17 · 03-decisions 5-2 · E-1~E-7) — 알림함을 **화면으로** 본다.
+ * 분실 신고 한 건을 만들고, 받는 계정을 아무도 정하지 않았으므로 시스템 운영자(시험 계정)가 받는다.
+ * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다. 바꾼 받는 계정은 끝에서 되돌린다.
+ */
+
+const blank = {
+  serial: null, attrs: {}, model: null, osProduct: null, osRelease: null,
+  osEdition: null, warrantyUntil: null, eolUntil: null,
+}
+
+async function reportLost(page: Page, name: string, reason: string) {
+  const res = await page.request.post('/api/lifecycle/assets', { data: { name, classId: null, ...blank } })
+  expect(res.status()).toBe(201)
+  const assetId = (await res.json()).id as string
+  expect((await page.request.post('/api/loss/report', { data: { assetId, reason } })).status()).toBe(204)
+}
+
+test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, 받는 계정은 시스템 운영자가 정한다', async ({ page }) => {
+  const tag = String(Date.now()).slice(-7)
+  const name = `E2E 알림 자산 ${tag}`
+  const reason = `E2E 시험 신고 ${tag}`
+  await reportLost(page, name, reason)
+
+  // ── 사이드바의 알림함 ──
+  await page.goto('/ko')
+  await page.locator('nav').getByRole('link', { name: '알림함' }).click()
+  await page.waitForURL(/\/ko\/notifications$/)
+  await expect(page.locator('nav a[aria-current="page"]')).toHaveText('알림함')
+
+  // ── 안 읽은 줄은 굵게, 펼치면 본문과 함께 읽음 ──
+  const item = page.locator('.inbox__item').filter({ hasText: name })
+  await expect(item).toHaveCount(1)
+  await expect(item).toHaveClass(/inbox__item--unread/)
+  await expect(item.locator('.tag').filter({ hasText: '분실 신고' })).toHaveCount(1)
+  await expect(item.locator('.tag').filter({ hasText: 'Slack' })).toHaveCount(1)
+  await item.locator('summary').click()
+  await expect(item.locator('.inbox__body')).toContainText(reason)
+  await expect(item).not.toHaveClass(/inbox__item--unread/)
+  await expect(item.locator('.inbox__read')).toHaveText('읽음')
+
+  // 새로 불러와도 읽음이다 — 서버에 남았다
+  await page.reload()
+  await expect(page.locator('.inbox__item').filter({ hasText: name })).not.toHaveClass(/inbox__item--unread/)
+  // "안 읽은 것만" 으로 거르면 보이지 않는다
+  await page.goto('/ko/notifications?unread=1')
+  await expect(page.locator('.inbox__item').filter({ hasText: name })).toHaveCount(0)
+
+  // ── 받는 계정 정하기 — 시스템 운영자에게만 보인다 ──
+  await page.goto('/ko/notifications')
+  const rows = page.locator('.receivers__table tbody tr')
+  await expect(rows).toHaveCount(10)
+  const ipRow = rows.filter({ hasText: 'IP 자동 차단' })
+  // 로그인 이력을 볼 수 있는 시스템 운영자만 받는다(E-3)
+  await expect(ipRow.locator('td').first()).toHaveText('시스템 운영자')
+  const lostRow = rows.filter({ hasText: '분실 신고' })
+  await expect(lostRow.locator('td').first()).toHaveText('자산 담당자 · 시스템 운영자')
+  await expect(lostRow).toContainText('지금은 시스템 운영자가 받습니다')
+
+  const box = lostRow.getByRole('checkbox').first()
+  await box.check()
+  await lostRow.getByRole('button', { name: '저장' }).click()
+  await expect(lostRow.locator('.field-done')).toHaveText('저장했습니다. 다음 알림부터 적용됩니다.')
+  await expect(lostRow).toContainText('아무도 고르지 않으면 시스템 운영자가 받습니다.')
+
+  // 바꾼 것은 변경 이력에 남는다
+  await page.goto('/ko/settings/changes?entity=notification_receiver')
+  const logRow = page.locator('.changes__table tbody tr').filter({ hasText: 'NOTIFICATION_RECEIVER_CHANGE' }).filter({ hasText: '분실 신고' })
+  await expect(logRow.first()).toContainText('알림 받는 계정')
+
+  // 되돌린다 — 다음 실행이 같은 출발점에서 시작하게
+  await page.goto('/ko/notifications')
+  await rows.filter({ hasText: '분실 신고' }).getByRole('checkbox').first().uncheck()
+  await rows.filter({ hasText: '분실 신고' }).getByRole('button', { name: '저장' }).click()
+  await expect(rows.filter({ hasText: '분실 신고' })).toContainText('지금은 시스템 운영자가 받습니다')
+
+  // ── 모두 읽음 ──
+  await page.getByRole('button', { name: '모두 읽음' }).click()
+  await expect(page.locator('.software__head .count')).toHaveText('안 읽음 0')
+  await expect(page.locator('.inbox__item--unread')).toHaveCount(0)
+})

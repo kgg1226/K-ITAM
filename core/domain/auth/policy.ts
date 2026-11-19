@@ -1,4 +1,5 @@
 import type { Ctx } from './ctx'
+import type { NotifyKind } from '../notify/kinds'
 
 // 역할 기준은 docs/design/07-permissions.md 의 표다. 여기서만 읽는다.
 
@@ -137,3 +138,30 @@ export const canImportAssets = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 
 /** 가져오기 되돌리기. 여러 자산을 한 번에 되돌리므로 시스템 운영자만. */
 export const canRevertImport = (ctx: Ctx) => isSuperadmin(ctx)
+
+// ── 알림 (03-flows 17, 2026-11-19 03-decisions E-3 · E-6) ─────────────────
+
+/** 알림함 조회와 읽음 표시. 일반 임직원은 알림을 받지 않으므로 메뉴가 없다. 늘 자기에게 온 것만 본다. */
+export const canReadInbox = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
+
+/** 알림 받는 계정 정하기. 시스템 운영자만(E-6). */
+export const canAssignNotification = (ctx: Ctx) => isSuperadmin(ctx)
+
+/**
+ * 그 종류의 알림을 받을 수 있는가 — **그 알림을 볼 권한이 있는 역할만**(E-3). 종류마다 07-permissions 의
+ * 한 행을 따른다. 알림이 권한 밖의 정보(IP · 퇴사자 이름 등)를 보여 주지 않게. 짝의 정본은 03-flows 17 의 표다.
+ */
+const RECEIVE_BY: Record<NotifyKind, (ctx: Ctx) => boolean> = {
+  LOST_REPORTED: canJudgeLoss, // 분실 판정
+  WIPE_REQUIRED: canWriteAsset, // 초기화 완료
+  AUDIT_ESCALATED: canRunAudit, // 실사 진행
+  IP_BLOCKED: canManageIpGuard, // IP 제한 설정
+  NEW_DEVICE: canSeeLoginLog, // 로그인 이력 조회
+  EXPORT_FAILED: canExport, // 월간 내보내기 조회·생성·내려받기
+  EOL_SCHEMA: canManageEol, // 하드웨어 상위 OS 등록·수정
+  EXPIRY_DAILY: canSeeCost, // 비용 조회 — 계약 갱신이 들어 있다
+  EXPORT_READY: canExport, // 월간 내보내기 조회·생성·내려받기
+  PERSON_RETENTION: canMarkPersonLeft, // 퇴사 처리·파기
+}
+
+export const canReceiveNotification = (ctx: Ctx, kind: NotifyKind) => RECEIVE_BY[kind](ctx)

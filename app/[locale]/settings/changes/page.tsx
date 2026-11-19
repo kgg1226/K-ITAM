@@ -10,6 +10,7 @@ const ENTITY_LABEL: Record<string, string> = {
   classification: '분류',
   attr_def: '속성 정의',
   app_setting: '설정',
+  notification_receiver: '알림 받는 계정',
 }
 
 function fmt(iso: string) {

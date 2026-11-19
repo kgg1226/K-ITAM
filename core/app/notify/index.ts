@@ -3,14 +3,19 @@
 // 여러 모듈이 알림을 쓰므로 모듈 안에 두지 않는다. 모듈 안에 두면 서로 부르게 되고
 // 층 규칙이 깨진다.
 
+import type { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import { errFields, log } from '@/core/infra/log'
 import { kstDayStart, kstToday, shiftDayYears } from '@/core/domain/day'
+import type { Role } from '@/core/domain/auth/ctx'
+import { canReceiveNotification } from '@/core/domain/auth/policy'
+import { slackKindsOf, slackText, type NotifyChannel, type NotifyKind } from '@/core/domain/notify/kinds'
 import { writeSystemChangeLog } from '@/core/app/record/change-log'
+import { common } from '@/core/locales/ko'
 
 export type NotifyInput = {
-  /** 무슨 알림인지. `EXPIRY_DAILY` 처럼 작업 이름을 쓴다. */
-  kind: string
+  /** 무슨 알림인지. 03-flows 17 의 10종 가운데 하나다 — 목록 밖의 종류는 타입 검사가 막는다. */
+  kind: NotifyKind
   /** 한 줄 제목. 알림함 목록에 그대로 나간다. */
   title: string
   /** 본문. 보낸 글 그대로 남는다 — 나중에 다시 조립하지 않는다(02-data-model). */
@@ -22,33 +27,44 @@ export type NotifyInput = {
    * **작업과 날짜**로 만든다. 이미 있으면 조용히 건너뛴다.
    */
   dedupeKey?: string | null
-  channel?: string
 }
 
 /**
  * 알림을 남긴다. **항상 성공한다** — 발송은 나중에 스케줄러가 한다.
  *
- * 발송과 한 트랜잭션에 묶지 않는다. 받는 쪽이 느리면 트랜잭션이 그만큼 열려 있고,
+ * 알림 한 건과 **받는 계정마다의 알림함 줄**을 한 트랜잭션에서 만든다(03-flows 17) — 알림은 있는데
+ * 아무의 알림함에도 없는 상태가 생기지 않는다. 받는 계정은 그 종류에 정해진 계정 가운데 지금도 받을 수
+ * 있는 역할인 계정이고, 없으면 시스템 운영자 전원이다(03-decisions E-3 · E-4).
+ *
+ * 외부 발송과는 한 트랜잭션에 묶지 않는다. 받는 쪽이 느리면 트랜잭션이 그만큼 열려 있고,
  * 발송이 실패하면 기록까지 롤백되어 "알림이 있었다는 사실" 자체가 사라진다.
  *
- * @returns 만들었으면 id, 같은 열쇠가 이미 있으면 `null`
+ * @returns 만들었으면 id, 같은 열쇠가 이미 있으면 `null`(알림함 줄도 만들지 않는다)
  */
 export async function notify(input: NotifyInput): Promise<string | null> {
   try {
-    const row = await prisma.notificationLog.create({
-      data: {
-        kind: input.kind,
-        title: input.title,
-        body: input.body,
-        targetId: input.targetId ?? null,
-        dedupeKey: input.dedupeKey ?? null,
-        channel: input.channel ?? 'SYSTEM',
-        result: 'PENDING',
-        nextTryAt: new Date(),
-      },
-      select: { id: true },
+    return await prisma.$transaction(async (tx) => {
+      // Slack 으로도 보낼 종류인가 — 목록은 설정 값 한 곳에 있다(5-2).
+      const channel: NotifyChannel = (await readSlackKinds(tx)).includes(input.kind) ? 'SLACK' : 'SYSTEM'
+      const row = await tx.notificationLog.create({
+        data: {
+          kind: input.kind,
+          title: input.title,
+          body: input.body,
+          targetId: input.targetId ?? null,
+          dedupeKey: input.dedupeKey ?? null,
+          channel,
+          result: 'PENDING',
+          nextTryAt: new Date(),
+        },
+        select: { id: true },
+      })
+      const to = await receiversOf(tx, input.kind)
+      if (to.length > 0) {
+        await tx.notificationInbox.createMany({ data: to.map((userId) => ({ notificationId: row.id, userId })) })
+      }
+      return row.id
     })
-    return row.id
   } catch (e) {
     // 부분 유니크가 막았으면 이미 같은 알림이 있다는 뜻이다. 정상 경로다.
     if (isDuplicate(e)) {
@@ -63,71 +79,164 @@ function isDuplicate(e: unknown): boolean {
   return typeof e === 'object' && e !== null && 'code' in e && (e as { code: string }).code === 'P2002'
 }
 
+type Db = Prisma.TransactionClient | typeof prisma
+
+/**
+ * Slack 으로도 보낼 종류. `app_setting.notifyChannels.slack` 한 곳에서 읽는다(5-2) — 기본 5종은
+ * 마이그레이션이 그 칸의 기본값으로 넣었다. 설정 줄이 아직 없으면 기본값으로 만든다.
+ */
+export async function readSlackKinds(db: Db = prisma): Promise<NotifyKind[]> {
+  const row =
+    (await db.appSetting.findUnique({ where: { id: 1 }, select: { notifyChannels: true } })) ??
+    (await db.appSetting.upsert({ where: { id: 1 }, create: {}, update: {}, select: { notifyChannels: true } }))
+  return slackKindsOf(row.notifyChannels)
+}
+
+/** 역할만으로 정책을 묻는다. 알림을 받을 수 있는지는 역할로만 갈린다(07-permissions). */
+const asRole = (userId: string, role: string) => ({ userId, role: role as Role, personId: null })
+
+/**
+ * 이 종류의 알림을 받을 계정(03-flows 17 "누가 받나").
+ * 1. 그 종류에 정해진 받는 계정 가운데 **지금도 받을 수 있는 역할**인 계정. 정한 뒤 역할이 바뀌었거나
+ *    계정이 없어졌으면 건너뛴다.
+ * 2. 하나도 없으면 시스템 운영자 전원 — 아무도 받지 않아 놓치는 일을 막는다(E-4).
+ */
+export async function receiversOf(db: Db, kind: NotifyKind): Promise<string[]> {
+  const set = await db.notificationReceiver.findMany({ where: { kind }, select: { userId: true } })
+  if (set.length > 0) {
+    const users = await db.user.findMany({
+      where: { id: { in: set.map((r) => r.userId) } },
+      select: { id: true, role: true },
+    })
+    const ok = users.filter((u) => canReceiveNotification(asRole(u.id, u.role), kind)).map((u) => u.id)
+    if (ok.length > 0) return ok
+  }
+  const operators = await db.user.findMany({ where: { role: 'SUPERADMIN' }, select: { id: true }, orderBy: { id: 'asc' } })
+  return operators.map((u) => u.id)
+}
+
 /** 1분 → 5분 → 30분. 네 번째 실패는 포기한다. */
 const BACKOFF_MIN = [1, 5, 30]
 export const MAX_TRIES = BACKOFF_MIN.length + 1
 /** 집은 행을 다른 실행이 다시 집지 못하는 시간. 발송 하나가 이보다 오래 걸리지 않는다. */
 const CLAIM_MS = 5 * 60_000
 
+/** Slack 으로 글 한 통을 보낸다. 시험은 이 자리에 받은 글을 모으는 함수를 끼운다. */
+export type SlackSend = (text: string) => Promise<void>
+
 /**
  * 보낼 것을 집어 내보낸다. 스케줄러가 1분마다 부른다.
  *
- * **앱은 알림을 외부로 보내지 않는다.** 외부 경로는 Slack 하나이고(메일은 보내지 않는다 —
- * 05-operations "외부 연동"), 그것은 앱 밖에서 운영 경보에만 쓴다(step-9 "Slack 으로 보내는 것" —
- * 이름이 들어가는 알림은 화면에서만 본다). 그래서 `SYSTEM` 채널은 기록만으로 끝난 것으로 본다.
+ * - `SYSTEM` — 보낼 곳이 없다. 알림함에는 만들 때 이미 들어갔으므로 기록으로 끝난다.
+ * - `SLACK` — **종류별로 묶어 한 통씩** 보낸다. 글에는 종류 · 건수 · 알림함 주소만 들어간다(03-decisions 5-2).
+ *   그래서 이 함수는 알림의 제목과 본문을 **읽지도 않는다**(아래 `select`). 메일은 보내지 않는다(05-operations "외부 연동").
+ *
+ * 실패하면 묶음의 행마다 1분 → 5분 → 30분 뒤 다시 보내고, 네 번째 실패는 `FAILED` 로 둔다(05-operations "알림 재시도").
  */
-export async function flushNotifications(now = new Date()): Promise<{ sent: number; failed: number }> {
+export async function flushNotifications(
+  now = new Date(),
+  send: SlackSend = postSlack,
+): Promise<{ sent: number; failed: number }> {
   const rows = await prisma.notificationLog.findMany({
     where: { result: 'PENDING', OR: [{ nextTryAt: null }, { nextTryAt: { lte: now } }] },
     orderBy: { createdAt: 'asc' },
     take: 200,
+    select: { id: true, kind: true, channel: true, nextTryAt: true, retryCount: true },
   })
 
-  let sent = 0
-  let failed = 0
+  // **보내기 전에 집는다.** 겹친 다른 실행이 같은 행을 이미 집었으면 건너뛴다 — 보낸 뒤에 상태를
+  // 고치는 것으로는 두 번째 발송을 막지 못한다(step-9 Q7). 집은 채 죽으면 CLAIM_MS 뒤 다시 집힌다.
+  const groups = new Map<string, typeof rows>()
   for (const r of rows) {
-    // **보내기 전에 집는다.** 겹친 다른 실행이 같은 행을 이미 집었으면 건너뛴다 — 보낸 뒤에 상태를
-    // 고치는 것으로는 두 번째 발송을 막지 못한다(step-9 Q7). 집은 채 죽으면 CLAIM_MS 뒤 다시 집힌다.
     const claimed = await prisma.notificationLog.updateMany({
       where: { id: r.id, result: 'PENDING', nextTryAt: r.nextTryAt },
       data: { nextTryAt: new Date(now.getTime() + CLAIM_MS) },
     })
     if (claimed.count === 0) continue
+    // Slack 은 종류마다 한 통. 그 밖의 채널은 행마다 따로 다룬다.
+    const key = r.channel === 'SLACK' ? `SLACK:${r.kind}` : `${r.channel}:${r.id}`
+    groups.set(key, [...(groups.get(key) ?? []), r])
+  }
+
+  let sent = 0
+  let failed = 0
+  for (const group of groups.values()) {
+    const { channel, kind } = group[0]!
+    const ids = group.map((r) => r.id)
     try {
-      await deliver(r.channel, r.title, r.body)
+      await deliver(channel, kind, group.length, send)
       await prisma.notificationLog.updateMany({
-        where: { id: r.id, result: 'PENDING' },
+        where: { id: { in: ids }, result: 'PENDING' },
         data: { result: 'SENT', sentAt: now, nextTryAt: null },
       })
-      sent += 1
+      sent += group.length
     } catch (e) {
-      const tries = r.retryCount + 1
-      const giveUp = tries >= MAX_TRIES
-      await prisma.notificationLog.updateMany({
-        where: { id: r.id, result: 'PENDING' },
-        data: {
-          retryCount: tries,
-          result: giveUp ? 'FAILED' : 'PENDING',
-          nextTryAt: giveUp
-            ? null
-            : new Date(now.getTime() + BACKOFF_MIN[tries - 1]! * 60_000),
-        },
-      })
-      if (giveUp) failed += 1
-      // 본문에 이름·이메일이 들어갈 수 있다. 로그에는 무엇이 실패했는지만 남긴다(규칙 9).
-      log.warn({ id: r.id, kind: r.kind, tries, giveUp, ...errFields(e) }, '알림 발송 실패')
+      let gaveUp = 0
+      for (const r of group) {
+        const tries = r.retryCount + 1
+        const giveUp = tries >= MAX_TRIES
+        await prisma.notificationLog.updateMany({
+          where: { id: r.id, result: 'PENDING' },
+          data: {
+            retryCount: tries,
+            result: giveUp ? 'FAILED' : 'PENDING',
+            nextTryAt: giveUp ? null : new Date(now.getTime() + BACKOFF_MIN[tries - 1]! * 60_000),
+          },
+        })
+        if (giveUp) gaveUp += 1
+      }
+      failed += gaveUp
+      // 본문에 이름·이메일이 들어갈 수 있다. 로그에는 무엇이 실패했는지만 남긴다(규칙 9). 웹훅 주소도 남기지 않는다.
+      log.warn({ channel, kind, count: group.length, gaveUp, ...errFields(e) }, '알림 발송 실패')
     }
   }
   return { sent, failed }
 }
 
 /**
- * 채널별 발송. `SYSTEM` 은 화면이 읽는 것으로 끝난다.
- * 다른 채널은 붙이지 않았다. 붙인다면 Slack 이고(메일은 쓰지 않는다), **인증 정보는 .env 로만 읽는다.**
+ * 채널별 발송. `SYSTEM` 은 알림함이 읽는 것으로 끝난다. `SLACK` 은 종류 · 건수 · 알림함 주소만 보낸다 —
+ * 제목과 본문을 넘겨받는 자리가 없다(`slackText`).
  */
-async function deliver(channel: string, _title: string, _body: string): Promise<void> {
+async function deliver(channel: string, kind: string, count: number, send: SlackSend): Promise<void> {
   if (channel === 'SYSTEM') return
+  if (channel === 'SLACK') return send(slackText(kindLabel(kind), count, inboxUrl()))
   throw new Error(`아직 붙이지 않은 발송 경로: ${channel}`)
+}
+
+/** 종류의 화면 말. 목록 밖의 옛 종류가 남아 있으면 이름 그대로 적는다. */
+function kindLabel(kind: string): string {
+  return (common.notifyKind as Record<string, string>)[kind] ?? kind
+}
+
+/** 알림함 주소. 앱의 공개 주소(`BETTER_AUTH_URL`) 아래 `/ko/notifications` 다. */
+export function inboxUrl(): string {
+  const base = (process.env.BETTER_AUTH_URL ?? '').replace(/\/+$/, '')
+  return `${base}/ko/notifications`
+}
+
+/** Slack 이 답을 주지 않을 때 기다리는 시간. 1분 작업이 다음 실행과 겹치지 않게 짧게 둔다. */
+const SLACK_TIMEOUT_MS = 10_000
+
+/**
+ * 웹훅으로 한 통 보낸다. **웹훅 주소는 비밀이다** — `.env` 의 `SLACK_WEBHOOK_URL` 로만 읽고(backup 과 같은 값,
+ * 03-decisions E-7), 오류 글에도 담지 않는다(step-9 Q5 · 규칙 9). 주소가 없으면 실패로 다루어 다시 보낸다.
+ */
+export async function postSlack(text: string): Promise<void> {
+  const url = process.env.SLACK_WEBHOOK_URL
+  if (!url) throw new Error('SLACK_WEBHOOK_URL 이 없어 Slack 으로 보내지 못했다')
+  let res: Response
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text }),
+      signal: AbortSignal.timeout(SLACK_TIMEOUT_MS),
+    })
+  } catch {
+    // fetch 의 오류에는 주소가 섞일 수 있다. 원인을 그대로 올리지 않는다.
+    throw new Error('Slack 웹훅에 닿지 못했다')
+  }
+  if (!res.ok) throw new Error(`Slack 웹훅이 ${res.status} 로 답했다`)
 }
 
 /** `notification_log` 의 보관 기간(05-operations "보관 기간 정리 작업"). */

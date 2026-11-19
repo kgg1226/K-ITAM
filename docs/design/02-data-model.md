@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **37개**. Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 37개 안에 포함한다. 단계 8 까지 다 만들었을 때의 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **39개**. Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 39개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘(2026-11-19)을 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **이름 충돌 주의.** Better Auth 가 `account` 테이블을 만든다. 소프트웨어 계정 테이블은 `software_account` 로 둔다. 모듈 이름은 `account` 로 쓰되 테이블만 다르게 한다.
 
@@ -132,6 +132,34 @@ id, kind, targetId?, channel, **title, body**, **dedupeKey?**, **nextTryAt?**, s
 
 `result` 는 `PENDING` / `SENT` / `FAILED` 셋이다. 네 번 실패하면 `FAILED` 로 두고 더 보내지 않는다. 화면에는 그대로 남아, 메일이 못 갔어도 **로그인하면 보인다**(05-operations).
 
+`channel` 은 `SYSTEM` 과 `SLACK` 둘이다(2026-11-19, 03-flows 17). 만들 때 그 종류가 `app_setting.notifyChannels.slack` 에 있으면 `SLACK`, 아니면 `SYSTEM` 이다. `SYSTEM` 은 보낼 곳이 없어 기록으로 끝나고, `SLACK` 은 1분 작업이 종류별로 묶어 Slack 에 **종류·건수·알림함 주소만** 보낸다. `title` · `body` 는 Slack 으로 가지 않는다.
+
+### notification_receiver — 알림 받는 계정 (2026-11-19, 03-decisions E-3 · E-4 · E-6)
+
+kind, userId, assignedBy?, createdAt. **기본 키는 (kind, userId)** — 같은 계정을 한 종류에 두 번 넣지 않는다.
+
+시스템 운영자가 알림 종류마다 정한 받는 계정이다. 그 종류를 **볼 권한이 있는 역할**의 계정만 넣을 수 있다(03-flows 17 의 표). 한 종류에 한 줄도 없으면 시스템 운영자 전원이 받는다. 바꾸면 그 종류의 줄을 지우고 새로 넣고, 바꾸기 전과 뒤를 `change_log`(`NOTIFICATION_RECEIVER_CHANGE`)에 남긴다.
+
+| 칸 | 뜻 |
+|---|---|
+| `kind` | 알림 종류. `LOST_REPORTED` 처럼 `notification_log.kind` 와 같은 값 |
+| `userId` | 받는 계정(`user.id`). **외래 키를 걸지 않는다** — `user` 는 Better Auth 가 다시 만드는 표라 손대지 않는다(`change_log.actorId` · `user.personId` 와 같다). 없어진 계정은 받는 사람을 고를 때 건너뛴다 |
+| `assignedBy` | 정한 시스템 운영자의 `user.id`. 기록용이라 외래 키를 걸지 않는다 |
+
+### notification_inbox — 알림함 (2026-11-19, 03-decisions E-2 · E-5)
+
+id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유일.**
+
+받는 계정마다 한 줄이다. 알림 한 건(`notification_log`)이 생길 때 **같은 트랜잭션**에서 그때의 받는 계정마다 한 줄씩 만든다. 받는 계정을 나중에 바꿔도 이미 만든 줄은 그대로다(E-5).
+
+| 칸 | 뜻 |
+|---|---|
+| `notificationId` | 어느 알림인지. 알림이 1년 뒤 지워지면 함께 지운다(`ON DELETE CASCADE`) |
+| `userId` | 받은 계정(`user.id`). 위와 같은 까닭으로 외래 키를 걸지 않는다 |
+| `readAt` | 읽은 시각. 비어 있으면 **안 읽음**. 읽음은 그 사람의 표시라 `change_log` 에 남기지 않는다 |
+
+목록은 늘 `userId` 로 좁혀 읽는다 — 다른 사람의 알림함 줄은 읽지도 고치지도 못한다(절대 규칙 7). 색인은 (userId, readAt, createdAt).
+
 ### app_setting — 전역 설정
 
 | 칸 | 비고 |
@@ -141,7 +169,7 @@ id, kind, targetId?, channel, **title, body**, **dedupeKey?**, **nextTryAt?**, s
 | logoS3Key? | 아이콘 |
 | assetNoFormat | 예: `{분류}-{YYYY}-{seq:4}`. `{YYYY}` 는 **한국 달력 연도**다 (05-operations 시각 규정) |
 | assetNoSeq | 일련번호 카운터 |
-| notifyChannels | jsonb. 알림 종류별·채널별 수신 여부 |
+| notifyChannels | jsonb. 채널별로 보낼 알림 종류. 지금은 `{"slack": [...]}` 하나다 — **Slack 으로도 보낼 종류의 목록이 여기 한 곳에 있다**(5-2). 기본값은 5-2 의 기본 5종이고 마이그레이션이 넣는다. 코드는 이 값을 읽고, 목록을 따로 적지 않는다. 고치는 화면은 일반 설정 화면을 만들 때 붙인다 |
 | updatedAt | |
 
 `ip_setting` 과 별개다. 저것은 접근 통제 전용이고 이것은 일반 설정이다.
@@ -566,7 +594,8 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 6 접근 통제 | block, device_cookie (2) | 30 |
 | 7 운영 기능 | audit_round, audit_item, import_batch, import_conflict, stored_file (5) | 35 |
 | 8 증적 | export_snapshot (1) | 36 |
+| 묶음 E 알림함 | notification_receiver, notification_inbox (2) | 38 |
 
-Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 37개는 이 표의 누적 36개에 `user` 를 더한 것이다. `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
+Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 39개는 이 표의 누적 38개에 `user` 를 더한 것이다. `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
 
 단계 1 에 `ip_allowlist` 와 `ip_setting` 이 들어가는 이유는 `proxy.ts` 가 그것을 읽기 때문이다. 화면은 단계 6 에서 만든다.

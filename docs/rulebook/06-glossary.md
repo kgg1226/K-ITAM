@@ -101,6 +101,20 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 
 보간하는 값은 `software.name` 이다. `license_plan.name` 이 아니다 — 플랜이 없는 계정(관리 전용·내부 시스템)에는 보간할 값이 없다.
 
+## 알림 (2026-11-19, 03-flows 17)
+
+| 뜻 | 쓸 이름 | 화면의 말 | 쓰지 말 것 |
+|---|---|---|---|
+| 앱이 만든 알림 한 건 | `notification` (`notification_log`) | 알림 | message, alert(운영 경보와 섞인다) |
+| 알림의 종류 | `kind` (`NotifyKind`) | 종류 | type, category |
+| 한 계정에 들어온 알림의 자리 | `inbox` (`notification_inbox`) | 알림함 | mailbox, feed |
+| 시스템 운영자가 정한, 그 종류를 받는 계정 | `receiver` (`notification_receiver`) | 받는 계정 | subscriber, assignee(계정 "할당" 과 섞인다) |
+| 그 종류를 받을 수 있는 역할인가 | `canReceiveNotification` | 받을 수 있는 역할 | — |
+| 읽은 시각 | `readAt` | 읽음 · 안 읽음 | seen, checked |
+| Slack 으로도 보낼 종류 | `notifyChannels.slack` | Slack | critical(무엇이 중요한지는 이 목록이 정한다) |
+
+받는 계정을 정하는 일의 화면의 말은 "받는 계정 정하기" 다. 소프트웨어 계정의 할당(`ACCOUNT_ASSIGN`)과 섞이지 않도록 다른 말을 쓴다. 이 말은 물러난 말이 아니라 쓰는 자리가 다른 말이다 — 계정 화면에서는 그대로 "할당" 이다.
+
 ## 표의 한국어 이름
 
 화면의 메뉴·제목과 문서가 표를 부를 때 쓰는 말이다.
@@ -117,6 +131,8 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `OsEol` | OS 지원 종료 |
 | `HwSupport` | 기기 지원 종료 |
 | `NotificationLog` | 알림 이력 |
+| `NotificationReceiver` | 알림 받는 계정 |
+| `NotificationInbox` | 알림함 |
 | `PermissionChange` | 권한 변경 이력 |
 | `PersonDisposal` | 임직원 개인정보 파기 이력 |
 
