@@ -229,7 +229,8 @@ export async function deleteClass(ctx: Ctx, id: string): Promise<void> {
     const children = await tx.classification.count({ where: { parentId: id } })
     if (children > 0) throw new Conflict('하위 분류가 있어 지울 수 없습니다. 아래부터 지우세요.')
 
-    const assets = await tx.asset.count({ where: { classId: id } })
+    // 자산 표는 층 1(lifecycle)의 것이다. 직접 세지 않고 공통 창구를 거친다 — 분류 옮기기와 같다(01-structure R-24).
+    const assets = await countAssetsInClass(tx, id)
     if (assets > 0) throw new Conflict(`이 분류를 쓰는 자산이 ${assets}건 있어 지울 수 없습니다.`)
 
     const defs = await tx.attrDef.findMany({ where: { classId: id } })

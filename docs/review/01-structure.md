@@ -1638,3 +1638,30 @@ PR #23 에서 닫았다. 흐름은 03-flows 18 "퇴사 되돌리기" 에 적었�
 > **리뷰 16 확인(2026-11-19, `0e21296`).** 완료 조건 다섯을 코드와 대조했다 — 시스템 운영자만 · 파기 전만 · 사유 필수 · 상태·막음·이력 한 트랜잭션 · 세션은 되살리지 않음. 다시 돌린 값: `tsc` 0 · `test:arch` 126 · `npm test` 427 · `test:db` 485(새 DB) · build · e2e 42(새 DB). 파기 확인 한 줄(`_count.disposals > 0`)을 빼면 "파기한 사람은 되돌리지 못한다" 가 실패하고, 되돌리면 통과한다.
 >
 > e2e 를 `test:db` 를 돌린 같은 DB 에서 처음 돌렸을 때 `screens-a.spec.ts` 9행 한 건이 실패했다. 그 파일만 다시 돌리면 통과했고, 새 DB 에서는 42건 모두 통과했다. DB 테스트가 남긴 행에 화면 검사가 흔들릴 수 있다 [불확실 — 실패한 기대값을 남기지 못했다]. verify.md 의 순서(새 DB → 시드 → e2e)대로 돌리면 나지 않는다.
+
+## R-24 · 분류 삭제가 자산 표를 직접 센다 — 새로 생긴 창구로 옮기면 예외가 하나 준다
+
+**상태**: 닫힘(2026-11-19) — 완료 조건 셋을 채웠다(아래 "닫은 기록"). 리뷰 17 이 올렸다(2026-11-19, PR #24 병합 뒤) · **중요도**: 하 (동작은 맞다. 같은 일을 두 방식으로 한다) · **설계 변경**: 없음
+
+### 무엇
+
+PR #24(분류 옮기기)는 층 0 인 `classification` 이 층 1 의 `asset` 표를 볼 때 `core/app/asset/by-class.ts` 를 거치게 했다 — 룰북 01-structure 60행 *"다른 모듈의 데이터를 … `core/app` 을 거친다"* 를 따른 것이다. 그런데 같은 모듈의 분류 삭제(`modules/classification/service.ts` `deleteClass`)는 여전히 `tx.asset.count` 로 직접 센다. 이 자리는 R-13 의 예외 목록(`tests/arch/layer.test.ts` 166행)에 올라 있다.
+
+### 완료 조건
+
+- `deleteClass` 가 `countAssetsInClass` 를 쓴다.
+- `layer.test.ts` 의 예외 목록에서 그 줄을 뺀다. 예외가 다섯에서 넷이 된다.
+- 예외를 뺀 뒤 `deleteClass` 에 `tx.asset.count` 를 다시 넣으면 `test:arch` 가 실패하는 것을 확인한다.
+
+### 닫은 기록 (2026-11-19)
+
+| 완료 조건 | 한 것 |
+|---|---|
+| `deleteClass` 가 `countAssetsInClass` 를 쓴다 | `modules/classification/service.ts` 의 `deleteClass` 가 `countAssetsInClass(tx, id)` 로 센다. 같은 트랜잭션(`tx`)을 넘기므로 세기와 지우기의 경계는 그대로다. 메시지("이 분류를 쓰는 자산이 N건 있어 지울 수 없습니다.")와 폐기 자산도 세는 기준도 그대로다. `core/app/asset/by-class.ts` 의 머리 주석과 함수 주석에 분류 삭제를 더했다 |
+| 예외 목록에서 그 줄을 뺀다 — 다섯에서 넷 | `tests/arch/layer.test.ts` 의 `DIRECT_OK` 에서 `classification#deleteClass` 줄을 뺐다. 상한 `DIRECT_OK_MAX` 도 5 → 4 로 줄였다(주석 "줄어들면 이 수도 함께 줄인다"). 예외 설명 주석의 "다섯 · 셋" 을 "넷 · 둘" 로 고치고, 위층 표를 읽는 자리는 `core/app` 으로 옮길 수 있다는 것을 적었다 |
+| 다시 넣으면 `test:arch` 가 실패한다 | `deleteClass` 에 `tx.asset.count` 를 다시 넣었다(파일에 들어간 것을 먼저 확인) → "모듈은 남의 표를 직접 만지지 않는다" 가 `deleteClass (모듈 classification) → tx.asset.count = lifecycle 소유` 로 실패. 되돌려 126 통과 |
+
+함께 본 것 둘. ① 예외 줄만 되살리면(코드는 창구를 쓰는 채) 같은 검사가 쓰이지 않는 예외로 실패한다 — 죽은 예외가 남지 않는다. ② `deleteClass` 가 자산을 세지 않게 바꾸면 DB 테스트 "그 분류를 쓰는 자산이 있으면 지울 수 없다" 가 실패한다(외래키 오류가 `Conflict` 가 아니다).
+
+> **리뷰 17 확인(2026-11-19) — PR #24 분류 옮기기.** 병합 뒤 `main 02f64c3` 에서 다시 돌렸다: `tsc` 0 · `test:arch` 126 · `npm test` 436 · `test:db` 496(새 DB) · build · e2e 43(새 DB). 막는 규칙 넷(자기 하위로 · 같은 상위 · 3단계 초과 · 자산이 붙은 말단) 가운데 "자산이 붙은 말단" 과 "3단계 초과" 를 각각 풀어 보면 DB 테스트와 단위 테스트가 실패하고, 되돌리면 통과한다. 03-decisions 6-3 의 결정(단계가 바뀌는 이동 허용, 영향 미리보기와 확인, 빠진 값 보관, 자산번호 그대로)과 맞다.
+
