@@ -8,6 +8,7 @@ import { deviceLabel } from '@/core/domain/access/device-label'
 import { notify } from '@/core/app/notify'
 import { notifiesNewDevice } from '@/core/domain/auth/policy'
 import { isOutsideAllowlist, roleCtx } from './guard'
+import { isLoginLocked } from '@/core/app/account/lock'
 
 /** 기기 쿠키 이름. 원문 토큰은 쿠키에만 있고 표에는 SHA-256 만 남는다(02-data-model). */
 export const DEVICE_COOKIE = 'ledger_device'
@@ -28,8 +29,11 @@ export type SignInInput = {
 )
 
 export type SignInVerdict =
-  /** 비밀번호는 맞았지만 들이지 않는다. 훅이 만든 세션을 지우고 403 을 낸다. */
-  | { deny: true }
+  /**
+   * 비밀번호는 맞았지만 들이지 않는다. 훅이 만든 세션을 지우고 403 을 낸다.
+   * `code` 는 응답 본문에 실려 로그인 화면이 문구를 고른다(R-21) — `IP_NOT_ALLOWED` 만 네트워크 문구다.
+   */
+  | { deny: true; code: 'IP_NOT_ALLOWED' | 'ACCOUNT_LOCKED' }
   /** 들인다. `setDeviceToken` 이 있으면 새 기기이므로 쿠키를 심는다. */
   | { deny: false; setDeviceToken: string | null }
 
@@ -46,6 +50,15 @@ export async function onSignIn(input: SignInInput): Promise<SignInVerdict> {
 
   const sessionHash = sha256(input.sessionToken)
 
+  // 퇴사로 막힌 계정 — 비밀번호가 맞아도 들이지 않는다(03-flows 18, F-1). 화면은 "로그인할 수 없습니다." 만
+  // 보인다 — 막혔다는 사실을 밝히지 않는다. 비밀번호가 맞은 **뒤**에 묻는다(아래 IP 와 같은 까닭).
+  if (await isLoginLocked(input.userId)) {
+    await prisma.loginLog.create({
+      data: { ip, userAgent, userId: input.userId, sessionHash, result: 'BLOCKED', failReason: 'ACCOUNT_LOCKED' },
+    })
+    return { deny: true, code: 'ACCOUNT_LOCKED' }
+  }
+
   // 목록 밖의 시스템 운영자 — 비밀번호가 맞은 **뒤**에 거부한다. 앞에서 거부하면 이메일만
   // 넣어 봐도 그 계정이 시스템 운영자인지 드러난다(03-flows 2).
   const who = roleCtx(input.userId, input.role)
@@ -53,7 +66,7 @@ export async function onSignIn(input: SignInInput): Promise<SignInVerdict> {
     await prisma.loginLog.create({
       data: { ip, userAgent, userId: input.userId, sessionHash, result: 'BLOCKED', failReason: 'IP_NOT_ALLOWED' },
     })
-    return { deny: true }
+    return { deny: true, code: 'IP_NOT_ALLOWED' }
   }
 
   const device = await resolveDevice(input.userId, input.deviceToken, userAgent)

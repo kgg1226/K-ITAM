@@ -47,7 +47,7 @@
 | 계약 등록·수정 | — | O | O |
 | 임직원 조회 | 전체 | 전체 | 전체 |
 | 임직원 등록·수정 | — | O | O |
-| 퇴사 처리·파기 | — | — | O |
+| 퇴사 처리·퇴사 되돌리기·파기 (퇴사 때 같은 이메일의 로그인 계정을 막고, 되돌리면 풀고, 파기 때 함께 가린다. 되돌리기는 파기 전에만 — 03-flows 18) | — | — | O |
 | 조직·직무 편집 | — | O | O |
 | 분류·속성 정의 | — | O | O |
 | 변경 이력 조회·내보내기 | — | O | O |
@@ -202,7 +202,7 @@ export const canReadDirectory = (_ctx: Ctx) => true
 /** 임직원 등록·수정, 조직·직무 편집은 ADMIN 이상. */
 export const canManageDirectory = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 
-/** 퇴사 처리와 파기는 시스템 운영자만. 되돌릴 수 없는 처리다. */
+/** 퇴사 처리 · 퇴사 되돌리기 · 파기는 시스템 운영자만. 파기는 되돌릴 수 없다. */
 export const canMarkPersonLeft = (ctx: Ctx) => isSuperadmin(ctx)
 ```
 

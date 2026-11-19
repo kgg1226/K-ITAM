@@ -19,6 +19,22 @@ model LoginLog {
   @@map("login_log")
 }
 
+/// 로그인을 막은 계정(2026-11-19, 03-flows 18 · 03-decisions F-1). 줄이 있으면 비밀번호가 맞아도 로그인을 거부한다.
+/// 퇴사 처리 때 같은 이메일의 계정에 넣는다. 퇴사는 되돌리지 않으므로 지우지 않는다.
+/// userId 는 외래 키 없이 user.id 를 적는다 — user 는 Better Auth 가 다시 만드는 표라 손대지 않는다.
+model LoginLock {
+  userId   String   @id @map("user_id")
+  /// 막게 된 사람. 기록용.
+  personId String?  @map("person_id") @db.Uuid
+  /// 지금은 PERSON_LEFT 하나.
+  reason   String
+  lockedAt DateTime @default(now()) @map("locked_at")
+  /// 퇴사 처리한 시스템 운영자의 user.id.
+  lockedBy String?  @map("locked_by")
+
+  @@map("login_lock")
+}
+
 model PermissionChange {
   id         String   @id @default(uuid()) @db.Uuid
   userId     String   @map("user_id")

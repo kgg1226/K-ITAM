@@ -115,6 +115,19 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 
 받는 계정을 정하는 일의 화면의 말은 "받는 계정 정하기" 다. 소프트웨어 계정의 할당(`ACCOUNT_ASSIGN`)과 섞이지 않도록 다른 말을 쓴다. 이 말은 물러난 말이 아니라 쓰는 자리가 다른 말이다 — 계정 화면에서는 그대로 "할당" 이다.
 
+## 퇴사와 파기 (2026-11-19, 03-flows 18)
+
+| 뜻 | 쓸 이름 | 화면의 말 | 쓰지 말 것 |
+|---|---|---|---|
+| 퇴사로 로그인을 막은 계정 | `loginLock` (`login_lock`) | 로그인 막힘 | ban, suspend(계정 상태 "비활성" 과 섞인다), disable |
+| 보유기간이 지난 사람의 이름 · 이메일을 되돌릴 수 없게 가림 | `dispose` (`person_disposal`) | 파기 | delete, purge(정리 작업의 말이다), anonymize |
+| 계정의 이름 · 이메일을 가림 | `maskLogin` (`LOGIN_MASK`) | 가림 | — |
+| 서버 명령으로 낸 임시 비밀번호 | `resetPasswordFromShell` (`PASSWORD_RESET`) | 임시 비밀번호 | — |
+| 파기 전의 퇴사를 재직으로 되돌림(R-23) | `revertPersonLeft` (`PERSON_STATUS`) | 퇴사 되돌리기 | rehire(파기한 뒤 새 사람으로 등록하는 것과 섞인다), restore(복구 명령의 말이다), reactivate |
+| 퇴사를 되돌려 로그인 막음을 지움 | `unlockLoginOfPerson` (`LOGIN_UNLOCK`) | 막음 풀림 | unban |
+
+"파기" 와 "정리" 를 섞지 않는다. 정리(`*_PURGE`)는 보관 기간이 지난 **기록 표의 줄을 지우는** 예약 작업이고, 파기는 **사람 행을 가리는** 시스템 운영자의 동작이다.
+
 ## 표의 한국어 이름
 
 화면의 메뉴·제목과 문서가 표를 부를 때 쓰는 말이다.
@@ -133,6 +146,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `NotificationLog` | 알림 이력 |
 | `NotificationReceiver` | 알림 받는 계정 |
 | `NotificationInbox` | 알림함 |
+| `LoginLock` | 로그인 막힘 |
 | `PermissionChange` | 권한 변경 이력 |
 | `PersonDisposal` | 임직원 개인정보 파기 이력 |
 
@@ -160,7 +174,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `LoginResult` | `BLOCKED` | 거부 | 맞게 넣었으나 IP 제한이나 차단으로 막았다 |
 | `PersonStatus` | `ACTIVE` | 재직 | 일하고 있다 |
 | `PersonStatus` | `ON_LEAVE` | 휴직 | 쉬는 중이고 돌아온다. 자산과 계정을 그대로 둔다 |
-| `PersonStatus` | `LEFT` | 퇴사 | 떠났다. 되돌리지 않는다 |
+| `PersonStatus` | `LEFT` | 퇴사 | 떠났다. 파기 전에는 시스템 운영자가 사유를 적고 재직으로 되돌릴 수 있다(R-23). 파기한 뒤에는 되돌리지 않는다 |
 | `ChangeAction` | `CREATE` | 생성 | 새로 만들었다 |
 | `ChangeAction` | `UPDATE` | 편집 | 있는 것을 고쳤다 |
 | `ChangeAction` | `DELETE` | 삭제 | 지웠다 |

@@ -39,8 +39,9 @@ export async function 동사명사(ctx: Ctx, input: Input): Promise<Dto> {
 | `escalate` | 자동 차단을 영구 차단으로 올림(`BLOCK_PERMANENT`) |
 | `report` · `dismiss` | 분실 신고(`LOST_REPORT`) · 분실 종결(`LOST_DISMISS`). 확정은 `confirm`(`LOST_CONFIRM`) |
 | `check` · `close` | 실사 항목 확인(`AUDIT_CHECK`) · 실사 회차 마감(`AUDIT_ROUND_CLOSE`). 회차 열기는 `create` |
-| `apply` · `discard` · `revert` | CSV 가져오기 적용(`IMPORT_APPLY`) · 버리기(`IMPORT_DISCARD`) · 되돌리기(`IMPORT_REVERT`). 올리기는 `create`(`IMPORT_UPLOAD`) |
+| `apply` · `discard` · `revert` | CSV 가져오기 적용(`IMPORT_APPLY`) · 버리기(`IMPORT_DISCARD`) · 되돌리기(`IMPORT_REVERT`). 올리기는 `create`(`IMPORT_UPLOAD`). 퇴사 되돌리기(`revertPersonLeft`, `PERSON_STATUS`, R-23)도 `revert` 다 |
 | `regrade` | 등급 재산정 |
+| `dispose` | 퇴사자 파기(`PERSON_DISPOSE`) — 보유기간이 지난 사람의 이름 · 이메일을 되돌릴 수 없게 가린다(2026-11-19, 03-flows 18). 지우는 것이 아니라 `delete` 가 아니다 |
 
 새 동사가 필요하면 이 표에 먼저 적는다.
 

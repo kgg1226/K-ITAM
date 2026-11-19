@@ -54,6 +54,7 @@ export async function cleanDb(): Promise<void> {
   await prisma.ipAllowlist.deleteMany()
   await prisma.ipSetting.deleteMany()
   // 알림함은 알림을 지우면 따라 지워지지만(외래 키), 순서를 드러내려고 먼저 지운다. 받는 계정은 관계가 없다.
+  await prisma.loginLock.deleteMany()
   await prisma.notificationInbox.deleteMany()
   await prisma.notificationReceiver.deleteMany()
   await prisma.notificationLog.deleteMany()

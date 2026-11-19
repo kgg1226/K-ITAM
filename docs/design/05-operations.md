@@ -83,6 +83,7 @@ client_max_body_size 11m;                        # 첨부 10MB(03-flows 16) + �
 | 리전 장애 | 다른 리전 재구축 | 4시간 | 최대 24시간 |
 | 실수로 삭제 | 이력 역추적 또는 덤프 복원 | 1시간 | 해당 건만 |
 | 침해 의심 | 격리 후 깨끗한 백업으로 재구축 | 4시간 | 최대 24시간 |
+| 시스템 운영자 비밀번호 분실 | 서버에서 `npm run password:reset -- <이메일>` — 임시 비밀번호를 한 번 보이고, 다음 로그인 때 변경을 강제한다(03-flows 19, R-22) | 10분 | 없음 |
 
 **디스크 손상의 4시간은 잠정값이다.** 스냅샷을 두지 않기로 하면서(2026-11-12) 복구 경로가 "스냅샷 복원 + 최신 덤프, 1시간" 에서 바뀌었다. 새 경로는 아래 "리전 장애" 가 요구하는 재구축과 같은 절차라 그 줄의 4시간을 빌려 왔다. 걸리는 시간은 재 보지 않았다 — 처음 서버를 세우는 날이 같은 절차이므로 그날 재서 이 칸을 고친다(`docs/implementation/step-9-ec2.md`). 잃는 데이터는 예전 경로와 같다 — 마지막 일일 덤프 이후.
 
@@ -126,13 +127,14 @@ IP 유예 만료는 이 표에 없다. 아래 "어디서 도나"를 본다.
 | `import_batch`·`import_conflict` 적용 뒤 3개월 경과 | `import-cleanup` | 삭제 — 되돌리기 기간(3개월)이 끝난 뒤. 적용하지 않은 묶음은 올린 뒤 3개월. `change_log` 에 `IMPORT_PURGE` |
 | 월간 내보내기 만든 뒤 5년 경과 | `export-cleanup` | 묶음 삭제. `change_log` 에 `EXPORT_PURGE` |
 | `notification_log` 1년 경과 | `notification-cleanup` | 삭제. `change_log` 에 `NOTIFICATION_PURGE` — 지운 건수와 기준일 |
-| `person.retainUntil` 경과 | `person-retention-remind` | **삭제하지 않고 담당자에게 알림.** 확인 후 수동 파기하며 `person_disposal` 에 기록 |
+| `change_log` 3년 경과 | `change-log-cleanup` | 삭제. **`*_PURGE` 줄은 남긴다**(03-decisions 5-4 (다)). `change_log` 에 `CHANGE_LOG_PURGE` — 지운 건수와 기준일 |
+| `person.retainUntil` 경과 | `person-retention-remind` | **삭제하지 않고 담당자에게 알림.** 확인 후 수동 파기하며 `person_disposal` 에 기록. 파기는 이름 · 이메일을 가리고 행은 남긴다(03-flows 18) |
 
-**작업은 표의 주인이 가진다.** 한 작업에 모으지 않는다 — `asset_event` 는 lifecycle, `login_log` 는 ip-guard, `import_*` 는 integrity, 월간 내보내기는 evidence, `person` 은 directory 가 자기 `service.ts` 에 두고 자기 `slot.ts` 에 등록한다. `notification_log` 는 core 의 표라(모듈은 `notify()` 로만 쓴다) `core/app/notify` 가 지우고 `coreJobs` 에 등록한다. 한 곳에 모으면 그 한 곳이 모든 모듈의 표를 직접 만지게 되어 층 규칙이 깨진다.
+**작업은 표의 주인이 가진다.** 한 작업에 모으지 않는다 — `asset_event` 는 lifecycle, `login_log` 는 ip-guard, `import_*` 는 integrity, 월간 내보내기는 evidence, `person` 은 directory 가 자기 `service.ts` 에 두고 자기 `slot.ts` 에 등록한다. `notification_log` 는 core 의 표라(모듈은 `notify()` 로만 쓴다) `core/app/notify` 가 지우고 `coreJobs` 에 등록한다. `change_log` 도 core 의 표라 `core/app/record` 가 지운다. 한 곳에 모으면 그 한 곳이 모든 모듈의 표를 직접 만지게 되어 층 규칙이 깨진다.
 
 **"N년 경과" 의 기준은 한국 날짜다.** 오늘(한국 날짜)에서 N년 전 같은 날의 00:00(KST)보다 이른 행을 지운다. 그날 몇 번을 돌려도 기준이 같아 두 번째 실행은 지울 것이 없다. 2월 29일의 N년 전은 2월 28일로 당긴다 — 덜 지우는 쪽이다. 계산은 `core/domain/day.ts` 의 `shiftDayYears` · `kstDayStart` 한 곳에서 한다.
 
-**로그 표 셋(`asset_event` · `login_log` · `notification_log`)은 행마다가 아니라 한 번에 지우고, 지운 사실을 `change_log` 에 한 줄 남긴다**(수행자 없음, `source = system`). 지울 것이 없으면 남기지 않는다. `login_log.attemptedId` 와 알림 본문에는 이름·이메일이 들어 있을 수 있다 — 지운 기록이 없으면 파기했다는 것을 보일 수 없다(CSV 원본과 같은 이유, 03-flows 14).
+**로그 표 넷(`asset_event` · `login_log` · `notification_log` · `change_log`)은 행마다가 아니라 한 번에 지우고, 지운 사실을 `change_log` 에 한 줄 남긴다**(수행자 없음, `source = system`). 지울 것이 없으면 남기지 않는다. `login_log.attemptedId` 와 알림 본문에는 이름·이메일이 들어 있을 수 있다 — 지운 기록이 없으면 파기했다는 것을 보일 수 없다(CSV 원본과 같은 이유, 03-flows 14).
 
 **`person.retainUntil` 알림.** `retainUntil` 이 오늘(한국 날짜)보다 이르고 `person_disposal` 에 파기 기록이 없는 사람을 센다(`retainUntil` 은 퇴사 처리할 때만 채워진다). 하루에 한 통, **인원수만** 적는다 — 알림 본문은 1년 남으므로 파기할 사람의 이름을 거기에 다시 남기지 않는다. 파기 기록이 생길 때까지 매일 알린다.
 
