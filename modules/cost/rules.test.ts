@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  applyTermination, monthOf, monthsBetween, splitByMonth, splitRemaining, toKrw,
+  applyTermination, monthOf, monthsBetween, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
 } from './rules'
 
 describe('기간의 달 목록', () => {
@@ -160,3 +160,45 @@ describe('roundToWon 부호', () => {
     expect(toKrw('-100.5', null)).toBe('-101')
   })
 })
+
+describe('플랜별 갱신일 — 플랜 계약, 없으면 소프트웨어 계약(03-flows 13)', () => {
+  const plans = [{ id: 'p-full', name: '풀' }, { id: 'p-view', name: '뷰어' }, { id: 'p-dev', name: '데브' }]
+  const days = (d: string) => (d === '2026-03-01' ? 10 : d === '2026-06-30' ? 130 : 999)
+
+  it('플랜을 가리키는 계약이 있으면 그것, 없으면 소프트웨어 전체의 계약을 따른다', () => {
+    const r = pickPlanRenewals(plans, [
+      { planId: null, renewOn: '2026-06-30', live: true },
+      { planId: 'p-full', renewOn: '2026-03-01', live: true },
+    ], days)
+    expect(r.map((x) => [x.planName, x.renewOn, x.from, x.renewDays])).toEqual([
+      ['풀', '2026-03-01', 'PLAN', 10],
+      ['뷰어', '2026-06-30', 'SOFTWARE', 130],
+      ['데브', '2026-06-30', 'SOFTWARE', 130],
+    ])
+  })
+
+  it('여럿이면 가장 이른 것 — 끝난 계약(해지·보관)은 보지 않는다', () => {
+    const r = pickPlanRenewals(plans.slice(0, 1), [
+      { planId: 'p-full', renewOn: '2026-01-01', live: false },
+      { planId: 'p-full', renewOn: '2026-09-01', live: true },
+      { planId: 'p-full', renewOn: '2026-06-30', live: true },
+    ], days)
+    expect(r[0]!.renewOn).toBe('2026-06-30')
+  })
+
+  it('플랜 계약이 끝났으면 소프트웨어 계약으로 돌아간다. 둘 다 없으면 없음', () => {
+    expect(pickPlanRenewals(plans.slice(0, 1), [
+      { planId: 'p-full', renewOn: '2026-03-01', live: false },
+      { planId: null, renewOn: '2026-06-30', live: true },
+    ], days)[0]!.from).toBe('SOFTWARE')
+    expect(pickPlanRenewals(plans.slice(0, 1), [], days)[0]).toEqual({
+      planId: 'p-full', planName: '풀', renewOn: null, renewDays: null, from: null,
+    })
+  })
+
+  it('다른 플랜의 계약은 따르지 않는다', () => {
+    const r = pickPlanRenewals(plans.slice(0, 2), [{ planId: 'p-full', renewOn: '2026-03-01', live: true }], days)
+    expect(r[1]).toMatchObject({ planName: '뷰어', renewOn: null, from: null })
+  })
+})
+

@@ -7,14 +7,14 @@ import { writeChangeLog } from '@/core/app/record/change-log'
 import { money } from '@/core/infra/money'
 import { dayOf, dayToDate, daysBetween, isRealDay, kstToday } from '@/core/domain/day'
 import { listAssetLabels } from '@/modules/lifecycle/reads'
-import { listSoftwareNames } from '@/modules/account/reads'
+import { getSoftware, listPlanBriefs, listSoftwareNames } from '@/modules/account/reads'
 import type {
   MonthlyCostDto,
   AccrualDto, ContractCycle, ContractRowDto, CostSummaryDto, MonthCostDto,
-  PaymentDto, RenewalDto, TargetCostDto, TargetDto, TerminateResultDto,
+  PaymentDto, RenewalDto, TargetCostDto, TargetDto, TerminateResultDto, PlanRenewalDto,
 } from './dto'
 import {
-  applyTermination, monthOf, monthsBetween, splitByMonth, splitRemaining, toKrw,
+  applyTermination, monthOf, monthsBetween, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
 } from './rules'
 
 /** 비용은 조회 자체가 ADMIN 이상이다 — 07-permissions. 없는 것과 구분해 응답하지 않는다. */
@@ -133,29 +133,37 @@ async function targetNames(ctx: Ctx, rows: ContractRow[]) {
       if (t.softwareId) swIds.push(t.softwareId)
     }
   }
-  const [assets, software] = await Promise.all([
+  const planIds = rows.flatMap((c) => c.targets.map((t) => t.planId).filter((x): x is string => Boolean(x)))
+  const [assets, software, plans] = await Promise.all([
     listAssetLabels(ctx, assetIds),
     listSoftwareNames(ctx, swIds),
+    listPlanBriefs(ctx, planIds),
   ])
-  return { assets, software }
+  return { assets, software, plans }
 }
 
 function toTargets(
   c: ContractRow,
-  names: { assets: Map<string, string>; software: Map<string, string> },
+  names: {
+    assets: Map<string, string>
+    software: Map<string, string>
+    plans: Map<string, { softwareId: string; name: string }>
+  },
 ): TargetDto[] {
-  return c.targets.map((t) =>
-    t.assetId
-      ? {
-          kind: 'ASSET' as const, targetId: t.assetId,
-          // 지워진 대상은 외래키가 막으므로 빈 이름은 권한으로 못 읽은 경우다.
-          name: names.assets.get(t.assetId) ?? '',
-        }
-      : {
-          kind: 'SOFTWARE' as const, targetId: t.softwareId!,
-          name: names.software.get(t.softwareId!) ?? '',
-        },
-  )
+  return c.targets.map((t) => {
+    if (t.assetId) {
+      // 지워진 대상은 외래키가 막으므로 빈 이름은 권한으로 못 읽은 경우다.
+      const name = names.assets.get(t.assetId) ?? ''
+      return { kind: 'ASSET' as const, targetId: t.assetId, name, planId: null, planName: null, label: name }
+    }
+    const name = names.software.get(t.softwareId!) ?? ''
+    const planName = t.planId ? names.plans.get(t.planId)?.name ?? '' : null
+    return {
+      kind: 'SOFTWARE' as const, targetId: t.softwareId!, name, planId: t.planId, planName,
+      // 플랜 계약은 어느 플랜인지 함께 적는다(screens.md 계약 목록·상세·등록)
+      label: planName ? `${name} · ${planName}` : name,
+    }
+  })
 }
 
 /** 갱신 기준일. 없으면 종료일을 쓴다 — 02-data-model. */
@@ -165,7 +173,7 @@ function renewOn(c: { renewDate: Date | null; endDate: Date }): string {
 
 function toContractDto(
   c: ContractRow,
-  names: { assets: Map<string, string>; software: Map<string, string> },
+  names: Awaited<ReturnType<typeof targetNames>>,
   today: string,
 ): ContractRowDto {
   const live = !c.terminatedAt && !c.archivedAt
@@ -320,6 +328,11 @@ export type ContractInput = {
   /** 자산 id 와 소프트웨어 id. 둘을 합쳐 하나 이상이어야 한다. */
   assetIds?: string[]
   softwareIds?: string[]
+  /**
+   * 소프트웨어 id → 그 소프트웨어의 한 플랜. 적은 소프트웨어는 그 플랜만 덮는 계약이 되고,
+   * 적지 않은 소프트웨어는 전체를 덮는다(03-flows 13 "플랜별 갱신일"). `softwareIds` 에 없는 열쇠는 받지 않는다.
+   */
+  planBySoftware?: Record<string, string>
 }
 
 function assertContract(input: {
@@ -365,15 +378,30 @@ function assertContract(input: {
   }
 }
 
-function targetRows(input: Pick<ContractInput, 'assetIds' | 'softwareIds'>) {
+/**
+ * 계약 대상 줄. 플랜은 **그 소프트웨어의 것인지 미리 본다** — 복합 외래키가 DB 에서도 막지만
+ * 거기서 막히면 사람이 읽을 문구가 없다(02-data-model contract_target).
+ */
+async function targetRows(
+  ctx: Ctx,
+  input: Pick<ContractInput, 'assetIds' | 'softwareIds' | 'planBySoftware'>,
+) {
   const assets = [...new Set(input.assetIds ?? [])]
   const software = [...new Set(input.softwareIds ?? [])]
   if (assets.length + software.length === 0) {
     throw new Invalid('계약 대상을 하나 이상 골라야 합니다.')
   }
+  const planOf = input.planBySoftware ?? {}
+  for (const sw of Object.keys(planOf)) {
+    if (!software.includes(sw)) throw new Invalid('플랜은 대상으로 고른 소프트웨어에만 적을 수 있습니다.')
+  }
+  const plans = await listPlanBriefs(ctx, Object.values(planOf))
+  for (const [sw, planId] of Object.entries(planOf)) {
+    if (plans.get(planId)?.softwareId !== sw) throw new Invalid('그 소프트웨어의 플랜이 아닙니다.')
+  }
   return [
-    ...assets.map((assetId) => ({ assetId, softwareId: null })),
-    ...software.map((softwareId) => ({ assetId: null, softwareId })),
+    ...assets.map((assetId) => ({ assetId, softwareId: null, planId: null })),
+    ...software.map((softwareId) => ({ assetId: null, softwareId, planId: planOf[softwareId] ?? null })),
   ]
 }
 
@@ -382,7 +410,7 @@ export async function createContract(ctx: Ctx, input: ContractInput): Promise<{ 
   const name = input.name.trim()
   if (!name) throw new Invalid('계약 이름을 입력해야 합니다.')
   assertContract(input)
-  const targets = targetRows(input)
+  const targets = await targetRows(ctx, input)
 
   // 기준일(갱신일 → 시작일) 환율을 정한다. 원화면 둘 다 null 이다.
   // 환율을 적어 보냈으면 직접 적겠다는 뜻이므로 자동 적용을 끈 것으로 본다.
@@ -501,7 +529,7 @@ export async function updateContract(
 
     // 대상을 보냈으면 통째로 바꾼다. 보내지 않으면 그대로 둔다.
     if (input.assetIds !== undefined || input.softwareIds !== undefined) {
-      const targets = targetRows(input)
+      const targets = await targetRows(ctx, input)
       await tx.contractTarget.deleteMany({ where: { contractId: input.id } })
       await tx.contractTarget.createMany({
         data: targets.map((t) => ({ contractId: input.id, ...t })),
@@ -1042,6 +1070,35 @@ function addDays(day: string, n: number): string {
   const d = dayToDate(day)
   d.setUTCDate(d.getUTCDate() + n)
   return dayOf(d)!
+}
+
+/**
+ * 소프트웨어 상세의 플랜별 갱신일(03-flows 13 "플랜별 갱신일"). 플랜은 account 의 읽기 창구로 받는다 —
+ * license_plan 은 갱신일을 모른다. 계산은 `rules.ts` 의 `pickPlanRenewals` 한 곳.
+ */
+export async function listPlanRenewals(ctx: Ctx, softwareId: string): Promise<PlanRenewalDto[]> {
+  requireRead(ctx)
+  const [software, targets] = await Promise.all([
+    getSoftware(ctx, softwareId),
+    prisma.contractTarget.findMany({
+      where: { softwareId },
+      select: {
+        planId: true,
+        contract: { select: { renewDate: true, endDate: true, terminatedAt: true, archivedAt: true } },
+      },
+    }),
+  ])
+  const today = kstToday()
+  return pickPlanRenewals(
+    software.plans.map((p) => ({ id: p.id, name: p.name })),
+    targets.map((t) => ({
+      planId: t.planId,
+      renewOn: renewOn(t.contract),
+      // 끝난 계약의 갱신일은 뜻이 없다 — 갱신 목록과 같은 기준.
+      live: !t.contract.terminatedAt && !t.contract.archivedAt,
+    })),
+    (day) => daysBetween(today, day),
+  )
 }
 
 /**

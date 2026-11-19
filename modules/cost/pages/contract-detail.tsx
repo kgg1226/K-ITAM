@@ -106,7 +106,7 @@ export default async function ContractDetailPage(props: {
               ? '—'
               : contract.targets.map((t) => (
                   <span key={`${t.kind}-${t.targetId}`} className="tag tag--quiet">
-                    {t.name}
+                    {t.label}
                   </span>
                 ))}
           </dd>

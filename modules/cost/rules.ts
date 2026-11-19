@@ -1,7 +1,7 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
 // 월 환산을 나누는 규칙이 여기 있다 — DB 없이 돌려 확인할 수 있어야 한다.
 import { DAY_RE } from '@/core/domain/day'
-import type { ContractCycle } from './dto'
+import type { ContractCycle, PlanRenewalDto } from './dto'
 
 /** 'YYYY-MM-DD' → 'YYYY-MM' */
 export function monthOf(day: string): string {
@@ -139,3 +139,33 @@ export function splitRemaining(
   const byPeriod = new Map(open.map((m, i) => [m, shares[i]!]))
   return months.map((m) => (keptPeriods.has(m) ? null : byPeriod.get(m)!))
 }
+
+/** 플랜별 갱신일을 고를 때 보는 계약 대상 한 줄. 갱신일이 비면 종료일을 쓴다(갱신 목록과 같다). */
+export type RenewalTarget = { planId: string | null; renewOn: string; live: boolean }
+
+/**
+ * 플랜별 갱신일(03-flows 13 "플랜별 갱신일") — 그 플랜을 가리키는 살아 있는 계약 가운데 가장 이른 갱신일,
+ * 없으면 소프트웨어 전체를 덮는(플랜을 비운) 살아 있는 계약 가운데 가장 이른 것. 둘 다 없으면 없음.
+ *
+ * @param targets 그 소프트웨어를 가리키는 계약 대상 줄 전부
+ * @param daysUntil 오늘에서 그날까지 남은 날
+ */
+export function pickPlanRenewals(
+  plans: { id: string; name: string }[],
+  targets: RenewalTarget[],
+  daysUntil: (day: string) => number,
+): PlanRenewalDto[] {
+  const earliest = (rows: RenewalTarget[]) =>
+    rows.filter((t) => t.live).map((t) => t.renewOn).sort()[0] ?? null
+  const whole = earliest(targets.filter((t) => t.planId === null))
+  return plans.map((p) => {
+    const own = earliest(targets.filter((t) => t.planId === p.id))
+    const on = own ?? whole
+    return {
+      planId: p.id, planName: p.name,
+      renewOn: on, renewDays: on ? daysUntil(on) : null,
+      from: own ? 'PLAN' : whole ? 'SOFTWARE' : null,
+    }
+  })
+}
+

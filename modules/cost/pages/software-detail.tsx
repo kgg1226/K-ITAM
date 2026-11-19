@@ -1,12 +1,12 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
-import { canManageAccount, canReadAllAccounts, canSeeCost } from '@/core/domain/auth/policy'
+import { canManageAccount, canManageCost, canReadAllAccounts, canSeeCost } from '@/core/domain/auth/policy'
 import { dayClass, dayText, kstToday } from '@/core/domain/day'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { getSoftware, listAccounts } from '@/modules/account/reads'
 import { AccountRows, AssignBlock, PlanBlock, SoftwareEdit } from '@/modules/account/ui'
 import { listAssignablePeople } from '@/modules/directory/reads'
-import { getTargetCosts, listContracts } from '../service'
+import { getTargetCosts, listContracts, listPlanRenewals } from '../service'
 import { monthOf } from '../rules'
 import { ko } from '../locales/ko'
 import { amount, won } from '@/core/domain/money-view'
@@ -18,19 +18,22 @@ export default async function SoftwareDetailPage(props: {
   const { locale } = await props.params
   const id = uuidOr404((await props.params).id)
   const showCost = canSeeCost(ctx)
+  const canAddContract = canManageCost(ctx)
   const canWrite = canManageAccount(ctx)
   const canReadAll = canReadAllAccounts(ctx)
 
   const software = await orNotFound(getSoftware(ctx, id))
 
   // 비용 권한이 없으면 계약도 비용도 묻지 않는다 — 404 가 돌아와 화면이 빈다.
-  const [accounts, contracts, costs, people] = await orNotFound(Promise.all([
+  const [accounts, contracts, costs, people, planRenewals] = await orNotFound(Promise.all([
     listAccounts(ctx, { softwareId: id }),
     showCost ? listContracts(ctx, { targetId: id }) : Promise.resolve([]),
     showCost
       ? getTargetCosts(ctx, [id], monthOf(kstToday()))
       : Promise.resolve(new Map()),
     canWrite ? listAssignablePeople(ctx) : Promise.resolve([]),
+    // 플랜별 갱신일 — 플랜 계약, 없으면 소프트웨어 계약(03-flows 13). 계산은 service 가 한다.
+    showCost ? listPlanRenewals(ctx, id) : Promise.resolve([]),
   ]))
   const cost = costs.get(id)
 
@@ -120,6 +123,10 @@ export default async function SoftwareDetailPage(props: {
           <h2>
             {ko.contractTitle}
             <span className="count">{contracts.length}</span>
+            {/* 계약 등록 화면을 대상이 채워진 채 연다 — 등록 화면을 새로 만들지 않는다(screens.md, 04-usage-feedback 12) */}
+            {canAddContract && (
+              <Link className="btn" href={`/${locale}/contracts/new?software=${id}`}>{ko.addContract}</Link>
+            )}
           </h2>
           <div className="contract__sums">
             <div>
@@ -148,6 +155,40 @@ export default async function SoftwareDetailPage(props: {
               </div>
             )}
           </div>
+          {planRenewals.length > 0 && (
+            <div className="table-scroll">
+              <table className="plan-renew">
+                <caption>{ko.planRenewTitle}</caption>
+                <thead>
+                  <tr>
+                    <th>{ko.colPlan}</th><th>{ko.colRenew}</th><th>{ko.planRenewSource}</th>
+                    {canAddContract && <th><span className="sr-only">{ko.addPlanContract}</span></th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {planRenewals.map((r) => (
+                    <tr key={r.planId}>
+                      <td>{r.planName}</td>
+                      <td className="nowrap">
+                        {r.renewOn ?? '—'}
+                        {r.renewDays !== null && (
+                          <span className={`dday ${dayClass(r.renewDays)}`}>
+                            {r.renewDays < 0 ? `${ko.overdue} ${-r.renewDays}${ko.daysUnit}` : dayText(r.renewDays)}
+                          </span>
+                        )}
+                      </td>
+                      <td>{r.from ? ko.planRenewFrom[r.from] : ko.planRenewNone}</td>
+                      {canAddContract && (
+                        <td className="num">
+                          <Link href={`/${locale}/contracts/new?software=${id}&plan=${r.planId}`}>{ko.addPlanContract}</Link>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           {contracts.length === 0 ? (
             <p className="empty">{ko.contractEmpty}</p>
           ) : (
@@ -155,6 +196,10 @@ export default async function SoftwareDetailPage(props: {
               {contracts.map((c) => (
                 <li key={c.id}>
                   <Link href={`/${locale}/contracts/${c.id}`}>{c.name}</Link>
+                  {/* 이 소프트웨어의 한 플랜만 덮는 계약이면 어느 플랜인지 적는다 */}
+                  {c.targets.filter((t) => t.targetId === id && t.planName).map((t) => (
+                    <span key={t.planId} className="tag tag--quiet">{t.planName}</span>
+                  ))}
                   <span className="costs__rank-tag">
                     {c.cycle === 'ONETIME' && (
                       <span className="tag tag--onetime">{ko.contractCycle.ONETIME}</span>

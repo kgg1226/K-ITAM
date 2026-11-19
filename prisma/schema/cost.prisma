@@ -53,15 +53,21 @@ model ContractTarget {
   contractId String  @map("contract_id") @db.Uuid
   assetId    String? @map("asset_id") @db.Uuid
   softwareId String? @map("software_id") @db.Uuid
+  /// 그 소프트웨어의 한 플랜만 덮는 계약. 비우면 소프트웨어 전체(02-data-model, 03-flows 13 "플랜별 갱신일").
+  /// planId 가 있으면 softwareId 도 있어야 한다 — CHECK contract_target_plan_needs_software(마이그레이션에 직접 적었다).
+  planId     String? @map("plan_id") @db.Uuid
 
-  contract Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  asset    Asset?    @relation(fields: [assetId], references: [id], onDelete: Restrict)
-  software Software? @relation(fields: [softwareId], references: [id], onDelete: Restrict)
+  contract Contract     @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  asset    Asset?       @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  software Software?    @relation(fields: [softwareId], references: [id], onDelete: Restrict)
+  /// **같은 소프트웨어의** 플랜만 — license_plan(id, softwareId) 를 가리키는 복합 외래키.
+  plan     LicensePlan? @relation(fields: [planId, softwareId], references: [id, softwareId], onDelete: Restrict)
 
   @@unique([contractId, assetId])
   @@unique([contractId, softwareId])
   @@index([assetId])
   @@index([softwareId])
+  @@index([planId])
   @@map("contract_target")
 }
 
