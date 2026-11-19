@@ -1,0 +1,45 @@
+// 알림 종류와 Slack 으로 가는 글. 순수 함수만 둔다 — 외부 라이브러리를 import 하지 않는다(절대 규칙 5).
+// 정본은 docs/design/03-flows.md 17 "알림" 의 표다.
+
+/** 앱이 만드는 알림 10종(03-flows 17). `notify()` 는 이 가운데 하나만 받는다 — 목록 밖의 종류는 타입 검사가 막는다. */
+export const NOTIFY_KINDS = [
+  'LOST_REPORTED',
+  'WIPE_REQUIRED',
+  'AUDIT_ESCALATED',
+  'IP_BLOCKED',
+  'NEW_DEVICE',
+  'EXPORT_FAILED',
+  'EOL_SCHEMA',
+  'EXPIRY_DAILY',
+  'EXPORT_READY',
+  'PERSON_RETENTION',
+] as const
+
+export type NotifyKind = (typeof NOTIFY_KINDS)[number]
+
+export function isNotifyKind(v: unknown): v is NotifyKind {
+  return typeof v === 'string' && (NOTIFY_KINDS as readonly string[]).includes(v)
+}
+
+/** 알림의 발송 경로. `SYSTEM` 은 알림함으로 끝나고, `SLACK` 은 Slack 으로도 알린다(02-data-model notification_log). */
+export type NotifyChannel = 'SYSTEM' | 'SLACK'
+
+/**
+ * `app_setting.notifyChannels` 에서 Slack 으로도 보낼 종류를 읽는다. **목록은 그 설정 값 한 곳에 있다**(5-2) —
+ * 여기에 기본값을 다시 적지 않는다. 모양이 틀리거나 모르는 종류가 섞여 있으면 그것만 뺀다.
+ */
+export function slackKindsOf(notifyChannels: unknown): NotifyKind[] {
+  if (typeof notifyChannels !== 'object' || notifyChannels === null) return []
+  const list = (notifyChannels as { slack?: unknown }).slack
+  return Array.isArray(list) ? list.filter(isNotifyKind) : []
+}
+
+/**
+ * Slack 으로 가는 글 한 통. **종류 · 건수 · 알림함 주소만** 담는다(03-decisions 5-2).
+ *
+ * 알림의 제목과 본문을 받는 자리가 아예 없다 — 분실 신고의 제목에는 자산 이름이, 새 기기 알림의 본문에는
+ * IP 가 들어 있다. 받아서 거르지 않고 처음부터 받지 않는다. 보내면 Slack 이 개인정보 수탁자가 된다(step-9 Q5).
+ */
+export function slackText(kindLabel: string, count: number, inboxUrl: string): string {
+  return `[자산 원장] ${kindLabel} ${count}건 — 알림함에서 확인하세요: ${inboxUrl}`
+}
