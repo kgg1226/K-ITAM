@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable.css">
+<meta charset="utf-8">
+<title>[시안 v1.6] CSV 가져오기</title>
+
+<style>
+
+a{color:inherit}a:hover{color:inherit}
+.app{--bg:#17181C;--hover:#212329;--sel:#15302C;--bd:#2C2E36;--bd2:#5F6475;--tx:#ECEDF0;--tx2:#A6A9B2;--tx3:#8A8D96;--a900:#8FD9CC;--a700:#5FC0B0;--a400:#3A7E75;--a200:#245049;--a50:#15302C;--on-a:#0C1412;--red:#E8817B;--redF:#3B2322;--redB:#6E3F3B;--amber:#DFB155;--amberF:#362B15;--amberB:#6B552A;--green:#6DC48A;--greenF:#16301F;--greenB:#35704A;--blue:#9CABCC;--blueF:#242939;--blueB:#4A5570;--neutF:#242529;--u1:#7AA6D8;--u2:#E0AD5E;--u4:#B04A3C;background:var(--bg);color:var(--tx);font-family:'Pretendard',-apple-system,'Malgun Gothic',sans-serif;font-size:13px;line-height:1.5;min-height:100vh;display:flex;flex-wrap:wrap}
+.app.light{--bg:#FFFFFF;--hover:#F6F6F8;--sel:#EDF5F4;--bd:#E7E6EC;--bd2:#9693A1;--tx:#242424;--tx2:#6A6A6A;--tx3:#717073;--a900:#0A3F3A;--a700:#0E5C55;--a400:#709D99;--a200:#C9DCDA;--a50:#EDF5F4;--on-a:#FFFFFF;--red:#B5392B;--redF:#FBEDEB;--redB:#E6B3AB;--amber:#9D640C;--amberF:#FDF4E6;--amberB:#E3C68C;--green:#2F7D4F;--greenF:#EDF6F0;--greenB:#A9CDB7;--blue:#375281;--blueF:#EAF1F8;--blueB:#AEC0D8;--neutF:#F1F3F2;--u1:#5B8DC8;--u2:#D99A3C;--u4:#8E2A1E}
+.side{flex:1 1 232px;max-width:248px;border-right:1px solid var(--bd);padding:16px 12px;box-sizing:border-box;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px}
+.logo{width:32px;height:32px;border-radius:8px;background:var(--a700);color:var(--on-a);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
+.sec{font-size:11.5px;color:var(--tx3);padding:14px 10px 4px;font-weight:600}
+.nav{display:flex;align-items:center;gap:10px;padding:0 10px;height:36px;border-radius:6px;color:var(--tx2);text-decoration:none;position:relative}
+.nav:hover{background:var(--hover);color:var(--tx)}
+.nav svg{width:16px;height:16px;flex:none}
+.nav.on{background:var(--sel);color:var(--a900);font-weight:600}
+.nav.on::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--a700)}
+.main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 32px;border-bottom:1px solid var(--bd)}
+.crumb{display:flex;align-items:center;gap:8px;color:var(--tx3);font-size:12.5px}
+.crumb a{color:var(--tx2);text-decoration:none}
+.crumb b{color:var(--tx);font-weight:600}
+.search{margin-left:auto;display:flex;align-items:center;gap:8px;height:34px;width:280px;max-width:100%;box-sizing:border-box;padding:0 10px;border:1px solid var(--bd2);border-radius:6px;color:var(--tx3)}
+.iconbtn{width:36px;height:36px;border-radius:6px;border:1px solid var(--bd2);background:transparent;color:var(--tx2);display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer}
+.iconbtn .dot{position:absolute;top:-5px;right:-5px;min-width:16px;height:16px;border-radius:999px;background:var(--red);color:var(--bg);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;font-family:'Nanum Gothic Coding',monospace}
+.who{display:flex;align-items:center;gap:8px}
+.ava{width:32px;height:32px;border-radius:999px;background:var(--a700);color:var(--on-a);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex:none}
+.content{padding:28px 32px 48px;display:flex;flex-direction:column;gap:20px;max-width:1200px;box-sizing:border-box;width:100%}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
+.head>div:first-child{flex:1 1 320px;min-width:0}
+h1{font-size:22px;font-weight:700;margin:0}
+h2{font-size:15px;font-weight:700;margin:0}
+.sub{color:var(--tx3);margin:4px 0 0}
+.card{border:1px solid var(--bd);border-radius:10px;padding:20px;box-sizing:border-box}
+.btn{height:34px;padding:0 14px;border-radius:6px;border:1px solid var(--bd2);background:transparent;color:var(--tx2);font:inherit;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn.pri{background:var(--a700);border-color:var(--a700);color:var(--on-a);font-weight:600}
+.btn.dng{border-color:var(--red);color:var(--red)}
+.btn.sm{height:28px;padding:0 10px;font-size:12px}
+.chip{height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--bd2);background:transparent;color:var(--tx2);font:inherit;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.chip.on{background:var(--a50);border-color:var(--a400);color:var(--a900);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;font-size:12px;border:1px solid var(--bd2);color:var(--tx2);white-space:nowrap}
+.pill.g{background:var(--greenF);border-color:var(--greenB);color:var(--green)}
+.pill.a{background:var(--amberF);border-color:var(--amberB);color:var(--amber)}
+.pill.r{background:var(--redF);border-color:var(--redB);color:var(--red)}
+.pill.b{background:var(--blueF);border-color:var(--blueB);color:var(--blue)}
+.num{font-family:'Nanum Gothic Coding',monospace;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{text-align:left;font-size:11.5px;font-weight:600;color:var(--tx3);padding:8px 10px;border-bottom:1px solid var(--bd2)}
+td{padding:10px;border-bottom:1px solid var(--bd);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+tr.row:hover td{background:var(--hover)}
+tr.picked td{background:var(--sel)}
+.tw{overflow-x:auto;contain:paint}
+.tw table{min-width:900px}
+.muted{color:var(--tx3)}
+.r{text-align:right}
+.draft{font-size:11.5px;color:var(--tx3);border:1px dashed var(--bd2);border-radius:999px;padding:2px 10px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--bd);overflow-x:auto}
+.tab{height:40px;padding:0 14px;display:flex;align-items:center;gap:6px;color:var(--tx3);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tab.on{color:var(--a700);border-bottom-color:var(--a700);font-weight:600}
+.cnt{font-family:'Nanum Gothic Coding',monospace;font-size:11px;padding:0 6px;border-radius:999px;background:var(--neutF);color:var(--tx2)}
+.kv{display:flex;flex-direction:column;gap:2px}
+.kv>span:first-child{font-size:11.5px;color:var(--tx3)}
+.big{font-size:22px;font-weight:600}
+.kvs{display:grid;grid-template-columns:120px minmax(0,1fr);row-gap:12px;column-gap:16px;margin:14px 0 0}
+.kvs dt{color:var(--tx3);font-size:12.5px}
+.kvs dd{margin:0}
+.field{display:flex;flex-direction:column;gap:6px}
+.field>span{font-size:12px;color:var(--tx2);font-weight:600}
+.input{height:34px;border:1px solid var(--bd2);border-radius:6px;padding:0 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--tx);box-sizing:border-box}
+.input.ph{color:var(--tx3)}
+.input.focus{border-color:var(--a700);box-shadow:0 0 0 2px var(--a200)}
+input[type=checkbox],input[type=radio]{accent-color:var(--a700);width:15px;height:15px;margin:0}
+.ck{display:flex;align-items:center;gap:8px;min-height:30px;font-size:12.5px}
+.tree{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
+.tree a{display:flex;align-items:center;gap:6px;height:32px;padding:0 8px;border-radius:6px;text-decoration:none;color:var(--tx2)}
+.tree a:hover{background:var(--hover)}
+.tree a.on{background:var(--sel);color:var(--a900);font-weight:600}
+.tree .cnt{margin-left:auto}
+.dotm{width:8px;height:8px;border-radius:999px;background:var(--bd2);flex:none;display:inline-block}
+.dotm.r{background:var(--red)}
+.dotm.a{background:var(--amber)}
+.dotm.g{background:var(--green)}
+.hbar{height:8px;border-radius:999px;background:var(--a200);overflow:hidden}
+.hbar>span{display:block;height:100%;background:var(--a700)}
+.tog{width:30px;height:18px;border-radius:999px;background:var(--a700);position:relative;flex:none;display:inline-block}
+.tog::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:999px;background:var(--on-a)}
+.tog.off{background:var(--bd2)}
+.tog.off::after{right:auto;left:2px}
+.bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--a400);background:var(--a50);border-radius:8px}
+.note{font-size:12px;color:var(--tx3);margin:0}
+.diff s{color:var(--tx3)}
+
+</style>
+</head>
+<body>
+
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Gothic+Coding:wght@400;700&amp;display=swap">
+<style>
+body{margin:0}
+.steps{display:flex;gap:0;border:1px solid var(--bd);border-radius:10px;overflow:hidden}
+.steps>div{flex:1;padding:10px 14px;font-size:12.5px;color:var(--tx3);display:flex;align-items:center;gap:8px;border-right:1px solid var(--bd)}
+.steps>div:last-child{border-right:0}
+.steps>div.on{background:var(--sel);color:var(--a900);font-weight:700}
+.steps b{width:20px;height:20px;border-radius:999px;border:1px solid currentColor;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-family:'Nanum Gothic Coding',monospace}
+.colchips{display:flex;flex-wrap:wrap;gap:6px}
+.colchips span{font-family:'Nanum Gothic Coding',monospace;font-size:12px;padding:2px 8px;border:1px solid var(--bd2);border-radius:6px;color:var(--tx2)}
+tr.attr td{background:var(--sel)}
+.csvbox{font-family:'Nanum Gothic Coding',monospace;font-size:12px;line-height:1.7;background:var(--hover);border:1px solid var(--bd);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre;color:var(--tx2)}
+.csvbox b{color:var(--a700);font-weight:700}
+.drop{border:1.5px dashed var(--bd2);border-radius:10px;padding:28px;display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--tx3);text-align:center}
+</style>
+
+<div class="app light">
+  <nav class="side" aria-label="주 메뉴">
+    <div class="brand"><div class="logo">자산</div><strong style="font-size:15px">자산관리 시스템</strong></div>
+    <a class="nav" href="Main.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>대시보드</a>
+    <div class="sec">자산 관리</div>
+    <a class="nav on" href="AssetList.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg>자산</a>
+    <a class="nav" href="Software.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>소프트웨어</a>
+    <a class="nav" href="Accounts.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg>계정</a>
+    <div class="sec">조직 설정</div>
+    <a class="nav" href="EmployeeDetail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>임직원</a>
+    <a class="nav" href="Org.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg>조직</a>
+    <a class="nav" href="JobGrade.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="1.5"/><path d="M9 7V4h6v3"/></svg>직무 및 보안 등급</a>
+    <a class="nav" href="Classes.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h6M4 12h6M4 19h6M14 5h6M14 12h6M14 19h6"/></svg>분류</a>
+    <a class="nav" href="Attributes.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M7 9h10M7 13h6"/></svg>속성 정의</a>
+    <div class="sec">기록</div>
+    <a class="nav" href="AuditLog.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>변경 이력</a>
+    <a class="nav" href="LoginLog.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>로그인 이력</a>
+    <a class="nav" href="Export.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>내보내기</a>
+  </nav>
+
+  <div class="main">
+    <header class="top">
+      <div class="crumb"><span>자산 관리</span><span aria-hidden="true">›</span><span>자산</span><span aria-hidden="true">›</span><b>CSV 가져오기</b></div>
+      <span class="draft">화면 초안 · 예시 데이터</span>
+      <label class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>자산번호 · 이름 · 사람 검색</span></label>
+      <a class="iconbtn" href="Inbox.html" aria-label="알림 3건"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span class="dot">3</span></a>
+      <div class="who"><div class="ava" aria-hidden="true">SL</div><div style="display:flex;flex-direction:column;line-height:1.25"><strong style="font-size:12.5px">형운</strong><span class="muted" style="font-size:11.5px">최고 관리자</span></div><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="color:var(--tx3)"><path d="M6 9l6 6 6-6"/></svg></div>
+    </header>
+
+    <div class="content">
+      <div class="head">
+        <div><h1>자산</h1><p class="sub">CSV 파일로 자산을 한 번에 등록하거나 수정합니다. 분류마다 입력할 속성이 다르므로, 먼저 분류를 골라 예시 파일을 받으십시오.</p></div>
+      </div>
+      <nav class="tabs" aria-label="자산">
+        <a class="tab" href="AssetList.html">자산 목록</a>
+        <a class="tab" href="#">지원 종료</a>
+        <a class="tab" href="#">분실 처리</a>
+        <a class="tab" href="#">실사</a>
+        <a class="tab on" href="ImportCsv.html" aria-current="page">CSV 가져오기</a>
+      </nav>
+      <div class="steps" aria-label="진행 단계"><div class="on"><b>1</b>예시 파일 받기</div><div><b>2</b>파일 올리기</div><div><b>3</b>미리보기 · 충돌 확인</div><div><b>4</b>적용</div></div>
+      <section class="card" style="display:flex;flex-direction:column;gap:14px" aria-label="예시 CSV 파일 받기">
+        <div style="display:flex;align-items:center;gap:8px"><h2>예시 CSV 파일 받기</h2><a href="Attributes.html" style="margin-left:auto;font-size:12px;color:var(--a700);text-decoration:none;font-weight:600">속성 정의에서 관리 →</a></div>
+        <div style="display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px 16px;align-items:center">
+          <span class="muted">가져올 분류</span><div class="chips"><button class="chip on" type="button">노트북 › 개발용</button><button class="chip" type="button">노트북</button><button class="chip" type="button">모니터</button><button class="chip" type="button">모바일</button><button class="chip" type="button">정보 자산</button></div>
+          <span class="muted">공통 열 <span class="num">12</span>개</span><div class="colchips"><span>자산번호</span><span>시리얼</span><span>이름</span><span>분류</span><span>모델</span><span>OS 제품</span><span>OS 릴리스</span><span>OS 에디션</span><span>보증 만료일</span><span>내용연수 만료일</span><span>운영 상태</span><span>사용자</span></div>
+        </div>
+        <div class="tw" style="border:1px solid var(--bd);border-radius:8px;overflow:hidden">
+          <div style="padding:10px 16px;font-size:12.5px;font-weight:700;border-bottom:1px solid var(--bd)">이 분류의 속성 열 <span class="num">5</span>개 <span class="muted" style="font-weight:400;margin-left:6px">속성 정의에서 자동으로 만들어집니다</span></div>
+          <table><thead><tr><th style="padding-left:16px;width:20%">열 이름</th><th style="width:16%">속성</th><th style="width:30%">입력 형식</th><th style="width:10%">필수</th><th>정한 곳</th></tr></thead><tbody>
+<tr class="row attr"><td class="num" style="padding-left:16px;font-weight:700;color:var(--a900)">속성:maker</td><td>제조사</td><td class="muted">텍스트</td><td><span class="pill a">필수</span></td><td class="muted">하드웨어에서 물려받음</td></tr>
+<tr class="row attr"><td class="num" style="padding-left:16px;font-weight:700;color:var(--a900)">속성:ram</td><td>메모리</td><td class="muted">목록: 8 · 16 · 32 · 64 GB</td><td><span class="pill a">필수</span></td><td class="muted">노트북에서 물려받음</td></tr>
+<tr class="row attr"><td class="num" style="padding-left:16px;font-weight:700;color:var(--a900)">속성:storage</td><td>저장 공간</td><td class="muted">목록: 256 GB · 512 GB · 1 TB · 2 TB</td><td><span class="muted">선택</span></td><td class="muted">노트북에서 물려받음</td></tr>
+<tr class="row attr"><td class="num" style="padding-left:16px;font-weight:700;color:var(--a900)">속성:mdm</td><td>MDM 등록</td><td class="muted">예 / 아니요</td><td><span class="pill a">필수</span></td><td class="muted">노트북에서 물려받음</td></tr>
+<tr class="row attr"><td class="num" style="padding-left:16px;font-weight:700;color:var(--a900)">속성:disk_enc</td><td>디스크 암호화</td><td class="muted">예 / 아니요</td><td><span class="pill a">필수</span></td><td class="muted">개발용</td></tr>
+</tbody></table>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px"><span class="muted" style="font-size:12px">예시 파일 미리보기</span>
+          <div class="csvbox">자산번호,시리얼,이름,분류,모델,OS 제품,OS 릴리스,OS 에디션,보증 만료일,내용연수 만료일,운영 상태,사용자,<b>속성:maker,속성:ram,속성:storage,속성:mdm,속성:disk_enc</b>
+예시-0001,C02XXXXXXX,MacBook Pro 14,NB-DEV,MacBook Pro 14 M4,macOS,15,,2028-02-03,2031-02-03,사용 중,jiwon@example.com,<b>Apple,32 GB,1 TB,예,예</b></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px"><button class="btn pri" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>예시 CSV 받기</button><span class="muted num" style="font-size:12px">자산 가져오기 예시_노트북-개발용_2026-11-23.csv</span></div>
+        <ul class="note" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:2px">
+          <li>예시 파일의 열은 속성 정의에 따라 자동으로 바뀝니다. 속성을 추가하거나 변경한 뒤에는 예시 파일을 다시 받으십시오.</li>
+          <li>분류를 여러 개 고르면 모든 분류의 속성 열을 한 파일에 담습니다. 해당 분류에 없는 속성 칸은 비워 두십시오.</li>
+          <li>자산번호가 "예시-"로 시작하는 행은 가져올 때 자동으로 건너뜁니다.</li>
+        </ul>
+      </section>
+      <section class="card" style="display:flex;flex-direction:column;gap:12px" aria-label="파일 올리기">
+        <h2>파일 올리기</h2>
+        <div class="drop"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg><span>CSV 파일을 끌어 놓거나 선택하십시오.</span><button class="btn sm" type="button">파일 선택</button><span style="font-size:12px">UTF-8 · 쉼표 구분 · 1MB 또는 2,000행까지</span></div>
+        <p class="note" style="margin:0">파일을 올려도 자산은 바로 바뀌지 않습니다. 미리보기에서 신규 · 변경 · 충돌 · 오류를 확인한 뒤 적용하십시오.</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+
+</body>
+</html>

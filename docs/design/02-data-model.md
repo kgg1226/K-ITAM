@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **40개**. Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 40개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19)을 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **48개**. Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 48개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 여덟(2026-11-23)을 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **이름 충돌 주의.** Better Auth 가 `account` 테이블을 만든다. 소프트웨어 계정 테이블은 `software_account` 로 둔다. 모듈 이름은 `account` 로 쓰되 테이블만 다르게 한다.
 
@@ -33,6 +33,7 @@
 | warrantyUntil | date? | 상태가 아님. 지나도 사용 중 |
 | eolUntil | date? | 내용연수. 상태가 아님 |
 | holderId | uuid? | person |
+| managerId | uuid? | person. **관리 책임자**(2026-11-23, 03-decisions U-9). 맡은 사람은 이 자산을 수정·할당·회수할 수 있다(07-permissions). 바꾸면 `asset_event`(`MANAGER_CHANGE`)에 남는다. 맡은 사람이 퇴사해도 **비우지 않는다** — 자산 목록의 "관리 책임자 재지정 필요" 거르기에 올라온다(03-flows 10 "퇴사와 계정 회수" 와 같은 방식) |
 | ciaC / ciaI / ciaA | int | 1~3 |
 | ciaSource | enum | INHERITED / MANUAL. 직무 등급 변경 시 갱신 대상 판별. **배정은 MANUAL 도 덮는다** (03-flows 6) |
 | inheritedFrom | uuid? | 등급을 물려준 `job_role`. 재고가 되면 비움 |
@@ -87,7 +88,7 @@ Better Auth 가 만들고 `additionalFields` 로 아래를 더한다.
 
 | 추가 칸 | 비고 |
 |---|---|
-| role | USER / ADMIN / SUPERADMIN |
+| role | USER / SUPERADMIN. **`ADMIN` 은 2026-11-23 에 없앴다** — 그 계정들은 마이그레이션이 기본 권한 그룹 "자산 담당자" 에 넣는다(07-permissions "사용자 종류") |
 | mustChangePassword | 최초 로그인 시 강제 변경 |
 | personId | person 연결. 없을 수 있음 |
 
@@ -103,7 +104,19 @@ id, userId?, attemptedId?, ip, userAgent?, **sessionHash?**, result(SUCCESS/FAIL
 
 ### permission_change — 권한 변경 이력
 
-id, userId, changedBy, beforeRole?, afterRole, reason?, at — 보관 5년.
+id, **kind**, targetUserId?, targetGroupId?, **before**, **after**, **reason**, changedBy, at — 보관 5년.
+
+2026-11-23 에 넓혔다(03-decisions U-7 · U-11). 역할 한 칸(`beforeRole`·`afterRole`)으로는 그룹 소속·그룹 구성·개별 권한·정보 공개 범위의 변경을 담을 수 없다. 기존 행은 `kind = ROLE` 로 옮기고 `before`·`after` 에 `{ "role": … }` 를 넣는다.
+
+| `kind` | 무엇이 바뀌었나 | 대상 |
+|---|---|---|
+| `ROLE` | 최고 관리자 지정·해제 | `targetUserId` |
+| `GROUP_MEMBER` | 사람을 권한 그룹에 넣거나 뺌 | `targetUserId` · `targetGroupId` |
+| `GROUP_GRANT` | 권한 그룹의 이름·설명·항목별 단계 | `targetGroupId` |
+| `USER_GRANT` | 개별 추가 권한 | `targetUserId` |
+| `VISIBILITY` | 정보 공개 범위 | — |
+
+`before`·`after` 는 바뀐 부분의 전·후 전체(jsonb)다. **`reason` 은 비울 수 없다**(화면의 "변경 사유 (필수)"). 그룹 구성을 바꾸면 행은 하나이고, 그로써 실제 권한이 바뀐 사람의 목록을 `after.affected` 에 함께 적는다 — "그 변경으로 누가 무엇을 얻었나" 를 나중에 다시 계산하지 않아도 되게.
 
 ### attachment — 첨부 파일
 
@@ -138,7 +151,7 @@ id, kind, targetId?, channel, **title, body**, **dedupeKey?**, **nextTryAt?**, s
 
 kind, userId, assignedBy?, createdAt. **기본 키는 (kind, userId)** — 같은 계정을 한 종류에 두 번 넣지 않는다.
 
-시스템 운영자가 알림 종류마다 정한 받는 계정이다. 그 종류를 **볼 권한이 있는 역할**의 계정만 넣을 수 있다(03-flows 17 의 표). 한 종류에 한 줄도 없으면 시스템 운영자 전원이 받는다. 바꾸면 그 종류의 줄을 지우고 새로 넣고, 바꾸기 전과 뒤를 `change_log`(`NOTIFICATION_RECEIVER_CHANGE`)에 남긴다.
+`notify` 관리 권한이 있는 사람이 알림 종류마다 정한 받는 계정이다(2026-11-23 — 화면이 관리자 설정 › 알림 · Slack 으로 옮겼다). 그 종류를 **볼 권한이 있는** 계정만 넣을 수 있다(03-flows 17 의 표). 한 종류에 한 줄도 없으면 최고 관리자 전원이 받는다. 바꾸면 그 종류의 줄을 지우고 새로 넣고, 바꾸기 전과 뒤를 `change_log`(`NOTIFICATION_RECEIVER_CHANGE`)에 남긴다.
 
 | 칸 | 뜻 |
 |---|---|
@@ -169,7 +182,8 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | logoS3Key? | 아이콘 |
 | assetNoFormat | 예: `{분류}-{YYYY}-{seq:4}`. `{YYYY}` 는 **한국 달력 연도**다 (05-operations 시각 규정) |
 | assetNoSeq | 일련번호 카운터 |
-| notifyChannels | jsonb. 채널별로 보낼 알림 종류. 지금은 `{"slack": [...]}` 하나다 — **Slack 으로도 보낼 종류의 목록이 여기 한 곳에 있다**(5-2). 기본값은 5-2 의 기본 5종이고 마이그레이션이 넣는다. 코드는 이 값을 읽고, 목록을 따로 적지 않는다. 고치는 화면은 일반 설정 화면을 만들 때 붙인다 |
+| notifyChannels | jsonb. 채널별로 보낼 알림 종류. 지금은 `{"slack": [...]}` 하나다 — **Slack 으로도 보낼 종류의 목록이 여기 한 곳에 있다**(5-2). 기본값은 5-2 의 기본 5종이고 마이그레이션이 넣는다. 코드는 이 값을 읽고, 목록을 따로 적지 않는다. 고치는 화면은 관리자 설정 › 알림 · Slack 이다(2026-11-23, U-22) |
+| visibility | jsonb. **정보 공개 범위**(2026-11-23, U-11). `{ "software.holder": { "user": false, "owner": true }, … }`. 키가 없으면 그 정보를 가진 모듈이 선언한 기본값을 쓴다. 잠근 정보의 키는 저장하지 않는다 — 들어와도 service 가 버린다. 바꾸면 `permission_change`(`VISIBILITY`)에 남는다 |
 | updatedAt | |
 
 `ip_setting` 과 별개다. 저것은 접근 통제 전용이고 이것은 일반 설정이다.
@@ -218,6 +232,30 @@ userId, personId?, reason, lockedAt, lockedBy?. **기본 키는 userId** — 한
 
 `user` 표에 칸을 더하지 않는 까닭은 `auth.prisma` 머리의 "손으로 고치지 않는다" 다. 로그인 거부는 로그인 뒤처리(`core/app/access/sign-in.ts`)가 이 표를 보고 한다.
 
+### 권한 그룹 넷 (2026-11-23, 03-decisions U-7)
+
+권한은 core 의 표에 둔다. **`requireCtx()` 가 요청마다 이 표들을 읽어 실제 권한을 `Ctx` 에 싣기 때문이다** — 접근 통제 표를 core 에 둔 것과 같은 이유다(아래 "접근 통제 표는 core 에 둔다"). 파일은 `prisma/schema/core-auth.prisma` 다.
+
+| 표 | 칸 | 뜻 |
+|---|---|---|
+| `perm_group` | id, name(유일), description?, builtIn, version, createdAt, updatedAt | 권한 그룹. `builtIn` 은 마이그레이션이 만든 "자산 담당자" 표시일 뿐 — 이름·구성 모두 바꿀 수 있다(U-7) |
+| `perm_group_grant` | groupId, area, level | 그룹이 항목마다 주는 단계. 기본 키 (groupId, area). `level` 은 1(조회)·2(관리). 없음은 줄을 두지 않는다 |
+| `user_perm_group` | userId, groupId, assignedBy, assignedAt | 사람의 그룹 소속. 기본 키 (userId, groupId) |
+| `user_perm_grant` | userId, area, level, grantedBy, grantedAt | 개별 추가 권한. 기본 키 (userId, area). **더하기만 한다** — 그룹보다 낮은 값은 뜻이 없으므로 service 가 받지 않는다 |
+
+- `area` 는 07-permissions "권한 항목" 의 코드 열셋 가운데 하나다. CHECK 로 막는다 — 철자가 틀린 항목은 아무 판정에도 걸리지 않아 조용히 권한이 사라진다.
+- `userId` · `assignedBy` · `grantedBy` 에 외래 키를 걸지 않는다 — `user` 는 Better Auth 가 다시 만드는 표다(`notification_receiver` 와 같다).
+- **소속 인원이 있는 그룹은 지울 수 없다**(화면의 "그룹 삭제" 가 막힌다). 그룹을 지우면 사람의 권한이 말없이 줄어든다.
+- 모든 변경은 같은 트랜잭션에서 `permission_change` 에 한 줄을 남긴다(절대 규칙 6).
+
+### user_pref — 개인 설정 (2026-11-23, U-23)
+
+userId(기본 키), dismissedGuides(text[]), updatedAt. 닫아 둔 화면 안내의 목록이다. 일반 설정의 "모두 다시 보기" 가 비운다. 화면 테마는 지금처럼 쿠키에 둔다(기기마다 다를 수 있다). 개인의 표시라 `change_log` 에 남기지 않는다.
+
+### notification_mute — 끈 알림 (2026-11-23, U-19 · 03-decisions 7-4)
+
+userId, kind, createdAt. 기본 키 (userId, kind). 일반 설정의 "받을 알림" 에서 끈 종류다. 알림을 만들 때(03-flows 17) 받는 계정에서 이 줄이 있는 사람을 뺀다. **그 종류를 받는 사람이 자기 하나뿐이면 끌 수 없다**(7-4 — 결정 대기, 리뷰 권고안). 관리 책임자로서 받는 알림과 최고 관리자에게 고정된 알림은 끌 수 없다 — 화면이 "끌 수 없음" 으로 잠근다.
+
 ---
 
 ## 페이즈 0 (3)
@@ -265,7 +303,9 @@ id, classId, key, label, **type**, required, options?, order, version, createdAt
 
 분류를 바꾸거나 분류를 다른 상위 아래로 옮겨(03-flows 20) 기존 `attrs` 에 고아 키가 생기면 **지우지 않고 그대로 둔다.** 화면에는 표시하지 않고 이력에는 남는다. 분류를 되돌렸을 때 값이 살아나야 하기 때문이다.
 
-값은 `asset.attrs` jsonb 에 들어간다. 이 표는 **등록 화면·목록 열·내보내기 칼럼·검증** 네 곳을 한꺼번에 만든다.
+값은 `asset.attrs` jsonb 에 들어간다. 이 표는 **등록 화면·목록 열·내보내기 칼럼·검증·CSV 예시 파일** 다섯 곳을 한꺼번에 만든다.
+
+**자산의 고정 칸과 같은 키·라벨을 쓰지 않는다**(2026-11-23). `key` 가 `assetNo` · `serial` · `name` · `model` · `osProduct` · `osRelease` · `osEdition` · `warrantyUntil` · `eolUntil` · `holderId` · `managerId` 이거나, `label` 이 그 칸의 화면 이름(자산번호 · 시리얼 · 이름 · 모델 · 보증 만료일 · 내용연수 만료일 …)과 같으면 저장을 막는다. 같은 값이 두 곳에 적히면 CSV 의 열 이름이 겹치고, 어느 쪽이 정본인지 알 수 없다 — 시안 초안에 "보증 만료일" 이 속성으로 들어가 있었다. 구매가도 속성으로 두지 않는다(아래 "contract", 03-decisions 7-3).
 
 > jsonb 는 DB 가 타입을 검사하지 않는다. `type` 에 따른 검증을 반드시 service 에서 한다.
 
@@ -285,7 +325,12 @@ id, name(유일), ciaC, ciaI, ciaA, order, version, createdAt, updatedAt. 자산
 
 ### software — 소프트웨어
 
-id, name, vendor, type(saas / internal / package), note?, version
+id, name, vendor, type(saas / internal / package), note?, **managerId?**, **companyWide**, version
+
+| 칸 | 뜻 |
+|---|---|
+| `managerId` | person. **관리 책임자**(2026-11-23, U-9). 그 소프트웨어의 할당·해제와 요청 처리를 한다(07-permissions). 바꾸면 `change_log` 에 남는다. 맡은 사람이 퇴사해도 **비우지 않는다** — 회수 대기에 `MANAGER_LEFT`(관리 책임자를 새로 지정)로 올라온다(03-flows 10) |
+| `companyWide` | **전사 공통** 표시. 켜면 직무와 상관없이 모든 재직자의 기본 라이선스로 본다(임직원 상세의 "부여 근거 · 전사 공통"). 기본 `false` |
 
 내부 시스템도 포함한다. 좌석 수는 없어도 관리자/사용자 계정이 나뉘기 때문이다.
 
@@ -329,6 +374,28 @@ DB 가 막는 것 넷. 전부 service 규율에 맡기면 한 곳만 빠뜨려�
 | `consumesSeat` 인데 `planId` 가 없음 | 묶을 플랜이 없어 **어느 좌석 바에도 나타나지 않는다.** 10석을 다 썼다고 보이는데 실제로는 11명이 쓴다 |
 | 공용계정에 책임자가 없음 / 개인 계정에 책임자가 있음 | 03-flows 11 의 "책임자 1명 상시 유지" |
 | 같은 사람이 같은 플랜을 두 번 | 라이선스 수량을 한 사람이 둘 차지한다. 다른 플랜 둘(풀 + 뷰어)은 허용한다 |
+
+### account_request — 할당·해제 요청 (2026-11-23, U-10)
+
+id, softwareId, planId?, personId, kind(ASSIGN / RELEASE), reason?, status(PENDING / DONE / REJECTED / CANCELLED), requestedBy, requestedAt, handledBy?, handledAt?, handleNote?
+
+임직원이 자기 라이선스를 요청하거나 반납을 요청한 줄이다(03-flows 21). `account` 의 표다.
+
+- **요청은 자기 것만** 만든다 — `personId` 가 요청한 사람의 `personId` 와 같아야 한다(07-permissions).
+- 같은 사람 · 같은 소프트웨어 · 같은 종류의 `PENDING` 은 하나만 둔다(부분 유니크). 두 번 누르면 이미 있다고 알린다.
+- 처리하면 `status` · `handledBy` · `handledAt` 을 채우고, 할당·해제 자체는 기존 `assignAccount` · `releaseAccount` 가 **같은 트랜잭션**에서 한다.
+- **퇴사자의 회수는 요청 줄을 만들지 않는다.** 회수 대기는 지금처럼 파생(`personId` 가 `LEFT` 인 활성 계정)이고, 화면이 요청 목록과 나란히 보여 준다. 같은 일을 두 곳에 적지 않는다.
+- 보관 3년 — `change_log` 와 같다.
+
+### job_default_plan — 직무 기본 라이선스 (2026-11-23, U-17)
+
+jobRoleId, softwareId, planId?, createdAt. 기본 키 (jobRoleId, softwareId).
+
+직무마다 기본으로 주는 라이선스다. **`account` 의 표다** — 소프트웨어·플랜을 가리키므로 층 1 이 갖는다. `directory`(층 0)의 `job_role` 을 가리키는 것은 아래 층을 보는 것이라 괜찮다.
+
+- `(planId, softwareId)` 는 `license_plan(id, softwareId)` 를 가리키는 복합 외래 키다(`software_account` 와 같다). 플랜을 비우면 그 소프트웨어의 첫 플랜을 고르게 둔다.
+- 직무를 지우면 함께 지운다(`ON DELETE CASCADE`). 소프트웨어를 지우려면 이 줄부터 빼야 한다(Restrict).
+- **자동으로 할당하지 않는다**(03-decisions 7-9 — 결정 대기, 리뷰 권고안). 임직원 상세의 라이선스 부여 묶음이 이 줄로 미리 골라 둘 뿐이다.
 
 ### shared_account_access — 공용계정 접근자
 
@@ -377,6 +444,8 @@ id, contractId, paidAt, amountForeign, currency, **fxRate**, **fxSource**, amoun
 **환불은 음수 결제 행으로 남긴다.** 회계 전표와 줄이 1:1 로 맞는다. 그래서 금액에 음수 CHECK 를 걸지 않는다. 외화를 적었으면 통화와 환율도 적어야 한다(CHECK) — 비면 그 금액이 어떻게 나왔는지 소명할 길이 없다.
 
 `(id, contractId)` 에 유니크를 둔다. 월 환산이 **같은 계약의** 결제만 가리키도록 복합 외래키를 받쳐 주기 위한 것이다. 그 외래키는 Restrict 이므로 **월 환산이 물고 있는 결제는 지워지지 않는다** — "이 행은 남긴다" 는 표시가 조용히 풀리지 않는다.
+
+**하드웨어 구매가는 일회성 계약으로 적는다**(2026-11-23, 03-decisions 7-3 — 결정 대기, 리뷰 권고안). `cycle = ONETIME` 이고 `contract_target.assetId` 로 자산을 가리킨다. 한 계약이 여러 대를 덮으면 **대수로 똑같이 나눈 값**이 한 대의 구매가다(원 단위 내림, 나머지는 첫 자산). 자산에 구매가 칸을 따로 두지 않는다 — 같은 돈이 두 곳에 적히면 어긋난다. 대시보드의 하드웨어 비용과 자산 상세의 "구매 정보" 가 이 값을 쓴다(03-flows 13).
 
 환율 고정 시점이 자산 종류마다 다르다.
 
@@ -592,7 +661,8 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 대상 | 기간 |
 |---|---|
 | 자산 이력 | 3년 |
-| 권한 변경 | 5년 |
+| 권한 변경 (그룹·개별 권한·공개 범위 포함) | 5년 |
+| 할당·해제 요청 | 3년 |
 | 로그인 이력 | 1년 |
 | 월간 내보내기 | 5년 |
 | 원본 CSV | 1개월 (지금은 DB `stored_file`, 나중에 S3) |
@@ -615,7 +685,8 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 8 증적 | export_snapshot (1) | 36 |
 | 묶음 E 알림함 | notification_receiver, notification_inbox (2) | 38 |
 | 묶음 F 파기 | login_lock (1) | 39 |
+| 단계 U 화면 개편 | perm_group, perm_group_grant, user_perm_group, user_perm_grant, user_pref, notification_mute, account_request, job_default_plan (8) | 47 |
 
-Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 40개는 이 표의 누적 39개에 `user` 를 더한 것이다. `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
+Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 48개는 이 표의 누적 47개에 `user` 를 더한 것이다. `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
 
 단계 1 에 `ip_allowlist` 와 `ip_setting` 이 들어가는 이유는 `proxy.ts` 가 그것을 읽기 때문이다. 화면은 단계 6 에서 만든다.
