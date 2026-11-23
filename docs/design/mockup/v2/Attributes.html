@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable.css">
+<meta charset="utf-8">
+<title>[시안 v1.6] 속성 정의</title>
+
+</head>
+<body>
+
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Gothic+Coding:wght@400;700&amp;display=swap">
+<style>
+body{margin:0}
+
+a{color:inherit}a:hover{color:inherit}
+.app{--bg:#17181C;--hover:#212329;--sel:#15302C;--bd:#2C2E36;--bd2:#5F6475;--tx:#ECEDF0;--tx2:#A6A9B2;--tx3:#8A8D96;--a900:#8FD9CC;--a700:#5FC0B0;--a400:#3A7E75;--a200:#245049;--a50:#15302C;--on-a:#0C1412;--red:#E8817B;--redF:#3B2322;--redB:#6E3F3B;--amber:#DFB155;--amberF:#362B15;--amberB:#6B552A;--green:#6DC48A;--greenF:#16301F;--greenB:#35704A;--blue:#9CABCC;--blueF:#242939;--blueB:#4A5570;--neutF:#242529;background:var(--bg);color:var(--tx);font-family:'Pretendard',-apple-system,'Malgun Gothic',sans-serif;font-size:13px;line-height:1.5;min-height:100vh;display:flex;flex-wrap:wrap}
+.app.light{--bg:#FFFFFF;--hover:#F6F6F8;--sel:#EDF5F4;--bd:#E7E6EC;--bd2:#9693A1;--tx:#242424;--tx2:#6A6A6A;--tx3:#717073;--a900:#0A3F3A;--a700:#0E5C55;--a400:#709D99;--a200:#C9DCDA;--a50:#EDF5F4;--on-a:#FFFFFF;--red:#B5392B;--redF:#FBEDEB;--redB:#E6B3AB;--amber:#9D640C;--amberF:#FDF4E6;--amberB:#E3C68C;--green:#2F7D4F;--greenF:#EDF6F0;--greenB:#A9CDB7;--blue:#375281;--blueF:#EAF1F8;--blueB:#AEC0D8;--neutF:#F1F3F2}
+.side{flex:1 1 232px;max-width:248px;border-right:1px solid var(--bd);padding:16px 12px;box-sizing:border-box;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px}
+.logo{width:32px;height:32px;border-radius:8px;background:var(--a700);color:var(--on-a);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
+.sec{font-size:11.5px;color:var(--tx3);padding:14px 10px 4px;font-weight:600}
+.nav{display:flex;align-items:center;gap:10px;padding:0 10px;height:36px;border-radius:6px;color:var(--tx2);text-decoration:none;position:relative}
+.nav:hover{background:var(--hover);color:var(--tx)}
+.nav svg{width:16px;height:16px;flex:none}
+.nav.on{background:var(--sel);color:var(--a900);font-weight:600}
+.nav.on::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--a700)}
+.badge{margin-left:auto;font-family:'Nanum Gothic Coding',monospace;font-size:11px;padding:0 6px;border-radius:999px;background:var(--redF);color:var(--red);border:1px solid var(--redB)}
+.main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 32px;border-bottom:1px solid var(--bd)}
+.crumb{display:flex;align-items:center;gap:8px;color:var(--tx3);font-size:12.5px}
+.crumb b{color:var(--tx);font-weight:600}
+.search{margin-left:auto;display:flex;align-items:center;gap:8px;height:34px;width:280px;max-width:100%;box-sizing:border-box;padding:0 10px;border:1px solid var(--bd2);border-radius:6px;color:var(--tx3)}
+.iconbtn{width:36px;height:36px;border-radius:6px;border:1px solid var(--bd2);background:transparent;color:var(--tx2);display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer}
+.iconbtn .dot{position:absolute;top:-5px;right:-5px;min-width:16px;height:16px;border-radius:999px;background:var(--red);color:var(--bg);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;font-family:'Nanum Gothic Coding',monospace}
+.who{display:flex;align-items:center;gap:8px}
+.ava{width:32px;height:32px;border-radius:999px;background:var(--a700);color:var(--on-a);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.content{padding:24px 32px 48px;display:flex;flex-direction:column;gap:20px;max-width:1200px;box-sizing:border-box;width:100%}
+h1{font-size:22px;font-weight:700;margin:0}
+h2{font-size:15px;font-weight:700;margin:0}
+.card{border:1px solid var(--bd);border-radius:10px;padding:20px;box-sizing:border-box}
+.btn{height:34px;padding:0 14px;border-radius:6px;border:1px solid var(--bd2);background:transparent;color:var(--tx2);font:inherit;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn.pri{background:var(--a700);border-color:var(--a700);color:var(--on-a);font-weight:600}
+.btn.sm{height:28px;padding:0 10px;font-size:12px}
+.pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;font-size:12px;border:1px solid var(--bd2);color:var(--tx2);white-space:nowrap}
+.pill.b{background:var(--blueF);border-color:var(--blueB);color:var(--blue)}
+.num{font-family:'Nanum Gothic Coding',monospace;font-variant-numeric:tabular-nums}
+.muted{color:var(--tx3)}
+.draft{font-size:11.5px;color:var(--tx3);border:1px dashed var(--bd2);border-radius:999px;padding:2px 10px}
+.guide{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.step{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:8px;background:var(--hover)}
+.stepn{width:22px;height:22px;border-radius:999px;background:var(--a700);color:var(--on-a);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;font-family:'Nanum Gothic Coding',monospace}
+.cols{display:grid;grid-template-columns:240px minmax(0,1fr) 320px;gap:16px;align-items:start}
+.tree{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
+.tree li a{display:flex;align-items:center;gap:6px;height:32px;padding:0 8px;border-radius:6px;text-decoration:none;color:var(--tx2)}
+.tree li a:hover{background:var(--hover)}
+.tree li a.on{background:var(--sel);color:var(--a900);font-weight:600}
+.tree .cnt{margin-left:auto;font-family:'Nanum Gothic Coding',monospace;font-size:11px;color:var(--tx3)}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{text-align:left;font-size:11.5px;font-weight:600;color:var(--tx3);padding:8px 10px;border-bottom:1px solid var(--bd2)}
+td{padding:10px;border-bottom:1px solid var(--bd);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+tr.inh td{color:var(--tx3)}
+.field{display:flex;flex-direction:column;gap:5px;margin-top:12px}
+.field label{font-size:12px;color:var(--tx2);font-weight:600}
+.field label em{color:var(--red);font-style:normal;margin-left:2px}
+.input{height:32px;border:1px solid var(--bd2);border-radius:6px;padding:0 10px;display:flex;align-items:center;color:var(--tx3);font-size:12.5px}
+.sel{justify-content:space-between}
+.tog{width:30px;height:18px;border-radius:999px;background:var(--a700);position:relative;flex:none}
+.tog::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:999px;background:var(--on-a)}
+.gwrap{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .28s ease,opacity .2s ease,margin-top .28s ease}
+.gwrap>section{overflow:hidden;min-height:0}
+.gwrap.closed{grid-template-rows:0fr;opacity:0;margin-top:-20px}
+.gwrap.closed>section{border-width:0;padding-top:0;padding-bottom:0}
+.btn[aria-pressed="true"]{border-color:var(--a700);color:var(--a700);background:var(--a50)}
+@media (prefers-reduced-motion:reduce){.gwrap{transition:none}}
+</style>
+
+<div class="app light">
+  <nav class="side" aria-label="주 메뉴">
+    <div class="brand"><div class="logo">자산</div><strong style="font-size:15px">자산관리 시스템</strong></div>
+    <a class="nav" href="Main.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>대시보드</a>
+    <div class="sec">자산 관리</div>
+    <a class="nav" href="AssetDetail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg>자산</a>
+    <a class="nav" href="Software.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>소프트웨어</a>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg>계정</a>
+    <div class="sec">조직 설정</div>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>임직원</a>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg>조직</a>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="1.5"/><path d="M9 7V4h6v3"/></svg>직무 및 보안 등급</a>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h6M4 12h6M4 19h6M14 5h6M14 12h6M14 19h6"/></svg>분류</a>
+    <a class="nav on" href="Attributes.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M7 9h10M7 13h6"/></svg>속성 정의</a>
+    <div class="sec">기록</div>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>변경 이력</a>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>로그인 이력</a>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>내보내기</a>
+  </nav>
+
+  <div class="main">
+    <header class="top">
+      <div class="crumb"><span>조직 설정</span><span aria-hidden="true">›</span><b>속성 정의</b></div>
+      <span class="draft">화면 초안 · 예시 데이터</span>
+      <label class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>자산번호 · 이름 · 사람 검색</span></label>
+      <button class="iconbtn" type="button" aria-label="알림 3건"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span class="dot">3</span></button>
+      <div class="who"><div class="ava" aria-hidden="true">SL</div><div style="display:flex;flex-direction:column;line-height:1.25"><strong style="font-size:12.5px">형운</strong><span class="muted" style="font-size:11.5px">최고 관리자</span></div><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="color:var(--tx3)"><path d="M6 9l6 6 6-6"/></svg></div>
+    </header>
+
+    <div class="content">
+      <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px">
+        <div style="flex:1 1 320px"><h1>속성 정의</h1><p class="muted" style="margin:2px 0 0">자산 등록 시 분류별로 입력받을 항목을 정의합니다.</p></div>
+        <button class="btn" type="button" aria-pressed="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.1-2.4 3.6"/><path d="M12 17h.01"/></svg>사용 안내</button>
+        <a class="btn pri" href="#"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>속성 추가</a>
+      </div>
+
+      <div class="gwrap ">
+      <section class="card" style="background:var(--a50);border-color:var(--a400);padding:16px 20px" aria-label="속성 정의 사용 안내">
+        <div style="display:flex;align-items:center;gap:8px"><strong style="color:var(--a900)">속성 정의 사용 안내</strong><span class="muted" style="font-size:12px">안내를 닫은 후에는 상단의 "사용 안내" 버튼으로 다시 열 수 있습니다.</span><button class="btn sm" type="button" style="margin-left:auto">다시 보지 않기</button></div>
+        <div class="guide">
+          <div class="step"><span class="stepn">1</span><div><strong>분류 선택</strong><div class="muted" style="font-size:12.5px">왼쪽 목록에서 속성을 추가할 분류를 선택합니다. (예: 노트북)</div></div></div>
+          <div class="step"><span class="stepn">2</span><div><strong>속성 추가</strong><div class="muted" style="font-size:12.5px">해당 분류에만 필요한 입력 항목을 추가합니다. (예: 메모리, MDM 등록)</div></div></div>
+          <div class="step"><span class="stepn">3</span><div><strong>등록 화면 확인</strong><div class="muted" style="font-size:12.5px">추가한 항목이 자산 등록 화면에 표시되는지 오른쪽 미리보기에서 확인합니다.</div></div></div>
+        </div>
+      </section>
+      </div>
+
+      <div class="cols">
+        <section class="card" style="padding:14px" aria-label="분류">
+          <h2 style="font-size:13px;padding:0 4px">분류</h2>
+          <ul class="tree">
+            <li><a href="#">하드웨어 <span class="cnt">2</span></a></li>
+            <li><a href="#" class="on" style="padding-left:22px">노트북 <span class="cnt">3</span></a></li>
+            <li><a href="#" style="padding-left:36px">개발용 <span class="cnt">2</span></a></li>
+            <li><a href="#" style="padding-left:22px">모니터 <span class="cnt">1</span></a></li>
+            <li><a href="#" style="padding-left:22px">모바일 <span class="cnt">0</span></a></li>
+            <li><a href="#">소프트웨어 <span class="cnt">1</span></a></li>
+            <li><a href="#">정보 자산 <span class="cnt">4</span></a></li>
+          </ul>
+          <p class="muted" style="font-size:11.5px;margin:12px 4px 0">숫자는 해당 분류에 직접 정의한 항목 수입니다.</p>
+        </section>
+
+        <section class="card" style="padding:0" aria-label="노트북의 속성">
+          <div style="display:flex;align-items:center;gap:8px;padding:16px 16px 10px"><h2>노트북의 속성</h2><span class="muted" style="font-size:12px">5칸 · 물려받은 2칸 포함</span></div>
+          <table>
+            <thead><tr><th style="width:30%;padding-left:16px">이름</th><th style="width:18%">형식</th><th style="width:12%">필수</th><th style="width:24%">정한 곳</th><th style="width:16%"><span style="position:absolute;left:-9999px">작업</span></th></tr></thead>
+            <tbody>
+              <tr class="inh"><td style="padding-left:16px">제조사</td><td>텍스트</td><td>예</td><td><span class="pill">하드웨어에서 물려받음</span></td><td></td></tr>
+              <tr class="inh"><td style="padding-left:16px">도입 방식</td><td>목록 (구매 · 임대)</td><td>아니요</td><td><span class="pill">하드웨어에서 물려받음</span></td><td></td></tr>
+              <tr><td style="padding-left:16px">메모리</td><td>목록</td><td>예</td><td>노트북</td><td><button class="btn sm" type="button">수정</button></td></tr>
+              <tr><td style="padding-left:16px">저장 공간</td><td>목록</td><td>아니요</td><td>노트북</td><td><button class="btn sm" type="button">수정</button></td></tr>
+              <tr><td style="padding-left:16px">MDM 등록</td><td>예 / 아니요</td><td>예</td><td>노트북</td><td><button class="btn sm" type="button">수정</button></td></tr>
+            </tbody>
+          </table>
+          <p class="muted" style="margin:0;padding:12px 16px;font-size:12px">상위 분류에서 물려받은 항목은 상위 분류에서 수정합니다. 값이 입력된 항목을 삭제하면 화면에서는 사라지지만, 기존 값은 변경 이력에 보존됩니다.</p>
+        </section>
+
+        <section class="card" aria-label="자산 등록 화면 미리보기">
+          <div style="display:flex;align-items:center;gap:8px"><h2 style="font-size:13px">자산 등록 화면 미리보기</h2><span class="pill b">노트북</span></div>
+          <div class="field"><label>제조사<em>*</em></label><div class="input">예: Apple</div></div>
+          <div class="field"><label>도입 방식</label><div class="input">구매</div></div>
+          <div class="field"><label>메모리<em>*</em></label><div class="input sel">16 GB · 32 GB · 64 GB<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div></div>
+          <div class="field"><label>저장 공간</label><div class="input sel">선택<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div></div>
+          <div class="field"><label>MDM 등록<em>*</em></label><div style="display:flex;align-items:center;gap:8px"><span class="tog" aria-hidden="true"></span><span style="font-size:12.5px">예</span></div></div>
+          <p class="muted" style="margin:14px 0 0;font-size:11.5px"><em style="color:var(--red);font-style:normal">*</em> 표시는 필수 입력 항목입니다.</p>
+        </section>
+      </div>
+
+      <section class="card" style="display:flex;align-items:center;gap:16px;border-style:dashed" aria-label="빈 상태 예시">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" style="color:var(--tx3);flex:none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M7 9h10M7 13h6"/></svg>
+        <div style="flex:1"><strong>빈 상태 예시 — "모바일" 분류에는 정의된 항목이 없습니다</strong><div class="muted" style="font-size:12.5px">항목이 없어도 자산을 등록할 수 있으며, 이 경우 기본 정보(이름 · 일련번호 · 사용자)만 입력받습니다.</div></div>
+        <a class="btn" href="#">첫 칸 만들기</a>
+      </section>
+    </div>
+  </div>
+</div>
+
+
+</body>
+</html>

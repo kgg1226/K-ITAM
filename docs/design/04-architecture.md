@@ -85,6 +85,46 @@ modules/*/slot.ts  →  modules/index.ts  →  core/slots.ts  →  사이드바 
 
 모듈을 추가할 때 코어를 고치지 않는다. 폴더를 만들고 `index.ts` 에 한 줄 넣으면 된다.
 
+## 모듈이 core 에 맡기는 것 (2026-11-23, 단계 U)
+
+**아래 층의 화면에 위 층 모듈의 내용을 보일 때는 core 가 모아 준다.** 탭(`tabsOf`)과 자산 상세의 동작(`assetActionsOf`)이 쓰던 방식을 넓힌 것이다. 화면은 core 만 부르고 상대 모듈을 모른다 — 층 규칙(절대 규칙 3)이 그대로 지켜진다.
+
+| `Slot` 칸 | 무엇을 맡기나 | core 가 내주는 함수 | 쓰는 화면 |
+|---|---|---|---|
+| `navs` (있던 것) | 메뉴 · 탭. **`order` 100 이상은 사이드바가 아니라 프로필 메뉴**에 든다(rulebook 04-ui 번호대) | `navSections` · `tabsOf` · `profileMenuOf` | 사이드바 · 탭 · 프로필 메뉴 |
+| `assetActions` (있던 것) | 자산 상세의 동작 링크 | `assetActionsOf` | 자산 상세 |
+| **`panels`** | 다른 모듈 화면에 끼울 **화면 조각**. `place`(어느 화면의 어느 자리) · `order` · `can` · `render(ctx, subjectId?)` | `panelsOf(ctx, place)` | 대시보드 · 임직원 상세 · 직무 및 보안 등급 · 조직 · 자산 상세 |
+| **`settings`** | 설정 검색에 오를 항목. `label` · `path`(어느 설정 › 어느 탭) · `href` · `keywords` · `can` | `settingsOf(ctx)` | 설정 검색창 |
+| **`visibility`** | 이 모듈이 가진 정보의 공개 범위 선언(`FieldSpec`: 키 · 항목 · 라벨 · 묶음 · 기본값 · 잠금 · 개인정보) | `visibilityFieldsOf()` | 최고 관리자 설정 › 정보 공개 범위 |
+| **`managedBy`** | 그 사람이 관리 책임자로 맡은 객체 목록 | `managedByOf(ctx, personId)` | 최고 관리자 설정 › 사용자별 권한 |
+
+**`panels` 의 자리**(`place`)는 core 가 정한 이름만 쓴다 — `dashboard.today` · `dashboard.main` · `person.detail` · `job.detail` · `org.summary` · `asset.detail`. 자리를 늘릴 때 core 의 목록에 먼저 적는다. 조각은 서버 컴포넌트이고, 자기 모듈의 service 만 부른다.
+
+**누가 무엇을 갖나** — 단계 U 에서 생기는 것.
+
+| 기능 | 가진 곳 | 읽는 것 | 왜 거기인가 |
+|---|---|---|---|
+| 권한 그룹 · 실제 권한 · 정보 공개 범위 값 | core (`core/domain/auth`, `core/app/access`) | — | `requireCtx()` 가 요청마다 읽는다. 접근 통제 표를 core 에 둔 것과 같다(02-data-model) |
+| 일반 · 관리자 · 최고 관리자 설정 화면의 틀 | core (`app/[locale]/settings/*` · `app/[locale]/admin/*`) | `navs` · `settings` · `visibility` · `managedBy` | 여러 모듈의 항목을 모아 그린다 |
+| 접속 보안 탭 | `ip-guard` (층 2) | — | 지금 IP 제한 화면 그대로. 탭의 `group` 만 관리자 설정으로 옮긴다 |
+| 알림 · Slack 탭 | core (`core/app/notify`) | — | 받는 계정 · 채널 설정이 core 표다 |
+| 소프트웨어 관리 책임자 · 할당·해제 요청 · 기본 라이선스 | `account` (층 1) | `directory.reads` | 계정·플랜을 가진 모듈 |
+| 하드웨어 관리 책임자 | core (`asset.managerId`) · 화면은 `lifecycle` (층 1) | — | 자산 표가 core 다 |
+| 대시보드 비용 카드 · 자산 상세의 구매 정보 · 조직의 월 비용 | `cost` (층 2) → `panels` | `account.reads` · `lifecycle.reads` · `directory.reads` · `classification.reads` | 계약과 월 환산을 가진 모듈 |
+| 대시보드의 오늘 할 일 카드 | 그 일을 가진 모듈 → `panels` | — | 분실은 `loss`, 실사는 `inventory-audit`, 만료는 `expiry` |
+| 임직원 상세 | `directory` (층 0) + 자산·라이선스 조각(`lifecycle` · `account` → `panels`) | — | 사람 화면은 층 0. 위 층의 내용은 조각으로 |
+| CSV 예시 파일 | `integrity` (층 2) | `classification.reads` | 가져오기를 가진 모듈 |
+
+```
+대시보드 (lifecycle, 층 1)
+  └ panelsOf('dashboard.main') ← core/slots ← cost.slot.panels  (층 2)
+                                              ← expiry.slot.panels (층 3)
+임직원 상세 (directory, 층 0)
+  └ panelsOf('person.detail')  ← lifecycle · account
+```
+
+**쓰기는 조각이 자기 모듈의 api 로 보낸다.** 임직원 상세의 "라이선스 부여" 는 `account` 의 조각이 `account` 의 api 를 부른다. 아래 층의 화면은 무엇이 쓰이는지 모른다.
+
 ## 트랜잭션 경계
 
 service 함수 하나가 트랜잭션 하나다.
