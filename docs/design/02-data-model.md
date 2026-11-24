@@ -393,6 +393,7 @@ id, softwareId, planId?, personId, kind(ASSIGN / RELEASE), **source(SELF / JOB_D
 
 임직원이 자기 라이선스를 요청하거나 반납을 요청한 줄이다(03-flows 21). `account` 의 표다.
 
+- `handleNote` 는 처리한 사람이 그 요청의 당사자일 때(자기 요청) **비울 수 없다**(2026-11-24, 03-decisions 8-4). service 가 검사한다.
 - **요청은 자기 것만** 만든다 — `personId` 가 요청한 사람의 `personId` 와 같아야 한다(07-permissions). 이것은 `source = SELF` 에만 해당한다.
 - **`source = JOB_DEFAULT` 는 시스템이 만든다**(2026-11-24, 03-decisions 7-9). `requestedBy` 가 비고, `jobRoleId` 에 그때의 직무를, `planId` 에 `job_default_plan` 의 플랜을 적는다. **(personId, softwareId, jobRoleId) 에 `JOB_DEFAULT` 줄은 상태와 관계없이 하나만** 둔다(부분 유니크) — 거절하거나 처리한 뒤 같은 직무로 다시 만들지 않기 위해서다. 만드는 규칙은 03-flows 21.
 - 같은 사람 · 같은 소프트웨어 · 같은 종류의 `PENDING` 은 하나만 둔다(부분 유니크). 두 번 누르면 이미 있다고 알린다.
