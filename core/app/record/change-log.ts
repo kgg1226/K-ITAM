@@ -121,6 +121,34 @@ function where(f: ChangeFilter): Prisma.ChangeLogWhereInput {
   }
 }
 
+/** 모듈이 자기 이력을 읽을 때 받는 한 줄 — 전 · 후 값을 그대로 준다. 화면으로 가지 않는다. */
+export type OwnChangeRow = {
+  id: string
+  at: Date
+  type: string
+  entityId: string
+  label: string | null
+  before: unknown
+  after: unknown
+  actorId: string | null
+}
+
+/**
+ * **이력을 가진 모듈이 자기 종류만** 최근 순으로 읽는 창구(단계 U-7b — 대시보드 "최근 변경" 의 소프트웨어 할당 · 해제).
+ * 변경 이력 화면의 조회 권한(`change_log`)을 보지 않는다 — 부르는 모듈이 자기 정보 공개 범위로 걸러 낸다(04-architecture
+ * "정보를 가진 모듈 밖에서 같은 정보를 보일 때"). 종류를 비우면 아무것도 돌려주지 않는다.
+ */
+export async function listOwnChanges(entity: string, types: readonly string[], limit: number): Promise<OwnChangeRow[]> {
+  if (types.length === 0) return []
+  const rows = await prisma.changeLog.findMany({
+    where: { entity, type: { in: [...types] } },
+    orderBy: { at: 'desc' },
+    take: Math.min(limit, 200),
+    select: { id: true, at: true, type: true, entityId: true, label: true, before: true, after: true, actorId: true },
+  })
+  return rows
+}
+
 /** 목록. 전후 값은 담지 않는다 — 목록에서 jsonb 를 눈으로 비교하게 만들지 않는다. */
 export async function listChanges(ctx: Ctx, f: ChangeFilter = {}): Promise<ChangeRowDto[]> {
   if (!canReadChangeLog(ctx)) throw new Forbidden()

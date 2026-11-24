@@ -5,6 +5,7 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadAsset, canSeeField } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
 import { fields, holderOf, pickName } from './visibility'
+import { listPersonNames } from '@/modules/directory/reads'
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다.
 export type { AssetRowDto, DashboardDto, OpStatus } from './dto'
@@ -476,4 +477,51 @@ export async function getAssetPurchase(ctx: Ctx, id: string): Promise<AssetPurch
     id: r.id, version: r.version, managerId: r.managerId,
     purchasePrice: r.purchasePrice === null ? null : r.purchasePrice.toString(), purchasedAt: dayOf(r.purchasedAt),
   }
+}
+
+// ── 대시보드 최근 변경 (단계 U-7b) ──────────────────────────
+
+/** 대시보드 "최근 변경" 의 자산 한 줄 — 할당 · 반납 · 분실 신고. 사용자 이름은 `asset.holder` 가 보일 때만 있다. */
+export type RecentAssetChangeDto = {
+  id: string
+  at: Date
+  kind: 'ASSIGN' | 'RETURN' | 'LOST_REPORT'
+  assetId: string
+  assetNo: string
+  holderName?: string | null
+  /** 같은 수행자의 할당을 묶을 때만 쓴다 — 화면에 보내지 않는다 */
+  actorId: string | null
+}
+
+const RECENT_TYPES = ['ASSIGN', 'RETURN', 'LOST_REPORT'] as const
+
+/**
+ * 자산 이력의 할당 · 반납 · 분실 신고를 최근 순으로(screens.md "대시보드", 단계 U-7b). 사용자는 할당이면 받은 사람,
+ * 반납이면 돌려준 사람이고, 이름은 이 모듈이 `asset.holder` 로 거른다 — 그 자산의 관리 책임자 · 본인 예외 포함(07).
+ */
+export async function listRecentAssetChanges(ctx: Ctx, limit: number): Promise<RecentAssetChangeDto[]> {
+  requireRead(ctx)
+  const rows = await prisma.assetEvent.findMany({
+    where: { type: { in: [...RECENT_TYPES] } },
+    orderBy: [{ occurredAt: 'desc' }, { seq: 'desc' }],
+    take: Math.min(limit, 200),
+    select: {
+      id: true, occurredAt: true, type: true, assetId: true, before: true, after: true, actorId: true,
+      asset: { select: { assetNo: true, managerId: true } },
+    },
+  })
+  const holderIdOf = (r: (typeof rows)[number]) => {
+    const snap = (r.type === 'RETURN' ? r.before : r.after) as Record<string, unknown> | null
+    return snap && typeof snap.holderId === 'string' ? snap.holderId : null
+  }
+  const name = await listPersonNames(ctx, rows.map(holderIdOf).filter((x): x is string => x !== null))
+  return rows.map((r) => {
+    const holderId = holderIdOf(r)
+    const h = holderOf(ctx, { holderId, holder: holderId ? { name: name.get(holderId) ?? '' } : null, managerId: r.asset.managerId })
+    return {
+      id: r.id, at: r.occurredAt, kind: r.type as RecentAssetChangeDto['kind'], assetId: r.assetId, assetNo: r.asset.assetNo,
+      actorId: r.actorId,
+      ...('holderName' in h ? { holderName: h.holderName ?? null } : {}),
+    }
+  })
 }

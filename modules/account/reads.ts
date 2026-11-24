@@ -5,12 +5,12 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
 export type {
   AccountDto, AccountStatus, AssignChoicesDto, JobRolePickDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PlanDto,
-  ReclaimRowDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareDto, SoftwareManagerDto, SoftwareType,
+  ReclaimRowDto, RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareDto, SoftwareManagerDto, SoftwareType,
 } from './dto'
 
 import {
   countReclaimPending, getAssignChoices, getRequestBox, getSoftware, listAccounts, listManagedShared, listManagedSoftware, listManagerCandidates,
-  listPlanBriefs, listReclaimPending, listSeatFacts, listSeatHolders, listSoftware, listSoftwareNames,
+  listPlanBriefs, listReclaimPending, listRecentSeatChanges, listSeatFacts, listSeatHolders, listSoftware, listSoftwareNames,
 } from './service'
 
 /** 소프트웨어 목록. 플랜별 좌석까지 들어 있다. 계약 대상 고르기와 현황 화면이 쓴다. */
@@ -66,3 +66,9 @@ export { listManagedShared }
  * 공통 계약을 계산한다(03-flows 13). 좌석 수 · 사용자 이름을 보일지는 `show` 에 이 모듈이 판정해 담는다.
  */
 export { listSeatFacts }
+
+/**
+ * 대시보드 "최근 변경" 의 소프트웨어 할당 · 해제 — 최근 순, 사용자 · 플랜 이름은 이 모듈이 공개 범위로 거른 값(단계 U-7b).
+ * `asset-map` 이 자산 이력과 섞는다(04-architecture).
+ */
+export { listRecentSeatChanges }
