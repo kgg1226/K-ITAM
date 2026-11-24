@@ -8,8 +8,8 @@ import { ko } from '../locales/ko'
 const ORDER: OpStatus[] = ['IN_USE', 'IN_STOCK', 'WIPE_REQUIRED', 'REPAIR', 'DISPOSED']
 
 /**
- * 대시보드(screens.md "대시보드", 시안 `Main.png`). 오늘 할 일 카드와 비용 카드는 그 일을 가진 모듈의 조각이다
- * (04-architecture, 단계 U-7) — 이 화면은 자리만 두고, 자산 상태 막대만 그린다. 등록이 없으면 그 자리를 그리지 않는다.
+ * 대시보드(screens.md "대시보드", 시안 `Main.png`). 오늘 할 일 카드 · 곧 만료 · 최근 변경 · 비용 카드는 그 일을 가진 모듈의 조각이다
+ * (04-architecture, 단계 U-7 · U-7b) — 이 화면은 자리만 두고, 자산 상태 막대만 그린다. 등록이 없으면 그 자리를 그리지 않는다.
  */
 export default async function DashboardPage(props: { params: Promise<{ locale: string }> }) {
   const ctx = await requireCtx()
@@ -26,6 +26,10 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
 
       <div className="dash__today">
         <Panels ctx={ctx} place="dashboard.today" locale={locale} />
+      </div>
+
+      <div className="dash__soon">
+        <Panels ctx={ctx} place="dashboard.soon" locale={locale} />
       </div>
 
       <div className="dash__main">

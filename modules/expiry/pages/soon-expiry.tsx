@@ -1,0 +1,39 @@
+import Link from 'next/link'
+import type { PanelProps } from '@/core/slots'
+import { dayClass, dayText } from '@/core/domain/day'
+import { listDueSoon } from '../service'
+import { ko } from '../locales/ko'
+
+/**
+ * 대시보드 — 곧 만료(screens.md "대시보드", 단계 U-7b). 30일 안에 끝나는 보증 · 계약, 가까운 순 5건. 계약 줄은 `cost`
+ * 조회 권한이 있을 때만 있다. 줄을 누르면 자산 상세 · 계약으로 간다.
+ */
+export default async function SoonExpiry({ ctx, locale }: PanelProps) {
+  const rows = await listDueSoon(ctx)
+  return (
+    <section className="soon-card" aria-labelledby="soon-expiry-title">
+      <h2 id="soon-expiry-title">{ko.soonTitle}</h2>
+      {rows.length === 0 ? (
+        <p className="soon-card__empty">{ko.soonEmpty}</p>
+      ) : (
+        <table className="soon-card__table">
+          <thead>
+            <tr><th scope="col">{ko.soonCols.target}</th><th scope="col">{ko.soonCols.on}</th><th scope="col">{ko.soonCols.days}</th></tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={`${r.kind}-${r.id}`}>
+                <td>
+                  <Link href={r.kind === 'CONTRACT' ? `/${locale}/contracts/${r.id}` : `/${locale}/assets/${r.id}`}>{r.label}</Link>
+                  <span className="soon-card__kind"> · {ko.soonKind[r.kind]}</span>
+                </td>
+                <td className="soon-card__mono">{r.on}</td>
+                <td className={`soon-card__mono dday ${dayClass(r.days)}`}>{dayText(r.days)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  )
+}

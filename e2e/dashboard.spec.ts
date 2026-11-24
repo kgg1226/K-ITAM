@@ -2,8 +2,9 @@ import { expect, test, type Page } from '@playwright/test'
 import { overflowsX } from './helpers'
 
 /**
- * 대시보드 비용과 구매 정보(단계 U-7, screens.md "대시보드" · "자산 상세"). 시험 계정은 최고 관리자라 두 비용 카드가 다 보인다 —
- * 권한 · 공개 범위로 조각이 빠지는 것은 DB 시험(modules/cost/tests/dashboard.db.test.ts)이 실제 slot 등록으로 본다.
+ * 대시보드 비용과 구매 정보(단계 U-7), 곧 만료 · 최근 변경(단계 U-7b) — screens.md "대시보드" · "자산 상세". 시험 계정은
+ * 최고 관리자라 조각이 다 보인다 — 권한 · 공개 범위로 조각 · 이름이 빠지는 것은 DB 시험(modules/cost/tests/dashboard.db.test.ts ·
+ * modules/expiry/tests/service.db.test.ts · modules/asset-map/tests/service.db.test.ts)이 본다.
  * 빈 DB 를 전제하지 않는다 — 숫자는 보지 않고 자리 · 전환 · 자기가 만든 자산만 본다.
  */
 
@@ -39,6 +40,40 @@ test('대시보드 — 오늘 할 일 넷과 비용 카드 둘, 비교 기준을
   await sw.getByRole('tab', { name: '사용자별' }).click()
   await expect(sw.getByRole('tabpanel')).toContainText(/1인당 평균 비용|이번 달에 셀 비용이 없습니다/)
 
+  expect(await overflowsX(page)).toBe(false)
+})
+
+test('대시보드 — 곧 만료 · 최근 변경이 오늘 할 일과 비용 카드 사이에 있고, 방금 한 할당이 최근 변경 맨 위에 "→ 이름" 으로 보인다', async ({ page }) => {
+  const tag = String(Date.now()).slice(-6)
+  const name = `E2E 최근 ${tag}`
+  const res = await page.request.post('/api/directory/people', {
+    data: { email: `e2e-recent-${tag}@asset-ledger.local`, name, orgId: null, jobRoleId: null },
+  })
+  expect(res.status()).toBe(201)
+  const person = (await res.json()) as { id: string }
+  const id = await newAsset(page, `E2E 최근 변경 ${tag}`)
+  expect((await page.request.post(`/api/lifecycle/assets/${id}/action`, { data: { action: 'ASSIGN', holderId: person.id } })).status()).toBe(204)
+
+  await page.goto('/ko')
+  const soon = page.getByRole('region', { name: '곧 만료' })
+  const recent = page.getByRole('region', { name: '최근 변경' })
+  await expect(soon).toBeVisible()
+  await expect(recent).toBeVisible()
+  // 자리 — 오늘 할 일 다음, 비용 카드 앞(step-U U-7b)
+  const top = async (l: ReturnType<Page['getByRole']>) => (await l.boundingBox())!.y
+  expect(await top(page.getByRole('region', { name: '분실 자산' }))).toBeLessThan(await top(soon))
+  expect(await top(soon)).toBeLessThan(await top(page.getByRole('region', { name: '소프트웨어 비용' })))
+
+  const first = recent.getByRole('listitem').first()
+  await expect(first.locator('.tag')).toHaveText('할당')
+  await expect(first).toContainText(`→ ${name}`)
+  await expect(first).toContainText('방금')
+  await first.getByRole('link').click()
+  await expect(page).toHaveURL(new RegExp(`/ko/assets/${id}$`))
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/ko')
+  await expect(page.getByRole('region', { name: '최근 변경' })).toBeVisible()
   expect(await overflowsX(page)).toBe(false)
 })
 

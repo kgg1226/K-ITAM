@@ -8,9 +8,10 @@ import { createSoftware } from '@/modules/account/service'
 import { createContract } from '@/modules/cost/service'
 import { registerAsset } from '@/modules/lifecycle/service'
 import { upsertHwSupport } from '@/modules/eol/service'
-import { getExpiryDigest, runDailyExpiry } from '../service'
+import { getExpiryDigest, listDueSoon, runDailyExpiry } from '../service'
+import { panelsOf } from '@/core/slots'
 import { SYSTEM_CTX } from '@/core/domain/auth/ctx'
-import { asUser } from '@/tests/ctx'
+import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
 const user: Ctx = asUser('u-user')
 
@@ -186,5 +187,40 @@ describe('하루 한 통', () => {
     expect(r.total).toBe(0)
     expect(r.notified).toBe(false)
     expect(await prisma.notificationLog.count()).toBe(0)
+  })
+})
+
+describe('대시보드 곧 만료(screens.md "대시보드", 단계 U-7b)', () => {
+  /** 30일 안의 보증 다섯 · 계약 둘, 창 밖 보증 하나 · 계약 하나 */
+  async function seed() {
+    for (const n of [1, 3, 5, 15, 25, 40]) await warrantyAsset(`보증 D${n}`, day(n))
+    await contract('계약 D10', day(10))
+    await contract('계약 D28', day(28))
+    await contract('계약 D45', day(45))
+  }
+
+  it('보증 · 계약을 가까운 순으로 섞어 다섯 줄 — 계약은 계약으로, 보증은 자산으로 간다', async () => {
+    await seed()
+    const rows = await listDueSoon(asCtx('u-admin', OLD_ADMIN))
+    expect(rows.map((r) => [r.kind, r.days])).toEqual([
+      ['WARRANTY', 1], ['WARRANTY', 3], ['WARRANTY', 5], ['CONTRACT', 10], ['WARRANTY', 15],
+    ])
+    expect(rows[0]!.label).toContain('보증 D1')
+    expect(rows[0]!.on).toBe(day(1))
+    expect(rows[3]!.label).toBe('계약 D10')
+    const c = await prisma.contract.findFirstOrThrow({ where: { name: '계약 D10' } })
+    expect(rows[3]!.id).toBe(c.id)
+  })
+
+  it('비용 조회 권한이 없으면 계약 줄이 없다 — 계약을 읽지도 않는다(listRenewals 는 권한 없이 부르면 막힌다)', async () => {
+    await seed()
+    const rows = await listDueSoon(user)
+    expect(rows.map((r) => [r.kind, r.days])).toEqual([
+      ['WARRANTY', 1], ['WARRANTY', 3], ['WARRANTY', 5], ['WARRANTY', 15], ['WARRANTY', 25],
+    ])
+  })
+
+  it('곧 만료(expiry) · 최근 변경(asset-map) 두 조각이 dashboard.soon 에 순서대로 놓인다', () => {
+    expect(panelsOf(user, 'dashboard.soon').map((p) => p.order)).toEqual([10, 20])
   })
 })

@@ -120,6 +120,21 @@ export function dayText(days: number | null, longPast = ''): string {
   return `D+${-days}`
 }
 
+/**
+ * 상대 시각 — 대시보드 "최근 변경" 의 "10분 전" · "1시간 전" · "어제"(screens.md "대시보드", 단계 U-7b). 하루를 넘으면
+ * 한국 달력으로 센다 — 23시의 일을 다음 날 1시에 "어제" 라고 적는다. 일주일이 넘으면 날짜(YYYY-MM-DD)다.
+ */
+export function relativeTime(at: Date, now: Date = new Date()): string {
+  const min = Math.floor((now.getTime() - at.getTime()) / 60_000)
+  if (min < 1) return '방금'
+  if (min < 60) return `${min}분 전`
+  const days = daysBetween(kstToday(at), kstToday(now))
+  if (days === 0) return `${Math.floor(min / 60)}시간 전`
+  if (days === 1) return '어제'
+  if (days <= 7) return `${days}일 전`
+  return kstToday(at)
+}
+
 // ── 달(period) — 월간 내보내기(03-flows 15, 단계 8) ─────────────
 
 /** 한국 달력의 이번 달. 'YYYY-MM' */

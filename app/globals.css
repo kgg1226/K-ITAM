@@ -609,6 +609,38 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .today-card--warn { background: var(--amberF); border-color: var(--amberB); }
 .today-card--warn .today-card__label, .today-card--warn .today-card__num, .today-card--warn .today-card__sub { color: var(--amber); }
 
+/* 곧 만료 · 최근 변경(screens.md "대시보드", 시안 Main.png, 단계 U-7b) — 오늘 할 일과 비용 카드 사이에 두 칸 */
+.dash__soon { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 16px; margin: 0 0 20px; }
+.dash__soon > .panel { margin: 0; min-width: 0; }
+.soon-card {
+  height: 100%; box-sizing: border-box; padding: 20px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.soon-card h2 { margin: 0; font-size: 15px; font-weight: 650; color: var(--tx); }
+.soon-card__empty { margin: 0; font-size: 12.5px; color: var(--tx3); }
+.soon-card__table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.soon-card__table th {
+  text-align: left; font-size: 11.5px; font-weight: 600; color: var(--tx3); padding: 8px 10px; border-bottom: 1px solid var(--bd2);
+}
+/* 날짜(10자) · D-day 칸은 폭을 고정하고, 남는 폭은 대상 이름이 쓴다 — 좁은 화면에서 날짜가 잘리지 않게 */
+.soon-card__table th:nth-child(2) { width: 104px; }
+.soon-card__table th:last-child { width: 64px; }
+.soon-card__table td {
+  padding: 10px; border-bottom: 1px solid var(--bd); font-size: 12.5px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.soon-card__table a { color: var(--tx); }
+.soon-card__kind { color: var(--tx3); }
+.soon-card__mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+/* .dday 는 만료일 아래 작은 줄(display: block)이라 표 칸에서는 칸으로 되돌린다 */
+.soon-card__table td.dday { display: table-cell; font-size: 12.5px; line-height: inherit; font-weight: 600; }
+.recent-list { list-style: none; margin: 0; padding: 0; }
+.recent-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--bd); font-size: 13px; }
+.recent-list li:last-child { border-bottom: 0; }
+.recent-list__what { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recent-list__what a { color: var(--tx); }
+.recent-list__when { font-size: 12px; color: var(--tx3); white-space: nowrap; }
+
 .cost-card { border: 1px solid var(--bd); border-radius: 10px; padding: 20px; background: var(--bg); }
 .cost-card__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; }
 .cost-card__head h2 { margin: 0; font-size: 15px; font-weight: 650; color: var(--tx); }
