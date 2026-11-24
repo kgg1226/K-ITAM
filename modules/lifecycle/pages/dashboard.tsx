@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { Panels } from '@/core/ui/panels'
 import { getDashboard } from '../service'
 import type { OpStatus } from '../dto'
 import { ko } from '../locales/ko'
@@ -18,6 +19,9 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
         <h1>{ko.dashTitle}</h1>
         <p>{ko.dashHelp}</p>
       </header>
+
+      {/* 오늘 할 일 · 비용 카드는 그 일을 가진 모듈의 조각이다(04-architecture). 등록이 없으면 그리지 않는다. */}
+      <Panels ctx={ctx} place="dashboard.today" />
 
       {d.total === 0 ? (
         <p className="dash__empty">{ko.dashEmpty}</p>
@@ -67,6 +71,8 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
           </div>
         </>
       )}
+
+      <Panels ctx={ctx} place="dashboard.main" />
     </section>
   )
 }

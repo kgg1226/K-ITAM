@@ -1,6 +1,8 @@
 // 코어가 모듈을 아는 유일한 지점. 다른 core 파일은 modules 를 import 하지 않는다.
+import type { ReactNode } from 'react'
 import { slots } from '@/modules'
 import type { Ctx } from '@/core/domain/auth/ctx'
+import { sortFields, type FieldSpec } from '@/core/domain/auth/visibility'
 import { canReadChangeLog } from '@/core/domain/auth/policy'
 import type { NavIcon, NavMatch } from '@/core/domain/nav'
 
@@ -50,7 +52,59 @@ export type Slot = {
    * 자산 화면이 그 모듈을 알아야 해서 규칙 3 에 걸린다. 탭처럼 core 가 모아 준다(rulebook 04-ui).
    */
   assetActions?: AssetAction[]
+  /**
+   * 다른 모듈 화면에 끼울 **화면 조각**(04-architecture "모듈이 core 에 맡기는 것"). 아래 층 화면이 위 층 모듈을
+   * import 하지 않고 core 의 `panelsOf` 로 받는다 — 탭 · 자산 동작과 같은 방식이다.
+   */
+  panels?: Panel[]
+  /** 설정 검색에 오를 항목. 권한이 없으면 `can` 이 걸러 목록에도 결과에도 없다 */
+  settings?: SettingItem[]
+  /** 이 모듈이 가진 정보의 공개 범위 선언(`modules/<이름>/visibility.ts`). 열쇠는 모듈끼리 겹치지 않는다 */
+  visibility?: FieldSpec[]
+  /** 사람들이 관리 책임자로 맡은 객체. **여러 사람 단위로** 받는다(05-questions U2-2) */
+  managedBy?: ManagedByLoader
 }
+
+/**
+ * 조각의 자리. **core 가 정한 이름만 쓴다** — 자리를 늘릴 때 여기 먼저 적는다(04-architecture).
+ * `tests/arch/panels.test.ts` 가 목록 밖의 자리를 막는다.
+ */
+export const PANEL_PLACES = [
+  'dashboard.today', 'dashboard.main', 'person.detail', 'job.detail', 'org.summary', 'asset.detail',
+] as const
+export type PanelPlace = (typeof PANEL_PLACES)[number]
+
+/** 조각이 받는 값. 대상이 있는 자리(임직원 상세 · 자산 상세 …)는 그 id 를 함께 받는다. */
+export type PanelProps = { ctx: Ctx; subjectId?: string }
+/** 조각 — 서버 컴포넌트. 자기 모듈의 service 만 부른다. */
+export type PanelRender = (props: PanelProps) => ReactNode | Promise<ReactNode>
+
+export type Panel = {
+  place: PanelPlace
+  order: number
+  /** `policy.ts` 의 `can*` 을 꽂는다. 비우면 그 자리를 보는 누구에게나 */
+  can?: (ctx: Ctx) => boolean
+  /**
+   * **지연 로더**(05-questions U2-1). 조각 파일은 그때 불러온다 — `slot.ts` 가 조각을 정적으로 import 하면
+   * 조각 → service → db 로 끌려 들어가 DB 없는 아키텍처 검사가 깨진다. 스케줄 작업과 같은 방식이다.
+   */
+  load: () => Promise<{ default: PanelRender }>
+}
+
+export type SettingItem = {
+  label: string
+  /** 어느 설정 › 어느 탭 — 검색 결과에 위치로 보인다 */
+  path: string
+  href: string
+  /** 이름 말고도 찾힐 말(예: "Slack" 과 "슬랙") */
+  keywords: string[]
+  can?: (ctx: Ctx) => boolean
+}
+
+/** 관리 책임자가 맡은 객체 하나(04-architecture). */
+export type ManagedItem = { kind: 'asset' | 'software' | 'shared'; id: string; label: string; href: string }
+/** 사람 id 여럿 → 그 사람이 맡은 객체들. 맡은 것이 없는 사람은 지도에 넣지 않아도 된다 */
+export type ManagedByLoader = (ctx: Ctx, personIds: string[]) => Promise<Map<string, ManagedItem[]>>
 
 /** 자산 상세가 동작을 가릴 때 보는 최소한의 자산 모양. 모듈이 lifecycle 의 dto 를 모르게. */
 export type AssetBrief = {
@@ -257,6 +311,43 @@ export function allJobs(): Job[] {
 
 export function layerOf(id: string): number | null {
   return slots.find((s) => s.id === id)?.layer ?? null
+}
+
+/** 그 자리에 끼울 조각 — 볼 수 있는 것만, 순서대로. 화면은 `core/ui/panels.tsx` 의 `Panels` 로 그린다. */
+export function panelsOf(ctx: Ctx, place: PanelPlace): Panel[] {
+  return slots
+    .flatMap((s) => s.panels ?? [])
+    .filter((p) => p.place === place && (!p.can || p.can(ctx)))
+    .sort((a, b) => a.order - b.order)
+}
+
+/** 설정 검색의 대상 — **권한으로 거른 목록만** 내려보낸다(step-U U-6). 이름순. */
+export function settingsOf(ctx: Ctx): Omit<SettingItem, 'can'>[] {
+  return slots
+    .flatMap((s) => s.settings ?? [])
+    .filter((i) => !i.can || i.can(ctx))
+    .map(({ label, path, href, keywords }) => ({ label, path, href, keywords }))
+    .sort((a, b) => a.label.localeCompare(b.label))
+}
+
+/** 모든 모듈이 선언한 정보 — 묶음 순서(core)와 묶음 안 순서로 늘어놓는다. 최고 관리자 설정이 그린다. */
+export function visibilityFieldsOf(): FieldSpec[] {
+  return sortFields(slots.flatMap((s) => s.visibility ?? []))
+}
+
+/**
+ * 사람들이 관리 책임자로 맡은 객체 — 모든 모듈의 것을 사람마다 합친다(05-questions U2-2).
+ * 한 사람 단위는 이 위의 얇은 호출이다: `(await managedByOf(ctx, [id])).get(id) ?? []`.
+ */
+export async function managedByOf(ctx: Ctx, personIds: string[]): Promise<Map<string, ManagedItem[]>> {
+  const out = new Map<string, ManagedItem[]>()
+  const want = [...new Set(personIds)]
+  if (want.length === 0) return out
+  const loaders = slots.flatMap((s) => (s.managedBy ? [s.managedBy] : []))
+  for (const part of await Promise.all(loaders.map((l) => l(ctx, want)))) {
+    for (const [pid, items] of part) out.set(pid, [...(out.get(pid) ?? []), ...items])
+  }
+  return out
 }
 
 /** 이 자산 상세에 보일 동작. 화면은 core 만 부르고 상대 모듈을 모른다. */
