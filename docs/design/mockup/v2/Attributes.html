@@ -50,6 +50,18 @@ h2{font-size:15px;font-weight:700;margin:0}
 .guide{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
 .step{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:8px;background:var(--hover)}
 .stepn{width:22px;height:22px;border-radius:999px;background:var(--a700);color:var(--on-a);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;font-family:'Nanum Gothic Coding',monospace}
+.tplgrp .chip{height:28px;padding:0 10px;border:1px solid var(--bd2);border-radius:999px;background:var(--bg);font-size:12px;color:var(--tx2);cursor:pointer}
+.tplgrp .chip.on{background:var(--a700);border-color:var(--a700);color:var(--on-a);font-weight:600}
+.tplwrap{position:fixed;top:0;right:0;bottom:0;width:400px;z-index:20;background:var(--bg);border-left:1px solid var(--bd2);box-shadow:-12px 0 32px rgba(0,0,0,.12);display:flex;flex-direction:column}
+.tplwrap.closed{display:none}
+.tplhead{display:flex;align-items:center;gap:8px;padding:16px 18px;border-bottom:1px solid var(--bd)}
+.tplbody{flex:1;overflow:auto;padding:14px 18px;display:flex;flex-direction:column;gap:12px}
+.tplgrp{display:flex;flex-wrap:wrap;gap:6px}
+.tplrow{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--bd);font-size:12.5px}
+.tplrow:last-child{border-bottom:0}
+.tplrow .k{font-family:'Nanum Gothic Coding',monospace;font-size:11.5px;color:var(--tx3)}
+.tplrow.dis{color:var(--tx3)}
+.tplfoot{padding:14px 18px;border-top:1px solid var(--bd);display:flex;align-items:center;gap:8px}
 .cols{display:grid;grid-template-columns:240px minmax(0,1fr) 320px;gap:16px;align-items:start}
 .tree{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
 .tree li a{display:flex;align-items:center;gap:6px;height:32px;padding:0 8px;border-radius:6px;text-decoration:none;color:var(--tx2)}
@@ -109,8 +121,22 @@ tr.inh td{color:var(--tx3)}
       <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px">
         <div style="flex:1 1 320px"><h1>속성 정의</h1><p class="muted" style="margin:2px 0 0">자산 등록 시 분류별로 입력받을 항목을 정의합니다.</p></div>
         <button class="btn" type="button" aria-pressed="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.1-2.4 3.6"/><path d="M12 17h.01"/></svg>사용 안내</button>
+        <button class="btn" type="button" aria-pressed="">기본 속성 템플릿</button>
         <a class="btn pri" href="#"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>속성 추가</a>
       </div>
+
+
+      <aside class="tplwrap " aria-label="기본 속성 템플릿">
+        <div class="tplhead"><strong>기본 속성 템플릿</strong><span class="pill b">노트북에 추가</span><button class="btn sm" type="button" style="margin-left:auto">닫기</button></div>
+        <div class="tplbody">
+          <p class="muted" style="margin:0;font-size:12.5px">자산 관리에서 자주 쓰는 속성을 묶어 둔 양식입니다. 필요한 항목만 골라 지금 분류에 추가하고, 나머지는 직접 추가하십시오.</p>
+          <div class="tplgrp"><button class="chip" type="button">문서</button><button class="chip on" type="button">노트북 · 데스크톱</button><button class="chip" type="button">모니터</button><button class="chip" type="button">모바일</button><button class="chip" type="button">서버 · 네트워크</button><button class="chip" type="button">소프트웨어</button><button class="chip" type="button">클라우드</button><button class="chip" type="button">도메인</button></div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:12px"><strong>노트북 · 데스크톱</strong><span class="muted">8개 · 새로 추가할 수 있는 것 4개</span><a href="#" style="margin-left:auto;color:var(--a700);text-decoration:none;font-weight:600">전체 선택</a></div>
+          <div><div class="tplrow dis"><input type="checkbox" disabled aria-label="제조사"><div><div>제조사 <span class="k">maker</span></div><div style="font-size:11.5px">텍스트 · 필수</div></div><span class="pill" style="font-size:11px">하드웨어에서 물려받음</span></div><div class="tplrow"><input type="checkbox" checked aria-label="CPU"><div><div>CPU <span class="k">cpu</span></div><div class="muted" style="font-size:11.5px">텍스트</div></div><span></span></div><div class="tplrow dis"><input type="checkbox" disabled aria-label="메모리"><div><div>메모리 <span class="k">ram</span></div><div style="font-size:11.5px">목록 (8 · 16 · 32 · 64 GB)</div></div><span class="pill" style="font-size:11px">이미 있음</span></div><div class="tplrow dis"><input type="checkbox" disabled aria-label="저장 공간"><div><div>저장 공간 <span class="k">storage</span></div><div style="font-size:11.5px">목록 (256 GB · 512 GB · 1 TB · 2 TB)</div></div><span class="pill" style="font-size:11px">이미 있음</span></div><div class="tplrow dis"><input type="checkbox" disabled aria-label="MDM 등록"><div><div>MDM 등록 <span class="k">mdm</span></div><div style="font-size:11.5px">예 / 아니요</div></div><span class="pill" style="font-size:11px">이미 있음</span></div><div class="tplrow"><input type="checkbox" checked aria-label="디스크 암호화"><div><div>디스크 암호화 <span class="k">disk_enc</span></div><div class="muted" style="font-size:11.5px">예 / 아니요</div></div><span></span></div><div class="tplrow"><input type="checkbox" checked aria-label="MAC 주소"><div><div>MAC 주소 <span class="k">mac_address</span></div><div class="muted" style="font-size:11.5px">텍스트</div></div><span></span></div><div class="tplrow"><input type="checkbox" checked aria-label="구매처"><div><div>구매처 <span class="k">purchase_vendor</span></div><div class="muted" style="font-size:11.5px">텍스트</div></div><span></span></div></div>
+          <p class="muted" style="margin:0;font-size:11.5px">이미 있는 항목(이 분류나 상위 분류에 같은 키가 있음)은 고를 수 없습니다. 가져온 항목은 직접 추가한 항목과 똑같이 고치고 지울 수 있습니다.</p>
+        </div>
+        <div class="tplfoot"><span class="muted" style="font-size:12px">4개 선택</span><button class="btn" type="button" style="margin-left:auto">취소</button><button class="btn pri" type="button">선택한 4개 추가</button></div>
+      </aside>
 
       <div class="gwrap ">
       <section class="card" style="background:var(--a50);border-color:var(--a400);padding:16px 20px" aria-label="속성 정의 사용 안내">
@@ -167,7 +193,7 @@ tr.inh td{color:var(--tx3)}
       <section class="card" style="display:flex;align-items:center;gap:16px;border-style:dashed" aria-label="빈 상태 예시">
         <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" style="color:var(--tx3);flex:none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M7 9h10M7 13h6"/></svg>
         <div style="flex:1"><strong>빈 상태 예시 — "모바일" 분류에는 정의된 항목이 없습니다</strong><div class="muted" style="font-size:12.5px">항목이 없어도 자산을 등록할 수 있으며, 이 경우 기본 정보(이름 · 일련번호 · 사용자)만 입력받습니다.</div></div>
-        <a class="btn" href="#">첫 칸 만들기</a>
+        <button class="btn" type="button">기본 속성 템플릿에서 가져오기</button><a class="btn" href="#">첫 칸 만들기</a>
       </section>
     </div>
   </div>
