@@ -8,8 +8,9 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import { listAccountEmails, listAccountLabels } from '@/core/app/account/names'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { canManageIpGuard, canReleaseBlock, canSeeLoginLog } from '@/core/domain/auth/policy'
-import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
+import { canAddIpAllow, canManageIpGuard, canReadIpGuard, canReleaseBlock, canSeeLoginLog } from '@/core/domain/auth/policy'
+import { countIpRestricted } from '@/core/app/access/perms'
+import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { isAllowed, normalizeCidr, MIN_PREFIX } from '@/core/domain/ip/cidr'
 import { kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
@@ -20,8 +21,20 @@ import type { LoginLogRowDto, BlockDto, IpAllowDto, IpGuardDto, IpGuardState } f
 export const GRACE_MS = 15 * 60_000
 
 /** 권한이 없으면 404 — 조회를 숨기는 화면에서 403 을 주면 기능 존재가 드러난다(07-permissions). */
+function requireRead(ctx: Ctx) {
+  if (!canReadIpGuard(ctx)) throw new NotFound()
+}
+
+/** 허용 IP 추가 — 접속 보안 수정. 추가로는 아무도 잠기지 않는다(03-decisions 8-1). */
+function requireAdd(ctx: Ctx) {
+  requireRead(ctx)
+  if (!canAddIpAllow(ctx)) throw new Forbidden()
+}
+
+/** 켜기 · 끄기 · 확인 · 허용 IP 지우기 — 최고 관리자 전용(03-decisions 8-1). 목록을 줄이면 잠길 수 있다. */
 function requireManage(ctx: Ctx) {
-  if (!canManageIpGuard(ctx)) throw new NotFound()
+  requireRead(ctx)
+  if (!canManageIpGuard(ctx)) throw new Forbidden()
 }
 
 function requireLog(ctx: Ctx) {
@@ -62,13 +75,14 @@ function assertKeepsMe(currentIp: string | null, cidrs: string[]) {
 // ── IP 제한 설정 ─────────────────────────────────────────
 
 export async function getIpGuard(ctx: Ctx, currentIp: string | null): Promise<IpGuardDto> {
-  requireManage(ctx)
+  requireRead(ctx)
   const now = new Date()
   // 유예가 지났으면 여기서도 원복이 돈다 — 화면이 "유예 중" 으로 남아 있지 않게.
   await loadGuard(now)
-  const [setting, list] = await Promise.all([
+  const [setting, list, restricted] = await Promise.all([
     prisma.ipSetting.findUnique({ where: { id: 1 } }),
     prisma.ipAllowlist.findMany({ orderBy: { createdAt: 'asc' } }),
+    countIpRestricted(prisma),
   ])
   const names = await userNames(list.map((x) => x.createdBy))
   const state = stateOf(setting, now)
@@ -81,6 +95,7 @@ export async function getIpGuard(ctx: Ctx, currentIp: string | null): Promise<Ip
     currentIp,
     currentIpAllowed: currentIp ? isAllowed(currentIp, list.map((x) => x.cidr)) : false,
     suggestedCidr: suggested,
+    restricted,
     entries: list.map<IpAllowDto>((x) => ({
       id: x.id,
       cidr: x.cidr,
@@ -173,7 +188,7 @@ export async function createIpAllow(
   input: { cidr: string; note?: string | null },
   currentIp: string | null,
 ): Promise<{ id: string }> {
-  requireManage(ctx)
+  requireAdd(ctx)
   const cidr = normalizeCidr(input.cidr)
   if (!cidr) {
     throw new Invalid(`IPv4 주소나 대역으로 적습니다. 예: 203.0.113.7 또는 203.0.113.0/24 — /${MIN_PREFIX} 보다 넓은 대역은 받지 않습니다.`)
@@ -183,7 +198,8 @@ export async function createIpAllow(
     const exists = await tx.ipAllowlist.findFirst({ where: { cidr } })
     if (exists) throw new Conflict(`${cidr} 는 이미 목록에 있습니다.`)
     const after = await tx.ipAllowlist.create({ data: { cidr, note, createdBy: ctx.userId } })
-    await rearmIfOn(tx)
+    // 추가는 유예를 다시 걸지 않는다 — 목록을 넓힐 뿐이라 아무도 잠그지 못한다. 이미 걸린 유예는 그대로 둔다.
+    // 누가 추가하든 같다 — 넘겨받은 사람의 추가가 IP 제한을 끄는 길이 되지 않게(03-flows 2, 05-questions U3-11).
     await writeChangeLog(tx, ctx, {
       entity: 'ip_allowlist', entityId: after.id,
       type: 'IP_ALLOW_ADD', label: note ? `${cidr} (${note})` : cidr,
@@ -250,8 +266,9 @@ export async function listLoginLogs(
 
 // ── 자동 차단 ────────────────────────────────────────────
 
+/** 차단 목록 — 접속 보안 조회(07-permissions, 05-questions X-8 (ㄱ)). 로그인 이력 권한과 따로 준다. */
 export async function listBlocks(ctx: Ctx): Promise<{ active: BlockDto[]; released: BlockDto[] }> {
-  requireLog(ctx)
+  requireRead(ctx)
   const [active, released] = await Promise.all([
     prisma.block.findMany({ where: { releasedAt: null }, orderBy: { blockedAt: 'desc' } }),
     prisma.block.findMany({ where: { releasedAt: { not: null } }, orderBy: { releasedAt: 'desc' }, take: 50 }),

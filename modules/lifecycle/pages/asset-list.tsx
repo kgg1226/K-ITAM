@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
-import { canWriteAsset } from '@/core/domain/auth/policy'
+import { canRegisterAsset } from '@/core/domain/auth/policy'
 import { listLeafClasses } from '@/modules/classification/reads'
 import { listAssignablePeople, listOrgOptions } from '@/modules/directory/reads'
 import { listAssets, type DateWindow } from '../service'
@@ -129,7 +129,7 @@ export default async function AssetListPage(props: {
           <input id="q" name="q" defaultValue={q.q ?? ''} />
         </div>
         <button type="submit" className="btn">{ko.find}</button>
-        {canWriteAsset(ctx) && (
+        {canRegisterAsset(ctx) && (
           <Link className="btn btn--primary" href={`/${locale}/assets/new`}>{ko.addAsset}</Link>
         )}
       </form>

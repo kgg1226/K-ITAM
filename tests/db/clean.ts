@@ -51,6 +51,13 @@ export async function cleanDb(): Promise<void> {
   await prisma.deviceCookie.deleteMany()
   await prisma.block.deleteMany()
   await prisma.permissionChange.deleteMany()
+  // 권한 그룹 (단계 U-3) — 소속이 그룹을 RESTRICT 로 물고 있으므로 소속부터 지운다. 마이그레이션이 만든 "자산 담당자" 도
+  // 지운다 — 그 그룹이 필요한 테스트는 스스로 만든다(테스트끼리 그룹 구성이 새지 않게).
+  await prisma.userPermGroup.deleteMany()
+  await prisma.userPermGrant.deleteMany()
+  await prisma.permGroupGrant.deleteMany()
+  await prisma.permGroup.deleteMany()
+  await prisma.ipRestrictedUser.deleteMany()
   await prisma.ipAllowlist.deleteMany()
   await prisma.ipSetting.deleteMany()
   // 알림함은 알림을 지우면 따라 지워지지만(외래 키), 순서를 드러내려고 먼저 지운다. 받는 계정은 관계가 없다.

@@ -3,14 +3,15 @@
 // 알림 표는 core 의 것이라(모듈은 notify() 로만 쓴다) 알림함도 여기 둔다. 화면은 app/[locale]/notifications.
 
 import { prisma } from '@/core/infra/db'
-import type { Ctx, Role } from '@/core/domain/auth/ctx'
-import { canAssignNotification, canReadInbox, canReceiveNotification } from '@/core/domain/auth/policy'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { RECEIVE_AREA, canAssignNotification, canReadInbox, canReceive } from '@/core/domain/auth/policy'
+import { permsOf } from '@/core/app/access/perms'
 import { Forbidden, Invalid } from '@/core/domain/errors'
 import { kstStamp } from '@/core/domain/day'
 import { NOTIFY_KINDS, isNotifyKind, type NotifyKind } from '@/core/domain/notify/kinds'
 import { listAccountLabels } from '@/core/app/account/names'
 import { writeChangeLog } from '@/core/app/record/change-log'
-import { common } from '@/core/locales/ko'
+import { AREA_LABEL, LEVEL_LABEL, ROLE_LABEL, common } from '@/core/locales/ko'
 import { readSlackKinds } from './index'
 
 /** 알림함 한 줄. 서버가 화면에 보내는 칸은 이것뿐이다(절대 규칙 2). */
@@ -147,48 +148,58 @@ export type ReceiverRowDto = {
   kind: NotifyKind
   /** Slack 으로도 보내는 종류인가(설정 값 `notifyChannels.slack`). */
   slack: boolean
-  /** 이 종류를 받을 수 있는 역할(E-3). */
-  roles: Role[]
-  /** 고를 수 있는 계정 — 받을 수 있는 역할의 계정만. 화면에는 "이름 (이메일)" 로 보인다. */
-  candidates: { userId: string; label: string; role: Role }[]
-  /** 지금 정해진 받는 계정. 비어 있으면 시스템 운영자 전원이 받는다(E-4). */
+  /** 이 종류를 받을 수 있는 권한(E-3) — "분실 판정 수정" · "최고 관리자" 처럼 화면에 그대로 적는다. */
+  need: string
+  /** 고를 수 있는 계정 — 받을 수 있는 권한이 있는 계정만. 화면에는 "이름 (이메일)" 로 보인다. */
+  candidates: { userId: string; label: string }[]
+  /** 지금 정해진 받는 계정. 비어 있으면 최고 관리자 전원이 받는다(E-4). */
   receiverIds: string[]
 }
-
-const asRole = (role: Role): Ctx => ({ userId: '', role, personId: null })
-const ROLES_THAT_RECEIVE: Role[] = ['ADMIN', 'SUPERADMIN']
 
 function requireAssign(ctx: Ctx) {
   if (!canAssignNotification(ctx)) throw new Forbidden()
 }
 
+/** 받을 수 있는 권한을 화면의 말로. */
+function needLabel(kind: NotifyKind): string {
+  const need = RECEIVE_AREA[kind]
+  return need === 'SUPERADMIN' ? ROLE_LABEL.SUPERADMIN : `${AREA_LABEL[need.area]} ${LEVEL_LABEL[need.level]}`
+}
+
+/**
+ * 어떤 알림이든 받을 수 있는 계정의 후보 — 최고 관리자와 받은 권한이 하나라도 있는 계정. 아무 권한도 없는 일반 임직원은
+ * 어떤 알림도 받지 않으므로(E-3) 고를 거리에도 올리지 않는다. 실제 권한은 `permsOf` 로 읽는다(05-questions X-3).
+ */
+async function receiverCandidates(): Promise<Ctx[]> {
+  const [supers, members, grants] = await Promise.all([
+    prisma.user.findMany({ where: { role: 'SUPERADMIN' }, select: { id: true } }),
+    prisma.userPermGroup.findMany({ select: { userId: true }, distinct: ['userId'] }),
+    prisma.userPermGrant.findMany({ select: { userId: true }, distinct: ['userId'] }),
+  ])
+  const ids = [...new Set([...supers.map((u) => u.id), ...members.map((m) => m.userId), ...grants.map((g) => g.userId)])]
+  return [...(await permsOf(prisma, ids)).values()]
+}
+
 /** 받는 계정 정하기 표. 알림 종류 10줄(03-flows 17 의 순서). */
 export async function listReceiverRows(ctx: Ctx): Promise<ReceiverRowDto[]> {
   requireAssign(ctx)
-  const [users, set, slack] = await Promise.all([
-    // 일반 임직원은 어떤 알림도 받지 않는다(E-3). 고를 거리에도 올리지 않는다.
-    prisma.user.findMany({
-      where: { role: { in: ROLES_THAT_RECEIVE } },
-      select: { id: true, role: true },
-      orderBy: { email: 'asc' },
-    }),
+  const [people, set, slack] = await Promise.all([
+    receiverCandidates(),
     prisma.notificationReceiver.findMany({ select: { kind: true, userId: true } }),
     readSlackKinds(),
   ])
-  const labels = await listAccountLabels(users.map((u) => u.id))
+  const labels = await listAccountLabels(people.map((c) => c.userId))
+  const named = people
+    .map((c) => ({ ctx: c, label: labels.get(c.userId) ?? c.userId }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'ko'))
 
-  return NOTIFY_KINDS.map((kind) => {
-    const can = (role: Role) => canReceiveNotification(asRole(role), kind)
-    return {
-      kind,
-      slack: slack.includes(kind),
-      roles: ROLES_THAT_RECEIVE.filter(can),
-      candidates: users
-        .filter((u) => can(u.role as Role))
-        .map((u) => ({ userId: u.id, label: labels.get(u.id) ?? u.id, role: u.role as Role })),
-      receiverIds: set.filter((r) => r.kind === kind).map((r) => r.userId),
-    }
-  })
+  return NOTIFY_KINDS.map((kind) => ({
+    kind,
+    slack: slack.includes(kind),
+    need: needLabel(kind),
+    candidates: named.filter((p) => canReceive(p.ctx, kind)).map((p) => ({ userId: p.ctx.userId, label: p.label })),
+    receiverIds: set.filter((r) => r.kind === kind).map((r) => r.userId),
+  }))
 }
 
 /**
@@ -203,13 +214,13 @@ export async function setReceivers(ctx: Ctx, input: { kind: string; userIds: str
   const kind = input.kind
   const ids = [...new Set(input.userIds)]
 
-  const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, role: true } })
-  if (users.length !== ids.length) throw new Invalid('없는 계정이 들어 있습니다.')
-  const refused = users.filter((u) => !canReceiveNotification({ userId: u.id, role: u.role as Role, personId: null }, kind))
+  const ctxs = await permsOf(prisma, ids)
+  if (ctxs.size !== ids.length) throw new Invalid('없는 계정이 들어 있습니다.')
+  const refused = [...ctxs.values()].filter((c) => !canReceive(c, kind))
   if (refused.length > 0) {
-    const labels = await listAccountLabels(refused.map((u) => u.id))
+    const labels = await listAccountLabels(refused.map((c) => c.userId))
     throw new Invalid(
-      `${refused.map((u) => labels.get(u.id) ?? u.id).join(', ')} 은(는) "${common.notifyKind[kind]}" 알림을 볼 권한이 없어 받을 수 없습니다.`,
+      `${refused.map((c) => labels.get(c.userId) ?? c.userId).join(', ')} 은(는) "${common.notifyKind[kind]}" 알림을 볼 권한이 없어 받을 수 없습니다.`,
     )
   }
 

@@ -42,7 +42,8 @@ function AttrLines({ title, items, unit }: { title: string; items: MovedAttrDto[
   )
 }
 
-export function ClassEditor({ tree, canManage }: { tree: ClassNodeDto[]; canManage: boolean }) {
+/** `canDelete` — 분류 지우기는 `classification` 삭제다(05-questions U3-9). 고치기 · 옮기기는 수정이다. */
+export function ClassEditor({ tree, canManage, canDelete }: { tree: ClassNodeDto[]; canManage: boolean; canDelete: boolean }) {
   const router = useRouter()
   const rows = flatten(tree)
   const [error, setError] = useState('')
@@ -195,10 +196,12 @@ export function ClassEditor({ tree, canManage }: { tree: ClassNodeDto[]; canMana
                               onClick={() => startEdit(n)}>{ko.edit}</button>
                             <button type="button" className="btn" disabled={busy}
                               onClick={() => startMove(n)}>{ko.move}</button>
-                            <button type="button" className="btn btn--danger" disabled={busy}
-                              onClick={() => send(`/api/classification/classes/${n.id}`, 'DELETE')}>
-                              {ko.remove}
-                            </button>
+                            {canDelete && (
+                              <button type="button" className="btn btn--danger" disabled={busy}
+                                onClick={() => send(`/api/classification/classes/${n.id}`, 'DELETE')}>
+                                {ko.remove}
+                              </button>
+                            )}
                           </>
                         )}
                       </td>

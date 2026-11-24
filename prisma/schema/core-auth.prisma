@@ -26,7 +26,7 @@ model LoginLock {
   userId   String   @id @map("user_id")
   /// 막게 된 사람. 기록용.
   personId String?  @map("person_id") @db.Uuid
-  /// 지금은 PERSON_LEFT 하나.
+  /// PERSON_LEFT(퇴사 처리) · DEFAULT_ACCOUNT(사람의 최고 관리자가 생겨 설치 때의 기본 계정을 막음 — 03-flows 22, 03-decisions 8-2).
   reason   String
   lockedAt DateTime @default(now()) @map("locked_at")
   /// 퇴사 처리한 시스템 운영자의 user.id.
@@ -35,17 +35,90 @@ model LoginLock {
   @@map("login_lock")
 }
 
+/// 권한 변경 이력(02-data-model "permission_change", 2026-11-23 넓힘 — 03-decisions U-7 · U-11). 보관 5년.
+/// kind 는 ROLE · GROUP_MEMBER · GROUP_GRANT · USER_GRANT · VISIBILITY · IP_RESTRICT · SUPERADMIN · MANAGER(CHECK).
+/// reason 은 비울 수 없다(화면의 "변경 사유 (필수)"). changedBy 는 source = SYSTEM 일 때만 비운다(05-questions U3-4, CHECK).
 model PermissionChange {
-  id         String   @id @default(uuid()) @db.Uuid
-  userId     String   @map("user_id")
-  changedBy  String   @map("changed_by")
-  beforeRole String?  @map("before_role")
-  afterRole  String   @map("after_role")
-  reason     String?
-  at         DateTime @default(now())
+  id            String   @id @default(uuid()) @db.Uuid
+  kind          String
+  targetUserId  String?  @map("target_user_id")
+  targetGroupId String?  @map("target_group_id") @db.Uuid
+  /// 바뀐 부분의 전 · 후 전체. 그룹 구성 변경은 after.affected 에 실제 권한이 바뀐 사람을 함께 적는다.
+  before        Json?
+  after         Json
+  reason        String
+  changedBy     String?  @map("changed_by")
+  /// USER · SYSTEM(마이그레이션 · 스케줄 작업).
+  source        String   @default("USER")
+  at            DateTime @default(now())
 
-  @@index([userId, at])
+  @@index([at])
+  @@index([targetUserId, at])
   @@map("permission_change")
+}
+
+/// 권한 그룹(02-data-model "권한 그룹 넷", 03-decisions U-7). builtIn 은 마이그레이션이 만든 "자산 담당자" 표시일 뿐이다 —
+/// 이름 · 구성 모두 바꿀 수 있다. 소속 인원이 있으면 지울 수 없다(user_perm_group 의 외래 키가 막는다).
+model PermGroup {
+  id          String           @id @default(uuid()) @db.Uuid
+  name        String           @unique
+  description String?
+  builtIn     Boolean          @default(false) @map("built_in")
+  version     Int              @default(0)
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  grants      PermGroupGrant[]
+  members     UserPermGroup[]
+
+  @@map("perm_group")
+}
+
+/// 그룹이 항목마다 주는 단계. level 1 조회 · 2 수정 · 3 삭제, 위 단계가 아래를 포함한다(03-decisions 7-1).
+/// 없음은 줄을 두지 않는다. area 와 level 의 값 범위는 CHECK 가 막고, 항목의 최고 단계는 service 가 막는다.
+model PermGroupGrant {
+  groupId String    @map("group_id") @db.Uuid
+  area    String
+  level   Int
+  group   PermGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, area])
+  @@map("perm_group_grant")
+}
+
+/// 사람의 그룹 소속. userId · assignedBy 는 외래 키 없이 user.id 를 적는다 — user 는 Better Auth 가 다시 만드는 표다.
+/// assignedBy 가 비면 마이그레이션이 넣은 줄이다(permission_change 의 source = SYSTEM 과 짝).
+model UserPermGroup {
+  userId     String    @map("user_id")
+  groupId    String    @map("group_id") @db.Uuid
+  assignedBy String?   @map("assigned_by")
+  assignedAt DateTime  @default(now()) @map("assigned_at")
+  group      PermGroup @relation(fields: [groupId], references: [id], onDelete: Restrict)
+
+  @@id([userId, groupId])
+  @@index([groupId])
+  @@map("user_perm_group")
+}
+
+/// 개별 추가 권한. **더하기만 한다** — 그룹보다 낮은 값은 뜻이 없으므로 service 가 받지 않는다.
+model UserPermGrant {
+  userId    String   @map("user_id")
+  area      String
+  level     Int
+  grantedBy String   @map("granted_by")
+  grantedAt DateTime @default(now()) @map("granted_at")
+
+  @@id([userId, area])
+  @@map("user_perm_grant")
+}
+
+/// IP 제한 대상(2026-11-24, 03-decisions 7-8). 최고 관리자는 넣지 않는다 — 늘 대상이다.
+/// requireCtx 가 Ctx.ipRestricted 를 채울 때와 로그인 훅 · proxy 가 읽는다.
+model IpRestrictedUser {
+  userId  String   @id @map("user_id")
+  addedBy String   @map("added_by")
+  addedAt DateTime @default(now()) @map("added_at")
+
+  @@map("ip_restricted_user")
 }
 
 model IpAllowlist {

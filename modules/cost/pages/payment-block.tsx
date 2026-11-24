@@ -22,13 +22,15 @@ const EMPTY = {
  * 달을 적으면 그 월 환산 행에 결제가 매이고, 그 행은 다시 만들 때 남는다.
  */
 export function PaymentBlock({
-  locale: _locale, contractId, currency, payments, canWrite,
+  locale: _locale, contractId, currency, payments, canWrite, canDelete,
 }: {
   locale: string
   contractId: string
   currency: string
   payments: PaymentDto[]
   canWrite: boolean
+  /** 결제 지우기 — `cost` 삭제(07-permissions). 등록은 수정이다. */
+  canDelete: boolean
 }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -167,7 +169,7 @@ export function PaymentBlock({
                 <th className="num">{ko.colAmountKrw}</th>
                 {foreign && <th>{ko.colFx}</th>}
                 <th>{ko.payNote}</th>
-                {canWrite && (
+                {canDelete && (
                   <th>
                     <span className="sr-only">{ko.remove}</span>
                   </th>
@@ -192,7 +194,7 @@ export function PaymentBlock({
                       </td>
                     )}
                     <td>{p.note ?? '—'}</td>
-                    {canWrite && (
+                    {canDelete && (
                       <td>
                         <button
                           type="button" className="btn btn--danger" disabled={busy}

@@ -135,7 +135,8 @@ test('상단 — 프로필 메뉴는 누르면 열리고 다시 누르면 닫히
   await expect(me).toHaveAttribute('aria-expanded', 'true')
   // 이름 · 이메일, 100 이상의 메뉴, 비밀번호 변경, 로그아웃 순서(rulebook 04-ui)
   await expect(menu.locator('.pop__who')).toContainText(ADMIN.email)
-  await expect(menu.locator('.pop__item')).toHaveText(['일반 설정', '비밀번호 변경', '로그아웃'])
+  // 최고 관리자 설정(120)은 U-3 에서 더했다 — 최고 관리자에게만 보인다
+  await expect(menu.locator('.pop__item')).toHaveText(['일반 설정', '최고 관리자 설정', '비밀번호 변경', '로그아웃'])
   await me.click()
   await expect(menu).toBeHidden()
 

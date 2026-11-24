@@ -1,0 +1,132 @@
+// 권한 판정의 안쪽(단계 U-3, 07-permissions "권한 항목과 단계" · "동작이 어느 항목을 따르나").
+import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { AREAS, MAX_LEVEL, NO_PERMS, SYSTEM_CTX, effectivePerms, isGrantable, type Area, type Perms } from './ctx'
+import * as policy from './policy'
+import { diffPerms, grantsFor, groupRows, levelCounts } from './perm-change'
+import { ASSET_MANAGER, asCtx, asSuper, asUser } from '@/tests/ctx'
+
+describe('조회 · 삭제 단계가 나뉜다(05-questions U3-9)', () => {
+  it('수정만 받은 사람은 지우지 못하고, 조회만 받은 사람은 목록만 본다', () => {
+    const edit = asCtx('u', { software: 2, directory: 2, job_grade: 2, classification: 2 })
+    expect([policy.canManageAccount(edit), policy.canDeleteSoftware(edit)]).toEqual([true, false])
+    expect([policy.canManageDirectory(edit), policy.canDeleteOrg(edit)]).toEqual([true, false])
+    expect([policy.canManageJobGrade(edit), policy.canDeleteJobRole(edit)]).toEqual([true, false])
+    expect([policy.canManageClassification(edit), policy.canDeleteClassification(edit)]).toEqual([true, false])
+    const view = asCtx('u', { loss: 1, asset: 1, export: 1 })
+    expect([policy.canReadLoss(view), policy.canJudgeLoss(view)]).toEqual([true, false])
+    expect([policy.canReadAudit(view), policy.canRunAudit(view)]).toEqual([true, false])
+    expect([policy.canReadExports(view), policy.canExport(view)]).toEqual([true, false])
+  })
+})
+
+describe('단계는 위가 아래를 포함한다(03-decisions 7-1)', () => {
+  it('삭제를 주면 수정 · 조회도 된다 — 수정을 주면 조회도 된다', () => {
+    const del = asCtx('u', { cost: 3 })
+    expect([policy.canSeeCost(del), policy.canManageCost(del), policy.canDeleteContract(del)]).toEqual([true, true, true])
+    const edit = asCtx('u', { cost: 2 })
+    expect([policy.canSeeCost(edit), policy.canManageCost(edit), policy.canDeleteContract(edit)]).toEqual([true, true, false])
+    const read = asCtx('u', { cost: 1 })
+    expect([policy.canSeeCost(read), policy.canManageCost(read), policy.canDeleteContract(read)]).toEqual([true, false, false])
+    expect(policy.canSeeCost(asUser('u'))).toBe(false)
+  })
+
+  it('최고 단계를 넘는 값은 저장되지 않고, 들어와도 판정에서 깎인다', () => {
+    expect(isGrantable('login_log', 2)).toBe(false)
+    expect(isGrantable('login_log', 1)).toBe(true)
+    expect(isGrantable('asset', 0)).toBe(false)
+    expect(effectivePerms([{ area: 'change_log', level: 3 }, { area: 'nope', level: 3 }]).change_log).toBe(1)
+    expect(groupRows({ access_security: 3 }).overMax).toEqual(['access_security'])
+  })
+
+  it('그룹 둘의 권한은 항목마다 높은 쪽을 따른다', () => {
+    const p = effectivePerms([
+      { area: 'asset', level: 1 }, { area: 'cost', level: 3 },
+      { area: 'asset', level: 3 }, { area: 'cost', level: 1 }, { area: 'loss', level: 2 },
+    ])
+    expect(p).toMatchObject({ asset: 3, cost: 3, loss: 2, software: 0 })
+  })
+
+  it('개별 추가는 그룹보다 높은 칸만 — 낮게 고르면 낮출 수 없다고 돌려준다', () => {
+    const fromGroups: Perms = { ...NO_PERMS, asset: 2, cost: 1 }
+    expect(grantsFor({ asset: 2, cost: 3, loss: 1 }, fromGroups)).toEqual({ grants: { cost: 3, loss: 1 }, lowered: [], overMax: [] })
+    expect(grantsFor({ asset: 1 }, fromGroups).lowered).toEqual(['asset'])
+    expect(grantsFor({ change_log: 2 }, fromGroups).overMax).toEqual(['change_log'])
+  })
+
+  it('단계마다 항목 수와 바뀐 항목', () => {
+    expect(levelCounts(ASSET_MANAGER)).toEqual({ delete: 5, edit: 2, read: 4, none: 2 })
+    expect(diffPerms(ASSET_MANAGER, { ...ASSET_MANAGER, cost: 3 })).toEqual([{ area: 'cost', before: 1, after: 3 }])
+  })
+})
+
+/**
+ * 마이그레이션 전후로 옛 ADMIN 이 할 수 있던 일이 같다 — 비용 · 계약만 조회로 내려간다(07-permissions "권한 항목과 단계",
+ * 05-questions U3-1). 2026-11-23 까지의 판정은 "ADMIN 이상" · "SUPERADMIN 만" · "누구나" 셋이었다.
+ */
+describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
+  const am = asCtx('u', ASSET_MANAGER)
+  const obj = { contractId: null, hasCost: false, holderId: 'someone-else' }
+  const call = (name: string, ctx: typeof am) => {
+    const fn = (policy as unknown as Record<string, (...a: unknown[]) => boolean>)[name]!
+    return fn(ctx, obj)
+  }
+
+  /** 2026-11-23 까지 `isAdminOrSuperadmin` 이던 판정 — 자산 담당자가 지금도 한다. */
+  const WAS_ADMIN = [
+    'canManageClassification', 'canReadChangeLog', 'canSeeFullAssetHistory', 'canManageDirectory', 'canManageJobGrade',
+    'canRegisterAsset', 'canWriteAsset', 'canManageAccount', 'canReadAllAccounts', 'canSeeCost', 'canManageEol',
+    'canWriteAttachment', 'canExport', 'canReadExport', 'canReportLost', 'canJudgeLoss', 'canRunAudit', 'canImportAssets',
+    // 조회 · 삭제 단계의 판정(05-questions U3-9) — 옛 ADMIN 은 한 판정으로 함께 하던 일이다
+    'canDeleteSoftware', 'canDeleteOrg', 'canDeleteJobRole', 'canDeleteClassification', 'canReadLoss', 'canReadAudit', 'canReadExports',
+  ]
+  /** 비용 · 계약만 조회로 내려갔다 — 최고 관리자가 그룹에서 삭제로 올리면 지금과 같아진다. */
+  const COST_EDIT = ['canManageCost', 'canDeleteContract']
+  /** 2026-11-23 까지도 최고 관리자 전용이던 판정 — 자산 담당자는 지금도 못 한다. */
+  const SUPER_ONLY = [
+    'canMarkPersonLeft', 'canDisposeAsset', 'canSeeLoginLog', 'canManageIpGuard', 'canReleaseBlock', 'canRevertImport',
+    'canAssignNotification', 'canManagePermissions', 'canSetSuperadmin', 'canSetIpRestriction', 'notifiesNewDevice',
+    'canReadIpGuard', 'canAddIpAllow',
+  ]
+
+  it('옛 ADMIN 의 판정은 자산 담당자도 한다', () => {
+    for (const n of WAS_ADMIN) expect(call(n, am), n).toBe(true)
+  })
+
+  it('비용 · 계약 편집 · 지우기만 내려갔다 — cost 삭제를 더하면 같아진다', () => {
+    for (const n of COST_EDIT) expect(call(n, am), n).toBe(false)
+    for (const n of COST_EDIT) expect(call(n, asCtx('u', { ...ASSET_MANAGER, cost: 3 })), n).toBe(true)
+  })
+
+  it('최고 관리자 전용이던 것은 지금도 자산 담당자가 못 한다', () => {
+    for (const n of SUPER_ONLY) expect(call(n, am), n).toBe(false)
+    for (const n of SUPER_ONLY) expect(call(n, asSuper('u')), n).toBe(true)
+  })
+
+  it('목록이 policy.ts 의 판정을 빠짐없이 덮는다 — 새 판정이 생기면 여기에 줄을 더한다', () => {
+    const always = ['canReadClassification', 'canReadDirectory', 'canReadAsset', 'canReadSoftware', 'canReadEol', 'canReadAttachment', 'canReadInbox']
+    const special = ['isSuperadmin', 'isIpRestricted', 'canReceive']
+    const exported = Object.entries(policy).filter(([, v]) => typeof v === 'function').map(([k]) => k).sort()
+    expect(exported).toEqual([...WAS_ADMIN, ...COST_EDIT, ...SUPER_ONLY, ...always, ...special].sort())
+  })
+
+  it('마이그레이션이 넣는 "자산 담당자" 의 단계가 07-permissions 의 기본값과 같다', () => {
+    const sql = readFileSync(join(process.cwd(), 'prisma/migrations/20261124053000_permission_groups/migration.sql'), 'utf8')
+    const block = /CROSS JOIN \(VALUES([\s\S]*?)\) AS v\(area, level\)/.exec(sql)
+    expect(block, 'migration.sql 에서 자산 담당자 단계를 못 읽었다').not.toBeNull()
+    const got = Object.fromEntries([...block![1]!.matchAll(/\('(\w+)',\s*(\d)\)/g)].map((m) => [m[1], Number(m[2])]))
+    const want = Object.fromEntries(AREAS.filter((a) => ASSET_MANAGER[a] > 0).map((a) => [a, ASSET_MANAGER[a]]))
+    expect(got).toEqual(want)
+  })
+})
+
+describe('시스템 ctx(05-questions X-4)', () => {
+  it('모든 항목 최고 단계, 역할은 USER, 사람 아님, IP 제한 아님', () => {
+    expect(SYSTEM_CTX).toMatchObject({ role: 'USER', personId: null, ipRestricted: false, visibility: {} })
+    for (const a of AREAS) expect(SYSTEM_CTX.perms[a as Area], a).toBe(MAX_LEVEL[a as Area])
+    expect(policy.canDeleteContract(SYSTEM_CTX)).toBe(true)
+    // 최고 관리자 전용 동작은 시스템 ctx 로도 하지 않는다 — 사람이 해야 하는 일이다
+    expect(policy.canDisposeAsset(SYSTEM_CTX)).toBe(false)
+  })
+})

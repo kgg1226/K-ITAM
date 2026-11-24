@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
-import { canManageAccount, canManageCost, canReadAllAccounts, canSeeCost } from '@/core/domain/auth/policy'
+import { canDeleteSoftware, canManageAccount, canManageCost, canReadAllAccounts, canSeeCost } from '@/core/domain/auth/policy'
 import { dayClass, dayText, kstToday } from '@/core/domain/day'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { getAssignChoices, getSoftware, listAccounts } from '@/modules/account/reads'
@@ -53,7 +53,7 @@ export default async function SoftwareDetailPage(props: {
           </h1>
           <p className="contract__vendor">{software.vendor ?? '—'}</p>
         </div>
-        {canWrite && <SoftwareEdit software={software} />}
+        {canWrite && <SoftwareEdit software={software} canDelete={canDeleteSoftware(ctx)} />}
       </header>
 
       {software.note && <p className="software-detail__note">{software.note}</p>}
@@ -62,6 +62,7 @@ export default async function SoftwareDetailPage(props: {
         softwareId={id}
         plans={software.plans}
         canWrite={canWrite}
+        canDelete={canDeleteSoftware(ctx)}
         showPrice={showCost}
       />
 

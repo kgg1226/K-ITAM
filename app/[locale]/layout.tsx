@@ -1,6 +1,7 @@
 import { optionalCtx } from '@/core/auth/require-ctx'
 import { navMatches, navSections, profileMenuOf, tabsOf } from '@/core/slots'
-import { canReadInbox, displayRoleOf } from '@/core/domain/auth/policy'
+import { canReadInbox, isSuperadmin } from '@/core/domain/auth/policy'
+import { groupNamesOf } from '@/core/app/access/perms'
 import { shouldSuggestIpGuard } from '@/core/app/access/notice'
 import { bellOf } from '@/core/app/notify/inbox'
 import { myAccount } from '@/core/app/account/names'
@@ -26,11 +27,14 @@ export default async function LocaleLayout(props: LayoutProps<'/[locale]'>) {
   const matches = navMatches(ctx)
   // IP 제한 설정 권유(03-flows 2). 설정 화면이 메뉴에 있을 때만 — 모듈을 지우면 띠도 사라진다.
   const ipHref = tabsOf(ctx, '/settings/ip').find((n) => n.href === '/settings/ip')?.href
-  const [suggestIp, bell, me] = await Promise.all([
+  const [suggestIp, bell, me, groups] = await Promise.all([
     ipHref ? shouldSuggestIpGuard(ctx) : false,
     canReadInbox(ctx) ? bellOf(ctx) : null,
     myAccount(ctx.userId),
+    isSuperadmin(ctx) ? Promise.resolve([]) : groupNamesOf(ctx.userId),
   ])
+  // 역할 칸 — 최고 관리자, 아니면 든 권한 그룹 이름(시안 AdminSettings "자산 담당자"), 그룹이 없으면 일반 사용자.
+  const roleLabel = isSuperadmin(ctx) ? ROLE_LABEL.SUPERADMIN : groups.join(' · ') || ROLE_LABEL.USER
 
   return (
     <div className="shell">
@@ -52,7 +56,7 @@ export default async function LocaleLayout(props: LayoutProps<'/[locale]'>) {
           matches={matches}
           locale={locale}
           bell={bell}
-          me={{ name: me?.name || me?.email || '', email: me?.email ?? '', roleLabel: ROLE_LABEL[displayRoleOf(ctx)] ?? '' }}
+          me={{ name: me?.name || me?.email || '', email: me?.email ?? '', roleLabel }}
           profileMenu={profileMenuOf(ctx)}
         />
         <main>

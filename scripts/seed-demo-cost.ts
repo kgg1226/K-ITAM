@@ -4,13 +4,14 @@
  * 화면이 실제와 다른 숫자를 보게 된다.
  */
 import { prisma } from '@/core/infra/db'
-import type { Ctx } from '@/core/domain/auth/ctx'
+import { roleCtx } from '@/core/domain/auth/ctx'
 import { dayOf, kstToday } from '@/core/domain/day'
 import { assignAccount, createPlan, createSoftware } from '@/modules/account/service'
 import { changePersonStatus, createPerson } from '@/modules/directory/service'
 import { createContract, createPayment, terminateContract } from '@/modules/cost/service'
 
-const ctx: Ctx = { userId: 'seed', role: 'SUPERADMIN', personId: null }
+// 예시 데이터를 넣는 사람 — 최고 관리자로 넣는다. 이력에는 수행자 'seed' 로 남는다.
+const ctx = roleCtx('seed', 'SUPERADMIN')
 
 function day(n: number): string {
   const d = new Date(`${kstToday()}T00:00:00.000Z`)

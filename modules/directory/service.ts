@@ -1,7 +1,7 @@
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  canManageDirectory, canMarkPersonLeft, canReadDirectory,
+  canDeleteJobRole, canDeleteOrg, canManageDirectory, canManageJobGrade, canMarkPersonLeft, canReadDirectory,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
@@ -30,6 +30,21 @@ function requireRead(ctx: Ctx) {
 
 function requireManage(ctx: Ctx) {
   if (!canManageDirectory(ctx)) throw new Forbidden()
+}
+
+/** 조직 지우기는 `directory` 삭제다(05-questions U3-9). */
+function requireDeleteOrg(ctx: Ctx) {
+  if (!canDeleteOrg(ctx)) throw new Forbidden()
+}
+
+/** 직무 지우기는 `job_grade` 삭제다(05-questions U3-9). */
+function requireDeleteJobRole(ctx: Ctx) {
+  if (!canDeleteJobRole(ctx)) throw new Forbidden()
+}
+
+/** 직무 · CIA 점수 편집은 `job_grade` 권한이다 — 임직원 · 조직 편집(`directory`)과 따로 준다(05-questions X-2). */
+function requireJobGrade(ctx: Ctx) {
+  if (!canManageJobGrade(ctx)) throw new Forbidden()
 }
 
 // ── 임직원 ────────────────────────────────────────────
@@ -463,7 +478,7 @@ export async function updateOrg(
 
 /** 소속 임직원이나 하위 조직이 있으면 막는다 — docs/screens.md. */
 export async function deleteOrg(ctx: Ctx, id: string): Promise<void> {
-  requireManage(ctx)
+  requireDeleteOrg(ctx)
   await prisma.$transaction(async (tx) => {
     const row = await tx.org.findUnique({ where: { id } })
     if (!row) throw new NotFound(id)
@@ -501,7 +516,7 @@ export async function createJobRole(
   ctx: Ctx,
   input: { name: string; cia: Cia },
 ): Promise<void> {
-  requireManage(ctx)
+  requireJobGrade(ctx)
   const name = input.name.trim()
   if (!name) throw new Invalid('이름을 입력해야 합니다.')
   if (!isCia(input.cia)) throw new Invalid('등급은 1~3 이어야 합니다.')
@@ -553,7 +568,7 @@ export async function regradeRemaining(
   ctx: Ctx,
   jobRoleId: string,
 ): Promise<{ regraded: number; skipped: number }> {
-  requireManage(ctx)
+  requireJobGrade(ctx)
   const role = await prisma.jobRole.findUnique({ where: { id: jobRoleId } })
   if (!role) throw new NotFound(jobRoleId)
   const cia = { c: role.ciaC as 1 | 2 | 3, i: role.ciaI as 1 | 2 | 3, a: role.ciaA as 1 | 2 | 3 }
@@ -571,7 +586,7 @@ export async function updateJobRole(
   ctx: Ctx,
   input: { id: string; version: number; name?: string; cia?: Cia; order?: number },
 ): Promise<{ regraded: number }> {
-  requireManage(ctx)
+  requireJobGrade(ctx)
   const name = input.name?.trim()
   if (input.name !== undefined && !name) throw new Invalid('이름을 입력해야 합니다.')
   if (input.cia !== undefined && !isCia(input.cia)) throw new Invalid('등급은 1~3 이어야 합니다.')
@@ -618,7 +633,7 @@ export async function updateJobRole(
 }
 
 export async function deleteJobRole(ctx: Ctx, id: string): Promise<void> {
-  requireManage(ctx)
+  requireDeleteJobRole(ctx)
   await prisma.$transaction(async (tx) => {
     const row = await tx.jobRole.findUnique({ where: { id } })
     if (!row) throw new NotFound(id)

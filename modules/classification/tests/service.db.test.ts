@@ -8,9 +8,10 @@ import { Conflict, Forbidden } from '@/core/domain/errors'
 import {
   createAttrDef, createClass, deleteClass, listAttrDefs, listClassTree, updateClass,
 } from '../service'
+import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
-const admin: Ctx = { userId: 'u-admin', role: 'ADMIN', personId: null }
-const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
+const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
+const user: Ctx = asUser('u-user')
 
 beforeEach(async () => {
   // CASCADE 를 쓰지 않는다. asset.class_id FK 때문에 asset·asset_event·attachment 까지 비워진다.

@@ -9,6 +9,7 @@ import { createPerson } from '@/modules/directory/service'
 import {
   applyImport, createImport, discardImport, getImportPreview, getRevertPlan, listImports, revertImport, runImportCleanup,
 } from '../service'
+import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
 
 /** 적용 중 칸 변경을 일부러 실패시키는 스위치 — 앞 행까지 모두 되돌아가는지 본다(03-flows 14). */
 const fault = vi.hoisted(() => ({ updateAfter: -1, updates: 0, failLog: false }))
@@ -34,9 +35,9 @@ vi.mock('@/core/app/record/change-log', async (importOriginal) => {
   }
 })
 
-const admin: Ctx = { userId: 'u-admin', role: 'ADMIN', personId: null }
-const su: Ctx = { userId: 'u-su', role: 'SUPERADMIN', personId: null }
-const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
+const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
+const su: Ctx = asSuper('u-su')
+const user: Ctx = asUser('u-user')
 
 beforeEach(cleanDb)
 afterEach(() => { fault.updateAfter = -1; fault.updates = 0; fault.failLog = false })
