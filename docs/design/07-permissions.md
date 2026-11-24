@@ -113,7 +113,7 @@
 | 임직원 등록·수정 · 조직 편집 | — | `directory` 수정 |
 | 퇴사 처리 · 퇴사 되돌리기 · 파기 | — | 최고 관리자 |
 | 직무 · CIA 점수 · 기본 라이선스 · 점수 기준 문구 편집 | — | `job_grade` 수정 |
-| 직무 기본 라이선스 자동 요청 켜기 · 끄기 (관리자 설정 › 일반) | — | `software` 수정 (2026-11-25, 05-questions U8-2 (나)) |
+| 직무 기본 라이선스 자동 요청 켜기 · 끄기 (관리자 설정 › 라이선스) | — | `software` 수정 (2026-11-25, 05-questions U8-2 (나)) |
 | 분류·속성 정의 (옮기기 포함) | — | `classification` 수정 (지우기는 `classification` 삭제) |
 | 변경 이력 조회 · 내보내기 | — | `change_log` 조회 |
 | 보안 지원 종료 조회 | 전체 | — |
@@ -292,7 +292,7 @@ export const canEditCompany = (ctx: Ctx) => canEdit(ctx, 'company') // 회사명
 export const canReadNotifySettings = (ctx: Ctx) => canRead(ctx, 'notify') // 알림 · Slack 탭. 수신 계정 지정 · Slack 발송 · 시험 발송은 canAssignNotification(notify 수정)
 /** 프로필 메뉴의 "관리자 설정" — 탭이 하나라도 열릴 때만(열 수 없는 메뉴는 올리지 않는다) */
 export const canOpenAdminSettings = (ctx: Ctx) =>
-  canReadCompany(ctx) || canReadNotifySettings(ctx) || canReadIpGuard(ctx) || canManageAccount(ctx) // 일반 탭(U-8)
+  canReadCompany(ctx) || canReadNotifySettings(ctx) || canReadIpGuard(ctx) || canManageAccount(ctx) // 라이선스 탭(U-8, 리뷰 34)
 export const canReadInbox = (_ctx: Ctx) => true // 알림함은 늘 자기 줄만 읽는다(05-questions X-5)
 /** 할당 · 해제 요청 보내기와 자기 요청 취소 — 자기 것만(05-questions U5-8). 권한 항목과 관계없다 */
 export const canRequestAccount = (ctx: Ctx, req: { personId: string }) =>
