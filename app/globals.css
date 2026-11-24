@@ -1430,6 +1430,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 
 .login__company { margin: -4px 0 16px; font-size: 13px; color: var(--tx3); }
 .ip-guard__blocks { margin-top: 28px; }
+.ip-guard__session { margin-top: 28px; }
+.ip-guard__session-value { margin: 6px 0 4px; font-weight: 600; }
 
 /* ── 띠 — 지금 해야 할 일이 있을 때만 (design-system "띠") ─────────── */
 .band {
