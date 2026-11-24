@@ -1,16 +1,20 @@
 model AppSetting {
-  id             Int      @id @default(1)
-  companyName    String   @default("회사명")
-  logoS3Key      String?  @map("logo_s3_key")
-  assetNoFormat  String   @default("{분류}-{YYYY}-{seq:4}") @map("asset_no_format")
-  assetNoSeq     Int      @default(0) @map("asset_no_seq")
+  id                     Int       @id @default(1)
+  companyName            String    @default("회사명")
+  logoS3Key              String?   @map("logo_s3_key")
+  assetNoFormat          String    @default("{분류}-{YYYY}-{seq:4}") @map("asset_no_format")
+  assetNoSeq             Int       @default(0) @map("asset_no_seq")
   /// 채널별로 보낼 알림 종류. Slack 으로도 보낼 종류의 목록이 여기 한 곳에 있다(03-decisions 5-2, 03-flows 17).
   /// 기본값이 5-2 의 기본 5종이다. 코드는 이 값을 읽고 목록을 따로 적지 않는다.
-  notifyChannels Json     @default("{\"slack\":[\"LOST_REPORTED\",\"WIPE_REQUIRED\",\"AUDIT_ESCALATED\",\"IP_BLOCKED\",\"NEW_DEVICE\"]}") @map("notify_channels")
+  notifyChannels         Json      @default("{\"slack\":[\"LOST_REPORTED\",\"WIPE_REQUIRED\",\"AUDIT_ESCALATED\",\"IP_BLOCKED\",\"NEW_DEVICE\"]}") @map("notify_channels")
   /// 정보 공개 범위(07-permissions "정보 공개 범위", 02-data-model). { "asset.holder": { "general": false, "manager": true }, … }.
   /// 열쇠가 없으면 그 정보를 가진 모듈이 선언한 기본값을 쓴다. 바꾸면 permission_change(VISIBILITY)에 남는다.
-  visibility     Json     @default("{}")
-  updatedAt      DateTime @updatedAt @map("updated_at")
+  visibility             Json      @default("{}")
+  /// CIA 점수 기준 문구(03-decisions 7-7). 비면 directory 의 기본 문구. directory 가 job_grade 수정 권한으로 쓴다
+  ciaCriteria            Json?     @map("cia_criteria")
+  /// 직무 기본 라이선스 자동 요청을 켠 시각(05-questions U8-2 (나)). 비면 꺼짐. account 가 software 수정 권한으로 켜고 끈다
+  jobDefaultRequestsFrom DateTime? @map("job_default_requests_from")
+  updatedAt              DateTime  @updatedAt @map("updated_at")
 
   @@map("app_setting")
 }

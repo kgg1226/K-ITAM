@@ -23,7 +23,7 @@ import {
 import { assertLeafClass, getClassCode, getClassPath, listResolvedAttrDefs, validateAttrs } from '@/modules/classification/reads'
 import { actorLabelerFor, getAssignTarget, listAssignablePeople } from '@/modules/directory/reads'
 import type {
-  AssetDetailDto, AssetRowDto, AttachmentDto, DashboardDto, IncidentStatus, ManagerCandidateDto, OpStatus,
+  AssetDetailDto, AssetRowDto, AttachmentDto, DashboardDto, IncidentStatus, ManagerCandidateDto, OpStatus, PersonAssetDto,
 } from './dto'
 import { actionsFor, daysUntil } from './rules'
 import { fields, holderOf, pickName } from './visibility'
@@ -838,4 +838,36 @@ export async function runAssetEventCleanup(now = new Date()): Promise<{ deleted:
     return r.count
   })
   return { deleted, before }
+}
+
+// ── 임직원 상세의 보유 자산 (단계 U-8) ──────────────────
+
+/**
+ * 임직원 상세의 "보유 자산" 조각(screens.md "임직원 상세", 05-questions U8-4 (가)). 그 사람이 쓰는 자산(폐기 제외)과 할당일.
+ * **사람으로 거른 자산 목록이라 자산 사용자(`asset.holder`)를 드러낸다** — 그 사람에 대해 사용자 이름이 보이면 다 보이고(본인 ·
+ * 관리 권한 · 공개), 아니면 내가 관리 책임자인 자산만 보인다. 보일 것이 없으면 `null` — 조각을 그리지 않는다.
+ */
+export async function listPersonAssets(ctx: Ctx, personId: string): Promise<PersonAssetDto[] | null> {
+  requireRead(ctx)
+  const seeAll = canSeeField(ctx, fields.holder, { holderId: personId })
+  const assets = await prisma.asset.findMany({
+    where: { holderId: personId, opStatus: { not: 'DISPOSED' } },
+    select: { id: true, assetNo: true, name: true, managerId: true },
+    orderBy: { assetNo: 'asc' },
+    take: 500,
+  })
+  const shown = seeAll ? assets : assets.filter((a) => canSeeField(ctx, fields.holder, { holderId: personId, managerId: a.managerId }))
+  if (!seeAll && shown.length === 0) return null
+  // 할당일 — 그 자산의 가장 최근 할당 이력(지금 사용자에게 준 것)
+  const events = shown.length === 0 ? [] : await prisma.assetEvent.findMany({
+    where: { assetId: { in: shown.map((a) => a.id) }, type: 'ASSIGN' },
+    orderBy: [{ occurredAt: 'desc' }, { seq: 'desc' }],
+    select: { assetId: true, occurredAt: true },
+  })
+  const assignedAt = new Map<string, Date>()
+  for (const e of events) if (!assignedAt.has(e.assetId)) assignedAt.set(e.assetId, e.occurredAt)
+  return shown.map((a) => {
+    const at = assignedAt.get(a.id)
+    return { id: a.id, assetNo: a.assetNo, name: a.name, assignedOn: at ? kstToday(at) : null }
+  })
 }

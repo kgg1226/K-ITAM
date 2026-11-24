@@ -61,6 +61,7 @@ export const common = {
   /** 할당 · 해제 요청(06-glossary 상태값, 단계 U-5) */
   accountRequestKind: { ASSIGN: '할당', RELEASE: '해제' },
   accountRequestStatus: { PENDING: '대기', DONE: '처리됨', REJECTED: '거절', CANCELLED: '취소' },
+  accountRequestSource: { SELF: '본인 요청', JOB_DEFAULT: '직무 기본 · 자동' },
   /** 02-terms 확정 — 코드 이름 `softwareType`, INTERNAL 은 "내부 시스템". */
   softwareType: { SAAS: 'SaaS', INTERNAL: '내부 시스템', PACKAGE: '패키지' },
   /** 운영 상태. 자산 화면과 CSV 가져오기(열 값으로 읽음)가 함께 쓴다(단계 7). */
