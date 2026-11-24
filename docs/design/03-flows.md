@@ -822,6 +822,7 @@ flowchart TB
 |---|---|---|---|---|
 | 할당·해제 요청 | `ACCOUNT_REQUEST` | **그 소프트웨어의 관리 책임자.** 없으면 `software` 관리 권한자 가운데 받는 계정으로 정한 사람, 그도 없으면 최고 관리자 | 계정 할당·해제 | — |
 | 관리 책임자 처리 내역 | `MANAGER_ACTION` | **최고 관리자 전원** (끌 수 없다) | 권한 관리 | — |
+| 관리 책임 이관 요청 | `MANAGER_TRANSFER` | **지정된 사람 한 명** (끌 수 없다, 2026-11-24 03-decisions 8-3) | — (받는 사람 본인) | — |
 
 Slack 열의 "보냄" 다섯은 5-2 의 기본 5종이다. 이 목록은 코드에 적지 않고 **설정 값 한 곳**(`app_setting.notifyChannels.slack`)에 둔다 — 나중에 일반 설정 화면이 그 값만 고치면 되게. 코드는 그 값을 읽는다. 기본값은 마이그레이션이 넣는다.
 
@@ -988,6 +989,31 @@ flowchart TB
 | 처리 | 관리 책임자 또는 `software` 관리 권한자가 "할당" · "해제" · "거절" 을 누른다. 할당·해제는 지금의 `assignAccount` · `releaseAccount` 를 **같은 트랜잭션에서** 부른다 — 요청 상태 · 계정 · 이력이 함께 바뀐다(절대 규칙 6). 좌석을 넘기면 지금처럼 경고하고 진행한다(10 "좌석을 넘겨 할당할 때") |
 | 기록 | `change_log` 의 `after` 에 `byManager`(관리 책임자로서 처리했는가) · `requestId` · 경로(`소프트웨어 상세 › 할당·해제 요청`)를 함께 남긴다. 변경 이력 화면은 이것으로 "관리 책임자" 꼬리표와 경로를 보인다 |
 | 보고 | **관리 책임자 자격으로 처리했으면** 커밋 뒤 `MANAGER_ACTION` 을 최고 관리자 전원에게 보낸다 — 누가 · 무엇을 · 언제 · 어떤 경로로. `software` 관리 권한으로 처리했으면 보내지 않는다(이미 위임받은 사람이다) |
+
+### 관리 책임자 지정과 이관 확인 (2026-11-24, 03-decisions 8-3 — 1안 + 이관 확인)
+
+관리 책임자는 **최고 관리자만 지정**하고, **받는 사람이 "이관 확인" 을 눌러야 맡는다.** 소프트웨어 · 하드웨어 자산 · 공용 계정이 같다. 처음 지정할 때도 같다.
+
+```mermaid
+flowchart LR
+  A["최고 관리자<br/>관리 책임자 변경 · 사유"] --> B["대기 칸에 받는 사람<br/>permission_change(MANAGER · 요청)"]
+  B --> C["받는 사람에게 알림<br/>MANAGER_TRANSFER"]
+  C --> D{"객체 화면의<br/>이관 확인 상자"}
+  D -->|이관 확인| E["managerId 로 옮김 · 대기 칸 비움<br/>permission_change(MANAGER · 확인) + 객체 이력"]
+  D -->|거절| F["대기 칸 비움<br/>최고 관리자에게 MANAGER_ACTION"]
+```
+
+| 경우 | 무엇이 일어나나 |
+|---|---|
+| 지정 | 최고 관리자가 객체 화면의 "관리 책임자 · 변경" 에서 사람과 **사유**를 고른다. 대기 칸(`managerPendingId` · `sharedAccountResponsiblePendingId`)에 넣고 `permission_change`(`MANAGER`, 단계 "요청")를 같은 트랜잭션에 남긴다. 커밋 뒤 받는 사람에게 `MANAGER_TRANSFER` 를 보낸다 |
+| 확인 전 | **지금 관리 책임자가 그대로 맡는다.** 객체 화면 머리에 "이관 대기 — {받는 사람}" 을 보인다 |
+| 이관 확인 | 받는 사람이 알림을 눌러 객체 화면으로 가면 "관리 책임 이관 요청 — 확인 / 거절" 상자가 보인다(대기 칸이 자기 `personId` 일 때만). 확인하면 대기 칸을 관리 책임자 칸으로 옮기고 비운다. `permission_change`(단계 "확인")와 객체 이력(자산은 `asset_event` 의 `MANAGER_CHANGE`, 소프트웨어 · 공용 계정은 `change_log` 의 `SOFTWARE_MANAGER_CHANGE`)을 한 트랜잭션에 남긴다 |
+| 거절 | 대기 칸을 비우고 `permission_change`(단계 "거절")를 남긴다. 커밋 뒤 최고 관리자 전원에게 `MANAGER_ACTION` 을 보낸다 |
+| 취소 | 최고 관리자가 대기 중인 지정을 거둔다. `permission_change`(단계 "취소") |
+| 받을 수 없는 사람 | 로그인 계정이 없거나 `personId` 가 이어지지 않았거나 재직(`ACTIVE` · `ON_LEAVE`)이 아니면 지정할 수 없다(05-questions U5-1). 대기 중에 퇴사하면 `account-default-requests` 와 같은 정리 작업이 대기 칸을 비운다 |
+
+- 확인 판정은 `canAcceptManager(ctx, o)` = `o.managerPendingId === ctx.personId` 하나다(07-permissions "코드"). 권한 항목과 관계없다.
+- `MANAGER_TRANSFER` 는 받는 사람 한 명에게만 가고 끌 수 없다. 03-flows 17 "단계 U 에서 더할 알림" 에 줄이 있다.
 
 ### 직무 기본 라이선스 요청 (2026-11-24, 03-decisions 7-9 — 3안)
 

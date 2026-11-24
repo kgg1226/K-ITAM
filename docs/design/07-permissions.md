@@ -66,6 +66,7 @@
 | 퇴사 처리 · 퇴사 되돌리기 · 파기 | 로그인 계정을 막고 개인정보를 가린다(03-flows 18) |
 | CSV 가져오기 되돌리기 | 여러 자산을 한 번에 되돌린다 |
 | 로그인 계정 만들기 | 아래 "계정은 어디서 생기나" |
+| 관리 책임자 지정 · 취소 (2026-11-24, 03-decisions 8-3) | 그 객체의 수정 권한을 주는 일이다. 받는 사람이 "이관 확인" 을 눌러야 맡는다(03-flows 21) |
 | 최고 관리자 지정 · 해제 (2026-11-24, 03-decisions 8-2) | 사용자별 권한 화면에서 사유를 적고 한다. 마지막 한 명은 해제할 수 없다. 대상의 세션을 끊는다 |
 | 허용 IP 고치기 · 지우기 · IP 제한 전체 끄기 (2026-11-24, 03-decisions 8-1) | 목록을 줄이면 최고 관리자가 잠길 수 있다. 넘겨받은 사람은 조회 · 추가 · 차단 해제만 한다 — 추가로는 아무도 잠기지 않는다 |
 | IP 제한 대상 지정 (2026-11-24, 03-decisions 7-8) | 누구를 허용 IP 에 묶을지는 사람의 접근 통제다. `access_security` 는 허용 IP 목록만 다룬다 |
@@ -279,6 +280,10 @@ export const canReadIpGuard = (ctx: Ctx) => canRead(ctx, 'access_security')
 export const canAddIpAllow = (ctx: Ctx) => canEdit(ctx, 'access_security') // 추가로는 아무도 잠기지 않는다
 export const canManageIpGuard = (ctx: Ctx) => isSuperadmin(ctx) // 고치기 · 지우기 · 전체 끄기(03-decisions 8-1)
 export const canSetSuperadmin = (ctx: Ctx) => isSuperadmin(ctx) // 지정 · 해제(03-decisions 8-2)
+export const canAssignManager = (ctx: Ctx) => isSuperadmin(ctx) // 관리 책임자 지정 · 취소(03-decisions 8-3)
+/** 관리 책임 이관 확인 · 거절 — 지정된 본인만 */
+export const canAcceptManager = (ctx: Ctx, o: { managerPendingId: string | null }) =>
+  ctx.personId !== null && o.managerPendingId === ctx.personId
 export const canReleaseBlock = (ctx: Ctx) => canEdit(ctx, 'access_security')
 export const canReadInbox = (_ctx: Ctx) => true // 알림함은 늘 자기 줄만 읽는다(05-questions X-5)
 /** 알림 수신 판정 하나. 종류마다 03-flows 17 의 "따르는 항목" 을 본다(X-3 · X-6) */
@@ -299,7 +304,7 @@ export const canSeeField = (ctx: Ctx, f: FieldSpec, o?: { managerId: string | nu
 }
 ```
 
-- **이름 예외**(2026-11-24, 05-questions X-2). 아래는 "이름과 호출 지점은 그대로" 의 예외로 새로 두거나 나눈다 — `canRegisterAsset`(객체 없는 등록 · 목록 단추), `canDeleteAttachment`(올리기와 지우기를 가름), `canManageJobGrade`(`canManageDirectory` 에서 직무를 뗌), `canReadIpGuard` · `canAddIpAllow`(8-1), `canSetSuperadmin`(8-2), `canReceive`(역할 대신 항목으로 받는 사람을 고름). 다른 이름을 지어내지 않는다.
+- **이름 예외**(2026-11-24, 05-questions X-2). 아래는 "이름과 호출 지점은 그대로" 의 예외로 새로 두거나 나눈다 — `canRegisterAsset`(객체 없는 등록 · 목록 단추), `canDeleteAttachment`(올리기와 지우기를 가름), `canManageJobGrade`(`canManageDirectory` 에서 직무를 뗌), `canReadIpGuard` · `canAddIpAllow`(8-1), `canSetSuperadmin`(8-2), `canAssignManager` · `canAcceptManager`(8-3), `canReceive`(역할 대신 항목으로 받는 사람을 고름). 다른 이름을 지어내지 않는다.
 - **`can*` 은 동기 그대로다.** 실제 권한과 공개 범위는 `requireCtx()` 가 세션을 읽을 때 함께 읽어 `Ctx` 에 싣는다(core 표 넷 + `app_setting` 한 줄). 판정은 메모리에서 끝난다.
 - **관리 책임자 목록을 `Ctx` 에 싣지 않는다.** 소프트웨어의 `managerId` 는 `account` 의 표라 core 가 읽으면 core 가 모듈을 알게 된다. 대신 판정 함수가 **객체를 받아** 그 객체의 `managerId` 를 본다 — `canReportLost` 가 `asset.holderId` 를 보던 것과 같다(절대 규칙 7).
 - 지금 객체를 받지 않는 함수(`canWriteAsset` 등)는 인자를 늘린다. 호출 지점은 이미 전부 남아 있으므로(아래 줄) 그 자리에 객체를 넘기면 된다.
