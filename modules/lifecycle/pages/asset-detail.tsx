@@ -2,6 +2,7 @@ import { Fragment } from 'react'
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { assetActionsOf } from '@/core/slots'
+import { Panels } from '@/core/ui/panels'
 import { uuidOr404 } from '@/core/http/page-guard'
 import { kstStamp } from '@/core/domain/day'
 import { canDisposeAsset, canWriteAsset } from '@/core/domain/auth/policy'
@@ -105,6 +106,9 @@ export default async function AssetDetailPage(props: {
           </div>
         )}
       </div>
+
+      {/* 위 층 모듈의 칸(예: 구매 정보)은 조각으로 받는다(04-architecture) */}
+      <Panels ctx={ctx} place="asset.detail" subjectId={a.id} />
 
       <AttachmentPanel target={{ assetId: a.id }} />
 
