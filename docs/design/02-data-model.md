@@ -239,7 +239,7 @@ userId, personId?, reason, lockedAt, lockedBy?. **기본 키는 userId** — 한
 | 표 | 칸 | 뜻 |
 |---|---|---|
 | `perm_group` | id, name(유일), description?, builtIn, version, createdAt, updatedAt | 권한 그룹. `builtIn` 은 마이그레이션이 만든 "자산 담당자" 표시일 뿐 — 이름·구성 모두 바꿀 수 있다(U-7) |
-| `perm_group_grant` | groupId, area, level | 그룹이 항목마다 주는 단계. 기본 키 (groupId, area). `level` 은 1(조회)·2(관리). 없음은 줄을 두지 않는다 |
+| `perm_group_grant` | groupId, area, level | 그룹이 항목마다 주는 단계. 기본 키 (groupId, area). `level` 은 1(조회) · 2(수정) · 3(삭제)이고 위 단계가 아래를 포함한다(03-decisions 7-1). 없음은 줄을 두지 않는다. 그 항목의 최고 단계보다 높은 값은 CHECK 가 아니라 service 가 막는다 — 최고 단계는 core 의 항목 목록에 있다 |
 | `user_perm_group` | userId, groupId, assignedBy, assignedAt | 사람의 그룹 소속. 기본 키 (userId, groupId) |
 | `user_perm_grant` | userId, area, level, grantedBy, grantedAt | 개별 추가 권한. 기본 키 (userId, area). **더하기만 한다** — 그룹보다 낮은 값은 뜻이 없으므로 service 가 받지 않는다 |
 
