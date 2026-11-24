@@ -25,4 +25,7 @@ export const ko = {
   auditShared: '공용계정 접근자도 함께 확인합니다',
   auditSharedLink: '공용계정 화면으로',
   auditDone: '모든 자산을 확인했습니다. 마감하면 미확인 없이 닫힙니다.',
+  // 대시보드 "오늘 할 일" 카드(screens.md "대시보드", 단계 U-7)
+  auditTodayLabel: '실사 미확인',
+  auditTodayGrace: (days: number) => (days < 0 ? `유예 마감 ${-days}일 지남` : `가장 가까운 유예 마감 D-${days}`),
 }

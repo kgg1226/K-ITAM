@@ -82,14 +82,10 @@ export type AssetDetailDto = {
   events: AssetEventDto[]
 }
 
+/** 대시보드의 자산 상태 막대 — 오늘 할 일 카드는 각 모듈의 조각이다(단계 U-7) */
 export type DashboardDto = {
   total: number
   byStatus: { status: OpStatus; count: number }[]
-  /** 이번 달 보증 만료 */
-  warrantyThisMonth: number
-  /** 조치 필요 — 초기화 필요와 실사 미확인 */
-  wipeRequired: number
-  auditUncheckedCount: number
 }
 
 /** 첨부 한 줄(03-flows 16). 열쇠·올린 사람 id 는 내려보내지 않는다. */

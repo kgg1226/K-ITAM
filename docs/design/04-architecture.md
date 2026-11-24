@@ -93,7 +93,7 @@ modules/*/slot.ts  →  modules/index.ts  →  core/slots.ts  →  사이드바 
 |---|---|---|---|
 | `navs` (있던 것) | 메뉴 · 탭. **`order` 100 이상은 사이드바가 아니라 프로필 메뉴**에 든다(rulebook 04-ui 번호대). 선택 칸 `tab`(탭에 보일 이름 — 메뉴 이름과 다를 때, 예: "비용·계약" 의 탭 "월별 비용") · `icon`(그림 이름 — 그림은 core 가 그린다)(2026-11-24, U-1) | `navSections` · `tabsOf` · `profileMenuOf` | 사이드바 · 탭 · 프로필 메뉴 |
 | `assetActions` (있던 것) | 자산 상세의 동작 링크 | `assetActionsOf` | 자산 상세 |
-| **`panels`** | 다른 모듈 화면에 끼울 **화면 조각**. `place`(어느 화면의 어느 자리) · `order` · `can` · `render(ctx, subjectId?)` | `panelsOf(ctx, place)` | 대시보드 · 임직원 상세 · 직무 및 보안 등급 · 조직 · 자산 상세 |
+| **`panels`** | 다른 모듈 화면에 끼울 **화면 조각**. `place`(어느 화면의 어느 자리) · `order` · `can` · `render(ctx, locale, subjectId?)` — `locale` 은 조각 안의 링크용(단계 U-7) | `panelsOf(ctx, place)` | 대시보드 · 임직원 상세 · 직무 및 보안 등급 · 조직 · 자산 상세 |
 | **`settings`** | 설정 검색에 오를 항목. `label` · `path`(어느 설정 › 어느 탭) · `description`(한 줄 설명 — screens.md "설정 검색", 2026-11-24 U-6) · `href` · `keywords` · `can`. core 의 설정(일반 설정 · 회사 정보 · 알림 · Slack · 최고 관리자 설정)도 같은 모양으로 core 가 적는다 | `settingsOf(ctx)` — core 와 모듈의 항목을 합쳐 **권한으로 거른 목록만** 내준다 | 설정 검색창 |
 | **`visibility`** | 이 모듈이 가진 정보의 공개 범위 선언(`FieldSpec`: 키 · 항목(`Area`) · 라벨 · 묶음 · 묶음 안 순서(`order`) · 설명(`description?`) · 기본값(`{ general, manager }`) · 개인정보). 묶음의 순서는 core 가 정한다(07-permissions 기본값 표 순서). `Area` 는 U-2 에서 먼저 정의한다(05-questions U2-3) | `visibilityFieldsOf()` | 최고 관리자 설정 › 정보 공개 범위 |
 | **`managedBy`** | 사람들이 관리 책임자로 맡은 객체 목록. 칸은 여러 사람 단위로 받는다 — `(ctx, personIds) => Map<personId, Item[]>`, `Item = { kind: 'asset' \| 'software' \| 'shared', id, label, href }`(05-questions U2-2) | `managedByOf(ctx, personIds)` | 최고 관리자 설정 › 사용자별 권한 |

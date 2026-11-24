@@ -12,6 +12,8 @@ import type { Area, Level, Role } from '@/core/domain/auth/ctx'
 export const common = {
   /** 화면 조각 하나를 불러오지 못했을 때 그 자리에 둔다(05-questions U2-1). 나머지 화면은 그대로다. */
   panelFailed: '불러오지 못했습니다.',
+  /** 대시보드 "오늘 할 일" 카드의 이동(core/ui/today-card.tsx, 단계 U-7) */
+  todayMore: '목록 보기',
   /** 보안 등급의 화면 말(03-decisions 7-2). 점수와 합계는 보이지 않는다. */
   securityGrade: (g: 1 | 2 | 3) => `${g}등급`,
   // ── 동작 ──────────────────────────────────────────

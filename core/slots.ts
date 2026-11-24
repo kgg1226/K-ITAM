@@ -83,7 +83,8 @@ export const PANEL_PLACES = [
 export type PanelPlace = (typeof PANEL_PLACES)[number]
 
 /** 조각이 받는 값. 대상이 있는 자리(임직원 상세 · 자산 상세 …)는 그 id 를 함께 받는다. */
-export type PanelProps = { ctx: Ctx; subjectId?: string }
+/** `locale` 은 조각 안의 링크(`/${locale}/assets` …)를 만들 때 쓴다 — 조각은 화면의 params 를 모른다(단계 U-7). */
+export type PanelProps = { ctx: Ctx; locale: string; subjectId?: string }
 /** 조각 — 서버 컴포넌트. 자기 모듈의 service 만 부른다. */
 export type PanelRender = (props: PanelProps) => ReactNode | Promise<ReactNode>
 

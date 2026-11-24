@@ -185,3 +185,36 @@ export async function getPersonEmail(ctx: Ctx, personId: string): Promise<string
   if (!p) throw new NotFound(personId)
   return p.email
 }
+
+// ── 대시보드 비용 · 조직 비용 (단계 U-7) ──────────────────────
+
+/**
+ * 비용을 팀 · 직무 · 사용자로 묶는 재료(03-flows 13 5번, 05-questions U7-1). 사람 전부(퇴사자 포함 — "퇴사자 (회수 대기)" 를
+ * 가른다)와 조직 · 직무의 이름. 이름 · 소속 조직은 목록 그 자체라 숨기지 않는다(07-permissions). **직무는 `person.job` 이
+ * 숨김이면 비워서 낸다**(이 모듈이 거른다 — 05-questions U4-4) — 그때 `cost` 는 직무별 탭을 그리지 않는다.
+ * 이메일은 담지 않는다.
+ */
+export type CostPeopleDto = {
+  people: { id: string; name: string; orgId: string | null; jobRoleId: string | null; left: boolean }[]
+  orgs: { id: string; name: string; parentId: string | null }[]
+  jobs: { id: string; name: string }[]
+  show: { job: boolean }
+}
+
+export async function listCostPeople(ctx: Ctx): Promise<CostPeopleDto> {
+  requireRead(ctx)
+  const job = canSeeField(ctx, fields.job)
+  const [people, orgs, jobs] = await Promise.all([
+    prisma.person.findMany({ select: { id: true, name: true, orgId: true, jobRoleId: true, status: true } }),
+    prisma.org.findMany({ select: { id: true, name: true, parentId: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),
+    job ? prisma.jobRole.findMany({ select: { id: true, name: true }, orderBy: [{ order: 'asc' }, { name: 'asc' }] }) : [],
+  ])
+  return {
+    people: people.map((p) => ({
+      id: p.id, name: p.name, orgId: p.orgId, jobRoleId: job ? p.jobRoleId : null, left: p.status === 'LEFT',
+    })),
+    orgs,
+    jobs,
+    show: { job },
+  }
+}
