@@ -28,7 +28,8 @@ export default async function AssetDetailPage(props: {
   // 폐기는 시스템 운영자만 — 권한이 없으면 버튼 자체를 주지 않는다.
   const allowed = a.allowed.filter((x) => x !== 'DISPOSE' || canDisposeAsset(ctx))
   // 위 층 모듈의 동작(분실 신고 등). core 가 모아 준다 — 이 화면은 그 모듈을 모른다(rulebook 04-ui).
-  const extra = assetActionsOf(ctx, { id: a.id, holderId: a.holderId, opStatus: a.opStatus, incidentStatus: a.incidentStatus })
+  // 사용자가 이 사람에게 숨김이면 id 도 오지 않는다(05-questions U4-3) — 그때는 남의 자산이므로 비어 있는 것으로 넘긴다.
+  const extra = assetActionsOf(ctx, { id: a.id, holderId: a.holderId ?? null, opStatus: a.opStatus, incidentStatus: a.incidentStatus })
 
   return (
     <section className="asset-page">
@@ -69,8 +70,9 @@ export default async function AssetDetailPage(props: {
           <h2>{ko.detailBasic}</h2>
           <dl>
             <dt>{ko.fieldClass}</dt><dd>{a.classPath || '—'}</dd>
-            <dt>{ko.colHolder}</dt><dd>{a.holderName ?? '—'}</dd>
-            <dt>{ko.fieldSerial}</dt><dd className="mono">{a.serial ?? '—'}</dd>
+            {/* 숨긴 정보는 칸이 오지 않는다 — 줄째 그리지 않는다. "—" 는 값이 없다는 뜻이라 섞지 않는다(07-permissions) */}
+            {'holderName' in a && <><dt>{ko.colHolder}</dt><dd>{a.holderName ?? '—'}</dd></>}
+            {'serial' in a && <><dt>{ko.fieldSerial}</dt><dd className="mono">{a.serial ?? '—'}</dd></>}
             <dt>{ko.fieldModel}</dt><dd>{a.model ?? '—'}</dd>
             <dt>{ko.fieldOsProduct}</dt>
             <dd>{[a.osProduct, a.osRelease, a.osEdition].filter(Boolean).join(' ') || '—'}</dd>
@@ -88,7 +90,7 @@ export default async function AssetDetailPage(props: {
           <p className="asset-page__ciaSrc">{ko.ciaSource[a.ciaSource]}</p>
         </div>
 
-        {a.attrDefs.length > 0 && (
+        {a.attrs && a.attrDefs.length > 0 && (
           <div className="card">
             <h2>{ko.attrsTitle}</h2>
             <dl>
@@ -97,7 +99,7 @@ export default async function AssetDetailPage(props: {
                 <Fragment key={d.key}>
                   <dt>{d.label}</dt>
                   <dd>
-                    {formatAttr(a.attrs[d.key])}
+                    {formatAttr(a.attrs?.[d.key])}
                     {d.inherited && <span className="tag">상위</span>}
                   </dd>
                 </Fragment>

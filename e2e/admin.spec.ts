@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test'
 import { ensurePeople } from './helpers'
 
 /**
- * 최고 관리자 설정 — 권한 그룹 · 사용자별 권한 · 권한 부여 · 권한 변경 기록 · 실제 권한 내보내기(단계 U-3, 03-flows 22).
+ * 최고 관리자 설정 — 권한 그룹 · 사용자별 권한 · 권한 부여 · 권한 변경 기록 · 실제 권한 내보내기(단계 U-3, 03-flows 22),
+ * 정보 공개 범위(단계 U-4).
  * **최고 관리자 지정은 여기서 하지 않는다** — 사람의 최고 관리자가 생기면 시드 계정(이 시험이 쓰는 계정)의 로그인이
  * 막힌다(03-decisions 8-2). 그 길은 DB 시험(tests/app/permissions.db.test.ts)이 본다.
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다.
@@ -15,7 +16,7 @@ test('프로필 메뉴의 최고 관리자 설정 — 탭 셋이 열리고, 마�
   await page.waitForURL(/\/ko\/admin\/users/)
   await expect(page.locator('h1')).toHaveText('최고 관리자 설정')
   const tabs = page.locator('.tabs a')
-  await expect(tabs).toHaveText(['사용자별 권한', '권한 그룹', '권한 변경 기록'])
+  await expect(tabs).toHaveText(['사용자별 권한', '권한 그룹', '정보 공개 범위', '권한 변경 기록'])
 
   await page.click('.tabs a:has-text("권한 그룹")')
   await page.waitForURL(/\/ko\/admin\/groups/)
@@ -76,4 +77,46 @@ test('권한 그룹을 만들고, 권한 부여로 계정을 만들어 그 그�
   const csv = await res.text()
   expect(csv).toContain('e2e-person-1@asset-ledger.local')
   expect(csv).toContain(`그룹: ${group}`)
+})
+
+test('정보 공개 범위 — 다섯 묶음 17줄, 사람 · 대시보드의 관리 책임자 칸은 "—", 개인정보는 한 번 더 묻고 기록에 남는다', async ({ page }) => {
+  await page.goto('/ko/admin/visibility')
+  await expect(page.locator('.tabs a[aria-current="page"]')).toHaveText('정보 공개 범위')
+  await expect(page.locator('.vis-group th')).toHaveText(['소프트웨어', '하드웨어 자산', '공용 계정', '임직원', '대시보드'])
+  await expect(page.locator('.vis-table tbody tr[data-key]')).toHaveCount(17)
+  const row = (key: string) => page.locator(`.vis-table tr[data-key="${key}"]`)
+  await expect(row('person.email').locator('td').nth(1)).toHaveText('—')
+  await expect(row('cost.replacement').locator('td').nth(1)).toHaveText('—')
+  await expect(row('person.email').locator('.tag')).toHaveText('개인정보')
+  // 비용 줄은 모두 기본 숨김이다(03-decisions 7-6) — 저장값이 이미 있으면 그 값을 따르므로, 새로 바꿀 줄만 본다
+  const serial = row('asset.serial').getByRole('switch', { name: /일반 사용자/ })
+  const before = await serial.getAttribute('aria-checked')
+
+  // ── 일련번호를 바꾸고, 이메일을 공개로 — 저장 전에 한 번 더 묻는다 ──
+  await serial.click()
+  await expect(row('asset.serial')).toHaveClass(/admin__dirty/)
+  const email = row('person.email').getByRole('switch', { name: /일반 사용자/ })
+  const emailBefore = await email.getAttribute('aria-checked')
+  if (emailBefore === 'false') await email.click()
+  const reason = `E2E 공개 범위 ${String(Date.now()).slice(-6)}`
+  await page.fill('.admin__save input', reason)
+  let asked = ''
+  page.once('dialog', async (d) => { asked = d.message(); await d.accept() })
+  await page.click('.admin__save button:has-text("저장")')
+  await expect(page.locator('.field-done')).toHaveText('저장했습니다. 다음 요청부터 적용됩니다.')
+  if (emailBefore === 'false') expect(asked).toContain('개인정보(이메일)')
+  await expect(serial).toHaveAttribute('aria-checked', before === 'true' ? 'false' : 'true')
+
+  // ── 권한 변경 기록에 "정보 공개 범위" 로 남는다 ──
+  await page.goto('/ko/admin/log')
+  await expect(page.locator('.admin__table--log tbody tr').filter({ hasText: reason }).first()).toContainText('정보 공개 범위')
+
+  // ── 되돌린다 — 다른 시험이 같은 DB 를 쓴다 ──
+  await page.goto('/ko/admin/visibility')
+  await serial.click()
+  if (emailBefore === 'false') await email.click()
+  await page.fill('.admin__save input', `${reason} 되돌림`)
+  await page.click('.admin__save button:has-text("저장")')
+  await expect(page.locator('.field-done')).toBeVisible()
+  await expect(serial).toHaveAttribute('aria-checked', before ?? 'false')
 })

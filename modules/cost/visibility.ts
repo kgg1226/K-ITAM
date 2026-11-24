@@ -1,0 +1,30 @@
+// 이 모듈이 가진 정보의 공개 범위 선언(07-permissions "정보 공개 범위" 기본값 표, 단계 U-4).
+// 라벨의 "월 환산" — 07 · 시안의 "월 비용" 은 용어집의 쓰지 않는 말이라 화면에 보이는 숫자의 이름을 쓴다(06-glossary).
+// 비용 정보는 모두 기본 숨김이다 — 잠그는 정보는 없고 최고 관리자가 정보마다 고른다(03-decisions 7-6, 05-questions X-1).
+import type { FieldSpec } from '@/core/domain/auth/visibility'
+
+export const fields = {
+  amount: {
+    key: 'cost.amount', area: 'cost', label: '계약 금액 · 월 환산', group: '소프트웨어', order: 6,
+    defaults: { general: false, manager: false },
+  },
+  purchase: {
+    key: 'cost.purchase', area: 'cost', label: '구매가 · 구매일', group: '하드웨어 자산', order: 3,
+    defaults: { general: false, manager: false },
+  },
+  dashSoftware: {
+    key: 'cost.dashSoftware', area: 'cost', label: '소프트웨어 비용', group: '대시보드', order: 1,
+    description: '대시보드 하단의 비용 비교 영역(소프트웨어별 · 팀별 · 직무별 · 사용자별)과 조직 화면의 비용 조각',
+    defaults: { general: false, manager: false },
+  },
+  dashHardware: {
+    key: 'cost.dashHardware', area: 'cost', label: '하드웨어 비용', group: '대시보드', order: 2,
+    description: '대시보드 하단의 구매가 · 임대비 · 교체 예정 금액 영역. 끄면 교체 예정 줄을 포함한 영역 전체를 그리지 않습니다',
+    defaults: { general: false, manager: false },
+  },
+  replacement: {
+    key: 'cost.replacement', area: 'cost', label: '교체 예정 금액', group: '대시보드', order: 3,
+    description: '하드웨어 비용 영역 중 교체 예정 금액',
+    defaults: { general: false, manager: false },
+  },
+} as const satisfies Record<string, FieldSpec>

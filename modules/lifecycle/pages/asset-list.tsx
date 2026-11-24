@@ -2,13 +2,14 @@ import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
-import { canRegisterAsset } from '@/core/domain/auth/policy'
+import { canRegisterAsset, canSeeField } from '@/core/domain/auth/policy'
 import { listLeafClasses } from '@/modules/classification/reads'
 import { listAssignablePeople, listOrgOptions } from '@/modules/directory/reads'
 import { listAssets, type DateWindow } from '../service'
 import type { IncidentStatus, OpStatus } from '../dto'
 import { dayClass, dayText } from '../rules'
 import { ko } from '../locales/ko'
+import { fields } from '../visibility'
 
 const OPS: OpStatus[] = ['IN_USE', 'WIPE_REQUIRED', 'IN_STOCK', 'REPAIR', 'DISPOSED']
 const INCIDENTS: IncidentStatus[] = ['SUSPECT_LOST', 'INVESTIGATING', 'LOST']
@@ -40,11 +41,14 @@ export default async function AssetListPage(props: {
   const { locale } = await props.params
   const q = await props.searchParams
 
+  // 사용자가 이 사람에게 숨김이면 사용자 · 조직 필터를 그리지 않는다. 주소로 넣어도 service 가 무시한다(05-questions U4-5).
+  const seeHolder = canSeeField(ctx, fields.holder)
+
   // 고를 수 있는 값을 먼저 읽는다. 자산 질의는 이 목록에 있는 id 만 받는다.
   const [classes, people, orgs] = await Promise.all([
     listLeafClasses(ctx),
-    listAssignablePeople(ctx),
-    listOrgOptions(ctx),
+    seeHolder ? listAssignablePeople(ctx) : Promise.resolve([]),
+    seeHolder ? listOrgOptions(ctx) : Promise.resolve([]),
   ])
 
   const rows = await listAssets(ctx, {
@@ -89,20 +93,24 @@ export default async function AssetListPage(props: {
             {INCIDENTS.map((s) => <option key={s} value={s}>{ko.incidentStatus[s]}</option>)}
           </select>
         </div>
-        <div>
-          <label htmlFor="holderId">{ko.filterHolder}</label>
-          <select id="holderId" name="holderId" defaultValue={q.holderId ?? ''}>
-            <option value="">{ko.filterAll}</option>
-            {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="orgId">{ko.filterOrg}</label>
-          <select id="orgId" name="orgId" defaultValue={q.orgId ?? ''}>
-            <option value="">{ko.filterAll}</option>
-            {orgs.map((o) => <option key={o.id} value={o.id}>{o.path}</option>)}
-          </select>
-        </div>
+        {seeHolder && (
+          <>
+            <div>
+              <label htmlFor="holderId">{ko.filterHolder}</label>
+              <select id="holderId" name="holderId" defaultValue={q.holderId ?? ''}>
+                <option value="">{ko.filterAll}</option>
+                {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="orgId">{ko.filterOrg}</label>
+              <select id="orgId" name="orgId" defaultValue={q.orgId ?? ''}>
+                <option value="">{ko.filterAll}</option>
+                {orgs.map((o) => <option key={o.id} value={o.id}>{o.path}</option>)}
+              </select>
+            </div>
+          </>
+        )}
         <div>
           <label htmlFor="warranty">{ko.filterWarranty}</label>
           <select id="warranty" name="warranty" defaultValue={q.warranty ?? ''}>
@@ -154,6 +162,7 @@ export default async function AssetListPage(props: {
                   </td>
                   <td>{r.name}</td>
                   <td>{r.classPath}</td>
+                  {/* 숨김이면 칸이 오지 않는다 — 본인 자산만 이름이 있다 */}
                   <td>{r.holderName ?? ''}</td>
                   <td>
                     <span className={`chip chip--${r.opStatus.toLowerCase()}`}>

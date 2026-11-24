@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  canDeleteSoftware, canManageAccount, canReadAllAccounts, canReadSoftware, canSeeCost,
+  canDeleteSoftware, canManageAccount, canReadAllAccounts, canReadSoftware, canSeeField,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
@@ -11,8 +11,9 @@ import { getPersonStatus, listAssignablePeople } from '@/modules/directory/reads
 import { assignChoicesOf } from './rules'
 import type {
   AccessRecordDto, AccountDto, AccountStatus, AssignChoicesDto, AssignResultDto,
-  PlanDto, ReclaimRowDto, SoftwareDto, SoftwareType,
+  PlanDto, ReclaimRowDto, SeatHolderDto, SoftwareDto, SoftwareType,
 } from './dto'
+import { fields } from './visibility'
 
 function requireRead(ctx: Ctx) {
   // 없는 것과 권한 없는 것을 구분해 응답하지 않는다 — 04-architecture.
@@ -77,18 +78,22 @@ function toPlanDto(
   p: PlanRow,
   n: { used: number; members: number },
 ): PlanDto {
+  // 칸마다 정보 공개 범위를 따른다(07-permissions, 단계 U-4). 숨긴 칸은 보내지 않는다.
+  // 플랜 단가는 금액이라 항목이 `cost` 다 — 비용 권한이 없어도 최고 관리자가 공개하면 보인다(05-questions X-1 · U4-4).
   return {
-    id: p.id, version: p.version, softwareId: p.softwareId, name: p.name,
-    seatTotal: p.seatTotal,
-    // 금액은 비용 권한이 없으면 아예 보내지 않는다 — 07-permissions 의 dto 표.
-    ...(canSeeCost(ctx) ? { unitPrice: money(p.unitPrice) } : {}),
+    id: p.id, version: p.version, softwareId: p.softwareId,
+    ...(canSeeField(ctx, fields.plan) ? { name: p.name } : {}),
+    ...(canSeeField(ctx, fields.seats)
+      ? { seatTotal: p.seatTotal, used: n.used, members: n.members, over: overOf(p.seatTotal, n.used) }
+      : {}),
+    ...(canSeeField(ctx, fields.planPrice) ? { unitPrice: money(p.unitPrice) } : {}),
     currency: p.currency,
     order: p.order,
-    used: n.used,
-    members: n.members,
-    over: overOf(p.seatTotal, n.used),
   }
 }
+
+/** 소프트웨어의 계정 수 — 좌석 정보(`software.seats`)와 같이 간다. */
+const countOf = (ctx: Ctx, n: number) => (canSeeField(ctx, fields.seats) ? { accountCount: n } : {})
 
 const NO_SEATS = { used: 0, members: 0 }
 
@@ -124,7 +129,7 @@ export async function listSoftware(ctx: Ctx, f: SoftwareFilter = {}): Promise<So
     id: r.id, version: r.version, name: r.name, vendor: r.vendor,
     type: r.type as SoftwareType, note: r.note,
     plans: r.plans.map((p) => toPlanDto(ctx, p, used.get(p.id) ?? NO_SEATS)),
-    accountCount: r._count.accounts,
+    ...countOf(ctx, r._count.accounts),
   }))
 }
 
@@ -143,7 +148,7 @@ export async function getSoftware(ctx: Ctx, id: string): Promise<SoftwareDto> {
     id: r.id, version: r.version, name: r.name, vendor: r.vendor,
     type: r.type as SoftwareType, note: r.note,
     plans: r.plans.map((p) => toPlanDto(ctx, p, used.get(p.id) ?? NO_SEATS)),
-    accountCount: r._count.accounts,
+    ...countOf(ctx, r._count.accounts),
   }
 }
 
@@ -432,16 +437,21 @@ const ACCOUNT_INCLUDE = {
 /**
  * `seeAll` 이 아니면 계정 식별자를 보내지 않는다.
  * 자기 계정의 식별자는 본인이 이미 아는 값이므로 그때는 보낸다.
+ * 공용 계정의 식별자는 `shared.loginId` 를 따른다 — 책임자를 넘긴다(05-questions X-7, 판정은 U-5 에서 넓어진다).
  */
-function toAccountDto(r: AccountRow, seeAll: boolean): AccountDto {
+function toAccountDto(ctx: Ctx, r: AccountRow, seeAll: boolean): AccountDto {
+  const loginId = r.isShared
+    ? canSeeField(ctx, fields.loginId, { managerId: r.sharedAccountResponsibleId })
+    : seeAll || r.personId !== null
   return {
     id: r.id, version: r.version,
     softwareId: r.softwareId, softwareName: r.software.name,
-    planId: r.planId, planName: r.plan?.name ?? null,
+    planId: r.planId,
+    ...(canSeeField(ctx, fields.plan) ? { planName: r.plan?.name ?? null } : {}),
     personId: r.personId, personName: r.person?.name ?? null,
     isAdmin: r.isAdmin, consumesSeat: r.consumesSeat, isShared: r.isShared,
     sharedAccountResponsibleId: r.sharedAccountResponsibleId, sharedAccountResponsibleName: r.sharedAccountResponsible?.name ?? null,
-    ...(seeAll || r.personId ? { loginId: r.loginId } : {}),
+    ...(loginId ? { loginId: r.loginId } : {}),
     status: r.status as AccountStatus,
   }
 }
@@ -482,7 +492,29 @@ export async function listAccounts(ctx: Ctx, f: AccountFilter = {}): Promise<Acc
     orderBy: [{ software: { name: 'asc' } }, { person: { name: 'asc' } }],
     take: 1000,
   })
-  return rows.map((r) => toAccountDto(r, all))
+  return rows.map((r) => toAccountDto(ctx, r, all))
+}
+
+/**
+ * 좌석 사용자 이름 — `software.holder` 가 이 사람에게 보일 때만(05-questions U4-2 (나)). 소프트웨어 상세가 쓴다.
+ * 남의 계정을 모두 보는 사람(`software` 조회)은 계정 표를 받으므로 이것을 부르지 않는다. **로그인 아이디 ·
+ * 관리자 여부는 담지 않는다.** 해제된 계정과 공용 계정은 넣지 않는다. 숨김이면 빈 목록이다.
+ */
+export async function listSeatHolders(ctx: Ctx, softwareId: string): Promise<SeatHolderDto[]> {
+  requireRead(ctx)
+  if (!canSeeField(ctx, fields.holder)) return []
+  const rows = await prisma.softwareAccount.findMany({
+    where: { softwareId, isShared: false, personId: { not: null }, status: { not: 'RELEASED' } },
+    select: { planId: true, plan: { select: { name: true, order: true } }, person: { select: { name: true } } },
+    orderBy: [{ plan: { order: 'asc' } }, { person: { name: 'asc' } }],
+    take: 1000,
+  })
+  const seePlan = canSeeField(ctx, fields.plan)
+  return rows.map((r) => ({
+    planId: r.planId,
+    ...(seePlan ? { planName: r.plan?.name ?? null } : {}),
+    personName: r.person!.name,
+  }))
 }
 
 export type AssignInput = {
@@ -814,6 +846,10 @@ export async function listAccessRecords(
 ): Promise<AccessRecordDto[]> {
   // 누가 공용계정에 접근할 수 있는지가 담긴 목록이다. 담당자만 본다 — 07-permissions.
   requireManage(ctx)
+  // 접근자 명단은 `shared.access` 를 따른다 — 책임자를 넘긴다(05-questions X-7). 지금 이 함수를 부르는 `software` 수정
+  // 권한자에게는 늘 보인다. 관리 책임자가 이 화면을 여는 U-5 에서 이 판정이 일한다.
+  const account = await prisma.softwareAccount.findUnique({ where: { id: accountId }, select: { sharedAccountResponsibleId: true } })
+  if (!account || !canSeeField(ctx, fields.access, { managerId: account.sharedAccountResponsibleId })) return []
   const rows = await prisma.sharedAccountAccess.findMany({
     where: { accountId },
     include: { person: { select: { name: true } } },

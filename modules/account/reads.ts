@@ -4,12 +4,12 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
 export type {
-  AccountDto, AccountStatus, AssignChoicesDto, JobRolePickDto, PlanDto, ReclaimRowDto, SoftwareDto, SoftwareType,
+  AccountDto, AccountStatus, AssignChoicesDto, JobRolePickDto, PlanDto, ReclaimRowDto, SeatHolderDto, SoftwareDto, SoftwareType,
 } from './dto'
 
 import {
-  countReclaimPending, getAssignChoices, getSoftware, listAccounts, listPlanBriefs, listReclaimPending, listSoftware,
-  listSoftwareNames,
+  countReclaimPending, getAssignChoices, getSoftware, listAccounts, listPlanBriefs, listReclaimPending, listSeatHolders,
+  listSoftware, listSoftwareNames,
 } from './service'
 
 /** 소프트웨어 목록. 플랜별 좌석까지 들어 있다. 계약 대상 고르기와 현황 화면이 쓴다. */
@@ -20,6 +20,9 @@ export { getSoftware }
 
 /** 계정 목록. 소프트웨어 상세의 계정 블록이 쓴다. */
 export { listAccounts }
+
+/** 좌석 사용자 이름 — `software.holder` 를 공개했을 때 소프트웨어 상세가 쓴다. 이 모듈이 걸러서 낸다(05-questions U4-4). */
+export { listSeatHolders }
 
 /** 퇴사자가 아직 들고 있는 계정. 만료 알림이 날마다 함께 센다. */
 export { listReclaimPending, countReclaimPending }

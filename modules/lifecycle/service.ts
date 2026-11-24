@@ -3,7 +3,8 @@ import { prisma } from '@/core/infra/db'
 import { unitOfWork } from '@/core/infra/prisma/asset-repo'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  canDisposeAsset, canReadAsset, canReadAttachment, canRegisterAsset, canSeeFullAssetHistory, canWriteAsset, canWriteAttachment,
+  canDisposeAsset, canReadAsset, canReadAttachment, canRegisterAsset, canSeeField, canSeeFullAssetHistory, canWriteAsset,
+  canWriteAttachment,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import {
@@ -16,13 +17,13 @@ import { fileStore } from '@/core/infra/file-store'
 import { errFields, log } from '@/core/infra/log'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { notify } from '@/core/app/notify'
-import { actorLabeler } from '@/core/app/account/names'
 import { assertLeafClass, getClassCode, getClassPath, listResolvedAttrDefs, validateAttrs } from '@/modules/classification/reads'
-import { getAssignTarget } from '@/modules/directory/reads'
+import { actorLabelerFor, getAssignTarget } from '@/modules/directory/reads'
 import type {
   AssetDetailDto, AssetRowDto, AttachmentDto, DashboardDto, IncidentStatus, OpStatus,
 } from './dto'
 import { actionsFor, daysUntil } from './rules'
+import { fields, holderOf, pickName } from './visibility'
 import { ko } from './locales/ko'
 
 function requireRead(ctx: Ctx) {
@@ -66,7 +67,20 @@ function dateFilter(w: DateWindow | undefined): Prisma.DateTimeNullableFilter | 
   return { gte: start, lte: end }
 }
 
-function where(f: AssetFilter): Prisma.AssetWhereInput {
+/**
+ * 숨긴 정보로 거르는 질의를 받지 않는다(07-permissions "정보 공개 범위", 05-questions U4-5) — 숨긴 값을 필터로 알아내는
+ * 길을 막는다. 사용자가 숨김이면 **사용자 · 조직 필터를 함께** 무시하고(조직은 사용자의 조직이다), 일련번호가 숨김이면
+ * 검색 대상에서 일련번호만 뺀다 — 자산번호 · 이름 검색은 그대로다. 화면과 api 가 같은 길을 지난다.
+ */
+function visibleFilter(ctx: Ctx, f: AssetFilter): { f: AssetFilter; serial: boolean } {
+  const holder = canSeeField(ctx, fields.holder)
+  return {
+    f: holder ? f : { ...f, holderId: undefined, orgId: undefined },
+    serial: canSeeField(ctx, fields.serial),
+  }
+}
+
+function where(f: AssetFilter, searchSerial: boolean): Prisma.AssetWhereInput {
   const warranty = dateFilter(f.warranty)
   const eol = dateFilter(f.eol)
   return {
@@ -83,7 +97,7 @@ function where(f: AssetFilter): Prisma.AssetWhereInput {
           OR: [
             { assetNo: { contains: f.q, mode: 'insensitive' } },
             { name: { contains: f.q, mode: 'insensitive' } },
-            { serial: { contains: f.q, mode: 'insensitive' } },
+            ...(searchSerial ? [{ serial: { contains: f.q, mode: 'insensitive' as const } }] : []),
           ],
         }
       : {}),
@@ -106,10 +120,11 @@ async function classPaths(ctx: Ctx, ids: (string | null)[]): Promise<Map<string,
   return out
 }
 
-export async function listAssets(ctx: Ctx, f: AssetFilter = {}): Promise<AssetRowDto[]> {
+export async function listAssets(ctx: Ctx, filter: AssetFilter = {}): Promise<AssetRowDto[]> {
   requireRead(ctx)
+  const { f, serial } = visibleFilter(ctx, filter)
   const rows = await prisma.asset.findMany({
-    where: where(f),
+    where: where(f, serial),
     include: { holder: { select: { name: true } } },
     orderBy: { assetNo: 'asc' },
     take: 500,
@@ -121,7 +136,7 @@ export async function listAssets(ctx: Ctx, f: AssetFilter = {}): Promise<AssetRo
     return {
       id: r.id, assetNo: r.assetNo, name: r.name,
       classPath: r.classId ? (paths.get(r.classId) ?? '') : '',
-      holderName: r.holder?.name ?? null,
+      ...pickName(holderOf(ctx, r)),
       opStatus: r.opStatus as OpStatus,
       incidentStatus: r.incidentStatus as IncidentStatus,
       auditUnchecked: r.auditUnchecked,
@@ -147,17 +162,20 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
   const path = r.classId ? await classPaths(ctx, [r.classId]) : new Map<string, string>()
   const attrDefs = r.classId ? await listResolvedAttrDefs(ctx, r.classId).catch(() => []) : []
   // 수행자는 기록에 ID 만 있다. 이름은 여기서 한 번에 붙인다 — 화면이 찾지 않는다(screens.md "수행자 표시").
-  const actor = await actorLabeler(r.events.map((e) => e.actorId))
+  // 이메일이 이 사람에게 숨김이면 이름만 적는다 — 이메일을 가진 directory 가 고른다(07-permissions, 단계 U-4).
+  const actor = await actorLabelerFor(ctx, r.events.map((e) => e.actorId))
 
   return {
-    id: r.id, version: r.version, assetNo: r.assetNo, serial: r.serial, name: r.name,
+    id: r.id, version: r.version, assetNo: r.assetNo,
+    ...(canSeeField(ctx, fields.serial) ? { serial: r.serial } : {}),
+    name: r.name,
     classId: r.classId, classPath: r.classId ? (path.get(r.classId) ?? '') : '',
-    attrs: (r.attrs ?? {}) as Record<string, unknown>,
+    ...(canSeeField(ctx, fields.attrs) ? { attrs: (r.attrs ?? {}) as Record<string, unknown> } : {}),
     attrDefs,
     opStatus: r.opStatus as OpStatus,
     incidentStatus: r.incidentStatus as IncidentStatus,
     auditUnchecked: r.auditUnchecked,
-    holderId: r.holderId, holderName: r.holder?.name ?? null,
+    ...holderOf(ctx, r),
     cia: { c: r.ciaC as 1 | 2 | 3, i: r.ciaI as 1 | 2 | 3, a: r.ciaA as 1 | 2 | 3 },
     ciaSource: r.ciaSource as 'INHERITED' | 'MANUAL',
     warrantyUntil: dayOf(r.warrantyUntil),

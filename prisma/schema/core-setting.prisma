@@ -7,6 +7,9 @@ model AppSetting {
   /// 채널별로 보낼 알림 종류. Slack 으로도 보낼 종류의 목록이 여기 한 곳에 있다(03-decisions 5-2, 03-flows 17).
   /// 기본값이 5-2 의 기본 5종이다. 코드는 이 값을 읽고 목록을 따로 적지 않는다.
   notifyChannels Json     @default("{\"slack\":[\"LOST_REPORTED\",\"WIPE_REQUIRED\",\"AUDIT_ESCALATED\",\"IP_BLOCKED\",\"NEW_DEVICE\"]}") @map("notify_channels")
+  /// 정보 공개 범위(07-permissions "정보 공개 범위", 02-data-model). { "asset.holder": { "general": false, "manager": true }, … }.
+  /// 열쇠가 없으면 그 정보를 가진 모듈이 선언한 기본값을 쓴다. 바꾸면 permission_change(VISIBILITY)에 남는다.
+  visibility     Json     @default("{}")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
   @@map("app_setting")
