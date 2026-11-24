@@ -1,5 +1,5 @@
 import { requireCtx } from '@/core/auth/require-ctx'
-import { canReadAttachment, canWriteAttachment } from '@/core/domain/auth/policy'
+import { canDeleteAttachment, canReadAttachment, canWriteAttachment } from '@/core/domain/auth/policy'
 import { fileSize } from '@/core/domain/file-size'
 import { listAttachments, type AttachmentTarget } from '../service'
 import { ko } from '../locales/ko'
@@ -14,7 +14,9 @@ export async function AttachmentPanel({ target }: { target: AttachmentTarget }) 
   const scope = { contractId: target.contractId ?? null }
   if (!canReadAttachment(ctx, scope)) return null
   const rows = await listAttachments(ctx, target)
+  // 올리기와 지우기는 판정이 다르다(05-questions U5-3). 자산의 관리 책임자 단추는 관리 책임자를 자산 상세에 싣는 U-5b 에서 켠다
   const canWrite = canWriteAttachment(ctx, scope)
+  const canDelete = canDeleteAttachment(ctx, scope)
 
   return (
     <div className="card attachments">
@@ -26,7 +28,7 @@ export async function AttachmentPanel({ target }: { target: AttachmentTarget }) 
               {/* 늘 파일로 저장된다 — 응답이 attachment 다(core/http/download.ts) */}
               <a href={`/api/attachments/${r.id}`} download>{r.filename}</a>
               <span className="form-help num">{fileSize(r.size)} · {r.at}</span>
-              {canWrite && <AttachmentDelete id={r.id} name={r.filename} />}
+              {canDelete && <AttachmentDelete id={r.id} name={r.filename} />}
             </li>
           ))}
         </ul>

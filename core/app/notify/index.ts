@@ -7,8 +7,8 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import { errFields, log } from '@/core/infra/log'
 import { kstDayStart, kstToday, shiftDayYears } from '@/core/domain/day'
-import { canReceive } from '@/core/domain/auth/policy'
-import { permsOf } from '@/core/app/access/perms'
+import { RECEIVE_AREA, canReceive } from '@/core/domain/auth/policy'
+import { linkedUsersByPerson, permsOf } from '@/core/app/access/perms'
 import { slackKindsOf, slackText, type NotifyChannel, type NotifyKind } from '@/core/domain/notify/kinds'
 import { writeSystemChangeLog } from '@/core/app/record/change-log'
 import { common } from '@/core/locales/ko'
@@ -27,6 +27,11 @@ export type NotifyInput = {
    * **작업과 날짜**로 만든다. 이미 있으면 조용히 건너뛴다.
    */
   dedupeKey?: string | null
+  /**
+   * 받을 사람(임직원 id). 받는 사람을 객체가 정하는 종류만 읽는다 — 할당·해제 요청은 그 소프트웨어의 관리 책임자,
+   * 관리 책임 이관 요청은 지정된 사람(03-flows 17, 05-questions U5-4). core 가 사람에게 이어진 로그인 계정을 찾는다.
+   */
+  toPersonIds?: readonly string[]
 }
 
 /**
@@ -59,7 +64,7 @@ export async function notify(input: NotifyInput): Promise<string | null> {
         },
         select: { id: true },
       })
-      const to = await receiversOf(tx, input.kind)
+      const to = await recipientsOf(tx, input)
       if (to.length > 0) {
         await tx.notificationInbox.createMany({ data: to.map((userId) => ({ notificationId: row.id, userId })) })
       }
@@ -105,8 +110,32 @@ export async function receiversOf(db: Db, kind: NotifyKind): Promise<string[]> {
     const ok = [...ctxs.values()].filter((c) => canReceive(c, kind)).map((c) => c.userId)
     if (ok.length > 0) return ok
   }
-  const operators = await db.user.findMany({ where: { role: 'SUPERADMIN' }, select: { id: true }, orderBy: { id: 'asc' } })
-  return operators.map((u) => u.id)
+  return superadmins(db)
+}
+
+async function superadmins(db: Db): Promise<string[]> {
+  return (await db.user.findMany({ where: { role: 'SUPERADMIN' }, select: { id: true }, orderBy: { id: 'asc' } })).map((u) => u.id)
+}
+
+/**
+ * 이 알림을 받을 계정 — 종류의 규칙(`RECEIVE_AREA`)을 따른다(03-flows 17).
+ * - 최고 관리자 전원(`MANAGER_ACTION`) — 받는 계정 설정과 관계없다.
+ * - 관리 책임자가 먼저(`ACCOUNT_REQUEST`) — `toPersonIds` 에 이어진 계정이 있으면 그 계정. 없으면(관리 책임자가 없거나,
+ *   계정이 없거나, 재직이 아니면) 아래 기본 순서로 넘어간다(05-questions U5-4).
+ * - 지정된 사람(`MANAGER_TRANSFER`) — 그 사람의 계정. 지정할 때 자격을 보므로 보통 있다. 그래도 없으면 최고 관리자
+ *   전원에게 보내 알림이 아무의 알림함에도 없는 일을 막는다.
+ * - 그 밖 — `receiversOf`.
+ */
+async function recipientsOf(db: Db, input: NotifyInput): Promise<string[]> {
+  const rule = RECEIVE_AREA[input.kind]
+  if (rule === 'ALL_SUPERADMINS') return superadmins(db)
+  if (rule === 'TARGET' || (typeof rule === 'object' && 'manager' in rule)) {
+    const linked = input.toPersonIds?.length ? await linkedUsersByPerson(db, input.toPersonIds) : new Map<string, string[]>()
+    const users = [...new Set([...linked.values()].flat())].sort()
+    if (users.length > 0) return users
+    if (rule === 'TARGET') return superadmins(db)
+  }
+  return receiversOf(db, input.kind)
 }
 
 /** 1분 → 5분 → 30분. 네 번째 실패는 포기한다. */

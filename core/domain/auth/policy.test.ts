@@ -80,6 +80,8 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
     'canWriteAttachment', 'canExport', 'canReadExport', 'canReportLost', 'canJudgeLoss', 'canRunAudit', 'canImportAssets',
     // 조회 · 삭제 단계의 판정(05-questions U3-9) — 옛 ADMIN 은 한 판정으로 함께 하던 일이다
     'canDeleteSoftware', 'canDeleteOrg', 'canDeleteJobRole', 'canDeleteClassification', 'canReadLoss', 'canReadAudit', 'canReadExports',
+    // 단계 U-5 — 그 소프트웨어의 할당 · 해제(관리 책임자도), 첨부 지우기를 올리기와 가름
+    'canManageAccountOf', 'canDeleteAttachment',
   ]
   /** 비용 · 계약만 조회로 내려갔다 — 최고 관리자가 그룹에서 삭제로 올리면 지금과 같아진다. */
   const COST_EDIT = ['canManageCost', 'canDeleteContract']
@@ -87,7 +89,7 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
   const SUPER_ONLY = [
     'canMarkPersonLeft', 'canDisposeAsset', 'canSeeLoginLog', 'canManageIpGuard', 'canReleaseBlock', 'canRevertImport',
     'canAssignNotification', 'canManagePermissions', 'canSetSuperadmin', 'canSetIpRestriction', 'notifiesNewDevice',
-    'canReadIpGuard', 'canAddIpAllow',
+    'canReadIpGuard', 'canAddIpAllow', 'canAssignManager',
   ]
 
   it('옛 ADMIN 의 판정은 자산 담당자도 한다', () => {
@@ -106,7 +108,7 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
 
   it('목록이 policy.ts 의 판정을 빠짐없이 덮는다 — 새 판정이 생기면 여기에 줄을 더한다', () => {
     const always = ['canReadClassification', 'canReadDirectory', 'canReadAsset', 'canReadSoftware', 'canReadEol', 'canReadAttachment', 'canReadInbox']
-    const special = ['isSuperadmin', 'isIpRestricted', 'canReceive', 'canSeeField']
+    const special = ['isSuperadmin', 'isIpRestricted', 'canReceive', 'canSeeField', 'canAcceptManager', 'canRequestAccount', 'isAssignableKind']
     const exported = Object.entries(policy).filter(([, v]) => typeof v === 'function').map(([k]) => k).sort()
     expect(exported).toEqual([...WAS_ADMIN, ...COST_EDIT, ...SUPER_ONLY, ...always, ...special].sort())
   })
@@ -167,5 +169,46 @@ describe('정보 공개 범위 — canSeeField(07-permissions "정보 공개 범
     expect(policy.canSeeField(off, loginId, { managerId: 'p1' })).toBe(false)
     // 사람 연결이 없는 계정은 누구의 관리 책임자도 아니다 — 비어 있는 책임자와 맞아떨어지지 않는다
     expect(policy.canSeeField(asUser('u', null), loginId, { managerId: null })).toBe(false)
+  })
+})
+
+describe('관리 책임자 판정(07-permissions "관리 책임자가 맡은 객체에 할 수 있는 것", 단계 U-5)', () => {
+  it('그 소프트웨어의 관리 책임자는 권한 없이도 할당 · 해제한다 — 남의 것 · 사람 연결이 없는 계정은 못 한다', () => {
+    const me = asUser('u', 'p1')
+    expect(policy.canManageAccountOf(me, { managerId: 'p1' })).toBe(true)
+    expect(policy.canManageAccountOf(me, { managerId: 'p2' })).toBe(false)
+    expect(policy.canManageAccountOf(me, { managerId: null })).toBe(false)
+    expect(policy.canManageAccountOf(asUser('u', null), { managerId: null })).toBe(false)
+    expect(policy.canManageAccountOf(asCtx('u', { software: 2 }), { managerId: 'p2' })).toBe(true)
+    expect(policy.canManageAccountOf(asCtx('u', { software: 1 }), { managerId: 'p2' })).toBe(false)
+  })
+
+  it('지정은 최고 관리자만, 이관 확인은 지정된 본인만 — 권한 항목과 관계없다(03-decisions 8-3)', () => {
+    expect(policy.canAssignManager(asCtx('u', { software: 3, asset: 3 }))).toBe(false)
+    expect(policy.canAssignManager(asSuper('u'))).toBe(true)
+    expect(policy.canAcceptManager(asUser('u', 'p1'), { managerPendingId: 'p1' })).toBe(true)
+    expect(policy.canAcceptManager(asSuper('u', 'p2'), { managerPendingId: 'p1' })).toBe(false)
+    expect(policy.canAcceptManager(asUser('u', null), { managerPendingId: null })).toBe(false)
+  })
+
+  it('요청 보내기와 자기 요청 취소는 자기 것만 — 최고 관리자도 남의 것은 못 한다(05-questions U5-8)', () => {
+    expect(policy.canRequestAccount(asUser('u', 'p1'), { personId: 'p1' })).toBe(true)
+    expect(policy.canRequestAccount(asUser('u', 'p1'), { personId: 'p2' })).toBe(false)
+    expect(policy.canRequestAccount(asSuper('u', 'p2'), { personId: 'p1' })).toBe(false)
+    expect(policy.canRequestAccount(asCtx('u', { software: 3 }, null), { personId: 'p1' })).toBe(false)
+  })
+
+  it('첨부 — 관리 책임자는 맡은 자산에 올리되 지우지 못하고, 계약 첨부 지우기는 cost 삭제다(05-questions U5-3)', () => {
+    const asset = { contractId: null }
+    const me = asUser('u', 'p1')
+    expect(policy.canWriteAttachment(me, asset, { managerId: 'p1' })).toBe(true)
+    expect(policy.canWriteAttachment(me, asset, { managerId: 'p2' })).toBe(false)
+    expect(policy.canWriteAttachment(me, asset)).toBe(false)
+    expect(policy.canDeleteAttachment(me, asset)).toBe(false)
+    expect([policy.canWriteAttachment(asCtx('u', { asset: 2 }), asset), policy.canDeleteAttachment(asCtx('u', { asset: 2 }), asset)]).toEqual([true, false])
+    expect(policy.canDeleteAttachment(asCtx('u', { asset: 3 }), asset)).toBe(true)
+    const contract = { contractId: 'c' }
+    expect([policy.canWriteAttachment(asCtx('u', { cost: 2 }), contract), policy.canDeleteAttachment(asCtx('u', { cost: 2 }), contract)]).toEqual([true, false])
+    expect(policy.canDeleteAttachment(asCtx('u', { cost: 3 }), contract)).toBe(true)
   })
 })

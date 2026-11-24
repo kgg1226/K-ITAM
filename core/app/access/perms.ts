@@ -120,3 +120,40 @@ export async function groupNamesOf(userId: string, db: Db = prisma): Promise<str
   const rows = await db.userPermGroup.findMany({ where: { userId }, select: { group: { select: { name: true } } } })
   return rows.map((r) => r.group.name).sort((a, b) => a.localeCompare(b, 'ko'))
 }
+
+/**
+ * 사람마다 이어진 로그인 계정 — 관리 책임자 지정의 자격(05-questions U5-1 (다))과 그 사람에게 가는 알림(U5-4)이 쓴다.
+ * 잇는 규칙은 `ctxOfUser` 와 같다: 계정의 `personId` 가 그 사람이거나, 비어 있으면 **같은 이메일(대소문자 무시)**.
+ * 재직 · 휴직인 사람만 잇고(`LINKABLE_STATUS`), 로그인이 막힌 계정은 뺀다 — 받을 수도 맡을 수도 없다.
+ * `personIds` 를 비우면 모든 재직 · 휴직자를 본다(관리 책임자로 고를 수 있는 사람 목록).
+ */
+export async function linkedUsersByPerson(db: Db, personIds?: readonly string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>()
+  if (personIds && personIds.length === 0) return out
+  const people = await db.person.findMany({
+    where: { status: { in: [...LINKABLE_STATUS] }, ...(personIds ? { id: { in: [...new Set(personIds)] } } : {}) },
+    select: { id: true, email: true },
+  })
+  if (people.length === 0) return out
+  const byEmail = new Map(people.map((p) => [p.email.trim().toLowerCase(), p.id]))
+  const ids = new Set(people.map((p) => p.id))
+  const users = await db.user.findMany({
+    where: {
+      OR: [
+        { personId: { in: [...ids] } },
+        { personId: null, email: { in: [...byEmail.keys()], mode: 'insensitive' } },
+      ],
+    },
+    select: { id: true, personId: true, email: true },
+  })
+  const locked = new Set(
+    (await db.loginLock.findMany({ where: { userId: { in: users.map((u) => u.id) } }, select: { userId: true } })).map((l) => l.userId),
+  )
+  for (const u of users) {
+    if (locked.has(u.id)) continue
+    const pid = u.personId && ids.has(u.personId) ? u.personId : byEmail.get(u.email.trim().toLowerCase())
+    if (!pid) continue
+    out.set(pid, [...(out.get(pid) ?? []), u.id])
+  }
+  return out
+}

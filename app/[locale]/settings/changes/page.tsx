@@ -88,7 +88,12 @@ export default async function ChangesPage(props: {
                       <td>{ENTITY_LABEL[r.entity] ?? r.entity}</td>
                       <td>{r.label ?? ''}</td>
                       <td>{ACTION_LABEL[r.action] ?? r.action}</td>
-                      <td>{r.actor}</td>
+                      <td>
+                        {r.actor}
+                        {/* 관리 책임자 자격으로 한 일 — 꼬리표와 경로(03-flows 21 "기록", 단계 U-5) */}
+                        {r.byManager && <span className="tag tag--quiet">관리 책임자</span>}
+                        {r.path && <small className="changes__path">{r.path}</small>}
+                      </td>
                       <td className="changes__actions">
                         {r.hasDetail && (
                           <a className="btn" href={open ? `${base}?${qs}` : `${base}?${qs}${qs.size ? '&' : ''}detail=${r.id}`}>

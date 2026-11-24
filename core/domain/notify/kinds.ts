@@ -1,7 +1,7 @@
 // 알림 종류와 Slack 으로 가는 글. 순수 함수만 둔다 — 외부 라이브러리를 import 하지 않는다(절대 규칙 5).
 // 정본은 docs/design/03-flows.md 17 "알림" 의 표다.
 
-/** 앱이 만드는 알림 10종(03-flows 17). `notify()` 는 이 가운데 하나만 받는다 — 목록 밖의 종류는 타입 검사가 막는다. */
+/** 앱이 만드는 알림 13종(03-flows 17). `notify()` 는 이 가운데 하나만 받는다 — 목록 밖의 종류는 타입 검사가 막는다. */
 export const NOTIFY_KINDS = [
   'LOST_REPORTED',
   'WIPE_REQUIRED',
@@ -13,6 +13,9 @@ export const NOTIFY_KINDS = [
   'EXPIRY_DAILY',
   'EXPORT_READY',
   'PERSON_RETENTION',
+  'ACCOUNT_REQUEST',
+  'MANAGER_ACTION',
+  'MANAGER_TRANSFER',
 ] as const
 
 export type NotifyKind = (typeof NOTIFY_KINDS)[number]

@@ -36,6 +36,10 @@ export type ChangeRowDto = {
   actor: string
   source: string
   hasDetail: boolean
+  /** 관리 책임자 자격으로 한 일인가 — `after.byManager`(03-flows 21 "기록", 단계 U-5). 화면이 "관리 책임자" 꼬리표를 붙인다 */
+  byManager: boolean
+  /** 어느 화면에서 했나 — `after.path`(예: "소프트웨어 상세 › 할당·해제 요청"). 없으면 null */
+  path: string | null
 }
 
 /** 상세용 — 전후 값을 담는다. */
@@ -136,7 +140,14 @@ export async function listChanges(ctx: Ctx, f: ChangeFilter = {}): Promise<Chang
     actor: actor(r.actorId),
     source: r.source,
     hasDetail: r.before !== null || r.after !== null,
+    ...managerMark(r.after),
   }))
+}
+
+/** `after` 에 적힌 관리 책임자 표시와 경로(03-flows 21). 다른 모양이면 없는 것으로 본다. */
+function managerMark(after: unknown): { byManager: boolean; path: string | null } {
+  const a = typeof after === 'object' && after !== null ? (after as Record<string, unknown>) : {}
+  return { byManager: a.byManager === true, path: typeof a.path === 'string' ? a.path : null }
 }
 
 /** 상세 한 건. 관리자가 펼쳤을 때만 전후 값을 준다. */
@@ -156,6 +167,7 @@ export async function getChange(ctx: Ctx, id: string): Promise<ChangeDetailDto |
     actor: actor(r.actorId),
     source: r.source,
     hasDetail: r.before !== null || r.after !== null,
+    ...managerMark(r.after),
     before: r.before,
     after: r.after,
   }

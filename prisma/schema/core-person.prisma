@@ -35,6 +35,12 @@ model Person {
   accounts                  SoftwareAccount[]     @relation("AccountHolder")
   responsibleSharedAccounts SoftwareAccount[]     @relation("SharedAccountResponsible")
   accesses                  SharedAccountAccess[]
+  // 관리 책임자와 이관 대기(03-decisions U-9 · 8-3) — 소프트웨어 · 자산 각각. 할당 · 해제 요청(단계 U-5)
+  managedSoftware           Software[]            @relation("SoftwareManager")
+  pendingSoftware           Software[]            @relation("SoftwareManagerPending")
+  managedAssets             Asset[]               @relation("AssetManager")
+  pendingAssets             Asset[]               @relation("AssetManagerPending")
+  accountRequests           AccountRequest[]
 
   @@index([orgId])
   @@index([jobRoleId])

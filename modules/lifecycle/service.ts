@@ -3,8 +3,8 @@ import { prisma } from '@/core/infra/db'
 import { unitOfWork } from '@/core/infra/prisma/asset-repo'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  canDisposeAsset, canReadAsset, canReadAttachment, canRegisterAsset, canSeeField, canSeeFullAssetHistory, canWriteAsset,
-  canWriteAttachment,
+  canDeleteAttachment, canDisposeAsset, canReadAsset, canReadAttachment, canRegisterAsset, canSeeField, canSeeFullAssetHistory,
+  canWriteAsset, canWriteAttachment,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import {
@@ -493,12 +493,14 @@ export async function createAttachment(
   input: { target: AttachmentTarget; filename: string; bytes: Uint8Array },
 ): Promise<{ id: string }> {
   const target = targetOf(input.target)
-  if (!canWriteAttachment(ctx, target)) throw new NotFound()
+  // 자산 첨부는 그 자산의 관리 책임자도 올린다 — 자산을 먼저 읽어 정책에 넘긴다(07-permissions, 단계 U-5)
+  const asset = target.assetId
+    ? await prisma.asset.findUnique({ where: { id: target.assetId }, select: { managerId: true } })
+    : undefined
+  if (asset === null) throw new NotFound()
+  if (!canWriteAttachment(ctx, target, asset)) throw new NotFound()
   if (input.bytes.byteLength === 0) throw new Invalid('빈 파일입니다.')
   if (input.bytes.byteLength > ATTACHMENT_MAX_BYTES) throw new Invalid('10MB 까지 받습니다.')
-  if (target.assetId && !(await prisma.asset.findUnique({ where: { id: target.assetId }, select: { id: true } }))) {
-    throw new NotFound()
-  }
   const id = crypto.randomUUID()
   const fileKey = `attachments/${id}`
   const filename = cleanName(input.filename)
@@ -528,7 +530,8 @@ export async function createAttachment(
  */
 export async function deleteAttachment(ctx: Ctx, input: { id: string }): Promise<void> {
   const before = await prisma.attachment.findUnique({ where: { id: input.id } })
-  if (!before || !canWriteAttachment(ctx, before)) throw new NotFound()
+  // 지우기는 올리기와 따로 본다 — `asset` · `cost` 삭제. 관리 책임자는 지우지 않는다(05-questions U5-3)
+  if (!before || !canDeleteAttachment(ctx, before)) throw new NotFound()
   await prisma.$transaction(async (tx) => {
     const r = await tx.attachment.deleteMany({ where: { id: before.id } })
     if (r.count === 0) throw new NotFound()
