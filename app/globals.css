@@ -1632,3 +1632,28 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .admin__field input, .admin__field select { width: 100%; }
 .admin__add { width: auto; border-radius: 999px; }
 .admin a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+
+/* ── 정보 공개 범위(시안 SuperAdminVisibility, 단계 U-4) ── */
+.vis { margin-top: 16px; }
+.vis-info { background: var(--neutF); }
+.vis-info h2 { font-size: 14px; font-weight: 600; margin: 0 0 6px; }
+.vis-info p { margin: 0 0 4px; font-size: 13px; }
+.vis-table thead th small { display: block; font-weight: 400; color: var(--tx3); }
+.vis-table .vis-group th { background: var(--neutF); font-size: 12px; font-weight: 500; color: var(--tx3); }
+.vis-table tbody th .tag { margin-left: 6px; }
+.vis-desc { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--tx3); }
+.vis-always { color: var(--tx2); }
+.vis-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 18px; color: var(--tx2); }
+.vis-switch {
+  position: relative; width: 30px; height: 18px; padding: 0; border: 0; border-radius: 9px;
+  background: var(--bd2); cursor: pointer; flex: none;
+}
+.vis-switch.on { background: var(--a700); }
+.vis-switch:disabled { opacity: .5; cursor: default; }
+.vis-switch:focus-visible { outline: 2px solid var(--a400); outline-offset: 2px; }
+.vis-switch__knob {
+  position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--bg); transition: left .12s;
+}
+.vis-switch.on .vis-switch__knob { left: 14px; }
+.tag--pii { background: var(--amberF); color: var(--amber); }

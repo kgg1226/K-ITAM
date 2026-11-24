@@ -25,3 +25,6 @@ export const asUser = (userId: string, personId: string | null = null): Ctx => (
 
 /** 최고 관리자. */
 export const asSuper = (userId: string, personId: string | null = null): Ctx => ({ ...roleCtx(userId, 'SUPERADMIN'), personId })
+
+/** 정보 공개 범위의 저장값을 실은 ctx — 최고 관리자가 정보 공개 범위 탭에서 저장한 값처럼(단계 U-4). */
+export const withVisibility = (ctx: Ctx, visibility: Ctx['visibility']): Ctx => ({ ...ctx, visibility })

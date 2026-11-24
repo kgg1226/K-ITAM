@@ -36,8 +36,8 @@ export function PlanBlock({
     setEditing(p.id)
     setOpen(false)
     setF({
-      name: p.name,
-      seatTotal: p.seatTotal === null ? '' : String(p.seatTotal),
+      name: p.name ?? '',
+      seatTotal: p.seatTotal == null ? '' : String(p.seatTotal),
       unitPrice: p.unitPrice ?? '',
       currency: p.currency ?? 'KRW',
     })
@@ -165,13 +165,15 @@ export function PlanBlock({
             ) : (
               <li key={p.id} className="plans__row">
                 <div className="plans__name">
-                  {p.name}
-                  {p.over > 0 && (
+                  {p.name ?? '—'}
+                  {(p.over ?? 0) > 0 && (
                     <span className="tag tag--warn">
                       {ko.seatOver} {p.over}
                     </span>
                   )}
                 </div>
+                {/* 좌석이 이 사람에게 숨김이면(software.seats) 칸이 오지 않는다 — 칸째 그리지 않는다(단계 U-4) */}
+                {p.used !== undefined && p.seatTotal !== undefined && (
                 <div className="plans__seat">
                   {/* 상한이 없으면 `12 / 무제한` 으로 적고 막대를 그리지 않는다 — screens.md */}
                   <span className="num">
@@ -188,6 +190,7 @@ export function PlanBlock({
                     </span>
                   )}
                 </div>
+                )}
                 {showPrice && (
                   <span className="plans__price num">
                     {p.unitPrice ? amount(p.unitPrice, p.currency) : '—'}

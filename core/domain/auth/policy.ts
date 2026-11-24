@@ -1,5 +1,6 @@
 import { MAX_LEVEL, type Area, type Ctx, type Level } from './ctx'
 import type { NotifyKind } from '../notify/kinds'
+import type { FieldSpec } from './visibility'
 
 // 권한 기준은 docs/design/07-permissions.md 의 "권한 항목과 단계" · "동작이 어느 항목을 따르나" 표다.
 // **역할(role) · 실제 권한(perms) · 공개 범위(visibility) · IP 제한 대상(ipRestricted) 은 이 파일에서만 읽는다**
@@ -15,6 +16,31 @@ const level = (ctx: Ctx, a: Area): Level =>
 const canRead = (ctx: Ctx, a: Area) => level(ctx, a) >= 1
 const canEdit = (ctx: Ctx, a: Area) => level(ctx, a) >= 2
 const canDelete = (ctx: Ctx, a: Area) => level(ctx, a) >= 3
+/** 관리 책임자 판정. 객체가 들고 있는 관리 책임자를 본다 — ctx 에 목록을 싣지 않는다(07-permissions "코드"). */
+const manages = (ctx: Ctx, o: { managerId?: string | null }) =>
+  ctx.personId !== null && o.managerId != null && o.managerId === ctx.personId
+
+// ── 정보 공개 범위 (단계 U-4) ──────────────────────────
+
+/**
+ * 그 정보가 보이는가(07-permissions "정보 공개 범위"). 선언(f)은 그 정보를 가진 모듈이 `visibility.ts` 에 적는다.
+ *
+ * - 그 항목의 조회 권한이 있으면 늘 보인다. 최고 관리자도 같다.
+ * - **본인 예외**(05-questions U4-3) — 객체의 사용자가 본인이면 보인다. 부르는 쪽은 `asset.holder` 를 판정할 때만
+ *   `holderId` 를 넘긴다 — 일련번호 같은 다른 칸에는 넘기지 않는다.
+ * - 그 객체의 관리 책임자는 관리 책임자 칸을, 그 밖은 일반 사용자 칸을 따른다. 저장값이 없으면 선언의 기본값이다.
+ *   `managerId` 는 공용 계정만 지금 넘긴다(`sharedAccountResponsibleId`) — 자산 · 소프트웨어는 U-5 에서 붙는다(X-7).
+ */
+export const canSeeField = (
+  ctx: Ctx,
+  f: Pick<FieldSpec, 'key' | 'area' | 'defaults'>,
+  o?: { managerId?: string | null; holderId?: string | null },
+) => {
+  if (canRead(ctx, f.area)) return true
+  if (o?.holderId != null && ctx.personId !== null && o.holderId === ctx.personId) return true
+  const v = ctx.visibility[f.key] ?? f.defaults
+  return o && manages(ctx, o) ? v.manager : v.general
+}
 
 // ── 분류 · 변경 이력 · 임직원 ─────────────────────────
 

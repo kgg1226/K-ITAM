@@ -1,9 +1,10 @@
 import { requireCtx } from '@/core/auth/require-ctx'
-import { canManageDirectory, canMarkPersonLeft } from '@/core/domain/auth/policy'
+import { canManageDirectory, canMarkPersonLeft, canSeeField } from '@/core/domain/auth/policy'
 import { listJobRoles, listOrgTree, listPeople } from '../service'
 import type { OrgNodeDto, PersonStatus } from '../dto'
 import { ko } from '../locales/ko'
 import { PeopleEditor } from './people-editor'
+import { assetHolderRef, fields } from '../visibility'
 
 const STATUSES: PersonStatus[] = ['ACTIVE', 'ON_LEAVE', 'LEFT']
 
@@ -50,6 +51,10 @@ export default async function PeopleListPage(props: {
         roles={roles.map((r) => ({ id: r.id, name: r.name }))}
         canManage={canManageDirectory(ctx)}
         canMarkLeft={canMarkPersonLeft(ctx)}
+        // 숨긴 열은 머리째 그리지 않는다 — 값은 service 가 이미 뺐다(07-permissions, 단계 U-4)
+        showEmail={canSeeField(ctx, fields.email)}
+        showJob={canSeeField(ctx, fields.job)}
+        showAssets={canSeeField(ctx, assetHolderRef)}
       />
     </section>
   )

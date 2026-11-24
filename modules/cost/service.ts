@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  canDeleteContract, canManageCost, canSeeCost,
+  canDeleteContract, canManageCost, canSeeCost, canSeeField,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
@@ -18,10 +18,22 @@ import type {
 import {
   applyTermination, monthOf, monthsBetween, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
 } from './rules'
+import { fields } from './visibility'
 
-/** 비용은 조회 자체가 ADMIN 이상이다 — 07-permissions. 없는 것과 구분해 응답하지 않는다. */
+/**
+ * 계약 · 결제 · 월 환산 · 갱신 — "비용 · 계약" 메뉴와 계약 화면의 읽기. `cost` 조회 권한이다(05-questions X-1).
+ * 없는 것과 구분해 응답하지 않는다.
+ */
 function requireRead(ctx: Ctx) {
   if (!canSeeCost(ctx)) throw new NotFound()
+}
+
+/**
+ * 소프트웨어 현황 · 상세의 월 비용 칸 — **칸 단위로 판정한다**(05-questions X-1). `cost` 조회 권한이 없어도 최고 관리자가
+ * `cost.amount` 를 공개하면 읽는다. 숨김이면 위와 같이 404 다.
+ */
+function requireAmount(ctx: Ctx) {
+  if (!canSeeField(ctx, fields.amount)) throw new NotFound()
 }
 
 /**
@@ -1098,7 +1110,7 @@ export async function listPlanRenewals(ctx: Ctx, softwareId: string): Promise<Pl
   ])
   const today = kstToday()
   return pickPlanRenewals(
-    software.plans.map((p) => ({ id: p.id, name: p.name })),
+    software.plans.map((p) => ({ id: p.id, name: p.name ?? '—' })),
     targets.map((t) => ({
       planId: t.planId,
       renewOn: renewOn(t.contract),
@@ -1118,7 +1130,7 @@ export async function getTargetCosts(
   targetIds: string[],
   period = monthOf(kstToday()),
 ): Promise<Map<string, TargetCostDto>> {
-  requireRead(ctx)
+  requireAmount(ctx)
   const out = new Map<string, TargetCostDto>()
   if (targetIds.length === 0) return out
 

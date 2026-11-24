@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
-import { canManageAccount, canSeeCost } from '@/core/domain/auth/policy'
+import { canManageAccount, canSeeField } from '@/core/domain/auth/policy'
 import { dayClass, dayText } from '@/core/domain/day'
 import { getAssignChoices, listSoftware, type SoftwareType } from '@/modules/account/reads'
 import { AssignBlock, SoftwareNew } from '@/modules/account/ui'
@@ -11,6 +11,7 @@ import type { TargetCostDto } from '../dto'
 import { seatClass, seatWidth } from '@/core/domain/seat'
 import { ko } from '../locales/ko'
 import { won } from '@/core/domain/money-view'
+import { fields } from '../visibility'
 
 const TYPES: SoftwareType[] = ['SAAS', 'INTERNAL', 'PACKAGE']
 type Query = { type?: string; q?: string }
@@ -22,8 +23,9 @@ function pick<T extends string>(value: string | undefined, allowed: readonly T[]
 /**
  * 소프트웨어 현황. 좌석은 account(층 1), 비용은 이 모듈이 들고 있어 cost 가 소유한다.
  *
- * **비용 권한이 없으면 비용을 묻지도 않는다** — 호출해 두고 값을 숨기면 404 가 돌아와
- * 화면 전체가 빈다(07-permissions).
+ * **월 비용 칸이 숨김이면 비용을 묻지도 않는다** — 호출해 두고 값을 숨기면 404 가 돌아와 화면 전체가 빈다.
+ * 칸은 `cost` 조회 권한이 아니라 정보 공개 범위 `cost.amount` 로 판정한다 — 권한이 있으면 늘 보이고, 없어도
+ * 최고 관리자가 공개하면 보인다(07-permissions, 05-questions X-1).
  *
  * 카드마다 할당 묶음이 있다(04-usage-feedback 14). 상세와 **같은 묶음**을 `account/ui.ts` 로 가져온다.
  * 해제는 상세에서 한다 — 목록에 계정 표를 펼치지 않는다(screens.md).
@@ -35,7 +37,7 @@ export default async function SoftwareListPage(props: {
   const ctx = await requireCtx()
   const { locale } = await props.params
   const q = await props.searchParams
-  const showCost = canSeeCost(ctx)
+  const showCost = canSeeField(ctx, fields.amount)
   const canWrite = canManageAccount(ctx)
 
   const [rows, choices] = await Promise.all([
@@ -102,9 +104,15 @@ export default async function SoftwareListPage(props: {
                     <p className="empty">{ko.noPlan}</p>
                   ) : (
                     s.plans.map((p) => (
+                      // 좌석이 이 사람에게 숨김이면(software.seats) 숫자 · 막대가 오지 않는다 — 이름만 그린다(단계 U-4)
+                      p.used === undefined || p.seatTotal === undefined ? (
+                        <div key={p.id} className="seat">
+                          <div className="seat__row"><span className="seat__name">{p.name ?? '—'}</span></div>
+                        </div>
+                      ) : (
                       <div key={p.id} className="seat">
                         <div className="seat__row">
-                          <span className="seat__name">{p.name}</span>
+                          <span className="seat__name">{p.name ?? '—'}</span>
                           <span className="seat__count num">
                             {/*
                               상한이 없으면 `12 / 무제한` 으로 적고 막대를 그리지 않는다
@@ -114,7 +122,7 @@ export default async function SoftwareListPage(props: {
                             {p.seatTotal === null
                               ? `${p.members} / ${ko.seatUnlimited}`
                               : `${p.used} / ${p.seatTotal}`}
-                            {p.over > 0 && (
+                            {(p.over ?? 0) > 0 && (
                               <span className="tag tag--warn">
                                 {ko.seatOver} {p.over}
                               </span>
@@ -130,15 +138,18 @@ export default async function SoftwareListPage(props: {
                           </span>
                         )}
                       </div>
+                      )
                     ))
                   )}
                 </div>
 
                 <dl className="software__facts">
-                  <div>
-                    <dt>{ko.colAccounts}</dt>
-                    <dd className="num">{s.accountCount}</dd>
-                  </div>
+                  {s.accountCount !== undefined && (
+                    <div>
+                      <dt>{ko.colAccounts}</dt>
+                      <dd className="num">{s.accountCount}</dd>
+                    </div>
+                  )}
                   {showCost && (
                     <>
                       <div>
@@ -180,7 +191,7 @@ export default async function SoftwareListPage(props: {
                   <div className="software__assign">
                     <AssignBlock
                       softwareId={s.id}
-                      plans={s.plans.map((p) => ({ id: p.id, name: p.name }))}
+                      plans={s.plans.map((p) => ({ id: p.id, name: p.name ?? '—' }))}
                       choices={choices}
                     />
                   </div>

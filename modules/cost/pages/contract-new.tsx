@@ -34,7 +34,7 @@ export default async function ContractNewPage(props: {
       </header>
       <ContractForm
         locale={locale}
-        software={software.map((s) => ({ id: s.id, name: s.name, plans: s.plans.map((p) => ({ id: p.id, name: p.name })) }))}
+        software={software.map((s) => ({ id: s.id, name: s.name, plans: s.plans.map((p) => ({ id: p.id, name: p.name ?? '—' })) }))}
         initial={initial}
       />
     </section>

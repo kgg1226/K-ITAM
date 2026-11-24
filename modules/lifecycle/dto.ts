@@ -10,7 +10,11 @@ export type AssetRowDto = {
   assetNo: string
   name: string
   classPath: string
-  holderName: string | null
+  /**
+   * 사용자 이름. **정보 공개 범위 `asset.holder` 가 숨김이면 칸이 없다**(07-permissions, 단계 U-4) — 없는 것(null)과
+   * 숨긴 것(칸 없음)을 가른다. 본인 자산은 늘 온다(05-questions U4-3).
+   */
+  holderName?: string | null
   opStatus: OpStatus
   incidentStatus: IncidentStatus
   auditUnchecked: boolean
@@ -32,18 +36,21 @@ export type AssetDetailDto = {
   id: string
   version: number
   assetNo: string
-  serial: string | null
+  /** 일련번호. `asset.serial` 이 숨김이면 칸이 없다(단계 U-4). */
+  serial?: string | null
   name: string
   classId: string | null
   classPath: string
-  attrs: Record<string, unknown>
+  /** 분류별 속성 값. `asset.attrs` 가 숨김이면 칸이 없다(단계 U-4). */
+  attrs?: Record<string, unknown>
   /** 상속이 적용된 입력칸 정의. 상세와 수정 화면이 같은 목록을 쓴다. */
   attrDefs: AttrDefDto[]
   opStatus: OpStatus
   incidentStatus: IncidentStatus
   auditUnchecked: boolean
-  holderId: string | null
-  holderName: string | null
+  /** `asset.holder` 가 숨김이면 id 와 이름을 **함께** 뺀다 — id 를 임직원 목록과 맞대 알아내지 못하게(U4-3). 본인 자산은 늘 온다. */
+  holderId?: string | null
+  holderName?: string | null
   cia: { c: Grade; i: Grade; a: Grade }
   ciaSource: 'INHERITED' | 'MANUAL'
   warrantyUntil: string | null
