@@ -3,6 +3,7 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound } from '@/core/http/page-guard'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
+import { canReadIpGuard, canReleaseBlock } from '@/core/domain/auth/policy'
 import { listLoginLogs, listBlocks } from '../service'
 import type { LoginResultDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -11,7 +12,9 @@ import { BlockActions } from './block-actions'
 const RESULTS: LoginResultDto[] = ['SUCCESS', 'FAIL', 'BLOCKED']
 
 /**
- * 로그인 이력과 자동 차단. 시스템 운영자만 연다 — 비용처럼 조회도 제한한다(07-permissions).
+ * 로그인 이력과 자동 차단. 로그인 이력 조회 권한으로 연다 — 비용처럼 조회도 제한한다(07-permissions).
+ * 차단 목록은 **접속 보안** 권한이다(05-questions X-8 (ㄱ)) — 그 권한이 없으면 묻지도 그리지도 않는다.
+ * 관리자 설정 › 접속 보안 탭으로 옮기는 것은 U-6 이다(screens.md "로그인 이력").
  * 살아 있는 차단을 위에 둔다. 막힌 IP 를 풀어 주는 것이 이 화면에서 가장 급한 일이다.
  */
 export default async function LoginLogPage(props: {
@@ -22,13 +25,17 @@ export default async function LoginLogPage(props: {
   const { locale } = await props.params
   const q = await props.searchParams
   const result = RESULTS.find((r) => r === q.result)
-  const [logs, blocks] = await orNotFound(Promise.all([listLoginLogs(ctx, { result }), listBlocks(ctx)]))
+  const [logs, blocks] = await orNotFound(
+    Promise.all([listLoginLogs(ctx, { result }), canReadIpGuard(ctx) ? listBlocks(ctx) : Promise.resolve(null)]),
+  )
+  const release = canReleaseBlock(ctx)
   const base = `/${locale}/settings/login-log`
 
   return (
     <section className="login-log">
       <Tabs items={tabsOf(ctx, '/settings/login-log')} current="/settings/login-log" locale={locale} />
 
+      {blocks && <>
       <header className="login-log__head">
         <h1>{ko.blockTitle}</h1>
         <p>{ko.blockHelp}</p>
@@ -44,7 +51,7 @@ export default async function LoginLogPage(props: {
                 <th>{ko.blockColReason}</th>
                 <th>{ko.blockColTarget}</th>
                 <th>{ko.blockColAt}</th>
-                <th className="login-log__act">{ko.actions}</th>
+                {release && <th className="login-log__act">{ko.actions}</th>}
               </tr>
             </thead>
             <tbody>
@@ -57,9 +64,11 @@ export default async function LoginLogPage(props: {
                   <td>{b.reason}</td>
                   <td>{b.target ?? '—'}</td>
                   <td className="num">{b.blockedAt}</td>
-                  <td className="login-log__act">
-                    <BlockActions id={b.id} version={b.version} permanent={b.permanent} />
-                  </td>
+                  {release && (
+                    <td className="login-log__act">
+                      <BlockActions id={b.id} version={b.version} permanent={b.permanent} />
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -80,6 +89,7 @@ export default async function LoginLogPage(props: {
           </ul>
         </details>
       )}
+      </>}
 
       <header className="login-log__head">
         <h1>{ko.logTitle} <span className="count">{logs.length}</span></h1>

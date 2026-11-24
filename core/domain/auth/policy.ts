@@ -1,176 +1,225 @@
-import type { Ctx, Role } from './ctx'
+import { MAX_LEVEL, type Area, type Ctx, type Level } from './ctx'
 import type { NotifyKind } from '../notify/kinds'
 
-// 역할 기준은 docs/design/07-permissions.md 의 표다. 여기서만 읽는다.
+// 권한 기준은 docs/design/07-permissions.md 의 "권한 항목과 단계" · "동작이 어느 항목을 따르나" 표다.
+// **역할(role) · 실제 권한(perms) · 공개 범위(visibility) · IP 제한 대상(ipRestricted) 은 이 파일에서만 읽는다**
+// (tests/arch/policy.test.ts). 판정은 동기 함수다 — 실제 권한은 requireCtx() 가 요청마다 한 번 읽어 ctx 에 싣는다.
+//
+// 2026-11-24 단계 U-3 에서 **함수 안쪽만** 역할에서 항목 · 단계로 바꿨다. 이름과 호출 지점은 그대로다(step-U §3).
 
-const ADMIN = ['ADMIN', 'SUPERADMIN'] as const
-
-export const isAdminOrSuperadmin = (ctx: Ctx) => ADMIN.includes(ctx.role as never)
 export const isSuperadmin = (ctx: Ctx) => ctx.role === 'SUPERADMIN'
+
+/** 그 항목의 단계. 최고 관리자는 모든 항목의 최고 단계다. 최고 단계를 넘는 값은 깎는다. */
+const level = (ctx: Ctx, a: Area): Level =>
+  isSuperadmin(ctx) ? MAX_LEVEL[a] : (Math.min(ctx.perms[a] ?? 0, MAX_LEVEL[a]) as Level)
+const canRead = (ctx: Ctx, a: Area) => level(ctx, a) >= 1
+const canEdit = (ctx: Ctx, a: Area) => level(ctx, a) >= 2
+const canDelete = (ctx: Ctx, a: Area) => level(ctx, a) >= 3
+
+// ── 분류 · 변경 이력 · 임직원 ─────────────────────────
 
 /** 분류·속성 정의 조회는 전사 공개. 자산 등록 화면이 읽어야 한다. */
 export const canReadClassification = (_ctx: Ctx) => true
 
-/** 분류·속성 정의 변경은 ADMIN 이상. */
-export const canManageClassification = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
+/** 분류·속성 정의 편집 · 옮기기 — `classification` 수정. */
+export const canManageClassification = (ctx: Ctx) => canEdit(ctx, 'classification')
 
-/** 자산 밖의 변경 이력은 ADMIN 이상만 본다. 설정·권한 변경 내역이 들어 있다. */
-export const canReadChangeLog = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
+/** 분류 · 속성 정의 지우기 — `classification` 삭제(05-questions U3-9). */
+export const canDeleteClassification = (ctx: Ctx) => canDelete(ctx, 'classification')
+
+/** 변경 이력 조회 · 내보내기 — `change_log` 조회. 설정 · 권한 변경 내역이 들어 있다. */
+export const canReadChangeLog = (ctx: Ctx) => canRead(ctx, 'change_log')
 
 /**
- * 자산 이력 전체를 볼 수 있는지. 07-permissions.md 의 dto 표 —
- * USER 는 최근 5건, ADMIN 이상은 전체다.
+ * 자산 이력 전체를 볼 수 있는지 — `asset` 조회(05-questions U3-8). 그 밖의 사람은 최근 5건이다.
+ * 자산 상세의 이력은 자산 정보의 일부다.
  */
-export const canSeeFullAssetHistory = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
+export const canSeeFullAssetHistory = (ctx: Ctx) => canRead(ctx, 'asset')
 
-/** 임직원·조직·직무 조회는 전사 공개. 자산 배정 화면이 사람 목록을 읽어야 한다. */
+/** 임직원·조직·직무 조회는 전사 공개. 자산 배정 화면이 사람 목록을 읽어야 한다. 칸은 정보 공개 범위가 거른다(U-4). */
 export const canReadDirectory = (_ctx: Ctx) => true
 
-/** 임직원 등록·수정, 조직·직무 편집은 ADMIN 이상. */
-export const canManageDirectory = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
+/** 임직원 등록 · 수정, 조직 편집 — `directory` 수정. */
+export const canManageDirectory = (ctx: Ctx) => canEdit(ctx, 'directory')
 
-/** 퇴사 처리 · 퇴사 되돌리기 · 파기는 시스템 운영자만. 파기는 되돌릴 수 없다. */
+/** 조직 지우기 — `directory` 삭제(05-questions U3-9). */
+export const canDeleteOrg = (ctx: Ctx) => canDelete(ctx, 'directory')
+
+/** 직무 · CIA 점수 편집 — `job_grade` 수정(05-questions X-2 — `canManageDirectory` 에서 직무를 뗐다). */
+export const canManageJobGrade = (ctx: Ctx) => canEdit(ctx, 'job_grade')
+
+/** 직무 지우기 — `job_grade` 삭제(05-questions U3-9). */
+export const canDeleteJobRole = (ctx: Ctx) => canDelete(ctx, 'job_grade')
+
+/** 퇴사 처리 · 퇴사 되돌리기 · 파기는 최고 관리자만. 파기는 되돌릴 수 없다. */
 export const canMarkPersonLeft = (ctx: Ctx) => isSuperadmin(ctx)
 
 // ── 자산 ──────────────────────────────────────────────
-// 07-permissions 의 표: 조회는 전사, 등록·수정·배정·회수·초기화는 ADMIN,
-// 폐기는 SUPERADMIN 전용이다.
 
 /** 자산 조회는 전사 공개. 필드 제한은 dto 가 한다. 늘 true 라도 호출을 생략하지 않는다. */
 export const canReadAsset = (_ctx: Ctx) => true
 
-export const canWriteAsset = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
+/** 자산 등록 · 목록의 등록 단추 — `asset` 수정(05-questions X-2 — 등록에는 넘길 자산이 없다). */
+export const canRegisterAsset = (ctx: Ctx) => canEdit(ctx, 'asset')
 
-/** 폐기는 되돌릴 수 없으므로 시스템 운영자만. */
+/**
+ * 자산 수정 · 번호 수정 · 할당 · 회수 · 초기화 완료 — `asset` 수정.
+ * "또는 그 자산의 관리 책임자" 는 관리 책임자 칸이 생기는 U-5 에서 객체 인자와 함께 더한다(05-questions X-7).
+ */
+export const canWriteAsset = (ctx: Ctx) => canEdit(ctx, 'asset')
+
+/** 폐기는 되돌릴 수 없으므로 최고 관리자만. */
 export const canDisposeAsset = (ctx: Ctx) => isSuperadmin(ctx)
 
 // ── 소프트웨어 · 계정 · 비용 ───────────────────────────
-// 07-permissions 의 표: 소프트웨어·좌석 조회는 전사, 계정 할당·해제와 계약 편집은
-// ADMIN, 비용 조회는 ADMIN 이상이다. 금액은 조회 자체를 제한한다.
 
 /** 소프트웨어·좌석 조회는 전사 공개. 금액 칸은 dto 가 canSeeCost 로 거른다. */
 export const canReadSoftware = (_ctx: Ctx) => true
 
-/** 소프트웨어·플랜 편집과 계정 할당·해제는 ADMIN 이상. */
-export const canManageAccount = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
+/** 소프트웨어 · 플랜 편집과 계정 할당 · 해제 — `software` 수정. */
+export const canManageAccount = (ctx: Ctx) => canEdit(ctx, 'software')
+
+/** 소프트웨어 · 플랜 지우기 — `software` 삭제(05-questions U3-9). */
+export const canDeleteSoftware = (ctx: Ctx) => canDelete(ctx, 'software')
 
 /**
- * 남의 계정까지 볼 수 있는지. **USER 는 자기 계정만 본다** — 07-permissions.
- *
- * 좌석 숫자를 보여주는 일과 계정 식별자를 보여주는 일은 다른 결정이다.
+ * 남의 계정까지 볼 수 있는지 — `software` 조회. **그 밖의 사람은 자기 계정만 본다**(07-permissions).
  * 계정 식별자(`ops-root` 같은)와 관리자 여부는 공격 표면이다.
  */
-export const canReadAllAccounts = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
+export const canReadAllAccounts = (ctx: Ctx) => canRead(ctx, 'software')
 
-/**
- * 금액을 볼 수 있는지. 구매가·계약 금액·플랜 단가가 모두 여기 걸린다.
- * 다른 권한과 달리 **조회 자체를 제한한다** — dto 에서 필드를 뺀다.
- */
-export const canSeeCost = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
+/** 금액 · 계약 · 결제 · 월 환산 조회 — `cost` 조회. 다른 권한과 달리 **조회 자체를 제한한다**. */
+export const canSeeCost = (ctx: Ctx) => canRead(ctx, 'cost')
 
-/** 보안 지원 종료 조회는 전사 공개다. 자기 기기가 교체 대상인지 누구나 본다(07-permissions). */
+/** 계약 · 결제 등록 · 수정 · 해지 — `cost` 수정. */
+export const canManageCost = (ctx: Ctx) => canEdit(ctx, 'cost')
+
+/** 계약 · 결제 지우기 — `cost` 삭제(05-questions X-2). */
+export const canDeleteContract = (ctx: Ctx) => canDelete(ctx, 'cost')
+
+/** 보안 지원 종료 조회는 전사 공개다. 자기 기기가 교체 대상인지 누구나 본다. */
 export const canReadEol = (_ctx: Ctx) => true
 
-/** 하드웨어 상위 OS 등록과 교체 판정 확인은 관리자만. 예산이 걸린 기록이다. */
-export const canManageEol = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
+/** 하드웨어 상위 OS 등록 · 수정과 교체 판정 확인 — `asset` 수정. */
+export const canManageEol = (ctx: Ctx) => canEdit(ctx, 'asset')
 
-/** 계약·결제·월 환산 편집은 ADMIN 이상. 조회는 canSeeCost 가 가린다. */
-export const canManageCost = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
-
-/**
- * 첨부는 붙은 대상에 따라 판단이 다르다.
- * 계약 첨부에는 금액이 적혀 있으므로 비용 권한을 따른다 — 07-permissions.
- */
+/** 첨부 조회 · 다운로드. 계약 첨부에는 금액이 적혀 있으므로 비용 권한을 따른다. */
 export const canReadAttachment = (
   ctx: Ctx,
   attachment: { contractId: string | null },
 ) => (attachment.contractId ? canSeeCost(ctx) : true)
 
-/** 첨부 올리기·지우기. ADMIN 이상, 계약 첨부면 비용 권한도(07-permissions). */
+/**
+ * 첨부 올리기 · 지우기 — 자산 첨부는 `asset` 수정, 계약 첨부는 `cost` 수정.
+ * 올리기와 지우기를 가르는 것(`canDeleteAttachment`)과 관리 책임자는 U-5 다(05-questions U5-3).
+ */
 export const canWriteAttachment = (
   ctx: Ctx,
   attachment: { contractId: string | null },
-) => isAdminOrSuperadmin(ctx) && (attachment.contractId ? canSeeCost(ctx) : true)
+) => (attachment.contractId ? canManageCost(ctx) : canEdit(ctx, 'asset'))
 
-// ── 월간 내보내기 (단계 8) ──
+// ── 월간 내보내기 ──
 
-/** 내보내기 목록과 수동 생성. ADMIN 이상(07-permissions). */
-export const canExport = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
+/** 월간 묶음 목록과 메뉴 — `export` 조회(05-questions U3-9). */
+export const canReadExports = (ctx: Ctx) => canRead(ctx, 'export')
 
-/** 묶음 내려받기. 계약·비용 파일이 든 묶음이면 비용 권한도 — 지금은 같은 역할이라 갈리지 않는다. */
+/** 내려받기 · 수동 생성 — `export` 수정(07-permissions, 05-questions U3-9). 목록은 canReadExports. */
+export const canExport = (ctx: Ctx) => canEdit(ctx, 'export')
+
+/** 묶음 내려받기. 계약·비용 파일이 든 묶음이면 비용 조회도. */
 export const canReadExport = (ctx: Ctx, snapshot: { hasCost: boolean }) =>
   canExport(ctx) && (snapshot.hasCost ? canSeeCost(ctx) : true)
 
-// ── 접근 통제 (단계 6) — 셋 다 시스템 운영자만(07-permissions) ──
+// ── 접근 통제 ──
 
-/** 로그인 이력과 차단 목록 조회. 비용처럼 조회도 제한한다. */
-export const canSeeLoginLog = (ctx: Ctx) => isSuperadmin(ctx)
+/** 로그인 이력 조회 — `login_log` 조회. */
+export const canSeeLoginLog = (ctx: Ctx) => canRead(ctx, 'login_log')
 
 /**
- * IP 제한이 이 사용자에게 걸리는가. **시스템 운영자만**(`ip_setting.scope = 'SUPERADMIN'`, 03-flows 2).
- * 직원은 어디서든 접속한다.
+ * IP 제한이 이 사용자에게 걸리는가. **최고 관리자는 늘, 그 밖에는 최고 관리자가 지정한 사람**(03-flows 2 · 03-decisions 7-8).
  */
-export const isIpRestricted = (ctx: Ctx) => isSuperadmin(ctx)
+export const isIpRestricted = (ctx: Ctx) => isSuperadmin(ctx) || ctx.ipRestricted
 
-/** 새 기기 로그인을 알릴 계정. 추가 확인 대신 알린다(03-flows 1, 2026-11-07). */
+/** IP 제한 대상 지정 · 해제 — 최고 관리자 전용(03-decisions 7-8). 누구를 허용 IP 에 묶을지는 사람의 접근 통제다. */
+export const canSetIpRestriction = (ctx: Ctx) => isSuperadmin(ctx)
+
+/** 새 기기 로그인을 알릴 계정. 추가 확인 대신 알린다(03-flows 1). */
 export const notifiesNewDevice = (ctx: Ctx) => isSuperadmin(ctx)
 
-/** IP 제한 설정(허용 목록·켜기·끄기·확인). IP 제한이 시스템 운영자에게만 걸린다(03-flows 2). */
+/** 허용 IP · 차단 목록 조회 — `access_security` 조회(03-decisions 8-1). */
+export const canReadIpGuard = (ctx: Ctx) => canRead(ctx, 'access_security')
+
+/** 허용 IP 추가 — `access_security` 수정. 추가로는 아무도 잠기지 않는다(03-decisions 8-1). */
+export const canAddIpAllow = (ctx: Ctx) => canEdit(ctx, 'access_security')
+
+/** 허용 IP 고치기 · 지우기 · IP 제한 켜기 · 끄기 · 확인 — **최고 관리자 전용**(03-decisions 8-1). 목록을 줄이면 잠길 수 있다. */
 export const canManageIpGuard = (ctx: Ctx) => isSuperadmin(ctx)
 
-/** 자동 차단 해제와 영구 전환. 두 조치 모두 수행자와 시각이 남는다(03-flows 3). */
-export const canReleaseBlock = (ctx: Ctx) => isSuperadmin(ctx)
+/** 자동 차단 해제와 영구 전환 — `access_security` 수정. 두 조치 모두 수행자와 시각이 남는다(03-flows 3). */
+export const canReleaseBlock = (ctx: Ctx) => canEdit(ctx, 'access_security')
 
-// ── 운영 기능 (단계 7) — 07-permissions ──
+// ── 운영 기능 (단계 7) ──
 
-/** 분실 신고. 일반 사용자는 자기가 쓰는 자산만, 관리자는 아무 자산이나. */
+/** 분실 신고. 자기가 쓰는 자산은 누구나, 아무 자산이나는 `asset` 수정. */
 export const canReportLost = (ctx: Ctx, asset: { holderId: string | null }) =>
-  isAdminOrSuperadmin(ctx) || (ctx.personId !== null && asset.holderId === ctx.personId)
+  canEdit(ctx, 'asset') || (ctx.personId !== null && asset.holderId === ctx.personId)
 
-/** 분실 판정(확정·종결·되찾음). */
-export const canJudgeLoss = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
+/** 분실 신고 목록과 메뉴 — `loss` 조회(05-questions U3-9). */
+export const canReadLoss = (ctx: Ctx) => canRead(ctx, 'loss')
 
-/** 실사 회차 열기·확인·마감. */
-export const canRunAudit = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
+/** 분실 판정(확정 · 종결 · 되찾음) — `loss` 수정. */
+export const canJudgeLoss = (ctx: Ctx) => canEdit(ctx, 'loss')
 
-/** CSV 가져오기 — 올리기·미리보기·적용·버리기. 폐기 행은 따로 canDisposeAsset 을 본다. */
-export const canImportAssets = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
+/** 실사 회차 · 결과와 메뉴 — `asset` 조회(05-questions U3-9). */
+export const canReadAudit = (ctx: Ctx) => canRead(ctx, 'asset')
 
-/** 가져오기 되돌리기. 여러 자산을 한 번에 되돌리므로 시스템 운영자만. */
+/** 실사 회차 열기 · 확인 · 마감 — `asset` 수정. */
+export const canRunAudit = (ctx: Ctx) => canEdit(ctx, 'asset')
+
+/** CSV 가져오기 — 올리기 · 미리보기 · 적용 · 버리기 — `asset` 수정. 폐기 행은 따로 canDisposeAsset 을 본다. */
+export const canImportAssets = (ctx: Ctx) => canEdit(ctx, 'asset')
+
+/** 가져오기 되돌리기. 여러 자산을 한 번에 되돌리므로 최고 관리자만. */
 export const canRevertImport = (ctx: Ctx) => isSuperadmin(ctx)
 
-// ── 알림 (03-flows 17, 2026-11-19 03-decisions E-3 · E-6) ─────────────────
+// ── 권한 관리 — 최고 관리자 전용(07-permissions "최고 관리자 전용") ──
 
-/**
- * 우상단 프로필에 적을 역할(06-glossary "사람과 조직" 의 말로 화면이 바꾼다). 판정이 아니라 표시다.
- * 역할을 읽는 곳을 이 파일 하나로 두려고 함수로 연다 — U-3 에서 권한 그룹으로 바뀌면 이 안쪽만 바꾼다.
- */
-export const displayRoleOf = (ctx: Ctx): Role => ctx.role
+/** 사용자별 권한 · 권한 그룹 · 권한 변경 기록 · 실제 권한 내보내기 · 로그인 계정 만들기 · 임시 비밀번호 다시 발급. */
+export const canManagePermissions = (ctx: Ctx) => isSuperadmin(ctx)
+
+/** 최고 관리자 지정 · 해제(03-decisions 8-2). 마지막 한 명은 해제할 수 없다 — service 가 센다. */
+export const canSetSuperadmin = (ctx: Ctx) => isSuperadmin(ctx)
+
+// ── 알림 (03-flows 17) ─────────────────
 
 /**
  * 알림함 조회와 읽음 표시 · 우상단 종 버튼. **로그인한 누구나 연다**(2026-11-24, 05-questions X-5).
- * 알림함은 늘 자기 줄만 읽으므로 그것이 인가다 — 관리 책임자는 권한 그룹이 없어도 알림을 받는다.
+ * 알림함은 늘 자기 줄만 읽으므로 그것이 인가다.
  */
 export const canReadInbox = (_ctx: Ctx) => true
 
-/** 알림 받는 계정 정하기. 시스템 운영자만(E-6). */
-export const canAssignNotification = (ctx: Ctx) => isSuperadmin(ctx)
+/** 알림 받는 계정 정하기 — `notify` 수정(07-permissions "알림 수신 계정 지정 · Slack 발송 종류"). */
+export const canAssignNotification = (ctx: Ctx) => canEdit(ctx, 'notify')
 
 /**
- * 그 종류의 알림을 받을 수 있는가 — **그 알림을 볼 권한이 있는 역할만**(E-3). 종류마다 07-permissions 의
- * 한 행을 따른다. 알림이 권한 밖의 정보(IP · 퇴사자 이름 등)를 보여 주지 않게. 짝의 정본은 03-flows 17 의 표다.
+ * 그 종류의 알림을 받을 수 있는가 — **그 알림을 볼 권한이 있는 사람만**(E-3). 종류마다 항목 하나와 단계 하나를 본다
+ * (07-permissions "코드" 의 `canReceive`, 05-questions X-3 · X-6). 짝의 정본은 03-flows 17 의 표다.
+ * `'SUPERADMIN'` 은 최고 관리자 전용 동작을 따르는 종류다.
  */
-const RECEIVE_BY: Record<NotifyKind, (ctx: Ctx) => boolean> = {
-  LOST_REPORTED: canJudgeLoss, // 분실 판정
-  WIPE_REQUIRED: canWriteAsset, // 초기화 완료
-  AUDIT_ESCALATED: canRunAudit, // 실사 진행
-  IP_BLOCKED: canManageIpGuard, // IP 제한 설정
-  NEW_DEVICE: canSeeLoginLog, // 로그인 이력 조회
-  EXPORT_FAILED: canExport, // 월간 내보내기 조회·생성·내려받기
-  EOL_SCHEMA: canManageEol, // 하드웨어 상위 OS 등록·수정
-  EXPIRY_DAILY: canSeeCost, // 비용 조회 — 계약 갱신이 들어 있다
-  EXPORT_READY: canExport, // 월간 내보내기 조회·생성·내려받기
-  PERSON_RETENTION: canMarkPersonLeft, // 퇴사 처리·파기
+export const RECEIVE_AREA: Readonly<Record<NotifyKind, { area: Area; level: 1 | 2 | 3 } | 'SUPERADMIN'>> = {
+  LOST_REPORTED: { area: 'loss', level: 2 }, // 분실 판정
+  WIPE_REQUIRED: { area: 'asset', level: 2 }, // 초기화 완료
+  AUDIT_ESCALATED: { area: 'asset', level: 2 }, // 실사 진행
+  IP_BLOCKED: { area: 'access_security', level: 2 }, // 차단 해제 · 영구 전환
+  NEW_DEVICE: { area: 'login_log', level: 1 }, // 로그인 이력 조회
+  EXPORT_FAILED: { area: 'export', level: 2 }, // 월간 내보내기 생성 · 내려받기
+  EOL_SCHEMA: { area: 'asset', level: 2 }, // 하드웨어 상위 OS 등록 · 수정
+  EXPIRY_DAILY: { area: 'cost', level: 1 }, // 비용 조회 — 계약 갱신이 들어 있다
+  EXPORT_READY: { area: 'export', level: 2 }, // 월간 내보내기 생성 · 내려받기
+  PERSON_RETENTION: 'SUPERADMIN', // 퇴사 처리 · 파기
 }
 
-export const canReceiveNotification = (ctx: Ctx, kind: NotifyKind) => RECEIVE_BY[kind](ctx)
+export const canReceive = (ctx: Ctx, kind: NotifyKind) => {
+  const need = RECEIVE_AREA[kind]
+  return need === 'SUPERADMIN' ? isSuperadmin(ctx) : level(ctx, need.area) >= need.level
+}

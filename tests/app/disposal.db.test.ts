@@ -12,13 +12,14 @@ import { onSignIn } from '@/core/app/access/sign-in'
 import { resetPasswordFromShell } from '@/core/app/access/recover'
 import { purgeChangeLog } from '@/core/app/record/change-log'
 import { hashPassword, verifyPassword } from '@/lib/password'
+import { OLD_ADMIN, asCtx, asSuper } from '@/tests/ctx'
 
 // 이 파일이 만드는 로그인 계정. user 는 cleanDb 가 지우지 않으므로 끝에서 직접 지운다.
 const tag = `disp-${Date.now().toString(36)}`
 const uid = (n: string) => `${tag}-${n}`
 const OP = uid('op') // 퇴사 처리하는 시스템 운영자
-const op: Ctx = { userId: OP, role: 'SUPERADMIN', personId: null }
-const admin: Ctx = { userId: uid('ad'), role: 'ADMIN', personId: null }
+const op: Ctx = asSuper(OP)
+const admin: Ctx = asCtx(uid('ad'), OLD_ADMIN)
 
 async function login(id: string, email: string, role = 'ADMIN', password?: string) {
   await prisma.user.upsert({

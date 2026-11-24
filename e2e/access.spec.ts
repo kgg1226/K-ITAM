@@ -69,7 +69,8 @@ test.afterAll(async ({ browser }) => { await tidy(browser) })
 test('IP 제한 — 현재 IP 가 미리 채워지고, 켜면 15분 확인 띠가 뜨고, 확인하면 켜짐이 된다', async ({ browser }) => {
   const { ctx, page } = await asIp(browser, HOME)
   await page.goto('/ko/settings/ip')
-  await expect(page.getByText('최고 관리자 계정에만 걸리는 제한입니다')).toBeVisible()
+  // 첫 줄은 제한 대상의 수다 — 최고 관리자와 지정 대상(03-decisions 7-8, screens.md "IP 제한 설정")
+  await expect(page.locator('.ip-guard__scope')).toHaveText(/^제한 대상 — 최고 관리자 \d+명 · 지정 대상 \d+명/)
   await expect(page.getByText(`지금 접속한 IP: ${HOME}`)).toBeVisible()
 
   const cidr = page.locator('.ip-guard__add input').first()

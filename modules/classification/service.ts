@@ -1,7 +1,9 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { canManageClassification, canReadClassification } from '@/core/domain/auth/policy'
+import {
+  canDeleteClassification, canManageClassification, canReadClassification,
+} from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { countAssetsInClass, listAssetAttrsInClasses } from '@/core/app/asset/by-class'
@@ -40,6 +42,11 @@ function toAttrDto(d: {
 
 function requireManage(ctx: Ctx) {
   if (!canManageClassification(ctx)) throw new Forbidden()
+}
+
+/** 분류 · 속성 정의 지우기는 `classification` 삭제다(05-questions U3-9). */
+function requireDelete(ctx: Ctx) {
+  if (!canDeleteClassification(ctx)) throw new Forbidden()
 }
 
 /**
@@ -220,7 +227,7 @@ export async function updateClass(
  * 검사와 삭제 사이에 자산이 생기는 경우는 DB 의 외래키가 막고, 그 오류는 409 로 나간다.
  */
 export async function deleteClass(ctx: Ctx, id: string): Promise<void> {
-  requireManage(ctx)
+  requireDelete(ctx)
 
   await prisma.$transaction(async (tx) => {
     const row = await tx.classification.findUnique({ where: { id } })
@@ -341,7 +348,7 @@ export async function updateAttrDef(
  * 고아 키로 남겨 두면 분류를 되돌렸을 때 살아난다.
  */
 export async function deleteAttrDef(ctx: Ctx, id: string): Promise<void> {
-  requireManage(ctx)
+  requireDelete(ctx)
   await prisma.$transaction(async (tx) => {
     const d = await tx.attrDef.findUnique({ where: { id } })
     if (!d) throw new NotFound(id)

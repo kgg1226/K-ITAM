@@ -7,7 +7,8 @@ import { prisma } from '@/core/infra/db'
 import { deviceLabel } from '@/core/domain/access/device-label'
 import { notify } from '@/core/app/notify'
 import { notifiesNewDevice } from '@/core/domain/auth/policy'
-import { isOutsideAllowlist, roleCtx } from './guard'
+import { roleCtx } from '@/core/domain/auth/ctx'
+import { isOutsideAllowlist } from './guard'
 import { isLoginLocked } from '@/core/app/account/lock'
 
 /** 기기 쿠키 이름. 원문 토큰은 쿠키에만 있고 표에는 SHA-256 만 남는다(02-data-model). */
@@ -59,10 +60,9 @@ export async function onSignIn(input: SignInInput): Promise<SignInVerdict> {
     return { deny: true, code: 'ACCOUNT_LOCKED' }
   }
 
-  // 목록 밖의 시스템 운영자 — 비밀번호가 맞은 **뒤**에 거부한다. 앞에서 거부하면 이메일만
-  // 넣어 봐도 그 계정이 시스템 운영자인지 드러난다(03-flows 2).
-  const who = roleCtx(input.userId, input.role)
-  if (await isOutsideAllowlist(who, input.ip)) {
+  // 목록 밖의 IP 제한 대상(최고 관리자 · 지정한 사람) — 비밀번호가 맞은 **뒤**에 거부한다. 앞에서 거부하면
+  // 이메일만 넣어 봐도 그 계정이 대상인지 드러난다(03-flows 2).
+  if (await isOutsideAllowlist({ userId: input.userId, role: input.role }, input.ip)) {
     await prisma.loginLog.create({
       data: { ip, userAgent, userId: input.userId, sessionHash, result: 'BLOCKED', failReason: 'IP_NOT_ALLOWED' },
     })
@@ -78,7 +78,7 @@ export async function onSignIn(input: SignInInput): Promise<SignInVerdict> {
   })
 
   // 추가 확인은 하지 않는다 — 수단이 붙을 때 정한다(03-flows 1, 2026-11-07). 대신 알린다.
-  if (device.token !== null && notifiesNewDevice(who)) {
+  if (device.token !== null && notifiesNewDevice(roleCtx(input.userId, input.role))) {
     await notify({
       kind: 'NEW_DEVICE',
       title: `최고 관리자 계정이 새 기기에서 로그인했습니다 — ${device.label}`,

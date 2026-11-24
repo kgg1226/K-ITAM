@@ -7,9 +7,9 @@ import { createHash } from 'node:crypto'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import { fileStore } from '@/core/infra/file-store'
-import type { Ctx } from '@/core/domain/auth/ctx'
-import { canExport, canReadExport } from '@/core/domain/auth/policy'
-import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
+import { SYSTEM_CTX, type Ctx } from '@/core/domain/auth/ctx'
+import { canExport, canReadExport, canReadExports } from '@/core/domain/auth/policy'
+import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { kstStamp, kstToday } from '@/core/domain/day'
 import { storeZip } from '@/core/domain/archive/zip'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
@@ -26,15 +26,19 @@ import {
 } from './rules'
 import { ko } from './locales/ko'
 
-/** 일일 작업이 원장을 읽을 때의 신원. 사람이 아니다 — 이력에는 수행자 없음·system 으로 남는다. */
-const SYSTEM_CTX: Ctx = { userId: 'system', role: 'SUPERADMIN', personId: null }
-
 const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/
 
 const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
 
+/** 월간 묶음 목록은 `export` 조회(05-questions U3-9). 권한이 없으면 404. */
+function requireRead(ctx: Ctx) {
+  if (!canReadExports(ctx)) throw new NotFound()
+}
+
+/** 수동 생성 · 내려받기는 `export` 수정. 목록만 보는 사람에게는 403. */
 function requireExport(ctx: Ctx) {
-  if (!canExport(ctx)) throw new NotFound()
+  requireRead(ctx)
+  if (!canExport(ctx)) throw new Forbidden()
 }
 
 // ── 묶음 만들기 ──────────────────────────────────────
@@ -101,6 +105,7 @@ async function buildBundle(ctx: Ctx, period: string, generatedAt: Date, origin: 
 async function saveBundle(
   period: string, origin: ExportOrigin, actor: Ctx | null, now: Date,
 ): Promise<{ id: string; created: boolean }> {
+  // 스케줄 작업은 core 의 SYSTEM_CTX 로 원장을 읽는다 — 사람이 아니다. 이력에는 수행자 없음 · system 으로 남는다(X-4).
   const built = await buildBundle(actor ?? SYSTEM_CTX, period, now, origin)
   const id = crypto.randomUUID()
   // 열쇠마다 id 를 붙인다 — 같은 달을 동시에 만들 때 서로의 파일을 덮지 않게
@@ -154,7 +159,7 @@ function toDto(ctx: Ctx, s: {
 
 /** 월별 묶음 목록과, 수동으로 만들 수 있는 지난 달(아직 없는 달). */
 export async function listExports(ctx: Ctx, now = new Date()): Promise<ExportListDto> {
-  requireExport(ctx)
+  requireRead(ctx)
   const rows = await prisma.exportSnapshot.findMany({ orderBy: { period: 'desc' }, take: 60 })
   return { rows: rows.map((r) => toDto(ctx, r)), missing: manualPeriods(now, new Set(rows.map((r) => r.period))) }
 }

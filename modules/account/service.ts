@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  canManageAccount, canReadAllAccounts, canReadSoftware, canSeeCost,
+  canDeleteSoftware, canManageAccount, canReadAllAccounts, canReadSoftware, canSeeCost,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
@@ -21,6 +21,11 @@ function requireRead(ctx: Ctx) {
 
 function requireManage(ctx: Ctx) {
   if (!canManageAccount(ctx)) throw new Forbidden()
+}
+
+/** 소프트웨어 · 플랜 지우기는 `software` 삭제다 — 편집(수정)과 따로 준다(05-questions U3-9). */
+function requireDelete(ctx: Ctx) {
+  if (!canDeleteSoftware(ctx)) throw new Forbidden()
 }
 
 const CURRENCY = /^[A-Z]{3}$/
@@ -249,7 +254,7 @@ export async function updateSoftware(
 }
 
 export async function deleteSoftware(ctx: Ctx, id: string): Promise<void> {
-  requireManage(ctx)
+  requireDelete(ctx)
   await prisma.$transaction(async (tx) => {
     const before = await tx.software.findUnique({ where: { id } })
     if (!before) throw new NotFound(id)
@@ -377,7 +382,7 @@ export async function updatePlan(
 }
 
 export async function deletePlan(ctx: Ctx, id: string): Promise<void> {
-  requireManage(ctx)
+  requireDelete(ctx)
   await prisma.$transaction(async (tx) => {
     const before = await tx.licensePlan.findUnique({
       where: { id },

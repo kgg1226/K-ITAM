@@ -6,9 +6,10 @@ import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Forbidden } from '@/core/domain/errors'
 import { createAttrDef, createClass, getClassMoveImpact, listAttrDefs, moveClass } from '../service'
+import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
-const admin: Ctx = { userId: 'u-admin', role: 'ADMIN', personId: null }
-const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
+const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
+const user: Ctx = asUser('u-user')
 
 beforeEach(async () => { await clean() })
 afterAll(async () => { await clean(); await prisma.$disconnect() })

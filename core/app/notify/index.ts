@@ -7,8 +7,8 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import { errFields, log } from '@/core/infra/log'
 import { kstDayStart, kstToday, shiftDayYears } from '@/core/domain/day'
-import type { Role } from '@/core/domain/auth/ctx'
-import { canReceiveNotification } from '@/core/domain/auth/policy'
+import { canReceive } from '@/core/domain/auth/policy'
+import { permsOf } from '@/core/app/access/perms'
 import { slackKindsOf, slackText, type NotifyChannel, type NotifyKind } from '@/core/domain/notify/kinds'
 import { writeSystemChangeLog } from '@/core/app/record/change-log'
 import { common } from '@/core/locales/ko'
@@ -92,23 +92,17 @@ export async function readSlackKinds(db: Db = prisma): Promise<NotifyKind[]> {
   return slackKindsOf(row.notifyChannels)
 }
 
-/** 역할만으로 정책을 묻는다. 알림을 받을 수 있는지는 역할로만 갈린다(07-permissions). */
-const asRole = (userId: string, role: string) => ({ userId, role: role as Role, personId: null })
-
 /**
  * 이 종류의 알림을 받을 계정(03-flows 17 "누가 받나").
- * 1. 그 종류에 정해진 받는 계정 가운데 **지금도 받을 수 있는 역할**인 계정. 정한 뒤 역할이 바뀌었거나
- *    계정이 없어졌으면 건너뛴다.
- * 2. 하나도 없으면 시스템 운영자 전원 — 아무도 받지 않아 놓치는 일을 막는다(E-4).
+ * 1. 그 종류에 정해진 받는 계정 가운데 **지금도 받을 수 있는 권한**인 계정 — 실제 권한(`permsOf`)으로 판정한다
+ *    (05-questions X-3). 정한 뒤 권한이 줄었거나 계정이 없어졌으면 건너뛴다.
+ * 2. 하나도 없으면 최고 관리자 전원 — 아무도 받지 않아 놓치는 일을 막는다(E-4).
  */
 export async function receiversOf(db: Db, kind: NotifyKind): Promise<string[]> {
   const set = await db.notificationReceiver.findMany({ where: { kind }, select: { userId: true } })
   if (set.length > 0) {
-    const users = await db.user.findMany({
-      where: { id: { in: set.map((r) => r.userId) } },
-      select: { id: true, role: true },
-    })
-    const ok = users.filter((u) => canReceiveNotification(asRole(u.id, u.role), kind)).map((u) => u.id)
+    const ctxs = await permsOf(db, set.map((r) => r.userId))
+    const ok = [...ctxs.values()].filter((c) => canReceive(c, kind)).map((c) => c.userId)
     if (ok.length > 0) return ok
   }
   const operators = await db.user.findMany({ where: { role: 'SUPERADMIN' }, select: { id: true }, orderBy: { id: 'asc' } })

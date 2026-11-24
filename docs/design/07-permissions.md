@@ -204,6 +204,7 @@
 | `/api/attachments/[id]` | `getAttachmentFile` | `canReadAttachment` | 첨부 행 |
 | `/api/exports/[id]` | `getExportFile` | `canReadExport` | 묶음 행 |
 | `/api/change-log/export` | `exportChangesCsv` | `canReadChangeLog` | — (목록) |
+| `/api/admin/permissions/export` | `exportEffectivePermissions` | `canManagePermissions` | — (사용자별 실제 권한 표. 권한 검토 증적 — 2026-11-24 단계 U-3) |
 
 **이 표에 없는 내려받기를 만들면 가드가 빨개진다.** 새 내려받기는 여기 먼저 적는다.
 
@@ -212,23 +213,21 @@
 | 정책 | 판단 |
 |---|---|
 | `canReadAttachment(ctx, a)` | 계약 첨부(`contractId` 있음)면 비용 권한, 자산 첨부면 전사 |
-| `canWriteAttachment(ctx, a)` | ADMIN 이상. 계약 첨부면 비용 권한도 |
-| `canExport(ctx)` | 내보내기 목록·수동 생성. ADMIN 이상 |
+| `canWriteAttachment(ctx, a)` | 자산 첨부는 `asset` 수정, 계약 첨부는 `cost` 수정(2026-11-24 단계 U-3 — `ADMIN` 이 없어졌다). 관리 책임자와 지우기 분리는 U-5 |
+| `canExport(ctx)` | 내보내기 목록·수동 생성 · 내려받기. `export` 수정(2026-11-24 단계 U-3) |
 | `canReadExport(ctx, s)` | `canExport` 이고, 계약·비용 파일이 든 묶음(`hasCost`)이면 비용 권한도 |
 
-### 단계 U 에서 더할 내려받기와 바뀔 판단 (U-3 · U-9 에서 위 표로 옮긴다)
+### 단계 U 에서 더할 내려받기와 바뀔 판단 (U-9 · U-5 에서 위 표로 옮긴다)
 
 위 두 표는 지금 코드의 것이고 `tests/arch/authz.test.ts` 가 읽는다. 진입점을 만드는 커밋에서 아래 줄을 위 표로 옮긴다 — 표에 먼저 넣으면 없는 진입점 때문에 가드가 빨개진다.
 
 | 경로 | 함수 | 정책 | 객체 | 옮기는 작업 |
 |---|---|---|---|---|
 | `/api/import/template` | `getImportTemplate` | `canImportAssets` | — (고른 분류의 속성 정의만 담는다. 자산 값은 없다) | U-9 |
-| `/api/admin/permissions/export` | `exportEffectivePermissions` | `canManagePermissions` | — (사용자별 실제 권한 표. 권한 검토 증적) | U-3 |
 
 | 정책 | 단계 U 뒤의 판단 | 옮기는 작업 |
 |---|---|---|
 | `canWriteAttachment(ctx, a, asset)` | `asset` 관리 또는 그 자산의 관리 책임자. 계약 첨부면 `cost` 관리 | U-5 |
-| `canExport(ctx)` | `export` 관리 | U-3 |
 
 ## 코드
 

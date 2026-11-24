@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Ctx } from '@/core/domain/auth/ctx'
+import { asSuper, asUser } from '@/tests/ctx'
 
 /**
  * core 의 새 창구 넷(step-U U-2). 모듈 등록은 아직 비어 있으므로 가짜 등록을 넣어 모으는 방식을 본다.
@@ -37,8 +38,8 @@ vi.mock('@/modules', () => {
 })
 
 const { managedByOf, panelsOf, settingsOf, visibilityFieldsOf } = await import('./slots')
-const user: Ctx = { userId: 'u', role: 'USER', personId: null }
-const su: Ctx = { userId: 's', role: 'SUPERADMIN', personId: null }
+const user: Ctx = asUser('u')
+const su: Ctx = asSuper('s')
 
 describe('panelsOf — 그 자리의 조각, 볼 수 있는 것만, 순서대로', () => {
   it('자리로 고르고 order 로 늘어놓는다', () => {

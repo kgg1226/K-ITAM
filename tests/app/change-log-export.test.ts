@@ -1,9 +1,10 @@
 // 변경 이력 내보내기 파일명의 날짜. 리뷰 01 R-6 (나) —
 // UTC 로 자르던 동안 한국 시각 00~09시에 내려받으면 파일명이 전날 날짜였다.
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { OLD_ADMIN, asCtx } from '@/tests/ctx'
 
 vi.mock('@/core/auth/require-ctx', () => ({
-  requireCtx: async () => ({ userId: 'u-admin', role: 'ADMIN', personId: null }),
+  requireCtx: async () => (asCtx('u-admin', OLD_ADMIN)),
 }))
 vi.mock('@/core/app/record/change-log', () => ({
   exportChangesCsv: async () => '﻿일자\r\n',

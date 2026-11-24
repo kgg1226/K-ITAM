@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
-import { canManageCost } from '@/core/domain/auth/policy'
+import { canDeleteContract, canManageCost } from '@/core/domain/auth/policy'
 import { dayClass, dayText } from '@/core/domain/day'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { getContract, listAccruals, listPayments } from '../service'
@@ -23,6 +23,7 @@ export default async function ContractDetailPage(props: {
     listAccruals(ctx, { contractId: id }),
   ]))
   const canWrite = canManageCost(ctx)
+  const canDelete = canDeleteContract(ctx)
 
   const accruedTotal = accruals.reduce((a, r) => a + BigInt(r.amountKrw), 0n)
   const paidTotal = payments.reduce((a, r) => a + BigInt(r.amountKrw), 0n)
@@ -47,7 +48,7 @@ export default async function ContractDetailPage(props: {
             <Link className="btn" href={`/${locale}/contracts/${id}/edit`}>
               {ko.edit}
             </Link>
-            <ContractActions locale={locale} contract={contract} />
+            <ContractActions locale={locale} contract={contract} canDelete={canDelete} />
           </div>
         )}
       </header>
@@ -132,6 +133,7 @@ export default async function ContractDetailPage(props: {
         currency={contract.currency}
         payments={payments}
         canWrite={canWrite}
+        canDelete={canDelete}
       />
 
       <section className="contract__block">

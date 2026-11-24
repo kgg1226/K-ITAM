@@ -14,7 +14,8 @@ function flatten(nodes: OrgNodeDto[], depth = 0): Flat[] {
   ])
 }
 
-export function OrgEditor({ tree, canManage }: { tree: OrgNodeDto[]; canManage: boolean }) {
+/** `canDelete` — 조직 지우기는 `directory` 삭제다(05-questions U3-9). 고치기 · 옮기기는 수정이다. */
+export function OrgEditor({ tree, canManage, canDelete }: { tree: OrgNodeDto[]; canManage: boolean; canDelete: boolean }) {
   const router = useRouter()
   const rows = flatten(tree)
   const [busy, setBusy] = useState(false)
@@ -111,10 +112,12 @@ export function OrgEditor({ tree, canManage }: { tree: OrgNodeDto[]; canManage: 
                               onClick={() => { setEditing(n.id); setDraft(n.name); setError('') }}>
                               {ko.edit}
                             </button>
-                            <button type="button" className="btn btn--danger" disabled={busy}
-                              onClick={() => send(`/api/directory/orgs/${n.id}`, 'DELETE')}>
-                              {ko.remove}
-                            </button>
+                            {canDelete && (
+                              <button type="button" className="btn btn--danger" disabled={busy}
+                                onClick={() => send(`/api/directory/orgs/${n.id}`, 'DELETE')}>
+                                {ko.remove}
+                              </button>
+                            )}
                           </>
                         )}
                       </td>

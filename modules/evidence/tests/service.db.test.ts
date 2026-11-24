@@ -14,6 +14,7 @@ import { createContract } from '@/modules/cost/service'
 import {
   createExport, getExportFile, listExports, runExportCatchUp, runExportCleanup, runMonthlyExport,
 } from '../service'
+import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
 
 /** 묶음 만들기를 일부러 실패시키는 스위치 — 재시도 마지막의 알림을 본다. */
 const fault = vi.hoisted(() => ({ costs: false }))
@@ -28,9 +29,9 @@ vi.mock('@/modules/cost/reads', async (importOriginal) => {
   }
 })
 
-const admin: Ctx = { userId: 'u-admin', role: 'ADMIN', personId: null }
-const su: Ctx = { userId: 'u-su', role: 'SUPERADMIN', personId: null }
-const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
+const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
+const su: Ctx = asSuper('u-su')
+const user: Ctx = asUser('u-user')
 
 beforeEach(cleanDb)
 afterEach(() => { fault.costs = false })

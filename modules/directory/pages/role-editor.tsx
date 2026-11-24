@@ -38,7 +38,8 @@ function CiaPick({ value, onChange, disabled }: { value: Cia; onChange: (v: Cia)
   )
 }
 
-export function RoleEditor({ roles, canManage }: { roles: JobRoleDto[]; canManage: boolean }) {
+/** `canDelete` — 직무 지우기는 `job_grade` 삭제다(05-questions U3-9). 고치기는 수정이다. */
+export function RoleEditor({ roles, canManage, canDelete }: { roles: JobRoleDto[]; canManage: boolean; canDelete: boolean }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -174,10 +175,12 @@ export function RoleEditor({ roles, canManage }: { roles: JobRoleDto[]; canManag
                           <>
                             <button type="button" className="btn" disabled={busy}
                               onClick={() => startEdit(r)}>{ko.edit}</button>
-                            <button type="button" className="btn btn--danger" disabled={busy}
-                              onClick={() => send(`/api/directory/job-roles/${r.id}`, 'DELETE')}>
-                              {ko.remove}
-                            </button>
+                            {canDelete && (
+                              <button type="button" className="btn btn--danger" disabled={busy}
+                                onClick={() => send(`/api/directory/job-roles/${r.id}`, 'DELETE')}>
+                                {ko.remove}
+                              </button>
+                            )}
                           </>
                         )}
                       </td>

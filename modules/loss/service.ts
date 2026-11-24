@@ -6,17 +6,23 @@
 import { prisma } from '@/core/infra/db'
 import { unitOfWork } from '@/core/infra/prisma/asset-repo'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { canJudgeLoss, canReportLost } from '@/core/domain/auth/policy'
-import { Invalid, NotFound } from '@/core/domain/errors'
+import { canJudgeLoss, canReadLoss, canReportLost } from '@/core/domain/auth/policy'
+import { Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { changeIncident } from '@/core/app/asset/incident'
 import { notify } from '@/core/app/notify'
 import { listAccountLabels } from '@/core/app/account/names'
 import { findIncidentAsset, listIncidentAssets, listIncidentEvents } from '@/modules/lifecycle/reads'
 import type { IncidentEventRowDto, IncidentRowDto, ReportTargetDto } from './dto'
 
-/** 판정은 관리자만. 권한이 없으면 404 — 화면이 있다는 것도 드러내지 않는다(07-permissions). */
+/** 신고 목록은 `loss` 조회(05-questions U3-9). 권한이 없으면 404 — 화면이 있다는 것도 드러내지 않는다(07-permissions). */
+function requireRead(ctx: Ctx) {
+  if (!canReadLoss(ctx)) throw new NotFound()
+}
+
+/** 판정 · 종결은 `loss` 수정. 목록을 못 보는 사람에게는 404, 목록만 보는 사람에게는 403. */
 function requireJudge(ctx: Ctx) {
-  if (!canJudgeLoss(ctx)) throw new NotFound()
+  requireRead(ctx)
+  if (!canJudgeLoss(ctx)) throw new Forbidden()
 }
 
 /** 사유. 판정 사유에 무엇을 했는지 적는다 — 체크리스트 상태를 따로 저장하지 않는다(03-flows 8). */
@@ -69,7 +75,7 @@ export async function listIncidents(ctx: Ctx): Promise<{
   lost: IncidentRowDto[]
   recent: IncidentEventRowDto[]
 }> {
-  requireJudge(ctx)
+  requireRead(ctx)
   const [assets, events] = await Promise.all([listIncidentAssets(ctx), listIncidentEvents(ctx, 100)])
   // 자산마다 지금 상태가 된 가장 최근 사건 — 신고 사유나 실사 승격을 함께 보여 준다
   const cause = new Map<string, (typeof events)[number]>()

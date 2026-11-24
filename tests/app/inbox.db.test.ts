@@ -5,6 +5,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
+import { ASSET_MANAGER, asCtx, asSuper, asUser } from '@/tests/ctx'
+import { dropGroups, giveGroup } from '@/tests/db/perm'
 import { Forbidden, Invalid } from '@/core/domain/errors'
 import { flushNotifications, inboxUrl, notify, postSlack, purgeNotifications } from '@/core/app/notify'
 import { BELL_TAKE, bellOf, listInbox, listReceiverRows, markInboxRead, setReceivers } from '@/core/app/notify/inbox'
@@ -16,16 +18,17 @@ const SU = id('su')
 const AD = id('ad')
 const AD2 = id('ad2')
 const US = id('us')
-const ctx = (userId: string, role: Ctx['role']): Ctx => ({ userId, role, personId: null })
-const su = ctx(SU, 'SUPERADMIN')
-const ad = ctx(AD, 'ADMIN')
-const us = ctx(US, 'USER')
+// 자산 담당자 둘은 2026-11-23 까지의 ADMIN 이다 — 이제 역할은 USER 이고 기본 그룹 "자산 담당자" 에 든다(03-flows 22).
+const su: Ctx = asSuper(SU)
+const ad: Ctx = asCtx(AD, ASSET_MANAGER)
+const ad2: Ctx = asCtx(AD2, ASSET_MANAGER)
+const us: Ctx = asUser(US)
 
 async function makeUsers() {
   const rows: [string, string, string][] = [
     [SU, '운영 시험', 'SUPERADMIN'],
-    [AD, '담당 시험 하나', 'ADMIN'],
-    [AD2, '담당 시험 둘', 'ADMIN'],
+    [AD, '담당 시험 하나', 'USER'],
+    [AD2, '담당 시험 둘', 'USER'],
     [US, '임직원 시험', 'USER'],
   ]
   for (const [userId, name, role] of rows) {
@@ -35,6 +38,8 @@ async function makeUsers() {
       update: { role },
     })
   }
+  // 그룹 표는 cleanDb 가 비운다 — 매번 다시 넣는다
+  await giveGroup([AD, AD2], ASSET_MANAGER)
 }
 
 /** 지금 DB 의 시스템 운영자 전원. 다른 시험이 남긴 계정도 있을 수 있어 그때그때 센다. */
@@ -79,9 +84,9 @@ describe('누가 받나(03-flows 17)', () => {
     expect(await inboxOf(a!)).toEqual([AD, AD2].sort())
   })
 
-  it('정한 뒤 역할이 바뀌어 받을 수 없게 된 계정은 건너뛰고, 아무도 남지 않으면 시스템 운영자가 받는다', async () => {
+  it('정한 뒤 권한이 줄어 받을 수 없게 된 계정은 건너뛰고, 아무도 남지 않으면 최고 관리자가 받는다', async () => {
     await setReceivers(su, { kind: 'LOST_REPORTED', userIds: [AD] })
-    await prisma.user.update({ where: { id: AD }, data: { role: 'USER' } })
+    await dropGroups(AD)
     const n = await notify(lost)
     expect(await inboxOf(n!)).toEqual(await operators())
   })
@@ -130,7 +135,7 @@ describe('받는 계정 정하기 — 시스템 운영자만, 볼 권한이 있�
     expect(logs[1]!.after).toEqual({ userIds: [AD, AD2].sort() })
   })
 
-  it('표는 10종이고, 고를 거리는 받을 수 있는 역할의 계정뿐이다', async () => {
+  it('표는 10종이고, 고를 거리는 받을 수 있는 권한의 계정뿐이다', async () => {
     await setReceivers(su, { kind: 'LOST_REPORTED', userIds: [AD] })
     const rows = await listReceiverRows(su)
     expect(rows).toHaveLength(10)
@@ -138,10 +143,10 @@ describe('받는 계정 정하기 — 시스템 운영자만, 볼 권한이 있�
     const ipRow = rows.find((r) => r.kind === 'IP_BLOCKED')!
     expect(lostRow.receiverIds).toEqual([AD])
     expect(lostRow.slack).toBe(true)
-    expect(lostRow.roles).toEqual(['ADMIN', 'SUPERADMIN'])
+    expect(lostRow.need).toBe('분실 판정 수정')
     expect(lostRow.candidates.map((c) => c.userId)).toEqual(expect.arrayContaining([AD, AD2, SU]))
     expect(lostRow.candidates.map((c) => c.userId)).not.toContain(US)
-    expect(ipRow.roles).toEqual(['SUPERADMIN'])
+    expect(ipRow.need).toBe('접속 보안 수정')
     expect(ipRow.candidates.map((c) => c.userId)).not.toContain(AD)
     // 계정은 "이름 (이메일)" 로 보인다 — 수행자 표시와 같다
     expect(lostRow.candidates.find((c) => c.userId === AD)!.label).toBe(`담당 시험 하나 (${AD}@asset-ledger.local)`)
@@ -165,9 +170,9 @@ describe('알림함 — 자기에게 온 것만 보고 고친다(절대 규칙 7
   it('남의 줄 id 를 보내도 읽음이 되지 않는다', async () => {
     await setReceivers(su, { kind: 'LOST_REPORTED', userIds: [AD, AD2] })
     await notify(lost)
-    const other = (await listInbox(ctx(AD2, 'ADMIN'))).items[0]!
+    const other = (await listInbox(ad2)).items[0]!
     expect((await markInboxRead(ad, { ids: [other.id] })).marked).toBe(0)
-    expect((await listInbox(ctx(AD2, 'ADMIN'))).unread).toBe(1)
+    expect((await listInbox(ad2)).unread).toBe(1)
   })
 
   it('고른 줄만, 또는 내 줄 전부를 읽음으로 — 이미 읽은 줄은 세지 않는다', async () => {
@@ -181,7 +186,7 @@ describe('알림함 — 자기에게 온 것만 보고 고친다(절대 규칙 7
     expect((await markInboxRead(ad, { all: true })).marked).toBe(1)
     expect((await listInbox(ad)).unread).toBe(0)
     // 다른 사람의 줄은 그대로다
-    expect((await listInbox(ctx(AD2, 'ADMIN'))).unread).toBe(2)
+    expect((await listInbox(ad2)).unread).toBe(2)
   })
 
   it('읽음은 변경 이력에 남기지 않는다 — 그 사람의 표시다', async () => {

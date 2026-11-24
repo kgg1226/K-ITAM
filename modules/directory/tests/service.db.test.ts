@@ -9,10 +9,11 @@ import {
   getGradeImpact, listJobRoles, listOrgTree, listPeople, updateJobRole, updateOrg, updatePerson,
 } from '../service'
 import { getPersonGrade, listAssignablePeople } from '../reads'
+import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
 
-const su: Ctx = { userId: 'u-super', role: 'SUPERADMIN', personId: null }
-const admin: Ctx = { userId: 'u-admin', role: 'ADMIN', personId: null }
-const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
+const su: Ctx = asSuper('u-super')
+const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
+const user: Ctx = asUser('u-user')
 
 
 beforeEach(clean)

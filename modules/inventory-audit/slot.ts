@@ -1,5 +1,5 @@
 import type { Slot } from '@/core/slots'
-import { canRunAudit } from '@/core/domain/auth/policy'
+import { canReadAudit } from '@/core/domain/auth/policy'
 
 // 층 2 — 자산 원장(lifecycle, 층 1)을 reads 로 읽고, 실사 표시는 core/app/asset 을 거쳐 바꾼다.
 export const slot: Slot = {
@@ -7,7 +7,7 @@ export const slot: Slot = {
   layer: 2,
   navs: [
     // 자산 화면의 탭. 같은 asset 표의 점검 표시 축이다(rulebook 04-ui).
-    { label: '실사', href: '/audit', order: 10.3, group: '/assets', can: canRunAudit },
+    { label: '실사', href: '/audit', order: 10.3, group: '/assets', can: canReadAudit },
   ],
   jobs: [
     {
