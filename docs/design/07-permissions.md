@@ -51,7 +51,7 @@
 | 로그인 이력 `login_log` | 로그인 이력 | — | — | 조회 | 없음 |
 | 회사 정보 `company` | 관리자 설정의 회사 정보 | 회사명 · 아이콘 · 자산번호 양식 | — | 수정 | 조회 |
 | 알림 · Slack `notify` | 알림 수신 계정 리스트 | 수신 계정 지정, Slack 발송 종류, 시험 발송 | — | 수정 | 조회 |
-| 접속 보안 `access_security` | 허용 IP · 차단 목록 | 허용 IP 추가 · 고치기, 차단 해제 · 영구 전환 | 허용 IP 지우기 | 삭제 | 없음 |
+| 접속 보안 `access_security` | 허용 IP · 차단 목록 | 허용 IP **추가**, 차단 해제 · 영구 전환 | — | 수정 | 없음 |
 
 자산 담당자의 기본값은 "그 자리에 `ADMIN` 이 하던 일" 과 같다(05-questions U3-1 — 직무는 지금처럼 편집 · 지우기, 알림 수신 계정 지정은 지금처럼 못 함). 다른 곳은 비용(조회)과 회사 정보(조회, 새 화면) 둘뿐이다. 비용 · 계약을 조회로 둔 것은 기존에 비용 조회와 관리가 같은 역할이었던 것을 **둘로 가른 첫 자리**이므로, 마이그레이션 뒤 최고 관리자가 그룹에서 삭제로 올리면 지금과 똑같아진다.
 
@@ -66,6 +66,8 @@
 | 퇴사 처리 · 퇴사 되돌리기 · 파기 | 로그인 계정을 막고 개인정보를 가린다(03-flows 18) |
 | CSV 가져오기 되돌리기 | 여러 자산을 한 번에 되돌린다 |
 | 로그인 계정 만들기 | 아래 "계정은 어디서 생기나" |
+| 최고 관리자 지정 · 해제 (2026-11-24, 03-decisions 8-2) | 사용자별 권한 화면에서 사유를 적고 한다. 마지막 한 명은 해제할 수 없다. 대상의 세션을 끊는다 |
+| 허용 IP 고치기 · 지우기 · IP 제한 전체 끄기 (2026-11-24, 03-decisions 8-1) | 목록을 줄이면 최고 관리자가 잠길 수 있다. 넘겨받은 사람은 조회 · 추가 · 차단 해제만 한다 — 추가로는 아무도 잠기지 않는다 |
 | IP 제한 대상 지정 (2026-11-24, 03-decisions 7-8) | 누구를 허용 IP 에 묶을지는 사람의 접근 통제다. `access_security` 는 허용 IP 목록만 다룬다 |
 
 ### 실제 권한 — 더하기만 한다
@@ -178,7 +180,7 @@
 
 | 계정 | 어디서 생기나 |
 |---|---|
-| 시스템 운영자 | 최초 설치 때 시드(`prisma/seed.ts`)가 만든다. 시드는 따로 만든 인증 인스턴스를 쓰므로 가입을 꺼도 만들어진다 |
+| 기본 계정 (최고 관리자) | 최초 설치 때 시드(`prisma/seed.ts`)가 만든다. 시드는 따로 만든 인증 인스턴스를 쓰므로 가입을 꺼도 만들어진다. **설치한 사람이 이 계정으로 로그인해 임직원의 계정을 최고 관리자로 지정한다**(2026-11-24, 03-decisions 8-2). 사람의 최고 관리자가 한 명 이상 생기면 기본 계정은 로그인이 막힌다(`login_lock`) — 개인별 계정 원칙(ISMS-P 2.5.1). 비밀번호 비상 명령은 그대로 둔다 |
 | 그 밖의 계정 | **최고 관리자가 만든다**(2026-11-23, U-7). 최고 관리자 설정 › 사용자별 권한의 "권한 부여" 에서 임직원을 고르면, 그 이메일의 로그인 계정이 없을 때 임시 비밀번호로 계정을 만들고 첫 로그인 때 바꾸게 한다(`mustChangePassword`). 임시 비밀번호는 만든 화면에 **한 번만** 보이고 저장하지 않는다. SSO 로 전환하면 이 길은 SSO 첫 로그인으로 바뀐다 |
 
 **알림을 받을 수 있는 사람은 알림 종류마다 위 표의 한 행을 따른다**(2026-11-19, 03-decisions E-3 — 2026-11-23 에 역할을 권한 항목으로 바꿨다). 분실 신고는 "분실 판정", 새 기기 로그인은 "로그인 이력 조회" 처럼 — 알림이 권한 밖의 정보를 보여 주지 않게. 종류와 행의 짝은 03-flows 17 의 표가 정본이고, 코드는 그 행의 정책 함수를 부른다(`canReceiveNotification`). 할당·해제 요청 알림은 예외로 **그 소프트웨어의 관리 책임자**가 받는다(03-flows 21). 받을 알림이 하나도 없는 사람에게는 알림함이 없다. 받는 계정을 아무도 정하지 않은 종류는 최고 관리자가 받는다(E-4).
@@ -274,8 +276,9 @@ export const canDeleteAttachment = (ctx: Ctx) => canDelete(ctx, 'asset') // 관�
 export const canManageDirectory = (ctx: Ctx) => canEdit(ctx, 'directory')
 export const canManageJobGrade = (ctx: Ctx) => canEdit(ctx, 'job_grade')
 export const canReadIpGuard = (ctx: Ctx) => canRead(ctx, 'access_security')
-export const canManageIpGuard = (ctx: Ctx) => canEdit(ctx, 'access_security') // 위임 범위는 03-decisions 8-1
-export const canDeleteIpAllow = (ctx: Ctx) => canDelete(ctx, 'access_security') // 위임 범위는 03-decisions 8-1
+export const canAddIpAllow = (ctx: Ctx) => canEdit(ctx, 'access_security') // 추가로는 아무도 잠기지 않는다
+export const canManageIpGuard = (ctx: Ctx) => isSuperadmin(ctx) // 고치기 · 지우기 · 전체 끄기(03-decisions 8-1)
+export const canSetSuperadmin = (ctx: Ctx) => isSuperadmin(ctx) // 지정 · 해제(03-decisions 8-2)
 export const canReleaseBlock = (ctx: Ctx) => canEdit(ctx, 'access_security')
 export const canReadInbox = (_ctx: Ctx) => true // 알림함은 늘 자기 줄만 읽는다(05-questions X-5)
 /** 알림 수신 판정 하나. 종류마다 03-flows 17 의 "따르는 항목" 을 본다(X-3 · X-6) */
@@ -296,7 +299,7 @@ export const canSeeField = (ctx: Ctx, f: FieldSpec, o?: { managerId: string | nu
 }
 ```
 
-- **이름 예외**(2026-11-24, 05-questions X-2). 아래는 "이름과 호출 지점은 그대로" 의 예외로 새로 두거나 나눈다 — `canRegisterAsset`(객체 없는 등록 · 목록 단추), `canDeleteAttachment`(올리기와 지우기를 가름), `canManageJobGrade`(`canManageDirectory` 에서 직무를 뗌), `canReadIpGuard` · `canDeleteIpAllow`, `canReceive`(역할 대신 항목으로 받는 사람을 고름). 다른 이름을 지어내지 않는다.
+- **이름 예외**(2026-11-24, 05-questions X-2). 아래는 "이름과 호출 지점은 그대로" 의 예외로 새로 두거나 나눈다 — `canRegisterAsset`(객체 없는 등록 · 목록 단추), `canDeleteAttachment`(올리기와 지우기를 가름), `canManageJobGrade`(`canManageDirectory` 에서 직무를 뗌), `canReadIpGuard` · `canAddIpAllow`(8-1), `canSetSuperadmin`(8-2), `canReceive`(역할 대신 항목으로 받는 사람을 고름). 다른 이름을 지어내지 않는다.
 - **`can*` 은 동기 그대로다.** 실제 권한과 공개 범위는 `requireCtx()` 가 세션을 읽을 때 함께 읽어 `Ctx` 에 싣는다(core 표 넷 + `app_setting` 한 줄). 판정은 메모리에서 끝난다.
 - **관리 책임자 목록을 `Ctx` 에 싣지 않는다.** 소프트웨어의 `managerId` 는 `account` 의 표라 core 가 읽으면 core 가 모듈을 알게 된다. 대신 판정 함수가 **객체를 받아** 그 객체의 `managerId` 를 본다 — `canReportLost` 가 `asset.holderId` 를 보던 것과 같다(절대 규칙 7).
 - 지금 객체를 받지 않는 함수(`canWriteAsset` 등)는 인자를 늘린다. 호출 지점은 이미 전부 남아 있으므로(아래 줄) 그 자리에 객체를 넘기면 된다.

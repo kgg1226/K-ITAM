@@ -119,6 +119,7 @@ id, **kind**, targetUserId?, targetGroupId?, **before**, **after**, **reason**, 
 | `USER_GRANT` | 개별 추가 권한 | `targetUserId` |
 | `VISIBILITY` | 정보 공개 범위 | — |
 | `IP_RESTRICT` | IP 제한 대상 지정 · 해제 (2026-11-24, 03-decisions 7-8) | `targetUserId` |
+| `SUPERADMIN` | 최고 관리자 지정 · 해제 (2026-11-24, 03-decisions 8-2) | `targetUserId` |
 
 `before`·`after` 는 바뀐 부분의 전·후 전체(jsonb)다. **`reason` 은 비울 수 없다**(화면의 "변경 사유 (필수)"). 그룹 구성을 바꾸면 행은 하나이고, 그로써 실제 권한이 바뀐 사람의 목록을 `after.affected` 에 함께 적는다 — "그 변경으로 누가 무엇을 얻었나" 를 나중에 다시 계산하지 않아도 되게.
 
