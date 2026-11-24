@@ -16,7 +16,7 @@ import { getPersonEmail, getPersonStatus, listAssignablePeople } from '@/modules
 import { assignChoicesOf } from './rules'
 import type {
   AccessRecordDto, AccountDto, AccountRequestKind, AccountRequestStatus, AccountStatus, AssignChoicesDto, AssignResultDto,
-  ManagerCandidateDto, MyRequestDto, PendingRequestDto, PlanDto, ReclaimRowDto, RequestBoxDto, SeatHolderDto, SoftwareDto,
+  ManagerCandidateDto, MyRequestDto, PendingRequestDto, PlanDto, ReclaimRowDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareDto,
   SoftwareType,
 } from './dto'
 import { fields } from './visibility'
@@ -614,6 +614,34 @@ export async function listSeatHolders(ctx: Ctx, softwareId: string): Promise<Sea
     ...(seePlan ? { planName: r.plan?.name ?? null } : {}),
     personName: r.person!.name,
   }))
+}
+
+/**
+ * 대시보드 비용의 좌석 나누기 재료(`SeatFactsDto`). 화면에는 `cost` 가 묶은 금액만 그린다 — 카드를 그릴지는 `cost` 가
+ * `cost.dashSoftware` 로 정한다(05-questions X-1). 좌석은 위 "좌석 집계" 와 같은 기준이다.
+ */
+export async function listSeatFacts(ctx: Ctx): Promise<SeatFactsDto> {
+  requireRead(ctx)
+  const [software, seats] = await Promise.all([
+    prisma.software.findMany({
+      select: { id: true, name: true, plans: { select: { id: true, seatTotal: true }, orderBy: { order: 'asc' } } },
+      orderBy: { name: 'asc' },
+    }),
+    prisma.softwareAccount.findMany({
+      where: { status: 'ACTIVE', consumesSeat: true, planId: { not: null } },
+      select: { softwareId: true, planId: true, personId: true, isShared: true },
+    }),
+  ])
+  const bySw = new Map<string, SeatFactsDto['software'][number]['seats']>()
+  for (const s of seats) {
+    const list = bySw.get(s.softwareId) ?? []
+    list.push({ planId: s.planId!, personId: s.personId, shared: s.isShared })
+    bySw.set(s.softwareId, list)
+  }
+  return {
+    software: software.map((x) => ({ id: x.id, name: x.name, plans: x.plans, seats: bySw.get(x.id) ?? [] })),
+    show: { seats: canSeeField(ctx, fields.seats), holder: canSeeField(ctx, fields.holder) },
+  }
 }
 
 export type AssignInput = {

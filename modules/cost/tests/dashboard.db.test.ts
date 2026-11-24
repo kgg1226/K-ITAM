@@ -1,0 +1,255 @@
+// 대시보드 비용 · 구매 정보 · 조직 비용(03-flows 13, 05-questions U7-1 ~ U7-5 · X-1, 단계 U-7). DB 를 쓰는 테스트다.
+// 테스트는 층 검사의 예외라 밑자료를 prisma 와 다른 모듈의 service 로 직접 만든다.
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { prisma } from '@/core/infra/db'
+import { cleanDb as clean } from '@/tests/db/clean'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { Conflict, Forbidden, NotFound } from '@/core/domain/errors'
+import { panelsOf } from '@/core/slots'
+import { registerAsset, runAction, countWipeRequired } from '@/modules/lifecycle/service'
+import {
+  createContract, getAssetPurchaseInfo, getHardwareCard, getSoftwareCard, getTargetCosts, listOrgCosts, updateAssetPurchase,
+} from '../service'
+import { ASSET_MANAGER, OLD_ADMIN, asCtx, asUser, withVisibility } from '@/tests/ctx'
+
+const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
+const TODAY = '2026-11-24'
+
+beforeEach(clean)
+afterAll(async () => { await clean(); await prisma.$disconnect() })
+
+const sum = (xs: { amountKrw: string }[]) => xs.reduce((s, x) => s + BigInt(x.amountKrw), 0n)
+
+async function asset(name: string, over: { eolUntil?: string | null } = {}) {
+  return registerAsset(admin, {
+    name, serial: null, classId: null, attrs: {},
+    model: null, osProduct: null, osRelease: null, osEdition: null,
+    warrantyUntil: null, eolUntil: over.eolUntil ?? null,
+  })
+}
+
+/** 조직 둘(제품 › 개발팀, 사업) · 사람 일곱(퇴사 하나) · 소프트웨어 둘 · 계약 넷 · 자산 일곱. */
+async function world() {
+  const prod = await prisma.org.create({ data: { name: '제품' } })
+  const dev = await prisma.org.create({ data: { name: '개발팀', parentId: prod.id } })
+  const biz = await prisma.org.create({ data: { name: '사업' } })
+  const eng = await prisma.jobRole.create({ data: { name: '개발자' } })
+  const person = (n: number, orgId: string, status: 'ACTIVE' | 'LEFT' = 'ACTIVE') =>
+    prisma.person.create({ data: { name: `사람${n}`, email: `p${n}@dash.test`, orgId, jobRoleId: orgId === dev.id ? eng.id : null, status } })
+  const [p1, p2, p3, p4, p5, p6, p7] = await Promise.all([
+    person(1, dev.id), person(2, dev.id), person(3, dev.id), person(4, dev.id), person(5, biz.id), person(6, biz.id, 'LEFT'), person(7, biz.id),
+  ])
+
+  // Slack — 상한 5석 플랜에 넷(퇴사자 하나 포함), 소프트웨어 전체 연간 계약 120만원(자동 갱신)
+  const slack = await prisma.software.create({ data: { name: 'Slack', type: 'SAAS' } })
+  const pro = await prisma.licensePlan.create({ data: { softwareId: slack.id, name: 'Pro', seatTotal: 5 } })
+  // AWS — 상한 없는 플랜(사용량 기준), 좌석 소비 계정 하나
+  const aws = await prisma.software.create({ data: { name: 'AWS', type: 'SAAS' } })
+  const usage = await prisma.licensePlan.create({ data: { softwareId: aws.id, name: '사용량', seatTotal: null } })
+  for (const [sw, plan, p] of [[slack, pro, p1], [slack, pro, p2], [slack, pro, p3], [slack, pro, p6], [aws, usage, p4]] as const) {
+    await prisma.softwareAccount.create({ data: { softwareId: sw.id, planId: plan.id, personId: p.id, consumesSeat: true } })
+  }
+
+  const a = {
+    leased: await asset('임대 노트북'),
+    buy1: await asset('구매 1'), buy2: await asset('구매 2'), buy3: await asset('구매 3'),
+    manual: await asset('개별 입력', { eolUntil: '2027-05-31' }),
+    none: await asset('구매가 없음'),
+    old: await asset('내용연수 지남', { eolUntil: '2026-03-31' }),
+  }
+  await prisma.asset.update({ where: { id: a.buy1.id }, data: { purchasePrice: 777n, holderId: p1.id } })
+  await prisma.asset.update({ where: { id: a.manual.id }, data: { purchasePrice: 500_000n, holderId: p5.id } })
+  await prisma.asset.update({ where: { id: a.old.id }, data: { purchasePrice: 100_000n } })
+  await prisma.asset.update({ where: { id: a.none.id }, data: { holderId: p6.id } })
+
+  const base = { vendor: null, renewDate: null, currency: 'KRW' }
+  await createContract(admin, {
+    ...base, name: 'Slack 연간', cycle: 'ANNUAL', amount: '1200000', startDate: '2026-01-01', endDate: '2026-12-31',
+    autoRenew: true, softwareIds: [slack.id],
+  })
+  await createContract(admin, {
+    ...base, name: 'AWS', cycle: 'MONTHLY', amount: '693', currency: 'USD', fxAuto: false, fxRate: '1385', fxSource: '시험',
+    startDate: '2026-11-01', endDate: '2027-10-31', autoRenew: false, softwareIds: [aws.id],
+  })
+  // 소프트웨어와 자산을 함께 덮는 이번 달만의 월간 계약 — 둘로 똑같이 나뉜다(U7-3 (가))
+  await createContract(admin, {
+    ...base, name: '묶음', cycle: 'MONTHLY', amount: '100000', startDate: '2026-11-01', endDate: '2026-11-30',
+    autoRenew: false, softwareIds: [slack.id], assetIds: [a.leased.id],
+  })
+  // 세 대를 덮는 일회성 구매 계약 — 3,000,001원, 나머지 1원은 첫 대상에
+  await createContract(admin, {
+    ...base, name: '노트북 3대', cycle: 'ONETIME', amount: '3000001', startDate: '2026-02-03', endDate: '2029-02-02',
+    autoRenew: false, assetIds: [a.buy1.id, a.buy2.id, a.buy3.id],
+  })
+  await prisma.fxRate.create({ data: { date: new Date('2026-11-23T00:00:00.000Z'), currency: 'USD', rate: '1385' as never, source: '한국수출입은행 매매기준율' } })
+  return { prod, dev, biz, people: { p1, p2, p3, p4, p5, p6, p7 }, a }
+}
+
+describe('소프트웨어 비용 카드 — 사람 몫 + 미사용 + 공통 계약 = 월 환산', () => {
+  it('합계 · 지난달 대비 · 연 비용(자동 갱신을 기본 월액으로 이어 붙임) · 미사용 좌석 · 외화', async () => {
+    await world()
+    const c = await getSoftwareCard(admin, TODAY)
+    // Slack 100,000 + 묶음의 절반 50,000 + AWS $693 × 1,385 = 959,805
+    expect(c.totalKrw).toBe('1109805')
+    // 지난달은 Slack 연간 100,000 뿐
+    expect(c.diffKrw).toBe('1009805')
+    // 26.11 ~ 27.10 — Slack 11 · 12월 200,000 + 27.01 ~ 27.10 이어 붙임 1,000,000 + 묶음 50,000 + AWS 12달
+    expect(c.yearLabel).toBe('26.11.01~27.10.31')
+    expect(c.yearKrw).toBe(String(200_000 + 1_000_000 + 50_000 + 959_805 * 12))
+    // Slack 150,000 ÷ 5석 = 30,000 — 빈 1석
+    expect(c.unusedKrw).toBe('30000')
+    expect(c.unusedSeats).toBe(1)
+    expect(c.fx).toEqual([{ currency: 'USD', date: '2026-11-23', rate: '1385' }])
+
+    const sw = c.tabs.find((t) => t.key === 'software')!
+    expect(sum(sw.lines)).toBe(1_109_805n)
+    expect(sw.lines.find((l) => l.label === 'AWS')!.note).toBe('사용량 기준 · $693.00')
+    expect(sw.lines.find((l) => l.label === 'Slack')!.note).toBe('좌석 4 / 5')
+  })
+
+  it('팀별 — 직속 조직 · 퇴사자 (회수 대기) · 미사용 좌석 · 공통 계약 줄의 합이 카드 합계와 원 단위까지 같다', async () => {
+    await world()
+    const c = await getSoftwareCard(admin, TODAY)
+    const team = c.tabs.find((t) => t.key === 'team')!
+    expect(sum(team.lines)).toBe(BigInt(c.totalKrw))
+    const by = new Map(team.lines.map((l) => [l.label, l]))
+    // 개발팀 세 사람 × 30,000 — 1인당 평균의 분모는 그 조직의 재직 인원(넷)
+    expect(by.get('개발팀')).toMatchObject({ amountKrw: '90000', note: '4명 · 1인당 평균 ₩22,500' })
+    expect(by.get('퇴사자 (회수 대기)')).toMatchObject({ amountKrw: '30000', note: '1명' })
+    expect(by.get('미사용 좌석')).toMatchObject({ amountKrw: '30000', note: '1석' })
+    expect(by.get('공통 계약')).toMatchObject({ amountKrw: '959805', note: '특정 사람에게 할당되지 않는 비용 (AWS 등)' })
+    expect(by.has('사업')).toBe(false) // 몫이 없는 조직은 줄이 없다
+    const job = c.tabs.find((t) => t.key === 'job')!
+    expect(sum(job.lines)).toBe(BigInt(c.totalKrw))
+  })
+
+  it('사용자별 — 금액 순위와 1인당 평균(공통 계약 제외), 퇴사자는 "(퇴사)"', async () => {
+    await world()
+    const c = await getSoftwareCard(admin, TODAY)
+    expect(c.users!.averageKrw).toBe('30000')
+    expect(c.users!.people).toHaveLength(4)
+    expect(c.users!.people.map((p) => p.name)).toContain('사람6 (퇴사)')
+    expect(c.users!.people[0]!.note).toMatch(/· 계정 1개$/)
+  })
+})
+
+describe('공개 범위 — 비용 조회 권한도 카드 공개도 없으면 조각을 부르지 않는다(X-1)', () => {
+  it('일반 사용자에게 두 카드 조각이 없고, 직접 불러도 없는 것처럼 404 다', async () => {
+    const user = asUser('u-user')
+    expect(panelsOf(user, 'dashboard.main')).toHaveLength(0)
+    await expect(getSoftwareCard(user, TODAY)).rejects.toBeInstanceOf(NotFound)
+    await expect(getHardwareCard(user, TODAY)).rejects.toBeInstanceOf(NotFound)
+    expect(panelsOf(user, 'org.summary')).toHaveLength(0)
+  })
+
+  it('소프트웨어 카드만 공개하면 그 조각만 불리고, 사람 · 직무 탭은 그 정보도 보일 때만 담는다', async () => {
+    await world()
+    const opened = withVisibility(asUser('u-user'), { 'cost.dashSoftware': { general: true, manager: false } })
+    expect(panelsOf(opened, 'dashboard.main').map((p) => p.order)).toEqual([10])
+    const c = await getSoftwareCard(opened, TODAY)
+    expect(c.totalKrw).toBe('1109805')
+    expect(c.tabs.map((t) => t.key)).toEqual(['software', 'team'])
+    expect(c.users).toBeNull()
+    await expect(getHardwareCard(opened, TODAY)).rejects.toBeInstanceOf(NotFound)
+  })
+})
+
+describe('하드웨어 비용 카드 — 계약 연동이 개별 구매가를 이긴다(7-3)', () => {
+  it('보유 합계 · 구매가 없음(임대 대상 제외) · 임대비 · 교체 예정(지남 포함)', async () => {
+    await world()
+    const c = await getHardwareCard(admin, TODAY)
+    expect(c.heldCount).toBe(7)
+    // 계약 3,000,001(구매 1 의 개별 777 은 세지 않음) + 개별 500,000 + 100,000
+    expect(c.heldKrw).toBe('3600001')
+    expect(c.noPriceCount).toBe(1)
+    expect(c.leaseKrw).toBe('50000')
+    expect(c.replacement).toEqual({ label: '26.11.01~27.10.31', count: 2, amountKrw: '600000', overdue: 1 })
+    const team = c.tabs.find((t) => t.key === 'team')!
+    expect(sum(team.lines)).toBe(3_600_001n)
+    expect(team.lines.map((l) => l.label)).toEqual(expect.arrayContaining(['재고', '퇴사자 (회수 대기)']))
+  })
+
+  it('하드웨어 카드만 공개하고 교체 예정은 숨기면 그 줄이 없다', async () => {
+    await world()
+    const opened = withVisibility(asUser('u-user'), { 'cost.dashHardware': { general: true, manager: false } })
+    expect(panelsOf(opened, 'dashboard.main').map((p) => p.order)).toEqual([20])
+    expect((await getHardwareCard(opened, TODAY)).replacement).toBeNull()
+  })
+})
+
+describe('구매 정보 — 계약 연동 · 개별 입력과 쓰기(02-data-model asset.purchasePrice)', () => {
+  it('계약 연동이면 나눈 몫과 대수를 보이고 개별 값은 보내지 않는다 — 개별만 있으면 개별, 없으면 없음', async () => {
+    const w = await world()
+    const linked = (await getAssetPurchaseInfo(admin, w.a.buy1.id))!
+    expect(linked.source).toBe('CONTRACT')
+    expect(['1000001', '1000000']).toContain(linked.amountKrw)
+    expect(linked).toMatchObject({ day: '2026-02-03', manual: null, canEdit: false })
+    expect(linked.contracts).toEqual([expect.objectContaining({ name: '노트북 3대', assets: 3 })])
+    expect(await getAssetPurchaseInfo(admin, w.a.manual.id)).toMatchObject({ source: 'MANUAL', amountKrw: '500000', canEdit: true })
+    expect(await getAssetPurchaseInfo(admin, w.a.none.id)).toMatchObject({ source: 'NONE', amountKrw: null })
+    // 구매가가 숨김인 사람에게는 조각이 아무것도 그리지 않는다
+    expect(await getAssetPurchaseInfo(asUser('u-user'), w.a.manual.id)).toBeNull()
+  })
+
+  it('개별 구매가를 쓰면 값과 이력(FIELD_CHANGE — 전 · 후에 자산 전체)이 함께 남는다', async () => {
+    const w = await world()
+    const before = await prisma.asset.findUniqueOrThrow({ where: { id: w.a.none.id } })
+    await updateAssetPurchase(admin, { assetId: w.a.none.id, version: before.version, purchasePrice: '1234000', purchasedAt: '2026-03-01' })
+    const after = await prisma.asset.findUniqueOrThrow({ where: { id: w.a.none.id } })
+    expect(after.purchasePrice).toBe(1_234_000n)
+    expect(after.version).toBe(before.version + 1)
+    const ev = await prisma.assetEvent.findFirstOrThrow({ where: { assetId: w.a.none.id, type: 'FIELD_CHANGE' } })
+    expect(ev.after).toMatchObject({ assetNo: before.assetNo, purchasePrice: '1234000', purchasedAt: '2026-03-01' })
+    expect(ev.before).toMatchObject({ assetNo: before.assetNo, purchasePrice: null })
+    expect(ev.actorId).toBe('u-admin')
+  })
+
+  it('계약 연동 자산 · 비용 수정 권한 없음 · 숨김 · 낡은 version 은 막는다', async () => {
+    const w = await world()
+    const v = (id: string) => prisma.asset.findUniqueOrThrow({ where: { id } }).then((a) => a.version)
+    await expect(updateAssetPurchase(admin, { assetId: w.a.buy2.id, version: await v(w.a.buy2.id), purchasePrice: '1', purchasedAt: null }))
+      .rejects.toBeInstanceOf(Conflict)
+    await expect(updateAssetPurchase(asCtx('u-am', ASSET_MANAGER), { assetId: w.a.none.id, version: await v(w.a.none.id), purchasePrice: '1', purchasedAt: null }))
+      .rejects.toBeInstanceOf(Forbidden)
+    await expect(updateAssetPurchase(asUser('u-user'), { assetId: w.a.none.id, version: await v(w.a.none.id), purchasePrice: '1', purchasedAt: null }))
+      .rejects.toBeInstanceOf(NotFound)
+    await expect(updateAssetPurchase(admin, { assetId: w.a.none.id, version: (await v(w.a.none.id)) - 1, purchasePrice: '1', purchasedAt: null }))
+      .rejects.toBeInstanceOf(Conflict)
+    expect(await prisma.assetEvent.count({ where: { assetId: w.a.none.id, type: 'FIELD_CHANGE' } })).toBe(0)
+  })
+})
+
+describe('소프트웨어 현황 열 — 여러 대상을 덮는 계약을 두 번 세지 않는다(U7-3)', () => {
+  it('두 소프트웨어를 덮는 월 200,000원 계약은 각각 100,000원이다', async () => {
+    const a = await prisma.software.create({ data: { name: 'A', type: 'SAAS' } })
+    const b = await prisma.software.create({ data: { name: 'B', type: 'SAAS' } })
+    await createContract(admin, {
+      name: '둘', vendor: null, cycle: 'MONTHLY', amount: '200000', currency: 'KRW', renewDate: null, autoRenew: false,
+      startDate: '2026-11-01', endDate: '2026-11-30', softwareIds: [a.id, b.id],
+    })
+    const got = await getTargetCosts(admin, [a.id, b.id], '2026-11')
+    expect(got.get(a.id)!.monthlyKrw).toBe('100000')
+    expect(got.get(b.id)!.monthlyKrw).toBe('100000')
+  })
+})
+
+describe('조직 화면 — 하위 조직을 포함한 재직 인원의 사람 몫(U7-1 (ㄱ))', () => {
+  it('제품은 개발팀을 포함하고, 퇴사자는 재직 인원에도 금액에도 없다', async () => {
+    const w = await world()
+    const rows = new Map((await listOrgCosts(admin, TODAY)).map((r) => [r.id, r]))
+    expect(rows.get(w.prod.id)).toMatchObject({ depth: 0, people: 4, amountKrw: '90000' })
+    expect(rows.get(w.dev.id)).toMatchObject({ depth: 1, people: 4, amountKrw: '90000' })
+    expect(rows.get(w.biz.id)).toMatchObject({ people: 2, amountKrw: '0' })
+  })
+})
+
+describe('오늘 할 일 — 초기화 필요(반납 뒤 48시간)', () => {
+  it('반납한 지 48시간이 넘으면 "넘음" 에 든다', async () => {
+    const p = await prisma.person.create({ data: { name: '반납자', email: 'ret@dash.test' } })
+    const a = await asset('반납할 노트북')
+    await runAction(admin, { id: a.id, action: 'ASSIGN', holderId: p.id })
+    await runAction(admin, { id: a.id, action: 'RETURN' })
+    expect(await countWipeRequired(admin)).toEqual({ total: 1, overdue: 0 })
+    expect(await countWipeRequired(admin, new Date(Date.now() + 49 * 3600_000))).toEqual({ total: 1, overdue: 1 })
+  })
+})

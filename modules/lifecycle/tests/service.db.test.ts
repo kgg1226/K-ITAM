@@ -367,7 +367,7 @@ describe('목록과 대시보드', () => {
 
     const d = await getDashboard(admin)
     expect(d.total).toBe(2)
-    expect(d.wipeRequired).toBe(1)
+    expect(d.byStatus.find((s) => s.status === 'WIPE_REQUIRED')!.count).toBe(1)
     expect(d.byStatus.find((s) => s.status === 'IN_STOCK')!.count).toBe(1)
   })
 

@@ -1,5 +1,5 @@
 import type { Slot } from '@/core/slots'
-import { canSeeCost } from '@/core/domain/auth/policy'
+import { canSeeCost, canSeeField } from '@/core/domain/auth/policy'
 import { fields } from './visibility'
 
 // 층 2 — 아래 원장(lifecycle·account)을 읽어 판단한다.
@@ -10,6 +10,15 @@ export const slot: Slot = {
   // 이 모듈이 가진 정보의 공개 범위(07-permissions, 단계 U-4)
   visibility: Object.values(fields),
   // 화면을 만든 것만 켠다. 없는 화면의 메뉴를 먼저 넣으면 깨진 링크가 된다.
+  // 대시보드 비용 카드 · 자산 상세 구매 정보 · 조직 비용(04-architecture "화면 조각", 단계 U-7). 비용 카드는 `cost` 조회 권한도
+  // 그 카드의 공개 설정도 없으면 조각을 부르지 않는다 — 요청 자체가 나가지 않는다(05-questions X-1).
+  // 구매 정보는 그 자산의 관리 책임자 열을 따르므로(07-permissions) 조각 안에서 자산을 읽은 뒤 판정한다.
+  panels: [
+    { place: 'dashboard.main', order: 10, can: (ctx) => canSeeField(ctx, fields.dashSoftware), load: () => import('./pages/dash-software') },
+    { place: 'dashboard.main', order: 20, can: (ctx) => canSeeField(ctx, fields.dashHardware), load: () => import('./pages/dash-hardware') },
+    { place: 'asset.detail', order: 10, load: () => import('./pages/asset-purchase') },
+    { place: 'org.summary', order: 10, can: (ctx) => canSeeField(ctx, fields.dashSoftware), load: () => import('./pages/org-costs') },
+  ],
   navs: [
     // 소프트웨어 현황은 전사 공개다 — 비용 열만 빠진다(07-permissions).
     { label: '소프트웨어', href: '/software', order: 20, icon: 'software' },

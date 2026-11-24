@@ -1,0 +1,54 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+import { useState } from 'react'
+import { ko } from '../locales/ko'
+
+const d = ko.dash
+
+/** 개별 구매가 · 구매일 입력(02-data-model `asset.purchasePrice`). 비우고 저장하면 개별 값을 지운다. */
+export function PurchaseForm({ assetId, version, price, day }: { assetId: string; version: number; price: string | null; day: string | null }) {
+  const router = useRouter()
+  const [p, setP] = useState(price ?? '')
+  const [dt, setDt] = useState(day ?? '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [done, setDone] = useState(false)
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    setDone(false)
+    const res = await fetch(`/api/cost/assets/${assetId}/purchase`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version, purchasePrice: p.trim() || null, purchasedAt: dt || null }),
+    })
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({ message: ko.failed }))
+      setError(j.message ?? ko.failed)
+      setBusy(false)
+      return
+    }
+    setDone(true)
+    await router.refresh()
+    setBusy(false)
+  }
+
+  return (
+    <form className="purchase__form" onSubmit={save}>
+      <label>
+        {d.purchasePrice}
+        <input inputMode="numeric" pattern="\d*" value={p} onChange={(e) => setP(e.target.value.replace(/[^\d]/g, ''))} />
+      </label>
+      <label>
+        {d.purchaseDay}
+        <input type="date" value={dt} onChange={(e) => setDt(e.target.value)} />
+      </label>
+      <button type="submit" disabled={busy}>{d.save}</button>
+      {error ? <p className="field-error" role="alert">{error}</p> : null}
+      {done ? <p className="field-done" role="status">{d.saved}</p> : null}
+    </form>
+  )
+}

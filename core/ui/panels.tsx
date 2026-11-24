@@ -13,7 +13,7 @@ export type PanelResult = { ok: true; node: ReactNode } | { ok: false }
  */
 export async function loadPanels(
   list: readonly Pick<Panel, 'place' | 'order' | 'load'>[],
-  props: { ctx: Ctx; subjectId?: string },
+  props: { ctx: Ctx; locale: string; subjectId?: string },
 ): Promise<PanelResult[]> {
   return Promise.all(
     list.map(async (p): Promise<PanelResult> => {
@@ -33,10 +33,10 @@ export async function loadPanels(
  * 그 자리에 등록된 조각을 그린다(04-architecture "모듈이 core 에 맡기는 것"). 등록된 것이 없으면 아무것도
  * 그리지 않는다 — 빈 등록으로도 화면이 그대로다. 화면은 core 만 부르고 조각을 가진 모듈을 모른다.
  */
-export async function Panels({ ctx, place, subjectId }: { ctx: Ctx; place: PanelPlace; subjectId?: string }) {
+export async function Panels({ ctx, place, locale, subjectId }: { ctx: Ctx; place: PanelPlace; locale: string; subjectId?: string }) {
   const list = panelsOf(ctx, place)
   if (list.length === 0) return null
-  const done = await loadPanels(list, { ctx, subjectId })
+  const done = await loadPanels(list, { ctx, locale, subjectId })
   return (
     <>
       {done.map((r, i) => (

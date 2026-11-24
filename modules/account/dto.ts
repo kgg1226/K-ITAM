@@ -215,3 +215,19 @@ export type SeatHolderDto = {
   planName?: string | null
   personName: string
 }
+
+/**
+ * 대시보드 비용의 좌석 나누기 재료(03-flows 13 "팀별 · 직무별 · 사용자별로 나누는 규칙", 05-questions U7-2, 단계 U-7).
+ * 계산에 쓰는 사실만 담는다 — 사람은 id 뿐이고 이름 · 로그인 아이디가 없다. 화면에 그대로 가지 않고 `cost` 가 묶은 금액만 그린다.
+ * 좌석 수 · 사용자 이름을 화면에 보일지는 이 모듈이 판정해 `show` 로 함께 낸다(07-permissions, 05-questions U4-4).
+ */
+export type SeatFactsDto = {
+  software: {
+    id: string
+    name: string
+    plans: { id: string; seatTotal: number | null }[]
+    /** 좌석을 쓰는 ACTIVE 계정(`consumesSeat`). 공용 계정은 `shared` */
+    seats: { planId: string; personId: string | null; shared: boolean }[]
+  }[]
+  show: { seats: boolean; holder: boolean }
+}

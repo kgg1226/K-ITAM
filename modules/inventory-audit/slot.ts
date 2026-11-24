@@ -5,6 +5,10 @@ import { canReadAudit } from '@/core/domain/auth/policy'
 export const slot: Slot = {
   id: 'inventory-audit',
   layer: 2,
+  // 오늘 할 일 — 실사 미확인(screens.md "대시보드", 단계 U-7)
+  panels: [
+    { place: 'dashboard.today', order: 40, can: canReadAudit, load: () => import('./pages/today-audit') },
+  ],
   navs: [
     // 자산 화면의 탭. 같은 asset 표의 점검 표시 축이다(rulebook 04-ui).
     { label: '실사', href: '/audit', order: 10.3, group: '/assets', can: canReadAudit },

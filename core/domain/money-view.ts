@@ -18,6 +18,11 @@ function prefix(currency: string): string {
   return SYMBOL[currency] ?? `${currency} `
 }
 
+/** 통화 기호 — 대시보드 외화 문구의 "$1 = ₩1,385" 처럼 단위만 적을 때(03-flows 13 "외화 문구"). 표에 없으면 ISO 코드. */
+export function currencySymbol(currency: string): string {
+  return SYMBOL[currency] ?? currency
+}
+
 /** 부호를 기호 앞에 둔다 — `-₩12,000`. */
 function signed(digits: string, sym: string): string {
   return digits.startsWith('-') ? `-${sym}${digits.slice(1)}` : `${sym}${digits}`
