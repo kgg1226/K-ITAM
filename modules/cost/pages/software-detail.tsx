@@ -5,8 +5,10 @@ import {
 } from '@/core/domain/auth/policy'
 import { dayClass, dayText, kstToday } from '@/core/domain/day'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
-import { getAssignChoices, getSoftware, listAccounts, listSeatHolders } from '@/modules/account/reads'
-import { AccountRows, AssignBlock, PlanBlock, SoftwareEdit } from '@/modules/account/ui'
+import {
+  getAssignChoices, getRequestBox, getSoftware, listAccounts, listManagerCandidates, listSeatHolders,
+} from '@/modules/account/reads'
+import { AccountRows, AssignBlock, ManagerHead, ManagerTransferBox, PlanBlock, RequestBox, SoftwareEdit } from '@/modules/account/ui'
 import { getTargetCosts, listContracts, listPlanRenewals } from '../service'
 import { monthOf } from '../rules'
 import { ko } from '../locales/ko'
@@ -23,10 +25,12 @@ export default async function SoftwareDetailPage(props: {
   const showAmount = canSeeField(ctx, fields.amount)
   const showContracts = canSeeCost(ctx)
   const canAddContract = canManageCost(ctx)
-  const canWrite = canManageAccount(ctx)
-  const canReadAll = canReadAllAccounts(ctx)
+  // 소프트웨어 · 플랜 편집은 `software` 수정, 계정 할당 · 해제는 그 소프트웨어의 관리 책임자도(07-permissions, 단계 U-5)
+  const canEditSoftware = canManageAccount(ctx)
 
   const software = await orNotFound(getSoftware(ctx, id))
+  const canWrite = software.can.manage
+  const canReadAll = canReadAllAccounts(ctx) || software.can.manage
 
   // 볼 수 없는 것은 묻지 않는다 — 404 가 돌아와 화면이 빈다.
   const [accounts, contracts, costs, choices, planRenewals, holders] = await orNotFound(Promise.all([
@@ -36,13 +40,18 @@ export default async function SoftwareDetailPage(props: {
       ? getTargetCosts(ctx, [id], monthOf(kstToday()))
       : Promise.resolve(new Map()),
     // 고를 사람과 직무별 재직자는 account 가 묶는다 — 할당은 account 한 곳이다(03-flows 10).
-    canWrite ? getAssignChoices(ctx) : Promise.resolve(null),
+    canWrite ? getAssignChoices(ctx, id) : Promise.resolve(null),
     // 플랜별 갱신일 — 플랜 계약, 없으면 소프트웨어 계약(03-flows 13). 계산은 service 가 한다.
     showContracts ? listPlanRenewals(ctx, id) : Promise.resolve([]),
     // 좌석 사용자 이름 — 남의 계정을 모두 보는 사람은 계정 표로 본다. 그 밖은 `software.holder` 를 공개했을 때만
     // 이름이 온다(로그인 아이디 없이, 05-questions U4-2 (나)). 숨김이면 account 가 빈 목록을 준다.
     canReadAll ? Promise.resolve([]) : listSeatHolders(ctx, id),
   ]))
+  // 처리 대기 상자 · 내 요청(03-flows 21)과 관리 책임자로 고를 사람(최고 관리자만)
+  const [box, candidates] = await Promise.all([
+    getRequestBox(ctx, id),
+    software.can.assignManager ? listManagerCandidates(ctx) : Promise.resolve(null),
+  ])
   const cost = costs.get(id)
 
   const shared = accounts.filter((a) => a.isShared)
@@ -60,16 +69,25 @@ export default async function SoftwareDetailPage(props: {
             <span className="tag tag--quiet">{ko.softwareType[software.type]}</span>
           </h1>
           <p className="contract__vendor">{software.vendor ?? '—'}</p>
+          <ManagerHead software={software} candidates={candidates} />
         </div>
-        {canWrite && <SoftwareEdit software={software} canDelete={canDeleteSoftware(ctx)} />}
+        {canEditSoftware && <SoftwareEdit software={software} canDelete={canDeleteSoftware(ctx)} />}
       </header>
+
+      {/* 받는 사람에게만 — 대기 칸이 자기 사람일 때(03-decisions 8-3) */}
+      <ManagerTransferBox software={software} />
+      {/* 본문 맨 위 — 처리 대기 상자, 또는 사용 · 반납 요청과 내 요청(screens.md "소프트웨어 상세") */}
+      <RequestBox
+        softwareId={id} box={box}
+        plans={software.plans.flatMap((p) => (p.name ? [{ id: p.id, name: p.name }] : []))}
+      />
 
       {software.note && <p className="software-detail__note">{software.note}</p>}
 
       <PlanBlock
         softwareId={id}
         plans={software.plans}
-        canWrite={canWrite}
+        canWrite={canEditSoftware}
         canDelete={canDeleteSoftware(ctx)}
         // 플랜 단가는 `software.planPrice` 다 — 숨김이면 account 가 칸째 빼서 준다(05-questions U4-4)
         showPrice={software.plans.some((p) => p.unitPrice !== undefined)}

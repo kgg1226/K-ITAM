@@ -109,6 +109,24 @@ export const canManageAccount = (ctx: Ctx) => canEdit(ctx, 'software')
 export const canDeleteSoftware = (ctx: Ctx) => canDelete(ctx, 'software')
 
 /**
+ * **그 소프트웨어의** 계정 할당 · 해제 · 할당 · 해제 요청 처리 · 계정 표 보기 — `software` 수정 또는 그 소프트웨어의
+ * 관리 책임자(07-permissions "관리 책임자가 맡은 객체에 할 수 있는 것", 단계 U-5). 판정은 객체의 `managerId` 로 한다.
+ */
+export const canManageAccountOf = (ctx: Ctx, sw: { managerId?: string | null }) =>
+  canEdit(ctx, 'software') || manages(ctx, sw)
+
+/** 관리 책임자 지정 · 이관 취소 — 최고 관리자만(03-decisions 8-3). 권한을 주는 일이라 나누지 않는다. */
+export const canAssignManager = (ctx: Ctx) => isSuperadmin(ctx)
+
+/** 관리 책임 이관 확인 · 거절 — 지정된 본인만(03-decisions 8-3). 권한 항목과 관계없다. */
+export const canAcceptManager = (ctx: Ctx, o: { managerPendingId?: string | null }) =>
+  ctx.personId !== null && o.managerPendingId != null && o.managerPendingId === ctx.personId
+
+/** 할당 · 해제 요청 보내기와 자기 요청 취소 — 자기 것만(05-questions U5-8). 권한 항목과 관계없다 */
+export const canRequestAccount = (ctx: Ctx, req: { personId: string }) =>
+  ctx.personId !== null && req.personId === ctx.personId
+
+/**
  * 남의 계정까지 볼 수 있는지 — `software` 조회. **그 밖의 사람은 자기 계정만 본다**(07-permissions).
  * 계정 식별자(`ops-root` 같은)와 관리자 여부는 공격 표면이다.
  */
@@ -136,13 +154,21 @@ export const canReadAttachment = (
 ) => (attachment.contractId ? canSeeCost(ctx) : true)
 
 /**
- * 첨부 올리기 · 지우기 — 자산 첨부는 `asset` 수정, 계약 첨부는 `cost` 수정.
- * 올리기와 지우기를 가르는 것(`canDeleteAttachment`)과 관리 책임자는 U-5 다(05-questions U5-3).
+ * 첨부 **올리기** — 자산 첨부는 `asset` 수정 또는 그 자산의 관리 책임자, 계약 첨부는 `cost` 수정
+ * (07-permissions "내려받기 지점" 의 정책 표, 2026-11-24 단계 U-5). 자산을 넘기지 않으면 관리 책임자로 보지 않는다.
  */
 export const canWriteAttachment = (
   ctx: Ctx,
   attachment: { contractId: string | null },
-) => (attachment.contractId ? canManageCost(ctx) : canEdit(ctx, 'asset'))
+  asset?: { managerId?: string | null },
+) => (attachment.contractId ? canManageCost(ctx) : canEdit(ctx, 'asset') || (asset !== undefined && manages(ctx, asset)))
+
+/**
+ * 첨부 **지우기** — 자산 첨부는 `asset` 삭제, 계약 첨부는 `cost` 삭제. 관리 책임자는 지우지 않는다 — 증적 첨부를
+ * 맡은 사람이 지울 수 있으면 검토할 사람이 없어진다(05-questions U5-3, 07-permissions).
+ */
+export const canDeleteAttachment = (ctx: Ctx, attachment: { contractId: string | null }) =>
+  attachment.contractId ? canDeleteContract(ctx) : canDelete(ctx, 'asset')
 
 // ── 월간 내보내기 ──
 
@@ -228,11 +254,25 @@ export const canReadInbox = (_ctx: Ctx) => true
 export const canAssignNotification = (ctx: Ctx) => canEdit(ctx, 'notify')
 
 /**
+ * 알림 종류마다 받는 사람을 고르는 규칙(03-flows 17 의 "받을 수 있는 권한" 칸).
+ * - `{ area, level }` — 그 항목 · 단계 이상인 사람. 받는 계정을 정할 수 있다.
+ * - `'SUPERADMIN'` — 최고 관리자 전용 동작을 따르는 종류. 받는 계정을 정할 수 있다.
+ * - `{ manager: true, area, level }` — **그 객체의 관리 책임자**가 먼저 받고, 없으면 `{ area, level }` 과 같다(단계 U-5).
+ * - `'ALL_SUPERADMINS'` — 받는 계정 설정과 관계없이 최고 관리자 전원. 끌 수 없다.
+ * - `'TARGET'` — 지정된 사람만. 받는 계정을 정하지 않는다. 끌 수 없다.
+ */
+export type ReceiveRule =
+  | { area: Area; level: 1 | 2 | 3 }
+  | 'SUPERADMIN'
+  | { manager: true; area: Area; level: 1 | 2 | 3 }
+  | 'ALL_SUPERADMINS'
+  | 'TARGET'
+
+/**
  * 그 종류의 알림을 받을 수 있는가 — **그 알림을 볼 권한이 있는 사람만**(E-3). 종류마다 항목 하나와 단계 하나를 본다
  * (07-permissions "코드" 의 `canReceive`, 05-questions X-3 · X-6). 짝의 정본은 03-flows 17 의 표다.
- * `'SUPERADMIN'` 은 최고 관리자 전용 동작을 따르는 종류다.
  */
-export const RECEIVE_AREA: Readonly<Record<NotifyKind, { area: Area; level: 1 | 2 | 3 } | 'SUPERADMIN'>> = {
+export const RECEIVE_AREA: Readonly<Record<NotifyKind, ReceiveRule>> = {
   LOST_REPORTED: { area: 'loss', level: 2 }, // 분실 판정
   WIPE_REQUIRED: { area: 'asset', level: 2 }, // 초기화 완료
   AUDIT_ESCALATED: { area: 'asset', level: 2 }, // 실사 진행
@@ -243,9 +283,24 @@ export const RECEIVE_AREA: Readonly<Record<NotifyKind, { area: Area; level: 1 | 
   EXPIRY_DAILY: { area: 'cost', level: 1 }, // 비용 조회 — 계약 갱신이 들어 있다
   EXPORT_READY: { area: 'export', level: 2 }, // 월간 내보내기 생성 · 내려받기
   PERSON_RETENTION: 'SUPERADMIN', // 퇴사 처리 · 파기
+  ACCOUNT_REQUEST: { manager: true, area: 'software', level: 2 }, // 그 소프트웨어의 관리 책임자 → 계정 할당 · 해제
+  MANAGER_ACTION: 'ALL_SUPERADMINS', // 권한 관리 — 관리 책임자가 한 일을 최고 관리자가 본다(03-decisions U-10)
+  MANAGER_TRANSFER: 'TARGET', // 지정된 사람 한 명(03-decisions 8-3)
 }
 
+/** 받는 계정 정하기 화면에서 고를 수 있는 종류인가 — 최고 관리자 전원 · 지정된 사람은 고르지 않는다. */
+export const isAssignableKind = (kind: NotifyKind) => {
+  const need = RECEIVE_AREA[kind]
+  return need !== 'ALL_SUPERADMINS' && need !== 'TARGET'
+}
+
+/**
+ * 받는 계정으로 고를 수 있는가(받는 계정 정하기 · 그 설정의 재검사). 지정된 사람에게만 가는 종류는 아무도 고르지 않는다 —
+ * 객체가 받는 사람을 정한다.
+ */
 export const canReceive = (ctx: Ctx, kind: NotifyKind) => {
   const need = RECEIVE_AREA[kind]
-  return need === 'SUPERADMIN' ? isSuperadmin(ctx) : level(ctx, need.area) >= need.level
+  if (need === 'TARGET') return false
+  if (need === 'SUPERADMIN' || need === 'ALL_SUPERADMINS') return isSuperadmin(ctx)
+  return level(ctx, need.area) >= need.level
 }

@@ -21,9 +21,9 @@ export default async function AdminUsersPage(props: {
   const q = await props.searchParams
   const [holders, candidates] = await Promise.all([listPermissionHolders(ctx), listGrantCandidates(ctx)])
   const userId = typeof q.user === 'string' && q.user ? q.user : holders[0]?.userId
-  const [dto, managed] = userId
-    ? await orNotFound(Promise.all([getUserPermissions(ctx, userId), managedByOf(ctx, [userId])]))
-    : [null, new Map()]
+  // 관리 책임자 칸은 사람으로 찾는다 — 계정에 이어진 임직원의 것(단계 U-5)
+  const dto = userId ? await orNotFound(getUserPermissions(ctx, userId)) : null
+  const managed = dto?.personId ? await managedByOf(ctx, [dto.personId]) : new Map()
   const base = `/${locale}/admin/users`
 
   return (
@@ -63,7 +63,7 @@ export default async function AdminUsersPage(props: {
           </ul>
           <p className="form-help">{t.holdersHelp}</p>
         </aside>
-        {dto ? <UserPermEditor key={dto.userId} dto={dto} managed={managed.get(dto.userId) ?? []} /> : <p className="empty">{t.pick}</p>}
+        {dto ? <UserPermEditor key={dto.userId} dto={dto} managed={(dto.personId && managed.get(dto.personId)) || []} /> : <p className="empty">{t.pick}</p>}
       </div>
     </section>
   )

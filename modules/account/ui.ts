@@ -14,3 +14,6 @@ export { PlanBlock } from './pages/plan-block'
 export { AssignBlock } from './pages/assign-block'
 // 계정 표는 하나다 — 계정 관리와 소프트웨어 상세가 함께 쓴다(04-usage-feedback 18 · 19 · 20).
 export { AccountRows } from './pages/account-rows'
+// 관리 책임자 머리 · 이관 확인 상자 · 할당 · 해제 요청 묶음(03-flows 21, 단계 U-5) — 소프트웨어 상세(cost)가 끼운다
+export { ManagerHead, ManagerTransferBox } from './pages/manager-head'
+export { RequestBox } from './pages/request-box'

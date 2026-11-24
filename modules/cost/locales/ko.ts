@@ -66,6 +66,8 @@ export const ko = {
   seatUnit: '명',
   myAccountTitle: '내 계정',
   seatHoldersTitle: '라이선스 사용자',
+  managerShort: '책임자',
+  managerLeftFilter: '관리 책임자 재지정 필요',
   allAccounts: (n: number) => `전사 ${n}건`,
   swAccountEmpty: '등록된 계정이 없습니다.',
   targetPlan: '플랜',

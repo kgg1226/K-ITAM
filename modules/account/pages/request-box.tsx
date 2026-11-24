@@ -1,0 +1,239 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import type { PendingRequestDto, ReclaimRowDto, RequestBoxDto } from '../dto'
+import { ko } from '../locales/ko'
+
+async function send(url: string, method: string, body: unknown): Promise<string | null> {
+  const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  if (res.ok) return null
+  const j = (await res.json().catch(() => null)) as { message?: string } | null
+  return j?.message ?? ko.failed
+}
+
+type Plan = { id: string; name: string }
+
+/** 요청 한 줄의 처리 — 할당이면 플랜 · 로그인 아이디 · 좌석 소비를, 자기 요청이면 사유를 받는다(05-questions U5-5, 03-decisions 8-4). */
+function PendingRow({ r, plans }: { r: PendingRequestDto; plans: Plan[] }) {
+  const router = useRouter()
+  const [open, setOpen] = useState<'APPROVE' | 'REJECT' | null>(null)
+  const [planId, setPlanId] = useState(r.planId ?? '')
+  const [loginId, setLoginId] = useState('')
+  const [seat, setSeat] = useState(true)
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const needNote = r.self
+
+  async function run(action: 'APPROVE' | 'REJECT') {
+    setBusy(true)
+    setError('')
+    const body = action === 'APPROVE' && r.kind === 'ASSIGN'
+      ? { action, planId: planId || null, ...(loginId.trim() ? { loginId: loginId.trim() } : {}), consumesSeat: seat, note: note.trim() || null }
+      : { action, note: note.trim() || null }
+    const err = await send(`/api/account/requests/${r.id}/handle`, 'POST', body)
+    setBusy(false)
+    if (err) { setError(err); return }
+    router.refresh()
+  }
+
+  return (
+    <li className="req-row" data-request={r.id}>
+      <span className="tag">{ko.requestKind[r.kind]}</span>
+      {r.self && <span className="tag tag--quiet">{ko.selfRequest}</span>}
+      <span className="req-row__who">
+        {r.personName}
+        {r.kind === 'ASSIGN' ? (r.planName ? ` · ${r.planName}` : '') : r.account ? ` · ${r.account.planName ?? ''} ${r.account.loginId ?? ''}` : ''}
+        {r.reason && <small> — {r.reason}</small>}
+      </span>
+      <span className="req-row__actions">
+        <button type="button" className="btn btn--sm" disabled={busy} onClick={() => setOpen(open === 'REJECT' ? null : 'REJECT')}>{ko.handleReject}</button>
+        <button type="button" className="btn btn--sm" disabled={busy} onClick={() => setOpen(open === 'APPROVE' ? null : 'APPROVE')}>
+          {r.kind === 'ASSIGN' ? ko.handleAssign : ko.handleRelease}
+        </button>
+      </span>
+      {open && (
+        <div className="req-row__form">
+          {open === 'APPROVE' && r.kind === 'ASSIGN' && (
+            <>
+              <label><span>{ko.requestPlan}</span>
+                <select value={planId} onChange={(e) => setPlanId(e.target.value)} disabled={busy}>
+                  <option value="">{ko.noPlanOption}</option>
+                  {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
+              <label><span>{ko.handleLogin}</span>
+                <input value={loginId} onChange={(e) => setLoginId(e.target.value)} placeholder={ko.handleLoginHint} maxLength={120} disabled={busy} />
+              </label>
+              <label className="req-row__check">
+                <input type="checkbox" checked={seat} onChange={(e) => setSeat(e.target.checked)} disabled={busy} /> {ko.handleSeat}
+              </label>
+            </>
+          )}
+          <label><span>{needNote ? ko.handleNoteSelf : ko.handleNote}</span>
+            <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} disabled={busy} />
+          </label>
+          <button
+            type="button" className="btn btn--primary btn--sm"
+            disabled={busy || (needNote && !note.trim())} onClick={() => run(open)}
+          >
+            {open === 'REJECT' ? ko.handleReject : ko.handleDo}
+          </button>
+        </div>
+      )}
+      {error && <p className="field-error" role="alert">{error}</p>}
+    </li>
+  )
+}
+
+/** 퇴사자의 활성 계정 — 요청 줄을 만들지 않고 상자에 함께 보인다. 해제는 계정 해제와 같다(03-flows 10 · 21). */
+function ReclaimRow({ r }: { r: ReclaimRowDto }) {
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function release() {
+    setBusy(true)
+    setError('')
+    const err = await send(`/api/account/accounts/${r.accountId}`, 'DELETE', { version: r.version })
+    setBusy(false)
+    if (err) { setError(err); return }
+    router.refresh()
+  }
+  return (
+    <li className="req-row">
+      <span className="tag">{ko.handleRelease}</span>
+      <span className="tag tag--quiet">{ko.reclaimTag}</span>
+      <span className="req-row__who">{r.personName}{r.planName ? ` · ${r.planName}` : ''} {r.loginId ?? ''}</span>
+      <span className="req-row__actions">
+        <button type="button" className="btn btn--sm" disabled={busy} onClick={release}>{ko.handleRelease}</button>
+      </span>
+      {error && <p className="field-error" role="alert">{error}</p>}
+    </li>
+  )
+}
+
+/** 사용 요청 · 반납 요청 — 관리 권한이 없는 사람에게 "계정 할당" 대신 보인다(screens.md "소프트웨어 상세"). 자기 것만. */
+function RequestForm({ softwareId, box, plans }: { softwareId: string; box: RequestBoxDto; plans: Plan[] }) {
+  const router = useRouter()
+  const [kind, setKind] = useState<'ASSIGN' | 'RELEASE' | null>(null)
+  const [planId, setPlanId] = useState('')
+  const [accountId, setAccountId] = useState(box.myAccounts[0]?.id ?? '')
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(false)
+  const [error, setError] = useState('')
+
+  async function submit() {
+    if (!kind) return
+    setBusy(true)
+    setError('')
+    const err = await send('/api/account/requests', 'POST', {
+      softwareId, kind, reason: reason.trim() || null,
+      ...(kind === 'ASSIGN' ? { planId: planId || null } : { accountId }),
+    })
+    setBusy(false)
+    if (err) { setError(err); return }
+    setKind(null); setReason(''); setDone(true)
+    router.refresh()
+  }
+
+  return (
+    <div className="req-form">
+      <button type="button" className="btn btn--sm" onClick={() => { setKind('ASSIGN'); setDone(false) }}>{ko.requestUse}</button>{' '}
+      {box.myAccounts.length > 0 && (
+        <button type="button" className="btn btn--sm" onClick={() => { setKind('RELEASE'); setDone(false) }}>{ko.requestReturn}</button>
+      )}
+      {kind && (
+        <div className="req-row__form">
+          {kind === 'ASSIGN' ? (
+            <label><span>{ko.requestPlan}</span>
+              <select value={planId} onChange={(e) => setPlanId(e.target.value)} disabled={busy}>
+                <option value="">{ko.requestPlanAny}</option>
+                {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </label>
+          ) : (
+            <label><span>{ko.requestAccount}</span>
+              <select value={accountId} onChange={(e) => setAccountId(e.target.value)} disabled={busy}>
+                {box.myAccounts.map((a) => <option key={a.id} value={a.id}>{[a.planName, a.loginId].filter(Boolean).join(' · ') || a.id.slice(0, 8)}</option>)}
+              </select>
+            </label>
+          )}
+          <label><span>{ko.requestReason}</span>
+            <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={ko.requestReasonPlaceholder} maxLength={200} disabled={busy} />
+          </label>
+          <button type="button" className="btn btn--primary btn--sm" disabled={busy} onClick={submit}>{ko.requestSend}</button>
+        </div>
+      )}
+      {done && <p className="field-done" role="status">{ko.requestSent}</p>}
+      {error && <p className="field-error" role="alert">{error}</p>}
+    </div>
+  )
+}
+
+/** 자기 대기 요청 취소(05-questions U5-6 · U5-8) — 대기 중일 때만 보인다 */
+function CancelRequest({ id }: { id: string }) {
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function cancel() {
+    setBusy(true)
+    setError('')
+    const err = await send(`/api/account/requests/${id}`, 'DELETE', {})
+    setBusy(false)
+    if (err) { setError(err); return }
+    router.refresh()
+  }
+  return (
+    <>
+      {' '}
+      <button type="button" className="btn-link" disabled={busy} onClick={cancel}>{ko.requestCancel}</button>
+      {error && <span className="field-error" role="alert"> {error}</span>}
+    </>
+  )
+}
+
+/**
+ * 소프트웨어 상세의 요청 묶음(03-flows 21, screens.md "소프트웨어 상세"). 처리하는 사람(관리 책임자 · `software` 수정)에게는
+ * 본문 맨 위의 **"처리 대기 중인 할당·해제 요청 n건"** 상자 — 요청과 퇴사자의 활성 계정을 함께, 줄마다 할당 · 해제 · 거절.
+ * 그 밖의 사람에게는 상자 대신 "사용 요청" · "반납 요청" 과 자기 요청의 상태만 보인다.
+ */
+export function RequestBox({ softwareId, box, plans }: { softwareId: string; box: RequestBoxDto; plans: Plan[] }) {
+  const n = box.pending.length + box.reclaims.length
+  return (
+    <>
+      {box.canManage && (
+        <section className="req-box" aria-label={ko.requestBoxTitle(n)}>
+          <div className="req-box__head">
+            <h2>{ko.requestBoxTitle(n)}</h2>
+            <p>{ko.requestBoxHelp(box.managerName)}</p>
+          </div>
+          {n === 0 ? <p className="empty">{ko.requestBoxEmpty}</p> : (
+            <ul>
+              {box.pending.map((r) => <PendingRow key={r.id} r={r} plans={plans} />)}
+              {box.reclaims.map((r) => <ReclaimRow key={r.accountId} r={r} />)}
+            </ul>
+          )}
+        </section>
+      )}
+      {!box.canManage && <RequestForm softwareId={softwareId} box={box} plans={plans} />}
+      {box.mine.length > 0 && (
+        <section className="req-mine">
+          <h3>{ko.myRequests}</h3>
+          <ul>
+            {box.mine.map((r) => (
+              <li key={r.id}>
+                <span className="tag">{ko.requestKind[r.kind]}</span>
+                <span className={r.status === 'PENDING' ? 'tag tag--pending' : 'tag tag--quiet'}>{ko.requestStatus[r.status]}</span>
+                {r.planName && <span> {r.planName}</span>}
+                <small> {r.requestedAt.slice(0, 10)}{r.handleNote ? ` — ${r.handleNote}` : ''}</small>
+                {r.status === 'PENDING' && <CancelRequest id={r.id} />}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  )
+}

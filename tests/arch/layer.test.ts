@@ -95,6 +95,7 @@ const TABLE_OWNER: Record<string, string> = {
   software: 'account',
   licensePlan: 'account',
   softwareAccount: 'account',
+  accountRequest: 'account',
   sharedAccountAccess: 'account',
   contract: 'cost',
   contractTarget: 'cost',

@@ -14,7 +14,7 @@ import { won } from '@/core/domain/money-view'
 import { fields } from '../visibility'
 
 const TYPES: SoftwareType[] = ['SAAS', 'INTERNAL', 'PACKAGE']
-type Query = { type?: string; q?: string }
+type Query = { type?: string; q?: string; managerLeft?: string }
 
 function pick<T extends string>(value: string | undefined, allowed: readonly T[]): T | undefined {
   return value && (allowed as readonly string[]).includes(value) ? (value as T) : undefined
@@ -44,6 +44,8 @@ export default async function SoftwareListPage(props: {
     listSoftware(ctx, {
       type: pick(q.type, TYPES),
       q: q.q?.trim() || undefined,
+      // 관리 책임자 재지정 필요 — 맡은 사람이 퇴사한 소프트웨어만(05-questions U5-7 (나)). 관리하는 사람에게만 보인다
+      managerLeft: canWrite && q.managerLeft === '1' ? true : undefined,
     }),
     // 고를 사람은 한 번만 읽는다 — 카드마다 읽지 않는다.
     canWrite ? getAssignChoices(ctx) : Promise.resolve(null),
@@ -80,6 +82,12 @@ export default async function SoftwareListPage(props: {
           <label htmlFor="q">{ko.search}</label>
           <input id="q" name="q" type="search" defaultValue={q.q ?? ''} placeholder={ko.softwareSearchHint} />
         </div>
+        {canWrite && (
+          <div className="software__check">
+            <input id="managerLeft" name="managerLeft" type="checkbox" value="1" defaultChecked={q.managerLeft === '1'} />
+            <label htmlFor="managerLeft">{ko.managerLeftFilter}</label>
+          </div>
+        )}
         <button type="submit" className="btn">
           {ko.apply}
         </button>
@@ -98,6 +106,13 @@ export default async function SoftwareListPage(props: {
                   <span className="tag tag--quiet">{ko.softwareType[s.type]}</span>
                   {s.vendor && <span className="software__vendor">{s.vendor}</span>}
                 </div>
+                {/* 줄마다 "책임자 {이름}" — 정보 공개 범위 software.manager(screens.md "소프트웨어 현황", 단계 U-5) */}
+                {s.manager && (
+                  <p className="software__manager">
+                    {ko.managerShort} {s.manager.name}
+                    {s.manager.left && <span className="tag tag--warn">{ko.managerLeftFilter}</span>}
+                  </p>
+                )}
 
                 <div className="software__plans">
                   {s.plans.length === 0 ? (

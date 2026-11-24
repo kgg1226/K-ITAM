@@ -213,7 +213,8 @@
 | 정책 | 판단 |
 |---|---|
 | `canReadAttachment(ctx, a)` | 계약 첨부(`contractId` 있음)면 비용 권한, 자산 첨부면 전사 |
-| `canWriteAttachment(ctx, a)` | 자산 첨부는 `asset` 수정, 계약 첨부는 `cost` 수정(2026-11-24 단계 U-3 — `ADMIN` 이 없어졌다). 관리 책임자와 지우기 분리는 U-5 |
+| `canWriteAttachment(ctx, a, asset?)` | **올리기.** 자산 첨부는 `asset` 수정 또는 그 자산의 관리 책임자(`asset.managerId`), 계약 첨부는 `cost` 수정(2026-11-24 단계 U-5) |
+| `canDeleteAttachment(ctx, a)` | **지우기.** 자산 첨부는 `asset` 삭제, 계약 첨부는 `cost` 삭제 — 관리 책임자는 지우지 않는다(2026-11-24 단계 U-5, 05-questions U5-3) |
 | `canExport(ctx)` | 내보내기 목록·수동 생성 · 내려받기. `export` 수정(2026-11-24 단계 U-3) |
 | `canReadExport(ctx, s)` | `canExport` 이고, 계약·비용 파일이 든 묶음(`hasCost`)이면 비용 권한도 |
 
@@ -225,9 +226,7 @@
 |---|---|---|---|---|
 | `/api/import/template` | `getImportTemplate` | `canImportAssets` | — (고른 분류의 속성 정의만 담는다. 자산 값은 없다) | U-9 |
 
-| 정책 | 단계 U 뒤의 판단 | 옮기는 작업 |
-|---|---|---|
-| `canWriteAttachment(ctx, a, asset)` | `asset` 관리 또는 그 자산의 관리 책임자. 계약 첨부면 `cost` 관리 | U-5 |
+정책 표의 `canWriteAttachment` · `canDeleteAttachment` 는 U-5 에서 위 표로 옮겼다(2026-11-24).
 
 ## 코드
 
