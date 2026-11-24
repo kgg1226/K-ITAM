@@ -23,6 +23,7 @@
 modules/<이름>/
 ├─ slot.ts       사이드바 항목 · 화면 경로 · 층 번호 등록
 ├─ reads.ts      다른 모듈에 공개하는 읽기 함수만
+├─ visibility.ts 이 모듈이 가진 정보의 공개 범위 선언(있을 때만, 단계 U — 04-architecture)
 ├─ dto.ts        주고받을 값의 모양
 ├─ service.ts    비즈니스 로직 + 객체 인가 + 트랜잭션
 ├─ api/          요청을 받아 service 로 넘김
