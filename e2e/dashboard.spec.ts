@@ -1,0 +1,79 @@
+import { expect, test, type Page } from '@playwright/test'
+import { overflowsX } from './helpers'
+
+/**
+ * 대시보드 비용과 구매 정보(단계 U-7, screens.md "대시보드" · "자산 상세"). 시험 계정은 최고 관리자라 두 비용 카드가 다 보인다 —
+ * 권한 · 공개 범위로 조각이 빠지는 것은 DB 시험(modules/cost/tests/dashboard.db.test.ts)이 실제 slot 등록으로 본다.
+ * 빈 DB 를 전제하지 않는다 — 숫자는 보지 않고 자리 · 전환 · 자기가 만든 자산만 본다.
+ */
+
+const blank = {
+  serial: null, attrs: {}, model: null, osProduct: null, osRelease: null,
+  osEdition: null, warrantyUntil: null, eolUntil: null,
+}
+
+async function newAsset(page: Page, name: string): Promise<string> {
+  const res = await page.request.post('/api/lifecycle/assets', { data: { name, classId: null, ...blank } })
+  expect(res.status()).toBe(201)
+  return (await res.json()).id as string
+}
+
+test('대시보드 — 오늘 할 일 넷과 비용 카드 둘, 비교 기준을 누르면 그 카드 안만 바뀐다', async ({ page }) => {
+  await page.goto('/ko')
+  for (const label of ['분실 자산', '초기화 필요', '30일 안에 만료', '실사 미확인']) {
+    await expect(page.getByRole('region', { name: label })).toBeVisible()
+  }
+  const sw = page.getByRole('region', { name: '소프트웨어 비용' })
+  const hw = page.getByRole('region', { name: '하드웨어 비용' })
+  await expect(sw).toContainText('지난달 대비')
+  await expect(sw).toContainText(/연 비용 \(\d\d\.\d\d\.01~\d\d\.\d\d\.\d\d 예상금액\)/)
+  await expect(sw).toContainText('미사용 좌석')
+  await expect(hw).toContainText('보유 자산 구매가')
+  await expect(hw).toContainText('교체 예정 금액은 기간 안에 내용연수가 끝나는 자산의 구매가 합계입니다.')
+
+  // 소프트웨어 카드의 "팀별" — 그 카드만 바뀌고 하드웨어 카드는 분류별 그대로
+  await sw.getByRole('tab', { name: '팀별' }).click()
+  await expect(sw.getByRole('tab', { name: '팀별' })).toHaveAttribute('aria-selected', 'true')
+  await expect(sw.getByRole('tabpanel').getByRole('img')).toHaveAttribute('aria-label', /^팀별 비율/)
+  await expect(hw.getByRole('tab', { name: '분류별' })).toHaveAttribute('aria-selected', 'true')
+  await sw.getByRole('tab', { name: '사용자별' }).click()
+  await expect(sw.getByRole('tabpanel')).toContainText(/1인당 평균 비용|이번 달에 셀 비용이 없습니다/)
+
+  expect(await overflowsX(page)).toBe(false)
+})
+
+test('구매 정보 — 연동한 계약이 없으면 개별 입력으로 저장하고, 변경 이력에 남는다', async ({ page }) => {
+  const id = await newAsset(page, `E2E 구매가 ${String(Date.now()).slice(-6)}`)
+  await page.goto(`/ko/assets/${id}`)
+  const box = page.getByRole('region', { name: '구매 정보' })
+  await expect(box).toContainText('구매가가 없습니다.')
+  await box.getByLabel('구매가(원)').fill('1234000')
+  await box.getByLabel('구매일').fill('2026-03-01')
+  await box.getByRole('button', { name: '저장' }).click()
+  await expect(box.locator('.field-done')).toHaveText('저장했습니다.')
+  await page.reload()
+  const after = page.getByRole('region', { name: '구매 정보' })
+  await expect(after).toContainText('2026-03-01 · ₩1,234,000')
+  await expect(after.locator('.tag')).toHaveText('개별 입력')
+  await expect(page.locator('.events__table')).toContainText('정보 수정')
+})
+
+test('구매 정보 — 일회성 구매 계약에 연동하면 "계약 연동" 과 나눈 대수를 보이고 입력 칸이 없다', async ({ page }) => {
+  const tag = String(Date.now()).slice(-6)
+  const a = await newAsset(page, `E2E 연동 A ${tag}`)
+  const b = await newAsset(page, `E2E 연동 B ${tag}`)
+  const res = await page.request.post('/api/cost/contracts', {
+    data: {
+      name: `E2E 구매 ${tag}`, vendor: null, cycle: 'ONETIME', amount: '2000000', currency: 'KRW',
+      startDate: '2026-02-03', endDate: '2029-02-02', renewDate: null, autoRenew: false, assetIds: [a, b],
+    },
+  })
+  expect(res.status()).toBe(201)
+  await page.goto(`/ko/assets/${a}`)
+  const box = page.getByRole('region', { name: '구매 정보' })
+  await expect(box.locator('.tag')).toHaveText('계약 연동')
+  await expect(box).toContainText('₩1,000,000')
+  await expect(box).toContainText(`"E2E 구매 ${tag}" ÷ 2대`)
+  await expect(box.getByRole('link', { name: '계약 보기' })).toBeVisible()
+  await expect(box.getByLabel('구매가(원)')).toHaveCount(0)
+})

@@ -642,24 +642,34 @@ export async function listManagedAssets(_ctx: Ctx, personIds: string[]): Promise
 }
 
 /** 대시보드. 숫자를 누르면 그 필터가 걸린 목록으로 간다 — docs/screens.md. */
+/**
+ * 대시보드의 자산 상태 막대. 오늘 할 일 카드(분실 자산 · 초기화 필요 · 30일 안에 만료 · 실사 미확인)는 그 일을 가진 모듈의
+ * 조각이다(screens.md "대시보드", 단계 U-7) — 이 함수는 상태별 수만 센다.
+ */
 export async function getDashboard(ctx: Ctx): Promise<DashboardDto> {
   requireRead(ctx)
-  // 이번 달은 한국 달력 기준이다 — UTC 로 세면 월말 오전에 다음 달이 걸린다.
-  const { start: monthStart, end: monthEnd } = monthRange()
-
-  const [total, grouped, warrantyThisMonth, wipeRequired, auditUncheckedCount] = await Promise.all([
+  const [total, grouped] = await Promise.all([
     prisma.asset.count(),
     prisma.asset.groupBy({ by: ['opStatus'], _count: { _all: true } }),
-    prisma.asset.count({ where: { warrantyUntil: { gte: monthStart, lte: monthEnd } } }),
-    prisma.asset.count({ where: { opStatus: 'WIPE_REQUIRED' } }),
-    prisma.asset.count({ where: { auditUnchecked: true } }),
   ])
+  return { total, byStatus: grouped.map((g) => ({ status: g.opStatus as OpStatus, count: g._count._all })) }
+}
 
-  return {
-    total,
-    byStatus: grouped.map((g) => ({ status: g.opStatus as OpStatus, count: g._count._all })),
-    warrantyThisMonth, wipeRequired, auditUncheckedCount,
-  }
+/** 초기화 필요 알림이 다시 가는 간격(03-flows 6 "48시간마다 알림 반복") — 카드의 "반납 뒤 2일 넘음" 도 같은 선이다. */
+const WIPE_REMIND_MS = 48 * 60 * 60 * 1000
+
+/**
+ * 오늘 할 일의 "초기화 필요" 카드 — 초기화 필요인 자산 수와, 그 가운데 마지막 반납(`RETURN`)이 48시간 넘게 지난 수.
+ * 반납 이력이 없는 자산(가져오기로 들어온 것 등)은 넘은 수에 넣지 않는다.
+ */
+export async function countWipeRequired(ctx: Ctx, now = new Date()): Promise<{ total: number; overdue: number }> {
+  requireRead(ctx)
+  const rows = await prisma.asset.findMany({
+    where: { opStatus: 'WIPE_REQUIRED' },
+    select: { events: { where: { type: 'RETURN' }, orderBy: { occurredAt: 'desc' }, take: 1, select: { occurredAt: true } } },
+  })
+  const line = now.getTime() - WIPE_REMIND_MS
+  return { total: rows.length, overdue: rows.filter((r) => r.events[0] && r.events[0].occurredAt.getTime() < line).length }
 }
 
 // ── 첨부 (03-flows 16, 단계 8) ─────────────────────────

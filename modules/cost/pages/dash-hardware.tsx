@@ -1,0 +1,39 @@
+import type { PanelProps } from '@/core/slots'
+import { won } from '@/core/domain/money-view'
+import { getHardwareCard } from '../service'
+import { ko } from '../locales/ko'
+import { CostCard, type CostFigure } from './cost-card'
+import { withLocale } from './dash-software'
+
+const d = ko.dash
+
+/**
+ * 대시보드 — 하드웨어 비용 카드(screens.md "대시보드", 03-flows 13). `cost.dashHardware` 가 숨김이면 부르지 않는다.
+ * 교체 예정 줄은 `cost.replacement` 도 보여야 그린다.
+ */
+export default async function DashHardware({ ctx, locale }: PanelProps) {
+  const c = await getHardwareCard(ctx)
+  const figures: CostFigure[] = [
+    {
+      label: d.held, value: won(c.heldKrw), unit: d.assetCount(c.heldCount),
+      ...(c.noPriceCount > 0 ? { sub: d.noPrice(c.noPriceCount) } : {}),
+    },
+    { label: d.lease, value: won(c.leaseKrw) },
+  ]
+  if (c.replacement) {
+    figures.push({
+      label: d.replacement(c.replacement.label), value: won(c.replacement.amountKrw), unit: d.assetCount(c.replacement.count),
+      ...(c.replacement.overdue > 0 ? { sub: d.overdue(c.replacement.overdue) } : {}), tone: 'warn',
+    })
+  }
+  return (
+    <CostCard
+      id="cost-hw"
+      title={d.hwTitle}
+      basis={d.basis(c.period)}
+      figures={figures}
+      tabs={withLocale(c.tabs, locale)}
+      notes={c.replacement ? [d.replacementNote] : []}
+    />
+  )
+}

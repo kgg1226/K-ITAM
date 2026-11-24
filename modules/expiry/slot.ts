@@ -6,6 +6,10 @@ import { SYSTEM_CTX } from '@/core/domain/auth/ctx'
 export const slot: Slot = {
   id: 'expiry',
   layer: 3,
+  // 오늘 할 일 — 30일 안에 만료(screens.md "대시보드", 단계 U-7). 계약은 비용 권한이 있을 때만 센다
+  panels: [
+    { place: 'dashboard.today', order: 30, load: () => import('./pages/today-expiry') },
+  ],
   jobs: [
     {
       name: 'expiry-daily',

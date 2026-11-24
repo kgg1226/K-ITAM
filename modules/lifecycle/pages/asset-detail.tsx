@@ -121,7 +121,7 @@ export default async function AssetDetailPage(props: {
       </div>
 
       {/* 위 층 모듈의 칸(예: 구매 정보)은 조각으로 받는다(04-architecture) */}
-      <Panels ctx={ctx} place="asset.detail" subjectId={a.id} />
+      <Panels ctx={ctx} place="asset.detail" locale={locale} subjectId={a.id} />
 
       <AttachmentPanel target={{ assetId: a.id }} canWriteAsset={canWrite} />
 

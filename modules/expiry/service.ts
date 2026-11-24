@@ -64,6 +64,21 @@ export async function getExpiryDigest(
   }
 }
 
+/** 오늘 할 일 카드의 기간 — "30일 안에 만료"(screens.md "대시보드"). */
+const TODAY_DAYS = 30
+
+/**
+ * 오늘 할 일의 "30일 안에 만료" 카드(단계 U-7) — 30일 안에 갱신일이 오는 계약(지난 것 포함, 03-flows 13 "갱신이 지난 계약")과
+ * 보증이 끝나는 자산의 수. 비용 권한이 없으면 계약은 0 이다 — 위 `getExpiryDigest` 와 같은 규칙이다.
+ */
+export async function countDueSoon(ctx: Ctx): Promise<{ contracts: number; warranty: number }> {
+  const [renewals, warranty] = await Promise.all([
+    listRenewals(ctx, TODAY_DAYS).catch(() => []),
+    listWarrantyDue(ctx, TODAY_DAYS).catch(() => []),
+  ])
+  return { contracts: renewals.length, warranty: warranty.length }
+}
+
 /**
  * 하루치를 **한 통으로** 남긴다. 건마다 보내면 아침마다 수십 통이 와서
  * 결국 아무도 읽지 않는다.

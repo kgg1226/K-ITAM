@@ -42,4 +42,7 @@ export const ko = {
   reportReason: '언제, 어디서 마지막으로 봤는지',
   reportSubmit: '분실 신고',
   reportCancel: '돌아가기',
+  // 대시보드 "오늘 할 일" 카드(screens.md "대시보드", 단계 U-7)
+  lossTodayLabel: '분실 자산',
+  lossTodayNotStarted: (n: number) => `조사 시작 전 ${n}`,
 }

@@ -2,9 +2,9 @@
 import { prisma } from '@/core/infra/db'
 import { dayOf, dayOfJson, daysBetween, kstStamp, kstToday } from '@/core/domain/day'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { canReadAsset } from '@/core/domain/auth/policy'
+import { canReadAsset, canSeeField } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
-import { holderOf, pickName } from './visibility'
+import { fields, holderOf, pickName } from './visibility'
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다.
 export type { AssetRowDto, DashboardDto, OpStatus } from './dto'
@@ -419,4 +419,61 @@ export async function listAssetEventsBetween(ctx: Ctx, from: Date, to: Date): Pr
     before: shapeOf(r.before), after: shapeOf(r.after),
     actorId: r.actorId, source: r.source, note: r.note,
   }))
+}
+
+// ── 대시보드 비용 · 구매 정보 (단계 U-7) ──────────────────────
+
+/** 하드웨어 비용의 재료 한 대 — 계산에만 쓴다. 이름 · 자산번호가 없다. */
+export type CostAssetDto = {
+  id: string
+  classId: string | null
+  /** 묶을 때만 쓴다(팀 · 직무 · 사용자별). 화면에 사용자 이름을 보일지는 `show.holder` 다 */
+  holderId: string | null
+  eolUntil: string | null
+  /** 개별 구매가(원 정수 문자열) · 구매일 */
+  purchasePrice: string | null
+  purchasedAt: string | null
+}
+
+/**
+ * 하드웨어 비용 카드의 재료 — **폐기하지 않은 자산 전부**(분실 자산도 폐기 전까지 센다, 05-questions U7-5 (가)). 화면에는
+ * `cost` 가 묶은 금액만 그린다 — 카드를 그릴지는 `cost` 가 `cost.dashHardware` 로 정한다(05-questions X-1).
+ * 사용자 이름을 화면에 보일지(사용자별 탭)는 이 모듈이 `asset.holder` 로 판정해 `show` 에 담는다(05-questions U4-4).
+ */
+export async function listCostAssets(ctx: Ctx): Promise<{ assets: CostAssetDto[]; show: { holder: boolean } }> {
+  requireRead(ctx)
+  const rows = await prisma.asset.findMany({
+    where: { opStatus: { not: 'DISPOSED' } },
+    select: { id: true, classId: true, holderId: true, eolUntil: true, purchasePrice: true, purchasedAt: true },
+  })
+  return {
+    assets: rows.map((r) => ({
+      id: r.id, classId: r.classId, holderId: r.holderId, eolUntil: dayOf(r.eolUntil),
+      purchasePrice: r.purchasePrice === null ? null : r.purchasePrice.toString(), purchasedAt: dayOf(r.purchasedAt),
+    })),
+    show: { holder: canSeeField(ctx, fields.holder) },
+  }
+}
+
+/** 자산 상세의 "구매 정보" 조각이 쓰는 한 대(02-data-model `asset.purchasePrice`). 자산 조회 권한이 있어야 한다. */
+export type AssetPurchaseDto = {
+  id: string
+  version: number
+  purchasePrice: string | null
+  purchasedAt: string | null
+  /** 그 자산의 관리 책임자 — `cost.purchase` 의 "관리 책임자" 열 판정에 쓴다(07-permissions) */
+  managerId: string | null
+}
+
+export async function getAssetPurchase(ctx: Ctx, id: string): Promise<AssetPurchaseDto> {
+  requireRead(ctx)
+  const r = await prisma.asset.findUnique({
+    where: { id },
+    select: { id: true, version: true, purchasePrice: true, purchasedAt: true, managerId: true },
+  })
+  if (!r) throw new NotFound(id)
+  return {
+    id: r.id, version: r.version, managerId: r.managerId,
+    purchasePrice: r.purchasePrice === null ? null : r.purchasePrice.toString(), purchasedAt: dayOf(r.purchasedAt),
+  }
 }
