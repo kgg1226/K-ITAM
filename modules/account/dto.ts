@@ -37,6 +37,8 @@ export type SoftwareDto = {
   vendor: string | null
   type: SoftwareType
   note: string | null
+  /** 전사 공통 — 모든 재직자의 기본 라이선스로 본다(02-data-model, 단계 U-8). 직무 기본 라이선스 목록에서 빠진다 */
+  companyWide: boolean
   /** 플랜별 좌석. 상한이 없는 플랜도 들어온다. */
   plans: PlanDto[]
   /** 해제되지 않은 계정 수 (좌석 소비 여부와 무관). 관리 전용 계정까지 센다. `software.seats` 가 숨김이면 없다. */
@@ -74,6 +76,10 @@ export type PendingRequestDto = {
   requestedAt: string
   /** 처리하는 사람 자신의 요청인가 — 처리 사유가 필수다(03-decisions 8-4) */
   self: boolean
+  /** 직무 기본으로 시스템이 만든 요청인가 — "직무 기본 · 자동" 꼬리표(03-decisions 7-9) */
+  source: 'SELF' | 'JOB_DEFAULT'
+  /** 직무 기본 요청의 직무 이름 · 직무 지정일 — `person.job` 이 보일 때만(05-questions U8-3) */
+  job?: { name: string | null; assignedOn: string | null }
 }
 
 /** 내 요청 — 상태와 처리 결과만. 관리 권한이 없는 사람에게는 상자 대신 이것이 보인다(screens.md). */
@@ -248,3 +254,61 @@ export type RecentSeatChangeDto = {
   /** 같은 수행자의 할당을 한 줄로 묶을 때만 쓴다 — 화면에 보내지 않는다 */
   actorId: string | null
 }
+
+// ── 직무 기본 라이선스 · 임직원 상세 (단계 U-8) ──────────────────
+
+/** 직무 기본 라이선스 한 줄(job.detail). 플랜 이름은 `software.plan` 이 보일 때만 */
+export type JobDefaultLineDto = { softwareId: string; softwareName: string; planId: string | null; planName?: string | null }
+
+/** 직무 화면의 기본 라이선스 조각(screens.md "직무 및 보안 등급", 02-data-model job_default_plan) */
+export type JobDefaultsDto = {
+  jobRoleId: string
+  jobName: string
+  lines: JobDefaultLineDto[]
+  /** `job_grade` 수정 — "기본 구성 수정" · "기본 라이선스 만들기" */
+  canEdit: boolean
+  /** 고를 수 있는 소프트웨어(전사 공통은 빠진다). 편집할 수 있을 때만 채운다 */
+  choices: { id: string; name: string; plans: { id: string; name: string }[] }[]
+}
+
+/** 부여 근거 — 저장하지 않고 계산한다. 지금 직무의 기본 → 전사 공통 → 개별 부여(05-questions U8-1 (가)) */
+export type GrantBasis = 'JOB' | 'COMPANY' | 'INDIVIDUAL'
+
+export type PersonLicenseRowDto = {
+  id: string
+  version: number
+  softwareId: string
+  softwareName: string
+  /** `software.plan` 이 보일 때만 */
+  planName?: string | null
+  /** 할당일(KST) — 계정을 만든 날 */
+  assignedOn: string
+  basis: GrantBasis
+  /** 이 사람이 해제할 수 있는가 — `software` 수정 또는 그 소프트웨어의 관리 책임자 */
+  canRelease: boolean
+}
+
+/** 임직원 상세의 라이선스 조각(screens.md "임직원 상세", 단계 U-8) */
+export type PersonLicensesDto = {
+  personId: string
+  personName: string
+  rows: PersonLicenseRowDto[]
+  /** 직무 기본으로 자동 생긴 대기 요청 — "할당 요청 대기 (직무 기본)" */
+  waiting: { id: string; softwareName: string; planName?: string | null }[]
+  /** 지금 직무. 이름은 `person.job` 이 보일 때만 — 숨김이면 부여 근거는 "직무 기본" 으로 적는다 */
+  job: { id: string; name?: string } | null
+  /** 그 직무에 기본 라이선스가 있는가 — 없으면 "기본 라이선스가 없습니다" */
+  jobHasDefaults: boolean
+  /** "기본 구성 수정" · "기본 라이선스 만들기" — `job_grade` 수정 */
+  canEditDefaults: boolean
+  /** 라이선스 부여 묶음 — `software` 수정이고 재직일 때만. 그 직무의 기본이 미리 골라져 있다 */
+  grant: null | {
+    software: { id: string; name: string; plans: { id: string; name: string; free: number | null }[] }[]
+    /** 소프트웨어 id → 플랜 id(없으면 '') — 직무 기본 */
+    defaults: Record<string, string>
+    hasAccountIn: string[]
+  }
+}
+
+/** 관리자 설정 › 일반의 직무 기본 라이선스 자동 요청(05-questions U8-2 (나)) */
+export type JobDefaultRequestsDto = { on: boolean; from: string | null }

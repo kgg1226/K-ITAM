@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { canChangeStatus, canMarkLeft, isCia, isGrade, isUpgrade, retainUntilFrom } from './rules'
+import {
+  CRITERIA_MAX, DEFAULT_CRITERIA, canChangeStatus, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, isGrade, isUpgrade,
+  retainUntilFrom,
+} from './rules'
 
 describe('등급', () => {
   it('1~3 만 등급이다', () => {
@@ -38,5 +41,26 @@ describe('퇴사', () => {
     expect(retainUntilFrom(new Date('2026-03-31T00:00:00Z'), 12)).toBe('2027-03-31')
     // 1월 31일 + 1개월이 3월로 굴러가지 않는다
     expect(retainUntilFrom(new Date('2026-01-31T00:00:00Z'), 1)).toBe('2026-02-28')
+  })
+})
+
+describe('CIA 점수 기준 문구(03-decisions 7-7, 단계 U-8)', () => {
+  it('저장값이 비거나 모양이 어긋나면 칸마다 기본 문구로 채운다', () => {
+    expect(criteriaOf(null)).toEqual(DEFAULT_CRITERIA)
+    const one = criteriaOf({ a: { '3': ' 결제 불가 ', '2': '', x: 'y' }, c: 'oops' })
+    expect(one.a['3']).toBe('결제 불가')
+    expect(one.a['2']).toBe(DEFAULT_CRITERIA.a['2'])
+    expect(one.c).toEqual(DEFAULT_CRITERIA.c)
+  })
+  it('빈 칸 · 120자 넘는 칸은 그 칸 이름과 함께 막는다', () => {
+    const empty = { ...DEFAULT_CRITERIA, i: { ...DEFAULT_CRITERIA.i, '1': '  ' } }
+    expect(checkCriteria(empty)).toBe('I 무결성 · 1점 (낮음) 칸이 비었습니다.')
+    const long = { ...DEFAULT_CRITERIA, c: { ...DEFAULT_CRITERIA.c, meaning: 'ㄱ'.repeat(CRITERIA_MAX + 1) } }
+    expect(checkCriteria(long)).toBe(`C 기밀성 · 뜻 칸은 ${CRITERIA_MAX}자까지입니다.`)
+    expect(checkCriteria({ ...DEFAULT_CRITERIA, c: { ...DEFAULT_CRITERIA.c, meaning: 'ㄱ'.repeat(CRITERIA_MAX) } })).toBeNull()
+  })
+  it('기본 문구와 같으면 기본으로 본다', () => {
+    expect(isDefaultCriteria(DEFAULT_CRITERIA)).toBe(true)
+    expect(isDefaultCriteria({ ...DEFAULT_CRITERIA, a: { ...DEFAULT_CRITERIA.a, '3': '다름' } })).toBe(false)
   })
 })

@@ -1,6 +1,7 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
 import { dayOf } from '@/core/domain/day'
-import type { Cia, Grade, PersonStatus } from './dto'
+import type { Cia, CiaCriteria, CriteriaRow, Grade, PersonStatus } from './dto'
+import { ko } from './locales/ko'
 
 export const GRADES: Grade[] = [1, 2, 3]
 
@@ -49,4 +50,50 @@ export function retainUntilFrom(leftOn: Date, months: number): string {
 /** 등급이 올라가는 방향인지. 알림 문구를 가르는 데 쓴다. */
 export function isUpgrade(before: Cia, after: Cia): boolean {
   return after.c + after.i + after.a > before.c + before.i + before.a
+}
+
+// ── CIA 점수 기준 문구(03-decisions 7-7, 단계 U-8) ──────────────────
+
+/** 기준 문구 한 칸의 최대 길이(screens.md "직무 및 보안 등급"). service · api · 화면이 같은 값을 쓴다. */
+export const CRITERIA_MAX = 120
+/** 표의 줄 — 뜻, 3 · 2 · 1점. 화면의 줄 순서와 같다 */
+export const CRITERIA_ROWS: readonly CriteriaRow[] = ['meaning', '3', '2', '1']
+const DIMS = ['c', 'i', 'a'] as const
+
+/** 기본 문구 — screens.md 직무 및 보안 등급의 표. `app_setting.ciaCriteria` 가 비면 이것이다. */
+export const DEFAULT_CRITERIA: CiaCriteria = Object.fromEntries(
+  DIMS.map((d) => [d, Object.fromEntries(CRITERIA_ROWS.map((r, i) => [r, ko.aboutRows[i]![d]]))]),
+) as CiaCriteria
+
+/**
+ * 저장값을 화면에 쓸 기준 문구로. **칸마다** 저장값이 글자이고 비어 있지 않으면 그것, 아니면 기본 문구다 — 저장값의 모양이
+ * 어긋나도(칸이 빠졌거나 글자가 아님) 표는 늘 열두 칸이 찬다.
+ */
+export function criteriaOf(raw: unknown): CiaCriteria {
+  const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  return Object.fromEntries(DIMS.map((d) => {
+    const col = (obj[d] && typeof obj[d] === 'object' ? obj[d] : {}) as Record<string, unknown>
+    return [d, Object.fromEntries(CRITERIA_ROWS.map((r) => {
+      const v = col[r]
+      return [r, typeof v === 'string' && v.trim() ? v.trim() : DEFAULT_CRITERIA[d][r]]
+    }))]
+  })) as CiaCriteria
+}
+
+/** 고친 기준 문구가 맞는지 — 칸이 비었거나 120자를 넘으면 그 칸의 이름과 함께 알린다. 맞으면 null */
+export function checkCriteria(input: CiaCriteria): string | null {
+  for (const d of DIMS) {
+    for (const r of CRITERIA_ROWS) {
+      const v = input[d]?.[r]?.trim() ?? ''
+      const where = `${ko.aboutHead[d]} · ${ko.aboutRows[CRITERIA_ROWS.indexOf(r)]!.label}`
+      if (!v) return `${where} 칸이 비었습니다.`
+      if (v.length > CRITERIA_MAX) return `${where} 칸은 ${CRITERIA_MAX}자까지입니다.`
+    }
+  }
+  return null
+}
+
+/** 기본 문구와 같은가 — 같으면 저장값을 비운다(기본 문구로 되돌린 것과 같다) */
+export function isDefaultCriteria(input: CiaCriteria): boolean {
+  return DIMS.every((d) => CRITERIA_ROWS.every((r) => input[d][r].trim() === DEFAULT_CRITERIA[d][r]))
 }

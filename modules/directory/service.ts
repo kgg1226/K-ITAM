@@ -14,10 +14,14 @@ import {
   countHolderAssets, countInheritedAssets, regradeHolderAssets, regradeInheritedAssets,
   type GradeSource,
 } from '@/core/app/asset/regrade'
+import { readCiaCriteria, saveCiaCriteria } from '@/core/app/settings/module-setting'
+import { securityGrade } from '@/core/domain/security-grade'
 import type {
-  Cia, GradeImpactDto, JobRoleDto, OrgNodeDto, PersonDto, PersonStatus,
+  Cia, CiaCriteria, CriteriaDto, Grade, GradeImpactDto, JobRoleDto, OrgNodeDto, PersonDetailDto, PersonDto, PersonStatus,
 } from './dto'
-import { REVERT_REASON_MAX, canChangeStatus, canMarkLeft, isCia, retainUntilFrom } from './rules'
+import {
+  REVERT_REASON_MAX, canChangeStatus, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, retainUntilFrom,
+} from './rules'
 import { ko } from './locales/ko'
 import { assetHolderRef, fields } from './visibility'
 
@@ -105,6 +109,8 @@ export async function createPerson(
         data: {
           email: input.email.trim().toLowerCase(), name,
           orgId: input.orgId, jobRoleId: input.jobRoleId,
+          // 직무를 정한 시각 — 직무 기본 라이선스 요청(account, 03-flows 21)이 읽는다(02-data-model person.jobAssignedAt)
+          jobAssignedAt: input.jobRoleId ? new Date() : null,
         },
       })
       await writeChangeLog(tx, ctx, {
@@ -167,6 +173,8 @@ export async function updatePerson(
         ...(name !== undefined ? { name } : {}),
         ...(input.orgId !== undefined ? { orgId: input.orgId } : {}),
         ...(input.jobRoleId !== undefined ? { jobRoleId: input.jobRoleId } : {}),
+        // 직무를 바꾼 시각 — 같은 트랜잭션에서 적는다. 직무를 비우면 함께 비운다(02-data-model person.jobAssignedAt)
+        ...(roleChanged ? { jobAssignedAt: input.jobRoleId ? new Date() : null } : {}),
         version: { increment: 1 },
       },
     })
@@ -692,4 +700,52 @@ export async function runPersonRetentionReminder(
     body: ko.retentionBody(today, overdue),
   })
   return { overdue, notified: id !== null }
+}
+
+// ── 임직원 상세 · CIA 점수 기준 문구 (단계 U-8) ──────────────────
+
+/**
+ * 임직원 상세의 머리(screens.md "임직원 상세"). 누구나 연다(07-permissions — 임직원 조회는 전사 공개, 05-questions U8-4 (가)).
+ * 이메일 · 직무 · 보안 등급은 정보 공개 범위를 따른다 — 숨김이면 칸째 뺀다. 본인 상세는 늘 보인다. 없으면 404.
+ */
+export async function getPersonDetail(ctx: Ctx, personId: string): Promise<PersonDetailDto> {
+  requireRead(ctx)
+  const p = await prisma.person.findUnique({
+    where: { id: personId },
+    include: {
+      org: { select: { name: true } },
+      jobRole: { select: { id: true, name: true, ciaC: true, ciaI: true, ciaA: true } },
+      _count: { select: { disposals: true } },
+    },
+  })
+  if (!p) throw new NotFound(personId)
+  const own = { holderId: p.id }
+  const job = p.jobRole
+  return {
+    id: p.id, name: p.name, status: p.status as PersonStatus, orgName: p.org?.name ?? null,
+    ...(canSeeField(ctx, fields.email, own) ? { email: p.email } : {}),
+    ...(canSeeField(ctx, fields.job, own)
+      ? { job: job ? { id: job.id, name: job.name, grade: securityGrade(job.ciaC, job.ciaI, job.ciaA) as Grade } : null }
+      : {}),
+    disposed: p._count.disposals > 0,
+  }
+}
+
+/** 직무 화면 머리의 "보안 등급이란" 기준 문구(03-decisions 7-7). 비어 있으면 기본 문구다. 누구나 읽는다 */
+export async function getCiaCriteria(ctx: Ctx): Promise<CriteriaDto> {
+  requireRead(ctx)
+  const raw = await readCiaCriteria()
+  return { criteria: criteriaOf(raw), custom: raw !== null }
+}
+
+/**
+ * 기준 문구를 고친다 — `job_grade` 수정(07-permissions). 칸마다 120자, 빈 칸은 막는다. 기본 문구와 같으면 저장값을 비운다
+ * ("기본 문구로 되돌리기"). **직무의 점수는 건드리지 않는다.** 저장과 `SETTING_UPDATE` 는 core 설정 저장소가 한 트랜잭션으로 한다.
+ */
+export async function updateCiaCriteria(ctx: Ctx, input: CiaCriteria): Promise<{ changed: boolean }> {
+  requireJobGrade(ctx)
+  const bad = checkCriteria(input)
+  if (bad) throw new Invalid(bad)
+  const clean = criteriaOf(input)
+  return { changed: await saveCiaCriteria(ctx, isDefaultCriteria(clean) ? null : clean) }
 }

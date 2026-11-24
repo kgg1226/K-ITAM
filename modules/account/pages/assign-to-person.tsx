@@ -5,11 +5,12 @@ import { useRouter } from 'next/navigation'
 import { ko } from '../locales/ko'
 import { sendAssign } from './assign-send'
 
-type SoftwareOpt = { id: string; name: string; plans: { id: string; name: string }[] }
+/** `free` — 빈 좌석(좌석이 보이고 상한이 있을 때만, 단계 U-8). 0 이면 고를 때 상한을 넘긴다고 미리 알린다 */
+type SoftwareOpt = { id: string; name: string; plans: { id: string; name: string; free?: number | null }[] }
 
 /**
- * 한 사람에게 소프트웨어 여러 개를 한 번에 할당한다(04-usage-feedback 16). 계정 관리를 **사람으로 좁혔을 때**
- * 나온다 — 사람 상세 화면은 만들지 않는다.
+ * 한 사람에게 소프트웨어 여러 개를 한 번에 할당한다(04-usage-feedback 16). 계정 관리를 **사람으로 좁혔을 때**와
+ * **임직원 상세**(단계 U-8 — 그 직무의 기본 라이선스가 "기본" 표시와 함께 미리 골라져 있다, `defaults`)에 나온다.
  *
  * 소프트웨어마다 플랜을 고르고, 관리자 여부와 좌석 소비는 한 번에 정한다. 이미 계정이 있는 소프트웨어는
  * "계정 있음" 으로 적되 막지 않는다 — 다른 플랜은 허용된다. 같은 플랜이면 service 가 막고 그 소프트웨어만
@@ -18,21 +19,27 @@ type SoftwareOpt = { id: string; name: string; plans: { id: string; name: string
  * 한 건씩 보낸다 — 할당 묶음(`AssignBlock`)과 같은 요청(`sendAssign`)을 쓴다.
  */
 export function AssignToPersonBlock({
-  person, software, hasAccountIn,
+  person, software, hasAccountIn, defaults, embedded = false,
 }: {
   person: { id: string; name: string }
   software: SoftwareOpt[]
   /** 이 사람이 해제되지 않은 계정을 든 소프트웨어. */
   hasAccountIn: string[]
+  /** 미리 고를 것 — 소프트웨어 id → 플랜 id(없으면 ''). 직무 기본 라이선스다(단계 U-8) */
+  defaults?: Record<string, string>
+  /** 임직원 상세에 늘 펼쳐 둔다 — 여닫는 단추가 없다 */
+  embedded?: boolean
 }) {
   const router = useRouter()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(embedded)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState('')
 
   /** 고른 소프트웨어 → 고른 플랜(빈 값은 플랜 없음). 키가 있으면 고른 것이다. */
-  const [picked, setPicked] = useState<Record<string, string>>({})
+  const [picked, setPicked] = useState<Record<string, string>>(
+    Object.fromEntries(Object.entries(defaults ?? {}).filter(([id]) => !hasAccountIn.includes(id))),
+  )
   const [isAdmin, setIsAdmin] = useState(false)
   const [consumesSeat, setConsumesSeat] = useState(true)
   const [query, setQuery] = useState('')
@@ -96,6 +103,11 @@ export function AssignToPersonBlock({
     }
   }
 
+  // 빈 좌석이 0 인 플랜을 고르면 넘긴다고 미리 알린다 — 막지 않는다(03-flows 10 "좌석을 넘겨 할당할 때")
+  const overPicked = software
+    .filter((s) => s.id in picked && s.plans.find((p) => p.id === picked[s.id])?.free === 0)
+    .map((s) => s.name)
+
   if (!open) {
     return (
       <button type="button" className="btn" onClick={() => setOpen(true)}>
@@ -135,6 +147,7 @@ export function AssignToPersonBlock({
                   <input type="checkbox" checked={s.id in picked} onChange={() => toggle(s)} />
                   {s.name}
                 </label>
+                {defaults && s.id in defaults && <span className="tag tag--pending">{ko.grantDefaultTag}</span>}
                 {hasAccountIn.includes(s.id) && <span className="tag tag--quiet">{ko.hasAccount}</span>}
                 <select
                   aria-label={`${s.name} ${ko.colPlan}`}
@@ -145,7 +158,7 @@ export function AssignToPersonBlock({
                   <option value="">{ko.noPlanOption}</option>
                   {s.plans.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name}
+                      {p.free == null ? p.name : `${p.name} · ${ko.grantFree(p.free)}`}
                     </option>
                   ))}
                 </select>
@@ -165,19 +178,23 @@ export function AssignToPersonBlock({
           {ko.colSeat}
         </label>
         <button type="submit" className="btn btn--primary" disabled={busy}>
-          {ko.assign}
+          {embedded ? ko.grantSubmit(pickedIds.length) : ko.assign}
         </button>
-        <button
-          type="button" className="btn"
-          onClick={() => {
-            setOpen(false)
-            setError('')
-            setDone('')
-          }}
-        >
-          {ko.cancel}
-        </button>
+        {!embedded && (
+          <button
+            type="button" className="btn"
+            onClick={() => {
+              setOpen(false)
+              setError('')
+              setDone('')
+            }}
+          >
+            {ko.cancel}
+          </button>
+        )}
       </div>
+
+      {overPicked.length > 0 && <p className="field-warn" role="status">{ko.grantOver(overPicked.join(', '))}</p>}
 
       <p className="form-help">{ko.assignManyHelp}</p>
       {done && <p className="field-done">{done}</p>}

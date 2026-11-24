@@ -35,7 +35,8 @@ test('관리자 설정 — 첫 탭으로 보내고, 권한 그룹 줄 · 탭 셋
   await page.waitForURL(/\/ko\/settings\/admin\/company$/)
   await expect(page.locator('h1')).toHaveText('관리자 설정')
   await expect(page.locator('.settings__strip')).toContainText('최고 관리자')
-  await expect(page.locator('.tabs a')).toHaveText(['회사 정보', '알림 · Slack', '접속 보안'])
+  // 일반 탭(직무 기본 라이선스 자동 요청, 단계 U-8)은 시안에 없어 맨 뒤다
+  await expect(page.locator('.tabs a')).toHaveText(['회사 정보', '알림 · Slack', '접속 보안', '일반'])
   // 상단 경로는 설정 이름 › 탭
   await expect(page.locator('.top__crumb')).toHaveText(/관리자 설정\s*›\s*회사 정보/)
 

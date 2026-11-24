@@ -81,6 +81,7 @@ const SCREEN: Record<string, Record<string, string>> = {
   AccountStatus: common.accountStatus,
   AccountRequestKind: common.accountRequestKind,
   AccountRequestStatus: common.accountRequestStatus,
+  AccountRequestSource: common.accountRequestSource,
   SoftwareType: common.softwareType,
   ContractCycle: common.contractCycle,
   EolVerdict: common.eolVerdict,

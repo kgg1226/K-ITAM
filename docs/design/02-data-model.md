@@ -192,6 +192,7 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | assetNoSeq | 일련번호 카운터 |
 | notifyChannels | jsonb. 채널별로 보낼 알림 종류. 지금은 `{"slack": [...]}` 하나다 — **Slack 으로도 보낼 종류의 목록이 여기 한 곳에 있다**(5-2). 기본값은 5-2 의 기본 5종이고 마이그레이션이 넣는다. 코드는 이 값을 읽고, 목록을 따로 적지 않는다. 고치는 화면은 관리자 설정 › 알림 · Slack 이다(2026-11-23, U-22) |
 | visibility | jsonb. **정보 공개 범위**(2026-11-23, U-11). `{ "software.holder": { "general": false, "manager": true }, … }`(키 이름 2026-11-24 — 05-questions U4-6). 키가 없으면 그 정보를 가진 모듈이 선언한 기본값을 쓴다. 바꾸면 `permission_change`(`VISIBILITY`)에 남는다 |
+| jobDefaultRequestsFrom | timestamptz? (2026-11-25, 05-questions U8-2 (나)). 직무 기본 라이선스 자동 요청을 켠 시각. **비면 꺼짐**(기본). `jobAssignedAt` 이 이 시각 이후인 사람만 대상이다(03-flows 21). `account` 가 `software` 수정 권한으로 관리자 설정 › 일반에서 켜고 끄며, `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다 |
 | ciaCriteria | jsonb? (2026-11-24, 03-decisions 7-7). CIA 점수 기준 문구. `{ "c": { "meaning": …, "3": …, "2": …, "1": … }, "i": …, "a": … }`. 비어 있거나 칸이 없으면 `directory` 의 기본 문구(`screens.md` 직무 및 보안 등급의 표)를 쓴다. `directory` 가 `job_grade` 수정 권한으로 쓰고, `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다. 직무의 점수는 건드리지 않는다 |
 | updatedAt | |
 
@@ -396,7 +397,8 @@ id, softwareId, planId?, personId, kind(ASSIGN / RELEASE), **source(SELF / JOB_D
 
 - `handleNote` 는 처리한 사람이 그 요청의 당사자일 때(자기 요청) **비울 수 없다**(2026-11-24, 03-decisions 8-4). service 가 검사한다.
 - **요청은 자기 것만** 만든다 — `personId` 가 요청한 사람의 `personId` 와 같아야 한다(07-permissions). 이것은 `source = SELF` 에만 해당한다.
-- **`source = JOB_DEFAULT` 는 시스템이 만든다**(2026-11-24, 03-decisions 7-9). `requestedBy` 가 비고, `jobRoleId` 에 그때의 직무를, `planId` 에 `job_default_plan` 의 플랜을 적는다. **(personId, softwareId, jobRoleId) 에 `JOB_DEFAULT` 줄은 상태와 관계없이 하나만** 둔다(부분 유니크) — 거절하거나 처리한 뒤 같은 직무로 다시 만들지 않기 위해서다. 만드는 규칙은 03-flows 21.
+- **`source = JOB_DEFAULT` 는 시스템이 만든다**(2026-11-24, 03-decisions 7-9). `requestedBy` 가 비고, `jobRoleId` 에 그때의 직무를, `planId` 에 `job_default_plan` 의 플랜을 적는다. **(personId, softwareId, jobRoleId) 에 `JOB_DEFAULT` 줄은 취소(`CANCELLED`)가 아닌 것 하나만** 둔다(부분 유니크, 2026-11-25 05-questions U8-2 (가) — 처음엔 "상태와 관계없이" 였다) — 거절하거나 처리한 뒤 같은 직무로 다시 만들지 않고, 퇴사 되돌리기 · 직무 되돌림으로 취소된 뒤에는 다시 만든다. `jobRoleId` 는 직무를 지우면 비운다(`SET NULL`). 만드는 규칙은 03-flows 21.
+- **활성 계정이 생기면 대기 할당 요청을 취소한다**(2026-11-25, 05-questions U8-2 (가)) — 계정을 만드는 트랜잭션에서 그 사람 · 소프트웨어의 `PENDING` `ASSIGN` 가운데 `JOB_DEFAULT` 는 모두, `SELF` 는 플랜이 없거나 같은 것. 처리 중인 요청 자신은 빼고 `DONE` 이 된다.
 - 같은 사람 · 같은 소프트웨어 · 같은 종류의 `PENDING` 은 하나만 둔다(부분 유니크). 두 번 누르면 이미 있다고 알린다.
 - 처리하면 `status` · `handledBy` · `handledAt` 을 채우고, 할당·해제 자체는 기존 `assignAccount` · `releaseAccount` 가 **같은 트랜잭션**에서 한다.
 - **퇴사자의 회수는 요청 줄을 만들지 않는다.** 회수 대기는 지금처럼 파생(`personId` 가 `LEFT` 인 활성 계정)이고, 화면이 요청 목록과 나란히 보여 준다. 같은 일을 두 곳에 적지 않는다.
