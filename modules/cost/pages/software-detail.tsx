@@ -1,14 +1,17 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
-import { canDeleteSoftware, canManageAccount, canManageCost, canReadAllAccounts, canSeeCost } from '@/core/domain/auth/policy'
+import {
+  canDeleteSoftware, canManageAccount, canManageCost, canReadAllAccounts, canSeeCost, canSeeField,
+} from '@/core/domain/auth/policy'
 import { dayClass, dayText, kstToday } from '@/core/domain/day'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
-import { getAssignChoices, getSoftware, listAccounts } from '@/modules/account/reads'
+import { getAssignChoices, getSoftware, listAccounts, listSeatHolders } from '@/modules/account/reads'
 import { AccountRows, AssignBlock, PlanBlock, SoftwareEdit } from '@/modules/account/ui'
 import { getTargetCosts, listContracts, listPlanRenewals } from '../service'
 import { monthOf } from '../rules'
 import { ko } from '../locales/ko'
 import { amount, won } from '@/core/domain/money-view'
+import { fields } from '../visibility'
 
 export default async function SoftwareDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
@@ -16,24 +19,29 @@ export default async function SoftwareDetailPage(props: {
   const ctx = await requireCtx()
   const { locale } = await props.params
   const id = uuidOr404((await props.params).id)
-  const showCost = canSeeCost(ctx)
+  // 월 비용 칸은 정보 공개 범위(`cost.amount`)로, 계약 목록 · 플랜별 갱신일은 `cost` 조회 권한으로 본다(05-questions X-1)
+  const showAmount = canSeeField(ctx, fields.amount)
+  const showContracts = canSeeCost(ctx)
   const canAddContract = canManageCost(ctx)
   const canWrite = canManageAccount(ctx)
   const canReadAll = canReadAllAccounts(ctx)
 
   const software = await orNotFound(getSoftware(ctx, id))
 
-  // 비용 권한이 없으면 계약도 비용도 묻지 않는다 — 404 가 돌아와 화면이 빈다.
-  const [accounts, contracts, costs, choices, planRenewals] = await orNotFound(Promise.all([
+  // 볼 수 없는 것은 묻지 않는다 — 404 가 돌아와 화면이 빈다.
+  const [accounts, contracts, costs, choices, planRenewals, holders] = await orNotFound(Promise.all([
     listAccounts(ctx, { softwareId: id }),
-    showCost ? listContracts(ctx, { targetId: id }) : Promise.resolve([]),
-    showCost
+    showContracts ? listContracts(ctx, { targetId: id }) : Promise.resolve([]),
+    showAmount
       ? getTargetCosts(ctx, [id], monthOf(kstToday()))
       : Promise.resolve(new Map()),
     // 고를 사람과 직무별 재직자는 account 가 묶는다 — 할당은 account 한 곳이다(03-flows 10).
     canWrite ? getAssignChoices(ctx) : Promise.resolve(null),
     // 플랜별 갱신일 — 플랜 계약, 없으면 소프트웨어 계약(03-flows 13). 계산은 service 가 한다.
-    showCost ? listPlanRenewals(ctx, id) : Promise.resolve([]),
+    showContracts ? listPlanRenewals(ctx, id) : Promise.resolve([]),
+    // 좌석 사용자 이름 — 남의 계정을 모두 보는 사람은 계정 표로 본다. 그 밖은 `software.holder` 를 공개했을 때만
+    // 이름이 온다(로그인 아이디 없이, 05-questions U4-2 (나)). 숨김이면 account 가 빈 목록을 준다.
+    canReadAll ? Promise.resolve([]) : listSeatHolders(ctx, id),
   ]))
   const cost = costs.get(id)
 
@@ -63,7 +71,8 @@ export default async function SoftwareDetailPage(props: {
         plans={software.plans}
         canWrite={canWrite}
         canDelete={canDeleteSoftware(ctx)}
-        showPrice={showCost}
+        // 플랜 단가는 `software.planPrice` 다 — 숨김이면 account 가 칸째 빼서 준다(05-questions U4-4)
+        showPrice={software.plans.some((p) => p.unitPrice !== undefined)}
       />
 
       <section className="costs__block">
@@ -72,12 +81,14 @@ export default async function SoftwareDetailPage(props: {
               전사 숫자와 달라 보여 틀린 것처럼 읽힌다 — 07-permissions. */}
           {canReadAll ? ko.accountTitle : ko.myAccountTitle}
           <span className="count">{personal.length}</span>
-          {!canReadAll && <span className="tag tag--quiet">{ko.allAccounts(software.accountCount)}</span>}
+          {!canReadAll && software.accountCount !== undefined && (
+            <span className="tag tag--quiet">{ko.allAccounts(software.accountCount)}</span>
+          )}
         </h2>
         {canWrite && choices && (
           <AssignBlock
             softwareId={id}
-            plans={software.plans.map((p) => ({ id: p.id, name: p.name }))}
+            plans={software.plans.map((p) => ({ id: p.id, name: p.name ?? '—' }))}
             choices={choices}
           />
         )}
@@ -88,7 +99,7 @@ export default async function SoftwareDetailPage(props: {
         ) : (
           <AccountRows
             rows={personal}
-            plans={software.plans.map((p) => ({ id: p.id, softwareId: id, name: p.name }))}
+            plans={software.plans.map((p) => ({ id: p.id, softwareId: id, name: p.name ?? '—' }))}
             canWrite={canWrite}
             showPerson={canReadAll}
             showSoftware={false}
@@ -98,6 +109,24 @@ export default async function SoftwareDetailPage(props: {
           />
         )}
       </section>
+
+      {holders.length > 0 && (
+        <section className="costs__block">
+          <h2>
+            {ko.seatHoldersTitle}
+            <span className="count">{holders.length}</span>
+          </h2>
+          {/* 이름만 — 로그인 아이디 · 관리자 여부는 오지 않는다 */}
+          <ul className="costs__rank">
+            {holders.map((h, i) => (
+              <li key={`${h.planId ?? '-'}:${i}`}>
+                <span>{h.personName}</span>
+                {h.planName && <span className="tag tag--quiet">{h.planName}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {shared.length > 0 && (
         <section className="costs__block">
@@ -121,16 +150,17 @@ export default async function SoftwareDetailPage(props: {
         </section>
       )}
 
-      {showCost && (
+      {(showAmount || showContracts) && (
         <section className="costs__block">
           <h2>
-            {ko.contractTitle}
-            <span className="count">{contracts.length}</span>
+            {showContracts ? ko.contractTitle : ko.costTitle}
+            {showContracts && <span className="count">{contracts.length}</span>}
             {/* 계약 등록 화면을 대상이 채워진 채 연다 — 등록 화면을 새로 만들지 않는다(screens.md, 04-usage-feedback 12) */}
-            {canAddContract && (
+            {showContracts && canAddContract && (
               <Link className="btn" href={`/${locale}/contracts/new?software=${id}`}>{ko.addContract}</Link>
             )}
           </h2>
+          {showAmount && (
           <div className="contract__sums">
             <div>
               <span>{ko.monthlyCost}</span>
@@ -158,6 +188,7 @@ export default async function SoftwareDetailPage(props: {
               </div>
             )}
           </div>
+          )}
           {planRenewals.length > 0 && (
             <div className="table-scroll">
               <table className="plan-renew">
@@ -192,7 +223,7 @@ export default async function SoftwareDetailPage(props: {
               </table>
             </div>
           )}
-          {contracts.length === 0 ? (
+          {!showContracts ? null : contracts.length === 0 ? (
             <p className="empty">{ko.contractEmpty}</p>
           ) : (
             <ul className="costs__rank">

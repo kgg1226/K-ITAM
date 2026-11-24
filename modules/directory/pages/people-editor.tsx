@@ -9,13 +9,18 @@ import { REVERT_REASON_MAX } from '../rules'
 type Opt = { id: string; name: string; depth?: number }
 
 export function PeopleEditor({
-  people, orgs, roles, canManage, canMarkLeft,
+  people, orgs, roles, canManage, canMarkLeft, showEmail, showJob, showAssets,
 }: {
   people: PersonDto[]
   orgs: Opt[]
   roles: Opt[]
   canManage: boolean
   canMarkLeft: boolean
+  /** 정보 공개 범위 — 숨긴 열은 머리째 그리지 않는다(단계 U-4) */
+  showEmail: boolean
+  showJob: boolean
+  /** 보유 자산 수 — `asset.holder` 가 숨김이면 열이 없다. 본인 줄의 수만 오는 사람에게도 열을 그리지 않는다 */
+  showAssets: boolean
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -108,8 +113,8 @@ export function PeopleEditor({
           <table className="people__table">
             <thead>
               <tr>
-                <th>{ko.colName}</th><th>{ko.colEmail}</th><th>{ko.colOrg}</th>
-                <th>{ko.colRole}</th><th>{ko.colStatus}</th><th>{ko.colAssets}</th>
+                <th>{ko.colName}</th>{showEmail && <th>{ko.colEmail}</th>}<th>{ko.colOrg}</th>
+                {showJob && <th>{ko.colRole}</th>}<th>{ko.colStatus}</th>{showAssets && <th>{ko.colAssets}</th>}
                 {canManage && <th className="people__actions" aria-label={ko.actions} />}
               </tr>
             </thead>
@@ -117,7 +122,7 @@ export function PeopleEditor({
               {people.map((p) => (
                 <tr key={p.id}>
                   <td>{p.name}</td>
-                  <td className="people__mail">{p.email}</td>
+                  {showEmail && <td className="people__mail">{p.email}</td>}
                   <td>
                     {canManage && p.status !== 'LEFT' ? (
                       <select
@@ -133,7 +138,7 @@ export function PeopleEditor({
                       </select>
                     ) : (p.orgName ?? '')}
                   </td>
-                  <td>
+                  {showJob && <td>
                     {canManage && p.status !== 'LEFT' ? (
                       <select
                         aria-label={`${p.name} ${ko.colRole}`} disabled={busy}
@@ -148,7 +153,7 @@ export function PeopleEditor({
                         {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                       </select>
                     ) : (p.jobRoleName ?? '')}
-                  </td>
+                  </td>}
                   <td>
                     {ko.statusLabel[p.status]}
                     {p.disposed ? (
@@ -157,7 +162,7 @@ export function PeopleEditor({
                       p.retainUntil && <span className="tag">{ko.retainLabel} {p.retainUntil}</span>
                     )}
                   </td>
-                  <td className="people__num">{p.assetCount}</td>
+                  {showAssets && <td className="people__num">{p.assetCount ?? ''}</td>}
                   {canManage && (
                     <td className="people__actions">
                       {p.status === 'LEFT' ? (

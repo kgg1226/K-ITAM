@@ -4,6 +4,7 @@ import { dayOf, dayOfJson, daysBetween, kstStamp, kstToday } from '@/core/domain
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadAsset } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
+import { holderOf, pickName } from './visibility'
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다.
 export type { AssetRowDto, DashboardDto, OpStatus } from './dto'
@@ -94,7 +95,8 @@ export type OsAssetDto = {
   osRelease: string
   /** `e` · `w` · `e-lts` 등. **빈 값이면 그 릴리스의 가장 이른 종료일로 판정한다**(03-flows 7). */
   osEdition: string
-  holderName: string | null
+  /** 사용자 이름. `asset.holder` 가 이 사람에게 숨김이면 칸이 없다 — 이 모듈이 걸러서 낸다(05-questions U4-4). */
+  holderName?: string | null
 }
 
 /**
@@ -122,7 +124,7 @@ export async function listOsAssets(
       select: {
         id: true, assetNo: true, name: true, model: true,
         osProduct: true, osRelease: true, osEdition: true,
-        holder: { select: { name: true } },
+        holderId: true, holder: { select: { name: true } },
       },
       orderBy: [{ osProduct: 'asc' }, { osRelease: 'asc' }, { assetNo: 'asc' }],
       take: limit,
@@ -138,7 +140,7 @@ export async function listOsAssets(
       osProduct: r.osProduct!,
       osRelease: r.osRelease!,
       osEdition: r.osEdition ?? '',
-      holderName: r.holder?.name ?? null,
+      ...pickName(holderOf(ctx, r)),
     })),
   }
 }
@@ -150,8 +152,12 @@ export type IncidentAssetDto = {
   id: string
   assetNo: string
   name: string
-  holderId: string | null
-  holderName: string | null
+  /**
+   * `asset.holder` 가 이 사람에게 숨김이면 id 와 이름이 함께 없다(05-questions U4-3 · U4-4). 본인 자산과 `asset` 조회
+   * 권한자에게는 늘 온다 — 분실 신고 판정(`canReportLost`)은 그 둘만 통과시키므로 거른 값으로 판정해도 결과가 같다.
+   */
+  holderId?: string | null
+  holderName?: string | null
   opStatus: string
   incidentStatus: 'NONE' | 'SUSPECT_LOST' | 'INVESTIGATING' | 'LOST'
   auditUnchecked: boolean
@@ -165,13 +171,16 @@ const INCIDENT_SELECT = {
   auditUnchecked: true, ciaC: true, version: true, holder: { select: { name: true } },
 } as const
 
-function toIncidentDto(r: {
+function toIncidentDto(ctx: Ctx, r: {
   id: string; assetNo: string; name: string; holderId: string | null; opStatus: string
   incidentStatus: IncidentAssetDto['incidentStatus']; auditUnchecked: boolean; ciaC: number; version: number
   holder: { name: string } | null
 }): IncidentAssetDto {
-  const { holder, ...rest } = r
-  return { ...rest, holderName: holder?.name ?? null }
+  return {
+    id: r.id, assetNo: r.assetNo, name: r.name, opStatus: r.opStatus, incidentStatus: r.incidentStatus,
+    auditUnchecked: r.auditUnchecked, ciaC: r.ciaC, version: r.version,
+    ...holderOf(ctx, r),
+  }
 }
 
 /** 사고 상태가 있는 자산. 판정을 기다리는 것과 분실 확정된 것이다. */
@@ -183,14 +192,14 @@ export async function listIncidentAssets(ctx: Ctx): Promise<IncidentAssetDto[]> 
     orderBy: { assetNo: 'asc' },
     take: 500,
   })
-  return rows.map(toIncidentDto)
+  return rows.map((r) => toIncidentDto(ctx, r))
 }
 
 /** 한 자산의 사고 판단용 모양. 없으면 null — 부르는 쪽이 404 로 바꾼다. */
 export async function findIncidentAsset(ctx: Ctx, id: string): Promise<IncidentAssetDto | null> {
   requireRead(ctx)
   const r = await prisma.asset.findUnique({ where: { id }, select: INCIDENT_SELECT })
-  return r ? toIncidentDto(r) : null
+  return r ? toIncidentDto(ctx, r) : null
 }
 
 export type IncidentEventDto = {
@@ -235,7 +244,8 @@ export type AssetBriefDto = {
   id: string
   assetNo: string
   name: string
-  holderName: string | null
+  /** `asset.holder` 가 이 사람에게 숨김이면 칸이 없다. 실사 화면은 `asset` 조회 권한자만 열므로 늘 온다. */
+  holderName?: string | null
   incidentStatus: string
   auditUnchecked: boolean
 }
@@ -246,10 +256,12 @@ export async function listAssetBriefs(ctx: Ctx, ids: string[]): Promise<Map<stri
   if (ids.length === 0) return new Map()
   const rows = await prisma.asset.findMany({
     where: { id: { in: [...new Set(ids)] } },
-    select: { id: true, assetNo: true, name: true, incidentStatus: true, auditUnchecked: true, holder: { select: { name: true } } },
+    select: {
+      id: true, assetNo: true, name: true, incidentStatus: true, auditUnchecked: true, holderId: true, holder: { select: { name: true } },
+    },
   })
   return new Map(rows.map((r) => [r.id, {
-    id: r.id, assetNo: r.assetNo, name: r.name, holderName: r.holder?.name ?? null,
+    id: r.id, assetNo: r.assetNo, name: r.name, ...pickName(holderOf(ctx, r)),
     incidentStatus: r.incidentStatus, auditUnchecked: r.auditUnchecked,
   }]))
 }
@@ -275,7 +287,10 @@ export type ImportAssetDto = {
   eolUntil: string | null
 }
 
-/** 자산번호·시리얼로 한 번에 찾는다. 가져오기의 대조(03-flows 14)가 쓴다. */
+/**
+ * 자산번호·시리얼로 한 번에 찾는다. 가져오기의 대조(03-flows 14)가 쓴다.
+ * **정보 공개 범위로 거르지 않는다** — 대조에 쓰는 값이고, 가져오기는 `asset` 수정 권한자만 하므로 그 사람에게는 모두 보인다.
+ */
 export async function listAssetsByKeys(ctx: Ctx, assetNos: string[], serials: string[]): Promise<ImportAssetDto[]> {
   requireRead(ctx)
   if (assetNos.length === 0 && serials.length === 0) return []
@@ -348,6 +363,7 @@ function shapeOf(v: unknown): AssetShapeDto | null {
  * 자산마다 기준 시각 전 마지막 이벤트의 `after`. 그 이벤트가 보관 기간(3년)으로 지워졌으면 기준
  * 시각 뒤 첫 이벤트의 `before`, 그것도 없으면 그 뒤로 바뀐 적이 없으므로 지금 행이다.
  * 시각이 같은 이벤트(한 트랜잭션)는 `seq` 가 큰 쪽이 나중이다.
+ * **정보 공개 범위로 거르지 않는다** — 내보내기는 공개 범위 밖이다(`export` 권한이 곧 전체 열람, 05-questions U4-4 (다)).
  */
 export async function listAssetsAsOf(ctx: Ctx, cutoff: Date): Promise<AssetShapeDto[]> {
   requireRead(ctx)

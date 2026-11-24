@@ -65,6 +65,7 @@ export const ko = {
   noPlan: '플랜이 없습니다.',
   seatUnit: '명',
   myAccountTitle: '내 계정',
+  seatHoldersTitle: '라이선스 사용자',
   allAccounts: (n: number) => `전사 ${n}건`,
   swAccountEmpty: '등록된 계정이 없습니다.',
   targetPlan: '플랜',

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { AREAS, MAX_LEVEL, NO_PERMS, SYSTEM_CTX, effectivePerms, isGrantable, type Area, type Perms } from './ctx'
 import * as policy from './policy'
 import { diffPerms, grantsFor, groupRows, levelCounts } from './perm-change'
-import { ASSET_MANAGER, asCtx, asSuper, asUser } from '@/tests/ctx'
+import { ASSET_MANAGER, asCtx, asSuper, asUser, withVisibility } from '@/tests/ctx'
 
 describe('조회 · 삭제 단계가 나뉜다(05-questions U3-9)', () => {
   it('수정만 받은 사람은 지우지 못하고, 조회만 받은 사람은 목록만 본다', () => {
@@ -106,7 +106,7 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
 
   it('목록이 policy.ts 의 판정을 빠짐없이 덮는다 — 새 판정이 생기면 여기에 줄을 더한다', () => {
     const always = ['canReadClassification', 'canReadDirectory', 'canReadAsset', 'canReadSoftware', 'canReadEol', 'canReadAttachment', 'canReadInbox']
-    const special = ['isSuperadmin', 'isIpRestricted', 'canReceive']
+    const special = ['isSuperadmin', 'isIpRestricted', 'canReceive', 'canSeeField']
     const exported = Object.entries(policy).filter(([, v]) => typeof v === 'function').map(([k]) => k).sort()
     expect(exported).toEqual([...WAS_ADMIN, ...COST_EDIT, ...SUPER_ONLY, ...always, ...special].sort())
   })
@@ -128,5 +128,44 @@ describe('시스템 ctx(05-questions X-4)', () => {
     expect(policy.canDeleteContract(SYSTEM_CTX)).toBe(true)
     // 최고 관리자 전용 동작은 시스템 ctx 로도 하지 않는다 — 사람이 해야 하는 일이다
     expect(policy.canDisposeAsset(SYSTEM_CTX)).toBe(false)
+  })
+})
+
+describe('정보 공개 범위 — canSeeField(07-permissions "정보 공개 범위", 단계 U-4)', () => {
+  const cost = { key: 'cost.amount', area: 'cost', defaults: { general: false, manager: false } } as const
+  const holder = { key: 'asset.holder', area: 'asset', defaults: { general: false, manager: true } } as const
+  const loginId = { key: 'shared.loginId', area: 'software', defaults: { general: false, manager: true } } as const
+
+  it('그 항목의 조회 권한이 있으면 저장값과 관계없이 늘 보인다 — 최고 관리자 · 시스템 ctx 도', () => {
+    const shut = { 'cost.amount': { general: false, manager: false } }
+    expect(policy.canSeeField(withVisibility(asCtx('u', { cost: 1 }), shut), cost)).toBe(true)
+    expect(policy.canSeeField(withVisibility(asSuper('u'), shut), cost)).toBe(true)
+    expect(policy.canSeeField(SYSTEM_CTX, cost)).toBe(true)
+  })
+
+  it('저장값이 없으면 선언의 기본값 — 비용은 숨김, 최고 관리자가 공개로 바꾸면 cost 권한이 없어도 보인다(X-1)', () => {
+    const u = asUser('u', 'p1')
+    expect(policy.canSeeField(u, cost)).toBe(false)
+    expect(policy.canSeeField(withVisibility(u, { 'cost.amount': { general: true, manager: false } }), cost)).toBe(true)
+    // 다른 열쇠의 저장값은 이 정보에 닿지 않는다
+    expect(policy.canSeeField(withVisibility(u, { 'cost.purchase': { general: true, manager: true } }), cost)).toBe(false)
+  })
+
+  it('본인 예외 — 자기 자산의 사용자는 늘 보이고, 남의 것과 사람 연결이 없는 계정은 일반 사용자 칸을 따른다(U4-3)', () => {
+    expect(policy.canSeeField(asUser('u', 'p1'), holder, { holderId: 'p1' })).toBe(true)
+    expect(policy.canSeeField(asUser('u', 'p1'), holder, { holderId: 'p2' })).toBe(false)
+    expect(policy.canSeeField(asUser('u', null), holder, { holderId: null })).toBe(false)
+    expect(policy.canSeeField(withVisibility(asUser('u', 'p1'), { 'asset.holder': { general: true, manager: true } }), holder, { holderId: 'p2' })).toBe(true)
+  })
+
+  it('맡은 객체의 관리 책임자는 관리 책임자 칸을 따른다 — 공용 계정은 책임자를 넘긴다(X-7)', () => {
+    const me = asUser('u', 'p1')
+    expect(policy.canSeeField(me, loginId, { managerId: 'p1' })).toBe(true)
+    expect(policy.canSeeField(me, loginId, { managerId: 'p2' })).toBe(false)
+    expect(policy.canSeeField(me, loginId)).toBe(false)
+    const off = withVisibility(me, { 'shared.loginId': { general: false, manager: false } })
+    expect(policy.canSeeField(off, loginId, { managerId: 'p1' })).toBe(false)
+    // 사람 연결이 없는 계정은 누구의 관리 책임자도 아니다 — 비어 있는 책임자와 맞아떨어지지 않는다
+    expect(policy.canSeeField(asUser('u', null), loginId, { managerId: null })).toBe(false)
   })
 })

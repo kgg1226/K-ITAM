@@ -133,7 +133,7 @@ export default async function AccountListPage(props: {
             <AssignToPersonBlock
               person={{ id: focusPerson.id, name: focusPerson.name }}
               software={software.map((s) => ({
-                id: s.id, name: s.name, plans: s.plans.map((p) => ({ id: p.id, name: p.name })),
+                id: s.id, name: s.name, plans: s.plans.map((p) => ({ id: p.id, name: p.name ?? '—' })),
               }))}
               hasAccountIn={[...new Set(personHolds.map((r) => r.softwareId))]}
             />
@@ -141,7 +141,7 @@ export default async function AccountListPage(props: {
           {focusSoftware && (
             <AssignBlock
               softwareId={focusSoftware.id}
-              plans={focusSoftware.plans.map((p) => ({ id: p.id, name: p.name }))}
+              plans={focusSoftware.plans.map((p) => ({ id: p.id, name: p.name ?? '—' }))}
               choices={choices}
             />
           )}

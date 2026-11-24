@@ -7,6 +7,7 @@ import {
   effectivePerms, roleCtx, roleOf, type Ctx, type Perms,
 } from '@/core/domain/auth/ctx'
 import { isIpRestricted } from '@/core/domain/auth/policy'
+import { parseVisibility } from '@/core/domain/auth/visibility'
 
 /** 트랜잭션 안에서도 밖에서도 부른다. */
 export type Db = Prisma.TransactionClient | typeof prisma
@@ -69,12 +70,13 @@ export async function permsOf(db: Db, userIds: readonly string[]): Promise<Map<s
 /**
  * 로그인한 사람의 ctx(requireCtx 가 요청마다 한 번 부른다 — 05-questions U3-2). 실제 권한 · IP 제한 대상을 싣고,
  * `personId` 가 비어 있으면 **같은 이메일(대소문자 무시)의 재직자**로 메모리에서만 채운다(03-flows 22, U3-5 — 저장하지 않는다).
- * 공개 범위는 U-4 가 싣는다 — 그때까지 비어 있다.
+ * 정보 공개 범위(`app_setting.visibility`)도 함께 싣는다 — 판정은 메모리에서 끝난다(07-permissions "코드", 단계 U-4).
  */
 export async function ctxOfUser(db: Db, u: UserRow): Promise<Ctx> {
-  const [grants, listed, person] = await Promise.all([
+  const [grants, listed, setting, person] = await Promise.all([
     grantsOf(db, [u.id]),
     db.ipRestrictedUser.count({ where: { userId: u.id } }),
+    db.appSetting.findUnique({ where: { id: 1 }, select: { visibility: true } }),
     u.personId
       ? Promise.resolve(null)
       : db.person.findFirst({
@@ -87,7 +89,7 @@ export async function ctxOfUser(db: Db, u: UserRow): Promise<Ctx> {
     personId: u.personId ?? person?.id ?? null,
     role: roleOf(u.role),
     perms: effectivePerms(grants),
-    visibility: {},
+    visibility: parseVisibility(setting?.visibility),
     ipRestricted: listed > 0,
   }
 }

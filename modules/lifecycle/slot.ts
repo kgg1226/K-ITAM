@@ -1,9 +1,12 @@
 import type { Slot } from '@/core/slots'
+import { fields } from './visibility'
 
 // 층 1 — 층 0 (classification · directory) 만 참조한다.
 export const slot: Slot = {
   id: 'lifecycle',
   layer: 1,
+  // 이 모듈이 가진 정보의 공개 범위(07-permissions, 단계 U-4)
+  visibility: Object.values(fields),
   navs: [
     { label: '대시보드', href: '/', order: 0, icon: 'dashboard' },
     { label: '자산', href: '/assets', order: 10, icon: 'asset' },

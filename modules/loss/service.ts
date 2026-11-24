@@ -41,7 +41,8 @@ const actorNames = (ids: (string | null)[]) => listAccountLabels(ids)
 /** 신고할 수 있는 자산인가. 아니면 404 — 남의 자산이 있다는 것도 드러내지 않는다. */
 async function reportable(ctx: Ctx, assetId: string) {
   const a = await findIncidentAsset(ctx, assetId)
-  if (!a || !canReportLost(ctx, a) || a.incidentStatus !== 'NONE' || a.opStatus === 'DISPOSED') {
+  // 사용자가 이 사람에게 숨김이면 id 가 오지 않는다 — 남의 자산이라는 뜻이므로 비어 있는 것으로 판정한다(U4-3).
+  if (!a || !canReportLost(ctx, { holderId: a.holderId ?? null }) || a.incidentStatus !== 'NONE' || a.opStatus === 'DISPOSED') {
     throw new NotFound()
   }
   return a
@@ -50,7 +51,7 @@ async function reportable(ctx: Ctx, assetId: string) {
 /** 신고 확인 화면에 다시 보여 줄 자산. */
 export async function getReportTarget(ctx: Ctx, assetId: string): Promise<ReportTargetDto> {
   const a = await reportable(ctx, assetId)
-  return { assetId: a.id, assetNo: a.assetNo, name: a.name, holderName: a.holderName }
+  return { assetId: a.id, assetNo: a.assetNo, name: a.name, holderName: a.holderName ?? null }
 }
 
 export async function reportLoss(ctx: Ctx, input: { assetId: string; reason: string }): Promise<void> {
@@ -87,7 +88,8 @@ export async function listIncidents(ctx: Ctx): Promise<{
     assetId: a.id,
     assetNo: a.assetNo,
     name: a.name,
-    holderName: a.holderName,
+    // `asset.holder` 가 숨김이면 lifecycle 이 빼서 준다(loss 조회만 받은 사람) — 화면은 "—" 로 그린다
+    holderName: a.holderName ?? null,
     incidentStatus: a.incidentStatus as IncidentRowDto['incidentStatus'],
     auditUnchecked: a.auditUnchecked,
     highConfidentiality: a.ciaC >= 3,
