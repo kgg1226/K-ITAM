@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **48개**. Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 48개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 여덟(2026-11-23)을 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **49개**. Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 49개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24)을 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **이름 충돌 주의.** Better Auth 가 `account` 테이블을 만든다. 소프트웨어 계정 테이블은 `software_account` 로 둔다. 모듈 이름은 `account` 로 쓰되 테이블만 다르게 한다.
 
@@ -75,6 +75,7 @@ append-only. 수정·삭제하지 않는다. 보관 3년.
 | name | string | |
 | orgId | uuid? | org |
 | jobRoleId | uuid? | job_role. 페이즈 0 에서 관계 추가 |
+| jobAssignedAt | timestamptz? | `jobRoleId` 를 정하거나 바꾼 시각(2026-11-24, 03-decisions 7-9). `directory` 가 등록 · 수정과 같은 트랜잭션에서 적는다. 마이그레이션은 직무가 있는 사람에게 `createdAt` 을 넣는다. 직무 기본 라이선스 요청(03-flows 21)이 읽는다 |
 | status | enum | ACTIVE / ON_LEAVE / LEFT |
 | retainUntil | date? | 파기 예정일 |
 | version | int | 낙관적 잠금 |
@@ -117,6 +118,7 @@ id, **kind**, targetUserId?, targetGroupId?, **before**, **after**, **reason**, 
 | `GROUP_GRANT` | 권한 그룹의 이름·설명·항목별 단계 | `targetGroupId` |
 | `USER_GRANT` | 개별 추가 권한 | `targetUserId` |
 | `VISIBILITY` | 정보 공개 범위 | — |
+| `IP_RESTRICT` | IP 제한 대상 지정 · 해제 (2026-11-24, 03-decisions 7-8) | `targetUserId` |
 
 `before`·`after` 는 바뀐 부분의 전·후 전체(jsonb)다. **`reason` 은 비울 수 없다**(화면의 "변경 사유 (필수)"). 그룹 구성을 바꾸면 행은 하나이고, 그로써 실제 권한이 바뀐 사람의 목록을 `after.affected` 에 함께 적는다 — "그 변경으로 누가 무엇을 얻었나" 를 나중에 다시 계산하지 않아도 되게.
 
@@ -186,6 +188,7 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | assetNoSeq | 일련번호 카운터 |
 | notifyChannels | jsonb. 채널별로 보낼 알림 종류. 지금은 `{"slack": [...]}` 하나다 — **Slack 으로도 보낼 종류의 목록이 여기 한 곳에 있다**(5-2). 기본값은 5-2 의 기본 5종이고 마이그레이션이 넣는다. 코드는 이 값을 읽고, 목록을 따로 적지 않는다. 고치는 화면은 관리자 설정 › 알림 · Slack 이다(2026-11-23, U-22) |
 | visibility | jsonb. **정보 공개 범위**(2026-11-23, U-11). `{ "software.holder": { "user": false, "owner": true }, … }`. 키가 없으면 그 정보를 가진 모듈이 선언한 기본값을 쓴다. 바꾸면 `permission_change`(`VISIBILITY`)에 남는다 |
+| ciaCriteria | jsonb? (2026-11-24, 03-decisions 7-7). CIA 점수 기준 문구. `{ "c": { "meaning": …, "3": …, "2": …, "1": … }, "i": …, "a": … }`. 비어 있거나 칸이 없으면 `directory` 의 기본 문구(`screens.md` 직무 및 보안 등급의 표)를 쓴다. `directory` 가 `job_grade` 수정 권한으로 쓰고, `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다. 직무의 점수는 건드리지 않는다 |
 | updatedAt | |
 
 `ip_setting` 과 별개다. 저것은 접근 통제 전용이고 이것은 일반 설정이다.
@@ -381,11 +384,12 @@ DB 가 막는 것 넷. 전부 service 규율에 맡기면 한 곳만 빠뜨려�
 
 ### account_request — 할당·해제 요청 (2026-11-23, U-10)
 
-id, softwareId, planId?, personId, kind(ASSIGN / RELEASE), reason?, status(PENDING / DONE / REJECTED / CANCELLED), requestedBy, requestedAt, handledBy?, handledAt?, handleNote?
+id, softwareId, planId?, personId, kind(ASSIGN / RELEASE), **source(SELF / JOB_DEFAULT)**, **jobRoleId?**, reason?, status(PENDING / DONE / REJECTED / CANCELLED), requestedBy?, requestedAt, handledBy?, handledAt?, handleNote?
 
 임직원이 자기 라이선스를 요청하거나 반납을 요청한 줄이다(03-flows 21). `account` 의 표다.
 
-- **요청은 자기 것만** 만든다 — `personId` 가 요청한 사람의 `personId` 와 같아야 한다(07-permissions).
+- **요청은 자기 것만** 만든다 — `personId` 가 요청한 사람의 `personId` 와 같아야 한다(07-permissions). 이것은 `source = SELF` 에만 해당한다.
+- **`source = JOB_DEFAULT` 는 시스템이 만든다**(2026-11-24, 03-decisions 7-9). `requestedBy` 가 비고, `jobRoleId` 에 그때의 직무를, `planId` 에 `job_default_plan` 의 플랜을 적는다. **(personId, softwareId, jobRoleId) 에 `JOB_DEFAULT` 줄은 상태와 관계없이 하나만** 둔다(부분 유니크) — 거절하거나 처리한 뒤 같은 직무로 다시 만들지 않기 위해서다. 만드는 규칙은 03-flows 21.
 - 같은 사람 · 같은 소프트웨어 · 같은 종류의 `PENDING` 은 하나만 둔다(부분 유니크). 두 번 누르면 이미 있다고 알린다.
 - 처리하면 `status` · `handledBy` · `handledAt` 을 채우고, 할당·해제 자체는 기존 `assignAccount` · `releaseAccount` 가 **같은 트랜잭션**에서 한다.
 - **퇴사자의 회수는 요청 줄을 만들지 않는다.** 회수 대기는 지금처럼 파생(`personId` 가 `LEFT` 인 활성 계정)이고, 화면이 요청 목록과 나란히 보여 준다. 같은 일을 두 곳에 적지 않는다.
@@ -399,7 +403,7 @@ jobRoleId, softwareId, planId?, createdAt. 기본 키 (jobRoleId, softwareId).
 
 - `(planId, softwareId)` 는 `license_plan(id, softwareId)` 를 가리키는 복합 외래 키다(`software_account` 와 같다). 플랜을 비우면 그 소프트웨어의 첫 플랜을 고르게 둔다.
 - 직무를 지우면 함께 지운다(`ON DELETE CASCADE`). 소프트웨어를 지우려면 이 줄부터 빼야 한다(Restrict).
-- **자동으로 할당하지 않는다**(03-decisions 7-9 — 결정 대기, 리뷰 권고안). 임직원 상세의 라이선스 부여 묶음이 이 줄로 미리 골라 둘 뿐이다.
+- **자동으로 할당하지 않고 할당 요청을 만든다**(2026-11-24, 03-decisions 7-9 — 3안). 입사하거나 직무가 바뀐 사람에게 이 줄마다 `account_request`(`JOB_DEFAULT`)가 생긴다(03-flows 21). 임직원 상세의 라이선스 부여 묶음도 이 줄로 미리 골라 둔다.
 
 ### shared_account_access — 공용계정 접근자
 
@@ -550,9 +554,15 @@ id(고정 1), enabled, scope, **pendingUntil**, **confirmedAt**, noticeMutedAt, 
 
 `pendingUntil` 과 `confirmedAt` 이 15분 유예와 자동 원복을 담당한다. 잘못 설정해 스스로 잠기는 사고를 막는 장치다. **설정이나 목록을 고칠 때마다 `confirmedAt` 을 비우고 `pendingUntil` 을 다시 세운다.** 한 번 확인했다고 영구히 풀리면 장치가 1회용이 된다.
 
-`scope` 는 `SUPERADMIN` 하나다 — 시스템 운영자에게만 적용한다(03-flows 2). 다른 값을 더하려면 검사 지점부터 다시 정해야 한다. 로그인 전 검사로는 역할을 알 수 없다.
+`scope` 는 `SUPERADMIN` 하나다 — 최고 관리자에게 늘 적용하고, **그 밖의 대상은 `ip_restricted_user` 로 더한다**(2026-11-24, 03-decisions 7-8). 대상을 늘리는 길은 이 명단 하나다 — `scope` 에 값을 더하지 않는다. 검사는 지금처럼 비밀번호가 맞은 뒤에 한다. 로그인 전 검사로는 역할을 알 수 없다.
 
 `version` 은 단계 6 에서 더했다. 사람이 고치는 표이고, 자동 원복이 같은 행을 고치므로 둘이 엇갈려도 뒤에 쓴 쪽이 조용히 이기지 않게 한다.
+
+### ip_restricted_user — IP 제한 대상 (2026-11-24, 03-decisions 7-8)
+
+userId(기본 키), addedBy, addedAt
+
+최고 관리자가 IP 제한을 더 건 사용자다. 최고 관리자 계정은 이 표에 넣지 않는다 — 늘 대상이다. `requireCtx()` 가 `Ctx.ipRestricted` 를 채울 때와 로그인 훅이 읽으므로 **core(`core-auth.prisma`)에 둔다**. 지정 · 해제는 `permission_change`(`IP_RESTRICT`, 사유 필수)와 같은 트랜잭션이다. 계정을 지우면 함께 지운다(`ON DELETE CASCADE`).
 
 ### block — 자동 차단
 
@@ -570,7 +580,7 @@ id, userId, tokenHash, label, registeredAt, lastSeenAt
 
 ### 접근 통제 표는 core 에 둔다
 
-`ip_allowlist` · `ip_setting` · `block` · `device_cookie` 는 `prisma/schema/core-auth.prisma` 에 있다. **`proxy.ts` 와 로그인 훅이 이 표들을 읽기 때문이다** — 단계 1 에서 앞의 둘을 core 에 둔 것과 같은 이유다. `ip-guard` 모듈은 화면과 설정·해제 service 를 갖고, 표의 집행(차단·검사·기록)은 `core/app/access` 가 한다. 모듈을 지워도 집행은 남는다.
+`ip_allowlist` · `ip_setting` · `ip_restricted_user` · `block` · `device_cookie` 는 `prisma/schema/core-auth.prisma` 에 있다. **`proxy.ts` 와 로그인 훅이 이 표들을 읽기 때문이다** — 단계 1 에서 앞의 둘을 core 에 둔 것과 같은 이유다. `ip-guard` 모듈은 화면과 설정·해제 service 를 갖고, 표의 집행(차단·검사·기록)은 `core/app/access` 가 한다. 모듈을 지워도 집행은 남는다.
 
 ### import_batch — CSV 가져오기
 
@@ -689,8 +699,8 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 8 증적 | export_snapshot (1) | 36 |
 | 묶음 E 알림함 | notification_receiver, notification_inbox (2) | 38 |
 | 묶음 F 파기 | login_lock (1) | 39 |
-| 단계 U 화면 개편 | perm_group, perm_group_grant, user_perm_group, user_perm_grant, user_pref, notification_mute, account_request, job_default_plan (8) | 47 |
+| 단계 U 화면 개편 | perm_group, perm_group_grant, user_perm_group, user_perm_grant, user_pref, notification_mute, account_request, job_default_plan, ip_restricted_user (9) | 48 |
 
-Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 48개는 이 표의 누적 47개에 `user` 를 더한 것이다. `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
+Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 49개는 이 표의 누적 48개에 `user` 를 더한 것이다. `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
 
 단계 1 에 `ip_allowlist` 와 `ip_setting` 이 들어가는 이유는 `proxy.ts` 가 그것을 읽기 때문이다. 화면은 단계 6 에서 만든다.

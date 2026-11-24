@@ -156,14 +156,15 @@ body{margin:0}
       </div>
 
       <section class="card" style="display:flex;flex-direction:column;gap:10px;padding:16px 20px;background:var(--hover);border-color:var(--bd)" aria-label="보안 등급 설명">
-        <div style="display:flex;align-items:center;gap:8px"><strong>보안 등급이란</strong><span class="muted" style="font-size:12px">그 직무가 다루는 정보가 얼마나 중요한지를 나타냅니다. 아래 세 기준을 각각 1~3점으로 매기고, 세 점수의 합으로 등급을 정합니다.</span></div>
+        <div style="display:flex;align-items:center;gap:8px"><strong>보안 등급이란</strong><span class="muted" style="font-size:12px;flex:1;min-width:0">그 직무가 다루는 정보가 얼마나 중요한지를 나타냅니다. 아래 세 기준을 각각 1~3점으로 매기고, 세 점수의 합으로 등급을 정합니다.</span><button class="btn sm" type="button">기준 편집</button></div>
         <div class="legend">
           <span></span><b>C 기밀성</b><b>I 무결성</b><b>A 가용성</b>
-          <span class="muted">뜻</span><span>밖으로 새면 안 되는 정도</span><span>틀리거나 바뀌면 안 되는 정도</span><span>멈추면 안 되는 정도</span>
-          <span class="muted">3점 (높음)</span><span>개인정보·소스 코드를 다룸</span><span>결제·계약 원본을 다룸</span><span>멈추면 바로 업무가 서는 경우</span>
-          <span class="muted">1점 (낮음)</span><span>공개된 자료 위주</span><span>참고용 자료 위주</span><span>하루 멈춰도 지장 없음</span>
+          <span class="muted">뜻</span><span>다루는 정보가 밖으로 새면 생기는 피해</span><span>다루는 정보가 틀리거나 몰래 바뀌면 생기는 피해</span><span>쓰는 시스템 · 자산을 쓸 수 없을 때 생기는 피해</span>
+          <span class="muted">3점 (높음)</span><span>개인정보, 소스 코드, 계약 · 결제 원본, 관리자 계정 · 키를 열람하거나 내려받음</span><span>바뀌면 돈 · 계약 효력 · 운영 중인 서비스가 달라지는 정보를 수정함 (결제 · 계약 원본, 서비스 배포 · 설정)</span><span>고객이 쓰는 서비스가 멈추거나 결제 · 정산이 안 됨 (서비스 불가)</span>
+          <span class="muted">2점 (보통)</span><span>사내 문서 · 회의록 · 내부 지표처럼 사내에만 공유하는 정보를 다룸</span><span>사내 업무 정보를 수정하며, 잘못되면 담당자가 확인해 되돌릴 수 있음</span><span>고객 서비스는 정상이나, 그날 안에 복구하지 않으면 사내 업무 일정이 밀림 (예: 개발 · 배포 중단)</span>
+          <span class="muted">1점 (낮음)</span><span>이미 공개했거나 공개할 예정인 자료만 다룸</span><span>참고용 자료만 다루며, 잘못되어도 업무 결과가 바뀌지 않음</span><span>1영업일 넘게 멈춰도 고객 서비스와 사내 일정에 지장 없음</span>
         </div>
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px"><span class="muted">세 점수의 합</span><span class="gr g1">1등급</span><span class="num">7~9점</span><span class="gr g2">2등급</span><span class="num">5~6점</span><span class="gr g3">3등급</span><span class="num">3~4점</span></div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px"><span class="muted">세 점수의 합</span><span class="gr g1">1등급</span><span class="num">7~9점</span><span class="gr g2">2등급</span><span class="num">5~6점</span><span class="gr g3">3등급</span><span class="num">3~4점</span><span class="muted" style="margin-left:auto">기준 문구는 직무 및 보안 등급 수정 권한이 있으면 고칠 수 있으며, 고친 내용은 변경 이력에 남습니다.</span></div>
       </section>
 
       <div style="display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;align-items:start">
@@ -201,6 +202,7 @@ body{margin:0}
               <label class="ck"><input type="checkbox" checked>Miro <span class="muted" style="margin-left:auto">Business</span></label>
               <label class="ck"><input type="checkbox">GitHub <span class="muted" style="margin-left:auto">Team</span></label>
             </div>
+            <span class="muted" style="font-size:12px;margin-top:4px">이 직무로 입사하거나 직무가 바뀐 사람에게는 기본 라이선스마다 할당 요청이 자동으로 만들어져 그 소프트웨어의 관리 책임자에게 전달됩니다.</span>
           </div>
           <div style="padding:10px 12px;border:1px solid var(--amberB);background:var(--amberF);border-radius:8px;font-size:12.5px;color:var(--amber)">점수를 바꿔 보안 등급이 달라지면, 이 직무에서 등급을 물려받은 자산 <strong class="num">6</strong>건의 등급이 함께 바뀝니다. 등급을 직접 지정한 자산은 바뀌지 않습니다.</div>
           <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" type="button">취소</button><button class="btn pri" type="button">저장</button></div>

@@ -45,7 +45,7 @@
 | 비용 · 계약 `cost` | 금액 · 계약 · 결제 · 월 환산, 계약 첨부, 대시보드 비용 | 계약 · 결제 등록 · 수정 · 해지 | 계약 · 결제 지우기 | 삭제 | 조회 |
 | 내보내기 `export` | 월간 묶음 목록 | 내려받기 · 수동 생성 | — | 수정 | 수정 |
 | 임직원 · 조직 `directory` | 임직원 전체 정보 | 임직원 등록 · 수정, 조직 편집 | 조직 지우기 | 삭제 | 삭제 |
-| 직무 및 보안 등급 `job_grade` | 직무와 CIA 점수 | 직무 · CIA 점수 · 기본 라이선스 편집 | 직무 지우기 | 삭제 | 조회 |
+| 직무 및 보안 등급 `job_grade` | 직무와 CIA 점수 | 직무 · CIA 점수 · 기본 라이선스 편집, CIA 점수 기준 문구 편집 | 직무 지우기 | 삭제 | 조회 |
 | 분류 · 속성 정의 `classification` | — (분류는 모두가 본다. 조회 단계는 화면 접근용) | 분류 · 속성 정의 편집, 옮기기 | 분류 · 속성 정의 지우기 | 삭제 | 삭제 |
 | 변경 이력 `change_log` | 변경 이력 조회 · 내보내기 | — | — | 조회 | 조회 |
 | 로그인 이력 `login_log` | 로그인 이력 | — | — | 조회 | 없음 |
@@ -66,6 +66,7 @@
 | 퇴사 처리 · 퇴사 되돌리기 · 파기 | 로그인 계정을 막고 개인정보를 가린다(03-flows 18) |
 | CSV 가져오기 되돌리기 | 여러 자산을 한 번에 되돌린다 |
 | 로그인 계정 만들기 | 아래 "계정은 어디서 생기나" |
+| IP 제한 대상 지정 (2026-11-24, 03-decisions 7-8) | 누구를 허용 IP 에 묶을지는 사람의 접근 통제다. `access_security` 는 허용 IP 목록만 다룬다 |
 
 ### 실제 권한 — 더하기만 한다
 
@@ -101,13 +102,13 @@
 | 계정 조회 | **자기 계정만** | `software` 조회, 또는 그 소프트웨어의 관리 책임자 |
 | 공용계정 접근자 명단 · 회수 대기 조회 | — | `software` 조회, 또는 그 계정의 관리 책임자 |
 | 계정 할당·해제 · 할당·해제 요청 처리 | — | `software` 수정 또는 그 소프트웨어의 관리 책임자 |
-| 할당·해제 요청 보내기 | **자기 것만** | — |
+| 할당·해제 요청 보내기 | **자기 것만** (직무 기본 라이선스 요청은 시스템이 만든다 — 03-flows 21) | — |
 | 비용 조회 · 소프트웨어 현황의 비용 열 · 대시보드 비용 | — | `cost` 조회 |
 | 계약 등록·수정 | — | `cost` 수정 (지우기는 `cost` 삭제) |
 | 임직원 조회 | 전체 (이메일·직무는 정보 공개 범위가 거른다) | — |
 | 임직원 등록·수정 · 조직 편집 | — | `directory` 수정 |
 | 퇴사 처리 · 퇴사 되돌리기 · 파기 | — | 최고 관리자 |
-| 직무 · CIA 점수 · 기본 라이선스 편집 | — | `job_grade` 수정 |
+| 직무 · CIA 점수 · 기본 라이선스 · 점수 기준 문구 편집 | — | `job_grade` 수정 |
 | 분류·속성 정의 (옮기기 포함) | — | `classification` 수정 (지우기는 `classification` 삭제) |
 | 변경 이력 조회 · 내보내기 | — | `change_log` 조회 |
 | 보안 지원 종료 조회 | 전체 | — |
@@ -241,6 +242,8 @@ export type Ctx = {
   perms: Readonly<Record<Area, Level>>
   /** 정보 공개 범위의 저장값. 줄이 없으면 모듈이 선언한 기본값을 쓴다 */
   visibility: Readonly<Record<string, { user: boolean; owner: boolean }>>
+  /** IP 제한 대상으로 지정되었는가(ip_restricted_user). 최고 관리자는 이 값과 관계없이 대상이다 — 03-decisions 7-8 */
+  ipRestricted: boolean
 }
 ```
 
@@ -331,8 +334,11 @@ export const canImportAssets = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 /** 가져오기 되돌리기. 여러 자산을 한 번에 되돌리므로 시스템 운영자만(위 표). */
 export const canRevertImport = (ctx: Ctx) => isSuperadmin(ctx)
 
-/** IP 제한이 이 사용자에게 걸리는가. 시스템 운영자만(ip_setting.scope = 'SUPERADMIN', 03-flows 2). */
-export const isIpRestricted = (ctx: Ctx) => isSuperadmin(ctx)
+/** IP 제한이 이 사용자에게 걸리는가. 최고 관리자는 늘, 그 밖에는 최고 관리자가 지정한 사람(03-flows 2 · 03-decisions 7-8). */
+export const isIpRestricted = (ctx: Ctx) => isSuperadmin(ctx) || ctx.ipRestricted
+
+/** IP 제한 대상 지정 · 해제. 최고 관리자 전용. */
+export const canSetIpRestriction = (ctx: Ctx) => isSuperadmin(ctx)
 
 /** 새 기기 로그인을 알릴 계정. 추가 확인 대신 알린다(03-flows 1). */
 export const notifiesNewDevice = (ctx: Ctx) => isSuperadmin(ctx)
