@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { overflowsX } from './helpers'
 
 /**
- * 직무 기본 라이선스 · CIA 기준 편집 · 임직원 상세 · 관리자 설정 › 일반(단계 U-8, screens.md "직무 및 보안 등급" · "임직원 상세" ·
+ * 직무 기본 라이선스 · CIA 기준 편집 · 임직원 상세 · 관리자 설정 › 라이선스(단계 U-8, screens.md "직무 및 보안 등급" · "임직원 상세" ·
  * "관리자 설정"). 시험 계정은 최고 관리자라 조각이 다 보인다 — 공개 범위로 조각이 빠지는 것 · 자동 요청 작업의 규칙은 DB 시험
  * (modules/account/tests/job-defaults.db.test.ts · modules/directory/tests/detail.db.test.ts · modules/lifecycle/tests/person-assets.db.test.ts)이 본다.
  */
@@ -91,8 +91,8 @@ test('임직원 상세 — 머리 · 보유 자산 · 보유 계정, 직무 기�
   expect(await overflowsX(page)).toBe(false)
 })
 
-test('관리자 설정 › 일반 — 직무 기본 라이선스 자동 요청을 켜면 켠 시각이 보이고, 끄면 꺼짐', async ({ page }) => {
-  await page.goto('/ko/settings/admin/general')
+test('관리자 설정 › 라이선스 — 직무 기본 라이선스 자동 요청을 켜면 켠 시각이 보이고, 끄면 꺼짐', async ({ page }) => {
+  await page.goto('/ko/settings/admin/license')
   await expect(page.getByRole('heading', { name: '직무 기본 라이선스 자동 요청' })).toBeVisible()
   const state = page.getByRole('status')
   if ((await state.textContent())?.startsWith('켜짐')) await page.getByRole('button', { name: '끄기' }).click()

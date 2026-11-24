@@ -1879,7 +1879,7 @@ async function grantChoices(
 
 // ── 직무 기본 라이선스 자동 요청 — 켜기 · 스케줄 작업 (03-flows 21, 05-questions U8-2) ──────────────────
 
-/** 관리자 설정 › 일반 — 켜졌나 · 켠 시각. `software` 수정 권한자만 본다 */
+/** 관리자 설정 › 라이선스 — 켜졌나 · 켠 시각. `software` 수정 권한자만 본다 */
 export async function getJobDefaultRequests(ctx: Ctx): Promise<JobDefaultRequestsDto> {
   requireManage(ctx)
   const from = await readJobDefaultRequestsFrom()
