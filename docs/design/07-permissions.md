@@ -153,16 +153,16 @@
 | | 관리 책임자 이름 `software.manager` | 보임 | 보임 | software | account |
 | | 라이선스 사용자 이름 `software.holder` — 공개하면 소프트웨어 상세에 좌석 사용자 이름을 보인다(로그인 아이디 없이) | **숨김** | 보임 | software | account |
 | | 플랜 단가 `software.planPrice` (2026-11-24, 05-questions U4-4) | 숨김 | 숨김 | cost | account |
-| | 계약 금액 · 월 비용 `cost.amount` | 숨김 | 숨김 | cost | cost |
-| 하드웨어 자산 | 상세 정보(분류별 속성) `asset.attrs` | 보임 | 보임 | asset | lifecycle |
-| | 사용자 이름 `asset.holder` — 본인 자산은 늘 보임, 숨기면 사용자 id 도 뺀다, 임직원 목록의 보유 자산 수도 따른다 | 숨김 | 보임 | asset | lifecycle |
+| | 계약 금액 · 월 환산 `cost.amount` | 숨김 | 숨김 | cost | cost |
+| 하드웨어 자산 | 사용자 이름 `asset.holder` — 본인 자산은 늘 보임, 숨기면 사용자 id 도 뺀다, 임직원 목록의 보유 자산 수도 따른다 | 숨김 | 보임 | asset | lifecycle |
 | | 일련번호 `asset.serial` | 숨김 | 보임 | asset | lifecycle |
 | | 구매가 · 구매일 `cost.purchase` (계약 연동 · 개별 입력 모두) | 숨김 | 숨김 | cost | cost |
+| | 상세 정보(분류별 속성) `asset.attrs` | 보임 | 보임 | asset | lifecycle |
 | 공용 계정 | 로그인 아이디 `shared.loginId` | 숨김 | 보임 | software | account |
 | | 접근자 명단 `shared.access` | 숨김 | 보임 | software | account |
 | 임직원 | 이메일 `person.email` (개인정보) | 숨김 | 보임 | directory | directory |
 | | 직무 · 보안 등급 `person.job` | 숨김 | 보임 | job_grade | directory |
-| 대시보드 | 소프트웨어 비용 `cost.dashSoftware` — 조직 화면의 월 비용 조각도 따른다 | 숨김 | 숨김 | cost | cost |
+| 대시보드 | 소프트웨어 비용 `cost.dashSoftware` — 조직 화면의 비용 조각도 따른다 | 숨김 | 숨김 | cost | cost |
 | | 하드웨어 비용 `cost.dashHardware` — 끄면 교체 예정 줄을 포함한 카드 전체를 그리지 않는다 | 숨김 | 숨김 | cost | cost |
 | | 교체 예정 금액 `cost.replacement` — 하드웨어 비용 카드 안의 한 줄 | 숨김 | 숨김 | cost | cost |
 
