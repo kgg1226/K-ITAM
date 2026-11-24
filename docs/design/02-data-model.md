@@ -135,7 +135,7 @@ id, assetId?, contractId?, **fileKey**, filename, size, uploadedBy, at
 
 ### notification_log — 알림 발송 이력
 
-id, kind, targetId?, channel, **title, body**, **dedupeKey?**, **nextTryAt?**, sentAt?, result, retryCount, createdAt
+id, kind, targetId?, channel, **title, body**, **dedupeKey?**, **nextTryAt?**, sentAt?, result, retryCount, **fallback**, createdAt
 
 "만료 30일 전에 통지했음"을 증명하는 기록. 외부 발송 실패도 남긴다.
 
@@ -147,6 +147,7 @@ id, kind, targetId?, channel, **title, body**, **dedupeKey?**, **nextTryAt?**, s
 | `body` | 본문. 메일로도 이 글이 나간다 |
 | `dedupeKey` | 같은 알림을 두 번 만들지 않기 위한 열쇠. `expiry:2026-11-06` 처럼 **작업과 날짜**로 만든다 |
 | `nextTryAt` | 다음 발송 시각. 1분 → 5분 → 30분으로 늘린다 |
+| `fallback` | 최고 관리자가 **대신 받았는지**(2026-11-24, 05-questions U6-1). `NONE` — 정해진 길로 받았다 · `NO_RECEIVER` — 받을 수 있는 사람이 없었다(받는 계정을 정하지 않았거나 모두 권한이 줄었다, 지정된 사람의 계정이 없다) · `ALL_MUTED` — 받을 수 있는 사람이 1명 이상 남았고 그 전원이 끄고 있었다. 한 알림의 수신자는 모두 같은 이유로 받으므로 알림 한 줄에 둔다. 알림함이 `ALL_MUTED` 는 "받는 사람이 모두 꺼서 대신 받음", `NO_RECEIVER` 는 "받을 사람이 없어 대신 받음" 으로 적는다(03-flows 17) |
 
 `dedupeKey` 에 부분 유니크를 건다(`notification_dedupe`). 스케줄러가 두 번 돌거나 배포 중 두 컨테이너가 겹쳐도 알림이 한 번만 간다 — **잠금이 풀린 틈을 DB 가 막는다.**
 
@@ -185,9 +186,9 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | 칸 | 비고 |
 |---|---|
 | id | 고정 1. upsert 로만 다룬다 |
-| companyName | 로그인 화면 제목 아래에 표시(2026-11-24, 05-questions U6-3). 왼쪽 위 이름은 "자산관리 시스템" 고정이다 |
-| logoS3Key? | 아이콘 |
-| assetNoFormat | 예: `{분류}-{YYYY}-{seq:4}`. `{YYYY}` 는 **한국 달력 연도**다 (05-operations 시각 규정) |
+| companyName | 로그인 화면 제목 아래에 표시(2026-11-24, 05-questions U6-3). 왼쪽 위 이름은 "자산관리 시스템" 고정이다. 1~60자. 바꾸는 길과 기록은 아래 `assetNoFormat` 과 같다 |
+| logoS3Key? | 아이콘. **단계 U 밖이다** — 올리고 내려주는 길을 만들지 않았다(05-questions U6-3) |
+| assetNoFormat | 예: `{분류}-{YYYY}-{seq:4}`. `{YYYY}` 는 **한국 달력 연도**다 (05-operations 시각 규정). 쓸 수 있는 자리는 `{분류}` · `{YYYY}` · `{seq:N}`(N 은 1~9) 뿐이고 **`{seq:N}` 은 정확히 하나**다 — 없으면 두 번째 등록부터 번호가 겹친다. 저장 전에 다음 번호를 미리 보이고, 바꿔도 일련번호는 처음부터 세지 않고 이어진다(2026-11-24, 05-questions U6-3). `company` 수정 권한으로 바꾸고 `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다 |
 | assetNoSeq | 일련번호 카운터 |
 | notifyChannels | jsonb. 채널별로 보낼 알림 종류. 지금은 `{"slack": [...]}` 하나다 — **Slack 으로도 보낼 종류의 목록이 여기 한 곳에 있다**(5-2). 기본값은 5-2 의 기본 5종이고 마이그레이션이 넣는다. 코드는 이 값을 읽고, 목록을 따로 적지 않는다. 고치는 화면은 관리자 설정 › 알림 · Slack 이다(2026-11-23, U-22) |
 | visibility | jsonb. **정보 공개 범위**(2026-11-23, U-11). `{ "software.holder": { "general": false, "manager": true }, … }`(키 이름 2026-11-24 — 05-questions U4-6). 키가 없으면 그 정보를 가진 모듈이 선언한 기본값을 쓴다. 바꾸면 `permission_change`(`VISIBILITY`)에 남는다 |
@@ -262,7 +263,7 @@ userId(기본 키), dismissedGuides(text[]), updatedAt. 닫아 둔 화면 안내
 
 ### notification_mute — 끈 알림 (2026-11-23, U-19 · 03-decisions 7-4)
 
-userId, kind, createdAt. 기본 키 (userId, kind). 일반 설정의 "받을 알림" 에서 끈 종류다. 알림을 만들 때(03-flows 17) 받는 계정에서 이 줄이 있는 사람을 뺀다. **자유롭게 끌 수 있다**(2026-11-24, 03-decisions 7-4). 받는 사람이 모두 끄면 그 종류는 최고 관리자 전원에게 간다 — 03-flows 17. 관리 책임자로서 받는 알림과 최고 관리자에게 고정된 알림은 끌 수 없다 — 화면이 "끌 수 없음" 으로 잠근다.
+userId, kind, createdAt. 기본 키 (userId, kind). 일반 설정의 "받을 알림" 에서 끈 종류다. **수신 계정으로 지정되어 받는 종류만 끌 수 있다** — 관리 책임자 · 최고 관리자 · 지정된 사람으로 받는 길에는 이 표를 보지 않는다. 알림을 만들 때(03-flows 17) 받는 계정에서 이 줄이 있는 사람을 뺀다. 개인의 표시라 `change_log` 에 남기지 않는다 — 모두 꺼도 최고 관리자가 대신 받고 알림에 그 사실(`notification_log.fallback`)이 남으므로 알림이 사라지지 않는다. **자유롭게 끌 수 있다**(2026-11-24, 03-decisions 7-4). 받는 사람이 모두 끄면 그 종류는 최고 관리자 전원에게 간다 — 03-flows 17. 관리 책임자로서 받는 알림과 최고 관리자에게 고정된 알림은 끌 수 없다 — 화면이 "끌 수 없음" 으로 잠근다.
 
 ---
 

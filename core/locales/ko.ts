@@ -200,6 +200,75 @@ export const inboxText = {
   noCandidate: '받을 수 있는 계정이 없습니다.',
   save: '저장',
   saved: '저장했습니다. 다음 알림부터 적용됩니다.',
+  // 대신 받은 알림(03-flows 17, 05-questions U6-1)
+  fallbackTag: { ALL_MUTED: '받는 사람이 모두 꺼서 대신 받음', NO_RECEIVER: '받을 사람이 없어 대신 받음' },
+} as const
+
+/**
+ * 일반 · 관리자 설정(screens.md "설정", 시안 Settings · AdminSettings, 단계 U-6). 코어 화면이라 여기 둔다.
+ * 설명문은 시안의 격식 문서체 그대로다(rulebook 04-ui "문구").
+ */
+export const settingsText = {
+  searchPlaceholder: '설정 검색 (예: Slack, IP, 세션)',
+  searchLabel: '설정 검색',
+  searchNone: '찾는 설정이 없습니다. 다른 말로 찾아 보십시오.',
+  searchHelp: '내 권한으로 볼 수 있는 설정만 검색합니다. 한글 · 영문 표기(슬랙 · Slack)를 함께 찾습니다.',
+  // 일반 설정
+  generalTitle: '일반 설정',
+  generalHelp: '본인 화면에만 적용되는 개인 설정을 관리합니다. 시스템 전체에 적용되는 설정은 관리자 설정에서 변경합니다.',
+  mine: '내 설정',
+  mineScope: '나에게만 적용',
+  theme: '화면 테마',
+  notify: '받을 알림',
+  notifyHelp:
+    '본인이 수신 계정으로 지정되었거나, 관리 책임자 또는 소유자인 항목만 표시합니다. 수신 계정으로 지정된 알림은 끌 수 있으며, 받는 사람이 모두 끄면 최고 관리자가 대신 받습니다.',
+  notifyNone: '받는 알림이 없습니다. 관리자가 수신 계정으로 지정하거나 관리 책임자로 지정하면 여기에 표시됩니다.',
+  reason: { RECEIVER: '수신 계정 지정', MANAGER: '관리 책임자', SUPERADMIN: '최고 관리자' },
+  locked: '끌 수 없음',
+  guides: '화면 안내',
+  guidesCount: (n: number) => `닫아 둔 안내 ${n}개`,
+  guidesReset: '모두 다시 보기',
+  guidesDone: '닫아 둔 안내를 모두 다시 보이게 했습니다.',
+  // 화면 안내 조각(core/ui/screen-guide.tsx)
+  guideOpen: '사용 안내',
+  guideDismiss: '다시 보지 않기',
+  guideClose: '닫기',
+  guideHint: '안내를 닫은 후에는 상단의 "사용 안내" 버튼으로 다시 열 수 있습니다.',
+  failed: '저장하지 못했습니다.',
+  // 관리자 설정
+  adminTitle: '관리자 설정',
+  adminHelp:
+    '시스템 전체에 적용되는 설정을 관리합니다. 부여받은 관리 권한에 해당하는 항목만 표시하며, 권한 변경은 최고 관리자에게 요청하십시오.',
+  myGroups: '내 권한 그룹',
+  canManage: '이 화면에서 관리할 수 있는 항목',
+  readOnly: '조회만 가능한 항목',
+  none: '없음',
+  readTag: '조회',
+  readOnlyHelp: '조회 권한만 있어 변경할 수 없습니다. 변경이 필요하면 최고 관리자에게 요청하십시오.',
+  // 회사 정보
+  companyName: '회사명',
+  companyNameHelp: '로그인 화면 제목 아래에 표시됩니다.',
+  assetNo: '자산번호 양식',
+  assetNoHelp:
+    '쓸 수 있는 자리는 {분류} · {YYYY} · {seq:N} 입니다. 일련번호 자리 {seq:N}(N 은 자릿수)은 하나만 넣어야 하며, 양식을 바꿔도 일련번호는 이어집니다.',
+  assetNoPreview: (n: string) => `다음 번호 예시(분류 코드 NB): ${n}`,
+  logoLater: '회사 아이콘은 아직 지원하지 않습니다.',
+  save: '저장',
+  saved: '저장했습니다.',
+  noChange: '바뀐 내용이 없습니다.',
+  // 알림 · Slack
+  receiversTitle: '알림 수신 계정',
+  receiversHelp:
+    '받는 계정은 해당 알림의 내용을 볼 권한이 있는 사람 중에서만 선택할 수 있습니다. 변경 내용은 다음 알림부터 적용되며 변경 이력에 기록됩니다.',
+  colSlack: 'Slack 발송',
+  slackOn: (kind: string) => `${kind} Slack 발송`,
+  slackTitle: 'Slack 연결',
+  slackState: { NOT_SET: '연결 안 됨', NO_HISTORY: '발송 기록 없음', CONNECTED: '연결됨', FAILING: '발송 실패' },
+  slackLast: (at: string) => `마지막 발송 ${at}`,
+  slackHelp:
+    'Slack 수신 웹훅(Incoming Webhook)으로 연결합니다. 채널은 Slack에서 웹훅을 만들 때 정해지며, 웹훅 주소는 서버 설정 파일에만 보관하므로 이 화면에서는 변경할 수 없습니다. Slack에는 알림 종류·건수·알림함 주소만 보냅니다.',
+  slackTest: '시험 발송',
+  slackTestDone: '시험 글을 보냈습니다. Slack 채널에서 확인하십시오.',
 } as const
 
 

@@ -94,7 +94,7 @@ modules/*/slot.ts  →  modules/index.ts  →  core/slots.ts  →  사이드바 
 | `navs` (있던 것) | 메뉴 · 탭. **`order` 100 이상은 사이드바가 아니라 프로필 메뉴**에 든다(rulebook 04-ui 번호대). 선택 칸 `tab`(탭에 보일 이름 — 메뉴 이름과 다를 때, 예: "비용·계약" 의 탭 "월별 비용") · `icon`(그림 이름 — 그림은 core 가 그린다)(2026-11-24, U-1) | `navSections` · `tabsOf` · `profileMenuOf` | 사이드바 · 탭 · 프로필 메뉴 |
 | `assetActions` (있던 것) | 자산 상세의 동작 링크 | `assetActionsOf` | 자산 상세 |
 | **`panels`** | 다른 모듈 화면에 끼울 **화면 조각**. `place`(어느 화면의 어느 자리) · `order` · `can` · `render(ctx, subjectId?)` | `panelsOf(ctx, place)` | 대시보드 · 임직원 상세 · 직무 및 보안 등급 · 조직 · 자산 상세 |
-| **`settings`** | 설정 검색에 오를 항목. `label` · `path`(어느 설정 › 어느 탭) · `href` · `keywords` · `can` | `settingsOf(ctx)` | 설정 검색창 |
+| **`settings`** | 설정 검색에 오를 항목. `label` · `path`(어느 설정 › 어느 탭) · `description`(한 줄 설명 — screens.md "설정 검색", 2026-11-24 U-6) · `href` · `keywords` · `can`. core 의 설정(일반 설정 · 회사 정보 · 알림 · Slack · 최고 관리자 설정)도 같은 모양으로 core 가 적는다 | `settingsOf(ctx)` — core 와 모듈의 항목을 합쳐 **권한으로 거른 목록만** 내준다 | 설정 검색창 |
 | **`visibility`** | 이 모듈이 가진 정보의 공개 범위 선언(`FieldSpec`: 키 · 항목(`Area`) · 라벨 · 묶음 · 묶음 안 순서(`order`) · 설명(`description?`) · 기본값(`{ general, manager }`) · 개인정보). 묶음의 순서는 core 가 정한다(07-permissions 기본값 표 순서). `Area` 는 U-2 에서 먼저 정의한다(05-questions U2-3) | `visibilityFieldsOf()` | 최고 관리자 설정 › 정보 공개 범위 |
 | **`managedBy`** | 사람들이 관리 책임자로 맡은 객체 목록. 칸은 여러 사람 단위로 받는다 — `(ctx, personIds) => Map<personId, Item[]>`, `Item = { kind: 'asset' \| 'software' \| 'shared', id, label, href }`(05-questions U2-2) | `managedByOf(ctx, personIds)` | 최고 관리자 설정 › 사용자별 권한 |
 
@@ -108,6 +108,7 @@ modules/*/slot.ts  →  modules/index.ts  →  core/slots.ts  →  사이드바 
 |---|---|---|---|
 | 권한 그룹 · 실제 권한 · 정보 공개 범위 값 | core (`core/domain/auth`, `core/app/access`) | — | `requireCtx()` 가 요청마다 읽는다. 접근 통제 표를 core 에 둔 것과 같다(02-data-model) |
 | 일반 · 관리자 · 최고 관리자 설정 화면의 틀 | core (`app/[locale]/settings/*` · `app/[locale]/admin/*`) | `navs` · `settings` · `visibility` · `managedBy` | 여러 모듈의 항목을 모아 그린다 |
+| 회사 정보 · 받을 알림(끈 알림) · 화면 안내 (U-6) | core (`core/app/settings`) | `managedBy`(받을 알림의 "관리 책임자" 꼬리표) | `app_setting` · `notification_mute` · `user_pref` 가 core 표다. 화면 안내 조각은 `core/ui` 에 두고 모듈 화면이 끼운다 |
 | 접속 보안 탭 | `ip-guard` (층 2) | — | 지금 IP 제한 화면 그대로. 탭의 `group` 만 관리자 설정으로 옮긴다 |
 | 알림 · Slack 탭 | core (`core/app/notify`) | — | 받는 계정 · 채널 설정이 core 표다 |
 | 소프트웨어 관리 책임자 · 할당·해제 요청 · 기본 라이선스 · 직무 기본 라이선스 요청(스케줄 작업, 7-9) | `account` (층 1) | `directory.reads` | 계정·플랜을 가진 모듈. 입사 · 직무 변경을 `directory` 가 알리지 않고 `account` 가 `jobAssignedAt` 을 읽어 만든다 — 아래 층이 위 층을 부르지 않는다 |

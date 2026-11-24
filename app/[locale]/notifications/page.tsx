@@ -1,13 +1,12 @@
-// 알림함(screens.md "알림함", 03-flows 17). 나에게 온 알림만 보인다. 시스템 운영자에게는 아래에
-// "받는 계정 정하기" 표가 더 보인다(03-decisions E-6) — 새 화면을 만들지 않는다.
+// 알림함(screens.md "알림함", 03-flows 17). 나에게 온 알림만 보인다. 받는 계정 정하기는 관리자 설정 › 알림 · Slack 으로
+// 옮겼다(2026-11-23 — E-6 대체, 단계 U-6).
 import { notFound } from 'next/navigation'
 import { requireCtx } from '@/core/auth/require-ctx'
-import { canAssignNotification, canReadInbox } from '@/core/domain/auth/policy'
+import { canReadInbox } from '@/core/domain/auth/policy'
 import { NOTIFY_KINDS, isNotifyKind } from '@/core/domain/notify/kinds'
-import { listInbox, listReceiverRows } from '@/core/app/notify/inbox'
+import { listInbox } from '@/core/app/notify/inbox'
 import { common, inboxText as t } from '@/core/locales/ko'
 import { InboxList } from '@/core/ui/inbox-list'
-import { ReceiverTable } from '@/core/ui/receiver-table'
 
 export default async function NotificationsPage(props: {
   params: Promise<{ locale: string }>
@@ -19,10 +18,7 @@ export default async function NotificationsPage(props: {
   const q = await props.searchParams
   const kind = isNotifyKind(q.kind) ? q.kind : undefined
 
-  const [inbox, rows] = await Promise.all([
-    listInbox(ctx, { unreadOnly: q.unread === '1', kind }),
-    canAssignNotification(ctx) ? listReceiverRows(ctx) : Promise.resolve(null),
-  ])
+  const inbox = await listInbox(ctx, { unreadOnly: q.unread === '1', kind })
 
   return (
     <section className="inbox-page">
@@ -56,8 +52,6 @@ export default async function NotificationsPage(props: {
       </form>
 
       <InboxList items={inbox.items} unread={inbox.unread} />
-
-      {rows && <ReceiverTable rows={rows} />}
     </section>
   )
 }

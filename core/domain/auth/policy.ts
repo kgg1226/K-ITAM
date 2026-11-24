@@ -252,8 +252,29 @@ export const canSetSuperadmin = (ctx: Ctx) => isSuperadmin(ctx)
  */
 export const canReadInbox = (_ctx: Ctx) => true
 
-/** 알림 받는 계정 정하기 — `notify` 수정(07-permissions "알림 수신 계정 지정 · Slack 발송 종류"). */
+/**
+ * 알림 받는 계정 정하기 · Slack 발송 켜기 · 끄기 · 시험 발송 — `notify` 수정
+ * (07-permissions "알림 수신 계정 지정 · Slack 발송 종류 · 시험 발송").
+ */
 export const canAssignNotification = (ctx: Ctx) => canEdit(ctx, 'notify')
+
+// ── 관리자 설정 (단계 U-6, screens.md "관리자 설정") ─────────────────
+
+/** 관리자 설정 › 알림 · Slack 탭 — `notify` 조회. 조회만이면 "조회" 꼬리표를 달고 저장 단추를 두지 않는다. */
+export const canReadNotifySettings = (ctx: Ctx) => canRead(ctx, 'notify')
+
+/** 관리자 설정 › 회사 정보 탭 — `company` 조회. */
+export const canReadCompany = (ctx: Ctx) => canRead(ctx, 'company')
+
+/** 회사명 · 자산번호 양식 저장 — `company` 수정(07-permissions). 아이콘은 단계 U 밖이다(05-questions U6-3). */
+export const canEditCompany = (ctx: Ctx) => canEdit(ctx, 'company')
+
+/**
+ * 프로필 메뉴의 "관리자 설정" — **탭이 하나라도 열릴 때만**. 열 수 없는 메뉴는 올리지 않는다(rulebook 04-ui).
+ * 탭은 회사 정보 · 알림 · Slack · 접속 보안 셋이다.
+ */
+export const canOpenAdminSettings = (ctx: Ctx) =>
+  canReadCompany(ctx) || canReadNotifySettings(ctx) || canReadIpGuard(ctx)
 
 /**
  * 알림 종류마다 받는 사람을 고르는 규칙(03-flows 17 의 "받을 수 있는 권한" 칸).

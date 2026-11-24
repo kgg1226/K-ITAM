@@ -19,7 +19,7 @@ vi.mock('@/modules', () => {
           { place: 'dashboard.main', order: 20, load: async () => ({ default: () => 'm1-main' }) },
           { place: 'asset.detail', order: 1, load: async () => ({ default: () => 'm1-asset' }) },
         ],
-        settings: [{ label: '접속 보안', path: '관리자 설정 › 접속 보안', href: '/settings/ip', keywords: ['IP'], can: (c: Ctx) => c.role === 'SUPERADMIN' }],
+        settings: [{ label: '접속 보안', path: '관리자 설정 › 접속 보안', description: '허용 IP', href: '/settings/ip', keywords: ['IP'], can: (c: Ctx) => c.role === 'SUPERADMIN' }],
         visibility: [field('person.email', '임직원', 2), field('software.holder', '소프트웨어', 4)],
         managedBy: async (_c: Ctx, ids: string[]) =>
           new Map(ids.filter((i) => i === 'p1').map((i) => [i, [{ kind: 'software', id: 's1', label: 'Figma', href: '/software/s1' }]])),
@@ -28,7 +28,7 @@ vi.mock('@/modules', () => {
         id: 'm2',
         layer: 2,
         panels: [{ place: 'dashboard.main', order: 10, can: (c: Ctx) => c.role === 'SUPERADMIN', load: async () => ({ default: () => 'm2-main' }) }],
-        settings: [{ label: 'Slack 연결', path: '관리자 설정 › 알림 · Slack', href: '/settings/admin', keywords: ['슬랙'] }],
+        settings: [{ label: 'Slack 연결', path: '관리자 설정 › 알림 · Slack', description: '시험 발송', href: '/settings/admin', keywords: ['슬랙'] }],
         visibility: [field('asset.serial', '하드웨어 자산', 3), field('software.seats', '소프트웨어', 1)],
         managedBy: async (_c: Ctx, ids: string[]) =>
           new Map(ids.map((i) => [i, [{ kind: 'asset', id: `a-${i}`, label: 'LT-0001', href: '/assets/a' }]])),
@@ -53,11 +53,18 @@ describe('panelsOf — 그 자리의 조각, 볼 수 있는 것만, 순서대로
 })
 
 describe('settingsOf — 권한으로 거른 목록만 내려보낸다', () => {
+  const fromModules = (list: { href: string }[]) => list.filter((i) => i.href === '/settings/ip' || i.href === '/settings/admin')
   it('막힌 항목은 목록에 없고, can 은 화면으로 나가지 않는다', () => {
-    expect(settingsOf(user).map((i) => i.label)).toEqual(['Slack 연결'])
+    expect(fromModules(settingsOf(user)).map((i) => i.href)).toEqual(['/settings/admin'])
     const all = settingsOf(su)
-    expect(all.map((i) => i.label)).toEqual(['Slack 연결', '접속 보안'])
+    expect(fromModules(all).map((i) => i.href)).toEqual(['/settings/ip', '/settings/admin'])
     expect(all.every((i) => !('can' in i))).toBe(true)
+  })
+  it('core 의 설정도 같이 모은다 — 권한 없는 사람에게는 일반 설정만, 묶음은 일반 → 관리자 → 최고 관리자 순서', () => {
+    const mine = settingsOf(user).filter((i) => !fromModules([i]).length)
+    expect([...new Set(mine.map((i) => i.path))]).toEqual(['일반 설정'])
+    const heads = settingsOf(su).map((i) => i.path.split(' › ')[0])
+    expect([...new Set(heads)]).toEqual(['일반 설정', '관리자 설정', '최고 관리자 설정'])
   })
 })
 

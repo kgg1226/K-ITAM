@@ -3,7 +3,10 @@ import type { ReactNode } from 'react'
 import { slots } from '@/modules'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { sortFields, type FieldSpec } from '@/core/domain/auth/visibility'
-import { canManagePermissions, canReadChangeLog } from '@/core/domain/auth/policy'
+import {
+  canAssignNotification, canEditCompany, canManagePermissions, canOpenAdminSettings, canReadChangeLog, canReadCompany,
+  canReadNotifySettings,
+} from '@/core/domain/auth/policy'
 import type { NavIcon, NavMatch } from '@/core/domain/nav'
 
 export type NavItem = {
@@ -26,6 +29,11 @@ export type NavItem = {
   tab?: string
   /** 사이드바 · 프로필 메뉴의 그림(화면 시안 v1.6). 그림은 core 가 그린다 — 모듈은 이름만 고른다. */
   icon?: NavIcon
+  /**
+   * 그 탭에서 저장할 수 있는가. 볼 수는 있으나(`can`) 이것이 거짓이면 탭에 **"조회" 꼬리표**를 단다(screens.md "관리자 설정",
+   * 단계 U-6). 비우면 꼬리표를 달지 않는다. `policy.ts` 의 `can*` 을 꽂는다.
+   */
+  edit?: (ctx: Ctx) => boolean
 }
 
 /**
@@ -93,8 +101,10 @@ export type Panel = {
 
 export type SettingItem = {
   label: string
-  /** 어느 설정 › 어느 탭 — 검색 결과에 위치로 보인다 */
+  /** 어느 설정 › 어느 탭 — 검색 결과에 위치로 보인다(예: "관리자 설정 › 알림 · Slack"). 첫 칸이 설정 이름이다 */
   path: string
+  /** 한 줄 설명 — 검색 결과에서 설정 이름 옆에 보인다(screens.md "설정 검색", 2026-11-24 U-6) */
+  description: string
   href: string
   /** 이름 말고도 찾힐 말(예: "Slack" 과 "슬랙") */
   keywords: string[]
@@ -131,6 +141,11 @@ const coreNavs: NavItem[] = [
   { label: '변경 이력', href: '/settings/changes', order: 95, can: canReadChangeLog, icon: 'history' },
   // 100 이상은 사이드바가 아니라 프로필 메뉴에 든다. 화면 테마는 개인 설정이라 누구나 연다.
   { label: '일반 설정', href: '/settings', order: 100, icon: 'settings' },
+  // 관리자 설정(screens.md, 단계 U-6) — 탭이 하나라도 열릴 때만 프로필 메뉴에 오른다. 머리(/settings/admin)는 볼 수 있는 첫 탭으로
+  // 보낼 뿐이라 탭 줄에는 그리지 않는다. 접속 보안(110.3)은 ip-guard 가 group 으로 끼운다(rulebook 04-ui).
+  { label: '관리자 설정', href: '/settings/admin', order: 110, can: canOpenAdminSettings, icon: 'settings' },
+  { label: '회사 정보', href: '/settings/admin/company', order: 110.1, group: '/settings/admin', can: canReadCompany, edit: canEditCompany },
+  { label: '알림 · Slack', href: '/settings/admin/notify', order: 110.2, group: '/settings/admin', can: canReadNotifySettings, edit: canAssignNotification },
   // 최고 관리자 설정(screens.md, 03-flows 22) — 권한 관리 한 흐름이라 탭으로 묶는다. 최고 관리자만 본다.
   // 정보 공개 범위 탭은 그 화면을 만드는 U-4 가 더한다 — 열 수 없는 탭은 올리지 않는다(05-questions U1-C3).
   { label: '최고 관리자 설정', tab: '사용자별 권한', href: '/admin/users', order: 120, can: canManagePermissions, icon: 'login' },
@@ -268,6 +283,16 @@ export function tabsOf(ctx: Ctx, href: string): NavItem[] {
 }
 
 /**
+ * 관리자 설정의 탭(screens.md "관리자 설정", 단계 U-6). 머리(`/settings/admin`)는 볼 수 있는 첫 탭으로 보낼 뿐이라 빼고,
+ * 저장할 수 없는 탭에는 `readOnly` 를 단다 — 화면이 "조회" 꼬리표를 붙인다.
+ */
+export function adminSettingsTabs(ctx: Ctx): { href: string; label: string; readOnly: boolean }[] {
+  return tabsOf(ctx, '/settings/admin')
+    .filter((n) => n.href !== '/settings/admin')
+    .map((n) => ({ href: n.href, label: n.tab ?? n.label, readOnly: n.edit ? !n.edit(ctx) : false }))
+}
+
+/**
  * 모듈에 속하지 않는 작업. 환율 수집과 알림 발송·알림 기록 정리는 어느 모듈의 것도 아니다.
  * 함수는 호출 시점에 가져온다 — 여기서 미리 import 하면 스케줄러를 쓰지 않는
  * 요청 경로까지 그 코드를 끌고 간다.
@@ -327,13 +352,43 @@ export function panelsOf(ctx: Ctx, place: PanelPlace): Panel[] {
     .sort((a, b) => a.order - b.order)
 }
 
-/** 설정 검색의 대상 — **권한으로 거른 목록만** 내려보낸다(step-U U-6). 이름순. */
+/**
+ * core 가 가진 설정의 검색 항목(screens.md "설정", 단계 U-6). 모듈의 것(`Slot.settings`)과 같은 모양이다.
+ * 한글 · 영문 표기는 검색이 같은 말로 본다(`core/domain/settings-search.ts`) — 한쪽만 적어도 된다.
+ */
+const coreSettings: SettingItem[] = [
+  { label: '화면 테마', path: '일반 설정', description: '라이트 · 다크 · 기기 설정 따름 가운데 고릅니다', href: '/settings#theme', keywords: ['theme', 'dark', 'light', '화면 색'] },
+  { label: '받을 알림', path: '일반 설정', description: '본인이 받는 알림을 켜고 끕니다', href: '/settings#notify', keywords: ['알림 끄기', 'mute', 'notification', 'slack'] },
+  { label: '화면 안내', path: '일반 설정', description: '닫아 둔 화면 안내를 다시 봅니다', href: '/settings#guides', keywords: ['사용 안내', '도움말', 'guide'] },
+  { label: '회사명', path: '관리자 설정 › 회사 정보', description: '로그인 화면 제목 아래에 보이는 회사 이름', href: '/settings/admin/company#company-name', keywords: ['회사', 'company'], can: canReadCompany },
+  { label: '자산번호 양식', path: '관리자 설정 › 회사 정보', description: '새 자산에 붙는 번호의 모양과 일련번호', href: '/settings/admin/company#asset-no', keywords: ['자산번호', '번호', 'asset number', 'seq'], can: canReadCompany },
+  { label: '알림 수신 계정', path: '관리자 설정 › 알림 · Slack', description: '알림 종류마다 받는 계정을 정합니다', href: '/settings/admin/notify#receivers', keywords: ['받는 계정', '수신', 'notification'], can: canReadNotifySettings },
+  { label: 'Slack 발송', path: '관리자 설정 › 알림 · Slack', description: '알림 종류별 Slack 발송 켜기 · 끄기', href: '/settings/admin/notify#receivers', keywords: ['channel', '채널'], can: canReadNotifySettings },
+  { label: 'Slack 연결', path: '관리자 설정 › 알림 · Slack', description: '연결 상태와 시험 발송', href: '/settings/admin/notify#slack', keywords: ['webhook', '시험 발송', '연결 상태'], can: canReadNotifySettings },
+  { label: '사용자별 권한', path: '최고 관리자 설정', description: '사람마다 권한 그룹 · 개별 권한 · IP 제한 적용을 정합니다', href: '/admin/users', keywords: ['권한', '권한 부여', '계정 만들기', 'ip 제한 적용', '최고 관리자 지정'], can: canManagePermissions },
+  { label: '권한 그룹', path: '최고 관리자 설정', description: '권한 그룹을 만들고 항목별 단계를 정합니다', href: '/admin/groups', keywords: ['그룹', 'group'], can: canManagePermissions },
+  { label: '정보 공개 범위', path: '최고 관리자 설정', description: '정보마다 일반 사용자 · 관리 책임자에게 보일지 정합니다', href: '/admin/visibility', keywords: ['공개', '숨김', '개인정보', 'visibility'], can: canManagePermissions },
+  { label: '권한 변경 기록', path: '최고 관리자 설정', description: '권한 변경 이력과 실제 권한 내보내기', href: '/admin/log', keywords: ['기록', '내보내기', '권한 검토', 'csv'], can: canManagePermissions },
+]
+
+/** 검색 결과의 묶음 순서 — 일반 설정 → 관리자 설정 → 최고 관리자 설정. 묶음 안은 적은 순서다. */
+const SETTINGS_RANK = ['일반 설정', '관리자 설정', '최고 관리자 설정']
+const rankOf = (path: string) => {
+  const i = SETTINGS_RANK.indexOf(path.split(' › ')[0]!)
+  return i < 0 ? SETTINGS_RANK.length : i
+}
+
+/**
+ * 설정 검색의 대상 — core 와 모듈의 항목을 합쳐 **권한으로 거른 목록만** 내려보낸다(step-U U-6). 숨긴 메뉴가 검색으로
+ * 드러나지 않는다. `can` 은 화면으로 나가지 않는다.
+ */
 export function settingsOf(ctx: Ctx): Omit<SettingItem, 'can'>[] {
-  return slots
-    .flatMap((s) => s.settings ?? [])
+  return [...coreSettings, ...slots.flatMap((s) => s.settings ?? [])]
     .filter((i) => !i.can || i.can(ctx))
-    .map(({ label, path, href, keywords }) => ({ label, path, href, keywords }))
-    .sort((a, b) => a.label.localeCompare(b.label))
+    .map(({ label, path, description, href, keywords }) => ({ label, path, description, href, keywords }))
+    .map((item, at) => ({ item, at }))
+    .sort((a, b) => rankOf(a.item.path) - rankOf(b.item.path) || a.at - b.at)
+    .map(({ item }) => item)
 }
 
 /** 모든 모듈이 선언한 정보 — 묶음 순서(core)와 묶음 안 순서로 늘어놓는다. 최고 관리자 설정이 그린다. */
