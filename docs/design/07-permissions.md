@@ -465,22 +465,35 @@ it('숨긴 정보로 거르는 질의는 필터가 무시된다', ...)
 
 | 항목 | 값 | 근거 |
 |---|---|---|
-| 세션 만료 | 8시간 | 업무 시간 한 번 |
-| 유휴 타임아웃 | 30분 | 자리를 비운 채 열려 있지 않게 |
-| 갱신 | 활동이 있으면 유휴 시간만 초기화. 8시간은 연장하지 않음 | |
+| 세션 만료 | 8시간 — 로그인한 시각(`session.createdAt`)부터 센다 | 업무 시간 한 번 |
+| 유휴 타임아웃 | 30분 — 활동은 5분 단위로 기록하므로 실제로는 25 ~ 30분 사이에 끊긴다 | 자리를 비운 채 열려 있지 않게 |
+| 갱신 | 활동이 있으면 유휴 시간만 초기화. 8시간은 연장하지 않음. 사람이 누르지 않은 자동 요청(주기적 새로 고침)은 활동으로 치지 않는다 | |
 | 동시 세션 | 허용. 다만 기기 목록에서 개별 종료 가능 | |
 | 비밀번호 변경 시 | 다른 세션 전부 종료 (`revokeOtherSessions: true`) | |
 | 권한 변경 시 | 권한 그룹·개별 권한·공개 범위는 **다음 요청부터** 적용된다(요청마다 읽는다). 최고 관리자 지정·해제 때만 그 사용자의 세션 전부 종료 | 바뀐 권한이 즉시 적용되어야 함 |
 | 퇴사 처리 시 | 그 사용자의 세션 전부 종료 | |
 
-Better Auth 설정에 넣는다.
+넣는 곳은 둘이다(2026-11-24 05-questions U6-4 — 앞의 예시 `expiresIn: 8시간 · updateAge: 30분` 은 쓰는 동안 8시간을 계속 밀어 위 표와 어긋났다. 기획의 잘못이다).
+
+| 정책 | 넣는 곳 | 방법 |
+|---|---|---|
+| 유휴 30분 | `lib/auth.ts` 의 Better Auth `session` | 만료를 30분으로 두고, 쓰는 동안 5분마다 한 번 민다(DB 쓰기도 5분에 한 번) |
+| 8시간 | `proxy.ts` — 요청마다 세션을 읽는 한 곳 | `getSession` 뒤에 `session.createdAt` 이 8시간을 넘었으면 그 세션을 지우고 로그인 화면으로 보낸다(api 는 401). 판정은 `core/domain/auth/session.ts` 의 순수 함수 하나 |
+| 자동 요청 | 그 요청을 만드는 곳 | `getSession({ query: { disableRefresh: true } })` — 지금은 그런 요청이 없다 |
 
 ```ts
+// lib/auth.ts
 session: {
-  expiresIn: 60 * 60 * 8,
-  updateAge: 60 * 30,
+  expiresIn: SESSION_IDLE_SEC,   // 60 * 30
+  updateAge: SESSION_TOUCH_SEC,  // 60 * 5
 },
+
+// core/domain/auth/session.ts — 라이브러리 없이(절대 규칙 5)
+export const SESSION_MAX_MS = 8 * 60 * 60 * 1000
+export const isSessionTooOld = (createdAt: Date, now: Date) => now.getTime() - createdAt.getTime() >= SESSION_MAX_MS
 ```
+
+**배포할 때 남은 세션을 따로 지우지 않는다.** 지금 쓰는 7일짜리 세션은 로그인한 지 8시간이 넘었으므로 다음 요청에서 8시간 판정이 끊는다 — 모두 한 번 다시 로그인한다.
 
 ## ISMS-P 관점
 
