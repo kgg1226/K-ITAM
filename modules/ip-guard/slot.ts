@@ -14,7 +14,7 @@ export const slot: Slot = {
   settings: [
     { label: '허용 IP', path: '관리자 설정 › 접속 보안', description: '접속을 허용할 IP 목록과 IP 제한 켜기 · 끄기', href: '/settings/ip#allow', keywords: ['ip', 'ip 제한', '접속', '허용 목록', 'allowlist'], can: canReadIpGuard },
     { label: '자동 차단', path: '관리자 설정 › 접속 보안', description: '로그인 실패로 막힌 IP 의 해제 · 영구 전환', href: '/settings/ip#blocks', keywords: ['차단', 'block', 'ip'], can: canReadIpGuard },
-    // 세션 정책 줄과 "세션" 검색 항목은 U-6a(세션 설정을 코드에 넣는 작업) 뒤에 더한다(05-questions U6-4 (가), step-U).
+    { label: '세션 정책', path: '관리자 설정 › 접속 보안', description: '세션 만료 8시간 · 유휴 30분(고정, 표시만)', href: '/settings/ip#session', keywords: ['session', '로그인 유지', '자동 로그아웃', '타임아웃', 'timeout'], can: canReadIpGuard },
   ],
   jobs: [
     {
