@@ -9,6 +9,8 @@ import type { NotifyKind } from '@/core/domain/notify/kinds'
 // 이 파일은 순수 값만 둔다. 모듈도 외부 라이브러리도 import 하지 않는다.
 
 export const common = {
+  /** 화면 조각 하나를 불러오지 못했을 때 그 자리에 둔다(05-questions U2-1). 나머지 화면은 그대로다. */
+  panelFailed: '불러오지 못했습니다.',
   /** 보안 등급의 화면 말(03-decisions 7-2). 점수와 합계는 보이지 않는다. */
   securityGrade: (g: 1 | 2 | 3) => `${g}등급`,
   // ── 동작 ──────────────────────────────────────────
