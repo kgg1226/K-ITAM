@@ -1054,3 +1054,41 @@ flowchart LR
 **로그인 계정과 사람 잇기.** 지금은 `user.personId` 를 채우는 곳이 없어 퇴사 처리가 이메일로 찾는다(18). 관리 책임자 판정에는 `ctx.personId` 가 필요하므로 둘 다 한다 — 권한 부여가 `personId` 를 채우고, `requireCtx()` 는 `personId` 가 비어 있으면 **같은 이메일(대소문자 무시)의 재직자**로 채운다. 이메일이 같은 사람이 없으면 비워 둔다 — 그 계정은 관리 책임자가 될 수 없다.
 
 **마이그레이션.** `ADMIN` 계정은 `USER` 로 바꾸고 기본 그룹 "자산 담당자"(07-permissions 의 기본값)에 넣는다. 옮긴 사실을 `permission_change`(`kind = GROUP_MEMBER`, 사유 "역할을 권한 그룹으로 옮김")에 사람마다 한 줄씩 남긴다.
+
+## 23 기본 속성 템플릿 (2026-11-24, 형운님)
+
+속성 정의 화면에서 **자산 관리에 자주 쓰는 속성 묶음을 골라 지금 분류에 한 번에 추가**한다. 아직 만들지 않은 종류의 분류라도 시작점을 준다. 템플릿은 평소에 보이지 않고, 속성 정의 화면의 "기본 속성 템플릿" 단추(빈 분류에서는 "기본 속성 템플릿에서 가져오기")를 누르면 오른쪽 패널로 열린다. 가져온 뒤 더 필요한 칸은 담당자가 직접 추가한다.
+
+```mermaid
+flowchart LR
+  A["속성 정의 · 분류 고름"] --> B["기본 속성 템플릿 단추"]
+  B --> C["오른쪽 패널 · 템플릿 고름"]
+  C --> D["항목 고르기<br/>이미 있는 키는 고를 수 없음"]
+  D --> E["선택한 n개 추가<br/>한 트랜잭션 · ATTR_CREATE n줄"]
+  E --> F["담당자가 칸을 더하거나 고침"]
+```
+
+| 무엇 | 규칙 |
+|---|---|
+| 템플릿의 자리 | **코드의 상수**다 — `modules/classification/templates.ts`. 표를 두지 않는다. 고치려면 이 문서의 아래 표부터 고치고 코드를 맞춘다 |
+| 권한 | `classification` 수정(속성 추가와 같다). 패널은 그 권한이 있을 때만 보인다 |
+| 고를 수 없는 줄 | 지금 분류나 상위 분류에 **같은 키**가 이미 있는 줄 — "이미 있음" · "{상위}에서 물려받음" 으로 보인다. 예약 키 · 라벨(02-data-model "자산의 고정 칸과 같은 키·라벨을 쓰지 않는다")은 템플릿에 넣지 않는다 |
+| 추가 | 고른 줄을 `attr_def` 로 만든다. 순서는 지금 분류의 마지막 뒤로, 템플릿의 순서대로 붙인다. **한 트랜잭션**이고 줄마다 `change_log`(`ATTR_CREATE`, `source = ui`)를 남기며, `after` 에 `template: "{템플릿 이름}"` 을 함께 적는다 |
+| 가져온 뒤 | 직접 추가한 칸과 똑같다 — 고치고 지울 수 있다. 템플릿과의 연결은 남기지 않는다(템플릿을 고쳐도 이미 가져온 칸은 바뀌지 않는다) |
+
+**템플릿 여덟**(리뷰 초안 — 형운님이 캔버스에서 고치실 수 있다). 형식은 `text` · `number` · `select` · `date` · `boolean` 다섯뿐이다.
+
+| 템플릿 | 속성 (키 · 라벨 · 형식) |
+|---|---|
+| 문서 | `storage_location` 보관 위치 · text / `doc_format` 형태 · select(전자 · 종이) / `confidentiality` 기밀 구분 · select(공개 · 내부 · 대외비) / `contains_pii` 개인정보 포함 · boolean / `retention` 보존 기간 · select(1년 · 3년 · 5년 · 영구) / `owner_dept` 관리 부서 · text |
+| 노트북 · 데스크톱 | `maker` 제조사 · text(필수) / `cpu` CPU · text / `ram` 메모리 · select(8 · 16 · 32 · 64 GB) / `storage` 저장 공간 · select(256 GB · 512 GB · 1 TB · 2 TB) / `mdm` MDM 등록 · boolean / `disk_enc` 디스크 암호화 · boolean / `mac_address` MAC 주소 · text / `purchase_vendor` 구매처 · text |
+| 모니터 | `maker` 제조사 · text(필수) / `screen_inch` 화면 크기(인치) · number / `resolution` 해상도 · select(FHD · QHD · 4K · 5K) / `ports` 입력 단자 · text |
+| 모바일 | `maker` 제조사 · text(필수) / `storage` 저장 공간 · select(128 GB · 256 GB · 512 GB) / `mdm` MDM 등록 · boolean / `imei` 단말 식별번호(IMEI) · text |
+| 서버 · 네트워크 | `maker` 제조사 · text(필수) / `install_location` 설치 위치 · text / `rack` 랙 위치 · text / `mgmt_ip` 관리 IP · text / `firmware` 펌웨어 버전 · text |
+| 소프트웨어 (설치형) | `vendor` 공급사 · text / `license_type` 라이선스 형태 · select(영구 · 구독 · 오픈소스) / `sw_version` 버전 · text / `install_count` 설치 수 · number / `license_key_location` 라이선스 키 보관 위치 · text |
+| 클라우드 | `provider` 제공자 · select(AWS · GCP · Azure · 기타) / `cloud_account` 계정 ID · text / `region` 리전 · text / `resource_type` 자원 종류 · text / `environment` 환경 · select(운영 · 검증 · 개발) / `stores_pii` 개인정보 저장 · boolean / `backup` 백업 · boolean |
+| 도메인 | `registrar` 등록 기관 · text / `domain_expires` 만료일 · date / `auto_renew` 자동 갱신 · boolean / `dns_provider` DNS 관리처 · text / `ssl_expires` SSL 인증서 만료일 · date |
+
+- **비밀 값은 템플릿에 넣지 않는다.** 라이선스 키 · 계정 비밀번호 대신 "보관 위치" 를 적는다(절대 규칙 9 의 취지).
+- 키는 `modules/classification/rules.ts` 의 키 규칙(`/^[a-z][a-z0-9_]{0,29}$/`)을 지킨다. 아키텍처 검사가 템플릿의 키 · 형식 · 예약 키를 확인한다.
+
