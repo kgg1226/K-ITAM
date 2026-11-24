@@ -138,6 +138,8 @@ const CORE_TABLE: Record<string, string> = {
   loginLock: '로그인을 막은 계정. 퇴사 처리가 core/app/account/lock.ts 의 창구로 넣고, 로그인 뒤처리(core/app/access/sign-in)가 읽는다(03-flows 18)',
   notificationReceiver: '알림 받는 계정. 시스템 운영자가 core/app/notify 의 받는 계정 창구로만 정한다(03-flows 17)',
   notificationInbox: '알림함. notify() 가 알림과 한 트랜잭션에서 만들고, 읽음은 core/app/notify 의 알림함 창구로만 고친다',
+  notificationMute: '끈 알림. 본인이 core/app/settings 의 받을 알림 창구로 끄고, notify() 가 받는 사람을 고를 때 읽는다(03-flows 17)',
+  userPref: '개인 설정(닫아 둔 화면 안내). 본인이 core/app/settings 의 창구로만 고친다',
   changeLog: '변경 이력. core/app/record/change-log 의 writeChangeLog() 로만 쓴다',
   appSetting: '앱 설정(자산번호 양식 등). core/app 만 읽고 쓴다',
 }

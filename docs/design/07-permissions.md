@@ -123,9 +123,11 @@
 | IP 제한 설정 · 차단 해제·영구 전환 | — | `access_security` 수정은 허용 IP 추가 · 차단 해제 · 영구 전환. 허용 IP 고치기 · 지우기 · 전체 끄기 · 유예 확인은 최고 관리자(03-decisions 8-1) |
 | 권한 관리 | — | 최고 관리자 |
 | 알림함 조회 · 읽음 표시 | — | **자기에게 온 것만.** 받을 알림이 하나라도 있는 사람에게 메뉴가 보인다 |
-| 알림 수신 계정 지정 · Slack 발송 종류 | — | `notify` 수정 |
-| 일반 설정 | **모두** — 자기 설정만 | — |
-| 회사명·아이콘·자산번호 양식 | — | `company` 수정 |
+| 알림 · Slack 탭 조회(받는 계정 · Slack 발송 · 연결 상태) | — | `notify` 조회 |
+| 알림 수신 계정 지정 · Slack 발송 종류 · 시험 발송 | — | `notify` 수정 |
+| 일반 설정(화면 테마 · 받을 알림 끄기 · 화면 안내 다시 보기) | **모두** — 자기 설정만. 받을 알림은 수신 계정으로 받는 종류만 끈다 | — |
+| 회사 정보 탭 조회 | — | `company` 조회 |
+| 회사명·자산번호 양식 (아이콘은 단계 U 밖 — 05-questions U6-3) | — | `company` 수정 |
 
 **메뉴와 탭은 위 칸의 `can*` 함수로 가린다**(rulebook 04-ui). 누르면 404 가 나는 메뉴를 보이지 않는다.
 
@@ -283,6 +285,11 @@ export const canAssignManager = (ctx: Ctx) => isSuperadmin(ctx) // 관리 책임
 export const canAcceptManager = (ctx: Ctx, o: { managerPendingId: string | null }) =>
   ctx.personId !== null && o.managerPendingId === ctx.personId
 export const canReleaseBlock = (ctx: Ctx) => canEdit(ctx, 'access_security')
+export const canReadCompany = (ctx: Ctx) => canRead(ctx, 'company') // 관리자 설정 › 회사 정보 탭(조회 꼬리표)
+export const canEditCompany = (ctx: Ctx) => canEdit(ctx, 'company') // 회사명 · 자산번호 양식 저장
+export const canReadNotifySettings = (ctx: Ctx) => canRead(ctx, 'notify') // 알림 · Slack 탭. 수신 계정 지정 · Slack 발송 · 시험 발송은 canAssignNotification(notify 수정)
+/** 프로필 메뉴의 "관리자 설정" — 탭이 하나라도 열릴 때만(열 수 없는 메뉴는 올리지 않는다) */
+export const canOpenAdminSettings = (ctx: Ctx) => canReadCompany(ctx) || canReadNotifySettings(ctx) || canReadIpGuard(ctx)
 export const canReadInbox = (_ctx: Ctx) => true // 알림함은 늘 자기 줄만 읽는다(05-questions X-5)
 /** 할당 · 해제 요청 보내기와 자기 요청 취소 — 자기 것만(05-questions U5-8). 권한 항목과 관계없다 */
 export const canRequestAccount = (ctx: Ctx, req: { personId: string }) =>
@@ -313,7 +320,7 @@ export const canSeeField = (ctx: Ctx, f: FieldSpec, o?: { managerId: string | nu
 }
 ```
 
-- **이름 예외**(2026-11-24, 05-questions X-2). 아래는 "이름과 호출 지점은 그대로" 의 예외로 새로 두거나 나눈다 — `canRegisterAsset`(객체 없는 등록 · 목록 단추), `canDeleteAttachment`(올리기와 지우기를 가름), `canManageJobGrade`(`canManageDirectory` 에서 직무를 뗌), `canReadIpGuard` · `canAddIpAllow`(8-1), `canSetSuperadmin`(8-2), `canAssignManager` · `canAcceptManager`(8-3), `canReceive`(역할 대신 항목으로 받는 사람을 고름), `canDeleteSoftware` · `canDeleteOrg` · `canDeleteJobRole` · `canDeleteClassification` · `canReadLoss` · `canReadAudit` · `canReadExports`(U3-9 — 조회 · 삭제 단계), `canRequestAccount`(U5-8 — 요청 보내기 · 자기 요청 취소). 다른 이름을 지어내지 않는다.
+- **이름 예외**(2026-11-24, 05-questions X-2). 아래는 "이름과 호출 지점은 그대로" 의 예외로 새로 두거나 나눈다 — `canRegisterAsset`(객체 없는 등록 · 목록 단추), `canDeleteAttachment`(올리기와 지우기를 가름), `canManageJobGrade`(`canManageDirectory` 에서 직무를 뗌), `canReadIpGuard` · `canAddIpAllow`(8-1), `canSetSuperadmin`(8-2), `canAssignManager` · `canAcceptManager`(8-3), `canReceive`(역할 대신 항목으로 받는 사람을 고름), `canDeleteSoftware` · `canDeleteOrg` · `canDeleteJobRole` · `canDeleteClassification` · `canReadLoss` · `canReadAudit` · `canReadExports`(U3-9 — 조회 · 삭제 단계), `canRequestAccount`(U5-8 — 요청 보내기 · 자기 요청 취소), `canReadCompany` · `canEditCompany` · `canReadNotifySettings` · `canOpenAdminSettings`(2026-11-24, U-6 — 관리자 설정의 탭과 "조회" 꼬리표. 시험 발송 · Slack 발송 켜기는 `canAssignNotification` 그대로). 다른 이름을 지어내지 않는다.
 - **`can*` 은 동기 그대로다.** 실제 권한과 공개 범위는 `requireCtx()` 가 세션을 읽을 때 함께 읽어 `Ctx` 에 싣는다(core 표 넷 + `app_setting` 한 줄). 판정은 메모리에서 끝난다.
 - **관리 책임자 목록을 `Ctx` 에 싣지 않는다.** 소프트웨어의 `managerId` 는 `account` 의 표라 core 가 읽으면 core 가 모듈을 알게 된다. 대신 판정 함수가 **객체를 받아** 그 객체의 `managerId` 를 본다 — `canReportLost` 가 `asset.holderId` 를 보던 것과 같다(절대 규칙 7).
 - 지금 객체를 받지 않는 함수(`canWriteAsset` 등)는 인자를 늘린다. 호출 지점은 이미 전부 남아 있으므로(아래 줄) 그 자리에 객체를 넘기면 된다.

@@ -92,6 +92,23 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
     'canReadIpGuard', 'canAddIpAllow', 'canAssignManager',
   ]
 
+  /**
+   * 관리자 설정의 새 판정(단계 U-6, 07-permissions "코드"). 자산 담당자는 회사 정보 · 알림 · Slack 을 **조회만** 한다 —
+   * 기본값이 `company` 조회 · `notify` 조회 · `access_security` 없음이다.
+   */
+  const ADMIN_SETTINGS: Record<string, boolean> = {
+    canReadCompany: true, canEditCompany: false, canReadNotifySettings: true, canOpenAdminSettings: true,
+  }
+
+  it('관리자 설정 — 자산 담당자는 회사 정보 · 알림 · Slack 탭을 보되 저장하지 못한다', () => {
+    for (const [n, want] of Object.entries(ADMIN_SETTINGS)) expect(call(n, am), n).toBe(want)
+    for (const n of Object.keys(ADMIN_SETTINGS)) expect(call(n, asSuper('u')), n).toBe(true)
+    // 아무 권한도 없는 사람에게는 관리자 설정이 열리지 않는다(프로필 메뉴에도 없다)
+    expect(call('canOpenAdminSettings', asCtx('u', {}))).toBe(false)
+    // 접속 보안 조회만 있어도 관리자 설정은 열린다 — 그 탭 하나만 보인다
+    expect(call('canOpenAdminSettings', asCtx('u', { access_security: 1 }))).toBe(true)
+  })
+
   it('옛 ADMIN 의 판정은 자산 담당자도 한다', () => {
     for (const n of WAS_ADMIN) expect(call(n, am), n).toBe(true)
   })
@@ -110,7 +127,7 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
     const always = ['canReadClassification', 'canReadDirectory', 'canReadAsset', 'canReadSoftware', 'canReadEol', 'canReadAttachment', 'canReadInbox']
     const special = ['isSuperadmin', 'isIpRestricted', 'canReceive', 'canSeeField', 'canAcceptManager', 'canRequestAccount', 'isAssignableKind']
     const exported = Object.entries(policy).filter(([, v]) => typeof v === 'function').map(([k]) => k).sort()
-    expect(exported).toEqual([...WAS_ADMIN, ...COST_EDIT, ...SUPER_ONLY, ...always, ...special].sort())
+    expect(exported).toEqual([...WAS_ADMIN, ...COST_EDIT, ...SUPER_ONLY, ...Object.keys(ADMIN_SETTINGS), ...always, ...special].sort())
   })
 
   it('마이그레이션이 넣는 "자산 담당자" 의 단계가 07-permissions 의 기본값과 같다', () => {

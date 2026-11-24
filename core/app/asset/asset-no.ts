@@ -3,8 +3,7 @@
 import type { Prisma } from '@prisma/client'
 import { Invalid } from '@/core/domain/errors'
 import { kstYear } from '@/core/domain/day'
-
-const DEFAULT_FORMAT = '{분류}-{YYYY}-{seq:4}'
+import { DEFAULT_ASSET_NO_FORMAT as DEFAULT_FORMAT, fillAssetNo } from '@/core/domain/asset-no-format'
 
 /**
  * `{분류}-{YYYY}-{seq:4}` 를 채운다.
@@ -26,10 +25,7 @@ export async function issueAssetNo(
 }
 
 export function render(format: string, classCode: string | null, seq: number): string {
-  const out = format
-    .replace('{분류}', classCode ?? 'GEN')
-    .replace('{YYYY}', String(kstYear()))
-    .replace(/\{seq:(\d+)\}/, (_m, w: string) => String(seq).padStart(Number(w), '0'))
+  const out = fillAssetNo(format, classCode, seq, kstYear())
 
   if (/[{}]/.test(out)) {
     // 잠금 충돌이 아니라 잘못된 입력이다. 관리자 설정에서 양식을 고쳐야 한다.
