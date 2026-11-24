@@ -185,7 +185,7 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | assetNoFormat | 예: `{분류}-{YYYY}-{seq:4}`. `{YYYY}` 는 **한국 달력 연도**다 (05-operations 시각 규정) |
 | assetNoSeq | 일련번호 카운터 |
 | notifyChannels | jsonb. 채널별로 보낼 알림 종류. 지금은 `{"slack": [...]}` 하나다 — **Slack 으로도 보낼 종류의 목록이 여기 한 곳에 있다**(5-2). 기본값은 5-2 의 기본 5종이고 마이그레이션이 넣는다. 코드는 이 값을 읽고, 목록을 따로 적지 않는다. 고치는 화면은 관리자 설정 › 알림 · Slack 이다(2026-11-23, U-22) |
-| visibility | jsonb. **정보 공개 범위**(2026-11-23, U-11). `{ "software.holder": { "user": false, "owner": true }, … }`. 키가 없으면 그 정보를 가진 모듈이 선언한 기본값을 쓴다. 잠근 정보의 키는 저장하지 않는다 — 들어와도 service 가 버린다. 바꾸면 `permission_change`(`VISIBILITY`)에 남는다 |
+| visibility | jsonb. **정보 공개 범위**(2026-11-23, U-11). `{ "software.holder": { "user": false, "owner": true }, … }`. 키가 없으면 그 정보를 가진 모듈이 선언한 기본값을 쓴다. 바꾸면 `permission_change`(`VISIBILITY`)에 남는다 |
 | updatedAt | |
 
 `ip_setting` 과 별개다. 저것은 접근 통제 전용이고 이것은 일반 설정이다.
