@@ -58,6 +58,7 @@
 | U-7 | X-1 · U7-1 ~ U7-6 | 캔버스 9-1 — 두 자리의 글자만(U7-6) |
 | U-7b | U7-7 | 없음 |
 | U-8 | U8-1 ~ U8-4 | 없음 |
+| U-8b | PR #68 "하지 않은 것" (리뷰 34) | 없음 |
 | U-9 | U9-1 · U9-2 | 없음 |
 | U-11 | 03-flows 23 (템플릿 여덟은 리뷰 초안 — 형운님이 캔버스에서 고치시면 반영) | 없음 |
 
@@ -170,6 +171,21 @@ U-7 과 다른 PR 로 올립니다. U-7 뒤에 합니다.
 **만들 것** — `job_default_plan` 표와 `software.companyWide` 칸, 직무 화면의 기본 라이선스 조각(`job.detail`), 임직원 상세 `/people/[id]`(directory 화면 + `lifecycle` · `account` 조각), 부여 근거 계산(직무 · 전사 공통 · 개별 요청). 직무 기본 라이선스 요청(03-decisions 7-9 — 3안): `person.jobAssignedAt` 칸, `account_request` 의 `source` · `jobRoleId` · 비워 둘 수 있는 `requestedBy` 와 부분 유니크, `account` 의 스케줄 작업 `account-default-requests`(05-operations "단계 U 에서 더할 작업" 을 위 표로 옮깁니다), 소프트웨어 상세 처리 대기 상자의 "직무 기본 · 자동" 꼬리표. 03-flows 21 "직무 기본 라이선스 요청" 그대로입니다. 직무 화면의 "기준 편집"(03-decisions 7-7 — `job_grade` 수정, `app_setting.ciaCriteria`, `change_log` 의 `SETTING_UPDATE` 와 한 트랜잭션, 칸당 120자 · "기본 문구로 되돌리기").
 
 **완료 조건** — `directory` 의 어떤 파일도 `account` · `lifecycle` 을 import 하지 않습니다(층 검사로 확인). 기본 라이선스가 없는 직무에서 "기본 라이선스 만들기" 가 보입니다. DB 테스트로 확인합니다: 디자이너로 입사 등록하면 다음 실행에 기본 라이선스 수만큼 요청이 생기고, 작업을 두 번 돌려도 늘지 않으며, 거절한 뒤에도 다시 생기지 않습니다. 이미 계정이 있는 소프트웨어는 건너뜁니다. 대기 중에 퇴사하면 요청이 `CANCELLED` 가 됩니다. 8일 전에 직무가 정해진 사람에게는 만들지 않습니다.
+
+### U-8b 받는 사람이 퇴사하면 관리 책임 이관 대기를 거둠 (리뷰 34)
+
+03-flows 21 "받을 수 없는 사람" 의 "대기 중에 퇴사하면 … 정리 작업이 대기 칸을 비운다" 를 만듭니다. PR #68 이 만들지 않고 물었습니다.
+
+**만들 것** — 대기 칸을 가진 모듈이 저마다 정리합니다. 한 작업이 남의 표를 비우지 않습니다(층 규칙).
+
+| 모듈 | 작업(05-operations 표에 더함) | 비우는 칸 |
+|---|---|---|
+| `lifecycle` | `asset-manager-pending` — 10분마다 | `asset.managerPendingId` |
+| `account` | `account-manager-pending` — 10분마다 | `software.managerPendingId` · `software_account.sharedAccountResponsiblePendingId` |
+
+받는 사람이 `directory.reads` 로 퇴사(`LEFT`)이면 대기 칸을 비우고, `permission_change`(`MANAGER`, 단계 "취소", `changedBy` 비움 · `source = system`, 사유 "받는 사람 퇴사")를 같은 트랜잭션에 남깁니다. 커밋 뒤 최고 관리자 전원에게 `MANAGER_ACTION`("이관 대기 자동 취소 — {객체} · 받는 사람 퇴사")을 보냅니다. 지금 관리 책임자는 그대로입니다. 휴직은 거두지 않습니다.
+
+**완료 조건** — 대기 중인 받는 사람을 퇴사 처리하면 다음 실행에서 세 칸이 모두 비고 권한 변경 기록에 "취소 · 시스템" 이 남습니다. 휴직이면 그대로입니다. 지금 관리 책임자가 바뀌지 않습니다. 05-operations 스케줄 표와 코드가 같습니다(`jobs.test`).
 
 ### U-9 CSV 예시 파일
 
