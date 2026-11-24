@@ -41,9 +41,13 @@ test('관리자 설정 — 첫 탭으로 보내고, 권한 그룹 줄 · 탭 셋
 
   await page.locator('.tabs a', { hasText: '접속 보안' }).click()
   await page.waitForURL(/\/ko\/settings\/ip$/)
-  // 자동 차단 목록은 이 탭에 있다(X-8 (ㄱ)). 세션 줄은 U-6a(세션 설정을 코드에 넣는 작업) 뒤에 그린다(U6-4 (가))
+  // 자동 차단 목록과 세션 정책 줄이 이 탭에 있다(X-8 (ㄱ), 단계 U-6a — 값은 코드의 설정에서 만든다)
   await expect(page.locator('#blocks')).toBeVisible()
-  await expect(page.locator('main')).not.toContainText('세션 유지 시간')
+  await expect(page.locator('#session')).toContainText('세션 만료 8시간 · 유휴 30분 (고정)')
+  // 설정 검색의 "세션" 이 그 줄로 간다
+  await page.getByRole('combobox', { name: '설정 검색' }).fill('세션')
+  await page.locator('.sset__res a', { hasText: '세션 정책' }).click()
+  await page.waitForURL(/\/ko\/settings\/ip#session$/)
 
   // 로그인 이력에는 탭도 차단 목록도 없다
   await page.goto('/ko/settings/login-log')
