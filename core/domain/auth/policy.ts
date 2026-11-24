@@ -274,7 +274,7 @@ export const canEditCompany = (ctx: Ctx) => canEdit(ctx, 'company')
  * 탭은 회사 정보 · 알림 · Slack · 접속 보안 셋이다.
  */
 export const canOpenAdminSettings = (ctx: Ctx) =>
-  // 일반 탭 — 직무 기본 라이선스 자동 요청 켜기 · 끄기(`software` 수정, 05-questions U8-2 (나), 단계 U-8)
+  // 라이선스 탭(01-structure R-27) — 직무 기본 라이선스 자동 요청 켜기 · 끄기(`software` 수정, 05-questions U8-2 (나), 단계 U-8)
   canReadCompany(ctx) || canReadNotifySettings(ctx) || canReadIpGuard(ctx) || canManageAccount(ctx)
 
 /**

@@ -1748,7 +1748,7 @@ PR #60 에 첫 초안 `modules/cost/dash-rules.ts`(284줄)가 stash 에서 되�
 
 ## R-27 · 관리자 설정의 "일반" 탭이 개인의 "일반 설정" 과 이름이 겹친다
 
-**상태**: 열림 — 리뷰 34 가 올렸다(2026-11-25, PR #68) · **중요도**: 하 (동작은 맞다. 설정 검색과 메뉴에서 "일반" 이 두 곳을 가리킨다) · **설계 변경**: 02-data-model · 03-flows 21 · 07-permissions · screens · verify — 이 리뷰에서 고쳤다
+**상태**: 닫힘(2026-11-25, PR #70) — 리뷰 34 가 올렸다(2026-11-25, PR #68) · **중요도**: 하 (동작은 맞다. 설정 검색과 메뉴에서 "일반" 이 두 곳을 가리킨다) · **설계 변경**: 02-data-model · 03-flows 21 · 07-permissions · screens · verify — 이 리뷰에서 고쳤다
 
 ### 무엇
 
@@ -1759,5 +1759,13 @@ PR #60 에 첫 초안 `modules/cost/dash-rules.ts`(284줄)가 stash 에서 되�
 - 탭 이름 "일반" → **"라이선스"**, 주소 `/settings/admin/general` → `/settings/admin/license`(`modules/account/slot.ts` · `app/` re-export · 설정 검색 항목의 `path` · locales 주석 · e2e).
 - 설정 검색에서 "일반" 을 찾으면 개인의 일반 설정만 나온다.
 - CLAUDE.md "작업 방식"대로 U-8b 를 시작하기 전에 작은 PR 하나로 닫는다.
+
+### 닫은 기록 (2026-11-25)
+
+| 완료 조건 | 한 것 |
+|---|---|
+| 탭 이름 · 주소 | `modules/account/slot.ts` 의 탭 `라이선스` · `/settings/admin/license`, `app/[locale]/settings/admin/license/page.tsx`(옮김), 화면 파일 `admin-license.tsx` · locales 열쇠 `adminLicense*`, 설정 검색 항목의 `path` "관리자 설정 › 라이선스", 주석 · e2e(`settings.spec` 탭 목록 · `people-detail.spec` 주소) · `admin-tabs.test` 의 탭 주소 |
+| 설정 검색 "일반" | `core/app/settings/admin-tabs.test.ts` — "일반" 을 찾으면 개인 일반 설정은 다 나오고 **관리자 설정의 항목은 하나도 걸리지 않으며**, 관리자 설정 탭 이름에 "일반" 이 없다. 옛 이름(`일반` · "관리자 설정 › 일반")을 되살리면 실패하는 것을 확인했다. 최고 관리자 설정의 "정보 공개 범위" 는 설명의 "일반 사용자" 로 걸린다 — 사용자 종류의 말이고 탭 이름과 겹치는 것이 아니라 두었다 |
+| U-8b 전에 작은 PR 하나 | 이 PR |
 
 > **리뷰 34 확인(2026-11-25) — PR #68 단계 U-8 직무 기본 라이선스와 임직원 상세.** 가지 `22ee629` 에서 다시 돌렸다: `tsc` 0 · `test:arch` 144 · `npm test` 563 · CI `test` 통과 · 충돌 없음. 새 파일은 모두 불린다(죽은 파일 가드 통과 — `app/` re-export 다섯 · 조각은 `slot.ts` · 편집기는 조각이 부른다). 03-decisions 7-9 와 대조했다 — 입사 · 직무 변경 때 직무 기본마다 **할당 요청**을 만들고(바로 할당하지 않음), 계정 · 같은 줄 · 대기 요청이 있으면 건너뛰고, 거절은 다시 만들지 않고(부분 유니크에서 취소만 뺌), 퇴사 · 직무 변경이면 거두고(휴직 제외), 7일 창 · 켠 시각 이후만. 층 규칙 — `directory`(층 0)는 `jobAssignedAt` 만 쓰고 `account` 가 `directory.reads` 로 읽는다. 7-7 기준 편집은 칸당 120자 · 기본 문구로 되돌리기 · 다시 확인 알림. `module-setting.ts` 의 jsonb 열쇠 순서 비교는 DB 시험이 잡은 실제 결함의 고침이다. **PR 이 읽은 열은 ①을 빼고 모두 받아들인다.** ① 탭 이름 "일반" 은 기획의 답이 틀렸다 — **R-27** 로 "라이선스" 로 바꾼다. ⑩ 퇴사자의 이관 대기 정리는 대기 칸을 가진 모듈마다 작업을 두는 **U-8b** 로 step-U 에 더했다(한 작업이 남의 표를 비우지 않는다). 다음은 R-27 → U-8b → U-9 다.

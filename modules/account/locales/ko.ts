@@ -175,11 +175,11 @@ export const ko = {
   grantFree: (n: number) => `빈 좌석 ${n}`,
   grantOver: (names: string) => `${names} 은 빈 좌석이 없어 상한을 넘깁니다. 부여는 진행되며, 넘긴 좌석 수는 소프트웨어 화면에 보입니다.`,
   grantSubmit: (n: number) => `${n}개 부여`,
-  // 관리자 설정 › 일반(05-questions U8-2 (나))
-  adminGeneralTitle: '직무 기본 라이선스 자동 요청',
-  adminGeneralHelp: '켜면 그 시각 이후에 입사하거나 직무가 바뀐 사람에게, 그 직무의 기본 라이선스마다 할당 요청이 10분 안에 만들어집니다. 할당은 관리 책임자가 확인하고 합니다. 운영 첫 입력 때 사람과 기존 계정을 모두 적은 뒤에 켜십시오.',
-  adminGeneralOn: (at: string) => `켜짐 — ${at} 부터`,
-  adminGeneralOff: '꺼짐',
-  adminGeneralTurnOn: '켜기',
-  adminGeneralTurnOff: '끄기',
+  // 관리자 설정 › 라이선스(05-questions U8-2 (나), 01-structure R-27)
+  adminLicenseTitle: '직무 기본 라이선스 자동 요청',
+  adminLicenseHelp: '켜면 그 시각 이후에 입사하거나 직무가 바뀐 사람에게, 그 직무의 기본 라이선스마다 할당 요청이 10분 안에 만들어집니다. 할당은 관리 책임자가 확인하고 합니다. 운영 첫 입력 때 사람과 기존 계정을 모두 적은 뒤에 켜십시오.',
+  adminLicenseOn: (at: string) => `켜짐 — ${at} 부터`,
+  adminLicenseOff: '꺼짐',
+  adminLicenseTurnOn: '켜기',
+  adminLicenseTurnOff: '끄기',
 } as const

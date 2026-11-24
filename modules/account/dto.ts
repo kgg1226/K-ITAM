@@ -310,5 +310,5 @@ export type PersonLicensesDto = {
   }
 }
 
-/** 관리자 설정 › 일반의 직무 기본 라이선스 자동 요청(05-questions U8-2 (나)) */
+/** 관리자 설정 › 라이선스의 직무 기본 라이선스 자동 요청(05-questions U8-2 (나)) */
 export type JobDefaultRequestsDto = { on: boolean; from: string | null }

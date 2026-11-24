@@ -1,4 +1,4 @@
-// 직무 기본 라이선스 자동 요청 켜기 · 끄기(관리자 설정 › 일반, 05-questions U8-2 (나)). `software` 수정 — 판정은 service 가 한다.
+// 직무 기본 라이선스 자동 요청 켜기 · 끄기(관리자 설정 › 라이선스, 05-questions U8-2 (나)). `software` 수정 — 판정은 service 가 한다.
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
