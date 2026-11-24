@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayOf, kstDayOf, kstToday } from './day'
+import { dayOf, kstDayOf, kstToday, relativeTime } from './day'
 
 describe('dayOf · kstDayOf — 날짜 칸과 시각 칸을 가른다 (리뷰 01 R-8)', () => {
   it('dayOf 는 날짜 칸(UTC 자정 저장)을 그대로 자른다', () => {
@@ -89,5 +89,27 @@ describe('보관 기간의 기준일 · 이틀 주기 (05-operations "보관 기
     expect(dayIndex('2027-01-01') - dayIndex('2026-12-31')).toBe(1)
     expect(dayIndex('2027-03-01') - dayIndex('2027-02-28')).toBe(1)
     expect(dayIndex('2028-03-01') - dayIndex('2028-02-28')).toBe(2)
+  })
+})
+
+describe('상대 시각 — 대시보드 "최근 변경"(screens.md "대시보드", 단계 U-7b)', () => {
+  const now = new Date('2026-11-24T03:00:00Z') // KST 11-24 12:00
+  const ago = (ms: number) => new Date(now.getTime() - ms)
+  const MIN = 60_000
+  it('1분 안은 "방금", 한 시간 안은 분', () => {
+    expect(relativeTime(ago(30_000), now)).toBe('방금')
+    expect(relativeTime(ago(10 * MIN), now)).toBe('10분 전')
+    expect(relativeTime(ago(59 * MIN), now)).toBe('59분 전')
+  })
+  it('같은 날(KST)은 시간, 하루 전 날은 "어제" — 자정을 넘으면 몇 시간 전이어도 어제다', () => {
+    expect(relativeTime(ago(3 * 60 * MIN), now)).toBe('3시간 전')
+    const midnight = new Date('2026-11-23T15:30:00Z') // KST 11-24 00:30
+    expect(relativeTime(new Date('2026-11-23T13:00:00Z'), midnight)).toBe('어제') // KST 11-23 22:00, 2시간 30분 전
+    expect(relativeTime(new Date('2026-11-23T14:50:00Z'), midnight)).toBe('40분 전')
+  })
+  it('이레까지는 날수, 그 뒤는 날짜', () => {
+    expect(relativeTime(new Date('2026-11-21T03:00:00Z'), now)).toBe('3일 전')
+    expect(relativeTime(new Date('2026-11-17T01:00:00Z'), now)).toBe('7일 전')
+    expect(relativeTime(new Date('2026-11-16T01:00:00Z'), now)).toBe('2026-11-16')
   })
 })
