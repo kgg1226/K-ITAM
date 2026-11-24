@@ -29,10 +29,10 @@ export function JobDefaultToggle({ state }: { state: JobDefaultRequestsDto }) {
   return (
     <div className="inline-form">
       <span className={state.on ? 'tag tag--ok' : 'tag'} role="status">
-        {state.on && state.from ? ko.adminGeneralOn(kstStamp(state.from).slice(0, 16)) : ko.adminGeneralOff}
+        {state.on && state.from ? ko.adminLicenseOn(kstStamp(state.from).slice(0, 16)) : ko.adminLicenseOff}
       </span>
       <button type="button" className={state.on ? 'btn' : 'btn btn--primary'} disabled={busy} onClick={flip}>
-        {state.on ? ko.adminGeneralTurnOff : ko.adminGeneralTurnOn}
+        {state.on ? ko.adminLicenseTurnOff : ko.adminLicenseTurnOn}
       </button>
       {error && <p className="field-error">{error}</p>}
     </div>
