@@ -4,13 +4,14 @@
 // 보증 만료는 교체·연장, 계약 갱신은 갱신·해지, 회수 대기는 계정 해제다.
 
 import type { Ctx } from '@/core/domain/auth/ctx'
+import { canSeeCost } from '@/core/domain/auth/policy'
 import { kstToday } from '@/core/domain/day'
 import { notify } from '@/core/app/notify'
 import { listReclaimPending } from '@/modules/account/reads'
 import { listRenewals } from '@/modules/cost/reads'
 import { listEolDue } from '@/modules/eol/reads'
 import { listWarrantyDue } from '@/modules/lifecycle/reads'
-import type { ExpiryDigestDto, ExpiryItemDto } from './dto'
+import type { DueSoonDto, ExpiryDigestDto, ExpiryItemDto } from './dto'
 import { ko } from './locales/ko'
 
 /** 며칠 앞까지 보나. 화면의 D-day 첫 단계와 같은 60일이다(design-system). */
@@ -77,6 +78,26 @@ export async function countDueSoon(ctx: Ctx): Promise<{ contracts: number; warra
     listWarrantyDue(ctx, TODAY_DAYS).catch(() => []),
   ])
   return { contracts: renewals.length, warranty: warranty.length }
+}
+
+/** 대시보드 "곧 만료" 의 줄 수(screens.md "대시보드") */
+const SOON_ROWS = 5
+
+/**
+ * 대시보드 "곧 만료"(screens.md "대시보드", 단계 U-7b) — 30일 안에 끝나는 보증 · 계약을 가까운 순 5건. 지난 것이 맨 위다
+ * (03-flows 13 "갱신이 지난 계약"). **계약은 `cost` 조회 권한이 있을 때만 읽는다** — 권한이 없으면 계약 창구를 부르지도
+ * 않는다(요청에 담기지 않음).
+ */
+export async function listDueSoon(ctx: Ctx): Promise<DueSoonDto[]> {
+  const [warranty, contracts] = await Promise.all([
+    listWarrantyDue(ctx, TODAY_DAYS),
+    canSeeCost(ctx) ? listRenewals(ctx, TODAY_DAYS) : Promise.resolve([]),
+  ])
+  const rows: DueSoonDto[] = [
+    ...warranty.map((w) => ({ kind: 'WARRANTY' as const, id: w.assetId, label: `${w.assetNo} ${w.name}`, on: w.on, days: w.days })),
+    ...contracts.map((c) => ({ kind: 'CONTRACT' as const, id: c.contractId, label: c.name, on: c.on, days: c.days })),
+  ]
+  return rows.sort((a, b) => a.days - b.days || a.label.localeCompare(b.label, 'ko')).slice(0, SOON_ROWS)
 }
 
 /**

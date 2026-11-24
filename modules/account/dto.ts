@@ -231,3 +231,20 @@ export type SeatFactsDto = {
   }[]
   show: { seats: boolean; holder: boolean }
 }
+
+/**
+ * 대시보드 "최근 변경" 의 소프트웨어 할당 · 해제 한 줄(단계 U-7b). `asset-map` 이 자산 이력과 섞어 그린다. 숨김인 칸은
+ * 담지 않는다 — `personName` 은 `software.holder`, `planName` 은 `software.plan` 이 보일 때만 있다.
+ */
+export type RecentSeatChangeDto = {
+  id: string
+  at: Date
+  kind: 'ASSIGN' | 'RELEASE'
+  softwareId: string | null
+  softwareName: string
+  planName?: string | null
+  personName?: string | null
+  shared: boolean
+  /** 같은 수행자의 할당을 한 줄로 묶을 때만 쓴다 — 화면에 보내지 않는다 */
+  actorId: string | null
+}

@@ -6,17 +6,17 @@ import {
   canReadSoftware, canSeeField,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
-import { writeChangeLog } from '@/core/app/record/change-log'
+import { listOwnChanges, writeChangeLog } from '@/core/app/record/change-log'
 import { notify } from '@/core/app/notify'
 import {
   assertManagerCandidate, listManagerCandidateIds, managerReasonOf, recordManagerChange, reportManagerAction, reportManagerReject,
 } from '@/core/app/access/manager'
 import { money } from '@/core/infra/money'
-import { getPersonEmail, getPersonStatus, listAssignablePeople } from '@/modules/directory/reads'
+import { getPersonEmail, getPersonStatus, listAssignablePeople, listPersonNames } from '@/modules/directory/reads'
 import { assignChoicesOf } from './rules'
 import type {
   AccessRecordDto, AccountDto, AccountRequestKind, AccountRequestStatus, AccountStatus, AssignChoicesDto, AssignResultDto,
-  ManagerCandidateDto, MyRequestDto, PendingRequestDto, PlanDto, ReclaimRowDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareDto,
+  ManagerCandidateDto, MyRequestDto, PendingRequestDto, PlanDto, ReclaimRowDto, RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareDto,
   SoftwareType,
 } from './dto'
 import { fields } from './visibility'
@@ -642,6 +642,40 @@ export async function listSeatFacts(ctx: Ctx): Promise<SeatFactsDto> {
     software: software.map((x) => ({ id: x.id, name: x.name, plans: x.plans, seats: bySw.get(x.id) ?? [] })),
     show: { seats: canSeeField(ctx, fields.seats), holder: canSeeField(ctx, fields.holder) },
   }
+}
+
+/**
+ * 대시보드 "최근 변경" 의 소프트웨어 할당 · 해제(screens.md "대시보드", 단계 U-7b) — `change_log` 의 `ACCOUNT_ASSIGN` ·
+ * `ACCOUNT_RELEASE` 를 최근 순으로. 사용자 이름은 그 소프트웨어의 `software.holder`, 플랜 이름은 `software.plan` 이
+ * 보일 때만 담는다(이 모듈이 거른다 — 05-questions U4-4). 공용 계정은 사람이 없다.
+ */
+export async function listRecentSeatChanges(ctx: Ctx, limit: number): Promise<RecentSeatChangeDto[]> {
+  requireRead(ctx)
+  const rows = await listOwnChanges('software_account', ['ACCOUNT_ASSIGN', 'ACCOUNT_RELEASE'], limit)
+  const facts = rows.map((r) => {
+    const a = (r.type === 'ACCOUNT_RELEASE' ? r.before : r.after) as Record<string, unknown> | null
+    const str = (k: string) => (a && typeof a[k] === 'string' ? (a[k] as string) : null)
+    return { r, softwareId: str('softwareId'), planId: str('planId'), personId: str('personId'), shared: a?.isShared === true }
+  })
+  const swIds = [...new Set(facts.map((f) => f.softwareId).filter((x): x is string => x !== null))]
+  const planIds = [...new Set(facts.map((f) => f.planId).filter((x): x is string => x !== null))]
+  const [software, plans, names] = await Promise.all([
+    prisma.software.findMany({ where: { id: { in: swIds } }, select: { id: true, name: true, managerId: true } }),
+    prisma.licensePlan.findMany({ where: { id: { in: planIds } }, select: { id: true, name: true } }),
+    listPersonNames(ctx, facts.map((f) => f.personId).filter((x): x is string => x !== null)),
+  ])
+  const sw = new Map(software.map((s) => [s.id, s]))
+  const plan = new Map(plans.map((p) => [p.id, p.name]))
+  return facts.map(({ r, softwareId, planId, personId, shared }) => {
+    const s = softwareId ? sw.get(softwareId) : undefined
+    const own = { managerId: s?.managerId ?? null }
+    return {
+      id: r.id, at: r.at, kind: r.type === 'ACCOUNT_RELEASE' ? 'RELEASE' as const : 'ASSIGN' as const,
+      softwareId, softwareName: s?.name ?? r.label ?? '', shared, actorId: r.actorId,
+      ...(canSeeField(ctx, fields.plan, own) ? { planName: planId ? plan.get(planId) ?? null : null } : {}),
+      ...(canSeeField(ctx, fields.holder, own) ? { personName: personId ? names.get(personId) ?? null : null } : {}),
+    }
+  })
 }
 
 export type AssignInput = {

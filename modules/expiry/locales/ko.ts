@@ -12,5 +12,9 @@ export const ko = {
   none: '없음',
   // 대시보드 "오늘 할 일" 카드(screens.md "대시보드", 단계 U-7)
   expiryTodayLabel: '30일 안에 만료',
+  soonTitle: '곧 만료',
+  soonCols: { target: '대상', on: '만료일', days: '남은 날' },
+  soonKind: { WARRANTY: '보증', CONTRACT: '계약' },
+  soonEmpty: '30일 안에 끝나는 보증 · 계약이 없습니다.',
   expiryTodayParts: (contracts: number, warranty: number) => `계약 ${contracts} · 보증 ${warranty}`,
 } as const

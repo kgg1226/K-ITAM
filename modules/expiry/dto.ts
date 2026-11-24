@@ -21,3 +21,15 @@ export type ExpiryItemDto = {
   /** 남은 날. 음수면 지났다. */
   days: number | null
 }
+
+/** 대시보드 "곧 만료" 한 줄 — 보증이나 계약(screens.md "대시보드", 단계 U-7b) */
+export type DueSoonDto = {
+  kind: 'WARRANTY' | 'CONTRACT'
+  /** 자산 id 또는 계약 id — 누르면 그 상세로 */
+  id: string
+  label: string
+  /** 'YYYY-MM-DD' */
+  on: string
+  /** 남은 날. 음수면 지났다 */
+  days: number
+}
