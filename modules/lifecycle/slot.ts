@@ -27,6 +27,12 @@ export const slot: Slot = {
   ],
   jobs: [
     {
+      // 받는 사람이 퇴사하면 자산의 관리 책임 이관 대기를 거둔다(03-flows 21, 단계 U-8b)
+      name: 'asset-manager-pending',
+      cron: '*/10 * * * *',
+      run: async () => (await import('./service')).runAssetManagerPendingCleanup(),
+    },
+    {
       // 48시간마다(03-flows 6). 매일 09:00 에 깨어나 이틀에 한 번만 알림을 만든다 —
       // cron 으로는 달을 넘는 48시간 간격을 적을 수 없다(05-operations).
       name: 'wipe-required-remind',

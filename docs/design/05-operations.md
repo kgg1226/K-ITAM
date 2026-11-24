@@ -109,6 +109,8 @@ client_max_body_size 11m;                        # 첨부 10MB(03-flows 16) + �
 | 실사 유예 검사 | `audit-escalate` | 매일 03:00 | 다음 날 |
 | 초기화 필요 알림 | `wipe-required-remind` | 48시간마다 — 이틀에 한 번 09:00 | 다음 주기 |
 | 알림 발송 | `notify-flush` | 1분마다 | 1분 → 5분 → 30분 뒤 다시. 아래 "알림 재시도" |
+| 관리 책임 이관 대기 정리 — 자산 | `asset-manager-pending` | 10분마다 | 다음 실행이 다시 본다. 받는 사람이 퇴사(`LEFT`)했으면 `asset.managerPendingId` 를 비우고 `permission_change`(`MANAGER` · 취소 · 시스템)를 남긴다(03-flows 21, 단계 U-8b) |
+| 관리 책임 이관 대기 정리 — 소프트웨어 · 공용 계정 | `account-manager-pending` | 10분마다 | 다음 실행이 다시 본다. `software.managerPendingId` · `software_account.sharedAccountResponsiblePendingId` 를 같은 규칙으로(03-flows 21, 단계 U-8b) |
 | 직무 기본 라이선스 요청 | `account-default-requests` | 10분마다 | 다음 실행이 빠진 요청을 다시 만든다(03-flows 21). 켜지 않았으면(`app_setting.jobDefaultRequestsFrom` 비어 있음) 아무것도 하지 않는다 |
 | 보관 기간 정리 | 아래 표 | 매일 02:00 | 다음 날 |
 
