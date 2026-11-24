@@ -2,7 +2,6 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { canAssignManager, canManageAccount } from '@/core/domain/auth/policy'
-import { notFound } from 'next/navigation'
 import { orNotFound } from '@/core/http/page-guard'
 import { listAssignablePeople } from '@/modules/directory/reads'
 import { listAccessRecords, listAccounts, listManagerCandidates, listSoftware } from '../service'
@@ -28,8 +27,6 @@ export default async function SharedListPage(props: {
     manage ? listSoftware(ctx) : Promise.resolve([]),
     canAssignManager(ctx) ? listManagerCandidates(ctx) : Promise.resolve(null),
   ]))
-  // 담당자가 아니고 맡은 · 맡을 공용 계정도 없으면 화면이 없다 — 07-permissions
-  if (!manage && rows.length === 0) notFound()
   const peopleOpts = people.map((p) => ({ id: p.id, name: p.name }))
 
   const records = await Promise.all(
@@ -54,7 +51,8 @@ export default async function SharedListPage(props: {
       )}
 
       {rows.length === 0 ? (
-        <p className="empty">{ko.sharedEmpty}</p>
+        // 담당자가 아니면 자기가 맡거나 기다리는 계정만 온다 — 없으면 404 가 아니라 빈 안내(01-structure R-25)
+        <p className="empty">{manage ? ko.sharedEmpty : ko.sharedNoneMine}</p>
       ) : (
         <ul className="shared-page__list">
           {rows.map((a) => (
