@@ -5,11 +5,13 @@ import { assetActionsOf } from '@/core/slots'
 import { Panels } from '@/core/ui/panels'
 import { uuidOr404 } from '@/core/http/page-guard'
 import { kstStamp } from '@/core/domain/day'
-import { canDisposeAsset, canWriteAsset } from '@/core/domain/auth/policy'
+import { canDisposeAsset } from '@/core/domain/auth/policy'
+import { ManagerHead, ManagerTransferBox } from '@/core/ui/manager'
+import { managerText } from '@/core/locales/ko'
 import { securityGrade } from '@/core/domain/security-grade'
 import { GradeTag } from '@/core/ui/grade-tag'
 import { listAssignablePeople } from '@/modules/directory/reads'
-import { getAsset } from '../service'
+import { getAsset, listAssetManagerCandidates } from '../service'
 import { dayClass, dayText, daysUntil } from '../rules'
 import { ko } from '../locales/ko'
 import { AssetActions } from './asset-actions'
@@ -22,8 +24,13 @@ export default async function AssetDetailPage(props: {
   const { locale } = await props.params
   const id = uuidOr404((await props.params).id)
   const a = await getAsset(ctx, id)
-  const canWrite = canWriteAsset(ctx)
-  const people = canWrite ? await listAssignablePeople(ctx) : []
+  // `asset` 수정 또는 그 자산의 관리 책임자 — 서버가 그 자산으로 판정했다(07-permissions, 단계 U-5b)
+  const canWrite = a.can.write
+  const [people, candidates] = await Promise.all([
+    canWrite ? listAssignablePeople(ctx) : Promise.resolve([]),
+    a.can.assignManager ? listAssetManagerCandidates(ctx) : Promise.resolve(null),
+  ])
+  const managerApi = `/api/lifecycle/assets/${a.id}/manager`
 
   // 폐기는 시스템 운영자만 — 권한이 없으면 버튼 자체를 주지 않는다.
   const allowed = a.allowed.filter((x) => x !== 'DISPOSE' || canDisposeAsset(ctx))
@@ -45,6 +52,8 @@ export default async function AssetDetailPage(props: {
           )}
           {a.auditUnchecked && <span className="tag">{ko.auditTag}</span>}
         </p>
+        {/* 머리의 "관리 책임자 {이름} ({조직}) · 변경"(screens.md "소프트웨어 상세" — 자산 상세도 같다, 03-flows 21) */}
+        <ManagerHead base={managerApi} view={a} candidates={candidates} />
         <nav className="asset-page__nav">
           <Link className="btn" href={`/${locale}/assets`}>{ko.back}</Link>
           {canWrite && (
@@ -55,6 +64,8 @@ export default async function AssetDetailPage(props: {
           ))}
         </nav>
       </header>
+
+      <ManagerTransferBox base={managerApi} view={a} body={ko.assetTransferBody} />
 
       {canWrite && allowed.length > 0 && (
         <AssetActions
@@ -112,7 +123,7 @@ export default async function AssetDetailPage(props: {
       {/* 위 층 모듈의 칸(예: 구매 정보)은 조각으로 받는다(04-architecture) */}
       <Panels ctx={ctx} place="asset.detail" subjectId={a.id} />
 
-      <AttachmentPanel target={{ assetId: a.id }} />
+      <AttachmentPanel target={{ assetId: a.id }} canWriteAsset={canWrite} />
 
       <h2 className="asset-page__sub">{ko.detailEvents}</h2>
       <div className="asset-page__scroll">
@@ -125,8 +136,14 @@ export default async function AssetDetailPage(props: {
               <tr key={e.id}>
                 <td className="mono">{kstStamp(e.at)}</td>
                 <td>{ko.eventType[e.type] ?? e.type}</td>
-                <td>{e.actor}</td>
-                <td>{e.source}</td>
+                <td>
+                  {e.actor}
+                  {e.byManager && <span className="tag tag--quiet">{managerText.byManagerTag}</span>}
+                </td>
+                <td>
+                  {e.source}
+                  {e.path && <small className="changes__path">{e.path}</small>}
+                </td>
               </tr>
             ))}
           </tbody>

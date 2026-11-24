@@ -89,10 +89,12 @@ export const canReadAsset = (_ctx: Ctx) => true
 export const canRegisterAsset = (ctx: Ctx) => canEdit(ctx, 'asset')
 
 /**
- * 자산 수정 · 번호 수정 · 할당 · 회수 · 초기화 완료 — `asset` 수정.
- * "또는 그 자산의 관리 책임자" 는 관리 책임자 칸이 생기는 U-5 에서 객체 인자와 함께 더한다(05-questions X-7).
+ * 자산 수정 · 번호 수정 · 할당 · 회수 · 초기화 완료 — `asset` 수정 **또는 그 자산의 관리 책임자**(07-permissions
+ * "관리 책임자가 맡은 객체에 할 수 있는 것", 단계 U-5b). 객체가 들고 있는 `managerId` 를 본다 — 맡은 사람이 없는 객체
+ * (`{ managerId: null }`)를 넘기면 권한만 본다.
  */
-export const canWriteAsset = (ctx: Ctx) => canEdit(ctx, 'asset')
+export const canWriteAsset = (ctx: Ctx, asset: { managerId?: string | null }) =>
+  canEdit(ctx, 'asset') || manages(ctx, asset)
 
 /** 폐기는 되돌릴 수 없으므로 최고 관리자만. */
 export const canDisposeAsset = (ctx: Ctx) => isSuperadmin(ctx)
@@ -161,7 +163,7 @@ export const canWriteAttachment = (
   ctx: Ctx,
   attachment: { contractId: string | null },
   asset?: { managerId?: string | null },
-) => (attachment.contractId ? canManageCost(ctx) : canEdit(ctx, 'asset') || (asset !== undefined && manages(ctx, asset)))
+) => (attachment.contractId ? canManageCost(ctx) : canWriteAsset(ctx, asset ?? { managerId: null }))
 
 /**
  * 첨부 **지우기** — 자산 첨부는 `asset` 삭제, 계약 첨부는 `cost` 삭제. 관리 책임자는 지우지 않는다 — 증적 첨부를

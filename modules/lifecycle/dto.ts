@@ -30,7 +30,17 @@ export type AssetEventDto = {
   /** 수행자 표시 — "이름 (이메일)" · "알 수 없음 (앞 8자)" · "시스템"(screens.md "수행자 표시"). ID 는 보내지 않는다. */
   actor: string
   source: string
+  /** 관리 책임자 자격으로 한 일인가 — `after.byManager`(03-flows 21 "기록", 단계 U-5b). 화면이 "관리 책임자" 꼬리표를 붙인다 */
+  byManager: boolean
+  /** 어느 화면에서 했나 — `after.path`. 없으면 null */
+  path: string | null
 }
+
+/** 자산의 관리 책임자(02-data-model `asset.managerId`). 공개 범위 표에 없어 늘 보인다 */
+export type AssetManagerDto = { name: string; orgName: string | null; left: boolean }
+
+/** 관리 책임자로 고를 수 있는 사람 — 로그인 계정이 이어진 재직 · 휴직자(05-questions U5-1 (다)) */
+export type ManagerCandidateDto = { id: string; name: string; orgName: string | null }
 
 export type AssetDetailDto = {
   id: string
@@ -61,6 +71,14 @@ export type AssetDetailDto = {
   osEdition: string | null
   /** 다음에 누를 수 있는 동작만 담는다. 화면이 전이표를 다시 알 필요가 없다. */
   allowed: ('ASSIGN' | 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' | 'REPAIR_OUT' | 'DISPOSE')[]
+  /** 관리 책임자 · 이관 대기(03-flows 21). 맡은 사람이 없으면 null */
+  manager: AssetManagerDto | null
+  managerPending: { name: string } | null
+  /**
+   * 서버가 판정한 것 — 화면이 판정을 다시 하지 않는다. `write` 는 `asset` 수정 또는 그 자산의 관리 책임자(수정 · 할당 · 회수 ·
+   * 초기화 완료 · 첨부 올리기), 나머지는 관리 책임자 지정 · 이관 확인(03-decisions 8-3).
+   */
+  can: { write: boolean; assignManager: boolean; acceptManager: boolean }
   events: AssetEventDto[]
 }
 

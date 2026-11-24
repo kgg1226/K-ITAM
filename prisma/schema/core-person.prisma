@@ -34,6 +34,8 @@ model Person {
   // 소프트웨어 계정. 사용자와 공용계정 책임자를 갈라 둔다.
   accounts                  SoftwareAccount[]     @relation("AccountHolder")
   responsibleSharedAccounts SoftwareAccount[]     @relation("SharedAccountResponsible")
+  /// 이관을 기다리는 공용계정 책임자로 지정된 계정(03-decisions 8-3, 단계 U-5b)
+  pendingSharedAccounts     SoftwareAccount[]     @relation("SharedAccountResponsiblePending")
   accesses                  SharedAccountAccess[]
   // 관리 책임자와 이관 대기(03-decisions U-9 · 8-3) — 소프트웨어 · 자산 각각. 할당 · 해제 요청(단계 U-5)
   managedSoftware           Software[]            @relation("SoftwareManager")

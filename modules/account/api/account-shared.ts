@@ -1,15 +1,10 @@
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
-import { listAccessRecords, recordAccess, updateSharedAccountResponsible } from '../service'
+import { listAccessRecords, recordAccess } from '../service'
 import { Uuid } from './accounts'
 
-// 책임자를 바꿀 때는 명단을 함께 받는다 — 03-flows 11. 명단 없이 저장되는 길을 두지 않는다.
-const ResponsibleInput = z.object({
-  version: z.number().int().min(0),
-  sharedAccountResponsibleId: Uuid,
-  access: z.array(Uuid).min(1).max(200),
-})
+// 책임자를 바꾸는 길은 shared-responsible.ts 하나다 — 최고 관리자 지정 · 받는 사람의 이관 확인(명단과 함께, 단계 U-5b).
 
 const AccessInput = z.object({
   personIds: z.array(Uuid).min(1).max(200),
@@ -21,13 +16,6 @@ type Params = { params: Promise<{ id: string }> }
 export const GET = handler(async (_req: Request, { params }: Params) => {
   const ctx = await requireCtx()
   return Response.json(await listAccessRecords(ctx, Uuid.parse((await params).id)))
-})
-
-export const PATCH = handler(async (req: Request, { params }: Params) => {
-  const ctx = await requireCtx()
-  const id = Uuid.parse((await params).id)
-  await updateSharedAccountResponsible(ctx, { id, ...ResponsibleInput.parse(await req.json()) })
-  return new Response(null, { status: 204 })
 })
 
 export const POST = handler(async (req: Request, { params }: Params) => {
