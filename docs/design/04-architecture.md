@@ -100,7 +100,7 @@ modules/*/slot.ts  →  modules/index.ts  →  core/slots.ts  →  사이드바 
 
 **`render` 는 지연 로더로 둔다**(칸 이름은 `load`, 2026-11-24 U-2 — `slot.ts` 가 조각 · service · api · dto · reads · ui 를 정적으로 import 하면 `tests/arch/panels.test.ts` 가 막는다)(`load: () => import('./pages/x-panel')`, 스케줄 작업과 같다). `slot.ts` 가 조각을 정적으로 import 하면 DB 없는 아키텍처 검사가 깨진다. 조각 하나가 실패하면 그 자리만 "불러오지 못했습니다" 로 두고 화면은 그대로 그린다(05-questions U2-1).
 
-**`panels` 의 자리**(`place`)는 core 가 정한 이름만 쓴다 — `dashboard.today` · `dashboard.main` · `person.detail` · `job.detail` · `org.summary` · `asset.detail`. 자리를 늘릴 때 core 의 목록에 먼저 적는다. 조각은 서버 컴포넌트이고, 자기 모듈의 service 만 부른다.
+**`panels` 의 자리**(`place`)는 core 가 정한 이름만 쓴다 — `dashboard.today` · `dashboard.soon`(U-7b) · `dashboard.main` · `person.detail` · `job.detail` · `org.summary` · `asset.detail`. 자리를 늘릴 때 core 의 목록에 먼저 적는다. 조각은 서버 컴포넌트이고, 자기 모듈의 service 만 부른다.
 
 **누가 무엇을 갖나** — 단계 U 에서 생기는 것.
 
@@ -118,6 +118,8 @@ modules/*/slot.ts  →  modules/index.ts  →  core/slots.ts  →  사이드바 
 | 대시보드 비용 카드 · 자산 상세의 구매 정보 · 조직의 월 비용 | `cost` (층 2) → `panels` | `account.reads` · `lifecycle.reads` · `directory.reads` · `classification.reads` | 계약과 월 환산을 가진 모듈 |
 | 자산의 개별 구매가 (`asset.purchasePrice`, 2026-11-24) | `cost` (층 2) — 쓰기는 core 의 자산 저장소와 `asset_event` 를 한 트랜잭션으로 | — | 자산 표는 core 다. 구매가는 돈이라 `cost` 권한으로 쓰고, 계약 연동과 개별 값 가운데 무엇을 쓸지도 `cost` 가 정한다 |
 | 대시보드의 오늘 할 일 카드 | 그 일을 가진 모듈 → `panels` | — | 분실은 `loss`, 실사는 `inventory-audit`, 만료는 `expiry` |
+| 대시보드의 곧 만료 (U-7b) | `expiry` (층 3) → `panels`(`dashboard.soon`) | `lifecycle.reads`(보증) · `cost.reads`(계약) | 만료를 모아 보는 모듈 |
+| 대시보드의 최근 변경 (U-7b) | `asset-map` (층 3) → `panels`(`dashboard.soon`) | `lifecycle.reads`(자산 이력) · `account.reads`(소프트웨어 할당 · 해제) | 자산과 소프트웨어 이력을 함께 모은다 — 같은 층 1 끼리는 서로 읽지 못하므로 위 층이 모은다(05-questions U7-7). 사용자 이름은 그 이력을 가진 모듈의 `reads` 가 정보 공개 범위로 거른 값을 받는다 |
 | 임직원 상세 | `directory` (층 0) + 자산·라이선스 조각(`lifecycle` · `account` → `panels`) | — | 사람 화면은 층 0. 위 층의 내용은 조각으로 |
 | CSV 예시 파일 | `integrity` (층 2) | `classification.reads` | 가져오기를 가진 모듈 |
 
