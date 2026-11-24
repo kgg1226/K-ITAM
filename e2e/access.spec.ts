@@ -69,7 +69,7 @@ test.afterAll(async ({ browser }) => { await tidy(browser) })
 test('IP 제한 — 현재 IP 가 미리 채워지고, 켜면 15분 확인 띠가 뜨고, 확인하면 켜짐이 된다', async ({ browser }) => {
   const { ctx, page } = await asIp(browser, HOME)
   await page.goto('/ko/settings/ip')
-  await expect(page.getByText('시스템 운영자 계정에만 걸리는 제한입니다')).toBeVisible()
+  await expect(page.getByText('최고 관리자 계정에만 걸리는 제한입니다')).toBeVisible()
   await expect(page.getByText(`지금 접속한 IP: ${HOME}`)).toBeVisible()
 
   const cidr = page.locator('.ip-guard__add input').first()
@@ -118,7 +118,7 @@ test('목록 밖에서의 시스템 운영자 로그인은 비밀번호가 맞�
   await page.goto('/ko/settings/login-log?result=BLOCKED')
   const row = page.locator('.login-log__table tbody tr').filter({ hasText: AWAY }).first()
   await expect(row).toContainText('거부')
-  await expect(row).toContainText('허용 목록 밖 시스템 운영자')
+  await expect(row).toContainText('허용 목록 밖 최고 관리자')
   await ctx.close()
 })
 

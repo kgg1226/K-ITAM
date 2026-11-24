@@ -34,10 +34,10 @@ export const ATTR_PREFIX = '속성:'
 export const IGNORED_COLUMNS: Record<string, string> = {
   '사고 상태': '분실은 사용자 재확인과 관리자 판정을 거친다',
   '실사 미확인': '실사 회차의 결과다',
-  'CIA 등급': '배정과 직무 등급 변경으로만 바뀐다',
-  기밀성: '배정과 직무 등급 변경으로만 바뀐다',
-  무결성: '배정과 직무 등급 변경으로만 바뀐다',
-  가용성: '배정과 직무 등급 변경으로만 바뀐다',
+  'CIA 점수': '할당과 직무의 CIA 점수 변경으로만 바뀐다',
+  기밀성: '할당과 직무의 CIA 점수 변경으로만 바뀐다',
+  무결성: '할당과 직무의 CIA 점수 변경으로만 바뀐다',
+  가용성: '할당과 직무의 CIA 점수 변경으로만 바뀐다',
 }
 
 export type Header = {
@@ -163,12 +163,12 @@ export function planTransition(
   }
   if (to === undefined) return { kind: 'NONE' }
   if (to !== 'IN_USE' && !sameHolder) {
-    return { kind: 'ERROR', message: '사용자는 사용 중으로 배정할 때만 바꿉니다.' }
+    return { kind: 'ERROR', message: '사용자는 사용 중으로 할당할 때만 바꿉니다.' }
   }
   if (to === cur.opStatus) {
     return sameHolder
       ? { kind: 'NONE' }
-      : { kind: 'ERROR', message: '다른 사람에게 다시 배정하려면 회수 → 초기화 완료 → 배정을 차례로 거칩니다. CSV 로는 한 단계만 갑니다.' }
+      : { kind: 'ERROR', message: '다른 사람에게 다시 할당하려면 회수 → 초기화 완료 → 할당을 차례로 거칩니다. CSV 로는 한 단계만 갑니다.' }
   }
   if (!canTransition(cur.opStatus, to)) {
     return { kind: 'ERROR', message: `${label(cur.opStatus)} 에서 ${label(to)} 로는 한 번에 갈 수 없습니다. 전이표의 단계를 차례로 거칩니다.` }

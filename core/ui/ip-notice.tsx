@@ -21,8 +21,8 @@ export function IpNotice({ href }: { href: string }) {
   return (
     <div className="band band--info" role="note">
       <div>
-        <b>시스템 운영자 계정에 IP 제한이 꺼져 있습니다.</b>
-        <p>허용한 곳에서만 시스템 운영자로 접속하게 하면 비밀번호가 새도 밖에서 들어올 수 없습니다.</p>
+        <b>최고 관리자 계정에 IP 제한이 꺼져 있습니다.</b>
+        <p>허용한 곳에서만 최고 관리자로 접속하게 하면 비밀번호가 새도 밖에서 들어올 수 없습니다.</p>
       </div>
       <div className="band__actions">
         <a className="btn btn--primary" href={href}>IP 제한 설정</a>

@@ -1,4 +1,4 @@
-import type { Ctx } from './ctx'
+import type { Ctx, Role } from './ctx'
 import type { NotifyKind } from '../notify/kinds'
 
 // 역할 기준은 docs/design/07-permissions.md 의 표다. 여기서만 읽는다.
@@ -141,8 +141,17 @@ export const canRevertImport = (ctx: Ctx) => isSuperadmin(ctx)
 
 // ── 알림 (03-flows 17, 2026-11-19 03-decisions E-3 · E-6) ─────────────────
 
-/** 알림함 조회와 읽음 표시. 일반 임직원은 알림을 받지 않으므로 메뉴가 없다. 늘 자기에게 온 것만 본다. */
-export const canReadInbox = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
+/**
+ * 우상단 프로필에 적을 역할(06-glossary "사람과 조직" 의 말로 화면이 바꾼다). 판정이 아니라 표시다.
+ * 역할을 읽는 곳을 이 파일 하나로 두려고 함수로 연다 — U-3 에서 권한 그룹으로 바뀌면 이 안쪽만 바꾼다.
+ */
+export const displayRoleOf = (ctx: Ctx): Role => ctx.role
+
+/**
+ * 알림함 조회와 읽음 표시 · 우상단 종 버튼. **로그인한 누구나 연다**(2026-11-24, 05-questions X-5).
+ * 알림함은 늘 자기 줄만 읽으므로 그것이 인가다 — 관리 책임자는 권한 그룹이 없어도 알림을 받는다.
+ */
+export const canReadInbox = (_ctx: Ctx) => true
 
 /** 알림 받는 계정 정하기. 시스템 운영자만(E-6). */
 export const canAssignNotification = (ctx: Ctx) => isSuperadmin(ctx)

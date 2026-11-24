@@ -39,7 +39,7 @@ export default function LoginPage() {
 
   return (
     <main className="login">
-      <h1>자산 원장</h1>
+      <h1>자산관리 시스템</h1>
       <form onSubmit={submit}>
         <label htmlFor="email">아이디</label>
         <input id="email" type="email" value={email} autoComplete="username"

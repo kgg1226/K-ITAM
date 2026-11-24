@@ -34,7 +34,7 @@ describe('CSV 가 바꾸는 칸은 03-flows 14 의 표와 같다', () => {
   const { excluded, columns } = tables()
 
   it('가드가 빈 것을 보고 있지 않다', () => {
-    expect(excluded).toEqual(['사고 상태', '실사 미확인', 'CIA 등급'])
+    expect(excluded).toEqual(['사고 상태', '실사 미확인', 'CIA 점수'])
     expect(columns.length).toBeGreaterThan(10)
   })
 

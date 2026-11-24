@@ -14,7 +14,7 @@ export default async function NotificationsPage(props: {
   searchParams: Promise<{ unread?: string; kind?: string }>
 }) {
   const ctx = await requireCtx()
-  // 일반 임직원은 알림을 받지 않는다(E-3). 메뉴도 없다.
+  // 로그인한 누구나 연다 — 늘 자기 줄만 읽는다(05-questions X-5). 판정은 policy 한 곳에 둔다.
   if (!canReadInbox(ctx)) notFound()
   const q = await props.searchParams
   const kind = isNotifyKind(q.kind) ? q.kind : undefined

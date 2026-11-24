@@ -5,8 +5,11 @@ export const ko = {
   ...common,
 
   importTitle: 'CSV 가져오기',
-  importHelp: '자산번호와 시리얼을 모두 대조해 새 자산은 등록하고 있는 자산은 바뀐 칸만 고칩니다. 한쪽만 맞는 행은 충돌로 보여 주고 건너뜁니다. 적용 전에 미리보기로 확인합니다.',
-  importFormat: 'UTF-8 CSV, 첫 줄은 머리글, 1MB · 2,000행까지. 빈 칸은 바꾸지 않습니다. 사고 상태·실사 미확인·CIA 등급은 가져오지 않습니다.',
+  // 설명문은 시안의 첫 문장이다. 둘째 문장(분류별 예시 파일)은 U-9 에서 옮긴다(05-questions U1-2).
+  importHelp: 'CSV 파일로 자산을 한 번에 등록하거나 수정합니다.',
+  /** 대조 규칙 — 설명문에서 내려 올리기 칸 안에 둔다. */
+  importRule: '자산번호와 시리얼을 모두 대조해 새 자산은 등록하고 있는 자산은 바뀐 칸만 고칩니다. 한쪽만 맞는 행은 충돌로 보여 주고 건너뜁니다. 적용 전에 미리보기로 확인합니다.',
+  importFormat: 'UTF-8 CSV, 첫 줄은 머리글, 1MB · 2,000행까지. 빈 칸은 바꾸지 않습니다. 사고 상태·실사 미확인·CIA 점수는 가져오지 않습니다.',
   importColumns: '자산번호 · 시리얼 · 이름 · 분류(코드) · 모델 · OS 제품 · OS 릴리스 · OS 에디션 · 보증 만료일 · 내용연수 만료일 · 운영 상태 · 사용자(이메일) · 속성:<열쇠>',
   importFile: 'CSV 파일',
   importUpload: '올리고 미리보기',
@@ -39,7 +42,7 @@ export const ko = {
   importDoneReady: '아직 적용하지 않았습니다. 확인하고 적용하거나 버립니다.',
   ignoredReason: (column: string) => IGNORED_COLUMNS[column] ?? '',
   actionLabel: {
-    ASSIGN: '배정', RETURN: '회수', WIPE_DONE: '초기화 완료', REPAIR_IN: '수리 입고', REPAIR_OUT: '수리 완료', DISPOSE: '폐기',
+    ASSIGN: '할당', RETURN: '회수', WIPE_DONE: '초기화 완료', REPAIR_IN: '수리 입고', REPAIR_OUT: '수리 완료', DISPOSE: '폐기',
   } as Record<string, string>,
 
   revertTitle: '되돌리기',

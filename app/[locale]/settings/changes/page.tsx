@@ -41,7 +41,7 @@ export default async function ChangesPage(props: {
     <section className="changes">
       <header className="changes__head">
         <h1>변경 이력</h1>
-        <p>자산 밖의 모든 변경이 남습니다. 목록은 요약만 보여주고, 전후 값은 상세와 내보내기에서 봅니다.</p>
+        <p>자산과 설정의 변경 내역(수행자, 시각, 변경 내용)을 기록합니다. 기록은 수정하거나 삭제할 수 없습니다.</p>
       </header>
 
       <form className="changes__filter" method="get">

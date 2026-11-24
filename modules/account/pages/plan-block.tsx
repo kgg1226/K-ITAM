@@ -188,7 +188,7 @@ export function PlanBlock({
                 </div>
                 {showPrice && (
                   <span className="plans__price num">
-                    {p.unitPrice ? `${amount(p.unitPrice)} ${p.currency ?? ''}` : '—'}
+                    {p.unitPrice ? amount(p.unitPrice, p.currency) : '—'}
                   </span>
                 )}
                 {canWrite && (

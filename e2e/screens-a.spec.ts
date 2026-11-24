@@ -80,12 +80,20 @@ test('소프트웨어 상세의 계정 표 — 플랜별 묶음, 해제, 여러 
   await expect(page.locator('.software-detail')).toContainText('등록된 계정이 없습니다.')
 })
 
-test('사이드바 — 업무 · 기준 정보 · 기록 묶음과 지금 위치(3 · 5)', async ({ page }) => {
+test('사이드바 — 대시보드 · 자산 관리 · 조직 설정 · 기록 네 칸과 지금 위치(U-1)', async ({ page }) => {
   const here = page.locator('aside nav a[aria-current="page"]')
+  const crumb = page.locator('.top__crumb')
 
   await page.goto('/ko/software')
-  await expect(page.locator('aside .nav__head')).toHaveText(['업무', '기준 정보', '기록'])
+  await expect(page.locator('.side__brand strong')).toHaveText('자산관리 시스템')
+  // 대시보드는 머리 없이 맨 위, 나머지 세 묶음에 머리가 있다(rulebook 04-ui "사이드바 묶음").
+  await expect(page.locator('aside .nav__head')).toHaveText(['자산 관리', '조직 설정', '기록'])
+  await expect(page.locator('aside nav a').first()).toHaveText('대시보드')
+  // 알림함과 일반 설정은 사이드바에 없다 — 종 버튼과 프로필 메뉴가 연다.
+  await expect(page.locator('aside nav a', { hasText: '알림함' })).toHaveCount(0)
+  await expect(page.locator('aside nav a', { hasText: '일반 설정' })).toHaveCount(0)
   await expect(here).toHaveText('소프트웨어')
+  await expect(crumb).toHaveText(/자산 관리\s*›\s*소프트웨어/)
 
   // 상세는 그 목록의 항목
   await page.locator('.software__card a').first().click()
@@ -94,19 +102,58 @@ test('사이드바 — 업무 · 기준 정보 · 기록 묶음과 지금 위치
 
   // 탭으로 든 화면은 묶음의 상위 항목, 탭은 지금 탭
   await page.goto('/ko/contracts')
-  await expect(here).toHaveText('비용')
+  await expect(here).toHaveText('비용·계약')
   await expect(page.locator('.tabs a[aria-current="page"]')).toHaveText('계약')
+  await expect(page.locator('.tabs a').first()).toHaveText('월별 비용')
+  await expect(crumb).toHaveText(/자산 관리\s*›\s*비용·계약\s*›\s*계약/)
 
   // 가장 긴 것이 이긴다 — 변경 이력은 일반 설정이 아니다
   await page.goto('/ko/settings/changes')
   await expect(here).toHaveText('변경 이력')
+  await expect(crumb).toHaveText(/기록\s*›\s*변경 이력/)
+  // 프로필 메뉴의 화면은 사이드바에 표시하지 않고 상단 경로로 위치를 보인다.
   await page.goto('/ko/settings')
-  await expect(here).toHaveText('일반 설정')
+  await expect(here).toHaveCount(0)
+  await expect(crumb).toHaveText('일반 설정')
 
   // 대시보드는 첫 화면에서만
   await page.goto('/ko')
   await expect(here).toHaveText('대시보드')
   await expect(here).toHaveCount(1)
+})
+
+test('상단 — 프로필 메뉴는 누르면 열리고 다시 누르면 닫히며, 종 팝업을 열면 닫힌다(U-1)', async ({ page }) => {
+  await page.goto('/ko')
+  const me = page.locator('.top__me')
+  const menu = page.locator('.pop--me')
+  const bell = page.locator('.top__icon')
+  const pop = page.locator('.pop--bell')
+
+  await expect(menu).toBeHidden()
+  await me.click()
+  await expect(menu).toBeVisible()
+  await expect(me).toHaveAttribute('aria-expanded', 'true')
+  // 이름 · 이메일, 100 이상의 메뉴, 비밀번호 변경, 로그아웃 순서(rulebook 04-ui)
+  await expect(menu.locator('.pop__who')).toContainText(ADMIN.email)
+  await expect(menu.locator('.pop__item')).toHaveText(['일반 설정', '비밀번호 변경', '로그아웃'])
+  await me.click()
+  await expect(menu).toBeHidden()
+
+  // 하나를 열면 다른 하나는 닫힌다
+  await me.click()
+  await expect(menu).toBeVisible()
+  await bell.click()
+  await expect(pop).toBeVisible()
+  await expect(menu).toBeHidden()
+  await expect(pop.locator('.pop__all')).toHaveText('알림함에서 전체 보기 →')
+  await bell.click()
+  await expect(pop).toBeHidden()
+
+  // 프로필 메뉴에서 일반 설정으로
+  await me.click()
+  await menu.getByRole('link', { name: '일반 설정' }).click()
+  await page.waitForURL(/\/ko\/settings$/)
+  await expect(page.locator('h1')).toHaveText('일반 설정')
 })
 
 test('수행자는 "이름 (이메일)" 이다 — 변경 이력과 자산 상세(1 · 9)', async ({ page }) => {

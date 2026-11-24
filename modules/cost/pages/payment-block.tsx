@@ -187,7 +187,7 @@ export function PaymentBlock({
                     {foreign && (
                       <td>
                         {p.amountForeign
-                          ? `${amount(p.amountForeign)} ${p.currency ?? ''} × ${p.fxRate ? rate(p.fxRate) : '—'}`
+                          ? `${amount(p.amountForeign, p.currency)} × ${p.fxRate ? rate(p.fxRate) : '—'}`
                           : '—'}
                       </td>
                     )}

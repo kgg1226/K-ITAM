@@ -7,7 +7,7 @@ export const slot: Slot = {
   id: 'evidence',
   layer: 3,
   navs: [
-    { label: '내보내기', href: '/exports', order: 50, can: canExport },
+    { label: '내보내기', href: '/exports', order: 97, can: canExport, icon: 'export' },
   ],
   jobs: [
     {
