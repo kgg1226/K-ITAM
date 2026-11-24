@@ -73,6 +73,9 @@ export const ko = {
 
   addAsset: '자산 등록',
   back: '목록으로',
+  // 관리 책임 이관 확인 상자의 본문 — 하드웨어 자산을 맡으면 하는 일(나머지 말은 core 의 managerText, 단계 U-5b)
+  assetTransferBody: '최고 관리자가 회원님을 이 자산의 관리 책임자로 지정했습니다. 확인하면 수정 · 할당 · 회수 · 초기화 완료와 첨부 올리기를 맡습니다.',
+
 
   // 첨부 (03-flows 16)
   attachTitle: '첨부자료',

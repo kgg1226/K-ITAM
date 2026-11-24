@@ -23,12 +23,15 @@ export const fields = {
 
 // ── 자산 사용자를 dto 에 싣는 한 곳 — service 와 reads 가 같은 규칙을 쓴다 ──
 
-/** 사용자 id · 이름. 숨김이면 빈 객체 — 펼쳐 넣으면 칸이 생기지 않는다. */
+/**
+ * 사용자 id · 이름. 숨김이면 빈 객체 — 펼쳐 넣으면 칸이 생기지 않는다. 그 자산의 관리 책임자는 "관리 책임자" 열을 따른다
+ * — `managerId` 를 함께 넘긴다(05-questions X-7, 단계 U-5b).
+ */
 export function holderOf(
   ctx: Ctx,
-  r: { holderId: string | null; holder?: { name: string } | null },
+  r: { holderId: string | null; holder?: { name: string } | null; managerId?: string | null },
 ): { holderId?: string | null; holderName?: string | null } {
-  return canSeeField(ctx, fields.holder, { holderId: r.holderId })
+  return canSeeField(ctx, fields.holder, { holderId: r.holderId, managerId: r.managerId ?? null })
     ? { holderId: r.holderId, holderName: r.holder?.name ?? null }
     : {}
 }

@@ -2,29 +2,102 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { ManagerHead, type ManagerCandidate } from '@/core/ui/manager'
+import { managerText } from '@/core/locales/ko'
 import type { AccessRecordDto, AccountDto } from '../dto'
 import { ko } from '../locales/ko'
 
 type PersonOpt = { id: string; name: string }
 
+async function send(url: string, body: unknown): Promise<string | null> {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  if (res.ok) return null
+  const j = (await res.json().catch(() => null)) as { message?: string } | null
+  return j?.message ?? ko.failed
+}
+
+/** 접근 가능자 고르기 — 기록 · 이관 확인이 같은 모양을 쓴다. */
+function PeoplePick({ people, picked, onToggle, disabled }: {
+  people: PersonOpt[]; picked: string[]; onToggle: (id: string) => void; disabled: boolean
+}) {
+  return (
+    <div className="shared-card__people">
+      {people.map((p) => (
+        <label key={p.id} className="inline-check">
+          <input type="checkbox" checked={picked.includes(p.id)} onChange={() => onToggle(p.id)} disabled={disabled} />
+          {p.name}
+        </label>
+      ))}
+    </div>
+  )
+}
+
+function useToggle() {
+  const [picked, setPicked] = useState<string[]>([])
+  const toggle = (id: string) => setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  return { picked, toggle, clear: () => setPicked([]) }
+}
+
 /**
- * 공용계정 한 장. 책임자를 바꾸려면 **접근 가능자 명단을 함께 적어야 한다** —
- * 명단 없이 저장되는 길을 두지 않는다(03-flows 11). 기록은 시점별로 쌓이고
- * 현재 명단을 덮어쓰지 않으므로 같은 사람이 여러 번 나온다.
+ * "관리 책임 이관 요청" 상자 — 대기 칸이 자기 사람일 때만(03-decisions 8-3). 공용 계정은 **접근 가능자 명단을 함께 적어야**
+ * 확인한다(03-flows 11, 05-questions U5-9 (ㄱ)).
+ */
+function SharedTransferBox({ account, people }: { account: AccountDto; people: PersonOpt[] }) {
+  const router = useRouter()
+  const { picked, toggle } = useToggle()
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const base = `/api/account/accounts/${account.id}/responsible`
+
+  async function run(path: 'accept' | 'reject') {
+    if (path === 'accept' && picked.length === 0) { setError(ko.accessRequired); return }
+    setBusy(true)
+    setError('')
+    const err = await send(`${base}/${path}`, path === 'accept' ? { access: picked } : { note: note.trim() || null })
+    setBusy(false)
+    if (err) { setError(err); return }
+    router.refresh()
+  }
+
+  return (
+    <section className="mgr-transfer" aria-label={managerText.transferTitle}>
+      <b>{managerText.transferTitle}</b>
+      <p>{ko.sharedTransferBody}</p>
+      <fieldset className="shared-card__pick">
+        <legend>{ko.accessList}</legend>
+        <PeoplePick people={people} picked={picked} onToggle={toggle} disabled={busy} />
+      </fieldset>
+      <input
+        value={note} onChange={(e) => setNote(e.target.value)} placeholder={managerText.transferRejectNote}
+        aria-label={managerText.transferRejectNote} maxLength={200} disabled={busy}
+      />
+      <button type="button" className="btn btn--sm" disabled={busy} onClick={() => run('reject')}>{managerText.transferReject}</button>
+      <button type="button" className="btn btn--primary btn--sm" disabled={busy} onClick={() => run('accept')}>{managerText.transferAccept}</button>
+      {error && <p className="field-error" role="alert">{error}</p>}
+    </section>
+  )
+}
+
+/**
+ * 공용계정 한 장. 책임자는 머리의 "관리 책임자 · 변경"(최고 관리자 지정 → 받는 사람의 이관 확인, 단계 U-5b)으로만 바뀐다.
+ * 접근 가능자 명단은 시점마다 쌓이고 지난 명단을 덮어쓰지 않으므로 같은 사람이 여러 번 나온다(03-flows 11).
  */
 export function SharedCard({
-  account, people, records,
+  account, people, records, candidates,
 }: {
   account: AccountDto
   people: PersonOpt[]
   records: AccessRecordDto[]
+  /** 최고 관리자에게만 — 책임자로 고를 수 있는 사람(로그인 계정이 이어진 재직 · 휴직자) */
+  candidates: ManagerCandidate[] | null
 }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [sharedAccountResponsibleId, setSharedAccountResponsibleId] = useState(account.sharedAccountResponsibleId ?? '')
-  const [access, setAccess] = useState<string[]>([])
+  const { picked, toggle, clear } = useToggle()
+  const shared = account.shared ?? { pending: null, can: { record: false, assignManager: false, acceptManager: false } }
 
   /**
    * **가장 최근 한 묶음만** 고른다. 기록은 시점별로 쌓이므로 전부 합치면
@@ -36,34 +109,16 @@ export function SharedCard({
   const at = records[0]?.recordedAt ?? null
   const latest = at === null ? [] : records.filter((r) => r.recordedAt === at)
 
-  function toggle(id: string) {
-    setAccess((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
-  }
-
-  async function save() {
-    if (!sharedAccountResponsibleId) {
-      setError(ko.responsibleRequired)
-      return
-    }
-    if (access.length === 0) {
-      setError(ko.accessRequired)
-      return
-    }
+  /** 명단만 기록한다 — `software` 수정 또는 이 계정의 관리 책임자(07-permissions, 단계 U-5b) */
+  async function record() {
+    if (picked.length === 0) { setError(ko.accessRequired); return }
     setBusy(true)
     setError('')
-    const res = await fetch(`/api/account/accounts/${account.id}/shared`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ version: account.version, sharedAccountResponsibleId, access }),
-    })
+    const err = await send(`/api/account/accounts/${account.id}/shared`, { personIds: picked })
     setBusy(false)
-    if (!res.ok) {
-      const j = await res.json().catch(() => ({ message: ko.failed }))
-      setError(j.message ?? ko.failed)
-      return
-    }
+    if (err) { setError(err); return }
     setOpen(false)
-    setAccess([])
+    clear()
     router.refresh()
   }
 
@@ -77,11 +132,18 @@ export function SharedCard({
         </span>
       </div>
 
+      <ManagerHead
+        base={`/api/account/accounts/${account.id}/responsible`}
+        view={{
+          manager: account.sharedAccountResponsibleName ? { name: account.sharedAccountResponsibleName, orgName: null, left: false } : null,
+          managerPending: shared.pending,
+          can: { assignManager: shared.can.assignManager, acceptManager: shared.can.acceptManager },
+        }}
+        candidates={candidates}
+      />
+      {shared.can.acceptManager && <SharedTransferBox account={account} people={people} />}
+
       <dl className="shared-card__facts">
-        <div>
-          <dt>{ko.colResponsible}</dt>
-          <dd>{account.sharedAccountResponsibleName ?? '—'}</dd>
-        </div>
         <div>
           <dt>
             {ko.accessList}
@@ -120,47 +182,21 @@ export function SharedCard({
         )}
       </dl>
 
-      <button type="button" className="btn" onClick={() => setOpen(!open)}>
-        {open ? ko.cancel : ko.changeOwner}
-      </button>
+      {shared.can.record && (
+        <button type="button" className="btn" onClick={() => setOpen(!open)}>
+          {open ? ko.cancel : ko.recordAccess}
+        </button>
+      )}
 
       {open && (
         <div className="shared-card__form">
-          <div>
-            <label htmlFor={`responsible-${account.id}`}>{ko.colResponsible}</label>
-            <select
-              id={`responsible-${account.id}`}
-              value={sharedAccountResponsibleId}
-              onChange={(e) => setSharedAccountResponsibleId(e.target.value)}
-            >
-              <option value="">—</option>
-              {people.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
           <fieldset>
             <legend>{ko.accessList}</legend>
-            <p className="form-help">{ko.accessNeeded}</p>
-            <div className="shared-card__people">
-              {people.map((p) => (
-                <label key={p.id} className="inline-check">
-                  <input
-                    type="checkbox"
-                    checked={access.includes(p.id)}
-                    onChange={() => toggle(p.id)}
-                  />
-                  {p.name}
-                </label>
-              ))}
-            </div>
+            <p className="form-help">{ko.recordAccessHelp}</p>
+            <PeoplePick people={people} picked={picked} onToggle={toggle} disabled={busy} />
           </fieldset>
-
           {error && <p className="field-error">{error}</p>}
-          <button type="button" className="btn btn--primary" disabled={busy} onClick={save}>
+          <button type="button" className="btn btn--primary" disabled={busy} onClick={record}>
             {ko.save}
           </button>
         </div>

@@ -25,6 +25,8 @@ const AssetQuery = z.object({
   holderId: z.string().uuid().optional(),
   orgId: z.string().uuid().optional(),
   auditUnchecked: z.enum(['1']).transform(() => true).optional(),
+  // 관리 책임자 재지정 필요 — 맡은 사람이 퇴사한 자산(단계 U-5b)
+  managerLeft: z.enum(['1']).transform(() => true).optional(),
   warranty: z.enum(['month', 'past']).optional(),
   eol: z.enum(['month', 'past']).optional(),
   q: z.string().trim().min(1).max(120).optional(),

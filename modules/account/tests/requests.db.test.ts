@@ -11,7 +11,8 @@ import { exportEffectivePermissions, listPermissionHolders } from '@/core/app/ac
 import { asCtx, asSuper } from '@/tests/ctx'
 import {
   assignSoftwareManager, cancelAccountRequest, cancelSoftwareManagerTransfer, confirmSoftwareManager, createAccountRequest, getRequestBox,
-  getSoftware, handleAccountRequest, listSoftware, rejectSoftwareManager, releaseAccount,
+  getSoftware, handleAccountRequest, listAccessRecords, listSoftware, recordAccess, rejectSoftwareManager, releaseAccount,
+  assignSharedResponsible, cancelSharedResponsibleTransfer, confirmSharedResponsible, listAccounts, rejectSharedResponsible,
 } from '../service'
 import { createAttachment, deleteAttachment } from '@/modules/lifecycle/service'
 
@@ -264,5 +265,90 @@ describe('첨부 올리기와 지우기를 가른다(05-questions U5-3)', () => 
     // 맡지 않은 사람은 올리지 못한다
     await expect(createAttachment(usCtx, { target: { assetId: asset.id }, filename: 'b.txt', bytes: new TextEncoder().encode('y') }))
       .rejects.toBeInstanceOf(NotFound)
+  })
+})
+
+describe('공용 계정의 관리 책임자(step-U U-5b — `{ managerId: sharedAccountResponsibleId }`)', () => {
+  it('책임자는 맡은 공용 계정의 접근자 명단을 기록 · 보고, 기록하면 최고 관리자 알림함에 한 건 — 맡지 않은 계정은 404', async () => {
+    const shared = await prisma.softwareAccount.create({
+      data: { softwareId: sw.id, isShared: true, sharedAccountResponsibleId: mgr.id, consumesSeat: false, loginId: 'ops' },
+    })
+    const others = await prisma.softwareAccount.create({
+      data: { softwareId: sw.id, isShared: true, sharedAccountResponsibleId: user.id, consumesSeat: false, loginId: 'ops2' },
+    })
+    await prisma.notificationInbox.deleteMany()
+
+    await recordAccess(mgCtx, { accountId: shared.id, personIds: [mgr.id, user.id] })
+    expect((await inbox(SU)).map((n) => n.kind)).toEqual(['MANAGER_ACTION'])
+    const log = await prisma.changeLog.findFirstOrThrow({ where: { type: 'SHARED_ACCESS_RECORD', entityId: shared.id } })
+    expect(log.after).toMatchObject({ byManager: true, path: '공용 계정' })
+    expect((await listAccessRecords(mgCtx, shared.id)).map((r) => r.personName).sort()).toEqual(['맡은사람', '요청한사람'])
+
+    await expect(recordAccess(mgCtx, { accountId: others.id, personIds: [mgr.id] })).rejects.toBeInstanceOf(NotFound)
+    await expect(listAccessRecords(mgCtx, others.id)).rejects.toBeInstanceOf(NotFound)
+    // `software` 수정 권한으로 기록하면 보고하지 않는다
+    await prisma.notificationInbox.deleteMany()
+    await recordAccess(asCtx('editor', { software: 2 }), { accountId: others.id, personIds: [user.id] })
+    expect((await inbox(SU)).map((n) => n.kind)).toEqual([])
+  })
+})
+
+describe('공용계정 책임자의 지정과 이관 확인(03-decisions 8-3, 05-questions U5-9 (ㄱ), 단계 U-5b)', () => {
+  it('최고 관리자가 지정하면 이관 대기 — 받는 사람은 명단과 함께 확인해야 맡고, 기록이 셋 모두에 남는다', async () => {
+    const shared = await prisma.softwareAccount.create({
+      data: { softwareId: sw.id, isShared: true, sharedAccountResponsibleId: user.id, consumesSeat: false, loginId: 'ops' },
+    })
+    await assignSharedResponsible(su, { accountId: shared.id, personId: mgr.id, reason: '운영 계정 담당 교체' })
+    expect((await inbox(MG)).map((n) => n.kind)).toEqual(['MANAGER_TRANSFER'])
+    // 받는 사람은 공용 계정 목록에서 그 계정을 보고 확인 상자를 받는다 — 아직 맡지 않았으니 기록은 못 한다
+    const [row] = await listAccounts(mgCtx, { isShared: true })
+    expect([row?.id, row?.shared]).toEqual([shared.id, {
+      pending: { name: '맡은사람' }, can: { record: false, assignManager: false, acceptManager: true },
+    }])
+
+    await expect(confirmSharedResponsible(mgCtx, { accountId: shared.id, access: [] })).rejects.toBeInstanceOf(Invalid)
+    await expect(confirmSharedResponsible(usCtx, { accountId: shared.id, access: [mgr.id] })).rejects.toBeInstanceOf(NotFound)
+    await confirmSharedResponsible(mgCtx, { accountId: shared.id, access: [mgr.id, user.id] })
+
+    const after = await prisma.softwareAccount.findUniqueOrThrow({ where: { id: shared.id } })
+    expect([after.sharedAccountResponsibleId, after.sharedAccountResponsiblePendingId]).toEqual([mgr.id, null])
+    expect(await prisma.sharedAccountAccess.count({ where: { accountId: shared.id } })).toBe(2)
+    const steps = await prisma.permissionChange.findMany({ where: { kind: 'MANAGER' }, orderBy: { at: 'asc' } })
+    expect(steps.map((x) => [(x.after as { step: string }).step, (x.after as { object: string }).object]))
+      .toEqual([['요청', 'shared'], ['확인', 'shared']])
+    const log = await prisma.changeLog.findFirstOrThrow({ where: { type: 'SHARED_RESPONSIBLE_CHANGE', entityId: shared.id } })
+    expect(log.after).toMatchObject({ sharedAccountResponsibleId: mgr.id, access: [mgr.id, user.id] })
+    // 맡은 뒤에는 명단을 기록한다
+    expect((await listAccounts(mgCtx, { isShared: true }))[0]?.shared?.can.record).toBe(true)
+  })
+
+  it('막는 것 · 거절 · 취소 — 지정은 최고 관리자만, 받을 수 없는 사람은 지정 못 함, 거절하면 최고 관리자에게 알림', async () => {
+    const shared = await prisma.softwareAccount.create({
+      data: { softwareId: sw.id, isShared: true, sharedAccountResponsibleId: user.id, consumesSeat: false, loginId: 'ops' },
+    })
+    await expect(assignSharedResponsible(asCtx('e', { software: 3 }), { accountId: shared.id, personId: mgr.id, reason: 'r' }))
+      .rejects.toBeInstanceOf(NotFound)
+    await expect(assignSharedResponsible(su, { accountId: shared.id, personId: nobody.id, reason: 'r' })).rejects.toBeInstanceOf(Conflict)
+
+    await assignSharedResponsible(su, { accountId: shared.id, personId: mgr.id, reason: 'r' })
+    await prisma.notificationInbox.deleteMany()
+    await rejectSharedResponsible(mgCtx, { accountId: shared.id, note: '담당 아님' })
+    expect((await inbox(SU)).map((n) => n.kind)).toEqual(['MANAGER_ACTION'])
+
+    await assignSharedResponsible(su, { accountId: shared.id, personId: mgr.id, reason: 'r2' })
+    await cancelSharedResponsibleTransfer(su, { accountId: shared.id, reason: '잘못 지정' })
+    const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id: shared.id } })
+    expect([row.sharedAccountResponsibleId, row.sharedAccountResponsiblePendingId]).toEqual([user.id, null])
+    const steps = (await prisma.permissionChange.findMany({ where: { kind: 'MANAGER' }, orderBy: { at: 'asc' } }))
+      .map((x) => (x.after as { step: string }).step)
+    expect(steps).toEqual(['요청', '거절', '요청', '취소'])
+  })
+
+  it('최고 관리자 설정 — 공용 계정 책임자만 맡은 사람도 "{소프트웨어} 공용 계정 관리 책임자" 로 오른다', async () => {
+    await prisma.softwareAccount.create({
+      data: { softwareId: sw.id, isShared: true, sharedAccountResponsibleId: mgr.id, consumesSeat: false, loginId: 'ops' },
+    })
+    const row = (await listPermissionHolders(su)).find((h) => h.userId === MG)
+    expect(row?.tags).toEqual([`${tag}-sw 공용 계정 관리 책임자`])
   })
 })

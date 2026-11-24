@@ -123,6 +123,14 @@ export type AccountDto = {
    */
   loginId?: string | null
   status: AccountStatus
+  /**
+   * 공용 계정에만 — 이관을 기다리는 책임자와 서버가 판정한 것(03-decisions 8-3, 단계 U-5b). `record` 는 접근자 명단 기록
+   * (`software` 수정 또는 그 계정의 관리 책임자), 나머지는 책임자 지정 · 이관 확인.
+   */
+  shared?: {
+    pending: { name: string } | null
+    can: { record: boolean; assignManager: boolean; acceptManager: boolean }
+  }
 }
 
 /**

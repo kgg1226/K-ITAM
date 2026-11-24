@@ -1,1 +1,1 @@
-export { GET, PATCH, POST } from '@/modules/account/api/account-shared'
+export { GET, POST } from '@/modules/account/api/account-shared'

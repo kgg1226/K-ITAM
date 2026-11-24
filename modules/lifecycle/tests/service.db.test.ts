@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { Conflict, Forbidden, Invalid } from '@/core/domain/errors'
+import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { createJobRole, createPerson, listJobRoles } from '@/modules/directory/service'
 import { createAttrDef, createClass } from '@/modules/classification/service'
 import { kstYear } from '@/core/domain/day'
@@ -332,8 +332,9 @@ describe('자산번호를 바꿀 때 (03-flows, 03-decisions 6-1)', () => {
 
   it('일반 임직원은 번호를 고칠 수 없다', async () => {
     const { id, a } = await genAsset()
+    // 맡지 않은 자산을 고치면 없는 것과 같다 — 404(step-U U-5b)
     await expect(updateAsset(user, { id, version: a.version, name: '맥북', classId: null, ...blank, assetNo: 'X-2' }))
-      .rejects.toThrow(Forbidden)
+      .rejects.toThrow(NotFound)
   })
 })
 
