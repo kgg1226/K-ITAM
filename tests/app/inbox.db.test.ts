@@ -135,10 +135,14 @@ describe('받는 계정 정하기 — 시스템 운영자만, 볼 권한이 있�
     expect(logs[1]!.after).toEqual({ userIds: [AD, AD2].sort() })
   })
 
-  it('표는 10종이고, 고를 거리는 받을 수 있는 권한의 계정뿐이다', async () => {
+  it('표는 고를 수 있는 11종이고, 고를 거리는 받을 수 있는 권한의 계정뿐이다', async () => {
     await setReceivers(su, { kind: 'LOST_REPORTED', userIds: [AD] })
     const rows = await listReceiverRows(su)
-    expect(rows).toHaveLength(10)
+    // 13종 가운데 관리 책임자 처리 내역(최고 관리자 전원) · 관리 책임 이관 요청(지정된 사람)은 고르지 않는다(단계 U-5)
+    expect(rows).toHaveLength(11)
+    expect(rows.map((r) => r.kind)).not.toEqual(expect.arrayContaining(['MANAGER_ACTION']))
+    expect(rows.find((r) => r.kind === 'ACCOUNT_REQUEST')!.need).toBe('관리 책임자 → 없으면 소프트웨어 · 계정 수정')
+    await expect(setReceivers(su, { kind: 'MANAGER_TRANSFER', userIds: [SU] })).rejects.toThrow('받는 사람이 정해져')
     const lostRow = rows.find((r) => r.kind === 'LOST_REPORTED')!
     const ipRow = rows.find((r) => r.kind === 'IP_BLOCKED')!
     expect(lostRow.receiverIds).toEqual([AD])

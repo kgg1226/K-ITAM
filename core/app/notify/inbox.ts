@@ -4,7 +4,7 @@
 
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { RECEIVE_AREA, canAssignNotification, canReadInbox, canReceive } from '@/core/domain/auth/policy'
+import { RECEIVE_AREA, canAssignNotification, canReadInbox, canReceive, isAssignableKind } from '@/core/domain/auth/policy'
 import { permsOf } from '@/core/app/access/perms'
 import { Forbidden, Invalid } from '@/core/domain/errors'
 import { kstStamp } from '@/core/domain/day'
@@ -160,10 +160,16 @@ function requireAssign(ctx: Ctx) {
   if (!canAssignNotification(ctx)) throw new Forbidden()
 }
 
-/** 받을 수 있는 권한을 화면의 말로. */
+/**
+ * 받을 수 있는 권한을 화면의 말로. 관리 책임자가 먼저 받는 종류는 그 말을 앞에 붙인다(03-flows 17 — 이 목록은
+ * 관리 책임자가 없는 소프트웨어의 요청을 받는다, 05-questions U6-2).
+ */
 function needLabel(kind: NotifyKind): string {
   const need = RECEIVE_AREA[kind]
-  return need === 'SUPERADMIN' ? ROLE_LABEL.SUPERADMIN : `${AREA_LABEL[need.area]} ${LEVEL_LABEL[need.level]}`
+  if (need === 'SUPERADMIN' || need === 'ALL_SUPERADMINS') return ROLE_LABEL.SUPERADMIN
+  if (need === 'TARGET') return '지정된 사람'
+  const area = `${AREA_LABEL[need.area]} ${LEVEL_LABEL[need.level]}`
+  return 'manager' in need ? `관리 책임자 → 없으면 ${area}` : area
 }
 
 /**
@@ -180,7 +186,10 @@ async function receiverCandidates(): Promise<Ctx[]> {
   return [...(await permsOf(prisma, ids)).values()]
 }
 
-/** 받는 계정 정하기 표. 알림 종류 10줄(03-flows 17 의 순서). */
+/**
+ * 받는 계정 정하기 표. 고를 수 있는 종류만(03-flows 17 의 순서) — 최고 관리자 전원 · 지정된 사람에게 가는 종류는
+ * 받는 사람이 정해져 있어 고르지 않는다(단계 U-5).
+ */
 export async function listReceiverRows(ctx: Ctx): Promise<ReceiverRowDto[]> {
   requireAssign(ctx)
   const [people, set, slack] = await Promise.all([
@@ -193,7 +202,7 @@ export async function listReceiverRows(ctx: Ctx): Promise<ReceiverRowDto[]> {
     .map((c) => ({ ctx: c, label: labels.get(c.userId) ?? c.userId }))
     .sort((a, b) => a.label.localeCompare(b.label, 'ko'))
 
-  return NOTIFY_KINDS.map((kind) => ({
+  return NOTIFY_KINDS.filter(isAssignableKind).map((kind) => ({
     kind,
     slack: slack.includes(kind),
     need: needLabel(kind),
@@ -212,6 +221,7 @@ export async function setReceivers(ctx: Ctx, input: { kind: string; userIds: str
   requireAssign(ctx)
   if (!isNotifyKind(input.kind)) throw new Invalid('모르는 알림 종류입니다.')
   const kind = input.kind
+  if (!isAssignableKind(kind)) throw new Invalid(`"${common.notifyKind[kind]}" 알림은 받는 사람이 정해져 있어 고를 수 없습니다.`)
   const ids = [...new Set(input.userIds)]
 
   const ctxs = await permsOf(prisma, ids)

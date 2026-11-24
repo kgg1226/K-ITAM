@@ -85,6 +85,23 @@ function functionsOf(file: string, module: string, tables: string[]): Fn[] {
   })
 }
 
+/**
+ * 이력으로 세는 호출 — `writeChangeLog` · `writeSystemChangeLog`, 그리고 관리 책임자 이관의 `recordManagerChange`
+ * (permission_change MANAGER — 03-service "변경 이력을 남긴다", 2026-11-24 단계 U-5).
+ */
+const LOG_CALL = /\b(?:write(?:System)?ChangeLog|recordManagerChange)\s*\(\s*(\w+)/g
+
+/** 함수가 부르는 트랜잭션 조각 가운데 이력을 남기는 것이 있는가. 조각이 조각을 부르면 따라간다. */
+function helperLogs(fn: Fn, all: Fn[], seen = new Set<string>()): boolean {
+  seen.add(fn.name)
+  for (const h of all) {
+    if (!h.txHelper || h.module !== fn.module || seen.has(h.name)) continue
+    if (!new RegExp(`\\b${h.name}\\s*\\(`).test(fn.body)) continue
+    if ([...h.body.matchAll(LOG_CALL)].length > 0 || helperLogs(h, all, seen)) return true
+  }
+  return false
+}
+
 /** 함수가 부르는 트랜잭션 조각들의 쓰기까지 합친다. 조각이 조각을 부르면 따라간다. */
 function effectiveWrites(fn: Fn, all: Fn[], seen = new Set<string>()): Write[] {
   seen.add(fn.name)
@@ -141,8 +158,9 @@ function violations(fn: Fn, all: Fn[]): string[] {
   const needsLog = writes.some((w) => !LOG_EXEMPT_TABLES.includes(w.table))
   if (needsLog) {
     // 사람이 누르지 않은 변경은 writeSystemChangeLog 로 남긴다(03-service "변경 이력을 남긴다"). 같은 것으로 센다.
-    const logs = [...fn.body.matchAll(/\bwrite(?:System)?ChangeLog\s*\(\s*(\w+)/g)]
-    if (logs.length === 0) {
+    const logs = [...fn.body.matchAll(LOG_CALL)]
+    // 트랜잭션을 받는 조각이 남긴 이력도 센다 — 조각은 부른 쪽의 경계 안에서만 돈다
+    if (logs.length === 0 && !helperLogs(fn, all)) {
       const tables = [...new Set(writes.filter((w) => !LOG_EXEMPT_TABLES.includes(w.table)).map((w) => w.table))]
       out.push(`${id}: ${tables.join(', ')} 를 바꾸는데 writeChangeLog 를 부르지 않는다`)
     }

@@ -1657,3 +1657,42 @@ main { padding: 28px 32px 48px; min-width: 0; }
 }
 .vis-switch.on .vis-switch__knob { left: 14px; }
 .tag--pii { background: var(--amberF); color: var(--amber); }
+
+/* ── 관리 책임자 · 할당·해제 요청(단계 U-5, 시안 SoftwareDetail) ── */
+.mgr-head { margin: 6px 0 0; font-size: 13px; color: var(--tx2); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mgr-head__label { color: var(--tx3); }
+.mgr-head b { color: var(--tx); }
+.btn-link { background: none; border: 0; padding: 0; color: var(--a700); text-decoration: underline; cursor: pointer; font: inherit; }
+.tag--pending { background: var(--amberF); color: var(--amber); }
+.mgr-form { flex-basis: 100%; display: grid; gap: 8px; max-width: 520px; margin-top: 8px; }
+.mgr-form label, .req-row__form label { display: grid; gap: 4px; font-size: 12px; color: var(--tx2); }
+.mgr-transfer {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; padding: 12px 16px;
+  border: 1px solid var(--a200); background: var(--a50); border-radius: var(--r); font-size: 13px;
+}
+.mgr-transfer p { margin: 0; flex: 1 1 320px; color: var(--tx2); }
+.mgr-transfer input { flex: 0 1 200px; }
+.req-box { margin: 12px 0; padding: 12px 16px; border: 1px solid var(--amberB); background: var(--amberF); border-radius: var(--r); }
+.req-box__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 8px; }
+.req-box h2 { font-size: 14px; color: var(--amber); margin: 0; }
+.req-box__head p { margin: 0; font-size: 12px; color: var(--tx2); }
+/* 관리 책임자 지정 · 이관 · 요청 처리 폼의 입력칸 — 최고 관리자 설정의 입력칸과 같은 모양 */
+.mgr-form input, .mgr-form select, .mgr-transfer input,
+.req-row__form input:not([type=checkbox]), .req-row__form select {
+  height: 32px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
+}
+.req-box ul, .req-mine ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.req-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.req-row__who { flex: 1 1 240px; }
+.req-row__who small { color: var(--tx3); }
+.req-row__actions { display: flex; gap: 6px; margin-left: auto; }
+.req-row__form { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.req-row__check { display: flex !important; align-items: center; gap: 4px; }
+.req-form { margin: 12px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.req-mine { margin: 8px 0 12px; font-size: 13px; }
+.req-mine h3 { font-size: 13px; margin: 0 0 6px; color: var(--tx2); }
+.software__manager { margin: 2px 0 0; font-size: 12px; color: var(--tx3); }
+.changes__path { display: block; font-size: 11px; color: var(--tx3); }
+.software__check { display: flex; gap: 6px; align-items: center; padding-bottom: 8px; }
+.software__check label { margin: 0; }
+.software__check input { height: auto; }

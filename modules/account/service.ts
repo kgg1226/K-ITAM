@@ -2,16 +2,24 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  canDeleteSoftware, canManageAccount, canReadAllAccounts, canReadSoftware, canSeeField,
+  canAcceptManager, canAssignManager, canDeleteSoftware, canManageAccount, canManageAccountOf, canReadAllAccounts, canRequestAccount,
+  canReadSoftware, canSeeField,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
+import { notify } from '@/core/app/notify'
+import { listAccountNames } from '@/core/app/account/names'
+import {
+  assertManagerCandidate, listManagerCandidateIds, managerReasonOf, recordManagerChange,
+} from '@/core/app/access/manager'
+import { kstStamp } from '@/core/domain/day'
 import { money } from '@/core/infra/money'
-import { getPersonStatus, listAssignablePeople } from '@/modules/directory/reads'
+import { getPersonEmail, getPersonStatus, listAssignablePeople } from '@/modules/directory/reads'
 import { assignChoicesOf } from './rules'
 import type {
-  AccessRecordDto, AccountDto, AccountStatus, AssignChoicesDto, AssignResultDto,
-  PlanDto, ReclaimRowDto, SeatHolderDto, SoftwareDto, SoftwareType,
+  AccessRecordDto, AccountDto, AccountRequestKind, AccountRequestStatus, AccountStatus, AssignChoicesDto, AssignResultDto,
+  ManagerCandidateDto, MyRequestDto, PendingRequestDto, PlanDto, ReclaimRowDto, RequestBoxDto, SeatHolderDto, SoftwareDto,
+  SoftwareType,
 } from './dto'
 import { fields } from './visibility'
 
@@ -22,6 +30,54 @@ function requireRead(ctx: Ctx) {
 
 function requireManage(ctx: Ctx) {
   if (!canManageAccount(ctx)) throw new Forbidden()
+}
+
+/** 그 소프트웨어의 할당 · 해제 — `software` 수정 또는 그 소프트웨어의 관리 책임자(07-permissions, 단계 U-5). */
+function requireManageOf(ctx: Ctx, sw: { managerId: string | null }) {
+  if (!canManageAccountOf(ctx, sw)) throw new Forbidden()
+}
+
+/**
+ * 관리 책임자 **자격으로** 한 일인가 — `software` 수정 권한 없이 그 소프트웨어를 맡아서 할 수 있는 경우(03-flows 21 "보고").
+ * 권한이 있는 사람이 마침 관리 책임자이기도 하면 권한으로 한 일이다 — 이미 위임받은 사람이라 보고하지 않는다.
+ */
+const asManager = (ctx: Ctx, sw: { managerId: string | null }) => !canManageAccount(ctx) && canManageAccountOf(ctx, sw)
+
+/** 이력의 `after` 에 함께 적는 관리 책임자 표시 · 요청 · 경로(03-flows 21 "기록"). 권한으로 한 일이고 요청도 없으면 비어 있다. */
+type Mark = { byManager: boolean; requestId?: string; path?: string }
+const markOf = (m: Mark) => ({
+  ...(m.byManager ? { byManager: true } : {}),
+  ...(m.requestId ? { requestId: m.requestId } : {}),
+  ...(m.path ? { path: m.path } : {}),
+})
+
+/** 화면 경로 — 변경 이력과 처리 내역 알림에 그대로 적는다. */
+const PATH_ACCOUNTS = '소프트웨어 상세 › 계정'
+const PATH_REQUESTS = '소프트웨어 상세 › 할당·해제 요청'
+
+type SwBrief = { id: string; name: string; managerId: string | null }
+const SW_BRIEF = { id: true, name: true, managerId: true } as const
+
+/**
+ * 관리 책임자가 처리한 일을 최고 관리자 전원에게 알린다(`MANAGER_ACTION`, 03-flows 21 "보고"). **건마다** 한 건 —
+ * 누가 · 무엇을 · 언제 · 어떤 경로로. 자기 요청을 처리했으면 그 사실과 사유를 함께 적는다(03-decisions 8-4).
+ * 커밋 뒤에 부른다 — 알림 실패가 처리를 되돌리지 않게.
+ */
+async function reportManagerAction(
+  ctx: Ctx, sw: { id: string; name: string }, what: string, path: string, self?: { note: string },
+): Promise<void> {
+  const actor = (await listAccountNames([ctx.userId])).get(ctx.userId) ?? '알 수 없음'
+  await notify({
+    kind: 'MANAGER_ACTION',
+    title: `관리 책임자 처리 — ${sw.name}`,
+    body: [
+      `${actor} 님이 관리 책임자로서 ${what}.`,
+      `시각: ${kstStamp(new Date())}`,
+      `경로: ${path}`,
+      ...(self ? [`자기 요청 처리 — 사유: ${self.note}`] : []),
+    ].join('\n'),
+    targetId: sw.id,
+  })
 }
 
 /** 소프트웨어 · 플랜 지우기는 `software` 삭제다 — 편집(수정)과 따로 준다(05-questions U3-9). */
@@ -99,7 +155,44 @@ const NO_SEATS = { used: 0, members: 0 }
 
 // ── 소프트웨어 조회 ───────────────────────────────────
 
-export type SoftwareFilter = { type?: SoftwareType; q?: string }
+/**
+ * `managerLeft` — 맡은 사람이 퇴사해 **관리 책임자 재지정이 필요한** 소프트웨어만(05-questions U5-7 (나)). 회수 대기에 넣지 않고
+ * 목록에서 거른다 — 하드웨어 자산의 같은 거르기와 같다(02-data-model).
+ */
+export type SoftwareFilter = { type?: SoftwareType; q?: string; managerLeft?: boolean }
+
+/** 관리 책임자 · 이관 대기를 읽는 모양 — 목록과 상세가 같이 쓴다. */
+const MANAGER_INCLUDE = {
+  manager: { select: { name: true, status: true, org: { select: { name: true } } } },
+  managerPending: { select: { name: true } },
+} as const
+
+type ManagerRow = {
+  id: string
+  managerId: string | null
+  managerPendingId: string | null
+  manager: { name: string; status: string; org: { name: string } | null } | null
+  managerPending: { name: string } | null
+}
+
+/**
+ * 관리 책임자 칸과 이 사람이 할 수 있는 것. 이름은 정보 공개 범위 `software.manager` 를 따른다(07-permissions) —
+ * 숨김이면 관리 책임자 · 이관 대기 칸을 빼고, 판정 결과(`can`)만 보낸다.
+ */
+function managerPart(ctx: Ctx, r: ManagerRow): Pick<SoftwareDto, 'manager' | 'managerPending' | 'can'> {
+  const can = {
+    manage: canManageAccountOf(ctx, r),
+    assignManager: canAssignManager(ctx),
+    acceptManager: canAcceptManager(ctx, r),
+  }
+  // 이관을 받을 본인에게는 이름이 숨김이어도 이관 대기를 보인다 — 자기에게 온 요청이다
+  if (!canSeeField(ctx, fields.manager, r) && !can.acceptManager) return { can }
+  return {
+    can,
+    manager: r.manager ? { name: r.manager.name, orgName: r.manager.org?.name ?? null, left: r.manager.status === 'LEFT' } : null,
+    managerPending: r.managerPending ? { name: r.managerPending.name } : null,
+  }
+}
 
 export async function listSoftware(ctx: Ctx, f: SoftwareFilter = {}): Promise<SoftwareDto[]> {
   requireRead(ctx)
@@ -114,11 +207,13 @@ export async function listSoftware(ctx: Ctx, f: SoftwareFilter = {}): Promise<So
             ],
           }
         : {}),
+      ...(f.managerLeft ? { manager: { status: 'LEFT' as const } } : {}),
     },
     include: {
       plans: { orderBy: [{ order: 'asc' }, { name: 'asc' }] },
       // 해제된 계정은 세지 않는다. 그래야 listAccounts 의 기본 조회와 숫자가 맞는다.
       _count: { select: { accounts: { where: { status: { not: 'RELEASED' } } } } },
+      ...MANAGER_INCLUDE,
     },
     orderBy: { name: 'asc' },
     take: 500,
@@ -130,6 +225,7 @@ export async function listSoftware(ctx: Ctx, f: SoftwareFilter = {}): Promise<So
     type: r.type as SoftwareType, note: r.note,
     plans: r.plans.map((p) => toPlanDto(ctx, p, used.get(p.id) ?? NO_SEATS)),
     ...countOf(ctx, r._count.accounts),
+    ...managerPart(ctx, r),
   }))
 }
 
@@ -140,6 +236,7 @@ export async function getSoftware(ctx: Ctx, id: string): Promise<SoftwareDto> {
     include: {
       plans: { orderBy: [{ order: 'asc' }, { name: 'asc' }] },
       _count: { select: { accounts: { where: { status: { not: 'RELEASED' } } } } },
+      ...MANAGER_INCLUDE,
     },
   })
   if (!r) throw new NotFound(id)
@@ -149,6 +246,7 @@ export async function getSoftware(ctx: Ctx, id: string): Promise<SoftwareDto> {
     type: r.type as SoftwareType, note: r.note,
     plans: r.plans.map((p) => toPlanDto(ctx, p, used.get(p.id) ?? NO_SEATS)),
     ...countOf(ctx, r._count.accounts),
+    ...managerPart(ctx, r),
   }
 }
 
@@ -474,7 +572,9 @@ export type AccountFilter = {
  */
 export async function listAccounts(ctx: Ctx, f: AccountFilter = {}): Promise<AccountDto[]> {
   requireRead(ctx)
-  const all = canReadAllAccounts(ctx)
+  // 그 소프트웨어의 관리 책임자는 그 소프트웨어의 계정 표를 본다(07-permissions "관리 책임자가 맡은 객체에 할 수 있는 것")
+  const sw = f.softwareId ? await prisma.software.findUnique({ where: { id: f.softwareId }, select: { managerId: true } }) : null
+  const all = canReadAllAccounts(ctx) || (sw !== null && canManageAccountOf(ctx, sw))
   // 자기 계정도 볼 수 없는 상태(임직원 연결이 없는 계정)면 빈 목록이다.
   if (!all && !ctx.personId) return []
 
@@ -601,16 +701,42 @@ async function overAfter(
 }
 
 export async function assignAccount(ctx: Ctx, input: AssignInput): Promise<AssignResultDto> {
-  requireManage(ctx)
   assertShape(input)
   if (input.isShared && (input.access ?? []).length === 0) {
     throw new Invalid('공용계정은 접근 가능자 명단을 함께 적어야 합니다.')
   }
+  const sw = await prisma.software.findUnique({ where: { id: input.softwareId }, select: SW_BRIEF })
+  if (!sw) throw new NotFound(input.softwareId)
+  requireManageOf(ctx, sw)
+  // 공용계정을 만드는 일은 소프트웨어 관리 책임자의 몫이 아니다 — 공용 계정 책임은 따로다(단계 U-5b)
+  if (input.isShared) requireManage(ctx)
+  const byManager = asManager(ctx, sw)
+  const out = await withUniqueMessage(() =>
+    prisma.$transaction((tx) => assignAccountTx(tx, ctx, input, sw, { byManager, ...(byManager ? { path: PATH_ACCOUNTS } : {}) })),
+  )
+  if (byManager) await reportManagerAction(ctx, sw, `${input.personId ? '계정을 할당했습니다' : '계정을 만들었습니다'}`, PATH_ACCOUNTS)
+  return out
+}
 
+/** 같은 사람 · 같은 플랜 계정이 이미 있으면 부분 유니크가 막는다 — 그 말을 사람이 읽을 말로 바꾼다. */
+async function withUniqueMessage<T>(run: () => Promise<T>): Promise<T> {
   try {
-    return await prisma.$transaction(async (tx) => {
-      const sw = await tx.software.findUnique({ where: { id: input.softwareId } })
-      if (!sw) throw new NotFound(input.softwareId)
+    return await run()
+  } catch (e) {
+    if (isUnique(e)) throw new Conflict('이 사람은 이미 같은 플랜의 계정을 갖고 있습니다.')
+    throw e
+  }
+}
+
+/**
+ * 할당의 안쪽 — **트랜잭션을 받는다**(05-questions U5-5). 요청 처리가 같은 트랜잭션에서 부른다 — 요청 · 계정 · 이력이
+ * 함께 바뀐다(절대 규칙 6). 인가는 부르는 쪽이 한다.
+ */
+async function assignAccountTx(
+  tx: Prisma.TransactionClient, ctx: Ctx, input: AssignInput, sw: SwBrief, mark: Mark,
+): Promise<AssignResultDto> {
+  {
+    {
       await assertPlanOf(tx, input.softwareId, input.planId)
       if (input.personId) await assertNotLeft(ctx, input.personId, '사용자')
       if (input.sharedAccountResponsibleId) await assertNotLeft(ctx, input.sharedAccountResponsibleId, '책임자')
@@ -636,15 +762,10 @@ export async function assignAccount(ctx: Ctx, input: AssignInput): Promise<Assig
 
       await writeChangeLog(tx, ctx, {
         entity: 'software_account', entityId: row.id, type: 'ACCOUNT_ASSIGN',
-        label: sw.name, action: 'CREATE', after: row,
+        label: sw.name, action: 'CREATE', after: { ...row, ...markOf(mark) },
       })
       return { id: row.id, over: await overAfter(tx, input.planId) }
-    })
-  } catch (e) {
-    if (isUnique(e)) {
-      throw new Conflict('이 사람은 이미 같은 플랜의 계정을 갖고 있습니다.')
     }
-    throw e
   }
 }
 
@@ -653,8 +774,11 @@ export async function assignAccount(ctx: Ctx, input: AssignInput): Promise<Assig
  * 새 표 없이 `directory` 의 읽기 창구로 사람을 받아 직무별 재직자로 묶는다.
  * 소프트웨어 현황·상세(`cost`)와 계정 관리가 모두 이것 하나를 부른다 — 화면마다 따로 묶지 않는다.
  */
-export async function getAssignChoices(ctx: Ctx): Promise<AssignChoicesDto> {
-  requireManage(ctx)
+export async function getAssignChoices(ctx: Ctx, softwareId?: string): Promise<AssignChoicesDto> {
+  // 소프트웨어를 넘기면 그 소프트웨어의 관리 책임자도 받는다 — 상세의 할당 묶음(단계 U-5)
+  const sw = softwareId ? await prisma.software.findUnique({ where: { id: softwareId }, select: SW_BRIEF }) : null
+  if (sw) requireManageOf(ctx, sw)
+  else requireManage(ctx)
   return assignChoicesOf(await listAssignablePeople(ctx))
 }
 
@@ -669,12 +793,14 @@ export type AccountPatch = {
 }
 
 export async function updateAccount(ctx: Ctx, input: AccountPatch): Promise<AssignResultDto> {
-  requireManage(ctx)
   const keys = ['planId', 'isAdmin', 'consumesSeat', 'loginId', 'status'] as const
   if (keys.every((k) => input[k] === undefined)) throw new Invalid('고칠 내용이 없습니다.')
+  const sw = await softwareOfAccount(input.id)
+  requireManageOf(ctx, sw)
+  if (sw.isShared) requireManage(ctx)
+  const byManager = asManager(ctx, sw)
 
-  try {
-    return await prisma.$transaction(async (tx) => {
+  const out = await withUniqueMessage(() => prisma.$transaction(async (tx) => {
       const before = await tx.softwareAccount.findUnique({
         where: { id: input.id },
         include: { software: { select: { name: true } } },
@@ -706,16 +832,23 @@ export async function updateAccount(ctx: Ctx, input: AccountPatch): Promise<Assi
       const after = await tx.softwareAccount.findUnique({ where: { id: input.id } })
       await writeChangeLog(tx, ctx, {
         entity: 'software_account', entityId: input.id, type: 'ACCOUNT_UPDATE',
-        label: before.software.name, action: 'UPDATE', before, after,
+        label: before.software.name, action: 'UPDATE', before,
+        after: { ...after, ...markOf({ byManager, ...(byManager ? { path: PATH_ACCOUNTS } : {}) }) },
       })
       return { id: input.id, over: await overAfter(tx, planId) }
-    })
-  } catch (e) {
-    if (isUnique(e)) {
-      throw new Conflict('이 사람은 이미 같은 플랜의 계정을 갖고 있습니다.')
-    }
-    throw e
-  }
+    }))
+  if (byManager) await reportManagerAction(ctx, sw, '계정을 고쳤습니다', PATH_ACCOUNTS)
+  return out
+}
+
+/** 계정이 속한 소프트웨어 — 판정에 쓴다. 없는 계정이면 404. */
+async function softwareOfAccount(accountId: string): Promise<SwBrief & { isShared: boolean }> {
+  const a = await prisma.softwareAccount.findUnique({
+    where: { id: accountId },
+    select: { isShared: true, software: { select: SW_BRIEF } },
+  })
+  if (!a) throw new NotFound(accountId)
+  return { ...a.software, isShared: a.isShared }
 }
 
 /**
@@ -726,8 +859,18 @@ export async function releaseAccount(
   ctx: Ctx,
   input: { id: string; version: number },
 ): Promise<void> {
-  requireManage(ctx)
-  await prisma.$transaction(async (tx) => {
+  const sw = await softwareOfAccount(input.id)
+  requireManageOf(ctx, sw)
+  if (sw.isShared) requireManage(ctx)
+  const byManager = asManager(ctx, sw)
+  await prisma.$transaction((tx) => releaseAccountTx(tx, ctx, input, { byManager, ...(byManager ? { path: PATH_ACCOUNTS } : {}) }))
+  if (byManager) await reportManagerAction(ctx, sw, '계정을 해제했습니다', PATH_ACCOUNTS)
+}
+
+/** 해제의 안쪽 — 트랜잭션을 받는다(05-questions U5-5). 인가는 부르는 쪽이 한다. */
+async function releaseAccountTx(
+  tx: Prisma.TransactionClient, ctx: Ctx, input: { id: string; version: number }, mark: Mark,
+): Promise<void> {
     const before = await tx.softwareAccount.findUnique({
       where: { id: input.id },
       include: { software: { select: { name: true } } },
@@ -744,9 +887,8 @@ export async function releaseAccount(
     await writeChangeLog(tx, ctx, {
       entity: 'software_account', entityId: input.id, type: 'ACCOUNT_RELEASE',
       label: before.software.name, action: 'UPDATE',
-      before, after: { ...before, status: 'RELEASED' },
+      before, after: { ...before, status: 'RELEASED', ...markOf(mark) },
     })
-  })
 }
 
 // ── 공용계정 ──────────────────────────────────────────
@@ -932,4 +1074,402 @@ export async function listReclaimPending(ctx: Ctx): Promise<ReclaimRowDto[]> {
     })
   }
   return out
+}
+
+// ── 관리 책임자 지정과 이관 확인 (03-flows 21, 03-decisions 8-3) ─────────────────
+
+/** 지정 · 취소는 최고 관리자만 — 없는 화면처럼 404 로 답한다(권한 관리와 같다). */
+function requireAssignManager(ctx: Ctx) {
+  if (!canAssignManager(ctx)) throw new NotFound()
+}
+
+/** 관리 책임자로 고를 수 있는 사람 — 로그인 계정이 이어진 재직 · 휴직자(05-questions U5-1 (다)). 이름 순. */
+export async function listManagerCandidates(ctx: Ctx): Promise<ManagerCandidateDto[]> {
+  requireAssignManager(ctx)
+  const [ids, people] = await Promise.all([listManagerCandidateIds(), listAssignablePeople(ctx)])
+  return people
+    .filter((p) => ids.has(p.id))
+    .map((p) => ({ id: p.id, name: p.name, orgName: p.orgName }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
+}
+
+/**
+ * 관리 책임자 지정 — **이관 대기 칸에 넣는다.** 받는 사람이 "이관 확인" 을 누르기 전까지 지금 관리 책임자가 그대로 맡는다.
+ * `permission_change(MANAGER · 요청)` 를 같은 트랜잭션에 남기고, 커밋 뒤 받는 사람에게 `MANAGER_TRANSFER` 를 보낸다.
+ */
+export async function assignSoftwareManager(
+  ctx: Ctx, input: { softwareId: string; personId: string; reason: string },
+): Promise<void> {
+  requireAssignManager(ctx)
+  const reason = managerReasonOf(input.reason)
+  const sw = await prisma.$transaction(async (tx) => {
+    const before = await tx.software.findUnique({
+      where: { id: input.softwareId }, select: { id: true, name: true, managerId: true, managerPendingId: true },
+    })
+    if (!before) throw new NotFound(input.softwareId)
+    if (before.managerId === input.personId) throw new Invalid('이미 이 소프트웨어의 관리 책임자입니다.')
+    if (before.managerPendingId === input.personId) throw new Invalid('이미 이관을 기다리고 있습니다.')
+    await assertManagerCandidate(tx, input.personId)
+    await tx.software.update({ where: { id: before.id }, data: { managerPendingId: input.personId, version: { increment: 1 } } })
+    await recordManagerChange(tx, ctx, {
+      object: 'software', id: before.id, label: before.name, step: 'REQUEST', reason,
+      before: { managerId: before.managerId, pendingId: before.managerPendingId },
+      after: { managerId: before.managerId, pendingId: input.personId },
+    })
+    return before
+  })
+  await notify({
+    kind: 'MANAGER_TRANSFER',
+    title: `관리 책임 이관 요청 — ${sw.name}`,
+    body: `최고 관리자가 회원님을 ${sw.name} 의 관리 책임자로 지정했습니다. 사유: ${reason}\n` +
+      '소프트웨어 상세의 "관리 책임 이관 요청" 상자에서 확인하면 할당 · 해제와 요청 처리를 맡습니다.',
+    targetId: sw.id,
+    toPersonIds: [input.personId],
+  })
+}
+
+/** 대기 중인 지정을 거둔다 — 최고 관리자만. `permission_change(MANAGER · 취소)`. */
+export async function cancelSoftwareManagerTransfer(
+  ctx: Ctx, input: { softwareId: string; reason: string },
+): Promise<void> {
+  requireAssignManager(ctx)
+  const reason = managerReasonOf(input.reason)
+  await prisma.$transaction(async (tx) => {
+    const before = await tx.software.findUnique({
+      where: { id: input.softwareId }, select: { id: true, name: true, managerId: true, managerPendingId: true },
+    })
+    if (!before) throw new NotFound(input.softwareId)
+    if (!before.managerPendingId) throw new Conflict('이관을 기다리는 지정이 없습니다.')
+    await tx.software.update({ where: { id: before.id }, data: { managerPendingId: null, version: { increment: 1 } } })
+    await recordManagerChange(tx, ctx, {
+      object: 'software', id: before.id, label: before.name, step: 'CANCEL', reason,
+      before: { managerId: before.managerId, pendingId: before.managerPendingId },
+      after: { managerId: before.managerId, pendingId: null },
+    })
+  })
+}
+
+/** 이관 확인 · 거절의 대상 — 대기 칸이 자기 사람일 때만 있다(그 밖은 404). */
+async function pendingFor(tx: Prisma.TransactionClient, ctx: Ctx, softwareId: string) {
+  const sw = await tx.software.findUnique({
+    where: { id: softwareId }, select: { id: true, name: true, managerId: true, managerPendingId: true },
+  })
+  if (!sw || !canAcceptManager(ctx, sw)) throw new NotFound(softwareId)
+  return sw as typeof sw & { managerPendingId: string }
+}
+
+/**
+ * 이관 확인 — 받는 사람만. 대기 칸을 관리 책임자 칸으로 옮기고 비운다. `permission_change(MANAGER · 확인)` 과 객체 이력
+ * (`change_log` 의 `SOFTWARE_MANAGER_CHANGE`)을 한 트랜잭션에 남긴다(03-flows 21).
+ */
+export async function confirmSoftwareManager(ctx: Ctx, input: { softwareId: string }): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const sw = await pendingFor(tx, ctx, input.softwareId)
+    // 대기 중에 퇴사했거나 계정이 끊겼으면 맡을 수 없다
+    await assertManagerCandidate(tx, sw.managerPendingId)
+    await tx.software.update({
+      where: { id: sw.id }, data: { managerId: sw.managerPendingId, managerPendingId: null, version: { increment: 1 } },
+    })
+    await recordManagerChange(tx, ctx, {
+      object: 'software', id: sw.id, label: sw.name, step: 'ACCEPT', reason: '이관 확인',
+      before: { managerId: sw.managerId, pendingId: sw.managerPendingId },
+      after: { managerId: sw.managerPendingId, pendingId: null },
+    })
+    await writeChangeLog(tx, ctx, {
+      entity: 'software', entityId: sw.id, type: 'SOFTWARE_MANAGER_CHANGE', label: sw.name, action: 'UPDATE',
+      before: { managerId: sw.managerId }, after: { managerId: sw.managerPendingId },
+    })
+  })
+}
+
+/** 이관 거절 — 받는 사람만. 대기 칸을 비우고 `permission_change(MANAGER · 거절)`, 커밋 뒤 최고 관리자 전원에게 알린다. */
+export async function rejectSoftwareManager(ctx: Ctx, input: { softwareId: string; note?: string | null }): Promise<void> {
+  const note = managerReasonOf(input.note, '이관 거절')
+  const sw = await prisma.$transaction(async (tx) => {
+    const sw = await pendingFor(tx, ctx, input.softwareId)
+    await tx.software.update({ where: { id: sw.id }, data: { managerPendingId: null, version: { increment: 1 } } })
+    await recordManagerChange(tx, ctx, {
+      object: 'software', id: sw.id, label: sw.name, step: 'REJECT', reason: note,
+      before: { managerId: sw.managerId, pendingId: sw.managerPendingId },
+      after: { managerId: sw.managerId, pendingId: null },
+    })
+    return sw
+  })
+  const actor = (await listAccountNames([ctx.userId])).get(ctx.userId) ?? '알 수 없음'
+  await notify({
+    kind: 'MANAGER_ACTION',
+    title: `관리 책임 이관 거절 — ${sw.name}`,
+    body: `${actor} 님이 ${sw.name} 의 관리 책임 이관을 거절했습니다. 사유: ${note}\n시각: ${kstStamp(new Date())}`,
+    targetId: sw.id,
+  })
+}
+
+/**
+ * 사람들이 관리 책임자로 맡은 소프트웨어(`managedBy`, 04-architecture). 최고 관리자 설정의 "관리 책임자" 칸과 실제 권한
+ * 내보내기의 근거가 쓴다.
+ */
+export async function listManagedSoftware(_ctx: Ctx, personIds: string[]): Promise<Map<string, { id: string; name: string }[]>> {
+  const out = new Map<string, { id: string; name: string }[]>()
+  if (personIds.length === 0) return out
+  const rows = await prisma.software.findMany({
+    where: { managerId: { in: [...new Set(personIds)] } }, select: { id: true, name: true, managerId: true }, orderBy: { name: 'asc' },
+  })
+  for (const r of rows) out.set(r.managerId!, [...(out.get(r.managerId!) ?? []), { id: r.id, name: r.name }])
+  return out
+}
+
+// ── 할당 · 해제 요청 (03-flows 21, 단계 U-5) ─────────────────────────────
+
+const REQUEST_REASON_MAX = 200
+
+function noteOf(raw: string | null | undefined, max = REQUEST_REASON_MAX): string | null {
+  const v = raw?.trim() ?? ''
+  if (v.length > max) throw new Invalid(`사유는 ${max}자까지입니다.`)
+  return v || null
+}
+
+export type RequestInput = {
+  softwareId: string
+  kind: AccountRequestKind
+  /** 할당 요청 — 원하는 플랜(고르지 않아도 된다) */
+  planId?: string | null
+  /** 해제 요청 — 반납할 자기 계정(05-questions U5-5) */
+  accountId?: string | null
+  reason?: string | null
+}
+
+/**
+ * 할당 · 해제 요청 — **자기 것만**(07-permissions). 같은 사람 · 소프트웨어 · 종류의 대기 요청이 있으면 만들지 않는다.
+ * 요청과 이력(`ACCOUNT_REQUEST_CREATE`)은 한 트랜잭션, 커밋 뒤 그 소프트웨어의 관리 책임자에게 `ACCOUNT_REQUEST` 를 보낸다
+ * (없으면 받는 계정 · 최고 관리자 — 05-questions U5-4).
+ */
+export async function createAccountRequest(ctx: Ctx, input: RequestInput): Promise<{ id: string }> {
+  requireRead(ctx)
+  // 요청은 늘 자기 것이다 — 임직원과 이어지지 않은 계정은 자기 것이 없어 보낼 수 없다(05-questions U5-8)
+  const personId = ctx.personId
+  if (!personId || !canRequestAccount(ctx, { personId })) throw new Conflict('임직원과 이어진 계정만 요청할 수 있습니다.')
+  const reason = noteOf(input.reason)
+  if ((await getPersonStatus(ctx, personId)) === 'LEFT') throw new Conflict('퇴사한 임직원은 요청할 수 없습니다.')
+
+  let created: { id: string; swName: string; managerId: string | null }
+  try {
+    created = await prisma.$transaction(async (tx) => {
+      const sw = await tx.software.findUnique({ where: { id: input.softwareId }, select: SW_BRIEF })
+      if (!sw) throw new NotFound(input.softwareId)
+      let accountId: string | null = null
+      let planId: string | null = null
+      if (input.kind === 'RELEASE') {
+        const acc = input.accountId
+          ? await tx.softwareAccount.findUnique({ where: { id: input.accountId }, select: { id: true, personId: true, softwareId: true, status: true, planId: true } })
+          : null
+        // 남의 계정 · 다른 소프트웨어의 계정은 없는 것과 같다
+        if (!acc || acc.personId !== personId || acc.softwareId !== sw.id) throw new NotFound(input.accountId ?? undefined)
+        if (acc.status === 'RELEASED') throw new Conflict('이미 해제된 계정입니다.')
+        accountId = acc.id
+        planId = acc.planId
+      } else {
+        planId = input.planId ?? null
+        await assertPlanOf(tx, sw.id, planId)
+      }
+      const row = await tx.accountRequest.create({
+        data: { softwareId: sw.id, planId, personId, accountId, kind: input.kind, reason, requestedBy: ctx.userId },
+      })
+      await writeChangeLog(tx, ctx, {
+        entity: 'account_request', entityId: row.id, type: 'ACCOUNT_REQUEST_CREATE', label: sw.name, action: 'CREATE', after: row,
+      })
+      return { id: row.id, swName: sw.name, managerId: sw.managerId }
+    })
+  } catch (e) {
+    if (isUnique(e)) throw new Conflict('같은 요청이 이미 대기 중입니다.')
+    throw e
+  }
+  await notify({
+    kind: 'ACCOUNT_REQUEST',
+    title: `할당·해제 요청 — ${created.swName}`,
+    body: `${input.kind === 'ASSIGN' ? '할당' : '해제(반납)'} 요청이 들어왔습니다.${reason ? ` 사유: ${reason}` : ''}\n` +
+      `${PATH_REQUESTS} 에서 처리하십시오.`,
+    targetId: input.softwareId,
+    dedupeKey: `account-request:${created.id}`,
+    toPersonIds: created.managerId ? [created.managerId] : [],
+  })
+  return { id: created.id }
+}
+
+/** 자기 대기 요청 취소(05-questions U5-6). 남의 요청 · 끝난 요청은 없는 것과 같다. 이력 `ACCOUNT_REQUEST_CANCEL`. */
+export async function cancelAccountRequest(ctx: Ctx, input: { id: string }): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const req = await tx.accountRequest.findUnique({ where: { id: input.id }, include: { software: { select: { name: true } } } })
+    // 자기 요청만 — 남의 것은 없는 것과 같다(05-questions U5-8)
+    if (!req || !canRequestAccount(ctx, req) || req.status !== 'PENDING') throw new NotFound(input.id)
+    const { count } = await tx.accountRequest.updateMany({
+      where: { id: req.id, status: 'PENDING' },
+      data: { status: 'CANCELLED', handledBy: ctx.userId, handledAt: new Date() },
+    })
+    if (count === 0) throw new Conflict('이미 처리된 요청입니다.')
+    await writeChangeLog(tx, ctx, {
+      entity: 'account_request', entityId: req.id, type: 'ACCOUNT_REQUEST_CANCEL', label: req.software.name, action: 'UPDATE',
+      before: { status: req.status }, after: { status: 'CANCELLED' },
+    })
+  })
+}
+
+export type HandleInput = {
+  id: string
+  /** 할당 · 해제(요청의 종류대로) 또는 거절 */
+  action: 'APPROVE' | 'REJECT'
+  /** 할당 처리의 입력 — 기본은 요청의 플랜, 좌석 소비 켬, 관리자 여부 끔, 로그인 아이디는 그 사람의 이메일(05-questions U5-5) */
+  planId?: string | null
+  loginId?: string | null
+  consumesSeat?: boolean
+  isAdmin?: boolean
+  /** 처리 사유. 자기 요청이면 비울 수 없다(03-decisions 8-4) */
+  note?: string | null
+}
+
+/**
+ * 요청 처리 — 그 소프트웨어의 관리 책임자 또는 `software` 수정 권한자(맡지 않았으면 404). **요청 상태 · 계정 · 이력을 한
+ * 트랜잭션에서** 바꾼다(절대 규칙 6) — 할당 · 해제는 기존 함수의 안쪽을 같은 트랜잭션에서 부른다(05-questions U5-5).
+ * 관리 책임자 자격으로 처리했으면 커밋 뒤 최고 관리자 전원에게 `MANAGER_ACTION` 을 보낸다(03-flows 21 "보고").
+ */
+export async function handleAccountRequest(ctx: Ctx, input: HandleInput): Promise<AssignResultDto | null> {
+  const req = await prisma.accountRequest.findUnique({
+    where: { id: input.id },
+    include: { software: { select: SW_BRIEF }, person: { select: { name: true } } },
+  })
+  if (!req || !canManageAccountOf(ctx, req.software)) throw new NotFound(input.id)
+  if (req.status !== 'PENDING') throw new Conflict('이미 처리된 요청입니다.')
+  const self = ctx.personId !== null && ctx.personId === req.personId
+  const note = noteOf(input.note)
+  if (self && !note) throw new Invalid('자기 요청을 처리할 때는 처리 사유를 적어야 합니다.')
+  const byManager = asManager(ctx, req.software)
+  const mark: Mark = { byManager, requestId: req.id, path: PATH_REQUESTS }
+  const sw = req.software
+  const loginDefault = input.action === 'APPROVE' && req.kind === 'ASSIGN' && input.loginId === undefined
+    ? await getPersonEmail(ctx, req.personId)
+    : null
+
+  const out = await withUniqueMessage(() => prisma.$transaction(async (tx) => {
+    // 두 사람이 같은 요청을 동시에 처리하지 않게 — 대기일 때만 바꾼다
+    const { count } = await tx.accountRequest.updateMany({
+      where: { id: req.id, status: 'PENDING' },
+      data: {
+        status: input.action === 'REJECT' ? 'REJECTED' : 'DONE',
+        handledBy: ctx.userId, handledAt: new Date(), handleNote: note,
+      },
+    })
+    if (count === 0) throw new Conflict('이미 처리된 요청입니다.')
+
+    if (input.action === 'REJECT') {
+      await writeChangeLog(tx, ctx, {
+        entity: 'account_request', entityId: req.id, type: 'ACCOUNT_REQUEST_REJECT', label: sw.name, action: 'UPDATE',
+        before: { status: 'PENDING' }, after: { status: 'REJECTED', note, ...markOf(mark) },
+      })
+      return null
+    }
+    if (req.kind === 'ASSIGN') {
+      const assign: AssignInput = {
+        softwareId: sw.id,
+        planId: input.planId !== undefined ? input.planId : req.planId,
+        personId: req.personId,
+        isAdmin: input.isAdmin ?? false,
+        consumesSeat: input.consumesSeat ?? true,
+        isShared: false,
+        sharedAccountResponsibleId: null,
+        loginId: input.loginId !== undefined ? input.loginId : loginDefault,
+      }
+      assertShape(assign)
+      if (assign.personId) await assertNotLeft(ctx, assign.personId, '사용자')
+      return assignAccountTx(tx, ctx, assign, sw, mark)
+    }
+    const acc = await tx.softwareAccount.findUnique({ where: { id: req.accountId! }, select: { id: true, version: true } })
+    if (!acc) throw new NotFound(req.accountId ?? undefined)
+    await releaseAccountTx(tx, ctx, { id: acc.id, version: acc.version }, mark)
+    return null
+  }))
+
+  if (byManager) {
+    const what = input.action === 'REJECT'
+      ? `${req.person.name} 님의 ${req.kind === 'ASSIGN' ? '할당' : '해제'} 요청을 거절했습니다`
+      : `${req.person.name} 님의 ${req.kind === 'ASSIGN' ? '할당' : '해제'} 요청을 처리했습니다`
+    await reportManagerAction(ctx, sw, what, PATH_REQUESTS, self ? { note: note! } : undefined)
+  }
+  return out
+}
+
+/**
+ * 소프트웨어 상세의 요청 묶음 — 처리하는 사람에게는 **처리 대기 상자**(대기 요청 + 퇴사자의 활성 계정), 모두에게는 자기 요청의
+ * 상태와 반납할 자기 계정(screens.md "소프트웨어 상세").
+ */
+export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<RequestBoxDto> {
+  requireRead(ctx)
+  const sw = await prisma.software.findUnique({
+    where: { id: softwareId }, select: { id: true, name: true, managerId: true, manager: { select: { name: true } } },
+  })
+  if (!sw) throw new NotFound(softwareId)
+  const canManage = canManageAccountOf(ctx, sw)
+  const seeName = canSeeField(ctx, fields.holder, sw)
+  const seePlan = canSeeField(ctx, fields.plan, sw)
+
+  const [pending, reclaims, mine, myAccounts] = await Promise.all([
+    canManage
+      ? prisma.accountRequest.findMany({
+          where: { softwareId, status: 'PENDING' },
+          include: {
+            person: { select: { name: true } }, plan: { select: { name: true } },
+            account: { select: { loginId: true, plan: { select: { name: true } } } },
+          },
+          orderBy: { requestedAt: 'asc' },
+          take: 200,
+        })
+      : Promise.resolve([]),
+    canManage
+      ? prisma.softwareAccount.findMany({
+          where: { softwareId, status: { not: 'RELEASED' }, isShared: false, person: { status: 'LEFT' } },
+          include: { plan: { select: { name: true } }, person: { select: { id: true, name: true } } },
+          orderBy: { person: { name: 'asc' } },
+          take: 200,
+        })
+      : Promise.resolve([]),
+    ctx.personId
+      ? prisma.accountRequest.findMany({
+          where: { softwareId, personId: ctx.personId },
+          include: { plan: { select: { name: true } } },
+          orderBy: { requestedAt: 'desc' },
+          take: 10,
+        })
+      : Promise.resolve([]),
+    ctx.personId
+      ? prisma.softwareAccount.findMany({
+          where: { softwareId, personId: ctx.personId, status: { not: 'RELEASED' } },
+          select: { id: true, loginId: true, plan: { select: { name: true } } },
+        })
+      : Promise.resolve([]),
+  ])
+
+  return {
+    canManage,
+    pending: pending.map((r): PendingRequestDto => ({
+      id: r.id,
+      kind: r.kind as AccountRequestKind,
+      personName: seeName ? r.person.name : '—',
+      planId: r.planId,
+      planName: seePlan ? r.plan?.name ?? null : null,
+      account: r.account ? { planName: seePlan ? r.account.plan?.name ?? null : null, loginId: r.account.loginId } : null,
+      reason: r.reason,
+      requestedAt: r.requestedAt.toISOString(),
+      self: ctx.personId !== null && r.personId === ctx.personId,
+    })),
+    reclaims: reclaims.map((r): ReclaimRowDto => ({
+      accountId: r.id, version: r.version, softwareName: sw.name, planName: r.plan?.name ?? null,
+      loginId: r.loginId, status: r.status as AccountStatus,
+      personId: r.person!.id, personName: seeName ? r.person!.name : '—', reason: 'HOLDER_LEFT',
+    })),
+    mine: mine.map((r): MyRequestDto => ({
+      id: r.id, kind: r.kind as AccountRequestKind, status: r.status as AccountRequestStatus,
+      planName: seePlan ? r.plan?.name ?? null : null, reason: r.reason,
+      requestedAt: r.requestedAt.toISOString(), handledAt: r.handledAt?.toISOString() ?? null, handleNote: r.handleNote,
+    })),
+    myAccounts: myAccounts.map((a) => ({ id: a.id, planName: seePlan ? a.plan?.name ?? null : null, loginId: a.loginId })),
+    managerName: sw.manager && canSeeField(ctx, fields.manager, sw) ? sw.manager.name : null,
+  }
 }

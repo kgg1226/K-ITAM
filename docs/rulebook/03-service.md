@@ -43,6 +43,7 @@ export async function 동사명사(ctx: Ctx, input: Input): Promise<Dto> {
 | `regrade` | 등급 재산정 |
 | `move` | 분류를 다른 상위 아래로 옮김(`CLASS_MOVE`, 03-flows 20) — 상위와 하위 전체의 단계를 바꾼다. 이름 · 코드 수정(`update`)과 나눈다. 옮기기 전 미리보기는 `get`(`getClassMoveImpact`) |
 | `dispose` | 퇴사자 파기(`PERSON_DISPOSE`) — 보유기간이 지난 사람의 이름 · 이메일을 되돌릴 수 없게 가린다(2026-11-19, 03-flows 18). 지우는 것이 아니라 `delete` 가 아니다 |
+| `handle` · `reject` · `cancel` | 할당·해제 요청 처리(할당 · 해제는 `ACCOUNT_ASSIGN` · `ACCOUNT_RELEASE`) · 거절(`ACCOUNT_REQUEST_REJECT`) · 요청한 사람의 취소(`ACCOUNT_REQUEST_CANCEL`). 관리 책임 이관의 거절 · 최고 관리자의 지정 취소도 `reject` · `cancel` 이고, 이관 확인은 `confirm` 이다(`permission_change` `MANAGER` — 2026-11-24 단계 U-5, 03-flows 21) |
 
 새 동사가 필요하면 이 표에 먼저 적는다.
 
@@ -97,6 +98,8 @@ await logEvent(...)   // 여기서 실패하면 이력 없는 변경이 남는�
 **상태를 바꾸는 service 함수는 같은 트랜잭션에서 이력을 남긴다.** 자산은 `asset_event`, 그 밖은 `change_log` 다. 기록이 실패하면 변경도 되돌아간다 — 절대 규칙 6.
 
 사람이 누르지 않은 변경(일일 작업의 보관 기간 정리 등)은 `writeSystemChangeLog` 로 남긴다. 수행자가 없고 `source` 가 `system` 이다. 가드는 `writeChangeLog` 와 같은 것으로 센다 — 트랜잭션 안에서, 쓰기와 같은 경계에서.
+
+**관리 책임자 지정 · 이관의 대기 칸**(`managerPendingId`)을 바꾸는 일은 `permission_change`(`MANAGER`)가 이력이다(03-flows 21 — 요청 · 거절 · 취소는 그 표에만 남는다). core 의 `recordManagerChange` 로 남기고, 가드는 이것도 같은 것으로 센다(2026-11-24 단계 U-5). 트랜잭션을 받는 조각(`…Tx(tx, …)`)이 남긴 이력도 그 조각을 부른 함수의 것으로 센다 — 쓰기를 조각까지 따라가 세는 것과 같다.
 
 **로그 표를 기간이 지나 한 번에 지울 때**(`asset_event` · `login_log` · `notification_log`)는 행마다가 아니라 **한 번에 한 줄**을 남긴다. `entityId` 는 기준일(`YYYY-MM-DD`), `before` 는 `{ count, before }` 다. 지운 것이 없으면 남기지 않는다 — 날마다 도는 작업이 빈 기록을 쌓지 않고, 이어서 두 번 돌아도 결과가 같다. 지운 내용(시도한 아이디·알림 본문)을 이력에 다시 적지 않는다.
 

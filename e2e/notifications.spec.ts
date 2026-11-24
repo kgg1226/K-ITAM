@@ -57,7 +57,8 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   // ── 받는 계정 정하기 — 시스템 운영자에게만 보인다 ──
   await page.goto('/ko/notifications')
   const rows = page.locator('.receivers__table tbody tr')
-  await expect(rows).toHaveCount(10)
+  // 13종 가운데 받는 사람이 정해진 둘(관리 책임자 처리 내역 · 관리 책임 이관 요청)은 고르지 않는다(단계 U-5)
+  await expect(rows).toHaveCount(11)
   const ipRow = rows.filter({ hasText: 'IP 자동 차단' })
   // 받을 수 있는 권한 — 차단을 해제할 수 있는 접속 보안 수정(E-3, 2026-11-24 05-questions U3-10)
   await expect(ipRow.locator('td').first()).toHaveText('접속 보안 수정')
