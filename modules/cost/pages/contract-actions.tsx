@@ -11,10 +11,12 @@ import { ko } from '../locales/ko'
  * 해지는 비용을 0 으로 만들고, 보관은 치우기만 하고, 삭제는 결제가 없을 때만 된다.
  */
 export function ContractActions({
-  locale, contract,
+  locale, contract, canDelete,
 }: {
   locale: string
   contract: ContractRowDto
+  /** 지우기는 `cost` 삭제 권한이 있을 때만 보인다(07-permissions — 해지 · 보관은 수정). */
+  canDelete: boolean
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -91,7 +93,7 @@ export function ContractActions({
         >
           {contract.archivedAt ? ko.unarchive : ko.archive}
         </button>
-        {contract.paymentCount === 0 && (
+        {canDelete && contract.paymentCount === 0 && (
           <button type="button" className="btn btn--danger" disabled={busy} onClick={() => setAsking('delete')}>
             {ko.remove}
           </button>

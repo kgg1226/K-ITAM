@@ -1554,3 +1554,81 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .receivers__table tbody th { font-weight: 600; white-space: nowrap; }
 .receivers__table tbody th .tag { margin-left: 6px; }
 .receivers__people { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+
+/* ── 최고 관리자 설정 (단계 U-3, 시안 SuperAdminUsers · SuperAdminGroups) ── */
+.admin { max-width: 1200px; }
+.admin__grid { display: grid; grid-template-columns: minmax(240px, 300px) 1fr; gap: 16px; align-items: start; margin-top: 16px; }
+@media (max-width: 900px) { .admin__grid { grid-template-columns: 1fr; } }
+.admin__list ul { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 2px; }
+.admin__list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.admin__list-head h2 { margin: 0; }
+.admin__person {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px;
+  border-radius: 8px; border-left: 3px solid transparent; color: inherit; text-decoration: none;
+}
+.admin__person:hover { background: var(--hover); }
+.admin__person.on { background: var(--sel); border-left-color: var(--a700); }
+.admin__person b { display: block; font-weight: 600; }
+.admin__person small { display: block; color: var(--tx3); font-size: 12px; }
+.admin__tags { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.admin__tags .tag + .tag { margin-left: 0; }
+.admin__editor { display: grid; gap: 16px; min-width: 0; }
+.admin__name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: 15px; color: var(--tx); }
+.admin__sub { font-size: 12.5px; font-weight: 400; color: var(--tx3); }
+.admin__sub .mono, .admin__diff .mono, .admin__temp code { font-family: var(--mono); }
+.admin__line { display: grid; grid-template-columns: 96px 1fr; gap: 8px 12px; align-items: start; margin-top: 10px; font-size: 13px; }
+.admin__key { color: var(--tx3); padding-top: 4px; }
+.admin__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.admin__chips .tag + .tag { margin-left: 0; }
+.admin__chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid var(--bd2);
+  border-radius: 999px; font-size: 12.5px;
+}
+.admin__chip button { border: 0; background: transparent; color: var(--tx3); cursor: pointer; padding: 0 4px; }
+.admin__chip button:hover { color: var(--red); }
+.admin__add { width: auto; font-size: 12.5px; padding: 3px 8px; border-radius: 999px; }
+.admin__counts {
+  display: flex; flex-wrap: wrap; align-items: end; gap: 24px; margin-top: 14px; padding: 12px 16px;
+  background: var(--hover); border-radius: 8px;
+}
+.admin__counts div { display: grid; gap: 2px; }
+.admin__counts span { font-size: 12px; color: var(--tx3); }
+.admin__counts b { font-size: 18px; font-weight: 650; }
+.admin__counts p { margin: 0; font-size: 12.5px; color: var(--tx2); }
+.admin__table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.admin__table th, .admin__table td { padding: 8px 10px; border-bottom: 1px solid var(--bd); text-align: left; vertical-align: middle; }
+.admin__table thead th { font-size: 12px; color: var(--tx3); font-weight: 500; }
+.admin__table tbody th { font-weight: 600; }
+.admin__sec th { background: var(--hover); font-size: 12px; font-weight: 500; color: var(--tx3); }
+.admin__help { display: block; font-weight: 400; font-size: 12px; color: var(--tx3); }
+.admin__dirty { background: var(--amberF); }
+.admin__field { display: grid; gap: 6px; font-size: 13px; margin-top: 12px; }
+.admin__field span { font-weight: 600; }
+.admin__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 700px) { .admin__pair { grid-template-columns: 1fr; } }
+.admin__pair .admin__field { margin-top: 0; }
+.admin__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.admin__actions--start { justify-content: flex-start; }
+.admin__actions--split { justify-content: space-between; align-items: center; }
+.admin__grant { margin: 10px 0; }
+.admin__temp { margin-top: 12px; }
+.admin__temp-value { font-size: 15px; letter-spacing: 0.02em; }
+.admin__diff summary { cursor: pointer; font-size: 12px; color: var(--tx3); margin-top: 4px; }
+.admin__diff dl { display: grid; grid-template-columns: 64px 1fr; gap: 4px 8px; margin: 6px 0 0; font-size: 12px; }
+.admin__diff dd { margin: 0; overflow-wrap: anywhere; }
+.lv-seg { display: inline-flex; border: 1px solid var(--bd2); border-radius: 8px; overflow: hidden; }
+.lv-seg__b { border: 0; border-right: 1px solid var(--bd); background: transparent; color: var(--tx2); padding: 5px 12px; font-size: 12.5px; cursor: pointer; }
+.lv-seg__b:last-child { border-right: 0; }
+.lv-seg__b:hover:not(:disabled) { background: var(--hover); }
+.lv-seg__b.on { background: var(--a700); color: var(--on-a); font-weight: 600; }
+.lv-seg__b:disabled { cursor: not-allowed; opacity: 0.55; }
+.lv-seg__b--absent { text-decoration: line-through; }
+/* 왼쪽 목록 칸은 넘치지 않는다 — 긴 선택지(이름 · 이메일 · 조직)가 칸을 밀어 오른쪽 편집 칸 밑으로 들어가면 단추를 누를 수 없다 */
+.admin__list { min-width: 0; overflow: hidden; }
+.admin__grant select { width: 100%; min-width: 0; max-width: 100%; }
+.admin__field input, .admin__field select, .admin__add {
+  height: 32px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
+}
+.admin__field input, .admin__field select { width: 100%; }
+.admin__add { width: auto; border-radius: 999px; }
+.admin a.btn { display: inline-flex; align-items: center; text-decoration: none; }

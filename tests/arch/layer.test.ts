@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { asSuper } from '@/tests/ctx'
 // 메뉴 검사만 런타임 값을 읽는다 — 번호는 코드에 흩어져 있고 합쳐 본 뒤에야 충돌이 드러난다.
 import { NAV_SECTIONS, PROFILE_MENU_FROM, allNavs, navSections, profileMenuOf, sectionOf } from '@/core/slots'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
@@ -125,7 +126,12 @@ const CORE_TABLE: Record<string, string> = {
   session: '로그인 세션(Better Auth). 라이브러리가 관리한다',
   account: '로그인 수단(Better Auth). 라이브러리가 관리한다',
   verification: '확인 토큰(Better Auth). 라이브러리가 관리한다',
-  permissionChange: '권한 변경 이력. 역할을 바꾸는 core 만 쓴다',
+  permissionChange: '권한 변경 이력. 권한을 바꾸는 core/app/access 의 권한 창구만 쓴다(07-permissions "ISMS-P 관점")',
+  permGroup: '권한 그룹. requireCtx() 가 요청마다 읽어 실제 권한을 Ctx 에 싣는다 — core/app/access 의 권한 창구만 쓴다(02-data-model "권한 그룹 넷")',
+  permGroupGrant: '권한 그룹이 항목마다 주는 단계. permGroup 과 같다',
+  userPermGroup: '사람의 그룹 소속. permGroup 과 같다',
+  userPermGrant: '개별 추가 권한. permGroup 과 같다',
+  ipRestrictedUser: 'IP 제한 대상. requireCtx() · 로그인 훅 · proxy 가 읽으므로 core 에 둔다(02-data-model "접근 통제 표는 core 에 둔다")',
   storedFile: '파일 저장소의 DB 구현. FileStore 창구(core/infra/file-store.ts)로만 쓴다',
   notificationLog: '알림 기록. core/app/notify 의 notify() 로만 쓴다',
   loginLock: '로그인을 막은 계정. 퇴사 처리가 core/app/account/lock.ts 의 창구로 넣고, 로그인 뒤처리(core/app/access/sign-in)가 읽는다(03-flows 18)',
@@ -553,7 +559,7 @@ describe('사이드바 묶음은 04-ui 의 번호대 표대로 core 가 번호�
   })
 
   it('100 이상의 메뉴는 사이드바에 오르지 않고 프로필 메뉴에만 든다', () => {
-    const ctx = { userId: 'arch-test', role: 'SUPERADMIN', personId: null } as const
+    const ctx = asSuper('arch-test')
     const inSide = navSections(ctx).flatMap((s) => s.items.map((i) => i.href))
     const inProfile = profileMenuOf(ctx).map((i) => i.href)
     const profile = allNavs().filter((n) => !n.group && n.order >= PROFILE_MENU_FROM)

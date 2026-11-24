@@ -12,12 +12,13 @@ import {
   listSoftwareNames, recordAccess, releaseAccount, updateSharedAccountResponsible,
   updateAccount, updatePlan, updateSoftware,
 } from '../service'
+import { OLD_ADMIN, asCtx, asSuper, asUser as userCtx } from '@/tests/ctx'
 
-const su: Ctx = { userId: 'u-super', role: 'SUPERADMIN', personId: null }
-const admin: Ctx = { userId: 'u-admin', role: 'ADMIN', personId: null }
-const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
+const su: Ctx = asSuper('u-super')
+const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
+const user: Ctx = userCtx('u-user')
 /** 임직원과 연결된 USER. "자기 계정만" 을 검증할 때 쓴다. */
-const asUser = (personId: string): Ctx => ({ userId: 'u-user', role: 'USER', personId })
+const asUser = (personId: string): Ctx => userCtx('u-user', personId)
 
 beforeEach(clean)
 afterAll(async () => { await clean(); await prisma.$disconnect() })

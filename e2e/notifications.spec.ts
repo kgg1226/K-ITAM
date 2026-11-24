@@ -59,10 +59,10 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   const rows = page.locator('.receivers__table tbody tr')
   await expect(rows).toHaveCount(10)
   const ipRow = rows.filter({ hasText: 'IP 자동 차단' })
-  // 로그인 이력을 볼 수 있는 시스템 운영자만 받는다(E-3)
-  await expect(ipRow.locator('td').first()).toHaveText('최고 관리자')
+  // 받을 수 있는 권한 — 차단을 해제할 수 있는 접속 보안 수정(E-3, 2026-11-24 05-questions U3-10)
+  await expect(ipRow.locator('td').first()).toHaveText('접속 보안 수정')
   const lostRow = rows.filter({ hasText: '분실 신고' })
-  await expect(lostRow.locator('td').first()).toHaveText('자산 담당자 · 최고 관리자')
+  await expect(lostRow.locator('td').first()).toHaveText('분실 판정 수정')
   await expect(lostRow).toContainText('지금은 최고 관리자가 받습니다')
 
   const box = lostRow.getByRole('checkbox').first()

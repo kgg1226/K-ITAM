@@ -9,6 +9,7 @@ import { createContract } from '@/modules/cost/service'
 import {
   ATTACHMENT_MAX_BYTES, createAttachment, deleteAttachment, getAttachmentFile, listAttachments, registerAsset,
 } from '../service'
+import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
 /** 행을 못 만들면 올린 파일도 지우는지 보려고 이력 기록을 일부러 실패시키는 스위치. */
 const fault = vi.hoisted(() => ({ failLog: false }))
@@ -23,8 +24,8 @@ vi.mock('@/core/app/record/change-log', async (importOriginal) => {
   }
 })
 
-const admin: Ctx = { userId: 'u-admin', role: 'ADMIN', personId: null }
-const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
+const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
+const user: Ctx = asUser('u-user')
 
 beforeEach(cleanDb)
 afterEach(() => { fault.failLog = false })

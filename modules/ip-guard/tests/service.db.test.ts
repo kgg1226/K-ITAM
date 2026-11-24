@@ -4,8 +4,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { prisma } from '@/core/infra/db'
 import { cleanDb } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
-import { invalidateBlocks, invalidateGuard, isAllowlisted, isBlockedIp, isOutsideAllowlist, loadGuard, roleCtx } from '@/core/app/access/guard'
+import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
+import { invalidateBlocks, invalidateGuard, isAllowlisted, isBlockedIp, isOutsideAllowlist, loadGuard } from '@/core/app/access/guard'
 import { onSignIn } from '@/core/app/access/sign-in'
 import { BURST_LIMIT, createAutoBlock, isBurst, noteSignInAttempt, resetBurst } from '@/core/app/access/burst'
 import { disableIpGuardFromShell, releaseBlockFromShell } from '@/core/app/access/recover'
@@ -14,6 +14,7 @@ import {
   GRACE_MS, confirmIpGuard, createIpAllow, deleteIpAllow, escalateBlock, getIpGuard,
   listLoginLogs, listBlocks, releaseBlock, updateIpGuard,
 } from '../service'
+import { OLD_ADMIN, asCtx, asSuper } from '@/tests/ctx'
 
 /** 이력 기록을 일부러 실패시키는 스위치 — 기록이 실패하면 변경도 되돌아가는지 본다(05-test). */
 const logFault = vi.hoisted(() => ({ on: false }))
@@ -28,8 +29,8 @@ vi.mock('@/core/app/record/change-log', async (importOriginal) => {
   }
 })
 
-const sup: Ctx = { userId: 'u-super', role: 'SUPERADMIN', personId: null }
-const admin: Ctx = { userId: 'u-admin', role: 'ADMIN', personId: null }
+const sup: Ctx = asSuper('u-super')
+const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
 
 const HOME = '203.0.113.7'
 const AWAY = '198.51.100.9'
@@ -142,14 +143,41 @@ describe('IP 제한 — 15분 유예와 자동 원복 (완료 조건)', () => {
     expect((await loadGuard(new Date(Date.now() + GRACE_MS * 2))).enabled).toBe(true)
   })
 
-  it('확인한 뒤에도 목록을 고치면 유예가 다시 걸린다 — 장치가 1회용이 되지 않게', async () => {
+  it('확인한 뒤에도 목록에서 지우면 유예가 다시 걸린다 — 장치가 1회용이 되지 않게', async () => {
     await turnOn()
     await confirmIpGuard(sup, { version: (await getIpGuard(sup, HOME)).version }, HOME)
-    await createIpAllow(sup, { cidr: '10.0.0.0/8', note: '지사' }, HOME)
+    const { id } = await createIpAllow(sup, { cidr: '10.0.0.0/8', note: '지사' }, HOME)
+    await deleteIpAllow(sup, id, HOME)
     const s = await prisma.ipSetting.findUniqueOrThrow({ where: { id: 1 } })
     expect(s.confirmedAt).toBeNull()
     expect(s.pendingUntil).not.toBeNull()
     expect((await getIpGuard(sup, HOME)).state).toBe('PENDING')
+  })
+
+  it('켜진 상태의 추가는 유예를 다시 걸지 않는다 — 목록을 넓힐 뿐 아무도 잠그지 못한다(05-questions U3-11)', async () => {
+    await turnOn()
+    await confirmIpGuard(sup, { version: (await getIpGuard(sup, HOME)).version }, HOME)
+    await createIpAllow(sup, { cidr: '10.0.0.0/8', note: '지사' }, HOME)
+    const s = await prisma.ipSetting.findUniqueOrThrow({ where: { id: 1 } })
+    expect(s.confirmedAt).not.toBeNull()
+    expect((await getIpGuard(sup, HOME)).state).toBe('ON')
+  })
+
+  it('접속 보안을 넘겨받은 사람은 보고 · 추가하고 · 차단을 풀지만, 켜기 · 끄기 · 확인 · 지우기는 못 한다(03-decisions 8-1)', async () => {
+    const del = asCtx('u-delegate', { access_security: 2 })
+    await turnOn()
+    const v = (await getIpGuard(del, HOME)).version
+    // 추가로는 아무도 잠기지 않는다 — 넘겨받은 사람이 목록 밖에 있어도 넣을 수 있고, 유예도 그대로다
+    const { id } = await createIpAllow(del, { cidr: '10.0.0.0/8' }, AWAY)
+    expect((await getIpGuard(del, HOME)).state).toBe('PENDING')
+    await expect(confirmIpGuard(del, { version: v }, HOME)).rejects.toThrow(Forbidden)
+    await expect(updateIpGuard(del, { enabled: false, version: v }, HOME)).rejects.toThrow(Forbidden)
+    await expect(deleteIpAllow(del, id, HOME)).rejects.toThrow(Forbidden)
+    expect((await listBlocks(del)).active).toEqual([])
+    // 조회만 받은 사람은 볼 수만 있다
+    const viewer = asCtx('u-viewer', { access_security: 1 })
+    await expect(createIpAllow(viewer, { cidr: '10.9.0.0/16' }, HOME)).rejects.toThrow(Forbidden)
+    expect((await getIpGuard(viewer, HOME)).entries.length).toBe(2)
   })
 
   it('꺼진 상태에서 목록을 고치면 유예를 걸지 않는다', async () => {
@@ -196,10 +224,11 @@ describe('IP 제한은 시스템 운영자에게만 걸린다 (03-flows 2)', () 
   it('목록 밖의 시스템 운영자는 막히고, 같은 IP 의 관리자·직원은 막히지 않는다', async () => {
     await turnOn()
     invalidateGuard()
-    expect(await isOutsideAllowlist(roleCtx('s', 'SUPERADMIN'), AWAY)).toBe(true)
-    expect(await isOutsideAllowlist(roleCtx('s', 'SUPERADMIN'), HOME)).toBe(false)
-    expect(await isOutsideAllowlist(roleCtx('a', 'ADMIN'), AWAY)).toBe(false)
-    expect(await isOutsideAllowlist(roleCtx('u', 'USER'), AWAY)).toBe(false)
+    expect(await isOutsideAllowlist({ userId: 's', role: 'SUPERADMIN' }, AWAY)).toBe(true)
+    expect(await isOutsideAllowlist({ userId: 's', role: 'SUPERADMIN' }, HOME)).toBe(false)
+    // 지정하지 않은 사용자는 어디서든 들어온다 — 옛 ADMIN 역할 문자열도 일반 사용자로 읽는다
+    expect(await isOutsideAllowlist({ userId: 'a', role: 'ADMIN' }, AWAY)).toBe(false)
+    expect(await isOutsideAllowlist({ userId: 'u', role: 'USER' }, AWAY)).toBe(false)
   })
 
   it('목록 밖 시스템 운영자 로그인은 비밀번호가 맞아도 거부하고 기기를 등록하지 않는다', async () => {

@@ -3,7 +3,7 @@ import { prisma } from '@/core/infra/db'
 import { unitOfWork } from '@/core/infra/prisma/asset-repo'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  canDisposeAsset, canReadAsset, canReadAttachment, canSeeFullAssetHistory, canWriteAsset, canWriteAttachment,
+  canDisposeAsset, canReadAsset, canReadAttachment, canRegisterAsset, canSeeFullAssetHistory, canWriteAsset, canWriteAttachment,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import {
@@ -31,6 +31,11 @@ function requireRead(ctx: Ctx) {
 
 function requireWrite(ctx: Ctx) {
   if (!canWriteAsset(ctx)) throw new Forbidden()
+}
+
+/** 등록 — 넘길 자산이 없다(05-questions X-2). 관리 책임자는 등록하지 않는다. */
+function requireRegister(ctx: Ctx) {
+  if (!canRegisterAsset(ctx)) throw new Forbidden()
 }
 
 /** 날짜 필터의 뜻. month = 이번 달 안에 만료, past = 이미 지남. */
@@ -198,7 +203,7 @@ async function assertClassAndAttrs(
 
 /** 등록. 자산번호는 양식에서 뽑아 붙인다. */
 export async function registerAsset(ctx: Ctx, input: AssetInput): Promise<{ id: string }> {
-  requireWrite(ctx)
+  requireRegister(ctx)
   const name = input.name.trim()
   if (!name) throw new Invalid('이름을 입력해야 합니다.')
   await assertClassAndAttrs(ctx, input.classId, input.attrs)

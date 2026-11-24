@@ -76,7 +76,7 @@ function ReceiverRow({ row }: { row: ReceiverRowDto }) {
         {kindLabel}
         {row.slack && <span className="tag">{t.slack}</span>}
       </th>
-      <td>{row.roles.map((r) => t.role[r]).join(' · ')}</td>
+      <td>{row.need}</td>
       <td>
         {row.candidates.length === 0 ? (
           <span className="empty">{t.noCandidate}</span>

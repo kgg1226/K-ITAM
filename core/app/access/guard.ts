@@ -4,8 +4,7 @@
 
 import { prisma } from '@/core/infra/db'
 import { isAllowed } from '@/core/domain/ip/cidr'
-import type { Ctx, Role } from '@/core/domain/auth/ctx'
-import { isIpRestricted } from '@/core/domain/auth/policy'
+import { isIpRestrictedUser } from './perms'
 import { writeSystemChangeLog } from '@/core/app/record/change-log'
 import { authText } from '@/core/locales/ko'
 
@@ -76,19 +75,14 @@ async function revertExpired(now: Date): Promise<void> {
 }
 
 /**
- * 세션의 역할만으로 정책 판단에 넘길 값을 만든다. 역할을 여기서 읽지 않고 `policy.ts` 에 묻는다.
- * `scope` 는 `SUPERADMIN` 하나다(02-data-model) — 정책 함수가 그 뜻을 갖는다.
+ * IP 제한 대상이 허용 목록 밖에서 왔는가(03-flows 2). 로그인 전에는 누구인지 모르므로 세션 뒤에 부른다.
+ * 대상인지는 **명단만 읽어** 판정한다(05-questions U3-2) — 켜져 있고 목록 밖일 때만 명단을 읽는다.
  */
-export const roleCtx = (userId: string, role: string | undefined): Ctx => ({
-  userId, role: (role ?? 'USER') as Role, personId: null,
-})
-
-/** 시스템 운영자가 허용 목록 밖에서 왔는가(03-flows 2). 로그인 전에는 역할을 모르므로 세션 뒤에 부른다. */
-export async function isOutsideAllowlist(ctx: Ctx, ip: string | null): Promise<boolean> {
-  if (!isIpRestricted(ctx)) return false
+export async function isOutsideAllowlist(who: { userId: string; role: unknown }, ip: string | null): Promise<boolean> {
   const g = await loadGuard()
   if (!g.enabled) return false
-  return !isAllowed(ip, g.cidrs)
+  if (isAllowed(ip, g.cidrs)) return false
+  return isIpRestrictedUser(prisma, who.userId, who.role)
 }
 
 /**

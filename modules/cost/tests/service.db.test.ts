@@ -13,8 +13,9 @@ import {
   deletePayment, getContract, getCostSummary, getTargetCosts, listAccruals, listContracts,
   listPayments, listPlanRenewals, listRenewals, terminateContract, updateContract, updatePayment,
 } from '../service'
+import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
-const admin: Ctx = { userId: 'u-admin', role: 'ADMIN', personId: null }
+const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
 
 /** 'YYYY-MM-DD' 에 n 일을 더한다. 실행한 날에 따라 깨지지 않게 오늘에서 센다. */
 function addDays(day: string, n: number): string {
@@ -22,7 +23,7 @@ function addDays(day: string, n: number): string {
   d.setUTCDate(d.getUTCDate() + n)
   return d.toISOString().slice(0, 10)
 }
-const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
+const user: Ctx = asUser('u-user')
 
 beforeEach(clean)
 afterAll(async () => { await clean(); await prisma.$disconnect() })

@@ -1,6 +1,6 @@
 // 분류를 고르는 것은 폼 이동으로 처리한다. 고르기만 하는 화면에 자바스크립트를 들이지 않는다.
 import { requireCtx } from '@/core/auth/require-ctx'
-import { canManageClassification } from '@/core/domain/auth/policy'
+import { canDeleteClassification, canManageClassification } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
 import { listAttrDefs, listClassTree } from '../service'
 import type { AttrDefDto, ClassNodeDto } from '../dto'
@@ -35,6 +35,8 @@ export default async function AttrListPage(props: {
   }
 
   const canManage = canManageClassification(ctx)
+  // 속성 정의 지우기는 `classification` 삭제다(05-questions U3-9)
+  const canDelete = canDeleteClassification(ctx)
   const picked = Boolean(classId) && !gone
 
   return (
@@ -95,7 +97,7 @@ export default async function AttrListPage(props: {
                       <td>{d.inherited ? <span className="tag">{ko.inherited}</span> : ''}</td>
                       {canManage && (
                         <td className="attr-def__actions">
-                          {d.inherited ? null : <AttrEditor mode="remove" def={d} />}
+                          {d.inherited || !canDelete ? null : <AttrEditor mode="remove" def={d} />}
                         </td>
                       )}
                     </tr>

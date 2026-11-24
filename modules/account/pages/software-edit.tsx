@@ -7,7 +7,8 @@ import { ko } from '../locales/ko'
 import { SoftwareForm } from './software-form'
 
 /** 상세 머리의 수정·삭제. 지우는 것은 계정과 계약이 없을 때만 된다. */
-export function SoftwareEdit({ software }: { software: SoftwareDto }) {
+/** 고치기는 `software` 수정, 지우기는 `software` 삭제다(05-questions U3-9) — 지울 수 없으면 단추를 그리지 않는다. */
+export function SoftwareEdit({ software, canDelete }: { software: SoftwareDto; canDelete: boolean }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [asking, setAsking] = useState(false)
@@ -35,9 +36,11 @@ export function SoftwareEdit({ software }: { software: SoftwareDto }) {
         <button type="button" className="btn" onClick={() => setOpen(!open)}>
           {open ? ko.cancel : ko.edit}
         </button>
-        <button type="button" className="btn btn--danger" onClick={() => setAsking(true)}>
-          {ko.remove}
-        </button>
+        {canDelete && (
+          <button type="button" className="btn btn--danger" onClick={() => setAsking(true)}>
+            {ko.remove}
+          </button>
+        )}
       </div>
 
       {open && (

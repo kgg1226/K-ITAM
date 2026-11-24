@@ -1,5 +1,5 @@
 import { requireCtx } from '@/core/auth/require-ctx'
-import { canManageDirectory } from '@/core/domain/auth/policy'
+import { canDeleteJobRole, canManageJobGrade } from '@/core/domain/auth/policy'
 import { GradeTag } from '@/core/ui/grade-tag'
 import { listJobRoles } from '../service'
 import { ko } from '../locales/ko'
@@ -55,7 +55,7 @@ export default async function RoleListPage() {
         </p>
       </section>
 
-      <RoleEditor roles={roles} canManage={canManageDirectory(ctx)} />
+      <RoleEditor roles={roles} canManage={canManageJobGrade(ctx)} canDelete={canDeleteJobRole(ctx)} />
     </section>
   )
 }

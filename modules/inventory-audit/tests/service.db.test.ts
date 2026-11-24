@@ -9,6 +9,7 @@ import { confirmLoss, listIncidents, reportLoss } from '@/modules/loss/service'
 import {
   checkAuditItem, closeAuditRound, createAuditRound, findOpenAuditRound, listAuditRounds, runAuditEscalation,
 } from '../service'
+import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
 /** 마감 중 자산 기록을 일부러 실패시키는 스위치 — 회차·항목도 함께 되돌아가는지 본다(절대 규칙 6). */
 const missFault = vi.hoisted(() => ({ after: -1, calls: 0 }))
@@ -24,8 +25,8 @@ vi.mock('@/core/app/asset/audit', async (importOriginal) => {
   }
 })
 
-const admin: Ctx = { userId: 'u-admin', role: 'ADMIN', personId: null }
-const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
+const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
+const user: Ctx = asUser('u-user')
 
 beforeEach(cleanDb)
 afterEach(() => { missFault.after = -1; missFault.calls = 0 })

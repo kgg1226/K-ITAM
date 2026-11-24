@@ -1,5 +1,5 @@
 import type { Slot } from '@/core/slots'
-import { canExport } from '@/core/domain/auth/policy'
+import { canReadExports } from '@/core/domain/auth/policy'
 
 // 층 3 — 여러 원장을 모아 증적을 만든다. lifecycle(1)·classification·directory(0)·cost(2)를
 // reads 로만 읽는다(절대 규칙 3). 자기 표는 export_snapshot 하나다.
@@ -7,7 +7,7 @@ export const slot: Slot = {
   id: 'evidence',
   layer: 3,
   navs: [
-    { label: '내보내기', href: '/exports', order: 97, can: canExport, icon: 'export' },
+    { label: '내보내기', href: '/exports', order: 97, can: canReadExports, icon: 'export' },
   ],
   jobs: [
     {

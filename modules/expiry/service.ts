@@ -13,12 +13,6 @@ import { listWarrantyDue } from '@/modules/lifecycle/reads'
 import type { ExpiryDigestDto, ExpiryItemDto } from './dto'
 import { ko } from './locales/ko'
 
-/**
- * 스케줄 작업이 쓰는 ctx. 사람이 아니라 시스템이 도는 것이라
- * **시스템 운영자 권한으로 전부 본다** — 알림이 권한 때문에 비면 안 된다.
- */
-export const SYSTEM_CTX: Ctx = { userId: 'system', role: 'SUPERADMIN', personId: null }
-
 /** 며칠 앞까지 보나. 화면의 D-day 첫 단계와 같은 60일이다(design-system). */
 export const WINDOW_DAYS = 60
 

@@ -16,11 +16,13 @@ const EMPTY = { name: '', seatTotal: '', unitPrice: '', currency: 'KRW' }
  * null 은 "상한이 없다"(뷰어)이다. 빈 칸을 0 으로 바꾸지 않는다(03-flows 10).
  */
 export function PlanBlock({
-  softwareId, plans, canWrite, showPrice,
+  softwareId, plans, canWrite, canDelete, showPrice,
 }: {
   softwareId: string
   plans: PlanDto[]
   canWrite: boolean
+  /** 플랜 지우기 — `software` 삭제(05-questions U3-9). 고치기는 수정이다. */
+  canDelete: boolean
   showPrice: boolean
 }) {
   const router = useRouter()
@@ -196,12 +198,14 @@ export function PlanBlock({
                     <button type="button" className="btn" onClick={() => startEdit(p)}>
                       {ko.edit}
                     </button>
-                    <button
-                      type="button" className="btn btn--danger"
-                      disabled={busy} onClick={() => remove(p)}
-                    >
-                      {ko.remove}
-                    </button>
+                    {canDelete && (
+                      <button
+                        type="button" className="btn btn--danger"
+                        disabled={busy} onClick={() => remove(p)}
+                      >
+                        {ko.remove}
+                      </button>
+                    )}
                   </span>
                 )}
               </li>

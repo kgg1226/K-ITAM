@@ -5,7 +5,7 @@
 
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
-import type { Ctx, Role } from '@/core/domain/auth/ctx'
+import { roleCtx, type Ctx } from '@/core/domain/auth/ctx'
 import { isSuperadmin } from '@/core/domain/auth/policy'
 import { Conflict } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
@@ -51,7 +51,7 @@ export async function lockLoginOfPerson(
   if (login.id === ctx.userId) {
     throw new Conflict('이 사람의 이메일이 지금 로그인한 계정과 같습니다. 자기 계정은 막을 수 없으니 다른 최고 관리자가 퇴사 처리해야 합니다.')
   }
-  if (isSuperadmin({ userId: login.id, role: login.role as Role, personId: null })) {
+  if (isSuperadmin(roleCtx(login.id, login.role))) {
     const locked = (await tx.loginLock.findMany({ select: { userId: true } })).map((l) => l.userId)
     const others = await tx.user.count({
       where: { role: 'SUPERADMIN', id: { notIn: [login.id, ...locked] } },

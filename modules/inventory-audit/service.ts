@@ -9,8 +9,8 @@
 import { prisma } from '@/core/infra/db'
 import { reposIn } from '@/core/infra/prisma/asset-repo'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { canRunAudit } from '@/core/domain/auth/policy'
-import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
+import { canReadAudit, canRunAudit } from '@/core/domain/auth/policy'
+import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { kstStamp, kstToday, daysBetween, kstDayOf } from '@/core/domain/day'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { escalateAuditMiss, recordAuditCheck, recordAuditMiss } from '@/core/app/asset/audit'
@@ -19,9 +19,15 @@ import { listAssetBriefs, listAuditTargetIds } from '@/modules/lifecycle/reads'
 import type { AuditItemDto, AuditRoundDto, AuditRoundSummaryDto, AuditStatus } from './dto'
 import { graceUntilOf } from './rules'
 
-/** 실사 권한이 없으면 404 — 화면이 있다는 것도 드러내지 않는다(07-permissions). */
+/** 실사 회차 · 결과는 `asset` 조회(05-questions U3-9). 권한이 없으면 404 — 화면이 있다는 것도 드러내지 않는다(07-permissions). */
+function requireRead(ctx: Ctx) {
+  if (!canReadAudit(ctx)) throw new NotFound()
+}
+
+/** 회차 열기 · 확인 · 마감은 `asset` 수정. 조회만 가진 사람에게는 403. */
 function requireAudit(ctx: Ctx) {
-  if (!canRunAudit(ctx)) throw new NotFound()
+  requireRead(ctx)
+  if (!canRunAudit(ctx)) throw new Forbidden()
 }
 
 async function itemsOf(ctx: Ctx, roundId: string): Promise<AuditItemDto[]> {
@@ -68,7 +74,7 @@ function summaryOf(r: { id: string; name: string; status: string; openedAt: Date
 
 /** 열린 회차와 그 항목. 없으면 null — 화면이 "회차 열기" 를 보여 준다. */
 export async function findOpenAuditRound(ctx: Ctx): Promise<AuditRoundDto | null> {
-  requireAudit(ctx)
+  requireRead(ctx)
   const r = await prisma.auditRound.findFirst({ where: { status: 'OPEN' } })
   if (!r) return null
   const items = await itemsOf(ctx, r.id)
@@ -77,7 +83,7 @@ export async function findOpenAuditRound(ctx: Ctx): Promise<AuditRoundDto | null
 
 /** 닫힌 회차들. 유예 중(MISSING)·승격(ESCALATED) 항목은 회차가 닫혀도 계속 보여 준다. */
 export async function listAuditRounds(ctx: Ctx): Promise<AuditRoundDto[]> {
-  requireAudit(ctx)
+  requireRead(ctx)
   const rounds = await prisma.auditRound.findMany({ where: { status: 'CLOSED' }, orderBy: { openedAt: 'desc' }, take: 10 })
   const out: AuditRoundDto[] = []
   for (const r of rounds) {

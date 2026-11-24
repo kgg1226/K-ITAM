@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { canRunAudit } from '@/core/domain/auth/policy'
 import { orNotFound } from '@/core/http/page-guard'
 import { kstToday } from '@/core/domain/day'
 import { tabsOf } from '@/core/slots'
@@ -22,6 +23,8 @@ export default async function AuditPage(props: {
   const [open, past] = await orNotFound(Promise.all([findOpenAuditRound(ctx), listAuditRounds(ctx)]))
   // 공용계정 접근자 확인은 계정 모듈 화면에서 한다 — 메뉴에 있을 때만 길을 보여 준다(규칙 3·4).
   const shared = tabsOf(ctx, '/accounts/shared').find((n) => n.href === '/accounts/shared')
+  // 회차 · 결과는 asset 조회, 열기 · 확인 · 마감은 asset 수정(05-questions U3-9)
+  const run = canRunAudit(ctx)
   const items = open ? (onlyPending ? open.items.filter((i) => i.status === 'PENDING') : open.items) : []
 
   return (
@@ -35,7 +38,7 @@ export default async function AuditPage(props: {
       {!open ? (
         <div className="card audit__empty">
           <p>{ko.auditNoRound}</p>
-          <OpenRoundForm defaultName={ko.auditNameDefault(kstToday().slice(0, 4))} />
+          {run && <OpenRoundForm defaultName={ko.auditNameDefault(kstToday().slice(0, 4))} />}
         </div>
       ) : (
         <>
@@ -44,7 +47,7 @@ export default async function AuditPage(props: {
               <b>{open.name}</b>
               <span className="audit__progress num">{ko.auditProgress(open.checked, open.total)}</span>
             </div>
-            <AuditControls roundId={open.id} version={open.version} pending={open.pending} />
+            {run && <AuditControls roundId={open.id} version={open.version} pending={open.pending} />}
           </div>
           {shared && (
             <p className="form-help">
@@ -65,7 +68,7 @@ export default async function AuditPage(props: {
                     <td><span className="mono">{i.assetNo}</span> <span>{i.name}</span></td>
                     <td>{i.holderName ?? '—'}</td>
                     <td>
-                      {i.status === 'PENDING' ? <CheckButton itemId={i.id} /> : (
+                      {i.status === 'PENDING' ? (run ? <CheckButton itemId={i.id} /> : <span className="tag">{ko.auditStatus[i.status]}</span>) : (
                         <span className="tag">{ko.auditStatus[i.status]}{i.checkedAt && ` · ${i.checkedAt}`}</span>
                       )}
                     </td>
@@ -93,7 +96,7 @@ export default async function AuditPage(props: {
                         {i.status === 'MISSING' ? (
                           <>
                             <span className="tag tag--warn">{ko.auditGraceLeft(i.graceDaysLeft ?? 0)}</span>
-                            <CheckButton itemId={i.id} />
+                            {run && <CheckButton itemId={i.id} />}
                           </>
                         ) : (
                           <Link href={`/${locale}/incidents`}>{ko.auditStatus[i.status]} — {ko.auditToIncidents}</Link>
