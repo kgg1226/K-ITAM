@@ -1,5 +1,4 @@
 import type { ManagedItem, Slot } from '@/core/slots'
-import { canManageAccount } from '@/core/domain/auth/policy'
 import { fields } from './visibility'
 
 // 층 1 — 원장을 들고 있다. classification·directory(층 0)만 참조한다.
@@ -26,8 +25,9 @@ export const slot: Slot = {
   },
   navs: [
     { label: '계정', href: '/accounts', order: 21, icon: 'account' },
-    // 접근 가능자 명단은 담당자만 본다 — 07-permissions.
-    // 같은 표(software_account)를 본다. 공용이냐 개인이냐는 그 안의 구분이다.
-    { label: '공용 계정', href: '/accounts/shared', order: 21.1, can: canManageAccount, group: '/accounts' },
+    // 같은 표(software_account)를 본다. 공용이냐 개인이냐는 그 안의 구분이다. **로그인한 누구나 본다** — 맡은 공용 계정의
+    // 명단을 연 1회 실사 때 다시 적어야 하는데 담당자에게만 보이면 그 밖의 책임자는 들어올 길이 없다(01-structure R-25).
+    // 화면은 담당자에게 모든 계정을, 그 밖의 사람에게 자기가 맡거나 기다리는 계정만 보인다 — 새로 드러나는 정보는 없다.
+    { label: '공용 계정', href: '/accounts/shared', order: 21.1, group: '/accounts' },
   ],
 }

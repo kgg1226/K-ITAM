@@ -9,6 +9,7 @@ import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { ctxOfUser } from '@/core/app/access/perms'
 import { exportEffectivePermissions, listPermissionHolders } from '@/core/app/access/admin'
 import { asCtx, asSuper } from '@/tests/ctx'
+import { tabsOf } from '@/core/slots'
 import {
   assignSoftwareManager, cancelAccountRequest, cancelSoftwareManagerTransfer, confirmSoftwareManager, createAccountRequest, getRequestBox,
   getSoftware, handleAccountRequest, listAccessRecords, listSoftware, recordAccess, rejectSoftwareManager, releaseAccount,
@@ -342,6 +343,24 @@ describe('공용계정 책임자의 지정과 이관 확인(03-decisions 8-3, 05
     const steps = (await prisma.permissionChange.findMany({ where: { kind: 'MANAGER' }, orderBy: { at: 'asc' } }))
       .map((x) => (x.after as { step: string }).step)
     expect(steps).toEqual(['요청', '거절', '요청', '취소'])
+  })
+
+  it('권한 그룹이 없는 책임자도 "공용 계정" 탭으로 들어가 자기 계정만 보고 명단을 기록한다 — 맡은 계정이 없으면 빈 목록(01-structure R-25)', async () => {
+    const mine = await prisma.softwareAccount.create({
+      data: { softwareId: sw.id, isShared: true, sharedAccountResponsibleId: mgr.id, consumesSeat: false, loginId: 'ops' },
+    })
+    await prisma.softwareAccount.create({
+      data: { softwareId: sw.id, isShared: true, sharedAccountResponsibleId: user.id, consumesSeat: false, loginId: 'ops2' },
+    })
+    // 권한 그룹이 없는 계정에게도 탭이 보인다
+    expect(tabsOf(mgCtx, '/accounts/shared').map((t) => t.href)).toContain('/accounts/shared')
+    expect(mgCtx.perms.software).toBe(0)
+    // 자기가 맡은 계정만 온다 — 남의 공용 계정은 없다
+    expect((await listAccounts(mgCtx, { isShared: true })).map((r) => r.id)).toEqual([mine.id])
+    await recordAccess(mgCtx, { accountId: mine.id, personIds: [mgr.id] })
+    expect(await prisma.sharedAccountAccess.count({ where: { accountId: mine.id } })).toBe(1)
+    // 맡거나 기다리는 계정이 없는 사람은 빈 목록 — 화면은 404 가 아니라 "맡은 공용 계정이 없습니다"
+    expect(await listAccounts(asCtx('none', {}, nobody.id), { isShared: true })).toEqual([])
   })
 
   it('최고 관리자 설정 — 공용 계정 책임자만 맡은 사람도 "{소프트웨어} 공용 계정 관리 책임자" 로 오른다', async () => {
