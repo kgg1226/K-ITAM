@@ -1,6 +1,6 @@
 # 단계 U — 화면 개편과 권한 · 비용 기능
 
-> v1.0 · 2026-11-23 · 형운님이 검토를 마친 화면 시안 v1.6(`docs/design/mockup/v2/`)을 코드로 옮깁니다.
+> v1.1 · 2026-11-24 (⑦ 9건 결정 반영) · 형운님이 검토를 마친 화면 시안 v1.6(`docs/design/mockup/v2/`)을 코드로 옮깁니다.
 > 로드맵의 번호가 아닙니다. 단계 9(배포) 앞에 끼웁니다 — 화면과 권한 체계가 바뀐 채 서버에 올리면 운영 데이터 위에서 마이그레이션을 다시 해야 하기 때문입니다.
 
 ## 1. 목적
@@ -19,8 +19,8 @@
 | 2 | `docs/design/mockup/v2/README.md` 와 각 화면 PNG | 화면의 모양. 문구도 여기서 가져옵니다 |
 | 3 | `docs/design/04-architecture.md` "모듈이 core 에 맡기는 것" | 새 창구 넷과 기능별 소유 모듈 |
 | 4 | `docs/design/07-permissions.md` "사용자 종류" · "정보 공개 범위" · "코드" | 권한 판정의 새 안쪽 |
-| 5 | `docs/design/02-data-model.md` 의 2026-11-23 항목 | 새 표 8개와 바뀐 칸 |
-| 6 | `docs/design/03-flows.md` 13 "대시보드의 비용" · 14 "예시 파일" · 17 · 21 · 22 | 계산 규칙과 흐름 |
+| 5 | `docs/design/02-data-model.md` 의 2026-11-23 · 24 항목 | 새 표 9개와 바뀐 칸 |
+| 6 | `docs/design/03-flows.md` 2(IP 제한 대상) · 13 "대시보드의 비용" · 14 "예시 파일" · 17 · 21(직무 기본 라이선스 요청 포함) · 22 | 계산 규칙과 흐름 |
 | 7 | `docs/screens.md` · `docs/rulebook/04-ui.md` · `docs/design-system.md` v3.0 · `docs/rulebook/06-glossary.md` v3.0 | 화면 규칙, 번호대, 테마, 용어 |
 
 시작하기 전에 `docs/review/01-structure.md` 에 열린 지적이 없는지 확인합니다(2026-11-23 기준 25건 모두 닫힘).
