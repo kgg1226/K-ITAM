@@ -4,11 +4,13 @@
 
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { RECEIVE_AREA, canAssignNotification, canReadInbox, canReceive, isAssignableKind } from '@/core/domain/auth/policy'
+import {
+  RECEIVE_AREA, canAssignNotification, canReadInbox, canReadNotifySettings, canReceive, isAssignableKind,
+} from '@/core/domain/auth/policy'
 import { permsOf } from '@/core/app/access/perms'
 import { Forbidden, Invalid } from '@/core/domain/errors'
 import { kstStamp } from '@/core/domain/day'
-import { NOTIFY_KINDS, isNotifyKind, type NotifyKind } from '@/core/domain/notify/kinds'
+import { NOTIFY_KINDS, isNotifyFallback, isNotifyKind, type NotifyFallback, type NotifyKind } from '@/core/domain/notify/kinds'
 import { listAccountLabels } from '@/core/app/account/names'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { AREA_LABEL, LEVEL_LABEL, ROLE_LABEL, common } from '@/core/locales/ko'
@@ -26,6 +28,8 @@ export type InboxItemDto = {
   read: boolean
   /** Slack 으로도 알린 종류인가. 화면에 "Slack" 표시를 단다. */
   slack: boolean
+  /** 최고 관리자가 대신 받았는지(03-flows 17, 05-questions U6-1). `NONE` 이 아니면 화면이 "대신 받음" 꼬리표를 단다. */
+  fallback: NotifyFallback
 }
 
 export type InboxDto = {
@@ -60,7 +64,7 @@ export async function listInbox(
         id: true,
         readAt: true,
         createdAt: true,
-        notification: { select: { kind: true, title: true, body: true, channel: true } },
+        notification: { select: { kind: true, title: true, body: true, channel: true, fallback: true } },
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       take: INBOX_TAKE,
@@ -76,6 +80,7 @@ export async function listInbox(
       receivedAt: kstStamp(r.createdAt),
       read: r.readAt !== null,
       slack: r.notification.channel === 'SLACK',
+      fallback: isNotifyFallback(r.notification.fallback) ? r.notification.fallback : 'NONE',
     })),
     unread,
   }
@@ -141,7 +146,7 @@ export async function markInboxRead(
   return { marked: r.count }
 }
 
-// ── 받는 계정 정하기 — 시스템 운영자만(E-6) ─────────────────────────
+// ── 받는 계정 정하기 — 관리자 설정 › 알림 · Slack(`notify`, 단계 U-6) ─────────────────
 
 /** 받는 계정 정하기 표의 한 줄 — 알림 종류 하나. */
 export type ReceiverRowDto = {
@@ -150,14 +155,23 @@ export type ReceiverRowDto = {
   slack: boolean
   /** 이 종류를 받을 수 있는 권한(E-3) — "분실 판정 수정" · "최고 관리자" 처럼 화면에 그대로 적는다. */
   need: string
-  /** 고를 수 있는 계정 — 받을 수 있는 권한이 있는 계정만. 화면에는 "이름 (이메일)" 로 보인다. */
+  /**
+   * 고를 수 있는 계정 — 받을 수 있는 권한이 있는 계정만. 화면에는 "이름 (이메일)" 로 보인다.
+   * **`notify` 수정 권한이 있을 때만** 싣는다 — 조회만 가능한 사람은 정해진 계정(`receivers`)만 본다.
+   */
   candidates: { userId: string; label: string }[]
   /** 지금 정해진 받는 계정. 비어 있으면 최고 관리자 전원이 받는다(E-4). */
   receiverIds: string[]
+  /** 지금 정해진 받는 계정의 화면 이름("이름 (이메일)"). 조회만 가능한 사람에게도 보인다. */
+  receivers: { userId: string; label: string }[]
 }
 
 function requireAssign(ctx: Ctx) {
   if (!canAssignNotification(ctx)) throw new Forbidden()
+}
+
+function requireReadSettings(ctx: Ctx) {
+  if (!canReadNotifySettings(ctx)) throw new Forbidden()
 }
 
 /**
@@ -188,27 +202,34 @@ async function receiverCandidates(): Promise<Ctx[]> {
 
 /**
  * 받는 계정 정하기 표. 고를 수 있는 종류만(03-flows 17 의 순서) — 최고 관리자 전원 · 지정된 사람에게 가는 종류는
- * 받는 사람이 정해져 있어 고르지 않는다(단계 U-5).
+ * 받는 사람이 정해져 있어 고르지 않는다(단계 U-5). `notify` 조회면 열고, 고를 거리(`candidates`)는 수정 권한이 있을 때만 싣는다.
  */
 export async function listReceiverRows(ctx: Ctx): Promise<ReceiverRowDto[]> {
-  requireAssign(ctx)
+  requireReadSettings(ctx)
+  const edit = canAssignNotification(ctx)
   const [people, set, slack] = await Promise.all([
-    receiverCandidates(),
+    edit ? receiverCandidates() : Promise.resolve([] as Ctx[]),
     prisma.notificationReceiver.findMany({ select: { kind: true, userId: true } }),
     readSlackKinds(),
   ])
-  const labels = await listAccountLabels(people.map((c) => c.userId))
+  const labels = await listAccountLabels([...new Set([...people.map((c) => c.userId), ...set.map((r) => r.userId)])])
   const named = people
     .map((c) => ({ ctx: c, label: labels.get(c.userId) ?? c.userId }))
     .sort((a, b) => a.label.localeCompare(b.label, 'ko'))
 
-  return NOTIFY_KINDS.filter(isAssignableKind).map((kind) => ({
-    kind,
-    slack: slack.includes(kind),
-    need: needLabel(kind),
-    candidates: named.filter((p) => canReceive(p.ctx, kind)).map((p) => ({ userId: p.ctx.userId, label: p.label })),
-    receiverIds: set.filter((r) => r.kind === kind).map((r) => r.userId),
-  }))
+  return NOTIFY_KINDS.filter(isAssignableKind).map((kind) => {
+    const mine = set.filter((r) => r.kind === kind).map((r) => r.userId)
+    return {
+      kind,
+      slack: slack.includes(kind),
+      need: needLabel(kind),
+      candidates: named.filter((p) => canReceive(p.ctx, kind)).map((p) => ({ userId: p.ctx.userId, label: p.label })),
+      receiverIds: mine,
+      receivers: mine
+        .map((userId) => ({ userId, label: labels.get(userId) ?? userId }))
+        .sort((a, b) => a.label.localeCompare(b.label, 'ko')),
+    }
+  })
 }
 
 /**

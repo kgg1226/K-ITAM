@@ -54,8 +54,10 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   await page.goto('/ko/notifications?unread=1')
   await expect(page.locator('.inbox__item').filter({ hasText: name })).toHaveCount(0)
 
-  // ── 받는 계정 정하기 — 시스템 운영자에게만 보인다 ──
+  // ── 받는 계정 정하기 — 관리자 설정 › 알림 · Slack 으로 옮겼다(단계 U-6). 알림함에는 없다 ──
   await page.goto('/ko/notifications')
+  await expect(page.locator('.receivers__table')).toHaveCount(0)
+  await page.goto('/ko/settings/admin/notify')
   const rows = page.locator('.receivers__table tbody tr')
   // 13종 가운데 받는 사람이 정해진 둘(관리 책임자 처리 내역 · 관리 책임 이관 요청)은 고르지 않는다(단계 U-5)
   await expect(rows).toHaveCount(11)
@@ -78,12 +80,13 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   await expect(logRow.first()).toContainText('알림 받는 계정')
 
   // 되돌린다 — 다음 실행이 같은 출발점에서 시작하게
-  await page.goto('/ko/notifications')
+  await page.goto('/ko/settings/admin/notify')
   await rows.filter({ hasText: '분실 신고' }).getByRole('checkbox').first().uncheck()
   await rows.filter({ hasText: '분실 신고' }).getByRole('button', { name: '저장' }).click()
   await expect(rows.filter({ hasText: '분실 신고' })).toContainText('지금은 최고 관리자가 받습니다')
 
   // ── 모두 읽음 ──
+  await page.goto('/ko/notifications')
   await page.getByRole('button', { name: '모두 읽음' }).click()
   await expect(page.locator('.software__head .count')).toHaveText('안 읽음 0')
   await expect(page.locator('.inbox__item--unread')).toHaveCount(0)

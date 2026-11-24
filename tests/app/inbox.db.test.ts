@@ -102,9 +102,9 @@ describe('누가 받나(03-flows 17)', () => {
 })
 
 describe('받는 계정 정하기 — 시스템 운영자만, 볼 권한이 있는 역할만(E-3 · E-6)', () => {
-  it('자산 담당자와 일반 임직원은 정하지도 보지도 못한다', async () => {
+  it('자산 담당자는 조회만(고를 거리 없이) 보고 정하지 못한다 · 일반 임직원은 보지도 못한다(단계 U-6 — notify 조회)', async () => {
     await expect(setReceivers(ad, { kind: 'LOST_REPORTED', userIds: [AD] })).rejects.toThrow(Forbidden)
-    await expect(listReceiverRows(ad)).rejects.toThrow(Forbidden)
+    expect((await listReceiverRows(ad)).every((r) => r.candidates.length === 0)).toBe(true)
     await expect(listReceiverRows(us)).rejects.toThrow(Forbidden)
   })
 
@@ -168,7 +168,8 @@ describe('알림함 — 자기에게 온 것만 보고 고친다(절대 규칙 7
     expect(mine.unread).toBe(1)
     expect(mine.items[0]).toMatchObject({ title: lost.title, body: lost.body, read: false, slack: true })
     expect(mine.items[0]!.receivedAt).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
-    expect(Object.keys(mine.items[0]!).sort()).toEqual(['body', 'id', 'kind', 'read', 'receivedAt', 'slack', 'title'])
+    expect(Object.keys(mine.items[0]!).sort()).toEqual(['body', 'fallback', 'id', 'kind', 'read', 'receivedAt', 'slack', 'title'])
+    expect(mine.items[0]!.fallback).toBe('NONE')
   })
 
   it('남의 줄 id 를 보내도 읽음이 되지 않는다', async () => {

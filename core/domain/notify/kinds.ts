@@ -46,3 +46,34 @@ export function slackKindsOf(notifyChannels: unknown): NotifyKind[] {
 export function slackText(kindLabel: string, count: number, inboxUrl: string): string {
   return `[자산 원장] ${kindLabel} ${count}건 — 알림함에서 확인하세요: ${inboxUrl}`
 }
+
+/**
+ * Slack 연결 시험 글(03-flows 17 "Slack 연결 상태와 시험 발송", 05-questions U6-3). **고정 문구와 알림함 주소만** 담는다 —
+ * 누른 사람의 이름 · 이메일 · IP 를 받는 자리가 없다. 머리는 알림 글(`slackText`)과 같다.
+ */
+export function slackTestText(inboxUrl: string): string {
+  return `[자산 원장] Slack 연결 시험 — 알림함에서 확인하세요: ${inboxUrl}`
+}
+
+/**
+ * 최고 관리자가 **대신 받았는지**(`notification_log.fallback`, 03-flows 17, 05-questions U6-1).
+ * - `NONE` — 정해진 길로 받았다.
+ * - `NO_RECEIVER` — 받을 수 있는 사람이 없었다(받는 계정을 정하지 않았거나 모두 권한이 줄었다, 지정된 사람의 계정이 없다).
+ * - `ALL_MUTED` — 받을 수 있는 사람이 1명 이상 남았고 그 전원이 끄고 있었다.
+ */
+export const NOTIFY_FALLBACKS = ['NONE', 'NO_RECEIVER', 'ALL_MUTED'] as const
+export type NotifyFallback = (typeof NOTIFY_FALLBACKS)[number]
+
+export function isNotifyFallback(v: unknown): v is NotifyFallback {
+  return typeof v === 'string' && (NOTIFY_FALLBACKS as readonly string[]).includes(v)
+}
+
+/** 대신 받을 사람. 받을 수 있는 사람(`eligible`)에서 끈 사람(`muted`)을 빼고, 비면 어느 이유로 대신 받는지 고른다. */
+export function pickReceivers(
+  eligible: readonly string[],
+  muted: ReadonlySet<string>,
+): { users: string[]; fallback: NotifyFallback } {
+  if (eligible.length === 0) return { users: [], fallback: 'NO_RECEIVER' }
+  const users = eligible.filter((u) => !muted.has(u))
+  return users.length > 0 ? { users, fallback: 'NONE' } : { users: [], fallback: 'ALL_MUTED' }
+}
