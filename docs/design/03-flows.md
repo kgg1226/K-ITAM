@@ -1040,7 +1040,7 @@ flowchart LR
 | 단계 | 무엇이 일어나나 |
 |---|---|
 | 언제 | `account` 의 스케줄 작업 `account-default-requests` 가 10분마다 돈다(05-operations). `directory` 는 `account` 를 모른다 — 층 0 이 층 1 을 부르지 않으므로 위 층이 아래 층을 읽어 만든다 |
-| 켜기 (2026-11-25, 05-questions U8-2 (나)) | `app_setting.jobDefaultRequestsFrom` 이 비어 있으면 **작업이 아무것도 하지 않는다**(기본 꺼짐). 관리자 설정 › 일반에서 `software` 수정 권한자가 켜면 그 시각이 들어가고, `jobAssignedAt` 이 그 시각 이후인 사람만 대상이다 — 운영 첫 입력 때 사람을 등록하고 기존 계정을 원장에 적기 전에 요청이 쏟아지지 않게 한다. 끄면 다시 비운다 |
+| 켜기 (2026-11-25, 05-questions U8-2 (나)) | `app_setting.jobDefaultRequestsFrom` 이 비어 있으면 **작업이 아무것도 하지 않는다**(기본 꺼짐). 관리자 설정 › 라이선스에서 `software` 수정 권한자가 켜면 그 시각이 들어가고, `jobAssignedAt` 이 그 시각 이후인 사람만 대상이다 — 운영 첫 입력 때 사람을 등록하고 기존 계정을 원장에 적기 전에 요청이 쏟아지지 않게 한다. 끄면 다시 비운다 |
 | 누구에게 | `directory.reads` 로 읽은 재직자(`ACTIVE` · `ON_LEAVE`) 가운데 **`person.jobAssignedAt` 이 최근 7일 안이고 켠 시각 이후**인 사람. 7일은 작업이 며칠 멈춰도 놓치지 않을 여유이고, 오래 재직한 사람에게 기본 라이선스를 새로 더했을 때 요청이 한꺼번에 쏟아지지 않게 하는 경계다. 그런 사람에게는 임직원 상세의 "부여" 로 준다 |
 | 무엇을 | 그 직무의 `job_default_plan` 마다, 그 소프트웨어의 활성 계정이 없고 같은 (사람 · 소프트웨어 · 직무)의 `JOB_DEFAULT` 줄이 없으면 `account_request`(`ASSIGN` · `JOB_DEFAULT` · `PENDING`)를 만든다. 같은 소프트웨어에 본인 요청이 대기 중이면 만들지 않는다 |
 | 알림 | 만든 요청마다 위와 같은 `ACCOUNT_REQUEST` 를 그 소프트웨어의 관리 책임자에게 보낸다 |
