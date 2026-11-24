@@ -9,7 +9,7 @@ export type {
 } from './dto'
 
 import {
-  countReclaimPending, getAssignChoices, getRequestBox, getSoftware, listAccounts, listManagedSoftware, listManagerCandidates,
+  countReclaimPending, getAssignChoices, getRequestBox, getSoftware, listAccounts, listManagedShared, listManagedSoftware, listManagerCandidates,
   listPlanBriefs, listReclaimPending, listSeatHolders, listSoftware, listSoftwareNames,
 } from './service'
 
@@ -57,3 +57,6 @@ export { listManagerCandidates }
 
 /** 사람들이 관리 책임자로 맡은 소프트웨어 — `slot.ts` 의 `managedBy` 가 core 에 넘긴다(04-architecture). */
 export { listManagedSoftware }
+
+/** 사람들이 책임자로 맡은 공용 계정 — `slot.ts` 의 `managedBy` 가 함께 넘긴다(단계 U-5b). */
+export { listManagedShared }

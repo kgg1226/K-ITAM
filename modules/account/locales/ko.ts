@@ -82,9 +82,12 @@ export const ko = {
   // 공용계정
   colResponsible: '책임자',
   accessList: '접근 가능자',
-  accessNeeded: '책임자를 바꿀 때는 접근 가능자 명단을 함께 적어야 합니다.',
+  accessNeeded: '책임자가 바뀔 때는 맡는 사람이 이관 확인에서 접근 가능자 명단을 함께 적어야 합니다.',
   sharedEmpty: '등록된 공용계정이 없습니다.',
-  changeOwner: '책임자 변경',
+  // 공용계정 책임자를 바꾸는 길은 최고 관리자 지정 → 받는 사람의 이관 확인 하나다(03-decisions 8-3, 단계 U-5b)
+  recordAccess: '명단 기록',
+  recordAccessHelp: '지금 이 계정을 쓰는 사람을 고릅니다. 기록은 시점마다 쌓이고 지난 명단을 덮어쓰지 않습니다(03-flows 11).',
+  sharedTransferBody: '최고 관리자가 회원님을 이 공용 계정의 책임자로 지정했습니다. 지금 이 계정을 쓰는 사람(접근 가능자)을 고르고 확인하면 맡습니다.',
   responsibleRequired: '책임자를 골라야 합니다.',
   accessRequired: '접근 가능자를 한 명 이상 골라야 합니다.',
   noAccessYet: '아직 기록된 명단이 없습니다.',
@@ -99,25 +102,8 @@ export const ko = {
   responsibleLeft: '책임자가 퇴사한 공용계정입니다. 새 책임자를 지정해야 합니다.',
   needNewOwner: '새 책임자 지정 필요',
 
-  // 관리 책임자 · 이관 확인(03-flows 21 "관리 책임자 지정과 이관 확인", 단계 U-5)
-  managerLabel: '관리 책임자',
-  managerNone: '없음',
-  managerChange: '변경',
-  managerLeft: '관리 책임자 재지정 필요',
-  managerPending: (name: string) => `이관 대기 — ${name}`,
-  managerPick: '맡길 사람',
-  managerPickNone: '고르십시오',
-  managerPickHelp: '로그인 계정이 이어진 재직 · 휴직자만 고를 수 있습니다. 받는 사람이 "이관 확인" 을 눌러야 맡습니다.',
-  managerReason: '사유 (필수)',
-  managerReasonPlaceholder: '예: 디자인팀 도구 담당 변경',
-  managerAssign: '지정',
-  managerCancel: '이관 취소',
-  managerCancelReason: '취소 사유 (필수)',
-  transferTitle: '관리 책임 이관 요청',
+  // 이관 확인 상자의 본문 — 소프트웨어를 맡으면 하는 일(나머지 말은 core 의 managerText, 단계 U-5b)
   transferBody: '최고 관리자가 회원님을 이 소프트웨어의 관리 책임자로 지정했습니다. 확인하면 할당 · 해제와 요청 처리를 맡습니다.',
-  transferAccept: '이관 확인',
-  transferReject: '거절',
-  transferRejectNote: '거절 사유 (선택)',
 
   // 할당 · 해제 요청(03-flows 21, 단계 U-5)
   requestBoxTitle: (n: number) => `처리 대기 중인 할당·해제 요청 ${n}건`,

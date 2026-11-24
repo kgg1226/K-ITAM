@@ -1,4 +1,4 @@
-import type { Slot } from '@/core/slots'
+import type { ManagedItem, Slot } from '@/core/slots'
 import { canManageAccount } from '@/core/domain/auth/policy'
 import { fields } from './visibility'
 
@@ -11,12 +11,18 @@ export const slot: Slot = {
   // 이 모듈이 가진 정보의 공개 범위(07-permissions, 단계 U-4)
   visibility: Object.values(fields),
   // 사람들이 관리 책임자로 맡은 소프트웨어(04-architecture "모듈이 core 에 맡기는 것", 단계 U-5). service 를 정적으로 들이지 않는다
+  // 공용 계정의 책임자도 함께 넘긴다(단계 U-5b)
   managedBy: async (ctx, personIds) => {
-    const { listManagedSoftware } = await import('./reads')
-    const got = await listManagedSoftware(ctx, personIds)
-    return new Map([...got].map(([pid, list]) => [
-      pid, list.map((s) => ({ kind: 'software' as const, id: s.id, label: s.name, href: `/software/${s.id}` })),
-    ]))
+    const { listManagedShared, listManagedSoftware } = await import('./reads')
+    const [sw, shared] = await Promise.all([listManagedSoftware(ctx, personIds), listManagedShared(ctx, personIds)])
+    const out = new Map<string, ManagedItem[]>()
+    for (const [pid, list] of sw) {
+      out.set(pid, list.map((s) => ({ kind: 'software' as const, id: s.id, label: s.name, href: `/software/${s.id}` })))
+    }
+    for (const [pid, list] of shared) {
+      out.set(pid, [...(out.get(pid) ?? []), ...list.map((a) => ({ kind: 'shared' as const, id: a.id, label: a.label, href: '/accounts/shared' }))])
+    }
+    return out
   },
   navs: [
     { label: '계정', href: '/accounts', order: 21, icon: 'account' },

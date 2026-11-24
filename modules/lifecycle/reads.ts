@@ -9,6 +9,9 @@ import { holderOf, pickName } from './visibility'
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다.
 export type { AssetRowDto, DashboardDto, OpStatus } from './dto'
 
+/** 사람들이 관리 책임자로 맡은 자산(`managedBy`, 04-architecture, 단계 U-5b). slot 이 core 에 넘긴다 */
+export { listManagedAssets } from './service'
+
 function requireRead(ctx: Ctx) {
   if (!canReadAsset(ctx)) throw new NotFound()
 }

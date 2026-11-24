@@ -81,7 +81,7 @@ export const common = {
     REPAIR_IN: '수리 입고', REPAIR_OUT: '수리 완료', DISPOSE: '폐기',
     LOST_REPORT: '분실 신고', LOST_CONFIRM: '분실 확정', LOST_DISMISS: '분실 종결',
     AUDIT_CHECK: '실사 확인', AUDIT_MISS: '실사 미확인', AUDIT_ESCALATE: '실사 조사 대상',
-    GRADE_CHANGE: '등급 변경', ATTR_CHANGE: '속성 변경', FIELD_CHANGE: '정보 수정', ASSET_NO_CHANGE: '자산번호 변경',
+    GRADE_CHANGE: '등급 변경', ATTR_CHANGE: '속성 변경', FIELD_CHANGE: '정보 수정', ASSET_NO_CHANGE: '자산번호 변경', MANAGER_CHANGE: '관리 책임자 변경',
     IMPORT_UPDATE: 'CSV 가져오기 수정', REVERT: '되돌리기',
   } as Record<string, string>,
   /** 변경 이력의 동작. 화면의 말은 06-glossary 의 "상태값" 표와 같다(생성 · 편집 · 삭제). */
@@ -226,6 +226,33 @@ export const AREA_SECTIONS: { label: string; areas: Area[] }[] = [
 ]
 
 /** 최고 관리자 설정(screens.md "최고 관리자 설정", 시안 v1.6 SuperAdminUsers · SuperAdminGroups). */
+/**
+ * 관리 책임자 머리 · 이관 확인 상자(03-flows 21 "관리 책임자 지정과 이관 확인", screens.md "소프트웨어 상세" — 자산 상세 ·
+ * 공용 계정도 같다). 소프트웨어 · 하드웨어 자산이 같은 말을 쓴다(단계 U-5 · U-5b).
+ */
+export const managerText = {
+  label: '관리 책임자',
+  none: '없음',
+  change: '변경',
+  left: '관리 책임자 재지정 필요',
+  pending: (name: string) => `이관 대기 — ${name}`,
+  pick: '맡길 사람',
+  pickNone: '고르십시오',
+  pickHelp: '로그인 계정이 이어진 재직 · 휴직자만 고를 수 있습니다. 받는 사람이 "이관 확인" 을 눌러야 맡습니다.',
+  reason: '사유 (필수)',
+  reasonPlaceholder: '예: 디자인팀 도구 담당 변경',
+  assign: '지정',
+  cancel: '이관 취소',
+  cancelReason: '취소 사유 (필수)',
+  transferTitle: '관리 책임 이관 요청',
+  transferAccept: '이관 확인',
+  transferReject: '거절',
+  transferRejectNote: '거절 사유 (선택)',
+  /** 관리 책임자 자격으로 한 일 — 변경 이력 · 자산 이력의 꼬리표 */
+  byManagerTag: '관리 책임자',
+  failed: '처리하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
+}
+
 export const adminText = {
   title: '최고 관리자 설정',
   help: '사용자별 관리 권한과 권한 그룹, 정보 공개 범위를 관리합니다. 이 화면은 최고 관리자만 볼 수 있습니다.',

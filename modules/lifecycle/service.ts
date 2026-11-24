@@ -1,10 +1,10 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
-import { unitOfWork } from '@/core/infra/prisma/asset-repo'
+import { reposIn, unitOfWork } from '@/core/infra/prisma/asset-repo'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  canDeleteAttachment, canDisposeAsset, canReadAsset, canReadAttachment, canRegisterAsset, canSeeField, canSeeFullAssetHistory,
-  canWriteAsset, canWriteAttachment,
+  canAcceptManager, canAssignManager, canDeleteAttachment, canDisposeAsset, canReadAsset, canReadAttachment, canRegisterAsset,
+  canSeeField, canSeeFullAssetHistory, canWriteAsset, canWriteAttachment,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import {
@@ -17,10 +17,13 @@ import { fileStore } from '@/core/infra/file-store'
 import { errFields, log } from '@/core/infra/log'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { notify } from '@/core/app/notify'
+import {
+  assertManagerCandidate, listManagerCandidateIds, managerReasonOf, recordManagerChange, reportManagerAction, reportManagerReject,
+} from '@/core/app/access/manager'
 import { assertLeafClass, getClassCode, getClassPath, listResolvedAttrDefs, validateAttrs } from '@/modules/classification/reads'
-import { actorLabelerFor, getAssignTarget } from '@/modules/directory/reads'
+import { actorLabelerFor, getAssignTarget, listAssignablePeople } from '@/modules/directory/reads'
 import type {
-  AssetDetailDto, AssetRowDto, AttachmentDto, DashboardDto, IncidentStatus, OpStatus,
+  AssetDetailDto, AssetRowDto, AttachmentDto, DashboardDto, IncidentStatus, ManagerCandidateDto, OpStatus,
 } from './dto'
 import { actionsFor, daysUntil } from './rules'
 import { fields, holderOf, pickName } from './visibility'
@@ -30,9 +33,40 @@ function requireRead(ctx: Ctx) {
   if (!canReadAsset(ctx)) throw new NotFound()
 }
 
-function requireWrite(ctx: Ctx) {
-  if (!canWriteAsset(ctx)) throw new Forbidden()
+/** 맡은 사람이 없는 자산 — `canWriteAsset` 에 넘기면 권한(`asset` 수정)만 본다. */
+const NO_MANAGER = { managerId: null }
+
+/** 권한(`asset` 수정)으로 하는가 — 관리 책임자 칸과 관계없이. */
+const byPermission = (ctx: Ctx) => canWriteAsset(ctx, NO_MANAGER)
+
+type AssetBrief = { id: string; assetNo: string; name: string; managerId: string | null }
+const ASSET_BRIEF = { id: true, assetNo: true, name: true, managerId: true } as const
+
+/**
+ * 그 자산을 고칠 수 있는가 — `asset` 수정 **또는 그 자산의 관리 책임자**(07-permissions, 단계 U-5b). 못 고치면 없는 것과
+ * 같다 — 404(절대 규칙 7, step-U "맡지 않은 자산을 고치면 404").
+ */
+async function requireWriteOf(ctx: Ctx, id: string): Promise<AssetBrief> {
+  const a = await prisma.asset.findUnique({ where: { id }, select: ASSET_BRIEF })
+  if (!a || !canWriteAsset(ctx, a)) throw new NotFound(id)
+  return a
 }
+
+/**
+ * 관리 책임자 **자격으로** 한 일인가 — `asset` 수정 권한 없이 맡은 자산이라 할 수 있는 경우(03-flows 21 "보고"). 권한이
+ * 있는 사람이 마침 관리 책임자이기도 하면 권한으로 한 일이다 — 이미 위임받은 사람이라 보고하지 않는다.
+ */
+const asManager = (ctx: Ctx, a: { managerId: string | null }) => !byPermission(ctx) && canWriteAsset(ctx, a)
+
+/** 이력의 `after` 에 함께 적는 관리 책임자 표시와 경로(03-flows 21 "기록"). 권한으로 한 일이면 비어 있다. */
+const markOf = (byManager: boolean, path: string) => (byManager ? { byManager: true, path } : {})
+
+/** 화면 경로 — 이력과 처리 내역 알림에 그대로 적는다. */
+const PATH_DETAIL = '자산 상세'
+const PATH_EDIT = '자산 상세 › 수정'
+const PATH_ATTACH = '자산 상세 › 첨부'
+
+const labelOf = (a: { assetNo: string; name: string }) => `${a.assetNo} ${a.name}`
 
 /** 등록 — 넘길 자산이 없다(05-questions X-2). 관리 책임자는 등록하지 않는다. */
 function requireRegister(ctx: Ctx) {
@@ -52,6 +86,11 @@ export type AssetFilter = {
   warranty?: DateWindow
   eol?: DateWindow
   q?: string
+  /**
+   * 맡은 사람이 퇴사해 **관리 책임자 재지정이 필요한** 자산만(02-data-model `asset.managerId` — 퇴사해도 비우지 않는다).
+   * 화면은 `asset` 수정 권한에게만 거르기를 보인다.
+   */
+  managerLeft?: boolean
 }
 
 /** 이번 달 1일부터 말일까지. 한국 달력 기준이다. */
@@ -90,6 +129,7 @@ function where(f: AssetFilter, searchSerial: boolean): Prisma.AssetWhereInput {
     ...(f.holderId ? { holderId: f.holderId } : {}),
     ...(f.orgId ? { holder: { orgId: f.orgId } } : {}),
     ...(f.auditUnchecked ? { auditUnchecked: true } : {}),
+    ...(f.managerLeft ? { manager: { status: 'LEFT' as const } } : {}),
     ...(warranty ? { warrantyUntil: warranty } : {}),
     ...(eol ? { eolUntil: eol } : {}),
     ...(f.q
@@ -154,10 +194,15 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     where: { id },
     include: {
       holder: { select: { name: true } },
+      manager: { select: { name: true, status: true, org: { select: { name: true } } } },
+      managerPending: { select: { name: true } },
       events: { orderBy: { occurredAt: 'desc' }, take: historyTake },
     },
   })
   if (!r) throw new NotFound(id)
+  // 그 자산의 관리 책임자는 공개 범위의 "관리 책임자" 열을 따른다(05-questions X-7)
+  const own = { managerId: r.managerId }
+  const write = canWriteAsset(ctx, own)
 
   const path = r.classId ? await classPaths(ctx, [r.classId]) : new Map<string, string>()
   const attrDefs = r.classId ? await listResolvedAttrDefs(ctx, r.classId).catch(() => []) : []
@@ -167,10 +212,10 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
 
   return {
     id: r.id, version: r.version, assetNo: r.assetNo,
-    ...(canSeeField(ctx, fields.serial) ? { serial: r.serial } : {}),
+    ...(canSeeField(ctx, fields.serial, own) ? { serial: r.serial } : {}),
     name: r.name,
     classId: r.classId, classPath: r.classId ? (path.get(r.classId) ?? '') : '',
-    ...(canSeeField(ctx, fields.attrs) ? { attrs: (r.attrs ?? {}) as Record<string, unknown> } : {}),
+    ...(canSeeField(ctx, fields.attrs, own) ? { attrs: (r.attrs ?? {}) as Record<string, unknown> } : {}),
     attrDefs,
     opStatus: r.opStatus as OpStatus,
     incidentStatus: r.incidentStatus as IncidentStatus,
@@ -188,11 +233,23 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
         r.incidentStatus as IncidentStatus,
       ),
     ],
+    // 관리 책임자 이름은 공개 범위 표에 없다 — 목록 그 자체처럼 늘 보인다(07-permissions "정보 공개 범위")
+    manager: r.manager ? { name: r.manager.name, orgName: r.manager.org?.name ?? null, left: r.manager.status === 'LEFT' } : null,
+    // 확인 전까지 머리에 "이관 대기 — {이름}" 을 함께 보인다(screens.md "소프트웨어 상세" — 자산 상세도 같다)
+    managerPending: r.managerPending ? { name: r.managerPending.name } : null,
+    can: { write, assignManager: canAssignManager(ctx), acceptManager: canAcceptManager(ctx, r) },
     events: r.events.map((e) => ({
       id: e.id, type: e.type, at: e.occurredAt.toISOString(),
       actor: actor(e.actorId), source: e.source,
+      ...eventMark(e.after),
     })),
   }
+}
+
+/** 이력의 `after` 에 적힌 관리 책임자 표시와 경로(03-flows 21). 다른 모양이면 없는 것으로 본다. */
+function eventMark(after: unknown): { byManager: boolean; path: string | null } {
+  const a = typeof after === 'object' && after !== null ? (after as Record<string, unknown>) : {}
+  return { byManager: a.byManager === true, path: typeof a.path === 'string' ? a.path : null }
 }
 
 export type AssetInput = {
@@ -286,7 +343,8 @@ export async function updateAsset(
   ctx: Ctx,
   input: AssetInput & { id: string; version: number; assetNo?: string; reissueAssetNo?: boolean },
 ): Promise<void> {
-  requireWrite(ctx)
+  const target = await requireWriteOf(ctx, input.id)
+  const byManager = asManager(ctx, target)
   const name = input.name.trim()
   if (!name) throw new Invalid('이름을 입력해야 합니다.')
   const typedNo = input.assetNo === undefined ? undefined : input.assetNo.trim()
@@ -350,7 +408,7 @@ export async function updateAsset(
         assetId: input.id,
         type: nextNo !== before.assetNo ? 'ASSET_NO_CHANGE' : attrChanged ? 'ATTR_CHANGE' : 'FIELD_CHANGE',
         before,
-        after: { ...after, version: input.version + 1 },
+        after: { ...after, version: input.version + 1, ...markOf(byManager, PATH_EDIT) },
         actorId: ctx.userId, source: 'ui',
       })
     })
@@ -361,6 +419,8 @@ export async function updateAsset(
     }
     throw e
   }
+  // 관리 책임자 자격으로 고쳤으면 최고 관리자에게 알린다 — 커밋 뒤(03-flows 21 "보고")
+  if (byManager) await reportManagerAction(ctx, { id: target.id, label: labelOf(target) }, '자산 정보를 고쳤습니다', PATH_EDIT)
 }
 
 // ── 상태 전이 ─────────────────────────────────────────
@@ -381,11 +441,14 @@ export async function runAction(
     repairTo?: 'IN_USE' | 'WIPE_REQUIRED'
   },
 ): Promise<void> {
+  let target: AssetBrief | null = null
   if (input.action === 'DISPOSE') {
     if (!canDisposeAsset(ctx)) throw new Forbidden()
   } else {
-    requireWrite(ctx)
+    // 할당 · 회수 · 초기화 완료 · 수리 입고 · 출고 — `asset` 수정 또는 그 자산의 관리 책임자(05-questions U5-10 (가))
+    target = await requireWriteOf(ctx, input.id)
   }
+  const byManager = target !== null && asManager(ctx, target)
 
   // 배정은 사용자의 상태와 직무 등급을 읽어야 한다. 트랜잭션 밖에서 먼저 읽는다.
   let grade: { cia: { c: 1 | 2 | 3; i: 1 | 2 | 3; a: 1 | 2 | 3 }; jobRoleId: string } | null = null
@@ -428,9 +491,154 @@ export async function runAction(
     await asset.save(after)
     await event.append({
       assetId: after.id, type: EVENT_OF[input.action],
-      before, after, actorId: ctx.userId, source: 'ui',
+      before, after: { ...after, ...markOf(byManager, PATH_DETAIL) }, actorId: ctx.userId, source: 'ui',
     })
   })
+  if (byManager && target) {
+    await reportManagerAction(ctx, { id: target.id, label: labelOf(target) }, ACTION_REPORT[input.action], PATH_DETAIL)
+  }
+}
+
+/** 관리 책임자 처리 내역 알림에 적는 말 — 관리 책임자가 하는 동작만(07-permissions "관리 책임자가 맡은 객체에 할 수 있는 것") */
+const ACTION_REPORT: Record<Action, string> = {
+  ASSIGN: '자산을 할당했습니다', RETURN: '자산 회수를 접수했습니다', WIPE_DONE: '초기화 완료를 적었습니다',
+  REPAIR_IN: '수리 입고를 적었습니다', REPAIR_OUT: '수리 완료를 적었습니다', DISPOSE: '자산을 폐기했습니다',
+}
+
+// ── 관리 책임자 지정과 이관 확인 (03-flows 21, 03-decisions 8-3, 단계 U-5b) ─────────────────
+// 소프트웨어(account)와 같은 흐름이다. 객체 이력은 `asset_event` 의 `MANAGER_CHANGE`(02-data-model `asset.managerId`).
+
+/** 지정 · 취소는 최고 관리자만 — 없는 화면처럼 404 로 답한다(권한 관리와 같다). */
+function requireAssignManager(ctx: Ctx) {
+  if (!canAssignManager(ctx)) throw new NotFound()
+}
+
+type ManagerRow = AssetBrief & { managerPendingId: string | null }
+const MANAGER_ROW = { ...ASSET_BRIEF, managerPendingId: true } as const
+
+/** 관리 책임자로 고를 수 있는 사람 — 로그인 계정이 이어진 재직 · 휴직자(05-questions U5-1 (다)). 이름 순. */
+export async function listAssetManagerCandidates(ctx: Ctx): Promise<ManagerCandidateDto[]> {
+  requireAssignManager(ctx)
+  const [ids, people] = await Promise.all([listManagerCandidateIds(), listAssignablePeople(ctx)])
+  return people
+    .filter((p) => ids.has(p.id))
+    .map((p) => ({ id: p.id, name: p.name, orgName: p.orgName }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
+}
+
+/**
+ * 관리 책임자 지정 — **이관 대기 칸에 넣는다.** 받는 사람이 "이관 확인" 을 누르기 전까지 지금 관리 책임자가 그대로 맡는다.
+ * `permission_change(MANAGER · 요청)` 를 같은 트랜잭션에 남기고, 커밋 뒤 받는 사람에게 `MANAGER_TRANSFER` 를 보낸다.
+ */
+export async function assignAssetManager(ctx: Ctx, input: { assetId: string; personId: string; reason: string }): Promise<void> {
+  requireAssignManager(ctx)
+  const reason = managerReasonOf(input.reason)
+  const a = await prisma.$transaction(async (tx) => {
+    const before = await tx.asset.findUnique({ where: { id: input.assetId }, select: MANAGER_ROW })
+    if (!before) throw new NotFound(input.assetId)
+    if (before.managerId === input.personId) throw new Invalid('이미 이 자산의 관리 책임자입니다.')
+    if (before.managerPendingId === input.personId) throw new Invalid('이미 이관을 기다리고 있습니다.')
+    await assertManagerCandidate(tx, input.personId)
+    await tx.asset.update({ where: { id: before.id }, data: { managerPendingId: input.personId, version: { increment: 1 } } })
+    await recordManagerChange(tx, ctx, {
+      object: 'asset', id: before.id, label: labelOf(before), step: 'REQUEST', reason,
+      before: { managerId: before.managerId, pendingId: before.managerPendingId },
+      after: { managerId: before.managerId, pendingId: input.personId },
+    })
+    return before
+  })
+  await notify({
+    kind: 'MANAGER_TRANSFER',
+    title: `관리 책임 이관 요청 — ${labelOf(a)}`,
+    body: `최고 관리자가 회원님을 ${labelOf(a)} 의 관리 책임자로 지정했습니다. 사유: ${reason}\n` +
+      '자산 상세의 "관리 책임 이관 요청" 상자에서 확인하면 수정 · 할당 · 회수 · 초기화 완료와 첨부 올리기를 맡습니다.',
+    targetId: a.id,
+    toPersonIds: [input.personId],
+  })
+}
+
+/** 대기 중인 지정을 거둔다 — 최고 관리자만. `permission_change(MANAGER · 취소)`. */
+export async function cancelAssetManagerTransfer(ctx: Ctx, input: { assetId: string; reason: string }): Promise<void> {
+  requireAssignManager(ctx)
+  const reason = managerReasonOf(input.reason)
+  await prisma.$transaction(async (tx) => {
+    const before = await tx.asset.findUnique({ where: { id: input.assetId }, select: MANAGER_ROW })
+    if (!before) throw new NotFound(input.assetId)
+    if (!before.managerPendingId) throw new Conflict('이관을 기다리는 지정이 없습니다.')
+    await tx.asset.update({ where: { id: before.id }, data: { managerPendingId: null, version: { increment: 1 } } })
+    await recordManagerChange(tx, ctx, {
+      object: 'asset', id: before.id, label: labelOf(before), step: 'CANCEL', reason,
+      before: { managerId: before.managerId, pendingId: before.managerPendingId },
+      after: { managerId: before.managerId, pendingId: null },
+    })
+  })
+}
+
+/** 이관 확인 · 거절의 대상 — 대기 칸이 자기 사람일 때만 있다(그 밖은 404). */
+async function pendingFor(tx: Prisma.TransactionClient, ctx: Ctx, assetId: string) {
+  const a = await tx.asset.findUnique({ where: { id: assetId }, select: MANAGER_ROW })
+  if (!a || !canAcceptManager(ctx, a)) throw new NotFound(assetId)
+  return a as ManagerRow & { managerPendingId: string }
+}
+
+/**
+ * 이관 확인 — 받는 사람만. 대기 칸을 관리 책임자 칸으로 옮기고 비운다. `permission_change(MANAGER · 확인)` 과 객체 이력
+ * (`asset_event` 의 `MANAGER_CHANGE` — 전 · 후에 자산 전체를 담는다, 03-flows 6)을 한 트랜잭션에 남긴다(03-flows 21).
+ */
+export async function confirmAssetManager(ctx: Ctx, input: { assetId: string }): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const a = await pendingFor(tx, ctx, input.assetId)
+    // 대기 중에 퇴사했거나 계정이 끊겼으면 맡을 수 없다
+    await assertManagerCandidate(tx, a.managerPendingId)
+    const { asset, event } = reposIn(tx)
+    const snap = await asset.findById(a.id)
+    if (!snap) throw new NotFound(a.id)
+    await tx.asset.update({
+      where: { id: a.id }, data: { managerId: a.managerPendingId, managerPendingId: null, version: { increment: 1 } },
+    })
+    await recordManagerChange(tx, ctx, {
+      object: 'asset', id: a.id, label: labelOf(a), step: 'ACCEPT', reason: '이관 확인',
+      before: { managerId: a.managerId, pendingId: a.managerPendingId },
+      after: { managerId: a.managerPendingId, pendingId: null },
+    })
+    await event.append({
+      assetId: a.id, type: 'MANAGER_CHANGE',
+      before: { ...snap, managerId: a.managerId },
+      after: { ...snap, version: snap.version + 1, managerId: a.managerPendingId },
+      actorId: ctx.userId, source: 'ui',
+    })
+  })
+}
+
+/** 이관 거절 — 받는 사람만. 대기 칸을 비우고 `permission_change(MANAGER · 거절)`, 커밋 뒤 최고 관리자 전원에게 알린다. */
+export async function rejectAssetManager(ctx: Ctx, input: { assetId: string; note?: string | null }): Promise<void> {
+  const note = managerReasonOf(input.note, '이관 거절')
+  const a = await prisma.$transaction(async (tx) => {
+    const a = await pendingFor(tx, ctx, input.assetId)
+    await tx.asset.update({ where: { id: a.id }, data: { managerPendingId: null, version: { increment: 1 } } })
+    await recordManagerChange(tx, ctx, {
+      object: 'asset', id: a.id, label: labelOf(a), step: 'REJECT', reason: note,
+      before: { managerId: a.managerId, pendingId: a.managerPendingId },
+      after: { managerId: a.managerId, pendingId: null },
+    })
+    return a
+  })
+  await reportManagerReject(ctx, { id: a.id, label: labelOf(a) }, note)
+}
+
+/**
+ * 사람들이 관리 책임자로 맡은 자산(`managedBy`, 04-architecture). 최고 관리자 설정의 "관리 책임자" 칸과 실제 권한
+ * 내보내기의 근거가 쓴다. 폐기한 자산은 맡을 일이 없어 뺀다.
+ */
+export async function listManagedAssets(_ctx: Ctx, personIds: string[]): Promise<Map<string, { id: string; label: string }[]>> {
+  const out = new Map<string, { id: string; label: string }[]>()
+  if (personIds.length === 0) return out
+  const rows = await prisma.asset.findMany({
+    where: { managerId: { in: [...new Set(personIds)] }, opStatus: { not: 'DISPOSED' } },
+    select: ASSET_BRIEF, orderBy: { assetNo: 'asc' },
+  })
+  for (const r of rows) out.set(r.managerId!, [...(out.get(r.managerId!) ?? []), { id: r.id, label: labelOf(r) }])
+  return out
 }
 
 /** 대시보드. 숫자를 누르면 그 필터가 걸린 목록으로 간다 — docs/screens.md. */
@@ -495,24 +703,26 @@ export async function createAttachment(
   const target = targetOf(input.target)
   // 자산 첨부는 그 자산의 관리 책임자도 올린다 — 자산을 먼저 읽어 정책에 넘긴다(07-permissions, 단계 U-5)
   const asset = target.assetId
-    ? await prisma.asset.findUnique({ where: { id: target.assetId }, select: { managerId: true } })
+    ? await prisma.asset.findUnique({ where: { id: target.assetId }, select: ASSET_BRIEF })
     : undefined
   if (asset === null) throw new NotFound()
   if (!canWriteAttachment(ctx, target, asset)) throw new NotFound()
+  const byManager = asset !== undefined && asManager(ctx, asset)
   if (input.bytes.byteLength === 0) throw new Invalid('빈 파일입니다.')
   if (input.bytes.byteLength > ATTACHMENT_MAX_BYTES) throw new Invalid('10MB 까지 받습니다.')
   const id = crypto.randomUUID()
   const fileKey = `attachments/${id}`
   const filename = cleanName(input.filename)
   await fileStore().put(fileKey, input.bytes, 'application/octet-stream')
+  let out: { id: string }
   try {
-    return await prisma.$transaction(async (tx) => {
+    out = await prisma.$transaction(async (tx) => {
       const after = await tx.attachment.create({
         data: { id, ...target, fileKey, filename, size: input.bytes.byteLength, uploadedBy: ctx.userId },
       })
       await writeChangeLog(tx, ctx, {
         entity: 'attachment', entityId: id, type: 'ATTACHMENT_ADD',
-        label: filename, action: 'CREATE', after,
+        label: filename, action: 'CREATE', after: { ...after, ...markOf(byManager, PATH_ATTACH) },
       })
       return { id }
     })
@@ -522,6 +732,9 @@ export async function createAttachment(
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2003') throw new NotFound()
     throw e
   }
+  // 관리 책임자 자격으로 올렸으면 최고 관리자에게 알린다 — 커밋 뒤(03-flows 21 "보고")
+  if (byManager && asset) await reportManagerAction(ctx, { id: asset.id, label: labelOf(asset) }, `첨부를 올렸습니다 — ${filename}`, PATH_ATTACH)
+  return out
 }
 
 /**

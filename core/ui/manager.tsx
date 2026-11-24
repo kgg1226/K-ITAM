@@ -1,0 +1,139 @@
+'use client'
+
+// 관리 책임자 머리 · 이관 확인 상자 — 소프트웨어 · 하드웨어 자산이 같은 모양이다(screens.md "소프트웨어 상세" — "자산 상세 ·
+// 공용 계정도 같다", 03-flows 21). 같은 층 모듈(account · lifecycle)은 서로를 import 하지 못하므로 core 에 하나만 둔다.
+// 객체를 가진 모듈이 자기 api 주소(`base`)와 서버가 고른 칸(`view`)을 넘긴다 — 판정은 서버가 했다.
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { managerText as t } from '@/core/locales/ko'
+
+async function send(url: string, method: string, body?: unknown): Promise<string | null> {
+  const res = await fetch(url, {
+    method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (res.ok) return null
+  const j = (await res.json().catch(() => null)) as { message?: string } | null
+  return j?.message ?? t.failed
+}
+
+/** 서버가 정한 관리 책임자 칸. `manager` 가 없으면(undefined) 공개 범위로 숨긴 것 — 줄째 그리지 않는다. */
+export type ManagerView = {
+  manager?: { name: string; orgName: string | null; left: boolean } | null
+  managerPending?: { name: string } | null
+  can: { assignManager: boolean; acceptManager: boolean }
+}
+
+export type ManagerCandidate = { id: string; name: string; orgName: string | null }
+
+/**
+ * 머리의 "관리 책임자 {이름} ({조직}) · 변경"(screens.md). "변경" 은 최고 관리자에게만 — 사람과 사유를 받아 **이관 대기**에
+ * 넣는다. 받는 사람이 확인하기 전까지 "이관 대기 — {이름}" 을 함께 보이고, 최고 관리자는 그 지정을 거둘 수 있다.
+ */
+export function ManagerHead({ base, view, candidates }: { base: string; view: ManagerView; candidates: ManagerCandidate[] | null }) {
+  const router = useRouter()
+  const [open, setOpen] = useState<'assign' | 'cancel' | null>(null)
+  const [personId, setPersonId] = useState('')
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  if (view.manager === undefined && !view.can.assignManager) return null
+
+  async function run(method: 'POST' | 'DELETE') {
+    setBusy(true)
+    setError('')
+    const err = await send(base, method, method === 'POST' ? { personId, reason } : { reason })
+    setBusy(false)
+    if (err) { setError(err); return }
+    setOpen(null); setPersonId(''); setReason('')
+    router.refresh()
+  }
+
+  const m = view.manager
+  return (
+    <div className="mgr-head">
+      <span className="mgr-head__label">{t.label}</span>{' '}
+      <b>{m ? m.name : t.none}</b>
+      {m?.orgName && <span className="mgr-head__org"> ({m.orgName})</span>}
+      {m?.left && <span className="tag tag--warn">{t.left}</span>}
+      {view.managerPending && <span className="tag tag--pending">{t.pending(view.managerPending.name)}</span>}
+      {view.can.assignManager && (
+        <>
+          {' '}
+          <button type="button" className="btn-link" onClick={() => setOpen(open === 'assign' ? null : 'assign')}>{t.change}</button>
+          {view.managerPending && (
+            <>
+              {' · '}
+              <button type="button" className="btn-link" onClick={() => setOpen(open === 'cancel' ? null : 'cancel')}>{t.cancel}</button>
+            </>
+          )}
+        </>
+      )}
+      {open === 'assign' && candidates && (
+        <div className="mgr-form">
+          <label>
+            <span>{t.pick}</span>
+            <select value={personId} onChange={(e) => setPersonId(e.target.value)} disabled={busy}>
+              <option value="">{t.pickNone}</option>
+              {candidates.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}{c.orgName ? ` (${c.orgName})` : ''}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>{t.reason}</span>
+            <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t.reasonPlaceholder} maxLength={200} disabled={busy} />
+          </label>
+          <p className="form-help">{t.pickHelp}</p>
+          <button type="button" className="btn btn--primary btn--sm" disabled={busy || !personId || !reason.trim()} onClick={() => run('POST')}>
+            {t.assign}
+          </button>
+        </div>
+      )}
+      {open === 'cancel' && (
+        <div className="mgr-form">
+          <label>
+            <span>{t.cancelReason}</span>
+            <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} disabled={busy} />
+          </label>
+          <button type="button" className="btn btn--sm" disabled={busy || !reason.trim()} onClick={() => run('DELETE')}>{t.cancel}</button>
+        </div>
+      )}
+      {error && <p className="field-error" role="alert">{error}</p>}
+    </div>
+  )
+}
+
+/**
+ * "관리 책임 이관 요청 — 거절 · 이관 확인" 상자. 대기 칸이 자기 사람일 때만 서버가 `can.acceptManager` 를 참으로 보낸다
+ * (03-decisions 8-3). `body` 는 그 객체를 맡으면 무엇을 하게 되는지 — 객체마다 다르다.
+ */
+export function ManagerTransferBox({ base, view, body }: { base: string; view: ManagerView; body: string }) {
+  const router = useRouter()
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  if (!view.can.acceptManager) return null
+
+  async function run(path: 'accept' | 'reject') {
+    setBusy(true)
+    setError('')
+    const err = await send(`${base}/${path}`, 'POST', path === 'reject' ? { note: note.trim() || null } : {})
+    setBusy(false)
+    if (err) { setError(err); return }
+    router.refresh()
+  }
+
+  return (
+    <section className="mgr-transfer" aria-label={t.transferTitle}>
+      <b>{t.transferTitle}</b>
+      <p>{body}</p>
+      <input
+        value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.transferRejectNote}
+        aria-label={t.transferRejectNote} maxLength={200} disabled={busy}
+      />
+      <button type="button" className="btn btn--sm" disabled={busy} onClick={() => run('reject')}>{t.transferReject}</button>
+      <button type="button" className="btn btn--primary btn--sm" disabled={busy} onClick={() => run('accept')}>{t.transferAccept}</button>
+      {error && <p className="field-error" role="alert">{error}</p>}
+    </section>
+  )
+}

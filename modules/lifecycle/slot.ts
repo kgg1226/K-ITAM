@@ -7,6 +7,14 @@ export const slot: Slot = {
   layer: 1,
   // 이 모듈이 가진 정보의 공개 범위(07-permissions, 단계 U-4)
   visibility: Object.values(fields),
+  // 사람들이 관리 책임자로 맡은 자산(04-architecture "모듈이 core 에 맡기는 것", 단계 U-5b). service 를 정적으로 들이지 않는다
+  managedBy: async (ctx, personIds) => {
+    const { listManagedAssets } = await import('./reads')
+    const got = await listManagedAssets(ctx, personIds)
+    return new Map([...got].map(([pid, list]) => [
+      pid, list.map((a) => ({ kind: 'asset' as const, id: a.id, label: a.label, href: `/assets/${a.id}` })),
+    ]))
+  },
   navs: [
     { label: '대시보드', href: '/', order: 0, icon: 'dashboard' },
     { label: '자산', href: '/assets', order: 10, icon: 'asset' },

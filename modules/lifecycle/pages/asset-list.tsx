@@ -8,6 +8,7 @@ import { listAssignablePeople, listOrgOptions } from '@/modules/directory/reads'
 import { listAssets, type DateWindow } from '../service'
 import type { IncidentStatus, OpStatus } from '../dto'
 import { dayClass, dayText } from '../rules'
+import { managerText } from '@/core/locales/ko'
 import { ko } from '../locales/ko'
 import { fields } from '../visibility'
 
@@ -24,6 +25,7 @@ type Query = {
   warranty?: string
   eol?: string
   auditUnchecked?: string
+  managerLeft?: string
   q?: string
 }
 
@@ -43,6 +45,8 @@ export default async function AssetListPage(props: {
 
   // 사용자가 이 사람에게 숨김이면 사용자 · 조직 필터를 그리지 않는다. 주소로 넣어도 service 가 무시한다(05-questions U4-5).
   const seeHolder = canSeeField(ctx, fields.holder)
+  // 등록 · "관리 책임자 재지정 필요" 거르기는 `asset` 수정 권한에게만(05-questions X-2)
+  const canRegister = canRegisterAsset(ctx)
 
   // 고를 수 있는 값을 먼저 읽는다. 자산 질의는 이 목록에 있는 id 만 받는다.
   const [classes, people, orgs] = await Promise.all([
@@ -60,6 +64,8 @@ export default async function AssetListPage(props: {
     warranty: pick(q.warranty, WINDOWS),
     eol: pick(q.eol, WINDOWS),
     auditUnchecked: q.auditUnchecked === '1' || undefined,
+    // 관리 책임자 재지정 필요 — 맡은 사람이 퇴사한 자산만(02-data-model `asset.managerId`). 고칠 수 있는 사람에게만 보인다
+    managerLeft: canRegister && q.managerLeft === '1' ? true : undefined,
     q: q.q?.trim() || undefined,
   })
 
@@ -132,12 +138,18 @@ export default async function AssetListPage(props: {
             defaultChecked={q.auditUnchecked === '1'} />
           <label htmlFor="auditUnchecked">{ko.filterAudit}</label>
         </div>
+        {canRegister && (
+          <div className="assets__check">
+            <input id="managerLeft" name="managerLeft" type="checkbox" value="1" defaultChecked={q.managerLeft === '1'} />
+            <label htmlFor="managerLeft">{managerText.left}</label>
+          </div>
+        )}
         <div>
           <label htmlFor="q">{ko.searchAsset}</label>
           <input id="q" name="q" defaultValue={q.q ?? ''} />
         </div>
         <button type="submit" className="btn">{ko.find}</button>
-        {canRegisterAsset(ctx) && (
+        {canRegister && (
           <Link className="btn btn--primary" href={`/${locale}/assets/new`}>{ko.addAsset}</Link>
         )}
       </form>

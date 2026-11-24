@@ -191,6 +191,18 @@ describe('관리 책임자 판정(07-permissions "관리 책임자가 맡은 객
     expect(policy.canAcceptManager(asUser('u', null), { managerPendingId: null })).toBe(false)
   })
 
+  it('하드웨어 자산은 `asset` 수정 또는 그 자산의 관리 책임자가 고친다 — 맡은 사람이 없는 자산은 권한만 본다(단계 U-5b)', () => {
+    const me = asUser('u', 'p1')
+    expect(policy.canWriteAsset(me, { managerId: 'p1' })).toBe(true)
+    expect(policy.canWriteAsset(me, { managerId: 'p2' })).toBe(false)
+    expect(policy.canWriteAsset(me, { managerId: null })).toBe(false)
+    expect(policy.canWriteAsset(asUser('u', null), { managerId: null })).toBe(false)
+    expect(policy.canWriteAsset(asCtx('u', { asset: 2 }), { managerId: null })).toBe(true)
+    // 첨부 올리기는 같은 판정 — 자산을 넘기지 않으면 관리 책임자로 보지 않는다
+    expect(policy.canWriteAttachment(me, { contractId: null }, { managerId: 'p1' })).toBe(true)
+    expect(policy.canWriteAttachment(me, { contractId: null })).toBe(false)
+  })
+
   it('요청 보내기와 자기 요청 취소는 자기 것만 — 최고 관리자도 남의 것은 못 한다(05-questions U5-8)', () => {
     expect(policy.canRequestAccount(asUser('u', 'p1'), { personId: 'p1' })).toBe(true)
     expect(policy.canRequestAccount(asUser('u', 'p1'), { personId: 'p2' })).toBe(false)
