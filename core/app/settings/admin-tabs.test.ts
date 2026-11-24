@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest'
+import { adminSettingsTabs, profileMenuOf, settingsOf } from '@/core/slots'
+import { searchSettings } from '@/core/domain/settings-search'
+import { ASSET_MANAGER, asCtx, asSuper } from '@/tests/ctx'
+
+/**
+ * 관리자 설정의 탭과 설정 검색은 **같은 권한**으로 걸러진다(step-U U-6 완료 조건, screens.md "관리자 설정").
+ * 가짜 등록이 아니라 실제 모듈 등록(`modules/index.ts`)으로 본다 — 접속 보안 탭은 ip-guard 가 끼운다.
+ */
+describe('관리자 설정 — 탭과 검색이 같은 권한으로 걸러진다', () => {
+  const am = asCtx('am', ASSET_MANAGER) // company 조회 · notify 조회 · access_security 없음
+  const sec = asCtx('sec', { access_security: 2 })
+  const none = asCtx('none', {})
+
+  it('접속 보안 권한이 없는 사람에게 그 탭과 검색 결과가 모두 없다', () => {
+    expect(adminSettingsTabs(am).map((t) => t.href)).toEqual(['/settings/admin/company', '/settings/admin/notify'])
+    const mine = settingsOf(am)
+    expect(mine.some((i) => i.href.startsWith('/settings/ip'))).toBe(false)
+    expect(searchSettings(mine, 'IP')).toEqual([])
+    expect(searchSettings(mine, '아이피')).toEqual([])
+    expect(searchSettings(mine, '차단')).toEqual([])
+  })
+
+  it('접속 보안 권한만 있으면 그 탭 하나와 그 검색 결과만 있다', () => {
+    expect(adminSettingsTabs(sec)).toEqual([{ href: '/settings/ip', label: '접속 보안', readOnly: false }])
+    const found = searchSettings(settingsOf(sec), 'ip').map((i) => i.href)
+    expect(found.length).toBeGreaterThan(0)
+    expect(found.every((h) => h.startsWith('/settings/ip'))).toBe(true)
+  })
+
+  it('조회만 가능한 탭에 "조회" 꼬리표를 달 표시가 붙는다', () => {
+    expect(adminSettingsTabs(am).every((t) => t.readOnly)).toBe(true)
+    expect(adminSettingsTabs(asSuper('su')).map((t) => [t.href, t.readOnly])).toEqual([
+      ['/settings/admin/company', false], ['/settings/admin/notify', false], ['/settings/ip', false],
+    ])
+  })
+
+  it('볼 수 있는 탭이 없으면 프로필 메뉴에도 관리자 설정이 없다 — 열 수 없는 메뉴는 올리지 않는다', () => {
+    expect(adminSettingsTabs(none)).toEqual([])
+    expect(profileMenuOf(none).map((m) => m.href)).not.toContain('/settings/admin')
+    expect(profileMenuOf(am).map((m) => m.href)).toContain('/settings/admin')
+  })
+
+  it('최고 관리자 설정의 검색 항목은 최고 관리자에게만 있다', () => {
+    expect(settingsOf(am).some((i) => i.path.startsWith('최고 관리자 설정'))).toBe(false)
+    expect(settingsOf(asSuper('su')).some((i) => i.path.startsWith('최고 관리자 설정'))).toBe(true)
+  })
+
+  it('"슬랙" 과 "Slack" 이 실제 항목에서도 같은 결과를 낸다', () => {
+    const all = settingsOf(asSuper('su'))
+    const a = searchSettings(all, '슬랙').map((i) => i.label)
+    expect(a.length).toBeGreaterThanOrEqual(3)
+    expect(searchSettings(all, 'Slack').map((i) => i.label)).toEqual(a)
+  })
+})

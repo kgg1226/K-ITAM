@@ -198,7 +198,8 @@ test('같은 IP 에서 로그인이 1초에 3번 오면 그 IP 만 막히고, �
   expect((await api.get('/ko/login', { headers: { 'x-real-ip': AWAY } })).status()).toBe(200)
 
   const { ctx, page } = await asIp(browser, HOME)
-  await page.goto('/ko/settings/login-log')
+  // 차단 목록은 관리자 설정 › 접속 보안 탭에 있다(05-questions X-8 (ㄱ), 단계 U-6 — 로그인 이력에서 옮겼다)
+  await page.goto('/ko/settings/ip')
   const row = page.locator('.login-log__blocks tbody tr').filter({ hasText: BURST })
   await expect(row).toHaveCount(1)
   await expect(row).toContainText('로그인 시도 1초에')

@@ -1,28 +1,52 @@
-// 일반 설정(screens.md "설정"). 지금은 화면 테마 하나다.
-// 받을 알림 · 화면 안내 · 설정 검색과 설명문의 둘째 문장은 U-6 에서 더한다(05-questions U1-2).
+// 일반 설정(screens.md "설정", 시안 Settings, 단계 U-6) — 본인에게만 적용되는 설정. 로그인한 누구나 연다.
+// 화면 테마(쿠키) · 받을 알림(notification_mute) · 화면 안내(user_pref). 머리 오른쪽에 설정 검색.
 import { cookies } from 'next/headers'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { readTheme } from '@/core/domain/theme'
+import { managedByOf, settingsOf } from '@/core/slots'
+import { dismissedGuidesOf, listMyNotifications } from '@/core/app/settings/prefs'
+import { settingsText as t } from '@/core/locales/ko'
 import { ThemeToggle } from '@/core/ui/theme-toggle'
+import { SettingsSearch } from '@/core/ui/settings-search'
+import { GuideReset, MuteList } from '@/core/ui/general-settings'
 
-export default async function SettingsPage() {
-  await requireCtx()
+export default async function SettingsPage(props: { params: Promise<{ locale: string }> }) {
+  const ctx = await requireCtx()
+  const { locale } = await props.params
   // 고른 적이 없으면 라이트(기본)로 보인다. layout 이 같은 쿠키로 <html> 을 그린다.
   const theme = readTheme((await cookies()).get('theme')?.value) ?? 'light'
+  // 관리 책임자로 맡은 소프트웨어 — 받을 알림의 "관리 책임자 · Slack 외 1건" 꼬리표. 소프트웨어는 모듈의 표라 core 창구로 받는다.
+  const managed = ctx.personId ? ((await managedByOf(ctx, [ctx.personId])).get(ctx.personId) ?? []) : []
+  const software = managed.filter((m) => m.kind === 'software').map((m) => m.label)
+  const [rows, guides] = await Promise.all([listMyNotifications(ctx, software), dismissedGuidesOf(ctx)])
 
   return (
     <section className="settings">
-      <header className="settings__head">
-        <h1>일반 설정</h1>
-        <p>본인 화면에만 적용되는 개인 설정을 관리합니다.</p>
+      <header className="settings__head settings__head--search">
+        <div>
+          <h1>{t.generalTitle}</h1>
+          <p>{t.generalHelp}</p>
+        </div>
+        <SettingsSearch items={settingsOf(ctx)} locale={locale} />
       </header>
       <div className="settings__card">
         <h2 className="settings__sub">
-          내 설정 <span className="settings__scope">나에게만 적용</span>
+          {t.mine} <span className="settings__scope">{t.mineScope}</span>
         </h2>
-        <div className="settings__row">
-          <span className="settings__label">화면 테마</span>
+        <div className="settings__row" id="theme">
+          <span className="settings__label">{t.theme}</span>
           <ThemeToggle current={theme} />
+        </div>
+        <div className="settings__row settings__row--top" id="notify">
+          <span className="settings__label">{t.notify}</span>
+          <div className="settings__body">
+            <p className="form-help">{t.notifyHelp}</p>
+            <MuteList rows={rows} />
+          </div>
+        </div>
+        <div className="settings__row" id="guides">
+          <span className="settings__label">{t.guides}</span>
+          <GuideReset count={guides.length} />
         </div>
       </div>
     </section>

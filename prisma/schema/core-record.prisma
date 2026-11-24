@@ -43,6 +43,9 @@ model NotificationLog {
    */
   result     String
   retryCount Int                 @default(0) @map("retry_count")
+  /// 최고 관리자가 대신 받았는지(03-flows 17, 05-questions U6-1). NONE / NO_RECEIVER(받을 사람이 없음) /
+  /// ALL_MUTED(받을 사람이 모두 껐음). 한 알림의 수신자는 같은 이유로 받으므로 알림 한 줄에 둔다.
+  fallback   String              @default("NONE")
   createdAt  DateTime            @default(now()) @map("created_at")
   /// 받는 계정마다 한 줄(03-flows 17). 알림을 지우면 함께 지워진다.
   inbox      NotificationInbox[]
@@ -83,6 +86,28 @@ model NotificationInbox {
   @@unique([notificationId, userId])
   @@index([userId, readAt, createdAt])
   @@map("notification_inbox")
+}
+
+/// 끈 알림 — 일반 설정의 "받을 알림" 에서 끈 종류(02-data-model, 03-decisions 7-4, 단계 U-6).
+/// 수신 계정으로 지정되어 받는 길에서만 이 사람을 뺀다. 모두 빠지면 최고 관리자 전원이 대신 받는다(fallback ALL_MUTED).
+/// 개인의 표시라 change_log 에 남기지 않는다. userId 는 외래 키 없이 user.id 를 적는다(notification_receiver 와 같다).
+model NotificationMute {
+  userId    String   @map("user_id")
+  kind      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([userId, kind])
+  @@map("notification_mute")
+}
+
+/// 개인 설정 — 닫아 둔 화면 안내의 목록(02-data-model, 03-decisions U-23, 단계 U-6). 일반 설정의 "모두 다시 보기" 가 비운다.
+/// 화면 테마는 쿠키에 둔다(기기마다 다를 수 있다). 개인의 표시라 change_log 에 남기지 않는다.
+model UserPref {
+  userId          String   @id @map("user_id")
+  dismissedGuides String[] @default([]) @map("dismissed_guides")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("user_pref")
 }
 
 model PersonDisposal {

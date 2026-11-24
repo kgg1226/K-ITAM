@@ -2,6 +2,8 @@
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canDeleteClassification, canManageClassification } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
+import { dismissedGuidesOf } from '@/core/app/settings/prefs'
+import { ScreenGuide } from '@/core/ui/screen-guide'
 import { listAttrDefs, listClassTree } from '../service'
 import type { AttrDefDto, ClassNodeDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -21,7 +23,8 @@ export default async function AttrListPage(props: {
   // 북마크나 뒤로가기로 지워진 분류가 올 수 있다. 화면이 죽지 않게 여기서 떨어뜨린다.
   const classId = raw && UUID.test(raw) ? raw : null
 
-  const rows = flatten(await listClassTree(ctx))
+  const [tree, dismissed] = await Promise.all([listClassTree(ctx), dismissedGuidesOf(ctx)])
+  const rows = flatten(tree)
   let defs: AttrDefDto[] = []
   let gone = Boolean(raw) && !classId
 
@@ -45,6 +48,13 @@ export default async function AttrListPage(props: {
         <h1>{ko.attrTitle}</h1>
         <p>{ko.attrHelp}</p>
       </header>
+      {/* 닫아 둔 안내는 머리의 "사용 안내" 단추로 다시 연다. 일반 설정의 "모두 다시 보기" 가 목록을 비운다(rulebook 04-ui). */}
+      <ScreenGuide
+        guideKey="attributes"
+        title={ko.attrGuideTitle}
+        steps={[...ko.attrGuideSteps]}
+        dismissed={dismissed.includes('attributes')}
+      />
 
       <form className="attr-def__pick" method="get">
         <div>

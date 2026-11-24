@@ -10,9 +10,17 @@ import type { NavItem } from '@/core/slots'
  * 탭에서 돌아올 길이 있다.
  */
 export function Tabs({
-  items, current, locale,
-}: { items: NavItem[]; current: string; locale: string }) {
-  if (items.length < 2) return null
+  items, current, locale, marks, always,
+}: {
+  items: Pick<NavItem, 'href' | 'label' | 'tab'>[]
+  current: string
+  locale: string
+  /** 탭 이름 옆에 붙일 꼬리표 — 관리자 설정의 "조회"(단계 U-6). href → 글 */
+  marks?: Record<string, string>
+  /** 탭이 하나여도 그린다 — 관리자 설정은 탭 하나만 열려도 어느 탭인지 보여야 한다 */
+  always?: boolean
+}) {
+  if (items.length < (always ? 1 : 2)) return null
   return (
     <nav className="tabs" aria-label="화면 묶음">
       {items.map((i) => (
@@ -23,6 +31,7 @@ export function Tabs({
           aria-current={i.href === current ? 'page' : undefined}
         >
           {i.tab ?? i.label}
+          {marks?.[i.href] && <span className="tag tag--quiet tabs__mark">{marks[i.href]}</span>}
         </Link>
       ))}
     </nav>

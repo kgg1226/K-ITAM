@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NOTIFY_KINDS, isNotifyKind, slackKindsOf, slackText } from './kinds'
+import { NOTIFY_KINDS, isNotifyKind, pickReceivers, slackKindsOf, slackTestText, slackText } from './kinds'
 import { canReceive } from '../auth/policy'
 import { ASSET_MANAGER, asCtx, asSuper, asUser } from '@/tests/ctx'
 
@@ -54,5 +54,28 @@ describe('받을 수 있는 사람 — 볼 권한이 있는 사람만(E-3, 2026-
     const operatorOnly = NOTIFY_KINDS.filter((k) => !canReceive(asCtx('u', ASSET_MANAGER), k))
     // 관리 책임자 처리 내역은 최고 관리자 전원, 이관 요청은 지정된 사람만 받는다(03-flows 17 — 단계 U-5)
     expect(operatorOnly).toEqual(['IP_BLOCKED', 'NEW_DEVICE', 'PERSON_RETENTION', 'MANAGER_ACTION', 'MANAGER_TRANSFER'])
+  })
+})
+
+describe('대신 받음(03-flows 17, 05-questions U6-1)', () => {
+  it('받을 사람이 없으면 NO_RECEIVER', () => {
+    expect(pickReceivers([], new Set())).toEqual({ users: [], fallback: 'NO_RECEIVER' })
+  })
+  it('한 사람이라도 켜 두었으면 그 사람만 받는다', () => {
+    expect(pickReceivers(['a', 'b'], new Set(['a']))).toEqual({ users: ['b'], fallback: 'NONE' })
+  })
+  it('받을 사람 전원이 껐으면 ALL_MUTED — 부른 쪽이 최고 관리자에게 보낸다', () => {
+    expect(pickReceivers(['a', 'b'], new Set(['a', 'b']))).toEqual({ users: [], fallback: 'ALL_MUTED' })
+  })
+})
+
+describe('Slack 시험 글(03-flows 17, 단계 U-6 완료 조건)', () => {
+  it('이름 · 이메일 · IP 가 없다 — 고정 문구와 알림함 주소만', () => {
+    const text = slackTestText('https://ledger.example/ko/notifications')
+    expect(text).toBe('[자산 원장] Slack 연결 시험 — 알림함에서 확인하세요: https://ledger.example/ko/notifications')
+    expect(text).not.toMatch(/@/)
+    expect(text.replace('https://ledger.example/ko/notifications', '')).not.toMatch(/\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}/)
+    // 받는 자리가 주소 하나뿐이다 — 누른 사람의 정보를 넘길 길이 없다
+    expect(slackTestText.length).toBe(1)
   })
 })

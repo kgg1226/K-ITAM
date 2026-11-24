@@ -67,6 +67,7 @@ export function InboxList({ items, unread }: { items: InboxItemDto[]; unread: nu
                 <summary>
                   <span className="tag tag--quiet">{KIND[item.kind] ?? item.kind}</span>
                   {item.slack && <span className="tag">{t.slack}</span>}
+                  {item.fallback !== 'NONE' && <span className="tag tag--pending">{t.fallbackTag[item.fallback]}</span>}
                   <span className="inbox__title">{item.title}</span>
                   <span className="inbox__time">{item.receivedAt}</span>
                   {read && <span className="inbox__read">{t.read}</span>}

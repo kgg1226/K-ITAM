@@ -9,7 +9,9 @@ import { errFields, log } from '@/core/infra/log'
 import { kstDayStart, kstToday, shiftDayYears } from '@/core/domain/day'
 import { RECEIVE_AREA, canReceive } from '@/core/domain/auth/policy'
 import { linkedUsersByPerson, permsOf } from '@/core/app/access/perms'
-import { slackKindsOf, slackText, type NotifyChannel, type NotifyKind } from '@/core/domain/notify/kinds'
+import {
+  pickReceivers, slackKindsOf, slackText, type NotifyChannel, type NotifyFallback, type NotifyKind,
+} from '@/core/domain/notify/kinds'
 import { writeSystemChangeLog } from '@/core/app/record/change-log'
 import { common } from '@/core/locales/ko'
 
@@ -39,7 +41,8 @@ export type NotifyInput = {
  *
  * 알림 한 건과 **받는 계정마다의 알림함 줄**을 한 트랜잭션에서 만든다(03-flows 17) — 알림은 있는데
  * 아무의 알림함에도 없는 상태가 생기지 않는다. 받는 계정은 그 종류에 정해진 계정 가운데 지금도 받을 수
- * 있는 역할인 계정이고, 없으면 시스템 운영자 전원이다(03-decisions E-3 · E-4).
+ * 있는 권한인 계정에서 그 종류를 끈 사람을 뺀 계정이고, 없으면 최고 관리자 전원이 **대신 받는다** —
+ * 왜 대신 받았는지를 알림 한 줄(`fallback`)에 남긴다(03-decisions E-3 · E-4 · 7-4, 05-questions U6-1).
  *
  * 외부 발송과는 한 트랜잭션에 묶지 않는다. 받는 쪽이 느리면 트랜잭션이 그만큼 열려 있고,
  * 발송이 실패하면 기록까지 롤백되어 "알림이 있었다는 사실" 자체가 사라진다.
@@ -51,6 +54,8 @@ export async function notify(input: NotifyInput): Promise<string | null> {
     return await prisma.$transaction(async (tx) => {
       // Slack 으로도 보낼 종류인가 — 목록은 설정 값 한 곳에 있다(5-2).
       const channel: NotifyChannel = (await readSlackKinds(tx)).includes(input.kind) ? 'SLACK' : 'SYSTEM'
+      // 받는 사람을 먼저 고른다 — 대신 받았는지가 알림 줄에 함께 들어간다.
+      const to = await recipientsOf(tx, input)
       const row = await tx.notificationLog.create({
         data: {
           kind: input.kind,
@@ -61,12 +66,12 @@ export async function notify(input: NotifyInput): Promise<string | null> {
           channel,
           result: 'PENDING',
           nextTryAt: new Date(),
+          fallback: to.fallback,
         },
         select: { id: true },
       })
-      const to = await recipientsOf(tx, input)
-      if (to.length > 0) {
-        await tx.notificationInbox.createMany({ data: to.map((userId) => ({ notificationId: row.id, userId })) })
+      if (to.users.length > 0) {
+        await tx.notificationInbox.createMany({ data: to.users.map((userId) => ({ notificationId: row.id, userId })) })
       }
       return row.id
     })
@@ -97,20 +102,29 @@ export async function readSlackKinds(db: Db = prisma): Promise<NotifyKind[]> {
   return slackKindsOf(row.notifyChannels)
 }
 
+/** 받는 사람과, 최고 관리자가 대신 받았다면 그 이유(`notification_log.fallback`). */
+type Recipients = { users: string[]; fallback: NotifyFallback }
+
 /**
  * 이 종류의 알림을 받을 계정(03-flows 17 "누가 받나").
  * 1. 그 종류에 정해진 받는 계정 가운데 **지금도 받을 수 있는 권한**인 계정 — 실제 권한(`permsOf`)으로 판정한다
  *    (05-questions X-3). 정한 뒤 권한이 줄었거나 계정이 없어졌으면 건너뛴다.
- * 2. 하나도 없으면 최고 관리자 전원 — 아무도 받지 않아 놓치는 일을 막는다(E-4).
+ * 2. 거기서 **그 종류를 끈 사람**(`notification_mute`)을 뺀다(03-decisions 7-4).
+ * 3. 남은 사람이 없으면 최고 관리자 전원이 대신 받는다 — 1 에서 아무도 없었으면 `NO_RECEIVER`, 2 에서 모두 빠졌으면
+ *    `ALL_MUTED`. **최고 관리자의 끈 설정은 보지 않는다** — 알림이 사라지는 길을 막는다(E-4, 05-questions U6-1).
  */
-export async function receiversOf(db: Db, kind: NotifyKind): Promise<string[]> {
+export async function receiversOf(db: Db, kind: NotifyKind): Promise<Recipients> {
   const set = await db.notificationReceiver.findMany({ where: { kind }, select: { userId: true } })
+  let eligible: string[] = []
   if (set.length > 0) {
     const ctxs = await permsOf(db, set.map((r) => r.userId))
-    const ok = [...ctxs.values()].filter((c) => canReceive(c, kind)).map((c) => c.userId)
-    if (ok.length > 0) return ok
+    eligible = [...ctxs.values()].filter((c) => canReceive(c, kind)).map((c) => c.userId)
   }
-  return superadmins(db)
+  const muted = eligible.length === 0
+    ? new Set<string>()
+    : new Set((await db.notificationMute.findMany({ where: { kind, userId: { in: eligible } }, select: { userId: true } })).map((m) => m.userId))
+  const picked = pickReceivers(eligible, muted)
+  return picked.users.length > 0 ? picked : { users: await superadmins(db), fallback: picked.fallback }
 }
 
 async function superadmins(db: Db): Promise<string[]> {
@@ -123,17 +137,17 @@ async function superadmins(db: Db): Promise<string[]> {
  * - 관리 책임자가 먼저(`ACCOUNT_REQUEST`) — `toPersonIds` 에 이어진 계정이 있으면 그 계정. 없으면(관리 책임자가 없거나,
  *   계정이 없거나, 재직이 아니면) 아래 기본 순서로 넘어간다(05-questions U5-4).
  * - 지정된 사람(`MANAGER_TRANSFER`) — 그 사람의 계정. 지정할 때 자격을 보므로 보통 있다. 그래도 없으면 최고 관리자
- *   전원에게 보내 알림이 아무의 알림함에도 없는 일을 막는다.
- * - 그 밖 — `receiversOf`.
+ *   전원에게 보내 알림이 아무의 알림함에도 없는 일을 막는다(`NO_RECEIVER`).
+ * - 그 밖 — `receiversOf`(끈 알림을 보는 길은 여기 하나다 — 관리 책임자 · 지정된 사람 · 최고 관리자 전원은 끄지 못한다).
  */
-async function recipientsOf(db: Db, input: NotifyInput): Promise<string[]> {
+async function recipientsOf(db: Db, input: NotifyInput): Promise<Recipients> {
   const rule = RECEIVE_AREA[input.kind]
-  if (rule === 'ALL_SUPERADMINS') return superadmins(db)
+  if (rule === 'ALL_SUPERADMINS') return { users: await superadmins(db), fallback: 'NONE' }
   if (rule === 'TARGET' || (typeof rule === 'object' && 'manager' in rule)) {
     const linked = input.toPersonIds?.length ? await linkedUsersByPerson(db, input.toPersonIds) : new Map<string, string[]>()
     const users = [...new Set([...linked.values()].flat())].sort()
-    if (users.length > 0) return users
-    if (rule === 'TARGET') return superadmins(db)
+    if (users.length > 0) return { users, fallback: 'NONE' }
+    if (rule === 'TARGET') return { users: await superadmins(db), fallback: 'NO_RECEIVER' }
   }
   return receiversOf(db, input.kind)
 }
