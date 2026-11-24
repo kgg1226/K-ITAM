@@ -64,11 +64,9 @@ export const ko = {
 
   dashTitle: '대시보드',
   dashHelp: '오늘 처리할 업무를 우선 표시합니다. 각 숫자를 선택하면 해당 목록으로 이동합니다.',
-  dashTotal: '전체 자산',
   dashWipe: '초기화 필요',
-  dashAudit: '실사 미확인',
-  dashWarranty: '이번 달 보증 만료',
-  dashByStatus: '상태별 분포',
+  dashWipeOverdue: (n: number) => `반납 뒤 2일 넘음 ${n}`,
+  dashByStatus: '자산 상태',
   dashEmpty: '아직 자산이 없습니다. [자산 등록] 으로 시작하세요.',
 
   addAsset: '자산 등록',

@@ -108,6 +108,17 @@ export async function listIncidents(ctx: Ctx): Promise<{
   }
 }
 
+/**
+ * 오늘 할 일의 "분실 자산" 카드(screens.md "대시보드", 단계 U-7) — 판정을 기다리는 자산(분실 의심 · 조사 중)과 그 가운데
+ * 아직 조사를 시작하지 않은(분실 의심) 수. 확정된 분실(`LOST`)은 폐기를 기다리는 것이라 세지 않는다.
+ */
+export async function countOpenIncidents(ctx: Ctx): Promise<{ open: number; notStarted: number }> {
+  requireRead(ctx)
+  const assets = await listIncidentAssets(ctx)
+  const open = assets.filter((a) => a.incidentStatus === 'SUSPECT_LOST' || a.incidentStatus === 'INVESTIGATING')
+  return { open: open.length, notStarted: open.filter((a) => a.incidentStatus === 'SUSPECT_LOST').length }
+}
+
 /** 분실 확정 — 분실 의심·조사 중에서. */
 export async function confirmLoss(
   ctx: Ctx,

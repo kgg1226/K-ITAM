@@ -10,4 +10,7 @@ export const ko = {
   reclaimBlock: '[회수 대기]',
   eolBlock: '[보안 지원 종료]',
   none: '없음',
+  // 대시보드 "오늘 할 일" 카드(screens.md "대시보드", 단계 U-7)
+  expiryTodayLabel: '30일 안에 만료',
+  expiryTodayParts: (contracts: number, warranty: number) => `계약 ${contracts} · 보증 ${warranty}`,
 } as const

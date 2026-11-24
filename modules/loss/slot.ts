@@ -5,6 +5,10 @@ import { canReadLoss, canReportLost } from '@/core/domain/auth/policy'
 export const slot: Slot = {
   id: 'loss',
   layer: 2,
+  // 오늘 할 일 — 분실 자산(screens.md "대시보드", 단계 U-7). 신고 목록을 볼 수 있는 사람에게만
+  panels: [
+    { place: 'dashboard.today', order: 10, can: canReadLoss, load: () => import('./pages/today-loss') },
+  ],
   navs: [
     // 자산 화면의 탭. 같은 asset 표의 사고 상태 축이다(rulebook 04-ui).
     { label: '분실 처리', href: '/incidents', order: 10.2, group: '/assets', can: canReadLoss },

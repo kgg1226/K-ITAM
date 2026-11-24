@@ -26,6 +26,11 @@ model Asset {
   osProduct      String?         @map("os_product")
   osRelease      String?         @map("os_release")
   osEdition      String?         @map("os_edition")
+  /// 개별 구매가(원, 02-data-model, 03-decisions 7-3, 단계 U-7). 이 자산을 가리키는 일회성 계약이 없을 때만 쓴다 — 둘 다 있으면
+  /// 계약이 이긴다. 쓰고 고치는 것은 cost 의 "구매 정보" 조각이며 asset_event(UPDATE)에 전·후가 남는다.
+  purchasePrice  BigInt?         @map("purchase_price")
+  /// 개별 구매일. 위와 같다.
+  purchasedAt    DateTime?       @map("purchased_at") @db.Date
   version        Int             @default(0)
   createdAt      DateTime        @default(now()) @map("created_at")
   updatedAt      DateTime        @updatedAt @map("updated_at")

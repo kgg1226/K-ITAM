@@ -81,6 +81,17 @@ export async function findOpenAuditRound(ctx: Ctx): Promise<AuditRoundDto | null
   return { ...summaryOf(r, items), items }
 }
 
+/**
+ * 오늘 할 일의 "실사 미확인" 카드(screens.md "대시보드", 단계 U-7) — 유예 중(`MISSING`)인 항목 수와 가장 가까운 유예 마감까지
+ * 남은 날(지났으면 음수). 실사 미확인 표시는 이 상태와 같이 간다(03-flows 9).
+ */
+export async function countUnconfirmed(ctx: Ctx): Promise<{ missing: number; nearestGraceDays: number | null }> {
+  requireRead(ctx)
+  const rows = await prisma.auditItem.findMany({ where: { status: 'MISSING' }, select: { graceUntil: true } })
+  const first = rows.map((r) => r.graceUntil).filter((d): d is Date => d !== null).sort((a, b) => a.getTime() - b.getTime())[0]
+  return { missing: rows.length, nearestGraceDays: first ? daysBetween(kstToday(), kstDayOf(first)!) : null }
+}
+
 /** 닫힌 회차들. 유예 중(MISSING)·승격(ESCALATED) 항목은 회차가 닫혀도 계속 보여 준다. */
 export async function listAuditRounds(ctx: Ctx): Promise<AuditRoundDto[]> {
   requireRead(ctx)

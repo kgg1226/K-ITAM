@@ -8,16 +8,26 @@ import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { money } from '@/core/infra/money'
 import { dayOf, dayToDate, daysBetween, isRealDay, kstToday } from '@/core/domain/day'
-import { listAssetLabels } from '@/modules/lifecycle/reads'
-import { getSoftware, listPlanBriefs, listSoftwareNames } from '@/modules/account/reads'
+import { amount, won } from '@/core/domain/money-view'
+import { changePurchase } from '@/core/app/asset/purchase'
+import { unitOfWork } from '@/core/infra/prisma/asset-repo'
+import { getAssetPurchase, listAssetLabels, listCostAssets } from '@/modules/lifecycle/reads'
+import { getSoftware, listPlanBriefs, listSeatFacts, listSoftwareNames } from '@/modules/account/reads'
+import { listCostPeople, type CostPeopleDto } from '@/modules/directory/reads'
+import { getClassPath } from '@/modules/classification/reads'
 import type {
   MonthlyCostDto,
   AccrualDto, ContractCycle, ContractRowDto, CostSummaryDto, MonthCostDto,
   PaymentDto, RenewalDto, TargetCostDto, TargetDto, TerminateResultDto, PlanRenewalDto,
+  AssetPurchaseInfoDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto,
 } from './dto'
 import {
   applyTermination, monthOf, monthsBetween, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
+  addMonths, allocateSoftware, byAmountDesc, leasedAssets, minorToText, nextTwelve, percentOf, perHead, purchaseOf,
+  sharesAt, softwareOver, splitAcrossTargets, splitPeople, subtreeOf, summarizeHardware, textToMinor, topAndRest, windowLabel,
+  type Allocation,
 } from './rules'
+import { ko } from './locales/ko'
 import { fields } from './visibility'
 
 /**
@@ -1142,6 +1152,8 @@ export async function getTargetCosts(
           id: true, cycle: true, renewDate: true, endDate: true,
           terminatedAt: true, archivedAt: true,
           accruals: { where: { period }, select: { amountKrw: true } },
+          // 대상 수로 나눈다 — 나머지를 받는 첫 대상은 `contract_target.id` 오름차순의 첫째(05-questions U7-3 (가))
+          targets: { orderBy: { id: 'asc' }, select: { id: true } },
         },
       },
     },
@@ -1154,7 +1166,10 @@ export async function getTargetCosts(
       targetId: key, monthlyKrw: '0', onetimeKrw: '0',
       renewOn: null, renewDays: null, terminatedOn: null,
     }
-    const amount = t.contract.accruals.reduce((a, r) => a + BigInt(r.amountKrw.toFixed(0)), 0n)
+    // 계약의 그달 월 환산을 대상 수로 나눈 몫이다. 전에는 대상마다 전액을 더해 대상이 둘이면 두 번 셌다(U7-3).
+    const whole = t.contract.accruals.reduce((a, r) => a + BigInt(r.amountKrw.toFixed(0)), 0n)
+    const i = t.contract.targets.findIndex((x) => x.id === t.id)
+    const amount = splitAcrossTargets(whole, t.contract.targets)[i]?.amount ?? 0n
     if (t.contract.cycle === 'ONETIME') {
       got.onetimeKrw = (BigInt(got.onetimeKrw) + amount).toString()
     } else {
@@ -1213,5 +1228,398 @@ export async function listMonthlyCosts(ctx: Ctx, period: string): Promise<Monthl
       accrualNote: a?.note ?? null,
       paidKrw: (paid.get(c.id) ?? 0n).toString(),
     }
+  })
+}
+
+// ══ 대시보드 비용 · 구매 정보 · 조직 비용 (03-flows 13 "대시보드의 비용", 단계 U-7) ══════════════════
+//
+// 계산은 rules.ts 의 순수 함수가 하고, 여기서는 읽어 모으고 dto 로 바꾼다. 카드마다 그 카드의 공개 범위로 판정한다 —
+// `cost` 조회 권한이 있거나 최고 관리자가 그 줄을 공개했을 때만 읽는다(05-questions X-1). 숨김이면 없는 것처럼 404 다.
+
+/** 범주색 여섯(design-system "차트") — 그 밖은 회색 "그 외". */
+const TONES = 6
+
+/** 계약 · 대상(`contract_target.id` 오름차순 — 나머지를 받는 첫 대상) · 기간 안의 월 환산을 계산 재료로 읽는다. */
+async function contractFacts(from: string, to: string, where: Prisma.ContractWhereInput = {}) {
+  const rows = await prisma.contract.findMany({
+    where,
+    include: {
+      targets: { orderBy: { id: 'asc' }, select: { assetId: true, softwareId: true, planId: true } },
+      accruals: { where: { period: { gte: from, lte: to } }, select: { period: true, amountKrw: true } },
+    },
+    orderBy: { name: 'asc' },
+  })
+  return rows.map((c) => ({
+    id: c.id, name: c.name, cycle: c.cycle as ContractCycle, currency: c.currency,
+    amountKrw: BigInt(toKrw(c.amount.toString(), money(c.fxRate))),
+    amountMinor: textToMinor(c.amount.toString()),
+    startDay: dayOf(c.startDate)!, endDay: dayOf(c.endDate)!, autoRenew: c.autoRenew,
+    terminatedDay: dayOf(c.terminatedAt), archived: c.archivedAt !== null,
+    accruals: new Map(c.accruals.map((a) => [a.period, BigInt(a.amountKrw.toFixed(0))])),
+    targets: c.targets,
+  }))
+}
+
+/** 줄 하나 — 금액 · 비율 · 색. */
+function line(label: string, amount: bigint, total: bigint, o: { note?: string | null; warn?: boolean; tone?: number | null; href?: string | null } = {}): CostLineDto {
+  return {
+    label, note: o.note ?? null, warn: o.warn ?? false, amountKrw: amount.toString(), percent: percentOf(amount, total),
+    tone: o.tone ?? null, href: o.href ?? null,
+  }
+}
+
+/** 금액 순으로 앞 여섯에 범주색, 나머지는 회색 "그 외" 한 줄. */
+function ranked<T extends { label: string; amount: bigint; note: string | null; warn?: boolean }>(
+  rows: T[],
+  total: bigint,
+  rest: (n: number, amount: bigint, items: T[]) => CostLineDto,
+): CostLineDto[] {
+  const sorted = byAmountDesc(rows)
+  const { top } = topAndRest(sorted, TONES)
+  const out = top.map((r, i) => line(r.label, r.amount, total, { note: r.note, warn: r.warn, tone: i + 1 }))
+  if (sorted.length > TONES) {
+    const others = sorted.slice(TONES)
+    out.push(rest(others.length, others.reduce((s, r) => s + r.amount, 0n), others))
+  }
+  return out
+}
+
+const nonZero = (l: CostLineDto) => l.amountKrw !== '0'
+
+/** 이번 달 좌석 나누기를 소프트웨어마다 돌린 결과(카드 · 조직 조각이 함께 쓴다). */
+async function allocateMonth(ctx: Ctx, thisMonth: string) {
+  const window = nextTwelve(thisMonth)
+  const lastMonth = addMonths(thisMonth, -1)
+  const [contracts, seats, people] = await Promise.all([
+    contractFacts(lastMonth, window[window.length - 1]!),
+    listSeatFacts(ctx),
+    listCostPeople(ctx),
+  ])
+  const now = sharesAt(contracts, thisMonth)
+  const byPerson = new Map<string, bigint>()
+  const seatsOf = new Map<string, number>()
+  const perSoftware: { id: string; name: string; a: Allocation }[] = []
+  for (const sw of seats.software) {
+    for (const s of sw.seats) if (s.personId && !s.shared) seatsOf.set(s.personId, (seatsOf.get(s.personId) ?? 0) + 1)
+    const shares = now.bySoftware.get(sw.id)
+    if (!shares) continue
+    const a = allocateSoftware(sw.plans, sw.seats, shares)
+    perSoftware.push({ id: sw.id, name: sw.name, a })
+    for (const [p, v] of a.byPerson) byPerson.set(p, (byPerson.get(p) ?? 0n) + v)
+  }
+  return { contracts, seats, people, now, window, lastMonth, byPerson, seatsOf, perSoftware }
+}
+
+/** 재직 인원(퇴사 제외) — 팀 · 직무의 1인당 평균 분모(05-questions U7-1). */
+function headcount(people: CostPeopleDto['people'], key: (p: CostPeopleDto['people'][number]) => string | null) {
+  const out = new Map<string | null, number>()
+  for (const p of people) if (!p.left) out.set(key(p), (out.get(key(p)) ?? 0) + 1)
+  return out
+}
+
+/** 팀 · 직무 탭 — 그룹 줄(금액 순) + 없음 · 퇴사자 · 미사용 · 공통 계약. 합이 카드 합계와 같다. */
+function groupTab(
+  key: 'team' | 'job',
+  m: Awaited<ReturnType<typeof allocateMonth>>,
+  total: bigint, unused: bigint, unusedSeats: number, common: bigint, commonTop: string | null,
+): CostTabDto {
+  const d = ko.dash
+  const keyOf = key === 'team' ? (p: { orgId: string | null }) => p.orgId : (p: { jobRoleId: string | null }) => p.jobRoleId
+  const names = new Map((key === 'team' ? m.people.orgs : m.people.jobs).map((x) => [x.id, x.name]))
+  const facts = new Map(m.people.people.map((p) => [p.id, p]))
+  const split = splitPeople(m.byPerson, facts, keyOf)
+  const heads = headcount(m.people.people, keyOf)
+  const note = (k: string | null) => {
+    const n = heads.get(k) ?? 0
+    const g = split.groups.get(k)
+    const avg = g ? perHead(g.amount, n) : null
+    return avg === null ? d.people(n) : `${d.people(n)} · ${d.perHead(won(avg))}`
+  }
+  const named = [...split.groups].filter(([k]) => k !== null).map(([k, g]) => ({ label: names.get(k!) ?? '', amount: g.amount, note: note(k), key: k }))
+  const lines = ranked(named, total, (_n, amount, items) => {
+    const people = items.reduce((s, r) => s + (heads.get(r.key) ?? 0), 0)
+    const avg = perHead(amount, people)
+    return line(key === 'team' ? d.restTeam : d.restJob, amount, total, { note: avg === null ? d.people(people) : `${d.people(people)} · ${d.perHead(won(avg))}` })
+  })
+  const none = split.groups.get(null)
+  const tail = [
+    ...(none ? [line(key === 'team' ? d.noOrg : d.noJob, none.amount, total, { note: note(null) })] : []),
+    line(d.left, split.left.amount, total, { note: d.people(split.left.people) }),
+    line(d.unused, unused, total, { note: d.seatCount(unusedSeats) }),
+    line(d.common, common, total, { note: d.commonNote(commonTop) }),
+  ].filter(nonZero)
+  return {
+    key,
+    center: { label: d.center[key], count: named.length, unit: `${d.unit.group} ${d.plusCommon}` },
+    lines: [...lines, ...tail],
+  }
+}
+
+/**
+ * 소프트웨어 비용 카드(screens.md "대시보드", 03-flows 13). `cost.dashSoftware` 가 보일 때만 — 숨김이면 404 다.
+ * 사용자별 탭은 `software.holder`, 직무별 탭은 `person.job` 도 보일 때만 담는다(07-permissions).
+ */
+export async function getSoftwareCard(ctx: Ctx, today = kstToday()): Promise<SoftwareCardDto> {
+  if (!canSeeField(ctx, fields.dashSoftware)) throw new NotFound()
+  const d = ko.dash
+  const thisMonth = monthOf(today)
+  const m = await allocateMonth(ctx, thisMonth)
+  const total = m.now.software
+  const prev = sharesAt(m.contracts, m.lastMonth).software
+
+  let unused = 0n
+  let unusedSeats = 0
+  let common = 0n
+  let commonTop: { name: string; amount: bigint } | null = null
+  const swRows: { label: string; amount: bigint; note: string | null; warn: boolean }[] = []
+  for (const { id, name, a } of m.perSoftware) {
+    unused += a.unused
+    unusedSeats += a.unusedSeats
+    common += a.common
+    if (a.common > 0n && (!commonTop || a.common > commonTop.amount)) commonTop = { name, amount: a.common }
+    if (a.total === 0n) continue
+    const notes: string[] = []
+    if (a.usageBased) notes.push(d.usage)
+    else if (m.seats.show.seats) notes.push(d.seats(a.seatUsed, a.seatCap) + (a.seatOver > 0 ? ` · ${d.over(a.seatOver)}` : ''))
+    for (const [cur, minor] of m.now.foreign.get(id) ?? []) notes.push(amount(minorToText(minor), cur))
+    swRows.push({ label: name, amount: a.total, note: notes.join(' · ') || null, warn: m.seats.show.seats && a.seatOver > 0 })
+  }
+
+  const tabs: CostTabDto[] = [{
+    key: 'software',
+    center: { label: d.center.software, count: swRows.length, unit: d.unit.item },
+    lines: ranked(swRows, total, (n, amt) => line(d.restItems(n), amt, total, { href: '/software' })),
+  }]
+  tabs.push(groupTab('team', m, total, unused, unusedSeats, common, commonTop?.name ?? null))
+  if (m.people.show.job) tabs.push(groupTab('job', m, total, unused, unusedSeats, common, commonTop?.name ?? null))
+
+  let users: SoftwareCardDto['users'] = null
+  if (m.seats.show.holder) {
+    const facts = new Map(m.people.people.map((p) => [p.id, p]))
+    const orgName = new Map(m.people.orgs.map((o) => [o.id, o.name]))
+    const sum = [...m.byPerson.values()].reduce((s, v) => s + v, 0n)
+    const avg = perHead(sum, m.byPerson.size)
+    const rows = byAmountDesc([...m.byPerson].map(([id, amt]) => ({ id, amount: amt, label: facts.get(id)?.name ?? '' })))
+    users = {
+      averageKrw: avg === null ? null : avg.toString(),
+      people: rows.map((r, i) => {
+        const p = facts.get(r.id)
+        const org = p?.orgId ? orgName.get(p.orgId) ?? null : null
+        return {
+          rank: i + 1,
+          name: p?.left ? d.leftName(r.label) : r.label,
+          note: [org ?? d.noOrg, d.accounts(m.seatsOf.get(r.id) ?? 0)].join(' · '),
+          amountKrw: r.amount.toString(),
+          ratio: avg && avg > 0n ? d.ratio((Number((r.amount * 10n) / avg) / 10).toFixed(1)) : null,
+        }
+      }),
+    }
+    tabs.push({ key: 'user', center: { label: d.center.user, count: rows.length, unit: d.unit.person }, lines: [] })
+  }
+
+  // 외화 문구 — 이번 달 소프트웨어 몫이 있는 외화 계약의 통화마다 그 통화의 가장 최근 고시(U7-4 (가))
+  const currencies = [...new Set([...m.now.foreign.values()].flatMap((x) => [...x.keys()]))].sort()
+  const fx = (await Promise.all(currencies.map((cur) => prisma.fxRate.findFirst({ where: { currency: cur }, orderBy: { date: 'desc' } }))))
+    .filter((r): r is NonNullable<typeof r> => r !== null)
+    .map((r) => ({ currency: r.currency, date: dayOf(r.date)!, rate: r.rate.toString() }))
+
+  return {
+    period: thisMonth,
+    totalKrw: total.toString(),
+    diffKrw: (total - prev).toString(),
+    yearLabel: windowLabel(m.window),
+    yearKrw: softwareOver(m.contracts, m.window).toString(),
+    unusedKrw: unused.toString(),
+    unusedSeats,
+    oneTimeKrw: m.now.softwareOneTime.toString(),
+    tabs,
+    users,
+    fx,
+  }
+}
+
+/**
+ * 하드웨어 비용 카드(screens.md "대시보드", 03-flows 13). `cost.dashHardware` 가 보일 때만. 교체 예정 줄은
+ * `cost.replacement` 도 보여야 담는다. 팀 · 직무 · 사용자별은 자산의 사용자로 묶고, 사용자가 없으면 "재고" 다.
+ */
+export async function getHardwareCard(ctx: Ctx, today = kstToday()): Promise<HardwareCardDto> {
+  if (!canSeeField(ctx, fields.dashHardware)) throw new NotFound()
+  const d = ko.dash
+  const thisMonth = monthOf(today)
+  const window = nextTwelve(thisMonth)
+  const [contracts, held, people] = await Promise.all([
+    contractFacts(thisMonth, window[window.length - 1]!),
+    listCostAssets(ctx),
+    listCostPeople(ctx),
+  ])
+  const prices = purchaseOf(
+    held.assets.map((a) => ({ id: a.id, purchasePrice: a.purchasePrice === null ? null : BigInt(a.purchasePrice), purchasedAt: a.purchasedAt })),
+    contracts,
+  )
+  const sum = summarizeHardware(held.assets, prices, leasedAssets(contracts), window)
+  const total = sum.heldPrice
+  const priceOf = (id: string) => prices.get(id)?.amount ?? 0n
+
+  // 분류별 — 말단 분류의 경로("노트북 › 개발용")
+  const byClass = new Map<string | null, { amount: bigint; count: number; priced: number }>()
+  for (const a of held.assets) {
+    const g = byClass.get(a.classId) ?? { amount: 0n, count: 0, priced: 0 }
+    g.amount += priceOf(a.id)
+    g.count += 1
+    if (prices.has(a.id)) g.priced += 1
+    byClass.set(a.classId, g)
+  }
+  const paths = new Map<string, string>()
+  for (const id of byClass.keys()) {
+    if (!id) continue
+    // 시안처럼 끝 두 단계만 적는다("노트북 › 개발용") — 대분류는 카드 이름이 이미 말한다
+    paths.set(id, await getClassPath(ctx, id).then((p) => p.names.slice(-2).join(' › ')).catch(() => ''))
+  }
+  const classNote = (g: { count: number; priced: number; amount: bigint }) => {
+    const avg = perHead(g.amount, g.priced)
+    return avg === null ? d.assetCount(g.count) : `${d.assetCount(g.count)} · ${d.average(won(avg))}`
+  }
+  const classRows = [...byClass].map(([id, g]) => ({ label: id ? paths.get(id) ?? '' : d.noClass, amount: g.amount, note: classNote(g), g }))
+  const tabs: CostTabDto[] = [{
+    key: 'class',
+    center: { label: d.center.class, count: sum.heldCount, unit: d.unit.asset },
+    lines: ranked(classRows, total, (_n, amt, items) => {
+      const count = items.reduce((s, r) => s + r.g.count, 0)
+      return line(d.restClass, amt, total, { note: `${d.assetCount(count)} · ${items.slice(0, 2).map((r) => r.label.split(' › ').pop()).join('·')} 등` })
+    }),
+  }]
+
+  // 팀 · 직무 · 사용자별 — 자산의 사용자로
+  const facts = new Map(people.people.map((p) => [p.id, p]))
+  const hwGroup = (key: 'team' | 'job' | 'user'): CostTabDto => {
+    const groups = new Map<string, { label: string; amount: bigint; count: number }>()
+    let stock = { amount: 0n, count: 0 }
+    let left = { amount: 0n, count: 0 }
+    const orgName = new Map(people.orgs.map((o) => [o.id, o.name]))
+    const jobName = new Map(people.jobs.map((j) => [j.id, j.name]))
+    for (const a of held.assets) {
+      const v = priceOf(a.id)
+      const p = a.holderId ? facts.get(a.holderId) : undefined
+      if (!a.holderId) { stock = { amount: stock.amount + v, count: stock.count + 1 }; continue }
+      if (p?.left) { left = { amount: left.amount + v, count: left.count + 1 }; continue }
+      const k = key === 'team' ? p?.orgId ?? '' : key === 'job' ? p?.jobRoleId ?? '' : a.holderId
+      const label = key === 'team' ? (k ? orgName.get(k) ?? '' : d.noOrg) : key === 'job' ? (k ? jobName.get(k) ?? '' : d.noJob) : p?.name ?? ''
+      const g = groups.get(k) ?? { label, amount: 0n, count: 0 }
+      g.amount += v
+      g.count += 1
+      groups.set(k, g)
+    }
+    const rows = [...groups.values()].map((g) => ({ label: g.label, amount: g.amount, note: d.assetCount(g.count), count: g.count }))
+    const lines = ranked(rows, total, (n, amt, items) => line(
+      key === 'team' ? d.restTeam : key === 'job' ? d.restJob : d.restItems(n), amt, total,
+      { note: d.assetCount(items.reduce((s, r) => s + r.count, 0)) },
+    ))
+    return {
+      key,
+      center: { label: d.center[key], count: groups.size, unit: key === 'user' ? d.unit.person : d.unit.group },
+      lines: [
+        ...lines,
+        ...(stock.count ? [line(d.stock, stock.amount, total, { note: d.assetCount(stock.count) })] : []),
+        ...(left.count ? [line(d.left, left.amount, total, { note: d.assetCount(left.count) })] : []),
+      ],
+    }
+  }
+  tabs.push(hwGroup('team'))
+  if (people.show.job) tabs.push(hwGroup('job'))
+  if (held.show.holder) tabs.push(hwGroup('user'))
+
+  return {
+    period: thisMonth,
+    heldCount: sum.heldCount,
+    heldKrw: sum.heldPrice.toString(),
+    noPriceCount: sum.noPriceCount,
+    leaseKrw: sharesAt(contracts, thisMonth).assetLease.toString(),
+    replacement: canSeeField(ctx, fields.replacement)
+      ? { label: windowLabel(window), count: sum.replacementCount, amountKrw: sum.replacementPrice.toString(), overdue: sum.replacementOverdue }
+      : null,
+    tabs,
+  }
+}
+
+/**
+ * 조직 화면의 조직별 소프트웨어 월 환산 — 하위 조직을 포함한 재직 인원의 사람 몫(05-questions U7-1 (ㄱ)). 퇴사자 · 미사용 ·
+ * 공통 계약은 넣지 않는다. `cost.dashSoftware` 를 따른다(07-permissions "조직 화면의 비용 조각도 따른다").
+ */
+export async function listOrgCosts(ctx: Ctx, today = kstToday()): Promise<OrgCostDto[]> {
+  if (!canSeeField(ctx, fields.dashSoftware)) throw new NotFound()
+  const m = await allocateMonth(ctx, monthOf(today))
+  const kids = new Map<string | null, string[]>()
+  for (const o of m.people.orgs) kids.set(o.parentId, [...(kids.get(o.parentId) ?? []), o.id])
+  const byId = new Map(m.people.orgs.map((o) => [o.id, o]))
+  const out: OrgCostDto[] = []
+  const walk = (parent: string | null, depth: number) => {
+    for (const id of kids.get(parent) ?? []) {
+      const tree = subtreeOf(id, m.people.orgs)
+      let amt = 0n
+      let n = 0
+      for (const p of m.people.people) {
+        if (p.left || !p.orgId || !tree.has(p.orgId)) continue
+        n += 1
+        amt += m.byPerson.get(p.id) ?? 0n
+      }
+      out.push({ id, name: byId.get(id)!.name, depth, people: n, amountKrw: amt.toString() })
+      walk(id, depth + 1)
+    }
+  }
+  walk(null, 0)
+  return out
+}
+
+// ── 구매 정보 (자산 상세 조각, 03-decisions 7-3) ─────────────────────
+
+/** 그 자산을 가리키는 일회성 계약 — 대상 전부를 읽어야 나눈 몫이 나온다. */
+async function oneTimeFor(assetId: string) {
+  return contractFacts('0000-00', '0000-00', { cycle: 'ONETIME', targets: { some: { assetId } } })
+}
+
+/**
+ * 자산 상세의 "구매 정보"(screens.md "자산 상세"). `cost.purchase` 가 숨김이면 null — 조각이 아무것도 그리지 않는다.
+ * 그 자산의 관리 책임자는 "관리 책임자" 열을 따른다(07-permissions). 계약 연동이면 개별 값은 보내지 않는다.
+ */
+export async function getAssetPurchaseInfo(ctx: Ctx, assetId: string): Promise<AssetPurchaseInfoDto | null> {
+  const a = await getAssetPurchase(ctx, assetId)
+  if (!canSeeField(ctx, fields.purchase, { managerId: a.managerId })) return null
+  const contracts = await oneTimeFor(a.id)
+  const p = purchaseOf([{ id: a.id, purchasePrice: a.purchasePrice === null ? null : BigInt(a.purchasePrice), purchasedAt: a.purchasedAt }], contracts).get(a.id)
+  const names = new Map(contracts.map((c) => [c.id, c.name]))
+  return {
+    assetId: a.id,
+    version: a.version,
+    source: p?.source ?? 'NONE',
+    amountKrw: p ? p.amount.toString() : null,
+    day: p?.day ?? null,
+    contracts: p?.source === 'CONTRACT' ? p.contracts.map((c) => ({ id: c.id, name: names.get(c.id) ?? '', assets: c.assets })) : [],
+    manual: p?.source === 'CONTRACT' ? null : { price: a.purchasePrice, day: a.purchasedAt },
+    canEdit: canManageCost(ctx) && p?.source !== 'CONTRACT',
+  }
+}
+
+export type PurchaseWrite = { assetId: string; version: number; purchasePrice: string | null; purchasedAt: string | null }
+
+/**
+ * 개별 구매가 · 구매일 쓰기 — `cost` 수정 권한(02-data-model `asset.purchasePrice`). 자산 표는 core 창구
+ * (`changePurchase`)로 쓰고 `asset_event` 가 같은 트랜잭션에 남는다. 계약을 연동한 자산은 막는다 — 계약 값이 이긴다.
+ */
+export async function updateAssetPurchase(ctx: Ctx, input: PurchaseWrite): Promise<void> {
+  const a = await getAssetPurchase(ctx, input.assetId)
+  if (!canSeeField(ctx, fields.purchase, { managerId: a.managerId })) throw new NotFound()
+  if (!canManageCost(ctx)) throw new Forbidden()
+  const price = input.purchasePrice?.trim() || null
+  if (price !== null && (!/^\d+$/.test(price) || Number(price) > MAX_MONEY)) {
+    throw new Invalid('구매가는 0 이상의 원 단위 정수로 적습니다.')
+  }
+  const day = input.purchasedAt?.trim() || null
+  if (day !== null && !isRealDay(day)) throw new Invalid('구매일은 YYYY-MM-DD 로 적습니다.')
+  if ((await oneTimeFor(a.id)).length > 0) {
+    throw new Conflict('구매 계약이 연동된 자산입니다. 구매가는 계약에서 고칩니다.')
+  }
+  await changePurchase(unitOfWork, {
+    assetId: a.id, version: input.version, actorId: ctx.userId,
+    purchasePrice: price === null ? null : BigInt(price).toString(), purchasedAt: day,
   })
 }

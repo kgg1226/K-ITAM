@@ -157,3 +157,81 @@ export type MonthlyCostDto = {
   /** 그달 결제 합(원) */
   paidKrw: string
 }
+
+// ── 대시보드 비용 · 구매 정보 · 조직 비용 (03-flows 13, screens.md "대시보드", 단계 U-7) ─────────────────
+// 금액은 원 단위 글자다. 사람 · 계정의 id 는 보내지 않는다 — 화면은 이름과 묶은 금액만 그린다.
+
+/** 원형 그래프 · 목록의 한 줄. `tone` 이 null 이면 회색(그 외 · 공통 계약 · 미사용 · 재고 · 퇴사자) */
+export type CostLineDto = {
+  label: string
+  /** 이름 옆 보조 정보 — "좌석 42 / 45" · "11명 · 1인당 평균 ₩135,000" */
+  note: string | null
+  /** 보조 정보를 경고색으로(좌석 넘침) */
+  warn: boolean
+  amountKrw: string
+  /** 합계에 대한 비율(%), 소수 첫째 자리 */
+  percent: number
+  /** 범주색 번호 1 ~ 6. null 이면 회색 */
+  tone: number | null
+  /** "모두 보기" 같은 이동 — 없으면 null */
+  href: string | null
+}
+
+export type CostTabDto = {
+  key: 'software' | 'team' | 'job' | 'user' | 'class'
+  /** 원형 그래프 가운데 — "소프트웨어 24 건" · "팀 4 개 + 공통 계약" */
+  center: { label: string; count: number; unit: string }
+  lines: CostLineDto[]
+}
+
+/** 사용자별 탭의 한 사람(금액 순위) */
+export type CostPersonDto = { rank: number; name: string; note: string; amountKrw: string; ratio: string | null }
+
+export type SoftwareCardDto = {
+  /** 'YYYY-MM' — 머리의 "YYYY년 M월 기준" */
+  period: string
+  totalKrw: string
+  /** 이번 달 − 지난달 */
+  diffKrw: string
+  /** 연 비용 라벨의 날짜 "26.11.01~27.10.31" 과 그 합 */
+  yearLabel: string
+  yearKrw: string
+  unusedKrw: string
+  unusedSeats: number
+  /** 일회성 계약의 소프트웨어 몫 — 월 환산에서 뺐다(U7-3 (ㄱ)). 0 이면 화면이 적지 않는다 */
+  oneTimeKrw: string
+  tabs: CostTabDto[]
+  /** 사용자별 탭(`software.holder` 가 보일 때만) */
+  users: { averageKrw: string | null; people: CostPersonDto[] } | null
+  /** 외화 문구의 통화마다 최근 고시(U7-4 (가)). 외화 계약이 없으면 빈 배열 */
+  fx: { currency: string; date: string; rate: string }[]
+}
+
+export type HardwareCardDto = {
+  period: string
+  heldCount: number
+  heldKrw: string
+  noPriceCount: number
+  leaseKrw: string
+  /** 교체 예정 — `cost.replacement` 가 숨김이면 null */
+  replacement: { label: string; count: number; amountKrw: string; overdue: number } | null
+  tabs: CostTabDto[]
+}
+
+/** 자산 상세의 "구매 정보"(screens.md "자산 상세", 03-decisions 7-3) */
+export type AssetPurchaseInfoDto = {
+  assetId: string
+  version: number
+  /** 어느 값을 썼나 — 계약 연동 · 개별 입력 · 없음 */
+  source: 'CONTRACT' | 'MANUAL' | 'NONE'
+  amountKrw: string | null
+  day: string | null
+  /** 계약 연동이면 계약 이름 · 나눈 대수 */
+  contracts: { id: string; name: string; assets: number }[]
+  /** 개별 입력 칸에 채울 값 — 계약 연동이면 보내지 않는다(숨김) */
+  manual: { price: string | null; day: string | null } | null
+  canEdit: boolean
+}
+
+/** 조직 화면의 조직별 소프트웨어 월 환산 — 하위 조직 포함(U7-1 (ㄱ)) */
+export type OrgCostDto = { id: string; name: string; depth: number; people: number; amountKrw: string }
