@@ -13,8 +13,8 @@ describe('관리자 설정 — 탭과 검색이 같은 권한으로 걸러진다
   const none = asCtx('none', {})
 
   it('접속 보안 권한이 없는 사람에게 그 탭과 검색 결과가 모두 없다', () => {
-    // 일반 탭은 `software` 수정으로 연다(단계 U-8) — 자산 담당자 기본값에 있다
-    expect(adminSettingsTabs(am).map((t) => t.href)).toEqual(['/settings/admin/company', '/settings/admin/notify', '/settings/admin/general'])
+    // 라이선스 탭은 `software` 수정으로 연다(단계 U-8 · R-27) — 자산 담당자 기본값에 있다
+    expect(adminSettingsTabs(am).map((t) => t.href)).toEqual(['/settings/admin/company', '/settings/admin/notify', '/settings/admin/license'])
     const mine = settingsOf(am)
     expect(mine.some((i) => i.href.startsWith('/settings/ip'))).toBe(false)
     expect(searchSettings(mine, 'IP')).toEqual([])
@@ -31,10 +31,10 @@ describe('관리자 설정 — 탭과 검색이 같은 권한으로 걸러진다
 
   it('조회만 가능한 탭에 "조회" 꼬리표를 달 표시가 붙는다', () => {
     expect(adminSettingsTabs(am).map((t) => [t.href, t.readOnly])).toEqual([
-      ['/settings/admin/company', true], ['/settings/admin/notify', true], ['/settings/admin/general', false],
+      ['/settings/admin/company', true], ['/settings/admin/notify', true], ['/settings/admin/license', false],
     ])
     expect(adminSettingsTabs(asSuper('su')).map((t) => [t.href, t.readOnly])).toEqual([
-      ['/settings/admin/company', false], ['/settings/admin/notify', false], ['/settings/ip', false], ['/settings/admin/general', false],
+      ['/settings/admin/company', false], ['/settings/admin/notify', false], ['/settings/ip', false], ['/settings/admin/license', false],
     ])
   })
 
@@ -42,6 +42,15 @@ describe('관리자 설정 — 탭과 검색이 같은 권한으로 걸러진다
     expect(adminSettingsTabs(none)).toEqual([])
     expect(profileMenuOf(none).map((m) => m.href)).not.toContain('/settings/admin')
     expect(profileMenuOf(am).map((m) => m.href)).toContain('/settings/admin')
+  })
+
+  it('설정 검색에서 "일반" 을 찾으면 개인의 일반 설정만 나온다 — 관리자 설정 탭 이름과 겹치지 않는다(01-structure R-27)', () => {
+    const all = settingsOf(asSuper('su'))
+    const hits = searchSettings(all, '일반')
+    // 개인의 일반 설정은 다 나오고, 관리자 설정의 탭은 하나도 걸리지 않는다
+    expect(hits.filter((i) => i.path === '일반 설정').length).toBe(all.filter((i) => i.path === '일반 설정').length)
+    expect(hits.some((i) => i.path.startsWith('관리자 설정'))).toBe(false)
+    expect(adminSettingsTabs(asSuper('su')).map((t) => t.label)).not.toContain('일반')
   })
 
   it('최고 관리자 설정의 검색 항목은 최고 관리자에게만 있다', () => {

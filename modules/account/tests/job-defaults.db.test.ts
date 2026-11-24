@@ -18,7 +18,7 @@ const DAY = 24 * 60 * 60 * 1000
 beforeEach(clean)
 afterAll(async () => { await clean(); await prisma.$disconnect() })
 
-/** 자동 요청을 켠 시각을 정한다(관리자 설정 › 일반) — 비우면 꺼짐 */
+/** 자동 요청을 켠 시각을 정한다(관리자 설정 › 라이선스) — 비우면 꺼짐 */
 const switchOn = (from: Date | null) =>
   prisma.appSetting.upsert({ where: { id: 1 }, create: { jobDefaultRequestsFrom: from }, update: { jobDefaultRequestsFrom: from } })
 
@@ -194,7 +194,7 @@ describe('다른 길로 계정이 생기면 대기 할당 요청을 거둔다(05
   })
 })
 
-describe('직무 기본 라이선스 편집 · 관리자 설정 › 일반', () => {
+describe('직무 기본 라이선스 편집 · 관리자 설정 › 라이선스', () => {
   it('편집은 job_grade 수정 — 전사 공통 · 다른 소프트웨어의 플랜은 막고, 이력은 JOB_DEFAULT_UPDATE, 같으면 남기지 않는다', async () => {
     const w = await world()
     await expect(updateJobDefaults(asUser('u-user'), { jobRoleId: w.dev.id, items: [] })).rejects.toBeInstanceOf(Forbidden)
