@@ -1661,6 +1661,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 /* ── 관리 책임자 · 할당·해제 요청(단계 U-5, 시안 SoftwareDetail) ── */
 .mgr-head { margin: 6px 0 0; font-size: 13px; color: var(--tx2); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .mgr-head__label { color: var(--tx3); }
+/* 자산 상세 머리 — 관리 책임자 줄과 아래 단추 줄 사이를 띄운다(단계 U-5b) */
+.asset-page__head .mgr-head { margin: 4px 0 10px; }
 .mgr-head b { color: var(--tx); }
 .btn-link { background: none; border: 0; padding: 0; color: var(--a700); text-decoration: underline; cursor: pointer; font: inherit; }
 .tag--pending { background: var(--amberF); color: var(--amber); }
@@ -1672,6 +1674,9 @@ main { padding: 28px 32px 48px; min-width: 0; }
 }
 .mgr-transfer p { margin: 0; flex: 1 1 320px; color: var(--tx2); }
 .mgr-transfer input { flex: 0 1 200px; }
+/* 공용 계정 이관 확인 — 접근 가능자 고르기는 한 줄을 다 쓴다(05-questions U5-9 (ㄱ), 단계 U-5b) */
+.mgr-transfer .shared-card__pick { flex-basis: 100%; border: 0; padding: 0; margin: 0; }
+.mgr-transfer .shared-card__pick legend { font-size: 12px; color: var(--tx2); }
 .req-box { margin: 12px 0; padding: 12px 16px; border: 1px solid var(--amberB); background: var(--amberF); border-radius: var(--r); }
 .req-box__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 8px; }
 .req-box h2 { font-size: 14px; color: var(--amber); margin: 0; }

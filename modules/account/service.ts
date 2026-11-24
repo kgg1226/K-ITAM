@@ -8,11 +8,9 @@ import {
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { notify } from '@/core/app/notify'
-import { listAccountNames } from '@/core/app/account/names'
 import {
-  assertManagerCandidate, listManagerCandidateIds, managerReasonOf, recordManagerChange,
+  assertManagerCandidate, listManagerCandidateIds, managerReasonOf, recordManagerChange, reportManagerAction, reportManagerReject,
 } from '@/core/app/access/manager'
-import { kstStamp } from '@/core/domain/day'
 import { money } from '@/core/infra/money'
 import { getPersonEmail, getPersonStatus, listAssignablePeople } from '@/modules/directory/reads'
 import { assignChoicesOf } from './rules'
@@ -58,27 +56,9 @@ const PATH_REQUESTS = '소프트웨어 상세 › 할당·해제 요청'
 type SwBrief = { id: string; name: string; managerId: string | null }
 const SW_BRIEF = { id: true, name: true, managerId: true } as const
 
-/**
- * 관리 책임자가 처리한 일을 최고 관리자 전원에게 알린다(`MANAGER_ACTION`, 03-flows 21 "보고"). **건마다** 한 건 —
- * 누가 · 무엇을 · 언제 · 어떤 경로로. 자기 요청을 처리했으면 그 사실과 사유를 함께 적는다(03-decisions 8-4).
- * 커밋 뒤에 부른다 — 알림 실패가 처리를 되돌리지 않게.
- */
-async function reportManagerAction(
-  ctx: Ctx, sw: { id: string; name: string }, what: string, path: string, self?: { note: string },
-): Promise<void> {
-  const actor = (await listAccountNames([ctx.userId])).get(ctx.userId) ?? '알 수 없음'
-  await notify({
-    kind: 'MANAGER_ACTION',
-    title: `관리 책임자 처리 — ${sw.name}`,
-    body: [
-      `${actor} 님이 관리 책임자로서 ${what}.`,
-      `시각: ${kstStamp(new Date())}`,
-      `경로: ${path}`,
-      ...(self ? [`자기 요청 처리 — 사유: ${self.note}`] : []),
-    ].join('\n'),
-    targetId: sw.id,
-  })
-}
+/** 관리 책임자가 처리한 일의 보고 — core 의 한 곳(`reportManagerAction`)으로 보낸다. 소프트웨어 이름이 대상이다. */
+const reportOn = (ctx: Ctx, sw: { id: string; name: string }, what: string, path: string, self?: { note: string }) =>
+  reportManagerAction(ctx, { id: sw.id, label: sw.name }, what, path, self)
 
 /** 소프트웨어 · 플랜 지우기는 `software` 삭제다 — 편집(수정)과 따로 준다(05-questions U3-9). */
 function requireDelete(ctx: Ctx) {
@@ -522,6 +502,7 @@ type AccountRow = Prisma.SoftwareAccountGetPayload<{
     plan: { select: { name: true } }
     person: { select: { name: true } }
     sharedAccountResponsible: { select: { name: true } }
+    sharedAccountResponsiblePending: { select: { name: true } }
   }
 }>
 
@@ -530,6 +511,7 @@ const ACCOUNT_INCLUDE = {
   plan: { select: { name: true } },
   person: { select: { name: true } },
   sharedAccountResponsible: { select: { name: true } },
+  sharedAccountResponsiblePending: { select: { name: true } },
 } as const
 
 /**
@@ -551,6 +533,18 @@ function toAccountDto(ctx: Ctx, r: AccountRow, seeAll: boolean): AccountDto {
     sharedAccountResponsibleId: r.sharedAccountResponsibleId, sharedAccountResponsibleName: r.sharedAccountResponsible?.name ?? null,
     ...(loginId ? { loginId: r.loginId } : {}),
     status: r.status as AccountStatus,
+    ...(r.isShared
+      ? {
+          shared: {
+            pending: r.sharedAccountResponsiblePending ? { name: r.sharedAccountResponsiblePending.name } : null,
+            can: {
+              record: canManageAccountOf(ctx, sharedOf(r)),
+              assignManager: canAssignManager(ctx),
+              acceptManager: canAcceptManager(ctx, { managerPendingId: r.sharedAccountResponsiblePendingId }),
+            },
+          },
+        }
+      : {}),
   }
 }
 
@@ -585,8 +579,13 @@ export async function listAccounts(ctx: Ctx, f: AccountFilter = {}): Promise<Acc
       ...(f.isShared !== undefined ? { isShared: f.isShared } : {}),
       ...(f.status ? { status: f.status } : {}),
       ...(f.includeReleased || f.status ? {} : { status: { not: 'RELEASED' } }),
-      // USER 는 자기 계정만. 질의로 남의 id 를 넣어도 자기 것으로 덮는다.
-      ...(all ? (f.personId ? { personId: f.personId } : {}) : { personId: ctx.personId }),
+      // USER 는 자기 계정만. 질의로 남의 id 를 넣어도 자기 것으로 덮는다. 공용 계정 목록에서는 자기가 책임자이거나 이관을
+      // 기다리는 계정도 본다 — 그 계정의 관리 책임자다(07-permissions "공용 계정 — 계정 정보 보기", 단계 U-5b)
+      ...(all
+        ? (f.personId ? { personId: f.personId } : {})
+        : f.isShared
+          ? { OR: [{ sharedAccountResponsibleId: ctx.personId }, { sharedAccountResponsiblePendingId: ctx.personId }] }
+          : { personId: ctx.personId }),
     },
     include: ACCOUNT_INCLUDE,
     orderBy: [{ software: { name: 'asc' } }, { person: { name: 'asc' } }],
@@ -714,7 +713,7 @@ export async function assignAccount(ctx: Ctx, input: AssignInput): Promise<Assig
   const out = await withUniqueMessage(() =>
     prisma.$transaction((tx) => assignAccountTx(tx, ctx, input, sw, { byManager, ...(byManager ? { path: PATH_ACCOUNTS } : {}) })),
   )
-  if (byManager) await reportManagerAction(ctx, sw, `${input.personId ? '계정을 할당했습니다' : '계정을 만들었습니다'}`, PATH_ACCOUNTS)
+  if (byManager) await reportOn(ctx, sw, `${input.personId ? '계정을 할당했습니다' : '계정을 만들었습니다'}`, PATH_ACCOUNTS)
   return out
 }
 
@@ -837,7 +836,7 @@ export async function updateAccount(ctx: Ctx, input: AccountPatch): Promise<Assi
       })
       return { id: input.id, over: await overAfter(tx, planId) }
     }))
-  if (byManager) await reportManagerAction(ctx, sw, '계정을 고쳤습니다', PATH_ACCOUNTS)
+  if (byManager) await reportOn(ctx, sw, '계정을 고쳤습니다', PATH_ACCOUNTS)
   return out
 }
 
@@ -864,7 +863,7 @@ export async function releaseAccount(
   if (sw.isShared) requireManage(ctx)
   const byManager = asManager(ctx, sw)
   await prisma.$transaction((tx) => releaseAccountTx(tx, ctx, input, { byManager, ...(byManager ? { path: PATH_ACCOUNTS } : {}) }))
-  if (byManager) await reportManagerAction(ctx, sw, '계정을 해제했습니다', PATH_ACCOUNTS)
+  if (byManager) await reportOn(ctx, sw, '계정을 해제했습니다', PATH_ACCOUNTS)
 }
 
 /** 해제의 안쪽 — 트랜잭션을 받는다(05-questions U5-5). 인가는 부르는 쪽이 한다. */
@@ -893,50 +892,8 @@ async function releaseAccountTx(
 
 // ── 공용계정 ──────────────────────────────────────────
 
-/**
- * 책임자 변경. **명단 입력을 함께 요구한다** — 03-flows 11.
- * 상시 관리는 금방 실제와 어긋나므로 시점에만 기록한다.
- */
-export async function updateSharedAccountResponsible(
-  ctx: Ctx,
-  input: { id: string; version: number; sharedAccountResponsibleId: string; access: string[] },
-): Promise<void> {
-  requireManage(ctx)
-  if (input.access.length === 0) {
-    throw new Invalid('책임자를 바꿀 때는 접근 가능자 명단을 함께 적어야 합니다.')
-  }
-
-  await prisma.$transaction(async (tx) => {
-    const before = await tx.softwareAccount.findUnique({
-      where: { id: input.id },
-      include: { software: { select: { name: true } } },
-    })
-    if (!before) throw new NotFound(input.id)
-    if (!before.isShared) throw new Invalid('공용계정이 아닙니다.')
-    assertOpen(before.status)
-    await assertNotLeft(ctx, input.sharedAccountResponsibleId, '책임자')
-
-    const { count } = await tx.softwareAccount.updateMany({
-      where: { id: input.id, version: input.version },
-      data: { sharedAccountResponsibleId: input.sharedAccountResponsibleId, version: { increment: 1 } },
-    })
-    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
-
-    await assertPeopleExist(tx, input.access)
-    await tx.sharedAccountAccess.createMany({
-      data: input.access.map((personId) => ({
-        accountId: input.id, personId, recordedBy: ctx.userId ?? 'system',
-      })),
-    })
-
-    await writeChangeLog(tx, ctx, {
-      entity: 'software_account', entityId: input.id, type: 'SHARED_RESPONSIBLE_CHANGE',
-      label: before.software.name, action: 'UPDATE',
-      before: { sharedAccountResponsibleId: before.sharedAccountResponsibleId },
-      after: { sharedAccountResponsibleId: input.sharedAccountResponsibleId, access: input.access },
-    })
-  })
-}
+// 공용계정 책임자를 바꾸는 길은 아래 "관리 책임자 지정과 이관 확인" 의 공용 계정 흐름 하나다 — 최고 관리자가 지정하고
+// 받는 사람이 접근자 명단과 함께 확인한다(03-decisions 8-3, 05-questions U5-9 (ㄱ), 단계 U-5b).
 
 /**
  * 명단에 적힌 사람이 실제로 있는지. 없는 uuid 를 그냥 넣으면 외래키 위반이
@@ -949,22 +906,31 @@ async function assertPeopleExist(tx: Prisma.TransactionClient, ids: string[]) {
   if (found !== unique.length) throw new Invalid('명단에 없는 임직원이 섞여 있습니다.')
 }
 
-/** 명단만 기록한다. 연 1회 실사에서 부른다 — 03-flows 11. */
+/** 공용 계정 화면 경로 — 이력과 처리 내역 알림에 그대로 적는다(단계 U-5b). */
+const PATH_SHARED = '공용 계정'
+
+/** 공용 계정의 관리 책임자 판정 — 책임자 칸을 `{ managerId }` 로 넘긴다(05-questions X-7, step-U U-5b). */
+const sharedOf = (a: { sharedAccountResponsibleId: string | null }) => ({ managerId: a.sharedAccountResponsibleId })
+
+/**
+ * 명단만 기록한다. 연 1회 실사에서 부른다 — 03-flows 11. `software` 수정 또는 **그 공용 계정의 관리 책임자**(07-permissions
+ * "관리 책임자가 맡은 객체에 할 수 있는 것" — 접근자 명단 기록, 단계 U-5b). 맡지 않은 계정은 없는 것과 같다.
+ */
 export async function recordAccess(
   ctx: Ctx,
   input: { accountId: string; personIds: string[] },
 ): Promise<{ recorded: number }> {
-  requireManage(ctx)
   if (input.personIds.length === 0) throw new Invalid('명단이 비어 있습니다.')
 
-  return prisma.$transaction(async (tx) => {
+  const done = await prisma.$transaction(async (tx) => {
     const account = await tx.softwareAccount.findUnique({
       where: { id: input.accountId },
       include: { software: { select: { name: true } } },
     })
-    if (!account) throw new NotFound(input.accountId)
+    if (!account || !canManageAccountOf(ctx, sharedOf(account))) throw new NotFound(input.accountId)
     if (!account.isShared) throw new Invalid('공용계정이 아닙니다.')
     assertOpen(account.status)
+    const byManager = !canManageAccount(ctx)
 
     await assertPeopleExist(tx, input.personIds)
     await tx.sharedAccountAccess.createMany({
@@ -975,10 +941,15 @@ export async function recordAccess(
     await writeChangeLog(tx, ctx, {
       entity: 'software_account', entityId: input.accountId, type: 'SHARED_ACCESS_RECORD',
       label: account.software.name, action: 'UPDATE',
-      after: { access: input.personIds },
+      after: { access: input.personIds, ...markOf({ byManager, path: PATH_SHARED }) },
     })
-    return { recorded: input.personIds.length }
+    return { byManager, label: `${account.software.name} 공용 계정` }
   })
+  // 관리 책임자 자격으로 기록했으면 최고 관리자에게 알린다 — 커밋 뒤(03-flows 21 "보고")
+  if (done.byManager) {
+    await reportManagerAction(ctx, { id: input.accountId, label: done.label }, '접근자 명단을 기록했습니다', PATH_SHARED)
+  }
+  return { recorded: input.personIds.length }
 }
 
 /** 시점별 기록을 최신 순으로. 현재 명단을 덮어쓰지 않으므로 같은 사람이 여러 번 나온다. */
@@ -986,12 +957,13 @@ export async function listAccessRecords(
   ctx: Ctx,
   accountId: string,
 ): Promise<AccessRecordDto[]> {
-  // 누가 공용계정에 접근할 수 있는지가 담긴 목록이다. 담당자만 본다 — 07-permissions.
-  requireManage(ctx)
-  // 접근자 명단은 `shared.access` 를 따른다 — 책임자를 넘긴다(05-questions X-7). 지금 이 함수를 부르는 `software` 수정
-  // 권한자에게는 늘 보인다. 관리 책임자가 이 화면을 여는 U-5 에서 이 판정이 일한다.
+  // 누가 공용계정에 접근할 수 있는지가 담긴 목록이다 — `software` 조회 또는 그 계정의 관리 책임자(07-permissions 동작 표
+  // "공용계정 접근자 명단 조회", 단계 U-5b). 맡지 않은 계정은 없는 것과 같다.
   const account = await prisma.softwareAccount.findUnique({ where: { id: accountId }, select: { sharedAccountResponsibleId: true } })
-  if (!account || !canSeeField(ctx, fields.access, { managerId: account.sharedAccountResponsibleId })) return []
+  if (!account) throw new NotFound(accountId)
+  if (!canReadAllAccounts(ctx) && !canManageAccountOf(ctx, sharedOf(account))) throw new NotFound(accountId)
+  // 접근자 명단은 `shared.access` 를 따른다 — 책임자를 넘긴다(05-questions X-7)
+  if (!canSeeField(ctx, fields.access, sharedOf(account))) return []
   const rows = await prisma.sharedAccountAccess.findMany({
     where: { accountId },
     include: { person: { select: { name: true } } },
@@ -1195,13 +1167,160 @@ export async function rejectSoftwareManager(ctx: Ctx, input: { softwareId: strin
     })
     return sw
   })
-  const actor = (await listAccountNames([ctx.userId])).get(ctx.userId) ?? '알 수 없음'
-  await notify({
-    kind: 'MANAGER_ACTION',
-    title: `관리 책임 이관 거절 — ${sw.name}`,
-    body: `${actor} 님이 ${sw.name} 의 관리 책임 이관을 거절했습니다. 사유: ${note}\n시각: ${kstStamp(new Date())}`,
-    targetId: sw.id,
+  await reportManagerReject(ctx, { id: sw.id, label: sw.name }, note)
+}
+
+// ── 공용계정 책임자의 지정과 이관 확인 (03-flows 21 · 11, 03-decisions 8-3, 단계 U-5b) ─────────────
+// 소프트웨어 · 자산과 같은 흐름이다. 다른 점 하나 — 받는 사람이 **접근자 명단을 함께 적어야** 확인한다(05-questions U5-9 (ㄱ)).
+// 공용 계정을 **만들 때**의 책임자는 형운님 결정 대기(캔버스 9-2)라 지금처럼 만든 사람이 정한다.
+
+type SharedRow = {
+  id: string; isShared: boolean; status: string; sharedAccountResponsibleId: string | null
+  sharedAccountResponsiblePendingId: string | null; software: { name: string }
+}
+const SHARED_ROW = {
+  id: true, isShared: true, status: true, sharedAccountResponsibleId: true, sharedAccountResponsiblePendingId: true,
+  software: { select: { name: true } },
+} as const
+
+/**
+ * 알림 · 맡은 객체 목록에 적는 이름 — 로그인 아이디는 공개 범위(`shared.loginId`)를 따르므로 넣지 않는다. 권한 변경 기록에는
+ * 소프트웨어 이름만 넘긴다 — 기록 화면이 "공용 계정 · " 을 앞에 붙인다.
+ */
+const sharedLabel = (a: { software: { name: string } }) => `${a.software.name} 공용 계정`
+
+async function sharedFor(tx: Prisma.TransactionClient, accountId: string): Promise<SharedRow> {
+  const a = await tx.softwareAccount.findUnique({ where: { id: accountId }, select: SHARED_ROW })
+  if (!a || !a.isShared) throw new NotFound(accountId)
+  return a
+}
+
+/**
+ * 공용계정 책임자 지정 — **이관 대기 칸에 넣는다**(최고 관리자만, 사유 필수). 받는 사람이 접근자 명단과 함께 확인하기 전까지
+ * 지금 책임자가 그대로 맡는다. `permission_change(MANAGER · 요청)` 를 같은 트랜잭션에, 커밋 뒤 `MANAGER_TRANSFER`.
+ */
+export async function assignSharedResponsible(
+  ctx: Ctx, input: { accountId: string; personId: string; reason: string },
+): Promise<void> {
+  requireAssignManager(ctx)
+  const reason = managerReasonOf(input.reason)
+  const a = await prisma.$transaction(async (tx) => {
+    const before = await sharedFor(tx, input.accountId)
+    assertOpen(before.status)
+    if (before.sharedAccountResponsibleId === input.personId) throw new Invalid('이미 이 공용 계정의 책임자입니다.')
+    if (before.sharedAccountResponsiblePendingId === input.personId) throw new Invalid('이미 이관을 기다리고 있습니다.')
+    await assertManagerCandidate(tx, input.personId)
+    await tx.softwareAccount.update({
+      where: { id: before.id }, data: { sharedAccountResponsiblePendingId: input.personId, version: { increment: 1 } },
+    })
+    await recordManagerChange(tx, ctx, {
+      object: 'shared', id: before.id, label: before.software.name, step: 'REQUEST', reason,
+      before: { managerId: before.sharedAccountResponsibleId, pendingId: before.sharedAccountResponsiblePendingId },
+      after: { managerId: before.sharedAccountResponsibleId, pendingId: input.personId },
+    })
+    return before
   })
+  await notify({
+    kind: 'MANAGER_TRANSFER',
+    title: `관리 책임 이관 요청 — ${sharedLabel(a)}`,
+    body: `최고 관리자가 회원님을 ${sharedLabel(a)} 의 책임자로 지정했습니다. 사유: ${reason}\n` +
+      '공용 계정 화면의 "관리 책임 이관 요청" 상자에서 지금 그 계정을 쓰는 사람(접근자 명단)을 적고 확인하면 맡습니다.',
+    targetId: a.id,
+    toPersonIds: [input.personId],
+  })
+}
+
+/** 대기 중인 지정을 거둔다 — 최고 관리자만. `permission_change(MANAGER · 취소)`. */
+export async function cancelSharedResponsibleTransfer(ctx: Ctx, input: { accountId: string; reason: string }): Promise<void> {
+  requireAssignManager(ctx)
+  const reason = managerReasonOf(input.reason)
+  await prisma.$transaction(async (tx) => {
+    const before = await sharedFor(tx, input.accountId)
+    if (!before.sharedAccountResponsiblePendingId) throw new Conflict('이관을 기다리는 지정이 없습니다.')
+    await tx.softwareAccount.update({
+      where: { id: before.id }, data: { sharedAccountResponsiblePendingId: null, version: { increment: 1 } },
+    })
+    await recordManagerChange(tx, ctx, {
+      object: 'shared', id: before.id, label: before.software.name, step: 'CANCEL', reason,
+      before: { managerId: before.sharedAccountResponsibleId, pendingId: before.sharedAccountResponsiblePendingId },
+      after: { managerId: before.sharedAccountResponsibleId, pendingId: null },
+    })
+  })
+}
+
+/** 이관 확인 · 거절의 대상 — 대기 칸이 자기 사람일 때만 있다(그 밖은 404). */
+async function sharedPendingFor(tx: Prisma.TransactionClient, ctx: Ctx, accountId: string) {
+  const a = await sharedFor(tx, accountId)
+  if (!canAcceptManager(ctx, { managerPendingId: a.sharedAccountResponsiblePendingId })) throw new NotFound(accountId)
+  return a as SharedRow & { sharedAccountResponsiblePendingId: string }
+}
+
+/**
+ * 이관 확인 — 받는 사람만, **접근자 명단과 함께**(03-flows 11 "책임자 변경 — 명단 입력을 요구", 05-questions U5-9 (ㄱ)).
+ * 대기 칸을 책임자 칸으로 옮기고 비운다. 명단 · `permission_change(MANAGER · 확인)` · 객체 이력(`SHARED_RESPONSIBLE_CHANGE`)이
+ * 한 트랜잭션이다.
+ */
+export async function confirmSharedResponsible(ctx: Ctx, input: { accountId: string; access: string[] }): Promise<void> {
+  if (input.access.length === 0) throw new Invalid('책임자를 맡을 때는 접근 가능자 명단을 함께 적어야 합니다.')
+  await prisma.$transaction(async (tx) => {
+    const a = await sharedPendingFor(tx, ctx, input.accountId)
+    assertOpen(a.status)
+    // 대기 중에 퇴사했거나 계정이 끊겼으면 맡을 수 없다
+    await assertManagerCandidate(tx, a.sharedAccountResponsiblePendingId)
+    await tx.softwareAccount.update({
+      where: { id: a.id },
+      data: { sharedAccountResponsibleId: a.sharedAccountResponsiblePendingId, sharedAccountResponsiblePendingId: null, version: { increment: 1 } },
+    })
+    await assertPeopleExist(tx, input.access)
+    await tx.sharedAccountAccess.createMany({
+      data: input.access.map((personId) => ({ accountId: a.id, personId, recordedBy: ctx.userId ?? 'system' })),
+    })
+    await recordManagerChange(tx, ctx, {
+      object: 'shared', id: a.id, label: a.software.name, step: 'ACCEPT', reason: '이관 확인',
+      before: { managerId: a.sharedAccountResponsibleId, pendingId: a.sharedAccountResponsiblePendingId },
+      after: { managerId: a.sharedAccountResponsiblePendingId, pendingId: null },
+    })
+    await writeChangeLog(tx, ctx, {
+      entity: 'software_account', entityId: a.id, type: 'SHARED_RESPONSIBLE_CHANGE',
+      label: a.software.name, action: 'UPDATE',
+      before: { sharedAccountResponsibleId: a.sharedAccountResponsibleId },
+      after: { sharedAccountResponsibleId: a.sharedAccountResponsiblePendingId, access: input.access },
+    })
+  })
+}
+
+/** 이관 거절 — 받는 사람만. 대기 칸을 비우고 `permission_change(MANAGER · 거절)`, 커밋 뒤 최고 관리자 전원에게 알린다. */
+export async function rejectSharedResponsible(ctx: Ctx, input: { accountId: string; note?: string | null }): Promise<void> {
+  const note = managerReasonOf(input.note, '이관 거절')
+  const a = await prisma.$transaction(async (tx) => {
+    const a = await sharedPendingFor(tx, ctx, input.accountId)
+    await tx.softwareAccount.update({
+      where: { id: a.id }, data: { sharedAccountResponsiblePendingId: null, version: { increment: 1 } },
+    })
+    await recordManagerChange(tx, ctx, {
+      object: 'shared', id: a.id, label: a.software.name, step: 'REJECT', reason: note,
+      before: { managerId: a.sharedAccountResponsibleId, pendingId: a.sharedAccountResponsiblePendingId },
+      after: { managerId: a.sharedAccountResponsibleId, pendingId: null },
+    })
+    return a
+  })
+  await reportManagerReject(ctx, { id: a.id, label: sharedLabel(a) }, note)
+}
+
+/** 사람들이 책임자로 맡은 공용 계정(`managedBy`, 단계 U-5b). 해제된 계정은 뺀다. */
+export async function listManagedShared(_ctx: Ctx, personIds: string[]): Promise<Map<string, { id: string; label: string }[]>> {
+  const out = new Map<string, { id: string; label: string }[]>()
+  if (personIds.length === 0) return out
+  const rows = await prisma.softwareAccount.findMany({
+    where: { isShared: true, status: { not: 'RELEASED' }, sharedAccountResponsibleId: { in: [...new Set(personIds)] } },
+    select: { id: true, sharedAccountResponsibleId: true, software: { select: { name: true } } },
+    orderBy: { software: { name: 'asc' } },
+  })
+  for (const r of rows) {
+    const k = r.sharedAccountResponsibleId!
+    out.set(k, [...(out.get(k) ?? []), { id: r.id, label: sharedLabel(r) }])
+  }
+  return out
 }
 
 /**
@@ -1391,7 +1510,7 @@ export async function handleAccountRequest(ctx: Ctx, input: HandleInput): Promis
     const what = input.action === 'REJECT'
       ? `${req.person.name} 님의 ${req.kind === 'ASSIGN' ? '할당' : '해제'} 요청을 거절했습니다`
       : `${req.person.name} 님의 ${req.kind === 'ASSIGN' ? '할당' : '해제'} 요청을 처리했습니다`
-    await reportManagerAction(ctx, sw, what, PATH_REQUESTS, self ? { note: note! } : undefined)
+    await reportOn(ctx, sw, what, PATH_REQUESTS, self ? { note: note! } : undefined)
   }
   return out
 }

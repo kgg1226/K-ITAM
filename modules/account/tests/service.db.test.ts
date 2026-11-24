@@ -4,12 +4,12 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { Conflict, Forbidden, Invalid } from '@/core/domain/errors'
+import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { changePersonStatus, createJobRole, createPerson } from '@/modules/directory/service'
 import {
   assignAccount, countReclaimPending, createPlan, createSoftware, deletePlan, deleteSoftware,
   getAssignChoices, getSoftware, listAccessRecords, listAccounts, listReclaimPending, listSoftware,
-  listSoftwareNames, recordAccess, releaseAccount, updateSharedAccountResponsible,
+  listSoftwareNames, recordAccess, releaseAccount, assignSharedResponsible, confirmSharedResponsible,
   updateAccount, updatePlan, updateSoftware,
 } from '../service'
 import { OLD_ADMIN, asCtx, asSuper, asUser as userCtx } from '@/tests/ctx'
@@ -263,32 +263,24 @@ describe('공용계정', () => {
     expect((await listAccessRecords(admin, id)).length).toBe(2)
   })
 
-  it('책임자를 바꿀 때 명단을 함께 요구한다', async () => {
+  it('책임자가 바뀔 때 맡는 사람이 명단을 함께 적어야 확인한다(05-questions U5-9 (ㄱ))', async () => {
     const { id, member } = await shared()
-    const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
-    await expect(updateSharedAccountResponsible(admin, { id, version: row.version, sharedAccountResponsibleId: member.id, access: [] }))
-      .rejects.toThrow(Invalid)
+    await expect(confirmSharedResponsible(asUser(member.id), { accountId: id, access: [] })).rejects.toThrow(Invalid)
   })
 
   it('명단은 덮어쓰지 않고 시점마다 쌓인다', async () => {
     const { id, member } = await shared()
-    const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
-    await updateSharedAccountResponsible(admin, {
-      id, version: row.version, sharedAccountResponsibleId: member.id, access: [member.id],
-    })
+    await recordAccess(admin, { accountId: id, personIds: [member.id] })
     await recordAccess(admin, { accountId: id, personIds: [member.id] })
 
-    // 2(생성) + 1(책임자 변경) + 1(실사 기록) = 4. 같은 사람이 여러 번 나온다.
+    // 2(생성) + 1 + 1(실사 기록) = 4. 같은 사람이 여러 번 나온다.
     expect((await listAccessRecords(admin, id)).length).toBe(4)
   })
 
-  it('퇴사자를 책임자로 지정할 수 없다', async () => {
+  it('퇴사자를 책임자로 지정할 수 없다 — 지정은 최고 관리자, 받을 수 있는 사람만(03-decisions 8-3)', async () => {
     const { id, member } = await shared()
     await markLeft(member.id)
-    const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
-    await expect(updateSharedAccountResponsible(admin, {
-      id, version: row.version, sharedAccountResponsibleId: member.id, access: [member.id],
-    })).rejects.toThrow(Conflict)
+    await expect(assignSharedResponsible(su, { accountId: id, personId: member.id, reason: '교체' })).rejects.toThrow(Conflict)
   })
 })
 
@@ -420,7 +412,8 @@ describe('계정 조회 범위', () => {
       isAdmin: true, consumesSeat: true, isShared: true,
       sharedAccountResponsibleId: responsible.id, loginId: 'ops', access: [responsible.id],
     })
-    await expect(listAccessRecords(user, id)).rejects.toThrow(Forbidden)
+    // 그 계정의 관리 책임자가 아니면 없는 것과 같다 — 객체 단위 판정(단계 U-5b)
+    await expect(listAccessRecords(user, id)).rejects.toThrow(NotFound)
     await expect(listReclaimPending(user)).rejects.toThrow(Forbidden)
     await expect(countReclaimPending(user)).rejects.toThrow(Forbidden)
   })
@@ -505,9 +498,7 @@ describe('끝난 계정', () => {
 
     await expect(updateAccount(admin, { id, version: released.version, isAdmin: false }))
       .rejects.toThrow(Conflict)
-    await expect(updateSharedAccountResponsible(admin, {
-      id, version: released.version, sharedAccountResponsibleId: next.id, access: [next.id],
-    })).rejects.toThrow(Conflict)
+    await expect(assignSharedResponsible(su, { accountId: id, personId: next.id, reason: '교체' })).rejects.toThrow(Conflict)
     await expect(recordAccess(admin, { accountId: id, personIds: [next.id] }))
       .rejects.toThrow(Conflict)
   })
@@ -601,9 +592,10 @@ describe('USER 의 쓰기는 전부 막힌다', () => {
     await expect(updateAccount(user, { id, version: row.version, isAdmin: true }))
       .rejects.toThrow(Forbidden)
     await expect(releaseAccount(user, { id, version: row.version })).rejects.toThrow(Forbidden)
-    await expect(updateSharedAccountResponsible(user, { id, version: row.version, sharedAccountResponsibleId: a.id, access: [a.id] }))
-      .rejects.toThrow(Forbidden)
-    await expect(recordAccess(user, { accountId: id, personIds: [a.id] })).rejects.toThrow(Forbidden)
+    // 책임자 지정은 최고 관리자만 — 없는 화면처럼 404(03-decisions 8-3, 단계 U-5b)
+    await expect(assignSharedResponsible(user, { accountId: id, personId: a.id, reason: '교체' })).rejects.toThrow(NotFound)
+    // 명단 기록은 그 공용 계정의 관리 책임자도 한다 — 맡지 않은 계정은 없는 것과 같다(단계 U-5b)
+    await expect(recordAccess(user, { accountId: id, personIds: [a.id] })).rejects.toThrow(NotFound)
     await expect(deletePlan(user, full.id)).rejects.toThrow(Forbidden)
     await expect(deleteSoftware(user, sw.id)).rejects.toThrow(Forbidden)
   })

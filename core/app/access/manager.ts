@@ -6,6 +6,9 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Invalid } from '@/core/domain/errors'
+import { kstStamp } from '@/core/domain/day'
+import { listAccountNames } from '@/core/app/account/names'
+import { notify } from '@/core/app/notify'
 import { linkedUsersByPerson, type Db } from './perms'
 
 /** 지정 요청 · 이관 확인 · 거절 · 취소(03-decisions 8-3). 기록의 `after.step` 에 화면의 말로 남는다. */
@@ -67,5 +70,39 @@ export async function recordManagerChange(
       before: { ...base, ...input.before },
       after: { ...base, ...input.after, step: MANAGER_STEP_LABEL[input.step] },
     },
+  })
+}
+
+/**
+ * 관리 책임자가 처리한 일을 최고 관리자 전원에게 알린다(`MANAGER_ACTION`, 03-flows 21 "보고"). **건마다** 한 건 —
+ * 누가 · 무엇을 · 언제 · 어떤 경로로. 자기 요청을 처리했으면 그 사실과 사유를 함께 적는다(03-decisions 8-4).
+ * 객체를 가진 모듈이 **커밋 뒤에** 부른다 — 알림 실패가 처리를 되돌리지 않게. 소프트웨어 · 하드웨어 자산 · 공용 계정이
+ * 같은 모양으로 보고한다(단계 U-5 · U-5b).
+ */
+export async function reportManagerAction(
+  ctx: Ctx, target: { id: string; label: string }, what: string, path: string, self?: { note: string },
+): Promise<void> {
+  const actor = (await listAccountNames([ctx.userId])).get(ctx.userId) ?? '알 수 없음'
+  await notify({
+    kind: 'MANAGER_ACTION',
+    title: `관리 책임자 처리 — ${target.label}`,
+    body: [
+      `${actor} 님이 관리 책임자로서 ${what}.`,
+      `시각: ${kstStamp(new Date())}`,
+      `경로: ${path}`,
+      ...(self ? [`자기 요청 처리 — 사유: ${self.note}`] : []),
+    ].join('\n'),
+    targetId: target.id,
+  })
+}
+
+/** 관리 책임 이관 거절을 최고 관리자 전원에게 알린다(03-flows 21 "거절"). 커밋 뒤에 부른다. */
+export async function reportManagerReject(ctx: Ctx, target: { id: string; label: string }, note: string): Promise<void> {
+  const actor = (await listAccountNames([ctx.userId])).get(ctx.userId) ?? '알 수 없음'
+  await notify({
+    kind: 'MANAGER_ACTION',
+    title: `관리 책임 이관 거절 — ${target.label}`,
+    body: `${actor} 님이 ${target.label} 의 관리 책임 이관을 거절했습니다. 사유: ${note}\n시각: ${kstStamp(new Date())}`,
+    targetId: target.id,
   })
 }

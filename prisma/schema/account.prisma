@@ -75,6 +75,9 @@ model SoftwareAccount {
   isShared                   Boolean       @default(false) @map("is_shared")
   /// 공용계정 책임자. 상시 1명 유지한다.
   sharedAccountResponsibleId String?       @map("shared_account_responsible_id") @db.Uuid
+  /// 이관을 기다리는 공용계정 책임자(03-decisions 8-3, 단계 U-5b). 받는 사람이 접근자 명단과 함께 확인하면
+  /// sharedAccountResponsibleId 로 옮기고 비운다(05-questions U5-9 (ㄱ)).
+  sharedAccountResponsiblePendingId String? @map("shared_account_responsible_pending_id") @db.Uuid
   /// 그 서비스에서의 계정 식별자
   loginId                    String?       @map("login_id")
   status                     AccountStatus @default(ACTIVE)
@@ -88,12 +91,14 @@ model SoftwareAccount {
   plan                     LicensePlan?          @relation(fields: [planId, softwareId], references: [id, softwareId], onDelete: Restrict)
   person                   Person?               @relation("AccountHolder", fields: [personId], references: [id], onDelete: Restrict)
   sharedAccountResponsible Person?               @relation("SharedAccountResponsible", fields: [sharedAccountResponsibleId], references: [id], onDelete: Restrict)
+  sharedAccountResponsiblePending Person?        @relation("SharedAccountResponsiblePending", fields: [sharedAccountResponsiblePendingId], references: [id], onDelete: Restrict)
   accesses                 SharedAccountAccess[]
   requests                 AccountRequest[]
 
   @@index([softwareId, planId])
   @@index([personId])
   @@index([sharedAccountResponsibleId])
+  @@index([sharedAccountResponsiblePendingId])
   // 부분 유니크 둘은 Prisma 문법으로 적을 수 없다. 마이그레이션 SQL 에 있다.
   //  software_account_one_per_plan   (software_id, person_id, plan_id) WHERE status <> 'RELEASED'
   //  software_account_one_plan_less  (software_id, person_id) WHERE plan_id IS NULL AND …

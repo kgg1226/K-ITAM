@@ -9,13 +9,17 @@ import { AttachmentDelete, AttachmentUpload } from './attachment-actions'
  * 첨부 목록과 올리기(03-flows 16). 자산 상세와 계약 상세(cost, ui.ts 로)에 끼운다.
  * 계약 첨부는 비용 권한이 없으면 칸째로 그리지 않는다 — 있다는 것도 드러내지 않는다(07-permissions).
  */
-export async function AttachmentPanel({ target }: { target: AttachmentTarget }) {
+export async function AttachmentPanel({ target, canWriteAsset }: {
+  target: AttachmentTarget
+  /** 자산 첨부일 때 서버가 그 자산으로 판정한 `can.write`(`asset` 수정 또는 관리 책임자, 단계 U-5b). 계약 첨부는 넘기지 않는다 */
+  canWriteAsset?: boolean
+}) {
   const ctx = await requireCtx()
   const scope = { contractId: target.contractId ?? null }
   if (!canReadAttachment(ctx, scope)) return null
   const rows = await listAttachments(ctx, target)
-  // 올리기와 지우기는 판정이 다르다(05-questions U5-3). 자산의 관리 책임자 단추는 관리 책임자를 자산 상세에 싣는 U-5b 에서 켠다
-  const canWrite = canWriteAttachment(ctx, scope)
+  // 올리기와 지우기는 판정이 다르다(05-questions U5-3). 자산 첨부는 자산 상세가 그 자산으로 판정한 값을 넘긴다 — 관리 책임자도 올린다
+  const canWrite = target.assetId && canWriteAsset !== undefined ? canWriteAsset : canWriteAttachment(ctx, scope)
   const canDelete = canDeleteAttachment(ctx, scope)
 
   return (

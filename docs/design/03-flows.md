@@ -229,7 +229,7 @@ flowchart TD
 | 수명 | `REGISTER` `ASSIGN` `RETURN` `WIPE_DONE` `REPAIR_IN` `REPAIR_OUT` `DISPOSE` |
 | 사고 | `LOST_REPORT` `LOST_CONFIRM` `LOST_DISMISS` |
 | 실사 | `AUDIT_CHECK` `AUDIT_MISS` `AUDIT_ESCALATE` |
-| 변경 | `GRADE_CHANGE` `ATTR_CHANGE` `FIELD_CHANGE` `ASSET_NO_CHANGE` |
+| 변경 | `GRADE_CHANGE` `ATTR_CHANGE` `FIELD_CHANGE` `ASSET_NO_CHANGE` `MANAGER_CHANGE` — 이관 확인으로 관리 책임자가 바뀌었다. 지정 요청 · 거절 · 취소는 `permission_change`(`MANAGER`)에만 남는다(21, 02-data-model `asset.managerId`) |
 | 일괄 | `IMPORT_UPDATE` `REVERT` |
 
 `change_log.type` 은 자산 밖의 변경에 쓴다. 아래 값만 쓴다.
@@ -245,7 +245,7 @@ flowchart TD
 | 라이선스 플랜 | `PLAN_CREATE` `PLAN_UPDATE` `PLAN_DELETE` |
 | 계정 | `ACCOUNT_ASSIGN` `ACCOUNT_UPDATE` `ACCOUNT_RELEASE` — 관리 책임자 자격으로 했으면 `after.byManager`, 요청을 처리했으면 `after.requestId` 와 경로를 함께 적는다(21) |
 | 할당·해제 요청 | `ACCOUNT_REQUEST_CREATE` `ACCOUNT_REQUEST_REJECT` `ACCOUNT_REQUEST_CANCEL` — 처리(할당 · 해제)는 위 `ACCOUNT_ASSIGN` · `ACCOUNT_RELEASE` 한 줄이 요청 id 를 들고 남는다(21, 2026-11-24 05-questions U5-6) |
-| 공용계정 | `SHARED_RESPONSIBLE_CHANGE` `SHARED_ACCESS_RECORD` |
+| 공용계정 | `SHARED_RESPONSIBLE_CHANGE` — 이관 확인으로 책임자가 바뀌었다(접근자 명단을 `after.access` 에 함께). 지정 요청 · 거절 · 취소는 `permission_change`(`MANAGER`)에만 남는다(21) · `SHARED_ACCESS_RECORD` — 관리 책임자 자격으로 적었으면 `after.byManager` 와 경로 |
 | 계약 | `CONTRACT_CREATE` `CONTRACT_UPDATE` `CONTRACT_TERMINATE` `CONTRACT_ARCHIVE` `CONTRACT_DELETE` |
 | 결제 | `PAYMENT_CREATE` `PAYMENT_UPDATE` `PAYMENT_DELETE` |
 | 월 환산 | `ACCRUAL_ADJUST` |
@@ -477,7 +477,7 @@ flowchart TB
 | 시점 | 방식 |
 |---|---|
 | 연 1회 실사 | 공용계정 확인 항목으로 포함 |
-| 책임자 변경 | 저장 시 명단 입력을 요구 |
+| 책임자 변경 | 받는 사람이 **이관 확인 때** 명단을 함께 적는다 — 명단 없이는 확인하지 못한다(21, 05-questions U5-9 (ㄱ), 단계 U-5b) |
 
 상시 관리는 금방 실제와 어긋난다. ISMS-P 2.5.2 의 책임추적성은 시점별 스냅샷으로 소명한다.
 
@@ -1007,7 +1007,7 @@ flowchart LR
 |---|---|
 | 지정 | 최고 관리자가 객체 화면의 "관리 책임자 · 변경" 에서 사람과 **사유**를 고른다. 대기 칸(`managerPendingId` · `sharedAccountResponsiblePendingId`)에 넣고 `permission_change`(`MANAGER`, 단계 "요청")를 같은 트랜잭션에 남긴다. 커밋 뒤 받는 사람에게 `MANAGER_TRANSFER` 를 보낸다 |
 | 확인 전 | **지금 관리 책임자가 그대로 맡는다.** 객체 화면 머리에 "이관 대기 — {받는 사람}" 을 보인다 |
-| 이관 확인 | 받는 사람이 알림을 눌러 객체 화면으로 가면 "관리 책임 이관 요청 — 확인 / 거절" 상자가 보인다(대기 칸이 자기 `personId` 일 때만). 확인하면 대기 칸을 관리 책임자 칸으로 옮기고 비운다. `permission_change`(단계 "확인")와 객체 이력(자산은 `asset_event` 의 `MANAGER_CHANGE`, 소프트웨어 · 공용 계정은 `change_log` 의 `SOFTWARE_MANAGER_CHANGE`)을 한 트랜잭션에 남긴다 |
+| 이관 확인 | 받는 사람이 알림을 눌러 객체 화면으로 가면 "관리 책임 이관 요청 — 확인 / 거절" 상자가 보인다(대기 칸이 자기 `personId` 일 때만). 확인하면 대기 칸을 관리 책임자 칸으로 옮기고 비운다. `permission_change`(단계 "확인")와 객체 이력(자산은 `asset_event` 의 `MANAGER_CHANGE`, 소프트웨어는 `change_log` 의 `SOFTWARE_MANAGER_CHANGE`, 공용 계정은 `SHARED_RESPONSIBLE_CHANGE`)을 한 트랜잭션에 남긴다. **공용 계정은 받는 사람이 접근자 명단을 함께 적어야 확인한다**(11, 05-questions U5-9 (ㄱ)) |
 | 거절 | 대기 칸을 비우고 `permission_change`(단계 "거절")를 남긴다. 커밋 뒤 최고 관리자 전원에게 `MANAGER_ACTION` 을 보낸다 |
 | 취소 | 최고 관리자가 대기 중인 지정을 거둔다. `permission_change`(단계 "취소") |
 | 받을 수 없는 사람 | 로그인 계정이 없거나 `personId` 가 이어지지 않았거나 재직(`ACTIVE` · `ON_LEAVE`)이 아니면 지정할 수 없다(05-questions U5-1). 대기 중에 퇴사하면 `account-default-requests` 와 같은 정리 작업이 대기 칸을 비운다 |
