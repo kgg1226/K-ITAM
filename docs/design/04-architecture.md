@@ -111,6 +111,7 @@ modules/*/slot.ts  →  modules/index.ts  →  core/slots.ts  →  사이드바 
 | 소프트웨어 관리 책임자 · 할당·해제 요청 · 기본 라이선스 | `account` (층 1) | `directory.reads` | 계정·플랜을 가진 모듈 |
 | 하드웨어 관리 책임자 | core (`asset.managerId`) · 화면은 `lifecycle` (층 1) | — | 자산 표가 core 다 |
 | 대시보드 비용 카드 · 자산 상세의 구매 정보 · 조직의 월 비용 | `cost` (층 2) → `panels` | `account.reads` · `lifecycle.reads` · `directory.reads` · `classification.reads` | 계약과 월 환산을 가진 모듈 |
+| 자산의 개별 구매가 (`asset.purchasePrice`, 2026-11-24) | `cost` (층 2) — 쓰기는 core 의 자산 저장소와 `asset_event` 를 한 트랜잭션으로 | — | 자산 표는 core 다. 구매가는 돈이라 `cost` 권한으로 쓰고, 계약 연동과 개별 값 가운데 무엇을 쓸지도 `cost` 가 정한다 |
 | 대시보드의 오늘 할 일 카드 | 그 일을 가진 모듈 → `panels` | — | 분실은 `loss`, 실사는 `inventory-audit`, 만료는 `expiry` |
 | 임직원 상세 | `directory` (층 0) + 자산·라이선스 조각(`lifecycle` · `account` → `panels`) | — | 사람 화면은 층 0. 위 층의 내용은 조각으로 |
 | CSV 예시 파일 | `integrity` (층 2) | `classification.reads` | 가져오기를 가진 모듈 |

@@ -153,7 +153,7 @@
 | | 상세 정보(분류별 속성) `asset.attrs` | 보임 | 보임 | lifecycle |
 | | 사용자 이름 `asset.holder` | 숨김 | 보임 | lifecycle |
 | | 일련번호 `asset.serial` | 숨김 | 보임 | lifecycle |
-| | 구매가 · 구매일 `cost.purchase` | 숨김 | 숨김 | cost |
+| | 구매가 · 구매일 `cost.purchase` (계약 연동 · 개별 입력 모두) | 숨김 | 숨김 | cost |
 | 공용 계정 | 서비스 이름 · 관리 책임자 `shared.basic` | 보임 | 보임 | account |
 | | 로그인 아이디 `shared.loginId` | 숨김 | 보임 | account |
 | | 접근자 명단 `shared.access` | 숨김 | 보임 | account |
