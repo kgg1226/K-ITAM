@@ -6,7 +6,7 @@ export const ko = {
   ...common,
 
   classTitle: '분류 관리',
-  classHelp: '대 · 중 · 소 3단계까지 만들 수 있습니다. 자산번호의 {분류} 자리에 코드가 들어갑니다.',
+  classHelp: '자산 분류 체계와 분류별 자산번호 규칙을 관리합니다.',
   classEmpty: '등록된 분류가 없습니다. 아래에서 대분류를 먼저 추가하세요.',
   colCode: '코드',
   colLevel: '단계',
@@ -41,7 +41,7 @@ export const ko = {
   } as Record<'INTO_ITSELF' | 'SAME_PARENT' | 'TOO_DEEP' | 'PARENT_HAS_ASSETS', string>,
 
   attrTitle: '속성 정의',
-  attrHelp: '여기 적은 칸이 자산 등록 화면과 목록 열과 내보내기 칼럼을 함께 만듭니다.',
+  attrHelp: '자산 등록 시 분류별로 입력받을 항목을 정의합니다.',
   attrEmpty: '이 분류에는 속성이 없습니다. 아래에서 첫 속성을 추가하세요.',
   attrPickClass: '분류를 먼저 고르세요.',
   attrClassGone: '고른 분류가 없습니다. 지워졌을 수 있습니다. 다시 고르세요.',

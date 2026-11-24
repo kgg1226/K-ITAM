@@ -22,7 +22,7 @@ export function Tabs({
           className={i.href === current ? 'tabs__on' : undefined}
           aria-current={i.href === current ? 'page' : undefined}
         >
-          {i.label}
+          {i.tab ?? i.label}
         </Link>
       ))}
     </nav>

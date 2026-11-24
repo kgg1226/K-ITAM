@@ -134,7 +134,7 @@ export default async function ContractListPage(props: {
                     </span>
                   </td>
                   <td className="num">
-                    {amount(c.amount)} {c.currency}
+                    {amount(c.amount, c.currency)}
                     {c.currency !== 'KRW' && c.fxRate && (
                       <small className="contracts__fx">
                         × {rate(c.fxRate)}

@@ -64,7 +64,7 @@ export default async function ContractDetailPage(props: {
         <div>
           <dt>{ko.colAmount}</dt>
           <dd className="contract__amount">
-            {amount(contract.amount)} {contract.currency}
+            {amount(contract.amount, contract.currency)}
           </dd>
         </div>
         {contract.currency !== 'KRW' && (

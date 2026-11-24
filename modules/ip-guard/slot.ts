@@ -6,7 +6,7 @@ export const slot: Slot = {
   id: 'ip-guard',
   layer: 2,
   navs: [
-    { label: '로그인 이력', href: '/settings/login-log', order: 96, can: canSeeLoginLog },
+    { label: '로그인 이력', href: '/settings/login-log', order: 96, can: canSeeLoginLog, icon: 'login' },
     // 접근 통제 한 흐름이라 탭으로 묶는다(04-ui "메뉴를 늘리는 대신 탭으로"). 차단을 보다가 목록을 고치러 간다.
     { label: 'IP 제한', href: '/settings/ip', order: 96.1, group: '/settings/login-log', can: canManageIpGuard },
   ],

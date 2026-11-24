@@ -5,8 +5,8 @@ export const ko = {
 
   // ── IP 제한 ────────────────────────────────────────
   ipTitle: 'IP 제한',
-  ipScope: '시스템 운영자 계정에만 걸리는 제한입니다. 직원은 어디서든 접속합니다.',
-  ipHelp: '허용 목록 밖에서 시스템 운영자로 로그인하거나 접속하면 막힙니다. 켜거나 목록을 고치면 15분 안에 확인해야 하고, 확인하지 않으면 저절로 꺼집니다 — 잘못 설정해 스스로 잠기는 사고를 막는 장치입니다.',
+  ipScope: '최고 관리자 계정에만 걸리는 제한입니다. 직원은 어디서든 접속합니다.',
+  ipHelp: '허용 목록 밖에서 최고 관리자로 로그인하거나 접속하면 막힙니다. 켜거나 목록을 고치면 15분 안에 확인해야 하고, 확인하지 않으면 저절로 꺼집니다 — 잘못 설정해 스스로 잠기는 사고를 막는 장치입니다.',
   ipState: { OFF: '꺼짐', PENDING: '확인 대기', ON: '켜짐' },
   ipTurnOn: 'IP 제한 켜기',
   ipTurnOff: 'IP 제한 끄기',
@@ -27,7 +27,7 @@ export const ko = {
 
   // ── 로그인 이력 ──────────────────────────────────────
   logTitle: '로그인 이력',
-  logHelp: '로그인 성공·실패·거부를 남깁니다. 최근 200건까지 보입니다. 보관은 1년입니다.',
+  logHelp: '로그인 성공 및 실패 내역을 기록합니다. 허용되지 않은 IP에서의 접속 시도도 함께 기록됩니다.',
   logColAt: '시각',
   logColAccount: '계정',
   logColIp: 'IP',
@@ -36,7 +36,7 @@ export const ko = {
   logResult: { SUCCESS: '성공', FAIL: '실패', BLOCKED: '거부' },
   logReason: {
     INVALID_EMAIL_OR_PASSWORD: '이메일 또는 비밀번호 틀림',
-    IP_NOT_ALLOWED: '허용 목록 밖 시스템 운영자',
+    IP_NOT_ALLOWED: '허용 목록 밖 최고 관리자',
     IP_BLOCKED: '차단된 IP',
   } as Record<string, string>,
   logNewDevice: '새 기기',

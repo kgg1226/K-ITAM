@@ -113,7 +113,7 @@ describe('월간 묶음 — 내보내기 한 번으로 증적 세 건 (완료 �
     const assets = table(files.get('자산 현황.csv')!)
     expect(assets.slice(1).map((r) => [r[1], r[5], r[8]])).toEqual([['업무 노트북', '사용 중', '홍길동']])
     // 변동 이력 — 등록·배정·폐기
-    expect(table(files.get('자산 변동 이력.csv')!).slice(1).map((r) => r[3]).sort()).toEqual(['배정', '등록', '등록', '폐기'].sort())
+    expect(table(files.get('자산 변동 이력.csv')!).slice(1).map((r) => r[3]).sort()).toEqual(['할당', '등록', '등록', '폐기'].sort())
     expect(table(files.get('폐기 자산.csv')!).slice(1).map((r) => r[2])).toEqual(['낡은 모니터'])
     const costs = table(files.get('계약·비용.csv')!)
     expect(costs.slice(1).map((r) => [r[0], r[9]])).toEqual([['Figma 연간', '100000']])

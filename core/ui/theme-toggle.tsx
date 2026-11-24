@@ -1,13 +1,20 @@
 'use client'
 import { useState } from 'react'
+import type { Theme } from '@/core/domain/theme'
+
+const CHOICES: { value: Theme; label: string }[] = [
+  { value: 'light', label: '라이트' },
+  { value: 'dark', label: '다크' },
+  { value: 'system', label: '기기 설정 따름' },
+]
 
 /**
- * 화면 테마 토글. 일반 설정 화면에 둔다 — 모듈에 넣으면 층 규칙에 걸린다(step-D D-6).
+ * 화면 테마 고르기(design-system "테마"). 일반 설정 화면에 둔다 — 모듈에 넣으면 층 규칙에 걸린다(step-D D-6).
  * 누른 쪽에 불이 바로 옮겨 가도록 고른 값을 들고 있는다.
  */
-export function ThemeToggle({ current }: { current: 'dark' | 'light' }) {
+export function ThemeToggle({ current }: { current: Theme }) {
   const [on, setOn] = useState(current)
-  async function set(theme: 'dark' | 'light') {
+  async function set(theme: Theme) {
     const res = await fetch('/api/me/theme', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -19,9 +26,18 @@ export function ThemeToggle({ current }: { current: 'dark' | 'light' }) {
     setOn(theme)
   }
   return (
-    <div className="seg">
-      <button type="button" className={on === 'dark' ? 'on' : ''} onClick={() => set('dark')}>어두움</button>
-      <button type="button" className={on === 'light' ? 'on' : ''} onClick={() => set('light')}>밝음</button>
+    <div className="seg" role="group" aria-label="화면 테마">
+      {CHOICES.map((c) => (
+        <button
+          key={c.value}
+          type="button"
+          className={on === c.value ? 'on' : ''}
+          aria-pressed={on === c.value}
+          onClick={() => set(c.value)}
+        >
+          {c.label}
+        </button>
+      ))}
     </div>
   )
 }
