@@ -9,7 +9,15 @@ import { ko } from '../locales/ko'
  * 켜기·끄기·확인과 허용 목록 편집. 저장할 때마다 서버가 "현재 IP 가 바뀐 목록에 있는가" 를
  * 다시 본다 — 여기서 미리 막는 것은 안내일 뿐이고 판단은 서버가 한다(03-flows 2).
  */
-export function IpGuardEditor({ dto }: { dto: IpGuardDto }) {
+export function IpGuardEditor({
+  dto, canManage, canAdd,
+}: {
+  dto: IpGuardDto
+  /** 켜기 · 끄기 · 확인 · 지우기 — 최고 관리자 전용(03-decisions 8-1). */
+  canManage: boolean
+  /** 허용 IP 추가 — 접속 보안 수정. */
+  canAdd: boolean
+}) {
   const router = useRouter()
   const [cidr, setCidr] = useState(dto.suggestedCidr ?? '')
   const [note, setNote] = useState('')
@@ -55,7 +63,7 @@ export function IpGuardEditor({ dto }: { dto: IpGuardDto }) {
           {dto.currentIp ? ko.ipCurrent(dto.currentIp) : ko.ipCurrentUnknown}
           {dto.currentIp && !dto.currentIpAllowed && <> — {ko.ipCurrentOutside}</>}
         </p>
-        <div className="ip-guard__toggle">
+        {canManage && <div className="ip-guard__toggle">
           {on ? (
             <button type="button" className="btn" disabled={busy !== ''}
               onClick={() => send('off', '/api/ip-guard/setting', 'PATCH', { enabled: false, version: dto.version })}>
@@ -67,7 +75,7 @@ export function IpGuardEditor({ dto }: { dto: IpGuardDto }) {
               {ko.ipTurnOn}
             </button>
           )}
-        </div>
+        </div>}
       </div>
 
       {dto.state === 'PENDING' && dto.pendingUntil && (
@@ -76,16 +84,18 @@ export function IpGuardEditor({ dto }: { dto: IpGuardDto }) {
             <b>{ko.ipPending(dto.pendingUntil)}</b>
             <p>{ko.ipPendingHelp}</p>
           </div>
-          <button type="button" className="btn btn--primary" disabled={busy !== ''}
-            onClick={() => send('confirm', '/api/ip-guard/setting', 'POST', { version: dto.version })}>
-            {ko.ipConfirm}
-          </button>
+          {canManage && (
+            <button type="button" className="btn btn--primary" disabled={busy !== ''}
+              onClick={() => send('confirm', '/api/ip-guard/setting', 'POST', { version: dto.version })}>
+              {ko.ipConfirm}
+            </button>
+          )}
         </div>
       )}
 
       {error && <p className="field-error" role="alert">{error}</p>}
 
-      <form className="ip-guard__add" onSubmit={add}>
+      {canAdd && <form className="ip-guard__add" onSubmit={add}>
         <label>
           <span>{ko.ipColCidr}</span>
           <input value={cidr} onChange={(e) => setCidr(e.target.value)} placeholder="203.0.113.0/24" required inputMode="decimal" />
@@ -95,7 +105,7 @@ export function IpGuardEditor({ dto }: { dto: IpGuardDto }) {
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={ko.ipNotePlaceholder} maxLength={60} />
         </label>
         <button type="submit" className="btn btn--primary" disabled={busy !== '' || cidr.trim() === ''}>{ko.add}</button>
-      </form>
+      </form>}
 
       {dto.entries.length === 0 ? (
         <p className="empty">{ko.ipEmpty}</p>
@@ -108,7 +118,7 @@ export function IpGuardEditor({ dto }: { dto: IpGuardDto }) {
                 <th>{ko.ipColNote}</th>
                 <th>{ko.ipColBy}</th>
                 <th>{ko.ipColAt}</th>
-                <th className="ip-guard__act">{ko.actions}</th>
+                {canManage && <th className="ip-guard__act">{ko.actions}</th>}
               </tr>
             </thead>
             <tbody>
@@ -118,12 +128,14 @@ export function IpGuardEditor({ dto }: { dto: IpGuardDto }) {
                   <td>{e.note ?? '—'}</td>
                   <td>{e.createdBy ?? '—'}</td>
                   <td className="num">{e.createdAt}</td>
-                  <td className="ip-guard__act">
-                    <button type="button" className="btn btn--sm btn--danger" disabled={busy !== ''}
-                      onClick={() => send(`del:${e.id}`, `/api/ip-guard/allow/${e.id}`, 'DELETE')}>
-                      {ko.remove}
-                    </button>
-                  </td>
+                  {canManage && (
+                    <td className="ip-guard__act">
+                      <button type="button" className="btn btn--sm btn--danger" disabled={busy !== ''}
+                        onClick={() => send(`del:${e.id}`, `/api/ip-guard/allow/${e.id}`, 'DELETE')}>
+                        {ko.remove}
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

@@ -1,7 +1,9 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { canManageCost, canSeeCost } from '@/core/domain/auth/policy'
+import {
+  canDeleteContract, canManageCost, canSeeCost,
+} from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { money } from '@/core/infra/money'
@@ -30,6 +32,12 @@ function requireRead(ctx: Ctx) {
 function requireManage(ctx: Ctx) {
   if (!canSeeCost(ctx)) throw new NotFound()
   if (!canManageCost(ctx)) throw new Forbidden()
+}
+
+/** 계약 · 결제 지우기는 `cost` 삭제다(07-permissions, 05-questions X-2). 조회가 없으면 위와 같이 404. */
+function requireDelete(ctx: Ctx) {
+  if (!canSeeCost(ctx)) throw new NotFound()
+  if (!canDeleteContract(ctx)) throw new Forbidden()
 }
 
 const MAX_MONEY = 10 ** 12
@@ -640,7 +648,7 @@ export async function archiveContract(
  * 함께 지워도 잃을 숫자가 없다 (03-flows 12). 결제가 있으면 해지를 쓴다.
  */
 export async function deleteContract(ctx: Ctx, id: string): Promise<void> {
-  requireManage(ctx)
+  requireDelete(ctx)
   await prisma.$transaction(async (tx) => {
     const before = await tx.contract.findUnique({ where: { id } })
     if (!before) throw new NotFound(id)
@@ -827,7 +835,7 @@ export async function updatePayment(
 
 /** 삭제. 월 환산이 물고 있으면 DB 가 막는다 — 보존 표시가 조용히 풀리지 않게. */
 export async function deletePayment(ctx: Ctx, id: string): Promise<void> {
-  requireManage(ctx)
+  requireDelete(ctx)
   await prisma.$transaction(async (tx) => {
     const before = await tx.payment.findUnique({
       where: { id },

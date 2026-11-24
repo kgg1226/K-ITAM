@@ -1,4 +1,5 @@
 import { requireCtx } from '@/core/auth/require-ctx'
+import { canExport } from '@/core/domain/auth/policy'
 import { fileSize } from '@/core/domain/file-size'
 import { orNotFound } from '@/core/http/page-guard'
 import { listExports } from '../service'
@@ -53,11 +54,12 @@ export default async function ExportsPage() {
         </div>
       )}
 
-      <div className="card exports__manual">
+      {/* 수동 생성은 export 수정 — 목록만 보는 사람(조회)에게는 그리지 않는다(05-questions U3-9) */}
+      {canExport(ctx) && <div className="card exports__manual">
         <h2>{ko.exportManualTitle}</h2>
         <p className="form-help">{ko.exportManualHelp}</p>
         {missing.length === 0 ? <p className="empty">{ko.exportManualNone}</p> : <ManualExport periods={missing} />}
-      </div>
+      </div>}
 
       <p className="form-help">{ko.exportRetention}</p>
     </section>

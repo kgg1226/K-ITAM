@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { canJudgeLoss } from '@/core/domain/auth/policy'
 import { orNotFound } from '@/core/http/page-guard'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
@@ -16,6 +17,8 @@ export default async function IncidentsPage(props: { params: Promise<{ locale: s
   const ctx = await requireCtx()
   const { locale } = await props.params
   const { awaiting, lost, recent } = await orNotFound(listIncidents(ctx))
+  // 목록은 loss 조회, 판정 · 되찾음 단추는 loss 수정(05-questions U3-9)
+  const judge = canJudgeLoss(ctx)
 
   const cause = (r: IncidentRowDto) =>
     r.incidentStatus === 'INVESTIGATING' && !r.reportNote ? ko.lossAuditCause : (r.reportNote ?? '—')
@@ -51,7 +54,7 @@ export default async function IncidentsPage(props: { params: Promise<{ locale: s
                   </td>
                   <td><span className={`chip chip--${r.incidentStatus.toLowerCase()}`}>{ko.incidentStatus[r.incidentStatus]}</span></td>
                   <td>{cause(r)}{r.reportedAt && <span className="form-help"> {r.reportedAt}</span>}</td>
-                  <td><JudgeForm assetId={r.assetId} version={r.version} mode="judge" /></td>
+                  <td>{judge ? <JudgeForm assetId={r.assetId} version={r.version} mode="judge" /> : '—'}</td>
                 </tr>
               ))}
             </tbody>
@@ -70,7 +73,7 @@ export default async function IncidentsPage(props: { params: Promise<{ locale: s
                     <Link href={`/${locale}/assets/${r.assetId}`} className="mono">{r.assetNo}</Link>
                     <span className="incidents__name">{r.name}</span>
                   </td>
-                  <td><JudgeForm assetId={r.assetId} version={r.version} mode="recover" /></td>
+                  <td>{judge ? <JudgeForm assetId={r.assetId} version={r.version} mode="recover" /> : '—'}</td>
                 </tr>
               ))}
             </tbody>

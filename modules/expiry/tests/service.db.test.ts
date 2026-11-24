@@ -8,9 +8,11 @@ import { createSoftware } from '@/modules/account/service'
 import { createContract } from '@/modules/cost/service'
 import { registerAsset } from '@/modules/lifecycle/service'
 import { upsertHwSupport } from '@/modules/eol/service'
-import { getExpiryDigest, runDailyExpiry, SYSTEM_CTX } from '../service'
+import { getExpiryDigest, runDailyExpiry } from '../service'
+import { SYSTEM_CTX } from '@/core/domain/auth/ctx'
+import { asUser } from '@/tests/ctx'
 
-const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
+const user: Ctx = asUser('u-user')
 
 beforeEach(clean)
 afterAll(async () => { await clean(); await prisma.$disconnect() })

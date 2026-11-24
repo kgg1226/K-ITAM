@@ -251,7 +251,7 @@ flowchart TD
 | 하드웨어 상위 OS 지원 | `HW_SUPPORT_CREATE` `HW_SUPPORT_UPDATE` `HW_SUPPORT_DELETE` |
 | 설정 | `SETTING_UPDATE` |
 | 권한 | `PERMISSION_CHANGE` |
-| 로그인 계정 | `LOGIN_LOCK` — 퇴사로 로그인을 막았다 · `LOGIN_MASK` — 파기로 계정의 이름 · 이메일을 가렸다 · `PASSWORD_RESET` — 서버 명령으로 임시 비밀번호를 냈다 · `LOGIN_UNLOCK` — 퇴사를 되돌려 막음을 풀었다(18 · 19). 넷 다 이름 · 이메일 · 비밀번호를 적지 않는다 |
+| 로그인 계정 | `LOGIN_LOCK` — 퇴사로, 또는 사람의 최고 관리자가 생겨 설치 때의 기본 계정을 로그인을 막았다(18 · 22) · `LOGIN_MASK` — 파기로 계정의 이름 · 이메일을 가렸다 · `PASSWORD_RESET` — 서버 명령으로 임시 비밀번호를 냈다 · `LOGIN_UNLOCK` — 퇴사를 되돌려 막음을 풀었다(18 · 19) · `USER_CREATE` — 권한 부여로 로그인 계정을 만들었다 · `USER_PASSWORD_REISSUE` — 최고 관리자가 임시 비밀번호를 다시 발급했다(22, 2026-11-24 05-questions U3-3). 모두 이름 · 이메일 · 비밀번호를 적지 않는다 |
 | IP 제한 | `IP_GUARD_UPDATE` `IP_GUARD_CONFIRM` `IP_ALLOW_ADD` `IP_ALLOW_REMOVE` |
 | 자동 차단 | `BLOCK_RELEASE` `BLOCK_PERMANENT` |
 | 실사 회차 | `AUDIT_ROUND_OPEN` `AUDIT_ROUND_CLOSE` |
@@ -802,24 +802,24 @@ flowchart TB
   F -- "그 밖의 종류" --> D["보낼 곳 없음 — 기록으로 끝"]
 ```
 
-**알림 종류와 받을 수 있는 사람.** 받는 계정은 그 종류를 **볼 권한이 있는 사람**에서만 고른다(E-3). 2026-11-23 부터 역할 대신 07-permissions 의 **권한 항목**으로 판단한다 — 아래 표의 "따르는 행" 이 요구하는 항목의 권한이 있으면 받을 수 있다. 아무 권한이 없는 일반 사용자는 관리 책임자가 아닌 한 알림을 받지 않는다.
+**알림 종류와 받을 수 있는 사람.** 받는 계정은 그 종류를 **볼 권한이 있는 사람**에서만 고른다(E-3). 2026-11-23 부터 역할 대신 07-permissions 의 **권한 항목**으로 판단한다 — 아래 표의 "받을 수 있는 권한" 칸의 항목 · 단계 이상이면 받을 수 있다(위 단계가 아래를 포함한다). 그 칸이 정본이고 코드의 `RECEIVE_AREA`(`core/domain/auth/policy.ts`)와 `tests/arch/notify.test.ts` 가 맞댄다(2026-11-24, 05-questions U3-10). "따르는 행" 칸은 그 단계를 고른 까닭이다. 아무 권한이 없는 일반 사용자는 관리 책임자가 아닌 한 알림을 받지 않는다.
 
-| 종류 | 화면의 말 | 받을 수 있는 사람 (2026-11-19 의 역할 이름 그대로) | 따르는 07-permissions 행 | Slack(기본) |
+| 종류 | 화면의 말 | 받을 수 있는 권한 (2026-11-24, 05-questions U3-10) | 따르는 07-permissions 행 | Slack(기본) |
 |---|---|---|---|---|
-| `LOST_REPORTED` | 분실 신고 | 자산 담당자 · 시스템 운영자 | 분실 판정 | 보냄 |
-| `WIPE_REQUIRED` | 초기화 필요 | 자산 담당자 · 시스템 운영자 | 초기화 완료 | 보냄 |
-| `AUDIT_ESCALATED` | 실사 조사 대상 | 자산 담당자 · 시스템 운영자 | 실사 진행 | 보냄 |
-| `IP_BLOCKED` | IP 자동 차단 | 시스템 운영자 | IP 제한 설정 | 보냄 |
-| `NEW_DEVICE` | 새 기기 로그인 | 시스템 운영자 | 로그인 이력 조회 | 보냄 |
-| `EXPORT_FAILED` | 월간 내보내기 실패 | 자산 담당자 · 시스템 운영자 | 월간 내보내기 조회·생성·내려받기 | — |
-| `EOL_SCHEMA` | OS 종료일 수집 실패 | 자산 담당자 · 시스템 운영자 | 하드웨어 상위 OS 등록·수정 | — |
-| `EXPIRY_DAILY` | 만료 알림 | 자산 담당자 · 시스템 운영자 | 비용 조회 — 계약 갱신이 들어 있다 | — |
-| `EXPORT_READY` | 월간 내보내기 준비됨 | 자산 담당자 · 시스템 운영자 | 월간 내보내기 조회·생성·내려받기 | — |
-| `PERSON_RETENTION` | 보유기간 경과 | 시스템 운영자 | 퇴사 처리·파기 | — |
+| `LOST_REPORTED` | 분실 신고 | `loss` 수정 | 분실 판정 | 보냄 |
+| `WIPE_REQUIRED` | 초기화 필요 | `asset` 수정 | 초기화 완료 | 보냄 |
+| `AUDIT_ESCALATED` | 실사 조사 대상 | `asset` 수정 | 실사 진행 | 보냄 |
+| `IP_BLOCKED` | IP 자동 차단 | `access_security` 수정 | IP 제한 설정 | 보냄 |
+| `NEW_DEVICE` | 새 기기 로그인 | `login_log` 조회 | 로그인 이력 조회 | 보냄 |
+| `EXPORT_FAILED` | 월간 내보내기 실패 | `export` 수정 | 월간 내보내기 조회·생성·내려받기 | — |
+| `EOL_SCHEMA` | OS 종료일 수집 실패 | `asset` 수정 | 하드웨어 상위 OS 등록·수정 | — |
+| `EXPIRY_DAILY` | 만료 알림 | `cost` 조회 | 비용 조회 — 계약 갱신이 들어 있다 | — |
+| `EXPORT_READY` | 월간 내보내기 준비됨 | `export` 수정 | 월간 내보내기 조회·생성·내려받기 | — |
+| `PERSON_RETENTION` | 보유기간 경과 | 최고 관리자 | 퇴사 처리·파기 | — |
 
 **단계 U 에서 더할 알림**(2026-11-23). 위 표는 `tests/arch/notify.test.ts` 가 코드의 종류와 맞대므로 지금 코드 상태로 둔다. 두 종류를 코드에 더하는 작업(U-5)이 아래 줄을 위 표로 옮긴다(옮길 때 앞의 두 칸 순서를 위 표에 맞춘다 — 가드는 종류가 첫 칸인 줄만 읽는다) — 이름 칸에는 날짜를 붙이지 않는다(05-questions X-6).
 
-| 화면의 말 | 종류 | 받을 수 있는 사람 | 따르는 07-permissions 행 | Slack(기본) |
+| 화면의 말 | 종류 | 받을 수 있는 권한 | 따르는 07-permissions 행 | Slack(기본) |
 |---|---|---|---|---|
 | 할당·해제 요청 | `ACCOUNT_REQUEST` | **그 소프트웨어의 관리 책임자.** 없으면 `software` 관리 권한자 가운데 받는 계정으로 정한 사람, 그도 없으면 최고 관리자 | 계정 할당·해제 | — |
 | 관리 책임자 처리 내역 | `MANAGER_ACTION` | **최고 관리자 전원** (끌 수 없다) | 권한 관리 | — |

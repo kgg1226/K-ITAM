@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { NOTIFY_KINDS, isNotifyKind, slackKindsOf, slackText } from './kinds'
-import { canReceiveNotification } from '../auth/policy'
-import type { Role } from '../auth/ctx'
-
-const as = (role: Role) => ({ userId: 'u', role, personId: null })
+import { canReceive } from '../auth/policy'
+import { ASSET_MANAGER, asCtx, asSuper, asUser } from '@/tests/ctx'
 
 describe('알림 종류(03-flows 17)', () => {
   it('앱이 만드는 알림은 10종이다', () => {
@@ -43,17 +41,17 @@ describe('Slack 으로 가는 글 — 종류 · 건수 · 알림함 주소만(5-
   })
 })
 
-describe('받을 수 있는 역할 — 볼 권한이 있는 역할만(E-3)', () => {
-  it('일반 임직원은 어떤 알림도 받지 않는다', () => {
-    for (const k of NOTIFY_KINDS) expect(canReceiveNotification(as('USER'), k), k).toBe(false)
+describe('받을 수 있는 사람 — 볼 권한이 있는 사람만(E-3, 2026-11-23 부터 권한 항목으로)', () => {
+  it('아무 권한도 없는 일반 임직원은 어떤 알림도 받지 않는다', () => {
+    for (const k of NOTIFY_KINDS) expect(canReceive(asUser('u'), k), k).toBe(false)
   })
 
-  it('시스템 운영자는 모든 종류를 받을 수 있다', () => {
-    for (const k of NOTIFY_KINDS) expect(canReceiveNotification(as('SUPERADMIN'), k), k).toBe(true)
+  it('최고 관리자는 모든 종류를 받을 수 있다', () => {
+    for (const k of NOTIFY_KINDS) expect(canReceive(asSuper('u'), k), k).toBe(true)
   })
 
-  it('IP 자동 차단 · 새 기기 로그인 · 보유기간 경과는 자산 담당자가 받지 못한다', () => {
-    const operatorOnly = NOTIFY_KINDS.filter((k) => !canReceiveNotification(as('ADMIN'), k))
+  it('자산 담당자 기본값은 옛 ADMIN 과 같은 종류를 받는다 — IP 자동 차단 · 새 기기 로그인 · 보유기간 경과만 못 받는다', () => {
+    const operatorOnly = NOTIFY_KINDS.filter((k) => !canReceive(asCtx('u', ASSET_MANAGER), k))
     expect(operatorOnly).toEqual(['IP_BLOCKED', 'NEW_DEVICE', 'PERSON_RETENTION'])
   })
 })

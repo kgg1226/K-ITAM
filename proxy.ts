@@ -3,7 +3,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { clientIp } from '@/core/http/client-ip'
-import { DENIED_CODE, DENIED_MESSAGE, isAllowlisted, isBlockedIp, isOutsideAllowlist, roleCtx } from '@/core/app/access/guard'
+import { DENIED_CODE, DENIED_MESSAGE, isAllowlisted, isBlockedIp, isOutsideAllowlist } from '@/core/app/access/guard'
 import { createAutoBlock, isBurst, noteSignInAttempt } from '@/core/app/access/burst'
 
 // /api/health 는 배포가 로그인 없이 부른다(step-9). 본문은 ok/down 한 마디다.
@@ -52,9 +52,9 @@ export async function proxy(req: NextRequest) {
   //     그러지 않으면 목록 밖에서 훔친 세션으로 비밀번호 변경 같은 인증 api 를 부를 수 있다.
   const session = await auth.api.getSession({ headers: req.headers })
 
-  // 3 · IP 제한 — 시스템 운영자 세션만(03-flows 2). 로그인 전에는 역할을 모르므로 세션 뒤에 둔다.
-  //     목록 밖 로그인 자체는 lib/auth.ts 의 훅이 비밀번호를 확인한 뒤 거부한다.
-  if (session && (await isOutsideAllowlist(roleCtx(session.user.id, (session.user as { role?: string }).role), ip))) {
+  // 3 · IP 제한 — 제한 대상(최고 관리자 · 지정한 사람)의 세션만(03-flows 2 · 03-decisions 7-8). 로그인 전에는
+  //     누구인지 모르므로 세션 뒤에 둔다. 목록 밖 로그인 자체는 lib/auth.ts 의 훅이 비밀번호를 확인한 뒤 거부한다.
+  if (session && (await isOutsideAllowlist({ userId: session.user.id, role: (session.user as { role?: string }).role }, ip))) {
     return denied(pathname)
   }
 

@@ -9,8 +9,9 @@ import { assetActionsOf } from '@/core/slots'
 import { createPerson } from '@/modules/directory/service'
 import { registerAsset, runAction } from '@/modules/lifecycle/service'
 import { confirmLoss, dismissLoss, getReportTarget, listIncidents, reportLoss } from '../service'
+import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
-const admin: Ctx = { userId: 'u-admin', role: 'ADMIN', personId: null }
+const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
 
 beforeEach(cleanDb)
 afterAll(async () => { await cleanDb(); await prisma.$disconnect() })
@@ -23,7 +24,7 @@ async function held() {
     osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
   })
   await runAction(admin, { id: a.id, action: 'ASSIGN', holderId: p.id })
-  const user: Ctx = { userId: `u-${p.id}`, role: 'USER', personId: p.id }
+  const user: Ctx = asUser(`u-${p.id}`, p.id)
   return { personId: p.id, assetId: a.id, user }
 }
 

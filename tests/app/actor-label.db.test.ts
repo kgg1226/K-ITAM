@@ -8,6 +8,7 @@ import { actorLabeler, actorNameLabeler } from '@/core/app/account/names'
 import { exportChangesCsv, getChange, listChanges } from '@/core/app/record/change-log'
 import { createClass } from '@/modules/classification/service'
 import { getAsset, registerAsset } from '@/modules/lifecycle/service'
+import { OLD_ADMIN, asCtx } from '@/tests/ctx'
 
 // 계정 표(user)는 cleanDb 가 지우지 않는다(시드의 시스템 운영자). 이 파일이 만든 것만 지운다.
 const IDS = ['u-actor-named', 'u-actor-noname']
@@ -24,8 +25,8 @@ afterAll(async () => {
   await prisma.$disconnect()
 })
 
-const named: Ctx = { userId: 'u-actor-named', role: 'ADMIN', personId: null }
-const gone: Ctx = { userId: '0f1e2d3c-aaaa-bbbb-cccc-000000000000', role: 'ADMIN', personId: null }
+const named: Ctx = asCtx('u-actor-named', OLD_ADMIN)
+const gone: Ctx = asCtx('0f1e2d3c-aaaa-bbbb-cccc-000000000000', OLD_ADMIN)
 const blank = {
   serial: null, attrs: {}, model: null, osProduct: null,
   osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,

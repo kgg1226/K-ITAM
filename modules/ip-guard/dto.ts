@@ -24,6 +24,8 @@ export type IpGuardDto = {
   currentIpAllowed: boolean
   /** 추가 칸에 미리 채울 값. 현재 IP 에 `/32` 를 붙인 것(03-flows 2 "현재 IP 자동 입력"). */
   suggestedCidr: string | null
+  /** 제한 대상의 수 — 최고 관리자와 지정 대상(03-decisions 7-8). 지정은 최고 관리자 설정 › 사용자별 권한에서 한다. */
+  restricted: { superadmins: number; listed: number }
   entries: IpAllowDto[]
 }
 

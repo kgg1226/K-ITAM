@@ -9,6 +9,7 @@ import { Invalid, NotFound } from '@/core/domain/errors'
 import { registerAsset } from '@/modules/lifecycle/service'
 import { confirmEol, listEolAssets, listHwSupport, deleteHwSupport, upsertHwSupport } from '../service'
 import { listEolDue } from '../reads'
+import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
 /**
  * 이력 기록을 일부러 실패시키는 스위치. 켜지 않으면 진짜 `writeChangeLog` 가 돈다.
@@ -27,8 +28,8 @@ vi.mock('@/core/app/record/change-log', async (importOriginal) => {
 })
 afterEach(() => { logFault.on = false })
 
-const admin: Ctx = { userId: 'u-admin', role: 'ADMIN', personId: null }
-const user: Ctx = { userId: 'u-user', role: 'USER', personId: null }
+const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
+const user: Ctx = asUser('u-user')
 
 function addDays(day: string, n: number): string {
   const d = new Date(`${day}T00:00:00.000Z`)
@@ -300,7 +301,7 @@ describe('하드웨어 상위 OS 지원 — 변경 이력 (절대 규칙 6)', ()
 
   it('삭제 뒤에도 옛 maxOs 와 지운 사람을 읽을 수 있다 (R-2)', async () => {
     // 행이 사라지면 그 안의 updatedBy 도 사라진다. 이력이 유일한 근거다.
-    const other: Ctx = { userId: 'u-other-admin', role: 'ADMIN', personId: null }
+    const other: Ctx = asCtx('u-other-admin', OLD_ADMIN)
     const hw = await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
     await deleteHwSupport(other, hw.id)
 

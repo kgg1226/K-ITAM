@@ -1,4 +1,5 @@
 import type { NotifyKind } from '@/core/domain/notify/kinds'
+import type { Area, Level, Role } from '@/core/domain/auth/ctx'
 // 여러 모듈이 함께 쓰는 라벨 — rulebook/04-ui "라벨".
 //
 // 모듈 locales 는 `...common` 으로 펼쳐 합친다. **여기 있는 열쇠를 모듈에 다시 적지 않는다.**
@@ -126,7 +127,27 @@ export const authText = {
 } as const
 
 /** 역할의 화면 말(06-glossary "사람과 조직"). 받는 계정 정하기 · 프로필 메뉴가 같은 말을 쓴다. */
-export const ROLE_LABEL: Record<string, string> = { ADMIN: '자산 담당자', SUPERADMIN: '최고 관리자', USER: '일반 사용자' }
+export const ROLE_LABEL: Record<Role, string> = { SUPERADMIN: '최고 관리자', USER: '일반 사용자' }
+
+/** 권한 항목의 화면 이름(07-permissions "권한 항목과 단계", 시안 SuperAdminUsers · SuperAdminGroups). */
+export const AREA_LABEL: Record<Area, string> = {
+  asset: '자산',
+  loss: '분실 판정',
+  software: '소프트웨어 · 계정',
+  cost: '비용 · 계약',
+  export: '내보내기',
+  directory: '임직원 · 조직',
+  job_grade: '직무 및 보안 등급',
+  classification: '분류 · 속성 정의',
+  change_log: '변경 이력',
+  login_log: '로그인 이력',
+  company: '회사 정보',
+  notify: '알림 · Slack',
+  access_security: '접속 보안',
+}
+
+/** 권한 단계의 화면 이름. 위 단계가 아래를 포함한다(03-decisions 7-1). */
+export const LEVEL_LABEL: Record<Level, string> = { 0: '없음', 1: '조회', 2: '수정', 3: '삭제' }
 
 /**
  * 우상단 — 알림 종 버튼과 프로필 메뉴(screens.md "공통 뼈대", rulebook 04-ui). 모듈이 아닌 코어 조각이라 여기 둔다.
@@ -164,11 +185,10 @@ export const inboxText = {
   // 받는 계정 정하기 — 시스템 운영자에게만 보인다(E-6)
   receiversTitle: '받는 계정 정하기',
   receiversHelp:
-    '알림 종류마다 받을 계정을 고릅니다. 그 알림을 볼 권한이 있는 역할의 계정만 고를 수 있습니다. 저장하면 다음 알림부터 새 계정이 받고, 이미 들어간 알림은 그대로입니다.',
+    '알림 종류마다 받을 계정을 고릅니다. 그 알림을 볼 권한이 있는 계정만 고를 수 있습니다. 저장하면 다음 알림부터 새 계정이 받고, 이미 들어간 알림은 그대로입니다.',
   colKind: '종류',
-  colRoles: '받을 수 있는 역할',
+  colRoles: '받을 수 있는 권한',
   colReceivers: '받는 계정',
-  role: ROLE_LABEL,
   fallback: '아무도 고르지 않으면 최고 관리자가 받습니다.',
   fallbackNow: '지금은 최고 관리자가 받습니다.',
   noCandidate: '받을 수 있는 계정이 없습니다.',
@@ -176,3 +196,137 @@ export const inboxText = {
   saved: '저장했습니다. 다음 알림부터 적용됩니다.',
 } as const
 
+
+/** 권한 항목의 설명 한 줄 — 시안 SuperAdminUsers · SuperAdminGroups 의 항목 아래 글. */
+export const AREA_HELP: Partial<Record<Area, string>> = {
+  asset: '등록 · 수정 · 할당 · 첨부',
+  loss: '분실 신고의 판정과 종결',
+  software: '플랜 · 계정 할당과 해제',
+  cost: '구매가 · 계약 금액 포함',
+  export: '심사용 기록 내려받기',
+  classification: '자산번호 규칙 포함',
+  login_log: '접속 IP · 기기 정보 포함',
+  company: '회사명 · 아이콘',
+  notify: '알림 수신 계정 · Slack 발송',
+  access_security: '접속 허용 IP · 세션 유지 시간',
+}
+
+/** 항목별 권한 표의 묶음(시안의 업무 · 조직 설정 · 기록 · 관리자 설정). 순서는 AREAS 와 같다. */
+export const AREA_SECTIONS: { label: string; areas: Area[] }[] = [
+  { label: '업무', areas: ['asset', 'loss', 'software', 'cost', 'export'] },
+  { label: '조직 설정', areas: ['directory', 'job_grade', 'classification'] },
+  { label: '기록', areas: ['change_log', 'login_log'] },
+  { label: '관리자 설정', areas: ['company', 'notify', 'access_security'] },
+]
+
+/** 최고 관리자 설정(screens.md "최고 관리자 설정", 시안 v1.6 SuperAdminUsers · SuperAdminGroups). */
+export const adminText = {
+  title: '최고 관리자 설정',
+  help: '사용자별 관리 권한과 권한 그룹, 정보 공개 범위를 관리합니다. 이 화면은 최고 관리자만 볼 수 있습니다.',
+  holders: '관리 권한이 있는 사람',
+  grant: '권한 부여',
+  holdersHelp:
+    '관리 권한이 없는 임직원은 일반 사용자로 로그인합니다. 일반 사용자는 본인에게 할당된 자산과 계정, 그리고 소프트웨어의 전체 좌석·남은 좌석 같은 기본 정보를 볼 수 있으며, 누가 사용하는지는 볼 수 없습니다. 특정 자산의 관리 책임자는 권한 그룹과 별개로 그 자산에 대해서만 관리 권한을 가집니다.',
+  superadmin: '최고 관리자',
+  noGroup: '권한 그룹 없음',
+  locked: '퇴사 · 로그인 막음',
+  pick: '왼쪽에서 사람을 고르십시오.',
+  groupsLabel: '권한 그룹',
+  addGroup: '그룹 추가',
+  removeGroup: (name: string) => `${name} 빼기`,
+  managerLabel: '관리 책임자',
+  managerHelp: '각 자산의 상세 화면에서 지정합니다.',
+  managerNone: '맡은 객체가 없습니다.',
+  managerKind: { asset: '하드웨어', software: '소프트웨어', shared: '공용 계정' } as const,
+  counts: { delete: '삭제', edit: '수정', read: '조회', none: '없음' },
+  countsHelp: '현재 실제로 사용할 수 있는 권한입니다.',
+  areaTitle: '항목별 권한',
+  colArea: '항목',
+  colLevel: '권한',
+  colSource: '권한 그룹',
+  ownGrant: '개별 추가',
+  superOnly: '최고 관리자 전용',
+  permAdmin: '권한 관리',
+  permAdminHelp: '사용자별 권한 · 권한 그룹',
+  cannotAssign: '할당할 수 없음',
+  superOnlyHelp: '최고 관리자만 사용할 수 있습니다.',
+  superRow: '모든 권한 · 권한 관리',
+  setSuper: '최고 관리자로 지정',
+  unsetSuper: '최고 관리자에서 해제',
+  superWillSet: '저장하면 최고 관리자로 지정합니다.',
+  superWillUnset: '저장하면 최고 관리자에서 해제합니다.',
+  superHelp: '변경 사유를 적고 저장하면 이 사용자의 로그인 세션이 끊깁니다. 마지막 한 명은 해제할 수 없습니다.',
+  superConfirm: (name: string, on: boolean) =>
+    on
+      ? `${name} 님을 최고 관리자로 지정합니다. 이 사람의 로그인 세션이 끊기고, 처음 지정하는 사람이면 설치 때의 기본 계정은 로그인이 막힙니다. 계속하시겠습니까?`
+      : `${name} 님을 최고 관리자에서 해제합니다. 이 사람의 로그인 세션이 끊깁니다. 계속하시겠습니까?`,
+  ipRow: 'IP 제한 적용',
+  ipRowHelp: '허용된 IP 에서만 로그인',
+  ipOn: '적용',
+  ipOff: '적용 안 함',
+  ipAlways: '최고 관리자 계정은 항상 적용됩니다.',
+  ipOutsideConfirm: '이 사람의 최근 로그인 IP 가 허용 목록 밖입니다. 대상으로 넣으면 다음 로그인부터 막힙니다. 계속하시겠습니까?',
+  levelsHelp:
+    '단계는 없음 · 조회 · 수정 · 삭제이며, 위 단계는 아래 단계를 모두 포함합니다. 줄이 그어진 단계는 그 항목에 없는 단계입니다. 실제 권한은 소속 그룹의 권한과 개별 추가 권한 중 높은 쪽을 따릅니다. 그룹에서 받은 권한을 개인별로 낮출 수는 없으며, 낮추려면 그룹을 변경하십시오.',
+  superAll: '최고 관리자는 모든 항목의 최고 단계를 갖습니다. 그룹과 개별 권한은 바꾸지 않습니다.',
+  reason: '변경 사유 (필수)',
+  reasonUserPlaceholder: '예: 2026년 비용 정산 업무 지원',
+  reasonGroupPlaceholder: '예: 자산 담당자의 비용 조회 업무 추가',
+  reasonHelp: '권한을 변경하면 변경자, 일시, 변경 내용, 사유를 권한 변경 기록에 남기며 5년간 보관합니다.',
+  cancel: '취소',
+  save: '저장',
+  saved: '저장했습니다. 다음 요청부터 적용됩니다.',
+  failed: '처리하지 못했습니다.',
+  reissue: '임시 비밀번호 다시 발급',
+  reissueConfirm: '임시 비밀번호를 새로 만듭니다. 이 사람의 로그인 세션이 끊기고, 다음 로그인 때 비밀번호를 바꿔야 합니다. 계속하시겠습니까?',
+  tempTitle: '임시 비밀번호',
+  tempHelp: '이 화면을 닫으면 다시 볼 수 없습니다. 본인에게만 전달하고, 첫 로그인 때 바꾸게 하십시오.',
+  tempNone: '이미 로그인 계정이 있어 임직원과 잇기만 했습니다. 아래에서 권한을 주십시오.',
+  mustChange: '임시 비밀번호 — 아직 바꾸지 않음',
+  grantTitle: '권한 부여',
+  grantHelp: '임직원을 고르면 그 이메일의 로그인 계정을 찾고, 없으면 임시 비밀번호로 만듭니다.',
+  grantPick: '임직원',
+  grantPickNone: '고르십시오',
+  grantHasAccount: '계정 있음',
+  grantDo: '계정 확인 · 만들기',
+  close: '닫기',
+  // 권한 그룹
+  groupList: '권한 그룹',
+  newGroup: '새 그룹 만들기',
+  builtIn: '기본 제공',
+  readOnly: '조회 전용',
+  people: (n: number) => `${n}명`,
+  groupsHelp: '권한 그룹은 자주 쓰는 권한 묶음을 한 번에 부여하기 위한 것입니다. 기본 제공 그룹도 이름과 권한을 수정할 수 있습니다.',
+  groupName: '그룹 이름',
+  groupDesc: '설명',
+  members: '소속 인원',
+  addMember: '인원 추가',
+  removeMember: (name: string) => `${name} 빼기`,
+  groupPerms: '그룹 권한',
+  groupPermsHelp: '노란색 행은 저장하지 않은 변경입니다.',
+  preview: '저장 전 확인',
+  previewDo: '바뀌는 사람 보기',
+  previewCount: (n: number) => `저장하면 소속 인원 ${n}명의 권한이 함께 변경됩니다.`,
+  previewNone: '실제 권한이 바뀌는 사람이 없습니다.',
+  colName: '이름',
+  colBefore: '변경 전',
+  colAfter: '변경 후',
+  noChange: '변경 없음',
+  copy: '그룹 복제',
+  copyName: (name: string) => `${name} 복사본`,
+  remove: '그룹 삭제',
+  removeBlocked: '소속 인원이 있는 그룹은 삭제할 수 없습니다.',
+  removeConfirm: (name: string) => `"${name}" 그룹을 삭제합니다. 계속하시겠습니까?`,
+  // 권한 변경 기록
+  logTitle: '권한 변경 기록',
+  logHelp: '권한을 바꿀 때마다 누가 · 언제 · 무엇을 · 왜 바꿨는지 남습니다. 5년 보관합니다.',
+  logEmpty: '권한 변경 기록이 없습니다.',
+  colAt: '일시',
+  colBy: '변경자',
+  colKind: '종류',
+  colTarget: '대상',
+  colReason: '사유',
+  showDiff: '전 · 후 보기',
+  exportCsv: '실제 권한 내보내기',
+  exportHelp: '사람마다 실제 권한과 그 근거(권한 그룹 · 개별 추가 · 관리 책임자)를 CSV 로 내려받습니다. 연 1회 권한 검토의 증적입니다.',
+} as const

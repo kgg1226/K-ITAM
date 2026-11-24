@@ -235,8 +235,8 @@ userId, personId?, reason, lockedAt, lockedBy?. **기본 키는 userId** — 한
 |---|---|
 | `userId` | 막은 로그인 계정(`user.id`). 외래 키를 걸지 않는다 — `user` 는 Better Auth 가 다시 만드는 표다(`notification_receiver` 와 같다) |
 | `personId` | 막게 된 사람(`person.id`). 기록용 |
-| `reason` | 지금은 `PERSON_LEFT` 하나다 |
-| `lockedBy` | 퇴사 처리한 시스템 운영자의 `user.id` |
+| `reason` | `PERSON_LEFT`(퇴사 처리) · `DEFAULT_ACCOUNT`(사람의 최고 관리자가 생겨 설치 때의 기본 계정을 막음 — 03-flows 22, 03-decisions 8-2, 2026-11-24 단계 U-3) |
+| `lockedBy` | 막은 최고 관리자의 `user.id` |
 
 `user` 표에 칸을 더하지 않는 까닭은 `auth.prisma` 머리의 "손으로 고치지 않는다" 다. 로그인 거부는 로그인 뒤처리(`core/app/access/sign-in.ts`)가 이 표를 보고 한다.
 
