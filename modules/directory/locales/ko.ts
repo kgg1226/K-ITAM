@@ -34,8 +34,8 @@ export const ko = {
   colPeople: '인원',
 
   roleTitle: '직무 및 보안 등급',
-  // 시안의 설명문에서 "기본 라이선스" 부분은 그 기능을 만드는 U-8 에서 옮긴다(05-questions U1-2).
-  roleHelp: '직무마다 보안 등급을 지정합니다. 보안 등급은 C · I · A 세 점수의 합으로 정해지며, 자산을 사용자에게 할당하면 그 사용자 직무의 보안 등급이 자산에 그대로 적용됩니다.',
+  // 시안의 설명문 — "기본 라이선스" 부분은 그 기능을 만든 U-8 에서 옮겼다(05-questions U1-2).
+  roleHelp: '직무마다 보안 등급과 기본 라이선스를 지정합니다. 보안 등급은 C · I · A 세 점수의 합으로 정해지며, 자산을 사용자에게 할당하면 그 사용자 직무의 보안 등급이 자산에 그대로 적용됩니다.',
   roleEmpty: '등록된 직무가 없습니다. 아래에서 직무를 추가하십시오.',
   colGrade: '보안 등급',
   /** CIA 점수는 직무 수정 칸에서만 보인다(screens.md "직무 및 보안 등급"). */
@@ -72,6 +72,19 @@ export const ko = {
     },
   ],
   aboutSum: '세 점수의 합',
+  // 기준 편집(03-decisions 7-7, 단계 U-8)
+  criteriaEdit: '기준 편집',
+  criteriaReset: '기본 문구로 되돌리기',
+  criteriaHelp: (n: number) => `칸마다 ${n}자까지 적습니다.`,
+  criteriaSaved: '기준 문구를 저장했습니다. 기준을 고쳐도 직무의 점수는 그대로입니다 — 직무마다 점수를 다시 확인하십시오.',
+  criteriaSame: '바뀐 것이 없습니다.',
+  criteriaNote: '기준 문구는 직무 및 보안 등급 수정 권한이 있으면 고칠 수 있으며, 고친 내용은 변경 이력에 남습니다.',
+  roleDefaults: '기본 라이선스',
+  // 임직원 상세(screens.md, 단계 U-8)
+  personBack: '임직원 목록',
+  personGrade: (g: number) => `보안 등급 ${g}등급`,
+  personNoJob: '직무 없음',
+  personNoOrg: '조직 없음',
   aboutBands: [
     { grade: 1, range: '7~9점' },
     { grade: 2, range: '5~6점' },

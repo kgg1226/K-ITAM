@@ -274,7 +274,8 @@ export const canEditCompany = (ctx: Ctx) => canEdit(ctx, 'company')
  * 탭은 회사 정보 · 알림 · Slack · 접속 보안 셋이다.
  */
 export const canOpenAdminSettings = (ctx: Ctx) =>
-  canReadCompany(ctx) || canReadNotifySettings(ctx) || canReadIpGuard(ctx)
+  // 일반 탭 — 직무 기본 라이선스 자동 요청 켜기 · 끄기(`software` 수정, 05-questions U8-2 (나), 단계 U-8)
+  canReadCompany(ctx) || canReadNotifySettings(ctx) || canReadIpGuard(ctx) || canManageAccount(ctx)
 
 /**
  * 알림 종류마다 받는 사람을 고르는 규칙(03-flows 17 의 "받을 수 있는 권한" 칸).

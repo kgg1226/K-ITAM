@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { PersonDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -121,7 +122,8 @@ export function PeopleEditor({
             <tbody>
               {people.map((p) => (
                 <tr key={p.id}>
-                  <td>{p.name}</td>
+                  {/* 이름을 누르면 임직원 상세(단계 U-8). 이 화면은 /[locale]/people 이라 상대 주소가 같은 언어에 머문다 */}
+                  <td><Link href={`people/${p.id}`}>{p.name}</Link></td>
                   {showEmail && <td className="people__mail">{p.email}</td>}
                   <td>
                     {canManage && p.status !== 'LEFT' ? (

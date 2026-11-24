@@ -12,7 +12,10 @@ model JobRole {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  people Person[]
+  people          Person[]
+  /// 직무 기본 라이선스(account 의 표 — 아래 층을 가리킨다)
+  defaultPlans    JobDefaultPlan[]
+  accountRequests AccountRequest[]
 
   @@map("job_role")
 }

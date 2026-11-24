@@ -42,3 +42,22 @@ export function assignChoicesOf(
     onLeave,
   }
 }
+
+// ── 직무 기본 라이선스(단계 U-8, 03-flows 21) ──────────────────
+
+/** 직무를 정한 뒤 자동 요청을 만드는 기간(일). 작업이 며칠 멈춰도 놓치지 않을 여유이고, 오래 재직한 사람에게 기본을 새로 더했을 때
+ *  요청이 한꺼번에 쏟아지지 않게 하는 경계다(03-flows 21). */
+export const JOB_DEFAULT_WINDOW_DAYS = 7
+
+/** 이 시각 이후에 직무가 정해진 사람이 대상이다 — 최근 7일과 자동 요청을 켠 시각 가운데 늦은 쪽(05-questions U8-2 (나)) */
+export function jobDefaultSince(now: Date, from: Date): Date {
+  const week = new Date(now.getTime() - JOB_DEFAULT_WINDOW_DAYS * 24 * 60 * 60 * 1000)
+  return week > from ? week : from
+}
+
+/** 부여 근거 — 저장하지 않고 계산한다. 지금 직무의 기본 → 전사 공통 → 개별 부여(05-questions U8-1 (가)) */
+export function grantBasisOf(a: { inJobDefaults: boolean; companyWide: boolean }): 'JOB' | 'COMPANY' | 'INDIVIDUAL' {
+  if (a.inJobDefaults) return 'JOB'
+  if (a.companyWide) return 'COMPANY'
+  return 'INDIVIDUAL'
+}

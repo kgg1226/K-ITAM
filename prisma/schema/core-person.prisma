@@ -15,16 +15,19 @@ model Org {
 }
 
 model Person {
-  id          String       @id @default(uuid()) @db.Uuid
-  email       String       @unique
-  name        String
-  orgId       String?      @map("org_id") @db.Uuid
-  jobRoleId   String?      @map("job_role_id") @db.Uuid
-  status      PersonStatus @default(ACTIVE)
-  retainUntil DateTime?    @map("retain_until") @db.Date
-  version     Int          @default(0)
-  createdAt   DateTime     @default(now()) @map("created_at")
-  updatedAt   DateTime     @updatedAt @map("updated_at")
+  id            String       @id @default(uuid()) @db.Uuid
+  email         String       @unique
+  name          String
+  orgId         String?      @map("org_id") @db.Uuid
+  jobRoleId     String?      @map("job_role_id") @db.Uuid
+  /// jobRoleId 를 정하거나 바꾼 시각(02-data-model, 03-decisions 7-9). directory 가 등록 · 수정과 같은 트랜잭션에서 적는다.
+  /// 직무 기본 라이선스 요청(03-flows 21)이 읽는다. 직무를 비우면 함께 비운다.
+  jobAssignedAt DateTime?    @map("job_assigned_at")
+  status        PersonStatus @default(ACTIVE)
+  retainUntil   DateTime?    @map("retain_until") @db.Date
+  version       Int          @default(0)
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
 
   org                       Org?                  @relation(fields: [orgId], references: [id])
   // 직무를 지울 때 소속 임직원이 있으면 DB 가 막는다. 선택 관계의 기본값 SetNull 을 쓰지 않는다.

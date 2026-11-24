@@ -4,6 +4,7 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadDirectory, canSeeField } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
 import { actorLabeler, actorNameLabeler } from '@/core/app/account/names'
+import { kstToday } from '@/core/domain/day'
 import { fields } from './visibility'
 import type { Cia, PersonDto, PersonStatus as PersonStatusValue } from './dto'
 
@@ -217,4 +218,69 @@ export async function listCostPeople(ctx: Ctx): Promise<CostPeopleDto> {
     jobs,
     show: { job },
   }
+}
+
+// ── 직무 기본 라이선스 요청 · 임직원 상세 (단계 U-8) ──────────────────
+
+/**
+ * 직무 기본 라이선스 요청의 대상(03-flows 21) — 재직(`ACTIVE` · `ON_LEAVE`)이고 직무가 있으며 직무를 정한 시각이 `since` 이후인 사람.
+ * `account` 의 스케줄 작업이 시스템 ctx 로 부른다. **판단에 쓰는 값이라 정보 공개 범위로 거르지 않는다** — 화면에 보이지 않는다.
+ * `directory` 는 `account` 를 모른다 — 입사 · 직무 변경을 알리지 않고 위 층이 이것을 읽는다(04-architecture).
+ */
+export async function listJobAssignedSince(
+  ctx: Ctx,
+  since: Date,
+): Promise<{ personId: string; jobRoleId: string; jobAssignedAt: Date }[]> {
+  requireRead(ctx)
+  const rows = await prisma.person.findMany({
+    where: { status: { in: ['ACTIVE', 'ON_LEAVE'] }, jobRoleId: { not: null }, jobAssignedAt: { gte: since } },
+    select: { id: true, jobRoleId: true, jobAssignedAt: true },
+    orderBy: { jobAssignedAt: 'asc' },
+  })
+  return rows.map((r) => ({ personId: r.id, jobRoleId: r.jobRoleId!, jobAssignedAt: r.jobAssignedAt! }))
+}
+
+/**
+ * 여러 사람의 재직 상태 · 지금 직무 — 직무 기본 요청을 정리할 때(퇴사했나 · 직무가 바뀌었나)와 부여 근거를 계산할 때 쓴다
+ * (03-flows 21, 05-questions U8-1). **판단에 쓰는 값이라 거르지 않는다** — 직무 이름을 보일 때는 `listPersonJobLabels` 를 쓴다.
+ */
+export async function listPersonJobs(
+  ctx: Ctx,
+  ids: string[],
+): Promise<Map<string, { status: PersonStatusValue; jobRoleId: string | null }>> {
+  requireRead(ctx)
+  if (ids.length === 0) return new Map()
+  const rows = await prisma.person.findMany({
+    where: { id: { in: [...new Set(ids)] } },
+    select: { id: true, status: true, jobRoleId: true },
+  })
+  return new Map(rows.map((r) => [r.id, { status: r.status as PersonStatusValue, jobRoleId: r.jobRoleId }]))
+}
+
+/**
+ * 화면에 보일 직무 이름과 직무를 정한 날(YYYY-MM-DD, KST) — `person.job` 이 그 사람에 대해 숨김이면 그 사람은 지도에 없다
+ * (본인은 늘 보인다). 소프트웨어 상세 처리 대기 상자의 "직무 기본 · 자동 — {직무} · 직무 지정 {날}"(05-questions U8-3) ·
+ * 임직원 상세의 부여 근거가 쓴다.
+ */
+export async function listPersonJobLabels(
+  ctx: Ctx,
+  ids: string[],
+): Promise<Map<string, { jobRoleName: string | null; jobAssignedOn: string | null }>> {
+  requireRead(ctx)
+  const shown = [...new Set(ids)].filter((id) => canSeeField(ctx, fields.job, { holderId: id }))
+  if (shown.length === 0) return new Map()
+  const rows = await prisma.person.findMany({
+    where: { id: { in: shown } },
+    select: { id: true, jobAssignedAt: true, jobRole: { select: { name: true } } },
+  })
+  return new Map(rows.map((r) => [r.id, {
+    jobRoleName: r.jobRole?.name ?? null,
+    jobAssignedOn: r.jobAssignedAt ? kstToday(r.jobAssignedAt) : null,
+  }]))
+}
+
+/** 직무 이름들 — 직무 화면의 기본 라이선스 조각이 머리에 쓴다. 직무 이름은 목록 그 자체라 거르지 않는다 */
+export async function listJobRoleNames(ctx: Ctx): Promise<{ id: string; name: string }[]> {
+  requireRead(ctx)
+  return prisma.jobRole.findMany({ select: { id: true, name: true }, orderBy: [{ order: 'asc' }, { name: 'asc' }] })
 }

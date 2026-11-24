@@ -215,10 +215,12 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `AccountStatus` | `RELEASED` | 해제됨 | 거둬들여 원장에서 끝냈다. 공급자 쪽 계정을 지운 뒤에 누른다. 행은 이력으로 남고 되돌리지 않는다 |
 | `AccountRequestKind` | `ASSIGN` | 할당 | 계정을 달라는 요청이다(소프트웨어 상세의 "사용 요청", 2026-11-24 단계 U-5) |
 | `AccountRequestKind` | `RELEASE` | 해제 | 쓰던 계정을 거둬 달라는 요청이다("반납 요청"). 요청할 때 자기 계정을 고른다 |
+| `AccountRequestSource` | `SELF` | 본인 요청 | 임직원이 소프트웨어 상세에서 자기 것을 요청했다(단계 U-5) |
+| `AccountRequestSource` | `JOB_DEFAULT` | 직무 기본 · 자동 | 입사하거나 직무가 바뀐 사람에게 직무 기본 라이선스로 시스템이 만든 할당 요청이다(03-decisions 7-9, 03-flows 21). 요청한 사람이 비어 있다 |
 | `AccountRequestStatus` | `PENDING` | 대기 | 관리 책임자나 `software` 수정 권한자의 처리를 기다린다 |
 | `AccountRequestStatus` | `DONE` | 처리됨 | 할당하거나 해제했다. 계정 · 요청 · 이력이 한 트랜잭션에서 바뀌었다 |
 | `AccountRequestStatus` | `REJECTED` | 거절 | 처리하는 사람이 거절했다 |
-| `AccountRequestStatus` | `CANCELLED` | 취소 | 요청한 사람이 거두었다. 퇴사로 정리된 요청도 여기 온다 |
+| `AccountRequestStatus` | `CANCELLED` | 취소 | 요청한 사람이 거두었다. 퇴사 · 직무 변경으로 정리된 직무 기본 요청과, 다른 길로 계정이 생겨 거둔 요청도 여기 온다(03-flows 21) |
 | `SoftwareType` | `SAAS` | SaaS | 공급자가 운영하는 서비스 |
 | `SoftwareType` | `INTERNAL` | 내부 시스템 | 회사가 직접 운영하는 시스템 |
 | `SoftwareType` | `PACKAGE` | 패키지 | 기기에 설치하는 소프트웨어 |
