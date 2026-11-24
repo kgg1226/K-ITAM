@@ -10,6 +10,7 @@ const CreateInput = z.object({
   vendor: z.string().trim().max(120).nullable(),
   type: SwType,
   note: z.string().trim().max(2000).nullable(),
+  companyWide: z.boolean().optional(),
 })
 
 // 질의도 검증한다. 걸러내지 않으면 엉뚱한 값이 Prisma 까지 내려가 500 이 된다.

@@ -90,4 +90,11 @@ export const ko = {
   wipeRemindTitle: (n: number) => `초기화 필요 자산 ${n}대를 확인하세요`,
   wipeRemindHead: (on: string) => `${on} 기준으로 회수한 뒤 초기화를 기다리는 자산입니다. 초기화를 마치면 자산 화면에서 "초기화 완료" 를 누르십시오.`,
   wipeRemindMore: (n: number) => `… 외 ${n}대`,
+  // 임직원 상세의 보유 자산 조각(screens.md "임직원 상세", 단계 U-8)
+  personAssetsTitle: '보유 자산',
+  personAssetsCount: (n: number) => `${n}개`,
+  personAssetsEmpty: '쓰고 있는 자산이 없습니다.',
+  personAssetsNo: '자산번호',
+  personAssetsName: '이름',
+  personAssetsOn: '할당일',
 } as const

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { Cia, Grade, JobRoleDto } from '../dto'
 import { securityGrade } from '@/core/domain/security-grade'
@@ -39,7 +40,10 @@ function CiaPick({ value, onChange, disabled }: { value: Cia; onChange: (v: Cia)
 }
 
 /** `canDelete` — 직무 지우기는 `job_grade` 삭제다(05-questions U3-9). 고치기는 수정이다. */
-export function RoleEditor({ roles, canManage, canDelete }: { roles: JobRoleDto[]; canManage: boolean; canDelete: boolean }) {
+/** `picked` — 기본 라이선스 조각을 펼친 직무(`?role=`, 단계 U-8). 줄마다 "기본 라이선스" 로 고른다 */
+export function RoleEditor({ roles, canManage, canDelete, picked = null }: {
+  roles: JobRoleDto[]; canManage: boolean; canDelete: boolean; picked?: string | null
+}) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -136,7 +140,7 @@ export function RoleEditor({ roles, canManage, canDelete }: { roles: JobRoleDto[
           <table className="role__table">
             <thead>
               <tr>
-                <th>{ko.colRole}</th><th>{ko.colPeople}</th><th>{ko.colGrade}</th>
+                <th>{ko.colRole}</th><th>{ko.colPeople}</th><th>{ko.colGrade}</th><th>{ko.roleDefaults}</th>
                 {canManage && <th className="role__actions" aria-label={ko.actions} />}
               </tr>
             </thead>
@@ -144,7 +148,7 @@ export function RoleEditor({ roles, canManage, canDelete }: { roles: JobRoleDto[
               {roles.map((r) => {
                 const open = editing === r.id
                 return (
-                  <tr key={r.id}>
+                  <tr key={r.id} className={picked === r.id ? 'is-picked' : undefined}>
                     <td>
                       {open ? (
                         <input aria-label={ko.colRole} value={draftName} maxLength={60}
@@ -159,6 +163,12 @@ export function RoleEditor({ roles, canManage, canDelete }: { roles: JobRoleDto[
                         // 목록은 등급만 보인다 — 점수와 합계는 보이지 않는다(03-decisions 7-2)
                         <GradeTag grade={securityGrade(r.cia.c, r.cia.i, r.cia.a)} />
                       )}
+                    </td>
+                    <td>
+                      {/* 기본 라이선스는 account 의 조각이다 — 이 화면은 고른 직무만 넘긴다(04-architecture) */}
+                      <Link href={`?role=${r.id}#job-defaults`} aria-current={picked === r.id ? 'true' : undefined}>
+                        {ko.roleDefaults}
+                      </Link>
                     </td>
                     {canManage && (
                       <td className="role__actions">

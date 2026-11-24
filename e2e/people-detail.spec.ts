@@ -1,0 +1,104 @@
+import { expect, test, type Page } from '@playwright/test'
+import { overflowsX } from './helpers'
+
+/**
+ * 직무 기본 라이선스 · CIA 기준 편집 · 임직원 상세 · 관리자 설정 › 일반(단계 U-8, screens.md "직무 및 보안 등급" · "임직원 상세" ·
+ * "관리자 설정"). 시험 계정은 최고 관리자라 조각이 다 보인다 — 공개 범위로 조각이 빠지는 것 · 자동 요청 작업의 규칙은 DB 시험
+ * (modules/account/tests/job-defaults.db.test.ts · modules/directory/tests/detail.db.test.ts · modules/lifecycle/tests/person-assets.db.test.ts)이 본다.
+ */
+
+const tag = () => String(Date.now()).slice(-6)
+
+async function post(page: Page, url: string, data: unknown): Promise<{ id: string }> {
+  const res = await page.request.post(url, { data })
+  expect(res.status(), url).toBe(201)
+  return res.json()
+}
+
+/** 직무 만들기는 본문 없이 201 이다 — 목록에서 이름으로 찾는다 */
+async function newRole(page: Page, name: string): Promise<{ id: string }> {
+  expect((await page.request.post('/api/directory/job-roles', { data: { name, cia: { c: 2, i: 2, a: 2 } } })).status()).toBe(201)
+  const list = (await (await page.request.get('/api/directory/job-roles')).json()) as { id: string; name: string }[]
+  return { id: list.find((r) => r.name === name)!.id }
+}
+
+async function world(page: Page) {
+  const t = tag()
+  const role = await newRole(page, `E2E 디자이너 ${t}`)
+  const sw = await post(page, '/api/account/software', { name: `E2E 피그마 ${t}`, vendor: null, type: 'SAAS', note: null })
+  await post(page, '/api/account/plans', { softwareId: sw.id, name: '프로', seatTotal: 5, unitPrice: null, currency: null })
+  return { t, role, sw, roleName: `E2E 디자이너 ${t}`, swName: `E2E 피그마 ${t}` }
+}
+
+test('직무 화면 — 기본 라이선스가 없으면 "기본 라이선스 만들기", 골라 저장하면 목록이 된다', async ({ page }) => {
+  const w = await world(page)
+  await page.goto('/ko/settings/job-roles')
+  await page.getByRole('row', { name: new RegExp(w.roleName) }).getByRole('link', { name: '기본 라이선스' }).click()
+  const card = page.getByRole('region', { name: `${w.roleName} 기본 라이선스` })
+  await expect(card).toContainText('기본 라이선스가 없습니다.')
+  await card.getByRole('button', { name: '기본 라이선스 만들기' }).click()
+  await card.getByRole('checkbox', { name: w.swName }).check()
+  await card.getByRole('button', { name: '저장' }).click()
+  await expect(card.getByRole('status')).toHaveText('기본 라이선스를 저장했습니다.')
+  await expect(card.getByRole('listitem').filter({ hasText: w.swName })).toBeVisible()
+  await expect(card.getByRole('button', { name: '기본 구성 수정' })).toBeVisible()
+})
+
+test('직무 화면 — 기준 편집으로 칸을 고치면 저장 뒤 점수를 다시 확인하라고 알리고, 기본 문구로 되돌릴 수 있다', async ({ page }) => {
+  await page.goto('/ko/settings/job-roles')
+  const about = page.getByRole('region', { name: '보안 등급이란' })
+  await about.getByRole('button', { name: '기준 편집' }).click()
+  const cell = about.getByLabel('A 가용성 3점 (높음)')
+  await cell.fill('결제 · 정산이 멈춤 (E2E)')
+  await about.getByRole('button', { name: '저장' }).click()
+  await expect(about.getByRole('status')).toContainText('직무마다 점수를 다시 확인하십시오')
+  await expect(about).toContainText('결제 · 정산이 멈춤 (E2E)')
+  // 다른 시험이 기본 문구를 보도록 되돌린다
+  await about.getByRole('button', { name: '기준 편집' }).click()
+  await about.getByRole('button', { name: '기본 문구로 되돌리기' }).click()
+  await about.getByRole('button', { name: '저장' }).click()
+  await expect(about).toContainText('고객이 쓰는 서비스가 멈추거나 결제 · 정산이 안 됨 (서비스 불가)')
+})
+
+test('임직원 상세 — 머리 · 보유 자산 · 보유 계정, 직무 기본이 미리 골라진 부여 묶음으로 주면 부여 근거가 직무 이름이다', async ({ page }) => {
+  const w = await world(page)
+  expect((await page.request.put(`/api/account/job-defaults/${w.role.id}`, {
+    data: { items: [{ softwareId: w.sw.id, planId: null }] },
+  })).status()).toBe(200)
+  const person = await post(page, '/api/directory/people', {
+    email: `e2e-u8-${w.t}@asset-ledger.local`, name: `E2E 지원 ${w.t}`, orgId: null, jobRoleId: w.role.id,
+  })
+
+  // 임직원 목록에서 이름을 누르면 상세로 간다
+  await page.goto('/ko/people')
+  await page.getByRole('link', { name: `E2E 지원 ${w.t}` }).click()
+  await expect(page).toHaveURL(new RegExp(`/ko/people/${person.id}$`))
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(`E2E 지원 ${w.t}`)
+  await expect(page.locator('.person__meta')).toContainText(w.roleName)
+  await expect(page.getByRole('region', { name: /보유 자산/ })).toContainText('쓰고 있는 자산이 없습니다.')
+  const owned = page.getByRole('region', { name: /보유 계정/ })
+  await expect(owned).toContainText('가진 계정이 없습니다.')
+
+  const grant = page.getByRole('region', { name: /라이선스 부여/ })
+  await expect(grant).toContainText(`직무 ${w.roleName}의 기본 라이선스를 미리 골라 두었습니다.`)
+  await expect(grant.getByRole('checkbox', { name: w.swName })).toBeChecked()
+  await grant.getByRole('button', { name: '1개 부여' }).click()
+  await expect(owned.getByRole('row', { name: new RegExp(w.swName) })).toContainText(w.roleName)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.reload()
+  await expect(page.getByRole('region', { name: /보유 계정/ })).toBeVisible()
+  expect(await overflowsX(page)).toBe(false)
+})
+
+test('관리자 설정 › 일반 — 직무 기본 라이선스 자동 요청을 켜면 켠 시각이 보이고, 끄면 꺼짐', async ({ page }) => {
+  await page.goto('/ko/settings/admin/general')
+  await expect(page.getByRole('heading', { name: '직무 기본 라이선스 자동 요청' })).toBeVisible()
+  const state = page.getByRole('status')
+  if ((await state.textContent())?.startsWith('켜짐')) await page.getByRole('button', { name: '끄기' }).click()
+  await expect(state).toHaveText('꺼짐')
+  await page.getByRole('button', { name: '켜기' }).click()
+  await expect(state).toContainText(/^켜짐 — \d{4}-\d\d-\d\d \d\d:\d\d 부터$/)
+  await page.getByRole('button', { name: '끄기' }).click()
+  await expect(state).toHaveText('꺼짐')
+})

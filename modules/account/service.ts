@@ -1,23 +1,28 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
-import type { Ctx } from '@/core/domain/auth/ctx'
+import { SYSTEM_CTX, type Ctx } from '@/core/domain/auth/ctx'
 import {
-  canAcceptManager, canAssignManager, canDeleteSoftware, canManageAccount, canManageAccountOf, canReadAllAccounts, canRequestAccount,
-  canReadSoftware, canSeeField,
+  canAcceptManager, canAssignManager, canDeleteSoftware, canManageAccount, canManageAccountOf, canManageJobGrade, canReadAllAccounts,
+  canRequestAccount, canReadSoftware, canSeeField,
 } from '@/core/domain/auth/policy'
+import { kstToday } from '@/core/domain/day'
+import { readJobDefaultRequestsFrom, saveJobDefaultRequests } from '@/core/app/settings/module-setting'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
-import { listOwnChanges, writeChangeLog } from '@/core/app/record/change-log'
+import { listOwnChanges, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { notify } from '@/core/app/notify'
 import {
   assertManagerCandidate, listManagerCandidateIds, managerReasonOf, recordManagerChange, reportManagerAction, reportManagerReject,
 } from '@/core/app/access/manager'
 import { money } from '@/core/infra/money'
-import { getPersonEmail, getPersonStatus, listAssignablePeople, listPersonNames } from '@/modules/directory/reads'
-import { assignChoicesOf } from './rules'
+import {
+  getPersonEmail, getPersonStatus, listAssignablePeople, listJobAssignedSince, listJobRoleNames, listPersonJobLabels, listPersonJobs,
+  listPersonNames,
+} from '@/modules/directory/reads'
+import { assignChoicesOf, grantBasisOf, jobDefaultSince } from './rules'
 import type {
   AccessRecordDto, AccountDto, AccountRequestKind, AccountRequestStatus, AccountStatus, AssignChoicesDto, AssignResultDto,
-  ManagerCandidateDto, MyRequestDto, PendingRequestDto, PlanDto, ReclaimRowDto, RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareDto,
-  SoftwareType,
+  JobDefaultRequestsDto, JobDefaultsDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PersonLicensesDto, PlanDto, ReclaimRowDto,
+  RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareDto, SoftwareType,
 } from './dto'
 import { fields } from './visibility'
 
@@ -202,7 +207,7 @@ export async function listSoftware(ctx: Ctx, f: SoftwareFilter = {}): Promise<So
   const used = await planCounts(rows.map((r) => r.id))
   return rows.map((r) => ({
     id: r.id, version: r.version, name: r.name, vendor: r.vendor,
-    type: r.type as SoftwareType, note: r.note,
+    type: r.type as SoftwareType, note: r.note, companyWide: r.companyWide,
     plans: r.plans.map((p) => toPlanDto(ctx, p, used.get(p.id) ?? NO_SEATS)),
     ...countOf(ctx, r._count.accounts),
     ...managerPart(ctx, r),
@@ -223,7 +228,7 @@ export async function getSoftware(ctx: Ctx, id: string): Promise<SoftwareDto> {
   const used = await planCounts([r.id])
   return {
     id: r.id, version: r.version, name: r.name, vendor: r.vendor,
-    type: r.type as SoftwareType, note: r.note,
+    type: r.type as SoftwareType, note: r.note, companyWide: r.companyWide,
     plans: r.plans.map((p) => toPlanDto(ctx, p, used.get(p.id) ?? NO_SEATS)),
     ...countOf(ctx, r._count.accounts),
     ...managerPart(ctx, r),
@@ -271,6 +276,8 @@ export type SoftwareInput = {
   vendor: string | null
   type: SoftwareType
   note: string | null
+  /** 전사 공통(02-data-model software.companyWide, 단계 U-8). 비우면 끔 */
+  companyWide?: boolean
 }
 
 function isUnique(e: unknown): boolean {
@@ -285,7 +292,7 @@ export async function createSoftware(ctx: Ctx, input: SoftwareInput): Promise<{ 
   try {
     return await prisma.$transaction(async (tx) => {
       const row = await tx.software.create({
-        data: { name, vendor: input.vendor, type: input.type, note: input.note },
+        data: { name, vendor: input.vendor, type: input.type, note: input.note, companyWide: input.companyWide ?? false },
       })
       await writeChangeLog(tx, ctx, {
         entity: 'software', entityId: row.id, type: 'SW_CREATE',
@@ -319,6 +326,7 @@ export async function updateSoftware(
           ...(input.vendor !== undefined ? { vendor: input.vendor } : {}),
           ...(input.type !== undefined ? { type: input.type } : {}),
           ...(input.note !== undefined ? { note: input.note } : {}),
+          ...(input.companyWide !== undefined ? { companyWide: input.companyWide } : {}),
           version: { increment: 1 },
         },
       })
@@ -790,6 +798,40 @@ async function withUniqueMessage<T>(run: () => Promise<T>): Promise<T> {
 }
 
 /**
+ * **활성 계정이 생기면 그 사람 · 소프트웨어의 대기 할당 요청을 거둔다**(03-flows 21 "계정이 생기면", 05-questions U8-2 (가)).
+ * 계정을 만든 트랜잭션 안에서 부른다. `JOB_DEFAULT` 는 모두, `SELF` 는 플랜을 고르지 않았거나 같은 플랜일 때 — 다른 플랜을
+ * 달라는 본인 요청은 남긴다. 요청을 처리해 만든 계정이면 그 요청은 이미 `DONE` 이라 걸리지 않는다. 이력 `ACCOUNT_REQUEST_CANCEL`.
+ */
+async function cancelFulfilledRequests(
+  tx: Prisma.TransactionClient, ctx: Ctx,
+  a: { personId: string; softwareId: string; planId: string | null; accountId: string; label: string },
+): Promise<void> {
+  const stale = await tx.accountRequest.findMany({
+    where: {
+      personId: a.personId, softwareId: a.softwareId, kind: 'ASSIGN', status: 'PENDING',
+      OR: [{ source: 'JOB_DEFAULT' }, { source: 'SELF', planId: null }, ...(a.planId ? [{ source: 'SELF' as const, planId: a.planId }] : [])],
+    },
+    select: { id: true, source: true },
+  })
+  for (const r of stale) {
+    const { count } = await tx.accountRequest.updateMany({
+      where: { id: r.id, status: 'PENDING' },
+      data: { status: 'CANCELLED', handledBy: ctx.userId, handledAt: new Date() },
+    })
+    if (count === 0) continue
+    await writeChangeLog(tx, ctx, {
+      entity: 'account_request', entityId: r.id, type: 'ACCOUNT_REQUEST_CANCEL', label: a.label, action: 'UPDATE',
+      before: { status: 'PENDING' }, after: { status: 'CANCELLED', reason: REASON_FULFILLED, accountId: a.accountId, source: r.source },
+    })
+  }
+}
+
+/** 이력에 남는 정리 사유(03-flows 21) */
+const REASON_FULFILLED = '계정 생김'
+const REASON_LEFT = '퇴사'
+const REASON_JOB_CHANGED = '직무 변경'
+
+/**
  * 할당의 안쪽 — **트랜잭션을 받는다**(05-questions U5-5). 요청 처리가 같은 트랜잭션에서 부른다 — 요청 · 계정 · 이력이
  * 함께 바뀐다(절대 규칙 6). 인가는 부르는 쪽이 한다.
  */
@@ -825,6 +867,7 @@ async function assignAccountTx(
         entity: 'software_account', entityId: row.id, type: 'ACCOUNT_ASSIGN',
         label: sw.name, action: 'CREATE', after: { ...row, ...markOf(mark) },
       })
+      if (row.personId) await cancelFulfilledRequests(tx, ctx, { personId: row.personId, softwareId: row.softwareId, planId: row.planId, accountId: row.id, label: sw.name })
       return { id: row.id, over: await overAfter(tx, input.planId) }
     }
   }
@@ -1598,6 +1641,8 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
           include: {
             person: { select: { name: true } }, plan: { select: { name: true } },
             account: { select: { loginId: true, plan: { select: { name: true } } } },
+            // 직무 기본 요청을 만들 때의 직무(이름은 위 jobLabels 가 보일 때만 쓴다)
+            jobRole: { select: { name: true } },
           },
           orderBy: { requestedAt: 'asc' },
           take: 200,
@@ -1627,6 +1672,9 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
       : Promise.resolve([]),
   ])
 
+  // 직무 기본 요청의 직무 이름 · 직무 지정일 — 사람마다 `person.job` 이 보일 때만(directory 가 거른다, 05-questions U8-3)
+  const jobLabels = await listPersonJobLabels(ctx, pending.filter((r) => r.source === 'JOB_DEFAULT').map((r) => r.personId))
+
   return {
     canManage,
     pending: pending.map((r): PendingRequestDto => ({
@@ -1639,6 +1687,10 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
       reason: r.reason,
       requestedAt: r.requestedAt.toISOString(),
       self: ctx.personId !== null && r.personId === ctx.personId,
+      source: r.source,
+      ...(r.source === 'JOB_DEFAULT' && jobLabels.has(r.personId)
+        ? { job: { name: r.jobRole?.name ?? null, assignedOn: jobLabels.get(r.personId)!.jobAssignedOn } }
+        : {}),
     })),
     reclaims: reclaims.map((r): ReclaimRowDto => ({
       accountId: r.id, version: r.version, softwareName: sw.name, planName: r.plan?.name ?? null,
@@ -1654,3 +1706,309 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
     managerName: sw.manager && canSeeField(ctx, fields.manager, sw) ? sw.manager.name : null,
   }
 }
+
+// ── 직무 기본 라이선스 · 임직원 상세 · 자동 요청 (단계 U-8, 03-decisions 7-9, 03-flows 21) ──────────────────
+
+/** 직무 · 기본 라이선스 편집은 `job_grade` 수정이다(07-permissions). */
+function requireJobGrade(ctx: Ctx) {
+  if (!canManageJobGrade(ctx)) throw new Forbidden()
+}
+
+async function jobNameOf(ctx: Ctx, jobRoleId: string): Promise<string> {
+  const job = (await listJobRoleNames(ctx)).find((j) => j.id === jobRoleId)
+  if (!job) throw new NotFound(jobRoleId)
+  return job.name
+}
+
+/**
+ * 직무 화면의 기본 라이선스 조각(screens.md "직무 및 보안 등급"). 누구나 본다 — 직무 화면이 전사 공개다. 플랜 이름은 `software.plan` 이
+ * 보일 때만. 편집할 수 있으면(`job_grade` 수정) 고를 소프트웨어를 함께 준다 — **전사 공통은 빠진다**(모든 재직자의 기본으로 따로 본다).
+ */
+export async function getJobDefaults(ctx: Ctx, jobRoleId: string): Promise<JobDefaultsDto> {
+  requireRead(ctx)
+  const jobName = await jobNameOf(ctx, jobRoleId)
+  const canEdit = canManageJobGrade(ctx)
+  const seePlan = canSeeField(ctx, fields.plan)
+  const [rows, choices] = await Promise.all([
+    prisma.jobDefaultPlan.findMany({
+      where: { jobRoleId },
+      include: { software: { select: { name: true } }, plan: { select: { name: true } } },
+      orderBy: { software: { name: 'asc' } },
+    }),
+    canEdit
+      ? prisma.software.findMany({
+          where: { companyWide: false },
+          select: { id: true, name: true, plans: { select: { id: true, name: true }, orderBy: [{ order: 'asc' }, { name: 'asc' }] } },
+          orderBy: { name: 'asc' },
+          take: 500,
+        })
+      : Promise.resolve([]),
+  ])
+  return {
+    jobRoleId, jobName, canEdit,
+    lines: rows.map((r) => ({
+      softwareId: r.softwareId, softwareName: r.software.name, planId: r.planId,
+      ...(seePlan ? { planName: r.plan?.name ?? null } : {}),
+    })),
+    choices,
+  }
+}
+
+/**
+ * 직무 기본 라이선스를 통째로 바꾼다(`job_grade` 수정). 소프트웨어마다 한 줄, 플랜은 그 소프트웨어의 것이어야 하고 비우면 요청을 만들 때
+ * 첫 플랜을 쓴다(02-data-model). 전사 공통 소프트웨어는 넣지 않는다. 바꾼 것과 이력(`JOB_DEFAULT_UPDATE`)이 한 트랜잭션이다.
+ */
+export async function updateJobDefaults(
+  ctx: Ctx,
+  input: { jobRoleId: string; items: { softwareId: string; planId: string | null }[] },
+): Promise<{ changed: boolean }> {
+  requireJobGrade(ctx)
+  const jobName = await jobNameOf(ctx, input.jobRoleId)
+  const ids = input.items.map((i) => i.softwareId)
+  if (new Set(ids).size !== ids.length) throw new Invalid('같은 소프트웨어를 두 번 고를 수 없습니다.')
+  return prisma.$transaction(async (tx) => {
+    const sws = await tx.software.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, companyWide: true } })
+    if (sws.length !== ids.length) throw new NotFound()
+    const wide = sws.find((s) => s.companyWide)
+    if (wide) throw new Invalid(`${wide.name} 은 전사 공통이라 직무 기본 라이선스에 넣지 않습니다.`)
+    for (const i of input.items) await assertPlanOf(tx, i.softwareId, i.planId)
+
+    const before = await tx.jobDefaultPlan.findMany({
+      where: { jobRoleId: input.jobRoleId }, select: { softwareId: true, planId: true }, orderBy: { softwareId: 'asc' },
+    })
+    const after = [...input.items].sort((a, b) => a.softwareId.localeCompare(b.softwareId))
+    if (JSON.stringify(before) === JSON.stringify(after.map((i) => ({ softwareId: i.softwareId, planId: i.planId })))) {
+      return { changed: false }
+    }
+    await tx.jobDefaultPlan.deleteMany({ where: { jobRoleId: input.jobRoleId } })
+    if (after.length > 0) {
+      await tx.jobDefaultPlan.createMany({
+        data: after.map((i) => ({ jobRoleId: input.jobRoleId, softwareId: i.softwareId, planId: i.planId })),
+      })
+    }
+    await writeChangeLog(tx, ctx, {
+      entity: 'job_default_plan', entityId: input.jobRoleId, type: 'JOB_DEFAULT_UPDATE', label: jobName, action: 'UPDATE',
+      before: { items: before }, after: { items: after },
+    })
+    return { changed: true }
+  })
+}
+
+/**
+ * 임직원 상세의 라이선스 조각(screens.md "임직원 상세", 05-questions U8-1 · U8-4). 지금 가진 계정과 **부여 근거**(계산 — 지금 직무의
+ * 기본 → 전사 공통 → 개별 부여), 직무 기본으로 자동 생긴 대기 요청, 부여 묶음.
+ * **사람으로 거른 계정 목록이라 라이선스 사용자(`software.holder`)를 드러낸다** — 그 사람에 대해 보이면 다 보이고(본인 · 관리 권한 ·
+ * 공개), 아니면 내가 관리 책임자인 소프트웨어의 계정만 보인다. 보일 것이 없으면 `null` — 조각을 그리지 않는다.
+ */
+export async function getPersonLicenses(ctx: Ctx, personId: string): Promise<PersonLicensesDto | null> {
+  requireRead(ctx)
+  const seeAll = canSeeField(ctx, fields.holder, { holderId: personId })
+  const seePlan = canSeeField(ctx, fields.plan)
+  const [accounts, waitingRows, jobs, labels] = await Promise.all([
+    prisma.softwareAccount.findMany({
+      where: { personId, isShared: false, status: { not: 'RELEASED' } },
+      include: {
+        software: { select: { id: true, name: true, managerId: true, companyWide: true } },
+        plan: { select: { name: true } },
+      },
+      orderBy: { software: { name: 'asc' } },
+      take: 500,
+    }),
+    prisma.accountRequest.findMany({
+      where: { personId, source: 'JOB_DEFAULT', status: 'PENDING' },
+      include: { software: { select: { name: true, managerId: true } }, plan: { select: { name: true } } },
+      orderBy: { requestedAt: 'asc' },
+    }),
+    listPersonJobs(ctx, [personId]),
+    listPersonJobLabels(ctx, [personId]),
+  ])
+  const person = jobs.get(personId)
+  if (!person) throw new NotFound(personId)
+  const visible = (sw: { managerId: string | null }) => seeAll || canSeeField(ctx, fields.holder, { holderId: personId, managerId: sw.managerId })
+  const rows = accounts.filter((a) => visible(a.software))
+  const waiting = waitingRows.filter((r) => visible(r.software))
+  if (!seeAll && rows.length === 0 && waiting.length === 0) return null
+
+  const jobRoleId = person.jobRoleId
+  const defaults = jobRoleId
+    ? await prisma.jobDefaultPlan.findMany({ where: { jobRoleId }, select: { softwareId: true, planId: true } })
+    : []
+  const defaultIds = new Set(defaults.map((d) => d.softwareId))
+  const label = labels.get(personId)
+  const names = await listPersonNames(ctx, [personId])
+  const canGrant = canManageAccount(ctx) && person.status !== 'LEFT'
+
+  return {
+    personId,
+    personName: names.get(personId) ?? '',
+    rows: rows.map((a) => ({
+      id: a.id, version: a.version, softwareId: a.softwareId, softwareName: a.software.name,
+      ...(seePlan ? { planName: a.plan?.name ?? null } : {}),
+      assignedOn: kstToday(a.createdAt),
+      basis: grantBasisOf({ inJobDefaults: defaultIds.has(a.softwareId), companyWide: a.software.companyWide }),
+      canRelease: canManageAccountOf(ctx, a.software),
+    })),
+    waiting: waiting.map((r) => ({ id: r.id, softwareName: r.software.name, ...(seePlan ? { planName: r.plan?.name ?? null } : {}) })),
+    job: jobRoleId ? { id: jobRoleId, ...(label?.jobRoleName ? { name: label.jobRoleName } : {}) } : null,
+    jobHasDefaults: defaults.length > 0,
+    canEditDefaults: canManageJobGrade(ctx),
+    grant: canGrant ? await grantChoices(ctx, defaults, accounts.map((a) => a.softwareId)) : null,
+  }
+}
+
+/** 부여 묶음의 고를 거리 — 소프트웨어 · 플랜과 빈 좌석(좌석이 보일 때, 상한이 없으면 null), 직무 기본으로 미리 고를 것 */
+async function grantChoices(
+  ctx: Ctx, defaults: { softwareId: string; planId: string | null }[], holds: string[],
+): Promise<NonNullable<PersonLicensesDto['grant']>> {
+  const software = await listSoftware(ctx, {})
+  return {
+    software: software.map((s) => ({
+      id: s.id, name: s.name,
+      plans: s.plans.map((p) => ({
+        id: p.id, name: p.name ?? '—',
+        free: p.seatTotal === undefined || p.seatTotal === null || p.used === undefined ? null : Math.max(0, p.seatTotal - p.used),
+      })),
+    })),
+    defaults: Object.fromEntries(defaults.map((d) => {
+      const sw = software.find((s) => s.id === d.softwareId)
+      return [d.softwareId, d.planId ?? sw?.plans[0]?.id ?? '']
+    })),
+    hasAccountIn: [...new Set(holds)],
+  }
+}
+
+// ── 직무 기본 라이선스 자동 요청 — 켜기 · 스케줄 작업 (03-flows 21, 05-questions U8-2) ──────────────────
+
+/** 관리자 설정 › 일반 — 켜졌나 · 켠 시각. `software` 수정 권한자만 본다 */
+export async function getJobDefaultRequests(ctx: Ctx): Promise<JobDefaultRequestsDto> {
+  requireManage(ctx)
+  const from = await readJobDefaultRequestsFrom()
+  return { on: from !== null, from: from?.toISOString() ?? null }
+}
+
+/**
+ * 켜거나 끈다(`software` 수정). 켜면 그 시각 이후에 직무가 정해진 사람만 대상이다 — 운영 첫 입력 때 사람을 등록하고 기존 계정을 원장에
+ * 적기 전에 요청이 쏟아지지 않게 기본은 꺼짐이다(05-questions U8-2 (나)). 저장과 `SETTING_UPDATE` 는 core 설정 저장소가 한 트랜잭션으로.
+ */
+export async function updateJobDefaultRequests(ctx: Ctx, on: boolean): Promise<JobDefaultRequestsDto> {
+  requireManage(ctx)
+  const { from } = await saveJobDefaultRequests(ctx, on)
+  return { on: from !== null, from: from?.toISOString() ?? null }
+}
+
+/**
+ * 스케줄 작업 `account-default-requests`(10분마다, 05-operations). **꺼져 있으면 아무것도 하지 않는다.**
+ * 1) 정리 — 대기 중인 `JOB_DEFAULT` 가운데 그 사람이 퇴사했거나 직무가 바뀐 것을 `CANCELLED`(휴직은 그대로).
+ * 2) 만들기 — 재직자 가운데 직무를 정한 시각이 최근 7일 안이고 켠 시각 이후인 사람에게, 그 직무의 기본 라이선스마다 할당 요청.
+ *    그 소프트웨어의 활성 계정 · 같은 (사람 · 소프트웨어 · 직무)의 취소 아닌 직무 기본 요청 · 같은 소프트웨어의 대기 할당 요청이 있으면
+ *    건너뛴다. 플랜이 비었으면 첫 플랜.
+ * 정리가 먼저다 — 직무 A 와 B 가 같은 소프트웨어를 기본으로 가지면 A 의 대기 요청을 먼저 거둬야 B 의 것을 만들 수 있다(U8-2 (가)).
+ * 요청 한 줄이 한 트랜잭션이다 — 중간에 실패해도 다음 실행이 빠진 것을 만든다(부분 유니크가 겹침을 막는다). 이력은 `source = system`.
+ */
+export async function runJobDefaultRequests(now: Date = new Date()): Promise<{ cancelled: number; created: number; on: boolean }> {
+  const from = await readJobDefaultRequestsFrom()
+  if (!from) return { cancelled: 0, created: 0, on: false }
+  const ctx = SYSTEM_CTX
+
+  // 1) 정리
+  let cancelled = 0
+  const pending = await prisma.accountRequest.findMany({
+    where: { source: 'JOB_DEFAULT', status: 'PENDING' },
+    select: { id: true, personId: true, jobRoleId: true, software: { select: { name: true } } },
+  })
+  const states = await listPersonJobs(ctx, pending.map((r) => r.personId))
+  for (const r of pending) {
+    const st = states.get(r.personId)
+    const reason = !st || st.status === 'LEFT' ? REASON_LEFT : st.jobRoleId !== r.jobRoleId ? REASON_JOB_CHANGED : null
+    if (!reason) continue
+    const done = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.accountRequest.updateMany({
+        where: { id: r.id, status: 'PENDING' }, data: { status: 'CANCELLED', handledAt: now },
+      })
+      if (count === 0) return false
+      await writeSystemChangeLog(tx, {
+        entity: 'account_request', entityId: r.id, type: 'ACCOUNT_REQUEST_CANCEL', label: r.software.name, action: 'UPDATE',
+        before: { status: 'PENDING' }, after: { status: 'CANCELLED', reason, source: 'JOB_DEFAULT' },
+      })
+      return true
+    })
+    if (done) cancelled += 1
+  }
+
+  // 2) 만들기
+  const people = await listJobAssignedSince(ctx, jobDefaultSince(now, from))
+  if (people.length === 0) return { cancelled, created: 0, on: true }
+  const personIds = people.map((p) => p.personId)
+  const [defaults, active, jobReqs, pendingAssign] = await Promise.all([
+    prisma.jobDefaultPlan.findMany({
+      where: { jobRoleId: { in: [...new Set(people.map((p) => p.jobRoleId))] } },
+      include: {
+        software: {
+          select: {
+            id: true, name: true, managerId: true, companyWide: true,
+            plans: { select: { id: true }, orderBy: [{ order: 'asc' }, { name: 'asc' }], take: 1 },
+          },
+        },
+      },
+    }),
+    prisma.softwareAccount.findMany({
+      where: { personId: { in: personIds }, status: { not: 'RELEASED' } }, select: { personId: true, softwareId: true },
+    }),
+    prisma.accountRequest.findMany({
+      where: { personId: { in: personIds }, source: 'JOB_DEFAULT', status: { not: 'CANCELLED' } },
+      select: { personId: true, softwareId: true, jobRoleId: true },
+    }),
+    prisma.accountRequest.findMany({
+      where: { personId: { in: personIds }, kind: 'ASSIGN', status: 'PENDING' }, select: { personId: true, softwareId: true },
+    }),
+  ])
+  const key = (...k: (string | null)[]) => k.join('|')
+  const has = new Set([
+    ...active.map((a) => key('acc', a.personId, a.softwareId)),
+    ...jobReqs.map((r) => key('job', r.personId, r.softwareId, r.jobRoleId)),
+    ...pendingAssign.map((r) => key('wait', r.personId, r.softwareId)),
+  ])
+
+  let created = 0
+  for (const p of people) {
+    for (const d of defaults.filter((x) => x.jobRoleId === p.jobRoleId)) {
+      const sw = d.software
+      if (sw.companyWide) continue
+      if (has.has(key('acc', p.personId, sw.id)) || has.has(key('job', p.personId, sw.id, p.jobRoleId)) ||
+        has.has(key('wait', p.personId, sw.id))) continue
+      const planId = d.planId ?? sw.plans[0]?.id ?? null
+      let id: string | null = null
+      try {
+        id = await prisma.$transaction(async (tx) => {
+          const row = await tx.accountRequest.create({
+            data: {
+              softwareId: sw.id, planId, personId: p.personId, kind: 'ASSIGN', source: 'JOB_DEFAULT', jobRoleId: p.jobRoleId,
+              requestedBy: null,
+            },
+          })
+          await writeSystemChangeLog(tx, {
+            entity: 'account_request', entityId: row.id, type: 'ACCOUNT_REQUEST_CREATE', label: sw.name, action: 'CREATE', after: row,
+          })
+          return row.id
+        })
+      } catch (e) {
+        // 다른 실행이 먼저 만들었거나 그 사이 본인 요청이 생겼다 — 부분 유니크가 막은 것이니 건너뛴다
+        if (isUnique(e)) continue
+        throw e
+      }
+      has.add(key('wait', p.personId, sw.id))
+      has.add(key('job', p.personId, sw.id, p.jobRoleId))
+      created += 1
+      await notify({
+        kind: 'ACCOUNT_REQUEST',
+        title: `할당·해제 요청 — ${sw.name}`,
+        body: `직무 기본 라이선스 할당 요청이 자동으로 만들어졌습니다(입사 · 직무 변경).\n${PATH_REQUESTS} 에서 확인하고 할당하거나 거절하십시오.`,
+        targetId: sw.id,
+        dedupeKey: `account-request:${id}`,
+        toPersonIds: sw.managerId ? [sw.managerId] : [],
+      })
+    }
+  }
+  return { cancelled, created, on: true }
+}
+

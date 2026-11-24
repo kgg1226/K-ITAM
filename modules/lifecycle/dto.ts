@@ -95,3 +95,6 @@ export type AttachmentDto = {
   size: number
   at: string
 }
+
+/** 임직원 상세의 보유 자산 한 줄(screens.md "임직원 상세", 단계 U-8) — 자산번호 · 이름 · 할당일 */
+export type PersonAssetDto = { id: string; assetNo: string; name: string; assignedOn: string | null }

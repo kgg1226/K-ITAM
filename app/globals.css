@@ -373,7 +373,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
   width: 100%; border-collapse: collapse; table-layout: fixed;
 }
 .people__table { min-width: 860px; }
-.org__table, .role__table { min-width: 520px; }
+.org__table { min-width: 520px; }
+.role__table { min-width: 640px; }
 .people__table th, .org__table th, .role__table th {
   text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--bd);
   font-size: 11.5px; font-weight: 600; color: var(--tx3);
@@ -407,10 +408,13 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .org__table th:nth-child(2) { width: 12%; }
 .org__actions { text-align: right; white-space: nowrap; width: 26%; }
 
-.role__table th:nth-child(1) { width: 30%; }
-.role__table th:nth-child(2) { width: 10%; }
-.role__table th:nth-child(3) { width: 34%; }
-.role__actions { text-align: right; white-space: nowrap; width: 26%; }
+.role__table th:nth-child(1) { width: 26%; }
+.role__table th:nth-child(2) { width: 8%; }
+.role__table th:nth-child(3) { width: 30%; }
+/* 기본 라이선스 열(단계 U-8) — 고르는 링크 하나 */
+.role__table th:nth-child(4) { width: 14%; }
+.role__table td:nth-child(4) a { font-size: 12.5px; }
+.role__actions { text-align: right; white-space: nowrap; width: 22%; }
 .role__cia { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .role__pick-label { font-size: 12px; color: var(--tx3); }
 /* 수정 칸은 고르기 단추가 여럿이라 줄을 넘긴다 — 잘리면 저장 단추를 누를 수 없다(R-23 e2e 와 같은 실수). */
@@ -428,6 +432,81 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .role__about-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 10px 0 0; font-size: 12px; color: var(--tx3); }
 .role__band { display: inline-flex; align-items: center; gap: 6px; }
 .role__band-range { font-family: var(--mono); }
+
+/* 기준 편집 · 기본 라이선스 조각(screens.md "직무 및 보안 등급", 03-decisions 7-7, 단계 U-8) */
+.role__about { position: relative; }
+.role__about-edit { position: absolute; top: 12px; right: 16px; }
+.role__about-table textarea {
+  width: 100%; min-height: 60px; resize: vertical; border: 1px solid var(--bd2); border-radius: 6px;
+  background: var(--bg); color: var(--tx); padding: 6px 8px; font: inherit; font-size: 12.5px;
+}
+.role__about-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; }
+.role__about-actions .form-help { margin: 0 auto 0 0; }
+.role__about-note { margin-left: auto; }
+.role__table tr.is-picked td { background: var(--a50, var(--hover)); }
+.role__defaults { margin: 20px 0 0; max-width: 640px; }
+.role__defaults > .panel { margin: 0; }
+.role__defaults-close { margin: 8px 0 0; font-size: 12.5px; }
+.job-defaults { border: 1px solid var(--a200, var(--bd)); border-radius: 10px; padding: 20px; background: var(--bg); }
+.job-defaults h2 { margin: 0 0 12px; font-size: 15px; font-weight: 650; }
+.job-defaults__list { list-style: none; margin: 0 0 12px; padding: 0; border: 1px solid var(--bd); border-radius: 8px; }
+.job-defaults__list li { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--bd); font-size: 13px; }
+.job-defaults__list li:last-child { border-bottom: 0; }
+.job-defaults__plan { color: var(--tx3); font-size: 12.5px; }
+.job-defaults__list select { height: 28px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx); font-size: 12.5px; }
+.job-defaults__empty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13px; color: var(--tx2); }
+.job-defaults .form-help { margin: 8px 0 0; }
+
+/* 임직원 상세(screens.md "임직원 상세", 시안 EmployeeDetail.png, 단계 U-8) */
+.person__crumb { font-size: 12.5px; margin: 0 0 12px; }
+.person__crumb a { color: var(--tx3); }
+.person__head { display: flex; align-items: center; gap: 14px; margin: 0 0 24px; }
+.person__avatar {
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: var(--a700); color: var(--on-a); font-weight: 700;
+}
+.person__head h1 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; font-size: 22px; font-weight: 650; }
+.person__head h1 .tag { font-size: 12px; font-weight: 400; }
+.person__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 4px 0 0; font-size: 13px; color: var(--tx2); }
+.person__meta span { display: inline-flex; align-items: center; gap: 6px; }
+.person__email { font-family: var(--mono); font-size: 12.5px; }
+.person__panels { display: flex; flex-direction: column; gap: 20px; }
+.person__panels > .panel { margin: 0; }
+.person-licenses { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 20px; align-items: start; }
+@media (max-width: 1080px) { .person-licenses { grid-template-columns: minmax(0, 1fr); } }
+.person-card { border: 1px solid var(--bd); border-radius: 10px; padding: 20px; background: var(--bg); min-width: 0; }
+.person-card--grant { border-color: var(--a200, var(--bd)); }
+.person-card h2 { display: flex; align-items: baseline; gap: 6px; margin: 0 0 12px; font-size: 15px; font-weight: 650; }
+.person-card__count { font-size: 12px; font-weight: 400; color: var(--tx3); }
+.person-card__empty { margin: 0; font-size: 13px; color: var(--tx3); }
+.person-card__scroll { overflow-x: auto; contain: paint; }
+.person-card__table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.person-card__table th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--tx3); padding: 8px 10px; border-bottom: 1px solid var(--bd2); }
+.person-card__table td { padding: 10px; border-bottom: 1px solid var(--bd); }
+.person-card__table a { color: var(--tx); }
+.person-card__mono { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.person-card__waiting { list-style: none; margin: 12px 0 0; padding: 0; font-size: 13px; }
+.person-card__waiting li { padding: 6px 0; }
+.person-card__note { margin: 12px 0 0; font-size: 12px; color: var(--tx3); }
+.person-grant__box {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 0 0 12px;
+  padding: 12px 14px; border: 1px solid var(--a200, var(--bd)); border-radius: 8px; background: var(--hover); font-size: 13px;
+}
+.person-grant__link { font-weight: 600; color: var(--a700); font-size: 12.5px; }
+.field-warn { margin: 8px 0 0; font-size: 12.5px; color: var(--amber); }
+/* 임직원 상세의 부여 묶음 — 소프트웨어가 많아도 카드가 길어지지 않게 목록만 스크롤한다(시안 EmployeeDetail.png) */
+.person-card--grant .assign { border: 0; padding: 0; margin: 0; }
+.person-card--grant fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.person-card--grant legend { font-size: 12.5px; color: var(--tx3); margin: 0 0 8px; }
+.person-card--grant .assign__tools input[type="search"] { flex: 1 1 100%; min-width: 0; }
+.person-card--grant .assign__software {
+  max-height: 320px; overflow-y: auto; border: 1px solid var(--bd); border-radius: 8px; padding: 6px 10px; gap: 0;
+}
+.person-card--grant .assign__software li { padding: 5px 0; font-size: 13px; flex-wrap: nowrap; }
+.person-card--grant .assign__software label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-card--grant .assign__software select { max-width: 50%; }
+.person-card--grant .inline-form { margin: 10px 0 0; }
+.req-row__job { color: var(--tx3); }
 
 .people__actions .btn, .org__actions .btn, .role__actions .btn { margin-left: 4px; }
 .people__table td input, .people__table td select,

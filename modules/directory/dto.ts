@@ -54,3 +54,26 @@ export type GradeImpactDto = {
   /** ciaSource 가 INHERITED 이고 이 직무를 물려받은 자산 수 */
   affected: number
 }
+
+/** CIA 점수 기준 문구의 줄 — 뜻, 3 · 2 · 1점(03-decisions 7-7) */
+export type CriteriaRow = 'meaning' | '3' | '2' | '1'
+/** CIA 점수 기준 문구 — 기밀성 · 무결성 · 가용성마다 네 줄 */
+export type CiaCriteria = Record<'c' | 'i' | 'a', Record<CriteriaRow, string>>
+
+/** 직무 화면 머리의 "보안 등급이란" (단계 U-8) */
+export type CriteriaDto = {
+  criteria: CiaCriteria
+  /** 고친 값인가 — 아니면 기본 문구다 */
+  custom: boolean
+}
+
+/** 임직원 상세 머리(screens.md "임직원 상세", 단계 U-8). 이메일 · 직무는 정보 공개 범위를 따른다 — 숨김이면 칸이 없다 */
+export type PersonDetailDto = {
+  id: string
+  name: string
+  status: PersonStatus
+  orgName: string | null
+  email?: string
+  job?: { id: string; name: string; grade: Grade } | null
+  disposed: boolean
+}

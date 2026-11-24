@@ -13,7 +13,8 @@ describe('관리자 설정 — 탭과 검색이 같은 권한으로 걸러진다
   const none = asCtx('none', {})
 
   it('접속 보안 권한이 없는 사람에게 그 탭과 검색 결과가 모두 없다', () => {
-    expect(adminSettingsTabs(am).map((t) => t.href)).toEqual(['/settings/admin/company', '/settings/admin/notify'])
+    // 일반 탭은 `software` 수정으로 연다(단계 U-8) — 자산 담당자 기본값에 있다
+    expect(adminSettingsTabs(am).map((t) => t.href)).toEqual(['/settings/admin/company', '/settings/admin/notify', '/settings/admin/general'])
     const mine = settingsOf(am)
     expect(mine.some((i) => i.href.startsWith('/settings/ip'))).toBe(false)
     expect(searchSettings(mine, 'IP')).toEqual([])
@@ -29,9 +30,11 @@ describe('관리자 설정 — 탭과 검색이 같은 권한으로 걸러진다
   })
 
   it('조회만 가능한 탭에 "조회" 꼬리표를 달 표시가 붙는다', () => {
-    expect(adminSettingsTabs(am).every((t) => t.readOnly)).toBe(true)
+    expect(adminSettingsTabs(am).map((t) => [t.href, t.readOnly])).toEqual([
+      ['/settings/admin/company', true], ['/settings/admin/notify', true], ['/settings/admin/general', false],
+    ])
     expect(adminSettingsTabs(asSuper('su')).map((t) => [t.href, t.readOnly])).toEqual([
-      ['/settings/admin/company', false], ['/settings/admin/notify', false], ['/settings/ip', false],
+      ['/settings/admin/company', false], ['/settings/admin/notify', false], ['/settings/ip', false], ['/settings/admin/general', false],
     ])
   })
 

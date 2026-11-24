@@ -42,8 +42,11 @@ function PendingRow({ r, plans }: { r: PendingRequestDto; plans: Plan[] }) {
     <li className="req-row" data-request={r.id}>
       <span className="tag">{ko.requestKind[r.kind]}</span>
       {r.self && <span className="tag tag--quiet">{ko.selfRequest}</span>}
+      {/* 직무 기본 라이선스로 시스템이 만든 요청(03-decisions 7-9) — 직무 이름 · 직무 지정일은 person.job 이 보일 때만(U8-3) */}
+      {r.source === 'JOB_DEFAULT' && <span className="tag tag--pending">{ko.jobDefaultTag}</span>}
       <span className="req-row__who">
         {r.personName}
+        {r.job && <small className="req-row__job"> ({ko.jobDefaultWho(r.job.name, r.job.assignedOn)})</small>}
         {r.kind === 'ASSIGN' ? (r.planName ? ` · ${r.planName}` : '') : r.account ? ` · ${r.account.planName ?? ''} ${r.account.loginId ?? ''}` : ''}
         {r.reason && <small> — {r.reason}</small>}
       </span>

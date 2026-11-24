@@ -240,11 +240,11 @@ flowchart TD
 | 속성 정의 | `ATTR_CREATE` `ATTR_UPDATE` `ATTR_DELETE` |
 | 임직원 | `PERSON_CREATE` `PERSON_UPDATE` `PERSON_STATUS` `PERSON_LEFT` `PERSON_DISPOSE` — 파기는 이름 · 이메일을 적지 않는다. 퇴사 되돌리기는 `PERSON_STATUS` 이고 사유를 함께 적는다(18) |
 | 조직 | `ORG_CREATE` `ORG_UPDATE` `ORG_DELETE` |
-| 직무 | `ROLE_CREATE` `ROLE_UPDATE` `ROLE_DELETE` |
+| 직무 | `ROLE_CREATE` `ROLE_UPDATE` `ROLE_DELETE` · `JOB_DEFAULT_UPDATE` — 직무 기본 라이선스를 통째로 바꿨다(전 · 후 목록, 단계 U-8) |
 | 소프트웨어 | `SW_CREATE` `SW_UPDATE` `SW_DELETE` `SOFTWARE_MANAGER_CHANGE` — 이관 확인으로 관리 책임자가 바뀌었다. 지정 요청 · 거절 · 취소는 `permission_change`(`MANAGER`)에만 남는다(21, 2026-11-24 05-questions U5-6) |
 | 라이선스 플랜 | `PLAN_CREATE` `PLAN_UPDATE` `PLAN_DELETE` |
 | 계정 | `ACCOUNT_ASSIGN` `ACCOUNT_UPDATE` `ACCOUNT_RELEASE` — 관리 책임자 자격으로 했으면 `after.byManager`, 요청을 처리했으면 `after.requestId` 와 경로를 함께 적는다(21) |
-| 할당·해제 요청 | `ACCOUNT_REQUEST_CREATE` `ACCOUNT_REQUEST_REJECT` `ACCOUNT_REQUEST_CANCEL` — 처리(할당 · 해제)는 위 `ACCOUNT_ASSIGN` · `ACCOUNT_RELEASE` 한 줄이 요청 id 를 들고 남는다(21, 2026-11-24 05-questions U5-6) |
+| 할당·해제 요청 | `ACCOUNT_REQUEST_CREATE` `ACCOUNT_REQUEST_REJECT` `ACCOUNT_REQUEST_CANCEL` — 처리(할당 · 해제)는 위 `ACCOUNT_ASSIGN` · `ACCOUNT_RELEASE` 한 줄이 요청 id 를 들고 남는다(21, 2026-11-24 05-questions U5-6). 직무 기본 요청의 만들기 · 정리는 `source = system` 이고, 정리 · 대기 취소는 `after.reason`(퇴사 · 직무 변경 · 계정 생김)을 적는다(21, 단계 U-8) |
 | 공용계정 | `SHARED_RESPONSIBLE_CHANGE` — 이관 확인으로 책임자가 바뀌었다(접근자 명단을 `after.access` 에 함께). 지정 요청 · 거절 · 취소는 `permission_change`(`MANAGER`)에만 남는다(21) · `SHARED_ACCESS_RECORD` — 관리 책임자 자격으로 적었으면 `after.byManager` 와 경로 |
 | 계약 | `CONTRACT_CREATE` `CONTRACT_UPDATE` `CONTRACT_TERMINATE` `CONTRACT_ARCHIVE` `CONTRACT_DELETE` |
 | 결제 | `PAYMENT_CREATE` `PAYMENT_UPDATE` `PAYMENT_DELETE` |

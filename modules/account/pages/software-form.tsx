@@ -26,6 +26,7 @@ export function SoftwareForm({
     vendor: software?.vendor ?? '',
     type: (software?.type ?? 'SAAS') as SoftwareType,
     note: software?.note ?? '',
+    companyWide: software?.companyWide ?? false,
   })
 
   async function submit(e: React.FormEvent) {
@@ -37,6 +38,7 @@ export function SoftwareForm({
       vendor: f.vendor.trim() || null,
       type: f.type,
       note: f.note.trim() || null,
+      companyWide: f.companyWide,
       ...(software ? { version: software.version } : {}),
     }
     const res = await fetch(
@@ -53,7 +55,7 @@ export function SoftwareForm({
       setError(j.message ?? ko.failed)
       return
     }
-    if (!software) setF({ name: '', vendor: '', type: 'SAAS', note: '' })
+    if (!software) setF({ name: '', vendor: '', type: 'SAAS', note: '', companyWide: false })
     onDone?.()
     router.refresh()
   }
@@ -94,6 +96,11 @@ export function SoftwareForm({
           onChange={(e) => setF({ ...f, note: e.target.value })}
         />
       </div>
+      {/* 전사 공통(02-data-model software.companyWide, 단계 U-8) — 모든 재직자의 기본 라이선스로 본다 */}
+      <label className="inline-check" title={ko.companyWideHelp}>
+        <input type="checkbox" checked={f.companyWide} onChange={(e) => setF({ ...f, companyWide: e.target.checked })} />
+        {ko.companyWide}
+      </label>
       {error && <p className="field-error">{error}</p>}
       <button type="submit" className="btn btn--primary" disabled={busy}>
         {ko.save}

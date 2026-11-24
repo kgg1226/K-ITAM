@@ -1,4 +1,5 @@
 import type { ManagedItem, Slot } from '@/core/slots'
+import { canManageAccount } from '@/core/domain/auth/policy'
 import { fields } from './visibility'
 
 // 층 1 — 원장을 들고 있다. classification·directory(층 0)만 참조한다.
@@ -29,5 +30,30 @@ export const slot: Slot = {
     // 명단을 연 1회 실사 때 다시 적어야 하는데 담당자에게만 보이면 그 밖의 책임자는 들어올 길이 없다(01-structure R-25).
     // 화면은 담당자에게 모든 계정을, 그 밖의 사람에게 자기가 맡거나 기다리는 계정만 보인다 — 새로 드러나는 정보는 없다.
     { label: '공용 계정', href: '/accounts/shared', order: 21.1, group: '/accounts' },
+    // 관리자 설정 › 일반(05-questions U8-2 (나), 단계 U-8) — 직무 기본 라이선스 자동 요청 켜기 · 끄기. `software` 수정으로 연다.
+    // 시안에 없는 탭이라 맨 뒤에 둔다 — 관리자 설정의 첫 탭(회사 정보)이 바뀌지 않게
+    {
+      label: '일반', href: '/settings/admin/general', order: 110.4, group: '/settings/admin', can: canManageAccount, edit: canManageAccount,
+    },
+  ],
+  // 직무 화면의 기본 라이선스 · 임직원 상세의 계정 · 라이선스(04-architecture, 단계 U-8)
+  panels: [
+    { place: 'job.detail', order: 10, load: () => import('./pages/job-defaults') },
+    { place: 'person.detail', order: 20, load: () => import('./pages/person-licenses') },
+  ],
+  settings: [
+    {
+      label: '직무 기본 라이선스 자동 요청', path: '관리자 설정 › 일반',
+      description: '입사하거나 직무가 바뀐 사람에게 기본 라이선스 할당 요청을 자동으로 만들기 — 켜기 · 끄기',
+      href: '/settings/admin/general', keywords: ['직무 기본', '기본 라이선스', '자동 요청', '입사'], can: canManageAccount,
+    },
+  ],
+  jobs: [
+    {
+      // 직무 기본 라이선스 요청(03-flows 21, 05-operations) — 꺼져 있으면 아무것도 하지 않는다
+      name: 'account-default-requests',
+      cron: '*/10 * * * *',
+      run: async () => (await import('./service')).runJobDefaultRequests(),
+    },
   ],
 }

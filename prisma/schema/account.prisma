@@ -2,26 +2,30 @@
 /// docs/design/02-data-model.md 의 페이즈 1, docs/implementation/step-4.md 의 4-A.
 /// 계약을 가리키는 칸을 두지 않는다 — 소프트웨어 ↔ 계약은 contract_target 하나로만 잇는다.
 model Software {
-  id        String       @id @default(uuid()) @db.Uuid
-  name      String       @unique
-  vendor    String?
-  type      SoftwareType
-  note      String?
+  id               String       @id @default(uuid()) @db.Uuid
+  name             String       @unique
+  vendor           String?
+  type             SoftwareType
+  note             String?
   /// 관리 책임자(02-data-model, 03-decisions U-9). 그 소프트웨어의 할당 · 해제와 요청 처리를 한다(07-permissions).
   /// 맡은 사람이 퇴사해도 비우지 않는다 — 목록의 "관리 책임자 재지정 필요" 로 올라온다(05-questions U5-7).
-  managerId        String?  @map("manager_id") @db.Uuid
+  managerId        String?      @map("manager_id") @db.Uuid
   /// 이관을 기다리는 관리 책임자(03-decisions 8-3). 받는 사람이 확인하면 managerId 로 옮기고 비운다.
-  managerPendingId String?  @map("manager_pending_id") @db.Uuid
-  version   Int          @default(0)
-  createdAt DateTime     @default(now()) @map("created_at")
-  updatedAt DateTime     @updatedAt @map("updated_at")
+  managerPendingId String?      @map("manager_pending_id") @db.Uuid
+  /// 전사 공통(02-data-model, 단계 U-8). 켜면 직무와 상관없이 모든 재직자의 기본 라이선스로 본다 — 부여 근거 표시에만 쓰고
+  /// 자동 요청은 만들지 않는다(05-questions U8-1 (가)). 직무 기본 라이선스 목록에서는 빠진다.
+  companyWide      Boolean      @default(false) @map("company_wide")
+  version          Int          @default(0)
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
 
-  plans    LicensePlan[]
-  accounts SoftwareAccount[]
-  targets  ContractTarget[]
-  requests AccountRequest[]
-  manager        Person? @relation("SoftwareManager", fields: [managerId], references: [id], onDelete: Restrict)
-  managerPending Person? @relation("SoftwareManagerPending", fields: [managerPendingId], references: [id], onDelete: Restrict)
+  plans          LicensePlan[]
+  accounts       SoftwareAccount[]
+  targets        ContractTarget[]
+  requests       AccountRequest[]
+  jobDefaults    JobDefaultPlan[]
+  manager        Person?           @relation("SoftwareManager", fields: [managerId], references: [id], onDelete: Restrict)
+  managerPending Person?           @relation("SoftwareManagerPending", fields: [managerPendingId], references: [id], onDelete: Restrict)
 
   @@index([managerId])
   @@index([managerPendingId])
@@ -46,11 +50,13 @@ model LicensePlan {
   updatedAt  DateTime @updatedAt @map("updated_at")
 
   // 플랜을 쓰는 계정이 있으면 DB 가 삭제를 막는다.
-  software Software          @relation(fields: [softwareId], references: [id], onDelete: Restrict)
-  accounts SoftwareAccount[]
+  software        Software          @relation(fields: [softwareId], references: [id], onDelete: Restrict)
+  accounts        SoftwareAccount[]
   /// 이 플랜만 덮는 계약의 대상 줄(cost 의 표). 표의 칸은 바뀌지 않는다 — Prisma 의 짝 이름일 뿐이다.
   /// 가리키는 계약이 있으면 플랜을 지울 수 없다(02-data-model contract_target).
   contractTargets ContractTarget[]
+  /// 이 플랜을 직무 기본으로 쓰는 줄. 가리키는 직무가 있으면 플랜을 지울 수 없다(02-data-model job_default_plan).
+  jobDefaults     JobDefaultPlan[]
   requests        AccountRequest[]
 
   @@unique([softwareId, name])
@@ -62,38 +68,38 @@ model LicensePlan {
 /// SaaS·내부시스템 계정. isAdmin 과 consumesSeat 는 별개 축이다 — docs/design/03-flows.md 10.
 /// "회수 대기" 칸을 두지 않는다. personId 가 가리키는 사람이 LEFT 인데 status 가 ACTIVE 면 그것이 회수 대기다.
 model SoftwareAccount {
-  id                         String        @id @default(uuid()) @db.Uuid
-  softwareId                 String        @map("software_id") @db.Uuid
-  planId                     String?       @map("plan_id") @db.Uuid
+  id                                String        @id @default(uuid()) @db.Uuid
+  softwareId                        String        @map("software_id") @db.Uuid
+  planId                            String?       @map("plan_id") @db.Uuid
   /// 공용계정이면 비운다. CHECK 가 isShared 와 짝을 맞춘다.
-  personId                   String?       @map("person_id") @db.Uuid
+  personId                          String?       @map("person_id") @db.Uuid
   /// 권한. 좌석 수에 영향을 주지 않는다.
-  isAdmin                    Boolean       @default(false) @map("is_admin")
+  isAdmin                           Boolean       @default(false) @map("is_admin")
   /// 좌석 집계는 이 칸만 센다. 켜려면 planId 가 있어야 한다 (CHECK) —
   /// 플랜 없이 좌석을 쓴다고 적으면 어느 좌석 바에도 나타나지 않는 계정이 된다.
-  consumesSeat               Boolean       @default(true) @map("consumes_seat")
-  isShared                   Boolean       @default(false) @map("is_shared")
+  consumesSeat                      Boolean       @default(true) @map("consumes_seat")
+  isShared                          Boolean       @default(false) @map("is_shared")
   /// 공용계정 책임자. 상시 1명 유지한다.
-  sharedAccountResponsibleId String?       @map("shared_account_responsible_id") @db.Uuid
+  sharedAccountResponsibleId        String?       @map("shared_account_responsible_id") @db.Uuid
   /// 이관을 기다리는 공용계정 책임자(03-decisions 8-3, 단계 U-5b). 받는 사람이 접근자 명단과 함께 확인하면
   /// sharedAccountResponsibleId 로 옮기고 비운다(05-questions U5-9 (ㄱ)).
-  sharedAccountResponsiblePendingId String? @map("shared_account_responsible_pending_id") @db.Uuid
+  sharedAccountResponsiblePendingId String?       @map("shared_account_responsible_pending_id") @db.Uuid
   /// 그 서비스에서의 계정 식별자
-  loginId                    String?       @map("login_id")
-  status                     AccountStatus @default(ACTIVE)
-  version                    Int           @default(0)
-  createdAt                  DateTime      @default(now()) @map("created_at")
-  updatedAt                  DateTime      @updatedAt @map("updated_at")
+  loginId                           String?       @map("login_id")
+  status                            AccountStatus @default(ACTIVE)
+  version                           Int           @default(0)
+  createdAt                         DateTime      @default(now()) @map("created_at")
+  updatedAt                         DateTime      @updatedAt @map("updated_at")
 
-  software                 Software              @relation(fields: [softwareId], references: [id], onDelete: Restrict)
+  software                        Software              @relation(fields: [softwareId], references: [id], onDelete: Restrict)
   // 복합 외래키. 다른 소프트웨어의 플랜을 가리키면 DB 가 막는다 — 좌석 집계가 엉뚱한
   // 소프트웨어에 붙는 것을 service 규율에 맡기지 않는다. planId 가 null 이면 통과한다.
-  plan                     LicensePlan?          @relation(fields: [planId, softwareId], references: [id, softwareId], onDelete: Restrict)
-  person                   Person?               @relation("AccountHolder", fields: [personId], references: [id], onDelete: Restrict)
-  sharedAccountResponsible Person?               @relation("SharedAccountResponsible", fields: [sharedAccountResponsibleId], references: [id], onDelete: Restrict)
-  sharedAccountResponsiblePending Person?        @relation("SharedAccountResponsiblePending", fields: [sharedAccountResponsiblePendingId], references: [id], onDelete: Restrict)
-  accesses                 SharedAccountAccess[]
-  requests                 AccountRequest[]
+  plan                            LicensePlan?          @relation(fields: [planId, softwareId], references: [id, softwareId], onDelete: Restrict)
+  person                          Person?               @relation("AccountHolder", fields: [personId], references: [id], onDelete: Restrict)
+  sharedAccountResponsible        Person?               @relation("SharedAccountResponsible", fields: [sharedAccountResponsibleId], references: [id], onDelete: Restrict)
+  sharedAccountResponsiblePending Person?               @relation("SharedAccountResponsiblePending", fields: [sharedAccountResponsiblePendingId], references: [id], onDelete: Restrict)
+  accesses                        SharedAccountAccess[]
+  requests                        AccountRequest[]
 
   @@index([softwareId, planId])
   @@index([personId])
@@ -148,10 +154,15 @@ model AccountRequest {
   /// 해제 요청이 가리키는 자기 계정(05-questions U5-5). 할당 요청이면 비고, 처리한 뒤에는 만든 계정을 적지 않는다.
   accountId   String?              @map("account_id") @db.Uuid
   kind        AccountRequestKind
+  /// SELF — 임직원이 자기 것을 요청. JOB_DEFAULT — 직무 기본 라이선스로 시스템이 만든 할당 요청(03-decisions 7-9, 03-flows 21)
+  source      AccountRequestSource @default(SELF)
+  /// JOB_DEFAULT 를 만들 때의 직무. 직무를 지우면 비운다. (personId, softwareId, jobRoleId) 의 JOB_DEFAULT 는
+  /// 취소가 아닌 것 하나만 — 부분 유니크(마이그레이션 SQL, 05-questions U8-2 (가))
+  jobRoleId   String?              @map("job_role_id") @db.Uuid
   reason      String?
   status      AccountRequestStatus @default(PENDING)
-  /// 요청한 로그인 계정 id
-  requestedBy String               @map("requested_by")
+  /// 요청한 로그인 계정 id. 시스템이 만든 JOB_DEFAULT 는 비어 있다
+  requestedBy String?              @map("requested_by")
   requestedAt DateTime             @default(now()) @map("requested_at")
   handledBy   String?              @map("handled_by")
   handledAt   DateTime?            @map("handled_at")
@@ -163,11 +174,38 @@ model AccountRequest {
   plan     LicensePlan?     @relation(fields: [planId, softwareId], references: [id, softwareId], onDelete: Restrict)
   person   Person           @relation(fields: [personId], references: [id], onDelete: Restrict)
   account  SoftwareAccount? @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  jobRole  JobRole?         @relation(fields: [jobRoleId], references: [id], onDelete: SetNull)
 
   @@index([softwareId, status])
+  @@index([source, status])
   @@index([personId])
   @@index([accountId])
   @@map("account_request")
+}
+
+enum AccountRequestSource {
+  SELF
+  JOB_DEFAULT
+}
+
+/// 직무 기본 라이선스(02-data-model job_default_plan, 단계 U-8). 자동으로 할당하지 않고 할당 요청을 만든다(03-flows 21).
+/// account 의 표다 — 소프트웨어 · 플랜을 가리키므로 층 1 이 갖는다. 직무(directory)를 가리키는 것은 아래 층을 보는 것이다.
+model JobDefaultPlan {
+  jobRoleId  String   @map("job_role_id") @db.Uuid
+  softwareId String   @map("software_id") @db.Uuid
+  /// 비면 그 소프트웨어의 첫 플랜을 고른다
+  planId     String?  @map("plan_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  // 직무를 지우면 함께 지운다. 소프트웨어를 지우려면 이 줄부터 빼야 한다.
+  jobRole  JobRole      @relation(fields: [jobRoleId], references: [id], onDelete: Cascade)
+  software Software     @relation(fields: [softwareId], references: [id], onDelete: Restrict)
+  // 계정과 같은 복합 외래키 — 다른 소프트웨어의 플랜을 가리키면 DB 가 막는다
+  plan     LicensePlan? @relation(fields: [planId, softwareId], references: [id, softwareId], onDelete: Restrict)
+
+  @@id([jobRoleId, softwareId])
+  @@index([softwareId])
+  @@map("job_default_plan")
 }
 
 enum AccountRequestKind {

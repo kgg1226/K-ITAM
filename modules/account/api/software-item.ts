@@ -13,10 +13,12 @@ const UpdateInput = z
     vendor: z.string().trim().max(120).nullable().optional(),
     type: SwType.optional(),
     note: z.string().trim().max(2000).nullable().optional(),
+    companyWide: z.boolean().optional(),
   })
   // 아무 칸도 없는 요청은 version 만 올리고 빈 이력을 남긴다.
   .refine(
-    (v) => v.name !== undefined || v.vendor !== undefined || v.type !== undefined || v.note !== undefined,
+    (v) => v.name !== undefined || v.vendor !== undefined || v.type !== undefined || v.note !== undefined ||
+      v.companyWide !== undefined,
     '고칠 내용이 없습니다.',
   )
 

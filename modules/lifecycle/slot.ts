@@ -18,6 +18,8 @@ export const slot: Slot = {
   // 오늘 할 일 — 초기화 필요(screens.md "대시보드", 단계 U-7). 대시보드는 이 모듈의 화면이지만 카드는 다른 모듈과 같은 자리에 꽂는다
   panels: [
     { place: 'dashboard.today', order: 20, load: () => import('./pages/today-wipe') },
+    // 임직원 상세의 보유 자산(단계 U-8) — 라이선스(account, 20) 앞
+    { place: 'person.detail', order: 10, load: () => import('./pages/person-assets') },
   ],
   navs: [
     { label: '대시보드', href: '/', order: 0, icon: 'dashboard' },
