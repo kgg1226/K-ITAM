@@ -84,6 +84,8 @@ export const ko = {
   accessList: '접근 가능자',
   accessNeeded: '책임자가 바뀔 때는 맡는 사람이 이관 확인에서 접근 가능자 명단을 함께 적어야 합니다.',
   sharedEmpty: '등록된 공용계정이 없습니다.',
+  // 담당자가 아니고 맡거나 이관을 기다리는 공용 계정도 없는 사람(01-structure R-25)
+  sharedNoneMine: '맡은 공용 계정이 없습니다.',
   // 공용계정 책임자를 바꾸는 길은 최고 관리자 지정 → 받는 사람의 이관 확인 하나다(03-decisions 8-3, 단계 U-5b)
   recordAccess: '명단 기록',
   recordAccessHelp: '지금 이 계정을 쓰는 사람을 고릅니다. 기록은 시점마다 쌓이고 지난 명단을 덮어쓰지 않습니다(03-flows 11).',
