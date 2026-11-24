@@ -135,6 +135,7 @@ const coreNavs: NavItem[] = [
   // 정보 공개 범위 탭은 그 화면을 만드는 U-4 가 더한다 — 열 수 없는 탭은 올리지 않는다(05-questions U1-C3).
   { label: '최고 관리자 설정', tab: '사용자별 권한', href: '/admin/users', order: 120, can: canManagePermissions, icon: 'login' },
   { label: '권한 그룹', href: '/admin/groups', order: 120.1, group: '/admin/users', can: canManagePermissions },
+  { label: '정보 공개 범위', href: '/admin/visibility', order: 120.2, group: '/admin/users', can: canManagePermissions },
   { label: '권한 변경 기록', href: '/admin/log', order: 120.3, group: '/admin/users', can: canManagePermissions },
 ]
 

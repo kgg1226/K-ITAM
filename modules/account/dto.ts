@@ -1,5 +1,6 @@
 // 화면과 주고받을 값의 모양. 서버는 여기 적힌 필드만 보낸다 — 절대 규칙 2.
-// 금액 칸은 canSeeCost 가 거른다. 없는 것과 0 을 구분할 수 있게 undefined 로 뺀다.
+// 정보 공개 범위(07-permissions, 단계 U-4)로 숨긴 칸은 undefined 로 뺀다 — 없는 것 · 0 과 숨긴 것을 가른다.
+// 열쇠는 이 모듈의 visibility.ts 에 있다.
 
 export type SoftwareType = 'SAAS' | 'INTERNAL' | 'PACKAGE'
 export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'RELEASED'
@@ -9,23 +10,24 @@ export type PlanDto = {
   id: string
   version: number
   softwareId: string
-  name: string
-  /** null 이면 좌석 상한이 없다. 화면은 막대를 그리지 않고 이용자 수만 적는다. */
-  seatTotal: number | null
-  /** 금액이므로 비용 권한이 없으면 아예 오지 않는다. */
+  /** 플랜 이름 — `software.plan` 이 숨김이면 없다. */
+  name?: string
+  /** null 이면 좌석 상한이 없다. 화면은 막대를 그리지 않고 이용자 수만 적는다. 아래 넷은 `software.seats` 가 숨김이면 없다. */
+  seatTotal?: number | null
+  /** 플랜 단가 — `software.planPrice`(항목 `cost`, 기본 숨김)가 숨김이면 없다(05-questions U4-4). */
   unitPrice?: string | null
   currency: string | null
   order: number
   /** consumesSeat 가 켜진 활성 계정 수. 상한과 견주는 숫자다. */
-  used: number
+  used?: number
   /**
    * 그 플랜을 쓰는 활성 계정 수. 좌석을 세지 않는 계정까지 포함한다.
    * 뷰어처럼 상한이 없는 플랜에서 화면이 보여줄 숫자가 이것이다 —
    * `used` 를 쓰면 뷰어가 늘 0 명으로 보인다.
    */
-  members: number
+  members?: number
   /** 상한을 넘긴 수. 0 이면 넘지 않았다. 상한이 없으면 늘 0 이다. */
-  over: number
+  over?: number
 }
 
 export type SoftwareDto = {
@@ -37,8 +39,8 @@ export type SoftwareDto = {
   note: string | null
   /** 플랜별 좌석. 상한이 없는 플랜도 들어온다. */
   plans: PlanDto[]
-  /** 해제되지 않은 계정 수 (좌석 소비 여부와 무관). 관리 전용 계정까지 센다. */
-  accountCount: number
+  /** 해제되지 않은 계정 수 (좌석 소비 여부와 무관). 관리 전용 계정까지 센다. `software.seats` 가 숨김이면 없다. */
+  accountCount?: number
 }
 
 export type AccountDto = {
@@ -47,7 +49,8 @@ export type AccountDto = {
   softwareId: string
   softwareName: string
   planId: string | null
-  planName: string | null
+  /** 플랜 이름 — `software.plan` 이 숨김이면 없다. */
+  planName?: string | null
   personId: string | null
   personName: string | null
   isAdmin: boolean
@@ -56,7 +59,8 @@ export type AccountDto = {
   sharedAccountResponsibleId: string | null
   sharedAccountResponsibleName: string | null
   /**
-   * 그 서비스에서의 계정 식별자. 남의 계정은 관리자에게만 온다 — 07-permissions.
+   * 그 서비스에서의 계정 식별자. 남의 계정은 `software` 조회 권한자에게만 온다 — 07-permissions.
+   * 공용 계정은 `shared.loginId` 를 따른다(책임자는 관리 책임자 칸 — 05-questions X-7).
    * 없는 것과 가려진 것을 구분할 수 있게 필드를 아예 뺀다.
    */
   loginId?: string | null
@@ -133,4 +137,15 @@ export type AssignChoicesDto = {
   activeWithoutJobRole: number
   /** 휴직자 수. 직무로 고르지 않는다 — 이름으로는 고를 수 있다. */
   onLeave: number
+}
+
+/**
+ * 좌석 사용자 이름 — `software.holder` 를 공개하면 소프트웨어 상세에 보인다(05-questions U4-2 (나)).
+ * **로그인 아이디 · 관리자 여부는 담지 않는다** — 누가 쓰는지만 보인다. 공용 계정은 사람이 아니라 넣지 않는다.
+ */
+export type SeatHolderDto = {
+  planId: string | null
+  /** `software.plan` 이 숨김이면 없다. */
+  planName?: string | null
+  personName: string
 }

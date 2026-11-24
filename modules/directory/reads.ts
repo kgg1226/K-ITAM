@@ -1,8 +1,10 @@
 // 다른 모듈에 공개하는 읽기 전용 창구. 쓰기는 공개하지 않는다.
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { canReadDirectory } from '@/core/domain/auth/policy'
+import { canReadDirectory, canSeeField } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
+import { actorLabeler, actorNameLabeler } from '@/core/app/account/names'
+import { fields } from './visibility'
 import type { Cia, PersonDto, PersonStatus as PersonStatusValue } from './dto'
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
@@ -157,4 +159,17 @@ export async function listPeopleBriefs(
   ])
   const path = new Map(orgs.map((o) => [o.id, o.path]))
   return new Map(rows.map((r) => [r.id, { name: r.name, orgPath: r.orgId ? (path.get(r.orgId) ?? null) : null }]))
+}
+
+/**
+ * 이력의 수행자 칸에 적을 말을 고르는 함수 — **이메일(`person.email`)이 이 사람에게 숨김이면 이름만** 적는다
+ * (07-permissions "바뀌는 앞선 규칙", 단계 U-4). 이메일을 가진 이 모듈이 판정한다 — 받은 모듈은 다시 거르지 않는다(U4-4).
+ * 자산 상세의 최근 이력이 쓴다.
+ */
+export async function actorLabelerFor(
+  ctx: Ctx,
+  ids: (string | null | undefined)[],
+): Promise<(id: string | null) => string> {
+  requireRead(ctx)
+  return canSeeField(ctx, fields.email) ? actorLabeler(ids) : actorNameLabeler(ids)
 }

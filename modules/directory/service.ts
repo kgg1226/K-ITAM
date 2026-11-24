@@ -1,7 +1,7 @@
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  canDeleteJobRole, canDeleteOrg, canManageDirectory, canManageJobGrade, canMarkPersonLeft, canReadDirectory,
+  canDeleteJobRole, canDeleteOrg, canManageDirectory, canManageJobGrade, canMarkPersonLeft, canReadDirectory, canSeeField,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
@@ -19,6 +19,7 @@ import type {
 } from './dto'
 import { REVERT_REASON_MAX, canChangeStatus, canMarkLeft, isCia, retainUntilFrom } from './rules'
 import { ko } from './locales/ko'
+import { assetHolderRef, fields } from './visibility'
 
 /** 퇴사자 자료 보유기간. 설계에 적힌 기본값이며 화면에서 바꿀 수 있다. */
 const RETAIN_MONTHS = 12
@@ -68,13 +69,18 @@ export async function listPeople(
     orderBy: [{ status: 'asc' }, { name: 'asc' }],
   })
   const today = dayToDate(kstToday())
+  // 이메일 · 직무는 정보 공개 범위를 따른다 — 숨김이면 칸째 뺀다(07-permissions, 단계 U-4). 이름 · 조직은 목록 그 자체다(U4-2).
+  const seeEmail = canSeeField(ctx, fields.email)
+  const seeJob = canSeeField(ctx, fields.job)
   return rows.map((p) => ({
-    id: p.id, version: p.version, email: p.email, name: p.name,
+    id: p.id, version: p.version, name: p.name,
+    ...(seeEmail ? { email: p.email } : {}),
     orgId: p.orgId, orgName: p.org?.name ?? null,
-    jobRoleId: p.jobRoleId, jobRoleName: p.jobRole?.name ?? null,
+    ...(seeJob ? { jobRoleId: p.jobRoleId, jobRoleName: p.jobRole?.name ?? null } : {}),
     status: p.status as PersonStatus,
     retainUntil: dayOf(p.retainUntil),
-    assetCount: p._count.assets,
+    // 사람마다 그 사람의 자산을 센 값이다 — 본인 줄은 늘 보인다(U4-3). 판정은 `asset.holder` 의 사본으로(U4-7)
+    ...(canSeeField(ctx, assetHolderRef, { holderId: p.id }) ? { assetCount: p._count.assets } : {}),
     disposed: p._count.disposals > 0,
     disposable: isDisposable(p.status as PersonStatus, p.retainUntil, p._count.disposals > 0, today),
   }))

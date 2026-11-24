@@ -3,7 +3,8 @@ export type EolRowDto = {
   assetId: string
   assetNo: string
   name: string
-  holderName: string | null
+  /** 사용자 이름. `asset.holder` 가 이 사람에게 숨김이면 칸이 없다(단계 U-4). */
+  holderName?: string | null
   /** 화면에 앞세우는 값. `Windows 11 24H2` 처럼 릴리스가 주 표시다(03-flows 7). */
   osLabel: string
   osProduct: string

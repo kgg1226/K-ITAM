@@ -1,6 +1,6 @@
 // 정보 공개 범위의 선언 모양(07-permissions "정보 공개 범위", 04-architecture "모듈이 core 에 맡기는 것").
 // 순수 타입과 값만 둔다 — 외부 라이브러리도 모듈도 import 하지 않는다(절대 규칙 5).
-import type { Area } from './ctx'
+import type { Area, VisibilityValue } from './ctx'
 
 /**
  * 묶음과 그 순서. **core 가 정한다** — 모듈 등록 순서로 모으면 시안과 다른 순서가 된다(05-questions U2-3).
@@ -35,4 +35,28 @@ export type FieldSpec = {
 export function sortFields<F extends Pick<FieldSpec, 'group' | 'order' | 'key'>>(fields: readonly F[]): F[] {
   const g = (f: F) => VISIBILITY_GROUPS.indexOf(f.group)
   return [...fields].sort((a, b) => g(a) - g(b) || a.order - b.order || a.key.localeCompare(b.key))
+}
+
+/**
+ * 관리 책임자 칸이 없는 묶음 — 사람과 대시보드에는 관리 책임자를 가진 객체가 없다(05-questions X-7).
+ * 화면은 그 칸을 "—" 로 그리고, 판정은 객체를 넘기지 않으므로 일반 사용자 칸만 본다.
+ */
+export const UNMANAGED_GROUPS: readonly VisibilityGroup[] = ['임직원', '대시보드']
+
+const isValue = (v: unknown): v is VisibilityValue =>
+  typeof v === 'object' && v !== null &&
+  typeof (v as Record<string, unknown>).general === 'boolean' &&
+  typeof (v as Record<string, unknown>).manager === 'boolean'
+
+/**
+ * `app_setting.visibility` 를 읽는다. 모양이 맞는 줄만 남긴다 — 틀린 줄은 없는 것으로 보고 모듈의 기본값을 쓴다.
+ * 비용 정보처럼 기본이 숨김인 줄이 틀린 값 때문에 열리지 않게 한다.
+ */
+export function parseVisibility(raw: unknown): Record<string, VisibilityValue> {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {}
+  const out: Record<string, VisibilityValue> = {}
+  for (const [k, v] of Object.entries(raw)) {
+    if (isValue(v)) out[k] = { general: v.general, manager: v.manager }
+  }
+  return out
 }

@@ -48,7 +48,7 @@ export const NO_PERMS: Perms = Object.freeze(
   Object.fromEntries(AREAS.map((a) => [a, 0])) as Record<Area, Level>,
 )
 
-/** 정보 공개 범위의 저장값 한 줄(07-permissions "정보 공개 범위"). 값을 싣는 일은 U-4 가 한다 — 그때까지 빈 객체다. */
+/** 정보 공개 범위의 저장값 한 줄(07-permissions "정보 공개 범위"). requireCtx 가 `app_setting.visibility` 에서 싣는다. */
 export type VisibilityValue = { general: boolean; manager: boolean }
 
 export type Ctx = {
