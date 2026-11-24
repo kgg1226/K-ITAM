@@ -36,6 +36,7 @@
 | purchasePrice | bigint? | **개별 구매가**(원, 2026-11-24, 03-decisions 7-3). 이 자산을 가리키는 일회성 구매 계약이 **없을 때만** 쓴다. 계약을 연동하면 값은 그대로 두되 쓰지 않는다 — 연동을 풀면 다시 쓰인다. 쓰고 고치는 것은 `cost` 의 "구매 정보" 조각이며 `cost` 수정 권한이 있어야 한다(07-permissions). 바꾸면 `asset_event`(`UPDATE`)에 전·후가 남는다 |
 | purchasedAt | date? | 개별 구매일. 위와 같다 |
 | managerId | uuid? | person. **관리 책임자**(2026-11-23, 03-decisions U-9). 맡은 사람은 이 자산을 수정·할당·회수할 수 있다(07-permissions). 바꾸면 `asset_event`(`MANAGER_CHANGE`)에 남는다. 맡은 사람이 퇴사해도 **비우지 않는다** — 자산 목록의 "관리 책임자 재지정 필요" 거르기에 올라온다(03-flows 10 "퇴사와 계정 회수" 와 같은 방식) |
+| managerPendingId | uuid? | person. **이관을 기다리는 관리 책임자**(2026-11-24, 03-decisions 8-3). 최고 관리자가 지정하면 여기에 들어가고, 받는 사람이 "이관 확인" 을 누르면 `managerId` 로 옮기고 비운다. 그 전까지는 지금 관리 책임자가 그대로 맡는다(03-flows 21 "관리 책임자 지정과 이관 확인") |
 | ciaC / ciaI / ciaA | int | 1~3 |
 | ciaSource | enum | INHERITED / MANUAL. 직무 등급 변경 시 갱신 대상 판별. **배정은 MANUAL 도 덮는다** (03-flows 6) |
 | inheritedFrom | uuid? | 등급을 물려준 `job_role`. 재고가 되면 비움 |
@@ -107,7 +108,7 @@ id, userId?, attemptedId?, ip, userAgent?, **sessionHash?**, result(SUCCESS/FAIL
 
 ### permission_change — 권한 변경 이력
 
-id, **kind**, targetUserId?, targetGroupId?, **before**, **after**, **reason**, changedBy, at — 보관 5년.
+id, **kind**, targetUserId?, targetGroupId?, **before**, **after**, **reason**, changedBy?, **source**(USER / SYSTEM), at — 보관 5년. `changedBy` 는 `source = SYSTEM` 일 때만 비운다(마이그레이션 · 스케줄 작업 — 05-questions U3-4).
 
 2026-11-23 에 넓혔다(03-decisions U-7 · U-11). 역할 한 칸(`beforeRole`·`afterRole`)으로는 그룹 소속·그룹 구성·개별 권한·정보 공개 범위의 변경을 담을 수 없다. 기존 행은 `kind = ROLE` 로 옮기고 `before`·`after` 에 `{ "role": … }` 를 넣는다.
 
@@ -119,6 +120,8 @@ id, **kind**, targetUserId?, targetGroupId?, **before**, **after**, **reason**, 
 | `USER_GRANT` | 개별 추가 권한 | `targetUserId` |
 | `VISIBILITY` | 정보 공개 범위 | — |
 | `IP_RESTRICT` | IP 제한 대상 지정 · 해제 (2026-11-24, 03-decisions 7-8) | `targetUserId` |
+| `SUPERADMIN` | 최고 관리자 지정 · 해제 (2026-11-24, 03-decisions 8-2) | `targetUserId` |
+| `MANAGER` | 관리 책임자 지정 요청 · 이관 확인 · 거절 · 취소 (2026-11-24, 03-decisions 8-3). `before` · `after` 에 객체 종류 · id · 사람 id 와 단계(요청 / 확인 / 거절 / 취소)를 적는다. 확인 · 거절은 받는 사람이 하므로 `changedBy` 가 그 사람이다 | — |
 
 `before`·`after` 는 바뀐 부분의 전·후 전체(jsonb)다. **`reason` 은 비울 수 없다**(화면의 "변경 사유 (필수)"). 그룹 구성을 바꾸면 행은 하나이고, 그로써 실제 권한이 바뀐 사람의 목록을 `after.affected` 에 함께 적는다 — "그 변경으로 누가 무엇을 얻었나" 를 나중에 다시 계산하지 않아도 되게.
 
@@ -182,12 +185,12 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | 칸 | 비고 |
 |---|---|
 | id | 고정 1. upsert 로만 다룬다 |
-| companyName | 상단에 표시 |
+| companyName | 로그인 화면 제목 아래에 표시(2026-11-24, 05-questions U6-3). 왼쪽 위 이름은 "자산관리 시스템" 고정이다 |
 | logoS3Key? | 아이콘 |
 | assetNoFormat | 예: `{분류}-{YYYY}-{seq:4}`. `{YYYY}` 는 **한국 달력 연도**다 (05-operations 시각 규정) |
 | assetNoSeq | 일련번호 카운터 |
 | notifyChannels | jsonb. 채널별로 보낼 알림 종류. 지금은 `{"slack": [...]}` 하나다 — **Slack 으로도 보낼 종류의 목록이 여기 한 곳에 있다**(5-2). 기본값은 5-2 의 기본 5종이고 마이그레이션이 넣는다. 코드는 이 값을 읽고, 목록을 따로 적지 않는다. 고치는 화면은 관리자 설정 › 알림 · Slack 이다(2026-11-23, U-22) |
-| visibility | jsonb. **정보 공개 범위**(2026-11-23, U-11). `{ "software.holder": { "user": false, "owner": true }, … }`. 키가 없으면 그 정보를 가진 모듈이 선언한 기본값을 쓴다. 바꾸면 `permission_change`(`VISIBILITY`)에 남는다 |
+| visibility | jsonb. **정보 공개 범위**(2026-11-23, U-11). `{ "software.holder": { "general": false, "manager": true }, … }`(키 이름 2026-11-24 — 05-questions U4-6). 키가 없으면 그 정보를 가진 모듈이 선언한 기본값을 쓴다. 바꾸면 `permission_change`(`VISIBILITY`)에 남는다 |
 | ciaCriteria | jsonb? (2026-11-24, 03-decisions 7-7). CIA 점수 기준 문구. `{ "c": { "meaning": …, "3": …, "2": …, "1": … }, "i": …, "a": … }`. 비어 있거나 칸이 없으면 `directory` 의 기본 문구(`screens.md` 직무 및 보안 등급의 표)를 쓴다. `directory` 가 `job_grade` 수정 권한으로 쓰고, `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다. 직무의 점수는 건드리지 않는다 |
 | updatedAt | |
 
@@ -332,11 +335,12 @@ id, name(유일), ciaC, ciaI, ciaA, order, version, createdAt, updatedAt. 자산
 
 ### software — 소프트웨어
 
-id, name, vendor, type(saas / internal / package), note?, **managerId?**, **companyWide**, version
+id, name, vendor, type(saas / internal / package), note?, **managerId?**, **managerPendingId?**, **companyWide**, version
 
 | 칸 | 뜻 |
 |---|---|
 | `managerId` | person. **관리 책임자**(2026-11-23, U-9). 그 소프트웨어의 할당·해제와 요청 처리를 한다(07-permissions). 바꾸면 `change_log` 에 남는다. 맡은 사람이 퇴사해도 **비우지 않는다** — 회수 대기에 `MANAGER_LEFT`(관리 책임자를 새로 지정)로 올라온다(03-flows 10) |
+| `managerPendingId` | person. 이관을 기다리는 관리 책임자(2026-11-24, 03-decisions 8-3). 자산의 같은 칸과 같다 |
 | `companyWide` | **전사 공통** 표시. 켜면 직무와 상관없이 모든 재직자의 기본 라이선스로 본다(임직원 상세의 "부여 근거 · 전사 공통"). 기본 `false` |
 
 내부 시스템도 포함한다. 좌석 수는 없어도 관리자/사용자 계정이 나뉘기 때문이다.
@@ -367,6 +371,7 @@ Figma 의 뷰어·데브·풀, MS 365 의 E3·E5 처럼 한 소프트웨어 아�
 | **consumesSeat** | 좌석 소비 여부 |
 | isShared | 공용계정 |
 | sharedAccountResponsibleId? | 공용계정 책임자. 칸은 `shared_account_responsible_id` |
+| sharedAccountResponsiblePendingId? | 이관을 기다리는 공용계정 책임자(2026-11-24, 03-decisions 8-3). 칸은 `shared_account_responsible_pending_id`. 자산의 `managerPendingId` 와 같다 |
 | status | ACTIVE / SUSPENDED / RELEASED |
 
 `status` 는 **계정 자체의 상태**다. "회수 대기" 는 여기에 넣지 않는다 — `personId` 가 가리키는 사람이 `LEFT` 인데 계정이 `ACTIVE` 면 그것이 회수 대기이므로, 칸을 따로 두면 두 값이 어긋날 자리가 생긴다. 상태는 **파생**으로 본다.
@@ -388,6 +393,7 @@ id, softwareId, planId?, personId, kind(ASSIGN / RELEASE), **source(SELF / JOB_D
 
 임직원이 자기 라이선스를 요청하거나 반납을 요청한 줄이다(03-flows 21). `account` 의 표다.
 
+- `handleNote` 는 처리한 사람이 그 요청의 당사자일 때(자기 요청) **비울 수 없다**(2026-11-24, 03-decisions 8-4). service 가 검사한다.
 - **요청은 자기 것만** 만든다 — `personId` 가 요청한 사람의 `personId` 와 같아야 한다(07-permissions). 이것은 `source = SELF` 에만 해당한다.
 - **`source = JOB_DEFAULT` 는 시스템이 만든다**(2026-11-24, 03-decisions 7-9). `requestedBy` 가 비고, `jobRoleId` 에 그때의 직무를, `planId` 에 `job_default_plan` 의 플랜을 적는다. **(personId, softwareId, jobRoleId) 에 `JOB_DEFAULT` 줄은 상태와 관계없이 하나만** 둔다(부분 유니크) — 거절하거나 처리한 뒤 같은 직무로 다시 만들지 않기 위해서다. 만드는 규칙은 03-flows 21.
 - 같은 사람 · 같은 소프트웨어 · 같은 종류의 `PENDING` 은 하나만 둔다(부분 유니크). 두 번 누르면 이미 있다고 알린다.

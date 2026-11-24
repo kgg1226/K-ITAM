@@ -95,8 +95,10 @@ modules/*/slot.ts  →  modules/index.ts  →  core/slots.ts  →  사이드바 
 | `assetActions` (있던 것) | 자산 상세의 동작 링크 | `assetActionsOf` | 자산 상세 |
 | **`panels`** | 다른 모듈 화면에 끼울 **화면 조각**. `place`(어느 화면의 어느 자리) · `order` · `can` · `render(ctx, subjectId?)` | `panelsOf(ctx, place)` | 대시보드 · 임직원 상세 · 직무 및 보안 등급 · 조직 · 자산 상세 |
 | **`settings`** | 설정 검색에 오를 항목. `label` · `path`(어느 설정 › 어느 탭) · `href` · `keywords` · `can` | `settingsOf(ctx)` | 설정 검색창 |
-| **`visibility`** | 이 모듈이 가진 정보의 공개 범위 선언(`FieldSpec`: 키 · 항목 · 라벨 · 묶음 · 기본값 · 개인정보) | `visibilityFieldsOf()` | 최고 관리자 설정 › 정보 공개 범위 |
-| **`managedBy`** | 그 사람이 관리 책임자로 맡은 객체 목록 | `managedByOf(ctx, personId)` | 최고 관리자 설정 › 사용자별 권한 |
+| **`visibility`** | 이 모듈이 가진 정보의 공개 범위 선언(`FieldSpec`: 키 · 항목(`Area`) · 라벨 · 묶음 · 묶음 안 순서(`order`) · 설명(`description?`) · 기본값(`{ general, manager }`) · 개인정보). 묶음의 순서는 core 가 정한다(07-permissions 기본값 표 순서). `Area` 는 U-2 에서 먼저 정의한다(05-questions U2-3) | `visibilityFieldsOf()` | 최고 관리자 설정 › 정보 공개 범위 |
+| **`managedBy`** | 사람들이 관리 책임자로 맡은 객체 목록. 칸은 여러 사람 단위로 받는다 — `(ctx, personIds) => Map<personId, Item[]>`, `Item = { kind: 'asset' \| 'software' \| 'shared', id, label, href }`(05-questions U2-2) | `managedByOf(ctx, personIds)` | 최고 관리자 설정 › 사용자별 권한 |
+
+**`render` 는 지연 로더로 둔다**(`load: () => import('./pages/x-panel')`, 스케줄 작업과 같다). `slot.ts` 가 조각을 정적으로 import 하면 DB 없는 아키텍처 검사가 깨진다. 조각 하나가 실패하면 그 자리만 "불러오지 못했습니다" 로 두고 화면은 그대로 그린다(05-questions U2-1).
 
 **`panels` 의 자리**(`place`)는 core 가 정한 이름만 쓴다 — `dashboard.today` · `dashboard.main` · `person.detail` · `job.detail` · `org.summary` · `asset.detail`. 자리를 늘릴 때 core 의 목록에 먼저 적는다. 조각은 서버 컴포넌트이고, 자기 모듈의 service 만 부른다.
 

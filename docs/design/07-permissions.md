@@ -45,15 +45,15 @@
 | 비용 · 계약 `cost` | 금액 · 계약 · 결제 · 월 환산, 계약 첨부, 대시보드 비용 | 계약 · 결제 등록 · 수정 · 해지 | 계약 · 결제 지우기 | 삭제 | 조회 |
 | 내보내기 `export` | 월간 묶음 목록 | 내려받기 · 수동 생성 | — | 수정 | 수정 |
 | 임직원 · 조직 `directory` | 임직원 전체 정보 | 임직원 등록 · 수정, 조직 편집 | 조직 지우기 | 삭제 | 삭제 |
-| 직무 및 보안 등급 `job_grade` | 직무와 CIA 점수 | 직무 · CIA 점수 · 기본 라이선스 편집, CIA 점수 기준 문구 편집 | 직무 지우기 | 삭제 | 조회 |
+| 직무 및 보안 등급 `job_grade` | 직무와 CIA 점수 | 직무 · CIA 점수 · 기본 라이선스 편집, CIA 점수 기준 문구 편집 | 직무 지우기 | 삭제 | 삭제 |
 | 분류 · 속성 정의 `classification` | — (분류는 모두가 본다. 조회 단계는 화면 접근용) | 분류 · 속성 정의 편집, 옮기기 | 분류 · 속성 정의 지우기 | 삭제 | 삭제 |
 | 변경 이력 `change_log` | 변경 이력 조회 · 내보내기 | — | — | 조회 | 조회 |
 | 로그인 이력 `login_log` | 로그인 이력 | — | — | 조회 | 없음 |
 | 회사 정보 `company` | 관리자 설정의 회사 정보 | 회사명 · 아이콘 · 자산번호 양식 | — | 수정 | 조회 |
-| 알림 · Slack `notify` | 알림 수신 계정 리스트 | 수신 계정 지정, Slack 발송 종류, 시험 발송 | — | 수정 | 수정 |
-| 접속 보안 `access_security` | 허용 IP · 차단 목록 | 허용 IP 추가 · 고치기, 차단 해제 · 영구 전환 | 허용 IP 지우기 | 삭제 | 없음 |
+| 알림 · Slack `notify` | 알림 수신 계정 리스트 | 수신 계정 지정, Slack 발송 종류, 시험 발송 | — | 수정 | 조회 |
+| 접속 보안 `access_security` | 허용 IP · 차단 목록 | 허용 IP **추가**, 차단 해제 · 영구 전환 | — | 수정 | 없음 |
 
-자산 담당자의 기본값은 "그 자리에 `ADMIN` 이 하던 일" 과 같다. 비용 · 계약을 조회로 둔 것은 기존에 비용 조회와 관리가 같은 역할이었던 것을 **둘로 가른 첫 자리**이므로, 마이그레이션 뒤 최고 관리자가 그룹에서 삭제로 올리면 지금과 똑같아진다.
+자산 담당자의 기본값은 "그 자리에 `ADMIN` 이 하던 일" 과 같다(05-questions U3-1 — 직무는 지금처럼 편집 · 지우기, 알림 수신 계정 지정은 지금처럼 못 함). 다른 곳은 비용(조회)과 회사 정보(조회, 새 화면) 둘뿐이다. 비용 · 계약을 조회로 둔 것은 기존에 비용 조회와 관리가 같은 역할이었던 것을 **둘로 가른 첫 자리**이므로, 마이그레이션 뒤 최고 관리자가 그룹에서 삭제로 올리면 지금과 똑같아진다.
 
 **관리 책임자가 맡은 객체에 갖는 단계는 수정**이다(아래 "관리 책임자가 맡은 객체에 할 수 있는 것"). 지우기는 하지 않는다.
 
@@ -66,6 +66,9 @@
 | 퇴사 처리 · 퇴사 되돌리기 · 파기 | 로그인 계정을 막고 개인정보를 가린다(03-flows 18) |
 | CSV 가져오기 되돌리기 | 여러 자산을 한 번에 되돌린다 |
 | 로그인 계정 만들기 | 아래 "계정은 어디서 생기나" |
+| 관리 책임자 지정 · 취소 (2026-11-24, 03-decisions 8-3) | 그 객체의 수정 권한을 주는 일이다. 받는 사람이 "이관 확인" 을 눌러야 맡는다(03-flows 21) |
+| 최고 관리자 지정 · 해제 (2026-11-24, 03-decisions 8-2) | 사용자별 권한 화면에서 사유를 적고 한다. 마지막 한 명은 해제할 수 없다. 대상의 세션을 끊는다 |
+| 허용 IP 고치기 · 지우기 · IP 제한 전체 끄기 (2026-11-24, 03-decisions 8-1) | 목록을 줄이면 최고 관리자가 잠길 수 있다. 넘겨받은 사람은 조회 · 추가 · 차단 해제만 한다 — 추가로는 아무도 잠기지 않는다 |
 | IP 제한 대상 지정 (2026-11-24, 03-decisions 7-8) | 누구를 허용 IP 에 묶을지는 사람의 접근 통제다. `access_security` 는 허용 IP 목록만 다룬다 |
 
 ### 실제 권한 — 더하기만 한다
@@ -143,27 +146,31 @@
 
 기본값(최고 관리자가 모두 바꿀 수 있다).
 
-| 묶음 | 정보 (키) | 일반 사용자 | 관리 책임자 | 가진 모듈 |
-|---|---|---|---|---|
-| 소프트웨어 | 전체 좌석 · 남은 좌석 `software.seats` | 보임 | 보임 | account |
-| | 플랜 이름 `software.plan` | 보임 | 보임 | account |
-| | 관리 책임자 이름 `software.manager` | 보임 | 보임 | account |
-| | 라이선스 사용자 이름 `software.holder` | **숨김** | 보임 | account |
-| | 계약 금액 · 월 비용 `cost.amount` | 숨김 | 숨김 | cost |
-| 하드웨어 자산 | 자산번호 · 모델 · 상태 `asset.basic` | 보임 | 보임 | lifecycle |
-| | 상세 정보(분류별 속성) `asset.attrs` | 보임 | 보임 | lifecycle |
-| | 사용자 이름 `asset.holder` | 숨김 | 보임 | lifecycle |
-| | 일련번호 `asset.serial` | 숨김 | 보임 | lifecycle |
-| | 구매가 · 구매일 `cost.purchase` (계약 연동 · 개별 입력 모두) | 숨김 | 숨김 | cost |
-| 공용 계정 | 서비스 이름 · 관리 책임자 `shared.basic` | 보임 | 보임 | account |
-| | 로그인 아이디 `shared.loginId` | 숨김 | 보임 | account |
-| | 접근자 명단 `shared.access` | 숨김 | 보임 | account |
-| 임직원 | 이름 · 소속 조직 `person.name` | 보임 | 보임 | directory |
-| | 이메일 `person.email` (개인정보) | 숨김 | 보임 | directory |
-| | 직무 · 보안 등급 `person.job` | 숨김 | 보임 | directory |
-| 대시보드 | 소프트웨어 비용 `cost.dashSoftware` | 숨김 | 숨김 | cost |
-| | 하드웨어 비용 `cost.dashHardware` | 숨김 | 숨김 | cost |
-| | 교체 예정 금액 `cost.replacement` | 숨김 | 숨김 | cost |
+| 묶음 | 정보 (키) | 일반 사용자 | 관리 책임자 | 항목 (이 조회 권한이 있으면 늘 보임) | 가진 모듈 |
+|---|---|---|---|---|---|
+| 소프트웨어 | 전체 좌석 · 남은 좌석 `software.seats` | 보임 | 보임 | software | account |
+| | 플랜 이름 `software.plan` | 보임 | 보임 | software | account |
+| | 관리 책임자 이름 `software.manager` | 보임 | 보임 | software | account |
+| | 라이선스 사용자 이름 `software.holder` — 공개하면 소프트웨어 상세에 좌석 사용자 이름을 보인다(로그인 아이디 없이) | **숨김** | 보임 | software | account |
+| | 플랜 단가 `software.planPrice` (2026-11-24, 05-questions U4-4) | 숨김 | 숨김 | cost | account |
+| | 계약 금액 · 월 비용 `cost.amount` | 숨김 | 숨김 | cost | cost |
+| 하드웨어 자산 | 상세 정보(분류별 속성) `asset.attrs` | 보임 | 보임 | asset | lifecycle |
+| | 사용자 이름 `asset.holder` — 본인 자산은 늘 보임, 숨기면 사용자 id 도 뺀다, 임직원 목록의 보유 자산 수도 따른다 | 숨김 | 보임 | asset | lifecycle |
+| | 일련번호 `asset.serial` | 숨김 | 보임 | asset | lifecycle |
+| | 구매가 · 구매일 `cost.purchase` (계약 연동 · 개별 입력 모두) | 숨김 | 숨김 | cost | cost |
+| 공용 계정 | 로그인 아이디 `shared.loginId` | 숨김 | 보임 | software | account |
+| | 접근자 명단 `shared.access` | 숨김 | 보임 | software | account |
+| 임직원 | 이메일 `person.email` (개인정보) | 숨김 | 보임 | directory | directory |
+| | 직무 · 보안 등급 `person.job` | 숨김 | 보임 | job_grade | directory |
+| 대시보드 | 소프트웨어 비용 `cost.dashSoftware` — 조직 화면의 월 비용 조각도 따른다 | 숨김 | 숨김 | cost | cost |
+| | 하드웨어 비용 `cost.dashHardware` — 끄면 교체 예정 줄을 포함한 카드 전체를 그리지 않는다 | 숨김 | 숨김 | cost | cost |
+| | 교체 예정 금액 `cost.replacement` — 하드웨어 비용 카드 안의 한 줄 | 숨김 | 숨김 | cost | cost |
+
+**목록 그 자체는 공개 범위의 대상이 아니다**(2026-11-24, 05-questions U4-2). 자산번호 · 모델 · 상태, 공용 계정의 서비스 이름 · 관리 책임자, 임직원의 이름 · 소속 조직은 숨길 수 없다 — 숨기면 목록이 성립하지 않는다. 잠근 것이 아니라 표에 없는 것이다. 묶음 순서는 위 표 순서이며 core 가 정한다.
+
+**비용 정보와 비용 권한**(2026-11-24, 05-questions X-1). 비용 읽기는 칸 단위(`canSeeField`)로 판정한다. 최고 관리자가 비용 줄을 공개로 바꾸면 `cost` 조회 권한이 없는 사람에게도 그 칸이 보인다. "비용 · 계약" 메뉴와 계약 화면만 `canSeeCost` 를 따른다. 대시보드의 사람 · 직무 탭은 `software.holder` · `person.job` 도 보일 때만 그린다.
+
+**정보를 가진 모듈 밖에서 같은 정보를 보일 때**(2026-11-24, 05-questions U4-4). 정보를 가진 모듈의 reads 가 ctx 로 걸러서 낸다 — 받은 모듈은 다시 거르지 않는다. 위 층의 정보를 아래 층이 보이면 아래 층이 자기 키로 선언한다(예: `software.planPrice`). core 화면(변경 이력 · 알림 받는 계정)은 그 화면 권한자에게 보인다. **내보내기는 공개 범위 밖이다** — `export` 권한이 곧 전체 열람이다.
 
 **바뀌는 앞선 규칙.** 2026-11-19 까지는 "조회는 전사 공개" 여서 일반 사용자도 자산의 사용자 이름과 임직원 이메일을 봤다. 위 기본값은 그 둘을 숨긴다(형운님이 시안에서 확인). 일반 사용자에게 보이는 수행자 표시(자산 상세의 최근 이력)는 이메일이 숨김이면 **이름만** 적는다.
 
@@ -174,7 +181,7 @@
 
 | 계정 | 어디서 생기나 |
 |---|---|
-| 시스템 운영자 | 최초 설치 때 시드(`prisma/seed.ts`)가 만든다. 시드는 따로 만든 인증 인스턴스를 쓰므로 가입을 꺼도 만들어진다 |
+| 기본 계정 (최고 관리자) | 최초 설치 때 시드(`prisma/seed.ts`)가 만든다. 시드는 따로 만든 인증 인스턴스를 쓰므로 가입을 꺼도 만들어진다. **설치한 사람이 이 계정으로 로그인해 임직원의 계정을 최고 관리자로 지정한다**(2026-11-24, 03-decisions 8-2). 사람의 최고 관리자가 한 명 이상 생기면 기본 계정은 로그인이 막힌다(`login_lock`) — 개인별 계정 원칙(ISMS-P 2.5.1). 비밀번호 비상 명령은 그대로 둔다 |
 | 그 밖의 계정 | **최고 관리자가 만든다**(2026-11-23, U-7). 최고 관리자 설정 › 사용자별 권한의 "권한 부여" 에서 임직원을 고르면, 그 이메일의 로그인 계정이 없을 때 임시 비밀번호로 계정을 만들고 첫 로그인 때 바꾸게 한다(`mustChangePassword`). 임시 비밀번호는 만든 화면에 **한 번만** 보이고 저장하지 않는다. SSO 로 전환하면 이 길은 SSO 첫 로그인으로 바뀐다 |
 
 **알림을 받을 수 있는 사람은 알림 종류마다 위 표의 한 행을 따른다**(2026-11-19, 03-decisions E-3 — 2026-11-23 에 역할을 권한 항목으로 바꿨다). 분실 신고는 "분실 판정", 새 기기 로그인은 "로그인 이력 조회" 처럼 — 알림이 권한 밖의 정보를 보여 주지 않게. 종류와 행의 짝은 03-flows 17 의 표가 정본이고, 코드는 그 행의 정책 함수를 부른다(`canReceiveNotification`). 할당·해제 요청 알림은 예외로 **그 소프트웨어의 관리 책임자**가 받는다(03-flows 21). 받을 알림이 하나도 없는 사람에게는 알림함이 없다. 받는 계정을 아무도 정하지 않은 종류는 최고 관리자가 받는다(E-4).
@@ -241,7 +248,7 @@ export type Ctx = {
   /** 실제 권한. 그룹과 개별 추가를 항목마다 최댓값으로 합친 것. requireCtx 가 요청마다 한 번 읽는다 */
   perms: Readonly<Record<Area, Level>>
   /** 정보 공개 범위의 저장값. 줄이 없으면 모듈이 선언한 기본값을 쓴다 */
-  visibility: Readonly<Record<string, { user: boolean; owner: boolean }>>
+  visibility: Readonly<Record<string, { general: boolean; manager: boolean }>>
   /** IP 제한 대상으로 지정되었는가(ip_restricted_user). 최고 관리자는 이 값과 관계없이 대상이다 — 03-decisions 7-8 */
   ipRestricted: boolean
 }
@@ -261,8 +268,26 @@ const manages = (ctx: Ctx, o: { managerId: string | null }) =>
 export const canSeeCost = (ctx: Ctx) => canRead(ctx, 'cost')
 export const canManageCost = (ctx: Ctx) => canEdit(ctx, 'cost')
 export const canDeleteContract = (ctx: Ctx) => canDelete(ctx, 'cost')
+export const canRegisterAsset = (ctx: Ctx) => canEdit(ctx, 'asset') // 등록 — 넘길 자산이 없다
 export const canWriteAsset = (ctx: Ctx, asset: { managerId: string | null }) =>
   canEdit(ctx, 'asset') || manages(ctx, asset)
+export const canWriteAttachment = (ctx: Ctx, asset: { managerId: string | null }) =>
+  canWriteAsset(ctx, asset) // 올리기. 계약 첨부면 canManageCost
+export const canDeleteAttachment = (ctx: Ctx) => canDelete(ctx, 'asset') // 관리 책임자는 지우지 않는다
+export const canManageDirectory = (ctx: Ctx) => canEdit(ctx, 'directory')
+export const canManageJobGrade = (ctx: Ctx) => canEdit(ctx, 'job_grade')
+export const canReadIpGuard = (ctx: Ctx) => canRead(ctx, 'access_security')
+export const canAddIpAllow = (ctx: Ctx) => canEdit(ctx, 'access_security') // 추가로는 아무도 잠기지 않는다
+export const canManageIpGuard = (ctx: Ctx) => isSuperadmin(ctx) // 고치기 · 지우기 · 전체 끄기(03-decisions 8-1)
+export const canSetSuperadmin = (ctx: Ctx) => isSuperadmin(ctx) // 지정 · 해제(03-decisions 8-2)
+export const canAssignManager = (ctx: Ctx) => isSuperadmin(ctx) // 관리 책임자 지정 · 취소(03-decisions 8-3)
+/** 관리 책임 이관 확인 · 거절 — 지정된 본인만 */
+export const canAcceptManager = (ctx: Ctx, o: { managerPendingId: string | null }) =>
+  ctx.personId !== null && o.managerPendingId === ctx.personId
+export const canReleaseBlock = (ctx: Ctx) => canEdit(ctx, 'access_security')
+export const canReadInbox = (_ctx: Ctx) => true // 알림함은 늘 자기 줄만 읽는다(05-questions X-5)
+/** 알림 수신 판정 하나. 종류마다 03-flows 17 의 "따르는 항목" 을 본다(X-3 · X-6) */
+export const canReceive = (ctx: Ctx, kind: NotificationKind) => level(ctx, RECEIVE_AREA[kind].area) >= RECEIVE_AREA[kind].level
 export const canDisposeAsset = (ctx: Ctx, _asset: unknown) => isSuperadmin(ctx)
 export const canManageAccountOf = (ctx: Ctx, sw: { managerId: string | null }) =>
   canEdit(ctx, 'software') || manages(ctx, sw)
@@ -275,10 +300,11 @@ export const canManagePermissions = (ctx: Ctx) => isSuperadmin(ctx)
 export const canSeeField = (ctx: Ctx, f: FieldSpec, o?: { managerId: string | null }) => {
   if (canRead(ctx, f.area)) return true
   const v = ctx.visibility[f.key] ?? f.defaults
-  return o && manages(ctx, o) ? v.owner : v.user
+  return o && manages(ctx, o) ? v.manager : v.general
 }
 ```
 
+- **이름 예외**(2026-11-24, 05-questions X-2). 아래는 "이름과 호출 지점은 그대로" 의 예외로 새로 두거나 나눈다 — `canRegisterAsset`(객체 없는 등록 · 목록 단추), `canDeleteAttachment`(올리기와 지우기를 가름), `canManageJobGrade`(`canManageDirectory` 에서 직무를 뗌), `canReadIpGuard` · `canAddIpAllow`(8-1), `canSetSuperadmin`(8-2), `canAssignManager` · `canAcceptManager`(8-3), `canReceive`(역할 대신 항목으로 받는 사람을 고름). 다른 이름을 지어내지 않는다.
 - **`can*` 은 동기 그대로다.** 실제 권한과 공개 범위는 `requireCtx()` 가 세션을 읽을 때 함께 읽어 `Ctx` 에 싣는다(core 표 넷 + `app_setting` 한 줄). 판정은 메모리에서 끝난다.
 - **관리 책임자 목록을 `Ctx` 에 싣지 않는다.** 소프트웨어의 `managerId` 는 `account` 의 표라 core 가 읽으면 core 가 모듈을 알게 된다. 대신 판정 함수가 **객체를 받아** 그 객체의 `managerId` 를 본다 — `canReportLost` 가 `asset.holderId` 를 보던 것과 같다(절대 규칙 7).
 - 지금 객체를 받지 않는 함수(`canWriteAsset` 등)는 인자를 늘린다. 호출 지점은 이미 전부 남아 있으므로(아래 줄) 그 자리에 객체를 넘기면 된다.
@@ -398,7 +424,7 @@ export const canMarkPersonLeft = (ctx: Ctx) => isSuperadmin(ctx)
 // modules/lifecycle/visibility.ts — 이 모듈이 가진 정보의 선언. slot.ts 가 core 에 넘긴다
 export const fields = {
   holder: { key: 'asset.holder', area: 'asset', label: '사용자 이름', group: '하드웨어 자산',
-            defaults: { user: false, owner: true } },
+            defaults: { general: false, manager: true } },
 } satisfies Record<string, FieldSpec>
 
 // modules/lifecycle/dto.ts
