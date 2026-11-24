@@ -5,7 +5,7 @@ export const ko = {
   ...common,
 
   listTitle: '자산',
-  listHelp: '필터는 주소에 남으므로 새로고침하거나 링크를 넘겨도 유지됩니다.',
+  listHelp: '하드웨어와 정보 자산의 목록을 조회하고 관리합니다.',
   listEmpty: '등록된 자산이 없습니다. [자산 등록] 으로 시작하세요.',
   colNo: '자산번호',
   colOpStatus: '운영 상태',
@@ -49,12 +49,12 @@ export const ko = {
   attrsTitle: '분류별 속성',
 
   detailBasic: '기본 정보',
-  detailCia: 'CIA 등급',
+  detailCia: '보안 등급',
   detailEvents: '변경 이력',
   ciaSource: { INHERITED: '직무에서 물려받음', MANUAL: '직접 지정' } as Record<string, string>,
 
   action: {
-    ASSIGN: '배정', RETURN: '회수 접수', WIPE_DONE: '초기화 완료',
+    ASSIGN: '할당', RETURN: '회수 접수', WIPE_DONE: '초기화 완료',
     REPAIR_IN: '수리 입고', REPAIR_OUT: '수리 완료', DISPOSE: '폐기',
   } as Record<string, string>,
   pickHolder: '사용자',
@@ -63,6 +63,7 @@ export const ko = {
   disposeNote: '폐기는 되돌릴 수 없습니다.',
 
   dashTitle: '대시보드',
+  dashHelp: '오늘 처리할 업무를 우선 표시합니다. 각 숫자를 선택하면 해당 목록으로 이동합니다.',
   dashTotal: '전체 자산',
   dashWipe: '초기화 필요',
   dashAudit: '실사 미확인',

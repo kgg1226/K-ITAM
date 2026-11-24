@@ -24,11 +24,17 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   const reason = `E2E 시험 신고 ${tag}`
   await reportLost(page, name, reason)
 
-  // ── 사이드바의 알림함 ──
+  // ── 우상단 종 버튼 — 최근 알림 5건까지, 안 읽은 줄은 굵게, 누르면 알림함(읽음 처리 안 함) ──
   await page.goto('/ko')
-  await page.locator('nav').getByRole('link', { name: '알림함' }).click()
+  await page.locator('.top__icon').click()
+  const pop = page.locator('.pop--bell')
+  await expect(pop).toBeVisible()
+  expect(await pop.locator('.pop__list li').count()).toBeLessThanOrEqual(5)
+  const line = pop.locator('.pop__list a').filter({ hasText: name })
+  await expect(line).toHaveClass(/pop__unread/)
+  await line.click()
   await page.waitForURL(/\/ko\/notifications$/)
-  await expect(page.locator('nav a[aria-current="page"]')).toHaveText('알림함')
+  await expect(page.locator('.top__crumb')).toHaveText('알림함')
 
   // ── 안 읽은 줄은 굵게, 펼치면 본문과 함께 읽음 ──
   const item = page.locator('.inbox__item').filter({ hasText: name })
@@ -54,16 +60,16 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   await expect(rows).toHaveCount(10)
   const ipRow = rows.filter({ hasText: 'IP 자동 차단' })
   // 로그인 이력을 볼 수 있는 시스템 운영자만 받는다(E-3)
-  await expect(ipRow.locator('td').first()).toHaveText('시스템 운영자')
+  await expect(ipRow.locator('td').first()).toHaveText('최고 관리자')
   const lostRow = rows.filter({ hasText: '분실 신고' })
-  await expect(lostRow.locator('td').first()).toHaveText('자산 담당자 · 시스템 운영자')
-  await expect(lostRow).toContainText('지금은 시스템 운영자가 받습니다')
+  await expect(lostRow.locator('td').first()).toHaveText('자산 담당자 · 최고 관리자')
+  await expect(lostRow).toContainText('지금은 최고 관리자가 받습니다')
 
   const box = lostRow.getByRole('checkbox').first()
   await box.check()
   await lostRow.getByRole('button', { name: '저장' }).click()
   await expect(lostRow.locator('.field-done')).toHaveText('저장했습니다. 다음 알림부터 적용됩니다.')
-  await expect(lostRow).toContainText('아무도 고르지 않으면 시스템 운영자가 받습니다.')
+  await expect(lostRow).toContainText('아무도 고르지 않으면 최고 관리자가 받습니다.')
 
   // 바꾼 것은 변경 이력에 남는다
   await page.goto('/ko/settings/changes?entity=notification_receiver')
@@ -74,7 +80,7 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   await page.goto('/ko/notifications')
   await rows.filter({ hasText: '분실 신고' }).getByRole('checkbox').first().uncheck()
   await rows.filter({ hasText: '분실 신고' }).getByRole('button', { name: '저장' }).click()
-  await expect(rows.filter({ hasText: '분실 신고' })).toContainText('지금은 시스템 운영자가 받습니다')
+  await expect(rows.filter({ hasText: '분실 신고' })).toContainText('지금은 최고 관리자가 받습니다')
 
   // ── 모두 읽음 ──
   await page.getByRole('button', { name: '모두 읽음' }).click()

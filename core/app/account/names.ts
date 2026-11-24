@@ -14,6 +14,14 @@ export async function listAccountNames(ids: (string | null | undefined)[]): Prom
   return new Map(rows.filter((u) => u.name).map((u) => [u.id, u.name]))
 }
 
+/**
+ * 로그인한 본인의 이름과 이메일 — 우상단 프로필 메뉴에만 쓴다(rulebook 04-ui "사이드바 묶음": 이름 · 이메일,
+ * 메뉴, 로그아웃). 본인의 것이라 따로 인가가 없다. 로그에 남기지 않는다(절대 규칙 9).
+ */
+export async function myAccount(userId: string): Promise<{ name: string; email: string } | null> {
+  return prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } })
+}
+
 /** "이름 (이메일)". 이름이 비었으면 이메일만(screens.md "수행자 표시"). */
 function accountLabel(u: { name: string; email: string }): string {
   return u.name ? `${u.name} (${u.email})` : u.email

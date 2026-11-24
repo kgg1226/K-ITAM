@@ -1,35 +1,12 @@
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap');
+/* 글꼴은 저장소에 함께 싣는다 — 실행 중 외부 글꼴 서버를 부르지 않는다(design-system "타이포").
+   Pretendard 는 가변 woff2 를 유니코드 구간으로 나눈 판이라 화면에 나온 글자의 구간만 받는다. */
+@import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+@import '@fontsource/nanum-gothic-coding/400.css';
+@import '@fontsource/nanum-gothic-coding/700.css';
 
-/* 기본은 다크다. 라이트는 고른 사람에게만 준다. */
+/* 기본은 라이트다(design-system "테마", 03-decisions U-1). 쿠키가 없으면 data-theme 을 그리지 않는다.
+   화면 시안의 팔레트이고 WCAG 보정 네 개가 들어가 있다. */
 :root {
-  --bg: #17181C;   --hover: #212329;  --sel: #15302C;
-  --bd: #2C2E36;   --bd2: #5F6475;
-  --tx: #ECEDF0;   --tx2: #A6A9B2;    --tx3: #8A8D96;
-
-  --a900: #8FD9CC; --a700: #5FC0B0;   --a400: #3A7E75;
-  --a200: #245049; --a50:  #15302C;   --on-a: #0C1412;
-
-  --red:   #E8817B; --redF:   #3B2322; --redB:   #6E3F3B;
-  --amber: #DFB155; --amberF: #362B15; --amberB: #6B552A;
-  --green: #6DC48A; --greenF: #16301F; --greenB: #35704A;
-  --blue:  #9CABCC; --blueF:  #242939; --blueB:  #4A5570;
-  --neutF: #242529;
-
-  --u0: #5A7FA8; --u1: #7AA6D8; --u2: #E0AD5E; --u3: #D4776A; --u4: #B04A3C;
-  /* 비용 차트 전용. 좌석 토큰을 가져다 쓰면 다크에서 두 막대가 같은 파랑이 된다. */
-  --paid: #5FBFA6; --accrued: #4A6A63;
-  /* 표 가로 스크롤 가장자리 신호. 다크에서는 밝은 쪽으로 뒤집어야 보인다. */
-  --shadow: rgba(255, 255, 255, .10);
-
-  --r: 6px;
-  --font: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
-          'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
-  color-scheme: dark;
-}
-
-/* 라이트 — 화면 시안의 팔레트. WCAG 보정 네 개가 들어가 있다. */
-:root[data-theme="light"] {
   --bg: #FFFFFF;   --hover: #F6F6F8;  --sel: #EDF5F4;
   --bd: #E7E6EC;   --bd2: #9693A1;
   --tx: #242424;   --tx2: #6A6A6A;    --tx3: #717073;
@@ -44,10 +21,71 @@
   --neutF: #F1F3F2;
 
   --u0: #A8C8E8; --u1: #5B8DC8; --u2: #D99A3C; --u3: #C0564A; --u4: #8E2A1E;
+  /* 비용 차트 전용. 좌석 토큰을 가져다 쓰면 다크에서 두 막대가 같은 파랑이 된다. */
   --paid: #2F6F62; --accrued: #9FB9B2;
+  /* 범주형 차트 전용(design-system "차트"). 점 · 조각에만 쓰고 글자 · 버튼 · 꼬리표에 쓰지 않는다. */
+  --c1: #2F6FB0; --c2: #E08A2E; --c3: #2E9C8F; --c4: #8E5BB5; --c5: #D4567A; --c6: #8C9A3B;
+  --cg: #B8B6BE;
+  /* 표 가로 스크롤 가장자리 신호. */
   --shadow: rgba(0, 0, 0, .12);
 
+  --r: 6px;
+  --font: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
+          'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+  --mono: 'Nanum Gothic Coding', ui-monospace, Menlo, Consolas, monospace;
   color-scheme: light;
+}
+
+/* 다크 — 고른 사람에게만 준다. 단계 D 의 다크 값이다.
+   "기기 설정 따름" 을 고르고 기기가 다크일 때도 같은 값을 쓴다 — 아래 @media 블록과 짝이다. */
+:root[data-theme="dark"] {
+  --bg: #17181C;   --hover: #212329;  --sel: #15302C;
+  --bd: #2C2E36;   --bd2: #5F6475;
+  --tx: #ECEDF0;   --tx2: #A6A9B2;    --tx3: #8A8D96;
+
+  --a900: #8FD9CC; --a700: #5FC0B0;   --a400: #3A7E75;
+  --a200: #245049; --a50:  #15302C;   --on-a: #0C1412;
+
+  --red:   #E8817B; --redF:   #3B2322; --redB:   #6E3F3B;
+  --amber: #DFB155; --amberF: #362B15; --amberB: #6B552A;
+  --green: #6DC48A; --greenF: #16301F; --greenB: #35704A;
+  --blue:  #9CABCC; --blueF:  #242939; --blueB:  #4A5570;
+  --neutF: #242529;
+
+  --u0: #5A7FA8; --u1: #7AA6D8; --u2: #E0AD5E; --u3: #D4776A; --u4: #B04A3C;
+  --paid: #5FBFA6; --accrued: #4A6A63;
+  --c1: #6FA3DC; --c2: #EDA65E; --c3: #5FC0B0; --c4: #B48ADB; --c5: #E68AA4; --c6: #B4C26A;
+  --cg: #6B6E78;
+  /* 다크에서 검정 그림자는 바탕에 묻히므로 밝은 쪽으로 뒤집는다. */
+  --shadow: rgba(255, 255, 255, .10);
+
+  color-scheme: dark;
+}
+
+/* 기기 설정 따름 — 사람이 고른 때만 기기를 따른다. 쿠키가 없는 기본은 위의 라이트다. */
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    --bg: #17181C;   --hover: #212329;  --sel: #15302C;
+    --bd: #2C2E36;   --bd2: #5F6475;
+    --tx: #ECEDF0;   --tx2: #A6A9B2;    --tx3: #8A8D96;
+
+    --a900: #8FD9CC; --a700: #5FC0B0;   --a400: #3A7E75;
+    --a200: #245049; --a50:  #15302C;   --on-a: #0C1412;
+
+    --red:   #E8817B; --redF:   #3B2322; --redB:   #6E3F3B;
+    --amber: #DFB155; --amberF: #362B15; --amberB: #6B552A;
+    --green: #6DC48A; --greenF: #16301F; --greenB: #35704A;
+    --blue:  #9CABCC; --blueF:  #242939; --blueB:  #4A5570;
+    --neutF: #242529;
+
+    --u0: #5A7FA8; --u1: #7AA6D8; --u2: #E0AD5E; --u3: #D4776A; --u4: #B04A3C;
+    --paid: #5FBFA6; --accrued: #4A6A63;
+    --c1: #6FA3DC; --c2: #EDA65E; --c3: #5FC0B0; --c4: #B48ADB; --c5: #E68AA4; --c6: #B4C26A;
+    --cg: #6B6E78;
+    --shadow: rgba(255, 255, 255, .10);
+
+    color-scheme: dark;
+  }
 }
 
 * { box-sizing: border-box; }
@@ -57,21 +95,114 @@ body {
   background: var(--bg);
   color: var(--tx);
   font-family: var(--font);
-  font-size: 14px;
-  line-height: 1.6;
+  /* 본문 13px(design-system "타이포", 화면 시안 v1.6) */
+  font-size: 13px;
+  line-height: 1.5;
 }
 
-.shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh; }
-aside { border-right: 1px solid var(--bd); padding: 20px 16px; }
-.brand { font-weight: 650; margin-bottom: 20px; }
-aside nav a { display: block; padding: 6px 0; color: var(--tx2); text-decoration: none; }
-aside nav a:hover { color: var(--a700); }
+/* ── 공통 뼈대 — 사이드바 232px · 상단 · 본문(screens.md "공통 뼈대", 화면 시안 v1.6) ─────────── */
+.shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
+/* 로그인 화면 — 세션이 없으면 메뉴 · 상단을 그리지 않는다. */
+.shell--bare { display: block; }
+.shell--bare > main, .shell--bare { padding: 0; }
+.shell__main { min-width: 0; display: flex; flex-direction: column; }
+main { padding: 28px 32px 48px; min-width: 0; }
+
+.side { border-right: 1px solid var(--bd); padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; }
+.side__brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; font-size: 15px; }
+.side__brand strong { font-weight: 700; }
+.side__logo {
+  width: 32px; height: 32px; border-radius: 8px; background: var(--a700); color: var(--on-a);
+  display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; flex: none;
+}
 .empty { font-size: 12.5px; color: var(--tx3); }
-main { padding: 24px 28px; min-width: 0; }
+
+/* 상단 — 지금 위치 · 알림 종 · 프로필 */
+.top {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: 12px 32px; border-bottom: 1px solid var(--bd); min-height: 61px;
+}
+.top__crumb { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; color: var(--tx3); font-size: 12.5px; }
+.top__crumb > span { display: inline-flex; align-items: center; gap: 8px; }
+.top__here { color: var(--tx); font-weight: 600; }
+.top__sep { color: var(--tx3); }
+.top__tools { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.top__wrap { position: relative; }
+.top__icon {
+  width: 36px; height: 36px; border-radius: var(--r); border: 1px solid var(--bd2); background: transparent;
+  color: var(--tx2); display: flex; align-items: center; justify-content: center; position: relative; cursor: pointer;
+}
+.top__icon[aria-expanded="true"] { border-color: var(--a700); color: var(--a700); }
+.top__dot {
+  position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px;
+  border-radius: 999px; background: var(--red); color: var(--bg); font-size: 10px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; font-family: var(--mono);
+}
+.top__me {
+  display: flex; align-items: center; gap: 8px; background: transparent; border: 0; padding: 4px 6px;
+  border-radius: 8px; font: inherit; color: inherit; cursor: pointer; text-align: left;
+}
+.top__me:hover { background: var(--hover); }
+.top__me svg { color: var(--tx3); }
+.top__ava {
+  width: 32px; height: 32px; border-radius: 999px; background: var(--a700); color: var(--on-a);
+  display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex: none;
+}
+.top__who { display: flex; flex-direction: column; line-height: 1.25; }
+.top__who strong { font-size: 12.5px; }
+.top__who span { font-size: 11.5px; color: var(--tx3); }
+
+/* 팝업 — 누르면 열리고 다시 누르면 닫힌다. 0.18초 동안 투명도와 위치(위로 6px)를 함께 바꾼다(rulebook 04-ui U-23). */
+.pop {
+  position: absolute; right: 0; top: 46px; z-index: 30; background: var(--bg);
+  border: 1px solid var(--bd2); border-radius: 10px; overflow: hidden;
+  opacity: 1; transform: translateY(0); visibility: visible;
+  transition: opacity .18s ease, transform .18s ease, visibility 0s;
+}
+.pop--closed {
+  opacity: 0; transform: translateY(-6px); visibility: hidden; pointer-events: none;
+  transition: opacity .18s ease, transform .18s ease, visibility 0s .18s;
+}
+@media (prefers-reduced-motion: reduce) { .pop, .pop--closed { transition: none; } }
+.pop--bell { width: 340px; max-width: calc(100vw - 32px); }
+.pop--me { width: 240px; top: 48px; }
+.pop__head { display: flex; align-items: center; gap: 6px; padding: 12px 14px; border-bottom: 1px solid var(--bd); }
+.pop__muted { font-size: 12px; color: var(--tx3); }
+.pop__empty { margin: 0; padding: 16px 14px; font-size: 12.5px; color: var(--tx3); }
+.pop__list { list-style: none; margin: 0; padding: 0; }
+.pop__list a {
+  display: flex; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--bd);
+  font-size: 12.5px; color: var(--tx2); text-decoration: none;
+}
+.pop__list a:hover { background: var(--hover); }
+/* 안 읽은 줄은 굵게(05-questions U1-6). 색만으로 가르지 않는다 — 점과 굵기를 함께 둔다. */
+.pop__list a.pop__unread { color: var(--tx); font-weight: 600; }
+.pop__list b { font-weight: 700; color: var(--tx); }
+.pop__mark { width: 8px; height: 8px; border-radius: 999px; margin-top: 6px; flex: none; }
+.pop__mark--on { background: var(--a700); }
+.pop__line { display: block; }
+.pop__time { display: block; font-size: 12px; font-weight: 400; color: var(--tx3); font-family: var(--mono); }
+.pop__all {
+  display: block; text-align: center; padding: 11px; color: var(--a900); font-weight: 600;
+  text-decoration: none; font-size: 12.5px;
+}
+.pop__all:hover { background: var(--hover); }
+.pop__who { padding: 12px 14px; border-bottom: 1px solid var(--bd); font-size: 12px; color: var(--tx3); }
+.pop__who strong { display: block; color: var(--tx); font-size: 13px; }
+.pop__mono { font-family: var(--mono); }
+.pop__item {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; color: var(--tx);
+  text-decoration: none; font: inherit; font-size: 13px; background: transparent; border: 0; cursor: pointer; text-align: left;
+}
+.pop__item:hover { background: var(--hover); }
+.pop__item svg { color: var(--tx3); flex: none; }
+.pop hr { border: 0; border-top: 1px solid var(--bd); margin: 0; }
 
 @media (max-width: 720px) {
   .shell { grid-template-columns: 1fr; }
-  aside { border-right: 0; border-bottom: 1px solid var(--bd); }
+  .side { border-right: 0; border-bottom: 1px solid var(--bd); }
+  .top { padding: 12px 16px; }
+  main { padding: 20px 16px 40px; }
 }
 
 /* 분류 관리 · 속성 정의 — 클래스 이름은 화면 이름을 접두로 둔다 */
@@ -276,11 +407,27 @@ main { padding: 24px 28px; min-width: 0; }
 .org__table th:nth-child(2) { width: 12%; }
 .org__actions { text-align: right; white-space: nowrap; width: 26%; }
 
-.role__table th:nth-child(1) { width: 36%; }
-.role__table th:nth-child(2) { width: 26%; }
-.role__table th:nth-child(3) { width: 12%; }
+.role__table th:nth-child(1) { width: 30%; }
+.role__table th:nth-child(2) { width: 10%; }
+.role__table th:nth-child(3) { width: 34%; }
 .role__actions { text-align: right; white-space: nowrap; width: 26%; }
-.role__cia { display: inline-flex; gap: 4px; }
+.role__cia { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.role__pick-label { font-size: 12px; color: var(--tx3); }
+/* 수정 칸은 고르기 단추가 여럿이라 줄을 넘긴다 — 잘리면 저장 단추를 누를 수 없다(R-23 e2e 와 같은 실수). */
+.role__table td.role__edit { white-space: normal; overflow: visible; }
+/* 보안 등급이란 — 기준 문구(screens.md "직무 및 보안 등급"). */
+.role__about { border: 1px solid var(--bd); border-radius: 10px; padding: 16px 20px; margin: 0 0 20px; background: var(--hover); }
+.role__about-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 10px; }
+.role__about-head strong { font-size: 13px; }
+.role__about-head span { font-size: 12px; color: var(--tx3); }
+.role__about-scroll { overflow-x: auto; contain: paint; }
+.role__about-table { width: 100%; min-width: 640px; border-collapse: collapse; table-layout: fixed; font-size: 12.5px; }
+.role__about-table th, .role__about-table td { text-align: left; vertical-align: top; padding: 4px 10px 4px 0; }
+.role__about-table thead th { font-weight: 600; color: var(--tx); }
+.role__about-table thead th:first-child, .role__about-table tbody th { width: 92px; font-weight: 400; color: var(--tx3); }
+.role__about-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 10px 0 0; font-size: 12px; color: var(--tx3); }
+.role__band { display: inline-flex; align-items: center; gap: 6px; }
+.role__band-range { font-family: var(--mono); }
 
 .people__actions .btn, .org__actions .btn, .role__actions .btn { margin-left: 4px; }
 .people__table td input, .people__table td select,
@@ -317,6 +464,8 @@ main { padding: 24px 28px; min-width: 0; }
 .assets__head h1, .asset-page__head h1, .dash__head h1 {
   font-size: 22px; font-weight: 650; margin: 0 0 4px;
 }
+/* 페이지 설명문 — 시안의 .sub(흐린 글자) */
+.dash__head p { font-size: 12.5px; color: var(--tx3); margin: 4px 0 20px; }
 .assets__head p, .dash__empty { font-size: 12.5px; color: var(--tx3); margin: 0 0 20px; }
 .asset-page__head p { font-size: 13px; color: var(--tx2); margin: 0 0 12px; }
 .asset-page__head p .chip, .asset-page__head p .tag { margin-left: 6px; }
@@ -394,7 +543,7 @@ main { padding: 24px 28px; min-width: 0; }
 .card dl { display: grid; grid-template-columns: 96px 1fr; gap: 6px 12px; margin: 0; font-size: 13px; }
 .card dt { color: var(--tx3); }
 .card dd { margin: 0; overflow-wrap: anywhere; }
-.asset-page__cia { font-size: 26px; font-weight: 650; margin: 0; font-variant-numeric: tabular-nums; }
+.asset-page__cia { margin: 0; }
 .asset-page__ciaSrc { font-size: 12.5px; color: var(--tx3); margin: 4px 0 0; }
 .asset-page__sub, .dash__sub, .asset-form__sub {
   font-size: 12.5px; font-weight: 600; color: var(--tx2);
@@ -478,6 +627,14 @@ main { padding: 24px 28px; min-width: 0; }
 
 /* 꼬리표 변종. 색은 운영·사고·만료 세 축에만 쓰므로 나머지는 회색이다. */
 .tag--quiet { background: var(--hover); color: var(--tx3); }
+/* 보안 등급 — 1등급 붉음 · 2등급 호박 · 3등급 회색(screens.md "직무 및 보안 등급"). 글자에 등급을 함께 적는다. */
+.grade {
+  display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; border: 1px solid var(--bd2); color: var(--tx2); white-space: nowrap;
+}
+.grade--1 { background: var(--redF); border-color: var(--redB); color: var(--red); }
+.grade--2 { background: var(--amberF); border-color: var(--amberB); color: var(--amber); }
+.grade--3 { background: var(--neutF); border-color: var(--bd2); color: var(--tx2); }
 .tag--warn { background: var(--redF); color: var(--red); }
 /* 일회성은 매달 나가는 돈이 아니다. 채우지 않고 테두리만 둔다. */
 .tag--onetime { background: transparent; border: 1px dashed var(--bd2); color: var(--tx2); }
@@ -1130,15 +1287,21 @@ main { padding: 24px 28px; min-width: 0; }
 
 /* ── 사이드바 구분선과 화면 탭 ─────────────────────────── */
 
-/* 사이드바 묶음 — 업무 · 기준 정보 · 기록. 묶음은 번호대가 정한다(rulebook 04-ui "사이드바 묶음"). */
-.nav__section + .nav__section { margin-top: 14px; }
-.nav__head { margin: 0 0 2px; font-size: 11.5px; font-weight: 600; color: var(--tx3); letter-spacing: .02em; }
-/* 묶음 머리가 없는 꼬리(일반 설정) 앞에만 선을 긋는다. */
-.nav__split { border: 0; border-top: 1px solid var(--bd); margin: 0 0 8px; }
+/* 사이드바 묶음 — 대시보드(머리 없음) · 자산 관리 · 조직 설정 · 기록. 묶음은 번호대가 정한다(rulebook 04-ui "사이드바 묶음"). */
+.side__nav { display: flex; flex-direction: column; gap: 4px; }
+.nav__section { display: flex; flex-direction: column; gap: 4px; }
+.nav__head { margin: 0; padding: 14px 10px 4px; font-size: 11.5px; font-weight: 600; color: var(--tx3); }
+.nav__item {
+  display: flex; align-items: center; gap: 10px; padding: 0 10px; height: 36px; border-radius: var(--r);
+  color: var(--tx2); text-decoration: none; position: relative; font-size: 13px;
+}
+.nav__item:hover { background: var(--hover); color: var(--tx); }
+.nav__item svg { flex: none; }
 /* 지금 위치. 색만으로 가르지 않는다 — 굵기와 왼쪽 막대를 함께 둔다(탭의 밑줄과 같은 생각). */
-aside nav a.nav__on {
-  color: var(--tx); font-weight: 600;
-  margin-left: -16px; padding-left: 13px; border-left: 3px solid var(--a700);
+.nav__item.nav__on { background: var(--sel); color: var(--a900); font-weight: 600; }
+.nav__item.nav__on::before {
+  content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px;
+  border-radius: 0 3px 3px 0; background: var(--a700);
 }
 
 /* 묶음 안의 화면. 메뉴를 늘리는 대신 여기로 묶는다. */
@@ -1154,21 +1317,27 @@ aside nav a.nav__on {
 /* 지금 화면을 밑줄로 드러낸다. 색만으로 구분하면 어디 있는지 모른다. */
 .tabs a.tabs__on { color: var(--tx); font-weight: 600; border-bottom-color: var(--a700); }
 
-/* 세그먼트 — 화면 시안 .seg. 시안의 흰 바탕은 다크 짝이 없어 --bg 로 둔다. */
-.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+/* 고르기 단추 — 화면 시안 일반 설정의 "화면 테마". 시안의 흰 바탕은 다크 짝이 없어 --bg 로 둔다. */
+.seg { display: flex; gap: 8px; flex-wrap: wrap; }
 .seg button {
-  height: 34px; padding: 0 14px; border: 1px solid var(--bd2); background: var(--bg);
-  border-radius: var(--r); font: inherit; font-size: 12.5px; font-weight: 600; color: var(--tx2); cursor: pointer;
+  height: 30px; padding: 0 14px; border: 1px solid var(--bd2); background: var(--bg);
+  border-radius: 999px; font: inherit; font-size: 12.5px; color: var(--tx2); cursor: pointer;
 }
 .seg button:hover { background: var(--hover); }
-.seg button.on { border-color: var(--a700); background: var(--a50); color: var(--a900); }
+.seg button.on { border-color: var(--a700); background: var(--a50); color: var(--a900); font-weight: 600; }
 
 /* 일반 설정 */
-.settings { max-width: 720px; }
-.settings__head h1 { font-size: 22px; font-weight: 650; margin: 0 0 20px; }
-.settings__sub { font-size: 16px; font-weight: 650; margin: 0 0 12px; }
+.settings { max-width: 900px; }
+.settings__head h1 { font-size: 22px; font-weight: 650; margin: 0; }
+.settings__head p { font-size: 13px; color: var(--tx3); margin: 4px 0 20px; }
+.settings__card { border: 1px solid var(--bd); border-radius: 10px; padding: 20px; }
+.settings__sub { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 650; margin: 0 0 16px; }
+.settings__scope {
+  font-size: 12px; font-weight: 400; color: var(--tx2); line-height: 20px; padding: 0 8px;
+  border: 1px solid var(--bd2); border-radius: 999px;
+}
 .settings__row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.settings__label { font-size: 13px; color: var(--tx2); min-width: 64px; }
+.settings__label { font-size: 13px; color: var(--tx2); min-width: 160px; }
 
 /* ── 띠 — 지금 해야 할 일이 있을 때만 (design-system "띠") ─────────── */
 .band {

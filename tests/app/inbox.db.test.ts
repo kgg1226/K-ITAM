@@ -7,7 +7,7 @@ import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Forbidden, Invalid } from '@/core/domain/errors'
 import { flushNotifications, inboxUrl, notify, postSlack, purgeNotifications } from '@/core/app/notify'
-import { listInbox, listReceiverRows, markInboxRead, setReceivers } from '@/core/app/notify/inbox'
+import { BELL_TAKE, bellOf, listInbox, listReceiverRows, markInboxRead, setReceivers } from '@/core/app/notify/inbox'
 
 // 이 파일이 만드는 계정. user 는 cleanDb 가 지우지 않으므로(시드 계정을 남긴다) 끝에서 직접 지운다.
 const tag = `inbox-${Date.now().toString(36)}`
@@ -190,9 +190,29 @@ describe('알림함 — 자기에게 온 것만 보고 고친다(절대 규칙 7
     expect(await prisma.changeLog.count()).toBe(0)
   })
 
-  it('일반 임직원은 알림함이 없다', async () => {
-    await expect(listInbox(us)).rejects.toThrow(Forbidden)
-    await expect(markInboxRead(us, { all: true })).rejects.toThrow(Forbidden)
+  it('일반 사용자도 알림함을 연다 — 늘 자기 줄만 읽으므로 남의 알림은 보이지 않는다(05-questions X-5)', async () => {
+    await notify(lost)
+    expect((await listInbox(su)).items.length).toBe(1)
+    const mine = await listInbox(us)
+    expect(mine.items).toEqual([])
+    expect(mine.unread).toBe(0)
+    // 읽음 표시도 자기 줄만 — 남의 줄은 건드리지 않는다
+    expect(await markInboxRead(us, { all: true })).toEqual({ marked: 0 })
+    expect((await listInbox(su)).unread).toBe(1)
+  })
+
+  it('종 버튼 — 자기 것만, 최신순으로 5건까지, 안 읽은 수는 전부를 센다(05-questions U1-6)', async () => {
+    for (let i = 0; i < 7; i++) await notify({ ...expiry, title: `만료 알림 ${i}건` })
+    const bell = await bellOf(su)
+    expect(bell.items).toHaveLength(BELL_TAKE)
+    expect(bell.unread).toBe(7)
+    // 최신순 — 같은 밀리초에 든 줄은 순서가 갈리지 않으므로 시각이 줄어들지 않는지만 본다
+    const at = bell.items.map((i) => i.receivedAt)
+    expect([...at].sort().reverse()).toEqual(at)
+    expect(bell.items.every((i) => i.kindLabel === '만료 알림' && !i.read)).toBe(true)
+    // 팝업은 읽음 처리를 하지 않는다 — 다시 불러도 안 읽은 수가 그대로다
+    expect((await bellOf(su)).unread).toBe(7)
+    expect((await bellOf(us)).items).toEqual([])
   })
 
   it('종류로 거른다', async () => {

@@ -37,7 +37,7 @@ export function assign(
 ): Asset {
   assertTransition(asset, 'IN_USE')
   if (asset.incidentStatus !== 'NONE') {
-    throw new Conflict(`사고 상태가 ${asset.incidentStatus} 인 자산은 배정하지 않습니다.`)
+    throw new Conflict(`사고 상태가 ${asset.incidentStatus} 인 자산은 할당하지 않습니다.`)
   }
   return {
     ...asset,

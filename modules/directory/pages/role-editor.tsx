@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Cia, Grade, JobRoleDto } from '../dto'
+import { securityGrade } from '@/core/domain/security-grade'
+import { GradeTag } from '@/core/ui/grade-tag'
 import { ko } from '../locales/ko'
 
 const GRADES: Grade[] = [1, 2, 3]
@@ -17,6 +19,22 @@ function GradePick({
     >
       {GRADES.map((g) => <option key={g} value={g}>{g}</option>)}
     </select>
+  )
+}
+
+/**
+ * CIA 점수 고르기 — **점수는 여기서만 보인다**(screens.md "직무 및 보안 등급"). 고른 결과의 보안 등급을 옆에 보인다.
+ */
+function CiaPick({ value, onChange, disabled }: { value: Cia; onChange: (v: Cia) => void; disabled?: boolean }) {
+  return (
+    <span className="role__cia" role="group" aria-label={ko.ciaPick}>
+      <span className="role__pick-label">{ko.ciaPick}</span>
+      <GradePick label="C" value={value.c} disabled={disabled} onChange={(c) => onChange({ ...value, c })} />
+      <GradePick label="I" value={value.i} disabled={disabled} onChange={(i) => onChange({ ...value, i })} />
+      <GradePick label="A" value={value.a} disabled={disabled} onChange={(a) => onChange({ ...value, a })} />
+      <span className="role__pick-label">{ko.gradeResult}</span>
+      <GradeTag grade={securityGrade(value.c, value.i, value.a)} />
+    </span>
   )
 }
 
@@ -117,7 +135,7 @@ export function RoleEditor({ roles, canManage }: { roles: JobRoleDto[]; canManag
           <table className="role__table">
             <thead>
               <tr>
-                <th>{ko.roleTitle}</th><th>{ko.colCia}</th><th>{ko.colPeople}</th>
+                <th>{ko.colRole}</th><th>{ko.colPeople}</th><th>{ko.colGrade}</th>
                 {canManage && <th className="role__actions" aria-label={ko.actions} />}
               </tr>
             </thead>
@@ -128,23 +146,19 @@ export function RoleEditor({ roles, canManage }: { roles: JobRoleDto[]; canManag
                   <tr key={r.id}>
                     <td>
                       {open ? (
-                        <input aria-label={ko.roleTitle} value={draftName} maxLength={60}
+                        <input aria-label={ko.colRole} value={draftName} maxLength={60}
                           onChange={(e) => setDraftName(e.target.value)} />
                       ) : r.name}
                     </td>
-                    <td className="role__cia">
-                      {open ? (
-                        <>
-                          <GradePick label="C" value={draftCia.c} disabled={busy}
-                            onChange={(c) => setDraftCia({ ...draftCia, c })} />
-                          <GradePick label="I" value={draftCia.i} disabled={busy}
-                            onChange={(i) => setDraftCia({ ...draftCia, i })} />
-                          <GradePick label="A" value={draftCia.a} disabled={busy}
-                            onChange={(a) => setDraftCia({ ...draftCia, a })} />
-                        </>
-                      ) : `${r.cia.c} / ${r.cia.i} / ${r.cia.a}`}
-                    </td>
                     <td className="role__num">{r.peopleCount}</td>
+                    <td className={open ? 'role__edit' : undefined}>
+                      {open ? (
+                        <CiaPick value={draftCia} disabled={busy} onChange={setDraftCia} />
+                      ) : (
+                        // 목록은 등급만 보인다 — 점수와 합계는 보이지 않는다(03-decisions 7-2)
+                        <GradeTag grade={securityGrade(r.cia.c, r.cia.i, r.cia.a)} />
+                      )}
+                    </td>
                     {canManage && (
                       <td className="role__actions">
                         {open ? (
@@ -194,16 +208,11 @@ export function RoleEditor({ roles, canManage }: { roles: JobRoleDto[]; canManag
       {canManage && (
         <form className="role__form" onSubmit={add}>
           <div>
-            <label htmlFor="role-name">{ko.roleTitle}</label>
+            <label htmlFor="role-name">{ko.colRole}</label>
             <input id="role-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} />
           </div>
           <div>
-            <label htmlFor="cia-c">{ko.colCia}</label>
-            <div className="role__cia">
-              <GradePick label="C" value={cia.c} onChange={(c) => setCia({ ...cia, c })} />
-              <GradePick label="I" value={cia.i} onChange={(i) => setCia({ ...cia, i })} />
-              <GradePick label="A" value={cia.a} onChange={(a) => setCia({ ...cia, a })} />
-            </div>
+            <CiaPick value={cia} onChange={setCia} />
           </div>
           <button type="submit" className="btn btn--primary" disabled={busy}>{ko.add}</button>
         </form>

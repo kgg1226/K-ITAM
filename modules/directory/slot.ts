@@ -5,9 +5,9 @@ export const slot: Slot = {
   id: 'directory',
   layer: 0,
   navs: [
-    { label: '임직원', href: '/people', order: 40 },
-    { label: '조직', href: '/settings/org', order: 80 },
-    { label: '직무와 등급', href: '/settings/job-roles', order: 85 },
+    { label: '임직원', href: '/people', order: 40, icon: 'person' },
+    { label: '조직', href: '/settings/org', order: 80, icon: 'org' },
+    { label: '직무 및 보안 등급', href: '/settings/job-roles', order: 85, icon: 'job' },
   ],
   jobs: [
     {

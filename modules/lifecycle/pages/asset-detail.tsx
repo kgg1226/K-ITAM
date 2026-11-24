@@ -5,6 +5,8 @@ import { assetActionsOf } from '@/core/slots'
 import { uuidOr404 } from '@/core/http/page-guard'
 import { kstStamp } from '@/core/domain/day'
 import { canDisposeAsset, canWriteAsset } from '@/core/domain/auth/policy'
+import { securityGrade } from '@/core/domain/security-grade'
+import { GradeTag } from '@/core/ui/grade-tag'
 import { listAssignablePeople } from '@/modules/directory/reads'
 import { getAsset } from '../service'
 import { dayClass, dayText, daysUntil } from '../rules'
@@ -80,7 +82,8 @@ export default async function AssetDetailPage(props: {
 
         <div className="card">
           <h2>{ko.detailCia}</h2>
-          <p className="asset-page__cia">{a.cia.c} / {a.cia.i} / {a.cia.a}</p>
+          {/* 자산 상세는 등급만 보인다 — 점수는 직무 수정 칸에서만(screens.md "직무 및 보안 등급") */}
+          <p className="asset-page__cia"><GradeTag grade={securityGrade(a.cia.c, a.cia.i, a.cia.a)} /></p>
           <p className="asset-page__ciaSrc">{ko.ciaSource[a.ciaSource]}</p>
         </div>
 

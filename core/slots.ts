@@ -1,7 +1,8 @@
 // 코어가 모듈을 아는 유일한 지점. 다른 core 파일은 modules 를 import 하지 않는다.
 import { slots } from '@/modules'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { canReadChangeLog, canReadInbox } from '@/core/domain/auth/policy'
+import { canReadChangeLog } from '@/core/domain/auth/policy'
+import type { NavIcon, NavMatch } from '@/core/domain/nav'
 
 export type NavItem = {
   label: string
@@ -19,6 +20,10 @@ export type NavItem = {
    * URL 은 그대로 둔다 — 북마크·공유·알림 본문의 링크가 살아 있어야 한다.
    */
   group?: string
+  /** 탭으로 보일 때의 이름. 비우면 `label` — 사이드바 이름과 탭 이름이 다를 때만 적는다(비용·계약 → 월별 비용). */
+  tab?: string
+  /** 사이드바 · 프로필 메뉴의 그림(화면 시안 v1.6). 그림은 core 가 그린다 — 모듈은 이름만 고른다. */
+  icon?: NavIcon
 }
 
 /**
@@ -65,15 +70,21 @@ export type AssetAction = {
 }
 
 /**
- * 모듈에 속하지 않는 코어 화면. 로그인·비밀번호 변경처럼 모듈이 아닌 화면이 여기 온다.
- * 모듈 화면과 같은 목록에 섞여 order 로 정렬된다.
+ * 모듈에 속하지 않는 코어 화면. 모듈 화면과 같은 목록에 섞여 order 로 정렬된다.
+ * 알림함은 번호를 버리고 우상단 종 버튼이 연다(rulebook 04-ui "단계 U 뒤의 번호대") — 여기 없다.
  */
 const coreNavs: NavItem[] = [
-  // 알림함 — 받는 계정마다 한 건씩 들어온다(03-flows 17). 일반 임직원은 알림을 받지 않으므로 메뉴가 없다.
-  { label: '알림함', href: '/notifications', order: 2, can: canReadInbox },
-  { label: '변경 이력', href: '/settings/changes', order: 95, can: canReadChangeLog },
-  // 화면 테마는 개인 설정이라 누구나 연다. 관리자 항목(회사명·권한)이 들어오면 그 칸만 가린다.
-  { label: '일반 설정', href: '/settings', order: 99 },
+  { label: '변경 이력', href: '/settings/changes', order: 95, can: canReadChangeLog, icon: 'history' },
+  // 100 이상은 사이드바가 아니라 프로필 메뉴에 든다. 화면 테마는 개인 설정이라 누구나 연다.
+  { label: '일반 설정', href: '/settings', order: 100, icon: 'settings' },
+]
+
+/**
+ * 메뉴에 없는 코어 화면의 이름 — 상단의 지금 위치(경로)에만 쓴다. 종 버튼 · 프로필 메뉴가 여는 화면이다.
+ */
+const corePages: { label: string; href: string }[] = [
+  { label: '알림함', href: '/notifications' },
+  { label: '비밀번호 변경', href: '/password' },
 ]
 
 /**
@@ -97,45 +108,84 @@ export function navItems(ctx: Ctx): NavItem[] {
  * `tests/arch/layer.test.ts` 가 맞댄다. 모듈의 `slot.ts` 는 묶음을 고르지 않는다(`NavItem` 에 칸이 없다) —
  * 모듈이 고르면 모듈 하나를 뺄 때 묶음이 비거나 남의 묶음에 끼어든다(04-usage-feedback 3 · 5).
  *
- * `from` 이상 `to` 미만. 어느 묶음에도 들지 않는 번호(99 일반 설정)는 머리 없이 맨 아래에 놓는다.
+ * `from` 이상 `to` 미만. 0~9 는 머리 없이 맨 위에 놓는다(`label: null`). 100 이상은 사이드바에 오르지 않고
+ * 프로필 메뉴에 든다(`PROFILE_MENU_FROM`).
  */
 export const NAV_SECTIONS = [
-  { label: '업무', from: 0, to: 80 },
-  { label: '기준 정보', from: 80, to: 95 },
-  { label: '기록', from: 95, to: 99 },
+  { label: null, from: 0, to: 10 },
+  { label: '자산 관리', from: 10, to: 40 },
+  { label: '조직 설정', from: 40, to: 95 },
+  { label: '기록', from: 95, to: 100 },
 ] as const
 
+/** 이 번호부터는 사이드바가 아니라 우상단 프로필 메뉴에 든다(rulebook 04-ui "사이드바 묶음"). */
+export const PROFILE_MENU_FROM = 100
+
+export type NavLink = { label: string; href: string; icon?: NavIcon }
+
 export type NavSection = {
-  /** 묶음 머리. 어느 묶음에도 들지 않는 꼬리는 null — 머리 없이 구분선만 둔다. */
+  /** 묶음 머리. 머리 없는 맨 위 묶음(대시보드)은 null. */
   label: string | null
-  items: { label: string; href: string }[]
+  items: NavLink[]
 }
 
-/** 그 번호가 드는 묶음의 머리. 들지 않으면 null. */
-export function sectionOf(order: number): string | null {
-  return NAV_SECTIONS.find((s) => order >= s.from && order < s.to)?.label ?? null
+/**
+ * 그 번호가 드는 사이드바 묶음의 머리. 머리 없는 묶음이면 null,
+ * **사이드바에 오르지 않는 번호(100 이상, 프로필 메뉴)면 undefined.**
+ */
+export function sectionOf(order: number): string | null | undefined {
+  const s = NAV_SECTIONS.find((x) => order >= x.from && order < x.to)
+  return s ? s.label : undefined
 }
+
+const toLink = ({ label, href, icon }: NavItem): NavLink => ({ label, href, ...(icon ? { icon } : {}) })
 
 /** 사이드바에 그릴 묶음. 빈 묶음은 그리지 않는다 — 권한 없는 사람에게 머리만 남지 않게. */
 export function navSections(ctx: Ctx): NavSection[] {
   const items = navItems(ctx)
-  const out: NavSection[] = NAV_SECTIONS.map((s) => ({
+  return NAV_SECTIONS.map((s) => ({
     label: s.label,
-    items: items.filter((n) => sectionOf(n.order) === s.label).map(({ label, href }) => ({ label, href })),
-  }))
-  out.push({ label: null, items: items.filter((n) => sectionOf(n.order) === null).map(({ label, href }) => ({ label, href })) })
-  return out.filter((s) => s.items.length > 0)
+    items: items.filter((n) => sectionOf(n.order) === s.label).map(toLink),
+  })).filter((s) => s.items.length > 0)
 }
 
 /**
- * 지금 위치를 고르는 표 — 볼 수 있는 화면마다 "이 경로면 어느 사이드바 항목을 표시하나".
- * 탭으로 든 화면은 묶음의 상위 항목을 표시한다(`/contracts` → `/costs`). 경로를 고르는 것은
- * 클라이언트(`core/ui/sidebar-nav.tsx`)지만 **무엇을 볼 수 있는지는 여기서 정한다.**
+ * 프로필 메뉴에 그릴 메뉴 — `order` 100 이상(rulebook 04-ui "사이드바 묶음"). 열 수 없는 메뉴는 올리지 않는다.
+ * 지금은 core 의 메뉴(일반 설정)뿐이고, 관리자 설정 · 최고 관리자 설정은 그 화면을 만드는 작업이 더한다(05-questions U1-3).
  */
-export function navMatches(ctx: Ctx): { href: string; root: string }[] {
-  return allNavs()
-    .filter((n) => !n.can || n.can(ctx))
-    .map((n) => ({ href: n.href, root: n.group ?? n.href }))
+export function profileMenuOf(ctx: Ctx): NavLink[] {
+  return navItems(ctx)
+    .filter((n) => n.order >= PROFILE_MENU_FROM)
+    .map(toLink)
+}
+
+/**
+ * 지금 위치를 고르는 표 — 볼 수 있는 화면마다 "이 경로면 어느 사이드바 항목을 표시하나" 와
+ * "상단에 어떤 경로를 적나". 탭으로 든 화면은 묶음의 상위 항목을 표시한다(`/contracts` → `/costs`).
+ * 경로를 고르는 것은 클라이언트(`core/ui/sidebar-nav.tsx` · `core/ui/top-bar.tsx`)지만
+ * **무엇을 볼 수 있는지는 여기서 정한다.**
+ *
+ * `trail` 은 상단의 경로다 — 묶음 머리 › 메뉴 › 탭(rulebook 04-ui "지금 위치"). 묶음 머리가 없으면(대시보드 ·
+ * 프로필 메뉴) 메뉴 이름부터 적는다.
+ */
+export function navMatches(ctx: Ctx): NavMatch[] {
+  const all = allNavs()
+  const visible = all.filter((n) => !n.can || n.can(ctx))
+  const byHref = new Map(all.filter((n) => !n.group).map((n) => [n.href, n]))
+  const fromNavs = visible.map((n) => {
+    const root = n.group ?? n.href
+    const head = byHref.get(root)
+    const section = head ? sectionOf(head.order) : undefined
+    const trail = [
+      ...(typeof section === 'string' ? [section] : []),
+      head?.label ?? n.label,
+      ...(n.group ? [n.tab ?? n.label] : []),
+    ]
+    return { href: n.href, root, trail }
+  })
+  // 메뉴에 없는 코어 화면은 사이드바 항목을 표시하지 않는다(root 가 사이드바에 없다).
+  const fromPages = corePages.map((p) => ({ href: p.href, root: p.href, trail: [p.label] }))
+  return [...fromNavs, ...fromPages]
 }
 
 /**

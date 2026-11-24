@@ -4,6 +4,24 @@
 // 상세에서는 `1,234` 로 나갔다 — 한쪽은 숫자로, 한쪽은 정수부만 잘라 셌다(리뷰 01 R-6 가).
 // `core/infra/money.ts` 는 Prisma 를 import 하므로 화면이 부를 자리가 아니다. 순수 함수라
 // `day.ts` 의 D-day 표기처럼 여기 둔다.
+//
+// **금액은 통화 기호를 숫자 앞에 붙인다** — `₩4,812,000` · `$693.00`. 숫자 뒤에 "원" 을 붙이지 않는다.
+// 음수는 부호를 기호 앞에 둔다 — `-₩12,000`(2026-11-24, 형운님 — rulebook 04-ui "숫자").
+
+/** 통화 기호(rulebook 04-ui "숫자"). 표에 없는 통화는 ISO 코드를 앞에 띄어 쓴다(`SGD 1,200.00`). */
+const SYMBOL: Record<string, string> = { KRW: '₩', USD: '$', EUR: '€', JPY: '¥', GBP: '£', CNY: 'CN¥' }
+
+/** 소수 자리가 없는 통화(ISO 4217 의 보조 단위 0). 원화 · 엔화는 정수로 적는다. */
+const NO_MINOR = new Set(['KRW', 'JPY'])
+
+function prefix(currency: string): string {
+  return SYMBOL[currency] ?? `${currency} `
+}
+
+/** 부호를 기호 앞에 둔다 — `-₩12,000`. */
+function signed(digits: string, sym: string): string {
+  return digits.startsWith('-') ? `-${sym}${digits.slice(1)}` : `${sym}${digits}`
+}
 
 /**
  * 원화 금액. `amountKrw` 와 그 합계 — 칸이 `Decimal(14,0)` 이라 정수다.
@@ -11,15 +29,22 @@
  */
 export function won(v: string | bigint): string {
   const n = typeof v === 'bigint' ? v : BigInt(v.split('.')[0] || '0')
-  return n.toLocaleString('ko-KR')
+  return signed(n.toLocaleString('ko-KR'), SYMBOL.KRW!)
 }
 
 /**
  * 자기 통화로 적은 금액 — 계약 금액·외화 결제·플랜 단가. 칸이 `Decimal(14,2)` 다.
  * 정수로 자르면 외화 센트가 사라진다. 14자리는 배정밀도가 정확히 담는다.
+ * 외화는 소수 둘째 자리까지 늘 적는다(`$693.00`). 원화 · 엔화는 정수다.
+ *
+ * 통화가 비어 있으면(플랜 단가는 통화를 비워 둘 수 있다) 기호 없이 숫자만 적는다 — 모르는 통화를 짐작하지 않는다.
  */
-export function amount(v: string): string {
-  return Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 2 })
+export function amount(v: string, currency: string | null): string {
+  const n = Number(v)
+  if (!currency) return n.toLocaleString('ko-KR', { maximumFractionDigits: 2 })
+  const digits = NO_MINOR.has(currency) ? 0 : 2
+  const text = n.toLocaleString('ko-KR', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  return signed(text, prefix(currency))
 }
 
 /**

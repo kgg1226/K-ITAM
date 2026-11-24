@@ -6,7 +6,7 @@ export const slot: Slot = {
   id: 'classification',
   layer: 0,
   navs: [
-    { label: '분류', href: '/settings/classification', order: 90 },
-    { label: '속성 정의', href: '/settings/attributes', order: 91 },
+    { label: '분류', href: '/settings/classification', order: 90, icon: 'class' },
+    { label: '속성 정의', href: '/settings/attributes', order: 91, icon: 'attr' },
   ],
 }

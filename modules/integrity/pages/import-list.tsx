@@ -21,6 +21,7 @@ export default async function ImportListPage(props: { params: Promise<{ locale: 
         <p>{ko.importHelp}</p>
       </header>
       <div className="card import__upload">
+        <p className="form-help">{ko.importRule}</p>
         <p className="form-help">{ko.importFormat}</p>
         <p className="form-help mono">{ko.importColumns}</p>
         <UploadForm locale={locale} />

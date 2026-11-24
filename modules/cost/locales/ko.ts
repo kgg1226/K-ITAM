@@ -56,7 +56,7 @@ export const ko = {
   excludeOnetime: '일회성 제외',
 
   softwareTitle: '소프트웨어',
-  softwareHelp: '플랜별 좌석과 이번 달 비용입니다.',
+  softwareHelp: '사용 중인 소프트웨어의 좌석 현황과 갱신일을 관리합니다. 각 행의 "할당" 버튼으로 사용자를 바로 지정할 수 있습니다.',
   softwareHelpNoCost: '플랜별 좌석 현황입니다.',
   softwareEmpty: '등록된 소프트웨어가 없습니다.',
   softwareSearchHint: '이름 · 공급자',

@@ -212,7 +212,7 @@ export default async function SoftwareDetailPage(props: {
                     {c.startDate} ~ {c.endDate}
                   </span>
                   <b className="num">
-                    {amount(c.amount)} {c.currency}
+                    {amount(c.amount, c.currency)}
                   </b>
                 </li>
               ))}
