@@ -33,6 +33,8 @@
 | warrantyUntil | date? | 상태가 아님. 지나도 사용 중 |
 | eolUntil | date? | 내용연수. 상태가 아님 |
 | holderId | uuid? | person |
+| purchasePrice | bigint? | **개별 구매가**(원, 2026-11-24, 03-decisions 7-3). 이 자산을 가리키는 일회성 구매 계약이 **없을 때만** 쓴다. 계약을 연동하면 값은 그대로 두되 쓰지 않는다 — 연동을 풀면 다시 쓰인다. 쓰고 고치는 것은 `cost` 의 "구매 정보" 조각이며 `cost` 수정 권한이 있어야 한다(07-permissions). 바꾸면 `asset_event`(`UPDATE`)에 전·후가 남는다 |
+| purchasedAt | date? | 개별 구매일. 위와 같다 |
 | managerId | uuid? | person. **관리 책임자**(2026-11-23, 03-decisions U-9). 맡은 사람은 이 자산을 수정·할당·회수할 수 있다(07-permissions). 바꾸면 `asset_event`(`MANAGER_CHANGE`)에 남는다. 맡은 사람이 퇴사해도 **비우지 않는다** — 자산 목록의 "관리 책임자 재지정 필요" 거르기에 올라온다(03-flows 10 "퇴사와 계정 회수" 와 같은 방식) |
 | ciaC / ciaI / ciaA | int | 1~3 |
 | ciaSource | enum | INHERITED / MANUAL. 직무 등급 변경 시 갱신 대상 판별. **배정은 MANUAL 도 덮는다** (03-flows 6) |
@@ -305,7 +307,7 @@ id, classId, key, label, **type**, required, options?, order, version, createdAt
 
 값은 `asset.attrs` jsonb 에 들어간다. 이 표는 **등록 화면·목록 열·내보내기 칼럼·검증·CSV 예시 파일** 다섯 곳을 한꺼번에 만든다.
 
-**자산의 고정 칸과 같은 키·라벨을 쓰지 않는다**(2026-11-23). `key` 가 `assetNo` · `serial` · `name` · `model` · `osProduct` · `osRelease` · `osEdition` · `warrantyUntil` · `eolUntil` · `holderId` · `managerId` 이거나, `label` 이 그 칸의 화면 이름(자산번호 · 시리얼 · 이름 · 모델 · 보증 만료일 · 내용연수 만료일 …)과 같으면 저장을 막는다. 같은 값이 두 곳에 적히면 CSV 의 열 이름이 겹치고, 어느 쪽이 정본인지 알 수 없다 — 시안 초안에 "보증 만료일" 이 속성으로 들어가 있었다. 구매가도 속성으로 두지 않는다(아래 "contract", 03-decisions 7-3).
+**자산의 고정 칸과 같은 키·라벨을 쓰지 않는다**(2026-11-23). `key` 가 `assetNo` · `serial` · `name` · `model` · `osProduct` · `osRelease` · `osEdition` · `warrantyUntil` · `eolUntil` · `holderId` · `managerId` 이거나, `label` 이 그 칸의 화면 이름(자산번호 · 시리얼 · 이름 · 모델 · 보증 만료일 · 내용연수 만료일 …)과 같으면 저장을 막는다. 같은 값이 두 곳에 적히면 CSV 의 열 이름이 겹치고, 어느 쪽이 정본인지 알 수 없다 — 시안 초안에 "보증 만료일" 이 속성으로 들어가 있었다. 구매가도 속성으로 두지 않는다 — 계약 연동과 `asset.purchasePrice` 가 있다(아래 "contract", 03-decisions 7-3). 키 `purchasePrice` · `purchasedAt` 도 예약어에 든다.
 
 > jsonb 는 DB 가 타입을 검사하지 않는다. `type` 에 따른 검증을 반드시 service 에서 한다.
 
@@ -447,7 +449,7 @@ id, contractId, paidAt, amountForeign, currency, **fxRate**, **fxSource**, amoun
 
 `(id, contractId)` 에 유니크를 둔다. 월 환산이 **같은 계약의** 결제만 가리키도록 복합 외래키를 받쳐 주기 위한 것이다. 그 외래키는 Restrict 이므로 **월 환산이 물고 있는 결제는 지워지지 않는다** — "이 행은 남긴다" 는 표시가 조용히 풀리지 않는다.
 
-**하드웨어 구매가는 일회성 계약으로 적는다**(2026-11-23, 03-decisions 7-3 — 결정 대기, 리뷰 권고안). `cycle = ONETIME` 이고 `contract_target.assetId` 로 자산을 가리킨다. 한 계약이 여러 대를 덮으면 **대수로 똑같이 나눈 값**이 한 대의 구매가다(원 단위 내림, 나머지는 첫 자산). 자산에 구매가 칸을 따로 두지 않는다 — 같은 돈이 두 곳에 적히면 어긋난다. 대시보드의 하드웨어 비용과 자산 상세의 "구매 정보" 가 이 값을 쓴다(03-flows 13).
+**하드웨어 구매가는 구매 계약에 연동하고, 계약이 없으면 자산에 개별로 적는다**(2026-11-24, 03-decisions 7-3). 연동은 `cycle = ONETIME` 계약의 `contract_target.assetId` 다. 한 계약이 여러 대를 덮으면 **대수로 똑같이 나눈 값**이 한 대의 구매가다(원 단위 내림, 나머지는 첫 자산). 연동한 계약이 없을 때만 `asset.purchasePrice` · `purchasedAt` 을 쓴다. **둘 다 있으면 계약이 이긴다** — 화면은 어느 값을 썼는지("계약 연동" · "개별 입력")를 늘 함께 보인다. 대시보드의 하드웨어 비용과 자산 상세의 "구매 정보" 가 이 값을 쓴다(03-flows 13).
 
 환율 고정 시점이 자산 종류마다 다르다.
 
