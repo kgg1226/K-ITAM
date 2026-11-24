@@ -60,7 +60,7 @@
 | 시스템의 모든 것을 관리하는 계정 | `role = SUPERADMIN` | **최고 관리자** | 시스템 운영자(2026-11-23 에 물림) · 최고관리자(띄어 쓴다) · 슈퍼관리자 |
 | 권한 묶음 | `perm_group` · `PermGroup` | 권한 그룹 | role, 역할(옛 체계), team |
 | 권한을 주는 단위 | `area` · `Area` | 권한 항목 | scope(범위와 섞인다), menu |
-| 권한의 단계 | `level` · `Level` (0 · 1 · 2) | 없음 · 조회 · 관리 | read/write, 읽기/쓰기 |
+| 권한의 단계 | `level` · `Level` (0 · 1 · 2 · 3) | 없음 · 조회 · 수정 · 삭제 (위가 아래를 포함) | read/write, 읽기/쓰기, 관리(옛 3단계의 말) |
 | 그룹과 개별을 합친 결과 | `perms` (`Ctx`) | 실제 권한 | effective, 유효 권한(화면에서는 "실제 권한") |
 | 그룹 밖에서 한 사람에게 더 준 것 | `user_perm_grant` | 개별 추가 권한 | override, 예외 |
 | 특정 객체를 맡은 사람 | `managerId` | **관리 책임자** | owner, 소유자, 담당자(자산 담당자 그룹과 섞인다). 공용 계정은 이미 쓰는 `sharedAccountResponsibleId` 를 그대로 두고 화면의 말만 "관리 책임자" 로 맞춘다 |
