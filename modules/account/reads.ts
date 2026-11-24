@@ -4,12 +4,13 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
 export type {
-  AccountDto, AccountStatus, AssignChoicesDto, JobRolePickDto, PlanDto, ReclaimRowDto, SeatHolderDto, SoftwareDto, SoftwareType,
+  AccountDto, AccountStatus, AssignChoicesDto, JobRolePickDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PlanDto,
+  ReclaimRowDto, RequestBoxDto, SeatHolderDto, SoftwareDto, SoftwareManagerDto, SoftwareType,
 } from './dto'
 
 import {
-  countReclaimPending, getAssignChoices, getSoftware, listAccounts, listPlanBriefs, listReclaimPending, listSeatHolders,
-  listSoftware, listSoftwareNames,
+  countReclaimPending, getAssignChoices, getRequestBox, getSoftware, listAccounts, listManagedSoftware, listManagerCandidates,
+  listPlanBriefs, listReclaimPending, listSeatHolders, listSoftware, listSoftwareNames,
 } from './service'
 
 /** 소프트웨어 목록. 플랜별 좌석까지 들어 있다. 계약 대상 고르기와 현황 화면이 쓴다. */
@@ -44,3 +45,15 @@ export { listPlanBriefs }
 
 // 플랜별 좌석만 따로 세던 countSeats 는 지웠다. SoftwareDto.plans 가 같은 값을
 // 이미 담고 있어 아무도 부르지 않았고, members 가 늘어난 뒤에도 갱신되지 않았다.
+
+/**
+ * 소프트웨어 상세의 요청 묶음 — 처리 대기 상자(관리 책임자 · `software` 수정) · 내 요청 · 반납할 내 계정(03-flows 21, 단계 U-5).
+ * 처리하는 사람이 아니면 상자 칸이 비어서 온다.
+ */
+export { getRequestBox }
+
+/** 관리 책임자로 고를 수 있는 사람 — 최고 관리자의 "관리 책임자 · 변경" 이 쓴다(05-questions U5-1 (다)). */
+export { listManagerCandidates }
+
+/** 사람들이 관리 책임자로 맡은 소프트웨어 — `slot.ts` 의 `managedBy` 가 core 에 넘긴다(04-architecture). */
+export { listManagedSoftware }

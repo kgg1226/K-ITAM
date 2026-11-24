@@ -241,9 +241,10 @@ flowchart TD
 | 임직원 | `PERSON_CREATE` `PERSON_UPDATE` `PERSON_STATUS` `PERSON_LEFT` `PERSON_DISPOSE` — 파기는 이름 · 이메일을 적지 않는다. 퇴사 되돌리기는 `PERSON_STATUS` 이고 사유를 함께 적는다(18) |
 | 조직 | `ORG_CREATE` `ORG_UPDATE` `ORG_DELETE` |
 | 직무 | `ROLE_CREATE` `ROLE_UPDATE` `ROLE_DELETE` |
-| 소프트웨어 | `SW_CREATE` `SW_UPDATE` `SW_DELETE` |
+| 소프트웨어 | `SW_CREATE` `SW_UPDATE` `SW_DELETE` `SOFTWARE_MANAGER_CHANGE` — 이관 확인으로 관리 책임자가 바뀌었다. 지정 요청 · 거절 · 취소는 `permission_change`(`MANAGER`)에만 남는다(21, 2026-11-24 05-questions U5-6) |
 | 라이선스 플랜 | `PLAN_CREATE` `PLAN_UPDATE` `PLAN_DELETE` |
-| 계정 | `ACCOUNT_ASSIGN` `ACCOUNT_UPDATE` `ACCOUNT_RELEASE` |
+| 계정 | `ACCOUNT_ASSIGN` `ACCOUNT_UPDATE` `ACCOUNT_RELEASE` — 관리 책임자 자격으로 했으면 `after.byManager`, 요청을 처리했으면 `after.requestId` 와 경로를 함께 적는다(21) |
+| 할당·해제 요청 | `ACCOUNT_REQUEST_CREATE` `ACCOUNT_REQUEST_REJECT` `ACCOUNT_REQUEST_CANCEL` — 처리(할당 · 해제)는 위 `ACCOUNT_ASSIGN` · `ACCOUNT_RELEASE` 한 줄이 요청 id 를 들고 남는다(21, 2026-11-24 05-questions U5-6) |
 | 공용계정 | `SHARED_RESPONSIBLE_CHANGE` `SHARED_ACCESS_RECORD` |
 | 계약 | `CONTRACT_CREATE` `CONTRACT_UPDATE` `CONTRACT_TERMINATE` `CONTRACT_ARCHIVE` `CONTRACT_DELETE` |
 | 결제 | `PAYMENT_CREATE` `PAYMENT_UPDATE` `PAYMENT_DELETE` |
@@ -816,14 +817,11 @@ flowchart TB
 | `EXPIRY_DAILY` | 만료 알림 | `cost` 조회 | 비용 조회 — 계약 갱신이 들어 있다 | — |
 | `EXPORT_READY` | 월간 내보내기 준비됨 | `export` 수정 | 월간 내보내기 조회·생성·내려받기 | — |
 | `PERSON_RETENTION` | 보유기간 경과 | 최고 관리자 | 퇴사 처리·파기 | — |
+| `ACCOUNT_REQUEST` | 할당·해제 요청 | **그 소프트웨어의 관리 책임자.** 없으면 `software` 수정 — 받는 계정으로 정한 사람, 그도 없으면 최고 관리자 | 계정 할당·해제 | — |
+| `MANAGER_ACTION` | 관리 책임자 처리 내역 | **최고 관리자 전원** (끌 수 없다) | 권한 관리 | — |
+| `MANAGER_TRANSFER` | 관리 책임 이관 요청 | **지정된 사람 한 명** (끌 수 없다, 2026-11-24 03-decisions 8-3) | — (받는 사람 본인) | — |
 
-**단계 U 에서 더할 알림**(2026-11-23). 위 표는 `tests/arch/notify.test.ts` 가 코드의 종류와 맞대므로 지금 코드 상태로 둔다. 두 종류를 코드에 더하는 작업(U-5)이 아래 줄을 위 표로 옮긴다(옮길 때 앞의 두 칸 순서를 위 표에 맞춘다 — 가드는 종류가 첫 칸인 줄만 읽는다) — 이름 칸에는 날짜를 붙이지 않는다(05-questions X-6).
-
-| 화면의 말 | 종류 | 받을 수 있는 권한 | 따르는 07-permissions 행 | Slack(기본) |
-|---|---|---|---|---|
-| 할당·해제 요청 | `ACCOUNT_REQUEST` | **그 소프트웨어의 관리 책임자.** 없으면 `software` 관리 권한자 가운데 받는 계정으로 정한 사람, 그도 없으면 최고 관리자 | 계정 할당·해제 | — |
-| 관리 책임자 처리 내역 | `MANAGER_ACTION` | **최고 관리자 전원** (끌 수 없다) | 권한 관리 | — |
-| 관리 책임 이관 요청 | `MANAGER_TRANSFER` | **지정된 사람 한 명** (끌 수 없다, 2026-11-24 03-decisions 8-3) | — (받는 사람 본인) | — |
+**단계 U 에서 더한 알림**(2026-11-24, 단계 U-5 — 05-questions X-6). 위 표의 끝 세 줄이다. 받는 사람을 객체가 정한다 — `ACCOUNT_REQUEST` 는 그 소프트웨어의 관리 책임자가 먼저 받고(관리 책임자가 없거나, 로그인 계정이 없거나, 재직이 아니면 아래 "누가 받나" 로 넘어간다 — 05-questions U5-4), `MANAGER_TRANSFER` 는 지정된 사람만 받는다. `MANAGER_ACTION` 은 받는 계정 설정과 관계없이 최고 관리자 전원이 받는다. 끌 수 없는 두 종류는 받는 계정 정하기 화면에서 고르지 않는다. 가드(`tests/arch/notify.test.ts`)는 셋째 칸의 "관리 책임자" · "지정된 사람" · "최고 관리자 전원" 을 읽어 코드의 `RECEIVE_AREA` 와 맞댄다.
 
 Slack 열의 "보냄" 다섯은 5-2 의 기본 5종이다. 이 목록은 코드에 적지 않고 **설정 값 한 곳**(`app_setting.notifyChannels.slack`)에 둔다 — 나중에 일반 설정 화면이 그 값만 고치면 되게. 코드는 그 값을 읽는다. 기본값은 마이그레이션이 넣는다.
 

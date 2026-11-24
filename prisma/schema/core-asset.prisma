@@ -13,6 +13,10 @@ model Asset {
   warrantyUntil  DateTime?       @map("warranty_until") @db.Date
   eolUntil       DateTime?       @map("eol_until") @db.Date
   holderId       String?         @map("holder_id") @db.Uuid
+  /// 관리 책임자(02-data-model, 03-decisions U-9). 맡은 자산을 수정 · 할당 · 회수한다(단계 U-5b). 퇴사해도 비우지 않는다.
+  managerId        String?       @map("manager_id") @db.Uuid
+  /// 이관을 기다리는 관리 책임자(03-decisions 8-3). 받는 사람이 확인하면 managerId 로 옮기고 비운다.
+  managerPendingId String?       @map("manager_pending_id") @db.Uuid
   ciaC           Int             @default(1) @map("cia_c")
   ciaI           Int             @default(1) @map("cia_i")
   ciaA           Int             @default(1) @map("cia_a")
@@ -27,6 +31,8 @@ model Asset {
   updatedAt      DateTime        @updatedAt @map("updated_at")
 
   holder          Person?          @relation(fields: [holderId], references: [id])
+  manager         Person?          @relation("AssetManager", fields: [managerId], references: [id], onDelete: Restrict)
+  managerPending  Person?          @relation("AssetManagerPending", fields: [managerPendingId], references: [id], onDelete: Restrict)
   events          AssetEvent[]
   attachments     Attachment[]
   // 계약 대상. 자산을 지울 때 계약이 걸려 있으면 DB 가 막는다.
@@ -37,6 +43,8 @@ model Asset {
 
   @@index([opStatus])
   @@index([holderId])
+  @@index([managerId])
+  @@index([managerPendingId])
   @@index([osProduct, osRelease, osEdition])
   // 분류별 속성 조회용. Prisma 가 GIN 을 직접 지원하므로 스키마에 둔다.
   @@index([attrs(ops: JsonbOps)], type: Gin, map: "asset_attrs_gin")

@@ -56,6 +56,9 @@ export const common = {
   // ── 여러 모듈이 보여주는 값 라벨 ───────────────────
   /** 계정 상태. RELEASED 는 단추 "해제"·동작 `releaseAccount` 와 같은 말이다 — 전에는 CLOSED 였다(2026-11-13, 06-glossary "이름은 뜻을 담는다"). */
   accountStatus: { ACTIVE: '활성', SUSPENDED: '비활성', RELEASED: '해제됨' },
+  /** 할당 · 해제 요청(06-glossary 상태값, 단계 U-5) */
+  accountRequestKind: { ASSIGN: '할당', RELEASE: '해제' },
+  accountRequestStatus: { PENDING: '대기', DONE: '처리됨', REJECTED: '거절', CANCELLED: '취소' },
   /** 02-terms 확정 — 코드 이름 `softwareType`, INTERNAL 은 "내부 시스템". */
   softwareType: { SAAS: 'SaaS', INTERNAL: '내부 시스템', PACKAGE: '패키지' },
   /** 운영 상태. 자산 화면과 CSV 가져오기(열 값으로 읽음)가 함께 쓴다(단계 7). */
@@ -98,6 +101,9 @@ export const common = {
     EXPIRY_DAILY: '만료 알림',
     EXPORT_READY: '월간 내보내기 준비됨',
     PERSON_RETENTION: '보유기간 경과',
+    ACCOUNT_REQUEST: '할당·해제 요청',
+    MANAGER_ACTION: '관리 책임자 처리 내역',
+    MANAGER_TRANSFER: '관리 책임 이관 요청',
   } satisfies Record<NotifyKind, string>,
   /** 02-terms 확정 — 코드 이름 `eolVerdict`, 정의는 한 곳에만. */
   eolVerdict: {

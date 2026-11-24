@@ -7,6 +7,11 @@ model Software {
   vendor    String?
   type      SoftwareType
   note      String?
+  /// 관리 책임자(02-data-model, 03-decisions U-9). 그 소프트웨어의 할당 · 해제와 요청 처리를 한다(07-permissions).
+  /// 맡은 사람이 퇴사해도 비우지 않는다 — 목록의 "관리 책임자 재지정 필요" 로 올라온다(05-questions U5-7).
+  managerId        String?  @map("manager_id") @db.Uuid
+  /// 이관을 기다리는 관리 책임자(03-decisions 8-3). 받는 사람이 확인하면 managerId 로 옮기고 비운다.
+  managerPendingId String?  @map("manager_pending_id") @db.Uuid
   version   Int          @default(0)
   createdAt DateTime     @default(now()) @map("created_at")
   updatedAt DateTime     @updatedAt @map("updated_at")
@@ -14,7 +19,12 @@ model Software {
   plans    LicensePlan[]
   accounts SoftwareAccount[]
   targets  ContractTarget[]
+  requests AccountRequest[]
+  manager        Person? @relation("SoftwareManager", fields: [managerId], references: [id], onDelete: Restrict)
+  managerPending Person? @relation("SoftwareManagerPending", fields: [managerPendingId], references: [id], onDelete: Restrict)
 
+  @@index([managerId])
+  @@index([managerPendingId])
   @@map("software")
 }
 
@@ -41,6 +51,7 @@ model LicensePlan {
   /// 이 플랜만 덮는 계약의 대상 줄(cost 의 표). 표의 칸은 바뀌지 않는다 — Prisma 의 짝 이름일 뿐이다.
   /// 가리키는 계약이 있으면 플랜을 지울 수 없다(02-data-model contract_target).
   contractTargets ContractTarget[]
+  requests        AccountRequest[]
 
   @@unique([softwareId, name])
   // 계정이 "같은 소프트웨어의" 플랜만 가리키도록 복합 외래키를 받쳐 주는 유니크.
@@ -78,6 +89,7 @@ model SoftwareAccount {
   person                   Person?               @relation("AccountHolder", fields: [personId], references: [id], onDelete: Restrict)
   sharedAccountResponsible Person?               @relation("SharedAccountResponsible", fields: [sharedAccountResponsibleId], references: [id], onDelete: Restrict)
   accesses                 SharedAccountAccess[]
+  requests                 AccountRequest[]
 
   @@index([softwareId, planId])
   @@index([personId])
@@ -117,4 +129,50 @@ enum AccountStatus {
   ACTIVE
   SUSPENDED
   RELEASED
+}
+
+/// 할당 · 해제 요청(02-data-model "account_request", 03-flows 21, 단계 U-5). 임직원이 자기 라이선스를 요청하거나
+/// 반납을 요청한 줄이다. 처리하면 기존 할당 · 해제가 **같은 트랜잭션**에서 계정을 바꾼다.
+/// 직무 기본 라이선스 요청(source · jobRoleId · 비워 둘 수 있는 requestedBy)은 U-8 이 더한다.
+/// 부분 유니크 "같은 사람 · 소프트웨어 · 종류의 PENDING 은 하나" 와 "해제 요청은 계정이 있다" 는 마이그레이션 SQL 에 있다.
+model AccountRequest {
+  id          String               @id @default(uuid()) @db.Uuid
+  softwareId  String               @map("software_id") @db.Uuid
+  planId      String?              @map("plan_id") @db.Uuid
+  personId    String               @map("person_id") @db.Uuid
+  /// 해제 요청이 가리키는 자기 계정(05-questions U5-5). 할당 요청이면 비고, 처리한 뒤에는 만든 계정을 적지 않는다.
+  accountId   String?              @map("account_id") @db.Uuid
+  kind        AccountRequestKind
+  reason      String?
+  status      AccountRequestStatus @default(PENDING)
+  /// 요청한 로그인 계정 id
+  requestedBy String               @map("requested_by")
+  requestedAt DateTime             @default(now()) @map("requested_at")
+  handledBy   String?              @map("handled_by")
+  handledAt   DateTime?            @map("handled_at")
+  /// 처리 사유. 처리한 사람이 그 요청의 당사자면 비울 수 없다(03-decisions 8-4 — service 가 검사한다)
+  handleNote  String?              @map("handle_note")
+
+  software Software         @relation(fields: [softwareId], references: [id], onDelete: Restrict)
+  // 계정과 같은 복합 외래키 — 다른 소프트웨어의 플랜을 가리키면 DB 가 막는다. planId 가 null 이면 통과한다.
+  plan     LicensePlan?     @relation(fields: [planId, softwareId], references: [id, softwareId], onDelete: Restrict)
+  person   Person           @relation(fields: [personId], references: [id], onDelete: Restrict)
+  account  SoftwareAccount? @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@index([softwareId, status])
+  @@index([personId])
+  @@index([accountId])
+  @@map("account_request")
+}
+
+enum AccountRequestKind {
+  ASSIGN
+  RELEASE
+}
+
+enum AccountRequestStatus {
+  PENDING
+  DONE
+  REJECTED
+  CANCELLED
 }

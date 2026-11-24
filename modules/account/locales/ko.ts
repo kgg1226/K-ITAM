@@ -99,6 +99,58 @@ export const ko = {
   responsibleLeft: '책임자가 퇴사한 공용계정입니다. 새 책임자를 지정해야 합니다.',
   needNewOwner: '새 책임자 지정 필요',
 
+  // 관리 책임자 · 이관 확인(03-flows 21 "관리 책임자 지정과 이관 확인", 단계 U-5)
+  managerLabel: '관리 책임자',
+  managerNone: '없음',
+  managerChange: '변경',
+  managerLeft: '관리 책임자 재지정 필요',
+  managerPending: (name: string) => `이관 대기 — ${name}`,
+  managerPick: '맡길 사람',
+  managerPickNone: '고르십시오',
+  managerPickHelp: '로그인 계정이 이어진 재직 · 휴직자만 고를 수 있습니다. 받는 사람이 "이관 확인" 을 눌러야 맡습니다.',
+  managerReason: '사유 (필수)',
+  managerReasonPlaceholder: '예: 디자인팀 도구 담당 변경',
+  managerAssign: '지정',
+  managerCancel: '이관 취소',
+  managerCancelReason: '취소 사유 (필수)',
+  transferTitle: '관리 책임 이관 요청',
+  transferBody: '최고 관리자가 회원님을 이 소프트웨어의 관리 책임자로 지정했습니다. 확인하면 할당 · 해제와 요청 처리를 맡습니다.',
+  transferAccept: '이관 확인',
+  transferReject: '거절',
+  transferRejectNote: '거절 사유 (선택)',
+
+  // 할당 · 해제 요청(03-flows 21, 단계 U-5)
+  requestBoxTitle: (n: number) => `처리 대기 중인 할당·해제 요청 ${n}건`,
+  requestBoxEmpty: '처리 대기 중인 요청이 없습니다.',
+  requestBoxHelp: (name: string | null) =>
+    name
+      ? `관리 책임자(${name})가 직접 처리할 수 있습니다. 처리 내역은 최고 관리자에게 알림으로 전달되고 변경 이력에 기록됩니다.`
+      : '관리 책임자가 직접 처리하면 처리 내역이 최고 관리자에게 알림으로 전달되고 변경 이력에 기록됩니다.',
+  requestKind: { ASSIGN: '할당', RELEASE: '해제' } as Record<string, string>,
+  requestStatus: { PENDING: '대기', DONE: '처리됨', REJECTED: '거절', CANCELLED: '취소' } as Record<string, string>,
+  reclaimTag: '퇴사자 회수',
+  selfRequest: '자기 요청',
+  handleAssign: '할당',
+  handleRelease: '해제',
+  handleReject: '거절',
+  handleNote: '처리 사유',
+  handleNoteSelf: '처리 사유 (자기 요청 — 필수)',
+  handleLogin: '로그인 아이디',
+  handleLoginHint: '비우면 그 사람의 이메일',
+  handleSeat: '좌석 소비',
+  handleDo: '처리',
+  requestUse: '사용 요청',
+  requestReturn: '반납 요청',
+  requestPlan: '플랜',
+  requestPlanAny: '관리 책임자가 고름',
+  requestAccount: '반납할 계정',
+  requestReason: '사유',
+  requestReasonPlaceholder: '예: 신규 프로젝트 디자인 작업',
+  requestSend: '요청 보내기',
+  requestSent: '요청을 보냈습니다. 관리 책임자가 처리하면 계정 목록에 반영됩니다.',
+  myRequests: '내 요청',
+  requestCancel: '요청 취소',
+
   // 공통
   release: '해제',
 } as const

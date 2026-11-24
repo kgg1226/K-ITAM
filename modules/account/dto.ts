@@ -41,6 +41,64 @@ export type SoftwareDto = {
   plans: PlanDto[]
   /** 해제되지 않은 계정 수 (좌석 소비 여부와 무관). 관리 전용 계정까지 센다. `software.seats` 가 숨김이면 없다. */
   accountCount?: number
+  /**
+   * 관리 책임자(03-decisions U-9). `software.manager` 가 숨김이면 칸이 없고, 맡은 사람이 없으면 null.
+   * 맡은 사람이 퇴사했으면 `left` — "관리 책임자 재지정 필요"(05-questions U5-7).
+   */
+  manager?: SoftwareManagerDto | null
+  /** 이관을 기다리는 사람(03-decisions 8-3). 위와 같은 공개 범위를 따른다 */
+  managerPending?: { name: string } | null
+  /** 이 사람이 이 소프트웨어에 할 수 있는 것 — 판정은 서버가 한다(07-permissions). 화면은 이것으로 단추를 고른다 */
+  can: { manage: boolean; assignManager: boolean; acceptManager: boolean }
+}
+
+export type SoftwareManagerDto = { name: string; orgName: string | null; left: boolean }
+
+/** 관리 책임자로 고를 수 있는 사람 — 로그인 계정이 이어진 재직 · 휴직자(05-questions U5-1 (다)) */
+export type ManagerCandidateDto = { id: string; name: string; orgName: string | null }
+
+export type AccountRequestKind = 'ASSIGN' | 'RELEASE'
+export type AccountRequestStatus = 'PENDING' | 'DONE' | 'REJECTED' | 'CANCELLED'
+
+/** 처리 대기 상자의 요청 한 줄(03-flows 21). 처리하는 사람(관리 책임자 · `software` 수정)만 받는다. */
+export type PendingRequestDto = {
+  id: string
+  kind: AccountRequestKind
+  /** 요청한 사람 — `software.holder` 가 이 사람에게 숨김이면 "—" */
+  personName: string
+  planId: string | null
+  planName: string | null
+  /** 해제 요청이 가리키는 계정 */
+  account: { planName: string | null; loginId: string | null } | null
+  reason: string | null
+  requestedAt: string
+  /** 처리하는 사람 자신의 요청인가 — 처리 사유가 필수다(03-decisions 8-4) */
+  self: boolean
+}
+
+/** 내 요청 — 상태와 처리 결과만. 관리 권한이 없는 사람에게는 상자 대신 이것이 보인다(screens.md). */
+export type MyRequestDto = {
+  id: string
+  kind: AccountRequestKind
+  status: AccountRequestStatus
+  planName: string | null
+  reason: string | null
+  requestedAt: string
+  handledAt: string | null
+  handleNote: string | null
+}
+
+/** 소프트웨어 상세의 요청 묶음 하나 — 처리 대기 상자 · 내 요청 · 반납할 내 계정. */
+export type RequestBoxDto = {
+  canManage: boolean
+  pending: PendingRequestDto[]
+  /** 퇴사자의 활성 계정 — 요청 줄을 만들지 않고 상자에 함께 보인다(02-data-model, 03-flows 21) */
+  reclaims: ReclaimRowDto[]
+  mine: MyRequestDto[]
+  /** 반납 요청에서 고를 내 계정(해제되지 않은 것) */
+  myAccounts: { id: string; planName: string | null; loginId: string | null }[]
+  /** 상자 아래 한 줄의 관리 책임자 이름 — 없거나 숨김이면 null */
+  managerName: string | null
 }
 
 export type AccountDto = {

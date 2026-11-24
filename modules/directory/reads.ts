@@ -173,3 +173,15 @@ export async function actorLabelerFor(
   requireRead(ctx)
   return canSeeField(ctx, fields.email) ? actorLabeler(ids) : actorNameLabeler(ids)
 }
+
+/**
+ * 한 사람의 이메일 — **값을 정하는 데만** 쓴다. 할당 · 해제 요청을 처리할 때 로그인 아이디의 기본값이 그 사람의 이메일이다
+ * (05-questions U5-5 — 처리하는 사람이 고칠 수 있다). 화면에 이메일을 보이는 길이 아니므로 정보 공개 범위로 거르지 않는다 —
+ * 화면에 보이는 이메일은 `listPeople` 이 거른다. 없으면 404.
+ */
+export async function getPersonEmail(ctx: Ctx, personId: string): Promise<string> {
+  requireRead(ctx)
+  const p = await prisma.person.findUnique({ where: { id: personId }, select: { email: true } })
+  if (!p) throw new NotFound(personId)
+  return p.email
+}

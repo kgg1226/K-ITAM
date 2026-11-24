@@ -21,7 +21,8 @@ import { kstStamp } from '@/core/domain/day'
 import { toCsv } from '@/core/domain/csv/write'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { AREA_LABEL, LEVEL_LABEL } from '@/core/locales/ko'
-import { LINKABLE_STATUS, effectiveByUser, grantsOf, permsOf } from './perms'
+import { LINKABLE_STATUS, effectiveByUser, grantsOf, linkedUsersByPerson, permsOf } from './perms'
+import { managedByOf, type ManagedItem } from '@/core/slots'
 import { loadGuard } from './guard'
 
 type Tx = Prisma.TransactionClient
@@ -86,18 +87,40 @@ export type HolderRowDto = {
 }
 
 /**
- * 관리 권한이 있는 사람 — 최고 관리자와 권한 그룹 · 개별 권한이 하나라도 있는 계정. 최고 관리자가 먼저, 그다음 이름 순.
- * 관리 책임자만 맡은 사람은 관리 책임자 칸이 생기는 U-5 에서 더한다(05-questions X-7).
+ * 계정마다 그 사람이 관리 책임자로 맡은 객체(`managedBy` — 04-architecture). 사람과 이어진 계정만(03-flows 22).
+ * 관리 권한이 있는 사람 목록과 실제 권한 내보내기의 근거가 쓴다(단계 U-5).
+ */
+async function managedByUser(ctx: Ctx): Promise<Map<string, ManagedItem[]>> {
+  const linked = await linkedUsersByPerson(prisma)
+  const byPerson = await managedByOf(ctx, [...linked.keys()])
+  const out = new Map<string, ManagedItem[]>()
+  for (const [pid, items] of byPerson) {
+    if (items.length === 0) continue
+    for (const uid of linked.get(pid) ?? []) out.set(uid, items)
+  }
+  return out
+}
+
+/** 관리 책임자만 맡은 사람의 꼬리표 — "{소프트웨어} 관리 책임자"(screens.md "사용자별 권한"), 여럿이면 "외 n" */
+const managerTag = (items: ManagedItem[]) =>
+  `${items[0]!.label} 관리 책임자${items.length > 1 ? ` 외 ${items.length - 1}` : ''}`
+
+/**
+ * 관리 권한이 있는 사람 — 최고 관리자, 권한 그룹 · 개별 권한이 하나라도 있는 계정, 그리고 관리 책임자만 맡은 계정
+ * (2026-11-24 단계 U-5). 최고 관리자가 먼저, 그다음 이름 순.
  */
 export async function listPermissionHolders(ctx: Ctx): Promise<HolderRowDto[]> {
   requireAdmin(ctx)
-  const [supers, members, own, locks] = await Promise.all([
+  const [supers, members, own, locks, managed] = await Promise.all([
     prisma.user.findMany({ where: { role: 'SUPERADMIN' }, select: { id: true } }),
     prisma.userPermGroup.findMany({ select: { userId: true, group: { select: { name: true } } } }),
     prisma.userPermGrant.findMany({ select: { userId: true }, distinct: ['userId'] }),
     prisma.loginLock.findMany({ select: { userId: true } }),
+    managedByUser(ctx),
   ])
-  const ids = [...new Set([...supers.map((u) => u.id), ...members.map((m) => m.userId), ...own.map((g) => g.userId)])]
+  const ids = [...new Set([
+    ...supers.map((u) => u.id), ...members.map((m) => m.userId), ...own.map((g) => g.userId), ...managed.keys(),
+  ])]
   const users = await prisma.user.findMany({
     where: { id: { in: ids } },
     select: { id: true, name: true, email: true, role: true, personId: true },
@@ -109,7 +132,14 @@ export async function listPermissionHolders(ctx: Ctx): Promise<HolderRowDto[]> {
     .map((u) => {
       const superadmin = isSuperadmin(roleCtx(u.id, u.role))
       const groups = members.filter((m) => m.userId === u.id).map((m) => m.group.name).sort((a, b) => a.localeCompare(b, 'ko'))
-      const tags = superadmin ? [] : [...groups, ...(ownSet.has(u.id) && groups.length === 0 ? ['개별 추가'] : [])]
+      const mine = managed.get(u.id) ?? []
+      const tags = superadmin
+        ? []
+        : [
+            ...groups,
+            ...(ownSet.has(u.id) && groups.length === 0 ? ['개별 추가'] : []),
+            ...(groups.length === 0 && !ownSet.has(u.id) && mine.length > 0 ? [managerTag(mine)] : []),
+          ]
       return {
         userId: u.id, name: u.name || u.email, org: people.get(u.id)?.org?.name ?? null,
         superadmin, tags, locked: locked.has(u.id),
@@ -133,6 +163,8 @@ export type AreaRowDto = {
 
 export type UserPermDto = {
   userId: string
+  /** 이어진 임직원 — 관리 책임자 칸(`managedBy`)을 사람으로 찾는다. 없으면 null */
+  personId: string | null
   name: string
   email: string
   org: string | null
@@ -210,7 +242,7 @@ export async function getUserPermissions(ctx: Ctx, userId: string): Promise<User
         ],
   }))
   return {
-    userId: u.id, name: u.name || u.email, email: u.email, org: people.get(u.id)?.org?.name ?? null,
+    userId: u.id, personId: people.get(u.id)?.id ?? null, name: u.name || u.email, email: u.email, org: people.get(u.id)?.org?.name ?? null,
     superadmin, locked: lock > 0, mustChangePassword: u.mustChangePassword,
     ipRestricted: listed > 0,
     ipWarning: !superadmin && listed === 0 && (await lastLoginOutside(userId)),
@@ -680,6 +712,14 @@ export async function deleteGroup(ctx: Ctx, input: { id: string; reason: string 
 
 // ── 권한 변경 기록 · 실제 권한 내보내기 ─────────────────────
 
+/** `permission_change(MANAGER)` 의 객체 이름 — "소프트웨어 · Figma" 처럼(core/app/access/manager.ts 가 적는 모양) */
+function objectLabelOf(after: unknown): string | null {
+  const a = typeof after === 'object' && after !== null ? (after as Record<string, unknown>) : {}
+  if (typeof a.label !== 'string') return null
+  const kind = a.object === 'software' ? '소프트웨어' : a.object === 'asset' ? '하드웨어' : a.object === 'shared' ? '공용 계정' : null
+  return kind ? `${kind} · ${a.label}` : a.label
+}
+
 export const PERM_KIND_LABEL: Record<string, string> = {
   ROLE: '역할(옛 기록)',
   GROUP_MEMBER: '그룹 소속',
@@ -720,7 +760,8 @@ export async function listPermissionChanges(ctx: Ctx, opts: { take?: number } = 
     at: kstStamp(r.at),
     by: r.source === 'SYSTEM' ? '시스템' : uname(r.changedBy) ?? '—',
     kind: PERM_KIND_LABEL[r.kind] ?? r.kind,
-    target: uname(r.targetUserId) ?? gname(r.targetGroupId, r) ?? '—',
+    // 관리 책임자 줄은 대상이 계정 · 그룹이 아니라 객체다 — 전 · 후에 적은 객체 이름(단계 U-5)
+    target: uname(r.targetUserId) ?? gname(r.targetGroupId, r) ?? objectLabelOf(r.after) ?? '—',
     reason: r.reason,
     before: r.before === null ? '—' : JSON.stringify(r.before),
     after: JSON.stringify(r.after),
@@ -731,7 +772,7 @@ const EXPORT_HEADER = ['이름', '이메일', '소속', '상태', '최고 관리
 
 /**
  * 실제 권한 내보내기(07-permissions "ISMS-P 관점" — 권한 검토 증적 2.5.5). 관리 권한이 있는 사람마다 실제 권한과 그 근거
- * (권한 그룹 · 개별 추가 · 관리 책임자). 관리 책임자 열은 U-5 전까지 비어 있다(05-questions X-7).
+ * (권한 그룹 · 개별 추가 · 관리 책임자 — 맡은 객체마다 "관리 책임자: {이름}", 2026-11-24 단계 U-5).
  * 퇴사로 로그인이 막힌 계정은 "퇴사 · 로그인 막음" 으로 함께 적는다(U3-7). 감싸기 · BOM · 수식 차단은 toCsv 가 한다.
  */
 export async function exportEffectivePermissions(ctx: Ctx): Promise<string> {
@@ -739,12 +780,13 @@ export async function exportEffectivePermissions(ctx: Ctx): Promise<string> {
   if (!canManagePermissions(ctx)) throw new NotFound()
   const holders = await listPermissionHolders(ctx)
   const ids = holders.map((h) => h.userId)
-  const [users, ctxs, grants, groups, restricted] = await Promise.all([
+  const [users, ctxs, grants, groups, restricted, managed] = await Promise.all([
     prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, email: true } }),
     permsOf(prisma, ids),
     grantsOf(prisma, ids),
     prisma.permGroup.findMany({ select: { id: true, name: true } }),
     prisma.ipRestrictedUser.findMany({ where: { userId: { in: ids } }, select: { userId: true } }),
+    managedByUser(ctx),
   ])
   const gname = (id: string) => groups.find((g) => g.id === id)?.name ?? id
   return toCsv(EXPORT_HEADER, holders.map((h) => {
@@ -753,7 +795,10 @@ export async function exportEffectivePermissions(ctx: Ctx): Promise<string> {
     const mine = grants.filter((g) => g.userId === h.userId)
     const basis = h.superadmin
       ? ['최고 관리자']
-      : [...new Set(mine.map((g) => (g.groupId ? `그룹: ${gname(g.groupId)}` : '개별 추가')))]
+      : [
+          ...new Set(mine.map((g) => (g.groupId ? `그룹: ${gname(g.groupId)}` : '개별 추가'))),
+          ...(managed.get(h.userId) ?? []).map((m) => `관리 책임자: ${m.label}`),
+        ]
     return [
       h.name, users.find((u) => u.id === h.userId)?.email ?? '', h.org ?? '', h.locked ? '퇴사 · 로그인 막음' : '사용 중',
       h.superadmin ? '예' : '', h.superadmin || restricted.some((r) => r.userId === h.userId) ? '예' : '',
