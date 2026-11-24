@@ -20,7 +20,7 @@ export const ko = {
   seatEmptyHelp: '비우면 상한이 없습니다. 0 과 뜻이 다릅니다.',
 
   // 계정
-  accountHelp: '소프트웨어로도 사람으로도 좁혀 볼 수 있습니다. 관리자 여부와 좌석 소비는 따로 켭니다.',
+  accountHelp: '소프트웨어별 사용자 계정을 관리합니다. 퇴사자 계정을 우선 표시합니다.',
   accountHelpUser: '내게 할당된 계정입니다.',
   accountEmpty: '해당하는 계정이 없습니다.',
   colSoftware: '소프트웨어',

@@ -144,7 +144,7 @@ async function planRows(ctx: Ctx, rows: RowValues[]): Promise<Planned[]> {
       if (!people.has(v.holderEmail)) people.set(v.holderEmail, await findPersonByEmail(ctx, v.holderEmail))
       const p = people.get(v.holderEmail)
       if (!p) errors.push(`사용자 ${v.holderEmail} 를 임직원에서 찾지 못했습니다.`)
-      else if (p.status === 'LEFT') errors.push(`사용자 ${v.holderEmail} 는 퇴사했습니다. 퇴사자에게는 배정하지 않습니다.`)
+      else if (p.status === 'LEFT') errors.push(`사용자 ${v.holderEmail} 는 퇴사했습니다. 퇴사자에게는 할당하지 않습니다.`)
       else holderId = p.id
     }
 
@@ -174,8 +174,8 @@ async function planRows(ctx: Ctx, rows: RowValues[]): Promise<Planned[]> {
     let transition: ImportTransition | null = null
     if (plan?.kind === 'ERROR') errors.push(plan.message)
     if (plan?.kind === 'ACTION') {
-      if (plan.action === 'DISPOSE' && !canDisposeAsset(ctx)) errors.push('폐기는 시스템 운영자만 할 수 있습니다.')
-      if (plan.action === 'ASSIGN' && existing && existing.incidentStatus !== 'NONE') errors.push('사고 상태가 있는 자산은 배정하지 않습니다.')
+      if (plan.action === 'DISPOSE' && !canDisposeAsset(ctx)) errors.push('폐기는 최고 관리자만 할 수 있습니다.')
+      if (plan.action === 'ASSIGN' && existing && existing.incidentStatus !== 'NONE') errors.push('사고 상태가 있는 자산은 할당하지 않습니다.')
       transition = { action: plan.action, holderId: plan.holderId, repairTo: plan.repairTo }
       if (plan.action === 'ASSIGN' && plan.holderId && errors.length === 0) {
         transition.grade = (await getAssignTarget(ctx, plan.holderId)).grade

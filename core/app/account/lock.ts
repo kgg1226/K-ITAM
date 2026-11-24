@@ -49,7 +49,7 @@ export async function lockLoginOfPerson(
   const login = await loginOfEmail(tx, person.email)
   if (!login) return { lockedUserId: null }
   if (login.id === ctx.userId) {
-    throw new Conflict('이 사람의 이메일이 지금 로그인한 계정과 같습니다. 자기 계정은 막을 수 없으니 다른 시스템 운영자가 퇴사 처리해야 합니다.')
+    throw new Conflict('이 사람의 이메일이 지금 로그인한 계정과 같습니다. 자기 계정은 막을 수 없으니 다른 최고 관리자가 퇴사 처리해야 합니다.')
   }
   if (isSuperadmin({ userId: login.id, role: login.role as Role, personId: null })) {
     const locked = (await tx.loginLock.findMany({ select: { userId: true } })).map((l) => l.userId)
@@ -57,7 +57,7 @@ export async function lockLoginOfPerson(
       where: { role: 'SUPERADMIN', id: { notIn: [login.id, ...locked] } },
     })
     if (others === 0) {
-      throw new Conflict('이 사람의 로그인 계정은 막히지 않은 마지막 시스템 운영자 계정입니다. 막으면 들어올 사람이 없어집니다.')
+      throw new Conflict('이 사람의 로그인 계정은 막히지 않은 마지막 최고 관리자 계정입니다. 막으면 들어올 사람이 없어집니다.')
     }
   }
 

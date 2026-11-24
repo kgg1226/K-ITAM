@@ -370,7 +370,7 @@ export async function runAction(
     const target = await getAssignTarget(ctx, input.holderId)
     // 화면 목록이 퇴사자를 걸러도 api 를 직접 부르면 통과한다. 여기서 막는다.
     if (target.status === 'LEFT') {
-      throw new Conflict('퇴사한 임직원에게는 자산을 배정하지 않습니다.')
+      throw new Conflict('퇴사한 임직원에게는 자산을 할당하지 않습니다.')
     }
     grade = target.grade
   }

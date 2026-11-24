@@ -8,7 +8,7 @@ export const slot: Slot = {
   id: 'account',
   layer: 1,
   navs: [
-    { label: '계정', href: '/accounts', order: 21 },
+    { label: '계정', href: '/accounts', order: 21, icon: 'account' },
     // 접근 가능자 명단은 담당자만 본다 — 07-permissions.
     // 같은 표(software_account)를 본다. 공용이냐 개인이냐는 그 안의 구분이다.
     { label: '공용 계정', href: '/accounts/shared', order: 21.1, can: canManageAccount, group: '/accounts' },

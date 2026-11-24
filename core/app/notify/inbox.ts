@@ -80,6 +80,46 @@ export async function listInbox(
   }
 }
 
+/** 종 버튼 팝업의 한 줄 — 종류 · 제목 · 받은 시각(05-questions U1-6). 본문은 싣지 않는다. */
+export type BellItemDto = { id: string; kindLabel: string; title: string; receivedAt: string; read: boolean }
+
+export type BellDto = {
+  /** 최근 알림. 최신순으로 `BELL_TAKE` 건까지. */
+  items: BellItemDto[]
+  /** 지금 안 읽은 내 알림 수. 화면이 99 를 넘으면 "99+" 로 적는다. */
+  unread: number
+}
+
+/** 종 버튼 팝업에 보이는 줄 수(05-questions U1-6). */
+export const BELL_TAKE = 5
+
+/**
+ * 우상단 종 버튼의 최근 알림과 안 읽은 수. **늘 `ctx.userId` 로 좁힌다**(절대 규칙 7 조회).
+ * 팝업은 읽음 처리를 하지 않는다 — 줄을 누르면 알림함으로 간다(05-questions U1-6).
+ */
+export async function bellOf(ctx: Ctx): Promise<BellDto> {
+  requireInbox(ctx)
+  const [rows, unread] = await Promise.all([
+    prisma.notificationInbox.findMany({
+      where: { userId: ctx.userId },
+      select: { id: true, readAt: true, createdAt: true, notification: { select: { kind: true, title: true } } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      take: BELL_TAKE,
+    }),
+    prisma.notificationInbox.count({ where: { userId: ctx.userId, readAt: null } }),
+  ])
+  return {
+    items: rows.map((r) => ({
+      id: r.id,
+      kindLabel: isNotifyKind(r.notification.kind) ? common.notifyKind[r.notification.kind] : r.notification.kind,
+      title: r.notification.title,
+      receivedAt: kstStamp(r.createdAt),
+      read: r.readAt !== null,
+    })),
+    unread,
+  }
+}
+
 /**
  * 읽음으로 표시한다(E-2). 고른 줄, 또는 안 읽은 내 줄 전부. **늘 `ctx.userId` 로 좁힌다** — 남의 줄 id 를
  * 보내도 고쳐지지 않는다(절대 규칙 7 수정). 읽음은 그 사람의 표시라 change_log 에 남기지 않는다(03-flows 17).

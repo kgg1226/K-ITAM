@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentRoot, stripLocale } from './nav'
+import { currentMatch, currentRoot, stripLocale } from './nav'
 
 const M = [
   { href: '/', root: '/' },
@@ -60,5 +60,25 @@ describe('로캘 마디 떼기', () => {
     expect(stripLocale('/ko/')).toBe('/')
     expect(stripLocale('/software')).toBe('/software')
     expect(stripLocale('/kor/x')).toBe('/kor/x')
+  })
+})
+
+describe('지금 위치의 경로 — 가장 길게 맞는 화면의 trail', () => {
+  const T = [
+    { href: '/', root: '/', trail: ['대시보드'] },
+    { href: '/assets', root: '/assets', trail: ['자산 관리', '자산'] },
+    { href: '/eol', root: '/assets', trail: ['자산 관리', '자산', '지원 종료'] },
+    { href: '/settings', root: '/settings', trail: ['일반 설정'] },
+    { href: '/settings/changes', root: '/settings/changes', trail: ['기록', '변경 이력'] },
+  ]
+  it('상세는 목록의 경로, 탭은 탭 이름까지', () => {
+    expect(currentMatch('/assets/8f0c', T)?.trail).toEqual(['자산 관리', '자산'])
+    expect(currentMatch('/eol', T)?.trail).toEqual(['자산 관리', '자산', '지원 종료'])
+  })
+  it('/settings/changes 는 일반 설정이 아니라 변경 이력', () => {
+    expect(currentMatch('/settings/changes', T)?.trail).toEqual(['기록', '변경 이력'])
+  })
+  it('맞는 것이 없으면 null', () => {
+    expect(currentMatch('/login', T)).toBeNull()
   })
 })

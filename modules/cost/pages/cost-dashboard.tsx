@@ -257,7 +257,7 @@ export default async function CostDashboardPage(props: {
               <li key={c.id}>
                 <Link href={`/${locale}/contracts/${c.id}`}>{c.name}</Link>
                 <span className="num">
-                  {amount(c.amount)} {c.currency}
+                  {amount(c.amount, c.currency)}
                 </span>
                 <span className="costs__renew-on">
                   × {c.fxRate ? rate(c.fxRate) : '—'}

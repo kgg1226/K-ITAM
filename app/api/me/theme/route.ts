@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { readTheme } from '@/core/domain/theme'
 
 export async function POST(req: Request) {
   await requireCtx()
-  const { theme } = await req.json().catch(() => ({ theme: null }))
-  if (theme !== 'dark' && theme !== 'light') {
+  const body = await req.json().catch(() => null)
+  // 라이트 · 다크 · 기기 설정 따름 셋만 받는다(design-system "테마").
+  const theme = readTheme((body as { theme?: unknown } | null)?.theme)
+  if (!theme) {
     return NextResponse.json({ error: 'BAD_THEME' }, { status: 400 })
   }
   const res = NextResponse.json({ ok: true })

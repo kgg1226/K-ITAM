@@ -9,6 +9,8 @@ import type { NotifyKind } from '@/core/domain/notify/kinds'
 // 이 파일은 순수 값만 둔다. 모듈도 외부 라이브러리도 import 하지 않는다.
 
 export const common = {
+  /** 보안 등급의 화면 말(03-decisions 7-2). 점수와 합계는 보이지 않는다. */
+  securityGrade: (g: 1 | 2 | 3) => `${g}등급`,
   // ── 동작 ──────────────────────────────────────────
   add: '추가',
   save: '저장',
@@ -69,7 +71,7 @@ export const common = {
    * 같은 말을 쓴다(단계 8 에서 lifecycle 에서 올렸다 — 07-pitfalls 52).
    */
   eventType: {
-    REGISTER: '등록', ASSIGN: '배정', RETURN: '회수 접수', WIPE_DONE: '초기화 완료',
+    REGISTER: '등록', ASSIGN: '할당', RETURN: '회수 접수', WIPE_DONE: '초기화 완료',
     REPAIR_IN: '수리 입고', REPAIR_OUT: '수리 완료', DISPOSE: '폐기',
     LOST_REPORT: '분실 신고', LOST_CONFIRM: '분실 확정', LOST_DISMISS: '분실 종결',
     AUDIT_CHECK: '실사 확인', AUDIT_MISS: '실사 미확인', AUDIT_ESCALATE: '실사 조사 대상',
@@ -121,13 +123,31 @@ export const authText = {
   waitButton: (sec: number) => `${sec}초 뒤 다시 시도`,
 } as const
 
+/** 역할의 화면 말(06-glossary "사람과 조직"). 받는 계정 정하기 · 프로필 메뉴가 같은 말을 쓴다. */
+export const ROLE_LABEL: Record<string, string> = { ADMIN: '자산 담당자', SUPERADMIN: '최고 관리자', USER: '일반 사용자' }
+
+/**
+ * 우상단 — 알림 종 버튼과 프로필 메뉴(screens.md "공통 뼈대", rulebook 04-ui). 모듈이 아닌 코어 조각이라 여기 둔다.
+ */
+export const topBarText = {
+  bell: (n: number) => (n > 0 ? `알림, 안 읽음 ${n}건` : '알림'),
+  bellTitle: '알림',
+  unread: (n: number) => `안 읽음 ${n}`,
+  unreadMark: '안 읽음',
+  bellEmpty: '받은 알림이 없습니다.',
+  bellAll: '알림함에서 전체 보기 →',
+  profileTitle: '내 메뉴',
+  password: '비밀번호 변경',
+  logout: '로그아웃',
+} as const
+
 /**
  * 알림함 화면(03-flows 17 · screens.md "알림함"). 모듈이 아닌 코어 화면이라 여기 둔다.
  * 화면의 말은 06-glossary "알림" 표대로 — 알림함 · 받는 계정 · 읽음.
  */
 export const inboxText = {
   title: '알림함',
-  help: '나에게 온 알림입니다. 줄을 누르면 본문이 펼쳐지고 읽음으로 바뀝니다.',
+  help: '처리가 필요한 알림을 모아 표시합니다. 긴급 알림은 Slack으로도 발송됩니다.',
   unread: (n: number) => `안 읽음 ${n}`,
   filterKind: '종류',
   filterAll: '전체',
@@ -146,9 +166,9 @@ export const inboxText = {
   colKind: '종류',
   colRoles: '받을 수 있는 역할',
   colReceivers: '받는 계정',
-  role: { ADMIN: '자산 담당자', SUPERADMIN: '시스템 운영자', USER: '일반 임직원' } as Record<string, string>,
-  fallback: '아무도 고르지 않으면 시스템 운영자가 받습니다.',
-  fallbackNow: '지금은 시스템 운영자가 받습니다.',
+  role: ROLE_LABEL,
+  fallback: '아무도 고르지 않으면 최고 관리자가 받습니다.',
+  fallbackNow: '지금은 최고 관리자가 받습니다.',
   noCandidate: '받을 수 있는 계정이 없습니다.',
   save: '저장',
   saved: '저장했습니다. 다음 알림부터 적용됩니다.',

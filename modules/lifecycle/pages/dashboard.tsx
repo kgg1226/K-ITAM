@@ -16,6 +16,7 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
     <section className="dash">
       <header className="dash__head">
         <h1>{ko.dashTitle}</h1>
+        <p>{ko.dashHelp}</p>
       </header>
 
       {d.total === 0 ? (
