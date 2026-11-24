@@ -107,7 +107,7 @@ id, userId?, attemptedId?, ip, userAgent?, **sessionHash?**, result(SUCCESS/FAIL
 
 ### permission_change — 권한 변경 이력
 
-id, **kind**, targetUserId?, targetGroupId?, **before**, **after**, **reason**, changedBy, at — 보관 5년.
+id, **kind**, targetUserId?, targetGroupId?, **before**, **after**, **reason**, changedBy?, **source**(USER / SYSTEM), at — 보관 5년. `changedBy` 는 `source = SYSTEM` 일 때만 비운다(마이그레이션 · 스케줄 작업 — 05-questions U3-4).
 
 2026-11-23 에 넓혔다(03-decisions U-7 · U-11). 역할 한 칸(`beforeRole`·`afterRole`)으로는 그룹 소속·그룹 구성·개별 권한·정보 공개 범위의 변경을 담을 수 없다. 기존 행은 `kind = ROLE` 로 옮기고 `before`·`after` 에 `{ "role": … }` 를 넣는다.
 
@@ -182,12 +182,12 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | 칸 | 비고 |
 |---|---|
 | id | 고정 1. upsert 로만 다룬다 |
-| companyName | 상단에 표시 |
+| companyName | 로그인 화면 제목 아래에 표시(2026-11-24, 05-questions U6-3). 왼쪽 위 이름은 "자산관리 시스템" 고정이다 |
 | logoS3Key? | 아이콘 |
 | assetNoFormat | 예: `{분류}-{YYYY}-{seq:4}`. `{YYYY}` 는 **한국 달력 연도**다 (05-operations 시각 규정) |
 | assetNoSeq | 일련번호 카운터 |
 | notifyChannels | jsonb. 채널별로 보낼 알림 종류. 지금은 `{"slack": [...]}` 하나다 — **Slack 으로도 보낼 종류의 목록이 여기 한 곳에 있다**(5-2). 기본값은 5-2 의 기본 5종이고 마이그레이션이 넣는다. 코드는 이 값을 읽고, 목록을 따로 적지 않는다. 고치는 화면은 관리자 설정 › 알림 · Slack 이다(2026-11-23, U-22) |
-| visibility | jsonb. **정보 공개 범위**(2026-11-23, U-11). `{ "software.holder": { "user": false, "owner": true }, … }`. 키가 없으면 그 정보를 가진 모듈이 선언한 기본값을 쓴다. 바꾸면 `permission_change`(`VISIBILITY`)에 남는다 |
+| visibility | jsonb. **정보 공개 범위**(2026-11-23, U-11). `{ "software.holder": { "general": false, "manager": true }, … }`(키 이름 2026-11-24 — 05-questions U4-6). 키가 없으면 그 정보를 가진 모듈이 선언한 기본값을 쓴다. 바꾸면 `permission_change`(`VISIBILITY`)에 남는다 |
 | ciaCriteria | jsonb? (2026-11-24, 03-decisions 7-7). CIA 점수 기준 문구. `{ "c": { "meaning": …, "3": …, "2": …, "1": … }, "i": …, "a": … }`. 비어 있거나 칸이 없으면 `directory` 의 기본 문구(`screens.md` 직무 및 보안 등급의 표)를 쓴다. `directory` 가 `job_grade` 수정 권한으로 쓰고, `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다. 직무의 점수는 건드리지 않는다 |
 | updatedAt | |
 
