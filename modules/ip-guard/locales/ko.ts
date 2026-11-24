@@ -27,6 +27,9 @@ export const ko = {
   ipNotePlaceholder: '예: 본사 사무실',
   ipEmpty: '허용 목록이 비어 있습니다. 지금 접속한 IP 가 미리 채워져 있으니 추가부터 하십시오.',
   ipRecover: '회선이 바뀌어 모두 잠겼으면 서버에 SSH 로 들어가 npm run ip-allowlist:disable 로 끕니다.',
+  // 세션 정책 — 표시만(07-permissions "세션 정책", 단계 U-6a). 값은 core/domain/auth/session.ts 에서 만든다
+  sessionTitle: '세션 정책',
+  sessionHelp: '로그인한 뒤 8시간이 지나거나 30분 동안 아무것도 하지 않으면 다시 로그인해야 합니다. 이 값은 이 화면에서 바꿀 수 없습니다.',
 
   // ── 로그인 이력 ──────────────────────────────────────
   logTitle: '로그인 이력',

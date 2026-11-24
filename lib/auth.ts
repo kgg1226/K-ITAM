@@ -5,6 +5,7 @@ import { deleteSessionCookie } from 'better-auth/cookies'
 import { prisma } from '@/core/infra/db'
 import { CLIENT_IP_HEADER, clientIp } from '@/core/http/client-ip'
 import { AUTH_DEFAULT_LIMIT, CHANGE_PASSWORD_LIMIT, SIGN_IN_LIMIT } from '@/core/domain/access/limits'
+import { SESSION_IDLE_SEC, SESSION_TOUCH_SEC } from '@/core/domain/auth/session'
 import { DENIED_CODE, DENIED_MESSAGE } from '@/core/app/access/guard'
 import { authText } from '@/core/locales/ko'
 import { DEVICE_COOKIE, onSignIn } from '@/core/app/access/sign-in'
@@ -25,6 +26,14 @@ export const auth = betterAuth({
     minPasswordLength: 12,
     autoSignIn: false,
     password: { hash: hashPassword, verify: verifyPassword },
+  },
+
+  // 세션 정책 — 유휴 30분(07-permissions "세션 정책", 05-questions U6-4 (가)). 만료를 30분으로 두고 쓰는 동안 5분에 한 번만
+  // 민다(DB 쓰기도 5분에 한 번) — 실제로는 25 ~ 30분 사이에 끊긴다. 로그인 뒤 8시간은 여기서 지킬 수 없다(쓰는 동안 계속 밀린다).
+  // proxy.ts 가 요청마다 createdAt 으로 판정한다. 값을 적지 않으면 라이브러리 기본값(7일, 하루마다 연장)이 조용히 이긴다.
+  session: {
+    expiresIn: SESSION_IDLE_SEC,
+    updateAge: SESSION_TOUCH_SEC,
   },
 
   user: {
