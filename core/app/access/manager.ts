@@ -18,6 +18,9 @@ export const MANAGER_STEP_LABEL: Record<ManagerStep, string> = { REQUEST: '요�
 /** 관리 책임자를 두는 객체(04-architecture `ManagedItem` 과 같은 이름). */
 export type ManagedObject = 'software' | 'asset' | 'shared'
 
+/** 받는 사람이 퇴사해 이관 대기를 자동으로 거둘 때의 사유(03-flows 21, 단계 U-8b) */
+export const REASON_RECEIVER_LEFT = '받는 사람 퇴사'
+
 /** 관리 책임자 지정 사유 · 거절 사유의 최대 길이 — 권한 변경 사유와 같다. */
 export const MANAGER_REASON_MAX = 200
 
@@ -47,6 +50,8 @@ export async function listManagerCandidateIds(db: Db = prisma): Promise<Set<stri
 /**
  * `permission_change(MANAGER)` 한 줄. 전 · 후에 객체 종류 · id · 이름과 관리 책임자 · 이관 대기를, 후에는 단계를 함께
  * 적는다(02-data-model). 확인 · 거절은 받는 사람이 하므로 `changedBy` 가 그 사람이다. 사유는 비울 수 없다(CHECK).
+ * `system` — 스케줄 작업이 한 일(받는 사람 퇴사로 대기를 거둠, 단계 U-8b). `changedBy` 를 비우고 `source = SYSTEM` 으로 남긴다 —
+ * 시스템 ctx 의 userId 를 수행자로 적지 않는다(`SYSTEM_CTX`).
  */
 export async function recordManagerChange(
   tx: Prisma.TransactionClient,
@@ -59,6 +64,7 @@ export async function recordManagerChange(
     before: { managerId: string | null; pendingId: string | null }
     after: { managerId: string | null; pendingId: string | null }
     reason: string
+    system?: boolean
   },
 ): Promise<void> {
   const base = { object: input.object, id: input.id, label: input.label }
@@ -66,7 +72,8 @@ export async function recordManagerChange(
     data: {
       kind: 'MANAGER',
       reason: input.reason,
-      changedBy: ctx.userId,
+      changedBy: input.system ? null : ctx.userId,
+      source: input.system ? 'SYSTEM' : 'USER',
       before: { ...base, ...input.before },
       after: { ...base, ...input.after, step: MANAGER_STEP_LABEL[input.step] },
     },
@@ -103,6 +110,20 @@ export async function reportManagerReject(ctx: Ctx, target: { id: string; label:
     kind: 'MANAGER_ACTION',
     title: `관리 책임 이관 거절 — ${target.label}`,
     body: `${actor} 님이 ${target.label} 의 관리 책임 이관을 거절했습니다. 사유: ${note}\n시각: ${kstStamp(new Date())}`,
+    targetId: target.id,
+  })
+}
+
+/**
+ * 받는 사람이 퇴사해 이관 대기를 자동으로 거두었다고 최고 관리자 전원에게 알린다(`MANAGER_ACTION`, 03-flows 21, 단계 U-8b).
+ * 대기 칸을 가진 모듈의 스케줄 작업이 **커밋 뒤에** 부른다. 지금 관리 책임자는 그대로다.
+ */
+export async function reportManagerAutoCancel(target: { id: string; label: string }): Promise<void> {
+  await notify({
+    kind: 'MANAGER_ACTION',
+    title: `이관 대기 자동 취소 — ${target.label} · 받는 사람 퇴사`,
+    body: `${target.label} 의 관리 책임 이관을 기다리던 받는 사람이 퇴사해 대기를 거두었습니다. 지금 관리 책임자는 그대로입니다. ` +
+      `다시 지정하려면 객체 화면의 "관리 책임자 · 변경" 을 쓰십시오.\n시각: ${kstStamp(new Date())}`,
     targetId: target.id,
   })
 }

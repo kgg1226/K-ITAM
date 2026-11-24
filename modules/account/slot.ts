@@ -55,5 +55,11 @@ export const slot: Slot = {
       cron: '*/10 * * * *',
       run: async () => (await import('./service')).runJobDefaultRequests(),
     },
+    {
+      // 받는 사람이 퇴사하면 소프트웨어 · 공용 계정의 관리 책임 이관 대기를 거둔다(03-flows 21, 단계 U-8b)
+      name: 'account-manager-pending',
+      cron: '*/10 * * * *',
+      run: async () => (await import('./service')).runAccountManagerPendingCleanup(),
+    },
   ],
 }
