@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable.css">
+<meta charset="utf-8">
+<title>[시안 v1.6] 대시보드</title>
+
+</head>
+<body>
+
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Gothic+Coding:wght@400;700&amp;display=swap">
+<style>
+body{margin:0}
+
+a{color:inherit}a:hover{color:inherit}
+.app{--bg:#17181C;--hover:#212329;--sel:#15302C;--bd:#2C2E36;--bd2:#5F6475;--tx:#ECEDF0;--tx2:#A6A9B2;--tx3:#8A8D96;--a900:#8FD9CC;--a700:#5FC0B0;--a400:#3A7E75;--a200:#245049;--a50:#15302C;--on-a:#0C1412;--red:#E8817B;--redF:#3B2322;--redB:#6E3F3B;--amber:#DFB155;--amberF:#362B15;--amberB:#6B552A;--green:#6DC48A;--greenF:#16301F;--greenB:#35704A;--blue:#9CABCC;--blueF:#242939;--blueB:#4A5570;--neutF:#242529;background:var(--bg);color:var(--tx);font-family:'Pretendard',-apple-system,'Malgun Gothic',sans-serif;font-size:13px;line-height:1.5;min-height:100vh;display:flex;flex-wrap:wrap}
+.app.light{--bg:#FFFFFF;--hover:#F6F6F8;--sel:#EDF5F4;--bd:#E7E6EC;--bd2:#9693A1;--tx:#242424;--tx2:#6A6A6A;--tx3:#717073;--a900:#0A3F3A;--a700:#0E5C55;--a400:#709D99;--a200:#C9DCDA;--a50:#EDF5F4;--on-a:#FFFFFF;--red:#B5392B;--redF:#FBEDEB;--redB:#E6B3AB;--amber:#9D640C;--amberF:#FDF4E6;--amberB:#E3C68C;--green:#2F7D4F;--greenF:#EDF6F0;--greenB:#A9CDB7;--blue:#375281;--blueF:#EAF1F8;--blueB:#AEC0D8;--neutF:#F1F3F2}
+.side{flex:1 1 232px;max-width:248px;border-right:1px solid var(--bd);padding:16px 12px;box-sizing:border-box;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px}
+.logo{width:32px;height:32px;border-radius:8px;background:var(--a700);color:var(--on-a);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
+.sec{font-size:11.5px;color:var(--tx3);padding:14px 10px 4px;font-weight:600}
+.nav{display:flex;align-items:center;gap:10px;padding:0 10px;height:36px;border-radius:6px;color:var(--tx2);text-decoration:none;position:relative}
+.nav:hover{background:var(--hover);color:var(--tx)}
+.nav svg{width:16px;height:16px;flex:none}
+.nav.on{background:var(--sel);color:var(--a900);font-weight:600}
+.nav.on::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--a700)}
+.badge{margin-left:auto;font-family:'Nanum Gothic Coding',monospace;font-size:11px;padding:0 6px;border-radius:999px;background:var(--redF);color:var(--red);border:1px solid var(--redB)}
+.main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 32px;border-bottom:1px solid var(--bd)}
+.crumb{display:flex;align-items:center;gap:8px;color:var(--tx3);font-size:12.5px}
+.crumb b{color:var(--tx);font-weight:600}
+.search{margin-left:auto;display:flex;align-items:center;gap:8px;height:34px;width:280px;max-width:100%;box-sizing:border-box;padding:0 10px;border:1px solid var(--bd2);border-radius:6px;color:var(--tx3);background:transparent;font:inherit}
+.iconbtn{width:36px;height:36px;border-radius:6px;border:1px solid var(--bd2);background:transparent;color:var(--tx2);display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer}
+.iconbtn .dot{position:absolute;top:-5px;right:-5px;min-width:16px;height:16px;border-radius:999px;background:var(--red);color:var(--bg);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;font-family:'Nanum Gothic Coding',monospace}
+.who{display:flex;align-items:center;gap:8px}
+.ava{width:32px;height:32px;border-radius:999px;background:var(--a700);color:var(--on-a);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.content{padding:28px 32px 48px;display:flex;flex-direction:column;gap:24px;max-width:1200px;box-sizing:border-box;width:100%}
+h1{font-size:22px;font-weight:700;margin:0}
+h2{font-size:15px;font-weight:700;margin:0}
+.sub{color:var(--tx3);margin:4px 0 0}
+.card{border:1px solid var(--bd);border-radius:10px;padding:20px;box-sizing:border-box}
+.btn{height:34px;padding:0 14px;border-radius:6px;border:1px solid var(--bd2);background:transparent;color:var(--tx2);font:inherit;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none}
+.btn.pri{background:var(--a700);border-color:var(--a700);color:var(--on-a);font-weight:600}
+.pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;font-size:12px;border:1px solid var(--bd2);color:var(--tx2);white-space:nowrap}
+.pill.g{background:var(--greenF);border-color:var(--greenB);color:var(--green)}
+.pill.a{background:var(--amberF);border-color:var(--amberB);color:var(--amber)}
+.pill.r{background:var(--redF);border-color:var(--redB);color:var(--red)}
+.num{font-family:'Nanum Gothic Coding',monospace;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{text-align:left;font-size:11.5px;font-weight:600;color:var(--tx3);padding:8px 10px;border-bottom:1px solid var(--bd2)}
+td{padding:10px;border-bottom:1px solid var(--bd);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+tr.row:hover td{background:var(--hover)}
+.tw{overflow-x:auto;contain:paint}
+.muted{color:var(--tx3)}
+.link{color:var(--a900);text-decoration:none;font-weight:600}
+.draft{font-size:11.5px;color:var(--tx3);border:1px dashed var(--bd2);border-radius:999px;padding:2px 10px}
+.notiwrap{position:relative}
+.profwrap{position:relative}
+.profbtn{display:flex;align-items:center;gap:8px;background:transparent;border:0;padding:4px 6px;border-radius:8px;font:inherit;color:inherit;cursor:pointer;text-align:left}
+.profbtn:hover{background:var(--hover)}
+.prof{position:absolute;right:0;top:48px;width:240px;z-index:30;background:var(--bg);border:1px solid var(--bd2);border-radius:10px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.08);opacity:1;transform:translateY(0);visibility:visible;transition:opacity .18s ease,transform .18s ease,visibility 0s}
+.prof.closed{opacity:0;transform:translateY(-6px);visibility:hidden;pointer-events:none;transition:opacity .18s ease,transform .18s ease,visibility 0s .18s}
+.prof .ph{padding:12px 14px;border-bottom:1px solid var(--bd);font-size:12px;color:var(--tx3)}
+.prof .ph strong{display:block;color:var(--tx);font-size:13px}
+.prof a{display:flex;align-items:center;gap:10px;padding:10px 14px;color:var(--tx);text-decoration:none;font-size:13px}
+.prof a:hover{background:var(--hover);color:var(--tx)}
+.prof a svg{width:16px;height:16px;flex:none;color:var(--tx3)}
+.prof a .hint{margin-left:auto;font-size:11px;color:var(--tx3)}
+.prof hr{border:0;border-top:1px solid var(--bd);margin:0}
+@media (prefers-reduced-motion:reduce){.prof,.prof.closed{transition:none}}
+
+.iconbtn[aria-expanded="true"]{border-color:var(--a700);color:var(--a700)}
+.noti{position:absolute;right:0;top:46px;width:340px;z-index:30;background:var(--bg);border:1px solid var(--bd2);border-radius:10px;overflow:hidden;opacity:1;transform:translateY(0);visibility:visible;transition:opacity .18s ease,transform .18s ease,visibility 0s}
+.noti.closed{opacity:0;transform:translateY(-6px);visibility:hidden;pointer-events:none;transition:opacity .18s ease,transform .18s ease,visibility 0s .18s}
+.notil{list-style:none;margin:0;padding:0}
+.notil li{display:flex;gap:10px;padding:10px 14px;border-bottom:1px solid var(--bd);font-size:12.5px}
+.nd{width:8px;height:8px;border-radius:999px;background:var(--bd2);margin-top:6px;flex:none}
+.nd.r{background:var(--red)}
+.nd.a{background:var(--amber)}
+.notiall{display:block;text-align:center;padding:11px;color:var(--a900);font-weight:600;text-decoration:none;font-size:12.5px}
+.notiall:hover{background:var(--hover);color:var(--a900)}
+.lnk{all:unset;cursor:pointer;font-size:12px;color:var(--tx2)}
+.lnk:focus-visible{outline:2px solid var(--a700)}
+@media (prefers-reduced-motion:reduce){.noti,.noti.closed{transition:none}}
+.seg{display:inline-flex;border:1px solid var(--bd2);border-radius:8px;padding:2px;gap:2px}
+.seg button{all:unset;cursor:pointer;height:28px;padding:0 12px;border-radius:6px;font-size:12.5px;color:var(--tx2);display:inline-flex;align-items:center}
+.seg button.on{background:var(--a700);color:var(--on-a);font-weight:600}
+.seg button:focus-visible{outline:2px solid var(--a700);outline-offset:2px}
+.cbox{display:flex;flex-direction:column;gap:14px}
+.stack{display:flex;height:14px;border-radius:999px;overflow:hidden;gap:2px}
+.stack>span{display:block;height:100%}
+.clist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
+.citem{display:flex;flex-direction:column;gap:6px;padding:12px 0;border-bottom:1px solid var(--bd)}
+.ctop{display:flex;align-items:center;gap:8px;min-width:0}
+.ctop strong{flex:1;min-width:0;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.camt{font-size:15px;font-weight:700;white-space:nowrap}
+.camt small{font-size:12px;font-weight:400;color:var(--tx3);margin-left:2px}
+.sw{width:10px;height:10px;border-radius:3px;flex:none}
+.csub{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--tx3)}
+.citem .hbar{height:6px}
+.cwrap{display:grid;grid-template-columns:200px minmax(0,1fr);gap:32px;align-items:center}
+.donut{width:200px;height:200px;border-radius:50%;position:relative}
+.donut::after{content:"";position:absolute;inset:36px;border-radius:50%;background:var(--bg)}
+.donut .ctr{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px}
+.donut .ctr span{font-size:11.5px;color:var(--tx3)}
+.donut .ctr strong{font-size:16px}
+.cwrap .clist{column-gap:28px}
+.hbar{height:8px;border-radius:999px;background:var(--a50);overflow:hidden}
+.hbar>span{display:block;height:100%;background:var(--a700);border-radius:999px}
+.hbar.c>span{background:var(--bd2)}
+.r{text-align:right}
+.cv.hide{display:none}
+.app{--c1:#6FA3DC;--c2:#EDA65E;--c3:#5FC0B0;--c4:#B48ADB;--c5:#E68AA4;--c6:#B4C26A;--cg:#6B6E78}
+.app.light{--c1:#2F6FB0;--c2:#E08A2E;--c3:#2E9C8F;--c4:#8E5BB5;--c5:#D4567A;--c6:#8C9A3B;--cg:#B8B6BE}
+.llist{display:flex;flex-direction:column}
+.lrow{display:grid;grid-template-columns:14px minmax(0,1fr) auto 76px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--bd);font-size:13px}
+.lrow:last-child{border-bottom:0}
+.lrow .nm{display:flex;align-items:baseline;gap:8px;min-width:0}
+.lrow .nm strong{font-weight:600;white-space:nowrap}
+.lrow .nm>span{font-size:12px;color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow .amt{font-weight:700;text-align:right;white-space:nowrap}
+.lrow .pct{text-align:right;color:var(--tx3);font-size:12px;white-space:nowrap}
+.lrow .rk{font-size:12px;color:var(--tx3);text-align:center}
+</style>
+
+<div class="app light">
+  <nav class="side" aria-label="주 메뉴">
+    <div class="brand"><div class="logo">자산</div><strong style="font-size:15px">자산관리 시스템</strong></div>    <a class="nav on" href="#" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>대시보드</a>    <div class="sec">자산 관리</div>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"></rect><path d="M8 20h8M12 16v4"></path></svg>자산</a>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>소프트웨어</a>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20a6.5 6.5 0 0 1 13 0"></path><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"></path></svg>계정</a>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>비용·계약</a>
+    <div class="sec">조직 설정</div>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>임직원</a>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="5" rx="1"></rect><rect x="3" y="16" width="6" height="5" rx="1"></rect><rect x="15" y="16" width="6" height="5" rx="1"></rect><path d="M12 8v4M6 16v-4h12v4"></path></svg>조직</a>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="1.5"></rect><path d="M9 7V4h6v3"></path></svg>직무 및 보안 등급</a>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h6M4 12h6M4 19h6M14 5h6M14 12h6M14 19h6"></path></svg>분류</a>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5"></rect><path d="M7 9h10M7 13h6"></path></svg>속성 정의</a>
+    <div class="sec">기록</div>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>변경 이력</a>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1.5"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>로그인 이력</a>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"></path></svg>내보내기</a>
+  </nav>
+
+  <div class="main">
+    <header class="top">
+      <div class="crumb"><b>대시보드</b></div>
+      <span class="draft">화면 초안 · 예시 데이터</span>
+      <label class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><span>자산번호 · 이름 · 사람 검색</span></label>
+      <div class="notiwrap">
+        <button class="iconbtn" type="button" aria-label="알림 3건" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg><span class="dot">3</span></button>
+        <section class="noti closed" aria-label="알림">
+          <div style="display:flex;align-items:center;gap:6px;padding:12px 14px;border-bottom:1px solid var(--bd)"><strong>알림</strong><span class="muted" style="font-size:12px">안 읽음 3</span><button class="lnk" type="button" style="margin-left:auto">모두 읽음</button></div>
+          <ul class="notil">
+            <li><span class="nd r" aria-hidden="true"></span><div><div><b>분실 신고</b> · PH-2025-0004</div><div class="muted" style="font-size:12px">이서연 · 어제</div></div></li>
+            <li><span class="nd a" aria-hidden="true"></span><div><div><b>초기화 2일 넘음</b> · LT-2025-0031</div><div class="muted" style="font-size:12px">오늘 09:00</div></div></li>
+            <li><span class="nd" aria-hidden="true"></span><div><div><b>계약 만료 D-12</b> · Slack Business+</div><div class="muted" style="font-size:12px">오늘 09:00</div></div></li>
+          </ul>
+          <a class="notiall" href="#">알림함에서 전체 보기 →</a>
+        </section>
+      </div>
+      <div class="profwrap">
+        <button class="profbtn" type="button" aria-haspopup="menu" aria-expanded="false"><div class="ava" aria-hidden="true">SL</div><div style="display:flex;flex-direction:column;line-height:1.25"><strong style="font-size:12.5px">형운</strong><span class="muted" style="font-size:11.5px">최고 관리자</span></div><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="color:var(--tx3)"><path d="M6 9l6 6 6-6"/></svg></button>
+        <nav class="prof closed" aria-label="내 메뉴">
+          <div class="ph"><strong>형운</strong><span class="num">it-admin@example.com</span></div>
+          <a href="Settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>일반 설정</a>
+          <a href="AdminSettings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>관리자 설정<span class="hint">권한 보유자</span></a>
+          <a href="SuperAdminUsers.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg>최고 관리자 설정<span class="hint">최고 관리자</span></a>
+          <hr>
+          <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>로그아웃</a>
+        </nav>
+      </div>
+    </header>
+
+    <div class="content">
+      <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px">
+        <div style="flex:1 1 320px"><h1>대시보드</h1><p class="sub">오늘 처리할 업무를 우선 표시합니다. 각 숫자를 선택하면 해당 목록으로 이동합니다.</p></div>
+        <a class="btn" href="#">CSV 가져오기</a>
+        <a class="btn pri" href="#"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>자산 등록</a>
+      </div>
+
+      <section aria-label="오늘 할 일" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+        <a class="card" href="#" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:6px;border-color:var(--redB);background:var(--redF)"><span style="font-size: 12px; color: var(--red); font-weight: 600">분실자산</span>
+          <span class="num" style="font-size: 30px; font-weight: 600; color: var(--red)">1</span>
+          <span class="muted" style="font-size: 12px">조사 시작 전 · 목록 보기 →</span>
+        </a>
+        <a class="card" href="#" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:6px;border-color:var(--amberB);background:var(--amberF)">
+          <span style="font-size:12px;color:var(--amber);font-weight:600">초기화 필요</span>
+          <span class="num" style="font-size:30px;font-weight:600;color:var(--amber)">2</span>
+          <span class="muted" style="font-size:12px">반납 뒤 2일 넘음 1 · 목록 보기 →</span>
+        </a>
+        <a class="card" href="#" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:6px">
+          <span style="font-size:12px;color:var(--tx2);font-weight:600">30일 안에 만료</span>
+          <span class="num" style="font-size:30px;font-weight:600">3</span>
+          <span class="muted" style="font-size:12px">계약 2 · 보증 1 · 목록 보기 →</span>
+        </a>
+        <a class="card" href="#" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:6px">
+          <span style="font-size:12px;color:var(--tx2);font-weight:600">실사 미확인</span>
+          <span class="num" style="font-size:30px;font-weight:600">11</span>
+          <span class="muted" style="font-size:12px">이번 회차 마감 D-6 · 목록 보기 →</span>
+        </a>
+      </section>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px">
+        <section class="card" style="display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;align-items:center"><h2>곧 만료</h2><a class="link" href="#" style="margin-left:auto;font-size:12px">전체 보기</a></div>
+          <div class="tw"><table>
+            <thead><tr><th style="width:44%">대상</th><th>만료일</th><th style="width:70px">남은 날</th></tr></thead>
+            <tbody>
+              <tr class="row"><td>Slack Business+ <span class="muted">· 계약</span></td><td class="num">2026-12-01</td><td class="num" style="color:var(--amber);font-weight:600">D-12</td></tr>
+              <tr class="row"><td>Notion Plus <span class="muted">· 계약</span></td><td class="num">2026-12-09</td><td class="num" style="color:var(--amber);font-weight:600">D-20</td></tr>
+              <tr class="row"><td>LT-2024-0007 <span class="muted">· 보증</span></td><td class="num">2026-12-15</td><td class="num" style="color:var(--amber);font-weight:600">D-26</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+        <section class="card" style="display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;align-items:center"><h2>최근 변경</h2><a class="link" href="#" style="margin-left:auto;font-size:12px">변경 이력</a></div>
+          <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column">
+            <li style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--bd)"><span class="pill g">할당</span><span style="flex:1;min-width:0">LT-2026-0012 → 김지원</span><span class="muted" style="font-size:12px">홍길동 · 10분 전</span></li>
+            <li style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--bd)"><span class="pill">반납</span><span style="flex:1;min-width:0">LT-2025-0031 · 초기화 필요로 바뀜</span><span class="muted" style="font-size:12px">홍길동 · 1시간 전</span></li>
+            <li style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--bd)"><span class="pill g">할당</span><span style="flex:1;min-width:0">Figma Professional · 3명</span><span class="muted" style="font-size:12px">형운 · 어제</span></li>
+            <li style="display:flex;gap:12px;padding:10px 0"><span class="pill r">분실 신고</span><span style="flex:1;min-width:0">PH-2025-0004</span><span class="muted" style="font-size:12px">이서연 · 어제</span></li>
+          </ul>
+        </section>
+      </div>
+
+      <section class="card" style="display:flex;flex-direction:column;gap:16px" aria-label="소프트웨어 비용">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px">
+          <h2>소프트웨어 비용</h2>
+          <span class="muted" style="font-size:12px">2026년 11월 기준</span>
+          <div class="seg" role="group" aria-label="비교 기준" style="margin-left:auto">
+            <button type="button" class="on" aria-pressed="true">소프트웨어별</button>
+            <button type="button" class="" aria-pressed="false">팀별</button>
+            <button type="button" class="" aria-pressed="false">직무별</button>
+            <button type="button" class="" aria-pressed="false">사용자별</button>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:12px 40px;padding:12px 16px;background:var(--hover);border-radius:8px">
+          <div style="display:flex;flex-direction:column;gap:2px"><span class="muted" style="font-size:11.5px">월 비용</span><span><strong class="num" style="font-size:18px">4,812,000</strong>원 <span class="num" style="font-size:12px;color:var(--red);font-weight:700;margin-left:4px">지난달 대비 +66,000</span></span></div>
+          <div style="display:flex;flex-direction:column;gap:2px"><span class="muted" style="font-size:11.5px">연 비용 <span class="num">(26.11.01~27.10.31 예상금액)</span></span><span><strong class="num" style="font-size:18px">57,744,000</strong>원</span></div>
+          <div style="display:flex;flex-direction:column;gap:2px"><span class="muted" style="font-size:11.5px">미사용 좌석</span><span><strong class="num" style="font-size:18px;color:var(--amber)">412,000</strong>원/월 <span class="muted" style="font-size:12px;margin-left:4px"><span class="num">36</span>석</span></span></div>
+        </div>
+
+        <div class="cv cbox ">
+          <div class="cwrap">
+          <div class="donut" role="img" aria-label="소프트웨어별 비중: Google Workspace 24.5%, AWS 20.0%, Slack 10.3%, Notion 6.9%, Figma 6.5%, Adobe CC 4.8%, 그 외 27.1%" style="background:conic-gradient(var(--c1) 0 24.5%, var(--c2) 0 44.5%, var(--c3) 0 54.8%, var(--c4) 0 61.7%, var(--c5) 0 68.2%, var(--c6) 0 73%, var(--cg) 0 100%)">
+            <div class="ctr"><span>소프트웨어</span><strong class="num">24</strong><span>건</span></div>
+          </div>
+          <div class="llist">
+            <div class="lrow"><i class="sw" style="background:var(--c1)"></i><div class="nm"><strong>Google Workspace</strong><span>좌석 <span class="num">42 / 45</span></span></div><span class="amt num">1,180,000원</span><span class="pct num">24.5%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c2)"></i><div class="nm"><strong>AWS</strong><span>사용량 기준 · <span class="num">$693</span></span></div><span class="amt num">960,000원</span><span class="pct num">20.0%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c3)"></i><div class="nm"><strong>Slack</strong><span>좌석 <span class="num">31 / 33</span></span></div><span class="amt num">495,000원</span><span class="pct num">10.3%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c4)"></i><div class="nm"><strong>Notion</strong><span style="color:var(--red)">좌석 <span class="num">34 / 33</span> · 1석 넘침</span></div><span class="amt num">330,000원</span><span class="pct num">6.9%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c5)"></i><div class="nm"><strong>Figma</strong><span>좌석 <span class="num">8 / 10</span> · <span class="num">$225</span></span></div><span class="amt num">312,000원</span><span class="pct num">6.5%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c6)"></i><div class="nm"><strong>Adobe CC</strong><span>좌석 <span class="num">3 / 5</span></span></div><span class="amt num">231,000원</span><span class="pct num">4.8%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--cg)"></i><div class="nm"><strong>그 외 18건</strong><a href="Software.html" style="font-size:12px;color:var(--a700);text-decoration:none;font-weight:600">모두 보기</a></div><span class="amt num">1,304,000원</span><span class="pct num">27.1%</span></div>
+          </div>
+          </div>
+        </div>
+
+        <div class="cv cbox hide">
+          <div class="cwrap">
+          <div class="donut" role="img" aria-label="팀별 비중: 개발팀 30.9%, 사업 25.0%, 디자인팀 12.8%, 경영지원 8.4%, 공통 계약 22.9%" style="background:conic-gradient(var(--c1) 0 30.9%, var(--c2) 0 55.9%, var(--c3) 0 68.7%, var(--c4) 0 77.1%, var(--cg) 0 100%)">
+            <div class="ctr"><span>팀</span><strong class="num">4</strong><span>개 + 공통 계약</span></div>
+          </div>
+          <div class="llist">
+            <div class="lrow"><i class="sw" style="background:var(--c1)"></i><div class="nm"><strong>개발팀</strong><span><span class="num">11</span>명 · 1인당 평균 <span class="num">135,000</span>원</span></div><span class="amt num">1,486,000원</span><span class="pct num">30.9%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c2)"></i><div class="nm"><strong>사업</strong><span><span class="num">15</span>명 · 1인당 평균 <span class="num">80,000</span>원</span></div><span class="amt num">1,204,000원</span><span class="pct num">25.0%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c3)"></i><div class="nm"><strong>디자인팀</strong><span><span class="num">5</span>명 · 1인당 평균 <span class="num">124,000</span>원</span></div><span class="amt num">618,000원</span><span class="pct num">12.8%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c4)"></i><div class="nm"><strong>경영지원</strong><span><span class="num">6</span>명 · 1인당 평균 <span class="num">67,000</span>원</span></div><span class="amt num">402,000원</span><span class="pct num">8.4%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--cg)"></i><div class="nm"><strong>공통 계약</strong><span>특정 사람에게 할당되지 않는 비용 (AWS 등)</span></div><span class="amt num">1,102,000원</span><span class="pct num">22.9%</span></div>
+          </div>
+          </div>
+        </div>
+
+        <div class="cv cbox hide">
+          <div class="cwrap">
+          <div class="donut" role="img" aria-label="직무별 비중: 개발자 23.9%, 영업 16.0%, 디자이너 8.6%, 경영지원 8.4%, PM 7.3%, 그 외 직무 13.0%, 공통 계약 22.9%" style="background:conic-gradient(var(--c1) 0 23.9%, var(--c2) 0 39.9%, var(--c3) 0 48.5%, var(--c4) 0 56.9%, var(--c5) 0 64.2%, var(--c6) 0 77.1%, var(--cg) 0 100%)">
+            <div class="ctr"><span>직무</span><strong class="num">6</strong><span>개 + 공통 계약</span></div>
+          </div>
+          <div class="llist">
+            <div class="lrow"><i class="sw" style="background:var(--c1)"></i><div class="nm"><strong>개발자</strong><span><span class="num">9</span>명 · 1인당 평균 <span class="num">128,000</span>원</span></div><span class="amt num">1,152,000원</span><span class="pct num">23.9%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c2)"></i><div class="nm"><strong>영업</strong><span><span class="num">8</span>명 · 1인당 평균 <span class="num">96,000</span>원</span></div><span class="amt num">768,000원</span><span class="pct num">16.0%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c3)"></i><div class="nm"><strong>디자이너</strong><span><span class="num">4</span>명 · 1인당 평균 <span class="num">103,000</span>원</span></div><span class="amt num">412,000원</span><span class="pct num">8.6%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c4)"></i><div class="nm"><strong>경영지원</strong><span><span class="num">6</span>명 · 1인당 평균 <span class="num">67,000</span>원</span></div><span class="amt num">402,000원</span><span class="pct num">8.4%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c5)"></i><div class="nm"><strong>PM</strong><span><span class="num">3</span>명 · 1인당 평균 <span class="num">117,000</span>원</span></div><span class="amt num">351,000원</span><span class="pct num">7.3%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c6)"></i><div class="nm"><strong>그 외 직무</strong><span><span class="num">12</span>명 · 1인당 평균 <span class="num">52,000</span>원</span></div><span class="amt num">625,000원</span><span class="pct num">13.0%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--cg)"></i><div class="nm"><strong>공통 계약</strong><span>특정 사람에게 할당되지 않는 비용 (AWS 등)</span></div><span class="amt num">1,102,000원</span><span class="pct num">22.9%</span></div>
+          </div>
+          </div>
+        </div>
+
+        <div class="cv cbox hide">
+          <div style="display:flex;align-items:baseline;gap:8px;font-size:12.5px"><span class="muted">1인당 평균 비용</span><strong class="num" style="font-size:15px">88,000원</strong><span class="muted" style="font-size:12px">공통 계약 제외 · 비용이 큰 순서</span></div>
+          <div class="llist">
+            <div class="lrow"><span class="rk num">1</span><div class="nm"><strong>정유나</strong><span>디자인팀 · 계정 <span class="num">5</span>개</span></div><span class="amt num">138,000원</span><span class="pct num">평균 1.6배</span></div>
+            <div class="lrow"><span class="rk num">2</span><div class="nm"><strong>최서준</strong><span>개발팀 · 계정 <span class="num">6</span>개</span></div><span class="amt num">131,000원</span><span class="pct num">평균 1.5배</span></div>
+            <div class="lrow"><span class="rk num">3</span><div class="nm"><strong>박하늘</strong><span>디자인팀 · 계정 <span class="num">4</span>개</span></div><span class="amt num">104,000원</span><span class="pct num">평균 1.2배</span></div>
+            <div class="lrow"><span class="rk num">4</span><div class="nm"><strong><a href="EmployeeDetail.html" style="color:var(--a700);text-decoration:none">김지원</a></strong><span>디자인팀 · 계정 <span class="num">4</span>개</span></div><span class="amt num">96,000원</span><span class="pct num">평균 1.1배</span></div>
+            <div class="lrow"><span class="rk num">5</span><div class="nm"><strong>홍길동</strong><span>개발팀 · 계정 <span class="num">5</span>개</span></div><span class="amt num">92,000원</span><span class="pct num">평균 1.0배</span></div>
+            <div class="lrow"><span></span><div class="nm"><a href="#" style="font-size:12.5px;color:var(--a700);text-decoration:none;font-weight:600">전체 <span class="num">42</span>명 모두 보기 →</a></div><span></span><span></span></div>
+          </div>
+        </div>
+
+        <p class="muted" style="margin:0;font-size:12px">달러 결제 금액은 한국수출입은행 <span class="num">26.11.23</span> 매매기준율(1달러 = <span class="num">1,385</span>원)로 환산한 값입니다.</p>
+      </section>
+
+      <section class="card" style="display:flex;flex-direction:column;gap:16px" aria-label="하드웨어 비용">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px">
+          <h2>하드웨어 비용</h2>
+          <span class="muted" style="font-size:12px">2026년 11월 기준</span>
+          <div class="seg" role="group" aria-label="비교 기준" style="margin-left:auto">
+            <button type="button" class="on" aria-pressed="true">분류별</button>
+            <button type="button" class="" aria-pressed="false">팀별</button>
+            <button type="button" class="" aria-pressed="false">직무별</button>
+            <button type="button" class="" aria-pressed="false">사용자별</button>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:12px 40px;padding:12px 16px;background:var(--hover);border-radius:8px">
+          <div style="display:flex;flex-direction:column;gap:2px"><span class="muted" style="font-size:11.5px">보유 자산 구매가</span><span><strong class="num" style="font-size:18px">68,400,000</strong>원 <span class="muted" style="font-size:12px;margin-left:4px"><span class="num">50</span>대</span></span></div>
+          <div style="display:flex;flex-direction:column;gap:2px"><span class="muted" style="font-size:11.5px">월 임대·유지보수 비용</span><span><strong class="num" style="font-size:18px">380,000</strong>원</span></div>
+          <div style="display:flex;flex-direction:column;gap:2px"><span class="muted" style="font-size:11.5px">교체 예정 <span class="num">(26.11.01~27.10.31 예상금액)</span></span><span><strong class="num" style="font-size:18px;color:var(--amber)">12,600,000</strong>원 <span class="muted" style="font-size:12px;margin-left:4px"><span class="num">7</span>대</span></span></div>
+        </div>
+
+        <div class="cv cbox ">
+          <div class="cwrap">
+          <div class="donut" role="img" aria-label="분류별 비중: 노트북 › 개발용 47.4%, 노트북 26.6%, 모니터 9.4%, 모바일 4.8%, 그 외 11.8%" style="background:conic-gradient(var(--c1) 0 47.4%, var(--c2) 0 74.0%, var(--c3) 0 83.4%, var(--c4) 0 88.2%, var(--cg) 0 100%)">
+            <div class="ctr"><span>보유 자산</span><strong class="num">50</strong><span>대</span></div>
+          </div>
+          <div class="llist">
+            <div class="lrow"><i class="sw" style="background:var(--c1)"></i><div class="nm"><strong>노트북 › 개발용</strong><span><span class="num">12</span>대 · 평균 <span class="num">2,700,000</span>원</span></div><span class="amt num">32,400,000원</span><span class="pct num">47.4%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c2)"></i><div class="nm"><strong>노트북</strong><span><span class="num">14</span>대 · 평균 <span class="num">1,300,000</span>원</span></div><span class="amt num">18,200,000원</span><span class="pct num">26.6%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c3)"></i><div class="nm"><strong>모니터</strong><span><span class="num">16</span>대 · 평균 <span class="num">400,000</span>원</span></div><span class="amt num">6,400,000원</span><span class="pct num">9.4%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c4)"></i><div class="nm"><strong>모바일</strong><span><span class="num">3</span>대 · 평균 <span class="num">1,100,000</span>원</span></div><span class="amt num">3,300,000원</span><span class="pct num">4.8%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--cg)"></i><div class="nm"><strong>그 외</strong><span><span class="num">5</span>대 · 데스크톱·네트워크 장비 등</span></div><span class="amt num">8,100,000원</span><span class="pct num">11.8%</span></div>
+          </div>
+          </div>
+        </div>
+
+        <div class="cv cbox hide">
+          <div class="cwrap">
+          <div class="donut" role="img" aria-label="팀별 비중: 개발팀 40.3%, 사업 22.4%, 디자인팀 14.3%, 경영지원 9.1%, 재고 13.9%" style="background:conic-gradient(var(--c1) 0 40.3%, var(--c2) 0 62.7%, var(--c3) 0 77.0%, var(--c4) 0 86.1%, var(--cg) 0 100%)">
+            <div class="ctr"><span>팀</span><strong class="num">4</strong><span>개 + 재고</span></div>
+          </div>
+          <div class="llist">
+            <div class="lrow"><i class="sw" style="background:var(--c1)"></i><div class="nm"><strong>개발팀</strong><span><span class="num">11</span>명 · <span class="num">18</span>대</span></div><span class="amt num">27,600,000원</span><span class="pct num">40.3%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c2)"></i><div class="nm"><strong>사업</strong><span><span class="num">15</span>명 · <span class="num">14</span>대</span></div><span class="amt num">15,300,000원</span><span class="pct num">22.4%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c3)"></i><div class="nm"><strong>디자인팀</strong><span><span class="num">5</span>명 · <span class="num">7</span>대</span></div><span class="amt num">9,800,000원</span><span class="pct num">14.3%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c4)"></i><div class="nm"><strong>경영지원</strong><span><span class="num">6</span>명 · <span class="num">2</span>대</span></div><span class="amt num">6,200,000원</span><span class="pct num">9.1%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--cg)"></i><div class="nm"><strong>재고</strong><span><span class="num">9</span>대 · 사용자에게 할당되지 않은 자산</span></div><span class="amt num">9,500,000원</span><span class="pct num">13.9%</span></div>
+          </div>
+          </div>
+        </div>
+
+        <div class="cv cbox hide">
+          <div class="cwrap">
+          <div class="donut" role="img" aria-label="직무별 비중: 개발자 37.8%, 영업 17.7%, 디자이너 12.6%, 경영지원 9.1%, PM 6.0%, 그 외 직무 2.9%, 재고 13.9%" style="background:conic-gradient(var(--c1) 0 37.8%, var(--c2) 0 55.5%, var(--c3) 0 68.1%, var(--c4) 0 77.2%, var(--c5) 0 83.2%, var(--c6) 0 86.1%, var(--cg) 0 100%)">
+            <div class="ctr"><span>직무</span><strong class="num">6</strong><span>개 + 재고</span></div>
+          </div>
+          <div class="llist">
+            <div class="lrow"><i class="sw" style="background:var(--c1)"></i><div class="nm"><strong>개발자</strong><span><span class="num">9</span>명 · <span class="num">15</span>대</span></div><span class="amt num">25,900,000원</span><span class="pct num">37.8%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c2)"></i><div class="nm"><strong>영업</strong><span><span class="num">8</span>명 · <span class="num">9</span>대</span></div><span class="amt num">12,100,000원</span><span class="pct num">17.7%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c3)"></i><div class="nm"><strong>디자이너</strong><span><span class="num">4</span>명 · <span class="num">6</span>대</span></div><span class="amt num">8,600,000원</span><span class="pct num">12.6%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c4)"></i><div class="nm"><strong>경영지원</strong><span><span class="num">6</span>명 · <span class="num">2</span>대</span></div><span class="amt num">6,200,000원</span><span class="pct num">9.1%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c5)"></i><div class="nm"><strong>PM</strong><span><span class="num">3</span>명 · <span class="num">4</span>대</span></div><span class="amt num">4,100,000원</span><span class="pct num">6.0%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--c6)"></i><div class="nm"><strong>그 외 직무</strong><span><span class="num">12</span>명 · <span class="num">5</span>대</span></div><span class="amt num">2,000,000원</span><span class="pct num">2.9%</span></div>
+            <div class="lrow"><i class="sw" style="background:var(--cg)"></i><div class="nm"><strong>재고</strong><span><span class="num">9</span>대 · 사용자에게 할당되지 않은 자산</span></div><span class="amt num">9,500,000원</span><span class="pct num">13.9%</span></div>
+          </div>
+          </div>
+        </div>
+
+        <div class="cv cbox hide">
+          <div style="display:flex;align-items:baseline;gap:8px;font-size:12.5px"><span class="muted">1인당 평균 구매가</span><strong class="num" style="font-size:15px">1,400,000원</strong><span class="muted" style="font-size:12px">재고 제외 · 금액이 큰 순서</span></div>
+          <div class="llist">
+            <div class="lrow"><span class="rk num">1</span><div class="nm"><strong>최서준</strong><span>개발팀 · 노트북·모니터 <span class="num">3</span>대</span></div><span class="amt num">4,300,000원</span><span class="pct num">평균 3.1배</span></div>
+            <div class="lrow"><span class="rk num">2</span><div class="nm"><strong>홍길동</strong><span>개발팀 · 노트북·모니터 <span class="num">2</span>대</span></div><span class="amt num">3,900,000원</span><span class="pct num">평균 2.8배</span></div>
+            <div class="lrow"><span class="rk num">3</span><div class="nm"><strong>정유나</strong><span>디자인팀 · 노트북·모니터 <span class="num">2</span>대</span></div><span class="amt num">3,600,000원</span><span class="pct num">평균 2.6배</span></div>
+            <div class="lrow"><span class="rk num">4</span><div class="nm"><strong><a href="EmployeeDetail.html" style="color:var(--a700);text-decoration:none">김지원</a></strong><span>디자인팀 · 노트북·모니터 <span class="num">2</span>대</span></div><span class="amt num">2,500,000원</span><span class="pct num">평균 1.8배</span></div>
+            <div class="lrow"><span class="rk num">5</span><div class="nm"><strong>박하늘</strong><span>디자인팀 · 노트북 <span class="num">1</span>대</span></div><span class="amt num">2,100,000원</span><span class="pct num">평균 1.5배</span></div>
+            <div class="lrow"><span></span><div class="nm"><a href="#" style="font-size:12.5px;color:var(--a700);text-decoration:none;font-weight:600">전체 <span class="num">42</span>명 모두 보기 →</a></div><span></span><span></span></div>
+          </div>
+        </div>
+
+        <p class="muted" style="margin:0;font-size:12px">교체 예정 금액은 기간 안에 내용연수가 끝나는 자산의 구매가 합계입니다.</p>
+      </section>
+
+      <section class="card" style="display:flex;flex-direction:column;gap:14px">
+        <h2>자산 상태</h2>
+        <div style="display:flex;height:12px;border-radius:999px;overflow:hidden;gap:2px" role="img" aria-label="사용 중 41, 재고 9, 초기화 필요 2, 수리 중 1, 폐기 3">
+          <span style="flex:41;background:var(--a700)"></span><span style="flex:9;background:var(--a400)"></span><span style="flex:2;background:var(--amber)"></span><span style="flex:1;background:var(--a200)"></span><span style="flex:3;background:var(--bd2)"></span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px 20px;font-size:12.5px">
+          <span style="display:flex;align-items:center;gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:var(--a700)"></i>사용 중 <b class="num">41</b></span>
+          <span style="display:flex;align-items:center;gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:var(--a400)"></i>재고 <b class="num">9</b></span>
+          <span style="display:flex;align-items:center;gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:var(--amber)"></i>초기화 필요 <b class="num">2</b></span>
+          <span style="display:flex;align-items:center;gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:var(--a200)"></i>수리 중 <b class="num">1</b></span>
+          <span style="display:flex;align-items:center;gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:var(--bd2)"></i>폐기 <b class="num">3</b></span>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+
+</body>
+</html>
