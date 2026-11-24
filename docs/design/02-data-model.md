@@ -311,6 +311,8 @@ id, classId, key, label, **type**, required, options?, order, version, createdAt
 
 ### job_role — 직무
 
+> **보안 등급은 저장하지 않는다**(2026-11-24, 03-decisions 7-2). `ciaC + ciaI + ciaA` 가 7~9 면 1등급, 5~6 이면 2등급, 3~4 면 3등급이다. 계산은 `core/domain` 의 순수 함수 `securityGrade` 하나가 한다 — 자산(`asset.cia*`)과 직무에 같은 함수를 쓴다. 화면에는 등급만 보이고 합계는 보이지 않는다.
+
 id, name(유일), ciaC, ciaI, ciaA, order, version, createdAt, updatedAt. 자산 배정 시 이 등급이 자산으로 복사된다.
 
 **계정을 여러 명에게 한 번에 할당·해제할 때 묶음으로도 쓴다**(2026-11-19, 04-usage-feedback 17). 그룹 표를 따로 두지 않는다 — 직무를 고르면 그 직무의 재직자가 골라진다(03-flows 10 "여러 건을 한 번에").

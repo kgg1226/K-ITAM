@@ -159,7 +159,7 @@
 | | 접근자 명단 `shared.access` | 숨김 | 보임 | account |
 | 임직원 | 이름 · 소속 조직 `person.name` | 보임 | 보임 | directory |
 | | 이메일 `person.email` (개인정보) | 숨김 | 보임 | directory |
-| | 직무 · CIA 점수 `person.job` | 숨김 | 보임 | directory |
+| | 직무 · 보안 등급 `person.job` | 숨김 | 보임 | directory |
 | 대시보드 | 소프트웨어 비용 `cost.dashSoftware` | 숨김 | 숨김 | cost |
 | | 하드웨어 비용 `cost.dashHardware` | 숨김 | 숨김 | cost |
 | | 교체 예정 금액 `cost.replacement` | **숨김 (잠금)** | **숨김 (잠금)** | cost |
