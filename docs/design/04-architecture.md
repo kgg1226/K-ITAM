@@ -108,7 +108,9 @@ modules/*/slot.ts  →  modules/index.ts  →  core/slots.ts  →  사이드바 
 | 일반 · 관리자 · 최고 관리자 설정 화면의 틀 | core (`app/[locale]/settings/*` · `app/[locale]/admin/*`) | `navs` · `settings` · `visibility` · `managedBy` | 여러 모듈의 항목을 모아 그린다 |
 | 접속 보안 탭 | `ip-guard` (층 2) | — | 지금 IP 제한 화면 그대로. 탭의 `group` 만 관리자 설정으로 옮긴다 |
 | 알림 · Slack 탭 | core (`core/app/notify`) | — | 받는 계정 · 채널 설정이 core 표다 |
-| 소프트웨어 관리 책임자 · 할당·해제 요청 · 기본 라이선스 | `account` (층 1) | `directory.reads` | 계정·플랜을 가진 모듈 |
+| 소프트웨어 관리 책임자 · 할당·해제 요청 · 기본 라이선스 · 직무 기본 라이선스 요청(스케줄 작업, 7-9) | `account` (층 1) | `directory.reads` | 계정·플랜을 가진 모듈. 입사 · 직무 변경을 `directory` 가 알리지 않고 `account` 가 `jobAssignedAt` 을 읽어 만든다 — 아래 층이 위 층을 부르지 않는다 |
+| CIA 점수 기준 문구 (7-7) | `directory` (층 0) — 값은 core 의 `app_setting.ciaCriteria`, 쓰기는 core 설정 저장소와 `change_log` 를 한 트랜잭션으로 | — | 보안 등급을 가진 모듈. 설정 표가 core 다(구매가를 `cost` 가 core 자산 저장소로 쓰는 것과 같다) |
+| IP 제한 대상 (7-8) | core (`ip_restricted_user`) · 화면은 최고 관리자 설정 › 사용자별 권한 | — | `requireCtx()` 와 로그인 훅이 읽는다. 접근 통제 표를 core 에 둔 것과 같다 |
 | 하드웨어 관리 책임자 | core (`asset.managerId`) · 화면은 `lifecycle` (층 1) | — | 자산 표가 core 다 |
 | 대시보드 비용 카드 · 자산 상세의 구매 정보 · 조직의 월 비용 | `cost` (층 2) → `panels` | `account.reads` · `lifecycle.reads` · `directory.reads` · `classification.reads` | 계약과 월 환산을 가진 모듈 |
 | 자산의 개별 구매가 (`asset.purchasePrice`, 2026-11-24) | `cost` (층 2) — 쓰기는 core 의 자산 저장소와 `asset_event` 를 한 트랜잭션으로 | — | 자산 표는 core 다. 구매가는 돈이라 `cost` 권한으로 쓰고, 계약 연동과 개별 값 가운데 무엇을 쓸지도 `cost` 가 정한다 |
