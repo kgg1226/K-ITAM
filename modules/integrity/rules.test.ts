@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { applyValues, matchRow, planTransition, readHeader, readOpStatus, readRow, type Header } from './rules'
+import {
+  COLUMNS, applyValues, attrFormatLabel, buildTemplate, exampleAttrValue, isExampleRow, matchRow, planTransition, readAttrValue,
+  readHeader, readOpStatus, readRow, templateFilename, type Header,
+} from './rules'
 
 const A = { id: 'a', assetNo: 'NB-1', serial: 'S-A' }
 const B = { id: 'b', assetNo: 'NB-2', serial: 'S-B' }
@@ -120,5 +123,71 @@ describe('칸 비교', () => {
     const r = applyValues(cur, {}, { ram: '16GB' }, undefined)
     expect(r.next.attrs).toEqual({ cpu: 'i5', ram: '16GB' })
     expect(r.changed).toEqual(['attrs'])
+  })
+})
+
+describe('속성 값 — 글자를 속성 형식으로 (03-flows 14 "가져오는 칸")', () => {
+  it('number 는 숫자 글자만 숫자로, boolean 은 예 · 아니요(아니오 · true · false)', () => {
+    expect(readAttrValue('number', ' 1200 ')).toBe(1200)
+    expect(readAttrValue('number', '-3')).toBe(-3)
+    expect(readAttrValue('number', '0.5')).toBe(0.5)
+    expect(readAttrValue('number', '1,200')).toBe('1,200')
+    expect(readAttrValue('boolean', '예')).toBe(true)
+    expect(readAttrValue('boolean', '아니요')).toBe(false)
+    expect(readAttrValue('boolean', '아니오')).toBe(false)
+    expect(readAttrValue('boolean', 'TRUE')).toBe(true)
+    expect(readAttrValue('boolean', '모름')).toBe('모름')
+    expect(readAttrValue('select', ' 16 GB ')).toBe('16 GB')
+    expect(readAttrValue('date', '2026-11-25')).toBe('2026-11-25')
+  })
+})
+
+describe('예시 파일 (03-flows 14 "예시 파일", 05-questions U9-2 (가))', () => {
+  const hw = { key: 'maker', label: '제조사', type: 'text', required: true, options: null }
+  const ram = { key: 'ram', label: '메모리', type: 'select', required: true, options: ['8 GB', '16 GB'] }
+  const mdm = { key: 'mdm', label: 'MDM 등록', type: 'boolean', required: false, options: null }
+  const inch = { key: 'inch', label: '크기', type: 'number', required: false, options: null }
+  const made = { key: 'made_on', label: '제조일', type: 'date', required: false, options: null }
+
+  it('예시 행은 자산번호가 예시- 로 시작하는 행이다', () => {
+    expect(isExampleRow({ assetNo: '예시-0001' })).toBe(true)
+    expect(isExampleRow({ assetNo: 'NB-2026-0001' })).toBe(false)
+    expect(isExampleRow({ name: '예시 자산' })).toBe(false)
+  })
+
+  it('분류 둘의 속성 열은 겹치지 않고 한 번씩 — 처음 나온 순서대로', () => {
+    const t = buildTemplate([
+      { code: 'NBD', attrs: [hw, ram, mdm] },
+      { code: 'MON', attrs: [hw, inch] },
+    ], '2026-11-25')
+    expect(t.header.slice(0, 12)).toEqual(Object.keys(COLUMNS))
+    expect(t.header.slice(12)).toEqual(['속성:maker', '속성:ram', '속성:mdm', '속성:inch'])
+    expect(new Set(t.header).size).toBe(t.header.length)
+  })
+
+  it('예시 행은 하나 — 예시-0001 · 예시 자산 · 처음 고른 분류 코드, 나머지 공통 열은 빈칸, 처음 분류의 속성만 채움', () => {
+    const t = buildTemplate([
+      { code: 'NBD', attrs: [hw, ram, mdm, made] },
+      { code: 'MON', attrs: [inch] },
+    ], '2026-11-25')
+    const cell = (h: string) => t.example[t.header.indexOf(h)]
+    expect(t.example).toHaveLength(t.header.length)
+    expect(cell('자산번호')).toBe('예시-0001')
+    expect(cell('이름')).toBe('예시 자산')
+    expect(cell('분류')).toBe('NBD')
+    for (const h of ['시리얼', '모델', 'OS 제품', '보증 만료일', '운영 상태', '사용자']) expect(cell(h)).toBe('')
+    expect(cell('속성:maker')).toBe('예시')
+    expect(cell('속성:ram')).toBe('8 GB')
+    expect(cell('속성:mdm')).toBe('예')
+    expect(cell('속성:made_on')).toBe('2026-11-25')
+    expect(cell('속성:inch')).toBe('')
+    expect(exampleAttrValue(inch, '2026-11-25')).toBe('0')
+  })
+
+  it('입력 형식 글자와 파일 이름', () => {
+    expect(attrFormatLabel(ram)).toBe('목록: 8 GB · 16 GB')
+    expect(attrFormatLabel(mdm)).toBe('예 / 아니요')
+    expect(attrFormatLabel(hw)).toBe('텍스트')
+    expect(templateFilename(['NBD', 'MON'], '2026-11-25')).toBe('자산 가져오기 예시_NBD-MON_2026-11-25.csv')
   })
 })

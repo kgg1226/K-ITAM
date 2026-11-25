@@ -6,6 +6,7 @@ import { Tabs } from '@/core/ui/tabs'
 import { getImportPreview } from '../service'
 import { ko } from '../locales/ko'
 import { ApplyBar } from './import-actions'
+import { ImportSteps } from './import-steps'
 
 /**
  * 미리보기(03-flows 14 "미리보기와 적용"). 원본을 **지금의 원장**과 대조해 행마다 판정과 이유를
@@ -25,10 +26,14 @@ export default async function ImportPreviewPage(props: { params: Promise<{ local
         <h1>{p.batch.filename} <span className="tag">{ko.importStatus[p.batch.status]}</span></h1>
         <p><Link href={`/${locale}/import`}>{ko.importBack}</Link></p>
       </header>
+      <ImportSteps current={p.batch.status === 'APPLIED' || p.batch.status === 'REVERTED' ? 4 : 3} />
 
       {ready && (
         <>
-          <p className="import__counts num">{ko.importCounts(p.counts)}</p>
+          <p className="import__counts num">
+            {ko.importCounts(p.counts)}
+            {p.examples > 0 && <span className="tag">{ko.importExamples(p.examples)}</span>}
+          </p>
           <ApplyBar batchId={p.batch.id} version={p.batch.version} created={p.counts.created} updated={p.counts.updated} locale={locale} />
         </>
       )}

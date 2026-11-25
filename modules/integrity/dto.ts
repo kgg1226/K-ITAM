@@ -44,6 +44,8 @@ export type ImportPreviewDto = {
   /** 모르는 열. 무시한다. */
   unknown: string[]
   counts: { created: number; updated: number; unchanged: number; conflict: number; error: number }
+  /** 건너뛴 예시 행 수 — 자산번호가 `예시-` 로 시작한다(03-flows 14 "예시 파일"). 미리보기(READY)일 때만 센다. */
+  examples: number
   /** 미리보기(READY)일 때만 있다. */
   rows: PreviewRowDto[]
   /** 적용한 뒤 남은 충돌 기록. */
@@ -53,4 +55,26 @@ export type ImportPreviewDto = {
 export type RevertPlanDto = {
   revert: { assetId: string; assetNo: string; name: string }[]
   skip: { assetId: string; assetNo: string; name: string; reason: 'CHANGED_LATER' | 'EXPIRED' }[]
+}
+
+/** 예시 파일의 분류 한 칸 — 말단 분류를 경로로(05-questions U9-2 (가)). */
+export type ImportTemplateClassDto = { id: string; code: string; path: string }
+
+/**
+ * CSV 예시 파일 칸(03-flows 14 "예시 파일", screens "CSV 가져오기"). 자산 값은 담지 않는다 — 속성 정의와 예시 값뿐이다.
+ * 분류를 고르지 않았으면 `selected` 와 아래 칸이 비고 `filename` 이 null 이다.
+ */
+export type ImportTemplateDto = {
+  /** 고를 수 있는 분류 — 말단만, 트리 순서. */
+  choices: ImportTemplateClassDto[]
+  /** 고른 분류 — 고른 순서. */
+  selected: ImportTemplateClassDto[]
+  /** 공통 열 열두 개. */
+  common: string[]
+  /** 고른 분류의 속성 열 — 같은 열쇠는 한 번. `source` 는 정한 곳(자기 분류 이름 또는 "…에서 물려받음"). */
+  attrs: { column: string; label: string; format: string; required: boolean; source: string }[]
+  /** 예시 파일 미리보기 — 머리글과 예시 행 하나. */
+  header: string[]
+  example: string[]
+  filename: string | null
 }
