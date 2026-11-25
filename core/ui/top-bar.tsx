@@ -8,6 +8,7 @@ import type { NavLink } from '@/core/slots'
 import type { BellDto } from '@/core/app/notify/inbox'
 import { topBarText as t } from '@/core/locales/ko'
 import { Icon } from './nav-icon'
+import { GlobalSearch } from './global-search'
 
 export type Me = { name: string; email: string; roleLabel: string }
 
@@ -66,6 +67,9 @@ export function TopBar({
           </span>
         ))}
       </nav>
+
+      {/* 전체 검색 — 경로 오른쪽 · 종 버튼 왼쪽(screens "전체 검색", 단계 U-10) */}
+      <GlobalSearch locale={locale} />
 
       <div className="top__tools" ref={root}>
         {bell && (

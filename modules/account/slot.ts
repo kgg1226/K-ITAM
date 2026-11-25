@@ -1,5 +1,5 @@
 import type { ManagedItem, Slot } from '@/core/slots'
-import { canManageAccount } from '@/core/domain/auth/policy'
+import { canManageAccount, canReadSoftware } from '@/core/domain/auth/policy'
 import { fields } from './visibility'
 
 // 층 1 — 원장을 들고 있다. classification·directory(층 0)만 참조한다.
@@ -24,6 +24,8 @@ export const slot: Slot = {
     }
     return out
   },
+  // 전체 검색의 묶음(04-architecture `search`, 단계 U-10). 목록 화면과 같은 조회 권한 — 지연 로더로 service 를 부른다
+  search: [{ kind: 'software', order: 30, can: canReadSoftware, load: async (ctx, q, limit) => (await import('./service')).listSoftwareHits(ctx, q, limit) }],
   navs: [
     { label: '계정', href: '/accounts', order: 21, icon: 'account' },
     // 같은 표(software_account)를 본다. 공용이냐 개인이냐는 그 안의 구분이다. **로그인한 누구나 본다** — 맡은 공용 계정의
