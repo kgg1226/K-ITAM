@@ -2,6 +2,8 @@
 
 테이블 **49개**. Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 49개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24)을 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
+> **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 형운님, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
+
 > **이름 충돌 주의.** Better Auth 가 `account` 테이블을 만든다. 소프트웨어 계정 테이블은 `software_account` 로 둔다. 모듈 이름은 `account` 로 쓰되 테이블만 다르게 한다.
 
 ## 설계 원칙 네 가지
@@ -17,7 +19,7 @@
 
 ## 기반 (11) — 처음부터 만든다
 
-### asset — 자산
+### asset — 자산 · ISMS-P 2.1.3
 
 | 칸 | 타입 | 비고 |
 |---|---|---|
@@ -50,7 +52,7 @@ OS 세 칸과 `model` 을 `attrs` 에 넣지 않고 고정 칸으로 둔 이유�
 
 `EXPIRED` 상태는 없다. 보증·내용연수는 날짜일 뿐이다.
 
-### asset_event — 자산 이력
+### asset_event — 자산 이력 · ISMS-P 2.9.7
 
 | 칸 | 타입 | 비고 |
 |---|---|---|
@@ -98,7 +100,7 @@ Better Auth 가 만들고 `additionalFields` 로 아래를 더한다.
 
 `person` 과 `user` 는 다르다. 모든 임직원이 사용자는 아니고, 퇴사자의 로그인 이력은 남아야 한다.
 
-### login_log — 로그인 이력
+### login_log — 로그인 이력 · ISMS-P 2.9.4 · 2.9.5
 
 id, userId?, attemptedId?, ip, userAgent?, **sessionHash?**, result(SUCCESS/FAIL/BLOCKED), failReason?, **deviceId?**, **newDevice**, at
 
@@ -106,7 +108,7 @@ id, userId?, attemptedId?, ip, userAgent?, **sessionHash?**, result(SUCCESS/FAIL
 
 `deviceId`·`newDevice` 는 단계 6 에서 더했다. 성공한 로그인이 어느 기기(`device_cookie`)에서 왔는지, 그 로그인으로 처음 등록된 기기인지를 적는다. 실패·거부는 기기를 등록하지 않으므로 비어 있다. `failReason` 은 Better Auth 의 오류 코드(`INVALID_EMAIL_OR_PASSWORD` 등)나 거부 사유(`IP_BLOCKED` · `IP_NOT_ALLOWED`)다.
 
-### permission_change — 권한 변경 이력
+### permission_change — 권한 변경 이력 · ISMS-P 2.5.1 · 2.5.6
 
 id, **kind**, targetUserId?, targetGroupId?, **before**, **after**, **reason**, changedBy?, **source**(USER / SYSTEM), at — 보관 5년. `changedBy` 는 `source = SYSTEM` 일 때만 비운다(마이그레이션 · 스케줄 작업 — 05-questions U3-4).
 
@@ -198,7 +200,7 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 
 `ip_setting` 과 별개다. 저것은 접근 통제 전용이고 이것은 일반 설정이다.
 
-### change_log — 자산 밖의 모든 변경 이력
+### change_log — 자산 밖의 모든 변경 이력 · ISMS-P 2.9.4 · 2.9.5
 
 `asset_event` 는 자산 전용이다. 분류·속성 정의·설정처럼 **자산이 아닌 것의 변경은 여기에 남는다.** 둘을 합치지 않는 이유는 자산 쪽 이력 어휘(`ASSIGN` · `WIPE_DONE` 등)와 섞이고, 보유 이력 조회가 무거워지기 때문이다.
 
@@ -219,7 +221,7 @@ append-only. 수정·삭제하지 않는다. 보관 3년 — `asset_event` 와 �
 
 **`label` 이 있는 이유.** 목록에서 `before`·`after` 를 펼쳐 읽게 하면 한 건을 확인할 때마다 jsonb 를 눈으로 비교해야 한다. 목록은 "무엇이 언제 바뀌었는지" 까지만 보여주고, 상세와 내보내기에서 전후 값을 준다.
 
-### person_disposal — 파기 이력
+### person_disposal — 파기 이력 · ISMS-P 3.4.1 · 3.4.2
 
 id, personId, retainedUntil, disposedAt, disposedBy, method
 
@@ -242,7 +244,7 @@ userId, personId?, reason, lockedAt, lockedBy?. **기본 키는 userId** — 한
 
 `user` 표에 칸을 더하지 않는 까닭은 `auth.prisma` 머리의 "손으로 고치지 않는다" 다. 로그인 거부는 로그인 뒤처리(`core/app/access/sign-in.ts`)가 이 표를 보고 한다.
 
-### 권한 그룹 넷 (2026-11-23, 03-decisions U-7)
+### 권한 그룹 넷 (2026-11-23, 03-decisions U-7) · ISMS-P 2.5.1 · 2.5.6
 
 권한은 core 의 표에 둔다. **`requireCtx()` 가 요청마다 이 표들을 읽어 실제 권한을 `Ctx` 에 싣기 때문이다** — 접근 통제 표를 core 에 둔 것과 같은 이유다(아래 "접근 통제 표는 core 에 둔다"). 파일은 `prisma/schema/core-auth.prisma` 다.
 
@@ -270,7 +272,7 @@ userId, kind, createdAt. 기본 키 (userId, kind). 일반 설정의 "받을 알
 
 ## 페이즈 0 (3)
 
-### classification — 분류
+### classification — 분류 · ISMS-P 2.1.3
 
 | 칸 | 비고 |
 |---|---|
@@ -293,7 +295,7 @@ userId, kind, createdAt. 기본 키 (userId, kind). 일반 설정의 "받을 알
 
 **상위는 바꿀 수 있다 — 옮기기**(2026-11-19, 03-decisions 6-3, 03-flows 20). 분류를 다른 상위 아래로 옮기면 `parentId` 가 바뀌고, 그 분류와 **하위 분류 전체의 `level`** 이 같은 만큼 바뀐다. 옮긴 뒤 3단계를 넘거나, 새 상위가 자산이 붙은 말단이면 막는다. `code` 는 바뀌지 않으므로 자산번호도 바뀌지 않는다. `level` 은 상위 관계에서 계산되는 값이지만 칸으로 둔다 — 목록 정렬과 3단계 검사가 매번 체인을 따라가지 않게 하려는 것이고, 옮기기가 하위까지 한 트랜잭션에서 함께 고친다.
 
-### attr_def — 분류별 속성 정의
+### attr_def — 분류별 속성 정의 · ISMS-P 2.1.3
 
 id, classId, key, label, **type**, required, options?, order, version, createdAt, updatedAt
 
@@ -372,7 +374,7 @@ Figma 의 뷰어·데브·풀, MS 365 의 E3·E5 처럼 한 소프트웨어 아�
 
 `(id, softwareId)` 에 유니크를 둔다. 계정이 **같은 소프트웨어의** 플랜만 가리키도록 복합 외래키를 받쳐 주기 위한 것이다.
 
-### software_account — 계정
+### software_account — 계정 · ISMS-P 2.5.1 · 2.5.6 · 2.2.5
 
 | 칸 | 비고 |
 |---|---|
@@ -423,7 +425,7 @@ jobRoleId, softwareId, planId?, createdAt. 기본 키 (jobRoleId, softwareId).
 - 직무를 지우면 함께 지운다(`ON DELETE CASCADE`). 소프트웨어를 지우려면 이 줄부터 빼야 한다(Restrict).
 - **자동으로 할당하지 않고 할당 요청을 만든다**(2026-11-24, 03-decisions 7-9 — 3안). 입사하거나 직무가 바뀐 사람에게 이 줄마다 `account_request`(`JOB_DEFAULT`)가 생긴다(03-flows 21). 임직원 상세의 라이선스 부여 묶음도 이 줄로 미리 골라 둔다.
 
-### shared_account_access — 공용계정 접근자
+### shared_account_access — 공용계정 접근자 · ISMS-P 2.5.1 · 2.5.6 · 2.2.5
 
 id, accountId, personId, recordedAt, recordedBy
 
@@ -521,7 +523,7 @@ dto 에는 `offRule` 을 하나 더 얹어 보낸다 — 이 행의 금액이 �
 
 연 396만원을 3월에 결제하면 `payment` 는 3월에 396만, `cost_accrual` 은 매월 33만이다. 합계는 같지만 달별 값이 다르다. 화면에서 "월 비용"이라고만 적지 않는다.
 
-### os_eol — OS 지원 종료일
+### os_eol — OS 지원 종료일 · ISMS-P 2.10.8
 
 id, product, release, **edition**, label, eolDate, policyLink?, fetchedAt
 
@@ -542,13 +544,13 @@ id, product, release, **edition**, label, eolDate, policyLink?, fetchedAt
 
 **에디션은 API 가 주는 모양 그대로 둔다.** `home`·`pro`·`enterprise` 로 바꾸지 않는다 — 실제 데이터에 접미사가 없는 릴리스(`10-22h2`, `8.1`, `7-sp1` 등 11건)와 LTSC·IoT 변종(7건)이 있어 세 값으로는 표현되지 않는다. 바꾸면 그 18건이 조인에서 빠지거나 다른 릴리스 날짜로 판정된다. `(E)`·`(W)` 가 무엇의 약자인지는 API 문서에 없으므로 `[불확실]`, 화면 라벨도 "(E) 기업용 계열" 처럼 단정하지 않고 적는다.
 
-### hw_support — 하드웨어 상위 OS 지원
+### hw_support — 하드웨어 상위 OS 지원 · ISMS-P 2.10.8 · 2.9.7
 
 id, model, maxOs, updatedBy, updatedAt
 
 담당자가 신규 OS 발표 시 수동 갱신. 자동화할 공개 API 가 없다. **등록·수정 화면을 함께 만든다** — 수동 갱신 테이블에 등록 경로를 빼면 데이터가 들어갈 길이 없다(07-pitfalls 38).
 
-### eol_review — 교체 판정 확인
+### eol_review — 교체 판정 확인 · ISMS-P 2.10.8 · 2.11.2
 
 id, assetId, verdict, osProduct, osRelease, osEdition, confirmedBy, confirmedAt, note?
 
@@ -562,11 +564,11 @@ OS 세 칸은 **확인 당시의 값을 스냅샷으로** 남긴다. 자산의 �
 
 ## 페이즈 2 (8)
 
-### ip_allowlist — 허용 IP
+### ip_allowlist — 허용 IP · ISMS-P 2.6.1 · 2.6.2 · 2.5.5
 
 id, cidr, note?, createdBy, createdAt. IPv4 만.
 
-### ip_setting — IP 제한 설정
+### ip_setting — IP 제한 설정 · ISMS-P 2.6.1 · 2.6.2 · 2.5.5
 
 id(고정 1), enabled, scope, **pendingUntil**, **confirmedAt**, noticeMutedAt, version
 
@@ -576,7 +578,7 @@ id(고정 1), enabled, scope, **pendingUntil**, **confirmedAt**, noticeMutedAt, 
 
 `version` 은 단계 6 에서 더했다. 사람이 고치는 표이고, 자동 원복이 같은 행을 고치므로 둘이 엇갈려도 뒤에 쓴 쪽이 조용히 이기지 않게 한다.
 
-### ip_restricted_user — IP 제한 대상 (2026-11-24, 03-decisions 7-8)
+### ip_restricted_user — IP 제한 대상 (2026-11-24, 03-decisions 7-8) · ISMS-P 2.6.1 · 2.6.2 · 2.5.5
 
 userId(기본 키), addedBy, addedAt
 
@@ -637,7 +639,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 `core/domain/storage` 의 `FileStore` 창구를 DB 로 구현한 것이다. CSV 원본(단계 7), 첨부·월간 내보내기(단계 8)가 쓴다. **S3 로 옮길 때 이 표 대신 S3 구현을 끼우면 되고 부르는 쪽은 바뀌지 않는다**(2026-11-07 결정). 첨부 파일도 같은 창구를 쓴다.
 
-### audit_round — 실사 회차
+### audit_round — 실사 회차 · ISMS-P 2.1.3
 
 | 칸 | 비고 |
 |---|---|
@@ -650,7 +652,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 확인 수는 저장하지 않고 읽을 때 센다 — 저장하면 확인할 때마다 회차 행을 고치게 되어 이력이 따로 생긴다.
 
-### audit_item — 실사 항목
+### audit_item — 실사 항목 · ISMS-P 2.1.3
 
 | 칸 | 비고 |
 |---|---|
@@ -667,7 +669,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 ## 페이즈 3 (1)
 
-### export_snapshot — 월간 내보내기
+### export_snapshot — 월간 내보내기 · ISMS-P 2.9.4
 
 | 칸 | 비고 |
 |---|---|
