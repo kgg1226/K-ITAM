@@ -65,4 +65,23 @@ export const ko = {
   labelLabel: '라벨',
   typeLabel: '타입',
   optionsLabel: '선택지 (쉼표로 구분)',
+
+  // 기본 속성 템플릿(03-flows 23, 시안 Attributes, 단계 U-11)
+  attrTplOpen: '기본 속성 템플릿',
+  attrTplOpenEmpty: '기본 속성 템플릿에서 가져오기',
+  attrTplTitle: '기본 속성 템플릿',
+  attrTplTarget: (name: string) => `${name}에 추가`,
+  attrTplClose: '닫기',
+  attrTplHelp: '자산 관리에서 자주 쓰는 속성을 묶어 둔 양식입니다. 필요한 항목만 골라 지금 분류에 추가하고, 나머지는 직접 추가하십시오.',
+  attrTplCount: (all: number, free: number) => `${all}개 · 새로 추가할 수 있는 것 ${free}개`,
+  attrTplAll: '전체 선택',
+  attrTplExists: '이미 있음',
+  attrTplInherited: (name: string) => `${name}에서 물려받음`,
+  attrTplType: { text: '텍스트', number: '숫자', date: '날짜', boolean: '예 / 아니요', select: '목록' } as Record<string, string>,
+  attrTplSelect: (options: string) => `목록 (${options})`,
+  attrTplNote: '이미 있는 항목(이 분류나 상위 분류에 같은 키가 있음)은 고를 수 없습니다. 가져온 항목은 직접 추가한 항목과 똑같이 고치고 지울 수 있습니다.',
+  attrTplPicked: (n: number) => `${n}개 선택`,
+  attrTplCancel: '취소',
+  attrTplAdd: (n: number) => `선택한 ${n}개 추가`,
+  attrEmptyTemplate: '이 분류에는 속성이 없습니다. 기본 속성 템플릿에서 가져오거나 아래에서 첫 속성을 추가하세요.',
 } as const

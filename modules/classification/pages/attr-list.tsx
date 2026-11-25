@@ -4,10 +4,11 @@ import { canDeleteClassification, canManageClassification } from '@/core/domain/
 import { NotFound } from '@/core/domain/errors'
 import { dismissedGuidesOf } from '@/core/app/settings/prefs'
 import { ScreenGuide } from '@/core/ui/screen-guide'
-import { listAttrDefs, listClassTree } from '../service'
-import type { AttrDefDto, ClassNodeDto } from '../dto'
+import { getAttrTemplatePanel, listAttrDefs, listClassTree } from '../service'
+import type { AttrDefDto, AttrTemplatePanelDto, ClassNodeDto } from '../dto'
 import { ko } from '../locales/ko'
 import { AttrEditor } from './attr-editor'
+import { AttrTemplatePanel } from './attr-templates'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -41,6 +42,8 @@ export default async function AttrListPage(props: {
   // 속성 정의 지우기는 `classification` 삭제다(05-questions U3-9)
   const canDelete = canDeleteClassification(ctx)
   const picked = Boolean(classId) && !gone
+  // 기본 속성 템플릿 — 수정 권한이 있을 때만 단추와 패널이 있다(03-flows 23 "권한")
+  const panel: AttrTemplatePanelDto | null = canManage && picked && classId ? await getAttrTemplatePanel(ctx, classId) : null
 
   return (
     <section className="attr-def">
@@ -78,8 +81,13 @@ export default async function AttrListPage(props: {
       ) : (
         <>
           {defs.length === 0 ? (
-            <p className="attr-def__empty">{ko.attrEmpty}</p>
+            <div className="attr-def__empty attr-def__empty--box">
+              <p>{panel ? ko.attrEmptyTemplate : ko.attrEmpty}</p>
+              {panel && <AttrTemplatePanel panel={panel} empty />}
+            </div>
           ) : (
+            <>
+            {panel && <div className="attr-def__tools"><AttrTemplatePanel panel={panel} empty={false} /></div>}
             <div className="attr-def__scroll">
               <table className="attr-def__table">
                 <thead>
@@ -115,6 +123,7 @@ export default async function AttrListPage(props: {
                 </tbody>
               </table>
             </div>
+            </>
           )}
 
           {canManage && classId && <AttrEditor mode="add" classId={classId} />}
