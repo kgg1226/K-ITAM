@@ -165,7 +165,7 @@ kind, userId, assignedBy?, createdAt. **기본 키는 (kind, userId)** — 같�
 |---|---|
 | `kind` | 알림 종류. `LOST_REPORTED` 처럼 `notification_log.kind` 와 같은 값 |
 | `userId` | 받는 계정(`user.id`). **외래 키를 걸지 않는다** — `user` 는 Better Auth 가 다시 만드는 표라 손대지 않는다(`change_log.actorId` · `user.personId` 와 같다). 없어진 계정은 받는 사람을 고를 때 건너뛴다 |
-| `assignedBy` | 정한 시스템 운영자의 `user.id`. 기록용이라 외래 키를 걸지 않는다 |
+| `assignedBy` | 정한 최고 관리자의 `user.id`. 기록용이라 외래 키를 걸지 않는다 |
 
 ### notification_inbox — 알림함 (2026-11-19, 03-decisions E-2 · E-5)
 
