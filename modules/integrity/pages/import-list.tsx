@@ -3,15 +3,30 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound } from '@/core/http/page-guard'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
-import { listImports } from '../service'
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { getImportTemplatePlan, listImports } from '../service'
 import { ko } from '../locales/ko'
 import { RevertDialog, UploadForm } from './import-actions'
+import { ImportSteps } from './import-steps'
+import { ImportTemplate } from './import-template'
 
-/** CSV 가져오기 — 올리기와 이력(03-flows 14). 되돌리기는 이력에서 들어간다(screens "되돌리기"). */
-export default async function ImportListPage(props: { params: Promise<{ locale: string }> }) {
+/**
+ * CSV 가져오기 — 예시 파일 받기 · 올리기와 이력(03-flows 14, screens "CSV 가져오기"). 되돌리기는 이력에서 들어간다.
+ * 고른 분류는 주소의 `?class=` 다(여럿, 고른 순서).
+ */
+export default async function ImportListPage(props: {
+  params: Promise<{ locale: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
   const ctx = await requireCtx()
   const { locale } = await props.params
-  const batches = await orNotFound(listImports(ctx))
+  const raw = (await props.searchParams).class
+  const classIds = (Array.isArray(raw) ? raw : raw ? [raw] : []).filter((x) => UUID.test(x))
+  const [batches, template] = await Promise.all([
+    orNotFound(listImports(ctx)),
+    orNotFound(getImportTemplatePlan(ctx, classIds)),
+  ])
 
   return (
     <section className="import">
@@ -20,12 +35,15 @@ export default async function ImportListPage(props: { params: Promise<{ locale: 
         <h1>{ko.importTitle}</h1>
         <p>{ko.importHelp}</p>
       </header>
-      <div className="card import__upload">
+      <ImportSteps current={1} />
+      <ImportTemplate t={template} locale={locale} />
+      <section className="card import__upload" aria-label={ko.uploadTitle}>
+        <h2>{ko.uploadTitle}</h2>
+        <UploadForm locale={locale} />
+        <p className="form-help">{ko.uploadNote}</p>
         <p className="form-help">{ko.importRule}</p>
         <p className="form-help">{ko.importFormat}</p>
-        <p className="form-help mono">{ko.importColumns}</p>
-        <UploadForm locale={locale} />
-      </div>
+      </section>
 
       <h2 className="import__sub">{ko.importHistory}</h2>
       {batches.length === 0 ? <p className="empty">{ko.importHistoryEmpty}</p> : (

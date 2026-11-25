@@ -29,8 +29,8 @@ export type ClassDto = {
 /** 트리 한 노드. children 이 비면 말단이다. */
 export type ClassNodeDto = ClassDto & { children: ClassNodeDto[] }
 
-/** 다른 모듈이 쓰는 경로 표시용. 대 > 중 > 소 */
-export type ClassPathDto = { id: string; names: string[]; codes: string[] }
+/** 다른 모듈이 쓰는 경로 표시용. 대 > 중 > 소. `ids` 는 같은 순서의 분류 id — 속성이 어느 단계에서 왔는지 이름을 찾을 때 쓴다. */
+export type ClassPathDto = { id: string; ids: string[]; names: string[]; codes: string[] }
 
 /** 옮기면 바뀌는 속성 한 줄. */
 export type MovedAttrDto = {

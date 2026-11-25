@@ -10,6 +10,7 @@ import { countAssetsInClass, listAssetAttrsInClasses } from '@/core/app/asset/by
 import type { AttrDefDto, AttrType, ClassDto, ClassMoveImpactDto, ClassNodeDto, MovedAttrDto } from './dto'
 import {
   ATTR_TYPES, childLevel, diffAttrDefs, isEmptyAttrValue, isValidCode, isValidKey, mergeAttrDefs, planClassMove,
+  reservedAttrError,
 } from './rules'
 import { ko } from './locales/ko'
 
@@ -266,6 +267,9 @@ export async function createAttrDef(
 
   const label = input.label.trim()
   if (!label) throw new Invalid('라벨을 입력해야 합니다.')
+  // 자산의 고정 칸과 겹치는 키 · 라벨(02-data-model "attr_def", 05-questions U9-1 (가))
+  const reserved = reservedAttrError({ key: input.key, label })
+  if (reserved) throw new Invalid(reserved)
 
   try {
     const d = await prisma.$transaction(async (tx) => {
@@ -320,6 +324,11 @@ export async function updateAttrDef(
 
   const label = input.label?.trim()
   if (input.label !== undefined && !label) throw new Invalid('라벨을 입력해야 합니다.')
+  // 라벨을 바꿀 때만 본다 — 이미 저장된 정의는 라벨을 고치기 전까지 그대로 쓴다(02-data-model "attr_def")
+  if (label !== undefined && label !== current.label) {
+    const reserved = reservedAttrError({ label })
+    if (reserved) throw new Invalid(reserved)
+  }
 
   await prisma.$transaction(async (tx) => {
     const { count } = await tx.attrDef.updateMany({
