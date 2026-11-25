@@ -51,6 +51,7 @@ export async function assertLeafClass(ctx: Ctx, classId: string): Promise<void> 
 /** 목록·상세에서 "노트북 > 맥북 > 14인치" 처럼 보여줄 때 쓴다. */
 export async function getClassPath(ctx: Ctx, classId: string): Promise<ClassPathDto> {
   requireRead(ctx)
+  const ids: string[] = []
   const names: string[] = []
   const codes: string[] = []
 
@@ -59,13 +60,46 @@ export async function getClassPath(ctx: Ctx, classId: string): Promise<ClassPath
   if (!cur) throw new NotFound(classId)
 
   while (cur) {
+    ids.unshift(cur.id)
     names.unshift(cur.name)
     codes.unshift(cur.code)
     if (!cur.parentId) break
     if (names.length > MAX_DEPTH) throw new Conflict(`분류 ${classId} 의 상위 관계가 끊어져 있습니다.`)
     cur = await prisma.classification.findUnique({ where: { id: cur.parentId } })
   }
-  return { id: classId, names, codes }
+  return { id: classId, ids, names, codes }
+}
+
+/**
+ * 말단 분류 전부와 그 경로 — 한 번에 읽어 위로 이어 붙인다. CSV 예시 파일의 "가져올 분류" 가 쓴다(03-flows 14 "예시 파일",
+ * 05-questions U9-2 (가) — 말단만 고른다). 순서는 트리 순서(대분류 `order` → 그 아래 `order`)다.
+ */
+export async function listLeafClassPaths(ctx: Ctx): Promise<ClassPathDto[]> {
+  requireRead(ctx)
+  const rows = await prisma.classification.findMany({
+    select: { id: true, parentId: true, name: true, code: true, order: true, _count: { select: { children: true } } },
+  })
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  const pathOf = (id: string) => {
+    const chain: typeof rows = []
+    for (let cur = byId.get(id); cur && chain.length <= MAX_DEPTH; cur = cur.parentId ? byId.get(cur.parentId) : undefined) {
+      chain.unshift(cur)
+    }
+    return chain
+  }
+  return rows
+    .filter((r) => r._count.children === 0)
+    .map((r) => pathOf(r.id))
+    .sort((a, b) => {
+      for (let i = 0; i < Math.min(a.length, b.length); i++) {
+        const d = a[i]!.order - b[i]!.order || a[i]!.name.localeCompare(b[i]!.name)
+        if (d !== 0) return d
+      }
+      return a.length - b.length
+    })
+    .map((chain) => ({
+      id: chain.at(-1)!.id, ids: chain.map((c) => c.id), names: chain.map((c) => c.name), codes: chain.map((c) => c.code),
+    }))
 }
 
 /**

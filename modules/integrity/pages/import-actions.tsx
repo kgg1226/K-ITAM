@@ -23,7 +23,11 @@ export function UploadForm({ locale }: { locale: string }) {
   }
   return (
     <form className="import__form" onSubmit={submit}>
-      <label><span>{ko.importFile}</span><input type="file" name="file" accept=".csv,text/csv" required /></label>
+      <label className="import__drop">
+        <span>{ko.uploadDrop}</span>
+        <input type="file" name="file" accept=".csv,text/csv" required aria-label={ko.importFile} />
+        <span className="form-help">{ko.uploadLimit}</span>
+      </label>
       <button type="submit" className="btn btn--primary" disabled={busy}>{ko.importUpload}</button>
       {error && <p className="field-error" role="alert">{error}</p>}
     </form>

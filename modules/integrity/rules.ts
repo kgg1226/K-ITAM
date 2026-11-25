@@ -3,6 +3,7 @@
 
 import { canTransition } from '@/core/domain/asset/rules'
 import type { OpStatus } from '@/core/domain/asset/types'
+import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
 import { isRealDay } from '@/core/domain/day'
 import { common } from '@/core/locales/ko'
 
@@ -38,6 +39,106 @@ export const IGNORED_COLUMNS: Record<string, string> = {
   기밀성: '할당과 직무의 CIA 점수 변경으로만 바뀐다',
   무결성: '할당과 직무의 CIA 점수 변경으로만 바뀐다',
   가용성: '할당과 직무의 CIA 점수 변경으로만 바뀐다',
+  '관리 책임자': '지정 요청과 받는 사람의 이관 확인을 거친다 — 자산 상세의 "관리 책임자 · 변경" 에서 바꾼다',
+  구매가: '비용 · 계약의 쓰기다 — 자산 상세의 "구매 정보" 에서 비용 권한으로 고친다',
+  구매일: '비용 · 계약의 쓰기다 — 자산 상세의 "구매 정보" 에서 비용 권한으로 고친다',
+}
+
+// ── 속성 값 (03-flows 14 "가져오는 칸" — `속성:<열쇠>`) ─────────
+
+const YES = new Set(['예', 'true'])
+const NO = new Set(['아니요', '아니오', 'false'])
+
+/**
+ * CSV 의 글자를 속성 형식의 값으로 바꾼다. `number` 는 숫자, `boolean` 은 예 · 아니요(아니오 · true · false).
+ * 바꿀 수 없으면 글자를 그대로 돌려준다 — 그러면 속성 검사(`validateAttrs`)가 형식 오류로 적는다.
+ * 나머지 형식(`text` · `select` · `date`)은 글자 그대로다.
+ */
+export function readAttrValue(type: string, raw: string): unknown {
+  const v = raw.trim()
+  if (type === 'number') return /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v
+  if (type === 'boolean') {
+    const low = v.toLowerCase()
+    if (YES.has(low)) return true
+    if (NO.has(low)) return false
+  }
+  return v
+}
+
+// ── 예시 파일 (03-flows 14 "예시 파일", 05-questions U9-2 (가)) ───────
+
+/** 예시 행인가 — 자산번호가 `예시-` 로 시작한다. 가져올 때 오류로 세지 않고 건너뛴다. */
+export function isExampleRow(v: Partial<Record<Field, string>>): boolean {
+  return isExampleAssetNo(v.assetNo)
+}
+
+/** 예시 파일에 담을 속성 정의 — classification 의 AttrDefDto 에서 이 모듈이 쓰는 칸만. */
+export type TemplateAttr = { key: string; label: string; type: string; required: boolean; options: string[] | null }
+
+/** 화면의 "입력 형식" 칸. */
+export function attrFormatLabel(a: Pick<TemplateAttr, 'type' | 'options'>): string {
+  switch (a.type) {
+    case 'number': return '숫자'
+    case 'date': return '날짜(YYYY-MM-DD)'
+    case 'boolean': return '예 / 아니요'
+    case 'select': return `목록: ${(a.options ?? []).join(' · ')}`
+    default: return '텍스트'
+  }
+}
+
+/** 예시 행의 값 — 형식에서 만든다. 실제 자산 값은 넣지 않는다. */
+export function exampleAttrValue(a: Pick<TemplateAttr, 'type' | 'options'>, today: string): string {
+  switch (a.type) {
+    case 'number': return '0'
+    case 'date': return today
+    case 'boolean': return '예'
+    case 'select': return a.options?.[0] ?? ''
+    default: return '예시'
+  }
+}
+
+export const EXAMPLE_ASSET_NO = `${EXAMPLE_ASSET_NO_PREFIX}0001`
+export const EXAMPLE_NAME = '예시 자산'
+
+/**
+ * 예시 파일의 머리글과 예시 행. `classes` 는 고른 순서대로이고 각자의 속성은 표시 순서(상위 단계부터)다.
+ * - 속성 열은 **같은 열쇠를 한 번만** 적는다 — 처음 나온 분류의 정의를 쓴다.
+ * - 예시 행은 하나다. 분류는 처음 고른 분류의 코드이고, 속성은 그 분류의 것만 채운다(다른 분류에만 있는 칸은 비운다).
+ */
+export function buildTemplate(
+  classes: { code: string; attrs: TemplateAttr[] }[],
+  today: string,
+): { header: string[]; example: string[]; attrs: TemplateAttr[] } {
+  const attrs: TemplateAttr[] = []
+  const seen = new Set<string>()
+  for (const c of classes) {
+    for (const a of c.attrs) {
+      if (seen.has(a.key)) continue
+      seen.add(a.key)
+      attrs.push(a)
+    }
+  }
+  const first = classes[0]
+  const firstKeys = new Map((first?.attrs ?? []).map((a) => [a.key, a]))
+  const common = (Object.values(COLUMNS) as Field[]).map((f) => {
+    if (f === 'assetNo') return EXAMPLE_ASSET_NO
+    if (f === 'name') return EXAMPLE_NAME
+    if (f === 'classCode') return first?.code ?? ''
+    return ''
+  })
+  return {
+    header: [...Object.keys(COLUMNS), ...attrs.map((a) => `${ATTR_PREFIX}${a.key}`)],
+    example: [...common, ...attrs.map((a) => {
+      const own = firstKeys.get(a.key)
+      return own ? exampleAttrValue(own, today) : ''
+    })],
+    attrs,
+  }
+}
+
+/** 예시 파일 이름 — `자산 가져오기 예시_<분류 코드>_<YYYY-MM-DD>.csv`. 분류가 여럿이면 고른 순서대로 `-` 로 잇는다. */
+export function templateFilename(codes: string[], today: string): string {
+  return `자산 가져오기 예시_${codes.join('-')}_${today}.csv`
 }
 
 export type Header = {
@@ -219,7 +320,7 @@ export type Descriptive = {
 export function applyValues(
   cur: Descriptive,
   v: Partial<Record<Field, string>>,
-  attrs: Record<string, string>,
+  attrs: Record<string, unknown>,
   classId: string | null | undefined,
 ): { next: Descriptive; changed: (keyof Descriptive)[] } {
   const next: Descriptive = {

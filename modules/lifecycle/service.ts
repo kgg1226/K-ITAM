@@ -13,6 +13,7 @@ import {
   STOCK_CIA,
 } from '@/core/domain/asset/rules'
 import { dayIndex, dayOf, dayToDate, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
+import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
 import { fileStore } from '@/core/infra/file-store'
 import { errFields, log } from '@/core/infra/log'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
@@ -352,6 +353,9 @@ export async function updateAsset(
   if (typedNo !== undefined) {
     if (!typedNo) throw new Invalid('자산번호를 비울 수 없습니다.')
     if (typedNo.length > ASSET_NO_MAX) throw new Invalid(`자산번호는 ${ASSET_NO_MAX}자까지입니다.`)
+    if (isExampleAssetNo(typedNo)) {
+      throw new Invalid(`"${EXAMPLE_ASSET_NO_PREFIX}" 로 시작하는 자산번호는 쓸 수 없습니다. CSV 가져오기가 예시 행으로 건너뜁니다.`)
+    }
   }
   await assertClassAndAttrs(ctx, input.classId, input.attrs)
   // 새 번호를 받을 때만 새 분류의 코드를 읽는다. 분류는 classification 의 창구로(절대 규칙 3).

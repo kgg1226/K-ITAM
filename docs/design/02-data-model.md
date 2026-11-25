@@ -22,7 +22,7 @@
 | 칸 | 타입 | 비고 |
 |---|---|---|
 | id | uuid | PK. 모든 참조는 이것으로 |
-| assetNo | string | 유일. 등록 때 양식대로 발급(양식은 설정에서 바꿀 수 있다). **수정 가능** — 분류를 바꿀 때 새 번호를 받거나 자산 담당자 이상이 직접 고친다. 바뀌기 전·후는 `asset_event`(`ASSET_NO_CHANGE`)에 남는다(2026-11-18, 03-decisions 6-1 · 03-flows "자산번호를 바꿀 때") |
+| assetNo | string | 유일. 등록 때 양식대로 발급(양식은 설정에서 바꿀 수 있다). **수정 가능** — 분류를 바꿀 때 새 번호를 받거나 자산 담당자 이상이 직접 고친다. 바뀌기 전·후는 `asset_event`(`ASSET_NO_CHANGE`)에 남는다(2026-11-18, 03-decisions 6-1 · 03-flows "자산번호를 바꿀 때"). **`예시-` 로 시작하는 번호는 저장하지 않는다** — CSV 가져오기가 그 행을 예시 행으로 건너뛰므로, 진짜 자산이 그 번호를 가지면 조용히 빠진다(2026-11-25, 05-questions U9-2 (가), 03-flows 14 "예시 파일"). 양식은 자리 밖에 영문 · 숫자만 받아 발급 번호가 `예시-` 로 시작할 수 없다 |
 | serial | string? | **부분 유니크** — 값이 있는 행에서만 유일 |
 | name | string | |
 | classId | uuid? | classification |
@@ -315,7 +315,16 @@ id, classId, key, label, **type**, required, options?, order, version, createdAt
 
 값은 `asset.attrs` jsonb 에 들어간다. 이 표는 **등록 화면·목록 열·내보내기 칼럼·검증·CSV 예시 파일** 다섯 곳을 한꺼번에 만든다.
 
-**자산의 고정 칸과 같은 키·라벨을 쓰지 않는다**(2026-11-23). `key` 가 `assetNo` · `serial` · `name` · `model` · `osProduct` · `osRelease` · `osEdition` · `warrantyUntil` · `eolUntil` · `holderId` · `managerId` 이거나, `label` 이 그 칸의 화면 이름(자산번호 · 시리얼 · 이름 · 모델 · 보증 만료일 · 내용연수 만료일 …)과 같으면 저장을 막는다. 같은 값이 두 곳에 적히면 CSV 의 열 이름이 겹치고, 어느 쪽이 정본인지 알 수 없다 — 시안 초안에 "보증 만료일" 이 속성으로 들어가 있었다. 구매가도 속성으로 두지 않는다 — 계약 연동과 `asset.purchasePrice` 가 있다(아래 "contract", 03-decisions 7-3). 키 `purchasePrice` · `purchasedAt` 도 예약어에 든다.
+**자산의 고정 칸과 같은 키·라벨을 쓰지 않는다**(2026-11-23, 2026-11-25 05-questions U9-1 (가)). 같은 값이 두 곳에 적히면 CSV 의 열 이름이 겹치고, 어느 쪽이 정본인지 알 수 없다 — 시안 초안에 "보증 만료일" 이 속성으로 들어가 있었다. 구매가도 속성으로 두지 않는다 — 계약 연동과 `asset.purchasePrice` 가 있다(아래 "contract", 03-decisions 7-3).
+
+| 막는 것 | 목록 | 비교 |
+|---|---|---|
+| 예약 키 | `assetNo` · `serial` · `name` · `classId` · `model` · `osProduct` · `osRelease` · `osEdition` · `warrantyUntil` · `eolUntil` · `opStatus` · `holderId` · `managerId` · `managerPendingId` · `incidentStatus` · `auditUnchecked` · `ciaC` · `ciaI` · `ciaA` · `ciaSource` · `purchasePrice` · `purchasedAt` | `_` 를 빼고 소문자로 맞춘 뒤 비교한다 — 속성 키 규칙(영소문자 snake_case)으로 적는 `asset_no` · `warranty_until` · `purchase_price` 가 여기서 걸린다 |
+| 예약 라벨 | 자산번호 · 시리얼 · 이름 · 분류 · 모델 · OS 제품 · OS 릴리스 · OS 에디션 · 보증 만료일 · 내용연수 만료일 · 운영 상태 · 사용자 · 관리 책임자 · 구매가 · 구매일 · 사고 상태 · 실사 미확인 · CIA 점수 · 기밀성 · 무결성 · 가용성 · 보안 등급 | 공백을 모두 빼고 소문자로 맞춘 뒤 비교한다 — "보증만료일" · "os 제품" 도 걸린다 |
+
+- 예약 라벨은 **CSV 가져오기의 열 이름(가져오는 칸 · 빼는 칸) 전부**를 담는다. `tests/arch/import-columns.test.ts` 가 03-flows 14 의 두 표와 이 목록을 맞춰 본다.
+- 속성을 **만들 때**(키 · 라벨)와 **라벨을 고칠 때** 막는다. 이미 저장된 정의는 지우지 않는다 — 라벨을 고치기 전까지 그대로 쓴다.
+- 기본 속성 템플릿(03-flows 23, 단계 U-11)의 키도 같은 목록으로 검사한다.
 
 > jsonb 는 DB 가 타입을 검사하지 않는다. `type` 에 따른 검증을 반드시 service 에서 한다.
 

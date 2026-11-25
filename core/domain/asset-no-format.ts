@@ -3,6 +3,17 @@
 
 export const DEFAULT_ASSET_NO_FORMAT = '{분류}-{YYYY}-{seq:4}'
 
+/**
+ * CSV 예시 파일의 예시 행 자산번호 머리(03-flows 14 "예시 파일", 05-questions U9-2 (가)). 가져오기는 이 머리로 시작하는
+ * 행을 건너뛰므로 **진짜 자산은 이 번호를 가질 수 없다**(02-data-model `asset.assetNo`). 양식은 자리 밖에 영문 · 숫자만
+ * 받아 발급 번호가 이 머리로 시작할 수 없다 — 막는 곳은 직접 적는 길(자산 수정 · CSV 신규 행)이다.
+ */
+export const EXAMPLE_ASSET_NO_PREFIX = '예시-'
+
+export function isExampleAssetNo(v: string | null | undefined): boolean {
+  return typeof v === 'string' && v.trim().startsWith(EXAMPLE_ASSET_NO_PREFIX)
+}
+
 /** 양식 길이 상한. 자산번호는 목록 · CSV · 라벨에 그대로 나간다. */
 export const ASSET_NO_FORMAT_MAX = 40
 

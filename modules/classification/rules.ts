@@ -15,6 +15,40 @@ export function isValidKey(key: string): boolean {
   return KEY.test(key)
 }
 
+/**
+ * 자산의 고정 칸과 겹치는 속성 키 · 라벨(02-data-model "attr_def", 05-questions U9-1 (가)). 같은 값이 두 곳에 적히면
+ * CSV 열과 등록 화면에서 어느 쪽이 정본인지 알 수 없다. 라벨 목록은 CSV 가져오기의 열 이름 전부를 담는다 —
+ * `tests/arch/import-columns.test.ts` 가 02 의 표 · 03-flows 14 의 표와 맞춰 본다.
+ */
+export const RESERVED_ATTR_KEYS = [
+  'assetNo', 'serial', 'name', 'classId', 'model', 'osProduct', 'osRelease', 'osEdition', 'warrantyUntil', 'eolUntil',
+  'opStatus', 'holderId', 'managerId', 'managerPendingId', 'incidentStatus', 'auditUnchecked', 'ciaC', 'ciaI', 'ciaA',
+  'ciaSource', 'purchasePrice', 'purchasedAt',
+] as const
+
+export const RESERVED_ATTR_LABELS = [
+  '자산번호', '시리얼', '이름', '분류', '모델', 'OS 제품', 'OS 릴리스', 'OS 에디션', '보증 만료일', '내용연수 만료일',
+  '운영 상태', '사용자', '관리 책임자', '구매가', '구매일', '사고 상태', '실사 미확인', 'CIA 점수', '기밀성', '무결성', '가용성',
+  '보안 등급',
+] as const
+
+/** 키 비교 — `_` 를 빼고 소문자로. 속성 키는 snake_case 라 `asset_no` 가 `assetNo` 와 같아진다. */
+const normKey = (k: string) => k.replace(/_/g, '').toLowerCase()
+/** 라벨 비교 — 공백을 모두 빼고 소문자로. "보증만료일" · "os 제품" 도 같아진다. */
+const normLabel = (l: string) => l.replace(/\s+/g, '').toLowerCase()
+
+const KEYS = new Map(RESERVED_ATTR_KEYS.map((k) => [normKey(k), k]))
+const LABELS = new Map(RESERVED_ATTR_LABELS.map((l) => [normLabel(l), l]))
+
+/** 예약 키 · 라벨이면 화면에 보일 이유, 아니면 null. 넘긴 것만 본다 — 라벨만 고칠 때는 라벨만 넘긴다. */
+export function reservedAttrError(input: { key?: string; label?: string }): string | null {
+  const key = input.key === undefined ? undefined : KEYS.get(normKey(input.key))
+  if (key) return `키 ${input.key} 는 자산의 고정 칸(${key})과 겹쳐 쓸 수 없습니다.`
+  const label = input.label === undefined ? undefined : LABELS.get(normLabel(input.label))
+  if (label) return `라벨 "${input.label}" 은 자산의 고정 칸(${label})과 겹쳐 쓸 수 없습니다. 이미 자산 화면과 CSV 에 있는 칸입니다.`
+  return null
+}
+
 /** 부모의 level 로 자식의 level 을 정한다. 3단계를 넘지 못한다. */
 export function childLevel(parentLevel: number | null): 1 | 2 | 3 {
   if (parentLevel === null) return 1

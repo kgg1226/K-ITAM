@@ -209,6 +209,7 @@
 | `/api/exports/[id]` | `getExportFile` | `canReadExport` | 묶음 행 |
 | `/api/change-log/export` | `exportChangesCsv` | `canReadChangeLog` | — (목록) |
 | `/api/admin/permissions/export` | `exportEffectivePermissions` | `canManagePermissions` | — (사용자별 실제 권한 표. 권한 검토 증적 — 2026-11-24 단계 U-3) |
+| `/api/import/template` | `getImportTemplate` | `canImportAssets` | — (CSV 예시 파일. 고른 분류의 속성 정의와 예시 값만 담고 자산 값은 없다 — 2026-11-25 단계 U-9) |
 
 **이 표에 없는 내려받기를 만들면 가드가 빨개진다.** 새 내려받기는 여기 먼저 적는다.
 
@@ -222,15 +223,9 @@
 | `canExport(ctx)` | 내보내기 목록·수동 생성 · 내려받기. `export` 수정(2026-11-24 단계 U-3) |
 | `canReadExport(ctx, s)` | `canExport` 이고, 계약·비용 파일이 든 묶음(`hasCost`)이면 비용 권한도 |
 
-### 단계 U 에서 더할 내려받기와 바뀔 판단 (U-9 · U-5 에서 위 표로 옮긴다)
+### 단계 U 에서 더한 내려받기와 바뀐 판단
 
-위 두 표는 지금 코드의 것이고 `tests/arch/authz.test.ts` 가 읽는다. 진입점을 만드는 커밋에서 아래 줄을 위 표로 옮긴다 — 표에 먼저 넣으면 없는 진입점 때문에 가드가 빨개진다.
-
-| 경로 | 함수 | 정책 | 객체 | 옮기는 작업 |
-|---|---|---|---|---|
-| `/api/import/template` | `getImportTemplate` | `canImportAssets` | — (고른 분류의 속성 정의만 담는다. 자산 값은 없다) | U-9 |
-
-정책 표의 `canWriteAttachment` · `canDeleteAttachment` 는 U-5 에서 위 표로 옮겼다(2026-11-24).
+`/api/import/template` 은 U-9 에서, 정책 표의 `canWriteAttachment` · `canDeleteAttachment` 는 U-5 에서 위 표로 옮겼다(2026-11-24 · 2026-11-25). 단계 U 에서 옮길 줄은 더 없다.
 
 ## 코드
 

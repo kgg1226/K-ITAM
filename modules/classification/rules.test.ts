@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  childLevel, diffAttrDefs, isEmptyAttrValue, isValidCode, isValidKey, mergeAttrDefs, planClassMove, subtreeOf,
-  validateAttrValues, type ClassLink,
+  childLevel, diffAttrDefs, isEmptyAttrValue, isValidCode, isValidKey, mergeAttrDefs, planClassMove, reservedAttrError,
+  subtreeOf, validateAttrValues, type ClassLink,
 } from './rules'
 import type { AttrDefDto } from './dto'
 
@@ -23,6 +23,29 @@ describe('코드와 키', () => {
     expect(isValidKey('cpu_core')).toBe(true)
     expect(isValidKey('Cpu')).toBe(false)
     expect(isValidKey('1cpu')).toBe(false)
+  })
+})
+
+describe('예약 키 · 라벨 (02-data-model attr_def, 05-questions U9-1 (가))', () => {
+  it('키는 밑줄을 빼고 소문자로 맞춰 비교한다 — snake_case 로 적은 고정 칸이 걸린다', () => {
+    for (const k of ['asset_no', 'warranty_until', 'purchase_price', 'purchased_at', 'serial', 'name', 'model', 'cia_c', 'manager_id']) {
+      expect(reservedAttrError({ key: k }), k).not.toBeNull()
+    }
+    expect(reservedAttrError({ key: 'cpu_core' })).toBeNull()
+    expect(reservedAttrError({ key: 'serial_port' })).toBeNull()
+  })
+
+  it('라벨은 공백을 빼고 소문자로 맞춰 비교한다', () => {
+    for (const l of ['보증 만료일', '보증만료일', ' 보증  만료일 ', 'os 제품', 'OS제품', '관리 책임자', '구매가', 'CIA 점수', '보안 등급']) {
+      expect(reservedAttrError({ label: l }), l).not.toBeNull()
+    }
+    expect(reservedAttrError({ label: '보증 업체' })).toBeNull()
+    expect(reservedAttrError({ label: '메모리' })).toBeNull()
+  })
+
+  it('넘긴 것만 본다 — 라벨만 고칠 때 키는 보지 않는다', () => {
+    expect(reservedAttrError({ label: '메모리' })).toBeNull()
+    expect(reservedAttrError({ key: 'ram', label: '이름' })).toMatch(/이름/)
   })
 })
 
