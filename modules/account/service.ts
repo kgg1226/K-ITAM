@@ -15,6 +15,7 @@ import {
   reportManagerAutoCancel, reportManagerReject,
 } from '@/core/app/access/manager'
 import { money } from '@/core/infra/money'
+import type { SearchHit } from '@/core/slots'
 import {
   getPersonEmail, getPersonStatus, listAssignablePeople, listJobAssignedSince, listJobRoleNames, listPersonJobLabels, listPersonJobs,
   listPersonNames,
@@ -178,6 +179,22 @@ function managerPart(ctx: Ctx, r: ManagerRow): Pick<SoftwareDto, 'manager' | 'ma
     manager: r.manager ? { name: r.manager.name, orgName: r.manager.org?.name ?? null, left: r.manager.status === 'LEFT' } : null,
     managerPending: r.managerPending ? { name: r.managerPending.name } : null,
   }
+}
+
+/** 전체 검색의 "소프트웨어" 묶음(step-U U-10). 소프트웨어 목록과 같은 조회 권한 — 이름 · 공급사로 찾고 플랜 수를 보인다. */
+export async function listSoftwareHits(ctx: Ctx, q: string, limit: number): Promise<SearchHit[]> {
+  requireRead(ctx)
+  const ci = { contains: q, mode: 'insensitive' as const }
+  const rows = await prisma.software.findMany({
+    where: { OR: [{ name: ci }, { vendor: ci }] },
+    select: { id: true, name: true, vendor: true, _count: { select: { plans: true } } },
+    orderBy: { name: 'asc' },
+    take: limit,
+  })
+  return rows.map((r) => ({
+    kind: 'software', id: r.id, label: r.name, href: `/software/${r.id}`,
+    sub: [r.vendor ?? '', `플랜 ${r._count.plans}개`].filter(Boolean).join(' · '),
+  }))
 }
 
 export async function listSoftware(ctx: Ctx, f: SoftwareFilter = {}): Promise<SoftwareDto[]> {

@@ -1,3 +1,4 @@
+import { canReadDirectory } from '@/core/domain/auth/policy'
 import type { Slot } from '@/core/slots'
 import { fields } from './visibility'
 
@@ -7,6 +8,8 @@ export const slot: Slot = {
   layer: 0,
   // 이 모듈이 가진 정보의 공개 범위(07-permissions, 단계 U-4)
   visibility: Object.values(fields),
+  // 전체 검색의 묶음(04-architecture `search`, 단계 U-10). 목록 화면과 같은 조회 권한 — 지연 로더로 service 를 부른다
+  search: [{ kind: 'person', order: 20, can: canReadDirectory, load: async (ctx, q, limit) => (await import('./service')).listPersonHits(ctx, q, limit) }],
   navs: [
     { label: '임직원', href: '/people', order: 40, icon: 'person' },
     { label: '조직', href: '/settings/org', order: 80, icon: 'org' },
