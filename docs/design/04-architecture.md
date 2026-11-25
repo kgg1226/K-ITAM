@@ -97,6 +97,7 @@ modules/*/slot.ts  →  modules/index.ts  →  core/slots.ts  →  사이드바 
 | **`settings`** | 설정 검색에 오를 항목. `label` · `path`(어느 설정 › 어느 탭) · `description`(한 줄 설명 — screens.md "설정 검색", 2026-11-24 U-6) · `href` · `keywords` · `can`. core 의 설정(일반 설정 · 회사 정보 · 알림 · Slack · 최고 관리자 설정)도 같은 모양으로 core 가 적는다 | `settingsOf(ctx)` — core 와 모듈의 항목을 합쳐 **권한으로 거른 목록만** 내준다 | 설정 검색창 |
 | **`visibility`** | 이 모듈이 가진 정보의 공개 범위 선언(`FieldSpec`: 키 · 항목(`Area`) · 라벨 · 묶음 · 묶음 안 순서(`order`) · 설명(`description?`) · 기본값(`{ general, manager }`) · 개인정보). 묶음의 순서는 core 가 정한다(07-permissions 기본값 표 순서). `Area` 는 U-2 에서 먼저 정의한다(05-questions U2-3) | `visibilityFieldsOf()` | 최고 관리자 설정 › 정보 공개 범위 |
 | **`managedBy`** | 사람들이 관리 책임자로 맡은 객체 목록. 칸은 여러 사람 단위로 받는다 — `(ctx, personIds) => Map<personId, Item[]>`, `Item = { kind: 'asset' \| 'software' \| 'shared', id, label, href }`(05-questions U2-2) | `managedByOf(ctx, personIds)` | 최고 관리자 설정 › 사용자별 권한 |
+| **`search`** (U-10) | 전체 검색에 오를 **객체** 찾기. `kind`(자산 · 사람 · 소프트웨어) · `order` · `load`(지연 로더 — `(ctx, q, limit) => Promise<SearchHit[]>`), `SearchHit = { kind, id, label, sub?, href }`. 모듈이 **자기 목록 화면과 같은 조회 권한 · 같은 공개 범위**로 거른다 — 숨긴 칸으로는 찾지 않는다(U4-5 와 같음) | `searchOf(ctx, q)` | 상단 전체 검색 |
 
 **`render` 는 지연 로더로 둔다**(칸 이름은 `load`, 2026-11-24 U-2 — `slot.ts` 가 조각 · service · api · dto · reads · ui 를 정적으로 import 하면 `tests/arch/panels.test.ts` 가 막는다)(`load: () => import('./pages/x-panel')`, 스케줄 작업과 같다). `slot.ts` 가 조각을 정적으로 import 하면 DB 없는 아키텍처 검사가 깨진다. 조각 하나가 실패하면 그 자리만 "불러오지 못했습니다" 로 두고 화면은 그대로 그린다(05-questions U2-1).
 
