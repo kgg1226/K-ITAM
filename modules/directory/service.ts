@@ -22,6 +22,7 @@ import type {
 import {
   REVERT_REASON_MAX, canChangeStatus, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, retainUntilFrom,
 } from './rules'
+import type { SearchHit } from '@/core/slots'
 import { ko } from './locales/ko'
 import { assetHolderRef, fields } from './visibility'
 
@@ -87,6 +88,28 @@ export async function listPeople(
     ...(canSeeField(ctx, assetHolderRef, { holderId: p.id }) ? { assetCount: p._count.assets } : {}),
     disposed: p._count.disposals > 0,
     disposable: isDisposable(p.status as PersonStatus, p.retainUntil, p._count.disposals > 0, today),
+  }))
+}
+
+/**
+ * 전체 검색의 "사람" 묶음(step-U U-10). 임직원 목록과 같은 조회 권한 · 공개 범위 — 이름으로 찾고, 이메일은 `person.email` 이
+ * 보일 때만 찾는다. 직무도 보일 때만 싣는다. **파기한 사람(이름을 가린 사람)은 찾지 않는다**(03-flows 18).
+ */
+export async function listPersonHits(ctx: Ctx, q: string, limit: number): Promise<SearchHit[]> {
+  requireRead(ctx)
+  const ci = { contains: q, mode: 'insensitive' as const }
+  const seeEmail = canSeeField(ctx, fields.email)
+  const seeJob = canSeeField(ctx, fields.job)
+  const rows = await prisma.person.findMany({
+    where: { disposals: { none: {} }, OR: [{ name: ci }, ...(seeEmail ? [{ email: ci }] : [])] },
+    include: { org: { select: { name: true } }, jobRole: { select: { name: true } } },
+    orderBy: [{ status: 'asc' }, { name: 'asc' }],
+    take: limit,
+  })
+  return rows.map((p) => ({
+    kind: 'person', id: p.id, label: p.name, href: `/people/${p.id}`,
+    sub: [p.org?.name ?? '', seeJob ? p.jobRole?.name ?? '' : ''].filter(Boolean).join(' · '),
+    ...(p.status !== 'ACTIVE' ? { tag: ko.statusLabel[p.status] } : {}),
   }))
 }
 

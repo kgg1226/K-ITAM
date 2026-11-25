@@ -1,3 +1,4 @@
+import { canReadAsset } from '@/core/domain/auth/policy'
 import type { Slot } from '@/core/slots'
 import { fields } from './visibility'
 
@@ -21,6 +22,8 @@ export const slot: Slot = {
     // 임직원 상세의 보유 자산(단계 U-8) — 라이선스(account, 20) 앞
     { place: 'person.detail', order: 10, load: () => import('./pages/person-assets') },
   ],
+  // 전체 검색의 묶음(04-architecture `search`, 단계 U-10). 목록 화면과 같은 조회 권한 — 지연 로더로 service 를 부른다
+  search: [{ kind: 'asset', order: 10, can: canReadAsset, load: async (ctx, q, limit) => (await import('./service')).listAssetHits(ctx, q, limit) }],
   navs: [
     { label: '대시보드', href: '/', order: 0, icon: 'dashboard' },
     { label: '자산', href: '/assets', order: 10, icon: 'asset' },
