@@ -7,7 +7,10 @@ import {
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { countAssetsInClass, listAssetAttrsInClasses } from '@/core/app/asset/by-class'
-import type { AttrDefDto, AttrType, ClassDto, ClassMoveImpactDto, ClassNodeDto, MovedAttrDto } from './dto'
+import type {
+  AttrDefDto, AttrTemplatePanelDto, AttrType, ClassDto, ClassMoveImpactDto, ClassNodeDto, MovedAttrDto,
+} from './dto'
+import { ATTR_TEMPLATES } from './templates'
 import {
   ATTR_TYPES, childLevel, diffAttrDefs, isEmptyAttrValue, isValidCode, isValidKey, mergeAttrDefs, planClassMove,
   reservedAttrError,
@@ -59,16 +62,16 @@ function requireRead(ctx: Ctx) {
 }
 
 /** 대 > 중 > 소 순서로 조상 체인을 만든다. 자신을 마지막에 포함한다. */
-async function chainTopDown(classId: string): Promise<Row[]> {
+async function chainTopDown(classId: string, tx: Prisma.TransactionClient = prisma): Promise<Row[]> {
   const chain: Row[] = []
-  let cur = await prisma.classification.findUnique({ where: { id: classId } })
+  let cur = await tx.classification.findUnique({ where: { id: classId } })
   if (!cur) throw new NotFound(classId)
   while (cur) {
     chain.unshift(cur)
     if (!cur.parentId) break
     // parentId 순환이 생기면 여기서 멈춘다. 상한이 없으면 요청이 끝나지 않는다.
     if (chain.length > MAX_DEPTH) throw new Conflict(`분류 ${classId} 의 상위 관계가 끊어져 있습니다.`)
-    cur = await prisma.classification.findUnique({ where: { id: cur.parentId } })
+    cur = await tx.classification.findUnique({ where: { id: cur.parentId } })
   }
   return chain
 }
@@ -368,6 +371,90 @@ export async function deleteAttrDef(ctx: Ctx, id: string): Promise<void> {
       action: 'DELETE', before: d,
     })
   })
+}
+
+// ── 기본 속성 템플릿(03-flows 23, 단계 U-11) ────────────────────────────
+
+/**
+ * 지금 분류에서 고를 수 없는 키 — 이 분류나 상위 분류에 같은 키가 있다. 값이 null 이면 이 분류에 있고, 글자면 그 상위의 이름이다.
+ * 같은 키가 둘 다에 있으면 이 분류의 것이 이긴다(상속 병합과 같다).
+ */
+async function existingKeys(tx: Prisma.TransactionClient, classId: string): Promise<{ chain: Row[]; existing: Record<string, string | null> }> {
+  const chain = await chainTopDown(classId, tx)
+  const defs = await tx.attrDef.findMany({ where: { classId: { in: chain.map((c) => c.id) } }, select: { key: true, classId: true } })
+  const nameOf = new Map(chain.map((c) => [c.id, c.name]))
+  const existing: Record<string, string | null> = {}
+  for (const d of defs) {
+    if (d.classId === classId) existing[d.key] = null
+    else if (!(d.key in existing)) existing[d.key] = nameOf.get(d.classId) ?? ''
+  }
+  return { chain, existing }
+}
+
+/** 속성 정의 화면의 템플릿 패널. `classification` 수정 권한이 있을 때만 — 없으면 단추와 패널이 없다(03-flows 23 "권한"). */
+export async function getAttrTemplatePanel(ctx: Ctx, classId: string): Promise<AttrTemplatePanelDto> {
+  requireManage(ctx)
+  const { chain, existing } = await existingKeys(prisma, classId)
+  return {
+    classId, className: chain.at(-1)!.name,
+    templates: ATTR_TEMPLATES.map((t) => ({ name: t.name, attrs: t.attrs.map((a) => ({ ...a, options: a.options ? [...a.options] : null })) })),
+    existing,
+  }
+}
+
+/**
+ * 템플릿에서 고른 줄을 지금 분류의 속성으로 만든다(03-flows 23 "추가"). **한 트랜잭션** — 한 줄이라도 실패하면 하나도 남지 않는다.
+ * 순서는 지금 분류의 마지막 뒤로 템플릿의 순서대로 붙는다. 줄마다 `change_log(ATTR_CREATE)` 를 남기고 `after` 에 템플릿 이름을 적는다.
+ * 이 분류나 상위에 같은 키가 있으면 고를 수 없다 — 화면이 막지만 그 사이 바뀌었을 수 있어 여기서 다시 본다.
+ */
+export async function createAttrDefsFromTemplate(
+  ctx: Ctx,
+  input: { classId: string; template: string; keys: string[] },
+): Promise<{ created: number }> {
+  requireManage(ctx)
+  const tpl = ATTR_TEMPLATES.find((t) => t.name === input.template)
+  if (!tpl) throw new Invalid('없는 템플릿입니다. 화면을 새로 고친 뒤 다시 고르십시오.')
+  const wanted = new Set(input.keys)
+  if (wanted.size === 0) throw new Invalid('추가할 항목을 하나 이상 고르십시오.')
+  const unknown = [...wanted].filter((k) => !tpl.attrs.some((a) => a.key === k))
+  if (unknown.length > 0) throw new Invalid(`템플릿 "${tpl.name}" 에 없는 항목입니다: ${unknown.join(', ')}`)
+  // 템플릿의 순서대로
+  const rows = tpl.attrs.filter((a) => wanted.has(a.key))
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const { chain, existing } = await existingKeys(tx, input.classId)
+      const cls = chain.at(-1)!
+      const taken = rows.filter((a) => a.key in existing)
+      if (taken.length > 0) {
+        throw new Conflict(`이미 있는 키는 추가할 수 없습니다: ${taken.map((a) => a.key).join(', ')}. 화면을 새로 고친 뒤 다시 고르십시오.`)
+      }
+      const last = await tx.attrDef.findFirst({ where: { classId: cls.id }, orderBy: { order: 'desc' } })
+      let order = (last?.order ?? -1) + 1
+      for (const a of rows) {
+        // 템플릿 상수는 가드(tests/arch/attr-templates.test.ts)가 보지만, 만드는 길은 속성 추가와 같은 검사를 거친다
+        const reserved = reservedAttrError({ key: a.key, label: a.label })
+        if (reserved || !isValidKey(a.key)) throw new Invalid(reserved ?? `키 ${a.key} 가 규칙에 맞지 않습니다.`)
+        assertSelectOptions(a.type, a.options)
+        const created = await tx.attrDef.create({
+          data: {
+            classId: cls.id, key: a.key, label: a.label, type: a.type, required: a.required,
+            options: a.type === 'select' && a.options ? a.options : Prisma.DbNull,
+            order: order++,
+          },
+        })
+        await writeChangeLog(tx, ctx, {
+          entity: 'attr_def', entityId: created.id,
+          type: 'ATTR_CREATE', label: `${cls.name} · ${created.label} (${created.key})`,
+          action: 'CREATE', after: { ...created, template: tpl.name },
+        })
+      }
+      return { created: rows.length }
+    })
+  } catch (e) {
+    if (isUniqueViolation(e)) throw new Conflict('이미 있는 키가 있어 추가하지 못했습니다. 화면을 새로 고친 뒤 다시 고르십시오.')
+    throw e
+  }
 }
 
 // ── 옮기기(03-flows 20, 03-decisions 6-3) ────────────────────────────
