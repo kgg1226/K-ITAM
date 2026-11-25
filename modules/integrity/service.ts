@@ -12,19 +12,24 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { canDisposeAsset, canImportAssets, canRevertImport } from '@/core/domain/auth/policy'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
-import { kstStamp } from '@/core/domain/day'
+import { kstStamp, kstToday } from '@/core/domain/day'
+import { toCsv } from '@/core/domain/csv/write'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import {
   planImportRevert, registerImported, revertDeadline, revertImported, transitionImported, updateImported,
   type ImportTransition,
 } from '@/core/app/asset/import'
 import { listAssetBriefs, listAssetsByKeys, type ImportAssetDto } from '@/modules/lifecycle/reads'
-import { findLeafClassByCode, getClassCode, validateAttrs } from '@/modules/classification/reads'
-import { findPersonByEmail, getAssignTarget } from '@/modules/directory/reads'
-import type { ImportBatchDto, ImportPreviewDto, PreviewRowDto, RevertPlanDto } from './dto'
 import {
-  applyValues, dayError, matchRow, planTransition, readHeader, readOpStatus, readRow,
-  type Descriptive, type Header, type RowValues,
+  findLeafClassByCode, getClassCode, listLeafClassPaths, listResolvedAttrDefs, validateAttrs, type AttrDefDto, type ClassPathDto,
+} from '@/modules/classification/reads'
+import { findPersonByEmail, getAssignTarget } from '@/modules/directory/reads'
+import type {
+  ImportBatchDto, ImportPreviewDto, ImportTemplateClassDto, ImportTemplateDto, PreviewRowDto, RevertPlanDto,
+} from './dto'
+import {
+  COLUMNS, applyValues, attrFormatLabel, buildTemplate, dayError, isExampleRow, matchRow, planTransition, readAttrValue, readHeader,
+  readOpStatus, readRow, templateFilename, type Descriptive, type Header, type RowValues,
 } from './rules'
 import { ko } from './locales/ko'
 
@@ -97,21 +102,27 @@ function current(a: ImportAssetDto): Descriptive {
   }
 }
 
-async function planRows(ctx: Ctx, rows: RowValues[]): Promise<Planned[]> {
-  const nos = rows.map((r) => r.values.assetNo).filter((x): x is string => Boolean(x))
-  const serials = rows.map((r) => r.values.serial).filter((x): x is string => Boolean(x))
+/**
+ * 행마다 판정한다. **예시 행(자산번호가 `예시-` 로 시작)은 판정하지 않고 센다**(03-flows 14 "예시 파일") — 받은 예시 파일을
+ * 그대로 올려도 오류가 나지 않는다. 행 번호는 원본 그대로다.
+ */
+async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[]; examples: number }> {
+  const rows = all.map((row, i) => ({ row, rowNo: i + 2 })).filter((x) => !isExampleRow(x.row.values)) // 머리글이 1행
+  const examples = all.length - rows.length
+  const nos = rows.map((r) => r.row.values.assetNo).filter((x): x is string => Boolean(x))
+  const serials = rows.map((r) => r.row.values.serial).filter((x): x is string => Boolean(x))
   const assets = await listAssetsByKeys(ctx, nos, serials)
   const byNo = new Map(assets.map((a) => [a.assetNo, a]))
   const bySerial = new Map(assets.filter((a) => a.serial).map((a) => [a.serial!, a]))
 
   const classes = new Map<string, { id: string; code: string } | null>()
+  const defsOf = new Map<string, AttrDefDto[]>()
   const people = new Map<string, { id: string; status: string } | null>()
   const seenNo = new Map<string, number>()
   const seenSerial = new Map<string, number>()
   const out: Planned[] = []
 
-  for (const [i, row] of rows.entries()) {
-    const rowNo = i + 2 // 머리글이 1행
+  for (const { row, rowNo } of rows) {
     const v = row.values
     const errors: string[] = []
     const base: Planned = { rowNo, kind: 'ERROR', assetNo: v.assetNo ?? null, label: v.name ?? v.assetNo ?? v.serial ?? '—', changes: [], action: null, conflict: null, errors }
@@ -162,7 +173,15 @@ async function planRows(ctx: Ctx, rows: RowValues[]): Promise<Planned[]> {
     if (existing?.opStatus === 'DISPOSED') errors.push('폐기된 자산은 고칠 수 없습니다.')
 
     const cur = existing ? current(existing) : EMPTY
-    const { next, changed } = applyValues(cur, v, row.attrs, classId)
+    // 속성 값은 글자로 들어온다 — 그 분류의 정의대로 숫자 · 예/아니요를 바꾼 뒤 비교 · 검사한다(03-flows 14 "가져오는 칸")
+    const target = classId !== undefined ? classId : cur.classId
+    let attrs: Record<string, unknown> = row.attrs
+    if (target && Object.keys(row.attrs).length > 0) {
+      if (!defsOf.has(target)) defsOf.set(target, await listResolvedAttrDefs(ctx, target))
+      const types = new Map(defsOf.get(target)!.map((d) => [d.key, d.type]))
+      attrs = Object.fromEntries(Object.entries(row.attrs).map(([k, raw]) => [k, types.has(k) ? readAttrValue(types.get(k)!, raw) : raw]))
+    }
+    const { next, changed } = applyValues(cur, v, attrs, classId)
     if (errors.length === 0 && next.classId && (classId !== undefined || Object.keys(row.attrs).length > 0)) {
       errors.push(...(await validateAttrs(ctx, next.classId, next.attrs)))
     }
@@ -204,7 +223,7 @@ async function planRows(ctx: Ctx, rows: RowValues[]): Promise<Planned[]> {
       },
     })
   }
-  return out
+  return { planned: out, examples }
 }
 
 const show = (v: unknown) => (v === null || v === undefined ? '' : typeof v === 'string' ? v : JSON.stringify(v))
@@ -268,7 +287,7 @@ export async function getImportPreview(ctx: Ctx, batchId: string): Promise<Impor
   const b = await batchOf(batchId)
   // 적용한 묶음은 원본이 정리된 뒤에도 충돌 기록을 보여 준다(03-flows 14 "원본과 묶음의 보관")
   const csv = b.status === 'READY' || b.fileKey ? await loadCsv(b.fileKey) : null
-  const planned = b.status === 'READY' && csv ? await planRows(ctx, csv.rows) : []
+  const { planned, examples } = b.status === 'READY' && csv ? await planRows(ctx, csv.rows) : { planned: [], examples: 0 }
   const conflicts = b.status === 'APPLIED' || b.status === 'REVERTED'
     ? await prisma.importConflict.findMany({ where: { batchId }, orderBy: { rowNo: 'asc' } })
     : []
@@ -277,6 +296,7 @@ export async function getImportPreview(ctx: Ctx, batchId: string): Promise<Impor
     ignored: (csv?.header.ignored ?? []).map((c) => ({ column: c, reason: ko.ignoredReason(c) })),
     unknown: csv?.header.unknown ?? [],
     counts: countOf(planned),
+    examples,
     rows: planned.map(({ apply: _apply, ...dto }) => dto),
     conflicts: conflicts.map((c) => ({
       rowNo: c.rowNo, matchType: c.matchType, field: c.field, oldValue: c.oldValue, newValue: c.newValue,
@@ -293,7 +313,7 @@ export async function applyImport(ctx: Ctx, input: { batchId: string; version: n
   const b = await batchOf(input.batchId)
   if (b.status !== 'READY') throw new Conflict('이미 처리한 가져오기입니다.')
   const { rows } = await loadCsv(b.fileKey)
-  const planned = await planRows(ctx, rows)
+  const { planned } = await planRows(ctx, rows)
   const counts = countOf(planned)
 
   await prisma.$transaction(async (tx) => {
@@ -464,4 +484,72 @@ export async function runImportCleanup(now = new Date()): Promise<{ files: numbe
     })
   }
   return { files: stale.length, batches: expired.length }
+}
+
+
+// ── 예시 파일 (03-flows 14 "예시 파일", 05-questions U9-1 · U9-2 (가), 단계 U-9) ──────────────
+
+/** 한 번에 고를 수 있는 분류 수. 주소(`?class=`)에 담기므로 끝없이 늘지 않게 한다. */
+export const MAX_TEMPLATE_CLASSES = 20
+
+const choiceOf = (c: ClassPathDto): ImportTemplateClassDto => ({ id: c.id, code: c.codes.at(-1)!, path: c.names.join(' › ') })
+
+/**
+ * 고른 분류로 예시 파일을 계산한다. **파일을 저장하지 않는다** — 속성 정의가 바뀌면 다음에 받는 파일이 바뀐다.
+ * `strict` 면 말단이 아닌 분류 · 없는 분류 · 빈 선택을 거절한다(내려받기). 화면은 모르는 id 를 버리고 그린다 — 지운 분류가
+ * 주소에 남아 있어도 화면이 깨지지 않게.
+ */
+async function templateOf(ctx: Ctx, classIds: string[], strict: boolean): Promise<ImportTemplateDto> {
+  requireImport(ctx)
+  const paths = await listLeafClassPaths(ctx)
+  const byId = new Map(paths.map((c) => [c.id, c]))
+  const ids = [...new Set(classIds)]
+  if (strict && ids.length === 0) throw new Invalid('가져올 분류를 하나 이상 고르십시오.')
+  if (ids.length > MAX_TEMPLATE_CLASSES) throw new Invalid(`분류는 ${MAX_TEMPLATE_CLASSES}개까지 고를 수 있습니다.`)
+  const unknown = ids.filter((id) => !byId.has(id))
+  if (strict && unknown.length > 0) throw new Invalid('말단 분류만 고를 수 있습니다. 목록에서 다시 고르십시오.')
+  const picked = ids.filter((id) => byId.has(id)).map((id) => byId.get(id)!)
+
+  const base = { choices: paths.map(choiceOf), selected: picked.map(choiceOf), common: Object.keys(COLUMNS) }
+  if (picked.length === 0) return { ...base, attrs: [], header: [], example: [], filename: null }
+
+  const today = kstToday()
+  const withDefs: { path: ClassPathDto; defs: AttrDefDto[] }[] = []
+  for (const path of picked) withDefs.push({ path, defs: await listResolvedAttrDefs(ctx, path.id) })
+  const t = buildTemplate(withDefs.map((x) => ({ code: x.path.codes.at(-1)!, attrs: x.defs })), today)
+
+  // 정한 곳 — 그 열쇠가 처음 나온 분류에서, 정의가 붙은 단계의 이름
+  const sourceOf = (key: string): string => {
+    for (const { path, defs } of withDefs) {
+      const d = defs.find((x) => x.key === key)
+      if (!d) continue
+      const name = path.names[path.ids.indexOf(d.classId)] ?? ''
+      return d.classId === path.id ? name : ko.templateInherited(name)
+    }
+    return ''
+  }
+  return {
+    ...base,
+    attrs: t.attrs.map((a) => ({
+      column: `속성:${a.key}`, label: a.label, format: attrFormatLabel(a), required: a.required, source: sourceOf(a.key),
+    })),
+    header: t.header,
+    example: t.example,
+    filename: templateFilename(picked.map((p) => p.codes.at(-1)!), today),
+  }
+}
+
+/** 가져오기 화면의 예시 파일 칸. 모르는 분류 id 는 버린다. */
+export async function getImportTemplatePlan(ctx: Ctx, classIds: string[]): Promise<ImportTemplateDto> {
+  return templateOf(ctx, classIds, false)
+}
+
+/**
+ * 예시 CSV 내려받기(07-permissions "내려받기 지점" — `/api/import/template`, `canImportAssets`). 객체가 없다 — 고른 분류의
+ * 속성 정의만 담고 자산 값은 없다. 파일 형식은 월간 내보내기와 같다(UTF-8 BOM · 쉼표 · CRLF · 수식 방지, `toCsv`).
+ */
+export async function getImportTemplate(ctx: Ctx, classIds: string[]): Promise<{ filename: string; body: string }> {
+  if (!canImportAssets(ctx)) throw new NotFound()
+  const t = await templateOf(ctx, classIds, true)
+  return { filename: t.filename!, body: toCsv(t.header, [t.example]) }
 }

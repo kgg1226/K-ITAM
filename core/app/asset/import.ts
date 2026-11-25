@@ -8,7 +8,8 @@ import type { Asset, Cia } from '@/core/domain/asset/types'
 import {
   STOCK_CIA, acceptReturn, assign, completeWipe, dispose, repairIn, repairOut,
 } from '@/core/domain/asset/rules'
-import { Conflict, NotFound } from '@/core/domain/errors'
+import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
+import { isExampleAssetNo } from '@/core/domain/asset-no-format'
 import { reposIn } from '@/core/infra/prisma/asset-repo'
 
 type Repos = { asset: AssetRepo; event: AssetEventRepo; assetNo: AssetNoIssuer }
@@ -26,6 +27,8 @@ export async function registerImported(
   repos: Repos,
   input: { assetNo: string | null; classCode: string | null; fields: Descriptive; actorId: string; batchId: string },
 ): Promise<Asset> {
+  // 예시 행은 미리보기에서 건너뛴다(03-flows 14 "예시 파일"). 여기까지 오면 계획이 잘못된 것이다.
+  if (isExampleAssetNo(input.assetNo)) throw new Invalid(`예시 행(${input.assetNo})은 등록하지 않습니다.`)
   if (input.assetNo && (await repos.asset.findByAssetNo(input.assetNo))) {
     throw new Conflict(`자산번호 ${input.assetNo} 는 이미 있습니다.`)
   }
