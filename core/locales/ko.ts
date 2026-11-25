@@ -175,6 +175,14 @@ export const topBarText = {
   logout: '로그아웃',
 } as const
 
+/** 상단 전체 검색(screens "전체 검색", step-U U-10). */
+export const searchText = {
+  placeholder: '자산번호 · 이름 · 사람 검색',
+  open: '검색 열기',
+  results: '검색 결과',
+  empty: '찾은 것이 없습니다',
+} as const
+
 /**
  * 알림함 화면(03-flows 17 · screens.md "알림함"). 모듈이 아닌 코어 화면이라 여기 둔다.
  * 화면의 말은 06-glossary "알림" 표대로 — 알림함 · 받는 계정 · 읽음.

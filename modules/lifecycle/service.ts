@@ -14,6 +14,7 @@ import {
 } from '@/core/domain/asset/rules'
 import { dayIndex, dayOf, dayToDate, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
+import type { SearchHit } from '@/core/slots'
 import { fileStore } from '@/core/infra/file-store'
 import { errFields, log } from '@/core/infra/log'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
@@ -184,6 +185,36 @@ export async function listAssets(ctx: Ctx, filter: AssetFilter = {}): Promise<As
       auditUnchecked: r.auditUnchecked,
       warrantyUntil,
       warrantyDays: daysUntil(warrantyUntil),
+    }
+  })
+}
+
+/**
+ * 전체 검색의 "자산" 묶음(step-U U-10). 자산 목록과 같은 조회 권한 · 공개 범위 — 자산번호 · 이름 · 모델로 찾고, 일련번호는
+ * `asset.serial` 이, 사용자 이름은 `asset.holder` 가 보일 때만 찾는다(숨긴 칸으로 찾지 않는다, U4-5). 폐기 자산도 찾되 꼬리표를 붙인다.
+ */
+export async function listAssetHits(ctx: Ctx, q: string, limit: number): Promise<SearchHit[]> {
+  requireRead(ctx)
+  const ci = { contains: q, mode: 'insensitive' as const }
+  const rows = await prisma.asset.findMany({
+    where: {
+      OR: [
+        { assetNo: ci }, { name: ci }, { model: ci },
+        ...(canSeeField(ctx, fields.serial) ? [{ serial: ci }] : []),
+        ...(canSeeField(ctx, fields.holder) ? [{ holder: { name: ci } }] : []),
+      ],
+    },
+    include: { holder: { select: { name: true } } },
+    orderBy: { assetNo: 'asc' },
+    take: limit,
+  })
+  const paths = await classPaths(ctx, rows.map((r) => r.classId))
+  return rows.map((r) => {
+    const holder = holderOf(ctx, r).holderName
+    const sub = [r.assetNo, r.classId ? paths.get(r.classId) : '', holder ?? ''].filter(Boolean).join(' · ')
+    return {
+      kind: 'asset', id: r.id, label: r.name, sub, href: `/assets/${r.id}`,
+      ...(r.opStatus === 'DISPOSED' ? { tag: ko.searchDisposed } : {}),
     }
   })
 }

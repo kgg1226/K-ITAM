@@ -3,6 +3,7 @@ import { common } from '@/core/locales/ko'
 
 export const ko = {
   ...common,
+  searchDisposed: '폐기',
 
   listTitle: '자산',
   listHelp: '하드웨어와 정보 자산의 목록을 조회하고 관리합니다.',

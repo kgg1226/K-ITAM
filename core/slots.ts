@@ -8,6 +8,8 @@ import {
   canReadNotifySettings,
 } from '@/core/domain/auth/policy'
 import type { NavIcon, NavMatch } from '@/core/domain/nav'
+import { SEARCH_LIMIT, normalizeSearch } from '@/core/domain/search'
+import { errFields, log } from '@/core/infra/log'
 
 export type NavItem = {
   label: string
@@ -71,7 +73,30 @@ export type Slot = {
   visibility?: FieldSpec[]
   /** 사람들이 관리 책임자로 맡은 객체. **여러 사람 단위로** 받는다(05-questions U2-2) */
   managedBy?: ManagedByLoader
+  /** 전체 검색에 오를 객체 찾기(04-architecture `search`, 단계 U-10). 자기 목록 화면과 같은 조회 권한 · 공개 범위로 거른다 */
+  search?: SearchSource[]
 }
+
+/** 전체 검색 묶음의 종류. **core 가 정한 것만** — 순서와 이름도 여기서 정한다(screens "전체 검색"). */
+export const SEARCH_KINDS = { asset: '자산', person: '사람', software: '소프트웨어' } as const
+export type SearchKind = keyof typeof SEARCH_KINDS
+
+/** 결과 한 줄. `href` 는 locale 을 뺀 경로(`/assets/…`) — 화면이 앞에 붙인다. `tag` 는 "폐기" · "퇴사" 같은 꼬리표 */
+export type SearchHit = { kind: SearchKind; id: string; label: string; sub?: string; tag?: string; href: string }
+
+export type SearchSource = {
+  kind: SearchKind
+  order: number
+  /** `policy.ts` 의 `can*`. 그 목록을 볼 수 없으면 묶음이 오지 않는다 */
+  can?: (ctx: Ctx) => boolean
+  /**
+   * **지연 로더** — 조각 · 스케줄 작업과 같은 방식(slot.ts 가 service 를 정적으로 import 하지 않는다). 받은 `q` 는 다듬은
+   * 검색어이고 `limit` 건까지 돌려준다. **검색어를 로그에 남기지 않는다**(절대 규칙 9 — 이름이 들어갈 수 있다).
+   */
+  load: (ctx: Ctx, q: string, limit: number) => Promise<SearchHit[]>
+}
+
+export type SearchGroup = { kind: SearchKind; label: string; hits: SearchHit[] }
 
 /**
  * 조각의 자리. **core 가 정한 이름만 쓴다** — 자리를 늘릴 때 여기 먼저 적는다(04-architecture).
@@ -343,6 +368,30 @@ export function allJobs(): Job[] {
 
 export function layerOf(id: string): number | null {
   return slots.find((s) => s.id === id)?.layer ?? null
+}
+
+/**
+ * 전체 검색(screens "전체 검색", 04-architecture `search`, 단계 U-10). 검색어를 다듬어 두 글자에 못 미치면 찾지 않는다.
+ * 볼 수 있는 묶음마다 `SEARCH_LIMIT` 건까지, 묶음 순서대로. **한 묶음이 실패하면 그 묶음만 비운다** — `panelsOf` 와 같다.
+ * 로그에는 묶음 종류와 오류 이름 · 코드만 남긴다 — 검색어 · 오류 본문(질의 값이 들어갈 수 있다)은 남기지 않는다.
+ */
+export async function searchOf(ctx: Ctx, raw: string | null | undefined): Promise<SearchGroup[]> {
+  const q = normalizeSearch(raw)
+  if (!q) return []
+  const sources = slots
+    .flatMap((s) => s.search ?? [])
+    .filter((x) => !x.can || x.can(ctx))
+    .sort((a, b) => a.order - b.order)
+  const groups = await Promise.all(sources.map(async (s): Promise<SearchGroup | null> => {
+    try {
+      const hits = (await s.load(ctx, q, SEARCH_LIMIT)).slice(0, SEARCH_LIMIT)
+      return hits.length > 0 ? { kind: s.kind, label: SEARCH_KINDS[s.kind], hits } : null
+    } catch (e) {
+      log.warn({ kind: s.kind, ...errFields(e) }, '전체 검색 묶음을 찾지 못했다')
+      return null
+    }
+  }))
+  return groups.filter((g): g is SearchGroup => g !== null)
 }
 
 /** 그 자리에 끼울 조각 — 볼 수 있는 것만, 순서대로. 화면은 `core/ui/panels.tsx` 의 `Panels` 로 그린다. */

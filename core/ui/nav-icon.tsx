@@ -4,7 +4,7 @@ import type { NavIcon } from '@/core/domain/nav'
  * 사이드바 · 프로필 메뉴의 그림(화면 시안 v1.6 `docs/design/mockup/v2/Main.html`). 선 그림 하나이고
  * 색은 글자색(`currentColor`)을 따른다 — 토큰 밖의 색을 쓰지 않는다.
  */
-const PATHS: Record<NavIcon | 'password' | 'logout' | 'bell' | 'chevron', React.ReactNode> = {
+const PATHS: Record<NavIcon | 'password' | 'logout' | 'bell' | 'chevron' | 'search', React.ReactNode> = {
   dashboard: (
     <>
       <rect x="3" y="3" width="7" height="7" rx="1.5" />
@@ -93,6 +93,12 @@ const PATHS: Record<NavIcon | 'password' | 'logout' | 'bell' | 'chevron', React.
     </>
   ),
   chevron: <path d="M6 9l6 6 6-6" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5" />
+    </>
+  ),
 }
 
 export type IconName = keyof typeof PATHS
