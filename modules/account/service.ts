@@ -11,7 +11,8 @@ import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { listOwnChanges, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { notify } from '@/core/app/notify'
 import {
-  assertManagerCandidate, listManagerCandidateIds, managerReasonOf, recordManagerChange, reportManagerAction, reportManagerReject,
+  REASON_RECEIVER_LEFT, assertManagerCandidate, listManagerCandidateIds, managerReasonOf, recordManagerChange, reportManagerAction,
+  reportManagerAutoCancel, reportManagerReject,
 } from '@/core/app/access/manager'
 import { money } from '@/core/infra/money'
 import {
@@ -2012,3 +2013,64 @@ export async function runJobDefaultRequests(now: Date = new Date()): Promise<{ c
   return { cancelled, created, on: true }
 }
 
+
+// ── 받는 사람이 퇴사하면 관리 책임 이관 대기를 거둠 (03-flows 21, 리뷰 34 · 단계 U-8b) ──────────────────
+
+/**
+ * 스케줄 작업 `account-manager-pending`(10분마다, 05-operations). **받는 사람이 퇴사(`LEFT`)했으면** 소프트웨어의
+ * `managerPendingId` · 공용 계정의 `sharedAccountResponsiblePendingId` 를 비우고 `permission_change(MANAGER · 취소)` 를 시스템으로
+ * (`changedBy` 비움 · `source = SYSTEM`, 사유 "받는 사람 퇴사") 같은 트랜잭션에 남긴다. 커밋 뒤 최고 관리자 전원에게 알린다.
+ * **지금 관리 책임자 · 책임자는 그대로**, 휴직은 거두지 않는다. 객체 하나가 한 트랜잭션이고, 그 사이 대기가 바뀌었으면 건드리지 않는다.
+ * 자산의 대기 칸은 `lifecycle` 의 `asset-manager-pending` 이 거둔다 — 한 작업이 남의 표를 비우지 않는다.
+ */
+export async function runAccountManagerPendingCleanup(): Promise<{ cancelled: number }> {
+  const [software, shared] = await Promise.all([
+    prisma.software.findMany({
+      where: { managerPendingId: { not: null } }, select: { id: true, name: true, managerId: true, managerPendingId: true },
+    }),
+    prisma.softwareAccount.findMany({ where: { sharedAccountResponsiblePendingId: { not: null } }, select: SHARED_ROW }),
+  ])
+  const ids = [...software.map((s) => s.managerPendingId!), ...shared.map((a) => a.sharedAccountResponsiblePendingId!)]
+  if (ids.length === 0) return { cancelled: 0 }
+  const states = await listPersonJobs(SYSTEM_CTX, ids)
+  const left = (id: string | null) => id !== null && states.get(id)?.status === 'LEFT'
+  let cancelled = 0
+
+  for (const sw of software.filter((s) => left(s.managerPendingId))) {
+    const done = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.software.updateMany({
+        where: { id: sw.id, managerPendingId: sw.managerPendingId }, data: { managerPendingId: null, version: { increment: 1 } },
+      })
+      if (count === 0) return false
+      await recordManagerChange(tx, SYSTEM_CTX, {
+        object: 'software', id: sw.id, label: sw.name, step: 'CANCEL', reason: REASON_RECEIVER_LEFT, system: true,
+        before: { managerId: sw.managerId, pendingId: sw.managerPendingId },
+        after: { managerId: sw.managerId, pendingId: null },
+      })
+      return true
+    })
+    if (!done) continue
+    cancelled += 1
+    await reportManagerAutoCancel({ id: sw.id, label: sw.name })
+  }
+
+  for (const a of shared.filter((x) => left(x.sharedAccountResponsiblePendingId))) {
+    const done = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.softwareAccount.updateMany({
+        where: { id: a.id, sharedAccountResponsiblePendingId: a.sharedAccountResponsiblePendingId },
+        data: { sharedAccountResponsiblePendingId: null, version: { increment: 1 } },
+      })
+      if (count === 0) return false
+      await recordManagerChange(tx, SYSTEM_CTX, {
+        object: 'shared', id: a.id, label: a.software.name, step: 'CANCEL', reason: REASON_RECEIVER_LEFT, system: true,
+        before: { managerId: a.sharedAccountResponsibleId, pendingId: a.sharedAccountResponsiblePendingId },
+        after: { managerId: a.sharedAccountResponsibleId, pendingId: null },
+      })
+      return true
+    })
+    if (!done) continue
+    cancelled += 1
+    await reportManagerAutoCancel({ id: a.id, label: sharedLabel(a) })
+  }
+  return { cancelled }
+}
