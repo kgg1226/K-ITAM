@@ -131,7 +131,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | 앱이 만든 알림 한 건 | `notification` (`notification_log`) | 알림 | message, alert(운영 경보와 섞인다) |
 | 알림의 종류 | `kind` (`NotifyKind`) | 종류 | type, category |
 | 한 계정에 들어온 알림의 자리 | `inbox` (`notification_inbox`) | 알림함 | mailbox, feed |
-| 시스템 운영자가 정한, 그 종류를 받는 계정 | `receiver` (`notification_receiver`) | 받는 계정 | subscriber, assignee(계정 "할당" 과 섞인다) |
+| 최고 관리자가 정한, 그 종류를 받는 계정 | `receiver` (`notification_receiver`) | 받는 계정 | subscriber, assignee(계정 "할당" 과 섞인다) |
 | 그 종류를 받을 수 있는 역할인가 | `canReceiveNotification` | 받을 수 있는 역할 | — |
 | 읽은 시각 | `readAt` | 읽음 · 안 읽음 | seen, checked |
 | Slack 으로도 보낼 종류 | `notifyChannels.slack` | Slack | critical(무엇이 중요한지는 이 목록이 정한다) |
@@ -149,7 +149,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | 파기 전의 퇴사를 재직으로 되돌림(R-23) | `revertPersonLeft` (`PERSON_STATUS`) | 퇴사 되돌리기 | rehire(파기한 뒤 새 사람으로 등록하는 것과 섞인다), restore(복구 명령의 말이다), reactivate |
 | 퇴사를 되돌려 로그인 막음을 지움 | `unlockLoginOfPerson` (`LOGIN_UNLOCK`) | 막음 풀림 | unban |
 
-"파기" 와 "정리" 를 섞지 않는다. 정리(`*_PURGE`)는 보관 기간이 지난 **기록 표의 줄을 지우는** 예약 작업이고, 파기는 **사람 행을 가리는** 시스템 운영자의 동작이다.
+"파기" 와 "정리" 를 섞지 않는다. 정리(`*_PURGE`)는 보관 기간이 지난 **기록 표의 줄을 지우는** 예약 작업이고, 파기는 **사람 행을 가리는** 최고 관리자의 동작이다.
 
 ## 분류 옮기기 (2026-11-19, 03-flows 20)
 
@@ -206,7 +206,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `LoginResult` | `BLOCKED` | 거부 | 맞게 넣었으나 IP 제한이나 차단으로 막았다 |
 | `PersonStatus` | `ACTIVE` | 재직 | 일하고 있다 |
 | `PersonStatus` | `ON_LEAVE` | 휴직 | 쉬는 중이고 돌아온다. 자산과 계정을 그대로 둔다 |
-| `PersonStatus` | `LEFT` | 퇴사 | 떠났다. 파기 전에는 시스템 운영자가 사유를 적고 재직으로 되돌릴 수 있다(R-23). 파기한 뒤에는 되돌리지 않는다 |
+| `PersonStatus` | `LEFT` | 퇴사 | 떠났다. 파기 전에는 최고 관리자가 사유를 적고 재직으로 되돌릴 수 있다(R-23). 파기한 뒤에는 되돌리지 않는다 |
 | `ChangeAction` | `CREATE` | 생성 | 새로 만들었다 |
 | `ChangeAction` | `UPDATE` | 편집 | 있는 것을 고쳤다 |
 | `ChangeAction` | `DELETE` | 삭제 | 지웠다 |

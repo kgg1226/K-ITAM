@@ -371,7 +371,7 @@ export const canRunAudit = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 /** CSV 가져오기 — 올리기·미리보기·적용·버리기. 폐기 행은 따로 canDisposeAsset 을 본다. */
 export const canImportAssets = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 
-/** 가져오기 되돌리기. 여러 자산을 한 번에 되돌리므로 시스템 운영자만(위 표). */
+/** 가져오기 되돌리기. 여러 자산을 한 번에 되돌리므로 최고 관리자만(위 표). */
 export const canRevertImport = (ctx: Ctx) => isSuperadmin(ctx)
 
 /** IP 제한이 이 사용자에게 걸리는가. 최고 관리자는 늘, 그 밖에는 최고 관리자가 지정한 사람(03-flows 2 · 03-decisions 7-8). */
@@ -383,7 +383,7 @@ export const canSetIpRestriction = (ctx: Ctx) => isSuperadmin(ctx)
 /** 새 기기 로그인을 알릴 계정. 추가 확인 대신 알린다(03-flows 1). */
 export const notifiesNewDevice = (ctx: Ctx) => isSuperadmin(ctx)
 
-/** IP 제한 설정(허용 목록·켜기·끄기·확인). 시스템 운영자만 — IP 제한이 시스템 운영자에게만 걸린다. */
+/** IP 제한 설정(허용 목록·켜기·끄기·확인). 최고 관리자만 — IP 제한이 최고 관리자에게만 걸린다. */
 export const canManageIpGuard = (ctx: Ctx) => isSuperadmin(ctx)
 
 /** 자동 차단 해제와 영구 전환. 두 조치 모두 수행자와 시각이 남는다(03-flows 3). */
@@ -422,7 +422,7 @@ export const canReadDirectory = (_ctx: Ctx) => true
 /** 임직원 등록·수정, 조직·직무 편집은 ADMIN 이상. */
 export const canManageDirectory = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 
-/** 퇴사 처리 · 퇴사 되돌리기 · 파기는 시스템 운영자만. 파기는 되돌릴 수 없다. */
+/** 퇴사 처리 · 퇴사 되돌리기 · 파기는 최고 관리자만. 파기는 되돌릴 수 없다. */
 export const canMarkPersonLeft = (ctx: Ctx) => isSuperadmin(ctx)
 ```
 
