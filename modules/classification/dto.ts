@@ -64,3 +64,15 @@ export type ClassMoveImpactDto = {
   /** 막는 까닭. null 이면 옮길 수 있다. 화면의 말은 locales 의 `moveBlocked`. */
   blocked: 'INTO_ITSELF' | 'SAME_PARENT' | 'TOO_DEEP' | 'PARENT_HAS_ASSETS' | null
 }
+
+/** 기본 속성 템플릿 한 줄(03-flows 23). 코드의 상수(`templates.ts`)이고 화면으로 그대로 보낸다. */
+export type AttrTemplateAttrDto = { key: string; label: string; type: AttrType; required: boolean; options: string[] | null }
+
+/** 기본 속성 템플릿 하나 — 이름과 줄들. */
+export type AttrTemplateDto = { name: string; attrs: AttrTemplateAttrDto[] }
+
+/**
+ * 속성 정의 화면의 템플릿 패널이 받는 것. `existing` 은 지금 분류에서 고를 수 없는 키 — 값이 null 이면 이 분류에 이미 있고,
+ * 글자면 그 상위 분류에서 물려받았다.
+ */
+export type AttrTemplatePanelDto = { classId: string; className: string; templates: AttrTemplateDto[]; existing: Record<string, string | null> }
