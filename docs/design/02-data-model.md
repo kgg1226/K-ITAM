@@ -34,7 +34,7 @@
 | eolUntil | date? | 내용연수. 상태가 아님 |
 | holderId | uuid? | person |
 | purchasePrice | bigint? | **개별 구매가**(원, 2026-11-24, 03-decisions 7-3). 이 자산을 가리키는 일회성 구매 계약이 **없을 때만** 쓴다. 계약을 연동하면 값은 그대로 두되 쓰지 않는다 — 연동을 풀면 다시 쓰인다. 쓰고 고치는 것은 `cost` 의 "구매 정보" 조각이며 `cost` 수정 권한이 있어야 한다(07-permissions). 바꾸면 `asset_event`(`FIELD_CHANGE` — 03-flows 의 이력 종류 목록, 전 · 후에 자산 전체)에 남는다. 쓰기는 core 창구 `core/app/asset/purchase.ts` 다(단계 U-7) |
-| purchasedAt | date? | 개별 구매일. 위와 같다 |
+| purchasedAt | date? | 개별 취득일(화면 · CSV 이름 "취득일", 2026-11-25). 위와 같다 |
 | managerId | uuid? | person. **관리 책임자**(2026-11-23, 03-decisions U-9). 맡은 사람은 이 자산을 수정·할당·회수할 수 있다(07-permissions). 바꾸면 `asset_event`(`MANAGER_CHANGE`)에 남는다. 맡은 사람이 퇴사해도 **비우지 않는다** — 자산 목록의 "관리 책임자 재지정 필요" 거르기에 올라온다(03-flows 10 "퇴사와 계정 회수" 와 같은 방식) |
 | managerPendingId | uuid? | person. **이관을 기다리는 관리 책임자**(2026-11-24, 03-decisions 8-3). 최고 관리자가 지정하면 여기에 들어가고, 받는 사람이 "이관 확인" 을 누르면 `managerId` 로 옮기고 비운다. 그 전까지는 지금 관리 책임자가 그대로 맡는다(03-flows 21 "관리 책임자 지정과 이관 확인") |
 | ciaC / ciaI / ciaA | int | 1~3 |
@@ -477,7 +477,7 @@ id, contractId, paidAt, amountForeign, currency, **fxRate**, **fxSource**, amoun
 
 | 종류 | 고정 시점 |
 |---|---|
-| IT 자산 | 구매일 |
+| IT 자산 | 취득일 |
 | 연간 계약 | 갱신일 |
 | 월간 자동 결제 | 결제일 |
 

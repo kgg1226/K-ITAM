@@ -108,7 +108,7 @@
 | 할당·해제 요청 보내기 | **자기 것만** (직무 기본 라이선스 요청은 시스템이 만든다 — 03-flows 21) | — |
 | 비용 조회 · 소프트웨어 현황의 비용 열 · 대시보드 비용 | — | `cost` 조회 |
 | 계약 등록·수정 | — | `cost` 수정 (지우기는 `cost` 삭제) |
-| 자산의 개별 구매가 · 구매일 쓰기 (자산 상세 "구매 정보") | — | `cost` 수정, 그 자산의 구매가(`cost.purchase`)가 보일 때. 구매 계약이 연동된 자산은 막는다(03-decisions 7-3, 단계 U-7) |
+| 자산의 개별 구매가 · 취득일 쓰기 (자산 상세 "구매 정보") | — | `cost` 수정, 그 자산의 구매가(`cost.purchase`)가 보일 때. 구매 계약이 연동된 자산은 막는다(03-decisions 7-3, 단계 U-7) |
 | 임직원 조회 | 전체 (이메일·직무는 정보 공개 범위가 거른다) | — |
 | 전체 검색 (`/api/search`, 상단 칸) | 전체 — 묶음(자산 · 사람 · 소프트웨어)마다 **그 목록과 같은 조회 권한 · 정보 공개 범위**로 거른다. 숨긴 칸(일련번호 · 사용자 이름 · 이메일)으로는 찾지 않고, 파기한 사람은 찾지 않는다(2026-11-25 단계 U-10) | — (`canReadAsset` · `canReadDirectory` · `canReadSoftware` 를 묶음마다) |
 | 임직원 등록·수정 · 조직 편집 | — | `directory` 수정 |
@@ -161,7 +161,7 @@
 | | 계약 금액 · 월 환산 `cost.amount` | 숨김 | 숨김 | cost | cost |
 | 하드웨어 자산 | 사용자 이름 `asset.holder` — 본인 자산은 늘 보임, 숨기면 사용자 id 도 뺀다, 임직원 목록의 보유 자산 수도 따른다 | 숨김 | 보임 | asset | lifecycle |
 | | 일련번호 `asset.serial` | 숨김 | 보임 | asset | lifecycle |
-| | 구매가 · 구매일 `cost.purchase` (계약 연동 · 개별 입력 모두) | 숨김 | 숨김 | cost | cost |
+| | 구매가 · 취득일 `cost.purchase` (계약 연동 · 개별 입력 모두) | 숨김 | 숨김 | cost | cost |
 | | 상세 정보(분류별 속성) `asset.attrs` | 보임 | 보임 | asset | lifecycle |
 | 공용 계정 | 로그인 아이디 `shared.loginId` | 숨김 | 보임 | software | account |
 | | 접근자 명단 `shared.access` | 숨김 | 보임 | software | account |
