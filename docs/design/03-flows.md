@@ -1028,7 +1028,7 @@ flowchart LR
 | 이관 확인 | 받는 사람이 알림을 눌러 객체 화면으로 가면 "관리 책임 이관 요청 — 확인 / 거절" 상자가 보인다(대기 칸이 자기 `personId` 일 때만). 확인하면 대기 칸을 관리 책임자 칸으로 옮기고 비운다. `permission_change`(단계 "확인")와 객체 이력(자산은 `asset_event` 의 `MANAGER_CHANGE`, 소프트웨어는 `change_log` 의 `SOFTWARE_MANAGER_CHANGE`, 공용 계정은 `SHARED_RESPONSIBLE_CHANGE`)을 한 트랜잭션에 남긴다. **공용 계정은 받는 사람이 접근자 명단을 함께 적어야 확인한다**(11, 05-questions U5-9 (ㄱ)) |
 | 거절 | 대기 칸을 비우고 `permission_change`(단계 "거절")를 남긴다. 커밋 뒤 최고 관리자 전원에게 `MANAGER_ACTION` 을 보낸다 |
 | 취소 | 최고 관리자가 대기 중인 지정을 거둔다. `permission_change`(단계 "취소") |
-| 받을 수 없는 사람 | 로그인 계정이 없거나 `personId` 가 이어지지 않았거나 재직(`ACTIVE` · `ON_LEAVE`)이 아니면 지정할 수 없다(05-questions U5-1). 대기 중에 퇴사하면 `account-default-requests` 와 같은 정리 작업이 대기 칸을 비운다 |
+| 받을 수 없는 사람 | 로그인 계정이 없거나 `personId` 가 이어지지 않았거나 재직(`ACTIVE` · `ON_LEAVE`)이 아니면 지정할 수 없다(05-questions U5-1). **대기 중에 받는 사람이 퇴사(`LEFT`)하면 대기 칸을 가진 모듈의 10분 작업이 거둔다**(2026-11-25, 리뷰 34 · 단계 U-8b) — 자산은 `lifecycle` 의 `asset-manager-pending`, 소프트웨어 · 공용 계정은 `account` 의 `account-manager-pending`. 한 작업이 남의 표를 비우지 않는다. 대기 칸을 비우고 `permission_change`(`MANAGER`, 단계 "취소", `changedBy` 비움 · `source = SYSTEM`, 사유 "받는 사람 퇴사")를 같은 트랜잭션에 남기고, 커밋 뒤 최고 관리자 전원에게 `MANAGER_ACTION`("이관 대기 자동 취소 — {객체} · 받는 사람 퇴사"). 지금 관리 책임자는 그대로이고, 휴직은 거두지 않는다 |
 
 - 확인 판정은 `canAcceptManager(ctx, o)` = `o.managerPendingId === ctx.personId` 하나다(07-permissions "코드"). 권한 항목과 관계없다.
 - `MANAGER_TRANSFER` 는 받는 사람 한 명에게만 가고 끌 수 없다. 03-flows 17 "단계 U 에서 더할 알림" 에 줄이 있다.

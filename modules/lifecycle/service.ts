@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import { reposIn, unitOfWork } from '@/core/infra/prisma/asset-repo'
-import type { Ctx } from '@/core/domain/auth/ctx'
+import { SYSTEM_CTX, type Ctx } from '@/core/domain/auth/ctx'
 import {
   canAcceptManager, canAssignManager, canDeleteAttachment, canDisposeAsset, canReadAsset, canReadAttachment, canRegisterAsset,
   canSeeField, canSeeFullAssetHistory, canWriteAsset, canWriteAttachment,
@@ -18,10 +18,11 @@ import { errFields, log } from '@/core/infra/log'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { notify } from '@/core/app/notify'
 import {
-  assertManagerCandidate, listManagerCandidateIds, managerReasonOf, recordManagerChange, reportManagerAction, reportManagerReject,
+  REASON_RECEIVER_LEFT, assertManagerCandidate, listManagerCandidateIds, managerReasonOf, recordManagerChange, reportManagerAction,
+  reportManagerAutoCancel, reportManagerReject,
 } from '@/core/app/access/manager'
 import { assertLeafClass, getClassCode, getClassPath, listResolvedAttrDefs, validateAttrs } from '@/modules/classification/reads'
-import { actorLabelerFor, getAssignTarget, listAssignablePeople } from '@/modules/directory/reads'
+import { actorLabelerFor, getAssignTarget, listAssignablePeople, listPersonJobs } from '@/modules/directory/reads'
 import type {
   AssetDetailDto, AssetRowDto, AttachmentDto, DashboardDto, IncidentStatus, ManagerCandidateDto, OpStatus, PersonAssetDto,
 } from './dto'
@@ -555,6 +556,37 @@ export async function assignAssetManager(ctx: Ctx, input: { assetId: string; per
     targetId: a.id,
     toPersonIds: [input.personId],
   })
+}
+
+/**
+ * 스케줄 작업 `asset-manager-pending`(10분마다, 05-operations, 03-flows 21, 단계 U-8b). **받는 사람이 퇴사(`LEFT`)했으면** 이관 대기
+ * 칸(`asset.managerPendingId`)을 비우고 `permission_change(MANAGER · 취소)` 를 시스템으로(`changedBy` 비움 · `source = SYSTEM`, 사유
+ * "받는 사람 퇴사") 같은 트랜잭션에 남긴다. 커밋 뒤 최고 관리자 전원에게 알린다. **지금 관리 책임자는 그대로**, 휴직은 거두지 않는다.
+ * 자산 하나가 한 트랜잭션이다 — 그 사이 확인 · 거절 · 취소로 대기가 바뀌었으면(받는 사람이 다르면) 건드리지 않는다.
+ */
+export async function runAssetManagerPendingCleanup(): Promise<{ cancelled: number }> {
+  const rows = await prisma.asset.findMany({ where: { managerPendingId: { not: null } }, select: MANAGER_ROW })
+  if (rows.length === 0) return { cancelled: 0 }
+  const states = await listPersonJobs(SYSTEM_CTX, rows.map((r) => r.managerPendingId!))
+  let cancelled = 0
+  for (const r of rows.filter((x) => states.get(x.managerPendingId!)?.status === 'LEFT')) {
+    const done = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.asset.updateMany({
+        where: { id: r.id, managerPendingId: r.managerPendingId }, data: { managerPendingId: null, version: { increment: 1 } },
+      })
+      if (count === 0) return false
+      await recordManagerChange(tx, SYSTEM_CTX, {
+        object: 'asset', id: r.id, label: labelOf(r), step: 'CANCEL', reason: REASON_RECEIVER_LEFT, system: true,
+        before: { managerId: r.managerId, pendingId: r.managerPendingId },
+        after: { managerId: r.managerId, pendingId: null },
+      })
+      return true
+    })
+    if (!done) continue
+    cancelled += 1
+    await reportManagerAutoCancel({ id: r.id, label: labelOf(r) })
+  }
+  return { cancelled }
 }
 
 /** 대기 중인 지정을 거둔다 — 최고 관리자만. `permission_change(MANAGER · 취소)`. */
