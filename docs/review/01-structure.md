@@ -1777,3 +1777,18 @@ PR #60 에 첫 초안 `modules/cost/dash-rules.ts`(284줄)가 stash 에서 되�
 > **리뷰 37 확인(2026-11-25) — PR #74 단계 U-9 CSV 예시 파일.** 가지 `d603adb` 에서 다시 돌렸다: `tsc` 0 · `test:arch` 147 · `npm test` 575 · CI `test` 통과 · 충돌 없음. 새 파일은 모두 불린다(`import-steps` · `import-template` 은 `import-list` · `import-preview` 가, `api/template` 은 `app/` re-export 가). 05-questions U9-1 · U9-2 와 대조했다 — 예약 키는 `_` 를 빼고 소문자로, 라벨은 공백을 빼고 소문자로 비교하고, 만들 때 · 라벨 고칠 때 막으며 이미 있는 정의는 지우지 않는다. 빼는 칸은 여섯(관리 책임자 · 구매가 · 구매일 추가). 예시 행(`예시-`)은 판정하지 않고 세어 보이고, 진짜 자산번호로는 막는다. 내려받기는 `canImportAssets` 로 07 내려받기 표에 있다(객체 단위 인가 네 지점 — 절대 규칙 7). 화면 캡처는 시안 `ImportCsv.png` 와 자리가 같다. **PR 이 읽은 여덟은 모두 받아들인다.** ③ 숫자 · 예/아니요 속성이 CSV 에서 늘 오류였던 결함(7-C 부터)을 찾아 고친 것은 이 단계의 큰 수확이다. 새 지적은 없다. step-U 의 작업은 U-10(전체 검색) · U-11(기본 속성 템플릿)이 남았다 — U-10 은 기획이 설계를 먼저 적는다.
 
 > **리뷰 38 확인(2026-11-25) — PR #77 단계 U-11 기본 속성 템플릿.** 가지 `bccde49` 에서 다시 돌렸다: `tsc` 0 · `test:arch` 152 · `npm test` 580 · CI `test` 통과 · 충돌 없음. 새 파일은 모두 불린다(`templates.ts` 는 `service.ts` 가, `attr-templates.tsx` 는 `attr-list.tsx` 가, `api/attr-templates.ts` 는 `app/` re-export 가). 03-flows 23 과 대조했다 — 템플릿 여덟은 코드의 상수이고 가드가 문서 표와 이름 · 키 · 라벨 · 형식 · 필수 · 선택지 수까지 맞춘다. 예약 키 · 라벨(U-9)과 비밀 값 칸도 가드가 막는다. 고른 줄은 한 트랜잭션에 `attr_def` 와 `ATTR_CREATE`(`after.template`)를 함께 만들고, 그 사이 키가 생기면 하나도 만들지 않는다. 화면 캡처가 시안 `Attributes.png` 의 패널과 같다. **PR 이 정한 여섯은 모두 받아들인다** — 템플릿 이름은 시안의 칩("소프트웨어")보다 03-flows 23("소프트웨어 (설치형)")이 정본이다. 새 지적은 없다. step-U 에 남은 작업은 U-10(전체 검색) 하나다.
+
+## R-28 · 전체 검색의 DB 시험이 `tests/` 바로 아래에 있다
+
+**상태**: 열림 — 리뷰 39 가 올렸다(2026-11-25, PR #79) · **중요도**: 하 (동작은 맞다. core 의 DB 시험은 모두 `tests/app/` 에 있는데 이 파일만 다른 자리다) · **설계 변경**: 없음
+
+### 무엇
+
+PR #79 의 `tests/search.db.test.ts` 는 core 의 `searchOf` 와 모듈 셋을 함께 보는 DB 시험이다. 같은 성격의 시험(`visibility` · `settings` · `session` · `permissions`)은 모두 `tests/app/` 에 있고, `tests/` 바로 아래에는 시험 파일이 없다(도우미 `ctx.ts` 뿐). 자리가 하나 어긋나면 다음 시험도 그 자리를 따라간다.
+
+### 완료 조건
+
+- `tests/search.db.test.ts` → `tests/app/search.db.test.ts`. 05-test 의 그 줄도 고친다.
+- CLAUDE.md "작업 방식"대로 다음 작업을 시작하기 전에 작은 PR 하나로 닫는다.
+
+> **리뷰 39 확인(2026-11-25) — PR #79 단계 U-10 전체 검색.** 가지 `03b2f3e` 에서 다시 돌렸다: `tsc` 0 · `test:arch` 152 · `npm test` 583 · CI `test` 통과 · 충돌 없음. 새 파일은 모두 불린다(`global-search.tsx` 는 `top-bar.tsx` 가, `core/domain/search.ts` 는 `slots.ts` · 화면이, `app/api/search/route.ts` 는 라우트). step-U U-10 묶음 표와 대조했다 — 자산은 일련번호를 `asset.serial`, 사용자 이름을 `asset.holder` 가 보일 때만 `OR` 에 넣고(직접 읽음), 사람은 이메일을 `person.email` 이 보일 때만, 파기한 사람은 뺀다. 묶음은 지연 로더이고 한 묶음이 던지면 그 묶음만 빈다. 로그에는 묶음 종류와 오류 이름 · 코드만 남아 검색어도 오류 본문도 없다 — 설계("검색어를 남기지 않는다")보다 한 걸음 더 막았다. 응답은 `private, no-store`. 캡처는 screens "전체 검색" 줄대로 경로 오른쪽 · 종 왼쪽이다. **PR 이 정한 여섯은 모두 받아들인다** — ② 일련번호 검색은 열 단위라 자기 자산의 일련번호도 일반 사용자는 못 찾는 것은 자산 목록 검색과 같다. 새 지적 1건 — **R-28**(시험 파일 자리). 이로써 step-U 의 작업(U-1 ~ U-11, U-5b · U-6a · U-7b · U-8b)이 모두 들어왔다.
