@@ -237,6 +237,39 @@ main { padding: 28px 32px 48px; min-width: 0; }
 /* 단추 다섯(↑ ↓ 수정 옮기기 삭제)이 한 줄에 들어가는 폭. 표의 최소 폭(680px)에서도 잘리지 않게 맞춘다. */
 .classification__actions { text-align: right; white-space: nowrap; width: 43%; }
 
+.attr-def__tools { display: flex; justify-content: flex-end; margin: 0 0 8px; }
+.attr-def__empty--box { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; border: 1px dashed var(--bd2); border-radius: 10px; }
+.attr-def__empty--box p { flex: 1 1 260px; margin: 0; }
+/* 기본 속성 템플릿 패널(03-flows 23, 시안 Attributes) — 오른쪽에 붙는다 */
+.attr-tpl {
+  position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, 100vw); z-index: 40; background: var(--bg);
+  border-left: 1px solid var(--bd2); box-shadow: -12px 0 32px var(--shadow); display: flex; flex-direction: column;
+}
+.attr-tpl__head { display: flex; align-items: center; gap: 8px; padding: 16px 18px; border-bottom: 1px solid var(--bd); }
+.attr-tpl__head .btn { margin-left: auto; }
+.attr-tpl__body { flex: 1; overflow: auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 12px; }
+.attr-tpl__body .form-help { margin: 0; }
+.attr-tpl__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.attr-tpl__chip {
+  height: 28px; padding: 0 10px; border: 1px solid var(--bd2); border-radius: 999px; background: var(--bg);
+  font: inherit; font-size: 12px; color: var(--tx2); cursor: pointer;
+}
+.attr-tpl__chip.on { background: var(--a700); border-color: var(--a700); color: var(--on-a); font-weight: 600; }
+.attr-tpl__sum { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.attr-tpl__all { margin-left: auto; border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--a700); cursor: pointer; }
+.attr-tpl__all:disabled { color: var(--tx3); cursor: default; }
+.attr-tpl__rows { list-style: none; margin: 0; padding: 0; }
+.attr-tpl__row {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; align-items: center;
+  padding: 7px 0; border-bottom: 1px solid var(--bd); font-size: 12.5px;
+}
+.attr-tpl__row:last-child { border-bottom: 0; }
+.attr-tpl__row label { display: flex; flex-direction: column; gap: 1px; cursor: pointer; }
+.attr-tpl__row.dis { color: var(--tx3); }
+.attr-tpl__row.dis label { cursor: default; }
+.attr-tpl__key { font-family: var(--mono); font-size: 11.5px; color: var(--tx3); }
+.attr-tpl__foot { padding: 14px 18px; border-top: 1px solid var(--bd); display: flex; align-items: center; gap: 8px; }
+.attr-tpl__foot .btn:first-of-type { margin-left: auto; }
 .attr-def__table th:nth-child(1) { width: 18%; }
 .attr-def__table th:nth-child(2) { width: 20%; }
 .attr-def__table th:nth-child(3) { width: 22%; }
