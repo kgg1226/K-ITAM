@@ -81,11 +81,21 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_DB: ${POSTGRES_DB}
       PGPASSWORD: ${POSTGRES_PASSWORD}
-      BACKUP_S3_URI: ${BACKUP_S3_URI}
-      BACKUP_S3_REGION: ${BACKUP_S3_REGION}
+      # 백업 위치(03-decisions ⑫, 01-structure R-31) — s3(기본) · local. 값의 뜻은 backup/env.sh
+      BACKUP_TARGET: ${BACKUP_TARGET:-s3}
+      BACKUP_S3_URI: ${BACKUP_S3_URI:-}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      # S3 자격 증명 — AWS 가 아닌 서버(S3 호환 저장소)에서만 .env 에 적는다. AWS 에서는 비운다(인스턴스 역할).
+      # 비어 있으면 backup/env.sh 가 변수를 지워 AWS CLI 가 인스턴스 역할로 넘어가게 한다
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      BACKUP_LOCAL_DIR: /backups
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL}
     volumes:
       - ./certs:/certs:ro
+      # BACKUP_TARGET=local 일 때 덤프가 쌓이는 곳. 운영 디스크와 다른 디스크 · NAS 를 BACKUP_LOCAL_PATH 로 붙인다
+      - ${BACKUP_LOCAL_PATH:-./run/backups}:/backups
 
 volumes:
   pgdata:

@@ -1848,3 +1848,31 @@ PR #79 의 `tests/search.db.test.ts` 는 core 의 `searchOf` 와 모듈 셋을 �
 - e2e — 시드 계정은 임직원이 없어 이제 공용 계정을 만들지 못한다(설계대로). `e2e/helpers.ts` 의 `ensureAdminPerson` 이 같은 이메일의 임직원 "시험 관리자" 를 두고 권한 부여로 잇는다(이미 있으면 잇기만). `setup-flow` · `manager` 는 본인을 고르고, `manager` 에 "다른 사람을 고르면 만든 사람이 맡고 이관 대기" 한 건을 더했다.
 
 > **리뷰 42 확인(2026-11-26) — PR #89 R-30.** 가지 `df996fa` 에서 다시 돌렸다: `tsc` 0 · `test:arch` 152 · `npm test` 583 · CI `test` 통과 · 충돌 없음. 새 파일은 캡처 넷뿐이고, 새 함수 `listSharedResponsibleCandidates` 는 `shared-list.tsx` 가 `canManageAccount` 일 때만 부른다. 완료 조건과 대조했다 — ① 본인을 고르면 곧바로 맡고 `permission_change`(확인 · "공용 계정 만들기")가 만들기와 같은 트랜잭션이다. ② 다른 사람을 고르면 책임자는 만든 사람, 대기 칸에 고른 사람, 요청 기록은 같은 트랜잭션이고 `MANAGER_TRANSFER` 는 커밋 뒤다. 바꿀 때와 같은 `requestSharedTransferTx` · `notifySharedTransfer` 를 함께 쓴다(따로 만들지 않음). ③ `ctx.personId` 가 없으면 막고, 만든 사람 · 고른 사람 모두 `assertManagerCandidate`(재직 · 휴직 · 로그인 계정)를 거친다. ④ 칸 아래 안내 한 줄. ⑤ 시험 넷(셋 + 막는 것). 캡처도 같다. **R-30 을 닫는 것을 받아들인다.** 새 지적 없음. 캡처의 "접근 가능자2026-11-26"(ISO 날짜 · 띄어쓰기)과 밑줄 링크는 U-12a(날짜 · 링크 표기)가 고친다. 열린 지적은 R-31(백업 위치 — 03-decisions ⑫) 하나다.
+
+## R-31 · 백업이 AWS S3 에만 보낼 수 있다
+
+**상태**: 닫힘(2026-11-26, R-31 PR) — 2026-11-26 형운님이 "어떤 환경에서든 쓸 수 있게" 를 정했다(03-decisions ⑫) · **중요도**: 중 (지금 동작은 맞다. AWS 가 아닌 곳에 설치하면 백업 컨테이너가 시작하자마자 멈춘다) · **설계 변경**: `05-operations.md` "서버 구성" · "백업" — 이 기록과 함께 고쳤다
+
+### 무엇
+
+`deploy/backup/env.sh` 가 `BACKUP_S3_URI` · `BACKUP_S3_REGION` 을 필수로 받고, `backup.sh` · `verify.sh` · `upload.sh` · `restore.sh` 가 모두 `aws s3` 로만 보내고 받는다. S3 호환 저장소(주소가 다른 곳)도, 서버에 붙인 다른 디스크 · NAS 폴더도 고를 수 없다.
+
+### 완료 조건
+
+- `BACKUP_TARGET` 을 더한다 — `s3`(기본, 지금과 같음) · `local`. 값이 없거나 그 밖이면 시작할 때 멈추고 이유를 알린다(조용히 백업을 건너뛰지 않는다).
+- `s3` 는 `BACKUP_S3_ENDPOINT` 가 있으면 `--endpoint-url` 로 넘긴다(S3 호환 저장소). 자격 증명은 지금처럼 바깥(인스턴스 역할 또는 `AWS_ACCESS_KEY_ID` 류 환경변수)에서 받고 저장소 · 이미지에 넣지 않는다.
+- `local` 은 `BACKUP_LOCAL_DIR`(컨테이너에 붙인 볼륨)에 `daily/` · `predeploy/` 등 지금과 같은 자리로 쓰고, 30일 지난 파일을 backup 컨테이너가 지운다. `verify.sh` · `restore.sh` 도 같은 창구로 읽는다 — 보내기 · 받기 · 목록 · 지우기를 `env.sh` 의 함수 넷으로 모으고 스크립트는 그 함수만 부른다.
+- `deploy/compose.yml` · `env.example` 에 새 값을 적고(비밀은 적지 않는다), `deploy/README.md` 에 "AWS 가 아닐 때 — 이미지를 직접 빌드하거나 받아 `deploy.sh <이미지>` 로 배포, 백업은 `BACKUP_TARGET=local` 또는 S3 호환" 을 적는다.
+- `tests/arch/deploy.test.ts` 에 시험 — `BACKUP_TARGET` 이 `s3` · `local` 밖이면 멈춤, 스크립트가 `aws s3` 를 `env.sh` 밖에서 직접 부르지 않음.
+- `local` 로 덤프 → 검증 → 복원을 한 번 돌려 결과를 PR 에 적는다(로컬 Compose).
+- R-30 다음, U-12a 전에 작은 PR 하나로 닫는다.
+
+### 닫은 기록 (2026-11-26)
+
+- `deploy/backup/env.sh` 에 백업 위치 창구 넷 — `store_put` · `store_get` · `store_list`("<크기> <이름>", 이름 순) · `store_prune`. `BACKUP_TARGET` 은 `s3`(기본 — 값이 없으면 지금과 같다) · `local`. 그 밖이면 stderr 에 이유를 적고 경보를 보낸 뒤 멈춘다. `s3` 는 `BACKUP_S3_ENDPOINT` 가 있으면 `--endpoint-url` 로 넘기고, 보관 기간은 버킷 수명 주기 규칙에 맡긴다(`store_prune` 은 하는 일 없음). `local` 은 `BACKUP_LOCAL_DIR` 에 `.part` 로 쓴 뒤 이름을 바꿔(반쪽 파일이 "최근 덤프" 로 보이지 않게) 같은 `daily/` · `predeploy/` 자리에 둔다.
+- `backup.sh` · `upload.sh` · `verify.sh` · `restore.sh` 는 창구만 부른다. `backup.sh` 가 끝에 `store_prune daily 30` · `store_prune predeploy 30` 을 부른다. `restore.sh` 는 `backup:daily/<이름>` 을 받아 어느 위치든 같은 길로 꺼낸다(예전 `s3://…` 도 받는다).
+- `compose.yml` backup 에 `BACKUP_TARGET` · `BACKUP_S3_ENDPOINT` · `BACKUP_LOCAL_DIR=/backups` 와 볼륨 `${BACKUP_LOCAL_PATH:-./run/backups}:/backups`, `env.example` 에 새 값(비밀 없음), `deploy/README.md` 에 "AWS 가 아닐 때" 표.
+- 시험 — `tests/arch/deploy.test.ts` "백업 위치 창구": 스크립트가 `aws s3` 를 `env.sh` 밖에서 부르지 않음, 모르는 `BACKUP_TARGET` 은 멈춤(실제 셸로 `env.sh` 를 읽음), 값별 필수 칸, 값이 없으면 `s3`, `local` 의 보내기 · 목록 · 받기 · 30일 지우기 · S3 주소 거절. 앞의 둘은 심으면 빨강이었다.
+- 로컬 Compose(`postgres` · `backup` 만, `BACKUP_TARGET=local`)로 한 번 돌렸다 — `backup.sh daily` 1,461,276 bytes → `verify.sh` "목록 읽힘" → `restore.sh rehearsal backup:daily/…` **성공**(5초, 마이그레이션 32 · 표마다 행 수 확인). `BACKUP_TARGET=ftp` 이면 "s3 또는 local 이어야 한다" 와 경보 후 멈춤.
+- 리뷰 43(수정 후 병합) — 완료 조건 2 의 "자격 증명은 바깥에서" 가 AWS 가 아닌 서버에서는 길이 없었다. backup 서비스가 `.env` 의 `AWS_ACCESS_KEY_ID` · `AWS_SECRET_ACCESS_KEY` 를 받고(`env.example` 에 빈 두 줄 — "AWS 에서는 비운다"), `env.sh` 는 `s3` 일 때 빈 값을 지운다. 이미지 안의 AWS CLI 로 확인했다 — 둘 다 빈 글자면 "설정 안 됨" 으로 보고 다음 자리(인스턴스 역할)로 넘어가지만, 한쪽만 있으면 "Partial credentials" 로 실패한다. 그래서 한쪽만 적은 설정은 `env.sh` 가 시작할 때 이유와 경보를 남기고 멈춘다. 시험 둘(backup 이 두 값을 받음 · 빈 값은 지우고 한쪽만이면 멈춤)을 더했고, compose 의 한 줄을 지우면 빨강이었다.
+
