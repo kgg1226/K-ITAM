@@ -10,6 +10,7 @@ import { createClass } from '@/modules/classification/service'
 import { getAsset, registerAsset } from '@/modules/lifecycle/service'
 import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 import { Forbidden } from '@/core/domain/errors'
+import { showDate } from '@/core/ui/date'
 
 // 계정 표(user)는 cleanDb 가 지우지 않는다(시드의 시스템 운영자). 이 파일이 만든 것만 지운다.
 const IDS = ['u-actor-named', 'u-actor-noname']
@@ -107,5 +108,35 @@ describe('변경 이력의 상태 버튼 건수(03-decisions S-1, step-U U-12a)'
     // 기간 밖이면 0 — 목록과 같은 기간 조건을 쓴다
     expect((await countChangesByEntity(named, { to: '2000-01-01' })).total).toBe(0)
     await expect(countChangesByEntity(asUser('u-actor-noname'))).rejects.toBeInstanceOf(Forbidden)
+  })
+})
+
+describe('기간은 한국 날짜로 자른다 (리뷰 R-32)', () => {
+  // 한국 2026-11-26 00:30 = UTC 2026-11-25 15:30 — UTC 로 자르면 전날 기록이 된다
+  const KST_0030 = new Date('2026-11-25T15:30:00.000Z')
+  // 한국 2026-11-27 08:30 = UTC 2026-11-26 23:30 — UTC 로 자르면 11-26 에 들어온다
+  const NEXT_0830 = new Date('2026-11-26T23:30:00.000Z')
+
+  async function row(id: string, at: Date) {
+    await prisma.changeLog.create({
+      data: { entity: 'setting', entityId: id, type: 'SETTING_CHANGE', label: id, action: 'UPDATE', actorId: named.userId, source: 'ui', at },
+    })
+  }
+
+  it('한국 00:30 기록은 그날에 들고 전날에 들지 않는다 — 다음 날 08:30 은 그날에 들지 않는다. 목록 · 건수 · CSV 가 같다', async () => {
+    await row('r32-0030', KST_0030)
+    await row('r32-next', NEXT_0830)
+    const day26 = { from: '2026-11-26', to: '2026-11-26' }
+    const rows = await listChanges(named, day26)
+    expect(rows.map((r) => r.label)).toEqual(['r32-0030'])
+    // 화면은 한국 시각으로 적는다 — UTC 로 자르면 "2026-11-25 15:30" 이었다
+    expect(showDate(rows[0]!.at)).toBe('2026/11/26 00:30')
+    expect((await listChanges(named, { from: '2026-11-25', to: '2026-11-25' })).map((r) => r.label)).toEqual([])
+    expect((await listChanges(named, { from: '2026-11-27', to: '2026-11-27' })).map((r) => r.label)).toEqual(['r32-next'])
+    expect((await countChangesByEntity(named, day26)).total).toBe(1)
+    // CSV 의 시각 열은 ISO(UTC, Z) 그대로다(design-system "DB · API · CSV 는 ISO") — 걸러지는 줄은 화면과 같다
+    const csv = await exportChangesCsv(named, day26)
+    expect(csv).toContain('2026-11-25T15:30:00.000Z')
+    expect(csv).not.toContain('r32-next')
   })
 })

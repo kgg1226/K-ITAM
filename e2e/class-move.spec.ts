@@ -85,8 +85,10 @@ test('분류를 옮기면 미리보기를 보고 확인한 뒤 하위와 함께 
   // 자산번호는 그대로다
   expect(await assetNo()).toBe(noBefore)
 
-  // 변경 이력에 CLASS_MOVE 한 줄
-  await page.goto('/ko/settings/changes?entity=classification')
+  // 변경 이력에 CLASS_MOVE 한 줄 — 기간을 한국 날짜 오늘로 걸러도 들고, 시각은 한국 날짜로 적힌다(리뷰 R-32)
+  const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)
+  await page.goto(`/ko/settings/changes?entity=classification&from=${today}&to=${today}`)
   const log = page.locator('.changes__table tbody tr').filter({ hasText: 'CLASS_MOVE' }).filter({ hasText: `E2E 중 ${t}` })
   await expect(log).toHaveCount(1)
+  await expect(log.locator('td').first()).toHaveText(new RegExp(`^${today.replaceAll('-', '/')} \\d{2}:\\d{2}$`))
 })
