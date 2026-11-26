@@ -20,8 +20,12 @@ const user: Ctx = userCtx('u-user')
 /** 임직원과 연결된 USER. "자기 계정만" 을 검증할 때 쓴다. */
 const asUser = (personId: string): Ctx => userCtx('u-user', personId)
 
-beforeEach(clean)
-afterAll(async () => { await clean(); await prisma.$disconnect() })
+// user 는 clean 이 지우지 않는다(시드 계정을 남긴다) — maker() 가 만든 계정은 직접 지운다
+const MAKER = 't-acct-mk-'
+const dropMakers = () => prisma.user.deleteMany({ where: { id: { startsWith: MAKER } } })
+
+beforeEach(async () => { await clean(); await dropMakers() })
+afterAll(async () => { await clean(); await dropMakers(); await prisma.$disconnect() })
 
 /** Figma 를 예로 쓴다 — 풀 10석, 뷰어는 상한 없음. */
 async function figma() {
@@ -43,6 +47,17 @@ async function person(name: string) {
   return createPerson(admin, {
     email: `p${seq}@example.com`, name, orgId: null, jobRoleId: null,
   })
+}
+
+/**
+ * 공용 계정을 만들면서 자기를 책임자로 고르는 담당자 — 만든 사람이 임시 책임자이므로 임직원과 이어진 로그인 계정이어야 한다
+ * (03-flows 21 "공용 계정을 만들 때", R-30). 본인을 고르면 곧바로 맡는다.
+ */
+async function maker(name: string) {
+  const p = await person(name)
+  const id = `${MAKER}${p.id}`
+  await prisma.user.create({ data: { id, name, email: `${id}@example.com`, role: 'USER', personId: p.id } })
+  return { ...p, ctx: asCtx(id, OLD_ADMIN, p.id) }
 }
 
 async function markLeft(id: string) {
@@ -228,9 +243,9 @@ describe('중복 보유', () => {
 describe('공용계정', () => {
   async function shared() {
     const { sw, full } = await figma()
-    const responsible = await person('책임자')
+    const responsible = await maker('책임자')
     const member = await person('구성원')
-    const { id } = await assignAccount(admin, {
+    const { id } = await assignAccount(responsible.ctx, {
       softwareId: sw.id, planId: full.id, personId: null,
       isAdmin: true, consumesSeat: true, isShared: true,
       sharedAccountResponsibleId: responsible.id, loginId: 'ops@example.com',
@@ -300,8 +315,8 @@ describe('회수 대기', () => {
 
   it('공용계정 책임자가 퇴사해도 올라온다 — 이유가 다르다', async () => {
     const { sw, full } = await figma()
-    const responsible = await person('책임자')
-    await assignAccount(admin, {
+    const responsible = await maker('책임자')
+    await assignAccount(responsible.ctx, {
       softwareId: sw.id, planId: full.id, personId: null,
       isAdmin: true, consumesSeat: true, isShared: true,
       sharedAccountResponsibleId: responsible.id, loginId: null, access: [responsible.id],
@@ -406,8 +421,8 @@ describe('계정 조회 범위', () => {
 
   it('접근자 명단과 회수 대기는 담당자만 본다', async () => {
     const { sw, full } = await figma()
-    const responsible = await person('책임자')
-    const { id } = await assignAccount(admin, {
+    const responsible = await maker('책임자')
+    const { id } = await assignAccount(responsible.ctx, {
       softwareId: sw.id, planId: full.id, personId: null,
       isAdmin: true, consumesSeat: true, isShared: true,
       sharedAccountResponsibleId: responsible.id, loginId: 'ops', access: [responsible.id],
@@ -485,9 +500,9 @@ describe('낙관적 잠금', () => {
 describe('끝난 계정', () => {
   it('해제된 계정은 고칠 수도, 책임자를 바꿀 수도, 명단을 쌓을 수도 없다', async () => {
     const { sw, full } = await figma()
-    const responsible = await person('책임자')
+    const responsible = await maker('책임자')
     const next = await person('다음')
-    const { id } = await assignAccount(admin, {
+    const { id } = await assignAccount(responsible.ctx, {
       softwareId: sw.id, planId: full.id, personId: null,
       isAdmin: true, consumesSeat: true, isShared: true,
       sharedAccountResponsibleId: responsible.id, loginId: 'ops', access: [responsible.id],
@@ -517,8 +532,8 @@ describe('명단의 주인', () => {
 
   it('명단에 없는 임직원이 섞이면 거부한다', async () => {
     const { sw, full } = await figma()
-    const responsible = await person('책임자')
-    await expect(assignAccount(admin, {
+    const responsible = await maker('책임자')
+    await expect(assignAccount(responsible.ctx, {
       softwareId: sw.id, planId: full.id, personId: null,
       isAdmin: true, consumesSeat: true, isShared: true,
       sharedAccountResponsibleId: responsible.id, loginId: null,
