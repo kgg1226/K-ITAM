@@ -797,11 +797,18 @@ export async function assignAccount(ctx: Ctx, input: AssignInput): Promise<Assig
   requireManageOf(ctx, sw)
   // 공용계정을 만드는 일은 소프트웨어 관리 책임자의 몫이 아니다 — 공용 계정 책임은 따로다(단계 U-5b)
   if (input.isShared) requireManage(ctx)
+  // 공용 계정은 만든 사람이 임시 책임자다 — 임직원과 이어지지 않은 계정(설치 때의 기본 계정)은 맡을 수 없다(03-flows 21, R-30)
+  if (input.isShared && !ctx.personId) throw new Invalid('임직원과 이어진 계정만 공용 계정을 만들 수 있습니다.')
   const byManager = asManager(ctx, sw)
   const out = await withUniqueMessage(() =>
     prisma.$transaction((tx) => assignAccountTx(tx, ctx, input, sw, { byManager, ...(byManager ? { path: PATH_ACCOUNTS } : {}) })),
   )
   if (byManager) await reportOn(ctx, sw, `${input.personId ? '계정을 할당했습니다' : '계정을 만들었습니다'}`, PATH_ACCOUNTS)
+  // 다른 사람을 골랐으면 그 사람에게 이관 요청 알림 — 커밋 뒤에(알림 실패가 만들기를 되돌리지 않게)
+  const chosen = input.sharedAccountResponsibleId
+  if (input.isShared && chosen && chosen !== ctx.personId) {
+    await notifySharedTransfer(await sharedFor(prisma, out.id), chosen, REASON_SHARED_CREATE, '공용 계정을 만든 사람이 회원님을')
+  }
   return out
 }
 
@@ -860,13 +867,20 @@ async function assignAccountTx(
     {
       await assertPlanOf(tx, input.softwareId, input.planId)
       if (input.personId) await assertNotLeft(ctx, input.personId, '사용자')
-      if (input.sharedAccountResponsibleId) await assertNotLeft(ctx, input.sharedAccountResponsibleId, '책임자')
+      // 공용 계정 — 만든 사람이 임시 책임자, 고른 사람이 다르면 대기 칸에서 이관 확인(03-flows 21 "공용 계정을 만들 때", R-30).
+      // 만든 사람 · 고른 사람 모두 지정할 수 있는 사람이어야 한다(로그인 계정이 이어진 재직 · 휴직자).
+      const chosen = input.isShared ? input.sharedAccountResponsibleId : null
+      const maker = input.isShared ? ctx.personId : null
+      if (chosen && maker) {
+        await assertManagerCandidate(tx, maker)
+        if (chosen !== maker) await assertManagerCandidate(tx, chosen)
+      }
 
       const row = await tx.softwareAccount.create({
         data: {
           softwareId: input.softwareId, planId: input.planId, personId: input.personId,
           isAdmin: input.isAdmin, consumesSeat: input.consumesSeat, isShared: input.isShared,
-          sharedAccountResponsibleId: input.sharedAccountResponsibleId, loginId: input.loginId,
+          sharedAccountResponsibleId: maker ?? input.sharedAccountResponsibleId, loginId: input.loginId,
         },
       })
 
@@ -885,6 +899,17 @@ async function assignAccountTx(
         entity: 'software_account', entityId: row.id, type: 'ACCOUNT_ASSIGN',
         label: sw.name, action: 'CREATE', after: { ...row, ...markOf(mark) },
       })
+      if (chosen && maker) {
+        if (chosen === maker) {
+          // 본인을 골랐으면 곧바로 맡는다 — 단계 "확인"
+          await recordManagerChange(tx, ctx, {
+            object: 'shared', id: row.id, label: sw.name, step: 'ACCEPT', reason: REASON_SHARED_CREATE,
+            before: { managerId: null, pendingId: null }, after: { managerId: maker, pendingId: null },
+          })
+        } else {
+          await requestSharedTransferTx(tx, ctx, await sharedFor(tx, row.id), chosen, REASON_SHARED_CREATE)
+        }
+      }
       if (row.personId) await cancelFulfilledRequests(tx, ctx, { personId: row.personId, softwareId: row.softwareId, planId: row.planId, accountId: row.id, label: sw.name })
       return { id: row.id, over: await overAfter(tx, input.planId) }
     }
@@ -1181,6 +1206,19 @@ function requireAssignManager(ctx: Ctx) {
 /** 관리 책임자로 고를 수 있는 사람 — 로그인 계정이 이어진 재직 · 휴직자(05-questions U5-1 (다)). 이름 순. */
 export async function listManagerCandidates(ctx: Ctx): Promise<ManagerCandidateDto[]> {
   requireAssignManager(ctx)
+  return candidatesOf(ctx)
+}
+
+/**
+ * 공용 계정을 만들 때 책임자로 고를 수 있는 사람 — 지정할 때와 같은 사람들이다(03-flows 21 "공용 계정을 만들 때",
+ * R-30). 만들기는 담당자(`software` 수정)가 하므로 최고 관리자가 아니어도 읽는다.
+ */
+export async function listSharedResponsibleCandidates(ctx: Ctx): Promise<ManagerCandidateDto[]> {
+  requireManage(ctx)
+  return candidatesOf(ctx)
+}
+
+async function candidatesOf(ctx: Ctx): Promise<ManagerCandidateDto[]> {
   const [ids, people] = await Promise.all([listManagerCandidateIds(), listAssignablePeople(ctx)])
   return people
     .filter((p) => ids.has(p.id))
@@ -1332,26 +1370,45 @@ export async function assignSharedResponsible(
     assertOpen(before.status)
     if (before.sharedAccountResponsibleId === input.personId) throw new Invalid('이미 이 공용 계정의 책임자입니다.')
     if (before.sharedAccountResponsiblePendingId === input.personId) throw new Invalid('이미 이관을 기다리고 있습니다.')
-    await assertManagerCandidate(tx, input.personId)
-    await tx.softwareAccount.update({
-      where: { id: before.id }, data: { sharedAccountResponsiblePendingId: input.personId, version: { increment: 1 } },
-    })
-    await recordManagerChange(tx, ctx, {
-      object: 'shared', id: before.id, label: before.software.name, step: 'REQUEST', reason,
-      before: { managerId: before.sharedAccountResponsibleId, pendingId: before.sharedAccountResponsiblePendingId },
-      after: { managerId: before.sharedAccountResponsibleId, pendingId: input.personId },
-    })
+    await requestSharedTransferTx(tx, ctx, before, input.personId, reason)
     return before
   })
+  await notifySharedTransfer(a, input.personId, reason, '최고 관리자가 회원님을')
+}
+
+/**
+ * 공용 계정 책임자 이관 요청의 안쪽 — **대기 칸에 받는 사람을 넣고 `permission_change(MANAGER · 요청)` 를 남긴다**(같은 트랜잭션).
+ * 바꿀 때(`assignSharedResponsible`)와 만들 때 다른 사람을 고른 경우(`assignAccount`, 03-flows 21 "공용 계정을 만들 때")가 함께 쓴다.
+ * 받는 사람은 지정할 수 있는 사람이어야 한다(로그인 계정이 이어진 재직 · 휴직자, 05-questions U5-1 (다)).
+ */
+async function requestSharedTransferTx(
+  tx: Prisma.TransactionClient, ctx: Ctx, before: SharedRow, personId: string, reason: string,
+): Promise<void> {
+  await assertManagerCandidate(tx, personId)
+  await tx.softwareAccount.update({
+    where: { id: before.id }, data: { sharedAccountResponsiblePendingId: personId, version: { increment: 1 } },
+  })
+  await recordManagerChange(tx, ctx, {
+    object: 'shared', id: before.id, label: before.software.name, step: 'REQUEST', reason,
+    before: { managerId: before.sharedAccountResponsibleId, pendingId: before.sharedAccountResponsiblePendingId },
+    after: { managerId: before.sharedAccountResponsibleId, pendingId: personId },
+  })
+}
+
+/** 받는 사람에게 `MANAGER_TRANSFER` — 커밋 뒤에 부른다. `who` 는 "최고 관리자가 회원님을" 처럼 누가 지정했는지. */
+async function notifySharedTransfer(a: SharedRow, personId: string, reason: string, who: string): Promise<void> {
   await notify({
     kind: 'MANAGER_TRANSFER',
     title: `관리 책임 이관 요청 — ${sharedLabel(a)}`,
-    body: `최고 관리자가 회원님을 ${sharedLabel(a)} 의 책임자로 지정했습니다. 사유: ${reason}\n` +
+    body: `${who} ${sharedLabel(a)} 의 책임자로 지정했습니다. 사유: ${reason}\n` +
       '공용 계정 화면의 "관리 책임 이관 요청" 상자에서 지금 그 계정을 쓰는 사람(접근자 명단)을 적고 확인하면 맡습니다.',
     targetId: a.id,
-    toPersonIds: [input.personId],
+    toPersonIds: [personId],
   })
 }
+
+/** 공용 계정을 만들 때 남기는 권한 변경 사유(03-flows 21 "공용 계정을 만들 때", 03-decisions 9-2) */
+const REASON_SHARED_CREATE = '공용 계정 만들기'
 
 /** 대기 중인 지정을 거둔다 — 최고 관리자만. `permission_change(MANAGER · 취소)`. */
 export async function cancelSharedResponsibleTransfer(ctx: Ctx, input: { accountId: string; reason: string }): Promise<void> {
