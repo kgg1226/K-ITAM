@@ -253,3 +253,23 @@ describe('오늘 할 일 — 초기화 필요(반납 뒤 48시간)', () => {
     expect(await countWipeRequired(admin, new Date(Date.now() + 49 * 3600_000))).toEqual({ total: 1, overdue: 1 })
   })
 })
+
+describe('플랜 단가는 참고값 — 비용은 계약 금액만 센다(03-decisions 9-3, R-29)', () => {
+  it('단가만 있고 계약이 없는 소프트웨어는 월 환산 0 — 대시보드 · 소프트웨어 현황 · 조직 어디에도 더하지 않는다', async () => {
+    const org = await prisma.org.create({ data: { name: '단가 팀' } })
+    const p = await prisma.person.create({ data: { name: '단가 사람', email: 'price@dash.test', orgId: org.id } })
+    const sw = await prisma.software.create({ data: { name: '단가만', type: 'SAAS' } })
+    const plan = await prisma.licensePlan.create({
+      data: { softwareId: sw.id, name: 'Pro', seatTotal: 3, unitPrice: '420000', currency: 'KRW' },
+    })
+    await prisma.softwareAccount.create({ data: { softwareId: sw.id, planId: plan.id, personId: p.id, consumesSeat: true } })
+
+    const c = await getSoftwareCard(admin, TODAY)
+    expect(c.totalKrw).toBe('0')
+    expect(c.yearKrw).toBe('0')
+    expect(c.unusedKrw).toBe('0')
+    expect(sum(c.tabs.find((t) => t.key === 'software')!.lines)).toBe(0n)
+    expect((await getTargetCosts(admin, [sw.id], '2026-11')).get(sw.id)?.monthlyKrw ?? '0').toBe('0')
+    expect((await listOrgCosts(admin, TODAY)).find((r) => r.id === org.id)).toMatchObject({ amountKrw: '0' })
+  })
+})

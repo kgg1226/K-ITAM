@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation'
 import type { PlanDto } from '../dto'
 import { seatClass, seatWidth } from '@/core/domain/seat'
 import { ko } from '../locales/ko'
-import { amount } from '@/core/domain/money-view'
 
 const EMPTY = { name: '', seatTotal: '', unitPrice: '', currency: 'KRW' }
 
@@ -14,6 +13,9 @@ const EMPTY = { name: '', seatTotal: '', unitPrice: '', currency: 'KRW' }
  *
  * **좌석 상한을 비우면 `null` 이다 — 0 과 뜻이 다르다.** 0 은 "좌석이 없다",
  * null 은 "상한이 없다"(뷰어)이다. 빈 칸을 0 으로 바꾸지 않는다(03-flows 10).
+ *
+ * **플랜 단가는 참고값이다**(03-decisions 9-3, 리뷰 R-29). 비용은 계약 금액만 센다 — 목록 줄에 단가를 금액으로 보이지 않고,
+ * 등록 · 수정 칸에만 "단가(참고)" 로 둔다. `showPrice` 는 그 칸을 보일지(공개 범위 `software.planPrice`)다.
  */
 export function PlanBlock({
   softwareId, plans, canWrite, canDelete, showPrice,
@@ -111,9 +113,10 @@ export function PlanBlock({
           <div>
             <label htmlFor="plan-price">{ko.unitPrice}</label>
             <input
-              id="plan-price" inputMode="decimal" value={f.unitPrice}
+              id="plan-price" inputMode="decimal" value={f.unitPrice} aria-describedby="plan-price-help"
               onChange={(e) => setF({ ...f, unitPrice: e.target.value })}
             />
+            <small id="plan-price-help">{ko.unitPriceHelp}</small>
           </div>
           <div>
             <label htmlFor="plan-cur">{ko.currency}</label>
@@ -190,11 +193,6 @@ export function PlanBlock({
                     </span>
                   )}
                 </div>
-                )}
-                {showPrice && (
-                  <span className="plans__price num">
-                    {p.unitPrice ? amount(p.unitPrice, p.currency) : '—'}
-                  </span>
                 )}
                 {canWrite && (
                   <span className="plans__tools">

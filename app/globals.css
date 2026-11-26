@@ -1297,7 +1297,6 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .plans__name { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; font-weight: 500; }
 .plans__seat { display: grid; gap: 4px; }
 .plans__seat .num { font-size: 12.5px; text-align: left; }
-.plans__price { font-size: 12.5px; color: var(--tx2); }
 
 .accounts {
   width: 100%; min-width: 46rem; border-collapse: collapse; table-layout: fixed; font-size: 13px;
