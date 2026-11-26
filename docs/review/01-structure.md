@@ -1838,3 +1838,22 @@ PR #79 의 `tests/search.db.test.ts` 는 core 의 `searchOf` 와 모듈 셋을 �
 - 만들기 칸 아래에 "다른 사람을 고르면 그 사람이 이관 확인할 때까지 내가 맡습니다" 한 줄.
 - 시험 셋 — 본인을 고르면 바로 맡음 · 다른 사람을 고르면 만든 사람이 책임자이고 대기 칸에 고른 사람 · 거절하면 만든 사람이 계속 맡음.
 - R-29 와 따로, 다음 작업을 시작하기 전에 작은 PR 하나로 닫는다.
+
+## R-31 · 백업이 AWS S3 에만 보낼 수 있다
+
+**상태**: 열림 — 2026-11-26 형운님이 "어떤 환경에서든 쓸 수 있게" 를 정했다(03-decisions ⑫) · **중요도**: 중 (지금 동작은 맞다. AWS 가 아닌 곳에 설치하면 백업 컨테이너가 시작하자마자 멈춘다) · **설계 변경**: `05-operations.md` "서버 구성" · "백업" — 이 기록과 함께 고쳤다
+
+### 무엇
+
+`deploy/backup/env.sh` 가 `BACKUP_S3_URI` · `BACKUP_S3_REGION` 을 필수로 받고, `backup.sh` · `verify.sh` · `upload.sh` · `restore.sh` 가 모두 `aws s3` 로만 보내고 받는다. S3 호환 저장소(주소가 다른 곳)도, 서버에 붙인 다른 디스크 · NAS 폴더도 고를 수 없다.
+
+### 완료 조건
+
+- `BACKUP_TARGET` 을 더한다 — `s3`(기본, 지금과 같음) · `local`. 값이 없거나 그 밖이면 시작할 때 멈추고 이유를 알린다(조용히 백업을 건너뛰지 않는다).
+- `s3` 는 `BACKUP_S3_ENDPOINT` 가 있으면 `--endpoint-url` 로 넘긴다(S3 호환 저장소). 자격 증명은 지금처럼 바깥(인스턴스 역할 또는 `AWS_ACCESS_KEY_ID` 류 환경변수)에서 받고 저장소 · 이미지에 넣지 않는다.
+- `local` 은 `BACKUP_LOCAL_DIR`(컨테이너에 붙인 볼륨)에 `daily/` · `predeploy/` 등 지금과 같은 자리로 쓰고, 30일 지난 파일을 backup 컨테이너가 지운다. `verify.sh` · `restore.sh` 도 같은 창구로 읽는다 — 보내기 · 받기 · 목록 · 지우기를 `env.sh` 의 함수 넷으로 모으고 스크립트는 그 함수만 부른다.
+- `deploy/compose.yml` · `env.example` 에 새 값을 적고(비밀은 적지 않는다), `deploy/README.md` 에 "AWS 가 아닐 때 — 이미지를 직접 빌드하거나 받아 `deploy.sh <이미지>` 로 배포, 백업은 `BACKUP_TARGET=local` 또는 S3 호환" 을 적는다.
+- `tests/arch/deploy.test.ts` 에 시험 — `BACKUP_TARGET` 이 `s3` · `local` 밖이면 멈춤, 스크립트가 `aws s3` 를 `env.sh` 밖에서 직접 부르지 않음.
+- `local` 로 덤프 → 검증 → 복원을 한 번 돌려 결과를 PR 에 적는다(로컬 Compose).
+- R-30 다음, U-12a 전에 작은 PR 하나로 닫는다.
+
