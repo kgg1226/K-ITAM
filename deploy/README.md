@@ -44,7 +44,7 @@ cd /srv/ledger && bash deploy.sh <이미지>
 
 배포가 끝나면 지난 이미지를 지운다. 서버에는 app 이미지가 둘 남는다 — 요청을 받는 벌의 것과 멈춰 둔 벌의 것(되돌릴 대상). 처음 배포한 뒤에는 한 벌뿐이라 지우지 않고 경보가 한 통 온다. 정상이다.
 
-실패하면 요청을 받는 벌은 그대로이고 Slack 으로 경보가 온다. 이미지도 지우지 않는다. 배포 전 덤프는 `run/dumps/predeploy-*.dump`(30일)와 S3 `predeploy/` 에 있다 — **자동 복귀는 이미지만 되돌린다.** DB 를 되돌릴지는 사람이 정한다(아래 "복구").
+실패하면 요청을 받는 벌은 그대로이고 Slack 으로 경보가 온다. 이미지도 지우지 않는다. 배포 전 덤프는 `run/dumps/predeploy-*.dump`(30일)와 백업 위치의 `predeploy/`(S3 또는 `BACKUP_LOCAL_PATH`)에 있다 — **자동 복귀는 이미지만 되돌린다.** DB 를 되돌릴지는 사람이 정한다(아래 "복구").
 
 ## 잠겼을 때 — 복구 명령
 
@@ -61,12 +61,25 @@ docker compose --env-file .env --env-file run/images.env -f compose.yml exec app
 docker compose --env-file .env --env-file run/images.env -f compose.yml exec app-<blue 또는 green> npm run password:reset -- <이메일>
 ```
 
+### AWS 가 아닐 때 (03-decisions ⑫)
+
+Docker Compose 를 돌리는 서버면 어디서든 돈다. 클라우드에 닿는 곳은 둘뿐이다.
+
+| 자리 | AWS | AWS 가 아닐 때 |
+|---|---|---|
+| 배포 | Actions → ECR → SSM → `deploy.sh` | 이미지를 직접 빌드(`docker build -t ledger:<커밋> .`)하거나 받아 `bash deploy.sh <이미지>` |
+| 백업 위치 | `BACKUP_TARGET=s3` · `BACKUP_S3_URI` · `BACKUP_S3_REGION` | `BACKUP_TARGET=local` · `BACKUP_LOCAL_PATH`(다른 디스크 · NAS 폴더), 또는 S3 호환 저장소면 `BACKUP_TARGET=s3` + `BACKUP_S3_ENDPOINT` |
+
+`BACKUP_TARGET` 이 `s3` · `local` 밖이면 backup 컨테이너가 처음 돌 때 멈추고 경보를 보낸다 — 백업을 조용히 건너뛰지 않는다. `local` 은 30일 지난 덤프를 backup 컨테이너가 지운다(s3 는 버킷 수명 주기 규칙).
+
 ## 복구
 
 ```bash
-bash restore.sh rehearsal s3://<버킷>/ledger/daily/<덤프>  <수행자>   # 분기 1회 — 기록이 2.9.3 증적
-bash restore.sh live      <덤프 파일 또는 s3://…> --yes                 # 운영 DB 를 되돌린다
+bash restore.sh rehearsal backup:daily/<덤프 이름>  <수행자>   # 분기 1회 — 기록이 2.9.3 증적. 어느 BACKUP_TARGET 이든 같다
+bash restore.sh live      <덤프 파일 또는 backup:daily/…> --yes # 운영 DB 를 되돌린다
 ```
+
+`backup:` 은 백업 위치(S3 · 붙인 폴더)에서 꺼낸다. 덤프 이름은 `docker compose exec backup sh -c '. /backup/env.sh; store_list daily'` 로 본다. 예전처럼 `s3://…` 주소를 적어도 된다(`BACKUP_TARGET=s3` 일 때).
 
 `live` 는 앱을 멈추고 되살린 뒤 다시 띄운다. 되살린 DB 가 확인을 통과하지 못하면 되살리기 직전 모습으로 돌아간다. 리허설 기록은 `run/rehearsals/` 에 남는다 — 행 수와 시각만, 개인정보 없음.
 

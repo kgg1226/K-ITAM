@@ -108,7 +108,7 @@ echo "$IMAGE" > "$dump.image"
 echo "배포 전 덤프: $dump ($(wc -c < "$dump") bytes)"
 if [ -n "$(compose ps -q --status running backup 2>/dev/null)" ]; then
   # 다른 리전으로도 보낸다(9-D). backup 컨테이너가 없으면 서버에만 남는다.
-  compose exec -T backup sh /backup/upload.sh predeploy < "$dump" || alert "배포 전 덤프를 S3 로 보내지 못했다 — 서버에는 남아 있다($dump)"
+  compose exec -T backup sh /backup/upload.sh predeploy < "$dump" || alert "배포 전 덤프를 백업 위치로 보내지 못했다 — 서버에는 남아 있다($dump)"
 fi
 find run/dumps -name 'predeploy-*' -mtime +"$DUMP_KEEP_DAYS" -delete
 

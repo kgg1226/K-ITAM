@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { spawnSync } from 'node:child_process'
 
 /**
  * 배포 파일의 규칙(step-9 "새 규칙과 그 가드"). 사람이 고치다 한 줄 빠뜨리면 운영에서야 드러나는 것들이다.
@@ -313,5 +315,72 @@ describe('헬스체크', () => {
     const bodies = [...route.matchAll(/new Response\(\s*'([^']*)'/g)].map((m) => m[1])
     expect(bodies.sort()).toEqual(['down', 'ok'])
     expect(route).not.toMatch(/process\.env|version|commit|err\.message|String\(e\)/i)
+  })
+})
+
+/**
+ * 백업 위치는 바꿔 끼운다(03-decisions ⑫, 05-operations "백업", review R-31). 창구는 `deploy/backup/env.sh` 의 함수 넷
+ * (`store_put` · `store_get` · `store_list` · `store_prune`)이고, 스크립트는 그것만 부른다 — `aws s3` 를 직접 부르면 S3 가 아닌 곳에
+ * 설치했을 때 그 스크립트만 깨진다. 모르는 `BACKUP_TARGET` 은 시작할 때 멈춘다(조용히 백업을 건너뛰지 않는다).
+ */
+describe('백업 위치 창구 — BACKUP_TARGET(s3 · local)', () => {
+  const ENV = 'deploy/backup/env.sh'
+  const scripts = [
+    ...readdirSync(join(ROOT, 'deploy/backup')).filter((f) => f.endsWith('.sh')).map((f) => `deploy/backup/${f}`),
+    'deploy/deploy.sh', 'deploy/restore.sh',
+  ]
+  // env.sh 를 실제 셸로 읽어 본다 — alert 가 부르는 /backup/alert.sh 는 없으므로 경보는 조용히 실패한다(`|| true`)
+  const run = (env: Record<string, string>, after = 'echo ok') => {
+    const out = spawnSync('sh', ['-c', `. ./${ENV} && ${after}`], {
+      cwd: ROOT, encoding: 'utf8',
+      // 바깥 환경을 물려받지 않는다 — 돌리는 사람의 AWS_* · BACKUP_* 가 시험에 섞이지 않게
+      env: { PATH: process.env.PATH ?? '/usr/bin:/bin', POSTGRES_USER: 'u', POSTGRES_DB: 'd', PGPASSWORD: 'p', ...env } as unknown as NodeJS.ProcessEnv,
+    })
+    return { status: out.status, stdout: String(out.stdout), stderr: String(out.stderr) }
+  }
+
+  it('가드가 빈 것을 보고 있지 않다', () => {
+    expect(scripts.length).toBeGreaterThanOrEqual(6)
+    expect(read(ENV)).toMatch(/aws .*s3/)
+  })
+
+  it('aws s3 는 env.sh 밖에서 부르지 않는다 — 스크립트는 store_* 만', () => {
+    const bad = scripts.filter((f) => f !== ENV).flatMap((f) =>
+      read(f).split('\n').map((l, i) => [l, i] as const)
+        .filter(([l]) => !l.trim().startsWith('#') && /\baws\b[^\n]*\bs3\b|(^|[\s;(])s3 (cp|ls|rm)\b/.test(l))
+        .map(([l, i]) => `${f}:${i + 1}  ${l.trim()}`))
+    expect(bad, 'deploy/backup/env.sh 의 store_put · store_get · store_list · store_prune 를 부른다').toEqual([])
+  })
+
+  it('BACKUP_TARGET 이 s3 · local 밖이면 멈추고 이유를 말한다', () => {
+    const r = run({ BACKUP_TARGET: 'ftp' })
+    expect(r.status).not.toBe(0)
+    expect(r.stdout).not.toContain('ok')
+    expect(r.stderr).toContain('BACKUP_TARGET 은 s3 또는 local')
+  })
+
+  it('s3 는 주소 · 리전이, local 은 폴더가 없으면 멈춘다', () => {
+    expect(run({ BACKUP_TARGET: 's3' }).status).not.toBe(0)
+    expect(run({ BACKUP_TARGET: 'local' }).status).not.toBe(0)
+    expect(run({ BACKUP_TARGET: 's3', BACKUP_S3_URI: 's3://b/l', BACKUP_S3_REGION: 'r' }).stdout.trim()).toBe('ok')
+    // 값이 없으면 지금과 같은 s3 — 이미 S3 로 돌던 서버는 아무것도 바꾸지 않아도 된다
+    expect(run({ BACKUP_S3_URI: 's3://b/l', BACKUP_S3_REGION: 'r' }, 'echo $BACKUP_TARGET').stdout.trim()).toBe('s3')
+  })
+
+  it('local — 보내기 · 목록 · 받기 · 지우기가 같은 자리를 쓴다', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'backup-local-'))
+    const env = { BACKUP_TARGET: 'local', BACKUP_LOCAL_DIR: dir }
+    writeFileSync(join(dir, 'in.dump'), 'abc')
+    expect(run(env, `store_put ${dir}/in.dump daily/ledger-daily-20261125T190000Z.dump && printf xyzw | store_put - daily/ledger-daily-20261126T190000Z.dump`).status).toBe(0)
+    expect(run(env, 'store_list daily').stdout.trim().split('\n')).toEqual([
+      '3 ledger-daily-20261125T190000Z.dump', '4 ledger-daily-20261126T190000Z.dump',
+    ])
+    expect(run(env, 'store_get daily/ledger-daily-20261126T190000Z.dump -').stdout).toBe('xyzw')
+    // 31일 전 파일만 지운다
+    const old = new Date(Date.now() - 31 * 86_400_000)
+    utimesSync(join(dir, 'daily/ledger-daily-20261125T190000Z.dump'), old, old)
+    expect(run(env, 'store_prune daily 30 && store_list daily').stdout.trim()).toBe('4 ledger-daily-20261126T190000Z.dump')
+    // local 인데 S3 주소를 받으면 거절한다
+    expect(run(env, 'store_get s3://b/x -').status).not.toBe(0)
   })
 })

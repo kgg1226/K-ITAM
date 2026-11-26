@@ -81,11 +81,17 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_DB: ${POSTGRES_DB}
       PGPASSWORD: ${POSTGRES_PASSWORD}
-      BACKUP_S3_URI: ${BACKUP_S3_URI}
-      BACKUP_S3_REGION: ${BACKUP_S3_REGION}
+      # 백업 위치(03-decisions ⑫, 01-structure R-31) — s3(기본) · local. 값의 뜻은 backup/env.sh
+      BACKUP_TARGET: ${BACKUP_TARGET:-s3}
+      BACKUP_S3_URI: ${BACKUP_S3_URI:-}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_LOCAL_DIR: /backups
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL}
     volumes:
       - ./certs:/certs:ro
+      # BACKUP_TARGET=local 일 때 덤프가 쌓이는 곳. 운영 디스크와 다른 디스크 · NAS 를 BACKUP_LOCAL_PATH 로 붙인다
+      - ${BACKUP_LOCAL_PATH:-./run/backups}:/backups
 
 volumes:
   pgdata:
