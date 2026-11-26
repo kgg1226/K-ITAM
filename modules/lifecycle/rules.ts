@@ -1,6 +1,7 @@
 // 순수 함수만 둔다. 상태 전이 자체는 core/domain/asset/rules.ts 가 정본이다.
 import { DAY_RE, daysBetween, kstToday } from '@/core/domain/day'
-import type { IncidentStatus, OpStatus } from './dto'
+import type { AssetDetailDto, IncidentStatus, OpStatus } from './dto'
+import { ko } from './locales/ko'
 
 // D-day 는 core/domain/day.ts 가 정본이다. 이 모듈의 화면이 쓰던 이름을 그대로 둔다.
 export { dayClass, dayText } from '@/core/domain/day'
@@ -46,4 +47,20 @@ export function actionsFor(
     case 'DISPOSED':
       return []
   }
+}
+
+/**
+ * 자산 상세의 등급 출처 문구(리뷰 R-33). `ciaSource` 만 보면 등록 때 기본값(`INHERITED`)인 재고 자산도 "직무에서 물려받음" 이 된다.
+ *
+ * | 출처 | 물려준 직무 | 문구 |
+ * |---|---|---|
+ * | `MANUAL` | — | 직접 지정 |
+ * | `INHERITED` | 있음 · 이름 보임 | 직무 {이름}에서 물려받음 |
+ * | `INHERITED` | 있음 · 이름 숨김(`person.job`) | 직무에서 물려받음 |
+ * | `INHERITED` | 없음 | 재고 — 기본 등급 |
+ */
+export function ciaSourceText(a: Pick<AssetDetailDto, 'ciaSource' | 'ciaFrom'>): string {
+  if (a.ciaSource === 'MANUAL') return ko.ciaSource.MANUAL!
+  if (!a.ciaFrom) return ko.ciaStock
+  return a.ciaFrom.jobName ? ko.ciaFromJob(a.ciaFrom.jobName) : ko.ciaSource.INHERITED!
 }

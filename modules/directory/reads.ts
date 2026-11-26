@@ -279,6 +279,18 @@ export async function listPersonJobLabels(
   }]))
 }
 
+/**
+ * 자산이 등급을 물려받은 직무의 이름 — 자산 상세의 "직무 {이름}에서 물려받음"(리뷰 R-33). 직무 이름과 자산 사용자를 함께
+ * 보이면 그 사람의 직무가 드러나므로 사용자 기준 `person.job` 공개 범위로 거른다(본인 자산은 늘 보인다). 숨김이거나 직무가
+ * 없으면 null. 이름만 낸다 — 직무 id 는 화면에 쓰지 않는다.
+ */
+export async function getInheritedJobName(ctx: Ctx, jobRoleId: string, holderId: string | null): Promise<string | null> {
+  requireRead(ctx)
+  if (!canSeeField(ctx, fields.job, { holderId })) return null
+  const r = await prisma.jobRole.findUnique({ where: { id: jobRoleId }, select: { name: true } })
+  return r?.name ?? null
+}
+
 /** 직무 이름들 — 직무 화면의 기본 라이선스 조각이 머리에 쓴다. 직무 이름은 목록 그 자체라 거르지 않는다 */
 export async function listJobRoleNames(ctx: Ctx): Promise<{ id: string; name: string }[]> {
   requireRead(ctx)
