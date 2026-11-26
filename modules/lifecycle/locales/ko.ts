@@ -53,6 +53,10 @@ export const ko = {
   detailCia: '보안 등급',
   detailEvents: '변경 이력',
   ciaSource: { INHERITED: '직무에서 물려받음', MANUAL: '직접 지정' } as Record<string, string>,
+  /** 등급 출처 — 물려준 직무 이름이 보일 때(리뷰 R-33) */
+  ciaFromJob: (job: string) => `직무 ${job}에서 물려받음`,
+  /** 등급 출처 — 물려준 직무가 없는 INHERITED(새 자산 · 초기화를 마친 재고 · 직무 없는 사람에게 할당) */
+  ciaStock: '재고 — 기본 등급',
 
   action: {
     ASSIGN: '할당', RETURN: '회수 접수', WIPE_DONE: '초기화 완료',

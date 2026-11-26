@@ -24,7 +24,7 @@ import {
   reportManagerAutoCancel, reportManagerReject,
 } from '@/core/app/access/manager'
 import { assertLeafClass, getClassCode, getClassPath, listResolvedAttrDefs, validateAttrs } from '@/modules/classification/reads'
-import { actorLabelerFor, getAssignTarget, listAssignablePeople, listPersonJobs } from '@/modules/directory/reads'
+import { actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listPersonJobs } from '@/modules/directory/reads'
 import type {
   AssetDetailDto, AssetRowDto, AttachmentDto, DashboardDto, IncidentStatus, ManagerCandidateDto, OpStatus, PersonAssetDto,
 } from './dto'
@@ -242,6 +242,10 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
   // 수행자는 기록에 ID 만 있다. 이름은 여기서 한 번에 붙인다 — 화면이 찾지 않는다(screens.md "수행자 표시").
   // 이메일이 이 사람에게 숨김이면 이름만 적는다 — 이메일을 가진 directory 가 고른다(07-permissions, 단계 U-4).
   const actor = await actorLabelerFor(ctx, r.events.map((e) => e.actorId))
+  // 물려준 직무가 없는 INHERITED 는 재고 기본 등급이다 — 등록 때 기본값이 INHERITED 라 출처 칸만으로는 가를 수 없다(리뷰 R-33)
+  const ciaFrom = r.ciaSource === 'INHERITED' && r.inheritedFrom
+    ? { jobName: await getInheritedJobName(ctx, r.inheritedFrom, r.holderId) }
+    : null
 
   return {
     id: r.id, version: r.version, assetNo: r.assetNo,
@@ -256,6 +260,7 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     ...holderOf(ctx, r),
     cia: { c: r.ciaC as 1 | 2 | 3, i: r.ciaI as 1 | 2 | 3, a: r.ciaA as 1 | 2 | 3 },
     ciaSource: r.ciaSource as 'INHERITED' | 'MANUAL',
+    ciaFrom,
     warrantyUntil: dayOf(r.warrantyUntil),
     eolUntil: dayOf(r.eolUntil),
     model: r.model, osProduct: r.osProduct, osRelease: r.osRelease, osEdition: r.osEdition,
