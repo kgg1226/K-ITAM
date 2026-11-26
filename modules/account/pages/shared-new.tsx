@@ -97,7 +97,6 @@ export function SharedNew({ software, people, responsibles }: { software: Opt[];
               </option>
             ))}
           </select>
-          <small id="shared-responsible-help">{ko.sharedMakerHolds}</small>
         </div>
         <div>
           <label htmlFor="shared-login">{ko.colLoginId}</label>
@@ -107,6 +106,8 @@ export function SharedNew({ software, people, responsibles }: { software: Opt[];
           />
         </div>
       </div>
+      {/* 만들기 칸 아래 한 줄 — 칸 안에 두면 칸 높이가 달라져 이름표가 어긋난다 */}
+      <p id="shared-responsible-help" className="form-help">{ko.sharedMakerHolds}</p>
 
       <fieldset>
         <legend>{ko.accessList}</legend>
