@@ -1,5 +1,5 @@
 #!/bin/sh
-# 표준 입력으로 받은 덤프를 S3 로 보낸다. deploy.sh 가 배포 전 덤프를 다른 리전에도 남길 때 쓴다.
+# 표준 입력으로 받은 덤프를 백업 위치(BACKUP_TARGET, env.sh)로 보낸다. deploy.sh 가 배포 전 덤프를 서버 밖에도 남길 때 쓴다.
 #
 #   docker compose exec -T backup sh /backup/upload.sh predeploy < 덤프
 set -eu
@@ -7,5 +7,5 @@ set -eu
 
 kind=${1:?종류를 적는다}
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
-s3 cp --only-show-errors - "$BACKUP_S3_URI/$kind/ledger-$kind-$stamp.dump"
-echo "올림 — $kind ledger-$kind-$stamp.dump → S3"
+store_put - "$kind/ledger-$kind-$stamp.dump"
+echo "올림 — $kind ledger-$kind-$stamp.dump → $BACKUP_TARGET"
