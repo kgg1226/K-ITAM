@@ -5,7 +5,8 @@
 #     BACKUP_S3_URI        예) s3://<버킷>/ledger — 운영과 다른 리전의 버킷(08-cloud "S3")
 #     BACKUP_S3_REGION     그 버킷의 리전
 #     BACKUP_S3_ENDPOINT   (S3 호환 저장소일 때만) 예) https://<저장소 주소>
-#     자격 증명은 바깥(인스턴스 역할 또는 AWS_ACCESS_KEY_ID 류 환경변수)에서 받는다 — 저장소 · 이미지에 넣지 않는다.
+#     자격 증명은 바깥에서 받는다 — AWS 는 인스턴스 역할, 그 밖은 .env 의 AWS_ACCESS_KEY_ID · AWS_SECRET_ACCESS_KEY
+#     (compose.yml 이 넘긴다). 비었으면 아래에서 지운다. 저장소 · 이미지에 넣지 않는다.
 #     보관 기간은 버킷의 수명 주기 규칙이 맡는다(08-cloud) — 여기서 지우지 않는다.
 #   BACKUP_TARGET=local  컨테이너에 붙인 볼륨(다른 디스크 · NAS 폴더)
 #     BACKUP_LOCAL_DIR     예) /backups — 30일 지난 파일은 store_prune 이 지운다
@@ -22,6 +23,16 @@ alert() { sh /backup/alert.sh "$1" || true; }
 BACKUP_TARGET=${BACKUP_TARGET:-s3}
 case "$BACKUP_TARGET" in
   s3)
+    # Compose 는 .env 에 없는 자격 증명을 빈 글자로 넘긴다. 빈 글자를 남겨 두면 AWS CLI 가 그것을 자격 증명으로 볼 수 있다 —
+    # 비었으면 지워서 인스턴스 역할로 넘어가게 한다(AWS). 값이 있으면 그대로 쓴다(S3 호환 저장소, 03-decisions ⑫ 12-2)
+    [ -n "${AWS_ACCESS_KEY_ID:-}" ] || unset AWS_ACCESS_KEY_ID
+    [ -n "${AWS_SECRET_ACCESS_KEY:-}" ] || unset AWS_SECRET_ACCESS_KEY
+    # 한쪽만 적으면 AWS CLI 가 "Partial credentials" 로 첫 백업에서야 실패한다 — 시작할 때 멈추고 이유를 알린다
+    if { [ -n "${AWS_ACCESS_KEY_ID:-}" ] && [ -z "${AWS_SECRET_ACCESS_KEY:-}" ]; } || { [ -z "${AWS_ACCESS_KEY_ID:-}" ] && [ -n "${AWS_SECRET_ACCESS_KEY:-}" ]; }; then
+      echo "AWS_ACCESS_KEY_ID · AWS_SECRET_ACCESS_KEY 는 둘 다 적거나 둘 다 비운다(AWS 는 비움 — 인스턴스 역할)" >&2
+      alert "백업 설정 오류 — S3 자격 증명이 한쪽만 있다. 둘 다 적거나 둘 다 비운다. 백업이 돌지 않는다"
+      exit 1
+    fi
     : "${BACKUP_S3_URI:?BACKUP_TARGET=s3 이면 BACKUP_S3_URI 가 있어야 한다}" "${BACKUP_S3_REGION:?BACKUP_TARGET=s3 이면 BACKUP_S3_REGION 이 있어야 한다}"
     _s3() { aws --region "$BACKUP_S3_REGION" ${BACKUP_S3_ENDPOINT:+--endpoint-url "$BACKUP_S3_ENDPOINT"} s3 "$@"; }
     store_put() { _s3 cp --only-show-errors "$1" "$BACKUP_S3_URI/$2"; }

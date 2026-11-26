@@ -86,6 +86,10 @@ services:
       BACKUP_S3_URI: ${BACKUP_S3_URI:-}
       BACKUP_S3_REGION: ${BACKUP_S3_REGION:-}
       BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      # S3 자격 증명 — AWS 가 아닌 서버(S3 호환 저장소)에서만 .env 에 적는다. AWS 에서는 비운다(인스턴스 역할).
+      # 비어 있으면 backup/env.sh 가 변수를 지워 AWS CLI 가 인스턴스 역할로 넘어가게 한다
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       BACKUP_LOCAL_DIR: /backups
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL}
     volumes:
