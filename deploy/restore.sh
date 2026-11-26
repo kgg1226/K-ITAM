@@ -5,7 +5,8 @@
 #   bash restore.sh rehearsal <덤프> [수행자]      버리는 postgres 컨테이너에 되살리고 확인값과 기록을 남긴다
 #   bash restore.sh live      <덤프> --yes         운영 DB 를 덤프로 되돌린다. 앱을 멈추고 되살린 뒤 다시 띄운다
 #
-# <덤프> 는 서버의 파일(run/dumps/…) 또는 S3 주소(s3://…, backup 컨테이너가 내려받는다).
+# <덤프> 는 서버의 파일(run/dumps/…), 백업 위치의 덤프(backup:daily/<이름> — 어느 BACKUP_TARGET 이든 backup 컨테이너가
+# env.sh 의 store_get 으로 꺼낸다), 또는 S3 주소(s3://…, BACKUP_TARGET=s3 일 때).
 #
 # 리허설 기록이 ISMS-P 2.9.3(백업 및 복구관리)의 증적이다. 날짜·쓴 덤프·걸린 시간·확인한 값·수행자·결과를
 # 적는다. **행 수와 시각만 적고 개인정보는 적지 않는다.** 기록은 run/rehearsals/ 에 남는다.
@@ -29,7 +30,8 @@ trap 'rm -rf "$work"' EXIT
 # 1 · 덤프를 손에 쥔다.
 dump="$work/restore.dump"
 case "$SRC" in
-  s3://*) compose exec -T backup sh -c '. /backup/env.sh; s3 cp --only-show-errors "$0" -' "$SRC" > "$dump" ;;
+  backup:*) compose exec -T backup sh -c '. /backup/env.sh; store_get "$0" -' "${SRC#backup:}" > "$dump" ;;
+  s3://*)   compose exec -T backup sh -c '. /backup/env.sh; store_get "$0" -' "$SRC" > "$dump" ;;
   *)      cp "$SRC" "$dump" ;;
 esac
 sha=$(sha256sum "$dump" | cut -d' ' -f1)
