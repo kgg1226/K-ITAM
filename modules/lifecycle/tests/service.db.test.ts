@@ -12,6 +12,7 @@ import {
   listJobRoles as allRoles, updatePerson,
 } from '@/modules/directory/service'
 import { getAsset, getDashboard, listAssets, registerAsset, runAction, updateAsset } from '../service'
+import { ciaSourceText } from '../rules'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
 
 const su: Ctx = asSuper('u-super')
@@ -210,6 +211,48 @@ describe('배정 · 회수 · 초기화', () => {
     const before = await prisma.assetEvent.count()
     await expect(runAction(admin, { id, action: 'WIPE_DONE' })).rejects.toThrow(Conflict)
     expect(await prisma.assetEvent.count()).toBe(before)
+  })
+})
+
+describe('등급 출처 문구 (리뷰 R-33)', () => {
+  it('새 자산 · 배정 뒤 · 회수 뒤 · 초기화 뒤 — 물려준 직무가 없으면 재고 기본 등급', async () => {
+    const { cls, person } = await fixture()
+    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+    const text = async (ctx: Ctx = admin) => ciaSourceText(await getAsset(ctx, id))
+
+    // 새 자산 — 등록 기본값은 INHERITED 지만 물려준 직무가 없다
+    const fresh = await getAsset(admin, id)
+    expect(fresh.ciaSource).toBe('INHERITED')
+    expect(fresh.ciaFrom).toBeNull()
+    expect(await text()).toBe('재고 — 기본 등급')
+
+    await runAction(admin, { id, action: 'ASSIGN', holderId: person.id })
+    expect((await getAsset(admin, id)).ciaFrom).toEqual({ jobName: '개발' })
+    expect(await text()).toBe('직무 개발에서 물려받음')
+    // 사용자의 직무가 숨김인 사람에게는 직무 이름을 빼고 출처만 — 본인은 늘 보인다(07-permissions "정보 공개 범위")
+    expect((await getAsset(user, id)).ciaFrom).toEqual({ jobName: null })
+    expect(await text(user)).toBe('직무에서 물려받음')
+    expect(await text(asUser('u-holder', person.id))).toBe('직무 개발에서 물려받음')
+
+    // 회수 접수 — 초기화 전까지 등급도 출처도 그대로
+    await runAction(admin, { id, action: 'RETURN' })
+    expect(await text()).toBe('직무 개발에서 물려받음')
+    // 초기화 완료 — 재고 기본 등급으로 돌아간다
+    await runAction(admin, { id, action: 'WIPE_DONE' })
+    expect((await getAsset(admin, id)).ciaFrom).toBeNull()
+    expect(await text()).toBe('재고 — 기본 등급')
+  })
+
+  it('직접 지정 — 사용자의 직무를 비우면 등급은 그대로 두고 출처가 직접 지정이 된다', async () => {
+    const { cls, person } = await fixture()
+    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+    await runAction(admin, { id, action: 'ASSIGN', holderId: person.id })
+    const version = (await prisma.person.findUniqueOrThrow({ where: { id: person.id } })).version
+    await updatePerson(admin, { id: person.id, version, jobRoleId: null })
+    const a = await getAsset(admin, id)
+    expect(a.ciaSource).toBe('MANUAL')
+    expect(a.ciaFrom).toBeNull()
+    expect(ciaSourceText(a)).toBe('직접 지정')
   })
 })
 

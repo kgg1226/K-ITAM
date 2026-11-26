@@ -63,6 +63,11 @@ export type AssetDetailDto = {
   holderName?: string | null
   cia: { c: Grade; i: Grade; a: Grade }
   ciaSource: 'INHERITED' | 'MANUAL'
+  /**
+   * 등급을 물려준 직무(리뷰 R-33). `INHERITED` 이고 물려준 직무가 있을 때만 있다 — 없으면 재고 기본 등급이다.
+   * `jobName` 은 사용자의 `person.job` 이 숨김이면 null(directory 가 거른 값).
+   */
+  ciaFrom: { jobName: string | null } | null
   warrantyUntil: string | null
   eolUntil: string | null
   model: string | null
