@@ -8,6 +8,7 @@
 | 층·import 규칙 · 표의 주인(스키마의 모든 모델이 모듈·core·공용 중 한 곳에, 모듈은 남의 표를 직접 만지지 않음 — `prisma.<표>` 든 트랜잭션의 `tx.<표>` 든. 예외는 자리(`파일#함수`)·접근·이유로 적고 상한 다섯, 모듈의 트랜잭션 클라이언트 이름은 `tx` — R-13) | `tests/arch/layer.test.ts` 외 | 없음 | 저장할 때마다 |
 | 쓰기는 트랜잭션 안, 같은 경계에서 이력 (절대 규칙 6) | `tests/arch/service.test.ts` | 없음 | 저장할 때마다 |
 | 날짜 자르기는 `core/domain/day.ts` 에서만 · `dayOf` 는 `@db.Date` 칸에만 · 칸으로 판정 못 한 인자는 위반(허용은 `파일#함수`·인자·이유로, 사라지면 빨강) | `tests/arch/day.test.ts` | 없음 | 저장할 때마다 |
+| 화면 조각 하나씩(step-U U-12a) — **`<input type="date">` · `"month"` 가 화면에 없음**(DateInput 하나) · **`<h1>` 은 `core/ui/page-head.tsx` 에만**(로그인 · 비밀번호 변경 카드 예외), 날짜 표기 `showDate`(날짜 · 달 · 한국 시각 · UTC 순간을 한국 시각으로 · 빈 값 · 못 읽는 글자) · 입력 해석 `parseDateInput`(꼴 다섯 · 없는 날 · 달 칸), 좌석 상태 `seatState`(초과 · 한도 도달 · 상한 없음 · 0석) · 변경 이력 대상 종류별 건수(합 = 전체 = 목록 · 기간 조건 · 권한 없음 거부) | `tests/arch/day.test.ts` · `core/ui/date.test.ts` · `core/domain/seat-state.test.ts` · `tests/app/actor-label.db.test.ts` | 단위 · 테스트 DB | 저장할 때마다 · 커밋 전 |
 | 공유 라벨·금액 표기는 한 곳 · service 이름 접두어 | `tests/arch/shared.test.ts` · `service.test.ts` | 없음 | 저장할 때마다 |
 | 디자인 토큰 — 선언·리터럴 색·대문자 머리글·문서와 css 일치 | `tests/arch/design.test.ts` | 없음 | 저장할 때마다 |
 | `[id]` 화면이 경로 값을 `uuidOr404` 로 받음 | `tests/arch/route.test.ts` | 없음 | 저장할 때마다 |
