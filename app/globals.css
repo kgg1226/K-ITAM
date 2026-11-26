@@ -2084,6 +2084,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .page-head__text > p { font-size: 12.5px; color: var(--tx3); margin: 4px 0 0; }
 .page-head__actions { display: flex; gap: 8px; align-items: center; flex: none; max-width: 100%; }
 .page-head .guide { margin: 10px 0 0; }
+/* 링크로 된 버튼(주 버튼 · CSV 내보내기)도 버튼과 같은 높이 · 가운데 정렬 — 화면마다 따로 붙이던 규칙을 한 곳에 */
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .more { position: relative; }
 .more__btn { min-width: 40px; justify-content: center; font-size: 16px; letter-spacing: 1px; }
 .pop--more { width: 200px; top: 44px; }
@@ -2105,5 +2107,5 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .auto-filter { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 0 0 16px; }
 
 /* 날짜 입력 칸 — yyyy/mm/dd(9-5, core/ui/date-input.tsx). 브라우저 날짜 칸을 쓰지 않는다 */
-.date-input { width: 9.5rem; }
+.date-input { width: 9.5rem; text-align: left; }
 .date-input:invalid { border-color: var(--red); }

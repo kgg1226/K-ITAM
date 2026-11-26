@@ -98,7 +98,7 @@ test('관리자 설정 › 라이선스 — 직무 기본 라이선스 자동 �
   if ((await state.textContent())?.startsWith('켜짐')) await page.getByRole('button', { name: '끄기' }).click()
   await expect(state).toHaveText('꺼짐')
   await page.getByRole('button', { name: '켜기' }).click()
-  await expect(state).toContainText(/^켜짐 — \d{4}-\d\d-\d\d \d\d:\d\d 부터$/)
+  await expect(state).toContainText(/^켜짐 — \d{4}\/\d\d\/\d\d \d\d:\d\d 부터$/)
   await page.getByRole('button', { name: '끄기' }).click()
   await expect(state).toHaveText('꺼짐')
 })
