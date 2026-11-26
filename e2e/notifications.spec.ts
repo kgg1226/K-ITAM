@@ -88,6 +88,6 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   // ── 모두 읽음 ──
   await page.goto('/ko/notifications')
   await page.getByRole('button', { name: '모두 읽음' }).click()
-  await expect(page.locator('.software__head .count')).toHaveText('안 읽음 0')
+  await expect(page.locator('.page-head .count')).toHaveText('안 읽음 0')
   await expect(page.locator('.inbox__item--unread')).toHaveCount(0)
 })
