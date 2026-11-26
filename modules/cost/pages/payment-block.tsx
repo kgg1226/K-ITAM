@@ -6,6 +6,7 @@ import { kstToday } from '@/core/domain/day'
 import type { PaymentDto } from '../dto'
 import { ko } from '../locales/ko'
 import { amount, rate, won } from '@/core/domain/money-view'
+import { DateInput } from '@/core/ui/date-input'
 
 const EMPTY = {
   paidAt: '',
@@ -98,10 +99,7 @@ export function PaymentBlock({
         <form className="payment-form" onSubmit={submit}>
           <div>
             <label htmlFor="paidAt">{ko.colPaidAt}</label>
-            <input
-              id="paidAt" type="date" required value={f.paidAt}
-              onChange={(e) => setF({ ...f, paidAt: e.target.value })}
-            />
+            <DateInput id="paidAt" required value={f.paidAt} onChange={(v) => setF({ ...f, paidAt: v })} />
           </div>
           {foreign && (
             <>

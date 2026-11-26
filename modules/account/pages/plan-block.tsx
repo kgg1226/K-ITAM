@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import type { PlanDto } from '../dto'
 import { seatClass, seatWidth } from '@/core/domain/seat'
 import { ko } from '../locales/ko'
+import { SeatTag } from '@/core/ui/seat-tag'
 
 const EMPTY = { name: '', seatTotal: '', unitPrice: '', currency: 'KRW' }
 
@@ -169,11 +170,7 @@ export function PlanBlock({
               <li key={p.id} className="plans__row">
                 <div className="plans__name">
                   {p.name ?? '—'}
-                  {(p.over ?? 0) > 0 && (
-                    <span className="tag tag--warn">
-                      {ko.seatOver} {p.over}
-                    </span>
-                  )}
+                  {p.used !== undefined && p.seatTotal !== undefined && <SeatTag used={p.used} total={p.seatTotal} />}
                 </div>
                 {/* 좌석이 이 사람에게 숨김이면(software.seats) 칸이 오지 않는다 — 칸째 그리지 않는다(단계 U-4) */}
                 {p.used !== undefined && p.seatTotal !== undefined && (

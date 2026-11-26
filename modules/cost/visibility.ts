@@ -9,7 +9,7 @@ export const fields = {
     defaults: { general: false, manager: false },
   },
   purchase: {
-    key: 'cost.purchase', area: 'cost', label: '구매가 · 구매일', group: '하드웨어 자산', order: 3,
+    key: 'cost.purchase', area: 'cost', label: '구매가 · 취득일', group: '하드웨어 자산', order: 3,
     defaults: { general: false, manager: false },
   },
   dashSoftware: {

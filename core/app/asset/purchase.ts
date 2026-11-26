@@ -1,4 +1,4 @@
-// 개별 구매가 · 구매일 쓰기 — `cost` 의 "구매 정보" 조각이 부른다(02-data-model `asset.purchasePrice`, 03-decisions 7-3,
+// 개별 구매가 · 취득일 쓰기 — `cost` 의 "구매 정보" 조각이 부른다(02-data-model `asset.purchasePrice`, 03-decisions 7-3,
 // 04-architecture "자산의 개별 구매가"). 자산 표는 lifecycle 의 것이고 cost(층 2)는 직접 쓰지 않는다 — 분실 신고가
 // changeIncident 를 거치는 것과 같다. 값 변경과 이력(`asset_event` 의 `FIELD_CHANGE`, 전 · 후에 자산 전체)이 한
 // 트랜잭션이다(절대 규칙 6). 권한 판정은 부르는 service 가 한다.

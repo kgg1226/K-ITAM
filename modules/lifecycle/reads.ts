@@ -431,7 +431,7 @@ export type CostAssetDto = {
   /** 묶을 때만 쓴다(팀 · 직무 · 사용자별). 화면에 사용자 이름을 보일지는 `show.holder` 다 */
   holderId: string | null
   eolUntil: string | null
-  /** 개별 구매가(원 정수 문자열) · 구매일 */
+  /** 개별 구매가(원 정수 문자열) · 취득일 */
   purchasePrice: string | null
   purchasedAt: string | null
 }

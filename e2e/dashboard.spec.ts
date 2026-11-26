@@ -83,7 +83,7 @@ test('구매 정보 — 연동한 계약이 없으면 개별 입력으로 저장
   const box = page.getByRole('region', { name: '구매 정보' })
   await expect(box).toContainText('구매가가 없습니다.')
   await box.getByLabel('구매가(원)').fill('1234000')
-  await box.getByLabel('구매일').fill('2026-03-01')
+  await box.getByLabel('취득일').fill('2026-03-01')
   await box.getByRole('button', { name: '저장' }).click()
   await expect(box.locator('.field-done')).toHaveText('저장했습니다.')
   await page.reload()
