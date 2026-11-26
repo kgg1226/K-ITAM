@@ -7,7 +7,7 @@ import { canReadChangeLog } from '@/core/domain/auth/policy'
 import { Forbidden } from '@/core/domain/errors'
 import { toCsv } from '@/core/domain/csv/write'
 import { actorLabeler } from '@/core/app/account/names'
-import { kstDayStart, kstToday, shiftDayYears } from '@/core/domain/day'
+import { kstDayRange, kstDayStart, kstToday, shiftDayYears } from '@/core/domain/day'
 
 export type ChangeAction = 'CREATE' | 'UPDATE' | 'DELETE'
 
@@ -106,18 +106,16 @@ export type ChangeFilter = {
   limit?: number
 }
 
+/**
+ * 목록 · 건수 · CSV 내보내기가 함께 쓰는 거르기. 기간은 **한국 날짜**로 자른다(05-operations "시각과 날짜", 리뷰 R-32) —
+ * 화면에서 고른 `2026-11-26` 은 그날 00:00 ~ 23:59:59.999(KST)다.
+ */
 function where(f: ChangeFilter): Prisma.ChangeLogWhereInput {
+  const at = kstDayRange(f.from, f.to)
   return {
     ...(f.entity ? { entity: f.entity } : {}),
     ...(f.actorId ? { actorId: f.actorId } : {}),
-    ...(f.from || f.to
-      ? {
-          at: {
-            ...(f.from ? { gte: new Date(f.from) } : {}),
-            ...(f.to ? { lte: new Date(`${f.to}T23:59:59.999Z`) } : {}),
-          },
-        }
-      : {}),
+    ...(at ? { at } : {}),
   }
 }
 
