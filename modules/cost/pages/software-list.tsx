@@ -181,7 +181,7 @@ export default async function SoftwareListPage(props: {
                           {/* 해지하면 월 비용이 0 이 된다. 왜 0 인지 함께 적는다 — screens.md */}
                           {c?.terminatedOn && (
                             <span className="tag tag--warn">
-                              {ko.terminated} {c.terminatedOn}
+                              {ko.terminated} {showDate(c.terminatedOn)}
                             </span>
                           )}
                         </dd>
