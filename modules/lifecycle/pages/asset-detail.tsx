@@ -13,7 +13,7 @@ import { securityGrade } from '@/core/domain/security-grade'
 import { GradeTag } from '@/core/ui/grade-tag'
 import { listAssignablePeople } from '@/modules/directory/reads'
 import { getAsset, listAssetManagerCandidates } from '../service'
-import { dayClass, dayText, daysUntil } from '../rules'
+import { ciaSourceText, dayClass, dayText, daysUntil } from '../rules'
 import { ko } from '../locales/ko'
 import { AssetActions } from './asset-actions'
 import { AttachmentPanel } from './attachment-panel'
@@ -99,7 +99,7 @@ export default async function AssetDetailPage(props: {
           <h2>{ko.detailCia}</h2>
           {/* 자산 상세는 등급만 보인다 — 점수는 직무 수정 칸에서만(screens.md "직무 및 보안 등급") */}
           <p className="asset-page__cia"><GradeTag grade={securityGrade(a.cia.c, a.cia.i, a.cia.a)} /></p>
-          <p className="asset-page__ciaSrc">{ko.ciaSource[a.ciaSource]}</p>
+          <p className="asset-page__ciaSrc">{ciaSourceText(a)}</p>
         </div>
 
         {a.attrs && a.attrDefs.length > 0 && (
