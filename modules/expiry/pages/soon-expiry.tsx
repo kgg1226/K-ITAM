@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { PanelProps } from '@/core/slots'
 import { dayClass, dayText } from '@/core/domain/day'
+import { showDate } from '@/core/ui/date'
 import { listDueSoon } from '../service'
 import { ko } from '../locales/ko'
 
@@ -27,7 +28,7 @@ export default async function SoonExpiry({ ctx, locale }: PanelProps) {
                   <Link href={r.kind === 'CONTRACT' ? `/${locale}/contracts/${r.id}` : `/${locale}/assets/${r.id}`}>{r.label}</Link>
                   <span className="soon-card__kind"> · {ko.soonKind[r.kind]}</span>
                 </td>
-                <td className="soon-card__mono">{r.on}</td>
+                <td className="soon-card__mono">{showDate(r.on)}</td>
                 <td className={`soon-card__mono dday ${dayClass(r.days)}`}>{dayText(r.days)}</td>
               </tr>
             ))}

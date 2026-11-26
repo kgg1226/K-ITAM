@@ -1,6 +1,8 @@
 import { requireCtx } from '@/core/auth/require-ctx'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
+import { PageHead } from '@/core/ui/page-head'
+import { AutoFilter } from '@/core/ui/auto-filter'
 import { canManageAccount, canReadAllAccounts } from '@/core/domain/auth/policy'
 import { listAssignablePeople } from '@/modules/directory/reads'
 import { getAssignChoices, listAccounts, listReclaimPending, listSoftware } from '../service'
@@ -74,16 +76,15 @@ export default async function AccountListPage(props: {
   return (
     <section className="accounts-page">
       <Tabs items={tabs} current="/accounts" locale={locale} />
-      <header className="software__head">
-        <h1>{ko.accountTitle}</h1>
-        <p>{all ? ko.accountHelp : ko.accountHelpUser}</p>
-      </header>
+      {/* 주 버튼은 U-12d(계정 목록을 조회 전용으로)에서 정한다 — 지금 할당은 아래 할당 묶음이 한다 */}
+      <PageHead title={ko.accountTitle} desc={all ? ko.accountHelp : ko.accountHelpUser} />
 
       {/* 퇴사자가 들고 있는 계정을 맨 위에 둔다 — 놓치면 계정이 그대로 산다. */}
       {reclaim.length > 0 && <ReclaimBlock rows={reclaim} canWrite={canWrite} />}
 
       {all && (
-        <form className="software__filter" method="get">
+        // 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1). 상태 버튼은 05-questions U12-3 의 답을 받은 뒤
+        <AutoFilter className="software__filter" label={ko.accountTitle}>
           <div>
             <label htmlFor="softwareId">{ko.colSoftware}</label>
             <select id="softwareId" name="softwareId" defaultValue={q.softwareId ?? ''}>
@@ -121,10 +122,7 @@ export default async function AccountListPage(props: {
             <input type="checkbox" name="released" value="1" defaultChecked={q.released === '1'} />
             {ko.includeReleased}
           </label>
-          <button type="submit" className="btn">
-            {ko.apply}
-          </button>
-        </form>
+        </AutoFilter>
       )}
 
       {canWrite && choices && (

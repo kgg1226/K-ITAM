@@ -2,6 +2,9 @@ import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
+import { PageHead } from '@/core/ui/page-head'
+import { AutoFilter } from '@/core/ui/auto-filter'
+import { showDate } from '@/core/ui/date'
 import { orNotFound } from '@/core/http/page-guard'
 import { canManageCost } from '@/core/domain/auth/policy'
 import { dayClass, dayText } from '@/core/domain/day'
@@ -46,15 +49,11 @@ export default async function ContractListPage(props: {
   return (
     <section className="contracts">
       <Tabs items={tabs} current="/contracts" locale={locale} />
-      <header className="contracts__head">
-        <h1>{ko.contractTitle}</h1>
-        <p>{ko.contractHelp}</p>
-        {canWrite && (
-          <Link className="btn btn--primary" href={`/${locale}/contracts/new`}>
-            {ko.add}
-          </Link>
-        )}
-      </header>
+      <PageHead
+        title={ko.contractTitle}
+        desc={ko.contractHelp}
+        primary={canWrite ? <Link className="btn btn--primary" href={`/${locale}/contracts/new`}>{ko.add}</Link> : undefined}
+      />
 
       {renewals.length > 0 && (
         <aside className={`contracts__renew${overdue.length > 0 ? ' contracts__renew--late' : ''}`}>
@@ -69,7 +68,7 @@ export default async function ContractListPage(props: {
                 <span className={`dday ${r.overdue ? 'd3' : dayClass(r.days)}`}>
                   {r.overdue ? `${ko.overdue} ${-r.days}${ko.daysUnit}` : dayText(r.days)}
                 </span>
-                <span className="contracts__renew-on">{r.on}</span>
+                <span className="contracts__renew-on">{showDate(r.on)}</span>
                 {r.autoRenew && <span className="tag tag--quiet">{ko.autoRenewOn}</span>}
               </li>
             ))}
@@ -78,7 +77,8 @@ export default async function ContractListPage(props: {
         </aside>
       )}
 
-      <form className="contracts__filter" method="get">
+      {/* 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1). 상태 버튼은 05-questions U12-4 의 답을 받은 뒤 */}
+      <AutoFilter className="contracts__filter" label={ko.contractTitle}>
         <div>
           <label htmlFor="cycle">{ko.colCycle}</label>
           <select id="cycle" name="cycle" defaultValue={q.cycle ?? ''}>
@@ -98,10 +98,7 @@ export default async function ContractListPage(props: {
           <input type="checkbox" name="archived" value="1" defaultChecked={includeArchived} />
           {ko.includeArchived}
         </label>
-        <button type="submit" className="btn">
-          {ko.apply}
-        </button>
-      </form>
+      </AutoFilter>
 
       {rows.length === 0 ? (
         <p className="empty">{ko.contractEmpty}</p>
@@ -142,10 +139,10 @@ export default async function ContractListPage(props: {
                     )}
                   </td>
                   <td className="nowrap">
-                    {c.startDate} ~ {c.endDate}
+                    {showDate(c.startDate)} ~ {showDate(c.endDate)}
                   </td>
                   <td className="nowrap">
-                    {c.renewDate ?? c.endDate}
+                    {showDate(c.renewDate ?? c.endDate)}
                     {c.autoRenew && <span className="tag tag--quiet">{ko.autoRenewOn}</span>}
                   </td>
                   <td>

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import type { PanelProps } from '@/core/slots'
+import { showDate } from '@/core/ui/date'
 import { listPersonAssets } from '../service'
 import { ko } from '../locales/ko'
 
@@ -27,7 +28,7 @@ export default async function PersonAssets({ ctx, locale, subjectId }: PanelProp
                 <tr key={r.id}>
                   <td className="person-card__mono"><Link href={`/${locale}/assets/${r.id}`}>{r.assetNo}</Link></td>
                   <td>{r.name}</td>
-                  <td className="person-card__mono">{r.assignedOn ?? '—'}</td>
+                  <td className="person-card__mono">{showDate(r.assignedOn)}</td>
                 </tr>
               ))}
             </tbody>

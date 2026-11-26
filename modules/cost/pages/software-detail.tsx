@@ -5,6 +5,8 @@ import {
 } from '@/core/domain/auth/policy'
 import { dayClass, dayText, kstToday } from '@/core/domain/day'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
+import { showDate } from '@/core/ui/date'
+import { PageHead } from '@/core/ui/page-head'
 import {
   getAssignChoices, getRequestBox, getSoftware, listAccounts, listManagerCandidates, listSeatHolders,
 } from '@/modules/account/reads'
@@ -59,20 +61,22 @@ export default async function SoftwareDetailPage(props: {
 
   return (
     <section className="software-detail">
-      <header className="contract__head">
-        <div>
-          <p className="contract__crumb">
-            <Link href={`/${locale}/software`}>{ko.softwareTitle}</Link>
-          </p>
-          <h1>
+      <p className="contract__crumb">
+        <Link href={`/${locale}/software`}>{ko.softwareTitle}</Link>
+      </p>
+      <PageHead
+        title={
+          <>
             {software.name}
             <span className="tag tag--quiet">{ko.softwareType[software.type]}</span>
-          </h1>
-          <p className="contract__vendor">{software.vendor ?? '—'}</p>
-          <ManagerHead software={software} candidates={candidates} />
-        </div>
-        {canEditSoftware && <SoftwareEdit software={software} canDelete={canDeleteSoftware(ctx)} />}
-      </header>
+          </>
+        }
+        desc={software.vendor ?? '—'}
+        // 수정(입력 칸을 펼침) · 삭제는 화면 안에서 여는 단추라 더 보기(링크)에 넣지 못한다 — 한 조각째 주 버튼 자리에 둔다
+        primary={canEditSoftware ? <SoftwareEdit software={software} canDelete={canDeleteSoftware(ctx)} /> : undefined}
+      >
+        <ManagerHead software={software} candidates={candidates} />
+      </PageHead>
 
       {/* 받는 사람에게만 — 대기 칸이 자기 사람일 때(03-decisions 8-3) */}
       <ManagerTransferBox software={software} />
@@ -194,7 +198,7 @@ export default async function SoftwareDetailPage(props: {
               <div>
                 <span>{ko.colRenew}</span>
                 <b className="nowrap">
-                  {cost.renewOn}
+                  {showDate(cost.renewOn)}
                   {cost.renewDays !== null && (
                     <span className={`dday ${dayClass(cost.renewDays)}`}>
                       {cost.renewDays < 0
@@ -222,7 +226,7 @@ export default async function SoftwareDetailPage(props: {
                     <tr key={r.planId}>
                       <td>{r.planName}</td>
                       <td className="nowrap">
-                        {r.renewOn ?? '—'}
+                        {showDate(r.renewOn)}
                         {r.renewDays !== null && (
                           <span className={`dday ${dayClass(r.renewDays)}`}>
                             {r.renewDays < 0 ? `${ko.overdue} ${-r.renewDays}${ko.daysUnit}` : dayText(r.renewDays)}
@@ -259,7 +263,7 @@ export default async function SoftwareDetailPage(props: {
                     {c.terminatedAt && <span className="tag tag--warn">{ko.terminated}</span>}
                   </span>
                   <span className="nowrap software-detail__period">
-                    {c.startDate} ~ {c.endDate}
+                    {showDate(c.startDate)} ~ {showDate(c.endDate)}
                   </span>
                   <b className="num">
                     {amount(c.amount, c.currency)}

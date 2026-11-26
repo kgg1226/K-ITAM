@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { PageHead } from '@/core/ui/page-head'
 import { Panels } from '@/core/ui/panels'
 import { getDashboard } from '../service'
 import type { OpStatus } from '../dto'
@@ -19,10 +20,7 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
 
   return (
     <section className="dash">
-      <header className="dash__head">
-        <h1>{ko.dashTitle}</h1>
-        <p>{ko.dashHelp}</p>
-      </header>
+      <PageHead title={ko.dashTitle} desc={ko.dashHelp} />
 
       <div className="dash__today">
         <Panels ctx={ctx} place="dashboard.today" locale={locale} />

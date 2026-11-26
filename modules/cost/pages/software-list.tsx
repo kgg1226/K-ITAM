@@ -9,13 +9,23 @@ import { monthOf } from '../rules'
 import { kstToday } from '@/core/domain/day'
 import type { TargetCostDto } from '../dto'
 import { SeatTag } from '@/core/ui/seat-tag'
+import { PageHead } from '@/core/ui/page-head'
+import { AutoFilter } from '@/core/ui/auto-filter'
+import { showDate } from '@/core/ui/date'
 import { seatClass, seatWidth } from '@/core/domain/seat'
 import { ko } from '../locales/ko'
 import { won } from '@/core/domain/money-view'
 import { fields } from '../visibility'
 
 const TYPES: SoftwareType[] = ['SAAS', 'INTERNAL', 'PACKAGE']
-type Query = { type?: string; q?: string; managerLeft?: string }
+type Query = { type?: string; q?: string; managerLeft?: string; new?: string }
+
+/** 거르기 조건을 그대로 든 검색 문자열 — 등록 폼을 열고 닫아도 거른 목록이 그대로다. */
+function keepQuery(q: Query): string {
+  const out = new URLSearchParams()
+  for (const k of ['type', 'q', 'managerLeft', 'new'] as const) if (q[k]) out.set(k, q[k]!)
+  return out.toString()
+}
 
 function pick<T extends string>(value: string | undefined, allowed: readonly T[]): T | undefined {
   return value && (allowed as readonly string[]).includes(value) ? (value as T) : undefined
@@ -38,6 +48,7 @@ export default async function SoftwareListPage(props: {
   const ctx = await requireCtx()
   const { locale } = await props.params
   const q = await props.searchParams
+  const listPath = `/${locale}/software`
   const showCost = canSeeField(ctx, fields.amount)
   const canWrite = canManageAccount(ctx)
 
@@ -59,15 +70,17 @@ export default async function SoftwareListPage(props: {
 
   return (
     <section className="software">
-      <header className="software__head">
-        <h1>{ko.softwareTitle}</h1>
-        <p>{showCost ? ko.softwareHelp : ko.softwareHelpNoCost}</p>
-      </header>
+      <PageHead
+        title={ko.softwareTitle}
+        desc={showCost ? ko.softwareHelp : ko.softwareHelpNoCost}
+        primary={canWrite ? <Link className="btn btn--primary" href={`${listPath}?${keepQuery({ ...q, new: '1' })}`}>{ko.addSoftware}</Link> : undefined}
+      />
 
-      {/* 등록은 별도 화면을 만들지 않고 여기서 접었다 편다 — screens.md 의 화면 수. */}
-      {canWrite && <SoftwareNew />}
+      {/* 등록은 별도 화면을 만들지 않고 머리 아래에서 연다 — screens.md 의 화면 수. 주 버튼이 `?new=1` 로 연다(S-2) */}
+      {canWrite && q.new === '1' && <SoftwareNew closeHref={`${listPath}${keepQuery({ ...q, new: undefined }) ? `?${keepQuery({ ...q, new: undefined })}` : ''}`} />}
 
-      <form className="software__filter" method="get">
+      {/* 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1). 상태 버튼은 05-questions U12-2 의 답을 받은 뒤 */}
+      <AutoFilter className="software__filter" label={ko.softwareTitle}>
         <div>
           <label htmlFor="type">{ko.colType}</label>
           <select id="type" name="type" defaultValue={q.type ?? ''}>
@@ -89,10 +102,7 @@ export default async function SoftwareListPage(props: {
             <label htmlFor="managerLeft">{ko.managerLeftFilter}</label>
           </div>
         )}
-        <button type="submit" className="btn">
-          {ko.apply}
-        </button>
-      </form>
+      </AutoFilter>
 
       {rows.length === 0 ? (
         <p className="empty">{ko.softwareEmpty}</p>
@@ -185,7 +195,7 @@ export default async function SoftwareListPage(props: {
                       <div>
                         <dt>{ko.colRenew}</dt>
                         <dd className="nowrap">
-                          {c?.renewOn ?? '—'}
+                          {showDate(c?.renewOn)}
                           {c?.renewDays !== null && c?.renewDays !== undefined && (
                             <span className={`dday ${dayClass(c.renewDays)}`}>
                               {c.renewDays < 0

@@ -25,14 +25,14 @@ async function upload(page: Page, name: string, lines: string[]) {
 async function applyHere(page: Page) {
   page.once('dialog', (d) => d.accept())
   await page.click('.import__apply button:has-text("적용")')
-  await expect(page.locator('.import__head .tag')).toHaveText('적용함', { timeout: 30_000 })
+  await expect(page.locator('.page-head h1 .tag')).toHaveText('적용함', { timeout: 30_000 })
 }
 
 /** 자산번호로 상세 화면을 연다. */
 async function openAsset(page: Page, assetNo: string) {
   await page.goto(`/ko/assets?q=${encodeURIComponent(assetNo)}`)
   await page.click(`a:text-is("${assetNo}")`)
-  await expect(page.locator('.asset-page__head h1')).toHaveText(assetNo)
+  await expect(page.locator('.page-head h1')).toHaveText(assetNo)
 }
 
 test('CSV — 신규는 등록하고, 한쪽만 맞는 행은 충돌로 잡아 건너뛰고, 되돌리면 칸만 돌아온다', async ({ page }) => {
@@ -61,10 +61,10 @@ test('CSV — 신규는 등록하고, 한쪽만 맞는 행은 충돌로 잡아 �
   await expect(page.locator('.import__conflicts li')).toHaveCount(2)
 
   await openAsset(page, B)
-  await expect(page.locator('.asset-page__head p')).toContainText('E2E 가져오기 B 바꿈')
+  await expect(page.locator('.page-head__text > p')).toContainText('E2E 가져오기 B 바꿈')
   // 충돌로 건너뛴 A 는 사고 상태가 붙지 않았다
   await openAsset(page, A)
-  await expect(page.locator('.asset-page__head .chip--suspect_lost')).toHaveCount(0)
+  await expect(page.locator('.page-head .chip--suspect_lost')).toHaveCount(0)
 
   // ── 3. 되돌리기 — 확인 팝업이 되돌릴 자산을 보여 주고, 칸만 돌아온다 ──
   await page.goto('/ko/import')
@@ -75,8 +75,8 @@ test('CSV — 신규는 등록하고, 한쪽만 맞는 행은 충돌로 잡아 �
   await dialog.locator('.btn--danger').click()
   await expect(row).toContainText('되돌림', { timeout: 30_000 })
   await openAsset(page, B)
-  await expect(page.locator('.asset-page__head p')).toContainText('E2E 가져오기 B')
-  await expect(page.locator('.asset-page__head p')).not.toContainText('바꿈')
+  await expect(page.locator('.page-head__text > p')).toContainText('E2E 가져오기 B')
+  await expect(page.locator('.page-head__text > p')).not.toContainText('바꿈')
 
   expect(errors).toEqual([])
 })
@@ -88,12 +88,14 @@ test('분실 — 자산 화면에서 신고하고 분실 처리 화면에서 확
   await applyHere(page)
 
   await openAsset(page, L)
-  await page.click('.asset-page__nav a:has-text("분실 신고")')
+  // 분실 신고는 머리의 더 보기(⋯) 안에 있다(03-decisions S-2)
+  await page.click('.page-head .more__btn')
+  await page.click('.page-head .pop__item:has-text("분실 신고")')
   await page.fill('.incidents__report input', '회의실에 두고 나옴')
   await page.click('.incidents__report button[type=submit]')
-  await expect(page.locator('.asset-page__head .chip--suspect_lost')).toHaveText('분실 의심')
+  await expect(page.locator('.page-head .chip--suspect_lost')).toHaveText('분실 의심')
   // 판정 중에는 다시 신고하지 않는다
-  await expect(page.locator('.asset-page__nav a:has-text("분실 신고")')).toHaveCount(0)
+  await expect(page.locator('.page-head .pop__item:has-text("분실 신고")')).toHaveCount(0)
 
   await page.goto('/ko/incidents')
   const row = page.locator('.incidents__table tr').filter({ hasText: L })
@@ -102,7 +104,7 @@ test('분실 — 자산 화면에서 신고하고 분실 처리 화면에서 확
   const lost = page.locator('.incidents__sub:has-text("분실로 확정한 자산") + * tr').filter({ hasText: L })
   await expect(lost).toHaveCount(1, { timeout: 15_000 })
   await openAsset(page, L)
-  await expect(page.locator('.asset-page__head .chip--lost')).toHaveText('분실')
+  await expect(page.locator('.page-head .chip--lost')).toHaveText('분실')
 
   // ── 되돌린다 — 확정한 뒤에도 되찾으면 사고 상태가 풀린다 ──
   await page.goto('/ko/incidents')
@@ -110,7 +112,7 @@ test('분실 — 자산 화면에서 신고하고 분실 처리 화면에서 확
   await lost.locator('button:has-text("되찾음")').click()
   await expect(lost).toHaveCount(0, { timeout: 15_000 })
   await openAsset(page, L)
-  await expect(page.locator('.asset-page__head .chip')).toHaveCount(1) // 운영 상태 칩만
+  await expect(page.locator('.page-head .chip')).toHaveCount(1) // 운영 상태 칩만
 })
 
 test('실사 — 회차를 열어 확인하고 마감하면 지난 회차에 남는다', async ({ page }) => {
@@ -145,7 +147,7 @@ test('실사 — 회차를 열어 확인하고 마감하면 지난 회차에 남
   await expect(past.locator('tr').filter({ hasText: S })).toHaveCount(0)
   await expect(past.locator('tr').filter({ hasText: M }).locator('.tag--warn')).toBeVisible()
   await openAsset(page, M)
-  await expect(page.locator('.asset-page__head .tag')).toHaveText('실사 미확인')
+  await expect(page.locator('.page-head__text > p .tag')).toHaveText('실사 미확인')
 
   // ── 유예 중에도 확인할 수 있고, 확인하면 표시가 내려간다 ──
   // 마감은 되돌리는 길이 원장에 없다. 그 사이 원장에 있던 다른 자산은 미확인으로 남는다 — 다른 e2e 는 이 표시를 보지 않는다.
@@ -153,7 +155,7 @@ test('실사 — 회차를 열어 확인하고 마감하면 지난 회차에 남
   await past.locator('tr').filter({ hasText: M }).locator('.audit__check button').click()
   await expect(past.locator('tr').filter({ hasText: M })).toHaveCount(0, { timeout: 15_000 })
   await openAsset(page, M)
-  await expect(page.locator('.asset-page__head .tag')).toHaveCount(0)
+  await expect(page.locator('.page-head__text > p .tag')).toHaveCount(0)
 })
 
 test('390px — 단계 7 화면이 가로로 넘치지 않는다', async ({ page }) => {

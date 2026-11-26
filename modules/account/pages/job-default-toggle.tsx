@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { JobDefaultRequestsDto } from '../dto'
-import { kstStamp } from '@/core/domain/day'
+import { showDate } from '@/core/ui/date'
 import { ko } from '../locales/ko'
 
 /** 직무 기본 라이선스 자동 요청 켜기 · 끄기(05-questions U8-2 (나)). 켠 시각 이후에 직무가 정해진 사람만 대상이다 */
@@ -29,7 +29,7 @@ export function JobDefaultToggle({ state }: { state: JobDefaultRequestsDto }) {
   return (
     <div className="inline-form">
       <span className={state.on ? 'tag tag--ok' : 'tag'} role="status">
-        {state.on && state.from ? ko.adminLicenseOn(kstStamp(state.from).slice(0, 16)) : ko.adminLicenseOff}
+        {state.on && state.from ? ko.adminLicenseOn(showDate(state.from)) : ko.adminLicenseOff}
       </span>
       <button type="button" className={state.on ? 'btn' : 'btn btn--primary'} disabled={busy} onClick={flip}>
         {state.on ? ko.adminLicenseTurnOff : ko.adminLicenseTurnOn}

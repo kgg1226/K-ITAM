@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ManagerHead, type ManagerCandidate } from '@/core/ui/manager'
 import { managerText } from '@/core/locales/ko'
+import { showDate } from '@/core/ui/date'
 import type { AccessRecordDto, AccountDto } from '../dto'
 import { ko } from '../locales/ko'
 
@@ -148,7 +149,7 @@ export function SharedCard({
           <dt>
             {ko.accessList}
             {/* 어느 시점 명단인지 적지 않으면 무엇을 소명하는 기록인지 알 수 없다. */}
-            {at && <span className="shared-card__at">{at.slice(0, 10)}</span>}
+            {at && <span className="shared-card__at">{showDate(at, { time: false })}</span>}
           </dt>
           <dd>
             {latest.length === 0 ? (
@@ -171,7 +172,7 @@ export function SharedCard({
                 <ul>
                   {records.slice(latest.length).map((r) => (
                     <li key={r.id}>
-                      <span className="shared-card__at">{r.recordedAt.slice(0, 10)}</span>
+                      <span className="shared-card__at">{showDate(r.recordedAt, { time: false })}</span>
                       {r.personName}
                     </li>
                   ))}

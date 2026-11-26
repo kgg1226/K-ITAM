@@ -7,6 +7,7 @@ import type { PaymentDto } from '../dto'
 import { ko } from '../locales/ko'
 import { amount, rate, won } from '@/core/domain/money-view'
 import { DateInput } from '@/core/ui/date-input'
+import { showDate } from '@/core/ui/date'
 
 const EMPTY = {
   paidAt: '',
@@ -179,7 +180,7 @@ export function PaymentBlock({
                 const refund = BigInt(p.amountKrw) < 0n
                 return (
                   <tr key={p.id}>
-                    <td className="nowrap">{p.paidAt}</td>
+                    <td className="nowrap">{showDate(p.paidAt)}</td>
                     <td className={`num${refund ? ' is-refund' : ''}`}>
                       {won(p.amountKrw)}
                       {refund && <span className="tag tag--warn">{ko.refund}</span>}

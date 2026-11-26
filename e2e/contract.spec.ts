@@ -11,7 +11,7 @@ test('계약을 등록하고, 대상을 그대로 둔 채 이름만 고칠 수 �
 
   // 대상으로 쓸 소프트웨어를 만든다.
   await page.goto('/ko/software')
-  await page.click('button:has-text("소프트웨어 등록")')
+  await page.click('.page-head a:has-text("소프트웨어 등록")')
   const swName = `E2E SW ${Date.now()}`
   await page.fill('#sw-name', swName)
   await page.click('.inline-form button:has-text("저장")')
@@ -21,8 +21,8 @@ test('계약을 등록하고, 대상을 그대로 둔 채 이름만 고칠 수 �
   const name = `E2E 계약 ${Date.now()}`
   await page.fill('#name', name)
   await page.fill('#amount', '1200000')
-  await page.fill('#startDate', '2026-01-01')
-  await page.fill('#endDate', '2026-12-31')
+  await page.fill('#startDate', '2026/01/01')
+  await page.fill('#endDate', '2026/12/31')
   await page.locator(`.contract-form__software label:has-text("${swName}") input`).check()
   await page.click('.contract-form button[type=submit]')
   await page.waitForURL(/\/ko\/contracts\/[0-9a-f-]{36}$/)

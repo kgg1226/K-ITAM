@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound } from '@/core/http/page-guard'
+import { showDate } from '@/core/ui/date'
+import { PageHead } from '@/core/ui/page-head'
 import { listLoginLogs } from '../service'
 import type { LoginResultDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -24,11 +26,7 @@ export default async function LoginLogPage(props: {
 
   return (
     <section className="login-log">
-
-      <header className="login-log__head">
-        <h1>{ko.logTitle} <span className="count">{logs.length}</span></h1>
-        <p>{ko.logHelp}</p>
-      </header>
+      <PageHead title={ko.logTitle} count={logs.length} desc={ko.logHelp} />
       <nav className="login-log__filter" aria-label={ko.logFilterLabel}>
         <Link href={base} aria-current={!result ? 'page' : undefined}>{ko.filterAll}</Link>
         {RESULTS.map((r) => (
@@ -54,7 +52,7 @@ export default async function LoginLogPage(props: {
             <tbody>
               {logs.map((r) => (
                 <tr key={r.id}>
-                  <td className="num">{r.at}</td>
+                  <td className="num">{showDate(r.at)}</td>
                   <td>{r.account ?? '—'}</td>
                   <td className="num">{r.ip}</td>
                   <td>

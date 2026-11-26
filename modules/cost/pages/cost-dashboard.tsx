@@ -2,6 +2,10 @@ import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
+import { PageHead } from '@/core/ui/page-head'
+import { AutoFilter } from '@/core/ui/auto-filter'
+import { DateInput } from '@/core/ui/date-input'
+import { showDate } from '@/core/ui/date'
 import { orNotFound } from '@/core/http/page-guard'
 import { dayClass, dayText, kstToday } from '@/core/domain/day'
 import { monthOf } from '../rules'
@@ -118,10 +122,7 @@ export default async function CostDashboardPage(props: {
   return (
     <section className="costs">
       <Tabs items={tabs} current="/costs" locale={locale} />
-      <header className="costs__head">
-        <h1>{ko.costTitle}</h1>
-        <p>{ko.bothNote}</p>
-      </header>
+      <PageHead title={ko.costTitle} desc={ko.bothNote} />
 
       <div className="costs__totals">
         <div>
@@ -141,14 +142,15 @@ export default async function CostDashboardPage(props: {
         </div>
       </div>
 
-      <form className="costs__filter" method="get">
+      {/* 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1). 달 칸은 2026/11 꼴(9-5), 다 적고 Enter. 상태 버튼은 05-questions U12-4 의 답을 받은 뒤 */}
+      <AutoFilter className="costs__filter" label={ko.costTitle}>
         <div>
           <label htmlFor="from">{ko.fieldFrom}</label>
-          <input id="from" name="from" defaultValue={from} placeholder="2026-01" />
+          <DateInput id="from" name="from" month defaultValue={from} />
         </div>
         <div>
           <label htmlFor="to">{ko.fieldTo}</label>
-          <input id="to" name="to" defaultValue={to} placeholder="2026-12" />
+          <DateInput id="to" name="to" month defaultValue={to} />
         </div>
         <div>
           <label htmlFor="onetime">{ko.onetimeFilter}</label>
@@ -158,10 +160,7 @@ export default async function CostDashboardPage(props: {
             <option value="only">{ko.onetimeOnly}</option>
           </select>
         </div>
-        <button type="submit" className="btn">
-          {ko.apply}
-        </button>
-      </form>
+      </AutoFilter>
 
       <section className="costs__block">
         <h2>{ko.byMonth}</h2>
@@ -195,7 +194,7 @@ export default async function CostDashboardPage(props: {
                       )}
                     </span>
                   </div>
-                  <span className="bars__label">{m.period.slice(2)}</span>
+                  <span className="bars__label">{showDate(m.period)}</span>
                   {/* 환불이 커서 그 달 실지출이 음수면 0 인 달과 똑같이 보인다. */}
                   {BigInt(m.paidKrw) < 0n && (
                     <span className="bars__minus">{ko.refundMonth}</span>
@@ -281,7 +280,7 @@ export default async function CostDashboardPage(props: {
             {offRule.map((a) => (
               <li key={a.id}>
                 <Link href={`/${locale}/contracts/${a.contractId}`}>{a.contractName}</Link>
-                <span className="costs__renew-on">{a.period}</span>
+                <span className="costs__renew-on">{showDate(a.period)}</span>
                 <span className="num">{won(a.amountKrw)}</span>
                 <span className="tag tag--warn">{ko.offRule[a.offRule]}</span>
                 {a.note && <span className="form-help">{a.note}</span>}
@@ -304,7 +303,7 @@ export default async function CostDashboardPage(props: {
                 <span className={`dday ${r.overdue ? 'd3' : dayClass(r.days)}`}>
                   {r.overdue ? `${ko.overdue} ${-r.days}${ko.daysUnit}` : dayText(r.days)}
                 </span>
-                <span className="costs__renew-on">{r.on}</span>
+                <span className="costs__renew-on">{showDate(r.on)}</span>
               </li>
             ))}
           </ul>

@@ -3,6 +3,8 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound } from '@/core/http/page-guard'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
+import { showDate } from '@/core/ui/date'
+import { PageHead } from '@/core/ui/page-head'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 import { getImportTemplatePlan, listImports } from '../service'
@@ -31,10 +33,7 @@ export default async function ImportListPage(props: {
   return (
     <section className="import">
       <Tabs items={tabsOf(ctx, '/import')} current="/import" locale={locale} />
-      <header className="import__head">
-        <h1>{ko.importTitle}</h1>
-        <p>{ko.importHelp}</p>
-      </header>
+      <PageHead title={ko.importTitle} desc={ko.importHelp} />
       <ImportSteps current={1} />
       <ImportTemplate t={template} locale={locale} />
       <section className="card import__upload" aria-label={ko.uploadTitle}>
@@ -54,7 +53,7 @@ export default async function ImportListPage(props: {
               {batches.map((b) => (
                 <tr key={b.id}>
                   <td><Link href={`/${locale}/import/${b.id}`}>{b.filename}</Link></td>
-                  <td className="num">{b.uploadedAt}</td>
+                  <td className="num">{showDate(b.uploadedAt)}</td>
                   <td><span className="tag">{ko.importStatus[b.status]}</span></td>
                   <td className="form-help">
                     {b.created === null ? `${b.rowCount}행` : ko.importCounts({

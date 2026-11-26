@@ -7,7 +7,6 @@ export const ko = {
   swTitle: '소프트웨어',
   swEmpty: '등록된 소프트웨어가 없습니다.',
 
-  addSoftware: '소프트웨어 등록',
   addShared: '공용계정 등록',
   pickSoftware: '소프트웨어를 골라야 합니다.',
   colNote: '메모',
