@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ensurePeople } from './helpers'
+import { ensureAdminPerson, ensurePeople } from './helpers'
 
 /**
  * **화면만으로 끝까지 등록할 수 있는지.** 목록·상세만 만들고 등록 경로를 빠뜨리면
@@ -9,6 +9,8 @@ import { ensurePeople } from './helpers'
  */
 test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 해제', async ({ page }) => {
   await ensurePeople(page, 3)
+  // 공용 계정은 만든 사람이 임시 책임자다 — 시험 계정을 임직원과 이어 둔다(R-30)
+  const me = await ensureAdminPerson(page)
   const tag = String(Date.now()).slice(-6)
   const sw = `E2E 흐름 ${tag}`
 
@@ -61,7 +63,8 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   await page.click('.assign button:has-text("저장")')
   await expect(page.locator('.assign .field-error')).toContainText('책임자')
 
-  await page.locator('#shared-responsible').selectOption({ index: 1 })
+  // 책임자는 지정할 수 있는 사람(로그인 계정이 이어진 재직자)에서 고른다 — 본인을 고르면 곧바로 맡는다
+  await page.locator('#shared-responsible').selectOption({ label: me })
   await page.click('.assign button:has-text("저장")')
   await expect(page.locator('.assign .field-error')).toContainText('접근 가능자')
 

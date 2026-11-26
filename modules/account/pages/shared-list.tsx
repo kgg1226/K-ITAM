@@ -4,7 +4,7 @@ import { Tabs } from '@/core/ui/tabs'
 import { canAssignManager, canManageAccount } from '@/core/domain/auth/policy'
 import { orNotFound } from '@/core/http/page-guard'
 import { listAssignablePeople } from '@/modules/directory/reads'
-import { listAccessRecords, listAccounts, listManagerCandidates, listSoftware } from '../service'
+import { listAccessRecords, listAccounts, listManagerCandidates, listSharedResponsibleCandidates, listSoftware } from '../service'
 import { ko } from '../locales/ko'
 import { SharedCard } from './shared-card'
 import { SharedNew } from './shared-new'
@@ -21,11 +21,12 @@ export default async function SharedListPage(props: {
   const tabs = tabsOf(ctx, '/accounts/shared')
   const { locale } = await props.params
   const manage = canManageAccount(ctx)
-  const [rows, people, software, candidates] = await orNotFound(Promise.all([
+  const [rows, people, software, candidates, responsibles] = await orNotFound(Promise.all([
     listAccounts(ctx, { isShared: true }),
     listAssignablePeople(ctx),
     manage ? listSoftware(ctx) : Promise.resolve([]),
     canAssignManager(ctx) ? listManagerCandidates(ctx) : Promise.resolve(null),
+    manage ? listSharedResponsibleCandidates(ctx) : Promise.resolve([]),
   ]))
   const peopleOpts = people.map((p) => ({ id: p.id, name: p.name }))
 
@@ -43,10 +44,14 @@ export default async function SharedListPage(props: {
         <p>{ko.accessNeeded}</p>
       </header>
 
-      {/* 공용 계정 만들기는 담당자만 — 만들 때의 책임자는 형운님 결정 대기(캔버스 9-2)라 지금처럼 만든 사람이 정한다 */}
+      {/* 공용 계정 만들기는 담당자만 — 만든 사람이 임시 책임자, 고른 사람이 다르면 이관 확인까지 대기(03-flows 21, R-30) */}
       {manage && (
         <div className="software__new">
-          <SharedNew software={software.map((s) => ({ id: s.id, name: s.name }))} people={peopleOpts} />
+          <SharedNew
+            software={software.map((s) => ({ id: s.id, name: s.name }))}
+            people={peopleOpts}
+            responsibles={responsibles.map((p) => ({ id: p.id, name: p.name }))}
+          />
         </div>
       )}
 

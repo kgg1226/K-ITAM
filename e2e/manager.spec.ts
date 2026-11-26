@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ensurePeople } from './helpers'
+import { ADMIN, ensureAdminPerson, ensurePeople } from './helpers'
 
 /**
  * 맡길 사람(점검 대상 2)은 로그인 계정이 이어져 있어야 한다 — 권한 부여로 확인 · 만든다(있으면 잇기만). 이름 끝에 붙일 표시를 돌려준다.
@@ -124,8 +124,10 @@ test('자산 목록에 "관리 책임자 재지정 필요" 거르기가 있다(�
 
 test('공용 계정도 같다 — 카드 머리에서 책임자를 지정하면 이관 대기, 거두면 사라진다(단계 U-5b)', async ({ page }) => {
   const tag = await withCandidate(page)
+  // 만든 사람이 임시 책임자 — 본인을 고르면 곧바로 맡는다(03-flows 21 "공용 계정을 만들 때", R-30)
+  const myName = await ensureAdminPerson(page)
   const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; email: string }[]
-  const first = people.find((p) => p.email === 'e2e-person-1@asset-ledger.local')!
+  const me = people.find((p) => p.email?.toLowerCase() === ADMIN.email.toLowerCase())!
   const sw = await page.request.post('/api/account/software', {
     data: { name: `E2E 공용 책임 ${tag}`, vendor: null, type: 'SAAS', note: null },
   })
@@ -133,7 +135,7 @@ test('공용 계정도 같다 — 카드 머리에서 책임자를 지정하면 
   const made = await page.request.post('/api/account/accounts', {
     data: {
       softwareId, planId: null, personId: null, isAdmin: true, consumesSeat: false, isShared: true,
-      sharedAccountResponsibleId: first.id, loginId: `shr-${tag}`, access: [first.id],
+      sharedAccountResponsibleId: me.id, loginId: `shr-${tag}`, access: [me.id],
     },
   })
   expect(made.ok()).toBe(true)
@@ -141,7 +143,8 @@ test('공용 계정도 같다 — 카드 머리에서 책임자를 지정하면 
   await page.goto('/ko/accounts/shared')
   const card = page.locator('.shared-card').filter({ hasText: `E2E 공용 책임 ${tag}` })
   const head = card.locator('.mgr-head')
-  await expect(head).toContainText('점검 대상 1')
+  await expect(head).toContainText(myName)
+  await expect(head.locator('.tag--pending')).toHaveCount(0)
   await head.locator('button:has-text("변경")').click()
   const who = head.locator('.mgr-form select')
   const value = await who.locator('option', { hasText: '점검 대상 2' }).getAttribute('value')
@@ -150,7 +153,7 @@ test('공용 계정도 같다 — 카드 머리에서 책임자를 지정하면 
   await head.locator('.mgr-form button:has-text("지정")').click()
   await expect(head.locator('.tag--pending')).toHaveText('이관 대기 — 점검 대상 2')
   // 지금 책임자는 확인 전까지 그대로 맡는다
-  await expect(head).toContainText('점검 대상 1')
+  await expect(head).toContainText(myName)
 
   await head.locator('button.btn-link:has-text("이관 취소")').click()
   await head.locator('.mgr-form input').fill(`잘못 지정 ${tag}`)
@@ -160,4 +163,27 @@ test('공용 계정도 같다 — 카드 머리에서 책임자를 지정하면 
   await page.goto('/ko/admin/log')
   const asked = page.locator('.admin__table--log tbody tr').filter({ hasText: `운영 계정 담당 ${tag}` })
   await expect(asked).toContainText(`공용 계정 · E2E 공용 책임 ${tag}`)
+})
+
+test('공용 계정을 만들 때 다른 사람을 고르면 만든 사람이 맡고 그 사람은 이관 대기다(03-flows 21, R-30)', async ({ page }) => {
+  const tag = await withCandidate(page)
+  const myName = await ensureAdminPerson(page)
+  const sw = `E2E 공용 만들기 ${tag}`
+  const made = await page.request.post('/api/account/software', { data: { name: sw, vendor: null, type: 'SAAS', note: null } })
+  expect(made.ok()).toBe(true)
+
+  await page.goto('/ko/accounts/shared')
+  await page.click('button:has-text("공용계정 등록")')
+  await expect(page.locator('#shared-responsible-help')).toHaveText('다른 사람을 고르면 그 사람이 이관 확인할 때까지 내가 맡습니다')
+  // 고르기 목록은 지정할 수 있는 사람만 — 로그인 계정이 없는 점검 대상 3 은 없다
+  await expect(page.locator('#shared-responsible option', { hasText: '점검 대상 3' })).toHaveCount(0)
+  await page.locator('#shared-sw').selectOption({ label: sw })
+  await page.locator('#shared-responsible').selectOption({ label: '점검 대상 2' })
+  await page.fill('#shared-login', `mk-${tag}`)
+  await page.locator('.assign fieldset label', { hasText: myName }).locator('input').check()
+  await page.click('.assign button:has-text("저장")')
+
+  const head = page.locator('.shared-card').filter({ hasText: `mk-${tag}` }).locator('.mgr-head')
+  await expect(head).toContainText(myName)
+  await expect(head.locator('.tag--pending')).toHaveText('이관 대기 — 점검 대상 2')
 })

@@ -129,6 +129,26 @@ export async function ensurePeople(page: Page, want = 3) {
   }
 }
 
+/**
+ * 시험 계정을 임직원과 잇는다 — 공용 계정은 만든 사람이 임시 책임자라 **임직원과 이어진 계정만 만든다**
+ * (03-flows 21 "공용 계정을 만들 때", 01-structure R-30). 시드는 임직원 없는 계정만 만들므로, 같은 이메일의 임직원
+ * "시험 관리자" 를 두고 권한 부여로 잇는다(이미 있으면 잇기만 — 임시 비밀번호는 나오지 않는다). 그 임직원 이름을 돌려준다.
+ */
+export async function ensureAdminPerson(page: Page): Promise<string> {
+  const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; name: string; email?: string }[]
+  let me = people.find((p) => p.email?.toLowerCase() === ADMIN.email.toLowerCase())
+  if (!me) {
+    const made = await page.request.post('/api/directory/people', {
+      data: { name: '시험 관리자', email: ADMIN.email, orgId: null, jobRoleId: null },
+    })
+    expect(made.ok()).toBe(true)
+    me = (await made.json()) as { id: string; name: string }
+  }
+  const linked = await page.request.post('/api/admin/accounts', { data: { personId: me.id } })
+  expect(linked.ok()).toBe(true)
+  return me.name
+}
+
 export const SEAT_SW = 'E2E 좌석 고정'
 export const SEAT_PLAN = '상한 3석'
 
