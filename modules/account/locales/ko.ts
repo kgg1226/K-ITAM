@@ -15,7 +15,9 @@ export const ko = {
   // 플랜
   planEmpty: '플랜이 없습니다.',
   planName: '플랜 이름',
-  unitPrice: '단가',
+  // 플랜 단가는 참고값 — 비용은 계약 금액만 센다(03-decisions 9-3, R-29)
+  unitPrice: '단가(참고)',
+  unitPriceHelp: '비용은 계약 금액으로 셉니다',
   currency: '통화',
   seatEmptyHelp: '비우면 상한이 없습니다. 0 과 뜻이 다릅니다.',
 
