@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { actionsFor, dayClass, dayText, daysUntil, isHeld } from './rules'
+import { actionsFor, ciaSourceText, dayClass, dayText, daysUntil, isHeld } from './rules'
 
 // 한국 시각으로 11월 5일 오후 6시. UTC 로 세면 아직 11월 5일 오전이다.
 const today = new Date('2026-11-05T09:00:00Z')
@@ -76,5 +76,15 @@ describe('화면에 띄울 동작', () => {
 
   it('폐기에서는 할 수 있는 것이 없다', () => {
     expect(actionsFor('DISPOSED', false)).toEqual([])
+  })
+})
+
+describe('등급 출처 문구 (리뷰 R-33)', () => {
+  it('직접 지정 · 직무 이름 · 이름 숨김 · 재고 넷으로 가른다', () => {
+    expect(ciaSourceText({ ciaSource: 'MANUAL', ciaFrom: null })).toBe('직접 지정')
+    expect(ciaSourceText({ ciaSource: 'INHERITED', ciaFrom: { jobName: '개발' } })).toBe('직무 개발에서 물려받음')
+    expect(ciaSourceText({ ciaSource: 'INHERITED', ciaFrom: { jobName: null } })).toBe('직무에서 물려받음')
+    // 등록 기본값(INHERITED)인데 물려준 직무가 없다 — 예전에는 여기서도 "직무에서 물려받음" 이었다
+    expect(ciaSourceText({ ciaSource: 'INHERITED', ciaFrom: null })).toBe('재고 — 기본 등급')
   })
 })
