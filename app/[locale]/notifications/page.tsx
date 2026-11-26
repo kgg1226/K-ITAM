@@ -7,6 +7,8 @@ import { NOTIFY_KINDS, isNotifyKind } from '@/core/domain/notify/kinds'
 import { listInbox } from '@/core/app/notify/inbox'
 import { common, inboxText as t } from '@/core/locales/ko'
 import { InboxList } from '@/core/ui/inbox-list'
+import { PageHead } from '@/core/ui/page-head'
+import { AutoFilter } from '@/core/ui/auto-filter'
 
 export default async function NotificationsPage(props: {
   params: Promise<{ locale: string }>
@@ -22,15 +24,10 @@ export default async function NotificationsPage(props: {
 
   return (
     <section className="inbox-page">
-      <header className="software__head">
-        <h1>
-          {t.title}
-          <span className="count">{t.unread(inbox.unread)}</span>
-        </h1>
-        <p>{t.help}</p>
-      </header>
+      <PageHead title={<>{t.title}<span className="count">{t.unread(inbox.unread)}</span></>} desc={t.help} />
 
-      <form className="software__filter" method="get">
+      {/* 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1). 상태 버튼은 05-questions U12-4 의 답을 받은 뒤 */}
+      <AutoFilter className="software__filter" label={t.title}>
         <div>
           <label htmlFor="kind">{t.filterKind}</label>
           <select id="kind" name="kind" defaultValue={kind ?? ''}>
@@ -46,10 +43,7 @@ export default async function NotificationsPage(props: {
           <input type="checkbox" name="unread" value="1" defaultChecked={q.unread === '1'} />
           {t.unreadOnly}
         </label>
-        <button type="submit" className="btn">
-          {t.apply}
-        </button>
-      </form>
+      </AutoFilter>
 
       <InboxList items={inbox.items} unread={inbox.unread} />
     </section>

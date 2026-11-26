@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import type { PanelProps } from '@/core/slots'
+import { showDate } from '@/core/ui/date'
 import { listRecentChanges } from '../service'
 import type { RecentChangeDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -37,7 +38,7 @@ export default async function RecentChanges({ ctx, locale }: PanelProps) {
                 {r.href ? <Link href={`/${locale}${r.href}`}>{r.target}</Link> : r.target}
                 {who(r)}
               </span>
-              <span className="recent-list__when">{r.when}</span>
+              <span className="recent-list__when">{showDate(r.when)}</span>
             </li>
           ))}
         </ul>

@@ -2,6 +2,9 @@ import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
+import { PageHead } from '@/core/ui/page-head'
+import { AutoFilter } from '@/core/ui/auto-filter'
+import { showDate } from '@/core/ui/date'
 import { canRegisterAsset, canSeeField } from '@/core/domain/auth/policy'
 import { listLeafClasses } from '@/modules/classification/reads'
 import { listAssignablePeople, listOrgOptions } from '@/modules/directory/reads'
@@ -72,12 +75,14 @@ export default async function AssetListPage(props: {
   return (
     <section className="assets">
       <Tabs items={tabs} current="/assets" locale={locale} />
-      <header className="assets__head">
-        <h1>{ko.listTitle}</h1>
-        <p>{ko.listHelp}</p>
-      </header>
+      <PageHead
+        title={ko.listTitle}
+        desc={ko.listHelp}
+        primary={canRegister ? <Link className="btn btn--primary" href={`/${locale}/assets/new`}>{ko.addAsset}</Link> : undefined}
+      />
 
-      <form className="assets__filter" method="get">
+      {/* 고르면 곧바로 거른다 — "조회" 버튼 없음(03-decisions S-1). 상태 버튼은 05-questions U12-1 의 답을 받은 뒤 */}
+      <AutoFilter className="assets__filter" label={ko.listTitle}>
         <div>
           <label htmlFor="classId">{ko.colClass}</label>
           <select id="classId" name="classId" defaultValue={q.classId ?? ''}>
@@ -146,13 +151,9 @@ export default async function AssetListPage(props: {
         )}
         <div>
           <label htmlFor="q">{ko.searchAsset}</label>
-          <input id="q" name="q" defaultValue={q.q ?? ''} />
+          <input id="q" name="q" type="search" defaultValue={q.q ?? ''} />
         </div>
-        <button type="submit" className="btn">{ko.find}</button>
-        {canRegister && (
-          <Link className="btn btn--primary" href={`/${locale}/assets/new`}>{ko.addAsset}</Link>
-        )}
-      </form>
+      </AutoFilter>
 
       {rows.length === 0 ? (
         <p className="assets__empty">{ko.listEmpty}</p>
@@ -192,7 +193,7 @@ export default async function AssetListPage(props: {
                   <td className="assets__num">
                     {r.warrantyUntil ? (
                       <>
-                        {r.warrantyUntil}
+                        {showDate(r.warrantyUntil)}
                         <small className={`dday ${dayClass(r.warrantyDays)}`}>
                           {dayText(r.warrantyDays, ko.warrantyEnded)}
                         </small>

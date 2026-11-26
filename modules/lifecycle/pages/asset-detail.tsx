@@ -3,8 +3,9 @@ import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { assetActionsOf } from '@/core/slots'
 import { Panels } from '@/core/ui/panels'
+import { PageHead } from '@/core/ui/page-head'
+import { showDate } from '@/core/ui/date'
 import { uuidOr404 } from '@/core/http/page-guard'
-import { kstStamp } from '@/core/domain/day'
 import { canDisposeAsset } from '@/core/domain/auth/policy'
 import { ManagerHead, ManagerTransferBox } from '@/core/ui/manager'
 import { managerText } from '@/core/locales/ko'
@@ -40,30 +41,30 @@ export default async function AssetDetailPage(props: {
 
   return (
     <section className="asset-page">
-      <header className="asset-page__head">
-        <h1>{a.assetNo}</h1>
-        <p>
-          {a.name}
-          <span className={`chip chip--${a.opStatus.toLowerCase()}`}>{ko.opStatus[a.opStatus]}</span>
-          {a.incidentStatus !== 'NONE' && (
-            <span className={`chip chip--${a.incidentStatus.toLowerCase()}`}>
-              {ko.incidentStatus[a.incidentStatus]}
-            </span>
-          )}
-          {a.auditUnchecked && <span className="tag">{ko.auditTag}</span>}
-        </p>
+      <nav className="asset-page__crumb" aria-label={ko.back}>
+        <Link href={`/${locale}/assets`}>{ko.back}</Link>
+      </nav>
+      <PageHead
+        title={a.assetNo}
+        desc={
+          <>
+            {a.name}
+            <span className={`chip chip--${a.opStatus.toLowerCase()}`}>{ko.opStatus[a.opStatus]}</span>
+            {a.incidentStatus !== 'NONE' && (
+              <span className={`chip chip--${a.incidentStatus.toLowerCase()}`}>
+                {ko.incidentStatus[a.incidentStatus]}
+              </span>
+            )}
+            {a.auditUnchecked && <span className="tag">{ko.auditTag}</span>}
+          </>
+        }
+        primary={canWrite ? <Link className="btn btn--primary" href={`/${locale}/assets/${a.id}/edit`}>{ko.edit}</Link> : undefined}
+        // 위 층 모듈의 동작(분실 신고 등)은 더 보기에 — 주 버튼은 수정 하나다(03-decisions S-2)
+        more={extra.map((x) => ({ label: x.label, href: `/${locale}${x.href}` }))}
+      >
         {/* 머리의 "관리 책임자 {이름} ({조직}) · 변경"(screens.md "소프트웨어 상세" — 자산 상세도 같다, 03-flows 21) */}
         <ManagerHead base={managerApi} view={a} candidates={candidates} />
-        <nav className="asset-page__nav">
-          <Link className="btn" href={`/${locale}/assets`}>{ko.back}</Link>
-          {canWrite && (
-            <Link className="btn" href={`/${locale}/assets/${a.id}/edit`}>{ko.edit}</Link>
-          )}
-          {extra.map((x) => (
-            <Link key={x.href} className="btn" href={`/${locale}${x.href}`}>{x.label}</Link>
-          ))}
-        </nav>
-      </header>
+      </PageHead>
 
       <ManagerTransferBox base={managerApi} view={a} body={ko.assetTransferBody} />
 
@@ -134,7 +135,7 @@ export default async function AssetDetailPage(props: {
           <tbody>
             {a.events.map((e) => (
               <tr key={e.id}>
-                <td className="mono">{kstStamp(e.at)}</td>
+                <td className="mono">{showDate(e.at)}</td>
                 <td>{ko.eventType[e.type] ?? e.type}</td>
                 <td>
                   {e.actor}
@@ -159,7 +160,7 @@ function DayCell({ day, past }: { day: string | null; past: string }) {
   const d = daysUntil(day)
   return (
     <>
-      {day}
+      {showDate(day)}
       <small className={`dday ${dayClass(d)}`}>{dayText(d, past)}</small>
     </>
   )

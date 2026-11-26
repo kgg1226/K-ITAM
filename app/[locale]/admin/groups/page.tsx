@@ -7,6 +7,7 @@ import { canManagePermissions } from '@/core/domain/auth/policy'
 import { getGroup, listAccountChoices, listGroups } from '@/core/app/access/admin'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
+import { PageHead } from '@/core/ui/page-head'
 import { GroupEditor } from '@/core/ui/admin-groups'
 import { adminText as t } from '@/core/locales/ko'
 
@@ -26,10 +27,7 @@ export default async function AdminGroupsPage(props: {
 
   return (
     <section className="admin">
-      <header className="settings__head">
-        <h1>{t.title}</h1>
-        <p>{t.help}</p>
-      </header>
+      <PageHead title={t.title} desc={t.help} />
       <Tabs items={tabsOf(ctx, '/admin/users')} current="/admin/groups" locale={locale} />
 
       <div className="admin__grid">

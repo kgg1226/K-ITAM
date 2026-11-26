@@ -1,4 +1,5 @@
 import { requireCtx } from '@/core/auth/require-ctx'
+import { PageHead } from '@/core/ui/page-head'
 import { canManageDirectory, canMarkPersonLeft, canSeeField } from '@/core/domain/auth/policy'
 import { listJobRoles, listOrgTree, listPeople } from '../service'
 import type { OrgNodeDto, PersonStatus } from '../dto'
@@ -27,10 +28,7 @@ export default async function PeopleListPage(props: {
 
   return (
     <section className="people">
-      <header className="people__head">
-        <h1>{ko.peopleTitle}</h1>
-        <p>{ko.peopleHelp}</p>
-      </header>
+      <PageHead title={ko.peopleTitle} desc={ko.peopleHelp} />
 
       <form className="people__filter" method="get">
         <div>

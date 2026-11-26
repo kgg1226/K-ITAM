@@ -1,5 +1,6 @@
 import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
+import { PageHead } from '@/core/ui/page-head'
 import { getReportTarget } from '../service'
 import { ko } from '../locales/ko'
 import { ReportForm } from './report-form'
@@ -19,10 +20,7 @@ export default async function ReportPage(props: {
 
   return (
     <section className="incidents incidents--report">
-      <header className="incidents__head">
-        <h1>{ko.reportTitle}</h1>
-        <p>{ko.reportHelp}</p>
-      </header>
+      <PageHead title={ko.reportTitle} desc={ko.reportHelp} />
       <div className="card">
         <dl>
           <dt>{ko.lossColAsset}</dt><dd><span className="mono">{a.assetNo}</span> {a.name}</dd>

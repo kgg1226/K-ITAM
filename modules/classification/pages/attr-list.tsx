@@ -4,6 +4,7 @@ import { canDeleteClassification, canManageClassification } from '@/core/domain/
 import { NotFound } from '@/core/domain/errors'
 import { dismissedGuidesOf } from '@/core/app/settings/prefs'
 import { ScreenGuide } from '@/core/ui/screen-guide'
+import { PageHead } from '@/core/ui/page-head'
 import { getAttrTemplatePanel, listAttrDefs, listClassTree } from '../service'
 import type { AttrDefDto, AttrTemplatePanelDto, ClassNodeDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -47,17 +48,15 @@ export default async function AttrListPage(props: {
 
   return (
     <section className="attr-def">
-      <header className="attr-def__head">
-        <h1>{ko.attrTitle}</h1>
-        <p>{ko.attrHelp}</p>
-      </header>
-      {/* 닫아 둔 안내는 머리의 "사용 안내" 단추로 다시 연다. 일반 설정의 "모두 다시 보기" 가 목록을 비운다(rulebook 04-ui). */}
-      <ScreenGuide
-        guideKey="attributes"
-        title={ko.attrGuideTitle}
-        steps={[...ko.attrGuideSteps]}
-        dismissed={dismissed.includes('attributes')}
-      />
+      <PageHead title={ko.attrTitle} desc={ko.attrHelp}>
+        {/* 닫아 둔 안내는 머리의 "사용 안내" 단추로 다시 연다. 일반 설정의 "모두 다시 보기" 가 목록을 비운다(rulebook 04-ui). */}
+        <ScreenGuide
+          guideKey="attributes"
+          title={ko.attrGuideTitle}
+          steps={[...ko.attrGuideSteps]}
+          dismissed={dismissed.includes('attributes')}
+        />
+      </PageHead>
 
       <form className="attr-def__pick" method="get">
         <div>

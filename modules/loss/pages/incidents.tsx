@@ -4,6 +4,8 @@ import { canJudgeLoss } from '@/core/domain/auth/policy'
 import { orNotFound } from '@/core/http/page-guard'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
+import { showDate } from '@/core/ui/date'
+import { PageHead } from '@/core/ui/page-head'
 import { listIncidents } from '../service'
 import type { IncidentRowDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -26,10 +28,7 @@ export default async function IncidentsPage(props: { params: Promise<{ locale: s
   return (
     <section className="incidents">
       <Tabs items={tabsOf(ctx, '/incidents')} current="/incidents" locale={locale} />
-      <header className="incidents__head">
-        <h1>{ko.lossTitle}</h1>
-        <p>{ko.lossHelp}</p>
-      </header>
+      <PageHead title={ko.lossTitle} desc={ko.lossHelp} />
 
       <div className="incidents__check card">
         <h2>{ko.checklistTitle}</h2>
@@ -53,7 +52,7 @@ export default async function IncidentsPage(props: { params: Promise<{ locale: s
                     {r.highConfidentiality && <span className="tag tag--warn">{ko.lossHighC}</span>}
                   </td>
                   <td><span className={`chip chip--${r.incidentStatus.toLowerCase()}`}>{ko.incidentStatus[r.incidentStatus]}</span></td>
-                  <td>{cause(r)}{r.reportedAt && <span className="form-help"> {r.reportedAt}</span>}</td>
+                  <td>{cause(r)}{r.reportedAt && <span className="form-help"> {showDate(r.reportedAt)}</span>}</td>
                   <td>{judge ? <JudgeForm assetId={r.assetId} version={r.version} mode="judge" /> : '—'}</td>
                 </tr>
               ))}
@@ -87,7 +86,7 @@ export default async function IncidentsPage(props: { params: Promise<{ locale: s
           <ul>
             {recent.map((e) => (
               <li key={e.id}>
-                <span className="num">{e.at}</span> · <span className="mono">{e.assetNo}</span> · {ko.lossEvent[e.type]}
+                <span className="num">{showDate(e.at)}</span> · <span className="mono">{e.assetNo}</span> · {ko.lossEvent[e.type]}
                 {' · '}{e.actor ?? ko.lossSystem}{e.note && <> — {e.note}</>}
               </li>
             ))}

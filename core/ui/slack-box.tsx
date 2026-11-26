@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import type { SlackStatusDto } from '@/core/app/notify/settings'
 import { settingsText as t } from '@/core/locales/ko'
+import { showDate } from './date'
 
 const STATE_TAG: Record<SlackStatusDto['state'], string> = {
   NOT_SET: 'tag tag--warn',
@@ -40,7 +41,7 @@ export function SlackBox({ status, editable }: { status: SlackStatusDto; editabl
       <div className="slack-box__body">
         <div className="slack-box__line">
           <span className={STATE_TAG[status.state]}>{t.slackState[status.state]}</span>
-          {status.lastSentAt && <span className="num form-help">{t.slackLast(status.lastSentAt)}</span>}
+          {status.lastSentAt && <span className="num form-help">{t.slackLast(showDate(status.lastSentAt))}</span>}
           {editable && (
             <button type="button" className="btn btn--sm slack-box__test" disabled={busy || status.state === 'NOT_SET'} onClick={test}>
               {t.slackTest}

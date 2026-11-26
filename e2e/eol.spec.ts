@@ -16,7 +16,7 @@ test('지원 종료 화면이 열리고 하드웨어 상위 OS 를 등록할 수
 
   await page.goto('/ko/eol')
   // 조회는 전사 공개다. 막다른 길이 아니어야 한다.
-  await expect(page.locator('.eol__head h1')).toContainText('보안 지원 종료')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('보안 지원 종료')
   // 수집일은 숫자가 아니라 단서다 — 비어 있어도 그 사실을 적는다.
   await expect(page.locator('.eol__fetched')).toBeVisible()
 

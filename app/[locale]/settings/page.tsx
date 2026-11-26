@@ -8,6 +8,7 @@ import { dismissedGuidesOf, listMyNotifications } from '@/core/app/settings/pref
 import { settingsText as t } from '@/core/locales/ko'
 import { ThemeToggle } from '@/core/ui/theme-toggle'
 import { SettingsSearch } from '@/core/ui/settings-search'
+import { PageHead } from '@/core/ui/page-head'
 import { GuideReset, MuteList } from '@/core/ui/general-settings'
 
 export default async function SettingsPage(props: { params: Promise<{ locale: string }> }) {
@@ -22,13 +23,12 @@ export default async function SettingsPage(props: { params: Promise<{ locale: st
 
   return (
     <section className="settings">
-      <header className="settings__head settings__head--search">
-        <div>
-          <h1>{t.generalTitle}</h1>
-          <p>{t.generalHelp}</p>
-        </div>
-        <SettingsSearch items={settingsOf(ctx)} locale={locale} />
-      </header>
+      {/* 머리 오른쪽의 설정 검색이 주 버튼 자리다(S-2) — 이 화면에는 그 밖의 일이 없다 */}
+      <PageHead
+        title={t.generalTitle}
+        desc={t.generalHelp}
+        primary={<SettingsSearch items={settingsOf(ctx)} locale={locale} />}
+      />
       <div className="settings__card">
         <h2 className="settings__sub">
           {t.mine} <span className="settings__scope">{t.mineScope}</span>

@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canManageCost } from '@/core/domain/auth/policy'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
+import { PageHead } from '@/core/ui/page-head'
 import { listSoftware } from '@/modules/account/reads'
 import { getContract } from '../service'
 import { ko } from '../locales/ko'
@@ -20,12 +21,7 @@ export default async function ContractEditPage(props: {
 
   return (
     <section className="contract">
-      <header className="contract__head">
-        <div>
-          <h1>{contract.name}</h1>
-          <p className="contract__vendor">{ko.editHelp}</p>
-        </div>
-      </header>
+      <PageHead title={contract.name} desc={ko.editHelp} />
       <ContractForm
         locale={locale}
         software={software.map((s) => ({ id: s.id, name: s.name, plans: s.plans.map((p) => ({ id: p.id, name: p.name ?? '—' })) }))}

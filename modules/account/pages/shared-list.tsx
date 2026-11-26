@@ -1,6 +1,7 @@
 import { requireCtx } from '@/core/auth/require-ctx'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
+import { PageHead } from '@/core/ui/page-head'
 import { canAssignManager, canManageAccount } from '@/core/domain/auth/policy'
 import { orNotFound } from '@/core/http/page-guard'
 import { listAssignablePeople } from '@/modules/directory/reads'
@@ -39,10 +40,7 @@ export default async function SharedListPage(props: {
   return (
     <section className="shared-page">
       <Tabs items={tabs} current="/accounts/shared" locale={locale} />
-      <header className="software__head">
-        <h1>{ko.sharedTitle}</h1>
-        <p>{ko.accessNeeded}</p>
-      </header>
+      <PageHead title={ko.sharedTitle} desc={ko.accessNeeded} />
 
       {/* 공용 계정 만들기는 담당자만 — 만든 사람이 임시 책임자, 고른 사람이 다르면 이관 확인까지 대기(03-flows 21, R-30) */}
       {manage && (

@@ -1,6 +1,7 @@
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canDeleteAttachment, canReadAttachment, canWriteAttachment } from '@/core/domain/auth/policy'
 import { fileSize } from '@/core/domain/file-size'
+import { showDate } from '@/core/ui/date'
 import { listAttachments, type AttachmentTarget } from '../service'
 import { ko } from '../locales/ko'
 import { AttachmentDelete, AttachmentUpload } from './attachment-actions'
@@ -31,7 +32,7 @@ export async function AttachmentPanel({ target, canWriteAsset }: {
             <li key={r.id}>
               {/* 늘 파일로 저장된다 — 응답이 attachment 다(core/http/download.ts) */}
               <a href={`/api/attachments/${r.id}`} download>{r.filename}</a>
-              <span className="form-help num">{fileSize(r.size)} · {r.at}</span>
+              <span className="form-help num">{fileSize(r.size)} · {showDate(r.at)}</span>
               {canDelete && <AttachmentDelete id={r.id} name={r.filename} />}
             </li>
           ))}

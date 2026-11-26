@@ -49,6 +49,8 @@ export const common = {
 
   // ── 여러 모듈이 보여주는 이름 ──────────────────────
   accountTitle: '계정',
+  /** 소프트웨어 현황 머리의 주 버튼(S-2) — 폼은 account 의 SoftwareNew 가 그린다. 두 모듈이 함께 쓴다 */
+  addSoftware: '소프트웨어 등록',
   planTitle: '플랜',
   sharedTitle: '공용계정',
   /** 좌석 상한이 null 이다. 0 과 뜻이 다르다(03-flows 10). */
