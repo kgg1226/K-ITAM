@@ -7,7 +7,7 @@ import { RESERVED_ATTR_KEYS, RESERVED_ATTR_LABELS, reservedAttrError } from '@/m
 /**
  * CSV 가 바꾸는 칸 — 03-flows 14 "가져오는 칸" · "빼는 칸"(2026-11-07 결정).
  *
- * 사고 상태·실사 미확인·CIA 점수·관리 책임자·구매가·구매일은 각자의 흐름(판정·실사·할당·이관 확인·비용)으로만 바뀐다. 가져오기 칸에 하나라도
+ * 사고 상태·실사 미확인·CIA 점수·관리 책임자·구매가·취득일은 각자의 흐름(판정·실사·할당·이관 확인·비용)으로만 바뀐다. 가져오기 칸에 하나라도
  * 섞이면 두 번 확인하는 분실 판정이나 직무 등급 상속을 CSV 한 줄로 건너뛴다. 그래서 열 목록의 정본을
  * 문서의 표로 두고 코드가 그 표와 같은지 본다 — 한쪽만 고치면 빨개진다.
  */
@@ -35,7 +35,7 @@ describe('CSV 가 바꾸는 칸은 03-flows 14 의 표와 같다', () => {
   const { excluded, columns } = tables()
 
   it('가드가 빈 것을 보고 있지 않다', () => {
-    expect(excluded).toEqual(['사고 상태', '실사 미확인', 'CIA 점수', '관리 책임자', '구매가', '구매일'])
+    expect(excluded).toEqual(['사고 상태', '실사 미확인', 'CIA 점수', '관리 책임자', '구매가', '취득일'])
     expect(columns.length).toBeGreaterThan(10)
   })
 

@@ -26,3 +26,14 @@ export function seatWidth(used: number, total: number | null): number {
   if (total === 0) return used > 0 ? 100 : 0
   return Math.min(100, (used / total) * 100)
 }
+
+/**
+ * 좌석 상태(03-decisions ⑩ 용어) — 쓰는 좌석이 보유 좌석보다 많으면 `over`(넘긴 좌석 수와 함께), 같으면 `full`.
+ * 상한이 없거나(`null`) 아무도 쓰지 않는 상한 0 은 `ok` 다 — 0석에 0명은 "한도 도달" 로 부를 일이 아니다.
+ */
+export function seatState(used: number, total: number | null): { kind: 'ok' } | { kind: 'full' } | { kind: 'over'; over: number } {
+  if (total === null) return { kind: 'ok' }
+  if (used > total) return { kind: 'over', over: used - total }
+  if (used === total && total > 0) return { kind: 'full' }
+  return { kind: 'ok' }
+}

@@ -1602,7 +1602,7 @@ export async function getAssetPurchaseInfo(ctx: Ctx, assetId: string): Promise<A
 export type PurchaseWrite = { assetId: string; version: number; purchasePrice: string | null; purchasedAt: string | null }
 
 /**
- * 개별 구매가 · 구매일 쓰기 — `cost` 수정 권한(02-data-model `asset.purchasePrice`). 자산 표는 core 창구
+ * 개별 구매가 · 취득일 쓰기 — `cost` 수정 권한(02-data-model `asset.purchasePrice`). 자산 표는 core 창구
  * (`changePurchase`)로 쓰고 `asset_event` 가 같은 트랜잭션에 남는다. 계약을 연동한 자산은 막는다 — 계약 값이 이긴다.
  */
 export async function updateAssetPurchase(ctx: Ctx, input: PurchaseWrite): Promise<void> {
@@ -1614,7 +1614,7 @@ export async function updateAssetPurchase(ctx: Ctx, input: PurchaseWrite): Promi
     throw new Invalid('구매가는 0 이상의 원 단위 정수로 적습니다.')
   }
   const day = input.purchasedAt?.trim() || null
-  if (day !== null && !isRealDay(day)) throw new Invalid('구매일은 YYYY-MM-DD 로 적습니다.')
+  if (day !== null && !isRealDay(day)) throw new Invalid('취득일은 YYYY-MM-DD 로 적습니다.')
   if ((await oneTimeFor(a.id)).length > 0) {
     throw new Conflict('구매 계약이 연동된 자산입니다. 구매가는 계약에서 고칩니다.')
   }

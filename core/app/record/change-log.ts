@@ -149,6 +149,19 @@ export async function listOwnChanges(entity: string, types: readonly string[], l
   return rows
 }
 
+/**
+ * 대상 종류별 건수 — 변경 이력의 상태 버튼(03-decisions S-1)이 쓴다. 기간 · 수행자 조건은 목록과 같고 종류 조건만 뺀다.
+ * 권한은 목록과 같다(`change_log` 조회).
+ */
+export async function countChangesByEntity(
+  ctx: Ctx, f: Omit<ChangeFilter, 'entity' | 'limit'> = {},
+): Promise<{ total: number; byEntity: Record<string, number> }> {
+  if (!canReadChangeLog(ctx)) throw new Forbidden()
+  const rows = await prisma.changeLog.groupBy({ by: ['entity'], where: where(f), _count: { _all: true } })
+  const byEntity = Object.fromEntries(rows.map((r) => [r.entity, r._count._all]))
+  return { total: rows.reduce((s, r) => s + r._count._all, 0), byEntity }
+}
+
 /** 목록. 전후 값은 담지 않는다 — 목록에서 jsonb 를 눈으로 비교하게 만들지 않는다. */
 export async function listChanges(ctx: Ctx, f: ChangeFilter = {}): Promise<ChangeRowDto[]> {
   if (!canReadChangeLog(ctx)) throw new Forbidden()

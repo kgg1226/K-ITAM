@@ -8,6 +8,7 @@ import { getTargetCosts } from '../service'
 import { monthOf } from '../rules'
 import { kstToday } from '@/core/domain/day'
 import type { TargetCostDto } from '../dto'
+import { SeatTag } from '@/core/ui/seat-tag'
 import { seatClass, seatWidth } from '@/core/domain/seat'
 import { ko } from '../locales/ko'
 import { won } from '@/core/domain/money-view'
@@ -137,11 +138,7 @@ export default async function SoftwareListPage(props: {
                             {p.seatTotal === null
                               ? `${p.members} / ${ko.seatUnlimited}`
                               : `${p.used} / ${p.seatTotal}`}
-                            {(p.over ?? 0) > 0 && (
-                              <span className="tag tag--warn">
-                                {ko.seatOver} {p.over}
-                              </span>
-                            )}
+                            <SeatTag used={p.used} total={p.seatTotal} />
                           </span>
                         </div>
                         {p.seatTotal !== null && (

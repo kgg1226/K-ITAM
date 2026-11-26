@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import type { AttrDefDto } from '@/modules/classification/reads'
 import type { AssetDetailDto } from '../dto'
 import { ko } from '../locales/ko'
+import { DateInput } from '@/core/ui/date-input'
 
 type ClassOpt = { id: string; name: string; code: string }
 
@@ -153,13 +154,11 @@ export function AssetForm({
         </div>
         <div>
           <label htmlFor="warranty">{ko.fieldWarranty}</label>
-          <input id="warranty" type="date" value={f.warrantyUntil}
-            onChange={(e) => setF({ ...f, warrantyUntil: e.target.value })} />
+          <DateInput id="warranty" value={f.warrantyUntil} onChange={(v) => setF({ ...f, warrantyUntil: v })} />
         </div>
         <div>
           <label htmlFor="eol">{ko.fieldEol}</label>
-          <input id="eol" type="date" value={f.eolUntil}
-            onChange={(e) => setF({ ...f, eolUntil: e.target.value })} />
+          <DateInput id="eol" value={f.eolUntil} onChange={(v) => setF({ ...f, eolUntil: v })} />
         </div>
       </div>
 
