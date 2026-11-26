@@ -367,6 +367,27 @@ describe('백업 위치 창구 — BACKUP_TARGET(s3 · local)', () => {
     expect(run({ BACKUP_S3_URI: 's3://b/l', BACKUP_S3_REGION: 'r' }, 'echo $BACKUP_TARGET').stdout.trim()).toBe('s3')
   })
 
+  it('backup 서비스가 S3 자격 증명 둘을 .env 에서 받는다 — AWS 가 아닌 서버의 S3 호환 저장소(03-decisions ⑫ 12-2, 리뷰 43)', () => {
+    const yml = read('deploy/compose.yml')
+    const block = /\n {2}backup:\n([\s\S]*?)(?=\n {2}[\w-]+:\n|\nvolumes:)/.exec(yml)?.[1] ?? ''
+    expect(block, 'compose.yml 에서 backup 서비스를 읽지 못했다').toContain('BACKUP_TARGET')
+    for (const k of ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY']) {
+      // 값은 .env 에서만 — 기본값 자리에 글자를 적지 않는다(비밀을 저장소에 두지 않는다)
+      expect(block, `backup 이 ${k} 를 받지 않는다`).toContain(`${k}: \${${k}:-}`)
+      expect(read('deploy/env.example')).toMatch(new RegExp(`^${k}=$`, 'm'))
+    }
+  })
+
+  it('빈 자격 증명은 지워 인스턴스 역할로 넘기고, 한쪽만 있으면 멈춘다', () => {
+    const s3 = { BACKUP_TARGET: 's3', BACKUP_S3_URI: 's3://b/l', BACKUP_S3_REGION: 'r' }
+    const seen = 'env | grep -c "^AWS_ACCESS_KEY_ID=\\|^AWS_SECRET_ACCESS_KEY=" || true'
+    expect(run({ ...s3, AWS_ACCESS_KEY_ID: '', AWS_SECRET_ACCESS_KEY: '' }, seen).stdout.trim()).toBe('0')
+    expect(run({ ...s3, AWS_ACCESS_KEY_ID: 'k', AWS_SECRET_ACCESS_KEY: 's' }, seen).stdout.trim()).toBe('2')
+    const partial = run({ ...s3, AWS_ACCESS_KEY_ID: 'k', AWS_SECRET_ACCESS_KEY: '' })
+    expect(partial.status).not.toBe(0)
+    expect(partial.stderr).toContain('둘 다 적거나 둘 다 비운다')
+  })
+
   it('local — 보내기 · 목록 · 받기 · 지우기가 같은 자리를 쓴다', () => {
     const dir = mkdtempSync(join(tmpdir(), 'backup-local-'))
     const env = { BACKUP_TARGET: 'local', BACKUP_LOCAL_DIR: dir }
