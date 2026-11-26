@@ -93,6 +93,7 @@ export const ko = {
   recordAccessHelp: '지금 이 계정을 쓰는 사람을 고릅니다. 기록은 시점마다 쌓이고 지난 명단을 덮어쓰지 않습니다(03-flows 11).',
   sharedTransferBody: '최고 관리자가 회원님을 이 공용 계정의 책임자로 지정했습니다. 지금 이 계정을 쓰는 사람(접근 가능자)을 고르고 확인하면 맡습니다.',
   responsibleRequired: '책임자를 골라야 합니다.',
+  sharedMakerHolds: '다른 사람을 고르면 그 사람이 이관 확인할 때까지 내가 맡습니다',
   accessRequired: '접근 가능자를 한 명 이상 골라야 합니다.',
   noAccessYet: '아직 기록된 명단이 없습니다.',
   accessHistory: '지난 기록',

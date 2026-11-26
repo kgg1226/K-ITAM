@@ -14,6 +14,7 @@ import {
   assignSoftwareManager, cancelAccountRequest, cancelSoftwareManagerTransfer, confirmSoftwareManager, createAccountRequest, getRequestBox,
   getSoftware, handleAccountRequest, listAccessRecords, listSoftware, recordAccess, rejectSoftwareManager, releaseAccount,
   assignSharedResponsible, cancelSharedResponsibleTransfer, confirmSharedResponsible, listAccounts, rejectSharedResponsible,
+  assignAccount,
 } from '../service'
 import { createAttachment, deleteAttachment } from '@/modules/lifecycle/service'
 
@@ -369,5 +370,64 @@ describe('공용계정 책임자의 지정과 이관 확인(03-decisions 8-3, 05
     })
     const row = (await listPermissionHolders(su)).find((h) => h.userId === MG)
     expect(row?.tags).toEqual([`${tag}-sw 공용 계정 관리 책임자`])
+  })
+})
+
+describe('공용 계정을 만들 때의 책임자(03-flows 21 "공용 계정을 만들 때", 03-decisions 9-2 — 01-structure R-30)', () => {
+  /** 공용 계정을 만드는 담당자 — `software` 수정 권한에 임직원(요청한사람)이 이어진 계정 */
+  const makerCtx = () => asCtx(US, { software: 3 }, user.id)
+  const sharedInput = (responsibleId: string) => ({
+    softwareId: sw.id, planId: null, personId: null, isAdmin: true, consumesSeat: false, isShared: true,
+    sharedAccountResponsibleId: responsibleId, loginId: 'ops', access: [user.id],
+  })
+  const managerSteps = async () => (await prisma.permissionChange.findMany({ where: { kind: 'MANAGER' }, orderBy: { at: 'asc' } }))
+    .map((x) => [(x.after as { step: string }).step, x.reason])
+
+  it('본인을 고르면 곧바로 맡는다 — permission_change(MANAGER · 확인 · "공용 계정 만들기") 를 같은 트랜잭션에, 알림은 없다', async () => {
+    const { id } = await assignAccount(makerCtx(), sharedInput(user.id))
+    const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
+    expect([row.sharedAccountResponsibleId, row.sharedAccountResponsiblePendingId]).toEqual([user.id, null])
+    expect(await managerSteps()).toEqual([['확인', '공용 계정 만들기']])
+    const change = await prisma.permissionChange.findFirstOrThrow({ where: { kind: 'MANAGER' } })
+    expect(change.after).toMatchObject({ object: 'shared', id, managerId: user.id, pendingId: null })
+    expect(await inbox(US)).toEqual([])
+  })
+
+  it('다른 사람을 고르면 만든 사람이 임시 책임자이고 대기 칸에 고른 사람 — 요청을 남기고 커밋 뒤 MANAGER_TRANSFER', async () => {
+    const { id } = await assignAccount(makerCtx(), sharedInput(mgr.id))
+    const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
+    expect([row.sharedAccountResponsibleId, row.sharedAccountResponsiblePendingId]).toEqual([user.id, mgr.id])
+    expect(await managerSteps()).toEqual([['요청', '공용 계정 만들기']])
+    const sent = await inbox(MG)
+    expect(sent.map((n) => n.kind)).toEqual(['MANAGER_TRANSFER'])
+    expect(sent[0]?.body).toContain('공용 계정을 만든 사람이 회원님을')
+    // 받는 사람은 이관 확인 상자를 받고, 만든 사람은 맡은 사람으로서 명단을 기록한다
+    expect((await listAccounts(mgCtx, { isShared: true }))[0]?.shared?.can).toMatchObject({ acceptManager: true, record: false })
+    await recordAccess(makerCtx(), { accountId: id, personIds: [user.id] })
+
+    // 이관 확인은 바꿀 때와 같다 — 명단과 함께 확인하면 맡는다
+    await confirmSharedResponsible(mgCtx, { accountId: id, access: [mgr.id] })
+    const after = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
+    expect([after.sharedAccountResponsibleId, after.sharedAccountResponsiblePendingId]).toEqual([mgr.id, null])
+  })
+
+  it('고른 사람이 거절하면 만든 사람이 계속 맡는다', async () => {
+    const { id } = await assignAccount(makerCtx(), sharedInput(mgr.id))
+    await rejectSharedResponsible(mgCtx, { accountId: id, note: '담당 아님' })
+    const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
+    expect([row.sharedAccountResponsibleId, row.sharedAccountResponsiblePendingId]).toEqual([user.id, null])
+    expect((await managerSteps()).map(([step]) => step)).toEqual(['요청', '거절'])
+  })
+
+  it('막는 것 — 임직원과 이어지지 않은 계정은 만들지 못하고, 지정할 수 없는 사람을 고르면 계정도 남지 않는다', async () => {
+    // 설치 때의 기본 계정처럼 personId 가 없으면 임시 책임자가 될 수 없다
+    await expect(assignAccount(asCtx(SU, { software: 3 }), sharedInput(mgr.id)))
+      .rejects.toThrow('임직원과 이어진 계정만 공용 계정을 만들 수 있습니다.')
+    // 로그인 계정이 없는 사람은 고를 수 없다(03-flows 21 "받을 수 없는 사람") — 만들기와 같은 트랜잭션이라 함께 되돌아간다
+    await expect(assignAccount(makerCtx(), sharedInput(nobody.id))).rejects.toBeInstanceOf(Conflict)
+    // 만든 사람도 지정할 수 있는 사람이어야 한다 — 이어진 임직원이 로그인 계정이 없는 경우
+    await expect(assignAccount(asCtx(`${tag}-x`, { software: 3 }, nobody.id), sharedInput(mgr.id))).rejects.toBeInstanceOf(Conflict)
+    expect(await prisma.softwareAccount.count({ where: { isShared: true } })).toBe(0)
+    expect(await prisma.permissionChange.count({ where: { kind: 'MANAGER' } })).toBe(0)
   })
 })

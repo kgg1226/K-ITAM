@@ -9,8 +9,9 @@ type Opt = { id: string; name: string }
 /**
  * 공용계정 등록. 사람에게 묶이지 않는 계정이라 **책임자와 접근 가능자 명단이
  * 반드시 있어야 한다** — 03-flows 11. 둘 다 없으면 저장을 보내지 않는다.
+ * 책임자는 지정할 수 있는 사람(`responsibles`)에서 고르고, 다른 사람을 고르면 만든 사람이 이관 확인까지 맡는다(03-flows 21, R-30).
  */
-export function SharedNew({ software, people }: { software: Opt[]; people: Opt[] }) {
+export function SharedNew({ software, people, responsibles }: { software: Opt[]; people: Opt[]; responsibles: Opt[] }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -85,9 +86,12 @@ export function SharedNew({ software, people }: { software: Opt[]; people: Opt[]
         </div>
         <div>
           <label htmlFor="shared-responsible">{ko.colResponsible}</label>
-          <select id="shared-responsible" value={sharedAccountResponsibleId} onChange={(e) => setSharedAccountResponsibleId(e.target.value)}>
+          <select
+            id="shared-responsible" value={sharedAccountResponsibleId} aria-describedby="shared-responsible-help"
+            onChange={(e) => setSharedAccountResponsibleId(e.target.value)}
+          >
             <option value="">—</option>
-            {people.map((p) => (
+            {responsibles.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
               </option>
@@ -102,6 +106,8 @@ export function SharedNew({ software, people }: { software: Opt[]; people: Opt[]
           />
         </div>
       </div>
+      {/* 만들기 칸 아래 한 줄 — 칸 안에 두면 칸 높이가 달라져 이름표가 어긋난다 */}
+      <p id="shared-responsible-help" className="form-help">{ko.sharedMakerHolds}</p>
 
       <fieldset>
         <legend>{ko.accessList}</legend>
