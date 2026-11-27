@@ -1,5 +1,6 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
 import { dayOf } from '@/core/domain/day'
+import { TransitionDenied } from '@/core/domain/errors'
 import type { Cia, CiaCriteria, CriteriaRow, Grade, PersonStatus } from './dto'
 import { ko } from './locales/ko'
 
@@ -29,6 +30,16 @@ export function canChangeStatus(from: PersonStatus, to: PersonStatus): boolean {
   if (from === to) return false
   if (from === 'LEFT') return false
   return true
+}
+
+const PERSON_STATUSES: readonly PersonStatus[] = ['ACTIVE', 'ON_LEAVE', 'LEFT']
+
+/**
+ * 상태를 바꿀 수 없을 때 던질 오류. 코드만 싣는다 — 문장은 core/locales `transitionText` 가 api 응답에서 만든다(리뷰 50).
+ * "그 상태로 바꿀 수 있는 상태" 는 `canChangeStatus` 에서 뽑는다 — 규칙을 두 곳에 적지 않는다.
+ */
+export function statusDenied(from: PersonStatus, to: PersonStatus): TransitionDenied {
+  return new TransitionDenied('person', to, from, PERSON_STATUSES.filter((s) => canChangeStatus(s, to)))
 }
 
 /** 퇴사 되돌리기 사유의 최대 길이(01-structure R-23). service · api · 화면이 같은 값을 쓴다. */

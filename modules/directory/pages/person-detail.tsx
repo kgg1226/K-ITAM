@@ -30,7 +30,7 @@ export default async function PersonDetailPage(props: { params: Promise<{ locale
           title={
             <>
               {p.name}
-              <span className={p.status === 'ACTIVE' ? 'tag tag--ok' : 'tag'}>{ko.statusLabel[p.status]}</span>
+              <span className={p.status === 'ACTIVE' ? 'tag tag--ok' : 'tag'}>{ko.personStatus[p.status]}</span>
               {p.disposed && <span className="tag">{ko.disposed}</span>}
             </>
           }

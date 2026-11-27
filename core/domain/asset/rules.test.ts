@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { TransitionDenied } from '@/core/domain/errors'
 import {
-  acceptReturn, assign, canAssign, canTransition, completeWipe, dispose, repairIn, repairOut,
+  ACTION_FROM, acceptReturn, assign, canAssign, canTransition, completeWipe, dispose, repairIn, repairOut,
+  type OpAction,
 } from './rules'
-import type { Asset, Cia } from './types'
+import type { Asset, Cia, OpStatus } from './types'
 
 const base: Asset = {
   id: 'a1', version: 0, assetNo: 'NB-0001', serial: 'SN1', name: 'MacBook Pro 14',
@@ -95,5 +97,60 @@ describe('자산 상태 전이', () => {
     const d = dispose(base)
     expect(canTransition(d.opStatus, 'IN_STOCK')).toBe(false)
     expect(canTransition(d.opStatus, 'IN_USE')).toBe(false)
+  })
+})
+
+/** 막힌 전이가 던진 것 — 코드는 필드에만, 문장(message)에는 영문 대문자 코드가 없다(리뷰 50) */
+function denied(fn: () => unknown): TransitionDenied {
+  try { fn() } catch (e) {
+    expect(e).toBeInstanceOf(TransitionDenied)
+    expect((e as Error).message).not.toMatch(/[A-Z_]{3,}/)
+    return e as TransitionDenied
+  }
+  throw new Error('막히지 않았다')
+}
+
+describe('동작마다 시작할 수 있는 상태(ACTION_FROM) — 전이표의 칸 이름', () => {
+  const repairing = repairIn(assign(base, 'p1', grade))
+
+  it('수리 중인 자산은 할당하지 않는다 — 초기화 없이 다른 사람에게 넘어가는 샛길(일괄 지정으로 화면에서 닿는다)', () => {
+    // 전이표에는 REPAIR → IN_USE 가 있다. 그 칸은 "수리 완료 · 반납" 이지 할당이 아니다
+    expect(canTransition('REPAIR', 'IN_USE')).toBe(true)
+    const e = denied(() => assign(repairing, 'p2', grade))
+    expect(e).toMatchObject({ subject: 'asset', action: 'ASSIGN', from: 'REPAIR', allowed: ['IN_STOCK'], incident: null })
+    expect(canAssign(repairing)).toBe(false)
+  })
+
+  it('회수 접수는 사용 중에서만 — 수리 중에서 회수로 가는 길은 "수리 완료"(REPAIR_OUT)다', () => {
+    expect(denied(() => acceptReturn(repairing))).toMatchObject({ action: 'RETURN', from: 'REPAIR', allowed: ['IN_USE'] })
+  })
+
+  it('수리 완료는 수리 중에서만 — 사용 중 자산에 적으면 회수 접수 이력이 "수리 완료" 로 남는다', () => {
+    expect(denied(() => repairOut(assign(base, 'p1', grade), 'WIPE_REQUIRED')))
+      .toMatchObject({ action: 'REPAIR_OUT', from: 'IN_USE', allowed: ['REPAIR'] })
+  })
+
+  it('표가 막는 전이도 같은 오류 — 무엇을 하려 했는지 · 지금 상태 · 할 수 있는 상태를 싣는다', () => {
+    expect(denied(() => assign(assign(base, 'p1', grade), 'p2', grade)))
+      .toMatchObject({ action: 'ASSIGN', from: 'IN_USE', allowed: ['IN_STOCK'] })
+    expect(denied(() => dispose(assign(base, 'p1', grade))))
+      .toMatchObject({ action: 'DISPOSE', from: 'IN_USE', allowed: ['IN_STOCK', 'WIPE_REQUIRED'] })
+  })
+
+  it('분실 처리 중인 자산의 할당 — 운영 상태는 맞아도 사고 상태를 싣고 막는다', () => {
+    expect(denied(() => assign({ ...base, incidentStatus: 'SUSPECT_LOST' }, 'p1', grade)))
+      .toMatchObject({ action: 'ASSIGN', from: 'IN_STOCK', incident: 'SUSPECT_LOST' })
+  })
+
+  it('표의 모든 칸이 전이표(ALLOWED)가 허락하는 길이다 — 동작이 갈 곳으로 실제로 갈 수 있다', () => {
+    const goes: Record<OpAction, OpStatus[]> = {
+      ASSIGN: ['IN_USE'], RETURN: ['WIPE_REQUIRED'], WIPE_DONE: ['IN_STOCK'],
+      REPAIR_IN: ['REPAIR'], REPAIR_OUT: ['IN_USE', 'WIPE_REQUIRED'], DISPOSE: ['DISPOSED'],
+    }
+    for (const [action, froms] of Object.entries(ACTION_FROM) as [OpAction, readonly OpStatus[]][]) {
+      for (const from of froms) {
+        expect(goes[action].some((to) => canTransition(from, to)), `${action} ← ${from}`).toBe(true)
+      }
+    }
   })
 })

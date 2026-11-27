@@ -1,7 +1,8 @@
 // api 가 에러를 상태 코드로 옮기는 유일한 지점.
 // docs/rulebook/03-service.md 의 표를 그대로 구현한다.
 import { ZodError } from 'zod'
-import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
+import { Conflict, Forbidden, Invalid, NotFound, TransitionDenied } from '@/core/domain/errors'
+import { transitionText } from '@/core/locales/ko'
 
 /** Prisma 오류 코드 → 상태 코드. 여기서 걸러내지 않으면 전부 500 으로 샌다. */
 const PRISMA_STATUS: Record<string, number> = {
@@ -33,6 +34,10 @@ export function toResponse(e: unknown): Response {
   }
   if (e instanceof Invalid) {
     return Response.json({ message: e.message }, { status: 400 })
+  }
+  // 전이 거부는 코드만 실려 온다 — 화면의 말로 바꾸는 곳이 여기다(리뷰 50). Conflict 보다 먼저 본다.
+  if (e instanceof TransitionDenied) {
+    return Response.json({ message: transitionText(e) }, { status: 409 })
   }
   if (e instanceof Conflict) {
     return Response.json({ message: e.message }, { status: 409 })
