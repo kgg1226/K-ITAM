@@ -1,12 +1,10 @@
 import { optionalCtx } from '@/core/auth/require-ctx'
-import { navMatches, navSections, profileMenuOf, tabsOf } from '@/core/slots'
+import { navMatches, navSections, profileMenuOf } from '@/core/slots'
 import { canReadInbox, isSuperadmin } from '@/core/domain/auth/policy'
 import { groupNamesOf } from '@/core/app/access/perms'
-import { shouldSuggestIpGuard } from '@/core/app/access/notice'
 import { bellOf } from '@/core/app/notify/inbox'
 import { myAccount } from '@/core/app/account/names'
 import { ROLE_LABEL } from '@/core/locales/ko'
-import { IpNotice } from '@/core/ui/ip-notice'
 import { SidebarNav } from '@/core/ui/sidebar-nav'
 import { TopBar } from '@/core/ui/top-bar'
 
@@ -25,10 +23,8 @@ export default async function LocaleLayout(props: LayoutProps<'/[locale]'>) {
   // 묶음 · 권한 · 경로는 서버가 정한다. 지금 위치 표시만 클라이언트 조각이 한다(rulebook 04-ui).
   const sections = navSections(ctx)
   const matches = navMatches(ctx)
-  // IP 제한 설정 권유(03-flows 2). 설정 화면이 메뉴에 있을 때만 — 모듈을 지우면 띠도 사라진다.
-  const ipHref = tabsOf(ctx, '/settings/ip').find((n) => n.href === '/settings/ip')?.href
-  const [suggestIp, bell, me, groups] = await Promise.all([
-    ipHref ? shouldSuggestIpGuard(ctx) : false,
+  // IP 제한 설정 권유 띠는 대시보드에만 그린다(2026-11-25, 03-decisions ⑩ S-14 — 03-flows 2 "설정 권유")
+  const [bell, me, groups] = await Promise.all([
     canReadInbox(ctx) ? bellOf(ctx) : null,
     myAccount(ctx.userId),
     isSuperadmin(ctx) ? Promise.resolve([]) : groupNamesOf(ctx.userId),
@@ -60,7 +56,6 @@ export default async function LocaleLayout(props: LayoutProps<'/[locale]'>) {
           profileMenu={profileMenuOf(ctx)}
         />
         <main>
-          {suggestIp && ipHref && <IpNotice href={`/${locale}${ipHref}`} />}
           {props.children}
         </main>
       </div>

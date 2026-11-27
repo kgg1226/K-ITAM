@@ -11,7 +11,7 @@ export default async function TodayLoss({ ctx, locale }: PanelProps) {
       tone={n.open > 0 ? 'danger' : null}
       label={ko.lossTodayLabel}
       count={n.open}
-      sub={n.notStarted > 0 ? ko.lossTodayNotStarted(n.notStarted) : null}
+      sub={ko.lossTodayNotStarted(n.notStarted)}
       href={`/${locale}/incidents`}
     />
   )

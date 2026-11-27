@@ -4,12 +4,13 @@ import { cookies } from 'next/headers'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { readTheme } from '@/core/domain/theme'
 import { managedByOf, settingsOf } from '@/core/slots'
-import { dismissedGuidesOf, listMyNotifications } from '@/core/app/settings/prefs'
+import { IP_GUIDE, boxGuides, dismissedGuidesOf, listMyNotifications } from '@/core/app/settings/prefs'
+import { canManageIpGuard } from '@/core/domain/auth/policy'
 import { settingsText as t } from '@/core/locales/ko'
 import { ThemeToggle } from '@/core/ui/theme-toggle'
 import { SettingsSearch } from '@/core/ui/settings-search'
 import { PageHead } from '@/core/ui/page-head'
-import { GuideReset, MuteList } from '@/core/ui/general-settings'
+import { GuideReset, GuideSwitch, MuteList } from '@/core/ui/general-settings'
 
 export default async function SettingsPage(props: { params: Promise<{ locale: string }> }) {
   const ctx = await requireCtx()
@@ -44,9 +45,13 @@ export default async function SettingsPage(props: { params: Promise<{ locale: st
             <MuteList rows={rows} />
           </div>
         </div>
-        <div className="settings__row" id="guides">
+        <div className="settings__row settings__row--top" id="guides">
           <span className="settings__label">{t.guides}</span>
-          <GuideReset count={guides.length} />
+          <div className="settings__body">
+            {/* IP 제한 안내 띠는 그 띠를 보는 사람(IP 제한을 맡는 사람)에게만 — 03-flows 2 "설정 권유" */}
+            {canManageIpGuard(ctx) && <GuideSwitch guideKey={IP_GUIDE} shown={!guides.includes(IP_GUIDE)} />}
+            <GuideReset count={boxGuides(guides).length} />
+          </div>
         </div>
       </div>
     </section>

@@ -8,6 +8,8 @@ import {
   textToMinor, topAndRest, windowLabel,
   type ContractFacts, type PlanFacts, type SeatFacts, type SoftwareShare,
 } from './rules'
+import { ko } from './locales/ko'
+import { showDate } from '@/core/ui/date'
 
 describe('기간의 달 목록', () => {
   it('시작·종료 달을 모두 넣는다', () => {
@@ -231,20 +233,38 @@ function balanced(a: ReturnType<typeof allocateSoftware>) {
   return people + a.unused + a.common
 }
 
+// 라벨의 날짜는 화면 날짜 표기 yyyy/mm/dd(design-system "날짜", 03-decisions 9-5, 리뷰 49) — 시안의 YY.MM.DD 가 아니다
 describe('기간과 라벨 — 이번 달 1일부터 12개월', () => {
-  it('2026-11 이면 26.11.01~27.10.31 이다', () => {
+  it('2026-11 이면 해를 넘겨 2026/11/01~2027/10/31 이다', () => {
     const w = nextTwelve('2026-11')
     expect(w).toHaveLength(12)
     expect(w[0]).toBe('2026-11')
     expect(w[11]).toBe('2027-10')
-    expect(windowLabel(w)).toBe('26.11.01~27.10.31')
+    expect(windowLabel(w)).toBe('2026/11/01~2027/10/31')
+    expect(windowLabel(nextTwelve('2026-12'))).toBe('2026/12/01~2027/11/30')
   })
-  it('1월에 시작하면 그해 12월 31일까지, 윤년 2월은 29일로 끝난다', () => {
-    expect(windowLabel(nextTwelve('2027-01'))).toBe('27.01.01~27.12.31')
-    expect(windowLabel(nextTwelve('2027-03'))).toBe('27.03.01~28.02.29')
+  it('1월에 시작하면 그해 12월 31일까지, 2월에 끝나면 윤년은 29일 · 평년은 28일', () => {
+    expect(windowLabel(nextTwelve('2027-01'))).toBe('2027/01/01~2027/12/31')
+    expect(windowLabel(nextTwelve('2027-03'))).toBe('2027/03/01~2028/02/29')
+    expect(windowLabel(nextTwelve('2026-03'))).toBe('2026/03/01~2027/02/28')
+    expect(windowLabel(nextTwelve('2100-03'))).toBe('2100/03/01~2101/02/28')
+    expect(windowLabel(nextTwelve('2099-03'))).toBe('2099/03/01~2100/02/28')
+    expect(windowLabel(nextTwelve('1999-03'))).toBe('1999/03/01~2000/02/29')
     expect(lastDayOf('2026-02')).toBe('2026-02-28')
     expect(addMonths('2026-12', 1)).toBe('2027-01')
     expect(addMonths('2027-01', -1)).toBe('2026-12')
+  })
+  it('화면 라벨 글자 그대로 — 연 비용 · 교체 예정 · 머리의 기준 달', () => {
+    expect(ko.dash.year(windowLabel(nextTwelve('2026-11')))).toBe('연 비용 (2026/11/01~2027/10/31 예상금액)')
+    expect(ko.dash.replacement(windowLabel(nextTwelve('2027-03')))).toBe('교체 예정 (2027/03/01~2028/02/29 예상금액)')
+    expect(ko.dash.basis(showDate('2026-11'))).toBe('2026/11 기준')
+    expect(ko.dash.basis(showDate('2027-01'))).toBe('2027/01 기준')
+    // 외화 문구의 최근 고시일도 같은 꼴(화면은 `showDate(f.date)` 로 넘긴다)
+    expect(ko.dash.fxRef(showDate('2026-11-27'), '$', '1,385.2')).toBe('최근 고시 2026/11/27 · $1 = ₩1,385.2')
+    // YY.MM.DD · YYYY년 M월 꼴이 어디에도 없다
+    for (const s of [ko.dash.year(windowLabel(nextTwelve('2026-11'))), ko.dash.basis(showDate('2026-11'))]) {
+      expect(s).not.toMatch(/(?<![\d/])\d{2}\.\d{2}\.\d{2}|\d{4}년/)
+    }
   })
 })
 
@@ -266,6 +286,12 @@ describe('여러 대상을 덮는 계약 — 대상 수로 똑같이, 나머지�
     expect(m.software).toBe(0n)
     expect(m.softwareOneTime).toBe(50_000n)
     expect(m.assetLease).toBe(0n)
+    // 카드 아래 "일회성 계약 ₩N(n건)" — 그달 몫을 낸 계약만 센다. 자산만 덮는 일회성 · 기간 밖은 세지 않는다
+    const hwOnly = contract({ id: 'h', cycle: 'ONETIME', amountKrw: 600_000n, targets: [hw('a2')] })
+    const later = contract({ id: 'l', cycle: 'ONETIME', amountKrw: 600_000n, startDay: '2026-06-01', endDay: '2026-11-30', targets: [sw('s2')] })
+    expect(m.softwareOneTimeCount).toBe(1)
+    expect(sharesAt([one, hwOnly, later], '2026-03').softwareOneTimeCount).toBe(1)
+    expect(sharesAt([one, hwOnly, later], '2026-07').softwareOneTimeCount).toBe(2)
   })
 })
 

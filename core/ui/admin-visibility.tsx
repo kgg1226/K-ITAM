@@ -6,20 +6,11 @@ import type { VisibilityValue } from '@/core/domain/auth/ctx'
 import type { VisibilityRowDto } from '@/core/app/access/visibility'
 import { VISIBILITY_GROUPS } from '@/core/domain/auth/visibility'
 import { adminText as t } from '@/core/locales/ko'
+import { Switch } from './switch'
 
-/** 켜고 끄는 칸 하나 — 시안의 초록 스위치와 "보임 · 숨김". */
+/** 켜고 끄는 칸 하나 — 시안의 초록 스위치와 "보임 · 숨김". 스위치 모양은 `core/ui/switch.tsx` 하나다. */
 function Toggle({ on, label, disabled, onChange }: { on: boolean; label: string; disabled: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <span className="vis-toggle">
-      <button
-        type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled}
-        className={on ? 'vis-switch on' : 'vis-switch'} onClick={() => onChange(!on)}
-      >
-        <span className="vis-switch__knob" />
-      </button>
-      <span aria-hidden="true">{on ? t.shown : t.hidden}</span>
-    </span>
-  )
+  return <Switch on={on} label={label} text={on ? t.shown : t.hidden} disabled={disabled} onChange={onChange} />
 }
 
 /**

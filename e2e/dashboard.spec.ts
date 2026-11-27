@@ -23,11 +23,16 @@ test('대시보드 — 오늘 할 일 넷과 비용 카드 둘, 비교 기준을
   await page.goto('/ko')
   for (const label of ['분실 자산', '초기화 필요', '30일 안에 만료', '실사 미확인']) {
     await expect(page.getByRole('region', { name: label })).toBeVisible()
+    // 숫자 아래 보조 설명 한 줄 + 목록 보기 — 0 일 때도 비지 않는다(03-decisions ⑩ S-16)
+    await expect(page.getByRole('region', { name: label }).locator('.today-card__sub')).toHaveText(/^\S.* · 목록 보기 →$/)
   }
   const sw = page.getByRole('region', { name: '소프트웨어 비용' })
   const hw = page.getByRole('region', { name: '하드웨어 비용' })
   await expect(sw).toContainText('지난달 대비')
-  await expect(sw).toContainText(/연 비용 \(\d\d\.\d\d\.01~\d\d\.\d\d\.\d\d 예상금액\)/)
+  // 날짜는 yyyy/mm/dd(design-system "날짜", 리뷰 49)
+  await expect(sw).toContainText(/연 비용 \(\d{4}\/\d\d\/01~\d{4}\/\d\d\/\d\d 예상금액\)/)
+  await expect(sw.locator('.cost-card__basis')).toHaveText(/^\d{4}\/\d\d 기준$/)
+  await expect(hw.locator('.cost-card__basis')).toHaveText(/^\d{4}\/\d\d 기준$/)
   await expect(sw).toContainText('미사용 좌석')
   await expect(hw).toContainText('보유 자산 구매가')
   await expect(hw).toContainText('교체 예정 금액은 기간 안에 내용연수가 끝나는 자산의 구매가 합계입니다.')
@@ -111,4 +116,37 @@ test('구매 정보 — 일회성 구매 계약에 연동하면 "계약 연동" 
   await expect(box).toContainText(`"E2E 구매 ${tag}" ÷ 2대`)
   await expect(box.getByRole('link', { name: '계약 보기' })).toBeVisible()
   await expect(box.getByLabel('구매가(원)')).toHaveCount(0)
+})
+
+/**
+ * IP 제한 안내 띠(03-flows 2 "설정 권유", 03-decisions ⑩ S-14) — 대시보드에만, "표시하지 않기" 로 닫고 일반 설정 › 화면 안내의
+ * 스위치로 다시 켠다. 시험 계정은 최고 관리자이고, IP 제한은 access.spec 이 끄고 나간다(시험은 하나씩 차례로 돈다).
+ */
+test('IP 제한 안내 — 대시보드에만 띠, "표시하지 않기" 로 닫고 일반 설정의 스위치로 다시 켠다', async ({ page }) => {
+  // 앞선 실행이 닫아 두었으면 켜 두고 시작한다
+  expect((await page.request.post('/api/settings/guides', { data: { key: 'ip-restriction', dismissed: false } })).status()).toBe(204)
+
+  const band = page.locator('.ip-notice')
+  await page.goto('/ko')
+  await expect(band).toContainText('최고 관리자 계정에 IP 제한이 해제되어 있습니다.')
+  await expect(band.getByRole('link', { name: 'IP 제한 설정' })).toHaveAttribute('href', '/ko/settings/ip')
+  // 머리(제목) 아래에 있다 — 다른 화면에는 없다
+  await expect(page.locator('.dash > .page-head + .ip-notice')).toHaveCount(1)
+  await page.goto('/ko/assets')
+  await expect(page.locator('.ip-notice')).toHaveCount(0)
+
+  await page.goto('/ko')
+  await band.getByRole('button', { name: '표시하지 않기' }).click()
+  await expect(band).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('.ip-notice')).toHaveCount(0)
+
+  await page.goto('/ko/settings')
+  const sw = page.getByRole('switch', { name: 'IP 제한 안내 (대시보드)' })
+  await expect(sw).toHaveAttribute('aria-checked', 'false')
+  await expect(page.locator('#guides')).toContainText('표시하지 않음 · 켜면 대시보드에 다시 표시합니다')
+  await sw.click()
+  await expect(sw).toHaveAttribute('aria-checked', 'true')
+  await page.goto('/ko')
+  await expect(page.locator('.ip-notice')).toBeVisible()
 })

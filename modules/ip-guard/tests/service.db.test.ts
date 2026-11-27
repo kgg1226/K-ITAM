@@ -9,7 +9,8 @@ import { invalidateBlocks, invalidateGuard, isAllowlisted, isBlockedIp, isOutsid
 import { onSignIn } from '@/core/app/access/sign-in'
 import { BURST_LIMIT, createAutoBlock, isBurst, noteSignInAttempt, resetBurst } from '@/core/app/access/burst'
 import { disableIpGuardFromShell, releaseBlockFromShell } from '@/core/app/access/recover'
-import { shouldSuggestIpGuard, updateIpGuardNotice } from '@/core/app/access/notice'
+import { shouldSuggestIpGuard } from '@/core/app/access/notice'
+import { IP_GUIDE, dismissGuide, restoreGuide } from '@/core/app/settings/prefs'
 import {
   GRACE_MS, confirmIpGuard, createIpAllow, deleteIpAllow, escalateBlock, getIpGuard,
   listLoginLogs, listBlocks, releaseBlock, updateIpGuard,
@@ -390,13 +391,19 @@ describe('SSH 복구 스크립트 (03-flows 2·3)', () => {
   })
 })
 
-describe('설정 권유 (03-flows 2)', () => {
-  it('꺼져 있으면 시스템 운영자에게만 권하고, 30일 동안 보지 않기를 누르면 멈춘다', async () => {
+describe('설정 권유 (03-flows 2, 03-decisions ⑩ S-14)', () => {
+  it('꺼져 있으면 제한을 맡는 사람에게만 권하고, "표시하지 않기" 는 그 사람에게만 · 스위치로 다시 켠다', async () => {
+    const sup2: Ctx = asSuper('u-super-2')
     expect(await shouldSuggestIpGuard(sup)).toBe(true)
     expect(await shouldSuggestIpGuard(admin)).toBe(false)
-    await updateIpGuardNotice(sup)
+    // "표시하지 않기" — 화면 안내 열쇠를 넣는다. 모두가 함께 쓰는 칸(ip_setting)을 고치지 않는다
+    await dismissGuide(sup, { key: IP_GUIDE })
     expect(await shouldSuggestIpGuard(sup)).toBe(false)
-    expect(await shouldSuggestIpGuard(sup, new Date(Date.now() + 31 * 86_400_000))).toBe(true)
+    expect(await shouldSuggestIpGuard(sup2)).toBe(true)
+    expect(await prisma.changeLog.count({ where: { entity: 'ip_setting' } })).toBe(0)
+    // 기간이 지나도 저절로 다시 뜨지 않는다(예전 30일) — 일반 설정 › 화면 안내의 스위치로 켠다
+    await restoreGuide(sup, { key: IP_GUIDE })
+    expect(await shouldSuggestIpGuard(sup)).toBe(true)
   })
 
   it('켜져 있으면 권하지 않는다', async () => {

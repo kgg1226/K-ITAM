@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { MyNotifyRowDto } from '@/core/app/settings/prefs'
 import { settingsText as t } from '@/core/locales/ko'
+import { Switch } from './switch'
 
 /**
  * 일반 설정 › 받을 알림(screens.md, 시안 Settings, 03-decisions 7-4). 체크가 켜진 것이 "받음" 이다.
@@ -85,6 +86,39 @@ export function GuideReset({ count }: { count: number }) {
       <span>{t.guidesCount(count)}</span>
       <button type="button" className="btn btn--sm" disabled={busy || count === 0} onClick={reset}>{t.guidesReset}</button>
       {done && <span className="field-done">{done}</span>}
+      {error && <span className="field-error" role="alert">{error}</span>}
+    </div>
+  )
+}
+
+/**
+ * 일반 설정 › 화면 안내 — 대시보드 IP 제한 안내 띠를 켜고 끈다(03-decisions ⑩ S-14, 시안 Ex14). 끄면 대시보드의 "표시하지 않기" 와 같다.
+ * 저장은 곧바로 — 실패하면 스위치를 되돌린다. 열쇠는 서버가 넘긴다(`IP_GUIDE`) — 이 조각이 DB 쪽 파일을 부르지 않게.
+ */
+export function GuideSwitch({ guideKey, shown }: { guideKey: string; shown: boolean }) {
+  const router = useRouter()
+  const [on, setOn] = useState(shown)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function change(next: boolean) {
+    setBusy(true)
+    setError('')
+    setOn(next)
+    const res = await fetch('/api/settings/guides', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: guideKey, dismissed: !next }),
+    })
+    setBusy(false)
+    if (!res.ok) { setError(t.failed); setOn(!next); return }
+    router.refresh()
+  }
+
+  return (
+    <div className="settings__inline">
+      <span>{t.ipGuide}</span>
+      <Switch on={on} label={t.ipGuide} text={on ? t.ipGuideOn : t.ipGuideOff} disabled={busy} onChange={change} />
       {error && <span className="field-error" role="alert">{error}</span>}
     </div>
   )

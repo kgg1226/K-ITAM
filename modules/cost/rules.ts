@@ -1,6 +1,7 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
 // 월 환산을 나누는 규칙이 여기 있다 — DB 없이 돌려 확인할 수 있어야 한다.
 import { DAY_RE } from '@/core/domain/day'
+import { showDate } from '@/core/ui/date'
 import type { ContractCycle, PlanRenewalDto } from './dto'
 
 /** 'YYYY-MM-DD' → 'YYYY-MM' */
@@ -265,10 +266,12 @@ export function lastDayOf(period: string): string {
   return `${period}-${String(d).padStart(2, '0')}`
 }
 
-/** 라벨의 날짜 — "26.11.01~27.10.31"(03-flows 13 "연 비용 (YY.MM.DD~YY.MM.DD 예상금액)"). */
+/**
+ * 라벨의 날짜 — "2026/11/01~2027/10/31"(03-flows 13 "연 비용 (YYYY/MM/DD~YYYY/MM/DD 예상금액)").
+ * 날짜 꼴은 화면 날짜 표기 하나(`showDate`, design-system "날짜" · 03-decisions 9-5)를 따른다 — 여기서 따로 자르지 않는다.
+ */
 export function windowLabel(months: readonly string[]): string {
-  const short = (day: string) => `${day.slice(2, 4)}.${day.slice(5, 7)}.${day.slice(8, 10)}`
-  return `${short(`${months[0]}-01`)}~${short(lastDayOf(months[months.length - 1]!))}`
+  return `${showDate(`${months[0]}-01`)}~${showDate(lastDayOf(months[months.length - 1]!))}`
 }
 
 // ── 여러 대상을 덮는 계약 (U7-3 (가)) ─────────────────────────────
@@ -366,16 +369,22 @@ export type MonthShares = {
   assetLease: bigint
   /** 일회성 계약의 소프트웨어 몫 — 월 환산에서 빼고 따로 적는다(U7-3 (ㄱ)) */
   softwareOneTime: bigint
+  /** 그 몫을 낸 일회성 계약의 수 — 카드 아래 "일회성 계약 ₩N(n건)" (시안 Ex01, 03-decisions ⑩ S-16) */
+  softwareOneTimeCount: number
   /** 소프트웨어마다 통화별 원래 금액(보조 단위) */
   foreign: Map<string, Map<string, bigint>>
 }
 
 /** 그달의 계약 금액을 대상으로 나눠 소프트웨어 · 자산 몫으로 모은다(U7-3 (가) + (ㄱ)). */
 export function sharesAt(contracts: readonly ContractFacts[], period: string): MonthShares {
-  const out: MonthShares = { bySoftware: new Map(), software: 0n, assetLease: 0n, softwareOneTime: 0n, foreign: new Map() }
+  const out: MonthShares = {
+    bySoftware: new Map(), software: 0n, assetLease: 0n, softwareOneTime: 0n, softwareOneTimeCount: 0, foreign: new Map(),
+  }
   for (const c of contracts) {
-    const parts = splitAcrossTargets(monthlyAt(c, period), c.targets)
+    const month = monthlyAt(c, period)
+    const parts = splitAcrossTargets(month, c.targets)
     const fx = splitAcrossTargets(foreignAt(c, period), c.targets)
+    if (c.cycle === 'ONETIME' && month > 0n && c.targets.some((t) => t.softwareId)) out.softwareOneTimeCount += 1
     parts.forEach(({ target: t, amount }, i) => {
       if (t.softwareId) {
         if (c.cycle === 'ONETIME') { out.softwareOneTime += amount; return }
