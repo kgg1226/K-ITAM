@@ -65,6 +65,16 @@ export const common = {
   more: '더 보기',
   /** 필터 버튼 줄의 ⋯ — 0건인 버튼을 접어 둔 곳(03-decisions 13-2) */
   moreFilters: '0건인 필터 더 보기',
+  /** 쪽 이동(core/ui/pager.tsx, 03-decisions S-5 · step-U U-12c) — 시안 Ex02 "24건 중 1–8 · 이전 1 2 3 다음" */
+  pagerLabel: '쪽 이동',
+  pagePrev: '이전',
+  pageNext: '다음',
+  pageSummary: (total: string, from: number, to: number) => `${total}건 중 ${from}–${to}`,
+  pageN: (n: number) => `${n}쪽`,
+  /** 일괄 처리 막대(core/ui/bulk-bar.tsx, 03-decisions S-5) — 시안 Ex02 "2개 선택" */
+  bulkPicked: (n: number) => `${n}개 선택`,
+  bulkLabel: '고른 항목 일괄 처리',
+  bulkClear: '선택 해제',
   datePlaceholder: '예: 2026/11/25',
   dateMonthPlaceholder: '예: 2026/11',
   dateInvalid: '날짜는 2026/11/25 꼴로 적습니다.',

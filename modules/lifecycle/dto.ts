@@ -1,3 +1,4 @@
+import type { PageRange } from '@/core/domain/page-range'
 import type { AttrDefDto } from '@/modules/classification/reads'
 
 export type OpStatus = 'IN_USE' | 'WIPE_REQUIRED' | 'IN_STOCK' | 'REPAIR' | 'DISPOSED'
@@ -21,6 +22,18 @@ export type AssetRowDto = {
   warrantyUntil: string | null
   /** 보증 만료까지 남은 날. 지난 건은 음수. 없으면 null. */
   warrantyDays: number | null
+  /**
+   * 이 사람이 이 자산에 동작(할당 · 회수 등)을 할 수 있는가 — `asset` 수정 또는 그 자산의 관리 책임자(07-permissions).
+   * 자산 목록의 행 선택 체크칸을 이 줄에만 그린다(step-U U-12c). 건마다 동작 api 가 다시 확인한다.
+   */
+  canAct: boolean
+}
+
+/** 자산 목록 한 쪽(step-U U-12c) — 그 쪽의 줄 · 조건에 맞는 전체 건수 · 쪽 셈(`core/domain/page-range`) */
+export type AssetPageDto = {
+  rows: AssetRowDto[]
+  total: number
+  range: PageRange
 }
 
 export type AssetEventDto = {

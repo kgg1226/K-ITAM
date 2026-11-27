@@ -5,13 +5,14 @@ import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { AutoFilter } from '@/core/ui/auto-filter'
 import { StatusFilter } from '@/core/ui/status-filter'
-import { showDate } from '@/core/ui/date'
+import { Pager } from '@/core/ui/pager'
+import { pageParam } from '@/core/domain/page-range'
 import { canRegisterAsset, canSeeField } from '@/core/domain/auth/policy'
 import { listLeafClasses } from '@/modules/classification/reads'
 import { listAssignablePeople, listOrgOptions } from '@/modules/directory/reads'
-import { countAssetsByStatus, listAssets, type AssetFilter, type DateWindow } from '../service'
+import { countAssetsByStatus, listAssetPage, type AssetFilter, type DateWindow } from '../service'
 import type { OpStatus } from '../dto'
-import { dayClass, dayText } from '../rules'
+import { AssetTable } from './asset-table'
 import { managerText } from '@/core/locales/ko'
 import { ko } from '../locales/ko'
 import { fields } from '../visibility'
@@ -34,6 +35,8 @@ type Query = {
   auditUnchecked?: string
   managerLeft?: string
   q?: string
+  /** 쪽 번호(03-decisions S-5, step-U U-12c). 거르기를 바꾸면 1쪽부터 본다 */
+  page?: string
 }
 
 /** 질의 값을 목록 안의 값으로만 좁힌다. 그대로 넘기면 Prisma 까지 내려가 500 이 된다. */
@@ -75,13 +78,14 @@ export default async function AssetListPage(props: {
     managerLeft: canRegister && q.managerLeft === '1' ? true : undefined,
     q: q.q?.trim() || undefined,
   }
-  const [rows, counts] = await Promise.all([
-    listAssets(ctx, {
+  const [list, counts] = await Promise.all([
+    listAssetPage(ctx, {
       ...filter,
       ...(status === 'LOST' ? { lost: true } : status ? { opStatus: status } : {}),
-    }),
+    }, pageParam(q.page)),
     countAssetsByStatus(ctx, filter),
   ])
+  const { rows, total, range } = list
   const keep = {
     classId: q.classId, holderId: q.holderId, orgId: q.orgId, warranty: q.warranty, eol: q.eol,
     auditUnchecked: q.auditUnchecked, managerLeft: q.managerLeft, q: q.q,
@@ -174,54 +178,15 @@ export default async function AssetListPage(props: {
       {rows.length === 0 ? (
         <p className="assets__empty">{ko.listEmpty}</p>
       ) : (
-        <div className="assets__scroll">
-          <table className="assets__table">
-            <thead>
-              <tr>
-                <th>{ko.colNo}</th><th>{ko.colName}</th><th>{ko.colClass}</th>
-                <th>{ko.colHolder}</th><th>{ko.colOpStatus}</th><th>{ko.colTags}</th>
-                <th>{ko.colWarranty}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td className="assets__no">
-                    <Link href={`/${locale}/assets/${r.id}`}>{r.assetNo}</Link>
-                  </td>
-                  <td>{r.name}</td>
-                  <td>{r.classPath}</td>
-                  {/* 숨김이면 칸이 오지 않는다 — 본인 자산만 이름이 있다 */}
-                  <td>{r.holderName ?? ''}</td>
-                  <td>
-                    <span className={`chip chip--${r.opStatus.toLowerCase()}`}>
-                      {ko.opStatus[r.opStatus]}
-                    </span>
-                  </td>
-                  <td>
-                    {r.incidentStatus !== 'NONE' && (
-                      <span className={`chip chip--${r.incidentStatus.toLowerCase()}`}>
-                        {ko.incidentStatus[r.incidentStatus]}
-                      </span>
-                    )}
-                    {r.auditUnchecked && <span className="tag">{ko.auditTag}</span>}
-                  </td>
-                  <td className="assets__num">
-                    {r.warrantyUntil ? (
-                      <>
-                        {showDate(r.warrantyUntil)}
-                        <small className={`dday ${dayClass(r.warrantyDays)}`}>
-                          {dayText(r.warrantyDays, ko.warrantyEnded)}
-                        </small>
-                      </>
-                    ) : ''}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        // 행 선택 · 일괄 처리 막대(S-5). 쪽 · 거르기가 바뀌면 선택이 풀리도록 열쇠를 그 조건으로 둔다(05-questions U12-9 (가))
+        <AssetTable
+          key={JSON.stringify({ ...keep, status, page: range.page })}
+          rows={rows} locale={locale}
+          people={seeHolder ? people.map((p) => ({ id: p.id, name: p.name })) : null}
+        />
       )}
+      {/* 쪽 이동(S-5) — 필터 버튼 건수는 쪽과 관계없이 전체다 */}
+      <Pager path={`/${locale}/assets`} range={range} total={total} keep={{ ...keep, status: status ?? undefined }} />
     </section>
   )
 }
