@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import ts from 'typescript'
 // 화면 라벨은 런타임 값으로 읽는다 — 공유 라벨과 모듈 라벨에 흩어져 있다.
 import { common } from '@/core/locales/ko'
-import { ko as directory } from '@/modules/directory/locales/ko'
 import { ko as ipGuard } from '@/modules/ip-guard/locales/ko'
 import { ko as integrity } from '@/modules/integrity/locales/ko'
 import { ko as inventoryAudit } from '@/modules/inventory-audit/locales/ko'
@@ -86,7 +85,7 @@ const SCREEN: Record<string, Record<string, string>> = {
   ContractCycle: common.contractCycle,
   EolVerdict: common.eolVerdict,
   ChangeAction: common.changeAction,
-  PersonStatus: directory.statusLabel,
+  PersonStatus: common.personStatus,
   LoginResult: ipGuard.logResult,
   ImportStatus: integrity.importStatus,
   ConflictMatch: integrity.importMatch,

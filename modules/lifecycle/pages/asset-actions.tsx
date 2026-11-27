@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ko } from '../locales/ko'
+import { sendAction, type ActionBody } from './action-send'
 
 type Action = 'ASSIGN' | 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' | 'REPAIR_OUT' | 'DISPOSE'
 type Person = { id: string; name: string; orgName: string | null }
@@ -21,17 +22,12 @@ export function AssetActions({
     hasHolder ? 'IN_USE' : 'WIPE_REQUIRED',
   )
 
-  async function run(body: Record<string, unknown>) {
+  async function run(body: ActionBody) {
     setBusy(true); setError('')
-    const res = await fetch(`/api/lifecycle/assets/${assetId}/action`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
+    const r = await sendAction(assetId, body)
     setBusy(false)
-    if (!res.ok) {
-      const j = await res.json().catch(() => ({ message: ko.failed }))
-      setError(j.message ?? ko.failed)
+    if (!r.ok) {
+      setError(r.message)
       return
     }
     setOpen(null)

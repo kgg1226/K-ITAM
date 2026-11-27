@@ -65,6 +65,19 @@ export const common = {
   more: '더 보기',
   /** 필터 버튼 줄의 ⋯ — 0건인 버튼을 접어 둔 곳(03-decisions 13-2) */
   moreFilters: '0건인 필터 더 보기',
+  /** 쪽 이동(core/ui/pager.tsx, 03-decisions S-5 · step-U U-12c) — 시안 Ex02 "24건 중 1–8 · 이전 1 2 3 다음" */
+  pagerLabel: '쪽 이동',
+  /** 한 쪽 건수 고르기(03-decisions 13-13) — 쪽 번호 옆 고르기 칸 */
+  pageSizeLabel: '쪽당 건수',
+  pageSizeOption: (n: number) => `${n}건씩`,
+  pagePrev: '이전',
+  pageNext: '다음',
+  pageSummary: (total: string, from: number, to: number) => `${total}건 중 ${from}–${to}`,
+  pageN: (n: number) => `${n}쪽`,
+  /** 일괄 처리 막대(core/ui/bulk-bar.tsx, 03-decisions S-5) — 시안 Ex02 "2개 선택" */
+  bulkPicked: (n: number) => `${n}개 선택`,
+  bulkLabel: '고른 항목 일괄 처리',
+  bulkClear: '선택 해제',
   datePlaceholder: '예: 2026/11/25',
   dateMonthPlaceholder: '예: 2026/11',
   dateInvalid: '날짜는 2026/11/25 꼴로 적습니다.',
@@ -84,6 +97,11 @@ export const common = {
     IN_USE: '사용 중', WIPE_REQUIRED: '초기화 필요', IN_STOCK: '재고',
     REPAIR: '수리 중', DISPOSED: '폐기',
   } as Record<string, string>,
+  /**
+   * 임직원 재직 상태(06-glossary `PersonStatus`). 임직원 화면과 상태 전이 문구(`transitionText`, core/http)가 함께 쓴다 —
+   * 리뷰 50 에서 directory 의 `statusLabel` 을 올렸다. core 는 모듈 locales 를 읽지 못한다.
+   */
+  personStatus: { ACTIVE: '재직', ON_LEAVE: '휴직', LEFT: '퇴사' } as Record<string, string>,
   /** 사고 상태. 자산 화면과 분실 처리 화면이 함께 보여 준다(단계 7). NONE 은 표시하지 않는다. */
   incidentStatus: {
     NONE: '', SUSPECT_LOST: '분실 의심', INVESTIGATING: '조사 중', LOST: '분실',
@@ -131,6 +149,43 @@ export const common = {
     HOLD: '판정 보류',
   },
 } as const
+
+/** 전이가 막혔을 때 "무엇을" 의 동사 — 자산은 동작 단추(06-glossary "할당"), 임직원은 바꾸려던 상태 */
+const TRANSITION_DO: Record<'asset' | 'person', Record<string, string>> = {
+  asset: {
+    ASSIGN: '할당할', RETURN: '회수 접수할', WIPE_DONE: '초기화 완료로 적을',
+    REPAIR_IN: '수리 입고할', REPAIR_OUT: '수리 완료로 적을', DISPOSE: '폐기할',
+  },
+  person: { ACTIVE: '재직으로 돌릴', ON_LEAVE: '휴직으로 바꿀', LEFT: '퇴사 처리할' },
+}
+
+/**
+ * 상태 전이가 막혔을 때 화면에 보이는 문장 — 이 문구를 모으는 한 곳(리뷰 50).
+ *
+ * "무엇을 할 수 있는 상태인지" 와 "지금 무슨 상태인지" 를 화면의 말로 적는다. 영문 상태 코드를 내보내지 않는다.
+ * core/domain 은 이 파일을 읽지 못하므로 `TransitionDenied`(core/domain/errors)에 코드만 싣고,
+ * api 의 응답 한 곳(core/http/respond.ts)이 이 함수로 문장을 만든다. 모르는 코드는 코드 대신 뭉뚱그린 말로 적는다.
+ *
+ * 예: 재고인 자산만 할당할 수 있습니다. 지금 상태는 사용 중입니다.
+ */
+export function transitionText(d: {
+  subject: 'asset' | 'person'; action: string; from: string; allowed: readonly string[]; incident: string | null
+}): string {
+  const status = d.subject === 'asset' ? common.opStatus : common.personStatus
+  const name = (s: string) => status[s] ?? '다른 상태'
+  const verb = TRANSITION_DO[d.subject][d.action] ?? '처리할'
+  if (d.incident && d.incident !== 'NONE') {
+    return `${common.incidentStatus[d.incident] || '사고'} 상태인 자산은 ${verb} 수 없습니다. 분실 처리를 먼저 끝냅니다.`
+  }
+  // 퇴사는 상태 바꾸기로 되돌리지 않는다 — 임직원 상세의 "퇴사 되돌리기"(03-flows 18, R-23)
+  if (d.subject === 'person' && d.from === 'LEFT') {
+    return '퇴사한 사람의 상태는 바꾸지 않습니다. 파기 전이면 임직원 상세의 "퇴사 되돌리기"를 씁니다.'
+  }
+  const now = `지금 상태는 ${name(d.from)}입니다.`
+  const who = d.subject === 'asset' ? '자산' : '사람'
+  if (d.allowed.length === 0) return `이 ${who}은 ${verb} 수 없습니다. ${now}`
+  return `${d.allowed.map(name).join(' · ')}인 ${who}만 ${verb} 수 있습니다. ${now}`
+}
 
 /**
  * 로그인·비밀번호 변경 화면과 접속 차단 응답. 모듈이 아닌 코어 화면이라 여기 둔다.

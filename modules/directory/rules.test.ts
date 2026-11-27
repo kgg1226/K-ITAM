@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { toResponse } from '@/core/http/respond'
+import type { PersonStatus } from './dto'
 import {
   CRITERIA_MAX, DEFAULT_CRITERIA, canChangeStatus, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, isGrade, isUpgrade,
-  retainUntilFrom,
+  retainUntilFrom, statusDenied,
 } from './rules'
 
 describe('등급', () => {
@@ -62,5 +64,34 @@ describe('CIA 점수 기준 문구(03-decisions 7-7, 단계 U-8)', () => {
   it('기본 문구와 같으면 기본으로 본다', () => {
     expect(isDefaultCriteria(DEFAULT_CRITERIA)).toBe(true)
     expect(isDefaultCriteria({ ...DEFAULT_CRITERIA, a: { ...DEFAULT_CRITERIA.a, '3': '다름' } })).toBe(false)
+  })
+})
+
+describe('임직원 상태를 바꿀 수 없을 때의 문장(리뷰 50) — 화면의 말, 영문 상태 코드 없음', () => {
+  const ALL: PersonStatus[] = ['ACTIVE', 'ON_LEAVE', 'LEFT']
+  const text = async (from: PersonStatus, to: PersonStatus) => {
+    const res = toResponse(statusDenied(from, to))
+    expect(res.status).toBe(409)
+    return ((await res.json()) as { message: string }).message
+  }
+
+  it('막히는 모든 짝이 409 이고, 문장에 영문 대문자 코드([A-Z_]{3,})가 없다', async () => {
+    let seen = 0
+    for (const from of ALL) {
+      for (const to of ALL) {
+        if (canChangeStatus(from, to)) continue
+        seen++
+        const m = await text(from, to)
+        expect(m, `${from}→${to}`).not.toMatch(/[A-Z_]{3,}/)
+        expect(m).toMatch(/[가-힣]/)
+      }
+    }
+    expect(seen).toBe(5) // 같은 상태 셋 + 퇴사에서 나가는 둘
+  })
+
+  it('그 상태로 바꿀 수 있는 상태와 지금 상태를 말한다 — 퇴사는 "퇴사 되돌리기" 를 가리킨다', async () => {
+    expect(await text('ON_LEAVE', 'ON_LEAVE')).toBe('재직인 사람만 휴직으로 바꿀 수 있습니다. 지금 상태는 휴직입니다.')
+    expect(await text('ACTIVE', 'ACTIVE')).toBe('휴직인 사람만 재직으로 돌릴 수 있습니다. 지금 상태는 재직입니다.')
+    expect(await text('LEFT', 'ACTIVE')).toContain('퇴사 되돌리기')
   })
 })

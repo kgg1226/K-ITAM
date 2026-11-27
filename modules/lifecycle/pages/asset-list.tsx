@@ -5,13 +5,16 @@ import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { AutoFilter } from '@/core/ui/auto-filter'
 import { StatusFilter } from '@/core/ui/status-filter'
-import { showDate } from '@/core/ui/date'
+import { Pager } from '@/core/ui/pager'
+import { pageParam, sizeParam } from '@/core/domain/page-range'
 import { canRegisterAsset, canSeeField } from '@/core/domain/auth/policy'
 import { listLeafClasses } from '@/modules/classification/reads'
 import { listAssignablePeople, listOrgOptions } from '@/modules/directory/reads'
-import { countAssetsByStatus, listAssets, type AssetFilter, type DateWindow } from '../service'
+import {
+  ASSET_PAGE_SIZE, ASSET_PAGE_SIZES, countAssetsByStatus, listAssetPage, type AssetFilter, type DateWindow,
+} from '../service'
 import type { OpStatus } from '../dto'
-import { dayClass, dayText } from '../rules'
+import { AssetTable } from './asset-table'
 import { managerText } from '@/core/locales/ko'
 import { ko } from '../locales/ko'
 import { fields } from '../visibility'
@@ -34,6 +37,10 @@ type Query = {
   auditUnchecked?: string
   managerLeft?: string
   q?: string
+  /** 쪽 번호(03-decisions S-5, step-U U-12c). 거르기를 바꾸면 1쪽부터 본다 */
+  page?: string
+  /** 한 쪽 건수(03-decisions 13-13) — 10 · 25 · 50 · 100 · 250 · 500, 그 밖의 값은 50 */
+  size?: string
 }
 
 /** 질의 값을 목록 안의 값으로만 좁힌다. 그대로 넘기면 Prisma 까지 내려가 500 이 된다. */
@@ -75,17 +82,21 @@ export default async function AssetListPage(props: {
     managerLeft: canRegister && q.managerLeft === '1' ? true : undefined,
     q: q.q?.trim() || undefined,
   }
-  const [rows, counts] = await Promise.all([
-    listAssets(ctx, {
+  const [list, counts] = await Promise.all([
+    listAssetPage(ctx, {
       ...filter,
       ...(status === 'LOST' ? { lost: true } : status ? { opStatus: status } : {}),
-    }),
+    }, pageParam(q.page), sizeParam(q.size, ASSET_PAGE_SIZES, ASSET_PAGE_SIZE)),
     countAssetsByStatus(ctx, filter),
   ])
+  const { rows, total, range, size } = list
+  // 거르기 조건 — 바뀌면 고른 행이 풀린다(표의 열쇠). 쪽 · 쪽 크기는 여기 없다 — 넘겨도 고른 행이 남는다(13-13)
   const keep = {
     classId: q.classId, holderId: q.holderId, orgId: q.orgId, warranty: q.warranty, eol: q.eol,
     auditUnchecked: q.auditUnchecked, managerLeft: q.managerLeft, q: q.q,
   }
+  // 쪽 크기는 거르기를 바꿔도 들고 간다. 기본값이면 주소에서 뺀다
+  const sizeKeep = size !== ASSET_PAGE_SIZE ? String(size) : undefined
   const buttonLabel = (b: Button) => (b === 'LOST' ? ko.incidentStatus.LOST! : ko.opStatus[b]!)
 
   return (
@@ -102,7 +113,7 @@ export default async function AssetListPage(props: {
         한 번에 하나만 고른다(13-7 전까지)
       */}
       <StatusFilter
-        path={`/${locale}/assets`} param="status" current={status ?? null} keep={keep} label={ko.colOpStatus} collapseEmpty
+        path={`/${locale}/assets`} param="status" current={status ?? null} keep={{ ...keep, size: sizeKeep }} label={ko.colOpStatus} collapseEmpty
         items={[
           { value: null, label: ko.filterAll, count: counts.total },
           ...BUTTONS.map((b) => ({ value: b, label: buttonLabel(b), count: counts[b] })),
@@ -113,6 +124,7 @@ export default async function AssetListPage(props: {
       <AutoFilter className="assets__filter" label={ko.listTitle}>
         {/* 고른 필터 버튼을 들고 간다 — 고르기 칸을 바꿔도 버튼이 풀리지 않게 */}
         {status && <input type="hidden" name="status" value={status} />}
+        {sizeKeep && <input type="hidden" name="size" value={sizeKeep} />}
         <div>
           <label htmlFor="classId">{ko.colClass}</label>
           <select id="classId" name="classId" defaultValue={q.classId ?? ''}>
@@ -171,57 +183,21 @@ export default async function AssetListPage(props: {
         </div>
       </AutoFilter>
 
-      {rows.length === 0 ? (
-        <p className="assets__empty">{ko.listEmpty}</p>
-      ) : (
-        <div className="assets__scroll">
-          <table className="assets__table">
-            <thead>
-              <tr>
-                <th>{ko.colNo}</th><th>{ko.colName}</th><th>{ko.colClass}</th>
-                <th>{ko.colHolder}</th><th>{ko.colOpStatus}</th><th>{ko.colTags}</th>
-                <th>{ko.colWarranty}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td className="assets__no">
-                    <Link href={`/${locale}/assets/${r.id}`}>{r.assetNo}</Link>
-                  </td>
-                  <td>{r.name}</td>
-                  <td>{r.classPath}</td>
-                  {/* 숨김이면 칸이 오지 않는다 — 본인 자산만 이름이 있다 */}
-                  <td>{r.holderName ?? ''}</td>
-                  <td>
-                    <span className={`chip chip--${r.opStatus.toLowerCase()}`}>
-                      {ko.opStatus[r.opStatus]}
-                    </span>
-                  </td>
-                  <td>
-                    {r.incidentStatus !== 'NONE' && (
-                      <span className={`chip chip--${r.incidentStatus.toLowerCase()}`}>
-                        {ko.incidentStatus[r.incidentStatus]}
-                      </span>
-                    )}
-                    {r.auditUnchecked && <span className="tag">{ko.auditTag}</span>}
-                  </td>
-                  <td className="assets__num">
-                    {r.warrantyUntil ? (
-                      <>
-                        {showDate(r.warrantyUntil)}
-                        <small className={`dday ${dayClass(r.warrantyDays)}`}>
-                          {dayText(r.warrantyDays, ko.warrantyEnded)}
-                        </small>
-                      </>
-                    ) : ''}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {/*
+        행 선택 · 일괄 처리 막대(S-5 · 13-10 · 13-13). 열쇠는 거르기 조건만 — 거르기를 바꾸면 선택이 풀리고,
+        쪽 · 쪽 크기를 바꾸면 같은 표가 다시 그려져 고른 행이 남는다. 처리 뒤 그 쪽이 비어도 결과를 보이도록 표는 늘 둔다
+      */}
+      <AssetTable
+        key={JSON.stringify({ ...keep, status })}
+        rows={rows} locale={locale}
+        people={seeHolder ? people.map((p) => ({ id: p.id, name: p.name })) : null}
+      />
+      {/* 쪽 이동 · 쪽 크기(S-5 · 13-13) — 필터 버튼 건수는 쪽과 관계없이 전체다 */}
+      <Pager
+        path={`/${locale}/assets`} range={range} total={total}
+        keep={{ ...keep, status: status ?? undefined, size: sizeKeep }}
+        sizes={ASSET_PAGE_SIZES} size={size} defaultSize={ASSET_PAGE_SIZE}
+      />
     </section>
   )
 }

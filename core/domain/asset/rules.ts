@@ -1,6 +1,6 @@
 // 상태 전이 규칙. 순수 함수이며 DB 를 모른다.
 // 전이표는 docs/design/03-flows.md 의 "운영 상태 전이표" 가 정본이다.
-import { Conflict } from '@/core/domain/errors'
+import { Conflict, TransitionDenied } from '@/core/domain/errors'
 import type { Asset, Cia, OpStatus } from './types'
 
 /** 재고 등급. 사용자가 없는 자산은 이 등급이다 — 등록 직후와 초기화 완료 뒤. */
@@ -19,14 +19,35 @@ export function canTransition(from: OpStatus, to: OpStatus): boolean {
   return ALLOWED[from].includes(to)
 }
 
-function assertTransition(asset: Asset, to: OpStatus) {
-  if (!canTransition(asset.opStatus, to)) {
-    throw new Conflict(`${asset.opStatus} 에서 ${to} 로는 바꿀 수 없습니다.`)
+/** 자산 상세의 동작 단추 · 자산 목록의 일괄 처리 · CSV 가져오기가 부르는 동작. 이벤트 이름과 같다(03-flows 6). */
+export type OpAction = 'ASSIGN' | 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' | 'REPAIR_OUT' | 'DISPOSE'
+
+/**
+ * 동작마다 시작할 수 있는 상태 — 03-flows "운영 상태 전이표" 의 칸 이름을 동작 쪽에서 읽은 것.
+ *
+ * 전이표(ALLOWED)는 상태끼리의 길만 본다. 그것만 보면 `REPAIR → IN_USE`(표의 칸은 "수리 완료 · 반납")가 있으니
+ * 수리 중인 자산에 **할당**이 통과해, 초기화 없이 다른 사람에게 넘어간다 — 표가 막으려던 샛길이다.
+ * 자산 목록의 일괄 지정(U-12c)은 고른 줄 모두에 할당을 보내므로 화면에서도 닿는다. 그래서 동작의 출발 상태도 본다.
+ * 자산 상세의 단추(modules/lifecycle `actionsFor`)와 전이 오류 문구(core/locales `transitionText`)도 이 표에서 나온다.
+ */
+export const ACTION_FROM: Record<OpAction, readonly OpStatus[]> = {
+  ASSIGN: ['IN_STOCK'],
+  RETURN: ['IN_USE'],
+  WIPE_DONE: ['WIPE_REQUIRED'],
+  REPAIR_IN: ['IN_STOCK', 'IN_USE', 'WIPE_REQUIRED'],
+  REPAIR_OUT: ['REPAIR'],
+  DISPOSE: ['IN_STOCK', 'WIPE_REQUIRED'],
+}
+
+/** 막으면 코드만 던진다 — 문장은 화면에 가까운 층이 만든다(리뷰 50, core/domain/errors `TransitionDenied`). */
+function assertAction(asset: Asset, action: OpAction, to: OpStatus) {
+  if (!ACTION_FROM[action].includes(asset.opStatus) || !canTransition(asset.opStatus, to)) {
+    throw new TransitionDenied('asset', action, asset.opStatus, ACTION_FROM[action])
   }
 }
 
 export function canAssign(asset: Asset): boolean {
-  return canTransition(asset.opStatus, 'IN_USE') && asset.incidentStatus === 'NONE'
+  return ACTION_FROM.ASSIGN.includes(asset.opStatus) && asset.incidentStatus === 'NONE'
 }
 
 /** 배정. 사용자의 직무 등급을 자산에 복사하고 출처를 남긴다. */
@@ -35,9 +56,9 @@ export function assign(
   holderId: string,
   grade: { cia: Cia; jobRoleId: string } | null,
 ): Asset {
-  assertTransition(asset, 'IN_USE')
+  assertAction(asset, 'ASSIGN', 'IN_USE')
   if (asset.incidentStatus !== 'NONE') {
-    throw new Conflict(`사고 상태가 ${asset.incidentStatus} 인 자산은 할당하지 않습니다.`)
+    throw new TransitionDenied('asset', 'ASSIGN', asset.opStatus, ACTION_FROM.ASSIGN, asset.incidentStatus)
   }
   return {
     ...asset,
@@ -51,13 +72,13 @@ export function assign(
 }
 
 export function acceptReturn(asset: Asset): Asset {
-  assertTransition(asset, 'WIPE_REQUIRED')
+  assertAction(asset, 'RETURN', 'WIPE_REQUIRED')
   // 등급을 낮추지 않는다. 초기화 전까지 기기에 데이터가 남아 있다.
   return { ...asset, opStatus: 'WIPE_REQUIRED' }
 }
 
 export function completeWipe(asset: Asset): Asset {
-  assertTransition(asset, 'IN_STOCK')
+  assertAction(asset, 'WIPE_DONE', 'IN_STOCK')
   // 이 시점에 비로소 등급이 떨어진다.
   return {
     ...asset,
@@ -71,7 +92,7 @@ export function completeWipe(asset: Asset): Asset {
 
 /** 수리 입고. 사용자와 등급은 그대로 둔다 — 수리 중에도 그 사람의 자산이고 데이터도 남아 있다. */
 export function repairIn(asset: Asset): Asset {
-  assertTransition(asset, 'REPAIR')
+  assertAction(asset, 'REPAIR_IN', 'REPAIR')
   return { ...asset, opStatus: 'REPAIR' }
 }
 
@@ -80,7 +101,7 @@ export function repairIn(asset: Asset): Asset {
  * 재고·폐기로 바로 갈 수 없다 — 초기화를 건너뛰는 샛길이 생긴다.
  */
 export function repairOut(asset: Asset, to: 'IN_USE' | 'WIPE_REQUIRED'): Asset {
-  assertTransition(asset, to)
+  assertAction(asset, 'REPAIR_OUT', to)
   if (to === 'IN_USE' && !asset.holderId) {
     throw new Conflict('사용자가 없어 사용 중으로 돌릴 수 없습니다. 회수 절차를 타세요.')
   }
@@ -89,6 +110,6 @@ export function repairOut(asset: Asset, to: 'IN_USE' | 'WIPE_REQUIRED'): Asset {
 
 /** 폐기. 데이터가 남은 채로 폐기되지 않도록 사용 중에서 바로 올 수 없다. */
 export function dispose(asset: Asset): Asset {
-  assertTransition(asset, 'DISPOSED')
+  assertAction(asset, 'DISPOSE', 'DISPOSED')
   return { ...asset, opStatus: 'DISPOSED', holderId: null, inheritedFrom: null }
 }

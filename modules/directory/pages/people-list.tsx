@@ -36,7 +36,7 @@ export default async function PeopleListPage(props: {
           <select id="status" name="status" defaultValue={status ?? ''}>
             <option value="">{ko.filterAll}</option>
             {STATUSES.map((s) => (
-              <option key={s} value={s}>{ko.statusLabel[s]}</option>
+              <option key={s} value={s}>{ko.personStatus[s]}</option>
             ))}
           </select>
         </div>

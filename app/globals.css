@@ -653,6 +653,18 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .assets__table th:nth-child(5) { width: 10%; }
 .assets__table th:nth-child(6) { width: 16%; }
 .assets__table th:nth-child(7) { width: 12%; }
+/* 행 선택 열이 붙은 표(03-decisions S-5, step-U U-12c) — 첫 칸은 체크칸, 나머지 너비는 위와 같은 비율로 한 칸씩 민다 */
+.assets__table--pick th:nth-child(1) { width: 40px; }
+.assets__table--pick th:nth-child(2) { width: 15%; }
+.assets__table--pick th:nth-child(3) { width: 20%; }
+.assets__table--pick th:nth-child(4) { width: 17%; }
+.assets__table--pick th:nth-child(5) { width: 10%; }
+.assets__table--pick th:nth-child(6) { width: 10%; }
+.assets__table--pick th:nth-child(7) { width: 16%; }
+.assets__table--pick th:nth-child(8) { width: 12%; }
+.assets__pick { text-align: center; }
+.assets__pick input { margin: 0; vertical-align: middle; }
+.assets__table tbody tr.is-picked td { background: var(--a50); }
 
 .assets__empty { color: var(--tx2); font-size: 13px; }
 
@@ -1444,6 +1456,51 @@ main { padding: 28px 32px 48px; min-width: 0; }
 
 /* ── 공용 조각 ─────────────────────────────────────────── */
 /* 여러 화면이 함께 쓰는 것만 접두 없이 둔다 — 룰북 04. 화면 전용은 접두를 붙인다. */
+
+/* 일괄 처리 막대(core/ui/bulk-bar.tsx, 03-decisions S-5) — 시안 Ex02: 강조색 바탕 · 왼쪽 "n개 선택" · 오른쪽 단추 */
+.bulk-bar {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px;
+  margin: 12px 0 10px; padding: 10px 14px;
+  border: 1px solid var(--a200); border-radius: 8px; background: var(--a50); font-size: 13px;
+}
+.bulk-bar__count { margin: 0; color: var(--tx); }
+.bulk-bar__count strong { font-weight: 650; }
+/* "다른 쪽에서 고른 m대 포함"(03-decisions 13-13) — 건수 뒤 보조 글씨 */
+.bulk-bar__note { color: var(--tx2); font-size: 12.5px; }
+.bulk-bar__actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bulk-bar__actions .btn { background: var(--bg); }
+.bulk-bar__actions .btn--primary { background: var(--a700); }
+.bulk-bar__form { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bulk-bar__form select {
+  height: 32px; min-width: 10rem; border: 1px solid var(--bd2); border-radius: 6px;
+  background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
+}
+.bulk-result:empty { display: none; }
+.bulk-result { margin-bottom: 10px; }
+.bulk-result p { margin: 0; }
+.bulk-result__list { margin: 4px 0 0; padding-left: 18px; }
+
+/* 쪽 이동(core/ui/pager.tsx, 03-decisions S-5) — 시안 Ex02 "24건 중 1–8 · 이전 1 2 3 다음" */
+.pager {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin-top: 14px;
+}
+.pager__sum { margin: 0; font-size: 12.5px; color: var(--tx2); font-variant-numeric: tabular-nums; }
+.pager__nav { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pager__btn {
+  min-width: 32px; height: 30px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--bd2); border-radius: 7px; background: var(--bg); color: var(--tx2);
+  font-size: 12.5px; text-decoration: none; font-variant-numeric: tabular-nums;
+}
+a.pager__btn:hover { background: var(--hover); color: var(--tx); }
+.pager__btn--on, a.pager__btn--on:hover { background: var(--a700); border-color: var(--a700); color: var(--on-a); font-weight: 600; }
+.pager__btn[aria-disabled='true'] { color: var(--tx3); opacity: .6; }
+.pager__gap { color: var(--tx3); padding: 0 2px; }
+/* 쪽 크기 고르기(core/ui/page-size.tsx, 03-decisions 13-13) — 쪽 번호 옆 */
+.pager__end { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pager__size {
+  height: 30px; border: 1px solid var(--bd2); border-radius: 7px; background: var(--bg); color: var(--tx2);
+  padding: 0 8px; font-size: 12.5px; font-variant-numeric: tabular-nums;
+}
 
 .count {
   font-size: 11px; line-height: 18px; padding: 0 7px; border-radius: 9px;
