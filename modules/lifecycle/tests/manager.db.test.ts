@@ -207,6 +207,17 @@ describe('관리 책임자가 맡은 자산에 하는 일(07-permissions, step-U
     expect(rows.find((r) => r.id === other.id)).not.toHaveProperty('holderName')
   })
 
+  it('목록의 행 선택(canAct, step-U U-12c) — 관리 책임자는 맡은 자산만 참, 권한 없는 사람은 모두 거짓', async () => {
+    await makeManager()
+    const rows = await listAssets(mgCtx)
+    expect(rows.find((r) => r.id === mine.id)?.canAct).toBe(true)
+    expect(rows.find((r) => r.id === other.id)?.canAct).toBe(false)
+    expect((await listAssets(usCtx)).some((r) => r.canAct)).toBe(false)
+    // 막대가 건마다 부르는 동작 api 와 같은 판정이다 — 맡지 않은 자산의 할당은 api 가 막는다
+    await expect(runAction(mgCtx, { id: other.id, action: 'ASSIGN', holderId: holder.id })).rejects.toBeInstanceOf(NotFound)
+    await runAction(mgCtx, { id: mine.id, action: 'ASSIGN', holderId: holder.id })
+  })
+
   it('맡은 사람이 퇴사하면 목록의 "관리 책임자 재지정 필요" 거르기에 걸린다 — 칸은 비우지 않는다', async () => {
     await makeManager()
     expect(await listAssets(editor, { managerLeft: true })).toEqual([])

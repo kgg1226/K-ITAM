@@ -102,4 +102,16 @@ export const ko = {
   personAssetsNo: '자산번호',
   personAssetsName: '이름',
   personAssetsOn: '할당일',
+  // 일괄 처리(03-decisions ⑩ S-5, step-U U-12c) — 건마다 동작 api 를 부르고 건별 결과를 보인다
+  pickAllAssets: '이 쪽의 자산 모두 고르기',
+  pickAsset: (no: string) => `${no} 고르기`,
+  bulkAssign: '사용자 지정',
+  bulkAssignTo: '지정할 사용자',
+  bulkAssignPick: '사용자를 고르십시오',
+  bulkAssignRun: '지정',
+  bulkAssignHelp: '고른 자산마다 따로 할당합니다. 재고가 아니거나 분실 처리 중인 자산은 지정하지 않고 이유를 보입니다.',
+  bulkRunning: (done: number, all: number) => `처리 중 ${done} / ${all}`,
+  bulkDone: (ok: number) => `${ok}대를 지정했습니다.`,
+  bulkFailed: (n: number) => `${n}대는 지정하지 못했습니다 — 고른 채로 남겨 두었습니다.`,
+  bulkFailedOne: (no: string, why: string) => `${no} — ${why}`,
 } as const
