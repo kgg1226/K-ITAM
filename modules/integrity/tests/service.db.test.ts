@@ -227,6 +227,15 @@ describe('운영 상태·사용자 — 전이표로 한 단계만', () => {
     expect((await assetOf(a.id)).opStatus).toBe('IN_USE')
   })
 
+  it('자산번호 영구결번(R-35) — 폐기한 자산의 번호로 들어온 행은 그 자산을 고치는 행이 되어 막힌다', async () => {
+    const a = await pc('노트북', 'S-A')
+    await apply(await upload(['자산번호,운영 상태', `${a.assetNo},폐기`], su), su)
+    const row = (await getImportPreview(admin, await upload(['자산번호,이름', `${a.assetNo},새 노트북`]))).rows[0]!
+    expect(row.kind).toBe('ERROR')
+    expect(row.errors).toContain('폐기된 자산은 고칠 수 없습니다.')
+    expect(await prisma.asset.count({ where: { assetNo: a.assetNo } })).toBe(1)
+  })
+
   it('폐기는 시스템 운영자만 — 관리자의 폐기 행은 오류', async () => {
     const a = await pc('노트북', 'S-A')
     const lines = ['자산번호,운영 상태', `${a.assetNo},폐기`]

@@ -15,6 +15,13 @@ import { countAssetsByStatus, getAsset, getDashboard, listAssets, registerAsset,
 import { ciaSourceText } from '../rules'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
 
+/** 폐기 확인(R-35) — 자산번호 · 시리얼을 다시 적고 사유를 붙여 폐기한다 */
+async function disposeAsset(ctx: Parameters<typeof runAction>[0], id: string, reason = '시험 폐기') {
+  const a = await prisma.asset.findUniqueOrThrow({ where: { id }, select: { assetNo: true, serial: true } })
+  return runAction(ctx, { id, action: 'DISPOSE', confirmAssetNo: a.assetNo, confirmSerial: a.serial, reason })
+}
+
+
 const su: Ctx = asSuper('u-super')
 const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
 const user: Ctx = asUser('u-user')
@@ -162,7 +169,7 @@ describe('배정 · 회수 · 초기화', () => {
   it('폐기는 시스템 운영자만 한다', async () => {
     const { id } = await registered()
     await expect(runAction(admin, { id, action: 'DISPOSE' })).rejects.toThrow(Forbidden)
-    await runAction(su, { id, action: 'DISPOSE' })
+    await disposeAsset(su, id)
     expect((await getAsset(admin, id)).opStatus).toBe('DISPOSED')
   })
 
@@ -265,7 +272,7 @@ describe('자산 목록 필터 버튼 (03-decisions 13-2)', () => {
     const suspect = await registerAsset(admin, { name: '의심', classId: cls.id, ...blank })
     await prisma.asset.update({ where: { id: suspect.id }, data: { incidentStatus: 'SUSPECT_LOST' } })
     const gone = await registerAsset(admin, { name: '폐기', classId: cls.id, ...blank })
-    await runAction(su, { id: gone.id, action: 'DISPOSE' })
+    await disposeAsset(su, gone.id)
     await registerAsset(admin, { name: '모니터', classId: mon.id, ...blank })
 
     const all = await countAssetsByStatus(admin)
@@ -308,7 +315,7 @@ describe('수정', () => {
   it('폐기된 자산은 고칠 수 없다', async () => {
     const f = await fixture()
     const { id } = await registerAsset(admin, { name: '맥북', classId: f.cls.id, ...blank })
-    await runAction(su, { id, action: 'DISPOSE' })
+    await disposeAsset(su, id)
     const a = await getAsset(admin, id)
     await expect(updateAsset(admin, { id, version: a.version, name: 'x', classId: null, ...blank }))
       .rejects.toThrow(Conflict)
@@ -375,7 +382,7 @@ describe('자산번호를 바꿀 때 (03-flows, 03-decisions 6-1)', () => {
     const { f, id, a } = await genAsset()
     const other = await registerAsset(admin, { name: '버린 것', classId: f.cls.id, ...blank })
     const otherNo = (await getAsset(admin, other.id)).assetNo
-    await runAction(su, { id: other.id, action: 'DISPOSE' })
+    await disposeAsset(su, other.id)
     await expect(updateAsset(admin, { id, version: a.version, name: '맥북', classId: null, ...blank, assetNo: otherNo }))
       .rejects.toThrow(Conflict)
     expect((await getAsset(admin, id)).assetNo).toBe(a.assetNo)
