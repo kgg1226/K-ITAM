@@ -190,18 +190,20 @@ export type CostTabDto = {
 export type CostPersonDto = { rank: number; name: string; note: string; amountKrw: string; ratio: string | null }
 
 export type SoftwareCardDto = {
-  /** 'YYYY-MM' — 머리의 "YYYY년 M월 기준" */
+  /** 'YYYY-MM' — 머리의 "2026/11 기준"(화면이 `showDate` 로 적는다) */
   period: string
   totalKrw: string
   /** 이번 달 − 지난달 */
   diffKrw: string
-  /** 연 비용 라벨의 날짜 "26.11.01~27.10.31" 과 그 합 */
+  /** 연 비용 라벨의 날짜 "2026/11/01~2027/10/31" 과 그 합 */
   yearLabel: string
   yearKrw: string
   unusedKrw: string
   unusedSeats: number
   /** 일회성 계약의 소프트웨어 몫 — 월 환산에서 뺐다(U7-3 (ㄱ)). 0 이면 화면이 적지 않는다 */
   oneTimeKrw: string
+  /** 그 몫을 낸 일회성 계약의 수(시안 Ex01 "(1건)") */
+  oneTimeCount: number
   tabs: CostTabDto[]
   /** 사용자별 탭(`software.holder` 가 보일 때만) */
   users: { averageKrw: string | null; people: CostPersonDto[] } | null

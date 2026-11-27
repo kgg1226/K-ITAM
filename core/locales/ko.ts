@@ -238,6 +238,16 @@ export const inboxText = {
  * 일반 · 관리자 설정(screens.md "설정", 시안 Settings · AdminSettings, 단계 U-6). 코어 화면이라 여기 둔다.
  * 설명문은 시안의 격식 문서체 그대로다(rulebook 04-ui "문구").
  */
+/** 대시보드의 IP 제한 안내 띠(03-flows 2 "설정 권유", 03-decisions ⑩ S-14, 시안 Ex01) */
+export const ipNoticeText = {
+  title: '최고 관리자 계정에 IP 제한이 해제되어 있습니다.',
+  body: '지정한 장소(예: 사무실)에서만 최고 관리자로 로그인하도록 제한할 수 있습니다. 이 안내는 대시보드에만 표시합니다.',
+  go: 'IP 제한 설정',
+  hide: '표시하지 않기',
+  again: '"표시하지 않기"를 누른 뒤에는 일반 설정 › 화면 안내의 "IP 제한 안내"에서 다시 켤 수 있습니다.',
+  failed: '저장하지 못했습니다. 다시 시도해 주십시오.',
+}
+
 export const settingsText = {
   searchPlaceholder: '설정 검색 (예: Slack, IP, 세션)',
   searchLabel: '설정 검색',
@@ -256,6 +266,10 @@ export const settingsText = {
   reason: { RECEIVER: '수신 계정 지정', MANAGER: '관리 책임자', SUPERADMIN: '최고 관리자' },
   locked: '끌 수 없음',
   guides: '화면 안내',
+  /** 대시보드의 IP 제한 안내 띠를 켜고 끈다(03-decisions ⑩ S-14, 시안 Ex14) */
+  ipGuide: 'IP 제한 안내 (대시보드)',
+  ipGuideOn: '표시함 · 끄면 대시보드에 표시하지 않습니다',
+  ipGuideOff: '표시하지 않음 · 켜면 대시보드에 다시 표시합니다',
   guidesCount: (n: number) => `닫아 둔 안내 ${n}개`,
   guidesReset: '모두 다시 보기',
   guidesDone: '닫아 둔 안내를 모두 다시 보이게 했습니다.',

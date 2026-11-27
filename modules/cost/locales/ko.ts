@@ -138,7 +138,8 @@ export const ko = {
   dash: {
     swTitle: '소프트웨어 비용',
     hwTitle: '하드웨어 비용',
-    basis: (period: string) => `${Number(period.slice(0, 4))}년 ${Number(period.slice(5, 7))}월 기준`,
+    /** 머리의 "2026/11 기준" — 달은 부르는 쪽이 `showDate` 로 적어 넘긴다(design-system "날짜") */
+    basis: (month: string) => `${month} 기준`,
     // 아래 두 줄은 05-questions U7-6 (가) — 캔버스 9-1 이 정해지기 전에는 용어집대로 "월 환산" 이다. 9-1 이 2안이면 이 두 줄만 바꾼다.
     month: '월 환산',
     orgTitle: '소프트웨어 월 환산',
@@ -152,7 +153,8 @@ export const ko = {
     replacement: (label: string) => `교체 예정 (${label} 예상금액)`,
     overdue: (n: number) => `지남 ${n}대`,
     replacementNote: '교체 예정 금액은 기간 안에 내용연수가 끝나는 자산의 구매가 합계입니다.',
-    oneTimeNote: (w: string) => `일회성 계약 ${w} 은 월 환산에서 뺐습니다 — 비용·계약 화면에서 봅니다.`,
+    /** 소프트웨어 비용 카드 맨 아래(03-decisions ⑩ S-16, 시안 Ex01 문구 그대로) */
+    oneTimeNote: (w: string, n: number) => `일회성 계약 ${w}(${n}건)은 월 환산에서 제외했습니다.`,
     fxNote: '외화 계약은 계약마다 기준일의 한국수출입은행 매매기준율로 원화로 환산했습니다.',
     fxRef: (date: string, unit: string, rate: string) => `최근 고시 ${date} · ${unit}1 = ₩${rate}`,
     fxRefHead: '참고:',

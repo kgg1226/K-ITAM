@@ -1,5 +1,6 @@
 import type { PanelProps } from '@/core/slots'
 import { won } from '@/core/domain/money-view'
+import { showDate } from '@/core/ui/date'
 import { getHardwareCard } from '../service'
 import { ko } from '../locales/ko'
 import { CostCard, type CostFigure } from './cost-card'
@@ -30,7 +31,7 @@ export default async function DashHardware({ ctx, locale }: PanelProps) {
     <CostCard
       id="cost-hw"
       title={d.hwTitle}
-      basis={d.basis(c.period)}
+      basis={d.basis(showDate(c.period))}
       figures={figures}
       tabs={withLocale(c.tabs, locale)}
       notes={c.replacement ? [d.replacementNote] : []}

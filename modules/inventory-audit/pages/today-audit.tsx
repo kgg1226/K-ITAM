@@ -11,7 +11,7 @@ export default async function TodayAudit({ ctx, locale }: PanelProps) {
       tone={null}
       label={ko.auditTodayLabel}
       count={n.missing}
-      sub={n.nearestGraceDays === null ? null : ko.auditTodayGrace(n.nearestGraceDays)}
+      sub={n.nearestGraceDays === null ? ko.auditTodayNoGrace : ko.auditTodayGrace(n.nearestGraceDays)}
       href={`/${locale}/assets?auditUnchecked=1`}
     />
   )

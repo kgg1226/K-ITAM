@@ -262,7 +262,7 @@ userId, personId?, reason, lockedAt, lockedBy?. **기본 키는 userId** — 한
 
 ### user_pref — 개인 설정 (2026-11-23, U-23)
 
-userId(기본 키), dismissedGuides(text[]), updatedAt. 닫아 둔 화면 안내의 목록이다. 일반 설정의 "모두 다시 보기" 가 비운다. 화면 테마는 지금처럼 쿠키에 둔다(기기마다 다를 수 있다). 개인의 표시라 `change_log` 에 남기지 않는다.
+userId(기본 키), dismissedGuides(text[]), updatedAt. 닫아 둔 화면 안내의 목록이다. 일반 설정의 "모두 다시 보기" 가 비운다. **대시보드의 IP 제한 안내 띠를 닫으면 `ip-restriction` 이 여기 들어간다**(2026-11-25, 03-decisions ⑩ S-14 — 새 칸 없음). 그 열쇠는 일반 설정 › 화면 안내의 스위치가 따로 켜고 끄므로 "모두 다시 보기" 가 지우지 않는다. 화면 테마는 지금처럼 쿠키에 둔다(기기마다 다를 수 있다). 개인의 표시라 `change_log` 에 남기지 않는다.
 
 ### notification_mute — 끈 알림 (2026-11-23, U-19 · 03-decisions 7-4)
 
@@ -581,6 +581,8 @@ id, cidr, note?, createdBy, createdAt. IPv4 만.
 ### ip_setting — IP 제한 설정 · ISMS-P 2.6.1 · 2.6.2 · 2.5.5
 
 id(고정 1), enabled, scope, **pendingUntil**, **confirmedAt**, noticeMutedAt, version
+
+`noticeMutedAt` 은 **더 쓰지 않는다**(2026-11-27, 단계 U-12b) — 설정 권유의 "30일 동안 보지 않기" 를 모두가 함께 쓰던 칸이다. 03-decisions ⑩ S-14 로 끄기가 사람마다(`user_pref.dismissedGuides`)가 되었다. 칸을 지우는 것은 앞으로만 가는 마이그레이션 규칙(rulebook 02-data "앞으로만 가는 마이그레이션")대로 따로 한다.
 
 `pendingUntil` 과 `confirmedAt` 이 15분 유예와 자동 원복을 담당한다. 잘못 설정해 스스로 잠기는 사고를 막는 장치다. **설정이나 목록을 고칠 때마다 `confirmedAt` 을 비우고 `pendingUntil` 을 다시 세운다.** 한 번 확인했다고 영구히 풀리면 장치가 1회용이 된다.
 
