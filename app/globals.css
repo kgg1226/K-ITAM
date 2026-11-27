@@ -1080,6 +1080,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 }
 .contract-form input:focus, .contract-form select:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
 .contract-form small { display: block; font-size: 10.5px; color: var(--tx3); margin-top: 4px; }
+/* 계약 개월 수가 날짜로 센 값과 다를 때(R-34) — 막지는 않고 눈에 띄게만 */
+.contract-form small .contract-form__differ { color: var(--amber); font-weight: 600; }
 .contract-form__check {
   display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--tx);
   margin: 0; min-height: 32px;

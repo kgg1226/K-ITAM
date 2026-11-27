@@ -89,6 +89,11 @@ export default async function ContractDetailPage(props: {
             {showDate(contract.startDate)} ~ {showDate(contract.endDate)}
           </dd>
         </div>
+        {/* 월 환산을 나누는 달 수(03-decisions 13-1) — 종료일과 따로 적는다 */}
+        <div>
+          <dt>{ko.fieldMonths}</dt>
+          <dd className="num">{contract.months}</dd>
+        </div>
         <div>
           <dt>{ko.colRenew}</dt>
           <dd className="nowrap">

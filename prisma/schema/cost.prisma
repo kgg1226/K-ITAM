@@ -10,7 +10,11 @@ model Contract {
   /// ISO 4217 세 자리
   currency     String
   startDate    DateTime      @map("start_date") @db.Date
+  /// 실제로 끝나는 날(유예 포함)을 그대로 적는다. 월 환산을 나누는 달 수는 months 다.
   endDate      DateTime      @map("end_date") @db.Date
+  /// 계약 개월 수 — 월 환산을 나누는 수이자 시작 달부터 넣는 달의 수(03-decisions 13-1, 리뷰 R-34).
+  /// 1 이상(CHECK contract_months_positive), 날짜가 걸친 달 수 이하(service). 자동값은 modules/cost/rules.ts autoContractMonths.
+  months       Int
   /// 갱신 기준일. 없으면 endDate 를 쓴다.
   renewDate    DateTime?     @map("renew_date") @db.Date
   autoRenew    Boolean       @default(false) @map("auto_renew")
