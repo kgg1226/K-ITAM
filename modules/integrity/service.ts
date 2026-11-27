@@ -142,8 +142,6 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
     }
     const opStatus = v.opStatus ? readOpStatus(v.opStatus) : undefined
     if (v.opStatus && !opStatus) errors.push(`운영 상태 "${v.opStatus}" 를 모릅니다. 사용 중 · 초기화 필요 · 재고 · 수리 중 가운데 하나로 적습니다.`)
-    // 폐기는 가져오기로 하지 않는다(03-decisions 13-10, 05-questions R35-1 (가)) — 최고 관리자여도 같다. 다른 오류와 함께 보이게 먼저 적는다
-    if (opStatus === 'DISPOSED') errors.push(DISPOSE_NOT_IMPORTED)
 
     let classId: string | null | undefined
     if (v.classCode) {
@@ -172,6 +170,9 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
     }
     const existing = found.kind === 'MATCH' ? assets.find((a) => a.id === found.assetId)! : null
     if (!existing && !v.name) errors.push('새 자산은 이름이 있어야 합니다.')
+    // 폐기는 가져오기로 하지 않는다(03-decisions 13-10, 05-questions R35-1 (가)) — 최고 관리자여도 같다.
+    // 이미 폐기한 자산의 "폐기" 는 바꾸는 것이 아니므로 이 오류가 아니다(리뷰 51 둘째 판)
+    if (opStatus === 'DISPOSED' && existing?.opStatus !== 'DISPOSED') errors.push(DISPOSE_NOT_IMPORTED)
     if (existing?.opStatus === 'DISPOSED') errors.push('폐기된 자산은 고칠 수 없습니다.')
 
     const cur = existing ? current(existing) : EMPTY
