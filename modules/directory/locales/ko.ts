@@ -11,7 +11,6 @@ export const ko = {
   colOrg: '조직',
   colRole: '직무',
   colAssets: '보유 자산',
-  statusLabel: { ACTIVE: '재직', ON_LEAVE: '휴직', LEFT: '퇴사' } as Record<string, string>,
   retainLabel: '파기 예정일',
   markOnLeave: '휴직',
   markActive: '재직 복귀',

@@ -159,7 +159,7 @@ export function PeopleEditor({
                     ) : (p.jobRoleName ?? '')}
                   </td>}
                   <td>
-                    {ko.statusLabel[p.status]}
+                    {ko.personStatus[p.status]}
                     {p.disposed ? (
                       <span className="tag tag--quiet">{ko.disposed}</span>
                     ) : (
