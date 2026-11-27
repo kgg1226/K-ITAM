@@ -97,7 +97,7 @@ describe('자산 상세의 이력', () => {
   })
 })
 
-describe('변경 이력의 상태 버튼 건수(03-decisions S-1, step-U U-12a)', () => {
+describe('변경 이력의 필터 버튼 건수(03-decisions S-1 · 13-5, step-U U-12a)', () => {
   it('대상 종류별로 세고 합이 전체와 같다 — 기간 조건은 목록과 같다, 변경 이력 조회 권한이 없으면 막는다', async () => {
     await createClass(named, { parentId: null, name: '노트북', code: 'NB' })
     await createClass(named, { parentId: null, name: '모니터', code: 'MON' })

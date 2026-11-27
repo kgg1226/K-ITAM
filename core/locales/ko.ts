@@ -63,6 +63,8 @@ export const common = {
   // ── 날짜 입력 칸(03-decisions 9-5 · S-15 — 국문 예시 문구, yyyy/mm/dd) ──
   /** 화면 머리의 더 보기(⋯, 03-decisions S-2) */
   more: '더 보기',
+  /** 필터 버튼 줄의 ⋯ — 0건인 버튼을 접어 둔 곳(03-decisions 13-2) */
+  moreFilters: '0건인 필터 더 보기',
   datePlaceholder: '예: 2026/11/25',
   dateMonthPlaceholder: '예: 2026/11',
   dateInvalid: '날짜는 2026/11/25 꼴로 적습니다.',
@@ -207,6 +209,8 @@ export const inboxText = {
   filterKind: '종류',
   filterAll: '전체',
   unreadOnly: '안 읽은 것만',
+  /** 필터 버튼(03-decisions 13-5) */
+  filterUnread: '안 읽음',
   apply: '적용',
   readAll: '모두 읽음',
   read: '읽음',

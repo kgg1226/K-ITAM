@@ -3,9 +3,10 @@ import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { AutoFilter } from '@/core/ui/auto-filter'
+import { StatusFilter } from '@/core/ui/status-filter'
 import { canManageAccount, canReadAllAccounts } from '@/core/domain/auth/policy'
 import { listAssignablePeople } from '@/modules/directory/reads'
-import { getAssignChoices, listAccounts, listReclaimPending, listSoftware } from '../service'
+import { countAccountsByView, getAssignChoices, listAccounts, listReclaimPending, listSoftware, type AccountFilter } from '../service'
 import type { AccountStatus } from '../dto'
 import { ko } from '../locales/ko'
 import { AccountRows } from './account-rows'
@@ -14,12 +15,15 @@ import { AssignToPersonBlock } from './assign-to-person'
 import { ReclaimBlock } from './reclaim-block'
 
 const STATUSES: AccountStatus[] = ['ACTIVE', 'SUSPENDED', 'RELEASED']
+/** 필터 버튼(03-decisions 13-4) — 값 없음이 기본 "확인 필요", 그다음 전체 · 관리 전용 */
+const VIEWS = ['all', 'admin'] as const
 
 type Query = {
   softwareId?: string
   personId?: string
+  /** 계정 상태 고르기 — 비우면 해제됨 제외(기본), `ALL` 이면 해제됨까지 */
   status?: string
-  released?: string
+  view?: string
 }
 
 function pick<T extends string>(value: string | undefined, allowed: readonly T[]): T | undefined {
@@ -53,16 +57,20 @@ export default async function AccountListPage(props: {
 
   const softwareId = pick(q.softwareId, software.map((s) => s.id))
   const personId = all ? pick(q.personId, people.map((p) => p.id)) : undefined
-  const [rows, reclaim, personHolds] = await Promise.all([
-    listAccounts(ctx, {
-      softwareId,
-      personId,
-      status: pick(q.status, STATUSES),
-      includeReleased: q.released === '1',
-    }),
+  // 계정 상태 고르기와 필터 버튼(13-4). 버튼은 모든 계정을 보는 사람에게만 — 일반 임직원은 자기 계정만 본다
+  const view = all ? pick(q.view, VIEWS) : 'all'
+  const base: AccountFilter = {
+    softwareId,
+    personId,
+    status: pick(q.status, STATUSES),
+    includeReleased: q.status === 'ALL',
+  }
+  const [rows, reclaim, personHolds, counts] = await Promise.all([
+    listAccounts(ctx, { ...base, needsCheck: view === undefined, adminOnly: view === 'admin' }),
     all ? listReclaimPending(ctx) : Promise.resolve([]),
     // "계정 있음" 은 상태 필터와 무관하게 센다 — 표가 정지만 보여도 활성 계정은 있다.
     canWrite && personId ? listAccounts(ctx, { personId }) : Promise.resolve([]),
+    all ? countAccountsByView(ctx, base) : Promise.resolve(null),
   ])
 
   // 좁힌 소프트웨어와 사람. 여러 건을 한 번에 다루는 묶음이 이 둘로 갈린다.
@@ -82,9 +90,23 @@ export default async function AccountListPage(props: {
       {/* 퇴사자가 들고 있는 계정을 맨 위에 둔다 — 놓치면 계정이 그대로 산다. */}
       {reclaim.length > 0 && <ReclaimBlock rows={reclaim} canWrite={canWrite} />}
 
+      {counts && (
+        // 필터 버튼(13-4) — 확인 필요(기본) · 전체 · 관리 전용. 확인 필요는 위 회수 대기와 같은 기준이다
+        <StatusFilter
+          path={`/${locale}/accounts`} param="view" current={view ?? null} label={ko.accountTitle}
+          keep={{ softwareId: q.softwareId, personId: q.personId, status: q.status }}
+          items={[
+            { value: null, label: ko.accountViewCheck, count: counts.check },
+            { value: 'all', label: ko.filterAll, count: counts.all },
+            { value: 'admin', label: ko.accountViewAdmin, count: counts.admin },
+          ]}
+        />
+      )}
+
       {all && (
-        // 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1). 상태 버튼은 05-questions U12-3 의 답을 받은 뒤
+        // 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1)
         <AutoFilter className="software__filter" label={ko.accountTitle}>
+          {view && <input type="hidden" name="view" value={view} />}
           <div>
             <label htmlFor="softwareId">{ko.colSoftware}</label>
             <select id="softwareId" name="softwareId" defaultValue={q.softwareId ?? ''}>
@@ -110,18 +132,15 @@ export default async function AccountListPage(props: {
           <div>
             <label htmlFor="status">{ko.colStatus}</label>
             <select id="status" name="status" defaultValue={q.status ?? ''}>
-              <option value="">{ko.filterAll}</option>
+              <option value="">{ko.accountStatusDefault}</option>
               {STATUSES.map((s) => (
                 <option key={s} value={s}>
                   {ko.accountStatus[s]}
                 </option>
               ))}
+              <option value="ALL">{ko.accountStatusAll}</option>
             </select>
           </div>
-          <label className="inline-check">
-            <input type="checkbox" name="released" value="1" defaultChecked={q.released === '1'} />
-            {ko.includeReleased}
-          </label>
         </AutoFilter>
       )}
 
