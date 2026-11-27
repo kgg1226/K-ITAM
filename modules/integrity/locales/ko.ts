@@ -38,7 +38,7 @@ export const ko = {
   uploadNote: '파일을 올려도 자산은 바로 바뀌지 않습니다. 미리보기에서 신규 · 변경 · 충돌 · 오류를 확인한 뒤 적용하십시오.',
   /** 대조 규칙 — 설명문에서 내려 올리기 칸 안에 둔다. */
   importRule: '자산번호와 시리얼을 모두 대조해 새 자산은 등록하고 있는 자산은 바뀐 칸만 고칩니다. 한쪽만 맞는 행은 충돌로 보여 주고 건너뜁니다. 적용 전에 미리보기로 확인합니다.',
-  importFormat: 'UTF-8 CSV, 첫 줄은 머리글, 1MB · 2,000행까지. 빈 칸은 바꾸지 않습니다. 사고 상태·실사 미확인·CIA 점수·관리 책임자·구매가·취득일은 가져오지 않습니다.',
+  importFormat: 'UTF-8 CSV, 첫 줄은 머리글, 1MB · 2,000행까지. 빈 칸은 바꾸지 않습니다. 사고 상태·실사 미확인·CIA 점수·관리 책임자·구매가·취득일은 가져오지 않습니다. 운영 상태는 사용 중 · 초기화 필요 · 재고 · 수리 중 가운데 하나로 적습니다 — 폐기는 자산 상세에서 한 대씩 합니다.',
   importFile: 'CSV 파일',
   importUpload: '올리고 미리보기',
   importHistory: '가져오기 이력',
@@ -71,7 +71,7 @@ export const ko = {
   importDoneReady: '아직 적용하지 않았습니다. 확인하고 적용하거나 버립니다.',
   ignoredReason: (column: string) => IGNORED_COLUMNS[column] ?? '',
   actionLabel: {
-    ASSIGN: '할당', RETURN: '회수', WIPE_DONE: '초기화 완료', REPAIR_IN: '수리 입고', REPAIR_OUT: '수리 완료', DISPOSE: '폐기',
+    ASSIGN: '할당', RETURN: '회수', WIPE_DONE: '초기화 완료', REPAIR_IN: '수리 입고', REPAIR_OUT: '수리 완료',
   } as Record<string, string>,
 
   revertTitle: '되돌리기',

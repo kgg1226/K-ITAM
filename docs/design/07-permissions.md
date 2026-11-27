@@ -120,7 +120,7 @@
 | 변경 이력 조회 · 내보내기 | — | `change_log` 조회 |
 | 보안 지원 종료 조회 | 전체 | — |
 | 하드웨어 상위 OS 등록·수정 · 교체 판정 확인 | — | `asset` 수정 |
-| 실사 진행 · CSV 가져오기 · 예시 CSV 받기 | — | `asset` 수정 (폐기 행은 최고 관리자) |
+| 실사 진행 · CSV 가져오기 · 예시 CSV 받기 | — | `asset` 수정 (운영 상태 "폐기" 행은 **누구도 받지 않는다** — 최고 관리자여도 오류, 2026-11-27 03-decisions 13-10 · 05-questions R35-1 (가)) |
 | 가져오기 되돌리기 | — | 최고 관리자 |
 | 월간 내보내기 조회 · 생성·내려받기 | — | `export` 조회 · 수정 (계약·비용 파일이 든 묶음은 `cost` 조회도) |
 | 로그인 이력 조회 | — | `login_log` 조회 |
@@ -370,7 +370,7 @@ export const canJudgeLoss = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 /** 실사 회차 열기·확인·마감. */
 export const canRunAudit = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 
-/** CSV 가져오기 — 올리기·미리보기·적용·버리기. 폐기 행은 따로 canDisposeAsset 을 본다. */
+/** CSV 가져오기 — 올리기·미리보기·적용·버리기. 폐기 행은 누구에게도 받지 않는다(13-10 — 폐기는 자산 상세에서 한 대씩). */
 export const canImportAssets = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 
 /** 가져오기 되돌리기. 여러 자산을 한 번에 되돌리므로 최고 관리자만(위 표). */
