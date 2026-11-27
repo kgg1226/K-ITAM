@@ -94,7 +94,7 @@ test('계정 관리 — 사람으로 좁히면 소프트웨어 여러 개를 한
   await softwareWithPlan(page, sw2, '기본')
 
   // 좁히지 않으면 안내만 있고 직무로 고르지 않는다
-  await page.goto('/ko/accounts')
+  await page.goto('/ko/accounts?view=all')
   await expect(page.locator('.accounts__many')).toContainText('소프트웨어나 사람으로 좁히면')
   await expect(page.locator('.role-pick')).toHaveCount(0)
 
@@ -123,7 +123,7 @@ test('계정 관리 — 사람으로 좁히면 소프트웨어 여러 개를 한
   await expect(form.locator('.field-error')).toContainText(sw1)
 
   // ── 소프트웨어로 좁힘 — 할당 묶음과 표의 직무로 고르기 ──
-  await page.goto('/ko/accounts')
+  await page.goto('/ko/accounts?view=all')
   await page.locator('#softwareId').selectOption({ label: sw1 })
   await page.waitForURL(/softwareId=/)
   await expect(page.locator('.accounts__many').getByRole('button', { name: '계정 할당' })).toBeVisible()

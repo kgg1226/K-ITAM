@@ -50,7 +50,7 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   // 새로 불러와도 읽음이다 — 서버에 남았다
   await page.reload()
   await expect(page.locator('.inbox__item').filter({ hasText: name })).not.toHaveClass(/inbox__item--unread/)
-  // "안 읽은 것만" 으로 거르면 보이지 않는다
+  // "안 읽음" 필터 버튼으로 거르면 보이지 않는다(03-decisions 13-5)
   await page.goto('/ko/notifications?unread=1')
   await expect(page.locator('.inbox__item').filter({ hasText: name })).toHaveCount(0)
 

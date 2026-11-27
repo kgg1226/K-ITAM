@@ -54,6 +54,11 @@ export const ko = {
   offRuleNote: '규칙이 만든 금액과 다른 달이 있습니다. 결제가 붙어 있어 지우지 않고 남겼습니다.',
   onetimeOnly: '일회성만',
   excludeOnetime: '일회성 제외',
+  // 목록 필터 버튼(03-decisions 13-3 · 13-5) — 좌석 초과 · 좌석 한도 도달은 common 의 좌석 상태 말을 쓴다
+  filterRenewSoon: '갱신 임박',
+  filterIdleSeats: '빈 좌석 많음',
+  filterLive: '진행 중',
+  filterRenew60: '60일 안 갱신',
 
   softwareTitle: '소프트웨어',
   softwareHelp: '사용 중인 소프트웨어의 좌석 현황과 갱신일을 관리합니다. 각 행의 "할당" 버튼으로 사용자를 바로 지정할 수 있습니다.',

@@ -605,3 +605,29 @@ export function textToMinor(v: string): bigint {
   const n = BigInt(i || '0') * 100n + BigInt((f + '00').slice(0, 2))
   return neg ? -n : n
 }
+
+// ── 목록 필터 버튼(03-decisions 13-3 · 13-5, step-U U-12a) ──
+
+/** 갱신 임박의 날 수 — 갱신 목록(`listRenewals`) · 요약 카드 "60일 안에 갱신" 과 같은 창 */
+export const RENEW_SOON_DAYS = 60
+
+/**
+ * 갱신일이 오늘부터 60일 안이거나 **이미 지났다**(갱신 목록과 같은 기준 — 지난 갱신을 빼면 놓친 계약이 조용히 사라진다, 03-flows 13).
+ * 해지 · 보관한 계약은 남은 날이 `null` 이라 들지 않는다.
+ */
+export function renewSoon(days: number | null | undefined): boolean {
+  return days !== null && days !== undefined && days <= RENEW_SOON_DAYS
+}
+
+/** 계약 목록의 필터 버튼(13-5) — 전체(보관 제외) · 진행 중 · 60일 안 갱신 · 해지 · 보관 */
+export type ContractButton = 'live' | 'renew' | 'terminated' | 'archived'
+
+/**
+ * 계약 하나가 드는 버튼들. **보관은 다른 버튼에 들지 않는다** — 보관한 계약은 목록에서 치운 것이라 기본(전체)에서 빠진다(03-flows 12).
+ * 진행 중 = 해지 · 보관되지 않은 계약("살아 있는" 계약, 03-flows 13). 60일 안 갱신은 진행 중의 일부다.
+ */
+export function contractButtons(c: { terminatedAt: string | null; archivedAt: string | null; renewDays: number | null }): ContractButton[] {
+  if (c.archivedAt) return ['archived']
+  if (c.terminatedAt) return ['terminated']
+  return renewSoon(c.renewDays) ? ['live', 'renew'] : ['live']
+}

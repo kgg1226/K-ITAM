@@ -61,7 +61,7 @@ export function rate(v: string): string {
   return Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 6 })
 }
 
-/** 건수 — 상태 버튼의 숫자처럼 천 단위 쉼표만 붙인다(rulebook 04-ui "숫자"). 숫자 표기는 이 파일에만 둔다. */
+/** 건수 — 필터 버튼의 숫자처럼 천 단위 쉼표만 붙인다(rulebook 04-ui "숫자"). 숫자 표기는 이 파일에만 둔다. */
 export function countText(n: number): string {
   return n.toLocaleString('ko-KR')
 }

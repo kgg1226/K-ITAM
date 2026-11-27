@@ -4,25 +4,29 @@ import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { AutoFilter } from '@/core/ui/auto-filter'
+import { StatusFilter } from '@/core/ui/status-filter'
 import { showDate } from '@/core/ui/date'
 import { canRegisterAsset, canSeeField } from '@/core/domain/auth/policy'
 import { listLeafClasses } from '@/modules/classification/reads'
 import { listAssignablePeople, listOrgOptions } from '@/modules/directory/reads'
-import { listAssets, type DateWindow } from '../service'
-import type { IncidentStatus, OpStatus } from '../dto'
+import { countAssetsByStatus, listAssets, type AssetFilter, type DateWindow } from '../service'
+import type { OpStatus } from '../dto'
 import { dayClass, dayText } from '../rules'
 import { managerText } from '@/core/locales/ko'
 import { ko } from '../locales/ko'
 import { fields } from '../visibility'
 
 const OPS: OpStatus[] = ['IN_USE', 'WIPE_REQUIRED', 'IN_STOCK', 'REPAIR', 'DISPOSED']
-const INCIDENTS: IncidentStatus[] = ['SUSPECT_LOST', 'INVESTIGATING', 'LOST']
 const WINDOWS: DateWindow[] = ['month', 'past']
+/** 필터 버튼의 값과 순서(03-decisions 13-2) — 전체(값 없음) · 사용 중 · 재고 · 초기화 필요 · 수리 중 · 분실 · 폐기 */
+const BUTTONS = ['IN_USE', 'IN_STOCK', 'WIPE_REQUIRED', 'REPAIR', 'LOST', 'DISPOSED'] as const
+type Button = (typeof BUTTONS)[number]
 
 type Query = {
   classId?: string
+  /** 필터 버튼(13-2). 대시보드 · 오늘 할 일 카드가 예전에 쓰던 `opStatus` 도 같은 뜻으로 받는다 */
+  status?: string
   opStatus?: string
-  incidentStatus?: string
   holderId?: string
   orgId?: string
   warranty?: string
@@ -58,10 +62,10 @@ export default async function AssetListPage(props: {
     seeHolder ? listOrgOptions(ctx) : Promise.resolve([]),
   ])
 
-  const rows = await listAssets(ctx, {
+  // 버튼 밖의 조건 — 목록과 건수가 같은 것을 쓴다(04-ui "필터 버튼": 같은 조건 · 같은 권한)
+  const status: Button | undefined = pick(q.status, BUTTONS) ?? pick(q.opStatus, OPS)
+  const filter: AssetFilter = {
     classId: pick(q.classId, classes.map((c) => c.id)),
-    opStatus: pick(q.opStatus, OPS),
-    incidentStatus: pick(q.incidentStatus, INCIDENTS),
     holderId: pick(q.holderId, people.map((p) => p.id)),
     orgId: pick(q.orgId, orgs.map((o) => o.id)),
     warranty: pick(q.warranty, WINDOWS),
@@ -70,7 +74,19 @@ export default async function AssetListPage(props: {
     // 관리 책임자 재지정 필요 — 맡은 사람이 퇴사한 자산만(02-data-model `asset.managerId`). 고칠 수 있는 사람에게만 보인다
     managerLeft: canRegister && q.managerLeft === '1' ? true : undefined,
     q: q.q?.trim() || undefined,
-  })
+  }
+  const [rows, counts] = await Promise.all([
+    listAssets(ctx, {
+      ...filter,
+      ...(status === 'LOST' ? { lost: true } : status ? { opStatus: status } : {}),
+    }),
+    countAssetsByStatus(ctx, filter),
+  ])
+  const keep = {
+    classId: q.classId, holderId: q.holderId, orgId: q.orgId, warranty: q.warranty, eol: q.eol,
+    auditUnchecked: q.auditUnchecked, managerLeft: q.managerLeft, q: q.q,
+  }
+  const buttonLabel = (b: Button) => (b === 'LOST' ? ko.incidentStatus.LOST! : ko.opStatus[b]!)
 
   return (
     <section className="assets">
@@ -81,27 +97,27 @@ export default async function AssetListPage(props: {
         primary={canRegister ? <Link className="btn btn--primary" href={`/${locale}/assets/new`}>{ko.addAsset}</Link> : undefined}
       />
 
-      {/* 고르면 곧바로 거른다 — "조회" 버튼 없음(03-decisions S-1). 상태 버튼은 05-questions U12-1 의 답을 받은 뒤 */}
+      {/*
+        필터 버튼(03-decisions 13-2) — "전체" 는 폐기를 포함한다. 0건인 버튼은 맨 끝 ⋯ 안으로 접고, 고른 버튼은 0건이어도 줄에 남긴다.
+        한 번에 하나만 고른다(13-7 전까지)
+      */}
+      <StatusFilter
+        path={`/${locale}/assets`} param="status" current={status ?? null} keep={keep} label={ko.colOpStatus} collapseEmpty
+        items={[
+          { value: null, label: ko.filterAll, count: counts.total },
+          ...BUTTONS.map((b) => ({ value: b, label: buttonLabel(b), count: counts[b] })),
+        ]}
+      />
+
+      {/* 고르면 곧바로 거른다 — "조회" 버튼 없음(03-decisions S-1). 운영 상태 · 사고 상태는 위 필터 버튼이 맡는다 */}
       <AutoFilter className="assets__filter" label={ko.listTitle}>
+        {/* 고른 필터 버튼을 들고 간다 — 고르기 칸을 바꿔도 버튼이 풀리지 않게 */}
+        {status && <input type="hidden" name="status" value={status} />}
         <div>
           <label htmlFor="classId">{ko.colClass}</label>
           <select id="classId" name="classId" defaultValue={q.classId ?? ''}>
             <option value="">{ko.filterAll}</option>
             {classes.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="opStatus">{ko.colOpStatus}</label>
-          <select id="opStatus" name="opStatus" defaultValue={q.opStatus ?? ''}>
-            <option value="">{ko.filterAll}</option>
-            {OPS.map((s) => <option key={s} value={s}>{ko.opStatus[s]}</option>)}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="incidentStatus">{ko.colIncident}</label>
-          <select id="incidentStatus" name="incidentStatus" defaultValue={q.incidentStatus ?? ''}>
-            <option value="">{ko.filterAll}</option>
-            {INCIDENTS.map((s) => <option key={s} value={s}>{ko.incidentStatus[s]}</option>)}
           </select>
         </div>
         {seeHolder && (

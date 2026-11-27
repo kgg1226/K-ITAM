@@ -150,7 +150,7 @@ export async function listOwnChanges(entity: string, types: readonly string[], l
 }
 
 /**
- * 대상 종류별 건수 — 변경 이력의 상태 버튼(03-decisions S-1)이 쓴다. 기간 · 수행자 조건은 목록과 같고 종류 조건만 뺀다.
+ * 대상 종류별 건수 — 변경 이력의 필터 버튼(03-decisions S-1 · 13-5)이 쓴다. 기간 · 수행자 조건은 목록과 같고 종류 조건만 뺀다.
  * 권한은 목록과 같다(`change_log` 조회).
  */
 export async function countChangesByEntity(
