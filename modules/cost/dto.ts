@@ -47,6 +47,8 @@ export type ContractRowDto = {
   fxSource: string | null
   startDate: string
   endDate: string
+  /** 계약 개월 수 — 월 환산을 나누는 달 수(03-decisions 13-1) */
+  months: number
   renewDate: string | null
   autoRenew: boolean
   terminatedAt: string | null

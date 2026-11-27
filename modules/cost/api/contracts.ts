@@ -14,6 +14,8 @@ const CreateInput = z.object({
   currency: zCurrency,
   startDate: zDay,
   endDate: zDay,
+  // 계약 개월 수(03-decisions 13-1). 비우면 날짜로 센 자동값. 상한(날짜가 걸친 달 수)은 service 가 본다
+  months: z.number().int().min(1).max(1200).optional(),
   renewDate: zDay.nullable(),
   autoRenew: z.boolean(),
   // 켜면 저장할 때 고시 환율을 찾아 채운다. 끄면 fxRate 를 직접 적는다.

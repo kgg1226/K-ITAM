@@ -109,10 +109,16 @@ export const ko = {
 
   contractNewTitle: '계약 등록',
   newHelp: '저장하면 계약 기간 전체의 월 환산이 한 번에 만들어집니다.',
-  editHelp: '금액·기간·주기·환율을 고치면 월 환산을 다시 만듭니다.',
+  editHelp: '금액·기간·계약 개월 수·주기·환율을 고치면 월 환산을 다시 만듭니다.',
   fieldCurrency: '통화',
   fieldStart: '시작일',
   fieldEnd: '종료일',
+  /** 계약 개월 수(03-decisions 13-1) — 월 환산을 나누는 달 수 */
+  fieldMonths: '계약 개월 수',
+  monthsHelp: '월 환산을 나누는 달 수입니다. 날짜를 바꾸면 다시 채웁니다.',
+  /** 자동값(날짜로 센 값)과 다를 때 — 숫자 끝소리에 맞춰 "와 · 과" 를 고른다(12 와 · 13 과) */
+  monthsDiffer: (n: number) => `날짜로 센 값 ${n} ${[2, 4, 5, 9].includes(n % 10) ? '와' : '과'} 다름`,
+  monthsRange: (max: number) => `계약 개월 수는 1 ~ ${max} 사이여야 합니다.`,
   fieldAutoRenew: '자동 갱신',
   renewHelp: '비우면 종료일을 갱신일로 봅니다.',
   fxLegend: '환율',
