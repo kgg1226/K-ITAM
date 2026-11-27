@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  COLUMNS, applyValues, attrFormatLabel, buildTemplate, exampleAttrValue, isExampleRow, matchRow, planTransition, readAttrValue,
+  COLUMNS, DISPOSE_NOT_IMPORTED, applyValues, attrFormatLabel, buildTemplate, exampleAttrValue, isExampleRow, matchRow, planTransition, readAttrValue,
   readHeader, readOpStatus, readRow, templateFilename, type Header,
 } from './rules'
 
@@ -58,7 +58,12 @@ describe('운영 상태·사용자 — 전이표로 한 단계만 (03-flows 14)'
     expect(planTransition(at('IN_USE', 'p1'), { opStatus: 'REPAIR' })).toMatchObject({ action: 'REPAIR_IN' })
     expect(planTransition(at('REPAIR', 'p1'), { opStatus: 'IN_USE' })).toMatchObject({ action: 'REPAIR_OUT', repairTo: 'IN_USE' })
     expect(planTransition(at('REPAIR', 'p1'), { opStatus: 'WIPE_REQUIRED' })).toMatchObject({ action: 'REPAIR_OUT', repairTo: 'WIPE_REQUIRED' })
-    expect(planTransition(at('IN_STOCK'), { opStatus: 'DISPOSED' })).toMatchObject({ action: 'DISPOSE' })
+  })
+
+  it('폐기로 가는 길은 없다 — 어느 상태에서든 오류(13-10 · R35-1 (가), 폐기는 자산 상세에서 한 대씩)', () => {
+    for (const cur of [at('IN_STOCK'), at('WIPE_REQUIRED'), at('IN_USE', 'p1'), at('REPAIR', 'p1'), at('DISPOSED')]) {
+      expect(planTransition(cur, { opStatus: 'DISPOSED' })).toEqual({ kind: 'ERROR', message: DISPOSE_NOT_IMPORTED })
+    }
   })
 
   it('두 단계 이상이면 오류 — 초기화를 건너뛰지 않는다', () => {
@@ -79,7 +84,7 @@ describe('운영 상태·사용자 — 전이표로 한 단계만 (03-flows 14)'
 
   it('폐기된 자산은 상태를 바꾸지 않는다', () => {
     expect(planTransition(at('DISPOSED'), { opStatus: 'IN_STOCK' }).kind).toBe('ERROR')
-    expect(planTransition(at('DISPOSED'), { opStatus: 'DISPOSED' })).toEqual({ kind: 'NONE' })
+    expect(planTransition(at('DISPOSED'), {})).toEqual({ kind: 'NONE' })
   })
 })
 

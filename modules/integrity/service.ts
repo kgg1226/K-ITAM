@@ -9,7 +9,7 @@ import { prisma } from '@/core/infra/db'
 import { reposIn } from '@/core/infra/prisma/asset-repo'
 import { fileStore } from '@/core/infra/file-store'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { canDisposeAsset, canImportAssets, canRevertImport } from '@/core/domain/auth/policy'
+import { canImportAssets, canRevertImport } from '@/core/domain/auth/policy'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
 import { kstStamp, kstToday } from '@/core/domain/day'
@@ -28,7 +28,7 @@ import type {
   ImportBatchDto, ImportPreviewDto, ImportTemplateClassDto, ImportTemplateDto, PreviewRowDto, RevertPlanDto,
 } from './dto'
 import {
-  COLUMNS, applyValues, attrFormatLabel, buildTemplate, dayError, isExampleRow, matchRow, planTransition, readAttrValue, readHeader,
+  COLUMNS, DISPOSE_NOT_IMPORTED, applyValues, attrFormatLabel, buildTemplate, dayError, isExampleRow, matchRow, planTransition, readAttrValue, readHeader,
   readOpStatus, readRow, templateFilename, type Descriptive, type Header, type RowValues,
 } from './rules'
 import { ko } from './locales/ko'
@@ -141,7 +141,9 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
       if (e) errors.push(e)
     }
     const opStatus = v.opStatus ? readOpStatus(v.opStatus) : undefined
-    if (v.opStatus && !opStatus) errors.push(`운영 상태 "${v.opStatus}" 를 모릅니다. 사용 중 · 초기화 필요 · 재고 · 수리 중 · 폐기 중 하나로 적습니다.`)
+    if (v.opStatus && !opStatus) errors.push(`운영 상태 "${v.opStatus}" 를 모릅니다. 사용 중 · 초기화 필요 · 재고 · 수리 중 가운데 하나로 적습니다.`)
+    // 폐기는 가져오기로 하지 않는다(03-decisions 13-10, 05-questions R35-1 (가)) — 최고 관리자여도 같다. 다른 오류와 함께 보이게 먼저 적는다
+    if (opStatus === 'DISPOSED') errors.push(DISPOSE_NOT_IMPORTED)
 
     let classId: string | null | undefined
     if (v.classCode) {
@@ -193,7 +195,6 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
     let transition: ImportTransition | null = null
     if (plan?.kind === 'ERROR') errors.push(plan.message)
     if (plan?.kind === 'ACTION') {
-      if (plan.action === 'DISPOSE' && !canDisposeAsset(ctx)) errors.push('폐기는 최고 관리자만 할 수 있습니다.')
       if (plan.action === 'ASSIGN' && existing && existing.incidentStatus !== 'NONE') errors.push('사고 상태가 있는 자산은 할당하지 않습니다.')
       transition = { action: plan.action, holderId: plan.holderId, repairTo: plan.repairTo }
       if (plan.action === 'ASSIGN' && plan.holderId && errors.length === 0) {
