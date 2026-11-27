@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { ContractCycle, ContractRowDto } from '../dto'
 import { ko } from '../locales/ko'
+import { DateInput } from '@/core/ui/date-input'
 
 type SoftwareOpt = { id: string; name: string; plans: { id: string; name: string }[] }
 type AssetHit = { id: string; assetNo: string; name: string }
@@ -184,24 +185,15 @@ export function ContractForm({
         </div>
         <div>
           <label htmlFor="startDate">{ko.fieldStart}</label>
-          <input
-            id="startDate" type="date" required value={f.startDate}
-            onChange={(e) => setF({ ...f, startDate: e.target.value })}
-          />
+          <DateInput id="startDate" required value={f.startDate} onChange={(v) => setF({ ...f, startDate: v })} />
         </div>
         <div>
           <label htmlFor="endDate">{ko.fieldEnd}</label>
-          <input
-            id="endDate" type="date" required value={f.endDate}
-            onChange={(e) => setF({ ...f, endDate: e.target.value })}
-          />
+          <DateInput id="endDate" required value={f.endDate} onChange={(v) => setF({ ...f, endDate: v })} />
         </div>
         <div>
           <label htmlFor="renewDate">{ko.colRenew}</label>
-          <input
-            id="renewDate" type="date" value={f.renewDate}
-            onChange={(e) => setF({ ...f, renewDate: e.target.value })}
-          />
+          <DateInput id="renewDate" value={f.renewDate} onChange={(v) => setF({ ...f, renewDate: v })} />
           <small>{ko.renewHelp}</small>
         </div>
         <label className="inline-check">

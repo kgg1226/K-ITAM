@@ -1,3 +1,4 @@
+import { showDate } from '@/core/ui/date'
 import type { BlockDto } from '../dto'
 import { ko } from '../locales/ko'
 import { BlockActions } from './block-actions'
@@ -36,7 +37,7 @@ export function BlockList({ blocks, release }: { blocks: { active: BlockDto[]; r
                   </td>
                   <td>{b.reason}</td>
                   <td>{b.target ?? '—'}</td>
-                  <td className="num">{b.blockedAt}</td>
+                  <td className="num">{showDate(b.blockedAt)}</td>
                   {release && (
                     <td className="login-log__act">
                       <BlockActions id={b.id} version={b.version} permanent={b.permanent} />
@@ -56,7 +57,7 @@ export function BlockList({ blocks, release }: { blocks: { active: BlockDto[]; r
           <ul>
             {blocks.released.map((b) => (
               <li key={b.id}>
-                <span className="num">{b.ip}</span> · {b.reason} · {ko.blockReleasedBy(b.releasedBy, b.releasedAt ?? '')}
+                <span className="num">{b.ip}</span> · {b.reason} · {ko.blockReleasedBy(b.releasedBy, showDate(b.releasedAt, { empty: '' }))}
               </li>
             ))}
           </ul>

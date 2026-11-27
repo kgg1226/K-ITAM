@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import type { PanelProps } from '@/core/slots'
+import { showDate } from '@/core/ui/date'
 import { getPersonLicenses } from '../service'
 import type { GrantBasis, PersonLicensesDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -46,7 +47,7 @@ export default async function PersonLicenses({ ctx, locale, subjectId }: PanelPr
                   <tr key={r.id}>
                     <td><Link href={`/${locale}/software/${r.softwareId}`}>{r.softwareName}</Link></td>
                     <td>{'planName' in r ? r.planName ?? '—' : '—'}</td>
-                    <td className="person-card__mono">{r.assignedOn}</td>
+                    <td className="person-card__mono">{showDate(r.assignedOn)}</td>
                     <td><span className={r.basis === 'INDIVIDUAL' ? 'tag' : 'tag tag--pending'}>{basisLabel(r.basis, d.job)}</span></td>
                     <td>{r.canRelease && <ReleaseButton id={r.id} version={r.version} label={`${r.softwareName} ${ko.release}`} />}</td>
                   </tr>

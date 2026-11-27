@@ -7,6 +7,7 @@ import { currentMatch, stripLocale, type NavMatch } from '@/core/domain/nav'
 import type { NavLink } from '@/core/slots'
 import type { BellDto } from '@/core/app/notify/inbox'
 import { topBarText as t } from '@/core/locales/ko'
+import { showDate } from './date'
 import { Icon } from './nav-icon'
 import { GlobalSearch } from './global-search'
 
@@ -103,7 +104,7 @@ export function TopBar({
                             <b>{n.kindLabel}</b> · {n.title}
                             {!n.read && <span className="sr-only"> ({t.unreadMark})</span>}
                           </span>
-                          <span className="pop__time">{n.receivedAt}</span>
+                          <span className="pop__time">{showDate(n.receivedAt)}</span>
                         </span>
                       </a>
                     </li>

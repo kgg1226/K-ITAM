@@ -33,7 +33,7 @@ test('분류를 바꿀 때 새 번호를 받고, 번호를 직접 고치고, 다
   const id = await makeAsset(page, `E2E 번호 자산 ${tag}`, null)
   const otherId = await makeAsset(page, `E2E 번호 다른 자산 ${tag}`, null)
   await page.goto(`/ko/assets/${otherId}`)
-  const otherNo = (await page.locator('.asset-page__head h1').innerText()).trim()
+  const otherNo = (await page.locator('.page-head h1').innerText()).trim()
 
   // ── 분류를 바꾸면 "새 자산번호 받기" 가 나타나고 기본은 꺼져 있다 ──
   await page.goto(`/ko/assets/${id}/edit`)
@@ -55,7 +55,7 @@ test('분류를 바꿀 때 새 번호를 받고, 번호를 직접 고치고, 다
   await reissue.check()
   await page.click('.asset-form button[type=submit]')
   await page.waitForURL(new RegExp(`/ko/assets/${id}$`))
-  const after = (await page.locator('.asset-page__head h1').innerText()).trim()
+  const after = (await page.locator('.page-head h1').innerText()).trim()
   expect(after).toMatch(new RegExp(`^${code}-\\d{4}-\\d{4}$`))
   await expect(page.locator('.events__table tbody tr').first()).toContainText('자산번호 변경')
 
@@ -71,6 +71,6 @@ test('분류를 바꿀 때 새 번호를 받고, 번호를 직접 고치고, 다
   await page.locator('#assetNo').fill(typed)
   await page.click('.asset-form button[type=submit]')
   await page.waitForURL(new RegExp(`/ko/assets/${id}$`))
-  await expect(page.locator('.asset-page__head h1')).toHaveText(typed)
+  await expect(page.locator('.page-head h1')).toHaveText(typed)
   await expect(page.locator('.events__table tbody tr').first()).toContainText('자산번호 변경')
 })

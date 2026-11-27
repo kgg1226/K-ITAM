@@ -220,3 +220,58 @@ describe('dayOf 는 날짜 전용 칸에만 쓴다 — 시각 칸은 kstDayOf', 
     expect(stale, '이 자리에는 더는 판정 못 한 dayOf 가 없다 — 허용 목록에서 지운다').toEqual([])
   })
 })
+
+/**
+ * 화면 날짜 표기 · 입력은 조각 하나씩이다(03-decisions 9-5 · S-15, step-U U-12a 완료 조건 3-1).
+ *
+ * 브라우저 기본 날짜 칸(`<input type="date">`)은 OS 언어에 따라 `mm/dd/yyyy` 로 보인다 — 시안 · 결정의 `2026/11/25` 와 어긋난다.
+ * 날짜 입력은 `core/ui/date-input.tsx` 의 `DateInput` 하나로 받고, 화면 글자는 `core/ui/date.ts` 의 `showDate` 하나로 적는다.
+ */
+describe('화면에서 브라우저 날짜 칸을 쓰지 않는다 — DateInput 하나', () => {
+  const files = walk(ROOT).filter((f) => f.endsWith('.tsx'))
+  const NATIVE = /type\s*=\s*\{?\s*["'`](?:date|month|datetime-local|week)["'`]/
+
+  it('가드가 빈 것을 보고 있지 않다', () => {
+    expect(files.length, '화면 파일을 못 찾았다').toBeGreaterThan(30)
+    expect(files.map(rel)).toContain('core/ui/date-input.tsx')
+    expect(NATIVE.test('<input type="date" />'), '정규식이 브라우저 날짜 칸을 못 잡는다').toBe(true)
+  })
+
+  it('<input type="date"> · "month" 가 화면에 없다', () => {
+    const bad: string[] = []
+    for (const f of files) {
+      readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+        // 주석 줄(문서 주석 · //)은 설명이라 뺀다
+        const t = line.trim()
+        if (t.startsWith('*') || t.startsWith('//') || t.startsWith('/*')) return
+        if (NATIVE.test(line)) bad.push(`${rel(f)}:${i + 1}  ${t}`)
+      })
+    }
+    expect(bad, 'core/ui/date-input.tsx 의 DateInput 을 쓴다').toEqual([])
+  })
+})
+
+/**
+ * 화면 머리는 조각 하나다(03-decisions S-2, step-U U-12a 완료 조건 3-1) — `<h1>` 은 `core/ui/page-head.tsx` 에만 둔다.
+ * 머리를 화면마다 따로 그리면 주 버튼이 둘이 되거나 ⋯ 가 빠져도 아무 검사도 모른다.
+ * 앱 뼈대 밖의 카드 화면 둘(로그인 · 비밀번호 변경)은 머리가 없어 뺀다.
+ */
+describe('화면 머리는 PageHead 하나 — <h1> 은 page-head.tsx 에만', () => {
+  const files = walk(ROOT).filter((f) => f.endsWith('.tsx'))
+  const OUTSIDE_SHELL = new Set(['core/ui/login-form.tsx', 'app/[locale]/password/page.tsx'])
+  const H1 = /<h1[\s>]/
+
+  it('가드가 빈 것을 보고 있지 않다', () => {
+    expect(files.map(rel)).toContain('core/ui/page-head.tsx')
+    expect(H1.test(readFileSync(join(ROOT, 'core/ui/page-head.tsx'), 'utf8')), '정본에서 <h1> 을 못 찾는다').toBe(true)
+    for (const f of OUTSIDE_SHELL) expect(existsSync(join(ROOT, f)), `${f} 가 없다 — 예외 목록을 고친다`).toBe(true)
+  })
+
+  it('다른 화면 파일에 <h1> 이 없다', () => {
+    const bad = files
+      .filter((f) => rel(f) !== 'core/ui/page-head.tsx' && !OUTSIDE_SHELL.has(rel(f)))
+      .filter((f) => H1.test(readFileSync(f, 'utf8')))
+      .map(rel)
+    expect(bad, 'core/ui/page-head.tsx 의 PageHead 로 머리를 그린다').toEqual([])
+  })
+})

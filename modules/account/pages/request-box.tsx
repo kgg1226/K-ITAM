@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { showDate } from '@/core/ui/date'
 import type { PendingRequestDto, ReclaimRowDto, RequestBoxDto } from '../dto'
 import { ko } from '../locales/ko'
 
@@ -46,7 +47,7 @@ function PendingRow({ r, plans }: { r: PendingRequestDto; plans: Plan[] }) {
       {r.source === 'JOB_DEFAULT' && <span className="tag tag--pending">{ko.jobDefaultTag}</span>}
       <span className="req-row__who">
         {r.personName}
-        {r.job && <small className="req-row__job"> ({ko.jobDefaultWho(r.job.name, r.job.assignedOn)})</small>}
+        {r.job && <small className="req-row__job"> ({ko.jobDefaultWho(r.job.name, r.job.assignedOn && showDate(r.job.assignedOn))})</small>}
         {r.kind === 'ASSIGN' ? (r.planName ? ` · ${r.planName}` : '') : r.account ? ` · ${r.account.planName ?? ''} ${r.account.loginId ?? ''}` : ''}
         {r.reason && <small> — {r.reason}</small>}
       </span>
@@ -230,7 +231,7 @@ export function RequestBox({ softwareId, box, plans }: { softwareId: string; box
                 <span className="tag">{ko.requestKind[r.kind]}</span>
                 <span className={r.status === 'PENDING' ? 'tag tag--pending' : 'tag tag--quiet'}>{ko.requestStatus[r.status]}</span>
                 {r.planName && <span> {r.planName}</span>}
-                <small> {r.requestedAt.slice(0, 10)}{r.handleNote ? ` — ${r.handleNote}` : ''}</small>
+                <small> {showDate(r.requestedAt, { time: false })}{r.handleNote ? ` — ${r.handleNote}` : ''}</small>
                 {r.status === 'PENDING' && <CancelRequest id={r.id} />}
               </li>
             ))}

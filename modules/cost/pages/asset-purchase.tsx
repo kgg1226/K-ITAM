@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { PanelProps } from '@/core/slots'
 import { won } from '@/core/domain/money-view'
+import { showDate } from '@/core/ui/date'
 import { getAssetPurchaseInfo } from '../service'
 import { ko } from '../locales/ko'
 import { PurchaseForm } from './purchase-form'
@@ -25,7 +26,7 @@ export default async function AssetPurchase({ ctx, locale, subjectId }: PanelPro
             <span className="purchase__none">{d.purchaseNone}</span>
           ) : (
             <>
-              <span className="purchase__value">{[p.day, p.amountKrw ? won(p.amountKrw) : null].filter(Boolean).join(' · ')}</span>{' '}
+              <span className="purchase__value">{[p.day ? showDate(p.day) : null, p.amountKrw ? won(p.amountKrw) : null].filter(Boolean).join(' · ')}</span>{' '}
               <span className="tag">{p.source === 'CONTRACT' ? d.linked : d.manual}</span>
               {p.contracts.map((c) => (
                 <span key={c.id} className="purchase__contract">

@@ -6,6 +6,7 @@ import { canManagePermissions } from '@/core/domain/auth/policy'
 import { getVisibility } from '@/core/app/access/visibility'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
+import { PageHead } from '@/core/ui/page-head'
 import { VisibilityEditor } from '@/core/ui/admin-visibility'
 import { adminText as t } from '@/core/locales/ko'
 
@@ -17,10 +18,7 @@ export default async function AdminVisibilityPage(props: { params: Promise<{ loc
 
   return (
     <section className="admin">
-      <header className="settings__head">
-        <h1>{t.title}</h1>
-        <p>{t.help}</p>
-      </header>
+      <PageHead title={t.title} desc={t.help} />
       <Tabs items={tabsOf(ctx, '/admin/users')} current="/admin/visibility" locale={locale} />
       <VisibilityEditor rows={rows} />
     </section>

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { kstToday } from '@/core/domain/day'
 import type { ContractRowDto } from '../dto'
 import { ko } from '../locales/ko'
+import { DateInput } from '@/core/ui/date-input'
 
 /**
  * 해지·보관·삭제. 셋이 하는 일이 다르므로 한 버튼에 묶지 않는다 — 03-flows 12.
@@ -103,7 +104,7 @@ export function ContractActions({
       {asking === 'terminate' && (
         <div className="contract__confirm">
           <label htmlFor="termOn">{ko.terminateOn}</label>
-          <input id="termOn" type="date" value={on} onChange={(e) => setOn(e.target.value)} />
+          <DateInput id="termOn" value={on} onChange={setOn} />
           <p>{ko.terminateHelp}</p>
           <div className="contract__actions-row">
             <button type="button" className="btn btn--primary" disabled={busy} onClick={terminate}>

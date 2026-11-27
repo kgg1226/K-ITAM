@@ -7,7 +7,6 @@ export const ko = {
   swTitle: '소프트웨어',
   swEmpty: '등록된 소프트웨어가 없습니다.',
 
-  addSoftware: '소프트웨어 등록',
   addShared: '공용계정 등록',
   pickSoftware: '소프트웨어를 골라야 합니다.',
   colNote: '메모',
@@ -28,6 +27,11 @@ export const ko = {
   colSoftware: '소프트웨어',
   noPlanOption: '플랜 없음',
   includeReleased: '해제된 계정 포함',
+  // 계정 목록 필터 버튼(03-decisions 13-4) — 기본은 확인 필요. 계정 상태는 고르기 칸(기본 해제됨 제외)
+  accountViewCheck: '확인 필요',
+  accountViewAdmin: '관리 전용',
+  accountStatusDefault: '활성 · 비활성 (해제됨 제외)',
+  accountStatusAll: '전체 (해제됨 포함)',
   shared: '공용',
   pick: '선택',
   picked: (n: number) => `${n}건 선택됨`,

@@ -12,7 +12,7 @@ test('소프트웨어 상세의 계정 표 — 플랜별 묶음, 해제, 여러 
   const sw = `E2E 계정 표 ${tag}`
 
   await page.goto('/ko/software')
-  await page.click('button:has-text("소프트웨어 등록")')
+  await page.click('.page-head a:has-text("소프트웨어 등록")')
   await page.fill('#sw-name', sw)
   await page.click('.inline-form button:has-text("저장")')
   await page.locator('.software__card').filter({ hasText: sw }).locator('a').click()

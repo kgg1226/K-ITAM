@@ -4,9 +4,12 @@ import { notFound } from 'next/navigation'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canReadInbox } from '@/core/domain/auth/policy'
 import { NOTIFY_KINDS, isNotifyKind } from '@/core/domain/notify/kinds'
-import { listInbox } from '@/core/app/notify/inbox'
+import { countInbox, listInbox } from '@/core/app/notify/inbox'
 import { common, inboxText as t } from '@/core/locales/ko'
 import { InboxList } from '@/core/ui/inbox-list'
+import { PageHead } from '@/core/ui/page-head'
+import { AutoFilter } from '@/core/ui/auto-filter'
+import { StatusFilter } from '@/core/ui/status-filter'
 
 export default async function NotificationsPage(props: {
   params: Promise<{ locale: string }>
@@ -18,19 +21,30 @@ export default async function NotificationsPage(props: {
   const q = await props.searchParams
   const kind = isNotifyKind(q.kind) ? q.kind : undefined
 
-  const inbox = await listInbox(ctx, { unreadOnly: q.unread === '1', kind })
+  const { locale } = await props.params
+  const unreadOnly = q.unread === '1'
+  const [inbox, counts] = await Promise.all([
+    listInbox(ctx, { unreadOnly, kind }),
+    countInbox(ctx, { kind }),
+  ])
 
   return (
     <section className="inbox-page">
-      <header className="software__head">
-        <h1>
-          {t.title}
-          <span className="count">{t.unread(inbox.unread)}</span>
-        </h1>
-        <p>{t.help}</p>
-      </header>
+      <PageHead title={<>{t.title}<span className="count">{t.unread(inbox.unread)}</span></>} desc={t.help} />
 
-      <form className="software__filter" method="get">
+      {/* 필터 버튼(03-decisions 13-5) — 전체 · 안 읽음. 처리 완료 탭은 U-12h(S-10) */}
+      <StatusFilter
+        path={`/${locale}/notifications`} param="unread" current={unreadOnly ? '1' : null} label={t.title}
+        keep={{ kind }}
+        items={[
+          { value: null, label: t.filterAll, count: counts.total },
+          { value: '1', label: t.filterUnread, count: counts.unread },
+        ]}
+      />
+
+      {/* 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1) */}
+      <AutoFilter className="software__filter" label={t.title}>
+        {unreadOnly && <input type="hidden" name="unread" value="1" />}
         <div>
           <label htmlFor="kind">{t.filterKind}</label>
           <select id="kind" name="kind" defaultValue={kind ?? ''}>
@@ -42,14 +56,7 @@ export default async function NotificationsPage(props: {
             ))}
           </select>
         </div>
-        <label className="inline-check">
-          <input type="checkbox" name="unread" value="1" defaultChecked={q.unread === '1'} />
-          {t.unreadOnly}
-        </label>
-        <button type="submit" className="btn">
-          {t.apply}
-        </button>
-      </form>
+      </AutoFilter>
 
       <InboxList items={inbox.items} unread={inbox.unread} />
     </section>

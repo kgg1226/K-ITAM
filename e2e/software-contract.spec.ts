@@ -30,8 +30,8 @@ test('계약 추가 — 대상이 채워진 채 열리고, 플랜 계약이 그 
   await expect(page.locator(`.contract-form__software label:has-text("${swName}") input`)).toBeChecked()
   await page.fill('#name', `E2E 전체 ${tag}`)
   await page.fill('#amount', '1200000')
-  await page.fill('#startDate', '2026-01-01')
-  await page.fill('#endDate', '2026-12-31')
+  await page.fill('#startDate', '2026/01/01')
+  await page.fill('#endDate', '2026/12/31')
   await page.click('.contract-form button[type=submit]')
   await page.waitForURL(/\/ko\/contracts\/[0-9a-f-]{36}$/)
 
@@ -42,8 +42,8 @@ test('계약 추가 — 대상이 채워진 채 열리고, 플랜 계약이 그 
   await expect(page.getByLabel(`${swName} 플랜`)).toHaveValue(/[0-9a-f-]{36}/)
   await page.fill('#name', `E2E 풀만 ${tag}`)
   await page.fill('#amount', '600000')
-  await page.fill('#startDate', '2026-01-01')
-  await page.fill('#endDate', '2026-06-30')
+  await page.fill('#startDate', '2026/01/01')
+  await page.fill('#endDate', '2026/06/30')
   await page.click('.contract-form button[type=submit]')
   await page.waitForURL(/\/ko\/contracts\/[0-9a-f-]{36}$/)
   // 대상은 "소프트웨어 · 플랜"
@@ -51,8 +51,8 @@ test('계약 추가 — 대상이 채워진 채 열리고, 플랜 계약이 그 
 
   // ── 플랜별 갱신일 — 풀은 플랜 계약(6/30), 뷰어는 소프트웨어 계약(12/31) ──
   await page.goto(`/ko/software/${swId}`)
-  await expect(renew.filter({ hasText: '풀' })).toContainText('2026-06-30')
+  await expect(renew.filter({ hasText: '풀' })).toContainText('2026/06/30')
   await expect(renew.filter({ hasText: '풀' })).toContainText('플랜 계약')
-  await expect(renew.filter({ hasText: '뷰어' })).toContainText('2026-12-31')
+  await expect(renew.filter({ hasText: '뷰어' })).toContainText('2026/12/31')
   await expect(renew.filter({ hasText: '뷰어' })).toContainText('소프트웨어 계약')
 })

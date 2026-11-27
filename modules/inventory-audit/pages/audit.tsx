@@ -5,6 +5,8 @@ import { orNotFound } from '@/core/http/page-guard'
 import { kstToday } from '@/core/domain/day'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
+import { showDate } from '@/core/ui/date'
+import { PageHead } from '@/core/ui/page-head'
 import { findOpenAuditRound, listAuditRounds } from '../service'
 import { ko } from '../locales/ko'
 import { AuditControls, CheckButton, OpenRoundForm } from './audit-actions'
@@ -30,10 +32,7 @@ export default async function AuditPage(props: {
   return (
     <section className="audit">
       <Tabs items={tabsOf(ctx, '/audit')} current="/audit" locale={locale} />
-      <header className="audit__head">
-        <h1>{ko.auditTitle}</h1>
-        <p>{ko.auditHelp}</p>
-      </header>
+      <PageHead title={ko.auditTitle} desc={ko.auditHelp} />
 
       {!open ? (
         <div className="card audit__empty">
@@ -69,7 +68,7 @@ export default async function AuditPage(props: {
                     <td>{i.holderName ?? '—'}</td>
                     <td>
                       {i.status === 'PENDING' ? (run ? <CheckButton itemId={i.id} /> : <span className="tag">{ko.auditStatus[i.status]}</span>) : (
-                        <span className="tag">{ko.auditStatus[i.status]}{i.checkedAt && ` · ${i.checkedAt}`}</span>
+                        <span className="tag">{ko.auditStatus[i.status]}{i.checkedAt && ` · ${showDate(i.checkedAt)}`}</span>
                       )}
                     </td>
                   </tr>
@@ -83,7 +82,7 @@ export default async function AuditPage(props: {
       <h2 className="audit__sub">{ko.auditPast}</h2>
       {past.length === 0 ? <p className="empty">{ko.auditPastEmpty}</p> : past.map((r) => (
         <div key={r.id} className="audit__past">
-          <p><b>{r.name}</b> <span className="form-help">{r.closedAt} · {ko.auditProgress(r.checked, r.total)} · {ko.auditPastLine(r.missing, r.escalated)}</span></p>
+          <p><b>{r.name}</b> <span className="form-help">{showDate(r.closedAt)} · {ko.auditProgress(r.checked, r.total)} · {ko.auditPastLine(r.missing, r.escalated)}</span></p>
           {r.items.length > 0 && (
             <div className="table-scroll">
               <table className="audit__table">

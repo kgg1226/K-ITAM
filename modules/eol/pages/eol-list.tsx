@@ -1,6 +1,8 @@
 import { requireCtx } from '@/core/auth/require-ctx'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
+import { showDate } from '@/core/ui/date'
+import { PageHead } from '@/core/ui/page-head'
 import { canManageEol } from '@/core/domain/auth/policy'
 import { listEolAssets, listHwSupport } from '../service'
 import { ko } from '../locales/ko'
@@ -21,10 +23,7 @@ export default async function EolListPage(props: { params: Promise<{ locale: str
   return (
     <section className="eol-page">
       <Tabs items={tabs} current="/eol" locale={locale} />
-      <header className="eol__head">
-        <h1>{ko.title}</h1>
-        <p>{ko.help}</p>
-      </header>
+      <PageHead title={ko.title} desc={ko.help} />
 
       <div className="eol__stats">
         <div className="eol__stat">
@@ -40,7 +39,7 @@ export default async function EolListPage(props: { params: Promise<{ locale: str
           <span>{ko.eolVerdict.HOLD}</span>
         </div>
         <p className="eol__fetched">
-          {summary.fetchedOn ? ko.fetchedOn(summary.fetchedOn) : ko.notFetched}
+          {summary.fetchedOn ? ko.fetchedOn(showDate(summary.fetchedOn)) : ko.notFetched}
         </p>
       </div>
 
@@ -92,7 +91,7 @@ export default async function EolListPage(props: { params: Promise<{ locale: str
                     )}
                   </td>
                   <td className="eol__date">
-                    {r.eolDate ?? '—'}
+                    {showDate(r.eolDate)}
                     {r.daysPast !== null && (
                       <span className="eol__days">{ko.daysPast(r.daysPast)}</span>
                     )}
@@ -111,7 +110,7 @@ export default async function EolListPage(props: { params: Promise<{ locale: str
                   </td>
                   <td className="eol__act-col">
                     {r.confirmedAt && !r.needsRecheck ? (
-                      <span className="eol__done">{ko.confirmed(r.confirmedAt.slice(0, 10))}</span>
+                      <span className="eol__done">{ko.confirmed(showDate(r.confirmedAt, { time: false }))}</span>
                     ) : (
                       <>
                         {r.needsRecheck && (

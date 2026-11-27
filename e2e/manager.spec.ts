@@ -71,8 +71,8 @@ test('최고 관리자가 소프트웨어의 관리 책임자를 지정하면 �
 test('소프트웨어 목록에 "관리 책임자 재지정 필요" 거르기가 있다', async ({ page }) => {
   await page.goto('/ko/software')
   await expect(page.locator('.software__check label')).toHaveText('관리 책임자 재지정 필요')
+  // 고르면 곧바로 거른다 — "적용" 버튼이 없다(03-decisions S-1)
   await page.locator('.software__check input[type=checkbox]').check()
-  await page.click('form button[type=submit]:has-text("적용")')
   await page.waitForURL(/managerLeft=1/)
   await expect(page.locator('.software__check input[type=checkbox]')).toBeChecked()
 })
@@ -88,9 +88,9 @@ test('하드웨어 자산도 같다 — 자산 상세 머리에서 지정하면 
   expect(res.status()).toBe(201)
   const { id } = (await res.json()) as { id: string }
   await page.goto(`/ko/assets/${id}`)
-  const assetNo = (await page.locator('.asset-page__head h1').textContent())!.trim()
+  const assetNo = (await page.locator('.page-head h1').textContent())!.trim()
 
-  const head = page.locator('.asset-page__head .mgr-head')
+  const head = page.locator('.page-head .mgr-head')
   await expect(head).toContainText('관리 책임자')
   await expect(head).toContainText('없음')
   await head.locator('button:has-text("변경")').click()
@@ -115,7 +115,6 @@ test('하드웨어 자산도 같다 — 자산 상세 머리에서 지정하면 
 test('자산 목록에 "관리 책임자 재지정 필요" 거르기가 있다(단계 U-5b)', async ({ page }) => {
   await page.goto('/ko/assets')
   await page.locator('#managerLeft').check()
-  await page.locator('#managerLeft').locator('xpath=ancestor::form').locator('button[type=submit]').click()
   await page.waitForURL(/managerLeft=1/)
   await expect(page.locator('#managerLeft')).toBeChecked()
   const api = await page.request.get('/api/lifecycle/assets?managerLeft=1')

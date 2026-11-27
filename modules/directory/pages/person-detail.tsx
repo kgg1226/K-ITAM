@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { GradeTag } from '@/core/ui/grade-tag'
+import { PageHead } from '@/core/ui/page-head'
 import { Panels } from '@/core/ui/panels'
 import { getPersonDetail } from '../service'
 import { ko } from '../locales/ko'
@@ -22,27 +23,32 @@ export default async function PersonDetailPage(props: { params: Promise<{ locale
       <nav className="person__crumb" aria-label={ko.personBack}>
         <Link href={`/${locale}/people`}>{ko.personBack}</Link>
       </nav>
-      <header className="person__head">
+      {/* 머리 왼쪽의 이름 첫 글자(시안 EmployeeDetail) — 머리 조각 밖에 두고 나란히 놓는다 */}
+      <div className="person__head">
         <span className="person__avatar" aria-hidden>{p.name.slice(0, 1)}</span>
-        <div>
-          <h1>
-            {p.name}
-            <span className={p.status === 'ACTIVE' ? 'tag tag--ok' : 'tag'}>{ko.statusLabel[p.status]}</span>
-            {p.disposed && <span className="tag">{ko.disposed}</span>}
-          </h1>
-          <p className="person__meta">
-            <span>{p.orgName ?? ko.personNoOrg}</span>
-            {p.job !== undefined && (
-              p.job ? (
-                <span>
-                  {p.job.name} <GradeTag grade={p.job.grade} />
-                </span>
-              ) : <span>{ko.personNoJob}</span>
-            )}
-            {p.email !== undefined && <span className="person__email">{p.email}</span>}
-          </p>
-        </div>
-      </header>
+        <PageHead
+          title={
+            <>
+              {p.name}
+              <span className={p.status === 'ACTIVE' ? 'tag tag--ok' : 'tag'}>{ko.statusLabel[p.status]}</span>
+              {p.disposed && <span className="tag">{ko.disposed}</span>}
+            </>
+          }
+          desc={
+            <span className="person__meta">
+              <span>{p.orgName ?? ko.personNoOrg}</span>
+              {p.job !== undefined && (
+                p.job ? (
+                  <span>
+                    {p.job.name} <GradeTag grade={p.job.grade} />
+                  </span>
+                ) : <span>{ko.personNoJob}</span>
+              )}
+              {p.email !== undefined && <span className="person__email">{p.email}</span>}
+            </span>
+          }
+        />
+      </div>
 
       <div className="person__panels">
         <Panels ctx={ctx} place="person.detail" locale={locale} subjectId={p.id} />

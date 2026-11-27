@@ -1,4 +1,4 @@
-// 자산 상세 "구매 정보" 의 개별 구매가 · 구매일 저장(02-data-model `asset.purchasePrice`, 03-decisions 7-3, 단계 U-7).
+// 자산 상세 "구매 정보" 의 개별 구매가 · 취득일 저장(02-data-model `asset.purchasePrice`, 03-decisions 7-3, 단계 U-7).
 // 판정(`cost.purchase` 공개 범위 · `cost` 수정)과 계약 연동 확인은 service 가 한다.
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
