@@ -6,6 +6,7 @@
 //  - "오늘" 은 한국 시각으로 센다. 자산번호의 연도도 한국 달력 연도다.
 //    UTC 로 세면 한국에서 1월 1일 오전 8시에 등록한 자산에 작년 연도가 붙는다.
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
 
 export const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -82,6 +83,21 @@ export function shiftDayYears(day: string, years: number): string {
 /** 그 날 00:00(KST) 의 시각. 그 날은 [시작, 다음 날 시작) 이다. 시각 칸을 한국 날짜로 끊을 때 쓴다. */
 export function kstDayStart(day: string): Date {
   return new Date(`${day}T00:00:00+09:00`)
+}
+
+/**
+ * 시각 칸을 **한국 날짜 기간**으로 거르는 경계(리뷰 R-32) — 시작일 00:00(KST)부터 종료일 23:59:59.999(KST)까지.
+ * 저장 시각은 밀리초까지라(`timestamp(3)`) 끝은 다음 날 00:00(KST) 바로 앞이다.
+ * 비었거나 없는 날이면 그쪽은 열어 두고, 둘 다 없으면 `null` 이다.
+ *
+ * `${to}T23:59:59.999Z` 처럼 UTC 로 자르면 한국 00~09시 기록이 빠지고 다음 날 09시 전 기록이 들어온다.
+ */
+export function kstDayRange(from?: string | null, to?: string | null): { gte?: Date; lte?: Date } | null {
+  const range = {
+    ...(from && isRealDay(from) ? { gte: kstDayStart(from) } : {}),
+    ...(to && isRealDay(to) ? { lte: new Date(kstDayStart(to).getTime() + DAY_MS - 1) } : {}),
+  }
+  return range.gte || range.lte ? range : null
 }
 
 /**
