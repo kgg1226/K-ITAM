@@ -69,7 +69,7 @@ export default async function DisposedListPage(props: {
             <tbody>
               {rows.map((r) => (
                 <tr key={`${r.assetId}-${r.at}`}>
-                  <td className="num">{showDate(r.at)}</td>
+                  <td className="mono">{showDate(r.at)}</td>
                   <td className="assets__no"><Link href={`/${locale}/assets/${r.assetId}`}>{r.assetNo}</Link></td>
                   <td>{r.name}</td>
                   <td>{r.classPath}</td>
