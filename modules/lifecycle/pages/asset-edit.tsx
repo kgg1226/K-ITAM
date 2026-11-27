@@ -1,5 +1,6 @@
 import { requireCtx } from '@/core/auth/require-ctx'
 import { uuidOr404 } from '@/core/http/page-guard'
+import { PageHead } from '@/core/ui/page-head'
 import { NotFound } from '@/core/domain/errors'
 import { listLeafClasses } from '@/modules/classification/reads'
 import { getAsset } from '../service'
@@ -18,10 +19,7 @@ export default async function AssetEditPage(props: {
 
   return (
     <section className="asset-page">
-      <header className="asset-page__head">
-        <h1>{ko.editTitle}</h1>
-        <p>{asset.assetNo}</p>
-      </header>
+      <PageHead title={ko.editTitle} desc={asset.assetNo} />
       <AssetForm
         locale={locale}
         classes={classes.map((c) => ({ id: c.id, name: c.name, code: c.code }))}

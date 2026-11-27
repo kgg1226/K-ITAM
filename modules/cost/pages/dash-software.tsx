@@ -1,14 +1,12 @@
 import type { PanelProps } from '@/core/slots'
 import { currencySymbol, rate, won } from '@/core/domain/money-view'
+import { showDate } from '@/core/ui/date'
 import { getSoftwareCard } from '../service'
 import type { CostTabDto } from '../dto'
 import { ko } from '../locales/ko'
 import { CostCard } from './cost-card'
 
 const d = ko.dash
-
-/** 'YYYY-MM-DD' → 'YY.MM.DD' */
-const short = (day: string) => `${day.slice(2, 4)}.${day.slice(5, 7)}.${day.slice(8, 10)}`
 
 /** 조각 안의 이동은 화면의 언어 경로를 붙인다 */
 export const withLocale = (tabs: CostTabDto[], locale: string): CostTabDto[] =>
@@ -23,7 +21,7 @@ export default async function DashSoftware({ ctx, locale }: PanelProps) {
   const diff = BigInt(c.diffKrw)
   const notes: string[] = []
   if (c.fx.length > 0) {
-    const refs = c.fx.map((f) => d.fxRef(short(f.date), currencySymbol(f.currency), rate(f.rate))).join(' · ')
+    const refs = c.fx.map((f) => d.fxRef(showDate(f.date), currencySymbol(f.currency), rate(f.rate))).join(' · ')
     notes.push(`${d.fxNote} ${d.fxRefHead} ${refs}`)
   }
   if (BigInt(c.oneTimeKrw) > 0n) notes.push(d.oneTimeNote(won(c.oneTimeKrw)))

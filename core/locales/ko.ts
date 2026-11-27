@@ -49,11 +49,26 @@ export const common = {
 
   // ── 여러 모듈이 보여주는 이름 ──────────────────────
   accountTitle: '계정',
+  /** 소프트웨어 현황 머리의 주 버튼(S-2) — 폼은 account 의 SoftwareNew 가 그린다. 두 모듈이 함께 쓴다 */
+  addSoftware: '소프트웨어 등록',
   planTitle: '플랜',
   sharedTitle: '공용계정',
   /** 좌석 상한이 null 이다. 0 과 뜻이 다르다(03-flows 10). */
   seatUnlimited: '무제한',
-  seatOver: '초과',
+  /** 좌석 상태(⑩ 용어, 06-glossary) — 쓰는 좌석 > 보유 좌석이면 "좌석 초과"("1석 초과"), 같으면 "좌석 한도 도달". */
+  seatOverName: '좌석 초과',
+  seatOver: (n: number) => `${n}석 초과`,
+  seatFull: '좌석 한도 도달',
+
+  // ── 날짜 입력 칸(03-decisions 9-5 · S-15 — 국문 예시 문구, yyyy/mm/dd) ──
+  /** 화면 머리의 더 보기(⋯, 03-decisions S-2) */
+  more: '더 보기',
+  /** 필터 버튼 줄의 ⋯ — 0건인 버튼을 접어 둔 곳(03-decisions 13-2) */
+  moreFilters: '0건인 필터 더 보기',
+  datePlaceholder: '예: 2026/11/25',
+  dateMonthPlaceholder: '예: 2026/11',
+  dateInvalid: '날짜는 2026/11/25 꼴로 적습니다.',
+  dateMonthInvalid: '달은 2026/11 꼴로 적습니다.',
 
   // ── 여러 모듈이 보여주는 값 라벨 ───────────────────
   /** 계정 상태. RELEASED 는 단추 "해제"·동작 `releaseAccount` 와 같은 말이다 — 전에는 CLOSED 였다(2026-11-13, 06-glossary "이름은 뜻을 담는다"). */
@@ -194,6 +209,8 @@ export const inboxText = {
   filterKind: '종류',
   filterAll: '전체',
   unreadOnly: '안 읽은 것만',
+  /** 필터 버튼(03-decisions 13-5) */
+  filterUnread: '안 읽음',
   apply: '적용',
   readAll: '모두 읽음',
   read: '읽음',

@@ -3,6 +3,8 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { canDeleteContract, canManageCost } from '@/core/domain/auth/policy'
 import { dayClass, dayText } from '@/core/domain/day'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
+import { showDate } from '@/core/ui/date'
+import { PageHead } from '@/core/ui/page-head'
 import { getContract, listAccruals, listPayments } from '../service'
 import { ko } from '../locales/ko'
 import { ContractActions } from './contract-actions'
@@ -31,27 +33,28 @@ export default async function ContractDetailPage(props: {
 
   return (
     <section className="contract">
-      <header className="contract__head">
-        <div>
-          <p className="contract__crumb">
-            <Link href={`/${locale}/contracts`}>{ko.contractTitle}</Link>
-          </p>
-          <h1>
+      <p className="contract__crumb">
+        <Link href={`/${locale}/contracts`}>{ko.contractTitle}</Link>
+      </p>
+      <PageHead
+        title={
+          <>
             {contract.name}
             {contract.terminatedAt && <span className="tag tag--warn">{ko.terminated}</span>}
             {contract.archivedAt && <span className="tag tag--quiet">{ko.archived}</span>}
-          </h1>
-          <p className="contract__vendor">{contract.vendor ?? '—'}</p>
-        </div>
-        {canWrite && (
+          </>
+        }
+        desc={contract.vendor ?? '—'}
+        primary={canWrite ? (
+          // 해지 · 보관 · 삭제는 확인 칸을 여는 단추라 더 보기(링크)에 넣지 못한다 — 수정 옆 제자리에 둔다
           <div className="contract__tools">
-            <Link className="btn" href={`/${locale}/contracts/${id}/edit`}>
+            <Link className="btn btn--primary" href={`/${locale}/contracts/${id}/edit`}>
               {ko.edit}
             </Link>
             <ContractActions locale={locale} contract={contract} canDelete={canDelete} />
           </div>
-        )}
-      </header>
+        ) : undefined}
+      />
 
       <dl className="contract__facts">
         <div>
@@ -83,13 +86,13 @@ export default async function ContractDetailPage(props: {
         <div>
           <dt>{ko.colPeriod}</dt>
           <dd className="nowrap">
-            {contract.startDate} ~ {contract.endDate}
+            {showDate(contract.startDate)} ~ {showDate(contract.endDate)}
           </dd>
         </div>
         <div>
           <dt>{ko.colRenew}</dt>
           <dd className="nowrap">
-            {contract.renewDate ?? contract.endDate}
+            {showDate(contract.renewDate ?? contract.endDate)}
             {contract.renewDays !== null && (
               <span className={`dday ${dayClass(contract.renewDays)}`}>
                 {contract.renewDays < 0
@@ -153,7 +156,7 @@ export default async function ContractDetailPage(props: {
                   a.cycle === 'ONETIME' ? ' is-onetime' : ''
                 }`}
               >
-                <span className="accruals__period">{a.period}</span>
+                <span className="accruals__period">{showDate(a.period)}</span>
                 <span className="accruals__amount num">{won(a.amountKrw)}</span>
                 {a.offRule !== 'NONE' && (
                   <span className="accruals__why">{ko.offRule[a.offRule]}</span>

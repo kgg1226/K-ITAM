@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canDeleteJobRole, canManageJobGrade } from '@/core/domain/auth/policy'
 import { GradeTag } from '@/core/ui/grade-tag'
+import { PageHead } from '@/core/ui/page-head'
 import { Panels } from '@/core/ui/panels'
 import { getCiaCriteria, listJobRoles } from '../service'
 import { ko } from '../locales/ko'
@@ -24,10 +25,7 @@ export default async function RoleListPage(props: {
 
   return (
     <section className="role">
-      <header className="role__head">
-        <h1>{ko.roleTitle}</h1>
-        <p>{ko.roleHelp}</p>
-      </header>
+      <PageHead title={ko.roleTitle} desc={ko.roleHelp} />
 
       <section className="role__about" aria-labelledby="role-about">
         <p className="role__about-head">

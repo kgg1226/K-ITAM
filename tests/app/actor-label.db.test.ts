@@ -5,10 +5,11 @@ import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { actorLabeler, actorNameLabeler } from '@/core/app/account/names'
-import { exportChangesCsv, getChange, listChanges } from '@/core/app/record/change-log'
+import { countChangesByEntity, exportChangesCsv, getChange, listChanges } from '@/core/app/record/change-log'
 import { createClass } from '@/modules/classification/service'
 import { getAsset, registerAsset } from '@/modules/lifecycle/service'
-import { OLD_ADMIN, asCtx } from '@/tests/ctx'
+import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
+import { Forbidden } from '@/core/domain/errors'
 
 // 계정 표(user)는 cleanDb 가 지우지 않는다(시드의 시스템 운영자). 이 파일이 만든 것만 지운다.
 const IDS = ['u-actor-named', 'u-actor-noname']
@@ -92,5 +93,19 @@ describe('자산 상세의 이력', () => {
     const a = await getAsset(named, id)
     expect(a.events.map((e) => e.actor)).toEqual(['홍길동 (hong@example.com)'])
     expect(Object.keys(a.events[0]!)).not.toContain('actorId')
+  })
+})
+
+describe('변경 이력의 필터 버튼 건수(03-decisions S-1 · 13-5, step-U U-12a)', () => {
+  it('대상 종류별로 세고 합이 전체와 같다 — 기간 조건은 목록과 같다, 변경 이력 조회 권한이 없으면 막는다', async () => {
+    await createClass(named, { parentId: null, name: '노트북', code: 'NB' })
+    await createClass(named, { parentId: null, name: '모니터', code: 'MON' })
+    const all = await countChangesByEntity(named)
+    expect(all.byEntity.classification).toBe(2)
+    expect(all.total).toBe(Object.values(all.byEntity).reduce((s, n) => s + n, 0))
+    expect(all.total).toBe((await listChanges(named)).length)
+    // 기간 밖이면 0 — 목록과 같은 기간 조건을 쓴다
+    expect((await countChangesByEntity(named, { to: '2000-01-01' })).total).toBe(0)
+    await expect(countChangesByEntity(asUser('u-actor-noname'))).rejects.toBeInstanceOf(Forbidden)
   })
 })

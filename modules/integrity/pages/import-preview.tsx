@@ -3,6 +3,7 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
+import { PageHead } from '@/core/ui/page-head'
 import { getImportPreview } from '../service'
 import { ko } from '../locales/ko'
 import { ApplyBar } from './import-actions'
@@ -22,10 +23,10 @@ export default async function ImportPreviewPage(props: { params: Promise<{ local
   return (
     <section className="import">
       <Tabs items={tabsOf(ctx, '/import')} current="/import" locale={locale} />
-      <header className="import__head">
-        <h1>{p.batch.filename} <span className="tag">{ko.importStatus[p.batch.status]}</span></h1>
-        <p><Link href={`/${locale}/import`}>{ko.importBack}</Link></p>
-      </header>
+      <PageHead
+        title={<>{p.batch.filename} <span className="tag">{ko.importStatus[p.batch.status]}</span></>}
+        desc={<Link href={`/${locale}/import`}>{ko.importBack}</Link>}
+      />
       <ImportSteps current={p.batch.status === 'APPLIED' || p.batch.status === 'REVERTED' ? 4 : 3} />
 
       {ready && (

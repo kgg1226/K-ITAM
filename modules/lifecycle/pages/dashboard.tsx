@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { PageHead } from '@/core/ui/page-head'
 import { Panels } from '@/core/ui/panels'
 import { getDashboard } from '../service'
 import type { OpStatus } from '../dto'
@@ -19,10 +20,7 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
 
   return (
     <section className="dash">
-      <header className="dash__head">
-        <h1>{ko.dashTitle}</h1>
-        <p>{ko.dashHelp}</p>
-      </header>
+      <PageHead title={ko.dashTitle} desc={ko.dashHelp} />
 
       <div className="dash__today">
         <Panels ctx={ctx} place="dashboard.today" locale={locale} />
@@ -52,7 +50,7 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
               {ORDER.map((s) => (
                 <li key={s}>
                   <i className={`dash__dot dash__seg--${s.toLowerCase()}`} aria-hidden />
-                  <Link href={`${assets}?opStatus=${s}`}>
+                  <Link href={`${assets}?status=${s}`}>
                     {ko.opStatus[s]} <b>{d.byStatus.find((x) => x.status === s)?.count ?? 0}</b>
                   </Link>
                 </li>

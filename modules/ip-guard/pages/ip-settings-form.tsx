@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { showDate } from '@/core/ui/date'
 import type { IpGuardDto } from '../dto'
 import { ko } from '../locales/ko'
 
@@ -57,7 +58,7 @@ export function IpGuardEditor({
       <div className="ip-guard__status card">
         <p className="ip-guard__state">
           <span className={`ip-guard__pill ip-guard__pill--${dto.state.toLowerCase()}`}>{ko.ipState[dto.state]}</span>
-          {dto.state === 'ON' && dto.confirmedAt && <span className="form-help">{ko.ipConfirmedAt(dto.confirmedAt)}</span>}
+          {dto.state === 'ON' && dto.confirmedAt && <span className="form-help">{ko.ipConfirmedAt(showDate(dto.confirmedAt))}</span>}
         </p>
         <p className={dto.currentIp && !dto.currentIpAllowed ? 'ip-guard__current ip-guard__current--out' : 'ip-guard__current'}>
           {dto.currentIp ? ko.ipCurrent(dto.currentIp) : ko.ipCurrentUnknown}
@@ -81,7 +82,7 @@ export function IpGuardEditor({
       {dto.state === 'PENDING' && dto.pendingUntil && (
         <div className="band band--wait" role="status">
           <div>
-            <b>{ko.ipPending(dto.pendingUntil)}</b>
+            <b>{ko.ipPending(showDate(dto.pendingUntil))}</b>
             <p>{ko.ipPendingHelp}</p>
           </div>
           {canManage && (
@@ -127,7 +128,7 @@ export function IpGuardEditor({
                   <td className="num">{e.cidr}</td>
                   <td>{e.note ?? '—'}</td>
                   <td>{e.createdBy ?? '—'}</td>
-                  <td className="num">{e.createdAt}</td>
+                  <td className="num">{showDate(e.createdAt)}</td>
                   {canManage && (
                     <td className="ip-guard__act">
                       <button type="button" className="btn btn--sm btn--danger" disabled={busy !== ''}

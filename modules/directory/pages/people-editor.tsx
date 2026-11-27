@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation'
 import type { PersonDto } from '../dto'
 import { ko } from '../locales/ko'
 import { REVERT_REASON_MAX } from '../rules'
+import { DateInput } from '@/core/ui/date-input'
+import { showDate } from '@/core/ui/date'
 
 type Opt = { id: string; name: string; depth?: number }
 
@@ -161,7 +163,7 @@ export function PeopleEditor({
                     {p.disposed ? (
                       <span className="tag tag--quiet">{ko.disposed}</span>
                     ) : (
-                      p.retainUntil && <span className="tag">{ko.retainLabel} {p.retainUntil}</span>
+                      p.retainUntil && <span className="tag">{ko.retainLabel} {showDate(p.retainUntil)}</span>
                     )}
                   </td>
                   {showAssets && <td className="people__num">{p.assetCount ?? ''}</td>}
@@ -217,10 +219,7 @@ export function PeopleEditor({
                         ) : null
                       ) : leaving === p.id ? (
                         <>
-                          <input
-                            type="date" aria-label={ko.retainLabel} value={retainUntil}
-                            onChange={(e) => setRetainUntil(e.target.value)}
-                          />
+                          <DateInput aria-label={ko.retainLabel} value={retainUntil} onChange={setRetainUntil} />
                           <button
                             type="button" className="btn btn--danger" disabled={busy || !retainUntil}
                             onClick={async () => {

@@ -20,10 +20,10 @@ async function importAsset(page: Page, assetNo: string, name: string) {
   await page.waitForURL(/\/ko\/import\/[0-9a-f-]{36}$/)
   page.once('dialog', (d) => d.accept())
   await page.click('.import__apply button:has-text("적용")')
-  await expect(page.locator('.import__head .tag')).toHaveText('적용함', { timeout: 30_000 })
+  await expect(page.locator('.page-head h1 .tag')).toHaveText('적용함', { timeout: 30_000 })
   await page.goto(`/ko/assets?q=${encodeURIComponent(assetNo)}`)
   await page.click(`a:text-is("${assetNo}")`)
-  await expect(page.locator('.asset-page__head h1')).toHaveText(assetNo)
+  await expect(page.locator('.page-head h1')).toHaveText(assetNo)
   return /\/assets\/([0-9a-f-]{36})$/.exec(page.url())![1]!
 }
 
@@ -103,13 +103,14 @@ test('내보내기 — 한 번 받으면 증적 세 건과 계약·비용, 목�
   await page.goto('/ko')
   await page.locator('aside nav a', { hasText: '내보내기' }).click()
   await expect(page).toHaveURL(/\/ko\/exports$/)
-  await expect(page.locator('.exports__head h1')).toHaveText('내보내기')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('내보내기')
 
   const select = page.locator('.exports__form select')
   if (await select.count()) {
     const period = await select.inputValue()
     await page.click('.exports__form button[type=submit]')
-    const row = page.locator('.exports__table tbody tr').filter({ hasText: period })
+    // 고르는 값은 ISO(`2026-10`), 표는 화면 표기(`2026/10`)다(03-decisions 9-5)
+    const row = page.locator('.exports__table tbody tr').filter({ hasText: period.replace('-', '/') })
     await expect(row).toHaveCount(1, { timeout: 30_000 })
     await expect(row).toContainText('수동')
     // 만든 달은 다시 고를 수 없다 — 증적은 만든 모습 그대로다

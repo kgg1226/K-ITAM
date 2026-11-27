@@ -7,6 +7,7 @@ import { canManagePermissions } from '@/core/domain/auth/policy'
 import { getUserPermissions, listGrantCandidates, listPermissionHolders } from '@/core/app/access/admin'
 import { managedByOf, tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
+import { PageHead } from '@/core/ui/page-head'
 import { GrantAccount, UserPermEditor } from '@/core/ui/admin-users'
 import { adminText as t } from '@/core/locales/ko'
 
@@ -28,10 +29,7 @@ export default async function AdminUsersPage(props: {
 
   return (
     <section className="admin">
-      <header className="settings__head">
-        <h1>{t.title}</h1>
-        <p>{t.help}</p>
-      </header>
+      <PageHead title={t.title} desc={t.help} />
       <Tabs items={tabsOf(ctx, '/admin/users')} current="/admin/users" locale={locale} />
 
       <div className="admin__grid">

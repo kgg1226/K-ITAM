@@ -34,7 +34,7 @@ async function roleWithPeople(page: Page) {
 
 async function softwareWithPlan(page: Page, name: string, plan: string) {
   await page.goto('/ko/software')
-  await page.click('button:has-text("소프트웨어 등록")')
+  await page.click('.page-head a:has-text("소프트웨어 등록")')
   await page.fill('#sw-name', name)
   await page.click('.inline-form button:has-text("저장")')
   await page.locator('.software__card').filter({ hasText: name }).locator('a').click()
@@ -94,13 +94,14 @@ test('계정 관리 — 사람으로 좁히면 소프트웨어 여러 개를 한
   await softwareWithPlan(page, sw2, '기본')
 
   // 좁히지 않으면 안내만 있고 직무로 고르지 않는다
-  await page.goto('/ko/accounts')
+  await page.goto('/ko/accounts?view=all')
   await expect(page.locator('.accounts__many')).toContainText('소프트웨어나 사람으로 좁히면')
   await expect(page.locator('.role-pick')).toHaveCount(0)
 
   // ── 사람으로 좁힘 — 소프트웨어 여러 개 할당 ──
+  // 고르면 곧바로 거른다 — "적용" 버튼이 없다(03-decisions S-1)
   await page.locator('#personId').selectOption({ label: a.name })
-  await page.click('.software__filter button:has-text("적용")')
+  await page.waitForURL(/personId=/)
   await page.getByRole('button', { name: '소프트웨어 여러 개 할당' }).click()
   const form = page.locator('form.assign--software')
   await expect(form.locator('legend')).toHaveText(`${a.name}에게 할당할 소프트웨어`)
@@ -122,9 +123,9 @@ test('계정 관리 — 사람으로 좁히면 소프트웨어 여러 개를 한
   await expect(form.locator('.field-error')).toContainText(sw1)
 
   // ── 소프트웨어로 좁힘 — 할당 묶음과 표의 직무로 고르기 ──
-  await page.goto('/ko/accounts')
+  await page.goto('/ko/accounts?view=all')
   await page.locator('#softwareId').selectOption({ label: sw1 })
-  await page.click('.software__filter button:has-text("적용")')
+  await page.waitForURL(/softwareId=/)
   await expect(page.locator('.accounts__many').getByRole('button', { name: '계정 할당' })).toBeVisible()
   // 표의 직무로 고르기 — 이 소프트웨어 계정만. 같은 직무의 다른 재직자는 이 소프트웨어 계정이 없다
   const tablePick = page.locator('.role-pick').last()

@@ -7,7 +7,7 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { changePersonStatus, createJobRole, createPerson } from '@/modules/directory/service'
 import {
-  assignAccount, countReclaimPending, createPlan, createSoftware, deletePlan, deleteSoftware,
+  assignAccount, countAccountsByView, countReclaimPending, createPlan, createSoftware, deletePlan, deleteSoftware,
   getAssignChoices, getSoftware, listAccessRecords, listAccounts, listReclaimPending, listSoftware,
   listSoftwareNames, recordAccess, releaseAccount, assignSharedResponsible, confirmSharedResponsible,
   updateAccount, updatePlan, updateSoftware,
@@ -679,5 +679,35 @@ describe('할당 묶음이 고를 것 — 직무를 그룹으로 쓴다(03-flows
     // 이력도 한 건씩 남는다
     const logs = await prisma.changeLog.count({ where: { entity: 'software_account', type: 'ACCOUNT_ASSIGN' } })
     expect(logs).toBe(2)
+  })
+})
+
+describe('계정 목록 필터 버튼 (03-decisions 13-4)', () => {
+  it('확인 필요 · 전체 · 관리 전용을 목록과 같은 조건으로 세고, 상태 고르기의 기본은 해제됨을 뺀다', async () => {
+    const { sw, full } = await figma()
+    const a = await person('가')
+    const b = await person('나')
+    const c = await person('다')
+    const d = await person('라')
+    await assignAccount(admin, personal(sw.id, full.id, a.id))
+    const left = await assignAccount(admin, personal(sw.id, full.id, b.id))
+    // 관리 전용 — 플랜 없이 좌석을 쓰지 않는 계정(03-flows 10)
+    const adminOnly = await assignAccount(admin, personal(sw.id, null, c.id, { consumesSeat: false, isAdmin: true }))
+    const released = await assignAccount(admin, personal(sw.id, full.id, d.id))
+    const r = await prisma.softwareAccount.findUniqueOrThrow({ where: { id: released.id } })
+    await releaseAccount(admin, { id: released.id, version: r.version })
+    await markLeft(b.id)
+
+    // 기본(상태 고르기 비움) — 해제됨 제외
+    expect(await countAccountsByView(admin)).toEqual({ check: 1, all: 3, admin: 1 })
+    // 확인 필요는 회수 대기와 같은 기준이다
+    expect((await listAccounts(admin, { needsCheck: true })).map((x) => x.id)).toEqual([left.id])
+    expect(await countReclaimPending(admin)).toBe(1)
+    expect((await listAccounts(admin, { adminOnly: true })).map((x) => x.id)).toEqual([adminOnly.id])
+    // "전체 (해제됨 포함)" 과 "해제됨" 고르기
+    expect((await countAccountsByView(admin, { includeReleased: true })).all).toBe(4)
+    expect((await countAccountsByView(admin, { status: 'RELEASED' }))).toEqual({ check: 0, all: 1, admin: 0 })
+    // 같은 권한 — 모든 계정을 볼 수 없는 임직원은 자기 계정만 센다
+    expect(await countAccountsByView(asUser(a.id))).toEqual({ check: 0, all: 1, admin: 0 })
   })
 })

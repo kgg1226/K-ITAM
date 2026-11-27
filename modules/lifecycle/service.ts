@@ -94,7 +94,14 @@ export type AssetFilter = {
    * 화면은 `asset` 수정 권한에게만 거르기를 보인다.
    */
   managerLeft?: boolean
+  /**
+   * 분실 필터 버튼(03-decisions 13-2) — 사고 상태가 `NONE` 이 아닌 자산(분실 의심 · 조사 중 · 분실). 의심 단계부터 보여야 놓치지 않는다.
+   */
+  lost?: boolean
 }
+
+/** 자산 목록의 필터 버튼이 세는 것(03-decisions 13-2). `total` 은 "전체" — 폐기를 포함한다. */
+export type AssetStatusCounts = Record<'total' | OpStatus | 'LOST', number>
 
 /** 이번 달 1일부터 말일까지. 한국 달력 기준이다. */
 function monthRange(): { start: Date; end: Date } {
@@ -128,7 +135,7 @@ function where(f: AssetFilter, searchSerial: boolean): Prisma.AssetWhereInput {
   return {
     ...(f.classId ? { classId: f.classId } : {}),
     ...(f.opStatus ? { opStatus: f.opStatus } : {}),
-    ...(f.incidentStatus ? { incidentStatus: f.incidentStatus } : {}),
+    ...(f.incidentStatus ? { incidentStatus: f.incidentStatus } : f.lost ? { incidentStatus: { not: 'NONE' as const } } : {}),
     ...(f.holderId ? { holderId: f.holderId } : {}),
     ...(f.orgId ? { holder: { orgId: f.orgId } } : {}),
     ...(f.auditUnchecked ? { auditUnchecked: true } : {}),
@@ -187,6 +194,26 @@ export async function listAssets(ctx: Ctx, filter: AssetFilter = {}): Promise<As
       warrantyDays: daysUntil(warrantyUntil),
     }
   })
+}
+
+/**
+ * 자산 목록 필터 버튼의 건수(03-decisions 13-2). **목록과 같은 조건 · 같은 권한**으로 센다 — 같은 `visibleFilter` · `where` 를
+ * 지나고, 버튼이 바꾸는 축(운영 상태 · 분실)만 뺀다. "전체" 는 폐기를 포함하고, 분실은 운영 상태와 겹친다(사용 중이면서 분실 의심).
+ */
+export async function countAssetsByStatus(ctx: Ctx, filter: AssetFilter = {}): Promise<AssetStatusCounts> {
+  requireRead(ctx)
+  const { f, serial } = visibleFilter(ctx, { ...filter, opStatus: undefined, incidentStatus: undefined, lost: undefined })
+  const base = where(f, serial)
+  const [byOp, lost] = await Promise.all([
+    prisma.asset.groupBy({ by: ['opStatus'], where: base, _count: { _all: true } }),
+    prisma.asset.count({ where: { AND: [base, { incidentStatus: { not: 'NONE' } }] } }),
+  ])
+  const out: AssetStatusCounts = { total: 0, IN_USE: 0, WIPE_REQUIRED: 0, IN_STOCK: 0, REPAIR: 0, DISPOSED: 0, LOST: lost }
+  for (const r of byOp) {
+    out[r.opStatus as OpStatus] = r._count._all
+    out.total += r._count._all
+  }
+  return out
 }
 
 /**

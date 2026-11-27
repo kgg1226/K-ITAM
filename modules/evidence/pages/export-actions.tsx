@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { showDate } from '@/core/ui/date'
 import { ko } from '../locales/ko'
 
 /** 아직 묶음이 없는 지난 달을 골라 만든다(03-flows 15 "수동 생성"). */
@@ -28,7 +29,7 @@ export function ManualExport({ periods }: { periods: string[] }) {
       <label>
         <span className="sr-only">{ko.exportColPeriod}</span>
         <select value={period} onChange={(e) => setPeriod(e.target.value)}>
-          {periods.map((p) => <option key={p} value={p}>{p}</option>)}
+          {periods.map((p) => <option key={p} value={p}>{showDate(p)}</option>)}
         </select>
       </label>
       <button type="submit" className="btn btn--primary" disabled={busy || !period}>{ko.exportManualRun}</button>

@@ -3,10 +3,11 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { ko } from '../locales/ko'
+import { DateInput } from '@/core/ui/date-input'
 
 const d = ko.dash
 
-/** 개별 구매가 · 구매일 입력(02-data-model `asset.purchasePrice`). 비우고 저장하면 개별 값을 지운다. */
+/** 개별 구매가 · 취득일 입력(02-data-model `asset.purchasePrice`). 비우고 저장하면 개별 값을 지운다. */
 export function PurchaseForm({ assetId, version, price, day }: { assetId: string; version: number; price: string | null; day: string | null }) {
   const router = useRouter()
   const [p, setP] = useState(price ?? '')
@@ -44,7 +45,7 @@ export function PurchaseForm({ assetId, version, price, day }: { assetId: string
       </label>
       <label>
         {d.purchaseDay}
-        <input type="date" value={dt} onChange={(e) => setDt(e.target.value)} />
+        <DateInput value={dt} onChange={setDt} />
       </label>
       <button type="submit" disabled={busy}>{d.save}</button>
       {error ? <p className="field-error" role="alert">{error}</p> : null}

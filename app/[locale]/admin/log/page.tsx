@@ -6,6 +6,8 @@ import { canManagePermissions } from '@/core/domain/auth/policy'
 import { listPermissionChanges } from '@/core/app/access/admin'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
+import { PageHead } from '@/core/ui/page-head'
+import { showDate } from '@/core/ui/date'
 import { adminText as t } from '@/core/locales/ko'
 
 export default async function AdminLogPage(props: { params: Promise<{ locale: string }> }) {
@@ -16,10 +18,7 @@ export default async function AdminLogPage(props: { params: Promise<{ locale: st
 
   return (
     <section className="admin">
-      <header className="settings__head">
-        <h1>{t.title}</h1>
-        <p>{t.help}</p>
-      </header>
+      <PageHead title={t.title} desc={t.help} />
       <Tabs items={tabsOf(ctx, '/admin/users')} current="/admin/log" locale={locale} />
 
       <section className="card admin__log">
@@ -39,7 +38,7 @@ export default async function AdminLogPage(props: { params: Promise<{ locale: st
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id}>
-                    <td className="num nowrap">{r.at}</td>
+                    <td className="num nowrap">{showDate(r.at)}</td>
                     <td>{r.by}</td>
                     <td>{r.kind}</td>
                     <td>{r.target}</td>

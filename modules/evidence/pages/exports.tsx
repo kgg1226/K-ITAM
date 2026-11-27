@@ -2,6 +2,8 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { canExport } from '@/core/domain/auth/policy'
 import { fileSize } from '@/core/domain/file-size'
 import { orNotFound } from '@/core/http/page-guard'
+import { showDate } from '@/core/ui/date'
+import { PageHead } from '@/core/ui/page-head'
 import { listExports } from '../service'
 import { ko } from '../locales/ko'
 import { ManualExport } from './export-actions'
@@ -13,10 +15,7 @@ export default async function ExportsPage() {
 
   return (
     <section className="exports">
-      <header className="exports__head">
-        <h1>{ko.exportTitle}</h1>
-        <p>{ko.exportHelp}</p>
-      </header>
+      <PageHead title={ko.exportTitle} desc={ko.exportHelp} />
 
       {rows.length === 0 ? <p className="empty">{ko.exportEmpty}</p> : (
         <div className="table-scroll">
@@ -30,9 +29,9 @@ export default async function ExportsPage() {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td className="num">{r.period}</td>
+                  <td className="num">{showDate(r.period)}</td>
                   <td>
-                    <span className="num">{r.generatedAt}</span>{' '}
+                    <span className="num">{showDate(r.generatedAt)}</span>{' '}
                     <span className="tag">{ko.exportOrigin[r.origin]}</span>
                   </td>
                   <td>

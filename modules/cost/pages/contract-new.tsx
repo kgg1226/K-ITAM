@@ -2,6 +2,7 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { canManageCost } from '@/core/domain/auth/policy'
 import { notFound } from 'next/navigation'
 import { orNotFound } from '@/core/http/page-guard'
+import { PageHead } from '@/core/ui/page-head'
 import { listSoftware } from '@/modules/account/reads'
 import { ko } from '../locales/ko'
 import { ContractForm } from './contract-form'
@@ -26,12 +27,7 @@ export default async function ContractNewPage(props: {
 
   return (
     <section className="contract">
-      <header className="contract__head">
-        <div>
-          <h1>{ko.contractNewTitle}</h1>
-          <p className="contract__vendor">{ko.newHelp}</p>
-        </div>
-      </header>
+      <PageHead title={ko.contractNewTitle} desc={ko.newHelp} />
       <ContractForm
         locale={locale}
         software={software.map((s) => ({ id: s.id, name: s.name, plans: s.plans.map((p) => ({ id: p.id, name: p.name ?? '—' })) }))}

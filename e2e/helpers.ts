@@ -162,7 +162,7 @@ export async function ensureSeatFixture(page: Page) {
   await page.goto('/ko/software')
   const card = page.locator('.software__card').filter({ hasText: SEAT_SW })
   if ((await card.count()) === 0) {
-    await page.click('button:has-text("소프트웨어 등록")')
+    await page.click('.page-head a:has-text("소프트웨어 등록")')
     await page.fill('#sw-name', SEAT_SW)
     await page.click('.inline-form button:has-text("저장")')
     await expect(card).toHaveCount(1)

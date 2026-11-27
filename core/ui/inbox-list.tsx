@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { InboxItemDto } from '@/core/app/notify/inbox'
 import { common, inboxText as t } from '@/core/locales/ko'
+import { showDate } from './date'
 
 const KIND = common.notifyKind as Record<string, string>
 
@@ -69,7 +70,7 @@ export function InboxList({ items, unread }: { items: InboxItemDto[]; unread: nu
                   {item.slack && <span className="tag">{t.slack}</span>}
                   {item.fallback !== 'NONE' && <span className="tag tag--pending">{t.fallbackTag[item.fallback]}</span>}
                   <span className="inbox__title">{item.title}</span>
-                  <span className="inbox__time">{item.receivedAt}</span>
+                  <span className="inbox__time">{showDate(item.receivedAt)}</span>
                   {read && <span className="inbox__read">{t.read}</span>}
                 </summary>
                 <pre className="inbox__body">{item.body}</pre>
