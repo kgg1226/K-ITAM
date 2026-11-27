@@ -230,6 +230,8 @@ export type ContractFilter = {
   /** 기본은 보관된 계약을 숨긴다 — 03-flows 12. */
   includeArchived?: boolean
   cycle?: ContractCycle
+  /** 여러 개 고른 주기(R-36) — 값이 하나뿐인 줄이라 늘 OR. `cycle` 과 함께 오면 둘 다 걸린다 */
+  cycles?: ContractCycle[]
   targetId?: string
   q?: string
 }
@@ -242,7 +244,7 @@ export async function listContracts(
   const rows = await prisma.contract.findMany({
     where: {
       ...(f.includeArchived ? {} : { archivedAt: null }),
-      ...(f.cycle ? { cycle: f.cycle } : {}),
+      ...(f.cycle ? { cycle: f.cycle } : f.cycles?.length ? { cycle: { in: f.cycles } } : {}),
       ...(f.targetId
         ? { targets: { some: { OR: [{ assetId: f.targetId }, { softwareId: f.targetId }] } } }
         : {}),
@@ -1049,20 +1051,23 @@ function zero(): { paid: bigint; accrued: bigint; onetime: bigint } {
  */
 export async function getCostSummary(
   ctx: Ctx,
-  range: { from: string; to: string },
+  range: { from: string; to: string; cycles?: ContractCycle[] },
 ): Promise<CostSummaryDto> {
   requireRead(ctx)
   if (range.to < range.from) throw new Invalid('기간이 거꾸로입니다.')
+  // 주기 버튼(03-decisions 13-9, R-36) — 고른 주기의 계약만 센다. 실제 지출도 결제가 묶인 계약의 주기로 가른다. 없으면 모두
+  const byCycle = range.cycles?.length ? { contract: { cycle: { in: range.cycles } } } : {}
 
   const [payments, accruals] = await Promise.all([
     prisma.payment.findMany({
       where: {
         paidAt: { gte: dayToDate(`${range.from}-01`), lt: dayToDate(nextMonthFirst(range.to)) },
+        ...byCycle,
       },
       select: { paidAt: true, amountKrw: true },
     }),
     prisma.costAccrual.findMany({
-      where: { period: { gte: range.from, lte: range.to } },
+      where: { period: { gte: range.from, lte: range.to }, ...byCycle },
       select: { period: true, amountKrw: true, contract: { select: { cycle: true } } },
     }),
   ])

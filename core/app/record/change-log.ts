@@ -99,7 +99,8 @@ export async function writeSystemChangeLog(
 }
 
 export type ChangeFilter = {
-  entity?: string
+  /** 대상 종류 — 하나 또는 여럿(R-36 — 한 기록은 대상 종류가 하나라 늘 OR) */
+  entity?: string | readonly string[]
   actorId?: string
   from?: string
   to?: string
@@ -113,7 +114,7 @@ export type ChangeFilter = {
 function where(f: ChangeFilter): Prisma.ChangeLogWhereInput {
   const at = kstDayRange(f.from, f.to)
   return {
-    ...(f.entity ? { entity: f.entity } : {}),
+    ...(typeof f.entity === 'string' ? { entity: f.entity } : f.entity?.length ? { entity: { in: [...f.entity] } } : {}),
     ...(f.actorId ? { actorId: f.actorId } : {}),
     ...(at ? { at } : {}),
   }

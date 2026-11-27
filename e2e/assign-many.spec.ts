@@ -124,7 +124,11 @@ test('계정 관리 — 사람으로 좁히면 소프트웨어 여러 개를 한
 
   // ── 소프트웨어로 좁힘 — 할당 묶음과 표의 직무로 고르기 ──
   await page.goto('/ko/accounts?view=all')
-  await page.locator('#softwareId').selectOption({ label: sw1 })
+  // 소프트웨어는 체크 펼침 목록(R-36) — 하나만 고르면 그 소프트웨어로 좁힌 것이다. 목록을 닫을 때 거른다
+  const swMenu = page.getByRole('group', { name: '소프트웨어', exact: true })
+  await swMenu.locator('summary').click()
+  await swMenu.getByLabel(sw1, { exact: true }).check()
+  await page.keyboard.press('Escape')
   await page.waitForURL(/softwareId=/)
   await expect(page.locator('.accounts__many').getByRole('button', { name: '계정 할당' })).toBeVisible()
   // 표의 직무로 고르기 — 이 소프트웨어 계정만. 같은 직무의 다른 재직자는 이 소프트웨어 계정이 없다

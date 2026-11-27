@@ -3,7 +3,9 @@ import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { AutoFilter } from '@/core/ui/auto-filter'
-import { StatusFilter } from '@/core/ui/status-filter'
+import { HiddenKeep, StatusFilter } from '@/core/ui/status-filter'
+import { CheckMenu } from '@/core/ui/check-menu'
+import { filterSentence, listOf, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
 import { canManageAccount, canReadAllAccounts } from '@/core/domain/auth/policy'
 import { listAssignablePeople } from '@/modules/directory/reads'
 import { countAccountsByView, getAssignChoices, listAccounts, listReclaimPending, listSoftware, type AccountFilter } from '../service'
@@ -15,15 +17,24 @@ import { AssignToPersonBlock } from './assign-to-person'
 import { ReclaimBlock } from './reclaim-block'
 
 const STATUSES: AccountStatus[] = ['ACTIVE', 'SUSPENDED', 'RELEASED']
-/** 필터 버튼(03-decisions 13-4) — 값 없음이 기본 "확인 필요", 그다음 전체 · 관리 전용 */
-const VIEWS = ['all', 'admin'] as const
+/** 계정 상태의 기본 — 활성 · 비활성(해제됨 제외). 다 풀면 `ALL`(전체, 해제됨 포함)을 적는다(예전 주소와 같다) */
+const STATUS_DEFAULT: AccountStatus[] = ['ACTIVE', 'SUSPENDED']
+/**
+ * 필터 버튼(03-decisions 13-4 · 13-7) — 할 일 줄: 확인 필요(기본) · 관리 전용. 한 계정이 둘을 함께 가질 수 있어 OR · AND 를 고른다.
+ * "전체" 는 줄을 모두 푼다 — 주소에는 `view=all`(예전 주소와 같다). 아무것도 없으면 기본 "확인 필요"
+ */
+const VIEWS = ['check', 'admin'] as const
+type View = (typeof VIEWS)[number]
+const VIEW_DEFAULT: View[] = ['check']
 
 type Query = {
-  softwareId?: string
+  /** 소프트웨어 · 계정 상태는 여럿 고른다(R-36) — 값이 하나뿐인 줄이라 늘 OR */
+  softwareId?: QueryValue
   personId?: string
-  /** 계정 상태 고르기 — 비우면 해제됨 제외(기본), `ALL` 이면 해제됨까지 */
-  status?: string
-  view?: string
+  /** 계정 상태 — 비우면 활성 · 비활성(기본), `ALL` 이면 해제됨까지 */
+  status?: QueryValue
+  view?: QueryValue
+  viewOp?: QueryValue
 }
 
 function pick<T extends string>(value: string | undefined, allowed: readonly T[]): T | undefined {
@@ -55,23 +66,45 @@ export default async function AccountListPage(props: {
     canWrite ? getAssignChoices(ctx) : Promise.resolve(null),
   ])
 
-  const softwareId = pick(q.softwareId, software.map((s) => s.id))
+  const softwareIds = pickMany(q.softwareId, software.map((s) => s.id))
+  // 하나만 골랐으면 그 소프트웨어로 좁힌 것이다 — 할당 묶음 · 직무로 고르기가 나온다(03-flows 10)
+  const softwareId = softwareIds.length === 1 ? softwareIds[0] : undefined
   const personId = all ? pick(q.personId, people.map((p) => p.id)) : undefined
-  // 계정 상태 고르기와 필터 버튼(13-4). 버튼은 모든 계정을 보는 사람에게만 — 일반 임직원은 자기 계정만 본다
-  const view = all ? pick(q.view, VIEWS) : 'all'
+  // 계정 상태(R-36) — 여럿 고른다. 없으면 기본(활성 · 비활성), `ALL` 이면 셋 다
+  const statusRaw = listOf(q.status)
+  const statuses = statusRaw.includes('ALL') ? STATUSES : statusRaw.length === 0 ? STATUS_DEFAULT : pickMany(statusRaw, STATUSES)
+  // 필터 버튼(13-4 · 13-7). 버튼은 모든 계정을 보는 사람에게만 — 일반 임직원은 자기 계정만 본다
+  const viewRaw = listOf(q.view)
+  const views: View[] = !all || viewRaw.includes('all') ? [] : viewRaw.length === 0 ? VIEW_DEFAULT : pickMany(viewRaw, VIEWS)
+  const viewOp = pickOp(q.viewOp, true)
   const base: AccountFilter = {
     softwareId,
+    softwareIds: softwareIds.length > 1 ? softwareIds : undefined,
     personId,
-    status: pick(q.status, STATUSES),
-    includeReleased: q.status === 'ALL',
+    statuses,
   }
   const [rows, reclaim, personHolds, counts] = await Promise.all([
-    listAccounts(ctx, { ...base, needsCheck: view === undefined, adminOnly: view === 'admin' }),
+    listAccounts(ctx, { ...base, needsCheck: views.includes('check'), adminOnly: views.includes('admin'), viewOp }),
     all ? listReclaimPending(ctx) : Promise.resolve([]),
     // "계정 있음" 은 상태 필터와 무관하게 센다 — 표가 정지만 보여도 활성 계정은 있다.
     canWrite && personId ? listAccounts(ctx, { personId }) : Promise.resolve([]),
     all ? countAccountsByView(ctx, base) : Promise.resolve(null),
   ])
+  // 다른 줄의 고른 값 — 주소에는 기본과 다를 때만 적는다
+  const statusKeep = statuses.length === STATUSES.length ? ['ALL']
+    : statuses.length === STATUS_DEFAULT.length && STATUS_DEFAULT.every((v) => statuses.includes(v)) ? undefined : statuses
+  const viewKeep = {
+    view: views.length === 0 ? 'all' : views.length === 1 && views[0] === 'check' ? undefined : views,
+    viewOp: views.length > 1 && viewOp === 'and' ? 'and' : undefined,
+  }
+  const viewLabel: Record<View, string> = { check: ko.accountViewCheck, admin: ko.accountViewAdmin }
+  // 결과 문장(13-7) — 예: "확인 필요 AND 관리 전용 · AND 상태가 활성 OR 비활성 → 1건"
+  const sentence = all ? filterSentence([
+    { labels: views.map((v) => viewLabel[v]), op: viewOp },
+    { subject: ko.sentenceStatus, labels: statuses.map((st) => ko.accountStatus[st]), op: 'or' },
+    { subject: ko.sentenceSoftware, labels: softwareIds.map((id) => software.find((x) => x.id === id)!.name), op: 'or' },
+    { subject: ko.sentencePerson, labels: personId ? [people.find((p) => p.id === personId)!.name] : [], op: 'or' },
+  ], rows.length) : null
 
   // 좁힌 소프트웨어와 사람. 여러 건을 한 번에 다루는 묶음이 이 둘로 갈린다.
   const focusSoftware = software.find((s) => s.id === softwareId)
@@ -91,33 +124,25 @@ export default async function AccountListPage(props: {
       {reclaim.length > 0 && <ReclaimBlock rows={reclaim} canWrite={canWrite} />}
 
       {counts && (
-        // 필터 버튼(13-4) — 확인 필요(기본) · 전체 · 관리 전용. 확인 필요는 위 회수 대기와 같은 기준이다
+        // 필터 버튼(13-4 · 13-7) — 확인 필요(기본) · 전체 · 관리 전용. 확인 필요는 위 회수 대기와 같은 기준이다. 둘을 함께 고르면 OR · AND
         <StatusFilter
-          path={`/${locale}/accounts`} param="view" current={view ?? null} label={ko.accountTitle}
-          keep={{ softwareId: q.softwareId, personId: q.personId, status: q.status }}
+          path={`/${locale}/accounts`} param="view" selected={views} op={viewOp} overlappable
+          defaults={VIEW_DEFAULT} emptyToken="all" label={ko.accountTitle}
+          keep={{ softwareId: softwareIds, personId: q.personId, status: statusKeep }}
           items={[
-            { value: null, label: ko.accountViewCheck, count: counts.check },
-            { value: 'all', label: ko.filterAll, count: counts.all },
+            { value: 'check', label: ko.accountViewCheck, count: counts.check },
+            { value: null, label: ko.filterAll, count: counts.all },
             { value: 'admin', label: ko.accountViewAdmin, count: counts.admin },
           ]}
         />
       )}
 
       {all && (
-        // 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1)
+        // 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1). 체크 펼침 목록은 닫을 때 거른다
         <AutoFilter className="software__filter" label={ko.accountTitle}>
-          {view && <input type="hidden" name="view" value={view} />}
-          <div>
-            <label htmlFor="softwareId">{ko.colSoftware}</label>
-            <select id="softwareId" name="softwareId" defaultValue={q.softwareId ?? ''}>
-              <option value="">{ko.filterAll}</option>
-              {software.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <HiddenKeep keep={viewKeep} />
+          <CheckMenu name="softwareId" label={ko.colSoftware} allLabel={ko.filterAll} selected={softwareIds}
+            options={software.map((x) => ({ value: x.id, label: x.name }))} />
           <div>
             <label htmlFor="personId">{ko.colPerson}</label>
             <select id="personId" name="personId" defaultValue={q.personId ?? ''}>
@@ -129,20 +154,13 @@ export default async function AccountListPage(props: {
               ))}
             </select>
           </div>
-          <div>
-            <label htmlFor="status">{ko.colStatus}</label>
-            <select id="status" name="status" defaultValue={q.status ?? ''}>
-              <option value="">{ko.accountStatusDefault}</option>
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {ko.accountStatus[s]}
-                </option>
-              ))}
-              <option value="ALL">{ko.accountStatusAll}</option>
-            </select>
-          </div>
+          {/* 계정 상태 — 기본 활성 · 비활성(해제됨 제외). 다 풀면 전체(해제됨 포함) */}
+          <CheckMenu name="status" label={ko.colStatus} allLabel={ko.accountStatusAll} selected={statuses} emptyToken="ALL"
+            options={STATUSES.map((st) => ({ value: st, label: ko.accountStatus[st] }))} />
         </AutoFilter>
       )}
+
+      {sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}
 
       {canWrite && choices && (
         <div className="accounts__many">

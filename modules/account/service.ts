@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
+import type { FilterOp } from '@/core/domain/multi-filter'
 import { SYSTEM_CTX, type Ctx } from '@/core/domain/auth/ctx'
 import {
   canAcceptManager, canAssignManager, canDeleteSoftware, canManageAccount, canManageAccountOf, canManageJobGrade, canReadAllAccounts,
@@ -588,6 +589,14 @@ export type AccountFilter = {
   needsCheck?: boolean
   /** 필터 버튼 "관리 전용"(13-4) — 플랜 없이 좌석을 쓰지 않는 계정(03-flows 10, GWS 수퍼관리자 같은 것) */
   adminOnly?: boolean
+  /**
+   * 할 일 줄(확인 필요 · 관리 전용)의 묶음(03-decisions 13-7, R-36) — 한 계정이 둘을 함께 가질 수 있다(퇴사자가 쓰던 관리 전용 계정).
+   * 기본 OR. 둘 다 고르지 않았거나 하나만 골랐으면 뜻이 없다
+   */
+  viewOp?: FilterOp
+  /** 여러 개 고른 소프트웨어 · 계정 상태(R-36) — 값이 하나뿐인 줄이라 늘 OR. 하나만 받는 `softwareId` · `status` 와 함께 오면 둘 다 걸린다 */
+  softwareIds?: string[]
+  statuses?: AccountStatus[]
 }
 
 /** 계정 목록 필터 버튼의 건수(13-4) — 확인 필요 · 전체 · 관리 전용 */
@@ -598,6 +607,9 @@ export type AccountViewCounts = { check: number; all: number; admin: number }
  * `all` 이 아니면 자기 계정(공용 계정 목록이면 자기가 책임자인 것)으로 좁힌다 — 함정 27: 화면의 필터는 인가가 아니다.
  */
 function accountWhere(ctx: Ctx, f: AccountFilter, all: boolean): Prisma.SoftwareAccountWhereInput {
+  // 할 일 줄(13-4 · 13-7) — 한 줄 안은 OR(기본) 또는 AND, 줄 사이는 AND
+  const views = [...(f.needsCheck ? [RECLAIM_WHERE] : []), ...(f.adminOnly ? [ADMIN_ONLY_WHERE] : [])]
+  const statusGiven = Boolean(f.status) || (f.statuses?.length ?? 0) > 0
   return {
     AND: [
       {
@@ -605,7 +617,7 @@ function accountWhere(ctx: Ctx, f: AccountFilter, all: boolean): Prisma.Software
         ...(f.planId ? { planId: f.planId } : {}),
         ...(f.isShared !== undefined ? { isShared: f.isShared } : {}),
         ...(f.status ? { status: f.status } : {}),
-        ...(f.includeReleased || f.status ? {} : { status: { not: 'RELEASED' as const } }),
+        ...(f.includeReleased || statusGiven ? {} : { status: { not: 'RELEASED' as const } }),
         // USER 는 자기 계정만. 질의로 남의 id 를 넣어도 자기 것으로 덮는다. 공용 계정 목록에서는 자기가 책임자이거나 이관을
         // 기다리는 계정도 본다 — 그 계정의 관리 책임자다(07-permissions "공용 계정 — 계정 정보 보기", 단계 U-5b)
         ...(all
@@ -614,8 +626,9 @@ function accountWhere(ctx: Ctx, f: AccountFilter, all: boolean): Prisma.Software
             ? { OR: [{ sharedAccountResponsibleId: ctx.personId }, { sharedAccountResponsiblePendingId: ctx.personId }] }
             : { personId: ctx.personId }),
       },
-      ...(f.needsCheck ? [RECLAIM_WHERE] : []),
-      ...(f.adminOnly ? [ADMIN_ONLY_WHERE] : []),
+      ...(f.softwareIds?.length ? [{ softwareId: { in: f.softwareIds } }] : []),
+      ...(f.statuses?.length ? [{ status: { in: f.statuses } }] : []),
+      ...(f.viewOp === 'and' || views.length < 2 ? views : [{ OR: views }]),
     ],
   }
 }
@@ -1170,7 +1183,9 @@ const RECLAIM_WHERE = {
  * 계정 목록 필터 버튼의 건수(03-decisions 13-4). **목록과 같은 조건 · 같은 권한** — `listAccounts` 와 같은 `accountWhere` 를
  * 지나고 버튼 축(확인 필요 · 관리 전용)만 바꾼다. 계정 상태 고르기(기본 해제됨 제외)는 세 버튼에 똑같이 걸린다.
  */
-export async function countAccountsByView(ctx: Ctx, f: Omit<AccountFilter, 'needsCheck' | 'adminOnly'> = {}): Promise<AccountViewCounts> {
+export async function countAccountsByView(
+  ctx: Ctx, f: Omit<AccountFilter, 'needsCheck' | 'adminOnly' | 'viewOp'> = {},
+): Promise<AccountViewCounts> {
   requireRead(ctx)
   const sw = f.softwareId ? await prisma.software.findUnique({ where: { id: f.softwareId }, select: { managerId: true } }) : null
   const all = canReadAllAccounts(ctx) || (sw !== null && canManageAccountOf(ctx, sw))

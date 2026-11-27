@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { countText } from '@/core/domain/money-view'
 import { common } from '@/core/locales/ko'
 import { pageNumbers, type PageRange } from '@/core/domain/page-range'
+import { appendKeep, type QueryKeep } from '@/core/domain/multi-filter'
 import { PageSize } from './page-size'
 
 /**
@@ -17,7 +18,7 @@ export function Pager({ path, range, total, keep, sizes, size, defaultSize }: {
   range: PageRange
   total: number
   /** 그대로 들고 갈 거르기 조건 — 쪽 크기(`size`)도 여기에 */
-  keep: Record<string, string | undefined>
+  keep: QueryKeep
   /** 고를 수 있는 한 쪽 건수. 없으면 고르기 칸을 그리지 않는다 */
   sizes?: readonly number[]
   /** 지금 한 쪽 건수 */
@@ -26,8 +27,8 @@ export function Pager({ path, range, total, keep, sizes, size, defaultSize }: {
   defaultSize?: number
 }) {
   const href = (p: number) => {
-    const q = new URLSearchParams()
-    for (const [k, v] of Object.entries(keep)) if (k !== 'page' && v) q.set(k, v)
+    // 값 목록(여러 개 고른 필터, R-36)은 이름을 되풀이해 들고 간다
+    const q = appendKeep(new URLSearchParams(), keep, ['page'])
     if (p > 1) q.set('page', String(p))
     const s = q.toString()
     return s ? `${path}?${s}` : path

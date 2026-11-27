@@ -4,7 +4,8 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { countChangesByEntity, getChange, listChanges } from '@/core/app/record/change-log'
 import { common } from '@/core/locales/ko'
 import { PageHead } from '@/core/ui/page-head'
-import { StatusFilter } from '@/core/ui/status-filter'
+import { HiddenKeep, StatusFilter } from '@/core/ui/status-filter'
+import { appendKeep, filterSentence, pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { AutoFilter } from '@/core/ui/auto-filter'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
@@ -24,21 +25,27 @@ function Pre({ value }: { value: unknown }) {
 
 export default async function ChangesPage(props: {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ entity?: string; from?: string; to?: string; detail?: string }>
+  /** 대상 종류는 여럿 고른다(R-36) — `entity=a&entity=b`. 한 기록은 대상 종류가 하나라 늘 OR */
+  searchParams: Promise<{ entity?: QueryValue; from?: string; to?: string; detail?: string }>
 }) {
   const ctx = await requireCtx()
   const { locale } = await props.params
   const q = await props.searchParams
 
+  // 버튼이 된 대상 종류만 받는다 — 모르는 값은 무시한다(R-36)
+  const entities = pickMany(q.entity, Object.keys(ENTITY_LABEL))
   const [rows, counts] = await Promise.all([
-    listChanges(ctx, { entity: q.entity, from: q.from, to: q.to }),
+    listChanges(ctx, { entity: entities, from: q.from, to: q.to }),
     countChangesByEntity(ctx, { from: q.from, to: q.to }),
   ])
   const detail = q.detail ? await getChange(ctx, q.detail) : null
 
-  const qs = new URLSearchParams(
-    Object.entries({ entity: q.entity, from: q.from, to: q.to }).filter(([, v]) => v) as [string, string][],
-  )
+  // 목록 · 건수 · CSV 내보내기 · 펼치기가 같은 조건을 든다(04-ui "같은 조건 · 같은 권한")
+  const qs = appendKeep(new URLSearchParams(), { entity: entities, from: q.from, to: q.to })
+  // 결과 문장(13-7) — 건수는 버튼과 같은 조건으로 센 수의 합(목록은 최근 100건까지만 그린다)
+  const sentence = filterSentence([
+    { subject: '대상 종류가', labels: entities.map((e) => ENTITY_LABEL[e]!), op: 'or' },
+  ], entities.reduce((n, e) => n + (counts.byEntity[e] ?? 0), 0))
   const base = `/${locale}/settings/changes`
 
   return (
@@ -49,16 +56,16 @@ export default async function ChangesPage(props: {
         primary={<a className="btn" href={`/api/change-log/export?${qs.toString()}`}>CSV 내보내기</a>}
       />
 
-      {/* 대상 종류는 건수가 붙은 필터 버튼 — 누르면 곧바로 거른다(03-decisions S-1 · 13-5). 기간은 즉시 반영 폼 */}
+      {/* 대상 종류는 건수가 붙은 필터 버튼 — 누르면 곧바로 거른다(03-decisions S-1 · 13-5). 여럿 고르고 OR 로 잠근다(13-7). 기간은 즉시 반영 폼 */}
       <StatusFilter
-        path={base} param="entity" current={q.entity ?? null} label="대상 종류" keep={{ from: q.from, to: q.to }}
+        path={base} param="entity" selected={entities} label="대상 종류" keep={{ from: q.from, to: q.to }}
         items={[
           { value: null, label: '전체', count: counts.total },
           ...Object.entries(ENTITY_LABEL).map(([v, label]) => ({ value: v, label, count: counts.byEntity[v] ?? 0 })),
         ]}
       />
       <AutoFilter className="changes__filter" label="기간">
-        {q.entity && <input type="hidden" name="entity" value={q.entity} />}
+        <HiddenKeep keep={{ entity: entities }} />
         <div>
           <label htmlFor="from">시작일</label>
           <DateInput id="from" name="from" defaultValue={q.from ?? ''} />
@@ -68,6 +75,8 @@ export default async function ChangesPage(props: {
           <DateInput id="to" name="to" defaultValue={q.to ?? ''} />
         </div>
       </AutoFilter>
+
+      {sentence && <p className="filter-sentence" aria-label={common.filterOp.sentenceLabel}>{sentence}</p>}
 
       {rows.length === 0 ? (
         <p className="changes__empty">기간 안에 남은 변경이 없습니다. 기간을 넓혀 보세요.</p>

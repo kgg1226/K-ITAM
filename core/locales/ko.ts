@@ -65,6 +65,23 @@ export const common = {
   more: '더 보기',
   /** 필터 버튼 줄의 ⋯ — 0건인 버튼을 접어 둔 곳(03-decisions 13-2) */
   moreFilters: '0건인 필터 더 보기',
+  /**
+   * 필터 여러 개 고르기(03-decisions 13-7, R-36) — 말은 AND · OR 그대로(06-glossary), 처음 보이는 곳에 뜻을 붙인다.
+   * 줄 끝 전환 · 잠근 줄 · 체크 펼침 목록 · 결과 문장이 쓴다.
+   */
+  /** 결과 문장의 검색어 줄(R-36) — 예: '검색어 "abc"' */
+  sentenceSearch: '검색어',
+  filterOp: {
+    group: '묶음',
+    orName: 'OR — 하나라도 맞음',
+    andName: 'AND — 모두 맞음',
+    andLockedName: 'AND — 값이 하나뿐인 줄이라 쓸 수 없음',
+    help: '여러 개를 고르면 OR(하나라도 맞음) 또는 AND(모두 맞음)로 묶습니다. 줄과 줄 사이는 늘 AND 입니다.',
+    lockedHelp: '한 건이 값을 하나만 가지는 줄이라 OR(하나라도 맞음)로 묶습니다. AND 면 늘 0건입니다.',
+    menuNote: '여러 개를 고르면 OR(하나라도 맞음)로 묶습니다.',
+    menuMore: (first: string, rest: number) => `${first} 외 ${rest}`,
+    sentenceLabel: '고른 조건',
+  },
   /** 쪽 이동(core/ui/pager.tsx, 03-decisions S-5 · step-U U-12c) — 시안 Ex02 "24건 중 1–8 · 이전 1 2 3 다음" */
   pagerLabel: '쪽 이동',
   /** 한 쪽 건수 고르기(03-decisions 13-13) — 쪽 번호 옆 고르기 칸 */
@@ -262,6 +279,8 @@ export const inboxText = {
   help: '처리가 필요한 알림을 모아 표시합니다. 긴급 알림은 Slack으로도 발송됩니다.',
   unread: (n: number) => `안 읽음 ${n}`,
   filterKind: '종류',
+  /** 결과 문장의 줄 이름(R-36) */
+  sentenceKind: '종류가',
   filterAll: '전체',
   unreadOnly: '안 읽은 것만',
   /** 필터 버튼(03-decisions 13-5) */
