@@ -29,7 +29,7 @@ import type {
   AssetDetailDto, AssetPageDto, AssetRowDto, AttachmentDto, DashboardDto, IncidentStatus, ManagerCandidateDto, OpStatus, PersonAssetDto,
 } from './dto'
 import { actionsFor, daysUntil } from './rules'
-import { pageRange } from '@/core/domain/page-range'
+import { pageRange, sizeParam } from '@/core/domain/page-range'
 import { fields, holderOf, pickName } from './visibility'
 import { ko } from './locales/ko'
 
@@ -104,8 +104,10 @@ export type AssetFilter = {
 /** 자산 목록의 필터 버튼이 세는 것(03-decisions 13-2). `total` 은 "전체" — 폐기를 포함한다. */
 export type AssetStatusCounts = Record<'total' | OpStatus | 'LOST', number>
 
-/** 자산 목록 한 쪽의 건수 — 05-questions U12-9 (가) 권고 값. 답이 다르면 이 줄만 바꾼다. */
+/** 자산 목록 한 쪽의 기본 건수(03-decisions 13-13) */
 export const ASSET_PAGE_SIZE = 50
+/** 고를 수 있는 한 쪽 건수(03-decisions 13-13). 목록에 없는 값은 기본 건수로 둔다 — `size=100000` 으로 한 번에 전부 읽지 않게 */
+export const ASSET_PAGE_SIZES = [10, 25, 50, 100, 250, 500] as const
 
 /** 이번 달 1일부터 말일까지. 한국 달력 기준이다. */
 function monthRange(): { start: Date; end: Date } {
@@ -213,17 +215,21 @@ export async function listAssets(ctx: Ctx, filter: AssetFilter = {}): Promise<As
  * 자산 목록 한 쪽(03-decisions ⑩ S-5, step-U U-12c). **목록 · 필터 버튼 건수와 같은 조건 · 같은 권한**(`visibleFilter` · `where`)으로
  * 전체 건수를 세고 그 쪽만 읽는다 — 예전 화면은 앞 500건만 그리고 나머지를 알리지 않고 뺐다(05-questions U12-9).
  * 쪽 번호는 넘치면 마지막 쪽으로 붙인다(`pageRange`). 같은 자산번호 순이라 쪽을 넘겨도 줄이 겹치지 않는다(자산번호는 유일).
+ * 한 쪽 건수는 `ASSET_PAGE_SIZES` 가운데 하나만 받는다(13-13) — 화면이 거른 값을 여기서도 다시 거른다.
  */
-export async function listAssetPage(ctx: Ctx, filter: AssetFilter = {}, page = 1): Promise<AssetPageDto> {
+export async function listAssetPage(
+  ctx: Ctx, filter: AssetFilter = {}, page = 1, size: number = ASSET_PAGE_SIZE,
+): Promise<AssetPageDto> {
   requireRead(ctx)
   const { f, serial } = visibleFilter(ctx, filter)
   const w = where(f, serial)
+  const take = sizeParam(size, ASSET_PAGE_SIZES, ASSET_PAGE_SIZE)
   const total = await prisma.asset.count({ where: w })
-  const range = pageRange(total, ASSET_PAGE_SIZE, page)
+  const range = pageRange(total, take, page)
   const rows = await prisma.asset.findMany({
-    where: w, include: ROW_INCLUDE, orderBy: { assetNo: 'asc' }, skip: range.skip, take: ASSET_PAGE_SIZE,
+    where: w, include: ROW_INCLUDE, orderBy: { assetNo: 'asc' }, skip: range.skip, take,
   })
-  return { rows: await toRows(ctx, rows), total, range }
+  return { rows: await toRows(ctx, rows), total, range, size: take }
 }
 
 /**

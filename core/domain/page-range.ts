@@ -32,6 +32,15 @@ export function pageParam(v: string | undefined): number {
 }
 
 /**
+ * 주소의 `size` 글자를 한 쪽 건수로 — 고를 수 있는 값(`sizes`) 가운데 하나가 아니면 기본값(03-decisions 13-13).
+ * 목록에 없는 값을 그대로 받으면 `size=100000` 으로 한 번에 전부를 읽게 된다 — service 도 같은 목록으로 다시 거른다.
+ */
+export function sizeParam(v: string | number | undefined, sizes: readonly number[], fallback: number): number {
+  const n = Number(v)
+  return sizes.includes(n) ? n : fallback
+}
+
+/**
  * 쪽 이동 줄에 보일 번호. 처음 · 끝 · 지금 쪽 앞뒤 둘은 늘 보이고, 그 사이가 비면 `null`(…)로 한 칸에 접는다.
  * 일곱 쪽 이하이면 모두 보인다.
  */

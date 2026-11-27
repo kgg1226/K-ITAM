@@ -1,26 +1,33 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { BulkBar } from '@/core/ui/bulk-bar'
 import { showDate } from '@/core/ui/date'
 import type { AssetRowDto } from '../dto'
-import { dayClass, dayText } from '../rules'
+import { BULK_STATUS_ACTIONS, dayClass, dayText, type BulkStatusAction } from '../rules'
 import { ko } from '../locales/ko'
-import { sendAction } from './action-send'
+import { sendAction, type ActionBody } from './action-send'
 
 type Person = { id: string; name: string }
-type Outcome = { id: string; assetNo: string; ok: boolean; message?: string }
+/** 고른 자산 — id → 자산번호. 다른 쪽에서 고른 자산은 지금 표에 없으므로 결과에 보일 번호를 들고 있는다 */
+type Picked = Record<string, string>
+type Outcome = { id: string; assetNo: string; elsewhere: boolean; ok: boolean; message?: string }
+type Result = { label: string | null; outcomes: Outcome[] }
 
 /**
- * 자산 목록 표 — 행 선택 · 일괄 처리 막대(03-decisions ⑩ S-5, step-U U-12c, 시안 Ex02).
+ * 자산 목록 표 — 행 선택 · 일괄 처리 막대(03-decisions ⑩ S-5 · 13-10 ~ 13-13, step-U U-12c, 시안 Ex02).
  *
  * - 체크칸은 **동작을 할 수 있는 자산**(`canAct` — `asset` 수정 또는 그 자산의 관리 책임자)에만 그린다. 하나도 없으면 체크칸 열이 없다.
- * - 고르는 범위는 **지금 쪽 안**이다 — 쪽을 넘기거나 거르기를 바꾸면 화면이 새로 그려져 선택이 풀린다(05-questions U12-9 (가) 권고).
- * - 막대의 단추는 지금 **사용자 지정** 하나다. 상태 변경 · 위치 변경 · 선택 항목 내보내기는 U12-6 ~ U12-8 의 답을 기다린다.
- * - 일괄 처리는 **건마다** 동작 api 를 부르고(한 건 = 트랜잭션 하나), 한 대가 막혀도 나머지는 처리한 뒤 건별 결과를 보인다.
- *   막힌 자산은 고른 채로 남겨 이유를 보고 다시 할 수 있게 한다.
+ * - **고른 행은 쪽을 넘겨도 남는다**(13-13) — 쪽 이동 · 쪽 크기 바꾸기는 같은 화면을 다시 그릴 뿐이라 이 상태가 남는다.
+ *   막대에 "다른 쪽에서 고른 m대 포함" 을 보인다. **거르기를 바꾸면 선택이 풀린다** — 목록(`asset-list.tsx`)이 거르기 조건으로 열쇠를 준다.
+ *   머리 체크칸은 **지금 쪽**의 고를 수 있는 줄만 고르고 푼다.
+ * - 막대의 단추: **사용자 지정**(사람 하나) · **상태 변경**(회수 접수 · 초기화 완료 · 수리 입고 · 수리 완료 — 폐기 없음, 13-10).
+ *   위치 변경은 없다(13-11). 선택 항목 내보내기는 내보내기 화면(U-12i)을 만들 때 더한다(13-12).
+ * - 일괄 처리는 **건마다** 동작 api 를 부르고(한 건 = 트랜잭션 하나, 권한 · 시작할 수 있는 상태는 api 가 건마다 본다),
+ *   한 대가 막혀도 나머지는 처리한 뒤 **건별 결과를 자산번호로** 보인다 — 다른 쪽에서 고른 자산은 지금 표에 없어서다.
+ *   막힌 자산은 고른 채로 남겨 까닭을 보고 다시 할 수 있게 한다.
  */
 export function AssetTable({ rows, locale, people }: {
   rows: AssetRowDto[]
@@ -31,134 +38,206 @@ export function AssetTable({ rows, locale, people }: {
   const router = useRouter()
   const pickable = rows.filter((r) => r.canAct)
   const selectable = pickable.length > 0
-  const [picked, setPicked] = useState<string[]>([])
-  const [assignOpen, setAssignOpen] = useState(false)
+  const [picked, setPicked] = useState<Picked>({})
+  const [open, setOpen] = useState<'assign' | 'status' | null>(null)
   const [holderId, setHolderId] = useState('')
+  const [action, setAction] = useState<BulkStatusAction | ''>('')
+  // 사용자가 없는 수리 건도 있으므로 회수 절차 쪽을 먼저 둔다 — 사용 중으로 돌리려면 사용자가 있어야 한다
+  const [repairTo, setRepairTo] = useState<'IN_USE' | 'WIPE_REQUIRED'>('WIPE_REQUIRED')
   const [progress, setProgress] = useState<{ done: number; all: number } | null>(null)
-  const [outcomes, setOutcomes] = useState<Outcome[]>([])
+  const [result, setResult] = useState<Result | null>(null)
 
-  // 다시 그려진 뒤(router.refresh) 사라진 줄은 선택에서 뺀다
-  const pickedHere = picked.filter((id) => pickable.some((r) => r.id === id))
-  const allPicked = selectable && pickable.every((r) => pickedHere.includes(r.id))
-  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
-  const toggleAll = () => setPicked(allPicked ? [] : pickable.map((r) => r.id))
-  const clear = () => { setPicked([]); setAssignOpen(false); setHolderId('') }
+  // 다시 그려진 뒤(router.refresh) 지금 쪽에서 동작할 수 없게 된 줄은 선택에서 뺀다. 다른 쪽 줄은 api 가 건마다 다시 본다
+  const here = new Set(rows.map((r) => r.id))
+  const blocked = new Set(rows.filter((r) => !r.canAct).map((r) => r.id))
+  const ids = Object.keys(picked).filter((id) => !blocked.has(id))
+  const elsewhere = ids.filter((id) => !here.has(id)).length
+  const onPage = pickable.filter((r) => r.id in picked).length
+  const allPicked = selectable && onPage === pickable.length
+  const head = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (head.current) head.current.indeterminate = onPage > 0 && !allPicked }, [onPage, allPicked])
 
-  async function assign() {
-    if (!holderId) return
-    const targets = rows.filter((r) => pickedHere.includes(r.id))
+  const toggle = (r: AssetRowDto) => setPicked((p) => {
+    const n = { ...p }
+    if (r.id in n) delete n[r.id]
+    else n[r.id] = r.assetNo
+    return n
+  })
+  // 지금 쪽만 — 다른 쪽에서 고른 자산은 건드리지 않는다
+  const toggleAll = () => setPicked((p) => {
+    const n = { ...p }
+    for (const r of pickable) {
+      if (allPicked) delete n[r.id]
+      else n[r.id] = r.assetNo
+    }
+    return n
+  })
+  const close = () => { setOpen(null); setHolderId(''); setAction('') }
+  const clear = () => { setPicked({}); close() }
+
+  async function run(body: ActionBody, label: string | null) {
+    const targets = ids
+      .map((id) => ({ id, assetNo: picked[id]!, elsewhere: !here.has(id) }))
+      .sort((a, b) => a.assetNo.localeCompare(b.assetNo))
     const out: Outcome[] = []
-    setOutcomes([])
-    for (const [i, r] of targets.entries()) {
+    setResult(null)
+    for (const [i, t] of targets.entries()) {
       setProgress({ done: i, all: targets.length })
-      const res = await sendAction(r.id, { action: 'ASSIGN', holderId })
-      out.push(res.ok ? { id: r.id, assetNo: r.assetNo, ok: true } : { id: r.id, assetNo: r.assetNo, ok: false, message: res.message })
+      const res = await sendAction(t.id, body)
+      out.push(res.ok ? { ...t, ok: true } : { ...t, ok: false, message: res.message })
     }
     setProgress(null)
-    setOutcomes(out)
-    const failed = out.filter((o) => !o.ok).map((o) => o.id)
-    setPicked(failed)
-    if (failed.length === 0) { setAssignOpen(false); setHolderId('') }
+    setResult({ label, outcomes: out })
+    const failed = out.filter((o) => !o.ok)
+    setPicked(Object.fromEntries(failed.map((o) => [o.id, o.assetNo])))
+    if (failed.length === 0) close()
     router.refresh()
   }
 
-  const ok = outcomes.filter((o) => o.ok).length
-  const failed = outcomes.filter((o) => !o.ok)
+  const runStatus = () => {
+    if (!action) return
+    const body: ActionBody = action === 'REPAIR_OUT' ? { action, repairTo } : { action }
+    const label = action === 'REPAIR_OUT' ? `${ko.action.REPAIR_OUT}(${ko.opStatus[repairTo]})` : ko.action[action]
+    return run(body, label)
+  }
+
+  const done = result?.outcomes.filter((o) => o.ok) ?? []
+  const failed = result?.outcomes.filter((o) => !o.ok) ?? []
+  const noText = (o: Outcome) => (o.elsewhere ? `${o.assetNo} · ${ko.bulkOtherPage}` : o.assetNo)
+  const busy = progress !== null
 
   return (
     <>
-      {pickedHere.length > 0 && (
-        <BulkBar count={pickedHere.length} onClear={clear}>
-          {people && people.length > 0 && !assignOpen && (
-            <button type="button" className="btn" onClick={() => setAssignOpen(true)}>{ko.bulkAssign}</button>
+      {ids.length > 0 && (
+        <BulkBar count={ids.length} note={elsewhere > 0 ? ko.bulkElsewhere(elsewhere) : undefined} onClear={clear}>
+          {open === null && people && people.length > 0 && (
+            <button type="button" className="btn" onClick={() => setOpen('assign')}>{ko.bulkAssign}</button>
           )}
-          {people && assignOpen && (
+          {open === null && (
+            <button type="button" className="btn" onClick={() => setOpen('status')}>{ko.bulkStatus}</button>
+          )}
+          {open === 'assign' && people && (
             <span className="bulk-bar__form">
               <label htmlFor="bulk-holder" className="sr-only">{ko.bulkAssignTo}</label>
-              <select id="bulk-holder" value={holderId} onChange={(e) => setHolderId(e.target.value)} disabled={progress !== null}>
+              <select id="bulk-holder" value={holderId} onChange={(e) => setHolderId(e.target.value)} disabled={busy}>
                 <option value="">{ko.bulkAssignPick}</option>
                 {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
-              <button type="button" className="btn btn--primary" disabled={!holderId || progress !== null} onClick={assign}>
+              <button type="button" className="btn btn--primary" disabled={!holderId || busy}
+                onClick={() => run({ action: 'ASSIGN', holderId }, null)}>
                 {ko.bulkAssignRun}
               </button>
-              <button type="button" className="btn" disabled={progress !== null} onClick={() => { setAssignOpen(false); setHolderId('') }}>
-                {ko.cancel}
+              <button type="button" className="btn" disabled={busy} onClick={close}>{ko.cancel}</button>
+            </span>
+          )}
+          {open === 'status' && (
+            <span className="bulk-bar__form">
+              <label htmlFor="bulk-action" className="sr-only">{ko.bulkStatusTo}</label>
+              <select id="bulk-action" value={action} disabled={busy}
+                onChange={(e) => setAction(e.target.value as BulkStatusAction | '')}>
+                <option value="">{ko.bulkStatusPick}</option>
+                {BULK_STATUS_ACTIONS.map((a) => <option key={a} value={a}>{ko.action[a]}</option>)}
+              </select>
+              {action === 'REPAIR_OUT' && (
+                <>
+                  <label htmlFor="bulk-repair-to" className="sr-only">{ko.repairTo}</label>
+                  <select id="bulk-repair-to" value={repairTo} disabled={busy}
+                    onChange={(e) => setRepairTo(e.target.value as 'IN_USE' | 'WIPE_REQUIRED')}>
+                    <option value="WIPE_REQUIRED">{ko.opStatus.WIPE_REQUIRED}</option>
+                    <option value="IN_USE">{ko.opStatus.IN_USE}</option>
+                  </select>
+                </>
+              )}
+              <button type="button" className="btn btn--primary" disabled={!action || busy} onClick={runStatus}>
+                {ko.bulkStatusRun}
               </button>
+              <button type="button" className="btn" disabled={busy} onClick={close}>{ko.cancel}</button>
             </span>
           )}
         </BulkBar>
       )}
-      {assignOpen && pickedHere.length > 0 && <p className="form-help">{ko.bulkAssignHelp}</p>}
+      {open === 'assign' && ids.length > 0 && <p className="form-help">{ko.bulkAssignHelp}</p>}
+      {open === 'status' && ids.length > 0 && (
+        <p className="form-help">{ko.bulkStatusHelp}{action === 'WIPE_DONE' ? ` ${ko.wipeNote}` : ''}</p>
+      )}
       <div role="status" className="bulk-result">
         {progress && <p className="form-help">{ko.bulkRunning(progress.done, progress.all)}</p>}
-        {ok > 0 && <p className="field-done">{ko.bulkDone(ok)}</p>}
-        {failed.length > 0 && (
-          <div className="field-error">
-            <p>{ko.bulkFailed(failed.length)}</p>
+        {result && done.length > 0 && (
+          <div className="field-done">
+            <p>{result.label === null ? ko.bulkDone(done.length) : ko.bulkStatusDone(result.label, done.length)}</p>
             <ul className="bulk-result__list">
-              {failed.map((o) => <li key={o.id}>{ko.bulkFailedOne(o.assetNo, o.message ?? ko.failed)}</li>)}
+              {done.map((o) => <li key={o.id}>{noText(o)}</li>)}
+            </ul>
+          </div>
+        )}
+        {result && failed.length > 0 && (
+          <div className="field-error">
+            <p>{result.label === null ? ko.bulkFailed(failed.length) : ko.bulkStatusFailed(failed.length)}</p>
+            <ul className="bulk-result__list">
+              {failed.map((o) => <li key={o.id}>{ko.bulkFailedOne(noText(o), o.message ?? ko.failed)}</li>)}
             </ul>
           </div>
         )}
       </div>
 
-      <div className="assets__scroll">
-        <table className={selectable ? 'assets__table assets__table--pick' : 'assets__table'}>
-          <thead>
-            <tr>
-              {selectable && (
-                <th className="assets__pick">
-                  <input type="checkbox" checked={allPicked} onChange={toggleAll} aria-label={ko.pickAllAssets} />
-                </th>
-              )}
-              <th>{ko.colNo}</th><th>{ko.colName}</th><th>{ko.colClass}</th>
-              <th>{ko.colHolder}</th><th>{ko.colOpStatus}</th><th>{ko.colTags}</th>
-              <th>{ko.colWarranty}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => {
-              const on = pickedHere.includes(r.id)
-              return (
-                <tr key={r.id} className={on ? 'is-picked' : undefined}>
-                  {selectable && (
-                    <td className="assets__pick">
-                      {r.canAct && (
-                        <input type="checkbox" checked={on} onChange={() => toggle(r.id)} aria-label={ko.pickAsset(r.assetNo)} />
-                      )}
-                    </td>
-                  )}
-                  <td className="assets__no">
-                    <Link href={`/${locale}/assets/${r.id}`}>{r.assetNo}</Link>
-                  </td>
-                  <td>{r.name}</td>
-                  <td>{r.classPath}</td>
-                  {/* 숨김이면 칸이 오지 않는다 — 본인 자산만 이름이 있다 */}
-                  <td>{r.holderName ?? ''}</td>
-                  <td>
-                    <span className={`chip chip--${r.opStatus.toLowerCase()}`}>{ko.opStatus[r.opStatus]}</span>
-                  </td>
-                  <td>
-                    {r.incidentStatus !== 'NONE' && (
-                      <span className={`chip chip--${r.incidentStatus.toLowerCase()}`}>{ko.incidentStatus[r.incidentStatus]}</span>
+      {rows.length === 0 ? <p className="assets__empty">{ko.listEmpty}</p> : (
+        <div className="assets__scroll">
+          <table className={selectable ? 'assets__table assets__table--pick' : 'assets__table'}>
+            <thead>
+              <tr>
+                {selectable && (
+                  <th className="assets__pick">
+                    <input ref={head} type="checkbox" checked={allPicked} onChange={toggleAll} aria-label={ko.pickAllAssets} />
+                  </th>
+                )}
+                <th>{ko.colNo}</th><th>{ko.colName}</th><th>{ko.colClass}</th>
+                <th>{ko.colHolder}</th><th>{ko.colOpStatus}</th><th>{ko.colTags}</th>
+                <th>{ko.colWarranty}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => {
+                const on = r.canAct && r.id in picked
+                return (
+                  <tr key={r.id} className={on ? 'is-picked' : undefined}>
+                    {selectable && (
+                      <td className="assets__pick">
+                        {r.canAct && (
+                          <input type="checkbox" checked={on} onChange={() => toggle(r)} aria-label={ko.pickAsset(r.assetNo)} />
+                        )}
+                      </td>
                     )}
-                    {r.auditUnchecked && <span className="tag">{ko.auditTag}</span>}
-                  </td>
-                  <td className="assets__num">
-                    {r.warrantyUntil ? (
-                      <>
-                        {showDate(r.warrantyUntil)}
-                        <small className={`dday ${dayClass(r.warrantyDays)}`}>{dayText(r.warrantyDays, ko.warrantyEnded)}</small>
-                      </>
-                    ) : ''}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+                    <td className="assets__no">
+                      <Link href={`/${locale}/assets/${r.id}`}>{r.assetNo}</Link>
+                    </td>
+                    <td>{r.name}</td>
+                    <td>{r.classPath}</td>
+                    {/* 숨김이면 칸이 오지 않는다 — 본인 자산만 이름이 있다 */}
+                    <td>{r.holderName ?? ''}</td>
+                    <td>
+                      <span className={`chip chip--${r.opStatus.toLowerCase()}`}>{ko.opStatus[r.opStatus]}</span>
+                    </td>
+                    <td>
+                      {r.incidentStatus !== 'NONE' && (
+                        <span className={`chip chip--${r.incidentStatus.toLowerCase()}`}>{ko.incidentStatus[r.incidentStatus]}</span>
+                      )}
+                      {r.auditUnchecked && <span className="tag">{ko.auditTag}</span>}
+                    </td>
+                    <td className="assets__num">
+                      {r.warrantyUntil ? (
+                        <>
+                          {showDate(r.warrantyUntil)}
+                          <small className={`dday ${dayClass(r.warrantyDays)}`}>{dayText(r.warrantyDays, ko.warrantyEnded)}</small>
+                        </>
+                      ) : ''}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </>
   )
 }

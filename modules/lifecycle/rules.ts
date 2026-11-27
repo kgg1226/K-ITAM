@@ -43,6 +43,14 @@ export function actionsFor(
 }
 
 /**
+ * 자산 목록 일괄 처리의 "상태 변경" 에 둘 동작(03-decisions 13-10) — 회수 접수 · 초기화 완료 · 수리 입고 · 수리 완료.
+ * **폐기는 넣지 않는다** — 되돌릴 수 없어 자산 상세에서 한 대씩, 자산번호 · 시리얼을 다시 적어 확인한다(13-10, R-35).
+ * 할당은 막대의 "사용자 지정" 이 따로 맡는다(사람을 골라야 하므로).
+ */
+export const BULK_STATUS_ACTIONS = ['RETURN', 'WIPE_DONE', 'REPAIR_IN', 'REPAIR_OUT'] as const satisfies readonly AssetAction[]
+export type BulkStatusAction = (typeof BULK_STATUS_ACTIONS)[number]
+
+/**
  * 자산 상세의 등급 출처 문구(리뷰 R-33). `ciaSource` 만 보면 등록 때 기본값(`INHERITED`)인 재고 자산도 "직무에서 물려받음" 이 된다.
  *
  * | 출처 | 물려준 직무 | 문구 |

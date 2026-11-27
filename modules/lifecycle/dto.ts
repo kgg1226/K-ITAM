@@ -34,6 +34,8 @@ export type AssetPageDto = {
   rows: AssetRowDto[]
   total: number
   range: PageRange
+  /** 실제로 쓴 한 쪽 건수 — 목록에 없는 값을 받았으면 기본 건수(03-decisions 13-13) */
+  size: number
 }
 
 export type AssetEventDto = {
