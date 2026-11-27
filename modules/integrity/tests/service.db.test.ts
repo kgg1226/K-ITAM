@@ -267,12 +267,32 @@ describe('운영 상태·사용자 — 전이표로 한 단계만', () => {
     expect(await prisma.asset.count({ where: { serial: 'S-NEW' } })).toBe(0)
   })
 
-  it('이미 폐기한 자산에 "폐기" 를 다시 적어도 같은 오류다', async () => {
+  it('이미 폐기한 자산에 "폐기" 를 다시 적으면 상태는 바뀜 없음 — 폐기 안내 오류가 아니다(리뷰 51 둘째 판)', async () => {
     const a = await pc('노트북', 'S-A')
     await disposeAsset(a)
-    const row = (await getImportPreview(su, await upload(['자산번호,운영 상태', `${a.assetNo},폐기`], su))).rows[0]!
+    const before = (await eventsOf(a.id)).map((e) => e.type)
+    for (const status of ['폐기', 'DISPOSED']) {
+      const id = await upload(['자산번호,운영 상태', `${a.assetNo},${status}`], su)
+      const row = (await getImportPreview(su, id)).rows[0]!
+      expect(row.errors).not.toContain(DISPOSE_NOT_IMPORTED)
+      expect(row.action).toBeNull()
+      // 폐기한 자산을 맞히는 행은 R-35 전과 같이 "고칠 수 없습니다" 로 막힌다 — 그대로 둔다(PR #111 리뷰 51 둘째 판 답에 적음)
+      expect(row.errors).toEqual(['폐기된 자산은 고칠 수 없습니다.'])
+      await apply(id, su)
+    }
+    expect((await assetOf(a.id)).opStatus).toBe('DISPOSED')
+    expect((await eventsOf(a.id)).map((e) => e.type)).toEqual(before)
+  })
+
+  it('폐기한 자산에 다른 상태를 적으면 오류이고 자산은 그대로다', async () => {
+    const a = await pc('노트북', 'S-A')
+    await disposeAsset(a)
+    const id = await upload(['자산번호,운영 상태', `${a.assetNo},재고`], su)
+    const row = (await getImportPreview(su, id)).rows[0]!
     expect(row.kind).toBe('ERROR')
-    expect(row.errors).toContain(DISPOSE_NOT_IMPORTED)
+    expect(row.errors).not.toContain(DISPOSE_NOT_IMPORTED)
+    await apply(id, su)
+    expect((await assetOf(a.id)).opStatus).toBe('DISPOSED')
   })
 })
 
