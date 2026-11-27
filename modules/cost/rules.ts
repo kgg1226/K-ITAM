@@ -1,6 +1,7 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
 // 월 환산을 나누는 규칙이 여기 있다 — DB 없이 돌려 확인할 수 있어야 한다.
 import { DAY_RE } from '@/core/domain/day'
+import { showDate } from '@/core/ui/date'
 import type { ContractCycle, PlanRenewalDto } from './dto'
 
 /** 'YYYY-MM-DD' → 'YYYY-MM' */
@@ -265,10 +266,12 @@ export function lastDayOf(period: string): string {
   return `${period}-${String(d).padStart(2, '0')}`
 }
 
-/** 라벨의 날짜 — "26.11.01~27.10.31"(03-flows 13 "연 비용 (YY.MM.DD~YY.MM.DD 예상금액)"). */
+/**
+ * 라벨의 날짜 — "2026/11/01~2027/10/31"(03-flows 13 "연 비용 (YYYY/MM/DD~YYYY/MM/DD 예상금액)").
+ * 날짜 꼴은 화면 날짜 표기 하나(`showDate`, design-system "날짜" · 03-decisions 9-5)를 따른다 — 여기서 따로 자르지 않는다.
+ */
 export function windowLabel(months: readonly string[]): string {
-  const short = (day: string) => `${day.slice(2, 4)}.${day.slice(5, 7)}.${day.slice(8, 10)}`
-  return `${short(`${months[0]}-01`)}~${short(lastDayOf(months[months.length - 1]!))}`
+  return `${showDate(`${months[0]}-01`)}~${showDate(lastDayOf(months[months.length - 1]!))}`
 }
 
 // ── 여러 대상을 덮는 계약 (U7-3 (가)) ─────────────────────────────

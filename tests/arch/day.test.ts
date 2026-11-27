@@ -252,6 +252,59 @@ describe('화면에서 브라우저 날짜 칸을 쓰지 않는다 — DateInput
 })
 
 /**
+ * 화면 날짜 꼴은 yyyy/mm/dd 하나다(design-system "날짜", 03-decisions 9-5, 리뷰 49).
+ *
+ * 시안 v1.6 의 `26.11.01`(YY.MM.DD) 꼴과 "2026년 11월" 꼴이 비용 카드 라벨에 남아 있었다 — 날짜를 손으로 잘라 붙이면
+ * `showDate` 를 거치지 않아 꼴이 갈라진다. 소스(테스트 · 주석 줄 빼고)에서 세 모양을 찾는다.
+ *
+ * | 모양 | 예 |
+ * |---|---|
+ * | YY.MM.DD 글자 그대로 | `'26.11.01'` |
+ * | 끼운 값 셋을 점으로 이은 템플릿 — 날짜를 잘라 YY.MM.DD 로 붙이는 모양 | `` `${d.slice(2, 4)}.${d.slice(5, 7)}.${d.slice(8, 10)}` `` |
+ * | 연 · 월을 한글로 붙인 꼴(글자 그대로이거나 끼운 값) | `'2026년 11월'` · `` `${y}년 ${m}월` `` |
+ *
+ * 화면 글자는 `core/ui/date.ts` 의 `showDate` 로 적는다(`2026/11/01`, 달은 `2026/11`).
+ * 날짜를 일부러 다른 꼴로 적어야 하는 곳이 생기면 여기 예외를 두지 말고 먼저 design-system 을 고친다.
+ */
+describe('화면 날짜에 YY.MM.DD · YYYY년 M월 꼴이 없다 — showDate 하나', () => {
+  const files = walk(ROOT)
+  const SHAPES: { name: string; re: RegExp }[] = [
+    { name: 'YY.MM.DD 글자', re: /(?<![\d./])\d{2}\.\d{2}\.\d{2}(?![\d.])/ },
+    { name: '끼운 값 셋을 점으로 이음', re: /\$\{[^}]+\}\.\$\{[^}]+\}\.\$\{[^}]+\}/ },
+    { name: 'YYYY년 M월', re: /(?:\d{4}|\$\{[^}]+\})년\s*(?:\d{1,2}|\$\{[^}]+\})월/ },
+  ]
+  const hit = (text: string) => SHAPES.filter((x) => x.re.test(text)).map((x) => x.name)
+
+  it('가드가 빈 것을 보고 있지 않다', () => {
+    expect(files.length, '검사할 소스를 못 찾았다').toBeGreaterThan(50)
+    expect(files.map(rel)).toContain('core/ui/date.ts')
+    // 리뷰 49 에서 고친 모양 셋을 잡는다 — 못 잡으면 정규식이 틀렸다
+    expect(hit("'26.11.01~27.10.31'")).toEqual(['YY.MM.DD 글자'])
+    expect(hit('`${day.slice(2, 4)}.${day.slice(5, 7)}.${day.slice(8, 10)}`')).toEqual(['끼운 값 셋을 점으로 이음'])
+    expect(hit('`${Number(period.slice(0, 4))}년 ${Number(period.slice(5, 7))}월 기준`')).toEqual(['YYYY년 M월'])
+    expect(hit("'2026년 11월 기준'")).toEqual(['YYYY년 M월'])
+    // 날짜가 아닌 것은 잡지 않는다 — IP · 버전 · 금액 소수 · 보관 연수 · 정한 꼴
+    for (const ok of ["'192.168.10.10'", "'10.0.0.1'", "'v1.10.20'", '`${int}.${frac}`', '`보관 ${n}년`', "'2026/11/01~2027/10/31'", "'2026/11 기준'"]) {
+      expect(hit(ok), ok).toEqual([])
+    }
+  })
+
+  it('소스에 세 모양이 없다', () => {
+    const bad: string[] = []
+    for (const f of files) {
+      readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+        // 주석 줄(문서 주석 · //)은 설명이라 뺀다
+        const t = line.trim()
+        if (t.startsWith('*') || t.startsWith('//') || t.startsWith('/*')) return
+        const names = hit(line)
+        if (names.length > 0) bad.push(`${rel(f)}:${i + 1}  [${names.join(', ')}]  ${t}`)
+      })
+    }
+    expect(bad, '화면 날짜는 core/ui/date.ts 의 showDate 로 적는다 — yyyy/mm/dd, 달은 yyyy/mm').toEqual([])
+  })
+})
+
+/**
  * 화면 머리는 조각 하나다(03-decisions S-2, step-U U-12a 완료 조건 3-1) — `<h1>` 은 `core/ui/page-head.tsx` 에만 둔다.
  * 머리를 화면마다 따로 그리면 주 버튼이 둘이 되거나 ⋯ 가 빠져도 아무 검사도 모른다.
  * 앱 뼈대 밖의 카드 화면 둘(로그인 · 비밀번호 변경)은 머리가 없어 뺀다.
