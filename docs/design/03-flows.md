@@ -189,6 +189,19 @@ SSO 전환 시: SSO 설정 → 신규 최고 관리자 지정 → **신규 계�
 - `REPAIR` 에 들어가도 `holderId` 와 등급은 그대로 둔다. 수리 중에도 그 사람의 자산이고 디스크의 데이터도 남아 있다.
 - `DISPOSED` 에서 나가는 길은 없다. 되살리려면 새 자산으로 등록한다.
 - **사고 상태는 운영 상태와 독립이다.** `incidentStatus = LOST` 여도 `opStatus` 는 그대로다.
+- **칸의 이름이 그 길을 가는 동작이다.** 전이표가 허락하는 길이라도 그 칸의 동작이 아니면 막는다. `REPAIR → IN_USE` 는
+  "수리 완료 · 반납" 이므로 수리 중인 자산에 **할당**하지 않는다 — 통과하면 초기화 없이 다른 사람에게 넘어간다(리뷰 50 에서
+  자산 목록의 일괄 지정으로 화면에서 닿는 것을 찾아 막음). 동작마다 시작할 수 있는 상태는 `core/domain/asset/rules.ts` 의
+  `ACTION_FROM` 이 정본이고, 자산 상세의 단추(`actionsFor`)와 전이 오류 문구가 그 표에서 나온다.
+
+  | 동작 | 시작할 수 있는 상태 |
+  |---|---|
+  | 할당 `ASSIGN` | `IN_STOCK` (사고 상태가 없을 때) |
+  | 회수 접수 `RETURN` | `IN_USE` |
+  | 초기화 완료 `WIPE_DONE` | `WIPE_REQUIRED` |
+  | 수리 입고 `REPAIR_IN` | `IN_STOCK` · `IN_USE` · `WIPE_REQUIRED` |
+  | 수리 완료 `REPAIR_OUT` | `REPAIR` |
+  | 폐기 `DISPOSE` | `IN_STOCK` · `WIPE_REQUIRED` |
 
 ### 자산번호를 바꿀 때 (2026-11-18, 03-decisions 6-1)
 

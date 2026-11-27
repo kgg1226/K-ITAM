@@ -20,7 +20,7 @@ import type {
   Cia, CiaCriteria, CriteriaDto, Grade, GradeImpactDto, JobRoleDto, OrgNodeDto, PersonDetailDto, PersonDto, PersonStatus,
 } from './dto'
 import {
-  REVERT_REASON_MAX, canChangeStatus, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, retainUntilFrom,
+  REVERT_REASON_MAX, canChangeStatus, statusDenied, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, retainUntilFrom,
 } from './rules'
 import type { SearchHit } from '@/core/slots'
 import { ko } from './locales/ko'
@@ -109,7 +109,7 @@ export async function listPersonHits(ctx: Ctx, q: string, limit: number): Promis
   return rows.map((p) => ({
     kind: 'person', id: p.id, label: p.name, href: `/people/${p.id}`,
     sub: [p.org?.name ?? '', seeJob ? p.jobRole?.name ?? '' : ''].filter(Boolean).join(' · '),
-    ...(p.status !== 'ACTIVE' ? { tag: ko.statusLabel[p.status] } : {}),
+    ...(p.status !== 'ACTIVE' ? { tag: ko.personStatus[p.status] } : {}),
   }))
 }
 
@@ -268,7 +268,7 @@ export async function changePersonStatus(
     if (!before) throw new NotFound(input.id)
 
     if (!canChangeStatus(before.status as PersonStatus, input.status)) {
-      throw new Conflict(`${before.status} 에서 ${input.status} 로는 바꿀 수 없습니다.`)
+      throw statusDenied(before.status as PersonStatus, input.status)
     }
     if (input.status === 'LEFT' && !canMarkLeft(before._count.assets)) {
       throw new Conflict(
