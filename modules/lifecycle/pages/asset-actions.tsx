@@ -113,27 +113,32 @@ export function AssetActions({
       {open === 'DISPOSE' && (
         <div className="actions__panel actions__panel--dispose" role="group" aria-label={ko.action.DISPOSE}>
           <p><strong>{ko.disposeNote}</strong> {ko.disposeConfirmHelp}</p>
-          <label htmlFor="dispose-no">{ko.disposeConfirmNo}</label>
-          <input id="dispose-no" className="mono" value={typedNo} autoComplete="off" placeholder={assetNo}
-            onChange={(e) => setTypedNo(e.target.value)} />
+          {/* 칸마다 이름표를 위에 둔다 — 이름표와 칸이 다른 줄로 갈리지 않게 */}
+          <div className="actions__field">
+            <label htmlFor="dispose-no">{ko.disposeConfirmNo}</label>
+            <input id="dispose-no" className="mono" value={typedNo} autoComplete="off" placeholder={assetNo}
+              onChange={(e) => setTypedNo(e.target.value)} />
+          </div>
           {serial && (
-            <>
+            <div className="actions__field">
               <label htmlFor="dispose-serial">{ko.disposeConfirmSerial}</label>
               <input id="dispose-serial" className="mono" value={typedSerial} autoComplete="off"
                 onChange={(e) => setTypedSerial(e.target.value)} />
-            </>
+            </div>
           )}
-          <label htmlFor="dispose-reason">{ko.disposeReason}</label>
-          <input id="dispose-reason" value={reason} maxLength={DISPOSE_REASON_MAX} placeholder={ko.disposeReasonHint}
-            onChange={(e) => setReason(e.target.value)} />
-          {/* 무엇이 덜 맞는지 — 적기 시작한 뒤에만 보인다 */}
-          {(typedNo || typedSerial || reason) && disposeBad && <p className="form-help">{disposeBad}</p>}
+          <div className="actions__field actions__field--wide">
+            <label htmlFor="dispose-reason">{ko.disposeReason}</label>
+            <input id="dispose-reason" value={reason} maxLength={DISPOSE_REASON_MAX} placeholder={ko.disposeReasonHint}
+              onChange={(e) => setReason(e.target.value)} />
+          </div>
           <button type="button" className="btn btn--danger" disabled={busy || disposeBad !== null}
             onClick={() => run({ action: 'DISPOSE', confirmAssetNo: typedNo, confirmSerial: serial ? typedSerial : null, reason })}>
             {ko.action.DISPOSE}
           </button>
           <button type="button" className="btn" disabled={busy}
             onClick={() => setOpen(null)}>{ko.cancel}</button>
+          {/* 무엇이 덜 맞는지 — 적기 시작한 뒤에만 보인다 */}
+          {(typedNo || typedSerial || reason) && disposeBad && <p className="form-help">{disposeBad}</p>}
         </div>
       )}
 
