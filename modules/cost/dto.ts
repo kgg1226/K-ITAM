@@ -202,6 +202,8 @@ export type SoftwareCardDto = {
   unusedSeats: number
   /** 일회성 계약의 소프트웨어 몫 — 월 환산에서 뺐다(U7-3 (ㄱ)). 0 이면 화면이 적지 않는다 */
   oneTimeKrw: string
+  /** 그 몫을 낸 일회성 계약의 수(시안 Ex01 "(1건)") */
+  oneTimeCount: number
   tabs: CostTabDto[]
   /** 사용자별 탭(`software.holder` 가 보일 때만) */
   users: { averageKrw: string | null; people: CostPersonDto[] } | null

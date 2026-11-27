@@ -28,4 +28,6 @@ export const ko = {
   // 대시보드 "오늘 할 일" 카드(screens.md "대시보드", 단계 U-7)
   auditTodayLabel: '실사 미확인',
   auditTodayGrace: (days: number) => (days < 0 ? `유예 마감 ${-days}일 지남` : `가장 가까운 유예 마감 D-${days}`),
+  /** 유예 중인 자산이 없을 때도 보조 설명 한 줄은 둔다(03-decisions ⑩ S-16) */
+  auditTodayNoGrace: '유예 중인 자산 없음',
 }

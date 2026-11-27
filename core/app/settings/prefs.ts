@@ -122,10 +122,21 @@ const GUIDE_KEY = /^[a-z][a-z0-9-]{1,39}$/
 /** 한 사람이 닫아 둘 수 있는 안내의 수. 열쇠 모양만 보므로 끝없이 쌓이지 않게 막는다. */
 const GUIDE_MAX = 50
 
-/** 내가 닫아 둔 안내. */
+/**
+ * 대시보드의 IP 제한 안내 띠(03-flows 2 "설정 권유", 03-decisions ⑩ S-14). "표시하지 않기" 는 이 열쇠를 닫아 둔 목록에 넣는다
+ * — 새 칸 없음. 일반 설정 › 화면 안내의 "IP 제한 안내" 스위치가 따로 켜고 끄므로, "닫아 둔 안내 n개" · "모두 다시 보기" 에는 세지 않는다.
+ */
+export const IP_GUIDE = 'ip-restriction'
+
+/** 내가 닫아 둔 안내(스위치로 다루는 `IP_GUIDE` 포함). */
 export async function dismissedGuidesOf(ctx: Ctx): Promise<string[]> {
   const row = await prisma.userPref.findUnique({ where: { userId: ctx.userId }, select: { dismissedGuides: true } })
   return row?.dismissedGuides ?? []
+}
+
+/** "닫아 둔 안내 n개" 에 세는 것 — 화면 안 안내 상자들. 스위치로 다루는 IP 제한 안내는 뺀다. */
+export function boxGuides(dismissed: readonly string[]): string[] {
+  return dismissed.filter((k) => k !== IP_GUIDE)
 }
 
 /** 안내를 닫는다("다시 보지 않기"). 이미 닫았으면 그대로다. */
@@ -142,10 +153,19 @@ export async function dismissGuide(ctx: Ctx, input: { key: string }): Promise<vo
   })
 }
 
-/** 닫아 둔 안내를 모두 다시 보이게 한다(일반 설정의 "모두 다시 보기"). */
+/** 닫은 안내 하나를 다시 보이게 한다 — 일반 설정 › 화면 안내의 스위치를 켤 때. 닫혀 있지 않으면 그대로다. */
+export async function restoreGuide(ctx: Ctx, input: { key: string }): Promise<void> {
+  if (!GUIDE_KEY.test(input.key)) throw new Invalid('모르는 화면 안내입니다.')
+  const now = await dismissedGuidesOf(ctx)
+  if (!now.includes(input.key)) return
+  await prisma.userPref.update({ where: { userId: ctx.userId }, data: { dismissedGuides: now.filter((k) => k !== input.key) } })
+}
+
+/** 닫아 둔 안내 상자를 모두 다시 보이게 한다(일반 설정의 "모두 다시 보기"). 스위치로 다루는 IP 제한 안내는 그대로 둔다. */
 export async function resetGuides(ctx: Ctx): Promise<{ reset: number }> {
   const now = await dismissedGuidesOf(ctx)
-  if (now.length === 0) return { reset: 0 }
-  await prisma.userPref.update({ where: { userId: ctx.userId }, data: { dismissedGuides: [] } })
-  return { reset: now.length }
+  const boxes = boxGuides(now)
+  if (boxes.length === 0) return { reset: 0 }
+  await prisma.userPref.update({ where: { userId: ctx.userId }, data: { dismissedGuides: now.filter((k) => k === IP_GUIDE) } })
+  return { reset: boxes.length }
 }
