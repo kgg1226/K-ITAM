@@ -5,7 +5,7 @@ import {
   canDeleteContract, canManageCost, canSeeCost, canSeeField,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
-import { writeChangeLog } from '@/core/app/record/change-log'
+import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { money } from '@/core/infra/money'
 import { dayOf, dayToDate, daysBetween, isRealDay, kstToday } from '@/core/domain/day'
 import { amount, won } from '@/core/domain/money-view'
@@ -22,7 +22,8 @@ import type {
   AssetPurchaseInfoDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto,
 } from './dto'
 import {
-  applyTermination, monthOf, monthsBetween, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
+  applyTermination, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
+  accrualMonths, accrualsOffMonths, autoContractMonths, maxContractMonths, validContractMonths, OUTSIDE_NOTE,
   addMonths, allocateSoftware, byAmountDesc, leasedAssets, minorToText, nextTwelve, percentOf, perHead, purchaseOf,
   sharesAt, softwareOver, splitAcrossTargets, splitPeople, subtreeOf, summarizeHardware, textToMinor, topAndRest, windowLabel,
   type Allocation,
@@ -213,6 +214,7 @@ function toContractDto(
     amount: c.amount.toString(), currency: c.currency,
     fxAuto: c.fxAuto, fxRate: money(c.fxRate), fxSource: c.fxSource,
     startDate: dayOf(c.startDate)!, endDate: dayOf(c.endDate)!,
+    months: c.months,
     renewDate: dayOf(c.renewDate),
     autoRenew: c.autoRenew,
     terminatedAt: dayOf(c.terminatedAt),
@@ -278,7 +280,7 @@ export async function getContract(ctx: Ctx, id: string): Promise<ContractRowDto>
  * 남긴 행의 금액은 **총액에서 뺀 뒤** 나머지 달에 쪼갠다. 빼지 않으면 그만큼
  * 합계가 계약 금액을 넘는다 (4-C 리뷰 치명 1).
  *
- * 기간이 바뀌어 **새 기간 밖으로 나간** 결제 붙은 행은 지우지도 0 으로 만들지도 않고
+ * 기간 · 계약 개월 수가 바뀌어 **새 기간 밖으로 나간** 결제 붙은 행은 지우지도 0 으로 만들지도 않고
  * 그대로 두되 `note` 에 그 사실을 적는다. 나간 돈을 장부에서 지우지 않고 화면이
  * 드러내게 한다 — 해지 때 남긴 달을 다루는 방식과 같다.
  *
@@ -286,7 +288,8 @@ export async function getContract(ctx: Ctx, id: string): Promise<ContractRowDto>
  */
 async function rebuildAccruals(tx: Prisma.TransactionClient, contractId: string) {
   const c = await tx.contract.findUniqueOrThrow({ where: { id: contractId } })
-  const months = monthsBetween(dayOf(c.startDate)!, dayOf(c.endDate)!)
+  // 시작 달부터 계약 개월 수만큼(03-decisions 13-1, R-34) — 종료일이 속한 달까지 세지 않는다
+  const months = accrualMonths(dayOf(c.startDate)!, c.months)
   const krw = toKrw(c.amount.toString(), money(c.fxRate))
   const cut = dayOf(c.terminatedAt)
 
@@ -308,7 +311,7 @@ async function rebuildAccruals(tx: Prisma.TransactionClient, contractId: string)
   for (const k of keptOutside) {
     await tx.costAccrual.update({
       where: { id: k.id },
-      data: { note: `계약 기간 밖 (${dayOf(c.startDate)} ~ ${dayOf(c.endDate)})` },
+      data: { note: `${OUTSIDE_NOTE} (${dayOf(c.startDate)} ~ ${dayOf(c.endDate)})` },
     })
   }
 
@@ -345,6 +348,11 @@ export type ContractInput = {
   currency: string
   startDate: string
   endDate: string
+  /**
+   * 계약 개월 수 — 월 환산을 나누는 수(03-decisions 13-1). 비우면 날짜로 센 자동값(`autoContractMonths`)이다.
+   * 고칠 때 비우면 날짜를 바꾼 경우에만 자동값으로 다시 채우고, 아니면 그대로 둔다.
+   */
+  months?: number
   renewDate: string | null
   autoRenew: boolean
   /**
@@ -367,6 +375,7 @@ export type ContractInput = {
 
 function assertContract(input: {
   amount: string; currency: string; startDate: string; endDate: string
+  months: number
   renewDate?: string | null
   fxAuto?: boolean
   fxRate?: string | null
@@ -388,6 +397,10 @@ function assertContract(input: {
   if (!Number.isFinite(n) || n < 0) throw new Invalid('금액을 0 이상으로 적어야 합니다.')
   if (n >= MAX_MONEY) throw new Invalid('금액이 너무 큽니다.')
   if (input.endDate < input.startDate) throw new Invalid('종료일이 시작일보다 이릅니다.')
+  // 1 이상, 날짜가 걸친 달 수 이하(03-decisions 13-1). DB CHECK 는 1 이상만 본다 — 상한은 날짜에 달려 여기서 본다
+  if (!validContractMonths(input.months, input.startDate, input.endDate)) {
+    throw new Invalid(ko.monthsRange(maxContractMonths(input.startDate, input.endDate)))
+  }
 
   /**
    * 자동 적용과 직접 적기는 배타다. 둘을 함께 받으면 어느 값이 쓰였는지
@@ -439,7 +452,8 @@ export async function createContract(ctx: Ctx, input: ContractInput): Promise<{ 
   requireManage(ctx)
   const name = input.name.trim()
   if (!name) throw new Invalid('계약 이름을 입력해야 합니다.')
-  assertContract(input)
+  const months = input.months ?? autoContractMonths(input.startDate, input.endDate)
+  assertContract({ ...input, months })
   const targets = await targetRows(ctx, input)
 
   // 기준일(갱신일 → 시작일) 환율을 정한다. 원화면 둘 다 null 이다.
@@ -457,6 +471,7 @@ export async function createContract(ctx: Ctx, input: ContractInput): Promise<{ 
         name, vendor: input.vendor, cycle: input.cycle,
         amount: new Prisma.Decimal(input.amount), currency: input.currency,
         startDate: dayToDate(input.startDate), endDate: dayToDate(input.endDate),
+        months,
         renewDate: input.renewDate ? dayToDate(input.renewDate) : null,
         autoRenew: input.autoRenew,
         fxAuto,
@@ -496,11 +511,16 @@ export async function updateContract(
     const fxAutoNext = (input.currency ?? before.currency) !== 'KRW'
       && (input.fxAuto
         ?? (before.currency === 'KRW' ? !input.fxRate : before.fxAuto))
+    const startDate = input.startDate ?? dayOf(before.startDate)!
+    const endDate = input.endDate ?? dayOf(before.endDate)!
+    const datesMoved = startDate !== dayOf(before.startDate) || endDate !== dayOf(before.endDate)
     const merged = {
       amount: input.amount ?? before.amount.toString(),
       currency: input.currency ?? before.currency,
-      startDate: input.startDate ?? dayOf(before.startDate)!,
-      endDate: input.endDate ?? dayOf(before.endDate)!,
+      startDate,
+      endDate,
+      // 보내지 않았으면 — 날짜가 바뀌었을 때만 자동값으로 다시 채운다(화면과 같은 규칙, 02-data-model `contract.months`)
+      months: input.months ?? (datesMoved ? autoContractMonths(startDate, endDate) : before.months),
       renewDate: input.renewDate !== undefined ? input.renewDate : dayOf(before.renewDate),
       fxAuto: fxAutoNext,
       fxRate: input.fxRate !== undefined ? input.fxRate : money(before.fxRate),
@@ -545,6 +565,7 @@ export async function updateContract(
         ...(input.currency !== undefined ? { currency: input.currency } : {}),
         ...(input.startDate !== undefined ? { startDate: dayToDate(input.startDate) } : {}),
         ...(input.endDate !== undefined ? { endDate: dayToDate(input.endDate) } : {}),
+        months: merged.months,
         ...(input.renewDate !== undefined
           ? { renewDate: input.renewDate ? dayToDate(input.renewDate) : null }
           : {}),
@@ -567,13 +588,13 @@ export async function updateContract(
     }
 
     /**
-     * **금액·기간·주기·환율이 바뀐 때만** 월 환산을 다시 만든다.
+     * **금액·기간·계약 개월 수·주기·환율이 바뀐 때만** 월 환산을 다시 만든다(03-flows 12).
      * 늘 다시 만들면 손으로 보정한 달이 이름만 고쳐도 규칙값으로 돌아간다 (4-C 리뷰 높음 7).
      */
     const needsRebuild = !before.amount.equals(new Prisma.Decimal(merged.amount))
       || (input.cycle !== undefined && input.cycle !== before.cycle)
-      || merged.startDate !== dayOf(before.startDate)!
-      || merged.endDate !== dayOf(before.endDate)!
+      || datesMoved
+      || merged.months !== before.months
       || fx.fxRate !== money(before.fxRate)
     if (needsRebuild) await rebuildAccruals(tx, input.id)
 
@@ -687,6 +708,56 @@ export async function deleteContract(ctx: Ctx, id: string): Promise<void> {
       entity: 'contract', entityId: id, type: 'CONTRACT_DELETE',
       label: before.name, action: 'DELETE', before,
     })
+  })
+}
+
+// ── 계약 개월 수로 다시 만들기 (리뷰 R-34, 한 번 돌림) ─────────────────
+// 마이그레이션 `20261127040000_contract_months` 가 이미 있는 계약의 `months` 를 자동값으로 채웠다. 월 환산은 예전 규칙
+// (시작 달 ~ 종료일이 속한 달)으로 만든 채 남아 있으므로, 달이 어긋나는 계약만 골라 03-flows 12 와 같은 함수로 다시 만든다.
+// `scripts/contract-months-rebuild.ts` 가 부른다 — DB 에 SQL 을 직접 치지 않는다(절대 규칙 10).
+
+export type StaleMonthsDto = { id: string; name: string; from: number; to: number }
+
+/** 월 환산의 달이 계약 개월 수와 어긋나는 계약. `from` 은 지금 있는 월 환산의 달 수, `to` 는 계약 개월 수다. */
+export async function listStaleMonthContracts(ctx: Ctx): Promise<StaleMonthsDto[]> {
+  requireManage(ctx)
+  const rows = await prisma.contract.findMany({
+    select: {
+      id: true, name: true, startDate: true, months: true,
+      accruals: { select: { period: true, paymentId: true, note: true } },
+    },
+    orderBy: { name: 'asc' },
+  })
+  return rows
+    .filter((c) => accrualsOffMonths(
+      accrualMonths(dayOf(c.startDate)!, c.months),
+      c.accruals.map((a) => ({ period: a.period, paid: a.paymentId !== null, note: a.note })),
+    ))
+    .map((c) => ({ id: c.id, name: c.name, from: new Set(c.accruals.map((a) => a.period)).size, to: c.months }))
+}
+
+/**
+ * 한 계약의 월 환산을 계약 개월 수로 다시 만든다 — **결제가 붙은 달은 남긴다**(03-flows 12 와 같은 `rebuildAccruals`).
+ * 이미 맞으면 아무것도 하지 않고 `false` 다. 사람이 누른 것이 아니라 이력은 `source = system` 으로 남긴다.
+ */
+export async function rebuildStaleMonths(ctx: Ctx, id: string): Promise<boolean> {
+  requireManage(ctx)
+  return prisma.$transaction(async (tx) => {
+    const c = await tx.contract.findUnique({
+      where: { id },
+      select: { name: true, startDate: true, months: true, accruals: { select: { period: true, paymentId: true, note: true } } },
+    })
+    if (!c) throw new NotFound(id)
+    const rows = c.accruals.map((a) => ({ period: a.period, paid: a.paymentId !== null, note: a.note }))
+    if (!accrualsOffMonths(accrualMonths(dayOf(c.startDate)!, c.months), rows)) return false
+
+    await rebuildAccruals(tx, id)
+    await writeSystemChangeLog(tx, {
+      entity: 'contract', entityId: id, type: 'CONTRACT_UPDATE', label: c.name, action: 'UPDATE',
+      before: { accrualMonths: new Set(rows.map((r) => r.period)).size },
+      after: { accrualMonths: c.months, reason: 'R-34 계약 개월 수로 월 환산을 다시 만듦' },
+    })
+    return true
   })
 }
 
@@ -895,7 +966,7 @@ export async function listAccruals(
     include: {
       contract: {
         select: {
-          name: true, cycle: true, startDate: true, endDate: true, terminatedAt: true,
+          name: true, cycle: true, startDate: true, endDate: true, months: true, terminatedAt: true,
         },
       },
     },
@@ -917,10 +988,10 @@ export async function listAccruals(
  */
 function offRuleOf(
   row: { period: string; amountKrw: Prisma.Decimal; paymentId: string | null },
-  c: { startDate: Date; endDate: Date; terminatedAt: Date | null },
+  c: { startDate: Date; months: number; terminatedAt: Date | null },
 ): AccrualDto['offRule'] {
   if (row.paymentId === null) return 'NONE'
-  const months = monthsBetween(dayOf(c.startDate)!, dayOf(c.endDate)!)
+  const months = accrualMonths(dayOf(c.startDate)!, c.months)
   if (!months.includes(row.period)) return 'OUTSIDE_PERIOD'
   const cut = dayOf(c.terminatedAt)
   if (cut && row.period > monthOf(cut) && !row.amountKrw.isZero()) return 'AFTER_TERMINATION'
@@ -1253,7 +1324,7 @@ async function contractFacts(from: string, to: string, where: Prisma.ContractWhe
     id: c.id, name: c.name, cycle: c.cycle as ContractCycle, currency: c.currency,
     amountKrw: BigInt(toKrw(c.amount.toString(), money(c.fxRate))),
     amountMinor: textToMinor(c.amount.toString()),
-    startDay: dayOf(c.startDate)!, endDay: dayOf(c.endDate)!, autoRenew: c.autoRenew,
+    startDay: dayOf(c.startDate)!, endDay: dayOf(c.endDate)!, months: c.months, autoRenew: c.autoRenew,
     terminatedDay: dayOf(c.terminatedAt), archived: c.archivedAt !== null,
     accruals: new Map(c.accruals.map((a) => [a.period, BigInt(a.amountKrw.toFixed(0))])),
     targets: c.targets,

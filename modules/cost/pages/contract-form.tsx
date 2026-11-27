@@ -4,7 +4,9 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { ContractCycle, ContractRowDto } from '../dto'
 import { ko } from '../locales/ko'
+import { autoContractMonths, maxContractMonths } from '../rules'
 import { DateInput } from '@/core/ui/date-input'
+import { DAY_RE } from '@/core/domain/day'
 
 type SoftwareOpt = { id: string; name: string; plans: { id: string; name: string }[] }
 type AssetHit = { id: string; assetNo: string; name: string }
@@ -34,6 +36,7 @@ export function ContractForm({
     currency: contract?.currency ?? 'KRW',
     startDate: contract?.startDate ?? '',
     endDate: contract?.endDate ?? '',
+    months: contract ? String(contract.months) : '',
     renewDate: contract?.renewDate ?? '',
     autoRenew: contract?.autoRenew ?? false,
     // 원화 계약은 DB CHECK 때문에 fxAuto 가 늘 false 다. 그 값을 물려받으면
@@ -65,6 +68,19 @@ export function ContractForm({
   const [hits, setHits] = useState<AssetHit[]>([])
 
   const foreign = f.currency !== 'KRW'
+
+  // 계약 개월 수(03-decisions 13-1) — 날짜로 센 자동값과 고칠 수 있는 상한. 날짜가 덜 찼으면 둘 다 없다
+  const datesReady = DAY_RE.test(f.startDate) && DAY_RE.test(f.endDate) && f.endDate >= f.startDate
+  const autoMonths = datesReady ? autoContractMonths(f.startDate, f.endDate) : null
+  const differs = autoMonths !== null && f.months !== '' && Number(f.months) !== autoMonths
+
+  /** 날짜를 바꾸면 계약 개월 수를 자동값으로 다시 채운다. 사람이 고친 값은 다음 날짜 변경까지 그대로 둔다. */
+  function setDates(next: { startDate?: string; endDate?: string }) {
+    const startDate = next.startDate ?? f.startDate
+    const endDate = next.endDate ?? f.endDate
+    const ready = DAY_RE.test(startDate) && DAY_RE.test(endDate) && endDate >= startDate
+    setF({ ...f, startDate, endDate, months: ready ? String(autoContractMonths(startDate, endDate)) : f.months })
+  }
 
   function toggleSoftware(id: string) {
     setSoftwareIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
@@ -105,6 +121,8 @@ export function ContractForm({
       currency: f.currency,
       startDate: f.startDate,
       endDate: f.endDate,
+      // 비우면 보내지 않는다 — service 가 날짜로 센 자동값을 쓴다
+      ...(f.months.trim() ? { months: Number(f.months) } : {}),
       renewDate: f.renewDate || null,
       autoRenew: f.autoRenew,
       // 원화 계약에는 환율 칸을 아예 보내지 않는다. 보내면 service 가 막는다.
@@ -185,11 +203,23 @@ export function ContractForm({
         </div>
         <div>
           <label htmlFor="startDate">{ko.fieldStart}</label>
-          <DateInput id="startDate" required value={f.startDate} onChange={(v) => setF({ ...f, startDate: v })} />
+          <DateInput id="startDate" required value={f.startDate} onChange={(v) => setDates({ startDate: v })} />
         </div>
         <div>
           <label htmlFor="endDate">{ko.fieldEnd}</label>
-          <DateInput id="endDate" required value={f.endDate} onChange={(v) => setF({ ...f, endDate: v })} />
+          <DateInput id="endDate" required value={f.endDate} onChange={(v) => setDates({ endDate: v })} />
+        </div>
+        <div>
+          <label htmlFor="months">{ko.fieldMonths}</label>
+          <input
+            id="months" type="number" inputMode="numeric" className="num" required step={1} min={1}
+            max={datesReady ? maxContractMonths(f.startDate, f.endDate) : undefined}
+            value={f.months} aria-describedby="months-help"
+            onChange={(e) => setF({ ...f, months: e.target.value })}
+          />
+          <small id="months-help">
+            {differs ? <span className="contract-form__differ">{ko.monthsDiffer(autoMonths!)}</span> : ko.monthsHelp}
+          </small>
         </div>
         <div>
           <label htmlFor="renewDate">{ko.colRenew}</label>

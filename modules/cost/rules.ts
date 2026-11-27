@@ -29,6 +29,78 @@ export function monthsBetween(startDay: string, endDay: string): string[] {
   return out
 }
 
+// ── 계약 개월 수 (03-decisions 13-1, 리뷰 R-34) ─────────────────────
+//
+// 라이선스마다 끝나는 날이 다르다 — 전날까지 · 같은 날까지 · 유예 기간 포함. 날짜만으로 달 수를 세면 1년 계약이
+// 13개월로 나뉜다. 그래서 종료일은 실제로 끝나는 날을 그대로 적고, 나눌 달 수(`contract.months`)는 따로 적는다.
+
+/** 'YYYY-MM-DD' 다음 날 — 달의 마지막 날이면 다음 달 1일. */
+function nextDay(day: string): string {
+  const period = monthOf(day)
+  if (day === lastDayOf(period)) return `${addMonths(period, 1)}-01`
+  return `${period}-${String(Number(day.slice(8, 10)) + 1).padStart(2, '0')}`
+}
+
+/** 'YYYY-MM-DD' 에 `n` 달을 더한다. 그 달에 같은 날이 없으면 그 달 마지막 날이다(1월 31일 + 1달 = 2월 28 · 29일). */
+function addMonthsToDay(day: string, n: number): string {
+  const period = addMonths(monthOf(day), n)
+  const last = lastDayOf(period)
+  return day.slice(8, 10) > last.slice(8, 10) ? last : `${period}-${day.slice(8, 10)}`
+}
+
+/**
+ * 계약 개월 수의 **자동값** — 시작일부터 종료일 다음 날까지 꽉 찬 달 수(내림), 적어도 1(02-data-model `contract.months`).
+ * 2026/12/01 에 시작하면 종료일이 2027/11/30 · 12/01 · 12/15 · 12/20 어느 것이어도 12 다.
+ * 마이그레이션 `20261127040000_contract_months` 의 SQL 이 같은 규칙으로 이미 있는 계약을 채웠다 — 한쪽을 바꾸면 둘 다 바꾼다.
+ */
+export function autoContractMonths(startDay: string, endDay: string): number {
+  if (!DAY_RE.test(startDay) || !DAY_RE.test(endDay) || endDay < startDay) return 1
+  const until = nextDay(endDay)
+  const [sy, sm] = startDay.split('-').map(Number) as [number, number]
+  const [uy, um] = until.split('-').map(Number) as [number, number]
+  let n = (uy * 12 + um) - (sy * 12 + sm)
+  // 같은 달에 닿았지만 날이 모자라면 꽉 찬 달이 아니다
+  if (addMonthsToDay(startDay, n) > until) n -= 1
+  return Math.max(n, 1)
+}
+
+/** 고칠 수 있는 계약 개월 수의 상한 — 날짜가 걸친 달 수(시작 달부터 종료일이 속한 달까지). */
+export function maxContractMonths(startDay: string, endDay: string): number {
+  return Math.max(monthsBetween(startDay, endDay).length, 1)
+}
+
+/** 계약 개월 수가 1 이상 · 상한 이하의 정수인지. */
+export function validContractMonths(months: number, startDay: string, endDay: string): boolean {
+  return Number.isInteger(months) && months >= 1 && months <= maxContractMonths(startDay, endDay)
+}
+
+/**
+ * 월 환산을 넣는 달 — **시작 달부터 `months` 개**(03-flows 12). 예전에는 시작 달부터 종료일이 속한 달까지였다(`monthsBetween`).
+ */
+export function accrualMonths(startDay: string, months: number): string[] {
+  if (!DAY_RE.test(startDay) || months < 1) return []
+  return Array.from({ length: months }, (_, i) => addMonths(monthOf(startDay), i))
+}
+
+/** 기간 밖으로 나간 결제 붙은 달에 다시 만들기가 적는 말의 머리(03-flows 12 — `note` 에 "계약 기간 밖"). */
+export const OUTSIDE_NOTE = '계약 기간 밖'
+
+/**
+ * 저장된 월 환산의 달이 계약 개월 수와 어긋나는지 — 예전 규칙으로 만든 채 남은 계약(리뷰 R-34 "이미 있는 계약").
+ * 있어야 할 달이 비었거나, 그 밖에 행이 있으면 어긋난다. 다만 **결제가 붙어 밖에 남은 행에 "계약 기간 밖" 이 적혀 있으면**
+ * 다시 만들기가 이미 지나간 것이다(03-flows 12 — 지우지 않고 이유를 적어 남긴다). 그래서 한 번 다시 만든 계약은 다시 걸리지 않고,
+ * 예전 13번째 달에 결제가 붙어 있어도(이유가 비어 있으므로) 놓치지 않는다.
+ */
+export function accrualsOffMonths(
+  expected: readonly string[],
+  rows: readonly { period: string; paid: boolean; note: string | null }[],
+): boolean {
+  const want = new Set(expected)
+  const have = new Set(rows.map((r) => r.period))
+  return expected.some((p) => !have.has(p))
+    || rows.some((r) => !want.has(r.period) && !(r.paid && (r.note ?? '').startsWith(OUTSIDE_NOTE)))
+}
+
 /**
  * 달마다 넣을 원화 금액. **나머지는 기간의 마지막 달에 몰아준다** —
  * 그래야 합계가 계약 금액과 정확히 맞는다. 원에 소수점이 없으므로
@@ -227,6 +299,8 @@ export type ContractFacts = {
   amountMinor: bigint
   startDay: string
   endDay: string
+  /** 계약 개월 수(`contract.months`) — 월 환산을 나누는 수이자 넣는 달의 수(03-decisions 13-1) */
+  months: number
   autoRenew: boolean
   terminatedDay: string | null
   archived: boolean
@@ -236,37 +310,43 @@ export type ContractFacts = {
   targets: readonly TargetFacts[]
 }
 
-/** 기간의 달 수. 월간 계약의 금액은 이미 한 달 치라 나누지 않는다. */
-function periodMonths(c: Pick<ContractFacts, 'cycle' | 'startDay' | 'endDay'>): bigint {
+/** 나누는 달 수 — 계약 개월 수(03-decisions 13-1). 월간 계약의 금액은 이미 한 달 치라 나누지 않는다. */
+function periodMonths(c: Pick<ContractFacts, 'cycle' | 'months'>): bigint {
   if (c.cycle === 'MONTHLY') return 1n
-  return BigInt(Math.max(monthsBetween(c.startDay, c.endDay).length, 1))
+  return BigInt(Math.max(c.months, 1))
 }
 
 /**
  * 이어 붙일 때 쓰는 **기본 월액** — 나머지 · 보정 전의 값(05-questions U7-5 (가)). 월간 계약은 월 금액 그대로,
- * 연간 · 일회성은 금액 ÷ 기간 달 수(내림).
+ * 연간 · 일회성은 금액 ÷ 계약 개월 수(내림).
  */
-export function baseMonthly(c: Pick<ContractFacts, 'cycle' | 'amountKrw' | 'startDay' | 'endDay'>): bigint {
+export function baseMonthly(c: Pick<ContractFacts, 'cycle' | 'amountKrw' | 'months'>): bigint {
   return c.amountKrw / periodMonths(c)
+}
+
+/** 월 환산이 들어가는 마지막 달 — 시작 달 + 계약 개월 수 − 1. 자동 갱신은 그다음 달부터 이어 붙는다. */
+function lastAccrualMonth(c: Pick<ContractFacts, 'startDay' | 'months'>): string {
+  return addMonths(monthOf(c.startDay), Math.max(c.months, 1) - 1)
 }
 
 /**
  * 그 달에 셀 금액(03-flows 13, 05-questions U7-5 (가)).
  * - 저장된 월 환산이 있으면 그 값(보정 · 해지 0 포함).
  * - 해지 · 보관한 계약은 그 밖의 달에 0 — 이어 붙이지 않는다.
- * - **자동 갱신이고 기간이 끝난 뒤의 달**이면 기본 월액을 이어 붙인다. 갱신일이 이미 지난 자동 갱신 계약도 이번 달부터
- *   이어 붙는다 — 그래야 월 환산 · 지난달 대비 · 1석 비용이 0 으로 떨어지지 않는다.
+ * - **자동 갱신이고 월 환산이 끝난 뒤의 달**(시작 달 + 계약 개월 수부터)이면 기본 월액을 이어 붙인다. 갱신일이 이미 지난
+ *   자동 갱신 계약도 이번 달부터 이어 붙는다 — 그래야 월 환산 · 지난달 대비 · 1석 비용이 0 으로 떨어지지 않는다.
+ *   종료일이 속한 달로 자르지 않는다 — 2026/12/01 ~ 2027/12/01 계약은 2027/11 까지 12달이고, 2027/12 가 비면 안 된다(R-34).
  */
 export function monthlyAt(c: ContractFacts, period: string): bigint {
   const saved = c.accruals.get(period)
   if (saved !== undefined) return saved
   if (c.terminatedDay || c.archived) return 0n
-  if (c.autoRenew && period > monthOf(c.endDay)) return baseMonthly(c)
+  if (c.autoRenew && period > lastAccrualMonth(c)) return baseMonthly(c)
   return 0n
 }
 
 /**
- * 그달 그 계약의 **원래 통화 금액**(보조 단위) — 계약 금액 ÷ 기간 달 수(05-questions U7-4 (ㄴ)). 그달에 세는 금액이
+ * 그달 그 계약의 **원래 통화 금액**(보조 단위) — 계약 금액 ÷ 계약 개월 수(05-questions U7-4 (ㄴ), 03-decisions 13-1). 그달에 세는 금액이
  * 0 이면 0 이다. 원화 계약은 0(화면에 외화 금액을 적지 않는다).
  */
 export function foreignAt(c: ContractFacts, period: string): bigint {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 // 아래 "대시보드 비용" 묶음은 03-flows 13 · 05-questions U7-1 ~ U7-5 · 단계 U-7 완료 조건을 본다.
 import {
   applyTermination, monthOf, monthsBetween, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
+  accrualMonths, accrualsOffMonths, autoContractMonths, maxContractMonths, validContractMonths, OUTSIDE_NOTE,
   addMonths, allocateSoftware, baseMonthly, foreignAt, lastDayOf, leasedAssets, minorToText, monthlyAt, nextTwelve,
   percentOf, perHead, purchaseOf, sharesAt, softwareOver, splitAcrossTargets, splitPeople, subtreeOf, summarizeHardware,
   textToMinor, topAndRest, windowLabel,
@@ -215,8 +216,8 @@ function contract(p: Partial<ContractFacts> & Pick<ContractFacts, 'id' | 'target
     cycle: 'ANNUAL' as const, amountKrw: 1_200_000n, currency: 'KRW', amountMinor: 0n,
     startDay: '2026-01-01', endDay: '2026-12-31', autoRenew: false, terminatedDay: null, archived: false,
   }
-  const c = { ...base, ...p }
-  const months = monthsBetween(c.startDay, c.endDay)
+  const c = { ...base, ...p, months: p.months ?? autoContractMonths(p.startDay ?? base.startDay, p.endDay ?? base.endDay) }
+  const months = accrualMonths(c.startDay, c.months)
   const split = splitByMonth(c.cycle, c.amountKrw.toString(), months)
   const accruals = p.accruals ?? new Map(months.map((m, i) => [m, split[i]!]))
   return { ...c, amountMinor: p.amountMinor ?? c.amountKrw, accruals }
@@ -530,5 +531,99 @@ describe('필터 버튼 — 갱신 임박 · 계약', () => {
     expect(contractButtons({ archivedAt: null, terminatedAt: '2026-01-01', renewDays: null })).toEqual(['terminated'])
     expect(contractButtons({ archivedAt: null, terminatedAt: null, renewDays: 30 })).toEqual(['live', 'renew'])
     expect(contractButtons({ archivedAt: null, terminatedAt: null, renewDays: 200 })).toEqual(['live'])
+  })
+})
+
+// ══ 계약 개월 수 (03-decisions 13-1, 리뷰 R-34) ══════════════════
+
+describe('계약 개월 수 — 자동값은 시작일부터 종료일 다음 날까지 꽉 찬 달 수', () => {
+  it('1년 계약은 끝나는 날을 어떻게 적어도 12 — 전날까지 · 같은 날까지 · 유예 15일 · 유예 20일', () => {
+    expect(autoContractMonths('2026-12-01', '2027-11-30')).toBe(12)
+    expect(autoContractMonths('2026-12-01', '2027-12-01')).toBe(12)
+    expect(autoContractMonths('2026-12-01', '2027-12-15')).toBe(12)
+    expect(autoContractMonths('2026-12-01', '2027-12-20')).toBe(12)
+    // 예전 규칙(시작 달 ~ 종료일이 속한 달)은 뒤의 셋을 13 으로 셌다
+    expect(monthsBetween('2026-12-01', '2027-12-01')).toHaveLength(13)
+  })
+
+  it('1월 31일에 시작하면 달 끝을 그 달 마지막 날로 맞춘다', () => {
+    // 1월 31일 + 1달 = 2월 28일 — 2월 27일까지면 꽉 찬 한 달
+    expect(autoContractMonths('2026-01-31', '2026-02-27')).toBe(1)
+    // 윤년은 2월 29일
+    expect(autoContractMonths('2024-01-31', '2024-02-28')).toBe(1)
+    // 1월 31일 + 2달 = 3월 31일 — 3월 29일까지면 아직 한 달
+    expect(autoContractMonths('2026-01-31', '2026-03-29')).toBe(1)
+    expect(autoContractMonths('2026-01-31', '2026-03-30')).toBe(2)
+    expect(autoContractMonths('2026-01-31', '2027-01-30')).toBe(12)
+  })
+
+  it('한 달이 안 되면 1, 날짜가 아니거나 거꾸로면 1', () => {
+    expect(autoContractMonths('2026-05-10', '2026-05-10')).toBe(1)
+    expect(autoContractMonths('2026-05-10', '2026-05-30')).toBe(1)
+    expect(autoContractMonths('2026-12-01', '2026-01-01')).toBe(1)
+    expect(autoContractMonths('2026-12', '2027-11-30')).toBe(1)
+  })
+
+  it('고칠 수 있는 범위는 1 ~ 날짜가 걸친 달 수 — 넘으면 막는다', () => {
+    expect(maxContractMonths('2026-12-01', '2027-12-01')).toBe(13)
+    expect(validContractMonths(12, '2026-12-01', '2027-12-01')).toBe(true)
+    expect(validContractMonths(13, '2026-12-01', '2027-12-01')).toBe(true)
+    expect(validContractMonths(14, '2026-12-01', '2027-12-01')).toBe(false)
+    expect(validContractMonths(0, '2026-12-01', '2027-12-01')).toBe(false)
+    expect(validContractMonths(1.5, '2026-12-01', '2027-12-01')).toBe(false)
+  })
+})
+
+describe('계약 개월 수로 월 환산 — Adobe ₩10,868,000 · 2026/12/01 ~ 2027/12/01', () => {
+  const months = accrualMonths('2026-12-01', autoContractMonths('2026-12-01', '2027-12-01'))
+
+  it('행은 시작 달부터 12개 — 2027/12 가 붙지 않는다', () => {
+    expect(months).toHaveLength(12)
+    expect(months[0]).toBe('2026-12')
+    expect(months[11]).toBe('2027-11')
+  })
+
+  it('달마다 ₩905,666 · 나머지는 마지막 달 · 합계는 계약 금액(예전 ÷ 13 = ₩836,000)', () => {
+    const split = splitByMonth('ANNUAL', '10868000', months)
+    expect(split[0]).toBe(905_666n)
+    expect(split[11]).toBe(905_674n)
+    expect(split.reduce((s, x) => s + x, 0n)).toBe(10_868_000n)
+  })
+
+  it('월간 계약은 월 금액을 계약 개월 수만큼 넣는다', () => {
+    expect(splitByMonth('MONTHLY', '50000', accrualMonths('2026-11-01', 3))).toEqual([50_000n, 50_000n, 50_000n])
+  })
+
+  it('기본 월액 · 외화 원래 금액도 계약 개월 수로 나누고, 자동 갱신은 마지막 월 환산 다음 달부터 이어 붙는다', () => {
+    const c = contract({
+      id: 'adobe', amountKrw: 10_868_000n, amountMinor: 10_868_000n, startDay: '2026-12-01', endDay: '2027-12-01',
+      autoRenew: true, targets: [sw('s1')],
+    })
+    expect(c.months).toBe(12)
+    expect(baseMonthly(c)).toBe(905_666n)
+    // 종료일이 속한 달(2027/12)에서 비지 않는다 — 종료일로 자르면 0 이었다
+    expect(monthlyAt(c, '2027-11')).toBe(905_674n)
+    expect(monthlyAt(c, '2027-12')).toBe(905_666n)
+    expect(monthlyAt(c, '2028-01')).toBe(905_666n)
+  })
+})
+
+describe('예전 규칙으로 만든 채 남은 월 환산 찾기', () => {
+  const want = accrualMonths('2026-12-01', 12)
+  const rows = (periods: string[], paid: string[] = [], note: string | null = null) =>
+    periods.map((period) => ({ period, paid: paid.includes(period), note: paid.includes(period) ? note : null }))
+
+  it('13달 행이 남아 있으면 어긋남, 12달이면 맞음', () => {
+    expect(accrualsOffMonths(want, rows(monthsBetween('2026-12-01', '2027-12-01')))).toBe(true)
+    expect(accrualsOffMonths(want, rows(want))).toBe(false)
+  })
+
+  it('결제가 붙어 밖에 남은 달 — "계약 기간 밖" 이 적혀 있으면 이미 다시 만든 것, 비어 있으면 예전 그대로', () => {
+    expect(accrualsOffMonths(want, rows([...want, '2027-12'], ['2027-12'], `${OUTSIDE_NOTE} (2026-12-01 ~ 2027-12-01)`))).toBe(false)
+    expect(accrualsOffMonths(want, rows([...want, '2027-12'], ['2027-12'], null))).toBe(true)
+  })
+
+  it('있어야 할 달이 비면 어긋남', () => {
+    expect(accrualsOffMonths(want, rows(want.slice(0, 11)))).toBe(true)
   })
 })

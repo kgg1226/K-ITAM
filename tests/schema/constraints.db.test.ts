@@ -19,8 +19,8 @@ async function fixture() {
       values ('${SW}', '제약검증', 'SAAS', now());
     insert into license_plan (id, software_id, name, updated_at)
       values ('${PLAN}', '${SW}', '풀', now());
-    insert into contract (id, name, cycle, amount, currency, start_date, end_date, updated_at)
-      values ('${CON}', '제약검증', 'ANNUAL', 1000, 'KRW', '2026-01-01', '2026-12-31', now());
+    insert into contract (id, name, cycle, amount, currency, start_date, end_date, months, updated_at)
+      values ('${CON}', '제약검증', 'ANNUAL', 1000, 'KRW', '2026-01-01', '2026-12-31', 12, now());
   `)
 }
 
@@ -182,6 +182,11 @@ describe('계약', () => {
   it('금액이 음수면 막는다', async () => {
     await blocked(`update contract set amount = -1 where id = '${CON}'`, 'contract_amount_nonneg')
   })
+
+  it('계약 개월 수는 1 이상이다 — 상한(날짜가 걸친 달 수)은 service 가 본다 (03-decisions 13-1, R-34)', async () => {
+    await blocked(`update contract set months = 0 where id = '${CON}'`, 'contract_months_positive')
+    await allowed(`update contract set months = 1 where id = '${CON}'`)
+  })
 })
 
 describe('월 환산 period', () => {
@@ -315,8 +320,8 @@ describe('결제와 월 환산', () => {
     await prisma.$executeRawUnsafe(`
       insert into payment (id, contract_id, paid_at, amount_krw, updated_at)
         values ('${PAY}', '${CON}', '2026-03-15', 3960000, now());
-      insert into contract (id, name, cycle, amount, currency, start_date, end_date, updated_at)
-        values ('${CON2}', '다른계약', 'MONTHLY', 100, 'KRW', '2026-01-01', '2026-12-31', now());
+      insert into contract (id, name, cycle, amount, currency, start_date, end_date, months, updated_at)
+        values ('${CON2}', '다른계약', 'MONTHLY', 100, 'KRW', '2026-01-01', '2026-12-31', 12, now());
     `)
     await blocked(`insert into cost_accrual
       (id, contract_id, payment_id, period, amount_krw, updated_at)

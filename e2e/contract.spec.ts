@@ -59,3 +59,45 @@ test('월 환산 합계가 계약 금액과 같다', async ({ page }) => {
   const accrued = await page.locator('.contract__sums b').nth(1).textContent()
   expect(sum.toString()).toBe((accrued ?? '').replace(/[^\d-]/g, ''))
 })
+
+/**
+ * 계약 개월 수(03-decisions 13-1, 리뷰 R-34) — 날짜를 넣으면 자동값이 채워지고, 고치면 "날짜로 센 값 ~ 다름" 을 보이며,
+ * 날짜를 다시 바꾸면 자동값으로 돌아간다. 같은 날까지 적은 1년 계약이 12개월로 나뉘는지 화면 길로 본다.
+ */
+test('계약 개월 수 — 같은 날까지 적은 1년 계약은 12, 고치면 다름을 알리고 날짜를 바꾸면 다시 채운다', async ({ page }) => {
+  const errs = watchErrors(page)
+
+  await page.goto('/ko/software')
+  await page.click('.page-head a:has-text("소프트웨어 등록")')
+  const swName = `E2E 개월 ${Date.now()}`
+  await page.fill('#sw-name', swName)
+  await page.click('.inline-form button:has-text("저장")')
+  await expect(page.locator(`text=${swName}`)).toBeVisible()
+
+  await page.goto('/ko/contracts/new')
+  await page.fill('#name', `E2E Adobe ${Date.now()}`)
+  await page.fill('#amount', '10868000')
+  await page.fill('#startDate', '2026/12/01')
+  await page.fill('#endDate', '2027/12/01')
+  // 날짜로 센 값 — 13 이 아니다
+  await expect(page.locator('#months')).toHaveValue('12')
+  await expect(page.locator('#months-help')).not.toContainText('다름')
+
+  // 고치면 다름을 알린다 — 막지는 않는다
+  await page.fill('#months', '13')
+  await expect(page.locator('#months-help')).toContainText('날짜로 센 값 12 와 다름')
+  // 날짜를 바꾸면 자동값으로 다시 채운다
+  await page.fill('#endDate', '2027/12/15')
+  await expect(page.locator('#months')).toHaveValue('12')
+  await expect(page.locator('#months-help')).not.toContainText('다름')
+
+  await page.locator(`.contract-form__software label:has-text("${swName}") input`).check()
+  await page.click('.contract-form button[type=submit]')
+  await page.waitForURL(/\/ko\/contracts\/[0-9a-f-]{36}$/)
+
+  await expect(page.locator('.contract__facts')).toContainText('계약 개월 수')
+  await expect(page.locator('.contract__facts dd.num').filter({ hasText: /^12$/ })).toHaveCount(1)
+  await expect(page.locator('.accruals__cell')).toHaveCount(12)
+
+  expect(errs).toEqual([])
+})
