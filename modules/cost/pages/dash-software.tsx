@@ -30,7 +30,7 @@ export default async function DashSoftware({ ctx, locale }: PanelProps) {
     <CostCard
       id="cost-sw"
       title={d.swTitle}
-      basis={d.basis(c.period)}
+      basis={d.basis(showDate(c.period))}
       figures={[
         {
           label: d.month,

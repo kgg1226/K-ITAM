@@ -190,12 +190,12 @@ export type CostTabDto = {
 export type CostPersonDto = { rank: number; name: string; note: string; amountKrw: string; ratio: string | null }
 
 export type SoftwareCardDto = {
-  /** 'YYYY-MM' — 머리의 "YYYY년 M월 기준" */
+  /** 'YYYY-MM' — 머리의 "2026/11 기준"(화면이 `showDate` 로 적는다) */
   period: string
   totalKrw: string
   /** 이번 달 − 지난달 */
   diffKrw: string
-  /** 연 비용 라벨의 날짜 "26.11.01~27.10.31" 과 그 합 */
+  /** 연 비용 라벨의 날짜 "2026/11/01~2027/10/31" 과 그 합 */
   yearLabel: string
   yearKrw: string
   unusedKrw: string

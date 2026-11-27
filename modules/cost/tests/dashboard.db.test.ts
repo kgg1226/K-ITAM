@@ -94,7 +94,7 @@ describe('소프트웨어 비용 카드 — 사람 몫 + 미사용 + 공통 계�
     // 지난달은 Slack 연간 100,000 뿐
     expect(c.diffKrw).toBe('1009805')
     // 26.11 ~ 27.10 — Slack 11 · 12월 200,000 + 27.01 ~ 27.10 이어 붙임 1,000,000 + 묶음 50,000 + AWS 12달
-    expect(c.yearLabel).toBe('26.11.01~27.10.31')
+    expect(c.yearLabel).toBe('2026/11/01~2027/10/31')
     expect(c.yearKrw).toBe(String(200_000 + 1_000_000 + 50_000 + 959_805 * 12))
     // Slack 150,000 ÷ 5석 = 30,000 — 빈 1석
     expect(c.unusedKrw).toBe('30000')
@@ -163,7 +163,7 @@ describe('하드웨어 비용 카드 — 계약 연동이 개별 구매가를 �
     expect(c.heldKrw).toBe('3600001')
     expect(c.noPriceCount).toBe(1)
     expect(c.leaseKrw).toBe('50000')
-    expect(c.replacement).toEqual({ label: '26.11.01~27.10.31', count: 2, amountKrw: '600000', overdue: 1 })
+    expect(c.replacement).toEqual({ label: '2026/11/01~2027/10/31', count: 2, amountKrw: '600000', overdue: 1 })
     const team = c.tabs.find((t) => t.key === 'team')!
     expect(sum(team.lines)).toBe(3_600_001n)
     expect(team.lines.map((l) => l.label)).toEqual(expect.arrayContaining(['재고', '퇴사자 (회수 대기)']))

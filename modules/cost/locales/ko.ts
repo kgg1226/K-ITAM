@@ -138,7 +138,8 @@ export const ko = {
   dash: {
     swTitle: '소프트웨어 비용',
     hwTitle: '하드웨어 비용',
-    basis: (period: string) => `${Number(period.slice(0, 4))}년 ${Number(period.slice(5, 7))}월 기준`,
+    /** 머리의 "2026/11 기준" — 달은 부르는 쪽이 `showDate` 로 적어 넘긴다(design-system "날짜") */
+    basis: (month: string) => `${month} 기준`,
     // 아래 두 줄은 05-questions U7-6 (가) — 캔버스 9-1 이 정해지기 전에는 용어집대로 "월 환산" 이다. 9-1 이 2안이면 이 두 줄만 바꾼다.
     month: '월 환산',
     orgTitle: '소프트웨어 월 환산',
