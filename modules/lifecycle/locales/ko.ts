@@ -114,4 +114,16 @@ export const ko = {
   bulkDone: (ok: number) => `${ok}대를 지정했습니다.`,
   bulkFailed: (n: number) => `${n}대는 지정하지 못했습니다 — 고른 채로 남겨 두었습니다.`,
   bulkFailedOne: (no: string, why: string) => `${no} — ${why}`,
+  /** 고른 행이 쪽을 넘어 남을 때(03-decisions 13-13) — 막대의 "n개 선택" 뒤 */
+  bulkElsewhere: (m: number) => `다른 쪽에서 고른 ${m}대 포함`,
+  /** 결과 목록의 한 줄 — 지금 쪽에 없는 자산은 표에서 보이지 않으므로 표시한다 */
+  bulkOtherPage: '다른 쪽',
+  // 일괄 상태 변경(03-decisions 13-10) — 폐기는 없다
+  bulkStatus: '상태 변경',
+  bulkStatusTo: '할 처리',
+  bulkStatusPick: '처리를 고르십시오',
+  bulkStatusRun: '바꾸기',
+  bulkStatusHelp: '고른 자산마다 따로 처리합니다. 그 처리를 할 수 없는 상태의 자산은 바꾸지 않고 까닭을 보입니다. 폐기는 자산 상세에서 한 대씩 합니다.',
+  bulkStatusDone: (label: string, ok: number) => `${label} — ${ok}대를 처리했습니다.`,
+  bulkStatusFailed: (n: number) => `${n}대는 처리하지 못했습니다 — 고른 채로 남겨 두었습니다.`,
 } as const

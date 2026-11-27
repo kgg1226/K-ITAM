@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb } from '@/tests/db/clean'
 import { asCtx, asUser } from '@/tests/ctx'
-import { ASSET_PAGE_SIZE, countAssetsByStatus, listAssetPage, registerAsset, runAction } from '../service'
+import { ASSET_PAGE_SIZE, ASSET_PAGE_SIZES, countAssetsByStatus, listAssetPage, registerAsset, runAction } from '../service'
 
 const editor = asCtx('editor', { asset: 2 })
 const viewer = asUser('viewer')
@@ -58,6 +58,26 @@ describe('listAssetPage — 자산 목록 한 쪽', () => {
     expect(inUse.total).toBe(Math.ceil(N / 7))
     expect(inUse.rows.every((r) => r.opStatus === 'IN_USE')).toBe(true)
     expect((await listAssetPage(editor, {}, 1)).total).toBe(counts.total)
+  })
+
+  it('쪽 크기(13-13) — 10건씩이면 6쪽, 마지막 쪽은 3줄', async () => {
+    const one = await listAssetPage(editor, {}, 1, 10)
+    expect(one.size).toBe(10)
+    expect(one.rows).toHaveLength(10)
+    expect(one.range).toMatchObject({ page: 1, pages: Math.ceil(N / 10), from: 1, to: 10 })
+    const last = await listAssetPage(editor, {}, 99, 10)
+    expect(last.rows).toHaveLength(N % 10)
+    expect(last.range).toMatchObject({ page: Math.ceil(N / 10), to: N })
+  })
+
+  it('쪽 크기 — 여섯 값 밖은 기본 50건(service 도 다시 거른다 — 한 번에 전부 읽지 않게)', async () => {
+    expect([...ASSET_PAGE_SIZES]).toEqual([10, 25, 50, 100, 250, 500])
+    for (const bad of [7, 0, -1, 100000]) {
+      const r = await listAssetPage(editor, {}, 1, bad)
+      expect(r.size).toBe(ASSET_PAGE_SIZE)
+      expect(r.rows).toHaveLength(ASSET_PAGE_SIZE)
+    }
+    expect((await listAssetPage(editor, {}, 1, 100)).rows).toHaveLength(N)
   })
 
   it('동작할 수 있는 줄 표시(canAct) — `asset` 수정이면 모두 참, 조회만 하는 사람은 모두 거짓', async () => {

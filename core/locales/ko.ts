@@ -67,6 +67,9 @@ export const common = {
   moreFilters: '0건인 필터 더 보기',
   /** 쪽 이동(core/ui/pager.tsx, 03-decisions S-5 · step-U U-12c) — 시안 Ex02 "24건 중 1–8 · 이전 1 2 3 다음" */
   pagerLabel: '쪽 이동',
+  /** 한 쪽 건수 고르기(03-decisions 13-13) — 쪽 번호 옆 고르기 칸 */
+  pageSizeLabel: '쪽당 건수',
+  pageSizeOption: (n: number) => `${n}건씩`,
   pagePrev: '이전',
   pageNext: '다음',
   pageSummary: (total: string, from: number, to: number) => `${total}건 중 ${from}–${to}`,

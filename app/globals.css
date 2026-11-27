@@ -1463,7 +1463,10 @@ main { padding: 28px 32px 48px; min-width: 0; }
   margin: 12px 0 10px; padding: 10px 14px;
   border: 1px solid var(--a200); border-radius: 8px; background: var(--a50); font-size: 13px;
 }
-.bulk-bar__count { font-weight: 650; color: var(--tx); }
+.bulk-bar__count { margin: 0; color: var(--tx); }
+.bulk-bar__count strong { font-weight: 650; }
+/* "다른 쪽에서 고른 m대 포함"(03-decisions 13-13) — 건수 뒤 보조 글씨 */
+.bulk-bar__note { color: var(--tx2); font-size: 12.5px; }
 .bulk-bar__actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .bulk-bar__actions .btn { background: var(--bg); }
 .bulk-bar__actions .btn--primary { background: var(--a700); }
@@ -1492,6 +1495,12 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .pager__btn--on, a.pager__btn--on:hover { background: var(--a700); border-color: var(--a700); color: var(--on-a); font-weight: 600; }
 .pager__btn[aria-disabled='true'] { color: var(--tx3); opacity: .6; }
 .pager__gap { color: var(--tx3); padding: 0 2px; }
+/* 쪽 크기 고르기(core/ui/page-size.tsx, 03-decisions 13-13) — 쪽 번호 옆 */
+.pager__end { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pager__size {
+  height: 30px; border: 1px solid var(--bd2); border-radius: 7px; background: var(--bg); color: var(--tx2);
+  padding: 0 8px; font-size: 12.5px; font-variant-numeric: tabular-nums;
+}
 
 .count {
   font-size: 11px; line-height: 18px; padding: 0 7px; border-radius: 9px;
