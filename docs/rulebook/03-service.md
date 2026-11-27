@@ -34,6 +34,7 @@ export async function 동사명사(ctx: Ctx, input: Input): Promise<Dto> {
 | `assign` · `release` · `record` | 계정 할당·해제, 공용계정 명단 기록, **자동 차단 해제**(`BLOCK_RELEASE`) |
 | `register` · `run` | 자산 등록, 자산 상태 전이 실행·일일 작업 |
 | `terminate` · `archive` · `adjust` | 계약 해지·보관, 월 환산 보정 |
+| `rebuild` | 예전 규칙으로 남은 월 환산을 계약 개월 수로 다시 만듦(`rebuildStaleMonths`, 리뷰 R-34 — `scripts/contract-months-rebuild.ts` 가 한 번 부른다). 계약을 저장할 때의 다시 만들기는 `create` · `update` 안에서 돈다 |
 | `change` | 임직원 상태 전이(`PERSON_STATUS`) |
 | `confirm` | 지원 종료 판정 확인, IP 제한 확인(`IP_GUARD_CONFIRM`) |
 | `escalate` | 자동 차단을 영구 차단으로 올림(`BLOCK_PERMANENT`) |

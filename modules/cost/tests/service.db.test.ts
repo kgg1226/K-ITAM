@@ -12,6 +12,7 @@ import {
   adjustAccrual, archiveContract, countRenewals, createContract, createPayment, deleteContract,
   deletePayment, getContract, getCostSummary, getTargetCosts, listAccruals, listContracts,
   listPayments, listPlanRenewals, listRenewals, terminateContract, updateContract, updatePayment,
+  listStaleMonthContracts, rebuildStaleMonths,
 } from '../service'
 import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
@@ -681,3 +682,103 @@ describe('플랜만 덮는 계약 — contract_target.planId (03-flows 13 "플�
   })
 })
 
+
+describe('계약 개월 수 (03-decisions 13-1, 리뷰 R-34)', () => {
+  /** Adobe 2026/12/01 ~ 2027/12/01 · ₩10,868,000 — 날짜로만 세면 13개월이 되던 계약 */
+  async function adobe(over: Partial<Parameters<typeof createContract>[1]> = {}) {
+    return annual({ name: 'Adobe', amount: '10868000', startDate: '2026-12-01', endDate: '2027-12-01', autoRenew: false, ...over })
+  }
+
+  it('비우고 저장하면 날짜로 센 자동값 12 — 월 환산은 12행 · ₩905,666 · 합계는 계약 금액', async () => {
+    const c = await adobe()
+    expect((await getContract(admin, c.id)).months).toBe(12)
+    const rows = await listAccruals(admin, { contractId: c.id })
+    expect(rows.map((r) => r.period)).toEqual([
+      '2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05',
+      '2027-06', '2027-07', '2027-08', '2027-09', '2027-10', '2027-11',
+    ])
+    expect(rows[0]!.amountKrw).toBe('905666')
+    expect(rows[11]!.amountKrw).toBe('905674')
+    expect(rows.reduce((a, r) => a + BigInt(r.amountKrw), 0n)).toBe(10868000n)
+  })
+
+  it('적은 값을 쓰고, 날짜가 걸친 달 수를 넘거나 1 보다 작으면 막는다', async () => {
+    const c = await adobe({ months: 13 })
+    expect((await listAccruals(admin, { contractId: c.id }))).toHaveLength(13)
+    await expect(adobe({ months: 14 })).rejects.toThrow('계약 개월 수는 1 ~ 13 사이여야 합니다.')
+    await expect(adobe({ months: 0 })).rejects.toBeInstanceOf(Invalid)
+    // DB 도 1 보다 작은 값을 막는다(CHECK contract_months_positive)
+    await expect(prisma.contract.update({ where: { id: c.id }, data: { months: 0 } })).rejects.toThrow()
+  })
+
+  it('계약 개월 수를 고치면 월 환산을 다시 만든다 — 결제가 붙은 달은 남고 잔액에서 빠진다', async () => {
+    const c = await adobe({ months: 13 })
+    await createPayment(admin, {
+      contractId: c.id, paidAt: '2026-12-05',
+      amountForeign: null, currency: null, fxRate: null, fxSource: null,
+      amountKrw: '836000', note: '첫 달', period: '2026-12',
+    })
+    await updateContract(admin, { id: c.id, version: 0, months: 12 })
+    const rows = await listAccruals(admin, { contractId: c.id })
+    expect(rows).toHaveLength(12)
+    // 결제가 붙은 달은 금액을 건드리지 않는다(13 으로 나눴던 ₩836,000 그대로)
+    expect(rows[0]!.amountKrw).toBe('836000')
+    expect(rows[0]!.paymentId).not.toBeNull()
+    expect(rows.reduce((a, r) => a + BigInt(r.amountKrw), 0n)).toBe(10868000n)
+  })
+
+  it('날짜만 고치면 자동값으로 다시 채우고, 이름만 고치면 그대로 둔다', async () => {
+    const c = await adobe({ months: 13 })
+    await updateContract(admin, { id: c.id, version: 0, name: 'Adobe CC' })
+    expect((await getContract(admin, c.id)).months).toBe(13)
+    await updateContract(admin, { id: c.id, version: 1, endDate: '2027-12-15' })
+    expect((await getContract(admin, c.id)).months).toBe(12)
+    expect(await listAccruals(admin, { contractId: c.id })).toHaveLength(12)
+  })
+
+  it('예전 규칙으로 남은 월 환산을 다시 만든다 — 결제 붙은 달은 남고, 두 번 돌려도 다시 걸리지 않는다', async () => {
+    const c = await adobe()
+    // 마이그레이션 전처럼 13행(÷ 13)으로 되돌려 놓는다 — 예전 규칙이 만들던 그대로
+    const old = ['2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06',
+      '2027-07', '2027-08', '2027-09', '2027-10', '2027-11', '2027-12']
+    await prisma.costAccrual.deleteMany({ where: { contractId: c.id } })
+    await prisma.costAccrual.createMany({
+      data: old.map((period) => ({ contractId: c.id, period, amountKrw: '836000' as unknown as never })),
+    })
+    // 2027-01 · 2027-12 에 결제를 붙인다 — 2027-12 는 새 기간 밖으로 나간다
+    for (const period of ['2027-01', '2027-12']) {
+      await createPayment(admin, {
+        contractId: c.id, paidAt: `${period}-05`,
+        amountForeign: null, currency: null, fxRate: null, fxSource: null,
+        amountKrw: '836000', note: null, period,
+      })
+    }
+
+    expect(await listStaleMonthContracts(admin)).toEqual([{ id: c.id, name: 'Adobe', from: 13, to: 12 }])
+    expect(await rebuildStaleMonths(admin, c.id)).toBe(true)
+
+    const rows = await listAccruals(admin, { contractId: c.id })
+    const inside = rows.filter((r) => r.period <= '2027-11')
+    expect(inside).toHaveLength(12)
+    // 결제 붙은 1월은 그대로, 나머지 열한 달이 계약 금액에서 1월을 뺀 만큼을 나눠 갖는다
+    expect(inside.find((r) => r.period === '2027-01')!.amountKrw).toBe('836000')
+    expect(inside.reduce((a, r) => a + BigInt(r.amountKrw), 0n)).toBe(10868000n)
+    // 기간 밖으로 나간 12월은 지우지 않고 "계약 기간 밖" 으로 남는다
+    const ghost = rows.find((r) => r.period === '2027-12')!
+    expect(ghost.amountKrw).toBe('836000')
+    expect(ghost.offRule).toBe('OUTSIDE_PERIOD')
+
+    // 두 번째는 할 일이 없다
+    expect(await listStaleMonthContracts(admin)).toEqual([])
+    expect(await rebuildStaleMonths(admin, c.id)).toBe(false)
+
+    // 이력은 사람이 누른 것이 아니라 시스템으로 남는다
+    const log = await prisma.changeLog.findMany({ where: { entityId: c.id, source: 'system' } })
+    expect(log).toHaveLength(1)
+    expect(log[0]!.after).toMatchObject({ accrualMonths: 12 })
+  })
+
+  it('일반 임직원은 다시 만들기를 부를 수 없다', async () => {
+    await expect(listStaleMonthContracts(user)).rejects.toThrow()
+  })
+})

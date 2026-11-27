@@ -15,6 +15,7 @@ const UpdateInput = z
     currency: zCurrency.optional(),
     startDate: zDay.optional(),
     endDate: zDay.optional(),
+    months: z.number().int().min(1).max(1200).optional(),
     renewDate: zDay.nullable().optional(),
     autoRenew: z.boolean().optional(),
     fxAuto: z.boolean().optional(),
