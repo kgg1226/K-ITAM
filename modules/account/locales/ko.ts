@@ -30,8 +30,11 @@ export const ko = {
   // 계정 목록 필터 버튼(03-decisions 13-4) — 기본은 확인 필요. 계정 상태는 고르기 칸(기본 해제됨 제외)
   accountViewCheck: '확인 필요',
   accountViewAdmin: '관리 전용',
-  accountStatusDefault: '활성 · 비활성 (해제됨 제외)',
   accountStatusAll: '전체 (해제됨 포함)',
+  // 결과 문장의 줄 이름(R-36) — 조사까지 붙인다
+  sentenceStatus: '상태가',
+  sentenceSoftware: '소프트웨어가',
+  sentencePerson: '사람이',
   shared: '공용',
   pick: '선택',
   picked: (n: number) => `${n}건 선택됨`,

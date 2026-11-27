@@ -111,6 +111,22 @@ describe('변경 이력의 필터 버튼 건수(03-decisions S-1 · 13-5, step-U
   })
 })
 
+describe('변경 이력 대상 종류 여러 개 고르기 (03-decisions 13-7, R-36)', () => {
+  it('대상 종류를 여럿 고르면 OR — 목록 · CSV 내보내기가 같은 조건을 쓴다', async () => {
+    await createClass(named, { parentId: null, name: '노트북', code: 'NB' })
+    await prisma.changeLog.create({
+      data: { entity: 'app_setting', entityId: 's-1', type: 'SETTING_CHANGE', label: '설정', action: 'UPDATE', actorId: named.userId, source: 'ui' },
+    })
+    const both = await listChanges(named, { entity: ['classification', 'app_setting'] })
+    expect(both.map((r) => r.entity).sort()).toEqual(['app_setting', 'classification'])
+    expect((await listChanges(named, { entity: ['app_setting'] })).map((r) => r.entity)).toEqual(['app_setting'])
+    expect(await listChanges(named, { entity: [] })).toHaveLength(2)
+    const csv = await exportChangesCsv(named, { entity: ['app_setting'] })
+    expect(csv).toContain('설정')
+    expect(csv).not.toContain('노트북')
+  })
+})
+
 describe('기간은 한국 날짜로 자른다 (리뷰 R-32)', () => {
   // 한국 2026-11-26 00:30 = UTC 2026-11-25 15:30 — UTC 로 자르면 전날 기록이 된다
   const KST_0030 = new Date('2026-11-25T15:30:00.000Z')

@@ -8,7 +8,8 @@ export const GET = handler(async (req: Request) => {
   const ctx = await requireCtx()
   const p = new URL(req.url).searchParams
   const csv = await exportChangesCsv(ctx, {
-    entity: p.get('entity') ?? undefined,
+    // 대상 종류는 여럿 올 수 있다(R-36) — 화면의 목록 · 건수와 같은 조건
+    entity: p.getAll('entity').filter((v) => v !== ''),
     from: p.get('from') ?? undefined,
     to: p.get('to') ?? undefined,
   })

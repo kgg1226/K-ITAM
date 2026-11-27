@@ -341,3 +341,18 @@ describe('웹훅으로 실제로 보낸다 — 본문은 {"text": …} 하나', 
     await expect(postSlack('x')).rejects.toThrow('SLACK_WEBHOOK_URL 이 없어')
   })
 })
+
+describe('알림함 종류 여러 개 고르기 (03-decisions 13-7, R-36)', () => {
+  it('종류를 여럿 고르면 OR — 목록과 건수가 같은 조건을 쓴다', async () => {
+    await setReceivers(su, { kind: 'LOST_REPORTED', userIds: [AD] })
+    await setReceivers(su, { kind: 'EXPIRY_DAILY', userIds: [AD] })
+    await notify(lost)
+    await notify(expiry)
+    expect((await listInbox(ad, { kinds: ['LOST_REPORTED', 'EXPIRY_DAILY'] })).items).toHaveLength(2)
+    expect((await listInbox(ad, { kinds: ['EXPIRY_DAILY'] })).items.map((i) => i.kind)).toEqual(['EXPIRY_DAILY'])
+    expect(await countInbox(ad, { kinds: ['LOST_REPORTED', 'EXPIRY_DAILY'] })).toEqual({ total: 2, unread: 2 })
+    expect(await countInbox(ad, { kinds: ['IP_BLOCKED'] })).toEqual({ total: 0, unread: 0 })
+    // 고르지 않으면 모두
+    expect((await listInbox(ad, { kinds: [] })).items).toHaveLength(2)
+  })
+})
