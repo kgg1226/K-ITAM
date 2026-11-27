@@ -60,6 +60,7 @@
 | 가입은 닫혀 있음 — 운영 인스턴스(`lib/auth.ts`)에 가입을 실제로 시켜 거절(`BAD_REQUEST`)을 본다. 설정 글자를 읽지 않는다 (03-decisions S-1, 07-pitfalls 74) | `tests/arch/sign-up.test.ts` | 없음 | 저장할 때마다 |
 | 지금 위치 — 경로의 앞이 가장 길게 맞는 메뉴, 마디 단위, 대시보드는 `/` 일 때만 · 로그인 403 문구는 본문 코드로 가름(R-21) | `core/domain/nav.test.ts` · `core/domain/access/sign-in-error.test.ts` | 없음 | 저장할 때마다 |
 | service (인가·트랜잭션 포함) | `modules/<이름>/tests/` | 테스트 DB | 커밋 전 |
+| 변경 이력 기간은 한국 날짜로 자름(리뷰 R-32) — `kstDayRange`(시작일 00:00 ~ 종료일 23:59:59.999 KST · 한쪽만 · 비었거나 없는 날은 경계 없음) · 한국 00:30 기록이 그날에 들고 전날에 안 듦 · 다음 날 08:30 은 그날에 안 듦 · 목록 · 건수 · CSV 가 같은 줄 · 화면 시각은 한국 시각 · CSV 시각은 ISO(Z) · e2e 에서 오늘(한국) 기간으로 걸러도 들고 시각 칸이 한국 날짜 | `core/domain/day.test.ts` · `tests/app/actor-label.db.test.ts` · `e2e/class-move.spec.ts` | 단위 · 테스트 DB · e2e | 커밋 전 |
 | 수행자 표시 — "이름 (이메일)" · "알 수 없음 (앞 8자)" · "시스템", 변경 이력 목록·상세·CSV 와 자산 상세가 같은 말, dto 에 ID 칸 없음 · 월간 내보내기는 이름만(이메일 없음, 대체 규칙은 같음) (04-usage-feedback 1 · 9) | `tests/app/actor-label.db.test.ts` | 테스트 DB | 커밋 전 |
 | 자산번호를 바꿀 때 — 분류를 바꿔도 기본은 그대로 · 새 번호는 분류가 바뀔 때만 · 직접 고친 번호는 빈칸 뗌·빈 값·60자 · 다른 자산(폐기 포함)의 번호는 막음 · 둘을 함께 보내면 막음 · `ASSET_NO_CHANGE` 에 바뀌기 전·후 번호 · 일반 임직원은 못 고침 (03-decisions 6-1) | `modules/lifecycle/tests/service.db.test.ts` | 테스트 DB | 커밋 전 |
 | 플랜만 덮는 계약 — 대상은 "소프트웨어 · 플랜" · 다른 소프트웨어의 플랜·고르지 않은 소프트웨어의 플랜은 막음 · 대상을 고치면 플랜도 바뀜 · 플랜별 갱신일(플랜 계약 → 소프트웨어 계약, 해지하면 돌아감) · 목록 만료일은 가장 이른 것 · 그 플랜을 가리키는 계약이 있으면 플랜 삭제를 막음 (04-usage-feedback 13) | `modules/cost/tests/service.db.test.ts` · `modules/cost/rules.test.ts` | 테스트 DB · 없음 | 커밋 전 |

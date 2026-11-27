@@ -80,6 +80,19 @@ describe('보관 기간의 기준일 · 이틀 주기 (05-operations "보관 기
     expect(kstDayOf(new Date(start.getTime() - 1))).toBe('2023-11-11')
   })
 
+  it('기간 거르기는 한국 날짜로 자른다 — 시작일 00:00 ~ 종료일 23:59:59.999(KST) (리뷰 R-32)', async () => {
+    const { kstDayRange } = await import('./day')
+    const r = kstDayRange('2026-11-26', '2026-11-26')!
+    expect(r.gte!.toISOString()).toBe('2026-11-25T15:00:00.000Z')
+    expect(r.lte!.toISOString()).toBe('2026-11-26T14:59:59.999Z')
+    // 한쪽만 고르면 그쪽만 닫는다
+    expect(kstDayRange('2026-11-26', '')).toEqual({ gte: new Date('2026-11-25T15:00:00.000Z') })
+    expect(kstDayRange(undefined, '2026-12-31')).toEqual({ lte: new Date('2026-12-31T14:59:59.999Z') })
+    // 비었거나 없는 날은 경계를 두지 않는다 — 주소창에 적은 글자로 조회가 깨지지 않는다
+    expect(kstDayRange()).toBeNull()
+    expect(kstDayRange('2026-02-30', 'abc')).toBeNull()
+  })
+
   it('날짜 일련번호는 하루에 1씩 는다 — 달과 해를 넘어도 짝·홀이 번갈아 온다', async () => {
     const { dayIndex } = await import('./day')
     expect(dayIndex('1970-01-01')).toBe(0)
