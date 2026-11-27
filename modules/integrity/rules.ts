@@ -265,11 +265,12 @@ export function planTransition(
 ): TransitionPlan {
   const to = want.opStatus ?? (want.holderId ? 'IN_USE' : undefined)
   const sameHolder = !want.holderId || want.holderId === cur.holderId
-  // 폐기로 가는 행은 어느 상태에서든 오류다 — 이미 폐기된 자산에 "폐기" 를 다시 적어도 같다
-  if (to === 'DISPOSED') return { kind: 'ERROR', message: DISPOSE_NOT_IMPORTED }
+  // 이미 폐기한 자산 — 상태 칸이 비었거나 "폐기" 그대로면 바뀜 없음, 다른 상태면 오류(리뷰 51 둘째 판)
   if (cur.opStatus === 'DISPOSED') {
-    return to === undefined ? { kind: 'NONE' } : { kind: 'ERROR', message: '폐기된 자산은 상태를 바꿀 수 없습니다.' }
+    return to === undefined || to === 'DISPOSED' ? { kind: 'NONE' } : { kind: 'ERROR', message: '폐기된 자산은 상태를 바꿀 수 없습니다.' }
   }
+  // 폐기하지 않은 자산 · 새 자산을 폐기로 보내는 행은 오류다 — 폐기는 자산 상세에서 한 대씩(13-10 · R35-1 (가))
+  if (to === 'DISPOSED') return { kind: 'ERROR', message: DISPOSE_NOT_IMPORTED }
   if (to === undefined) return { kind: 'NONE' }
   if (to !== 'IN_USE' && !sameHolder) {
     return { kind: 'ERROR', message: '사용자는 사용 중으로 할당할 때만 바꿉니다.' }
