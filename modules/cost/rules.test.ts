@@ -266,6 +266,12 @@ describe('여러 대상을 덮는 계약 — 대상 수로 똑같이, 나머지�
     expect(m.software).toBe(0n)
     expect(m.softwareOneTime).toBe(50_000n)
     expect(m.assetLease).toBe(0n)
+    // 카드 아래 "일회성 계약 ₩N(n건)" — 그달 몫을 낸 계약만 센다. 자산만 덮는 일회성 · 기간 밖은 세지 않는다
+    const hwOnly = contract({ id: 'h', cycle: 'ONETIME', amountKrw: 600_000n, targets: [hw('a2')] })
+    const later = contract({ id: 'l', cycle: 'ONETIME', amountKrw: 600_000n, startDay: '2026-06-01', endDay: '2026-11-30', targets: [sw('s2')] })
+    expect(m.softwareOneTimeCount).toBe(1)
+    expect(sharesAt([one, hwOnly, later], '2026-03').softwareOneTimeCount).toBe(1)
+    expect(sharesAt([one, hwOnly, later], '2026-07').softwareOneTimeCount).toBe(2)
   })
 })
 

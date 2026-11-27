@@ -11,7 +11,7 @@ export default async function TodayWipe({ ctx, locale }: PanelProps) {
       tone={n.total > 0 ? 'warn' : null}
       label={ko.dashWipe}
       count={n.total}
-      sub={n.overdue > 0 ? ko.dashWipeOverdue(n.overdue) : null}
+      sub={ko.dashWipeOverdue(n.overdue)}
       href={`/${locale}/assets?status=WIPE_REQUIRED`}
     />
   )

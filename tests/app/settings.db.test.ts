@@ -11,7 +11,7 @@ import { notify, readSlackKinds } from '@/core/app/notify'
 import { listInbox, listReceiverRows, setReceivers } from '@/core/app/notify/inbox'
 import { getSlackStatus, sendSlackTest, setSlackKind } from '@/core/app/notify/settings'
 import { getCompany, readCompanyName, updateCompany } from '@/core/app/settings/company'
-import { dismissGuide, dismissedGuidesOf, listMyNotifications, resetGuides, setNotificationMute } from '@/core/app/settings/prefs'
+import { IP_GUIDE, boxGuides, dismissGuide, dismissedGuidesOf, listMyNotifications, resetGuides, restoreGuide, setNotificationMute } from '@/core/app/settings/prefs'
 import { issueAssetNo } from '@/core/app/asset/asset-no'
 
 // user 는 cleanDb 가 지우지 않으므로(시드 계정을 남긴다) 끝에서 직접 지운다.
@@ -247,5 +247,17 @@ describe('화면 안내(03-decisions U-23)', () => {
     expect(await dismissedGuidesOf(a)).toEqual([])
     expect(await resetGuides(a)).toEqual({ reset: 0 })
     await expect(dismissGuide(a, { key: 'Bad Key!' })).rejects.toBeInstanceOf(Invalid)
+  })
+
+  it('IP 제한 안내는 스위치가 따로 켜고 끈다 — "닫아 둔 안내 n개" 에 세지 않고 "모두 다시 보기" 도 건드리지 않는다(03-decisions ⑩ S-14)', async () => {
+    await dismissGuide(a, { key: IP_GUIDE })
+    await dismissGuide(a, { key: 'attributes' })
+    expect(boxGuides(await dismissedGuidesOf(a))).toEqual(['attributes'])
+    expect(await resetGuides(a)).toEqual({ reset: 1 })
+    expect(await dismissedGuidesOf(a)).toEqual([IP_GUIDE])
+    await restoreGuide(a, { key: IP_GUIDE })
+    await restoreGuide(a, { key: IP_GUIDE })
+    expect(await dismissedGuidesOf(a)).toEqual([])
+    await expect(restoreGuide(a, { key: 'Bad Key!' })).rejects.toBeInstanceOf(Invalid)
   })
 })

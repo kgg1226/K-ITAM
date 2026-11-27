@@ -24,7 +24,8 @@ export default async function DashSoftware({ ctx, locale }: PanelProps) {
     const refs = c.fx.map((f) => d.fxRef(showDate(f.date), currencySymbol(f.currency), rate(f.rate))).join(' · ')
     notes.push(`${d.fxNote} ${d.fxRefHead} ${refs}`)
   }
-  if (BigInt(c.oneTimeKrw) > 0n) notes.push(d.oneTimeNote(won(c.oneTimeKrw)))
+  // 일회성 계약 안내는 카드 맨 아래(2026-11-25, 03-decisions ⑩ S-16)
+  if (BigInt(c.oneTimeKrw) > 0n) notes.push(d.oneTimeNote(won(c.oneTimeKrw), c.oneTimeCount))
   return (
     <CostCard
       id="cost-sw"

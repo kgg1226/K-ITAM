@@ -366,16 +366,22 @@ export type MonthShares = {
   assetLease: bigint
   /** 일회성 계약의 소프트웨어 몫 — 월 환산에서 빼고 따로 적는다(U7-3 (ㄱ)) */
   softwareOneTime: bigint
+  /** 그 몫을 낸 일회성 계약의 수 — 카드 아래 "일회성 계약 ₩N(n건)" (시안 Ex01, 03-decisions ⑩ S-16) */
+  softwareOneTimeCount: number
   /** 소프트웨어마다 통화별 원래 금액(보조 단위) */
   foreign: Map<string, Map<string, bigint>>
 }
 
 /** 그달의 계약 금액을 대상으로 나눠 소프트웨어 · 자산 몫으로 모은다(U7-3 (가) + (ㄱ)). */
 export function sharesAt(contracts: readonly ContractFacts[], period: string): MonthShares {
-  const out: MonthShares = { bySoftware: new Map(), software: 0n, assetLease: 0n, softwareOneTime: 0n, foreign: new Map() }
+  const out: MonthShares = {
+    bySoftware: new Map(), software: 0n, assetLease: 0n, softwareOneTime: 0n, softwareOneTimeCount: 0, foreign: new Map(),
+  }
   for (const c of contracts) {
-    const parts = splitAcrossTargets(monthlyAt(c, period), c.targets)
+    const month = monthlyAt(c, period)
+    const parts = splitAcrossTargets(month, c.targets)
     const fx = splitAcrossTargets(foreignAt(c, period), c.targets)
+    if (c.cycle === 'ONETIME' && month > 0n && c.targets.some((t) => t.softwareId)) out.softwareOneTimeCount += 1
     parts.forEach(({ target: t, amount }, i) => {
       if (t.softwareId) {
         if (c.cycle === 'ONETIME') { out.softwareOneTime += amount; return }

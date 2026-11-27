@@ -1503,6 +1503,7 @@ export async function getSoftwareCard(ctx: Ctx, today = kstToday()): Promise<Sof
     unusedKrw: unused.toString(),
     unusedSeats,
     oneTimeKrw: m.now.softwareOneTime.toString(),
+    oneTimeCount: m.now.softwareOneTimeCount,
     tabs,
     users,
     fx,
