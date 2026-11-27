@@ -50,7 +50,7 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
               {ORDER.map((s) => (
                 <li key={s}>
                   <i className={`dash__dot dash__seg--${s.toLowerCase()}`} aria-hidden />
-                  <Link href={`${assets}?opStatus=${s}`}>
+                  <Link href={`${assets}?status=${s}`}>
                     {ko.opStatus[s]} <b>{d.byStatus.find((x) => x.status === s)?.count ?? 0}</b>
                   </Link>
                 </li>

@@ -12,7 +12,7 @@ export default async function TodayWipe({ ctx, locale }: PanelProps) {
       label={ko.dashWipe}
       count={n.total}
       sub={n.overdue > 0 ? ko.dashWipeOverdue(n.overdue) : null}
-      href={`/${locale}/assets?opStatus=WIPE_REQUIRED`}
+      href={`/${locale}/assets?status=WIPE_REQUIRED`}
     />
   )
 }

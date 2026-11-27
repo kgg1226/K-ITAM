@@ -49,7 +49,7 @@ export default async function ChangesPage(props: {
         primary={<a className="btn" href={`/api/change-log/export?${qs.toString()}`}>CSV 내보내기</a>}
       />
 
-      {/* 대상 종류는 건수가 붙은 상태 버튼 — 누르면 곧바로 거른다(03-decisions S-1). 기간은 즉시 반영 폼 */}
+      {/* 대상 종류는 건수가 붙은 필터 버튼 — 누르면 곧바로 거른다(03-decisions S-1 · 13-5). 기간은 즉시 반영 폼 */}
       <StatusFilter
         path={base} param="entity" current={q.entity ?? null} label="대상 종류" keep={{ from: q.from, to: q.to }}
         items={[

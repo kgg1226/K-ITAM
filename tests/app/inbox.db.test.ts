@@ -9,7 +9,7 @@ import { ASSET_MANAGER, asCtx, asSuper, asUser } from '@/tests/ctx'
 import { dropGroups, giveGroup } from '@/tests/db/perm'
 import { Forbidden, Invalid } from '@/core/domain/errors'
 import { flushNotifications, inboxUrl, notify, postSlack, purgeNotifications } from '@/core/app/notify'
-import { BELL_TAKE, bellOf, listInbox, listReceiverRows, markInboxRead, setReceivers } from '@/core/app/notify/inbox'
+import { BELL_TAKE, bellOf, countInbox, listInbox, listReceiverRows, markInboxRead, setReceivers } from '@/core/app/notify/inbox'
 
 // 이 파일이 만드는 계정. user 는 cleanDb 가 지우지 않으므로(시드 계정을 남긴다) 끝에서 직접 지운다.
 const tag = `inbox-${Date.now().toString(36)}`
@@ -229,6 +229,19 @@ describe('알림함 — 자기에게 온 것만 보고 고친다(절대 규칙 7
     await notify(lost)
     await notify(expiry)
     expect((await listInbox(su, { kind: 'EXPIRY_DAILY' })).items.map((i) => i.kind)).toEqual(['EXPIRY_DAILY'])
+  })
+
+  it('필터 버튼(전체 · 안 읽음) 건수는 목록과 같은 조건 — 자기 줄 · 고른 종류로 센다(03-decisions 13-5)', async () => {
+    await notify(lost)
+    await notify(expiry)
+    await notify({ ...expiry, title: '만료 알림 2건' })
+    const first = (await listInbox(su, { kind: 'EXPIRY_DAILY' })).items[0]!
+    await markInboxRead(su, { ids: [first.id] })
+    expect(await countInbox(su)).toEqual({ total: 3, unread: 2 })
+    expect(await countInbox(su, { kind: 'EXPIRY_DAILY' })).toEqual({ total: 2, unread: 1 })
+    expect((await listInbox(su, { kind: 'EXPIRY_DAILY', unreadOnly: true })).items).toHaveLength(1)
+    // 남의 알림함은 세지 않는다
+    expect(await countInbox(us)).toEqual({ total: 0, unread: 0 })
   })
 
   it('알림을 1년 뒤 지우면 알림함 줄도 함께 지워진다', async () => {

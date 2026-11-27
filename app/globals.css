@@ -2091,7 +2091,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .pop--more { width: 200px; top: 44px; }
 .pop__item--danger { color: var(--red); }
 
-/* 상태 버튼 — 건수가 붙은 둥근 버튼, 누르면 곧바로 거른다(S-1 1안, core/ui/status-filter.tsx) */
+/* 필터 버튼 — 건수가 붙은 둥근 버튼, 누르면 곧바로 거른다(S-1 1안 · ⑬, core/ui/status-filter.tsx) */
 .status-filter { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
 .status-btn {
   display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px;
@@ -2102,6 +2102,9 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .status-btn--on { border-color: var(--a700); background: var(--a50); color: var(--a900); font-weight: 600; }
 .status-btn__count { font-size: 11.5px; color: var(--tx3); }
 .status-btn--on .status-btn__count { color: var(--a900); }
+/* 0건인 버튼을 접어 둔 ⋯ — 필터 버튼과 같은 모양(13-2, 자산 목록) */
+.status-btn--more { cursor: pointer; font-size: 14px; letter-spacing: 1px; }
+.status-filter .pop--more { top: 36px; }
 
 /* 즉시 반영 거르기 폼 — "적용" 버튼 없음(S-1, core/ui/auto-filter.tsx) */
 .auto-filter { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 0 0 16px; }

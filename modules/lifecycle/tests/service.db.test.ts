@@ -11,7 +11,7 @@ import {
   changePersonStatus, createJobRole as makeRole, deleteJobRole,
   listJobRoles as allRoles, updatePerson,
 } from '@/modules/directory/service'
-import { getAsset, getDashboard, listAssets, registerAsset, runAction, updateAsset } from '../service'
+import { countAssetsByStatus, getAsset, getDashboard, listAssets, registerAsset, runAction, updateAsset } from '../service'
 import { ciaSourceText } from '../rules'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
 
@@ -253,6 +253,33 @@ describe('등급 출처 문구 (리뷰 R-33)', () => {
     expect(a.ciaSource).toBe('MANUAL')
     expect(a.ciaFrom).toBeNull()
     expect(ciaSourceText(a)).toBe('직접 지정')
+  })
+})
+
+describe('자산 목록 필터 버튼 (03-decisions 13-2)', () => {
+  it('"전체" 는 폐기를 포함하고, 분실은 의심 단계부터 세며, 건수는 목록과 같은 조건을 쓴다', async () => {
+    const { cls, person } = await fixture()
+    const mon = await createClass(admin, { parentId: null, name: '모니터', code: 'MON' })
+    const used = await registerAsset(admin, { name: '쓰는 것', classId: cls.id, ...blank })
+    await runAction(admin, { id: used.id, action: 'ASSIGN', holderId: person.id })
+    const suspect = await registerAsset(admin, { name: '의심', classId: cls.id, ...blank })
+    await prisma.asset.update({ where: { id: suspect.id }, data: { incidentStatus: 'SUSPECT_LOST' } })
+    const gone = await registerAsset(admin, { name: '폐기', classId: cls.id, ...blank })
+    await runAction(su, { id: gone.id, action: 'DISPOSE' })
+    await registerAsset(admin, { name: '모니터', classId: mon.id, ...blank })
+
+    const all = await countAssetsByStatus(admin)
+    expect(all).toEqual({ total: 4, IN_USE: 1, IN_STOCK: 2, WIPE_REQUIRED: 0, REPAIR: 0, DISPOSED: 1, LOST: 1 })
+    // 전체 목록에 폐기가 있다 — 숨기지 않는다
+    expect((await listAssets(admin)).map((r) => r.name)).toContain('폐기')
+    // 분실 버튼은 사고 상태가 NONE 이 아닌 자산 — 재고이면서 분실 의심인 자산이 든다
+    expect((await listAssets(admin, { lost: true })).map((r) => r.id)).toEqual([suspect.id])
+
+    // 다른 조건(분류)은 목록과 건수에 똑같이 걸린다. 버튼 조건은 건수에 걸리지 않는다
+    const nb = await countAssetsByStatus(admin, { classId: cls.id, opStatus: 'IN_USE' })
+    expect(nb.total).toBe(3)
+    expect(nb.IN_STOCK).toBe((await listAssets(admin, { classId: cls.id, opStatus: 'IN_STOCK' })).length)
+    expect(nb.DISPOSED).toBe(1)
   })
 })
 

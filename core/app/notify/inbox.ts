@@ -48,6 +48,20 @@ function requireInbox(ctx: Ctx) {
 /**
  * 나에게 온 알림. **늘 `ctx.userId` 로 좁힌다** — 다른 사람의 알림함은 읽지 못한다(절대 규칙 7 조회).
  */
+/**
+ * 알림함 필터 버튼의 건수(03-decisions 13-5) — 전체 · 안 읽음. **목록과 같은 조건**(자기 줄 · 고른 종류)으로 센다.
+ * 머리의 "안 읽음 n" 은 종류와 무관한 전체 수라 `listInbox` 의 `unread` 를 그대로 쓴다.
+ */
+export async function countInbox(ctx: Ctx, f: { kind?: NotifyKind } = {}): Promise<{ total: number; unread: number }> {
+  requireInbox(ctx)
+  const where = { userId: ctx.userId, ...(f.kind ? { notification: { kind: f.kind } } : {}) }
+  const [total, unread] = await Promise.all([
+    prisma.notificationInbox.count({ where }),
+    prisma.notificationInbox.count({ where: { ...where, readAt: null } }),
+  ])
+  return { total, unread }
+}
+
 export async function listInbox(
   ctx: Ctx,
   f: { unreadOnly?: boolean; kind?: NotifyKind } = {},

@@ -4,6 +4,7 @@ import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { AutoFilter } from '@/core/ui/auto-filter'
+import { StatusFilter } from '@/core/ui/status-filter'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
 import { orNotFound } from '@/core/http/page-guard'
@@ -119,6 +120,9 @@ export default async function CostDashboardPage(props: {
     .slice(0, 15)
   const rankedTotal = ranked.reduce((a, r) => a + r.total, 0n)
 
+  // 필터 버튼(03-decisions 13-5)의 건수 — 고른 기간에 월 환산이 있는 계약 수. 같은 기간 · 같은 권한의 `accruals` 에서 센다
+  const contractsIn = (pred: (cycle: string) => boolean) => new Set(accruals.filter((a) => pred(a.cycle)).map((a) => a.contractId)).size
+
   return (
     <section className="costs">
       <Tabs items={tabs} current="/costs" locale={locale} />
@@ -142,8 +146,22 @@ export default async function CostDashboardPage(props: {
         </div>
       </div>
 
-      {/* 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1). 달 칸은 2026/11 꼴(9-5), 다 적고 Enter. 상태 버튼은 05-questions U12-4 의 답을 받은 뒤 */}
+      {/*
+        필터 버튼(13-5) — 일회성 제외 · 일회성만. "전체" 버튼이 없어 아무것도 고르지 않은 것이 전체이고, 고른 버튼을 다시 누르면 풀린다.
+        주기 버튼과 겹치는 문제는 13-9 가 정한다
+      */}
+      <StatusFilter
+        path={`/${locale}/costs`} param="onetime" current={onetime === 'all' ? null : onetime} label={ko.onetimeFilter} clearable
+        keep={{ from: q.from, to: q.to }}
+        items={[
+          { value: 'off', label: ko.excludeOnetime, count: contractsIn((c) => c !== 'ONETIME') },
+          { value: 'only', label: ko.onetimeOnly, count: contractsIn((c) => c === 'ONETIME') },
+        ]}
+      />
+
+      {/* 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1). 달 칸은 2026/11 꼴(9-5), 다 적고 Enter */}
       <AutoFilter className="costs__filter" label={ko.costTitle}>
+        {onetime !== 'all' && <input type="hidden" name="onetime" value={onetime} />}
         <div>
           <label htmlFor="from">{ko.fieldFrom}</label>
           <DateInput id="from" name="from" month defaultValue={from} />
@@ -151,14 +169,6 @@ export default async function CostDashboardPage(props: {
         <div>
           <label htmlFor="to">{ko.fieldTo}</label>
           <DateInput id="to" name="to" month defaultValue={to} />
-        </div>
-        <div>
-          <label htmlFor="onetime">{ko.onetimeFilter}</label>
-          <select id="onetime" name="onetime" defaultValue={onetime}>
-            <option value="all">{ko.filterAll}</option>
-            <option value="off">{ko.excludeOnetime}</option>
-            <option value="only">{ko.onetimeOnly}</option>
-          </select>
         </div>
       </AutoFilter>
 

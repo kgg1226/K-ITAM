@@ -582,7 +582,46 @@ export type AccountFilter = {
   status?: AccountStatus
   /** 기본은 해제된 계정을 숨긴다. 해제 이력을 볼 때만 켠다. */
   includeReleased?: boolean
+  /**
+   * 필터 버튼 "확인 필요"(03-decisions 13-4) — 회수 대기와 같은 기준: 퇴사자가 쓰는 계정 · 책임자가 퇴사한 공용 계정(해제됨 제외).
+   */
+  needsCheck?: boolean
+  /** 필터 버튼 "관리 전용"(13-4) — 플랜 없이 좌석을 쓰지 않는 계정(03-flows 10, GWS 수퍼관리자 같은 것) */
+  adminOnly?: boolean
 }
+
+/** 계정 목록 필터 버튼의 건수(13-4) — 확인 필요 · 전체 · 관리 전용 */
+export type AccountViewCounts = { check: number; all: number; admin: number }
+
+/**
+ * 계정 목록의 조건 하나 — 목록과 필터 버튼 건수가 같은 것을 지난다(04-ui "필터 버튼": 같은 조건 · 같은 권한).
+ * `all` 이 아니면 자기 계정(공용 계정 목록이면 자기가 책임자인 것)으로 좁힌다 — 함정 27: 화면의 필터는 인가가 아니다.
+ */
+function accountWhere(ctx: Ctx, f: AccountFilter, all: boolean): Prisma.SoftwareAccountWhereInput {
+  return {
+    AND: [
+      {
+        ...(f.softwareId ? { softwareId: f.softwareId } : {}),
+        ...(f.planId ? { planId: f.planId } : {}),
+        ...(f.isShared !== undefined ? { isShared: f.isShared } : {}),
+        ...(f.status ? { status: f.status } : {}),
+        ...(f.includeReleased || f.status ? {} : { status: { not: 'RELEASED' as const } }),
+        // USER 는 자기 계정만. 질의로 남의 id 를 넣어도 자기 것으로 덮는다. 공용 계정 목록에서는 자기가 책임자이거나 이관을
+        // 기다리는 계정도 본다 — 그 계정의 관리 책임자다(07-permissions "공용 계정 — 계정 정보 보기", 단계 U-5b)
+        ...(all
+          ? (f.personId ? { personId: f.personId } : {})
+          : f.isShared
+            ? { OR: [{ sharedAccountResponsibleId: ctx.personId }, { sharedAccountResponsiblePendingId: ctx.personId }] }
+            : { personId: ctx.personId }),
+      },
+      ...(f.needsCheck ? [RECLAIM_WHERE] : []),
+      ...(f.adminOnly ? [ADMIN_ONLY_WHERE] : []),
+    ],
+  }
+}
+
+/** 관리 전용 계정 — 플랜이 없고 좌석을 쓰지 않는다(03-flows 10 "플랜 없음" 과 "상한 없음" 은 다른 뜻) */
+const ADMIN_ONLY_WHERE = { planId: null, consumesSeat: false } satisfies Prisma.SoftwareAccountWhereInput
 
 /**
  * 계정 목록. **USER 는 자기 계정만 본다** — 07-permissions.
@@ -599,20 +638,7 @@ export async function listAccounts(ctx: Ctx, f: AccountFilter = {}): Promise<Acc
   if (!all && !ctx.personId) return []
 
   const rows = await prisma.softwareAccount.findMany({
-    where: {
-      ...(f.softwareId ? { softwareId: f.softwareId } : {}),
-      ...(f.planId ? { planId: f.planId } : {}),
-      ...(f.isShared !== undefined ? { isShared: f.isShared } : {}),
-      ...(f.status ? { status: f.status } : {}),
-      ...(f.includeReleased || f.status ? {} : { status: { not: 'RELEASED' } }),
-      // USER 는 자기 계정만. 질의로 남의 id 를 넣어도 자기 것으로 덮는다. 공용 계정 목록에서는 자기가 책임자이거나 이관을
-      // 기다리는 계정도 본다 — 그 계정의 관리 책임자다(07-permissions "공용 계정 — 계정 정보 보기", 단계 U-5b)
-      ...(all
-        ? (f.personId ? { personId: f.personId } : {})
-        : f.isShared
-          ? { OR: [{ sharedAccountResponsibleId: ctx.personId }, { sharedAccountResponsiblePendingId: ctx.personId }] }
-          : { personId: ctx.personId }),
-    },
+    where: accountWhere(ctx, f, all),
     include: ACCOUNT_INCLUDE,
     orderBy: [{ software: { name: 'asc' } }, { person: { name: 'asc' } }],
     take: 1000,
@@ -1138,6 +1164,23 @@ const RECLAIM_TAKE = 500
 const RECLAIM_WHERE = {
   status: { not: 'RELEASED' as const },
   OR: [{ person: { status: 'LEFT' as const } }, { sharedAccountResponsible: { status: 'LEFT' as const } }],
+}
+
+/**
+ * 계정 목록 필터 버튼의 건수(03-decisions 13-4). **목록과 같은 조건 · 같은 권한** — `listAccounts` 와 같은 `accountWhere` 를
+ * 지나고 버튼 축(확인 필요 · 관리 전용)만 바꾼다. 계정 상태 고르기(기본 해제됨 제외)는 세 버튼에 똑같이 걸린다.
+ */
+export async function countAccountsByView(ctx: Ctx, f: Omit<AccountFilter, 'needsCheck' | 'adminOnly'> = {}): Promise<AccountViewCounts> {
+  requireRead(ctx)
+  const sw = f.softwareId ? await prisma.software.findUnique({ where: { id: f.softwareId }, select: { managerId: true } }) : null
+  const all = canReadAllAccounts(ctx) || (sw !== null && canManageAccountOf(ctx, sw))
+  if (!all && !ctx.personId) return { check: 0, all: 0, admin: 0 }
+  const [check, total, admin] = await Promise.all([
+    prisma.softwareAccount.count({ where: accountWhere(ctx, { ...f, needsCheck: true }, all) }),
+    prisma.softwareAccount.count({ where: accountWhere(ctx, f, all) }),
+    prisma.softwareAccount.count({ where: accountWhere(ctx, { ...f, adminOnly: true }, all) }),
+  ])
+  return { check, all: total, admin }
 }
 
 /**
