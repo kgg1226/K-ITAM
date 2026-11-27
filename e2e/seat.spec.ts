@@ -10,7 +10,7 @@ import { SEAT_SW, ensureSeatFixture } from './helpers'
  */
 test('좌석 토글은 집계를 바꾸고 관리자 토글은 바꾸지 않는다', async ({ page }) => {
   await ensureSeatFixture(page)
-  await page.goto('/ko/accounts')
+  await page.goto('/ko/accounts?view=all')
 
   /**
    * 좌석을 쓰면서 플랜이 붙은 행을 고르고 **자리를 기억한다.**
@@ -60,14 +60,14 @@ test('좌석 토글은 집계를 바꾸고 관리자 토글은 바꾸지 않는�
 
   const before = await seatOf()
 
-  await page.goto('/ko/accounts')
+  await page.goto('/ko/accounts?view=all')
   await row.locator('td input[aria-label="좌석"]').uncheck()
   await page.waitForTimeout(1200)
   const afterOff = await seatOf()
   expect(afterOff, '좌석을 끄면 집계가 줄어야 한다').not.toBe(before)
 
   // 관리자는 좌석과 무관하다.
-  await page.goto('/ko/accounts')
+  await page.goto('/ko/accounts?view=all')
   const adminBox = row.locator('td input[aria-label="관리자"]')
   const wasAdmin = await adminBox.isChecked()
   await adminBox.setChecked(!wasAdmin)
@@ -75,10 +75,10 @@ test('좌석 토글은 집계를 바꾸고 관리자 토글은 바꾸지 않는�
   expect(await seatOf(), '관리자 토글은 좌석을 바꾸지 않는다').toBe(afterOff)
 
   // 원래대로 되돌린다.
-  await page.goto('/ko/accounts')
+  await page.goto('/ko/accounts?view=all')
   await adminBox.setChecked(wasAdmin)
   await page.waitForTimeout(1000)
-  await page.goto('/ko/accounts')
+  await page.goto('/ko/accounts?view=all')
   await row.locator('td input[aria-label="좌석"]').check()
   await page.waitForTimeout(1200)
   expect(await seatOf(), '되돌리면 처음 숫자로 돌아와야 한다').toBe(before)

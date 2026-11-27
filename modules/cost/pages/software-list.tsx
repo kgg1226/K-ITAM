@@ -5,25 +5,29 @@ import { dayClass, dayText } from '@/core/domain/day'
 import { getAssignChoices, listSoftware, type SoftwareType } from '@/modules/account/reads'
 import { AssignBlock, SoftwareNew } from '@/modules/account/ui'
 import { getTargetCosts } from '../service'
-import { monthOf } from '../rules'
+import { monthOf, renewSoon } from '../rules'
 import { kstToday } from '@/core/domain/day'
 import type { TargetCostDto } from '../dto'
 import { SeatTag } from '@/core/ui/seat-tag'
 import { PageHead } from '@/core/ui/page-head'
 import { AutoFilter } from '@/core/ui/auto-filter'
+import { StatusFilter } from '@/core/ui/status-filter'
 import { showDate } from '@/core/ui/date'
-import { seatClass, seatWidth } from '@/core/domain/seat'
+import { seatClass, seatFlags, seatWidth } from '@/core/domain/seat'
 import { ko } from '../locales/ko'
+import { common } from '@/core/locales/ko'
 import { won } from '@/core/domain/money-view'
 import { fields } from '../visibility'
 
 const TYPES: SoftwareType[] = ['SAAS', 'INTERNAL', 'PACKAGE']
-type Query = { type?: string; q?: string; managerLeft?: string; new?: string }
+/** 필터 버튼(03-decisions 13-3, 05-questions U12-2 (가)) — 전체(값 없음) · 갱신 임박 · 좌석 초과 · 좌석 한도 도달 · 빈 좌석 많음 */
+type State = 'renew' | 'over' | 'full' | 'idle'
+type Query = { type?: string; q?: string; managerLeft?: string; state?: string; new?: string }
 
 /** 거르기 조건을 그대로 든 검색 문자열 — 등록 폼을 열고 닫아도 거른 목록이 그대로다. */
 function keepQuery(q: Query): string {
   const out = new URLSearchParams()
-  for (const k of ['type', 'q', 'managerLeft', 'new'] as const) if (q[k]) out.set(k, q[k]!)
+  for (const k of ['type', 'q', 'managerLeft', 'state', 'new'] as const) if (q[k]) out.set(k, q[k]!)
   return out.toString()
 }
 
@@ -52,7 +56,7 @@ export default async function SoftwareListPage(props: {
   const showCost = canSeeField(ctx, fields.amount)
   const canWrite = canManageAccount(ctx)
 
-  const [rows, choices] = await Promise.all([
+  const [all, choices] = await Promise.all([
     listSoftware(ctx, {
       type: pick(q.type, TYPES),
       q: q.q?.trim() || undefined,
@@ -64,8 +68,26 @@ export default async function SoftwareListPage(props: {
   ])
 
   let costs = new Map<string, TargetCostDto>()
-  if (showCost && rows.length > 0) {
-    costs = await getTargetCosts(ctx, rows.map((s) => s.id), monthOf(kstToday()))
+  if (showCost && all.length > 0) {
+    costs = await getTargetCosts(ctx, all.map((s) => s.id), monthOf(kstToday()))
+  }
+
+  /**
+   * 필터 버튼(13-3). 위에서 읽은 줄(종류 · 검색 · 재지정 필요로 거른 것)을 그대로 가르므로 **목록과 같은 조건 · 같은 권한**이다.
+   * 좌석이 숨김이면 플랜에 좌석 숫자가 없어 좌석 버튼 셋을 그리지 않고, 갱신일이 숨김(비용 칸)이면 갱신 임박을 그리지 않는다 —
+   * 숨긴 값을 건수로 알아내지 못하게.
+   */
+  const seeSeats = all.some((s) => s.plans.some((p) => p.seatTotal !== undefined))
+  const flagsOf = (id: string, plans: (typeof all)[number]['plans']) => ({
+    ...seatFlags(plans),
+    renew: renewSoon(costs.get(id)?.renewDays),
+  })
+  const flags = new Map(all.map((s) => [s.id, flagsOf(s.id, s.plans)]))
+  const offered: State[] = [...(showCost ? (['renew'] as const) : []), ...(seeSeats ? (['over', 'full', 'idle'] as const) : [])]
+  const state = offered.find((v) => v === q.state)
+  const rows = state ? all.filter((s) => flags.get(s.id)![state]) : all
+  const stateLabel: Record<State, string> = {
+    renew: ko.filterRenewSoon, over: common.seatOverName, full: common.seatFull, idle: ko.filterIdleSeats,
   }
 
   return (
@@ -79,8 +101,20 @@ export default async function SoftwareListPage(props: {
       {/* 등록은 별도 화면을 만들지 않고 머리 아래에서 연다 — screens.md 의 화면 수. 주 버튼이 `?new=1` 로 연다(S-2) */}
       {canWrite && q.new === '1' && <SoftwareNew closeHref={`${listPath}${keepQuery({ ...q, new: undefined }) ? `?${keepQuery({ ...q, new: undefined })}` : ''}`} />}
 
-      {/* 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1). 상태 버튼은 05-questions U12-2 의 답을 받은 뒤 */}
+      {offered.length > 0 && (
+        <StatusFilter
+          path={listPath} param="state" current={state ?? null} label={ko.softwareTitle}
+          keep={{ type: q.type, q: q.q, managerLeft: q.managerLeft }}
+          items={[
+            { value: null, label: ko.filterAll, count: all.length },
+            ...offered.map((v) => ({ value: v, label: stateLabel[v], count: all.filter((s) => flags.get(s.id)![v]).length })),
+          ]}
+        />
+      )}
+
+      {/* 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1) */}
       <AutoFilter className="software__filter" label={ko.softwareTitle}>
+        {state && <input type="hidden" name="state" value={state} />}
         <div>
           <label htmlFor="type">{ko.colType}</label>
           <select id="type" name="type" defaultValue={q.type ?? ''}>

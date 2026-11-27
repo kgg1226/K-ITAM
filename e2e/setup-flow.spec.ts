@@ -75,7 +75,7 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   await expect(page.locator('.shared-card').filter({ hasText: `shared-${tag}` })).toHaveCount(1)
 
   // ── 일괄 해제: DELETE 가 version 을 받으므로 본문 없이 보내면 400 이다 ──
-  await page.goto(`/ko/accounts?softwareId=`)
+  await page.goto(`/ko/accounts?view=all`)
   const rows = page.locator('.accounts tbody tr').filter({ hasText: sw })
   const count = await rows.count()
   expect(count).toBeGreaterThan(0)

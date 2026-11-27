@@ -512,3 +512,23 @@ describe('나눠 보기의 작은 규칙', () => {
     expect(minorToText(-7n)).toBe('-0.07')
   })
 })
+
+// 목록 필터 버튼(03-decisions 13-3 · 13-5) — 갱신 임박 · 계약 버튼
+describe('필터 버튼 — 갱신 임박 · 계약', () => {
+  it('갱신 임박은 60일 안이거나 이미 지난 갱신 — 갱신 목록과 같은 창, 해지 · 보관(null)은 빠진다', async () => {
+    const { renewSoon } = await import('./rules')
+    expect(renewSoon(60)).toBe(true)
+    expect(renewSoon(61)).toBe(false)
+    expect(renewSoon(0)).toBe(true)
+    expect(renewSoon(-10)).toBe(true)
+    expect(renewSoon(null)).toBe(false)
+  })
+
+  it('보관은 다른 버튼에 들지 않고, 해지는 진행 중이 아니며, 60일 안 갱신은 진행 중의 일부다', async () => {
+    const { contractButtons } = await import('./rules')
+    expect(contractButtons({ archivedAt: '2026-01-01', terminatedAt: '2025-12-01', renewDays: null })).toEqual(['archived'])
+    expect(contractButtons({ archivedAt: null, terminatedAt: '2026-01-01', renewDays: null })).toEqual(['terminated'])
+    expect(contractButtons({ archivedAt: null, terminatedAt: null, renewDays: 30 })).toEqual(['live', 'renew'])
+    expect(contractButtons({ archivedAt: null, terminatedAt: null, renewDays: 200 })).toEqual(['live'])
+  })
+})

@@ -37,3 +37,31 @@ export function seatState(used: number, total: number | null): { kind: 'ok' } | 
   if (used === total && total > 0) return { kind: 'full' }
   return { kind: 'ok' }
 }
+
+/** 빈 좌석이 보유의 이 비율 이상이면 "빈 좌석 많음"(03-decisions 13-3) — 백분율 정수로 둔다(소수 비교를 피한다) */
+export const IDLE_SEAT_PERCENT = 30
+
+/**
+ * 소프트웨어 목록 필터 버튼의 좌석 셋(03-decisions 13-3, 05-questions U12-2 (가)) — **상한 있는 플랜만** 본다.
+ * 상한이 없는 플랜(`seatTotal` 이 null)과 좌석 정보가 숨겨진 플랜(`used` · `seatTotal` 이 없음)은 세지 않는다.
+ *
+ * - `over` — 쓰는 좌석 > 보유 좌석인 플랜이 하나라도(좌석 초과)
+ * - `full` — 초과는 없고, 쓰는 좌석 = 보유 좌석인 플랜이 하나라도(좌석 한도 도달). 0석에 0명은 아니다(`seatState`)
+ * - `idle` — 빈 좌석이 보유의 30% 이상인 플랜이 하나라도(빈 좌석 많음). 0석 플랜은 비율이 없어 빼고, 초과한 플랜은 빈 좌석이 없다
+ */
+export function seatFlags(
+  plans: readonly { used?: number; seatTotal?: number | null }[],
+): { over: boolean; full: boolean; idle: boolean } {
+  let over = false
+  let full = false
+  let idle = false
+  for (const p of plans) {
+    if (p.used === undefined || p.seatTotal === undefined || p.seatTotal === null) continue
+    const s = seatState(p.used, p.seatTotal)
+    if (s.kind === 'over') over = true
+    else if (s.kind === 'full') full = true
+    // 빈 좌석 ÷ 보유 ≥ 30% — 정수로 견준다(29% 는 빠지고 30% 는 든다)
+    if (p.seatTotal > 0 && (p.seatTotal - p.used) * 100 >= p.seatTotal * IDLE_SEAT_PERCENT) idle = true
+  }
+  return { over, full: full && !over, idle }
+}
