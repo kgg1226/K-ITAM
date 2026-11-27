@@ -71,6 +71,8 @@ export default async function AssetDetailPage(props: {
       {canWrite && allowed.length > 0 && (
         <AssetActions
           assetId={a.id}
+          assetNo={a.assetNo}
+          serial={'serial' in a ? a.serial ?? null : null}
           allowed={allowed}
           people={people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName }))}
           hasHolder={Boolean(a.holderId)}

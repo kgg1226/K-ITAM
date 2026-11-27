@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ACTION_FROM } from '@/core/domain/asset/rules'
-import { BULK_STATUS_ACTIONS, actionsFor, ciaSourceText, dayClass, dayText, daysUntil, isHeld } from './rules'
+import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, ciaSourceText, dayClass, dayText, daysUntil, disposeMismatch, isHeld } from './rules'
 
 // 한국 시각으로 11월 5일 오후 6시. UTC 로 세면 아직 11월 5일 오전이다.
 const today = new Date('2026-11-05T09:00:00Z')
@@ -97,5 +97,27 @@ describe('일괄 상태 변경의 동작(03-decisions 13-10)', () => {
   })
   it('넷 모두 시작할 수 있는 상태가 있는 동작이다(ACTION_FROM) — api 가 건마다 그 표로 막는다', () => {
     for (const a of BULK_STATUS_ACTIONS) expect(ACTION_FROM[a].length).toBeGreaterThan(0)
+  })
+})
+
+describe('폐기 확인(disposeMismatch, R-35) — 화면과 service 가 같은 판정을 쓴다', () => {
+  const asset = { assetNo: 'NB-2026-0007', serial: 'C02XK1' }
+  const ok = { assetNo: 'NB-2026-0007', serial: 'C02XK1', reason: '노후' }
+
+  it('다 맞으면 null — 대소문자 · 앞뒤 빈칸은 따지지 않는다', () => {
+    expect(disposeMismatch(asset, ok)).toBeNull()
+    expect(disposeMismatch(asset, { assetNo: ' nb-2026-0007 ', serial: 'c02xk1 ', reason: ' 노후 ' })).toBeNull()
+  })
+  it('자산번호 · 시리얼 · 사유 차례로 막는 까닭을 낸다', () => {
+    expect(disposeMismatch(asset, { ...ok, assetNo: 'NB-2026-0008' })).toBe('자산번호가 맞지 않습니다.')
+    expect(disposeMismatch(asset, { ...ok, assetNo: '' })).toBe('자산번호가 맞지 않습니다.')
+    expect(disposeMismatch(asset, { ...ok, serial: 'C02XK2' })).toBe('시리얼이 맞지 않습니다.')
+    expect(disposeMismatch(asset, { ...ok, serial: null })).toBe('시리얼이 맞지 않습니다.')
+    expect(disposeMismatch(asset, { ...ok, reason: '  ' })).toBe('폐기 사유를 적습니다.')
+    expect(disposeMismatch(asset, { ...ok, reason: '가'.repeat(DISPOSE_REASON_MAX + 1) })).toContain(`${DISPOSE_REASON_MAX}자`)
+    expect(disposeMismatch(asset, { ...ok, reason: '가'.repeat(DISPOSE_REASON_MAX) })).toBeNull()
+  })
+  it('시리얼이 없는 자산은 자산번호만 본다', () => {
+    expect(disposeMismatch({ assetNo: 'MN-1', serial: null }, { assetNo: 'MN-1', reason: '파손' })).toBeNull()
   })
 })

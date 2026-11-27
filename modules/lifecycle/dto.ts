@@ -29,6 +29,28 @@ export type AssetRowDto = {
   canAct: boolean
 }
 
+/**
+ * 폐기 목록의 한 줄(03-flows "폐기 확인과 폐기 목록" · R-35). 열은 월별 내보내기 `폐기 자산.csv` 와 같고 확인서 여부를 더했다.
+ * **시리얼은 `asset.serial` 이 이 사람에게 숨김이면 칸이 없다**(07-permissions, 자산 목록과 같다).
+ */
+export type DisposedRowDto = {
+  assetId: string
+  /** 폐기 시각(ISO) */
+  at: string
+  assetNo: string
+  name: string
+  classPath: string
+  serial?: string | null
+  model: string | null
+  /** 폐기 사유 — R-35 전에 폐기한 자산 · CSV 로 폐기한 자산은 비어 있다 */
+  reason: string | null
+  actor: string
+  /** 그 자산에 첨부(폐기 확인서)가 있는가 */
+  certificate: boolean
+}
+
+export type DisposedPageDto = { rows: DisposedRowDto[]; total: number; range: PageRange; size: number }
+
 /** 자산 목록 한 쪽(step-U U-12c) — 그 쪽의 줄 · 조건에 맞는 전체 건수 · 쪽 셈(`core/domain/page-range`) */
 export type AssetPageDto = {
   rows: AssetRowDto[]

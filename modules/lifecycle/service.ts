@@ -12,7 +12,7 @@ import {
   dispose as ruleDispose, repairIn as ruleRepairIn, repairOut as ruleRepairOut,
   STOCK_CIA,
 } from '@/core/domain/asset/rules'
-import { dayIndex, dayOf, dayToDate, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
+import { dayIndex, dayOf, dayToDate, kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
 import type { SearchHit } from '@/core/slots'
 import { fileStore } from '@/core/infra/file-store'
@@ -26,9 +26,9 @@ import {
 import { assertLeafClass, getClassCode, getClassPath, listResolvedAttrDefs, validateAttrs } from '@/modules/classification/reads'
 import { actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listPersonJobs } from '@/modules/directory/reads'
 import type {
-  AssetDetailDto, AssetPageDto, AssetRowDto, AttachmentDto, DashboardDto, IncidentStatus, ManagerCandidateDto, OpStatus, PersonAssetDto,
+  AssetDetailDto, AssetPageDto, AssetRowDto, DisposedPageDto, AttachmentDto, DashboardDto, IncidentStatus, ManagerCandidateDto, OpStatus, PersonAssetDto,
 } from './dto'
-import { actionsFor, daysUntil } from './rules'
+import { actionsFor, daysUntil, disposeMismatch } from './rules'
 import { pageRange, sizeParam } from '@/core/domain/page-range'
 import { fields, holderOf, pickName } from './visibility'
 import { ko } from './locales/ko'
@@ -230,6 +230,53 @@ export async function listAssetPage(
     where: w, include: ROW_INCLUDE, orderBy: { assetNo: 'asc' }, skip: range.skip, take,
   })
   return { rows: await toRows(ctx, rows), total, range, size: take }
+}
+
+/** 폐기 목록의 거르기(R-35) — 폐기 일시의 한국 날짜 기간. 비면 그쪽은 열어 둔다 */
+export type DisposedFilter = { from?: string; to?: string }
+
+/**
+ * 폐기 목록(03-flows "폐기 확인과 폐기 목록" · R-35) — 폐기 이벤트를 **최근이 위**로, 자산 목록과 같은 조회 권한 · 공개 범위로.
+ * 지금 폐기 상태인 자산의 폐기 이벤트만 센다. 쪽 크기는 자산 목록과 같은 목록(`ASSET_PAGE_SIZES`)으로 거른다.
+ * 사유는 폐기 이벤트의 `note`(월별 내보내기 `폐기 자산.csv` 와 같은 값), 수행자 이름은 자산 이력과 같은 규칙이다.
+ */
+export async function listDisposedAssets(
+  ctx: Ctx, filter: DisposedFilter = {}, page = 1, size: number = ASSET_PAGE_SIZE,
+): Promise<DisposedPageDto> {
+  requireRead(ctx)
+  const at = kstDayRange(filter.from, filter.to)
+  const where: Prisma.AssetEventWhereInput = {
+    type: 'DISPOSE', asset: { opStatus: 'DISPOSED' }, ...(at ? { occurredAt: at } : {}),
+  }
+  const take = sizeParam(size, ASSET_PAGE_SIZES, ASSET_PAGE_SIZE)
+  const total = await prisma.assetEvent.count({ where })
+  const range = pageRange(total, take, page)
+  const rows = await prisma.assetEvent.findMany({
+    where, orderBy: [{ occurredAt: 'desc' }, { seq: 'desc' }], skip: range.skip, take,
+    select: {
+      occurredAt: true, note: true, actorId: true,
+      asset: {
+        select: {
+          id: true, assetNo: true, name: true, classId: true, serial: true, model: true,
+          _count: { select: { attachments: true } },
+        },
+      },
+    },
+  })
+  const [actor, paths] = await Promise.all([
+    actorLabelerFor(ctx, rows.map((r) => r.actorId)),
+    classPaths(ctx, rows.map((r) => r.asset.classId)),
+  ])
+  const seeSerial = canSeeField(ctx, fields.serial)
+  return {
+    rows: rows.map(({ occurredAt, note, actorId, asset: a }) => ({
+      assetId: a.id, at: occurredAt.toISOString(), assetNo: a.assetNo, name: a.name,
+      classPath: a.classId ? (paths.get(a.classId) ?? '') : '',
+      ...(seeSerial ? { serial: a.serial } : {}),
+      model: a.model, reason: note, actor: actor(actorId), certificate: a._count.attachments > 0,
+    })),
+    total, range, size: take,
+  }
 }
 
 /**
@@ -543,6 +590,10 @@ export async function runAction(
     id: string; action: Action
     holderId?: string
     repairTo?: 'IN_USE' | 'WIPE_REQUIRED'
+    /** 폐기 확인(R-35) — 사람이 다시 적은 자산번호 · 시리얼과 사유. 폐기에만 쓴다 */
+    confirmAssetNo?: string
+    confirmSerial?: string | null
+    reason?: string
   },
 ): Promise<void> {
   let target: AssetBrief | null = null
@@ -570,6 +621,7 @@ export async function runAction(
     if (!before) throw new NotFound(input.id)
 
     let after
+    let note: string | null = null
     switch (input.action) {
       case 'ASSIGN':
         if (!input.holderId) throw new Invalid('사용자를 골라야 합니다.')
@@ -587,15 +639,22 @@ export async function runAction(
       case 'REPAIR_OUT':
         after = ruleRepairOut(before, input.repairTo ?? 'IN_USE')
         break
-      case 'DISPOSE':
+      case 'DISPOSE': {
+        // 전이표가 먼저다 — 사용 중인 자산이면 "폐기할 수 있는 상태가 아니다" 가 더 쓸모 있는 까닭이다
         after = ruleDispose(before)
+        // 폐기 확인(03-decisions 13-10 · R-35) — 화면과 같은 판정을 서버가 다시 한다. 화면을 건너 와도 막힌다
+        const bad = disposeMismatch(before, { assetNo: input.confirmAssetNo, serial: input.confirmSerial, reason: input.reason })
+        if (bad) throw new Invalid(bad)
+        // 사유는 폐기 이력에 남는다 — 폐기 목록 · 월별 내보내기 `폐기 자산.csv` 의 "사유"(같은 트랜잭션, 절대 규칙 6)
+        note = input.reason!.trim()
         break
+      }
     }
 
     await asset.save(after)
     await event.append({
       assetId: after.id, type: EVENT_OF[input.action],
-      before, after: { ...after, ...markOf(byManager, PATH_DETAIL) }, actorId: ctx.userId, source: 'ui',
+      before, after: { ...after, ...markOf(byManager, PATH_DETAIL) }, actorId: ctx.userId, source: 'ui', note,
     })
   })
   if (byManager && target) {
