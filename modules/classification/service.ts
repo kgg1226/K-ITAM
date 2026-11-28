@@ -7,7 +7,7 @@ import {
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { countAssetsInClass, listAssetAttrsInClasses } from '@/core/app/asset/by-class'
-import { peekAssetNo } from '@/core/app/asset/asset-no'
+import { peekAssetNo } from '@/core/app/settings/company'
 import type {
   AssetNoPreviewDto, AttrDefDto, AttrTemplatePanelDto, AttrType, ClassDto, ClassMoveImpactDto, ClassNodeDto, MovedAttrDto,
 } from './dto'

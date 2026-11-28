@@ -38,6 +38,17 @@ export async function getCompany(ctx: Ctx): Promise<CompanyDto> {
 }
 
 /**
+ * 다음 번호 미리보기의 재료 — 양식 · 다음 일련번호 · 연도(분류 관리의 수정 칸, U-12e). **카운터를 올리지 않는다.**
+ * 미리보기일 뿐이다 — 실제 번호는 등록하는 트랜잭션에서 정해지므로(core/app/asset/asset-no.ts) 그사이 다른 등록이 있으면 밀린다.
+ * 권한은 부르는 쪽이 본다(분류 화면은 `classification` 조회) — 회사명은 싣지 않는다.
+ */
+export async function peekAssetNo(): Promise<{ format: string; nextSeq: number; year: number }> {
+  const row = await prisma.appSetting.findUnique({ where: { id: 1 }, select: { assetNoFormat: true, assetNoSeq: true } })
+  // 발급은 카운터를 올린 값을 쓴다 — 다음 번호는 지금 값 + 1 이다(설정 줄이 없으면 첫 발급이 1).
+  return { format: row?.assetNoFormat || DEFAULT_ASSET_NO_FORMAT, nextSeq: (row?.assetNoSeq ?? 0) + 1, year: kstYear() }
+}
+
+/**
  * 로그인 화면 제목 아래의 회사명(05-questions U6-3). **로그인 전에 읽는다** — 회사명 말고는 아무것도 싣지 않는다.
  * 설정 줄이 없거나 비어 있으면 빈 문자열이다(화면이 줄을 그리지 않는다). 회사명은 꾸밈이라 읽지 못해도 로그인 화면은
  * 그린다 — 실패는 로그에 종류만 남긴다(절대 규칙 9).
