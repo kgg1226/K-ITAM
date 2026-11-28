@@ -1259,6 +1259,13 @@ main { padding: 28px 32px 48px; min-width: 0; }
 }
 .software__table th.num { text-align: right; }
 .software__table td { padding: 10px 10px; border-bottom: 1px solid var(--bd); vertical-align: middle; }
+/* 행 머리(소프트웨어 이름 칸)는 칸 모양 그대로 — 머리 줄의 작은 회색 글자를 물려받지 않는다 */
+.software__table tbody th {
+  padding: 10px 10px; border-bottom: 1px solid var(--bd); vertical-align: middle;
+  font-size: 13px; font-weight: 400; color: var(--tx); white-space: normal; text-align: left;
+}
+.software__table tbody tr:last-child th { border-bottom: 0; }
+.table-scroll[role="region"]:focus-visible { outline: 2px solid var(--a400); outline-offset: 2px; }
 .software__table tbody tr:last-child td { border-bottom: 0; }
 .software__table tbody tr:hover { background: var(--hover); }
 .software__table tbody tr.is-current { background: var(--a50); }
