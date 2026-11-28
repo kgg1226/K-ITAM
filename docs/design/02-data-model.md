@@ -215,11 +215,13 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | before / after | 변경 전후 전체 (jsonb). 목록에서는 보여주지 않음 |
 | actorId | 수행자 |
 | at | |
-| source | ui / csv / api / system |
+| source | ui / csv / api / system / **seed** — `seed` 는 시드(`prisma/seed.ts`)가 남긴 줄이다(2026-11-28, 03-decisions 13-26). 수행자가 없고 화면은 "시스템(초기 자료)" 로 보인다. 문자열 칸이라 값을 더해도 마이그레이션은 없다 |
 
 append-only. 수정·삭제하지 않는다. 보관 3년 — `asset_event` 와 같다. **3년이 지나면 지우되 보관 기간 정리 기록(`type` 이 `_PURGE` 로 끝나는 줄)은 남긴다**(2026-11-19, 03-decisions 5-4 (다)) — "언제 무엇을 지웠는가" 를 보이기 위해서다. 지우는 작업은 `change-log-cleanup`(05-operations)이다. 퇴사자의 이름 · 이메일이 라벨과 전 · 후 값에 남아도 늦어도 3년 안에 사라진다(5-3 (가)).
 
 **`label` 이 있는 이유.** 목록에서 `before`·`after` 를 펼쳐 읽게 하면 한 건을 확인할 때마다 jsonb 를 눈으로 비교해야 한다. 목록은 "무엇이 언제 바뀌었는지" 까지만 보여주고, 상세와 내보내기에서 전후 값을 준다.
+
+**변경 내용 한 줄 · 항목별 전 · 후 표**(2026-11-28, 03-decisions 13-25 — step-U U-12g). 화면에 보일 때 **core 가** `before` · `after` 의 윗단 칸을 견줘 만든다 — 기록하는 모듈은 바뀌지 않고, 예전 기록도 같은 모양이다. 칸 이름(화면의 말)은 06-glossary "변경 이력의 작업명" 의 "항목 이름" 표 한 곳이고, 기술 칸(`id` · `version` · `createdAt` …)은 보이지 않는다. 사람 · 객체를 가리키는 `…Id` · `…By` 칸은 값 대신 "바뀜"(같은 기록에 그 이름이 함께 적혀 있으면 이름)이다 — id 를 지금 이름으로 바꾸어 읽지 않는다(파기한 이름이 되살아나지 않게). 내보내기는 지금처럼 전 · 후 전체를 준다.
 
 ### person_disposal — 파기 이력 · ISMS-P 3.4.1 · 3.4.2
 
