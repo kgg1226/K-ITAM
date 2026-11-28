@@ -384,12 +384,13 @@ main { padding: 28px 32px 48px; min-width: 0; }
 }
 .changes__table tbody tr:hover { background: var(--hover); }
 .changes__table tbody tr.is-open { background: var(--greenF); }
-.changes__table th:nth-child(1) { width: 14%; }
-.changes__table th:nth-child(2) { width: 16%; }
-.changes__table th:nth-child(3) { width: 11%; }
-.changes__table th:nth-child(4) { width: 25%; }
-.changes__table th:nth-child(5) { width: 8%; }
-.changes__table th:nth-child(6) { width: 16%; }
+/* 시각 · 수행자 · 작업 · 대상 · 펼치기(step-U U-12g, 정본 Ex10) */
+.changes__table th:nth-child(1) { width: 15%; }
+.changes__table th:nth-child(2) { width: 27%; }
+.changes__table th:nth-child(3) { width: 12%; }
+.changes__table th:nth-child(4) { width: 36%; }
+.changes__work { white-space: nowrap; }
+.changes__kind { color: var(--tx2); }
 .changes__actions { text-align: right; white-space: nowrap; width: 10%; }
 .changes__num, .changes__key { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 

@@ -1,0 +1,128 @@
+/**
+ * 변경 이력의 **작업명**과 **대상 종류의 말**(rulebook 06-glossary "변경 이력의 작업명", step-U U-12g · 03-decisions ⑩ S-9).
+ * 영문 이벤트 코드(`change_log.type`)를 화면에 보이지 않는다. 정본은 06-glossary 의 두 표이고 `tests/arch/change-words.test.ts` 가
+ * 표 · 이 파일 · 기록하는 곳(`writeChangeLog` 의 `type` · `entity`) · 03-flows 6 의 목록을 맞댄다. 외부 라이브러리를 쓰지 않는다(절대 규칙 5).
+ */
+
+/** 이벤트 → 작업명. 만들기 · 고치기 · 지우기는 `ChangeAction` 과 같은 생성 · 편집 · 삭제 */
+export const CHANGE_TYPE_WORDS: Readonly<Record<string, string>> = {
+  ACCOUNT_ASSIGN: '할당',
+  ACCOUNT_UPDATE: '편집',
+  ACCOUNT_RELEASE: '해제',
+  ACCOUNT_REQUEST_CREATE: '요청',
+  ACCOUNT_REQUEST_REJECT: '거절',
+  ACCOUNT_REQUEST_CANCEL: '요청 취소',
+  ACCRUAL_ADJUST: '조정',
+  ASSET_EVENT_PURGE: '보관 기간 정리',
+  CHANGE_LOG_PURGE: '보관 기간 정리',
+  LOGIN_LOG_PURGE: '보관 기간 정리',
+  NOTIFICATION_PURGE: '보관 기간 정리',
+  IMPORT_PURGE: '보관 기간 정리',
+  EXPORT_PURGE: '보관 기간 정리',
+  ATTACHMENT_ADD: '첨부',
+  ATTACHMENT_DELETE: '삭제',
+  ATTR_CREATE: '생성',
+  ATTR_UPDATE: '편집',
+  ATTR_DELETE: '삭제',
+  AUDIT_ROUND_OPEN: '시작',
+  AUDIT_ROUND_CLOSE: '마감',
+  BLOCK_RELEASE: '차단 해제',
+  BLOCK_PERMANENT: '영구 차단',
+  CLASS_CREATE: '생성',
+  CLASS_UPDATE: '편집',
+  CLASS_DELETE: '삭제',
+  CLASS_MOVE: '옮기기',
+  CONTRACT_CREATE: '생성',
+  CONTRACT_UPDATE: '편집',
+  CONTRACT_TERMINATE: '해지',
+  CONTRACT_ARCHIVE: '보관',
+  CONTRACT_DELETE: '삭제',
+  EXPORT_CREATE: '생성',
+  HW_SUPPORT_CREATE: '생성',
+  HW_SUPPORT_UPDATE: '편집',
+  HW_SUPPORT_DELETE: '삭제',
+  IMPORT_UPLOAD: '올리기',
+  IMPORT_APPLY: '적용',
+  IMPORT_DISCARD: '버리기',
+  IMPORT_REVERT: '되돌리기',
+  IP_GUARD_UPDATE: '편집',
+  IP_GUARD_CONFIRM: '확정',
+  IP_ALLOW_ADD: '생성',
+  IP_ALLOW_REMOVE: '삭제',
+  JOB_DEFAULT_UPDATE: '편집',
+  LOGIN_LOCK: '로그인 막음',
+  LOGIN_UNLOCK: '막음 풀기',
+  LOGIN_MASK: '가림',
+  PASSWORD_RESET: '비밀번호 재설정',
+  USER_CREATE: '생성',
+  USER_PASSWORD_REISSUE: '임시 비밀번호 재발급',
+  NOTIFICATION_RECEIVER_CHANGE: '받는 계정 정하기',
+  ORG_CREATE: '생성',
+  ORG_UPDATE: '편집',
+  ORG_DELETE: '삭제',
+  PAYMENT_CREATE: '생성',
+  PAYMENT_UPDATE: '편집',
+  PAYMENT_DELETE: '삭제',
+  PERMISSION_CHANGE: '권한 변경',
+  PERSON_CREATE: '생성',
+  PERSON_UPDATE: '편집',
+  PERSON_STATUS: '상태 변경',
+  PERSON_LEFT: '퇴사 처리',
+  PERSON_DISPOSE: '파기',
+  PLAN_CREATE: '생성',
+  PLAN_UPDATE: '편집',
+  PLAN_DELETE: '삭제',
+  ROLE_CREATE: '생성',
+  ROLE_UPDATE: '편집',
+  ROLE_DELETE: '삭제',
+  SETTING_UPDATE: '편집',
+  SHARED_ACCESS_RECORD: '접근자 기록',
+  SHARED_RESPONSIBLE_CHANGE: '관리 책임자 이관',
+  SOFTWARE_MANAGER_CHANGE: '관리 책임자 이관',
+  SW_CREATE: '생성',
+  SW_UPDATE: '편집',
+  SW_DELETE: '삭제',
+}
+
+/** 기록의 대상(`change_log.entity`) → 대상 종류의 말 */
+export const CHANGE_ENTITY_WORDS: Readonly<Record<string, string>> = {
+  account_request: '할당·해제 요청',
+  app_setting: '설정',
+  asset_event: '자산 이력',
+  attachment: '첨부자료',
+  attr_def: '속성 정의',
+  audit_round: '실사 회차',
+  block: '자동 차단',
+  change_log: '변경 이력',
+  classification: '분류',
+  contract: '계약',
+  cost_accrual: '월 환산',
+  export_snapshot: '월간 내보내기',
+  hw_support: '기기 지원 종료',
+  import_batch: 'CSV 가져오기',
+  ip_allowlist: 'IP 허용목록',
+  ip_setting: 'IP 제한',
+  job_default_plan: '직무 기본 라이선스',
+  job_role: '직무',
+  license_plan: '플랜',
+  login_log: '로그인 이력',
+  notification_log: '알림 이력',
+  notification_receiver: '알림 받는 계정',
+  org: '조직',
+  payment: '결제',
+  person: '임직원',
+  software: '소프트웨어',
+  software_account: '계정',
+  user: '로그인 계정',
+}
+
+/** 목록에 없는 값 — 가드가 막지만, 옛 기록 · 지운 이벤트가 남아 있을 수 있어 영문을 보이지 않고 이 말을 쓴다 */
+export const UNKNOWN_CHANGE_WORD = '기타'
+
+export function changeTypeWord(type: string): string {
+  return Object.hasOwn(CHANGE_TYPE_WORDS, type) ? CHANGE_TYPE_WORDS[type]! : UNKNOWN_CHANGE_WORD
+}
+
+export function changeEntityWord(entity: string): string {
+  return Object.hasOwn(CHANGE_ENTITY_WORDS, entity) ? CHANGE_ENTITY_WORDS[entity]! : UNKNOWN_CHANGE_WORD
+}

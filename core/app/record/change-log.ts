@@ -8,6 +8,7 @@ import { Forbidden } from '@/core/domain/errors'
 import { toCsv } from '@/core/domain/csv/write'
 import { actorLabeler } from '@/core/app/account/names'
 import { kstDayRange, kstDayStart, kstToday, shiftDayYears } from '@/core/domain/day'
+import { changeEntityWord, changeTypeWord } from '@/core/domain/change-words'
 
 export type ChangeAction = 'CREATE' | 'UPDATE' | 'DELETE'
 
@@ -220,7 +221,8 @@ export async function getChange(ctx: Ctx, id: string): Promise<ChangeDetailDto |
   }
 }
 
-const CSV_HEADER = ['일자', '이벤트', '대상 종류', '대상', '동작', '수행자', '경로', '변경 전', '변경 후']
+// 작업명은 화면과 같은 말(06-glossary "변경 이력의 작업명"), 이벤트 칸은 감사용 영문 코드 그대로 — 둘 다 남긴다(step-U U-12g)
+const CSV_HEADER = ['일자', '작업', '이벤트', '대상 종류', '대상', '동작', '수행자', '경로', '변경 전', '변경 후']
 
 /** 전후 값(jsonb)은 글자로 펼친다. 감싸기와 수식 차단은 toCsv 가 한다. */
 function text(v: unknown): string | null {
@@ -239,7 +241,7 @@ export async function exportChangesCsv(ctx: Ctx, f: ChangeFilter = {}): Promise<
   const actor = await actorLabeler(rows.map((r) => r.actorId))
   // 감싸기·BOM·수식 차단은 core/domain/csv/write.ts 한 곳에서 한다(rulebook 03-service).
   return toCsv(CSV_HEADER, rows.map((r) => [
-    r.at.toISOString(), r.type, r.entity, text(r.label),
+    r.at.toISOString(), changeTypeWord(r.type), r.type, changeEntityWord(r.entity), text(r.label),
     r.action, actor(r.actorId), r.source, text(r.before), text(r.after),
   ]))
 }
