@@ -182,6 +182,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   jobRoleId: '직무',
   keptPaid: '남긴 결제',
   key: '열쇠',
+  kind: '종류',
   label: '라벨',
   level: '단계',
   loginId: '로그인 ID',
@@ -219,7 +220,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   retainUntil: '파기 예정일',
   revertedAt: '되돌린 시각',
   revertedBy: '되돌린 사람',
-  role: '역할',
+  role: '사용자 종류',
   rowCount: '줄 수',
   scope: '범위',
   seatTotal: '좌석 수',
@@ -231,6 +232,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   software: '소프트웨어',
   softwareId: '소프트웨어',
   sortOrder: '순서',
+  source: '출처',
   startDate: '시작일',
   status: '상태',
   template: '양식',
@@ -253,4 +255,62 @@ export const CHANGE_HIDDEN_FIELDS: ReadonlySet<string> = new Set(['_count', 'byM
 
 export function changeFieldWord(key: string): string {
   return Object.hasOwn(CHANGE_FIELD_WORDS, key) ? CHANGE_FIELD_WORDS[key]! : key
+}
+
+/**
+ * **열거값의 축**(06-glossary "열거값의 축", 03-decisions 13-27). 같은 칸 이름이라도 대상마다 축이 달라 `대상.칸` 으로 찾는다.
+ * 값의 화면 말은 아래 `CHANGE_ENUM_WORDS`(06-glossary "상태값" 표 — 화면의 말이 `—` 인 값은 싣지 않는다).
+ * 모듈의 locale 을 읽지 않는다(절대 규칙 4) — 가드가 두 표와 이 파일을 맞댄다.
+ */
+export const CHANGE_ENUM_AXES: Readonly<Record<string, string>> = {
+  'account_request.kind': 'AccountRequestKind',
+  'account_request.source': 'AccountRequestSource',
+  'account_request.status': 'AccountRequestStatus',
+  'contract.cycle': 'ContractCycle',
+  'export_snapshot.origin': 'ExportOrigin',
+  'import_batch.status': 'ImportStatus',
+  'person.status': 'PersonStatus',
+  'software.type': 'SoftwareType',
+  'software_account.status': 'AccountStatus',
+  'user.role': 'Role',
+}
+
+/** 축 → 값 → 화면의 말(06-glossary "상태값"). `CHANGE_ENUM_AXES` 가 쓰는 축만 */
+export const CHANGE_ENUM_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  AccountRequestKind: { ASSIGN: '할당', RELEASE: '해제' },
+  AccountRequestSource: { SELF: '본인 요청', JOB_DEFAULT: '직무 기본 · 자동' },
+  AccountRequestStatus: { PENDING: '대기', DONE: '처리됨', REJECTED: '거절', CANCELLED: '취소' },
+  ContractCycle: { ANNUAL: '연간', MONTHLY: '월간', ONETIME: '일회성' },
+  ExportOrigin: { SCHEDULE: '자동', CATCH_UP: '보정', MANUAL: '수동' },
+  ImportStatus: { READY: '미리보기', APPLIED: '적용함', DISCARDED: '버림', REVERTED: '되돌림' },
+  PersonStatus: { ACTIVE: '재직', ON_LEAVE: '휴직', LEFT: '퇴사' },
+  SoftwareType: { SAAS: 'SaaS', INTERNAL: '내부 시스템', PACKAGE: '패키지' },
+  AccountStatus: { ACTIVE: '활성', SUSPENDED: '비활성', RELEASED: '해제됨' },
+  Role: { SUPERADMIN: '최고 관리자', USER: '일반 사용자' },
+}
+
+/** 대상 · 칸의 열거값 → 화면의 말. 축 표에 없는 칸이거나 모르는 값이면 null(부르는 쪽이 값 그대로 보인다) */
+export function changeEnumWord(entity: string, key: string, value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const id = `${entity}.${key}`
+  if (!Object.hasOwn(CHANGE_ENUM_AXES, id)) return null
+  const words = CHANGE_ENUM_WORDS[CHANGE_ENUM_AXES[id]!]
+  return words && Object.hasOwn(words, value) ? words[value]! : null
+}
+
+/** 대상 종류 필터 버튼 하나 */
+export type ChangeEntityChoice = { value: string; label: string; count: number }
+
+/**
+ * 대상 종류 필터 버튼(screens "필터 버튼" — 리뷰 59). **지금 조건으로 기록이 1건 이상인 종류만**, 건수가 많은 순(같으면 06-glossary 표 순서).
+ * 고른 종류는 0건이어도 남긴다 — 고른 것을 풀 버튼이 사라지지 않게. 표에 없는 종류는 버튼이 되지 않는다("전체" 에만 셈).
+ */
+export function changeEntityChoices(byEntity: Readonly<Record<string, number>>, selected: readonly string[]): ChangeEntityChoice[] {
+  const known = Object.keys(CHANGE_ENTITY_WORDS)
+  const countOf = (e: string) => (Object.hasOwn(byEntity, e) ? byEntity[e]! : 0)
+  return known
+    .filter((e) => countOf(e) > 0 || selected.includes(e))
+    .map((e, i) => ({ value: e, label: CHANGE_ENTITY_WORDS[e]!, count: countOf(e), i }))
+    .sort((a, b) => b.count - a.count || a.i - b.i)
+    .map(({ value, label, count }) => ({ value, label, count }))
 }

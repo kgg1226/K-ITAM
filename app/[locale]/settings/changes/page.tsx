@@ -7,7 +7,7 @@ import { PageHead } from '@/core/ui/page-head'
 import { HiddenKeep, StatusFilter } from '@/core/ui/status-filter'
 import { appendKeep, filterSentence, pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { changeTarget } from '@/core/domain/change-target'
-import { changeEntityWord, changeTypeWord } from '@/core/domain/change-words'
+import { CHANGE_ENTITY_WORDS, changeEntityChoices, changeEntityWord, changeTypeWord } from '@/core/domain/change-words'
 import { AutoFilter } from '@/core/ui/auto-filter'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
@@ -15,10 +15,9 @@ import { Icon } from '@/core/ui/nav-icon'
 import type { ChangeSummary } from '@/core/domain/change-diff'
 
 // 영문 이벤트 코드는 화면에 보이지 않는다 — 작업명 · 대상 종류의 말은 06-glossary "변경 이력의 작업명" 한 곳(step-U U-12g,
-// tests/arch/change-words.test.ts). 대상 종류 버튼은 R-36 그대로 넷이고, 말만 그 표에서 가져온다.
-const FILTER_ENTITIES = ['classification', 'attr_def', 'app_setting', 'notification_receiver'] as const
-const ENTITY_LABEL: Record<string, string> = Object.fromEntries(FILTER_ENTITIES.map((e) => [e, changeEntityWord(e)]))
-
+// tests/arch/change-words.test.ts). 대상 종류 버튼은 그 표의 종류 중 지금 기간으로 기록이 있는 것만 · 많은 순(리뷰 59,
+// `changeEntityChoices`). 고를 수 있는 값은 표의 종류 전부다 — 고른 종류는 0건이어도 버튼이 남는다.
+const ENTITY_KINDS = Object.keys(CHANGE_ENTITY_WORDS)
 
 /** 변경 내용 한 줄 — 고친 기록은 변경 전 값을 긋는다(정본 Ex10). 만들기 · 지우기는 글자 그대로 */
 function SummaryText({ s }: { s: ChangeSummary | null }) {
@@ -49,7 +48,7 @@ export default async function ChangesPage(props: {
   // 대상 하나만 거르기(13-24) — 종류가 하나 · id 가 uuid 일 때만. 아니면 무시하고 아래 버튼 거르기로
   const target = changeTarget(q.entity, q.id)
   // 버튼이 된 대상 종류만 받는다 — 모르는 값은 무시한다(R-36)
-  const entities = target ? [target.entity] : pickMany(q.entity, Object.keys(ENTITY_LABEL))
+  const entities = target ? [target.entity] : pickMany(q.entity, ENTITY_KINDS)
   const [rows, counts] = await Promise.all([
     listChanges(ctx, { entity: entities, entityId: target?.entityId, from: q.from, to: q.to }),
     countChangesByEntity(ctx, { from: q.from, to: q.to }),
@@ -61,7 +60,7 @@ export default async function ChangesPage(props: {
   const qs = appendKeep(new URLSearchParams(), keep)
   // 결과 문장(13-7) — 건수는 버튼과 같은 조건으로 센 수의 합(목록은 최근 100건까지만 그린다)
   const sentence = filterSentence([
-    { subject: '대상 종류가', labels: entities.map((e) => ENTITY_LABEL[e]!), op: 'or' },
+    { subject: '대상 종류가', labels: entities.map(changeEntityWord), op: 'or' },
   ], entities.reduce((n, e) => n + (counts.byEntity[e] ?? 0), 0))
   const base = `/${locale}/settings/changes`
 
@@ -86,7 +85,7 @@ export default async function ChangesPage(props: {
         path={base} param="entity" selected={entities} label="대상 종류" keep={{ from: q.from, to: q.to }}
         items={[
           { value: null, label: '전체', count: counts.total },
-          ...Object.entries(ENTITY_LABEL).map(([v, label]) => ({ value: v, label, count: counts.byEntity[v] ?? 0 })),
+          ...changeEntityChoices(counts.byEntity, entities),
         ]}
       />
       )}

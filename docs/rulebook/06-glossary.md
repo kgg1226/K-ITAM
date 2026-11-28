@@ -370,6 +370,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `jobRoleId` | 직무 |
 | `keptPaid` | 남긴 결제 |
 | `key` | 열쇠 |
+| `kind` | 종류 |
 | `label` | 라벨 |
 | `level` | 단계 |
 | `loginId` | 로그인 ID |
@@ -419,6 +420,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `software` | 소프트웨어 |
 | `softwareId` | 소프트웨어 |
 | `sortOrder` | 순서 |
+| `source` | 출처 |
 | `startDate` | 시작일 |
 | `status` | 상태 |
 | `template` | 양식 |

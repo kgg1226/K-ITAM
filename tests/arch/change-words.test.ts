@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import ts from 'typescript'
-import { CHANGE_ENTITY_WORDS, CHANGE_FIELD_WORDS, CHANGE_HIDDEN_FIELDS, CHANGE_TYPE_WORDS } from '@/core/domain/change-words'
+import { CHANGE_ENTITY_WORDS, CHANGE_ENUM_AXES, CHANGE_ENUM_WORDS, CHANGE_FIELD_WORDS, CHANGE_HIDDEN_FIELDS, CHANGE_TYPE_WORDS } from '@/core/domain/change-words'
 
 /**
  * 변경 이력의 작업명 · 대상 종류의 말(rulebook 06-glossary "변경 이력의 작업명", step-U U-12g).
@@ -139,6 +139,33 @@ describe('변경 이력의 작업명 · 대상 종류의 말 — 06-glossary 가
     expect(found.dynamic, '어떤 값이 기록되는지 글자로 보이게 적는다').toEqual([])
     expect(missing(CHANGE_TYPE_WORDS, found.types), '06-glossary "작업명" 표에 한 줄 더한다').toEqual([])
     expect(missing(CHANGE_ENTITY_WORDS, found.entities), '06-glossary "대상 종류" 표에 한 줄 더한다').toEqual([])
+  })
+
+  it('열거값의 축 — 06-glossary 표 = 코드, 축은 "상태값" 표에 있고, 같은 대상 · 칸이 두 번 없다(03-decisions 13-27)', () => {
+    const rows = tableUnder(GLOSSARY, '### 열거값의 축', ['대상', '칸', '축']).map(([e, f, a]) => {
+      const m = [e, f, a].map((c) => /^`([A-Za-z_][A-Za-z0-9_]*)`$/.exec(c ?? '')?.[1])
+      if (m.some((x) => !x)) throw new Error(`"열거값의 축" 표의 줄을 읽지 못했다: ${e} | ${f} | ${a}`)
+      return { id: `${m[0]}.${m[1]}`, entity: m[0]!, field: m[1]!, axis: m[2]! }
+    })
+    expect(rows.length, '"열거값의 축" 표를 못 읽었다').toBeGreaterThan(5)
+    const ids = rows.map((r) => r.id)
+    expect(ids.filter((k, i) => ids.indexOf(k) !== i), '같은 대상 · 칸이 두 번 있다').toEqual([])
+    expect(CHANGE_ENUM_AXES).toEqual(Object.fromEntries(rows.map((r) => [r.id, r.axis])))
+    // 대상 · 칸은 위 두 표에 있는 말이다
+    expect(rows.filter((r) => !Object.hasOwn(CHANGE_ENTITY_WORDS, r.entity)).map((r) => r.id), '"대상 종류" 표에 없는 대상').toEqual([])
+    expect(rows.filter((r) => !Object.hasOwn(CHANGE_FIELD_WORDS, r.field)).map((r) => r.id), '"항목 이름" 표에 없는 칸').toEqual([])
+
+    // 축의 값 → 화면의 말은 "상태값" 표 그대로(화면의 말이 — 인 값은 싣지 않는다)
+    const status = tableUnder(GLOSSARY, '## 상태값', ['축', '값', '화면의 말', '뜻']).map(([a, v, w]) => ({
+      axis: /^`(\w+)`$/.exec(a ?? '')?.[1] ?? '', value: /^`(\w+)`$/.exec(v ?? '')?.[1] ?? '', word: w ?? '',
+    }))
+    const axes = [...new Set(rows.map((r) => r.axis))].sort()
+    expect(axes.filter((a) => !status.some((s) => s.axis === a)), '"상태값" 표에 없는 축').toEqual([])
+    expect(Object.keys(CHANGE_ENUM_WORDS).sort()).toEqual(axes)
+    for (const a of axes) {
+      const want = Object.fromEntries(status.filter((s) => s.axis === a && s.word !== '—').map((s) => [s.value, s.word]))
+      expect(CHANGE_ENUM_WORDS[a], `${a} 의 화면 말이 "상태값" 표와 다르다`).toEqual(want)
+    }
   })
 
   it('03-flows 6 의 change_log.type 목록도 모두 표에 있다', () => {

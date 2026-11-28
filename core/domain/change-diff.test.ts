@@ -3,7 +3,9 @@ import { viewChange } from './change-diff'
 
 describe('viewChange — 변경 내용 한 줄 · 항목별 전 · 후 표(03-decisions 13-25 (가))', () => {
   it('고친 기록은 바뀐 칸만, 기술 칸은 빼고, 한 줄은 앞의 하나 "전 → 후 외 n"', () => {
+    // 축 표에 없는 대상(org)의 status 는 값 그대로 — 같은 칸 이름도 대상마다 축이 다르다(13-27)
     const v = viewChange(
+      'org',
       { id: 'x', version: 1, name: '디자인팀', status: 'ACTIVE', note: null, updatedAt: '2026-11-01T00:00:00Z' },
       { id: 'x', version: 2, name: '디자인팀', status: 'ON_LEAVE', note: '육아', updatedAt: '2026-11-02T00:00:00Z' },
     )
@@ -16,6 +18,7 @@ describe('viewChange — 변경 내용 한 줄 · 항목별 전 · 후 표(03-de
 
   it('사람 · 객체 칸은 id 대신 "바뀜" — 같은 기록에 이름이 있으면 이름, 로그인 ID 는 그대로', () => {
     const v = viewChange(
+      'software_account',
       { orgId: 'o1', planId: 'p1', software: { name: 'Figma' }, softwareId: 's1', closedBy: null, loginId: 'kim' },
       { orgId: 'o2', planId: 'p1', software: { name: 'Miro' }, softwareId: 's2', closedBy: 'u1', loginId: 'kim2' },
     )
@@ -31,22 +34,36 @@ describe('viewChange — 변경 내용 한 줄 · 항목별 전 · 후 표(03-de
   })
 
   it('만든 기록은 앞의 항목 둘, 지운 기록은 이전 값 둘 — 예 · 아니오 · 날짜 · 목록 꼴', () => {
-    const made = viewChange(null, { name: 'Pro', seatTotal: 10, isAdmin: false, renewDate: '2026-12-31', items: [1, 2, 3] })
+    const made = viewChange('license_plan', null, { name: 'Pro', seatTotal: 10, isAdmin: false, renewDate: '2026-12-31', items: [1, 2, 3] })
     expect(made.summary).toEqual({ kind: 'text', text: '이름 Pro · 좌석 수 10' })
     expect(made.items.find((i) => i.key === 'isAdmin')!.after).toBe('아니오')
     expect(made.items.find((i) => i.key === 'renewDate')!.after).toBe('2026/12/31')
     expect(made.items.find((i) => i.key === 'items')!.after).toBe('3개')
-    const gone = viewChange({ name: '노트북', code: 'NB' }, null)
+    const gone = viewChange('classification', { name: '노트북', code: 'NB' }, null)
     expect(gone.summary).toEqual({ kind: 'text', text: '이름 노트북 · 코드 NB' })
     expect(gone.items.every((i) => i.after === '—')).toBe(true)
   })
 
   it('시각은 한국 시각, 표에 없는 칸은 열쇠 그대로, 바뀐 것이 없으면 한 줄도 없다', () => {
-    const v = viewChange({ blockedAt: null }, { blockedAt: '2026-11-27T15:30:00.000Z', mystery: 'x' })
+    const v = viewChange('block', { blockedAt: null }, { blockedAt: '2026-11-27T15:30:00.000Z', mystery: 'x' })
     expect(v.items).toEqual([
       { key: 'blockedAt', label: '차단 시각', before: '—', after: '2026/11/28 00:30' },
       { key: 'mystery', label: 'mystery', before: '—', after: 'x' },
     ])
-    expect(viewChange({ id: 'a', version: 1 }, { id: 'a', version: 2 })).toEqual({ summary: null, items: [] })
+    expect(viewChange('classification', { id: 'a', version: 1 }, { id: 'a', version: 2 })).toEqual({ summary: null, items: [] })
+  })
+
+  it('열거값은 대상 · 칸으로 축을 찾아 화면의 말 — 표에 없는 칸 · 모르는 값은 그대로(03-decisions 13-27)', () => {
+    const p = viewChange('person', { status: 'ACTIVE' }, { status: 'ON_LEAVE' })
+    expect(p.items).toEqual([{ key: 'status', label: '상태', before: '재직', after: '휴직' }])
+    expect(p.summary).toEqual({ kind: 'pair', label: '상태', before: '재직', after: '휴직', more: 0 })
+    // 같은 status 라도 계정은 다른 축
+    expect(viewChange('software_account', { status: 'ACTIVE' }, { status: 'RELEASED' }).items[0]).toMatchObject({ before: '활성', after: '해제됨' })
+    // 만든 기록의 한 줄 · 사용자 종류
+    expect(viewChange('software', null, { name: 'Figma', type: 'SAAS' }).summary).toEqual({ kind: 'text', text: '이름 Figma · 종류 SaaS' })
+    expect(viewChange('user', null, { role: 'SUPERADMIN' }).items[0]).toMatchObject({ label: '사용자 종류', after: '최고 관리자' })
+    // 모르는 값 · 물려받은 속성 이름은 값 그대로
+    expect(viewChange('person', null, { status: 'MYSTERY' }).items[0]!.after).toBe('MYSTERY')
+    expect(viewChange('person', null, { status: 'toString' }).items[0]!.after).toBe('toString')
   })
 })

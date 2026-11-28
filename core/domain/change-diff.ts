@@ -1,4 +1,4 @@
-import { CHANGE_HIDDEN_FIELDS, changeFieldWord } from './change-words'
+import { CHANGE_HIDDEN_FIELDS, changeEnumWord, changeFieldWord } from './change-words'
 
 /**
  * 변경 이력의 **변경 내용 한 줄**과 **항목별 변경 전 · 후 표**(03-decisions 13-25 (가), step-U U-12g, 06-glossary "항목 이름").
@@ -6,7 +6,8 @@ import { CHANGE_HIDDEN_FIELDS, changeFieldWord } from './change-words'
  * core 가 **보일 때** 기록의 `before` · `after` 윗단 칸을 견준다 — 기록하는 모듈은 바뀌지 않고 예전 기록도 같은 모양이다.
  * 기술 칸(`id` · `version` …)은 빼고, 값이 같은 칸도 뺀다. 사람 · 객체를 가리키는 칸(`…Id` · `…Ids` · `…By`)은 값 대신
  * "바뀜" — 같은 기록에 그 이름(`software` 의 `name`, `…Name`)이 있으면 이름을 보인다. **id 를 지금 이름으로 바꾸어 읽지 않는다**
- * (파기로 가린 이름이 되살아나지 않게). 외부 라이브러리를 쓰지 않는다(절대 규칙 5).
+ * (파기로 가린 이름이 되살아나지 않게). 상태 · 사용자 종류 같은 **열거값**은 대상 · 칸으로 축을 찾아 화면의 말로 보인다
+ * (06-glossary "열거값의 축", 03-decisions 13-27) — 표에 없는 칸은 값 그대로. 외부 라이브러리를 쓰지 않는다(절대 규칙 5).
  */
 
 export type ChangeItem = { key: string; label: string; before: string; after: string }
@@ -82,7 +83,7 @@ function showRef(v: unknown, name: string | null, fallback: string): string {
   return name ?? fallback
 }
 
-export function viewChange(before: unknown, after: unknown): ChangeView {
+export function viewChange(entity: string, before: unknown, after: unknown): ChangeView {
   const b = asObj(before)
   const a = asObj(after)
   const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !CHANGE_HIDDEN_FIELDS.has(k))
@@ -99,7 +100,7 @@ export function viewChange(before: unknown, after: unknown): ChangeView {
         ? ['이전 값', '바뀜']
         : [showRef(b[key], nb, '지정됨'), showRef(a[key], na, isNil(b[key]) ? '지정됨' : '바뀜')]
     } else {
-      pair = [show(b[key]), show(a[key])]
+      pair = [changeEnumWord(entity, key, b[key]) ?? show(b[key]), changeEnumWord(entity, key, a[key]) ?? show(a[key])]
     }
     if (pair[0] === pair[1]) continue
     items.push({ key, label: changeFieldWord(key), before: pair[0], after: pair[1] })
