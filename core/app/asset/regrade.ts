@@ -89,6 +89,19 @@ function pendingByRole(jobRoleId: string, cia: Cia): Prisma.AssetWhereInput {
   }
 }
 
+/**
+ * 직무마다 등급을 물려받은 자산 수 — 직무 및 보안 등급 표의 "보안 등급 적용 자산" 열(screens.md, U-12e).
+ * 한 번에 센다 — 직무마다 따로 세지 않는다.
+ */
+export async function countInheritedByRole(): Promise<Map<string, number>> {
+  const rows = await prisma.asset.groupBy({
+    by: ['inheritedFrom'],
+    where: { ciaSource: 'INHERITED', inheritedFrom: { not: null } },
+    _count: { _all: true },
+  })
+  return new Map(rows.map((r) => [r.inheritedFrom!, r._count._all]))
+}
+
 /** 갱신 대상 수. 등급을 바꾸기 전에, 그리고 남은 건이 있는지 볼 때 쓴다. */
 export async function countInheritedAssets(jobRoleId: string, cia?: Cia): Promise<number> {
   return prisma.asset.count({

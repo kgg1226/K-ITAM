@@ -7,8 +7,9 @@ import {
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { countAssetsInClass, listAssetAttrsInClasses } from '@/core/app/asset/by-class'
+import { peekAssetNo } from '@/core/app/settings/company'
 import type {
-  AttrDefDto, AttrTemplatePanelDto, AttrType, ClassDto, ClassMoveImpactDto, ClassNodeDto, MovedAttrDto,
+  AssetNoPreviewDto, AttrDefDto, AttrTemplatePanelDto, AttrType, ClassDto, ClassMoveImpactDto, ClassNodeDto, MovedAttrDto,
 } from './dto'
 import { ATTR_TEMPLATES } from './templates'
 import {
@@ -105,6 +106,15 @@ export async function listClassTree(ctx: Ctx): Promise<ClassNodeDto[]> {
     else roots.push(node)
   }
   return roots
+}
+
+/**
+ * 수정 칸의 "다음 번호 미리보기" 재료(U-12e, 05-questions 18절 — 지금 규칙대로 전역 양식에 이 분류 코드를 넣는다).
+ * 분류를 읽을 수 있는 사람에게만 준다 — 양식과 일련번호는 회사 정보(관리자 설정)의 값이지만 미리보기는 분류 화면의 일이다.
+ */
+export async function getAssetNoPreview(ctx: Ctx): Promise<AssetNoPreviewDto> {
+  requireRead(ctx)
+  return peekAssetNo()
 }
 
 export async function getClass(ctx: Ctx, id: string): Promise<ClassDto> {

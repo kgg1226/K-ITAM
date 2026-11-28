@@ -33,7 +33,9 @@ async function world(page: Page) {
 test('직무 화면 — 기본 라이선스가 없으면 "기본 라이선스 만들기", 골라 저장하면 목록이 된다', async ({ page }) => {
   const w = await world(page)
   await page.goto('/ko/settings/job-roles')
-  await page.getByRole('row', { name: new RegExp(w.roleName) }).getByRole('link', { name: '기본 라이선스' }).click()
+  // 표에서 직무를 고르면 오른쪽에 수정 칸과 기본 라이선스 조각이 온다(U-12e, S-4)
+  await page.getByRole('row', { name: new RegExp(w.roleName) }).getByRole('link', { name: w.roleName }).click()
+  await expect(page.getByRole('form', { name: `${w.roleName} 직무 수정` })).toBeVisible()
   const card = page.getByRole('region', { name: `${w.roleName} 기본 라이선스` })
   await expect(card).toContainText('기본 라이선스가 없습니다.')
   await card.getByRole('button', { name: '기본 라이선스 만들기' }).click()

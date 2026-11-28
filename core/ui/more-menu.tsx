@@ -4,8 +4,14 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { common } from '@/core/locales/ko'
 
-/** 더 보기(⋯) 안의 한 줄 — 링크만 둔다(서버 화면에서도 넘길 수 있게). `danger` 는 퇴사 처리처럼 되돌리기 어려운 일. */
-export type MoreItem = { label: string; href: string; danger?: boolean }
+/**
+ * 더 보기(⋯) 안의 한 줄. 서버 화면은 링크(`href`)만 넘길 수 있다. 클라이언트 화면은 누르면 바로 하는 일(`onSelect` — 순서 바꾸기 ·
+ * 삭제처럼 주소가 없는 일)도 넘긴다. `danger` 는 퇴사 처리 · 삭제처럼 되돌리기 어려운 일.
+ */
+export type MoreItem = { label: string; danger?: boolean } & (
+  | { href: string }
+  | { onSelect: () => void; disabled?: boolean }
+)
 
 /**
  * 화면 머리의 더 보기(⋯) — 03-decisions S-2 2안. 주 버튼 하나 밖의 일은 여기에 둔다.
@@ -42,11 +48,19 @@ export function MoreMenu({ items, buttonClass = 'btn more__btn', label = common.
         ⋯
       </button>
       <nav className={open ? 'pop pop--more' : 'pop pop--more pop--closed'} aria-label={label}>
-        {items.map((m) => (
-          <Link key={m.href + m.label} href={m.href} className={m.danger ? 'pop__item pop__item--danger' : 'pop__item'} onClick={() => setOpen(false)}>
-            {m.label}
-          </Link>
-        ))}
+        {items.map((m) => {
+          const cls = m.danger ? 'pop__item pop__item--danger' : 'pop__item'
+          return 'href' in m ? (
+            <Link key={m.href + m.label} href={m.href} className={cls} onClick={() => setOpen(false)}>
+              {m.label}
+            </Link>
+          ) : (
+            <button key={m.label} type="button" className={cls} disabled={m.disabled}
+              onClick={() => { setOpen(false); m.onSelect() }}>
+              {m.label}
+            </button>
+          )
+        })}
       </nav>
     </div>
   )
