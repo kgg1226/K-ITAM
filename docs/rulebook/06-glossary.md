@@ -311,6 +311,148 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `software_account` | 계정 |
 | `user` | 로그인 계정 |
 
+### 항목 이름
+
+펼친 행의 "항목별 변경 전 · 후 표" 와 "변경 내용" 한 줄이 쓰는 칸 이름이다(2026-11-28, 03-decisions 13-25). core 가 기록의 `before` · `after` 윗단 칸을 견줘 바뀐 칸만 이 말로 보인다 — 모듈은 바뀌지 않는다. 표에 없는 칸은 열쇠 그대로 보인다(값을 숨기지 않는다). 새 칸을 기록에 넣으면 여기 한 줄을 더한다.
+
+- **사람 · 객체를 가리키는 칸**(`…Id` · `…Ids` · `…By`)은 값 대신 "바뀜" 이다. 같은 기록에 그 이름이 함께 있으면(`software` 의 `name` · `…Name`) 이름을 보인다. id 를 지금 이름으로 바꾸어 읽지 않는다 — 파기로 가린 이름이 되살아나지 않게.
+- 예 · 아니오 칸은 "예" · "아니오", 빈 값은 "—", 목록은 "n개", 날짜 · 시각은 화면의 날짜 꼴이다.
+
+| 칸 | 항목 이름 |
+|---|---|
+| `access` | 접근자 |
+| `amount` | 금액 |
+| `appliedAt` | 적용 시각 |
+| `appliedBy` | 적용한 사람 |
+| `archivedAt` | 보관 시각 |
+| `assetId` | 자산 |
+| `assetNoFormat` | 자산번호 양식 |
+| `assets` | 자산 |
+| `at` | 시각 |
+| `attrDefs` | 속성 정의 |
+| `autoRenew` | 자동 갱신 |
+| `blockedAt` | 차단 시각 |
+| `children` | 하위 분류 |
+| `ciaA` | 가용성 점수 |
+| `ciaC` | 기밀성 점수 |
+| `ciaI` | 무결성 점수 |
+| `ciaCriteria` | CIA 점수 기준 |
+| `cidr` | IP 대역 |
+| `classId` | 분류 |
+| `closedAt` | 마감 시각 |
+| `closedBy` | 마감한 사람 |
+| `code` | 코드 |
+| `companyName` | 회사명 |
+| `companyWide` | 전사 공통 |
+| `confirmedAt` | 확정 시각 |
+| `conflictCount` | 충돌 건수 |
+| `consumesSeat` | 좌석 사용 |
+| `contractId` | 계약 |
+| `createdCount` | 생성 건수 |
+| `currency` | 통화 |
+| `cycle` | 주기 |
+| `email` | 이메일 |
+| `enabled` | 켜짐 |
+| `endDate` | 종료일 |
+| `errorCount` | 오류 건수 |
+| `filename` | 파일 이름 |
+| `files` | 파일 |
+| `fxAuto` | 환율 자동 |
+| `fxRate` | 환율 |
+| `fxSource` | 환율 출처 |
+| `ip` | IP |
+| `isAdmin` | 관리자 |
+| `isShared` | 공용 계정 |
+| `itemCount` | 항목 수 |
+| `items` | 항목 |
+| `jobAssignedAt` | 직무 지정일 |
+| `jobDefaultRequestsFrom` | 자동 요청 시작 |
+| `jobRoleId` | 직무 |
+| `keptPaid` | 남긴 결제 |
+| `key` | 열쇠 |
+| `label` | 라벨 |
+| `level` | 단계 |
+| `loginId` | 로그인 ID |
+| `managerId` | 관리 책임자 |
+| `managerPendingId` | 이관 대기 관리 책임자 |
+| `maxOs` | 최대 OS |
+| `method` | 방식 |
+| `model` | 모델 |
+| `months` | 개월 수 |
+| `mustChangePassword` | 비밀번호 변경 필요 |
+| `name` | 이름 |
+| `newlyRequired` | 새로 필수 |
+| `note` | 메모 |
+| `notifyChannels` | Slack 발송 종류 |
+| `noticeMutedAt` | 안내 끈 시각 |
+| `openedAt` | 연 시각 |
+| `openedBy` | 연 사람 |
+| `options` | 선택지 |
+| `order` | 순서 |
+| `orgId` | 조직 |
+| `origin` | 출처 |
+| `parentId` | 상위 |
+| `parentPath` | 상위 경로 |
+| `pendingUntil` | 유예 기한 |
+| `period` | 기간 |
+| `permanent` | 영구 |
+| `personId` | 임직원 |
+| `planId` | 플랜 |
+| `reason` | 사유 |
+| `releasedAt` | 해제 시각 |
+| `releasedBy` | 해제한 사람 |
+| `removed` | 지운 것 |
+| `renewDate` | 갱신일 |
+| `required` | 필수 |
+| `retainUntil` | 파기 예정일 |
+| `revertedAt` | 되돌린 시각 |
+| `revertedBy` | 되돌린 사람 |
+| `role` | 역할 |
+| `rowCount` | 줄 수 |
+| `scope` | 범위 |
+| `seatTotal` | 좌석 수 |
+| `sha256` | 파일 지문 |
+| `sharedAccountResponsibleId` | 관리 책임자 |
+| `sharedAccountResponsiblePendingId` | 이관 대기 관리 책임자 |
+| `size` | 크기 |
+| `slack` | Slack |
+| `software` | 소프트웨어 |
+| `softwareId` | 소프트웨어 |
+| `sortOrder` | 순서 |
+| `startDate` | 시작일 |
+| `status` | 상태 |
+| `template` | 양식 |
+| `terminatedAt` | 해지일 |
+| `type` | 종류 |
+| `typeChanged` | 종류 바뀜 |
+| `unchangedCount` | 그대로인 건수 |
+| `unitPrice` | 단가 |
+| `updatedCount` | 편집 건수 |
+| `uploadedAt` | 올린 시각 |
+| `uploadedBy` | 올린 사람 |
+| `userId` | 로그인 계정 |
+| `userIds` | 로그인 계정 |
+| `vendor` | 공급사 |
+| `zeroed` | 0으로 만든 것 |
+
+### 보이지 않는 칸
+
+기술 칸 — 표에도 한 줄에도 나오지 않는다. 내보내기(CSV)에는 전 · 후 전체가 그대로 들어간다.
+
+| 칸 |
+|---|
+| `_count` |
+| `byManager` |
+| `createdAt` |
+| `createdBy` |
+| `fileKey` |
+| `id` |
+| `path` |
+| `requestId` |
+| `updatedAt` |
+| `updatedBy` |
+| `version` |
+
 ## 상태값
 
 enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **값마다 화면의 말과 뜻을 적는다.** 화면에 나오지 않는 값은 화면의 말에 `—` 를 적는다. 이 표가 정본이고 `tests/arch/glossary.test.ts` 가 스키마의 enum(값이 빠짐없이 같은가)과 화면 라벨(말이 같은가)을 맞댄다.
