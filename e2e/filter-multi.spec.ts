@@ -107,7 +107,7 @@ test('소프트웨어 — 좌석 한도 도달 OR 빈 좌석 많음, AND 면 둘
   // 가: 한 플랜은 한도(1/1), 다른 플랜은 비어 있음(0/10) — 둘 다. 나: 한도만
   await make('가', [{ seats: 1, used: 1 }, { seats: 10, used: 0 }])
   await make('나', [{ seats: 1, used: 1 }])
-  const cards = page.locator('.software__card')
+  const cards = page.locator('.software__table tbody tr')
 
   await page.goto(`/ko/software?q=${encodeURIComponent(`E2E 여럿 SW ${tag}`)}`)
   await expect(cards).toHaveCount(2)

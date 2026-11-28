@@ -1,85 +1,60 @@
 import { expect, test } from '@playwright/test'
-import { SEAT_SW, ensureSeatFixture } from './helpers'
+import { SEAT_PLAN, ensureSeatFixture } from './helpers'
 
 /**
  * 좌석과 관리자는 **별개 축**이다(03-flows 10). 좌석을 끄면 집계가 줄고
  * 관리자를 켜도 집계는 그대로여야 한다.
  *
+ * 2026-11-28(U-12d, 03-decisions ⑩ S-6) — 계정 목록은 조회 전용이 됐다. 좌석 · 관리자는 **소프트웨어 상세의 같은 표**에서 바꾼다.
+ *
  * 바꾼 것은 끝에서 되돌린다 — 되돌리지 않으면 두 번째 실행에서 고를 행이 없어
  * 테스트가 조용히 건너뛰거나 깨진다.
  */
-test('좌석 토글은 집계를 바꾸고 관리자 토글은 바꾸지 않는다', async ({ page }) => {
-  await ensureSeatFixture(page)
+test('좌석 토글은 집계를 바꾸고 관리자 토글은 바꾸지 않는다 — 소프트웨어 상세의 계정 표', async ({ page }) => {
+  const detail = await ensureSeatFixture(page)
+
+  // 계정 목록에는 고치는 칸이 없다(S-6)
   await page.goto('/ko/accounts?view=all')
-
-  /**
-   * 좌석을 쓰면서 플랜이 붙은 행을 고르고 **자리를 기억한다.**
-   * `:checked` 필터로 매번 다시 찾으면 좌석을 끈 뒤에는 그 행이 걸리지 않아
-   * 되돌리기가 조용히 다른 행에 걸린다.
-   */
-  // **자기 고정 데이터의 행만** 고른다. 다른 테스트가 상한 없는 플랜에 남긴 행을 고르면
-  // 좌석을 꺼도 숫자(`n / 무제한` 의 이용자 수)가 그대로라 이 검사가 엉뚱하게 실패한다.
-  const candidates = page
-    .locator('.accounts tbody tr')
-    .filter({ hasText: SEAT_SW })
-    .filter({ has: page.locator('td input[aria-label="좌석"]:checked') })
-    .filter({ hasNot: page.locator('td select[aria-label="플랜"] option:checked:text-is("플랜 없음")') })
-  expect(await candidates.count(), '좌석을 쓰는 행이 없다').toBeGreaterThan(0)
-  const key = (await candidates.first().locator('td').nth(1).textContent())?.trim() ?? ''
-  const all = page.locator('.accounts tbody tr')
-  let index = -1
-  for (let i = 0; i < (await all.count()); i++) {
-    const seat = all.nth(i).locator('td input[aria-label="좌석"]')
-    const plan = all.nth(i).locator('td select[aria-label="플랜"] option:checked')
-    if (
-      (await seat.count()) > 0 && (await seat.isChecked()) &&
-      ((await plan.textContent()) ?? '') !== '플랜 없음' &&
-      ((await all.nth(i).locator('td').nth(2).textContent())?.trim() ?? '') === SEAT_SW &&
-      ((await all.nth(i).locator('td').nth(1).textContent())?.trim() ?? '') === key
-    ) {
-      index = i
-      break
-    }
-  }
-  expect(index, '고를 행을 찾지 못했다').toBeGreaterThanOrEqual(0)
-  const row = page.locator('.accounts tbody tr').nth(index)
-
-  const software = (await row.locator('td').nth(2).textContent())?.trim() ?? ''
-  // 그 행이 쓰는 플랜을 정확히 집는다. 첫 플랜을 보면 상한 없는 뷰어가 걸려
-  // 좌석을 꺼도 숫자가 그대로다.
-  const planLabel = (await row.locator('td select[aria-label="플랜"] option:checked').textContent()) ?? ''
-  const planName = planLabel.split('·').pop()?.trim() ?? ''
-  expect(planName && planName !== '플랜 없음', '상한 있는 플랜이 붙은 행이 없다').toBe(true)
+  await expect(page.locator('table.accounts')).toBeVisible()
+  await expect(page.locator('table.accounts input[aria-label="좌석"]')).toHaveCount(0)
+  await expect(page.locator('table.accounts input[aria-label="관리자"]')).toHaveCount(0)
+  await expect(page.locator('table.accounts select')).toHaveCount(0)
 
   const seatOf = async () => {
-    await page.goto('/ko/software')
-    const card = page.locator('.software__card').filter({ hasText: software }).first()
-    const seat = card.locator('.seat').filter({ hasText: planName }).first()
-    return ((await seat.locator('.seat__count').textContent()) ?? '').trim()
+    await page.goto(detail)
+    const plan = page.locator('.plans__row').filter({ hasText: SEAT_PLAN })
+    return ((await plan.locator('.plans__seat .num').textContent()) ?? '').trim()
   }
+  /** 상한 있는 플랜(SEAT_PLAN)의 묶음 — 상세의 계정 표는 플랜별로 나눈다 */
+  const group = () => page.locator('table.accounts tbody').filter({ has: page.locator('tr.accounts__group', { hasText: SEAT_PLAN }) })
 
   const before = await seatOf()
+  /**
+   * 좌석을 쓰는 행을 고르고 **사람으로 기억한다.** `:checked` 로 매번 다시 찾으면 좌석을 끈 뒤에는
+   * 그 행이 걸리지 않아 되돌리기가 조용히 다른 행에 걸린다. 한 플랜에 같은 사람의 계정은 하나다.
+   */
+  const first = group().locator('tr').filter({ has: page.locator('input[aria-label="좌석"]:checked') }).first()
+  await expect(first, '좌석을 쓰는 행이 없다').toBeVisible()
+  const who = ((await first.locator('td').nth(1).textContent()) ?? '').trim()
+  expect(who).not.toBe('')
+  const row = () => group().locator('tr').filter({ hasText: who }).first()
 
-  await page.goto('/ko/accounts?view=all')
-  await row.locator('td input[aria-label="좌석"]').uncheck()
+  await row().locator('input[aria-label="좌석"]').uncheck()
   await page.waitForTimeout(1200)
   const afterOff = await seatOf()
   expect(afterOff, '좌석을 끄면 집계가 줄어야 한다').not.toBe(before)
 
   // 관리자는 좌석과 무관하다.
-  await page.goto('/ko/accounts?view=all')
-  const adminBox = row.locator('td input[aria-label="관리자"]')
-  const wasAdmin = await adminBox.isChecked()
-  await adminBox.setChecked(!wasAdmin)
+  const wasAdmin = await row().locator('input[aria-label="관리자"]').isChecked()
+  await row().locator('input[aria-label="관리자"]').setChecked(!wasAdmin)
   await page.waitForTimeout(1200)
   expect(await seatOf(), '관리자 토글은 좌석을 바꾸지 않는다').toBe(afterOff)
 
   // 원래대로 되돌린다.
-  await page.goto('/ko/accounts?view=all')
-  await adminBox.setChecked(wasAdmin)
+  await row().locator('input[aria-label="관리자"]').setChecked(wasAdmin)
   await page.waitForTimeout(1000)
-  await page.goto('/ko/accounts?view=all')
-  await row.locator('td input[aria-label="좌석"]').check()
+  await page.goto(detail)
+  await row().locator('input[aria-label="좌석"]').check()
   await page.waitForTimeout(1200)
   expect(await seatOf(), '되돌리면 처음 숫자로 돌아와야 한다').toBe(before)
 })
