@@ -1,0 +1,103 @@
+import { expect, test, type Page } from '@playwright/test'
+import { overflowsX } from './helpers'
+
+/**
+ * 분류 관리(03-decisions ⑩ S-2 · S-4, 정본 Ex08, step-U U-12e) — 좌측 분류 트리 + 우측 수정 칸.
+ * 머리의 "분류 추가" 가 오른쪽에 새 분류 칸을 열고, 트리에서 분류를 고르면 오른쪽에 이름 · 분류 코드 · 상위 분류(옮기기) ·
+ * 다음 번호 미리보기(말단 분류만) · "자산 목록에서 보기" 가 온다. 순서 바꾸기 · 삭제는 수정 칸의 ⋯ 안에 있다.
+ * 옮기기 흐름 자체는 e2e/class-move.spec.ts 가 본다. 빈 DB 를 전제하지 않는다 — 자기가 만든 분류만 본다.
+ */
+
+const letters = () => Array.from({ length: 3 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('')
+
+async function addClass(page: Page, name: string, code: string, parentId: string | null) {
+  const res = await page.request.post('/api/classification/classes', { data: { parentId, name, code } })
+  expect(res.status()).toBe(201)
+  return (await res.json()) as { id: string }
+}
+
+const tree = (page: Page) => page.getByRole('navigation', { name: '분류 목록' })
+const pick = (page: Page, name: string) => tree(page).getByRole('link', { name: new RegExp(`^${name} `) }).click()
+
+test('분류 화면 — "분류 추가" 로 만들면 그 분류를 고른 채 돌아오고, 말단이면 다음 번호 미리보기 · 이름과 코드를 함께 고친다', async ({ page }) => {
+  const t = letters()
+  await page.goto('/ko/settings/classification')
+  const side = page.getByRole('complementary', { name: '분류 수정 영역' })
+  await expect(side).toContainText('목록에서 분류를 고르면')
+
+  // 머리의 주 버튼 — 오른쪽에 새 분류 칸(S-2)
+  await page.getByRole('link', { name: '분류 추가' }).click()
+  await expect(page).toHaveURL(/new=1/)
+  const add = side.getByRole('form', { name: '새 분류' })
+  await add.getByLabel('분류 이름').fill(`E2E 분류 ${t}`)
+  // 소문자로 쳐도 대문자로 — 미리보기가 입력을 따라간다
+  await add.getByLabel('분류 코드').fill(t.toLowerCase())
+  await expect(add.locator('.class-edit__preview code')).toContainText(`${t}-`)
+  await add.getByRole('button', { name: '추가' }).click()
+
+  // 만든 분류를 고른 채로 — 대분류 · 말단 분류 꼬리표, 경로, 미리보기
+  await expect(page).toHaveURL(/class=/)
+  const edit = side.getByRole('form', { name: `E2E 분류 ${t} 분류 수정` })
+  await expect(edit).toBeVisible()
+  await expect(edit.locator('.tag')).toHaveText(['대분류', '말단 분류'])
+  await expect(edit.locator('.class-edit__parent')).toContainText('없음 (대분류)')
+  await expect(edit.locator('.class-edit__preview code')).toContainText(`${t}-`)
+  await expect(tree(page).getByRole('link', { name: new RegExp(`^E2E 분류 ${t} `) })).toHaveAttribute('aria-current', 'true')
+
+  // 이름과 코드를 함께 고친다
+  const code2 = letters()
+  await edit.getByLabel('분류 이름').fill(`E2E 분류 ${t} 고침`)
+  await edit.getByLabel('분류 코드').fill(code2)
+  await expect(edit.locator('.class-edit__preview code')).toContainText(`${code2}-`)
+  await edit.getByRole('button', { name: '저장' }).click()
+  // 저장하면 칸의 이름(폼 이름)도 바뀐다 — 안내는 오른쪽 영역에서 찾는다
+  await expect(side.getByRole('status')).toHaveText('저장했습니다.')
+  await expect(tree(page).getByRole('link', { name: new RegExp(`^E2E 분류 ${t} 고침 ${code2}$`) })).toBeVisible()
+})
+
+test('분류 화면 — 하위가 있으면 말단이 아니라 미리보기가 없고, "자산 목록에서 보기" 는 아래 말단들로 거르며, ⋯ 로 순서를 바꾸고 지운다', async ({ page }) => {
+  const t = letters()
+  const top = await addClass(page, `E2E 상위 ${t}`, `${t}P`.slice(0, 4), null)
+  const a = await addClass(page, `E2E 가 ${t}`, `${t}A`.slice(0, 4), top.id)
+  const b = await addClass(page, `E2E 나 ${t}`, `${t}B`.slice(0, 4), top.id)
+
+  await page.goto(`/ko/settings/classification?class=${top.id}`)
+  const side = page.getByRole('complementary', { name: '분류 수정 영역' })
+  const topCard = side.getByRole('form', { name: `E2E 상위 ${t} 분류 수정` })
+  await expect(topCard.locator('.tag')).toHaveText(['대분류'])
+  await expect(topCard.locator('.class-edit__preview')).toHaveCount(0)
+  const href = await topCard.getByRole('link', { name: '자산 목록에서 보기 →' }).getAttribute('href')
+  expect(href).toContain(`classId=${a.id}`)
+  expect(href).toContain(`classId=${b.id}`)
+
+  // 트리에서 하위는 상위 아래 목록 — 가 · 나 순서
+  const children = tree(page).getByRole('listitem').filter({ has: page.getByRole('link', { name: new RegExp(`^E2E 상위 ${t} `) }) })
+    .getByRole('list').getByRole('link')
+  await expect(children).toHaveText([new RegExp(`^E2E 가 ${t} `), new RegExp(`^E2E 나 ${t} `)])
+
+  // ⋯ → 아래로 — 가 가 나 아래로 간다
+  await pick(page, `E2E 가 ${t}`)
+  const aCard = side.getByRole('form', { name: `E2E 가 ${t} 분류 수정` })
+  await expect(aCard.locator('.tag')).toHaveText(['중분류', '말단 분류'])
+  await expect(aCard.locator('.class-edit__path')).toHaveText(`E2E 상위 ${t} › E2E 가 ${t}`)
+  await aCard.getByRole('button', { name: `E2E 가 ${t} 분류 더 보기` }).click()
+  await aCard.getByRole('button', { name: '아래로' }).click()
+  await expect(children).toHaveText([new RegExp(`^E2E 나 ${t} `), new RegExp(`^E2E 가 ${t} `)])
+
+  // ⋯ → 삭제 — 고르기가 풀리고 트리에서 빠진다
+  await pick(page, `E2E 나 ${t}`)
+  const bCard = side.getByRole('form', { name: `E2E 나 ${t} 분류 수정` })
+  await bCard.getByRole('button', { name: `E2E 나 ${t} 분류 더 보기` }).click()
+  await bCard.getByRole('button', { name: '삭제' }).click()
+  await expect(page).not.toHaveURL(/class=/)
+  await expect(tree(page).getByRole('link', { name: new RegExp(`^E2E 나 ${t} `) })).toHaveCount(0)
+})
+
+test('390px — 분류 화면이 옆으로 밀리지 않고, 수정 칸이 트리 아래로 내려온다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/ko/settings/classification?new=1')
+  const side = page.getByRole('complementary', { name: '분류 수정 영역' })
+  await expect(side.getByRole('form', { name: '새 분류' })).toBeVisible()
+  expect((await side.boundingBox())!.y).toBeGreaterThan((await tree(page).boundingBox())!.y)
+  expect(await overflowsX(page)).toBe(false)
+})
