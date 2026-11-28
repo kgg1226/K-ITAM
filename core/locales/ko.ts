@@ -63,6 +63,8 @@ export const common = {
   // ── 날짜 입력 칸(03-decisions 9-5 · S-15 — 국문 예시 문구, yyyy/mm/dd) ──
   /** 화면 머리의 더 보기(⋯, 03-decisions S-2) */
   more: '더 보기',
+  /** 플랜이 여럿인 줄 — "{첫 플랜} 외 n"(소프트웨어 목록 · 임직원 상세 부여 칸이 함께 쓴다) */
+  planMore: (first: string, n: number) => `${first} 외 ${n}`,
   /** 필터 버튼 줄의 ⋯ — 0건인 버튼을 접어 둔 곳(03-decisions 13-2) */
   moreFilters: '0건인 필터 더 보기',
   /**

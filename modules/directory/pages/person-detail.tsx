@@ -55,8 +55,8 @@ export default async function PersonDetailPage(props: {
   searchParams: Promise<{ edit?: string; do?: string }>
 }) {
   const ctx = await requireCtx()
-  const [{ locale, id: raw }, q] = await Promise.all([props.params, props.searchParams])
-  const id = uuidOr404(raw)
+  const id = uuidOr404((await props.params).id)
+  const [{ locale }, q] = await Promise.all([props.params, props.searchParams])
   const p = await orNotFound(getPersonDetail(ctx, id))
   const base = `/${locale}/people/${p.id}`
   const canManage = canManageDirectory(ctx)
