@@ -24,6 +24,9 @@ describe('변경 이력 — 변경 내용 한 줄 · 항목별 표(03-decisions 
     expect(d.items).toEqual([{ key: 'name', label: '이름', before: '노트북', after: '랩톱' }])
     expect(d.items.map((i) => i.key)).not.toContain('version')
     expect(d.items.map((i) => i.key)).not.toContain('updatedAt')
+    // 펼친 행 dto 는 전 · 후 원값을 싣지 않는다 — 화면은 항목별 표만 그린다(절대 규칙 2)
+    expect(Object.keys(d)).not.toContain('before')
+    expect(Object.keys(d)).not.toContain('after')
   })
 })
 

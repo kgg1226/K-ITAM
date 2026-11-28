@@ -50,10 +50,11 @@ export type ChangeRowDto = {
 }
 
 /** 상세용 — 전후 값을 담는다. */
+/**
+ * 펼친 행. 화면은 항목별 표만 그린다 — 전 · 후 jsonb 원값은 싣지 않는다(절대 규칙 2. 원값은 CSV 내보내기에만, 같은 권한).
+ */
 export type ChangeDetailDto = ChangeRowDto & {
   entityId: string
-  before: unknown
-  after: unknown
   /** 항목별 변경 전 · 후 표 — 기술 칸은 빼고 바뀐 칸만, 항목 이름은 06-glossary(03-decisions 13-25) */
   items: ChangeItem[]
 }
@@ -254,8 +255,6 @@ export async function getChange(ctx: Ctx, id: string): Promise<ChangeDetailDto |
     hasDetail: r.before !== null || r.after !== null,
     ...managerMark(r.after),
     ...viewChange(r.before, r.after),
-    before: r.before,
-    after: r.after,
   }
 }
 
