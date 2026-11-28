@@ -4,7 +4,8 @@ import { prisma } from '@/core/infra/db'
 import { cleanDb } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
-import { registerAsset, updateAsset } from '@/modules/lifecycle/service'
+import { DISPOSE_NOT_IMPORTED } from '../rules'
+import { registerAsset, runAction, updateAsset } from '@/modules/lifecycle/service'
 import { createPerson } from '@/modules/directory/service'
 import {
   applyImport, createImport, discardImport, getImportPreview, getRevertPlan, listImports, revertImport, runImportCleanup,
@@ -54,6 +55,9 @@ async function pc(name: string, serial: string | null = null) {
   return prisma.asset.findUniqueOrThrow({ where: { id } })
 }
 const assetOf = (id: string) => prisma.asset.findUniqueOrThrow({ where: { id } })
+/** 자산 상세의 폐기 — 다시 적기 · 사유를 거친다(R-35). 가져오기로는 폐기하지 않는다(리뷰 51) */
+const disposeAsset = (a: { id: string; assetNo: string; serial: string | null }) =>
+  runAction(su, { id: a.id, action: 'DISPOSE', confirmAssetNo: a.assetNo, confirmSerial: a.serial, reason: '시험 — 노후' })
 const eventsOf = async (id: string) =>
   (await prisma.assetEvent.findMany({ where: { assetId: id }, orderBy: { occurredAt: 'asc' } }))
 
@@ -229,18 +233,65 @@ describe('운영 상태·사용자 — 전이표로 한 단계만', () => {
 
   it('자산번호 영구결번(R-35) — 폐기한 자산의 번호로 들어온 행은 그 자산을 고치는 행이 되어 막힌다', async () => {
     const a = await pc('노트북', 'S-A')
-    await apply(await upload(['자산번호,운영 상태', `${a.assetNo},폐기`], su), su)
+    await disposeAsset(a)
     const row = (await getImportPreview(admin, await upload(['자산번호,이름', `${a.assetNo},새 노트북`]))).rows[0]!
     expect(row.kind).toBe('ERROR')
     expect(row.errors).toContain('폐기된 자산은 고칠 수 없습니다.')
     expect(await prisma.asset.count({ where: { assetNo: a.assetNo } })).toBe(1)
   })
 
-  it('폐기는 시스템 운영자만 — 관리자의 폐기 행은 오류', async () => {
+  it('폐기는 가져오기로 하지 않는다(13-10 · R35-1 (가)) — 관리자 · 최고 관리자 모두 폐기 행은 오류이고 자산은 그대로다', async () => {
     const a = await pc('노트북', 'S-A')
-    const lines = ['자산번호,운영 상태', `${a.assetNo},폐기`]
-    expect((await getImportPreview(admin, await upload(lines))).rows[0]!.kind).toBe('ERROR')
-    await apply(await upload(lines, su), su)
+    for (const [ctx, lines] of [
+      [admin, ['자산번호,운영 상태', `${a.assetNo},폐기`]],
+      [su, ['자산번호,운영 상태', `${a.assetNo},폐기`]],
+      [su, ['자산번호,운영 상태', `${a.assetNo},DISPOSED`]],
+    ] as const) {
+      const id = await upload([...lines], ctx)
+      const row = (await getImportPreview(ctx, id)).rows[0]!
+      expect(row.kind).toBe('ERROR')
+      expect(row.errors).toContain(DISPOSE_NOT_IMPORTED)
+      await apply(id, ctx)
+      expect((await assetOf(a.id)).opStatus).toBe('IN_STOCK')
+    }
+    // 이벤트도 남지 않는다 — 등록 하나뿐
+    expect((await eventsOf(a.id)).map((e) => e.type)).toEqual(['REGISTER'])
+  })
+
+  it('새 자산 행에 "폐기" 를 적어도 오류 — 등록되지 않는다', async () => {
+    const id = await upload(['이름,시리얼,운영 상태', '새 노트북,S-NEW,폐기'], su)
+    const row = (await getImportPreview(su, id)).rows[0]!
+    expect(row.kind).toBe('ERROR')
+    expect(row.errors).toContain(DISPOSE_NOT_IMPORTED)
+    await apply(id, su)
+    expect(await prisma.asset.count({ where: { serial: 'S-NEW' } })).toBe(0)
+  })
+
+  it('이미 폐기한 자산에 "폐기" 를 다시 적으면 상태는 바뀜 없음 — 폐기 안내 오류가 아니다(리뷰 51 둘째 판)', async () => {
+    const a = await pc('노트북', 'S-A')
+    await disposeAsset(a)
+    const before = (await eventsOf(a.id)).map((e) => e.type)
+    for (const status of ['폐기', 'DISPOSED']) {
+      const id = await upload(['자산번호,운영 상태', `${a.assetNo},${status}`], su)
+      const row = (await getImportPreview(su, id)).rows[0]!
+      expect(row.errors).not.toContain(DISPOSE_NOT_IMPORTED)
+      expect(row.action).toBeNull()
+      // 폐기한 자산을 맞히는 행은 R-35 전과 같이 "고칠 수 없습니다" 로 막힌다 — 그대로 둔다(PR #111 리뷰 51 둘째 판 답에 적음)
+      expect(row.errors).toEqual(['폐기된 자산은 고칠 수 없습니다.'])
+      await apply(id, su)
+    }
+    expect((await assetOf(a.id)).opStatus).toBe('DISPOSED')
+    expect((await eventsOf(a.id)).map((e) => e.type)).toEqual(before)
+  })
+
+  it('폐기한 자산에 다른 상태를 적으면 오류이고 자산은 그대로다', async () => {
+    const a = await pc('노트북', 'S-A')
+    await disposeAsset(a)
+    const id = await upload(['자산번호,운영 상태', `${a.assetNo},재고`], su)
+    const row = (await getImportPreview(su, id)).rows[0]!
+    expect(row.kind).toBe('ERROR')
+    expect(row.errors).not.toContain(DISPOSE_NOT_IMPORTED)
+    await apply(id, su)
     expect((await assetOf(a.id)).opStatus).toBe('DISPOSED')
   })
 })
