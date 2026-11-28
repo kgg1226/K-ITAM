@@ -753,13 +753,16 @@ export async function getPersonDetail(ctx: Ctx, personId: string): Promise<Perso
   if (!p) throw new NotFound(personId)
   const own = { holderId: p.id }
   const job = p.jobRole
+  const disposed = p._count.disposals > 0
   return {
-    id: p.id, name: p.name, status: p.status as PersonStatus, orgName: p.org?.name ?? null,
+    id: p.id, version: p.version, name: p.name, status: p.status as PersonStatus,
+    orgId: p.orgId, orgName: p.org?.name ?? null,
     ...(canSeeField(ctx, fields.email, own) ? { email: p.email } : {}),
     ...(canSeeField(ctx, fields.job, own)
       ? { job: job ? { id: job.id, name: job.name, grade: securityGrade(job.ciaC, job.ciaI, job.ciaA) as Grade } : null }
       : {}),
-    disposed: p._count.disposals > 0,
+    disposed,
+    disposable: isDisposable(p.status as PersonStatus, p.retainUntil, disposed, dayToDate(kstToday())),
   }
 }
 

@@ -195,7 +195,11 @@ export const ko = {
   grantNoJob: '직무가 정해지지 않아 미리 고른 라이선스가 없습니다.',
   grantDefaultTag: '기본',
   grantFree: (n: number) => `빈 좌석 ${n}`,
-  grantOver: (names: string) => `${names} 은 빈 좌석이 없어 상한을 넘깁니다. 부여는 진행되며, 넘긴 좌석 수는 소프트웨어 화면에 보입니다.`,
+  grantOver: (names: string) => `${names} — 빈 좌석이 없어 부여하면 1석씩 좌석 초과가 됩니다. 부여는 진행되며, 초과 좌석 수는 소프트웨어 화면에 보입니다.`,
+  // 선택만으로 부여(03-decisions ⑩ S-8, U-12f)
+  alreadyHeld: '이미 보유',
+  planMore: (n: number) => `외 ${n}`,
+  grantPickOnlyHelp: '플랜은 직무 기본 플랜, 없으면 유일한 플랜, 여럿이면 첫 플랜으로 붙습니다. 다른 플랜은 부여 뒤 소프트웨어 상세에서 바꿉니다.',
   grantSubmit: (n: number) => `${n}개 부여`,
   // 관리자 설정 › 라이선스(05-questions U8-2 (나), 01-structure R-27)
   adminLicenseTitle: '직무 기본 라이선스 자동 요청',
