@@ -21,7 +21,8 @@ ISMS-P 대응 IT 자산관리 시스템. 1인 운영. 설계 문서를 벗어나
 | 기능이 어떻게 동작해야 하는지 모름 | `docs/design/03-flows.md` |
 | 누가 무엇을 할 수 있는지 | `docs/design/07-permissions.md` |
 | service·api 를 씀 | `docs/design/04-architecture.md` + `docs/rulebook/03-service.md` |
-| 화면을 만듦 | `docs/screens.md` + `docs/design-system.md` + `docs/rulebook/04-ui.md` |
+| 화면을 만듦 | `docs/screens.md` + `docs/design-system.md` + `docs/rulebook/04-ui.md` → 그다음 Modern Web Guidance 로 찾아 본다(06-tech-choices 개발 도구) |
+| 로그인 · 권한 · IP · 첨부 · 내보내기 · 세션을 건드림 | security-audit 안내 모드(06-tech-choices 개발 도구) |
 | 색·테마·폰트를 건드림 | `docs/design-system.md` (정본은 화면 시안 v1.6 `docs/design/mockup/v2/`) |
 | 테스트를 씀 | `docs/rulebook/05-test.md` |
 | 단계를 닫기 전에 돌려서 확인함 | `docs/implementation/verify.md` |
@@ -32,6 +33,8 @@ ISMS-P 대응 IT 자산관리 시스템. 1인 운영. 설계 문서를 벗어나
 | 리뷰 지적을 고침 | `docs/review/01-structure.md` |
 | PR 을 올림 | `docs/review/00-protocol.md` (PR 에 적을 것 · 설계에서 벗어날 때) |
 | 사람이 정해야 할 것이 막고 있음 | `docs/review/03-decisions.md` (무엇을·왜·어떤 기준으로·언제까지) |
+
+설계 문서가 안내서보다 먼저다. 다르면 코드를 바꾸지 않고 묻는다.
 
 읽지 않고 쓰면 거의 틀린다. 짧은 파일이니 먼저 읽는다.
 
