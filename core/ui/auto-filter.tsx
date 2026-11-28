@@ -1,6 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import { isSendEnter } from './enter-key'
 
 /**
  * 즉시 반영되는 거르기 폼(03-decisions S-1 — "적용" 버튼 없음). 고르기 · 체크 칸을 바꾸면 곧바로 보내고,
@@ -21,9 +22,10 @@ export function AutoFilter({ className, label, children }: { className?: string;
         e.currentTarget.requestSubmit()
       }}
       onKeyDown={(e) => {
-        // 글자 칸이 여럿이면 브라우저가 Enter 로 폼을 보내지 않는다(제출 단추가 없을 때) — 직접 보낸다
+        // 글자 칸이 여럿이면 브라우저가 Enter 로 폼을 보내지 않는다(제출 단추가 없을 때) — 직접 보낸다.
+        // 한글 조합 중의 Enter 는 글자 확정이라 보내지 않는다(isSendEnter)
         const t = e.target as unknown as HTMLInputElement
-        if (e.key === 'Enter' && (t.type === 'text' || t.type === 'search')) {
+        if (isSendEnter(e) && (t.type === 'text' || t.type === 'search')) {
           e.preventDefault()
           e.currentTarget.requestSubmit()
         }

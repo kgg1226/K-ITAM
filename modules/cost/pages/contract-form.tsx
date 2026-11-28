@@ -6,6 +6,7 @@ import type { ContractCycle, ContractRowDto } from '../dto'
 import { ko } from '../locales/ko'
 import { autoContractMonths, maxContractMonths } from '../rules'
 import { DateInput } from '@/core/ui/date-input'
+import { isSendEnter } from '@/core/ui/enter-key'
 import { DAY_RE } from '@/core/domain/day'
 
 type SoftwareOpt = { id: string; name: string; plans: { id: string; name: string }[] }
@@ -308,7 +309,8 @@ export function ContractForm({
               id="assetQuery" value={assetQuery} placeholder={ko.assetSearchHint}
               onChange={(e) => setAssetQuery(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
+                // 한글 조합 중의 Enter 는 글자 확정이라 찾지 않는다(isSendEnter)
+                if (isSendEnter(e)) {
                   e.preventDefault()
                   searchAssets()
                 }
