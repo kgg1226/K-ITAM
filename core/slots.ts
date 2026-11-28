@@ -113,9 +113,27 @@ export type PanelProps = { ctx: Ctx; locale: string; subjectId?: string }
 /** 조각 — 서버 컴포넌트. 자기 모듈의 service 만 부른다. */
 export type PanelRender = (props: PanelProps) => ReactNode | Promise<ReactNode>
 
+/**
+ * 조각을 탭으로 보일 때(04-architecture "조각을 탭으로", 03-decisions 13-22). 아래 층 화면은 탭 이름도 건수도 모르고
+ * core 의 `PanelTabs` 만 부른다.
+ */
+export type PanelTab = {
+  /** 주소 `?tab=` 의 값 — 영문 소문자 · 하이픈. 한 자리 안에서 겹치지 않는다 */
+  key: string
+  /** 탭 이름(화면의 말) */
+  label: string
+  /**
+   * 탭 옆 건수 — **지연 로더**(`load` 와 같은 방식, service 를 그때 불러온다). 조각과 같은 조회 권한 · 정보 공개 범위를 지나고,
+   * 조각이 그려지지 않을 사람에게는 `null` — 그 탭은 없다(숨긴 것의 건수가 새지 않는다).
+   */
+  count: (props: PanelProps) => Promise<number | null>
+}
+
 export type Panel = {
   place: PanelPlace
   order: number
+  /** 이 조각을 탭으로 보일 때만 적는다. 없으면 `Panels` 가 위아래로 그린다 */
+  tab?: PanelTab
   /** `policy.ts` 의 `can*` 을 꽂는다. 비우면 그 자리를 보는 누구에게나 */
   can?: (ctx: Ctx) => boolean
   /**

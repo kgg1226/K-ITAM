@@ -93,7 +93,7 @@ modules/*/slot.ts  →  modules/index.ts  →  core/slots.ts  →  사이드바 
 |---|---|---|---|
 | `navs` (있던 것) | 메뉴 · 탭. **`order` 100 이상은 사이드바가 아니라 프로필 메뉴**에 든다(rulebook 04-ui 번호대). 선택 칸 `tab`(탭에 보일 이름 — 메뉴 이름과 다를 때, 예: "비용·계약" 의 탭 "월별 비용") · `icon`(그림 이름 — 그림은 core 가 그린다)(2026-11-24, U-1) | `navSections` · `tabsOf` · `profileMenuOf` | 사이드바 · 탭 · 프로필 메뉴 |
 | `assetActions` (있던 것) | 자산 상세의 동작 링크 | `assetActionsOf` | 자산 상세 |
-| **`panels`** | 다른 모듈 화면에 끼울 **화면 조각**. `place`(어느 화면의 어느 자리) · `order` · `can` · `render(ctx, locale, subjectId?)` — `locale` 은 조각 안의 링크용(단계 U-7) | `panelsOf(ctx, place)` | 대시보드 · 임직원 상세 · 직무 및 보안 등급 · 조직 · 자산 상세 |
+| **`panels`** | 다른 모듈 화면에 끼울 **화면 조각**. `place`(어느 화면의 어느 자리) · `order` · `can` · `render(ctx, locale, subjectId?)` — `locale` 은 조각 안의 링크용(단계 U-7). 선택 칸 **`tab`**(탭 열쇠 · 이름 · 건수 — 아래 "조각을 탭으로", 2026-11-28 03-decisions 13-22) | `panelsOf(ctx, place)` · 탭은 `PanelTabs`(`core/ui/panels.tsx`) | 대시보드 · 임직원 상세(탭) · 직무 및 보안 등급 · 조직 · 자산 상세 |
 | **`settings`** | 설정 검색에 오를 항목. `label` · `path`(어느 설정 › 어느 탭) · `description`(한 줄 설명 — screens.md "설정 검색", 2026-11-24 U-6) · `href` · `keywords` · `can`. core 의 설정(일반 설정 · 회사 정보 · 알림 · Slack · 최고 관리자 설정)도 같은 모양으로 core 가 적는다 | `settingsOf(ctx)` — core 와 모듈의 항목을 합쳐 **권한으로 거른 목록만** 내준다 | 설정 검색창 |
 | **`visibility`** | 이 모듈이 가진 정보의 공개 범위 선언(`FieldSpec`: 키 · 항목(`Area`) · 라벨 · 묶음 · 묶음 안 순서(`order`) · 설명(`description?`) · 기본값(`{ general, manager }`) · 개인정보). 묶음의 순서는 core 가 정한다(07-permissions 기본값 표 순서). `Area` 는 U-2 에서 먼저 정의한다(05-questions U2-3) | `visibilityFieldsOf()` | 최고 관리자 설정 › 정보 공개 범위 |
 | **`managedBy`** | 사람들이 관리 책임자로 맡은 객체 목록. 칸은 여러 사람 단위로 받는다 — `(ctx, personIds) => Map<personId, Item[]>`, `Item = { kind: 'asset' \| 'software' \| 'shared', id, label, href }`(05-questions U2-2) | `managedByOf(ctx, personIds)` | 최고 관리자 설정 › 사용자별 권한 |
@@ -102,6 +102,18 @@ modules/*/slot.ts  →  modules/index.ts  →  core/slots.ts  →  사이드바 
 **`render` 는 지연 로더로 둔다**(칸 이름은 `load`, 2026-11-24 U-2 — `slot.ts` 가 조각 · service · api · dto · reads · ui 를 정적으로 import 하면 `tests/arch/panels.test.ts` 가 막는다)(`load: () => import('./pages/x-panel')`, 스케줄 작업과 같다). `slot.ts` 가 조각을 정적으로 import 하면 DB 없는 아키텍처 검사가 깨진다. 조각 하나가 실패하면 그 자리만 "불러오지 못했습니다" 로 두고 화면은 그대로 그린다(05-questions U2-1).
 
 **`panels` 의 자리**(`place`)는 core 가 정한 이름만 쓴다 — `dashboard.today` · `dashboard.soon`(U-7b) · `dashboard.main` · `person.detail` · `job.detail` · `org.summary` · `asset.detail`. 자리를 늘릴 때 core 의 목록에 먼저 적는다. 조각은 서버 컴포넌트이고, 자기 모듈의 service 만 부른다.
+
+**조각을 탭으로**(2026-11-28, 03-decisions 13-22 — 임직원 상세 "보유 자산 n · 계정 · 라이선스 n", 정본 Ex06). 한 자리의 조각들을 탭으로 나눠 보일 때 조각 등록에 `tab` 을 적는다. 아래 층 화면은 탭 이름도 건수도 모르고 core 의 `PanelTabs` 만 부른다 — 층 규칙(절대 규칙 3)이 그대로다.
+
+| `tab` 칸 | 무엇 |
+|---|---|
+| `key` | 주소 `?tab=` 의 값(영문 소문자 · 하이픈). 한 자리 안에서 겹치지 않는다 |
+| `label` | 탭 이름(화면의 말) |
+| `count(props)` | 탭 옆 건수를 내는 **지연 로더** — `load` 와 같은 방식으로 service 를 그때 불러온다(`slot.ts` 가 service 를 정적으로 import 하지 않는다). **조각과 같은 조회 권한 · 같은 정보 공개 범위**를 지나고, 조각이 그려지지 않을 사람에게는 `null` 을 돌려준다 — 그 탭은 없다(숨긴 것의 건수가 새지 않는다) |
+
+- `PanelTabs`(`core/ui/panels.tsx`)는 그 자리의 탭 달린 조각의 건수를 모두 읽어 탭 줄을 그리고, **고른 탭의 조각 하나만** 불러 그린다. `?tab=` 이 없거나 모르는 값(숨겨진 탭 포함)이면 보이는 첫 탭이다. 탭 줄은 링크다 — 고른 탭이 주소에 남아 새로 고침 · 공유에도 같은 탭이 열린다.
+- 건수를 읽다 실패하면 그 탭은 남기고 건수만 비운다(조각 하나의 실패가 화면을 깨지 않는다 — 05-questions U2-1 과 같은 규칙). 보이는 탭이 없으면 아무것도 그리지 않는다.
+- `tab` 이 없는 조각은 `Panels` 가 지금처럼 위아래로 그린다. 같은 모양을 소프트웨어 상세(U-12j "개요 · 계정 · 계약 · 변경 이력") · 조직 상세가 다시 쓴다.
 
 **누가 무엇을 갖나** — 단계 U 에서 생기는 것.
 
@@ -129,7 +141,7 @@ modules/*/slot.ts  →  modules/index.ts  →  core/slots.ts  →  사이드바 
   └ panelsOf('dashboard.main') ← core/slots ← cost.slot.panels  (층 2)
                                               ← expiry.slot.panels (층 3)
 임직원 상세 (directory, 층 0)
-  └ panelsOf('person.detail')  ← lifecycle · account
+  └ PanelTabs('person.detail') ← lifecycle(tab assets) · account(tab licenses) — 고른 탭의 조각만 그림
 ```
 
 **쓰기는 조각이 자기 모듈의 api 로 보낸다.** 임직원 상세의 "라이선스 부여" 는 `account` 의 조각이 `account` 의 api 를 부른다. 아래 층의 화면은 무엇이 쓰이는지 모른다.

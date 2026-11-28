@@ -6,8 +6,9 @@ import { OLD_ADMIN, asCtx } from '@/tests/ctx'
 vi.mock('@/core/auth/require-ctx', () => ({
   requireCtx: async () => (asCtx('u-admin', OLD_ADMIN)),
 }))
+const seen = vi.hoisted(() => [] as unknown[])
 vi.mock('@/core/app/record/change-log', () => ({
-  exportChangesCsv: async () => '﻿일자\r\n',
+  exportChangesCsv: async (_ctx: unknown, f: unknown) => { seen.push(f); return '﻿일자\r\n' },
 }))
 
 const { GET } = await import('@/app/api/change-log/export/route')
@@ -34,5 +35,23 @@ describe('변경 이력 내보내기 파일명', () => {
 
   it('한국 시각 오후에는 UTC 와 날짜가 같다', async () => {
     expect(await fileNameAt('2026-11-07T05:00:00Z')).toBe('change-log-2026-11-07.csv')
+  })
+})
+
+describe('변경 이력 내보내기 조건 — 화면과 같은 대상 하나 거르기(03-decisions 13-24)', () => {
+  const id = '0b6f2a1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b'
+  async function filterOf(qs: string) {
+    seen.length = 0
+    await GET(new Request(`http://localhost/api/change-log/export?${qs}`))
+    return seen[0] as { entity: string[]; entityId?: string }
+  }
+
+  it('종류 하나 · uuid 하나면 그 대상만 내보낸다', async () => {
+    expect(await filterOf(`entity=person&id=${id}`)).toMatchObject({ entity: ['person'], entityId: id })
+  })
+
+  it('id 모양이 틀리거나 종류가 여럿이면 대상 id 로 거르지 않는다', async () => {
+    expect((await filterOf('entity=person&id=x')).entityId).toBeUndefined()
+    expect((await filterOf(`entity=person&entity=org&id=${id}`)).entityId).toBeUndefined()
   })
 })

@@ -1,11 +1,11 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
-import { canManageDirectory, canMarkPersonLeft } from '@/core/domain/auth/policy'
+import { canManageDirectory, canMarkPersonLeft, canReadChangeLog } from '@/core/domain/auth/policy'
 import { GradeTag } from '@/core/ui/grade-tag'
 import type { MoreItem } from '@/core/ui/more-menu'
 import { PageHead } from '@/core/ui/page-head'
-import { Panels } from '@/core/ui/panels'
+import { Panels, PanelTabs } from '@/core/ui/panels'
 import { getPersonDetail, listJobRoles, listOrgTree } from '../service'
 import type { OrgNodeDto, PersonDetailDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -20,8 +20,9 @@ function flatOrgs(nodes: OrgNodeDto[], depth = 0): { id: string; name: string; d
 /**
  * 머리의 더 보기(⋯) 안 — 할 수 있는 일만(03-decisions ⑩ S-2 "퇴사 처리 등은 더 보기 안"). 임직원 목록 줄과 같은 조건이다:
  * 재직이면 휴직 처리, 휴직이면 재직 복귀(`directory` 수정), 퇴사 처리(최고 관리자), 퇴사했으면 되돌리기 · 파기(최고 관리자, 파기 전 · 보유기간 지남).
+ * 맨 아래 "변경 이력 보기" — 변경 이력을 그 사람 줄의 기록만 걸러 연다(03-decisions 13-24, 변경 이력 조회 권한이 있을 때).
  */
-function moreOf(p: PersonDetailDto, base: string, canManage: boolean, canLeft: boolean): MoreItem[] {
+function moreOf(p: PersonDetailDto, base: string, canManage: boolean, canLeft: boolean, changes: string | null): MoreItem[] {
   const out: MoreItem[] = []
   if (p.status !== 'LEFT') {
     if (canManage) out.push(p.status === 'ACTIVE'
@@ -32,6 +33,7 @@ function moreOf(p: PersonDetailDto, base: string, canManage: boolean, canLeft: b
     out.push({ label: ko.revertLeft, href: `${base}?do=revert` })
     if (p.disposable) out.push({ label: ko.dispose, href: `${base}?do=dispose`, danger: true })
   }
+  if (changes) out.push({ label: ko.personChanges, href: changes })
   return out
 }
 
@@ -52,7 +54,7 @@ function openKind(q: { edit?: string; do?: string }, p: PersonDetailDto, canMana
  */
 export default async function PersonDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
-  searchParams: Promise<{ edit?: string; do?: string }>
+  searchParams: Promise<{ edit?: string; do?: string; tab?: string }>
 }) {
   const ctx = await requireCtx()
   const id = uuidOr404((await props.params).id)
@@ -60,7 +62,8 @@ export default async function PersonDetailPage(props: {
   const p = await orNotFound(getPersonDetail(ctx, id))
   const base = `/${locale}/people/${p.id}`
   const canManage = canManageDirectory(ctx)
-  const more = moreOf(p, base, canManage, canMarkPersonLeft(ctx))
+  const changes = canReadChangeLog(ctx) ? `/${locale}/settings/changes?entity=person&id=${p.id}` : null
+  const more = moreOf(p, base, canManage, canMarkPersonLeft(ctx), changes)
   const kind = openKind(q, p, canManage, more)
   // 정보 수정 칸의 고르기 목록 — 칸을 열 때만 읽는다. 직무가 보이지 않으면 직무 목록도 싣지 않는다
   const [orgs, roles] = kind === 'edit'
@@ -108,7 +111,9 @@ export default async function PersonDetailPage(props: {
 
       {kind && <PersonAction key={kind} kind={kind} person={p} orgs={orgs} roles={roles} base={base} />}
 
+      {/* 보유 자산 · 계정 · 라이선스는 건수 붙은 탭(03-decisions 13-22) — 고른 탭의 조각만 그린다(`?tab=`) */}
       <div className="person__panels">
+        <PanelTabs ctx={ctx} place="person.detail" locale={locale} subjectId={p.id} current={q.tab} href={base} label={ko.personTabs} />
         <Panels ctx={ctx} place="person.detail" locale={locale} subjectId={p.id} />
       </div>
     </section>

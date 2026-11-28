@@ -1,11 +1,10 @@
 import Link from 'next/link'
 import type { PanelProps } from '@/core/slots'
-import { showDate } from '@/core/ui/date'
 import { getPersonLicenses } from '../service'
 import type { GrantBasis, PersonLicensesDto } from '../dto'
 import { ko } from '../locales/ko'
 import { AssignToPersonBlock } from './assign-to-person'
-import { ReleaseButton } from './release-button'
+import { PersonAccountRows } from './person-account-rows'
 
 /** 부여 근거 꼬리표 — 직무 기본은 직무 이름(보이지 않으면 "직무 기본"), 전사 공통, 개별 부여(05-questions U8-1 (가)) */
 function basisLabel(b: GrantBasis, job: PersonLicensesDto['job']): string {
@@ -33,28 +32,8 @@ export default async function PersonLicenses({ ctx, locale, subjectId }: PanelPr
         {d.rows.length === 0 ? (
           <p className="person-card__empty">{ko.personLicensesEmpty}</p>
         ) : (
-          <div className="person-card__scroll">
-            <table className="person-card__table">
-              <thead>
-                <tr>
-                  <th scope="col">{ko.personColSoftware}</th><th scope="col">{ko.colPlan}</th>
-                  <th scope="col">{ko.personColAssigned}</th><th scope="col">{ko.personColBasis}</th>
-                  <th scope="col" aria-label={ko.release} />
-                </tr>
-              </thead>
-              <tbody>
-                {d.rows.map((r) => (
-                  <tr key={r.id}>
-                    <td><Link href={`/${locale}/software/${r.softwareId}`}>{r.softwareName}</Link></td>
-                    <td>{'planName' in r ? r.planName ?? '—' : '—'}</td>
-                    <td className="person-card__mono">{showDate(r.assignedOn)}</td>
-                    <td><span className={r.basis === 'INDIVIDUAL' ? 'tag' : 'tag tag--pending'}>{basisLabel(r.basis, d.job)}</span></td>
-                    <td>{r.canRelease && <ReleaseButton id={r.id} version={r.version} label={`${r.softwareName} ${ko.release}`} />}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          // 체크칸 · 일괄 해제 · 플랜 링크는 화면 쪽 조각(03-decisions 13-23 (나))
+          <PersonAccountRows locale={locale} rows={d.rows.map((r) => ({ ...r, basisLabel: basisLabel(r.basis, d.job) }))} />
         )}
         {d.waiting.length > 0 && (
           <ul className="person-card__waiting" aria-label={ko.personWaiting}>
@@ -65,7 +44,7 @@ export default async function PersonLicenses({ ctx, locale, subjectId }: PanelPr
             ))}
           </ul>
         )}
-        <p className="person-card__note">{ko.personLicensesNote}</p>
+        <p className="person-card__note">{ko.personLicensesNote}{d.rows.length > 0 && <> {ko.personPlanNote}</>}</p>
       </section>
 
       {d.grant && (

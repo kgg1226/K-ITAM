@@ -7,7 +7,7 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { Forbidden, Invalid } from '@/core/domain/errors'
 import { createPerson, updatePerson } from '@/modules/directory/service'
 import {
-  assignAccount, createAccountRequest, createSoftware, getJobDefaultRequests, getJobDefaults, getPersonLicenses, getRequestBox,
+  assignAccount, countPersonLicenses, createAccountRequest, createSoftware, getJobDefaultRequests, getJobDefaults, getPersonLicenses, getRequestBox,
   handleAccountRequest, runJobDefaultRequests, updateJobDefaultRequests, updateJobDefaults,
 } from '../service'
 import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
@@ -257,6 +257,11 @@ describe('임직원 상세의 라이선스 — 부여 근거와 공개 범위(05
     await prisma.software.update({ where: { id: w.notion.id }, data: { managerId: mgr.id } })
     const m = (await getPersonLicenses(asUser('u-mgr', mgr.id), w.p.id))!
     expect(m.rows.map((r) => [r.softwareName, r.canRelease])).toEqual([['Notion', true]])
+    // 탭 "계정 · 라이선스 n" 의 건수는 조각과 같은 판정 — 보유 계정 줄 수, 조각이 없을 사람에게는 null(03-decisions 13-22)
+    expect(await countPersonLicenses(admin, w.p.id)).toBe(3)
+    expect(await countPersonLicenses(asUser('u-user'), w.p.id)).toBeNull()
+    expect(await countPersonLicenses(asUser('u-kim', w.p.id), w.p.id)).toBe(3)
+    expect(await countPersonLicenses(asUser('u-mgr', mgr.id), w.p.id)).toBe(1)
     // 직무 · 보안 등급(person.job)이 숨김이면 직무 이름이 없다 — 부여 근거는 "직무 기본" 으로 적는다
     expect(m.job).toEqual({ id: w.designer.id })
   })

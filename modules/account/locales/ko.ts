@@ -186,6 +186,8 @@ export const ko = {
   basisCompany: '전사 공통',
   basisIndividual: '개별 부여',
   basisJob: '직무 기본',
+  pickAccount: (software: string) => `${software} 계정 고르기`,
+  personPlanNote: '플랜은 소프트웨어 상세에서 바꿉니다 — 플랜 이름을 누르면 그 화면으로 갑니다.',
   personLicensesNote: '부여 근거는 라이선스를 부여한 사유입니다. 퇴사 처리하면 부여 근거와 관계없이 모든 계정이 회수 대기로 올라옵니다.',
   personWaiting: '할당 요청 대기 (직무 기본)',
   grantTitle: '라이선스 부여',

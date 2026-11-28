@@ -2390,3 +2390,32 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .person-card--grant .assign__tools input[type="search"] {
   height: 34px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx); padding: 0 10px; font-size: 13px;
 }
+
+/* 조각 탭(core/ui/panels.tsx PanelTabs, 03-decisions 13-22 · 정본 Ex06) — 주소를 바꾸는 이동이라 링크 + aria-current.
+   한 줄을 지키고 넘치면 가로로 민다(줄바꿈하면 고른 탭을 따라가기 어렵다). 가로 넘침이 아래 밑줄을 자르지 않게
+   바탕 선은 안쪽 그림자로, 고른 탭의 밑줄은 링크의 테두리로 — 강제 색 모드에서도 밑줄이 남는다 */
+.tabs--panels {
+  flex-wrap: nowrap; overflow-x: auto; margin: 0; border-bottom: 0; box-shadow: inset 0 -1px 0 var(--bd);
+}
+.tabs--panels a { flex: none; margin-bottom: 0; padding: 8px 4px 10px; font-size: 13.5px; }
+.tabs--panels a[aria-current="page"] { color: var(--a900); font-weight: 600; border-bottom-color: var(--a700); }
+.tabs__count {
+  display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 6px; border-radius: 999px;
+  background: var(--hover); color: var(--tx3); font-size: 11.5px; font-weight: 500; line-height: 18px; text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.tabs--panels a[aria-current="page"] .tabs__count { background: var(--a50); color: var(--a900); }
+
+/* 보유 계정 표의 체크칸 · 일괄 해제(03-decisions 13-23) — 고른 줄은 선택 바탕 */
+.person-card__pick { width: 28px; padding-right: 0 !important; }
+.person-card__pick input { margin: 0; }
+.person-card__table tr.is-picked td { background: var(--sel); }
+/* 플랜은 소프트웨어 상세로 가는 링크 — 같은 표의 다른 링크와 달리 글자처럼 보이지 않게 점선 밑줄(13-23) */
+.person-card__table a.person-card__plan { text-decoration: underline dotted; text-underline-offset: 3px; }
+.person-card .bulk-bar { margin: 0 0 10px; }
+.person-card .field-done, .person-card .field-error { margin: 0 0 10px; }
+
+/* 변경 이력 — 대상 하나만 거른 때의 안내(03-decisions 13-24) */
+.changes__target {
+  margin: 0 0 12px; padding: 9px 12px; border-radius: 8px; background: var(--hover); font-size: 13px; color: var(--tx2);
+}
