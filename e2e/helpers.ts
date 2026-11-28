@@ -156,11 +156,11 @@ export const SEAT_PLAN = '상한 3석'
  * 좌석을 쓰는 계정이 상한 있는 플랜에 하나는 붙어 있게 만든다.
  * 없으면 좌석 테스트가 고를 행이 없어 건너뛰고, **건너뛴 검사는 가드가 아니다.**
  */
-export async function ensureSeatFixture(page: Page) {
+export async function ensureSeatFixture(page: Page): Promise<string> {
   await ensurePeople(page, 3)
 
   await page.goto('/ko/software')
-  const card = page.locator('.software__card').filter({ hasText: SEAT_SW })
+  const card = page.locator('.software__table tbody tr').filter({ hasText: SEAT_SW })
   if ((await card.count()) === 0) {
     await page.click('.page-head a:has-text("소프트웨어 등록")')
     await page.fill('#sw-name', SEAT_SW)
@@ -168,7 +168,7 @@ export async function ensureSeatFixture(page: Page) {
     await expect(card).toHaveCount(1)
   }
 
-  await card.first().locator('a').click()
+  await card.first().locator('.software__name a').click()
   await page.waitForURL(/\/ko\/software\/[0-9a-f-]{36}$/)
   const detail = page.url()
 
@@ -194,4 +194,5 @@ export async function ensureSeatFixture(page: Page) {
     await page.goto(detail)
     await expect(plan.locator('.plans__seat .num')).not.toContainText('0 / 3')
   }
+  return detail
 }

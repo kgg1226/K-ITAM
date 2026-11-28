@@ -1,6 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { AssignChoicesDto, JobRolePickDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -25,17 +26,22 @@ type Opt = { id: string; name: string }
  * 좌석을 끄고 만든다.
  */
 export function AssignBlock({
-  softwareId, plans, choices,
+  softwareId, plans, choices, closeHref,
 }: {
   softwareId: string
   plans: Opt[]
   /** 고를 사람과 직무별 재직자. `getAssignChoices` 가 만든 것을 그대로 받는다. */
   choices: AssignChoicesDto
+  /**
+   * 주면 **처음부터 펼친 채** 그리고, "취소" 가 이 주소로 간다 — 소프트웨어 목록의 우측 할당 영역(S-7)처럼
+   * 여닫기를 주소(`?assign=`)가 맡는 곳. 없으면 지금처럼 "계정 할당" 단추로 연다.
+   */
+  closeHref?: string
 }) {
   const people = choices.people
   const uid = useId()
   const router = useRouter()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(closeHref !== undefined)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState('')
@@ -191,16 +197,20 @@ export function AssignBlock({
         <button type="submit" className="btn btn--primary" disabled={busy}>
           {ko.assign}
         </button>
-        <button
-          type="button" className="btn"
-          onClick={() => {
-            setOpen(false)
-            setError('')
-            setDone('')
-          }}
-        >
-          {ko.cancel}
-        </button>
+        {closeHref !== undefined ? (
+          <Link className="btn" href={closeHref} scroll={false}>{ko.cancel}</Link>
+        ) : (
+          <button
+            type="button" className="btn"
+            onClick={() => {
+              setOpen(false)
+              setError('')
+              setDone('')
+            }}
+          >
+            {ko.cancel}
+          </button>
+        )}
       </div>
 
       <p className="form-help">{ko.assignHelp}</p>

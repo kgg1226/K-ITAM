@@ -65,3 +65,41 @@ export function seatFlags(
   }
   return { over, full: full && !over, idle }
 }
+
+/**
+ * 소프트웨어 한 줄의 좌석 합(U-12d, 정본 Ex03 "이용자 / 좌석" 칸 · "좌석 사용" 카드) — 플랜이 여럿이어도 한 줄에 숫자 하나 · 막대 하나.
+ *
+ * - **상한 있는 플랜만 더한다** — `used / total`. 상한 없는 플랜은 채울 상한이 없어 합에 넣지 않는다(screens.md "상한 없는 플랜").
+ * - 상한 있는 플랜이 없고 상한 없는 플랜만 있으면 `unlimited` — 화면은 이용자 수(`members`)와 "무제한" 을 적고 막대를 그리지 않는다.
+ * - 좌석이 숨김(`used` · `seatTotal` 이 없음)이면 `hidden` — 숫자를 그리지 않는다(정보 공개 범위 `software.seats`).
+ * - `free` 는 플랜마다 남은 좌석의 합이다 — 한 플랜의 초과가 다른 플랜의 빈 좌석을 지우지 않는다.
+ */
+export type SeatSum =
+  | { kind: 'hidden' }
+  | { kind: 'none' }
+  | { kind: 'unlimited'; members: number }
+  | { kind: 'limited'; used: number; total: number; free: number }
+
+export function seatSum(
+  plans: readonly { used?: number; seatTotal?: number | null; members?: number }[],
+): SeatSum {
+  if (plans.length === 0) return { kind: 'none' }
+  if (plans.every((p) => p.used === undefined || p.seatTotal === undefined)) return { kind: 'hidden' }
+  let used = 0
+  let total = 0
+  let free = 0
+  let limited = 0
+  let members = 0
+  for (const p of plans) {
+    if (p.used === undefined || p.seatTotal === undefined) continue
+    if (p.seatTotal === null) {
+      members += p.members ?? 0
+      continue
+    }
+    limited += 1
+    used += p.used
+    total += p.seatTotal
+    free += Math.max(0, p.seatTotal - p.used)
+  }
+  return limited > 0 ? { kind: 'limited', used, total, free } : { kind: 'unlimited', members }
+}

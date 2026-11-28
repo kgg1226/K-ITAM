@@ -15,7 +15,7 @@ test('소프트웨어 상세의 계정 표 — 플랜별 묶음, 해제, 여러 
   await page.click('.page-head a:has-text("소프트웨어 등록")')
   await page.fill('#sw-name', sw)
   await page.click('.inline-form button:has-text("저장")')
-  await page.locator('.software__card').filter({ hasText: sw }).locator('a').click()
+  await page.locator('.software__table tbody tr').filter({ hasText: sw }).locator('.software__name a').click()
   await page.waitForURL(/\/ko\/software\/[0-9a-f-]{36}$/)
   const detail = page.url()
 
@@ -96,7 +96,7 @@ test('사이드바 — 대시보드 · 자산 관리 · 조직 설정 · 기록 
   await expect(crumb).toHaveText(/자산 관리\s*›\s*소프트웨어/)
 
   // 상세는 그 목록의 항목
-  await page.locator('.software__card a').first().click()
+  await page.locator('.software__name a').first().click()
   await page.waitForURL(/\/ko\/software\/[0-9a-f-]{36}$/)
   await expect(here).toHaveText('소프트웨어')
 

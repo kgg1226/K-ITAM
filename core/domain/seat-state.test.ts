@@ -45,3 +45,27 @@ describe('seatFlags', () => {
     expect(seatFlags([{ used: 5, seatTotal: 5 }, { used: 2, seatTotal: 10 }])).toEqual({ over: false, full: true, idle: true })
   })
 })
+
+// 소프트웨어 한 줄의 좌석 합(U-12d, 정본 Ex03) — 상한 있는 플랜만 더하고, 플랜마다의 빈 좌석을 더한다.
+describe('seatSum', () => {
+  it('상한 있는 플랜만 더한다 — 상한 없는 플랜의 이용자는 합에 넣지 않는다', async () => {
+    const { seatSum } = await import('./seat')
+    expect(seatSum([
+      { used: 31, seatTotal: 33, members: 31 },
+      { used: 0, seatTotal: null, members: 12 },
+    ])).toEqual({ kind: 'limited', used: 31, total: 33, free: 2 })
+  })
+
+  it('한 플랜의 초과가 다른 플랜의 빈 좌석을 지우지 않는다', async () => {
+    const { seatSum } = await import('./seat')
+    // 34/33(1석 초과) + 3/5(빈 2석) → 합 37/38 이지만 빈 좌석은 2석이다(38-37=1 이 아니다)
+    expect(seatSum([{ used: 34, seatTotal: 33 }, { used: 3, seatTotal: 5 }])).toEqual({ kind: 'limited', used: 37, total: 38, free: 2 })
+  })
+
+  it('상한 없는 플랜만 있으면 이용자 수 · 무제한, 플랜이 없으면 none, 좌석이 숨김이면 hidden', async () => {
+    const { seatSum } = await import('./seat')
+    expect(seatSum([{ used: 0, seatTotal: null, members: 12 }])).toEqual({ kind: 'unlimited', members: 12 })
+    expect(seatSum([])).toEqual({ kind: 'none' })
+    expect(seatSum([{}, {}])).toEqual({ kind: 'hidden' })
+  })
+})
