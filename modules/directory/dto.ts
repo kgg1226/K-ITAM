@@ -25,6 +25,8 @@ export type PersonDto = {
   /** 직무. `person.job` 이 숨김이면 id 와 이름이 함께 없다 — 직무로 고르기도 할 수 없다(단계 U-4). */
   jobRoleId?: string | null
   jobRoleName?: string | null
+  /** 직무의 보안 등급(조직 구성원 표, U-12e). 직무와 같이 `person.job` 을 따른다 — 점수는 싣지 않는다(03-decisions 7-2). */
+  jobGrade?: Grade | null
   status: PersonStatus
   retainUntil: string | null
   /**

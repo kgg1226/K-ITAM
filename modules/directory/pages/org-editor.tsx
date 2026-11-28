@@ -1,157 +1,196 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import type { OrgNodeDto } from '../dto'
+import { MoreMenu, type MoreItem } from '@/core/ui/more-menu'
 import { ko } from '../locales/ko'
+import { orgSubtreeIds, type OrgRow } from './org-rows'
 
-type Flat = { node: OrgNodeDto; depth: number; siblings: OrgNodeDto[]; index: number }
+type Sent = { ok: true; data: unknown } | { ok: false; message: string }
 
-function flatten(nodes: OrgNodeDto[], depth = 0): Flat[] {
-  return nodes.flatMap((n, index) => [
-    { node: n, depth, siblings: nodes, index },
-    ...flatten(n.children, depth + 1),
-  ])
+async function call(url: string, method: string, body?: unknown): Promise<Sent> {
+  const res = await fetch(url, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  if (!res.ok) {
+    const j = await res.json().catch(() => ({ message: ko.failed }))
+    return { ok: false, message: j.message ?? ko.failed }
+  }
+  return { ok: true, data: res.status === 204 ? null : await res.json().catch(() => null) }
 }
 
-/** `canDelete` — 조직 지우기는 `directory` 삭제다(05-questions U3-9). 고치기 · 옮기기는 수정이다. */
-export function OrgEditor({ tree, canManage, canDelete }: { tree: OrgNodeDto[]; canManage: boolean; canDelete: boolean }) {
+/** 상위 조직 고르기 — 맨 위(최상위)와 다른 조직. `exclude` 는 고를 수 없는 조직(자기와 하위). */
+function ParentSelect({ id, rows, value, onChange, exclude }: {
+  id: string; rows: OrgRow[]; value: string; onChange: (v: string) => void; exclude?: Set<string>
+}) {
+  return (
+    <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{ko.orgParentNone}</option>
+      {rows
+        .filter(({ node }) => !exclude?.has(node.id))
+        .map(({ node, depth }) => (
+          <option key={node.id} value={node.id}>{' '.repeat(depth * 2)}{node.name}</option>
+        ))}
+    </select>
+  )
+}
+
+/**
+ * 고른 조직의 머리 카드(우측, 03-decisions ⑩ S-4 · 정본 Ex07) — 이름 · 경로 · 구성원 수. "수정" 을 누르면 같은 자리가 이름 ·
+ * 상위 조직(screens "이동" — 순환 · 깊이는 updateOrg 가 막는다)을 고치는 칸이 된다. 순서 바꾸기 · 삭제는 ⋯ 안에(S-2).
+ *
+ * `canDelete` — 조직 지우기는 `directory` 삭제다(05-questions U3-9). 고치기 · 옮기기 · 순서는 수정이다.
+ * `memberCount` — 아래 구성원 표의 줄 수(바로 속한 사람, 05-questions U12-16 의 답 전까지).
+ */
+export function OrgDetail({ row, rows, base, canManage, canDelete, memberCount }: {
+  row: OrgRow; rows: OrgRow[]; base: string; canManage: boolean; canDelete: boolean; memberCount: number
+}) {
   const router = useRouter()
-  const rows = flatten(tree)
+  const n = row.node
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState(n.name)
+  const [parentId, setParentId] = useState(n.parentId ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [editing, setEditing] = useState<string | null>(null)
-  const [draft, setDraft] = useState('')
-  const [parentId, setParentId] = useState('')
-  const [name, setName] = useState('')
+  const [notice, setNotice] = useState('')
 
-  async function send(url: string, method: string, body?: unknown) {
-    setBusy(true); setError('')
-    const res = await fetch(url, {
-      method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
-    })
+  async function run(steps: () => Promise<Sent>, done?: string) {
+    setBusy(true); setError(''); setNotice('')
+    const out = await steps()
     setBusy(false)
-    if (!res.ok) {
-      const j = await res.json().catch(() => ({ message: ko.failed }))
-      setError(j.message ?? ko.failed)
-      return false
-    }
+    if (!out.ok) { setError(out.message); return false }
+    if (done) setNotice(done)
     router.refresh()
     return true
   }
 
-  async function add(e: React.FormEvent) {
+  async function save(e: React.FormEvent) {
     e.preventDefault()
-    if (await send('/api/directory/orgs', 'POST', { parentId: parentId || null, name })) setName('')
+    // 상위를 바꾸지 않았으면 보내지 않는다 — 이동 검사를 공연히 돌리지 않게
+    const moved = (n.parentId ?? '') !== parentId
+    const ok = await run(() => call(`/api/directory/orgs/${n.id}`, 'PATCH', {
+      version: n.version, name, ...(moved ? { parentId: parentId || null } : {}),
+    }), ko.orgSaved)
+    if (ok) setEditing(false)
   }
 
-  async function swap(row: Flat, delta: -1 | 1) {
+  /** 형제와 sortOrder 를 맞바꾼다. version 을 각각 넘기므로 남이 먼저 고쳤으면 막힌다. */
+  function swap(delta: -1 | 1) {
     const other = row.siblings[row.index + delta]
     if (!other) return
-    const a = row.node
-    const ok = await send(`/api/directory/orgs/${a.id}`, 'PATCH', {
-      version: a.version, sortOrder: other.sortOrder,
+    void run(async () => {
+      const first = await call(`/api/directory/orgs/${n.id}`, 'PATCH', { version: n.version, sortOrder: other.sortOrder })
+      if (!first.ok) return first
+      return call(`/api/directory/orgs/${other.id}`, 'PATCH', { version: other.version, sortOrder: n.sortOrder })
     })
-    if (ok) {
-      await send(`/api/directory/orgs/${other.id}`, 'PATCH', {
-        version: other.version, sortOrder: a.sortOrder,
-      })
-    }
+  }
+
+  async function remove() {
+    if (await run(() => call(`/api/directory/orgs/${n.id}`, 'DELETE'))) router.push(base)
+  }
+
+  const more: MoreItem[] = [
+    { label: ko.up, onSelect: () => swap(-1), disabled: busy || row.index === 0 },
+    { label: ko.down, onSelect: () => swap(1), disabled: busy || row.index === row.siblings.length - 1 },
+    ...(canDelete ? [{ label: ko.remove, onSelect: () => void remove(), danger: true, disabled: busy }] : []),
+  ]
+
+  if (editing) {
+    return (
+      <form className="side-card" onSubmit={save} aria-label={`${n.name} ${ko.orgEditTitle}`}>
+        <div className="side-card__head">
+          <h2>{n.name} <span className="side-card__sub">{ko.orgEditTitle}</span></h2>
+        </div>
+        <div className="class-edit__grid">
+          <div>
+            <label htmlFor="org-edit-name">{ko.orgName}</label>
+            <input id="org-edit-name" value={name} maxLength={60} required onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div>
+            <label htmlFor="org-edit-parent">{ko.orgParent}</label>
+            <ParentSelect id="org-edit-parent" rows={rows} value={parentId} onChange={setParentId} exclude={orgSubtreeIds(n)} />
+          </div>
+        </div>
+        {error && <p className="org__error" role="alert">{error}</p>}
+        <div className="side-card__actions">
+          <button type="button" className="btn" disabled={busy}
+            onClick={() => { setEditing(false); setName(n.name); setParentId(n.parentId ?? ''); setError('') }}>
+            {ko.cancel}
+          </button>
+          <button type="submit" className="btn btn--primary" disabled={busy}>{ko.save}</button>
+        </div>
+      </form>
+    )
   }
 
   return (
-    <>
-      {rows.length === 0 ? (
-        <p className="org__empty">{ko.orgEmpty}</p>
-      ) : (
-        <div className="org__scroll">
-          <table className="org__table">
-            <thead>
-              <tr>
-                <th>{ko.orgTitle}</th><th>{ko.colPeople}</th>
-                {canManage && <th className="org__actions" aria-label={ko.actions} />}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => {
-                const n = row.node
-                const open = editing === n.id
-                return (
-                  <tr key={n.id}>
-                    <td style={{ paddingLeft: 10 + row.depth * 18 }}>
-                      {open ? (
-                        <input aria-label={ko.orgTitle} value={draft} maxLength={60}
-                          onChange={(e) => setDraft(e.target.value)} />
-                      ) : n.name}
-                    </td>
-                    <td className="org__num">{n.peopleCount}</td>
-                    {canManage && (
-                      <td className="org__actions">
-                        {open ? (
-                          <>
-                            <button type="button" className="btn btn--primary" disabled={busy}
-                              onClick={async () => {
-                                const ok = await send(`/api/directory/orgs/${n.id}`, 'PATCH',
-                                  { version: n.version, name: draft })
-                                if (ok) setEditing(null)
-                              }}>{ko.save}</button>
-                            <button type="button" className="btn" disabled={busy}
-                              onClick={() => setEditing(null)}>{ko.cancel}</button>
-                          </>
-                        ) : (
-                          <>
-                            <button type="button" className="btn" aria-label={ko.up}
-                              disabled={busy || row.index === 0}
-                              onClick={() => swap(row, -1)}>↑</button>
-                            <button type="button" className="btn" aria-label={ko.down}
-                              disabled={busy || row.index === row.siblings.length - 1}
-                              onClick={() => swap(row, 1)}>↓</button>
-                            <button type="button" className="btn" disabled={busy}
-                              onClick={() => { setEditing(n.id); setDraft(n.name); setError('') }}>
-                              {ko.edit}
-                            </button>
-                            {canDelete && (
-                              <button type="button" className="btn btn--danger" disabled={busy}
-                                onClick={() => send(`/api/directory/orgs/${n.id}`, 'DELETE')}>
-                                {ko.remove}
-                              </button>
-                            )}
-                          </>
-                        )}
-                      </td>
-                    )}
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+    <section className="side-card org-head" aria-labelledby="org-head-title">
+      <div className="side-card__head">
+        <div className="class-edit__title">
+          <h2 id="org-head-title">{n.name}</h2>
+          <p className="class-edit__path">{row.path.join(' › ')}</p>
         </div>
-      )}
-
+        <div className="class-edit__tags">
+          {canManage && (
+            <button type="button" className="btn" disabled={busy} onClick={() => { setEditing(true); setNotice('') }}>
+              {ko.edit}
+            </button>
+          )}
+          {canManage && <MoreMenu items={more} label={`${n.name} ${ko.orgMore}`} />}
+          <Link className="side-card__close" href={base} scroll={false} aria-label={ko.cancel}>×</Link>
+        </div>
+      </div>
+      <dl className="org-head__stats">
+        <div><dt>{ko.orgMembers}</dt><dd>{ko.orgMemberCount(memberCount)}</dd></div>
+      </dl>
+      {notice && <p className="org__notice" role="status">{notice}</p>}
       {error && <p className="org__error" role="alert">{error}</p>}
+    </section>
+  )
+}
 
-      {canManage && (
-        <form className="org__form" onSubmit={add}>
-          <div>
-            <label htmlFor="parent">{ko.orgParent}</label>
-            <select id="parent" value={parentId} onChange={(e) => setParentId(e.target.value)}>
-              <option value="">{ko.orgRoot}</option>
-              {rows.map(({ node, depth }) => (
-                <option key={node.id} value={node.id}>
-                  {' '.repeat(depth * 2)}{node.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="org-name">{ko.orgTitle}</label>
-            <input id="org-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} />
-          </div>
-          <button type="submit" className="btn btn--primary" disabled={busy}>{ko.add}</button>
-        </form>
-      )}
-    </>
+/** 새 조직(우측, 머리의 "조직 추가" 가 `?new=1` 로 연다 — S-2). 만들면 그 조직을 고른 채로 돌아간다. */
+export function OrgAdd({ rows, base }: { rows: OrgRow[]; base: string }) {
+  const router = useRouter()
+  const [parentId, setParentId] = useState('')
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true); setError('')
+    const out = await call('/api/directory/orgs', 'POST', { parentId: parentId || null, name })
+    setBusy(false)
+    if (!out.ok) { setError(out.message); return }
+    router.push(`${base}?org=${(out.data as { id: string }).id}`)
+    router.refresh()
+  }
+
+  return (
+    <form className="side-card" onSubmit={add} aria-label={ko.orgNewTitle}>
+      <div className="side-card__head">
+        <h2>{ko.orgNewTitle}</h2>
+        <Link className="side-card__close" href={base} scroll={false} aria-label={ko.cancel}>×</Link>
+      </div>
+      <div className="class-edit__grid">
+        <div>
+          <label htmlFor="org-new-name">{ko.orgName}</label>
+          <input id="org-new-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} />
+        </div>
+        <div>
+          <label htmlFor="org-new-parent">{ko.orgParent}</label>
+          <ParentSelect id="org-new-parent" rows={rows} value={parentId} onChange={setParentId} />
+        </div>
+      </div>
+      {error && <p className="org__error" role="alert">{error}</p>}
+      <div className="side-card__actions">
+        <Link className="btn" href={base} scroll={false}>{ko.cancel}</Link>
+        <button type="submit" className="btn btn--primary" disabled={busy}>{ko.add}</button>
+      </div>
+    </form>
   )
 }
