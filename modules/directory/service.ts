@@ -11,6 +11,7 @@ import {
   DISPOSED_NAME, disposedEmail, lockLoginOfPerson, maskLoginOfEmail, unlockLoginOfPerson,
 } from '@/core/app/account/lock'
 import {
+  countInheritedByRole,
   countHolderAssets, countInheritedAssets, regradeHolderAssets, regradeInheritedAssets,
   type GradeSource,
 } from '@/core/app/asset/regrade'
@@ -67,7 +68,7 @@ export async function listPeople(
     },
     include: {
       org: { select: { name: true } },
-      jobRole: { select: { name: true } },
+      jobRole: { select: { name: true, ciaC: true, ciaI: true, ciaA: true } },
       // 보유 중인 자산만 센다. 폐기된 것은 보유로 보지 않는다.
       _count: { select: { assets: { where: { opStatus: { not: 'DISPOSED' } } }, disposals: true } },
     },
@@ -81,7 +82,10 @@ export async function listPeople(
     id: p.id, version: p.version, name: p.name,
     ...(seeEmail ? { email: p.email } : {}),
     orgId: p.orgId, orgName: p.org?.name ?? null,
-    ...(seeJob ? { jobRoleId: p.jobRoleId, jobRoleName: p.jobRole?.name ?? null } : {}),
+    ...(seeJob ? {
+      jobRoleId: p.jobRoleId, jobRoleName: p.jobRole?.name ?? null,
+      jobGrade: p.jobRole ? securityGrade(p.jobRole.ciaC, p.jobRole.ciaI, p.jobRole.ciaA) as Grade : null,
+    } : {}),
     status: p.status as PersonStatus,
     retainUntil: dayOf(p.retainUntil),
     // 사람마다 그 사람의 자산을 센 값이다 — 본인 줄은 늘 보인다(U4-3). 판정은 `asset.holder` 의 사본으로(U4-7)
@@ -430,12 +434,13 @@ async function heightOf(
 export async function createOrg(
   ctx: Ctx,
   input: { parentId: string | null; name: string },
-): Promise<void> {
+): Promise<{ id: string }> {
   requireManage(ctx)
   const name = input.name.trim()
   if (!name) throw new Invalid('이름을 입력해야 합니다.')
 
-  await prisma.$transaction(async (tx) => {
+  // 만든 조직의 id 만 돌려준다 — 화면이 그 조직을 고른 채로 돌아가게(U-12e)
+  return prisma.$transaction(async (tx) => {
     if (input.parentId) {
       const parent = await tx.org.findUnique({ where: { id: input.parentId } })
       if (!parent) throw new NotFound(input.parentId)
@@ -454,6 +459,7 @@ export async function createOrg(
       entity: 'org', entityId: row.id, type: 'ORG_CREATE',
       label: row.name, action: 'CREATE', after: row,
     })
+    return { id: row.id }
   })
 }
 
@@ -538,14 +544,17 @@ export async function deleteOrg(ctx: Ctx, id: string): Promise<void> {
 
 export async function listJobRoles(ctx: Ctx): Promise<JobRoleDto[]> {
   requireRead(ctx)
-  const rows = await prisma.jobRole.findMany({
-    include: { _count: { select: { people: true } } },
-    orderBy: [{ order: 'asc' }, { name: 'asc' }],
-  })
+  const [rows, inherited] = await Promise.all([
+    prisma.jobRole.findMany({
+      include: { _count: { select: { people: true } } },
+      orderBy: [{ order: 'asc' }, { name: 'asc' }],
+    }),
+    countInheritedByRole(),
+  ])
   return rows.map((r) => ({
     id: r.id, version: r.version, name: r.name,
     cia: { c: r.ciaC as 1 | 2 | 3, i: r.ciaI as 1 | 2 | 3, a: r.ciaA as 1 | 2 | 3 },
-    order: r.order, peopleCount: r._count.people,
+    order: r.order, peopleCount: r._count.people, inheritedAssets: inherited.get(r.id) ?? 0,
   }))
 }
 

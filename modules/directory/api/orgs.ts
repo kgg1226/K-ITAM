@@ -15,6 +15,5 @@ export const GET = handler(async () => {
 
 export const POST = handler(async (req: Request) => {
   const ctx = await requireCtx()
-  await createOrg(ctx, CreateInput.parse(await req.json()))
-  return new Response(null, { status: 201 })
+  return Response.json(await createOrg(ctx, CreateInput.parse(await req.json())), { status: 201 })
 })

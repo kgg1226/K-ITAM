@@ -6,7 +6,7 @@ import { exportChangesCsv, listChanges } from '@/core/app/record/change-log'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Forbidden } from '@/core/domain/errors'
 import {
-  createAttrDef, createClass, deleteClass, listAttrDefs, listClassTree, updateClass,
+  createAttrDef, createClass, deleteClass, getAssetNoPreview, listAttrDefs, listClassTree, updateClass,
 } from '../service'
 import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
@@ -37,6 +37,17 @@ describe('인가', () => {
   it('USER 도 조회는 된다 — 자산 등록 화면이 읽어야 한다', async () => {
     await createClass(admin, { parentId: null, name: '노트북', code: 'NB' })
     expect(await listClassTree(user)).toHaveLength(1)
+  })
+})
+
+describe('다음 번호 미리보기(U-12e)', () => {
+  it('지금 일련번호 + 1 을 보이고, 몇 번을 읽어도 카운터를 올리지 않는다', async () => {
+    const before = await prisma.appSetting.findUnique({ where: { id: 1 }, select: { assetNoSeq: true } })
+    const want = (before?.assetNoSeq ?? 0) + 1
+    expect((await getAssetNoPreview(user)).nextSeq).toBe(want)
+    expect((await getAssetNoPreview(user)).nextSeq).toBe(want)
+    const after = await prisma.appSetting.findUnique({ where: { id: 1 }, select: { assetNoSeq: true } })
+    expect(after?.assetNoSeq ?? null).toBe(before?.assetNoSeq ?? null)
   })
 })
 

@@ -10,226 +10,202 @@ import { ko } from '../locales/ko'
 
 const GRADES: Grade[] = [1, 2, 3]
 
-function GradePick({
-  label, value, onChange, disabled,
-}: { label: string; value: Grade; onChange: (g: Grade) => void; disabled?: boolean }) {
+/** 1 · 2 · 3 점 고르기 — 단추 셋(정본 Ex09). 고른 점수는 `aria-pressed` 로 읽힌다. */
+function ScoreSeg({ label, value, onChange, disabled }: {
+  label: string; value: Grade; onChange: (g: Grade) => void; disabled?: boolean
+}) {
   return (
-    <select
-      aria-label={label} value={value} disabled={disabled}
-      onChange={(e) => onChange(Number(e.target.value) as Grade)}
-    >
-      {GRADES.map((g) => <option key={g} value={g}>{g}</option>)}
-    </select>
+    <div className="role__score">
+      <span className="role__score-label">{label}</span>
+      <div className="lv-seg" role="group" aria-label={label}>
+        {GRADES.map((g) => (
+          <button
+            key={g} type="button" disabled={disabled}
+            className={`lv-seg__b${g === value ? ' on' : ''}`}
+            aria-pressed={g === value} onClick={() => onChange(g)}
+          >
+            {g}
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }
 
 /**
- * CIA 점수 고르기 — **점수는 여기서만 보인다**(screens.md "직무 및 보안 등급"). 고른 결과의 보안 등급을 옆에 보인다.
+ * CIA 점수 고르기 — **점수는 여기서만 보인다**(screens.md "직무 및 보안 등급"). 고른 결과의 보안 등급을 아래에 보인다.
  */
 function CiaPick({ value, onChange, disabled }: { value: Cia; onChange: (v: Cia) => void; disabled?: boolean }) {
   return (
-    <span className="role__cia" role="group" aria-label={ko.ciaPick}>
-      <span className="role__pick-label">{ko.ciaPick}</span>
-      <GradePick label="C" value={value.c} disabled={disabled} onChange={(c) => onChange({ ...value, c })} />
-      <GradePick label="I" value={value.i} disabled={disabled} onChange={(i) => onChange({ ...value, i })} />
-      <GradePick label="A" value={value.a} disabled={disabled} onChange={(a) => onChange({ ...value, a })} />
-      <span className="role__pick-label">{ko.gradeResult}</span>
-      <GradeTag grade={securityGrade(value.c, value.i, value.a)} />
-    </span>
+    <fieldset className="role__cia">
+      <legend>{ko.ciaPick}</legend>
+      <ScoreSeg label={ko.aboutHead.c} value={value.c} disabled={disabled} onChange={(c) => onChange({ ...value, c })} />
+      <ScoreSeg label={ko.aboutHead.i} value={value.i} disabled={disabled} onChange={(i) => onChange({ ...value, i })} />
+      <ScoreSeg label={ko.aboutHead.a} value={value.a} disabled={disabled} onChange={(a) => onChange({ ...value, a })} />
+      <p className="role__result">
+        <span className="role__score-label">{ko.gradeResult}</span>
+        <GradeTag grade={securityGrade(value.c, value.i, value.a)} />
+      </p>
+    </fieldset>
   )
 }
 
-/** `canDelete` — 직무 지우기는 `job_grade` 삭제다(05-questions U3-9). 고치기는 수정이다. */
-/** `picked` — 기본 라이선스 조각을 펼친 직무(`?role=`, 단계 U-8). 줄마다 "기본 라이선스" 로 고른다 */
-export function RoleEditor({ roles, canManage, canDelete, picked = null }: {
-  roles: JobRoleDto[]; canManage: boolean; canDelete: boolean; picked?: string | null
+async function call(url: string, method: string, body?: unknown): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; message: string }> {
+  const res = await fetch(url, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  if (!res.ok) {
+    const j = await res.json().catch(() => ({ message: ko.failed }))
+    return { ok: false, message: j.message ?? ko.failed }
+  }
+  return { ok: true, data: res.status === 204 ? {} : await res.json().catch(() => ({})) }
+}
+
+/**
+ * 고른 직무의 수정 칸(우측, 03-decisions ⑩ S-4 · 정본 Ex09) — 이름 · C · I · A · 결과 등급 · 영향 자산 경고 · 저장.
+ * **점수가 하나라도 바뀌고 물려받은 자산이 있으면 한 번 더 누르게 한다** — 등급 변경은 자산 여러 건을 함께 바꾼다(03-flows).
+ * 일괄 갱신이 중간에 끊기면 남은 건수와 "이어 갱신" 을 보인다. 기본 라이선스는 이 칸이 아니라 아래 조각(`job.detail`)이 따로 저장한다
+ * (05-questions U12-21 — 답을 받기 전에는 지금처럼 구역마다 저장).
+ *
+ * `canDelete` — 직무 지우기는 `job_grade` 삭제다(05-questions U3-9). `closeHref` — 고르기를 푸는 주소.
+ */
+export function RoleEdit({ role, canManage, canDelete, closeHref }: {
+  role: JobRoleDto; canManage: boolean; canDelete: boolean; closeHref: string
 }) {
   const router = useRouter()
+  const [name, setName] = useState(role.name)
+  const [cia, setCia] = useState<Cia>(role.cia)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [editing, setEditing] = useState<string | null>(null)
-  const [draftName, setDraftName] = useState('')
-  const [draftCia, setDraftCia] = useState<Cia>({ c: 1, i: 1, a: 1 })
-  const [impact, setImpact] = useState<number | null>(null)
-  // 영향 범위를 보고도 한 번 더 누르게 한다 — 등급 변경은 자산 여러 건을 동시에 바꾼다.
   const [confirming, setConfirming] = useState(false)
-  // 일괄 갱신이 중간에 끊겼을 때 남은 건수. 직무 저장과 무관하게 이어 갱신할 수 있다.
-  const [pending, setPending] = useState<{ roleId: string; count: number } | null>(null)
-  const [name, setName] = useState('')
-  const [cia, setCia] = useState<Cia>({ c: 1, i: 1, a: 1 })
+  const [pending, setPending] = useState<number | null>(null)
 
-  async function send(url: string, method: string, body?: unknown) {
-    setBusy(true); setError(''); setNotice('')
-    const res = await fetch(url, {
-      method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
-    })
-    setBusy(false)
-    if (!res.ok) {
-      const j = await res.json().catch(() => ({ message: ko.failed }))
-      setError(j.message ?? ko.failed)
-      return null
-    }
-    router.refresh()
-    return res.status === 204 ? {} : await res.json().catch(() => ({}))
-  }
+  const scoreChanged = cia.c !== role.cia.c || cia.i !== role.cia.i || cia.a !== role.cia.a
 
-  /** 수정에 들어가면 영향 범위를 먼저 읽어 보여준다 — 설계 1단계. */
-  async function startEdit(r: JobRoleDto) {
-    setEditing(r.id); setDraftName(r.name); setDraftCia(r.cia)
-    setError(''); setNotice(''); setConfirming(false); setPending(null)
-    const res = await fetch(`/api/directory/job-roles?impact=${r.id}`)
-    setImpact(res.ok ? (await res.json()).affected : null)
-  }
-
-  function closeEdit() {
-    setEditing(null); setImpact(null); setConfirming(false)
-  }
-
-  /** 아직 등급을 물려받지 못한 자산이 남았는지 본다. */
-  async function loadPending(roleId: string) {
-    const res = await fetch(`/api/directory/job-roles?pending=${roleId}`)
+  async function loadPending() {
+    const res = await fetch(`/api/directory/job-roles?pending=${role.id}`)
     if (!res.ok) return
     const count = (await res.json()).affected as number
-    setPending(count > 0 ? { roleId, count } : null)
+    setPending(count > 0 ? count : null)
   }
 
-  async function saveEdit(r: JobRoleDto) {
-    // 등급이 바뀌는데 물려받은 자산이 있으면 한 번 더 확인한다.
-    const gradeChanged =
-      draftCia.c !== r.cia.c || draftCia.i !== r.cia.i || draftCia.a !== r.cia.a
-    if (gradeChanged && impact !== null && impact > 0 && !confirming) {
+  async function save(e: React.FormEvent) {
+    e.preventDefault()
+    if (scoreChanged && role.inheritedAssets > 0 && !confirming) {
       setConfirming(true)
       return
     }
-
-    const out = await send(`/api/directory/job-roles/${r.id}`, 'PATCH', {
-      version: r.version, name: draftName, cia: draftCia,
-    })
-    if (out) {
-      closeEdit()
-      const { regraded = 0, skipped = 0 } = out as { regraded?: number; skipped?: number }
-      if (regraded > 0) setNotice(`${regraded}${ko.regraded}`)
-      // 건너뛴 건이 있으면 남은 건수를 보여주고 이어 갱신할 길을 준다.
-      if (skipped > 0) await loadPending(r.id)
-    }
+    setBusy(true); setError(''); setNotice('')
+    const out = await call(`/api/directory/job-roles/${role.id}`, 'PATCH', { version: role.version, name, cia })
+    setBusy(false)
+    if (!out.ok) { setError(out.message); return }
+    setConfirming(false)
+    const { regraded = 0, skipped = 0 } = out.data as { regraded?: number; skipped?: number }
+    if (regraded > 0) setNotice(`${regraded}${ko.regraded}`)
+    // 건너뛴 건이 있으면 남은 건수를 보여주고 이어 갱신할 길을 준다.
+    if (skipped > 0) await loadPending()
+    router.refresh()
   }
 
-  async function continueRegrade(roleId: string) {
-    const out = await send(`/api/directory/job-roles/${roleId}/regrade`, 'POST')
-    if (out) {
-      const { regraded = 0 } = out as { regraded?: number }
-      setNotice(`${regraded}${ko.regraded}`)
-      await loadPending(roleId)
-    }
+  async function continueRegrade() {
+    setBusy(true); setError('')
+    const out = await call(`/api/directory/job-roles/${role.id}/regrade`, 'POST')
+    setBusy(false)
+    if (!out.ok) { setError(out.message); return }
+    setNotice(`${(out.data as { regraded?: number }).regraded ?? 0}${ko.regraded}`)
+    await loadPending()
+    router.refresh()
   }
 
-  async function add(e: React.FormEvent) {
-    e.preventDefault()
-    if (await send('/api/directory/job-roles', 'POST', { name, cia })) setName('')
+  async function remove() {
+    setBusy(true); setError('')
+    const out = await call(`/api/directory/job-roles/${role.id}`, 'DELETE')
+    setBusy(false)
+    if (!out.ok) { setError(out.message); return }
+    router.push(closeHref)
+    router.refresh()
   }
 
   return (
-    <>
-      {roles.length === 0 ? (
-        <p className="role__empty">{ko.roleEmpty}</p>
-      ) : (
-        <div className="role__scroll">
-          <table className="role__table">
-            <thead>
-              <tr>
-                <th>{ko.colRole}</th><th>{ko.colPeople}</th><th>{ko.colGrade}</th><th>{ko.roleDefaults}</th>
-                {canManage && <th className="role__actions" aria-label={ko.actions} />}
-              </tr>
-            </thead>
-            <tbody>
-              {roles.map((r) => {
-                const open = editing === r.id
-                return (
-                  <tr key={r.id} className={picked === r.id ? 'is-picked' : undefined}>
-                    <td>
-                      {open ? (
-                        <input aria-label={ko.colRole} value={draftName} maxLength={60}
-                          onChange={(e) => setDraftName(e.target.value)} />
-                      ) : r.name}
-                    </td>
-                    <td className="role__num">{r.peopleCount}</td>
-                    <td className={open ? 'role__edit' : undefined}>
-                      {open ? (
-                        <CiaPick value={draftCia} disabled={busy} onChange={setDraftCia} />
-                      ) : (
-                        // 목록은 등급만 보인다 — 점수와 합계는 보이지 않는다(03-decisions 7-2)
-                        <GradeTag grade={securityGrade(r.cia.c, r.cia.i, r.cia.a)} />
-                      )}
-                    </td>
-                    <td>
-                      {/* 기본 라이선스는 account 의 조각이다 — 이 화면은 고른 직무만 넘긴다(04-architecture) */}
-                      <Link href={`?role=${r.id}#job-defaults`} aria-current={picked === r.id ? 'true' : undefined}>
-                        {ko.roleDefaults}
-                      </Link>
-                    </td>
-                    {canManage && (
-                      <td className="role__actions">
-                        {open ? (
-                          <>
-                            <button type="button" className="btn btn--primary" disabled={busy}
-                              onClick={() => saveEdit(r)}>
-                              {confirming ? ko.regradeGo : ko.save}
-                            </button>
-                            <button type="button" className="btn" disabled={busy}
-                              onClick={closeEdit}>{ko.cancel}</button>
-                          </>
-                        ) : (
-                          <>
-                            <button type="button" className="btn" disabled={busy}
-                              onClick={() => startEdit(r)}>{ko.edit}</button>
-                            {canDelete && (
-                              <button type="button" className="btn btn--danger" disabled={busy}
-                                onClick={() => send(`/api/directory/job-roles/${r.id}`, 'DELETE')}>
-                                {ko.remove}
-                              </button>
-                            )}
-                          </>
-                        )}
-                      </td>
-                    )}
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {editing && impact !== null && impact > 0 && (
-        <p className="role__impact" role={confirming ? 'alert' : 'status'}>
-          {impact}{confirming ? ko.regradeConfirm : ko.impactOne}
+    <form className="side-card role__edit-card" onSubmit={save} aria-label={`${role.name} ${ko.roleEditTitle}`}>
+      <div className="side-card__head">
+        <h2>{role.name} <span className="side-card__sub">{ko.roleEditTitle}</span></h2>
+        <Link className="side-card__close" href={closeHref} scroll={false} aria-label={ko.cancel}>×</Link>
+      </div>
+      <div>
+        <label htmlFor="role-edit-name">{ko.colRole}</label>
+        <input id="role-edit-name" value={name} maxLength={60} required disabled={!canManage}
+          onChange={(e) => setName(e.target.value)} />
+      </div>
+      <CiaPick value={cia} disabled={!canManage || busy} onChange={(v) => { setCia(v); setConfirming(false) }} />
+      {/* 점수를 바꾸면 물려받은 자산이 함께 바뀐다 — 영향 수를 먼저 보이고, 저장을 한 번 더 누르게 한다 */}
+      {role.inheritedAssets > 0 && (
+        <p className={`role__impact${confirming ? ' is-confirm' : ''}`} role={confirming ? 'alert' : 'note'}>
+          {confirming ? `${role.inheritedAssets}${ko.regradeConfirm}` : ko.impactWarn(role.inheritedAssets)}
         </p>
       )}
-      {pending && (
+      {pending !== null && (
         <p className="role__impact" role="alert">
-          {pending.count}{ko.pendingLeft}{' '}
-          <button type="button" className="btn" disabled={busy}
-            onClick={() => continueRegrade(pending.roleId)}>{ko.pendingGo}</button>
+          {pending}{ko.pendingLeft}{' '}
+          <button type="button" className="btn" disabled={busy} onClick={continueRegrade}>{ko.pendingGo}</button>
         </p>
       )}
       {notice && <p className="role__notice" role="status">{notice}</p>}
       {error && <p className="role__error" role="alert">{error}</p>}
-
       {canManage && (
-        <form className="role__form" onSubmit={add}>
-          <div>
-            <label htmlFor="role-name">{ko.colRole}</label>
-            <input id="role-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} />
-          </div>
-          <div>
-            <CiaPick value={cia} onChange={setCia} />
-          </div>
-          <button type="submit" className="btn btn--primary" disabled={busy}>{ko.add}</button>
-        </form>
+        <div className="side-card__actions">
+          {canDelete && (
+            <button type="button" className="btn btn--danger side-card__left" disabled={busy} onClick={remove}>
+              {ko.remove}
+            </button>
+          )}
+          <Link className="btn" href={closeHref} scroll={false}>{ko.cancel}</Link>
+          <button type="submit" className="btn btn--primary" disabled={busy}>
+            {confirming ? ko.regradeGo : ko.save}
+          </button>
+        </div>
       )}
-    </>
+    </form>
+  )
+}
+
+/** 새 직무(우측, 머리의 "직무 추가" 가 `?new=1` 로 연다 — S-2). */
+export function RoleAdd({ closeHref }: { closeHref: string }) {
+  const router = useRouter()
+  const [name, setName] = useState('')
+  const [cia, setCia] = useState<Cia>({ c: 1, i: 1, a: 1 })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true); setError('')
+    const out = await call('/api/directory/job-roles', 'POST', { name, cia })
+    setBusy(false)
+    if (!out.ok) { setError(out.message); return }
+    router.push(closeHref)
+    router.refresh()
+  }
+
+  return (
+    <form className="side-card" onSubmit={add} aria-label={ko.roleNewTitle}>
+      <div className="side-card__head">
+        <h2>{ko.roleNewTitle}</h2>
+        <Link className="side-card__close" href={closeHref} scroll={false} aria-label={ko.cancel}>×</Link>
+      </div>
+      <div>
+        <label htmlFor="role-name">{ko.colRole}</label>
+        <input id="role-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} />
+      </div>
+      <CiaPick value={cia} disabled={busy} onChange={setCia} />
+      {error && <p className="role__error" role="alert">{error}</p>}
+      <div className="side-card__actions">
+        <Link className="btn" href={closeHref} scroll={false}>{ko.cancel}</Link>
+        <button type="submit" className="btn btn--primary" disabled={busy}>{ko.add}</button>
+      </div>
+    </form>
   )
 }

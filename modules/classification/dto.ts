@@ -26,6 +26,9 @@ export type ClassDto = {
   order: number
 }
 
+/** 다음 자산번호 미리보기의 재료. 화면이 입력 중인 코드로 채워 보인다(`core/domain/asset-no-format` fillAssetNo). */
+export type AssetNoPreviewDto = { format: string; nextSeq: number; year: number }
+
 /** 트리 한 노드. children 이 비면 말단이다. */
 export type ClassNodeDto = ClassDto & { children: ClassNodeDto[] }
 
