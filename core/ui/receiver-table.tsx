@@ -32,6 +32,7 @@ export function ReceiverTable({ rows, editable, slackBox }: { rows: ReceiverRowD
                     ) : (
                       r.receivers.map((x) => <span key={x.userId} className="tag tag--quiet">{x.label}</span>)
                     )}
+                    {r.managerFirst && <p className="form-help receivers__note">{t.managerFirst}</p>}
                   </td>
                   <td>{r.slack ? t.slackSendOn : '—'}</td>
                 </tr>
@@ -193,6 +194,8 @@ function Row({ row, picked, slack, open, disabled, onOpen, onPick, onSlack }: {
             {t.change}
           </button>
         </div>
+        {/* 할당 · 해제 요청은 관리 책임자가 먼저 받는다(U6-2) — 그림의 "소프트웨어별 관리 책임자" 자리 */}
+        {row.managerFirst && <p className="form-help receivers__note">{t.managerFirst}</p>}
         {open && (
           <fieldset id={panelId} className="receivers__pick">
             <legend className="sr-only">{t.changeOf(kindLabel)}</legend>

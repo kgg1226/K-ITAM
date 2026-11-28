@@ -150,6 +150,8 @@ describe('관리자 설정 › 알림 · Slack(03-flows 17, U6-2 · U6-3)', () =
     expect(rows.find((r) => r.kind === 'LOST_REPORTED')?.receivers.map((r) => r.userId)).toEqual([A])
     await expect(listReceiverRows(us)).rejects.toBeInstanceOf(Forbidden)
     expect((await listReceiverRows(su)).find((r) => r.kind === 'LOST_REPORTED')!.candidates.length).toBeGreaterThan(0)
+    // 할당 · 해제 요청만 관리 책임자가 먼저 받는다(U6-2) — 화면이 줄 아래에 적는다
+    expect(rows.filter((r) => r.managerFirst).map((r) => r.kind)).toEqual(['ACCOUNT_REQUEST'])
   })
 
   it('Slack 발송을 켜고 끄면 설정 한 곳이 바뀌고 이력이 남으며, 다음 알림부터 그 채널로 간다', async () => {

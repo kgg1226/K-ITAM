@@ -2083,6 +2083,7 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .receivers__table tbody td { vertical-align: middle; }
 .receivers__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .receivers__chips .tag { border-radius: 999px; }
+.receivers__note { margin: 4px 0 0; }
 .receivers__pick { margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--bd); border-radius: 8px; background: var(--hover); min-width: 0; }
 .receivers__pick .form-help { margin: 0 0 6px; }
 .receivers__pick .form-help:last-child { margin: 6px 0 0; }

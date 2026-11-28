@@ -393,6 +393,7 @@ export const settingsText = {
   change: '변경',
   changeOf: (kind: string) => `${kind} 받는 계정 변경`,
   need: (who: string) => `받을 수 있는 권한: ${who}`,
+  managerFirst: '소프트웨어별 관리 책임자가 먼저 받고, 관리 책임자가 없는 소프트웨어의 요청만 이 리스트가 받습니다.',
   unsaved: (n: number) => `저장하지 않은 변경 ${n}건`,
   cancel: '취소',
   leaveTitle: '저장하지 않은 변경이 있습니다',
