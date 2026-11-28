@@ -11,6 +11,13 @@ import {
 } from '../service'
 import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
+/** 폐기 확인(R-35) — 자산번호 · 시리얼을 다시 적고 사유를 붙여 폐기한다 */
+async function disposeAsset(ctx: Parameters<typeof runAction>[0], id: string, reason = '시험 폐기') {
+  const a = await prisma.asset.findUniqueOrThrow({ where: { id }, select: { assetNo: true, serial: true } })
+  return runAction(ctx, { id, action: 'DISPOSE', confirmAssetNo: a.assetNo, confirmSerial: a.serial, reason })
+}
+
+
 /** 마감 중 자산 기록을 일부러 실패시키는 스위치 — 회차·항목도 함께 되돌아가는지 본다(절대 규칙 6). */
 const missFault = vi.hoisted(() => ({ after: -1, calls: 0 }))
 vi.mock('@/core/app/asset/audit', async (importOriginal) => {
@@ -50,7 +57,7 @@ describe('회차 열기 (03-flows 9)', () => {
     const a = await pc('하나')
     const b = await pc('둘')
     const gone = await pc('폐기')
-    await runAction({ ...admin, role: 'SUPERADMIN' }, { id: gone.id, action: 'DISPOSE' })
+    await disposeAsset({ ...admin, role: 'SUPERADMIN' }, gone.id)
 
     await createAuditRound(admin, { name: '2026 연간 실사' })
     const r = (await findOpenAuditRound(admin))!

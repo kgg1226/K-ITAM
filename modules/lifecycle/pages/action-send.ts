@@ -4,7 +4,9 @@ import { ko } from '../locales/ko'
 
 export type ActionBody =
   | { action: 'ASSIGN'; holderId: string }
-  | { action: 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' | 'DISPOSE' }
+  | { action: 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' }
+  /** 폐기 확인(R-35) — 자산번호 · 시리얼을 다시 적고 사유를 받는다 */
+  | { action: 'DISPOSE'; confirmAssetNo: string; confirmSerial: string | null; reason: string }
   | { action: 'REPAIR_OUT'; repairTo: 'IN_USE' | 'WIPE_REQUIRED' }
 
 export type ActionOutcome = { ok: true } | { ok: false; message: string }

@@ -27,6 +27,8 @@ export const slot: Slot = {
   navs: [
     { label: '대시보드', href: '/', order: 0, icon: 'dashboard' },
     { label: '자산', href: '/assets', order: 10, icon: 'asset' },
+    // 자산 화면의 탭 "폐기"(03-decisions 13-10 · R-35) — 자산 · 지원 종료 · 분실 처리 · 실사 다음, CSV 가져오기 앞
+    { label: '폐기', href: '/disposed', order: 10.35, group: '/assets', can: canReadAsset },
   ],
   jobs: [
     {
