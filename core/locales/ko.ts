@@ -284,15 +284,20 @@ export const inboxText = {
   /** 결과 문장의 줄 이름(R-36) */
   sentenceKind: '종류가',
   filterAll: '전체',
-  unreadOnly: '안 읽은 것만',
-  /** 필터 버튼(03-decisions 13-5) */
-  filterUnread: '안 읽음',
-  apply: '적용',
+  /** 탭(03-decisions ⑩ S-10, step-U U-12h). 처리 완료는 05-questions U12-28 의 답 뒤 */
+  tabsLabel: '알림 묶음',
+  tab: { unread: '안 읽음', all: '전체' },
   readAll: '모두 읽음',
+  /** 머리 ⋯ — 일반 설정의 받을 알림으로 */
+  toSettings: '알림 설정',
   read: '읽음',
   empty: '받은 알림이 없습니다.',
-  slack: 'Slack',
-  slackHelp: 'Slack 에는 종류 · 건수 · 이 화면 주소만 갑니다.',
+  emptyUnread: '안 읽은 알림이 없습니다.',
+  /** Slack 으로도 가는 종류의 꼬리표(정본 Ex12). Slack 에는 종류 · 건수 · 이 화면 주소만 간다(5-2) */
+  slack: 'Slack 발송',
+  /** 관리 책임자 처리 내역 — 최고 관리자 전원에게 가는 알림(03-flows 17) */
+  superTag: '최고 관리자 알림',
+  foot: '빨간 점은 Slack 으로도 알리는 알림입니다. Slack 에는 종류 · 건수 · 이 화면 주소만 갑니다. 받을 알림은 일반 설정에서 고릅니다.',
   failed: '처리하지 못했습니다.',
   // 받는 계정 정하기 — 시스템 운영자에게만 보인다(E-6)
   receiversTitle: '받는 계정 정하기',
@@ -341,6 +346,11 @@ export const settingsText = {
   notifyNone: '받는 알림이 없습니다. 관리자가 수신 계정으로 지정하거나 관리 책임자로 지정하면 여기에 표시됩니다.',
   reason: { RECEIVER: '수신 계정 지정', MANAGER: '관리 책임자', SUPERADMIN: '최고 관리자' },
   locked: '끌 수 없음',
+  /** 받을 알림의 Slack 스위치 — 최고 관리자에게만(03-decisions ⑩ S-12, 정본 Ex14) */
+  slackSend: 'Slack 발송',
+  slackSendOf: (kind: string) => `${kind} Slack 발송`,
+  notifySlackHelp:
+    'Slack 발송만 알림 종류별로 끌 수 있습니다. Slack 은 알림 종류별로 하나의 채널에 보내므로, 이 스위치는 관리자 설정 › 알림 · Slack 의 "Slack 발송"과 같은 설정이며 최고 관리자에게만 보입니다.',
   guides: '화면 안내',
   /** 대시보드의 IP 제한 안내 띠를 켜고 끈다(03-decisions ⑩ S-14, 시안 Ex14) */
   ipGuide: 'IP 제한 안내 (대시보드)',

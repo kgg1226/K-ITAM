@@ -9,17 +9,53 @@ import { Switch } from './switch'
 /**
  * 일반 설정 › 받을 알림(screens.md, 시안 Settings, 03-decisions 7-4). 체크가 켜진 것이 "받음" 이다.
  * 수신 계정으로 받는 줄만 끌 수 있고, 체크를 풀면 바로 저장된다. 관리 책임자 · 최고 관리자로 받는 줄은 "끌 수 없음".
+ * `slackSwitch` 는 최고 관리자에게만 참이다 — 줄마다 "Slack 발송" 스위치(03-decisions ⑩ S-12, 정본 Ex14). 관리자 설정 › 알림 · Slack 의
+ * 같은 값(`app_setting.notifyChannels.slack`)을 같은 api 로 고친다 — 판정 · 이력도 그 service 가 한다.
  */
-export function MuteList({ rows }: { rows: MyNotifyRowDto[] }) {
+export function MuteList({ rows, slackSwitch = false }: { rows: MyNotifyRowDto[]; slackSwitch?: boolean }) {
   if (rows.length === 0) return <p className="empty">{t.notifyNone}</p>
   return (
     <ul className="mute-list">
-      {rows.map((r) => <MuteRow key={r.kind} row={r} />)}
+      {rows.map((r) => <MuteRow key={r.kind} row={r} slackSwitch={slackSwitch} />)}
     </ul>
   )
 }
 
-function MuteRow({ row }: { row: MyNotifyRowDto }) {
+function SlackSwitch({ row }: { row: MyNotifyRowDto }) {
+  const router = useRouter()
+  const [on, setOn] = useState(row.slack)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function change(next: boolean) {
+    setBusy(true)
+    setError('')
+    setOn(next)
+    const res = await fetch('/api/notifications/slack', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: row.kind, slack: next }),
+    })
+    setBusy(false)
+    if (!res.ok) {
+      const j = (await res.json().catch(() => null)) as { message?: string } | null
+      setError(j?.message ?? t.failed)
+      setOn(!next)
+      return
+    }
+    router.refresh()
+  }
+
+  return (
+    <span className="mute-list__slack">
+      <span className="mute-list__slack-label" aria-hidden="true">{t.slackSend}</span>
+      <Switch on={on} label={t.slackSendOf(row.label)} disabled={busy} onChange={change} />
+      {error && <span className="field-error" role="alert">{error}</span>}
+    </span>
+  )
+}
+
+function MuteRow({ row, slackSwitch }: { row: MyNotifyRowDto; slackSwitch: boolean }) {
   const router = useRouter()
   const [on, setOn] = useState(!row.muted)
   const [busy, setBusy] = useState(false)
@@ -59,6 +95,7 @@ function MuteRow({ row }: { row: MyNotifyRowDto }) {
       </label>
       {tags.map((x) => <span key={x} className="tag tag--quiet">{x}</span>)}
       {!row.canMute && <span className="mute-list__locked">{t.locked}</span>}
+      {slackSwitch && <SlackSwitch row={row} />}
       {error && <p className="field-error" role="alert">{error}</p>}
     </li>
   )
