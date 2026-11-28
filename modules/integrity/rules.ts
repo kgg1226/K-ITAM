@@ -245,7 +245,11 @@ export function matchRow(csv: { assetNo?: string; serial?: string }, byNo: Found
 
 // ── 운영 상태·사용자 (03-flows 14 "전이표로 한 번에 갈 수 있을 때만") ─────────
 
-export type Action = 'ASSIGN' | 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' | 'REPAIR_OUT' | 'DISPOSE'
+/** 가져오기가 실행하는 동작 — **폐기는 없다**(03-decisions 13-10, 05-questions R35-1 (가)). 폐기는 자산 상세에서 한 대씩, 다시 적기 · 사유를 거친다 */
+export type Action = 'ASSIGN' | 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' | 'REPAIR_OUT'
+
+/** 운영 상태 "폐기" 행의 오류 — 동작 api 의 확인 · 사유를 건너는 길을 남기지 않는다(R-35, 리뷰 51) */
+export const DISPOSE_NOT_IMPORTED = '폐기는 자산 상세에서 한 대씩 합니다(자산번호 · 시리얼 확인 · 사유).'
 
 export type TransitionPlan =
   | { kind: 'NONE' }
@@ -261,9 +265,12 @@ export function planTransition(
 ): TransitionPlan {
   const to = want.opStatus ?? (want.holderId ? 'IN_USE' : undefined)
   const sameHolder = !want.holderId || want.holderId === cur.holderId
+  // 이미 폐기한 자산 — 상태 칸이 비었거나 "폐기" 그대로면 바뀜 없음, 다른 상태면 오류(리뷰 51 둘째 판)
   if (cur.opStatus === 'DISPOSED') {
     return to === undefined || to === 'DISPOSED' ? { kind: 'NONE' } : { kind: 'ERROR', message: '폐기된 자산은 상태를 바꿀 수 없습니다.' }
   }
+  // 폐기하지 않은 자산 · 새 자산을 폐기로 보내는 행은 오류다 — 폐기는 자산 상세에서 한 대씩(13-10 · R35-1 (가))
+  if (to === 'DISPOSED') return { kind: 'ERROR', message: DISPOSE_NOT_IMPORTED }
   if (to === undefined) return { kind: 'NONE' }
   if (to !== 'IN_USE' && !sameHolder) {
     return { kind: 'ERROR', message: '사용자는 사용 중으로 할당할 때만 바꿉니다.' }
@@ -293,7 +300,6 @@ export function planTransition(
       return { kind: 'ACTION', action: 'REPAIR_OUT', repairTo: 'WIPE_REQUIRED' }
     default:
       if (to === 'REPAIR') return { kind: 'ACTION', action: 'REPAIR_IN' }
-      if (to === 'DISPOSED') return { kind: 'ACTION', action: 'DISPOSE' }
       return { kind: 'ERROR', message: `${label(cur.opStatus)} 에서 ${label(to)} 로는 바꿀 수 없습니다.` }
   }
 }

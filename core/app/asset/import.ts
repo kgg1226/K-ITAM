@@ -6,7 +6,7 @@ import type { Prisma } from '@prisma/client'
 import type { AssetEventRepo, AssetNoIssuer, AssetRepo } from '@/core/domain/asset/repo'
 import type { Asset, Cia } from '@/core/domain/asset/types'
 import {
-  STOCK_CIA, acceptReturn, assign, completeWipe, dispose, repairIn, repairOut,
+  STOCK_CIA, acceptReturn, assign, completeWipe, repairIn, repairOut,
 } from '@/core/domain/asset/rules'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { isExampleAssetNo } from '@/core/domain/asset-no-format'
@@ -49,7 +49,8 @@ export async function registerImported(
 }
 
 export type ImportTransition = {
-  action: 'ASSIGN' | 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' | 'REPAIR_OUT' | 'DISPOSE'
+  /** 폐기는 없다 — 가져오기로 폐기하지 않는다(03-decisions 13-10, R-35 리뷰 51). 폐기는 자산 상세의 확인 · 사유를 거친다 */
+  action: 'ASSIGN' | 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' | 'REPAIR_OUT'
   holderId?: string
   grade?: { cia: Cia; jobRoleId: string } | null
   repairTo?: 'IN_USE' | 'WIPE_REQUIRED'
@@ -69,7 +70,6 @@ export async function transitionImported(
     case 'WIPE_DONE': after = completeWipe(before); break
     case 'REPAIR_IN': after = repairIn(before); break
     case 'REPAIR_OUT': after = repairOut(before, input.repairTo ?? 'IN_USE'); break
-    case 'DISPOSE': after = dispose(before); break
   }
   await repos.asset.save(after)
   const saved = { ...after, version: after.version + 1 }

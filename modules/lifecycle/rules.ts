@@ -50,6 +50,29 @@ export function actionsFor(
 export const BULK_STATUS_ACTIONS = ['RETURN', 'WIPE_DONE', 'REPAIR_IN', 'REPAIR_OUT'] as const satisfies readonly AssetAction[]
 export type BulkStatusAction = (typeof BULK_STATUS_ACTIONS)[number]
 
+/** 폐기 사유 길이 상한(03-flows "폐기 확인과 폐기 목록"). 화면 · api · service 가 같은 값을 쓴다 */
+export const DISPOSE_REASON_MAX = 200
+
+/** 다시 적은 값을 맞댈 때 — 대소문자 · 앞뒤 빈칸은 따지지 않는다(R-35) */
+const same = (typed: string | null | undefined, actual: string) => (typed ?? '').trim().toLowerCase() === actual.trim().toLowerCase()
+
+/**
+ * 폐기 확인(03-decisions 13-10 · R-35) — 사람이 다시 적은 자산번호 · 시리얼과 사유를 본다. 맞으면 null, 아니면 막는 까닭.
+ * 화면은 이 판정으로 "폐기" 단추를 켜고, **service 도 같은 판정을 다시 한다** — 화면을 건너 api 를 불러도 막힌다.
+ * 시리얼이 없는 자산은 자산번호만 본다.
+ */
+export function disposeMismatch(
+  asset: { assetNo: string; serial: string | null },
+  typed: { assetNo?: string | null; serial?: string | null; reason?: string | null },
+): string | null {
+  if (!same(typed.assetNo, asset.assetNo)) return ko.disposeNoMismatch
+  if (asset.serial && !same(typed.serial, asset.serial)) return ko.disposeSerialMismatch
+  const reason = (typed.reason ?? '').trim()
+  if (!reason) return ko.disposeReasonMissing
+  if (reason.length > DISPOSE_REASON_MAX) return ko.disposeReasonTooLong(DISPOSE_REASON_MAX)
+  return null
+}
+
 /**
  * 자산 상세의 등급 출처 문구(리뷰 R-33). `ciaSource` 만 보면 등록 때 기본값(`INHERITED`)인 재고 자산도 "직무에서 물려받음" 이 된다.
  *

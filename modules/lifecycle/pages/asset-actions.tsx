@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ko } from '../locales/ko'
+import { DISPOSE_REASON_MAX, disposeMismatch } from '../rules'
 import { sendAction, type ActionBody } from './action-send'
 
 type Action = 'ASSIGN' | 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' | 'REPAIR_OUT' | 'DISPOSE'
@@ -10,13 +11,24 @@ type Person = { id: string; name: string; orgName: string | null }
 
 /** 전이표에서 허용된 동작만 버튼으로 받는다. 화면이 규칙을 다시 판단하지 않는다. */
 export function AssetActions({
-  assetId, allowed, people, hasHolder,
-}: { assetId: string; allowed: Action[]; people: Person[]; hasHolder: boolean }) {
+  assetId, assetNo, serial, allowed, people, hasHolder,
+}: {
+  assetId: string
+  /** 폐기 확인에서 다시 적을 값(R-35). 시리얼이 없으면(또는 이 사람에게 숨김이면) 자산번호만 묻는다 */
+  assetNo: string
+  serial: string | null
+  allowed: Action[]; people: Person[]; hasHolder: boolean
+}) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [open, setOpen] = useState<Action | null>(null)
   const [holderId, setHolderId] = useState('')
+  // 폐기 확인 — 사람이 다시 적는 값과 사유(03-decisions 13-10 · R-35)
+  const [typedNo, setTypedNo] = useState('')
+  const [typedSerial, setTypedSerial] = useState('')
+  const [reason, setReason] = useState('')
+  const disposeBad = disposeMismatch({ assetNo, serial }, { assetNo: typedNo, serial: typedSerial, reason })
   // 사용자가 없는 수리 건은 사용 중으로 돌릴 수 없다 — 회수 절차만 남는다.
   const [repairTo, setRepairTo] = useState<'IN_USE' | 'WIPE_REQUIRED'>(
     hasHolder ? 'IN_USE' : 'WIPE_REQUIRED',
@@ -99,12 +111,34 @@ export function AssetActions({
       )}
 
       {open === 'DISPOSE' && (
-        <div className="actions__panel">
-          <p>{ko.disposeNote}</p>
-          <button type="button" className="btn btn--danger" disabled={busy}
-            onClick={() => run({ action: 'DISPOSE' })}>{ko.action.DISPOSE}</button>
+        <div className="actions__panel actions__panel--dispose" role="group" aria-label={ko.action.DISPOSE}>
+          <p><strong>{ko.disposeNote}</strong> {ko.disposeConfirmHelp}</p>
+          {/* 칸마다 이름표를 위에 둔다 — 이름표와 칸이 다른 줄로 갈리지 않게 */}
+          <div className="actions__field">
+            <label htmlFor="dispose-no">{ko.disposeConfirmNo}</label>
+            <input id="dispose-no" className="mono" value={typedNo} autoComplete="off" placeholder={assetNo}
+              onChange={(e) => setTypedNo(e.target.value)} />
+          </div>
+          {serial && (
+            <div className="actions__field">
+              <label htmlFor="dispose-serial">{ko.disposeConfirmSerial}</label>
+              <input id="dispose-serial" className="mono" value={typedSerial} autoComplete="off"
+                onChange={(e) => setTypedSerial(e.target.value)} />
+            </div>
+          )}
+          <div className="actions__field actions__field--wide">
+            <label htmlFor="dispose-reason">{ko.disposeReason}</label>
+            <input id="dispose-reason" value={reason} maxLength={DISPOSE_REASON_MAX} placeholder={ko.disposeReasonHint}
+              onChange={(e) => setReason(e.target.value)} />
+          </div>
+          <button type="button" className="btn btn--danger" disabled={busy || disposeBad !== null}
+            onClick={() => run({ action: 'DISPOSE', confirmAssetNo: typedNo, confirmSerial: serial ? typedSerial : null, reason })}>
+            {ko.action.DISPOSE}
+          </button>
           <button type="button" className="btn" disabled={busy}
             onClick={() => setOpen(null)}>{ko.cancel}</button>
+          {/* 무엇이 덜 맞는지 — 적기 시작한 뒤에만 보인다 */}
+          {(typedNo || typedSerial || reason) && disposeBad && <p className="form-help">{disposeBad}</p>}
         </div>
       )}
 

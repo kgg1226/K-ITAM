@@ -230,7 +230,7 @@ export const canReadAudit = (ctx: Ctx) => canRead(ctx, 'asset')
 /** 실사 회차 열기 · 확인 · 마감 — `asset` 수정. */
 export const canRunAudit = (ctx: Ctx) => canEdit(ctx, 'asset')
 
-/** CSV 가져오기 — 올리기 · 미리보기 · 적용 · 버리기 — `asset` 수정. 폐기 행은 따로 canDisposeAsset 을 본다. */
+/** CSV 가져오기 — 올리기 · 미리보기 · 적용 · 버리기 — `asset` 수정. 운영 상태 "폐기" 행은 누구에게도 받지 않는다(03-decisions 13-10, R35-1 (가)). */
 export const canImportAssets = (ctx: Ctx) => canEdit(ctx, 'asset')
 
 /** 가져오기 되돌리기. 여러 자산을 한 번에 되돌리므로 최고 관리자만. */

@@ -16,6 +16,13 @@ import {
 } from '../service'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
 
+/** 폐기 확인(R-35) — 자산번호 · 시리얼을 다시 적고 사유를 붙여 폐기한다 */
+async function disposeAsset(ctx: Parameters<typeof runAction>[0], id: string, reason = '시험 폐기') {
+  const a = await prisma.asset.findUniqueOrThrow({ where: { id }, select: { assetNo: true, serial: true } })
+  return runAction(ctx, { id, action: 'DISPOSE', confirmAssetNo: a.assetNo, confirmSerial: a.serial, reason })
+}
+
+
 /** 묶음 만들기를 일부러 실패시키는 스위치 — 재시도 마지막의 알림을 본다. */
 const fault = vi.hoisted(() => ({ costs: false }))
 vi.mock('@/modules/cost/reads', async (importOriginal) => {
@@ -97,7 +104,7 @@ describe('월간 묶음 — 내보내기 한 번으로 증적 세 건 (완료 �
     const kept = await pc('업무 노트북', 'S-1')
     await runAction(admin, { id: kept.id, action: 'ASSIGN', holderId: p.id })
     const gone = await pc('낡은 모니터')
-    await runAction(su, { id: gone.id, action: 'DISPOSE' })
+    await disposeAsset(su, gone.id, '노후로 수리 불가')
     const year = P0.slice(0, 4)
     const sw = await createSoftware(admin, { name: 'Figma', vendor: null, type: 'SAAS', note: null })
     await createContract(admin, {
@@ -116,6 +123,9 @@ describe('월간 묶음 — 내보내기 한 번으로 증적 세 건 (완료 �
     // 변동 이력 — 등록·배정·폐기
     expect(table(files.get('자산 변동 이력.csv')!).slice(1).map((r) => r[3]).sort()).toEqual(['할당', '등록', '등록', '폐기'].sort())
     expect(table(files.get('폐기 자산.csv')!).slice(1).map((r) => r[2])).toEqual(['낡은 모니터'])
+    // 폐기 확인에서 받은 사유가 "사유" 칸에 남는다(R-35) — 머리 줄의 "사유" 자리
+    const disposed = table(files.get('폐기 자산.csv')!)
+    expect(disposed[1]![disposed[0]!.indexOf('사유')]).toBe('노후로 수리 불가')
     const costs = table(files.get('계약·비용.csv')!)
     expect(costs.slice(1).map((r) => [r[0], r[9]])).toEqual([['Figma 연간', '100000']])
     expect(row.hasCost).toBe(true)
