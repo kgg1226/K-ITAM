@@ -79,6 +79,9 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   await expect(ipRow.locator('.receivers__pick')).toContainText('받을 수 있는 권한: 접속 보안 수정')
   await ipChange.click()
   await expect(ipRow.locator('.receivers__pick')).toHaveCount(0)
+  // 할당·해제 요청은 관리 책임자가 먼저 받는다(U6-2) — 줄 아래 한 줄, 다른 줄에는 없다
+  await expect(rows.filter({ hasText: '할당·해제 요청' }).locator('.receivers__note')).toHaveText(/소프트웨어별 관리 책임자가 먼저 받고/)
+  await expect(page.locator('.receivers__note')).toHaveCount(1)
 
   const lostRow = rows.filter({ hasText: '분실 신고' })
   const lostSlack = lostRow.getByRole('switch', { name: '분실 신고 Slack 발송' })

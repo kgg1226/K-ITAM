@@ -179,6 +179,11 @@ export type ReceiverRowDto = {
   /** 이 종류를 받을 수 있는 권한(E-3) — "분실 판정 수정" · "최고 관리자" 처럼 화면에 그대로 적는다. */
   need: string
   /**
+   * 소프트웨어별 관리 책임자가 먼저 받는 종류인가(할당 · 해제 요청, 05-questions U6-2) — 이 리스트는 관리 책임자가 없는
+   * 소프트웨어의 요청만 받는다. 화면이 줄 아래에 그 규칙을 한 줄로 적는다(정본 Ex15 "소프트웨어별 관리 책임자").
+   */
+  managerFirst: boolean
+  /**
    * 고를 수 있는 계정 — 받을 수 있는 권한이 있는 계정만. 화면에는 "이름 (이메일)" 로 보인다.
    * **`notify` 수정 권한이 있을 때만** 싣는다 — 조회만 가능한 사람은 정해진 계정(`receivers`)만 본다.
    */
@@ -207,6 +212,12 @@ function needLabel(kind: NotifyKind): string {
   if (need === 'TARGET') return '지정된 사람'
   const area = `${AREA_LABEL[need.area]} ${LEVEL_LABEL[need.level]}`
   return 'manager' in need ? `관리 책임자 → 없으면 ${area}` : area
+}
+
+/** 관리 책임자가 먼저 받는 종류인가(05-questions U6-2) */
+function managerFirst(kind: NotifyKind): boolean {
+  const need = RECEIVE_AREA[kind]
+  return typeof need === 'object' && 'manager' in need
 }
 
 /**
@@ -246,6 +257,7 @@ export async function listReceiverRows(ctx: Ctx): Promise<ReceiverRowDto[]> {
       kind,
       slack: slack.includes(kind),
       need: needLabel(kind),
+      managerFirst: managerFirst(kind),
       candidates: named.filter((p) => canReceive(p.ctx, kind)).map((p) => ({ userId: p.ctx.userId, label: p.label })),
       receiverIds: mine,
       receivers: mine
