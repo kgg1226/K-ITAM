@@ -11,7 +11,7 @@ describe('viewChange — 변경 내용 한 줄 · 항목별 전 · 후 표(03-de
       { key: 'status', label: '상태', before: 'ACTIVE', after: 'ON_LEAVE' },
       { key: 'note', label: '메모', before: '—', after: '육아' },
     ])
-    expect(v.summary).toBe('상태 ACTIVE → ON_LEAVE 외 1')
+    expect(v.summary).toEqual({ kind: 'pair', label: '상태', before: 'ACTIVE', after: 'ON_LEAVE', more: 1 })
   })
 
   it('사람 · 객체 칸은 id 대신 "바뀜" — 같은 기록에 이름이 있으면 이름, 로그인 ID 는 그대로', () => {
@@ -32,21 +32,21 @@ describe('viewChange — 변경 내용 한 줄 · 항목별 전 · 후 표(03-de
 
   it('만든 기록은 앞의 항목 둘, 지운 기록은 이전 값 둘 — 예 · 아니오 · 날짜 · 목록 꼴', () => {
     const made = viewChange(null, { name: 'Pro', seatTotal: 10, isAdmin: false, renewDate: '2026-12-31', items: [1, 2, 3] })
-    expect(made.summary).toBe('이름 Pro · 좌석 수 10')
+    expect(made.summary).toEqual({ kind: 'text', text: '이름 Pro · 좌석 수 10' })
     expect(made.items.find((i) => i.key === 'isAdmin')!.after).toBe('아니오')
     expect(made.items.find((i) => i.key === 'renewDate')!.after).toBe('2026/12/31')
     expect(made.items.find((i) => i.key === 'items')!.after).toBe('3개')
     const gone = viewChange({ name: '노트북', code: 'NB' }, null)
-    expect(gone.summary).toBe('이름 노트북 · 코드 NB')
+    expect(gone.summary).toEqual({ kind: 'text', text: '이름 노트북 · 코드 NB' })
     expect(gone.items.every((i) => i.after === '—')).toBe(true)
   })
 
-  it('시각은 한국 시각, 표에 없는 칸은 열쇠 그대로, 바뀐 것이 없으면 빈 한 줄', () => {
+  it('시각은 한국 시각, 표에 없는 칸은 열쇠 그대로, 바뀐 것이 없으면 한 줄도 없다', () => {
     const v = viewChange({ blockedAt: null }, { blockedAt: '2026-11-27T15:30:00.000Z', mystery: 'x' })
     expect(v.items).toEqual([
       { key: 'blockedAt', label: '차단 시각', before: '—', after: '2026/11/28 00:30' },
       { key: 'mystery', label: 'mystery', before: '—', after: 'x' },
     ])
-    expect(viewChange({ id: 'a', version: 1 }, { id: 'a', version: 2 })).toEqual({ summary: '', items: [] })
+    expect(viewChange({ id: 'a', version: 1 }, { id: 'a', version: 2 })).toEqual({ summary: null, items: [] })
   })
 })

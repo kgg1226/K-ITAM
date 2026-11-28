@@ -9,7 +9,7 @@ import { toCsv } from '@/core/domain/csv/write'
 import { SEED_ACTOR, actorLabeler } from '@/core/app/account/names'
 import { kstDayRange, kstDayStart, kstToday, shiftDayYears } from '@/core/domain/day'
 import { changeEntityWord, changeTypeWord } from '@/core/domain/change-words'
-import { viewChange, type ChangeItem } from '@/core/domain/change-diff'
+import { viewChange, type ChangeItem, type ChangeSummary } from '@/core/domain/change-diff'
 
 export type ChangeAction = 'CREATE' | 'UPDATE' | 'DELETE'
 
@@ -45,8 +45,8 @@ export type ChangeRowDto = {
   byManager: boolean
   /** 어느 화면에서 했나 — `after.path`(예: "소프트웨어 상세 › 할당·해제 요청"). 없으면 null */
   path: string | null
-  /** 변경 내용 한 줄 — core 가 전 · 후를 견줘 만든다(03-decisions 13-25). 바뀐 것이 없으면 빈 글자 */
-  summary: string
+  /** 변경 내용 한 줄 — core 가 전 · 후를 견줘 만든다(03-decisions 13-25). 바뀐 것이 없으면 null */
+  summary: ChangeSummary | null
 }
 
 /** 상세용 — 전후 값을 담는다. */

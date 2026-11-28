@@ -10,7 +10,14 @@ import { CHANGE_HIDDEN_FIELDS, changeFieldWord } from './change-words'
  */
 
 export type ChangeItem = { key: string; label: string; before: string; after: string }
-export type ChangeView = { summary: string; items: ChangeItem[] }
+/**
+ * 변경 내용 한 줄. 고친 기록은 앞의 한 항목 "전 → 후"(+ 나머지 수) — 화면이 변경 전 값을 긋는다(정본 Ex10).
+ * 만들기 · 지우기는 앞의 항목 둘을 "항목 값 · 항목 값" 글자로.
+ */
+export type ChangeSummary =
+  | { kind: 'pair'; label: string; before: string; after: string; more: number }
+  | { kind: 'text'; text: string }
+export type ChangeView = { summary: ChangeSummary | null; items: ChangeItem[] }
 
 const EMPTY = '—'
 const CELL_MAX = 200
@@ -100,13 +107,12 @@ export function viewChange(before: unknown, after: unknown): ChangeView {
   return { summary: summarize(items, Object.keys(b).length === 0, Object.keys(a).length === 0), items }
 }
 
-/** 한 줄 — 만든 기록은 앞의 항목 둘(값), 지운 기록은 앞의 둘(이전 값), 고친 기록은 앞의 하나 "전 → 후 외 n" */
-function summarize(items: ChangeItem[], created: boolean, deleted: boolean): string {
-  if (items.length === 0) return ''
+/** 한 줄 — 만든 기록은 앞의 항목 둘(값), 지운 기록은 앞의 둘(이전 값), 고친 기록은 앞의 하나 "전 → 후"와 나머지 수 */
+function summarize(items: ChangeItem[], created: boolean, deleted: boolean): ChangeSummary | null {
+  if (items.length === 0) return null
   if (created || deleted) {
-    return items.slice(0, 2).map((i) => `${i.label} ${cut(created ? i.after : i.before, LINE_MAX)}`).join(' · ')
+    return { kind: 'text', text: items.slice(0, 2).map((i) => `${i.label} ${cut(created ? i.after : i.before, LINE_MAX)}`).join(' · ') }
   }
-  const [first] = items
-  const more = items.length > 1 ? ` 외 ${items.length - 1}` : ''
-  return `${first!.label} ${cut(first!.before, LINE_MAX)} → ${cut(first!.after, LINE_MAX)}${more}`
+  const first = items[0]!
+  return { kind: 'pair', label: first.label, before: cut(first.before, LINE_MAX), after: cut(first.after, LINE_MAX), more: items.length - 1 }
 }

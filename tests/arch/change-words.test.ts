@@ -88,17 +88,36 @@ function scan(sources: { file: string; text: string }[]): Found {
   return found
 }
 
-function sourcesUnder(dirs: string[]): { file: string; text: string }[] {
+function sourcesUnder(dirs: string[], tsx = false): { file: string; text: string }[] {
   const out: { file: string; text: string }[] = []
   const walk = (d: string) => {
     for (const f of readdirSync(d)) {
       const p = join(d, f)
       if (statSync(p).isDirectory()) { if (f !== 'node_modules' && f !== 'tests') walk(p) }
-      else if (f.endsWith('.ts') && !f.endsWith('.test.ts')) out.push({ file: p.replace(`${ROOT}/`, ''), text: readFileSync(p, 'utf8') })
+      else if ((f.endsWith('.ts') || (tsx && f.endsWith('.tsx'))) && !/\.test\.tsx?$/.test(f)) out.push({ file: p.replace(`${ROOT}/`, ''), text: readFileSync(p, 'utf8') })
     }
   }
   for (const d of dirs) walk(join(ROOT, d))
   return out
+}
+
+/**
+ * `writeSeedChangeLog` 를 쓰는 파일 — 정의한 곳 밖의 import · 호출 · 넘김을 모두 센다.
+ * 시드 기록의 수행자는 "시스템(초기 자료)" 로 보인다(03-decisions 13-26). 다른 곳이 이 함수를 쓰면
+ * 사람이 한 일이 초기 자료로 가려지므로, 쓰는 곳은 `prisma/seed.ts` 하나다.
+ */
+function seedWriters(sources: { file: string; text: string }[]): string[] {
+  const files = new Set<string>()
+  for (const { file, text } of sources) {
+    if (file === 'core/app/record/change-log.ts') continue
+    const src = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
+    const visit = (n: ts.Node) => {
+      if (ts.isIdentifier(n) && n.text === 'writeSeedChangeLog') files.add(file)
+      ts.forEachChild(n, visit)
+    }
+    visit(src)
+  }
+  return [...files].sort()
 }
 
 const missing = (have: Readonly<Record<string, string>>, want: Iterable<string>) => [...want].filter((k) => !Object.hasOwn(have, k)).sort()
@@ -137,5 +156,14 @@ describe('변경 이력의 작업명 · 대상 종류의 말 — 06-glossary 가
     expect(missing(CHANGE_TYPE_WORDS, found.types)).toEqual(['MYSTERY_DO'])
     expect(missing(CHANGE_ENTITY_WORDS, found.entities)).toEqual(['mystery'])
     expect(found.dynamic).toEqual(['fake.ts: type = kind'])
+  })
+
+  it('시드 기록(수행자 "시스템(초기 자료)")을 쓰는 곳은 prisma/seed.ts 하나다(03-decisions 13-26)', () => {
+    expect(seedWriters(sourcesUnder(['app', 'core', 'lib', 'modules', 'prisma', 'scripts'], true))).toEqual(['prisma/seed.ts'])
+    // 검사가 일한다 — 모듈이 가져다 쓰면 잡는다
+    expect(seedWriters([{
+      file: 'modules/x/service.ts',
+      text: `import { writeSeedChangeLog as w } from '@/core/app/record/change-log'\nawait w(tx, input)`,
+    }])).toEqual(['modules/x/service.ts'])
   })
 })
