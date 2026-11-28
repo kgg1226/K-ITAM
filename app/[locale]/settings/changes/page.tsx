@@ -11,12 +11,27 @@ import { changeEntityWord, changeTypeWord } from '@/core/domain/change-words'
 import { AutoFilter } from '@/core/ui/auto-filter'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
+import type { ChangeSummary } from '@/core/domain/change-diff'
 
 // 영문 이벤트 코드는 화면에 보이지 않는다 — 작업명 · 대상 종류의 말은 06-glossary "변경 이력의 작업명" 한 곳(step-U U-12g,
 // tests/arch/change-words.test.ts). 대상 종류 버튼은 R-36 그대로 넷이고, 말만 그 표에서 가져온다.
 const FILTER_ENTITIES = ['classification', 'attr_def', 'app_setting', 'notification_receiver'] as const
 const ENTITY_LABEL: Record<string, string> = Object.fromEntries(FILTER_ENTITIES.map((e) => [e, changeEntityWord(e)]))
 
+
+/** 변경 내용 한 줄 — 고친 기록은 변경 전 값을 긋는다(정본 Ex10). 만들기 · 지우기는 글자 그대로 */
+function SummaryText({ s }: { s: ChangeSummary | null }) {
+  if (!s) return <>—</>
+  if (s.kind === 'text') return <>{s.text}</>
+  return (
+    <>
+      {s.label}{' '}
+      {s.before === '—' ? s.before : <s>{s.before}</s>}
+      {' → '}{s.after}
+      {s.more > 0 ? ` 외 ${s.more}` : ''}
+    </>
+  )
+}
 
 export default async function ChangesPage(props: {
   params: Promise<{ locale: string }>
@@ -91,7 +106,8 @@ export default async function ChangesPage(props: {
       {rows.length === 0 ? (
         <p className="changes__empty">기간 안에 남은 변경이 없습니다. 기간을 넓혀 보세요.</p>
       ) : (
-        <div className="changes__scroll">
+        // 좁은 화면에서는 이 칸 안에서만 가로로 민다 — 키보드로도 밀 수 있게 초점을 받고 이름을 단다(Modern Web Guidance responsive-table)
+        <div className="changes__scroll" role="region" aria-label="변경 이력 목록" tabIndex={0}>
           <table className="changes__table">
             <thead>
               <tr>
@@ -119,11 +135,16 @@ export default async function ChangesPage(props: {
                         {r.label ? <> · {r.label}</> : null}
                       </td>
                       {/* 변경 내용 한 줄 — core 가 전 · 후를 견줘 만든다(03-decisions 13-25) */}
-                      <td className="changes__summary">{r.summary || '—'}</td>
+                      <td className="changes__summary"><SummaryText s={r.summary} /></td>
                       <td className="changes__actions">
+                        {/* 정본 Ex10 의 줄 끝 ▸ · ▾ — 주소를 바꾸는 링크라 상태는 이름("상세" · "접기")으로 알린다 */}
                         {r.hasDetail && (
-                          <a className="btn" href={open ? `${base}?${qs}` : `${base}?${qs}${qs.size ? '&' : ''}detail=${r.id}`}>
-                            {open ? '접기' : '상세'}
+                          <a
+                            className="changes__toggle"
+                            href={open ? `${base}?${qs}` : `${base}?${qs}${qs.size ? '&' : ''}detail=${r.id}`}
+                            aria-label={open ? '접기' : '상세'}
+                          >
+                            <span aria-hidden="true">{open ? '▾' : '▸'}</span>
                           </a>
                         )}
                       </td>

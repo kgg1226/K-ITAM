@@ -17,8 +17,8 @@ describe('변경 이력 — 변경 내용 한 줄 · 항목별 표(03-decisions 
     const c = await createClass(admin, { parentId: null, name: '노트북', code: 'NB' })
     await updateClass(admin, { id: c.id, version: 0, name: '랩톱' })
     const [upd, made] = await listChanges(admin, { entity: 'classification' })
-    expect(upd!.summary).toBe('이름 노트북 → 랩톱')
-    expect(made!.summary).toContain('노트북')
+    expect(upd!.summary).toEqual({ kind: 'pair', label: '이름', before: '노트북', after: '랩톱', more: 0 })
+    expect(made!.summary).toMatchObject({ kind: 'text', text: expect.stringContaining('노트북') })
 
     const d = (await getChange(admin, upd!.id))!
     expect(d.items).toEqual([{ key: 'name', label: '이름', before: '노트북', after: '랩톱' }])
@@ -35,7 +35,7 @@ describe('시드가 남긴 줄 — 수행자 "시스템(초기 자료)"(03-decis
     }))
     const [row] = await listChanges(admin, { entity: 'user' })
     expect(row).toMatchObject({ type: 'USER_CREATE', actor: '시스템(초기 자료)', source: 'seed' })
-    expect(row!.summary).toBe('역할 SUPERADMIN · 비밀번호 변경 필요 예')
+    expect(row!.summary).toEqual({ kind: 'text', text: '역할 SUPERADMIN · 비밀번호 변경 필요 예' })
     expect((await getChange(admin, row!.id))!.actor).toBe('시스템(초기 자료)')
     const csv = await exportChangesCsv(admin, { entity: 'user' })
     expect(csv).toContain('시스템(초기 자료)')

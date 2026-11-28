@@ -27,6 +27,8 @@ test('분류 이름을 바꾸면 변경 이력 줄에 작업명 "편집" 과 "�
   // 대상은 "대상 종류 · 대상"(정본 Ex10 "분류 · 개발용"), 변경 내용은 바뀐 항목 한 줄
   await expect(row).toContainText(`분류 · ${newName} (${t})`)
   await expect(row.locator('.changes__summary')).toHaveText(`이름 ${oldName} → ${newName}`)
+  // 변경 전 값은 긋는다(정본 Ex10)
+  await expect(row.locator('.changes__summary s')).toHaveText(oldName)
   await expect(page.locator('.changes__table')).not.toContainText('CLASS_UPDATE')
 
   // 펼치면 항목 · 변경 전 · 변경 후 표 — 바뀐 칸만, 기술 칸은 없다
@@ -42,7 +44,7 @@ test('분류 이름을 바꾸면 변경 이력 줄에 작업명 "편집" 과 "�
   await expect(detail).not.toContainText('version')
   await expect(detail).not.toContainText('updatedAt')
 
-  // 접기 — 다시 링크 하나로 닫는다(자바스크립트 없이)
+  // 줄 끝 ▾ "접기" — 다시 링크 하나로 닫는다(자바스크립트 없이)
   await page.locator('.changes__table > tbody > tr.is-open').getByRole('link', { name: '접기' }).click()
   await expect(page.locator('.changes__detail')).toHaveCount(0)
 })
