@@ -43,7 +43,7 @@ test('보유기간이 지난 퇴사자를 파기하면 이름 · 이메일이 �
 
   // 변경 이력에는 이름이 없다
   await page.goto('/ko/settings/changes')
-  const log = page.locator('.changes__table tbody tr').filter({ hasText: 'PERSON_DISPOSE' }).filter({ hasText: p.id.slice(0, 8) })
+  const log = page.locator('.changes__table tbody tr').filter({ has: page.locator('.changes__work', { hasText: /^파기$/ }) }).filter({ hasText: p.id.slice(0, 8) })
   await expect(log).toHaveCount(1)
   await expect(log).not.toContainText(name)
 })
@@ -85,6 +85,6 @@ test('파기 전의 퇴사자는 사유를 적어야 재직으로 되돌릴 수 
 
   // 변경 이력에 "퇴사 되돌리기" 가 남는다
   await page.goto('/ko/settings/changes')
-  const log = page.locator('.changes__table tbody tr').filter({ hasText: 'PERSON_STATUS' }).filter({ hasText: name })
+  const log = page.locator('.changes__table tbody tr').filter({ has: page.locator('.changes__work', { hasText: /^상태 변경$/ }) }).filter({ hasText: name })
   await expect(log.first()).toContainText('퇴사 되돌리기')
 })

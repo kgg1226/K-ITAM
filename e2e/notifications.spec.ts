@@ -76,7 +76,7 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
 
   // 바꾼 것은 변경 이력에 남는다
   await page.goto('/ko/settings/changes?entity=notification_receiver')
-  const logRow = page.locator('.changes__table tbody tr').filter({ hasText: 'NOTIFICATION_RECEIVER_CHANGE' }).filter({ hasText: '분실 신고' })
+  const logRow = page.locator('.changes__table tbody tr').filter({ has: page.locator('.changes__work', { hasText: /^받는 계정 정하기$/ }) }).filter({ hasText: '분실 신고' })
   await expect(logRow.first()).toContainText('알림 받는 계정')
 
   // 되돌린다 — 다음 실행이 같은 출발점에서 시작하게

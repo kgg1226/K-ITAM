@@ -97,10 +97,11 @@ test('분류를 옮기면 미리보기를 보고 확인한 뒤 하위와 함께 
   // 자산번호는 그대로다
   expect(await assetNo()).toBe(noBefore)
 
-  // 변경 이력에 CLASS_MOVE 한 줄 — 기간을 한국 날짜 오늘로 걸러도 들고, 시각은 한국 날짜로 적힌다(리뷰 R-32)
+  // 변경 이력에 "옮기기"(CLASS_MOVE) 한 줄 — 기간을 한국 날짜 오늘로 걸러도 들고, 시각은 한국 날짜로 적힌다(리뷰 R-32).
+  // 영문 코드는 화면에 없다 — 작업명 꼬리표로 찾는다(06-glossary "변경 이력의 작업명", step-U U-12g)
   const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)
   await page.goto(`/ko/settings/changes?entity=classification&from=${today}&to=${today}`)
-  const log = page.locator('.changes__table tbody tr').filter({ hasText: 'CLASS_MOVE' }).filter({ hasText: `E2E 중 ${t}` })
+  const log = page.locator('.changes__table tbody tr').filter({ has: page.locator('.changes__work', { hasText: /^옮기기$/ }) }).filter({ hasText: `E2E 중 ${t}` })
   await expect(log).toHaveCount(1)
   await expect(log.locator('td').first()).toHaveText(new RegExp(`^${today.replaceAll('-', '/')} \\d{2}:\\d{2}$`))
 })

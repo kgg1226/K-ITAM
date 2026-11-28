@@ -10,6 +10,7 @@
 import { betterAuth } from 'better-auth'
 import { prismaAdapter } from 'better-auth/adapters/prisma'
 import { prisma } from '../core/infra/db'
+import { writeSeedChangeLog } from '../core/app/record/change-log'
 import { hashPassword, verifyPassword } from '../lib/password'
 
 // **비밀번호를 코드에 적지 않는다.** `.env` 의 값을 읽고, 없으면 멈춘다 —
@@ -53,9 +54,18 @@ async function main() {
     body: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD, name: 'admin' },
   })
 
-  await prisma.user.update({
-    where: { email: ADMIN_EMAIL },
-    data: { role: 'SUPERADMIN', mustChangePassword: true },
+  // 역할 지정과 "기본 계정을 만들었다" 기록을 한 트랜잭션에(03-decisions 13-26, 03-flows 6 `USER_CREATE`).
+  // 수행자는 없고 source 는 seed — 화면은 "시스템(초기 자료)". 이름 · 이메일 · 비밀번호는 적지 않는다.
+  await prisma.$transaction(async (tx) => {
+    const user = await tx.user.update({
+      where: { email: ADMIN_EMAIL },
+      data: { role: 'SUPERADMIN', mustChangePassword: true },
+      select: { id: true },
+    })
+    await writeSeedChangeLog(tx, {
+      entity: 'user', entityId: user.id, type: 'USER_CREATE', label: '기본 계정 (최초 설치)',
+      action: 'CREATE', after: { role: 'SUPERADMIN', mustChangePassword: true },
+    })
   })
 
   console.log('기본 계정 생성 완료')
