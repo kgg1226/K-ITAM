@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { ADMIN } from './helpers'
 
 /**
@@ -98,33 +98,41 @@ test('회사 정보 — {seq:N} 이 없으면 저장이 막히고, 회사명은 
   await expect(page.locator('.field-done')).toBeVisible()
 })
 
-test('알림 · Slack — 종류마다 Slack 발송을 켜고 끄며, 연결 상태가 보인다', async ({ page }) => {
+/** 관리자 설정 › 알림 · Slack 의 "저장" 한 번(S-13) — 저장 결과 글이 막대에 나올 때까지 기다린다 */
+async function saveNotify(page: Page) {
+  await page.getByRole('button', { name: '저장', exact: true }).click()
+  await expect(page.locator('.receivers__dirty')).toHaveText('저장했습니다. 다음 알림부터 적용됩니다.')
+}
+
+test('알림 · Slack — 종류마다 Slack 발송을 켜고 끄며(아래 저장 한 번), 연결 상태가 보인다', async ({ page }) => {
   await page.goto('/ko/settings/admin/notify')
   await expect(page.locator('#slack')).toContainText('Slack 연결')
   await expect(page.locator('#slack .tag').first()).toHaveText(/연결 안 됨|발송 기록 없음|연결됨|발송 실패/)
 
-  const row = page.locator('.receivers__table tbody tr').filter({ hasText: '만료 알림' })
-  const sw = row.getByRole('switch', { name: '만료 알림 Slack 발송' })
-  const was = await sw.isChecked()
-  await sw.setChecked(!was, { force: true })
-  await expect(row.locator('.field-done')).toBeVisible()
+  const sw = page.locator('.receivers__table tbody tr').filter({ hasText: '만료 알림' }).getByRole('switch', { name: '만료 알림 Slack 발송' })
+  const was = (await sw.getAttribute('aria-checked')) === 'true'
+  await sw.click()
+  await expect(page.locator('.receivers__dirty')).toHaveText('저장하지 않은 변경 1건')
+  await saveNotify(page)
   await page.reload()
-  await expect(page.locator('.receivers__table tbody tr').filter({ hasText: '만료 알림' }).getByRole('switch')).toBeChecked({ checked: !was })
+  await expect(sw).toHaveAttribute('aria-checked', String(!was))
   // 되돌린다
-  await page.locator('.receivers__table tbody tr').filter({ hasText: '만료 알림' }).getByRole('switch').setChecked(was, { force: true })
-  await expect(page.locator('.receivers__table tbody tr').filter({ hasText: '만료 알림' }).locator('.field-done')).toBeVisible()
+  await sw.click()
+  await saveNotify(page)
+  await expect(sw).toHaveAttribute('aria-checked', String(was))
 })
 
 test('받을 알림 — 수신 계정으로 지정된 종류는 끌 수 있고, 최고 관리자로 받는 종류는 끌 수 없다', async ({ page }) => {
+  const meName = new RegExp(ADMIN.email.replace(/[.]/g, '\\.'))
   // 분실 신고의 받는 계정에 시험 계정을 넣는다
   await page.goto('/ko/settings/admin/notify')
   const lostRow = page.locator('.receivers__table tbody tr').filter({ hasText: '분실 신고' })
-  const me = lostRow.getByRole('checkbox', { name: new RegExp(ADMIN.email.replace(/[.]/g, '\\.')) })
+  await lostRow.getByRole('button', { name: '분실 신고 받는 계정 변경' }).click()
+  const me = lostRow.getByRole('checkbox', { name: meName })
   // 앞선 실행이 남긴 상태를 견딘다 — 이미 받는 계정이면 저장할 것이 없다
   if (!(await me.isChecked())) {
     await me.check()
-    await lostRow.getByRole('button', { name: '저장' }).click()
-    await expect(lostRow.locator('.field-done')).toBeVisible()
+    await saveNotify(page)
   }
 
   await page.goto('/ko/settings')
@@ -149,12 +157,27 @@ test('받을 알림 — 수신 계정으로 지정된 종류는 끌 수 있고, 
   await expect(action).toContainText('끌 수 없음')
   await expect(action.getByRole('checkbox')).toBeDisabled()
 
+  // ── 최고 관리자에게는 줄마다 "Slack 발송" 스위치(S-12) — 관리자 설정 › 알림 · Slack 과 같은 값이고 누르면 곧바로 저장된다 ──
+  const lostSlack = page.locator('.mute-list__row').filter({ hasText: '분실 신고' }).getByRole('switch', { name: '분실 신고 Slack 발송' })
+  await expect(action.getByRole('switch', { name: '관리 책임자 처리 내역 Slack 발송' })).toBeVisible()
+  const slackWas = (await lostSlack.getAttribute('aria-checked')) === 'true'
+  const put = page.waitForResponse((r) => r.url().endsWith('/api/notifications/slack') && r.request().method() === 'PUT')
+  await lostSlack.click()
+  expect((await put).status()).toBe(204)
+  await page.goto('/ko/settings/admin/notify')
+  await expect(lostRow.getByRole('switch', { name: '분실 신고 Slack 발송' })).toHaveAttribute('aria-checked', String(!slackWas))
+  await page.goto('/ko/settings')
+  const back1 = page.waitForResponse((r) => r.url().endsWith('/api/notifications/slack') && r.request().method() === 'PUT')
+  await lostSlack.click()
+  expect((await back1).status()).toBe(204)
+  await page.reload()
+  await expect(lostSlack).toHaveAttribute('aria-checked', String(slackWas))
+
   // 되돌린다
   await page.goto('/ko/settings/admin/notify')
-  const back = page.locator('.receivers__table tbody tr').filter({ hasText: '분실 신고' })
-  await back.getByRole('checkbox', { name: new RegExp(ADMIN.email.replace(/[.]/g, '\\.')) }).uncheck()
-  await back.getByRole('button', { name: '저장' }).click()
-  await expect(back.locator('.field-done')).toBeVisible()
+  await lostRow.getByRole('button', { name: '분실 신고 받는 계정 변경' }).click()
+  await lostRow.getByRole('checkbox', { name: meName }).uncheck()
+  await saveNotify(page)
 })
 
 test('화면 안내 — "다시 보지 않기" 로 닫고, 일반 설정의 "모두 다시 보기" 가 되살린다', async ({ page }) => {

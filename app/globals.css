@@ -2079,6 +2079,24 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .receivers__table tbody th { font-weight: 600; white-space: nowrap; }
 .receivers__table tbody th .tag { margin-left: 6px; }
 .receivers__people { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+/* 여러 줄 고친 뒤 한 번 저장(S-13, 정본 Ex15) — 칩 + "변경", 고친 줄은 옅은 노랑(시안 SuperAdminGroups 의 "저장하지 않은 변경") */
+.receivers__table tbody td { vertical-align: middle; }
+.receivers__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.receivers__chips .tag { border-radius: 999px; }
+.receivers__pick { margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--bd); border-radius: 8px; background: var(--hover); min-width: 0; }
+.receivers__pick .form-help { margin: 0 0 6px; }
+.receivers__pick .form-help:last-child { margin: 6px 0 0; }
+.receivers__row--dirty > th, .receivers__row--dirty > td { background: var(--amberF); }
+.receivers__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.receivers__dirty { margin: 0 auto 0 0; font-size: 13px; font-weight: 600; color: var(--amber); }
+/* 확인 창 — 네이티브 <dialog>(Modern Web Guidance dialog). display 는 열린 때만, 스크롤은 창 안에 가둔다 */
+.confirm-dialog { max-width: min(440px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--bd); border-radius: 12px; background: var(--bg); color: var(--tx); box-shadow: 0 12px 32px var(--shadow); }
+/* 배경은 바탕색을 옅게 덮는다 — 리터럴 색 없이 밝은 · 어두운 테마 모두(tests/arch/design.test.ts) */
+.confirm-dialog::backdrop { background: color-mix(in srgb, var(--bg) 72%, transparent); overflow: hidden; overscroll-behavior: contain; }
+.confirm-dialog:modal { overscroll-behavior: contain; }
+.confirm-dialog__title { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
+.confirm-dialog__body { margin: 0 0 16px; font-size: 13px; line-height: 1.6; color: var(--tx2); }
+.confirm-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 
 /* ── 최고 관리자 설정 (단계 U-3, 시안 SuperAdminUsers · SuperAdminGroups) ── */
 .admin { max-width: 1200px; }

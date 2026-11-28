@@ -71,29 +71,79 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   const rows = page.locator('.receivers__table tbody tr')
   // 13종 가운데 받는 사람이 정해진 둘(관리 책임자 처리 내역 · 관리 책임 이관 요청)은 고르지 않는다(단계 U-5)
   await expect(rows).toHaveCount(11)
+  // 줄의 "변경" 이 체크 목록을 연다(정본 Ex15). 받을 수 있는 권한은 목록 위에 — 차단을 해제할 수 있는 접속 보안 수정(E-3, U3-10)
   const ipRow = rows.filter({ hasText: 'IP 자동 차단' })
-  // 받을 수 있는 권한 — 차단을 해제할 수 있는 접속 보안 수정(E-3, 2026-11-24 05-questions U3-10)
-  await expect(ipRow.locator('td').first()).toHaveText('접속 보안 수정')
+  const ipChange = ipRow.getByRole('button', { name: 'IP 자동 차단 받는 계정 변경' })
+  await ipChange.click()
+  await expect(ipChange).toHaveAttribute('aria-expanded', 'true')
+  await expect(ipRow.locator('.receivers__pick')).toContainText('받을 수 있는 권한: 접속 보안 수정')
+  await ipChange.click()
+  await expect(ipRow.locator('.receivers__pick')).toHaveCount(0)
+
   const lostRow = rows.filter({ hasText: '분실 신고' })
-  await expect(lostRow.locator('td').first()).toHaveText('분실 판정 수정')
+  const lostSlack = lostRow.getByRole('switch', { name: '분실 신고 Slack 발송' })
+  await expect(lostRow).toContainText('지금은 최고 관리자가 받습니다')
+  await expect(lostSlack).toHaveAttribute('aria-checked', 'true')
+  await lostRow.getByRole('button', { name: '분실 신고 받는 계정 변경' }).click()
+  await expect(lostRow.locator('.receivers__pick')).toContainText('받을 수 있는 권한: 분실 판정 수정')
+
+  // 여러 곳을 고쳐도 바로 저장되지 않는다 — 아래 막대에 건수(S-13)
+  const status = page.locator('.receivers__dirty')
+  await lostRow.getByRole('checkbox').first().check()
+  await lostSlack.click()
+  await expect(lostSlack).toHaveAttribute('aria-checked', 'false')
+  await expect(status).toHaveText('저장하지 않은 변경 2건')
+  await expect(lostRow).toHaveClass(/receivers__row--dirty/)
+
+  // "취소" 는 고치기 전으로
+  await page.getByRole('button', { name: '취소', exact: true }).click()
+  await expect(status).toHaveText('')
+  await expect(lostSlack).toHaveAttribute('aria-checked', 'true')
   await expect(lostRow).toContainText('지금은 최고 관리자가 받습니다')
 
-  const box = lostRow.getByRole('checkbox').first()
-  await box.check()
-  await lostRow.getByRole('button', { name: '저장' }).click()
-  await expect(lostRow.locator('.field-done')).toHaveText('저장했습니다. 다음 알림부터 적용됩니다.')
-  await expect(lostRow).toContainText('아무도 고르지 않으면 최고 관리자가 받습니다.')
+  // 다시 고치고 다른 화면으로 가려 하면 확인 창 — "계속 수정" 이면 이 화면 그대로
+  await lostRow.getByRole('button', { name: '분실 신고 받는 계정 변경' }).click()
+  await lostRow.getByRole('checkbox').first().check()
+  await lostSlack.click()
+  await expect(status).toHaveText('저장하지 않은 변경 2건')
+  await page.getByRole('link', { name: '변경 이력', exact: true }).first().click()
+  const leave = page.getByRole('dialog', { name: '저장하지 않은 변경이 있습니다' })
+  await expect(leave).toBeVisible()
+  await expect(leave).toContainText('변경한 2건이 반영되지 않습니다')
+  // 처음 포커스는 안전한 쪽(계속 수정)
+  await expect(leave.getByRole('button', { name: '계속 수정' })).toBeFocused()
+  await leave.getByRole('button', { name: '계속 수정' }).click()
+  await expect(leave).toBeHidden()
+  await expect(page).toHaveURL(/\/ko\/settings\/admin\/notify$/)
+  await expect(status).toHaveText('저장하지 않은 변경 2건')
 
-  // 바꾼 것은 변경 이력에 남는다
+  // 저장 한 번 — 두 곳이 함께 저장된다
+  await page.getByRole('button', { name: '저장', exact: true }).click()
+  await expect(status).toHaveText('저장했습니다. 다음 알림부터 적용됩니다.')
+  await expect(lostRow).not.toContainText('지금은 최고 관리자가 받습니다')
+  await expect(lostRow.locator('.receivers__chips .tag')).toHaveCount(1)
+  await expect(lostSlack).toHaveAttribute('aria-checked', 'false')
+  await expect(lostRow).not.toHaveClass(/receivers__row--dirty/)
+
+  // 저장한 뒤에는 묻지 않고 떠난다
+  await page.getByRole('link', { name: '변경 이력', exact: true }).first().click()
+  await page.waitForURL(/\/ko\/settings\/changes/)
+
+  // 바꾼 것은 변경 이력에 남는다 — 받는 계정은 종류마다, Slack 발송은 설정 한 줄
   await page.goto('/ko/settings/changes?entity=notification_receiver')
   const logRow = page.locator('.changes__table tbody tr').filter({ has: page.locator('.changes__work', { hasText: /^받는 계정 정하기$/ }) }).filter({ hasText: '분실 신고' })
   await expect(logRow.first()).toContainText('알림 받는 계정')
+  await page.goto('/ko/settings/changes?entity=app_setting')
+  await expect(page.locator('.changes__table tbody tr').filter({ hasText: 'Slack 발송 — 분실 신고 끔' }).first()).toBeVisible()
 
-  // 되돌린다 — 다음 실행이 같은 출발점에서 시작하게
+  // 되돌린다 — 다음 실행이 같은 출발점에서 시작하게(분실 신고는 Slack 으로도 간다 — 위의 꼬리표 검사가 기댄다)
   await page.goto('/ko/settings/admin/notify')
-  await rows.filter({ hasText: '분실 신고' }).getByRole('checkbox').first().uncheck()
-  await rows.filter({ hasText: '분실 신고' }).getByRole('button', { name: '저장' }).click()
-  await expect(rows.filter({ hasText: '분실 신고' })).toContainText('지금은 최고 관리자가 받습니다')
+  await lostRow.getByRole('button', { name: '분실 신고 받는 계정 변경' }).click()
+  await lostRow.getByRole('checkbox').first().uncheck()
+  await lostSlack.click()
+  await page.getByRole('button', { name: '저장', exact: true }).click()
+  await expect(lostRow).toContainText('지금은 최고 관리자가 받습니다')
+  await expect(lostSlack).toHaveAttribute('aria-checked', 'true')
 
   // ── 모두 읽음 ──
   await page.goto('/ko/notifications')
