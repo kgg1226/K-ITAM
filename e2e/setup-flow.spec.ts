@@ -19,11 +19,11 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   await page.click('.page-head a:has-text("소프트웨어 등록")')
   await page.fill('#sw-name', sw)
   await page.click('.inline-form button:has-text("저장")')
-  const card = page.locator('.software__card').filter({ hasText: sw })
+  const card = page.locator('.software__table tbody tr').filter({ hasText: sw })
   await expect(card).toHaveCount(1)
 
   // ── 플랜 둘: 상한 있는 것과 없는 것 ──
-  await card.locator('a').click()
+  await card.locator('.software__name a').click()
   await page.waitForURL(/\/ko\/software\/[0-9a-f-]{36}$/)
   const detail = page.url()
 

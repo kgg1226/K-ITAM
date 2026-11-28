@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { useParams, useRouter } from 'next/navigation'
 import type { AccountDto, JobRolePickDto } from '../dto'
 import { ko } from '../locales/ko'
 import { JobRolePick } from './job-role-pick'
@@ -37,9 +38,12 @@ function byPlan(rows: AccountDto[], plans: PlanOpt[]): Group[] {
  * @param showSoftware 소프트웨어 열. 한 소프트웨어의 화면에서는 끈다
  * @param jobRoles 주면 "직무로 고르기" 가 나온다. **한 소프트웨어의 계정만 담긴 표에만 준다** —
  *   여러 소프트웨어가 섞인 표에서 직무로 고르면 그 사람들의 모든 계정이 골라져 뜻한 것보다 많이 풀린다(03-flows 10).
+ * @param readOnly **조회 전용**(03-decisions ⑩ S-6, 계정 목록) — 플랜 · 관리자 · 좌석 · 상태를 고치는 칸이 없고 글자로만 보인다.
+ *   고치는 일은 소프트웨어 상세의 같은 표에서 한다. 행 끝에는 **처리할 줄에만** 버튼 — 사용자가 퇴사한 계정은 "회수 완료"(해제),
+ *   책임자가 퇴사한 공용 계정은 "책임자 지정"(공용계정 화면). 그 밖의 줄에는 버튼이 없다.
  */
 export function AccountRows({
-  rows, plans, canWrite, showPerson, showSoftware = true, groupByPlan = false, jobRoles,
+  rows, plans, canWrite, showPerson, showSoftware = true, groupByPlan = false, jobRoles, readOnly = false,
 }: {
   rows: AccountDto[]
   plans: PlanOpt[]
@@ -48,8 +52,10 @@ export function AccountRows({
   showSoftware?: boolean
   groupByPlan?: boolean
   jobRoles?: JobRolePickDto[]
+  readOnly?: boolean
 }) {
   const router = useRouter()
+  const locale = (useParams().locale as string) ?? 'ko'
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
 
@@ -160,6 +166,76 @@ export function AccountRows({
   const groups: Group[] = groupByPlan ? byPlan(rows, plans) : [{ key: 'all', title: null, rows }]
   // 묶음 머리 행이 표 너비를 다 덮게 열 수를 센다
   const cols = 6 + (canWrite ? 2 : 0) + (showPerson ? 1 : 0) - (showSoftware ? 0 : 1)
+
+  /**
+   * 조회 전용 표의 상태 칸 하나(S-6, 정본 Ex04) — 처리할 일이 먼저 보인다. 말은 용어집 그대로: 회수 필요(사용자 퇴사) ·
+   * 새 책임자 지정 필요(공용 계정 책임자 퇴사) · 관리 전용(플랜 없이 좌석을 쓰지 않음, 03-flows 10) · 계정 상태(활성 · 비활성 · 해제됨).
+   * 관리자 계정이면 "관리자" 꼬리표를 덧붙인다 — 관리자 · 좌석 칸이 없는 대신이다.
+   */
+  const statusTags = (a: AccountDto) => {
+    const main =
+      a.reclaim === 'HOLDER_LEFT' ? <span className="tag tag--warn">{ko.reclaimNeeded}</span>
+      : a.reclaim === 'RESPONSIBLE_LEFT' ? <span className="tag tag--pending">{ko.needNewOwner}</span>
+      : a.status === 'ACTIVE' && a.planId === null && !a.consumesSeat ? <span className="tag tag--quiet">{ko.accountViewAdmin}</span>
+      : <span className={`tag${a.status === 'RELEASED' ? ' tag--quiet' : a.status === 'ACTIVE' ? ' tag--ok' : ''}`}>{ko.accountStatus[a.status]}</span>
+    return (
+      <>
+        {main}
+        {a.isAdmin && a.status !== 'RELEASED' && <span className="tag tag--quiet">{ko.colAdmin}</span>}
+      </>
+    )
+  }
+
+  /** 조회 전용 표의 행 끝 — 처리할 줄에만(S-6). 사용자가 퇴사한 계정의 "회수 완료" 는 해제다(03-flows 10 "회수 대기"). */
+  const rowAction = (a: AccountDto) =>
+    a.reclaim === 'HOLDER_LEFT' ? (
+      <button type="button" className="btn" disabled={busy === a.id} onClick={() => release(a)} title={ko.reclaimDoneHint}>
+        {ko.reclaimDone}
+      </button>
+    ) : a.reclaim === 'RESPONSIBLE_LEFT' ? (
+      // 할 일만 적고 갈 곳이 없으면 찾아다니게 된다. 조치 화면으로 보낸다(회수 대기 묶음과 같다)
+      <Link className="btn" href={`/${locale}/accounts/shared`}>{ko.pickOwner}</Link>
+    ) : null
+
+  const renderReadOnly = (a: AccountDto) => {
+    const released = a.status === 'RELEASED'
+    return (
+      <tr key={a.id} className={released ? 'is-archived' : undefined}>
+        {canWrite && (
+          <td>
+            {!released && (
+              <input
+                type="checkbox"
+                aria-label={`${a.softwareName} ${a.personName ?? ''} ${ko.pick}`}
+                checked={checked.includes(a.id)}
+                onChange={() => setChecked((prev) => (prev.includes(a.id) ? prev.filter((x) => x !== a.id) : [...prev, a.id]))}
+              />
+            )}
+          </td>
+        )}
+        {showPerson && (
+          <td>
+            {a.isShared ? (
+              <>
+                <span className="tag tag--quiet">{ko.shared}</span>
+                <span className="accounts__responsible">{a.sharedAccountResponsibleName ?? '—'}</span>
+              </>
+            ) : (
+              <>
+                {a.personName ?? '—'}
+                {a.reclaim === 'HOLDER_LEFT' && <span className="accounts__left"> {ko.personLeftMark}</span>}
+              </>
+            )}
+          </td>
+        )}
+        {showSoftware && <td>{a.softwareName}</td>}
+        <td className="accounts__login">{a.loginId ?? '—'}</td>
+        <td>{a.planName ?? (a.planId === null ? ko.noPlanOption : '—')}</td>
+        <td className="accounts__status">{statusTags(a)}</td>
+        {canWrite && <td className="num">{!released && rowAction(a)}</td>}
+      </tr>
+    )
+  }
 
   const renderRow = (row: AccountDto) => {
     const a = { ...row, ...patched[row.id] }
@@ -299,7 +375,23 @@ export function AccountRows({
       )}
       {bulkDone && <p className="field-done">{bulkDone}</p>}
       {error && <p className="field-error">{error}</p>}
-      <div className="table-scroll">
+      <div className="table-scroll" {...(readOnly ? { role: 'region', 'aria-label': ko.accountTitle, tabIndex: 0 } : {})}>
+        {readOnly ? (
+          <table className="accounts accounts--read">
+            <thead>
+              <tr>
+                {canWrite && <th className="accounts__pick-col">{ko.pick}</th>}
+                {showPerson && <th>{ko.colPerson}</th>}
+                {showSoftware && <th>{ko.colSoftware}</th>}
+                <th>{ko.colLoginId}</th>
+                <th>{ko.colPlan}</th>
+                <th>{ko.colStatus}</th>
+                {canWrite && <th><span className="sr-only">{ko.rowActionCol}</span></th>}
+              </tr>
+            </thead>
+            <tbody>{rows.map(renderReadOnly)}</tbody>
+          </table>
+        ) : (
         <table className="accounts">
           <thead>
             <tr>
@@ -332,8 +424,9 @@ export function AccountRows({
             </tbody>
           ))}
         </table>
+        )}
       </div>
-      <p className="accounts__note">{ko.seatNote}</p>
+      <p className="accounts__note">{readOnly ? ko.readOnlyNote : ko.seatNote}</p>
     </>
   )
 }

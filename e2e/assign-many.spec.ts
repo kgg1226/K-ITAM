@@ -37,7 +37,7 @@ async function softwareWithPlan(page: Page, name: string, plan: string) {
   await page.click('.page-head a:has-text("소프트웨어 등록")')
   await page.fill('#sw-name', name)
   await page.click('.inline-form button:has-text("저장")')
-  await page.locator('.software__card').filter({ hasText: name }).locator('a').click()
+  await page.locator('.software__table tbody tr').filter({ hasText: name }).locator('.software__name a').click()
   await page.waitForURL(/\/ko\/software\/[0-9a-f-]{36}$/)
   await page.click('.costs__block:has-text("플랜") button:has-text("추가")')
   await page.fill('#plan-name', plan)
@@ -51,11 +51,16 @@ test('목록에서 직무로 할당하고(14 · 17), 상세에서 직무로 해�
   const sw = `E2E 여러 건 ${tag}`
   const detail = await softwareWithPlan(page, sw, '플랜 가')
 
-  // ── 목록 카드의 할당 묶음 — 상세와 같은 것 ──
+  // ── 목록의 우측 할당 영역(S-7) — 행의 "할당" 으로 열고, 상세와 같은 묶음이다 ──
   await page.goto('/ko/software')
-  const card = page.locator('.software__card').filter({ hasText: sw })
-  await card.getByRole('button', { name: '계정 할당' }).click()
-  const form = card.locator('form.assign')
+  const row = page.locator('.software__table tbody tr').filter({ hasText: sw })
+  const panel = page.locator('#assign-panel')
+  await expect(panel).toContainText('"할당" 을 누르면')
+  await row.getByRole('link', { name: '할당' }).click()
+  await page.waitForURL(/assign=/)
+  await expect(panel.locator('h2')).toHaveText(`${sw} — 할당`)
+  await expect(row).toHaveClass(/is-current/)
+  const form = panel.locator('form.assign')
   await form.getByLabel('직무로 고르기').selectOption({ label: `${role} (재직 2명)` })
   await form.getByRole('button', { name: '고르기' }).click()
   // 재직자 둘만 체크된다 — 휴직자는 직무로 들어오지 않는다
@@ -68,6 +73,10 @@ test('목록에서 직무로 할당하고(14 · 17), 상세에서 직무로 해�
   await form.getByLabel('플랜', { exact: true }).selectOption({ label: '플랜 가' })
   await form.getByRole('button', { name: '계정 할당' }).click()
   await expect(form.locator('.field-done')).toHaveText('2명에게 붙였습니다.')
+  // 다시 누르면 닫힌다(04-ui "펼침 · 팝업") — 영역은 남고 안내 한 줄로 돌아간다
+  await row.getByRole('link', { name: '할당' }).click()
+  await page.waitForURL((u) => !u.search.includes('assign='))
+  await expect(panel.locator('form.assign')).toHaveCount(0)
 
   // ── 상세의 계정 표 — 직무로 고르면 그 직무 재직자의 이 소프트웨어 계정만 ──
   await page.goto(detail)

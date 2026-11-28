@@ -113,6 +113,18 @@ export const ko = {
   holderLeft: '퇴사자가 들고 있는 계정입니다. 해제하면 좌석이 돌아옵니다.',
   responsibleLeft: '책임자가 퇴사한 공용계정입니다. 새 책임자를 지정해야 합니다.',
   needNewOwner: '새 책임자 지정 필요',
+  // 계정 목록 — 조회 전용 표 · 행 끝 버튼 · 요약 카드(U-12d, 03-decisions ⑩ S-3 · S-6, 정본 Ex04)
+  reclaimNeeded: '회수 필요',
+  reclaimDone: '회수 완료',
+  reclaimDoneHint: '이 계정을 해제합니다. 공급자 쪽 계정을 지운 뒤에 누릅니다.',
+  pickOwner: '책임자 지정',
+  personLeftMark: '(퇴사)',
+  rowActionCol: '처리',
+  readOnlyNote: '이 목록은 조회 전용입니다. 플랜 · 관리자 · 좌석 · 상태는 소프트웨어 상세에서 바꿉니다. 관리 전용은 플랜 없이 좌석을 쓰지 않는 관리용 계정입니다. 퇴사한 사람의 계정은 "회수 필요" 로 보이고, 해제하면 목록에서 빠집니다.',
+  accountCardsLabel: '계정 요약',
+  cardReclaim: '퇴사자 계정 · 회수 필요',
+  cardReclaimSub: '사용자 퇴사 · 공용 계정 책임자 퇴사',
+  cardAllAccounts: '전체 계정',
 
   // 이관 확인 상자의 본문 — 소프트웨어를 맡으면 하는 일(나머지 말은 core 의 managerText, 단계 U-5b)
   transferBody: '최고 관리자가 회원님을 이 소프트웨어의 관리 책임자로 지정했습니다. 확인하면 할당 · 해제와 요청 처리를 맡습니다.',

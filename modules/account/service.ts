@@ -527,8 +527,8 @@ type AccountRow = Prisma.SoftwareAccountGetPayload<{
   include: {
     software: { select: { name: true } }
     plan: { select: { name: true } }
-    person: { select: { name: true } }
-    sharedAccountResponsible: { select: { name: true } }
+    person: { select: { name: true; status: true } }
+    sharedAccountResponsible: { select: { name: true; status: true } }
     sharedAccountResponsiblePending: { select: { name: true } }
   }
 }>
@@ -536,8 +536,8 @@ type AccountRow = Prisma.SoftwareAccountGetPayload<{
 const ACCOUNT_INCLUDE = {
   software: { select: { name: true } },
   plan: { select: { name: true } },
-  person: { select: { name: true } },
-  sharedAccountResponsible: { select: { name: true } },
+  person: { select: { name: true, status: true } },
+  sharedAccountResponsible: { select: { name: true, status: true } },
   sharedAccountResponsiblePending: { select: { name: true } },
 } as const
 
@@ -560,6 +560,13 @@ function toAccountDto(ctx: Ctx, r: AccountRow, seeAll: boolean): AccountDto {
     sharedAccountResponsibleId: r.sharedAccountResponsibleId, sharedAccountResponsibleName: r.sharedAccountResponsible?.name ?? null,
     ...(loginId ? { loginId: r.loginId } : {}),
     status: r.status as AccountStatus,
+    // 회수 대기와 같은 기준(RECLAIM_WHERE) — 해제되지 않았고 사용자 또는 공용 계정 책임자가 퇴사했다.
+    // 사람의 퇴사 여부가 드러나므로 **회수 대기 묶음을 보는 사람(모든 계정 조회)에게만** 싣는다 — 그 소프트웨어의
+    // 관리 책임자는 계정 표를 보지만 회수 대기는 보지 않는다(account-list 의 `canReadAllAccounts`)
+    reclaim: !canReadAllAccounts(ctx) || r.status === 'RELEASED' ? null
+      : r.person?.status === 'LEFT' ? 'HOLDER_LEFT'
+      : r.isShared && r.sharedAccountResponsible?.status === 'LEFT' ? 'RESPONSIBLE_LEFT'
+      : null,
     ...(r.isShared
       ? {
           shared: {
