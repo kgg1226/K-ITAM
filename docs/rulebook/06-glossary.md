@@ -407,7 +407,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `retainUntil` | 파기 예정일 |
 | `revertedAt` | 되돌린 시각 |
 | `revertedBy` | 되돌린 사람 |
-| `role` | 역할 |
+| `role` | 사용자 종류 |
 | `rowCount` | 줄 수 |
 | `scope` | 범위 |
 | `seatTotal` | 좌석 수 |
@@ -453,6 +453,23 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `updatedBy` |
 | `version` |
 
+### 열거값의 축
+
+(2026-11-28, 03-decisions 13-27) 항목별 표 · 한 줄에서 아래 칸의 값은 아래 "상태값" 표의 **화면의 말**로 보인다(예: `person` · `status` 의 `LEFT` → 퇴사). 같은 칸 이름이라도 대상마다 축이 다르므로 대상 · 칸 둘로 찾는다. 표에 없는 칸의 값과, 화면의 말이 `—` 인 값은 기록된 그대로 보인다. 내보내기(CSV)는 원값이다. `tests/arch/change-words.test.ts` 가 이 표와 "상태값" 표 · 코드를 맞댄다 — 축이 "상태값" 표에 있는가, 같은 대상 · 칸이 두 번 없는가.
+
+| 대상 | 칸 | 축 |
+|---|---|---|
+| `account_request` | `kind` | `AccountRequestKind` |
+| `account_request` | `source` | `AccountRequestSource` |
+| `account_request` | `status` | `AccountRequestStatus` |
+| `contract` | `cycle` | `ContractCycle` |
+| `export_snapshot` | `origin` | `ExportOrigin` |
+| `import_batch` | `status` | `ImportStatus` |
+| `person` | `status` | `PersonStatus` |
+| `software` | `type` | `SoftwareType` |
+| `software_account` | `status` | `AccountStatus` |
+| `user` | `role` | `Role` |
+
 ## 상태값
 
 enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **값마다 화면의 말과 뜻을 적는다.** 화면에 나오지 않는 값은 화면의 말에 `—` 를 적는다. 이 표가 정본이고 `tests/arch/glossary.test.ts` 가 스키마의 enum(값이 빠짐없이 같은가)과 화면 라벨(말이 같은가)을 맞댄다.
@@ -476,6 +493,8 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `PersonStatus` | `ACTIVE` | 재직 | 일하고 있다 |
 | `PersonStatus` | `ON_LEAVE` | 휴직 | 쉬는 중이고 돌아온다. 자산과 계정을 그대로 둔다 |
 | `PersonStatus` | `LEFT` | 퇴사 | 떠났다. 파기 전에는 최고 관리자가 사유를 적고 재직으로 되돌릴 수 있다(R-23). 파기한 뒤에는 되돌리지 않는다 |
+| `Role` | `SUPERADMIN` | 최고 관리자 | 시스템의 모든 것을 관리하는 로그인 계정이다(위 "사용자 종류"). Prisma enum 이 아니라 `user.role` 문자열 칸이고, 값의 정본은 코드의 `Role` 타입이다 |
+| `Role` | `USER` | 일반 사용자 | 아무 관리 권한도 없는 로그인 계정이다. 할 수 있는 일은 권한 그룹 · 개별 권한으로 정해진다 |
 | `ChangeAction` | `CREATE` | 생성 | 새로 만들었다 |
 | `ChangeAction` | `UPDATE` | 편집 | 있는 것을 고쳤다 |
 | `ChangeAction` | `DELETE` | 삭제 | 지웠다 |
