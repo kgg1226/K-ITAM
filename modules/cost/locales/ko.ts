@@ -52,11 +52,12 @@ export const ko = {
     OUTSIDE_PERIOD: '계약 기간 밖',
   },
   offRuleNote: '규칙이 만든 금액과 다른 달이 있습니다. 결제가 붙어 있어 지우지 않고 남겼습니다.',
-  onetimeOnly: '일회성만',
-  excludeOnetime: '일회성 제외',
   // 목록 필터 버튼(03-decisions 13-3 · 13-5) — 좌석 초과 · 좌석 한도 도달은 common 의 좌석 상태 말을 쓴다
   filterRenewSoon: '갱신 임박',
   filterIdleSeats: '빈 좌석 많음',
+  // 결과 문장의 줄 이름(R-36) — 조사까지 붙인다
+  sentenceType: '종류가',
+  sentenceCycle: '주기가',
   filterLive: '진행 중',
   filterRenew60: '60일 안 갱신',
 
@@ -95,7 +96,8 @@ export const ko = {
   onetimeHelp: '환산액 중 한 번만 나가는 몫.',
   fieldFrom: '시작 달',
   fieldTo: '끝 달',
-  onetimeFilter: '일회성',
+  /** 비용 화면의 주기 버튼 줄(13-9, R-36) — 연간 · 월간 · 일회성 */
+  cycleFilter: '주기',
   byMonth: '달별',
   fxApplied: '외화 계약의 적용 환율',
   fxAppliedHelp: '숫자만 보면 왜 그 금액인지 알 수 없습니다. 어느 날 환율을 썼는지 함께 적습니다.',

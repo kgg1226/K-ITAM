@@ -4,34 +4,36 @@ import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { AutoFilter } from '@/core/ui/auto-filter'
-import { StatusFilter } from '@/core/ui/status-filter'
+import { HiddenKeep, StatusFilter } from '@/core/ui/status-filter'
+import { CheckMenu } from '@/core/ui/check-menu'
+import { filterSentence, listOf, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
 import { Pager } from '@/core/ui/pager'
 import { pageParam, sizeParam } from '@/core/domain/page-range'
 import { canRegisterAsset, canSeeField } from '@/core/domain/auth/policy'
 import { listLeafClasses } from '@/modules/classification/reads'
 import { listAssignablePeople, listOrgOptions } from '@/modules/directory/reads'
 import {
-  ASSET_PAGE_SIZE, ASSET_PAGE_SIZES, countAssetsByStatus, listAssetPage, type AssetFilter, type DateWindow,
+  ASSET_PAGE_SIZE, ASSET_PAGE_SIZES, countAssetsByStatus, listAssetPage, type AssetButton, type AssetFilter, type DateWindow,
 } from '../service'
-import type { OpStatus } from '../dto'
 import { AssetTable } from './asset-table'
 import { managerText } from '@/core/locales/ko'
 import { ko } from '../locales/ko'
 import { fields } from '../visibility'
 
-const OPS: OpStatus[] = ['IN_USE', 'WIPE_REQUIRED', 'IN_STOCK', 'REPAIR', 'DISPOSED']
 const WINDOWS: DateWindow[] = ['month', 'past']
 /** 필터 버튼의 값과 순서(03-decisions 13-2) — 전체(값 없음) · 사용 중 · 재고 · 초기화 필요 · 수리 중 · 분실 · 폐기 */
-const BUTTONS = ['IN_USE', 'IN_STOCK', 'WIPE_REQUIRED', 'REPAIR', 'LOST', 'DISPOSED'] as const
-type Button = (typeof BUTTONS)[number]
+const BUTTONS: readonly AssetButton[] = ['IN_USE', 'IN_STOCK', 'WIPE_REQUIRED', 'REPAIR', 'LOST', 'DISPOSED']
 
 type Query = {
-  classId?: string
-  /** 필터 버튼(13-2). 대시보드 · 오늘 할 일 카드가 예전에 쓰던 `opStatus` 도 같은 뜻으로 받는다 */
-  status?: string
-  opStatus?: string
-  holderId?: string
-  orgId?: string
+  /** 분류 · 사용자 · 조직은 여럿 고른다(R-36) — `classId=a&classId=b`. 값이 하나뿐인 줄이라 늘 OR */
+  classId?: QueryValue
+  /** 필터 버튼(13-2), 여럿 고른다(R-36). 대시보드 · 오늘 할 일 카드가 예전에 쓰던 `opStatus` 도 같은 뜻으로 받는다 */
+  status?: QueryValue
+  /** 필터 버튼 줄의 묶음 — `and` 면 AND("사용 중 AND 분실"), 없으면 OR */
+  statusOp?: QueryValue
+  opStatus?: QueryValue
+  holderId?: QueryValue
+  orgId?: QueryValue
   warranty?: string
   eol?: string
   auditUnchecked?: string
@@ -69,12 +71,15 @@ export default async function AssetListPage(props: {
     seeHolder ? listOrgOptions(ctx) : Promise.resolve([]),
   ])
 
-  // 버튼 밖의 조건 — 목록과 건수가 같은 것을 쓴다(04-ui "필터 버튼": 같은 조건 · 같은 권한)
-  const status: Button | undefined = pick(q.status, BUTTONS) ?? pick(q.opStatus, OPS)
+  // 버튼 밖의 조건 — 목록과 건수가 같은 것을 쓴다(04-ui "필터 버튼": 같은 조건 · 같은 권한).
+  // 여러 개 고르기(R-36) — 분류 · 사용자 · 조직은 값이 하나뿐인 줄(OR 잠금), 필터 버튼 줄은 겹칠 수 있다(OR · AND)
+  const statuses = pickMany(listOf(q.status).length > 0 ? q.status : q.opStatus, BUTTONS)
+  const statusOp = pickOp(q.statusOp, true)
+  const classIds = pickMany(q.classId, classes.map((c) => c.id))
+  const holderIds = pickMany(q.holderId, people.map((p) => p.id))
+  const orgIds = pickMany(q.orgId, orgs.map((o) => o.id))
   const filter: AssetFilter = {
-    classId: pick(q.classId, classes.map((c) => c.id)),
-    holderId: pick(q.holderId, people.map((p) => p.id)),
-    orgId: pick(q.orgId, orgs.map((o) => o.id)),
+    classIds, holderIds, orgIds,
     warranty: pick(q.warranty, WINDOWS),
     eol: pick(q.eol, WINDOWS),
     auditUnchecked: q.auditUnchecked === '1' || undefined,
@@ -83,21 +88,35 @@ export default async function AssetListPage(props: {
     q: q.q?.trim() || undefined,
   }
   const [list, counts] = await Promise.all([
-    listAssetPage(ctx, {
-      ...filter,
-      ...(status === 'LOST' ? { lost: true } : status ? { opStatus: status } : {}),
-    }, pageParam(q.page), sizeParam(q.size, ASSET_PAGE_SIZES, ASSET_PAGE_SIZE)),
+    listAssetPage(ctx, { ...filter, statuses, statusOp }, pageParam(q.page), sizeParam(q.size, ASSET_PAGE_SIZES, ASSET_PAGE_SIZE)),
     countAssetsByStatus(ctx, filter),
   ])
   const { rows, total, range, size } = list
   // 거르기 조건 — 바뀌면 고른 행이 풀린다(표의 열쇠). 쪽 · 쪽 크기는 여기 없다 — 넘겨도 고른 행이 남는다(13-13)
   const keep = {
-    classId: q.classId, holderId: q.holderId, orgId: q.orgId, warranty: q.warranty, eol: q.eol,
+    classId: classIds, holderId: holderIds, orgId: orgIds, warranty: q.warranty, eol: q.eol,
     auditUnchecked: q.auditUnchecked, managerLeft: q.managerLeft, q: q.q,
   }
+  // 필터 버튼 줄의 고른 값 — 고르기 칸 · 쪽 이동이 들고 간다. 묶음은 고른 값이 있을 때만
+  const statusKeep = { status: statuses, statusOp: statuses.length > 0 && statusOp === 'and' ? 'and' : undefined }
   // 쪽 크기는 거르기를 바꿔도 들고 간다. 기본값이면 주소에서 뺀다
   const sizeKeep = size !== ASSET_PAGE_SIZE ? String(size) : undefined
-  const buttonLabel = (b: Button) => (b === 'LOST' ? ko.incidentStatus.LOST! : ko.opStatus[b]!)
+  const buttonLabel = (b: AssetButton) => (b === 'LOST' ? ko.incidentStatus.LOST! : ko.opStatus[b]!)
+  const nameOf = <T extends { id: string }>(xs: T[], label: (x: T) => string) => (ids: string[]) =>
+    ids.map((id) => label(xs.find((x) => x.id === id)!))
+  // 결과 문장(13-7) — 표 위 한 줄, 고른 조건을 AND · OR 그대로
+  const windowText = (w: string | undefined): string[] => (w === 'month' ? [ko.windowMonth] : w === 'past' ? [ko.windowPast] : [])
+  const sentence = filterSentence([
+    { labels: statuses.map(buttonLabel), op: statusOp },
+    { subject: ko.sentenceClass, labels: nameOf(classes, (c) => c.name)(classIds), op: 'or' },
+    { subject: ko.sentenceHolder, labels: nameOf(people, (p) => p.name)(holderIds), op: 'or' },
+    { subject: ko.sentenceOrg, labels: nameOf(orgs, (o) => o.path)(orgIds), op: 'or' },
+    { subject: ko.sentenceWarranty, labels: windowText(filter.warranty), op: 'or' },
+    { subject: ko.sentenceEol, labels: windowText(filter.eol), op: 'or' },
+    { labels: filter.auditUnchecked ? [ko.filterAudit] : [], op: 'or' },
+    { labels: filter.managerLeft ? [managerText.left] : [], op: 'or' },
+    { subject: ko.sentenceSearch, labels: filter.q ? [`"${filter.q}"`] : [], op: 'or' },
+  ], total)
 
   return (
     <section className="assets">
@@ -109,45 +128,30 @@ export default async function AssetListPage(props: {
       />
 
       {/*
-        필터 버튼(03-decisions 13-2) — "전체" 는 폐기를 포함한다. 0건인 버튼은 맨 끝 ⋯ 안으로 접고, 고른 버튼은 0건이어도 줄에 남긴다.
-        한 번에 하나만 고른다(13-7 전까지)
+        필터 버튼(03-decisions 13-2 · 13-7) — "전체" 는 폐기를 포함한다. 0건인 버튼은 맨 끝 ⋯ 안으로 접고, 고른 버튼은 0건이어도 줄에 남긴다.
+        여럿 고르고 줄 끝에서 OR · AND 를 바꾼다 — 운영 상태와 분실이 겹친다("사용 중 AND 분실")
       */}
       <StatusFilter
-        path={`/${locale}/assets`} param="status" current={status ?? null} keep={{ ...keep, size: sizeKeep }} label={ko.colOpStatus} collapseEmpty
+        path={`/${locale}/assets`} param="status" selected={statuses} op={statusOp} overlappable
+        keep={{ ...keep, size: sizeKeep }} label={ko.colOpStatus} collapseEmpty
         items={[
           { value: null, label: ko.filterAll, count: counts.total },
           ...BUTTONS.map((b) => ({ value: b, label: buttonLabel(b), count: counts[b] })),
         ]}
       />
 
-      {/* 고르면 곧바로 거른다 — "조회" 버튼 없음(03-decisions S-1). 운영 상태 · 사고 상태는 위 필터 버튼이 맡는다 */}
+      {/* 고르면 곧바로 거른다 — "조회" 버튼 없음(03-decisions S-1). 체크 펼침 목록은 닫을 때 거른다. 운영 상태 · 사고 상태는 위 필터 버튼이 맡는다 */}
       <AutoFilter className="assets__filter" label={ko.listTitle}>
         {/* 고른 필터 버튼을 들고 간다 — 고르기 칸을 바꿔도 버튼이 풀리지 않게 */}
-        {status && <input type="hidden" name="status" value={status} />}
-        {sizeKeep && <input type="hidden" name="size" value={sizeKeep} />}
-        <div>
-          <label htmlFor="classId">{ko.colClass}</label>
-          <select id="classId" name="classId" defaultValue={q.classId ?? ''}>
-            <option value="">{ko.filterAll}</option>
-            {classes.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}
-          </select>
-        </div>
+        <HiddenKeep keep={{ ...statusKeep, size: sizeKeep }} />
+        <CheckMenu name="classId" label={ko.colClass} allLabel={ko.filterAll} selected={classIds}
+          options={classes.map((c) => ({ value: c.id, label: `${c.name} (${c.code})` }))} />
         {seeHolder && (
           <>
-            <div>
-              <label htmlFor="holderId">{ko.filterHolder}</label>
-              <select id="holderId" name="holderId" defaultValue={q.holderId ?? ''}>
-                <option value="">{ko.filterAll}</option>
-                {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="orgId">{ko.filterOrg}</label>
-              <select id="orgId" name="orgId" defaultValue={q.orgId ?? ''}>
-                <option value="">{ko.filterAll}</option>
-                {orgs.map((o) => <option key={o.id} value={o.id}>{o.path}</option>)}
-              </select>
-            </div>
+            <CheckMenu name="holderId" label={ko.filterHolder} allLabel={ko.filterAll} selected={holderIds}
+              options={people.map((p) => ({ value: p.id, label: p.name }))} />
+            <CheckMenu name="orgId" label={ko.filterOrg} allLabel={ko.filterAll} selected={orgIds}
+              options={orgs.map((o) => ({ value: o.id, label: o.path }))} />
           </>
         )}
         <div>
@@ -183,19 +187,21 @@ export default async function AssetListPage(props: {
         </div>
       </AutoFilter>
 
+      {sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}
+
       {/*
         행 선택 · 일괄 처리 막대(S-5 · 13-10 · 13-13). 열쇠는 거르기 조건만 — 거르기를 바꾸면 선택이 풀리고,
         쪽 · 쪽 크기를 바꾸면 같은 표가 다시 그려져 고른 행이 남는다. 처리 뒤 그 쪽이 비어도 결과를 보이도록 표는 늘 둔다
       */}
       <AssetTable
-        key={JSON.stringify({ ...keep, status })}
+        key={JSON.stringify({ ...keep, ...statusKeep })}
         rows={rows} locale={locale}
         people={seeHolder ? people.map((p) => ({ id: p.id, name: p.name })) : null}
       />
       {/* 쪽 이동 · 쪽 크기(S-5 · 13-13) — 필터 버튼 건수는 쪽과 관계없이 전체다 */}
       <Pager
         path={`/${locale}/assets`} range={range} total={total}
-        keep={{ ...keep, status: status ?? undefined, size: sizeKeep }}
+        keep={{ ...keep, ...statusKeep, size: sizeKeep }}
         sizes={ASSET_PAGE_SIZES} size={size} defaultSize={ASSET_PAGE_SIZE}
       />
     </section>

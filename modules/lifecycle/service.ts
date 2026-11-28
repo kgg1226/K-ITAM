@@ -30,6 +30,7 @@ import type {
 } from './dto'
 import { actionsFor, daysUntil, disposeMismatch } from './rules'
 import { pageRange, sizeParam } from '@/core/domain/page-range'
+import type { FilterOp } from '@/core/domain/multi-filter'
 import { fields, holderOf, pickName } from './visibility'
 import { ko } from './locales/ko'
 
@@ -99,7 +100,20 @@ export type AssetFilter = {
    * 분실 필터 버튼(03-decisions 13-2) — 사고 상태가 `NONE` 이 아닌 자산(분실 의심 · 조사 중 · 분실). 의심 단계부터 보여야 놓치지 않는다.
    */
   lost?: boolean
+  /**
+   * **필터 버튼 여럿**(03-decisions 13-7, R-36) — 운영 상태와 분실. 운영 상태와 분실은 겹치므로("사용 중 AND 분실") 줄의 묶음을
+   * `statusOp` 로 고른다(기본 OR). 운영 상태끼리의 AND 는 늘 0건이다 — 한 자산은 운영 상태를 하나만 가진다.
+   */
+  statuses?: AssetButton[]
+  statusOp?: FilterOp
+  /** 분류 · 사용자 · 조직을 여럿 고른 것(R-36) — 값이 하나뿐인 줄이라 늘 OR 다. 하나만 받던 `classId` 등과 함께 오면 둘 다 걸린다(AND) */
+  classIds?: string[]
+  holderIds?: string[]
+  orgIds?: string[]
 }
+
+/** 자산 목록의 필터 버튼 값(03-decisions 13-2) — 운영 상태 다섯과 분실 */
+export type AssetButton = OpStatus | 'LOST'
 
 /** 자산 목록의 필터 버튼이 세는 것(03-decisions 13-2). `total` 은 "전체" — 폐기를 포함한다. */
 export type AssetStatusCounts = Record<'total' | OpStatus | 'LOST', number>
@@ -130,15 +144,36 @@ function dateFilter(w: DateWindow | undefined): Prisma.DateTimeNullableFilter | 
 function visibleFilter(ctx: Ctx, f: AssetFilter): { f: AssetFilter; serial: boolean } {
   const holder = canSeeField(ctx, fields.holder)
   return {
-    f: holder ? f : { ...f, holderId: undefined, orgId: undefined },
+    f: holder ? f : { ...f, holderId: undefined, orgId: undefined, holderIds: undefined, orgIds: undefined },
     serial: canSeeField(ctx, fields.serial),
   }
+}
+
+/** 필터 버튼 하나의 조건 — 분실은 사고 상태, 나머지는 운영 상태 */
+function buttonWhere(b: AssetButton): Prisma.AssetWhereInput {
+  return b === 'LOST' ? { incidentStatus: { not: 'NONE' } } : { opStatus: b }
+}
+
+/**
+ * 여러 개 고른 줄(R-36) — 한 줄 안은 OR(기본) 또는 AND, 줄과 줄 사이는 AND. 고른 것이 없는 줄은 걸지 않는다.
+ * 목록 · 건수 · 쪽 구분이 이 하나를 지난다(04-ui "같은 조건 · 같은 권한").
+ */
+function multiWhere(f: AssetFilter): Prisma.AssetWhereInput[] {
+  const out: Prisma.AssetWhereInput[] = []
+  const buttons = (f.statuses ?? []).map(buttonWhere)
+  if (buttons.length > 0) out.push(f.statusOp === 'and' ? { AND: buttons } : { OR: buttons })
+  if (f.classIds?.length) out.push({ classId: { in: f.classIds } })
+  if (f.holderIds?.length) out.push({ holderId: { in: f.holderIds } })
+  if (f.orgIds?.length) out.push({ holder: { orgId: { in: f.orgIds } } })
+  return out
 }
 
 function where(f: AssetFilter, searchSerial: boolean): Prisma.AssetWhereInput {
   const warranty = dateFilter(f.warranty)
   const eol = dateFilter(f.eol)
+  const multi = multiWhere(f)
   return {
+    ...(multi.length > 0 ? { AND: multi } : {}),
     ...(f.classId ? { classId: f.classId } : {}),
     ...(f.opStatus ? { opStatus: f.opStatus } : {}),
     ...(f.incidentStatus ? { incidentStatus: f.incidentStatus } : f.lost ? { incidentStatus: { not: 'NONE' as const } } : {}),
@@ -281,11 +316,13 @@ export async function listDisposedAssets(
 
 /**
  * 자산 목록 필터 버튼의 건수(03-decisions 13-2). **목록과 같은 조건 · 같은 권한**으로 센다 — 같은 `visibleFilter` · `where` 를
- * 지나고, 버튼이 바꾸는 축(운영 상태 · 분실)만 뺀다. "전체" 는 폐기를 포함하고, 분실은 운영 상태와 겹친다(사용 중이면서 분실 의심).
+ * 지나고, 버튼이 바꾸는 축(운영 상태 · 분실)만 뺀다. 버튼마다 **그 버튼 하나만 골랐을 때**의 수다(다른 줄 조건은 걸린 채, R-36). "전체" 는 폐기를 포함하고, 분실은 운영 상태와 겹친다(사용 중이면서 분실 의심).
  */
 export async function countAssetsByStatus(ctx: Ctx, filter: AssetFilter = {}): Promise<AssetStatusCounts> {
   requireRead(ctx)
-  const { f, serial } = visibleFilter(ctx, { ...filter, opStatus: undefined, incidentStatus: undefined, lost: undefined })
+  const { f, serial } = visibleFilter(ctx, {
+    ...filter, opStatus: undefined, incidentStatus: undefined, lost: undefined, statuses: undefined, statusOp: undefined,
+  })
   const base = where(f, serial)
   const [byOp, lost] = await Promise.all([
     prisma.asset.groupBy({ by: ['opStatus'], where: base, _count: { _all: true } }),

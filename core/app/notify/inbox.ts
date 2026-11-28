@@ -52,9 +52,17 @@ function requireInbox(ctx: Ctx) {
  * 알림함 필터 버튼의 건수(03-decisions 13-5) — 전체 · 안 읽음. **목록과 같은 조건**(자기 줄 · 고른 종류)으로 센다.
  * 머리의 "안 읽음 n" 은 종류와 무관한 전체 수라 `listInbox` 의 `unread` 를 그대로 쓴다.
  */
-export async function countInbox(ctx: Ctx, f: { kind?: NotifyKind } = {}): Promise<{ total: number; unread: number }> {
+/** 종류 거르기 — 하나(`kind`) 또는 여럿(`kinds`, R-36 — 한 알림은 종류가 하나라 늘 OR). 목록 · 건수가 같은 것을 쓴다 */
+function kindWhere(f: { kind?: NotifyKind; kinds?: NotifyKind[] }) {
+  if (f.kind) return { notification: { kind: f.kind } }
+  return f.kinds?.length ? { notification: { kind: { in: f.kinds } } } : {}
+}
+
+export async function countInbox(
+  ctx: Ctx, f: { kind?: NotifyKind; kinds?: NotifyKind[] } = {},
+): Promise<{ total: number; unread: number }> {
   requireInbox(ctx)
-  const where = { userId: ctx.userId, ...(f.kind ? { notification: { kind: f.kind } } : {}) }
+  const where = { userId: ctx.userId, ...kindWhere(f) }
   const [total, unread] = await Promise.all([
     prisma.notificationInbox.count({ where }),
     prisma.notificationInbox.count({ where: { ...where, readAt: null } }),
@@ -64,7 +72,7 @@ export async function countInbox(ctx: Ctx, f: { kind?: NotifyKind } = {}): Promi
 
 export async function listInbox(
   ctx: Ctx,
-  f: { unreadOnly?: boolean; kind?: NotifyKind } = {},
+  f: { unreadOnly?: boolean; kind?: NotifyKind; kinds?: NotifyKind[] } = {},
 ): Promise<InboxDto> {
   requireInbox(ctx)
   const [rows, unread] = await Promise.all([
@@ -72,7 +80,7 @@ export async function listInbox(
       where: {
         userId: ctx.userId,
         ...(f.unreadOnly ? { readAt: null } : {}),
-        ...(f.kind ? { notification: { kind: f.kind } } : {}),
+        ...kindWhere(f),
       },
       select: {
         id: true,

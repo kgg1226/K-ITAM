@@ -1,5 +1,8 @@
 import Link from 'next/link'
 import { countText } from '@/core/domain/money-view'
+import {
+  appendKeep, encodeSelection, opParam, toggled, type FilterOp, type QueryKeep,
+} from '@/core/domain/multi-filter'
 import { common } from '@/core/locales/ko'
 import { MoreMenu } from './more-menu'
 import { splitFilterItems, type StatusItem } from './filter-items'
@@ -7,47 +10,58 @@ import { splitFilterItems, type StatusItem } from './filter-items'
 export type { StatusItem } from './filter-items'
 
 /**
- * **필터 버튼 줄 하나**(03-decisions S-1 1안 · ⑬, step-U U-12a) — 건수가 붙은 버튼, 누르면 곧바로 거른다("적용" 없음).
+ * **필터 버튼 줄 하나**(03-decisions S-1 1안 · ⑬ · 13-7, step-U U-12a, R-36) — 건수가 붙은 버튼, 누르면 곧바로 거른다("적용" 없음).
  * 링크라서 스크립트 없이도 동작하고, 다른 거르기 조건(`keep`)은 그대로 들고 간다. 쪽 번호(`page`)는 버린다 — 걸러진 목록의 1쪽부터 본다.
  * 모든 목록 화면이 이 조각을 쓴다(완료 조건 3-1). 조각 이름은 예전 "상태 버튼" 때의 `StatusFilter` 그대로다(⑬).
  *
- * **한 번에 하나만 고른다** — 여러 개 고르기는 03-decisions 13-7 이 정해지면 새 지적으로 내린다.
+ * **여러 개를 고른다**(13-7) — 누르면 그 값을 넣거나 빼고, "전체"(값이 null 인 버튼)는 그 줄에서 고른 것을 모두 푼다.
+ * 줄 끝에 **OR · AND 전환**을 그린다. 한 건이 두 값을 함께 가질 수 있는 줄(`overlappable`)만 AND 로 바꿀 수 있고, 값이 하나뿐인 줄은
+ * OR 로 잠근 채 보인다 — AND 면 늘 0건이다. 버튼의 건수는 **그 버튼 하나만 골랐을 때**의 수다(다른 줄 조건은 걸린 채) — 부르는 쪽이 센다.
  *
+ * - `defaults` · `emptyToken` — 기본으로 골라진 값이 있는 줄(계정의 "확인 필요")은 기본과 같으면 주소에서 빼고, 다 풀면 `emptyToken` 을 적는다.
  * - `collapseEmpty` — 0건인 버튼을 맨 끝 ⋯ 안으로 접는다(자산 목록만, 13-2). ⋯ 안의 줄도 누르면 곧바로 거르고, 고른 버튼은 접지 않는다.
- * - `clearable` — 고른 버튼을 한 번 더 누르면 풀린다. "전체" 버튼이 없는 줄(비용의 일회성 제외 · 일회성만, 13-5)에 쓴다.
  */
 export function StatusFilter({
-  path, param, current, items, keep, label, collapseEmpty = false, clearable = false,
+  path, param, selected, items, keep, label, op = 'or', overlappable = false,
+  defaults, emptyToken, collapseEmpty = false,
 }: {
   /** 화면 주소(`/ko/assets` 처럼 언어 포함) */
   path: string
-  /** 이 버튼들이 바꾸는 검색 조건 이름(`status` 같은 것) */
+  /** 이 버튼들이 바꾸는 검색 조건 이름(`status` 같은 것). 묶음은 `<이름>Op` */
   param: string
-  current: string | null
+  /** 지금 고른 값(기본이 적용된 뒤) */
+  selected: readonly string[]
   items: StatusItem[]
   /** 그대로 들고 갈 다른 검색 조건 */
-  keep: Record<string, string | undefined>
+  keep: QueryKeep
   /** 화면 읽기 프로그램이 읽을 묶음 이름 */
   label: string
+  /** 지금 줄의 묶음 */
+  op?: FilterOp
+  /** 한 건이 두 값을 함께 가질 수 있는 줄 — AND 로 바꿀 수 있다. 아니면 OR 로 잠근다 */
+  overlappable?: boolean
+  defaults?: readonly string[]
+  emptyToken?: string
   collapseEmpty?: boolean
-  clearable?: boolean
 }) {
-  const href = (value: string | null) => {
-    const q = new URLSearchParams()
-    for (const [k, v] of Object.entries(keep)) if (k !== param && k !== 'page' && v) q.set(k, v)
-    if (value !== null) q.set(param, value)
+  const order = items.flatMap((it) => (it.value === null ? [] : [it.value]))
+  const href = (next: readonly string[], nextOp: FilterOp) => {
+    const q = appendKeep(new URLSearchParams(), keep, [param, opParam(param), 'page'])
+    for (const v of encodeSelection(next, { defaults, emptyToken })) q.append(param, v)
+    // 묶음은 고른 값이 있을 때만 적는다 — 다 풀면 OR 로 돌아간다
+    if (overlappable && nextOp === 'and' && next.length > 0) q.set(opParam(param), 'and')
     const s = q.toString()
     return s ? `${path}?${s}` : path
   }
-  // 고른 버튼을 다시 누르면 풀리는 줄이면 그 버튼은 조건을 뺀 주소로 간다
-  const target = (it: StatusItem) => href(clearable && it.value === current ? null : it.value)
-  const { shown, folded } = splitFilterItems(items, current, collapseEmpty)
+  const target = (it: StatusItem) => href(it.value === null ? [] : toggled(selected, it.value, order), op)
+  const isOn = (it: StatusItem) => (it.value === null ? selected.length === 0 : selected.includes(it.value))
+  const { shown, folded } = splitFilterItems(items, selected, collapseEmpty)
   return (
     <nav className="status-filter" aria-label={label}>
       {shown.map((it) => {
-        const on = it.value === current
+        const on = isOn(it)
         return (
-          <Link key={it.value ?? '*'} href={target(it)} className={on ? 'status-btn status-btn--on' : 'status-btn'} aria-current={on ? 'page' : undefined}>
+          <Link key={it.value ?? '*'} href={target(it)} className={on ? 'status-btn status-btn--on' : 'status-btn'} aria-current={on ? 'true' : undefined}>
             {it.label}
             <span className="status-btn__count num">{countText(it.count)}</span>
           </Link>
@@ -60,6 +74,43 @@ export function StatusFilter({
           items={folded.map((it) => ({ label: `${it.label} ${countText(it.count)}`, href: target(it) }))}
         />
       )}
+      <OpToggle label={label} op={op} locked={!overlappable} orHref={href(selected, 'or')} andHref={href(selected, 'and')} />
     </nav>
   )
+}
+
+/**
+ * 줄 끝의 **OR · AND 전환**(13-7). 말은 AND · OR 그대로 쓰고 처음 보이는 곳에 뜻을 붙인다(06-glossary) — 단추의 이름이 뜻까지 읽는다.
+ * 잠근 줄은 AND 를 누를 수 없게 그린다(전환을 잠근 채 보임).
+ */
+export function OpToggle({ label, op, locked, orHref, andHref }: {
+  label: string
+  op: FilterOp
+  locked: boolean
+  orHref?: string
+  andHref?: string
+}) {
+  const t = common.filterOp
+  return (
+    <span className={locked ? 'op-toggle op-toggle--locked' : 'op-toggle'} role="group" aria-label={`${label} ${t.group}`}
+      title={locked ? t.lockedHelp : t.help}>
+      {locked || !orHref || !andHref ? (
+        <>
+          <span className="op-toggle__btn op-toggle__btn--on" aria-label={t.orName}>OR</span>
+          <span className="op-toggle__btn" aria-disabled="true" aria-label={t.andLockedName}>AND</span>
+        </>
+      ) : (
+        <>
+          <Link href={orHref} className={op === 'or' ? 'op-toggle__btn op-toggle__btn--on' : 'op-toggle__btn'} aria-current={op === 'or' ? 'true' : undefined} aria-label={t.orName}>OR</Link>
+          <Link href={andHref} className={op === 'and' ? 'op-toggle__btn op-toggle__btn--on' : 'op-toggle__btn'} aria-current={op === 'and' ? 'true' : undefined} aria-label={t.andName}>AND</Link>
+        </>
+      )}
+    </span>
+  )
+}
+
+/** 거르기 폼이 다른 줄의 고른 값을 들고 가는 숨은 칸들 — 값 목록은 칸을 되풀이한다(`status=a&status=b`) */
+export function HiddenKeep({ keep }: { keep: QueryKeep }) {
+  const pairs = [...appendKeep(new URLSearchParams(), keep).entries()]
+  return <>{pairs.map(([k, v], i) => <input key={`${k}-${i}`} type="hidden" name={k} value={v} />)}</>
 }

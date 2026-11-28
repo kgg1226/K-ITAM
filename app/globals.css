@@ -2180,6 +2180,47 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 /* 0건인 버튼을 접어 둔 ⋯ — 필터 버튼과 같은 모양(13-2, 자산 목록) */
 .status-btn--more { cursor: pointer; font-size: 14px; letter-spacing: 1px; }
 .status-filter .pop--more { top: 36px; }
+/* 줄 끝의 OR · AND 전환(13-7, R-36) — 말은 그대로, 뜻은 단추 이름 · 풍선 도움말. 잠근 줄은 AND 를 흐리게 */
+.op-toggle {
+  display: inline-flex; align-items: center; height: 30px; margin-left: 4px;
+  border: 1px solid var(--bd2); border-radius: 999px; overflow: hidden; background: var(--bg);
+}
+.op-toggle__btn {
+  display: inline-flex; align-items: center; height: 100%; padding: 0 10px;
+  font-size: 11.5px; font-weight: 600; letter-spacing: .3px; color: var(--tx3); text-decoration: none;
+}
+.op-toggle__btn + .op-toggle__btn { border-left: 1px solid var(--bd2); }
+a.op-toggle__btn:hover { background: var(--hover); }
+.op-toggle__btn--on { background: var(--a50); color: var(--a900); }
+.op-toggle--locked .op-toggle__btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+
+/* 체크가 있는 펼침 목록(13-7, R-36, core/ui/check-menu.tsx) — 고르기 칸을 대신한다. 닫을 때 거른다 */
+.check-menu { position: relative; }
+.check-menu__label { display: block; font-size: 12.5px; color: var(--tx2); margin-bottom: 4px; }
+.check-menu__box { position: relative; }
+.check-menu__btn {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-width: 140px; max-width: 240px; height: 32px; padding: 0 8px;
+  border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx);
+  font-size: 13px; cursor: pointer; list-style: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.check-menu__btn::-webkit-details-marker { display: none; }
+.check-menu__btn::after { content: '▾'; font-size: 11px; color: var(--tx3); }
+.check-menu__box[open] .check-menu__btn { border-color: var(--a700); }
+.check-menu__panel {
+  position: absolute; z-index: 30; top: 36px; left: 0; min-width: 220px; max-width: 320px; max-height: 320px; overflow: auto;
+  padding: 8px; border: 1px solid var(--bd); border-radius: 8px; background: var(--bg); box-shadow: 0 8px 24px var(--shadow);
+}
+.check-menu__note { margin: 0 0 6px; padding: 0 4px 6px; border-bottom: 1px solid var(--bd); font-size: 11.5px; color: var(--tx3); word-break: keep-all; }
+.check-menu__panel .check-menu__item {
+  display: flex; align-items: center; gap: 8px; margin: 0; padding: 5px 4px; border-radius: 4px;
+  font-size: 13px; color: var(--tx); cursor: pointer;
+}
+.check-menu__panel .check-menu__item:hover { background: var(--hover); }
+.check-menu__item input { margin: 0; }
+
+/* 결과 문장(13-7, R-36) — 표 위 한 줄. AND · OR 그대로 */
+.filter-sentence { margin: 0 0 10px; font-size: 12.5px; color: var(--tx2); word-break: keep-all; }
 
 /* 즉시 반영 거르기 폼 — "적용" 버튼 없음(S-1, core/ui/auto-filter.tsx) */
 .auto-filter { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 0 0 16px; }

@@ -711,3 +711,46 @@ describe('계정 목록 필터 버튼 (03-decisions 13-4)', () => {
     expect(await countAccountsByView(asUser(a.id))).toEqual({ check: 0, all: 1, admin: 0 })
   })
 })
+
+describe('계정 목록 여러 개 고르기 (03-decisions 13-7, R-36)', () => {
+  it('할 일 줄은 OR · AND, 상태 · 소프트웨어는 여럿 고르면 OR, 줄과 줄 사이는 AND', async () => {
+    const { sw, full } = await figma()
+    const notion = await createSoftware(admin, { name: 'Notion', vendor: null, type: 'SAAS', note: null })
+    const a = await person('가')
+    const b = await person('나')
+    const c = await person('다')
+    const d = await person('라')
+    const plain = await assignAccount(admin, personal(sw.id, full.id, a.id))
+    // 퇴사자가 쓰던 계정 — 확인 필요
+    const left = await assignAccount(admin, personal(sw.id, full.id, b.id))
+    // 퇴사자가 쓰던 관리 전용 계정 — 확인 필요이면서 관리 전용(두 값이 겹친다)
+    const leftAdmin = await assignAccount(admin, personal(notion.id, null, b.id, { consumesSeat: false, isAdmin: true }))
+    // 관리 전용
+    const adminOnly = await assignAccount(admin, personal(sw.id, null, c.id, { consumesSeat: false, isAdmin: true }))
+    const released = await assignAccount(admin, personal(notion.id, null, d.id, { consumesSeat: false }))
+    const r = await prisma.softwareAccount.findUniqueOrThrow({ where: { id: released.id } })
+    await releaseAccount(admin, { id: released.id, version: r.version })
+    await markLeft(b.id)
+    const ids = async (f: Parameters<typeof listAccounts>[1]) => (await listAccounts(admin, f)).map((x) => x.id).sort()
+
+    // 할 일 줄 — OR(기본)는 하나라도, AND 는 둘 다
+    expect(await ids({ needsCheck: true, adminOnly: true })).toEqual([left.id, leftAdmin.id, adminOnly.id].sort())
+    expect(await ids({ needsCheck: true, adminOnly: true, viewOp: 'or' })).toEqual([left.id, leftAdmin.id, adminOnly.id].sort())
+    expect(await ids({ needsCheck: true, adminOnly: true, viewOp: 'and' })).toEqual([leftAdmin.id])
+    // 하나만 고른 줄은 묶음이 뜻이 없다
+    expect(await ids({ needsCheck: true, viewOp: 'and' })).toEqual([left.id, leftAdmin.id].sort())
+
+    // 상태 여럿 — 해제됨을 고르면 해제된 계정까지(기본은 해제됨 제외)
+    expect(await ids({ statuses: ['ACTIVE', 'SUSPENDED'] })).toEqual([plain.id, left.id, leftAdmin.id, adminOnly.id].sort())
+    expect(await ids({ statuses: ['ACTIVE', 'SUSPENDED', 'RELEASED'] })).toHaveLength(5)
+    expect(await ids({ statuses: ['RELEASED'] })).toEqual([released.id])
+
+    // 소프트웨어 여럿 — OR. 줄 사이 AND — 관리 전용 · AND 소프트웨어가 Notion
+    expect(await ids({ softwareIds: [sw.id, notion.id] })).toHaveLength(4)
+    expect(await ids({ adminOnly: true, softwareIds: [notion.id] })).toEqual([leftAdmin.id])
+
+    // 건수 — 버튼마다 그 버튼 하나만 골랐을 때, 다른 줄(소프트웨어)은 걸린 채
+    expect(await countAccountsByView(admin, { softwareIds: [notion.id] })).toEqual({ check: 1, all: 1, admin: 1 })
+    expect(await countAccountsByView(admin, { softwareIds: [sw.id], statuses: ['ACTIVE', 'SUSPENDED'] })).toEqual({ check: 1, all: 3, admin: 1 })
+  })
+})
