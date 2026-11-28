@@ -106,6 +106,15 @@ export const ko = {
   roleDefaults: '기본 라이선스',
   // 임직원 상세(screens.md, 단계 U-8)
   personBack: '임직원 목록',
+  // 머리의 주 버튼 + 더 보기(03-decisions ⑩ S-2, 정본 Ex06, U-12f)
+  personEdit: '정보 수정',
+  personEditTitle: '정보 수정',
+  personSaved: '저장했습니다.',
+  personToLeave: '휴직 처리',
+  personToActive: '재직 복귀',
+  personStatusGo: '바꾸기',
+  personStatusWarn: (to: 'ACTIVE' | 'ON_LEAVE') => (to === 'ON_LEAVE' ? '상태를 휴직으로 바꿉니다.' : '상태를 재직으로 돌립니다.'),
+  personActionClose: '닫기',
   personGrade: (g: number) => `보안 등급 ${g}등급`,
   personNoJob: '직무 없음',
   personNoOrg: '조직 없음',

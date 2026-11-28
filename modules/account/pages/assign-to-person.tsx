@@ -8,9 +8,22 @@ import { sendAssign } from './assign-send'
 /** `free` — 빈 좌석(좌석이 보이고 상한이 있을 때만, 단계 U-8). 0 이면 고를 때 상한을 넘긴다고 미리 알린다 */
 type SoftwareOpt = { id: string; name: string; plans: { id: string; name: string; free?: number | null }[] }
 
+/** 선택만일 때 줄 끝 — "{플랜} 외 n · 빈 좌석 n". 플랜이 없으면 "플랜 없음" */
+function planLabel(s: SoftwareOpt, planId: string): string {
+  const plan = s.plans.find((p) => p.id === planId)
+  if (!plan) return ko.noPlanOption
+  const name = s.plans.length > 1 ? ko.planMore(plan.name, s.plans.length - 1) : plan.name
+  return plan.free == null ? name : `${name} · ${ko.grantFree(plan.free)}`
+}
+
 /**
  * 한 사람에게 소프트웨어 여러 개를 한 번에 할당한다(04-usage-feedback 16). 계정 관리를 **사람으로 좁혔을 때**와
  * **임직원 상세**(단계 U-8 — 그 직무의 기본 라이선스가 "기본" 표시와 함께 미리 골라져 있다, `defaults`)에 나온다.
+ *
+ * **임직원 상세(`embedded`)는 선택만으로 부여한다**(03-decisions ⑩ S-8, U-12f) — 플랜은 직무 기본 플랜, 없으면 유일한 플랜,
+ * 여럿이면 첫 플랜(02-data-model `job_default_plan` 의 "비면 첫 플랜" 과 같은 규칙)이 붙고, 관리자 아님 · 플랜이 있으면 좌석 씀이다.
+ * 줄마다 붙을 플랜과 빈 좌석을 보이고, 이미 가진 소프트웨어는 고를 수 없다(같은 플랜이 되어 service 가 막는다).
+ * 계정 관리의 묶음은 지금처럼 플랜 · 관리자 · 좌석을 고른다.
  *
  * 소프트웨어마다 플랜을 고르고, 관리자 여부와 좌석 소비는 한 번에 정한다. 이미 계정이 있는 소프트웨어는
  * "계정 있음" 으로 적되 막지 않는다 — 다른 플랜은 허용된다. 같은 플랜이면 service 가 막고 그 소프트웨어만
@@ -31,6 +44,8 @@ export function AssignToPersonBlock({
   embedded?: boolean
 }) {
   const router = useRouter()
+  /** 선택만으로 부여(S-8) — 임직원 상세 */
+  const pickOnly = embedded
   const [open, setOpen] = useState(embedded)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -49,12 +64,16 @@ export function AssignToPersonBlock({
   const pickedIds = Object.keys(picked)
   // 처음 고를 때의 플랜은 첫 플랜이다. 좌석 소비가 기본으로 켜져 있어 플랜 없음이면 막힌다.
   const firstPlan = (s: SoftwareOpt) => s.plans[0]?.id ?? ''
+  /** 선택만일 때 붙을 플랜 — 직무 기본(이미 비면 첫 플랜으로 풀려 옴) → 첫 플랜(하나뿐이면 그 플랜) */
+  const planFor = (s: SoftwareOpt) => (pickOnly && defaults && s.id in defaults ? defaults[s.id] : firstPlan(s))
+  const held = (s: SoftwareOpt) => pickOnly && hasAccountIn.includes(s.id)
 
   function toggle(s: SoftwareOpt) {
+    if (held(s)) return
     setPicked((prev) => {
       const next = { ...prev }
       if (s.id in next) delete next[s.id]
-      else next[s.id] = firstPlan(s)
+      else next[s.id] = planFor(s)
       return next
     })
   }
@@ -63,7 +82,7 @@ export function AssignToPersonBlock({
   function pickShown() {
     setPicked((prev) => {
       const next = { ...prev }
-      for (const s of shown) if (!(s.id in next)) next[s.id] = firstPlan(s)
+      for (const s of shown) if (!(s.id in next) && !held(s)) next[s.id] = planFor(s)
       return next
     })
   }
@@ -82,8 +101,10 @@ export function AssignToPersonBlock({
     const overAt: string[] = []
     for (const s of software.filter((x) => x.id in picked)) {
       const planId = picked[s.id] || null
+      // 선택만이면 관리자 아님, 좌석은 플랜이 있을 때만 쓴다(플랜 없이 좌석을 쓰면 service 가 막는다)
       const r = await sendAssign({
-        softwareId: s.id, planId, personId: person.id, isAdmin, consumesSeat, loginId: null,
+        softwareId: s.id, planId, personId: person.id,
+        isAdmin: pickOnly ? false : isAdmin, consumesSeat: pickOnly ? planId !== null : consumesSeat, loginId: null,
       })
       const label = [s.name, s.plans.find((p) => p.id === planId)?.name].filter(Boolean).join(' · ')
       if (!r.ok) {
@@ -141,7 +162,16 @@ export function AssignToPersonBlock({
           ) : shown.length === 0 ? (
             <li className="empty">{ko.noSoftwareHit}</li>
           ) : (
-            shown.map((s) => (
+            shown.map((s) => pickOnly ? (
+              <li key={s.id} className={held(s) ? 'is-held' : undefined}>
+                <label className="inline-check">
+                  <input type="checkbox" checked={s.id in picked} disabled={held(s)} onChange={() => toggle(s)} />
+                  {s.name}{held(s) && <span className="assign__held"> — {ko.alreadyHeld}</span>}
+                </label>
+                {defaults && s.id in defaults && !held(s) && <span className="tag tag--pending">{ko.grantDefaultTag}</span>}
+                {!held(s) && <span className="assign__plan">{planLabel(s, planFor(s))}</span>}
+              </li>
+            ) : (
               <li key={s.id}>
                 <label className="inline-check">
                   <input type="checkbox" checked={s.id in picked} onChange={() => toggle(s)} />
@@ -168,16 +198,22 @@ export function AssignToPersonBlock({
         </ul>
       </fieldset>
 
-      <div className="inline-form">
-        <label className="inline-check">
-          <input type="checkbox" checked={isAdmin} onChange={(e) => setIsAdmin(e.target.checked)} />
-          {ko.colAdmin}
-        </label>
-        <label className="inline-check">
-          <input type="checkbox" checked={consumesSeat} onChange={(e) => setConsumesSeat(e.target.checked)} />
-          {ko.colSeat}
-        </label>
-        <button type="submit" className="btn btn--primary" disabled={busy}>
+      {overPicked.length > 0 && pickOnly && <p className="field-warn" role="status">{ko.grantOver(overPicked.join(', '))}</p>}
+
+      <div className={pickOnly ? 'assign__submit' : 'inline-form'}>
+        {!pickOnly && (
+          <>
+            <label className="inline-check">
+              <input type="checkbox" checked={isAdmin} onChange={(e) => setIsAdmin(e.target.checked)} />
+              {ko.colAdmin}
+            </label>
+            <label className="inline-check">
+              <input type="checkbox" checked={consumesSeat} onChange={(e) => setConsumesSeat(e.target.checked)} />
+              {ko.colSeat}
+            </label>
+          </>
+        )}
+        <button type="submit" className="btn btn--primary" disabled={busy || (pickOnly && pickedIds.length === 0)}>
           {embedded ? ko.grantSubmit(pickedIds.length) : ko.assign}
         </button>
         {!embedded && (
@@ -194,9 +230,9 @@ export function AssignToPersonBlock({
         )}
       </div>
 
-      {overPicked.length > 0 && <p className="field-warn" role="status">{ko.grantOver(overPicked.join(', '))}</p>}
+      {overPicked.length > 0 && !pickOnly && <p className="field-warn" role="status">{ko.grantOver(overPicked.join(', '))}</p>}
 
-      <p className="form-help">{ko.assignManyHelp}</p>
+      <p className="form-help">{pickOnly ? ko.grantPickOnlyHelp : ko.assignManyHelp}</p>
       {done && <p className="field-done">{done}</p>}
       {error && <p className="field-error">{error}</p>}
     </form>

@@ -1,22 +1,74 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
+import { canManageDirectory, canMarkPersonLeft } from '@/core/domain/auth/policy'
 import { GradeTag } from '@/core/ui/grade-tag'
+import type { MoreItem } from '@/core/ui/more-menu'
 import { PageHead } from '@/core/ui/page-head'
 import { Panels } from '@/core/ui/panels'
-import { getPersonDetail } from '../service'
+import { getPersonDetail, listJobRoles, listOrgTree } from '../service'
+import type { OrgNodeDto, PersonDetailDto } from '../dto'
 import { ko } from '../locales/ko'
+import { PersonAction, type PersonActionKind } from './person-action'
+
+const KINDS: PersonActionKind[] = ['on-leave', 'active', 'left', 'revert', 'dispose']
+
+function flatOrgs(nodes: OrgNodeDto[], depth = 0): { id: string; name: string; depth: number }[] {
+  return nodes.flatMap((n) => [{ id: n.id, name: n.name, depth }, ...flatOrgs(n.children, depth + 1)])
+}
 
 /**
- * 임직원 상세(screens.md "임직원 상세", 시안 `EmployeeDetail.png`, 단계 U-8). `directory`(층 0)의 화면이다 — 보유 자산 · 라이선스는
- * 위 층의 조각(`person.detail`)으로 받는다(04-architecture). **누구나 연다** — 조각마다 정보 공개 범위로 판정해 보이지 않으면
- * 그 조각이 그려지지 않는다(05-questions U8-4 (가)). 이메일 · 직무 · 보안 등급도 정보 공개 범위를 따른다.
+ * 머리의 더 보기(⋯) 안 — 할 수 있는 일만(03-decisions ⑩ S-2 "퇴사 처리 등은 더 보기 안"). 임직원 목록 줄과 같은 조건이다:
+ * 재직이면 휴직 처리, 휴직이면 재직 복귀(`directory` 수정), 퇴사 처리(최고 관리자), 퇴사했으면 되돌리기 · 파기(최고 관리자, 파기 전 · 보유기간 지남).
  */
-export default async function PersonDetailPage(props: { params: Promise<{ locale: string; id: string }> }) {
+function moreOf(p: PersonDetailDto, base: string, canManage: boolean, canLeft: boolean): MoreItem[] {
+  const out: MoreItem[] = []
+  if (p.status !== 'LEFT') {
+    if (canManage) out.push(p.status === 'ACTIVE'
+      ? { label: ko.personToLeave, href: `${base}?do=on-leave` }
+      : { label: ko.personToActive, href: `${base}?do=active` })
+    if (canLeft) out.push({ label: ko.markLeft, href: `${base}?do=left`, danger: true })
+  } else if (canLeft && !p.disposed) {
+    out.push({ label: ko.revertLeft, href: `${base}?do=revert` })
+    if (p.disposable) out.push({ label: ko.dispose, href: `${base}?do=dispose`, danger: true })
+  }
+  return out
+}
+
+/** 주소가 여는 칸 — 그 일을 할 수 있을 때만(링크를 손으로 쳐도 칸이 열리지 않게). 권한은 api 가 다시 막는다 */
+function openKind(q: { edit?: string; do?: string }, p: PersonDetailDto, canManage: boolean, more: MoreItem[]): PersonActionKind | null {
+  if (q.edit === '1') return canManage && p.status !== 'LEFT' ? 'edit' : null
+  const k = KINDS.find((x) => x === q.do)
+  return k && more.some((m) => 'href' in m && m.href.endsWith(`?do=${k}`)) ? k : null
+}
+
+/**
+ * 임직원 상세(screens.md "임직원 상세", 정본 `mockup/u12/Ex06-EmployeeDetail.png`, 단계 U-8 · U-12f). `directory`(층 0)의 화면이다 —
+ * 보유 자산 · 라이선스는 위 층의 조각(`person.detail`)으로 받는다(04-architecture). **누구나 연다** — 조각마다 정보 공개 범위로 판정해
+ * 보이지 않으면 그 조각이 그려지지 않는다(05-questions U8-4 (가)). 이메일 · 직무 · 보안 등급도 정보 공개 범위를 따른다.
+ *
+ * 머리는 주 버튼 "정보 수정" + 더 보기(⋯)(03-decisions ⑩ S-2). 누르면 머리 아래에 그 일의 칸이 열린다(`?edit=1` · `?do=`).
+ * 조직 · 직무 이름은 그 화면으로 가는 링크다(step-U U-12k 연결 이동 표).
+ */
+export default async function PersonDetailPage(props: {
+  params: Promise<{ locale: string; id: string }>
+  searchParams: Promise<{ edit?: string; do?: string }>
+}) {
   const ctx = await requireCtx()
   const id = uuidOr404((await props.params).id)
-  const locale = (await props.params).locale
+  const [{ locale }, q] = await Promise.all([props.params, props.searchParams])
   const p = await orNotFound(getPersonDetail(ctx, id))
+  const base = `/${locale}/people/${p.id}`
+  const canManage = canManageDirectory(ctx)
+  const more = moreOf(p, base, canManage, canMarkPersonLeft(ctx))
+  const kind = openKind(q, p, canManage, more)
+  // 정보 수정 칸의 고르기 목록 — 칸을 열 때만 읽는다. 직무가 보이지 않으면 직무 목록도 싣지 않는다
+  const [orgs, roles] = kind === 'edit'
+    ? await Promise.all([
+      listOrgTree(ctx).then((t) => flatOrgs(t)),
+      p.job !== undefined ? listJobRoles(ctx).then((rs) => rs.map((r) => ({ id: r.id, name: r.name }))) : Promise.resolve([]),
+    ])
+    : [[], []]
 
   return (
     <section className="person">
@@ -36,19 +88,25 @@ export default async function PersonDetailPage(props: { params: Promise<{ locale
           }
           desc={
             <span className="person__meta">
-              <span>{p.orgName ?? ko.personNoOrg}</span>
+              {p.orgId ? <Link href={`/${locale}/settings/org?org=${p.orgId}`}>{p.orgName}</Link> : <span>{ko.personNoOrg}</span>}
               {p.job !== undefined && (
                 p.job ? (
                   <span>
-                    {p.job.name} <GradeTag grade={p.job.grade} />
+                    <Link href={`/${locale}/settings/job-roles?role=${p.job.id}`}>{p.job.name}</Link> <GradeTag grade={p.job.grade} />
                   </span>
                 ) : <span>{ko.personNoJob}</span>
               )}
               {p.email !== undefined && <span className="person__email">{p.email}</span>}
             </span>
           }
+          primary={canManage && p.status !== 'LEFT'
+            ? <Link className="btn" href={`${base}?edit=1`} scroll={false}>{ko.personEdit}</Link>
+            : undefined}
+          more={more}
         />
       </div>
+
+      {kind && <PersonAction key={kind} kind={kind} person={p} orgs={orgs} roles={roles} base={base} />}
 
       <div className="person__panels">
         <Panels ctx={ctx} place="person.detail" locale={locale} subjectId={p.id} />
