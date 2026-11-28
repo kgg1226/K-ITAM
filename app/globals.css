@@ -856,7 +856,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .purchase__form label { display: grid; gap: 4px; color: var(--tx2); }
 .purchase__form input { height: 32px; padding: 0 10px; border: 1px solid var(--bd2); border-radius: 6px; font: inherit; font-family: var(--mono); }
 /* 조직 상세 안의 소프트웨어 월 환산 한 칸(cost 조각, U-12e) */
-.org-cost { gap: 4px; border-color: var(--bd); }
+.side-card.org-cost { gap: 4px; border-color: var(--bd); }
 .org-cost__title { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--tx3); }
 .org-cost__amount { margin: 0; font-family: var(--mono); font-size: 18px; font-weight: 700; }
 .org-cost__help { margin: 0; font-size: 12px; color: var(--tx3); }
@@ -2294,7 +2294,8 @@ a.op-toggle__btn:hover { background: var(--hover); }
 /* 왼쪽이 트리인 판(분류 · 조직, 정본 Ex07 · Ex08) — 트리는 좁게, 수정 칸은 넓게 */
 .split-pane--tree { grid-template-columns: minmax(15rem, 18rem) minmax(0, 1fr); }
 @media (max-width: 64rem) { .split-pane--tree { grid-template-columns: minmax(0, 1fr); } }
-.split-pane__main, .split-pane__side { min-width: 0; display: grid; gap: 16px; align-content: start; }
+/* 칸 안의 열 폭을 정해 둔다 — 정하지 않으면 안의 넓은 표(최소 폭)가 칸을 밀어 390px 에서 옆으로 밀린다 */
+.split-pane__main, .split-pane__side { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
 .split-pane__empty { margin: 0; padding: 16px 18px; border: 1px dashed var(--bd2); border-radius: 10px; font-size: 12.5px; color: var(--tx3); }
 .side-card { display: grid; gap: 14px; padding: 18px 20px; border: 1px solid var(--a400); border-radius: 10px; background: var(--bg); }
 .side-card__head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
