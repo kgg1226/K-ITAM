@@ -6,6 +6,7 @@ import type { ContractCycle, ContractRowDto } from '../dto'
 import { ko } from '../locales/ko'
 import { autoContractMonths, maxContractMonths } from '../rules'
 import { DateInput } from '@/core/ui/date-input'
+import { isSendEnter } from '@/core/ui/enter-key'
 import { DAY_RE } from '@/core/domain/day'
 
 type SoftwareOpt = { id: string; name: string; plans: { id: string; name: string }[] }
@@ -308,10 +309,11 @@ export function ContractForm({
               id="assetQuery" value={assetQuery} placeholder={ko.assetSearchHint}
               onChange={(e) => setAssetQuery(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  searchAssets()
-                }
+                if (e.key !== 'Enter') return
+                // 이 칸은 계약 폼 안에 있다 — Enter 의 기본 동작(계약 폼 제출)은 조합 중이든 아니든 늘 막는다(리뷰 53)
+                e.preventDefault()
+                // 한글 조합 중의 Enter 는 글자 확정이라 찾지 않는다(isSendEnter)
+                if (isSendEnter(e)) searchAssets()
               }}
             />
             <button type="button" className="btn" onClick={searchAssets}>

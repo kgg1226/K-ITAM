@@ -6,6 +6,7 @@ import { normalizeSearch } from '@/core/domain/search'
 import type { SearchGroup, SearchHit } from '@/core/slots'
 import { searchText as t } from '@/core/locales/ko'
 import { Icon } from './nav-icon'
+import { isSendEnter } from './enter-key'
 
 /** 입력이 멈추고 찾기까지 기다리는 시간(screens "전체 검색"). */
 const WAIT_MS = 300
@@ -77,7 +78,8 @@ export function GlobalSearch({ locale }: { locale: string }) {
     if (e.key === 'Escape') { setOpen(false); setWide(false); input.current?.blur(); return }
     if (e.key === 'ArrowDown' && hits.length > 0) { e.preventDefault(); setOpen(true); setActive((i) => (i + 1) % hits.length) }
     if (e.key === 'ArrowUp' && hits.length > 0) { e.preventDefault(); setOpen(true); setActive((i) => (i <= 0 ? hits.length - 1 : i - 1)) }
-    if (e.key === 'Enter') {
+    // 한글 조합 중의 Enter 는 글자 확정이다 — 덜 친 검색어로 첫 결과에 가지 않는다(isSendEnter)
+    if (isSendEnter(e)) {
       e.preventDefault()
       const hit = hits[active] ?? hits[0]
       if (hit) go(hit)
