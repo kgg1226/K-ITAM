@@ -74,10 +74,16 @@ export type CriteriaDto = {
 /** 임직원 상세 머리(screens.md "임직원 상세", 단계 U-8). 이메일 · 직무는 정보 공개 범위를 따른다 — 숨김이면 칸이 없다 */
 export type PersonDetailDto = {
   id: string
+  /** 낙관적 잠금용 — 머리의 "정보 수정" · 상태 바꾸기가 그대로 돌려준다(U-12f). */
+  version: number
   name: string
   status: PersonStatus
+  /** 조직 링크(조직 화면 `?org=`)와 "정보 수정" 의 기본값(U-12f, U-12k 연결 이동) */
+  orgId: string | null
   orgName: string | null
   email?: string
   job?: { id: string; name: string; grade: Grade } | null
   disposed: boolean
+  /** 지금 파기할 수 있나 — 임직원 목록과 같은 판단(`isDisposable`). ⋯ 의 "파기" 를 보일지 정한다 */
+  disposable: boolean
 }
