@@ -133,8 +133,8 @@ export default async function SoftwareListPage(props: {
   const onlyState = (v: State) => withQuery(listPath, { ...base, state: v })
   const sums = all.map((s) => seatSum(s.plans))
   const seatTotals = sums.reduce(
-    (a, x) => (x.kind === 'limited' ? { used: a.used + x.used, total: a.total + x.total, free: a.free + x.free } : a),
-    { used: 0, total: 0, free: 0 },
+    (a, x) => (x.kind === 'limited' ? { used: a.used + x.used, total: a.total + x.total, free: a.free + x.free, over: a.over + x.over } : a),
+    { used: 0, total: 0, free: 0, over: 0 },
   )
   const sumKrw = (m: Map<string, TargetCostDto>) => [...m.values()].reduce((a, c) => a + BigInt(c.monthlyKrw), 0n)
   const monthly = sumKrw(costs)
@@ -171,7 +171,7 @@ export default async function SoftwareListPage(props: {
           {seeSeats && (
             <SummaryCard
               label={ko.cardSeats} value={seatTotals.used} unit={ko.cardSeatsUnit(seatTotals.total)}
-              sub={ko.cardSeatsSub(seatTotals.free, countOf('over'))}
+              sub={ko.cardSeatsSub(seatTotals.free, countOf('over'), seatTotals.over)}
               href={onlyState('over')} current={isOnly('over')}
             />
           )}
