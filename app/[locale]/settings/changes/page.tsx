@@ -11,6 +11,7 @@ import { changeEntityWord, changeTypeWord } from '@/core/domain/change-words'
 import { AutoFilter } from '@/core/ui/auto-filter'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
+import { Icon } from '@/core/ui/nav-icon'
 import type { ChangeSummary } from '@/core/domain/change-diff'
 
 // 영문 이벤트 코드는 화면에 보이지 않는다 — 작업명 · 대상 종류의 말은 06-glossary "변경 이력의 작업명" 한 곳(step-U U-12g,
@@ -144,7 +145,7 @@ export default async function ChangesPage(props: {
                             href={open ? `${base}?${qs}` : `${base}?${qs}${qs.size ? '&' : ''}detail=${r.id}`}
                             aria-label={open ? '접기' : '상세'}
                           >
-                            <span aria-hidden="true">{open ? '▾' : '▸'}</span>
+                            <Icon name="chevron" size={16} />
                           </a>
                         )}
                       </td>
