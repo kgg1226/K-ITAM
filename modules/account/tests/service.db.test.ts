@@ -327,6 +327,19 @@ describe('계정 목록의 회수 필요 표시 — reclaim(U-12d, S-6)', () => 
     await releaseAccount(admin, { id, version: row.version })
     expect((await reclaimOf()).get(id)).toBeNull()
   })
+
+  it('관리 책임자는 맡은 소프트웨어의 계정 표를 보지만 퇴사 여부(reclaim)는 받지 않는다 — 회수 대기와 같은 범위', async () => {
+    const { sw, full } = await figma()
+    const a = await person('가')
+    const mgr = await person('책임')
+    await assignAccount(admin, personal(sw.id, full.id, a.id))
+    await prisma.software.update({ where: { id: sw.id }, data: { managerId: mgr.id } })
+    await markLeft(a.id)
+    const mine = await listAccounts(asUser(mgr.id), { softwareId: sw.id })
+    expect(mine.length).toBe(1)
+    expect(mine[0].reclaim).toBeNull()
+    expect((await listAccounts(admin, { softwareId: sw.id }))[0].reclaim).toBe('HOLDER_LEFT')
+  })
 })
 
 describe('회수 대기', () => {

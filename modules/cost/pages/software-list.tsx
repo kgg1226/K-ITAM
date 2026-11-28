@@ -228,7 +228,8 @@ export default async function SoftwareListPage(props: {
         {rows.length === 0 ? (
           <p className="empty">{ko.softwareEmpty}</p>
         ) : (
-          <div className="table-scroll">
+          // 좁은 화면에서 옆으로 넘기는 표 — 키보드로도 넘길 수 있게 이름 붙은 영역에 초점을 준다(Modern Web Guidance "responsive-table")
+          <div className="table-scroll" role="region" aria-label={ko.softwareTitle} tabIndex={0}>
             <table className="software__table">
               <thead>
                 <tr>
@@ -248,7 +249,8 @@ export default async function SoftwareListPage(props: {
                   const open = assignTo?.id === s.id
                   return (
                     <tr key={s.id} className={open ? 'is-current' : undefined}>
-                      <td>
+                      {/* 행 머리 — 다른 칸이 어느 소프트웨어의 값인지 읽기 프로그램이 함께 읽는다 */}
+                      <th scope="row">
                         <div className="software__name">
                           <span className="software__mark" aria-hidden="true">{markOf(s.name)}</span>
                           <div>
@@ -261,7 +263,7 @@ export default async function SoftwareListPage(props: {
                             </p>
                           </div>
                         </div>
-                      </td>
+                      </th>
                       <td>
                         {/* 상한 있는 플랜의 합 — 플랜별은 상세에서 본다. 좌석이 숨김이면 숫자 · 막대가 오지 않는다(단계 U-4) */}
                         {sum.kind === 'limited' ? (

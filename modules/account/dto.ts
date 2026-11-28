@@ -132,7 +132,8 @@ export type AccountDto = {
   /**
    * 회수할 계정인가 — 회수 대기(`listReclaimPending`) · 필터 버튼 "확인 필요" 와 같은 기준(03-decisions 13-4).
    * `HOLDER_LEFT` 는 사용자가 퇴사(해제할 일), `RESPONSIBLE_LEFT` 는 공용 계정 책임자가 퇴사(책임자를 새로 정할 일). 해제됨은 늘 `null`.
-   * 계정 목록의 상태 칸 "회수 필요" 와 행 끝 버튼이 쓴다(U-12d, S-6).
+   * 계정 목록의 상태 칸 "회수 필요" 와 행 끝 버튼이 쓴다(U-12d, S-6). 사람의 퇴사 여부가 드러나므로 모든 계정을 보는 사람
+   * (`canReadAllAccounts` — 회수 대기 묶음과 같은 범위)에게만 싣고, 그 밖에는 늘 `null` 이다.
    */
   reclaim: 'HOLDER_LEFT' | 'RESPONSIBLE_LEFT' | null
   /**
