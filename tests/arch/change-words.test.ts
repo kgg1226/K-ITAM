@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import ts from 'typescript'
+import { CHANGE_ENTITY_WORDS, CHANGE_TYPE_WORDS } from '@/core/domain/change-words'
+
+/**
+ * 변경 이력의 작업명 · 대상 종류의 말(rulebook 06-glossary "변경 이력의 작업명", step-U U-12g).
+ *
+ * 화면은 영문 이벤트 코드를 보이지 않고 이 말을 쓴다. 말이 빠진 이벤트는 화면에 "기타" 로 **조용히** 나온다 —
+ * 그래서 네 곳을 맞댄다: 06-glossary 의 두 표 = `core/domain/change-words.ts`, 기록하는 곳(`writeChangeLog` ·
+ * `writeSystemChangeLog`)이 쓰는 `type` · `entity` ⊆ 표, 03-flows 6 의 `change_log.type` 목록 ⊆ 표.
+ */
+
+const ROOT = process.cwd()
+const GLOSSARY = 'docs/rulebook/06-glossary.md'
+const FLOWS = 'docs/design/03-flows.md'
+
+/** 제목 아래 첫 표의 줄(머리 · 구분선 뺌). 머리가 다르면 던진다 */
+function tableUnder(doc: string, heading: string, header: string[]): string[][] {
+  const lines = readFileSync(join(ROOT, doc), 'utf8').split('\n')
+  const at = lines.findIndex((l) => l.trim() === heading)
+  if (at < 0) throw new Error(`${doc} 에서 "${heading}" 을 찾지 못했다`)
+  const rows: string[][] = []
+  for (let i = at + 1; i < lines.length && !lines[i]!.startsWith('#'); i++) {
+    if (lines[i]!.startsWith('|')) rows.push(lines[i]!.split('|').slice(1, -1).map((c) => c.trim()))
+    else if (rows.length > 0) break
+  }
+  if (rows.length === 0 || rows[0]!.join('|') !== header.join('|')) throw new Error(`"${heading}" 표의 머리 행이 다르다`)
+  return rows.slice(2)
+}
+
+function wordsTable(heading: string, header: string[]): Record<string, string> {
+  return Object.fromEntries(tableUnder(GLOSSARY, heading, header).map(([key, word]) => {
+    const m = /^`([A-Za-z_]+)`$/.exec(key ?? '')
+    if (!m || !word) throw new Error(`"${heading}" 표의 줄을 읽지 못했다: ${key} | ${word}`)
+    return [m[1]!, word]
+  }))
+}
+
+/** 03-flows 6 "`change_log.type` 은 …" 표의 값 칸에 적힌 이벤트들 — 이벤트 이름은 밑줄이 든 대문자다(같은 칸의 `permission_change`(`MANAGER`) 같은 꼬리는 뺀다) */
+function flowsTypes(): string[] {
+  const text = readFileSync(join(ROOT, FLOWS), 'utf8')
+  const at = text.indexOf('`change_log.type` 은 자산 밖의 변경에 쓴다')
+  if (at < 0) throw new Error('03-flows 의 change_log.type 목록을 찾지 못했다')
+  const lines = text.slice(at).split('\n')
+  const out = new Set<string>()
+  let inTable = false
+  for (const line of lines.slice(1)) {
+    if (line.startsWith('|')) { inTable = true; const value = line.split('|')[2] ?? ''; for (const m of value.matchAll(/`([A-Z][A-Z0-9]*_[A-Z0-9_]+)`/g)) out.add(m[1]!) }
+    else if (inTable) break
+  }
+  return [...out]
+}
+
+type Found = { types: Set<string>; entities: Set<string>; dynamic: string[] }
+
+/** 문자열 · 삼항의 양쪽 문자열만 받는다 — 그 밖의 식은 "어떤 값이 기록되는지 모름" 으로 모은다 */
+function literals(n: ts.Expression): string[] | null {
+  if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) return [n.text]
+  if (ts.isParenthesizedExpression(n)) return literals(n.expression)
+  if (ts.isConditionalExpression(n)) {
+    const a = literals(n.whenTrue)
+    const b = literals(n.whenFalse)
+    return a && b ? [...a, ...b] : null
+  }
+  return null
+}
+
+function scan(sources: { file: string; text: string }[]): Found {
+  const found: Found = { types: new Set(), entities: new Set(), dynamic: [] }
+  for (const { file, text } of sources) {
+    const src = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+    const visit = (n: ts.Node) => {
+      if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && /^write(System)?ChangeLog$/.test(n.expression.text)) {
+        const obj = n.arguments.find(ts.isObjectLiteralExpression)
+        for (const p of obj?.properties ?? []) {
+          if (!ts.isPropertyAssignment(p) || !ts.isIdentifier(p.name) || !['type', 'entity'].includes(p.name.text)) continue
+          const v = literals(p.initializer)
+          if (!v) { found.dynamic.push(`${file}: ${p.name.text} = ${p.initializer.getText().slice(0, 60)}`); continue }
+          for (const x of v) (p.name.text === 'type' ? found.types : found.entities).add(x)
+        }
+      }
+      ts.forEachChild(n, visit)
+    }
+    visit(src)
+  }
+  return found
+}
+
+function sourcesUnder(dirs: string[]): { file: string; text: string }[] {
+  const out: { file: string; text: string }[] = []
+  const walk = (d: string) => {
+    for (const f of readdirSync(d)) {
+      const p = join(d, f)
+      if (statSync(p).isDirectory()) { if (f !== 'node_modules' && f !== 'tests') walk(p) }
+      else if (f.endsWith('.ts') && !f.endsWith('.test.ts')) out.push({ file: p.replace(`${ROOT}/`, ''), text: readFileSync(p, 'utf8') })
+    }
+  }
+  for (const d of dirs) walk(join(ROOT, d))
+  return out
+}
+
+const missing = (have: Readonly<Record<string, string>>, want: Iterable<string>) => [...want].filter((k) => !Object.hasOwn(have, k)).sort()
+
+describe('변경 이력의 작업명 · 대상 종류의 말 — 06-glossary 가 정본(step-U U-12g)', () => {
+  it('06-glossary 의 두 표와 core/domain/change-words.ts 가 같다', () => {
+    expect(CHANGE_TYPE_WORDS).toEqual(wordsTable('### 작업명', ['이벤트', '작업명']))
+    expect(CHANGE_ENTITY_WORDS).toEqual(wordsTable('### 대상 종류', ['대상', '화면의 말']))
+  })
+
+  it('기록하는 곳이 쓰는 이벤트 · 대상은 모두 표에 있고, 값은 글자로 적힌다', () => {
+    const found = scan(sourcesUnder(['core', 'modules']))
+    expect(found.types.size, '기록하는 곳을 못 읽었다').toBeGreaterThan(50)
+    expect(found.dynamic, '어떤 값이 기록되는지 글자로 보이게 적는다').toEqual([])
+    expect(missing(CHANGE_TYPE_WORDS, found.types), '06-glossary "작업명" 표에 한 줄 더한다').toEqual([])
+    expect(missing(CHANGE_ENTITY_WORDS, found.entities), '06-glossary "대상 종류" 표에 한 줄 더한다').toEqual([])
+  })
+
+  it('03-flows 6 의 change_log.type 목록도 모두 표에 있다', () => {
+    const listed = flowsTypes()
+    expect(listed.length, '03-flows 의 목록을 못 읽었다').toBeGreaterThan(50)
+    expect(missing(CHANGE_TYPE_WORDS, listed)).toEqual([])
+  })
+
+  it('검사가 일한다 — 표에 없는 이벤트 · 글자가 아닌 값을 잡는다', () => {
+    const found = scan([{
+      file: 'fake.ts',
+      text: `writeChangeLog(tx, ctx, { entity: 'mystery', type: 'MYSTERY_DO', label: null, action: 'UPDATE' })
+             writeSystemChangeLog(tx, { entity: 'person', type: kind, label: null, action: 'UPDATE' })`,
+    }])
+    expect(missing(CHANGE_TYPE_WORDS, found.types)).toEqual(['MYSTERY_DO'])
+    expect(missing(CHANGE_ENTITY_WORDS, found.entities)).toEqual(['mystery'])
+    expect(found.dynamic).toEqual(['fake.ts: type = kind'])
+  })
+})

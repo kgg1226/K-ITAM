@@ -7,18 +7,15 @@ import { PageHead } from '@/core/ui/page-head'
 import { HiddenKeep, StatusFilter } from '@/core/ui/status-filter'
 import { appendKeep, filterSentence, pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { changeTarget } from '@/core/domain/change-target'
+import { changeEntityWord, changeTypeWord } from '@/core/domain/change-words'
 import { AutoFilter } from '@/core/ui/auto-filter'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
 
-// 동작의 화면 말은 공유 라벨 한 곳에 둔다 — 06-glossary 의 "상태값" 표와 같아야 한다(tests/arch/glossary.test.ts).
-const ACTION_LABEL = common.changeAction
-const ENTITY_LABEL: Record<string, string> = {
-  classification: '분류',
-  attr_def: '속성 정의',
-  app_setting: '설정',
-  notification_receiver: '알림 받는 계정',
-}
+// 영문 이벤트 코드는 화면에 보이지 않는다 — 작업명 · 대상 종류의 말은 06-glossary "변경 이력의 작업명" 한 곳(step-U U-12g,
+// tests/arch/change-words.test.ts). 대상 종류 버튼은 R-36 그대로 넷이고, 말만 그 표에서 가져온다.
+const FILTER_ENTITIES = ['classification', 'attr_def', 'app_setting', 'notification_receiver'] as const
+const ENTITY_LABEL: Record<string, string> = Object.fromEntries(FILTER_ENTITIES.map((e) => [e, changeEntityWord(e)]))
 
 function Pre({ value }: { value: unknown }) {
   return <pre className="changes__json">{JSON.stringify(value, null, 2)}</pre>
@@ -60,7 +57,8 @@ export default async function ChangesPage(props: {
       <PageHead
         title="변경 이력"
         desc="자산과 설정의 변경 내역(수행자, 시각, 변경 내용)을 기록합니다. 기록은 수정하거나 삭제할 수 없습니다."
-        primary={<a className="btn" href={`/api/change-log/export?${qs.toString()}`}>CSV 내보내기</a>}
+        // 정본 Ex10 의 "이 조건으로 내보내기" — 내보내기 화면(U-12i)은 아직 없어 같은 조건의 CSV 를 바로 내려받는다
+        primary={<a className="btn" href={`/api/change-log/export?${qs.toString()}`}>이 조건으로 내보내기</a>}
       />
 
       {/* 대상 하나만 거른 때는 종류 버튼 대신 안내와 "모두 보기"(13-24) — 종류가 이미 정해졌다 */}
@@ -100,8 +98,8 @@ export default async function ChangesPage(props: {
           <table className="changes__table">
             <thead>
               <tr>
-                <th>일자</th><th>이벤트</th><th>대상 종류</th><th>대상</th>
-                <th>동작</th><th>수행자</th><th className="changes__actions" aria-label="상세" />
+                <th>시각</th><th>수행자</th><th>작업</th><th>대상</th>
+                <th className="changes__actions" aria-label="상세" />
               </tr>
             </thead>
             <tbody>
@@ -110,16 +108,18 @@ export default async function ChangesPage(props: {
                 return (
                   <>
                     <tr key={r.id} className={open ? 'is-open' : undefined}>
-                      <td className="changes__num">{showDate(r.at)}</td>
-                      <td className="changes__key">{r.type}</td>
-                      <td>{ENTITY_LABEL[r.entity] ?? r.entity}</td>
-                      <td>{r.label ?? ''}</td>
-                      <td>{ACTION_LABEL[r.action] ?? r.action}</td>
+                      <td className="changes__num">{showDate(r.at, { time: true })}</td>
                       <td>
                         {r.actor}
                         {/* 관리 책임자 자격으로 한 일 — 꼬리표와 경로(03-flows 21 "기록", 단계 U-5) */}
                         {r.byManager && <span className="tag tag--quiet">관리 책임자</span>}
                         {r.path && <small className="changes__path">{r.path}</small>}
+                      </td>
+                      {/* 국문 작업명(06-glossary) — 영문 코드는 CSV 에만 */}
+                      <td><span className="tag changes__work">{changeTypeWord(r.type)}</span></td>
+                      <td>
+                        <span className="changes__kind">{changeEntityWord(r.entity)}</span>
+                        {r.label ? <> · {r.label}</> : null}
                       </td>
                       <td className="changes__actions">
                         {r.hasDetail && (
@@ -131,7 +131,7 @@ export default async function ChangesPage(props: {
                     </tr>
                     {open && detail && (
                       <tr key={`${r.id}-d`} className="changes__detail">
-                        <td colSpan={7}>
+                        <td colSpan={5}>
                           <div className="changes__pair">
                             <div>
                               <h2>변경 전</h2>

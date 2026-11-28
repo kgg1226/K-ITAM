@@ -189,6 +189,128 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 
 `SoftwareAccount` · `SharedAccountAccess` · `EolReview` · `IpSetting` 은 지금 이름 그대로 둔다(2026-11-12, 03-decisions 3-1). "변경 이력" 은 띄어 쓴다 — 02-terms 는 붙여 적었으나 화면이 띄어 쓰고 있어 그쪽에 맞췄다(2026-11-13).
 
+## 변경 이력의 작업명 (2026-11-28, step-U U-12g · 03-decisions ⑩ S-9)
+
+변경 이력은 영문 이벤트 코드(`change_log.type`)를 화면에 보이지 않는다. 이벤트마다 **작업명**을, 기록의 대상(`change_log.entity`)마다 **대상 종류의 말**을 여기 적고, 코드(`core/domain/change-words.ts`)가 이 두 표와 같다 — `tests/arch/change-words.test.ts` 가 두 표 · 코드 · 기록하는 곳(`writeChangeLog` · `writeSystemChangeLog` 의 `type` · `entity`) · 03-flows 6 의 `change_log.type` 목록을 맞댄다. 새 이벤트를 더하면 여기 한 줄부터 적는다.
+
+- 작업명은 짧은 동사다. 무엇에 한 일인지는 옆의 **대상**("분류 · 개발용")이 말한다 — 정본 Ex10.
+- 만들기 · 고치기 · 지우기는 "상태값" 표 `ChangeAction` 과 같은 **생성 · 편집 · 삭제** 다(정본 그림의 "수정" · "등록" 자리에 이 말을 쓴다 — 변경 이력의 동작을 정한 "상태값" 표 `ChangeAction` 과 아래 "표에 넣지 않은 말" 의 추가 · 수정 줄). "할당" · "해제" · "퇴사 처리" 처럼 화면의 단추가 따로 있는 일은 그 단추의 말을 쓴다.
+- CSV 내보내기는 감사용이라 작업명과 영문 코드를 **둘 다** 적는다.
+
+### 작업명
+
+| 이벤트 | 작업명 |
+|---|---|
+| `ACCOUNT_ASSIGN` | 할당 |
+| `ACCOUNT_UPDATE` | 편집 |
+| `ACCOUNT_RELEASE` | 해제 |
+| `ACCOUNT_REQUEST_CREATE` | 요청 |
+| `ACCOUNT_REQUEST_REJECT` | 거절 |
+| `ACCOUNT_REQUEST_CANCEL` | 요청 취소 |
+| `ACCRUAL_ADJUST` | 조정 |
+| `ASSET_EVENT_PURGE` | 보관 기간 정리 |
+| `CHANGE_LOG_PURGE` | 보관 기간 정리 |
+| `LOGIN_LOG_PURGE` | 보관 기간 정리 |
+| `NOTIFICATION_PURGE` | 보관 기간 정리 |
+| `IMPORT_PURGE` | 보관 기간 정리 |
+| `EXPORT_PURGE` | 보관 기간 정리 |
+| `ATTACHMENT_ADD` | 첨부 |
+| `ATTACHMENT_DELETE` | 삭제 |
+| `ATTR_CREATE` | 생성 |
+| `ATTR_UPDATE` | 편집 |
+| `ATTR_DELETE` | 삭제 |
+| `AUDIT_ROUND_OPEN` | 시작 |
+| `AUDIT_ROUND_CLOSE` | 마감 |
+| `BLOCK_RELEASE` | 차단 해제 |
+| `BLOCK_PERMANENT` | 영구 차단 |
+| `CLASS_CREATE` | 생성 |
+| `CLASS_UPDATE` | 편집 |
+| `CLASS_DELETE` | 삭제 |
+| `CLASS_MOVE` | 옮기기 |
+| `CONTRACT_CREATE` | 생성 |
+| `CONTRACT_UPDATE` | 편집 |
+| `CONTRACT_TERMINATE` | 해지 |
+| `CONTRACT_ARCHIVE` | 보관 |
+| `CONTRACT_DELETE` | 삭제 |
+| `EXPORT_CREATE` | 생성 |
+| `HW_SUPPORT_CREATE` | 생성 |
+| `HW_SUPPORT_UPDATE` | 편집 |
+| `HW_SUPPORT_DELETE` | 삭제 |
+| `IMPORT_UPLOAD` | 올리기 |
+| `IMPORT_APPLY` | 적용 |
+| `IMPORT_DISCARD` | 버리기 |
+| `IMPORT_REVERT` | 되돌리기 |
+| `IP_GUARD_UPDATE` | 편집 |
+| `IP_GUARD_CONFIRM` | 확정 |
+| `IP_ALLOW_ADD` | 생성 |
+| `IP_ALLOW_REMOVE` | 삭제 |
+| `JOB_DEFAULT_UPDATE` | 편집 |
+| `LOGIN_LOCK` | 로그인 막음 |
+| `LOGIN_UNLOCK` | 막음 풀기 |
+| `LOGIN_MASK` | 가림 |
+| `PASSWORD_RESET` | 비밀번호 재설정 |
+| `USER_CREATE` | 생성 |
+| `USER_PASSWORD_REISSUE` | 임시 비밀번호 재발급 |
+| `NOTIFICATION_RECEIVER_CHANGE` | 받는 계정 정하기 |
+| `ORG_CREATE` | 생성 |
+| `ORG_UPDATE` | 편집 |
+| `ORG_DELETE` | 삭제 |
+| `PAYMENT_CREATE` | 생성 |
+| `PAYMENT_UPDATE` | 편집 |
+| `PAYMENT_DELETE` | 삭제 |
+| `PERMISSION_CHANGE` | 권한 변경 |
+| `PERSON_CREATE` | 생성 |
+| `PERSON_UPDATE` | 편집 |
+| `PERSON_STATUS` | 상태 변경 |
+| `PERSON_LEFT` | 퇴사 처리 |
+| `PERSON_DISPOSE` | 파기 |
+| `PLAN_CREATE` | 생성 |
+| `PLAN_UPDATE` | 편집 |
+| `PLAN_DELETE` | 삭제 |
+| `ROLE_CREATE` | 생성 |
+| `ROLE_UPDATE` | 편집 |
+| `ROLE_DELETE` | 삭제 |
+| `SETTING_UPDATE` | 편집 |
+| `SHARED_ACCESS_RECORD` | 접근자 기록 |
+| `SHARED_RESPONSIBLE_CHANGE` | 관리 책임자 이관 |
+| `SOFTWARE_MANAGER_CHANGE` | 관리 책임자 이관 |
+| `SW_CREATE` | 생성 |
+| `SW_UPDATE` | 편집 |
+| `SW_DELETE` | 삭제 |
+
+### 대상 종류
+
+| 대상 | 화면의 말 |
+|---|---|
+| `account_request` | 할당·해제 요청 |
+| `app_setting` | 설정 |
+| `asset_event` | 자산 이력 |
+| `attachment` | 첨부자료 |
+| `attr_def` | 속성 정의 |
+| `audit_round` | 실사 회차 |
+| `block` | 자동 차단 |
+| `change_log` | 변경 이력 |
+| `classification` | 분류 |
+| `contract` | 계약 |
+| `cost_accrual` | 월 환산 |
+| `export_snapshot` | 월간 내보내기 |
+| `hw_support` | 기기 지원 종료 |
+| `import_batch` | CSV 가져오기 |
+| `ip_allowlist` | IP 허용목록 |
+| `ip_setting` | IP 제한 |
+| `job_default_plan` | 직무 기본 라이선스 |
+| `job_role` | 직무 |
+| `license_plan` | 플랜 |
+| `login_log` | 로그인 이력 |
+| `notification_log` | 알림 이력 |
+| `notification_receiver` | 알림 받는 계정 |
+| `org` | 조직 |
+| `payment` | 결제 |
+| `person` | 임직원 |
+| `software` | 소프트웨어 |
+| `software_account` | 계정 |
+| `user` | 로그인 계정 |
+
 ## 상태값
 
 enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **값마다 화면의 말과 뜻을 적는다.** 화면에 나오지 않는 값은 화면의 말에 `—` 를 적는다. 이 표가 정본이고 `tests/arch/glossary.test.ts` 가 스키마의 enum(값이 빠짐없이 같은가)과 화면 라벨(말이 같은가)을 맞댄다.
