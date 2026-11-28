@@ -161,6 +161,20 @@ describe('변경 이력', () => {
     expect(logs).toHaveLength(1)
   })
 
+  it('대상 하나만 거르기 — 종류가 하나일 때 그 대상 id 의 줄만, CSV 도 같은 조건(03-decisions 13-24)', async () => {
+    const a = await createClass(admin, { parentId: null, name: '노트북', code: 'NB' })
+    const b = await createClass(admin, { parentId: null, name: '모니터', code: 'MN' })
+    await updateClass(admin, { id: a.id, version: 0, name: '랩톱' })
+    const only = await listChanges(admin, { entity: ['classification'], entityId: a.id })
+    expect(only.map((r) => r.label)).toHaveLength(2)
+    expect(await listChanges(admin, { entity: 'classification', entityId: b.id })).toHaveLength(1)
+    // 종류가 여럿이면 id 는 뜻이 없다 — 거르지 않는다
+    expect(await listChanges(admin, { entity: ['classification', 'attr_def'], entityId: a.id })).toHaveLength(3)
+    const csv = await exportChangesCsv(admin, { entity: 'classification', entityId: b.id })
+    expect(csv).toContain('모니터')
+    expect(csv).not.toContain('랩톱')
+  })
+
   it('USER 는 이력을 볼 수 없다', async () => {
     await expect(listChanges(user)).rejects.toThrow(Forbidden)
   })

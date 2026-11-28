@@ -41,7 +41,14 @@ export const slot: Slot = {
   // 직무 화면의 기본 라이선스 · 임직원 상세의 계정 · 라이선스(04-architecture, 단계 U-8)
   panels: [
     { place: 'job.detail', order: 10, load: () => import('./pages/job-defaults') },
-    { place: 'person.detail', order: 20, load: () => import('./pages/person-licenses') },
+    // 탭 "계정 · 라이선스 n"(03-decisions 13-22) — 건수는 보유 계정 줄 수, 조각과 같은 판정
+    {
+      place: 'person.detail', order: 20, load: () => import('./pages/person-licenses'),
+      tab: {
+        key: 'licenses', label: '계정 · 라이선스',
+        count: async ({ ctx, subjectId }) => (subjectId ? (await import('./service')).countPersonLicenses(ctx, subjectId) : null),
+      },
+    },
   ],
   settings: [
     {

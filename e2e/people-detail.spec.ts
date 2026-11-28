@@ -78,6 +78,9 @@ test('임직원 상세 — 머리 · 보유 자산 · 보유 계정, 직무 기�
   await expect(page.getByRole('heading', { level: 1 })).toContainText(`E2E 지원 ${w.t}`)
   await expect(page.locator('.person__meta')).toContainText(w.roleName)
   await expect(page.getByRole('region', { name: /보유 자산/ })).toContainText('쓰고 있는 자산이 없습니다.')
+  // 두 조각은 건수 붙은 탭이다(03-decisions 13-22) — 계정 · 라이선스 탭으로 간다
+  await page.getByRole('navigation', { name: '임직원 상세 내용' }).getByRole('link', { name: /계정 · 라이선스/ }).click()
+  await expect(page).toHaveURL(/tab=licenses/)
   const owned = page.getByRole('region', { name: /보유 계정/ })
   await expect(owned).toContainText('가진 계정이 없습니다.')
 

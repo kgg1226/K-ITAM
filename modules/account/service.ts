@@ -1935,16 +1935,14 @@ export async function updateJobDefaults(
 }
 
 /**
- * 임직원 상세의 라이선스 조각(screens.md "임직원 상세", 05-questions U8-1 · U8-4). 지금 가진 계정과 **부여 근거**(계산 — 지금 직무의
- * 기본 → 전사 공통 → 개별 부여), 직무 기본으로 자동 생긴 대기 요청, 부여 묶음.
- * **사람으로 거른 계정 목록이라 라이선스 사용자(`software.holder`)를 드러낸다** — 그 사람에 대해 보이면 다 보이고(본인 · 관리 권한 ·
- * 공개), 아니면 내가 관리 책임자인 소프트웨어의 계정만 보인다. 보일 것이 없으면 `null` — 조각을 그리지 않는다.
+ * 그 사람의 계정 · 직무 기본 대기 요청 가운데 내게 보이는 것 — 조각과 탭 건수가 **같은 판정**을 지나게 한 곳에 둔다(04-architecture
+ * "조각을 탭으로"). 라이선스 사용자가 그 사람에 대해 보이면 다, 아니면 내가 관리 책임자인 소프트웨어의 것만. 보일 것이 없으면 `null`.
+ * `accounts` 는 거르기 전 전부다 — 부여 묶음의 "이미 보유" 는 보이지 않는 계정도 막아야 한다(같은 플랜이면 service 가 막는다).
  */
-export async function getPersonLicenses(ctx: Ctx, personId: string): Promise<PersonLicensesDto | null> {
+async function visiblePersonLicenses(ctx: Ctx, personId: string) {
   requireRead(ctx)
   const seeAll = canSeeField(ctx, fields.holder, { holderId: personId })
-  const seePlan = canSeeField(ctx, fields.plan)
-  const [accounts, waitingRows, jobs, labels] = await Promise.all([
+  const [accounts, waitingRows] = await Promise.all([
     prisma.softwareAccount.findMany({
       where: { personId, isShared: false, status: { not: 'RELEASED' } },
       include: {
@@ -1959,15 +1957,36 @@ export async function getPersonLicenses(ctx: Ctx, personId: string): Promise<Per
       include: { software: { select: { name: true, managerId: true } }, plan: { select: { name: true } } },
       orderBy: { requestedAt: 'asc' },
     }),
+  ])
+  const visible = (sw: { managerId: string | null }) => seeAll || canSeeField(ctx, fields.holder, { holderId: personId, managerId: sw.managerId })
+  const rows = accounts.filter((a) => visible(a.software))
+  const waiting = waitingRows.filter((r) => visible(r.software))
+  return !seeAll && rows.length === 0 && waiting.length === 0 ? null : { accounts, rows, waiting }
+}
+
+/** 임직원 상세 탭 "계정 · 라이선스 n" 의 건수 — 보유 계정 줄 수(03-decisions 13-22). 조각과 같은 판정, 조각이 없을 사람에게는 `null` */
+export async function countPersonLicenses(ctx: Ctx, personId: string): Promise<number | null> {
+  const seen = await visiblePersonLicenses(ctx, personId)
+  return seen === null ? null : seen.rows.length
+}
+
+/**
+ * 임직원 상세의 라이선스 조각(screens.md "임직원 상세", 05-questions U8-1 · U8-4). 지금 가진 계정과 **부여 근거**(계산 — 지금 직무의
+ * 기본 → 전사 공통 → 개별 부여), 직무 기본으로 자동 생긴 대기 요청, 부여 묶음.
+ * **사람으로 거른 계정 목록이라 라이선스 사용자(`software.holder`)를 드러낸다** — 그 사람에 대해 보이면 다 보이고(본인 · 관리 권한 ·
+ * 공개), 아니면 내가 관리 책임자인 소프트웨어의 계정만 보인다. 보일 것이 없으면 `null` — 조각을 그리지 않는다.
+ */
+export async function getPersonLicenses(ctx: Ctx, personId: string): Promise<PersonLicensesDto | null> {
+  const seePlan = canSeeField(ctx, fields.plan)
+  const [seen, jobs, labels] = await Promise.all([
+    visiblePersonLicenses(ctx, personId),
     listPersonJobs(ctx, [personId]),
     listPersonJobLabels(ctx, [personId]),
   ])
   const person = jobs.get(personId)
   if (!person) throw new NotFound(personId)
-  const visible = (sw: { managerId: string | null }) => seeAll || canSeeField(ctx, fields.holder, { holderId: personId, managerId: sw.managerId })
-  const rows = accounts.filter((a) => visible(a.software))
-  const waiting = waitingRows.filter((r) => visible(r.software))
-  if (!seeAll && rows.length === 0 && waiting.length === 0) return null
+  if (seen === null) return null
+  const { accounts, rows, waiting } = seen
 
   const jobRoleId = person.jobRoleId
   const defaults = jobRoleId

@@ -5,7 +5,7 @@ import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { kstToday } from '@/core/domain/day'
 import { panelsOf } from '@/core/slots'
-import { listPersonAssets, registerAsset, runAction } from '../service'
+import { countPersonAssets, listPersonAssets, registerAsset, runAction } from '../service'
 import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
 const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
@@ -39,10 +39,23 @@ describe('임직원 상세 — 보유 자산', () => {
     expect((await listPersonAssets(asUser('u-mgr', mgr.id), p.id))!.map((r) => r.name)).toEqual(['휴대폰'])
     // 자산이 없는 본인도 조각은 보인다(빈 목록)
     expect(await listPersonAssets(asUser('u-mgr', mgr.id), mgr.id)).toEqual([])
+
+    // 탭 "보유 자산 n" 의 건수는 조각과 같은 판정이다(03-decisions 13-22) — 조각이 없을 사람에게는 null(탭째 없음)
+    expect(await countPersonAssets(admin, p.id)).toBe(2)
+    expect(await countPersonAssets(asUser('u-user'), p.id)).toBeNull()
+    expect(await countPersonAssets(asUser('u-kim', p.id), p.id)).toBe(2)
+    expect(await countPersonAssets(asUser('u-mgr', mgr.id), p.id)).toBe(1)
+    expect(await countPersonAssets(asUser('u-mgr', mgr.id), mgr.id)).toBe(0)
+    // 등록된 탭이 같은 함수를 부른다
+    const tab = panelsOf(admin, 'person.detail')[0]!.tab!
+    expect(await tab.count({ ctx: asUser('u-mgr', mgr.id), locale: 'ko', subjectId: p.id })).toBe(1)
+    expect(await tab.count({ ctx: asUser('u-user'), locale: 'ko', subjectId: p.id })).toBeNull()
   })
 
   it('임직원 상세의 조각은 보유 자산(lifecycle) · 라이선스(account) 순서이고, 직무 화면에는 기본 라이선스(account)가 놓인다', () => {
     expect(panelsOf(asUser('u-user'), 'person.detail').map((p) => p.order)).toEqual([10, 20])
+    // 두 조각은 탭이다(03-decisions 13-22) — 주소 ?tab= 의 열쇠
+    expect(panelsOf(asUser('u-user'), 'person.detail').map((p) => [p.tab?.key, p.tab?.label])).toEqual([['assets', '보유 자산'], ['licenses', '계정 · 라이선스']])
     expect(panelsOf(asUser('u-user'), 'job.detail').map((p) => p.order)).toEqual([10])
   })
 })
