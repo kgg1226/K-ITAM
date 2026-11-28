@@ -2410,6 +2410,8 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .person-card__pick { width: 28px; padding-right: 0 !important; }
 .person-card__pick input { margin: 0; }
 .person-card__table tr.is-picked td { background: var(--sel); }
+/* 플랜은 소프트웨어 상세로 가는 링크 — 같은 표의 다른 링크와 달리 글자처럼 보이지 않게 점선 밑줄(13-23) */
+.person-card__table a.person-card__plan { text-decoration: underline dotted; text-underline-offset: 3px; }
 .person-card .bulk-bar { margin: 0 0 10px; }
 .person-card .field-done, .person-card .field-error { margin: 0 0 10px; }
 
