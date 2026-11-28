@@ -36,21 +36,31 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   await page.waitForURL(/\/ko\/notifications$/)
   await expect(page.locator('.top__crumb')).toHaveText('알림함')
 
-  // ── 안 읽은 줄은 굵게, 펼치면 본문과 함께 읽음 ──
-  const item = page.locator('.inbox__item').filter({ hasText: name })
+  // ── 탭(S-10) — 처음은 "안 읽음", 일자별 묶음의 "오늘" 카드에 든다(step-U U-12h) ──
+  const tabs = page.getByRole('navigation', { name: '알림 묶음' })
+  await expect(tabs.getByRole('link', { name: /^안 읽음/ })).toHaveAttribute('aria-current', 'page')
+  await expect(tabs.getByRole('link', { name: /^전체/ })).toHaveAttribute('href', '/ko/notifications?tab=all')
+  const today = page.getByRole('region', { name: '오늘' })
+
+  // ── 안 읽은 줄은 칠하고 굵게, 종류 · Slack 발송 꼬리표, 펼치면 본문과 함께 읽음 ──
+  const item = today.locator('.inbox__item').filter({ hasText: name })
   await expect(item).toHaveCount(1)
   await expect(item).toHaveClass(/inbox__item--unread/)
-  await expect(item.locator('.tag').filter({ hasText: '분실 신고' })).toHaveCount(1)
-  await expect(item.locator('.tag').filter({ hasText: 'Slack' })).toHaveCount(1)
+  await expect(item.locator('.inbox__kind')).toHaveText('분실 신고')
+  await expect(item.locator('.tag').filter({ hasText: 'Slack 발송' })).toHaveCount(1)
+  // 분실 신고는 Slack 으로도 가는 종류라 안 읽은 점이 빨강(정본 Ex12 "빨간 점은 긴급 알림")
+  await expect(item.locator('.inbox__dot--urgent')).toHaveCount(1)
   await item.locator('summary').click()
   await expect(item.locator('.inbox__body')).toContainText(reason)
   await expect(item).not.toHaveClass(/inbox__item--unread/)
   await expect(item.locator('.inbox__read')).toHaveText('읽음')
 
-  // 새로 불러와도 읽음이다 — 서버에 남았다
-  await page.reload()
+  // 새로 불러와도 읽음이다 — 서버에 남았다. "전체" 탭에는 읽은 줄로, "안 읽음" 탭(처음)에는 없다
+  await page.goto('/ko/notifications?tab=all')
   await expect(page.locator('.inbox__item').filter({ hasText: name })).not.toHaveClass(/inbox__item--unread/)
-  // "안 읽음" 필터 버튼으로 거르면 보이지 않는다(03-decisions 13-5)
+  await page.goto('/ko/notifications')
+  await expect(page.locator('.inbox__item').filter({ hasText: name })).toHaveCount(0)
+  // 필터 버튼 시절의 주소(unread=1)도 안 읽음 탭이다
   await page.goto('/ko/notifications?unread=1')
   await expect(page.locator('.inbox__item').filter({ hasText: name })).toHaveCount(0)
 
