@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import ts from 'typescript'
-import { CHANGE_ENTITY_WORDS, CHANGE_TYPE_WORDS } from '@/core/domain/change-words'
+import { CHANGE_ENTITY_WORDS, CHANGE_FIELD_WORDS, CHANGE_HIDDEN_FIELDS, CHANGE_TYPE_WORDS } from '@/core/domain/change-words'
 
 /**
  * 변경 이력의 작업명 · 대상 종류의 말(rulebook 06-glossary "변경 이력의 작업명", step-U U-12g).
  *
  * 화면은 영문 이벤트 코드를 보이지 않고 이 말을 쓴다. 말이 빠진 이벤트는 화면에 "기타" 로 **조용히** 나온다 —
  * 그래서 네 곳을 맞댄다: 06-glossary 의 두 표 = `core/domain/change-words.ts`, 기록하는 곳(`writeChangeLog` ·
- * `writeSystemChangeLog`)이 쓰는 `type` · `entity` ⊆ 표, 03-flows 6 의 `change_log.type` 목록 ⊆ 표.
+ * `writeSystemChangeLog` · `writeSeedChangeLog`)이 쓰는 `type` · `entity` ⊆ 표, 03-flows 6 의 `change_log.type` 목록 ⊆ 표.
  */
 
 const ROOT = process.cwd()
@@ -32,7 +32,7 @@ function tableUnder(doc: string, heading: string, header: string[]): string[][] 
 
 function wordsTable(heading: string, header: string[]): Record<string, string> {
   return Object.fromEntries(tableUnder(GLOSSARY, heading, header).map(([key, word]) => {
-    const m = /^`([A-Za-z_]+)`$/.exec(key ?? '')
+    const m = /^`([A-Za-z_][A-Za-z0-9_]*)`$/.exec(key ?? '')
     if (!m || !word) throw new Error(`"${heading}" 표의 줄을 읽지 못했다: ${key} | ${word}`)
     return [m[1]!, word]
   }))
@@ -72,7 +72,7 @@ function scan(sources: { file: string; text: string }[]): Found {
   for (const { file, text } of sources) {
     const src = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
     const visit = (n: ts.Node) => {
-      if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && /^write(System)?ChangeLog$/.test(n.expression.text)) {
+      if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && /^write(System|Seed)?ChangeLog$/.test(n.expression.text)) {
         const obj = n.arguments.find(ts.isObjectLiteralExpression)
         for (const p of obj?.properties ?? []) {
           if (!ts.isPropertyAssignment(p) || !ts.isIdentifier(p.name) || !['type', 'entity'].includes(p.name.text)) continue
@@ -104,13 +104,18 @@ function sourcesUnder(dirs: string[]): { file: string; text: string }[] {
 const missing = (have: Readonly<Record<string, string>>, want: Iterable<string>) => [...want].filter((k) => !Object.hasOwn(have, k)).sort()
 
 describe('변경 이력의 작업명 · 대상 종류의 말 — 06-glossary 가 정본(step-U U-12g)', () => {
-  it('06-glossary 의 두 표와 core/domain/change-words.ts 가 같다', () => {
+  it('06-glossary 의 표들과 core/domain/change-words.ts 가 같다(작업명 · 대상 종류 · 항목 이름 · 보이지 않는 칸)', () => {
     expect(CHANGE_TYPE_WORDS).toEqual(wordsTable('### 작업명', ['이벤트', '작업명']))
     expect(CHANGE_ENTITY_WORDS).toEqual(wordsTable('### 대상 종류', ['대상', '화면의 말']))
+    expect(CHANGE_FIELD_WORDS).toEqual(wordsTable('### 항목 이름', ['칸', '항목 이름']))
+    const hidden = tableUnder(GLOSSARY, '### 보이지 않는 칸', ['칸']).map(([k]) => /^`([A-Za-z_]+)`$/.exec(k ?? '')?.[1])
+    expect([...CHANGE_HIDDEN_FIELDS].sort()).toEqual(hidden.sort())
+    // 한 칸이 이름도 있고 숨김이기도 하면 어느 쪽인지 모른다
+    expect([...CHANGE_HIDDEN_FIELDS].filter((k) => Object.hasOwn(CHANGE_FIELD_WORDS, k))).toEqual([])
   })
 
   it('기록하는 곳이 쓰는 이벤트 · 대상은 모두 표에 있고, 값은 글자로 적힌다', () => {
-    const found = scan(sourcesUnder(['core', 'modules']))
+    const found = scan(sourcesUnder(['core', 'modules', 'prisma']))
     expect(found.types.size, '기록하는 곳을 못 읽었다').toBeGreaterThan(50)
     expect(found.dynamic, '어떤 값이 기록되는지 글자로 보이게 적는다').toEqual([])
     expect(missing(CHANGE_TYPE_WORDS, found.types), '06-glossary "작업명" 표에 한 줄 더한다').toEqual([])

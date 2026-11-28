@@ -40,6 +40,8 @@ export async function listAccountLabels(ids: (string | null | undefined)[]): Pro
 
 /** 수행자가 없는 기록(예약 작업·서버 명령)의 말. */
 export const SYSTEM_ACTOR = '시스템'
+/** 시드가 남긴 줄(`change_log.source = seed`)의 수행자 — 최초 설치의 기본 계정 만들기(screens "수행자 표시", 03-decisions 13-26) */
+export const SEED_ACTOR = '시스템(초기 자료)'
 /** 계정을 찾지 못한 수행자의 말. 뒤에 ID 앞 8자를 붙인다. */
 export const UNKNOWN_ACTOR = '알 수 없음'
 

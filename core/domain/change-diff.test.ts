@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest'
+import { viewChange } from './change-diff'
+
+describe('viewChange — 변경 내용 한 줄 · 항목별 전 · 후 표(03-decisions 13-25 (가))', () => {
+  it('고친 기록은 바뀐 칸만, 기술 칸은 빼고, 한 줄은 앞의 하나 "전 → 후 외 n"', () => {
+    const v = viewChange(
+      { id: 'x', version: 1, name: '디자인팀', status: 'ACTIVE', note: null, updatedAt: '2026-11-01T00:00:00Z' },
+      { id: 'x', version: 2, name: '디자인팀', status: 'ON_LEAVE', note: '육아', updatedAt: '2026-11-02T00:00:00Z' },
+    )
+    expect(v.items).toEqual([
+      { key: 'status', label: '상태', before: 'ACTIVE', after: 'ON_LEAVE' },
+      { key: 'note', label: '메모', before: '—', after: '육아' },
+    ])
+    expect(v.summary).toBe('상태 ACTIVE → ON_LEAVE 외 1')
+  })
+
+  it('사람 · 객체 칸은 id 대신 "바뀜" — 같은 기록에 이름이 있으면 이름, 로그인 ID 는 그대로', () => {
+    const v = viewChange(
+      { orgId: 'o1', planId: 'p1', software: { name: 'Figma' }, softwareId: 's1', closedBy: null, loginId: 'kim' },
+      { orgId: 'o2', planId: 'p1', software: { name: 'Miro' }, softwareId: 's2', closedBy: 'u1', loginId: 'kim2' },
+    )
+    expect(v.items).toEqual([
+      { key: 'orgId', label: '조직', before: '이전 값', after: '바뀜' },
+      { key: 'software', label: '소프트웨어', before: 'Figma', after: 'Miro' },
+      { key: 'softwareId', label: '소프트웨어', before: 'Figma', after: 'Miro' },
+      { key: 'closedBy', label: '마감한 사람', before: '—', after: '지정됨' },
+      { key: 'loginId', label: '로그인 ID', before: 'kim', after: 'kim2' },
+    ])
+    // uuid 는 화면에 나오지 않는다
+    expect(JSON.stringify(v)).not.toMatch(/o1|o2|s1|s2|u1/)
+  })
+
+  it('만든 기록은 앞의 항목 둘, 지운 기록은 이전 값 둘 — 예 · 아니오 · 날짜 · 목록 꼴', () => {
+    const made = viewChange(null, { name: 'Pro', seatTotal: 10, isAdmin: false, renewDate: '2026-12-31', items: [1, 2, 3] })
+    expect(made.summary).toBe('이름 Pro · 좌석 수 10')
+    expect(made.items.find((i) => i.key === 'isAdmin')!.after).toBe('아니오')
+    expect(made.items.find((i) => i.key === 'renewDate')!.after).toBe('2026/12/31')
+    expect(made.items.find((i) => i.key === 'items')!.after).toBe('3개')
+    const gone = viewChange({ name: '노트북', code: 'NB' }, null)
+    expect(gone.summary).toBe('이름 노트북 · 코드 NB')
+    expect(gone.items.every((i) => i.after === '—')).toBe(true)
+  })
+
+  it('시각은 한국 시각, 표에 없는 칸은 열쇠 그대로, 바뀐 것이 없으면 빈 한 줄', () => {
+    const v = viewChange({ blockedAt: null }, { blockedAt: '2026-11-27T15:30:00.000Z', mystery: 'x' })
+    expect(v.items).toEqual([
+      { key: 'blockedAt', label: '차단 시각', before: '—', after: '2026/11/28 00:30' },
+      { key: 'mystery', label: 'mystery', before: '—', after: 'x' },
+    ])
+    expect(viewChange({ id: 'a', version: 1 }, { id: 'a', version: 2 })).toEqual({ summary: '', items: [] })
+  })
+})

@@ -6,9 +6,10 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadChangeLog } from '@/core/domain/auth/policy'
 import { Forbidden } from '@/core/domain/errors'
 import { toCsv } from '@/core/domain/csv/write'
-import { actorLabeler } from '@/core/app/account/names'
+import { SEED_ACTOR, actorLabeler } from '@/core/app/account/names'
 import { kstDayRange, kstDayStart, kstToday, shiftDayYears } from '@/core/domain/day'
 import { changeEntityWord, changeTypeWord } from '@/core/domain/change-words'
+import { viewChange, type ChangeItem } from '@/core/domain/change-diff'
 
 export type ChangeAction = 'CREATE' | 'UPDATE' | 'DELETE'
 
@@ -24,6 +25,9 @@ export type ChangeLogInput = {
   after?: unknown
   source?: 'ui' | 'csv' | 'api' | 'system'
 }
+
+/** 시드가 남긴 줄의 `source` — 화면의 수행자는 "시스템(초기 자료)"(02-data-model `change_log.source`, 03-decisions 13-26) */
+export const SEED_SOURCE = 'seed'
 
 /** 목록용 — 전후 값을 담지 않는다. */
 export type ChangeRowDto = {
@@ -41,6 +45,8 @@ export type ChangeRowDto = {
   byManager: boolean
   /** 어느 화면에서 했나 — `after.path`(예: "소프트웨어 상세 › 할당·해제 요청"). 없으면 null */
   path: string | null
+  /** 변경 내용 한 줄 — core 가 전 · 후를 견줘 만든다(03-decisions 13-25). 바뀐 것이 없으면 빈 글자 */
+  summary: string
 }
 
 /** 상세용 — 전후 값을 담는다. */
@@ -48,6 +54,8 @@ export type ChangeDetailDto = ChangeRowDto & {
   entityId: string
   before: unknown
   after: unknown
+  /** 항목별 변경 전 · 후 표 — 기술 칸은 빼고 바뀐 칸만, 항목 이름은 06-glossary(03-decisions 13-25) */
+  items: ChangeItem[]
 }
 
 /** Date 가 섞인 Prisma 행을 Json 칸에 그대로 넣을 수 없다. 한 번 직렬화해 넣는다. */
@@ -97,6 +105,34 @@ export async function writeSystemChangeLog(
       source: 'system',
     },
   })
+}
+
+/**
+ * 시드가 남기는 줄(`prisma/seed.ts` — 최초 설치의 기본 계정 만들기, 03-decisions 13-26). 수행자가 없고 `source` 가 `seed` 다.
+ * 화면은 수행자를 "시스템(초기 자료)" 로 보인다. 이름 · 이메일 · 비밀번호는 적지 않는다(03-flows 6 "로그인 계정").
+ */
+export async function writeSeedChangeLog(
+  tx: Prisma.TransactionClient,
+  input: Omit<ChangeLogInput, 'source'>,
+): Promise<void> {
+  await tx.changeLog.create({
+    data: {
+      entity: input.entity,
+      entityId: input.entityId,
+      type: input.type,
+      label: input.label,
+      action: input.action,
+      before: toJson(input.before),
+      after: toJson(input.after),
+      actorId: null,
+      source: SEED_SOURCE,
+    },
+  })
+}
+
+/** 수행자 표시 — 시드 줄은 "시스템(초기 자료)", 그 밖은 계정 이름 · 이메일(screens "수행자 표시") */
+function actorOf(actor: (id: string | null) => string, r: { actorId: string | null; source: string }): string {
+  return r.source === SEED_SOURCE ? SEED_ACTOR : actor(r.actorId)
 }
 
 export type ChangeFilter = {
@@ -185,10 +221,11 @@ export async function listChanges(ctx: Ctx, f: ChangeFilter = {}): Promise<Chang
     entity: r.entity,
     label: r.label,
     action: r.action as ChangeAction,
-    actor: actor(r.actorId),
+    actor: actorOf(actor, r),
     source: r.source,
     hasDetail: r.before !== null || r.after !== null,
     ...managerMark(r.after),
+    summary: viewChange(r.before, r.after).summary,
   }))
 }
 
@@ -212,10 +249,11 @@ export async function getChange(ctx: Ctx, id: string): Promise<ChangeDetailDto |
     entityId: r.entityId,
     label: r.label,
     action: r.action as ChangeAction,
-    actor: actor(r.actorId),
+    actor: actorOf(actor, r),
     source: r.source,
     hasDetail: r.before !== null || r.after !== null,
     ...managerMark(r.after),
+    ...viewChange(r.before, r.after),
     before: r.before,
     after: r.after,
   }
@@ -242,7 +280,7 @@ export async function exportChangesCsv(ctx: Ctx, f: ChangeFilter = {}): Promise<
   // 감싸기·BOM·수식 차단은 core/domain/csv/write.ts 한 곳에서 한다(rulebook 03-service).
   return toCsv(CSV_HEADER, rows.map((r) => [
     r.at.toISOString(), changeTypeWord(r.type), r.type, changeEntityWord(r.entity), text(r.label),
-    r.action, actor(r.actorId), r.source, text(r.before), text(r.after),
+    r.action, actorOf(actor, r), r.source, text(r.before), text(r.after),
   ]))
 }
 

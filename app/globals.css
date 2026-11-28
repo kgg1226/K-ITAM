@@ -384,11 +384,21 @@ main { padding: 28px 32px 48px; min-width: 0; }
 }
 .changes__table tbody tr:hover { background: var(--hover); }
 .changes__table tbody tr.is-open { background: var(--greenF); }
-/* 시각 · 수행자 · 작업 · 대상 · 펼치기(step-U U-12g, 정본 Ex10) */
-.changes__table th:nth-child(1) { width: 15%; }
-.changes__table th:nth-child(2) { width: 27%; }
-.changes__table th:nth-child(3) { width: 12%; }
-.changes__table th:nth-child(4) { width: 36%; }
+/* 시각 · 수행자 · 작업 · 대상 · 변경 내용 · 펼치기(step-U U-12g, 정본 Ex10) */
+.changes__table { min-width: 980px; }
+.changes__table th:nth-child(1) { width: 13%; }
+.changes__table th:nth-child(2) { width: 21%; }
+.changes__table th:nth-child(3) { width: 10%; }
+.changes__table th:nth-child(4) { width: 22%; }
+.changes__table th:nth-child(5) { width: 26%; }
+.changes__summary { color: var(--tx2); overflow-wrap: anywhere; }
+/* 펼친 행 — 항목별 변경 전 · 후 표(03-decisions 13-25) */
+.changes__detail-title { font-size: 12.5px; color: var(--tx2); margin: 4px 0 8px; font-weight: 600; }
+.changes__items { width: 100%; border-collapse: collapse; table-layout: fixed; background: var(--bg); border: 1px solid var(--bd); border-radius: 6px; font-size: 13px; }
+.changes__items th, .changes__items td { padding: 8px 12px; border-bottom: 1px solid var(--bd); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.changes__items thead th { font-size: 11.5px; color: var(--tx3); font-weight: 600; }
+.changes__items tbody th { width: 24%; font-weight: 500; color: var(--tx2); }
+.changes__items tbody tr:last-child th, .changes__items tbody tr:last-child td { border-bottom: 0; }
 .changes__work { white-space: nowrap; }
 .changes__kind { color: var(--tx2); }
 .changes__actions { text-align: right; white-space: nowrap; width: 10%; }
