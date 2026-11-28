@@ -22,9 +22,13 @@ test('전체 검색 — / 로 들어가 자산번호를 치고 Enter 로 상세�
 
   // 넓은 화면에서는 칸이 늘 보이고 돋보기 단추는 없다
   await expect(page.locator('.gsearch__toggle')).toBeHidden()
-  await page.keyboard.press('/')
+  // "/" 처리기는 화면이 살아난 뒤(hydration) 붙는다 — load 직후 한 번만 누르면 그 전에 눌러 잃는 때가 있다(12번에 2번).
+  // 칸에 들어갈 때까지 다시 누른다. 들어간 뒤에는 누르지 않으므로 칸에 "/" 가 적히지 않는다
   const input = page.locator('.gsearch__box input')
-  await expect(input).toBeFocused()
+  await expect(async () => {
+    await page.keyboard.press('/')
+    await expect(input).toBeFocused({ timeout: 300 })
+  }).toPass({ timeout: 10_000 })
   await expect(page.locator('.gsearch__toggle')).toBeHidden()
 
   // 한 글자는 요청을 보내지 않는다

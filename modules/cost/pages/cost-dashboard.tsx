@@ -4,18 +4,25 @@ import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { AutoFilter } from '@/core/ui/auto-filter'
-import { StatusFilter } from '@/core/ui/status-filter'
+import { HiddenKeep, StatusFilter } from '@/core/ui/status-filter'
+import { filterSentence, passes, pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
 import { orNotFound } from '@/core/http/page-guard'
 import { dayClass, dayText, kstToday } from '@/core/domain/day'
 import { monthOf } from '../rules'
 import { getCostSummary, listAccruals, listContracts, listRenewals } from '../service'
+import type { ContractCycle } from '../dto'
 import { ko } from '../locales/ko'
 import { amount, rate, won } from '@/core/domain/money-view'
 
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/
-type Query = { from?: string; to?: string; onetime?: string }
+/**
+ * 주기 버튼(03-decisions 13-9, R-36) — 연간 · 월간 · 일회성을 여럿 고른다(`cycle=ANNUAL&cycle=MONTHLY`). 한 계약은 주기가 하나라 OR 로 잠근다.
+ * 예전 주소 `onetime=off`(일회성 제외)는 연간 · 월간으로, `onetime=only` 는 일회성으로 읽는다
+ */
+type Query = { from?: string; to?: string; cycle?: QueryValue; onetime?: string }
+const CYCLES: ContractCycle[] = ['ANNUAL', 'MONTHLY', 'ONETIME']
 
 /** 'YYYY-MM' 에 n 달을 더한다. */
 function addMonths(period: string, n: number): string {
@@ -37,10 +44,12 @@ export default async function CostDashboardPage(props: {
   const today = monthOf(kstToday())
   const from = q.from && PERIOD.test(q.from) ? q.from : addMonths(today, -5)
   const to = q.to && PERIOD.test(q.to) ? q.to : addMonths(today, 6)
-  const onetime = q.onetime === 'only' ? 'only' : q.onetime === 'off' ? 'off' : 'all'
+  const picked = pickMany(q.cycle, CYCLES)
+  const cycles: ContractCycle[] = picked.length > 0 ? picked
+    : q.onetime === 'off' ? ['ANNUAL', 'MONTHLY'] : q.onetime === 'only' ? ['ONETIME'] : []
 
   const [summary, renewals, accruals, contracts] = await orNotFound(Promise.all([
-    getCostSummary(ctx, { from, to }),
+    getCostSummary(ctx, { from, to, cycles }),
     listRenewals(ctx, 60),
     listAccruals(ctx, { from, to }),
     listContracts(ctx, {}),
@@ -52,22 +61,10 @@ export default async function CostDashboardPage(props: {
   const offRule = accruals.filter((a) => a.offRule !== 'NONE')
 
   /**
-   * **일회성 필터는 숫자 전체에 건다.** 계약별 순위에만 걸면 "월 얼마 쓰나" 를
-   * 읽을 때 일회성이 섞인 채로 남아, 걸러 보는 뜻이 없어진다(screens.md).
-   * `MonthCostDto` 가 달마다 일회성 몫을 함께 주므로 화면에서 다시 센다.
+   * **주기 버튼은 숫자 전체에 건다**(13-5 · 13-9). 계약별 순위에만 걸면 "월 얼마 쓰나" 를 읽을 때 일회성이 섞인 채로 남아,
+   * 걸러 보는 뜻이 없어진다(screens.md). service 가 고른 주기로 월 환산 · 실제 지출을 함께 센다.
    */
-  const months = summary.months.map((m) => {
-    const all = BigInt(m.accruedKrw)
-    const one = BigInt(m.onetimeKrw)
-    const accrued = onetime === 'off' ? all - one : onetime === 'only' ? one : all
-    return {
-      ...m,
-      accruedKrw: accrued.toString(),
-      onetimeKrw: onetime === 'off' ? '0' : one.toString(),
-      // 일회성만 볼 때 실제 지출은 가른 기준이 없다. 섞이지 않게 0 으로 둔다.
-      paidKrw: onetime === 'only' ? '0' : m.paidKrw,
-    }
-  })
+  const months = summary.months
   const totalAccrued = months.reduce((a, m) => a + BigInt(m.accruedKrw), 0n)
   const totalPaid = months.reduce((a, m) => a + BigInt(m.paidKrw), 0n)
   const totalOnetime = months.reduce((a, m) => a + BigInt(m.onetimeKrw), 0n)
@@ -106,8 +103,7 @@ export default async function CostDashboardPage(props: {
   // 계약별로 묶어 이 기간에 돈이 가장 많이 들어간 곳을 보여준다.
   const byContract = new Map<string, { name: string; total: bigint; onetime: boolean }>()
   for (const a of accruals) {
-    if (onetime === 'only' && a.cycle !== 'ONETIME') continue
-    if (onetime === 'off' && a.cycle === 'ONETIME') continue
+    if (!passes(cycles, 'or', (c) => a.cycle === c)) continue
     const got = byContract.get(a.contractId) ?? {
       name: a.contractName, total: 0n, onetime: a.cycle === 'ONETIME',
     }
@@ -120,8 +116,9 @@ export default async function CostDashboardPage(props: {
     .slice(0, 15)
   const rankedTotal = ranked.reduce((a, r) => a + r.total, 0n)
 
-  // 필터 버튼(03-decisions 13-5)의 건수 — 고른 기간에 월 환산이 있는 계약 수. 같은 기간 · 같은 권한의 `accruals` 에서 센다
-  const contractsIn = (pred: (cycle: string) => boolean) => new Set(accruals.filter((a) => pred(a.cycle)).map((a) => a.contractId)).size
+  // 주기 버튼(13-9)의 건수 — 그 주기 하나만 골랐을 때 고른 기간에 월 환산이 있는 계약 수. 같은 기간 · 같은 권한의 `accruals` 에서 센다
+  const contractsIn = (cycle: ContractCycle) => new Set(accruals.filter((a) => a.cycle === cycle).map((a) => a.contractId)).size
+  const sentence = filterSentence([{ subject: ko.sentenceCycle, labels: cycles.map((c) => ko.contractCycle[c]), op: 'or' }], byContract.size)
 
   return (
     <section className="costs">
@@ -147,21 +144,18 @@ export default async function CostDashboardPage(props: {
       </div>
 
       {/*
-        필터 버튼(13-5) — 일회성 제외 · 일회성만. "전체" 버튼이 없어 아무것도 고르지 않은 것이 전체이고, 고른 버튼을 다시 누르면 풀린다.
-        주기 버튼과 겹치는 문제는 13-9 가 정한다
+        주기 버튼(13-9) — 연간 · 월간 · 일회성. "전체" 버튼이 없어 아무것도 고르지 않은 것이 전체이고, 고른 버튼을 다시 누르면 풀린다.
+        한 계약은 주기가 하나라 OR 로 잠근다 — 연간 OR 월간 = 예전 "일회성 제외"
       */}
       <StatusFilter
-        path={`/${locale}/costs`} param="onetime" current={onetime === 'all' ? null : onetime} label={ko.onetimeFilter} clearable
+        path={`/${locale}/costs`} param="cycle" selected={cycles} label={ko.cycleFilter}
         keep={{ from: q.from, to: q.to }}
-        items={[
-          { value: 'off', label: ko.excludeOnetime, count: contractsIn((c) => c !== 'ONETIME') },
-          { value: 'only', label: ko.onetimeOnly, count: contractsIn((c) => c === 'ONETIME') },
-        ]}
+        items={CYCLES.map((c) => ({ value: c, label: ko.contractCycle[c], count: contractsIn(c) }))}
       />
 
       {/* 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1). 달 칸은 2026/11 꼴(9-5), 다 적고 Enter */}
       <AutoFilter className="costs__filter" label={ko.costTitle}>
-        {onetime !== 'all' && <input type="hidden" name="onetime" value={onetime} />}
+        <HiddenKeep keep={{ cycle: cycles }} />
         <div>
           <label htmlFor="from">{ko.fieldFrom}</label>
           <DateInput id="from" name="from" month defaultValue={from} />
@@ -171,6 +165,9 @@ export default async function CostDashboardPage(props: {
           <DateInput id="to" name="to" month defaultValue={to} />
         </div>
       </AutoFilter>
+
+      {/* 결과 문장(13-7) — 고른 주기와 그 기간에 월 환산이 있는 계약 수 */}
+      {sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}
 
       <section className="costs__block">
         <h2>{ko.byMonth}</h2>

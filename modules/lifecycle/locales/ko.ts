@@ -20,6 +20,12 @@ export const ko = {
   colIncident: '사고 상태',
   filterHolder: '사용자',
   filterOrg: '조직',
+  // 결과 문장의 줄 이름(R-36) — 조사까지 붙인다. 예: "사용 중 AND 분실 · AND 분류가 노트북 → 3건"
+  sentenceClass: '분류가',
+  sentenceHolder: '사용자가',
+  sentenceOrg: '조직이',
+  sentenceWarranty: '보증 만료가',
+  sentenceEol: '지원 종료가',
   filterWarranty: '보증 만료',
   filterEol: '지원 종료',
   filterAudit: '점검 필요만',

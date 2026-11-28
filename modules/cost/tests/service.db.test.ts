@@ -782,3 +782,48 @@ describe('계약 개월 수 (03-decisions 13-1, 리뷰 R-34)', () => {
     await expect(listStaleMonthContracts(user)).rejects.toThrow()
   })
 })
+
+describe('주기 여러 개 고르기 (03-decisions 13-9, R-36)', () => {
+  it('비용 요약은 고른 주기의 계약만 센다 — 월 환산 · 실제 지출 · 일회성 모두, 고르지 않으면 모두', async () => {
+    const a = await annual({ name: '연간' })
+    const m = await annual({ name: '월간', cycle: 'MONTHLY', amount: '120000' })
+    await annual({ name: '일회성', cycle: 'ONETIME', amount: '1200000' })
+    await createPayment(admin, {
+      contractId: a.id, paidAt: '2026-01-05',
+      amountForeign: null, currency: null, fxRate: null, fxSource: null,
+      amountKrw: '330000', note: null, period: '2026-01',
+    })
+    await createPayment(admin, {
+      contractId: m.id, paidAt: '2026-02-05',
+      amountForeign: null, currency: null, fxRate: null, fxSource: null,
+      amountKrw: '10000', note: null, period: '2026-02',
+    })
+    const range = { from: '2026-01', to: '2026-12' }
+    const all = await getCostSummary(admin, range)
+    const one = async (cycles: ('ANNUAL' | 'MONTHLY' | 'ONETIME')[]) => getCostSummary(admin, { ...range, cycles })
+    const [an, mo, ot, anMo] = await Promise.all([one(['ANNUAL']), one(['MONTHLY']), one(['ONETIME']), one(['ANNUAL', 'MONTHLY'])])
+
+    // 세 주기를 따로 센 합 = 고르지 않은 것(전체)
+    expect(BigInt(an.totalAccruedKrw) + BigInt(mo.totalAccruedKrw) + BigInt(ot.totalAccruedKrw)).toBe(BigInt(all.totalAccruedKrw))
+    expect(an.totalAccruedKrw).toBe('3960000')
+    expect(ot.totalOnetimeKrw).toBe('1200000')
+    // 연간 OR 월간 = 예전 "일회성 제외" — 일회성 몫이 0
+    expect(anMo.totalOnetimeKrw).toBe('0')
+    expect(BigInt(anMo.totalAccruedKrw)).toBe(BigInt(all.totalAccruedKrw) - BigInt(all.totalOnetimeKrw))
+    // 실제 지출도 결제가 묶인 계약의 주기로 가른다
+    expect(all.totalPaidKrw).toBe('340000')
+    expect(an.totalPaidKrw).toBe('330000')
+    expect(mo.totalPaidKrw).toBe('10000')
+    expect(ot.totalPaidKrw).toBe('0')
+  })
+
+  it('계약 목록은 주기를 여럿 받는다 — 한 계약은 주기가 하나라 OR', async () => {
+    await annual({ name: '연간' })
+    await annual({ name: '월간', cycle: 'MONTHLY', amount: '120000' })
+    await annual({ name: '일회성', cycle: 'ONETIME', amount: '1200000' })
+    const names = async (cycles: ('ANNUAL' | 'MONTHLY' | 'ONETIME')[]) =>
+      (await listContracts(admin, { cycles })).map((c) => c.name).sort()
+    expect(await names(['ANNUAL', 'ONETIME'])).toEqual(['연간', '일회성'])
+    expect(await names([])).toHaveLength(3)
+  })
+})
