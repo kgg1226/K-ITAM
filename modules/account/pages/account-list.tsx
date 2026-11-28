@@ -128,9 +128,7 @@ export default async function AccountListPage(props: {
       {/* 주 버튼("계정 등록")이 무엇을 여는지는 05-questions U12-10 의 답을 기다린다 — 그때까지 할당은 아래 할당 묶음이 한다 */}
       <PageHead title={ko.accountTitle} desc={all ? ko.accountHelp : ko.accountHelpUser} />
 
-      {/* 퇴사자가 들고 있는 계정을 맨 위에 둔다 — 놓치면 계정이 그대로 산다. */}
-      {reclaim.length > 0 && <ReclaimBlock rows={reclaim} canWrite={canWrite} />}
-
+      {/* 요약 카드(S-3) — 머리 바로 아래(정본 Ex04) */}
       {counts && (
         <SummaryCards label={ko.accountCardsLabel}>
           <SummaryCard
@@ -140,6 +138,9 @@ export default async function AccountListPage(props: {
           <SummaryCard label={ko.cardAllAccounts} value={counts.all} href={viewHref('all')} current={views.length === 0} />
         </SummaryCards>
       )}
+
+      {/* 퇴사자가 들고 있는 계정을 맨 위에 둔다 — 놓치면 계정이 그대로 산다. */}
+      {reclaim.length > 0 && <ReclaimBlock rows={reclaim} canWrite={canWrite} />}
 
       {counts && (
         // 필터 버튼(13-4 · 13-7) — 확인 필요(기본) · 전체 · 관리 전용. 확인 필요는 위 회수 대기와 같은 기준이다. 둘을 함께 고르면 OR · AND
