@@ -283,7 +283,7 @@ export default async function SoftwareListPage(props: {
                           '—'
                         )}
                       </td>
-                      <td>
+                      <td className="software__plan">
                         {s.plans.length === 0 ? ko.noPlanShort
                           : s.plans.length === 1 ? (s.plans[0]!.name ?? '—')
                           : ko.planMore(s.plans[0]!.name ?? '—', s.plans.length - 1)}

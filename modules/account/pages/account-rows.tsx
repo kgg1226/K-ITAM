@@ -200,7 +200,7 @@ export function AccountRows({
   const renderReadOnly = (a: AccountDto) => {
     const released = a.status === 'RELEASED'
     return (
-      <tr key={a.id} className={released ? 'is-archived' : a.reclaim ? 'is-attention' : undefined}>
+      <tr key={a.id} className={released ? 'is-archived' : undefined}>
         {canWrite && (
           <td>
             {!released && (
