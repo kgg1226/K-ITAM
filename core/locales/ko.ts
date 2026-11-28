@@ -299,17 +299,10 @@ export const inboxText = {
   superTag: '최고 관리자 알림',
   foot: '빨간 점은 Slack 으로도 알리는 알림입니다. Slack 에는 종류 · 건수 · 이 화면 주소만 갑니다. 받을 알림은 일반 설정에서 고릅니다.',
   failed: '처리하지 못했습니다.',
-  // 받는 계정 정하기 — 시스템 운영자에게만 보인다(E-6)
-  receiversTitle: '받는 계정 정하기',
-  receiversHelp:
-    '알림 종류마다 받을 계정을 고릅니다. 그 알림을 볼 권한이 있는 계정만 고를 수 있습니다. 저장하면 다음 알림부터 새 계정이 받고, 이미 들어간 알림은 그대로입니다.',
-  colKind: '종류',
-  colRoles: '받을 수 있는 권한',
-  colReceivers: '받는 계정',
+  // 관리자 설정 › 알림 · Slack 의 받는 계정 줄(core/ui/receiver-table.tsx)
   fallback: '아무도 고르지 않으면 최고 관리자가 받습니다.',
   fallbackNow: '지금은 최고 관리자가 받습니다.',
   noCandidate: '받을 수 있는 계정이 없습니다.',
-  save: '저장',
   saved: '저장했습니다. 다음 알림부터 적용됩니다.',
   // 대신 받은 알림(03-flows 17, 05-questions U6-1)
   fallbackTag: { ALL_MUTED: '받는 사람이 모두 꺼서 대신 받음', NO_RECEIVER: '받을 사람이 없어 대신 받음' },
@@ -390,8 +383,22 @@ export const settingsText = {
   receiversTitle: '알림 수신 계정',
   receiversHelp:
     '받는 계정은 해당 알림의 내용을 볼 권한이 있는 사람 중에서만 선택할 수 있습니다. 변경 내용은 다음 알림부터 적용되며 변경 이력에 기록됩니다.',
+  colKind: '알림 종류',
+  colReceivers: '알림 수신 계정 리스트',
   colSlack: 'Slack 발송',
   slackOn: (kind: string) => `${kind} Slack 발송`,
+  /** 조회만 가능한 사람에게 보이는 Slack 발송 칸의 값 */
+  slackSendOn: '켬',
+  // 여러 줄 고친 뒤 한 번 저장(03-decisions ⑩ S-13, 정본 Ex15)
+  change: '변경',
+  changeOf: (kind: string) => `${kind} 받는 계정 변경`,
+  need: (who: string) => `받을 수 있는 권한: ${who}`,
+  unsaved: (n: number) => `저장하지 않은 변경 ${n}건`,
+  cancel: '취소',
+  leaveTitle: '저장하지 않은 변경이 있습니다',
+  leaveBody: (n: number) => `다른 화면으로 이동하면 변경한 ${n}건이 반영되지 않습니다. 저장하지 않고 이동하시겠습니까?`,
+  leaveStay: '계속 수정',
+  leaveGo: '저장하지 않고 이동',
   slackTitle: 'Slack 연결',
   slackState: { NOT_SET: '연결 안 됨', NO_HISTORY: '발송 기록 없음', CONNECTED: '연결됨', FAILING: '발송 실패' },
   slackLast: (at: string) => `마지막 발송 ${at}`,
