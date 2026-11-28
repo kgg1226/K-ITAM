@@ -87,7 +87,9 @@ export const ko = {
   cardMonthlySame: '지난달과 같음',
   cardSeats: '좌석 사용',
   cardSeatsUnit: (n: number) => `/ ${n}석`,
-  cardSeatsSub: (free: number, over: number) => `빈 좌석 ${free} · 좌석 초과 ${over}곳`,
+  /** 넘긴 좌석이 있으면 곳 수와 좌석 수를 함께(리뷰 55) — 없으면 빈 좌석만 */
+  cardSeatsSub: (free: number, overPlaces: number, overSeats: number) =>
+    overSeats > 0 ? `빈 좌석 ${free} · 좌석 초과 ${overPlaces}곳(${overSeats}석)` : `빈 좌석 ${free}`,
   cardRenew: (days: number) => `${days}일 안에 갱신`,
   cardRenewSub: (when: string, name: string) => `가장 이른 것 ${when} · ${name}`,
   cardRenewNone: '갱신할 계약 없음',

@@ -53,13 +53,20 @@ describe('seatSum', () => {
     expect(seatSum([
       { used: 31, seatTotal: 33, members: 31 },
       { used: 0, seatTotal: null, members: 12 },
-    ])).toEqual({ kind: 'limited', used: 31, total: 33, free: 2 })
+    ])).toEqual({ kind: 'limited', used: 31, total: 33, free: 2, over: 0 })
   })
 
   it('한 플랜의 초과가 다른 플랜의 빈 좌석을 지우지 않는다', async () => {
     const { seatSum } = await import('./seat')
     // 34/33(1석 초과) + 3/5(빈 2석) → 합 37/38 이지만 빈 좌석은 2석이다(38-37=1 이 아니다)
-    expect(seatSum([{ used: 34, seatTotal: 33 }, { used: 3, seatTotal: 5 }])).toEqual({ kind: 'limited', used: 37, total: 38, free: 2 })
+    expect(seatSum([{ used: 34, seatTotal: 33 }, { used: 3, seatTotal: 5 }])).toEqual({ kind: 'limited', used: 37, total: 38, free: 2, over: 1 })
+  })
+
+  it('넘긴 좌석을 함께 센다 — 180석 중 34 사용 · 빈 147 · 초과 1석, 보유 − 사용 = 빈 − 초과(리뷰 55)', async () => {
+    const { seatSum } = await import('./seat')
+    const s = seatSum([{ used: 34, seatTotal: 33 }, { used: 0, seatTotal: 147 }])
+    expect(s).toEqual({ kind: 'limited', used: 34, total: 180, free: 147, over: 1 })
+    if (s.kind === 'limited') expect(s.total - s.used).toBe(s.free - s.over)
   })
 
   it('상한 없는 플랜만 있으면 이용자 수 · 무제한, 플랜이 없으면 none, 좌석이 숨김이면 hidden', async () => {
