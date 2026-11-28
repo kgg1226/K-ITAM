@@ -2384,3 +2384,9 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .assign__held { color: var(--tx3); }
 .assign__submit { margin: 10px 0 0; }
 .assign__submit .btn { width: 100%; justify-content: center; }
+/* 부여 칸 안 — 뒤에 오는 .assign fieldset 규칙이 테두리를 다시 그리던 것을 막고, 검색 칸을 다른 입력칸과 같은 모양으로 */
+.person-card--grant .assign fieldset { border: 0; padding: 0; }
+.person-card--grant .assign legend { padding: 0; }
+.person-card--grant .assign__tools input[type="search"] {
+  height: 34px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx); padding: 0 10px; font-size: 13px;
+}
