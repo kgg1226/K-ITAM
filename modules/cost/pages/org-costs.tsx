@@ -6,32 +6,19 @@ import { ko } from '../locales/ko'
 const d = ko.dash
 
 /**
- * 조직 화면 — 조직별 소프트웨어 월 환산(하위 조직 포함, 05-questions U7-1 (ㄱ)). 대시보드 소프트웨어 비용과 같은 공개 범위
- * (`cost.dashSoftware`)를 따른다(07-permissions).
+ * 조직 화면에서 **고른 조직 하나**의 소프트웨어 월 환산(하위 조직 포함 · 퇴사자 제외, 05-questions U7-1 (ㄱ)).
+ * 조직 화면이 좌측 조직도 + 우측 상세가 되면서(U-12e, 03-decisions ⑩ S-4) 전체 조직 표 대신 상세 안에 한 칸으로 온다.
+ * 대시보드 소프트웨어 비용과 같은 공개 범위(`cost.dashSoftware`)를 따른다(07-permissions — 숨김이면 조각이 오지 않는다).
  */
-export default async function OrgCosts({ ctx }: PanelProps) {
-  const rows = await listOrgCosts(ctx)
-  if (rows.length === 0) return null
+export default async function OrgCosts({ ctx, subjectId }: PanelProps) {
+  if (!subjectId) return null
+  const row = (await listOrgCosts(ctx)).find((r) => r.id === subjectId)
+  if (!row) return null
   return (
-    <section className="card org-costs" aria-labelledby="org-costs-title">
-      <h2 id="org-costs-title">{d.orgTitle}</h2>
-      <p className="org-costs__help">{d.orgHelp}</p>
-      <div className="org-costs__scroll">
-        <table className="org-costs__table">
-          <thead>
-            <tr><th scope="col">{d.orgName}</th><th scope="col">{d.orgPeople}</th><th scope="col">{d.orgTitle}</th></tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id}>
-                <td style={{ paddingLeft: `${12 + r.depth * 16}px` }}>{r.name}</td>
-                <td className="num">{d.people(r.people)}</td>
-                <td className="num">{won(r.amountKrw)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+    <section className="side-card org-cost" aria-labelledby="org-cost-title">
+      <h2 id="org-cost-title" className="org-cost__title">{d.orgTitle}</h2>
+      <p className="org-cost__amount">{won(row.amountKrw)}</p>
+      <p className="org-cost__help">{d.orgOneHelp(row.people)}</p>
     </section>
   )
 }
