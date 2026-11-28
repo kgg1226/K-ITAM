@@ -12,7 +12,7 @@ type SoftwareOpt = { id: string; name: string; plans: { id: string; name: string
 function planLabel(s: SoftwareOpt, planId: string): string {
   const plan = s.plans.find((p) => p.id === planId)
   if (!plan) return ko.noPlanOption
-  const name = s.plans.length > 1 ? `${plan.name} ${ko.planMore(s.plans.length - 1)}` : plan.name
+  const name = s.plans.length > 1 ? ko.planMore(plan.name, s.plans.length - 1) : plan.name
   return plan.free == null ? name : `${name} · ${ko.grantFree(plan.free)}`
 }
 

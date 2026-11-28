@@ -79,7 +79,6 @@ export const ko = {
   colUsersSeats: '이용자 / 좌석',
   colPlanShort: '플랜',
   colMonthly: '월 환산',
-  planMore: (first: string, n: number) => `${first} 외 ${n}`,
   noPlanShort: '플랜 없음',
   cardsLabel: '소프트웨어 요약',
   cardMonthly: '월 환산 (이번 달)',
