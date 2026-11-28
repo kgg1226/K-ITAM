@@ -299,6 +299,36 @@ describe('공용계정', () => {
   })
 })
 
+describe('계정 목록의 회수 필요 표시 — reclaim(U-12d, S-6)', () => {
+  it('회수 대기와 같은 기준 — 사용자 퇴사는 HOLDER_LEFT, 공용 계정 책임자 퇴사는 RESPONSIBLE_LEFT, 해제하면 null', async () => {
+    const { sw, full } = await figma()
+    const a = await person('가')
+    const b = await person('나')
+    const { id } = await assignAccount(admin, personal(sw.id, full.id, a.id))
+    await assignAccount(admin, personal(sw.id, full.id, b.id))
+    const responsible = await maker('책임자')
+    const shared = await assignAccount(responsible.ctx, {
+      softwareId: sw.id, planId: full.id, personId: null,
+      isAdmin: true, consumesSeat: true, isShared: true,
+      sharedAccountResponsibleId: responsible.id, loginId: null, access: [responsible.id],
+    })
+    const reclaimOf = async () => new Map((await listAccounts(admin, { softwareId: sw.id, includeReleased: true })).map((r) => [r.id, r.reclaim]))
+    expect([...(await reclaimOf()).values()].every((v) => v === null)).toBe(true)
+
+    await markLeft(a.id)
+    await markLeft(responsible.id)
+    const after = await reclaimOf()
+    expect(after.get(id)).toBe('HOLDER_LEFT')
+    expect(after.get(shared.id)).toBe('RESPONSIBLE_LEFT')
+    // 회수 대기 목록과 건수가 같다 — 상태 칸 · 필터 버튼 · 회수 대기가 한 기준
+    expect([...after.values()].filter((v) => v !== null).length).toBe((await listReclaimPending(admin)).length)
+
+    const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
+    await releaseAccount(admin, { id, version: row.version })
+    expect((await reclaimOf()).get(id)).toBeNull()
+  })
+})
+
 describe('회수 대기', () => {
   it('사용자가 퇴사하면 올라온다', async () => {
     const { sw, full } = await figma()

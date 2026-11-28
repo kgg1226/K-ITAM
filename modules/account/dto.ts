@@ -130,6 +130,12 @@ export type AccountDto = {
   loginId?: string | null
   status: AccountStatus
   /**
+   * 회수할 계정인가 — 회수 대기(`listReclaimPending`) · 필터 버튼 "확인 필요" 와 같은 기준(03-decisions 13-4).
+   * `HOLDER_LEFT` 는 사용자가 퇴사(해제할 일), `RESPONSIBLE_LEFT` 는 공용 계정 책임자가 퇴사(책임자를 새로 정할 일). 해제됨은 늘 `null`.
+   * 계정 목록의 상태 칸 "회수 필요" 와 행 끝 버튼이 쓴다(U-12d, S-6).
+   */
+  reclaim: 'HOLDER_LEFT' | 'RESPONSIBLE_LEFT' | null
+  /**
    * 공용 계정에만 — 이관을 기다리는 책임자와 서버가 판정한 것(03-decisions 8-3, 단계 U-5b). `record` 는 접근자 명단 기록
    * (`software` 수정 또는 그 계정의 관리 책임자), 나머지는 책임자 지정 · 이관 확인.
    */

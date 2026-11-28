@@ -1,0 +1,128 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/**
+ * U-12d(03-decisions ⑩ S-3 · S-6 · S-7, 정본 Ex03 · Ex04) — 소프트웨어 목록은 표 + 우측 할당 영역 + 요약 카드,
+ * 계정 목록은 조회 전용 + 처리할 줄에만 행 끝 버튼 + 요약 카드. 카드는 필터 버튼과 같은 건수이고 누르면 그 버튼만 고른다.
+ * 빈 DB 를 전제하지 않는다 — 검색어 · 소프트웨어로 자기가 만든 것만 걸러 본다. 실제 개인정보를 쓰지 않는다.
+ */
+
+async function person(page: Page, tag: string, n: number) {
+  const res = await page.request.post('/api/directory/people', {
+    data: { email: `e2e-u12d-${tag}-${n}@asset-ledger.local`, name: `목록 ${tag} ${n}`, orgId: null, jobRoleId: null },
+  })
+  expect(res.status()).toBe(201)
+  return (await res.json()) as { id: string; version: number }
+}
+
+async function software(page: Page, name: string) {
+  const sw = await page.request.post('/api/account/software', { data: { name, vendor: null, type: 'SAAS', note: null } })
+  expect(sw.status()).toBe(201)
+  return ((await sw.json()) as { id: string }).id
+}
+
+async function plan(page: Page, softwareId: string, name: string, seatTotal: number | null) {
+  const res = await page.request.post('/api/account/plans', { data: { softwareId, name, seatTotal, unitPrice: null, currency: null } })
+  expect(res.ok()).toBe(true)
+  return ((await res.json()) as { id: string }).id
+}
+
+async function account(page: Page, softwareId: string, planId: string | null, personId: string, loginId: string) {
+  const res = await page.request.post('/api/account/accounts', {
+    data: {
+      softwareId, planId, personId, isAdmin: planId === null, consumesSeat: planId !== null,
+      isShared: false, sharedAccountResponsibleId: null, loginId,
+    },
+  })
+  expect(res.ok()).toBe(true)
+}
+
+test('소프트웨어 목록 — 표의 이용자/좌석은 상한 있는 플랜의 합, 플랜은 "외 n", 좌석 카드를 누르면 좌석 초과만', async ({ page }) => {
+  const tag = String(Date.now()).slice(-6)
+  const a = await person(page, tag, 1)
+  const b = await person(page, tag, 2)
+  const c = await person(page, tag, 3)
+  // 가: 상한 2석에 3명(1석 초과) + 상한 없는 플랜 → 3 / 2. 나: 상한 5석에 1명 → 1 / 5
+  const ga = await software(page, `E2E 목록 SW ${tag} 가`)
+  const gaFull = await plan(page, ga, '기본', 2)
+  await plan(page, ga, '뷰어', null)
+  for (const [i, p] of [a, b, c].entries()) await account(page, ga, gaFull, p.id, `u12d-${tag}-ga-${i}`)
+  const na = await software(page, `E2E 목록 SW ${tag} 나`)
+  await account(page, na, await plan(page, na, '팀', 5), a.id, `u12d-${tag}-na`)
+
+  await page.goto(`/ko/software?q=${encodeURIComponent(`E2E 목록 SW ${tag}`)}`)
+  const rows = page.locator('.software__table tbody tr')
+  await expect(rows).toHaveCount(2)
+  const rowGa = rows.filter({ hasText: `${tag} 가` })
+  await expect(rowGa.locator('.seat__count')).toContainText('3 / 2')
+  // 막대 색만으로 알리지 않는다 — 초과는 글자로
+  await expect(rowGa.locator('.seat__count .tag')).toHaveText('좌석 초과')
+  await expect(rowGa).toContainText('기본 외 1')
+  await expect(rows.filter({ hasText: `${tag} 나` }).locator('.seat__count')).toContainText('1 / 5')
+
+  // 카드 셋(S-3) — 필터 버튼과 같은 줄을 센다. "넘친 곳" 이 아니라 "좌석 초과"(⑩ 용어)
+  const cards = page.getByRole('region', { name: '소프트웨어 요약' })
+  const seatCard = cards.getByRole('link', { name: /좌석 사용/ })
+  await expect(seatCard).toContainText('4')
+  await expect(seatCard).toContainText('/ 7석')
+  // 빈 좌석은 플랜마다 남은 좌석의 합 — 가의 초과가 나의 빈 4석을 지우지 않는다
+  await expect(seatCard).toContainText('빈 좌석 4 · 좌석 초과 1곳')
+  await expect(cards.getByRole('link', { name: /월 환산/ })).toBeVisible()
+  await expect(cards.getByRole('link', { name: /60일 안에 갱신/ })).toBeVisible()
+  await seatCard.click()
+  await expect(page).toHaveURL(/state=over/)
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText(`${tag} 가`)
+  await expect(page.getByRole('region', { name: '소프트웨어 요약' }).getByRole('link', { name: /좌석 사용/ })).toHaveAttribute('aria-current', 'true')
+})
+
+test('계정 목록 — 조회 전용, 퇴사자 계정은 "회수 필요" 와 행 끝 "회수 완료", 관리 전용 꼬리표, 카드 건수', async ({ page }) => {
+  const tag = String(Date.now()).slice(-6)
+  const leaver = await person(page, tag, 1)
+  const stay = await person(page, tag, 2)
+  const sw = await software(page, `E2E 목록 계정 ${tag}`)
+  const p = await plan(page, sw, '기본', null)
+  await account(page, sw, p, leaver.id, `u12d-acc-${tag}-1`)
+  await account(page, sw, null, stay.id, `u12d-acc-${tag}-2`)
+  expect((await page.request.patch(`/api/directory/people/${leaver.id}`, {
+    data: { version: leaver.version, status: 'LEFT', retainUntil: '2999-01-01' },
+  })).status()).toBe(204)
+
+  await page.goto(`/ko/accounts?softwareId=${sw}&view=all`)
+  const table = page.locator('table.accounts')
+  const rows = table.locator('tbody tr')
+  await expect(rows).toHaveCount(2)
+  // 고치는 칸이 없다 — 플랜 · 관리자 · 좌석 · 상태는 소프트웨어 상세에서
+  await expect(table.locator('select')).toHaveCount(0)
+  await expect(table.locator('input[aria-label="좌석"], input[aria-label="관리자"]')).toHaveCount(0)
+  // 처리할 줄에만 행 끝 버튼 — 퇴사자 계정은 "회수 완료", 관리 전용 줄에는 없다
+  const left = rows.filter({ hasText: `목록 ${tag} 1` })
+  const admin = rows.filter({ hasText: `목록 ${tag} 2` })
+  await expect(left).toContainText('(퇴사)')
+  await expect(left.locator('.accounts__status')).toContainText('회수 필요')
+  await expect(admin.locator('.accounts__status')).toContainText('관리 전용')
+  await expect(admin.getByRole('button')).toHaveCount(0)
+  await expect(admin.getByRole('link')).toHaveCount(0)
+
+  // 카드(S-3) — 확인 필요 건수와 같다. 누르면 확인 필요만
+  const cards = page.getByRole('region', { name: '계정 요약' })
+  await expect(cards.getByRole('link', { name: /퇴사자 계정 · 회수 필요/ })).toContainText('1')
+  await expect(cards.getByRole('link', { name: /전체 계정/ })).toContainText('2')
+  await expect(cards.getByRole('link', { name: /전체 계정/ })).toHaveAttribute('aria-current', 'true')
+  await cards.getByRole('link', { name: /퇴사자 계정 · 회수 필요/ }).click()
+  await expect(page).not.toHaveURL(/view=all/)
+  await expect(rows).toHaveCount(1)
+
+  // "회수 완료" 는 해제다 — 누르면 확인 필요에서 빠진다
+  await rows.first().getByRole('button', { name: '회수 완료' }).click()
+  await expect(rows).toHaveCount(0)
+  await expect(cards.getByRole('link', { name: /퇴사자 계정 · 회수 필요/ })).toContainText('0')
+})
+
+test('390px — 소프트웨어 · 계정 목록이 옆으로 밀리지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const path of ['/ko/software', '/ko/accounts?view=all']) {
+    await page.goto(path)
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(over, `${path} 가로 넘침`).toBeLessThanOrEqual(0)
+  }
+})

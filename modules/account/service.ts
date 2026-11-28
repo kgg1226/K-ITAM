@@ -527,8 +527,8 @@ type AccountRow = Prisma.SoftwareAccountGetPayload<{
   include: {
     software: { select: { name: true } }
     plan: { select: { name: true } }
-    person: { select: { name: true } }
-    sharedAccountResponsible: { select: { name: true } }
+    person: { select: { name: true; status: true } }
+    sharedAccountResponsible: { select: { name: true; status: true } }
     sharedAccountResponsiblePending: { select: { name: true } }
   }
 }>
@@ -536,8 +536,8 @@ type AccountRow = Prisma.SoftwareAccountGetPayload<{
 const ACCOUNT_INCLUDE = {
   software: { select: { name: true } },
   plan: { select: { name: true } },
-  person: { select: { name: true } },
-  sharedAccountResponsible: { select: { name: true } },
+  person: { select: { name: true, status: true } },
+  sharedAccountResponsible: { select: { name: true, status: true } },
   sharedAccountResponsiblePending: { select: { name: true } },
 } as const
 
@@ -560,6 +560,11 @@ function toAccountDto(ctx: Ctx, r: AccountRow, seeAll: boolean): AccountDto {
     sharedAccountResponsibleId: r.sharedAccountResponsibleId, sharedAccountResponsibleName: r.sharedAccountResponsible?.name ?? null,
     ...(loginId ? { loginId: r.loginId } : {}),
     status: r.status as AccountStatus,
+    // 회수 대기와 같은 기준(RECLAIM_WHERE) — 해제되지 않았고 사용자 또는 공용 계정 책임자가 퇴사했다
+    reclaim: r.status === 'RELEASED' ? null
+      : r.person?.status === 'LEFT' ? 'HOLDER_LEFT'
+      : r.isShared && r.sharedAccountResponsible?.status === 'LEFT' ? 'RESPONSIBLE_LEFT'
+      : null,
     ...(r.isShared
       ? {
           shared: {
