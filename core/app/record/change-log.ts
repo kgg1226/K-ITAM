@@ -226,7 +226,7 @@ export async function listChanges(ctx: Ctx, f: ChangeFilter = {}): Promise<Chang
     source: r.source,
     hasDetail: r.before !== null || r.after !== null,
     ...managerMark(r.after),
-    summary: viewChange(r.before, r.after).summary,
+    summary: viewChange(r.entity, r.before, r.after).summary,
   }))
 }
 
@@ -254,7 +254,7 @@ export async function getChange(ctx: Ctx, id: string): Promise<ChangeDetailDto |
     source: r.source,
     hasDetail: r.before !== null || r.after !== null,
     ...managerMark(r.after),
-    ...viewChange(r.before, r.after),
+    ...viewChange(r.entity, r.before, r.after),
   }
 }
 

@@ -48,3 +48,20 @@ test('분류 이름을 바꾸면 변경 이력 줄에 작업명 "편집" 과 "�
   await page.locator('.changes__table > tbody > tr.is-open').getByRole('link', { name: '접기' }).click()
   await expect(page.locator('.changes__detail')).toHaveCount(0)
 })
+
+test('대상 종류 버튼은 기록이 있는 종류만 — 기간 밖이면 고른 종류만 0건으로 남는다(리뷰 59)', async ({ page }) => {
+  const nav = page.getByRole('navigation', { name: '대상 종류' })
+  // 기록이 없는 기간 · 속성 정의를 고름 → "전체 0" 과 고른 "속성 정의 0" 만
+  await page.goto('/ko/settings/changes?entity=attr_def&from=2000-01-01&to=2000-01-02')
+  await expect(nav.locator('.status-btn')).toHaveText([/^전체\s*0$/, /^속성 정의\s*0$/])
+
+  // 기간을 풀면 기록이 있는 종류만 — 0건 버튼이 없고, 많은 순이다
+  await page.goto('/ko/settings/changes')
+  const counts = (await nav.locator('.status-btn:not(.status-btn--more) .status-btn__count').allTextContents())
+    .map((t) => Number(t.replace(/\D/g, '')))
+  const [total, ...kinds] = counts
+  expect(kinds.length).toBeGreaterThan(0)
+  expect(kinds.every((n) => n > 0)).toBe(true)
+  expect(kinds).toEqual([...kinds].sort((a, b) => b - a))
+  expect(total).toBeGreaterThanOrEqual(kinds.reduce((s, n) => s + n, 0))
+})
