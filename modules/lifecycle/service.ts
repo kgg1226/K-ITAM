@@ -1074,11 +1074,10 @@ export async function runAssetEventCleanup(now = new Date()): Promise<{ deleted:
 // ── 임직원 상세의 보유 자산 (단계 U-8) ──────────────────
 
 /**
- * 임직원 상세의 "보유 자산" 조각(screens.md "임직원 상세", 05-questions U8-4 (가)). 그 사람이 쓰는 자산(폐기 제외)과 할당일.
- * **사람으로 거른 자산 목록이라 자산 사용자(`asset.holder`)를 드러낸다** — 그 사람에 대해 사용자 이름이 보이면 다 보이고(본인 ·
- * 관리 권한 · 공개), 아니면 내가 관리 책임자인 자산만 보인다. 보일 것이 없으면 `null` — 조각을 그리지 않는다.
+ * 그 사람이 쓰는 자산 가운데 내게 보이는 것(폐기 제외) — 조각과 탭 건수가 **같은 판정**을 지나게 한 곳에 둔다(04-architecture
+ * "조각을 탭으로"). 사용자 이름이 그 사람에 대해 보이면 다, 아니면 내가 관리 책임자인 자산만. 보일 것이 없으면 `null`.
  */
-export async function listPersonAssets(ctx: Ctx, personId: string): Promise<PersonAssetDto[] | null> {
+async function visiblePersonAssets(ctx: Ctx, personId: string) {
   requireRead(ctx)
   const seeAll = canSeeField(ctx, fields.holder, { holderId: personId })
   const assets = await prisma.asset.findMany({
@@ -1088,7 +1087,23 @@ export async function listPersonAssets(ctx: Ctx, personId: string): Promise<Pers
     take: 500,
   })
   const shown = seeAll ? assets : assets.filter((a) => canSeeField(ctx, fields.holder, { holderId: personId, managerId: a.managerId }))
-  if (!seeAll && shown.length === 0) return null
+  return !seeAll && shown.length === 0 ? null : shown
+}
+
+/** 임직원 상세 탭 "보유 자산 n" 의 건수(03-decisions 13-22). 조각과 같은 판정 — 조각이 그려지지 않을 사람에게는 `null` */
+export async function countPersonAssets(ctx: Ctx, personId: string): Promise<number | null> {
+  const shown = await visiblePersonAssets(ctx, personId)
+  return shown === null ? null : shown.length
+}
+
+/**
+ * 임직원 상세의 "보유 자산" 조각(screens.md "임직원 상세", 05-questions U8-4 (가)). 그 사람이 쓰는 자산(폐기 제외)과 할당일.
+ * **사람으로 거른 자산 목록이라 자산 사용자(`asset.holder`)를 드러낸다** — 그 사람에 대해 사용자 이름이 보이면 다 보이고(본인 ·
+ * 관리 권한 · 공개), 아니면 내가 관리 책임자인 자산만 보인다. 보일 것이 없으면 `null` — 조각을 그리지 않는다.
+ */
+export async function listPersonAssets(ctx: Ctx, personId: string): Promise<PersonAssetDto[] | null> {
+  const shown = await visiblePersonAssets(ctx, personId)
+  if (shown === null) return null
   // 할당일 — 그 자산의 가장 최근 할당 이력(지금 사용자에게 준 것)
   const events = shown.length === 0 ? [] : await prisma.assetEvent.findMany({
     where: { assetId: { in: shown.map((a) => a.id) }, type: 'ASSIGN' },

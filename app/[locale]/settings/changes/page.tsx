@@ -6,6 +6,7 @@ import { common } from '@/core/locales/ko'
 import { PageHead } from '@/core/ui/page-head'
 import { HiddenKeep, StatusFilter } from '@/core/ui/status-filter'
 import { appendKeep, filterSentence, pickMany, type QueryValue } from '@/core/domain/multi-filter'
+import { changeTarget } from '@/core/domain/change-target'
 import { AutoFilter } from '@/core/ui/auto-filter'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
@@ -25,23 +26,29 @@ function Pre({ value }: { value: unknown }) {
 
 export default async function ChangesPage(props: {
   params: Promise<{ locale: string }>
-  /** 대상 종류는 여럿 고른다(R-36) — `entity=a&entity=b`. 한 기록은 대상 종류가 하나라 늘 OR */
-  searchParams: Promise<{ entity?: QueryValue; from?: string; to?: string; detail?: string }>
+  /**
+   * 대상 종류는 여럿 고른다(R-36) — `entity=a&entity=b`. 한 기록은 대상 종류가 하나라 늘 OR.
+   * `entity=person&id=` 는 대상 하나만(03-decisions 13-24 — 임직원 상세 "변경 이력 보기")
+   */
+  searchParams: Promise<{ entity?: QueryValue; id?: QueryValue; from?: string; to?: string; detail?: string }>
 }) {
   const ctx = await requireCtx()
   const { locale } = await props.params
   const q = await props.searchParams
 
+  // 대상 하나만 거르기(13-24) — 종류가 하나 · id 가 uuid 일 때만. 아니면 무시하고 아래 버튼 거르기로
+  const target = changeTarget(q.entity, q.id)
   // 버튼이 된 대상 종류만 받는다 — 모르는 값은 무시한다(R-36)
-  const entities = pickMany(q.entity, Object.keys(ENTITY_LABEL))
+  const entities = target ? [target.entity] : pickMany(q.entity, Object.keys(ENTITY_LABEL))
   const [rows, counts] = await Promise.all([
-    listChanges(ctx, { entity: entities, from: q.from, to: q.to }),
+    listChanges(ctx, { entity: entities, entityId: target?.entityId, from: q.from, to: q.to }),
     countChangesByEntity(ctx, { from: q.from, to: q.to }),
   ])
   const detail = q.detail ? await getChange(ctx, q.detail) : null
 
   // 목록 · 건수 · CSV 내보내기 · 펼치기가 같은 조건을 든다(04-ui "같은 조건 · 같은 권한")
-  const qs = appendKeep(new URLSearchParams(), { entity: entities, from: q.from, to: q.to })
+  const keep = { entity: entities, id: target?.entityId, from: q.from, to: q.to }
+  const qs = appendKeep(new URLSearchParams(), keep)
   // 결과 문장(13-7) — 건수는 버튼과 같은 조건으로 센 수의 합(목록은 최근 100건까지만 그린다)
   const sentence = filterSentence([
     { subject: '대상 종류가', labels: entities.map((e) => ENTITY_LABEL[e]!), op: 'or' },
@@ -56,7 +63,14 @@ export default async function ChangesPage(props: {
         primary={<a className="btn" href={`/api/change-log/export?${qs.toString()}`}>CSV 내보내기</a>}
       />
 
-      {/* 대상 종류는 건수가 붙은 필터 버튼 — 누르면 곧바로 거른다(03-decisions S-1 · 13-5). 여럿 고르고 OR 로 잠근다(13-7). 기간은 즉시 반영 폼 */}
+      {/* 대상 하나만 거른 때는 종류 버튼 대신 안내와 "모두 보기"(13-24) — 종류가 이미 정해졌다 */}
+      {target ? (
+        <p className="changes__target">
+          {`${target.label}의 기록만 보고 있습니다.`}{' '}
+          <a href={`${base}${q.from || q.to ? `?${appendKeep(new URLSearchParams(), { from: q.from, to: q.to })}` : ''}`}>모두 보기</a>
+        </p>
+      ) : (
+      /* 대상 종류는 건수가 붙은 필터 버튼 — 누르면 곧바로 거른다(03-decisions S-1 · 13-5). 여럿 고르고 OR 로 잠근다(13-7). 기간은 즉시 반영 폼 */
       <StatusFilter
         path={base} param="entity" selected={entities} label="대상 종류" keep={{ from: q.from, to: q.to }}
         items={[
@@ -64,8 +78,9 @@ export default async function ChangesPage(props: {
           ...Object.entries(ENTITY_LABEL).map(([v, label]) => ({ value: v, label, count: counts.byEntity[v] ?? 0 })),
         ]}
       />
+      )}
       <AutoFilter className="changes__filter" label="기간">
-        <HiddenKeep keep={{ entity: entities }} />
+        <HiddenKeep keep={{ entity: entities, id: target?.entityId }} />
         <div>
           <label htmlFor="from">시작일</label>
           <DateInput id="from" name="from" defaultValue={q.from ?? ''} />
@@ -76,7 +91,7 @@ export default async function ChangesPage(props: {
         </div>
       </AutoFilter>
 
-      {sentence && <p className="filter-sentence" aria-label={common.filterOp.sentenceLabel}>{sentence}</p>}
+      {!target && sentence && <p className="filter-sentence" aria-label={common.filterOp.sentenceLabel}>{sentence}</p>}
 
       {rows.length === 0 ? (
         <p className="changes__empty">기간 안에 남은 변경이 없습니다. 기간을 넓혀 보세요.</p>

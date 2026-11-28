@@ -114,6 +114,8 @@ export const ko = {
   personToActive: '재직 복귀',
   personStatusGo: '바꾸기',
   personStatusWarn: (to: 'ACTIVE' | 'ON_LEAVE') => (to === 'ON_LEAVE' ? '상태를 휴직으로 바꿉니다.' : '상태를 재직으로 돌립니다.'),
+  personChanges: '변경 이력 보기',
+  personTabs: '임직원 상세 내용',
   personActionClose: '닫기',
   personGrade: (g: number) => `보안 등급 ${g}등급`,
   personNoJob: '직무 없음',

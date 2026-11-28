@@ -101,6 +101,11 @@ export async function writeSystemChangeLog(
 export type ChangeFilter = {
   /** 대상 종류 — 하나 또는 여럿(R-36 — 한 기록은 대상 종류가 하나라 늘 OR) */
   entity?: string | readonly string[]
+  /**
+   * 대상 하나(03-decisions 13-24 — 임직원 상세 "변경 이력 보기"). **대상 종류가 하나일 때만** 쓴다 — id 는 종류 안에서만 뜻이 있다.
+   * 거를 수 있는 종류 · id 모양은 부르는 쪽(`targetFilter`)이 먼저 거른다
+   */
+  entityId?: string
   actorId?: string
   from?: string
   to?: string
@@ -113,8 +118,10 @@ export type ChangeFilter = {
  */
 function where(f: ChangeFilter): Prisma.ChangeLogWhereInput {
   const at = kstDayRange(f.from, f.to)
+  const one = typeof f.entity === 'string' ? f.entity : f.entity?.length === 1 ? f.entity[0] : undefined
   return {
     ...(typeof f.entity === 'string' ? { entity: f.entity } : f.entity?.length ? { entity: { in: [...f.entity] } } : {}),
+    ...(f.entityId && one ? { entityId: f.entityId } : {}),
     ...(f.actorId ? { actorId: f.actorId } : {}),
     ...(at ? { at } : {}),
   }
