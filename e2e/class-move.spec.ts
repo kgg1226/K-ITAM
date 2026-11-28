@@ -3,8 +3,15 @@ import { expect, test, type Page } from '@playwright/test'
 /**
  * 작업 H(03-flows 20 · 03-decisions 6-3) — 분류 옮기기를 **화면으로** 본다.
  * 새 상위를 고르면 미리보기가 나오고, 확인하면 하위와 함께 옮겨진다. 막는 경우는 이유가 보이고 확정을 누를 수 없다.
+ * U-12e 부터는 좌측 트리에서 분류를 고르고, 오른쪽 수정 칸의 "옮기기" 로 칸을 연다(흐름은 그대로, 05-questions U12-19).
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 분류만 본다.
  */
+
+/** 좌측 트리에서 분류를 고르고 오른쪽 수정 칸의 "옮기기" 를 누른다. */
+async function openMove(page: Page, name: string) {
+  await page.getByRole('navigation', { name: '분류 목록' }).getByRole('link', { name: new RegExp(`^${name} `) }).click()
+  await page.getByRole('form', { name: `${name} 분류 수정` }).getByRole('button', { name: '옮기기' }).click()
+}
 
 const blank = {
   serial: null, model: null, osProduct: null, osRelease: null,
@@ -43,8 +50,7 @@ test('분류를 옮기면 미리보기를 보고 확인한 뒤 하위와 함께 
   })).status()).toBe(201)
 
   await page.goto('/ko/settings/classification')
-  const midRow = page.locator('tr').filter({ hasText: `E2E 중 ${t}` })
-  await midRow.getByRole('button', { name: '옮기기' }).click()
+  await openMove(page, `E2E 중 ${t}`)
 
   const panel = page.locator('.classification__move')
   await expect(panel).toContainText(`E2E 중 ${t}`)
@@ -54,7 +60,7 @@ test('분류를 옮기면 미리보기를 보고 확인한 뒤 하위와 함께 
 
   // ── 막는 경우 둘 — 다른 대분류를 옮겨 본다 ──
   await panel.getByRole('button', { name: '취소' }).click()
-  await page.locator('tr').filter({ hasText: `E2E 다른 대 ${t}` }).getByRole('button', { name: '옮기기' }).click()
+  await openMove(page, `E2E 다른 대 ${t}`)
   // ① 소분류 아래로 — 4단계가 된다
   await panel.getByLabel('새 상위 분류').selectOption(leaf.id)
   await expect(panel.getByRole('alert')).toContainText('3단계를 넘습니다')
@@ -66,7 +72,7 @@ test('분류를 옮기면 미리보기를 보고 확인한 뒤 하위와 함께 
   await panel.getByRole('button', { name: '취소' }).click()
 
   // ── 중분류를 맨 위로 올린다 ──
-  await midRow.getByRole('button', { name: '옮기기' }).click()
+  await openMove(page, `E2E 중 ${t}`)
   // 자기 자신과 하위는 고를 수 없다
   await expect(panel.getByLabel('새 상위 분류').locator(`option[value="${leaf.id}"]`)).toHaveCount(0)
   await panel.getByLabel('새 상위 분류').selectOption('')
@@ -79,8 +85,14 @@ test('분류를 옮기면 미리보기를 보고 확인한 뒤 하위와 함께 
   await confirm.click()
 
   await expect(page.locator('.classification__notice')).toHaveText('옮겼습니다.')
-  await expect(page.locator('tr').filter({ hasText: `E2E 중 ${t}` }).locator('td').nth(2)).toHaveText('대')
-  await expect(page.locator('tr').filter({ hasText: `E2E 소 ${t}` }).locator('td').nth(2)).toHaveText('중')
+  // 수정 칸의 단계 꼬리표와 경로가 새 자리를 따른다
+  const midCard = page.getByRole('form', { name: `E2E 중 ${t} 분류 수정` })
+  await expect(midCard.locator('.tag').first()).toHaveText('대분류')
+  await expect(midCard.locator('.class-edit__path')).toHaveText(`E2E 중 ${t}`)
+  await page.getByRole('navigation', { name: '분류 목록' }).getByRole('link', { name: new RegExp(`^E2E 소 ${t} `) }).click()
+  const leafCard = page.getByRole('form', { name: `E2E 소 ${t} 분류 수정` })
+  await expect(leafCard.locator('.tag').first()).toHaveText('중분류')
+  await expect(leafCard.locator('.class-edit__path')).toHaveText(`E2E 중 ${t} › E2E 소 ${t}`)
 
   // 자산번호는 그대로다
   expect(await assetNo()).toBe(noBefore)
