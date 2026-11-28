@@ -11,6 +11,7 @@ import {
   DISPOSED_NAME, disposedEmail, lockLoginOfPerson, maskLoginOfEmail, unlockLoginOfPerson,
 } from '@/core/app/account/lock'
 import {
+  countInheritedByRole,
   countHolderAssets, countInheritedAssets, regradeHolderAssets, regradeInheritedAssets,
   type GradeSource,
 } from '@/core/app/asset/regrade'
@@ -538,14 +539,17 @@ export async function deleteOrg(ctx: Ctx, id: string): Promise<void> {
 
 export async function listJobRoles(ctx: Ctx): Promise<JobRoleDto[]> {
   requireRead(ctx)
-  const rows = await prisma.jobRole.findMany({
-    include: { _count: { select: { people: true } } },
-    orderBy: [{ order: 'asc' }, { name: 'asc' }],
-  })
+  const [rows, inherited] = await Promise.all([
+    prisma.jobRole.findMany({
+      include: { _count: { select: { people: true } } },
+      orderBy: [{ order: 'asc' }, { name: 'asc' }],
+    }),
+    countInheritedByRole(),
+  ])
   return rows.map((r) => ({
     id: r.id, version: r.version, name: r.name,
     cia: { c: r.ciaC as 1 | 2 | 3, i: r.ciaI as 1 | 2 | 3, a: r.ciaA as 1 | 2 | 3 },
-    order: r.order, peopleCount: r._count.people,
+    order: r.order, peopleCount: r._count.people, inheritedAssets: inherited.get(r.id) ?? 0,
   }))
 }
 

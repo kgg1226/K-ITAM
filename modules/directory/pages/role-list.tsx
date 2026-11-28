@@ -1,38 +1,46 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canDeleteJobRole, canManageJobGrade } from '@/core/domain/auth/policy'
+import { securityGrade } from '@/core/domain/security-grade'
 import { GradeTag } from '@/core/ui/grade-tag'
 import { PageHead } from '@/core/ui/page-head'
 import { Panels } from '@/core/ui/panels'
 import { getCiaCriteria, listJobRoles } from '../service'
 import { ko } from '../locales/ko'
 import { CriteriaEditor } from './criteria-editor'
-import { RoleEditor } from './role-editor'
+import { RoleAdd, RoleEdit } from './role-editor'
 
 /**
- * 직무 및 보안 등급(screens.md, 시안 `JobGrade.png`). 머리의 "보안 등급이란" 은 기준 문구(03-decisions 7-7 — `job_grade` 수정이면
- * "기준 편집"). 직무를 고르면(`?role=`) 그 직무의 기본 라이선스 조각이 아래에 온다 — `account` 의 조각(`job.detail`)이고 이 화면은
- * 자리만 둔다(04-architecture, 단계 U-8).
+ * 직무 및 보안 등급(screens.md, 정본 `mockup/u12/Ex09-JobGrade.png`) — **좌측 표 + 우측 수정 칸**(03-decisions ⑩ S-4, U-12e).
+ * 머리의 "보안 등급이란" 은 기준 문구(03-decisions 7-7 — `job_grade` 수정이면 "기준 편집"). 표에서 직무를 고르면(`?role=`)
+ * 오른쪽에 수정 칸과 그 직무의 기본 라이선스 조각이 온다 — 조각은 `account` 의 것(`job.detail`)이고 이 화면은 자리만 둔다
+ * (04-architecture, 단계 U-8). 머리의 주 버튼 "직무 추가" 가 `?new=1` 로 오른쪽에 새 직무 칸을 연다(S-2).
  */
 export default async function RoleListPage(props: {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ role?: string }>
+  searchParams: Promise<{ role?: string; new?: string }>
 }) {
   const ctx = await requireCtx()
   const [{ locale }, q] = await Promise.all([props.params, props.searchParams])
   const [roles, about] = await Promise.all([listJobRoles(ctx), getCiaCriteria(ctx)])
-  const picked = roles.find((r) => r.id === q.role) ?? null
+  const canManage = canManageJobGrade(ctx)
+  const adding = canManage && q.new === '1'
+  const picked = adding ? null : (roles.find((r) => r.id === q.role) ?? null)
+  const base = `/${locale}/settings/job-roles`
 
   return (
     <section className="role">
-      <PageHead title={ko.roleTitle} desc={ko.roleHelp} />
+      <PageHead
+        title={ko.roleTitle} desc={ko.roleHelp}
+        primary={canManage ? <Link className="btn btn--primary" href={`${base}?new=1`}>{ko.roleAdd}</Link> : undefined}
+      />
 
       <section className="role__about" aria-labelledby="role-about">
         <p className="role__about-head">
           <strong id="role-about">{ko.aboutTitle}</strong>
           <span>{ko.aboutHelp}</span>
         </p>
-        <CriteriaEditor criteria={about.criteria} canEdit={canManageJobGrade(ctx)} />
+        <CriteriaEditor criteria={about.criteria} canEdit={canManage} />
         <p className="role__about-sum">
           <span>{ko.aboutSum}</span>
           {ko.aboutBands.map((b) => (
@@ -45,15 +53,63 @@ export default async function RoleListPage(props: {
         </p>
       </section>
 
-      <RoleEditor roles={roles} canManage={canManageJobGrade(ctx)} canDelete={canDeleteJobRole(ctx)} picked={picked?.id ?? null} />
-
-      {picked && (
-        // 조각이 제 이름("{직무} 기본 라이선스")을 단 구역을 그린다 — 여기는 자리만 둔다
-        <div id="job-defaults" className="role__defaults">
-          <Panels ctx={ctx} place="job.detail" locale={locale} subjectId={picked.id} />
-          <p className="role__defaults-close"><Link href={`/${locale}/settings/job-roles`}>{ko.cancel}</Link></p>
+      <div className="split-pane">
+        <div className="split-pane__main">
+          {roles.length === 0 ? (
+            <p className="role__empty">{ko.roleEmpty}</p>
+          ) : (
+            <div className="role__scroll" role="region" aria-label={ko.roleTitle} tabIndex={0}>
+              <table className="role__table">
+                <thead>
+                  <tr>
+                    <th scope="col">{ko.colRole}</th>
+                    <th scope="col" className="num">{ko.colPeople}</th>
+                    <th scope="col">{ko.colGrade}</th>
+                    <th scope="col" className="num">{ko.colInherited}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {roles.map((r) => (
+                    <tr key={r.id} className={picked?.id === r.id ? 'is-picked' : undefined}>
+                      <th scope="row">
+                        {/* 고르면 오른쪽에 수정 칸 · 기본 라이선스 — 다시 누르면 닫는다 */}
+                        <Link href={picked?.id === r.id ? base : `${base}?role=${r.id}`} scroll={false}
+                          aria-current={picked?.id === r.id ? 'true' : undefined}>
+                          {r.name}
+                        </Link>
+                      </th>
+                      <td className="num">{r.peopleCount}</td>
+                      {/* 목록은 등급만 보인다 — 점수와 합계는 보이지 않는다(03-decisions 7-2) */}
+                      <td><GradeTag grade={securityGrade(r.cia.c, r.cia.i, r.cia.a)} /></td>
+                      <td className="num">{r.inheritedAssets}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="role__note">{ko.roleTableNote}</p>
         </div>
-      )}
+
+        <aside className="split-pane__side" aria-label={ko.roleSideLabel}>
+          {adding ? (
+            <RoleAdd closeHref={base} />
+          ) : picked ? (
+            <>
+              {/* 다른 직무를 고르면 칸을 새로 그린다 — 앞 직무의 입력이 남지 않게. 저장으로 판만 바뀐 때는 그대로 둔다
+                  (새로 그리면 "함께 바꿨습니다" 안내와 남은 건수가 사라진다) */}
+              <RoleEdit key={picked.id} role={picked} canManage={canManage}
+                canDelete={canDeleteJobRole(ctx)} closeHref={base} />
+              {/* 조각이 제 이름("{직무} 기본 라이선스")을 단 구역을 그린다 — 여기는 자리만 둔다 */}
+              <div id="job-defaults" className="role__defaults">
+                <Panels ctx={ctx} place="job.detail" locale={locale} subjectId={picked.id} />
+              </div>
+            </>
+          ) : (
+            <p className="split-pane__empty">{ko.rolePickHint}</p>
+          )}
+        </aside>
+      </div>
     </section>
   )
 }

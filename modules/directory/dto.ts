@@ -10,6 +10,8 @@ export type JobRoleDto = {
   order: number
   /** 이 직무를 쓰는 임직원 수. 지우기 전에 보여준다. */
   peopleCount: number
+  /** 이 직무에서 보안 등급을 물려받은 자산 수(screens.md "보안 등급 적용 자산", U-12e). 0 이 아니면 지울 수 없다. */
+  inheritedAssets: number
 }
 
 export type PersonDto = {

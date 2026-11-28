@@ -418,6 +418,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 
 /* 임직원 · 조직 · 직무 — 표 모양은 분류 화면과 같다 */
 .people, .org, .role { padding: 24px 16px; max-width: 1000px; }
+/* 좌측 목록 + 우측 상세(U-12e, S-4)는 두 칸이라 폭을 넓힌다 */
+.org, .role { max-width: none; }
 
 .people__table, .org__table, .role__table {
   width: 100%; border-collapse: collapse; table-layout: fixed;
@@ -458,17 +460,26 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .org__table th:nth-child(2) { width: 12%; }
 .org__actions { text-align: right; white-space: nowrap; width: 26%; }
 
-.role__table th:nth-child(1) { width: 26%; }
-.role__table th:nth-child(2) { width: 8%; }
-.role__table th:nth-child(3) { width: 30%; }
-/* 기본 라이선스 열(단계 U-8) — 고르는 링크 하나 */
-.role__table th:nth-child(4) { width: 14%; }
-.role__table td:nth-child(4) a { font-size: 12.5px; }
-.role__actions { text-align: right; white-space: nowrap; width: 22%; }
-.role__cia { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-.role__pick-label { font-size: 12px; color: var(--tx3); }
-/* 수정 칸은 고르기 단추가 여럿이라 줄을 넘긴다 — 잘리면 저장 단추를 누를 수 없다(R-23 e2e 와 같은 실수). */
-.role__table td.role__edit { white-space: normal; overflow: visible; }
+.role__table th:nth-child(1) { width: 34%; }
+.role__table th:nth-child(2) { width: 12%; }
+.role__table th:nth-child(3) { width: 24%; }
+.role__table th.num, .role__table td.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.role__table tbody th { font-size: 13px; font-weight: 500; color: var(--tx); padding: 7px 10px; border-bottom: 1px solid var(--bd); }
+.role__table tbody th a { color: var(--tx); }
+.role__table tbody th a[aria-current] { color: var(--a700); font-weight: 600; }
+.role__note { margin: 10px 0 0; font-size: 12px; color: var(--tx3); }
+/* 우측 수정 칸의 C · I · A 고르기(정본 Ex09) — 이름표와 단추 셋이 한 줄 */
+.role__cia { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.role__cia legend { font-size: 12.5px; font-weight: 600; color: var(--tx2); margin-bottom: 6px; padding: 0; }
+.role__score { display: grid; grid-template-columns: 6.5rem 1fr; align-items: center; gap: 8px; }
+.role__score-label { font-size: 12.5px; color: var(--tx2); }
+.role__score .lv-seg { width: 100%; }
+.role__score .lv-seg__b { flex: 1; }
+.role__result { display: grid; grid-template-columns: 6.5rem 1fr; align-items: center; gap: 8px; margin: 0; }
+.role__result .grade-tag, .role__result > :last-child { justify-self: start; }
+.role__impact { margin: 0; padding: 10px 12px; border-radius: 8px; font-size: 12.5px; background: var(--amberF); color: var(--amber); border: 1px solid var(--amberB); }
+.role__impact.is-confirm { background: var(--redF); color: var(--red); border-color: var(--redB); }
+.role__defaults { margin: 0; }
 /* 보안 등급이란 — 기준 문구(screens.md "직무 및 보안 등급"). */
 .role__about { border: 1px solid var(--bd); border-radius: 10px; padding: 16px 20px; margin: 0 0 20px; background: var(--hover); }
 .role__about-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 10px; }
@@ -493,8 +504,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .role__about-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; }
 .role__about-actions .form-help { margin: 0 auto 0 0; }
 .role__about-note { margin-left: auto; }
-.role__table tr.is-picked td { background: var(--a50, var(--hover)); }
-.role__defaults { margin: 20px 0 0; max-width: 640px; }
+.role__table tr.is-picked td, .role__table tr.is-picked th { background: var(--a50, var(--hover)); }
 .role__defaults > .panel { margin: 0; }
 .role__defaults-close { margin: 8px 0 0; font-size: 12.5px; }
 .job-defaults { border: 1px solid var(--a200, var(--bd)); border-radius: 10px; padding: 20px; background: var(--bg); }
@@ -2289,3 +2299,23 @@ a.op-toggle__btn:hover { background: var(--hover); }
 /* 날짜 입력 칸 — yyyy/mm/dd(9-5, core/ui/date-input.tsx). 브라우저 날짜 칸을 쓰지 않는다 */
 .date-input { width: 9.5rem; text-align: left; }
 .date-input:invalid { border-color: var(--red); }
+
+
+/* ── 좌측 목록 + 우측 상세 · 수정(U-12e, 03-decisions ⑩ S-4 — 조직 · 분류 · 직무 및 보안 등급) ──
+   좁으면(64rem 아래) 우측이 아래로 내려간다. 우측 칸은 화면을 따라 내려가지 않는다 — 긴 수정 칸이 잘리지 않게. */
+.split-pane { display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem); gap: 16px; align-items: start; }
+@media (max-width: 64rem) { .split-pane { grid-template-columns: minmax(0, 1fr); } }
+.split-pane__main, .split-pane__side { min-width: 0; display: grid; gap: 16px; align-content: start; }
+.split-pane__empty { margin: 0; padding: 16px 18px; border: 1px dashed var(--bd2); border-radius: 10px; font-size: 12.5px; color: var(--tx3); }
+.side-card { display: grid; gap: 14px; padding: 18px 20px; border: 1px solid var(--a400); border-radius: 10px; background: var(--bg); }
+.side-card__head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.side-card__head h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.side-card__sub { font-size: 12px; font-weight: 400; color: var(--tx3); margin-left: 6px; }
+.side-card__close { font-size: 18px; line-height: 1; color: var(--tx3); padding: 2px 6px; border-radius: 6px; }
+.side-card__close:hover { background: var(--hover); color: var(--tx); }
+.side-card label { display: block; font-size: 12.5px; font-weight: 600; color: var(--tx2); margin-bottom: 6px; }
+.side-card input:not([type='checkbox']), .side-card select {
+  width: 100%; height: 34px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx); padding: 0 10px; font-size: 13px;
+}
+.side-card__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.side-card__left { margin-right: auto; }
