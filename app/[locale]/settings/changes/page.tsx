@@ -7,21 +7,30 @@ import { PageHead } from '@/core/ui/page-head'
 import { HiddenKeep, StatusFilter } from '@/core/ui/status-filter'
 import { appendKeep, filterSentence, pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { changeTarget } from '@/core/domain/change-target'
+import { CHANGE_ENTITY_WORDS, changeEntityChoices, changeEntityWord, changeTypeWord } from '@/core/domain/change-words'
 import { AutoFilter } from '@/core/ui/auto-filter'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
+import { Icon } from '@/core/ui/nav-icon'
+import type { ChangeSummary } from '@/core/domain/change-diff'
 
-// 동작의 화면 말은 공유 라벨 한 곳에 둔다 — 06-glossary 의 "상태값" 표와 같아야 한다(tests/arch/glossary.test.ts).
-const ACTION_LABEL = common.changeAction
-const ENTITY_LABEL: Record<string, string> = {
-  classification: '분류',
-  attr_def: '속성 정의',
-  app_setting: '설정',
-  notification_receiver: '알림 받는 계정',
-}
+// 영문 이벤트 코드는 화면에 보이지 않는다 — 작업명 · 대상 종류의 말은 06-glossary "변경 이력의 작업명" 한 곳(step-U U-12g,
+// tests/arch/change-words.test.ts). 대상 종류 버튼은 그 표의 종류 중 지금 기간으로 기록이 있는 것만 · 많은 순(리뷰 59,
+// `changeEntityChoices`). 고를 수 있는 값은 표의 종류 전부다 — 고른 종류는 0건이어도 버튼이 남는다.
+const ENTITY_KINDS = Object.keys(CHANGE_ENTITY_WORDS)
 
-function Pre({ value }: { value: unknown }) {
-  return <pre className="changes__json">{JSON.stringify(value, null, 2)}</pre>
+/** 변경 내용 한 줄 — 고친 기록은 변경 전 값을 긋는다(정본 Ex10). 만들기 · 지우기는 글자 그대로 */
+function SummaryText({ s }: { s: ChangeSummary | null }) {
+  if (!s) return <>—</>
+  if (s.kind === 'text') return <>{s.text}</>
+  return (
+    <>
+      {s.label}{' '}
+      {s.before === '—' ? s.before : <s>{s.before}</s>}
+      {' → '}{s.after}
+      {s.more > 0 ? ` 외 ${s.more}` : ''}
+    </>
+  )
 }
 
 export default async function ChangesPage(props: {
@@ -39,7 +48,7 @@ export default async function ChangesPage(props: {
   // 대상 하나만 거르기(13-24) — 종류가 하나 · id 가 uuid 일 때만. 아니면 무시하고 아래 버튼 거르기로
   const target = changeTarget(q.entity, q.id)
   // 버튼이 된 대상 종류만 받는다 — 모르는 값은 무시한다(R-36)
-  const entities = target ? [target.entity] : pickMany(q.entity, Object.keys(ENTITY_LABEL))
+  const entities = target ? [target.entity] : pickMany(q.entity, ENTITY_KINDS)
   const [rows, counts] = await Promise.all([
     listChanges(ctx, { entity: entities, entityId: target?.entityId, from: q.from, to: q.to }),
     countChangesByEntity(ctx, { from: q.from, to: q.to }),
@@ -51,7 +60,7 @@ export default async function ChangesPage(props: {
   const qs = appendKeep(new URLSearchParams(), keep)
   // 결과 문장(13-7) — 건수는 버튼과 같은 조건으로 센 수의 합(목록은 최근 100건까지만 그린다)
   const sentence = filterSentence([
-    { subject: '대상 종류가', labels: entities.map((e) => ENTITY_LABEL[e]!), op: 'or' },
+    { subject: '대상 종류가', labels: entities.map(changeEntityWord), op: 'or' },
   ], entities.reduce((n, e) => n + (counts.byEntity[e] ?? 0), 0))
   const base = `/${locale}/settings/changes`
 
@@ -60,7 +69,8 @@ export default async function ChangesPage(props: {
       <PageHead
         title="변경 이력"
         desc="자산과 설정의 변경 내역(수행자, 시각, 변경 내용)을 기록합니다. 기록은 수정하거나 삭제할 수 없습니다."
-        primary={<a className="btn" href={`/api/change-log/export?${qs.toString()}`}>CSV 내보내기</a>}
+        // 정본 Ex10 의 "이 조건으로 내보내기" — 내보내기 화면(U-12i)은 아직 없어 같은 조건의 CSV 를 바로 내려받는다
+        primary={<a className="btn" href={`/api/change-log/export?${qs.toString()}`}>이 조건으로 내보내기</a>}
       />
 
       {/* 대상 하나만 거른 때는 종류 버튼 대신 안내와 "모두 보기"(13-24) — 종류가 이미 정해졌다 */}
@@ -75,7 +85,7 @@ export default async function ChangesPage(props: {
         path={base} param="entity" selected={entities} label="대상 종류" keep={{ from: q.from, to: q.to }}
         items={[
           { value: null, label: '전체', count: counts.total },
-          ...Object.entries(ENTITY_LABEL).map(([v, label]) => ({ value: v, label, count: counts.byEntity[v] ?? 0 })),
+          ...changeEntityChoices(counts.byEntity, entities),
         ]}
       />
       )}
@@ -96,12 +106,13 @@ export default async function ChangesPage(props: {
       {rows.length === 0 ? (
         <p className="changes__empty">기간 안에 남은 변경이 없습니다. 기간을 넓혀 보세요.</p>
       ) : (
-        <div className="changes__scroll">
+        // 좁은 화면에서는 이 칸 안에서만 가로로 민다 — 키보드로도 밀 수 있게 초점을 받고 이름을 단다(Modern Web Guidance responsive-table)
+        <div className="changes__scroll" role="region" aria-label="변경 이력 목록" tabIndex={0}>
           <table className="changes__table">
             <thead>
               <tr>
-                <th>일자</th><th>이벤트</th><th>대상 종류</th><th>대상</th>
-                <th>동작</th><th>수행자</th><th className="changes__actions" aria-label="상세" />
+                <th>시각</th><th>수행자</th><th>작업</th><th>대상</th><th>변경 내용</th>
+                <th className="changes__actions" aria-label="상세" />
               </tr>
             </thead>
             <tbody>
@@ -110,38 +121,56 @@ export default async function ChangesPage(props: {
                 return (
                   <>
                     <tr key={r.id} className={open ? 'is-open' : undefined}>
-                      <td className="changes__num">{showDate(r.at)}</td>
-                      <td className="changes__key">{r.type}</td>
-                      <td>{ENTITY_LABEL[r.entity] ?? r.entity}</td>
-                      <td>{r.label ?? ''}</td>
-                      <td>{ACTION_LABEL[r.action] ?? r.action}</td>
+                      <td className="changes__num">{showDate(r.at, { time: true })}</td>
                       <td>
                         {r.actor}
                         {/* 관리 책임자 자격으로 한 일 — 꼬리표와 경로(03-flows 21 "기록", 단계 U-5) */}
                         {r.byManager && <span className="tag tag--quiet">관리 책임자</span>}
                         {r.path && <small className="changes__path">{r.path}</small>}
                       </td>
+                      {/* 국문 작업명(06-glossary) — 영문 코드는 CSV 에만 */}
+                      <td><span className="tag changes__work">{changeTypeWord(r.type)}</span></td>
+                      <td>
+                        <span className="changes__kind">{changeEntityWord(r.entity)}</span>
+                        {r.label ? <> · {r.label}</> : null}
+                      </td>
+                      {/* 변경 내용 한 줄 — core 가 전 · 후를 견줘 만든다(03-decisions 13-25) */}
+                      <td className="changes__summary"><SummaryText s={r.summary} /></td>
                       <td className="changes__actions">
+                        {/* 정본 Ex10 의 줄 끝 ▸ · ▾ — 주소를 바꾸는 링크라 상태는 이름("상세" · "접기")으로 알린다 */}
                         {r.hasDetail && (
-                          <a className="btn" href={open ? `${base}?${qs}` : `${base}?${qs}${qs.size ? '&' : ''}detail=${r.id}`}>
-                            {open ? '접기' : '상세'}
+                          <a
+                            className="changes__toggle"
+                            href={open ? `${base}?${qs}` : `${base}?${qs}${qs.size ? '&' : ''}detail=${r.id}`}
+                            aria-label={open ? '접기' : '상세'}
+                          >
+                            <Icon name="chevron" size={16} />
                           </a>
                         )}
                       </td>
                     </tr>
                     {open && detail && (
                       <tr key={`${r.id}-d`} className="changes__detail">
-                        <td colSpan={7}>
-                          <div className="changes__pair">
-                            <div>
-                              <h2>변경 전</h2>
-                              {detail.before ? <Pre value={detail.before} /> : <p>없음 (새로 만들어진 건)</p>}
-                            </div>
-                            <div>
-                              <h2>변경 후</h2>
-                              {detail.after ? <Pre value={detail.after} /> : <p>없음 (지워진 건)</p>}
-                            </div>
-                          </div>
+                        <td colSpan={6}>
+                          <h2 className="changes__detail-title">상세 변경 내용</h2>
+                          {detail.items.length === 0 ? (
+                            <p className="changes__empty">바뀐 항목이 없습니다.</p>
+                          ) : (
+                            <table className="changes__items">
+                              <thead>
+                                <tr><th scope="col">항목</th><th scope="col">변경 전</th><th scope="col">변경 후</th></tr>
+                              </thead>
+                              <tbody>
+                                {detail.items.map((it) => (
+                                  <tr key={it.key}>
+                                    <th scope="row">{it.label}</th>
+                                    <td>{it.before}</td>
+                                    <td>{it.after}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          )}
                         </td>
                       </tr>
                     )}

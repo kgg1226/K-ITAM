@@ -1,0 +1,316 @@
+/**
+ * 변경 이력의 **작업명**과 **대상 종류의 말**(rulebook 06-glossary "변경 이력의 작업명", step-U U-12g · 03-decisions ⑩ S-9).
+ * 영문 이벤트 코드(`change_log.type`)를 화면에 보이지 않는다. 정본은 06-glossary 의 두 표이고 `tests/arch/change-words.test.ts` 가
+ * 표 · 이 파일 · 기록하는 곳(`writeChangeLog` 의 `type` · `entity`) · 03-flows 6 의 목록을 맞댄다. 외부 라이브러리를 쓰지 않는다(절대 규칙 5).
+ */
+
+/** 이벤트 → 작업명. 만들기 · 고치기 · 지우기는 `ChangeAction` 과 같은 생성 · 편집 · 삭제 */
+export const CHANGE_TYPE_WORDS: Readonly<Record<string, string>> = {
+  ACCOUNT_ASSIGN: '할당',
+  ACCOUNT_UPDATE: '편집',
+  ACCOUNT_RELEASE: '해제',
+  ACCOUNT_REQUEST_CREATE: '요청',
+  ACCOUNT_REQUEST_REJECT: '거절',
+  ACCOUNT_REQUEST_CANCEL: '요청 취소',
+  ACCRUAL_ADJUST: '조정',
+  ASSET_EVENT_PURGE: '보관 기간 정리',
+  CHANGE_LOG_PURGE: '보관 기간 정리',
+  LOGIN_LOG_PURGE: '보관 기간 정리',
+  NOTIFICATION_PURGE: '보관 기간 정리',
+  IMPORT_PURGE: '보관 기간 정리',
+  EXPORT_PURGE: '보관 기간 정리',
+  ATTACHMENT_ADD: '첨부',
+  ATTACHMENT_DELETE: '삭제',
+  ATTR_CREATE: '생성',
+  ATTR_UPDATE: '편집',
+  ATTR_DELETE: '삭제',
+  AUDIT_ROUND_OPEN: '시작',
+  AUDIT_ROUND_CLOSE: '마감',
+  BLOCK_RELEASE: '차단 해제',
+  BLOCK_PERMANENT: '영구 차단',
+  CLASS_CREATE: '생성',
+  CLASS_UPDATE: '편집',
+  CLASS_DELETE: '삭제',
+  CLASS_MOVE: '옮기기',
+  CONTRACT_CREATE: '생성',
+  CONTRACT_UPDATE: '편집',
+  CONTRACT_TERMINATE: '해지',
+  CONTRACT_ARCHIVE: '보관',
+  CONTRACT_DELETE: '삭제',
+  EXPORT_CREATE: '생성',
+  HW_SUPPORT_CREATE: '생성',
+  HW_SUPPORT_UPDATE: '편집',
+  HW_SUPPORT_DELETE: '삭제',
+  IMPORT_UPLOAD: '올리기',
+  IMPORT_APPLY: '적용',
+  IMPORT_DISCARD: '버리기',
+  IMPORT_REVERT: '되돌리기',
+  IP_GUARD_UPDATE: '편집',
+  IP_GUARD_CONFIRM: '확정',
+  IP_ALLOW_ADD: '생성',
+  IP_ALLOW_REMOVE: '삭제',
+  JOB_DEFAULT_UPDATE: '편집',
+  LOGIN_LOCK: '로그인 막음',
+  LOGIN_UNLOCK: '막음 풀기',
+  LOGIN_MASK: '가림',
+  PASSWORD_RESET: '비밀번호 재설정',
+  USER_CREATE: '생성',
+  USER_PASSWORD_REISSUE: '임시 비밀번호 재발급',
+  NOTIFICATION_RECEIVER_CHANGE: '받는 계정 정하기',
+  ORG_CREATE: '생성',
+  ORG_UPDATE: '편집',
+  ORG_DELETE: '삭제',
+  PAYMENT_CREATE: '생성',
+  PAYMENT_UPDATE: '편집',
+  PAYMENT_DELETE: '삭제',
+  PERMISSION_CHANGE: '권한 변경',
+  PERSON_CREATE: '생성',
+  PERSON_UPDATE: '편집',
+  PERSON_STATUS: '상태 변경',
+  PERSON_LEFT: '퇴사 처리',
+  PERSON_DISPOSE: '파기',
+  PLAN_CREATE: '생성',
+  PLAN_UPDATE: '편집',
+  PLAN_DELETE: '삭제',
+  ROLE_CREATE: '생성',
+  ROLE_UPDATE: '편집',
+  ROLE_DELETE: '삭제',
+  SETTING_UPDATE: '편집',
+  SHARED_ACCESS_RECORD: '접근자 기록',
+  SHARED_RESPONSIBLE_CHANGE: '관리 책임자 이관',
+  SOFTWARE_MANAGER_CHANGE: '관리 책임자 이관',
+  SW_CREATE: '생성',
+  SW_UPDATE: '편집',
+  SW_DELETE: '삭제',
+}
+
+/** 기록의 대상(`change_log.entity`) → 대상 종류의 말 */
+export const CHANGE_ENTITY_WORDS: Readonly<Record<string, string>> = {
+  account_request: '할당·해제 요청',
+  app_setting: '설정',
+  asset_event: '자산 이력',
+  attachment: '첨부자료',
+  attr_def: '속성 정의',
+  audit_round: '실사 회차',
+  block: '자동 차단',
+  change_log: '변경 이력',
+  classification: '분류',
+  contract: '계약',
+  cost_accrual: '월 환산',
+  export_snapshot: '월간 내보내기',
+  hw_support: '기기 지원 종료',
+  import_batch: 'CSV 가져오기',
+  ip_allowlist: 'IP 허용목록',
+  ip_setting: 'IP 제한',
+  job_default_plan: '직무 기본 라이선스',
+  job_role: '직무',
+  license_plan: '플랜',
+  login_log: '로그인 이력',
+  notification_log: '알림 이력',
+  notification_receiver: '알림 받는 계정',
+  org: '조직',
+  payment: '결제',
+  person: '임직원',
+  software: '소프트웨어',
+  software_account: '계정',
+  user: '로그인 계정',
+}
+
+/** 목록에 없는 값 — 가드가 막지만, 옛 기록 · 지운 이벤트가 남아 있을 수 있어 영문을 보이지 않고 이 말을 쓴다 */
+export const UNKNOWN_CHANGE_WORD = '기타'
+
+export function changeTypeWord(type: string): string {
+  return Object.hasOwn(CHANGE_TYPE_WORDS, type) ? CHANGE_TYPE_WORDS[type]! : UNKNOWN_CHANGE_WORD
+}
+
+export function changeEntityWord(entity: string): string {
+  return Object.hasOwn(CHANGE_ENTITY_WORDS, entity) ? CHANGE_ENTITY_WORDS[entity]! : UNKNOWN_CHANGE_WORD
+}
+
+/**
+ * 펼친 행의 항목별 전 · 후 표와 "변경 내용" 한 줄의 **항목 이름**(06-glossary "항목 이름", 03-decisions 13-25). 기록의 `before` · `after`
+ * 윗단 칸 열쇠 → 화면의 말. 표에 없는 칸은 열쇠 그대로 보인다(값을 숨기지 않는다).
+ */
+export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
+  access: '접근자',
+  amount: '금액',
+  appliedAt: '적용 시각',
+  appliedBy: '적용한 사람',
+  archivedAt: '보관 시각',
+  assetId: '자산',
+  assetNoFormat: '자산번호 양식',
+  assets: '자산',
+  at: '시각',
+  attrDefs: '속성 정의',
+  autoRenew: '자동 갱신',
+  blockedAt: '차단 시각',
+  children: '하위 분류',
+  ciaA: '가용성 점수',
+  ciaC: '기밀성 점수',
+  ciaI: '무결성 점수',
+  ciaCriteria: 'CIA 점수 기준',
+  cidr: 'IP 대역',
+  classId: '분류',
+  closedAt: '마감 시각',
+  closedBy: '마감한 사람',
+  code: '코드',
+  companyName: '회사명',
+  companyWide: '전사 공통',
+  confirmedAt: '확정 시각',
+  conflictCount: '충돌 건수',
+  consumesSeat: '좌석 사용',
+  contractId: '계약',
+  createdCount: '생성 건수',
+  currency: '통화',
+  cycle: '주기',
+  email: '이메일',
+  enabled: '켜짐',
+  endDate: '종료일',
+  errorCount: '오류 건수',
+  filename: '파일 이름',
+  files: '파일',
+  fxAuto: '환율 자동',
+  fxRate: '환율',
+  fxSource: '환율 출처',
+  ip: 'IP',
+  isAdmin: '관리자',
+  isShared: '공용 계정',
+  itemCount: '항목 수',
+  items: '항목',
+  jobAssignedAt: '직무 지정일',
+  jobDefaultRequestsFrom: '자동 요청 시작',
+  jobRoleId: '직무',
+  keptPaid: '남긴 결제',
+  key: '열쇠',
+  kind: '종류',
+  label: '라벨',
+  level: '단계',
+  loginId: '로그인 ID',
+  managerId: '관리 책임자',
+  managerPendingId: '이관 대기 관리 책임자',
+  maxOs: '최대 OS',
+  method: '방식',
+  model: '모델',
+  months: '개월 수',
+  mustChangePassword: '비밀번호 변경 필요',
+  name: '이름',
+  newlyRequired: '새로 필수',
+  note: '메모',
+  notifyChannels: 'Slack 발송 종류',
+  noticeMutedAt: '안내 끈 시각',
+  openedAt: '연 시각',
+  openedBy: '연 사람',
+  options: '선택지',
+  order: '순서',
+  orgId: '조직',
+  origin: '출처',
+  parentId: '상위',
+  parentPath: '상위 경로',
+  pendingUntil: '유예 기한',
+  period: '기간',
+  permanent: '영구',
+  personId: '임직원',
+  planId: '플랜',
+  reason: '사유',
+  releasedAt: '해제 시각',
+  releasedBy: '해제한 사람',
+  removed: '지운 것',
+  renewDate: '갱신일',
+  required: '필수',
+  retainUntil: '파기 예정일',
+  revertedAt: '되돌린 시각',
+  revertedBy: '되돌린 사람',
+  role: '사용자 종류',
+  rowCount: '줄 수',
+  scope: '범위',
+  seatTotal: '좌석 수',
+  sha256: '파일 지문',
+  sharedAccountResponsibleId: '관리 책임자',
+  sharedAccountResponsiblePendingId: '이관 대기 관리 책임자',
+  size: '크기',
+  slack: 'Slack',
+  software: '소프트웨어',
+  softwareId: '소프트웨어',
+  sortOrder: '순서',
+  source: '출처',
+  startDate: '시작일',
+  status: '상태',
+  template: '양식',
+  terminatedAt: '해지일',
+  type: '종류',
+  typeChanged: '종류 바뀜',
+  unchangedCount: '그대로인 건수',
+  unitPrice: '단가',
+  updatedCount: '편집 건수',
+  uploadedAt: '올린 시각',
+  uploadedBy: '올린 사람',
+  userId: '로그인 계정',
+  userIds: '로그인 계정',
+  vendor: '공급사',
+  zeroed: '0으로 만든 것',
+}
+
+/** 기술 칸 — 표에도 한 줄에도 나오지 않는다(06-glossary "보이지 않는 칸"). 내보내기에는 그대로 들어간다 */
+export const CHANGE_HIDDEN_FIELDS: ReadonlySet<string> = new Set(['_count', 'byManager', 'createdAt', 'createdBy', 'fileKey', 'id', 'path', 'requestId', 'updatedAt', 'updatedBy', 'version'])
+
+export function changeFieldWord(key: string): string {
+  return Object.hasOwn(CHANGE_FIELD_WORDS, key) ? CHANGE_FIELD_WORDS[key]! : key
+}
+
+/**
+ * **열거값의 축**(06-glossary "열거값의 축", 03-decisions 13-27). 같은 칸 이름이라도 대상마다 축이 달라 `대상.칸` 으로 찾는다.
+ * 값의 화면 말은 아래 `CHANGE_ENUM_WORDS`(06-glossary "상태값" 표 — 화면의 말이 `—` 인 값은 싣지 않는다).
+ * 모듈의 locale 을 읽지 않는다(절대 규칙 4) — 가드가 두 표와 이 파일을 맞댄다.
+ */
+export const CHANGE_ENUM_AXES: Readonly<Record<string, string>> = {
+  'account_request.kind': 'AccountRequestKind',
+  'account_request.source': 'AccountRequestSource',
+  'account_request.status': 'AccountRequestStatus',
+  'contract.cycle': 'ContractCycle',
+  'export_snapshot.origin': 'ExportOrigin',
+  'import_batch.status': 'ImportStatus',
+  'person.status': 'PersonStatus',
+  'software.type': 'SoftwareType',
+  'software_account.status': 'AccountStatus',
+  'user.role': 'Role',
+}
+
+/** 축 → 값 → 화면의 말(06-glossary "상태값"). `CHANGE_ENUM_AXES` 가 쓰는 축만 */
+export const CHANGE_ENUM_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  AccountRequestKind: { ASSIGN: '할당', RELEASE: '해제' },
+  AccountRequestSource: { SELF: '본인 요청', JOB_DEFAULT: '직무 기본 · 자동' },
+  AccountRequestStatus: { PENDING: '대기', DONE: '처리됨', REJECTED: '거절', CANCELLED: '취소' },
+  ContractCycle: { ANNUAL: '연간', MONTHLY: '월간', ONETIME: '일회성' },
+  ExportOrigin: { SCHEDULE: '자동', CATCH_UP: '보정', MANUAL: '수동' },
+  ImportStatus: { READY: '미리보기', APPLIED: '적용함', DISCARDED: '버림', REVERTED: '되돌림' },
+  PersonStatus: { ACTIVE: '재직', ON_LEAVE: '휴직', LEFT: '퇴사' },
+  SoftwareType: { SAAS: 'SaaS', INTERNAL: '내부 시스템', PACKAGE: '패키지' },
+  AccountStatus: { ACTIVE: '활성', SUSPENDED: '비활성', RELEASED: '해제됨' },
+  Role: { SUPERADMIN: '최고 관리자', USER: '일반 사용자' },
+}
+
+/** 대상 · 칸의 열거값 → 화면의 말. 축 표에 없는 칸이거나 모르는 값이면 null(부르는 쪽이 값 그대로 보인다) */
+export function changeEnumWord(entity: string, key: string, value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const id = `${entity}.${key}`
+  if (!Object.hasOwn(CHANGE_ENUM_AXES, id)) return null
+  const words = CHANGE_ENUM_WORDS[CHANGE_ENUM_AXES[id]!]
+  return words && Object.hasOwn(words, value) ? words[value]! : null
+}
+
+/** 대상 종류 필터 버튼 하나 */
+export type ChangeEntityChoice = { value: string; label: string; count: number }
+
+/**
+ * 대상 종류 필터 버튼(screens "필터 버튼" — 리뷰 59). **지금 조건으로 기록이 1건 이상인 종류만**, 건수가 많은 순(같으면 06-glossary 표 순서).
+ * 고른 종류는 0건이어도 남긴다 — 고른 것을 풀 버튼이 사라지지 않게. 표에 없는 종류는 버튼이 되지 않는다("전체" 에만 셈).
+ */
+export function changeEntityChoices(byEntity: Readonly<Record<string, number>>, selected: readonly string[]): ChangeEntityChoice[] {
+  const known = Object.keys(CHANGE_ENTITY_WORDS)
+  const countOf = (e: string) => (Object.hasOwn(byEntity, e) ? byEntity[e]! : 0)
+  return known
+    .filter((e) => countOf(e) > 0 || selected.includes(e))
+    .map((e, i) => ({ value: e, label: CHANGE_ENTITY_WORDS[e]!, count: countOf(e), i }))
+    .sort((a, b) => b.count - a.count || a.i - b.i)
+    .map(({ value, label, count }) => ({ value, label, count }))
+}

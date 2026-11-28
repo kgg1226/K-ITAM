@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import ts from 'typescript'
 // 화면 라벨은 런타임 값으로 읽는다 — 공유 라벨과 모듈 라벨에 흩어져 있다.
-import { common } from '@/core/locales/ko'
+import { ROLE_LABEL, common } from '@/core/locales/ko'
 import { ko as ipGuard } from '@/modules/ip-guard/locales/ko'
 import { ko as integrity } from '@/modules/integrity/locales/ko'
 import { ko as inventoryAudit } from '@/modules/inventory-audit/locales/ko'
@@ -92,7 +92,14 @@ const SCREEN: Record<string, Record<string, string>> = {
   AuditItemStatus: inventoryAudit.auditStatus,
   ExportOrigin: evidence.exportOrigin,
   CiaSource: lifecycle.ciaSource,
+  Role: ROLE_LABEL,
 }
+
+/**
+ * Prisma enum 이 아닌 축 — 값의 정본이 코드에 있다. `Role` 은 `user.role` 문자열 칸이고 값은 `core/domain/auth/ctx.ts` 의
+ * `Role` 타입이다(`ROLE_LABEL` 이 그 타입의 Record 라 값이 빠지면 타입 검사가 막는다). 변경 이력의 열거값(03-decisions 13-27)이 이 축을 쓴다.
+ */
+const CODE_AXES: Record<string, string[]> = { Role: Object.keys(ROLE_LABEL) }
 
 describe('용어집의 상태값 표 — 이름·화면의 말·뜻이 한 곳에 있고, 스키마와 화면이 그것과 같다', () => {
   const rows = glossary()
@@ -113,7 +120,12 @@ describe('용어집의 상태값 표 — 이름·화면의 말·뜻이 한 곳�
       for (const v of values) if (!inDoc.includes(v)) bad.push(`${name}.${v}: 스키마에는 있는데 표에 없다 — 화면의 말과 뜻을 먼저 적는다`)
       for (const v of inDoc) if (!values.includes(v)) bad.push(`${name}.${v}: 표에는 있는데 스키마에 없다`)
     }
-    for (const a of axes) if (!(a in enums)) bad.push(`${a}: 표에는 있는데 스키마에 그런 enum 이 없다`)
+    for (const [name, values] of Object.entries(CODE_AXES)) {
+      const inDoc = rows.filter((r) => r.axis === name).map((r) => r.value)
+      for (const v of values) if (!inDoc.includes(v)) bad.push(`${name}.${v}: 코드에는 있는데 표에 없다`)
+      for (const v of inDoc) if (!values.includes(v)) bad.push(`${name}.${v}: 표에는 있는데 코드에 없다`)
+    }
+    for (const a of axes) if (!(a in enums) && !(a in CODE_AXES)) bad.push(`${a}: 표에는 있는데 스키마에 그런 enum 이 없다`)
     const dup = rows.map((r) => `${r.axis}.${r.value}`).filter((k, i, all) => all.indexOf(k) !== i)
     expect([...bad, ...dup.map((k) => `${k}: 표에 두 번 있다`)]).toEqual([])
   })
