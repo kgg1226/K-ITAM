@@ -19,8 +19,14 @@ export const slot: Slot = {
   // 오늘 할 일 — 초기화 필요(screens.md "대시보드", 단계 U-7). 대시보드는 이 모듈의 화면이지만 카드는 다른 모듈과 같은 자리에 꽂는다
   panels: [
     { place: 'dashboard.today', order: 20, load: () => import('./pages/today-wipe') },
-    // 임직원 상세의 보유 자산(단계 U-8) — 라이선스(account, 20) 앞
-    { place: 'person.detail', order: 10, load: () => import('./pages/person-assets') },
+    // 임직원 상세의 보유 자산(단계 U-8) — 라이선스(account, 20) 앞. 탭 "보유 자산 n"(03-decisions 13-22) — 건수는 조각과 같은 판정
+    {
+      place: 'person.detail', order: 10, load: () => import('./pages/person-assets'),
+      tab: {
+        key: 'assets', label: '보유 자산',
+        count: async ({ ctx, subjectId }) => (subjectId ? (await import('./service')).countPersonAssets(ctx, subjectId) : null),
+      },
+    },
   ],
   // 전체 검색의 묶음(04-architecture `search`, 단계 U-10). 목록 화면과 같은 조회 권한 — 지연 로더로 service 를 부른다
   search: [{ kind: 'asset', order: 10, can: canReadAsset, load: async (ctx, q, limit) => (await import('./service')).listAssetHits(ctx, q, limit) }],
