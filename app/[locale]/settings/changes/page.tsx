@@ -17,9 +17,6 @@ import { showDate } from '@/core/ui/date'
 const FILTER_ENTITIES = ['classification', 'attr_def', 'app_setting', 'notification_receiver'] as const
 const ENTITY_LABEL: Record<string, string> = Object.fromEntries(FILTER_ENTITIES.map((e) => [e, changeEntityWord(e)]))
 
-function Pre({ value }: { value: unknown }) {
-  return <pre className="changes__json">{JSON.stringify(value, null, 2)}</pre>
-}
 
 export default async function ChangesPage(props: {
   params: Promise<{ locale: string }>
@@ -98,7 +95,7 @@ export default async function ChangesPage(props: {
           <table className="changes__table">
             <thead>
               <tr>
-                <th>시각</th><th>수행자</th><th>작업</th><th>대상</th>
+                <th>시각</th><th>수행자</th><th>작업</th><th>대상</th><th>변경 내용</th>
                 <th className="changes__actions" aria-label="상세" />
               </tr>
             </thead>
@@ -121,6 +118,8 @@ export default async function ChangesPage(props: {
                         <span className="changes__kind">{changeEntityWord(r.entity)}</span>
                         {r.label ? <> · {r.label}</> : null}
                       </td>
+                      {/* 변경 내용 한 줄 — core 가 전 · 후를 견줘 만든다(03-decisions 13-25) */}
+                      <td className="changes__summary">{r.summary || '—'}</td>
                       <td className="changes__actions">
                         {r.hasDetail && (
                           <a className="btn" href={open ? `${base}?${qs}` : `${base}?${qs}${qs.size ? '&' : ''}detail=${r.id}`}>
@@ -131,17 +130,26 @@ export default async function ChangesPage(props: {
                     </tr>
                     {open && detail && (
                       <tr key={`${r.id}-d`} className="changes__detail">
-                        <td colSpan={5}>
-                          <div className="changes__pair">
-                            <div>
-                              <h2>변경 전</h2>
-                              {detail.before ? <Pre value={detail.before} /> : <p>없음 (새로 만들어진 건)</p>}
-                            </div>
-                            <div>
-                              <h2>변경 후</h2>
-                              {detail.after ? <Pre value={detail.after} /> : <p>없음 (지워진 건)</p>}
-                            </div>
-                          </div>
+                        <td colSpan={6}>
+                          <h2 className="changes__detail-title">상세 변경 내용</h2>
+                          {detail.items.length === 0 ? (
+                            <p className="changes__empty">바뀐 항목이 없습니다.</p>
+                          ) : (
+                            <table className="changes__items">
+                              <thead>
+                                <tr><th scope="col">항목</th><th scope="col">변경 전</th><th scope="col">변경 후</th></tr>
+                              </thead>
+                              <tbody>
+                                {detail.items.map((it) => (
+                                  <tr key={it.key}>
+                                    <th scope="row">{it.label}</th>
+                                    <td>{it.before}</td>
+                                    <td>{it.after}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          )}
                         </td>
                       </tr>
                     )}

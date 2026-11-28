@@ -1,0 +1,46 @@
+// 변경 이력의 변경 내용 한 줄 · 항목별 전 · 후 표(03-decisions 13-25) · 시드 줄의 수행자(13-26). DB 를 쓰는 테스트다.
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { prisma } from '@/core/infra/db'
+import { cleanDb as clean } from '@/tests/db/clean'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { exportChangesCsv, getChange, listChanges, writeSeedChangeLog } from '@/core/app/record/change-log'
+import { createClass, updateClass } from '@/modules/classification/service'
+import { OLD_ADMIN, asCtx } from '@/tests/ctx'
+
+const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
+
+beforeEach(clean)
+afterAll(async () => { await clean(); await prisma.$disconnect() })
+
+describe('변경 이력 — 변경 내용 한 줄 · 항목별 표(03-decisions 13-25)', () => {
+  it('고친 기록은 바뀐 칸만 한 줄과 표로 — 기술 칸(id · version · 시각)은 나오지 않는다', async () => {
+    const c = await createClass(admin, { parentId: null, name: '노트북', code: 'NB' })
+    await updateClass(admin, { id: c.id, version: 0, name: '랩톱' })
+    const [upd, made] = await listChanges(admin, { entity: 'classification' })
+    expect(upd!.summary).toBe('이름 노트북 → 랩톱')
+    expect(made!.summary).toContain('노트북')
+
+    const d = (await getChange(admin, upd!.id))!
+    expect(d.items).toEqual([{ key: 'name', label: '이름', before: '노트북', after: '랩톱' }])
+    expect(d.items.map((i) => i.key)).not.toContain('version')
+    expect(d.items.map((i) => i.key)).not.toContain('updatedAt')
+  })
+})
+
+describe('시드가 남긴 줄 — 수행자 "시스템(초기 자료)"(03-decisions 13-26)', () => {
+  it('source = seed 인 USER_CREATE 는 목록 · 상세 · CSV 모두 "시스템(초기 자료)", 이름 · 이메일은 적지 않는다', async () => {
+    await prisma.$transaction((tx) => writeSeedChangeLog(tx, {
+      entity: 'user', entityId: 'u-seed-check', type: 'USER_CREATE', label: '기본 계정 (최초 설치)',
+      action: 'CREATE', after: { role: 'SUPERADMIN', mustChangePassword: true },
+    }))
+    const [row] = await listChanges(admin, { entity: 'user' })
+    expect(row).toMatchObject({ type: 'USER_CREATE', actor: '시스템(초기 자료)', source: 'seed' })
+    expect(row!.summary).toBe('역할 SUPERADMIN · 비밀번호 변경 필요 예')
+    expect((await getChange(admin, row!.id))!.actor).toBe('시스템(초기 자료)')
+    const csv = await exportChangesCsv(admin, { entity: 'user' })
+    expect(csv).toContain('시스템(초기 자료)')
+    const stored = await prisma.changeLog.findUniqueOrThrow({ where: { id: row!.id } })
+    expect(stored.actorId).toBeNull()
+    expect(JSON.stringify(stored.after)).not.toMatch(/@|"email"|"name"|"password"/)
+  })
+})
