@@ -1,5 +1,6 @@
 # 개발이 묻는 것
 
+> v3.5 · 2026-11-28 · 기획이 MW-1 · SA-1 에 답했다 — 둘 다 (가) 저장소에 판 고정(03-decisions 13-14 · 13-15). MW-2 · SA-2 는 열림.
 > v3.4 · 2026-11-27 · 개발 도구 제안 하나 더(SA-1 — Cloudflare 의 security-audit 스킬을 계속 쓰기, SA-2 — 시험 사용에서 나온 방어 심화 메모: 앱 api 의 요청 출처 확인)를 더했다.
 > v3.3 · 2026-11-27 · 개발 도구 제안 둘(MW-1 — 화면 작업에 Google Chrome 의 Modern Web Guidance 스킬을 계속 쓰기, MW-2 — 지원 브라우저 기준)을 더했다. PR #111 머리 `3667df6` 기준.
 > v3.2 · 2026-11-27 · 리뷰 51 둘째 판을 반영하며 찾은 질문 하나(R35-2 — 폐기한 자산과 맞는 행을 통째로 막을지)를 더했다. PR #111 머리 `6542695` 기준.
@@ -1217,7 +1218,9 @@ step-U U-12c 는 "행 선택 · 일괄 처리 막대(사용자 지정 · 상태 
 
 R-36 의 체크 펼침 목록(`core/ui/check-menu.tsx`)을 `search` · `retrieve` 로 대조했습니다. 안내서(`viewport-aware-dropdowns`)는 바깥 클릭 · Esc 닫기를 직접 짜지 말고 브라우저 기본 팝오버(`popover="auto"`)를 쓰라고 권합니다. 그런데 팝오버를 칸 아래에 붙이는 위치 지정(Anchor Positioning)은 "Limited availability — 파이어폭스 미지원" 이라 대체 라이브러리나 `@supports` 갈래가 필요합니다. 라이브러리 추가는 06-tech-choices 질문 거리라, R-36 은 지금 방식(`<details>`, 모든 브라우저에서 동작)을 그대로 두었습니다. **이 판단에 필요한 "지원 브라우저 기준" 이 우리 문서에 없습니다** — MW-2 로 묻습니다.
 
-### MW-1 화면 작업에 Modern Web Guidance 를 계속 쓰게 해 주십시오 — `열림`
+### MW-1 화면 작업에 Modern Web Guidance 를 계속 쓰게 해 주십시오 — `닫힘`
+
+- **답 (기획, 2026-11-28) — 03-decisions 13-14.** (가) 저장소에 판을 고정해 넣는다. 권고의 조건을 모두 따른다. 06-tech-choices "개발 도구" 에 적었다.
 
 - **걸리는 문서** — 06-tech-choices "**라이브러리를 추가하려면 먼저 묻는다.** 위 목록에 없는 것도 마찬가지다." 앱의 의존성(`package.json`)에는 들지 않는 개발 도구이지만, 에이전트가 일하는 순서를 바꾸므로 묻습니다. CLAUDE.md "작업 전에 읽을 것" 표의 "화면을 만듦" 줄도 걸립니다.
 - **지금 상태** — 저장소에 스킬 폴더 · 설정이 없습니다(`.claude/` 폴더 없음). 세션마다 새로 설치해야 씁니다.
@@ -1281,7 +1284,9 @@ R-36 의 체크 펼침 목록(`core/ui/check-menu.tsx`)을 `search` · `retrieve
 | 출처 IP 헤더 위조(Host and forwarded-header trust) | **`rejected`** — 운영 경로에서 넘을 경계가 없습니다 | nginx 가 `X-Real-IP $remote_addr` 로 덮어쓰고 `X-Forwarded-For` · `X-Forwarded-Host` 를 비웁니다(`deploy/nginx/templates/default.conf.template`). 호스트에 열린 포트는 nginx 443 하나(`deploy/compose.yml`), 다른 이름 · IP 로 온 TLS 는 손잡기부터 거절합니다. 앱은 `core/http/client-ip.ts` 한 곳에서만 읽고, Better Auth 도 같은 헤더로 묶었습니다(`lib/auth.ts` `advanced.ipAddress`). IP 가 비면 허용 목록 판정이 "밖" 으로 떨어집니다(닫힌 쪽 실패) |
 | 쿠키 인증 변경 요청의 CSRF(Ordinary CSRF) | **방어 심화 메모** — 지금 배포 구조에서는 넘을 경계가 보이지 않습니다. 강화할지만 SA-2 로 묻습니다 | 아래 |
 
-### SA-1 security-audit 스킬을 계속 쓰게 해 주십시오 — `열림`
+### SA-1 security-audit 스킬을 계속 쓰게 해 주십시오 — `닫힘`
+
+- **답 (기획, 2026-11-28) — 03-decisions 13-15.** (가) 저장소에 판을 고정해 넣는다. 권고의 조건을 모두 따른다. 06-tech-choices "개발 도구" 에 적었다.
 
 - **걸리는 문서** — 06-tech-choices "**라이브러리를 추가하려면 먼저 묻는다.**", CLAUDE.md "작업 전에 읽을 것" 표, 00-protocol(리뷰 지적 · 질문 절차).
 - **지금 상태** — 저장소에 없습니다. 세션마다 새로 받아야 씁니다.
