@@ -59,8 +59,8 @@ afterAll(async () => {
   await prisma.$disconnect()
 })
 
-const lost = { kind: 'LOST_REPORTED', title: '분실 신고 — A-0007 맥북 프로', body: '사유: 택시. 203.0.113.7 에서 신고' } as const
-const expiry = { kind: 'EXPIRY_DAILY', title: '만료 알림 3건', body: '홍길동 — 노트북 보증 만료' } as const
+const lost = { kind: 'LOST_REPORTED', title: '분실 신고 — A-0007 맥북 프로', body: '사유: 택시. 203.0.113.7 에서 신고', href: '/incidents' } as const
+const expiry = { kind: 'EXPIRY_DAILY', title: '만료 알림 3건', body: '홍길동 — 노트북 보증 만료', href: '/' } as const
 
 describe('누가 받나(03-flows 17)', () => {
   it('받는 계정이 없는 종류는 시스템 운영자 전원이 받는다(E-4)', async () => {
@@ -168,8 +168,12 @@ describe('알림함 — 자기에게 온 것만 보고 고친다(절대 규칙 7
     expect(mine.unread).toBe(1)
     expect(mine.items[0]).toMatchObject({ title: lost.title, body: lost.body, read: false, slack: true })
     expect(mine.items[0]!.receivedAt).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
-    expect(Object.keys(mine.items[0]!).sort()).toEqual(['body', 'fallback', 'id', 'kind', 'read', 'receivedAt', 'slack', 'title'])
+    expect(Object.keys(mine.items[0]!).sort()).toEqual(
+      ['body', 'fallback', 'href', 'id', 'kind', 'read', 'receivedAt', 'resolved', 'slack', 'title'],
+    )
     expect(mine.items[0]!.fallback).toBe('NONE')
+    // 누르면 갈 곳은 앱 안 경로 그대로, 일은 아직 끝나지 않았다(03-decisions 13-28 · 13-29)
+    expect(mine.items[0]).toMatchObject({ href: '/incidents', resolved: false })
   })
 
   it('남의 줄 id 를 보내도 읽음이 되지 않는다', async () => {
@@ -237,11 +241,13 @@ describe('알림함 — 자기에게 온 것만 보고 고친다(절대 규칙 7
     await notify({ ...expiry, title: '만료 알림 2건' })
     const first = (await listInbox(su, { kind: 'EXPIRY_DAILY' })).items[0]!
     await markInboxRead(su, { ids: [first.id] })
-    expect(await countInbox(su)).toEqual({ total: 3, unread: 2 })
-    expect(await countInbox(su, { kind: 'EXPIRY_DAILY' })).toEqual({ total: 2, unread: 1 })
+    // 처리 완료 = 읽은 알리기 종류(만료 알림 1건). 분실 신고는 할 일이라 읽어도 끝나지 않는다(13-28)
+    expect(await countInbox(su)).toEqual({ total: 3, unread: 2, done: 1 })
+    expect(await countInbox(su, { kind: 'EXPIRY_DAILY' })).toEqual({ total: 2, unread: 1, done: 1 })
     expect((await listInbox(su, { kind: 'EXPIRY_DAILY', unreadOnly: true })).items).toHaveLength(1)
+    expect((await listInbox(su, { doneOnly: true })).items.map((i) => i.id)).toEqual([first.id])
     // 남의 알림함은 세지 않는다
-    expect(await countInbox(us)).toEqual({ total: 0, unread: 0 })
+    expect(await countInbox(us)).toEqual({ total: 0, unread: 0, done: 0 })
   })
 
   it('알림을 1년 뒤 지우면 알림함 줄도 함께 지워진다', async () => {
@@ -350,8 +356,8 @@ describe('알림함 종류 여러 개 고르기 (03-decisions 13-7, R-36)', () =
     await notify(expiry)
     expect((await listInbox(ad, { kinds: ['LOST_REPORTED', 'EXPIRY_DAILY'] })).items).toHaveLength(2)
     expect((await listInbox(ad, { kinds: ['EXPIRY_DAILY'] })).items.map((i) => i.kind)).toEqual(['EXPIRY_DAILY'])
-    expect(await countInbox(ad, { kinds: ['LOST_REPORTED', 'EXPIRY_DAILY'] })).toEqual({ total: 2, unread: 2 })
-    expect(await countInbox(ad, { kinds: ['IP_BLOCKED'] })).toEqual({ total: 0, unread: 0 })
+    expect(await countInbox(ad, { kinds: ['LOST_REPORTED', 'EXPIRY_DAILY'] })).toEqual({ total: 2, unread: 2, done: 0 })
+    expect(await countInbox(ad, { kinds: ['IP_BLOCKED'] })).toEqual({ total: 0, unread: 0, done: 0 })
     // 고르지 않으면 모두
     expect((await listInbox(ad, { kinds: [] })).items).toHaveLength(2)
   })

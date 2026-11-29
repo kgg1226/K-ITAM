@@ -1,4 +1,5 @@
 import { prisma } from '@/core/infra/db'
+import type { Prisma } from '@prisma/client'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
   canDeleteJobRole, canDeleteOrg, canManageDirectory, canManageJobGrade, canMarkPersonLeft, canReadDirectory, canSeeField,
@@ -6,7 +7,7 @@ import {
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { dayOf, dayToDate, kstToday } from '@/core/domain/day'
-import { notify } from '@/core/app/notify'
+import { notify, resolveNotices } from '@/core/app/notify'
 import {
   DISPOSED_NAME, disposedEmail, lockLoginOfPerson, maskLoginOfEmail, unlockLoginOfPerson,
 } from '@/core/app/account/lock'
@@ -374,6 +375,10 @@ export async function disposePerson(ctx: Ctx, input: { id: string; version: numb
     await tx.personDisposal.create({
       data: { personId: p.id, retainedUntil: p.retainUntil!, disposedAt: now, disposedBy: ctx.userId, method: 'MASK' },
     })
+    // 파기할 사람이 0명이 되면 — 보유기간 경과 묶음 알림을 같은 트랜잭션에서 처리 완료로(03-decisions 13-28, 03-flows 17)
+    if ((await tx.person.count({ where: retentionOverdue(kstToday(now)) })) === 0) {
+      await resolveNotices(tx, 'PERSON_RETENTION', null, now)
+    }
     await writeChangeLog(tx, ctx, {
       entity: 'person', entityId: p.id, type: 'PERSON_DISPOSE',
       label: `임직원 파기 — ${p.id.slice(0, 8)}`,
@@ -716,17 +721,27 @@ function isUnique(e: unknown): boolean {
  * **인원수만 적는다.** 알림 본문은 1년 남는다 — 파기할 사람의 이름을 거기에 다시 남기지 않는다.
  * 같은 날 다시 돌면 `dedupeKey` 가 막는다.
  */
+/**
+ * 보유기간이 지나고 아직 파기하지 않은 사람(05-operations "보유기간 경과"). retainUntil 은 날짜 칸(UTC 자정)이다 —
+ * "지났다" 는 오늘보다 이른 것, 그날까지는 보유기간 안이다. 알림 작업과 파기가 같은 조건으로 센다.
+ */
+function retentionOverdue(today: string): Prisma.PersonWhereInput {
+  return { retainUntil: { lt: dayToDate(today) }, disposals: { none: {} } }
+}
+
 export async function runPersonRetentionReminder(
   now = new Date(),
 ): Promise<{ overdue: number; notified: boolean }> {
   const today = kstToday(now)
-  // retainUntil 은 날짜 칸(UTC 자정)이다. "지났다" 는 오늘보다 이른 것 — 그날까지는 보유기간 안이다.
-  const overdue = await prisma.person.count({
-    where: { retainUntil: { lt: dayToDate(today) }, disposals: { none: {} } },
-  })
-  if (overdue === 0) return { overdue: 0, notified: false }
+  const overdue = await prisma.person.count({ where: retentionOverdue(today) })
+  if (overdue === 0) {
+    // 남은 사람이 없다 — 다른 길(퇴사 되돌리기 등)로 0이 된 날도 지난 알림을 처리 완료로 바꾼다(03-flows 17)
+    await prisma.$transaction((tx) => resolveNotices(tx, 'PERSON_RETENTION', null, now))
+    return { overdue: 0, notified: false }
+  }
   const id = await notify({
     kind: 'PERSON_RETENTION',
+    href: '/people?status=LEFT',
     dedupeKey: `PERSON_RETENTION:${today}`,
     title: ko.retentionTitle(overdue),
     body: ko.retentionBody(today, overdue),

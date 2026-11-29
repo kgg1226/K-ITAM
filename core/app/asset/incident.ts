@@ -18,7 +18,7 @@ export type IncidentInput = {
 }
 
 export async function changeIncident(uow: UnitOfWork, input: IncidentInput): Promise<{ before: Asset; after: Asset }> {
-  return uow.run(async ({ asset: repo, event }) => {
+  return uow.run(async ({ asset: repo, event, notice }) => {
     const before = await repo.findById(input.assetId)
     if (!before) throw new NotFound(input.assetId)
     const after = applyIncident(
@@ -35,6 +35,14 @@ export async function changeIncident(uow: UnitOfWork, input: IncidentInput): Pro
       source: input.source,
       note: input.note,
     })
+    // 판정(확정 · 종결)이 할 일을 끝낸다 — 같은 트랜잭션에서 알림을 처리 완료로(03-decisions 13-28, 03-flows 17).
+    // 분실 신고는 그 자산, 실사 조사 대상은 하루치 묶음이라 조사 중 자산이 0대가 되었을 때만.
+    if (input.action === 'CONFIRM' || input.action === 'DISMISS') {
+      if (before.incidentStatus === 'SUSPECT_LOST') await notice.resolve('LOST_REPORTED', after.id)
+      if (before.incidentStatus === 'INVESTIGATING' && (await repo.count({ incidentStatus: 'INVESTIGATING' })) === 0) {
+        await notice.resolve('AUDIT_ESCALATED', null)
+      }
+    }
     return { before, after }
   })
 }

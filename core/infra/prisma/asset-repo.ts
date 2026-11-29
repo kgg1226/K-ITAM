@@ -1,10 +1,13 @@
 import { Prisma } from '@prisma/client'
 import type { Asset, Grade } from '@/core/domain/asset/types'
 import type {
-  AssetEventRepo, AssetNoIssuer, AssetRepo, UnitOfWork,
+  AssetEventRepo, AssetNoIssuer, AssetRepo, NoticeRepo, UnitOfWork,
 } from '@/core/domain/asset/repo'
+import type { IncidentStatus, OpStatus } from '@/core/domain/asset/types'
+import type { NotifyTaskKind } from '@/core/domain/notify/kinds'
 import { Conflict } from '@/core/domain/errors'
 import { issueAssetNo } from '@/core/app/asset/asset-no'
+import { resolveNotices } from '@/core/app/notify'
 import { dayOf, dayToDate } from '@/core/domain/day'
 import { prisma } from '../db'
 
@@ -56,6 +59,10 @@ class PrismaAssetRepo implements AssetRepo {
   async findBySerial(serial: string) {
     const r = await this.tx.asset.findFirst({ where: { serial } })
     return r ? toDomain(r) : null
+  }
+
+  count(where: { opStatus?: OpStatus; incidentStatus?: IncidentStatus }) {
+    return this.tx.asset.count({ where })
   }
 
   async create(a: Omit<Asset, 'id' | 'version' | 'purchasePrice' | 'purchasedAt'>) {
@@ -134,6 +141,14 @@ class PrismaAssetNoIssuer implements AssetNoIssuer {
   }
 }
 
+class PrismaNoticeRepo implements NoticeRepo {
+  constructor(private tx: Prisma.TransactionClient) {}
+
+  resolve(kind: NotifyTaskKind, targetId: string | null) {
+    return resolveNotices(this.tx, kind, targetId)
+  }
+}
+
 /**
  * 이미 열린 트랜잭션 위의 자산 저장소. 모듈이 **자기 표와 자산을 한 트랜잭션에서** 바꿔야 할 때
  * 쓴다 — 실사 마감(audit_item + 자산 표시), CSV 적용(import_batch + 자산). 절대 규칙 6.
@@ -143,6 +158,7 @@ export function reposIn(tx: Prisma.TransactionClient) {
     asset: new PrismaAssetRepo(tx),
     event: new PrismaAssetEventRepo(tx),
     assetNo: new PrismaAssetNoIssuer(tx),
+    notice: new PrismaNoticeRepo(tx),
   }
 }
 

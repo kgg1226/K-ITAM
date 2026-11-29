@@ -137,7 +137,7 @@ id, assetId?, contractId?, **fileKey**, filename, size, uploadedBy, at
 
 ### notification_log — 알림 발송 이력
 
-id, kind, targetId?, channel, **title, body**, **dedupeKey?**, **nextTryAt?**, sentAt?, result, retryCount, **fallback**, createdAt
+id, kind, targetId?, channel, **title, body**, **dedupeKey?**, **nextTryAt?**, sentAt?, result, retryCount, **fallback**, **href?**, **resolvedAt?**, createdAt
 
 "만료 30일 전에 통지했음"을 증명하는 기록. 외부 발송 실패도 남긴다.
 
@@ -149,6 +149,8 @@ id, kind, targetId?, channel, **title, body**, **dedupeKey?**, **nextTryAt?**, s
 | `body` | 본문. 메일로도 이 글이 나간다 |
 | `dedupeKey` | 같은 알림을 두 번 만들지 않기 위한 열쇠. `expiry:2026-11-06` 처럼 **작업과 날짜**로 만든다 |
 | `nextTryAt` | 다음 발송 시각. 1분 → 5분 → 30분으로 늘린다 |
+| `href` | **누르면 갈 앱 안 경로**(2026-11-29, 03-decisions 13-29). 알림을 만드는 곳(모듈 · core)이 `notify()` 에 적는다 — 그 화면을 가진 곳이 주소를 가장 잘 안다. 언어 앞머리 없는 경로(`/software/{id}` · `/incidents` 처럼, 화면이 `/{locale}` 을 붙인다). **`/` 로 시작하고 `//` · `\` · `:` · `@` · 빈칸 · `..` 이 없는 것만**(`core/domain/notify/href.ts` 의 `isAppPath`) — 도메인 · 다른 앱으로 나가는 주소와 이메일 같은 개인정보를 담지 못한다. `notify()` 가 저장할 때, 알림함이 링크로 그릴 때 **두 번** 거른다. 저장할 때 걸리면 주소만 버리고 알림은 남긴다(로그에 종류만 — 알림을 잃지 않는 쪽을 고른다. 그 알림은 아래 `resolvedAt` 의 "예전 알림" 처럼 보이므로, 주소는 코드가 상수 경로와 id 로만 만들고 시험이 모든 만드는 곳의 주소를 거른다). 이동한 화면이 객체 단위 인가를 다시 하므로(절대 규칙 7) 주소가 볼 수 있는 범위를 넓히지 않는다. **이 칸이 생기기 전 알림은 비어 있다** — 지금처럼 펼쳐 읽는다 |
+| `resolvedAt` | **그 알림의 일이 끝난 시각**(2026-11-29, 03-decisions 13-28). **할 일이 있는 6종만** 채운다 — 그 일을 끝낸 service 가 **같은 트랜잭션에서** core 의 `resolveNotices(kind, targetId)` 로(절대 규칙 6, 03-flows 17 "처리 완료와 누르면 가는 곳"). 알리기만 하는 7종은 비워 두고 **읽으면 처리 완료**로 본다. 알림 한 건에 하나다 — 일은 받는 사람마다가 아니라 한 번 끝난다. `href` 가 비어 있는 할 일 알림(이 칸들이 생기기 전 알림)은 끝났는지 모르므로 **읽었으면 처리 완료**로 본다. 화면 표시라 `change_log` 에 남기지 않는다 — 일 자체(판정 · 처리 · 파기)가 이미 그 모듈의 이력에 남는다 |
 | `fallback` | 최고 관리자가 **대신 받았는지**(2026-11-24, 05-questions U6-1). `NONE` — 정해진 길로 받았다 · `NO_RECEIVER` — 받을 수 있는 사람이 없었다(받는 계정을 정하지 않았거나 모두 권한이 줄었다, 지정된 사람의 계정이 없다) · `ALL_MUTED` — 받을 수 있는 사람이 1명 이상 남았고 그 전원이 끄고 있었다. 한 알림의 수신자는 모두 같은 이유로 받으므로 알림 한 줄에 둔다. 알림함이 `ALL_MUTED` 는 "받는 사람이 모두 꺼서 대신 받음", `NO_RECEIVER` 는 "받을 사람이 없어 대신 받음" 으로 적는다(03-flows 17) |
 
 `dedupeKey` 에 부분 유니크를 건다(`notification_dedupe`). 스케줄러가 두 번 돌거나 배포 중 두 컨테이너가 겹쳐도 알림이 한 번만 간다 — **잠금이 풀린 틈을 DB 가 막는다.**

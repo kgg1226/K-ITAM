@@ -1,8 +1,8 @@
 // 알림함의 보이는 모양 — 탭 · 일자별 묶음(screens.md "알림함", 03-decisions ⑩ S-10, step-U U-12h). 순수 함수만 둔다(절대 규칙 5).
 import { daysBetween } from '../day'
 
-/** 알림함 탭. 처리 완료 탭은 05-questions U12-28 의 답 뒤에 둔다 — 지금 알림에는 처리 상태가 없다 */
-export const INBOX_TABS = ['unread', 'all'] as const
+/** 알림함 탭 — 안 읽음 · 전체 · 처리 완료(03-decisions ⑩ S-10 · 13-28, 03-flows 17) */
+export const INBOX_TABS = ['unread', 'all', 'done'] as const
 export type InboxTab = (typeof INBOX_TABS)[number]
 
 /**
@@ -10,7 +10,7 @@ export type InboxTab = (typeof INBOX_TABS)[number]
  * 필터 버튼(13-5) 시절의 즐겨찾기가 다른 화면을 열지 않게. 모르는 값은 첫 탭.
  */
 export function pickInboxTab(tab: unknown): InboxTab {
-  return tab === 'all' ? 'all' : 'unread'
+  return tab === 'all' || tab === 'done' ? tab : 'unread'
 }
 
 /** 하루 묶음 하나. `label` 은 오늘 · 어제 · 'YYYY/MM/DD' */

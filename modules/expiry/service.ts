@@ -113,6 +113,7 @@ export async function runDailyExpiry(ctx: Ctx): Promise<{ total: number; notifie
 
   const id = await notify({
     kind: 'EXPIRY_DAILY',
+    href: '/',
     dedupeKey: `EXPIRY_DAILY:${digest.on}`,
     title: ko.digestTitle(digest.total),
     body: digestBody(digest),

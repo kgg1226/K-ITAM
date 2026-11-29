@@ -53,6 +53,7 @@ export async function collectOsEol(
       if (e instanceof SchemaChanged) {
         await notify({
           kind: 'EOL_SCHEMA',
+          href: '/eol',
           dedupeKey: `EOL_SCHEMA:${product}:${kstToday()}`,
           title: `${product} 종료일 수집이 멈췄습니다`,
           body: why,

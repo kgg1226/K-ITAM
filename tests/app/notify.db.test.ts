@@ -22,9 +22,9 @@ afterEach(() => { logFault.on = false })
 afterAll(async () => { await clean(); await prisma.$disconnect() })
 
 // 만료 알림 — Slack 으로 가지 않는 종류(기본 5종 밖)라 SYSTEM 채널이 된다.
-const base = { kind: 'EXPIRY_DAILY', title: '제목', body: '본문' } as const
+const base = { kind: 'EXPIRY_DAILY', title: '제목', body: '본문', href: '/' } as const
 // 분실 신고 — Slack 으로도 가는 종류. 보내기에 실패하는 함수를 끼워 재시도를 본다.
-const slack = { kind: 'LOST_REPORTED', title: '제목', body: '본문' } as const
+const slack = { kind: 'LOST_REPORTED', title: '제목', body: '본문', href: '/incidents' } as const
 const failing = async () => { throw new Error('Slack 이 막혔다 (테스트가 일부러 냄)') }
 
 describe('알림 기록', () => {

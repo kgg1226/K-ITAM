@@ -24,6 +24,28 @@ export function isNotifyKind(v: unknown): v is NotifyKind {
   return typeof v === 'string' && (NOTIFY_KINDS as readonly string[]).includes(v)
 }
 
+/**
+ * **할 일이 있는** 6종(03-decisions 13-28, 03-flows 17 "처리 완료와 누르면 가는 곳"). 일을 끝낸 service 가 같은
+ * 트랜잭션에서 처리 완료로 표시한다(`resolveNotices`). 나머지 7종은 알리기만 해서 읽으면 처리 완료다.
+ */
+export const NOTIFY_TASK_KINDS = [
+  'LOST_REPORTED',
+  'WIPE_REQUIRED',
+  'AUDIT_ESCALATED',
+  'MANAGER_TRANSFER',
+  'ACCOUNT_REQUEST',
+  'PERSON_RETENTION',
+] as const satisfies readonly NotifyKind[]
+
+export type NotifyTaskKind = (typeof NOTIFY_TASK_KINDS)[number]
+
+export function isTaskKind(kind: string): kind is NotifyTaskKind {
+  return (NOTIFY_TASK_KINDS as readonly string[]).includes(kind)
+}
+
+/** 알리기만 하는 7종 — 읽으면 처리 완료다. */
+export const NOTIFY_INFO_KINDS: readonly NotifyKind[] = NOTIFY_KINDS.filter((k) => !isTaskKind(k))
+
 /** 알림의 발송 경로. `SYSTEM` 은 알림함으로 끝나고, `SLACK` 은 Slack 으로도 알린다(02-data-model notification_log). */
 export type NotifyChannel = 'SYSTEM' | 'SLACK'
 
