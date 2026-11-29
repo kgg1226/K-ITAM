@@ -68,6 +68,18 @@ describe('계정 칸 · 결과 꼬리표(13-42)', () => {
     expect(rows.map((r) => r.maskedId).sort()).toEqual(['Hun***', 'sec***@corp.example'])
   })
 
+  it('아이디를 비운 시도는 가린 값도 없다(null) — 화면이 "—" 로 보인다', async () => {
+    await log(
+      { result: 'FAIL', attemptedId: '', failReason: 'INVALID_EMAIL_OR_PASSWORD' },
+      { result: 'FAIL', attemptedId: '   ', failReason: 'INVALID_EMAIL_OR_PASSWORD' },
+      { result: 'FAIL', failReason: 'INVALID_EMAIL_OR_PASSWORD' },
+    )
+    const rows = await listLoginLogs(sup)
+    expect(rows.map((r) => [r.account, r.maskedId, r.tag])).toEqual([
+      [null, null, 'UNKNOWN_ID'], [null, null, 'UNKNOWN_ID'], [null, null, 'UNKNOWN_ID'],
+    ])
+  })
+
   it('파기 · 이름 변경으로 계정이 바뀌면 그때의 계정으로 대조한다 — 저장하지 않는다', async () => {
     await log({ result: 'FAIL', attemptedId: `later@${D}`, failReason: 'INVALID_EMAIL_OR_PASSWORD' })
     expect((await listLoginLogs(sup))[0]!.tag).toBe('UNKNOWN_ID')
