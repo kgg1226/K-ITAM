@@ -77,6 +77,8 @@ export const ko = {
   // 소프트웨어 목록 — 표 · 요약 카드 · 우측 할당 영역(U-12d, 03-decisions ⑩ S-3 · S-7, 정본 Ex03)
   colSoftwareName: '소프트웨어',
   colUsersSeats: '이용자 / 좌석',
+  earliestRenew: '가장 이른 갱신',
+  contractSplit: (software: number, plan: number) => ` 소프트웨어 ${software} · 플랜 ${plan}`,
   colPlanShort: '플랜',
   colMonthly: '월 환산',
   noPlanShort: '플랜 없음',
