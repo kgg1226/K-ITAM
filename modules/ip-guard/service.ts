@@ -6,17 +6,20 @@
 
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
-import { listAccountEmails, listAccountLabels } from '@/core/app/account/names'
+import { findAccountsByLogin, listAccountLabels, listAccountParts, normalLogin } from '@/core/app/account/names'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canAddIpAllow, canManageIpGuard, canReadIpGuard, canReleaseBlock, canSeeLoginLog } from '@/core/domain/auth/policy'
 import { countIpRestricted } from '@/core/app/access/perms'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { isAllowed, normalizeCidr, MIN_PREFIX } from '@/core/domain/ip/cidr'
-import { kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
+import { kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
 import { maskLogin } from '@/core/domain/mask'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { invalidateBlocks, invalidateGuard, loadGuard } from '@/core/app/access/guard'
-import type { LoginLogExportDto, LoginLogRowDto, BlockDto, IpAllowDto, IpGuardDto, IpGuardState } from './dto'
+import type {
+  LoginFilterCountsDto, LoginFilterDto, LoginLogExportDto, LoginLogRowDto, LoginTagDto, LoginWeekCountsDto,
+  BlockDto, IpAllowDto, IpGuardDto, IpGuardState,
+} from './dto'
 import { ko } from './locales/ko'
 
 /** 확인을 기다리는 시간. 지나면 `loadGuard()` 가 끈다(03-flows 2). */
@@ -239,13 +242,43 @@ export async function deleteIpAllow(ctx: Ctx, id: string, currentIp: string | nu
 /** 한 화면에 올리는 최근 기록 수. 1년치를 한 번에 내리지 않는다. */
 export const LOG_LIMIT = 200
 
+/** 결과 버튼 · 요약 카드의 값(13-41 · 13-42) — 순서가 화면의 순서다 */
+export const LOGIN_FILTERS: readonly LoginFilterDto[] = ['SUCCESS', 'FAIL', 'IP_NOT_ALLOWED', 'ACCOUNT_LOCKED']
+
+/** 버튼 하나의 조건 — 비밀번호 틀림은 실패 전부("없는 아이디" 도 든다), 거부는 까닭으로 가른다 */
+function filterWhere(f: LoginFilterDto): Prisma.LoginLogWhereInput {
+  if (f === 'SUCCESS' || f === 'FAIL') return { result: f }
+  return { result: 'BLOCKED', failReason: f }
+}
+
+/** 여럿 고르면 OR(한 줄이 결과 하나 — screens "필터 버튼" 로그인 이력 줄). 아무것도 고르지 않으면 전부 */
+function filtersWhere(fs: readonly LoginFilterDto[]): Prisma.LoginLogWhereInput {
+  return fs.length === 0 ? {} : { OR: fs.map(filterWhere) }
+}
+
+/** 결과 꼬리표(06-glossary "로그인 이력의 결과 꼬리표") — 실패는 입력한 아이디가 지금 있는 계정이면 비밀번호 틀림, 아니면 없는 아이디 */
+function tagOf(result: string, failReason: string | null, registered: boolean): LoginTagDto {
+  if (result === 'SUCCESS') return 'SUCCESS'
+  if (result === 'FAIL') return registered ? 'WRONG_PASSWORD' : 'UNKNOWN_ID'
+  if (failReason === 'IP_NOT_ALLOWED' || failReason === 'ACCOUNT_LOCKED') return failReason
+  return 'BLOCKED'
+}
+
+/**
+ * 로그인 이력 화면의 표 — 최근 `LOG_LIMIT` 건(screens "로그인 이력", 03-decisions 13-42).
+ *
+ * - 계정 칸: 로그인한(거부된) 줄은 그 계정의 이름 · 이메일. 실패 줄은 입력한 아이디가 **지금 있는 로그인 계정**과 같으면(대소문자 무시)
+ *   그 계정의 이름 · 이메일, 아니면 **가린 값만**(`maskLogin` — 내보내기와 같은 함수). 입력한 아이디 원문은 dto 에 싣지 않는다(절대 규칙 9 의
+ *   예외는 DB 안뿐 — 화면으로도 나가지 않는다). 대조는 그릴 때 한 번 하고 저장하지 않는다.
+ * - 계정이 있는지는 이 화면(로그인 이력 조회)에서만 드러난다 — 로그인 화면은 없는 아이디와 틀린 비밀번호를 같은 말로 막는다(03-flows 1).
+ */
 export async function listLoginLogs(
   ctx: Ctx,
-  filter: { result?: 'SUCCESS' | 'FAIL' | 'BLOCKED' } = {},
+  filter: { results?: readonly LoginFilterDto[] } = {},
 ): Promise<LoginLogRowDto[]> {
   requireLog(ctx)
   const rows = await prisma.loginLog.findMany({
-    where: filter.result ? { result: filter.result } : {},
+    where: filtersWhere(filter.results ?? []),
     orderBy: { at: 'desc' },
     take: LOG_LIMIT,
     select: {
@@ -253,17 +286,57 @@ export async function listLoginLogs(
       failReason: true, newDevice: true, device: { select: { label: true } },
     },
   })
-  const byId = await listAccountEmails(rows.map((r) => r.userId))
-  return rows.map((r) => ({
-    id: r.id,
-    at: kstStamp(r.at),
-    account: (r.userId ? byId.get(r.userId) : null) ?? r.attemptedId,
-    ip: r.ip,
-    result: r.result,
-    failReason: r.failReason,
-    device: r.device?.label ?? null,
-    newDevice: r.newDevice,
-  }))
+  const [byId, byLogin] = await Promise.all([
+    listAccountParts(rows.map((r) => r.userId)),
+    findAccountsByLogin(rows.filter((r) => !r.userId).map((r) => r.attemptedId)),
+  ])
+  return rows.map((r) => {
+    const found = r.userId
+      ? byId.get(r.userId) ?? null
+      : r.attemptedId ? byLogin.get(normalLogin(r.attemptedId)) ?? null : null
+    return {
+      id: r.id,
+      at: kstStamp(r.at),
+      account: found,
+      // 로그인한 줄은 계정이 지워졌어도 입력값이 없다 — 가릴 것이 없으면 null(화면은 "—")
+      maskedId: found ? null : maskLogin(r.attemptedId),
+      ip: r.ip,
+      tag: tagOf(r.result, r.failReason, found !== null),
+      device: r.device?.label ?? null,
+      newDevice: r.newDevice,
+    }
+  })
+}
+
+/**
+ * 요약 카드 넷(13-41) — **최근 7일**(오늘 포함, 한국 날짜) 안의 로그인 시도 수. 표의 200건 제한과 따로 센다.
+ * `from` · `to` 는 같은 7일 — 화면의 "내보내기" 단추가 내보내기 화면의 기간 칸에 담는다(13-39).
+ */
+export async function countLoginWeek(ctx: Ctx, now = new Date()): Promise<LoginWeekCountsDto> {
+  requireLog(ctx)
+  const to = kstToday(now)
+  const from = shiftDays(to, -6)
+  const at = kstDayRange(from, to)!
+  const counts = await countByFilter({ at })
+  return { ...counts, from, to }
+}
+
+/** 결과 버튼의 건수 — 남아 있는 기록 전부(1년, screens "필터 버튼" 로그인 이력 줄). 버튼 하나만 골랐을 때의 수와 "전체" */
+export async function countLoginFilters(ctx: Ctx): Promise<LoginFilterCountsDto> {
+  requireLog(ctx)
+  const [counts, all] = await Promise.all([countByFilter({}), prisma.loginLog.count()])
+  return { ...counts, all }
+}
+
+/** 결과 · 까닭으로 한 번에 센다 — 버튼 넷의 조건(`filterWhere`)과 같은 가르기 */
+async function countByFilter(where: Prisma.LoginLogWhereInput): Promise<Record<LoginFilterDto, number>> {
+  const groups = await prisma.loginLog.groupBy({ by: ['result', 'failReason'], where, _count: { _all: true } })
+  const out: Record<LoginFilterDto, number> = { SUCCESS: 0, FAIL: 0, IP_NOT_ALLOWED: 0, ACCOUNT_LOCKED: 0 }
+  for (const g of groups) {
+    if (g.result === 'SUCCESS' || g.result === 'FAIL') out[g.result] += g._count._all
+    else if (g.failReason === 'IP_NOT_ALLOWED' || g.failReason === 'ACCOUNT_LOCKED') out[g.failReason] += g._count._all
+  }
+  return out
 }
 
 /**

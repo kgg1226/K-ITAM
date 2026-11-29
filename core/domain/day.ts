@@ -67,6 +67,11 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
 }
 
+/** 'YYYY-MM-DD' 에서 n일 앞뒤의 날(음수면 앞). 달 · 해를 넘긴다. 로그인 이력의 "최근 7일" 이 오늘에서 6일 앞을 쓴다(03-decisions 13-41) */
+export function shiftDays(day: string, n: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+}
+
 // ── 보관 기간 · 주기 (05-operations "보관 기간 정리 작업") ─────────────
 
 /**

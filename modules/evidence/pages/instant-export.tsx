@@ -8,7 +8,7 @@ import { Switch } from '@/core/ui/switch'
 import { DateInput } from '@/core/ui/date-input'
 import { clearExportPick, parseExportPick, readExportPickRaw } from '@/core/ui/export-pick'
 import { showDate } from '@/core/ui/date'
-import type { ChangesPresetDto, InstantSummaryDto, InstantTargetDto, InstantTargetKey } from '../dto'
+import type { ChangesPresetDto, InstantSummaryDto, InstantTargetDto, InstantTargetKey, LoginsPresetDto } from '../dto'
 import { DEFAULT_PICKED, INSTANT_SUMMARY_HEADER, PERIOD_TARGETS, periodProblem } from '../rules'
 import { ko } from '../locales/ko'
 
@@ -28,14 +28,16 @@ const CURRENT: Record<Phase, number> = { compose: 0, busy: 3, made: 3, saved: 5 
  * 즉시 내보내기(03-flows 15 "즉시 내보내기", 정본 Ex13) — 과정 6단계 · 새 내보내기 · 생성 결과.
  * 서버가 만든 묶음을 **이 창의 메모리에만** 들고 "내려받기" 가 저장한다(03-decisions 11-2 — 서버에 남기지 않는다).
  * 자산 목록의 "선택 항목 내보내기 →" 로 오면(`fromPick`) 그 창에 둔 고른 자산을 읽는다(13-12). 변경 이력 화면에서 오면
- * (`changesPreset`) 변경 이력 줄만 골라 그 거르기를 들고, 기간 칸에 그 화면의 기간을 담는다(13-32).
+ * (`changesPreset`) 변경 이력 줄만 골라 그 거르기를 들고, 기간 칸에 그 화면의 기간을 담는다(13-32). 로그인 이력 화면에서 오면
+ * (`loginsPreset`) 로그인 이력 줄만 골라 두고 기간 칸에 그 기간(최근 7일)을 담는다(13-39).
  */
-export function InstantExport({ targets, fromPick, period, changesPreset }: {
+export function InstantExport({ targets, fromPick, period, changesPreset, loginsPreset = null }: {
   targets: InstantTargetDto[]
   fromPick: boolean
   /** 기간 칸의 기본값 — 이번 달 1일 ~ 오늘(서버가 한국 날짜로 정한다 — 그리는 곳마다 날짜가 달라지지 않게) */
   period: { from: string; to: string }
   changesPreset: ChangesPresetDto | null
+  loginsPreset?: LoginsPresetDto | null
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -43,12 +45,12 @@ export function InstantExport({ targets, fromPick, period, changesPreset }: {
   const [picked, setPicked] = useState<Set<InstantTargetKey>>(() => {
     const open = (keys: readonly InstantTargetKey[]) => new Set(targets.filter((t) => t.available && keys.includes(t.key)).map((t) => t.key))
     // 변경 이력에서 왔으면 그 줄만 — 다른 대상은 골라 두지 않는다(13-32). 그냥 열면 정본 Ex13 처럼 자산 목록 · 계정 목록
-    return changesPreset ? open(['changes']) : open(DEFAULT_PICKED)
+    return changesPreset ? open(['changes']) : loginsPreset ? open(['logins']) : open(DEFAULT_PICKED)
   })
   const [presetDropped, setPresetDropped] = useState(false)
   const preset = presetDropped ? null : changesPreset
-  const [from, setFrom] = useState(changesPreset?.from ?? period.from)
-  const [to, setTo] = useState(changesPreset?.to ?? period.to)
+  const [from, setFrom] = useState(changesPreset?.from ?? loginsPreset?.from ?? period.from)
+  const [to, setTo] = useState(changesPreset?.to ?? loginsPreset?.to ?? period.to)
   const [periodError, setPeriodError] = useState('')
   // 고른 자산은 이 창의 저장소에서 — 자산 목록에서 온 때만(그냥 연 화면에 지난 선택이 끼지 않게). 서버에서는 없다
   const raw = useSyncExternalStore(noSubscribe, () => (fromPick ? readExportPickRaw() : null), () => null)

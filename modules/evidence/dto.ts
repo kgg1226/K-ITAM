@@ -67,6 +67,12 @@ export type ChangesPresetDto = {
   to: string | null
 }
 
+/**
+ * 로그인 이력 화면의 "내보내기" 로 왔을 때(03-decisions 13-39) — 로그인 이력만 골라 두고 기간 칸에 담을 기간(최근 7일).
+ * 거르기는 없다. 없거나 틀린 날은 null — 기본값을 쓴다.
+ */
+export type LoginsPresetDto = { from: string | null; to: string | null }
+
 /** 만든 뒤 화면의 "생성 결과" — 파일과 함께 응답 머리로 온다(파일을 서버에 두지 않는다) */
 export type InstantSummaryDto = {
   filename: string

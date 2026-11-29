@@ -31,18 +31,40 @@ export type IpGuardDto = {
 
 export type LoginResultDto = 'SUCCESS' | 'FAIL' | 'BLOCKED'
 
+/**
+ * 로그인 이력 화면의 결과 꼬리표(06-glossary "로그인 이력의 결과 꼬리표", 03-decisions 13-42). 결과 · 까닭 · 입력한 아이디가 등록된
+ * 계정인지로 정한다. `BLOCKED` 는 까닭을 모르는 거부(지금은 생기지 않는다 — 거부 까닭은 둘뿐이다).
+ */
+export type LoginTagDto = 'SUCCESS' | 'WRONG_PASSWORD' | 'UNKNOWN_ID' | 'IP_NOT_ALLOWED' | 'ACCOUNT_LOCKED' | 'BLOCKED'
+
+/** 결과 버튼 · 요약 카드의 값(13-41 · 13-42) — 성공 · 비밀번호 틀림(실패 전부) · 허용되지 않은 IP · 잠김 */
+export type LoginFilterDto = 'SUCCESS' | 'FAIL' | 'IP_NOT_ALLOWED' | 'ACCOUNT_LOCKED'
+
 export type LoginLogRowDto = {
   id: string
   at: string
-  /** 계정 이메일. 실패·거부면 입력한 값(attemptedId). */
-  account: string | null
+  /**
+   * 등록된 계정의 이름 · 이메일 — 로그인한(또는 거부된) 계정이거나, 실패 줄에서 입력한 아이디가 지금 있는 로그인 계정과 같을 때.
+   * 없으면 `maskedId` 를 본다.
+   */
+  account: { name: string; email: string } | null
+  /**
+   * **등록되지 않은 아이디를 가린 값**(`@` 앞 3글자 + `***`, 03-decisions 13-42). 입력한 아이디 **원문 칸은 없다** — 원문은 DB 에만
+   * 있고 1년 뒤 지운다(절대 규칙 9). 계정을 찾았으면 null.
+   */
+  maskedId: string | null
   ip: string
-  result: LoginResultDto
-  failReason: string | null
+  tag: LoginTagDto
   /** 브라우저·OS 이름. 성공한 로그인만 있다. */
   device: string | null
   newDevice: boolean
 }
+
+/** 요약 카드 넷 — 최근 7일(오늘 포함, 한국 날짜) 안의 시도 수(13-41) */
+export type LoginWeekCountsDto = Record<LoginFilterDto, number> & { from: string; to: string }
+
+/** 결과 버튼의 건수 — 남아 있는 기록 전부(screens "필터 버튼" 로그인 이력 줄). `all` 은 "전체" */
+export type LoginFilterCountsDto = Record<LoginFilterDto, number> & { all: number }
 
 /**
  * 즉시 내보내기의 로그인 이력 한 줄(03-flows 15 "즉시 내보내기", 03-decisions 13-30). **입력한 아이디 원문 칸이 없다** —
