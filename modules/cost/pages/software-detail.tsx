@@ -16,6 +16,7 @@ import { monthOf } from '../rules'
 import { ko } from '../locales/ko'
 import { amount, won } from '@/core/domain/money-view'
 import { fields } from '../visibility'
+import { seatSum } from '@/core/domain/seat'
 
 export default async function SoftwareDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
@@ -58,6 +59,10 @@ export default async function SoftwareDetailPage(props: {
 
   const shared = accounts.filter((a) => a.isShared)
   const personal = accounts.filter((a) => !a.isShared)
+  // 요약 줄(시안 v1.6 SoftwareDetail, step-U U-12j) — 이용자 / 좌석은 목록과 같은 셈(상한 있는 플랜의 합, `seatSum`)
+  const seats = seatSum(software.plans)
+  // 계약 n — 이 소프트웨어 전체를 덮는 계약과 한 플랜만 덮는 계약을 나눠 센다
+  const planContracts = contracts.filter((c) => c.targets.some((t) => t.targetId === id && t.planName)).length
 
   return (
     <section className="software-detail">
@@ -67,6 +72,8 @@ export default async function SoftwareDetailPage(props: {
       <PageHead
         title={
           <>
+            {/* 머리 글자 상자(시안) — 이름의 앞 두 글자. 읽는 사람에게는 이름이 이미 있다 */}
+            <span className="software-detail__mark" aria-hidden="true">{markOf(software.name)}</span>
             {software.name}
             <span className="tag tag--quiet">{ko.softwareType[software.type]}</span>
           </>
@@ -80,6 +87,55 @@ export default async function SoftwareDetailPage(props: {
 
       {/* 받는 사람에게만 — 대기 칸이 자기 사람일 때(03-decisions 8-3) */}
       <ManagerTransferBox software={software} />
+
+      {/* 요약 줄 — 이용자 / 좌석 · 월 환산 · 가장 이른 갱신 · 계약 n(시안 v1.6, step-U U-12j). 보는 판정은 아래 칸들과 같다:
+          좌석은 `software.seats`, 월 환산 · 갱신은 `cost.amount`, 계약은 `cost` 조회 — 숨긴 칸은 줄째 빠진다 */}
+      {(seats.kind === 'limited' || seats.kind === 'unlimited' || showAmount || showContracts) && (
+        <dl className="card software-detail__summary">
+          {(seats.kind === 'limited' || seats.kind === 'unlimited') && (
+            <div>
+              <dt>{ko.colUsersSeats}</dt>
+              <dd className="num">
+                {seats.kind === 'limited' ? `${seats.used} / ${seats.total}` : `${seats.members} / ${ko.seatUnlimited}`}
+              </dd>
+            </div>
+          )}
+          {showAmount && (
+            <div>
+              <dt>{ko.colMonthly}</dt>
+              <dd className="num">{cost ? won(cost.monthlyKrw) : '—'}</dd>
+            </div>
+          )}
+          {showAmount && (
+            <div>
+              <dt>{ko.earliestRenew}</dt>
+              <dd className="nowrap">
+                {cost?.renewOn ? (
+                  <>
+                    <span className="num">{showDate(cost.renewOn)}</span>
+                    {cost.renewDays !== null && (
+                      <span className={`dday ${dayClass(cost.renewDays)}`}>
+                        {cost.renewDays < 0 ? `${ko.overdue} ${-cost.renewDays}${ko.daysUnit}` : dayText(cost.renewDays)}
+                      </span>
+                    )}
+                  </>
+                ) : '—'}
+              </dd>
+            </div>
+          )}
+          {showContracts && (
+            <div>
+              <dt>{ko.contractTitle}</dt>
+              <dd>
+                <span className="num">{contracts.length}</span>
+                <small className="software-detail__summary-sub">
+                  {ko.contractSplit(contracts.length - planContracts, planContracts)}
+                </small>
+              </dd>
+            </div>
+          )}
+        </dl>
+      )}
       {/* 본문 맨 위 — 처리 대기 상자, 또는 사용 · 반납 요청과 내 요청(screens.md "소프트웨어 상세") */}
       <RequestBox
         softwareId={id} box={box}
@@ -182,33 +238,13 @@ export default async function SoftwareDetailPage(props: {
               <Link className="btn" href={`/${locale}/contracts/new?software=${id}`}>{ko.addContract}</Link>
             )}
           </h2>
-          {showAmount && (
+          {/* 월 환산 · 가장 이른 갱신은 머리 아래 요약 줄로 옮겼다(step-U U-12j) — 일회성만 여기 남는다 */}
+          {showAmount && cost && BigInt(cost.onetimeKrw) > 0n && (
           <div className="contract__sums">
             <div>
-              <span>{ko.monthlyCost}</span>
-              <b className="num">{cost ? won(cost.monthlyKrw) : '—'}</b>
+              <span>{ko.onetimeLabel}</span>
+              <b className="num">{won(cost.onetimeKrw)}</b>
             </div>
-            {cost && BigInt(cost.onetimeKrw) > 0n && (
-              <div>
-                <span>{ko.onetimeLabel}</span>
-                <b className="num">{won(cost.onetimeKrw)}</b>
-              </div>
-            )}
-            {cost?.renewOn && (
-              <div>
-                <span>{ko.colRenew}</span>
-                <b className="nowrap">
-                  {showDate(cost.renewOn)}
-                  {cost.renewDays !== null && (
-                    <span className={`dday ${dayClass(cost.renewDays)}`}>
-                      {cost.renewDays < 0
-                        ? `${ko.overdue} ${-cost.renewDays}${ko.daysUnit}`
-                        : dayText(cost.renewDays)}
-                    </span>
-                  )}
-                </b>
-              </div>
-            )}
           </div>
           )}
           {planRenewals.length > 0 && (
@@ -276,4 +312,12 @@ export default async function SoftwareDetailPage(props: {
       )}
     </section>
   )
+}
+
+/** 머리 글자 상자의 글자 — 이름 앞 두 글자(라틴 글자는 첫 글자 대문자 · 둘째 소문자, 한글은 첫 글자 하나) */
+function markOf(name: string): string {
+  const chars = Array.from(name.trim())
+  if (chars.length === 0) return '—'
+  if (!/[A-Za-z0-9]/.test(chars[0]!)) return chars[0]!
+  return (chars[0]!.toUpperCase() + (chars[1] ?? '').toLowerCase()).trim()
 }

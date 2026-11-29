@@ -54,6 +54,11 @@ export const ko = {
   fieldWarranty: '보증 만료일',
   fieldEol: '내용연수 만료일',
   attrsTitle: '분류별 속성',
+  detailAttrsTitle: '상세 정보',
+  attrsHelp: '분류별로 입력받는 정보입니다.',
+  attrsManage: '속성 정의에서 관리 →',
+  historyRecent: '최근 순',
+  historyEmpty: '아직 남은 이력이 없습니다.',
 
   detailBasic: '기본 정보',
   detailCia: '보안 등급',
