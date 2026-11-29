@@ -17,7 +17,7 @@ import { ciaSourceText, dayClass, dayText, daysUntil } from '../rules'
 import { ko } from '../locales/ko'
 import { AssetActions } from './asset-actions'
 import { AttachmentPanel } from './attachment-panel'
-import { assetEditHref, assetHref, assetListHref } from '@/core/ui/links'
+import { assetEditHref, assetHref, assetListHref, classHref, personHref } from '@/core/ui/links'
 
 /** 오른쪽 이력에 처음 보일 건수(03-decisions 13-37). 더 있으면 "전체 보기" 로 같은 화면에서 펼친다 */
 const HISTORY_FIRST = 5
@@ -106,13 +106,16 @@ export default async function AssetDetailPage(props: {
             <dl>
               <dt>{ko.fieldClass}</dt>
               <dd>
-                {a.classPath || '—'}
+                {a.classId && a.classPath ? <Link href={classHref(locale, a.classId)}>{a.classPath}</Link> : (a.classPath || '—')}
                 {canWrite && <Link className="asset-page__inline-link" href={`${editHref}#class`}>{ko.changeClass}</Link>}
               </dd>
               <dt>{ko.fieldModel}</dt><dd>{a.model ?? '—'}</dd>
               {/* 숨긴 정보는 칸이 오지 않는다 — 줄째 그리지 않는다. "—" 는 값이 없다는 뜻이라 섞지 않는다(07-permissions) */}
               {'serial' in a && <><dt>{ko.fieldSerial}</dt><dd className="mono">{a.serial ?? '—'}</dd></>}
-              {'holderName' in a && <><dt>{ko.colHolder}</dt><dd>{a.holderName ?? '—'}</dd></>}
+              {/* 사용자 이름 → 임직원 상세. id 는 이름과 같은 판정(`holderOf`)으로 온다 */}
+              {'holderName' in a && (
+                <><dt>{ko.colHolder}</dt><dd>{a.holderId && a.holderName ? <Link href={personHref(locale, a.holderId)}>{a.holderName}</Link> : (a.holderName ?? '—')}</dd></>
+              )}
               {/* 자산 상세는 등급만 보인다 — 점수는 직무 수정 칸에서만(screens.md "직무 및 보안 등급"). 출처는 등급 옆 한 줄 */}
               <dt>{ko.detailCia}</dt>
               <dd>

@@ -20,6 +20,7 @@ import { managerText } from '@/core/locales/ko'
 import { ko } from '../locales/ko'
 import { fields } from '../visibility'
 import { assetListHref, assetNewHref } from '@/core/ui/links'
+import { uuidOrUndefined } from '@/core/http/page-guard'
 
 const WINDOWS: DateWindow[] = ['month', 'past']
 /** 필터 버튼의 값과 순서(03-decisions 13-2) — 전체(값 없음) · 사용 중 · 재고 · 초기화 필요 · 수리 중 · 분실 · 폐기 */
@@ -39,6 +40,8 @@ type Query = {
   eol?: string
   auditUnchecked?: string
   managerLeft?: string
+  /** 관리 책임자(임직원 상세 "관리하는 자산 n개" 에서 옴, step-U U-12k) */
+  managerId?: string
   q?: string
   /** 쪽 번호(03-decisions S-5, step-U U-12c). 거르기를 바꾸면 1쪽부터 본다 */
   page?: string
@@ -86,6 +89,7 @@ export default async function AssetListPage(props: {
     auditUnchecked: q.auditUnchecked === '1' || undefined,
     // 관리 책임자 재지정 필요 — 맡은 사람이 퇴사한 자산만(02-data-model `asset.managerId`). 고칠 수 있는 사람에게만 보인다
     managerLeft: canRegister && q.managerLeft === '1' ? true : undefined,
+    managerId: uuidOrUndefined(q.managerId),
     q: q.q?.trim() || undefined,
   }
   const [list, counts] = await Promise.all([
@@ -96,7 +100,7 @@ export default async function AssetListPage(props: {
   // 거르기 조건 — 바뀌면 고른 행이 풀린다(표의 열쇠). 쪽 · 쪽 크기는 여기 없다 — 넘겨도 고른 행이 남는다(13-13)
   const keep = {
     classId: classIds, holderId: holderIds, orgId: orgIds, warranty: q.warranty, eol: q.eol,
-    auditUnchecked: q.auditUnchecked, managerLeft: q.managerLeft, q: q.q,
+    auditUnchecked: q.auditUnchecked, managerLeft: q.managerLeft, managerId: filter.managerId, q: q.q,
   }
   // 필터 버튼 줄의 고른 값 — 고르기 칸 · 쪽 이동이 들고 간다. 묶음은 고른 값이 있을 때만
   const statusKeep = { status: statuses, statusOp: statuses.length > 0 && statusOp === 'and' ? 'and' : undefined }
@@ -116,6 +120,11 @@ export default async function AssetListPage(props: {
     { subject: ko.sentenceEol, labels: windowText(filter.eol), op: 'or' },
     { labels: filter.auditUnchecked ? [ko.filterAudit] : [], op: 'or' },
     { labels: filter.managerLeft ? [managerText.left] : [], op: 'or' },
+    {
+      subject: managerText.sentence,
+      labels: filter.managerId ? [people.find((p) => p.id === filter.managerId)?.name ?? managerText.picked] : [],
+      op: 'or',
+    },
     { subject: ko.sentenceSearch, labels: filter.q ? [`"${filter.q}"`] : [], op: 'or' },
   ], total)
 
@@ -144,7 +153,7 @@ export default async function AssetListPage(props: {
       {/* 고르면 곧바로 거른다 — "조회" 버튼 없음(03-decisions S-1). 체크 펼침 목록은 닫을 때 거른다. 운영 상태 · 사고 상태는 위 필터 버튼이 맡는다 */}
       <AutoFilter className="assets__filter" label={ko.listTitle}>
         {/* 고른 필터 버튼을 들고 간다 — 고르기 칸을 바꿔도 버튼이 풀리지 않게 */}
-        <HiddenKeep keep={{ ...statusKeep, size: sizeKeep }} />
+        <HiddenKeep keep={{ ...statusKeep, managerId: filter.managerId, size: sizeKeep }} />
         <CheckMenu name="classId" label={ko.colClass} allLabel={ko.filterAll} selected={classIds}
           options={classes.map((c) => ({ value: c.id, label: `${c.name} (${c.code})` }))} />
         {seeHolder && (

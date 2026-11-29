@@ -17,7 +17,7 @@ import { appendKeep, filterSentence, passes, pickMany, pickOp, type QueryValue }
 import { showDate } from '@/core/ui/date'
 import { seatClass, seatFlags, seatSum, seatWidth } from '@/core/domain/seat'
 import { ko } from '../locales/ko'
-import { common } from '@/core/locales/ko'
+import { common, managerText } from '@/core/locales/ko'
 import { won } from '@/core/domain/money-view'
 import { fields } from '../visibility'
 import { accountListHref, personHref, softwareHref, softwareListHref } from '@/core/ui/links'
@@ -132,7 +132,7 @@ export default async function SoftwareListPage(props: {
     { labels: states.map((v) => stateLabel[v]), op: stateOp },
     { subject: ko.sentenceType, labels: type ? [ko.softwareType[type]] : [], op: 'or' },
     { labels: canWrite && q.managerLeft === '1' ? [ko.managerLeftFilter] : [], op: 'or' },
-    { subject: ko.sentenceManager, labels: managerId ? [all.find((s) => s.manager?.id === managerId)?.manager?.name ?? ko.managerPicked] : [], op: 'or' },
+    { subject: managerText.sentence, labels: managerId ? [all.find((s) => s.manager?.id === managerId)?.manager?.name ?? managerText.picked] : [], op: 'or' },
     { subject: ko.sentenceSearch, labels: q.q?.trim() ? [`"${q.q.trim()}"`] : [], op: 'or' },
   ], rows.length)
 

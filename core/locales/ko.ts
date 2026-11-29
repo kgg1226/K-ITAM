@@ -454,6 +454,10 @@ export const managerText = {
   none: '없음',
   change: '변경',
   left: '관리 책임자 재지정 필요',
+  /** 관리 책임자로 거른 결과 문장 — 자산 목록 · 소프트웨어 현황(step-U U-12k) */
+  sentence: '관리 책임자가',
+  /** 거른 사람의 이름을 목록에서 찾지 못했을 때 */
+  picked: '고른 사람',
   pending: (name: string) => `이관 대기 — ${name}`,
   pick: '맡길 사람',
   pickNone: '고르십시오',

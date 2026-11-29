@@ -5,7 +5,9 @@ import { showDate } from '@/core/ui/date'
 import { PageHead } from '@/core/ui/page-head'
 import { canManageEol } from '@/core/domain/auth/policy'
 import { listEolAssets, listHwSupport } from '../service'
+import Link from 'next/link'
 import { ko } from '../locales/ko'
+import { assetHref, personHref } from '@/core/ui/links'
 import { ConfirmButton, HwEditor } from './eol-actions'
 
 /**
@@ -72,10 +74,10 @@ export default async function EolListPage(props: { params: Promise<{ locale: str
               {rows.map((r) => (
                 <tr key={r.assetId} className={`v-${r.verdict.toLowerCase()}`}>
                   <td>
-                    <span className="eol__no">{r.assetNo}</span>
+                    <Link className="eol__no" href={assetHref(locale, r.assetId)}>{r.assetNo}</Link>
                     <span className="eol__name">{r.name}</span>
                   </td>
-                  <td className="eol__holder">{r.holderName ?? '—'}</td>
+                  <td className="eol__holder">{r.holderId && r.holderName ? <Link href={personHref(locale, r.holderId)}>{r.holderName}</Link> : (r.holderName ?? '—')}</td>
                   <td>
                     {/* 릴리스가 주 표시. 라벨에 에디션이 함께 들어 있다. */}
                     <span className="eol__os">{r.osLabel}</span>
