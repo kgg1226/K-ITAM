@@ -229,6 +229,8 @@ export const authText = {
   waitButton: (sec: number) => `${sec}초 뒤 다시 시도`,
   /** 401 — 로그인하지 않았거나, 세션이 끝났다(유휴 30분 · 로그인 뒤 8시간, 07-permissions "세션 정책"). api 응답 본문에 실린다. */
   signInRequired: '로그인이 필요합니다. 세션이 끝났으면 다시 로그인하십시오.',
+  /** 403 · `CROSS_ORIGIN` — 다른 출처에서 온 변경 요청(07-permissions "변경 api 는 같은 출처만", 03-decisions 13-46). api 응답 본문에 실린다. */
+  crossOrigin: '다른 출처에서 온 변경 요청은 받지 않습니다. 원장 화면에서 다시 시도하십시오.',
 } as const
 
 /** 역할의 화면 말(06-glossary "사람과 조직"). 받는 계정 정하기 · 프로필 메뉴가 같은 말을 쓴다. */
