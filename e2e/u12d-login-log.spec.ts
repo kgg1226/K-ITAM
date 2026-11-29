@@ -21,8 +21,10 @@ const minusDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:
 test('로그인 이력 — 카드 넷 · 버튼 다섯, 없는 아이디는 가려서 꼬리표로, 내보내기는 로그인 이력 · 최근 7일을 골라 둔다 (U-12d 둘째, 13-39 · 13-41 · 13-42)', async ({ page, playwright }) => {
   const errors = watchErrors(page)
   const tail = String(Date.now()).slice(-7)
-  const local = `nobody${tail}`
-  const email = `${local}@loginlog-e2e.example`
+  // 가린 값은 `@` 앞 3글자 + 도메인만 남는다 — 돌릴 때마다 다른 값은 **도메인**에 넣는다(앞 실행이 남긴 줄과 겹치지 않게)
+  const local = `hidden${tail}`
+  const domain = `ll${tail}.example`
+  const email = `${local}@${domain}`
   const ip = `198.51.100.${100 + (Number(tail) % 100)}`
 
   // 등록되지 않은 아이디로 한 번 — 로그인 전 상태로(쿠키 없이)
@@ -49,7 +51,7 @@ test('로그인 이력 — 카드 넷 · 버튼 다섯, 없는 아이디는 가�
   expect(names).toEqual(['전체', '성공', '비밀번호 틀림', '허용되지 않은 IP', '잠김'])
 
   // 등록되지 않은 아이디 — 가린 값과 "없는 아이디" 꼬리표. 원문은 쪽 어디에도 없다
-  const masked = `${local.slice(0, 3)}***@loginlog-e2e.example`
+  const masked = `${local.slice(0, 3)}***@${domain}`
   const row = page.locator('.login-log__table tbody tr').filter({ hasText: masked })
   await expect(row).toHaveCount(1)
   await expect(row.locator('.login-log__tag')).toHaveText('없는 아이디')
