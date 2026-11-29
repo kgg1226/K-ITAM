@@ -319,3 +319,21 @@ export type PersonLicensesDto = {
 
 /** 관리자 설정 › 라이선스의 직무 기본 라이선스 자동 요청(05-questions U8-2 (나)) */
 export type JobDefaultRequestsDto = { on: boolean; from: string | null }
+
+/**
+ * 즉시 내보내기의 계정 한 줄(03-flows 15 "즉시 내보내기", 단계 U-12i). 사람은 id 로만 — 이름 · 조직은 evidence 가
+ * directory 에서 읽고 가림도 그쪽이 한다. 화면으로 가지 않는다(파일로만).
+ */
+export type AccountExportRowDto = {
+  software: string
+  plan: string | null
+  /** 사용자 — 공용 계정은 책임자 */
+  personId: string | null
+  isShared: boolean
+  loginId: string | null
+  isAdmin: boolean
+  consumesSeat: boolean
+  status: AccountStatus
+  /** 'YYYY-MM-DD'(한국 날짜) */
+  createdOn: string
+}

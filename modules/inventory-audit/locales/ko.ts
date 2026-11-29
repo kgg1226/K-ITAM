@@ -15,7 +15,6 @@ export const ko = {
   auditCheck: '확인',
   auditColAsset: '자산',
   auditColStatus: '확인',
-  auditStatus: { PENDING: '아직', CHECKED: '확인함', MISSING: '미확인 · 유예 중', ESCALATED: '조사 대상' } as Record<string, string>,
   auditOnlyPending: '아직 확인하지 않은 것만',
   auditGraceLeft: (n: number) => (n > 0 ? `유예 ${n}일 남음` : '유예 끝 — 다음 03:00 에 조사 대상'),
   auditPast: '지난 회차',

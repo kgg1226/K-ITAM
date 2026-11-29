@@ -9,7 +9,7 @@ import { CheckMenu } from '@/core/ui/check-menu'
 import { filterSentence, listOf, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
 import { Pager } from '@/core/ui/pager'
 import { pageParam, sizeParam } from '@/core/domain/page-range'
-import { canRegisterAsset, canSeeField } from '@/core/domain/auth/policy'
+import { canExport, canRegisterAsset, canSeeField } from '@/core/domain/auth/policy'
 import { listLeafClasses } from '@/modules/classification/reads'
 import { listAssignablePeople, listOrgOptions } from '@/modules/directory/reads'
 import {
@@ -197,6 +197,7 @@ export default async function AssetListPage(props: {
         key={JSON.stringify({ ...keep, ...statusKeep })}
         rows={rows} locale={locale}
         people={seeHolder ? people.map((p) => ({ id: p.id, name: p.name })) : null}
+        canExport={canExport(ctx)}
       />
       {/* 쪽 이동 · 쪽 크기(S-5 · 13-13) — 필터 버튼 건수는 쪽과 관계없이 전체다 */}
       <Pager

@@ -2029,17 +2029,85 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .attachments__form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
 .attachments__form input[type=file] { max-width: 100%; }
 
-/* ── 내보내기 (03-flows 15, 단계 8) ── */
-.exports { padding: 24px 16px; max-width: 1100px; }
+/* ── 내보내기 (03-flows 15 · "즉시 내보내기", 단계 8 · U-12i, 정본 Ex13) ── */
+.exports { padding: 24px 16px; max-width: 1100px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.exports .page-head { margin-bottom: 0; }
 .exports__table { width: 100%; min-width: 40rem; border-collapse: collapse; font-size: 13px; }
 .exports__table th {
   text-align: left; font-size: 11.5px; font-weight: 600; color: var(--tx3);
   padding: 0 10px 8px; border-bottom: 1px solid var(--bd);
 }
 .exports__table td { padding: 10px; border-bottom: 1px solid var(--bd); vertical-align: top; }
-.exports__files { list-style: none; margin: 0; padding: 0; }
-.exports__manual { margin: 20px 0 12px; }
+.exports__table .num { text-align: left; }
+/* 생성 결과 카드 안의 표 — 카드 너비에 맞춰 줄을 바꾼다(옆으로 밀지 않는다) */
+.exports__result .exports__table { min-width: 0; }
+.exports__result .exports__table td { overflow-wrap: anywhere; }
 .exports__form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.exports .card > .form-help { margin-top: 10px; }
+
+/* 과정 6단계 — 지금 단계는 강조 테두리, 지난 단계는 흐리게 칠한 번호 */
+.exports__process h2 { margin-bottom: 10px; }
+.exports__steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 6px; }
+.exports__steps li {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px;
+  border: 1px solid var(--bd); border-radius: 8px; font-size: 12.5px; color: var(--tx2); background: var(--bg);
+}
+/* 단계 사이 화살표 — 꾸밈이라 글자로 읽히지 않는다(가상 요소) */
+.exports__steps li + li { margin-left: 20px; }
+.exports__steps li + li::before {
+  content: "→" / ""; position: absolute; left: -19px; top: 50%; transform: translateY(-50%); color: var(--tx3);
+}
+.exports__step-no {
+  display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--neutF); color: var(--tx2); font-size: 11px; font-variant-numeric: tabular-nums;
+}
+.exports__steps li.is-done .exports__step-no { background: var(--a50); color: var(--a700); }
+.exports__steps li.is-current { border-color: var(--a700); background: var(--a50); color: var(--a900); font-weight: 600; }
+.exports__steps li.is-current .exports__step-no { background: var(--a700); color: var(--on-a); }
+/* 좁은 화면 — 단계가 여러 줄이 되면 줄 앞에 화살표가 남으므로 화살표 없이 번호로만 잇는다 */
+@media (max-width: 600px) {
+  .exports__steps li + li { margin-left: 0; }
+  .exports__steps li + li::before { display: none; }
+}
+
+/* 새 내보내기 | 생성 결과 — 좁으면 위아래 */
+.exports__instant { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .exports__instant { grid-template-columns: minmax(0, 1fr); } }
+.exports__new form { display: grid; gap: 14px; }
+.exports__targets { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 2px; }
+.exports__targets:focus-visible { outline: 2px solid var(--a700); outline-offset: 4px; border-radius: 4px; }
+.exports__targets legend,
+.exports__field-label { font-size: 12px; font-weight: 600; color: var(--tx2); padding: 0; margin-bottom: 6px; }
+.exports__target { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+.exports__target .inline-check { font-size: 13px; overflow-wrap: anywhere; }
+.exports__target.is-locked { color: var(--tx3); }
+.exports__target-note { font-size: 12px; color: var(--tx3); text-align: right; font-variant-numeric: tabular-nums; }
+.exports__field { display: grid; }
+.exports__format {
+  margin: 0; padding: 8px 12px; border: 1px solid var(--bd); border-radius: var(--r);
+  font-size: 13px; background: var(--hover);
+}
+.exports__mask {
+  display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px;
+  border: 1px solid var(--bd); border-radius: 8px;
+}
+.exports__mask strong { font-size: 13px; }
+.exports__go { display: flex; align-items: center; justify-content: center; width: 100%; text-decoration: none; }
+
+.exports__result.is-made { border-color: var(--a700); }
+.exports__result-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.exports__result-head h2 { margin: 0; }
+.exports__result-head h2:focus-visible { outline: 2px solid var(--a700); outline-offset: 2px; border-radius: 4px; }
+.exports__result-at { margin-left: auto; font-size: 12px; color: var(--tx3); }
+.exports__result [role="status"] { display: grid; gap: 14px; }
+.exports__result dl { grid-template-columns: 80px 1fr; }
+.exports__columns { color: var(--tx2); font-size: 12.5px; }
+.exports__sub { font-size: 12.5px; font-weight: 600; color: var(--tx2); margin: 0; }
+
+/* 월별 묶음 — 머리 오른쪽에 지난 달 묶음 생성 */
+.exports__monthly-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+.exports__monthly-head h2 { margin: 0; }
+.exports__monthly-help { font-weight: 400; color: var(--tx3); margin-left: 6px; }
 
 /* ── 알림함 (screens.md "알림함", 03-flows 17) ───────────────────── */
 .inbox__tabs { margin: 4px 0 12px; }

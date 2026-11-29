@@ -233,6 +233,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `CONTRACT_ARCHIVE` | 보관 |
 | `CONTRACT_DELETE` | 삭제 |
 | `EXPORT_CREATE` | 생성 |
+| `EXPORT_GENERATED` | 생성 |
 | `HW_SUPPORT_CREATE` | 생성 |
 | `HW_SUPPORT_UPDATE` | 편집 |
 | `HW_SUPPORT_DELETE` | 삭제 |
@@ -296,6 +297,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `export_snapshot` | 월간 내보내기 |
 | `hw_support` | 기기 지원 종료 |
 | `import_batch` | CSV 가져오기 |
+| `instant_export` | 즉시 내보내기 |
 | `ip_allowlist` | IP 허용목록 |
 | `ip_setting` | IP 제한 |
 | `job_default_plan` | 직무 기본 라이선스 |

@@ -6,7 +6,7 @@ import {
   canAcceptManager, canAssignManager, canDeleteSoftware, canManageAccount, canManageAccountOf, canManageJobGrade, canReadAllAccounts,
   canRequestAccount, canReadSoftware, canSeeField,
 } from '@/core/domain/auth/policy'
-import { kstToday } from '@/core/domain/day'
+import { kstDayOf, kstToday } from '@/core/domain/day'
 import { readJobDefaultRequestsFrom, saveJobDefaultRequests } from '@/core/app/settings/module-setting'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { listOwnChanges, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
@@ -23,7 +23,7 @@ import {
 } from '@/modules/directory/reads'
 import { assignChoicesOf, grantBasisOf, jobDefaultSince } from './rules'
 import type {
-  AccessRecordDto, AccountDto, AccountRequestKind, AccountRequestStatus, AccountStatus, AssignChoicesDto, AssignResultDto,
+  AccessRecordDto, AccountDto, AccountExportRowDto, AccountRequestKind, AccountRequestStatus, AccountStatus, AssignChoicesDto, AssignResultDto,
   JobDefaultRequestsDto, JobDefaultsDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PersonLicensesDto, PlanDto, ReclaimRowDto,
   RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareDto, SoftwareType,
 } from './dto'
@@ -2247,4 +2247,44 @@ export async function runAccountManagerPendingCleanup(): Promise<{ cancelled: nu
     await reportManagerAutoCancel({ id: a.id, label: sharedLabel(a), href: '/accounts/shared' })
   }
   return { cancelled }
+}
+
+// ── 즉시 내보내기 (단계 U-12i) — evidence 가 reads 로 쓴다 ──
+
+/** 즉시 내보내기의 계정 범위 — 계정 목록 "전체" 의 기본(해제됨 제외, 03-decisions 13-4)과 같다. */
+const EXPORT_ACCOUNT_WHERE: Prisma.SoftwareAccountWhereInput = { status: { not: 'RELEASED' } }
+
+function requireReadAll(ctx: Ctx) {
+  // 계정 전체를 보는 권한(`software` 조회) — 회수 대기 묶음 · 계정 목록 전체와 같다
+  if (!canReadAllAccounts(ctx)) throw new NotFound()
+}
+
+/**
+ * 즉시 내보내기의 계정 목록(03-flows 15 "즉시 내보내기"). 소프트웨어 · 사람 이름 순, `limit` 건까지.
+ * **정보 공개 범위로 거르지 않는다** — 내보내기는 공개 범위 밖이다(07-permissions). 계정 전체를 보는 권한은 본다.
+ */
+export async function listAccountsForExport(ctx: Ctx, limit: number): Promise<AccountExportRowDto[]> {
+  requireReadAll(ctx)
+  const rows = await prisma.softwareAccount.findMany({
+    where: EXPORT_ACCOUNT_WHERE,
+    orderBy: [{ software: { name: 'asc' } }, { person: { name: 'asc' } }, { createdAt: 'asc' }],
+    take: limit,
+    select: {
+      personId: true, sharedAccountResponsibleId: true, isShared: true, loginId: true, isAdmin: true,
+      consumesSeat: true, status: true, createdAt: true,
+      software: { select: { name: true } }, plan: { select: { name: true } },
+    },
+  })
+  return rows.map((r) => ({
+    software: r.software.name, plan: r.plan?.name ?? null,
+    personId: r.isShared ? r.sharedAccountResponsibleId : r.personId,
+    isShared: r.isShared, loginId: r.loginId, isAdmin: r.isAdmin, consumesSeat: r.consumesSeat,
+    status: r.status, createdOn: kstDayOf(r.createdAt) ?? '',
+  }))
+}
+
+/** 즉시 내보내기 화면의 대상 줄 "계정 목록 n건". */
+export async function countAccountsForExport(ctx: Ctx): Promise<number> {
+  requireReadAll(ctx)
+  return prisma.softwareAccount.count({ where: EXPORT_ACCOUNT_WHERE })
 }

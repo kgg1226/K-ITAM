@@ -4,12 +4,12 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
 export type {
-  AccountDto, AccountStatus, AssignChoicesDto, JobRolePickDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PlanDto,
+  AccountDto, AccountExportRowDto, AccountStatus, AssignChoicesDto, JobRolePickDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PlanDto,
   ReclaimRowDto, RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareDto, SoftwareManagerDto, SoftwareType,
 } from './dto'
 
 import {
-  countReclaimPending, getAssignChoices, getRequestBox, getSoftware, listAccounts, listManagedShared, listManagedSoftware, listManagerCandidates,
+  countAccountsForExport, countReclaimPending, getAssignChoices, getRequestBox, getSoftware, listAccounts, listAccountsForExport, listManagedShared, listManagedSoftware, listManagerCandidates,
   listPlanBriefs, listReclaimPending, listRecentSeatChanges, listSeatFacts, listSeatHolders, listSoftware, listSoftwareNames,
 } from './service'
 
@@ -72,3 +72,9 @@ export { listSeatFacts }
  * `asset-map` 이 자산 이력과 섞는다(04-architecture).
  */
 export { listRecentSeatChanges }
+
+/**
+ * 즉시 내보내기의 계정 목록과 건수(03-flows 15 "즉시 내보내기", 단계 U-12i) — evidence 가 쓴다. 해제됨을 뺀 전부,
+ * 계정 전체를 보는 권한(`software` 조회)이 있어야 한다. 공개 범위로 거르지 않는다(내보내기는 공개 범위 밖).
+ */
+export { listAccountsForExport, countAccountsForExport }
