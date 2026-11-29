@@ -11,6 +11,10 @@ export type AssetRowDto = {
   assetNo: string
   name: string
   classPath: string
+  /** 분류 이름 링크(step-U U-12k) — 분류 경로와 같이 늘 온다 */
+  classId: string | null
+  /** 사용자 이름 링크(step-U U-12k) — 이름과 같은 판정(`holderOf`)으로 싣는다. 숨김이면 칸이 없다 */
+  holderId?: string | null
   /**
    * 사용자 이름. **정보 공개 범위 `asset.holder` 가 숨김이면 칸이 없다**(07-permissions, 단계 U-4) — 없는 것(null)과
    * 숨긴 것(칸 없음)을 가른다. 본인 자산은 늘 온다(05-questions U4-3).

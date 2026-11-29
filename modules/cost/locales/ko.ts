@@ -57,9 +57,6 @@ export const ko = {
   filterIdleSeats: '빈 좌석 많음',
   // 결과 문장의 줄 이름(R-36) — 조사까지 붙인다
   sentenceType: '종류가',
-  /** 관리 책임자로 거른 결과 문장(step-U U-12k) */
-  sentenceManager: '관리 책임자가',
-  managerPicked: '고른 사람',
   sentenceCycle: '주기가',
   filterLive: '진행 중',
   filterRenew60: '60일 안 갱신',

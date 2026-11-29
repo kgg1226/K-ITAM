@@ -4,7 +4,7 @@ import { dayOf, dayOfJson, daysBetween, kstStamp, kstToday } from '@/core/domain
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadAsset, canSeeField } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
-import { fields, holderOf, pickName } from './visibility'
+import { fields, holderOf } from './visibility'
 import { listPersonNames } from '@/modules/directory/reads'
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다.
@@ -101,6 +101,8 @@ export type OsAssetDto = {
   osEdition: string
   /** 사용자 이름. `asset.holder` 가 이 사람에게 숨김이면 칸이 없다 — 이 모듈이 걸러서 낸다(05-questions U4-4). */
   holderName?: string | null
+  /** 사용자 이름 링크(step-U U-12k) — 이름과 같은 판정으로, 숨김이면 칸이 없다 */
+  holderId?: string | null
 }
 
 /**
@@ -144,7 +146,7 @@ export async function listOsAssets(
       osProduct: r.osProduct!,
       osRelease: r.osRelease!,
       osEdition: r.osEdition ?? '',
-      ...pickName(holderOf(ctx, r)),
+      ...holderOf(ctx, r),
     })),
   }
 }
@@ -250,6 +252,8 @@ export type AssetBriefDto = {
   name: string
   /** `asset.holder` 가 이 사람에게 숨김이면 칸이 없다. 실사 화면은 `asset` 조회 권한자만 열므로 늘 온다. */
   holderName?: string | null
+  /** 사용자 이름 링크(step-U U-12k) — 이름과 같은 판정으로 */
+  holderId?: string | null
   incidentStatus: string
   auditUnchecked: boolean
 }
@@ -265,7 +269,7 @@ export async function listAssetBriefs(ctx: Ctx, ids: string[]): Promise<Map<stri
     },
   })
   return new Map(rows.map((r) => [r.id, {
-    id: r.id, assetNo: r.assetNo, name: r.name, ...pickName(holderOf(ctx, r)),
+    id: r.id, assetNo: r.assetNo, name: r.name, ...holderOf(ctx, r),
     incidentStatus: r.incidentStatus, auditUnchecked: r.auditUnchecked,
   }]))
 }

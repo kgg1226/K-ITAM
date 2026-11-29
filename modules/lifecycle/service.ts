@@ -101,6 +101,8 @@ export type AssetFilter = {
    * 화면은 `asset` 수정 권한에게만 거르기를 보인다.
    */
   managerLeft?: boolean
+  /** 그 사람이 관리 책임자인 자산만(임직원 상세 "관리하는 자산 n개" 에서 옴, step-U U-12k). 공개 범위 표에 없는 칸이라 늘 건다 */
+  managerId?: string
   /**
    * 분실 필터 버튼(03-decisions 13-2) — 사고 상태가 `NONE` 이 아닌 자산(분실 의심 · 조사 중 · 분실). 의심 단계부터 보여야 놓치지 않는다.
    */
@@ -202,6 +204,7 @@ function where(f: AssetFilter, searchSerial: boolean): Prisma.AssetWhereInput {
     ...(f.orgId ? { holder: { orgId: f.orgId } } : {}),
     ...(f.auditUnchecked ? { auditUnchecked: true } : {}),
     ...(f.managerLeft ? { manager: { status: 'LEFT' as const } } : {}),
+    ...(f.managerId ? { managerId: f.managerId } : {}),
     ...(warranty ? { warrantyUntil: warranty } : {}),
     ...(eol ? { eolUntil: eol } : {}),
     ...(f.q
@@ -243,7 +246,9 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
     return {
       id: r.id, assetNo: r.assetNo, name: r.name,
       classPath: r.classId ? (paths.get(r.classId) ?? '') : '',
-      ...pickName(holderOf(ctx, r)),
+      classId: r.classId,
+      // 이름과 id 를 한 판정으로 — 가린 줄은 둘 다 없다(rulebook 04-ui "연결 이동")
+      ...holderOf(ctx, r),
       opStatus: r.opStatus as OpStatus,
       incidentStatus: r.incidentStatus as IncidentStatus,
       auditUnchecked: r.auditUnchecked,
