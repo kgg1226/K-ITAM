@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canExport } from '@/core/domain/auth/policy'
 import { exportChangesHref } from '@/core/ui/export-pick'
-import { changeTargetHref } from '@/core/ui/links'
+import { changeTargetHref, personHref } from '@/core/ui/links'
 import { countChangesByEntity, getChange, listChanges } from '@/core/app/record/change-log'
 import { common } from '@/core/locales/ko'
 import { PageHead } from '@/core/ui/page-head'
@@ -136,7 +136,8 @@ export default async function ChangesPage(props: {
                     <tr key={r.id} className={open ? 'is-open' : undefined}>
                       <td className="changes__num">{showDate(r.at, { time: true })}</td>
                       <td>
-                        {r.actor}
+                        {/* 수행자 이름 → 임직원 상세(이어진 사람이 있을 때, 03-decisions 13-51) */}
+                        {r.actorPersonId ? <Link href={personHref(locale, r.actorPersonId)}>{r.actor}</Link> : r.actor}
                         {/* 관리 책임자 자격으로 한 일 — 꼬리표와 경로(03-flows 21 "기록", 단계 U-5) */}
                         {r.byManager && <span className="tag tag--quiet">관리 책임자</span>}
                         {r.path && <small className="changes__path">{r.path}</small>}

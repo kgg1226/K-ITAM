@@ -57,6 +57,7 @@ describe('연결 이동 주소(rulebook 04-ui "연결 이동")', () => {
     expect(softwareListHref('ko', { managerId: 'p1' })).toBe('/ko/software?managerId=p1')
     expect(peopleHref('ko', { orgId: 'o1' })).toBe('/ko/people?orgId=o1')
     expect(peopleHref('ko', { jobRoleId: 'r1' })).toBe('/ko/people?jobRoleId=r1')
+    expect(peopleHref('ko', { orgId: 'o1', status: 'CURRENT' })).toBe('/ko/people?orgId=o1&status=CURRENT')
     expect(accountListHref('ko', { softwareId: 's1', view: 'all' })).toBe('/ko/accounts?softwareId=s1&view=all')
   })
 

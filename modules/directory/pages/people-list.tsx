@@ -20,6 +20,8 @@ export default async function PeopleListPage(props: {
   const ctx = await requireCtx()
   const [{ locale }, q] = await Promise.all([props.params, props.searchParams])
   const status = STATUSES.includes(q.status as PersonStatus) ? (q.status as PersonStatus) : undefined
+  // "퇴사 제외"(재직 + 휴직) — 소속 인원 숫자에서 오는 목록(03-decisions 13-53)
+  const current = q.status === 'CURRENT'
   const showJob = canSeeField(ctx, fields.job)
 
   const [orgTree, roles] = await Promise.all([listOrgTree(ctx), listJobRoles(ctx)])
@@ -27,7 +29,7 @@ export default async function PeopleListPage(props: {
   // 조직 · 직무 필터(step-U U-12k) — 목록에 있는 값만 받는다. 조직은 하위 조직까지(13-44), 직무는 직무가 보일 때만
   const orgTreeId = orgs.some((o) => o.id === q.orgId) ? q.orgId : undefined
   const jobRoleId = showJob && roles.some((r) => r.id === q.jobRoleId) ? q.jobRoleId : undefined
-  const people = await listPeople(ctx, { status, orgTreeId, jobRoleId })
+  const people = await listPeople(ctx, { status, current, orgTreeId, jobRoleId })
 
   return (
     <section className="people">
@@ -36,8 +38,9 @@ export default async function PeopleListPage(props: {
       <form className="people__filter" method="get">
         <div>
           <label htmlFor="status">{ko.colStatus}</label>
-          <select id="status" name="status" defaultValue={status ?? ''}>
+          <select id="status" name="status" defaultValue={current ? 'CURRENT' : (status ?? '')}>
             <option value="">{ko.filterAll}</option>
+            <option value="CURRENT">{ko.personStatusCurrent}</option>
             {STATUSES.map((s) => (
               <option key={s} value={s}>{ko.personStatus[s]}</option>
             ))}

@@ -127,6 +127,8 @@ export const ko = {
   personGrade: (g: number) => `보안 등급 ${g}등급`,
   personNoJob: '직무 없음',
   personNoOrg: '조직 없음',
+  /** 임직원 목록 상태 고르기 — 재직 + 휴직(03-decisions 13-53) */
+  personStatusCurrent: '퇴사 제외',
   /** 임직원 상세 머리 — 관리 책임자로 맡은 것(step-U U-12k) */
   managedLabel: '관리하는',
   managedAssets: (n: number) => `자산 ${n}개`,

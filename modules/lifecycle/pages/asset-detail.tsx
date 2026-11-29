@@ -180,7 +180,8 @@ export default async function AssetDetailPage(props: {
                     <span className="num asset-history__at">{showDate(e.at)}</span>
                   </p>
                   <p className="asset-history__actor">
-                    {e.actor}
+                    {/* 수행자 이름 → 임직원 상세(이어진 사람이 있을 때, 03-decisions 13-51) */}
+                    {e.actorPersonId ? <Link href={personHref(locale, e.actorPersonId)}>{e.actor}</Link> : e.actor}
                     {e.byManager && <span className="tag tag--quiet">{managerText.byManagerTag}</span>}
                   </p>
                   <p className="asset-history__source">

@@ -68,8 +68,10 @@ export type AssetEventDto = {
   id: string
   type: string
   at: string
-  /** 수행자 표시 — "이름 (이메일)" · "알 수 없음 (앞 8자)" · "시스템"(screens.md "수행자 표시"). ID 는 보내지 않는다. */
+  /** 수행자 표시 — "이름 (이메일)" · "알 수 없음 (앞 8자)" · "시스템"(screens.md "수행자 표시"). 계정 id 는 보내지 않는다. */
   actor: string
+  /** 수행자 계정에 이어진 사람 — 이름이 임직원 상세로 가는 링크(03-decisions 13-51). 없으면 칸이 없다 */
+  actorPersonId?: string
   source: string
   /** 관리 책임자 자격으로 한 일인가 — `after.byManager`(03-flows 21 "기록", 단계 U-5b). 화면이 "관리 책임자" 꼬리표를 붙인다 */
   byManager: boolean

@@ -47,9 +47,11 @@ function ParentSelect({ id, rows, value, onChange, exclude }: {
  * `assetCount` — 같은 사람들의 보유 자산(폐기 제외). `asset.holder` 가 숨김이면 `null` 이고 칸째 없다.
  * `headOptions` — 조직장 후보(이 조직에 바로 속한 재직자 — 03-flows 6). 고르는 것을 막는 것은 service 다.
  */
-export function OrgDetail({ row, rows, base, canManage, canDelete, headHref, headOptions, assetCount, assetsHref }: {
+export function OrgDetail({ row, rows, base, canManage, canDelete, headHref, headOptions, assetCount, assetsHref, membersHref }: {
   row: OrgRow; rows: OrgRow[]; base: string; canManage: boolean; canDelete: boolean
   headHref: string | null; headOptions: { id: string; name: string }[]; assetCount: number | null; assetsHref: string
+  /** 구성원 n명 → 그 조직(하위 포함)의 퇴사 제외 임직원 목록(03-decisions 13-53) */
+  membersHref: string
 }) {
   const router = useRouter()
   const n = row.node
@@ -163,7 +165,10 @@ export function OrgDetail({ row, rows, base, canManage, canDelete, headHref, hea
           <dt>{ko.orgHead}</dt>
           <dd>{n.headName && headHref ? <Link href={headHref}>{n.headName}</Link> : '—'}</dd>
         </div>
-        <div><dt>{ko.orgMembers}</dt><dd>{ko.orgMemberCount(n.peopleCount)}</dd></div>
+        <div>
+          <dt>{ko.orgMembers}</dt>
+          <dd>{n.peopleCount > 0 ? <Link href={membersHref}>{ko.orgMemberCount(n.peopleCount)}</Link> : ko.orgMemberCount(0)}</dd>
+        </div>
         {assetCount !== null && (
           <div><dt>{ko.orgAssets}</dt><dd><Link href={assetsHref}>{ko.orgAssetCount(assetCount)}</Link></dd></div>
         )}
