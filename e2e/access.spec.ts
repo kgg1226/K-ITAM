@@ -25,7 +25,7 @@ const BASE = 'http://localhost:3000'
 
 /** 같은 로그인 세션으로, 출처 IP 만 바꾼 브라우저. */
 async function asIp(browser: Browser, ip: string) {
-  // 변경 api 는 같은 출처만 받는다(13-46) — 따로 만든 묶음에는 설정의 Origin 이 실리지 않으므로 스스로 싣는다
+  // 변경 api 는 같은 출처만 받는다(13-46) — extraHTTPHeaders 를 스스로 주면 설정의 Origin 이 통째로 덮이므로 함께 싣는다
   const ctx = await browser.newContext({ storageState: STATE, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   return { ctx, page: await ctx.newPage() }
 }
@@ -291,8 +291,8 @@ test('변경 api 는 같은 출처만 — 다른 출처 · 같은 사이트의 �
   expect((await evil.request.get('/api/directory/job-roles')).status()).toBe(200)
   await evil.close()
 
-  // 출처도 Sec-Fetch-Site 도 없는 호출(브라우저가 아님)
-  const bare = await playwright.request.newContext({ baseURL: BASE, storageState: STATE })
+  // 출처도 Sec-Fetch-Site 도 없는 호출(브라우저가 아님). 따로 만든 묶음도 설정의 Origin 을 물려받으므로 머리글을 비워 덮는다
+  const bare = await playwright.request.newContext({ baseURL: BASE, storageState: STATE, extraHTTPHeaders: {} })
   expect((await bare.post('/api/directory/job-roles', body)).status()).toBe(403)
   await bare.dispose()
   expect(await roles()).not.toContain(name)
