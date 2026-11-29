@@ -1420,9 +1420,27 @@ a.summary-card--danger:hover { background: var(--redF); border-color: var(--red)
 .assign__software { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .assign__software li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .assign__software select { margin-left: auto; }
-/* 계정 관리 — 좁힌 쪽에 따라 나오는 여러 건 묶음. */
-.accounts__many { display: grid; gap: 10px; justify-items: start; margin: 0 0 14px; }
-.accounts__many > form { justify-self: stretch; }
+/* 계정 관리 머리 "계정 할당" 칸(03-decisions 13-47) — 머리 아래에 열린다. 소프트웨어 → 플랜 → 사용자 */
+.accounts__new {
+  margin: 0 0 20px; padding: 16px 18px;
+  border: 1px solid var(--bd2); border-radius: 10px; background: var(--bg);
+  display: grid; gap: 12px;
+}
+.accounts__new-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.accounts__new-head h2 { margin: 0; font-size: 14px; font-weight: 700; }
+.accounts__new-head a { font-size: 18px; line-height: 1; color: var(--tx3); padding: 2px 6px; border-radius: 6px; }
+.accounts__new-head a:hover { background: var(--hover); color: var(--tx); }
+.accounts__new > .form-help { margin: 0; }
+/* 칸 안의 줄은 상자 없이 — 칸 자체가 상자다(소프트웨어 목록의 할당 영역과 같은 꼴) */
+.accounts__new .inline-form { padding: 0; border: 0; background: transparent; }
+.accounts__new .assign { padding: 0; border: 0; margin: 0; background: transparent; }
+.accounts__new .assign fieldset { border: 0; padding: 0; }
+.accounts__new .assign legend { padding: 0; margin-bottom: 6px; }
+.accounts__new .assign__tools input[type="search"],
+.accounts__new .role-pick select {
+  min-width: 0; height: 32px; border: 1px solid var(--bd2); border-radius: 6px;
+  background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
+}
 /* 할당 묶음의 사람 목록은 높이를 정하고 그 안에서 넘긴다. 임직원이 수백 명이어도 버튼이 화면 밖으로 밀리지 않게. */
 .assign .shared-card__people { max-height: 16rem; overflow-y: auto; }
 
@@ -1446,22 +1464,6 @@ a.summary-card--danger:hover { background: var(--redF); border-color: var(--red)
 }
 .accounts__responsible { font-size: 12.5px; color: var(--tx2); margin-left: 6px; }
 .accounts__note { font-size: 11.5px; color: var(--tx3); margin: 10px 0 0; }
-
-/* 회수 대기. 놓치면 퇴사자 계정이 그대로 산다 — 목록 맨 위에 경고색으로 둔다. */
-.reclaim {
-  margin: 0 0 20px; padding: 16px 20px;
-  border: 1px solid var(--red); border-radius: 10px; background: var(--bg);
-}
-.reclaim h2 {
-  display: flex; align-items: center; gap: 8px;
-  font-size: 12.5px; font-weight: 600; color: var(--tx2); margin: 0 0 10px;
-}
-.reclaim__why { font-size: 12px; color: var(--tx3); margin: 12px 0 6px; }
-.reclaim ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.reclaim li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 13px; }
-.reclaim__person { font-weight: 600; }
-.reclaim__login { font-size: 12px; color: var(--tx3); }
-.reclaim__todo { font-size: 12px; color: var(--red); }
 
 /* ── 공용계정 ─────────────────────────────────────────── */
 

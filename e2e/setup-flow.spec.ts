@@ -81,8 +81,9 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   await expect(page.locator('.shared-card').filter({ hasText: `shared-${tag}` })).toHaveCount(1)
 
   // ── 일괄 해제: DELETE 가 version 을 받으므로 본문 없이 보내면 400 이다 ──
-  await page.goto(`/ko/accounts?view=all`)
-  const rows = page.locator('.accounts tbody tr').filter({ hasText: sw })
+  // 여러 명 해제는 소프트웨어 상세의 계정 표에서 한다 — 계정 관리 표는 "회수 필요" 줄만 고른다(03-decisions 13-47)
+  await page.goto(detail)
+  const rows = page.locator('table.accounts tbody tr').filter({ has: page.locator('td:first-child input[type=checkbox]') })
   const count = await rows.count()
   expect(count).toBeGreaterThan(0)
   for (let i = 0; i < Math.min(2, count); i++) {
