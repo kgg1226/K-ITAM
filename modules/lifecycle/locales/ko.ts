@@ -59,6 +59,10 @@ export const ko = {
   attrsManage: '속성 정의에서 관리 →',
   historyRecent: '최근 순',
   historyEmpty: '아직 남은 이력이 없습니다.',
+  historyAll: '전체 보기',
+  historyFold: '접기',
+  editAssetNo: '번호 수정',
+  changeClass: '분류 바꾸기',
 
   detailBasic: '기본 정보',
   detailCia: '보안 등급',

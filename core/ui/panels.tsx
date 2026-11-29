@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import Link from 'next/link'
+import { LinkTabs } from './tabs'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { panelsOf, type Panel, type PanelPlace, type PanelProps } from '@/core/slots'
 import { errFields, log } from '@/core/infra/log'
@@ -104,20 +104,7 @@ export async function PanelTabs({ ctx, place, locale, subjectId, current, href, 
   const [result] = await loadPanels([chosen.panel], props)
   return (
     <>
-      <nav className="tabs tabs--panels" aria-label={label}>
-        {tabs.map((t) => (
-          <Link
-            key={t.key}
-            href={`${href}?tab=${t.key}`}
-            scroll={false}
-            className={t.key === on ? 'tabs__on' : undefined}
-            aria-current={t.key === on ? 'page' : undefined}
-          >
-            {t.label}
-            {t.count !== undefined && <span className="tabs__count">{t.count}</span>}
-          </Link>
-        ))}
-      </nav>
+      <LinkTabs tabs={tabs} current={on} href={href} label={label} />
       <PanelBox place={place} result={result!} tab={on} />
     </>
   )
