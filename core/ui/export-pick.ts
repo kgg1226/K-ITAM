@@ -15,9 +15,19 @@ export function saveExportPick(ids: readonly string[]): void {
   }
 }
 
-export function loadExportPick(): string[] | null {
+/** 저장된 글자 그대로 — 화면이 `useSyncExternalStore` 의 값으로 쓴다(같은 값이면 같은 글자라 다시 그리지 않는다) */
+export function readExportPickRaw(): string | null {
   try {
-    const v: unknown = JSON.parse(sessionStorage.getItem(KEY) ?? 'null')
+    return sessionStorage.getItem(KEY)
+  } catch {
+    return null
+  }
+}
+
+/** 저장된 글자를 자산 id 목록으로. 모양이 다르면 null */
+export function parseExportPick(raw: string | null): string[] | null {
+  try {
+    const v: unknown = JSON.parse(raw ?? 'null')
     return Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string') ? v : null
   } catch {
     return null
