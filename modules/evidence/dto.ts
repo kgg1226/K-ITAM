@@ -25,7 +25,7 @@ export type ExportListDto = {
 
 // ── 즉시 내보내기 (03-flows 15 "즉시 내보내기", 단계 U-12i) ──
 
-export type InstantTargetKey = 'assets' | 'accounts' | 'audit'
+export type InstantTargetKey = 'assets' | 'accounts' | 'changes' | 'logins' | 'audit'
 
 /** 새 내보내기의 대상 줄 하나 */
 export type InstantTargetDto = {
@@ -52,6 +52,19 @@ export type InstantExportDto = {
   canGenerate: boolean
   targets: InstantTargetDto[]
   recent: InstantRecordDto[]
+  /** 기간 칸의 기본값 — 이번 달 1일 ~ 오늘(한국 날짜 ISO) */
+  period: { from: string; to: string }
+}
+
+/** 변경 이력 화면의 "이 조건으로 내보내기" 로 들고 온 것(03-decisions 13-32) — 서버가 화면과 같은 판정으로 거른 값 */
+export type ChangesPresetDto = {
+  entity: string[]
+  entityId: string | null
+  /** "임직원 한 명" · "대상 종류 분류 · 사용자". 거른 것이 없으면 null(변경 이력 전부) */
+  text: string | null
+  /** 그 화면의 기간(한국 날짜 ISO). 없거나 틀린 값이면 null — 기본값을 쓴다 */
+  from: string | null
+  to: string | null
 }
 
 /** 만든 뒤 화면의 "생성 결과" — 파일과 함께 응답 머리로 온다(파일을 서버에 두지 않는다) */
@@ -63,6 +76,8 @@ export type InstantSummaryDto = {
   masked: boolean
   /** 자산 목록에서 고른 자산 수 — 고르지 않았으면 null */
   selected: number | null
+  /** `2026/11/01 ~ 2026/11/29` — 기간이 걸리는 대상이 없으면 null */
+  period: string | null
   files: { name: string; rows: number; columns: string[] }[]
   /** zip 의 SHA-256 앞 12자리 */
   sha256Short: string

@@ -1,11 +1,16 @@
 // 월간 내보내기의 판단과 파일 모양(03-flows 15). DB 를 모른다 — 읽은 것을 받아 글자로 만든다.
 
 import { toCsv, type CsvCell } from '@/core/domain/csv/write'
-import { kstMonthStart, kstPeriod, kstStamp, kstToday, shiftPeriod } from '@/core/domain/day'
+import { isRealDay, kstMonthStart, kstPeriod, kstStamp, kstToday, shiftPeriod } from '@/core/domain/day'
+import { pickMany, type QueryValue } from '@/core/domain/multi-filter'
+import { CHANGE_ENTITY_WORDS, changeEntityWord } from '@/core/domain/change-words'
+import { changeTarget, type ChangeTarget } from '@/core/domain/change-target'
 import type { AssetEventRowDto, AssetNowDto, AssetShapeDto } from '@/modules/lifecycle/reads'
 import type { MonthlyCostDto } from '@/modules/cost/reads'
 import type { AccountExportRowDto } from '@/modules/account/reads'
 import type { AuditExportDto } from '@/modules/inventory-audit/reads'
+import type { LoginLogExportDto } from '@/modules/ip-guard/reads'
+import type { ChangeExportFile } from '@/core/app/record/change-log'
 
 /** 묶음 안의 파일 이름(03-flows 15 의 표). */
 export const FILES = {
@@ -210,9 +215,15 @@ export function manifestText(input: {
 
 // ── 즉시 내보내기 (03-flows 15 "즉시 내보내기", 단계 U-12i) ────────────
 
-/** 즉시 내보내기의 대상 — 화면 · api · 기록이 이 순서로 적는다 */
-export const INSTANT_TARGETS = ['assets', 'accounts', 'audit'] as const
+/** 즉시 내보내기의 대상 — 화면 · api · 기록이 이 순서로 적는다(정본 Ex13 의 줄 순서) */
+export const INSTANT_TARGETS = ['assets', 'accounts', 'changes', 'logins', 'audit'] as const
 export type InstantTarget = (typeof INSTANT_TARGETS)[number]
+
+/** 기간이 걸리는 대상 — 나머지는 지금 모습(자산 · 계정)이거나 최근 회차(실사)다(03-flows 15 "기간 · 파일 형식") */
+export const PERIOD_TARGETS: readonly InstantTarget[] = ['changes', 'logins']
+
+/** 처음 열었을 때 골라 둔 대상 — 정본 Ex13(자산 목록 · 계정 목록) */
+export const DEFAULT_PICKED: readonly InstantTarget[] = ['assets', 'accounts']
 
 /** 생성 결과 요약을 싣는 응답 머리 — 파일과 따로 두지 않으려고(서버에 남기지 않는다). 값은 encodeURIComponent 한 JSON */
 export const INSTANT_SUMMARY_HEADER = 'x-export-summary'
@@ -221,16 +232,57 @@ export const INSTANT_SUMMARY_HEADER = 'x-export-summary'
 export const INSTANT_FILES = {
   assets: '자산 목록.csv',
   accounts: '계정 목록.csv',
+  changes: '변경 이력.csv',
+  logins: '로그인 이력.csv',
   audit: '자산 실사 결과.csv',
   manifest: '목록.txt',
 } as const
 
-/** 대상 하나의 행 상한 — 넘으면 만들지 않는다(몰래 자르지 않는다). 변경 이력 CSV 의 상한과 같은 수 */
+/** 대상 하나의 행 상한 — 넘으면 만들지 않는다(몰래 자르지 않는다). 예전 변경 이력 CSV 의 상한과 같은 수 */
 export const INSTANT_ROW_LIMIT = 50_000
 
 /** 묶음 이름 — `자산원장_내보내기_YYYYMMDD.zip`(한국 날짜) */
 export function instantFilename(now: Date): string {
   return `자산원장_내보내기_${kstToday(now).replaceAll('-', '')}.zip`
+}
+
+/** 기간 — 한국 날짜 ISO(`2026-11-01`). 끝일 하루 전부를 넣는다(`kstDayRange`) */
+export type InstantPeriod = { from: string; to: string }
+
+/** 기간 칸의 기본값 — 이번 달 1일 ~ 오늘(한국 날짜, 리뷰 62) */
+export function defaultPeriod(now: Date): InstantPeriod {
+  const today = kstToday(now)
+  return { from: `${today.slice(0, 8)}01`, to: today }
+}
+
+/** 기간이 쓸 수 있는가 — 빈 칸 · 없는 날은 `missing`, 끝일이 시작일보다 앞서면 `reversed`. 맞으면 null */
+export function periodProblem(p: { from?: string | null; to?: string | null } | null | undefined): 'missing' | 'reversed' | null {
+  if (!p?.from || !p.to || !isRealDay(p.from) || !isRealDay(p.to)) return 'missing'
+  return p.to < p.from ? 'reversed' : null
+}
+
+/** 기간의 글자 — `2026/11/01 ~ 2026/11/29`(화면의 날짜 꼴 — 03-decisions 9-5) */
+export function periodText(p: InstantPeriod): string {
+  return `${p.from.replaceAll('-', '/')} ~ ${p.to.replaceAll('-', '/')}`
+}
+
+/**
+ * 변경 이력 화면에서 들고 온 거르기(03-decisions 13-32) — 대상 종류(06-glossary 표에 있는 것만)와 대상 하나(`changeTarget` 이 거른 것만).
+ * 화면의 목록과 같은 판정이다 — 모르는 값은 버린다. 거를 것이 없으면 null(변경 이력 전부)
+ */
+export type ChangesFilter = { entity: string[]; target: ChangeTarget | null }
+
+const CHANGE_KINDS = Object.keys(CHANGE_ENTITY_WORDS)
+
+export function changesFilterOf(entity: QueryValue, id: QueryValue): ChangesFilter | null {
+  const target = changeTarget(entity, id)
+  const kinds = target ? [target.entity] : pickMany(entity, CHANGE_KINDS)
+  return kinds.length === 0 ? null : { entity: kinds, target }
+}
+
+/** 거르기의 글자 — "임직원 한 명" · "대상 종류 분류 · 사용자" */
+export function changesFilterText(f: ChangesFilter): string {
+  return f.target ? f.target.label : `대상 종류 ${f.entity.map(changeEntityWord).join(' · ')}`
 }
 
 /** 대상 줄을 고른 순서와 상관없이 정한 순서로 · 겹침 없이 */
@@ -249,6 +301,11 @@ export type InstantLookup = Lookup & {
   checker: (userId: string | null) => string | null
   accountStatus: Record<string, string>
   auditStatus: Record<string, string>
+  /**
+   * 로그인 이력의 계정 칸 — 등록된 계정은 "이름 (이메일)"(가림이면 가린 값), 아니면 **이미 가린** 입력 아이디(13-30).
+   * 원문은 로그인 이력 모듈 밖으로 나오지 않는다
+   */
+  loginAccount: (userId: string | null, maskedId: string | null) => string | null
 }
 
 /** 자산 목록 — 월간 자산 현황의 칸 + 취득일 */
@@ -286,24 +343,57 @@ export function instantAuditFile(audit: AuditExportDto, assets: Map<string, Asse
   return { name: INSTANT_FILES.audit, text: toCsv(header, rows), rows: rows.length, columns: header }
 }
 
-/** 즉시 내보내기의 목록.txt — 만든 시각 · 대상 · 가림 여부 · 파일별 행 수와 SHA-256 */
+/** 변경 이력 — core 가 만든 칸과 줄(가림이면 대상 · 변경 전 · 변경 후 칸이 이미 빠져 있다, 13-31) */
+export function instantChangesFile(file: ChangeExportFile): CsvFile {
+  return { name: INSTANT_FILES.changes, text: toCsv(file.header, file.rows), rows: file.rows.length, columns: file.header }
+}
+
+/** 로그인 이력 — 시각 · 결과 · 실패 까닭 · 계정 · IP · 기기 · 새 기기(13-30). IP 는 가리지 않는다(조사에 쓰는 값) */
+export function instantLoginsFile(rows: LoginLogExportDto[], look: InstantLookup): CsvFile {
+  const header = ['시각', '결과', '실패 까닭', '계정', 'IP', '기기', '새 기기']
+  const out: CsvCell[][] = rows.map((r) => [
+    r.at, r.result, r.failReason, look.loginAccount(r.userId, r.maskedId), r.ip, r.device, r.newDevice ? look.yes : look.no,
+  ])
+  return { name: INSTANT_FILES.logins, text: toCsv(header, out), rows: out.length, columns: header }
+}
+
+/** 즉시 내보내기의 목록.txt — 만든 시각 · 대상 · 기간 · 가림 여부 · 파일별 행 수와 SHA-256 */
 export function instantManifestText(input: {
   generatedAt: Date
   targets: string
+  /** 기간이 걸리는 대상을 골랐을 때만 */
+  period: InstantPeriod | null
+  /** 변경 이력 화면에서 들고 온 거르기(13-32) */
+  changesFilter: ChangesFilter | null
   masked: boolean
+  /** 가림으로 뺀 변경 이력의 칸(13-31) */
+  dropped: string[]
+  hasLogins: boolean
+  /** 이메일이 드는 파일(변경 이력의 수행자 · 로그인 이력의 계정)이 있는가 */
+  withEmail: boolean
   files: { name: string; rows: number; sha256: string }[]
 }): string {
   const lines = [
     '자산 원장 즉시 내보내기',
     `만든 시각: ${kstStamp(input.generatedAt)} KST`,
     `대상: ${input.targets}`,
-    `개인정보 가림: ${input.masked ? '켬 — 이름은 가운데 글자, 로그인 아이디는 앞 3글자를 남기고 가렸다' : '끔'}`,
+    ...(input.period ? [`기간: ${periodText(input.period)} (한국 날짜, 변경 이력 · 로그인 이력에 적용)`] : []),
+    ...(input.changesFilter ? [`변경 이력 거르기: ${changesFilterText(input.changesFilter)}`] : []),
+    `개인정보 가림: ${input.masked ? '켬 — 이름은 가운데 글자, 로그인 아이디 · 이메일은 앞 3글자를 남기고 가렸다' : '끔'}`,
+    ...(input.dropped.length > 0
+      ? [`  변경 이력 — 가림으로 ${input.dropped.join(' · ')} 칸을 뺐다. 그 칸에는 이름 · 이메일이 정해진 자리 없이 들어 있다.`]
+      : []),
+    ...(input.hasLogins
+      ? ['  로그인 이력 — 등록되지 않은 아이디는 가림과 상관없이 늘 가렸다. 입력한 아이디 원문은 넣지 않는다.']
+      : []),
     '',
     '파일:',
     ...input.files.map((f) => `  ${f.name}  ${f.rows}행  sha256 ${f.sha256}`),
     '',
-    '이 파일은 서버에 보관하지 않는다. 만든 사실(대상 · 가림 · 행 수 · 묶음의 sha256)만 변경 이력에 남는다.',
-    '사용자는 이름과 조직만 적는다. 이메일은 넣지 않는다.',
+    '이 파일은 서버에 보관하지 않는다. 만든 사실(대상 · 기간 · 가림 · 행 수 · 묶음의 sha256)만 변경 이력에 남는다.',
+    input.withEmail
+      ? '사용자는 이름과 조직만 적는다. 변경 이력의 수행자와 로그인 이력의 계정은 "이름 (이메일)" 로 적는다.'
+      : '사용자는 이름과 조직만 적는다. 이메일은 넣지 않는다.',
   ]
   return lines.join('\r\n') + '\r\n'
 }

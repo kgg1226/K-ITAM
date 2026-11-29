@@ -44,6 +44,25 @@ export type LoginLogRowDto = {
   newDevice: boolean
 }
 
+/**
+ * 즉시 내보내기의 로그인 이력 한 줄(03-flows 15 "즉시 내보내기", 03-decisions 13-30). **입력한 아이디 원문 칸이 없다** —
+ * 가린 값만 있다. 등록된 계정의 이름 · 이메일은 부르는 쪽(evidence)이 `userId` 로 붙이고 가림 스위치를 따른다.
+ */
+export type LoginLogExportDto = {
+  /** KST 'YYYY-MM-DD HH:mm' */
+  at: string
+  /** 화면과 같은 말 — 성공 · 실패 · 거부 */
+  result: string
+  /** 화면과 같은 말. 없으면 null */
+  failReason: string | null
+  userId: string | null
+  /** 입력한 아이디를 가린 값(`maskLogin`). 없으면 null */
+  maskedId: string | null
+  ip: string
+  device: string | null
+  newDevice: boolean
+}
+
 export type BlockDto = {
   id: string
   ip: string
