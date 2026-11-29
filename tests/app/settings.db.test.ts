@@ -9,7 +9,7 @@ import { giveGroup } from '@/tests/db/perm'
 import { Forbidden, Invalid } from '@/core/domain/errors'
 import { notify, readSlackKinds } from '@/core/app/notify'
 import { listInbox, listReceiverRows, setReceivers } from '@/core/app/notify/inbox'
-import { getSlackStatus, sendSlackTest, setSlackKind } from '@/core/app/notify/settings'
+import { getSlackStatus, saveNotifySettings, sendSlackTest, setSlackKind } from '@/core/app/notify/settings'
 import { getCompany, readCompanyName, updateCompany } from '@/core/app/settings/company'
 import { IP_GUIDE, boxGuides, dismissGuide, dismissedGuidesOf, listMyNotifications, resetGuides, restoreGuide, setNotificationMute } from '@/core/app/settings/prefs'
 import { issueAssetNo } from '@/core/app/asset/asset-no'
@@ -150,6 +150,8 @@ describe('관리자 설정 › 알림 · Slack(03-flows 17, U6-2 · U6-3)', () =
     expect(rows.find((r) => r.kind === 'LOST_REPORTED')?.receivers.map((r) => r.userId)).toEqual([A])
     await expect(listReceiverRows(us)).rejects.toBeInstanceOf(Forbidden)
     expect((await listReceiverRows(su)).find((r) => r.kind === 'LOST_REPORTED')!.candidates.length).toBeGreaterThan(0)
+    // 할당 · 해제 요청만 관리 책임자가 먼저 받는다(U6-2) — 화면이 줄 아래에 적는다
+    expect(rows.filter((r) => r.managerFirst).map((r) => r.kind)).toEqual(['ACCOUNT_REQUEST'])
   })
 
   it('Slack 발송을 켜고 끄면 설정 한 곳이 바뀌고 이력이 남으며, 다음 알림부터 그 채널로 간다', async () => {
@@ -165,6 +167,57 @@ describe('관리자 설정 › 알림 · Slack(03-flows 17, U6-2 · U6-3)', () =
     await setSlackKind(editor, { kind: 'EXPIRY_DAILY', slack: true })
     expect(await prisma.changeLog.count({ where: { type: 'SETTING_UPDATE' } })).toBe(1)
     await expect(setSlackKind(a, { kind: 'EXPIRY_DAILY', slack: false })).rejects.toBeInstanceOf(Forbidden)
+  })
+
+  it('저장 한 번(S-13) — 여러 종류의 받는 계정 · Slack 발송을 한 트랜잭션으로, 바뀐 종류마다 이력 · Slack 은 한 줄', async () => {
+    const before = await readSlackKinds()
+    expect(before).toContain('LOST_REPORTED')
+    expect(before).not.toContain('EXPIRY_DAILY')
+    await saveNotifySettings(editor, {
+      receivers: [
+        { kind: 'LOST_REPORTED', userIds: [A, B] },
+        // 지금과 같은 값(아무도 없음) — 이력에 남지 않는다
+        { kind: 'EXPIRY_DAILY', userIds: [] },
+      ],
+      slack: [
+        { kind: 'LOST_REPORTED', slack: false },
+        { kind: 'EXPIRY_DAILY', slack: true },
+      ],
+    })
+    expect((await listReceiverRows(su)).find((r) => r.kind === 'LOST_REPORTED')!.receiverIds.sort()).toEqual([A, B].sort())
+    const slack = await readSlackKinds()
+    expect(slack).not.toContain('LOST_REPORTED')
+    expect(slack).toContain('EXPIRY_DAILY')
+    const recv = await prisma.changeLog.findMany({ where: { type: 'NOTIFICATION_RECEIVER_CHANGE' } })
+    expect(recv.map((r) => r.entityId)).toEqual(['LOST_REPORTED'])
+    const set = await prisma.changeLog.findMany({ where: { type: 'SETTING_UPDATE', entityId: 'notifyChannels' } })
+    expect(set).toHaveLength(1)
+    expect(set[0]!.label).toBe('Slack 발송 — 분실 신고 끔 · 만료 알림 켬')
+    // 한 번의 저장에서 나온 이력은 같은 시각 · 같은 수행자다
+    expect(new Set([...recv, ...set].map((r) => r.actorId))).toEqual(new Set([editor.userId]))
+  })
+
+  it('저장 한 번(S-13) — 한 종류라도 막히면 아무것도 바뀌지 않는다', async () => {
+    const slackBefore = await readSlackKinds()
+    // 두 번째 종류에 받을 권한이 없는 사람(임직원)이 들어 있다 — 첫 종류 · Slack 도 저장되지 않는다
+    await expect(saveNotifySettings(su, {
+      receivers: [
+        { kind: 'LOST_REPORTED', userIds: [A] },
+        { kind: 'EXPIRY_DAILY', userIds: [US] },
+      ],
+      slack: [{ kind: 'EXPIRY_DAILY', slack: true }],
+    })).rejects.toBeInstanceOf(Invalid)
+    expect((await listReceiverRows(su)).find((r) => r.kind === 'LOST_REPORTED')!.receiverIds).toEqual([])
+    expect(await readSlackKinds()).toEqual(slackBefore)
+    expect(await prisma.changeLog.count()).toBe(0)
+    // 정해진 종류 · 모르는 종류 · 같은 종류 두 번 · 권한 없음
+    await expect(saveNotifySettings(su, { receivers: [{ kind: 'MANAGER_TRANSFER', userIds: [SU] }], slack: [] })).rejects.toThrow('받는 사람이 정해져')
+    await expect(saveNotifySettings(su, { receivers: [], slack: [{ kind: 'NOPE', slack: true }] })).rejects.toBeInstanceOf(Invalid)
+    await expect(saveNotifySettings(su, {
+      receivers: [{ kind: 'LOST_REPORTED', userIds: [A] }, { kind: 'LOST_REPORTED', userIds: [B] }], slack: [],
+    })).rejects.toThrow('두 번')
+    await expect(saveNotifySettings(a, { receivers: [], slack: [{ kind: 'EXPIRY_DAILY', slack: true }] })).rejects.toBeInstanceOf(Forbidden)
+    expect(await prisma.changeLog.count()).toBe(0)
   })
 
   it('연결 상태 — 웹훅 없음 · 기록 없음 · 연결됨 · 발송 실패', async () => {

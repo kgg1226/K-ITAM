@@ -1,65 +1,82 @@
-// 알림함(screens.md "알림함", 03-flows 17). 나에게 온 알림만 보인다. 받는 계정 정하기는 관리자 설정 › 알림 · Slack 으로
-// 옮겼다(2026-11-23 — E-6 대체, 단계 U-6).
+// 알림함(screens.md "알림함", 03-flows 17, 03-decisions ⑩ S-10, step-U U-12h, 정본 Ex12). 나에게 온 알림만 보인다.
+// 받는 계정 정하기는 관리자 설정 › 알림 · Slack 으로 옮겼다(2026-11-23 — E-6 대체, 단계 U-6).
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canReadInbox } from '@/core/domain/auth/policy'
 import { NOTIFY_KINDS } from '@/core/domain/notify/kinds'
-import { filterSentence, pickMany, type QueryValue } from '@/core/domain/multi-filter'
+import { INBOX_TABS, groupByDay, pickInboxTab, type InboxTab } from '@/core/domain/notify/inbox-view'
+import { kstToday } from '@/core/domain/day'
+import { appendKeep, filterSentence, pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { countInbox, listInbox } from '@/core/app/notify/inbox'
 import { common, inboxText as t } from '@/core/locales/ko'
-import { InboxList } from '@/core/ui/inbox-list'
+import { InboxList, ReadAllButton } from '@/core/ui/inbox-list'
 import { PageHead } from '@/core/ui/page-head'
 import { AutoFilter } from '@/core/ui/auto-filter'
-import { HiddenKeep, StatusFilter } from '@/core/ui/status-filter'
+import { HiddenKeep } from '@/core/ui/status-filter'
 import { CheckMenu } from '@/core/ui/check-menu'
 
 export default async function NotificationsPage(props: {
   params: Promise<{ locale: string }>
-  /** 종류는 여럿 고른다(R-36) — `kind=a&kind=b`. 한 알림은 종류가 하나라 늘 OR */
-  searchParams: Promise<{ unread?: string; kind?: QueryValue }>
+  /** 탭(`tab=all`, 처음은 안 읽음) · 종류는 여럿 고른다(R-36) — `kind=a&kind=b`. 한 알림은 종류가 하나라 늘 OR */
+  searchParams: Promise<{ tab?: string; kind?: QueryValue }>
 }) {
   const ctx = await requireCtx()
   // 로그인한 누구나 연다 — 늘 자기 줄만 읽는다(05-questions X-5). 판정은 policy 한 곳에 둔다.
   if (!canReadInbox(ctx)) notFound()
   const q = await props.searchParams
   const kinds = pickMany(q.kind, NOTIFY_KINDS)
+  const tab = pickInboxTab(q.tab)
 
   const { locale } = await props.params
-  const unreadOnly = q.unread === '1'
   const [inbox, counts] = await Promise.all([
-    listInbox(ctx, { unreadOnly, kinds }),
+    listInbox(ctx, { unreadOnly: tab === 'unread', kinds }),
     countInbox(ctx, { kinds }),
   ])
-  // 결과 문장(13-7) — 읽음 · 종류 모두 값이 하나뿐인 줄이라 OR. 건수는 목록과 같은 조건으로 센 수(목록이 그리는 상한과 관계없이)
+  // 결과 문장(13-7) — 종류만(탭은 하나만 고른다). 건수는 목록과 같은 조건으로 센 수(목록이 그리는 상한과 관계없이)
   const sentence = filterSentence([
-    { labels: unreadOnly ? [t.filterUnread] : [], op: 'or' },
     { subject: t.sentenceKind, labels: kinds.map((k) => common.notifyKind[k]), op: 'or' },
-  ], unreadOnly ? counts.unread : counts.total)
+  ], tab === 'unread' ? counts.unread : counts.total)
+
+  const base = `/${locale}/notifications`
+  // 탭은 주소를 바꾸는 링크(U-12f 의 탭과 같은 꼴) — 고른 종류는 들고 간다. 처음 탭(안 읽음)은 주소에 적지 않는다
+  const tabHref = (x: InboxTab) => {
+    const p = appendKeep(new URLSearchParams(), { tab: x === 'unread' ? undefined : x, kind: kinds })
+    return p.size ? `${base}?${p}` : base
+  }
+  const tabCount: Record<InboxTab, number> = { unread: counts.unread, all: counts.total }
 
   return (
     <section className="inbox-page">
-      <PageHead title={<>{t.title}<span className="count">{t.unread(inbox.unread)}</span></>} desc={t.help} />
-
-      {/* 필터 버튼(03-decisions 13-5 · 13-7) — 전체 · 안 읽음. 값이 하나뿐인 줄이라 OR 로 잠근다. 처리 완료 탭은 U-12h(S-10) */}
-      <StatusFilter
-        path={`/${locale}/notifications`} param="unread" selected={unreadOnly ? ['1'] : []} label={t.title}
-        keep={{ kind: kinds }}
-        items={[
-          { value: null, label: t.filterAll, count: counts.total },
-          { value: '1', label: t.filterUnread, count: counts.unread },
-        ]}
+      {/* 머리 — 주 버튼 "모두 읽음" 하나 + ⋯ 의 "알림 설정"(S-2 2안: 제목 우측에 주 버튼 1개 + 더 보기) */}
+      <PageHead
+        title={<>{t.title}<span className="count">{t.unread(inbox.unread)}</span></>}
+        desc={t.help}
+        primary={<ReadAllButton unread={inbox.unread} />}
+        more={[{ label: t.toSettings, href: `/${locale}/settings#notify` }]}
       />
 
-      {/* 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1) */}
+      {/* 탭(S-10) — 안 읽음 · 전체. 처리 완료는 05-questions U12-28 의 답 뒤. 건수는 고른 종류 안에서 */}
+      <nav className="tabs inbox__tabs" aria-label={t.tabsLabel}>
+        {INBOX_TABS.map((x) => (
+          <Link key={x} href={tabHref(x)} className={x === tab ? 'tabs__on' : undefined} aria-current={x === tab ? 'page' : undefined}>
+            {t.tab[x]}
+            <span className="tag tag--quiet tabs__mark">{tabCount[x]}</span>
+          </Link>
+        ))}
+      </nav>
+
+      {/* 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1). 종류 고르기는 13-5 그대로 */}
       <AutoFilter className="software__filter" label={t.title}>
-        <HiddenKeep keep={{ unread: unreadOnly ? '1' : undefined }} />
+        <HiddenKeep keep={{ tab: tab === 'unread' ? undefined : tab }} />
         <CheckMenu name="kind" label={t.filterKind} allLabel={t.filterAll} selected={kinds}
           options={NOTIFY_KINDS.map((k) => ({ value: k, label: common.notifyKind[k] }))} />
       </AutoFilter>
 
       {sentence && <p className="filter-sentence" aria-label={common.filterOp.sentenceLabel}>{sentence}</p>}
 
-      <InboxList items={inbox.items} unread={inbox.unread} />
+      <InboxList groups={groupByDay(inbox.items, kstToday())} empty={tab === 'unread' ? t.emptyUnread : t.empty} />
+      <p className="form-help inbox__foot">{t.foot}</p>
     </section>
   )
 }
