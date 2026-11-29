@@ -1,6 +1,8 @@
 // 변경 이력. 목록은 최소 정보만 내려보내고, 상세는 고른 한 건만 더 읽는다.
 // 자바스크립트를 쓰지 않는다 — 펼치기도 링크로 처리한다.
 import { requireCtx } from '@/core/auth/require-ctx'
+import { canExport } from '@/core/domain/auth/policy'
+import { exportChangesHref } from '@/core/ui/export-pick'
 import { countChangesByEntity, getChange, listChanges } from '@/core/app/record/change-log'
 import { common } from '@/core/locales/ko'
 import { PageHead } from '@/core/ui/page-head'
@@ -55,7 +57,7 @@ export default async function ChangesPage(props: {
   ])
   const detail = q.detail ? await getChange(ctx, q.detail) : null
 
-  // 목록 · 건수 · CSV 내보내기 · 펼치기가 같은 조건을 든다(04-ui "같은 조건 · 같은 권한")
+  // 목록 · 건수 · 내보내기 · 펼치기가 같은 조건을 든다(04-ui "같은 조건 · 같은 권한")
   const keep = { entity: entities, id: target?.entityId, from: q.from, to: q.to }
   const qs = appendKeep(new URLSearchParams(), keep)
   // 결과 문장(13-7) — 건수는 버튼과 같은 조건으로 센 수의 합(목록은 최근 100건까지만 그린다)
@@ -69,8 +71,11 @@ export default async function ChangesPage(props: {
       <PageHead
         title="변경 이력"
         desc="자산과 설정의 변경 내역(수행자, 시각, 변경 내용)을 기록합니다. 기록은 수정하거나 삭제할 수 없습니다."
-        // 정본 Ex10 의 "이 조건으로 내보내기" — 내보내기 화면(U-12i)은 아직 없어 같은 조건의 CSV 를 바로 내려받는다
-        primary={<a className="btn" href={`/api/change-log/export?${qs.toString()}`}>이 조건으로 내보내기</a>}
+        // 정본 Ex10 의 "이 조건으로 내보내기" — 같은 거르기를 들고 내보내기 화면으로 간다(03-decisions 13-32). 바로 받는 길은 없다 —
+        // 내려받기 · 가림 · 생성 기록은 그 화면 한 곳이다. 만들 권한(`export` 수정)이 없으면 그리지 않는다
+        primary={canExport(ctx)
+          ? <a className="btn" href={exportChangesHref(locale, { entity: entities, id: target?.entityId, from: q.from, to: q.to })}>이 조건으로 내보내기</a>
+          : undefined}
       />
 
       {/* 대상 하나만 거른 때는 종류 버튼 대신 안내와 "모두 보기"(13-24) — 종류가 이미 정해졌다 */}

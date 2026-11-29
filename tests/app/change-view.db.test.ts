@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { countChangesByEntity, exportChangesCsv, getChange, listChanges, writeSeedChangeLog } from '@/core/app/record/change-log'
+import { countChangesByEntity, getChange, listChanges, listChangesForExport, writeSeedChangeLog } from '@/core/app/record/change-log'
 import { changeEntityChoices } from '@/core/domain/change-words'
 import { createClass, updateClass } from '@/modules/classification/service'
 import { OLD_ADMIN, asCtx } from '@/tests/ctx'
@@ -32,17 +32,17 @@ describe('변경 이력 — 변경 내용 한 줄 · 항목별 표(03-decisions 
 })
 
 describe('시드가 남긴 줄 — 수행자 "시스템(초기 자료)"(03-decisions 13-26)', () => {
-  it('source = seed 인 USER_CREATE 는 목록 · 상세 · CSV 모두 "시스템(초기 자료)", 이름 · 이메일은 적지 않는다', async () => {
+  it('source = seed 인 USER_CREATE 는 목록 · 상세 · 내보내기 모두 "시스템(초기 자료)", 이름 · 이메일은 적지 않는다', async () => {
     await prisma.$transaction((tx) => writeSeedChangeLog(tx, {
       entity: 'user', entityId: 'u-seed-check', type: 'USER_CREATE', label: '기본 계정 (최초 설치)',
       action: 'CREATE', after: { role: 'SUPERADMIN', mustChangePassword: true },
     }))
     const [row] = await listChanges(admin, { entity: 'user' })
     expect(row).toMatchObject({ type: 'USER_CREATE', actor: '시스템(초기 자료)', source: 'seed' })
-    // 사용자 종류는 열거값의 축(user · role → Role)으로 화면의 말 — CSV 는 원값(03-decisions 13-27)
+    // 사용자 종류는 열거값의 축(user · role → Role)으로 화면의 말 — 내보내기 파일은 원값(03-decisions 13-27)
     expect(row!.summary).toEqual({ kind: 'text', text: '사용자 종류 최고 관리자 · 비밀번호 변경 필요 예' })
     expect((await getChange(admin, row!.id))!.actor).toBe('시스템(초기 자료)')
-    const csv = await exportChangesCsv(admin, { entity: 'user' })
+    const csv = JSON.stringify(await listChangesForExport(admin, { entity: 'user', limit: 10 }, { mask: false }))
     expect(csv).toContain('시스템(초기 자료)')
     expect(csv).toContain('SUPERADMIN')
     const stored = await prisma.changeLog.findUniqueOrThrow({ where: { id: row!.id } })

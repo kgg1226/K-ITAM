@@ -2,13 +2,19 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
-import { exportChangesCsv, listChanges } from '@/core/app/record/change-log'
+import { listChanges, listChangesForExport, type ChangeFilter } from '@/core/app/record/change-log'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Forbidden } from '@/core/domain/errors'
 import {
   createAttrDef, createClass, deleteClass, getAssetNoPreview, listAttrDefs, listClassTree, updateClass,
 } from '../service'
 import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
+
+/** 즉시 내보내기의 변경 이력 칸 · 줄을 한 글자로 — 들어 있는 값만 본다(파일 모양은 evidence 시험이 본다) */
+async function exportText(ctx: Parameters<typeof listChangesForExport>[0], f: ChangeFilter = {}, mask = false): Promise<string> {
+  const r = await listChangesForExport(ctx, { ...f, limit: 50_000 }, { mask })
+  return [r.header, ...r.rows].map((row) => row.join(',')).join('\n')
+}
 
 const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
 const user: Ctx = asUser('u-user')
@@ -161,7 +167,7 @@ describe('변경 이력', () => {
     expect(logs).toHaveLength(1)
   })
 
-  it('대상 하나만 거르기 — 종류가 하나일 때 그 대상 id 의 줄만, CSV 도 같은 조건(03-decisions 13-24)', async () => {
+  it('대상 하나만 거르기 — 종류가 하나일 때 그 대상 id 의 줄만, 내보내기도 같은 조건(03-decisions 13-24)', async () => {
     const a = await createClass(admin, { parentId: null, name: '노트북', code: 'NB' })
     const b = await createClass(admin, { parentId: null, name: '모니터', code: 'MN' })
     await updateClass(admin, { id: a.id, version: 0, name: '랩톱' })
@@ -170,7 +176,7 @@ describe('변경 이력', () => {
     expect(await listChanges(admin, { entity: 'classification', entityId: b.id })).toHaveLength(1)
     // 종류가 여럿이면 id 는 뜻이 없다 — 거르지 않는다
     expect(await listChanges(admin, { entity: ['classification', 'attr_def'], entityId: a.id })).toHaveLength(3)
-    const csv = await exportChangesCsv(admin, { entity: 'classification', entityId: b.id })
+    const csv = await exportText(admin, { entity: 'classification', entityId: b.id })
     expect(csv).toContain('모니터')
     expect(csv).not.toContain('랩톱')
   })
@@ -187,13 +193,17 @@ describe('변경 이력', () => {
     expect(rows[0].hasDetail).toBe(true)
   })
 
-  it('CSV 내보내기에는 전후 값이 들어간다', async () => {
+  it('내보내기(가림 끔)에는 전후 값이 들어가고, 가림을 켜면 대상 · 변경 전 · 변경 후 칸이 없다(03-decisions 13-31)', async () => {
     const a = await createClass(admin, { parentId: null, name: '노트북', code: 'NB' })
     await updateClass(admin, { id: a.id, version: 0, name: '랩톱' })
-    const csv = await exportChangesCsv(admin)
+    const csv = await exportText(admin)
     expect(csv).toContain('변경 전')
     expect(csv).toContain('노트북')
     expect(csv).toContain('랩톱')
-    expect(csv.startsWith('﻿')).toBe(true)
+    const masked = await listChangesForExport(admin, { limit: 10 }, { mask: true })
+    expect(masked.header).toEqual(['시각', '작업명', '코드', '대상 종류', '동작', '수행자', '출처'])
+    expect(masked.dropped).toEqual(['대상', '변경 전', '변경 후'])
+    expect(JSON.stringify(masked.rows)).not.toMatch(/노트북|랩톱/)
+    await expect(listChangesForExport(user, { limit: 10 }, { mask: true })).rejects.toThrow(Forbidden)
   })
 })
