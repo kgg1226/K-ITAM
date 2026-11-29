@@ -10,7 +10,11 @@ import { getPersonDetail, listJobRoles, listOrgTree } from '../service'
 import type { OrgNodeDto, PersonDetailDto } from '../dto'
 import { ko } from '../locales/ko'
 import { PersonAction, type PersonActionKind } from './person-action'
-import { jobRoleHref, orgHref, peopleHref, personHref } from '@/core/ui/links'
+import { assetListHref, jobRoleHref, orgHref, peopleHref, personHref, softwareListHref } from '@/core/ui/links'
+import { managedByOf } from '@/core/slots'
+
+/** 관리 책임자 자산 목록의 상태 — 폐기를 뺀 넷(맡은 자산 수가 폐기를 빼고 세므로 목록 건수를 맞춘다) */
+const MANAGED_ASSET_STATUSES = ['IN_USE', 'IN_STOCK', 'WIPE_REQUIRED', 'REPAIR'] as const
 
 const KINDS: PersonActionKind[] = ['on-leave', 'active', 'left', 'revert', 'dispose']
 
@@ -61,6 +65,10 @@ export default async function PersonDetailPage(props: {
   const id = uuidOr404((await props.params).id)
   const [{ locale }, q] = await Promise.all([props.params, props.searchParams])
   const p = await orNotFound(getPersonDetail(ctx, id))
+  // 관리하는 자산 · 소프트웨어(step-U U-12k) — 모듈마다 맡은 것을 core 가 모아 준다. 가려진 맡음은 모듈이 이미 뺐다
+  const managed = (await managedByOf(ctx, [p.id])).get(p.id) ?? []
+  const managedAssets = managed.filter((m) => m.kind === 'asset').length
+  const managedSoftware = managed.filter((m) => m.kind === 'software').length
   const base = personHref(locale, p.id)
   const canManage = canManageDirectory(ctx)
   const changes = canReadChangeLog(ctx) ? `/${locale}/settings/changes?entity=person&id=${p.id}` : null
@@ -101,6 +109,16 @@ export default async function PersonDetailPage(props: {
                 ) : <span>{ko.personNoJob}</span>
               )}
               {p.email !== undefined && <span className="person__email">{p.email}</span>}
+              <span className="person__managed">
+                {ko.managedLabel}{' '}
+                {managedAssets > 0
+                  ? <Link href={assetListHref(locale, { managerId: p.id, status: MANAGED_ASSET_STATUSES })}>{ko.managedAssets(managedAssets)}</Link>
+                  : ko.managedAssets(0)}
+                {' · '}
+                {managedSoftware > 0
+                  ? <Link href={softwareListHref(locale, { managerId: p.id })}>{ko.managedSoftware(managedSoftware)}</Link>
+                  : ko.managedSoftware(0)}
+              </span>
             </span>
           }
           primary={canManage && p.status !== 'LEFT'

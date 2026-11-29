@@ -8,7 +8,7 @@ import { ko } from '../locales/ko'
 import { REVERT_REASON_MAX } from '../rules'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
-import { personHref } from '@/core/ui/links'
+import { assetListHref, jobRoleHref, orgHref, personHref } from '@/core/ui/links'
 
 type Opt = { id: string; name: string; depth?: number }
 
@@ -142,7 +142,7 @@ export function PeopleEditor({
                           </option>
                         ))}
                       </select>
-                    ) : (p.orgName ?? '')}
+                    ) : p.orgId && p.orgName ? <Link href={orgHref(locale, p.orgId)}>{p.orgName}</Link> : (p.orgName ?? '')}
                   </td>
                   {showJob && <td>
                     {canManage && p.status !== 'LEFT' ? (
@@ -158,7 +158,7 @@ export function PeopleEditor({
                         <option value="">—</option>
                         {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                       </select>
-                    ) : (p.jobRoleName ?? '')}
+                    ) : p.jobRoleId && p.jobRoleName ? <Link href={jobRoleHref(locale, p.jobRoleId)}>{p.jobRoleName}</Link> : (p.jobRoleName ?? '')}
                   </td>}
                   <td>
                     {ko.personStatus[p.status]}
@@ -168,7 +168,12 @@ export function PeopleEditor({
                       p.retainUntil && <span className="tag">{ko.retainLabel} {showDate(p.retainUntil)}</span>
                     )}
                   </td>
-                  {showAssets && <td className="people__num">{p.assetCount ?? ''}</td>}
+                  {/* 보유 자산 n대 → 그 사람으로 거른 자산 목록(step-U 연결 이동 표). 0 이면 숫자만 */}
+                  {showAssets && (
+                    <td className="people__num">
+                      {p.assetCount ? <Link href={assetListHref(locale, { holderId: p.id })}>{p.assetCount}</Link> : (p.assetCount ?? '')}
+                    </td>
+                  )}
                   {canManage && (
                     <td className="people__actions">
                       {p.status === 'LEFT' ? (
