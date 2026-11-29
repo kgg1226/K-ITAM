@@ -277,7 +277,8 @@ export default async function SoftwareDetailPage(props: {
         </section>
       )}
 
-      {/* 계약 — 월 환산 · 일회성 · 계약 목록 · "계약 추가"(13-34). 플랜별 갱신일은 계정 탭의 묶음 머리로 옮겼다 */}
+      {/* 계약 — 일회성 · 계약 목록 · "계약 추가"(13-34, 리뷰 65). 월 환산 · 가장 이른 갱신은 탭 위 요약 줄에만 — 같은 숫자를
+          두 번 보이지 않는다. 플랜별 갱신일은 계정 탭의 묶음 머리로 옮겼다 */}
       {tab === 'contracts' && showCostTab && (
         <section className="costs__block">
           <h2>
@@ -288,18 +289,12 @@ export default async function SoftwareDetailPage(props: {
               <Link className="btn" href={`/${locale}/contracts/new?software=${id}`}>{ko.addContract}</Link>
             )}
           </h2>
-          {showAmount && (
+          {showAmount && cost && BigInt(cost.onetimeKrw) > 0n && (
             <div className="contract__sums">
               <div>
-                <span>{ko.colMonthly}</span>
-                <b className="num">{cost ? won(cost.monthlyKrw) : '—'}</b>
+                <span>{ko.onetimeLabel}</span>
+                <b className="num">{won(cost.onetimeKrw)}</b>
               </div>
-              {cost && BigInt(cost.onetimeKrw) > 0n && (
-                <div>
-                  <span>{ko.onetimeLabel}</span>
-                  <b className="num">{won(cost.onetimeKrw)}</b>
-                </div>
-              )}
             </div>
           )}
           {!showContracts ? null : contracts.length === 0 ? (

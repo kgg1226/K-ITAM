@@ -56,9 +56,10 @@ test('계약 추가 — 대상이 채워진 채 열리고, 플랜 계약이 그 
   await expect(renew.filter({ hasText: '뷰어' })).toContainText('2026/12/31')
   await expect(renew.filter({ hasText: '뷰어' }).locator('.accounts__group-tag')).toHaveText('소프트웨어 계약을 따름')
 
-  // ── 계약 탭 — 월 환산 · 계약 목록(13-34) ──
+  // ── 계약 탭 — 계약 목록 · 일회성(13-34). 월 환산은 탭 위 요약 줄에만 — 같은 숫자를 두 번 보이지 않는다(리뷰 65) ──
   await page.getByRole('navigation', { name: '소프트웨어 상세' }).getByRole('link', { name: /^계약/ }).click()
   await page.waitForURL(/\?tab=contracts$/)
   await expect(page.locator('.costs__rank li')).toHaveCount(2)
-  await expect(page.locator('.contract__sums')).toContainText('월 환산')
+  await expect(page.locator('.software-detail__summary')).toContainText('월 환산')
+  await expect(page.locator('.costs__block')).not.toContainText('월 환산')
 })
