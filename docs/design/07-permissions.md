@@ -516,8 +516,8 @@ export const isSessionTooOld = (createdAt: Date, now: Date) => now.getTime() - c
 | 대상 | `/api/*` 의 `POST` · `PUT` · `PATCH` · `DELETE`. `/api/auth/*` 는 빼고 — Better Auth 가 자기 경로의 변경 요청에 `Origin` 을 이미 본다(끄는 설정 없음) |
 | 통과 | `Sec-Fetch-Site` 가 `same-origin` 또는 `none` 이거나, `Origin` 이 원장 주소(`BETTER_AUTH_URL` 의 출처)와 같을 때 |
 | 막힘 | 위가 아니면 403 · `{ code: "CROSS_ORIGIN", message }` — 본문에 까닭을 적는다. 둘 다 없는 요청(브라우저가 아닌 호출)도 막는다 |
-| 넣는 곳 | `proxy.ts` — 세션을 읽기 **전**(자동 차단 IP 검사 바로 뒤). 판정은 `core/domain/auth/origin.ts` 의 순수 함수 하나(절대 규칙 5) |
-| 조회 | `GET` · `HEAD` 는 보지 않는다 — 상태를 바꾸지 않는다 |
+| 넣는 곳 | `proxy.ts` — 세션을 읽기 **전**(자동 차단 IP · 로그인 몰림 검사 뒤). 판정은 `core/domain/auth/origin.ts` 의 순수 함수 하나(절대 규칙 5) |
+| 조회 | `GET` · `HEAD` · `OPTIONS` 는 보지 않는다 — 상태를 바꾸지 않는다 |
 
 - **브라우저 밖에서 원장의 변경 api 를 부르는 곳은 없다**(2026-11-29 확인) — 배포 스크립트 · 예약 작업 · 복구 명령은 api 를 거치지 않고 DB 를 직접 쓴다(`scripts/*.ts`). 앞으로 그런 호출을 만들면 `Origin` 을 싣거나 이 표를 먼저 고친다.
 - **`Sec-Fetch-Site: same-site` 는 통과시키지 않는다** — 막으려는 것이 바로 같은 사이트의 다른 출처다.
