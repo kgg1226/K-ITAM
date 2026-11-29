@@ -329,12 +329,11 @@ export function AccountRows({
           {canWrite && !released ? (
             <label className="accounts__seat">
               <input
-                type="checkbox"
+                type="checkbox" aria-label={ko.colSeat}
                 checked={a.consumesSeat} disabled={busy === a.id}
                 onChange={(e) => patch(a, { consumesSeat: e.target.checked })}
               />
-              <span>{a.consumesSeat ? ko.seatUse : ko.seatNotUse}</span>
-              <span className="sr-only">{ko.colSeat}</span>
+              <span aria-hidden="true">{a.consumesSeat ? ko.seatUse : ko.seatNotUse}</span>
             </label>
           ) : a.consumesSeat ? (
             ko.seatUse

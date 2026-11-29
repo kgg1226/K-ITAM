@@ -39,11 +39,14 @@ async function softwareWithPlan(page: Page, name: string, plan: string) {
   await page.click('.inline-form button:has-text("저장")')
   await page.locator('.software__table tbody tr').filter({ hasText: name }).locator('.software__name a').click()
   await page.waitForURL(/\/ko\/software\/[0-9a-f-]{36}$/)
+  const detail = page.url()
+  // 플랜 묶음은 개요 탭(03-decisions 13-34 — 처음 열면 계정 탭)
+  await page.goto(`${detail}?tab=overview`)
   await page.click('.costs__block:has-text("플랜") button:has-text("추가")')
   await page.fill('#plan-name', plan)
   await page.click('.inline-form button:has-text("저장")')
   await expect(page.locator('.plans__row').filter({ hasText: plan })).toHaveCount(1)
-  return page.url()
+  return detail
 }
 
 test('목록에서 직무로 할당하고(14 · 17), 상세에서 직무로 해제한다(17)', async ({ page }) => {
@@ -87,10 +90,13 @@ test('목록에서 직무로 할당하고(14 · 17), 상세에서 직무로 해�
   await page.locator('.role-pick').getByLabel('직무로 고르기').selectOption({ label: `${role} (재직 2명)` })
   await page.locator('.role-pick').getByRole('button', { name: '고르기' }).click()
   await expect(page.locator('.field-done')).toHaveText(`${role} 재직자의 계정 2건을 골랐습니다.`)
-  await expect(page.locator('.accounts__bulk')).toContainText('2건 선택됨')
-  await page.getByRole('button', { name: '선택 해제 처리' }).click()
-  // 마지막 계정이 풀리면 표가 사라지며 "2건을 해제했습니다." 도 함께 사라진다 — 남는 것으로 본다
-  await expect(page.getByRole('heading', { name: '계정 0' })).toBeVisible()
+  // 일괄 처리 막대 하나(03-decisions ⑩ S-5) — 고른 수와 플랜별 수(13-36)
+  const bar = page.getByRole('region', { name: '고른 항목 일괄 처리' })
+  await expect(bar).toContainText('2개 선택')
+  await expect(bar).toContainText('플랜 가 2')
+  await bar.getByRole('button', { name: '선택한 2개 해제' }).click()
+  // 계정 탭의 건수가 0 이 된다(탭 줄의 "계정 n")
+  await expect(page.getByRole('navigation', { name: '소프트웨어 상세' }).getByRole('link', { name: /^계정\s*0$/ })).toBeVisible()
   await expect(table.locator('tbody tr').filter({ hasText: a.name })).toHaveCount(0)
   await expect(table.locator('tbody tr').filter({ hasText: b.name })).toHaveCount(0)
 })
@@ -144,5 +150,5 @@ test('계정 관리 — 사람으로 좁히면 소프트웨어 여러 개를 한
   const tablePick = page.locator('.role-pick').last()
   await tablePick.getByLabel('직무로 고르기').selectOption({ label: `${role} (재직 2명)` })
   await tablePick.getByRole('button', { name: '고르기' }).click()
-  await expect(page.locator('.accounts__bulk')).toContainText('1건 선택됨')
+  await expect(page.getByRole('region', { name: '고른 항목 일괄 처리' })).toContainText('1개 선택')
 })
