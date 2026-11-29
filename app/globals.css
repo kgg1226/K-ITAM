@@ -2038,7 +2038,10 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
   padding: 0 10px 8px; border-bottom: 1px solid var(--bd);
 }
 .exports__table td { padding: 10px; border-bottom: 1px solid var(--bd); vertical-align: top; }
-.exports__table--files { min-width: 26rem; }
+.exports__table .num { text-align: left; }
+/* 생성 결과 카드 안의 표 — 카드 너비에 맞춰 줄을 바꾼다(옆으로 밀지 않는다) */
+.exports__result .exports__table { min-width: 0; }
+.exports__result .exports__table td { overflow-wrap: anywhere; }
 .exports__form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .exports .card > .form-help { margin-top: 10px; }
 
@@ -2061,6 +2064,11 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .exports__steps li.is-done .exports__step-no { background: var(--a50); color: var(--a700); }
 .exports__steps li.is-current { border-color: var(--a700); background: var(--a50); color: var(--a900); font-weight: 600; }
 .exports__steps li.is-current .exports__step-no { background: var(--a700); color: var(--on-a); }
+/* 좁은 화면 — 단계가 여러 줄이 되면 줄 앞에 화살표가 남으므로 화살표 없이 번호로만 잇는다 */
+@media (max-width: 600px) {
+  .exports__steps li + li { margin-left: 0; }
+  .exports__steps li + li::before { display: none; }
+}
 
 /* 새 내보내기 | 생성 결과 — 좁으면 위아래 */
 .exports__instant { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
@@ -2084,7 +2092,7 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
   border: 1px solid var(--bd); border-radius: 8px;
 }
 .exports__mask strong { font-size: 13px; }
-.exports__go { display: flex; justify-content: center; width: 100%; text-decoration: none; }
+.exports__go { display: flex; align-items: center; justify-content: center; width: 100%; text-decoration: none; }
 
 .exports__result.is-made { border-color: var(--a700); }
 .exports__result-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
