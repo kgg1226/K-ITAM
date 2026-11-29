@@ -8,6 +8,7 @@ import { showDate } from '@/core/ui/date'
 import type { PersonLicenseRowDto } from '../dto'
 import { ko } from '../locales/ko'
 import { ReleaseButton } from './release-button'
+import { softwareHref } from '@/core/ui/links'
 
 /** 한 줄 — dto 의 줄에 부여 근거 꼬리표 글자를 서버가 붙여 준다 */
 export type PersonAccountRow = PersonLicenseRowDto & { basisLabel: string }
@@ -90,11 +91,11 @@ export function PersonAccountRows({ rows, locale }: { rows: PersonAccountRow[]; 
                     )}
                   </td>
                 )}
-                <td><Link href={`/${locale}/software/${r.softwareId}`}>{r.softwareName}</Link></td>
+                <td><Link href={softwareHref(locale, r.softwareId)}>{r.softwareName}</Link></td>
                 <td>
                   {r.planName === undefined || r.planName === null
                     ? '—'
-                    : <Link className="person-card__plan" href={`/${locale}/software/${r.softwareId}`}>{r.planName}</Link>}
+                    : <Link className="person-card__plan" href={softwareHref(locale, r.softwareId)}>{r.planName}</Link>}
                 </td>
                 <td className="person-card__mono">{showDate(r.assignedOn)}</td>
                 <td><span className={r.basis === 'INDIVIDUAL' ? 'tag' : 'tag tag--pending'}>{r.basisLabel}</span></td>

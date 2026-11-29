@@ -19,6 +19,7 @@ import { ko } from '../locales/ko'
 import { amount, won } from '@/core/domain/money-view'
 import { fields } from '../visibility'
 import { seatSum } from '@/core/domain/seat'
+import { contractHref, contractNewHref, softwareHref, softwareListHref } from '@/core/ui/links'
 
 /** 탭 넷(03-decisions 13-34) — 처음 열면 계정 탭 */
 type TabKey = 'overview' | 'accounts' | 'contracts' | 'history'
@@ -32,7 +33,7 @@ export default async function SoftwareDetailPage(props: {
   const { locale } = await props.params
   const q = await props.searchParams
   const id = uuidOr404((await props.params).id)
-  const base = `/${locale}/software/${id}`
+  const base = softwareHref(locale, id)
   // 월 비용 칸은 정보 공개 범위(`cost.amount`)로, 계약 목록 · 플랜별 갱신일은 `cost` 조회 권한으로 본다(05-questions X-1)
   const showAmount = canSeeField(ctx, fields.amount)
   const showContracts = canSeeCost(ctx)
@@ -97,13 +98,13 @@ export default async function SoftwareDetailPage(props: {
   // 계정 표의 플랜 묶음 머리 — "n / m석 · 갱신 {날짜} · [근거]"(13-34). 좌석은 `software.seats`, 갱신 · 근거는 `cost` 조회
   const renewOf = new Map(planRenewals.map((r) => [r.planId, r]))
   const planHeads: Record<string, ReactNode> = Object.fromEntries(
-    software.plans.map((p) => [p.id, <PlanHead key={p.id} plan={p} renew={renewOf.get(p.id)} addHref={showContracts && canAddContract ? `/${locale}/contracts/new?software=${id}&plan=${p.id}` : null} />]),
+    software.plans.map((p) => [p.id, <PlanHead key={p.id} plan={p} renew={renewOf.get(p.id)} addHref={showContracts && canAddContract ? contractNewHref(locale, { software: id, plan: p.id }) : null} />]),
   )
 
   return (
     <section className="software-detail">
       <p className="contract__crumb">
-        <Link href={`/${locale}/software`}>{ko.softwareTitle}</Link>
+        <Link href={softwareListHref(locale)}>{ko.softwareTitle}</Link>
       </p>
       <PageHead
         title={
@@ -117,7 +118,7 @@ export default async function SoftwareDetailPage(props: {
         desc={software.vendor ?? '—'}
         // 주 버튼은 "계약 추가" 하나 — "계약 수정" 은 두지 않는다(계약이 여럿일 수 있어 계약 탭에서 계약마다, 03-decisions 13-35)
         primary={showContracts && canAddContract
-          ? <Link className="btn btn--primary" href={`/${locale}/contracts/new?software=${id}`}>{ko.addContractPrimary}</Link>
+          ? <Link className="btn btn--primary" href={contractNewHref(locale, { software: id })}>{ko.addContractPrimary}</Link>
           : undefined}
         // 소프트웨어 수정 · 삭제는 더 보기(⋯) — 누르면 주소가 바뀌고 머리 아래에 그 칸이 열린다
         more={more}
@@ -125,7 +126,7 @@ export default async function SoftwareDetailPage(props: {
         <ManagerHead software={software} candidates={candidates} />
       </PageHead>
 
-      {opening && <SoftwareEdit software={software} mode={opening} closeHref={base} listHref={`/${locale}/software`} />}
+      {opening && <SoftwareEdit software={software} mode={opening} closeHref={base} listHref={softwareListHref(locale)} />}
 
       {/* 받는 사람에게만 — 대기 칸이 자기 사람일 때(03-decisions 8-3) */}
       <ManagerTransferBox software={software} />
@@ -286,7 +287,7 @@ export default async function SoftwareDetailPage(props: {
             {showContracts && <span className="count">{contracts.length}</span>}
             {/* 계약 등록 화면을 대상이 채워진 채 연다 — 등록 화면을 새로 만들지 않는다(screens.md, 04-usage-feedback 12) */}
             {showContracts && canAddContract && (
-              <Link className="btn" href={`/${locale}/contracts/new?software=${id}`}>{ko.addContract}</Link>
+              <Link className="btn" href={contractNewHref(locale, { software: id })}>{ko.addContract}</Link>
             )}
           </h2>
           {showAmount && cost && BigInt(cost.onetimeKrw) > 0n && (
@@ -303,7 +304,7 @@ export default async function SoftwareDetailPage(props: {
             <ul className="costs__rank">
               {contracts.map((c) => (
                 <li key={c.id}>
-                  <Link href={`/${locale}/contracts/${c.id}`}>{c.name}</Link>
+                  <Link href={contractHref(locale, c.id)}>{c.name}</Link>
                   {/* 이 소프트웨어의 한 플랜만 덮는 계약이면 어느 플랜인지 적는다 */}
                   {c.targets.filter((t) => t.targetId === id && t.planName).map((t) => (
                     <span key={t.planId} className="tag tag--quiet">{t.planName}</span>

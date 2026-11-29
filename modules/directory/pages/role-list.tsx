@@ -9,6 +9,7 @@ import { getCiaCriteria, listJobRoles } from '../service'
 import { ko } from '../locales/ko'
 import { CriteriaEditor } from './criteria-editor'
 import { RoleAdd, RoleEdit } from './role-editor'
+import { jobRoleHref } from '@/core/ui/links'
 
 /**
  * 직무 및 보안 등급(screens.md, 정본 `mockup/u12/Ex09-JobGrade.png`) — **좌측 표 + 우측 수정 칸**(03-decisions ⑩ S-4, U-12e).
@@ -26,7 +27,7 @@ export default async function RoleListPage(props: {
   const canManage = canManageJobGrade(ctx)
   const adding = canManage && q.new === '1'
   const picked = adding ? null : (roles.find((r) => r.id === q.role) ?? null)
-  const base = `/${locale}/settings/job-roles`
+  const base = jobRoleHref(locale)
 
   return (
     <section className="role">
@@ -73,7 +74,7 @@ export default async function RoleListPage(props: {
                     <tr key={r.id} className={picked?.id === r.id ? 'is-picked' : undefined}>
                       <th scope="row">
                         {/* 고르면 오른쪽에 수정 칸 · 기본 라이선스 — 다시 누르면 닫는다 */}
-                        <Link href={picked?.id === r.id ? base : `${base}?role=${r.id}`} scroll={false}
+                        <Link href={picked?.id === r.id ? base : jobRoleHref(locale, r.id)} scroll={false}
                           aria-current={picked?.id === r.id ? 'true' : undefined}>
                           {r.name}
                         </Link>

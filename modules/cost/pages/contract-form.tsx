@@ -8,6 +8,7 @@ import { autoContractMonths, maxContractMonths } from '../rules'
 import { DateInput } from '@/core/ui/date-input'
 import { isSendEnter } from '@/core/ui/enter-key'
 import { DAY_RE } from '@/core/domain/day'
+import { contractHref } from '@/core/ui/links'
 
 type SoftwareOpt = { id: string; name: string; plans: { id: string; name: string }[] }
 type AssetHit = { id: string; assetNo: string; name: string }
@@ -155,7 +156,7 @@ export function ContractForm({
       return
     }
     const id = contract ? contract.id : (await res.json()).id
-    router.push(`/${locale}/contracts/${id}`)
+    router.push(contractHref(locale, id))
   }
 
   return (

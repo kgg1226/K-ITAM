@@ -15,6 +15,7 @@ import type { AccountStatus } from '../dto'
 import { ko } from '../locales/ko'
 import { AccountRows } from './account-rows'
 import { AssignNew } from './assign-new'
+import { accountListHref } from '@/core/ui/links'
 
 const STATUSES: AccountStatus[] = ['ACTIVE', 'SUSPENDED', 'RELEASED']
 /** 계정 상태의 기본 — 활성 · 비활성(해제됨 제외). 다 풀면 `ALL`(전체, 해제됨 포함)을 적는다(예전 주소와 같다) */
@@ -101,7 +102,7 @@ export default async function AccountListPage(props: {
   }
   const viewLabel: Record<View, string> = { check: ko.accountViewCheck, admin: ko.accountViewAdmin }
   // 요약 카드(S-3) — 필터 버튼과 같은 건수. 누르면 그 버튼만 고른 목록(다른 줄의 고른 값은 그대로)
-  const listPath = `/${locale}/accounts`
+  const listPath = accountListHref(locale)
   const viewHref = (view: string | undefined) => {
     const qs = appendKeep(new URLSearchParams(), { softwareId: softwareIds, personId: q.personId, status: statusKeep, view }).toString()
     return qs ? `${listPath}?${qs}` : listPath
@@ -161,7 +162,7 @@ export default async function AccountListPage(props: {
       {counts && (
         // 필터 버튼(13-4 · 13-7) — 확인 필요(기본) · 전체 · 관리 전용. 확인 필요가 회수 대기다(따로 묶음을 두지 않는다, 13-47). 둘을 함께 고르면 OR · AND
         <StatusFilter
-          path={`/${locale}/accounts`} param="view" selected={views} op={viewOp} overlappable
+          path={accountListHref(locale)} param="view" selected={views} op={viewOp} overlappable
           defaults={VIEW_DEFAULT} emptyToken="all" label={ko.accountTitle}
           keep={{ softwareId: softwareIds, personId: q.personId, status: statusKeep }}
           items={[

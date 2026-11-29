@@ -11,6 +11,7 @@ import { isRealDay } from '@/core/domain/day'
 import { pageParam, sizeParam } from '@/core/domain/page-range'
 import { ASSET_PAGE_SIZE, ASSET_PAGE_SIZES, listDisposedAssets } from '../service'
 import { ko } from '../locales/ko'
+import { assetHref } from '@/core/ui/links'
 
 type Query = { from?: string; to?: string; page?: string; size?: string }
 
@@ -70,7 +71,7 @@ export default async function DisposedListPage(props: {
               {rows.map((r) => (
                 <tr key={`${r.assetId}-${r.at}`}>
                   <td className="mono">{showDate(r.at)}</td>
-                  <td className="assets__no"><Link href={`/${locale}/assets/${r.assetId}`}>{r.assetNo}</Link></td>
+                  <td className="assets__no"><Link href={assetHref(locale, r.assetId)}>{r.assetNo}</Link></td>
                   <td>{r.name}</td>
                   <td>{r.classPath}</td>
                   {seeSerial && <td className="mono">{r.serial ?? '—'}</td>}

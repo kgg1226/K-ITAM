@@ -9,6 +9,7 @@ import { getAssetNoPreview, listClassTree } from '../service'
 import { ko } from '../locales/ko'
 import { ClassAdd, ClassEdit } from './class-editor'
 import { flattenClasses } from './class-rows'
+import { classHref } from '@/core/ui/links'
 
 /**
  * 분류 관리(screens.md, 정본 `mockup/u12/Ex08-Classes.png`) — **좌측 분류 트리 + 우측 수정 칸**(03-decisions ⑩ S-4, U-12e).
@@ -29,7 +30,7 @@ export default async function ClassTreePage(props: {
   const rows = flattenClasses(tree)
   const adding = canManage && q.new === '1'
   const picked = adding ? null : (rows.find((r) => r.node.id === q.class) ?? null)
-  const base = `/${locale}/settings/classification`
+  const base = classHref(locale)
 
   return (
     <section className="classification">

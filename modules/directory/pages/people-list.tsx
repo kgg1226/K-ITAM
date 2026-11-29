@@ -14,10 +14,11 @@ function flat(nodes: OrgNodeDto[], depth = 0): { id: string; name: string; depth
 }
 
 export default async function PeopleListPage(props: {
+  params: Promise<{ locale: string }>
   searchParams: Promise<{ status?: string }>
 }) {
   const ctx = await requireCtx()
-  const q = await props.searchParams
+  const [{ locale }, q] = await Promise.all([props.params, props.searchParams])
   const status = STATUSES.includes(q.status as PersonStatus) ? (q.status as PersonStatus) : undefined
 
   const [people, orgTree, roles] = await Promise.all([
@@ -44,6 +45,7 @@ export default async function PeopleListPage(props: {
       </form>
 
       <PeopleEditor
+        locale={locale}
         people={people}
         orgs={flat(orgTree)}
         roles={roles.map((r) => ({ id: r.id, name: r.name }))}

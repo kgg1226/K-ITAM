@@ -6,6 +6,7 @@ import type { AttrDefDto } from '@/modules/classification/reads'
 import type { AssetDetailDto } from '../dto'
 import { ko } from '../locales/ko'
 import { DateInput } from '@/core/ui/date-input'
+import { assetHref, assetListHref } from '@/core/ui/links'
 
 type ClassOpt = { id: string; name: string; code: string }
 
@@ -91,7 +92,7 @@ export function AssetForm({
       return
     }
     const id = asset ? asset.id : (await res.json()).id
-    router.push(`/${locale}/assets/${id}`)
+    router.push(assetHref(locale, id))
   }
 
   return (
@@ -209,7 +210,7 @@ export function AssetForm({
       <div className="asset-form__buttons">
         <button type="submit" className="btn btn--primary" disabled={busy}>{ko.save}</button>
         <button type="button" className="btn" disabled={busy}
-          onClick={() => router.push(asset ? `/${locale}/assets/${asset.id}` : `/${locale}/assets`)}>
+          onClick={() => router.push(asset ? assetHref(locale, asset.id) : assetListHref(locale))}>
           {ko.cancel}
         </button>
       </div>
