@@ -156,11 +156,11 @@ function ClassMove({ node, rows, onClose, onMoved }: {
  * 상위 분류는 칸에서 바로 바꾸지 않고 "옮기기" 로 미리보기를 거친다(03-flows 20). 순서 바꾸기 · 삭제는 ⋯ 안에(S-2).
  *
  * `canDelete` — 분류 지우기는 `classification` 삭제다(05-questions U3-9). 고치기 · 옮기기 · 순서는 수정이다.
- * `assetsHref` — 이 분류 아래 말단 분류들로 거른 자산 목록.
+ * "자산 목록에서 보기" 는 칸 아래 "이 분류의 자산"(`lifecycle` 조각 `class.detail`) 끝에 있다(03-decisions 13-45).
  */
-export function ClassEdit({ row, rows, preview, base, canManage, canDelete, assetsHref }: {
+export function ClassEdit({ row, rows, preview, base, canManage, canDelete }: {
   row: ClassRow; rows: ClassRow[]; preview: AssetNoPreviewDto; base: string
-  canManage: boolean; canDelete: boolean; assetsHref: string
+  canManage: boolean; canDelete: boolean
 }) {
   const router = useRouter()
   const n = row.node
@@ -251,15 +251,12 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete, asse
         {leaf && <NextNo preview={preview} code={code} />}
         {notice && <p className="classification__notice" role="status">{notice}</p>}
         {error && <p className="classification__error" role="alert">{error}</p>}
-        <div className="side-card__actions">
-          <Link className="side-card__left class-edit__assets" href={assetsHref}>{ko.assetsLink}</Link>
-          {canManage && (
-            <>
-              <Link className="btn" href={base} scroll={false}>{ko.cancel}</Link>
-              <button type="submit" className="btn btn--primary" disabled={busy}>{ko.save}</button>
-            </>
-          )}
-        </div>
+        {canManage && (
+          <div className="side-card__actions">
+            <Link className="btn" href={base} scroll={false}>{ko.cancel}</Link>
+            <button type="submit" className="btn btn--primary" disabled={busy}>{ko.save}</button>
+          </div>
+        )}
       </form>
 
       {canManage && moving && (

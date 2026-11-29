@@ -10,6 +10,8 @@ const UpdateInput = z.object({
   name: z.string().trim().min(1).max(60).optional(),
   sortOrder: z.number().int().min(0).optional(),
   parentId: z.string().uuid().nullable().optional(),
+  // 조직장(03-decisions 13-43) — 그 조직에 바로 속한 재직자 · null 이면 비움. 막는 것은 service 가 한다
+  headId: z.string().uuid().nullable().optional(),
 })
 
 type Params = { params: Promise<{ id: string }> }

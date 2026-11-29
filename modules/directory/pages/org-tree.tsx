@@ -4,10 +4,10 @@ import { PageHead } from '@/core/ui/page-head'
 import { Panels } from '@/core/ui/panels'
 import { GradeTag } from '@/core/ui/grade-tag'
 import { canDeleteOrg, canManageDirectory, canSeeField } from '@/core/domain/auth/policy'
-import { listOrgTree, listPeople } from '../service'
-import type { OrgNodeDto, PersonDto } from '../dto'
+import { countOrgAssets, listOrgMembers, listOrgTree } from '../service'
+import type { OrgMemberDto, OrgNodeDto } from '../dto'
 import { ko } from '../locales/ko'
-import { assetHolderRef, fields } from '../visibility'
+import { accountHolderRef, assetHolderRef, fields } from '../visibility'
 import { OrgAdd, OrgDetail } from './org-editor'
 import { flattenOrgs } from './org-rows'
 
@@ -15,9 +15,10 @@ import { flattenOrgs } from './org-rows'
  * 조직 관리(screens.md, 정본 `mockup/u12/Ex07-Org.png`) — **좌측 조직도 + 우측 상세**(03-decisions ⑩ S-4, U-12e).
  * 조직도에서 조직을 고르면(`?org=`) 오른쪽에 이름 · 경로 · 구성원 수, 그 조직의 소프트웨어 월 환산(`cost` 조각 `org.summary` —
  * 이 화면은 층 0 이라 자리만 둔다), 구성원 표가 온다. 머리의 주 버튼 "조직 추가" 가 `?new=1` 로 새 조직 칸을 연다(S-2).
- * 수정(이름 · 상위 조직)은 상세의 "수정", 순서 바꾸기 · 삭제는 ⋯ 안에.
+ * 수정(이름 · 상위 조직 · 조직장)은 상세의 "수정", 순서 바꾸기 · 삭제는 ⋯ 안에.
  *
- * 조직장(05-questions U12-15) · 숫자의 범위(U12-16 — 지금은 직속, 퇴사자 포함) · 구성원의 계정 수(U12-17)는 답을 받은 뒤에 더한다.
+ * 숫자(03-decisions 13-44) — 조직도와 상세 카드의 인원 · 보유 자산은 **하위 조직 포함 · 퇴사자 제외**, 구성원 표는 바로 속한 사람만.
+ * 조직장(13-43)은 이름 · 링크만 보인다. 구성원의 계정 수(13-18)는 `software.holder` 사본으로 판정한다.
  */
 export default async function OrgTreePage(props: {
   params: Promise<{ locale: string }>
@@ -30,7 +31,9 @@ export default async function OrgTreePage(props: {
   const rows = flattenOrgs(tree)
   const adding = canManage && q.new === '1'
   const picked = adding ? null : (rows.find((r) => r.node.id === q.org) ?? null)
-  const members = picked ? await listPeople(ctx, { orgId: picked.node.id }) : []
+  const [members, assetCount] = picked
+    ? await Promise.all([listOrgMembers(ctx, picked.node.id), countOrgAssets(ctx, picked.node.id)])
+    : [[], null]
   const base = `/${locale}/settings/org`
 
   return (
@@ -60,13 +63,21 @@ export default async function OrgTreePage(props: {
             <>
               {/* 다른 조직을 고르면 칸을 새로 그린다 — 앞 조직의 입력이 남지 않게 */}
               <OrgDetail key={picked.node.id} row={picked} rows={rows} base={base}
-                canManage={canManage} canDelete={canDeleteOrg(ctx)} memberCount={members.length} />
+                canManage={canManage} canDelete={canDeleteOrg(ctx)}
+                headHref={picked.node.headId ? `/${locale}/people/${picked.node.headId}` : null}
+                // 조직장 후보 — 바로 속한 재직자(03-flows 6). 휴직한 지금 조직장도 남겨 둔다(그대로 저장할 수 있게)
+                headOptions={members
+                  .filter((m) => m.status === 'ACTIVE' || m.isHead)
+                  .map((m) => ({ id: m.id, name: m.name }))}
+                assetCount={assetCount}
+                // 하위 조직까지 거른 자산 목록(03-decisions 13-44) — 숫자와 건수가 같다
+                assetsHref={`/${locale}/assets?orgId=${picked.node.id}`} />
               {/* 위 층 모듈의 요약(소프트웨어 월 환산)은 조각으로 받는다 — 이 화면(층 0)은 그 모듈을 모른다 */}
               <Panels ctx={ctx} place="org.summary" locale={locale} subjectId={picked.node.id} />
               <Members
                 people={members} locale={locale}
                 showEmail={canSeeField(ctx, fields.email)} showJob={canSeeField(ctx, fields.job)}
-                showAssets={canSeeField(ctx, assetHolderRef)}
+                showAssets={canSeeField(ctx, assetHolderRef)} showAccounts={canSeeField(ctx, accountHolderRef)}
               />
             </>
           ) : (
@@ -78,7 +89,7 @@ export default async function OrgTreePage(props: {
   )
 }
 
-/** 조직도 — 겹친 목록. 숫자는 바로 속한 임직원 수(`peopleCount`, 05-questions U12-16 의 답 전까지 지금 그대로). */
+/** 조직도 — 겹친 목록. 숫자는 하위 조직을 포함한 인원, 퇴사자 제외(`peopleCount`, 03-decisions 13-44). */
 function TreeList({ nodes, pickedId, base }: { nodes: OrgNodeDto[]; pickedId: string | null; base: string }) {
   return (
     <ul className="class-tree__list">
@@ -99,11 +110,12 @@ function TreeList({ nodes, pickedId, base }: { nodes: OrgNodeDto[]; pickedId: st
 }
 
 /**
- * 구성원 표 — 이 조직에 바로 속한 사람. 직무 · 보안 등급 · 이메일 · 자산 수는 임직원 목록과 같은 공개 범위를 따른다(숨김이면 열째 뺀다,
- * 07-permissions). 등급만 보이고 점수는 보이지 않는다(screens "직무 및 보안 등급"). 재직이 아닌 사람은 이름 옆에 상태를 적는다.
+ * 구성원 표 — 이 조직에 바로 속한 사람. 직무 · 보안 등급 · 이메일 · 자산 수 · 계정 수는 임직원 목록과 같은 공개 범위를 따른다(숨김이면
+ * 열째 뺀다, 07-permissions). 계정 수는 `software.holder` 를 따른다(03-decisions 13-18). 등급만 보이고 점수는 보이지 않는다
+ * (screens "직무 및 보안 등급"). 조직장이면 이름 옆에 꼬리표, 재직이 아닌 사람은 상태를 적는다.
  */
-function Members({ people, locale, showEmail, showJob, showAssets }: {
-  people: PersonDto[]; locale: string; showEmail: boolean; showJob: boolean; showAssets: boolean
+function Members({ people, locale, showEmail, showJob, showAssets, showAccounts }: {
+  people: OrgMemberDto[]; locale: string; showEmail: boolean; showJob: boolean; showAssets: boolean; showAccounts: boolean
 }) {
   return (
     <section className="card org-members" aria-labelledby="org-members-title">
@@ -120,6 +132,7 @@ function Members({ people, locale, showEmail, showJob, showAssets }: {
                 {showJob && <th scope="col">{ko.colGrade}</th>}
                 {showEmail && <th scope="col">{ko.colEmail}</th>}
                 {showAssets && <th scope="col" className="num">{ko.colAssets}</th>}
+                {showAccounts && <th scope="col" className="num">{ko.orgMemberAccounts}</th>}
               </tr>
             </thead>
             <tbody>
@@ -127,12 +140,14 @@ function Members({ people, locale, showEmail, showJob, showAssets }: {
                 <tr key={p.id}>
                   <th scope="row">
                     <Link href={`/${locale}/people/${p.id}`}>{p.name}</Link>
+                    {p.isHead && <span className="tag tag--info org-members__status">{ko.orgHead}</span>}
                     {p.status !== 'ACTIVE' && <span className="tag org-members__status">{ko.personStatus[p.status]}</span>}
                   </th>
                   {showJob && <td>{p.jobRoleName ?? '—'}</td>}
                   {showJob && <td>{p.jobGrade ? <GradeTag grade={p.jobGrade} /> : '—'}</td>}
                   {showEmail && <td className="org-members__email">{p.email ?? '—'}</td>}
                   {showAssets && <td className="num">{p.assetCount ?? '—'}</td>}
+                  {showAccounts && <td className="num">{p.accountCount ?? '—'}</td>}
                 </tr>
               ))}
             </tbody>

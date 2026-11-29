@@ -46,8 +46,24 @@ export type OrgDto = {
   parentId: string | null
   name: string
   sortOrder: number
-  /** 이 조직에 직접 소속된 임직원 수. */
+  /**
+   * 이 조직과 **하위 조직 전체**의 인원 — 퇴사자만 뺀다(휴직자는 센다). 조직도 숫자와 상세 카드의 "구성원 n명" 이 같은 값이다
+   * (03-flows 6 "조직과 분류의 숫자", 03-decisions 13-44).
+   */
   peopleCount: number
+  /** 조직장(03-decisions 13-43). 이름은 목록 그 자체라 공개 범위로 숨기지 않는다(07-permissions). 없으면 둘 다 null */
+  headId: string | null
+  headName: string | null
+}
+
+/**
+ * 조직 구성원 표의 한 줄(screens "조직 관리", U-12e) — 그 조직에 **바로 속한** 사람. 임직원 목록의 줄에 둘을 더한다.
+ * `accountCount` 는 활성 계정 수이고 `software.holder` 를 따른다(03-decisions 13-18) — 숨김이면 칸이 없고, 본인 줄은 늘 온다.
+ */
+export type OrgMemberDto = PersonDto & {
+  accountCount?: number
+  /** 이 조직의 조직장인가 — 이름 옆 꼬리표 */
+  isHead: boolean
 }
 
 export type OrgNodeDto = OrgDto & { children: OrgNodeDto[] }

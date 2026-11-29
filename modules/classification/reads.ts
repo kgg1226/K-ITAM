@@ -132,6 +132,30 @@ export async function listLeafClasses(ctx: Ctx): Promise<ClassDto[]> {
     }))
 }
 
+/**
+ * 이 분류 아래의 말단 분류 id(자기가 말단이면 자기). 분류 상세의 "이 분류의 자산"(조각 `class.detail`, 03-decisions 13-45)이
+ * 하위 분류 전체의 자산을 고르고 "자산 목록에서 보기" 로 넘길 때 쓴다 — 자산은 말단에만 붙는다(02-data-model). 없는 분류면 NotFound.
+ */
+export async function listLeafIdsUnder(ctx: Ctx, classId: string): Promise<string[]> {
+  requireRead(ctx)
+  const rows = await prisma.classification.findMany({ select: { id: true, parentId: true } })
+  if (!rows.some((r) => r.id === classId)) throw new NotFound(classId)
+  const kids = new Map<string, string[]>()
+  for (const r of rows) if (r.parentId) kids.set(r.parentId, [...(kids.get(r.parentId) ?? []), r.id])
+  const out: string[] = []
+  const seen = new Set<string>()
+  const walk = (id: string) => {
+    // 상위 관계가 끊겨 순환이 있어도 멈춘다
+    if (seen.has(id)) return
+    seen.add(id)
+    const under = kids.get(id) ?? []
+    if (under.length === 0) out.push(id)
+    else under.forEach(walk)
+  }
+  walk(classId)
+  return out
+}
+
 /** 분류 코드로 말단 분류를 찾는다. CSV 가져오기가 쓴다(03-flows 14). 없거나 말단이 아니면 null. */
 export async function findLeafClassByCode(ctx: Ctx, code: string): Promise<{ id: string; code: string } | null> {
   requireRead(ctx)

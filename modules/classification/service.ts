@@ -6,7 +6,7 @@ import {
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
-import { countAssetsInClass, listAssetAttrsInClasses } from '@/core/app/asset/by-class'
+import { countAssetsInClass, countLiveAssetsByClass, listAssetAttrsInClasses } from '@/core/app/asset/by-class'
 import { peekAssetNo } from '@/core/app/settings/company'
 import type {
   AssetNoPreviewDto, AttrDefDto, AttrTemplatePanelDto, AttrType, ClassDto, ClassMoveImpactDto, ClassNodeDto, MovedAttrDto,
@@ -91,13 +91,18 @@ function assertSelectOptions(type: AttrType, options: string[] | null | undefine
 // ── 조회 ──────────────────────────────────────────────
 // 읽기만 하는 조회는 트랜잭션에 넣지 않는다. 잠금이 길어진다.
 
+/**
+ * 분류 트리. 숫자(`assetCount`)는 그 분류와 하위 분류 전체의 자산 수이고 폐기는 뺀다(03-decisions 13-45) — 자산은 말단에만 붙으므로
+ * 분류마다 한 번에 세고(core 창구 — 자산 표는 위 층의 것이다) 트리를 아래에서 위로 더한다.
+ */
 export async function listClassTree(ctx: Ctx): Promise<ClassNodeDto[]> {
   requireRead(ctx)
-  const rows = await prisma.classification.findMany({
-    orderBy: [{ level: 'asc' }, { order: 'asc' }, { name: 'asc' }],
-  })
+  const [rows, direct] = await Promise.all([
+    prisma.classification.findMany({ orderBy: [{ level: 'asc' }, { order: 'asc' }, { name: 'asc' }] }),
+    countLiveAssetsByClass(prisma),
+  ])
   const nodes = new Map<string, ClassNodeDto>()
-  for (const r of rows) nodes.set(r.id, { ...toDto(r), children: [] })
+  for (const r of rows) nodes.set(r.id, { ...toDto(r), children: [], assetCount: 0 })
 
   const roots: ClassNodeDto[] = []
   for (const r of rows) {
@@ -105,6 +110,10 @@ export async function listClassTree(ctx: Ctx): Promise<ClassNodeDto[]> {
     if (r.parentId && nodes.has(r.parentId)) nodes.get(r.parentId)!.children.push(node)
     else roots.push(node)
   }
+  // 뿌리에서 내려가며 더한다 — 상위 관계가 끊겨 뿌리에서 닿지 않는 분류는 화면에도 없다(지금과 같다)
+  const total = (n: ClassNodeDto): number =>
+    (n.assetCount = (direct.get(n.id) ?? 0) + n.children.reduce((sum, c) => sum + total(c), 0))
+  roots.forEach(total)
   return roots
 }
 

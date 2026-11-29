@@ -24,7 +24,8 @@ export const ko = {
   nextNo: '다음 번호 미리보기',
   nextNoNote: '등록할 때 정해집니다 — 그사이 다른 자산이 등록되면 뒤로 밀립니다.',
   parentNone: '없음 (대분류)',
-  assetsLink: '자산 목록에서 보기 →',
+  classTreeNote: '숫자는 하위 분류를 포함한 자산 수입니다(폐기 제외 — 자산 목록의 "전체" 는 폐기를 포함합니다).',
+  classAssetCount: (n: number) => `${n}대`,
   saved: '저장했습니다.',
   warnTitle: '상위 분류를 옮길 때',
   warnLines: [

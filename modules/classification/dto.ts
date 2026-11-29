@@ -30,7 +30,14 @@ export type ClassDto = {
 export type AssetNoPreviewDto = { format: string; nextSeq: number; year: number }
 
 /** 트리 한 노드. children 이 비면 말단이다. */
-export type ClassNodeDto = ClassDto & { children: ClassNodeDto[] }
+export type ClassNodeDto = ClassDto & {
+  children: ClassNodeDto[]
+  /**
+   * 이 분류와 **하위 분류 전체**의 자산 수 — 폐기한 자산은 뺀다(03-flows 6 "조직과 분류의 숫자", 03-decisions 13-45). 자산 목록 "전체" 는
+   * 폐기를 넣으므로 그 수와 다를 수 있다(트리 아래 주석). 자산 목록은 전사 공개라 공개 범위로 거르지 않는다.
+   */
+  assetCount: number
+}
 
 /** 다른 모듈이 쓰는 경로 표시용. 대 > 중 > 소. `ids` 는 같은 순서의 분류 id — 속성이 어느 단계에서 왔는지 이름을 찾을 때 쓴다. */
 export type ClassPathDto = { id: string; ids: string[]; names: string[]; codes: string[] }
