@@ -44,11 +44,15 @@ export default async function AssetDetailPage(props: {
       <nav className="asset-page__crumb" aria-label={ko.back}>
         <Link href={`/${locale}/assets`}>{ko.back}</Link>
       </nav>
+      {/* 시안 v1.6 AssetDetail — 머리 위 한 줄에 분류 경로(step-U U-12j) */}
+      {a.classPath && <p className="asset-page__path">{a.classPath}</p>}
       <PageHead
+        // 제목은 자산번호 하나 — 상태 꼬리표는 아래 줄(제목 글자를 자산번호로 두어 읽기 · 찾기가 흔들리지 않게)
         title={a.assetNo}
+        // 아래 줄 — "이름 · 모델 · 사용자 {이름}" + 상태(시안). 사용자 이름은 공개 범위가 숨기면 칸째 오지 않는다(07-permissions)
         desc={
           <>
-            {a.name}
+            {[a.name, a.model, 'holderName' in a && a.holderName ? `${ko.colHolder} ${a.holderName}` : null].filter(Boolean).join(' · ')}
             <span className={`chip chip--${a.opStatus.toLowerCase()}`}>{ko.opStatus[a.opStatus]}</span>
             {a.incidentStatus !== 'NONE' && (
               <span className={`chip chip--${a.incidentStatus.toLowerCase()}`}>
@@ -79,78 +83,84 @@ export default async function AssetDetailPage(props: {
         />
       )}
 
-      <div className="asset-page__cards">
-        <div className="card">
-          <h2>{ko.detailBasic}</h2>
-          <dl>
-            <dt>{ko.fieldClass}</dt><dd>{a.classPath || '—'}</dd>
-            {/* 숨긴 정보는 칸이 오지 않는다 — 줄째 그리지 않는다. "—" 는 값이 없다는 뜻이라 섞지 않는다(07-permissions) */}
-            {'holderName' in a && <><dt>{ko.colHolder}</dt><dd>{a.holderName ?? '—'}</dd></>}
-            {'serial' in a && <><dt>{ko.fieldSerial}</dt><dd className="mono">{a.serial ?? '—'}</dd></>}
-            <dt>{ko.fieldModel}</dt><dd>{a.model ?? '—'}</dd>
-            <dt>{ko.fieldOsProduct}</dt>
-            <dd>{[a.osProduct, a.osRelease, a.osEdition].filter(Boolean).join(' ') || '—'}</dd>
-            <dt>{ko.fieldWarranty}</dt>
-            <dd className="mono"><DayCell day={a.warrantyUntil} past={ko.warrantyEnded} /></dd>
-            <dt>{ko.fieldEol}</dt>
-            <dd className="mono"><DayCell day={a.eolUntil} past={ko.eolEnded} /></dd>
-          </dl>
-        </div>
-
-        <div className="card">
-          <h2>{ko.detailCia}</h2>
-          {/* 자산 상세는 등급만 보인다 — 점수는 직무 수정 칸에서만(screens.md "직무 및 보안 등급") */}
-          <p className="asset-page__cia"><GradeTag grade={securityGrade(a.cia.c, a.cia.i, a.cia.a)} /></p>
-          <p className="asset-page__ciaSrc">{ciaSourceText(a)}</p>
-        </div>
-
-        {a.attrs && a.attrDefs.length > 0 && (
+      {/* 2단 — 왼쪽 정보 카드, 오른쪽 이력(시안 v1.6 AssetDetail, step-U U-12j). 좁은 화면에서는 한 단 */}
+      <div className="asset-page__layout">
+        <div className="asset-page__main">
           <div className="card">
-            <h2>{ko.attrsTitle}</h2>
+            <h2>{ko.detailBasic}</h2>
             <dl>
-              {a.attrDefs.map((d) => (
-                // dt·dd 두 칸을 묶으므로 Fragment 에 key 를 준다. <> 에는 key 를 줄 수 없다.
-                <Fragment key={d.key}>
-                  <dt>{d.label}</dt>
-                  <dd>
-                    {formatAttr(a.attrs?.[d.key])}
-                    {d.inherited && <span className="tag">상위</span>}
-                  </dd>
-                </Fragment>
-              ))}
+              <dt>{ko.fieldClass}</dt><dd>{a.classPath || '—'}</dd>
+              <dt>{ko.fieldModel}</dt><dd>{a.model ?? '—'}</dd>
+              {/* 숨긴 정보는 칸이 오지 않는다 — 줄째 그리지 않는다. "—" 는 값이 없다는 뜻이라 섞지 않는다(07-permissions) */}
+              {'serial' in a && <><dt>{ko.fieldSerial}</dt><dd className="mono">{a.serial ?? '—'}</dd></>}
+              {'holderName' in a && <><dt>{ko.colHolder}</dt><dd>{a.holderName ?? '—'}</dd></>}
+              {/* 자산 상세는 등급만 보인다 — 점수는 직무 수정 칸에서만(screens.md "직무 및 보안 등급"). 출처는 등급 옆 한 줄 */}
+              <dt>{ko.detailCia}</dt>
+              <dd>
+                <GradeTag grade={securityGrade(a.cia.c, a.cia.i, a.cia.a)} />
+                <span className="asset-page__ciaSrc">{ciaSourceText(a)}</span>
+              </dd>
+              <dt>{ko.fieldOsProduct}</dt>
+              <dd>{[a.osProduct, a.osRelease, a.osEdition].filter(Boolean).join(' ') || '—'}</dd>
+              <dt>{ko.fieldWarranty}</dt>
+              <dd className="mono"><DayCell day={a.warrantyUntil} past={ko.warrantyEnded} /></dd>
+              <dt>{ko.fieldEol}</dt>
+              <dd className="mono"><DayCell day={a.eolUntil} past={ko.eolEnded} /></dd>
             </dl>
           </div>
-        )}
-      </div>
 
-      {/* 위 층 모듈의 칸(예: 구매 정보)은 조각으로 받는다(04-architecture) */}
-      <Panels ctx={ctx} place="asset.detail" locale={locale} subjectId={a.id} />
+          {a.attrs && a.attrDefs.length > 0 && (
+            <div className="card">
+              <div className="asset-page__card-head">
+                <h2>{ko.detailAttrsTitle}</h2>
+                <span className="asset-page__card-help">{ko.attrsHelp}</span>
+                <Link className="asset-page__card-link" href={`/${locale}/settings/attributes`}>{ko.attrsManage}</Link>
+              </div>
+              <dl>
+                {a.attrDefs.map((d) => (
+                  // dt·dd 두 칸을 묶으므로 Fragment 에 key 를 준다. <> 에는 key 를 줄 수 없다.
+                  <Fragment key={d.key}>
+                    <dt>{d.label}</dt>
+                    <dd>
+                      {formatAttr(a.attrs?.[d.key])}
+                      {d.inherited && <span className="tag">상위</span>}
+                    </dd>
+                  </Fragment>
+                ))}
+              </dl>
+            </div>
+          )}
 
-      <AttachmentPanel target={{ assetId: a.id }} canWriteAsset={canWrite} />
+          {/* 위 층 모듈의 칸(예: 구매 정보)은 조각으로 받는다(04-architecture) */}
+          <Panels ctx={ctx} place="asset.detail" locale={locale} subjectId={a.id} />
 
-      <h2 className="asset-page__sub">{ko.detailEvents}</h2>
-      <div className="asset-page__scroll">
-        <table className="events__table">
-          <thead>
-            <tr><th>일자</th><th>이벤트</th><th>수행자</th><th>경로</th></tr>
-          </thead>
-          <tbody>
-            {a.events.map((e) => (
-              <tr key={e.id}>
-                <td className="mono">{showDate(e.at)}</td>
-                <td>{ko.eventType[e.type] ?? e.type}</td>
-                <td>
-                  {e.actor}
-                  {e.byManager && <span className="tag tag--quiet">{managerText.byManagerTag}</span>}
-                </td>
-                <td>
-                  {e.source}
-                  {e.path && <small className="changes__path">{e.path}</small>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          <AttachmentPanel target={{ assetId: a.id }} canWriteAsset={canWrite} />
+        </div>
+
+        {/* 오른쪽 — 이 자산의 이력, 최근 순. 건수 · "전체 보기" 는 05-questions U12-36 의 답 뒤(지금은 읽은 만큼 모두) */}
+        <aside className="card asset-page__history" aria-labelledby="asset-history-title">
+          <h2 id="asset-history-title">{ko.detailEvents} <span className="asset-page__card-help">{ko.historyRecent}</span></h2>
+          {a.events.length === 0 ? <p className="empty">{ko.historyEmpty}</p> : (
+            <ol className="asset-history">
+              {a.events.map((e) => (
+                <li key={e.id}>
+                  <p className="asset-history__head">
+                    <strong>{ko.eventType[e.type] ?? e.type}</strong>
+                    <span className="num asset-history__at">{showDate(e.at)}</span>
+                  </p>
+                  <p className="asset-history__actor">
+                    {e.actor}
+                    {e.byManager && <span className="tag tag--quiet">{managerText.byManagerTag}</span>}
+                  </p>
+                  <p className="asset-history__source">
+                    {e.source}
+                    {e.path && <small className="changes__path">{e.path}</small>}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          )}
+        </aside>
       </div>
     </section>
   )

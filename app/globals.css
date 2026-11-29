@@ -2560,3 +2560,41 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .changes__target {
   margin: 0 0 12px; padding: 9px 12px; border-radius: 8px; background: var(--hover); font-size: 13px; color: var(--tx2);
 }
+
+/* ── 자산 상세 2단(step-U U-12j, 시안 v1.6 AssetDetail) ── */
+.asset-page__path { margin: 0 0 4px; font-size: 12.5px; color: var(--tx2); }
+.asset-page__layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 64rem) { .asset-page__layout { grid-template-columns: minmax(0, 1fr); } }
+.asset-page__main { display: grid; gap: 16px; min-width: 0; }
+.asset-page__main > * { margin: 0; }
+.asset-page__card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 10px; }
+.asset-page__card-head h2 { margin: 0; }
+.asset-page__card-help { font-size: 12px; font-weight: 400; color: var(--tx3); }
+.asset-page__card-link { margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--a700); text-decoration: none; }
+.asset-page__ciaSrc { margin-left: 8px; font-size: 12.5px; color: var(--tx2); }
+.asset-page__history { margin: 0; min-width: 0; }
+.asset-page__history h2 { margin: 0 0 12px; }
+.asset-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.asset-history li { position: relative; padding-left: 20px; }
+.asset-history li::before {
+  content: ""; position: absolute; left: 0; top: 5px; width: 9px; height: 9px;
+  border: 2px solid var(--a700); border-radius: 50%; background: var(--bg);
+}
+.asset-history p { margin: 0; overflow-wrap: anywhere; }
+.asset-history__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13px; }
+.asset-history__at { font-size: 12px; color: var(--tx3); }
+.asset-history__actor, .asset-history__source { font-size: 12.5px; color: var(--tx2); }
+
+/* ── 소프트웨어 상세 머리 · 요약 줄(step-U U-12j, 시안 v1.6 SoftwareDetail) ── */
+.software-detail__mark {
+  display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-right: 12px;
+  border-radius: 10px; background: var(--a700); color: var(--on-a); font-size: 15px; font-weight: 700; vertical-align: middle;
+}
+.software-detail__summary {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 12px 24px; margin: 0 0 16px;
+}
+.software-detail__summary dt { font-size: 12px; color: var(--tx2); margin: 0 0 6px; }
+.software-detail__summary dd { margin: 0; font-size: 20px; font-weight: 600; text-align: left; }
+.software-detail__summary dd.num, .software-detail__summary dd .num { text-align: left; }
+.software-detail__summary .dday { margin-left: 6px; font-size: 11.5px; font-weight: 400; }
+.software-detail__summary-sub { font-size: 12px; font-weight: 400; color: var(--tx2); }
