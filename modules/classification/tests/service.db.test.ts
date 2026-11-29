@@ -4,7 +4,7 @@ import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import { listChanges, listChangesForExport, type ChangeFilter } from '@/core/app/record/change-log'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { Conflict, Forbidden } from '@/core/domain/errors'
+import { Conflict, Forbidden, Invalid } from '@/core/domain/errors'
 import {
   createAttrDef, createClass, deleteClass, getAssetNoPreview, listAttrDefs, listClassTree, updateClass,
 } from '../service'
@@ -12,7 +12,8 @@ import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
 /** 즉시 내보내기의 변경 이력 칸 · 줄을 한 글자로 — 들어 있는 값만 본다(파일 모양은 evidence 시험이 본다) */
 async function exportText(ctx: Parameters<typeof listChangesForExport>[0], f: ChangeFilter = {}, mask = false): Promise<string> {
-  const r = await listChangesForExport(ctx, { ...f, limit: 50_000 }, { mask })
+  // 내보내기 창구는 기간의 두 끝을 요구한다(리뷰 63) — 이 시험들은 넓은 기간으로 부른다
+  const r = await listChangesForExport(ctx, { from: '2000-01-01', to: '2099-12-31', ...f, limit: 50_000 }, { mask })
   return [r.header, ...r.rows].map((row) => row.join(',')).join('\n')
 }
 
@@ -200,10 +201,14 @@ describe('변경 이력', () => {
     expect(csv).toContain('변경 전')
     expect(csv).toContain('노트북')
     expect(csv).toContain('랩톱')
-    const masked = await listChangesForExport(admin, { limit: 10 }, { mask: true })
+    const masked = await listChangesForExport(admin, { from: '2000-01-01', to: '2099-12-31', limit: 10 }, { mask: true })
     expect(masked.header).toEqual(['시각', '작업명', '코드', '대상 종류', '동작', '수행자', '출처'])
     expect(masked.dropped).toEqual(['대상', '변경 전', '변경 후'])
     expect(JSON.stringify(masked.rows)).not.toMatch(/노트북|랩톱/)
-    await expect(listChangesForExport(user, { limit: 10 }, { mask: true })).rejects.toThrow(Forbidden)
+    await expect(listChangesForExport(user, { from: '2000-01-01', to: '2099-12-31', limit: 10 }, { mask: true })).rejects.toThrow(Forbidden)
+    // 기간의 두 끝이 다 맞지 않으면 전부를 돌려주지 않고 거부한다(리뷰 63)
+    for (const bad of [{}, { from: '2026-11-01' }, { from: '2026-02-30', to: '2026-03-01' }]) {
+      await expect(listChangesForExport(admin, { ...bad, limit: 10 }, { mask: false })).rejects.toThrow(Invalid)
+    }
   })
 })

@@ -48,6 +48,7 @@ export const ko = {
   logNewDevice: '새 기기',
   logEmpty: '아직 로그인 기록이 없습니다. 누군가 로그인하면 여기에 쌓입니다.',
   logFilterLabel: '결과로 거르기',
+  logExportPeriod: '로그인 이력을 내보내려면 기간의 시작일과 끝일이 모두 있어야 합니다.',
 
   // ── 자동 차단 ──────────────────────────────────────
   blockTitle: '자동 차단',

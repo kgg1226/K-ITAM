@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadChangeLog } from '@/core/domain/auth/policy'
-import { Forbidden } from '@/core/domain/errors'
+import { Forbidden, Invalid } from '@/core/domain/errors'
 import { SEED_ACTOR, actorLabeler } from '@/core/app/account/names'
 import { kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
 import { changeEntityWord, changeTypeWord } from '@/core/domain/change-words'
@@ -288,6 +288,9 @@ export async function listChangesForExport(
   ctx: Ctx, f: ChangeFilter & { limit: number }, opts: { mask: boolean },
 ): Promise<ChangeExportFile> {
   if (!canReadChangeLog(ctx)) throw new Forbidden()
+  // 기간은 두 끝이 다 있어야 한다 — 틀린 기간이면 `where` 가 기간 없이 전부를 읽는다(리뷰 63). 화면의 목록과 달리 여기서는 거부한다
+  const at = kstDayRange(f.from, f.to)
+  if (!at?.gte || !at.lte) throw new Invalid('변경 이력을 내보내려면 기간의 시작일과 끝일이 모두 있어야 합니다.')
   const rows = await prisma.changeLog.findMany({ where: where(f), orderBy: { at: 'desc' }, take: f.limit })
   const actor = await actorLabeler(rows.map((r) => r.actorId), { mask: opts.mask })
   const keep = CHANGE_EXPORT_HEADER.map((h) => !(opts.mask && MASK_DROPPED.has(h)))
