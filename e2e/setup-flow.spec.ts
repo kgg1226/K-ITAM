@@ -27,6 +27,9 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   await page.waitForURL(/\/ko\/software\/[0-9a-f-]{36}$/)
   const detail = page.url()
 
+  // 플랜 묶음은 개요 탭에 있다 — 처음 열면 계정 탭(03-decisions 13-34)
+  await page.getByRole('navigation', { name: '소프트웨어 상세' }).getByRole('link', { name: '개요' }).click()
+  await page.waitForURL(/\?tab=overview$/)
   await page.click('.costs__block:has-text("플랜") button:has-text("추가")')
   await page.fill('#plan-name', '상한 3석')
   await page.fill('#plan-seats', '3')
@@ -40,7 +43,8 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   await expect(page.locator('.plans__row')).toHaveCount(2)
   await expect(page.locator('.plans__seat')).toContainText(['무제한'])
 
-  // ── 계정 할당: 여러 명을 한 번에 ──
+  // ── 계정 할당: 여러 명을 한 번에(계정 탭) ──
+  await page.goto(detail)
   await page.click('button:has-text("계정 할당")')
   const people = page.locator('.assign fieldset input[type=checkbox]')
   const n = Math.min(3, await people.count())
@@ -51,10 +55,12 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   await page.click('.assign button:has-text("계정 할당")')
   await expect(page.locator('.assign .field-done')).toContainText(`${n}명`)
 
-  // 좌석 집계에 바로 반영된다
-  await page.goto(detail)
+  // 좌석 집계에 바로 반영된다 — 개요 탭의 플랜 묶음, 계정 탭의 플랜 묶음 머리 둘 다
+  await page.goto(`${detail}?tab=overview`)
   const capped = page.locator('.plans__row').filter({ has: page.locator('.seat__bar') })
   await expect(capped.locator('.plans__seat .num')).toContainText(`${n} / 3`)
+  await page.goto(detail)
+  await expect(page.locator('tr.accounts__group').filter({ hasText: '상한 3석' })).toContainText(`${n} / 3석`)
 
   // ── 공용계정: 책임자와 명단이 둘 다 있어야 저장된다 ──
   await page.goto('/ko/accounts/shared')
@@ -82,6 +88,6 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   for (let i = 0; i < Math.min(2, count); i++) {
     await rows.nth(i).locator('td:first-child input[type=checkbox]').check()
   }
-  await page.click('button:has-text("선택 해제 처리")')
+  await page.getByRole('region', { name: '고른 항목 일괄 처리' }).getByRole('button', { name: /^선택한 \d+개 해제$/ }).click()
   await expect(page.locator('.field-done')).toContainText('해제')
 })

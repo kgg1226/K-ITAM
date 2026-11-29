@@ -53,6 +53,9 @@ export const common = {
   addSoftware: '소프트웨어 등록',
   planTitle: '플랜',
   sharedTitle: '공용계정',
+  // 소프트웨어 상세 머리의 더 보기(⋯) — 메뉴(cost 의 화면)와 열리는 칸(account 의 조각)이 같은 말을 쓴다(03-decisions 13-35)
+  editSoftware: '소프트웨어 수정',
+  deleteSoftware: '소프트웨어 삭제',
   /** 좌석 상한이 null 이다. 0 과 뜻이 다르다(03-flows 10). */
   seatUnlimited: '무제한',
   /** 좌석 상태(⑩ 용어, 06-glossary) — 쓰는 좌석 > 보유 좌석이면 "좌석 초과"("1석 초과"), 같으면 "좌석 한도 도달". */

@@ -129,6 +129,14 @@ export type AccountDto = {
    */
   loginId?: string | null
   status: AccountStatus
+  /** 할당일 — 계정을 만든 날(`software_account.createdAt`, 한국 날짜 YYYY-MM-DD). 소프트웨어 상세 계정 표의 열(03-decisions 13-36) */
+  assignedOn: string
+  /**
+   * 사용자의 이메일 · 직무 이름 — 소프트웨어 상세 계정 표만 싣는다(`listAccounts` 의 `withPerson`, 13-36). directory 가
+   * `person.email` · `person.job` 공개 범위로 거른 값이라 숨김이면 필드째 없다. 직무가 없는 사람은 `personJob: null`.
+   */
+  personEmail?: string
+  personJob?: string | null
   /**
    * 회수할 계정인가 — 회수 대기(`listReclaimPending`) · 필터 버튼 "확인 필요" 와 같은 기준(03-decisions 13-4).
    * `HOLDER_LEFT` 는 사용자가 퇴사(해제할 일), `RESPONSIBLE_LEFT` 는 공용 계정 책임자가 퇴사(책임자를 새로 정할 일). 해제됨은 늘 `null`.
