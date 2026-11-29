@@ -256,6 +256,21 @@ describe('파기 — 보유기간이 지난 퇴사자의 이름 · 이메일을 
     expect((await runPersonRetentionReminder()).overdue).toBe(0)
   })
 
+  it('파기할 사람이 0명이 되는 파기가 같은 트랜잭션에서 보유기간 경과 알림을 처리 완료로 — 한 명 남으면 그대로(03-decisions 13-28)', async () => {
+    const a = await person('파기 하나', `${tag}-r1@asset-ledger.local`)
+    const b = await person('파기 둘', `${tag}-r2@asset-ledger.local`)
+    await leave(a.id, '2020-01-01')
+    await leave(b.id, '2020-01-01')
+    expect((await runPersonRetentionReminder()).notified).toBe(true)
+    const notice = () => prisma.notificationLog.findFirstOrThrow({ where: { kind: 'PERSON_RETENTION' } })
+    // 누르면 퇴사자 목록으로, 인원수만 적는다
+    expect((await notice()).href).toBe('/people?status=LEFT')
+    await disposePerson(op, { id: a.id, version: await version(a.id) })
+    expect((await notice()).resolvedAt).toBeNull()
+    await disposePerson(op, { id: b.id, version: await version(b.id) })
+    expect((await notice()).resolvedAt).not.toBeNull()
+  })
+
   it('목록은 파기할 수 있는 줄과 파기한 줄을 알려 준다', async () => {
     const past = await person('지난 사람', `${tag}-past@asset-ledger.local`)
     const future = await person('남은 사람', `${tag}-future@asset-ledger.local`)

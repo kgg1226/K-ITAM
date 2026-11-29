@@ -1,4 +1,5 @@
-import type { Asset, AssetEventInput } from './types'
+import type { Asset, AssetEventInput, IncidentStatus, OpStatus } from './types'
+import type { NotifyTaskKind } from '../notify/kinds'
 
 export interface AssetRepo {
   findById(id: string): Promise<Asset | null>
@@ -7,6 +8,11 @@ export interface AssetRepo {
   findBySerial(serial: string): Promise<Asset | null>
   /** 구매가 · 취득일은 등록 때 받지 않는다 — `cost` 가 core 창구로 따로 적는다(02-data-model `asset.purchasePrice`). */
   create(asset: Omit<Asset, 'id' | 'version' | 'purchasePrice' | 'purchasedAt'>): Promise<Asset>
+  /**
+   * 그 상태인 자산 수 — **남은 일이 0이 되었는지** 본다(03-flows 17 "처리 완료와 누르면 가는 곳"). 같은 트랜잭션에서
+   * 읽어야 방금 바꾼 자산까지 센다.
+   */
+  count(where: { opStatus?: OpStatus; incidentStatus?: IncidentStatus }): Promise<number>
   /** version 이 어긋나면 ConflictError 를 던진다. 뒤에 쓴 쪽이 이기지 않게 한다. */
   save(asset: Asset): Promise<void>
 }
@@ -27,12 +33,21 @@ export interface AssetNoIssuer {
  * 트랜잭션 경계. run 안에서 받은 저장소만 쓴다.
  * 상태 변경과 이력 기록이 같은 경계에 들어가도록 강제하는 장치다.
  */
+/**
+ * 할 일 알림을 처리 완료로 바꾸는 창구(03-decisions 13-28). 자산을 바꾸는 **같은 트랜잭션**에서 부른다 — 일과 표시가
+ * 함께 되거나 함께 되돌아간다(절대 규칙 6). `targetId` 가 null 이면 그 종류 전부 — 남은 일이 0일 때만 부른다.
+ */
+export interface NoticeRepo {
+  resolve(kind: NotifyTaskKind, targetId: string | null): Promise<number>
+}
+
 export interface UnitOfWork {
   run<T>(
     fn: (repos: {
       asset: AssetRepo
       event: AssetEventRepo
       assetNo: AssetNoIssuer
+      notice: NoticeRepo
     }) => Promise<T>,
   ): Promise<T>
 }

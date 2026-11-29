@@ -1,10 +1,13 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { InboxItemDto } from '@/core/app/notify/inbox'
 import type { DayGroup } from '@/core/domain/notify/inbox-view'
 import { firstLine } from '@/core/domain/notify/inbox-view'
+import { inboxHref } from '@/core/domain/notify/href'
+import { Icon } from './nav-icon'
 import { common, inboxText as t } from '@/core/locales/ko'
 
 const KIND = common.notifyKind as Record<string, string>
@@ -46,10 +49,10 @@ export function ReadAllButton({ unread }: { unread: number }) {
 
 /**
  * 알림함 목록(screens.md "알림함", 정본 Ex12). **일자별 묶음** 카드 — 줄마다 점 · 종류 · 제목 · 꼬리표 · 본문 첫 줄 · 시각.
- * 줄을 펼치면 본문 전체가 보이고 **그 줄이 읽음이 된다**(03-decisions E-2). 누르면 해당 화면으로 가는 것은
- * 05-questions U12-29 의 답 뒤다 — 지금 알림에는 갈 주소가 없다.
+ * **누르면 그 알림이 읽음이 되고 해당 화면으로 간다**(S-10, 03-decisions 13-29 — 갈 곳은 알림을 만든 곳이 적었다). 갈 곳이
+ * 없는 예전 알림은 줄을 펼쳐 본문 전체를 읽고, 펼치면 읽음이 된다(E-2). 이동한 화면이 볼 권한을 다시 따진다(절대 규칙 7).
  */
-export function InboxList({ groups, empty }: { groups: DayGroup<InboxItemDto>[]; empty: string }) {
+export function InboxList({ groups, empty, locale }: { groups: DayGroup<InboxItemDto>[]; empty: string; locale: string }) {
   const router = useRouter()
   // 누른 줄을 바로 읽음으로 그린다. 서버 왕복을 기다리면 굵은 글씨가 잠깐 남는다.
   const [readNow, setReadNow] = useState<string[]>([])
@@ -67,6 +70,18 @@ export function InboxList({ groups, empty }: { groups: DayGroup<InboxItemDto>[];
     }
   }
 
+  /** 링크로 떠나는 줄 — 읽음 표시를 보내고 기다리지 않는다. 화면을 옮겨도 요청이 끝나게 `keepalive` 로 보낸다 */
+  function leave(item: InboxItemDto) {
+    if (item.read || readNow.includes(item.id)) return
+    setReadNow((prev) => [...prev, item.id])
+    void fetch('/api/notifications/read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: [item.id] }),
+      keepalive: true,
+    }).catch(() => undefined)
+  }
+
   if (groups.length === 0) return <p className="empty">{empty}</p>
 
   return (
@@ -78,34 +93,53 @@ export function InboxList({ groups, empty }: { groups: DayGroup<InboxItemDto>[];
           <ul className="inbox">
             {g.items.map((item) => {
               const read = item.read || readNow.includes(item.id)
-              const dot = read ? 'inbox__dot' : item.slack ? 'inbox__dot inbox__dot--urgent' : 'inbox__dot inbox__dot--on'
+              // 그릴 때 한 번 더 거른다 — 앱 안 경로일 때만 링크(03-decisions 13-29)
+              const go = inboxHref(locale, item.href)
               return (
                 <li key={item.id} className={read ? 'inbox__item' : 'inbox__item inbox__item--unread'}>
-                  <details onToggle={(e) => (e.currentTarget.open ? open(item) : undefined)}>
-                    <summary>
-                      {/* 점은 꾸밈 — 안 읽음은 바탕 · 굵기와 글자("읽음" 없음)로도 갈린다 */}
-                      <span className={dot} aria-hidden="true" />
-                      <span className="inbox__main">
-                        <span className="inbox__head">
-                          <b className="inbox__kind">{KIND[item.kind] ?? item.kind}</b>
-                          <span className="inbox__title">{item.title}</span>
-                          {item.slack && <span className="tag tag--warn">{t.slack}</span>}
-                          {item.kind === 'MANAGER_ACTION' && <span className="tag tag--info">{t.superTag}</span>}
-                          {item.fallback !== 'NONE' && <span className="tag tag--pending">{t.fallbackTag[item.fallback]}</span>}
-                        </span>
-                        <span className="inbox__line">{firstLine(item.body)}</span>
-                      </span>
-                      <span className="inbox__time">{item.receivedAt.slice(11, 16)}</span>
-                      {read && <span className="inbox__read">{t.read}</span>}
-                    </summary>
-                    <pre className="inbox__body">{item.body}</pre>
-                  </details>
+                  {go ? (
+                    <Link href={go} className="inbox__link" onClick={() => leave(item)}>
+                      <Line item={item} read={read} />
+                      <span className="inbox__go" aria-hidden="true"><Icon name="chevron" size={16} /></span>
+                    </Link>
+                  ) : (
+                    <details onToggle={(e) => (e.currentTarget.open ? open(item) : undefined)}>
+                      <summary>
+                        <Line item={item} read={read} />
+                      </summary>
+                      <pre className="inbox__body">{item.body}</pre>
+                    </details>
+                  )}
                 </li>
               )
             })}
           </ul>
         </section>
       ))}
+    </>
+  )
+}
+
+/** 줄 한 개의 글 — 링크 줄 · 펼치는 줄이 같은 모양을 쓴다 */
+function Line({ item, read }: { item: InboxItemDto; read: boolean }) {
+  const dot = read ? 'inbox__dot' : item.slack ? 'inbox__dot inbox__dot--urgent' : 'inbox__dot inbox__dot--on'
+  return (
+    <>
+      {/* 점은 꾸밈 — 안 읽음은 바탕 · 굵기와 글자("읽음" 없음)로도 갈린다 */}
+      <span className={dot} aria-hidden="true" />
+      <span className="inbox__main">
+        <span className="inbox__head">
+          <b className="inbox__kind">{KIND[item.kind] ?? item.kind}</b>
+          <span className="inbox__title">{item.title}</span>
+          {item.resolved && <span className="tag tag--ok">{t.resolvedTag}</span>}
+          {item.slack && <span className="tag tag--warn">{t.slack}</span>}
+          {item.kind === 'MANAGER_ACTION' && <span className="tag tag--info">{t.superTag}</span>}
+          {item.fallback !== 'NONE' && <span className="tag tag--pending">{t.fallbackTag[item.fallback]}</span>}
+        </span>
+        <span className="inbox__line">{firstLine(item.body)}</span>
+      </span>
+      <span className="inbox__time">{item.receivedAt.slice(11, 16)}</span>
+      {read && <span className="inbox__read">{t.read}</span>}
     </>
   )
 }
