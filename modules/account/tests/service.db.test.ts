@@ -12,7 +12,7 @@ import {
   listSoftwareNames, recordAccess, releaseAccount, assignSharedResponsible, confirmSharedResponsible,
   updateAccount, updatePlan, updateSoftware,
 } from '../service'
-import { OLD_ADMIN, asCtx, asSuper, asUser as userCtx } from '@/tests/ctx'
+import { OLD_ADMIN, asCtx, asSuper, asUser as userCtx, withVisibility } from '@/tests/ctx'
 
 const su: Ctx = asSuper('u-super')
 const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
@@ -795,5 +795,53 @@ describe('계정 목록 여러 개 고르기 (03-decisions 13-7, R-36)', () => {
     // 건수 — 버튼마다 그 버튼 하나만 골랐을 때, 다른 줄(소프트웨어)은 걸린 채
     expect(await countAccountsByView(admin, { softwareIds: [notion.id] })).toEqual({ check: 1, all: 1, admin: 1 })
     expect(await countAccountsByView(admin, { softwareIds: [sw.id], statuses: ['ACTIVE', 'SUSPENDED'] })).toEqual({ check: 1, all: 3, admin: 1 })
+  })
+})
+
+describe('소프트웨어 상세 계정 표 — 사용자 이메일 · 직무 · 할당일(03-decisions 13-36)', () => {
+  it('withPerson 이면 directory 가 공개 범위로 거른 이메일 · 직무를 싣고, 할당일은 늘 싣는다', async () => {
+    const { sw, full } = await figma()
+    await createJobRole(admin, { name: '디자이너', cia: { c: 1, i: 1, a: 1 } })
+    const roleId = (await prisma.jobRole.findUniqueOrThrow({ where: { name: '디자이너' } })).id
+    const p = await createPerson(admin, { email: 'designer@example.com', name: '김디자', orgId: null, jobRoleId: roleId })
+    const q = await person('이직무없음')
+    await assignAccount(admin, personal(sw.id, full.id, p.id))
+    await assignAccount(admin, personal(sw.id, full.id, q.id))
+
+    // 자산 담당자(directory · job_grade 조회)는 둘 다 본다. 직무가 없는 사람은 null
+    const rows = await listAccounts(admin, { softwareId: sw.id }, { withPerson: true })
+    const a = rows.find((r) => r.personId === p.id)!
+    const b = rows.find((r) => r.personId === q.id)!
+    expect(a.personEmail).toBe('designer@example.com')
+    expect(a.personJob).toBe('디자이너')
+    expect(b.personJob).toBeNull()
+    expect(a.assignedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+
+    // 계정 관리 목록(withPerson 없음)에는 싣지 않는다 — 할당일만
+    const plain = (await listAccounts(admin, { softwareId: sw.id })).find((r) => r.personId === p.id)!
+    expect('personEmail' in plain).toBe(false)
+    expect('personJob' in plain).toBe(false)
+    expect(plain.assignedOn).toBe(a.assignedOn)
+
+    // `software` 조회만 가진 사람 — 이메일 · 직무는 기본 숨김이라 필드째 없다(dto 가 거른다, 07-permissions)
+    const swOnly = asCtx('u-sw', { software: 1 })
+    const hidden = (await listAccounts(swOnly, { softwareId: sw.id }, { withPerson: true })).find((r) => r.personId === p.id)!
+    expect('personEmail' in hidden).toBe(false)
+    expect('personJob' in hidden).toBe(false)
+
+    // 최고 관리자가 이메일만 공개로 바꾸면 이메일만 온다
+    const opened = withVisibility(swOnly, { 'person.email': { general: true, manager: true } })
+    const shown = (await listAccounts(opened, { softwareId: sw.id }, { withPerson: true })).find((r) => r.personId === p.id)!
+    expect(shown.personEmail).toBe('designer@example.com')
+    expect('personJob' in shown).toBe(false)
+  })
+
+  it('자기 계정만 보는 사람에게는 싣지 않는다 — 사용자 칸이 없는 표다', async () => {
+    const { sw, full } = await figma()
+    const p = await person('본인')
+    await assignAccount(admin, personal(sw.id, full.id, p.id))
+    const mine = await listAccounts(asUser(p.id), { softwareId: sw.id }, { withPerson: true })
+    expect(mine).toHaveLength(1)
+    expect('personEmail' in mine[0]!).toBe(false)
   })
 })

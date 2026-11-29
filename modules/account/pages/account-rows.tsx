@@ -1,8 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
+import { BulkBar } from '@/core/ui/bulk-bar'
+import { showDate } from '@/core/ui/date'
 import type { AccountDto, JobRolePickDto } from '../dto'
 import { ko } from '../locales/ko'
 import { JobRolePick } from './job-role-pick'
@@ -14,9 +16,10 @@ type Group = { key: string; title: string | null; rows: AccountDto[] }
 
 /**
  * 플랜별로 나눈다(screens.md 소프트웨어 상세 — 04-usage-feedback 19). 플랜 순서는 받은 `plans` 의 순서,
- * 플랜 없음은 맨 뒤. 계정이 없는 플랜은 묶음을 만들지 않는다 — 플랜별 좌석은 플랜 블록이 이미 보여 준다.
+ * 플랜 없음은 맨 뒤. 계정이 없는 플랜은 묶음을 만들지 않는다 — 다만 묶음 머리(`heads`)를 받은 플랜은 계정이 없어도
+ * 머리를 보인다(플랜별 갱신일이 묶음 머리로 옮겨 와 사라지지 않게, 03-decisions 13-34).
  */
-function byPlan(rows: AccountDto[], plans: PlanOpt[]): Group[] {
+function byPlan(rows: AccountDto[], plans: PlanOpt[], heads?: Record<string, ReactNode>): Group[] {
   const order = [...plans.map((p) => p.id), null]
   return order
     .map((id) => ({
@@ -24,7 +27,7 @@ function byPlan(rows: AccountDto[], plans: PlanOpt[]): Group[] {
       title: id ? (plans.find((p) => p.id === id)?.name ?? '') : ko.noPlanOption,
       rows: rows.filter((r) => (r.planId ?? null) === id),
     }))
-    .filter((g) => g.rows.length > 0)
+    .filter((g) => g.rows.length > 0 || (g.key !== 'none' && heads?.[g.key] !== undefined))
 }
 
 /**
@@ -41,9 +44,16 @@ function byPlan(rows: AccountDto[], plans: PlanOpt[]): Group[] {
  * @param readOnly **조회 전용**(03-decisions ⑩ S-6, 계정 목록) — 플랜 · 관리자 · 좌석 · 상태를 고치는 칸이 없고 글자로만 보인다.
  *   고치는 일은 소프트웨어 상세의 같은 표에서 한다. 행 끝에는 **처리할 줄에만** 버튼 — 사용자가 퇴사한 계정은 "회수 완료"(해제),
  *   책임자가 퇴사한 공용 계정은 "책임자 지정"(공용계정 화면). 그 밖의 줄에는 버튼이 없다.
+ *
+ * **쓰는 모양**(소프트웨어 상세, 03-decisions 13-36)의 열은 시안 그대로 — 사용자(이름 · 이메일) · 직무 · 로그인 아이디 · 좌석 ·
+ * 할당일, 행 끝 "해제" 와 ⋯. 플랜은 묶음 머리이고, 관리자 · 상태 · 플랜 바꾸기는 ⋯ 안에 있다(열에서 빠진 일을 잃지 않게).
+ * 관리자 계정은 사용자 옆 "관리자" 꼬리표, 활성이 아니면 상태 꼬리표.
+ *
+ * @param planHeads 플랜 묶음 머리에 덧붙일 것(플랜 id → 조각) — 소프트웨어 상세가 좌석 · 갱신 · 근거를 그려 넘긴다
+ *   (`cost` 의 정보라 이 모듈은 모른다, 13-34). 받은 플랜은 계정이 없어도 묶음 머리를 보인다.
  */
 export function AccountRows({
-  rows, plans, canWrite, showPerson, showSoftware = true, groupByPlan = false, jobRoles, readOnly = false,
+  rows, plans, canWrite, showPerson, showSoftware = true, groupByPlan = false, jobRoles, readOnly = false, planHeads,
 }: {
   rows: AccountDto[]
   plans: PlanOpt[]
@@ -53,6 +63,7 @@ export function AccountRows({
   groupByPlan?: boolean
   jobRoles?: JobRolePickDto[]
   readOnly?: boolean
+  planHeads?: Record<string, ReactNode>
 }) {
   const router = useRouter()
   const locale = (useParams().locale as string) ?? 'ko'
@@ -100,6 +111,11 @@ export function AccountRows({
   /** 일괄 해제. 한 건이 막혀도 나머지는 해제한다 — 어디까지 됐는지 알려준다. */
   const [checked, setChecked] = useState<string[]>([])
   const [bulkDone, setBulkDone] = useState('')
+  /**
+   * 행 끝 ⋯ 로 연 줄 — 그 줄 바로 아래에 관리자 · 상태 · 플랜 바꾸기 칸이 열린다(13-36). 떠오르는 메뉴로 두지 않는다 —
+   * 표가 가로로 넘치면 스크롤 상자가 메뉴를 자르기 때문이다. 한 번에 한 줄만 연다.
+   */
+  const [rowOpen, setRowOpen] = useState<string | null>(null)
 
   // 직무로 고를 수 있는 계정 — 해제되지 않은 개인 계정이고, 사용자가 어느 직무의 재직자다.
   const open = rows.filter((r) => r.status !== 'RELEASED' && !r.isShared && r.personId)
@@ -163,9 +179,22 @@ export function AccountRows({
     router.refresh()
   }
 
-  const groups: Group[] = groupByPlan ? byPlan(rows, plans) : [{ key: 'all', title: null, rows }]
-  // 묶음 머리 행이 표 너비를 다 덮게 열 수를 센다
-  const cols = 6 + (canWrite ? 2 : 0) + (showPerson ? 1 : 0) - (showSoftware ? 0 : 1)
+  const groups: Group[] = groupByPlan ? byPlan(rows, plans, planHeads) : [{ key: 'all', title: null, rows }]
+  // 묶음 머리 행이 표 너비를 다 덮게 열 수를 센다 — 로그인 아이디 · 좌석 · 할당일 + 사용자 · 직무 + 소프트웨어 + 고르기 · 행 끝
+  const cols = 3 + (showPerson ? 2 : 0) + (showSoftware ? 1 : 0) + (canWrite ? 2 : 0)
+
+  /** 고른 계정의 플랜별 수 — 일괄 처리 막대의 덧붙임("Professional 2 · Organization 1", 시안) */
+  const pickedNote = (() => {
+    if (!groupByPlan || checked.length === 0) return undefined
+    const counts = new Map<string, number>()
+    for (const id of checked) {
+      const r = rows.find((x) => x.id === id)
+      if (!r) continue
+      const name = r.planId ? (plans.find((p) => p.id === r.planId)?.name ?? '—') : ko.noPlanOption
+      counts.set(name, (counts.get(name) ?? 0) + 1)
+    }
+    return [...counts].map(([n, c]) => `${n} ${c}`).join(' · ')
+  })()
 
   /**
    * 조회 전용 표의 상태 칸 하나(S-6, 정본 Ex04) — 처리할 일이 먼저 보인다. 말은 용어집 그대로: 회수 필요(사용자 퇴사) ·
@@ -237,11 +266,22 @@ export function AccountRows({
     )
   }
 
+  /** 사용자 옆 꼬리표 — 관리자 계정은 "관리자", 활성이 아니면 상태(시안의 관리자 · 상태 열 대신, 13-36) */
+  const rowTags = (a: AccountDto) => (
+    <>
+      {a.isAdmin && a.status !== 'RELEASED' && <span className="tag tag--quiet">{ko.colAdmin}</span>}
+      {a.status !== 'ACTIVE' && (
+        <span className={`tag${a.status === 'RELEASED' ? ' tag--quiet' : ' tag--warn'}`}>{ko.accountStatus[a.status]}</span>
+      )}
+    </>
+  )
+
   const renderRow = (row: AccountDto) => {
     const a = { ...row, ...patched[row.id] }
     const released = a.status === 'RELEASED'
     const mine = plans.filter((p) => p.softwareId === a.softwareId)
-    return (
+    const who = a.isShared ? (a.sharedAccountResponsibleName ?? '—') : (a.personName ?? a.loginId ?? '—')
+    return [
       <tr key={a.id} className={released ? 'is-archived' : undefined}>
         {canWrite && (
           <td>
@@ -262,95 +302,104 @@ export function AccountRows({
           </td>
         )}
         {showPerson && (
-          <td>
+          <td className="accounts__who">
             {a.isShared ? (
               <>
                 <span className="tag tag--quiet">{ko.shared}</span>
                 <span className="accounts__responsible">{a.sharedAccountResponsibleName ?? '—'}</span>
               </>
             ) : (
-              (a.personName ?? '—')
+              <>
+                <span className="accounts__name">{a.personName ?? '—'}</span>
+                {/* 이메일은 `person.email` 이 보일 때만 온다 — 없으면 이름만(07-permissions) */}
+                {a.personEmail && <span className="accounts__email"> · {a.personEmail}</span>}
+              </>
             )}
+            {rowTags(a)}
           </td>
         )}
+        {showPerson && <td>{a.isShared ? '—' : (a.personJob ?? '—')}</td>}
         {showSoftware && <td>{a.softwareName}</td>}
-        <td>
-          {canWrite && !released ? (
-            <select
-              aria-label={ko.colPlan}
-              value={a.planId ?? ''}
-              disabled={busy === a.id}
-              onChange={(e) => patch(a, { planId: e.target.value || null })}
-            >
-              <option value="">{ko.noPlanOption}</option>
-              {mine.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          ) : (
-            (a.planName ?? '—')
-          )}
-        </td>
-        <td>{a.loginId ?? '—'}</td>
-        <td>
-          {canWrite && !released ? (
-            <input
-              type="checkbox" aria-label={ko.colAdmin}
-              checked={a.isAdmin} disabled={busy === a.id}
-              onChange={(e) => patch(a, { isAdmin: e.target.checked })}
-            />
-          ) : a.isAdmin ? (
-            ko.yes
-          ) : (
-            '—'
-          )}
+        <td className="accounts__login">
+          {a.loginId ?? '—'}
+          {/* 사용자 칸이 없는 표(자기 계정만 보는 사람)는 꼬리표를 여기에 단다 */}
+          {!showPerson && rowTags(a)}
         </td>
         <td>
           {canWrite && !released ? (
-            <input
-              type="checkbox" aria-label={ko.colSeat}
-              checked={a.consumesSeat} disabled={busy === a.id}
-              onChange={(e) => patch(a, { consumesSeat: e.target.checked })}
-            />
+            <label className="accounts__seat">
+              <input
+                type="checkbox"
+                checked={a.consumesSeat} disabled={busy === a.id}
+                onChange={(e) => patch(a, { consumesSeat: e.target.checked })}
+              />
+              <span>{a.consumesSeat ? ko.seatUse : ko.seatNotUse}</span>
+              <span className="sr-only">{ko.colSeat}</span>
+            </label>
           ) : a.consumesSeat ? (
-            ko.yes
+            ko.seatUse
           ) : (
-            '—'
+            ko.seatNotUse
           )}
         </td>
-        <td>
-          {canWrite && !released ? (
-            <select
-              aria-label={ko.colStatus}
-              value={a.status} disabled={busy === a.id}
-              onChange={(e) => patch(a, { status: e.target.value })}
-            >
-              <option value="ACTIVE">{ko.accountStatus.ACTIVE}</option>
-              <option value="SUSPENDED">{ko.accountStatus.SUSPENDED}</option>
-            </select>
-          ) : (
-            <span className={`tag${released ? ' tag--quiet' : ''}`}>
-              {ko.accountStatus[a.status]}
-            </span>
-          )}
-        </td>
+        <td className="num nowrap">{a.assignedOn ? showDate(a.assignedOn) : '—'}</td>
         {canWrite && (
-          <td className="num">
+          <td className="num accounts__end">
             {!released && (
-              <button
-                type="button" className="btn"
-                disabled={busy === a.id}
-                onClick={() => release(a)}
-              >
-                {ko.release}
-              </button>
+              <>
+                <button
+                  type="button" className="btn btn--sm"
+                  disabled={busy === a.id}
+                  onClick={() => release(a)}
+                >
+                  {ko.release}
+                </button>
+                <button
+                  type="button" className="btn btn--sm accounts__more"
+                  aria-expanded={rowOpen === a.id} aria-controls={`acct-more-${a.id}`}
+                  aria-label={ko.rowMore(who)}
+                  onClick={() => setRowOpen((o) => (o === a.id ? null : a.id))}
+                >
+                  ⋯
+                </button>
+              </>
             )}
           </td>
         )}
-      </tr>
-    )
+      </tr>,
+      // ⋯ 로 연 칸 — 관리자 표시 · 상태 · 플랜 바꾸기(열에서 빠진 일, 13-36). 고르면 바로 바꾼다(지금까지 표의 칸과 같은 요청)
+      rowOpen === a.id && canWrite && !released ? (
+        <tr key={`${a.id}:more`} id={`acct-more-${a.id}`} className="accounts__more-row">
+          <td colSpan={cols}>
+            <div className="accounts__more-body">
+              <button type="button" className="btn btn--sm" disabled={busy === a.id} onClick={() => patch(a, { isAdmin: !a.isAdmin })}>
+                {a.isAdmin ? ko.unmarkAdmin : ko.markAdmin}
+              </button>
+              <button
+                type="button" className="btn btn--sm" disabled={busy === a.id}
+                onClick={() => patch(a, { status: a.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE' })}
+              >
+                {a.status === 'ACTIVE' ? ko.toSuspended : ko.toActive}
+              </button>
+              <label className="accounts__plan-pick">
+                {ko.changePlan}
+                <select
+                  value={a.planId ?? ''}
+                  disabled={busy === a.id}
+                  onChange={(e) => patch(a, { planId: e.target.value || null })}
+                >
+                  <option value="">{ko.noPlanOption}</option>
+                  {mine.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" className="btn btn--sm" onClick={() => setRowOpen(null)}>{ko.closeRowMore}</button>
+            </div>
+          </td>
+        </tr>
+      ) : null,
+    ]
   }
 
   return (
@@ -362,16 +411,13 @@ export function AccountRows({
           outside={outsideCount > 0 ? ko.jobRoleAccountsOutside(outsideCount) : ''}
         />
       )}
+      {/* 일괄 처리 막대 하나(03-decisions ⑩ S-5) — 고른 수 · 플랜별 수 · "선택한 n개 해제" */}
       {canWrite && checked.length > 0 && (
-        <div className="accounts__bulk">
-          <span>{ko.picked(checked.length)}</span>
-          <button type="button" className="btn" disabled={busy === 'bulk'} onClick={releaseMany}>
-            {ko.releaseMany}
+        <BulkBar count={checked.length} note={pickedNote} onClear={() => setChecked([])}>
+          <button type="button" className="btn btn--danger" disabled={busy === 'bulk'} onClick={releaseMany}>
+            {ko.releaseMany(checked.length)}
           </button>
-          <button type="button" className="btn" onClick={() => setChecked([])}>
-            {ko.clearPick}
-          </button>
-        </div>
+        </BulkBar>
       )}
       {bulkDone && <p className="field-done">{bulkDone}</p>}
       {error && <p className="field-error">{error}</p>}
@@ -397,15 +443,14 @@ export function AccountRows({
             <tr>
               {canWrite && <th className="accounts__pick-col">{ko.pick}</th>}
               {showPerson && <th>{ko.colPerson}</th>}
+              {showPerson && <th>{ko.colJob}</th>}
               {showSoftware && <th>{ko.colSoftware}</th>}
-              <th>{ko.colPlan}</th>
-              <th>{ko.colLoginId}</th>
-              <th>{ko.colAdmin}</th>
+              <th>{ko.colLoginName}</th>
               <th>{ko.colSeat}</th>
-              <th>{ko.colStatus}</th>
+              <th>{ko.colAssignedOn}</th>
               {canWrite && (
                 <th>
-                  <span className="sr-only">{ko.release}</span>
+                  <span className="sr-only">{ko.rowActionCol}</span>
                 </th>
               )}
             </tr>
@@ -415,12 +460,17 @@ export function AccountRows({
               {g.title !== null && (
                 <tr className="accounts__group">
                   <th colSpan={cols} scope="rowgroup">
-                    {g.title}
-                    <span className="count">{g.rows.length}</span>
+                    <span className="accounts__group-name">{g.title}</span>
+                    {g.key === 'none' ? (
+                      <span className="accounts__group-meta"> · {ko.adminOnlyCount(g.rows.length)}</span>
+                    ) : (
+                      <span className="count">{g.rows.length}</span>
+                    )}
+                    {planHeads?.[g.key]}
                   </th>
                 </tr>
               )}
-              {g.rows.map(renderRow)}
+              {g.rows.flatMap(renderRow)}
             </tbody>
           ))}
         </table>
