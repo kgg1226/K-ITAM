@@ -2,6 +2,7 @@
 // 직접 읽지 않는다(리뷰 01 R-12, 2026-11-09 결정 — 공용으로 열지 않는다). 계정 표에는 이메일·역할이
 // 있으므로 **필요한 칸만** 돌려준다.
 import { prisma } from '@/core/infra/db'
+import { maskLogin, maskName } from '@/core/domain/mask'
 
 const unique = (ids: (string | null | undefined)[]) => [...new Set(ids.filter((x): x is string => Boolean(x)))]
 
@@ -22,20 +23,27 @@ export async function myAccount(userId: string): Promise<{ name: string; email: 
   return prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } })
 }
 
-/** "이름 (이메일)". 이름이 비었으면 이메일만(screens.md "수행자 표시"). */
-function accountLabel(u: { name: string; email: string }): string {
-  return u.name ? `${u.name} (${u.email})` : u.email
+/**
+ * "이름 (이메일)". 이름이 비었으면 이메일만(screens.md "수행자 표시").
+ * `mask` 면 둘 다 가린다 — 즉시 내보내기의 개인정보 가림(03-flows 15 "가림", `core/domain/mask.ts`).
+ */
+function accountLabel(u: { name: string; email: string }, mask = false): string {
+  const name = mask ? maskName(u.name) ?? '' : u.name
+  const email = mask ? maskLogin(u.email) ?? '' : u.email
+  return name ? `${name} (${email})` : email
 }
 
 /**
  * 화면에 적을 계정 표시 — **"이름 (이메일)"**(screens.md "수행자 표시"). 관리자 화면(분실 처리·접속 통제)이
  * 찾은 계정만 쓴다. 이력의 수행자 칸은 못 찾은 경우까지 한 말로 적어야 하므로 아래 `actorLabeler` 를 쓴다.
  */
-export async function listAccountLabels(ids: (string | null | undefined)[]): Promise<Map<string, string>> {
+export async function listAccountLabels(
+  ids: (string | null | undefined)[], opts: { mask?: boolean } = {},
+): Promise<Map<string, string>> {
   const want = unique(ids)
   if (want.length === 0) return new Map()
   const rows = await prisma.user.findMany({ where: { id: { in: want } }, select: { id: true, name: true, email: true } })
-  return new Map(rows.map((u) => [u.id, accountLabel(u)]))
+  return new Map(rows.map((u) => [u.id, accountLabel(u, opts.mask)]))
 }
 
 /** 수행자가 없는 기록(예약 작업·서버 명령)의 말. */
@@ -57,9 +65,13 @@ export function unknownActor(id: string): string {
  *
  * **기록에는 ID 만 둔다.** 이름을 기록에 굳혀 넣지 않고, dto 를 만드는 service 가 여기서 한 번에 붙인다 —
  * 화면마다 이름을 찾지 않는다(절대 규칙 2). 한 번의 조회로 묶음 전체를 받는다.
+ *
+ * `mask` 면 찾은 계정의 이름 · 이메일을 가린다(즉시 내보내기 — 03-flows 15 "가림"). 못 찾음 · 시스템은 가릴 이름이 없어 그대로다.
  */
-export async function actorLabeler(ids: (string | null | undefined)[]): Promise<(id: string | null) => string> {
-  const labels = await listAccountLabels(ids)
+export async function actorLabeler(
+  ids: (string | null | undefined)[], opts: { mask?: boolean } = {},
+): Promise<(id: string | null) => string> {
+  const labels = await listAccountLabels(ids, opts)
   return (id) => (id === null ? SYSTEM_ACTOR : labels.get(id) ?? unknownActor(id))
 }
 

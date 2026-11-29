@@ -5,9 +5,8 @@ import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadChangeLog } from '@/core/domain/auth/policy'
 import { Forbidden } from '@/core/domain/errors'
-import { toCsv } from '@/core/domain/csv/write'
 import { SEED_ACTOR, actorLabeler } from '@/core/app/account/names'
-import { kstDayRange, kstDayStart, kstToday, shiftDayYears } from '@/core/domain/day'
+import { kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
 import { changeEntityWord, changeTypeWord } from '@/core/domain/change-words'
 import { viewChange, type ChangeItem, type ChangeSummary } from '@/core/domain/change-diff'
 
@@ -51,7 +50,7 @@ export type ChangeRowDto = {
 
 /** 상세용 — 전후 값을 담는다. */
 /**
- * 펼친 행. 화면은 항목별 표만 그린다 — 전 · 후 jsonb 원값은 싣지 않는다(절대 규칙 2. 원값은 CSV 내보내기에만, 같은 권한).
+ * 펼친 행. 화면은 항목별 표만 그린다 — 전 · 후 jsonb 원값은 싣지 않는다(절대 규칙 2. 원값은 즉시 내보내기에서 가림을 끈 파일에만).
  */
 export type ChangeDetailDto = ChangeRowDto & {
   entityId: string
@@ -151,7 +150,7 @@ export type ChangeFilter = {
 }
 
 /**
- * 목록 · 건수 · CSV 내보내기가 함께 쓰는 거르기. 기간은 **한국 날짜**로 자른다(05-operations "시각과 날짜", 리뷰 R-32) —
+ * 목록 · 건수 · 즉시 내보내기의 변경 이력이 함께 쓰는 거르기. 기간은 **한국 날짜**로 자른다(05-operations "시각과 날짜", 리뷰 R-32) —
  * 화면에서 고른 `2026-11-26` 은 그날 00:00 ~ 23:59:59.999(KST)다.
  */
 function where(f: ChangeFilter): Prisma.ChangeLogWhereInput {
@@ -258,29 +257,49 @@ export async function getChange(ctx: Ctx, id: string): Promise<ChangeDetailDto |
   }
 }
 
-// 작업명은 화면과 같은 말(06-glossary "변경 이력의 작업명"), 이벤트 칸은 감사용 영문 코드 그대로 — 둘 다 남긴다(step-U U-12g)
-const CSV_HEADER = ['일자', '작업', '이벤트', '대상 종류', '대상', '동작', '수행자', '경로', '변경 전', '변경 후']
+// ── 즉시 내보내기의 변경 이력 파일(03-flows 15 "즉시 내보내기", 03-decisions 13-31) ──────────
+
+/**
+ * 변경 이력 파일의 칸. 작업명은 화면과 같은 말(06-glossary "변경 이력의 작업명"), 코드 칸은 감사용 영문 코드 그대로 — 둘 다 남긴다.
+ * 가림을 켜면 `MASK_DROPPED` 세 칸을 통째로 뺀다 — 라벨과 전 · 후 값에는 이름 · 이메일이 정해진 자리 없이 들어 있어 가릴 수 없다.
+ */
+export const CHANGE_EXPORT_HEADER = ['시각', '작업명', '코드', '대상 종류', '대상', '동작', '수행자', '출처', '변경 전', '변경 후'] as const
+const MASK_DROPPED: ReadonlySet<string> = new Set(['대상', '변경 전', '변경 후'])
+
+export type ChangeExportFile = {
+  header: string[]
+  rows: (string | null)[][]
+  /** 가림으로 뺀 칸 — `목록.txt` 에 적는다. 가림을 끄면 빈 목록 */
+  dropped: string[]
+}
 
 /** 전후 값(jsonb)은 글자로 펼친다. 감싸기와 수식 차단은 toCsv 가 한다. */
 function text(v: unknown): string | null {
   return v === null || v === undefined ? null : typeof v === 'string' ? v : JSON.stringify(v)
 }
 
-/** 내보내기는 전후 값까지 모두 담는다 — 화면과 달리 여기서 다 본다. */
-export async function exportChangesCsv(ctx: Ctx, f: ChangeFilter = {}): Promise<string> {
+/**
+ * 즉시 내보내기(evidence)가 쓰는 변경 이력 — 화면과 같은 거르기(`where`)로 최근 순, `limit` 줄까지. 권한은 화면과 같은 `change_log` 조회.
+ * 시각은 한국 시각 `YYYY-MM-DD HH:mm`. 수행자는 화면과 같은 말("이름 (이메일)")이고 `mask` 면 둘 다 가린다.
+ * **가림을 켜면 대상 · 변경 전 · 변경 후 칸이 없다** — 가린 값도 남기지 않는다(13-31). 끄면 원값.
+ * 파일 모양(CSV · 이름 · 행 상한)은 부르는 쪽이 정한다 — 이 함수는 칸과 줄만 돌려준다.
+ */
+export async function listChangesForExport(
+  ctx: Ctx, f: ChangeFilter & { limit: number }, opts: { mask: boolean },
+): Promise<ChangeExportFile> {
   if (!canReadChangeLog(ctx)) throw new Forbidden()
-  const rows = await prisma.changeLog.findMany({
-    where: where(f),
-    orderBy: { at: 'desc' },
-    take: 50_000,
-  })
-  // 수행자는 화면과 같은 말로 적는다(screens.md "수행자 표시").
-  const actor = await actorLabeler(rows.map((r) => r.actorId))
-  // 감싸기·BOM·수식 차단은 core/domain/csv/write.ts 한 곳에서 한다(rulebook 03-service).
-  return toCsv(CSV_HEADER, rows.map((r) => [
-    r.at.toISOString(), changeTypeWord(r.type), r.type, changeEntityWord(r.entity), text(r.label),
-    r.action, actorOf(actor, r), r.source, text(r.before), text(r.after),
-  ]))
+  const rows = await prisma.changeLog.findMany({ where: where(f), orderBy: { at: 'desc' }, take: f.limit })
+  const actor = await actorLabeler(rows.map((r) => r.actorId), { mask: opts.mask })
+  const keep = CHANGE_EXPORT_HEADER.map((h) => !(opts.mask && MASK_DROPPED.has(h)))
+  const pick = <T,>(cells: readonly T[]) => cells.filter((_, k) => keep[k])
+  return {
+    header: pick(CHANGE_EXPORT_HEADER),
+    rows: rows.map((r) => pick([
+      kstStamp(r.at), changeTypeWord(r.type), r.type, changeEntityWord(r.entity), text(r.label),
+      r.action, actorOf(actor, r), r.source, text(r.before), text(r.after),
+    ])),
+    dropped: opts.mask ? CHANGE_EXPORT_HEADER.filter((h) => MASK_DROPPED.has(h)) : [],
+  }
 }
 
 /** `change_log` 의 보관 기간(02-data-model "보관 3년", 05-operations "보관 기간 정리 작업"). */

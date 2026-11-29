@@ -12,10 +12,12 @@ import { canAddIpAllow, canManageIpGuard, canReadIpGuard, canReleaseBlock, canSe
 import { countIpRestricted } from '@/core/app/access/perms'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { isAllowed, normalizeCidr, MIN_PREFIX } from '@/core/domain/ip/cidr'
-import { kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
+import { kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
+import { maskLogin } from '@/core/domain/mask'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { invalidateBlocks, invalidateGuard, loadGuard } from '@/core/app/access/guard'
-import type { LoginLogRowDto, BlockDto, IpAllowDto, IpGuardDto, IpGuardState } from './dto'
+import type { LoginLogExportDto, LoginLogRowDto, BlockDto, IpAllowDto, IpGuardDto, IpGuardState } from './dto'
+import { ko } from './locales/ko'
 
 /** 확인을 기다리는 시간. 지나면 `loadGuard()` 가 끈다(03-flows 2). */
 export const GRACE_MS = 15 * 60_000
@@ -255,10 +257,43 @@ export async function listLoginLogs(
   return rows.map((r) => ({
     id: r.id,
     at: kstStamp(r.at),
-    account: (r.userId ? byId.get(r.userId) : null) ?? r.attemptedId,
+    // 등록되지 않은 아이디는 가려서 — 입력한 원문은 화면에도 나가지 않는다(03-decisions 13-30 · 리뷰 62, 절대 규칙 9 의 예외는 DB 안뿐)
+    account: (r.userId ? byId.get(r.userId) : null) ?? maskLogin(r.attemptedId),
     ip: r.ip,
     result: r.result,
     failReason: r.failReason,
+    device: r.device?.label ?? null,
+    newDevice: r.newDevice,
+  }))
+}
+
+/**
+ * 즉시 내보내기(evidence)의 로그인 이력 — 기간(한국 날짜) 안의 줄을 최근 순으로 `limit` 줄까지(03-flows 15, 03-decisions 13-30).
+ * 권한은 화면과 같은 `login_log` 조회. **입력한 아이디 원문은 돌려주지 않는다** — 가린 값(`maskedId`)만 준다. 원문이 이 모듈 밖으로
+ * 나가는 길을 두지 않는다(절대 규칙 9 의 예외는 DB 안뿐 — 파일로 빠지면 1년 삭제 밖에 남는다). 등록된 계정은 id 만 주고,
+ * 이름 · 이메일 · 가림은 부르는 쪽이 core 의 계정 창구로 붙인다. 결과 · 실패 까닭은 화면과 같은 말이다.
+ */
+export async function listLoginLogsForExport(
+  ctx: Ctx, f: { from: string; to: string; limit: number },
+): Promise<LoginLogExportDto[]> {
+  requireLog(ctx)
+  const at = kstDayRange(f.from, f.to)
+  const rows = await prisma.loginLog.findMany({
+    where: at ? { at } : {},
+    orderBy: { at: 'desc' },
+    take: f.limit,
+    select: {
+      at: true, userId: true, attemptedId: true, ip: true, result: true,
+      failReason: true, newDevice: true, device: { select: { label: true } },
+    },
+  })
+  return rows.map((r) => ({
+    at: kstStamp(r.at),
+    result: ko.logResult[r.result] ?? r.result,
+    failReason: r.failReason ? ko.logReason[r.failReason] ?? r.failReason : null,
+    userId: r.userId,
+    maskedId: maskLogin(r.attemptedId),
+    ip: r.ip,
     device: r.device?.label ?? null,
     newDevice: r.newDevice,
   }))

@@ -206,3 +206,63 @@ test('즉시 내보내기 — 자산 목록에서 고른 자산을 들고 와 �
   expect((await page.request.post('/api/exports/instant', { data: { targets: [], mask: true } })).status()).toBe(400)
   expect(errors).toEqual([])
 })
+
+/** 오늘(한국 날짜) — 화면의 날짜 꼴 `2026/11/29` */
+const kstSlashToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date()).replaceAll('-', '/')
+
+test('변경 이력의 "이 조건으로 내보내기" — 거른 조건을 들고 내보내기 화면으로 오고, 기간이 거꾸로면 막는다 (U-12i 둘째, 13-31 · 13-32)', async ({ page }) => {
+  const errors = watchErrors(page)
+  const today = kstSlashToday()
+  // 오늘 분류 변경이 하나는 있게 — 분류를 하나 만든다
+  // 분류 코드는 영문 대문자 — 돌릴 때마다 다른 값(asset-no.spec 과 같은 꼴, 머리 글자만 다르게)
+  const n = Date.now() % (26 ** 3)
+  const code = 'Y' + [Math.floor(n / 676) % 26, Math.floor(n / 26) % 26, n % 26].map((d) => String.fromCharCode(65 + d)).join('')
+  expect((await page.request.post('/api/classification/classes', { data: { parentId: null, name: `E2E 내보내기 ${code}`, code } })).status()).toBeLessThan(300)
+
+  await page.goto('/ko/settings/changes?entity=classification')
+  await page.getByRole('link', { name: '이 조건으로 내보내기' }).click()
+  await expect(page).toHaveURL(/\/ko\/exports\?target=changes&entity=classification$/)
+
+  const form = page.locator('.exports__new')
+  // 변경 이력 줄만 골라진다 — 다른 대상은 골라 두지 않는다(13-32)
+  await expect(form.getByRole('checkbox', { name: '변경 이력 — 거른 조건(대상 종류 분류)' })).toBeChecked()
+  await expect(form.getByRole('checkbox', { name: '자산 목록' })).not.toBeChecked()
+  await expect(form.getByRole('checkbox', { name: '계정 목록' })).not.toBeChecked()
+  // 기간 기본값 — 이번 달 1일 ~ 오늘, yyyy/mm/dd
+  const from = form.getByRole('textbox', { name: '시작일' })
+  const to = form.getByRole('textbox', { name: '끝일' })
+  await expect(from).toHaveValue(`${today.slice(0, 8)}01`)
+  await expect(to).toHaveValue(today)
+
+  // 끝일이 시작일보다 앞서면 만들지 않는다 — 글을 보이고 끝일로 초점
+  await to.fill('2020/01/01')
+  await form.getByRole('button', { name: '파일 생성' }).click()
+  await expect(form.getByRole('alert')).toHaveText('끝일이 시작일보다 앞섭니다.')
+  await expect(to).toBeFocused()
+  await expect(page.locator('.exports__result')).not.toContainText('생성 완료')
+
+  await to.fill(today)
+  await expect(form.getByRole('alert')).toHaveCount(0)
+  await form.getByRole('button', { name: '파일 생성' }).click()
+  const result = page.locator('.exports__result')
+  await expect(result).toContainText('생성 완료', { timeout: 30_000 })
+  await expect(result).toContainText(`${today.slice(0, 8)}01 ~ ${today}`)
+  const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '내려받기' }).click()])
+  const zip = await readFile((await download.path())!)
+  expect(zipNames(zip)).toEqual(['변경 이력.csv', '목록.txt'])
+  // 가림이 켜져 있다 — 대상 · 변경 전 · 변경 후 칸이 없다(13-31)
+  const csv = zipText(zip, '변경 이력.csv')
+  expect(csv.split('\r\n')[0]).toBe('﻿시각,작업명,코드,대상 종류,동작,수행자,출처')
+  expect(csv).toContain('CLASS_CREATE')
+  expect(csv).not.toContain(`E2E 내보내기 ${code}`)
+  expect(zipText(zip, '목록.txt')).toContain('변경 이력 거르기: 대상 종류 분류')
+
+  // "조건 풀기" — 변경 이력 전부로, 주소의 조건도 지운다
+  await form.getByRole('button', { name: '조건 풀기' }).click()
+  await expect(page).toHaveURL(/\/ko\/exports$/)
+  await expect(form.getByRole('checkbox', { name: '변경 이력', exact: true })).toBeChecked()
+
+  // 바로 받는 길은 없다(13-32)
+  expect((await page.request.get('/api/change-log/export')).status()).toBe(404)
+  expect(errors).toEqual([])
+})

@@ -9,14 +9,14 @@ import { prisma } from '@/core/infra/db'
 import { fileStore } from '@/core/infra/file-store'
 import { SYSTEM_CTX, type Ctx } from '@/core/domain/auth/ctx'
 import {
-  canExport, canReadAllAccounts, canReadAsset, canReadAudit, canReadExport, canReadExports,
+  canExport, canReadAllAccounts, canReadAsset, canReadAudit, canReadChangeLog, canReadExport, canReadExports, canSeeLoginLog,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { kstStamp, kstToday } from '@/core/domain/day'
 import { storeZip } from '@/core/domain/archive/zip'
-import { listOwnChanges, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
+import { listChangesForExport, listOwnChanges, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { notify } from '@/core/app/notify'
-import { actorLabeler, actorNameLabeler, listAccountNames, unknownActor } from '@/core/app/account/names'
+import { actorLabeler, actorNameLabeler, listAccountLabels, listAccountNames, unknownActor } from '@/core/app/account/names'
 import { maskLogin, maskName } from '@/core/domain/mask'
 import { countAssetsNow, listAssetEventsBetween, listAssetsAsOf, listAssetsNow } from '@/modules/lifecycle/reads'
 import { getClassPath, listResolvedAttrDefs } from '@/modules/classification/reads'
@@ -24,14 +24,16 @@ import { listPeopleBriefs } from '@/modules/directory/reads'
 import { listMonthlyCosts } from '@/modules/cost/reads'
 import { countAccountsForExport, listAccountsForExport } from '@/modules/account/reads'
 import { getLatestAuditBrief, getLatestAuditForExport } from '@/modules/inventory-audit/reads'
+import { listLoginLogsForExport } from '@/modules/ip-guard/reads'
 import type {
   ExportDto, ExportListDto, ExportOrigin, InstantExportDto, InstantRecordDto, InstantSummaryDto, InstantTargetDto,
 } from './dto'
 import {
-  assetsFile, changesFile, costsFile, disposedFile, FILES, INSTANT_FILES, INSTANT_ROW_LIMIT, instantAccountsFile,
-  instantAssetsFile, instantAuditFile, instantFilename, instantManifestText, isLastMonthlyAttempt, manifestText,
-  manualPeriods, orderTargets, periodRange, previousPeriod, retentionCutoff, type CsvFile, type InstantLookup,
-  type InstantTarget, type Lookup,
+  assetsFile, changesFile, changesFilterOf, changesFilterText, costsFile, defaultPeriod, disposedFile, FILES,
+  INSTANT_FILES, INSTANT_ROW_LIMIT, instantAccountsFile, instantAssetsFile, instantAuditFile, instantChangesFile,
+  instantFilename, instantLoginsFile, instantManifestText, isLastMonthlyAttempt, manifestText, manualPeriods,
+  orderTargets, PERIOD_TARGETS, periodProblem, periodRange, periodText, previousPeriod, retentionCutoff,
+  type ChangesFilter, type CsvFile, type InstantLookup, type InstantPeriod, type InstantTarget, type Lookup,
 } from './rules'
 import { ko } from './locales/ko'
 
@@ -262,28 +264,32 @@ const INSTANT_EVENT = 'EXPORT_GENERATED'
 const RECENT_LIMIT = 20
 
 /**
- * 대상마다 그 원장을 가진 모듈이 보는 조회 권한 — 각 모듈의 reads 가 같은 판정을 다시 한다. 기본 역할에서는 `export` 수정이
- * 있으면 셋 다 있다. 없으면 대상 줄을 잠그고, api 로 불러도 막는다(월간 묶음의 계약 · 비용이 `cost` 조회를 보는 것과 같은 꼴).
+ * 대상마다 그 원장을 가진 쪽이 보는 조회 권한 — 각 모듈의 reads(변경 이력은 core 의 창구)가 같은 판정을 다시 한다. 없으면 대상 줄을
+ * 잠그고(로그인 이력은 줄이 없다 — 13-30), api 로 불러도 막는다(월간 묶음의 계약 · 비용이 `cost` 조회를 보는 것과 같은 꼴).
  */
 const CAN_READ_TARGET: Record<InstantTarget, (ctx: Ctx) => boolean> = {
   assets: canReadAsset,
   accounts: canReadAllAccounts,
+  changes: canReadChangeLog,
+  logins: canSeeLoginLog,
   audit: canReadAudit,
 }
 
 type GeneratedAfter = {
   targets?: string[]
   selected?: number | null
+  period?: InstantPeriod | null
   masked?: boolean
   files?: { name: string; rows: number }[]
 }
 
-/** 생성 기록 한 줄의 "내용" — 대상(고른 자산 수) · 가림 */
+/** 생성 기록 한 줄의 "내용" — 대상(고른 자산 수) · 기간 · 가림(정본 Ex13 "변경 이력 · 10월" 꼴) */
 function recordContent(after: GeneratedAfter): string {
   const parts = (after.targets ?? []).map((t) => {
     const word = ko.targetShort[t] ?? t
     return t === 'assets' && typeof after.selected === 'number' ? `${word}(${ko.pickedAssets(after.selected)})` : word
   })
+  if (after.period?.from && after.period.to) parts.push(periodText(after.period))
   if (after.masked) parts.push(ko.recordMasked)
   return parts.join(' · ')
 }
@@ -292,7 +298,7 @@ function recordContent(after: GeneratedAfter): string {
  * 내보내기 화면의 즉시 내보내기 몫 — 대상 줄(건수 · 잠금)과 최근 내보낸 기록. 화면을 여는 권한은 월별 목록과 같은 `export` 조회,
  * 새 내보내기는 `export` 수정이 있을 때만 그린다(05-questions U3-9 와 같은 나눔).
  */
-export async function getInstantExport(ctx: Ctx): Promise<InstantExportDto> {
+export async function getInstantExport(ctx: Ctx, now = new Date()): Promise<InstantExportDto> {
   requireRead(ctx)
   const can = (t: InstantTarget) => CAN_READ_TARGET[t](ctx)
   const [assets, accounts, audit, rows] = await Promise.all([
@@ -304,6 +310,9 @@ export async function getInstantExport(ctx: Ctx): Promise<InstantExportDto> {
   const targets: InstantTargetDto[] = [
     { key: 'assets', label: ko.targetLabel.assets!, available: assets !== null, note: assets === null ? ko.targetNoAccess : ko.targetCount(assets) },
     { key: 'accounts', label: ko.targetLabel.accounts!, available: accounts !== null, note: accounts === null ? ko.targetNoAccess : ko.targetCount(accounts) },
+    { key: 'changes', label: ko.targetLabel.changes!, available: can('changes'), note: can('changes') ? ko.targetPeriod : ko.targetNoAccess },
+    // 로그인 이력은 볼 권한이 없으면 줄이 없다 — 잠긴 줄로도 보이지 않는다(03-decisions 13-30)
+    ...(can('logins') ? [{ key: 'logins' as const, label: ko.targetLabel.logins!, available: true, note: ko.targetPeriod }] : []),
     {
       key: 'audit', label: ko.targetLabel.audit!, available: audit !== null,
       note: !can('audit') ? ko.targetNoAccess : audit === null ? ko.targetNoRound : ko.targetAudit(audit.name, audit.items),
@@ -318,7 +327,7 @@ export async function getInstantExport(ctx: Ctx): Promise<InstantExportDto> {
       rows: (after.files ?? []).reduce((n, f) => n + (Number(f.rows) || 0), 0),
     }
   })
-  return { canGenerate: canExport(ctx), targets, recent }
+  return { canGenerate: canExport(ctx), targets, recent, period: defaultPeriod(now) }
 }
 
 /**
@@ -328,11 +337,19 @@ export async function getInstantExport(ctx: Ctx): Promise<InstantExportDto> {
  * 기록 없이 파일이 나가는 길이 없다. 정보 공개 범위로 거르지 않는다(내보내기는 공개 범위 밖).
  *
  * @param input.assetIds 자산 목록의 "선택 항목 내보내기" 로 고른 자산(03-decisions 13-12). 자산 목록 대상에만 걸린다.
- * @param input.mask 개인정보 가림 — 사람 이름 · 로그인 아이디(03-flows 15 "가림")
+ * @param input.period 기간(한국 날짜) — 변경 이력 · 로그인 이력에만 걸린다. 끝일이 시작일보다 앞서면 만들지 않는다
+ * @param input.changes 변경 이력 화면에서 들고 온 거르기(03-decisions 13-32) — 화면의 목록과 같은 판정으로 다시 거른다
+ * @param input.mask 개인정보 가림 — 사람 이름 · 로그인 아이디 · 이메일, 변경 이력은 대상 · 전 · 후 칸을 뺀다(03-flows 15 "가림")
  */
 export async function createInstantExport(
   ctx: Ctx,
-  input: { targets: readonly string[]; assetIds?: readonly string[] | null; mask: boolean },
+  input: {
+    targets: readonly string[]
+    assetIds?: readonly string[] | null
+    period?: { from?: string | null; to?: string | null } | null
+    changes?: { entity?: readonly string[] | null; entityId?: string | null } | null
+    mask: boolean
+  },
   now = new Date(),
 ): Promise<{ filename: string; bytes: Uint8Array; summary: InstantSummaryDto }> {
   // 절대 규칙 7 — 내보내기 지점의 정책은 이 함수 안에서 직접 묻는다(07-permissions "내려받기 지점")
@@ -343,12 +360,28 @@ export async function createInstantExport(
   for (const t of targets) if (!CAN_READ_TARGET[t](ctx)) throw new Forbidden()
   const ids = targets.includes('assets') && input.assetIds ? [...new Set(input.assetIds)] : null
   if (ids !== null && ids.length === 0) throw new Invalid(ko.instantNoPicked)
+  // 기간 — 걸리는 대상이 있으면 꼭 있어야 하고, 끝일이 앞서면 늘 막는다(화면과 같은 판정)
+  const usesPeriod = targets.some((t) => PERIOD_TARGETS.includes(t))
+  const problem = periodProblem(input.period)
+  if (problem === 'reversed') throw new Invalid(ko.periodReversed)
+  if (usesPeriod && problem === 'missing') throw new Invalid(ko.periodMissing)
+  const period: InstantPeriod | null = usesPeriod ? { from: input.period!.from!, to: input.period!.to! } : null
+  const filter: ChangesFilter | null =
+    targets.includes('changes') && input.changes ? changesFilterOf(input.changes.entity ?? undefined, input.changes.entityId ?? undefined) : null
 
   // 상한보다 한 줄 더 읽어 넘침을 안다 — 몰래 자르지 않는다
   const over = INSTANT_ROW_LIMIT + 1
-  const [assets, accounts, audit] = await Promise.all([
+  const [assets, accounts, changes, logins, audit] = await Promise.all([
     targets.includes('assets') ? listAssetsNow(ctx, { ids, limit: over }) : [],
     targets.includes('accounts') ? listAccountsForExport(ctx, over) : [],
+    targets.includes('changes') && period
+      ? listChangesForExport(
+        ctx,
+        { entity: filter?.entity, entityId: filter?.target?.entityId, from: period.from, to: period.to, limit: over },
+        { mask: input.mask },
+      )
+      : null,
+    targets.includes('logins') && period ? listLoginLogsForExport(ctx, { from: period.from, to: period.to, limit: over }) : [],
     targets.includes('audit') ? getLatestAuditForExport(ctx, over) : null,
   ])
   if (targets.includes('audit') && audit === null) throw new Invalid(ko.instantNoRound)
@@ -357,6 +390,8 @@ export async function createInstantExport(
   }
   tooMany('assets', assets.length)
   tooMany('accounts', accounts.length)
+  tooMany('changes', changes?.rows.length ?? 0)
+  tooMany('logins', logins.length)
   tooMany('audit', audit?.items.length ?? 0)
 
   // 실사 결과의 자산은 지금 모습(폐기한 자산도) — 자산번호 · 이름 · 분류 · 사용자
@@ -364,12 +399,14 @@ export async function createInstantExport(
   const shapes = [...assets, ...auditAssets]
   const classIds = [...new Set(shapes.map((a) => a.classId).filter((x): x is string => Boolean(x)))]
   const personIds = [...shapes.map((a) => a.holderId), ...accounts.map((a) => a.personId)].filter((x): x is string => Boolean(x))
-  const [paths, defs, people, checkers] = await Promise.all([
+  const [paths, defs, people, checkers, loginAccounts] = await Promise.all([
     Promise.all(classIds.map(async (id) => [id, (await getClassPath(ctx, id).catch(() => null))?.names.join(' > ') ?? ''] as const)),
     // 속성 칸은 자산 목록만 쓴다
     Promise.all((assets.length > 0 ? classIds : []).map(async (id) => [id, await listResolvedAttrDefs(ctx, id).catch(() => [])] as const)),
     listPeopleBriefs(ctx, personIds),
     listAccountNames(audit?.items.map((i) => i.checkedBy) ?? []),
+    // 로그인 이력의 등록된 계정 — "이름 (이메일)", 가림이면 둘 다 가린다(13-30)
+    listAccountLabels(logins.map((r) => r.userId), { mask: input.mask }),
   ])
   const pathOf = new Map(paths)
   const defsOf = new Map(defs)
@@ -388,11 +425,15 @@ export async function createInstantExport(
     opStatus: ko.opStatus, incidentStatus: ko.incidentStatus, eventType: ko.eventType,
     source: ko.exportSource, contractCycle: ko.contractCycle, yes: ko.exportYes, no: ko.exportNo,
     accountStatus: ko.accountStatus, auditStatus: ko.auditStatus,
+    // 계정을 찾지 못한 줄(등록되지 않은 아이디 · 지운 계정)은 로그인 이력 모듈이 이미 가린 아이디 — 스위치와 상관없다
+    loginAccount: (userId, maskedId) => (userId ? loginAccounts.get(userId) : undefined) ?? maskedId,
   }
 
   const csvs: CsvFile[] = []
   if (targets.includes('assets')) csvs.push(instantAssetsFile(assets, look))
   if (targets.includes('accounts')) csvs.push(instantAccountsFile(accounts, look))
+  if (changes) csvs.push(instantChangesFile(changes))
+  if (targets.includes('logins')) csvs.push(instantLoginsFile(logins, look))
   if (audit) csvs.push(instantAuditFile(audit, new Map(auditAssets.map((a) => [a.id, a])), look))
 
   const enc = new TextEncoder()
@@ -401,9 +442,14 @@ export async function createInstantExport(
     return { name: f.name, rows: f.rows, columns: f.columns ?? [], sha256: sha256(bytes), bytes }
   })
   const targetsText = targets
-    .map((t) => (t === 'assets' && ids ? ko.pickedAssetsLabel(ids.length) : ko.targetLabel[t]!))
+    .map((t) => (t === 'assets' && ids ? ko.pickedAssetsLabel(ids.length)
+      : t === 'changes' && filter ? ko.changesFilteredLabel(changesFilterText(filter)) : ko.targetLabel[t]!))
     .join(' · ')
-  const manifest = instantManifestText({ generatedAt: now, targets: targetsText, masked: input.mask, files })
+  const manifest = instantManifestText({
+    generatedAt: now, targets: targetsText, period, changesFilter: filter, masked: input.mask,
+    dropped: changes?.dropped ?? [], hasLogins: targets.includes('logins'),
+    withEmail: targets.includes('changes') || targets.includes('logins'), files,
+  })
   // zip 의 시각 칸은 시간대가 없다 — 받는 사람이 보는 한국 시각으로 옮겨 적는다(월간 묶음과 같다)
   const zip = storeZip(
     [...files.map((f) => ({ name: f.name, bytes: f.bytes })), { name: INSTANT_FILES.manifest, bytes: enc.encode(manifest) }],
@@ -416,9 +462,12 @@ export async function createInstantExport(
   await prisma.$transaction(async (tx) => {
     await writeChangeLog(tx, ctx, {
       entity: 'instant_export', entityId: crypto.randomUUID(), type: 'EXPORT_GENERATED',
-      label: `${targetsText}${input.mask ? ` — ${ko.recordMasked}` : ''}`, action: 'CREATE',
+      label: `${targetsText}${period ? ` · ${periodText(period)}` : ''}${input.mask ? ` — ${ko.recordMasked}` : ''}`, action: 'CREATE',
       after: {
-        targets, selected: ids?.length ?? null, masked: input.mask,
+        targets, selected: ids?.length ?? null, period,
+        // 변경 이력의 거르기 — 대상 종류와 대상 id 만(이름 없음)
+        changes: filter ? { entity: filter.entity, entityId: filter.target?.entityId ?? null } : null,
+        masked: input.mask,
         files: files.map(({ name: n, rows }) => ({ name: n, rows })), sha256: digest, filename,
       },
     })
@@ -430,6 +479,7 @@ export async function createInstantExport(
     bytes: zip,
     summary: {
       filename, generatedAt: kstStamp(now), actor: actor(ctx.userId), masked: input.mask, selected: ids?.length ?? null,
+      period: period ? periodText(period) : null,
       files: files.map(({ name: n, rows, columns }) => ({ name: n, rows, columns })), sha256Short: digest.slice(0, 12),
     },
   }

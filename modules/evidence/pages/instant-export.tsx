@@ -5,10 +5,11 @@ import { usePathname, useRouter } from 'next/navigation'
 import { maskLogin, maskName } from '@/core/domain/mask'
 import { countText } from '@/core/domain/money-view'
 import { Switch } from '@/core/ui/switch'
+import { DateInput } from '@/core/ui/date-input'
 import { clearExportPick, parseExportPick, readExportPickRaw } from '@/core/ui/export-pick'
 import { showDate } from '@/core/ui/date'
-import type { InstantSummaryDto, InstantTargetDto, InstantTargetKey } from '../dto'
-import { INSTANT_SUMMARY_HEADER } from '../rules'
+import type { ChangesPresetDto, InstantSummaryDto, InstantTargetDto, InstantTargetKey } from '../dto'
+import { DEFAULT_PICKED, INSTANT_SUMMARY_HEADER, PERIOD_TARGETS, periodProblem } from '../rules'
 import { ko } from '../locales/ko'
 
 /** 생성 결과의 "포함 항목" 에 보일 칸 수 — 나머지는 "외 n" */
@@ -26,15 +27,29 @@ const CURRENT: Record<Phase, number> = { compose: 0, busy: 3, made: 3, saved: 5 
 /**
  * 즉시 내보내기(03-flows 15 "즉시 내보내기", 정본 Ex13) — 과정 6단계 · 새 내보내기 · 생성 결과.
  * 서버가 만든 묶음을 **이 창의 메모리에만** 들고 "내려받기" 가 저장한다(03-decisions 11-2 — 서버에 남기지 않는다).
- * 자산 목록의 "선택 항목 내보내기 →" 로 오면(`fromPick`) 그 창에 둔 고른 자산을 읽는다(13-12).
+ * 자산 목록의 "선택 항목 내보내기 →" 로 오면(`fromPick`) 그 창에 둔 고른 자산을 읽는다(13-12). 변경 이력 화면에서 오면
+ * (`changesPreset`) 변경 이력 줄만 골라 그 거르기를 들고, 기간 칸에 그 화면의 기간을 담는다(13-32).
  */
-export function InstantExport({ targets, fromPick }: { targets: InstantTargetDto[]; fromPick: boolean }) {
+export function InstantExport({ targets, fromPick, period, changesPreset }: {
+  targets: InstantTargetDto[]
+  fromPick: boolean
+  /** 기간 칸의 기본값 — 이번 달 1일 ~ 오늘(서버가 한국 날짜로 정한다 — 그리는 곳마다 날짜가 달라지지 않게) */
+  period: { from: string; to: string }
+  changesPreset: ChangesPresetDto | null
+}) {
   const router = useRouter()
   const pathname = usePathname()
   const ids = useId()
-  const [picked, setPicked] = useState<Set<InstantTargetKey>>(
-    () => new Set(targets.filter((t) => t.available && t.key !== 'audit').map((t) => t.key)),
-  )
+  const [picked, setPicked] = useState<Set<InstantTargetKey>>(() => {
+    const open = (keys: readonly InstantTargetKey[]) => new Set(targets.filter((t) => t.available && keys.includes(t.key)).map((t) => t.key))
+    // 변경 이력에서 왔으면 그 줄만 — 다른 대상은 골라 두지 않는다(13-32). 그냥 열면 정본 Ex13 처럼 자산 목록 · 계정 목록
+    return changesPreset ? open(['changes']) : open(DEFAULT_PICKED)
+  })
+  const [presetDropped, setPresetDropped] = useState(false)
+  const preset = presetDropped ? null : changesPreset
+  const [from, setFrom] = useState(changesPreset?.from ?? period.from)
+  const [to, setTo] = useState(changesPreset?.to ?? period.to)
+  const [periodError, setPeriodError] = useState('')
   // 고른 자산은 이 창의 저장소에서 — 자산 목록에서 온 때만(그냥 연 화면에 지난 선택이 끼지 않게). 서버에서는 없다
   const raw = useSyncExternalStore(noSubscribe, () => (fromPick ? readExportPickRaw() : null), () => null)
   const [dropped, setDropped] = useState(false)
@@ -68,6 +83,12 @@ export function InstantExport({ targets, fromPick }: { targets: InstantTargetDto
     router.replace(pathname)
   }
 
+  /** "조건 풀기" — 변경 이력 전부로. 기간은 둔다 */
+  function dropPreset() {
+    setPresetDropped(true)
+    router.replace(pathname)
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     const chosen = targets.filter((t) => picked.has(t.key) && t.available).map((t) => t.key)
@@ -76,11 +97,26 @@ export function InstantExport({ targets, fromPick }: { targets: InstantTargetDto
       targetsBox.current?.focus()
       return
     }
-    setPhase('busy'); setError('')
+    // 기간 — 서버와 같은 판정. 끝일이 앞서면 늘 막고, 빈 칸 · 읽지 못한 글자는 기간이 걸리는 대상을 골랐을 때 막는다
+    const unreadable = [`${ids}-from`, `${ids}-to`].find((id) => !(document.getElementById(id) as HTMLInputElement | null)?.checkValidity())
+    const problem = unreadable ? 'missing' : periodProblem({ from, to })
+    const needsPeriod = chosen.some((k) => PERIOD_TARGETS.includes(k))
+    if (problem === 'reversed' || (problem === 'missing' && needsPeriod)) {
+      setPeriodError(problem === 'reversed' ? ko.periodReversed : ko.periodMissing)
+      document.getElementById(problem === 'reversed' ? `${ids}-to` : unreadable ?? `${ids}-from`)?.focus()
+      return
+    }
+    setPhase('busy'); setError(''); setPeriodError('')
     const res = await fetch('/api/exports/instant', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ targets: chosen, assetIds: chosen.includes('assets') ? pick : null, mask }),
+      body: JSON.stringify({
+        targets: chosen,
+        assetIds: chosen.includes('assets') ? pick : null,
+        period: { from, to },
+        changes: chosen.includes('changes') && preset?.text ? { entity: preset.entity, entityId: preset.entityId } : null,
+        mask,
+      }),
     }).catch(() => null)
     if (!res || !res.ok) {
       const j = res ? await res.json().catch(() => null) : null
@@ -123,6 +159,7 @@ export function InstantExport({ targets, fromPick }: { targets: InstantTargetDto
               <legend>{ko.whatLabel}</legend>
               {targets.map((t) => {
                 const isPick = t.key === 'assets' && pick !== null
+                const isPreset = t.key === 'changes' && Boolean(preset?.text)
                 return (
                   <div key={t.key} className={t.available ? 'exports__target' : 'exports__target is-locked'}>
                     <label className="inline-check">
@@ -131,19 +168,45 @@ export function InstantExport({ targets, fromPick }: { targets: InstantTargetDto
                         checked={t.available && picked.has(t.key)} disabled={!t.available || phase === 'busy'}
                         onChange={(e) => toggle(t.key, e.target.checked)}
                       />
-                      {isPick ? ko.pickedAssetsLabel(pickCount) : t.label}
+                      {isPick ? ko.pickedAssetsLabel(pickCount) : isPreset ? ko.changesFilteredLabel(preset!.text!) : t.label}
                     </label>
                     {isPick
                       ? <button type="button" className="btn btn--sm" onClick={dropPick}>{ko.pickedReset}</button>
-                      : <span className="exports__target-note">{t.note}</span>}
+                      : isPreset
+                        ? <button type="button" className="btn btn--sm" onClick={dropPreset}>{ko.changesPresetReset}</button>
+                        : <span className="exports__target-note">{t.note}</span>}
                   </div>
                 )
               })}
             </fieldset>
 
-            <div className="exports__field">
-              <span className="exports__field-label" id={`${ids}-format`}>{ko.formatLabel}</span>
-              <p className="exports__format" aria-labelledby={`${ids}-format`}>{ko.formatValue}</p>
+            <div className="exports__grid">
+              {/* 기간 — 시작일 · 끝일 한 묶음(fieldset · legend). 틀리면 아래 글을 두 칸에 잇는다 */}
+              <fieldset className="exports__period" aria-describedby={`${ids}-period-help${periodError ? ` ${ids}-period-err` : ''}`}>
+                <legend>{ko.periodLabel}</legend>
+                <div className="exports__period-row">
+                  <label className="sr-only" htmlFor={`${ids}-from`}>{ko.periodFrom}</label>
+                  <DateInput
+                    id={`${ids}-from`} name="periodFrom" value={from} required disabled={phase === 'busy'}
+                    aria-describedby={periodError ? `${ids}-period-err` : undefined}
+                    onChange={(v) => { setFrom(v); setPeriodError('') }}
+                  />
+                  <span aria-hidden="true">~</span>
+                  <label className="sr-only" htmlFor={`${ids}-to`}>{ko.periodTo}</label>
+                  <DateInput
+                    id={`${ids}-to`} name="periodTo" value={to} required disabled={phase === 'busy'}
+                    aria-describedby={periodError ? `${ids}-period-err` : undefined}
+                    onChange={(v) => { setTo(v); setPeriodError('') }}
+                  />
+                </div>
+                <p className="form-help" id={`${ids}-period-help`}>{ko.periodHelp}</p>
+                {periodError && <p className="field-error" id={`${ids}-period-err`} role="alert">{periodError}</p>}
+              </fieldset>
+
+              <div className="exports__field">
+                <span className="exports__field-label" id={`${ids}-format`}>{ko.formatLabel}</span>
+                <p className="exports__format" aria-labelledby={`${ids}-format`}>{ko.formatValue}</p>
+              </div>
             </div>
 
             <div className="exports__mask">
@@ -151,6 +214,7 @@ export function InstantExport({ targets, fromPick }: { targets: InstantTargetDto
               <div>
                 <strong>{ko.maskTitle}</strong>
                 <p className="form-help">{ko.maskHelp}</p>
+                {(picked.has('changes') || picked.has('logins')) && <p className="form-help">{ko.maskHelpMore}</p>}
               </div>
             </div>
 
@@ -182,6 +246,7 @@ function ResultBody({ r, saved, onSave }: { r: Result; saved: boolean; onSave: (
     <>
       <dl>
         <dt>{ko.resultFilename}</dt><dd className="mono">{s.filename}</dd>
+        {s.period && <><dt>{ko.resultPeriod}</dt><dd className="num">{s.period}</dd></>}
         <dt>{ko.resultActor}</dt><dd>{s.actor}</dd>
         <dt>{ko.resultChecksum}</dt><dd className="mono">{s.sha256Short}</dd>
       </dl>

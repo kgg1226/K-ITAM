@@ -4,7 +4,11 @@ import { fileSize } from '@/core/domain/file-size'
 import { orNotFound } from '@/core/http/page-guard'
 import { showDate } from '@/core/ui/date'
 import { PageHead } from '@/core/ui/page-head'
-import { EXPORT_PICK_QUERY } from '@/core/ui/export-pick'
+import { EXPORT_CHANGES_QUERY, EXPORT_PICK_QUERY } from '@/core/ui/export-pick'
+import { isRealDay } from '@/core/domain/day'
+import type { QueryValue } from '@/core/domain/multi-filter'
+import { changesFilterOf, changesFilterText } from '../rules'
+import type { ChangesPresetDto } from '../dto'
 import { getInstantExport, listExports } from '../service'
 import { ko } from '../locales/ko'
 import { ManualExport } from './export-actions'
@@ -13,20 +17,35 @@ import { InstantExport } from './instant-export'
 /**
  * 내보내기 — 즉시 내보내기와 월별 묶음을 한 화면에(03-decisions ⑩ S-11 · 11-2 · 13-12, 정본 Ex13 · screens "내보내기").
  * 화면은 `export` 조회로 열고, 새 내보내기 · 고른 달 묶음 생성은 `export` 수정이 있을 때만 그린다(05-questions U3-9).
+ * 변경 이력 화면의 "이 조건으로 내보내기" 로 오면(`target=changes`) 그 거르기와 기간을 들고 연다(13-32) — 주소의 값은 화면의 목록과
+ * 같은 판정으로 다시 거른다(모르는 대상 종류 · 모양이 틀린 id · 없는 날은 버린다).
  */
-export default async function ExportsPage(props: { searchParams: Promise<{ from?: string }> }) {
+export default async function ExportsPage(props: {
+  searchParams: Promise<{ from?: string; target?: string; entity?: QueryValue; id?: QueryValue; start?: string; end?: string }>
+}) {
   const ctx = await requireCtx()
   const [{ rows, missing }, instant, q] = await Promise.all([
     orNotFound(listExports(ctx)), orNotFound(getInstantExport(ctx)), props.searchParams,
   ])
   const fileWord = (name: string) => name.replace(/\.(csv|txt)$/, '')
+  const day = (v: string | undefined) => (v && isRealDay(v) ? v : null)
+  const filter = q.target === EXPORT_CHANGES_QUERY.target ? changesFilterOf(q.entity, q.id) : null
+  const changesPreset: ChangesPresetDto | null = q.target === EXPORT_CHANGES_QUERY.target
+    ? {
+      entity: filter?.entity ?? [], entityId: filter?.target?.entityId ?? null,
+      text: filter ? changesFilterText(filter) : null, from: day(q.start), to: day(q.end),
+    }
+    : null
 
   return (
     <section className="exports">
       <PageHead title={ko.exportTitle} desc={ko.exportPageHelp} />
 
       {instant.canGenerate && (
-        <InstantExport targets={instant.targets} fromPick={q.from === EXPORT_PICK_QUERY.from} />
+        <InstantExport
+          targets={instant.targets} period={instant.period} changesPreset={changesPreset}
+          fromPick={q.from === EXPORT_PICK_QUERY.from}
+        />
       )}
 
       <section className="card exports__recent" aria-labelledby="exports-recent">
