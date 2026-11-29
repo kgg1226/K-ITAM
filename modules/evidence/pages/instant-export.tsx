@@ -1,11 +1,11 @@
 'use client'
 
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { maskLogin, maskName } from '@/core/domain/mask'
 import { countText } from '@/core/domain/money-view'
 import { Switch } from '@/core/ui/switch'
-import { clearExportPick, loadExportPick } from '@/core/ui/export-pick'
+import { clearExportPick, parseExportPick, readExportPickRaw } from '@/core/ui/export-pick'
 import { showDate } from '@/core/ui/date'
 import type { InstantSummaryDto, InstantTargetDto, InstantTargetKey } from '../dto'
 import { INSTANT_SUMMARY_HEADER } from '../rules'
@@ -16,6 +16,9 @@ const COLUMNS_SHOWN = 6
 
 type Phase = 'compose' | 'busy' | 'made' | 'saved'
 type Result = { summary: InstantSummaryDto; url: string }
+
+/** 창의 저장소는 이 화면 밖에서 바뀌지 않는다 — 구독할 것이 없다 */
+const noSubscribe = () => () => {}
 
 /** 과정 6단계에서 지금 단계(0부터) — 정본 Ex13 은 결과가 나오면 4 "파일 생성" 을 칠한다 */
 const CURRENT: Record<Phase, number> = { compose: 0, busy: 3, made: 3, saved: 5 }
@@ -32,22 +35,16 @@ export function InstantExport({ targets, fromPick }: { targets: InstantTargetDto
   const [picked, setPicked] = useState<Set<InstantTargetKey>>(
     () => new Set(targets.filter((t) => t.available && t.key !== 'audit').map((t) => t.key)),
   )
-  const [pick, setPick] = useState<string[] | null>(null)
+  // 고른 자산은 이 창의 저장소에서 — 자산 목록에서 온 때만(그냥 연 화면에 지난 선택이 끼지 않게). 서버에서는 없다
+  const raw = useSyncExternalStore(noSubscribe, () => (fromPick ? readExportPickRaw() : null), () => null)
+  const [dropped, setDropped] = useState(false)
+  const pick = useMemo(() => (dropped ? null : parseExportPick(raw)), [raw, dropped])
   const [mask, setMask] = useState(true)
   const [phase, setPhase] = useState<Phase>('compose')
   const [error, setError] = useState('')
   const [result, setResult] = useState<Result | null>(null)
   const resultHead = useRef<HTMLHeadingElement>(null)
   const targetsBox = useRef<HTMLFieldSetElement>(null)
-
-  // 고른 자산은 이 창의 저장소에서 — 자산 목록에서 온 때만(그냥 연 화면에 지난 선택이 끼지 않게)
-  useEffect(() => {
-    if (!fromPick) return
-    const got = loadExportPick()
-    if (!got) return
-    setPick(got)
-    setPicked((s) => new Set(s).add('assets'))
-  }, [fromPick])
 
   // 메모리에 든 파일은 화면을 떠나거나 새로 만들 때 놓는다
   useEffect(() => () => { if (result) URL.revokeObjectURL(result.url) }, [result])
@@ -67,7 +64,7 @@ export function InstantExport({ targets, fromPick }: { targets: InstantTargetDto
 
   function dropPick() {
     clearExportPick()
-    setPick(null)
+    setDropped(true)
     router.replace(pathname)
   }
 
