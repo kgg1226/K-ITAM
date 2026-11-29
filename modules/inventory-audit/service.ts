@@ -16,7 +16,7 @@ import { writeChangeLog } from '@/core/app/record/change-log'
 import { escalateAuditMiss, recordAuditCheck, recordAuditMiss } from '@/core/app/asset/audit'
 import { notify } from '@/core/app/notify'
 import { listAssetBriefs, listAuditTargetIds } from '@/modules/lifecycle/reads'
-import type { AuditItemDto, AuditRoundDto, AuditRoundSummaryDto, AuditStatus } from './dto'
+import type { AuditExportBriefDto, AuditExportDto, AuditItemDto, AuditRoundDto, AuditRoundSummaryDto, AuditStatus } from './dto'
 import { graceUntilOf } from './rules'
 
 /** 실사 회차 · 결과는 `asset` 조회(05-questions U3-9). 권한이 없으면 404 — 화면이 있다는 것도 드러내지 않는다(07-permissions). */
@@ -212,4 +212,39 @@ export async function runAuditEscalation(now = new Date()): Promise<{ escalated:
     })
   }
   return { escalated }
+}
+
+// ── 즉시 내보내기 (단계 U-12i) — evidence 가 reads 로 쓴다 ──
+
+const latestRound = () => prisma.auditRound.findFirst({ orderBy: { openedAt: 'desc' } })
+
+/**
+ * 가장 최근 회차(열림 · 마감 무관)의 결과 — 즉시 내보내기 "자산 실사 결과"(03-flows 15). 회차가 없으면 null.
+ * 항목은 `limit` 건까지(부르는 쪽이 넘침을 판정). 권한은 실사 화면과 같다(`canReadAudit`).
+ */
+export async function getLatestAuditForExport(ctx: Ctx, limit: number): Promise<AuditExportDto | null> {
+  requireRead(ctx)
+  const round = await latestRound()
+  if (!round) return null
+  const items = await prisma.auditItem.findMany({
+    where: { roundId: round.id },
+    orderBy: { id: 'asc' },
+    take: limit,
+    select: { assetId: true, status: true, checkedBy: true, checkedAt: true, graceUntil: true },
+  })
+  return {
+    round: { name: round.name, status: round.status, openedOn: kstDayOf(round.openedAt) ?? '', closedOn: kstDayOf(round.closedAt) },
+    items: items.map((i) => ({
+      assetId: i.assetId, status: i.status, checkedBy: i.checkedBy,
+      checkedAt: i.checkedAt ? kstStamp(i.checkedAt) : null, graceUntil: kstDayOf(i.graceUntil),
+    })),
+  }
+}
+
+/** 내보내기 화면의 대상 줄 — 가장 최근 회차의 이름과 항목 수. 회차가 없으면 null. */
+export async function getLatestAuditBrief(ctx: Ctx): Promise<AuditExportBriefDto | null> {
+  requireRead(ctx)
+  const round = await latestRound()
+  if (!round) return null
+  return { name: round.name, items: await prisma.auditItem.count({ where: { roundId: round.id } }) }
 }

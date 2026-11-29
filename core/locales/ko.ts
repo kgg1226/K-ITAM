@@ -105,6 +105,8 @@ export const common = {
   // ── 여러 모듈이 보여주는 값 라벨 ───────────────────
   /** 계정 상태. RELEASED 는 단추 "해제"·동작 `releaseAccount` 와 같은 말이다 — 전에는 CLOSED 였다(2026-11-13, 06-glossary "이름은 뜻을 담는다"). */
   accountStatus: { ACTIVE: '활성', SUSPENDED: '비활성', RELEASED: '해제됨' },
+  /** 실사 항목의 결과 — 실사 화면과 즉시 내보내기 "자산 실사 결과" 가 같이 쓴다(06-glossary "상태값" `AuditItemStatus`) */
+  auditStatus: { PENDING: '아직', CHECKED: '확인함', MISSING: '미확인 · 유예 중', ESCALATED: '조사 대상' } as Record<string, string>,
   /** 할당 · 해제 요청(06-glossary 상태값, 단계 U-5) */
   accountRequestKind: { ASSIGN: '할당', RELEASE: '해제' },
   accountRequestStatus: { PENDING: '대기', DONE: '처리됨', REJECTED: '거절', CANCELLED: '취소' },

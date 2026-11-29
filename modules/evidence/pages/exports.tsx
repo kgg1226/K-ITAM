@@ -4,63 +4,102 @@ import { fileSize } from '@/core/domain/file-size'
 import { orNotFound } from '@/core/http/page-guard'
 import { showDate } from '@/core/ui/date'
 import { PageHead } from '@/core/ui/page-head'
-import { listExports } from '../service'
+import { EXPORT_PICK_QUERY } from '@/core/ui/export-pick'
+import { getInstantExport, listExports } from '../service'
 import { ko } from '../locales/ko'
 import { ManualExport } from './export-actions'
+import { InstantExport } from './instant-export'
 
-/** 내보내기 — 월별 묶음 목록과 수동 생성(03-flows 15, screens "내보내기"). 한 줄이 한 달이다. */
-export default async function ExportsPage() {
+/**
+ * 내보내기 — 즉시 내보내기와 월별 묶음을 한 화면에(03-decisions ⑩ S-11 · 11-2 · 13-12, 정본 Ex13 · screens "내보내기").
+ * 화면은 `export` 조회로 열고, 새 내보내기 · 지난 달 묶음 생성은 `export` 수정이 있을 때만 그린다(05-questions U3-9).
+ */
+export default async function ExportsPage(props: { searchParams: Promise<{ from?: string }> }) {
   const ctx = await requireCtx()
-  const { rows, missing } = await orNotFound(listExports(ctx))
+  const [{ rows, missing }, instant, q] = await Promise.all([
+    orNotFound(listExports(ctx)), orNotFound(getInstantExport(ctx)), props.searchParams,
+  ])
+  const fileWord = (name: string) => name.replace(/\.(csv|txt)$/, '')
 
   return (
     <section className="exports">
-      <PageHead title={ko.exportTitle} desc={ko.exportHelp} />
+      <PageHead title={ko.exportTitle} desc={ko.exportPageHelp} />
 
-      {rows.length === 0 ? <p className="empty">{ko.exportEmpty}</p> : (
-        <div className="table-scroll">
-          <table className="exports__table">
-            <thead>
-              <tr>
-                <th>{ko.exportColPeriod}</th><th>{ko.exportColMade}</th><th>{ko.exportColFiles}</th>
-                <th>{ko.exportColCheck}</th><th>{ko.actions}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td className="num">{showDate(r.period)}</td>
-                  <td>
-                    <span className="num">{showDate(r.generatedAt)}</span>{' '}
-                    <span className="tag">{ko.exportOrigin[r.origin]}</span>
-                  </td>
-                  <td>
-                    <ul className="exports__files">
-                      {r.files.map((f) => <li key={f.name}>{ko.exportFileRows(f.name, f.rows)}</li>)}
-                    </ul>
-                  </td>
-                  <td className="mono">{r.sha256Short} · {fileSize(r.size)}</td>
-                  <td>
-                    {r.canDownload && (
-                      // 늘 파일로 저장된다 — 응답이 attachment 다(core/http/download.ts)
-                      <a className="btn btn--sm" href={`/api/exports/${r.id}`} download>{ko.exportDownload}</a>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {instant.canGenerate && (
+        <InstantExport targets={instant.targets} fromPick={q.from === EXPORT_PICK_QUERY.from} />
       )}
 
-      {/* 수동 생성은 export 수정 — 목록만 보는 사람(조회)에게는 그리지 않는다(05-questions U3-9) */}
-      {canExport(ctx) && <div className="card exports__manual">
-        <h2>{ko.exportManualTitle}</h2>
-        <p className="form-help">{ko.exportManualHelp}</p>
-        {missing.length === 0 ? <p className="empty">{ko.exportManualNone}</p> : <ManualExport periods={missing} />}
-      </div>}
+      <section className="card exports__recent" aria-labelledby="exports-recent">
+        <h2 id="exports-recent">{ko.recordsTitle}</h2>
+        {instant.recent.length === 0 ? <p className="empty">{ko.recordsEmpty}</p> : (
+          <div className="table-scroll">
+            <table className="exports__table">
+              <thead>
+                <tr><th>{ko.recordsAt}</th><th>{ko.recordsActor}</th><th>{ko.recordsContent}</th><th>{ko.recordsRows}</th></tr>
+              </thead>
+              <tbody>
+                {instant.recent.map((r) => (
+                  <tr key={r.id}>
+                    <td className="num">{showDate(r.at)}</td>
+                    <td>{r.actor}</td>
+                    <td>{r.content}</td>
+                    <td className="num">{ko.recordsRowsValue(r.rows)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="form-help">{ko.recordsHelp}</p>
+      </section>
 
-      <p className="form-help">{ko.exportRetention}</p>
+      <section className="card exports__monthly" aria-labelledby="exports-monthly">
+        <div className="exports__monthly-head">
+          <h2 id="exports-monthly">
+            {ko.monthlyTitle} <span className="exports__monthly-help">{ko.monthlyHelp}</span>
+          </h2>
+          {/* 수동 생성은 export 수정 — 목록만 보는 사람(조회)에게는 그리지 않는다(05-questions U3-9) */}
+          {canExport(ctx) && (missing.length > 0
+            ? <ManualExport periods={missing} />
+            : <p className="form-help">{ko.monthlyNoneMissing}</p>)}
+        </div>
+        {rows.length === 0 ? <p className="empty">{ko.exportEmpty}</p> : (
+          <div className="table-scroll">
+            <table className="exports__table">
+              <thead>
+                <tr>
+                  <th>{ko.exportColPeriod}</th><th>{ko.monthlyColMade}</th><th>{ko.monthlyColFiles}</th>
+                  <th>{ko.monthlyColCheck}</th><th><span className="sr-only">{ko.actions}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id}>
+                    <td className="num">{showDate(r.period)}</td>
+                    <td>
+                      <span className="num">{showDate(r.generatedAt)}</span>{' '}
+                      <span className="tag">{ko.exportOrigin[r.origin]}</span>
+                    </td>
+                    <td>
+                      <span title={r.files.map((f) => ko.exportFileRows(f.name, f.rows)).join('\n')}>
+                        {ko.monthlyFiles(r.files.map((f) => fileWord(f.name)))}
+                      </span>
+                    </td>
+                    <td className="mono">{r.sha256Short} · {fileSize(r.size)}</td>
+                    <td>
+                      {r.canDownload && (
+                        // 늘 파일로 저장된다 — 응답이 attachment 다(core/http/download.ts)
+                        <a className="btn btn--sm" href={`/api/exports/${r.id}`} download>{ko.exportDownload}</a>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="form-help">{ko.monthlyRetention}</p>
+      </section>
     </section>
   )
 }
