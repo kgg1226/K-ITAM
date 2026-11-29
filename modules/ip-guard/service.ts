@@ -299,7 +299,8 @@ export async function listLoginLogs(
       at: kstStamp(r.at),
       account: found,
       // 로그인한 줄은 계정이 지워졌어도 입력값이 없다 — 가릴 것이 없으면 null(화면은 "—")
-      maskedId: found ? null : maskLogin(r.attemptedId),
+      // 아무것도 넣지 않은 시도는 가린 값도 빈 글자다 — 화면이 "—" 로 보이게 null
+      maskedId: found ? null : maskLogin(r.attemptedId) || null,
       ip: r.ip,
       tag: tagOf(r.result, r.failReason, found !== null),
       device: r.device?.label ?? null,
