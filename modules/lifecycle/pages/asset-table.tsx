@@ -10,7 +10,7 @@ import type { AssetRowDto } from '../dto'
 import { BULK_STATUS_ACTIONS, dayClass, dayText, type BulkStatusAction } from '../rules'
 import { ko } from '../locales/ko'
 import { sendAction, type ActionBody } from './action-send'
-import { assetHref } from '@/core/ui/links'
+import { assetHref, classHref, personHref } from '@/core/ui/links'
 
 type Person = { id: string; name: string }
 /** 고른 자산 — id → 자산번호. 다른 쪽에서 고른 자산은 지금 표에 없으므로 결과에 보일 번호를 들고 있는다 */
@@ -225,9 +225,9 @@ export function AssetTable({ rows, locale, people, canExport = false }: {
                       <Link href={assetHref(locale, r.id)}>{r.assetNo}</Link>
                     </td>
                     <td>{r.name}</td>
-                    <td>{r.classPath}</td>
-                    {/* 숨김이면 칸이 오지 않는다 — 본인 자산만 이름이 있다 */}
-                    <td>{r.holderName ?? ''}</td>
+                    <td>{r.classId ? <Link href={classHref(locale, r.classId)}>{r.classPath}</Link> : r.classPath}</td>
+                    {/* 숨김이면 칸이 오지 않는다 — 본인 자산만 이름이 있다. id 는 이름과 같은 판정으로 온다 */}
+                    <td>{r.holderId && r.holderName ? <Link href={personHref(locale, r.holderId)}>{r.holderName}</Link> : (r.holderName ?? '')}</td>
                     <td>
                       <span className={`chip chip--${r.opStatus.toLowerCase()}`}>{ko.opStatus[r.opStatus]}</span>
                     </td>

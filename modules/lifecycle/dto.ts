@@ -11,6 +11,10 @@ export type AssetRowDto = {
   assetNo: string
   name: string
   classPath: string
+  /** 분류 이름 링크(step-U U-12k) — 분류 경로와 같이 늘 온다 */
+  classId: string | null
+  /** 사용자 이름 링크(step-U U-12k) — 이름과 같은 판정(`holderOf`)으로 싣는다. 숨김이면 칸이 없다 */
+  holderId?: string | null
   /**
    * 사용자 이름. **정보 공개 범위 `asset.holder` 가 숨김이면 칸이 없다**(07-permissions, 단계 U-4) — 없는 것(null)과
    * 숨긴 것(칸 없음)을 가른다. 본인 자산은 늘 온다(05-questions U4-3).
@@ -64,8 +68,10 @@ export type AssetEventDto = {
   id: string
   type: string
   at: string
-  /** 수행자 표시 — "이름 (이메일)" · "알 수 없음 (앞 8자)" · "시스템"(screens.md "수행자 표시"). ID 는 보내지 않는다. */
+  /** 수행자 표시 — "이름 (이메일)" · "알 수 없음 (앞 8자)" · "시스템"(screens.md "수행자 표시"). 계정 id 는 보내지 않는다. */
   actor: string
+  /** 수행자 계정에 이어진 사람 — 이름이 임직원 상세로 가는 링크(03-decisions 13-51). 없으면 칸이 없다 */
+  actorPersonId?: string
   source: string
   /** 관리 책임자 자격으로 한 일인가 — `after.byManager`(03-flows 21 "기록", 단계 U-5b). 화면이 "관리 책임자" 꼬리표를 붙인다 */
   byManager: boolean
@@ -74,7 +80,7 @@ export type AssetEventDto = {
 }
 
 /** 자산의 관리 책임자(02-data-model `asset.managerId`). 공개 범위 표에 없어 늘 보인다 */
-export type AssetManagerDto = { name: string; orgName: string | null; left: boolean }
+export type AssetManagerDto = { id: string; name: string; orgName: string | null; left: boolean }
 
 /** 관리 책임자로 고를 수 있는 사람 — 로그인 계정이 이어진 재직 · 휴직자(05-questions U5-1 (다)) */
 export type ManagerCandidateDto = { id: string; name: string; orgName: string | null }

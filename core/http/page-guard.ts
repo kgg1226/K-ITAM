@@ -32,6 +32,11 @@ export async function orNotFound<T>(p: Promise<T>): Promise<T> {
  * 오타 URL 이나 낡은 북마크가 Prisma 까지 내려가면
  * `invalid input syntax for type uuid` 로 500 이 된다.
  */
+/** 질의로 받은 id(`?managerId=` 등) — uuid 가 아니면 없는 것으로 본다. 목록은 모르는 값을 무시한다(rulebook 04-ui "연결 이동") */
+export function uuidOrUndefined(v: string | undefined): string | undefined {
+  return v && UUID.test(v) ? v : undefined
+}
+
 export function uuidOr404(v: string): string {
   if (!UUID.test(v)) notFound()
   return v

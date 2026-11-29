@@ -43,6 +43,7 @@ async function itemsOf(ctx: Ctx, roundId: string): Promise<AuditItemDto[]> {
         assetNo: a?.assetNo ?? '—',
         name: a?.name ?? '—',
         holderName: a?.holderName ?? null,
+        ...(a && 'holderId' in a ? { holderId: a.holderId } : {}),
         status: r.status as AuditStatus,
         checkedAt: r.checkedAt ? kstStamp(r.checkedAt) : null,
         graceUntil: r.graceUntil ? kstStamp(r.graceUntil) : null,

@@ -4,7 +4,9 @@
 // 공용 계정도 같다", 03-flows 21). 같은 층 모듈(account · lifecycle)은 서로를 import 하지 못하므로 core 에 하나만 둔다.
 // 객체를 가진 모듈이 자기 api 주소(`base`)와 서버가 고른 칸(`view`)을 넘긴다 — 판정은 서버가 했다.
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { personHref } from '@/core/ui/links'
 import { managerText as t } from '@/core/locales/ko'
 
 async function send(url: string, method: string, body?: unknown): Promise<string | null> {
@@ -18,7 +20,8 @@ async function send(url: string, method: string, body?: unknown): Promise<string
 
 /** 서버가 정한 관리 책임자 칸. `manager` 가 없으면(undefined) 공개 범위로 숨긴 것 — 줄째 그리지 않는다. */
 export type ManagerView = {
-  manager?: { name: string; orgName: string | null; left: boolean } | null
+  /** `id` 는 이름을 싣는 판정이 함께 싣는다 — 있으면 이름이 임직원 상세로 가는 링크(step-U U-12k) */
+  manager?: { id?: string; name: string; orgName: string | null; left: boolean } | null
   managerPending?: { name: string } | null
   can: { assignManager: boolean; acceptManager: boolean }
 }
@@ -29,7 +32,13 @@ export type ManagerCandidate = { id: string; name: string; orgName: string | nul
  * 머리의 "관리 책임자 {이름} ({조직}) · 변경"(screens.md). "변경" 은 최고 관리자에게만 — 사람과 사유를 받아 **이관 대기**에
  * 넣는다. 받는 사람이 확인하기 전까지 "이관 대기 — {이름}" 을 함께 보이고, 최고 관리자는 그 지정을 거둘 수 있다.
  */
-export function ManagerHead({ base, view, candidates }: { base: string; view: ManagerView; candidates: ManagerCandidate[] | null }) {
+export function ManagerHead({ base, view, candidates, locale }: {
+  base: string
+  view: ManagerView
+  candidates: ManagerCandidate[] | null
+  /** 이름 링크의 언어. 없으면 글자로 둔다 */
+  locale?: string
+}) {
   const router = useRouter()
   const [open, setOpen] = useState<'assign' | 'cancel' | null>(null)
   const [personId, setPersonId] = useState('')
@@ -52,7 +61,7 @@ export function ManagerHead({ base, view, candidates }: { base: string; view: Ma
   return (
     <div className="mgr-head">
       <span className="mgr-head__label">{t.label}</span>{' '}
-      <b>{m ? m.name : t.none}</b>
+      {m?.id && locale ? <Link href={personHref(locale, m.id)}><b>{m.name}</b></Link> : <b>{m ? m.name : t.none}</b>}
       {m?.orgName && <span className="mgr-head__org"> ({m.orgName})</span>}
       {m?.left && <span className="tag tag--warn">{t.left}</span>}
       {view.managerPending && <span className="tag tag--pending">{t.pending(view.managerPending.name)}</span>}

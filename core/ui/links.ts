@@ -27,8 +27,11 @@ const seg = (id: string) => encodeURIComponent(id)
 
 /** 임직원 상세 */
 export const personHref = (locale: string, id: string) => at(locale, `/people/${seg(id)}`)
-/** 임직원 목록 */
-export const peopleHref = (locale: string) => at(locale, '/people')
+/**
+ * 임직원 목록 — 조직(하위 조직까지, 03-decisions 13-44) · 직무로 거를 수 있다. 소속 인원 숫자에서 갈 때는 `status: 'CURRENT'`
+ * (퇴사 제외 — 13-53)를 함께 실어 숫자와 건수를 맞춘다
+ */
+export const peopleHref = (locale: string, q: { orgId?: string; jobRoleId?: string; status?: 'CURRENT' } = {}) => at(locale, '/people', q)
 
 // ── 자산 ──────────────────────────────────────────────
 
@@ -44,6 +47,8 @@ export type AssetListQuery = {
   holderId?: string | readonly string[]
   orgId?: string | readonly string[]
   classId?: string | readonly string[]
+  /** 관리 책임자(사람 id) — 임직원 상세의 "관리하는 자산 n개" 에서 온다 */
+  managerId?: string
   status?: string | readonly string[]
   warranty?: string
   auditUnchecked?: string
@@ -55,8 +60,8 @@ export const assetListHref = (locale: string, q: AssetListQuery = {}) => at(loca
 
 /** 소프트웨어 상세 */
 export const softwareHref = (locale: string, id: string) => at(locale, `/software/${seg(id)}`)
-/** 소프트웨어 현황 */
-export const softwareListHref = (locale: string) => at(locale, '/software')
+/** 소프트웨어 현황 — 관리 책임자(사람 id)로 거를 수 있다 */
+export const softwareListHref = (locale: string, q: { managerId?: string } = {}) => at(locale, '/software', q)
 
 /** 계약 상세 */
 export const contractHref = (locale: string, id: string) => at(locale, `/contracts/${seg(id)}`)
@@ -67,8 +72,11 @@ export const contractNewHref = (locale: string, q: { software?: string; plan?: s
 /** 계약 목록 */
 export const contractListHref = (locale: string) => at(locale, '/contracts')
 
-/** 계정 관리 */
-export const accountListHref = (locale: string) => at(locale, '/accounts')
+/**
+ * 계정 관리 — 소프트웨어로 거를 수 있다("이용 좌석 n / m석" 에서 온다). 기본 보기가 "확인 필요" 라 좌석 숫자와 건수를 맞추려면
+ * `view: 'all'`(전체)을 함께 싣는다(screens "계정 확인 필요")
+ */
+export const accountListHref = (locale: string, q: { softwareId?: string; view?: 'all' } = {}) => at(locale, '/accounts', q)
 /** 공용 계정 */
 export const sharedAccountsHref = (locale: string) => at(locale, '/accounts/shared')
 
@@ -81,3 +89,21 @@ export const jobRoleHref = (locale: string, roleId?: string | null, anchor?: str
   at(locale, '/settings/job-roles', { role: roleId }, anchor)
 /** 분류 화면 — `classId` 를 주면 그 분류가 골라진 채 */
 export const classHref = (locale: string, classId?: string | null) => at(locale, '/settings/classification', { class: classId })
+
+// ── 변경 이력의 대상 ──────────────────────────────────
+
+/**
+ * 변경 이력 행의 대상으로 가는 주소(step-U 연결 이동 표 "변경 이력의 대상"). 상세 화면이 있는 대상 종류만 주소를 주고,
+ * 그 밖(플랜 · 계정 · 설정 …)은 `null` — 화면이 글자로 둔다. 지워진 대상인지는 부르는 쪽이 가린다.
+ */
+export function changeTargetHref(locale: string, entity: string, id: string): string | null {
+  switch (entity) {
+    case 'person': return personHref(locale, id)
+    case 'software': return softwareHref(locale, id)
+    case 'contract': return contractHref(locale, id)
+    case 'org': return orgHref(locale, id)
+    case 'job_role': return jobRoleHref(locale, id)
+    case 'classification': return classHref(locale, id)
+    default: return null
+  }
+}

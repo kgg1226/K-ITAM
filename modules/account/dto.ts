@@ -54,7 +54,8 @@ export type SoftwareDto = {
   can: { manage: boolean; assignManager: boolean; acceptManager: boolean }
 }
 
-export type SoftwareManagerDto = { name: string; orgName: string | null; left: boolean }
+/** `id` 는 이름과 같은 판정으로 싣는다 — 이름이 가려지면 칸째 없다(rulebook 04-ui "연결 이동") */
+export type SoftwareManagerDto = { id: string; name: string; orgName: string | null; left: boolean }
 
 /** 관리 책임자로 고를 수 있는 사람 — 로그인 계정이 이어진 재직 · 휴직자(05-questions U5-1 (다)) */
 export type ManagerCandidateDto = { id: string; name: string; orgName: string | null }
@@ -68,6 +69,8 @@ export type PendingRequestDto = {
   kind: AccountRequestKind
   /** 요청한 사람 — `software.holder` 가 이 사람에게 숨김이면 "—" */
   personName: string
+  /** 요청한 사람의 id — 이름이 보일 때만(이름 링크, step-U U-12k) */
+  personId?: string
   planId: string | null
   planName: string | null
   /** 해제 요청이 가리키는 계정 */
@@ -167,7 +170,8 @@ export type ReclaimRowDto = {
   /** SaaS 쪽에서 무엇을 지울지 알려면 필요하다. 이 목록은 관리자만 본다. */
   loginId: string | null
   status: AccountStatus
-  personId: string
+  /** 이름과 같은 판정으로 싣는다 — 소프트웨어 상세의 회수 줄에서 이름이 가려지면 id 도 없다(rulebook 04-ui "연결 이동") */
+  personId?: string
   personName: string
   /**
    * 할 일이 다르다. `HOLDER_LEFT` 는 계정을 지우고 해제하는 일,
@@ -234,6 +238,8 @@ export type SeatHolderDto = {
   planId: string | null
   /** `software.plan` 이 숨김이면 없다. */
   planName?: string | null
+  /** 이름 링크(step-U U-12k). 이름이 숨김이면 목록째 비므로 id 도 없다 */
+  personId: string
   personName: string
 }
 
@@ -309,7 +315,7 @@ export type PersonLicensesDto = {
   personName: string
   rows: PersonLicenseRowDto[]
   /** 직무 기본으로 자동 생긴 대기 요청 — "할당 요청 대기 (직무 기본)" */
-  waiting: { id: string; softwareName: string; planName?: string | null }[]
+  waiting: { id: string; softwareId: string; softwareName: string; planName?: string | null }[]
   /** 지금 직무. 이름은 `person.job` 이 보일 때만 — 숨김이면 부여 근거는 "직무 기본" 으로 적는다 */
   job: { id: string; name?: string } | null
   /** 그 직무에 기본 라이선스가 있는가 — 없으면 "기본 라이선스가 없습니다" */

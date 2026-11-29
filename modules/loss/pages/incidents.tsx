@@ -10,7 +10,7 @@ import { listIncidents } from '../service'
 import type { IncidentRowDto } from '../dto'
 import { ko } from '../locales/ko'
 import { JudgeForm } from './judge-form'
-import { assetHref } from '@/core/ui/links'
+import { assetHref, personHref } from '@/core/ui/links'
 
 /**
  * 분실 처리 — 확인 2: 관리자 판정(03-flows 8). 판정을 기다리는 것이 위, 분실 확정이 아래.
@@ -49,7 +49,7 @@ export default async function IncidentsPage(props: { params: Promise<{ locale: s
                   <td>
                     <Link href={assetHref(locale, r.assetId)} className="mono">{r.assetNo}</Link>
                     <span className="incidents__name">{r.name}</span>
-                    <span className="form-help">{r.holderName ?? '—'}</span>
+                    <span className="form-help">{r.holderId && r.holderName ? <Link href={personHref(locale, r.holderId)}>{r.holderName}</Link> : (r.holderName ?? '—')}</span>
                     {r.highConfidentiality && <span className="tag tag--warn">{ko.lossHighC}</span>}
                   </td>
                   <td><span className={`chip chip--${r.incidentStatus.toLowerCase()}`}>{ko.incidentStatus[r.incidentStatus]}</span></td>
@@ -87,7 +87,7 @@ export default async function IncidentsPage(props: { params: Promise<{ locale: s
           <ul>
             {recent.map((e) => (
               <li key={e.id}>
-                <span className="num">{showDate(e.at)}</span> · <span className="mono">{e.assetNo}</span> · {ko.lossEvent[e.type]}
+                <span className="num">{showDate(e.at)}</span> · <Link className="mono" href={assetHref(locale, e.assetId)}>{e.assetNo}</Link> · {ko.lossEvent[e.type]}
                 {' · '}{e.actor ?? ko.lossSystem}{e.note && <> — {e.note}</>}
               </li>
             ))}

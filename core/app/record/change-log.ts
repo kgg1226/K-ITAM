@@ -5,7 +5,7 @@ import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadChangeLog } from '@/core/domain/auth/policy'
 import { Forbidden, Invalid } from '@/core/domain/errors'
-import { SEED_ACTOR, actorLabeler } from '@/core/app/account/names'
+import { SEED_ACTOR, actorLabeler, actorPersonIds } from '@/core/app/account/names'
 import { kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
 import { changeEntityWord, changeTypeWord } from '@/core/domain/change-words'
 import { viewChange, type ChangeItem, type ChangeSummary } from '@/core/domain/change-diff'
@@ -36,10 +36,17 @@ export type ChangeRowDto = {
   entity: string
   label: string | null
   action: ChangeAction
-  /** 수행자 표시 — "이름 (이메일)" · "알 수 없음 (앞 8자)" · "시스템"(screens.md "수행자 표시"). ID 는 보내지 않는다. */
+  /** 수행자 표시 — "이름 (이메일)" · "알 수 없음 (앞 8자)" · "시스템"(screens.md "수행자 표시"). 계정 id 는 보내지 않는다. */
   actor: string
+  /** 수행자 계정에 이어진 사람 — 이름이 임직원 상세로 가는 링크(03-decisions 13-51). 이어진 사람이 없거나 시드 · 시스템이면 없다 */
+  actorPersonId?: string
   source: string
   hasDetail: boolean
+  /**
+   * 대상으로 가는 링크의 id(step-U 연결 이동 표 "변경 이력의 대상"). 상세 화면이 있는 대상 종류이고 그 대상이 지워지지 않았을 때만
+   * — 지운 기록(`action: DELETE`)이 있으면 글자로 둔다. 행을 펼치면 보이는 `entityId` 와 같은 값이다
+   */
+  targetId?: string
   /** 관리 책임자 자격으로 한 일인가 — `after.byManager`(03-flows 21 "기록", 단계 U-5). 화면이 "관리 책임자" 꼬리표를 붙인다 */
   byManager: boolean
   /** 어느 화면에서 했나 — `after.path`(예: "소프트웨어 상세 › 할당·해제 요청"). 없으면 null */
@@ -135,6 +142,12 @@ function actorOf(actor: (id: string | null) => string, r: { actorId: string | nu
   return r.source === SEED_SOURCE ? SEED_ACTOR : actor(r.actorId)
 }
 
+/** 수행자 이름 링크의 사람 id(13-51) — 시드 줄 · 수행자 없음 · 이어진 사람이 없는 계정은 칸이 없다 */
+function actorPersonOf(persons: Map<string, string>, r: { actorId: string | null; source: string }): { actorPersonId?: string } {
+  const pid = r.source !== SEED_SOURCE && r.actorId ? persons.get(r.actorId) : undefined
+  return pid ? { actorPersonId: pid } : {}
+}
+
 export type ChangeFilter = {
   /** 대상 종류 — 하나 또는 여럿(R-36 — 한 기록은 대상 종류가 하나라 늘 OR) */
   entity?: string | readonly string[]
@@ -213,7 +226,8 @@ export async function listChanges(ctx: Ctx, f: ChangeFilter = {}): Promise<Chang
     orderBy: { at: 'desc' },
     take: Math.min(f.limit ?? 100, 500),
   })
-  const actor = await actorLabeler(rows.map((r) => r.actorId))
+  const [actor, persons] = await Promise.all([actorLabeler(rows.map((r) => r.actorId)), actorPersonIds(rows.map((r) => r.actorId))])
+  const live = await liveTargets(rows)
   return rows.map((r) => ({
     id: r.id,
     at: r.at.toISOString(),
@@ -222,11 +236,28 @@ export async function listChanges(ctx: Ctx, f: ChangeFilter = {}): Promise<Chang
     label: r.label,
     action: r.action as ChangeAction,
     actor: actorOf(actor, r),
+    ...actorPersonOf(persons, r),
     source: r.source,
     hasDetail: r.before !== null || r.after !== null,
     ...managerMark(r.after),
     summary: viewChange(r.entity, r.before, r.after).summary,
+    ...(live.has(`${r.entity}:${r.entityId}`) ? { targetId: r.entityId } : {}),
   }))
+}
+
+/** 상세 화면이 있는 대상 종류 — rulebook 04-ui 주소 함수 표 "변경 이력의 대상"(`changeTargetHref`)과 같은 목록 */
+const LINKABLE_ENTITIES = ['person', 'software', 'contract', 'org', 'job_role', 'classification']
+
+/** 이 행들 가운데 링크를 걸 대상 — 상세가 있는 종류이고 지운 기록이 없는 것(`entity:entityId`) */
+async function liveTargets(rows: { entity: string; entityId: string }[]): Promise<Set<string>> {
+  const want = rows.filter((r) => LINKABLE_ENTITIES.includes(r.entity))
+  if (want.length === 0) return new Set()
+  const gone = await prisma.changeLog.findMany({
+    where: { action: 'DELETE', entity: { in: LINKABLE_ENTITIES }, entityId: { in: [...new Set(want.map((r) => r.entityId))] } },
+    select: { entity: true, entityId: true },
+  })
+  const dead = new Set(gone.map((g) => `${g.entity}:${g.entityId}`))
+  return new Set(want.map((r) => `${r.entity}:${r.entityId}`).filter((k) => !dead.has(k)))
 }
 
 /** `after` 에 적힌 관리 책임자 표시와 경로(03-flows 21). 다른 모양이면 없는 것으로 본다. */
@@ -240,7 +271,7 @@ export async function getChange(ctx: Ctx, id: string): Promise<ChangeDetailDto |
   if (!canReadChangeLog(ctx)) throw new Forbidden()
   const r = await prisma.changeLog.findUnique({ where: { id } })
   if (!r) return null
-  const actor = await actorLabeler([r.actorId])
+  const [actor, persons] = await Promise.all([actorLabeler([r.actorId]), actorPersonIds([r.actorId])])
   return {
     id: r.id,
     at: r.at.toISOString(),
@@ -250,6 +281,7 @@ export async function getChange(ctx: Ctx, id: string): Promise<ChangeDetailDto |
     label: r.label,
     action: r.action as ChangeAction,
     actor: actorOf(actor, r),
+    ...actorPersonOf(persons, r),
     source: r.source,
     hasDetail: r.before !== null || r.after !== null,
     ...managerMark(r.after),

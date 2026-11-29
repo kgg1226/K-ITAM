@@ -9,6 +9,7 @@ import { showDate } from '@/core/ui/date'
 import { PageHead } from '@/core/ui/page-head'
 import { findOpenAuditRound, listAuditRounds } from '../service'
 import { ko } from '../locales/ko'
+import { assetHref, personHref } from '@/core/ui/links'
 import { AuditControls, CheckButton, OpenRoundForm } from './audit-actions'
 
 /**
@@ -64,8 +65,8 @@ export default async function AuditPage(props: {
               <tbody>
                 {items.map((i) => (
                   <tr key={i.id} className={`audit__row--${i.status.toLowerCase()}`}>
-                    <td><span className="mono">{i.assetNo}</span> <span>{i.name}</span></td>
-                    <td>{i.holderName ?? '—'}</td>
+                    <td><Link className="mono" href={assetHref(locale, i.assetId)}>{i.assetNo}</Link> <span>{i.name}</span></td>
+                    <td>{i.holderId && i.holderName ? <Link href={personHref(locale, i.holderId)}>{i.holderName}</Link> : (i.holderName ?? '—')}</td>
                     <td>
                       {i.status === 'PENDING' ? (run ? <CheckButton itemId={i.id} /> : <span className="tag">{ko.auditStatus[i.status]}</span>) : (
                         <span className="tag">{ko.auditStatus[i.status]}{i.checkedAt && ` · ${showDate(i.checkedAt)}`}</span>
@@ -89,8 +90,8 @@ export default async function AuditPage(props: {
                 <tbody>
                   {r.items.map((i) => (
                     <tr key={i.id}>
-                      <td><span className="mono">{i.assetNo}</span> <span>{i.name}</span></td>
-                      <td>{i.holderName ?? '—'}</td>
+                      <td><Link className="mono" href={assetHref(locale, i.assetId)}>{i.assetNo}</Link> <span>{i.name}</span></td>
+                      <td>{i.holderId && i.holderName ? <Link href={personHref(locale, i.holderId)}>{i.holderName}</Link> : (i.holderName ?? '—')}</td>
                       <td>
                         {i.status === 'MISSING' ? (
                           <>

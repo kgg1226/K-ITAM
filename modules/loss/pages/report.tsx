@@ -4,7 +4,8 @@ import { PageHead } from '@/core/ui/page-head'
 import { getReportTarget } from '../service'
 import { ko } from '../locales/ko'
 import { ReportForm } from './report-form'
-import { assetHref } from '@/core/ui/links'
+import Link from 'next/link'
+import { assetHref, personHref } from '@/core/ui/links'
 
 /**
  * 분실 신고 — 확인 1: 사용자 재확인(03-flows 8). 자산 상세의 "분실 신고" 가 여기로 온다.
@@ -24,8 +25,9 @@ export default async function ReportPage(props: {
       <PageHead title={ko.reportTitle} desc={ko.reportHelp} />
       <div className="card">
         <dl>
-          <dt>{ko.lossColAsset}</dt><dd><span className="mono">{a.assetNo}</span> {a.name}</dd>
-          <dt>{ko.colHolder}</dt><dd>{a.holderName ?? '—'}</dd>
+          <dt>{ko.lossColAsset}</dt><dd><Link className="mono" href={assetHref(locale, a.assetId)}>{a.assetNo}</Link> {a.name}</dd>
+          <dt>{ko.colHolder}</dt>
+          <dd>{a.holderId && a.holderName ? <Link href={personHref(locale, a.holderId)}>{a.holderName}</Link> : (a.holderName ?? '—')}</dd>
         </dl>
       </div>
       <ReportForm assetId={a.assetId} back={assetHref(locale, a.assetId)} />

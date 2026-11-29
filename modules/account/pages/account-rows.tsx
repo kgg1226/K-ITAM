@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { BulkBar } from '@/core/ui/bulk-bar'
@@ -8,7 +8,7 @@ import { showDate } from '@/core/ui/date'
 import type { AccountDto, JobRolePickDto } from '../dto'
 import { ko } from '../locales/ko'
 import { JobRolePick } from './job-role-pick'
-import { sharedAccountsHref } from '@/core/ui/links'
+import { personHref, sharedAccountsHref, softwareHref } from '@/core/ui/links'
 
 type PlanOpt = { id: string; softwareId: string; name: string }
 
@@ -54,6 +54,12 @@ function byPlan(rows: AccountDto[], plans: PlanOpt[], heads?: Record<string, Rea
  * @param planHeads 플랜 묶음 머리에 덧붙일 것(플랜 id → 조각) — 소프트웨어 상세가 좌석 · 갱신 · 근거를 그려 넘긴다
  *   (`cost` 의 정보라 이 모듈은 모른다, 13-34). 받은 플랜은 계정이 없어도 묶음 머리를 보인다.
  */
+/** 사람 이름 — id 가 있으면 임직원 상세로(step-U 연결 이동 표). 이름과 id 는 서버가 같은 판정으로 싣는다 */
+function nameLink(locale: string, id: string | null, name: string | null): ReactNode {
+  if (!name) return '—'
+  return id ? <Link href={personHref(locale, id)}>{name}</Link> : name
+}
+
 export function AccountRows({
   rows, plans, canWrite, showPerson, showSoftware = true, groupByPlan = false, jobRoles, readOnly = false, planHeads,
 }: {
@@ -76,12 +82,13 @@ export function AccountRows({
    * 누른 자리를 **바로** 바꿔 보여준다. 서버 왕복을 기다리면 체크가 잠깐 되돌아가
    * 눌리지 않은 것처럼 보인다. 실패하면 원래대로 돌린다.
    */
-  const [patched, setPatched] = useState<Record<string, Partial<AccountDto>>>({})
+  // 덧칠은 그것을 칠한 때의 서버 값(`key`)에 묶는다 — 서버 값이 새로 오면 그리는 자리에서 버려진다. 그러지 않으면 다른 곳에서
+  // 바뀐 값을 가린다. 효과(useEffect)에서 지우면 한 번 더 그리게 되어 React 가 막는다(react-hooks/set-state-in-effect)
   const rowsKey = rows.map((r) => `${r.id}:${r.version}`).join(',')
-  useEffect(() => {
-    // 서버 값이 새로 오면 덧칠을 지운다. 그러지 않으면 다른 곳에서 바뀐 값을 가린다.
-    setPatched({})
-  }, [rowsKey])
+  const [paint, setPaint] = useState<{ key: string; map: Record<string, Partial<AccountDto>> }>({ key: rowsKey, map: {} })
+  const patched = paint.key === rowsKey ? paint.map : {}
+  const setPatched = (f: (prev: Record<string, Partial<AccountDto>>) => Record<string, Partial<AccountDto>>) =>
+    setPaint((prev) => ({ key: rowsKey, map: f(prev.key === rowsKey ? prev.map : {}) }))
 
   async function patch(a: AccountDto, body: Record<string, unknown>) {
     setBusy(a.id)
@@ -250,17 +257,17 @@ export function AccountRows({
             {a.isShared ? (
               <>
                 <span className="tag tag--quiet">{ko.shared}</span>
-                <span className="accounts__responsible">{a.sharedAccountResponsibleName ?? '—'}</span>
+                <span className="accounts__responsible">{nameLink(locale, a.sharedAccountResponsibleId, a.sharedAccountResponsibleName)}</span>
               </>
             ) : (
               <>
-                {a.personName ?? '—'}
+                {nameLink(locale, a.personId, a.personName)}
                 {a.reclaim === 'HOLDER_LEFT' && <span className="accounts__left"> {ko.personLeftMark}</span>}
               </>
             )}
           </td>
         )}
-        {showSoftware && <td>{a.softwareName}</td>}
+        {showSoftware && <td><Link href={softwareHref(locale, a.softwareId)}>{a.softwareName}</Link></td>}
         <td className="accounts__login">{a.loginId ?? '—'}</td>
         <td>{a.planName ?? (a.planId === null ? ko.noPlanOption : '—')}</td>
         <td className="accounts__status">{statusTags(a)}</td>
@@ -309,11 +316,11 @@ export function AccountRows({
             {a.isShared ? (
               <>
                 <span className="tag tag--quiet">{ko.shared}</span>
-                <span className="accounts__responsible">{a.sharedAccountResponsibleName ?? '—'}</span>
+                <span className="accounts__responsible">{nameLink(locale, a.sharedAccountResponsibleId, a.sharedAccountResponsibleName)}</span>
               </>
             ) : (
               <>
-                <span className="accounts__name">{a.personName ?? '—'}</span>
+                <span className="accounts__name">{nameLink(locale, a.personId, a.personName)}</span>
                 {/* 이메일은 `person.email` 이 보일 때만 온다 — 없으면 이름만(07-permissions) */}
                 {a.personEmail && <span className="accounts__email"> · {a.personEmail}</span>}
               </>
@@ -322,7 +329,7 @@ export function AccountRows({
           </td>
         )}
         {showPerson && <td>{a.isShared ? '—' : (a.personJob ?? '—')}</td>}
-        {showSoftware && <td>{a.softwareName}</td>}
+        {showSoftware && <td><Link href={softwareHref(locale, a.softwareId)}>{a.softwareName}</Link></td>}
         <td className="accounts__login">
           {a.loginId ?? '—'}
           {/* 사용자 칸이 없는 표(자기 계정만 보는 사람)는 꼬리표를 여기에 단다 */}
