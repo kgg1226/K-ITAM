@@ -34,7 +34,7 @@ export type LoginResultDto = 'SUCCESS' | 'FAIL' | 'BLOCKED'
 export type LoginLogRowDto = {
   id: string
   at: string
-  /** 계정 이메일. 등록되지 않은 아이디면 가린 값(`@` 앞 3글자 + `***` — 03-decisions 13-30). 입력한 원문은 싣지 않는다 */
+  /** 계정 이메일. 실패·거부면 입력한 값(attemptedId). */
   account: string | null
   ip: string
   result: LoginResultDto

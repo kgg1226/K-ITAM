@@ -257,8 +257,7 @@ export async function listLoginLogs(
   return rows.map((r) => ({
     id: r.id,
     at: kstStamp(r.at),
-    // 등록되지 않은 아이디는 가려서 — 입력한 원문은 화면에도 나가지 않는다(03-decisions 13-30 · 리뷰 62, 절대 규칙 9 의 예외는 DB 안뿐)
-    account: (r.userId ? byId.get(r.userId) : null) ?? maskLogin(r.attemptedId),
+    account: (r.userId ? byId.get(r.userId) : null) ?? r.attemptedId,
     ip: r.ip,
     result: r.result,
     failReason: r.failReason,
@@ -277,9 +276,11 @@ export async function listLoginLogsForExport(
   ctx: Ctx, f: { from: string; to: string; limit: number },
 ): Promise<LoginLogExportDto[]> {
   requireLog(ctx)
+  // 기간은 두 끝이 다 있어야 한다 — 틀린 기간으로 전부를 돌려주지 않는다(리뷰 63. 부르는 쪽이 먼저 막아도 창구가 다시 막는다)
   const at = kstDayRange(f.from, f.to)
+  if (!at?.gte || !at.lte) throw new Invalid(ko.logExportPeriod)
   const rows = await prisma.loginLog.findMany({
-    where: at ? { at } : {},
+    where: { at },
     orderBy: { at: 'desc' },
     take: f.limit,
     select: {

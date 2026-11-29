@@ -42,7 +42,7 @@ describe('시드가 남긴 줄 — 수행자 "시스템(초기 자료)"(03-decis
     // 사용자 종류는 열거값의 축(user · role → Role)으로 화면의 말 — 내보내기 파일은 원값(03-decisions 13-27)
     expect(row!.summary).toEqual({ kind: 'text', text: '사용자 종류 최고 관리자 · 비밀번호 변경 필요 예' })
     expect((await getChange(admin, row!.id))!.actor).toBe('시스템(초기 자료)')
-    const csv = JSON.stringify(await listChangesForExport(admin, { entity: 'user', limit: 10 }, { mask: false }))
+    const csv = JSON.stringify(await listChangesForExport(admin, { entity: 'user', from: '2000-01-01', to: '2099-12-31', limit: 10 }, { mask: false }))
     expect(csv).toContain('시스템(초기 자료)')
     expect(csv).toContain('SUPERADMIN')
     const stored = await prisma.changeLog.findUniqueOrThrow({ where: { id: row!.id } })

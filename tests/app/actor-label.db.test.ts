@@ -14,7 +14,8 @@ import { showDate } from '@/core/ui/date'
 
 /** 즉시 내보내기의 변경 이력 칸 · 줄을 한 글자로 — 들어 있는 값만 본다(파일 모양은 evidence 시험이 본다) */
 async function exportText(ctx: Parameters<typeof listChangesForExport>[0], f: ChangeFilter = {}, mask = false): Promise<string> {
-  const r = await listChangesForExport(ctx, { ...f, limit: 50_000 }, { mask })
+  // 내보내기 창구는 기간의 두 끝을 요구한다(리뷰 63) — 이 시험들은 넓은 기간으로 부른다
+  const r = await listChangesForExport(ctx, { from: '2000-01-01', to: '2099-12-31', ...f, limit: 50_000 }, { mask })
   return [r.header, ...r.rows].map((row) => row.join(',')).join('\n')
 }
 

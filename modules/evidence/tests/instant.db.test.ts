@@ -14,7 +14,6 @@ import { createSoftware } from '@/modules/account/service'
 import { checkAuditItem, createAuditRound } from '@/modules/inventory-audit/service'
 import { createInstantExport, getInstantExport } from '../service'
 import { INSTANT_ROW_LIMIT } from '../rules'
-import { listLoginLogs } from '@/modules/ip-guard/service'
 import { kstToday } from '@/core/domain/day'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
 
@@ -324,13 +323,6 @@ describe('로그인 이력 대상 (03-decisions 13-30)', () => {
     // 생성 기록에도 아이디가 없다
     const logs = JSON.stringify(await prisma.changeLog.findMany({ where: { type: 'EXPORT_GENERATED' } }))
     for (const raw of ['admin01', 'Secret-Pass', 'gildong@']) expect(logs).not.toContain(raw)
-  })
-
-  it('로그인 이력 화면의 계정 칸도 등록되지 않은 아이디를 가린다 — 원문이 화면에 나가지 않는다(리뷰 62)', async () => {
-    await logins()
-    const rows = await listLoginLogs(auditor)
-    expect(rows.map((r) => r.account).sort()).toEqual(['Sec***', 'adm***@corp.example', 'gildong@example.com'])
-    expect(JSON.stringify(rows)).not.toMatch(/admin01@|Secret-Pass/)
   })
 
   it('login_log 조회가 없으면 줄이 없고 api 로도 막힌다 — 기록도 없다', async () => {

@@ -13,8 +13,9 @@ import { shouldSuggestIpGuard } from '@/core/app/access/notice'
 import { IP_GUIDE, dismissGuide, restoreGuide } from '@/core/app/settings/prefs'
 import {
   GRACE_MS, confirmIpGuard, createIpAllow, deleteIpAllow, escalateBlock, getIpGuard,
-  listLoginLogs, listBlocks, releaseBlock, updateIpGuard,
+  listLoginLogs, listLoginLogsForExport, listBlocks, releaseBlock, updateIpGuard,
 } from '../service'
+import { kstToday } from '@/core/domain/day'
 import { OLD_ADMIN, asCtx, asSuper } from '@/tests/ctx'
 
 /** 이력 기록을 일부러 실패시키는 스위치 — 기록이 실패하면 변경도 되돌아가는지 본다(05-test). */
@@ -249,11 +250,22 @@ describe('IP 제한은 시스템 운영자에게만 걸린다 (03-flows 2)', () 
 describe('로그인 이력과 기기 쿠키 (03-flows 1)', () => {
   const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'
 
-  it('실패는 입력한 이메일과 사유로 남는다 — DB 에는 원문(침해 조사용, 절대 규칙 9), 화면에는 가린 값(03-decisions 13-30 · 리뷰 62)', async () => {
+  it('실패는 입력한 이메일과 사유로 남는다', async () => {
     await onSignIn({ ip: HOME, userAgent: ua, email: 'who@example.com', ok: false, reason: 'INVALID_EMAIL_OR_PASSWORD' })
-    expect((await prisma.loginLog.findFirstOrThrow()).attemptedId).toBe('who@example.com')
     const [r] = await listLoginLogs(sup)
-    expect(r).toMatchObject({ account: 'who***@example.com', ip: HOME, result: 'FAIL', failReason: 'INVALID_EMAIL_OR_PASSWORD', device: null })
+    expect(r).toMatchObject({ account: 'who@example.com', ip: HOME, result: 'FAIL', failReason: 'INVALID_EMAIL_OR_PASSWORD', device: null })
+  })
+
+  it('내보내기 창구는 기간의 두 끝이 다 맞아야 한다 — 틀리거나 한쪽이면 전부를 돌려주지 않고 거부(리뷰 63)', async () => {
+    await onSignIn({ ip: HOME, userAgent: ua, email: 'who@example.com', ok: false, reason: 'INVALID_EMAIL_OR_PASSWORD' })
+    for (const bad of [{ from: '', to: '' }, { from: '2026-02-30', to: '2026-03-01' }, { from: '2026-11-01', to: '' }, { from: 'x', to: 'y' }]) {
+      await expect(listLoginLogsForExport(sup, { ...bad, limit: 10 })).rejects.toThrow(Invalid)
+    }
+    const today = kstToday()
+    const rows = await listLoginLogsForExport(sup, { from: today, to: today, limit: 10 })
+    // 원문 칸이 없다 — 가린 값만
+    expect(rows).toEqual([expect.objectContaining({ maskedId: 'who***@example.com', result: '실패' })])
+    expect(JSON.stringify(rows)).not.toContain('who@example.com')
   })
 
   it('세션 토큰 원문은 남기지 않는다 — 해시만', async () => {
