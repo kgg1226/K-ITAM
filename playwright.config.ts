@@ -19,6 +19,9 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: 'http://localhost:3000',
+    // 변경 api 는 같은 출처만 받는다(07-permissions, 03-decisions 13-46). 브라우저가 아닌 api 호출(page.request)은 Origin 을 싣지 않으므로
+    // 원장 주소를 싣는다 — 브라우저가 보내는 요청에는 같은 값이 실린다. browser.newContext 로 따로 만든 묶음은 스스로 싣는다
+    extraHTTPHeaders: { origin: 'http://localhost:3000' },
     locale: 'ko-KR',
     timezoneId: 'Asia/Seoul',
     launchOptions: {
