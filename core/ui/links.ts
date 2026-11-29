@@ -27,8 +27,11 @@ const seg = (id: string) => encodeURIComponent(id)
 
 /** 임직원 상세 */
 export const personHref = (locale: string, id: string) => at(locale, `/people/${seg(id)}`)
-/** 임직원 목록 — 조직(하위 조직까지, 03-decisions 13-44) · 직무로 거를 수 있다 */
-export const peopleHref = (locale: string, q: { orgId?: string; jobRoleId?: string } = {}) => at(locale, '/people', q)
+/**
+ * 임직원 목록 — 조직(하위 조직까지, 03-decisions 13-44) · 직무로 거를 수 있다. 소속 인원 숫자에서 갈 때는 `status: 'CURRENT'`
+ * (퇴사 제외 — 13-53)를 함께 실어 숫자와 건수를 맞춘다
+ */
+export const peopleHref = (locale: string, q: { orgId?: string; jobRoleId?: string; status?: 'CURRENT' } = {}) => at(locale, '/people', q)
 
 // ── 자산 ──────────────────────────────────────────────
 

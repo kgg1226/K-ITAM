@@ -120,3 +120,14 @@ export async function findAccountsByLogin(values: (string | null | undefined)[])
 
 /** 로그인 아이디를 견줄 꼴 — 앞뒤 빈칸을 떼고 소문자로 */
 export const normalLogin = (v: string) => v.trim().toLowerCase()
+
+/**
+ * 수행자 계정에 이어진 사람(`user.personId`) — 수행자 이름을 임직원 상세로 잇는 링크에 쓴다(03-decisions 13-51).
+ * 화면에는 **사람 id 만** 나간다 — 계정 id 는 보내지 않는다. 이어진 사람이 없는 계정은 맵에 없다.
+ */
+export async function actorPersonIds(ids: (string | null | undefined)[]): Promise<Map<string, string>> {
+  const want = unique(ids)
+  if (want.length === 0) return new Map()
+  const rows = await prisma.user.findMany({ where: { id: { in: want }, personId: { not: null } }, select: { id: true, personId: true } })
+  return new Map(rows.map((u) => [u.id, u.personId!]))
+}

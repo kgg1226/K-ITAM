@@ -9,7 +9,7 @@ import { getCiaCriteria, listJobRoles } from '../service'
 import { ko } from '../locales/ko'
 import { CriteriaEditor } from './criteria-editor'
 import { RoleAdd, RoleEdit } from './role-editor'
-import { jobRoleHref } from '@/core/ui/links'
+import { jobRoleHref, peopleHref } from '@/core/ui/links'
 
 /**
  * 직무 및 보안 등급(screens.md, 정본 `mockup/u12/Ex09-JobGrade.png`) — **좌측 표 + 우측 수정 칸**(03-decisions ⑩ S-4, U-12e).
@@ -79,7 +79,8 @@ export default async function RoleListPage(props: {
                           {r.name}
                         </Link>
                       </th>
-                      <td className="num">{r.peopleCount}</td>
+                      {/* 인원(퇴사 제외) → 그 직무로 거른 퇴사 제외 임직원 목록(03-decisions 13-53) */}
+                      <td className="num">{r.peopleCount > 0 ? <Link href={peopleHref(locale, { jobRoleId: r.id, status: 'CURRENT' })}>{r.peopleCount}</Link> : 0}</td>
                       {/* 목록은 등급만 보인다 — 점수와 합계는 보이지 않는다(03-decisions 7-2) */}
                       <td><GradeTag grade={securityGrade(r.cia.c, r.cia.i, r.cia.a)} /></td>
                       <td className="num">{r.inheritedAssets}</td>

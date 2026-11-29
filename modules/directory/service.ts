@@ -69,6 +69,8 @@ export async function listPeople(
     orgTreeId?: string
     /** 그 직무의 사람. `person.job` 이 이 사람에게 숨김이면 무시한다(U-4 "가린 칸의 거르기는 무시") */
     jobRoleId?: string
+    /** 퇴사 제외(재직 + 휴직) — 소속 인원 숫자와 같은 범위(03-decisions 13-53). `status` 와 함께 오면 `status` 가 이긴다 */
+    current?: boolean
   } = {},
 ): Promise<PersonDto[]> {
   requireRead(ctx)
@@ -76,7 +78,7 @@ export async function listPeople(
   const job = filter.jobRoleId && canSeeField(ctx, fields.job) ? filter.jobRoleId : undefined
   const rows = await prisma.person.findMany({
     where: {
-      ...(filter.status ? { status: filter.status } : {}),
+      ...(filter.status ? { status: filter.status } : filter.current ? { status: { not: 'LEFT' as const } } : {}),
       ...(filter.orgId ? { orgId: filter.orgId } : {}),
       ...(tree ? { orgId: { in: tree } } : {}),
       ...(job ? { jobRoleId: job } : {}),
@@ -475,7 +477,8 @@ export async function listSubtreeOrgIds(ctx: Ctx, ids: string[]): Promise<string
 }
 
 /**
- * 조직 상세의 "보유 자산 n대"(03-flows 6, 03-decisions 13-44) — 그 조직과 하위 조직의 **퇴사하지 않은** 사람이 사용자인 자산, 폐기 제외.
+ * 조직 상세의 "보유 자산 n대"(03-flows 6, 03-decisions 13-44 · 13-53) — 그 조직과 하위 조직의 사람이 사용자인 자산, 폐기 제외.
+ * **퇴사한 사용자의 자산도 센다** — 회수할 자산이 숫자에서 빠지지 않게, 누르면 간 자산 목록 `?orgId=` 와 같은 집합(13-53).
  * 자산 사용자에서 나온 값이라 `asset.holder` 가 일반으로 보일 때만 준다(사람별 자산 수와 같은 공개 범위). 여러 사람의 합이라
  * 본인 예외는 없다. 숨김이면 `null` — 화면이 칸째 뺀다. 임직원 목록의 자산 수와 같은 길(`_count.assets`)로 센다.
  */
@@ -485,7 +488,7 @@ export async function countOrgAssets(ctx: Ctx, orgId: string): Promise<number | 
   const ids = await subtreeOrgIdsOf([orgId])
   if (ids.length === 0) throw new NotFound(orgId)
   const people = await prisma.person.findMany({
-    where: { orgId: { in: ids }, status: { not: 'LEFT' } },
+    where: { orgId: { in: ids } },
     select: { _count: { select: { assets: { where: { opStatus: { not: 'DISPOSED' } } } } } },
   })
   return people.reduce((sum, p) => sum + p._count.assets, 0)
@@ -686,7 +689,8 @@ export async function listJobRoles(ctx: Ctx): Promise<JobRoleDto[]> {
   requireRead(ctx)
   const [rows, inherited] = await Promise.all([
     prisma.jobRole.findMany({
-      include: { _count: { select: { people: true } } },
+      // 인원은 퇴사 제외(03-decisions 13-53) — 조직 인원과 같은 기준, 누르면 간 임직원 목록(퇴사 제외)의 건수와 같다
+      include: { _count: { select: { people: { where: { status: { not: 'LEFT' } } } } } },
       orderBy: [{ order: 'asc' }, { name: 'asc' }],
     }),
     countInheritedByRole(),

@@ -38,6 +38,7 @@ import { pageRange, sizeParam } from '@/core/domain/page-range'
 import type { FilterOp } from '@/core/domain/multi-filter'
 import { fields, holderOf, pickName } from './visibility'
 import { ko } from './locales/ko'
+import { actorPersonIds } from '@/core/app/account/names'
 
 function requireRead(ctx: Ctx) {
   if (!canReadAsset(ctx)) throw new NotFound()
@@ -415,6 +416,8 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
   // 수행자는 기록에 ID 만 있다. 이름은 여기서 한 번에 붙인다 — 화면이 찾지 않는다(screens.md "수행자 표시").
   // 이메일이 이 사람에게 숨김이면 이름만 적는다 — 이메일을 가진 directory 가 고른다(07-permissions, 단계 U-4).
   const actor = await actorLabelerFor(ctx, r.events.map((e) => e.actorId))
+  // 수행자 이름 링크 — 계정에 이어진 사람 id 만(03-decisions 13-51)
+  const persons = await actorPersonIds(r.events.map((e) => e.actorId))
   // 물려준 직무가 없는 INHERITED 는 재고 기본 등급이다 — 등록 때 기본값이 INHERITED 라 출처 칸만으로는 가를 수 없다(리뷰 R-33)
   const ciaFrom = r.ciaSource === 'INHERITED' && r.inheritedFrom
     ? { jobName: await getInheritedJobName(ctx, r.inheritedFrom, r.holderId) }
@@ -454,6 +457,7 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     events: r.events.map((e) => ({
       id: e.id, type: e.type, at: e.occurredAt.toISOString(),
       actor: actor(e.actorId), source: e.source,
+      ...(e.actorId && persons.has(e.actorId) ? { actorPersonId: persons.get(e.actorId)! } : {}),
       ...eventMark(e.after),
     })),
   }
