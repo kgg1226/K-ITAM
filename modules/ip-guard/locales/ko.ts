@@ -35,8 +35,9 @@ export const ko = {
   logTitle: '로그인 이력',
   logHelp: '로그인 성공 및 실패 내역을 기록합니다. 허용되지 않은 IP에서의 접속 시도도 함께 기록됩니다.',
   logColAt: '시각',
-  logColAccount: '계정',
-  logColIp: 'IP',
+  // 시안 Ex11 의 열 이름(03-decisions 13-42) — 등록된 계정은 "이름 · 이메일", 아니면 가린 아이디
+  logColAccount: '로그인 아이디',
+  logColIp: '출처 IP',
   logColResult: '결과',
   logColDevice: '기기',
   logResult: { SUCCESS: '성공', FAIL: '실패', BLOCKED: '거부' },
@@ -48,6 +49,20 @@ export const ko = {
   logNewDevice: '새 기기',
   logEmpty: '아직 로그인 기록이 없습니다. 누군가 로그인하면 여기에 쌓입니다.',
   logFilterLabel: '결과로 거르기',
+  // 결과 꼬리표 · 버튼 · 카드(06-glossary "로그인 이력의 결과 꼬리표", 03-decisions 13-41 · 13-42)
+  logTag: {
+    SUCCESS: '성공', WRONG_PASSWORD: '비밀번호 틀림', UNKNOWN_ID: '없는 아이디',
+    IP_NOT_ALLOWED: '허용되지 않은 IP', ACCOUNT_LOCKED: '잠긴 계정', BLOCKED: '거부',
+  },
+  logFilterName: { SUCCESS: '성공', FAIL: '비밀번호 틀림', IP_NOT_ALLOWED: '허용되지 않은 IP', ACCOUNT_LOCKED: '잠김' },
+  logCardName: {
+    SUCCESS: '성공 · 최근 7일', FAIL: '비밀번호 틀림 · 최근 7일',
+    IP_NOT_ALLOWED: '허용되지 않은 IP · 최근 7일', ACCOUNT_LOCKED: '잠긴 계정 · 최근 7일',
+  },
+  logCardsLabel: '최근 7일 로그인 시도',
+  logNote: '등록된 사용자는 이름과 이메일로 표시합니다. 등록되지 않은 아이디는 일부를 가려서 표시하며, 1년이 지나면 삭제됩니다.',
+  logExportLink: '내보내기',
+  logLimitNote: (shown: number) => `최근 ${shown}건을 보입니다.`,
   logExportPeriod: '로그인 이력을 내보내려면 기간의 시작일과 끝일이 모두 있어야 합니다.',
 
   // ── 자동 차단 ──────────────────────────────────────

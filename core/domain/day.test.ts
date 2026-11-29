@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayOf, kstDayOf, kstToday, relativeTime } from './day'
+import { dayOf, kstDayOf, kstToday, relativeTime, shiftDays } from './day'
 
 describe('dayOf · kstDayOf — 날짜 칸과 시각 칸을 가른다 (리뷰 01 R-8)', () => {
   it('dayOf 는 날짜 칸(UTC 자정 저장)을 그대로 자른다', () => {
@@ -124,5 +124,16 @@ describe('상대 시각 — 대시보드 "최근 변경"(screens.md "대시보�
     expect(relativeTime(new Date('2026-11-21T03:00:00Z'), now)).toBe('3일 전')
     expect(relativeTime(new Date('2026-11-17T01:00:00Z'), now)).toBe('7일 전')
     expect(relativeTime(new Date('2026-11-16T01:00:00Z'), now)).toBe('2026-11-16')
+  })
+})
+
+describe('n일 앞뒤 — 로그인 이력 "최근 7일"(03-decisions 13-41)', () => {
+  it('오늘 포함 7일의 첫날은 6일 앞이다 — 달 · 해 · 윤년을 넘긴다', () => {
+    expect(shiftDays('2026-11-29', -6)).toBe('2026-11-23')
+    expect(shiftDays('2026-12-03', -6)).toBe('2026-11-27')
+    expect(shiftDays('2027-01-02', -6)).toBe('2026-12-27')
+    expect(shiftDays('2028-03-01', -1)).toBe('2028-02-29')
+    expect(shiftDays('2026-11-29', 0)).toBe('2026-11-29')
+    expect(shiftDays('2026-11-29', 3)).toBe('2026-12-02')
   })
 })
