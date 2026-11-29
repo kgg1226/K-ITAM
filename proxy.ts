@@ -7,6 +7,7 @@ import { DENIED_CODE, DENIED_MESSAGE, isAllowlisted, isBlockedIp, isOutsideAllow
 import { createAutoBlock, isBurst, noteSignInAttempt } from '@/core/app/access/burst'
 import { endTooOldSession } from '@/core/app/access/session'
 import { isSessionTooOld } from '@/core/domain/auth/session'
+import { CROSS_ORIGIN_CODE, isCrossOriginWrite } from '@/core/domain/auth/origin'
 import { authText } from '@/core/locales/ko'
 
 // /api/health 는 배포가 로그인 없이 부른다(step-9). 본문은 ok/down 한 마디다.
@@ -16,6 +17,9 @@ const SIGN_IN = /^\/api\/auth\/sign-in\//
 // 강제 변경 중에도 지나갈 수 있어야 하는 경로.
 // 플래그를 내리는 api 를 여기서 막으면 변경을 마쳐도 계속 변경 화면으로 끌려온다.
 const PASSWORD_FLOW = [/\/password$/, /^\/api\/me\/password-changed$/]
+
+/** 원장 주소의 출처 — 변경 api 의 `Origin` 과 맞춘다(07-permissions "변경 api 는 같은 출처만"). 없으면 `Sec-Fetch-Site` 로만 통과 */
+const APP_ORIGIN = process.env.BETTER_AUTH_URL ?? null
 
 /**
  * 403. 화면 요청에는 글자 한 줄(screens.md "접속 차단 안내"), api 요청에는 **코드를 단 JSON** 을 준다 —
@@ -76,6 +80,15 @@ export async function proxy(req: NextRequest) {
       await createAutoBlock(ip, n, typeof body?.email === 'string' ? body.email : null)
       return denied(pathname)
     }
+  }
+
+  // 1-2 · 변경 api 는 같은 출처만(07-permissions "세션 정책", 03-decisions 13-46). 세션을 읽기 전에 — 막을 요청으로 세션을 밀지 않는다.
+  //       `SameSite=Lax` 쿠키는 같은 사이트의 다른 출처(같은 등록 도메인의 다른 서비스 · 다른 포트)를 막지 못한다. /api/auth/* 는 Better Auth 가 본다
+  if (isCrossOriginWrite({
+    method: req.method, pathname,
+    secFetchSite: req.headers.get('sec-fetch-site'), origin: req.headers.get('origin'), appOrigin: APP_ORIGIN,
+  })) {
+    return NextResponse.json({ code: CROSS_ORIGIN_CODE, message: authText.crossOrigin }, { status: 403 })
   }
 
   // 2 · 세션. 공개 경로에서도 본다 — 시스템 운영자 IP 검사는 /api/auth/* 에도 걸려야 한다.

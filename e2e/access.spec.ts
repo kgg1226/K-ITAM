@@ -25,7 +25,8 @@ const BASE = 'http://localhost:3000'
 
 /** 같은 로그인 세션으로, 출처 IP 만 바꾼 브라우저. */
 async function asIp(browser: Browser, ip: string) {
-  const ctx = await browser.newContext({ storageState: STATE, extraHTTPHeaders: { 'x-real-ip': ip } })
+  // 변경 api 는 같은 출처만 받는다(13-46) — 따로 만든 묶음에는 설정의 Origin 이 실리지 않으므로 스스로 싣는다
+  const ctx = await browser.newContext({ storageState: STATE, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   return { ctx, page: await ctx.newPage() }
 }
 
@@ -271,4 +272,32 @@ test('가입 주소는 거절된다 — 계정은 가입으로 생기지 않는�
   const signIn = await ctx.post('/api/auth/sign-in/email', { data: { email, password } })
   expect(signIn.status()).toBe(401)
   await ctx.dispose()
+})
+
+test('변경 api 는 같은 출처만 — 다른 출처 · 같은 사이트의 다른 출처 · 출처 없는 요청은 403 CROSS_ORIGIN 이고 아무것도 바뀌지 않는다(13-46)', async ({ browser, playwright, page }) => {
+  const name = `E2E 출처 ${Date.now()}`
+  const body = { data: { name, cia: { c: 1, i: 1, a: 1 } } }
+  const roles = async () => ((await (await page.request.get('/api/directory/job-roles')).json()) as { name: string }[]).map((r) => r.name)
+
+  // 다른 출처 — 로그인 쿠키가 실려도 막힌다. 세션을 읽기 전에 막으므로 까닭은 출처다
+  const evil = await browser.newContext({ storageState: STATE, extraHTTPHeaders: { origin: 'http://evil.example' } })
+  const r1 = await evil.request.post('/api/directory/job-roles', { ...body, headers: { 'sec-fetch-site': 'cross-site' } })
+  expect(r1.status()).toBe(403)
+  expect(await r1.json()).toMatchObject({ code: 'CROSS_ORIGIN' })
+  // 같은 사이트의 다른 출처(다른 포트) — SameSite=Lax 쿠키가 막지 못하는 경우
+  const r2 = await evil.request.post('/api/directory/job-roles', { ...body, headers: { origin: 'http://localhost:3001', 'sec-fetch-site': 'same-site' } })
+  expect(r2.status()).toBe(403)
+  // 조회는 출처를 보지 않는다
+  expect((await evil.request.get('/api/directory/job-roles')).status()).toBe(200)
+  await evil.close()
+
+  // 출처도 Sec-Fetch-Site 도 없는 호출(브라우저가 아님)
+  const bare = await playwright.request.newContext({ baseURL: BASE, storageState: STATE })
+  expect((await bare.post('/api/directory/job-roles', body)).status()).toBe(403)
+  await bare.dispose()
+  expect(await roles()).not.toContain(name)
+
+  // 같은 출처는 그대로 통과한다
+  expect((await page.request.post('/api/directory/job-roles', body)).status()).toBe(201)
+  expect(await roles()).toContain(name)
 })
