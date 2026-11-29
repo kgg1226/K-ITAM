@@ -91,3 +91,32 @@ export async function listAccountEmails(ids: (string | null | undefined)[]): Pro
   const rows = await prisma.user.findMany({ where: { id: { in: want } }, select: { id: true, email: true } })
   return new Map(rows.map((u) => [u.id, u.email]))
 }
+
+/** 로그인 계정의 이름과 이메일 — 로그인 이력 화면의 계정 칸("이름 · 이메일", 03-decisions 13-42). 찾은 계정만 맵에 있다. */
+export type AccountParts = { name: string; email: string }
+
+/** 로그인 이력이 로그인한 계정을 적을 때 — 이름 · 이메일을 따로 준다(화면이 "이름 · 이메일" 로 잇는다). */
+export async function listAccountParts(ids: (string | null | undefined)[]): Promise<Map<string, AccountParts>> {
+  const want = unique(ids)
+  if (want.length === 0) return new Map()
+  const rows = await prisma.user.findMany({ where: { id: { in: want } }, select: { id: true, name: true, email: true } })
+  return new Map(rows.map((u) => [u.id, { name: u.name, email: u.email }]))
+}
+
+/**
+ * 입력한 로그인 아이디가 **지금 있는 로그인 계정**인지 — 로그인 이력의 실패 줄을 "비밀번호 틀림" 과 "없는 아이디" 로 가를 때
+ * (03-decisions 13-42). 대소문자 · 앞뒤 빈칸은 가리지 않는다. 맵의 열쇠는 접은 값(`normalLogin`)이다. 이 대조는 로그인 이력
+ * 권한자의 화면에서만 한다 — 로그인 화면은 없는 아이디와 틀린 비밀번호를 같은 말로 막는다(03-flows 1).
+ */
+export async function findAccountsByLogin(values: (string | null | undefined)[]): Promise<Map<string, AccountParts>> {
+  const want = unique(values.map((v) => (v ? normalLogin(v) : null))).filter((v) => v !== '')
+  if (want.length === 0) return new Map()
+  const rows = await prisma.user.findMany({
+    where: { OR: want.map((email) => ({ email: { equals: email, mode: 'insensitive' as const } })) },
+    select: { name: true, email: true },
+  })
+  return new Map(rows.map((u) => [normalLogin(u.email), { name: u.name, email: u.email }]))
+}
+
+/** 로그인 아이디를 견줄 꼴 — 앞뒤 빈칸을 떼고 소문자로 */
+export const normalLogin = (v: string) => v.trim().toLowerCase()
