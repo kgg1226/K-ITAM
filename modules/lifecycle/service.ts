@@ -13,6 +13,7 @@ import {
   STOCK_CIA,
 } from '@/core/domain/asset/rules'
 import { dayIndex, dayOf, dayToDate, kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
+import { showDate } from '@/core/ui/date'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
 import type { SearchHit } from '@/core/slots'
 import { fileStore } from '@/core/infra/file-store'
@@ -1073,7 +1074,7 @@ export async function runWipeRequiredReminder(
     href: '/assets?status=WIPE_REQUIRED',
     dedupeKey: `WIPE_REQUIRED:${today}`,
     title: ko.wipeRemindTitle(rows.length),
-    body: [ko.wipeRemindHead(today), '', ...lines].join('\n'),
+    body: [ko.wipeRemindHead(showDate(today)), '', ...lines].join('\n'),
   })
   return { due: true, pending: rows.length, notified: id !== null }
 }

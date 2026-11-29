@@ -107,6 +107,11 @@ describe('R-14 의 다섯 — 등록돼 있고, 이어서 두 번 돌려도 결�
       ['PERSON_RETENTION', `PERSON_RETENTION:${kstToday(DUE_DAY)}`],
       ['WIPE_REQUIRED', `WIPE_REQUIRED:${kstToday(DUE_DAY)}`],
     ])
+    // 본문의 기준일은 화면 꼴(03-decisions 13-48) — 중복 방지 열쇠는 ISO 그대로
+    for (const n of s.notes) {
+      expect(n.body).toContain(`${kstToday(DUE_DAY).replaceAll('-', '/')} 기준으로`)
+      expect(n.body).not.toContain(kstToday(DUE_DAY))
+    }
     // 사람과 자산은 그대로다.
     expect(s.people).toEqual([{ email: 'left@example.com', status: 'LEFT', version: 0 }])
     expect(s.assets).toEqual([{ assetNo: 'T-1', opStatus: 'WIPE_REQUIRED', version: 0 }])

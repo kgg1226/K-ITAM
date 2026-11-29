@@ -267,21 +267,41 @@ describe('운영 상태·사용자 — 전이표로 한 단계만', () => {
     expect(await prisma.asset.count({ where: { serial: 'S-NEW' } })).toBe(0)
   })
 
-  it('이미 폐기한 자산에 "폐기" 를 다시 적으면 상태는 바뀜 없음 — 폐기 안내 오류가 아니다(리뷰 51 둘째 판)', async () => {
+  it('이미 폐기한 자산에 "폐기" 를 다시 적거나 비워 두고 바뀌는 칸이 없으면 그대로(13-49 · 03-flows 14) — 오류가 아니다', async () => {
     const a = await pc('노트북', 'S-A')
     await disposeAsset(a)
     const before = (await eventsOf(a.id)).map((e) => e.type)
-    for (const status of ['폐기', 'DISPOSED']) {
-      const id = await upload(['자산번호,운영 상태', `${a.assetNo},${status}`], su)
-      const row = (await getImportPreview(su, id)).rows[0]!
-      expect(row.errors).not.toContain(DISPOSE_NOT_IMPORTED)
+    const version = (await assetOf(a.id)).version
+    const assetLogs = await prisma.changeLog.count({ where: { entityId: a.id } })
+    // 내보낸 파일을 고치지 않고 다시 넣는 모양 — 이름 · 시리얼이 지금 값과 같고 상태는 "폐기" · 코드 · 빔
+    for (const status of ['폐기', 'DISPOSED', '']) {
+      const id = await upload(['자산번호,이름,시리얼,운영 상태', `${a.assetNo},노트북,S-A,${status}`], su)
+      const p = await getImportPreview(su, id)
+      const row = p.rows[0]!
+      expect(row.kind).toBe('UNCHANGED')
+      expect(row.errors).toEqual([])
       expect(row.action).toBeNull()
-      // 폐기한 자산을 맞히는 행은 R-35 전과 같이 "고칠 수 없습니다" 로 막힌다 — 그대로 둔다(PR #111 리뷰 51 둘째 판 답에 적음)
-      expect(row.errors).toEqual(['폐기된 자산은 고칠 수 없습니다.'])
+      expect(row.changes).toEqual([])
+      expect(p.counts).toMatchObject({ unchanged: 1, error: 0 })
       await apply(id, su)
     }
-    expect((await assetOf(a.id)).opStatus).toBe('DISPOSED')
+    // 적용해도 자산은 그대로다 — 판 · 이벤트 · 그 자산의 변경 이력이 늘지 않는다(묶음 기록만 남는다)
+    const after = await assetOf(a.id)
+    expect(after.opStatus).toBe('DISPOSED')
+    expect(after.version).toBe(version)
     expect((await eventsOf(a.id)).map((e) => e.type)).toEqual(before)
+    expect(await prisma.changeLog.count({ where: { entityId: a.id } })).toBe(assetLogs)
+  })
+
+  it('폐기한 자산의 행에 바뀌는 칸이 있으면 "고칠 수 없습니다" — 상태를 "폐기" 로 적어도 같다(13-49)', async () => {
+    const a = await pc('노트북', 'S-A')
+    await disposeAsset(a)
+    for (const status of ['폐기', '']) {
+      const row = (await getImportPreview(su, await upload(['자산번호,이름,운영 상태', `${a.assetNo},새 이름,${status}`], su))).rows[0]!
+      expect(row.kind).toBe('ERROR')
+      expect(row.errors).toEqual(['폐기된 자산은 고칠 수 없습니다.'])
+    }
+    expect((await assetOf(a.id)).name).toBe('노트북')
   })
 
   it('폐기한 자산에 다른 상태를 적으면 오류이고 자산은 그대로다', async () => {
@@ -291,6 +311,8 @@ describe('운영 상태·사용자 — 전이표로 한 단계만', () => {
     const row = (await getImportPreview(su, id)).rows[0]!
     expect(row.kind).toBe('ERROR')
     expect(row.errors).not.toContain(DISPOSE_NOT_IMPORTED)
+    // 바뀌는 칸이 없으니 "고칠 수 없습니다" 가 아니라 상태 오류가 보인다(13-49)
+    expect(row.errors).toEqual(['폐기된 자산은 상태를 바꿀 수 없습니다.'])
     await apply(id, su)
     expect((await assetOf(a.id)).opStatus).toBe('DISPOSED')
   })
