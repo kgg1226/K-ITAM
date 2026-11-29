@@ -315,7 +315,7 @@ export type PersonLicensesDto = {
   personName: string
   rows: PersonLicenseRowDto[]
   /** 직무 기본으로 자동 생긴 대기 요청 — "할당 요청 대기 (직무 기본)" */
-  waiting: { id: string; softwareName: string; planName?: string | null }[]
+  waiting: { id: string; softwareId: string; softwareName: string; planName?: string | null }[]
   /** 지금 직무. 이름은 `person.job` 이 보일 때만 — 숨김이면 부여 근거는 "직무 기본" 으로 적는다 */
   job: { id: string; name?: string } | null
   /** 그 직무에 기본 라이선스가 있는가 — 없으면 "기본 라이선스가 없습니다" */

@@ -2041,7 +2041,9 @@ export async function getPersonLicenses(ctx: Ctx, personId: string): Promise<Per
       basis: grantBasisOf({ inJobDefaults: defaultIds.has(a.softwareId), companyWide: a.software.companyWide }),
       canRelease: canManageAccountOf(ctx, a.software),
     })),
-    waiting: waiting.map((r) => ({ id: r.id, softwareName: r.software.name, ...(seePlan ? { planName: r.plan?.name ?? null } : {}) })),
+    waiting: waiting.map((r) => ({
+      id: r.id, softwareId: r.softwareId, softwareName: r.software.name, ...(seePlan ? { planName: r.plan?.name ?? null } : {}),
+    })),
     job: jobRoleId ? { id: jobRoleId, ...(label?.jobRoleName ? { name: label.jobRoleName } : {}) } : null,
     jobHasDefaults: defaults.length > 0,
     canEditDefaults: canManageJobGrade(ctx),

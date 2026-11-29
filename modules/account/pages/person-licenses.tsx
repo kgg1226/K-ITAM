@@ -5,7 +5,7 @@ import type { GrantBasis, PersonLicensesDto } from '../dto'
 import { ko } from '../locales/ko'
 import { AssignToPersonBlock } from './assign-to-person'
 import { PersonAccountRows } from './person-account-rows'
-import { jobRoleHref } from '@/core/ui/links'
+import { jobRoleHref, softwareHref } from '@/core/ui/links'
 
 /** 부여 근거 꼬리표 — 직무 기본은 직무 이름(보이지 않으면 "직무 기본"), 전사 공통, 개별 부여(05-questions U8-1 (가)) */
 function basisLabel(b: GrantBasis, job: PersonLicensesDto['job']): string {
@@ -34,13 +34,20 @@ export default async function PersonLicenses({ ctx, locale, subjectId }: PanelPr
           <p className="person-card__empty">{ko.personLicensesEmpty}</p>
         ) : (
           // 체크칸 · 일괄 해제 · 플랜 링크는 화면 쪽 조각(03-decisions 13-23 (나))
-          <PersonAccountRows locale={locale} rows={d.rows.map((r) => ({ ...r, basisLabel: basisLabel(r.basis, d.job) }))} />
+          <PersonAccountRows
+            locale={locale}
+            rows={d.rows.map((r) => ({
+              ...r, basisLabel: basisLabel(r.basis, d.job),
+              // 부여 근거 직무 → 직무 화면(step-U 연결 이동 표) — 직무 이름이 보일 때만
+              basisHref: r.basis === 'JOB' && d.job?.name ? jobRoleHref(locale, d.job.id) : null,
+            }))}
+          />
         )}
         {d.waiting.length > 0 && (
           <ul className="person-card__waiting" aria-label={ko.personWaiting}>
             {d.waiting.map((w) => (
               <li key={w.id}>
-                <span className="tag tag--pending">{ko.personWaiting}</span> {w.softwareName}{'planName' in w && w.planName ? ` · ${w.planName}` : ''}
+                <span className="tag tag--pending">{ko.personWaiting}</span> <Link href={softwareHref(locale, w.softwareId)}>{w.softwareName}</Link>{'planName' in w && w.planName ? ` · ${w.planName}` : ''}
               </li>
             ))}
           </ul>
