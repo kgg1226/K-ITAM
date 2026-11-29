@@ -37,3 +37,38 @@ export function Tabs({
     </nav>
   )
 }
+
+/** 화면 안의 탭 하나 — `key` 가 주소의 `?tab=` 값, `count` 는 이름 옆 건수(없으면 비움) */
+export type LinkTab = { key: string; label: string; count?: number }
+
+/**
+ * **한 화면 안의 탭**(임직원 상세 · 소프트웨어 상세 — 04-architecture "조각을 탭으로", 03-decisions 13-22 · 13-34).
+ * 탭 줄은 **링크**다 — 고른 탭이 주소(`?tab=`)에 남고 서버가 고른 탭만 그린다. 주소를 바꾸는 이동이라 ARIA 의 tablist 가
+ * 아니라 `nav` + `aria-current` 로 둔다. 위 `Tabs`(화면 묶음 사이의 이동)와 모양 · 쓰임이 달라 따로 둔다.
+ */
+export function LinkTabs({ tabs, current, href, label }: {
+  tabs: readonly LinkTab[]
+  /** 고른 탭의 `key` */
+  current: string
+  /** 탭 링크의 앞부분 — 이 화면의 경로(검색어 없이). 탭을 바꾸면 그 화면의 다른 칸(`?edit=` 등)은 닫힌다 */
+  href: string
+  /** 탭 줄의 이름(화면 읽기 프로그램용) */
+  label: string
+}) {
+  return (
+    <nav className="tabs tabs--panels" aria-label={label}>
+      {tabs.map((t) => (
+        <Link
+          key={t.key}
+          href={`${href}?tab=${t.key}`}
+          scroll={false}
+          className={t.key === current ? 'tabs__on' : undefined}
+          aria-current={t.key === current ? 'page' : undefined}
+        >
+          {t.label}
+          {t.count !== undefined && <span className="tabs__count">{t.count}</span>}
+        </Link>
+      ))}
+    </nav>
+  )
+}
