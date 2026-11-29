@@ -5,6 +5,8 @@ export type IncidentRowDto = {
   assetNo: string
   name: string
   holderName: string | null
+  /** 사용자 이름 링크(step-U U-12k) — lifecycle 이 이름과 같은 판정으로 낼 때만 */
+  holderId?: string | null
   incidentStatus: 'SUSPECT_LOST' | 'INVESTIGATING' | 'LOST'
   auditUnchecked: boolean
   /** 기밀성 등급 3 이면 체크리스트의 개인정보·기밀 확인을 먼저 한다. */
@@ -31,4 +33,6 @@ export type ReportTargetDto = {
   assetNo: string
   name: string
   holderName: string | null
+  /** 사용자 이름 링크 — 이름과 같은 판정으로 */
+  holderId?: string | null
 }

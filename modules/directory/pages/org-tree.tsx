@@ -10,7 +10,7 @@ import { ko } from '../locales/ko'
 import { accountHolderRef, assetHolderRef, fields } from '../visibility'
 import { OrgAdd, OrgDetail } from './org-editor'
 import { flattenOrgs } from './org-rows'
-import { assetListHref, orgHref, personHref } from '@/core/ui/links'
+import { assetListHref, orgHref, peopleHref, personHref } from '@/core/ui/links'
 
 /**
  * 조직 관리(screens.md, 정본 `mockup/u12/Ex07-Org.png`) — **좌측 조직도 + 우측 상세**(03-decisions ⑩ S-4, U-12e).
@@ -72,7 +72,9 @@ export default async function OrgTreePage(props: {
                   .map((m) => ({ id: m.id, name: m.name }))}
                 assetCount={assetCount}
                 // 하위 조직까지 거른 자산 목록(03-decisions 13-44) — 숫자와 건수가 같다
-                assetsHref={assetListHref(locale, { orgId: picked.node.id })} />
+                assetsHref={assetListHref(locale, { orgId: picked.node.id })}
+                // 하위 조직까지 · 퇴사 제외로 거른 임직원 목록(13-44 · 13-53) — 구성원 숫자와 건수가 같다
+                membersHref={peopleHref(locale, { orgId: picked.node.id, status: 'CURRENT' })} />
               {/* 위 층 모듈의 요약(소프트웨어 월 환산)은 조각으로 받는다 — 이 화면(층 0)은 그 모듈을 모른다 */}
               <Panels ctx={ctx} place="org.summary" locale={locale} subjectId={picked.node.id} />
               <Members

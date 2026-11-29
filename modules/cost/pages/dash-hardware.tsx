@@ -29,6 +29,7 @@ export default async function DashHardware({ ctx, locale }: PanelProps) {
   }
   return (
     <CostCard
+      locale={locale}
       id="cost-hw"
       title={d.hwTitle}
       basis={d.basis(showDate(c.period))}

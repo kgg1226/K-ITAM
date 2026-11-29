@@ -183,7 +183,8 @@ describe('라이선스 사용자 이름(software.holder) — 공개하면 이름
     await open({ 'software.holder': { general: true, manager: true } })
     const after = await reload()
     const holders = await listSeatHolders(after, sw.id)
-    expect(holders).toEqual([{ planId: sw.plans[0]!.id, planName: '표준', personName: '남의사람' }])
+    // 이름 링크의 id 는 이름과 함께 온다(step-U U-12k) — 숨김이면 위처럼 목록째 비어 id 도 없다
+    expect(holders).toEqual([{ planId: sw.plans[0]!.id, planName: '표준', personId: other.id, personName: '남의사람' }])
     expect(JSON.stringify(holders)).not.toContain('login')
     expect(await listAccounts(after, { softwareId: sw.id })).toEqual([])
   })

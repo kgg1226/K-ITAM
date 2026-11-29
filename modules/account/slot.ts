@@ -1,5 +1,5 @@
 import type { ManagedItem, Slot } from '@/core/slots'
-import { canManageAccount, canReadSoftware } from '@/core/domain/auth/policy'
+import { canManageAccount, canReadSoftware, canSeeField } from '@/core/domain/auth/policy'
 import { fields } from './visibility'
 
 // 층 1 — 원장을 들고 있다. classification·directory(층 0)만 참조한다.
@@ -17,6 +17,9 @@ export const slot: Slot = {
     const [sw, shared] = await Promise.all([listManagedSoftware(ctx, personIds), listManagedShared(ctx, personIds)])
     const out = new Map<string, ManagedItem[]>()
     for (const [pid, list] of sw) {
+      // 관리 책임자 이름(`software.manager`)이 이 사람에게 보이는 맡음만 — 임직원 상세의 "관리하는 소프트웨어 n개" 에 가려진 맡음이
+      // 새지 않게(step-U U-12k). 최고 관리자 · 본인(설정 화면)은 늘 보인다
+      if (!canSeeField(ctx, fields.manager, { managerId: pid })) continue
       out.set(pid, list.map((s) => ({ kind: 'software' as const, id: s.id, label: s.name, href: `/software/${s.id}` })))
     }
     for (const [pid, list] of shared) {

@@ -1,5 +1,7 @@
 // 이 모듈이 가진 정보의 공개 범위 선언(07-permissions "정보 공개 범위" 기본값 표, 단계 U-4).
 // slot.ts 가 core 에 넘기고, core 가 최고 관리자 설정 › 정보 공개 범위에 모아 그린다. 판정은 policy.canSeeField 다.
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { canSeeField } from '@/core/domain/auth/policy'
 import type { FieldSpec } from '@/core/domain/auth/visibility'
 
 export const fields = {
@@ -34,3 +36,12 @@ export const fields = {
     defaults: { general: false, manager: true },
   },
 } as const satisfies Record<string, FieldSpec>
+
+/**
+ * 관리 책임자로 거르기(`?managerId=`, step-U U-12k). 관리 책임자 이름(`software.manager`)이 보이지 않는 사람에게는 무시한다 —
+ * 가린 칸의 거르기를 무시하는 U-4 규칙과 같다(rulebook 04-ui "연결 이동"). 그 사람이 본인이면 관리 책임자 열을 따른다.
+ */
+export function managerFilterOf(ctx: Ctx, managerId: string | undefined): string | undefined {
+  if (!managerId) return undefined
+  return canSeeField(ctx, fields.manager, { managerId }) ? managerId : undefined
+}

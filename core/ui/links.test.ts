@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  accountListHref, assetEditHref, assetHref, assetListHref, assetNewHref, classHref, contractEditHref, contractHref,
-  contractListHref, contractNewHref, jobRoleHref, orgHref, peopleHref, personHref, sharedAccountsHref, softwareHref,
-  softwareListHref,
+  accountListHref, assetEditHref, assetHref, assetListHref, assetNewHref, changeTargetHref, classHref, contractEditHref,
+  contractHref, contractListHref, contractNewHref, jobRoleHref, orgHref, peopleHref, personHref, sharedAccountsHref,
+  softwareHref, softwareListHref,
 } from './links'
 
 describe('연결 이동 주소(rulebook 04-ui "연결 이동")', () => {
@@ -50,5 +50,24 @@ describe('연결 이동 주소(rulebook 04-ui "연결 이동")', () => {
 
   it('id 의 특수 문자는 주소 마디 안에 가둔다 — 경로가 갈라지지 않는다', () => {
     expect(personHref('ko', 'a/b?c')).toBe('/ko/people/a%2Fb%3Fc')
+  })
+
+  it('걸러진 목록의 새 조건 — 관리 책임자 · 조직 · 직무 · 소프트웨어(U-12k 둘째 PR)', () => {
+    expect(assetListHref('ko', { managerId: 'p1', status: ['IN_USE', 'IN_STOCK'] })).toBe('/ko/assets?managerId=p1&status=IN_USE&status=IN_STOCK')
+    expect(softwareListHref('ko', { managerId: 'p1' })).toBe('/ko/software?managerId=p1')
+    expect(peopleHref('ko', { orgId: 'o1' })).toBe('/ko/people?orgId=o1')
+    expect(peopleHref('ko', { jobRoleId: 'r1' })).toBe('/ko/people?jobRoleId=r1')
+    expect(peopleHref('ko', { orgId: 'o1', status: 'CURRENT' })).toBe('/ko/people?orgId=o1&status=CURRENT')
+    expect(accountListHref('ko', { softwareId: 's1', view: 'all' })).toBe('/ko/accounts?softwareId=s1&view=all')
+  })
+
+  it('변경 이력의 대상 — 상세가 있는 종류만 주소, 그 밖은 null', () => {
+    expect(changeTargetHref('ko', 'person', 'p1')).toBe('/ko/people/p1')
+    expect(changeTargetHref('ko', 'software', 's1')).toBe('/ko/software/s1')
+    expect(changeTargetHref('ko', 'contract', 'c1')).toBe('/ko/contracts/c1')
+    expect(changeTargetHref('ko', 'org', 'o1')).toBe('/ko/settings/org?org=o1')
+    expect(changeTargetHref('ko', 'job_role', 'r1')).toBe('/ko/settings/job-roles?role=r1')
+    expect(changeTargetHref('ko', 'classification', 'k1')).toBe('/ko/settings/classification?class=k1')
+    for (const e of ['license_plan', 'software_account', 'app_setting', 'user']) expect(changeTargetHref('ko', e, 'x')).toBeNull()
   })
 })

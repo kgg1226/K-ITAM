@@ -27,7 +27,7 @@ import type {
   JobDefaultRequestsDto, JobDefaultsDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PersonLicensesDto, PlanDto, ReclaimRowDto,
   RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareDto, SoftwareType,
 } from './dto'
-import { fields } from './visibility'
+import { fields, managerFilterOf } from './visibility'
 
 function requireRead(ctx: Ctx) {
   // 없는 것과 권한 없는 것을 구분해 응답하지 않는다 — 04-architecture.
@@ -147,7 +147,7 @@ const NO_SEATS = { used: 0, members: 0 }
  * `managerLeft` — 맡은 사람이 퇴사해 **관리 책임자 재지정이 필요한** 소프트웨어만(05-questions U5-7 (나)). 회수 대기에 넣지 않고
  * 목록에서 거른다 — 하드웨어 자산의 같은 거르기와 같다(02-data-model).
  */
-export type SoftwareFilter = { type?: SoftwareType; q?: string; managerLeft?: boolean }
+export type SoftwareFilter = { type?: SoftwareType; q?: string; managerLeft?: boolean; managerId?: string }
 
 /** 관리 책임자 · 이관 대기를 읽는 모양 — 목록과 상세가 같이 쓴다. */
 const MANAGER_INCLUDE = {
@@ -177,7 +177,9 @@ function managerPart(ctx: Ctx, r: ManagerRow): Pick<SoftwareDto, 'manager' | 'ma
   if (!canSeeField(ctx, fields.manager, r) && !can.acceptManager) return { can }
   return {
     can,
-    manager: r.manager ? { name: r.manager.name, orgName: r.manager.org?.name ?? null, left: r.manager.status === 'LEFT' } : null,
+    manager: r.manager && r.managerId
+      ? { id: r.managerId, name: r.manager.name, orgName: r.manager.org?.name ?? null, left: r.manager.status === 'LEFT' }
+      : null,
     managerPending: r.managerPending ? { name: r.managerPending.name } : null,
   }
 }
@@ -212,6 +214,7 @@ export async function listSoftware(ctx: Ctx, f: SoftwareFilter = {}): Promise<So
           }
         : {}),
       ...(f.managerLeft ? { manager: { status: 'LEFT' as const } } : {}),
+      ...(managerFilterOf(ctx, f.managerId) ? { managerId: f.managerId } : {}),
     },
     include: {
       plans: { orderBy: [{ order: 'asc' }, { name: 'asc' }] },
@@ -691,7 +694,7 @@ export async function listSeatHolders(ctx: Ctx, softwareId: string): Promise<Sea
   if (!canSeeField(ctx, fields.holder)) return []
   const rows = await prisma.softwareAccount.findMany({
     where: { softwareId, isShared: false, personId: { not: null }, status: { not: 'RELEASED' } },
-    select: { planId: true, plan: { select: { name: true, order: true } }, person: { select: { name: true } } },
+    select: { planId: true, plan: { select: { name: true, order: true } }, person: { select: { id: true, name: true } } },
     orderBy: [{ plan: { order: 'asc' } }, { person: { name: 'asc' } }],
     take: 1000,
   })
@@ -699,6 +702,7 @@ export async function listSeatHolders(ctx: Ctx, softwareId: string): Promise<Sea
   return rows.map((r) => ({
     planId: r.planId,
     ...(seePlan ? { planName: r.plan?.name ?? null } : {}),
+    personId: r.person!.id,
     personName: r.person!.name,
   }))
 }
@@ -1850,6 +1854,7 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
       id: r.id,
       kind: r.kind as AccountRequestKind,
       personName: seeName ? r.person.name : '—',
+      ...(seeName ? { personId: r.personId } : {}),
       planId: r.planId,
       planName: seePlan ? r.plan?.name ?? null : null,
       account: r.account ? { planName: seePlan ? r.account.plan?.name ?? null : null, loginId: r.account.loginId } : null,
@@ -1864,7 +1869,7 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
     reclaims: reclaims.map((r): ReclaimRowDto => ({
       accountId: r.id, version: r.version, softwareName: sw.name, planName: r.plan?.name ?? null,
       loginId: r.loginId, status: r.status as AccountStatus,
-      personId: r.person!.id, personName: seeName ? r.person!.name : '—', reason: 'HOLDER_LEFT',
+      ...(seeName ? { personId: r.person!.id } : {}), personName: seeName ? r.person!.name : '—', reason: 'HOLDER_LEFT',
     })),
     mine: mine.map((r): MyRequestDto => ({
       id: r.id, kind: r.kind as AccountRequestKind, status: r.status as AccountRequestStatus,
@@ -2036,7 +2041,9 @@ export async function getPersonLicenses(ctx: Ctx, personId: string): Promise<Per
       basis: grantBasisOf({ inJobDefaults: defaultIds.has(a.softwareId), companyWide: a.software.companyWide }),
       canRelease: canManageAccountOf(ctx, a.software),
     })),
-    waiting: waiting.map((r) => ({ id: r.id, softwareName: r.software.name, ...(seePlan ? { planName: r.plan?.name ?? null } : {}) })),
+    waiting: waiting.map((r) => ({
+      id: r.id, softwareId: r.softwareId, softwareName: r.software.name, ...(seePlan ? { planName: r.plan?.name ?? null } : {}),
+    })),
     job: jobRoleId ? { id: jobRoleId, ...(label?.jobRoleName ? { name: label.jobRoleName } : {}) } : null,
     jobHasDefaults: defaults.length > 0,
     canEditDefaults: canManageJobGrade(ctx),

@@ -111,6 +111,7 @@ export async function listEolAssets(
       name: a.name,
       // 사용자는 lifecycle 이 걸러서 낸다(05-questions U4-4) — 숨김이면 칸째 뺀다
       ...('holderName' in a ? { holderName: a.holderName } : {}),
+      ...('holderId' in a ? { holderId: a.holderId } : {}),
       // 릴리스를 앞세운다. 수집한 라벨이 있으면 그것을 쓴다(03-flows 7).
       osLabel: hit?.label ?? `${a.osProduct} ${a.osRelease}`,
       osProduct: a.osProduct,

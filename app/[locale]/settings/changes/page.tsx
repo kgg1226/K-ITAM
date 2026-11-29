@@ -1,8 +1,10 @@
+import Link from 'next/link'
 // 변경 이력. 목록은 최소 정보만 내려보내고, 상세는 고른 한 건만 더 읽는다.
 // 자바스크립트를 쓰지 않는다 — 펼치기도 링크로 처리한다.
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canExport } from '@/core/domain/auth/policy'
 import { exportChangesHref } from '@/core/ui/export-pick'
+import { changeTargetHref, personHref } from '@/core/ui/links'
 import { countChangesByEntity, getChange, listChanges } from '@/core/app/record/change-log'
 import { common } from '@/core/locales/ko'
 import { PageHead } from '@/core/ui/page-head'
@@ -33,6 +35,12 @@ function SummaryText({ s }: { s: ChangeSummary | null }) {
       {s.more > 0 ? ` 외 ${s.more}` : ''}
     </>
   )
+}
+
+/** 변경 이력 행의 대상 이름 — 상세가 있고 지워지지 않은 대상이면 그 상세로 가는 링크 */
+function TargetName({ locale, row }: { locale: string; row: { entity: string; label: string | null; targetId?: string } }) {
+  const go = row.targetId ? changeTargetHref(locale, row.entity, row.targetId) : null
+  return go ? <Link href={go}>{row.label}</Link> : <>{row.label}</>
 }
 
 export default async function ChangesPage(props: {
@@ -128,7 +136,8 @@ export default async function ChangesPage(props: {
                     <tr key={r.id} className={open ? 'is-open' : undefined}>
                       <td className="changes__num">{showDate(r.at, { time: true })}</td>
                       <td>
-                        {r.actor}
+                        {/* 수행자 이름 → 임직원 상세(이어진 사람이 있을 때, 03-decisions 13-51) */}
+                        {r.actorPersonId ? <Link href={personHref(locale, r.actorPersonId)}>{r.actor}</Link> : r.actor}
                         {/* 관리 책임자 자격으로 한 일 — 꼬리표와 경로(03-flows 21 "기록", 단계 U-5) */}
                         {r.byManager && <span className="tag tag--quiet">관리 책임자</span>}
                         {r.path && <small className="changes__path">{r.path}</small>}
@@ -137,7 +146,8 @@ export default async function ChangesPage(props: {
                       <td><span className="tag changes__work">{changeTypeWord(r.type)}</span></td>
                       <td>
                         <span className="changes__kind">{changeEntityWord(r.entity)}</span>
-                        {r.label ? <> · {r.label}</> : null}
+                        {/* 대상 → 그 상세(step-U 연결 이동 표). 상세가 없는 종류 · 지워진 대상은 글자 */}
+                        {r.label ? <> · <TargetName locale={locale} row={r} /></> : null}
                       </td>
                       {/* 변경 내용 한 줄 — core 가 전 · 후를 견줘 만든다(03-decisions 13-25) */}
                       <td className="changes__summary"><SummaryText s={r.summary} /></td>

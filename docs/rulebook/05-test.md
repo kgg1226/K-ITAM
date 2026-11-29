@@ -82,6 +82,7 @@
 | 서버가 만든 문구의 날짜(03-decisions 13-48 · design-system "날짜") — 오류 문구(환율 고시 · 결제의 귀속 달 · 파기 보유기간)와 알림 제목 · 본문(만료 묶음 · 보유기간 경과 · 초기화 필요 · 월간 내보내기 · 관리 책임자 처리)에 `yyyy/mm/dd`(달은 `yyyy/mm`, 시각은 `yyyy/mm/dd HH:mm`)로 들어가고 ISO(`2026-11-29`) 꼴이 없음. 저장되는 값(변경 이력 라벨 · 비용 행 메모 · 환율 출처)은 ISO 그대로 | 각 모듈의 `service.db.test.ts` · `jobs.db.test.ts` | 테스트 DB | 커밋 전 |
 | 폐기한 자산과 맞는 가져오기 행(03-decisions 13-49 · 03-flows 14) — 바뀌는 칸 없음 + 상태 빔 · "폐기" 는 그대로(`UNCHANGED`)이고 적용해도 이벤트 · 이력이 늘지 않음 · 바뀌는 칸이 있으면 "폐기된 자산은 고칠 수 없습니다." · 다른 상태면 "폐기된 자산은 상태를 바꿀 수 없습니다." | `modules/integrity/tests/service.db.test.ts` | 테스트 DB | 커밋 전 |
 | 연결 이동 주소 한 곳(rulebook 04-ui "연결 이동", step-U U-12k) — 화면 파일(`modules/*/pages` · `core/ui` · `app/[locale]`)에 `/people/${…}` · `/assets/${…}` · `/software/${…}` · `/contracts/${…}` · 목록 질의(`/assets?` 등) · 골라진 화면 질의(`/settings/org?` 등) · 상대 경로(`people/${…}`) 글자가 없음(주석 줄 · `/api/` 빼고, 잡을 모양 · 잡지 않을 모양을 정규식부터 확인), `core/ui/links.ts` 의 주소 모양(언어 · 질의 배열 · 빈 값 빼기) | `tests/arch/links.test.ts` · `core/ui/links.test.ts` | 없음 | 저장할 때마다 |
+| 연결 이동의 가려진 이름(step-U U-12k 완료 조건 3) — 이름에 싣는 id 는 이름과 같은 판정(자산 사용자 · 소프트웨어 관리 책임자), 관리 책임자 거르기 · 맡음 숫자는 이름을 볼 수 없으면 무시 · 없음, 임직원 목록 조직(하위 포함) · 직무(보일 때만), 변경 이력 대상은 상세가 있고 지워지지 않은 것만 | `tests/app/links.db.test.ts` | DB | 저장할 때마다 |
 | 스키마 제약 (CHECK·부분 인덱스) | `tests/schema/` | 테스트 DB | 마이그레이션을 건드릴 때 |
 | 브라우저 경로 | `e2e/` | 테스트 DB | 배포 전 |
 

@@ -1,7 +1,9 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState, type ReactNode } from 'react'
+import Link from 'next/link'
+import { useParams, useRouter } from 'next/navigation'
+import { personHref } from '@/core/ui/links'
 import { showDate } from '@/core/ui/date'
 import type { PendingRequestDto, ReclaimRowDto, RequestBoxDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -16,6 +18,12 @@ async function send(url: string, method: string, body: unknown): Promise<string 
 type Plan = { id: string; name: string }
 
 /** 요청 한 줄의 처리 — 할당이면 플랜 · 로그인 아이디 · 좌석 소비를, 자기 요청이면 사유를 받는다(05-questions U5-5, 03-decisions 8-4). */
+/** 사람 이름 — id 가 오면(이름이 보일 때만) 임직원 상세로(step-U 연결 이동 표 "할당 요청") */
+function Who({ id, name }: { id?: string; name: string }): ReactNode {
+  const locale = (useParams().locale as string) ?? 'ko'
+  return id ? <Link href={personHref(locale, id)}>{name}</Link> : name
+}
+
 function PendingRow({ r, plans }: { r: PendingRequestDto; plans: Plan[] }) {
   const router = useRouter()
   const [open, setOpen] = useState<'APPROVE' | 'REJECT' | null>(null)
@@ -46,7 +54,7 @@ function PendingRow({ r, plans }: { r: PendingRequestDto; plans: Plan[] }) {
       {/* 직무 기본 라이선스로 시스템이 만든 요청(03-decisions 7-9) — 직무 이름 · 직무 지정일은 person.job 이 보일 때만(U8-3) */}
       {r.source === 'JOB_DEFAULT' && <span className="tag tag--pending">{ko.jobDefaultTag}</span>}
       <span className="req-row__who">
-        {r.personName}
+        <Who id={r.personId} name={r.personName} />
         {r.job && <small className="req-row__job"> ({ko.jobDefaultWho(r.job.name, r.job.assignedOn && showDate(r.job.assignedOn))})</small>}
         {r.kind === 'ASSIGN' ? (r.planName ? ` · ${r.planName}` : '') : r.account ? ` · ${r.account.planName ?? ''} ${r.account.loginId ?? ''}` : ''}
         {r.reason && <small> — {r.reason}</small>}
@@ -108,7 +116,7 @@ function ReclaimRow({ r }: { r: ReclaimRowDto }) {
     <li className="req-row">
       <span className="tag">{ko.handleRelease}</span>
       <span className="tag tag--quiet">{ko.reclaimTag}</span>
-      <span className="req-row__who">{r.personName}{r.planName ? ` · ${r.planName}` : ''} {r.loginId ?? ''}</span>
+      <span className="req-row__who"><Who id={r.personId} name={r.personName} />{r.planName ? ` · ${r.planName}` : ''} {r.loginId ?? ''}</span>
       <span className="req-row__actions">
         <button type="button" className="btn btn--sm" disabled={busy} onClick={release}>{ko.handleRelease}</button>
       </span>

@@ -11,7 +11,7 @@ import { ContractActions } from './contract-actions'
 import { PaymentBlock } from './payment-block'
 import { AttachmentPanel } from '@/modules/lifecycle/ui'
 import { amount, rate, won } from '@/core/domain/money-view'
-import { contractEditHref, contractListHref } from '@/core/ui/links'
+import { assetHref, contractEditHref, contractListHref, softwareHref } from '@/core/ui/links'
 
 export default async function ContractDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
@@ -116,7 +116,10 @@ export default async function ContractDetailPage(props: {
               ? '—'
               : contract.targets.map((t) => (
                   <span key={`${t.kind}-${t.targetId}`} className="tag tag--quiet">
-                    {t.label}
+                    {/* 대상 → 그 상세(step-U 연결 이동 표). 지워진 대상은 이름이 비어 글자로 */}
+                    {t.name
+                      ? <Link href={t.kind === 'ASSET' ? assetHref(locale, t.targetId) : softwareHref(locale, t.targetId)}>{t.label}</Link>
+                      : t.label}
                   </span>
                 ))}
           </dd>

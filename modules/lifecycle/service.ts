@@ -38,6 +38,7 @@ import { pageRange, sizeParam } from '@/core/domain/page-range'
 import type { FilterOp } from '@/core/domain/multi-filter'
 import { fields, holderOf, pickName } from './visibility'
 import { ko } from './locales/ko'
+import { actorPersonIds } from '@/core/app/account/names'
 
 function requireRead(ctx: Ctx) {
   if (!canReadAsset(ctx)) throw new NotFound()
@@ -101,6 +102,8 @@ export type AssetFilter = {
    * 화면은 `asset` 수정 권한에게만 거르기를 보인다.
    */
   managerLeft?: boolean
+  /** 그 사람이 관리 책임자인 자산만(임직원 상세 "관리하는 자산 n개" 에서 옴, step-U U-12k). 공개 범위 표에 없는 칸이라 늘 건다 */
+  managerId?: string
   /**
    * 분실 필터 버튼(03-decisions 13-2) — 사고 상태가 `NONE` 이 아닌 자산(분실 의심 · 조사 중 · 분실). 의심 단계부터 보여야 놓치지 않는다.
    */
@@ -202,6 +205,7 @@ function where(f: AssetFilter, searchSerial: boolean): Prisma.AssetWhereInput {
     ...(f.orgId ? { holder: { orgId: f.orgId } } : {}),
     ...(f.auditUnchecked ? { auditUnchecked: true } : {}),
     ...(f.managerLeft ? { manager: { status: 'LEFT' as const } } : {}),
+    ...(f.managerId ? { managerId: f.managerId } : {}),
     ...(warranty ? { warrantyUntil: warranty } : {}),
     ...(eol ? { eolUntil: eol } : {}),
     ...(f.q
@@ -243,7 +247,9 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
     return {
       id: r.id, assetNo: r.assetNo, name: r.name,
       classPath: r.classId ? (paths.get(r.classId) ?? '') : '',
-      ...pickName(holderOf(ctx, r)),
+      classId: r.classId,
+      // 이름과 id 를 한 판정으로 — 가린 줄은 둘 다 없다(rulebook 04-ui "연결 이동")
+      ...holderOf(ctx, r),
       opStatus: r.opStatus as OpStatus,
       incidentStatus: r.incidentStatus as IncidentStatus,
       auditUnchecked: r.auditUnchecked,
@@ -410,6 +416,8 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
   // 수행자는 기록에 ID 만 있다. 이름은 여기서 한 번에 붙인다 — 화면이 찾지 않는다(screens.md "수행자 표시").
   // 이메일이 이 사람에게 숨김이면 이름만 적는다 — 이메일을 가진 directory 가 고른다(07-permissions, 단계 U-4).
   const actor = await actorLabelerFor(ctx, r.events.map((e) => e.actorId))
+  // 수행자 이름 링크 — 계정에 이어진 사람 id 만(03-decisions 13-51)
+  const persons = await actorPersonIds(r.events.map((e) => e.actorId))
   // 물려준 직무가 없는 INHERITED 는 재고 기본 등급이다 — 등록 때 기본값이 INHERITED 라 출처 칸만으로는 가를 수 없다(리뷰 R-33)
   const ciaFrom = r.ciaSource === 'INHERITED' && r.inheritedFrom
     ? { jobName: await getInheritedJobName(ctx, r.inheritedFrom, r.holderId) }
@@ -440,13 +448,16 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
       ),
     ],
     // 관리 책임자 이름은 공개 범위 표에 없다 — 목록 그 자체처럼 늘 보인다(07-permissions "정보 공개 범위")
-    manager: r.manager ? { name: r.manager.name, orgName: r.manager.org?.name ?? null, left: r.manager.status === 'LEFT' } : null,
+    manager: r.manager && r.managerId
+      ? { id: r.managerId, name: r.manager.name, orgName: r.manager.org?.name ?? null, left: r.manager.status === 'LEFT' }
+      : null,
     // 확인 전까지 머리에 "이관 대기 — {이름}" 을 함께 보인다(screens.md "소프트웨어 상세" — 자산 상세도 같다)
     managerPending: r.managerPending ? { name: r.managerPending.name } : null,
     can: { write, assignManager: canAssignManager(ctx), acceptManager: canAcceptManager(ctx, r) },
     events: r.events.map((e) => ({
       id: e.id, type: e.type, at: e.occurredAt.toISOString(),
       actor: actor(e.actorId), source: e.source,
+      ...(e.actorId && persons.has(e.actorId) ? { actorPersonId: persons.get(e.actorId)! } : {}),
       ...eventMark(e.after),
     })),
   }

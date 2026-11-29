@@ -51,7 +51,10 @@ async function reportable(ctx: Ctx, assetId: string) {
 /** 신고 확인 화면에 다시 보여 줄 자산. */
 export async function getReportTarget(ctx: Ctx, assetId: string): Promise<ReportTargetDto> {
   const a = await reportable(ctx, assetId)
-  return { assetId: a.id, assetNo: a.assetNo, name: a.name, holderName: a.holderName ?? null }
+  return {
+    assetId: a.id, assetNo: a.assetNo, name: a.name, holderName: a.holderName ?? null,
+    ...('holderId' in a ? { holderId: a.holderId } : {}),
+  }
 }
 
 export async function reportLoss(ctx: Ctx, input: { assetId: string; reason: string }): Promise<void> {
@@ -91,6 +94,7 @@ export async function listIncidents(ctx: Ctx): Promise<{
     name: a.name,
     // `asset.holder` 가 숨김이면 lifecycle 이 빼서 준다(loss 조회만 받은 사람) — 화면은 "—" 로 그린다
     holderName: a.holderName ?? null,
+    ...('holderId' in a ? { holderId: a.holderId } : {}),
     incidentStatus: a.incidentStatus as IncidentRowDto['incidentStatus'],
     auditUnchecked: a.auditUnchecked,
     highConfidentiality: a.ciaC >= 3,

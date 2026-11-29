@@ -8,6 +8,8 @@ export type AuditItemDto = {
   assetNo: string
   name: string
   holderName: string | null
+  /** 사용자 이름 링크(step-U U-12k) — lifecycle 이 이름과 같은 판정으로 낼 때만 */
+  holderId?: string | null
   status: AuditStatus
   checkedAt: string | null
   /** 유예 마감. 미확인(MISSING)일 때만. */

@@ -19,7 +19,7 @@ import { ko } from '../locales/ko'
 import { amount, won } from '@/core/domain/money-view'
 import { fields } from '../visibility'
 import { seatSum } from '@/core/domain/seat'
-import { contractHref, contractNewHref, softwareHref, softwareListHref } from '@/core/ui/links'
+import { accountListHref, contractHref, contractNewHref, personHref, softwareHref, softwareListHref } from '@/core/ui/links'
 
 /** 탭 넷(03-decisions 13-34) — 처음 열면 계정 탭 */
 type TabKey = 'overview' | 'accounts' | 'contracts' | 'history'
@@ -123,7 +123,7 @@ export default async function SoftwareDetailPage(props: {
         // 소프트웨어 수정 · 삭제는 더 보기(⋯) — 누르면 주소가 바뀌고 머리 아래에 그 칸이 열린다
         more={more}
       >
-        <ManagerHead software={software} candidates={candidates} />
+        <ManagerHead software={software} candidates={candidates} locale={locale} />
       </PageHead>
 
       {opening && <SoftwareEdit software={software} mode={opening} closeHref={base} listHref={softwareListHref(locale)} />}
@@ -139,7 +139,10 @@ export default async function SoftwareDetailPage(props: {
             <div>
               <dt>{ko.colUsersSeats}</dt>
               <dd className="num">
-                {seats.kind === 'limited' ? `${seats.used} / ${seats.total}` : `${seats.members} / ${ko.seatUnlimited}`}
+                {/* 이용 좌석 → 이 소프트웨어로 거른 계정 관리(step-U 연결 이동 표) */}
+                <Link href={accountListHref(locale, { softwareId: software.id, view: 'all' })}>
+                  {seats.kind === 'limited' ? `${seats.used} / ${seats.total}` : `${seats.members} / ${ko.seatUnlimited}`}
+                </Link>
               </dd>
             </div>
           )}
@@ -233,7 +236,7 @@ export default async function SoftwareDetailPage(props: {
               <ul className="costs__rank">
                 {holders.map((h, i) => (
                   <li key={`${h.planId ?? '-'}:${i}`}>
-                    <span>{h.personName}</span>
+                    <span><Link href={personHref(locale, h.personId)}>{h.personName}</Link></span>
                     {h.planName && <span className="tag tag--quiet">{h.planName}</span>}
                   </li>
                 ))}
