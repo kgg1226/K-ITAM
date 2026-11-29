@@ -440,7 +440,9 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
       ),
     ],
     // 관리 책임자 이름은 공개 범위 표에 없다 — 목록 그 자체처럼 늘 보인다(07-permissions "정보 공개 범위")
-    manager: r.manager ? { name: r.manager.name, orgName: r.manager.org?.name ?? null, left: r.manager.status === 'LEFT' } : null,
+    manager: r.manager && r.managerId
+      ? { id: r.managerId, name: r.manager.name, orgName: r.manager.org?.name ?? null, left: r.manager.status === 'LEFT' }
+      : null,
     // 확인 전까지 머리에 "이관 대기 — {이름}" 을 함께 보인다(screens.md "소프트웨어 상세" — 자산 상세도 같다)
     managerPending: r.managerPending ? { name: r.managerPending.name } : null,
     can: { write, assignManager: canAssignManager(ctx), acceptManager: canAcceptManager(ctx, r) },

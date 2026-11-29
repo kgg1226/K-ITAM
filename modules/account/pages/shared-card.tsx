@@ -85,8 +85,9 @@ function SharedTransferBox({ account, people }: { account: AccountDto; people: P
  * 접근 가능자 명단은 시점마다 쌓이고 지난 명단을 덮어쓰지 않으므로 같은 사람이 여러 번 나온다(03-flows 11).
  */
 export function SharedCard({
-  account, people, records, candidates,
+  account, people, records, candidates, locale,
 }: {
+  locale: string
   account: AccountDto
   people: PersonOpt[]
   records: AccessRecordDto[]
@@ -136,11 +137,14 @@ export function SharedCard({
       <ManagerHead
         base={`/api/account/accounts/${account.id}/responsible`}
         view={{
-          manager: account.sharedAccountResponsibleName ? { name: account.sharedAccountResponsibleName, orgName: null, left: false } : null,
+          manager: account.sharedAccountResponsibleName
+            ? { id: account.sharedAccountResponsibleId ?? undefined, name: account.sharedAccountResponsibleName, orgName: null, left: false }
+            : null,
           managerPending: shared.pending,
           can: { assignManager: shared.can.assignManager, acceptManager: shared.can.acceptManager },
         }}
         candidates={candidates}
+        locale={locale}
       />
       {shared.can.acceptManager && <SharedTransferBox account={account} people={people} />}
 

@@ -12,9 +12,13 @@ import {
   countAccountsForExport, countReclaimPending, getAssignChoices, getRequestBox, getSoftware, listAccounts, listAccountsForExport, listManagedShared, listManagedSoftware, listManagerCandidates,
   listPlanBriefs, listReclaimPending, listRecentSeatChanges, listSeatFacts, listSeatHolders, listSoftware, listSoftwareNames,
 } from './service'
+import { managerFilterOf } from './visibility'
 
 /** 소프트웨어 목록. 플랜별 좌석까지 들어 있다. 계약 대상 고르기와 현황 화면이 쓴다. */
 export { listSoftware }
+
+/** 관리 책임자 거르기가 이 사람에게 걸리는가 — 현황 화면이 결과 문장에 쓴다(목록과 같은 판정) */
+export { managerFilterOf }
 
 /** 소프트웨어 한 건. 계약 목록이 대상 이름을 보여줄 때 쓴다. */
 export { getSoftware }

@@ -2,7 +2,8 @@ import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canManageAccount, canSeeField } from '@/core/domain/auth/policy'
 import { dayClass, dayText } from '@/core/domain/day'
-import { getAssignChoices, listSoftware, type SoftwareType } from '@/modules/account/reads'
+import { getAssignChoices, listSoftware, managerFilterOf, type SoftwareType } from '@/modules/account/reads'
+import { uuidOrUndefined } from '@/core/http/page-guard'
 import { AssignBlock, SoftwareNew } from '@/modules/account/ui'
 import { getTargetCosts } from '../service'
 import { addMonths, monthOf, renewSoon, RENEW_SOON_DAYS } from '../rules'
@@ -19,7 +20,7 @@ import { ko } from '../locales/ko'
 import { common } from '@/core/locales/ko'
 import { won } from '@/core/domain/money-view'
 import { fields } from '../visibility'
-import { softwareHref, softwareListHref } from '@/core/ui/links'
+import { accountListHref, personHref, softwareHref, softwareListHref } from '@/core/ui/links'
 
 const TYPES: SoftwareType[] = ['SAAS', 'INTERNAL', 'PACKAGE']
 /** 필터 버튼(03-decisions 13-3, 05-questions U12-2 (가)) — 전체(값 없음) · 갱신 임박 · 좌석 초과 · 좌석 한도 도달 · 빈 좌석 많음 */
@@ -28,12 +29,14 @@ type State = 'renew' | 'over' | 'full' | 'idle'
  * 필터 버튼은 여럿 고른다(R-36) — `state=over&state=idle`, 묶음 `stateOp=and`(한 소프트웨어가 여러 상태를 함께 가질 수 있다).
  * `assign` 은 우측 할당 영역을 연 소프트웨어(S-7) — 여닫기를 주소가 맡아 거르기를 바꿔도 열린 채 남는다.
  */
-type Query = { type?: string; q?: string; managerLeft?: string; state?: QueryValue; stateOp?: QueryValue; new?: string; assign?: string }
+type Query = {
+  type?: string; q?: string; managerLeft?: string; managerId?: string; state?: QueryValue; stateOp?: QueryValue; new?: string; assign?: string
+}
 
 /** 거르기 조건을 그대로 든 검색 문자열 — 등록 폼 · 할당 영역을 열고 닫아도 거른 목록이 그대로다. */
 function keepQuery(q: Query): string {
-  const { type, q: search, managerLeft, state, stateOp, new: open, assign } = q
-  return appendKeep(new URLSearchParams(), { type, q: search, managerLeft, state, stateOp, new: open, assign }).toString()
+  const { type, q: search, managerLeft, managerId, state, stateOp, new: open, assign } = q
+  return appendKeep(new URLSearchParams(), { type, q: search, managerLeft, managerId, state, stateOp, new: open, assign }).toString()
 }
 
 function withQuery(path: string, q: Query): string {
@@ -77,6 +80,8 @@ export default async function SoftwareListPage(props: {
   const showCost = canSeeField(ctx, fields.amount)
   const canWrite = canManageAccount(ctx)
   const thisMonth = monthOf(kstToday())
+  // 관리 책임자로 거르기(임직원 상세 "관리하는 소프트웨어 n개" 에서 옴) — 이름이 보이지 않으면 service 가 무시한다
+  const managerId = managerFilterOf(ctx, uuidOrUndefined(q.managerId))
 
   const [all, choices] = await Promise.all([
     listSoftware(ctx, {
@@ -84,6 +89,7 @@ export default async function SoftwareListPage(props: {
       q: q.q?.trim() || undefined,
       // 관리 책임자 재지정 필요 — 맡은 사람이 퇴사한 소프트웨어만(05-questions U5-7 (나)). 관리하는 사람에게만 보인다
       managerLeft: canWrite && q.managerLeft === '1' ? true : undefined,
+      managerId,
     }),
     // 고를 사람은 한 번만 읽는다 — 행마다 읽지 않는다.
     canWrite ? getAssignChoices(ctx) : Promise.resolve(null),
@@ -126,11 +132,12 @@ export default async function SoftwareListPage(props: {
     { labels: states.map((v) => stateLabel[v]), op: stateOp },
     { subject: ko.sentenceType, labels: type ? [ko.softwareType[type]] : [], op: 'or' },
     { labels: canWrite && q.managerLeft === '1' ? [ko.managerLeftFilter] : [], op: 'or' },
+    { subject: ko.sentenceManager, labels: managerId ? [all.find((s) => s.manager?.id === managerId)?.manager?.name ?? ko.managerPicked] : [], op: 'or' },
     { subject: ko.sentenceSearch, labels: q.q?.trim() ? [`"${q.q.trim()}"`] : [], op: 'or' },
   ], rows.length)
 
   // ── 요약 카드(S-3) — 필터 버튼과 같은 줄(`all`)을 센다. 누르면 그 버튼만 고른 목록 ──
-  const base: Query = { type: q.type, q: q.q, managerLeft: q.managerLeft, assign: q.assign }
+  const base: Query = { type: q.type, q: q.q, managerLeft: q.managerLeft, managerId, assign: q.assign }
   const onlyState = (v: State) => withQuery(listPath, { ...base, state: v })
   const sums = all.map((s) => seatSum(s.plans))
   const seatTotals = sums.reduce(
@@ -189,7 +196,7 @@ export default async function SoftwareListPage(props: {
       {offered.length > 0 && (
         <StatusFilter
           path={listPath} param="state" selected={states} op={stateOp} overlappable label={ko.softwareTitle}
-          keep={{ type: q.type, q: q.q, managerLeft: q.managerLeft, assign: q.assign }}
+          keep={{ type: q.type, q: q.q, managerLeft: q.managerLeft, managerId, assign: q.assign }}
           items={[
             { value: null, label: ko.filterAll, count: all.length },
             ...offered.map((v) => ({ value: v, label: stateLabel[v], count: countOf(v) })),
@@ -199,7 +206,7 @@ export default async function SoftwareListPage(props: {
 
       {/* 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1) */}
       <AutoFilter className="software__filter" label={ko.softwareTitle}>
-        <HiddenKeep keep={{ state: states, stateOp: states.length > 0 && stateOp === 'and' ? 'and' : undefined, assign: q.assign }} />
+        <HiddenKeep keep={{ state: states, stateOp: states.length > 0 && stateOp === 'and' ? 'and' : undefined, managerId, assign: q.assign }} />
         <div>
           <label htmlFor="type">{ko.colType}</label>
           <select id="type" name="type" defaultValue={q.type ?? ''}>
@@ -259,7 +266,7 @@ export default async function SoftwareListPage(props: {
                             {/* 종류 · "책임자 {이름}" — 정보 공개 범위 software.manager(screens.md "소프트웨어 현황", 단계 U-5) */}
                             <p className="software__sub">
                               {ko.softwareType[s.type]}
-                              {s.manager && <> · {ko.managerShort} {s.manager.name}</>}
+                              {s.manager && <> · {ko.managerShort} <Link href={personHref(locale, s.manager.id)}>{s.manager.name}</Link></>}
                               {s.manager?.left && <span className="tag tag--warn">{ko.managerLeftFilter}</span>}
                             </p>
                           </div>
@@ -270,7 +277,8 @@ export default async function SoftwareListPage(props: {
                         {sum.kind === 'limited' ? (
                           <div className="seat">
                             <span className="seat__count num">
-                              {sum.used} / {sum.total}
+                              {/* 이용 좌석 → 그 소프트웨어로 거른 계정 관리(step-U 연결 이동 표) */}
+                              <Link href={accountListHref(locale, { softwareId: s.id })}>{sum.used} / {sum.total}</Link>
                               {/* 한 플랜이라도 넘기거나 꽉 차면 글자로 알린다 — 막대 색만으로는 알 수 없다 */}
                               {f.over ? <span className="tag tag--warn">{common.seatOverName}</span>
                                 : f.full ? <span className="tag tag--quiet">{common.seatFull}</span> : null}
@@ -281,7 +289,7 @@ export default async function SoftwareListPage(props: {
                           </div>
                         ) : sum.kind === 'unlimited' ? (
                           // 상한이 없으면 `12 / 무제한` 으로 적고 막대를 그리지 않는다(screens.md) — 좌석이 아니라 이용자 수를 센다
-                          <span className="num">{sum.members} / {ko.seatUnlimited}</span>
+                          <Link className="num" href={accountListHref(locale, { softwareId: s.id })}>{sum.members} / {ko.seatUnlimited}</Link>
                         ) : (
                           '—'
                         )}
