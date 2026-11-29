@@ -4,6 +4,7 @@ import { dayClass, dayText } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { listDueSoon } from '../service'
 import { ko } from '../locales/ko'
+import { assetHref, contractHref } from '@/core/ui/links'
 
 /**
  * 대시보드 — 곧 만료(screens.md "대시보드", 단계 U-7b). 30일 안에 끝나는 보증 · 계약, 가까운 순 5건. 계약 줄은 `cost`
@@ -25,7 +26,7 @@ export default async function SoonExpiry({ ctx, locale }: PanelProps) {
             {rows.map((r) => (
               <tr key={`${r.kind}-${r.id}`}>
                 <td>
-                  <Link href={r.kind === 'CONTRACT' ? `/${locale}/contracts/${r.id}` : `/${locale}/assets/${r.id}`}>{r.label}</Link>
+                  <Link href={r.kind === 'CONTRACT' ? contractHref(locale, r.id) : assetHref(locale, r.id)}>{r.label}</Link>
                   <span className="soon-card__kind"> · {ko.soonKind[r.kind]}</span>
                 </td>
                 <td className="soon-card__mono">{showDate(r.on)}</td>

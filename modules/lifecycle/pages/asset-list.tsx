@@ -19,6 +19,7 @@ import { AssetTable } from './asset-table'
 import { managerText } from '@/core/locales/ko'
 import { ko } from '../locales/ko'
 import { fields } from '../visibility'
+import { assetListHref, assetNewHref } from '@/core/ui/links'
 
 const WINDOWS: DateWindow[] = ['month', 'past']
 /** 필터 버튼의 값과 순서(03-decisions 13-2) — 전체(값 없음) · 사용 중 · 재고 · 초기화 필요 · 수리 중 · 분실 · 폐기 */
@@ -124,7 +125,7 @@ export default async function AssetListPage(props: {
       <PageHead
         title={ko.listTitle}
         desc={ko.listHelp}
-        primary={canRegister ? <Link className="btn btn--primary" href={`/${locale}/assets/new`}>{ko.addAsset}</Link> : undefined}
+        primary={canRegister ? <Link className="btn btn--primary" href={assetNewHref(locale)}>{ko.addAsset}</Link> : undefined}
       />
 
       {/*
@@ -132,7 +133,7 @@ export default async function AssetListPage(props: {
         여럿 고르고 줄 끝에서 OR · AND 를 바꾼다 — 운영 상태와 분실이 겹친다("사용 중 AND 분실")
       */}
       <StatusFilter
-        path={`/${locale}/assets`} param="status" selected={statuses} op={statusOp} overlappable
+        path={assetListHref(locale)} param="status" selected={statuses} op={statusOp} overlappable
         keep={{ ...keep, size: sizeKeep }} label={ko.colOpStatus} collapseEmpty
         items={[
           { value: null, label: ko.filterAll, count: counts.total },
@@ -201,7 +202,7 @@ export default async function AssetListPage(props: {
       />
       {/* 쪽 이동 · 쪽 크기(S-5 · 13-13) — 필터 버튼 건수는 쪽과 관계없이 전체다 */}
       <Pager
-        path={`/${locale}/assets`} range={range} total={total}
+        path={assetListHref(locale)} range={range} total={total}
         keep={{ ...keep, ...statusKeep, size: sizeKeep }}
         sizes={ASSET_PAGE_SIZES} size={size} defaultSize={ASSET_PAGE_SIZE}
       />

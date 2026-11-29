@@ -16,6 +16,7 @@ import { contractButtons, type ContractButton } from '../rules'
 import type { ContractCycle } from '../dto'
 import { ko } from '../locales/ko'
 import { amount, rate } from '@/core/domain/money-view'
+import { contractHref, contractListHref, contractNewHref } from '@/core/ui/links'
 
 const CYCLES: ContractCycle[] = ['ANNUAL', 'MONTHLY', 'ONETIME']
 
@@ -73,7 +74,7 @@ export default async function ContractListPage(props: {
       <PageHead
         title={ko.contractTitle}
         desc={ko.contractHelp}
-        primary={canWrite ? <Link className="btn btn--primary" href={`/${locale}/contracts/new`}>{ko.add}</Link> : undefined}
+        primary={canWrite ? <Link className="btn btn--primary" href={contractNewHref(locale)}>{ko.add}</Link> : undefined}
       />
 
       {renewals.length > 0 && (
@@ -85,7 +86,7 @@ export default async function ContractListPage(props: {
           <ul>
             {renewals.slice(0, 8).map((r) => (
               <li key={r.contractId}>
-                <Link href={`/${locale}/contracts/${r.contractId}`}>{r.name}</Link>
+                <Link href={contractHref(locale, r.contractId)}>{r.name}</Link>
                 <span className={`dday ${r.overdue ? 'd3' : dayClass(r.days)}`}>
                   {r.overdue ? `${ko.overdue} ${-r.days}${ko.daysUnit}` : dayText(r.days)}
                 </span>
@@ -100,7 +101,7 @@ export default async function ContractListPage(props: {
 
       {/* 필터 버튼(13-5). 주기 · 검색은 아래 고르기 칸 */}
       <StatusFilter
-        path={`/${locale}/contracts`} param="state" selected={states} op={stateOp} overlappable label={ko.contractTitle}
+        path={contractListHref(locale)} param="state" selected={states} op={stateOp} overlappable label={ko.contractTitle}
         keep={{ cycle: cycles, q: q.q }}
         items={[
           { value: null, label: ko.filterAll, count: all.filter((c) => inAll(c.id)).length },
@@ -141,7 +142,7 @@ export default async function ContractListPage(props: {
               {rows.map((c) => (
                 <tr key={c.id} className={c.archivedAt ? 'is-archived' : undefined}>
                   <td>
-                    <Link href={`/${locale}/contracts/${c.id}`}>{c.name}</Link>
+                    <Link href={contractHref(locale, c.id)}>{c.name}</Link>
                     {c.terminatedAt && <span className="tag tag--warn">{ko.terminated}</span>}
                     {c.archivedAt && <span className="tag tag--quiet">{ko.archived}</span>}
                   </td>

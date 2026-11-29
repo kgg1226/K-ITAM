@@ -10,6 +10,7 @@ import type { AssetRowDto } from '../dto'
 import { BULK_STATUS_ACTIONS, dayClass, dayText, type BulkStatusAction } from '../rules'
 import { ko } from '../locales/ko'
 import { sendAction, type ActionBody } from './action-send'
+import { assetHref } from '@/core/ui/links'
 
 type Person = { id: string; name: string }
 /** 고른 자산 — id → 자산번호. 다른 쪽에서 고른 자산은 지금 표에 없으므로 결과에 보일 번호를 들고 있는다 */
@@ -221,7 +222,7 @@ export function AssetTable({ rows, locale, people, canExport = false }: {
                       </td>
                     )}
                     <td className="assets__no">
-                      <Link href={`/${locale}/assets/${r.id}`}>{r.assetNo}</Link>
+                      <Link href={assetHref(locale, r.id)}>{r.assetNo}</Link>
                     </td>
                     <td>{r.name}</td>
                     <td>{r.classPath}</td>
