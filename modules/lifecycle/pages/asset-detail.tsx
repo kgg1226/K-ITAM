@@ -18,11 +18,16 @@ import { ko } from '../locales/ko'
 import { AssetActions } from './asset-actions'
 import { AttachmentPanel } from './attachment-panel'
 
+/** 오른쪽 이력에 처음 보일 건수(03-decisions 13-37). 더 있으면 "전체 보기" 로 같은 화면에서 펼친다 */
+const HISTORY_FIRST = 5
+
 export default async function AssetDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
+  searchParams: Promise<{ history?: string | string[] }>
 }) {
   const ctx = await requireCtx()
   const { locale } = await props.params
+  const q = await props.searchParams
   const id = uuidOr404((await props.params).id)
   const a = await getAsset(ctx, id)
   // `asset` 수정 또는 그 자산의 관리 책임자 — 서버가 그 자산으로 판정했다(07-permissions, 단계 U-5b)
@@ -32,6 +37,13 @@ export default async function AssetDetailPage(props: {
     a.can.assignManager ? listAssetManagerCandidates(ctx) : Promise.resolve(null),
   ])
   const managerApi = `/api/lifecycle/assets/${a.id}/manager`
+  const base = `/${locale}/assets/${a.id}`
+  // 수정 화면의 그 칸으로 가는 링크 — 번호 · 분류는 지금처럼 수정 화면에서 고친다(03-decisions 13-38 · 6-1)
+  const editHref = `${base}/edit`
+  // 이력은 읽은 만큼(지금 상한) 가운데 최근 5건, `?history=all` 이면 모두(13-37)
+  const allHistory = q.history === 'all'
+  const events = allHistory ? a.events : a.events.slice(0, HISTORY_FIRST)
+  const moreHistory = a.events.length > HISTORY_FIRST
 
   // 폐기는 시스템 운영자만 — 권한이 없으면 버튼 자체를 주지 않는다.
   const allowed = a.allowed.filter((x) => x !== 'DISPOSE' || canDisposeAsset(ctx))
@@ -60,6 +72,8 @@ export default async function AssetDetailPage(props: {
               </span>
             )}
             {a.auditUnchecked && <span className="tag">{ko.auditTag}</span>}
+            {/* 시안의 "번호 수정" — 제목은 자산번호 글자 그대로 두고(읽기 · 찾기) 아래 줄 끝에 둔다 */}
+            {canWrite && <Link className="btn btn--sm asset-page__head-link" href={`${editHref}#assetNo`}>{ko.editAssetNo}</Link>}
           </>
         }
         primary={canWrite ? <Link className="btn btn--primary" href={`/${locale}/assets/${a.id}/edit`}>{ko.edit}</Link> : undefined}
@@ -89,7 +103,11 @@ export default async function AssetDetailPage(props: {
           <div className="card">
             <h2>{ko.detailBasic}</h2>
             <dl>
-              <dt>{ko.fieldClass}</dt><dd>{a.classPath || '—'}</dd>
+              <dt>{ko.fieldClass}</dt>
+              <dd>
+                {a.classPath || '—'}
+                {canWrite && <Link className="asset-page__inline-link" href={`${editHref}#class`}>{ko.changeClass}</Link>}
+              </dd>
               <dt>{ko.fieldModel}</dt><dd>{a.model ?? '—'}</dd>
               {/* 숨긴 정보는 칸이 오지 않는다 — 줄째 그리지 않는다. "—" 는 값이 없다는 뜻이라 섞지 않는다(07-permissions) */}
               {'serial' in a && <><dt>{ko.fieldSerial}</dt><dd className="mono">{a.serial ?? '—'}</dd></>}
@@ -137,12 +155,21 @@ export default async function AssetDetailPage(props: {
           <AttachmentPanel target={{ assetId: a.id }} canWriteAsset={canWrite} />
         </div>
 
-        {/* 오른쪽 — 이 자산의 이력, 최근 순. 건수 · "전체 보기" 는 05-questions U12-36 의 답 뒤(지금은 읽은 만큼 모두) */}
+        {/* 오른쪽 — 이 자산의 이력, 최근 순. 처음 5건, 더 있으면 "전체 보기"(`?history=all`, 03-decisions 13-37) */}
         <aside className="card asset-page__history" aria-labelledby="asset-history-title">
-          <h2 id="asset-history-title">{ko.detailEvents} <span className="asset-page__card-help">{ko.historyRecent}</span></h2>
-          {a.events.length === 0 ? <p className="empty">{ko.historyEmpty}</p> : (
+          <div className="asset-page__card-head">
+            <h2 id="asset-history-title">{ko.detailEvents}</h2>
+            <span className="asset-page__card-help">{ko.historyRecent}</span>
+            {/* 주소를 바꾸는 링크라 자바스크립트 없이 펼치고 접는다. 다른 칸은 주소에 없으므로 그대로다 */}
+            {moreHistory && (
+              <Link className="btn btn--sm asset-page__card-btn" href={allHistory ? base : `${base}?history=all`} scroll={false}>
+                {allHistory ? ko.historyFold : ko.historyAll}
+              </Link>
+            )}
+          </div>
+          {events.length === 0 ? <p className="empty">{ko.historyEmpty}</p> : (
             <ol className="asset-history">
-              {a.events.map((e) => (
+              {events.map((e) => (
                 <li key={e.id}>
                   <p className="asset-history__head">
                     <strong>{ko.eventType[e.type] ?? e.type}</strong>

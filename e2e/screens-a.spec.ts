@@ -19,6 +19,8 @@ test('소프트웨어 상세의 계정 표 — 플랜별 묶음, 해제, 여러 
   await page.waitForURL(/\/ko\/software\/[0-9a-f-]{36}$/)
   const detail = page.url()
 
+  // 플랜 묶음은 개요 탭, 할당 묶음 · 계정 표는 계정 탭(처음 탭)이다(03-decisions 13-34)
+  await page.goto(`${detail}?tab=overview`)
   for (const plan of ['플랜 가', '플랜 나']) {
     await page.click('.costs__block:has-text("플랜") button:has-text("추가")')
     await page.fill('#plan-name', plan)
@@ -27,6 +29,7 @@ test('소프트웨어 상세의 계정 표 — 플랜별 묶음, 해제, 여러 
   }
 
   // ── 할당 묶음: 검색으로 좁히고 "보이는 사람 전체 선택" 은 보이는 사람만 고른다 ──
+  await page.goto(detail)
   await page.click('button:has-text("계정 할당")')
   const boxes = page.locator('.assign fieldset input[type=checkbox]')
   const all = await boxes.count()
@@ -59,25 +62,28 @@ test('소프트웨어 상세의 계정 표 — 플랜별 묶음, 해제, 여러 
   await page.click('.assign button:has-text("계정 할당")')
   await expect(page.locator('.assign .field-done')).toContainText('1명')
 
-  // ── 플랜별 묶음과 이용자 수 ──
+  // ── 플랜별 묶음과 이용자 수 — 묶음 머리에 플랜 · 수(13-34), 열은 시안 그대로(13-36) ──
   await page.goto(detail)
   const groups = page.locator('.accounts tr.accounts__group')
-  await expect(groups).toHaveText(['플랜 가2', '플랜 나1'])
+  await expect(groups.locator('.accounts__group-name')).toHaveText(['플랜 가', '플랜 나'])
+  await expect(groups.locator('.count')).toHaveText(['2', '1'])
   // 소프트웨어 열이 없다 — 이 화면이 그 소프트웨어다
   await expect(page.locator('.accounts thead')).not.toContainText('소프트웨어')
+  await expect(page.locator('.accounts thead th')).toHaveText(['선택', '사용자', '직무', '로그인 아이디', '좌석', '할당일', '처리'])
 
   // ── 행마다 해제 ──
   const bodyRows = page.locator('.accounts tbody tr:not(.accounts__group)')
   await expect(bodyRows).toHaveCount(3)
   await bodyRows.last().getByRole('button', { name: '해제' }).click()
   await expect(bodyRows).toHaveCount(2)
-  await expect(groups).toHaveText(['플랜 가2'])
+  // 계정이 없는 플랜도 묶음 머리는 남는다 — 갱신일이 사라지지 않게(13-34)
+  await expect(groups.locator('.count')).toHaveText(['2', '0'])
 
   // ── 여러 명 해제 — 계정 관리와 같은 방식 ──
   for (let i = 0; i < 2; i++) await bodyRows.nth(i).locator('input[type=checkbox]').first().check()
-  await page.click('button:has-text("선택 해제 처리")')
+  await page.getByRole('region', { name: '고른 항목 일괄 처리' }).getByRole('button', { name: '선택한 2개 해제' }).click()
   await expect(page.locator('.field-done')).toContainText('2건')
-  await expect(page.locator('.software-detail')).toContainText('등록된 계정이 없습니다.')
+  await expect(bodyRows).toHaveCount(0)
 })
 
 test('사이드바 — 대시보드 · 자산 관리 · 조직 설정 · 기록 네 칸과 지금 위치(U-1)', async ({ page }) => {
