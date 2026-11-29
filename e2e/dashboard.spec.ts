@@ -95,7 +95,7 @@ test('구매 정보 — 연동한 계약이 없으면 개별 입력으로 저장
   const after = page.getByRole('region', { name: '구매 정보' })
   await expect(after).toContainText('2026/03/01 · ₩1,234,000')
   await expect(after.locator('.tag')).toHaveText('개별 입력')
-  await expect(page.locator('.events__table')).toContainText('정보 수정')
+  await expect(page.locator('.asset-history')).toContainText('정보 수정')
 })
 
 test('구매 정보 — 일회성 구매 계약에 연동하면 "계약 연동" 과 나눈 대수를 보이고 입력 칸이 없다', async ({ page }) => {

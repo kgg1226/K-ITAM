@@ -177,6 +177,6 @@ test('수행자는 "이름 (이메일)" 이다 — 변경 이력과 자산 상�
   expect(asset.status()).toBe(201)
   const { id } = await asset.json()
   await page.goto(`/ko/assets/${id}`)
-  await expect(page.locator('.events__table tbody tr').first()).toContainText(`(${ADMIN.email})`)
+  await expect(page.locator('.asset-history li').first()).toContainText(`(${ADMIN.email})`)
   await expect(page.locator('aside nav a[aria-current="page"]')).toHaveText('자산')
 })

@@ -57,7 +57,7 @@ test('분류를 바꿀 때 새 번호를 받고, 번호를 직접 고치고, 다
   await page.waitForURL(new RegExp(`/ko/assets/${id}$`))
   const after = (await page.locator('.page-head h1').innerText()).trim()
   expect(after).toMatch(new RegExp(`^${code}-\\d{4}-\\d{4}$`))
-  await expect(page.locator('.events__table tbody tr').first()).toContainText('자산번호 변경')
+  await expect(page.locator('.asset-history li').first()).toContainText('자산번호 변경')
 
   // ── 다른 자산이 쓰는 번호는 저장하지 않는다 ──
   await page.goto(`/ko/assets/${id}/edit`)
@@ -72,5 +72,5 @@ test('분류를 바꿀 때 새 번호를 받고, 번호를 직접 고치고, 다
   await page.click('.asset-form button[type=submit]')
   await page.waitForURL(new RegExp(`/ko/assets/${id}$`))
   await expect(page.locator('.page-head h1')).toHaveText(typed)
-  await expect(page.locator('.events__table tbody tr').first()).toContainText('자산번호 변경')
+  await expect(page.locator('.asset-history li').first()).toContainText('자산번호 변경')
 })
