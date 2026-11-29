@@ -50,6 +50,11 @@ const inbox = async (userId: string) =>
 // user 는 cleanDb 가 지우지 않는다(시드 계정을 남긴다) — 이 파일이 만든 계정은 직접 지운다
 const dropMine = () => prisma.user.deleteMany({ where: { id: { startsWith: tag } } })
 
+/** 그 종류 · 대상 알림의 처리 완료 여부(03-decisions 13-28) — 만든 순서대로 */
+const resolvedOf = async (kind: string, targetId: string) =>
+  (await prisma.notificationLog.findMany({ where: { kind, targetId }, orderBy: { createdAt: 'asc' }, select: { resolvedAt: true } }))
+    .map((n) => n.resolvedAt !== null)
+
 beforeEach(async () => {
   await cleanDb()
   await dropMine()
@@ -89,8 +94,13 @@ describe('관리 책임자 지정과 이관 확인(03-decisions 8-3)', () => {
     expect((await inbox(SU)).map((n) => n.kind)).toEqual([])
     // 확인 전에는 맡지 않는다
     expect((await getSoftware(mgCtx, sw.id)).can).toEqual({ manage: false, assignManager: false, acceptManager: true })
+    expect(await resolvedOf('MANAGER_TRANSFER', sw.id)).toEqual([false])
+    // 누르면 그 소프트웨어 상세로(03-decisions 13-29)
+    expect((await prisma.notificationLog.findFirstOrThrow({ where: { kind: 'MANAGER_TRANSFER' } })).href).toBe(`/software/${sw.id}`)
 
     await confirmSoftwareManager(mgCtx, { softwareId: sw.id })
+    // 이관 확인이 같은 트랜잭션에서 이관 요청 알림을 처리 완료로(03-decisions 13-28)
+    expect(await resolvedOf('MANAGER_TRANSFER', sw.id)).toEqual([true])
     row = await prisma.software.findUniqueOrThrow({ where: { id: sw.id } })
     expect([row.managerId, row.managerPendingId]).toEqual([mgr.id, null])
     const steps = await prisma.permissionChange.findMany({ where: { kind: 'MANAGER' }, orderBy: { at: 'asc' } })
@@ -167,9 +177,12 @@ describe('할당 · 해제 요청(03-flows 21)', () => {
     const { id } = await createAccountRequest(usCtx, { softwareId: sw.id, kind: 'ASSIGN', planId: sw.plans[0]!.id })
     await prisma.notificationInbox.deleteMany()
 
+    expect(await resolvedOf('ACCOUNT_REQUEST', sw.id)).toEqual([false])
     await handleAccountRequest(mgCtx, { id, action: 'APPROVE' })
     const req = await prisma.accountRequest.findUniqueOrThrow({ where: { id } })
     expect([req.status, req.handledBy]).toEqual(['DONE', MG])
+    // 열린 요청이 0건 — 할당·해제 요청 알림이 처리 완료(03-decisions 13-28)
+    expect(await resolvedOf('ACCOUNT_REQUEST', sw.id)).toEqual([true])
     const acc = await prisma.softwareAccount.findFirstOrThrow({ where: { personId: user.id, softwareId: sw.id } })
     // 로그인 아이디의 기본값은 그 사람의 이메일이다(05-questions U5-5)
     expect([acc.loginId, acc.consumesSeat, acc.isAdmin]).toEqual([`${tag}-usp@example.com`, true, false])
@@ -199,6 +212,23 @@ describe('할당 · 해제 요청(03-flows 21)', () => {
     expect(await prisma.softwareAccount.count({ where: { personId: user.id } })).toBe(1)
     expect(await prisma.changeLog.count()).toBe(logsBefore)
     expect((await inbox(SU)).map((n) => n.kind)).toEqual([])
+    // 처리 완료 표시도 함께 되돌아간다 — 같은 트랜잭션(03-decisions 13-28, 절대 규칙 6)
+    expect(await resolvedOf('ACCOUNT_REQUEST', sw.id)).toEqual([false])
+  })
+
+  it('할당·해제 요청 알림은 그 소프트웨어의 열린 요청이 0건일 때 처리 완료 — 한 건을 닫았다고 남은 요청이 숨지 않는다(03-flows 17)', async () => {
+    await makeManager()
+    const other = await prisma.person.create({ data: { email: `${tag}-us2p@example.com`, name: '둘째' }, select: { id: true } })
+    await account(`${tag}-us2`, 'USER', other.id)
+    const us2 = await ctxOf(`${tag}-us2`, other.id)
+    const { id: first } = await createAccountRequest(usCtx, { softwareId: sw.id, kind: 'ASSIGN', planId: sw.plans[0]!.id })
+    const { id: second } = await createAccountRequest(us2, { softwareId: sw.id, kind: 'ASSIGN', planId: sw.plans[0]!.id })
+    expect(await resolvedOf('ACCOUNT_REQUEST', sw.id)).toEqual([false, false])
+
+    await handleAccountRequest(mgCtx, { id: first, action: 'REJECT', note: '이번 분기 좌석 없음' })
+    expect(await resolvedOf('ACCOUNT_REQUEST', sw.id)).toEqual([false, false])
+    await cancelAccountRequest(us2, { id: second })
+    expect(await resolvedOf('ACCOUNT_REQUEST', sw.id)).toEqual([true, true])
   })
 
   it('자기 요청은 처리 사유가 있어야 하고, 처리 내역 알림에 "자기 요청 처리" 와 사유가 함께 간다(03-decisions 8-4)', async () => {

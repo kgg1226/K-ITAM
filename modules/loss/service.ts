@@ -63,6 +63,7 @@ export async function reportLoss(ctx: Ctx, input: { assetId: string; reason: str
   // 커밋 뒤에 알린다 — 알림 실패가 신고를 되돌리지 않게(04-architecture "트랜잭션 경계").
   await notify({
     kind: 'LOST_REPORTED',
+    href: '/incidents',
     title: `분실 신고 — ${a.assetNo} ${a.name}`,
     body: `${a.assetNo} ${a.name} 이(가) 분실 의심으로 신고되었습니다. 사유: ${note}\n분실 처리 화면에서 체크리스트를 보고 판정하십시오.`,
     targetId: a.id,

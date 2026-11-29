@@ -18,7 +18,7 @@ import type { SearchHit } from '@/core/slots'
 import { fileStore } from '@/core/infra/file-store'
 import { errFields, log } from '@/core/infra/log'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
-import { notify } from '@/core/app/notify'
+import { notify, resolveNotices } from '@/core/app/notify'
 import {
   REASON_RECEIVER_LEFT, assertManagerCandidate, listManagerCandidateIds, managerReasonOf, recordManagerChange, reportManagerAction,
   reportManagerAutoCancel, reportManagerReject,
@@ -608,7 +608,7 @@ export async function updateAsset(
     throw e
   }
   // 관리 책임자 자격으로 고쳤으면 최고 관리자에게 알린다 — 커밋 뒤(03-flows 21 "보고")
-  if (byManager) await reportManagerAction(ctx, { id: target.id, label: labelOf(target) }, '자산 정보를 고쳤습니다', PATH_EDIT)
+  if (byManager) await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, '자산 정보를 고쳤습니다', PATH_EDIT)
 }
 
 // ── 상태 전이 ─────────────────────────────────────────
@@ -653,7 +653,7 @@ export async function runAction(
     grade = target.grade
   }
 
-  await unitOfWork.run(async ({ asset, event }) => {
+  await unitOfWork.run(async ({ asset, event, notice }) => {
     const before = await asset.findById(input.id)
     if (!before) throw new NotFound(input.id)
 
@@ -693,9 +693,14 @@ export async function runAction(
       assetId: after.id, type: EVENT_OF[input.action],
       before, after: { ...after, ...markOf(byManager, PATH_DETAIL) }, actorId: ctx.userId, source: 'ui', note,
     })
+    // 초기화 필요에서 벗어났고 남은 자산이 0대면 — 하루치 묶음 알림을 같은 트랜잭션에서 처리 완료로(03-decisions 13-28)
+    if (before.opStatus === 'WIPE_REQUIRED' && after.opStatus !== 'WIPE_REQUIRED'
+      && (await asset.count({ opStatus: 'WIPE_REQUIRED' })) === 0) {
+      await notice.resolve('WIPE_REQUIRED', null)
+    }
   })
   if (byManager && target) {
-    await reportManagerAction(ctx, { id: target.id, label: labelOf(target) }, ACTION_REPORT[input.action], PATH_DETAIL)
+    await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, ACTION_REPORT[input.action], PATH_DETAIL)
   }
 }
 
@@ -749,6 +754,7 @@ export async function assignAssetManager(ctx: Ctx, input: { assetId: string; per
   })
   await notify({
     kind: 'MANAGER_TRANSFER',
+    href: `/assets/${a.id}`,
     title: `관리 책임 이관 요청 — ${labelOf(a)}`,
     body: `최고 관리자가 회원님을 ${labelOf(a)} 의 관리 책임자로 지정했습니다. 사유: ${reason}\n` +
       '자산 상세의 "관리 책임 이관 요청" 상자에서 확인하면 수정 · 할당 · 회수 · 초기화 완료와 첨부 올리기를 맡습니다.',
@@ -783,7 +789,7 @@ export async function runAssetManagerPendingCleanup(): Promise<{ cancelled: numb
     })
     if (!done) continue
     cancelled += 1
-    await reportManagerAutoCancel({ id: r.id, label: labelOf(r) })
+    await reportManagerAutoCancel({ id: r.id, label: labelOf(r), href: `/assets/${r.id}` })
   }
   return { cancelled }
 }
@@ -854,7 +860,7 @@ export async function rejectAssetManager(ctx: Ctx, input: { assetId: string; not
     })
     return a
   })
-  await reportManagerReject(ctx, { id: a.id, label: labelOf(a) }, note)
+  await reportManagerReject(ctx, { id: a.id, label: labelOf(a), href: `/assets/${a.id}` }, note)
 }
 
 /**
@@ -974,7 +980,7 @@ export async function createAttachment(
     throw e
   }
   // 관리 책임자 자격으로 올렸으면 최고 관리자에게 알린다 — 커밋 뒤(03-flows 21 "보고")
-  if (byManager && asset) await reportManagerAction(ctx, { id: asset.id, label: labelOf(asset) }, `첨부를 올렸습니다 — ${filename}`, PATH_ATTACH)
+  if (byManager && asset) await reportManagerAction(ctx, { id: asset.id, label: labelOf(asset), href: `/assets/${asset.id}` }, `첨부를 올렸습니다 — ${filename}`, PATH_ATTACH)
   return out
 }
 
@@ -1032,7 +1038,11 @@ export async function runWipeRequiredReminder(
     orderBy: { assetNo: 'asc' },
     select: { assetNo: true, name: true },
   })
-  if (rows.length === 0) return { due: true, pending: 0, notified: false }
+  if (rows.length === 0) {
+    // 남은 자산이 없다 — 다른 길(CSV 가져오기 등)로 0이 된 날도 지난 알림을 처리 완료로 바꾼다(03-flows 17)
+    await prisma.$transaction((tx) => resolveNotices(tx, 'WIPE_REQUIRED', null, now))
+    return { due: true, pending: 0, notified: false }
+  }
 
   // 보낸 글 그대로 남으므로 여기서 완성한다(02-data-model). **사용자 이름은 적지 않는다** — 초기화 완료
   // 전까지 사용자가 남아 있지만, 알림 본문은 1년 남는다. 자산번호로 자산 화면에서 찾으면 된다.
@@ -1040,6 +1050,7 @@ export async function runWipeRequiredReminder(
   if (rows.length > REMIND_LIST_MAX) lines.push(`  ${ko.wipeRemindMore(rows.length - REMIND_LIST_MAX)}`)
   const id = await notify({
     kind: 'WIPE_REQUIRED',
+    href: '/assets?status=WIPE_REQUIRED',
     dedupeKey: `WIPE_REQUIRED:${today}`,
     title: ko.wipeRemindTitle(rows.length),
     body: [ko.wipeRemindHead(today), '', ...lines].join('\n'),

@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { firstLine, groupByDay, pickInboxTab } from './inbox-view'
 
 describe('알림함의 탭 · 일자별 묶음(step-U U-12h, 03-decisions ⑩ S-10)', () => {
-  it('처음 열면 안 읽음 — 예전 주소 unread=1 · 모르는 값도 안 읽음, all 만 전체', () => {
+  it('처음 열면 안 읽음 — 예전 주소 unread=1 · 모르는 값도 안 읽음, all 은 전체 · done 은 처리 완료', () => {
     expect(pickInboxTab(undefined)).toBe('unread')
     expect(pickInboxTab('unread')).toBe('unread')
-    expect(pickInboxTab('done')).toBe('unread')
+    expect(pickInboxTab('closed')).toBe('unread')
     expect(pickInboxTab(['all'])).toBe('unread')
     expect(pickInboxTab('all')).toBe('all')
+    expect(pickInboxTab('done')).toBe('done')
   })
 
   it('한국 날짜로 오늘 · 어제 · 그 전은 YYYY/MM/DD, 들어온 순서(최신이 위)를 지킨다', () => {

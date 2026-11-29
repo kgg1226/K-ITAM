@@ -135,7 +135,7 @@ const CORE_TABLE: Record<string, string> = {
   userPermGrant: '개별 추가 권한. permGroup 과 같다',
   ipRestrictedUser: 'IP 제한 대상. requireCtx() · 로그인 훅 · proxy 가 읽으므로 core 에 둔다(02-data-model "접근 통제 표는 core 에 둔다")',
   storedFile: '파일 저장소의 DB 구현. FileStore 창구(core/infra/file-store.ts)로만 쓴다',
-  notificationLog: '알림 기록. core/app/notify 의 notify() 로만 쓴다',
+  notificationLog: '알림 기록. core/app/notify 의 notify() 로 만들고, 일이 끝났다는 표시는 같은 곳의 resolveNotices() 로만 한다(03-decisions 13-28)',
   loginLock: '로그인을 막은 계정. 퇴사 처리가 core/app/account/lock.ts 의 창구로 넣고, 로그인 뒤처리(core/app/access/sign-in)가 읽는다(03-flows 18)',
   notificationReceiver: '알림 받는 계정. 시스템 운영자가 core/app/notify 의 받는 계정 창구로만 정한다(03-flows 17)',
   notificationInbox: '알림함. notify() 가 알림과 한 트랜잭션에서 만들고, 읽음은 core/app/notify 의 알림함 창구로만 고친다',

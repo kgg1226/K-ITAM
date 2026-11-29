@@ -30,13 +30,13 @@ export default async function NotificationsPage(props: {
 
   const { locale } = await props.params
   const [inbox, counts] = await Promise.all([
-    listInbox(ctx, { unreadOnly: tab === 'unread', kinds }),
+    listInbox(ctx, { unreadOnly: tab === 'unread', doneOnly: tab === 'done', kinds }),
     countInbox(ctx, { kinds }),
   ])
   // 결과 문장(13-7) — 종류만(탭은 하나만 고른다). 건수는 목록과 같은 조건으로 센 수(목록이 그리는 상한과 관계없이)
   const sentence = filterSentence([
     { subject: t.sentenceKind, labels: kinds.map((k) => common.notifyKind[k]), op: 'or' },
-  ], tab === 'unread' ? counts.unread : counts.total)
+  ], tab === 'unread' ? counts.unread : tab === 'done' ? counts.done : counts.total)
 
   const base = `/${locale}/notifications`
   // 탭은 주소를 바꾸는 링크(U-12f 의 탭과 같은 꼴) — 고른 종류는 들고 간다. 처음 탭(안 읽음)은 주소에 적지 않는다
@@ -44,7 +44,7 @@ export default async function NotificationsPage(props: {
     const p = appendKeep(new URLSearchParams(), { tab: x === 'unread' ? undefined : x, kind: kinds })
     return p.size ? `${base}?${p}` : base
   }
-  const tabCount: Record<InboxTab, number> = { unread: counts.unread, all: counts.total }
+  const tabCount: Record<InboxTab, number> = { unread: counts.unread, all: counts.total, done: counts.done }
 
   return (
     <section className="inbox-page">
@@ -56,7 +56,7 @@ export default async function NotificationsPage(props: {
         more={[{ label: t.toSettings, href: `/${locale}/settings#notify` }]}
       />
 
-      {/* 탭(S-10) — 안 읽음 · 전체. 처리 완료는 05-questions U12-28 의 답 뒤. 건수는 고른 종류 안에서 */}
+      {/* 탭(S-10) — 안 읽음 · 전체 · 처리 완료(13-28 — 일이 끝난 알림 + 읽은 알리기 종류). 건수는 고른 종류 안에서 */}
       <nav className="tabs inbox__tabs" aria-label={t.tabsLabel}>
         {INBOX_TABS.map((x) => (
           <Link key={x} href={tabHref(x)} className={x === tab ? 'tabs__on' : undefined} aria-current={x === tab ? 'page' : undefined}>
@@ -75,7 +75,11 @@ export default async function NotificationsPage(props: {
 
       {sentence && <p className="filter-sentence" aria-label={common.filterOp.sentenceLabel}>{sentence}</p>}
 
-      <InboxList groups={groupByDay(inbox.items, kstToday())} empty={tab === 'unread' ? t.emptyUnread : t.empty} />
+      <InboxList
+        groups={groupByDay(inbox.items, kstToday())}
+        empty={tab === 'unread' ? t.emptyUnread : tab === 'done' ? t.emptyDone : t.empty}
+        locale={locale}
+      />
       <p className="form-help inbox__foot">{t.foot}</p>
     </section>
   )

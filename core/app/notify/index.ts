@@ -10,9 +10,10 @@ import { kstDayStart, kstToday, shiftDayYears } from '@/core/domain/day'
 import { RECEIVE_AREA, canReceive } from '@/core/domain/auth/policy'
 import { linkedUsersByPerson, permsOf } from '@/core/app/access/perms'
 import {
-  pickReceivers, slackKindsOf, slackText, type NotifyChannel, type NotifyFallback, type NotifyKind,
+  pickReceivers, slackKindsOf, slackText, type NotifyChannel, type NotifyFallback, type NotifyKind, type NotifyTaskKind,
 } from '@/core/domain/notify/kinds'
 import { writeSystemChangeLog } from '@/core/app/record/change-log'
+import { isAppPath } from '@/core/domain/notify/href'
 import { common } from '@/core/locales/ko'
 
 export type NotifyInput = {
@@ -22,8 +23,14 @@ export type NotifyInput = {
   title: string
   /** 본문. 보낸 글 그대로 남는다 — 나중에 다시 조립하지 않는다(02-data-model). */
   body: string
-  /** 무엇에 대한 알림인지. 목록에서 눌러 갈 곳이 있으면 적는다. */
+  /** 무엇에 대한 알림인지. 할 일 알림은 끝낼 때 이 값으로 찾는다(`resolveNotices`). 하루치 묶음 알림은 비운다. */
   targetId?: string | null
+  /**
+   * **누르면 갈 앱 안 경로**(03-decisions 13-29) — 언어 앞머리 없이 `/software/{id}` 처럼. 그 화면을 가진 곳이 적는다.
+   * 앱 안 경로가 아니면(`isAppPath`) 주소만 버리고 알림은 남긴다 — 알림을 잃지 않는 쪽을 고른다(02-data-model).
+   * 이동한 화면이 객체 단위 인가를 다시 한다(절대 규칙 7).
+   */
+  href: string
   /**
    * 같은 알림을 두 번 만들지 않기 위한 열쇠. `expiry:2026-11-06` 처럼
    * **작업과 날짜**로 만든다. 이미 있으면 조용히 건너뛴다.
@@ -50,6 +57,9 @@ export type NotifyInput = {
  * @returns 만들었으면 id, 같은 열쇠가 이미 있으면 `null`(알림함 줄도 만들지 않는다)
  */
 export async function notify(input: NotifyInput): Promise<string | null> {
+  // 앱 밖으로 나가는 주소는 저장하지 않는다 — 저장 · 그릴 때 두 번 거르는 첫째(03-decisions 13-29). 주소는 로그에 남기지 않는다.
+  const href = isAppPath(input.href) ? input.href : null
+  if (href === null) log.error({ kind: input.kind }, '알림 주소가 앱 안 경로가 아니라 버렸다')
   try {
     return await prisma.$transaction(async (tx) => {
       // Slack 으로도 보낼 종류인가 — 목록은 설정 값 한 곳에 있다(5-2).
@@ -67,6 +77,7 @@ export async function notify(input: NotifyInput): Promise<string | null> {
           result: 'PENDING',
           nextTryAt: new Date(),
           fallback: to.fallback,
+          href,
         },
         select: { id: true },
       })
@@ -83,6 +94,27 @@ export async function notify(input: NotifyInput): Promise<string | null> {
     }
     throw e
   }
+}
+
+/**
+ * **할 일이 끝났다** — 그 종류 · 그 대상의 끝나지 않은 알림을 처리 완료로 바꾼다(03-decisions 13-28, 03-flows 17).
+ * 일을 끝낸 service 가 **자기 트랜잭션 안에서** 부른다 — 일과 표시가 함께 되거나 함께 되돌아간다(절대 규칙 6).
+ * `targetId` 가 null 이면 그 종류의 끝나지 않은 알림 전부다 — 하루치 묶음 알림(초기화 필요 · 실사 조사 대상 ·
+ * 보유기간 경과)에만 쓰고, **남은 일이 0일 때만** 부른다. 한 건을 끝냈다고 부르면 남은 일이 숨는다.
+ * 화면 표시라 `change_log` 에 남기지 않는다 — 일 자체가 그 모듈의 이력에 남는다(02-data-model).
+ * @returns 처리 완료로 바꾼 알림 수
+ */
+export async function resolveNotices(
+  db: Prisma.TransactionClient,
+  kind: NotifyTaskKind,
+  targetId: string | null,
+  now: Date = new Date(),
+): Promise<number> {
+  const r = await db.notificationLog.updateMany({
+    where: { kind, resolvedAt: null, ...(targetId === null ? {} : { targetId }) },
+    data: { resolvedAt: now },
+  })
+  return r.count
 }
 
 function isDuplicate(e: unknown): boolean {

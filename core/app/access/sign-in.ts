@@ -81,6 +81,7 @@ export async function onSignIn(input: SignInInput): Promise<SignInVerdict> {
   if (device.token !== null && notifiesNewDevice(roleCtx(input.userId, input.role))) {
     await notify({
       kind: 'NEW_DEVICE',
+      href: '/settings/login-log',
       title: `최고 관리자 계정이 새 기기에서 로그인했습니다 — ${device.label}`,
       body: `IP ${ip} 에서 처음 보는 기기(${device.label})로 로그인했습니다. 본인이 아니면 비밀번호를 바꾸고 로그인 이력을 확인하십시오.`,
       targetId: device.id,
