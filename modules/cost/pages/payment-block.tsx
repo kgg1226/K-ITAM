@@ -136,10 +136,7 @@ export function PaymentBlock({
           </div>
           <div>
             <label htmlFor="period">{ko.payPeriod}</label>
-            <input
-              id="period" placeholder="2026-03" value={f.period}
-              onChange={(e) => setF({ ...f, period: e.target.value })}
-            />
+            <DateInput id="period" month value={f.period} onChange={(v) => setF({ ...f, period: v })} />
           </div>
           <div className="payment-form__wide">
             <label htmlFor="payNote">{ko.payNote}</label>

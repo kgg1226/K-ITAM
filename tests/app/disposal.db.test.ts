@@ -290,6 +290,8 @@ describe('파기 — 보유기간이 지난 퇴사자의 이름 · 이메일을 
     const keep = await person('보유 중', `${tag}-keep@asset-ledger.local`)
     await leave(keep.id, '2999-01-01')
     await expect(disposePerson(op, { id: keep.id, version: await version(keep.id) })).rejects.toThrow(Conflict)
+    // 문구의 보유기간은 화면 꼴(03-decisions 13-48)
+    await expect(disposePerson(op, { id: keep.id, version: await version(keep.id) })).rejects.toThrow('보유기간(2999/01/01)이 지나야 파기할 수 있습니다.')
     const done = await person('끝남', `${tag}-done@asset-ledger.local`)
     await leave(done.id, '2020-01-01')
     await disposePerson(op, { id: done.id, version: await version(done.id) })

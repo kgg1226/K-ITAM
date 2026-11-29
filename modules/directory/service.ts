@@ -7,6 +7,7 @@ import {
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { dayOf, dayToDate, kstToday } from '@/core/domain/day'
+import { showDate } from '@/core/ui/date'
 import { notify, resolveNotices } from '@/core/app/notify'
 import {
   DISPOSED_NAME, disposedEmail, lockLoginOfPerson, maskLoginOfEmail, unlockLoginOfPerson,
@@ -369,7 +370,7 @@ export async function disposePerson(ctx: Ctx, input: { id: string; version: numb
     if (disposed) throw new Conflict('이미 파기한 사람입니다.')
     if (p.status !== 'LEFT') throw new Conflict('퇴사한 사람만 파기할 수 있습니다.')
     if (!isDisposable(p.status as PersonStatus, p.retainUntil, disposed, dayToDate(kstToday(now)))) {
-      throw new Conflict(`보유기간(${dayOf(p.retainUntil) ?? '없음'})이 지나야 파기할 수 있습니다.`)
+      throw new Conflict(`보유기간(${showDate(dayOf(p.retainUntil), { empty: '없음' })})이 지나야 파기할 수 있습니다.`)
     }
 
     const { count } = await tx.person.updateMany({
@@ -866,7 +867,7 @@ export async function runPersonRetentionReminder(
     href: '/people?status=LEFT',
     dedupeKey: `PERSON_RETENTION:${today}`,
     title: ko.retentionTitle(overdue),
-    body: ko.retentionBody(today, overdue),
+    body: ko.retentionBody(showDate(today), overdue),
   })
   return { overdue, notified: id !== null }
 }
