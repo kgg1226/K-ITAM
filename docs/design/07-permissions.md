@@ -167,8 +167,8 @@
 | | 상세 정보(분류별 속성) `asset.attrs` | 보임 | 보임 | asset | lifecycle |
 | 공용 계정 | 로그인 아이디 `shared.loginId` | 숨김 | 보임 | software | account |
 | | 접근자 명단 `shared.access` | 숨김 | 보임 | software | account |
-| 임직원 | 이메일 `person.email` (개인정보) | 숨김 | 보임 | directory | directory |
-| | 직무 · 보안 등급 `person.job` | 숨김 | 보임 | job_grade | directory |
+| 임직원 | 이메일 `person.email` (개인정보) — 숨기면 자산 상세 최근 이력의 수행자 · 소프트웨어 상세 계정 표의 사용자에 이름만 적는다 | 숨김 | 보임 | directory | directory |
+| | 직무 · 보안 등급 `person.job` — 숨기면 소프트웨어 상세 계정 표의 직무 칸이 "—"(2026-11-29, 03-decisions 13-36) | 숨김 | 보임 | job_grade | directory |
 | 대시보드 | 소프트웨어 비용 `cost.dashSoftware` — 조직 화면의 비용 조각도 따른다 | 숨김 | 숨김 | cost | cost |
 | | 하드웨어 비용 `cost.dashHardware` — 끄면 교체 예정 줄을 포함한 카드 전체를 그리지 않는다 | 숨김 | 숨김 | cost | cost |
 | | 교체 예정 금액 `cost.replacement` — 하드웨어 비용 카드 안의 한 줄 | 숨김 | 숨김 | cost | cost |
