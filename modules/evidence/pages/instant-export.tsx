@@ -246,7 +246,7 @@ function ResultBody({ r, saved, onSave }: { r: Result; saved: boolean; onSave: (
     <>
       <dl>
         <dt>{ko.resultFilename}</dt><dd className="mono">{s.filename}</dd>
-        {s.period && <><dt>{ko.resultPeriod}</dt><dd className="num">{s.period}</dd></>}
+        {s.period && <><dt>{ko.resultPeriod}</dt><dd>{s.period}</dd></>}
         <dt>{ko.resultActor}</dt><dd>{s.actor}</dd>
         <dt>{ko.resultChecksum}</dt><dd className="mono">{s.sha256Short}</dd>
       </dl>

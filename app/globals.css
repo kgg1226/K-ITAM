@@ -2089,7 +2089,12 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .exports__period legend { font-size: 12px; font-weight: 600; color: var(--tx2); padding: 0; margin-bottom: 6px; }
 /* 날짜 칸 둘은 남은 폭을 나눠 쓴다 — 입력 칸의 고유 폭이 카드를 밀어내지 않게(390px) */
 .exports__period-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; }
-.exports__period-row .date-input { width: 100%; min-width: 0; }
+.exports__period-row .date-input {
+  width: 100%; min-width: 0; height: 36px; border: 1px solid var(--bd2); border-radius: var(--r);
+  background: var(--bg); color: var(--tx); padding: 0 10px; font-size: 13px;
+}
+.exports__period-row .date-input:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
+.exports__period-row .date-input:invalid { border-color: var(--red); }
 .exports__period .form-help, .exports__period .field-error { margin: 0; }
 .exports__format {
   margin: 0; padding: 8px 12px; border: 1px solid var(--bd); border-radius: var(--r);
