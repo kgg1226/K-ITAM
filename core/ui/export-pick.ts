@@ -24,6 +24,19 @@ export function exportChangesHref(
   return `/${locale}/exports?${q.toString()}`
 }
 
+/**
+ * 로그인 이력 화면의 "내보내기" 가 내보내기 화면으로 가는 주소(03-decisions 13-39). 대상 로그인 이력과 기간(`start` · `end` —
+ * 화면이 요약 카드와 같은 최근 7일을 넘긴다)만 싣는다. 결과 버튼 거르기는 들고 가지 않는다 — 로그인 이력 대상에 그런 거르기가 없다.
+ */
+export const EXPORT_LOGINS_QUERY = { target: 'logins' } as const
+
+export function exportLoginsHref(locale: string, period: { from: string; to: string }): string {
+  const q = new URLSearchParams(EXPORT_LOGINS_QUERY)
+  q.set('start', period.from)
+  q.set('end', period.to)
+  return `/${locale}/exports?${q.toString()}`
+}
+
 export function saveExportPick(ids: readonly string[]): void {
   try {
     sessionStorage.setItem(KEY, JSON.stringify(ids))

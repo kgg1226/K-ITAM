@@ -250,10 +250,11 @@ describe('IP 제한은 시스템 운영자에게만 걸린다 (03-flows 2)', () 
 describe('로그인 이력과 기기 쿠키 (03-flows 1)', () => {
   const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'
 
-  it('실패는 입력한 이메일과 사유로 남는다', async () => {
+  it('실패는 입력한 이메일과 사유로 남는다 — 화면은 등록되지 않은 아이디를 가려서만 보인다(13-42)', async () => {
     await onSignIn({ ip: HOME, userAgent: ua, email: 'who@example.com', ok: false, reason: 'INVALID_EMAIL_OR_PASSWORD' })
+    expect(await prisma.loginLog.findFirstOrThrow()).toMatchObject({ attemptedId: 'who@example.com', result: 'FAIL', failReason: 'INVALID_EMAIL_OR_PASSWORD' })
     const [r] = await listLoginLogs(sup)
-    expect(r).toMatchObject({ account: 'who@example.com', ip: HOME, result: 'FAIL', failReason: 'INVALID_EMAIL_OR_PASSWORD', device: null })
+    expect(r).toMatchObject({ account: null, maskedId: 'who***@example.com', ip: HOME, tag: 'UNKNOWN_ID', device: null })
   })
 
   it('내보내기 창구는 기간의 두 끝이 다 맞아야 한다 — 틀리거나 한쪽이면 전부를 돌려주지 않고 거부(리뷰 63)', async () => {

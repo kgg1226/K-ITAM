@@ -116,10 +116,10 @@ test('목록 밖에서의 시스템 운영자 로그인은 비밀번호가 맞�
   await api.dispose()
 
   const { ctx, page } = await asIp(browser, HOME)
-  await page.goto('/ko/settings/login-log?result=BLOCKED')
+  // 결과 버튼 "허용되지 않은 IP"(03-decisions 13-42) — 거부 가운데 허용 목록 밖
+  await page.goto('/ko/settings/login-log?result=IP_NOT_ALLOWED')
   const row = page.locator('.login-log__table tbody tr').filter({ hasText: AWAY }).first()
-  await expect(row).toContainText('거부')
-  await expect(row).toContainText('허용 목록 밖 최고 관리자')
+  await expect(row).toContainText('허용되지 않은 IP')
   await ctx.close()
 })
 

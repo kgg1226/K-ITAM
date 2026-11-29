@@ -1,66 +1,109 @@
-import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { canExport } from '@/core/domain/auth/policy'
+import { pickMany } from '@/core/domain/multi-filter'
+import type { QueryValue } from '@/core/domain/multi-filter'
 import { orNotFound } from '@/core/http/page-guard'
 import { showDate } from '@/core/ui/date'
+import { exportLoginsHref } from '@/core/ui/export-pick'
 import { PageHead } from '@/core/ui/page-head'
-import { listLoginLogs } from '../service'
-import type { LoginResultDto } from '../dto'
+import { StatusFilter } from '@/core/ui/status-filter'
+import { SummaryCard, SummaryCards } from '@/core/ui/summary-card'
+import { countLoginFilters, countLoginWeek, listLoginLogs, LOG_LIMIT, LOGIN_FILTERS } from '../service'
+import type { LoginFilterDto, LoginTagDto } from '../dto'
 import { ko } from '../locales/ko'
 
-const RESULTS: LoginResultDto[] = ['SUCCESS', 'FAIL', 'BLOCKED']
+/** 결과 꼬리표의 색 — 성공은 칠하지 않는다(04-ui "상태 표시": 급한 것만 색), 실패는 주황, 거부는 빨강 */
+const TAG_TONE: Record<LoginTagDto, 'plain' | 'warn' | 'danger'> = {
+  SUCCESS: 'plain', WRONG_PASSWORD: 'warn', UNKNOWN_ID: 'warn', IP_NOT_ALLOWED: 'danger', ACCOUNT_LOCKED: 'danger', BLOCKED: 'danger',
+}
 
 /**
- * 로그인 이력. 로그인 이력 조회 권한으로 연다 — 비용처럼 조회도 제한한다(07-permissions). 탭이 없다.
- * 자동 차단 목록은 **접속 보안** 권한이라 관리자 설정 › 접속 보안 탭으로 옮겼다(05-questions X-8 (ㄱ), 단계 U-6).
+ * 로그인 이력(screens "로그인 이력", 정본 `mockup/u12/Ex11-LoginLog.png`, 03-decisions 13-39 · 13-41 · 13-42). 로그인 이력 조회 권한으로 연다 —
+ * 비용처럼 조회도 제한한다(07-permissions). 탭이 없다. 자동 차단 목록은 관리자 설정 › 접속 보안 탭에 있다(05-questions X-8 (ㄱ)).
+ *
+ * - 요약 카드 넷 — 최근 7일 안의 시도 수(13-41). 누르면 그 결과 버튼으로 거른다(표를 7일로 좁히지 않는다).
+ * - 결과 버튼 다섯 — 공통 필터 버튼(여럿 고르면 OR, 13-42). "없는 아이디" 는 꼬리표만, 비밀번호 틀림에 든다.
+ * - 계정 칸 — 등록된 계정은 "이름 · 이메일", 아니면 service 가 가린 값(원문은 화면으로 오지 않는다).
+ * - 머리 "내보내기" — 내보내기 화면으로, 로그인 이력 · 최근 7일을 골라 둔 채(13-39). `export` 수정이 있을 때만(로그인 이력 조회는 이 화면이 이미 요구한다).
  */
 export default async function LoginLogPage(props: {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ result?: string }>
+  searchParams: Promise<{ result?: QueryValue }>
 }) {
   const ctx = await requireCtx()
   const { locale } = await props.params
   const q = await props.searchParams
-  const result = RESULTS.find((r) => r === q.result)
-  const logs = await orNotFound(listLoginLogs(ctx, { result }))
+  const results = pickMany(q.result, LOGIN_FILTERS)
+  const [logs, week, counts] = await Promise.all([
+    orNotFound(listLoginLogs(ctx, { results })),
+    orNotFound(countLoginWeek(ctx)),
+    orNotFound(countLoginFilters(ctx)),
+  ])
   const base = `/${locale}/settings/login-log`
+  const only = (f: LoginFilterDto) => `${base}?result=${f}`
+  const tone = (f: LoginFilterDto) =>
+    (f === 'IP_NOT_ALLOWED' || f === 'ACCOUNT_LOCKED') && week[f] > 0 ? 'danger' as const : null
 
   return (
     <section className="login-log">
-      <PageHead title={ko.logTitle} count={logs.length} desc={ko.logHelp} />
-      <nav className="login-log__filter" aria-label={ko.logFilterLabel}>
-        <Link href={base} aria-current={!result ? 'page' : undefined}>{ko.filterAll}</Link>
-        {RESULTS.map((r) => (
-          <Link key={r} href={`${base}?result=${r}`} aria-current={result === r ? 'page' : undefined}>
-            {ko.logResult[r]}
-          </Link>
+      <PageHead
+        title={ko.logTitle} desc={ko.logHelp}
+        primary={canExport(ctx)
+          ? <a className="btn" href={exportLoginsHref(locale, { from: week.from, to: week.to })}>{ko.logExportLink}</a>
+          : undefined}
+      />
+
+      {/* 요약 카드 넷 — 최근 7일(13-41). 누르면 그 버튼 하나만 고른 목록 */}
+      <SummaryCards label={ko.logCardsLabel}>
+        {LOGIN_FILTERS.map((f) => (
+          <SummaryCard
+            key={f} label={ko.logCardName[f]} value={week[f]} tone={tone(f)}
+            href={only(f)} current={results.length === 1 && results[0] === f}
+          />
         ))}
-      </nav>
+      </SummaryCards>
+
+      {/* 결과 버튼 다섯(13-42) — 공통 필터 버튼. 한 줄이 결과 하나라 OR 로 잠근다. 건수는 남은 기록 전부 */}
+      <StatusFilter
+        path={base} param="result" selected={results} label={ko.logFilterLabel} keep={{}}
+        items={[
+          { value: null, label: ko.filterAll, count: counts.all },
+          ...LOGIN_FILTERS.map((f) => ({ value: f, label: ko.logFilterName[f], count: counts[f] })),
+        ]}
+      />
+
       {logs.length === 0 ? (
         <p className="empty">{ko.logEmpty}</p>
       ) : (
-        <div className="table-scroll">
+        <div className="table-scroll" role="region" aria-label={ko.logTitle} tabIndex={0}>
           <table className="login-log__table">
             <thead>
               <tr>
-                <th>{ko.logColAt}</th>
-                <th>{ko.logColAccount}</th>
-                <th>{ko.logColIp}</th>
-                <th>{ko.logColResult}</th>
-                <th>{ko.logColDevice}</th>
+                <th scope="col">{ko.logColAt}</th>
+                <th scope="col">{ko.logColAccount}</th>
+                <th scope="col">{ko.logColResult}</th>
+                <th scope="col">{ko.logColIp}</th>
+                <th scope="col">{ko.logColDevice}</th>
               </tr>
             </thead>
             <tbody>
               {logs.map((r) => (
                 <tr key={r.id}>
                   <td className="num">{showDate(r.at)}</td>
-                  <td>{r.account ?? '—'}</td>
-                  <td className="num">{r.ip}</td>
-                  <td>
-                    <span className={`login-log__result login-log__result--${r.result.toLowerCase()}`}>
-                      {ko.logResult[r.result]}
-                    </span>
-                    {r.failReason && <span className="form-help"> {ko.logReason[r.failReason] ?? r.failReason}</span>}
+                  <td className="login-log__who">
+                    {r.account ? (
+                      <>
+                        <span className="login-log__name">{r.account.name}</span>
+                        <span className="login-log__email">{r.account.email}</span>
+                      </>
+                    ) : (
+                      <span className="login-log__masked">{r.maskedId ?? '—'}</span>
+                    )}
                   </td>
+                  <td>
+                    <span className={`login-log__tag login-log__tag--${TAG_TONE[r.tag]}`}>{ko.logTag[r.tag]}</span>
+                  </td>
+                  <td className="num">{r.ip}</td>
                   <td>
                     {r.device ?? '—'}
                     {r.newDevice && <span className="tag">{ko.logNewDevice}</span>}
@@ -71,6 +114,9 @@ export default async function LoginLogPage(props: {
           </table>
         </div>
       )}
+      <p className="login-log__note">
+        {ko.logNote}{logs.length >= LOG_LIMIT && <> {ko.logLimitNote(LOG_LIMIT)}</>}
+      </p>
     </section>
   )
 }
