@@ -40,6 +40,11 @@ export type ChangeRowDto = {
   actor: string
   source: string
   hasDetail: boolean
+  /**
+   * 대상으로 가는 링크의 id(step-U 연결 이동 표 "변경 이력의 대상"). 상세 화면이 있는 대상 종류이고 그 대상이 지워지지 않았을 때만
+   * — 지운 기록(`action: DELETE`)이 있으면 글자로 둔다. 행을 펼치면 보이는 `entityId` 와 같은 값이다
+   */
+  targetId?: string
   /** 관리 책임자 자격으로 한 일인가 — `after.byManager`(03-flows 21 "기록", 단계 U-5). 화면이 "관리 책임자" 꼬리표를 붙인다 */
   byManager: boolean
   /** 어느 화면에서 했나 — `after.path`(예: "소프트웨어 상세 › 할당·해제 요청"). 없으면 null */
@@ -214,6 +219,7 @@ export async function listChanges(ctx: Ctx, f: ChangeFilter = {}): Promise<Chang
     take: Math.min(f.limit ?? 100, 500),
   })
   const actor = await actorLabeler(rows.map((r) => r.actorId))
+  const live = await liveTargets(rows)
   return rows.map((r) => ({
     id: r.id,
     at: r.at.toISOString(),
@@ -226,7 +232,23 @@ export async function listChanges(ctx: Ctx, f: ChangeFilter = {}): Promise<Chang
     hasDetail: r.before !== null || r.after !== null,
     ...managerMark(r.after),
     summary: viewChange(r.entity, r.before, r.after).summary,
+    ...(live.has(`${r.entity}:${r.entityId}`) ? { targetId: r.entityId } : {}),
   }))
+}
+
+/** 상세 화면이 있는 대상 종류 — rulebook 04-ui 주소 함수 표 "변경 이력의 대상"(`changeTargetHref`)과 같은 목록 */
+const LINKABLE_ENTITIES = ['person', 'software', 'contract', 'org', 'job_role', 'classification']
+
+/** 이 행들 가운데 링크를 걸 대상 — 상세가 있는 종류이고 지운 기록이 없는 것(`entity:entityId`) */
+async function liveTargets(rows: { entity: string; entityId: string }[]): Promise<Set<string>> {
+  const want = rows.filter((r) => LINKABLE_ENTITIES.includes(r.entity))
+  if (want.length === 0) return new Set()
+  const gone = await prisma.changeLog.findMany({
+    where: { action: 'DELETE', entity: { in: LINKABLE_ENTITIES }, entityId: { in: [...new Set(want.map((r) => r.entityId))] } },
+    select: { entity: true, entityId: true },
+  })
+  const dead = new Set(gone.map((g) => `${g.entity}:${g.entityId}`))
+  return new Set(want.map((r) => `${r.entity}:${r.entityId}`).filter((k) => !dead.has(k)))
 }
 
 /** `after` 에 적힌 관리 책임자 표시와 경로(03-flows 21). 다른 모양이면 없는 것으로 본다. */

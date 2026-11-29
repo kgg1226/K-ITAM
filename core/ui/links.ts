@@ -69,8 +69,11 @@ export const contractNewHref = (locale: string, q: { software?: string; plan?: s
 /** 계약 목록 */
 export const contractListHref = (locale: string) => at(locale, '/contracts')
 
-/** 계정 관리 — 소프트웨어로 거를 수 있다("이용 좌석 n / m석" 에서 온다) */
-export const accountListHref = (locale: string, q: { softwareId?: string } = {}) => at(locale, '/accounts', q)
+/**
+ * 계정 관리 — 소프트웨어로 거를 수 있다("이용 좌석 n / m석" 에서 온다). 기본 보기가 "확인 필요" 라 좌석 숫자와 건수를 맞추려면
+ * `view: 'all'`(전체)을 함께 싣는다(screens "계정 확인 필요")
+ */
+export const accountListHref = (locale: string, q: { softwareId?: string; view?: 'all' } = {}) => at(locale, '/accounts', q)
 /** 공용 계정 */
 export const sharedAccountsHref = (locale: string) => at(locale, '/accounts/shared')
 

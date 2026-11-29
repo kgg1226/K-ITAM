@@ -140,7 +140,7 @@ export default async function SoftwareDetailPage(props: {
               <dt>{ko.colUsersSeats}</dt>
               <dd className="num">
                 {/* 이용 좌석 → 이 소프트웨어로 거른 계정 관리(step-U 연결 이동 표) */}
-                <Link href={accountListHref(locale, { softwareId: software.id })}>
+                <Link href={accountListHref(locale, { softwareId: software.id, view: 'all' })}>
                   {seats.kind === 'limited' ? `${seats.used} / ${seats.total}` : `${seats.members} / ${ko.seatUnlimited}`}
                 </Link>
               </dd>
