@@ -39,20 +39,24 @@ function ParentSelect({ id, rows, value, onChange, exclude }: {
 }
 
 /**
- * 고른 조직의 머리 카드(우측, 03-decisions ⑩ S-4 · 정본 Ex07) — 이름 · 경로 · 구성원 수. "수정" 을 누르면 같은 자리가 이름 ·
- * 상위 조직(screens "이동" — 순환 · 깊이는 updateOrg 가 막는다)을 고치는 칸이 된다. 순서 바꾸기 · 삭제는 ⋯ 안에(S-2).
+ * 고른 조직의 머리 카드(우측, 03-decisions ⑩ S-4 · 정본 Ex07) — 이름 · 경로, 조직장 · 구성원 n명 · 보유 자산 n대. "수정" 을 누르면
+ * 같은 자리가 이름 · 상위 조직(screens "이동" — 순환 · 깊이는 updateOrg 가 막는다) · 조직장을 고치는 칸이 된다. 순서 · 삭제는 ⋯ 안에(S-2).
  *
- * `canDelete` — 조직 지우기는 `directory` 삭제다(05-questions U3-9). 고치기 · 옮기기 · 순서는 수정이다.
- * `memberCount` — 아래 구성원 표의 줄 수(바로 속한 사람, 05-questions U12-16 의 답 전까지).
+ * `canDelete` — 조직 지우기는 `directory` 삭제다(05-questions U3-9). 고치기 · 옮기기 · 순서 · 조직장은 수정이다.
+ * 구성원 수는 조직도의 숫자와 같다 — 하위 조직 포함, 퇴사자 제외(03-decisions 13-44). 아래 구성원 표는 바로 속한 사람만이라 줄 수와 다를 수 있다.
+ * `assetCount` — 같은 사람들의 보유 자산(폐기 제외). `asset.holder` 가 숨김이면 `null` 이고 칸째 없다.
+ * `headOptions` — 조직장 후보(이 조직에 바로 속한 재직자 — 03-flows 6). 고르는 것을 막는 것은 service 다.
  */
-export function OrgDetail({ row, rows, base, canManage, canDelete, memberCount }: {
-  row: OrgRow; rows: OrgRow[]; base: string; canManage: boolean; canDelete: boolean; memberCount: number
+export function OrgDetail({ row, rows, base, canManage, canDelete, headHref, headOptions, assetCount, assetsHref }: {
+  row: OrgRow; rows: OrgRow[]; base: string; canManage: boolean; canDelete: boolean
+  headHref: string | null; headOptions: { id: string; name: string }[]; assetCount: number | null; assetsHref: string
 }) {
   const router = useRouter()
   const n = row.node
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(n.name)
   const [parentId, setParentId] = useState(n.parentId ?? '')
+  const [headId, setHeadId] = useState(n.headId ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -69,10 +73,13 @@ export function OrgDetail({ row, rows, base, canManage, canDelete, memberCount }
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
-    // 상위를 바꾸지 않았으면 보내지 않는다 — 이동 검사를 공연히 돌리지 않게
+    // 상위 · 조직장을 바꾸지 않았으면 보내지 않는다 — 이동 · 조직장 검사를 공연히 돌리지 않게
     const moved = (n.parentId ?? '') !== parentId
+    const headChanged = (n.headId ?? '') !== headId
     const ok = await run(() => call(`/api/directory/orgs/${n.id}`, 'PATCH', {
-      version: n.version, name, ...(moved ? { parentId: parentId || null } : {}),
+      version: n.version, name,
+      ...(moved ? { parentId: parentId || null } : {}),
+      ...(headChanged ? { headId: headId || null } : {}),
     }), ko.orgSaved)
     if (ok) setEditing(false)
   }
@@ -113,11 +120,19 @@ export function OrgDetail({ row, rows, base, canManage, canDelete, memberCount }
             <label htmlFor="org-edit-parent">{ko.orgParent}</label>
             <ParentSelect id="org-edit-parent" rows={rows} value={parentId} onChange={setParentId} exclude={orgSubtreeIds(n)} />
           </div>
+          <div>
+            <label htmlFor="org-edit-head">{ko.orgHead}</label>
+            <select id="org-edit-head" value={headId} onChange={(e) => setHeadId(e.target.value)} aria-describedby="org-edit-head-help">
+              <option value="">{ko.orgHeadNone}</option>
+              {headOptions.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+            <p id="org-edit-head-help" className="org-head__help">{ko.orgHeadHelp}</p>
+          </div>
         </div>
         {error && <p className="org__error" role="alert">{error}</p>}
         <div className="side-card__actions">
           <button type="button" className="btn" disabled={busy}
-            onClick={() => { setEditing(false); setName(n.name); setParentId(n.parentId ?? ''); setError('') }}>
+            onClick={() => { setEditing(false); setName(n.name); setParentId(n.parentId ?? ''); setHeadId(n.headId ?? ''); setError('') }}>
             {ko.cancel}
           </button>
           <button type="submit" className="btn btn--primary" disabled={busy}>{ko.save}</button>
@@ -144,7 +159,14 @@ export function OrgDetail({ row, rows, base, canManage, canDelete, memberCount }
         </div>
       </div>
       <dl className="org-head__stats">
-        <div><dt>{ko.orgMembers}</dt><dd>{ko.orgMemberCount(memberCount)}</dd></div>
+        <div>
+          <dt>{ko.orgHead}</dt>
+          <dd>{n.headName && headHref ? <Link href={headHref}>{n.headName}</Link> : '—'}</dd>
+        </div>
+        <div><dt>{ko.orgMembers}</dt><dd>{ko.orgMemberCount(n.peopleCount)}</dd></div>
+        {assetCount !== null && (
+          <div><dt>{ko.orgAssets}</dt><dd><Link href={assetsHref}>{ko.orgAssetCount(assetCount)}</Link></dd></div>
+        )}
       </dl>
       {notice && <p className="org__notice" role="status">{notice}</p>}
       {error && <p className="org__error" role="alert">{error}</p>}

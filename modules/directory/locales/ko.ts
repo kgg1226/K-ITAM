@@ -31,7 +31,7 @@ export const ko = {
   // 좌측 조직도 + 우측 상세(03-decisions ⑩ S-4 · S-2, 정본 Ex07, U-12e)
   orgAdd: '조직 추가',
   orgTreeTitle: '조직도',
-  orgTreeNote: '숫자는 그 조직에 바로 속한 임직원 수입니다(하위 조직은 넣지 않고, 퇴사자는 넣습니다).',
+  orgTreeNote: '숫자는 하위 조직을 포함한 인원입니다(퇴사자 제외).',
   orgSideLabel: '조직 상세',
   orgPickHint: '조직도에서 조직을 고르면 여기서 구성원을 보고 이름 · 상위 조직을 고칩니다.',
   orgNewTitle: '새 조직',
@@ -40,6 +40,13 @@ export const ko = {
   orgName: '조직 이름',
   orgParentNone: '없음 (최상위)',
   orgMembers: '구성원',
+  // 조직장 · 보유 자산 · 계정 열(03-decisions 13-18 · 13-43 · 13-44)
+  orgHead: '조직장',
+  orgHeadNone: '없음',
+  orgHeadHelp: '이 조직에 바로 속한 재직자 가운데 고릅니다. 조직장이 퇴사하거나 다른 조직으로 옮기면 비워집니다.',
+  orgAssets: '보유 자산',
+  orgAssetCount: (n: number) => `${n}대`,
+  orgMemberAccounts: '계정',
   orgMemberCount: (n: number) => `${n}명`,
   orgMembersEmpty: '이 조직에 바로 속한 임직원이 없습니다.',
   orgMembersNote: '이 조직에 바로 속한 임직원입니다. 하위 조직의 구성원은 조직도에서 그 조직을 고르면 보입니다.',

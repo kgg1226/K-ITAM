@@ -27,6 +27,8 @@ export const slot: Slot = {
         count: async ({ ctx, subjectId }) => (subjectId ? (await import('./service')).countPersonAssets(ctx, subjectId) : null),
       },
     },
+    // 분류 상세의 "이 분류의 자산" — 최근 10건 + 자산 목록에서 보기(03-decisions 13-45). 분류 화면(층 0)은 자리만 둔다
+    { place: 'class.detail', order: 10, load: () => import('./pages/class-assets') },
   ],
   // 전체 검색의 묶음(04-architecture `search`, 단계 U-10). 목록 화면과 같은 조회 권한 — 지연 로더로 service 를 부른다
   search: [{ kind: 'asset', order: 10, can: canReadAsset, load: async (ctx, q, limit) => (await import('./service')).listAssetHits(ctx, q, limit) }],

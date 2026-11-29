@@ -139,6 +139,16 @@ export const ko = {
   personAssetsNo: '자산번호',
   personAssetsName: '이름',
   personAssetsOn: '할당일',
+  // 분류 상세의 "이 분류의 자산"(조각 class.detail, 03-decisions 13-45)
+  classAssetsTitle: '이 분류의 자산',
+  classAssetsCount: (shown: number, total: number) => (total > shown ? `최근 ${shown}건 · 전체 ${total}대` : `${total}대`),
+  classAssetsEmpty: '이 분류에 속한 자산이 없습니다.',
+  classAssetsNote: '하위 분류를 포함하고 폐기한 자산은 넣지 않습니다. 최근 등록한 순서입니다.',
+  classAssetsAll: '자산 목록에서 보기 →',
+  classAssetsNo: '자산번호',
+  classAssetsName: '이름',
+  classAssetsHolder: '사용자',
+  classAssetsStatus: '상태',
   // 일괄 처리(03-decisions ⑩ S-5, step-U U-12c) — 건마다 동작 api 를 부르고 건별 결과를 보인다
   pickAllAssets: '이 쪽의 자산 모두 고르기',
   pickAsset: (no: string) => `${no} 고르기`,

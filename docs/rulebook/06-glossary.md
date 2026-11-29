@@ -1,5 +1,6 @@
 # 06 용어
 
+> v3.1 · 2026-11-29 · 조직장(`org.headId`)과 변경 이력 칸 `headId` 를 더했다(03-decisions 13-43).
 > v3.0 · 2026-11-23 · 화면 시안 v1.6 의 말을 옮겼다(03-decisions U-4 · U-8 · U-9 · U-16 · U-18). 역할 표를 사용자 종류로 바꿨다.
 > v2.1 · 2026-11-14 · "쓰지 않는 말" 표를 더했다(리뷰 13 R-18). 로그인 이력의 주소와 코드 이름을 "바꾼 이름" 에 더했다(N-9).
 > v2.0 · 2026-11-13 · `docs/review/02-terms.md` 의 확정분과 2026-11-13 의 이름 결정을 옮겼다.
@@ -50,6 +51,7 @@
 | 임직원 | `person` | 임직원 | employee, member, staff |
 | 이 시스템에 로그인하는 계정 | `user` | — | account (소프트웨어 계정과 혼동) |
 | 조직 | `org` | 조직 | department, team, group |
+| 조직장 — 그 조직에 바로 속한 재직자 한 명, 보이기만 한다(2026-11-29, 03-decisions 13-43) | `org.headId` | 조직장 | leader, manager(관리 책임자와 혼동), owner |
 | 직무 | `jobRole` | 직무 | position, title, job |
 
 `person` 과 `user` 는 다르다. 모든 임직원이 이 시스템의 사용자는 아니다.
@@ -362,6 +364,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `fxAuto` | 환율 자동 |
 | `fxRate` | 환율 |
 | `fxSource` | 환율 출처 |
+| `headId` | 조직장 |
 | `ip` | IP |
 | `isAdmin` | 관리자 |
 | `isShared` | 공용 계정 |

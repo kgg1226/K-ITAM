@@ -4,11 +4,27 @@ import { overflowsX } from './helpers'
 /**
  * 분류 관리(03-decisions ⑩ S-2 · S-4, 정본 Ex08, step-U U-12e) — 좌측 분류 트리 + 우측 수정 칸.
  * 머리의 "분류 추가" 가 오른쪽에 새 분류 칸을 열고, 트리에서 분류를 고르면 오른쪽에 이름 · 분류 코드 · 상위 분류(옮기기) ·
- * 다음 번호 미리보기(말단 분류만) · "자산 목록에서 보기" 가 온다. 순서 바꾸기 · 삭제는 수정 칸의 ⋯ 안에 있다.
+ * 다음 번호 미리보기(말단 분류만)가 오고, 그 아래 "이 분류의 자산"(lifecycle 조각 — 최근 10건 + "자산 목록에서 보기")이 온다.
+ * 트리의 숫자는 하위 분류를 포함한 자산 수, 폐기 제외(03-decisions 13-45). 순서 바꾸기 · 삭제는 수정 칸의 ⋯ 안에 있다.
  * 옮기기 흐름 자체는 e2e/class-move.spec.ts 가 본다. 빈 DB 를 전제하지 않는다 — 자기가 만든 분류만 본다.
  */
 
 const letters = () => Array.from({ length: 3 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('')
+
+/**
+ * 쓰이지 않은 세 글자. 분류 코드는 유일해서, 쌓인 DB 에서 무작위 코드가 겹치면 서버가 "이미 쓰고 있습니다" 로 막는다 —
+ * 지금 있는 코드를 읽어 `tails` 를 붙인 코드(4자까지)까지 모두 비어 있는 것을 고른다. `avoid` 는 같은 시험에서 이미 고른 글자.
+ */
+async function freshLetters(page: Page, tails: string[] = [''], avoid: string[] = []): Promise<string> {
+  type Node = { code: string; children: Node[] }
+  const used = new Set<string>(avoid)
+  const walk = (ns: Node[]) => { for (const n of ns) { used.add(n.code); walk(n.children) } }
+  walk((await (await page.request.get('/api/classification/classes')).json()) as Node[])
+  for (;;) {
+    const t = letters()
+    if (tails.every((tail) => !used.has(`${t}${tail}`.slice(0, 4)))) return t
+  }
+}
 
 async function addClass(page: Page, name: string, code: string, parentId: string | null) {
   const res = await page.request.post('/api/classification/classes', { data: { parentId, name, code } })
@@ -20,7 +36,7 @@ const tree = (page: Page) => page.getByRole('navigation', { name: '분류 목록
 const pick = (page: Page, name: string) => tree(page).getByRole('link', { name: new RegExp(`^${name} `) }).click()
 
 test('분류 화면 — "분류 추가" 로 만들면 그 분류를 고른 채 돌아오고, 말단이면 다음 번호 미리보기 · 이름과 코드를 함께 고친다', async ({ page }) => {
-  const t = letters()
+  const t = await freshLetters(page)
   await page.goto('/ko/settings/classification')
   const side = page.getByRole('complementary', { name: '분류 수정 영역' })
   await expect(side).toContainText('목록에서 분류를 고르면')
@@ -45,18 +61,19 @@ test('분류 화면 — "분류 추가" 로 만들면 그 분류를 고른 채 �
   await expect(tree(page).getByRole('link', { name: new RegExp(`^E2E 분류 ${t} `) })).toHaveAttribute('aria-current', 'true')
 
   // 이름과 코드를 함께 고친다
-  const code2 = letters()
+  const code2 = await freshLetters(page, [''], [t])
   await edit.getByLabel('분류 이름').fill(`E2E 분류 ${t} 고침`)
   await edit.getByLabel('분류 코드').fill(code2)
   await expect(edit.locator('.class-edit__preview code')).toContainText(`${code2}-`)
   await edit.getByRole('button', { name: '저장' }).click()
   // 저장하면 칸의 이름(폼 이름)도 바뀐다 — 안내는 오른쪽 영역에서 찾는다
   await expect(side.getByRole('status')).toHaveText('저장했습니다.')
-  await expect(tree(page).getByRole('link', { name: new RegExp(`^E2E 분류 ${t} 고침 ${code2}$`) })).toBeVisible()
+  // 이름 · 코드 · 자산 수(하위 포함 · 폐기 제외) — 새 분류라 0대
+  await expect(tree(page).getByRole('link', { name: new RegExp(`^E2E 분류 ${t} 고침 ${code2} 0대$`) })).toBeVisible()
 })
 
 test('분류 화면 — 하위가 있으면 말단이 아니라 미리보기가 없고, "자산 목록에서 보기" 는 아래 말단들로 거르며, ⋯ 로 순서를 바꾸고 지운다', async ({ page }) => {
-  const t = letters()
+  const t = await freshLetters(page, ['P', 'A', 'B'])
   const top = await addClass(page, `E2E 상위 ${t}`, `${t}P`.slice(0, 4), null)
   const a = await addClass(page, `E2E 가 ${t}`, `${t}A`.slice(0, 4), top.id)
   const b = await addClass(page, `E2E 나 ${t}`, `${t}B`.slice(0, 4), top.id)
@@ -66,7 +83,10 @@ test('분류 화면 — 하위가 있으면 말단이 아니라 미리보기가 
   const topCard = side.getByRole('form', { name: `E2E 상위 ${t} 분류 수정` })
   await expect(topCard.locator('.tag')).toHaveText(['대분류'])
   await expect(topCard.locator('.class-edit__preview')).toHaveCount(0)
-  const href = await topCard.getByRole('link', { name: '자산 목록에서 보기 →' }).getAttribute('href')
+  // "이 분류의 자산" — 자산이 없으면 빈 안내, "자산 목록에서 보기" 는 아래 말단들로 거른다(lifecycle 조각)
+  const assets = side.getByRole('region', { name: /이 분류의 자산/ })
+  await expect(assets).toContainText('이 분류에 속한 자산이 없습니다.')
+  const href = await assets.getByRole('link', { name: '자산 목록에서 보기 →' }).getAttribute('href')
   expect(href).toContain(`classId=${a.id}`)
   expect(href).toContain(`classId=${b.id}`)
 
@@ -91,6 +111,43 @@ test('분류 화면 — 하위가 있으면 말단이 아니라 미리보기가 
   await bCard.getByRole('button', { name: '삭제' }).click()
   await expect(page).not.toHaveURL(/class=/)
   await expect(tree(page).getByRole('link', { name: new RegExp(`^E2E 나 ${t} `) })).toHaveCount(0)
+})
+
+test('분류 화면 — 트리 숫자는 하위 포함 · 폐기 제외, "이 분류의 자산" 은 최근 등록 순으로 자산번호 · 이름 · 사용자 · 상태', async ({ page }) => {
+  const t = await freshLetters(page, ['Q', 'R'])
+  const top = await addClass(page, `E2E 수 ${t}`, `${t}Q`.slice(0, 4), null)
+  const leaf = await addClass(page, `E2E 수 말단 ${t}`, `${t}R`.slice(0, 4), top.id)
+  const blank = { serial: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null }
+  const made: string[] = []
+  for (const n of [1, 2, 3]) {
+    const res = await page.request.post('/api/lifecycle/assets', { data: { name: `E2E 수 자산 ${t} ${n}`, classId: leaf.id, ...blank } })
+    expect(res.status()).toBe(201)
+    made.push(((await res.json()) as { id: string }).id)
+  }
+  // 하나는 폐기까지 — 숫자와 목록에서 빠진다(자산 목록 "전체" 는 넣는다)
+  const gone = made[0]!
+  const { assetNo } = (await (await page.request.get(`/api/lifecycle/assets/${gone}`)).json()) as { assetNo: string }
+  const res = await page.request.post(`/api/lifecycle/assets/${gone}/action`, {
+    data: { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: '', reason: 'E2E 폐기' },
+  })
+  expect(res.ok()).toBe(true)
+
+  await page.goto(`/ko/settings/classification?class=${top.id}`)
+  await expect(tree(page).getByRole('link', { name: new RegExp(`^E2E 수 ${t} \\S+ 2대$`) })).toBeVisible()
+  await expect(tree(page).getByRole('link', { name: new RegExp(`^E2E 수 말단 ${t} \\S+ 2대$`) })).toBeVisible()
+  await expect(tree(page).locator('.class-tree__note')).toContainText('폐기 제외')
+
+  const side = page.getByRole('complementary', { name: '분류 수정 영역' })
+  const assets = side.getByRole('region', { name: /이 분류의 자산/ })
+  const table = assets.getByRole('table')
+  await expect(table.getByRole('columnheader')).toHaveText(['자산번호', '이름', '사용자', '상태'])
+  // 최근 등록이 위 — 3 · 2, 폐기한 1 은 없다
+  await expect(table.getByRole('row').nth(1)).toContainText(`E2E 수 자산 ${t} 3`)
+  await expect(table.getByRole('row')).toHaveCount(3)
+  await expect(table).not.toContainText(`E2E 수 자산 ${t} 1`)
+  await expect(table.getByRole('row').nth(1)).toContainText('재고')
+  // 자산번호를 누르면 자산 상세
+  await expect(table.getByRole('link').first()).toHaveAttribute('href', /\/ko\/assets\//)
 })
 
 test('390px — 분류 화면이 옆으로 밀리지 않고, 수정 칸이 트리 아래로 내려온다', async ({ page }) => {

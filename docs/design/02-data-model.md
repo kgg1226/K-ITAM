@@ -86,7 +86,13 @@ append-only. 수정·삭제하지 않는다. 보관 3년.
 
 ### org — 조직
 
-id, parentId(자기참조), name, sortOrder, version, createdAt, updatedAt. 상·하위 구조이며 조직 수와 이름 모두 편집 가능.
+id, parentId(자기참조), name, sortOrder, headId, version, createdAt, updatedAt. 상·하위 구조이며 조직 수와 이름 모두 편집 가능.
+
+| 칸 | 타입 | 비고 |
+|---|---|---|
+| headId | uuid? | **조직장**(2026-11-29, 03-decisions 13-43). `person.id`. 비울 수 있다(화면은 "—"). 조직 "수정" 에서 **그 조직에 바로 속한 재직자** 가운데 고르고, 이력은 `ORG_UPDATE` 다(전 · 후 값에 함께 남는다). 조직장이 **퇴사하거나 다른 조직으로 옮기면 같은 트랜잭션에서 비운다**(03-flows 6 "임직원의 조직이 바뀔 때" · 18). 휴직은 비우지 않는다. 보이기만 한다 — 권한 · 알림을 바꾸지 않는다. 외래키는 `ON DELETE SET NULL` — 사람 행은 지우지 않지만(파기도 가리기만 한다) 끊어진 참조가 남지 않게 둔다 |
+
+조직의 숫자(인원 · 보유 자산)는 칸으로 두지 않고 읽을 때 센다(03-flows 6 "조직과 분류의 숫자").
 
 ### user — 시스템 계정 (Better Auth 생성)
 
