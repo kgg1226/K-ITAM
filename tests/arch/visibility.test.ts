@@ -7,7 +7,8 @@ import { join } from 'node:path'
 import type { FieldSpec } from '@/core/domain/auth/visibility'
 import { slots } from '@/modules'
 import { fields as lifecycleFields } from '@/modules/lifecycle/visibility'
-import { assetHolderRef } from '@/modules/directory/visibility'
+import { fields as accountFields } from '@/modules/account/visibility'
+import { accountHolderRef, assetHolderRef } from '@/modules/directory/visibility'
 
 type Row = { key: string; group: string; general: boolean; manager: boolean; area: string; module: string }
 
@@ -78,14 +79,22 @@ describe('참조용 사본 — 아래 층이 위 층 정보의 파생값을 보�
     expect(pick(assetHolderRef)).toEqual(pick(lifecycleFields.holder))
   })
 
-  it('사본은 slot 으로 넘어가지 않는다 — 화면의 줄과 저장값은 lifecycle 의 것 하나다', () => {
+  it('directory 의 software.holder 사본이 account 의 선언과 열쇠 · 항목 · 기본값까지 같다(03-decisions 13-18 — 조직 구성원 표의 계정 수)', () => {
+    expect(pick(accountHolderRef)).toEqual(pick(accountFields.holder))
+  })
+
+  it('사본은 slot 으로 넘어가지 않는다 — 화면의 줄과 저장값은 가진 모듈의 것 하나다', () => {
     const directory = slots.find((s) => s.id === 'directory')!
     expect((directory.visibility ?? []).map((f) => f.key)).not.toContain('asset.holder')
+    expect((directory.visibility ?? []).map((f) => f.key)).not.toContain('software.holder')
     expect(declared().filter((r) => r.key === 'asset.holder').map((r) => r.module)).toEqual(['lifecycle'])
+    expect(declared().filter((r) => r.key === 'software.holder').map((r) => r.module)).toEqual(['account'])
   })
 
   it('검사가 일한다 — 기본값이 어긋난 사본을 잡는다', () => {
     const drifted = { ...assetHolderRef, defaults: { general: true, manager: true } }
     expect(pick(drifted)).not.toEqual(pick(lifecycleFields.holder))
+    const driftedAccount = { ...accountHolderRef, area: 'cost' as const }
+    expect(pick(driftedAccount)).not.toEqual(pick(accountFields.holder))
   })
 })

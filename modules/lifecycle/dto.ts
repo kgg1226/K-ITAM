@@ -140,3 +140,15 @@ export type AttachmentDto = {
 
 /** 임직원 상세의 보유 자산 한 줄(screens.md "임직원 상세", 단계 U-8) — 자산번호 · 이름 · 할당일 */
 export type PersonAssetDto = { id: string; assetNo: string; name: string; assignedOn: string | null }
+
+/**
+ * 분류 상세의 "이 분류의 자산"(조각 `class.detail`, screens "분류 관리", 03-decisions 13-45). 그 분류와 하위 분류에 붙은 자산 가운데
+ * 폐기를 뺀 **최근 등록 10건**. 사용자 이름은 자산 목록과 같은 공개 범위다(`holderName` 이 없으면 숨김).
+ */
+export type ClassAssetsDto = {
+  rows: Pick<AssetRowDto, 'id' | 'assetNo' | 'name' | 'holderName' | 'opStatus'>[]
+  /** 폐기를 뺀 전체 수 — 트리의 숫자와 같다 */
+  total: number
+  /** "자산 목록에서 보기" 가 넘길 말단 분류 id */
+  leafIds: string[]
+}

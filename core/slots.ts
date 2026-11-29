@@ -103,7 +103,7 @@ export type SearchGroup = { kind: SearchKind; label: string; hits: SearchHit[] }
  * `tests/arch/panels.test.ts` 가 목록 밖의 자리를 막는다.
  */
 export const PANEL_PLACES = [
-  'dashboard.today', 'dashboard.soon', 'dashboard.main', 'person.detail', 'job.detail', 'org.summary', 'asset.detail',
+  'dashboard.today', 'dashboard.soon', 'dashboard.main', 'person.detail', 'job.detail', 'org.summary', 'class.detail', 'asset.detail',
 ] as const
 export type PanelPlace = (typeof PANEL_PLACES)[number]
 

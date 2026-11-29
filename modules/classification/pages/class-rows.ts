@@ -15,11 +15,3 @@ export function flattenClasses(nodes: ClassNodeDto[], depth = 0, above: string[]
 export function subtreeIds(n: ClassNodeDto): Set<string> {
   return new Set([n.id, ...n.children.flatMap((c) => [...subtreeIds(c)])])
 }
-
-/**
- * 이 분류 아래의 말단 분류 id(자기가 말단이면 자기). 자산은 말단 분류에만 붙고(02-data-model) 자산 목록의 분류 거르기도
- * 말단만 받으므로, "자산 목록에서 보기" 는 이 id 들을 `classId` 로 여럿 넘긴다(여럿 고르면 OR — R-36).
- */
-export function leafIds(n: ClassNodeDto): string[] {
-  return n.children.length === 0 ? [n.id] : n.children.flatMap(leafIds)
-}

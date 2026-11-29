@@ -2493,8 +2493,18 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .class-edit__preview p { margin: 0; }
 .class-edit__preview code { margin-left: 8px; font-family: var(--mono); font-weight: 700; color: var(--a900); overflow-wrap: anywhere; }
 .class-edit__preview .class-edit__preview-note { margin-top: 4px; font-size: 11.5px; color: var(--tx3); }
-.class-edit__assets { align-self: center; font-size: 12.5px; font-weight: 600; color: var(--a900); text-decoration: none; }
-.class-edit__assets:hover { text-decoration: underline; }
+/* 분류 상세 — 이 분류의 자산(lifecycle 조각 class.detail, 03-decisions 13-45, 정본 Ex08) */
+.class-assets { border-color: var(--bd); }
+.class-assets h2 { margin: 0; font-size: 14px; font-weight: 700; }
+.class-assets__scroll { overflow-x: auto; }
+.class-assets__table { width: 100%; min-width: 420px; border-collapse: collapse; font-size: 13px; }
+.class-assets__table th, .class-assets__table td { padding: 8px 10px; border-bottom: 1px solid var(--bd); text-align: left; }
+.class-assets__table thead th { font-size: 12px; font-weight: 600; color: var(--tx3); }
+.class-assets__no { font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+.class-assets__empty, .class-assets__note { margin: 0; font-size: 12.5px; color: var(--tx3); }
+.class-assets__note { font-size: 12px; }
+.class-assets__all { justify-self: start; font-size: 12.5px; font-weight: 600; color: var(--a900); text-decoration: none; }
+.class-assets__all:hover { text-decoration: underline; }
 .class-warn { padding: 14px 18px; border: 1px solid var(--amberB); border-radius: 10px; background: var(--amberF); }
 .class-warn h3 { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--amber); }
 .class-warn ul { display: grid; gap: 4px; margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tx2); }
@@ -2506,7 +2516,10 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .org-head { border-color: var(--bd); }
 .org-head__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 12px; margin: 0; }
 .org-head__stats dt { font-size: 12px; color: var(--tx3); }
-.org-head__stats dd { margin: 2px 0 0; font-size: 14px; font-weight: 600; }
+.org-head__stats dd { margin: 2px 0 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.org-head__stats dd a { color: var(--tx); text-decoration: none; }
+.org-head__stats dd a:hover { color: var(--a900); text-decoration: underline; }
+.org-head__help { margin: 4px 0 0; font-size: 11.5px; color: var(--tx3); }
 .org__notice { color: var(--tx2); font-size: 12.5px; margin: 0; }
 .org-members { padding: 16px 18px; }
 .org-members h2 { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
