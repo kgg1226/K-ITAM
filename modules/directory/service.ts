@@ -61,13 +61,25 @@ function requireJobGrade(ctx: Ctx) {
 
 export async function listPeople(
   ctx: Ctx,
-  filter: { status?: PersonStatus; orgId?: string } = {},
+  filter: {
+    status?: PersonStatus
+    /** 그 조직에 **바로** 속한 사람(조직 구성원 표 — 03-decisions 13-44) */
+    orgId?: string
+    /** 그 조직과 **하위 조직**의 사람(임직원 목록의 조직 필터 — 13-44, step-U U-12k) */
+    orgTreeId?: string
+    /** 그 직무의 사람. `person.job` 이 이 사람에게 숨김이면 무시한다(U-4 "가린 칸의 거르기는 무시") */
+    jobRoleId?: string
+  } = {},
 ): Promise<PersonDto[]> {
   requireRead(ctx)
+  const tree = filter.orgTreeId ? await subtreeOrgIdsOf([filter.orgTreeId]) : null
+  const job = filter.jobRoleId && canSeeField(ctx, fields.job) ? filter.jobRoleId : undefined
   const rows = await prisma.person.findMany({
     where: {
       ...(filter.status ? { status: filter.status } : {}),
       ...(filter.orgId ? { orgId: filter.orgId } : {}),
+      ...(tree ? { orgId: { in: tree } } : {}),
+      ...(job ? { jobRoleId: job } : {}),
     },
     include: {
       org: { select: { name: true } },
