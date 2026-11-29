@@ -18,8 +18,8 @@ import {
 import { money } from '@/core/infra/money'
 import type { SearchHit } from '@/core/slots'
 import {
-  getPersonEmail, getPersonStatus, listAssignablePeople, listJobAssignedSince, listJobRoleNames, listPersonJobLabels, listPersonJobs,
-  listPersonNames,
+  getPersonEmail, getPersonStatus, listAssignablePeople, listJobAssignedSince, listJobRoleNames, listPersonEmails, listPersonJobLabels,
+  listPersonJobs, listPersonNames,
 } from '@/modules/directory/reads'
 import { assignChoicesOf, grantBasisOf, jobDefaultSince } from './rules'
 import type {
@@ -560,6 +560,7 @@ function toAccountDto(ctx: Ctx, r: AccountRow, seeAll: boolean): AccountDto {
     sharedAccountResponsibleId: r.sharedAccountResponsibleId, sharedAccountResponsibleName: r.sharedAccountResponsible?.name ?? null,
     ...(loginId ? { loginId: r.loginId } : {}),
     status: r.status as AccountStatus,
+    assignedOn: kstDayOf(r.createdAt) ?? '',
     // 회수 대기와 같은 기준(RECLAIM_WHERE) — 해제되지 않았고 사용자 또는 공용 계정 책임자가 퇴사했다.
     // 사람의 퇴사 여부가 드러나므로 **회수 대기 묶음을 보는 사람(모든 계정 조회)에게만** 싣는다 — 그 소프트웨어의
     // 관리 책임자는 계정 표를 보지만 회수 대기는 보지 않는다(account-list 의 `canReadAllAccounts`)
@@ -649,7 +650,12 @@ const ADMIN_ONLY_WHERE = { planId: null, consumesSeat: false } satisfies Prisma.
  * 좌석 숫자는 전사 공개지만 계정 식별자와 관리자 여부는 아니다. 화면이 거르는 것에
  * 맡기지 않고 질의에서 좁힌다 — 함정 27: 화면의 필터는 인가가 아니다.
  */
-export async function listAccounts(ctx: Ctx, f: AccountFilter = {}): Promise<AccountDto[]> {
+/**
+ * @param opts.withPerson 사용자의 이메일 · 직무 이름을 함께 싣는다 — 소프트웨어 상세 계정 표(03-decisions 13-36)만 켠다.
+ *   directory 가 `person.email` · `person.job` 공개 범위로 거른 값이다(받은 쪽은 다시 거르지 않는다). 모든 계정을 보는
+ *   사람에게만 — 자기 계정만 보는 사람의 표에는 사용자 칸이 없다.
+ */
+export async function listAccounts(ctx: Ctx, f: AccountFilter = {}, opts: { withPerson?: boolean } = {}): Promise<AccountDto[]> {
   requireRead(ctx)
   // 그 소프트웨어의 관리 책임자는 그 소프트웨어의 계정 표를 본다(07-permissions "관리 책임자가 맡은 객체에 할 수 있는 것")
   const sw = f.softwareId ? await prisma.software.findUnique({ where: { id: f.softwareId }, select: { managerId: true } }) : null
@@ -663,7 +669,16 @@ export async function listAccounts(ctx: Ctx, f: AccountFilter = {}): Promise<Acc
     orderBy: [{ software: { name: 'asc' } }, { person: { name: 'asc' } }],
     take: 1000,
   })
-  return rows.map((r) => toAccountDto(ctx, r, all))
+  const list = rows.map((r) => toAccountDto(ctx, r, all))
+  if (!opts.withPerson || !all) return list
+  const ids = [...new Set(rows.flatMap((r) => (r.personId && !r.isShared ? [r.personId] : [])))]
+  const [emails, jobs] = await Promise.all([listPersonEmails(ctx, ids), listPersonJobLabels(ctx, ids)])
+  return list.map((a) => {
+    if (!a.personId || a.isShared) return a
+    const email = emails.get(a.personId)
+    const job = jobs.get(a.personId)
+    return { ...a, ...(email !== undefined ? { personEmail: email } : {}), ...(job ? { personJob: job.jobRoleName } : {}) }
+  })
 }
 
 /**

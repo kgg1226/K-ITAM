@@ -280,6 +280,18 @@ export async function listPersonJobLabels(
 }
 
 /**
+ * 화면에 보일 이메일 — `person.email` 이 그 사람에 대해 숨김이면 그 사람은 지도에 없다(본인은 늘 보인다, 07-permissions).
+ * 소프트웨어 상세 계정 표의 사용자 칸 "이름 · 이메일" 이 쓴다(03-decisions 13-36). 받은 모듈은 다시 거르지 않는다(U4-4).
+ */
+export async function listPersonEmails(ctx: Ctx, ids: string[]): Promise<Map<string, string>> {
+  requireRead(ctx)
+  const shown = [...new Set(ids)].filter((id) => canSeeField(ctx, fields.email, { holderId: id }))
+  if (shown.length === 0) return new Map()
+  const rows = await prisma.person.findMany({ where: { id: { in: shown } }, select: { id: true, email: true } })
+  return new Map(rows.map((r) => [r.id, r.email]))
+}
+
+/**
  * 자산이 등급을 물려받은 직무의 이름 — 자산 상세의 "직무 {이름}에서 물려받음"(리뷰 R-33). 직무 이름과 자산 사용자를 함께
  * 보이면 그 사람의 직무가 드러나므로 사용자 기준 `person.job` 공개 범위로 거른다(본인 자산은 늘 보인다). 숨김이거나 직무가
  * 없으면 null. 이름만 낸다 — 직무 id 는 화면에 쓰지 않는다.
