@@ -396,6 +396,36 @@ export async function listAssetsAsOf(ctx: Ctx, cutoff: Date): Promise<AssetShape
     .sort((x, y) => x.assetNo.localeCompare(y.assetNo))
 }
 
+/** 즉시 내보내기의 자산 한 줄 — 월간 현황과 같은 모양에 취득일을 더한다(03-flows 15 "즉시 내보내기"). */
+export type AssetNowDto = AssetShapeDto & {
+  /** 'YYYY-MM-DD' */
+  purchasedAt: string | null
+}
+
+/**
+ * 지금 원장 — 폐기하지 않은 자산 전체, 또는 고른 자산(`ids`, 자산 목록의 "선택 항목 내보내기"). 자산번호 순.
+ * 고른 자산은 있는 것만 — 폐기한 자산도 고른 것이면 넣는다. 많아도 `limit` 건까지만 읽는다(부르는 쪽이 넘침을 판정).
+ * **정보 공개 범위로 거르지 않는다** — 내보내기는 공개 범위 밖이다(위 `listAssetsAsOf` 와 같다).
+ */
+export async function listAssetsNow(ctx: Ctx, opts: { ids?: string[] | null; limit: number }): Promise<AssetNowDto[]> {
+  requireRead(ctx)
+  const rows = await prisma.asset.findMany({
+    where: opts.ids ? { id: { in: [...new Set(opts.ids)] } } : { opStatus: { not: 'DISPOSED' } },
+    orderBy: { assetNo: 'asc' },
+    take: opts.limit,
+  })
+  return rows.flatMap((r) => {
+    const s = shapeOf(r)
+    return s ? [{ ...s, purchasedAt: dayOf(r.purchasedAt) }] : []
+  })
+}
+
+/** 폐기하지 않은 자산 수 — 내보내기 화면의 대상 줄 "자산 목록 n건". */
+export async function countAssetsNow(ctx: Ctx): Promise<number> {
+  requireRead(ctx)
+  return prisma.asset.count({ where: { opStatus: { not: 'DISPOSED' } } })
+}
+
 export type AssetEventRowDto = {
   at: Date
   assetId: string

@@ -1,9 +1,11 @@
 // 월간 내보내기의 판단과 파일 모양(03-flows 15). DB 를 모른다 — 읽은 것을 받아 글자로 만든다.
 
 import { toCsv, type CsvCell } from '@/core/domain/csv/write'
-import { kstMonthStart, kstPeriod, kstStamp, shiftPeriod } from '@/core/domain/day'
-import type { AssetEventRowDto, AssetShapeDto } from '@/modules/lifecycle/reads'
+import { kstMonthStart, kstPeriod, kstStamp, kstToday, shiftPeriod } from '@/core/domain/day'
+import type { AssetEventRowDto, AssetNowDto, AssetShapeDto } from '@/modules/lifecycle/reads'
 import type { MonthlyCostDto } from '@/modules/cost/reads'
+import type { AccountExportRowDto } from '@/modules/account/reads'
+import type { AuditExportDto } from '@/modules/inventory-audit/reads'
 
 /** 묶음 안의 파일 이름(03-flows 15 의 표). */
 export const FILES = {
@@ -91,21 +93,26 @@ export function attrsText(a: AssetShapeDto, look: Lookup): string {
 
 // ── 파일 넷 ──────────────────────────────────────────
 
-export type CsvFile = { name: string; text: string; rows: number }
+/** 묶음 안의 CSV 하나. `columns` 는 즉시 내보내기의 "포함 항목"(화면의 생성 결과)이 쓴다 */
+export type CsvFile = { name: string; text: string; rows: number; columns?: string[] }
+
+/** 자산 현황의 칸 — 월간 `자산 현황.csv` 와 즉시 내보내기 `자산 목록.csv` 가 같이 쓴다(두 길의 칸이 어긋나지 않게) */
+const ASSET_HEADER = ['자산번호', '이름', '분류', '시리얼', '모델', '운영 상태', '사고 상태', '실사 미확인', '사용자', '사용자 조직',
+  '기밀성', '무결성', '가용성', 'OS', '보증 만료일', '내용연수 만료일', '속성']
+
+function assetRow(a: AssetShapeDto, look: Lookup): CsvCell[] {
+  const p = look.person(a.holderId)
+  return [
+    a.assetNo, a.name, look.classPath(a.classId), a.serial, a.model,
+    look.opStatus[a.opStatus] ?? a.opStatus, look.incidentStatus[a.incidentStatus] || null,
+    a.auditUnchecked ? look.yes : null, p?.name ?? null, p?.orgPath ?? null,
+    a.cia.c, a.cia.i, a.cia.a, os(a) || null, a.warrantyUntil, a.eolUntil, attrsText(a, look) || null,
+  ]
+}
 
 export function assetsFile(assets: AssetShapeDto[], look: Lookup): CsvFile {
-  const header = ['자산번호', '이름', '분류', '시리얼', '모델', '운영 상태', '사고 상태', '실사 미확인', '사용자', '사용자 조직',
-    '기밀성', '무결성', '가용성', 'OS', '보증 만료일', '내용연수 만료일', '속성']
-  const rows: CsvCell[][] = assets.map((a) => {
-    const p = look.person(a.holderId)
-    return [
-      a.assetNo, a.name, look.classPath(a.classId), a.serial, a.model,
-      look.opStatus[a.opStatus] ?? a.opStatus, look.incidentStatus[a.incidentStatus] || null,
-      a.auditUnchecked ? look.yes : null, p?.name ?? null, p?.orgPath ?? null,
-      a.cia.c, a.cia.i, a.cia.a, os(a) || null, a.warrantyUntil, a.eolUntil, attrsText(a, look) || null,
-    ]
-  })
-  return { name: FILES.assets, text: toCsv(header, rows), rows: rows.length }
+  const rows = assets.map((a) => assetRow(a, look))
+  return { name: FILES.assets, text: toCsv(ASSET_HEADER, rows), rows: rows.length }
 }
 
 /** 이벤트의 앞뒤를 비교해 바뀐 칸을 `칸: 전 → 후` 로 잇는다. 등록은 "등록" 한 마디. */
@@ -196,6 +203,106 @@ export function manifestText(input: {
     ...(input.disposedNone ? [`  ${FILES.disposed}  — 이달 폐기 없음`] : []),
     '',
     `보관: 만든 뒤 ${RETENTION_YEARS}년. 지나면 지우고 그 기록을 남긴다.`,
+    '사용자는 이름과 조직만 적는다. 이메일은 넣지 않는다.',
+  ]
+  return lines.join('\r\n') + '\r\n'
+}
+
+// ── 즉시 내보내기 (03-flows 15 "즉시 내보내기", 단계 U-12i) ────────────
+
+/** 즉시 내보내기의 대상 — 화면 · api · 기록이 이 순서로 적는다 */
+export const INSTANT_TARGETS = ['assets', 'accounts', 'audit'] as const
+export type InstantTarget = (typeof INSTANT_TARGETS)[number]
+
+/** 생성 결과 요약을 싣는 응답 머리 — 파일과 따로 두지 않으려고(서버에 남기지 않는다). 값은 encodeURIComponent 한 JSON */
+export const INSTANT_SUMMARY_HEADER = 'x-export-summary'
+
+/** 즉시 내보내기 묶음 안의 파일 이름 */
+export const INSTANT_FILES = {
+  assets: '자산 목록.csv',
+  accounts: '계정 목록.csv',
+  audit: '자산 실사 결과.csv',
+  manifest: '목록.txt',
+} as const
+
+/** 대상 하나의 행 상한 — 넘으면 만들지 않는다(몰래 자르지 않는다). 변경 이력 CSV 의 상한과 같은 수 */
+export const INSTANT_ROW_LIMIT = 50_000
+
+/** 묶음 이름 — `자산원장_내보내기_YYYYMMDD.zip`(한국 날짜) */
+export function instantFilename(now: Date): string {
+  return `자산원장_내보내기_${kstToday(now).replaceAll('-', '')}.zip`
+}
+
+/** 대상 줄을 고른 순서와 상관없이 정한 순서로 · 겹침 없이 */
+export function orderTargets(picked: readonly string[]): InstantTarget[] {
+  return INSTANT_TARGETS.filter((t) => picked.includes(t))
+}
+
+/**
+ * 즉시 내보내기의 이름 찾기 — 월간의 `Lookup` 에 **이미 가린 값**을 돌려주는 셋을 더한다. 가림 여부는 부르는 쪽(service)이
+ * 이 함수들에 담는다 — 파일 모양을 만드는 이 파일은 가림을 모른다.
+ */
+export type InstantLookup = Lookup & {
+  /** 로그인 아이디(가림이면 가린 값) */
+  login: (v: string | null) => string | null
+  /** 실사 항목을 확인한 계정의 이름(가림이면 가린 값) */
+  checker: (userId: string | null) => string | null
+  accountStatus: Record<string, string>
+  auditStatus: Record<string, string>
+}
+
+/** 자산 목록 — 월간 자산 현황의 칸 + 취득일 */
+export function instantAssetsFile(assets: AssetNowDto[], look: Lookup): CsvFile {
+  const header = [...ASSET_HEADER, '취득일']
+  const rows = assets.map((a) => [...assetRow(a, look), a.purchasedAt])
+  return { name: INSTANT_FILES.assets, text: toCsv(header, rows), rows: rows.length, columns: header }
+}
+
+/** 계정 목록 — 사용자는 이름 · 조직(공용 계정은 책임자), 로그인 아이디는 그 서비스의 계정 식별자 */
+export function instantAccountsFile(accounts: AccountExportRowDto[], look: InstantLookup): CsvFile {
+  const header = ['소프트웨어', '플랜', '사용자', '사용자 조직', '로그인 아이디', '공용', '관리자 권한', '좌석 사용', '상태', '만든 날']
+  const yn = (b: boolean) => (b ? look.yes : look.no)
+  const rows: CsvCell[][] = accounts.map((r) => {
+    const p = look.person(r.personId)
+    return [
+      r.software, r.plan, p?.name ?? null, p?.orgPath ?? null, look.login(r.loginId),
+      yn(r.isShared), yn(r.isAdmin), yn(r.consumesSeat), look.accountStatus[r.status] ?? r.status, r.createdOn,
+    ]
+  })
+  return { name: INSTANT_FILES.accounts, text: toCsv(header, rows), rows: rows.length, columns: header }
+}
+
+/** 자산 실사 결과 — 가장 최근 회차. 자산은 회차의 자산 id 로 찾은 지금 모습(사용자는 지금 사용자). 자산번호 순 */
+export function instantAuditFile(audit: AuditExportDto, assets: Map<string, AssetShapeDto>, look: InstantLookup): CsvFile {
+  const header = ['회차', '자산번호', '이름', '분류', '사용자', '결과', '확인한 사람', '확인 시각', '유예 만료일']
+  const rows: CsvCell[][] = audit.items
+    .map((i) => ({ i, a: assets.get(i.assetId) ?? null }))
+    .sort((x, y) => (x.a?.assetNo ?? '').localeCompare(y.a?.assetNo ?? ''))
+    .map(({ i, a }) => [
+      audit.round.name, a?.assetNo ?? null, a?.name ?? null, a ? look.classPath(a.classId) : null,
+      a ? look.person(a.holderId)?.name ?? null : null, look.auditStatus[i.status] ?? i.status,
+      look.checker(i.checkedBy), i.checkedAt, i.graceUntil,
+    ])
+  return { name: INSTANT_FILES.audit, text: toCsv(header, rows), rows: rows.length, columns: header }
+}
+
+/** 즉시 내보내기의 목록.txt — 만든 시각 · 대상 · 가림 여부 · 파일별 행 수와 SHA-256 */
+export function instantManifestText(input: {
+  generatedAt: Date
+  targets: string
+  masked: boolean
+  files: { name: string; rows: number; sha256: string }[]
+}): string {
+  const lines = [
+    '자산 원장 즉시 내보내기',
+    `만든 시각: ${kstStamp(input.generatedAt)} KST`,
+    `대상: ${input.targets}`,
+    `개인정보 가림: ${input.masked ? '켬 — 이름은 가운데 글자, 로그인 아이디는 앞 3글자를 남기고 가렸다' : '끔'}`,
+    '',
+    '파일:',
+    ...input.files.map((f) => `  ${f.name}  ${f.rows}행  sha256 ${f.sha256}`),
+    '',
+    '이 파일은 서버에 보관하지 않는다. 만든 사실(대상 · 가림 · 행 수 · 묶음의 sha256)만 변경 이력에 남는다.',
     '사용자는 이름과 조직만 적는다. 이메일은 넣지 않는다.',
   ]
   return lines.join('\r\n') + '\r\n'

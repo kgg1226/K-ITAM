@@ -33,3 +33,24 @@ export type AuditRoundSummaryDto = {
 }
 
 export type AuditRoundDto = AuditRoundSummaryDto & { items: AuditItemDto[] }
+
+/**
+ * 즉시 내보내기의 실사 결과 — 가장 최근 회차와 그 항목(03-flows 15 "즉시 내보내기", 단계 U-12i). 자산 · 사람은 id 로만 —
+ * 자산번호 · 이름 · 사용자는 evidence 가 lifecycle 에서, 확인한 사람의 이름은 core 에서 읽는다. 화면으로 가지 않는다(파일로만).
+ */
+export type AuditExportDto = {
+  round: { name: string; status: 'OPEN' | 'CLOSED'; openedOn: string; closedOn: string | null }
+  items: {
+    assetId: string
+    status: AuditStatus
+    /** 확인한 로그인 계정 id */
+    checkedBy: string | null
+    /** KST 'YYYY-MM-DD HH:mm' */
+    checkedAt: string | null
+    /** 'YYYY-MM-DD'(한국 날짜) */
+    graceUntil: string | null
+  }[]
+}
+
+/** 내보내기 화면의 대상 줄 "자산 실사 결과 — 최근 회차" */
+export type AuditExportBriefDto = { name: string; items: number }

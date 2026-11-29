@@ -32,7 +32,7 @@ export function ManualExport({ periods }: { periods: string[] }) {
           {periods.map((p) => <option key={p} value={p}>{showDate(p)}</option>)}
         </select>
       </label>
-      <button type="submit" className="btn btn--primary" disabled={busy || !period}>{ko.exportManualRun}</button>
+      <button type="submit" className="btn btn--primary" disabled={busy || !period}>{ko.monthlyMake}</button>
       {error && <p className="field-error" role="alert">{error}</p>}
     </form>
   )

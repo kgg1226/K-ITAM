@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { BulkBar } from '@/core/ui/bulk-bar'
+import { EXPORT_PICK_QUERY, saveExportPick } from '@/core/ui/export-pick'
 import { showDate } from '@/core/ui/date'
 import type { AssetRowDto } from '../dto'
 import { BULK_STATUS_ACTIONS, dayClass, dayText, type BulkStatusAction } from '../rules'
@@ -24,16 +25,19 @@ type Result = { label: string | null; outcomes: Outcome[] }
  *   막대에 "다른 쪽에서 고른 m대 포함" 을 보인다. **거르기를 바꾸면 선택이 풀린다** — 목록(`asset-list.tsx`)이 거르기 조건으로 열쇠를 준다.
  *   머리 체크칸은 **지금 쪽**의 고를 수 있는 줄만 고르고 푼다.
  * - 막대의 단추: **사용자 지정**(사람 하나) · **상태 변경**(회수 접수 · 초기화 완료 · 수리 입고 · 수리 완료 — 폐기 없음, 13-10).
- *   위치 변경은 없다(13-11). 선택 항목 내보내기는 내보내기 화면(U-12i)을 만들 때 더한다(13-12).
+ *   위치 변경은 없다(13-11). **선택 항목 내보내기 →**(`export` 수정이 있을 때만)는 고른 자산 id 를 이 창에 두고 내보내기
+ *   화면으로 간다(13-12, 단계 U-12i — `core/ui/export-pick.ts`). 내려받기는 그 화면 한 곳에서만 한다.
  * - 일괄 처리는 **건마다** 동작 api 를 부르고(한 건 = 트랜잭션 하나, 권한 · 시작할 수 있는 상태는 api 가 건마다 본다),
  *   한 대가 막혀도 나머지는 처리한 뒤 **건별 결과를 자산번호로** 보인다 — 다른 쪽에서 고른 자산은 지금 표에 없어서다.
  *   막힌 자산은 고른 채로 남겨 까닭을 보고 다시 할 수 있게 한다.
  */
-export function AssetTable({ rows, locale, people }: {
+export function AssetTable({ rows, locale, people, canExport = false }: {
   rows: AssetRowDto[]
   locale: string
   /** 사용자 지정에서 고를 사람. 사용자 칸이 숨김이라 받지 못했으면 null — 그때는 단추를 그리지 않는다 */
   people: Person[] | null
+  /** "선택 항목 내보내기 →" 를 그릴지 — `export` 수정(07-permissions) */
+  canExport?: boolean
 }) {
   const router = useRouter()
   const pickable = rows.filter((r) => r.canAct)
@@ -101,6 +105,12 @@ export function AssetTable({ rows, locale, people }: {
     return run(body, label)
   }
 
+  /** 고른 자산(다른 쪽 포함)을 이 창에 두고 내보내기 화면으로(13-12) — 내려받기는 그 화면 한 곳에서만 */
+  function exportPicked() {
+    saveExportPick(ids)
+    router.push(`/${locale}/exports?${new URLSearchParams(EXPORT_PICK_QUERY)}`)
+  }
+
   const done = result?.outcomes.filter((o) => o.ok) ?? []
   const failed = result?.outcomes.filter((o) => !o.ok) ?? []
   const noText = (o: Outcome) => (o.elsewhere ? `${o.assetNo} · ${ko.bulkOtherPage}` : o.assetNo)
@@ -115,6 +125,9 @@ export function AssetTable({ rows, locale, people }: {
           )}
           {open === null && (
             <button type="button" className="btn" onClick={() => setOpen('status')}>{ko.bulkStatus}</button>
+          )}
+          {open === null && canExport && (
+            <button type="button" className="btn" onClick={exportPicked}>{ko.bulkExport}</button>
           )}
           {open === 'assign' && people && (
             <span className="bulk-bar__form">

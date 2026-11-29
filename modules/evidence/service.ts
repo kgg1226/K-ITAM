@@ -8,21 +8,30 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import { fileStore } from '@/core/infra/file-store'
 import { SYSTEM_CTX, type Ctx } from '@/core/domain/auth/ctx'
-import { canExport, canReadExport, canReadExports } from '@/core/domain/auth/policy'
+import {
+  canExport, canReadAllAccounts, canReadAsset, canReadAudit, canReadExport, canReadExports,
+} from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { kstStamp, kstToday } from '@/core/domain/day'
 import { storeZip } from '@/core/domain/archive/zip'
-import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
+import { listOwnChanges, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { notify } from '@/core/app/notify'
-import { actorNameLabeler } from '@/core/app/account/names'
-import { listAssetEventsBetween, listAssetsAsOf } from '@/modules/lifecycle/reads'
+import { actorLabeler, actorNameLabeler, listAccountNames, unknownActor } from '@/core/app/account/names'
+import { maskLogin, maskName } from '@/core/domain/mask'
+import { countAssetsNow, listAssetEventsBetween, listAssetsAsOf, listAssetsNow } from '@/modules/lifecycle/reads'
 import { getClassPath, listResolvedAttrDefs } from '@/modules/classification/reads'
 import { listPeopleBriefs } from '@/modules/directory/reads'
 import { listMonthlyCosts } from '@/modules/cost/reads'
-import type { ExportDto, ExportListDto, ExportOrigin } from './dto'
+import { countAccountsForExport, listAccountsForExport } from '@/modules/account/reads'
+import { getLatestAuditBrief, getLatestAuditForExport } from '@/modules/inventory-audit/reads'
+import type {
+  ExportDto, ExportListDto, ExportOrigin, InstantExportDto, InstantRecordDto, InstantSummaryDto, InstantTargetDto,
+} from './dto'
 import {
-  assetsFile, changesFile, costsFile, disposedFile, FILES, isLastMonthlyAttempt, manifestText, manualPeriods,
-  periodRange, previousPeriod, retentionCutoff, type Lookup,
+  assetsFile, changesFile, costsFile, disposedFile, FILES, INSTANT_FILES, INSTANT_ROW_LIMIT, instantAccountsFile,
+  instantAssetsFile, instantAuditFile, instantFilename, instantManifestText, isLastMonthlyAttempt, manifestText,
+  manualPeriods, orderTargets, periodRange, previousPeriod, retentionCutoff, type CsvFile, type InstantLookup,
+  type InstantTarget, type Lookup,
 } from './rules'
 import { ko } from './locales/ko'
 
@@ -242,4 +251,186 @@ export async function runExportCleanup(now = new Date()): Promise<{ purged: numb
     })
   }
   return { purged: old.length }
+}
+
+// ── 즉시 내보내기 (03-flows 15 "즉시 내보내기", 단계 U-12i) ──────────
+
+/** 생성 기록의 대상 종류(06-glossary "대상 종류" `instant_export`)와 이벤트 */
+const INSTANT_ENTITY = 'instant_export'
+const INSTANT_EVENT = 'EXPORT_GENERATED'
+/** 최근 내보낸 기록 줄 수 */
+const RECENT_LIMIT = 20
+
+/**
+ * 대상마다 그 원장을 가진 모듈이 보는 조회 권한 — 각 모듈의 reads 가 같은 판정을 다시 한다. 기본 역할에서는 `export` 수정이
+ * 있으면 셋 다 있다. 없으면 대상 줄을 잠그고, api 로 불러도 막는다(월간 묶음의 계약 · 비용이 `cost` 조회를 보는 것과 같은 꼴).
+ */
+const CAN_READ_TARGET: Record<InstantTarget, (ctx: Ctx) => boolean> = {
+  assets: canReadAsset,
+  accounts: canReadAllAccounts,
+  audit: canReadAudit,
+}
+
+type GeneratedAfter = {
+  targets?: string[]
+  selected?: number | null
+  masked?: boolean
+  files?: { name: string; rows: number }[]
+}
+
+/** 생성 기록 한 줄의 "내용" — 대상(고른 자산 수) · 가림 */
+function recordContent(after: GeneratedAfter): string {
+  const parts = (after.targets ?? []).map((t) => {
+    const word = ko.targetShort[t] ?? t
+    return t === 'assets' && typeof after.selected === 'number' ? `${word}(${ko.pickedAssets(after.selected)})` : word
+  })
+  if (after.masked) parts.push(ko.recordMasked)
+  return parts.join(' · ')
+}
+
+/**
+ * 내보내기 화면의 즉시 내보내기 몫 — 대상 줄(건수 · 잠금)과 최근 내보낸 기록. 화면을 여는 권한은 월별 목록과 같은 `export` 조회,
+ * 새 내보내기는 `export` 수정이 있을 때만 그린다(05-questions U3-9 와 같은 나눔).
+ */
+export async function getInstantExport(ctx: Ctx): Promise<InstantExportDto> {
+  requireRead(ctx)
+  const can = (t: InstantTarget) => CAN_READ_TARGET[t](ctx)
+  const [assets, accounts, audit, rows] = await Promise.all([
+    can('assets') ? countAssetsNow(ctx) : null,
+    can('accounts') ? countAccountsForExport(ctx) : null,
+    can('audit') ? getLatestAuditBrief(ctx) : null,
+    listOwnChanges(INSTANT_ENTITY, [INSTANT_EVENT], RECENT_LIMIT),
+  ])
+  const targets: InstantTargetDto[] = [
+    { key: 'assets', label: ko.targetLabel.assets!, available: assets !== null, note: assets === null ? ko.targetNoAccess : ko.targetCount(assets) },
+    { key: 'accounts', label: ko.targetLabel.accounts!, available: accounts !== null, note: accounts === null ? ko.targetNoAccess : ko.targetCount(accounts) },
+    {
+      key: 'audit', label: ko.targetLabel.audit!, available: audit !== null,
+      note: !can('audit') ? ko.targetNoAccess : audit === null ? ko.targetNoRound : ko.targetAudit(audit.name, audit.items),
+    },
+  ]
+  // 수행자는 화면의 "수행자 표시" 규칙(이름 (이메일)) — 변경 이력 화면과 같은 말
+  const actor = await actorLabeler(rows.map((r) => r.actorId))
+  const recent: InstantRecordDto[] = rows.map((r) => {
+    const after = (r.after ?? {}) as GeneratedAfter
+    return {
+      id: r.id, at: kstStamp(r.at), actor: actor(r.actorId), content: recordContent(after),
+      rows: (after.files ?? []).reduce((n, f) => n + (Number(f.rows) || 0), 0),
+    }
+  })
+  return { canGenerate: canExport(ctx), targets, recent }
+}
+
+/**
+ * 즉시 내보내기 — 절대 규칙 7 의 "내보내기" 지점(07-permissions "내려받기 지점" `/api/exports/instant`).
+ * 고른 대상의 CSV 묶음(zip)을 만들어 **곧바로 돌려준다. 서버에 남기지 않는다**(03-decisions 11-2) — 파일 저장소에도,
+ * DB 에도. 만든 사실만 `change_log` 에 `EXPORT_GENERATED` 로 남기고(파일 내용 없음), **기록이 커밋된 뒤에** 파일을 돌려준다 —
+ * 기록 없이 파일이 나가는 길이 없다. 정보 공개 범위로 거르지 않는다(내보내기는 공개 범위 밖).
+ *
+ * @param input.assetIds 자산 목록의 "선택 항목 내보내기" 로 고른 자산(03-decisions 13-12). 자산 목록 대상에만 걸린다.
+ * @param input.mask 개인정보 가림 — 사람 이름 · 로그인 아이디(03-flows 15 "가림")
+ */
+export async function createInstantExport(
+  ctx: Ctx,
+  input: { targets: readonly string[]; assetIds?: readonly string[] | null; mask: boolean },
+  now = new Date(),
+): Promise<{ filename: string; bytes: Uint8Array; summary: InstantSummaryDto }> {
+  // 절대 규칙 7 — 내보내기 지점의 정책은 이 함수 안에서 직접 묻는다(07-permissions "내려받기 지점")
+  requireRead(ctx)
+  if (!canExport(ctx)) throw new Forbidden()
+  const targets = orderTargets(input.targets)
+  if (targets.length === 0) throw new Invalid(ko.pickOne)
+  for (const t of targets) if (!CAN_READ_TARGET[t](ctx)) throw new Forbidden()
+  const ids = targets.includes('assets') && input.assetIds ? [...new Set(input.assetIds)] : null
+  if (ids !== null && ids.length === 0) throw new Invalid(ko.instantNoPicked)
+
+  // 상한보다 한 줄 더 읽어 넘침을 안다 — 몰래 자르지 않는다
+  const over = INSTANT_ROW_LIMIT + 1
+  const [assets, accounts, audit] = await Promise.all([
+    targets.includes('assets') ? listAssetsNow(ctx, { ids, limit: over }) : [],
+    targets.includes('accounts') ? listAccountsForExport(ctx, over) : [],
+    targets.includes('audit') ? getLatestAuditForExport(ctx, over) : null,
+  ])
+  if (targets.includes('audit') && audit === null) throw new Invalid(ko.instantNoRound)
+  const tooMany = (t: InstantTarget, n: number) => {
+    if (n > INSTANT_ROW_LIMIT) throw new Invalid(ko.instantTooMany(ko.targetLabel[t]!, INSTANT_ROW_LIMIT))
+  }
+  tooMany('assets', assets.length)
+  tooMany('accounts', accounts.length)
+  tooMany('audit', audit?.items.length ?? 0)
+
+  // 실사 결과의 자산은 지금 모습(폐기한 자산도) — 자산번호 · 이름 · 분류 · 사용자
+  const auditAssets = audit ? await listAssetsNow(ctx, { ids: audit.items.map((i) => i.assetId), limit: over }) : []
+  const shapes = [...assets, ...auditAssets]
+  const classIds = [...new Set(shapes.map((a) => a.classId).filter((x): x is string => Boolean(x)))]
+  const personIds = [...shapes.map((a) => a.holderId), ...accounts.map((a) => a.personId)].filter((x): x is string => Boolean(x))
+  const [paths, defs, people, checkers] = await Promise.all([
+    Promise.all(classIds.map(async (id) => [id, (await getClassPath(ctx, id).catch(() => null))?.names.join(' > ') ?? ''] as const)),
+    // 속성 칸은 자산 목록만 쓴다
+    Promise.all((assets.length > 0 ? classIds : []).map(async (id) => [id, await listResolvedAttrDefs(ctx, id).catch(() => [])] as const)),
+    listPeopleBriefs(ctx, personIds),
+    listAccountNames(audit?.items.map((i) => i.checkedBy) ?? []),
+  ])
+  const pathOf = new Map(paths)
+  const defsOf = new Map(defs)
+  const name = (v: string) => (input.mask ? maskName(v) ?? '' : v)
+  const look: InstantLookup = {
+    classPath: (id) => (id ? pathOf.get(id) ?? '' : ''),
+    attrLabels: (id) => (id ? defsOf.get(id) ?? [] : []).map((d) => ({ key: d.key, label: d.label })),
+    person: (id) => {
+      const p = id ? people.get(id) : undefined
+      return p ? { name: name(p.name), orgPath: p.orgPath } : null
+    },
+    actor: (id) => (id === null ? '' : name(checkers.get(id) ?? unknownActor(id))),
+    login: (v) => (input.mask ? maskLogin(v) : v),
+    // 확인한 사람 — 계정을 찾지 못하면 "알 수 없음 (ID 앞 8자)"(가릴 이름이 없다)
+    checker: (id) => (id === null ? null : checkers.has(id) ? name(checkers.get(id)!) : unknownActor(id)),
+    opStatus: ko.opStatus, incidentStatus: ko.incidentStatus, eventType: ko.eventType,
+    source: ko.exportSource, contractCycle: ko.contractCycle, yes: ko.exportYes, no: ko.exportNo,
+    accountStatus: ko.accountStatus, auditStatus: ko.auditStatus,
+  }
+
+  const csvs: CsvFile[] = []
+  if (targets.includes('assets')) csvs.push(instantAssetsFile(assets, look))
+  if (targets.includes('accounts')) csvs.push(instantAccountsFile(accounts, look))
+  if (audit) csvs.push(instantAuditFile(audit, new Map(auditAssets.map((a) => [a.id, a])), look))
+
+  const enc = new TextEncoder()
+  const files = csvs.map((f) => {
+    const bytes = enc.encode(f.text)
+    return { name: f.name, rows: f.rows, columns: f.columns ?? [], sha256: sha256(bytes), bytes }
+  })
+  const targetsText = targets
+    .map((t) => (t === 'assets' && ids ? ko.pickedAssetsLabel(ids.length) : ko.targetLabel[t]!))
+    .join(' · ')
+  const manifest = instantManifestText({ generatedAt: now, targets: targetsText, masked: input.mask, files })
+  // zip 의 시각 칸은 시간대가 없다 — 받는 사람이 보는 한국 시각으로 옮겨 적는다(월간 묶음과 같다)
+  const zip = storeZip(
+    [...files.map((f) => ({ name: f.name, bytes: f.bytes })), { name: INSTANT_FILES.manifest, bytes: enc.encode(manifest) }],
+    new Date(now.getTime() + 9 * 3_600_000),
+  )
+  const digest = sha256(zip)
+  const filename = instantFilename(now)
+
+  // 기록 먼저 — 커밋되지 않으면 파일도 나가지 않는다. 파일 내용 · 이름 · 아이디는 적지 않는다
+  await prisma.$transaction(async (tx) => {
+    await writeChangeLog(tx, ctx, {
+      entity: 'instant_export', entityId: crypto.randomUUID(), type: 'EXPORT_GENERATED',
+      label: `${targetsText}${input.mask ? ` — ${ko.recordMasked}` : ''}`, action: 'CREATE',
+      after: {
+        targets, selected: ids?.length ?? null, masked: input.mask,
+        files: files.map(({ name: n, rows }) => ({ name: n, rows })), sha256: digest, filename,
+      },
+    })
+  })
+
+  const actor = await actorLabeler([ctx.userId])
+  return {
+    filename,
+    bytes: zip,
+    summary: {
+      filename, generatedAt: kstStamp(now), actor: actor(ctx.userId), masked: input.mask, selected: ids?.length ?? null,
+      files: files.map(({ name: n, rows, columns }) => ({ name: n, rows, columns })), sha256Short: digest.slice(0, 12),
+    },
+  }
 }

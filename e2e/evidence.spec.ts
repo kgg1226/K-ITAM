@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { overflowsX, watchErrors } from './helpers'
 
@@ -110,16 +111,16 @@ test('내보내기 — 한 번 받으면 증적 세 건과 계약·비용, 목�
     const period = await select.inputValue()
     await page.click('.exports__form button[type=submit]')
     // 고르는 값은 ISO(`2026-10`), 표는 화면 표기(`2026/10`)다(03-decisions 9-5)
-    const row = page.locator('.exports__table tbody tr').filter({ hasText: period.replace('-', '/') })
+    const row = page.locator('.exports__monthly .exports__table tbody tr').filter({ hasText: period.replace('-', '/') })
     await expect(row).toHaveCount(1, { timeout: 30_000 })
     await expect(row).toContainText('수동')
     // 만든 달은 다시 고를 수 없다 — 증적은 만든 모습 그대로다
     if (await select.count()) await expect(select.locator(`option[value="${period}"]`)).toHaveCount(0)
   } else {
-    await expect(page.locator('.exports__manual')).toContainText('모두 묶음이 있습니다')
+    await expect(page.locator('.exports__monthly-head')).toContainText('모두 묶음이 있습니다')
   }
 
-  const first = page.locator('.exports__table tbody tr').first()
+  const first = page.locator('.exports__monthly .exports__table tbody tr').first()
   const href = (await first.locator('a:has-text("받기")').getAttribute('href'))!
   const res = await page.request.get(href)
   expect(res.status()).toBe(200)
@@ -134,4 +135,72 @@ test('390px — 내보내기 화면이 가로로 넘치지 않는다', async ({ 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/ko/exports')
   expect(await overflowsX(page), '/ko/exports 가 가로로 넘친다').toBe(false)
+})
+
+/** zip 의 파일 하나를 글자로 꺼낸다(무압축 묶음). */
+function zipText(z: Buffer, want: string): string {
+  const end = z.length - 22
+  let p = z.readUInt32LE(end + 16)
+  for (let i = 0; i < z.readUInt16LE(end + 10); i++) {
+    const size = z.readUInt32LE(p + 24)
+    const nameLen = z.readUInt16LE(p + 28)
+    const local = z.readUInt32LE(p + 42)
+    if (z.subarray(p + 46, p + 46 + nameLen).toString('utf8') === want) {
+      const at = local + 30 + z.readUInt16LE(local + 26)
+      return z.subarray(at, at + size).toString('utf8')
+    }
+    p += 46 + nameLen
+  }
+  throw new Error(`${want} 이 묶음에 없다`)
+}
+
+test('즉시 내보내기 — 자산 목록에서 고른 자산을 들고 와 파일을 만들고, 서버에 남기지 않고 내려받는다 (U-12i)', async ({ page }) => {
+  const errors = watchErrors(page)
+  const t = tagOf()
+  const blank = { serial: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null }
+  for (const n of ['가', '나']) {
+    expect((await page.request.post('/api/lifecycle/assets', { data: { name: `E2E 즉시 ${t} ${n}`, classId: null, ...blank } })).status()).toBe(201)
+  }
+
+  // ── 자산 목록에서 둘을 고르고 "선택 항목 내보내기 →"(13-12) ──
+  await page.goto(`/ko/assets?q=${encodeURIComponent(`E2E 즉시 ${t}`)}`)
+  await expect(page.locator('.assets__table tbody tr')).toHaveCount(2)
+  await page.getByRole('checkbox', { name: '이 쪽의 자산 모두 고르기' }).check()
+  await page.getByRole('region', { name: '고른 항목 일괄 처리' }).getByRole('button', { name: '선택 항목 내보내기 →' }).click()
+  await expect(page).toHaveURL(/\/ko\/exports\?from=assets$/)
+
+  const form = page.locator('.exports__new')
+  await expect(form.getByRole('checkbox', { name: '자산 목록 — 고른 2대' })).toBeChecked()
+  // 계정 목록은 기본으로 골라져 있다 — 이번에는 자산만
+  await form.getByRole('checkbox', { name: '계정 목록' }).uncheck()
+  await expect(form.getByRole('switch', { name: '개인정보 가리기' })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.locator('.exports__steps [aria-current="step"]')).toContainText('대상 선택')
+
+  await form.getByRole('button', { name: '파일 생성' }).click()
+  const result = page.locator('.exports__result')
+  await expect(result).toContainText('생성 완료', { timeout: 30_000 })
+  await expect(result.getByRole('heading', { name: '생성 결과' })).toBeFocused()
+  await expect(result.locator('tbody tr').filter({ hasText: '자산 목록.csv' })).toContainText('2')
+  await expect(result).toContainText('김*원')
+  await expect(page.locator('.exports__steps [aria-current="step"]')).toContainText('파일 생성')
+
+  // ── 내려받기는 이 창의 메모리에서 — 서버에 다시 묻지 않는다 ──
+  const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '내려받기' }).click()])
+  expect(download.suggestedFilename()).toMatch(/^자산원장_내보내기_\d{8}\.zip$/)
+  const zip = await readFile((await download.path())!)
+  expect(zipNames(zip)).toEqual(['자산 목록.csv', '목록.txt'])
+  const csv = zipText(zip, '자산 목록.csv')
+  expect(csv).toContain(`E2E 즉시 ${t} 가`)
+  expect(csv).toContain('취득일')
+  expect(zipText(zip, '목록.txt')).toContain('자산 목록 — 고른 2대')
+  await expect(page.locator('.exports__steps [aria-current="step"]')).toContainText('생성 기록 보존')
+
+  // ── 생성 기록 — 최근 내보낸 기록에 올라오고 받기 단추는 없다 ──
+  const record = page.locator('.exports__recent tbody tr').first()
+  await expect(record).toContainText('자산(고른 2대) · 가림')
+  await expect(record.getByRole('link')).toHaveCount(0)
+
+  // 대상 없이 부르면 400 — 파일도 기록도 없다
+  expect((await page.request.post('/api/exports/instant', { data: { targets: [], mask: true } })).status()).toBe(400)
+  expect(errors).toEqual([])
 })
