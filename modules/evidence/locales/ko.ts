@@ -75,7 +75,7 @@ export const ko = {
   recordMasked: '가림',
   monthlyTitle: '월별 묶음',
   monthlyHelp: '심사 제출용 · 매월 1일 09:00 자동 생성',
-  monthlyMake: '지난 달 묶음 생성',
+  monthlyMake: '고른 달 묶음 생성',
   monthlyNoneMissing: '지난 12개월은 모두 묶음이 있습니다.',
   monthlyColMade: '생성',
   monthlyColFiles: '포함 파일',
