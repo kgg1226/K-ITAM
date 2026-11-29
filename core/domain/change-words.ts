@@ -174,6 +174,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   fxAuto: '환율 자동',
   fxRate: '환율',
   fxSource: '환율 출처',
+  headId: '조직장',
   ip: 'IP',
   isAdmin: '관리자',
   isShared: '공용 계정',
