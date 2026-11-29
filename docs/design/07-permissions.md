@@ -521,7 +521,7 @@ export const isSessionTooOld = (createdAt: Date, now: Date) => now.getTime() - c
 
 - **브라우저 밖에서 원장의 변경 api 를 부르는 곳은 없다**(2026-11-29 확인) — 배포 스크립트 · 예약 작업 · 복구 명령은 api 를 거치지 않고 DB 를 직접 쓴다(`scripts/*.ts`). 앞으로 그런 호출을 만들면 `Origin` 을 싣거나 이 표를 먼저 고친다.
 - **`Sec-Fetch-Site: same-site` 는 통과시키지 않는다** — 막으려는 것이 바로 같은 사이트의 다른 출처다.
-- **시험** — e2e 의 api 호출은 브라우저가 아니라 `Origin` · `Sec-Fetch-Site` 를 싣지 않는다. Playwright 설정이 원장 주소를 `Origin` 으로 싣고, 로그인 상태 없이 따로 만드는 요청 묶음은 스스로 싣는다(rulebook 05-test).
+- **시험** — e2e 의 api 호출은 브라우저가 아니라 `Origin` · `Sec-Fetch-Site` 를 싣지 않는다. Playwright 설정이 원장 주소를 `Origin` 으로 싣는다. 시험 안에서 따로 만드는 묶음도 이 값을 물려받지만, `extraHTTPHeaders` 를 스스로 주면 설정 값이 통째로 덮이므로 `Origin` 을 함께 싣는다(rulebook 05-test).
 
 ## ISMS-P 관점
 
