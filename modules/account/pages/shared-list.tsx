@@ -61,6 +61,7 @@ export default async function SharedListPage(props: {
           {rows.map((a) => (
             <li key={a.id}>
               <SharedCard
+                locale={locale}
                 account={a}
                 people={peopleOpts}
                 records={byAccount.get(a.id) ?? []}

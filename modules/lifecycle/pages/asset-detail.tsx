@@ -82,7 +82,7 @@ export default async function AssetDetailPage(props: {
         more={extra.map((x) => ({ label: x.label, href: `/${locale}${x.href}` }))}
       >
         {/* 머리의 "관리 책임자 {이름} ({조직}) · 변경"(screens.md "소프트웨어 상세" — 자산 상세도 같다, 03-flows 21) */}
-        <ManagerHead base={managerApi} view={a} candidates={candidates} />
+        <ManagerHead base={managerApi} view={a} candidates={candidates} locale={locale} />
       </PageHead>
 
       <ManagerTransferBox base={managerApi} view={a} body={ko.assetTransferBody} />

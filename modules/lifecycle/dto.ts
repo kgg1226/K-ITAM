@@ -74,7 +74,7 @@ export type AssetEventDto = {
 }
 
 /** 자산의 관리 책임자(02-data-model `asset.managerId`). 공개 범위 표에 없어 늘 보인다 */
-export type AssetManagerDto = { name: string; orgName: string | null; left: boolean }
+export type AssetManagerDto = { id: string; name: string; orgName: string | null; left: boolean }
 
 /** 관리 책임자로 고를 수 있는 사람 — 로그인 계정이 이어진 재직 · 휴직자(05-questions U5-1 (다)) */
 export type ManagerCandidateDto = { id: string; name: string; orgName: string | null }

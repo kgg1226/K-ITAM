@@ -7,8 +7,12 @@ import { ko } from '../locales/ko'
 
 const base = (s: SoftwareDto) => `/api/account/software/${s.id}/manager`
 
-export function ManagerHead({ software, candidates }: { software: SoftwareDto; candidates: ManagerCandidate[] | null }) {
-  return <Head base={base(software)} view={software} candidates={candidates} />
+export function ManagerHead({ software, candidates, locale }: {
+  software: SoftwareDto
+  candidates: ManagerCandidate[] | null
+  locale: string
+}) {
+  return <Head base={base(software)} view={software} candidates={candidates} locale={locale} />
 }
 
 export function ManagerTransferBox({ software }: { software: SoftwareDto }) {

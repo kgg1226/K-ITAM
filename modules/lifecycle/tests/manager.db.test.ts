@@ -103,7 +103,7 @@ describe('관리 책임자 지정과 이관 확인(03-decisions 8-3)', () => {
     expect(ev.after).toMatchObject({ assetNo: row.assetNo, name: '노트북', managerId: mgr.id, version: row.version })
     expect(ev.before).toMatchObject({ managerId: null })
     const after = await getAsset(mgCtx, mine.id)
-    expect([after.can.write, after.manager]).toEqual([true, { name: '맡은사람', orgName: null, left: false }])
+    expect([after.can.write, after.manager]).toEqual([true, { id: mgr.id, name: '맡은사람', orgName: null, left: false }])
   })
 
   it('막는 것 — 최고 관리자만 지정, 로그인 계정이 없는 사람은 지정 못 함, 지정된 본인만 확인', async () => {
@@ -229,6 +229,6 @@ describe('관리 책임자가 맡은 자산에 하는 일(07-permissions, step-U
     expect(await listAssets(editor, { managerLeft: true })).toEqual([])
     await prisma.person.update({ where: { id: mgr.id }, data: { status: 'LEFT' } })
     expect((await listAssets(editor, { managerLeft: true })).map((r) => r.id)).toEqual([mine.id])
-    expect((await getAsset(su, mine.id)).manager).toEqual({ name: '맡은사람', orgName: null, left: true })
+    expect((await getAsset(su, mine.id)).manager).toEqual({ id: mgr.id, name: '맡은사람', orgName: null, left: true })
   })
 })
