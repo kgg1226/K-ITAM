@@ -16,13 +16,23 @@ const letters = () => Array.from({ length: 3 }, () => String.fromCharCode(65 + M
  * 지금 있는 코드를 읽어 `tails` 를 붙인 코드(4자까지)까지 모두 비어 있는 것을 고른다. `avoid` 는 같은 시험에서 이미 고른 글자.
  */
 async function freshLetters(page: Page, tails: string[] = [''], avoid: string[] = []): Promise<string> {
-  type Node = { code: string; children: Node[] }
+  type Node = { code: string; name: string; children: Node[] }
   const used = new Set<string>(avoid)
-  const walk = (ns: Node[]) => { for (const n of ns) { used.add(n.code); walk(n.children) } }
+  // 코드만이 아니라 앞선 실행이 이름에 남긴 글자도 피한다 — 코드를 고친 분류("E2E 분류 FRF 고침", 코드 CRC)가 남으면
+  // 같은 글자를 다시 골라 이름 정규식(`^E2E 분류 FRF `)이 둘을 잡는다
+  const named = new Set<string>()
+  const walk = (ns: Node[]) => {
+    for (const n of ns) {
+      used.add(n.code)
+      const m = /^E2E 분류 ([A-Z]+)/.exec(n.name ?? '')
+      if (m) named.add(m[1]!)
+      walk(n.children)
+    }
+  }
   walk((await (await page.request.get('/api/classification/classes')).json()) as Node[])
   for (;;) {
     const t = letters()
-    if (tails.every((tail) => !used.has(`${t}${tail}`.slice(0, 4)))) return t
+    if (!named.has(t) && tails.every((tail) => !used.has(`${t}${tail}`.slice(0, 4)))) return t
   }
 }
 
