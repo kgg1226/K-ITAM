@@ -101,54 +101,64 @@ test('목록에서 직무로 할당하고(14 · 17), 상세에서 직무로 해�
   await expect(table.locator('tbody tr').filter({ hasText: b.name })).toHaveCount(0)
 })
 
-test('계정 관리 — 사람으로 좁히면 소프트웨어 여러 개를 한 번에(16), 소프트웨어로 좁히면 직무로 고른다(17)', async ({ page }) => {
-  const { tag, role, a } = await roleWithPeople(page)
-  const sw1 = `E2E 사람 기준 ${tag} 하나`
-  const sw2 = `E2E 사람 기준 ${tag} 둘`
-  await softwareWithPlan(page, sw1, '기본')
+test('계정 관리 — 머리 "계정 할당" 칸은 소프트웨어 → 플랜 → 사용자, 체크칸은 회수 필요 줄에만(03-decisions 13-47)', async ({ page }) => {
+  const { tag, a, b } = await roleWithPeople(page)
+  const sw1 = `E2E 할당 칸 ${tag} 하나`
+  const sw2 = `E2E 할당 칸 ${tag} 둘`
+  const detail1 = await softwareWithPlan(page, sw1, '기본')
   await softwareWithPlan(page, sw2, '기본')
+  const sw1Id = detail1.split('/').pop()!
 
-  // 좁히지 않으면 안내만 있고 직무로 고르지 않는다
+  // 평소에는 할당 칸이 닫혀 있고, 회수 대기 묶음 · 좁힘별 묶음 · 표의 직무로 고르기가 없다(사람 하나에 여러 개는 임직원 상세에)
   await page.goto('/ko/accounts?view=all')
-  await expect(page.locator('.accounts__many')).toContainText('소프트웨어나 사람으로 좁히면')
-  await expect(page.locator('.role-pick')).toHaveCount(0)
+  await expect(page.locator('.accounts__new')).toHaveCount(0)
+  await expect(page.locator('.reclaim, .accounts__many, .role-pick, form.assign--software')).toHaveCount(0)
 
-  // ── 사람으로 좁힘 — 소프트웨어 여러 개 할당 ──
-  // 고르면 곧바로 거른다 — "적용" 버튼이 없다(03-decisions S-1)
-  await page.locator('#personId').selectOption({ label: a.name })
-  await page.waitForURL(/personId=/)
-  await page.getByRole('button', { name: '소프트웨어 여러 개 할당' }).click()
-  const form = page.locator('form.assign--software')
-  await expect(form.locator('legend')).toHaveText(`${a.name}에게 할당할 소프트웨어`)
-  await form.getByRole('searchbox', { name: '소프트웨어 이름으로 찾기' }).fill(`사람 기준 ${tag}`)
-  await form.getByRole('button', { name: '보이는 소프트웨어 전체 선택' }).click()
-  await expect(form.locator('.assign__count')).toHaveText('2건 선택됨')
-  await expect(form.getByLabel(`${sw1} 플랜`)).toHaveValue(/[0-9a-f-]{36}/)
-  await form.getByRole('button', { name: '계정 할당' }).click()
-  await expect(form.locator('.field-done')).toHaveText('소프트웨어 2개에 계정을 할당했습니다.')
-
+  // 머리 "계정 할당" — 고른 값(view=all)은 그대로 들고 할당 칸을 연다
+  await page.locator('.page-head').getByRole('link', { name: '계정 할당' }).click()
+  await expect(page).toHaveURL(/\/ko\/accounts\?view=all&new=1$/)
+  const panel = page.getByRole('region', { name: '계정 할당' })
+  // 소프트웨어를 고르기 전에는 플랜 · 사용자 칸이 없다
+  await expect(panel.getByLabel('플랜')).toHaveCount(0)
+  await expect(panel.locator('fieldset')).toHaveCount(0)
+  await panel.getByLabel('소프트웨어').selectOption({ label: sw1 })
+  // 플랜이 사용자 고르기보다 앞이다
+  const planBox = (await panel.getByLabel('플랜').boundingBox())!
+  const peopleBox = (await panel.locator('fieldset legend').boundingBox())!
+  expect(planBox.y).toBeLessThan(peopleBox.y)
+  await panel.getByLabel('플랜').selectOption({ label: '기본' })
+  await panel.getByLabel(a.name, { exact: true }).check()
+  await panel.getByLabel(b.name, { exact: true }).check()
+  await panel.getByRole('button', { name: '계정 할당' }).click()
+  await expect(panel.locator('.field-done')).toHaveText('2명에게 붙였습니다.')
   const rows = page.locator('table.accounts tbody tr')
-  await expect(rows.filter({ hasText: sw1 })).toHaveCount(1)
-  await expect(rows.filter({ hasText: sw2 })).toHaveCount(1)
-  // 할당한 뒤에는 "계정 있음" 으로 적는다
-  await expect(form.locator('li').filter({ hasText: sw1 }).locator('.tag')).toHaveText('계정 있음')
-  // 같은 플랜을 또 주면 그 소프트웨어만 막힌다
-  await form.getByLabel(sw1, { exact: true }).check()
-  await form.getByRole('button', { name: '계정 할당' }).click()
-  await expect(form.locator('.field-error')).toContainText(sw1)
+  await expect(rows.filter({ hasText: sw1 })).toHaveCount(2)
 
-  // ── 소프트웨어로 좁힘 — 할당 묶음과 표의 직무로 고르기 ──
-  await page.goto('/ko/accounts?view=all')
-  // 소프트웨어는 체크 펼침 목록(R-36) — 하나만 고르면 그 소프트웨어로 좁힌 것이다. 목록을 닫을 때 거른다
-  const swMenu = page.getByRole('group', { name: '소프트웨어', exact: true })
-  await swMenu.locator('summary').click()
-  await swMenu.getByLabel(sw1, { exact: true }).check()
-  await page.keyboard.press('Escape')
-  await page.waitForURL(/softwareId=/)
-  await expect(page.locator('.accounts__many').getByRole('button', { name: '계정 할당' })).toBeVisible()
-  // 표의 직무로 고르기 — 이 소프트웨어 계정만. 같은 직무의 다른 재직자는 이 소프트웨어 계정이 없다
-  const tablePick = page.locator('.role-pick').last()
-  await tablePick.getByLabel('직무로 고르기').selectOption({ label: `${role} (재직 2명)` })
-  await tablePick.getByRole('button', { name: '고르기' }).click()
-  await expect(page.getByRole('region', { name: '고른 항목 일괄 처리' })).toContainText('1개 선택')
+  // 소프트웨어를 바꾸면 고른 사람 · 플랜을 비운다
+  await panel.getByLabel(a.name, { exact: true }).check()
+  await panel.getByLabel('소프트웨어').selectOption({ label: sw2 })
+  await expect(panel.locator('.assign__count')).toHaveText('0건 선택됨')
+  await expect(panel.getByLabel('플랜')).toHaveValue('')
+  // 취소 — new 를 뺀 주소로 닫는다
+  await panel.getByRole('link', { name: '취소' }).click()
+  await expect(page).toHaveURL(/\/ko\/accounts\?view=all$/)
+  await expect(page.locator('.accounts__new')).toHaveCount(0)
+
+  // ── 회수 필요 줄만 고른다 — a 를 퇴사 처리하면 sw1 의 a 계정이 "회수 필요" ──
+  expect((await page.request.patch(`/api/directory/people/${a.id}`, {
+    data: { version: a.version, status: 'LEFT', retainUntil: '2999-01-01' },
+  })).status()).toBe(204)
+  await page.goto(`/ko/accounts?softwareId=${sw1Id}&view=all`)
+  const left = rows.filter({ hasText: a.name })
+  const stay = rows.filter({ hasText: b.name })
+  await expect(left.locator('.accounts__status')).toContainText('회수 필요')
+  await expect(left.locator('input[type=checkbox]')).toHaveCount(1)
+  await expect(stay.locator('input[type=checkbox]')).toHaveCount(0)
+  await left.locator('input[type=checkbox]').check()
+  const bar = page.getByRole('region', { name: '고른 항목 일괄 처리' })
+  await bar.getByRole('button', { name: '고른 1건 회수 완료' }).click()
+  await expect(page.locator('.field-done')).toHaveText('1건을 회수 완료했습니다.')
+  // 해제됨은 기본 상태(활성 · 비활성) 밖이라 줄에서 빠진다
+  await expect(left).toHaveCount(0)
+  await expect(stay).toHaveCount(1)
 })

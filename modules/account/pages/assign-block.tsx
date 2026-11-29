@@ -26,7 +26,7 @@ type Opt = { id: string; name: string }
  * 좌석을 끄고 만든다.
  */
 export function AssignBlock({
-  softwareId, plans, choices, closeHref,
+  softwareId, plans, choices, closeHref, planFirst = false,
 }: {
   softwareId: string
   plans: Opt[]
@@ -37,6 +37,11 @@ export function AssignBlock({
    * 여닫기를 주소(`?assign=`)가 맡는 곳. 없으면 지금처럼 "계정 할당" 단추로 연다.
    */
   closeHref?: string
+  /**
+   * 플랜 칸을 사람 고르기보다 **앞에** 둔다 — 계정 관리 머리 "계정 할당" 칸의 순서(소프트웨어 → 플랜 → 사용자,
+   * 03-decisions 13-47). 다른 화면은 지금대로 사람 먼저다. 칸 · 보내는 값은 같다.
+   */
+  planFirst?: boolean
 }) {
   const people = choices.people
   const uid = useId()
@@ -126,8 +131,23 @@ export function AssignBlock({
     )
   }
 
+  const planField = (
+    <div>
+      <label htmlFor={`${uid}-plan`}>{ko.colPlan}</label>
+      <select id={`${uid}-plan`} value={planId} onChange={(e) => setPlanId(e.target.value)}>
+        <option value="">{ko.noPlanOption}</option>
+        {plans.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+
   return (
     <form className="assign" onSubmit={submit}>
+      {planFirst && <div className="inline-form">{planField}</div>}
       <fieldset>
         <legend>{ko.pickPeople}</legend>
         {people.length > 0 && (
@@ -163,17 +183,7 @@ export function AssignBlock({
       </fieldset>
 
       <div className="inline-form">
-        <div>
-          <label htmlFor={`${uid}-plan`}>{ko.colPlan}</label>
-          <select id={`${uid}-plan`} value={planId} onChange={(e) => setPlanId(e.target.value)}>
-            <option value="">{ko.noPlanOption}</option>
-            {plans.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        {!planFirst && planField}
         {picked.length === 1 && (
           <div>
             <label htmlFor={`${uid}-login`}>{ko.colLoginId}</label>
