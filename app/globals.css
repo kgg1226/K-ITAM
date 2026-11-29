@@ -2082,10 +2082,18 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 /* 여러 줄 고친 뒤 한 번 저장(S-13, 정본 Ex15) — 칩 + "변경", 고친 줄은 옅은 노랑(시안 SuperAdminGroups 의 "저장하지 않은 변경") */
 .receivers__table tbody td { vertical-align: middle; }
 .receivers__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.receivers__chips .tag { border-radius: 999px; }
+/* 칩은 "이름 (이메일)" — 좁은 칸에서는 칩 안에서 줄을 바꾼다 */
+.receivers__chips .tag { border-radius: 12px; white-space: normal; overflow-wrap: anywhere; }
 .receivers__note { margin: 4px 0 0; }
+.receivers > .form-help { margin-top: 12px; }
+/* 좁은 화면 — 종류 이름도 줄을 바꿔 표가 칸 안에 들어맞게(가로 밀기는 그래도 넘칠 때만) */
+@media (max-width: 600px) {
+  .receivers__table tbody th { white-space: normal; min-width: 5.5em; }
+  .receivers__table th, .receivers__table td { padding: 8px 6px; }
+}
 .receivers__pick { margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--bd); border-radius: 8px; background: var(--hover); min-width: 0; }
 .receivers__pick .form-help { margin: 0 0 6px; }
+.receivers__pick .inline-check { overflow-wrap: anywhere; } /* 긴 이메일도 칸 안에서 줄을 바꾼다 */
 .receivers__pick .form-help:last-child { margin: 6px 0 0; }
 .receivers__row--dirty > th, .receivers__row--dirty > td { background: var(--amberF); }
 .receivers__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
