@@ -109,6 +109,8 @@ test('내보내기 — 한 번 받으면 증적 세 건과 계약·비용, 목�
   const select = page.locator('.exports__form select')
   if (await select.count()) {
     const period = await select.inputValue()
+    // 단추는 고른 달을 만든다는 말(리뷰 62) — 기본값은 묶음이 없는 가장 최근 달
+    await expect(page.locator('.exports__form button[type=submit]')).toHaveText('고른 달 묶음 생성')
     await page.click('.exports__form button[type=submit]')
     // 고르는 값은 ISO(`2026-10`), 표는 화면 표기(`2026/10`)다(03-decisions 9-5)
     const row = page.locator('.exports__monthly .exports__table tbody tr').filter({ hasText: period.replace('-', '/') })

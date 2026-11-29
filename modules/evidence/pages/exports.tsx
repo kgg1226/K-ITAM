@@ -12,7 +12,7 @@ import { InstantExport } from './instant-export'
 
 /**
  * 내보내기 — 즉시 내보내기와 월별 묶음을 한 화면에(03-decisions ⑩ S-11 · 11-2 · 13-12, 정본 Ex13 · screens "내보내기").
- * 화면은 `export` 조회로 열고, 새 내보내기 · 지난 달 묶음 생성은 `export` 수정이 있을 때만 그린다(05-questions U3-9).
+ * 화면은 `export` 조회로 열고, 새 내보내기 · 고른 달 묶음 생성은 `export` 수정이 있을 때만 그린다(05-questions U3-9).
  */
 export default async function ExportsPage(props: { searchParams: Promise<{ from?: string }> }) {
   const ctx = await requireCtx()
