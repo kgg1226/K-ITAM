@@ -10,7 +10,7 @@ import type { Cia, PersonDto, PersonStatus as PersonStatusValue } from './dto'
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
 export type { Cia, Grade, PersonDto, PersonStatus } from './dto'
-import { listOrgTree, listPeople } from './service'
+import { listOrgTree, listPeople, listSubtreeOrgIds } from './service'
 
 function requireRead(ctx: Ctx) {
   if (!canReadDirectory(ctx)) throw new NotFound()
@@ -60,6 +60,14 @@ export async function listOrgOptions(ctx: Ctx): Promise<{ id: string; path: stri
   }
   walk(tree, '')
   return out
+}
+
+/**
+ * 고른 조직과 그 **하위 조직 전체**의 id(03-decisions 13-44). 자산 목록 · 임직원 목록을 조직으로 거를 때 조직도의 숫자와 건수가
+ * 같도록 하위까지 함께 거른다. 없는 id 는 빠진다.
+ */
+export async function listOrgSubtreeIds(ctx: Ctx, ids: string[]): Promise<string[]> {
+  return listSubtreeOrgIds(ctx, ids)
 }
 
 /**

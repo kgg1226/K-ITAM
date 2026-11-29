@@ -36,3 +36,15 @@ export async function listAssetAttrsInClasses(db: Db, classIds: string[]): Promi
 export async function countAssetsInClass(db: Db, classId: string): Promise<number> {
   return db.asset.count({ where: { classId } })
 }
+
+/**
+ * 분류마다 붙은 자산 수 — **폐기한 자산은 뺀다**(03-flows 6 "조직과 분류의 숫자", 03-decisions 13-45). 분류 트리의 숫자가 쓴다.
+ * 자산은 말단에만 붙으므로 상위 분류의 수는 부르는 쪽이 하위를 더한다. 위의 두 창구(옮기기 · 삭제)는 폐기도 센다 — 폐기해도
+ * 분류를 가리키기 때문이고, 이 창구는 화면의 "지금 가진 자산" 이라 다르다. 자산이 없는 분류는 맵에 없다.
+ */
+export async function countLiveAssetsByClass(db: Db): Promise<Map<string, number>> {
+  const rows = await db.asset.groupBy({
+    by: ['classId'], where: { classId: { not: null }, opStatus: { not: 'DISPOSED' } }, _count: { _all: true },
+  })
+  return new Map(rows.map((r) => [r.classId!, r._count._all]))
+}

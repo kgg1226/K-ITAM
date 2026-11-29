@@ -18,15 +18,16 @@ import {
 } from '@/core/app/asset/regrade'
 import { readCiaCriteria, saveCiaCriteria } from '@/core/app/settings/module-setting'
 import { securityGrade } from '@/core/domain/security-grade'
+import { countActiveAccountsOf } from '@/core/app/software/held'
 import type {
-  Cia, CiaCriteria, CriteriaDto, Grade, GradeImpactDto, JobRoleDto, OrgNodeDto, PersonDetailDto, PersonDto, PersonStatus,
+  Cia, CiaCriteria, CriteriaDto, Grade, GradeImpactDto, JobRoleDto, OrgMemberDto, OrgNodeDto, PersonDetailDto, PersonDto, PersonStatus,
 } from './dto'
 import {
   REVERT_REASON_MAX, canChangeStatus, statusDenied, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, retainUntilFrom,
 } from './rules'
 import type { SearchHit } from '@/core/slots'
 import { ko } from './locales/ko'
-import { assetHolderRef, fields } from './visibility'
+import { accountHolderRef, assetHolderRef, fields } from './visibility'
 
 /** 퇴사자 자료 보유기간. 설계에 적힌 기본값이며 화면에서 바꿀 수 있다. */
 const RETAIN_MONTHS = 12
@@ -214,6 +215,10 @@ export async function updatePerson(
       type: 'PERSON_UPDATE', label: `${after!.name} <${after!.email}>`,
       action: 'UPDATE', before, after,
     })
+    // 조직장이 다른 조직으로 옮기면 그 조직의 조직장을 비운다 — 같은 트랜잭션(03-flows 6, 03-decisions 13-43)
+    if (input.orgId !== undefined && before.orgId !== input.orgId) {
+      await clearHeadOf(tx, ctx, input.id, 'PERSON_MOVED', input.orgId)
+    }
   })
 
   // 직무를 옮기면 그 사람이 들고 있는 자산의 등급도 새 직무를 따라간다.
@@ -301,6 +306,8 @@ export async function changePersonStatus(
       label: `${before.name} → ${input.status}`,
       action: 'UPDATE', before, after,
     })
+    // 조직장이 퇴사하면 조직장을 비운다 — 같은 트랜잭션(03-flows 18, 03-decisions 13-43). 휴직은 그대로 둔다
+    if (input.status === 'LEFT') await clearHeadOf(tx, ctx, input.id, 'PERSON_LEFT')
   })
 }
 
@@ -391,17 +398,27 @@ export async function disposePerson(ctx: Ctx, input: { id: string; version: numb
 
 // ── 조직 ──────────────────────────────────────────────
 
+/**
+ * 조직도. 숫자(`peopleCount`)는 그 조직과 **하위 조직 전체**의 인원이고 퇴사자만 뺀다 — 휴직자는 센다(03-flows 6 "조직과 분류의
+ * 숫자", 03-decisions 13-44). 사람 수는 조직마다 한 번에 세고(`groupBy`) 트리를 아래에서 위로 더한다. 조직장 이름은 목록 그 자체다.
+ */
 export async function listOrgTree(ctx: Ctx): Promise<OrgNodeDto[]> {
   requireRead(ctx)
-  const rows = await prisma.org.findMany({
-    include: { _count: { select: { people: true } } },
-    orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-  })
+  const [rows, counts] = await Promise.all([
+    prisma.org.findMany({
+      include: { head: { select: { name: true } } },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+    }),
+    prisma.person.groupBy({
+      by: ['orgId'], where: { orgId: { not: null }, status: { not: 'LEFT' } }, _count: { _all: true },
+    }),
+  ])
+  const direct = new Map(counts.map((c) => [c.orgId!, c._count._all]))
   const nodes = new Map<string, OrgNodeDto>()
   for (const o of rows) {
     nodes.set(o.id, {
-      id: o.id, version: o.version, parentId: o.parentId, name: o.name,
-      sortOrder: o.sortOrder, peopleCount: o._count.people, children: [],
+      id: o.id, version: o.version, parentId: o.parentId, name: o.name, sortOrder: o.sortOrder,
+      peopleCount: 0, headId: o.headId, headName: o.head?.name ?? null, children: [],
     })
   }
   const roots: OrgNodeDto[] = []
@@ -410,7 +427,96 @@ export async function listOrgTree(ctx: Ctx): Promise<OrgNodeDto[]> {
     if (o.parentId && nodes.has(o.parentId)) nodes.get(o.parentId)!.children.push(node)
     else roots.push(node)
   }
+  // 뿌리에서 내려가며 더한다 — 상위 관계가 끊겨 뿌리에서 닿지 않는 조직은 화면에도 없다(지금과 같다)
+  const total = (n: OrgNodeDto): number =>
+    (n.peopleCount = (direct.get(n.id) ?? 0) + n.children.reduce((sum, c) => sum + total(c), 0))
+  roots.forEach(total)
   return roots
+}
+
+/**
+ * 이 조직들과 그 아래 조직 전체의 id(고른 순서 뒤에 하위). 조직 표를 한 번 읽어 아래로 따라간다 — 이미 본 조직은 다시 보지 않으므로
+ * 상위 관계가 끊겨 순환이 있어도 멈춘다. 없는 id 는 빠진다.
+ */
+async function subtreeOrgIdsOf(ids: string[]): Promise<string[]> {
+  if (ids.length === 0) return []
+  const rows = await prisma.org.findMany({ select: { id: true, parentId: true } })
+  const kids = new Map<string, string[]>()
+  for (const r of rows) if (r.parentId) kids.set(r.parentId, [...(kids.get(r.parentId) ?? []), r.id])
+  const known = new Set(rows.map((r) => r.id))
+  const seen = new Set<string>()
+  const queue = ids.filter((id) => known.has(id))
+  while (queue.length > 0) {
+    const id = queue.shift()!
+    if (seen.has(id)) continue
+    seen.add(id)
+    queue.push(...(kids.get(id) ?? []))
+  }
+  return [...seen]
+}
+
+/** 다른 모듈이 조직으로 거를 때 — 고른 조직의 하위 조직까지(03-decisions 13-44). reads 가 연다. */
+export async function listSubtreeOrgIds(ctx: Ctx, ids: string[]): Promise<string[]> {
+  requireRead(ctx)
+  return subtreeOrgIdsOf(ids)
+}
+
+/**
+ * 조직 상세의 "보유 자산 n대"(03-flows 6, 03-decisions 13-44) — 그 조직과 하위 조직의 **퇴사하지 않은** 사람이 사용자인 자산, 폐기 제외.
+ * 자산 사용자에서 나온 값이라 `asset.holder` 가 일반으로 보일 때만 준다(사람별 자산 수와 같은 공개 범위). 여러 사람의 합이라
+ * 본인 예외는 없다. 숨김이면 `null` — 화면이 칸째 뺀다. 임직원 목록의 자산 수와 같은 길(`_count.assets`)로 센다.
+ */
+export async function countOrgAssets(ctx: Ctx, orgId: string): Promise<number | null> {
+  requireRead(ctx)
+  if (!canSeeField(ctx, assetHolderRef)) return null
+  const ids = await subtreeOrgIdsOf([orgId])
+  if (ids.length === 0) throw new NotFound(orgId)
+  const people = await prisma.person.findMany({
+    where: { orgId: { in: ids }, status: { not: 'LEFT' } },
+    select: { _count: { select: { assets: { where: { opStatus: { not: 'DISPOSED' } } } } } },
+  })
+  return people.reduce((sum, p) => sum + p._count.assets, 0)
+}
+
+/**
+ * 조직 구성원 표(screens "조직 관리") — 그 조직에 **바로 속한** 사람(하위 조직 사람은 그 조직을 골라 본다, 03-decisions 13-44).
+ * 임직원 목록과 같은 줄 · 같은 공개 범위에 활성 계정 수와 조직장 표시를 더한다. 계정 수는 `software.holder` 의 사본으로 판정한다
+ * (03-decisions 13-18) — 그 사람에 대해 보이면 싣고(본인 줄은 늘), 아니면 칸이 없다. 계정 표는 위 층의 것이라 core 창구로 센다.
+ */
+export async function listOrgMembers(ctx: Ctx, orgId: string): Promise<OrgMemberDto[]> {
+  requireRead(ctx)
+  const org = await prisma.org.findUnique({ where: { id: orgId }, select: { headId: true } })
+  if (!org) throw new NotFound(orgId)
+  const people = await listPeople(ctx, { orgId })
+  const seen = people.filter((p) => canSeeField(ctx, accountHolderRef, { holderId: p.id }))
+  const accounts = await countActiveAccountsOf(seen.map((p) => p.id))
+  return people.map((p) => ({
+    ...p,
+    ...(accounts.has(p.id) ? { accountCount: accounts.get(p.id)! } : {}),
+    isHead: p.id === org.headId,
+  }))
+}
+
+/**
+ * 그 사람이 조직장인 조직의 조직장을 비운다(03-flows 6 · 18, 03-decisions 13-43). 퇴사 · 조직 이동이 **자기 트랜잭션(tx)** 안에서
+ * 부른다 — 사람 변경 · 조직장 비우기 · 이력이 한 경계다(절대 규칙 6). 조직마다 `ORG_UPDATE` 한 줄, 사유는 `after.reason`.
+ * `keepOrgId` — 옮겨 간 조직(그 조직의 조직장일 수는 없지만, 같은 조직으로 "옮기면" 비우지 않는다).
+ * 사람 행을 먼저 고친 뒤 부르므로(행 잠금), 같은 때 그 사람을 조직장으로 고른 저장이 끝나기를 기다렸다가 본다 — `updateOrg` 참고.
+ */
+async function clearHeadOf(
+  tx: Prisma.TransactionClient, ctx: Ctx, personId: string, reason: 'PERSON_LEFT' | 'PERSON_MOVED', keepOrgId?: string | null,
+): Promise<void> {
+  const orgs = await tx.org.findMany({
+    where: { headId: personId, ...(keepOrgId ? { id: { not: keepOrgId } } : {}) },
+  })
+  for (const before of orgs) {
+    await tx.org.update({ where: { id: before.id }, data: { headId: null, version: { increment: 1 } } })
+    const after = await tx.org.findUniqueOrThrow({ where: { id: before.id } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'org', entityId: before.id, type: 'ORG_UPDATE',
+      label: before.name, action: 'UPDATE', before, after: { ...after, reason },
+    })
+  }
 }
 
 async function depthOf(tx: { org: { findUnique: typeof prisma.org.findUnique } }, id: string) {
@@ -470,7 +576,11 @@ export async function createOrg(
 
 export async function updateOrg(
   ctx: Ctx,
-  input: { id: string; version: number; name?: string; sortOrder?: number; parentId?: string | null },
+  input: {
+    id: string; version: number; name?: string; sortOrder?: number; parentId?: string | null
+    /** 조직장(03-decisions 13-43) — 그 조직에 바로 속한 재직자. `null` 이면 비운다. 빼면 그대로 */
+    headId?: string | null
+  },
 ): Promise<void> {
   requireManage(ctx)
   const name = input.name?.trim()
@@ -505,12 +615,24 @@ export async function updateOrg(
       }
     }
 
+    // 조직장은 그 조직에 **바로 속한 재직자**만(03-flows 6). 사람 행을 잠그고 본다 — 같은 때 그 사람을 다른 조직으로 옮기거나 퇴사
+    // 처리하면 그 저장이 끝난 값을 보고 막거나, 이 저장이 먼저 끝나면 그쪽이 조직장을 비운다(`clearHeadOf`). 바꾸지 않으면 보지 않는다
+    // — 휴직한 조직장도 이름 · 상위만 고칠 수 있다.
+    if (input.headId && input.headId !== before.headId) {
+      await tx.$queryRaw`SELECT 1 FROM person WHERE id = ${input.headId}::uuid FOR UPDATE`
+      const head = await tx.person.findUnique({ where: { id: input.headId }, select: { orgId: true, status: true } })
+      if (!head) throw new NotFound(input.headId)
+      if (head.orgId !== input.id) throw new Conflict('조직장은 이 조직에 바로 속한 임직원 가운데 고릅니다.')
+      if (head.status !== 'ACTIVE') throw new Conflict('조직장은 재직 중인 임직원 가운데 고릅니다.')
+    }
+
     const { count } = await tx.org.updateMany({
       where: { id: input.id, version: input.version },
       data: {
         ...(name !== undefined ? { name } : {}),
         ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
         ...(input.parentId !== undefined ? { parentId: input.parentId } : {}),
+        ...(input.headId !== undefined ? { headId: input.headId } : {}),
         version: { increment: 1 },
       },
     })

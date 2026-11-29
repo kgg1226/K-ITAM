@@ -23,10 +23,14 @@ import {
   REASON_RECEIVER_LEFT, assertManagerCandidate, listManagerCandidateIds, managerReasonOf, recordManagerChange, reportManagerAction,
   reportManagerAutoCancel, reportManagerReject,
 } from '@/core/app/access/manager'
-import { assertLeafClass, getClassCode, getClassPath, listResolvedAttrDefs, validateAttrs } from '@/modules/classification/reads'
-import { actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listPersonJobs } from '@/modules/directory/reads'
+import {
+  assertLeafClass, getClassCode, getClassPath, listLeafIdsUnder, listResolvedAttrDefs, validateAttrs,
+} from '@/modules/classification/reads'
+import {
+  actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgSubtreeIds, listPersonJobs,
+} from '@/modules/directory/reads'
 import type {
-  AssetDetailDto, AssetPageDto, AssetRowDto, DisposedPageDto, AttachmentDto, DashboardDto, IncidentStatus, ManagerCandidateDto, OpStatus, PersonAssetDto,
+  AssetDetailDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, IncidentStatus, ManagerCandidateDto, OpStatus, PersonAssetDto,
 } from './dto'
 import { actionsFor, daysUntil, disposeMismatch } from './rules'
 import { pageRange, sizeParam } from '@/core/domain/page-range'
@@ -141,12 +145,28 @@ function dateFilter(w: DateWindow | undefined): Prisma.DateTimeNullableFilter | 
  * 길을 막는다. 사용자가 숨김이면 **사용자 · 조직 필터를 함께** 무시하고(조직은 사용자의 조직이다), 일련번호가 숨김이면
  * 검색 대상에서 일련번호만 뺀다 — 자산번호 · 이름 검색은 그대로다. 화면과 api 가 같은 길을 지난다.
  */
-function visibleFilter(ctx: Ctx, f: AssetFilter): { f: AssetFilter; serial: boolean } {
+async function visibleFilter(ctx: Ctx, f: AssetFilter): Promise<{ f: AssetFilter; serial: boolean }> {
   const holder = canSeeField(ctx, fields.holder)
   return {
-    f: holder ? f : { ...f, holderId: undefined, orgId: undefined, holderIds: undefined, orgIds: undefined },
+    f: holder ? await orgSubtrees(ctx, f) : { ...f, holderId: undefined, orgId: undefined, holderIds: undefined, orgIds: undefined },
     serial: canSeeField(ctx, fields.serial),
   }
+}
+
+/** 어떤 조직과도 맞지 않는 id — 조직으로 걸렀는데 남는 조직이 없을 때 "0건" 을 지키려고 쓴다(빈 목록은 "거르지 않음" 이다). */
+const NO_ORG = '00000000-0000-0000-0000-000000000000'
+
+/**
+ * 조직으로 거를 때는 **고른 조직의 하위 조직까지**(03-decisions 13-44) — 조직도의 숫자와 자산 목록의 건수가 같게. 하위 조직은
+ * `directory.reads` 가 준다. 하나만 받는 `orgId` 와 여럿 고른 `orgIds` 가 함께 오면 둘 다 걸린다(AND) — 같은 칸(사용자의 조직)을
+ * 거르므로 두 하위 묶음의 겹침 하나로 바꾼다. 남는 조직이 없으면(없는 조직 · 겹치지 않음) 0건이다.
+ */
+async function orgSubtrees(ctx: Ctx, f: AssetFilter): Promise<AssetFilter> {
+  const asked = [f.orgIds?.length ? f.orgIds : null, f.orgId ? [f.orgId] : null].filter((x): x is string[] => x !== null)
+  if (asked.length === 0) return f
+  const trees = await Promise.all(asked.map((ids) => listOrgSubtreeIds(ctx, ids)))
+  const both = trees.reduce((a, b) => a.filter((id) => b.includes(id)))
+  return { ...f, orgId: undefined, orgIds: both.length > 0 ? both : [NO_ORG] }
 }
 
 /** 필터 버튼 하나의 조건 — 분실은 사고 상태, 나머지는 운영 상태 */
@@ -236,7 +256,7 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
 
 export async function listAssets(ctx: Ctx, filter: AssetFilter = {}): Promise<AssetRowDto[]> {
   requireRead(ctx)
-  const { f, serial } = visibleFilter(ctx, filter)
+  const { f, serial } = await visibleFilter(ctx, filter)
   const rows = await prisma.asset.findMany({
     where: where(f, serial),
     include: ROW_INCLUDE,
@@ -256,7 +276,7 @@ export async function listAssetPage(
   ctx: Ctx, filter: AssetFilter = {}, page = 1, size: number = ASSET_PAGE_SIZE,
 ): Promise<AssetPageDto> {
   requireRead(ctx)
-  const { f, serial } = visibleFilter(ctx, filter)
+  const { f, serial } = await visibleFilter(ctx, filter)
   const w = where(f, serial)
   const take = sizeParam(size, ASSET_PAGE_SIZES, ASSET_PAGE_SIZE)
   const total = await prisma.asset.count({ where: w })
@@ -320,7 +340,7 @@ export async function listDisposedAssets(
  */
 export async function countAssetsByStatus(ctx: Ctx, filter: AssetFilter = {}): Promise<AssetStatusCounts> {
   requireRead(ctx)
-  const { f, serial } = visibleFilter(ctx, {
+  const { f, serial } = await visibleFilter(ctx, {
     ...filter, opStatus: undefined, incidentStatus: undefined, lost: undefined, statuses: undefined, statusOp: undefined,
   })
   const base = where(f, serial)
@@ -1099,6 +1119,30 @@ async function visiblePersonAssets(ctx: Ctx, personId: string) {
   })
   const shown = seeAll ? assets : assets.filter((a) => canSeeField(ctx, fields.holder, { holderId: personId, managerId: a.managerId }))
   return !seeAll && shown.length === 0 ? null : shown
+}
+
+/** 분류 상세에 보이는 최근 자산 수(03-decisions 13-45) */
+const CLASS_RECENT = 10
+
+/**
+ * 분류 상세의 "이 분류의 자산"(조각 `class.detail`, screens "분류 관리", 03-decisions 13-45) — 그 분류와 하위 분류에 붙은 자산 가운데
+ * 폐기를 뺀 **최근 등록 10건**과 전체 수. 자산 목록과 같은 조회 권한이고, 사용자 이름은 자산 목록의 줄과 같은 판정(`holderOf`)이다.
+ * 하위 분류는 `classification.reads` 가 준다 — 자산은 말단에만 붙는다.
+ */
+export async function listClassAssets(ctx: Ctx, classId: string): Promise<ClassAssetsDto> {
+  requireRead(ctx)
+  const leafIds = await listLeafIdsUnder(ctx, classId)
+  const w: Prisma.AssetWhereInput = { classId: { in: leafIds }, opStatus: { not: 'DISPOSED' } }
+  const [total, rows] = await Promise.all([
+    prisma.asset.count({ where: w }),
+    prisma.asset.findMany({
+      where: w, include: ROW_INCLUDE, orderBy: [{ createdAt: 'desc' }, { assetNo: 'asc' }], take: CLASS_RECENT,
+    }),
+  ])
+  return {
+    total, leafIds,
+    rows: rows.map((r) => ({ id: r.id, assetNo: r.assetNo, name: r.name, ...pickName(holderOf(ctx, r)), opStatus: r.opStatus as OpStatus })),
+  }
 }
 
 /** 임직원 상세 탭 "보유 자산 n" 의 건수(03-decisions 13-22). 조각과 같은 판정 — 조각이 그려지지 않을 사람에게는 `null` */

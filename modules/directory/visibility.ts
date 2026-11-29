@@ -24,3 +24,12 @@ export const fields = {
 export const assetHolderRef = {
   key: 'asset.holder', area: 'asset', defaults: { general: false, manager: true },
 } as const satisfies Pick<FieldSpec, 'key' | 'area' | 'defaults'>
+
+/**
+ * `software.holder` 의 **참조용 사본**(03-decisions 13-18, 05-questions U12-17 (가)). 조직 구성원 표의 계정 수는 라이선스 사용자에서
+ * 나온 값이라 `software.holder` 를 따른다. 그 선언은 `account`(층 1)에 있어 이 모듈(층 0)이 import 할 수 없으므로 같은 열쇠 · 항목 ·
+ * 기본값을 여기 둔다 — `assetHolderRef` 와 같은 규칙이다. **`slot.ts` 로 넘기지 않는다.** `tests/arch/visibility.test.ts` 가 대조한다.
+ */
+export const accountHolderRef = {
+  key: 'software.holder', area: 'software', defaults: { general: false, manager: true },
+} as const satisfies Pick<FieldSpec, 'key' | 'area' | 'defaults'>
