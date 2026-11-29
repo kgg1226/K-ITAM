@@ -44,7 +44,8 @@ function ParentSelect({ id, rows, value, onChange, exclude }: {
  *
  * `canDelete` — 조직 지우기는 `directory` 삭제다(05-questions U3-9). 고치기 · 옮기기 · 순서 · 조직장은 수정이다.
  * 구성원 수는 조직도의 숫자와 같다 — 하위 조직 포함, 퇴사자 제외(03-decisions 13-44). 아래 구성원 표는 바로 속한 사람만이라 줄 수와 다를 수 있다.
- * `assetCount` — 같은 사람들의 보유 자산(폐기 제외). `asset.holder` 가 숨김이면 `null` 이고 칸째 없다.
+ * `assetCount` — 그 조직과 하위 조직 사람의 보유 자산(폐기 제외, **퇴사한 사용자의 자산도** — 누르면 간 자산 목록 `?orgId=` 와
+ * 같은 집합, 03-decisions 13-53). `asset.holder` 가 숨김이면 `null` 이고 칸째 없다.
  * `headOptions` — 조직장 후보(이 조직에 바로 속한 재직자 — 03-flows 6). 고르는 것을 막는 것은 service 다.
  */
 export function OrgDetail({ row, rows, base, canManage, canDelete, headHref, headOptions, assetCount, assetsHref, membersHref }: {
