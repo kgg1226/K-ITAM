@@ -286,13 +286,18 @@ export const inboxText = {
   filterAll: '전체',
   /** 탭(03-decisions ⑩ S-10, step-U U-12h). 처리 완료는 05-questions U12-28 의 답 뒤 */
   tabsLabel: '알림 묶음',
-  tab: { unread: '안 읽음', all: '전체' },
+  tab: { unread: '안 읽음', all: '전체', done: '처리 완료' },
   readAll: '모두 읽음',
   /** 머리 ⋯ — 일반 설정의 받을 알림으로 */
   toSettings: '알림 설정',
   read: '읽음',
   empty: '받은 알림이 없습니다.',
   emptyUnread: '안 읽은 알림이 없습니다.',
+  emptyDone: '처리 완료된 알림이 없습니다.',
+  /** 할 일이 끝난 알림의 꼬리표(03-decisions 13-28) */
+  resolvedTag: '처리 완료',
+  /** 누르면 해당 화면으로 가는 줄의 › (화면 읽기 프로그램용 — 링크 이름 뒤에 붙는다) */
+  goTo: '해당 화면으로 이동',
   /** Slack 으로도 가는 종류의 꼬리표(정본 Ex12). Slack 에는 종류 · 건수 · 이 화면 주소만 간다(5-2) */
   slack: 'Slack 발송',
   /** 관리 책임자 처리 내역 — 최고 관리자 전원에게 가는 알림(03-flows 17) */

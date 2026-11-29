@@ -10,7 +10,7 @@ import { kstToday } from '@/core/domain/day'
 import { readJobDefaultRequestsFrom, saveJobDefaultRequests } from '@/core/app/settings/module-setting'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { listOwnChanges, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
-import { notify } from '@/core/app/notify'
+import { notify, resolveNotices } from '@/core/app/notify'
 import {
   REASON_RECEIVER_LEFT, assertManagerCandidate, listManagerCandidateIds, managerReasonOf, recordManagerChange, reportManagerAction,
   reportManagerAutoCancel, reportManagerReject,
@@ -66,7 +66,7 @@ const SW_BRIEF = { id: true, name: true, managerId: true } as const
 
 /** 관리 책임자가 처리한 일의 보고 — core 의 한 곳(`reportManagerAction`)으로 보낸다. 소프트웨어 이름이 대상이다. */
 const reportOn = (ctx: Ctx, sw: { id: string; name: string }, what: string, path: string, self?: { note: string }) =>
-  reportManagerAction(ctx, { id: sw.id, label: sw.name }, what, path, self)
+  reportManagerAction(ctx, { id: sw.id, label: sw.name, href: `/software/${sw.id}` }, what, path, self)
 
 /** 소프트웨어 · 플랜 지우기는 `software` 삭제다 — 편집(수정)과 따로 준다(05-questions U3-9). */
 function requireDelete(ctx: Ctx) {
@@ -1141,7 +1141,7 @@ export async function recordAccess(
   })
   // 관리 책임자 자격으로 기록했으면 최고 관리자에게 알린다 — 커밋 뒤(03-flows 21 "보고")
   if (done.byManager) {
-    await reportManagerAction(ctx, { id: input.accountId, label: done.label }, '접근자 명단을 기록했습니다', PATH_SHARED)
+    await reportManagerAction(ctx, { id: input.accountId, label: done.label, href: '/accounts/shared' }, '접근자 명단을 기록했습니다', PATH_SHARED)
   }
   return { recorded: input.personIds.length }
 }
@@ -1318,6 +1318,7 @@ export async function assignSoftwareManager(
   })
   await notify({
     kind: 'MANAGER_TRANSFER',
+    href: `/software/${sw.id}`,
     title: `관리 책임 이관 요청 — ${sw.name}`,
     body: `최고 관리자가 회원님을 ${sw.name} 의 관리 책임자로 지정했습니다. 사유: ${reason}\n` +
       '소프트웨어 상세의 "관리 책임 이관 요청" 상자에서 확인하면 할당 · 해제와 요청 처리를 맡습니다.',
@@ -1393,7 +1394,7 @@ export async function rejectSoftwareManager(ctx: Ctx, input: { softwareId: strin
     })
     return sw
   })
-  await reportManagerReject(ctx, { id: sw.id, label: sw.name }, note)
+  await reportManagerReject(ctx, { id: sw.id, label: sw.name, href: `/software/${sw.id}` }, note)
 }
 
 // ── 공용계정 책임자의 지정과 이관 확인 (03-flows 21 · 11, 03-decisions 8-3, 단계 U-5b) ─────────────
@@ -1464,6 +1465,7 @@ async function requestSharedTransferTx(
 async function notifySharedTransfer(a: SharedRow, personId: string, reason: string, who: string): Promise<void> {
   await notify({
     kind: 'MANAGER_TRANSFER',
+    href: '/accounts/shared',
     title: `관리 책임 이관 요청 — ${sharedLabel(a)}`,
     body: `${who} ${sharedLabel(a)} 의 책임자로 지정했습니다. 사유: ${reason}\n` +
       '공용 계정 화면의 "관리 책임 이관 요청" 상자에서 지금 그 계정을 쓰는 사람(접근자 명단)을 적고 확인하면 맡습니다.',
@@ -1549,7 +1551,7 @@ export async function rejectSharedResponsible(ctx: Ctx, input: { accountId: stri
     })
     return a
   })
-  await reportManagerReject(ctx, { id: a.id, label: sharedLabel(a) }, note)
+  await reportManagerReject(ctx, { id: a.id, label: sharedLabel(a), href: '/accounts/shared' }, note)
 }
 
 /** 사람들이 책임자로 맡은 공용 계정(`managedBy`, 단계 U-5b). 해제된 계정은 뺀다. */
@@ -1649,6 +1651,7 @@ export async function createAccountRequest(ctx: Ctx, input: RequestInput): Promi
   }
   await notify({
     kind: 'ACCOUNT_REQUEST',
+    href: `/software/${input.softwareId}`,
     title: `할당·해제 요청 — ${created.swName}`,
     body: `${input.kind === 'ASSIGN' ? '할당' : '해제(반납)'} 요청이 들어왔습니다.${reason ? ` 사유: ${reason}` : ''}\n` +
       `${PATH_REQUESTS} 에서 처리하십시오.`,
@@ -1657,6 +1660,15 @@ export async function createAccountRequest(ctx: Ctx, input: RequestInput): Promi
     toPersonIds: created.managerId ? [created.managerId] : [],
   })
   return { id: created.id }
+}
+
+/**
+ * 그 소프트웨어에 **열린 요청이 0건이면** 할당·해제 요청 알림을 처리 완료로 바꾼다(03-decisions 13-28, 03-flows 17).
+ * 알림의 대상은 요청이 아니라 소프트웨어다 — 한 건을 닫았다고 바꾸면 남은 요청이 숨는다. 요청을 닫는 같은 트랜잭션에서 부른다.
+ */
+async function resolveRequestNotices(tx: Prisma.TransactionClient, softwareId: string): Promise<void> {
+  const open = await tx.accountRequest.count({ where: { softwareId, status: 'PENDING' } })
+  if (open === 0) await resolveNotices(tx, 'ACCOUNT_REQUEST', softwareId)
 }
 
 /** 자기 대기 요청 취소(05-questions U5-6). 남의 요청 · 끝난 요청은 없는 것과 같다. 이력 `ACCOUNT_REQUEST_CANCEL`. */
@@ -1670,6 +1682,7 @@ export async function cancelAccountRequest(ctx: Ctx, input: { id: string }): Pro
       data: { status: 'CANCELLED', handledBy: ctx.userId, handledAt: new Date() },
     })
     if (count === 0) throw new Conflict('이미 처리된 요청입니다.')
+    await resolveRequestNotices(tx, req.softwareId)
     await writeChangeLog(tx, ctx, {
       entity: 'account_request', entityId: req.id, type: 'ACCOUNT_REQUEST_CANCEL', label: req.software.name, action: 'UPDATE',
       before: { status: req.status }, after: { status: 'CANCELLED' },
@@ -1722,6 +1735,7 @@ export async function handleAccountRequest(ctx: Ctx, input: HandleInput): Promis
       },
     })
     if (count === 0) throw new Conflict('이미 처리된 요청입니다.')
+    await resolveRequestNotices(tx, sw.id)
 
     if (input.action === 'REJECT') {
       await writeChangeLog(tx, ctx, {
@@ -2073,7 +2087,7 @@ export async function runJobDefaultRequests(now: Date = new Date()): Promise<{ c
   let cancelled = 0
   const pending = await prisma.accountRequest.findMany({
     where: { source: 'JOB_DEFAULT', status: 'PENDING' },
-    select: { id: true, personId: true, jobRoleId: true, software: { select: { name: true } } },
+    select: { id: true, personId: true, jobRoleId: true, softwareId: true, software: { select: { name: true } } },
   })
   const states = await listPersonJobs(ctx, pending.map((r) => r.personId))
   for (const r of pending) {
@@ -2085,6 +2099,7 @@ export async function runJobDefaultRequests(now: Date = new Date()): Promise<{ c
         where: { id: r.id, status: 'PENDING' }, data: { status: 'CANCELLED', handledAt: now },
       })
       if (count === 0) return false
+      await resolveRequestNotices(tx, r.softwareId)
       await writeSystemChangeLog(tx, {
         entity: 'account_request', entityId: r.id, type: 'ACCOUNT_REQUEST_CANCEL', label: r.software.name, action: 'UPDATE',
         before: { status: 'PENDING' }, after: { status: 'CANCELLED', reason, source: 'JOB_DEFAULT' },
@@ -2160,6 +2175,7 @@ export async function runJobDefaultRequests(now: Date = new Date()): Promise<{ c
       created += 1
       await notify({
         kind: 'ACCOUNT_REQUEST',
+        href: `/software/${sw.id}`,
         title: `할당·해제 요청 — ${sw.name}`,
         body: `직무 기본 라이선스 할당 요청이 자동으로 만들어졌습니다(입사 · 직무 변경).\n${PATH_REQUESTS} 에서 확인하고 할당하거나 거절하십시오.`,
         targetId: sw.id,
@@ -2209,7 +2225,7 @@ export async function runAccountManagerPendingCleanup(): Promise<{ cancelled: nu
     })
     if (!done) continue
     cancelled += 1
-    await reportManagerAutoCancel({ id: sw.id, label: sw.name })
+    await reportManagerAutoCancel({ id: sw.id, label: sw.name, href: `/software/${sw.id}` })
   }
 
   for (const a of shared.filter((x) => left(x.sharedAccountResponsiblePendingId))) {
@@ -2228,7 +2244,7 @@ export async function runAccountManagerPendingCleanup(): Promise<{ cancelled: nu
     })
     if (!done) continue
     cancelled += 1
-    await reportManagerAutoCancel({ id: a.id, label: sharedLabel(a) })
+    await reportManagerAutoCancel({ id: a.id, label: sharedLabel(a), href: '/accounts/shared' })
   }
   return { cancelled }
 }

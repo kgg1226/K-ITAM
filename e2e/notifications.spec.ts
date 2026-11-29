@@ -16,13 +16,14 @@ async function reportLost(page: Page, name: string, reason: string) {
   expect(res.status()).toBe(201)
   const assetId = (await res.json()).id as string
   expect((await page.request.post('/api/loss/report', { data: { assetId, reason } })).status()).toBe(204)
+  return assetId
 }
 
 test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, 받는 계정은 시스템 운영자가 정한다', async ({ page }) => {
   const tag = String(Date.now()).slice(-7)
   const name = `E2E 알림 자산 ${tag}`
   const reason = `E2E 시험 신고 ${tag}`
-  await reportLost(page, name, reason)
+  const assetId = await reportLost(page, name, reason)
 
   // ── 우상단 종 버튼 — 최근 알림 5건까지, 안 읽은 줄은 굵게, 누르면 알림함(읽음 처리 안 함) ──
   await page.goto('/ko')
@@ -40,9 +41,10 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   const tabs = page.getByRole('navigation', { name: '알림 묶음' })
   await expect(tabs.getByRole('link', { name: /^안 읽음/ })).toHaveAttribute('aria-current', 'page')
   await expect(tabs.getByRole('link', { name: /^전체/ })).toHaveAttribute('href', '/ko/notifications?tab=all')
+  await expect(tabs.getByRole('link', { name: /^처리 완료/ })).toHaveAttribute('href', '/ko/notifications?tab=done')
   const today = page.getByRole('region', { name: '오늘' })
 
-  // ── 안 읽은 줄은 칠하고 굵게, 종류 · Slack 발송 꼬리표, 펼치면 본문과 함께 읽음 ──
+  // ── 안 읽은 줄은 칠하고 굵게, 종류 · Slack 발송 꼬리표, 누르면 읽음이 되고 해당 화면으로(03-decisions 13-29) ──
   const item = today.locator('.inbox__item').filter({ hasText: name })
   await expect(item).toHaveCount(1)
   await expect(item).toHaveClass(/inbox__item--unread/)
@@ -50,16 +52,32 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   await expect(item.locator('.tag').filter({ hasText: 'Slack 발송' })).toHaveCount(1)
   // 분실 신고는 Slack 으로도 가는 종류라 안 읽은 점이 빨강(정본 Ex12 "빨간 점은 긴급 알림")
   await expect(item.locator('.inbox__dot--urgent')).toHaveCount(1)
-  await item.locator('summary').click()
-  await expect(item.locator('.inbox__body')).toContainText(reason)
-  await expect(item).not.toHaveClass(/inbox__item--unread/)
-  await expect(item.locator('.inbox__read')).toHaveText('읽음')
+  // 줄 전체가 링크 — 분실 신고는 분실 처리 화면으로 간다(갈 곳은 알림을 만든 곳이 적었다)
+  const go = item.getByRole('link')
+  await expect(go).toHaveAttribute('href', '/ko/incidents')
+  await go.click()
+  await page.waitForURL(/\/ko\/incidents$/)
 
-  // 새로 불러와도 읽음이다 — 서버에 남았다. "전체" 탭에는 읽은 줄로, "안 읽음" 탭(처음)에는 없다
-  await page.goto('/ko/notifications?tab=all')
-  await expect(page.locator('.inbox__item').filter({ hasText: name })).not.toHaveClass(/inbox__item--unread/)
+  // 읽음이 서버에 남았다 — "전체" 탭에는 읽은 줄로, "안 읽음" 탭(처음)에는 없다. 읽음은 떠나며 보내므로 늦을 수 있다
+  await expect(async () => {
+    await page.goto('/ko/notifications?tab=all')
+    await expect(page.locator('.inbox__item').filter({ hasText: name })).not.toHaveClass(/inbox__item--unread/, { timeout: 500 })
+  }).toPass()
+  await expect(page.locator('.inbox__item').filter({ hasText: name }).locator('.inbox__read')).toHaveText('읽음')
   await page.goto('/ko/notifications')
   await expect(page.locator('.inbox__item').filter({ hasText: name })).toHaveCount(0)
+
+  // ── 처리 완료 탭(13-28) — 분실 신고는 할 일이라 읽었어도 판정 전에는 없고, 판정하면 들어온다 ──
+  await page.goto('/ko/notifications?tab=done')
+  await expect(page.locator('.inbox__item').filter({ hasText: name })).toHaveCount(0)
+  const asset = (await (await page.request.get(`/api/lifecycle/assets/${assetId}`)).json()) as { version: number }
+  expect((await page.request.post('/api/loss/judge', {
+    data: { assetId, action: 'DISMISS', reason: `E2E 찾음 ${tag}`, version: asset.version },
+  })).status()).toBe(204)
+  await page.goto('/ko/notifications?tab=done')
+  const doneItem = page.locator('.inbox__item').filter({ hasText: name })
+  await expect(doneItem).toHaveCount(1)
+  await expect(doneItem.locator('.tag').filter({ hasText: /^처리 완료$/ })).toHaveCount(1)
   // 필터 버튼 시절의 주소(unread=1)도 안 읽음 탭이다
   await page.goto('/ko/notifications?unread=1')
   await expect(page.locator('.inbox__item').filter({ hasText: name })).toHaveCount(0)

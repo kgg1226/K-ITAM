@@ -8,7 +8,7 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Invalid } from '@/core/domain/errors'
 import { kstStamp } from '@/core/domain/day'
 import { listAccountNames } from '@/core/app/account/names'
-import { notify } from '@/core/app/notify'
+import { notify, resolveNotices } from '@/core/app/notify'
 import { linkedUsersByPerson, type Db } from './perms'
 
 /** 지정 요청 · 이관 확인 · 거절 · 취소(03-decisions 8-3). 기록의 `after.step` 에 화면의 말로 남는다. */
@@ -68,6 +68,9 @@ export async function recordManagerChange(
   },
 ): Promise<void> {
   const base = { object: input.object, id: input.id, label: input.label }
+  // 이관 대기가 끝났다(확인 · 거절 · 취소, 또는 새 지정이 대기를 바꿨다) — 그 대상의 이관 요청 알림을 같은 트랜잭션에서
+  // 처리 완료로(03-decisions 13-28). 세 모듈(소프트웨어 · 공용 계정 · 자산)이 모두 이 한 곳을 지난다.
+  if (input.before.pendingId !== null) await resolveNotices(tx, 'MANAGER_TRANSFER', input.id)
   await tx.permissionChange.create({
     data: {
       kind: 'MANAGER',
@@ -81,17 +84,24 @@ export async function recordManagerChange(
 }
 
 /**
+ * 보고 알림의 대상 — 객체를 가진 모듈이 준다. `href` 는 그 객체 화면의 앱 안 경로(03-decisions 13-29 — 소프트웨어
+ * `/software/{id}` · 공용 계정 `/accounts/shared` · 자산 `/assets/{id}`).
+ */
+export type ManagerTarget = { id: string; label: string; href: string }
+
+/**
  * 관리 책임자가 처리한 일을 최고 관리자 전원에게 알린다(`MANAGER_ACTION`, 03-flows 21 "보고"). **건마다** 한 건 —
  * 누가 · 무엇을 · 언제 · 어떤 경로로. 자기 요청을 처리했으면 그 사실과 사유를 함께 적는다(03-decisions 8-4).
  * 객체를 가진 모듈이 **커밋 뒤에** 부른다 — 알림 실패가 처리를 되돌리지 않게. 소프트웨어 · 하드웨어 자산 · 공용 계정이
  * 같은 모양으로 보고한다(단계 U-5 · U-5b).
  */
 export async function reportManagerAction(
-  ctx: Ctx, target: { id: string; label: string }, what: string, path: string, self?: { note: string },
+  ctx: Ctx, target: ManagerTarget, what: string, path: string, self?: { note: string },
 ): Promise<void> {
   const actor = (await listAccountNames([ctx.userId])).get(ctx.userId) ?? '알 수 없음'
   await notify({
     kind: 'MANAGER_ACTION',
+    href: target.href,
     title: `관리 책임자 처리 — ${target.label}`,
     body: [
       `${actor} 님이 관리 책임자로서 ${what}.`,
@@ -104,10 +114,11 @@ export async function reportManagerAction(
 }
 
 /** 관리 책임 이관 거절을 최고 관리자 전원에게 알린다(03-flows 21 "거절"). 커밋 뒤에 부른다. */
-export async function reportManagerReject(ctx: Ctx, target: { id: string; label: string }, note: string): Promise<void> {
+export async function reportManagerReject(ctx: Ctx, target: ManagerTarget, note: string): Promise<void> {
   const actor = (await listAccountNames([ctx.userId])).get(ctx.userId) ?? '알 수 없음'
   await notify({
     kind: 'MANAGER_ACTION',
+    href: target.href,
     title: `관리 책임 이관 거절 — ${target.label}`,
     body: `${actor} 님이 ${target.label} 의 관리 책임 이관을 거절했습니다. 사유: ${note}\n시각: ${kstStamp(new Date())}`,
     targetId: target.id,
@@ -118,9 +129,10 @@ export async function reportManagerReject(ctx: Ctx, target: { id: string; label:
  * 받는 사람이 퇴사해 이관 대기를 자동으로 거두었다고 최고 관리자 전원에게 알린다(`MANAGER_ACTION`, 03-flows 21, 단계 U-8b).
  * 대기 칸을 가진 모듈의 스케줄 작업이 **커밋 뒤에** 부른다. 지금 관리 책임자는 그대로다.
  */
-export async function reportManagerAutoCancel(target: { id: string; label: string }): Promise<void> {
+export async function reportManagerAutoCancel(target: ManagerTarget): Promise<void> {
   await notify({
     kind: 'MANAGER_ACTION',
+    href: target.href,
     title: `이관 대기 자동 취소 — ${target.label} · 받는 사람 퇴사`,
     body: `${target.label} 의 관리 책임 이관을 기다리던 받는 사람이 퇴사해 대기를 거두었습니다. 지금 관리 책임자는 그대로입니다. ` +
       `다시 지정하려면 객체 화면의 "관리 책임자 · 변경" 을 쓰십시오.\n시각: ${kstStamp(new Date())}`,

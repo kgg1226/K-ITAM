@@ -46,12 +46,19 @@ model NotificationLog {
   /// 최고 관리자가 대신 받았는지(03-flows 17, 05-questions U6-1). NONE / NO_RECEIVER(받을 사람이 없음) /
   /// ALL_MUTED(받을 사람이 모두 껐음). 한 알림의 수신자는 같은 이유로 받으므로 알림 한 줄에 둔다.
   fallback   String              @default("NONE")
+  /// 누르면 갈 앱 안 경로(03-decisions 13-29, 02-data-model). 언어 앞머리 없이 `/software/{id}` 처럼 — 화면이 `/{locale}` 을
+  /// 붙인다. `/` 로 시작하는 앱 안 경로만(core/domain/notify/href.ts) — 저장 · 그릴 때 두 번 거른다. 예전 알림은 비어 있다.
+  href       String?
+  /// 그 알림의 일이 끝난 시각(03-decisions 13-28). 할 일이 있는 6종만, 끝낸 service 의 같은 트랜잭션에서(resolveNotices).
+  resolvedAt DateTime?           @map("resolved_at")
   createdAt  DateTime            @default(now()) @map("created_at")
   /// 받는 계정마다 한 줄(03-flows 17). 알림을 지우면 함께 지워진다.
   inbox      NotificationInbox[]
 
   @@index([kind, createdAt])
   @@index([result, nextTryAt], map: "notification_pending")
+  /// 끝낸 일의 알림을 찾는다(resolveNotices — 종류 · 대상).
+  @@index([kind, targetId], map: "notification_target")
   @@map("notification_log")
 }
 

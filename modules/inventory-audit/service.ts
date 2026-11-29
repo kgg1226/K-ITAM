@@ -205,6 +205,7 @@ export async function runAuditEscalation(now = new Date()): Promise<{ escalated:
   if (escalated > 0) {
     await notify({
       kind: 'AUDIT_ESCALATED',
+      href: '/incidents',
       title: `실사 미확인 자산 ${escalated}대가 조사 대상이 되었습니다`,
       body: `유예(1개월)가 지나도록 확인되지 않은 자산 ${escalated}대를 조사 대상으로 올렸습니다. 분실 처리 화면에서 확정하거나 정상 종결하십시오.`,
       dedupeKey: `audit-escalate:${kstToday(now)}`,

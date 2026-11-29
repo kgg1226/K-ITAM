@@ -11,7 +11,10 @@ import {
 import { permsOf } from '@/core/app/access/perms'
 import { Forbidden, Invalid } from '@/core/domain/errors'
 import { kstStamp } from '@/core/domain/day'
-import { NOTIFY_KINDS, isNotifyFallback, isNotifyKind, type NotifyFallback, type NotifyKind } from '@/core/domain/notify/kinds'
+import {
+  NOTIFY_INFO_KINDS, NOTIFY_KINDS, isNotifyFallback, isNotifyKind, isTaskKind, type NotifyFallback, type NotifyKind,
+} from '@/core/domain/notify/kinds'
+import { isAppPath } from '@/core/domain/notify/href'
 import { listAccountLabels } from '@/core/app/account/names'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { AREA_LABEL, LEVEL_LABEL, ROLE_LABEL, common } from '@/core/locales/ko'
@@ -31,6 +34,13 @@ export type InboxItemDto = {
   slack: boolean
   /** 최고 관리자가 대신 받았는지(03-flows 17, 05-questions U6-1). `NONE` 이 아니면 화면이 "대신 받음" 꼬리표를 단다. */
   fallback: NotifyFallback
+  /**
+   * 누르면 갈 앱 안 경로(언어 앞머리 없이, 03-decisions 13-29). 앱 안 경로가 아니거나 예전 알림이면 null — 화면이 펼쳐 읽게
+   * 그린다. 화면이 그릴 때 한 번 더 거른다(`inboxHref`).
+   */
+  href: string | null
+  /** 할 일이 끝났는가(`notification_log.resolvedAt`, 03-decisions 13-28). 화면이 "처리 완료" 꼬리표를 단다. */
+  resolved: boolean
 }
 
 export type InboxDto = {
@@ -53,6 +63,18 @@ function requireInbox(ctx: Ctx) {
  * 알림함 필터 버튼의 건수(03-decisions 13-5) — 전체 · 안 읽음. **목록과 같은 조건**(자기 줄 · 고른 종류)으로 센다.
  * 머리의 "안 읽음 n" 은 종류와 무관한 전체 수라 `listInbox` 의 `unread` 를 그대로 쓴다.
  */
+/**
+ * **처리 완료**(03-decisions 13-28, 03-flows 17) — 일이 끝난 알림 + 읽은 알리기 종류 + 읽은 예전 할 일 알림(`href` 가 없는 —
+ * 끝났는지 모른다). 알림함 줄(받는 사람마다)에 거는 조건이라 읽음은 그 사람의 것이다. 목록 · 건수가 같은 것을 쓴다.
+ */
+const DONE_WHERE: Prisma.NotificationInboxWhereInput = {
+  OR: [
+    { notification: { resolvedAt: { not: null } } },
+    { readAt: { not: null }, notification: { kind: { in: [...NOTIFY_INFO_KINDS] } } },
+    { readAt: { not: null }, notification: { href: null } },
+  ],
+}
+
 /** 종류 거르기 — 하나(`kind`) 또는 여럿(`kinds`, R-36 — 한 알림은 종류가 하나라 늘 OR). 목록 · 건수가 같은 것을 쓴다 */
 function kindWhere(f: { kind?: NotifyKind; kinds?: NotifyKind[] }) {
   if (f.kind) return { notification: { kind: f.kind } }
@@ -61,19 +83,21 @@ function kindWhere(f: { kind?: NotifyKind; kinds?: NotifyKind[] }) {
 
 export async function countInbox(
   ctx: Ctx, f: { kind?: NotifyKind; kinds?: NotifyKind[] } = {},
-): Promise<{ total: number; unread: number }> {
+): Promise<{ total: number; unread: number; done: number }> {
   requireInbox(ctx)
   const where = { userId: ctx.userId, ...kindWhere(f) }
-  const [total, unread] = await Promise.all([
+  const [total, unread, done] = await Promise.all([
     prisma.notificationInbox.count({ where }),
     prisma.notificationInbox.count({ where: { ...where, readAt: null } }),
+    prisma.notificationInbox.count({ where: { ...where, AND: [DONE_WHERE] } }),
   ])
-  return { total, unread }
+  return { total, unread, done }
 }
 
 export async function listInbox(
   ctx: Ctx,
-  f: { unreadOnly?: boolean; kind?: NotifyKind; kinds?: NotifyKind[] } = {},
+  /** `unreadOnly` — 안 읽음 탭, `doneOnly` — 처리 완료 탭(03-decisions ⑩ S-10 · 13-28). 둘 다 없으면 전체 */
+  f: { unreadOnly?: boolean; doneOnly?: boolean; kind?: NotifyKind; kinds?: NotifyKind[] } = {},
 ): Promise<InboxDto> {
   requireInbox(ctx)
   const [rows, unread] = await Promise.all([
@@ -82,12 +106,15 @@ export async function listInbox(
         userId: ctx.userId,
         ...(f.unreadOnly ? { readAt: null } : {}),
         ...kindWhere(f),
+        ...(f.doneOnly ? { AND: [DONE_WHERE] } : {}),
       },
       select: {
         id: true,
         readAt: true,
         createdAt: true,
-        notification: { select: { kind: true, title: true, body: true, channel: true, fallback: true } },
+        notification: {
+          select: { kind: true, title: true, body: true, channel: true, fallback: true, href: true, resolvedAt: true },
+        },
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       take: INBOX_TAKE,
@@ -104,6 +131,9 @@ export async function listInbox(
       read: r.readAt !== null,
       slack: r.notification.channel === 'SLACK',
       fallback: isNotifyFallback(r.notification.fallback) ? r.notification.fallback : 'NONE',
+      // 저장 때 거른 값이라도 다시 거른다 — 그릴 때 거르는 둘째(03-decisions 13-29)
+      href: isAppPath(r.notification.href) ? r.notification.href : null,
+      resolved: isTaskKind(r.notification.kind) && r.notification.resolvedAt !== null,
     })),
     unread,
   }

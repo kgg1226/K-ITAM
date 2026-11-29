@@ -65,7 +65,7 @@ afterAll(async () => {
   await prisma.$disconnect()
 })
 
-const lost = { kind: 'LOST_REPORTED', title: '분실 신고 — A-0007', body: '사유: 택시' } as const
+const lost = { kind: 'LOST_REPORTED', title: '분실 신고 — A-0007', body: '사유: 택시', href: '/incidents' } as const
 
 describe('끈 알림과 대신 받음(03-flows 17, 05-questions U6-1 · 03-decisions 7-4)', () => {
   it('한 종류를 받는 두 사람이 모두 끄면 최고 관리자 알림함에 "대신 받음"(ALL_MUTED) 으로 들어온다 — 완료 조건', async () => {
@@ -95,7 +95,7 @@ describe('끈 알림과 대신 받음(03-flows 17, 05-questions U6-1 · 03-decis
   })
 
   it('최고 관리자 전원에게 가는 종류는 대신 받는 것이 아니다(NONE)', async () => {
-    const n = (await notify({ kind: 'MANAGER_ACTION', title: '관리 책임자 처리', body: '…' }))!
+    const n = (await notify({ kind: 'MANAGER_ACTION', title: '관리 책임자 처리', body: '…', href: '/software' }))!
     expect(await fallbackOf(n)).toBe('NONE')
   })
 
@@ -158,7 +158,7 @@ describe('관리자 설정 › 알림 · Slack(03-flows 17, U6-2 · U6-3)', () =
     expect(await readSlackKinds()).not.toContain('EXPIRY_DAILY')
     await setSlackKind(editor, { kind: 'EXPIRY_DAILY', slack: true })
     expect(await readSlackKinds()).toContain('EXPIRY_DAILY')
-    const n = (await notify({ kind: 'EXPIRY_DAILY', title: '만료 알림', body: '…' }))!
+    const n = (await notify({ kind: 'EXPIRY_DAILY', title: '만료 알림', body: '…', href: '/' }))!
     expect((await prisma.notificationLog.findUniqueOrThrow({ where: { id: n } })).channel).toBe('SLACK')
     const log = await prisma.changeLog.findMany({ where: { type: 'SETTING_UPDATE', entityId: 'notifyChannels' } })
     expect(log).toHaveLength(1)
