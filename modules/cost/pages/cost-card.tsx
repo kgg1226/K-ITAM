@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { won } from '@/core/domain/money-view'
 import type { CostLineDto, CostPersonDto, CostTabDto } from '../dto'
 import { ko } from '../locales/ko'
-import { softwareHref } from '@/core/ui/links'
+import { accountListHref, softwareHref } from '@/core/ui/links'
 
 const d = ko.dash
 
@@ -111,7 +111,12 @@ function Breakdown({ tab, locale }: { tab: CostTabDto; locale: string }) {
             <i className="cost-lines__dot" style={{ background: color(l) }} aria-hidden />
             <span className="cost-lines__name">
               <b>{l.softwareId ? <Link href={softwareHref(locale, l.softwareId)}>{l.label}</Link> : l.label}</b>
-              {l.note ? <span className={l.warn ? 'cost-lines__note is-warn' : 'cost-lines__note'}>{l.note}</span> : null}
+              {l.note ? (
+                <span className={l.warn ? 'cost-lines__note is-warn' : 'cost-lines__note'}>
+                  {/* 이용 좌석 → 그 소프트웨어로 거른 계정 관리(step-U 연결 이동 표 "대시보드") */}
+                  {l.softwareId && l.seatNote ? <Link href={accountListHref(locale, { softwareId: l.softwareId, view: 'all' })}>{l.note}</Link> : l.note}
+                </span>
+              ) : null}
               {l.href ? <Link href={l.href} className="cost-lines__more">{d.seeAll}</Link> : null}
             </span>
             <span className="cost-lines__amount">{won(l.amountKrw)}</span>

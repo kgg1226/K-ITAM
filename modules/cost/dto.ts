@@ -179,6 +179,8 @@ export type CostLineDto = {
   href: string | null
   /** 소프트웨어 줄이면 그 소프트웨어 — 이름이 소프트웨어 상세로 가는 링크(step-U U-12k). 묶음 · 팀 · 사람 줄은 없다 */
   softwareId?: string
+  /** 보조 정보가 좌석 수("좌석 n / m")로 시작하면 true — 화면이 그 글자를 계정 관리로 가는 링크로 그린다 */
+  seatNote?: boolean
 }
 
 export type CostTabDto = {

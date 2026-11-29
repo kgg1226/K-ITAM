@@ -278,7 +278,7 @@ export default async function SoftwareListPage(props: {
                           <div className="seat">
                             <span className="seat__count num">
                               {/* 이용 좌석 → 그 소프트웨어로 거른 계정 관리(step-U 연결 이동 표) */}
-                              <Link href={accountListHref(locale, { softwareId: s.id })}>{sum.used} / {sum.total}</Link>
+                              <Link href={accountListHref(locale, { softwareId: s.id, view: 'all' })}>{sum.used} / {sum.total}</Link>
                               {/* 한 플랜이라도 넘기거나 꽉 차면 글자로 알린다 — 막대 색만으로는 알 수 없다 */}
                               {f.over ? <span className="tag tag--warn">{common.seatOverName}</span>
                                 : f.full ? <span className="tag tag--quiet">{common.seatFull}</span> : null}
@@ -289,7 +289,7 @@ export default async function SoftwareListPage(props: {
                           </div>
                         ) : sum.kind === 'unlimited' ? (
                           // 상한이 없으면 `12 / 무제한` 으로 적고 막대를 그리지 않는다(screens.md) — 좌석이 아니라 이용자 수를 센다
-                          <Link className="num" href={accountListHref(locale, { softwareId: s.id })}>{sum.members} / {ko.seatUnlimited}</Link>
+                          <Link className="num" href={accountListHref(locale, { softwareId: s.id, view: 'all' })}>{sum.members} / {ko.seatUnlimited}</Link>
                         ) : (
                           '—'
                         )}

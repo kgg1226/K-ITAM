@@ -1346,7 +1346,7 @@ function line(label: string, amount: bigint, total: bigint, o: { note?: string |
 }
 
 /** 금액 순으로 앞 여섯에 범주색, 나머지는 회색 "그 외" 한 줄. */
-function ranked<T extends { label: string; amount: bigint; note: string | null; warn?: boolean; softwareId?: string }>(
+function ranked<T extends { label: string; amount: bigint; note: string | null; warn?: boolean; softwareId?: string; seatNote?: boolean }>(
   rows: T[],
   total: bigint,
   rest: (n: number, amount: bigint, items: T[]) => CostLineDto,
@@ -1356,6 +1356,7 @@ function ranked<T extends { label: string; amount: bigint; note: string | null; 
   const out = top.map((r, i) => ({
     ...line(r.label, r.amount, total, { note: r.note, warn: r.warn, tone: i + 1 }),
     ...(r.softwareId ? { softwareId: r.softwareId } : {}),
+    ...(r.seatNote ? { seatNote: true } : {}),
   }))
   if (sorted.length > TONES) {
     const others = sorted.slice(TONES)
@@ -1451,7 +1452,7 @@ export async function getSoftwareCard(ctx: Ctx, today = kstToday()): Promise<Sof
   let unusedSeats = 0
   let common = 0n
   let commonTop: { name: string; amount: bigint } | null = null
-  const swRows: { label: string; amount: bigint; note: string | null; warn: boolean; softwareId: string }[] = []
+  const swRows: { label: string; amount: bigint; note: string | null; warn: boolean; softwareId: string; seatNote: boolean }[] = []
   for (const { id, name, a } of m.perSoftware) {
     unused += a.unused
     unusedSeats += a.unusedSeats
@@ -1462,7 +1463,8 @@ export async function getSoftwareCard(ctx: Ctx, today = kstToday()): Promise<Sof
     if (a.usageBased) notes.push(d.usage)
     else if (m.seats.show.seats) notes.push(d.seats(a.seatUsed, a.seatCap) + (a.seatOver > 0 ? ` · ${d.over(a.seatOver)}` : ''))
     for (const [cur, minor] of m.now.foreign.get(id) ?? []) notes.push(amount(minorToText(minor), cur))
-    swRows.push({ label: name, amount: a.total, note: notes.join(' · ') || null, warn: m.seats.show.seats && a.seatOver > 0, softwareId: id })
+    const seatNote = !a.usageBased && m.seats.show.seats
+    swRows.push({ label: name, amount: a.total, note: notes.join(' · ') || null, warn: m.seats.show.seats && a.seatOver > 0, softwareId: id, seatNote })
   }
 
   const tabs: CostTabDto[] = [{
