@@ -8,6 +8,7 @@ import { showDate } from '@/core/ui/date'
 import type { AccountDto, JobRolePickDto } from '../dto'
 import { ko } from '../locales/ko'
 import { JobRolePick } from './job-role-pick'
+import { sharedAccountsHref } from '@/core/ui/links'
 
 type PlanOpt = { id: string; softwareId: string; name: string }
 
@@ -224,7 +225,7 @@ export function AccountRows({
       </button>
     ) : a.reclaim === 'RESPONSIBLE_LEFT' ? (
       // 할 일만 적고 갈 곳이 없으면 찾아다니게 된다. 조치 화면으로 보낸다(회수 대기 묶음과 같다)
-      <Link className="btn" href={`/${locale}/accounts/shared`}>{ko.pickOwner}</Link>
+      <Link className="btn" href={sharedAccountsHref(locale)}>{ko.pickOwner}</Link>
     ) : null
 
   const renderReadOnly = (a: AccountDto) => {

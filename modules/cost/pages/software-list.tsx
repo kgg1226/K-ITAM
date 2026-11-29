@@ -19,6 +19,7 @@ import { ko } from '../locales/ko'
 import { common } from '@/core/locales/ko'
 import { won } from '@/core/domain/money-view'
 import { fields } from '../visibility'
+import { softwareHref, softwareListHref } from '@/core/ui/links'
 
 const TYPES: SoftwareType[] = ['SAAS', 'INTERNAL', 'PACKAGE']
 /** 필터 버튼(03-decisions 13-3, 05-questions U12-2 (가)) — 전체(값 없음) · 갱신 임박 · 좌석 초과 · 좌석 한도 도달 · 빈 좌석 많음 */
@@ -72,7 +73,7 @@ export default async function SoftwareListPage(props: {
   const ctx = await requireCtx()
   const { locale } = await props.params
   const q = await props.searchParams
-  const listPath = `/${locale}/software`
+  const listPath = softwareListHref(locale)
   const showCost = canSeeField(ctx, fields.amount)
   const canWrite = canManageAccount(ctx)
   const thisMonth = monthOf(kstToday())
@@ -254,7 +255,7 @@ export default async function SoftwareListPage(props: {
                         <div className="software__name">
                           <span className="software__mark" aria-hidden="true">{markOf(s.name)}</span>
                           <div>
-                            <Link href={`/${locale}/software/${s.id}`}>{s.name}</Link>
+                            <Link href={softwareHref(locale, s.id)}>{s.name}</Link>
                             {/* 종류 · "책임자 {이름}" — 정보 공개 범위 software.manager(screens.md "소프트웨어 현황", 단계 U-5) */}
                             <p className="software__sub">
                               {ko.softwareType[s.type]}

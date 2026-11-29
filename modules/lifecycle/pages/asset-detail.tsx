@@ -17,6 +17,7 @@ import { ciaSourceText, dayClass, dayText, daysUntil } from '../rules'
 import { ko } from '../locales/ko'
 import { AssetActions } from './asset-actions'
 import { AttachmentPanel } from './attachment-panel'
+import { assetEditHref, assetHref, assetListHref } from '@/core/ui/links'
 
 /** 오른쪽 이력에 처음 보일 건수(03-decisions 13-37). 더 있으면 "전체 보기" 로 같은 화면에서 펼친다 */
 const HISTORY_FIRST = 5
@@ -37,7 +38,7 @@ export default async function AssetDetailPage(props: {
     a.can.assignManager ? listAssetManagerCandidates(ctx) : Promise.resolve(null),
   ])
   const managerApi = `/api/lifecycle/assets/${a.id}/manager`
-  const base = `/${locale}/assets/${a.id}`
+  const base = assetHref(locale, a.id)
   // 수정 화면의 그 칸으로 가는 링크 — 번호 · 분류는 지금처럼 수정 화면에서 고친다(03-decisions 13-38 · 6-1)
   const editHref = `${base}/edit`
   // 이력은 읽은 만큼(지금 상한) 가운데 최근 5건, `?history=all` 이면 모두(13-37)
@@ -54,7 +55,7 @@ export default async function AssetDetailPage(props: {
   return (
     <section className="asset-page">
       <nav className="asset-page__crumb" aria-label={ko.back}>
-        <Link href={`/${locale}/assets`}>{ko.back}</Link>
+        <Link href={assetListHref(locale)}>{ko.back}</Link>
       </nav>
       {/* 시안 v1.6 AssetDetail — 머리 위 한 줄에 분류 경로(step-U U-12j) */}
       {a.classPath && <p className="asset-page__path">{a.classPath}</p>}
@@ -76,7 +77,7 @@ export default async function AssetDetailPage(props: {
             {canWrite && <Link className="btn btn--sm asset-page__head-link" href={`${editHref}#assetNo`}>{ko.editAssetNo}</Link>}
           </>
         }
-        primary={canWrite ? <Link className="btn btn--primary" href={`/${locale}/assets/${a.id}/edit`}>{ko.edit}</Link> : undefined}
+        primary={canWrite ? <Link className="btn btn--primary" href={assetEditHref(locale, a.id)}>{ko.edit}</Link> : undefined}
         // 위 층 모듈의 동작(분실 신고 등)은 더 보기에 — 주 버튼은 수정 하나다(03-decisions S-2)
         more={extra.map((x) => ({ label: x.label, href: `/${locale}${x.href}` }))}
       >

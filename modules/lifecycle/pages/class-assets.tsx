@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { PanelProps } from '@/core/slots'
 import { listClassAssets } from '../service'
 import { ko } from '../locales/ko'
+import { assetHref, assetListHref } from '@/core/ui/links'
 
 /**
  * 분류 상세 — 이 분류의 자산(screens "분류 관리", 정본 `mockup/u12/Ex08-Classes.png`, 03-decisions 13-45). 그 분류와 하위 분류에 붙은
@@ -12,7 +13,7 @@ import { ko } from '../locales/ko'
 export default async function ClassAssets({ ctx, locale, subjectId }: PanelProps) {
   if (!subjectId) return null
   const { rows, total, leafIds } = await listClassAssets(ctx, subjectId)
-  const href = `/${locale}/assets?${leafIds.map((id) => `classId=${id}`).join('&')}`
+  const href = assetListHref(locale, { classId: leafIds })
   return (
     <section className="side-card class-assets" aria-labelledby="class-assets-title">
       <div className="side-card__head">
@@ -36,7 +37,7 @@ export default async function ClassAssets({ ctx, locale, subjectId }: PanelProps
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td className="class-assets__no"><Link href={`/${locale}/assets/${r.id}`}>{r.assetNo}</Link></td>
+                  <td className="class-assets__no"><Link href={assetHref(locale, r.id)}>{r.assetNo}</Link></td>
                   <td>{r.name}</td>
                   <td>{r.holderName ?? ''}</td>
                   <td><span className={`chip chip--${r.opStatus.toLowerCase()}`}>{ko.opStatus[r.opStatus]}</span></td>

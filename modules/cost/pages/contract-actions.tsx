@@ -6,6 +6,7 @@ import { kstToday } from '@/core/domain/day'
 import type { ContractRowDto } from '../dto'
 import { ko } from '../locales/ko'
 import { DateInput } from '@/core/ui/date-input'
+import { contractListHref } from '@/core/ui/links'
 
 /**
  * 해지·보관·삭제. 셋이 하는 일이 다르므로 한 버튼에 묶지 않는다 — 03-flows 12.
@@ -74,7 +75,7 @@ export function ContractActions({
 
   async function remove() {
     const res = await send(`/api/cost/contracts/${contract.id}`, { method: 'DELETE' })
-    if (res) router.push(`/${locale}/contracts`)
+    if (res) router.push(contractListHref(locale))
     setBusy(false)
   }
 

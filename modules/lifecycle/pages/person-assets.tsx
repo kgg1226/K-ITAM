@@ -3,6 +3,7 @@ import type { PanelProps } from '@/core/slots'
 import { showDate } from '@/core/ui/date'
 import { listPersonAssets } from '../service'
 import { ko } from '../locales/ko'
+import { assetHref } from '@/core/ui/links'
 
 /**
  * 임직원 상세 — 보유 자산(screens.md "임직원 상세", 단계 U-8). 자산번호 · 이름 · 할당일. 자산 사용자가 보이지 않는 사람에게는
@@ -26,7 +27,7 @@ export default async function PersonAssets({ ctx, locale, subjectId }: PanelProp
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td className="person-card__mono"><Link href={`/${locale}/assets/${r.id}`}>{r.assetNo}</Link></td>
+                  <td className="person-card__mono"><Link href={assetHref(locale, r.id)}>{r.assetNo}</Link></td>
                   <td>{r.name}</td>
                   <td className="person-card__mono">{showDate(r.assignedOn)}</td>
                 </tr>
