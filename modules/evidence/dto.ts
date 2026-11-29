@@ -22,3 +22,48 @@ export type ExportListDto = {
   /** 수동으로 만들 수 있는 지난 달 — 아직 묶음이 없는 달 */
   missing: string[]
 }
+
+// ── 즉시 내보내기 (03-flows 15 "즉시 내보내기", 단계 U-12i) ──
+
+export type InstantTargetKey = 'assets' | 'accounts' | 'audit'
+
+/** 새 내보내기의 대상 줄 하나 */
+export type InstantTargetDto = {
+  key: InstantTargetKey
+  label: string
+  /** 줄 끝 — "64건" · "1차 실사 · 120건" · "회차 없음" */
+  note: string
+  /** 이 사람이 이 대상을 만들 수 있는가(그 원장을 볼 권한 · 회차 있음). 아니면 줄을 잠근다 */
+  available: boolean
+}
+
+/** 최근 내보낸 기록 한 줄 — 변경 이력의 EXPORT_GENERATED. 파일이 없으므로 받기 칸이 없다 */
+export type InstantRecordDto = {
+  id: string
+  /** KST 'YYYY-MM-DD HH:mm' */
+  at: string
+  actor: string
+  content: string
+  rows: number
+}
+
+export type InstantExportDto = {
+  /** 새 내보내기를 그릴지 — `export` 수정 */
+  canGenerate: boolean
+  targets: InstantTargetDto[]
+  recent: InstantRecordDto[]
+}
+
+/** 만든 뒤 화면의 "생성 결과" — 파일과 함께 응답 머리로 온다(파일을 서버에 두지 않는다) */
+export type InstantSummaryDto = {
+  filename: string
+  /** KST 'YYYY-MM-DD HH:mm' */
+  generatedAt: string
+  actor: string
+  masked: boolean
+  /** 자산 목록에서 고른 자산 수 — 고르지 않았으면 null */
+  selected: number | null
+  files: { name: string; rows: number; columns: string[] }[]
+  /** zip 의 SHA-256 앞 12자리 */
+  sha256Short: string
+}

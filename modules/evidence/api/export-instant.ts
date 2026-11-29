@@ -1,0 +1,25 @@
+import { z } from 'zod'
+import { requireCtx } from '@/core/auth/require-ctx'
+import { handler } from '@/core/http/respond'
+import { fileResponse } from '@/core/http/download'
+import { createInstantExport } from '../service'
+import { INSTANT_ROW_LIMIT, INSTANT_SUMMARY_HEADER, INSTANT_TARGETS } from '../rules'
+
+const Body = z.object({
+  targets: z.array(z.enum(INSTANT_TARGETS)).min(1).max(INSTANT_TARGETS.length),
+  /** 자산 목록에서 고른 자산(03-decisions 13-12). 없으면 전체 */
+  assetIds: z.array(z.string().uuid()).max(INSTANT_ROW_LIMIT).nullish(),
+  mask: z.boolean(),
+})
+
+/**
+ * 즉시 내보내기 — 절대 규칙 7 의 "내보내기" 지점(07-permissions "내려받기 지점" `/api/exports/instant`).
+ * 만든 묶음을 곧바로 내려준다. 생성 결과(파일명 · 행 수 · 포함 항목)는 응답 머리에 싣는다.
+ */
+export const POST = handler(async (req: Request) => {
+  const ctx = await requireCtx()
+  const r = await createInstantExport(ctx, Body.parse(await req.json()))
+  const res = fileResponse(r.bytes, r.filename, 'application/zip')
+  res.headers.set(INSTANT_SUMMARY_HEADER, encodeURIComponent(JSON.stringify(r.summary)))
+  return res
+})

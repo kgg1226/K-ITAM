@@ -148,6 +148,7 @@ export const ko = {
   bulkOtherPage: '다른 쪽',
   // 일괄 상태 변경(03-decisions 13-10) — 폐기는 없다
   bulkStatus: '상태 변경',
+  bulkExport: '선택 항목 내보내기 →',
   bulkStatusTo: '할 처리',
   bulkStatusPick: '처리를 고르십시오',
   bulkStatusRun: '바꾸기',
