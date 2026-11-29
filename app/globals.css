@@ -2055,7 +2055,9 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .inbox__item summary::-webkit-details-marker { display: none; }
 /* 누르면 해당 화면으로 가는 줄(03-decisions 13-29) — 줄 전체가 링크, 끝에 › */
 .inbox__link { text-decoration: none; }
-.inbox__link:hover { background: var(--hover); }
+/* 누름 · 올림 · 초점이 서로 달라 보이게(Modern Web Guidance natural-interactions) — 안 읽은 줄의 바탕보다 앞선다 */
+.inbox .inbox__link:hover { background: var(--hover); }
+.inbox .inbox__link:active { background: var(--bd); }
 .inbox__link:focus-visible { outline: 2px solid var(--a400); outline-offset: -2px; }
 .inbox__go { flex: none; align-self: center; display: inline-flex; color: var(--tx3); }
 .inbox__go svg { transform: rotate(-90deg); }
