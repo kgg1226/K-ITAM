@@ -5,6 +5,7 @@ import type { GrantBasis, PersonLicensesDto } from '../dto'
 import { ko } from '../locales/ko'
 import { AssignToPersonBlock } from './assign-to-person'
 import { PersonAccountRows } from './person-account-rows'
+import { jobRoleHref } from '@/core/ui/links'
 
 /** 부여 근거 꼬리표 — 직무 기본은 직무 이름(보이지 않으면 "직무 기본"), 전사 공통, 개별 부여(05-questions U8-1 (가)) */
 function basisLabel(b: GrantBasis, job: PersonLicensesDto['job']): string {
@@ -21,7 +22,7 @@ export default async function PersonLicenses({ ctx, locale, subjectId }: PanelPr
   if (!subjectId) return null
   const d = await getPersonLicenses(ctx, subjectId)
   if (d === null) return null
-  const jobLink = d.job ? `/${locale}/settings/job-roles?role=${d.job.id}#job-defaults` : null
+  const jobLink = d.job ? jobRoleHref(locale, d.job.id, 'job-defaults') : null
 
   return (
     <div className="person-licenses">

@@ -10,6 +10,7 @@ import { getPersonDetail, listJobRoles, listOrgTree } from '../service'
 import type { OrgNodeDto, PersonDetailDto } from '../dto'
 import { ko } from '../locales/ko'
 import { PersonAction, type PersonActionKind } from './person-action'
+import { jobRoleHref, orgHref, peopleHref, personHref } from '@/core/ui/links'
 
 const KINDS: PersonActionKind[] = ['on-leave', 'active', 'left', 'revert', 'dispose']
 
@@ -60,7 +61,7 @@ export default async function PersonDetailPage(props: {
   const id = uuidOr404((await props.params).id)
   const [{ locale }, q] = await Promise.all([props.params, props.searchParams])
   const p = await orNotFound(getPersonDetail(ctx, id))
-  const base = `/${locale}/people/${p.id}`
+  const base = personHref(locale, p.id)
   const canManage = canManageDirectory(ctx)
   const changes = canReadChangeLog(ctx) ? `/${locale}/settings/changes?entity=person&id=${p.id}` : null
   const more = moreOf(p, base, canManage, canMarkPersonLeft(ctx), changes)
@@ -76,7 +77,7 @@ export default async function PersonDetailPage(props: {
   return (
     <section className="person">
       <nav className="person__crumb" aria-label={ko.personBack}>
-        <Link href={`/${locale}/people`}>{ko.personBack}</Link>
+        <Link href={peopleHref(locale)}>{ko.personBack}</Link>
       </nav>
       {/* 머리 왼쪽의 이름 첫 글자(시안 EmployeeDetail) — 머리 조각 밖에 두고 나란히 놓는다 */}
       <div className="person__head">
@@ -91,11 +92,11 @@ export default async function PersonDetailPage(props: {
           }
           desc={
             <span className="person__meta">
-              {p.orgId ? <Link href={`/${locale}/settings/org?org=${p.orgId}`}>{p.orgName}</Link> : <span>{ko.personNoOrg}</span>}
+              {p.orgId ? <Link href={orgHref(locale, p.orgId)}>{p.orgName}</Link> : <span>{ko.personNoOrg}</span>}
               {p.job !== undefined && (
                 p.job ? (
                   <span>
-                    <Link href={`/${locale}/settings/job-roles?role=${p.job.id}`}>{p.job.name}</Link> <GradeTag grade={p.job.grade} />
+                    <Link href={jobRoleHref(locale, p.job.id)}>{p.job.name}</Link> <GradeTag grade={p.job.grade} />
                   </span>
                 ) : <span>{ko.personNoJob}</span>
               )}

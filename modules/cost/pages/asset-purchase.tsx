@@ -5,6 +5,7 @@ import { showDate } from '@/core/ui/date'
 import { getAssetPurchaseInfo } from '../service'
 import { ko } from '../locales/ko'
 import { PurchaseForm } from './purchase-form'
+import { contractHref } from '@/core/ui/links'
 
 const d = ko.dash
 
@@ -30,7 +31,7 @@ export default async function AssetPurchase({ ctx, locale, subjectId }: PanelPro
               <span className="tag">{p.source === 'CONTRACT' ? d.linked : d.manual}</span>
               {p.contracts.map((c) => (
                 <span key={c.id} className="purchase__contract">
-                  {' '}{d.linkedSplit(c.name, c.assets)} · <Link href={`/${locale}/contracts/${c.id}`}>{d.seeContract}</Link>
+                  {' '}{d.linkedSplit(c.name, c.assets)} · <Link href={contractHref(locale, c.id)}>{d.seeContract}</Link>
                 </span>
               ))}
             </>

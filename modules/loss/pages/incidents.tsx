@@ -10,6 +10,7 @@ import { listIncidents } from '../service'
 import type { IncidentRowDto } from '../dto'
 import { ko } from '../locales/ko'
 import { JudgeForm } from './judge-form'
+import { assetHref } from '@/core/ui/links'
 
 /**
  * 분실 처리 — 확인 2: 관리자 판정(03-flows 8). 판정을 기다리는 것이 위, 분실 확정이 아래.
@@ -46,7 +47,7 @@ export default async function IncidentsPage(props: { params: Promise<{ locale: s
               {awaiting.map((r) => (
                 <tr key={r.assetId}>
                   <td>
-                    <Link href={`/${locale}/assets/${r.assetId}`} className="mono">{r.assetNo}</Link>
+                    <Link href={assetHref(locale, r.assetId)} className="mono">{r.assetNo}</Link>
                     <span className="incidents__name">{r.name}</span>
                     <span className="form-help">{r.holderName ?? '—'}</span>
                     {r.highConfidentiality && <span className="tag tag--warn">{ko.lossHighC}</span>}
@@ -69,7 +70,7 @@ export default async function IncidentsPage(props: { params: Promise<{ locale: s
               {lost.map((r) => (
                 <tr key={r.assetId}>
                   <td>
-                    <Link href={`/${locale}/assets/${r.assetId}`} className="mono">{r.assetNo}</Link>
+                    <Link href={assetHref(locale, r.assetId)} className="mono">{r.assetNo}</Link>
                     <span className="incidents__name">{r.name}</span>
                   </td>
                   <td>{judge ? <JudgeForm assetId={r.assetId} version={r.version} mode="recover" /> : '—'}</td>

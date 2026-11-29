@@ -15,6 +15,7 @@ import { getCostSummary, listAccruals, listContracts, listRenewals } from '../se
 import type { ContractCycle } from '../dto'
 import { ko } from '../locales/ko'
 import { amount, rate, won } from '@/core/domain/money-view'
+import { contractHref } from '@/core/ui/links'
 
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/
 /**
@@ -232,7 +233,7 @@ export default async function CostDashboardPage(props: {
           <ul className="costs__rank">
             {ranked.map((r) => (
               <li key={r.id}>
-                <Link href={`/${locale}/contracts/${r.id}`}>{r.name}</Link>
+                <Link href={contractHref(locale, r.id)}>{r.name}</Link>
                 {/* 태그가 없는 행도 자리를 차지해야 한다. 비우면 격자 열이 밀려 막대가 사라진다. */}
                 <span className="costs__rank-tag">
                   {r.onetime && <span className="tag tag--onetime">{ko.contractCycle.ONETIME}</span>}
@@ -261,7 +262,7 @@ export default async function CostDashboardPage(props: {
           <ul className="costs__renew">
             {foreign.map((c) => (
               <li key={c.id}>
-                <Link href={`/${locale}/contracts/${c.id}`}>{c.name}</Link>
+                <Link href={contractHref(locale, c.id)}>{c.name}</Link>
                 <span className="num">
                   {amount(c.amount, c.currency)}
                 </span>
@@ -286,7 +287,7 @@ export default async function CostDashboardPage(props: {
           <ul className="costs__renew">
             {offRule.map((a) => (
               <li key={a.id}>
-                <Link href={`/${locale}/contracts/${a.contractId}`}>{a.contractName}</Link>
+                <Link href={contractHref(locale, a.contractId)}>{a.contractName}</Link>
                 <span className="costs__renew-on">{showDate(a.period)}</span>
                 <span className="num">{won(a.amountKrw)}</span>
                 <span className="tag tag--warn">{ko.offRule[a.offRule]}</span>
@@ -306,7 +307,7 @@ export default async function CostDashboardPage(props: {
           <ul className="costs__renew">
             {renewals.slice(0, 10).map((r) => (
               <li key={r.contractId}>
-                <Link href={`/${locale}/contracts/${r.contractId}`}>{r.name}</Link>
+                <Link href={contractHref(locale, r.contractId)}>{r.name}</Link>
                 <span className={`dday ${r.overdue ? 'd3' : dayClass(r.days)}`}>
                   {r.overdue ? `${ko.overdue} ${-r.days}${ko.daysUnit}` : dayText(r.days)}
                 </span>

@@ -10,6 +10,7 @@ import { Panels } from '@/core/ui/panels'
 import { getDashboard } from '../service'
 import type { OpStatus } from '../dto'
 import { ko } from '../locales/ko'
+import { assetListHref } from '@/core/ui/links'
 
 const ORDER: OpStatus[] = ['IN_USE', 'IN_STOCK', 'WIPE_REQUIRED', 'REPAIR', 'DISPOSED']
 
@@ -24,7 +25,7 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
   // IP 제한 안내 띠는 대시보드에만(2026-11-25, 03-decisions ⑩ S-14). 설정 화면이 메뉴에 있을 때만 — 모듈을 지우면 띠도 사라진다.
   const ipHref = tabsOf(ctx, '/settings/ip').find((n) => n.href === '/settings/ip')?.href
   const [d, suggestIp] = await Promise.all([getDashboard(ctx), ipHref ? shouldSuggestIpGuard(ctx) : false])
-  const assets = `/${locale}/assets`
+  const assets = assetListHref(locale)
 
   return (
     <section className="dash">

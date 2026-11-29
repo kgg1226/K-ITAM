@@ -11,6 +11,7 @@ import { ContractActions } from './contract-actions'
 import { PaymentBlock } from './payment-block'
 import { AttachmentPanel } from '@/modules/lifecycle/ui'
 import { amount, rate, won } from '@/core/domain/money-view'
+import { contractEditHref, contractListHref } from '@/core/ui/links'
 
 export default async function ContractDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
@@ -34,7 +35,7 @@ export default async function ContractDetailPage(props: {
   return (
     <section className="contract">
       <p className="contract__crumb">
-        <Link href={`/${locale}/contracts`}>{ko.contractTitle}</Link>
+        <Link href={contractListHref(locale)}>{ko.contractTitle}</Link>
       </p>
       <PageHead
         title={
@@ -48,7 +49,7 @@ export default async function ContractDetailPage(props: {
         primary={canWrite ? (
           // 해지 · 보관 · 삭제는 확인 칸을 여는 단추라 더 보기(링크)에 넣지 못한다 — 수정 옆 제자리에 둔다
           <div className="contract__tools">
-            <Link className="btn btn--primary" href={`/${locale}/contracts/${id}/edit`}>
+            <Link className="btn btn--primary" href={contractEditHref(locale, id)}>
               {ko.edit}
             </Link>
             <ContractActions locale={locale} contract={contract} canDelete={canDelete} />
