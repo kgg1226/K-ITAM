@@ -2073,7 +2073,7 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 /* 새 내보내기 | 생성 결과 — 좁으면 위아래 */
 .exports__instant { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 @media (max-width: 900px) { .exports__instant { grid-template-columns: minmax(0, 1fr); } }
-.exports__new form { display: grid; gap: 14px; }
+.exports__new form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .exports__targets { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 2px; }
 .exports__targets:focus-visible { outline: 2px solid var(--a700); outline-offset: 4px; border-radius: 4px; }
 .exports__targets legend,
@@ -2087,8 +2087,9 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .exports__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 12px; }
 .exports__period { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 4px; }
 .exports__period legend { font-size: 12px; font-weight: 600; color: var(--tx2); padding: 0; margin-bottom: 6px; }
-.exports__period-row { display: flex; align-items: center; gap: 6px; }
-.exports__period-row .date-input { width: auto; flex: 1 1 0; min-width: 0; }
+/* 날짜 칸 둘은 남은 폭을 나눠 쓴다 — 입력 칸의 고유 폭이 카드를 밀어내지 않게(390px) */
+.exports__period-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; }
+.exports__period-row .date-input { width: 100%; min-width: 0; }
 .exports__period .form-help, .exports__period .field-error { margin: 0; }
 .exports__format {
   margin: 0; padding: 8px 12px; border: 1px solid var(--bd); border-radius: var(--r);
