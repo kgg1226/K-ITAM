@@ -80,8 +80,6 @@ export const ko = {
     `소프트웨어 ${n}개에 계정을 할당했습니다. 좌석을 넘긴 곳: ${where}`,
   assignManyHelp:
     '소프트웨어마다 플랜을 고릅니다. 관리자 여부와 좌석 소비는 한 번에 정합니다. 이미 계정이 있는 소프트웨어도 다른 플랜이면 할당됩니다.',
-  narrowToAssign:
-    '소프트웨어나 사람으로 좁히면 여러 건을 한 번에 할당·해제할 수 있습니다. 직무로 해제하려면 소프트웨어로 좁히세요.',
   deleteSoftwareHelp: '계정과 계약이 없는 소프트웨어만 지울 수 있습니다. 되돌릴 수 없습니다.',
   yes: '예',
   seatNote: '좌석 집계는 "좌석" 이 켜진 계정만 셉니다. 관리자 여부와는 별개입니다.',
@@ -106,17 +104,18 @@ export const ko = {
   accessHistory: '지난 기록',
   accessHistoryCount: (n: number) => `이전 기록 ${n}건`,
 
-  // 회수 대기
-  reclaimTitle: '회수 대기',
-  reclaimEmpty: '회수 대기 중인 계정이 없습니다.',
-  reclaimReason: { HOLDER_LEFT: '사용자 퇴사', RESPONSIBLE_LEFT: '책임자 퇴사' },
-  holderLeft: '퇴사자가 들고 있는 계정입니다. 해제하면 좌석이 돌아옵니다.',
-  responsibleLeft: '책임자가 퇴사한 공용계정입니다. 새 책임자를 지정해야 합니다.',
   needNewOwner: '새 책임자 지정 필요',
   // 계정 목록 — 조회 전용 표 · 행 끝 버튼 · 요약 카드(U-12d, 03-decisions ⑩ S-3 · S-6, 정본 Ex04)
   reclaimNeeded: '회수 필요',
   reclaimDone: '회수 완료',
   reclaimDoneHint: '이 계정을 해제합니다. 공급자 쪽 계정을 지운 뒤에 누릅니다.',
+  // 계정 관리의 일괄 막대 — 회수 필요 줄만 고른다(03-decisions 13-47)
+  reclaimMany: (n: number) => `고른 ${n}건 회수 완료`,
+  reclaimedMany: (n: number) => `${n}건을 회수 완료했습니다.`,
+  // 계정 관리 머리 "계정 할당" 칸(13-47) — 소프트웨어 → 플랜 → 사용자
+  assignNewClose: '할당 칸 닫기',
+  pickSoftwareFirst: '소프트웨어를 고르세요',
+  assignNewHelp: '소프트웨어를 고르면 플랜과 사용자를 고르는 칸이 열립니다.',
   pickOwner: '책임자 지정',
   personLeftMark: '(퇴사)',
   rowActionCol: '처리',
