@@ -47,8 +47,8 @@
 | 임직원 · 조직 `directory` | 임직원 전체 정보 | 임직원 등록 · 수정, 조직 편집 | 조직 지우기 | 삭제 | 삭제 |
 | 직무 및 보안 등급 `job_grade` | 직무와 CIA 점수 | 직무 · CIA 점수 · 기본 라이선스 편집, CIA 점수 기준 문구 편집 | 직무 지우기 | 삭제 | 삭제 |
 | 분류 · 속성 정의 `classification` | — (분류는 모두가 본다. 조회 단계는 화면 접근용) | 분류 · 속성 정의 편집, 옮기기 | 분류 · 속성 정의 지우기 | 삭제 | 삭제 |
-| 변경 이력 `change_log` | 변경 이력 조회 · 내보내기 | — | — | 조회 | 조회 |
-| 로그인 이력 `login_log` | 로그인 이력 | — | — | 조회 | 없음 |
+| 변경 이력 `change_log` | 변경 이력 조회, 즉시 내보내기의 변경 이력 대상 | — | — | 조회 | 조회 |
+| 로그인 이력 `login_log` | 로그인 이력, 즉시 내보내기의 로그인 이력 대상 | — | — | 조회 | 없음 |
 | 회사 정보 `company` | 관리자 설정의 회사 정보 | 회사명 · 아이콘 · 자산번호 양식 | — | 수정 | 조회 |
 | 알림 · Slack `notify` | 알림 수신 계정 리스트 | 수신 계정 지정, Slack 발송 종류, 시험 발송 | — | 수정 | 조회 |
 | 접속 보안 `access_security` | 허용 IP · 차단 목록 | 허용 IP **추가**, 차단 해제 · 영구 전환 | — | 수정 | 없음 |
@@ -117,13 +117,13 @@
 | 직무 · CIA 점수 · 기본 라이선스 · 점수 기준 문구 편집 | — | `job_grade` 수정 |
 | 직무 기본 라이선스 자동 요청 켜기 · 끄기 (관리자 설정 › 라이선스) | — | `software` 수정 (2026-11-25, 05-questions U8-2 (나)) |
 | 분류·속성 정의 (옮기기 포함) | — | `classification` 수정 (지우기는 `classification` 삭제) |
-| 변경 이력 조회 · 내보내기 | — | `change_log` 조회 |
+| 변경 이력 조회 | — | `change_log` 조회 (내보내기는 아래 "즉시 내보내기" — 2026-11-29 03-decisions 13-32) |
 | 보안 지원 종료 조회 | 전체 | — |
 | 하드웨어 상위 OS 등록·수정 · 교체 판정 확인 | — | `asset` 수정 |
 | 실사 진행 · CSV 가져오기 · 예시 CSV 받기 | — | `asset` 수정 (운영 상태 "폐기" 행은 **누구도 받지 않는다** — 최고 관리자여도 오류, 2026-11-27 03-decisions 13-10 · 05-questions R35-1 (가)) |
 | 가져오기 되돌리기 | — | 최고 관리자 |
 | 월간 내보내기 조회 · 생성·내려받기 | — | `export` 조회 · 수정 (계약·비용 파일이 든 묶음은 `cost` 조회도) |
-| 즉시 내보내기 생성 · 최근 내보낸 기록 보기 | — | 생성은 `export` 수정 + 대상의 조회(계정 목록은 `software` 조회, 자산 실사 결과는 `asset` 조회), 기록 보기는 `export` 조회 (2026-11-29 단계 U-12i) |
+| 즉시 내보내기 생성 · 최근 내보낸 기록 보기 | — | 생성은 `export` 수정 + 대상의 조회(계정 목록은 `software` 조회, 변경 이력은 `change_log` 조회, 로그인 이력은 `login_log` 조회, 자산 실사 결과는 `asset` 조회 — 13-30 · 13-31), 기록 보기는 `export` 조회 (2026-11-29 단계 U-12i) |
 | 로그인 이력 조회 | — | `login_log` 조회 |
 | IP 제한 설정 · 차단 해제·영구 전환 | — | `access_security` 수정은 허용 IP 추가 · 차단 해제 · 영구 전환. 허용 IP 고치기 · 지우기 · 전체 끄기 · 유예 확인은 최고 관리자(03-decisions 8-1) |
 | 권한 관리 | — | 최고 관리자 |
@@ -210,10 +210,9 @@
 |---|---|---|---|
 | `/api/attachments/[id]` | `getAttachmentFile` | `canReadAttachment` | 첨부 행 |
 | `/api/exports/[id]` | `getExportFile` | `canReadExport` | 묶음 행 |
-| `/api/change-log/export` | `exportChangesCsv` | `canReadChangeLog` | — (목록) |
 | `/api/admin/permissions/export` | `exportEffectivePermissions` | `canManagePermissions` | — (사용자별 실제 권한 표. 권한 검토 증적 — 2026-11-24 단계 U-3) |
 | `/api/import/template` | `getImportTemplate` | `canImportAssets` | — (CSV 예시 파일. 고른 분류의 속성 정의와 예시 값만 담고 자산 값은 없다 — 2026-11-25 단계 U-9) |
-| `/api/exports/instant` | `createInstantExport` | `canExport` | — (즉시 내보내기 — 고른 대상의 CSV 묶음을 만들어 곧바로 내려준다. 서버에 남기지 않고 생성 기록만 남긴다 — 2026-11-29 단계 U-12i, 03-flows 15 "즉시 내보내기") |
+| `/api/exports/instant` | `createInstantExport` | `canExport` | — (즉시 내보내기 — 고른 대상의 CSV 묶음을 만들어 곧바로 내려준다. 서버에 남기지 않고 생성 기록만 남긴다 — 2026-11-29 단계 U-12i, 03-flows 15 "즉시 내보내기". 변경 이력 화면의 바로 받기(`/api/change-log/export`)는 이리로 합쳐 지웠다 — 13-32) |
 
 **이 표에 없는 내려받기를 만들면 가드가 빨개진다.** 새 내려받기는 여기 먼저 적는다.
 
@@ -229,7 +228,7 @@
 
 ### 단계 U 에서 더한 내려받기와 바뀐 판단
 
-`/api/import/template` 은 U-9 에서, 정책 표의 `canWriteAttachment` · `canDeleteAttachment` 는 U-5 에서 위 표로 옮겼다(2026-11-24 · 2026-11-25). `/api/exports/instant` 는 U-12i 에서 더했다(2026-11-29) — `export` 수정에 더해 **대상마다 그 원장을 가진 모듈의 조회 권한**을 본다(자산 목록 — 자산 조회는 전체, 계정 목록 — `software` 조회(계정 전체), 자산 실사 결과 — `asset` 조회(`canReadAudit`)). 그 모듈의 reads 가 같은 판정을 하고, 없으면 대상 줄이 잠긴다 — 월간 묶음의 계약 · 비용이 `cost` 조회를 보는 것과 같은 꼴이다. 기본 역할에서는 `export` 수정이 있으면 셋 다 있다. 정보 공개 범위로는 거르지 않는다("내보내기는 공개 범위 밖"). 로그인 이력 · 변경 이력 대상의 권한은 05-questions U12-30 · U12-31 의 답으로 정한다.
+`/api/import/template` 은 U-9 에서, 정책 표의 `canWriteAttachment` · `canDeleteAttachment` 는 U-5 에서 위 표로 옮겼다(2026-11-24 · 2026-11-25). `/api/exports/instant` 는 U-12i 에서 더했다(2026-11-29) — `export` 수정에 더해 **대상마다 그 원장을 가진 모듈의 조회 권한**을 본다(자산 목록 — 자산 조회는 전체, 계정 목록 — `software` 조회(계정 전체), 변경 이력 — `change_log` 조회(`canReadChangeLog`, core 의 변경 이력 창구), 로그인 이력 — `login_log` 조회(`canSeeLoginLog`), 자산 실사 결과 — `asset` 조회(`canReadAudit`)). 그 원장을 가진 쪽의 읽기가 같은 판정을 하고, 없으면 대상 줄이 잠긴다(로그인 이력은 줄이 없다 — 13-30) — 월간 묶음의 계약 · 비용이 `cost` 조회를 보는 것과 같은 꼴이다. 기본 역할에서는 `export` 수정이 있으면 셋 다 있다. 정보 공개 범위로는 거르지 않는다("내보내기는 공개 범위 밖"). 로그인 이력 · 변경 이력 대상의 권한은 03-decisions 13-30 · 13-31 로 정했다(2026-11-29). 로그인 이력의 입력한 아이디 원문(`attemptedId`)은 내보내기 파일에 넣지 않는다 — 로그인 이력 모듈이 내보내기에는 가린 값만 내준다(03-flows 15 "가림"). 로그인 이력 화면의 표시는 05-questions U12-13 의 답 뒤다.
 
 ## 코드
 

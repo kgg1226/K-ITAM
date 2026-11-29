@@ -5,12 +5,19 @@ import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { actorLabeler, actorNameLabeler } from '@/core/app/account/names'
-import { countChangesByEntity, exportChangesCsv, getChange, listChanges } from '@/core/app/record/change-log'
+import { countChangesByEntity, getChange, listChanges, listChangesForExport, type ChangeFilter } from '@/core/app/record/change-log'
 import { createClass } from '@/modules/classification/service'
 import { getAsset, registerAsset } from '@/modules/lifecycle/service'
 import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 import { Forbidden } from '@/core/domain/errors'
 import { showDate } from '@/core/ui/date'
+
+/** 즉시 내보내기의 변경 이력 칸 · 줄을 한 글자로 — 들어 있는 값만 본다(파일 모양은 evidence 시험이 본다) */
+async function exportText(ctx: Parameters<typeof listChangesForExport>[0], f: ChangeFilter = {}, mask = false): Promise<string> {
+  // 내보내기 창구는 기간의 두 끝을 요구한다(리뷰 63) — 이 시험들은 넓은 기간으로 부른다
+  const r = await listChangesForExport(ctx, { from: '2000-01-01', to: '2099-12-31', ...f, limit: 50_000 }, { mask })
+  return [r.header, ...r.rows].map((row) => row.join(',')).join('\n')
+}
 
 // 계정 표(user)는 cleanDb 가 지우지 않는다(시드의 시스템 운영자). 이 파일이 만든 것만 지운다.
 const IDS = ['u-actor-named', 'u-actor-noname']
@@ -80,11 +87,14 @@ describe('변경 이력 — 화면의 목록·상세와 CSV 가 같은 말을 �
     expect((await listChanges(named))[0]!.actor).toBe('시스템')
   })
 
-  it('CSV 의 수행자 열도 같은 말이다', async () => {
+  it('내보내기의 수행자 칸도 같은 말이다 — 가림을 켜면 이름 · 이메일 둘 다 가린다', async () => {
     await createClass(named, { parentId: null, name: '노트북', code: 'NB' })
-    const csv = await exportChangesCsv(named)
+    const csv = await exportText(named)
     expect(csv).toContain('홍길동 (hong@example.com)')
     expect(csv).not.toContain('u-actor-named')
+    const masked = await exportText(named, {}, true)
+    expect(masked).toContain('홍*동 (hon***@example.com)')
+    expect(masked).not.toMatch(/홍길동|hong@/)
   })
 })
 
@@ -112,7 +122,7 @@ describe('변경 이력의 필터 버튼 건수(03-decisions S-1 · 13-5, step-U
 })
 
 describe('변경 이력 대상 종류 여러 개 고르기 (03-decisions 13-7, R-36)', () => {
-  it('대상 종류를 여럿 고르면 OR — 목록 · CSV 내보내기가 같은 조건을 쓴다', async () => {
+  it('대상 종류를 여럿 고르면 OR — 목록 · 내보내기가 같은 조건을 쓴다', async () => {
     await createClass(named, { parentId: null, name: '노트북', code: 'NB' })
     await prisma.changeLog.create({
       data: { entity: 'app_setting', entityId: 's-1', type: 'SETTING_CHANGE', label: '설정', action: 'UPDATE', actorId: named.userId, source: 'ui' },
@@ -121,7 +131,7 @@ describe('변경 이력 대상 종류 여러 개 고르기 (03-decisions 13-7, R
     expect(both.map((r) => r.entity).sort()).toEqual(['app_setting', 'classification'])
     expect((await listChanges(named, { entity: ['app_setting'] })).map((r) => r.entity)).toEqual(['app_setting'])
     expect(await listChanges(named, { entity: [] })).toHaveLength(2)
-    const csv = await exportChangesCsv(named, { entity: ['app_setting'] })
+    const csv = await exportText(named, { entity: ['app_setting'] })
     expect(csv).toContain('설정')
     expect(csv).not.toContain('노트북')
   })
@@ -139,7 +149,7 @@ describe('기간은 한국 날짜로 자른다 (리뷰 R-32)', () => {
     })
   }
 
-  it('한국 00:30 기록은 그날에 들고 전날에 들지 않는다 — 다음 날 08:30 은 그날에 들지 않는다. 목록 · 건수 · CSV 가 같다', async () => {
+  it('한국 00:30 기록은 그날에 들고 전날에 들지 않는다 — 다음 날 08:30 은 그날에 들지 않는다. 목록 · 건수 · 내보내기가 같다', async () => {
     await row('r32-0030', KST_0030)
     await row('r32-next', NEXT_0830)
     const day26 = { from: '2026-11-26', to: '2026-11-26' }
@@ -150,9 +160,9 @@ describe('기간은 한국 날짜로 자른다 (리뷰 R-32)', () => {
     expect((await listChanges(named, { from: '2026-11-25', to: '2026-11-25' })).map((r) => r.label)).toEqual([])
     expect((await listChanges(named, { from: '2026-11-27', to: '2026-11-27' })).map((r) => r.label)).toEqual(['r32-next'])
     expect((await countChangesByEntity(named, day26)).total).toBe(1)
-    // CSV 의 시각 열은 ISO(UTC, Z) 그대로다(design-system "DB · API · CSV 는 ISO") — 걸러지는 줄은 화면과 같다
-    const csv = await exportChangesCsv(named, day26)
-    expect(csv).toContain('2026-11-25T15:30:00.000Z')
+    // 내보내기 파일의 시각 칸은 한국 시각(03-flows 15 "즉시 내보내기" — 다른 대상 파일과 같은 꼴) — 걸러지는 줄은 화면과 같다
+    const csv = await exportText(named, day26)
+    expect(csv).toContain('2026-11-26 00:30')
     expect(csv).not.toContain('r32-next')
   })
 })

@@ -7,6 +7,23 @@ const KEY = 'asset-ledger:export-pick'
 /** 내보내기 화면 주소에 붙는 표시 — 이것이 있을 때만 고른 자산을 읽는다(그냥 연 화면에 지난 선택이 끼지 않게) */
 export const EXPORT_PICK_QUERY = { from: 'assets' } as const
 
+/**
+ * 변경 이력 화면의 "이 조건으로 내보내기" 가 내보내기 화면으로 가는 주소(03-decisions 13-32). 거르기(대상 종류 · 대상 하나)와 기간을
+ * 주소에 싣는다 — 값이 짧다. 기간은 `start` · `end` 로 싣는다(`from` 은 위 고른 자산 표시가 쓴다). 내보내기 화면이 다시 거른다.
+ */
+export const EXPORT_CHANGES_QUERY = { target: 'changes' } as const
+
+export function exportChangesHref(
+  locale: string, keep: { entity: readonly string[]; id?: string | null; from?: string | null; to?: string | null },
+): string {
+  const q = new URLSearchParams(EXPORT_CHANGES_QUERY)
+  for (const e of keep.entity) q.append('entity', e)
+  if (keep.id) q.set('id', keep.id)
+  if (keep.from) q.set('start', keep.from)
+  if (keep.to) q.set('end', keep.to)
+  return `/${locale}/exports?${q.toString()}`
+}
+
 export function saveExportPick(ids: readonly string[]): void {
   try {
     sessionStorage.setItem(KEY, JSON.stringify(ids))

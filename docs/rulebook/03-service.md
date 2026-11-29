@@ -177,7 +177,7 @@ return toDto(asset)
 
 ## 파일로 내보내는 CSV
 
-CSV 를 만드는 곳은 `core/domain/csv/write.ts` 하나다(단계 8). 변경 이력 내보내기도 이것을 쓴다. `tests/arch/csv.test.ts` 가 다른 파일이 BOM 이나 따옴표 겹치기로 CSV 를 직접 만드는 것을 막는다.
+CSV 를 만드는 곳은 `core/domain/csv/write.ts` 하나다(단계 8). 즉시 내보내기의 변경 이력 · 로그인 이력 파일도 이것을 쓴다(2026-11-29 — 변경 이력 화면의 바로 받기는 지웠다, 03-decisions 13-32). `tests/arch/csv.test.ts` 가 다른 파일이 BOM 이나 따옴표 겹치기로 CSV 를 직접 만드는 것을 막는다.
 
 | 무엇 | 왜 |
 |---|---|
