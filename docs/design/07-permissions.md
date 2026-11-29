@@ -507,6 +507,22 @@ export const isSessionTooOld = (createdAt: Date, now: Date) => now.getTime() - c
 
 **배포할 때 남은 세션을 따로 지우지 않는다.** 지금 쓰는 7일짜리 세션은 로그인한 지 8시간이 넘었으므로 다음 요청에서 8시간 판정이 끊는다 — 모두 한 번 다시 로그인한다.
 
+### 변경 api 는 같은 출처만 (2026-11-29, 03-decisions 13-46 · 05-questions SA-2 (가))
+
+세션 쿠키는 `SameSite=Lax` · `HttpOnly` · 운영에서 `Secure` · 호스트 전용이다(Better Auth 기본값, `lib/auth.ts` 가 바꾸지 않는다). 그래서 **다른 사이트**에서 보낸 변경 요청에는 쿠키가 실리지 않는다. 하지만 `Lax` 는 **같은 사이트의 다른 출처**(같은 등록 도메인 아래 다른 웹 서비스 · 같은 서버의 다른 포트)는 막지 않는다. 지금 배포 구조(08-cloud — hosts 의 `asset.internal`, 열린 포트는 443 하나)에는 그런 출처가 없지만, 구조가 바뀌면 경보 없이 열린다. 그래서 배포 구조에 기대지 않고 한 겹 더 둔다.
+
+| 항목 | 값 |
+|---|---|
+| 대상 | `/api/*` 의 `POST` · `PUT` · `PATCH` · `DELETE`. `/api/auth/*` 는 빼고 — Better Auth 가 자기 경로의 변경 요청에 `Origin` 을 이미 본다(끄는 설정 없음) |
+| 통과 | `Sec-Fetch-Site` 가 `same-origin` 또는 `none` 이거나, `Origin` 이 원장 주소(`BETTER_AUTH_URL` 의 출처)와 같을 때 |
+| 막힘 | 위가 아니면 403 · `{ code: "CROSS_ORIGIN", message }` — 본문에 까닭을 적는다. 둘 다 없는 요청(브라우저가 아닌 호출)도 막는다 |
+| 넣는 곳 | `proxy.ts` — 세션을 읽기 **전**(자동 차단 IP 검사 바로 뒤). 판정은 `core/domain/auth/origin.ts` 의 순수 함수 하나(절대 규칙 5) |
+| 조회 | `GET` · `HEAD` 는 보지 않는다 — 상태를 바꾸지 않는다 |
+
+- **브라우저 밖에서 원장의 변경 api 를 부르는 곳은 없다**(2026-11-29 확인) — 배포 스크립트 · 예약 작업 · 복구 명령은 api 를 거치지 않고 DB 를 직접 쓴다(`scripts/*.ts`). 앞으로 그런 호출을 만들면 `Origin` 을 싣거나 이 표를 먼저 고친다.
+- **`Sec-Fetch-Site: same-site` 는 통과시키지 않는다** — 막으려는 것이 바로 같은 사이트의 다른 출처다.
+- **시험** — e2e 의 api 호출은 브라우저가 아니라 `Origin` · `Sec-Fetch-Site` 를 싣지 않는다. Playwright 설정이 원장 주소를 `Origin` 으로 싣고, 로그인 상태 없이 따로 만드는 요청 묶음은 스스로 싣는다(rulebook 05-test).
+
 ## ISMS-P 관점
 
 2.6 접근통제에서 요구하는 것은 **권한 부여 기준이 문서로 있고, 그대로 적용되며, 변경이 기록되는 것**이다. 이 문서가 기준이고, `core/domain/auth/policy.ts` 가 적용이며, `permission_change` 테이블이 기록이다.
