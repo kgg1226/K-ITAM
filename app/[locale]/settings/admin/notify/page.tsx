@@ -21,8 +21,8 @@ export default async function NotifySettingsPage(props: { params: Promise<{ loca
     <section className="settings">
       <AdminSettingsHead head={head} current="/settings/admin/notify" locale={locale} />
       <div className="settings__card">
-        <ReceiverTable rows={rows} editable={editable} />
-        <SlackBox status={slack} editable={editable} />
+        {/* 정본 Ex15 — 표 · Slack 연결 · 저장 막대 순서. 저장 막대는 받는 계정 · Slack 발송을 한 번에 저장한다(S-13) */}
+        <ReceiverTable rows={rows} editable={editable} slackBox={<SlackBox status={slack} editable={editable} />} />
       </div>
     </section>
   )
