@@ -109,6 +109,19 @@ describe('계약과 월 환산', () => {
     expect(rows[0]!.amountKrw).toBe('100000')
   })
 
+  it('계약 기간 밖의 달 · 이미 결제가 매인 달에 묶으면 막고, 문구의 달은 화면 꼴이다(13-48)', async () => {
+    const c = await annual()
+    const pay = (period: string) => createPayment(admin, {
+      contractId: c.id, paidAt: '2026-01-05',
+      amountForeign: null, currency: null, fxRate: null, fxSource: null,
+      amountKrw: '330000', note: null, period,
+    })
+    await expect(pay('2027-02')).rejects.toThrow('2027/02 은 이 계약의 기간이 아닙니다.')
+    await pay('2026-01')
+    await expect(pay('2026-01')).rejects.toThrow('2026/01 에는 이미 결제가 매여 있습니다.')
+    await expect(pay('2026-1')).rejects.toThrow("달은 '2026/03' 처럼 적습니다.")
+  })
+
   it('결제가 붙은 달은 남고, 그 금액은 잔액에서 빠진다', async () => {
     const c = await annual()
     await createPayment(admin, {
@@ -401,6 +414,27 @@ describe('환율 자동 적용과 유효기간', () => {
         renewDate: null, autoRenew: false, softwareIds: [sw.id],
       }),
     ).rejects.toThrow(/30일 지났습니다/)
+    // 고시일은 화면 꼴(03-decisions 13-48) — `2026/10/30 자로`
+    await expect(
+      createContract(admin, {
+        name: '오래된 고시', vendor: null, cycle: 'ANNUAL',
+        amount: '1000', currency: 'USD',
+        startDate: kstToday(), endDate: '2026-12-31',
+        renewDate: null, autoRenew: false, softwareIds: [sw.id],
+      }),
+    ).rejects.toThrow(`고시가 ${addDays(kstToday(), -30).replaceAll('-', '/')} 자로`)
+  })
+
+  it('기준일 이전 고시가 아예 없으면 막고, 문구의 기준일은 화면 꼴이다(13-48)', async () => {
+    const sw = await software('고시없음SW')
+    await expect(
+      createContract(admin, {
+        name: '고시 없음', vendor: null, cycle: 'ANNUAL',
+        amount: '1000', currency: 'USD',
+        startDate: '2020-03-02', endDate: '2020-12-31',
+        renewDate: null, autoRenew: false, softwareIds: [sw.id],
+      }),
+    ).rejects.toThrow('2020/03/02 이전의 USD 고시 환율이 없습니다.')
   })
 
   it('7일 안의 고시는 자동 적용한다', async () => {

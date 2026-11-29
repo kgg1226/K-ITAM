@@ -13,6 +13,7 @@ import {
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { kstStamp, kstToday } from '@/core/domain/day'
+import { showDate } from '@/core/ui/date'
 import { storeZip } from '@/core/domain/archive/zip'
 import { listChangesForExport, listOwnChanges, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { notify } from '@/core/app/notify'
@@ -146,7 +147,7 @@ async function saveBundle(
   }
   await notify({
     kind: 'EXPORT_READY', targetId: id, href: '/exports',
-    title: ko.exportReadyTitle(period), body: ko.exportReadyBody(period, built.files.length + 1),
+    title: ko.exportReadyTitle(showDate(period)), body: ko.exportReadyBody(showDate(period), built.files.length + 1),
     dedupeKey: `export:${period}`,
   })
   return { id, created: true }
@@ -211,7 +212,7 @@ export async function runMonthlyExport(now = new Date()): Promise<{ period: stri
   } catch (e) {
     if (isLastMonthlyAttempt(now)) {
       await notify({
-        kind: 'EXPORT_FAILED', href: '/exports', title: ko.exportFailTitle(period), body: ko.exportFailBody(period),
+        kind: 'EXPORT_FAILED', href: '/exports', title: ko.exportFailTitle(showDate(period)), body: ko.exportFailBody(showDate(period)),
         dedupeKey: `export-failed:${period}:${kstToday(now)}`,
       })
     }
@@ -227,7 +228,7 @@ export async function runExportCatchUp(now = new Date()): Promise<{ period: stri
     return { period, created: (await saveBundle(period, 'CATCH_UP', null, now)).created }
   } catch (e) {
     await notify({
-      kind: 'EXPORT_FAILED', href: '/exports', title: ko.exportFailTitle(period), body: ko.exportFailBody(period),
+      kind: 'EXPORT_FAILED', href: '/exports', title: ko.exportFailTitle(showDate(period)), body: ko.exportFailBody(showDate(period)),
       dedupeKey: `export-failed:${period}:${kstToday(now)}`,
     })
     throw e

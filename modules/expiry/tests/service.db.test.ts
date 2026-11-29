@@ -131,6 +131,12 @@ describe('하루 한 통', () => {
     expect(n.body).toContain('갱신 임박')
     expect(n.body).toContain('[보증 만료]')
     expect(n.body).toContain('[회수 대기]')
+    // 날짜는 화면 꼴 yyyy/mm/dd — 기준일과 각 줄(03-decisions 13-48, design-system "날짜")
+    const slash = (iso: string) => iso.replaceAll('-', '/')
+    expect(n.body).toContain(`${slash(kstToday())} 기준으로`)
+    expect(n.body).toContain(`노트북 C — ${slash(day(5))}`)
+    expect(n.body).toContain(`갱신 임박 — ${slash(day(15))}`)
+    expect(n.body).not.toMatch(/\d{4}-\d{2}-\d{2}/)
   })
 
   it('같은 날 두 번 돌아도 한 통만 남는다', async () => {

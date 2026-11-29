@@ -7,6 +7,7 @@ import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Invalid } from '@/core/domain/errors'
 import { kstStamp } from '@/core/domain/day'
+import { showDate } from '@/core/ui/date'
 import { listAccountNames } from '@/core/app/account/names'
 import { notify, resolveNotices } from '@/core/app/notify'
 import { linkedUsersByPerson, type Db } from './perms'
@@ -105,7 +106,7 @@ export async function reportManagerAction(
     title: `관리 책임자 처리 — ${target.label}`,
     body: [
       `${actor} 님이 관리 책임자로서 ${what}.`,
-      `시각: ${kstStamp(new Date())}`,
+      `시각: ${showDate(kstStamp(new Date()))}`,
       `경로: ${path}`,
       ...(self ? [`자기 요청 처리 — 사유: ${self.note}`] : []),
     ].join('\n'),
@@ -120,7 +121,7 @@ export async function reportManagerReject(ctx: Ctx, target: ManagerTarget, note:
     kind: 'MANAGER_ACTION',
     href: target.href,
     title: `관리 책임 이관 거절 — ${target.label}`,
-    body: `${actor} 님이 ${target.label} 의 관리 책임 이관을 거절했습니다. 사유: ${note}\n시각: ${kstStamp(new Date())}`,
+    body: `${actor} 님이 ${target.label} 의 관리 책임 이관을 거절했습니다. 사유: ${note}\n시각: ${showDate(kstStamp(new Date()))}`,
     targetId: target.id,
   })
 }
@@ -135,7 +136,7 @@ export async function reportManagerAutoCancel(target: ManagerTarget): Promise<vo
     href: target.href,
     title: `이관 대기 자동 취소 — ${target.label} · 받는 사람 퇴사`,
     body: `${target.label} 의 관리 책임 이관을 기다리던 받는 사람이 퇴사해 대기를 거두었습니다. 지금 관리 책임자는 그대로입니다. ` +
-      `다시 지정하려면 객체 화면의 "관리 책임자 · 변경" 을 쓰십시오.\n시각: ${kstStamp(new Date())}`,
+      `다시 지정하려면 객체 화면의 "관리 책임자 · 변경" 을 쓰십시오.\n시각: ${showDate(kstStamp(new Date()))}`,
     targetId: target.id,
   })
 }

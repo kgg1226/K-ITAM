@@ -141,6 +141,11 @@ describe('월간 묶음 — 내보내기 한 번으로 증적 세 건 (완료 �
     const log = await prisma.changeLog.findFirstOrThrow({ where: { type: 'EXPORT_CREATE' } })
     expect([log.actorId, log.source]).toEqual([null, 'system'])
     expect(await prisma.notificationLog.count({ where: { kind: 'EXPORT_READY' } })).toBe(1)
+    // 알림의 달은 화면 꼴 yyyy/mm(03-decisions 13-48) — 파일 이름 · 중복 방지 열쇠는 저장 값이라 ISO 그대로
+    const ready = await prisma.notificationLog.findFirstOrThrow({ where: { kind: 'EXPORT_READY' } })
+    expect(ready.title).toBe(`${P0.replace('-', '/')} 월간 내보내기를 만들었습니다`)
+    expect(ready.body).toContain(`${P0.replace('-', '/')} 말일 기준`)
+    expect(ready.dedupeKey).toBe(`export:${P0}`)
   })
 
   it('폐기가 없던 달은 폐기 자산 파일을 넣지 않고 목록에 적는다', async () => {
@@ -238,6 +243,9 @@ describe('한 달에 한 묶음 · 놓친 실행 보정 · 재시도 알림', ()
     expect(await prisma.notificationLog.count({ where: { kind: 'EXPORT_FAILED' } })).toBe(0)
     await expect(runMonthlyExport(new Date(nextMonth9.getTime() + 30 * 60_000))).rejects.toThrow(/비용 읽기 실패/)
     expect(await prisma.notificationLog.count({ where: { kind: 'EXPORT_FAILED' } })).toBe(1)
+    const failed = await prisma.notificationLog.findFirstOrThrow({ where: { kind: 'EXPORT_FAILED' } })
+    expect(`${failed.title}\n${failed.body}`).toContain(`${P0.replace('-', '/')} 월간 내보내기를 만들지 못했습니다`)
+    expect(failed.body).toContain(`${P0.replace('-', '/')} 묶음을`)
     expect(await prisma.exportSnapshot.count()).toBe(0)
     expect(await prisma.storedFile.count()).toBe(0)
   })

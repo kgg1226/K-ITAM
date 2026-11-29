@@ -119,6 +119,7 @@ describe('관리 책임자 지정과 이관 확인(03-decisions 8-3)', () => {
     await rejectAssetManager(mgCtx, { assetId: mine.id, note: '장비 담당 아님' })
     expect((await prisma.asset.findUniqueOrThrow({ where: { id: mine.id } })).managerPendingId).toBeNull()
     expect((await inbox(SU)).map((n) => n.kind)).toEqual(['MANAGER_ACTION'])
+    expect((await inbox(SU))[0]!.body).toMatch(/거절했습니다\. 사유: 장비 담당 아님\n시각: \d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/)
 
     await assignAssetManager(su, { assetId: mine.id, personId: mgr.id, reason: 'r2' })
     await cancelAssetManagerTransfer(su, { assetId: mine.id, reason: '잘못 지정' })
@@ -159,6 +160,11 @@ describe('관리 책임자가 맡은 자산에 하는 일(07-permissions, step-U
     const got = await inbox(SU)
     expect(got.map((n) => n.kind)).toEqual(['MANAGER_ACTION', 'MANAGER_ACTION', 'MANAGER_ACTION', 'MANAGER_ACTION'])
     expect(got.some((n) => n.body.includes('경로: 자산 상세 › 수정'))).toBe(true)
+    // 시각은 화면 꼴 yyyy/mm/dd HH:mm(03-decisions 13-48)
+    for (const n of got) {
+      expect(n.body).toMatch(/시각: \d{4}\/\d{2}\/\d{2} \d{2}:\d{2}/)
+      expect(n.body).not.toMatch(/\d{4}-\d{2}-\d{2}/)
+    }
 
     const events = (await getAsset(su, mine.id)).events.filter((e) => e.type !== 'MANAGER_CHANGE' && e.type !== 'REGISTER')
     expect(events.map((e) => [e.type, e.byManager])).toEqual([

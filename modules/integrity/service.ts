@@ -173,7 +173,7 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
     // 폐기는 가져오기로 하지 않는다(03-decisions 13-10, 05-questions R35-1 (가)) — 최고 관리자여도 같다.
     // 이미 폐기한 자산의 "폐기" 는 바꾸는 것이 아니므로 이 오류가 아니다(리뷰 51 둘째 판)
     if (opStatus === 'DISPOSED' && existing?.opStatus !== 'DISPOSED') errors.push(DISPOSE_NOT_IMPORTED)
-    if (existing?.opStatus === 'DISPOSED') errors.push('폐기된 자산은 고칠 수 없습니다.')
+    const disposed = existing?.opStatus === 'DISPOSED'
 
     const cur = existing ? current(existing) : EMPTY
     // 속성 값은 글자로 들어온다 — 그 분류의 정의대로 숫자 · 예/아니요를 바꾼 뒤 비교 · 검사한다(03-flows 14 "가져오는 칸")
@@ -185,7 +185,11 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
       attrs = Object.fromEntries(Object.entries(row.attrs).map(([k, raw]) => [k, types.has(k) ? readAttrValue(types.get(k)!, raw) : raw]))
     }
     const { next, changed } = applyValues(cur, v, attrs, classId)
-    if (errors.length === 0 && next.classId && (classId !== undefined || Object.keys(row.attrs).length > 0)) {
+    // 이미 폐기한 자산(03-decisions 13-49 · 03-flows 14) — 바뀌는 칸이 있으면 고칠 수 없다. 바뀌는 칸이 없고 상태가 비었거나
+    // "폐기" 면 아래 전이 계획이 "바뀜 없음" 이라 그대로(UNCHANGED)가 된다 — 내보낸 파일을 다시 넣어도 폐기 줄이 오류가 되지 않게.
+    // 다른 상태(또는 사용자)는 전이 계획이 "상태를 바꿀 수 없습니다" 로 막는다. 쓰지 않을 행이므로 속성 값은 다시 검사하지 않는다
+    if (disposed && changed.length > 0) errors.push('폐기된 자산은 고칠 수 없습니다.')
+    if (errors.length === 0 && !disposed && next.classId && (classId !== undefined || Object.keys(row.attrs).length > 0)) {
       errors.push(...(await validateAttrs(ctx, next.classId, next.attrs)))
     }
 

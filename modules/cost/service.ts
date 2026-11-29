@@ -9,6 +9,7 @@ import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-l
 import { money } from '@/core/infra/money'
 import { dayOf, dayToDate, daysBetween, isRealDay, kstToday } from '@/core/domain/day'
 import { amount, won } from '@/core/domain/money-view'
+import { showDate } from '@/core/ui/date'
 import { changePurchase } from '@/core/app/asset/purchase'
 import { unitOfWork } from '@/core/infra/prisma/asset-repo'
 import { getAssetPurchase, listAssetLabels, listCostAssets } from '@/modules/lifecycle/reads'
@@ -130,13 +131,13 @@ async function resolveFx(
     // 기준일이 시스템 도입 전이면 그 날짜 고시가 아예 없다. 과거 계약을 옮겨 적는
     // 초기 작업에서 늘 걸리므로, 수집기 문제처럼 읽히지 않게 날짜를 함께 적는다.
     throw new Invalid(
-      `${baseDay} 이전의 ${input.currency} 고시 환율이 없습니다. ` +
+      `${showDate(baseDay)} 이전의 ${input.currency} 고시 환율이 없습니다. ` +
         '자동 적용을 끄고 당시 적용 환율을 직접 적어 주세요.',
     )
   }
   if (found.ageDays > FX_MAX_AGE_DAYS) {
     throw new Invalid(
-      `가장 최근 ${input.currency} 고시가 ${found.on} 자로 ${found.ageDays}일 지났습니다. ` +
+      `가장 최근 ${input.currency} 고시가 ${showDate(found.on)} 자로 ${found.ageDays}일 지났습니다. ` +
         '자동 적용을 끄고 직접 적어 주세요.',
     )
   }
@@ -783,7 +784,7 @@ export type PaymentInput = {
 function assertPayment(input: PaymentInput) {
   if (!isRealDay(input.paidAt)) throw new Invalid('결제일이 올바른 날짜가 아닙니다.')
   if (input.period !== undefined && input.period !== null && !/^\d{4}-(0[1-9]|1[0-2])$/.test(input.period)) {
-    throw new Invalid("달은 '2026-03' 처럼 적습니다.")
+    throw new Invalid("달은 '2026/03' 처럼 적습니다.")
   }
   const n = Number(input.amountKrw)
   if (!Number.isFinite(n)) throw new Invalid('원화 금액을 숫자로 적어야 합니다.')
@@ -851,9 +852,9 @@ export async function createPayment(ctx: Ctx, input: PaymentInput): Promise<{ id
       const hit = await tx.costAccrual.findUnique({
         where: { contractId_period: { contractId: input.contractId, period: input.period } },
       })
-      if (!hit) throw new Invalid(`${input.period} 은 이 계약의 기간이 아닙니다.`)
+      if (!hit) throw new Invalid(`${showDate(input.period)} 은 이 계약의 기간이 아닙니다.`)
       if (hit.paymentId !== null) {
-        throw new Conflict(`${input.period} 에는 이미 결제가 매여 있습니다. 그 결제를 고치세요.`)
+        throw new Conflict(`${showDate(input.period)} 에는 이미 결제가 매여 있습니다. 그 결제를 고치세요.`)
       }
       await tx.costAccrual.update({
         where: { id: hit.id },

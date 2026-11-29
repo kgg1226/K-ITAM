@@ -6,6 +6,7 @@
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canSeeCost } from '@/core/domain/auth/policy'
 import { kstToday } from '@/core/domain/day'
+import { showDate } from '@/core/ui/date'
 import { notify } from '@/core/app/notify'
 import { listReclaimPending } from '@/modules/account/reads'
 import { listRenewals } from '@/modules/cost/reads'
@@ -123,7 +124,7 @@ export async function runDailyExpiry(ctx: Ctx): Promise<{ total: number; notifie
 
 /** 알림 본문. 보낸 글 그대로 남으므로 여기서 완성한다(02-data-model). */
 function digestBody(d: ExpiryDigestDto): string {
-  const lines: string[] = [ko.digestHead(d.on)]
+  const lines: string[] = [ko.digestHead(showDate(d.on))]
   const block = (title: string, items: ExpiryItemDto[], empty: string) => {
     lines.push('', title)
     if (items.length === 0) {
@@ -132,7 +133,7 @@ function digestBody(d: ExpiryDigestDto): string {
     }
     for (const i of items.slice(0, 20)) {
       const when = i.days === null ? '' : i.days < 0 ? ` (${-i.days}일 지남)` : ` (D-${i.days})`
-      lines.push(`  · ${i.label}${i.on ? ` — ${i.on}` : ''}${when}`)
+      lines.push(`  · ${i.label}${i.on ? ` — ${showDate(i.on)}` : ''}${when}`)
     }
     if (items.length > 20) lines.push(`  … 외 ${items.length - 20}건`)
   }

@@ -101,3 +101,56 @@ test('계약 개월 수 — 같은 날까지 적은 1년 계약은 12, 고치면
 
   expect(errs).toEqual([])
 })
+
+/**
+ * 결제 기록의 "묶을 달"(03-decisions 13-48, design-system "날짜") — 날짜 입력 조각(달)이라 `2026/03` 꼴로 보이고 받는다.
+ * 읽을 수 없는 달이면 칸이 틀림으로 남아 저장하지 않고, 서버가 막을 때의 문구에 든 달도 같은 꼴이다.
+ */
+test('결제 기록 — "묶을 달" 은 2026/03 꼴로 받고, 틀린 달은 저장하지 않으며, 기간 밖 달의 문구도 같은 꼴이다(13-48)', async ({ page }) => {
+  const errs = watchErrors(page)
+  const tag = String(Date.now()).slice(-6)
+  const asset = await page.request.post('/api/lifecycle/assets', {
+    data: {
+      name: `E2E 결제 대상 ${tag}`, classId: null, serial: null, attrs: {}, model: null,
+      osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
+    },
+  })
+  expect(asset.status()).toBe(201)
+  const created = await page.request.post('/api/cost/contracts', {
+    data: {
+      name: `E2E 결제 ${tag}`, vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
+      startDate: '2026-01-01', endDate: '2026-12-31', renewDate: null, autoRenew: false,
+      assetIds: [(await asset.json()).id],
+    },
+  })
+  expect(created.status()).toBe(201)
+  const { id } = await created.json()
+
+  await page.goto(`/ko/contracts/${id}`)
+  const block = page.locator('section.contract__block').filter({ has: page.locator('h2', { hasText: '결제' }) })
+  await block.locator('h2 button', { hasText: '추가' }).click()
+  const period = block.locator('#period')
+  await expect(period).toHaveAttribute('placeholder', '예: 2026/11')
+  await block.locator('#amountKrw').fill('330000')
+
+  // 읽을 수 없는 달 — 칸이 틀림이라 보내지 않는다(결제가 생기지 않음)
+  await period.fill('2026/13')
+  expect(await period.evaluate((el: HTMLInputElement) => el.validity.valid)).toBe(false)
+  await block.locator('button[type=submit]').click()
+  await expect(block.locator('.empty')).toBeVisible()
+
+  // 기간 밖 달 — 서버 문구의 달도 화면 꼴
+  await period.fill('2027/02')
+  await block.locator('button[type=submit]').click()
+  await expect(block.locator('.field-error')).toHaveText('2027/02 은 이 계약의 기간이 아닙니다.')
+
+  // 2026/03 — 저장되고, api 에는 ISO 달(2026-03)로 가서 그 달 월 환산 행에 결제가 매인다
+  await period.fill('2026/03')
+  await block.locator('button[type=submit]').click()
+  await expect(block.locator('table.payments tbody tr')).toHaveCount(1)
+  const accruals = (await (await page.request.get(`/api/cost/accruals?contractId=${id}`)).json()) as { period: string; paymentId: string | null }[]
+  expect(accruals.filter((a) => a.paymentId !== null).map((a) => a.period)).toEqual(['2026-03'])
+
+  // 기간 밖 달을 서버가 400 으로 막은 한 줄은 일부러 낸 것이다
+  expect(errs.filter((e) => !/status of 400/.test(e))).toEqual([])
+})

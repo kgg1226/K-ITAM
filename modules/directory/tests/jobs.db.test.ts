@@ -33,6 +33,9 @@ describe('보유기간 경과 알림 — 지우지 않고 알린다', () => {
     const [n] = await reminders()
     expect(n!.title).toContain('1명')
     expect(n!.dedupeKey).toBe(`PERSON_RETENTION:${TODAY}`)
+    // 본문의 기준일은 화면 꼴(03-decisions 13-48) — 중복 방지 열쇠는 저장 값이라 ISO 그대로다
+    expect(n!.body).toContain('2026/11/12 기준으로')
+    expect(n!.body).not.toContain(TODAY)
   })
 
   it('이름과 이메일을 알림에 적지 않는다 — 알림 본문은 1년 남는다', async () => {
