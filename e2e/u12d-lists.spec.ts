@@ -102,7 +102,10 @@ test('계정 목록 — 조회 전용, 퇴사자 계정은 "회수 필요" 와 �
   await expect(left.locator('.accounts__status')).toContainText('회수 필요')
   await expect(admin.locator('.accounts__status')).toContainText('관리 전용')
   await expect(admin.getByRole('button')).toHaveCount(0)
-  await expect(admin.getByRole('link')).toHaveCount(0)
+  // 줄 안의 링크는 연결 이동(U-12k)의 이름뿐 — 사람 · 소프트웨어 상세로 간다. 처리 링크는 없다
+  const hrefs = await admin.getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''))
+  expect(hrefs.length).toBeGreaterThan(0)
+  expect(hrefs.filter((h) => !/^\/ko\/(people|software)\/[^/?#]+$/.test(h))).toEqual([])
 
   // 카드(S-3) — 확인 필요 건수와 같다. 누르면 확인 필요만
   const cards = page.getByRole('region', { name: '계정 요약' })
