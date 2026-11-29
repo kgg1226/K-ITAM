@@ -11,6 +11,21 @@ import { overflowsX } from './helpers'
 
 const letters = () => Array.from({ length: 3 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('')
 
+/**
+ * 쓰이지 않은 세 글자. 분류 코드는 유일해서, 쌓인 DB 에서 무작위 코드가 겹치면 서버가 "이미 쓰고 있습니다" 로 막는다 —
+ * 지금 있는 코드를 읽어 `tails` 를 붙인 코드(4자까지)까지 모두 비어 있는 것을 고른다. `avoid` 는 같은 시험에서 이미 고른 글자.
+ */
+async function freshLetters(page: Page, tails: string[] = [''], avoid: string[] = []): Promise<string> {
+  type Node = { code: string; children: Node[] }
+  const used = new Set<string>(avoid)
+  const walk = (ns: Node[]) => { for (const n of ns) { used.add(n.code); walk(n.children) } }
+  walk((await (await page.request.get('/api/classification/classes')).json()) as Node[])
+  for (;;) {
+    const t = letters()
+    if (tails.every((tail) => !used.has(`${t}${tail}`.slice(0, 4)))) return t
+  }
+}
+
 async function addClass(page: Page, name: string, code: string, parentId: string | null) {
   const res = await page.request.post('/api/classification/classes', { data: { parentId, name, code } })
   expect(res.status()).toBe(201)
@@ -21,7 +36,7 @@ const tree = (page: Page) => page.getByRole('navigation', { name: '분류 목록
 const pick = (page: Page, name: string) => tree(page).getByRole('link', { name: new RegExp(`^${name} `) }).click()
 
 test('분류 화면 — "분류 추가" 로 만들면 그 분류를 고른 채 돌아오고, 말단이면 다음 번호 미리보기 · 이름과 코드를 함께 고친다', async ({ page }) => {
-  const t = letters()
+  const t = await freshLetters(page)
   await page.goto('/ko/settings/classification')
   const side = page.getByRole('complementary', { name: '분류 수정 영역' })
   await expect(side).toContainText('목록에서 분류를 고르면')
@@ -46,7 +61,7 @@ test('분류 화면 — "분류 추가" 로 만들면 그 분류를 고른 채 �
   await expect(tree(page).getByRole('link', { name: new RegExp(`^E2E 분류 ${t} `) })).toHaveAttribute('aria-current', 'true')
 
   // 이름과 코드를 함께 고친다
-  const code2 = letters()
+  const code2 = await freshLetters(page, [''], [t])
   await edit.getByLabel('분류 이름').fill(`E2E 분류 ${t} 고침`)
   await edit.getByLabel('분류 코드').fill(code2)
   await expect(edit.locator('.class-edit__preview code')).toContainText(`${code2}-`)
@@ -58,7 +73,7 @@ test('분류 화면 — "분류 추가" 로 만들면 그 분류를 고른 채 �
 })
 
 test('분류 화면 — 하위가 있으면 말단이 아니라 미리보기가 없고, "자산 목록에서 보기" 는 아래 말단들로 거르며, ⋯ 로 순서를 바꾸고 지운다', async ({ page }) => {
-  const t = letters()
+  const t = await freshLetters(page, ['P', 'A', 'B'])
   const top = await addClass(page, `E2E 상위 ${t}`, `${t}P`.slice(0, 4), null)
   const a = await addClass(page, `E2E 가 ${t}`, `${t}A`.slice(0, 4), top.id)
   const b = await addClass(page, `E2E 나 ${t}`, `${t}B`.slice(0, 4), top.id)
@@ -99,7 +114,7 @@ test('분류 화면 — 하위가 있으면 말단이 아니라 미리보기가 
 })
 
 test('분류 화면 — 트리 숫자는 하위 포함 · 폐기 제외, "이 분류의 자산" 은 최근 등록 순으로 자산번호 · 이름 · 사용자 · 상태', async ({ page }) => {
-  const t = letters()
+  const t = await freshLetters(page, ['Q', 'R'])
   const top = await addClass(page, `E2E 수 ${t}`, `${t}Q`.slice(0, 4), null)
   const leaf = await addClass(page, `E2E 수 말단 ${t}`, `${t}R`.slice(0, 4), top.id)
   const blank = { serial: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null }
