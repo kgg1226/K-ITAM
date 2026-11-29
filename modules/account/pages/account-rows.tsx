@@ -44,6 +44,7 @@ function byPlan(rows: AccountDto[], plans: PlanOpt[], heads?: Record<string, Rea
  * @param readOnly **조회 전용**(03-decisions ⑩ S-6, 계정 목록) — 플랜 · 관리자 · 좌석 · 상태를 고치는 칸이 없고 글자로만 보인다.
  *   고치는 일은 소프트웨어 상세의 같은 표에서 한다. 행 끝에는 **처리할 줄에만** 버튼 — 사용자가 퇴사한 계정은 "회수 완료"(해제),
  *   책임자가 퇴사한 공용 계정은 "책임자 지정"(공용계정 화면). 그 밖의 줄에는 버튼이 없다.
+ *   체크칸도 **"회수 필요" 줄에만** — 일괄 막대는 "고른 n건 회수 완료"(해제, 03-decisions 13-47). 직무로 고르기는 주지 않는다.
  *
  * **쓰는 모양**(소프트웨어 상세, 03-decisions 13-36)의 열은 시안 그대로 — 사용자(이름 · 이메일) · 직무 · 로그인 아이디 · 좌석 ·
  * 할당일, 행 끝 "해제" 와 ⋯. 플랜은 묶음 머리이고, 관리자 · 상태 · 플랜 바꾸기는 ⋯ 안에 있다(열에서 빠진 일을 잃지 않게).
@@ -156,7 +157,7 @@ export function AccountRows({
     const ok = checked.length - failed.length
     if (failed.length > 0) setError(failed.join(' · '))
     if (ok > 0) {
-      setBulkDone(ko.releasedMany(ok))
+      setBulkDone(readOnly ? ko.reclaimedMany(ok) : ko.releasedMany(ok))
       setChecked([])
       router.refresh()
     }
@@ -232,7 +233,8 @@ export function AccountRows({
       <tr key={a.id} className={released ? 'is-archived' : undefined}>
         {canWrite && (
           <td>
-            {!released && (
+            {/* 고르기는 "회수 필요" 줄에만(03-decisions 13-47) — 일괄 막대가 하는 일이 회수 완료(해제) 하나다 */}
+            {!released && a.reclaim === 'HOLDER_LEFT' && (
               <input
                 type="checkbox"
                 aria-label={`${a.softwareName} ${a.personName ?? ''} ${ko.pick}`}
@@ -413,9 +415,16 @@ export function AccountRows({
       {/* 일괄 처리 막대 하나(03-decisions ⑩ S-5) — 고른 수 · 플랜별 수 · "선택한 n개 해제" */}
       {canWrite && checked.length > 0 && (
         <BulkBar count={checked.length} note={pickedNote} onClear={() => setChecked([])}>
-          <button type="button" className="btn btn--danger" disabled={busy === 'bulk'} onClick={releaseMany}>
-            {ko.releaseMany(checked.length)}
-          </button>
+          {readOnly ? (
+            // 조회 전용 표(계정 관리)는 회수 필요 줄만 고른다 — 막대의 일도 "회수 완료"(13-47). 줄 끝 버튼과 같은 해제다
+            <button type="button" className="btn" disabled={busy === 'bulk'} onClick={releaseMany} title={ko.reclaimDoneHint}>
+              {ko.reclaimMany(checked.length)}
+            </button>
+          ) : (
+            <button type="button" className="btn btn--danger" disabled={busy === 'bulk'} onClick={releaseMany}>
+              {ko.releaseMany(checked.length)}
+            </button>
+          )}
         </BulkBar>
       )}
       {bulkDone && <p className="field-done">{bulkDone}</p>}
