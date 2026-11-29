@@ -2,6 +2,7 @@
 //
 // 알림 표는 core 의 것이라(모듈은 notify() 로만 쓴다) 알림함도 여기 둔다. 화면은 app/[locale]/notifications.
 
+import type { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
@@ -178,6 +179,11 @@ export type ReceiverRowDto = {
   /** 이 종류를 받을 수 있는 권한(E-3) — "분실 판정 수정" · "최고 관리자" 처럼 화면에 그대로 적는다. */
   need: string
   /**
+   * 소프트웨어별 관리 책임자가 먼저 받는 종류인가(할당 · 해제 요청, 05-questions U6-2) — 이 리스트는 관리 책임자가 없는
+   * 소프트웨어의 요청만 받는다. 화면이 줄 아래에 그 규칙을 한 줄로 적는다(정본 Ex15 "소프트웨어별 관리 책임자").
+   */
+  managerFirst: boolean
+  /**
    * 고를 수 있는 계정 — 받을 수 있는 권한이 있는 계정만. 화면에는 "이름 (이메일)" 로 보인다.
    * **`notify` 수정 권한이 있을 때만** 싣는다 — 조회만 가능한 사람은 정해진 계정(`receivers`)만 본다.
    */
@@ -206,6 +212,12 @@ function needLabel(kind: NotifyKind): string {
   if (need === 'TARGET') return '지정된 사람'
   const area = `${AREA_LABEL[need.area]} ${LEVEL_LABEL[need.level]}`
   return 'manager' in need ? `관리 책임자 → 없으면 ${area}` : area
+}
+
+/** 관리 책임자가 먼저 받는 종류인가(05-questions U6-2) */
+function managerFirst(kind: NotifyKind): boolean {
+  const need = RECEIVE_AREA[kind]
+  return typeof need === 'object' && 'manager' in need
 }
 
 /**
@@ -245,6 +257,7 @@ export async function listReceiverRows(ctx: Ctx): Promise<ReceiverRowDto[]> {
       kind,
       slack: slack.includes(kind),
       need: needLabel(kind),
+      managerFirst: managerFirst(kind),
       candidates: named.filter((p) => canReceive(p.ctx, kind)).map((p) => ({ userId: p.ctx.userId, label: p.label })),
       receiverIds: mine,
       receivers: mine
@@ -254,14 +267,14 @@ export async function listReceiverRows(ctx: Ctx): Promise<ReceiverRowDto[]> {
   })
 }
 
+/** 저장 전에 따져 본 한 종류의 받는 계정 — `checkReceivers` 만 만든다. */
+export type CheckedReceivers = { kind: NotifyKind; ids: string[] }
+
 /**
- * 한 종류의 받는 계정을 바꾼다. **다음 알림부터** 새 계정이 받는다 — 이미 알림함에 들어간 줄은 그대로다(E-5).
- *
- * 받을 수 있는 역할이 아닌 계정은 막는다(E-3). 저장과 이력(`NOTIFICATION_RECEIVER_CHANGE`)이 한 트랜잭션이다
- * (절대 규칙 6). 빈 목록이면 그 종류는 시스템 운영자 전원이 받는다(E-4).
+ * 한 종류의 받는 계정을 저장 전에 따져 본다 — 모르는 종류 · 정해진 종류 · 없는 계정 · 받을 권한이 없는 계정(E-3)을 막는다.
+ * 쓰지 않는다. 여러 종류를 한 번에 저장할 때(관리자 설정 › 알림, S-13) 모두 따져 본 뒤에 트랜잭션을 연다.
  */
-export async function setReceivers(ctx: Ctx, input: { kind: string; userIds: string[] }): Promise<void> {
-  requireAssign(ctx)
+export async function checkReceivers(input: { kind: string; userIds: string[] }): Promise<CheckedReceivers> {
   if (!isNotifyKind(input.kind)) throw new Invalid('모르는 알림 종류입니다.')
   const kind = input.kind
   if (!isAssignableKind(kind)) throw new Invalid(`"${common.notifyKind[kind]}" 알림은 받는 사람이 정해져 있어 고를 수 없습니다.`)
@@ -276,23 +289,44 @@ export async function setReceivers(ctx: Ctx, input: { kind: string; userIds: str
       `${refused.map((c) => labels.get(c.userId) ?? c.userId).join(', ')} 은(는) "${common.notifyKind[kind]}" 알림을 볼 권한이 없어 받을 수 없습니다.`,
     )
   }
+  return { kind, ids }
+}
 
-  await prisma.$transaction(async (tx) => {
-    const before = (await tx.notificationReceiver.findMany({ where: { kind }, select: { userId: true } }))
-      .map((r) => r.userId)
-      .sort()
-    await tx.notificationReceiver.deleteMany({ where: { kind } })
-    if (ids.length > 0) {
-      await tx.notificationReceiver.createMany({ data: ids.map((userId) => ({ kind, userId, assignedBy: ctx.userId })) })
-    }
-    await writeChangeLog(tx, ctx, {
-      entity: 'notification_receiver',
-      entityId: kind,
-      type: 'NOTIFICATION_RECEIVER_CHANGE',
-      label: common.notifyKind[kind],
-      action: 'UPDATE',
-      before: { userIds: before },
-      after: { userIds: [...ids].sort() },
-    })
+/**
+ * 따져 본 한 종류의 받는 계정을 적고 이력(`NOTIFICATION_RECEIVER_CHANGE`)을 남긴다. **부르는 쪽의 트랜잭션 안에서만** 부른다
+ * (절대 규칙 6 — 저장과 이력이 같은 경계). 지금과 같으면 아무것도 적지 않는다 — 바뀌지 않은 종류가 이력에 남지 않게.
+ */
+export async function writeReceivers(tx: Prisma.TransactionClient, ctx: Ctx, input: CheckedReceivers): Promise<void> {
+  const { kind, ids } = input
+  const before = (await tx.notificationReceiver.findMany({ where: { kind }, select: { userId: true } }))
+    .map((r) => r.userId)
+    .sort()
+  const after = [...ids].sort()
+  if (before.join() === after.join()) return
+  await tx.notificationReceiver.deleteMany({ where: { kind } })
+  if (ids.length > 0) {
+    await tx.notificationReceiver.createMany({ data: ids.map((userId) => ({ kind, userId, assignedBy: ctx.userId })) })
+  }
+  await writeChangeLog(tx, ctx, {
+    entity: 'notification_receiver',
+    entityId: kind,
+    type: 'NOTIFICATION_RECEIVER_CHANGE',
+    label: common.notifyKind[kind],
+    action: 'UPDATE',
+    before: { userIds: before },
+    after: { userIds: after },
   })
+}
+
+/**
+ * 한 종류의 받는 계정을 바꾼다. **다음 알림부터** 새 계정이 받는다 — 이미 알림함에 들어간 줄은 그대로다(E-5).
+ *
+ * 받을 수 있는 역할이 아닌 계정은 막는다(E-3). 저장과 이력(`NOTIFICATION_RECEIVER_CHANGE`)이 한 트랜잭션이다
+ * (절대 규칙 6). 빈 목록이면 그 종류는 시스템 운영자 전원이 받는다(E-4). 화면은 여러 종류를 한 번에 저장한다
+ * (`saveNotifySettings`, S-13) — 이 함수는 한 종류만 바꾸는 자리(시험 · 시드)에 남는다.
+ */
+export async function setReceivers(ctx: Ctx, input: { kind: string; userIds: string[] }): Promise<void> {
+  requireAssign(ctx)
+  const checked = await checkReceivers(input)
+  await prisma.$transaction((tx) => writeReceivers(tx, ctx, checked))
 }
