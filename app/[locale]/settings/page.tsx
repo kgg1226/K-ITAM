@@ -5,7 +5,7 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { readTheme } from '@/core/domain/theme'
 import { managedByOf, settingsOf } from '@/core/slots'
 import { IP_GUIDE, boxGuides, dismissedGuidesOf, listMyNotifications } from '@/core/app/settings/prefs'
-import { canManageIpGuard } from '@/core/domain/auth/policy'
+import { canManageIpGuard, isSuperadmin } from '@/core/domain/auth/policy'
 import { settingsText as t } from '@/core/locales/ko'
 import { ThemeToggle } from '@/core/ui/theme-toggle'
 import { SettingsSearch } from '@/core/ui/settings-search'
@@ -42,7 +42,9 @@ export default async function SettingsPage(props: { params: Promise<{ locale: st
           <span className="settings__label">{t.notify}</span>
           <div className="settings__body">
             <p className="form-help">{t.notifyHelp}</p>
-            <MuteList rows={rows} />
+            {/* 최고 관리자에게만 줄마다 Slack 발송 스위치(S-12) — 관리자 설정 › 알림 · Slack 과 같은 값 */}
+            {isSuperadmin(ctx) && <p className="form-help">{t.notifySlackHelp}</p>}
+            <MuteList rows={rows} slackSwitch={isSuperadmin(ctx)} />
           </div>
         </div>
         <div className="settings__row settings__row--top" id="guides">

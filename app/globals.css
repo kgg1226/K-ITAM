@@ -1768,10 +1768,14 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .sset__help { background: var(--hover); }
 
 /* 받을 알림 — 끌 수 없는 줄은 오른쪽에 "끌 수 없음" */
-.mute-list { list-style: none; margin: 0; padding: 0; max-width: 560px; }
+.mute-list { list-style: none; margin: 0; padding: 0; max-width: 680px; }
 .mute-list__row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 10px 0; border-bottom: 1px solid var(--bd); }
 .mute-list__row:last-child { border-bottom: 0; }
 .mute-list__locked { margin-left: auto; font-size: 12px; color: var(--tx3); }
+/* 최고 관리자의 Slack 발송 스위치(S-12) — 줄 오른쪽 끝. 잠금 글이 있으면 그 뒤에 선다 */
+.mute-list__slack { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.mute-list__locked + .mute-list__slack { margin-left: 12px; }
+.mute-list__slack-label { font-size: 12px; color: var(--tx2); }
 .mute-list__row .field-error { flex-basis: 100%; margin: 0; }
 
 /* 알림 · Slack — Slack 발송 켜기 · 끄기 */
@@ -2038,22 +2042,36 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .exports__form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 /* ── 알림함 (screens.md "알림함", 03-flows 17) ───────────────────── */
-.inbox__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 10px; }
-.inbox { list-style: none; margin: 0 0 24px; padding: 0; border-top: 1px solid var(--bd); }
-.inbox__item { border-bottom: 1px solid var(--bd); }
+.inbox__tabs { margin: 4px 0 12px; }
+/* 일자별 묶음 카드(정본 Ex12) — 오늘 · 어제 · 날짜 */
+.inbox__day { border: 1px solid var(--bd); border-radius: 10px; background: var(--bg); margin: 0 0 16px; overflow: hidden; }
+.inbox__day-title { font-size: 12px; font-weight: 600; color: var(--tx2); margin: 0; padding: 10px 16px 6px; }
+.inbox { list-style: none; margin: 0; padding: 0; }
+.inbox__item { border-top: 1px solid var(--bd); }
 .inbox__item summary {
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
-  padding: 10px 6px; cursor: pointer; font-size: 13px; color: var(--tx2);
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 12px 16px; cursor: pointer; font-size: 13px; color: var(--tx2); list-style: none;
 }
-/* 안 읽은 줄은 굵게 — 읽은 줄과 한눈에 갈린다(E-2). */
-.inbox__item--unread summary { color: var(--tx); font-weight: 600; }
-.inbox__title { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
-.inbox__time { font-size: 12px; color: var(--tx3); font-variant-numeric: tabular-nums; font-weight: 400; }
-.inbox__read { font-size: 11.5px; color: var(--tx3); font-weight: 400; }
+.inbox__item summary::-webkit-details-marker { display: none; }
+/* 안 읽은 줄은 바탕을 칠하고 굵게 — 점의 색만으로 가르지 않는다(E-2). */
+.inbox__item--unread summary { color: var(--tx); background: var(--greenF); }
+.inbox__item--unread .inbox__title { font-weight: 600; }
+.inbox__dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; border: 1.5px solid var(--tx3); }
+.inbox__dot--on { background: var(--a700); border-color: var(--a700); }
+.inbox__dot--urgent { background: var(--red); border-color: var(--red); }
+.inbox__main { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; }
+.inbox__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.inbox__kind { color: var(--tx); }
+.inbox__title { min-width: 0; overflow-wrap: anywhere; }
+.inbox__line { font-size: 12.5px; color: var(--tx2); overflow-wrap: anywhere; }
+.inbox__time { flex: none; font-size: 12px; color: var(--tx3); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.inbox__read { flex: none; font-size: 11.5px; color: var(--tx3); }
 .inbox__body {
-  margin: 0 6px 12px; padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere;
+  margin: 0 16px 12px 34px; padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere;
   font: inherit; font-size: 12.5px; color: var(--tx2); background: var(--hover); border-radius: 6px;
 }
+.inbox__foot { margin-top: 4px; }
+.tag--info { background: var(--blueF); color: var(--blue); border: 1px solid var(--blueB); }
 /* 받는 계정 정하기 — 시스템 운영자에게만 보인다(E-6). */
 .receivers__table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .receivers__table th, .receivers__table td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--bd); }
@@ -2061,6 +2079,33 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .receivers__table tbody th { font-weight: 600; white-space: nowrap; }
 .receivers__table tbody th .tag { margin-left: 6px; }
 .receivers__people { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+/* 여러 줄 고친 뒤 한 번 저장(S-13, 정본 Ex15) — 칩 + "변경", 고친 줄은 옅은 노랑(시안 SuperAdminGroups 의 "저장하지 않은 변경") */
+.receivers__table tbody td { vertical-align: middle; }
+.receivers__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* 칩은 "이름 (이메일)" — 좁은 칸에서는 칩 안에서 줄을 바꾼다 */
+.receivers__chips .tag { border-radius: 12px; white-space: normal; overflow-wrap: anywhere; }
+.receivers__note { margin: 4px 0 0; }
+.receivers > .form-help { margin-top: 12px; }
+/* 좁은 화면 — 종류 이름도 줄을 바꿔 표가 칸 안에 들어맞게(가로 밀기는 그래도 넘칠 때만) */
+@media (max-width: 600px) {
+  .receivers__table tbody th { white-space: normal; min-width: 5.5em; }
+  .receivers__table th, .receivers__table td { padding: 8px 6px; }
+}
+.receivers__pick { margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--bd); border-radius: 8px; background: var(--hover); min-width: 0; }
+.receivers__pick .form-help { margin: 0 0 6px; }
+.receivers__pick .inline-check { overflow-wrap: anywhere; } /* 긴 이메일도 칸 안에서 줄을 바꾼다 */
+.receivers__pick .form-help:last-child { margin: 6px 0 0; }
+.receivers__row--dirty > th, .receivers__row--dirty > td { background: var(--amberF); }
+.receivers__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.receivers__dirty { margin: 0 auto 0 0; font-size: 13px; font-weight: 600; color: var(--amber); }
+/* 확인 창 — 네이티브 <dialog>(Modern Web Guidance dialog). display 는 열린 때만, 스크롤은 창 안에 가둔다 */
+.confirm-dialog { max-width: min(440px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--bd); border-radius: 12px; background: var(--bg); color: var(--tx); box-shadow: 0 12px 32px var(--shadow); }
+/* 배경은 바탕색을 옅게 덮는다 — 리터럴 색 없이 밝은 · 어두운 테마 모두(tests/arch/design.test.ts) */
+.confirm-dialog::backdrop { background: color-mix(in srgb, var(--bg) 72%, transparent); overflow: hidden; overscroll-behavior: contain; }
+.confirm-dialog:modal { overscroll-behavior: contain; }
+.confirm-dialog__title { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
+.confirm-dialog__body { margin: 0 0 16px; font-size: 13px; line-height: 1.6; color: var(--tx2); }
+.confirm-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 
 /* ── 최고 관리자 설정 (단계 U-3, 시안 SuperAdminUsers · SuperAdminGroups) ── */
 .admin { max-width: 1200px; }

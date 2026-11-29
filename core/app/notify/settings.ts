@@ -1,16 +1,18 @@
-// 관리자 설정 › 알림 · Slack 의 Slack 부분 — 발송 켜기 · 끄기, 연결 상태, 시험 발송(03-flows 17, 05-questions U6-3, 단계 U-6).
-// 받는 계정 정하기는 알림함과 함께 ./inbox.ts 에 있다.
+// 관리자 설정 › 알림 · Slack — 발송 켜기 · 끄기, 연결 상태, 시험 발송(03-flows 17, 05-questions U6-3, 단계 U-6),
+// 받는 계정 · Slack 발송을 한 번에 저장하기(S-13, 단계 U-12h). 받는 계정 따지기 · 적기는 알림함과 함께 ./inbox.ts 에 있다.
 
+import type { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import { log } from '@/core/infra/log'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canAssignNotification, canReadNotifySettings } from '@/core/domain/auth/policy'
 import { Forbidden, Invalid } from '@/core/domain/errors'
 import { kstStamp } from '@/core/domain/day'
-import { NOTIFY_KINDS, isNotifyKind, slackTestText } from '@/core/domain/notify/kinds'
+import { NOTIFY_KINDS, isNotifyKind, slackTestText, type NotifyKind } from '@/core/domain/notify/kinds'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { common } from '@/core/locales/ko'
 import { inboxUrl, postSlack, readSlackKinds, type SlackSend } from './index'
+import { checkReceivers, writeReceivers, type CheckedReceivers } from './inbox'
 
 /**
  * Slack 연결 상태(03-flows 17 의 표). **알림 발송 기록만으로** 정한다 — 새 칸을 두지 않는다. 시험 발송은 기록하지 않으므로
@@ -84,24 +86,69 @@ export async function setSlackKind(ctx: Ctx, input: { kind: string; slack: boole
   if (!canAssignNotification(ctx)) throw new Forbidden()
   if (!isNotifyKind(input.kind)) throw new Invalid('모르는 알림 종류입니다.')
   const kind = input.kind
+  await prisma.$transaction((tx) => writeSlackKinds(tx, ctx, [{ kind, slack: input.slack }]))
+}
+
+/**
+ * 여러 종류의 Slack 발송을 한 번에 적고, 실제로 바뀐 것이 있으면 `SETTING_UPDATE` 한 줄을 남긴다. **부르는 쪽의 트랜잭션
+ * 안에서만** 부른다(절대 규칙 6). 이력 이름은 바뀐 종류만 "분실 신고 켬 · 좌석 초과 끔" 처럼 적는다.
+ */
+async function writeSlackKinds(
+  tx: Prisma.TransactionClient,
+  ctx: Ctx,
+  changes: { kind: NotifyKind; slack: boolean }[],
+): Promise<void> {
+  const before = await readSlackKinds(tx)
+  const changed = changes.filter((c) => before.includes(c.kind) !== c.slack)
+  if (changed.length === 0) return
+  // 화면의 순서(03-flows 17 의 표)로 적어 둔다 — 전후 비교가 순서 때문에 달라 보이지 않게.
+  const after = NOTIFY_KINDS.filter((k) => changed.find((c) => c.kind === k)?.slack ?? before.includes(k))
+  const row = await tx.appSetting.findUniqueOrThrow({ where: { id: 1 }, select: { notifyChannels: true } })
+  // 다른 채널 칸이 생겨도 지우지 않게 나머지는 그대로 둔다. 모양이 틀렸으면 slack 칸만 새로 적는다.
+  const raw = row.notifyChannels
+  const channels = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? raw : {}
+  await tx.appSetting.update({ where: { id: 1 }, data: { notifyChannels: { ...channels, slack: after } } })
+  await writeChangeLog(tx, ctx, {
+    entity: 'app_setting',
+    entityId: 'notifyChannels',
+    type: 'SETTING_UPDATE',
+    label: `Slack 발송 — ${changed.map((c) => `${common.notifyKind[c.kind]} ${c.slack ? '켬' : '끔'}`).join(' · ')}`,
+    action: 'UPDATE',
+    before: { slack: before },
+    after: { slack: after },
+  })
+}
+
+/** 관리자 설정 › 알림 · Slack 의 "저장" 한 번에 보내는 것 — 고친 종류만 담는다. */
+export type NotifySettingsInput = {
+  receivers: { kind: string; userIds: string[] }[]
+  slack: { kind: string; slack: boolean }[]
+}
+
+/**
+ * 관리자 설정 › 알림 · Slack 의 **"저장" 한 번**(03-decisions ⑩ S-13, 03-flows 17). 받는 계정 · Slack 발송을 여러 종류 고친 것을
+ * **한 트랜잭션**으로 저장한다 — 한 종류라도 막히면 아무것도 바뀌지 않는다(절대 규칙 6). 바뀐 종류마다
+ * `NOTIFICATION_RECEIVER_CHANGE`, Slack 발송이 바뀌었으면 `SETTING_UPDATE` 한 줄이 남는다. 받는 계정은 **모두 따져 본 뒤에**
+ * 트랜잭션을 연다(없는 계정 · 받을 권한이 없는 계정, E-3). 다음 알림부터 새 설정이 적용된다(E-5).
+ */
+export async function saveNotifySettings(ctx: Ctx, input: NotifySettingsInput): Promise<void> {
+  if (!canAssignNotification(ctx)) throw new Forbidden()
+  const receiverKinds = input.receivers.map((r) => r.kind)
+  const slackKinds = input.slack.map((s) => s.kind)
+  if (new Set(receiverKinds).size !== receiverKinds.length || new Set(slackKinds).size !== slackKinds.length) {
+    throw new Invalid('같은 알림 종류가 두 번 들어 있습니다.')
+  }
+  const slack: { kind: NotifyKind; slack: boolean }[] = []
+  for (const s of input.slack) {
+    if (!isNotifyKind(s.kind)) throw new Invalid('모르는 알림 종류입니다.')
+    slack.push({ kind: s.kind, slack: s.slack })
+  }
+  const receivers: CheckedReceivers[] = []
+  for (const r of input.receivers) receivers.push(await checkReceivers(r))
+  if (receivers.length === 0 && slack.length === 0) return
+
   await prisma.$transaction(async (tx) => {
-    const before = await readSlackKinds(tx)
-    if (before.includes(kind) === input.slack) return
-    // 화면의 순서(03-flows 17 의 표)로 적어 둔다 — 전후 비교가 순서 때문에 달라 보이지 않게.
-    const after = NOTIFY_KINDS.filter((k) => (k === kind ? input.slack : before.includes(k)))
-    const row = await tx.appSetting.findUniqueOrThrow({ where: { id: 1 }, select: { notifyChannels: true } })
-    // 다른 채널 칸이 생겨도 지우지 않게 나머지는 그대로 둔다. 모양이 틀렸으면 slack 칸만 새로 적는다.
-    const raw = row.notifyChannels
-    const channels = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? raw : {}
-    await tx.appSetting.update({ where: { id: 1 }, data: { notifyChannels: { ...channels, slack: after } } })
-    await writeChangeLog(tx, ctx, {
-      entity: 'app_setting',
-      entityId: 'notifyChannels',
-      type: 'SETTING_UPDATE',
-      label: `Slack 발송 — ${common.notifyKind[kind]} ${input.slack ? '켬' : '끔'}`,
-      action: 'UPDATE',
-      before: { slack: before },
-      after: { slack: after },
-    })
+    for (const r of receivers) await writeReceivers(tx, ctx, r)
+    if (slack.length > 0) await writeSlackKinds(tx, ctx, slack)
   })
 }
