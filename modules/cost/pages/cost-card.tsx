@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { won } from '@/core/domain/money-view'
 import type { CostLineDto, CostPersonDto, CostTabDto } from '../dto'
 import { ko } from '../locales/ko'
+import { softwareHref } from '@/core/ui/links'
 
 const d = ko.dash
 
@@ -15,7 +16,9 @@ export type CostFigure = { label: string; value: string; unit?: string; sub?: st
  * 대시보드 비용 카드(screens.md "대시보드", 시안 `Main.png` · `CostTabs.png`). 비교 기준을 누르면 카드 안만 바뀐다 —
  * 네 보기의 숫자는 처음에 함께 받는다(클라이언트 상태). 원형 그래프는 CSS 로 그린다(06-tech-choices — 차트 라이브러리 없음).
  */
-export function CostCard({ id, title, basis, figures, tabs, users, notes }: {
+export function CostCard({ id, title, basis, figures, tabs, users, notes, locale }: {
+  /** 소프트웨어 이름 링크의 언어(step-U U-12k) */
+  locale: string
   id: string
   title: string
   basis: string
@@ -66,7 +69,7 @@ export function CostCard({ id, title, basis, figures, tabs, users, notes }: {
 
       {tab ? (
         <div className="cost-card__body" id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${tab.key}`}>
-          {tab.key === 'user' && users ? <UserRank users={users} /> : <Breakdown tab={tab} />}
+          {tab.key === 'user' && users ? <UserRank users={users} /> : <Breakdown tab={tab} locale={locale} />}
         </div>
       ) : null}
 
@@ -78,7 +81,7 @@ export function CostCard({ id, title, basis, figures, tabs, users, notes }: {
 const color = (l: CostLineDto) => (l.tone ? `var(--c${l.tone})` : 'var(--cg)')
 
 /** 원형 그래프 + 목록 */
-function Breakdown({ tab }: { tab: CostTabDto }) {
+function Breakdown({ tab, locale }: { tab: CostTabDto; locale: string }) {
   const total = tab.lines.reduce((s, l) => s + Number(l.amountKrw), 0)
   let at = 0
   const stops = tab.lines.map((l) => {
@@ -107,7 +110,7 @@ function Breakdown({ tab }: { tab: CostTabDto }) {
           <li key={`${l.label}-${i}`}>
             <i className="cost-lines__dot" style={{ background: color(l) }} aria-hidden />
             <span className="cost-lines__name">
-              <b>{l.label}</b>
+              <b>{l.softwareId ? <Link href={softwareHref(locale, l.softwareId)}>{l.label}</Link> : l.label}</b>
               {l.note ? <span className={l.warn ? 'cost-lines__note is-warn' : 'cost-lines__note'}>{l.note}</span> : null}
               {l.href ? <Link href={l.href} className="cost-lines__more">{d.seeAll}</Link> : null}
             </span>

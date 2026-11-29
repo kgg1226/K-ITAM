@@ -177,6 +177,8 @@ export type CostLineDto = {
   tone: number | null
   /** "모두 보기" 같은 이동 — 없으면 null */
   href: string | null
+  /** 소프트웨어 줄이면 그 소프트웨어 — 이름이 소프트웨어 상세로 가는 링크(step-U U-12k). 묶음 · 팀 · 사람 줄은 없다 */
+  softwareId?: string
 }
 
 export type CostTabDto = {

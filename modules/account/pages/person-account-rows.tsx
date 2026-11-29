@@ -11,7 +11,7 @@ import { ReleaseButton } from './release-button'
 import { softwareHref } from '@/core/ui/links'
 
 /** 한 줄 — dto 의 줄에 부여 근거 꼬리표 글자를 서버가 붙여 준다 */
-export type PersonAccountRow = PersonLicenseRowDto & { basisLabel: string }
+export type PersonAccountRow = PersonLicenseRowDto & { basisLabel: string; basisHref?: string | null }
 
 /**
  * 임직원 상세 › 보유 계정 표(screens.md "임직원 상세", 03-decisions 13-23 (나)). 해제할 수 있는 줄마다 체크칸 — 고르면 표 위에
@@ -98,7 +98,11 @@ export function PersonAccountRows({ rows, locale }: { rows: PersonAccountRow[]; 
                     : <Link className="person-card__plan" href={softwareHref(locale, r.softwareId)}>{r.planName}</Link>}
                 </td>
                 <td className="person-card__mono">{showDate(r.assignedOn)}</td>
-                <td><span className={r.basis === 'INDIVIDUAL' ? 'tag' : 'tag tag--pending'}>{r.basisLabel}</span></td>
+                <td>
+                  <span className={r.basis === 'INDIVIDUAL' ? 'tag' : 'tag tag--pending'}>
+                    {r.basisHref ? <Link href={r.basisHref}>{r.basisLabel}</Link> : r.basisLabel}
+                  </span>
+                </td>
                 <td>{r.canRelease && <ReleaseButton id={r.id} version={r.version} label={`${r.softwareName} ${ko.release}`} />}</td>
               </tr>
             ))}

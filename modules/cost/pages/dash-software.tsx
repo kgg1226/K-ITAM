@@ -28,6 +28,7 @@ export default async function DashSoftware({ ctx, locale }: PanelProps) {
   if (BigInt(c.oneTimeKrw) > 0n) notes.push(d.oneTimeNote(won(c.oneTimeKrw), c.oneTimeCount))
   return (
     <CostCard
+      locale={locale}
       id="cost-sw"
       title={d.swTitle}
       basis={d.basis(showDate(c.period))}
