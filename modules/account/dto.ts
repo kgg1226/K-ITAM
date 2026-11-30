@@ -434,4 +434,9 @@ export type PlanCostBasisDto = {
   live: PlanMonthBasisDto
   /** 지난 달 줄 — 그 달에 남긴 값(13-121). 줄이 없는 달은 계약으로 센다 */
   months: ReadonlyMap<string, PlanMonthBasisDto>
+  /**
+   * 화면에 플랜 이름(`software.plan`) · 셀 좌석(`software.seats`) · 단가(`software.planPrice`)를 보일지 — 이 모듈이 판정해 담는다(07-permissions,
+   * `listSeatFacts` 의 `show` 와 같은 꼴). 비용(곱)을 보일지는 `cost.amount` 로 cost 가 정한다. 내보내기는 공개 범위 밖이라 쓰지 않는다
+   */
+  show: { name: boolean; seats: boolean; price: boolean }
 }

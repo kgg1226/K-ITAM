@@ -153,9 +153,9 @@ export function SoftwareForm({
       </label>
       {/* 기본 플랜 — 플랜을 따로 두지 않아도 좌석 상한 · 단가로 센다(13-123). 플랜을 더하면 이 칸은 플랜 요약 표의 "기본 플랜" 줄로 간다 */}
       {planShown && (seatShown || showPrice) && (
-        <fieldset className="plan-form software-form__plan">
+        <fieldset className="plan-form software-form__plan" aria-describedby="sw-plan-help">
           <legend>{ko.defaultPlanLegend}</legend>
-          <p className="form-help">{ko.defaultPlanHelp}</p>
+          <p id="sw-plan-help" className="form-help">{ko.defaultPlanHelp}</p>
           {seatShown && (
             <div className="plan-form__field">
               <label htmlFor="sw-plan-seats">{ko.seatCap}</label>

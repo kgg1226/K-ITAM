@@ -112,11 +112,13 @@ test('소프트웨어 등록 · 수정 칸의 기본 플랜 — 상한 · 좌석
   const list = (await (await page.request.get(`/api/account/software?q=${encodeURIComponent(name)}`)).json()) as { id: string; name: string }[]
   const sw = list.find((s) => s.name === name)!
 
-  // ── 상세 — 플랜을 따로 두지 않아도 "기본 플랜" 한 줄이 상한 5석 × ₩12,000 = ₩60,000 으로 센다 ──
+  // ── 상세 — 플랜을 따로 두지 않아도 기본 플랜의 상한 5석 × ₩12,000 = ₩60,000 으로 센다. 기본 플랜 하나뿐이면
+  //    플랜 이름 · 요약 표 · 플랜 칩은 숨기고(13-74) 요약 줄에 좌석 · 월 환산을 보인다 ──
   await page.goto(`/ko/software/${sw.id}`)
-  const row = page.locator('.plan-summary tbody tr').filter({ hasText: '기본 플랜' })
-  await expect(row.locator('td[data-label="월 환산"] b')).toHaveText('₩60,000')
-  await expect(row.locator('td[data-label="월 환산"] .plan-summary__cost')).toHaveText('좌석 5석 × 월 ₩12,000')
+  const monthly = page.locator('.software-detail__summary div').filter({ has: page.locator('dt', { hasText: '월 환산' }) }).locator('dd')
+  await expect(monthly).toHaveText('₩60,000')
+  await expect(page.locator('.plan-summary')).toHaveCount(0)
+  await expect(page.getByText('기본 플랜', { exact: true })).toHaveCount(0)
 
   // ── 수정 — 칸에 지금 값이 차 있고, 상한을 3 으로 줄이면 ₩36,000 ──
   await page.goto(`/ko/software/${sw.id}?edit=1`)
@@ -127,7 +129,7 @@ test('소프트웨어 등록 · 수정 칸의 기본 플랜 — 상한 · 좌석
   await editPlan.getByLabel('좌석 상한').fill('3')
   await edit.getByRole('button', { name: '저장' }).click()
   await expect(page.locator('.software-edit')).toHaveCount(0)
-  await expect(row.locator('td[data-label="월 환산"] b')).toHaveText('₩36,000')
+  await expect(monthly).toHaveText('₩36,000')
 
   // ── 기본 플랜에 계정 하나 — 플랜을 처음 더할 때 "기본 플랜의 계정 1개를 이 플랜으로 옮기기" 가 켜진 채로 묻는다 ──
   const p1 = await person(page, tag, 9)

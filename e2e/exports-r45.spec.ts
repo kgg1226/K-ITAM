@@ -94,7 +94,8 @@ test('소프트웨어 · 원장 사용자 · 비용을 한 묶음으로 — 파�
   const head = (name: string) => zipText(zip, name).replace(/^﻿/, '').split('\r\n')[0]
   expect(head('소프트웨어.csv')).toBe('"소프트웨어","종류","플랜","좌석","이용자","갱신일","관리 책임자"')
   expect(head('원장 사용자.csv')).toBe('"로그인 계정","이름","사용자 종류","권한 그룹","상태","마지막 로그인","만든 날"')
-  expect(head('비용.csv')).toBe('"계약","대상","계약 기간","금액","계약 개월 수","월 환산","기간 합","일회성"')
+  // 플랜 단가 줄의 "좌석 n석 × 월 ₩x" · 덮인 계약의 "단가로 셈" 을 적는 비고 열(03-decisions 13-124, 리뷰 R-38)
+  expect(head('비용.csv')).toBe('"계약","대상","계약 기간","금액","계약 개월 수","월 환산","기간 합","일회성","비고"')
   // 가림이 기본 — 원장 사용자의 로그인 계정은 앞 3글자만
   expect(zipText(zip, '원장 사용자.csv')).not.toContain('admin@asset-ledger.local')
   expect(zipText(zip, '목록.txt')).toContain('비용에 적용')

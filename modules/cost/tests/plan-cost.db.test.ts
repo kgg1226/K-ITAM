@@ -9,8 +9,8 @@ import { kstToday } from '@/core/domain/day'
 import {
   assignAccount, createPlan, createSoftware, deletePlan, releaseAccount, runPlanSeatMonth, updateAccount, updatePlan,
 } from '@/modules/account/service'
-import { createContract, getSoftwareCard, getTargetCosts, listCostsForExport } from '../service'
-import { asSuper } from '@/tests/ctx'
+import { createContract, getSoftwareCard, getSoftwarePlanCosts, getTargetCosts, listCostsForExport } from '../service'
+import { asCtx, asSuper, withVisibility } from '@/tests/ctx'
 
 /**
  * 플랜 단가로 세는 비용(01-structure R-38 완료 조건 · 03-flows 13 "플랜 단가로 세는 비용", 03-decisions 13-74 · 13-121 ~ 13-126).
@@ -247,5 +247,38 @@ describe('마이그레이션 전후 대시보드 월 환산이 같다(13-123)', 
     expect(await prisma.softwareAccount.findUniqueOrThrow({ where: { id: acc.id } })).toMatchObject({ planId: def.id, consumesSeat: true })
     expect(await prisma.licensePlan.count({ where: { softwareId: named.id, isDefault: true } })).toBe(0)
     expect(await prisma.softwareAccount.findUniqueOrThrow({ where: { id: adminOnly.id } })).toMatchObject({ planId: null, consumesSeat: false })
+  })
+})
+
+describe('공개 범위 — 플랜 단가 줄도 플랜 이름 · 셀 좌석 · 단가의 공개 범위를 따른다(07-permissions, 리뷰 R-38 security-audit)', () => {
+  // `cost` · `software` 조회 권한은 없고, 최고 관리자가 비용(곱 — `cost.amount`)과 좌석만 공개하고 플랜 이름 · 단가는 숨긴 사람.
+  // 영역 조회 권한이 있으면 그 영역 칸은 늘 보이므로(`canSeeField`) 새는 길은 이 경우다
+  const viewer = withVisibility(asCtx('u-r38-viewer', {}), {
+    'cost.amount': { general: true, manager: true },
+    'cost.dashSoftware': { general: true, manager: true },
+    'software.plan': { general: false, manager: false },
+    'software.planPrice': { general: false, manager: false },
+    'software.seats': { general: true, manager: true },
+  })
+
+  it('화면 — 이름은 소프트웨어만, "좌석 n석 × 월 x" 는 빠지고 금액(곱)만. 내보내기는 공개 범위 밖이라 그대로', async () => {
+    const s = await sw('숨김')
+    const p = await plan(s, 'Pro', 2, '10000')
+    for (const who of await people(1)) await seat(s, p, who)
+
+    const mine = await getSoftwarePlanCosts(viewer, s, [{ id: p, name: null }], TODAY)
+    expect(mine.plans[p]).toEqual({ currency: 'KRW', krw: '20000' })
+    const full = await getSoftwarePlanCosts(admin, s, [{ id: p, name: 'Pro' }], TODAY)
+    expect(full.plans[p]).toEqual({ seats: 2, unitMonthly: '10000', currency: 'KRW', krw: '20000' })
+
+    const row = (await getSoftwareCard(viewer, TODAY)).thisMonth!.rows.find((r) => r.kind === 'PLAN')!
+    expect(row).toMatchObject({ label: '숨김', shareKrw: '20000', note: null })
+    expect((await getSoftwareCard(admin, TODAY)).thisMonth!.rows.find((r) => r.kind === 'PLAN'))
+      .toMatchObject({ label: '숨김 · Pro', note: '좌석 2석 × 월 ₩10,000' })
+
+    // 내보내기는 `cost` 조회가 있어야 하고 공개 범위 밖이다 — 플랜 이름을 숨긴 비용 담당도 파일에는 이름 · 비고가 그대로
+    const exporter = withVisibility(asCtx('u-r38-export', { cost: 1 }), { 'software.plan': { general: false, manager: false } })
+    const file = await listCostsForExport(exporter, { from: `${THIS}-01`, to: TODAY, limit: 100 })
+    expect(file.find((r) => r.kind === 'PLAN')).toMatchObject({ targets: '숨김 · Pro', note: '좌석 2석 × 월 ₩10,000' })
   })
 })
