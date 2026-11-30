@@ -106,6 +106,8 @@ export const common = {
   dateMonthPlaceholder: '예: 2026/11',
   dateInvalid: '날짜는 2026/11/25 꼴로 적습니다.',
   dateMonthInvalid: '달은 2026/11 꼴로 적습니다.',
+  // 날짜 칸 옆 달력 단추(03-decisions 13-57, 리뷰 R-40) — 칸 이름을 앞에 붙여 읽는다(같은 폼의 시작 · 끝 날짜를 가르게)
+  datePick: (field: string) => (field ? `${field} 달력에서 고르기` : '달력에서 고르기'),
 
   // ── 여러 모듈이 보여주는 값 라벨 ───────────────────
   /** 계정 상태. RELEASED 는 단추 "해제"·동작 `releaseAccount` 와 같은 말이다 — 전에는 CLOSED 였다(2026-11-13, 06-glossary "이름은 뜻을 담는다"). */

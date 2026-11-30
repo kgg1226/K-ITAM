@@ -1,16 +1,24 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { parseDateInput, showDate } from './date'
+import { Icon } from './nav-icon'
 import { common } from '@/core/locales/ko'
 
 /**
- * **날짜 입력 칸 하나**(03-decisions 9-5 · S-15, step-U U-12a). 브라우저 기본 날짜 칸(`<input type="date">`)은 OS 언어에 따라
- * `mm/dd/yyyy` 로 보이므로 쓰지 않는다 — `tests/arch/day.test.ts` 가 막는다. 보이는 꼴과 받는 꼴이 모두 `2026/11/25`(달 칸은 `2026/11`).
+ * **날짜 입력 칸 하나**(03-decisions 9-5 · S-15 · 13-57, step-U U-12a, 리뷰 R-40). 모든 화면의 날짜 칸이 이 조각만 쓴다 —
+ * `tests/arch/day.test.ts` 가 화면 파일의 맨 날짜 칸(`type="date"` · `"month"`)과 손으로 만든 날짜 칸을 막는다.
  *
+ * - **글자로 친다** — 보이는 꼴과 받는 꼴이 모두 `2026/11/25`(달 칸은 `2026/11`). 브라우저 기본 날짜 칸은 OS 언어에 따라
+ *   `mm/dd/yyyy` 로 보이므로 보이는 칸으로 쓰지 않는다.
+ * - **옆의 달력 단추**가 브라우저 기본 달력을 연다(`showPicker()`, 13-40 크로미움 기준 · 라이브러리 없음). 연 · 월을 달력에서 바꾼다.
+ *   달력은 숨은 날짜 칸 하나가 들고 있고, 고른 날은 글자 칸에 `2026/11/25` 로 적힌다. 숨은 칸은 Tab · 화면 읽기 프로그램에서 뺀다 —
+ *   같은 값을 두 번 듣지 않게. 단추의 이름은 칸의 이름을 앞에 붙인 숨은 글자다("취득일 달력에서 고르기"). 칸을 <label> 로 감싸지
+ *   않는다 — 감싼 label 의 글자에 단추 이름이 섞여 칸 이름이 길어진다(`for` 로 잇는다).
  * - `value` · `onChange` 는 ISO(`2026-11-25`, 달은 `2026-11`)다. 비우면 `''`. API 로 보내는 값은 그대로 ISO 다.
  * - 읽을 수 없는 글자면 `onChange` 를 부르지 않고 칸을 틀림으로 표시한다(`setCustomValidity` — 저장을 막는다).
- * - GET 거르기 폼처럼 상태 없이 쓰려면 `name` 만 준다 — ISO 값을 숨은 칸으로 보낸다.
+ * - GET 거르기 폼처럼 상태 없이 쓰려면 `name` 만 준다 — ISO 값을 숨은 칸으로 보낸다. 달력에서 고르면 **곧바로 거른다**(03-decisions S-1
+ *   "고르면 곧바로") — 숨은 ISO 칸을 먼저 고쳐 둔 뒤 변경이 폼(`AutoFilter`)으로 올라간다.
  */
 export function DateInput({
   id, name, value, defaultValue, onChange, month = false, required, disabled, 'aria-describedby': describedBy, 'aria-label': label,
@@ -37,6 +45,15 @@ export function DateInput({
     setText(shown(value))
     setIso(value)
   }
+  const textRef = useRef<HTMLInputElement>(null)
+  const picker = useRef<HTMLInputElement>(null)
+  const hidden = useRef<HTMLInputElement>(null)
+  // 단추 이름에 붙일 칸 이름 — 칸에 이어진 <label>(for · 감싼 것)에서, 없으면 aria-label 에서
+  const [field, setField] = useState(label ?? '')
+  useEffect(() => {
+    const own = textRef.current?.labels?.[0]?.textContent?.trim()
+    if (own) setField(own)
+  }, [])
 
   function change(e: React.ChangeEvent<HTMLInputElement>) {
     const t = e.target.value
@@ -48,9 +65,34 @@ export function DateInput({
     onChange?.(next)
   }
 
+  /** 달력을 지금 값에서 연다. 달력을 열 수 없는 브라우저면 글자 칸으로 간다 — 글자로 쳐도 된다 */
+  function open() {
+    const el = picker.current
+    if (!el) return
+    el.value = iso
+    try {
+      el.showPicker()
+    } catch {
+      textRef.current?.focus()
+    }
+  }
+
+  /** 달력에서 고른 날 — 글자 칸에 `2026/11/25` 로 적고 ISO 를 넘긴다. 지운 것(빈 값)은 받지 않는다 — 지우기는 글자 칸에서 */
+  function picked(e: React.ChangeEvent<HTMLInputElement>) {
+    const next = e.target.value
+    if (!next) return
+    // GET 폼은 이 변경이 폼으로 올라가자마자 보낸다 — 숨은 ISO 칸을 먼저(동기로) 고친다
+    if (hidden.current) hidden.current.value = next
+    textRef.current?.setCustomValidity('')
+    setText(shown(next))
+    setIso(next)
+    onChange?.(next)
+  }
+
   return (
-    <>
+    <span className="date-field">
       <input
+        ref={textRef}
         id={id}
         type="text"
         inputMode="numeric"
@@ -65,7 +107,24 @@ export function DateInput({
         aria-describedby={describedBy}
         aria-label={label}
       />
-      {name && <input type="hidden" name={name} value={iso} />}
-    </>
+      {/* 이름은 단추 안의 숨은 글자다 — aria-label 로 두면 "레이블로 찾기"가 칸과 단추를 함께 잡는다 */}
+      <button type="button" className="date-field__pick" onClick={open} disabled={disabled} title={common.datePick('')}>
+        <Icon name="calendar" size={15} />
+        <span className="sr-only">{common.datePick(field)}</span>
+      </button>
+      {/*
+        달력을 들고 있는 숨은 날짜 칸 — 이 조각 안에서만 쓴다(가드가 화면 파일의 맨 날짜 칸을 막는다). 글자 칸 바로 아래에 붙여 달력이
+        그 자리에서 열리게 하고, 보이지 않고 눌리지 않게 둔다. 폭 · 높이를 0 으로 두지 않는다 — 그리지 않는 칸은 달력을 열 수 없다
+      */}
+      <input
+        ref={picker} type={month ? 'month' : 'date'} className="date-field__native" tabIndex={-1} aria-hidden="true"
+        onChange={picked} disabled={disabled}
+        style={{
+          position: 'absolute', left: 0, bottom: 0, width: '100%', height: 1, margin: 0, padding: 0, border: 0,
+          opacity: 0, pointerEvents: 'none',
+        }}
+      />
+      {name && <input ref={hidden} type="hidden" name={name} value={iso} />}
+    </span>
   )
 }
