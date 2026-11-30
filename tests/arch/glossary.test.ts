@@ -349,6 +349,19 @@ describe('용어집의 "쓰지 않는 말" — 물러난 말이 화면에 나가
     expect(bad).toEqual([])
   })
 
+  it('화면 표기 단어집의 "쓰지 않는 말" 칸이 두 표 가운데 하나에 있다(리뷰 R-44)', () => {
+    // 단어집에만 적으면 지키는 것이 없다 — 글자로 가를 수 있으면 "쓰지 않는 말", 없으면 "표에 넣지 않은 말" 에 까닭과 함께.
+    const cells = tableUnder('## 화면 표기 단어집 (2026-12-01, 03-decisions 13-61 · 13-70, 리뷰 R-44)', ['화면의 말', '뜻', '쓰는 곳', '쓰지 않는 말'])
+      .map((row) => (row[3] ?? '').trim())
+    expect(cells.length, '"화면 표기 단어집" 표를 못 읽었다').toBeGreaterThan(5)
+    // 괄호만 적은 칸은 말이 아니라 쓰는 방법이다. 말 뒤의 괄호는 쓰는 조건이라 뺀다
+    const words = cells.filter((c) => !/^\(.*\)$/.test(c))
+      .flatMap((c) => c.replace(/\([^()]*\)/g, '').split(' · ').map((w) => w.trim()).filter(Boolean))
+    expect(words.length, '단어집의 "쓰지 않는 말" 을 못 읽었다 — 이 검사의 식이 틀렸다').toBeGreaterThanOrEqual(10)
+    const known = [...retired.map((r) => r.word), ...out.flatMap((o) => o.words)]
+    expect(words.filter((w) => !known.includes(w)), '단어집은 쓰지 않는다고 했는데 두 표에 없다').toEqual([])
+  })
+
   it('용어집 본문이 "쓰지 않는다" 고 적은 말이 두 표 가운데 하나에 있다', () => {
     // 본문에만 적으면 지키는 것이 없다. "보유자"(36행) · "최고관리자"(57행)가 그렇게 흩어져 있었다.
     const text = readFileSync(join(ROOT, DOC), 'utf8')
