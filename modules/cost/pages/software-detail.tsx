@@ -374,7 +374,11 @@ export default async function SoftwareDetailPage(props: {
                   closeHref={closePanel}
                 />
               ) : panel === 'plan-add' ? (
-                <PlanForm key="add" softwareId={id} mode="add" showPrice={showPrice} closeHref={closePanel} />
+                <PlanForm
+                  key="add" softwareId={id} mode="add" showPrice={showPrice} closeHref={closePanel}
+                  // 기본 플랜만 있을 때 처음 더하는 플랜 — 기본 플랜 칩의 계정 수만큼 옮길지 묻는다(03-decisions 13-123, 리뷰 R-38)
+                  defaultAccounts={software.plans.every((p) => p.isDefault) ? software.plans.reduce((n, p) => n + (counts.byPlan[p.id] ?? 0), 0) : 0}
+                />
               ) : (panel === 'plan-edit' || panel === 'plan-delete') && target ? (
                 <PlanForm key={`${panel}:${target.id}`} softwareId={id} plan={target} mode={panel === 'plan-edit' ? 'edit' : 'delete'} showPrice={showPrice} closeHref={closePanel} />
               ) : null}

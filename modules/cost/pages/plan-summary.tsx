@@ -19,7 +19,7 @@ import { ko } from '../locales/ko'
  * - 칸은 받은 값이 있을 때만 그린다: 좌석은 `software.seats`, 좌석당 월 단가는 `software.planPrice`(`showPrice`),
  *   계약은 `cost` 조회(`renewals` 가 `null` 이 아닐 때). 숨긴 칸은 열째 빠진다.
  * - 좌석당 월 단가 = 단가 ÷ 단가 기준(`core/domain/plan-price.ts` — 플랜 칸의 "월로 환산" 과 같은 함수). R-38 까지 참고값이다.
- *   **"월 비용" 칸은 R-38 이 넣는다**(05-questions R37-1).
+ *   **"월 환산" 칸**(플랜 단가로 센 이번 달 비용 — 05-questions R37-1, 리뷰 R-38)은 `costs` 가 있을 때만. "월 비용" 은 쓰지 않는 말이다(06-glossary).
  * - 좁으면(표 너비 34rem 아래) 줄마다 카드로 쌓는다 — 머리 줄을 숨기고 칸마다 `data-label` 을 이름으로 붙인다
  *   (Modern Web Guidance "responsive-table"). 가로로 밀지 않으므로 ⋯ 메뉴가 잘리지 않는다.
  */
@@ -39,7 +39,7 @@ export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref
   /** 줄 끝 ⋯ 의 항목(플랜 수정 · 삭제 · 이 플랜의 계약 추가) — 없으면 그 칸을 그리지 않는다 */
   moreOf: (plan: PlanDto) => MoreItem[]
   /**
-   * 플랜 단가로 센 이번 달 비용(03-flows 13, 리뷰 R-38) — `cost.amount` 가 없으면 `null`(월 비용 칸을 그리지 않는다).
+   * 플랜 단가로 센 이번 달 비용(03-flows 13, 리뷰 R-38) — `cost.amount` 가 없으면 `null`(월 환산 칸을 그리지 않는다).
    * 단가 플랜만 들어 있다 — 없는 플랜은 "계약으로 셈"
    */
   costs?: Record<string, { seats: number; unitMonthly: string; currency: string; krw: string | null }> | null
@@ -115,7 +115,7 @@ export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref
                   </td>
                 )}
                 {costs && (
-                  // 월 비용(03-flows 13) — 단가 플랜은 "좌석 n석 × 월 x" 와 그 곱, 단가 없는 플랜은 "계약으로 셈"
+                  // 월 환산(03-flows 13) — 단가 플랜은 "좌석 n석 × 월 x" 와 그 곱, 단가 없는 플랜은 "계약으로 셈"
                   <td data-label={ko.colPlanCost} className="num">
                     {costs[p.id] ? (
                       <>

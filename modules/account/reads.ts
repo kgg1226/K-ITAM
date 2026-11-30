@@ -12,13 +12,22 @@ import {
   countAccountsForExport, countReclaimPending, countSoftwareForExport, getAssignChoices, getRequestBox, getSoftware, listAccounts, listAccountsForExport, listManagedShared, listManagedSoftware, listManagerCandidates,
   listPlanBriefs, listPlanCostBasis, listReclaimPending, listRecentSeatChanges, listSeatFacts, listSeatHolders, listSoftware, listSoftwareAccountPage, listSoftwareNames,
 } from './service'
-import { managerFilterOf } from './visibility'
+import { canSeeField } from '@/core/domain/auth/policy'
+import { fields, managerFilterOf } from './visibility'
 
 /** 소프트웨어 목록. 플랜별 좌석까지 들어 있다. 계약 대상 고르기와 현황 화면이 쓴다. */
 export { listSoftware }
 
 /** 관리 책임자 거르기가 이 사람에게 걸리는가 — 현황 화면이 결과 문장에 쓴다(목록과 같은 판정) */
 export { managerFilterOf }
+
+/**
+ * 플랜 단가(`software.planPrice`)가 이 사람에게 보이는가 — 소프트웨어 목록의 등록 칸이 기본 플랜의 단가 칸을 그릴지 정한다
+ * (03-decisions 13-123, 리뷰 R-38). 소프트웨어가 하나도 없어도 판정해야 해서 `SoftwareDto.can` 과 따로 연다.
+ */
+export function canSeePlanPrice(ctx: Ctx): boolean {
+  return canSeeField(ctx, fields.planPrice)
+}
 
 /** 소프트웨어 한 건. 계약 목록이 대상 이름을 보여줄 때 쓴다. */
 export { getSoftware }

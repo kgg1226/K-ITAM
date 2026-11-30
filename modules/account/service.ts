@@ -215,6 +215,7 @@ function toPlanDto(
     ...(canSeeField(ctx, fields.planPrice) ? { unitPrice: money(p.unitPrice), unitPriceMonths: p.unitPriceMonths } : {}),
     currency: p.currency,
     order: p.order,
+    isDefault: p.isDefault,
   }
 }
 

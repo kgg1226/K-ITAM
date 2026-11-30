@@ -43,7 +43,11 @@ export function SoftwareEdit({ software, mode, closeHref, listHref }: {
       {mode === 'edit' ? (
         <>
           <h2>{ko.editSoftware}</h2>
-          <SoftwareForm software={software} onDone={() => router.push(closeHref, { scroll: false })} />
+          {/* 기본 플랜이 남아 있으면 그 상한 · 단가도 이 칸에서 고친다(03-decisions 13-123, 리뷰 R-38) */}
+          <SoftwareForm
+            software={software} showPrice={software.can.seePlanPrice} defaultPlan={software.plans.find((p) => p.isDefault)}
+            onDone={() => router.push(closeHref, { scroll: false })}
+          />
         </>
       ) : (
         <div className="contract__confirm">

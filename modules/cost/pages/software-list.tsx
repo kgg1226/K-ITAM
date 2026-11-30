@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canManageAccount, canSeeField } from '@/core/domain/auth/policy'
 import { dayClass, daysLeftText } from '@/core/domain/day'
-import { getAssignChoices, listSoftware, managerFilterOf, type SoftwareType } from '@/modules/account/reads'
+import { canSeePlanPrice, getAssignChoices, listSoftware, managerFilterOf, type SoftwareType } from '@/modules/account/reads'
 import { uuidOrUndefined } from '@/core/http/page-guard'
 import { AssignBlock, SoftwareNew } from '@/modules/account/ui'
 import { getTargetCosts } from '../service'
@@ -169,7 +169,7 @@ export default async function SoftwareListPage(props: {
       />
 
       {/* 등록은 별도 화면을 만들지 않고 머리 아래에서 연다 — screens.md 의 화면 수. 주 버튼이 `?new=1` 로 연다(S-2) */}
-      {canWrite && q.new === '1' && <SoftwareNew closeHref={withQuery(listPath, { ...q, new: undefined })} />}
+      {canWrite && q.new === '1' && <SoftwareNew closeHref={withQuery(listPath, { ...q, new: undefined })} showPrice={canSeePlanPrice(ctx)} />}
 
       {(showCost || seeSeats) && all.length > 0 && (
         <SummaryBand label={ko.cardsLabel}>
