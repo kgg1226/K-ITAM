@@ -33,7 +33,8 @@ async function signIn(email: string, password: string): Promise<{ ok: true; cook
 
 /** 시드를 자식 프로세스로 돌린다 — 배포 때와 같은 명령(`node --import tsx prisma/seed.ts`). 기본 계정 비밀번호도 가짜다. */
 function runSeed(extra: Record<string, string>): { code: number; out: string } {
-  const env: Record<string, string> = {
+  const env: NodeJS.ProcessEnv = {
+    NODE_ENV: 'test',
     PATH: process.env.PATH ?? '',
     DATABASE_URL: process.env.DATABASE_URL ?? '',
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? 'test-placeholder-000000000000000000',
@@ -82,12 +83,21 @@ describe('④ 시연 모드는 Vercel 에서만 — 밖에서 켜면 시드 · �
     expect(r.out).not.toContain(DEMO_EMAIL)
   })
 
-  it('서버 시작(instrumentation register)이 스케줄러보다 먼저 멈춘다', async () => {
+  it('서버 시작(instrumentation register)이 스케줄러보다 먼저 이유를 로그에 남기고 프로세스를 끝낸다', async () => {
     vi.stubEnv('NEXT_RUNTIME', 'nodejs')
     vi.stubEnv('DEMO_MODE', '1')
     vi.stubEnv('VERCEL', '')
-    const { register } = await import('@/instrumentation')
-    await expect(register()).rejects.toThrow(/검증 환경\(Vercel, VERCEL=1\)에서만/)
+    // 시험 프로세스가 끝나지 않게 exit 을 가로챈다 — 불렸는지와 코드만 본다
+    const exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => { throw new Error(`exit ${code}`) }) as never)
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const { register } = await import('@/instrumentation')
+      await expect(register()).rejects.toThrow('exit 1')
+      expect(String(err.mock.calls[0]?.[0])).toMatch(/검증 환경\(Vercel, VERCEL=1\)에서만/)
+    } finally {
+      exit.mockRestore()
+      err.mockRestore()
+    }
   })
 })
 
