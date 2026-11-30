@@ -16,6 +16,11 @@ export type PlanDto = {
   seatTotal?: number | null
   /** 플랜 단가 — `software.planPrice`(항목 `cost`, 기본 숨김)가 숨김이면 없다(05-questions U4-4). */
   unitPrice?: string | null
+  /**
+   * 단가 기준 — 그 단가가 몇 달 치인가(1 · 3 · 6 · 12 · 24 ~ 120, 03-decisions 13-66). 단가와 함께 오고 함께 빠진다.
+   * 월 단가는 화면이 `core/domain/plan-price.ts` 의 `monthlyUnitPrice` 로 센다
+   */
+  unitPriceMonths?: number | null
   currency: string | null
   order: number
   /** consumesSeat 가 켜진 활성 계정 수. 상한과 견주는 숫자다. */

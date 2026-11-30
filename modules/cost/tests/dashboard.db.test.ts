@@ -261,7 +261,7 @@ describe('플랜 단가는 참고값 — 비용은 계약 금액만 센다(03-de
     const p = await prisma.person.create({ data: { name: '단가 사람', email: 'price@dash.test', orgId: org.id } })
     const sw = await prisma.software.create({ data: { name: '단가만', type: 'SAAS' } })
     const plan = await prisma.licensePlan.create({
-      data: { softwareId: sw.id, name: 'Pro', seatTotal: 3, unitPrice: '420000', currency: 'KRW' },
+      data: { softwareId: sw.id, name: 'Pro', seatTotal: 3, unitPrice: '420000', unitPriceMonths: 1, currency: 'KRW' },
     })
     await prisma.softwareAccount.create({ data: { softwareId: sw.id, planId: plan.id, personId: p.id, consumesSeat: true } })
 

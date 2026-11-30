@@ -35,19 +35,23 @@ model Software {
 /// Figma 의 뷰어·데브·풀, MS 365 의 E3·E5 처럼 한 소프트웨어 아래 플랜이 여럿일 때 쓴다.
 /// "등급" 이라 부르지 않는다 — CIA 등급과 섞인다 (docs/rulebook/06-glossary.md).
 model LicensePlan {
-  id         String   @id @default(uuid()) @db.Uuid
-  softwareId String   @map("software_id") @db.Uuid
-  name       String
+  id              String   @id @default(uuid()) @db.Uuid
+  softwareId      String   @map("software_id") @db.Uuid
+  name            String
   /// null 이면 좌석 상한이 없다 (뷰어처럼 무제한·무료). 0 은 "좌석을 다 뺐다" 로 뜻이 다르다.
   /// 상한이 없으면 화면에 바를 그리지 않고 이용자 수만 적는다 — docs/screens.md.
-  seatTotal  Int?     @map("seat_total")
-  unitPrice  Decimal? @map("unit_price") @db.Decimal(14, 2)
+  seatTotal       Int?     @map("seat_total")
+  unitPrice       Decimal? @map("unit_price") @db.Decimal(14, 2)
+  /// 단가 기준 — 그 단가가 몇 달 치인가(02-data-model, 03-decisions 13-66). 1 · 3 · 6 · 12 · 24 ~ 120(12 의 배수) 가운데 하나
+  /// (CHECK license_plan_unit_price_months_valid)이고 단가와 짝이다 — 둘 다 있거나 둘 다 비어 있다
+  /// (CHECK license_plan_unit_price_months_paired). 월 단가 = unitPrice ÷ unitPriceMonths(core/domain/plan-price.ts).
+  unitPriceMonths Int?     @map("unit_price_months")
   /// ISO 4217 세 자리
-  currency   String?
-  order      Int      @default(0)
-  version    Int      @default(0)
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @updatedAt @map("updated_at")
+  currency        String?
+  order           Int      @default(0)
+  version         Int      @default(0)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
 
   // 플랜을 쓰는 계정이 있으면 DB 가 삭제를 막는다.
   software        Software          @relation(fields: [softwareId], references: [id], onDelete: Restrict)

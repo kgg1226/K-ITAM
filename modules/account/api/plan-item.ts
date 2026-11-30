@@ -12,13 +12,14 @@ const UpdateInput = z
     name: z.string().trim().min(1).max(60).optional(),
     seatTotal: z.number().int().min(0).max(1_000_000).nullable().optional(),
     unitPrice: zMoney.nullable().optional(),
+    unitPriceMonths: z.number().int().min(1).max(120).nullable().optional(),
     currency: zCurrency.nullable().optional(),
     order: z.number().int().min(0).max(9999).optional(),
   })
   .refine(
     (v) =>
       v.name !== undefined || v.seatTotal !== undefined || v.unitPrice !== undefined ||
-      v.currency !== undefined || v.order !== undefined,
+      v.unitPriceMonths !== undefined || v.currency !== undefined || v.order !== undefined,
     '고칠 내용이 없습니다.',
   )
 
