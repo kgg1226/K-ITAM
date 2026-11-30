@@ -15,7 +15,8 @@ export type MoreItem = { label: string; danger?: boolean } & (
 
 /**
  * 화면 머리의 더 보기(⋯) — 03-decisions S-2 2안. 주 버튼 하나 밖의 일은 여기에 둔다.
- * 바깥을 누르거나 Esc 를 누르면 닫힌다(상단 프로필 메뉴와 같은 동작).
+ * 바깥을 누르거나 Esc 를 누르면 닫힌다(상단 프로필 메뉴와 같은 동작). **Esc 로 닫을 때 초점이 메뉴 안에 있었으면 ⋯ 단추로 돌린다** —
+ * 닫힌 줄에 초점이 남으면 문서 처음으로 가 버린다(WCAG 2.4.3, 리뷰 78 — 속성 정의의 "삭제" 가 ⋯ 안에만 있다).
  */
 export function MoreMenu({ items, buttonClass = 'btn more__btn', label = common.more, buttonId }: {
   items: MoreItem[]
@@ -28,11 +29,17 @@ export function MoreMenu({ items, buttonClass = 'btn more__btn', label = common.
 }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!open) return
     const onDown = (e: MouseEvent) => { if (root.current && !root.current.contains(e.target as Node)) setOpen(false) }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      const inside = root.current?.contains(document.activeElement) ?? false
+      setOpen(false)
+      if (inside) button.current?.focus()
+    }
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
     return () => {
@@ -44,7 +51,7 @@ export function MoreMenu({ items, buttonClass = 'btn more__btn', label = common.
   return (
     <div className="more" ref={root}>
       <button
-        type="button" id={buttonId} className={buttonClass} aria-haspopup="menu" aria-expanded={open} aria-label={label}
+        ref={button} type="button" id={buttonId} className={buttonClass} aria-haspopup="menu" aria-expanded={open} aria-label={label}
         onClick={() => setOpen((o) => !o)}
       >
         ⋯

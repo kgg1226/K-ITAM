@@ -873,6 +873,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .purchase__help, .purchase__none { display: block; margin: 6px 0 0; font-size: 12px; color: var(--tx3); }
 .purchase__form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin: 14px 0 0; font-size: 12.5px; }
 .purchase__form label { display: grid; gap: 4px; color: var(--tx2); }
+.purchase__field { display: grid; gap: 4px; color: var(--tx2); }
 .purchase__form input { height: 32px; padding: 0 10px; border: 1px solid var(--bd2); border-radius: 6px; font: inherit; font-family: var(--mono); }
 /* 조직 상세 안의 소프트웨어 월 환산 한 칸(cost 조각, U-12e) */
 .side-card.org-cost { gap: 4px; border-color: var(--bd); }
@@ -2529,6 +2530,17 @@ a.op-toggle__btn:hover { background: var(--hover); }
 
 /* 날짜 입력 칸 — yyyy/mm/dd(9-5, core/ui/date-input.tsx). 브라우저 날짜 칸을 쓰지 않는다 */
 .date-input { width: 9.5rem; text-align: left; }
+/* 날짜 칸 + 달력 단추(03-decisions 13-57, 리뷰 R-40). 단추는 칸과 같은 높이(늘임). 숨은 달력 칸은 조각이 직접 자리를 잡는다 */
+.date-field { position: relative; display: inline-flex; align-items: stretch; gap: 4px; max-width: 100%; vertical-align: middle; }
+.date-field > .date-input { flex: 1 1 auto; min-width: 0; }
+.date-field__pick {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2rem; min-height: 28px; padding: 0;
+  border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx2); cursor: pointer;
+}
+.date-field__pick:hover:not(:disabled) { background: var(--hover); color: var(--tx); }
+.date-field__pick:disabled { opacity: .5; cursor: default; }
+/* 칸이 줄을 꽉 채우던 자리(오른쪽 칸 · 폼 격자)에서는 묶음이 꽉 채운다 */
+.side-card .date-field { display: flex; width: 100%; }
 .date-input:invalid { border-color: var(--red); }
 
 
@@ -2722,3 +2734,45 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .software-detail__summary dd.num, .software-detail__summary dd .num { text-align: left; }
 .software-detail__summary .dday { margin-left: 6px; font-size: 11.5px; font-weight: 400; }
 .software-detail__summary-sub { font-size: 12px; font-weight: 400; color: var(--tx2); }
+
+/* ── 속성 정의 — 줄마다 수정 · ⋯, 오른쪽 속성 수정 칸(리뷰 R-43, 03-decisions 13-60 · 13-69 · 13-95, 기준 그림 U5) ── */
+.attr-def--wide { max-width: none; }
+.attr-def__row-actions { display: inline-flex; align-items: center; gap: 4px; }
+.attr-def__row-actions .btn { margin-left: 0; }
+/* 줄 끝 칸 — "수정" 과 ⋯ 가 들어가게 넓히고(출처 칸에서 덜어 온다), ⋯ 메뉴가 칸 밖으로 나오게 자르지 않는다 */
+.attr-def__table th:nth-child(6) { width: 12%; }
+.attr-def__table th.attr-def__actions { width: 16%; }
+.attr-def__table td.attr-def__actions { overflow: visible; padding-left: 0; padding-right: 8px; }
+/* 표는 가로 스크롤 상자(contain: paint) 안이라 아래로 열면 잘린다 — 단추 왼쪽 같은 높이로 연다(그 줄 안에 머문다) */
+.attr-def__row-actions .pop--more { top: -6px; right: calc(100% + 4px); width: max-content; min-width: 7rem; }
+.attr-def__table tbody tr[aria-current='true'] { background: var(--sel); }
+.attr-edit__where { display: grid; gap: 4px; padding: 10px 12px; border-radius: 8px; background: var(--hover); font-size: 12.5px; color: var(--tx2); word-break: keep-all; overflow-wrap: anywhere; }
+.attr-edit__where p { margin: 0; }
+.attr-edit__where strong { color: var(--tx); margin-right: 4px; }
+.attr-edit__note { font-size: 12px; color: var(--tx3); }
+.attr-edit__locked { position: relative; }
+.side-card .attr-edit__locked input { background: var(--hover); color: var(--tx2); padding-right: 52px; }
+.attr-edit__locked span { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--tx3); pointer-events: none; }
+.attr-edit__help { margin: 6px 0 0; font-size: 12px; color: var(--tx3); word-break: keep-all; }
+.attr-edit__help--warn { color: var(--amber); }
+.attr-edit__block { margin: 6px 0 0; font-size: 12.5px; color: var(--red); word-break: keep-all; overflow-wrap: anywhere; }
+.side-card label.attr-edit__check { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: var(--tx); }
+.attr-edit__check input[aria-disabled='true'] { opacity: .5; cursor: not-allowed; }
+.attr-edit__options { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.attr-edit__options legend { margin: 0 0 6px; padding: 0; font-size: 12.5px; font-weight: 600; color: var(--tx2); }
+.attr-edit__option-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.attr-edit__option-list li { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 2px 4px 2px 10px; border: 1px solid var(--bd2); border-radius: 6px; font-size: 13px; }
+.attr-edit__option-value { min-width: 0; overflow-wrap: anywhere; }
+.attr-edit__option-count { flex: none; font-size: 12px; color: var(--tx3); }
+.attr-edit__option-tools { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; flex: none; }
+.attr-edit__icon { min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: var(--tx2); font-size: 14px; cursor: pointer; }
+.attr-edit__icon:hover:not(:disabled) { background: var(--hover); color: var(--tx); }
+.attr-edit__icon:disabled { color: var(--tx3); opacity: .45; cursor: default; }
+.attr-edit__lock { padding: 0 6px; font-size: 12px; color: var(--tx3); }
+.attr-edit__option-add { display: flex; gap: 6px; }
+.side-card .attr-edit__option-add input { flex: 1; min-width: 0; width: auto; }
+
+/* 자산 목록 — "{라벨} 값이 빈 자산" 꼬리표(누르면 풀림)와 걸 수 없는 까닭(리뷰 R-43, 13-95 조건 3) */
+.assets__attr-empty { margin: 0 0 8px; font-size: 12.5px; color: var(--tx2); word-break: keep-all; }
+.tag--clear { color: var(--tx2); text-decoration: none; }
+.tag--clear:hover { background: var(--bd); color: var(--tx); }

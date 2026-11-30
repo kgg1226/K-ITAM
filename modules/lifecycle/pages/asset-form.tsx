@@ -185,10 +185,13 @@ export function AssetForm({
                   ) : d.type === 'boolean' ? (
                     <input id={id} type="checkbox" checked={Boolean(v)}
                       onChange={(e) => setAttr(d.key, e.target.checked)} />
+                  ) : d.type === 'date' ? (
+                    // 날짜 속성도 날짜 칸 하나(03-decisions 13-57, 리뷰 R-40) — 값은 예전 날짜 칸과 같은 ISO(`2026-11-25`), 비우면 ''
+                    <DateInput id={id} required={d.required} value={(v as string) ?? ''} onChange={(iso) => setAttr(d.key, iso)} />
                   ) : (
                     <input
                       id={id}
-                      type={d.type === 'number' ? 'number' : d.type === 'date' ? 'date' : 'text'}
+                      type={d.type === 'number' ? 'number' : 'text'}
                       value={(v as string | number) ?? ''}
                       required={d.required}
                       onChange={(e) =>
