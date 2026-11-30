@@ -23,10 +23,22 @@ export async function AttachmentPanel({ target, canWriteAsset }: {
   const canWrite = target.assetId && canWriteAsset !== undefined ? canWriteAsset : canWriteAttachment(ctx, scope)
   const canDelete = canDeleteAttachment(ctx, scope)
 
+  const title = target.contractId ? ko.attachContractTitle : ko.attachTitle
+  // 0건이면 빈 목록 · 안내 대신 "첨부자료 0건" 과 올리기를 한 줄에(13-119, 리뷰 R-47) — 처리할 길(올리기)은 남기고 빈 칸만 뺀다
+  if (rows.length === 0) {
+    return (
+      <div className="card attachments attachments--none">
+        <h2>{ko.attachNone(title)}</h2>
+        {canWrite && <AttachmentUpload target={target} />}
+        {canWrite && <span className="form-help">{ko.attachHelp}</span>}
+      </div>
+    )
+  }
+
   return (
     <div className="card attachments">
-      <h2>{target.contractId ? ko.attachContractTitle : ko.attachTitle} <span className="count">{rows.length}</span></h2>
-      {rows.length === 0 ? <p className="empty">{ko.attachEmpty}</p> : (
+      <h2>{title} <span className="count">{rows.length}</span></h2>
+      {(
         <ul className="attachments__list">
           {rows.map((r) => (
             <li key={r.id}>

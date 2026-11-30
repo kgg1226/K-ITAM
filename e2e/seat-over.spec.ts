@@ -203,6 +203,8 @@ test('임직원 상세의 라이선스 부여 — 넘는 소프트웨어마다 �
   const p = await person(page, tag, 2)
 
   await page.goto(`/ko/people/${p.id}?tab=licenses`)
+  // 라이선스 부여는 평소 접혀 있다 — "라이선스 부여" 단추를 눌러 펼친다(13-119, 리뷰 R-47)
+  await page.locator('.person-grant > summary').click()
   const grant = page.getByRole('region', { name: /라이선스 부여/ })
   await grant.getByRole('searchbox').fill(`E2E 초과 부여 ${tag}`)
   for (const n of names) await grant.getByRole('checkbox', { name: n }).check()
