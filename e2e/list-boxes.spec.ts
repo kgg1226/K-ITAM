@@ -78,7 +78,8 @@ test('390px — 고르기 칸은 "거르기 n" 으로 접히고, 고른 조건�
 
   await page.goto('/ko/assets')
   const fold = page.locator('.filter-fold')
-  const toggle = fold.locator('summary')
+  // 체크 펼침 목록도 `<details>` 라 바로 아래 단추만 잡는다
+  const toggle = fold.locator('> summary')
   await expect(toggle).toBeVisible()
   await expect(toggle).toHaveText('거르기')
   await expect(fold).not.toHaveAttribute('open', '')
@@ -93,7 +94,7 @@ test('390px — 고르기 칸은 "거르기 n" 으로 접히고, 고른 조건�
   // 고른 조건이 있으면 처음부터 펼친다 — 걸린 조건이 숨지 않게. 단추 글에 고른 칸 수(읽기 프로그램에는 "고른 조건 1개")
   await page.goto('/ko/assets?warranty=month')
   await expect(page.locator('.filter-fold')).toHaveAttribute('open', '')
-  await expect(page.locator('.filter-fold summary')).toHaveAccessibleName(/거르기\s*고른 조건 1개/)
+  await expect(page.locator('.filter-fold > summary')).toHaveAccessibleName(/거르기\s*고른 조건 1개/)
   await expect(page.locator('#warranty')).toBeVisible()
   await expect(page.locator('#warranty')).toHaveValue('month')
   expect(await overflowsX(page)).toBe(false)
@@ -144,7 +145,8 @@ test('권한 없이 ?new=1 — 임직원 추가 · 속성 추가 칸과 주 단�
   await user.fill('#new', next)
   await user.fill('#again', next)
   await user.click('button[type=submit]')
-  await user.waitForSelector('aside nav a', { timeout: 20_000 })
+  // 비밀번호 변경 화면에도 메뉴가 보인다 — 메뉴만으로는 넘어갔는지 알 수 없다(07-pitfalls 47). 주소로 본다
+  await user.waitForURL((u) => !u.pathname.includes('/password'), { timeout: 20_000 })
 
   const people = await user.goto('/ko/people?new=1')
   expect(people?.status()).toBe(200)
