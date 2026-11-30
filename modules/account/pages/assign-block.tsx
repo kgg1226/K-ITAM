@@ -9,10 +9,13 @@ import type { AssignChoicesDto, JobRolePickDto } from '../dto'
 import { ko } from '../locales/ko'
 import { sendAssign } from './assign-send'
 import { JobRolePick } from './job-role-pick'
-import { SeatOverBox, useSeatAsk } from './seat-over-box'
+import { SeatOverBox, seatOverCost, useSeatAsk, type PlanPriceOpt } from './seat-over-box'
 
-/** 고를 플랜 — 좌석 수(`used` · `seatTotal`)는 이 사람에게 보일 때만 온다(`software.seats`). 없으면 넘는지를 미리 알 수 없다 */
-type Opt = { id: string; name: string; used?: number; seatTotal?: number | null }
+/**
+ * 고를 플랜 — 좌석 수(`used` · `seatTotal`)는 이 사람에게 보일 때만 온다(`software.seats`). 없으면 넘는지를 미리 알 수 없다.
+ * 단가(`unitPrice` · `unitPriceMonths` · `currency`)는 `software.planPrice` 가 보일 때만 — 경고 상자의 비용 문장에 쓴다(13-88)
+ */
+type Opt = { id: string; name: string; used?: number; seatTotal?: number | null } & PlanPriceOpt
 
 /**
  * 계정 할당. **여러 사람에게 한 번에 붙일 수 있다** — screens.md 의 일괄 할당이다.
@@ -268,6 +271,9 @@ export function AssignBlock({
           lines={[{
             key: plan.id, name: plan.name, ...over,
             fixHref: choices.canEditPlan ? planEditHref(locale, softwareId, plan.id) : undefined,
+            cost: plan.used !== undefined && plan.seatTotal !== undefined
+              ? seatOverCost({ ...plan, used: plan.used, seatTotal: plan.seatTotal }, consumesSeat ? picked.length : 0)
+              : undefined,
           }]}
           busy={busy}
           onCancel={() => { backToSubmit.current = true; setAsked(false) }}

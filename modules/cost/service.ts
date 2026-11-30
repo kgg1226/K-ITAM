@@ -1326,6 +1326,55 @@ export async function getTargetCosts(
   return out
 }
 
+/**
+ * 소프트웨어 상세의 플랜 단가 비용(03-flows 13 "플랜 단가로 세는 비용", screens "소프트웨어 상세", 리뷰 R-38) — 이번 달.
+ * - `plans` — 단가 플랜마다 "좌석 n석 × 월 x" 와 그 곱(원화 · 환율 없으면 `null`). 단가 없는 플랜은 없다(화면 "계약으로 셈").
+ * - `contracts` — 단가 플랜에 덮인 계약마다 "계약 ₩a · 단가로 센 값 ₩b · 차이 ₩c"(13-122). a 는 그 계약의 이번 달 월 환산, b 는 덮인 단가 플랜의 합.
+ * - `unpricedCovered` — 단가 플랜과 함께 소프트웨어 전체 계약에 덮인 **단가 없는 플랜**의 이름(경고 "단가 없는 플랜(이름)의 비용이 빠집니다").
+ * `cost.amount` 가 있어야 한다(금액이다).
+ */
+export async function getSoftwarePlanCosts(
+  ctx: Ctx,
+  softwareId: string,
+  plans: readonly { id: string; name: string | null }[],
+  today = kstToday(),
+): Promise<{
+  plans: Record<string, { seats: number; unitMonthly: string; currency: string; krw: string | null }>
+  contracts: Record<string, { contractKrw: string; planKrw: string; diffKrw: string }>
+  unpricedCovered: string[]
+}> {
+  requireAmount(ctx)
+  const period = monthOf(today)
+  const pcs = await planCosts(ctx, period, period, [softwareId], today)
+  const out: Awaited<ReturnType<typeof getSoftwarePlanCosts>> = { plans: {}, contracts: {}, unpricedCovered: [] }
+  const priced = new Map<string, bigint | null>()
+  for (const x of pcs) {
+    const v = x.byMonth.get(period)
+    if (!v) continue
+    priced.set(x.plan.planId, v.krw)
+    out.plans[x.plan.planId] = { seats: v.seats, unitMonthly: v.unitMonthly, currency: v.currency, krw: v.krw === null ? null : v.krw.toString() }
+  }
+  if (priced.size === 0) return out
+  const targets = await prisma.contractTarget.findMany({
+    where: { softwareId },
+    select: {
+      contractId: true, planId: true,
+      contract: { select: { accruals: { where: { period }, select: { amountKrw: true } }, terminatedAt: true, archivedAt: true } },
+    },
+  })
+  let wholeCovered = false
+  for (const t of targets) {
+    const covers = t.planId ? (priced.has(t.planId) ? [t.planId] : []) : [...priced.keys()]
+    if (covers.length === 0) continue
+    if (!t.planId) wholeCovered = true
+    const contractKrw = t.contract.accruals.reduce((a, r) => a + BigInt(r.amountKrw.toFixed(0)), 0n)
+    const planKrw = covers.reduce((a, id) => a + (priced.get(id) ?? 0n), 0n)
+    out.contracts[t.contractId] = { contractKrw: contractKrw.toString(), planKrw: planKrw.toString(), diffKrw: (contractKrw - planKrw).toString() }
+  }
+  if (wholeCovered) out.unpricedCovered = plans.filter((p) => !priced.has(p.id)).map((p) => p.name ?? '—')
+  return out
+}
+
 // ── 월간 내보내기 (단계 8) — evidence 가 reads 로 쓴다 ──
 
 /**

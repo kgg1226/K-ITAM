@@ -2382,6 +2382,8 @@ async function grantChoices(
         free: p.seatTotal === undefined || p.seatTotal === null || p.used === undefined ? null : Math.max(0, p.seatTotal - p.used),
         // 좌석 초과 경고 상자가 쓰는 수 — 좌석이 숨김이면 오지 않는다(13-91)
         ...(p.seatTotal !== undefined && p.used !== undefined ? { used: p.used, seatTotal: p.seatTotal } : {}),
+        // 비용 문장의 단가 — `software.planPrice` 가 숨김이면 listSoftware 가 이미 뺐다(13-88, 리뷰 R-38)
+        ...(p.unitPrice !== undefined ? { unitPrice: p.unitPrice, unitPriceMonths: p.unitPriceMonths ?? null, currency: p.currency } : {}),
       })),
     })),
     defaults: Object.fromEntries(defaults.map((d) => {
