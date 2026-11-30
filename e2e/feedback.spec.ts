@@ -1,0 +1,178 @@
+import { expect, test, type Page } from '@playwright/test'
+import { overflowsX, watchErrors } from './helpers'
+
+/**
+ * 의견 보내기 · 의견함(03-flows 24, 03-decisions 13-71 · 13-75 · 13-111 ~ 13-115, 리뷰 R-46)을 **화면으로** 본다.
+ * 시험 계정은 최고 관리자라 의견함이 열린다(다른 사람의 404 · 권한은 DB 시험이 본다). 서버는 `FEEDBACK_REPO` 를 예시 저장소로 띄운다
+ * (verify.md "화면 왕복"). GitHub 로 실제로 나가지 않게 github.com 요청은 이 시험 안에서 가짜로 답한다.
+ */
+
+const REPO = process.env.E2E_FEEDBACK_REPO ?? 'example-owner/example-repo'
+
+async function openDialog(page: Page) {
+  await page.getByRole('button', { name: '의견 보내기' }).click()
+  const dlg = page.getByRole('dialog', { name: '의견 보내기' })
+  await expect(dlg).toBeVisible()
+  return dlg
+}
+
+async function sendOne(page: Page, input: { kind: string; title: string; happened: string; expected?: string }) {
+  const dlg = await openDialog(page)
+  await dlg.getByRole('radio', { name: input.kind, exact: true }).check()
+  await dlg.getByRole('textbox', { name: '제목' }).fill(input.title)
+  await dlg.getByRole('textbox', { name: '무엇이 일어났는지' }).fill(input.happened)
+  if (input.expected) await dlg.getByRole('textbox', { name: /어떻게 되어야 하는지/ }).fill(input.expected)
+  await dlg.getByRole('button', { name: '보내기' }).click()
+  const done = dlg.getByRole('status')
+  await expect(done).toContainText(/보냈습니다 — 의견 #\d+/)
+  const no = Number(/#(\d+)/.exec((await done.textContent()) ?? '')![1])
+  await dlg.getByRole('button', { name: '닫기' }).click()
+  await expect(dlg).toBeHidden()
+  return no
+}
+
+test('머리의 의견 보내기 — 보던 화면 위의 창, 화면 경로가 미리 들고, Esc 로 닫아도 적던 글이 남고 초점은 단추로 돌아온다', async ({ page }) => {
+  const errors = watchErrors(page)
+  await page.goto('/ko/software?q=x#top')
+  // 단추는 프로필 바로 왼쪽(13-71)
+  const send = page.getByRole('button', { name: '의견 보내기' })
+  const order = await page.locator('.top__tools').evaluate((el) => [...el.querySelectorAll('button')].map((b) => b.textContent?.trim() ?? ''))
+  expect(order.indexOf('의견 보내기')).toBeGreaterThan(-1)
+  expect(order.indexOf('의견 보내기')).toBe(order.findIndex((t) => t.includes('최고 관리자')) - 1)
+
+  const dlg = await openDialog(page)
+  await expect(dlg.getByRole('group', { name: '종류' }).getByRole('radio')).toHaveCount(4)
+  await expect(dlg.getByRole('radio', { name: '버그', exact: true })).toBeChecked()
+  await expect(dlg).toContainText('결함 — 기능이나 흐름이 업무에 맞지 않음')
+  // 질의 문자열 · # 뒤 · 언어 앞머리는 싣지 않는다
+  await expect(dlg.getByRole('textbox', { name: '어느 화면 이야기인지' })).toHaveValue('/software')
+  await expect(dlg.getByRole('textbox', { name: '제목' })).toBeFocused()
+  await dlg.getByRole('textbox', { name: '제목' }).fill('적다 만 글')
+  await page.keyboard.press('Escape')
+  await expect(dlg).toBeHidden()
+  await expect(send).toBeFocused()
+  await send.click()
+  await expect(dlg.getByRole('textbox', { name: '제목' })).toHaveValue('적다 만 글')
+  // × 로 화면 경로를 지운다
+  await dlg.getByRole('button', { name: '화면 경로 지우기' }).click()
+  await expect(dlg.getByRole('textbox', { name: '어느 화면 이야기인지' })).toHaveValue('')
+  await dlg.getByRole('button', { name: '취소' }).click()
+  await expect(dlg).toBeHidden()
+  expect(errors).toEqual([])
+})
+
+test('의견함 — 보낸 의견이 접수로 들고, 반려는 사유가 있어야 저장되고, 목록은 직무 · 상세는 이름', async ({ page }) => {
+  const errors = watchErrors(page)
+  const tag = Date.now().toString(36)
+  await page.goto('/ko/assets')
+  const no = await sendOne(page, { kind: '결함', title: `E2E 결함 ${tag}`, happened: '흐름이 맞지 않습니다.' })
+
+  // 프로필 메뉴 "의견함"(관리자 설정 옆)
+  await page.locator('.top__me').click()
+  await page.getByRole('navigation', { name: '내 메뉴' }).getByRole('link', { name: '의견함' }).click()
+  await expect(page).toHaveURL(/\/ko\/feedback$/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('의견함')
+  await expect(page.locator('.top__crumb')).toHaveText('의견함')
+  const filters = page.getByRole('navigation', { name: '상태로 거르기' })
+  await expect(filters.getByRole('link')).toHaveText([/^전체/, /^접수/, /^검토 중/, /^Git 작업 등록/, /^닫힘/])
+
+  const row = page.locator('.fb-table tbody tr').filter({ hasText: `E2E 결함 ${tag}` })
+  await expect(row.locator('td').nth(0)).toHaveText('결함')
+  // 목록의 적은 사람 칸은 직무만 — 이름(시험 계정의 이름 admin)은 상세에만(13-114)
+  await expect(row.locator('td').nth(2)).not.toContainText('admin')
+  await expect(row.locator('.tag')).toHaveText('접수')
+  await row.getByRole('link', { name: `E2E 결함 ${tag}` }).click()
+  await expect(page).toHaveURL(/\/ko\/feedback\?id=[0-9a-f-]{36}$/)
+  const detail = page.locator('.fb-detail')
+  await expect(detail).toContainText(`의견 #${no}`)
+  await expect(detail).toContainText('/assets')
+  await expect(detail.locator('.fb-detail__meta')).toContainText(/적은 사람 admin\(/)
+
+  // 반려 — 사유가 비면 브라우저가 막고, 적으면 저장된다
+  await detail.getByRole('combobox', { name: '상태' }).selectOption({ label: '반려' })
+  const reason = detail.getByRole('textbox', { name: '반려 사유' })
+  await expect(reason).toBeVisible()
+  await detail.getByRole('button', { name: '저장', exact: true }).click()
+  await expect(reason).toHaveJSProperty('validity.valueMissing', true)
+  await reason.fill('이번 범위가 아닙니다')
+  await detail.getByRole('button', { name: '저장', exact: true }).click()
+  await expect(row.locator('.tag')).toHaveText('반려')
+  await filters.getByRole('link', { name: /^닫힘/ }).click()
+  await expect(page.locator('.fb-table tbody tr').filter({ hasText: `E2E 결함 ${tag}` })).toHaveCount(1)
+  expect(errors).toEqual([])
+})
+
+test('Git 작업 — 서버가 거른 미리보기("n곳을 가렸습니다"), 확인하면 새 창 주소에도 이름 · 이메일이 없고, 상태와 이슈 주소가 붙는다', async ({ page, context }) => {
+  // github.com 으로 나가지 않는다 — 새 창이 받는 주소만 본다
+  await context.route('https://github.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/plain', body: 'stub' }))
+  const tag = Date.now().toString(36)
+  await page.goto('/ko/costs')
+  await sendOne(page, {
+    kind: '버그', title: `E2E 버그 ${tag} — admin 계정`,
+    happened: '연락은 admin@asset-ledger.local 로 주십시오.', expected: '월 환산이 나와야 합니다.',
+  })
+  await page.goto('/ko/feedback')
+  await page.locator('.fb-table tbody tr').filter({ hasText: `E2E 버그 ${tag}` }).getByRole('link').click()
+  const detail = page.locator('.fb-detail')
+  await detail.getByRole('button', { name: 'Git 작업으로 등록' }).click()
+
+  const preview = page.locator('.fb-preview')
+  await expect(preview.getByRole('heading')).toHaveText('공개 저장소에 그대로 올라갑니다 — 올리기 전에 여기서 고치십시오')
+  const title = preview.getByRole('textbox', { name: '이슈 제목' })
+  await expect(title).toHaveValue(/^\[의견 #\d+\] E2E 버그 .+ — \[이름\] 계정$/)
+  const body = preview.getByRole('textbox', { name: '이슈 본문' })
+  await expect(body).toHaveValue(/## 화면\n\/costs\n\n## 무엇이 일어났는지\n연락은 \[이메일\] 로 주십시오\./)
+  await expect(body).toHaveValue(/— 원장 의견 #\d+ · 적은 사람 직무: /)
+  await expect(preview).toContainText('2곳을 가렸습니다.')
+  await expect(preview.locator('.tag')).toHaveText(['from-ledger', 'bug'])
+
+  // 미리보기에서 이메일을 되살려도 확인 때 서버가 다시 가린다
+  await body.fill(`${await body.inputValue()}\n추가: admin@asset-ledger.local`)
+  const [popup] = await Promise.all([page.waitForEvent('popup'), preview.getByRole('button', { name: /확인하고 GitHub 열기/ }).click()])
+  const u = new URL(popup.url())
+  expect(`${u.origin}${u.pathname}`).toBe(`https://github.com/${REPO}/issues/new`)
+  expect(u.searchParams.get('title')).toMatch(/^\[의견 #\d+\] E2E 버그/)
+  expect(u.searchParams.get('body')).not.toContain('admin@asset-ledger.local')
+  expect(u.searchParams.get('labels')).toBe('from-ledger,bug')
+  await popup.close()
+
+  const row = page.locator('.fb-table tbody tr').filter({ hasText: `E2E 버그 ${tag}` })
+  await expect(row.locator('.tag').first()).toHaveText('Git 작업 등록')
+  await expect(row).toContainText('이슈 주소 없음')
+  await expect(detail.getByRole('link', { name: /GitHub 새 이슈 화면 열기/ })).toHaveAttribute('rel', 'noopener noreferrer')
+
+  // 이슈 주소 — 다른 저장소는 막고, 그 저장소의 번호는 #번호 링크로
+  const issue = detail.getByRole('textbox', { name: '이슈 주소' })
+  await issue.fill('https://github.com/other/repo/issues/9')
+  await detail.getByRole('button', { name: '이슈 주소 저장' }).click()
+  await expect(detail.getByRole('alert')).toContainText(`https://github.com/${REPO}/issues/<번호>`)
+  await issue.fill(`https://github.com/${REPO}/issues/12`)
+  await detail.getByRole('button', { name: '이슈 주소 저장' }).click()
+  await expect(row.getByRole('link', { name: '#12' })).toHaveAttribute('href', `https://github.com/${REPO}/issues/12`)
+  await expect(row).not.toContainText('이슈 주소 없음')
+})
+
+test('보안 의견 — 공개 이슈 단추가 없고 GitHub 칸은 "비공개"(13-75 · 13-115)', async ({ page }) => {
+  const tag = Date.now().toString(36)
+  await page.goto('/ko')
+  await sendOne(page, { kind: '보안', title: `E2E 보안 ${tag}`, happened: '다른 조직 사람의 이메일이 보입니다.' })
+  await page.goto('/ko/feedback')
+  const row = page.locator('.fb-table tbody tr').filter({ hasText: `E2E 보안 ${tag}` })
+  await expect(row.locator('td').nth(0)).toHaveText('보안')
+  await expect(row).toContainText('비공개')
+  await row.getByRole('link').click()
+  const detail = page.locator('.fb-detail')
+  await expect(detail).toContainText('저장소가 공개되면 비공개 보안 권고로 등록합니다.')
+  await expect(detail.getByRole('button', { name: 'Git 작업으로 등록' })).toHaveCount(0)
+  await expect(detail.getByRole('textbox', { name: '이슈 주소' })).toHaveCount(0)
+  await expect(detail.getByRole('combobox', { name: '상태' }).locator('option')).toHaveText(['접수', '검토 중', '완료', '반려'])
+})
+
+test('390px — 창과 의견함이 옆으로 밀리지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/ko/feedback')
+  expect(await overflowsX(page), '의견함').toBe(false)
+  const dlg = await openDialog(page)
+  const fits = await dlg.evaluate((el) => el.getBoundingClientRect().right <= window.innerWidth && el.scrollWidth <= el.clientWidth)
+  expect(fits, '창이 화면 밖으로 나간다').toBe(true)
+})

@@ -2822,3 +2822,89 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .work-legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
 .changes__what { font-weight: 600; color: var(--tx); }
 .asset-history__what { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* ── 의견 보내기 · 의견함 (리뷰 R-46, screens "의견", 그림 U8) ─────────────── */
+/* 머리 자리(top.actions)의 조각 상자는 칸을 만들지 않는다 — 단추가 종 버튼과 프로필 사이에 바로 선다 */
+.top .panel[data-place="top.actions"] { display: contents; }
+.top__send { height: 34px; }
+
+/* 창 — 네이티브 <dialog> 를 showModal() 로 연다(Modern Web Guidance `dialog`). 바탕 스크롤은 overscroll 로 막는다 */
+.fb-dialog {
+  width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 20px 22px;
+  border: 1px solid var(--bd); border-radius: 12px; background: var(--bg); color: var(--tx); box-shadow: 0 12px 32px var(--shadow);
+}
+.fb-dialog:modal { overscroll-behavior: contain; }
+.fb-dialog::backdrop { background: color-mix(in srgb, var(--bg) 72%, transparent); overflow: hidden; overscroll-behavior: contain; }
+.fb-dialog__title { margin: 0 0 14px; font-size: 16px; font-weight: 700; }
+.fb-dialog__form { display: grid; gap: 14px; }
+.fb-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.fb-dialog__done { display: grid; gap: 12px; }
+
+/* 종류 — 라디오 넷을 이은 칸(그림 U8 ⑧). 고른 칸은 바탕 · 굵기 · 테두리가 함께 바뀐다(색만으로 알리지 않는다) */
+.fb-kind { margin: 0; padding: 0; border: 0; min-width: 0; }
+.fb-kind legend { padding: 0; margin-bottom: 6px; font-size: 12.5px; font-weight: 600; color: var(--tx2); }
+.fb-kind__seg { display: flex; flex-wrap: wrap; border: 1px solid var(--bd2); border-radius: 8px; overflow: hidden; width: fit-content; max-width: 100%; }
+.fb-kind__opt { position: relative; display: inline-flex; align-items: center; padding: 0 14px; height: 34px; font-size: 13px; color: var(--tx2); cursor: pointer; border-right: 1px solid var(--bd2); }
+.fb-kind__opt:last-child { border-right: 0; }
+.fb-kind__opt input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.fb-kind__opt.is-on { background: var(--a700); color: var(--on-a); font-weight: 600; }
+.fb-kind__opt:has(input:focus-visible) { outline: 2px solid var(--a700); outline-offset: 2px; z-index: 1; }
+
+.fb-field { display: grid; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--tx2); }
+.fb-field small { font-weight: 400; color: var(--tx3); }
+.fb-field input, .fb-field textarea, .fb-screen input, .fb-detail__row input, .fb-detail__row select {
+  width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--bd2); border-radius: 6px;
+  background: var(--bg); color: var(--tx); font: inherit; font-size: 13px; font-weight: 400;
+}
+.fb-field textarea { resize: vertical; line-height: 1.6; }
+.fb-field__tag { margin-left: 6px; vertical-align: middle; }
+.fb-screen { position: relative; display: flex; }
+.fb-screen input { padding-right: 34px; font-family: var(--mono); }
+.fb-screen__clear {
+  position: absolute; right: 4px; top: 50%; translate: 0 -50%; width: 26px; height: 26px;
+  border: 0; border-radius: 4px; background: transparent; color: var(--tx3); cursor: pointer; font-size: 16px;
+}
+.fb-screen__clear:hover { background: var(--hover); color: var(--tx); }
+
+/* 의견함 */
+.feedback { max-width: 1200px; }
+.fb-empty { margin: 16px 0; }
+.fb-table-wrap { overflow-x: auto; margin: 12px 0 20px; }
+.fb-table { width: 100%; min-width: 720px; border-collapse: collapse; }
+.fb-table th { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--bd); font-size: 11.5px; font-weight: 600; color: var(--tx3); white-space: nowrap; }
+.fb-table td { padding: 10px; border-bottom: 1px solid var(--bd); font-size: 13px; vertical-align: middle; }
+.fb-table tbody tr:hover { background: var(--hover); }
+.fb-table tr.is-picked { background: var(--sel); }
+.fb-table__kind { white-space: nowrap; color: var(--tx2); }
+.fb-table__kind--security { color: var(--red); font-weight: 600; }
+.fb-table__title a { color: var(--tx); font-weight: 600; text-decoration: none; }
+.fb-table__title a:hover, .fb-table__title a:focus-visible { text-decoration: underline; }
+.fb-table__date { white-space: nowrap; font-family: var(--mono); font-size: 12.5px; color: var(--tx2); }
+
+.fb-detail { padding: 20px; margin-bottom: 20px; display: grid; gap: 14px; }
+.fb-detail__head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.fb-detail__head h2 { margin: 0; font-size: 16px; }
+.fb-detail__meta { margin: 0; font-size: 12.5px; color: var(--tx3); }
+.fb-detail__kind--security { color: var(--red); font-weight: 600; }
+.fb-detail__body { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; font-size: 13px; }
+.fb-detail__body dt { color: var(--tx3); font-size: 12.5px; }
+.fb-detail__body dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.fb-detail__text { white-space: pre-wrap; }
+.fb-detail__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px 24px; }
+.fb-detail__status, .fb-detail__issue { display: grid; gap: 6px; align-content: start; font-size: 12.5px; }
+.fb-detail__status > label, .fb-detail__issue > label, .fb-detail__git h3 { font-size: 12.5px; font-weight: 600; color: var(--tx2); margin: 0; }
+.fb-detail__git { display: grid; gap: 6px; align-content: start; justify-items: start; }
+.fb-detail__row { display: flex; gap: 8px; align-items: center; }
+.fb-detail__note { margin: 0; font-size: 13px; color: var(--tx2); }
+@media (max-width: 540px) {
+  .fb-detail__body { grid-template-columns: 1fr; }
+  .fb-detail__body dt { margin-top: 4px; }
+  .fb-detail__row { flex-wrap: wrap; }
+}
+
+/* 미리보기 — 공개 저장소에 그대로 올라간다(그림 U8 ⑥). 노란 상자 */
+.fb-preview { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--amber); border-radius: 10px; background: var(--amberF); }
+.fb-preview h3 { margin: 0; font-size: 13.5px; color: var(--amber); }
+.fb-preview .fb-field textarea { font-family: var(--mono); font-size: 12.5px; }
+.fb-preview__labels { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; color: var(--tx2); }
+.fb-preview__hidden { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--tx); }

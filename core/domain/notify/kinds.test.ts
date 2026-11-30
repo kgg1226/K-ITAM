@@ -4,9 +4,9 @@ import { canReceive } from '../auth/policy'
 import { ASSET_MANAGER, asCtx, asSuper, asUser } from '@/tests/ctx'
 
 describe('알림 종류(03-flows 17)', () => {
-  it('앱이 만드는 알림은 13종이다 — 단계 U-5 에서 할당·해제 요청 · 관리 책임자 처리 내역 · 관리 책임 이관 요청을 더했다', () => {
-    expect(NOTIFY_KINDS).toHaveLength(13)
-    expect(new Set(NOTIFY_KINDS).size).toBe(13)
+  it('앱이 만드는 알림은 16종이다 — 단계 U-5 에서 할당·해제 요청 · 관리 책임자 처리 내역 · 관리 책임 이관 요청을, 리뷰 R-46 에서 의견 셋을 더했다', () => {
+    expect(NOTIFY_KINDS).toHaveLength(16)
+    expect(new Set(NOTIFY_KINDS).size).toBe(16)
   })
 
   it('목록 밖의 종류는 종류가 아니다', () => {
@@ -54,14 +54,18 @@ describe('받을 수 있는 사람 — 볼 권한이 있는 사람만(E-3, 2026-
     for (const k of NOTIFY_KINDS) expect(canReceive(asUser('u'), k), k).toBe(false)
   })
 
-  it('최고 관리자는 받는 계정으로 고를 수 있는 모든 종류를 받을 수 있다 — 지정된 사람에게만 가는 이관 요청은 아무도 고르지 않는다', () => {
-    for (const k of NOTIFY_KINDS) expect(canReceive(asSuper('u'), k), k).toBe(k !== 'MANAGER_TRANSFER')
+  it('최고 관리자는 받는 계정으로 고를 수 있는 모든 종류를 받을 수 있다 — 지정된 사람 · 적은 사람에게만 가는 종류는 아무도 고르지 않는다', () => {
+    // 이관 요청은 지정된 사람, 의견 처리는 의견을 적은 로그인 계정에게만 간다(03-decisions 8-3 · 13-113)
+    for (const k of NOTIFY_KINDS) expect(canReceive(asSuper('u'), k), k).toBe(k !== 'MANAGER_TRANSFER' && k !== 'FEEDBACK_STATUS')
   })
 
   it('자산 담당자 기본값은 옛 ADMIN 과 같은 종류를 받는다 — IP 자동 차단 · 새 기기 로그인 · 보유기간 경과만 못 받는다', () => {
     const operatorOnly = NOTIFY_KINDS.filter((k) => !canReceive(asCtx('u', ASSET_MANAGER), k))
-    // 관리 책임자 처리 내역은 최고 관리자 전원, 이관 요청은 지정된 사람만 받는다(03-flows 17 — 단계 U-5)
-    expect(operatorOnly).toEqual(['IP_BLOCKED', 'NEW_DEVICE', 'PERSON_RETENTION', 'MANAGER_ACTION', 'MANAGER_TRANSFER'])
+    // 관리 책임자 처리 내역은 최고 관리자 전원, 이관 요청은 지정된 사람만 받는다(03-flows 17 — 단계 U-5).
+    // 의견 알림 셋은 최고 관리자 · 최고 관리자 전원 · 적은 사람이다(03-decisions 13-112 · 13-113, 리뷰 R-46)
+    expect(operatorOnly).toEqual([
+      'IP_BLOCKED', 'NEW_DEVICE', 'PERSON_RETENTION', 'MANAGER_ACTION', 'MANAGER_TRANSFER', 'FEEDBACK_NEW', 'FEEDBACK_SECURITY', 'FEEDBACK_STATUS',
+    ])
   })
 })
 

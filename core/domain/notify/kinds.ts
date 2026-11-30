@@ -1,7 +1,7 @@
 // 알림 종류와 Slack 으로 가는 글. 순수 함수만 둔다 — 외부 라이브러리를 import 하지 않는다(절대 규칙 5).
 // 정본은 docs/design/03-flows.md 17 "알림" 의 표다.
 
-/** 앱이 만드는 알림 13종(03-flows 17). `notify()` 는 이 가운데 하나만 받는다 — 목록 밖의 종류는 타입 검사가 막는다. */
+/** 앱이 만드는 알림 16종(03-flows 17 — 의견 셋은 2026-12-01 리뷰 R-46). `notify()` 는 이 가운데 하나만 받는다 — 목록 밖의 종류는 타입 검사가 막는다. */
 export const NOTIFY_KINDS = [
   'LOST_REPORTED',
   'WIPE_REQUIRED',
@@ -16,6 +16,9 @@ export const NOTIFY_KINDS = [
   'ACCOUNT_REQUEST',
   'MANAGER_ACTION',
   'MANAGER_TRANSFER',
+  'FEEDBACK_NEW',
+  'FEEDBACK_SECURITY',
+  'FEEDBACK_STATUS',
 ] as const
 
 export type NotifyKind = (typeof NOTIFY_KINDS)[number]
@@ -43,7 +46,7 @@ export function isTaskKind(kind: string): kind is NotifyTaskKind {
   return (NOTIFY_TASK_KINDS as readonly string[]).includes(kind)
 }
 
-/** 알리기만 하는 7종 — 읽으면 처리 완료다. */
+/** 알리기만 하는 종류(지금 10종) — 읽으면 처리 완료다. */
 export const NOTIFY_INFO_KINDS: readonly NotifyKind[] = NOTIFY_KINDS.filter((k) => !isTaskKind(k))
 
 /** 알림의 발송 경로. `SYSTEM` 은 알림함으로 끝나고, `SLACK` 은 Slack 으로도 알린다(02-data-model notification_log). */

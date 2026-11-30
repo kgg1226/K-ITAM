@@ -1,0 +1,220 @@
+// 의견 보내기 · 의견함(03-flows 24, 03-decisions 13-71 · 13-75 · 13-111 ~ 13-115, 리뷰 R-46). DB 를 쓰는 시험이다.
+// 시험은 층 검사의 예외라 다른 모듈의 service 와 표를 직접 써서 밑자료를 만든다. 이름 · 이메일 · 번호는 모두 지어낸 것이다.
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { prisma } from '@/core/infra/db'
+import { cleanDb } from '@/tests/db/clean'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
+import { registerAsset } from '@/modules/lifecycle/service'
+import { createPerson } from '@/modules/directory/service'
+import {
+  createFeedback, getFeedback, getFeedbackInbox, getFeedbackIssuePreview, registerFeedbackIssue, updateFeedbackIssue, updateFeedbackStatus,
+} from '../service'
+import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
+
+const tag = `r46-${Date.now().toString(36)}`
+const admin: Ctx = asCtx(`${tag}-ad`, OLD_ADMIN)
+const su: Ctx = asSuper(`${tag}-su`)
+const REPO = 'example-owner/example-repo'
+const repoBefore = process.env.FEEDBACK_REPO
+
+async function users() {
+  await prisma.user.create({ data: { id: `${tag}-su`, name: '최고관', email: `${tag}-root@example.com`, role: 'SUPERADMIN' } })
+  await prisma.user.create({ data: { id: `${tag}-w`, name: '한지우', email: `${tag}-writer@example.com`, role: 'USER' } })
+}
+
+/** 적은 사람 — 직무가 있는 임직원과 이어진 로그인 계정 */
+async function writer(): Promise<Ctx> {
+  const role = await prisma.jobRole.create({ data: { name: `인사 담당 ${tag}` } })
+  const p = await createPerson(admin, { email: `${tag}-jiwoo@example.com`, name: '한지우', orgId: null, jobRoleId: role.id })
+  return asUser(`${tag}-w`, p.id)
+}
+
+const send = (ctx: Ctx, over: Partial<Parameters<typeof createFeedback>[1]> = {}) =>
+  createFeedback(ctx, { kind: 'BUG', title: '대시보드 월 환산이 ₩0', happened: '계약을 넣었는데 ₩0 입니다.', expected: null, screenPath: '/ko/dashboard?x=1', ...over })
+
+const inboxOf = (userId: string) =>
+  prisma.notificationInbox.findMany({ where: { userId }, select: { notification: { select: { kind: true, title: true, body: true, href: true } } } })
+
+beforeEach(async () => {
+  await cleanDb()
+  await prisma.user.deleteMany({ where: { id: { startsWith: tag } } })
+  await prisma.jobRole.deleteMany({ where: { name: { endsWith: tag } } })
+  await users()
+})
+afterEach(() => {
+  if (repoBefore === undefined) delete process.env.FEEDBACK_REPO
+  else process.env.FEEDBACK_REPO = repoBefore
+})
+afterAll(async () => {
+  await cleanDb()
+  await prisma.user.deleteMany({ where: { id: { startsWith: tag } } })
+  await prisma.jobRole.deleteMany({ where: { name: { endsWith: tag } } })
+  await prisma.$disconnect()
+})
+
+describe('보내기 — 로그인한 누구나(03-flows 24)', () => {
+  it('접수로 한 줄 · 적은 때의 직무 · 다듬은 화면 경로 · 변경 이력에는 글을 싣지 않는다', async () => {
+    const w = await writer()
+    const { id, no } = await send(w)
+    const row = await prisma.feedback.findUniqueOrThrow({ where: { id } })
+    expect(row).toMatchObject({ no, status: 'RECEIVED', writerUserId: w.userId, writerJob: `인사 담당 ${tag}`, screenPath: '/dashboard', rejectReason: null })
+    const log = await prisma.changeLog.findFirstOrThrow({ where: { entity: 'feedback', entityId: id } })
+    expect(log).toMatchObject({ type: 'FEEDBACK_SUBMITTED', label: `의견 #${no}`, action: 'CREATE', actorId: w.userId })
+    expect(JSON.stringify(log.after)).not.toContain('₩0')
+  })
+
+  it('새 의견 알림은 최고 관리자에게 — 본문은 종류 · 번호만, 누르면 그 의견', async () => {
+    const { id, no } = await send(await writer())
+    const got = (await inboxOf(`${tag}-su`)).map((r) => r.notification)
+    expect(got).toEqual([{ kind: 'FEEDBACK_NEW', title: `새 의견 #${no} — 버그`, body: expect.any(String), href: `/feedback?id=${id}` }])
+    expect(got[0]!.body).not.toContain('대시보드')
+    expect(await inboxOf(`${tag}-w`)).toEqual([])
+  })
+
+  it('보안 의견은 FEEDBACK_SECURITY — 최고 관리자 전원', async () => {
+    const { no } = await send(asUser(`${tag}-w`), { kind: 'SECURITY', title: '다른 조직 이메일이 보입니다' })
+    expect((await inboxOf(`${tag}-su`)).map((r) => [r.notification.kind, r.notification.title])).toEqual([['FEEDBACK_SECURITY', `보안 의견 #${no} — 보안`]])
+  })
+
+  it('칸이 비거나 길면 막는다 · 앱 밖 경로는 버린다 · 직무가 없으면 비운다', async () => {
+    await expect(send(asUser(`${tag}-w`), { title: '  ' })).rejects.toThrow(Invalid)
+    await expect(send(asUser(`${tag}-w`), { happened: 'x'.repeat(2001) })).rejects.toThrow(Invalid)
+    const { id } = await send(asUser(`${tag}-w`), { screenPath: 'https://evil.example/ko' })
+    expect(await prisma.feedback.findUniqueOrThrow({ where: { id }, select: { screenPath: true, writerJob: true } })).toEqual({ screenPath: null, writerJob: null })
+  })
+})
+
+describe('의견함 — 최고 관리자만(07-permissions)', () => {
+  it('다른 사람에게는 있는지도 알리지 않는다(404)', async () => {
+    const { id } = await send(asUser(`${tag}-w`))
+    await expect(getFeedbackInbox(admin)).rejects.toThrow(NotFound)
+    await expect(getFeedback(admin, id)).rejects.toThrow(NotFound)
+    await expect(getFeedbackIssuePreview(admin, id)).rejects.toThrow(NotFound)
+    await expect(updateFeedbackStatus(admin, { id, version: 0, status: 'DONE', rejectReason: null })).rejects.toThrow(NotFound)
+  })
+
+  it('목록은 직무만, 상세에 이름 · 직무(13-114) · 필터 버튼과 건수', async () => {
+    const w = await writer()
+    const a = await send(w)
+    const b = await send(w, { kind: 'FEATURE' })
+    await updateFeedbackStatus(su, { id: b.id, version: 0, status: 'REJECTED', rejectReason: '이번에는 하지 않습니다' })
+    const all = await getFeedbackInbox(su)
+    expect(all.rows.map((r) => r.no)).toEqual([b.no, a.no])
+    expect(all.rows[0]).not.toHaveProperty('writerName')
+    expect(all.rows[0]!.writerJob).toBe(`인사 담당 ${tag}`)
+    expect(all.counts).toMatchObject({ ALL: 2, RECEIVED: 1, REJECTED: 1, CLOSED: 1, REVIEWING: 0 })
+    expect((await getFeedbackInbox(su, { chips: ['CLOSED'] })).rows.map((r) => r.no)).toEqual([b.no])
+    expect((await getFeedbackInbox(su, { chips: ['RECEIVED', 'CLOSED'] })).rows).toHaveLength(2)
+    expect(await getFeedback(su, a.id)).toMatchObject({ writerName: '한지우', writerJob: `인사 담당 ${tag}`, happened: '계약을 넣었는데 ₩0 입니다.' })
+  })
+})
+
+describe('상태 바꾸기(13-113)', () => {
+  it('반려는 사유 필수 · 이력에 남고 적은 사람에게 사유가 간다 · 다른 상태로 바꾸면 사유를 비운다', async () => {
+    const { id, no } = await send(asUser(`${tag}-w`))
+    await expect(updateFeedbackStatus(su, { id, version: 0, status: 'REJECTED', rejectReason: ' ' })).rejects.toThrow(Invalid)
+    const v1 = await updateFeedbackStatus(su, { id, version: 0, status: 'REJECTED', rejectReason: '재현되지 않습니다' })
+    expect(await prisma.feedback.findUniqueOrThrow({ where: { id }, select: { status: true, rejectReason: true } })).toEqual({ status: 'REJECTED', rejectReason: '재현되지 않습니다' })
+    const log = await prisma.changeLog.findFirstOrThrow({ where: { entityId: id, type: 'FEEDBACK_STATUS_CHANGED' } })
+    expect(log.before).toEqual({ status: 'RECEIVED', rejectReason: null })
+    expect(log.after).toEqual({ status: 'REJECTED', rejectReason: '재현되지 않습니다' })
+    const mine = (await inboxOf(`${tag}-w`)).map((r) => r.notification)
+    expect(mine).toEqual([{ kind: 'FEEDBACK_STATUS', title: `의견 #${no} — 상태: 반려`, body: '보내신 의견: 대시보드 월 환산이 ₩0\n반려 사유: 재현되지 않습니다', href: null }])
+
+    await updateFeedbackStatus(su, { id, version: v1.version, status: 'REVIEWING', rejectReason: '남으면 안 됩니다' })
+    expect(await prisma.feedback.findUniqueOrThrow({ where: { id }, select: { status: true, rejectReason: true } })).toEqual({ status: 'REVIEWING', rejectReason: null })
+  })
+
+  it('먼저 고친 사람이 있으면 막는다 · 보안은 Git 작업 등록이 될 수 없다 · 자기 의견을 자기가 바꾸면 알림이 없다', async () => {
+    const { id } = await send(asUser(`${tag}-w`))
+    await updateFeedbackStatus(su, { id, version: 0, status: 'REVIEWING', rejectReason: null })
+    await expect(updateFeedbackStatus(su, { id, version: 0, status: 'DONE', rejectReason: null })).rejects.toThrow(Conflict)
+    const sec = await send(asUser(`${tag}-w`), { kind: 'SECURITY' })
+    await expect(updateFeedbackStatus(su, { id: sec.id, version: 0, status: 'GIT_REGISTERED', rejectReason: null })).rejects.toThrow(Invalid)
+    const own = await send(su)
+    const before = (await inboxOf(`${tag}-su`)).length
+    await updateFeedbackStatus(su, { id: own.id, version: 0, status: 'DONE', rejectReason: null })
+    expect((await inboxOf(`${tag}-su`)).filter((r) => r.notification.kind === 'FEEDBACK_STATUS')).toEqual([])
+    expect((await inboxOf(`${tag}-su`)).length).toBe(before)
+  })
+})
+
+describe('Git 작업 — 서버가 거른다(13-111)', () => {
+  async function world() {
+    const w = await writer()
+    await registerAsset(admin, {
+      name: '노트북', serial: 'C02XK1ABCD', classId: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
+    })
+    const assetNo = (await prisma.asset.findFirstOrThrow({ where: { serial: 'C02XK1ABCD' }, select: { assetNo: true } })).assetNo
+    const f = await send(w, {
+      title: '한지우 노트북이 안 켜집니다',
+      happened: `${assetNo}(시리얼 c02xk1abcd)이 안 켜집니다. 연락은 ${tag}-jiwoo@example.com 으로.`,
+      expected: '최고관 님께 전달해 주십시오.',
+    })
+    return { w, f, assetNo }
+  }
+
+  it('미리보기 — 이름 · 자산번호 · 시리얼 · 이메일을 가리고 가린 곳의 수만 준다 · 적은 사람의 이름은 받는 자리가 없다', async () => {
+    const { f, assetNo } = await world()
+    const p = await getFeedbackIssuePreview(su, f.id)
+    expect(p.title).toBe(`[의견 #${f.no}] [이름] 노트북이 안 켜집니다`)
+    expect(p.body).toBe([
+      '## 화면\n/dashboard',
+      '## 무엇이 일어났는지\n[자산번호](시리얼 [시리얼])이 안 켜집니다. 연락은 [이메일] 으로.',
+      '## 어떻게 되어야 하는지\n[이름] 님께 전달해 주십시오.',
+      `— 원장 의견 #${f.no} · 적은 사람 직무: 인사 담당 ${tag}`,
+    ].join('\n\n'))
+    expect(p.hidden).toBe(5)
+    expect(p.labels).toEqual(['from-ledger', 'bug'])
+    for (const leak of ['한지우', '최고관', assetNo, 'C02XK1ABCD', 'example.com']) expect(JSON.stringify(p)).not.toContain(leak)
+    expect(Object.keys(p).sort()).toEqual(['body', 'hidden', 'labels', 'title'])
+  })
+
+  it('확인 — 저장소 설정이 없으면 막는다 · 고친 글도 다시 거르고 [의견 #n] 을 되붙인다 · 상태가 Git 작업 등록', async () => {
+    const { f } = await world()
+    delete process.env.FEEDBACK_REPO
+    await expect(registerFeedbackIssue(su, { id: f.id, version: 0, title: 'x', body: 'y' })).rejects.toThrow(Invalid)
+    process.env.FEEDBACK_REPO = REPO
+    const r = await registerFeedbackIssue(su, { id: f.id, version: 0, title: '노트북 문제 — 한지우', body: '최고관 님이 보셨습니다' })
+    const u = new URL(r.url)
+    expect(`${u.origin}${u.pathname}`).toBe(`https://github.com/${REPO}/issues/new`)
+    expect(u.searchParams.get('title')).toBe(`[의견 #${f.no}] 노트북 문제 — [이름]`)
+    expect(u.searchParams.get('body')).toBe('[이름] 님이 보셨습니다')
+    expect(u.searchParams.get('labels')).toBe('from-ledger,bug')
+    expect(r.hidden).toBe(2)
+    expect(await prisma.feedback.findUniqueOrThrow({ where: { id: f.id }, select: { status: true, version: true } })).toEqual({ status: 'GIT_REGISTERED', version: 1 })
+    expect((await inboxOf(`${tag}-w`)).map((x) => x.notification.title)).toEqual([`의견 #${f.no} — 상태: Git 작업 등록`])
+  })
+
+  it('주소가 너무 길면 만들지 않는다 · 보안 의견은 미리보기도 확인도 없다', async () => {
+    process.env.FEEDBACK_REPO = REPO
+    const { f } = await world()
+    await expect(registerFeedbackIssue(su, { id: f.id, version: 0, title: 'x', body: '가'.repeat(1000) })).rejects.toThrow(/줄여 주십시오/)
+    expect((await prisma.feedback.findUniqueOrThrow({ where: { id: f.id } })).status).toBe('RECEIVED')
+    const sec = await send(asUser(`${tag}-w`), { kind: 'SECURITY' })
+    await expect(getFeedbackIssuePreview(su, sec.id)).rejects.toThrow(Invalid)
+    await expect(registerFeedbackIssue(su, { id: sec.id, version: 0, title: 'x', body: 'y' })).rejects.toThrow(Invalid)
+  })
+})
+
+describe('이슈 주소(03-flows 24)', () => {
+  it('그 저장소의 이슈 번호 꼴만 · 이력에 남는다 · 비우면 지운다 · 보안은 없다', async () => {
+    process.env.FEEDBACK_REPO = REPO
+    const { id } = await send(asUser(`${tag}-w`))
+    await expect(updateFeedbackIssue(su, { id, version: 0, issueUrl: 'https://github.com/other/repo/issues/3' })).rejects.toThrow(Invalid)
+    const r = await updateFeedbackIssue(su, { id, version: 0, issueUrl: `https://github.com/${REPO}/issues/171#issuecomment-1` })
+    expect(r).toEqual({ version: 1, issueUrl: `https://github.com/${REPO}/issues/171` })
+    expect((await getFeedbackInbox(su)).rows[0]).toMatchObject({ issueNumber: 171 })
+    expect((await prisma.changeLog.findFirstOrThrow({ where: { entityId: id, type: 'FEEDBACK_ISSUE_LINKED' } })).after).toEqual({ issueUrl: `https://github.com/${REPO}/issues/171` })
+    expect(await updateFeedbackIssue(su, { id, version: 1, issueUrl: null })).toEqual({ version: 2, issueUrl: null })
+    const sec = await send(asUser(`${tag}-w`), { kind: 'SECURITY' })
+    await expect(updateFeedbackIssue(su, { id: sec.id, version: 0, issueUrl: `https://github.com/${REPO}/issues/1` })).rejects.toThrow(Invalid)
+  })
+
+  it('DB 도 막는다 — 보안 의견의 이슈 주소 · 반려인데 사유 없음(마이그레이션 CHECK)', async () => {
+    const sec = await send(asUser(`${tag}-w`), { kind: 'SECURITY' })
+    await expect(prisma.feedback.update({ where: { id: sec.id }, data: { issueUrl: 'https://github.com/a/b/issues/1' } })).rejects.toThrow()
+    await expect(prisma.feedback.update({ where: { id: sec.id }, data: { status: 'REJECTED' } })).rejects.toThrow()
+  })
+})
