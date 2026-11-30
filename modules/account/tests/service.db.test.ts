@@ -826,6 +826,20 @@ describe('할당 묶음이 고를 것 — 직무를 그룹으로 쓴다(03-flows
     await expect(getAssignChoices(user)).rejects.toThrow(Forbidden)
   })
 
+  it('"좌석 상한 고치기" 는 플랜을 고칠 수 있는 사람에게만 — 관리 책임자 자격만으로는 아니다(03-decisions 13-89, 리뷰 R-48)', async () => {
+    const { sw } = await figma()
+    expect((await getAssignChoices(admin)).canEditPlan).toBe(true)
+    expect((await getAssignChoices(admin, sw.id)).canEditPlan).toBe(true)
+    // 그 소프트웨어의 관리 책임자인 일반 임직원 — 할당은 하지만 플랜은 고치지 못한다
+    const mgr = await person('맡은 사람')
+    await prisma.software.update({ where: { id: sw.id }, data: { managerId: mgr.id } })
+    const asManager = asUser(mgr.id)
+    const choices = await getAssignChoices(asManager, sw.id)
+    expect(choices.canEditPlan).toBe(false)
+    expect(choices.people.length).toBeGreaterThan(0)
+    await expect(updatePlan(asManager, { id: (await getSoftware(admin, sw.id)).plans[0]!.id, version: 0, seatTotal: 99 })).rejects.toThrow(Forbidden)
+  })
+
   it('직무로 고른 사람에게 한 건씩 할당한다 — 한 건이 막혀도 나머지는 들어간다', async () => {
     const { sw, full } = await figma()
     const dev = await role('개발')
