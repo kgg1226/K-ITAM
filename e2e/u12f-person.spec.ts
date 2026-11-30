@@ -3,7 +3,7 @@ import { overflowsX } from './helpers'
 
 /**
  * 임직원 상세(03-decisions ⑩ S-2 · S-8, 정본 Ex06, step-U U-12f) — 머리의 주 버튼 "정보 수정" + 더 보기(⋯),
- * 조직 · 직무 이름 링크(U-12k), 선택만으로 부여(플랜은 직무 기본 → 유일 → 첫 플랜, 이미 가진 것은 고를 수 없음, 좌석 초과는 막지 않고 알림).
+ * 조직 · 직무 이름 링크(U-12k), 선택만으로 부여(플랜은 직무 기본 → 유일 → 첫 플랜, 이미 가진 것은 고를 수 없음, 좌석 초과는 막지 않고 부여 전에 묻는다).
  * 시험 계정은 최고 관리자라 ⋯ 의 퇴사 처리 · 되돌리기가 보인다. 빈 DB 를 전제하지 않는다. 실제 개인정보를 쓰지 않는다.
  */
 
@@ -109,10 +109,15 @@ test('라이선스 부여 — 선택만: 붙을 플랜과 빈 좌석을 보이�
   await expect(grant.getByRole('listitem').filter({ hasText: `E2E 선택 ${t} 나` })).toContainText('팀')
 
   await grant.getByRole('checkbox', { name: `E2E 선택 ${t} 가` }).check()
-  // 빈 좌석이 없어도 막지 않고 알린다(03-flows 10)
-  await expect(grant.getByRole('status')).toContainText('좌석 초과')
   await grant.getByRole('checkbox', { name: `E2E 선택 ${t} 나` }).check()
+  // 고르는 동안에는 알리지 않는다 — 넘기게 될 때만, 부여를 누른 뒤 보내기 전에 묻는다(03-decisions 13-65, 리뷰 R-48)
+  await expect(grant.getByRole('alert')).toHaveCount(0)
   await grant.getByRole('button', { name: '2개 부여' }).click()
+  // 빈 좌석이 없어도 막지 않는다(03-flows 10) — 경고 상자가 뜨고 "그래도 할당" 을 눌러야 붙는다
+  const box = grant.getByRole('alert')
+  await expect(box).toContainText(`E2E 선택 ${t} 가 · 기본 좌석 1석을 모두 쓰고 있습니다. 할당하면 2 / 1 로 1석 초과됩니다.`)
+  await expect(page.getByRole('region', { name: /보유 계정/ }).getByRole('row', { name: new RegExp(`E2E 선택 ${t} 가`) })).toHaveCount(0)
+  await box.getByRole('button', { name: '그래도 할당' }).click()
 
   const owned = page.getByRole('region', { name: /보유 계정/ })
   await expect(owned.getByRole('row', { name: new RegExp(`E2E 선택 ${t} 가`) })).toContainText('기본')

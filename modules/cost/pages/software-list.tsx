@@ -23,8 +23,11 @@ import { fields } from '../visibility'
 import { accountListHref, personHref, softwareHref, softwareListHref } from '@/core/ui/links'
 
 const TYPES: SoftwareType[] = ['SAAS', 'INTERNAL', 'PACKAGE']
-/** 필터 버튼(03-decisions 13-3, 05-questions U12-2 (가)) — 전체(값 없음) · 갱신 임박 · 좌석 초과 · 좌석 한도 도달 · 빈 좌석 많음 */
-type State = 'renew' | 'over' | 'full' | 'idle'
+/**
+ * 필터 버튼(03-decisions 13-3, 05-questions U12-2 (가)) — 전체(값 없음) · 갱신 임박 · 좌석 초과 · 빈 좌석 많음.
+ * "좌석 한도 도달" 은 없앴다(13-65, 리뷰 R-48) — 예전 주소의 `state=full` 은 모르는 값이라 버려진다(`pickMany`).
+ */
+type State = 'renew' | 'over' | 'idle'
 /**
  * 필터 버튼은 여럿 고른다(R-36) — `state=over&state=idle`, 묶음 `stateOp=and`(한 소프트웨어가 여러 상태를 함께 가질 수 있다).
  * `assign` 은 우측 할당 영역을 연 소프트웨어(S-7) — 여닫기를 주소가 맡아 거르기를 바꿔도 열린 채 남는다.
@@ -117,13 +120,13 @@ export default async function SoftwareListPage(props: {
     renew: renewSoon(costs.get(id)?.renewDays),
   })
   const flags = new Map(all.map((s) => [s.id, flagsOf(s.id, s.plans)]))
-  const offered: State[] = [...(showCost ? (['renew'] as const) : []), ...(seeSeats ? (['over', 'full', 'idle'] as const) : [])]
+  const offered: State[] = [...(showCost ? (['renew'] as const) : []), ...(seeSeats ? (['over', 'idle'] as const) : [])]
   // 여러 개 고르기(13-7) — 한 소프트웨어가 갱신 임박이면서 좌석 초과일 수 있어 OR · AND 를 고른다
   const states = pickMany(q.state, offered)
   const stateOp = pickOp(q.stateOp, true)
   const rows = all.filter((s) => passes(states, stateOp, (v) => flags.get(s.id)![v]))
   const stateLabel: Record<State, string> = {
-    renew: ko.filterRenewSoon, over: common.seatOverName, full: common.seatFull, idle: ko.filterIdleSeats,
+    renew: ko.filterRenewSoon, over: common.seatOverName, idle: ko.filterIdleSeats,
   }
   const countOf = (v: State) => all.filter((s) => flags.get(s.id)![v]).length
   const type = pick(q.type, TYPES)
@@ -279,9 +282,8 @@ export default async function SoftwareListPage(props: {
                             <span className="seat__count num">
                               {/* 이용 좌석 → 그 소프트웨어로 거른 계정 관리(step-U 연결 이동 표) */}
                               <Link href={accountListHref(locale, { softwareId: s.id, view: 'all' })}>{sum.used} / {sum.total}</Link>
-                              {/* 한 플랜이라도 넘기거나 꽉 차면 글자로 알린다 — 막대 색만으로는 알 수 없다 */}
-                              {f.over ? <span className="tag tag--warn">{common.seatOverName}</span>
-                                : f.full ? <span className="tag tag--quiet">{common.seatFull}</span> : null}
+                              {/* 한 플랜이라도 넘기면 글자로 알린다 — 막대 색만으로는 알 수 없다. 꽉 찬 것은 알리지 않는다(13-65) */}
+                              {f.over && <span className="tag tag--warn">{common.seatOverName}</span>}
                             </span>
                             <span className="seat__bar">
                               <span className={seatClass(sum.used, sum.total)} style={{ width: `${seatWidth(sum.used, sum.total)}%` }} />
@@ -349,7 +351,8 @@ export default async function SoftwareListPage(props: {
                 <AssignBlock
                   key={assignTo.id}
                   softwareId={assignTo.id}
-                  plans={assignTo.plans.map((p) => ({ id: p.id, name: p.name ?? '—' }))}
+                  // 좌석 수는 보일 때만 온다 — 넘게 되면 할당 묶음이 보내기 전에 묻는다(13-65 · 13-91)
+                  plans={assignTo.plans.map((p) => ({ id: p.id, name: p.name ?? '—', used: p.used, seatTotal: p.seatTotal }))}
                   choices={choices}
                   closeHref={closeAssign}
                 />
