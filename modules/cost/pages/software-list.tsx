@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canManageAccount, canSeeField } from '@/core/domain/auth/policy'
-import { dayClass, dayText } from '@/core/domain/day'
+import { dayClass, daysLeftText } from '@/core/domain/day'
 import { getAssignChoices, listSoftware, managerFilterOf, type SoftwareType } from '@/modules/account/reads'
 import { uuidOrUndefined } from '@/core/http/page-guard'
 import { AssignBlock, SoftwareNew } from '@/modules/account/ui'
@@ -56,9 +56,9 @@ function markOf(name: string): string {
   return Array.from(name.replace(/\s+/g, '')).slice(0, 2).join('')
 }
 
-/** 갱신일까지 남은 날 — 지났으면 "지남 n일"(목록 · 카드가 같은 말) */
+/** 갱신일까지 남은 날 — "갱신 31일 전 · 오늘 갱신 · 갱신 31일 지남"(목록 · 카드가 같은 말, 03-decisions 13-104) */
 function renewText(days: number): string {
-  return days < 0 ? `${ko.overdue} ${-days}${ko.daysUnit}` : dayText(days)
+  return daysLeftText(ko.dayEvent.renew, days)
 }
 
 /**

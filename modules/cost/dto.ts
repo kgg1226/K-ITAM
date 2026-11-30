@@ -218,6 +218,39 @@ export type SoftwareCardDto = {
    * 빈 칸 문구 "가장 이른 계약은 yyyy/mm/dd 에 시작합니다" 에 쓴다. 그 밖에는 `null`
    */
   nextStartDay: string | null
+  /**
+   * "이번 달에 셀 비용" 표(03-decisions 13-105) — 앞 열 줄과 나머지 수, 모든 줄의 합(= `totalKrw`). 계약 금액을 보이므로
+   * `cost.amount` 가 보일 때만 담고 아니면 `null`. 걸친 계약이 없으면 `rows` 가 빈 배열이다.
+   */
+  thisMonth: { rows: MonthShareDto[]; more: number; sumKrw: string } | null
+}
+
+/** "이번 달에 셀 비용" 표의 한 줄 */
+export type MonthShareDto = {
+  contractId: string
+  /** 그 계약의 소프트웨어 이름들(" · " 로 이음). 이름을 모르면 계약 이름 */
+  label: string
+  startDay: string
+  endDay: string
+  amountKrw: string
+  /** 계약 개월 수. 월간 계약은 `null` — 화면 "월간" */
+  months: number | null
+  shareKrw: string
+}
+
+/**
+ * 대시보드 카드 줄의 "소프트웨어 월 환산" · "소프트웨어 연 비용"(03-decisions 13-102). 소프트웨어 비용 카드와 같은 읽기라
+ * `monthKrw` 는 그 카드의 합 · "이번 달에 셀 비용" 표의 합과 같다.
+ */
+export type SoftwareFiguresDto = {
+  /** 'YYYY-MM' */
+  period: string
+  monthKrw: string
+  /** 연 비용 기간 "2026/12/01~2027/11/30" */
+  yearLabel: string
+  yearKrw: string
+  /** 연 비용 기간에 소프트웨어 몫이 있는 계약 수(일회성 제외) */
+  yearContracts: number
 }
 
 export type HardwareCardDto = {

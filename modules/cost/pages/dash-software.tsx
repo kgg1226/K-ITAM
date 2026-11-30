@@ -1,8 +1,9 @@
 import type { PanelProps } from '@/core/slots'
 import { currencySymbol, rate, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
+import Link from 'next/link'
 import { getSoftwareCard } from '../service'
-import type { CostTabDto } from '../dto'
+import type { CostTabDto, SoftwareCardDto } from '../dto'
 import { ko } from '../locales/ko'
 import { CostCard } from './cost-card'
 
@@ -18,7 +19,6 @@ export const withLocale = (tabs: CostTabDto[], locale: string): CostTabDto[] =>
  */
 export default async function DashSoftware({ ctx, locale }: PanelProps) {
   const c = await getSoftwareCard(ctx)
-  const diff = BigInt(c.diffKrw)
   const notes: string[] = []
   if (c.fx.length > 0) {
     const refs = c.fx.map((f) => d.fxRef(showDate(f.date), currencySymbol(f.currency), rate(f.rate))).join(' · ')
@@ -32,14 +32,8 @@ export default async function DashSoftware({ ctx, locale }: PanelProps) {
       id="cost-sw"
       title={d.swTitle}
       basis={d.basis(showDate(c.period))}
+      // 월 환산 · 연 비용은 위 카드 줄로 옮겼다 — 같은 숫자를 두 번 보이지 않는다(03-decisions 13-102). 지난달 대비는 그리지 않는다
       figures={[
-        {
-          label: d.month,
-          value: won(c.totalKrw),
-          sub: `${d.diff} ${diff > 0n ? '+' : ''}${won(c.diffKrw)}`,
-          tone: diff > 0n ? 'up' : diff < 0n ? 'down' : undefined,
-        },
-        { label: d.year(c.yearLabel), value: won(c.yearKrw) },
         { label: d.unused, value: won(c.unusedKrw), unit: d.perMonth, sub: d.seatCount(c.unusedSeats), tone: 'warn' },
       ]}
       tabs={withLocale(c.tabs, locale)}
@@ -47,6 +41,44 @@ export default async function DashSoftware({ ctx, locale }: PanelProps) {
       notes={notes}
       // 이번 달에 걸친 계약이 없고 다음 달 이후에 시작하는 계약이 있으면 까닭을 말한다(03-decisions 13-77)
       empty={c.nextStartDay ? d.emptyNext(showDate(c.nextStartDay)) : undefined}
+      extra={c.thisMonth && c.thisMonth.rows.length > 0 ? <MonthShare t={c.thisMonth} locale={locale} /> : null}
     />
+  )
+}
+
+/**
+ * 이번 달에 셀 비용 표(03-decisions 13-105, 기준 그림 U3 ③). 줄은 이번 달에 걸친 소프트웨어 계약, 이달 분 큰 순 열 줄까지.
+ * 아래 합 문장의 수는 모든 줄의 합 — 카드 줄의 "소프트웨어 월 환산" 과 같다.
+ */
+function MonthShare({ t, locale }: { t: NonNullable<SoftwareCardDto['thisMonth']>; locale: string }) {
+  const cols = d.monthCols
+  return (
+    <section className="month-share" aria-labelledby="month-share-title">
+      <h3 id="month-share-title" className="month-share__title">{d.monthTitle}</h3>
+      <div className="month-share__scroll" role="region" aria-label={d.monthTitle} tabIndex={0}>
+        <table className="month-share__table">
+          <thead>
+            <tr>
+              <th scope="col">{cols.software}</th><th scope="col">{cols.period}</th>
+              <th scope="col" className="num">{cols.amount}</th><th scope="col" className="num">{cols.months}</th>
+              <th scope="col" className="num">{cols.share}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {t.rows.map((r) => (
+              <tr key={r.contractId}>
+                <th scope="row">{r.label}</th>
+                <td className="mono">{showDate(r.startDay)} ~ {showDate(r.endDay)}</td>
+                <td className="num">{won(r.amountKrw)}</td>
+                <td className="num">{r.months ?? d.monthMonthly}</td>
+                <td className="num"><b>{won(r.shareKrw)}</b></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {t.more > 0 && <p className="month-share__more"><Link href={`/${locale}/costs`}>{d.monthMore(t.more)}</Link></p>}
+      <p className="month-share__sum">{d.monthSum(won(t.sumKrw))}</p>
+    </section>
   )
 }

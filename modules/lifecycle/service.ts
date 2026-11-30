@@ -25,15 +25,15 @@ import {
   reportManagerAutoCancel, reportManagerReject,
 } from '@/core/app/access/manager'
 import {
-  assertLeafClass, getClassCode, getClassPath, listAttrEmptyAssetIds, listLeafIdsUnder, listResolvedAttrDefs, validateAttrs,
+  assertLeafClass, getClassCode, getClassPath, listAttrEmptyAssetIds, listLeafClassPaths, listLeafIdsUnder, listResolvedAttrDefs, validateAttrs,
 } from '@/modules/classification/reads'
 import {
   actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgSubtreeIds, listPersonJobs,
 } from '@/modules/directory/reads'
 import type {
-  AssetDetailDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, IncidentStatus, ManagerCandidateDto, OpStatus, PersonAssetDto,
+  AssetDetailDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, ManagerCandidateDto, OpStatus, PersonAssetDto,
 } from './dto'
-import { actionsFor, daysUntil, disposeMismatch } from './rules'
+import { actionsFor, daysUntil, disposeMismatch, topGroups } from './rules'
 import { pageRange, sizeParam } from '@/core/domain/page-range'
 import type { FilterOp } from '@/core/domain/multi-filter'
 import { fields, holderOf, pickName } from './visibility'
@@ -959,6 +959,23 @@ export async function getDashboard(ctx: Ctx): Promise<DashboardDto> {
     prisma.asset.groupBy({ by: ['opStatus'], _count: { _all: true } }),
   ])
   return { total, byStatus: grouped.map((g) => ({ status: g.opStatus as OpStatus, count: g._count._all })) }
+}
+
+/**
+ * 대시보드 카드 줄의 "하드웨어 자산"(03-decisions 13-102, screens.md "대시보드" 카드 줄). **보유 자산**(폐기 제외)의 수와
+ * 대분류별 대수(많은 순 앞 셋 + 나머지). 비용 공개 설정에 묶지 않고 자산 상태 막대(`getDashboard`)와 같은 조회 범위다(절대 규칙 7).
+ * 자산은 말단 분류에 붙으므로 말단 → 대분류 이름은 분류의 읽기 창구로 받는다.
+ */
+export async function getHardwareCount(ctx: Ctx): Promise<HardwareCountDto> {
+  requireRead(ctx)
+  const [grouped, paths] = await Promise.all([
+    prisma.asset.groupBy({ by: ['classId'], where: { opStatus: { not: 'DISPOSED' } }, _count: { _all: true } }),
+    listLeafClassPaths(ctx),
+  ])
+  const topOf = new Map(paths.map((p) => [p.id, p.names[0] ?? ko.noClassName]))
+  const rows = grouped.map((g) => ({ name: g.classId ? topOf.get(g.classId) ?? ko.noClassName : ko.noClassName, count: g._count._all }))
+  const { top, rest } = topGroups(rows)
+  return { total: rows.reduce((s, r) => s + r.count, 0), top, rest }
 }
 
 /** 초기화 필요 알림이 다시 가는 간격(03-flows 6 "48시간마다 알림 반복") — 카드의 "반납 뒤 2일 넘음" 도 같은 선이다. */

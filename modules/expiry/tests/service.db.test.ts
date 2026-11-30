@@ -93,6 +93,17 @@ describe('하루치 모으기', () => {
     expect(d.total).toBe(0)
   })
 
+  it('창은 종류마다 — 계약 갱신 90일(RENEW_SOON_DAYS), 보증 만료 60일(03-decisions 13-103)', async () => {
+    await warrantyAsset('보증 45일', day(45))
+    await warrantyAsset('보증 75일', day(75))
+    await contract('갱신 75일', day(75))
+    await contract('갱신 89일', day(89))
+    await contract('갱신 95일', day(95))
+    const d = await getExpiryDigest(SYSTEM_CTX)
+    expect(d.warranty.map((w) => w.label)).toEqual([expect.stringContaining('보증 45일')])
+    expect(d.renewal.map((r) => r.label).sort()).toEqual(['갱신 75일', '갱신 89일'])
+  })
+
   it('폐기된 자산은 세지 않는다', async () => {
     const a = await warrantyAsset('폐기될 것', day(10))
     await prisma.asset.update({ where: { id: a.id }, data: { opStatus: 'DISPOSED' } })
@@ -137,6 +148,10 @@ describe('하루 한 통', () => {
     expect(n.body).toContain(`노트북 C — ${slash(day(5))}`)
     expect(n.body).toContain(`갱신 임박 — ${slash(day(15))}`)
     expect(n.body).not.toMatch(/\d{4}-\d{2}-\d{2}/)
+    // 남은 날은 사건의 말을 앞에 — "D-15" 가 아니다(03-decisions 13-104)
+    expect(n.body).toContain(`노트북 C — ${slash(day(5))} (만료 5일 전)`)
+    expect(n.body).toContain(`갱신 임박 — ${slash(day(15))} (갱신 15일 전)`)
+    expect(n.body).not.toMatch(/D[-+]\d/)
   })
 
   it('같은 날 두 번 돌아도 한 통만 남는다', async () => {

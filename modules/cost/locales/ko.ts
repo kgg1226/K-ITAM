@@ -59,7 +59,8 @@ export const ko = {
   sentenceType: '종류가',
   sentenceCycle: '주기가',
   filterLive: '진행 중',
-  filterRenew60: '60일 안 갱신',
+  /** 갱신 임박 `RENEW_SOON_DAYS`(90) 와 같은 수 — rules.test 가 맞댄다(03-decisions 13-103) */
+  filterRenewWithin: '90일 안 갱신',
 
   softwareTitle: '소프트웨어',
   softwareHelp: '사용 중인 소프트웨어의 좌석 현황과 갱신일을 관리합니다. 각 행의 "할당" 버튼으로 사용자를 바로 지정할 수 있습니다.',
@@ -204,6 +205,19 @@ export const ko = {
     diff: '지난달 대비',
     year: (label: string) => `연 비용 (${label} 예상금액)`,
     unused: '미사용 좌석',
+    // 카드 줄(03-decisions 13-102) — 카드 이름에 무엇을 센 것인지 적는다(13-68)
+    cardMonth: '소프트웨어 월 환산',
+    cardYear: '소프트웨어 연 비용',
+    cardYearSub: (label: string, n: number) => `${label} · 계약 ${n}건`,
+    cardRenew: (days: number) => `${days}일 안 계약 갱신`,
+    cardRenewValue: (n: number) => `${n}건`,
+    cardRenewLine: (name: string, when: string) => `${name} · ${when}`,
+    // 이번 달에 셀 비용 표(03-decisions 13-105)
+    monthTitle: '이번 달에 셀 비용',
+    monthCols: { software: '소프트웨어', period: '계약 기간', amount: '계약 금액', months: '개월 수', share: '이달 분' },
+    monthMonthly: '월간',
+    monthSum: (w: string) => `이번 달에 걸친 계약의 (금액 ÷ 계약 개월 수) 합 = ${w}`,
+    monthMore: (n: number) => `외 ${n}건 — 비용 화면에서`,
     perMonth: '/월',
     held: '보유 자산 구매가',
     noPrice: (n: number) => `구매가 없음 ${n}대`,

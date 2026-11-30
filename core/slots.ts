@@ -121,7 +121,8 @@ export type SearchGroup = { kind: SearchKind; label: string; hits: SearchHit[] }
  * `tests/arch/panels.test.ts` 가 목록 밖의 자리를 막는다.
  */
 export const PANEL_PLACES = [
-  'dashboard.today', 'dashboard.soon', 'dashboard.main', 'person.detail', 'job.detail', 'org.summary', 'class.detail', 'asset.detail',
+  // dashboard.cards — 오늘 할 일 아래 카드 줄 넷(03-decisions 13-102). 한 조각이 카드 여럿을 그려도 된다 — 상자가 칸을 만들지 않는다
+  'dashboard.today', 'dashboard.cards', 'dashboard.soon', 'dashboard.main', 'person.detail', 'job.detail', 'org.summary', 'class.detail', 'asset.detail',
   // 직무 추가 칸 안(03-decisions 13-93) — 폼 안에 그려지고, 고른 값을 `extra.<모듈 id>` 이름의 숨은 칸으로 폼에 싣는다
   'job.new',
 ] as const

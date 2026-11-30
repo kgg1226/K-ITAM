@@ -175,7 +175,7 @@ test('계정 — 확인 필요 AND 관리 전용(퇴사자가 쓰던 관리 전�
   await expect(rows).toHaveCount(3)
 })
 
-test('계약 — 진행 중 AND 60일 안 갱신, 60일 안 갱신 OR 해지, 주기는 체크 펼침 목록(닫을 때 거른다)', async ({ page }) => {
+test('계약 — 진행 중 AND 90일 안 갱신, 90일 안 갱신 OR 해지, 주기는 체크 펼침 목록(닫을 때 거른다)', async ({ page }) => {
   const tag = String(Date.now()).slice(-6)
   // 계약은 대상이 하나 이상 있어야 한다 — 소프트웨어 하나를 대상으로
   const sw = await page.request.post('/api/account/software', { data: { name: `E2E 여럿 계약 대상 ${tag}`, vendor: null, type: 'SAAS', note: null } })
@@ -200,13 +200,13 @@ test('계약 — 진행 중 AND 60일 안 갱신, 60일 안 갱신 OR 해지, �
   await button(page, '계약', /^진행 중/).click()
   await expect(page).toHaveURL(/state=live/)
   await expect(rows).toHaveCount(2)
-  await button(page, '계약', /^60일 안 갱신/).click()
+  await button(page, '계약', /^90일 안 갱신/).click()
   await expect(page).toHaveURL(/state=live&state=renew/)
   await andOf(page, '계약').click()
   await expect(page).toHaveURL(/stateOp=and/)
   await expect(rows).toHaveCount(1)
   await expect(rows.first()).toContainText('곧')
-  // 진행 중을 빼고 해지를 넣으면(AND 는 유지) — 60일 안 갱신 AND 해지 → 0건. OR 로 돌리면 둘
+  // 진행 중을 빼고 해지를 넣으면(AND 는 유지) — 90일 안 갱신 AND 해지 → 0건. OR 로 돌리면 둘
   await button(page, '계약', /^진행 중/).click()
   await expect(page).toHaveURL(/state=renew&stateOp=and$/)
   await button(page, '계약', /^해지/).click()
@@ -215,7 +215,7 @@ test('계약 — 진행 중 AND 60일 안 갱신, 60일 안 갱신 OR 해지, �
   await page.getByRole('navigation', { name: '계약' }).getByRole('link', { name: 'OR — 하나라도 맞음' }).click()
   await expect(page).not.toHaveURL(/stateOp/)
   await expect(rows).toHaveCount(2)
-  await expect(sentence(page)).toContainText('60일 안 갱신 OR 해지')
+  await expect(sentence(page)).toContainText('90일 안 갱신 OR 해지')
 
   // 주기 — 체크 펼침 목록. 체크해도 곧바로 거르지 않고, 닫을 때 한 번 거른다
   await page.goto(`/ko/contracts?q=${encodeURIComponent(`E2E 여럿 계약 ${tag}`)}`)

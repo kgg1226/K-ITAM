@@ -119,6 +119,12 @@ export const ko = {
   dashWipe: '초기화 필요',
   dashWipeOverdue: (n: number) => `반납 뒤 2일 넘음 ${n}`,
   dashByStatus: '자산 상태',
+  // 카드 줄(03-decisions 13-102) — 카드 이름에 무엇을 센 것인지 적는다(13-68)
+  cardHardware: '하드웨어 자산',
+  cardHardwareValue: (n: number) => `${n}대`,
+  cardHardwareRest: (n: number) => `기타 ${n}`,
+  cardHardwareNone: '보유한 자산 없음',
+  noClassName: '분류 없음',
   // 대시보드에는 등록 단추가 없다 — 자산 화면을 가리킨다(03-decisions 13-58, 리뷰 R-41)
   dashEmpty: '아직 자산이 없습니다. 자산 화면의 [자산 등록] 으로 시작하세요.',
 
