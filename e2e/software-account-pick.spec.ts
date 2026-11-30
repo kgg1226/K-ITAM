@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 /**
  * 소프트웨어 상세 계정 목록 — 20명씩 나뉜 목록에서 고르기(03-decisions 13-82, 리뷰 R-37).
- * 고른 줄은 쪽을 넘겨도 남고(막대 "다른 쪽에서 고른 m명 포함"), 칩 · 검색을 바꾸면 풀리며,
+ * 고른 줄은 쪽을 넘겨도 남고(막대 "다른 쪽에서 고른 m개 포함"), 칩 · 검색을 바꾸면 풀리며,
  * 직무로 고르기 · 여러 명 해제는 쪽과 관계없이 지금 목록 전체에 닿는다.
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다. 실제 개인정보를 쓰지 않는다.
  */
@@ -66,10 +66,10 @@ test('계정 목록 — 고른 줄이 쪽을 넘겨도 남고, 칩을 바꾸면 
   await pager.getByRole('link', { name: '2쪽' }).click()
   await expect(page).toHaveURL(/page=2/)
   await expect(rows).toHaveCount(3)
-  await expect(bar).toContainText('2개 선택 · 플랜 가 2 · 다른 쪽에서 고른 2명 포함')
+  await expect(bar).toContainText('2개 선택 · 플랜 가 2 · 다른 쪽에서 고른 2개 포함')
   // 2쪽에서 하나 더 — 플랜별 수는 다른 쪽의 것까지 센다
   await pick(21).check()
-  await expect(bar).toContainText('3개 선택 · 플랜 가 2 · 플랜 나 1 · 다른 쪽에서 고른 2명 포함')
+  await expect(bar).toContainText('3개 선택 · 플랜 가 2 · 플랜 나 1 · 다른 쪽에서 고른 2개 포함')
   await expect(bar.getByRole('button', { name: '선택한 3개 해제' })).toBeVisible()
 
   // ── 1쪽으로 돌아가면 둘이 여전히 골라져 있다 ──
@@ -77,7 +77,7 @@ test('계정 목록 — 고른 줄이 쪽을 넘겨도 남고, 칩을 바꾸면 
   await expect(page).not.toHaveURL(/page=2/)
   await expect(pick(1)).toBeChecked()
   await expect(pick(2)).toBeChecked()
-  await expect(bar).toContainText('3개 선택 · 플랜 가 2 · 플랜 나 1 · 다른 쪽에서 고른 1명 포함')
+  await expect(bar).toContainText('3개 선택 · 플랜 가 2 · 플랜 나 1 · 다른 쪽에서 고른 1개 포함')
 
   // ── 칩을 바꾸면 다른 목록이다 — 선택이 풀린다 ──
   await chips.nth(2).click()
@@ -107,7 +107,7 @@ test('계정 목록 — 고른 줄이 쪽을 넘겨도 남고, 칩을 바꾸면 
   await expect(pick(1)).toBeChecked()
   await expect(pick(2)).toBeChecked()
   await expect(pick(3)).not.toBeChecked()
-  await expect(bar).toContainText('4개 선택 · 플랜 가 3 · 플랜 나 1 · 다른 쪽에서 고른 2명 포함')
+  await expect(bar).toContainText('4개 선택 · 플랜 가 3 · 플랜 나 1 · 다른 쪽에서 고른 2개 포함')
 
   // ── 여러 명 해제 — 다른 쪽의 둘까지 풀린다 ──
   await bar.getByRole('button', { name: '선택한 4개 해제' }).click()
