@@ -17,7 +17,8 @@ const ROOT = process.cwd()
 
 /** 앱 코드를 담는 곳 — 여기서 import 를 읽는다. 시험 파일(`*.test.*`)과 `tests/` · `e2e/` 는 부르는 쪽에서 뺀다. */
 const IMPORTER_DIRS = ['app', 'core', 'modules', 'lib', 'scripts']
-const IMPORTER_ROOT_FILES = ['proxy.ts', 'instrumentation.ts', 'next.config.ts', 'prisma.config.ts']
+// 시드도 부르는 쪽이다 — 설치 · 배포마다 도는 진입점(`npm run db:seed`). 시연 계정 되돌리기(`core/app/access/demo.ts`)를 시드만 부른다(리뷰 R-51)
+const IMPORTER_ROOT_FILES = ['proxy.ts', 'instrumentation.ts', 'next.config.ts', 'prisma.config.ts', 'prisma/seed.ts']
 
 /** 죽은 파일인지 볼 곳 */
 const CANDIDATE_DIRS = ['core', 'modules']
