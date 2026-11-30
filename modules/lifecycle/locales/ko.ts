@@ -109,7 +109,8 @@ export const ko = {
   dashWipe: '초기화 필요',
   dashWipeOverdue: (n: number) => `반납 뒤 2일 넘음 ${n}`,
   dashByStatus: '자산 상태',
-  dashEmpty: '아직 자산이 없습니다. [자산 등록] 으로 시작하세요.',
+  // 대시보드에는 등록 단추가 없다 — 자산 화면을 가리킨다(03-decisions 13-58, 리뷰 R-41)
+  dashEmpty: '아직 자산이 없습니다. 자산 화면의 [자산 등록] 으로 시작하세요.',
 
   addAsset: '자산 등록',
   back: '목록으로',

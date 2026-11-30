@@ -8,7 +8,8 @@ import { Conflict, Forbidden, NotFound } from '@/core/domain/errors'
 import { panelsOf } from '@/core/slots'
 import { registerAsset, runAction, countWipeRequired } from '@/modules/lifecycle/service'
 import {
-  createContract, getAssetPurchaseInfo, getHardwareCard, getSoftwareCard, getTargetCosts, listOrgCosts, updateAssetPurchase,
+  archiveContract, createContract, getAssetPurchaseInfo, getHardwareCard, getSoftwareCard, getTargetCosts, listOrgCosts,
+  terminateContract, updateAssetPurchase,
 } from '../service'
 import { ASSET_MANAGER, OLD_ADMIN, asCtx, asUser, withVisibility } from '@/tests/ctx'
 
@@ -271,5 +272,56 @@ describe('플랜 단가는 참고값 — 비용은 계약 금액만 센다(03-de
     expect(sum(c.tabs.find((t) => t.key === 'software')!.lines)).toBe(0n)
     expect((await getTargetCosts(admin, [sw.id], '2026-11')).get(sw.id)?.monthlyKrw ?? '0').toBe('0')
     expect((await listOrgCosts(admin, TODAY)).find((r) => r.id === org.id)).toMatchObject({ amountKrw: '0' })
+  })
+})
+
+describe('R-41 — 이번 달에 걸친 계약이 있으면 연 비용 > 0 일 때 월 환산 > 0(03-decisions 13-58)', () => {
+  // 형운님 화면 점검(2026-11-30)의 날 — 연 비용 기간이 2026/11/01~2027/10/31 이다
+  const DAY = '2026-11-30'
+  const base = { vendor: null, renewDate: null, currency: 'KRW', cycle: 'ANNUAL' as const, autoRenew: false }
+
+  it('기준 그림 U3 의 계약 셋(2026/11/01~2027/10/31) — 월 환산 ₩766,333 · 연 비용 ₩9,196,000, 소프트웨어별 셋 줄', async () => {
+    for (const [name, amount] of [['Adobe Creative Cloud', '4800000'], ['Notion', '3360000'], ['1Password', '1036000']] as const) {
+      const sw = await prisma.software.create({ data: { name, type: 'SAAS' } })
+      await createContract(admin, { ...base, name: `${name} 연간`, amount, startDate: '2026-11-01', endDate: '2027-10-31', softwareIds: [sw.id] })
+    }
+    const c = await getSoftwareCard(admin, DAY)
+    expect(c.yearLabel).toBe('2026/11/01~2027/10/31')
+    expect(c.yearKrw).toBe('9196000')
+    // 400,000 + 280,000 + 86,333(1,036,000 ÷ 12 내림 — 나머지 4원은 마지막 달 2027/10)
+    expect(c.totalKrw).toBe('766333')
+    expect(c.diffKrw).toBe('766333')
+    const sw = c.tabs.find((t) => t.key === 'software')!
+    // "이번 달에 셀 비용이 없습니다" 가 아니라 계약마다 이달 몫이 보인다
+    expect(sw.lines.map((l) => [l.label, l.amountKrw])).toEqual([
+      ['Adobe Creative Cloud', '400000'], ['Notion', '280000'], ['1Password', '86333'],
+    ])
+  })
+
+  // 05-questions §25 의 실측 — 이번 달(11월)에 월 환산이 들어가는 계약은 아래 요인을 바꿔도 ₩0 이 되지 않는다.
+  // 시작일이 다음 달 이후인 계약(R41-1)과 "걸친" 의 읽기(R41-2)는 답을 받은 뒤 더한다.
+  const cases: { what: string; input: Record<string, unknown>; after?: 'archive' | 'terminate'; month: string; year: string }[] = [
+    { what: '원화 · 연간', input: { amount: '1200000' }, month: '100000', year: '1200000' },
+    { what: '달러 · 수기 환율', input: { amount: '1000', currency: 'USD', fxAuto: false, fxRate: '1400', fxSource: '시험' }, month: '116666', year: '1400000' },
+    { what: '월간', input: { cycle: 'MONTHLY', amount: '100000' }, month: '100000', year: '1200000' },
+    { what: '자동 갱신', input: { amount: '1200000', autoRenew: true }, month: '100000', year: '1200000' },
+    { what: '보관 — 비용 숫자는 그대로', input: { amount: '1200000' }, after: 'archive', month: '100000', year: '1200000' },
+    { what: '해지 — 해지 달까지는 받는다', input: { amount: '1200000' }, after: 'terminate', month: '100000', year: '100000' },
+    { what: '시작일이 지난달 중간(2026/10/15~2027/10/14)', input: { amount: '1200000', startDate: '2026-10-15', endDate: '2027-10-14' }, month: '100000', year: '1100000' },
+    // 시작 달부터 12달(2026/11 ~ 2027/10)이 연 비용 기간과 같다(13-1)
+    { what: '시작일이 이번 달 마지막 날(2026/11/30~2027/11/29)', input: { amount: '1200000', startDate: '2026-11-30', endDate: '2027-11-29' }, month: '100000', year: '1200000' },
+  ]
+  it.each(cases)('$what — 월 환산 $month · 연 비용 $year', async ({ input, after, month, year }) => {
+    const sw = await prisma.software.create({ data: { name: '요인', type: 'SAAS' } })
+    const { id } = await createContract(admin, {
+      ...base, name: '요인 계약', amount: '0', startDate: '2026-11-01', endDate: '2027-10-31', softwareIds: [sw.id], ...input,
+    } as Parameters<typeof createContract>[1])
+    const { version } = await prisma.contract.findUniqueOrThrow({ where: { id } })
+    if (after === 'archive') await archiveContract(admin, { id, version, archived: true })
+    if (after === 'terminate') await terminateContract(admin, { id, version, on: '2026-11-20' })
+    const c = await getSoftwareCard(admin, DAY)
+    expect(c.yearKrw).toBe(year)
+    expect(c.totalKrw).toBe(month)
+    expect(BigInt(c.yearKrw) > 0n && c.totalKrw === '0').toBe(false)
   })
 })
