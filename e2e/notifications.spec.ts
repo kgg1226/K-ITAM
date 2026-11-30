@@ -87,8 +87,10 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   await expect(page.locator('.receivers__table')).toHaveCount(0)
   await page.goto('/ko/settings/admin/notify')
   const rows = page.locator('.receivers__table tbody tr')
-  // 13종 가운데 받는 사람이 정해진 둘(관리 책임자 처리 내역 · 관리 책임 이관 요청)은 고르지 않는다(단계 U-5)
-  await expect(rows).toHaveCount(11)
+  // 16종 가운데 받는 사람이 정해진 넷(관리 책임자 처리 내역 · 관리 책임 이관 요청 · 보안 의견 · 의견 처리)은 고르지 않는다
+  // (단계 U-5, 리뷰 R-46 — 새 의견은 고른다)
+  await expect(rows).toHaveCount(12)
+  await expect(rows.filter({ hasText: '새 의견' })).toHaveCount(1)
   // 줄의 "변경" 이 체크 목록을 연다(정본 Ex15). 받을 수 있는 권한은 목록 위에 — 차단을 해제할 수 있는 접속 보안 수정(E-3, U3-10)
   const ipRow = rows.filter({ hasText: 'IP 자동 차단' })
   const ipChange = ipRow.getByRole('button', { name: 'IP 자동 차단 받는 계정 변경' })

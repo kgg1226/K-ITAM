@@ -448,6 +448,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `ip` | IP |
 | `isAdmin` | 관리자 |
 | `isShared` | 공용 계정 |
+| `issueUrl` | 이슈 주소 |
 | `itemCount` | 항목 수 |
 | `items` | 항목 |
 | `jobAssignedAt` | 직무 지정일 |
@@ -512,6 +513,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `sortOrder` | 순서 |
 | `source` | 출처 |
 | `startDate` | 시작일 |
+| `rejectReason` | 반려 사유 |
 | `status` | 상태 |
 | `targets` | 대상 |
 | `template` | 양식 |
@@ -560,6 +562,8 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `account_request` | `status` | `AccountRequestStatus` |
 | `contract` | `cycle` | `ContractCycle` |
 | `export_snapshot` | `origin` | `ExportOrigin` |
+| `feedback` | `kind` | `FeedbackKind` |
+| `feedback` | `status` | `FeedbackStatus` |
 | `import_batch` | `status` | `ImportStatus` |
 | `person` | `status` | `PersonStatus` |
 | `software` | `type` | `SoftwareType` |

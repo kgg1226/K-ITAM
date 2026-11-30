@@ -123,6 +123,8 @@ export type SearchGroup = { kind: SearchKind; label: string; hits: SearchHit[] }
 export const PANEL_PLACES = [
   // dashboard.cards — 오늘 할 일 아래 카드 줄 넷(03-decisions 13-102). 한 조각이 카드 여럿을 그려도 된다 — 상자가 칸을 만들지 않는다
   'dashboard.today', 'dashboard.cards', 'dashboard.soon', 'dashboard.main', 'person.detail', 'job.detail', 'org.summary', 'class.detail', 'asset.detail',
+  // top.actions — 머리 오른쪽 위, 알림 종 버튼과 프로필 사이(리뷰 R-46 — 의견 보내기). 레이아웃이 그려 머리(클라이언트)에 넘긴다
+  'top.actions',
   // 직무 추가 칸 안(03-decisions 13-93) — 폼 안에 그려지고, 고른 값을 `extra.<모듈 id>` 이름의 숨은 칸으로 폼에 싣는다
   'job.new',
 ] as const

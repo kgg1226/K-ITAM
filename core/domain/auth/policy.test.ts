@@ -90,6 +90,8 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
     'canMarkPersonLeft', 'canDisposeAsset', 'canSeeLoginLog', 'canManageIpGuard', 'canReleaseBlock', 'canRevertImport',
     'canAssignNotification', 'canManagePermissions', 'canSetSuperadmin', 'canSetIpRestriction', 'notifiesNewDevice',
     'canReadIpGuard', 'canAddIpAllow', 'canAssignManager',
+    // 의견함(리뷰 R-46, 07-permissions "최고 관리자 전용")
+    'canManageFeedback',
   ]
 
   /**
@@ -124,7 +126,7 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
   })
 
   it('목록이 policy.ts 의 판정을 빠짐없이 덮는다 — 새 판정이 생기면 여기에 줄을 더한다', () => {
-    const always = ['canReadClassification', 'canReadDirectory', 'canReadAsset', 'canReadSoftware', 'canReadEol', 'canReadAttachment', 'canReadInbox']
+    const always = ['canReadClassification', 'canReadDirectory', 'canReadAsset', 'canReadSoftware', 'canReadEol', 'canReadAttachment', 'canReadInbox', 'canSendFeedback']
     const special = ['isSuperadmin', 'isIpRestricted', 'canReceive', 'canSeeField', 'canAcceptManager', 'canRequestAccount', 'isAssignableKind']
     const exported = Object.entries(policy).filter(([, v]) => typeof v === 'function').map(([k]) => k).sort()
     expect(exported).toEqual([...WAS_ADMIN, ...COST_EDIT, ...SUPER_ONLY, ...Object.keys(ADMIN_SETTINGS), ...always, ...special].sort())

@@ -80,6 +80,8 @@ const PATHS: Record<NavIcon | 'password' | 'logout' | 'bell' | 'chevron' | 'sear
     </>
   ),
   export: <path d="M12 3v12M7 10l5 5 5-5M4 21h16" />,
+  // 의견함(리뷰 R-46) — 말풍선
+  feedback: <path d="M4 5h16v11H9l-5 4V5zM8 9h8M8 12h5" />,
   settings: (
     <>
       <circle cx="12" cy="12" r="3" />
