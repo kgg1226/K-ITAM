@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, assignChoicesOf, filterSoftwareAccounts, pickAccountChip,
+  planBody,
 } from './rules'
 
 type P = Parameters<typeof assignChoicesOf>[0][number]
@@ -118,5 +119,39 @@ describe('소프트웨어 상세의 계정 목록 — 플랜 칩 · 검색(03-de
     const hidden = [{ id: 'h', planId: 'pro', isShared: false, personName: null, sharedAccountResponsibleName: null }]
     expect(filterSoftwareAccounts(hidden, CHIP_ALL, '김')).toEqual([])
     expect(filterSoftwareAccounts(hidden, CHIP_ALL, '')).toHaveLength(1)
+  })
+})
+
+describe('플랜 칸이 보내는 본문 — 좌석 상한 · 단가와 단가 기준의 짝(리뷰 R-37)', () => {
+  const f = { name: ' Enterprise ', seatTotal: '5', unitPrice: '270000', currency: 'KRW', unitPriceMonths: 3 }
+
+  it('좌석 상한을 비우면 null(무제한) — 0 과 다르다', () => {
+    expect(planBody({ ...f, seatTotal: '' }, { showPrice: true, editing: false }).seatTotal).toBeNull()
+    expect(planBody({ ...f, seatTotal: '0' }, { showPrice: true, editing: false }).seatTotal).toBe(0)
+  })
+
+  it('단가가 있으면 통화 · 단가 기준을 함께 보낸다', () => {
+    expect(planBody(f, { showPrice: true, editing: false })).toEqual({
+      name: 'Enterprise', seatTotal: 5, unitPrice: '270000', currency: 'KRW', unitPriceMonths: 3,
+    })
+  })
+
+  it('단가를 비우면 통화 · 단가 기준도 비운다 — 짝이다', () => {
+    expect(planBody({ ...f, unitPrice: '  ' }, { showPrice: true, editing: true })).toEqual({
+      name: 'Enterprise', seatTotal: 5, unitPrice: null, currency: null, unitPriceMonths: null,
+    })
+  })
+
+  it('단가 칸이 숨김인 사람이 고칠 때는 단가 칸들을 보내지 않는다 — 볼 수 없는 단가를 지우지 않게', () => {
+    const body = planBody({ ...f, unitPrice: '', currency: 'KRW' }, { showPrice: false, editing: true })
+    expect(body).toEqual({ name: 'Enterprise', seatTotal: 5 })
+    expect('unitPrice' in body).toBe(false)
+    expect('unitPriceMonths' in body).toBe(false)
+  })
+
+  it('단가 칸이 숨김인 사람이 새로 만들 때는 api 가 요구하는 칸을 null 로 보낸다', () => {
+    expect(planBody({ ...f, unitPrice: '' }, { showPrice: false, editing: false })).toEqual({
+      name: 'Enterprise', seatTotal: 5, unitPrice: null, currency: null,
+    })
   })
 })

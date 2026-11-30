@@ -38,6 +38,9 @@ test('소프트웨어 상세의 계정 탭 — 플랜 요약 표 · 플랜 칩, 
   await page.goto(detail)
   await page.getByRole('link', { name: '계정 할당' }).click()
   const boxes = page.locator('.assign fieldset input[type=checkbox]')
+  // "계정 할당" 은 주소를 바꾸는 링크다 — 오른쪽 영역이 열린 뒤에 센다
+  await expect(page).toHaveURL(/do=assign/)
+  await expect(boxes.first()).toBeVisible()
   const all = await boxes.count()
   expect(all, '할당할 임직원이 화면에 없다').toBeGreaterThanOrEqual(3)
   await page.getByRole('searchbox', { name: '이름으로 찾기' }).fill('점검 대상 1')

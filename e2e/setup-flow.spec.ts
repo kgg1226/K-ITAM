@@ -68,6 +68,9 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   await page.goto(detail)
   await page.getByRole('link', { name: '계정 할당' }).click()
   const people = page.locator('.assign fieldset input[type=checkbox]')
+  // "계정 할당" 은 주소를 바꾸는 링크다 — 오른쪽 영역이 열린 뒤에 센다
+  await expect(page).toHaveURL(/do=assign/)
+  await expect(people.first()).toBeVisible()
   const n = Math.min(3, await people.count())
   // 건너뛰지 않는다 — 전제는 위에서 만들었다. 비어 있으면 그것이 결함이다.
   expect(n, '할당할 임직원이 화면에 없다').toBeGreaterThan(0)
