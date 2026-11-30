@@ -4,9 +4,12 @@ import { join } from 'node:path'
 import ts from 'typescript'
 import {
   ASSET_EVENT_WORKS, CHANGE_ENTITY_WORDS, CHANGE_ENUM_AXES, CHANGE_ENUM_WORDS, CHANGE_FIELD_WORDS, CHANGE_FIELD_WORDS_BY_ENTITY,
-  CHANGE_HIDDEN_FIELDS, CHANGE_TYPE_DETAILS, CHANGE_TYPE_WORDS, CHANGE_WORK_GROUP, CHANGE_WORKS,
+  CHANGE_HIDDEN_FIELDS, CHANGE_TEXT_VALUE_WORDS, CHANGE_TYPE_DETAILS, CHANGE_TYPE_WORDS, CHANGE_WORK_GROUP, CHANGE_WORKS,
 } from '@/core/domain/change-words'
 import { common } from '@/core/locales/ko'
+import { ko as classificationKo } from '@/modules/classification/locales/ko'
+import { ko as lifecycleKo } from '@/modules/lifecycle/locales/ko'
+import { ATTR_TYPES } from '@/modules/classification/rules'
 
 /**
  * 변경 이력의 작업명 · 대상 종류의 말(rulebook 06-glossary "변경 이력의 작업명", step-U U-12g).
@@ -218,6 +221,25 @@ describe('변경 이력의 작업명 · 대상 종류의 말 — 06-glossary 가
   it('대상마다 다른 항목 이름 — 속성 정의의 type 은 타입이고 06-glossary 에 그 줄이 있다(리뷰 R-44)', () => {
     expect(CHANGE_FIELD_WORDS_BY_ENTITY).toEqual({ attr_def: { type: '타입' } })
     expect(readFileSync(join(ROOT, GLOSSARY), 'utf8')).toContain('속성 정의(`attr_def`)의 `type` 은 **타입**이다')
+  })
+
+  it('문자열 칸의 값 — 06-glossary 표 = 변경 이력(core) = 속성 정의 화면 · 자산 이력 출처(모듈 locale)(리뷰 R-44)', () => {
+    const rows = tableUnder(GLOSSARY, '### 문자열 칸의 값', ['대상', '칸', '값', '화면의 말']).map(([e, f, v, w]) => {
+      const m = [e, f, v].map((c) => /^`([a-z_]+)`$/.exec(c ?? '')?.[1])
+      if (m.some((x) => !x) || !w) throw new Error(`"문자열 칸의 값" 표의 줄을 읽지 못했다: ${e} | ${f} | ${v} | ${w}`)
+      return { id: `${m[0]}.${m[1]}`, value: m[2]!, word: w }
+    })
+    const of = (id: string) => Object.fromEntries(rows.filter((r) => r.id === id).map((r) => [r.value, r.word]))
+    expect([...new Set(rows.map((r) => r.id))].sort()).toEqual(['asset_event.source', 'attr_def.type'])
+    // 속성 정의의 타입 — 값은 모듈의 ATTR_TYPES 전부, 말은 변경 이력과 속성 정의 화면이 같다
+    expect(Object.keys(of('attr_def.type')).sort()).toEqual([...ATTR_TYPES].sort())
+    expect(CHANGE_TEXT_VALUE_WORDS).toEqual({ 'attr_def.type': of('attr_def.type') })
+    expect(classificationKo.attrTplType).toEqual(of('attr_def.type'))
+    // 자산 이력의 출처 — 02-data-model 의 값(ui / csv / api / system)
+    expect(lifecycleKo.eventSource).toEqual(of('asset_event.source'))
+    expect(readFileSync(join(ROOT, 'docs/design/02-data-model.md'), 'utf8')).toContain('| source | string | ui / csv / api / system |')
+    // 열거값의 축과 겹치지 않는다
+    expect(Object.keys(CHANGE_TEXT_VALUE_WORDS).filter((id) => Object.hasOwn(CHANGE_ENUM_AXES, id))).toEqual([])
   })
 
   it('검사가 일한다 — 표에 없는 이벤트 · 글자가 아닌 값을 잡는다', () => {
