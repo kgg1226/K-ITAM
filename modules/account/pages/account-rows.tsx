@@ -1,12 +1,13 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { BulkBar } from '@/core/ui/bulk-bar'
 import { showDate } from '@/core/ui/date'
-import type { AccountDto, JobRolePickDto } from '../dto'
+import type { AccountDto, AccountPickDto, JobRolePickDto } from '../dto'
 import { ko } from '../locales/ko'
+import { accountPool, livePicks, outsideJobRoles, pickByJobRole } from '../rules'
 import { JobRolePick } from './job-role-pick'
 import { personHref, sharedAccountsHref, softwareHref } from '@/core/ui/links'
 
@@ -24,6 +25,9 @@ type PlanOpt = { id: string; softwareId: string; name: string }
  * @param showSoftware 소프트웨어 열. 한 소프트웨어의 화면에서는 끈다
  * @param jobRoles 주면 "직무로 고르기" 가 나온다. **한 소프트웨어의 계정만 담긴 표에만 준다** —
  *   여러 소프트웨어가 섞인 표에서 직무로 고르면 그 사람들의 모든 계정이 골라져 뜻한 것보다 많이 풀린다(03-flows 10).
+ * @param pool 고를 수 있는 계정의 가벼운 목록 — **쪽을 나눈 표에 준다**(소프트웨어 상세, 03-decisions 13-82). 주면 고른 줄이 쪽을
+ *   넘겨도 남고(막대에 "다른 쪽에서 고른 m명 포함"), 직무로 고르기 · 여러 명 해제가 다른 쪽의 계정까지 닿는다. 선택을 언제 비울지는
+ *   부르는 쪽이 `key` 로 정한다(칩 · 검색이 바뀌면 다른 목록). 주지 않으면 지금 표의 줄이 전부다
  * @param readOnly **조회 전용**(03-decisions ⑩ S-6, 계정 목록) — 플랜 · 관리자 · 좌석 · 상태를 고치는 칸이 없고 글자로만 보인다.
  *   고치는 일은 소프트웨어 상세의 같은 표에서 한다. 행 끝에는 **처리할 줄에만** 버튼 — 사용자가 퇴사한 계정은 "회수 완료"(해제),
  *   책임자가 퇴사한 공용 계정은 "책임자 지정"(공용계정 화면). 그 밖의 줄에는 버튼이 없다.
@@ -41,8 +45,13 @@ function nameLink(locale: string, id: string | null, name: string | null): React
   return id ? <Link href={personHref(locale, id)}>{name}</Link> : name
 }
 
+/** 막힌 계정을 알릴 때의 이름 — 누구의 어느 계정인지 둘 다 적는다(한 사람이 여러 계정을 들 수 있다) */
+function whoOf(a: AccountDto): string {
+  return [a.personName ?? a.sharedAccountResponsibleName, a.softwareName].filter(Boolean).join(' · ')
+}
+
 export function AccountRows({
-  rows, plans, canWrite, showPerson, showSoftware = true, showPlan = false, jobRoles, readOnly = false,
+  rows, plans, canWrite, showPerson, showSoftware = true, showPlan = false, jobRoles, pool, readOnly = false,
 }: {
   rows: AccountDto[]
   plans: PlanOpt[]
@@ -51,6 +60,7 @@ export function AccountRows({
   showSoftware?: boolean
   showPlan?: boolean
   jobRoles?: JobRolePickDto[]
+  pool?: AccountPickDto[]
   readOnly?: boolean
 }) {
   const router = useRouter()
@@ -106,15 +116,23 @@ export function AccountRows({
    */
   const [rowOpen, setRowOpen] = useState<string | null>(null)
 
-  // 직무로 고를 수 있는 계정 — 해제되지 않은 개인 계정이고, 사용자가 어느 직무의 재직자다.
-  const open = rows.filter((r) => r.status !== 'RELEASED' && !r.isShared && r.personId)
-  const inRole = new Set((jobRoles ?? []).flatMap((r) => r.activePersonIds))
-  const outsideCount = open.filter((r) => !inRole.has(r.personId!)).length
+  // 직무로 고를 수 있는 계정 — 해제되지 않은 개인 계정이고, 사용자가 어느 직무의 재직자다. 가벼운 목록을 받았으면
+  // 쪽과 관계없이 그 목록 전체에서, 아니면 지금 표의 줄에서 고른다(13-82)
+  const open = pool ?? accountPool(rows)
+  const outsideCount = outsideJobRoles(open, jobRoles ?? [])
+
+  // 고른 것 가운데 지금도 목록에 있는 것만 센다 — 해제됐거나 다른 사람이 바꿔 빠진 계정은 떨어진다. 다른 쪽의 것은 막대에 적는다
+  const { ids: picks, elsewhere } = livePicks(checked, pool ?? rows, rows.map((r) => r.id))
+  /** 다른 쪽의 계정을 풀 때 보낼 값(version)과 막대의 플랜별 수 — 지금 쪽의 줄이 먼저다 */
+  const lite = new Map<string, { planId: string | null; version: number }>((pool ?? []).map((a) => [a.id, a]))
+  for (const r of rows) lite.set(r.id, r)
+  /** 화면에 보인 적이 있는 계정의 이름 — 다른 쪽으로 넘어간 뒤 막힌 까닭을 알릴 때 쓴다(가벼운 목록에는 이름이 없다) */
+  const seen = useRef<Record<string, string>>({})
+  useEffect(() => { for (const r of rows) seen.current[r.id] = whoOf(r) }, [rows])
 
   /** 직무의 재직자가 든 계정을 더한다. 이미 고른 것은 그대로 — 고른 뒤 빼고 더할 수 있다. */
   function pickJobRole(role: JobRolePickDto) {
-    const members = new Set(role.activePersonIds)
-    const ids = open.filter((r) => members.has(r.personId!)).map((r) => r.id)
+    const ids = pickByJobRole(open, role.activePersonIds)
     setChecked((prev) => [...new Set([...prev, ...ids])])
     setError('')
     setBulkDone(ko.jobRoleAccountsPicked(role.name, ids.length))
@@ -125,24 +143,24 @@ export function AccountRows({
     setError('')
     setBulkDone('')
     const failed: string[] = []
-    for (const id of checked) {
-      // 해제도 version 을 받는다. 본문 없이 보내면 400 이 돌아온다.
+    for (const id of picks) {
+      // 해제도 version 을 받는다. 본문 없이 보내면 400 이 돌아온다. 다른 쪽의 계정은 가벼운 목록의 version 을 보낸다
       const row = rows.find((r) => r.id === id)
-      if (!row) continue
       const res = await fetch(`/api/account/accounts/${id}`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ version: row.version }),
+        body: JSON.stringify({ version: lite.get(id)!.version }),
       })
       if (!res.ok) {
         const j = await res.json().catch(() => ({ message: ko.failed }))
         // 막힌 사람만 알린다. 누구의 어느 계정인지 둘 다 적는다 — 한 사람이 여러 계정을 들 수 있다.
-        const who = [row.personName ?? row.sharedAccountResponsibleName, row.softwareName].filter(Boolean).join(' · ')
+        // 지금 쪽에 없으면 보였을 때 적어 둔 이름을, 한 번도 보인 적이 없으면 "다른 쪽의 계정" 을 적는다
+        const who = row ? whoOf(row) : (seen.current[id] ?? ko.elsewhereAccount)
         failed.push(`${who}: ${j.message ?? ko.failed}`)
       }
     }
     setBusy('')
-    const ok = checked.length - failed.length
+    const ok = picks.length - failed.length
     if (failed.length > 0) setError(failed.join(' · '))
     if (ok > 0) {
       setBulkDone(readOnly ? ko.reclaimedMany(ok) : ko.releasedMany(ok))
@@ -171,17 +189,24 @@ export function AccountRows({
   // ⋯ 로 연 줄이 표 너비를 다 덮게 열 수를 센다 — 로그인 아이디 · 좌석 · 할당일 + 사용자 · 직무 + 소프트웨어 + 플랜 + 고르기 · 행 끝
   const cols = 3 + (showPerson ? 2 : 0) + (showSoftware ? 1 : 0) + (showPlan ? 1 : 0) + (canWrite ? 2 : 0)
 
-  /** 고른 계정의 플랜별 수 — 일괄 처리 막대의 덧붙임("Professional 2 · Organization 1", 시안) */
+  /**
+   * 일괄 처리 막대의 덧붙임 — 고른 계정의 플랜별 수("Professional 2 · Organization 1", 시안)와, 다른 쪽에서 고른 것이 있으면
+   * "다른 쪽에서 고른 m명 포함"(13-82). 플랜별 수는 다른 쪽의 것까지 센다
+   */
   const pickedNote = (() => {
-    if (!showPlan || checked.length === 0) return undefined
-    const counts = new Map<string, number>()
-    for (const id of checked) {
-      const r = rows.find((x) => x.id === id)
-      if (!r) continue
-      const name = r.planId ? (plans.find((p) => p.id === r.planId)?.name ?? '—') : ko.noPlanOption
-      counts.set(name, (counts.get(name) ?? 0) + 1)
+    if (picks.length === 0) return undefined
+    const parts: string[] = []
+    if (showPlan) {
+      const counts = new Map<string, number>()
+      for (const id of picks) {
+        const planId = lite.get(id)!.planId
+        const name = planId ? (plans.find((p) => p.id === planId)?.name ?? '—') : ko.noPlanOption
+        counts.set(name, (counts.get(name) ?? 0) + 1)
+      }
+      parts.push(...[...counts].map(([n, c]) => `${n} ${c}`))
     }
-    return [...counts].map(([n, c]) => `${n} ${c}`).join(' · ')
+    if (elsewhere > 0) parts.push(ko.pickedElsewhere(elsewhere))
+    return parts.length > 0 ? parts.join(' · ') : undefined
   })()
 
   /**
@@ -403,16 +428,16 @@ export function AccountRows({
         />
       )}
       {/* 일괄 처리 막대 하나(03-decisions ⑩ S-5) — 고른 수 · 플랜별 수 · "선택한 n개 해제" */}
-      {canWrite && checked.length > 0 && (
-        <BulkBar count={checked.length} note={pickedNote} onClear={() => setChecked([])}>
+      {canWrite && picks.length > 0 && (
+        <BulkBar count={picks.length} note={pickedNote} onClear={() => setChecked([])}>
           {readOnly ? (
             // 조회 전용 표(계정 관리)는 회수 필요 줄만 고른다 — 막대의 일도 "회수 완료"(13-47). 줄 끝 버튼과 같은 해제다
             <button type="button" className="btn" disabled={busy === 'bulk'} onClick={releaseMany} title={ko.reclaimDoneHint}>
-              {ko.reclaimMany(checked.length)}
+              {ko.reclaimMany(picks.length)}
             </button>
           ) : (
             <button type="button" className="btn btn--danger" disabled={busy === 'bulk'} onClick={releaseMany}>
-              {ko.releaseMany(checked.length)}
+              {ko.releaseMany(picks.length)}
             </button>
           )}
         </BulkBar>

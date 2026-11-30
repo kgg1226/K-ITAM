@@ -4,7 +4,7 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
 export type {
-  AccountDto, AccountExportRowDto, AccountStatus, AssignChoicesDto, JobRolePickDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PlanDto,
+  AccountDto, AccountExportRowDto, AccountPickDto, AccountStatus, AssignChoicesDto, JobRolePickDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PlanDto,
   ReclaimRowDto, RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareAccountPageDto, SoftwareDto, SoftwareManagerDto, SoftwareType,
 } from './dto'
 

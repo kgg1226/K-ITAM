@@ -1,7 +1,7 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
 // 직무로 사람을 고르는 규칙이 여기 있다 — DB 없이 돌려 확인할 수 있어야 한다.
 import type { PersonDto } from '@/modules/directory/reads'
-import type { AssignChoicesDto, JobRolePickDto } from './dto'
+import type { AccountPickDto, AssignChoicesDto, JobRolePickDto } from './dto'
 
 /**
  * 할당 묶음이 고를 수 있는 것을 만든다. **직무를 그룹으로 쓴다** — 새 표 없이(04-usage-feedback 17).
@@ -124,6 +124,42 @@ export function filterSoftwareAccounts<T extends ChipRow>(rows: readonly T[], ch
     return [r.isShared ? r.sharedAccountResponsibleName : r.personName, r.loginId]
       .some((v) => typeof v === 'string' && v.toLowerCase().includes(needle))
   })
+}
+
+// ── 쪽을 넘는 선택 · 직무로 고르기(03-decisions 13-82, 리뷰 R-37) ─────────────────
+
+type PoolSource = { id: string; personId: string | null; planId: string | null; version: number; isShared: boolean; status: string }
+/**
+ * 거른 계정 목록(쪽을 나누기 전)에서 **고를 수 있는 계정**만 가볍게 추린다 — 해제되지 않은 개인 계정. 표의 체크칸이 붙는 줄과 같은 판정이다.
+ * 받은 줄에 무엇이 더 있든 **네 칸만** 옮긴다 — 이름 · 로그인 아이디 · 이메일이 따라가지 않게(13-82).
+ */
+export function accountPool(rows: readonly PoolSource[]): AccountPickDto[] {
+  return rows
+    .filter((r) => r.status !== 'RELEASED' && !r.isShared && r.personId !== null)
+    .map((r) => ({ id: r.id, personId: r.personId!, planId: r.planId, version: r.version }))
+}
+
+/** 직무의 재직자가 든 계정 id — 쪽과 관계없이 가벼운 목록 전체에서 고른다. 한 사람이 계정을 여럿 들면 모두 든다 */
+export function pickByJobRole(pool: readonly AccountPickDto[], activePersonIds: readonly string[]): string[] {
+  const members = new Set(activePersonIds)
+  return pool.filter((a) => members.has(a.personId)).map((a) => a.id)
+}
+
+/** 직무로 고를 수 없는 계정 수 — 어느 직무의 재직자도 아닌 사람(직무 없음 · 휴직 · 퇴사)의 계정 */
+export function outsideJobRoles(pool: readonly AccountPickDto[], jobRoles: readonly { activePersonIds: readonly string[] }[]): number {
+  const inRole = new Set(jobRoles.flatMap((r) => r.activePersonIds))
+  return pool.filter((a) => !inRole.has(a.personId)).length
+}
+
+/**
+ * 고른 것 가운데 **지금도 고를 수 있는 것**과 그중 **다른 쪽의 것** 수. 다시 그려진 뒤(해제 · 다른 사람의 변경) 목록에서 빠진 계정은
+ * 선택에서 떨어진다 — 없는 계정을 풀라고 보내지 않게. 순서는 고른 순서다.
+ */
+export function livePicks(picked: readonly string[], pool: readonly { id: string }[], hereIds: readonly string[]): { ids: string[]; elsewhere: number } {
+  const can = new Set(pool.map((a) => a.id))
+  const here = new Set(hereIds)
+  const ids = picked.filter((id) => can.has(id))
+  return { ids, elsewhere: ids.filter((id) => !here.has(id)).length }
 }
 
 // ── 플랜 추가 · 수정 칸이 보내는 본문(리뷰 R-37) ─────────────────

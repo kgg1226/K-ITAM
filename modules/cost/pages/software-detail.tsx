@@ -23,7 +23,8 @@ import { amount, won } from '@/core/domain/money-view'
 import { fields } from '../visibility'
 import { seatSum } from '@/core/domain/seat'
 import { accountListHref, contractHref, contractNewHref, personHref, softwareHref, softwareListHref } from '@/core/ui/links'
-import { PlanSummary } from './plan-summary'
+import { PlanSummary, planMoreId } from './plan-summary'
+import { SidePanel } from './side-panel'
 
 /** 탭 셋(03-decisions 13-54) — 개요 탭은 계정 탭에 합쳤다. 처음 열면 계정 탭이고, 예전 주소 `?tab=overview` 도 계정 탭으로 연다 */
 type TabKey = 'accounts' | 'contracts' | 'history'
@@ -244,7 +245,7 @@ export default async function SoftwareDetailPage(props: {
               <div className="software-detail__tools">
                 {canWrite && choices && (
                   <Link
-                    className={`btn btn--primary${panel === 'assign' ? ' is-on' : ''}`} scroll={false}
+                    id="sw-do-assign" className={`btn btn--primary${panel === 'assign' ? ' is-on' : ''}`} scroll={false}
                     href={hrefOf({ do: panel === 'assign' ? undefined : 'assign' })} aria-expanded={panel === 'assign'} aria-controls="sw-side"
                   >
                     {ko.btnAssign}
@@ -252,7 +253,7 @@ export default async function SoftwareDetailPage(props: {
                 )}
                 {canEditSoftware && (
                   <Link
-                    className={`btn${panel === 'plan-add' ? ' is-on' : ''}`} scroll={false}
+                    id="sw-do-plan" className={`btn${panel === 'plan-add' ? ' is-on' : ''}`} scroll={false}
                     href={hrefOf({ do: panel === 'plan-add' ? undefined : 'plan' })} aria-expanded={panel === 'plan-add'} aria-controls="sw-side"
                   >
                     {ko.btnAddPlan}
@@ -307,8 +308,8 @@ export default async function SoftwareDetailPage(props: {
               <p className="empty">{counts.all === 0 ? ko.swAccountEmpty : ko.accountListEmpty}</p>
             ) : (
               <AccountRows
-                // 칩 · 검색 · 쪽이 바뀌면 다른 목록이다 — 고른 줄을 비운다
-                key={`${chip}|${accountPage.q}|${accountPage.page}`}
+                // 칩 · 검색이 바뀌면 다른 목록이다 — 고른 줄을 비운다. 쪽을 넘기는 것은 같은 목록이라 고른 줄이 남는다(13-82)
+                key={`${chip}|${accountPage.q}`}
                 rows={accountPage.rows}
                 plans={software.plans.map((p) => ({ id: p.id, softwareId: id, name: p.name ?? '—' }))}
                 canWrite={canWrite}
@@ -317,6 +318,8 @@ export default async function SoftwareDetailPage(props: {
                 showPlan
                 // 이 화면은 한 소프트웨어다 — 직무로 고르면 그 직무 재직자의 이 소프트웨어 계정만 골라진다(17)
                 jobRoles={choices?.jobRoles}
+                // 쪽과 관계없이 고르고 풀 수 있게 — 계정을 관리할 수 있는 사람의 화면에만 보낸다
+                pool={canWrite ? accountPage.pool : undefined}
               />
             )}
             {canReadAll && accountPage.total > 0 && (
@@ -343,16 +346,19 @@ export default async function SoftwareDetailPage(props: {
             )}
           </section>
 
+          {/* 오른쪽 영역 — 열리면 초점이 제목으로, 닫히면 연 단추로 돌아간다(`side-panel.tsx`) */}
           {panel && (
-            <aside id="sw-side" className="software__panel" aria-label={ko.sidePanelLabel}>
-              <div className="software__panel-head">
-                <h2>
-                  {panel === 'assign' ? ko.assignPanelTitle(software.name)
-                    : panel === 'plan-add' ? ko.btnAddPlan
-                    : panel === 'plan-edit' ? ko.planEdit : ko.planDelete}
-                </h2>
-                <Link className="icon-btn" href={closePanel} scroll={false} aria-label={ko.sidePanelClose}>×</Link>
-              </div>
+            <SidePanel
+              kind={target ? `${panel}:${target.id}` : panel}
+              label={ko.sidePanelLabel}
+              title={panel === 'assign' ? ko.assignPanelTitle(software.name)
+                : panel === 'plan-add' ? ko.btnAddPlan
+                : panel === 'plan-edit' ? ko.planEdit : ko.planDelete}
+              closeHref={closePanel}
+              closeLabel={ko.sidePanelClose}
+              returnTo={panel === 'assign' ? '#sw-do-assign' : target && panel !== 'plan-add' ? `#${planMoreId(target.id)}` : '#sw-do-plan'}
+              fallback={canEditSoftware ? '#sw-do-plan' : '#sw-do-assign'}
+            >
               {panel === 'assign' && choices ? (
                 <AssignBlock
                   softwareId={id}
@@ -365,7 +371,7 @@ export default async function SoftwareDetailPage(props: {
               ) : (panel === 'plan-edit' || panel === 'plan-delete') && target ? (
                 <PlanForm key={`${panel}:${target.id}`} softwareId={id} plan={target} mode={panel === 'plan-edit' ? 'edit' : 'delete'} showPrice={showPrice} closeHref={closePanel} />
               ) : null}
-            </aside>
+            </SidePanel>
           )}
         </div>
       )}

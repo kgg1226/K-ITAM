@@ -23,7 +23,7 @@ import {
   listPersonJobs, listPersonNames,
 } from '@/modules/directory/reads'
 import {
-  SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, assignChoicesOf, filterSoftwareAccounts, grantBasisOf, jobDefaultSince, pickAccountChip,
+  SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, accountPool, assignChoicesOf, filterSoftwareAccounts, grantBasisOf, jobDefaultSince, pickAccountChip,
 } from './rules'
 import { pageRange } from '@/core/domain/page-range'
 import type {
@@ -715,6 +715,7 @@ export async function listAccounts(ctx: Ctx, f: AccountFilter = {}, opts: { with
  * 소프트웨어 상세의 계정 목록 한 쪽(03-decisions 13-64, 리뷰 R-37). 그 소프트웨어의 계정(해제됨 제외)을 `listAccounts` 와 같은
  * 판정으로 읽어 — 남의 계정을 볼 수 없는 사람에게는 자기 계정만 — 플랜 칩 · 검색으로 거르고 20명씩 나눈다. 공용 계정도 든다.
  * 거르는 규칙은 `rules.ts`(`filterSoftwareAccounts`)이고, 이름 · 로그인 아이디가 가려진 사람은 그 칸으로 찾을 수 없다.
+ * `pool` 은 거른 목록 전체(쪽과 관계없이)에서 고를 수 있는 계정의 가벼운 목록이다 — 쪽을 넘는 선택 · 직무로 고르기(13-82).
  */
 export async function listSoftwareAccountPage(
   ctx: Ctx,
@@ -737,6 +738,8 @@ export async function listSoftwareAccountPage(
     chip,
     q,
     counts: accountChipCounts(all, planIds),
+    // 쪽을 나누기 전의 거른 목록에서 — 그래서 다른 쪽의 계정도 고르고 풀 수 있다(13-82). 보이는 계정만 든다(같은 판정)
+    pool: accountPool(picked),
   }
 }
 
