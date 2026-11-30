@@ -95,7 +95,10 @@ export default async function RoleListPage(props: {
 
         <aside className="split-pane__side" aria-label={ko.roleSideLabel}>
           {adding ? (
-            <RoleAdd closeHref={base} />
+            // 직무 추가 칸 안에 위 층 모듈의 조각(기본 라이선스 고르기, 03-decisions 13-93) — 이 화면은 자리만 둔다
+            <RoleAdd closeHref={base}>
+              <Panels ctx={ctx} place="job.new" locale={locale} />
+            </RoleAdd>
           ) : picked ? (
             <>
               {/* 다른 직무를 고르면 칸을 새로 그린다 — 앞 직무의 입력이 남지 않게. 저장으로 판만 바뀐 때는 그대로 둔다

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { seatOverAfter } from '@/core/domain/seat'
+import { JOB_DEFAULT_MAX_ITEMS, parseJobDefaultItems } from './rules'
 import { ko } from './locales/ko'
 import {
   CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, accountPool, assignChoicesOf, filterSoftwareAccounts,
@@ -228,5 +229,35 @@ describe('좌석 초과 경고 상자의 문장(03-decisions 13-65 · 13-88, 리
   it('비용 문장은 없다 — R-38 이 넣는다(13-88)', () => {
     expect(`${line('A', 2, 2, 1)} ${ko.seatOverHelp}`).not.toMatch(/비용|₩/)
     expect(ko.seatOverHelp).toBe('공급사에서 좌석을 늘렸다면 좌석 상한을 먼저 고치십시오.')
+  })
+})
+
+describe('직무 추가 칸이 보낸 기본 라이선스의 모양(03-decisions 13-93, 리뷰 R-42)', () => {
+  const A = '11111111-1111-4111-8111-111111111111'
+  const B = '22222222-2222-4222-8222-222222222222'
+
+  it('값이 없거나 빈 목록이면 고른 것이 없다', () => {
+    expect(parseJobDefaultItems(undefined)).toEqual([])
+    expect(parseJobDefaultItems(null)).toEqual([])
+    expect(parseJobDefaultItems([])).toEqual([])
+  })
+
+  it('소프트웨어 id 와 플랜 id(없으면 첫 플랜 — null)만 읽는다', () => {
+    expect(parseJobDefaultItems([{ softwareId: A, planId: B }, { softwareId: B, planId: null }, { softwareId: A }])).toEqual([
+      { softwareId: A, planId: B }, { softwareId: B, planId: null }, { softwareId: A, planId: null },
+    ])
+  })
+
+  it('모양이 틀리면 null — 목록이 아님 · 다른 열쇠 · uuid 아님 · 줄이 객체가 아님', () => {
+    for (const v of ['Figma', { softwareId: A }, [{ softwareId: A, planId: null, isAdmin: true }], [{ softwareId: 'figma' }],
+      [{ softwareId: A, planId: 'pro' }], [{ softwareId: A, planId: 3 }], [A], [null], [[A]]]) {
+      expect(parseJobDefaultItems(v), JSON.stringify(v)).toBeNull()
+    }
+  })
+
+  it('터무니없이 긴 목록은 등록된 수와 견주기 전에 버린다', () => {
+    const many = Array.from({ length: JOB_DEFAULT_MAX_ITEMS + 1 }, () => ({ softwareId: A, planId: null }))
+    expect(parseJobDefaultItems(many)).toBeNull()
+    expect(parseJobDefaultItems(many.slice(1))).toHaveLength(JOB_DEFAULT_MAX_ITEMS)
   })
 })

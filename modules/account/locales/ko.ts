@@ -221,6 +221,15 @@ export const ko = {
   jobDefaultsAuto: '이 직무로 입사하거나 직무가 바뀐 사람에게는 기본 라이선스마다 할당 요청이 자동으로 만들어져 그 소프트웨어의 관리 책임자에게 전달됩니다.',
   jobDefaultsWideNote: '전 직원이 쓰는 소프트웨어는 "전사 공통" 으로 따로 관리하므로 기본 라이선스에 넣지 않습니다.',
   jobDefaultsSaved: '기본 라이선스를 저장했습니다.',
+  // 전사 공통 줄 — 목록에 두되 고를 수 없다(03-decisions 13-92)
+  jobDefaultsWideTag: '전사 공통',
+  jobDefaultsWideWhy: '모든 재직자의 기본 라이선스입니다',
+  // 직무 추가 칸의 기본 라이선스(03-decisions 13-59 · 13-93, 기준 그림 U4)
+  jobNewDefaultsLegend: '기본 라이선스',
+  jobNewDefaultsHelp: '이 직무로 입사하면 할당을 제안합니다',
+  jobNewDefaultsAll: '등록된 소프트웨어 전부 — 계약 · 비용과 상관없이',
+  jobNewDefaultsSum: (n: number) =>
+    n > 0 ? `직무와 기본 라이선스 ${n}개를 함께 만들고 변경 이력에 남깁니다.` : '기본 라이선스 없이 직무만 만듭니다.',
   jobDefaultsSame: '바뀐 것이 없습니다.',
   personLicensesTitle: '보유 계정',
   personLicensesCount: (n: number) => `${n}개`,
