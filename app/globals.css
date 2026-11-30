@@ -1385,7 +1385,8 @@ a.summary-card--danger:hover { background: var(--redF); border-color: var(--red)
 .plan-summary__renew .dday { margin-left: 6px; }
 .plan-summary__more { width: 1%; text-align: right; white-space: nowrap; }
 @container (width < 34rem) {
-  .plan-summary table, .plan-summary tbody, .plan-summary tr, .plan-summary tbody th, .plan-summary tbody td { display: block; }
+  /* caption 도 함께 블록으로 — 표만 블록이 되면 설명 글이 글자 하나 폭으로 꺾인다 */
+  .plan-summary table, .plan-summary caption, .plan-summary tbody, .plan-summary tr, .plan-summary tbody th, .plan-summary tbody td { display: block; }
   /* 머리 줄은 숨기고 칸마다 이름을 붙인다(Modern Web Guidance "responsive-table") */
   .plan-summary thead { display: none; }
   .plan-summary tbody tr { margin: 0 0 10px; padding: 4px 0; border: 1px solid var(--bd); border-radius: 8px; }

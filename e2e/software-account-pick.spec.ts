@@ -186,4 +186,13 @@ test('오른쪽 영역 — 열리면 초점이 제목으로, 닫히면 연 단�
   await expect(page).toHaveURL(/plan=[0-9a-f-]{36}/)
   await expect(chips.nth(1)).toHaveAttribute('aria-current', 'true')
   await expect(chips.first()).not.toHaveAttribute('aria-current', 'true')
+
+  // ── 좁은 폭(390px) — 요약 표가 카드로 쌓이고 머리 줄이 숨는다. 설명 글은 폭을 다 쓴다(글자 하나 폭으로 꺾이지 않는다) ──
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('.plan-summary thead')).toBeHidden()
+  const caption = (await page.locator('.plan-summary caption').boundingBox())!
+  expect(caption.width).toBeGreaterThan(250)
+  expect(caption.height).toBeLessThan(60)
+  // 가로로 넘치지 않는다
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
