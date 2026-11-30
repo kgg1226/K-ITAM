@@ -1,7 +1,7 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
 // 직무로 사람을 고르는 규칙이 여기 있다 — DB 없이 돌려 확인할 수 있어야 한다.
 import type { PersonDto } from '@/modules/directory/reads'
-import type { AssignChoicesDto, JobRolePickDto } from './dto'
+import type { AccountPickDto, AssignChoicesDto, JobRolePickDto } from './dto'
 
 /**
  * 할당 묶음이 고를 수 있는 것을 만든다. **직무를 그룹으로 쓴다** — 새 표 없이(04-usage-feedback 17).
@@ -60,4 +60,122 @@ export function grantBasisOf(a: { inJobDefaults: boolean; companyWide: boolean }
   if (a.inJobDefaults) return 'JOB'
   if (a.companyWide) return 'COMPANY'
   return 'INDIVIDUAL'
+}
+
+// ── 소프트웨어 상세의 계정 목록 — 플랜 칩 · 검색(03-decisions 13-64, 리뷰 R-37) ─────────────────
+
+/** 소프트웨어 상세 계정 목록의 한 쪽 건수 — 20명씩(R-37 완료 조건) */
+export const SOFTWARE_ACCOUNT_PAGE_SIZE = 20
+
+/** 플랜 칩 가운데 플랜이 아닌 셋 — 전체 · 공용 · 플랜 없음(관리 전용 계정). 그 밖의 값은 플랜 id 다 */
+export const CHIP_ALL = 'all'
+export const CHIP_SHARED = 'shared'
+export const CHIP_NO_PLAN = 'none'
+
+type ChipRow = {
+  isShared: boolean
+  planId: string | null
+  personName: string | null
+  sharedAccountResponsibleName: string | null
+  loginId?: string | null
+}
+
+export type AccountChipCounts = {
+  all: number
+  /** 공용 계정 — 플랜이 있어도 여기에 센다(칩끼리 겹치지 않게) */
+  shared: number
+  /** 플랜 없는 개인 계정(관리 전용 · 내부 시스템) */
+  noPlan: number
+  /** 플랜 id → 그 플랜의 개인 계정 수. 계정이 없는 플랜도 0 으로 든다 */
+  byPlan: Record<string, number>
+}
+
+/**
+ * 칩마다의 건수. **칩은 서로 겹치지 않는다** — 공용 계정은 "공용" 에만, 개인 계정은 자기 플랜(없으면 "플랜 없음")에만 센다.
+ * 그래서 칩의 합이 "전체" 다. 좌석 수(`used` — 좌석을 쓰는 계정)와는 다른 숫자다(03-flows 10).
+ */
+export function accountChipCounts(rows: readonly ChipRow[], planIds: readonly string[]): AccountChipCounts {
+  const byPlan: Record<string, number> = Object.fromEntries(planIds.map((id) => [id, 0]))
+  let shared = 0
+  let noPlan = 0
+  for (const r of rows) {
+    if (r.isShared) shared += 1
+    else if (r.planId === null) noPlan += 1
+    else byPlan[r.planId] = (byPlan[r.planId] ?? 0) + 1
+  }
+  return { all: rows.length, shared, noPlan, byPlan }
+}
+
+/** 주소의 칩 값을 고른다 — 이 소프트웨어의 플랜 id · `shared` · `none` 이 아니면 "전체"(목록에 없는 값은 무시, 04-ui) */
+export function pickAccountChip(value: string | undefined, planIds: readonly string[]): string {
+  if (value === CHIP_SHARED || value === CHIP_NO_PLAN) return value
+  return value !== undefined && planIds.includes(value) ? value : CHIP_ALL
+}
+
+/**
+ * 칩과 검색어로 거른다. 검색은 **이름 · 로그인 아이디**(공용 계정은 관리 책임자 이름)에 대소문자 없이 들어 있는지 본다.
+ * 이름 · 로그인 아이디가 이 사람에게 가려져 오지 않았으면 그 칸으로는 찾아지지 않는다 — 가린 칸으로 거를 수 없다(07-permissions).
+ */
+export function filterSoftwareAccounts<T extends ChipRow>(rows: readonly T[], chip: string, q: string): T[] {
+  const needle = q.trim().toLowerCase()
+  return rows.filter((r) => {
+    if (chip === CHIP_SHARED ? !r.isShared : chip === CHIP_NO_PLAN ? r.isShared || r.planId !== null : chip !== CHIP_ALL && (r.isShared || r.planId !== chip)) return false
+    if (!needle) return true
+    return [r.isShared ? r.sharedAccountResponsibleName : r.personName, r.loginId]
+      .some((v) => typeof v === 'string' && v.toLowerCase().includes(needle))
+  })
+}
+
+// ── 쪽을 넘는 선택 · 직무로 고르기(03-decisions 13-82, 리뷰 R-37) ─────────────────
+
+type PoolSource = { id: string; personId: string | null; planId: string | null; version: number; isShared: boolean; status: string }
+/**
+ * 거른 계정 목록(쪽을 나누기 전)에서 **고를 수 있는 계정**만 가볍게 추린다 — 해제되지 않은 개인 계정. 표의 체크칸이 붙는 줄과 같은 판정이다.
+ * 받은 줄에 무엇이 더 있든 **네 칸만** 옮긴다 — 이름 · 로그인 아이디 · 이메일이 따라가지 않게(13-82).
+ */
+export function accountPool(rows: readonly PoolSource[]): AccountPickDto[] {
+  return rows
+    .filter((r) => r.status !== 'RELEASED' && !r.isShared && r.personId !== null)
+    .map((r) => ({ id: r.id, personId: r.personId!, planId: r.planId, version: r.version }))
+}
+
+/** 직무의 재직자가 든 계정 id — 쪽과 관계없이 가벼운 목록 전체에서 고른다. 한 사람이 계정을 여럿 들면 모두 든다 */
+export function pickByJobRole(pool: readonly AccountPickDto[], activePersonIds: readonly string[]): string[] {
+  const members = new Set(activePersonIds)
+  return pool.filter((a) => members.has(a.personId)).map((a) => a.id)
+}
+
+/** 직무로 고를 수 없는 계정 수 — 어느 직무의 재직자도 아닌 사람(직무 없음 · 휴직 · 퇴사)의 계정 */
+export function outsideJobRoles(pool: readonly AccountPickDto[], jobRoles: readonly { activePersonIds: readonly string[] }[]): number {
+  const inRole = new Set(jobRoles.flatMap((r) => r.activePersonIds))
+  return pool.filter((a) => !inRole.has(a.personId)).length
+}
+
+/**
+ * 고른 것 가운데 **지금도 고를 수 있는 것**과 그중 **다른 쪽의 것** 수. 다시 그려진 뒤(해제 · 다른 사람의 변경) 목록에서 빠진 계정은
+ * 선택에서 떨어진다 — 없는 계정을 풀라고 보내지 않게. 순서는 고른 순서다.
+ */
+export function livePicks(picked: readonly string[], pool: readonly { id: string }[], hereIds: readonly string[]): { ids: string[]; elsewhere: number } {
+  const can = new Set(pool.map((a) => a.id))
+  const here = new Set(hereIds)
+  const ids = picked.filter((id) => can.has(id))
+  return { ids, elsewhere: ids.filter((id) => !here.has(id)).length }
+}
+
+// ── 플랜 추가 · 수정 칸이 보내는 본문(리뷰 R-37) ─────────────────
+
+export type PlanFormValues = { name: string; seatTotal: string; unitPrice: string; currency: string; unitPriceMonths: number }
+
+/**
+ * 플랜 칸의 값을 api 본문으로. **좌석 상한을 비우면 `null`(무제한)이다 — 0 과 뜻이 다르다**(03-flows 10).
+ * 단가를 비우면 통화 · 단가 기준도 비운다(단가와 짝, 02-data-model).
+ *
+ * **단가 칸이 숨김인 사람(`software.planPrice`)이 고칠 때는 단가 칸들을 보내지 않는다.** 보내면 빈 칸이 `null` 로 가서
+ * 볼 수 없는 단가를 지운다 — 예전 칸이 그랬다. 새로 만들 때는 api 가 칸을 요구하므로 `null` 을 보낸다.
+ */
+export function planBody(f: PlanFormValues, o: { showPrice: boolean; editing: boolean }): Record<string, unknown> {
+  const base = { name: f.name.trim(), seatTotal: f.seatTotal.trim() === '' ? null : Number(f.seatTotal) }
+  if (!o.showPrice) return o.editing ? base : { ...base, unitPrice: null, currency: null }
+  const unitPrice = f.unitPrice.trim() || null
+  return { ...base, unitPrice, currency: unitPrice ? f.currency : null, unitPriceMonths: unitPrice ? f.unitPriceMonths : null }
 }

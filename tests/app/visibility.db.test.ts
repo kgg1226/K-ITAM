@@ -154,7 +154,7 @@ describe('비용 정보 여섯 줄 — 기본 숨김, 공개하면 cost 권한 �
 
   it('플랜 단가 · 월 환산 — 숨김이면 칸이 없고 비용 읽기는 404, 공개하면 읽힌다', async () => {
     const sw = await prisma.software.create({
-      data: { name: `${tag}-sw`, type: 'SAAS', plans: { create: [{ name: '비즈니스', seatTotal: 10, unitPrice: 12000, currency: 'KRW' }] } },
+      data: { name: `${tag}-sw`, type: 'SAAS', plans: { create: [{ name: '비즈니스', seatTotal: 10, unitPrice: 12000, unitPriceMonths: 1, currency: 'KRW' }] } },
       select: { id: true },
     })
     const plan = (await listSoftware(general)).find((s) => s.id === sw.id)!.plans[0]!

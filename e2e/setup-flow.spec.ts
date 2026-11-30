@@ -27,26 +27,50 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   await page.waitForURL(/\/ko\/software\/[0-9a-f-]{36}$/)
   const detail = page.url()
 
-  // 플랜 묶음은 개요 탭에 있다 — 처음 열면 계정 탭(03-decisions 13-34)
-  await page.getByRole('navigation', { name: '소프트웨어 상세' }).getByRole('link', { name: '개요' }).click()
-  await page.waitForURL(/\?tab=overview$/)
-  await page.click('.costs__block:has-text("플랜") button:has-text("추가")')
+  // 플랜 추가는 계정 탭(처음 탭)의 단추 줄 — 오른쪽 영역에 칸이 열리고, 플랜은 요약 표에 한 줄씩 생긴다(03-decisions 13-54 · 13-64)
+  const summary = page.locator('.plan-summary tbody tr')
+  await page.getByRole('link', { name: '플랜 추가' }).click()
   await page.fill('#plan-name', '상한 3석')
   await page.fill('#plan-seats', '3')
-  await page.click('.inline-form button:has-text("저장")')
-  await expect(page.locator('.plans__row')).toHaveCount(1)
+  // 단가와 단가 기준 — 분기 ₩270,000 은 월 ₩90,000(13-66). 고치면 "월로 환산" 이 바로 바뀐다
+  await page.fill('#plan-price', '270000')
+  await page.getByRole('radio', { name: '기타' }).check()
+  await page.getByLabel('기타 단가 기준').selectOption({ label: '분기' })
+  await expect(page.locator('.plan-form__monthly output')).toContainText('₩90,000')
+  await expect(page.locator('.plan-form__monthly output')).toContainText('₩270,000 ÷ 3개월')
+  await page.getByRole('radio', { name: '연' }).check()
+  await expect(page.locator('.plan-form__monthly output')).toContainText('₩22,500')
+  await page.getByRole('radio', { name: '기타' }).check()
+  await expect(page.getByLabel('기타 단가 기준')).toHaveValue('3')
+  await page.click('.plan-form button:has-text("플랜 만들기")')
+  await expect(summary).toHaveCount(1)
+  // 요약 표의 좌석당 월 단가 — 같은 셈이다
+  await expect(summary.first()).toContainText('₩90,000')
 
-  await page.click('.costs__block:has-text("플랜") button:has-text("추가")')
+  await page.getByRole('link', { name: '플랜 추가' }).click()
   await page.fill('#plan-name', '상한 없음')
   // 좌석을 비운다 — null 은 0 과 뜻이 다르다(03-flows 10)
-  await page.click('.inline-form button:has-text("저장")')
-  await expect(page.locator('.plans__row')).toHaveCount(2)
-  await expect(page.locator('.plans__seat')).toContainText(['무제한'])
+  await page.click('.plan-form button:has-text("플랜 만들기")')
+  await expect(summary).toHaveCount(2)
+  await expect(summary.filter({ hasText: '상한 없음' }).locator('.plan-summary__seat')).toContainText('무제한')
+
+  // 플랜 수정 — 줄 끝 ⋯ 에서 같은 칸을 연다. 단가 기준이 저장돼 있다(분기)
+  await summary.filter({ hasText: '상한 3석' }).getByRole('button', { name: '상한 3석 플랜 더 보기' }).click()
+  await summary.filter({ hasText: '상한 3석' }).getByRole('link', { name: '플랜 수정' }).click()
+  await expect(page).toHaveURL(/do=plan-edit&pid=[0-9a-f-]{36}/)
+  await expect(page.locator('#plan-price')).toHaveValue('270000')
+  await expect(page.getByRole('radio', { name: '기타' })).toBeChecked()
+  await expect(page.getByLabel('기타 단가 기준')).toHaveValue('3')
+  await page.locator('#sw-side').getByRole('link', { name: '닫기' }).click()
+  await expect(page.locator('#sw-side')).toHaveCount(0)
 
   // ── 계정 할당: 여러 명을 한 번에(계정 탭) ──
   await page.goto(detail)
-  await page.click('button:has-text("계정 할당")')
+  await page.getByRole('link', { name: '계정 할당' }).click()
   const people = page.locator('.assign fieldset input[type=checkbox]')
+  // "계정 할당" 은 주소를 바꾸는 링크다 — 오른쪽 영역이 열린 뒤에 센다
+  await expect(page).toHaveURL(/do=assign/)
+  await expect(people.first()).toBeVisible()
   const n = Math.min(3, await people.count())
   // 건너뛰지 않는다 — 전제는 위에서 만들었다. 비어 있으면 그것이 결함이다.
   expect(n, '할당할 임직원이 화면에 없다').toBeGreaterThan(0)
@@ -55,12 +79,11 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   await page.click('.assign button:has-text("계정 할당")')
   await expect(page.locator('.assign .field-done')).toContainText(`${n}명`)
 
-  // 좌석 집계에 바로 반영된다 — 개요 탭의 플랜 묶음, 계정 탭의 플랜 묶음 머리 둘 다
-  await page.goto(`${detail}?tab=overview`)
-  const capped = page.locator('.plans__row').filter({ has: page.locator('.seat__bar') })
-  await expect(capped.locator('.plans__seat .num')).toContainText(`${n} / 3`)
+  // 좌석 집계에 바로 반영된다 — 계정 탭의 플랜 요약 표와 플랜 칩
   await page.goto(detail)
-  await expect(page.locator('tr.accounts__group').filter({ hasText: '상한 3석' })).toContainText(`${n} / 3석`)
+  const capped = summary.filter({ has: page.locator('.seat__bar') })
+  await expect(capped.locator('.plan-summary__seat .num')).toContainText(`${n} / 3`)
+  await expect(page.getByRole('list', { name: '플랜으로 거르기' }).getByRole('link', { name: /^상한 3석/ })).toContainText(String(n))
 
   // ── 공용계정: 책임자와 명단이 둘 다 있어야 저장된다 ──
   await page.goto('/ko/accounts/shared')

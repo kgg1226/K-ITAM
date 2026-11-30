@@ -4,13 +4,13 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
 export type {
-  AccountDto, AccountExportRowDto, AccountStatus, AssignChoicesDto, JobRolePickDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PlanDto,
-  ReclaimRowDto, RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareDto, SoftwareManagerDto, SoftwareType,
+  AccountDto, AccountExportRowDto, AccountPickDto, AccountStatus, AssignChoicesDto, JobRolePickDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PlanDto,
+  ReclaimRowDto, RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareAccountPageDto, SoftwareDto, SoftwareManagerDto, SoftwareType,
 } from './dto'
 
 import {
   countAccountsForExport, countReclaimPending, getAssignChoices, getRequestBox, getSoftware, listAccounts, listAccountsForExport, listManagedShared, listManagedSoftware, listManagerCandidates,
-  listPlanBriefs, listReclaimPending, listRecentSeatChanges, listSeatFacts, listSeatHolders, listSoftware, listSoftwareNames,
+  listPlanBriefs, listReclaimPending, listRecentSeatChanges, listSeatFacts, listSeatHolders, listSoftware, listSoftwareAccountPage, listSoftwareNames,
 } from './service'
 import { managerFilterOf } from './visibility'
 
@@ -25,6 +25,10 @@ export { getSoftware }
 
 /** 계정 목록. 소프트웨어 상세의 계정 블록이 쓴다. */
 export { listAccounts }
+
+/** 소프트웨어 상세의 계정 목록 한 쪽 — 플랜 칩 · 검색 · 20명씩(03-decisions 13-64, 리뷰 R-37). 칩 값과 한 쪽 건수도 함께 연다 */
+export { listSoftwareAccountPage }
+export { CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE } from './rules'
 
 /** 좌석 사용자 이름 — `software.holder` 를 공개했을 때 소프트웨어 상세가 쓴다. 이 모듈이 걸러서 낸다(05-questions U4-4). */
 export { listSeatHolders }
