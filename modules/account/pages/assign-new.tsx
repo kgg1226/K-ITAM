@@ -6,7 +6,7 @@ import type { AssignChoicesDto } from '../dto'
 import { ko } from '../locales/ko'
 import { AssignBlock } from './assign-block'
 
-type SoftwareOpt = { id: string; name: string; plans: { id: string; name: string }[] }
+type SoftwareOpt = { id: string; name: string; plans: { id: string; name: string; used?: number; seatTotal?: number | null }[] }
 
 /**
  * 계정 관리 머리 "계정 할당" 으로 여는 할당 칸(03-decisions 13-47, screens "계정 관리"). 주소 `?new=1` 이 열고

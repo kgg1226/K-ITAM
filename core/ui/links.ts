@@ -60,6 +60,9 @@ export const assetListHref = (locale: string, q: AssetListQuery = {}) => at(loca
 
 /** 소프트웨어 상세 */
 export const softwareHref = (locale: string, id: string) => at(locale, `/software/${seg(id)}`)
+/** 소프트웨어 상세의 플랜 수정 칸(오른쪽 영역) — 좌석 초과 경고 상자의 "좌석 상한 고치기" 가 여기로 간다(03-decisions 13-89) */
+export const planEditHref = (locale: string, softwareId: string, planId: string) =>
+  at(locale, `/software/${seg(softwareId)}`, { do: 'plan-edit', pid: planId })
 /** 소프트웨어 현황 — 관리 책임자(사람 id)로 거를 수 있다 */
 export const softwareListHref = (locale: string, q: { managerId?: string } = {}) => at(locale, '/software', q)
 

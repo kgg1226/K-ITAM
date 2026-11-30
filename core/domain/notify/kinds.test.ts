@@ -14,6 +14,14 @@ describe('알림 종류(03-flows 17)', () => {
     expect(isNotifyKind('TEST')).toBe(false)
     expect(isNotifyKind(undefined)).toBe(false)
   })
+
+  it('좌석 종류가 없다 — "좌석 한도 도달" · 좌석 초과는 알림으로 보내지 않는다(03-decisions 13-65 · 13-87, 리뷰 R-48)', () => {
+    // 좌석은 넘겨 할당하려 할 때 화면이 묻는 것으로 끝난다. 알림 종류를 더하려면 13-87 을 먼저 고친다
+    expect(NOTIFY_KINDS.filter((k) => /SEAT/i.test(k))).toEqual([])
+    for (const k of ['SEAT_FULL', 'SEAT_LIMIT', 'SEAT_OVER']) expect(isNotifyKind(k)).toBe(false)
+    // 설정에 그런 값이 남아 있어도 읽을 때 버려진다 — 정리할 마이그레이션이 필요 없다
+    expect(slackKindsOf({ slack: ['SEAT_FULL', 'LOST_REPORTED'] })).toEqual(['LOST_REPORTED'])
+  })
 })
 
 describe('Slack 으로도 보낼 종류 — 설정 값에서 읽는다(5-2)', () => {

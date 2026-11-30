@@ -1,12 +1,14 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
-import { personHref } from '@/core/ui/links'
+import { seatOverAfter } from '@/core/domain/seat'
+import { personHref, planEditHref } from '@/core/ui/links'
 import { showDate } from '@/core/ui/date'
 import type { PendingRequestDto, ReclaimRowDto, RequestBoxDto } from '../dto'
 import { ko } from '../locales/ko'
+import { SeatOverBox } from './seat-over-box'
 
 async function send(url: string, method: string, body: unknown): Promise<string | null> {
   const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -15,7 +17,8 @@ async function send(url: string, method: string, body: unknown): Promise<string 
   return j?.message ?? ko.failed
 }
 
-type Plan = { id: string; name: string }
+/** 고를 플랜 — 좌석 수(`used` · `seatTotal`)는 이 사람에게 보일 때만 온다(`software.seats`) */
+type Plan = { id: string; name: string; used?: number; seatTotal?: number | null }
 
 /** 요청 한 줄의 처리 — 할당이면 플랜 · 로그인 아이디 · 좌석 소비를, 자기 요청이면 사유를 받는다(05-questions U5-5, 03-decisions 8-4). */
 /** 사람 이름 — id 가 오면(이름이 보일 때만) 임직원 상세로(step-U 연결 이동 표 "할당 요청") */
@@ -24,8 +27,9 @@ function Who({ id, name }: { id?: string; name: string }): ReactNode {
   return id ? <Link href={personHref(locale, id)}>{name}</Link> : name
 }
 
-function PendingRow({ r, plans }: { r: PendingRequestDto; plans: Plan[] }) {
+function PendingRow({ r, plans, softwareId, canEditPlan }: { r: PendingRequestDto; plans: Plan[]; softwareId: string; canEditPlan: boolean }) {
   const router = useRouter()
+  const locale = (useParams().locale as string) ?? 'ko'
   const [open, setOpen] = useState<'APPROVE' | 'REJECT' | null>(null)
   const [planId, setPlanId] = useState(r.planId ?? '')
   const [loginId, setLoginId] = useState('')
@@ -35,9 +39,30 @@ function PendingRow({ r, plans }: { r: PendingRequestDto; plans: Plan[] }) {
   const [error, setError] = useState('')
   const needNote = r.self
 
+  // 요청을 받아들여 할당하면 상한을 넘게 되는가 — 넘으면 보내기 전에 묻는다(03-decisions 13-65 · 13-90). 한 사람 · 한 플랜이다.
+  // 좌석 수가 숨김이면 미리 알 수 없다(13-91)
+  const plan = plans.find((p) => p.id === planId)
+  const over = open === 'APPROVE' && r.kind === 'ASSIGN' && plan && plan.used !== undefined && plan.seatTotal !== undefined
+    ? seatOverAfter(plan.used, plan.seatTotal, seat ? 1 : 0)
+    : null
+  // 경고 상자는 "처리" 를 누른 그 고름에만 묶는다 — 플랜 · 좌석 칸을 바꾸면 닫힌다
+  const askKey = `${planId}|${seat}`
+  const [asked, setAsked] = useState<string | null>(null)
+  const asking = over !== null && asked === askKey
+  // 취소로 상자를 닫으면 초점을 "처리" 단추로 돌려준다
+  const doBtn = useRef<HTMLButtonElement>(null)
+  const backToDo = useRef(false)
+  useEffect(() => {
+    if (!asking && backToDo.current) {
+      backToDo.current = false
+      doBtn.current?.focus()
+    }
+  }, [asking])
+
   async function run(action: 'APPROVE' | 'REJECT') {
     setBusy(true)
     setError('')
+    setAsked(null)
     const body = action === 'APPROVE' && r.kind === 'ASSIGN'
       ? { action, planId: planId || null, ...(loginId.trim() ? { loginId: loginId.trim() } : {}), consumesSeat: seat, note: note.trim() || null }
       : { action, note: note.trim() || null }
@@ -86,12 +111,23 @@ function PendingRow({ r, plans }: { r: PendingRequestDto; plans: Plan[] }) {
           <label><span>{needNote ? ko.handleNoteSelf : ko.handleNote}</span>
             <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} disabled={busy} />
           </label>
-          <button
-            type="button" className="btn btn--primary btn--sm"
-            disabled={busy || (needNote && !note.trim())} onClick={() => run(open)}
-          >
-            {open === 'REJECT' ? ko.handleReject : ko.handleDo}
-          </button>
+          {!asking && (
+            <button
+              type="button" className="btn btn--primary btn--sm" ref={doBtn}
+              disabled={busy || (needNote && !note.trim())}
+              onClick={() => (open === 'APPROVE' && over ? setAsked(askKey) : void run(open))}
+            >
+              {open === 'REJECT' ? ko.handleReject : ko.handleDo}
+            </button>
+          )}
+          {asking && over && plan && (
+            <SeatOverBox
+              lines={[{ key: plan.id, name: plan.name, ...over, fixHref: canEditPlan ? planEditHref(locale, softwareId, plan.id) : undefined }]}
+              busy={busy}
+              onCancel={() => { backToDo.current = true; setAsked(null) }}
+              onGo={() => void run('APPROVE')}
+            />
+          )}
         </div>
       )}
       {error && <p className="field-error" role="alert">{error}</p>}
@@ -211,7 +247,13 @@ function CancelRequest({ id }: { id: string }) {
  * 본문 맨 위의 **"처리 대기 중인 할당·해제 요청 n건"** 상자 — 요청과 퇴사자의 활성 계정을 함께, 줄마다 할당 · 해제 · 거절.
  * 그 밖의 사람에게는 상자 대신 "사용 요청" · "반납 요청" 과 자기 요청의 상태만 보인다.
  */
-export function RequestBox({ softwareId, box, plans }: { softwareId: string; box: RequestBoxDto; plans: Plan[] }) {
+export function RequestBox({ softwareId, box, plans, canEditPlan = false }: {
+  softwareId: string
+  box: RequestBoxDto
+  plans: Plan[]
+  /** 좌석 초과 경고 상자의 "좌석 상한 고치기" 를 보일지 — `software` 수정 권한(03-decisions 13-89) */
+  canEditPlan?: boolean
+}) {
   const n = box.pending.length + box.reclaims.length
   return (
     <>
@@ -223,7 +265,7 @@ export function RequestBox({ softwareId, box, plans }: { softwareId: string; box
           </div>
           {n === 0 ? <p className="empty">{ko.requestBoxEmpty}</p> : (
             <ul>
-              {box.pending.map((r) => <PendingRow key={r.id} r={r} plans={plans} />)}
+              {box.pending.map((r) => <PendingRow key={r.id} r={r} plans={plans} softwareId={softwareId} canEditPlan={canEditPlan} />)}
               {box.reclaims.map((r) => <ReclaimRow key={r.accountId} r={r} />)}
             </ul>
           )}
