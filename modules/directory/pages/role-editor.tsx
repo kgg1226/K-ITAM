@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { Cia, Grade, JobRoleDto } from '../dto'
@@ -172,8 +172,24 @@ export function RoleEdit({ role, canManage, canDelete, closeHref }: {
   )
 }
 
-/** 새 직무(우측, 머리의 "직무 추가" 가 `?new=1` 로 연다 — S-2). */
-export function RoleAdd({ closeHref }: { closeHref: string }) {
+/**
+ * 폼 안의 `extra.<모듈 id>` 이름 칸을 모은다 — 위 층 모듈의 조각(`job.new`)이 고른 값을 실어 둔 숨은 칸이다(03-decisions 13-93).
+ * 값은 JSON 문자열이고 이 화면은 뜻을 모른다. 읽을 수 없는 값은 그대로 보내 서버의 갈고리가 막게 한다
+ */
+function extrasOf(form: HTMLFormElement): Record<string, unknown> | undefined {
+  const out: Record<string, unknown> = {}
+  for (const [name, value] of new FormData(form)) {
+    if (!name.startsWith('extra.') || typeof value !== 'string') continue
+    try { out[name.slice('extra.'.length)] = JSON.parse(value) } catch { out[name.slice('extra.'.length)] = value }
+  }
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
+/**
+ * 새 직무(우측, 머리의 "직무 추가" 가 `?new=1` 로 연다 — S-2). `children` 은 core 의 조각 자리 `job.new` — 기본 라이선스 고르기
+ * (account)가 여기 그려진다(03-decisions 13-59 · 13-93). 이 화면은 조각을 모르고, 조각이 폼에 실은 값만 함께 보낸다.
+ */
+export function RoleAdd({ closeHref, children }: { closeHref: string; children?: ReactNode }) {
   const router = useRouter()
   const [name, setName] = useState('')
   const [cia, setCia] = useState<Cia>({ c: 1, i: 1, a: 1 })
@@ -183,7 +199,8 @@ export function RoleAdd({ closeHref }: { closeHref: string }) {
   async function add(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true); setError('')
-    const out = await call('/api/directory/job-roles', 'POST', { name, cia })
+    const extra = extrasOf(e.currentTarget as HTMLFormElement)
+    const out = await call('/api/directory/job-roles', 'POST', { name, cia, ...(extra ? { extra } : {}) })
     setBusy(false)
     if (!out.ok) { setError(out.message); return }
     router.push(closeHref)
@@ -201,6 +218,7 @@ export function RoleAdd({ closeHref }: { closeHref: string }) {
         <input id="role-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} />
       </div>
       <CiaPick value={cia} disabled={busy} onChange={setCia} />
+      {children}
       {error && <p className="role__error" role="alert">{error}</p>}
       <div className="side-card__actions">
         <Link className="btn" href={closeHref} scroll={false}>{ko.cancel}</Link>

@@ -19,16 +19,17 @@ import {
 import { money } from '@/core/infra/money'
 import type { SearchHit } from '@/core/slots'
 import {
-  getPersonEmail, getPersonStatus, listAssignablePeople, listJobAssignedSince, listJobRoleNames, listPersonEmails, listPersonJobLabels,
+  findJobRoleNameTx, getPersonEmail, getPersonStatus, listAssignablePeople, listJobAssignedSince, listJobRoleNames, listPersonEmails, listPersonJobLabels,
   listPersonJobs, listPersonNames,
 } from '@/modules/directory/reads'
 import {
   SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, accountPool, assignChoicesOf, filterSoftwareAccounts, grantBasisOf, jobDefaultSince, pickAccountChip,
+  JOB_DEFAULT_MAX_ITEMS, type JobDefaultItem,
 } from './rules'
 import { pageRange } from '@/core/domain/page-range'
 import type {
   AccessRecordDto, AccountDto, AccountExportRowDto, AccountRequestKind, AccountRequestStatus, AccountStatus, AssignChoicesDto, AssignResultDto,
-  JobDefaultRequestsDto, JobDefaultsDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PersonLicensesDto, PlanDto, ReclaimRowDto,
+  JobDefaultChoiceDto, JobDefaultRequestsDto, JobDefaultsDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PersonLicensesDto, PlanDto, ReclaimRowDto,
   RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareAccountPageDto, SoftwareDto, SoftwareType,
 } from './dto'
 import { fields, managerFilterOf } from './visibility'
@@ -1968,8 +1969,25 @@ async function jobNameOf(ctx: Ctx, jobRoleId: string): Promise<string> {
 }
 
 /**
+ * 기본 라이선스 고를 거리 — **등록된 소프트웨어 전부**(계약 · 비용과 상관없다, 03-decisions 13-59). 전사 공통도 들고 `companyWide` 로
+ * 알린다 — 화면은 그 줄을 끈 채 보이고(13-92), 저장은 `updateJobDefaultsTx` 가 막는다. 직무 화면의 기본 라이선스 칸과 직무 추가 칸이 같은
+ * 것을 받는다. 고칠 수 있는 사람(`job_grade` 수정)에게만 준다.
+ */
+export async function listJobDefaultChoices(ctx: Ctx): Promise<JobDefaultChoiceDto[]> {
+  requireJobGrade(ctx)
+  return prisma.software.findMany({
+    select: {
+      id: true, name: true, companyWide: true,
+      plans: { select: { id: true, name: true }, orderBy: [{ order: 'asc' }, { name: 'asc' }] },
+    },
+    orderBy: { name: 'asc' },
+    take: JOB_DEFAULT_MAX_ITEMS,
+  })
+}
+
+/**
  * 직무 화면의 기본 라이선스 조각(screens.md "직무 및 보안 등급"). 누구나 본다 — 직무 화면이 전사 공개다. 플랜 이름은 `software.plan` 이
- * 보일 때만. 편집할 수 있으면(`job_grade` 수정) 고를 소프트웨어를 함께 준다 — **전사 공통은 빠진다**(모든 재직자의 기본으로 따로 본다).
+ * 보일 때만. 편집할 수 있으면(`job_grade` 수정) 고를 거리를 함께 준다(`listJobDefaultChoices` — 전사 공통은 꺼진 줄로).
  */
 export async function getJobDefaults(ctx: Ctx, jobRoleId: string): Promise<JobDefaultsDto> {
   requireRead(ctx)
@@ -1982,14 +2000,7 @@ export async function getJobDefaults(ctx: Ctx, jobRoleId: string): Promise<JobDe
       include: { software: { select: { name: true } }, plan: { select: { name: true } } },
       orderBy: { software: { name: 'asc' } },
     }),
-    canEdit
-      ? prisma.software.findMany({
-          where: { companyWide: false },
-          select: { id: true, name: true, plans: { select: { id: true, name: true }, orderBy: [{ order: 'asc' }, { name: 'asc' }] } },
-          orderBy: { name: 'asc' },
-          take: 500,
-        })
-      : Promise.resolve([]),
+    canEdit ? listJobDefaultChoices(ctx) : Promise.resolve([]),
   ])
   return {
     jobRoleId, jobName, canEdit,
@@ -2004,41 +2015,69 @@ export async function getJobDefaults(ctx: Ctx, jobRoleId: string): Promise<JobDe
 /**
  * 직무 기본 라이선스를 통째로 바꾼다(`job_grade` 수정). 소프트웨어마다 한 줄, 플랜은 그 소프트웨어의 것이어야 하고 비우면 요청을 만들 때
  * 첫 플랜을 쓴다(02-data-model). 전사 공통 소프트웨어는 넣지 않는다. 바꾼 것과 이력(`JOB_DEFAULT_UPDATE`)이 한 트랜잭션이다.
+ * 규칙은 `updateJobDefaultsTx` 한 곳이다 — 직무 추가 칸의 갈고리(`hooks.ts`)도 그것을 지난다(03-decisions 13-93).
  */
 export async function updateJobDefaults(
   ctx: Ctx,
-  input: { jobRoleId: string; items: { softwareId: string; planId: string | null }[] },
+  input: { jobRoleId: string; items: JobDefaultItem[] },
 ): Promise<{ changed: boolean }> {
   requireJobGrade(ctx)
   const jobName = await jobNameOf(ctx, input.jobRoleId)
+  return prisma.$transaction((tx) => updateJobDefaultsTx(tx, ctx, { ...input, jobName }))
+}
+
+/**
+ * 직무 기본 라이선스를 쓰는 **규칙 하나**(03-service "만든 뒤 같은 트랜잭션에서 잇는 일") — 부른 쪽의 트랜잭션에서 받은 `tx` 로만 쓴다.
+ * `updateJobDefaults` 와 직무를 만들 때의 갈고리(`onJobRoleCreate`)가 함께 지난다. 권한(`job_grade` 수정) · 같은 소프트웨어 두 번 ·
+ * 줄 수 상한(등록된 소프트웨어 수) · 없는 소프트웨어 · 전사 공통 · 다른 소프트웨어의 플랜을 막고, 바뀌었으면 이력을 남긴다.
+ */
+export async function updateJobDefaultsTx(
+  tx: Prisma.TransactionClient,
+  ctx: Ctx,
+  input: { jobRoleId: string; jobName: string; items: JobDefaultItem[] },
+): Promise<{ changed: boolean }> {
+  requireJobGrade(ctx)
   const ids = input.items.map((i) => i.softwareId)
   if (new Set(ids).size !== ids.length) throw new Invalid('같은 소프트웨어를 두 번 고를 수 없습니다.')
-  return prisma.$transaction(async (tx) => {
-    const sws = await tx.software.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, companyWide: true } })
-    if (sws.length !== ids.length) throw new NotFound()
-    const wide = sws.find((s) => s.companyWide)
-    if (wide) throw new Invalid(`${wide.name} 은 전사 공통이라 직무 기본 라이선스에 넣지 않습니다.`)
-    for (const i of input.items) await assertPlanOf(tx, i.softwareId, i.planId)
+  if (ids.length > 0 && ids.length > (await tx.software.count())) throw new Invalid('등록된 소프트웨어보다 많이 고를 수 없습니다.')
+  const sws = await tx.software.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, companyWide: true } })
+  if (sws.length !== ids.length) throw new NotFound()
+  const wide = sws.find((s) => s.companyWide)
+  if (wide) throw new Invalid(`${wide.name} 은 전사 공통이라 직무 기본 라이선스에 넣지 않습니다.`)
+  for (const i of input.items) await assertPlanOf(tx, i.softwareId, i.planId)
 
-    const before = await tx.jobDefaultPlan.findMany({
-      where: { jobRoleId: input.jobRoleId }, select: { softwareId: true, planId: true }, orderBy: { softwareId: 'asc' },
-    })
-    const after = [...input.items].sort((a, b) => a.softwareId.localeCompare(b.softwareId))
-    if (JSON.stringify(before) === JSON.stringify(after.map((i) => ({ softwareId: i.softwareId, planId: i.planId })))) {
-      return { changed: false }
-    }
-    await tx.jobDefaultPlan.deleteMany({ where: { jobRoleId: input.jobRoleId } })
-    if (after.length > 0) {
-      await tx.jobDefaultPlan.createMany({
-        data: after.map((i) => ({ jobRoleId: input.jobRoleId, softwareId: i.softwareId, planId: i.planId })),
-      })
-    }
-    await writeChangeLog(tx, ctx, {
-      entity: 'job_default_plan', entityId: input.jobRoleId, type: 'JOB_DEFAULT_UPDATE', label: jobName, action: 'UPDATE',
-      before: { items: before }, after: { items: after },
-    })
-    return { changed: true }
+  const before = await tx.jobDefaultPlan.findMany({
+    where: { jobRoleId: input.jobRoleId }, select: { softwareId: true, planId: true }, orderBy: { softwareId: 'asc' },
   })
+  const after = [...input.items].sort((a, b) => a.softwareId.localeCompare(b.softwareId))
+  if (JSON.stringify(before) === JSON.stringify(after.map((i) => ({ softwareId: i.softwareId, planId: i.planId })))) {
+    return { changed: false }
+  }
+  await tx.jobDefaultPlan.deleteMany({ where: { jobRoleId: input.jobRoleId } })
+  if (after.length > 0) {
+    await tx.jobDefaultPlan.createMany({
+      data: after.map((i) => ({ jobRoleId: input.jobRoleId, softwareId: i.softwareId, planId: i.planId })),
+    })
+  }
+  await writeChangeLog(tx, ctx, {
+    entity: 'job_default_plan', entityId: input.jobRoleId, type: 'JOB_DEFAULT_UPDATE', label: input.jobName, action: 'UPDATE',
+    before: { items: before }, after: { items: after },
+  })
+  return { changed: true }
+}
+
+/**
+ * 직무 추가 칸의 기본 라이선스를 **직무를 만든 같은 트랜잭션에서** 쓴다(03-decisions 13-93) — 갈고리(`hooks.ts`)가 부른다.
+ * 직무 이름은 같은 트랜잭션에서 읽는다(새 직무는 아직 커밋되지 않았다). 고른 것이 없으면 아무것도 쓰지 않는다.
+ */
+export async function createJobDefaultsTx(
+  tx: Prisma.TransactionClient, ctx: Ctx, input: { jobRoleId: string; items: JobDefaultItem[] },
+): Promise<void> {
+  requireJobGrade(ctx)
+  if (input.items.length === 0) return
+  const jobName = await findJobRoleNameTx(tx, ctx, input.jobRoleId)
+  if (jobName === null) throw new NotFound(input.jobRoleId)
+  await updateJobDefaultsTx(tx, ctx, { ...input, jobName })
 }
 
 /**

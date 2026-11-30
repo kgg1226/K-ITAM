@@ -5,10 +5,11 @@ import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Forbidden, Invalid } from '@/core/domain/errors'
-import { createPerson, updatePerson } from '@/modules/directory/service'
+import { createJobRole, createPerson, updatePerson } from '@/modules/directory/service'
+import { createContract } from '@/modules/cost/service'
 import {
   assignAccount, countPersonLicenses, createAccountRequest, createSoftware, getJobDefaultRequests, getJobDefaults, getPersonLicenses, getRequestBox,
-  handleAccountRequest, runJobDefaultRequests, updateJobDefaultRequests, updateJobDefaults,
+  handleAccountRequest, listJobDefaultChoices, runJobDefaultRequests, updateJobDefaultRequests, updateJobDefaults,
 } from '../service'
 import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
@@ -209,8 +210,10 @@ describe('직무 기본 라이선스 편집 · 관리자 설정 › 라이선스
     expect(d.canEdit).toBe(false)
     expect(d.choices).toEqual([])
     expect(d.lines.map((l) => l.softwareName).sort()).toEqual(['Adobe CC', 'Figma'])
+    // 전사 공통도 목록에 있되 고를 수 없게 알린다(03-decisions 13-92 — 예전에는 목록에서 빠졌다). 저장은 위에서 막혔다
     const e = await getJobDefaults(admin, w.designer.id)
-    expect(e.choices.map((c) => c.name)).not.toContain('Slack') // 전사 공통은 고르는 목록에 없다
+    expect(e.choices.find((c) => c.name === 'Slack')).toMatchObject({ companyWide: true })
+    expect(e.choices.filter((c) => c.companyWide).map((c) => c.name)).toEqual(['Slack'])
   })
 
   it('자동 요청 켜기 · 끄기는 software 수정 — 켠 시각을 다시 밀지 않고, 바꾼 것만 SETTING_UPDATE', async () => {
@@ -302,5 +305,116 @@ describe('임직원 상세의 라이선스 — 부여 근거와 공개 범위(05
     expect(mbox.pending[0]!.source).toBe('JOB_DEFAULT')
     expect('job' in mbox.pending[0]!).toBe(false)
     void p
+  })
+})
+
+describe('기본 라이선스 고를 거리 — 등록된 소프트웨어 전부(03-decisions 13-59 · 13-92, 리뷰 R-42)', () => {
+  it('계약이 없는 Figma 도 플랜까지 오고, 계약이 있는 Adobe 와 같다 — 전사 공통은 표시를 달고 온다', async () => {
+    const figma = await software('Figma', ['Professional', '보기 전용'])
+    const adobe = await software('Adobe CC', ['All Apps'])
+    await software('Slack', ['Business+'], true)
+    await createContract(admin, {
+      name: 'Adobe 연간', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW', startDate: '2026-01-01', endDate: '2026-12-31',
+      renewDate: null, autoRenew: false, softwareIds: [adobe.id],
+    })
+    expect(await prisma.contractTarget.count({ where: { softwareId: figma.id } })).toBe(0)
+    const choices = await listJobDefaultChoices(admin)
+    expect(choices.map((c) => [c.name, c.companyWide, c.plans.map((p) => p.name)])).toEqual([
+      ['Adobe CC', false, ['All Apps']],
+      ['Figma', false, ['Professional', '보기 전용']],
+      ['Slack', true, ['Business+']],
+    ])
+  })
+
+  it('고를 거리는 고칠 수 있는 사람(job_grade 수정)에게만', async () => {
+    await expect(listJobDefaultChoices(asUser('u-user'))).rejects.toBeInstanceOf(Forbidden)
+    await expect(listJobDefaultChoices(asCtx('u-sw', { software: 3 }))).rejects.toBeInstanceOf(Forbidden)
+  })
+})
+
+describe('직무 추가와 기본 라이선스를 한 트랜잭션으로 — core 갈고리 onCreate.job_role(03-decisions 13-93, 리뷰 R-42)', () => {
+  const role = (name: string) => prisma.jobRole.findFirst({ where: { name } })
+  const logs = (type: string) => prisma.changeLog.findMany({ where: { type }, orderBy: { at: 'asc' } })
+
+  it('고른 기본 라이선스가 직무와 함께 만들어지고, ROLE_CREATE · JOB_DEFAULT_UPDATE 두 이력이 남는다', async () => {
+    const figma = await software('Figma', ['Professional', '보기 전용'])
+    const adobe = await software('Adobe CC', ['All Apps'])
+    await createJobRole(admin, {
+      name: '프로덕트 디자이너', cia: { c: 2, i: 2, a: 2 },
+      extra: { account: [{ softwareId: figma.id, planId: figma.plans[1]!.id }, { softwareId: adobe.id, planId: null }] },
+    })
+    const r = (await role('프로덕트 디자이너'))!
+    const rows = await prisma.jobDefaultPlan.findMany({ where: { jobRoleId: r.id }, orderBy: { softwareId: 'asc' } })
+    expect(rows.map((x) => [x.softwareId, x.planId]).sort()).toEqual([[adobe.id, null], [figma.id, figma.plans[1]!.id]].sort())
+    expect((await logs('ROLE_CREATE')).map((l) => l.entityId)).toEqual([r.id])
+    const d = await logs('JOB_DEFAULT_UPDATE')
+    expect(d.map((l) => [l.entityId, l.label])).toEqual([[r.id, '프로덕트 디자이너']])
+    expect((d[0]!.before as { items: unknown[] }).items).toEqual([])
+    // 직무 화면의 기본 라이선스 칸이 같은 것을 보인다
+    expect((await getJobDefaults(admin, r.id)).lines.map((l) => l.softwareName).sort()).toEqual(['Adobe CC', 'Figma'])
+  })
+
+  it('고른 것이 없으면(빈 목록 · 값 없음) 직무만 만들고 기본 라이선스 이력은 없다', async () => {
+    await createJobRole(admin, { name: '빈 목록', cia: { c: 1, i: 1, a: 1 }, extra: { account: [] } })
+    await createJobRole(admin, { name: '값 없음', cia: { c: 1, i: 1, a: 1 } })
+    expect(await role('빈 목록')).not.toBeNull()
+    expect(await role('값 없음')).not.toBeNull()
+    expect(await prisma.jobDefaultPlan.count()).toBe(0)
+    expect(await logs('JOB_DEFAULT_UPDATE')).toEqual([])
+  })
+
+  it('하나라도 막히면 직무도 이력도 남지 않는다 — 전사 공통 · 다른 소프트웨어의 플랜 · 없는 소프트웨어 · 같은 소프트웨어 두 번', async () => {
+    const figma = await software('Figma', ['Professional'])
+    const slack = await software('Slack', ['Business+'], true)
+    const adobe = await software('Adobe CC', ['All Apps'])
+    const cases: [string, unknown][] = [
+      ['전사 공통', [{ softwareId: figma.id, planId: null }, { softwareId: slack.id, planId: null }]],
+      ['남의 플랜', [{ softwareId: figma.id, planId: adobe.plans[0]!.id }]],
+      ['없는 것', [{ softwareId: '00000000-0000-4000-8000-000000000000', planId: null }]],
+      ['두 번', [{ softwareId: figma.id, planId: null }, { softwareId: figma.id, planId: null }]],
+    ]
+    for (const [name, items] of cases) {
+      await expect(createJobRole(admin, { name, cia: { c: 1, i: 1, a: 1 }, extra: { account: items } }), name).rejects.toThrow()
+      expect(await role(name), name).toBeNull()
+    }
+    expect(await prisma.jobRole.count()).toBe(0)
+    expect(await prisma.jobDefaultPlan.count()).toBe(0)
+    expect(await prisma.changeLog.count({ where: { type: { in: ['ROLE_CREATE', 'JOB_DEFAULT_UPDATE'] } } })).toBe(0)
+  })
+
+  it('모양이 틀린 값 · 받을 곳이 없는 모듈 몫 · 등록된 소프트웨어보다 많은 줄은 막는다(Invalid) — 직무가 남지 않는다', async () => {
+    const figma = await software('Figma', ['Professional'])
+    const bad: [string, unknown][] = [
+      ['문자열', { account: 'Figma' }],
+      ['열쇠가 더 있음', { account: [{ softwareId: figma.id, planId: null, isAdmin: true }] }],
+      ['uuid 아님', { account: [{ softwareId: 'figma', planId: null }] }],
+      ['모르는 모듈', { cost: [{ softwareId: figma.id }] }],
+      ['목록이 아님', ['account']],
+      ['등록보다 많음', { account: [{ softwareId: figma.id, planId: null }, { softwareId: '00000000-0000-4000-8000-000000000001', planId: null }] }],
+    ]
+    for (const [name, extra] of bad) {
+      await expect(createJobRole(admin, { name, cia: { c: 1, i: 1, a: 1 }, extra }), name).rejects.toBeInstanceOf(Invalid)
+      expect(await role(name), name).toBeNull()
+    }
+  })
+
+  it('extra 는 쓰기 통로가 아니다 — 직무를 만들 권한(job_grade 수정)이 없으면 extra 를 실어도 아무것도 만들어지지 않는다', async () => {
+    const figma = await software('Figma', ['Professional'])
+    await expect(createJobRole(asCtx('u-sw', { software: 3, directory: 3 }), {
+      name: '권한 없음', cia: { c: 1, i: 1, a: 1 }, extra: { account: [{ softwareId: figma.id, planId: null }] },
+    })).rejects.toBeInstanceOf(Forbidden)
+    expect(await role('권한 없음')).toBeNull()
+    expect(await prisma.jobDefaultPlan.count()).toBe(0)
+  })
+
+  it('갈고리도 권한을 다시 본다 — 만드는 쪽의 검사를 지나지 않고 불려도 job_grade 수정이 없으면 Forbidden', async () => {
+    const figma = await software('Figma', ['Professional'])
+    const r = await prisma.jobRole.create({ data: { name: '직접 부름' } })
+    const { onJobRoleCreate } = await import('../hooks')
+    await expect(prisma.$transaction((tx) => onJobRoleCreate(tx, asCtx('u-sw', { software: 3, directory: 3 }), r.id, [{ softwareId: figma.id, planId: null }])))
+      .rejects.toBeInstanceOf(Forbidden)
+    expect(await prisma.jobDefaultPlan.count()).toBe(0)
+    // 빈 목록이어도 권한부터 본다 — 고른 것이 없다고 권한 없는 부름이 조용히 지나가지 않는다
+    await expect(prisma.$transaction((tx) => onJobRoleCreate(tx, asUser('u-user'), r.id, []))).rejects.toBeInstanceOf(Forbidden)
   })
 })

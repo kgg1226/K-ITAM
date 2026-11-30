@@ -9,6 +9,8 @@ const Cia = z.object({ c: Grade, i: Grade, a: Grade })
 const CreateInput = z.object({
   name: z.string().trim().min(1).max(60),
   cia: Cia,
+  // 위 층 모듈이 함께 보낸 값(`{ <모듈 id>: 값 }`, 03-decisions 13-93). 모양만 본다 — 열어 보지 않고 core 의 갈고리로 넘긴다
+  extra: z.record(z.string().max(40), z.unknown()).optional(),
 })
 
 export const GET = handler(async (req: Request) => {

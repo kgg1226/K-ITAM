@@ -94,6 +94,32 @@ await logEvent(...)   // 여기서 실패하면 이력 없는 변경이 남는�
 
 읽기만 하는 조회는 트랜잭션에 넣지 않는다. 잠금이 길어진다.
 
+### 만든 뒤 같은 트랜잭션에서 잇는 일 (2026-11-30, 03-decisions 13-93 · 리뷰 R-42)
+
+아래 층 모듈이 만든 줄에 위 층 모듈이 **같은 트랜잭션**으로 이어 써야 할 때가 있다 — 직무(`directory`, 층 0)를 만들면서 그 직무의 기본 라이선스(`account`, 층 1)를 함께 만드는 일이다. 남의 표를 직접 쓰면 층 규칙과 표의 주인 가드에 걸리고, 두 번 보내면 하나만 들어갈 수 있다. 그래서 core 의 창구 `onCreate` 를 쓴다(04-architecture "모듈이 core 에 맡기는 것").
+
+```ts
+// 만드는 쪽(directory) — 자기 트랜잭션 안에서, 이력까지 남긴 뒤 부른다. extra 는 열어 보지 않는다
+await prisma.$transaction(async (tx) => {
+  const row = await tx.jobRole.create({ data })
+  await writeChangeLog(tx, ctx, { entity: 'job_role', entityId: row.id, type: 'ROLE_CREATE', … })
+  await runCreateHooks('job_role', tx, ctx, row.id, input.extra)
+})
+
+// 잇는 쪽(account) — modules/account/hooks.ts. 받은 tx 로만 쓴다
+export const onJobRoleCreate: CreateHook = async (tx, ctx, id, extra) => {
+  const items = parseJobDefaultItems(extra)          // 모양 검사(rules.ts — 순수 함수)
+  if (items.length === 0) return
+  await writeJobDefaultsTx(tx, ctx, id, items)       // updateJobDefaults 와 같은 규칙 함수
+}
+```
+
+- **갈고리는 받은 `tx` 로만 쓴다.** `modules/<이름>/hooks.ts` 에 두고, 그 파일은 `prisma` 를 부르지 않는다. 갈고리가 부르는 service 함수는 이름이 `…Tx` 로 끝나고 첫 인자로 `tx` 를 받으며, 그 몸통에도 `prisma.` 가 없다(`tests/arch/hooks.test.ts`).
+- **규칙은 한 곳에 둔다.** 모양 검사 · 권한 · 막기 규칙은 따로 쓰는 service 함수(예: `updateJobDefaults`)와 갈고리가 같은 `…Tx` 함수를 지난다.
+- **던지면 모두 되돌아간다.** 갈고리가 `Invalid` · `Forbidden` 을 던지면 만드는 쪽의 줄과 이력도 남지 않는다.
+- **`extra` 는 모듈 id 로 나뉜다.** 화면이 보낸 `extra` 는 `{ <모듈 id>: 값 }` 모양이고 core 가 그 모듈 몫만 넘긴다. 등록된 갈고리가 없는 모듈 id 가 오면 core 가 `Invalid` 로 막는다 — 모르는 값을 말없이 버리지 않는다.
+- 갈고리의 등록은 `slot.ts` 의 `onCreate` 칸(지연 로더)이고, `modules/index.ts` 를 거친다(절대 규칙 4).
+
 ## 변경 이력을 남긴다
 
 **상태를 바꾸는 service 함수는 같은 트랜잭션에서 이력을 남긴다.** 자산은 `asset_event`, 그 밖은 `change_log` 다. 기록이 실패하면 변경도 되돌아간다 — 절대 규칙 6.
