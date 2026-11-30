@@ -2,32 +2,32 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { amount } from '@/core/domain/money-view'
-import {
-  PRICE_BASIS_DEFAULT, PRICE_BASIS_OTHER, monthlyUnitPrice, priceBasisKind, type PriceBasisKind,
-} from '@/core/domain/plan-price'
+import { PRICE_BASIS_DEFAULT } from '@/core/domain/plan-price'
 import type { PlanDto } from '../dto'
 import { planBody } from '../rules'
 import { ko } from '../locales/ko'
+import { PlanPriceFields } from './plan-price-fields'
 
 /**
  * 플랜 추가 · 수정 · 삭제 칸(screens.md "소프트웨어 상세 — 계정 탭", 03-decisions 13-66, 리뷰 R-37). 소프트웨어 상세의 오른쪽 영역에 열린다.
  *
  * - **좌석 상한을 비우면 무제한이다 — 0 과 뜻이 다르다**(03-flows 10). 빈 칸을 0 으로 바꾸지 않는다.
- * - **단가 기준** — 그 단가가 몇 달 치인가. 월 · 연 · 기타(분기 · 반기 · 2년 … 10년). 고르면 "월로 환산" 이 바로 바뀐다.
- *   셈은 `core/domain/plan-price.ts` 하나다(요약 표의 "좌석당 월 단가" 와 같은 함수).
+ * - 단가 · 통화 · 단가 기준 · 월로 환산은 `PlanPriceFields` 조각이다(소프트웨어 등록 칸의 기본 플랜과 같은 조각).
  * - 단가 칸들은 `showPrice`(공개 범위 `software.planPrice`)일 때만 — 숨김인 사람이 고쳐도 단가는 그대로다(`planBody`).
- * - 플랜 단가는 R-38 까지 참고값이다 — 비용은 계약 금액만 센다(03-decisions 9-3 → 13-74).
+ * - **플랜 단가가 비용의 기준이다**(03-decisions 13-74 · 13-121, 리뷰 R-38) — 단가가 있으면 좌석 × 단가로 세고, 그 플랜을 덮는 계약은 비교에만 쓴다.
+ * - 플랜을 처음 더할 때(기본 플랜만 있을 때) 기본 플랜의 계정을 이 플랜으로 옮길지 묻는다(13-123, `defaultAccounts`).
  *
  * 저장 · 삭제가 끝나면 `closeHref` 로 돌아가 영역을 닫는다.
  */
-export function PlanForm({ softwareId, plan, mode, showPrice, closeHref }: {
+export function PlanForm({ softwareId, plan, mode, showPrice, closeHref, defaultAccounts = 0 }: {
   softwareId: string
   /** 고칠 · 지울 플랜. 추가면 없다 */
   plan?: PlanDto
   mode: 'add' | 'edit' | 'delete'
   showPrice: boolean
   closeHref: string
+  /** 기본 플랜만 있는 소프트웨어에 플랜을 더할 때 그 기본 플랜의 계정 수 — 0 이면 묻지 않는다(13-123) */
+  defaultAccounts?: number
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -40,15 +40,7 @@ export function PlanForm({ softwareId, plan, mode, showPrice, closeHref }: {
     currency: plan?.currency ?? 'KRW',
     unitPriceMonths: months0,
   })
-  // "기타" 를 눌렀을 때 고르기 칸이 처음 가리킬 값 — 고쳐 둔 값이 기타면 그것, 아니면 분기
-  const [other, setOther] = useState(priceBasisKind(months0) === 'OTHER' ? months0 : PRICE_BASIS_OTHER[0]!)
-  const kind = priceBasisKind(f.unitPriceMonths)
-  const hasPrice = f.unitPrice.trim() !== ''
-  const monthly = hasPrice ? monthlyUnitPrice(f.unitPrice, f.unitPriceMonths) : null
-
-  function pickKind(k: PriceBasisKind) {
-    setF({ ...f, unitPriceMonths: k === 'MONTH' ? 1 : k === 'YEAR' ? 12 : other })
-  }
+  const [move, setMove] = useState(true)
 
   async function send(method: 'POST' | 'PATCH' | 'DELETE', body?: Record<string, unknown>) {
     setBusy(true)
@@ -72,7 +64,9 @@ export function PlanForm({ softwareId, plan, mode, showPrice, closeHref }: {
     e.preventDefault()
     const editing = mode === 'edit'
     const body = planBody(f, { showPrice, editing })
-    void send(editing ? 'PATCH' : 'POST', editing ? { version: plan!.version, ...body } : { softwareId, ...body })
+    void send(editing ? 'PATCH' : 'POST', editing
+      ? { version: plan!.version, ...body }
+      : { softwareId, ...body, ...(defaultAccounts > 0 ? { moveDefaultAccounts: move } : {}) })
   }
 
   if (mode === 'delete') {
@@ -104,52 +98,17 @@ export function PlanForm({ softwareId, plan, mode, showPrice, closeHref }: {
         <small id="plan-seats-help">{ko.seatEmptyHelp}</small>
       </div>
       {showPrice && (
-        <>
-          <div className="plan-form__pair">
-            <div className="plan-form__field">
-              <label htmlFor="plan-price">{ko.unitPrice}</label>
-              <input
-                id="plan-price" inputMode="decimal" autoComplete="off" value={f.unitPrice} aria-describedby="plan-price-help"
-                onChange={(e) => setF({ ...f, unitPrice: e.target.value })}
-              />
-              <small id="plan-price-help">{ko.unitPriceHelp}</small>
-            </div>
-            <div className="plan-form__field plan-form__field--cur">
-              <label htmlFor="plan-cur">{ko.currency}</label>
-              <input id="plan-cur" maxLength={3} autoComplete="off" value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value.toUpperCase() })} />
-            </div>
-          </div>
-          {/* 서로 배타인 셋은 늘 보이는 라디오로 — 기타만 고르기 칸을 연다(Modern Web Guidance "forms") */}
-          <fieldset className="plan-form__basis">
-            <legend>{ko.priceBasis}</legend>
-            <div className="plan-form__radios">
-              {([['MONTH', ko.basisMonth], ['YEAR', ko.basisYear], ['OTHER', ko.basisOther]] as const).map(([k, label]) => (
-                <span key={k} className="plan-form__radio">
-                  <input type="radio" id={`plan-basis-${k}`} name="plan-basis" checked={kind === k} onChange={() => pickKind(k)} />
-                  <label htmlFor={`plan-basis-${k}`}>{label}</label>
-                </span>
-              ))}
-              {kind === 'OTHER' && (
-                <select
-                  aria-label={ko.basisOtherPick} value={f.unitPriceMonths}
-                  onChange={(e) => { const m = Number(e.target.value); setOther(m); setF({ ...f, unitPriceMonths: m }) }}
-                >
-                  {PRICE_BASIS_OTHER.map((m) => <option key={m} value={m}>{ko.basisName(m)}</option>)}
-                </select>
-              )}
-            </div>
-            <small>{ko.basisOtherHelp}</small>
-          </fieldset>
-          <p className="plan-form__monthly">
-            <span>{ko.monthly}</span>
-            {/* 단가 · 기준을 고치면 바로 바뀐다(13-66). 글자를 칠 때마다 읽어 주지 않게 output 은 조용히 둔다 */}
-            <output htmlFor="plan-price plan-basis-MONTH plan-basis-YEAR plan-basis-OTHER" aria-live="off">
-              {monthly === null
-                ? (hasPrice ? '—' : ko.monthlyNone)
-                : <><b className="num">{amount(monthly, f.currency || null)}</b> <span className="num">{ko.monthlyCalc(amount(f.unitPrice.trim(), f.currency || null), f.unitPriceMonths)}</span></>}
-            </output>
-          </p>
-        </>
+        <PlanPriceFields
+          idPrefix="plan" value={f}
+          onChange={(v) => setF({ ...f, ...v })}
+        />
+      )}
+      {/* 플랜을 처음 더할 때 — 기본 플랜의 계정을 이 플랜으로 옮길지(03-decisions 13-123, 리뷰 R-38). 켜 두면 옮긴다 */}
+      {mode === 'add' && defaultAccounts > 0 && (
+        <label className="inline-check plan-form__move">
+          <input type="checkbox" checked={move} onChange={(e) => setMove(e.target.checked)} />
+          {ko.planMoveDefault(defaultAccounts)}
+        </label>
       )}
       {error && <p className="field-error" role="alert">{error}</p>}
       <div className="plan-form__end">

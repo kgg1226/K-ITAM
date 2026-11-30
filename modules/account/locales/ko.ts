@@ -15,8 +15,14 @@ export const ko = {
   planEmpty: '플랜이 없습니다.',
   planName: '플랜 이름',
   // 플랜 단가는 R-38 까지 참고값 — 비용은 계약 금액만 센다(03-decisions 9-3 → 13-74, screens "소프트웨어 상세")
-  unitPrice: '좌석당 단가(참고)',
-  unitPriceHelp: '비용은 계약 금액으로 셉니다',
+  unitPrice: '좌석당 단가',
+  // 단가가 비용의 기준이다(03-decisions 13-74 · 13-121, 리뷰 R-38) — 예전 "참고" 를 바꿈
+  unitPriceHelp: '단가를 넣으면 비용을 좌석 × 단가로 셉니다 — 이 플랜을 덮는 계약은 비교에만 씁니다',
+  planMoveDefault: (n: number) => `기본 플랜의 계정 ${n}개를 이 플랜으로 옮기기`,
+  // 소프트웨어 등록 · 수정 칸의 기본 플랜(03-decisions 13-123, 리뷰 R-38)
+  defaultPlanLegend: '기본 플랜 — 좌석 · 단가',
+  defaultPlanHelp: '플랜을 따로 두지 않는 소프트웨어도 이 상한 · 단가로 셉니다. 플랜을 더하면 플랜 요약 표의 "기본 플랜" 줄이 됩니다.',
+  defaultPlanFailed: (why: string) => `소프트웨어는 고쳤지만 기본 플랜은 고치지 못했습니다 — ${why}`,
   currency: '통화',
   seatCap: '좌석 상한',
   seatEmptyHelp: '비우면 무제한입니다. 0 과 뜻이 다릅니다.',

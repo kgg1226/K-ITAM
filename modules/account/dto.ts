@@ -23,6 +23,11 @@ export type PlanDto = {
   unitPriceMonths?: number | null
   currency: string | null
   order: number
+  /**
+   * 기본 플랜인가(02-data-model `license_plan.isDefault`, 03-decisions 13-123, 리뷰 R-38) — 소프트웨어 등록 · 수정 칸이 이 플랜의 상한 · 단가를
+   * 보이고, 플랜을 처음 더할 때 "기본 플랜의 계정을 옮길까요?" 를 묻는다
+   */
+  isDefault: boolean
   /** consumesSeat 가 켜진 활성 계정 수. 상한과 견주는 숫자다. */
   used?: number
   /**

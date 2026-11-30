@@ -1452,6 +1452,15 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .plan-form__ask { margin: 0; font-size: 13px; font-weight: 600; }
 .plan-form__help { margin: 0; font-size: 12.5px; color: var(--tx2); }
 .plan-form__end { display: flex; justify-content: flex-end; gap: 8px; }
+/* 플랜을 처음 더할 때 기본 플랜 계정을 옮길지(13-123, 리뷰 R-38) */
+.plan-form__move { font-size: 13px; }
+/* 소프트웨어 등록 · 수정 칸의 기본 플랜(13-123, 리뷰 R-38) — 한 줄을 다 쓰는 묶음. 단가 조각은 플랜 칸과 같은 모양이고,
+   inline-form 의 "라벨은 블록" 이 라디오 라벨을 꺾지 않게 되돌린다 */
+.software-form__plan { flex: 1 0 100%; max-width: 36rem; border: 1px solid var(--bd); border-radius: var(--r); padding: 10px 12px 12px; }
+.software-form__plan > legend { padding: 0 4px; font-weight: 600; color: var(--tx); }
+.software-form__plan .form-help { margin: 0; }
+.software-form__plan .plan-form__radio label { display: inline; margin: 0; }
+.software-form__plan .plan-form__basis legend { font-weight: 400; color: var(--tx2); }
 
 .accounts {
   width: 100%; min-width: 46rem; border-collapse: collapse; table-layout: fixed; font-size: 13px;

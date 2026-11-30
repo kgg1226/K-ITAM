@@ -150,7 +150,8 @@ export const ko = {
   planBasisLabel: '단가 기준',
   planSeatsNote: (seats: number, unit: string) => `좌석 ${seats}석 × 월 ${unit}`,
   noFx: '환율 없음',
-  colPlanCost: '월 비용',
+  // 칸 이름은 "월 환산" — "월 비용" 은 쓰지 않는 말이다(06-glossary)
+  colPlanCost: '월 환산',
   planByContract: '계약으로 셈',
   planCompare: (contract: string, plan: string, diff: string) => `계약 ${contract} · 단가로 센 값 ${plan} · 차이 ${diff}`,
   planMixedWarn: (names: string) => `단가 없는 플랜(${names})의 비용이 빠집니다 — 플랜마다 계약을 나누거나 단가를 넣으십시오.`,
