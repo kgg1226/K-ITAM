@@ -172,7 +172,6 @@ export const ko = {
 
   // 할당 · 해제 요청(03-flows 21, 단계 U-5)
   requestBoxTitle: (n: number) => `처리 대기 중인 할당·해제 요청 ${n}건`,
-  requestBoxEmpty: '처리 대기 중인 요청이 없습니다.',
   requestBoxHelp: (name: string | null) =>
     name
       ? `관리 책임자(${name})가 직접 처리할 수 있습니다. 처리 내역은 최고 관리자에게 알림으로 전달되고 변경 이력에 기록됩니다.`

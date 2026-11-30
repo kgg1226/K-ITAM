@@ -5,6 +5,7 @@ import { dayClass, daysLeftText } from '@/core/domain/day'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { showDate } from '@/core/ui/date'
 import { PageHead } from '@/core/ui/page-head'
+import { SummaryBand, SummaryItem } from '@/core/ui/summary-band'
 import { getContract, listAccruals, listPayments } from '../service'
 import { ko } from '../locales/ko'
 import { ContractActions } from './contract-actions'
@@ -57,6 +58,11 @@ export default async function ContractDetailPage(props: {
         ) : undefined}
       />
 
+      {/*
+        정보 상자 하나(13-63 원칙 ④ · 13-120, 리뷰 R-47) — 사실 · 합계 · 결제 · 월 환산 · 계약서 첨부를 한 상자의 구획으로(예전 상자 다섯).
+        변경 이력은 더하지 않는다(13-120 — 계약 이력은 새 기능)
+      */}
+      <section className="card info-box contract__info" aria-label={ko.contractInfoLabel}>
       <dl className="contract__facts">
         <div>
           <dt>{ko.colCycle}</dt>
@@ -124,17 +130,13 @@ export default async function ContractDetailPage(props: {
         </div>
       </dl>
 
-      {/* 두 숫자를 나란히 둔다. 어느 쪽인지 이름을 붙인다 — 03-flows 13. */}
+      {/* 두 숫자를 나란히 — 요약 띠 한 줄(13-63, 예전 숫자 상자). 어느 쪽인지 이름을 붙이고 뜻을 바로 아래에 적는다 — 03-flows 13 */}
       <div className="contract__sums">
-        <div>
-          <span>{ko.paidLabel}</span>
-          <b className="num">{won(paidTotal)}</b>
-        </div>
-        <div>
-          <span>{ko.accruedLabel}</span>
-          <b className="num">{won(accruedTotal)}</b>
-        </div>
-        <p>{ko.bothNote}</p>
+        <SummaryBand label={ko.contractSumsLabel}>
+          <SummaryItem label={ko.paidLabel} value={won(paidTotal)} />
+          <SummaryItem label={ko.accruedLabel} value={won(accruedTotal)} />
+        </SummaryBand>
+        <p className="form-help">{ko.bothNote}</p>
       </div>
 
       <PaymentBlock
@@ -177,6 +179,7 @@ export default async function ContractDetailPage(props: {
 
       {/* 계약서 첨부 — attachment 는 lifecycle 의 표라 그 ui 조각을 쓴다(step-8 "첨부 자리") */}
       <AttachmentPanel target={{ contractId: id }} />
+      </section>
     </section>
   )
 }

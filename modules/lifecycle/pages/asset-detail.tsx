@@ -100,9 +100,12 @@ export default async function AssetDetailPage(props: {
         />
       )}
 
-      {/* 2단 — 왼쪽 정보 카드, 오른쪽 이력(시안 v1.6 AssetDetail, step-U U-12j). 좁은 화면에서는 한 단 */}
+      {/*
+        2단 — 왼쪽 정보 상자 하나, 오른쪽 이력(시안 v1.6 AssetDetail, step-U U-12j). 좁은 화면에서는 한 단.
+        기본 정보 · 상세 정보 · 구매 정보 조각 · 첨부는 한 상자의 구획이다(13-63 원칙 ④, 리뷰 R-47 — 예전 카드 넷)
+      */}
       <div className="asset-page__layout">
-        <div className="asset-page__main">
+        <section className="asset-page__main card info-box" aria-label={ko.detailInfoLabel}>
           <div className="card">
             <h2>{ko.detailBasic}</h2>
             <dl>
@@ -159,7 +162,7 @@ export default async function AssetDetailPage(props: {
           <Panels ctx={ctx} place="asset.detail" locale={locale} subjectId={a.id} />
 
           <AttachmentPanel target={{ assetId: a.id }} canWriteAsset={canWrite} />
-        </div>
+        </section>
 
         {/* 오른쪽 — 이 자산의 이력, 최근 순. 처음 5건, 더 있으면 "전체 보기"(`?history=all`, 03-decisions 13-37) */}
         <aside className="card asset-page__history" aria-labelledby="asset-history-title">

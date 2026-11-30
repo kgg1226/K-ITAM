@@ -99,6 +99,8 @@ test('라이선스 부여 — 선택만: 붙을 플랜과 빈 좌석을 보이�
 
   // 부여 칸은 "계정 · 라이선스" 탭에 있다(03-decisions 13-22)
   await page.goto(`/ko/people/${p.id}?tab=licenses`)
+  // 라이선스 부여는 평소 접혀 있다 — "라이선스 부여" 단추를 눌러 펼친다(13-119, 리뷰 R-47)
+  await page.locator('.person-grant > summary').click()
   const grant = page.getByRole('region', { name: /라이선스 부여/ })
   await grant.getByRole('searchbox').fill(`E2E 선택 ${t}`)
   // 플랜 · 관리자 · 좌석 고르기가 없다
