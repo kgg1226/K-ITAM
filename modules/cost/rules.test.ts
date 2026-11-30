@@ -5,7 +5,7 @@ import {
   accrualMonths, accrualsOffMonths, autoContractMonths, maxContractMonths, validContractMonths, OUTSIDE_NOTE,
   addMonths, allocateSoftware, baseMonthly, coversMonth, foreignAt, lastDayOf, leasedAssets, minorToText, monthlyAt, nextSoftwareStart, nextTwelve,
   percentOf, perHead, purchaseOf, sharesAt, softwareOver, splitAcrossTargets, splitPeople, subtreeOf, summarizeHardware,
-  textToMinor, topAndRest, windowLabel,
+  textToMinor, topAndRest, windowLabel, monthShareRows,
   type ContractFacts, type PlanFacts, type SeatFacts, type SoftwareShare,
 } from './rules'
 import { ko } from './locales/ko'
@@ -542,21 +542,62 @@ describe('나눠 보기의 작은 규칙', () => {
 
 // 목록 필터 버튼(03-decisions 13-3 · 13-5) — 갱신 임박 · 계약 버튼
 describe('필터 버튼 — 갱신 임박 · 계약', () => {
-  it('갱신 임박은 60일 안이거나 이미 지난 갱신 — 갱신 목록과 같은 창, 해지 · 보관(null)은 빠진다', async () => {
-    const { renewSoon } = await import('./rules')
-    expect(renewSoon(60)).toBe(true)
-    expect(renewSoon(61)).toBe(false)
+  it('갱신 임박은 90일 안이거나 이미 지난 갱신 — 갱신 목록과 같은 창, 해지 · 보관(null)은 빠진다(03-decisions 13-103)', async () => {
+    const { renewSoon, RENEW_SOON_DAYS } = await import('./rules')
+    expect(RENEW_SOON_DAYS).toBe(90)
+    expect(renewSoon(90)).toBe(true)
+    expect(renewSoon(91)).toBe(false)
+    expect(renewSoon(61)).toBe(true)
     expect(renewSoon(0)).toBe(true)
     expect(renewSoon(-10)).toBe(true)
     expect(renewSoon(null)).toBe(false)
   })
 
-  it('보관은 다른 버튼에 들지 않고, 해지는 진행 중이 아니며, 60일 안 갱신은 진행 중의 일부다', async () => {
+  it('보관은 다른 버튼에 들지 않고, 해지는 진행 중이 아니며, 90일 안 갱신은 진행 중의 일부다', async () => {
     const { contractButtons } = await import('./rules')
     expect(contractButtons({ archivedAt: '2026-01-01', terminatedAt: '2025-12-01', renewDays: null })).toEqual(['archived'])
     expect(contractButtons({ archivedAt: null, terminatedAt: '2026-01-01', renewDays: null })).toEqual(['terminated'])
     expect(contractButtons({ archivedAt: null, terminatedAt: null, renewDays: 30 })).toEqual(['live', 'renew'])
     expect(contractButtons({ archivedAt: null, terminatedAt: null, renewDays: 200 })).toEqual(['live'])
+  })
+
+  it('필터 · 카드 이름의 날 수는 갱신 임박 상수와 같다 — "90일 안 갱신" · "90일 안 계약 갱신" · "90일 안에 갱신"', async () => {
+    const { RENEW_SOON_DAYS } = await import('./rules')
+    expect(ko.filterRenewWithin).toBe(`${RENEW_SOON_DAYS}일 안 갱신`)
+    expect(ko.dash.cardRenew(RENEW_SOON_DAYS)).toBe('90일 안 계약 갱신')
+    expect(ko.cardRenew(RENEW_SOON_DAYS)).toBe('90일 안에 갱신')
+  })
+})
+
+// ══ 이번 달에 셀 비용 표 (03-decisions 13-105, 리뷰 R-49) ══════════════════
+
+describe('이번 달에 셀 비용 — 줄의 합 = 소프트웨어 월 환산(같은 읽기)', () => {
+  const named = (c: ContractFacts, name: string) => ({ ...c, name })
+  it('걸친 소프트웨어 계약만, 이달 분 큰 순 — 일회성 · 자산만 덮는 계약은 빠지고, 손 보정 ₩0 은 남는다', () => {
+    const big = named(contract({ id: 'big', amountKrw: 4_800_000n, targets: [sw('adobe')] }), 'Adobe')
+    const small = named(contract({ id: 'small', amountKrw: 1_036_000n, targets: [sw('1pw')] }), '1Password')
+    const monthly = named(contract({ id: 'm', cycle: 'MONTHLY', amountKrw: 50_000n, startDay: '2026-01-01', endDay: '2026-12-31', targets: [sw('slack')] }), 'Slack')
+    const zeroed = named(contract({ id: 'z', amountKrw: 600_000n, targets: [sw('zoom')], accruals: new Map([['2026-11', 0n]]) }), 'Zoom')
+    const onetime = named(contract({ id: 'o', cycle: 'ONETIME', amountKrw: 900_000n, targets: [sw('adobe')] }), '설치비')
+    const leased = named(contract({ id: 'l', amountKrw: 2_400_000n, targets: [hw('a1')] }), '복합기 임대')
+    const later = named(contract({ id: 'later', amountKrw: 1_200_000n, startDay: '2027-01-01', endDay: '2027-12-31', targets: [sw('notion')] }), 'Notion')
+    const all = [big, small, monthly, zeroed, onetime, leased, later]
+    const rows = monthShareRows(all, '2026-11')
+    expect(rows.map((r) => r.contractId)).toEqual(['big', 'small', 'm', 'z'])
+    expect(rows.map((r) => r.share)).toEqual([400_000n, 86_333n, 50_000n, 0n])
+    // 월간 계약은 금액이 한 달 치라 개월 수가 없다(화면 "월간")
+    expect(rows.find((r) => r.contractId === 'm')!.months).toBeNull()
+    expect(rows.find((r) => r.contractId === 'big')!.months).toBe(12)
+    expect(rows.reduce((s, r) => s + r.share, 0n)).toBe(sharesAt(all, '2026-11').software)
+  })
+
+  it('소프트웨어 · 자산을 함께 덮는 계약은 소프트웨어 몫만 — 합은 그래도 월 환산과 같다', () => {
+    const mixed = named(contract({ id: 'mix', amountKrw: 1_200_000n, targets: [sw('adobe'), hw('a1')] }), '묶음')
+    const rows = monthShareRows([mixed], '2026-06')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.share).toBe(sharesAt([mixed], '2026-06').software)
+    expect(rows[0]!.share).toBeLessThan(100_000n)
+    expect(rows[0]!.softwareIds).toEqual(['adobe'])
   })
 })
 

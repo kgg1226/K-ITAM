@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { won } from '@/core/domain/money-view'
 import type { CostLineDto, CostPersonDto, CostTabDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -16,7 +16,7 @@ export type CostFigure = { label: string; value: string; unit?: string; sub?: st
  * 대시보드 비용 카드(screens.md "대시보드", 시안 `Main.png` · `CostTabs.png`). 비교 기준을 누르면 카드 안만 바뀐다 —
  * 네 보기의 숫자는 처음에 함께 받는다(클라이언트 상태). 원형 그래프는 CSS 로 그린다(06-tech-choices — 차트 라이브러리 없음).
  */
-export function CostCard({ id, title, basis, figures, tabs, users, notes, locale, empty = d.empty }: {
+export function CostCard({ id, title, basis, figures, tabs, users, notes, locale, empty = d.empty, extra }: {
   /** 소프트웨어 이름 링크의 언어(step-U U-12k) */
   locale: string
   id: string
@@ -28,6 +28,8 @@ export function CostCard({ id, title, basis, figures, tabs, users, notes, locale
   notes: string[]
   /** 줄이 없을 때의 문구 — 기본 "이번 달에 셀 비용이 없습니다."(03-decisions 13-77 — 소프트웨어 카드는 까닭을 말할 수 있다) */
   empty?: string
+  /** 비교 기준 아래 · 안내 줄 위에 그릴 것 — 소프트웨어 카드의 "이번 달에 셀 비용" 표(03-decisions 13-105, 서버가 그려 넘긴다) */
+  extra?: ReactNode
 }) {
   const [key, setKey] = useState(tabs[0]?.key)
   const tab = tabs.find((t) => t.key === key) ?? tabs[0]
@@ -74,6 +76,8 @@ export function CostCard({ id, title, basis, figures, tabs, users, notes, locale
           {tab.key === 'user' && users ? <UserRank users={users} empty={empty} /> : <Breakdown tab={tab} locale={locale} empty={empty} />}
         </div>
       ) : null}
+
+      {extra}
 
       {notes.map((n) => <p key={n} className="cost-card__note">{n}</p>)}
     </section>

@@ -136,6 +136,16 @@ export type DashboardDto = {
   byStatus: { status: OpStatus; count: number }[]
 }
 
+/**
+ * 대시보드 카드 줄의 "하드웨어 자산"(03-decisions 13-102) — 보유(폐기 제외) 대수와 대분류별 대수 앞 셋 · 나머지 합.
+ * 분류가 없는 자산은 "분류 없음" 한 묶음이다.
+ */
+export type HardwareCountDto = {
+  total: number
+  top: { name: string; count: number }[]
+  rest: number
+}
+
 /** 첨부 한 줄(03-flows 16). 열쇠·올린 사람 id 는 내려보내지 않는다. */
 export type AttachmentDto = {
   id: string
