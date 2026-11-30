@@ -7,7 +7,8 @@ import { canManageFeedback, canSendFeedback } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { redactMatcher, redactWith } from '@/core/domain/redact'
 import { countText } from '@/core/domain/money-view'
-import { writeChangeLog } from '@/core/app/record/change-log'
+import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
+import { kstDayStart, kstToday, shiftDayYears } from '@/core/domain/day'
 import { listAccountNames } from '@/core/app/account/names'
 import { loadRedactWords } from '@/core/app/redact/words'
 import { notify } from '@/core/app/notify'
@@ -316,4 +317,27 @@ export async function updateFeedbackIssue(
     return input.version + 1
   })
   return { version, issueUrl: url }
+}
+
+/** 닫힌 의견의 보관 기간(03-decisions 13-116 — 할당·해제 요청 · 변경 이력과 같은 3년) */
+const FEEDBACK_RETAIN_YEARS = 3
+
+/**
+ * 보관 기간 정리 — 닫힌 의견(완료 · 반려)을 마지막으로 바뀐 날로부터 3년 뒤 지운다(05-operations "보관 기간 정리 작업", 13-116).
+ * 처리 중(접수 · 검토 중 · Git 작업 등록)은 지우지 않는다. 오늘(한국 날짜)에서 3년 전 같은 날의 00:00 보다 이르게 바뀐 줄을 한 번에 지우고,
+ * 지운 사실을 `change_log` 에 한 줄 — 건수와 기준일만(제목 · 글은 남기지 않는다). 지운 것이 없으면 남기지 않는다.
+ */
+export async function runFeedbackCleanup(now = new Date()): Promise<{ deleted: number; before: string }> {
+  const before = shiftDayYears(kstToday(now), -FEEDBACK_RETAIN_YEARS)
+  const deleted = await prisma.$transaction(async (tx) => {
+    const r = await tx.feedback.deleteMany({ where: { status: { in: [...CLOSED_STATUSES] }, updatedAt: { lt: kstDayStart(before) } } })
+    if (r.count === 0) return 0
+    await writeSystemChangeLog(tx, {
+      entity: 'feedback', entityId: before, type: 'FEEDBACK_PURGE',
+      label: `닫힌 의견 ${r.count}건 삭제 — ${before} 이전(보관 ${FEEDBACK_RETAIN_YEARS}년)`,
+      action: 'DELETE', before: { count: r.count, before },
+    })
+    return r.count
+  })
+  return { deleted, before }
 }
