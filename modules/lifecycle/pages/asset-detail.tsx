@@ -194,7 +194,8 @@ export default async function AssetDetailPage(props: {
                     {e.byManager && <span className="tag tag--quiet">{managerText.byManagerTag}</span>}
                   </p>
                   <p className="asset-history__source">
-                    {e.source}
+                    {/* 출처 코드(ui · csv …)는 화면의 말로(06-glossary "문자열 칸의 값", 리뷰 R-44) */}
+                    {Object.hasOwn(ko.eventSource, e.source) ? ko.eventSource[e.source] : e.source}
                     {e.path && <small className="changes__path">{e.path}</small>}
                   </p>
                 </li>

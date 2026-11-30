@@ -236,9 +236,13 @@ export function changeEntityWord(entity: string): string {
  */
 export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   access: '접근자',
+  accountId: '계정',
   amount: '금액',
+  amountForeign: '외화 금액',
+  amountKrw: '원화 금액',
   appliedAt: '적용 시각',
   appliedBy: '적용한 사람',
+  archived: '보관 여부',
   archivedAt: '보관 시각',
   assetId: '자산',
   assetNoFormat: '자산번호 양식',
@@ -247,6 +251,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   attrDefs: '속성 정의',
   autoRenew: '자동 갱신',
   blockedAt: '차단 시각',
+  changes: '변경 이력 거르기',
   children: '하위 분류',
   ciaA: '가용성 점수',
   ciaC: '기밀성 점수',
@@ -275,6 +280,9 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   fxAuto: '환율 자동',
   fxRate: '환율',
   fxSource: '환율 출처',
+  handledAt: '처리 시각',
+  handledBy: '처리한 사람',
+  handleNote: '처리 사유',
   headId: '조직장',
   ip: 'IP',
   isAdmin: '관리자',
@@ -292,6 +300,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   loginId: '로그인 ID',
   managerId: '관리 책임자',
   managerPendingId: '이관 대기 관리 책임자',
+  masked: '가림',
   maxOs: '최대 OS',
   method: '방식',
   model: '모델',
@@ -308,6 +317,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   order: '순서',
   orgId: '조직',
   origin: '출처',
+  paidAt: '결제일',
   parentId: '상위',
   parentPath: '상위 경로',
   pendingUntil: '유예 기한',
@@ -320,6 +330,8 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   releasedBy: '해제한 사람',
   removed: '지운 것',
   renewDate: '갱신일',
+  requestedAt: '요청 시각',
+  requestedBy: '요청한 사람',
   required: '필수',
   retainUntil: '파기 예정일',
   revertedAt: '되돌린 시각',
@@ -328,6 +340,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   rowCount: '줄 수',
   scope: '범위',
   seatTotal: '좌석 수',
+  selected: '고른 건수',
   sha256: '파일 지문',
   sharedAccountResponsibleId: '관리 책임자',
   sharedAccountResponsiblePendingId: '이관 대기 관리 책임자',
@@ -339,6 +352,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   source: '출처',
   startDate: '시작일',
   status: '상태',
+  targets: '대상',
   template: '양식',
   terminatedAt: '해지일',
   type: '종류',
@@ -404,12 +418,20 @@ export const CHANGE_ENUM_WORDS: Readonly<Record<string, Readonly<Record<string, 
   Role: { SUPERADMIN: '최고 관리자', USER: '일반 사용자' },
 }
 
-/** 대상 · 칸의 열거값 → 화면의 말. 축 표에 없는 칸이거나 모르는 값이면 null(부르는 쪽이 값 그대로 보인다) */
+/**
+ * **문자열 칸의 값**(06-glossary "문자열 칸의 값", 리뷰 R-44) — enum 이 아닌 문자열 칸인데 값이 정해진 칸. `대상.칸` → 값 → 화면의 말.
+ * 속성 정의의 타입은 속성 정의 화면(classification locale `attrTplType`)과 같은 말이다 — 가드가 셋을 맞댄다.
+ */
+export const CHANGE_TEXT_VALUE_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'attr_def.type': { text: '텍스트', number: '숫자', date: '날짜', boolean: '예 / 아니요', select: '선택 목록' },
+}
+
+/** 대상 · 칸의 열거값 → 화면의 말. 축 표 · 문자열 칸의 값 표에 없는 칸이거나 모르는 값이면 null(부르는 쪽이 값 그대로 보인다) */
 export function changeEnumWord(entity: string, key: string, value: unknown): string | null {
   if (typeof value !== 'string') return null
   const id = `${entity}.${key}`
-  if (!Object.hasOwn(CHANGE_ENUM_AXES, id)) return null
-  const words = CHANGE_ENUM_WORDS[CHANGE_ENUM_AXES[id]!]
+  const words = Object.hasOwn(CHANGE_ENUM_AXES, id) ? CHANGE_ENUM_WORDS[CHANGE_ENUM_AXES[id]!]
+    : Object.hasOwn(CHANGE_TEXT_VALUE_WORDS, id) ? CHANGE_TEXT_VALUE_WORDS[id] : undefined
   return words && Object.hasOwn(words, value) ? words[value]! : null
 }
 

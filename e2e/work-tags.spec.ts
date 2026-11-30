@@ -42,7 +42,16 @@ test('변경 이력 — 범례 다섯 · 생성 초록 · 수정 파랑 · 삭�
   const archived = rows.filter({ hasText: `E2E 꼬리표 계약 ${tag}` }).filter({ has: page.locator('.changes__what', { hasText: '보관' }) })
   await expect(archived).toHaveCount(1)
   await expect(archived.locator('.changes__work')).toHaveText('수정')
-  await expect(archived.locator('.changes__summary')).toContainText(/^보관/)
+  await expect(archived.locator('.changes__summary')).toHaveText('보관 · 보관 여부 아니오 → 예')
+  // 속성 정의를 하나 만들면 "키 … · 타입 텍스트" — 영문 값을 보이지 않는다(R-44 "열쇠 test · 종류 text")
+  const parent = await page.request.post('/api/classification/classes', { data: { parentId: null, name: `E2E 꼬리표 속성 ${tag}`, code: `${code}X` } })
+  expect(parent.status()).toBe(201)
+  const attr = await page.request.post('/api/classification/attr-defs', {
+    data: { classId: ((await parent.json()) as { id: string }).id, key: `tag_${tag}`, label: `E2E 꼬리표 속성 ${tag}`, type: 'text', required: false, options: null },
+  })
+  expect(attr.status()).toBe(201)
+  await page.reload()
+  await expect(rows.filter({ hasText: `tag_${tag}` }).locator('.changes__summary')).toHaveText(`키 tag_${tag} · 타입 텍스트`)
   // 열 가지 밖의 말은 작업 칸에 없다
   await expect(rows.locator('.changes__work', { hasText: /^(편집|보관|해지|요청)$/ })).toHaveCount(0)
 })
@@ -65,4 +74,6 @@ test('자산 상세 이력 — 같은 꼬리표(등록 → 생성, 할당 보라
   const items = page.locator('.asset-history li')
   await expect(items.nth(0).locator('.tag--work-move')).toHaveText('할당')
   await expect(items.nth(1).locator('.tag--work-make')).toHaveText('생성')
+  // 출처는 코드(ui)가 아니라 화면의 말(06-glossary "문자열 칸의 값")
+  await expect(items.nth(0).locator('.asset-history__source')).toHaveText(/^화면/)
 })
