@@ -5,6 +5,9 @@ import { execFileSync } from 'node:child_process'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { hashPassword, verifyPassword } from '@/lib/password'
+import { Prisma } from '@prisma/client'
+import { createContract } from '@/modules/cost/service'
+import { OLD_ADMIN, asCtx } from '@/tests/ctx'
 
 const tag = `demo-${Date.now().toString(36)}`
 const DEMO_EMAIL = `${tag}-demo@example.test`
@@ -181,5 +184,54 @@ describe('로그인 길이 — 12자 미만은 막고, 시연 모드의 시연 �
       headers: new Headers({ cookie: r.cookie }),
       body: { currentPassword: SHORT, newPassword: 'efgh', revokeOtherSessions: false },
     })).rejects.toMatchObject({ body: { code: 'PASSWORD_TOO_SHORT' } })
+  })
+})
+
+describe('13-79 — 검증 환경의 배포 시드가 R-34 이전 규칙의 월 환산을 다시 만든다(VERCEL 에서만)', () => {
+  /** 검증 환경에 남아 있던 모양 — 계약 개월 수 12 인데 행 13개(2026-12 ~ 2027-12) × ₩836,000(÷ 13) */
+  async function staleContract() {
+    const sw = await prisma.software.create({ data: { name: `${tag} 예전 월 환산`, type: 'SAAS' } })
+    const { id } = await createContract(asCtx('u-admin', OLD_ADMIN), {
+      name: `${tag} 12월 시작`, vendor: null, cycle: 'ANNUAL', amount: '10868000', currency: 'KRW', renewDate: null, autoRenew: false,
+      startDate: '2026-12-01', endDate: '2027-12-01', months: 12, softwareIds: [sw.id],
+    })
+    await prisma.costAccrual.deleteMany({ where: { contractId: id } })
+    const old = Array.from({ length: 13 }, (_, i) => `${2026 + Math.floor((11 + i) / 12)}-${String(((11 + i) % 12) + 1).padStart(2, '0')}`)
+    await prisma.costAccrual.createMany({ data: old.map((period) => ({ contractId: id, period, amountKrw: new Prisma.Decimal('836000') })) })
+    return { id, softwareId: sw.id }
+  }
+  async function drop(c: { id: string; softwareId: string }) {
+    await prisma.changeLog.deleteMany({ where: { entityId: c.id } })
+    await prisma.costAccrual.deleteMany({ where: { contractId: c.id } })
+    await prisma.contractTarget.deleteMany({ where: { contractId: c.id } })
+    await prisma.contract.delete({ where: { id: c.id } })
+    await prisma.software.delete({ where: { id: c.softwareId } })
+  }
+  const rows = (id: string) => prisma.costAccrual.findMany({ where: { contractId: id }, orderBy: { period: 'asc' } })
+
+  it('VERCEL 이 아니면 건드리지 않는다 — 운영은 명령으로 한 번 돌린다', async () => {
+    const c = await staleContract()
+    try {
+      expect(runSeed({}).code).toBe(0)
+      expect(await rows(c.id)).toHaveLength(13)
+    } finally { await drop(c) }
+  })
+
+  it('VERCEL=1 이면 시작 달부터 12달 · ÷ 12(나머지는 마지막 달)로 다시 만들고, 두 번째 배포에는 걸리지 않는다', async () => {
+    const c = await staleContract()
+    try {
+      const first = runSeed({ VERCEL: '1' })
+      expect(first.code).toBe(0)
+      expect(first.out).toMatch(/어긋난 계약 \d+건 가운데 \d+건을 다시 만들었습니다/)
+      const after = await rows(c.id)
+      expect(after.map((r) => r.period)).toEqual(Array.from({ length: 12 }, (_, i) => `${2026 + Math.floor((11 + i) / 12)}-${String(((11 + i) % 12) + 1).padStart(2, '0')}`))
+      expect(after.slice(0, 11).every((r) => r.amountKrw.toFixed(0) === '905666')).toBe(true)
+      expect(after.reduce((s, r) => s + BigInt(r.amountKrw.toFixed(0)), 0n)).toBe(10_868_000n)
+      // 사람이 누른 것이 아니라 source=system 이력 하나
+      expect(await prisma.changeLog.count({ where: { entityId: c.id, source: 'system' } })).toBe(1)
+      const second = runSeed({ VERCEL: '1' })
+      expect(second.code).toBe(0)
+      expect(await prisma.changeLog.count({ where: { entityId: c.id, source: 'system' } })).toBe(1)
+    } finally { await drop(c) }
   })
 })

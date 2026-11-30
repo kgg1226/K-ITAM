@@ -1,6 +1,6 @@
 // 시연 모드 판정(03-decisions 13-76, 05-operations "검증 환경 — 예외 시연 계정") — 환경변수를 넘겨 본다. 값은 모두 가짜다.
 import { describe, expect, it } from 'vitest'
-import { DemoModeRefused, assertDemoPlace, demoAccount, demoEmail, demoOn } from './demo'
+import { DemoModeRefused, assertDemoPlace, demoAccount, demoEmail, demoOn, onVercel } from './demo'
 
 const FAKE = { DEMO_ADMIN_EMAIL: 'Demo@Example.TEST', DEMO_ADMIN_PASSWORD: 'fake' }
 
@@ -50,5 +50,12 @@ describe('시연 계정 — 켜져 있고 두 값이 다 있을 때만', () => {
     expect(demoEmail({ ...FAKE })).toBeNull()
     expect(demoEmail({ DEMO_MODE: '1', ...FAKE })).toBeNull()
     expect(demoEmail({ VERCEL: '1', ...FAKE })).toBeNull()
+  })
+})
+
+describe('검증 환경 판정 — VERCEL=1 만(03-decisions 13-79 의 다시 만들기가 본다)', () => {
+  it('1 만 Vercel 이고, 없음 · 빈 값 · 0 · 그 밖은 아니다', () => {
+    expect(onVercel({ VERCEL: '1' })).toBe(true)
+    for (const VERCEL of [undefined, '', '0', 'true']) expect(onVercel({ VERCEL })).toBe(false)
   })
 })
