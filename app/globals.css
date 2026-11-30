@@ -2887,7 +2887,7 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .fb-detail__meta { margin: 0; font-size: 12.5px; color: var(--tx3); }
 .fb-detail__kind--security { color: var(--red); font-weight: 600; }
 .fb-detail__body { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; font-size: 13px; }
-.fb-detail__body dt { color: var(--tx3); font-size: 12.5px; }
+.fb-detail__body dt { color: var(--tx3); font-size: 12.5px; white-space: nowrap; }
 .fb-detail__body dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .fb-detail__text { white-space: pre-wrap; }
 .fb-detail__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px 24px; }
