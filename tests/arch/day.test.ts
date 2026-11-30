@@ -222,32 +222,45 @@ describe('dayOf 는 날짜 전용 칸에만 쓴다 — 시각 칸은 kstDayOf', 
 })
 
 /**
- * 화면 날짜 표기 · 입력은 조각 하나씩이다(03-decisions 9-5 · S-15, step-U U-12a 완료 조건 3-1).
+ * 화면 날짜 표기 · 입력은 조각 하나씩이다(03-decisions 9-5 · S-15 · 13-57, step-U U-12a 완료 조건 3-1, 리뷰 R-40).
  *
  * 브라우저 기본 날짜 칸(`<input type="date">`)은 OS 언어에 따라 `mm/dd/yyyy` 로 보인다 — 시안 · 결정의 `2026/11/25` 와 어긋난다.
  * 날짜 입력은 `core/ui/date-input.tsx` 의 `DateInput` 하나로 받고, 화면 글자는 `core/ui/date.ts` 의 `showDate` 하나로 적는다.
+ * `DateInput` 은 달력 단추(`showPicker()`)를 위해 **숨은** 날짜 칸 하나를 안에 둔다 — 맨 날짜 칸은 그 파일에만 있을 수 있다.
+ * 손으로 만든 날짜 칸(글자를 `parseDateInput` 으로 읽거나 날짜 자리 글자 `datePlaceholder` 를 쓰는 칸)도 그 조각 밖에서 막는다.
  */
-describe('화면에서 브라우저 날짜 칸을 쓰지 않는다 — DateInput 하나', () => {
+describe('화면에서 맨 날짜 칸 · 손 날짜 칸을 쓰지 않는다 — DateInput 하나', () => {
   const files = walk(ROOT).filter((f) => f.endsWith('.tsx'))
-  const NATIVE = /type\s*=\s*\{?\s*["'`](?:date|month|datetime-local|week)["'`]/
+  const HOME = 'core/ui/date-input.tsx'
+  // `type="date"` · `type={'date'}` · `type={month ? 'month' : 'date'}` 를 모두 잡는다
+  const NATIVE = /type\s*=\s*(?:\{[^}\n]*)?["'`](?:date|month|datetime-local|week)["'`]/
+  const HAND = /\bparseDateInput\s*\(|\b(?:datePlaceholder|dateMonthPlaceholder)\b/
+  const code = (f: string) =>
+    readFileSync(f, 'utf8').split('\n').map((line, i) => ({ line, i, t: line.trim() }))
+      // 주석 줄(문서 주석 · //)은 설명이라 뺀다
+      .filter(({ t }) => !(t.startsWith('*') || t.startsWith('//') || t.startsWith('/*')))
 
   it('가드가 빈 것을 보고 있지 않다', () => {
     expect(files.length, '화면 파일을 못 찾았다').toBeGreaterThan(30)
-    expect(files.map(rel)).toContain('core/ui/date-input.tsx')
+    expect(files.map(rel)).toContain(HOME)
     expect(NATIVE.test('<input type="date" />'), '정규식이 브라우저 날짜 칸을 못 잡는다').toBe(true)
+    expect(NATIVE.test("<input type={month ? 'month' : 'date'} />"), '정규식이 식 안의 날짜 타입을 못 잡는다').toBe(true)
+    expect(NATIVE.test('<input type="text" />')).toBe(false)
+    expect(HAND.test('const iso = parseDateInput(text)'), '정규식이 손 날짜 칸을 못 잡는다').toBe(true)
+    // 숨은 달력 칸은 조각 안에 실제로 있다 — 가드가 그 파일을 빼는 까닭
+    expect(code(join(ROOT, HOME)).some(({ line }) => NATIVE.test(line)), 'DateInput 안의 숨은 날짜 칸을 못 찾았다').toBe(true)
   })
 
-  it('<input type="date"> · "month" 가 화면에 없다', () => {
-    const bad: string[] = []
-    for (const f of files) {
-      readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
-        // 주석 줄(문서 주석 · //)은 설명이라 뺀다
-        const t = line.trim()
-        if (t.startsWith('*') || t.startsWith('//') || t.startsWith('/*')) return
-        if (NATIVE.test(line)) bad.push(`${rel(f)}:${i + 1}  ${t}`)
-      })
-    }
+  it('맨 <input type="date"> · "month" 는 DateInput 안에만 있다', () => {
+    const bad = files.filter((f) => rel(f) !== HOME)
+      .flatMap((f) => code(f).filter(({ line }) => NATIVE.test(line)).map(({ i, t }) => `${rel(f)}:${i + 1}  ${t}`))
     expect(bad, 'core/ui/date-input.tsx 의 DateInput 을 쓴다').toEqual([])
+  })
+
+  it('손으로 만든 날짜 칸(글자를 날짜로 읽기 · 날짜 자리 글자)이 화면에 없다', () => {
+    const bad = files.filter((f) => rel(f) !== HOME)
+      .flatMap((f) => code(f).filter(({ line }) => HAND.test(line)).map(({ i, t }) => `${rel(f)}:${i + 1}  ${t}`))
+    expect(bad, '날짜 칸은 core/ui/date-input.tsx 의 DateInput 하나다').toEqual([])
   })
 })
 

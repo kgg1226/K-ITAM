@@ -29,6 +29,14 @@ export const ko = {
   filterWarranty: '보증 만료',
   filterEol: '지원 종료',
   filterAudit: '점검 필요만',
+  // 속성 값이 빈 자산(속성 정의 › 속성 수정 칸의 "빈 자산 n대 보기 →", 03-decisions 13-69 · 13-95, 리뷰 R-43)
+  attrEmptyTag: (label: string) => `${label} 값이 빈 자산`,
+  attrEmptyClear: (label: string) => `${label} 값이 빈 자산 거르기 풀기`,
+  attrEmptyClearBlocked: '거르기 풀기',
+  attrEmptyBlocked: {
+    gone: '걸러 볼 속성이 없습니다 — 지워졌거나 주소가 틀렸습니다. 그래서 목록이 비어 있습니다.',
+    hidden: '상세 정보(분류별 속성)를 볼 수 없어 이 거르기를 쓸 수 없습니다. 그래서 목록이 비어 있습니다.',
+  } as Record<'gone' | 'hidden', string>,
   windowMonth: '이번 달',
   windowPast: '지남',
   warrantyEnded: '보증 종료',

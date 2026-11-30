@@ -48,3 +48,25 @@ export async function countLiveAssetsByClass(db: Db): Promise<Map<string, number
   })
   return new Map(rows.map((r) => [r.classId!, r._count._all]))
 }
+
+/** 속성 정의 수정(리뷰 R-43)이 보는 자산 한 줄 — 번호 · 분류 · 속성 값 · 폐기 여부 */
+export type AssetValueRow = { id: string; assetNo: string; classId: string; attrs: Record<string, unknown>; disposed: boolean }
+
+/**
+ * 이 분류들에 붙은 자산의 번호 · 분류 · 속성 값 · **폐기 여부**. 속성 정의 수정 칸과 자산 목록의 "값이 빈 자산" 거르기가 쓴다
+ * (03-decisions 13-69 · 13-95). 폐기한 자산도 넣는다 — 타입 · 선택지 검사는 폐기를 넣어 세고 필수 검사는 뺀다. 그 판정은
+ * classification 의 규칙 함수 하나가 한다. 폐기를 가르는 기준은 `opStatus = 'DISPOSED'` 하나다(13-95 조건 4).
+ */
+export async function listAssetValuesInClasses(db: Db, classIds: string[]): Promise<AssetValueRow[]> {
+  if (classIds.length === 0) return []
+  const rows = await db.asset.findMany({
+    where: { classId: { in: classIds } },
+    select: { id: true, assetNo: true, classId: true, attrs: true, opStatus: true },
+    orderBy: { assetNo: 'asc' },
+  })
+  return rows.map((r) => ({
+    id: r.id, assetNo: r.assetNo, classId: r.classId!,
+    attrs: r.attrs && typeof r.attrs === 'object' && !Array.isArray(r.attrs) ? (r.attrs as Record<string, unknown>) : {},
+    disposed: r.opStatus === 'DISPOSED',
+  }))
+}

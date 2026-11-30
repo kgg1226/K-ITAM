@@ -4,7 +4,14 @@ import type { NavIcon } from '@/core/domain/nav'
  * 사이드바 · 프로필 메뉴의 그림(화면 시안 v1.6 `docs/design/mockup/v2/Main.html`). 선 그림 하나이고
  * 색은 글자색(`currentColor`)을 따른다 — 토큰 밖의 색을 쓰지 않는다.
  */
-const PATHS: Record<NavIcon | 'password' | 'logout' | 'bell' | 'chevron' | 'search', React.ReactNode> = {
+const PATHS: Record<NavIcon | 'password' | 'logout' | 'bell' | 'chevron' | 'search' | 'calendar', React.ReactNode> = {
+  // 날짜 칸의 달력 단추(03-decisions 13-57, 리뷰 R-40)
+  calendar: (
+    <>
+      <rect x="3.5" y="5" width="17" height="15" rx="2" />
+      <path d="M3.5 10h17M8 3v4M16 3v4" />
+    </>
+  ),
   dashboard: (
     <>
       <rect x="3" y="3" width="7" height="7" rx="1.5" />

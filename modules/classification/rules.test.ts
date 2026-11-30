@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
-  childLevel, diffAttrDefs, isEmptyAttrValue, isValidCode, isValidKey, mergeAttrDefs, planClassMove, reservedAttrError,
+  assetNoTail, attrScopeIds, childLevel, cleanOptions, countByValue, countValued, diffAttrDefs, emptyLiveRows, isEmptyAttrValue,
+  isValidCode, isValidKey, mergeAttrDefs, planClassMove, removedOptionInUse, requiredBlockGroups, reservedAttrError,
   subtreeOf, validateAttrValues, type ClassLink,
 } from './rules'
 import type { AttrDefDto } from './dto'
+import { ko } from './locales/ko'
 
 const def = (o: Partial<AttrDefDto>): AttrDefDto => ({
   id: 'd', classId: 'c', version: 0, key: 'k', label: '라벨', type: 'text',
@@ -216,5 +218,78 @@ describe('옮기면 바뀌는 속성', () => {
   it('빈 값은 속성 검증과 같은 기준이다 — 공백만 있는 글자도 비었다', () => {
     expect([undefined, null, '', '  '].map(isEmptyAttrValue)).toEqual([true, true, true, true])
     expect([0, false, 'a'].map(isEmptyAttrValue)).toEqual([false, false, false])
+  })
+})
+
+// ── 속성 정의 수정(03-decisions 13-60 · 13-69 · 13-95, 리뷰 R-43) ─────────────────────
+describe('속성 정의 수정 — 적용 범위 · 판정', () => {
+  // 노트북(NB) > 개발용(DEV) · 디자인용(DSN), 디자인용 > 맥(MAC). 모니터(MON) 는 다른 갈래
+  const tree = [
+    { id: 'nb', parentId: null }, { id: 'dev', parentId: 'nb' }, { id: 'dsn', parentId: 'nb' },
+    { id: 'mac', parentId: 'dsn' }, { id: 'mon', parentId: null },
+  ]
+
+  it('적용 범위는 정의가 놓인 분류와 그 하위 — 같은 키를 따로 정의한 하위는 그 아래까지 빠진다', () => {
+    expect(attrScopeIds(tree, 'nb', new Set())).toEqual(['nb', 'dev', 'dsn', 'mac'])
+    expect(attrScopeIds(tree, 'nb', new Set(['dsn', 'mon']))).toEqual(['nb', 'dev'])
+    expect(attrScopeIds(tree, 'dsn', new Set(['nb']))).toEqual(['dsn', 'mac'])
+    // 상위 관계가 끊겨 순환이 있어도 멈춘다
+    expect(attrScopeIds([{ id: 'a', parentId: 'b' }, { id: 'b', parentId: 'a' }], 'a', new Set())).toEqual(['a', 'b'])
+  })
+
+  const r = (assetNo: string, classId: string, attrs: Record<string, unknown>, disposed = false) =>
+    ({ id: assetNo, assetNo, classId, attrs, disposed })
+
+  it('값이 빈 자산 — 판정 하나: 폐기는 빼고, 키 없음 · null · 빈 글자 · 공백만은 비었고 false 는 값이다', () => {
+    const rows = [
+      r('A1', 'nb', {}), r('A2', 'nb', { k: null }), r('A3', 'nb', { k: '  ' }), r('A4', 'nb', { k: false }),
+      r('A5', 'nb', { k: 0 }), r('A6', 'nb', {}, true), r('A7', 'nb', { k: 'x' }),
+    ]
+    expect(emptyLiveRows(rows, 'k').map((x) => x.assetNo)).toEqual(['A1', 'A2', 'A3'])
+  })
+
+  it('값이 있는 자산 · 값마다 쓰는 자산은 폐기를 넣어 세고 그중 폐기를 따로 센다(13-95)', () => {
+    const rows = [r('A1', 'nb', { k: '개발' }), r('A2', 'nb', { k: '개발' }, true), r('A3', 'nb', { k: '디자인' }), r('A4', 'nb', {}, true)]
+    expect(countValued(rows, 'k')).toEqual({ total: 3, disposed: 1 })
+    expect([...countByValue(rows, 'k')]).toEqual([['개발', { total: 2, disposed: 1 }], ['디자인', { total: 1, disposed: 0 }]])
+  })
+
+  it('끝번호 — 끝의 숫자 묶음, 끝이 숫자가 아니면 번호 전체', () => {
+    expect(assetNoTail('NB-2026-0012')).toBe('0012')
+    expect(assetNoTail('NB0015')).toBe('0015')
+    expect(assetNoTail('임시-번호')).toBe('임시-번호')
+  })
+
+  it('막는 문구 — 분류 이름 순으로 묶고 같은 분류는 자산번호 순, 10대가 넘으면 앞 10대 + 외 n대(13-69)', () => {
+    const names: Record<string, string> = { dev: '개발용', dsn: '디자인용' }
+    const rows = [
+      ...Array.from({ length: 9 }, (_, i) => r(`DSN-2026-${String(20 + i).padStart(4, '0')}`, 'dsn', {})),
+      r('DEV-2026-0003', 'dev', {}), r('DEV-2026-0001', 'dev', {}), r('DEV-2026-0002', 'dev', {}),
+    ]
+    const { groups, rest } = requiredBlockGroups(rows, (id) => names[id]!)
+    expect(groups).toEqual([
+      { name: '개발용', tails: ['0001', '0002', '0003'] },
+      { name: '디자인용', tails: ['0020', '0021', '0022', '0023', '0024', '0025', '0026'] },
+    ])
+    expect(rest).toBe(2)
+    expect(ko.attrRequiredBlocked(groups, rest)).toBe(
+      '[개발용 0001 · 0002 · 0003 / 디자인용 0020 · 0021 · 0022 · 0023 · 0024 · 0025 · 0026 외 2대]에 값이 비어 있어 필수로 지정할 수 없습니다.',
+    )
+    expect(ko.attrRequiredBlocked([{ name: '노트북', tails: ['0012', '0015'] }], 0))
+      .toBe('[노트북 0012 · 0015]에 값이 비어 있어 필수로 지정할 수 없습니다.')
+  })
+
+  it('선택지 모양 — 앞뒤 공백을 떼고 빈 값 · 겹침 · 0개를 막는다', () => {
+    expect(cleanOptions([' 개발 ', '디자인'])).toEqual({ ok: true, options: ['개발', '디자인'] })
+    expect(cleanOptions([])).toEqual({ ok: false, reason: 'none' })
+    expect(cleanOptions(['개발', ' '])).toEqual({ ok: false, reason: 'blank' })
+    expect(cleanOptions(['개발', '개발 '])).toEqual({ ok: false, reason: 'duplicate', value: '개발' })
+  })
+
+  it('빼는 선택지 가운데 쓰는 자산이 있는 첫 값 — 이름 바꾸기도 빼기라 걸린다', () => {
+    const use = new Map([['개발', { total: 2, disposed: 1 }], ['시험', { total: 0, disposed: 0 }]])
+    expect(removedOptionInUse(['개발', '디자인', '시험'], ['디자인', '개발'], use)).toBeNull()
+    expect(removedOptionInUse(['개발', '디자인', '시험'], ['디자인'], use)).toEqual({ value: '개발', count: { total: 2, disposed: 1 } })
+    expect(removedOptionInUse(['개발'], ['개발팀'], use)?.value).toBe('개발')
   })
 })

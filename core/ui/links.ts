@@ -50,8 +50,16 @@ export type AssetListQuery = {
   /** 관리 책임자(사람 id) — 임직원 상세의 "관리하는 자산 n개" 에서 온다 */
   managerId?: string
   status?: string | readonly string[]
+  statusOp?: string
   warranty?: string
+  eol?: string
   auditUnchecked?: string
+  managerLeft?: string
+  q?: string
+  /** 한 쪽 건수(03-decisions 13-13) — 기본값이면 싣지 않는다 */
+  size?: string
+  /** 속성 정의 id — 그 속성 값이 빈 자산만(속성 수정 칸의 "빈 자산 n대 보기 →", 리뷰 R-43) */
+  attrEmpty?: string
 }
 /** 자산 목록 — 조건이 없으면 거르지 않은 목록 */
 export const assetListHref = (locale: string, q: AssetListQuery = {}) => at(locale, '/assets', q)
@@ -92,6 +100,9 @@ export const jobRoleHref = (locale: string, roleId?: string | null, anchor?: str
   at(locale, '/settings/job-roles', { role: roleId }, anchor)
 /** 분류 화면 — `classId` 를 주면 그 분류가 골라진 채 */
 export const classHref = (locale: string, classId?: string | null) => at(locale, '/settings/classification', { class: classId })
+/** 속성 정의 — 분류를 고른 채(`classId`), 줄 하나의 수정 칸을 연 채(`edit`, 리뷰 R-43) */
+export const attrDefsHref = (locale: string, q: { classId?: string | null; edit?: string | null } = {}) =>
+  at(locale, '/settings/attributes', q)
 
 // ── 변경 이력의 대상 ──────────────────────────────────
 

@@ -223,3 +223,108 @@ export function isEmptyAttrValue(raw: unknown): boolean {
   const v = typeof raw === 'string' ? raw.trim() : raw
   return v === undefined || v === null || v === ''
 }
+
+// ── 속성 정의 수정(03-decisions 13-60 · 13-69 · 13-95, 리뷰 R-43) ─────────────────────
+
+/** 정의를 고칠 때 보는 자산 한 줄 — core 창구 `listAssetValuesInClasses` 가 주는 모양이다(규칙은 core/app 을 import 하지 않는다). */
+export type AttrValueRow = { id: string; assetNo: string; classId: string; attrs: Record<string, unknown>; disposed: boolean }
+
+/**
+ * **적용 범위**(02-data-model "attr_def" — 정의를 고칠 때) — 정의가 놓인 분류(`rootId`)와 그 하위 분류. 하위 분류가 같은 키를
+ * 따로 정의했으면(`definedElsewhere`) 그 하위와 그 아래는 빠진다 — 그 자산에는 하위의 정의가 이긴다(`mergeAttrDefs`).
+ * 트리 순서대로 돌려준다(정의가 놓인 분류가 맨 앞). 상위 관계에 순환이 있어도 멈춘다.
+ */
+export function attrScopeIds(
+  classes: readonly { id: string; parentId: string | null }[], rootId: string, definedElsewhere: ReadonlySet<string>,
+): string[] {
+  const kids = new Map<string, string[]>()
+  for (const c of classes) if (c.parentId) kids.set(c.parentId, [...(kids.get(c.parentId) ?? []), c.id])
+  const out: string[] = []
+  const seen = new Set<string>()
+  const walk = (id: string) => {
+    if (seen.has(id)) return
+    seen.add(id)
+    out.push(id)
+    for (const k of kids.get(id) ?? []) if (!definedElsewhere.has(k)) walk(k)
+  }
+  walk(rootId)
+  return out
+}
+
+/**
+ * **값이 빈 자산 — 판정 하나**(13-95 조건 1). 필수로 바꿀 때 막는 문구 · "빈 자산 n대 보기 →" 의 수 · 자산 목록 `?attrEmpty=` 가
+ * 모두 이 함수를 지난다. 폐기한 자산은 뺀다 — 필수는 앞으로 등록 · 수정할 자산에 거는 규칙이고 폐기 자산은 고칠 수 없다(13-10).
+ * 빈 값은 `isEmptyAttrValue` 와 같다 — `boolean` 의 `false` 는 값이다.
+ */
+export function emptyLiveRows<T extends Pick<AttrValueRow, 'attrs' | 'disposed'>>(rows: readonly T[], key: string): T[] {
+  return rows.filter((r) => !r.disposed && isEmptyAttrValue(r.attrs[key]))
+}
+
+/** 몇 대 · 그중 폐기 몇 대 */
+export type UseCount = { total: number; disposed: number }
+
+/** 값이 있는 자산 — 타입 잠금의 건수. **폐기를 넣어 센다**(13-95) — 타입은 저장된 값의 뜻을 바꾸므로 폐기 기록도 지킨다. */
+export function countValued(rows: readonly Pick<AttrValueRow, 'attrs' | 'disposed'>[], key: string): UseCount {
+  const valued = rows.filter((r) => !isEmptyAttrValue(r.attrs[key]))
+  return { total: valued.length, disposed: valued.filter((r) => r.disposed).length }
+}
+
+/** 값마다 쓰는 자산 수 — 선택지 옆 "n대" 와 선택지 빼기 검사. 폐기를 넣어 센다(13-95). 글자 값만 센다(선택 목록은 글자로 저장한다). */
+export function countByValue(rows: readonly Pick<AttrValueRow, 'attrs' | 'disposed'>[], key: string): Map<string, UseCount> {
+  const out = new Map<string, UseCount>()
+  for (const r of rows) {
+    const v = r.attrs[key]
+    if (typeof v !== 'string' || isEmptyAttrValue(v)) continue
+    const c = out.get(v) ?? { total: 0, disposed: 0 }
+    c.total += 1
+    if (r.disposed) c.disposed += 1
+    out.set(v, c)
+  }
+  return out
+}
+
+/** 자산번호의 끝번호(05-questions §29) — 끝의 숫자 묶음(`NB-2026-0012` → `0012`). 끝이 숫자가 아니면(직접 고친 번호) 번호 전체. */
+export function assetNoTail(assetNo: string): string {
+  return /(\d+)$/.exec(assetNo)?.[1] ?? assetNo
+}
+
+/**
+ * 필수 막는 문구의 재료(13-69) — 분류 이름 순, 같은 분류 안은 자산번호 순으로 **앞 `max` 대**를 분류별로 묶고 나머지 수를 센다.
+ * 문구는 locales 한 곳(`attrRequiredBlocked`)이 만든다.
+ */
+export function requiredBlockGroups(
+  rows: readonly Pick<AttrValueRow, 'assetNo' | 'classId'>[], nameOf: (classId: string) => string, max = 10,
+): { groups: { name: string; tails: string[] }[]; rest: number } {
+  const sorted = [...rows].sort((a, b) => nameOf(a.classId).localeCompare(nameOf(b.classId), 'ko') || a.assetNo.localeCompare(b.assetNo))
+  const groups: { name: string; tails: string[] }[] = []
+  for (const r of sorted.slice(0, max)) {
+    const name = nameOf(r.classId)
+    const last = groups.at(-1)
+    if (last && last.name === name) last.tails.push(assetNoTail(r.assetNo))
+    else groups.push({ name, tails: [assetNoTail(r.assetNo)] })
+  }
+  return { groups, rest: Math.max(0, rows.length - max) }
+}
+
+/** 선택지 고치기의 모양 — 앞뒤 공백을 떼고, 빈 값 · 겹침 없이 하나 이상(02-data-model "attr_def" — 정의를 고칠 때). */
+export function cleanOptions(options: readonly string[]):
+  | { ok: true; options: string[] }
+  | { ok: false; reason: 'none' | 'blank' } | { ok: false; reason: 'duplicate'; value: string } {
+  const out = options.map((o) => o.trim())
+  if (out.length === 0) return { ok: false, reason: 'none' }
+  if (out.some((o) => o === '')) return { ok: false, reason: 'blank' }
+  const dup = out.find((o, i) => out.indexOf(o) !== i)
+  if (dup !== undefined) return { ok: false, reason: 'duplicate', value: dup }
+  return { ok: true, options: out }
+}
+
+/** 빼는 선택지 가운데 쓰는 자산이 있는 첫 값(13-60) — 없으면 null. 이름 바꾸기도 빼고 더하는 것이라 여기서 걸린다. */
+export function removedOptionInUse(
+  before: readonly string[], after: readonly string[], use: ReadonlyMap<string, UseCount>,
+): { value: string; count: UseCount } | null {
+  for (const v of before) {
+    const c = use.get(v)
+    if (!after.includes(v) && c && c.total > 0) return { value: v, count: c }
+  }
+  return null
+}
