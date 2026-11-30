@@ -10,7 +10,7 @@ export type {
 
 import {
   countAccountsForExport, countReclaimPending, countSoftwareForExport, getAssignChoices, getRequestBox, getSoftware, listAccounts, listAccountsForExport, listManagedShared, listManagedSoftware, listManagerCandidates,
-  listPlanBriefs, listReclaimPending, listRecentSeatChanges, listSeatFacts, listSeatHolders, listSoftware, listSoftwareAccountPage, listSoftwareNames,
+  listPlanBriefs, listPlanCostBasis, listReclaimPending, listRecentSeatChanges, listSeatFacts, listSeatHolders, listSoftware, listSoftwareAccountPage, listSoftwareNames,
 } from './service'
 import { managerFilterOf } from './visibility'
 
@@ -74,6 +74,13 @@ export { listManagedShared }
  * 공통 계약을 계산한다(03-flows 13). 좌석 수 · 사용자 이름을 보일지는 `show` 에 이 모듈이 판정해 담는다.
  */
 export { listSeatFacts }
+
+/**
+ * 플랜 단가로 세는 비용의 재료(03-flows 13 "플랜 단가로 세는 비용", 03-decisions 13-121 · 13-125, 리뷰 R-38) — 단가 플랜의 지금 값과
+ * 기간 안의 달별 좌석 · 단가(`plan_seat_month`). 원화는 없다 — `cost` 가 그 달 1일 기준 환율로 바꾼다.
+ */
+export { listPlanCostBasis }
+export type { PlanCostBasisDto, PlanMonthBasisDto } from './dto'
 
 /**
  * 대시보드 "최근 변경" 의 소프트웨어 할당 · 해제 — 최근 순, 사용자 · 플랜 이름은 이 모듈이 공개 범위로 거른 값(단계 U-7b).

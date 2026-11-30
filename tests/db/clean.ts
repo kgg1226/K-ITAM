@@ -19,6 +19,8 @@ export async function cleanDb(): Promise<void> {
   await prisma.jobDefaultPlan.deleteMany()
   await prisma.sharedAccountAccess.deleteMany()
   await prisma.softwareAccount.deleteMany()
+  // 플랜보다 먼저 — 플랜 → 달별 줄은 Restrict(지난 달 줄이 있으면 플랜을 지울 수 없다, 13-121)
+  await prisma.planSeatMonth.deleteMany()
   await prisma.licensePlan.deleteMany()
   await prisma.software.deleteMany()
   // 실사·가져오기 (층 2, 단계 7) — 실사 항목이 자산을 물고 있으므로 자산보다 먼저 지운다
