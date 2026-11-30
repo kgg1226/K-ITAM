@@ -179,3 +179,31 @@ export function planBody(f: PlanFormValues, o: { showPrice: boolean; editing: bo
   const unitPrice = f.unitPrice.trim() || null
   return { ...base, unitPrice, currency: unitPrice ? f.currency : null, unitPriceMonths: unitPrice ? f.unitPriceMonths : null }
 }
+
+// ── 직무 기본 라이선스의 모양(03-decisions 13-93, 리뷰 R-42) ─────────────────
+
+export type JobDefaultItem = { softwareId: string; planId: string | null }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/** 한 번에 받는 줄의 상한 — 등록된 소프트웨어 수와 견주기 전에 터무니없이 긴 값을 먼저 버린다 */
+export const JOB_DEFAULT_MAX_ITEMS = 500
+
+/**
+ * 직무 추가 칸이 `extra.account` 로 보낸 값을 읽는다 — `[{ softwareId, planId }]`. **모양이 틀리면 `null`** 이고 부르는 쪽이
+ * `Invalid` 로 막는다. 아무것도 고르지 않았으면(값이 없거나 빈 목록) 빈 목록이다. 뜻(전사 공통 · 플랜의 주인 · 권한)은 service 가 본다.
+ */
+export function parseJobDefaultItems(value: unknown): JobDefaultItem[] | null {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value) || value.length > JOB_DEFAULT_MAX_ITEMS) return null
+  const out: JobDefaultItem[] = []
+  for (const v of value) {
+    if (typeof v !== 'object' || v === null || Array.isArray(v)) return null
+    const keys = Object.keys(v)
+    if (keys.some((k) => k !== 'softwareId' && k !== 'planId')) return null
+    const { softwareId, planId } = v as Record<string, unknown>
+    if (typeof softwareId !== 'string' || !UUID.test(softwareId)) return null
+    if (planId !== undefined && planId !== null && (typeof planId !== 'string' || !UUID.test(planId))) return null
+    out.push({ softwareId, planId: typeof planId === 'string' ? planId : null })
+  }
+  return out
+}
