@@ -4,36 +4,28 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { JobDefaultsDto } from '../dto'
 import { ko } from '../locales/ko'
+import { JobDefaultsChoiceList, pickedItems, type PickedDefaults } from './job-defaults-pick'
 
 /**
  * 기본 라이선스 목록과 편집(`job_grade` 수정일 때만 단추가 보인다). 소프트웨어마다 하나, 플랜을 고르지 않으면 요청을 만들 때 첫 플랜을 쓴다
- * (02-data-model job_default_plan). 저장하면 통째로 바꾼다.
+ * (02-data-model job_default_plan). 저장하면 통째로 바꾼다. 고를 거리 목록은 직무 추가 칸과 같은 조각(`JobDefaultsChoiceList`)이다.
  */
 export function JobDefaultsEditor({ dto }: { dto: JobDefaultsDto }) {
   const router = useRouter()
   const [editing, setEditing] = useState(false)
   /** 고른 소프트웨어 → 플랜(빈 값은 첫 플랜) */
-  const [picked, setPicked] = useState<Record<string, string>>(
+  const [picked, setPicked] = useState<PickedDefaults>(
     Object.fromEntries(dto.lines.map((l) => [l.softwareId, l.planId ?? ''])),
   )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
-  function toggle(id: string) {
-    setPicked((prev) => {
-      const next = { ...prev }
-      if (id in next) delete next[id]
-      else next[id] = ''
-      return next
-    })
-  }
-
   async function save() {
     setBusy(true); setError(''); setNotice('')
     const res = await fetch(`/api/account/job-defaults/${dto.jobRoleId}`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items: Object.entries(picked).map(([softwareId, planId]) => ({ softwareId, planId: planId || null })) }),
+      body: JSON.stringify({ items: pickedItems(picked) }),
     })
     setBusy(false)
     if (!res.ok) {
@@ -78,23 +70,8 @@ export function JobDefaultsEditor({ dto }: { dto: JobDefaultsDto }) {
       {dto.choices.length === 0 ? (
         <p className="job-defaults__empty">{ko.swEmpty}</p>
       ) : (
-        <ul className="job-defaults__list">
-          {dto.choices.map((s) => (
-            <li key={s.id}>
-              <label className="inline-check">
-                <input type="checkbox" checked={s.id in picked} disabled={busy} onChange={() => toggle(s.id)} />
-                {s.name}
-              </label>
-              <select
-                aria-label={`${s.name} ${ko.colPlan}`} disabled={busy || !(s.id in picked)}
-                value={picked[s.id] ?? ''} onChange={(e) => setPicked((prev) => ({ ...prev, [s.id]: e.target.value }))}
-              >
-                <option value="">{ko.jobDefaultsNoPlan}</option>
-                {s.plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-            </li>
-          ))}
-        </ul>
+        // 직무 추가 칸과 같은 목록 — 등록된 소프트웨어 전부, 전사 공통은 꺼진 줄(03-decisions 13-92)
+        <JobDefaultsChoiceList choices={dto.choices} picked={picked} onChange={setPicked} busy={busy} />
       )}
       <div className="inline-form">
         <button type="button" className="btn" disabled={busy} onClick={() => { setEditing(false); setError('') }}>{ko.cancel}</button>

@@ -26,7 +26,7 @@ import type {
 import {
   REVERT_REASON_MAX, canChangeStatus, statusDenied, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, retainUntilFrom,
 } from './rules'
-import type { SearchHit } from '@/core/slots'
+import { runCreateHooks, type SearchHit } from '@/core/slots'
 import { ko } from './locales/ko'
 import { accountHolderRef, assetHolderRef, fields } from './visibility'
 
@@ -704,7 +704,11 @@ export async function listJobRoles(ctx: Ctx): Promise<JobRoleDto[]> {
 
 export async function createJobRole(
   ctx: Ctx,
-  input: { name: string; cia: Cia },
+  /**
+   * `extra` — 직무 추가 칸이 함께 보낸 위 층 모듈의 값(`{ <모듈 id>: 값 }`, 예: account 의 기본 라이선스). **열어 보지 않고** core 의
+   * 갈고리로 넘긴다(03-decisions 13-93) — 모양 · 권한 검사는 갈고리가 한다
+   */
+  input: { name: string; cia: Cia; extra?: unknown },
 ): Promise<void> {
   requireJobGrade(ctx)
   const name = input.name.trim()
@@ -725,6 +729,8 @@ export async function createJobRole(
         label: `${row.name} (${row.ciaC}/${row.ciaI}/${row.ciaA})`,
         action: 'CREATE', after: row,
       })
+      // 위 층 모듈이 같은 트랜잭션에서 잇는다(기본 라이선스 — 04-architecture `onCreate`). 하나라도 막히면 직무도 만들어지지 않는다
+      await runCreateHooks('job_role', tx, ctx, row.id, input.extra)
     })
   } catch (e) {
     if (isUnique(e)) throw new Conflict(`${name} 은 이미 있는 직무입니다.`)
