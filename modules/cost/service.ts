@@ -25,7 +25,7 @@ import type {
 import {
   applyTermination, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
   accrualMonths, accrualsOffMonths, autoContractMonths, maxContractMonths, validContractMonths, OUTSIDE_NOTE,
-  addMonths, allocateSoftware, byAmountDesc, leasedAssets, minorToText, nextTwelve, percentOf, perHead, purchaseOf,
+  addMonths, allocateSoftware, byAmountDesc, leasedAssets, minorToText, nextSoftwareStart, nextTwelve, percentOf, perHead, purchaseOf,
   sharesAt, softwareOver, splitAcrossTargets, splitPeople, subtreeOf, summarizeHardware, textToMinor, topAndRest, windowLabel,
   type Allocation,
 } from './rules'
@@ -1518,6 +1518,8 @@ export async function getSoftwareCard(ctx: Ctx, today = kstToday()): Promise<Sof
     tabs,
     users,
     fx,
+    // 이번 달 몫이 0 일 때만 — 까닭이 "다음 달 이후에 시작하는 계약뿐" 이면 그 시작일(13-77)
+    nextStartDay: total === 0n ? nextSoftwareStart(m.contracts, m.window) : null,
   }
 }
 

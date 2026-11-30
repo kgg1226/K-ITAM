@@ -21,6 +21,9 @@ async function newAsset(page: Page, name: string): Promise<string> {
 
 test('대시보드 — 오늘 할 일 넷과 비용 카드 둘, 비교 기준을 누르면 그 카드 안만 바뀐다', async ({ page }) => {
   await page.goto('/ko')
+  // 머리에 "자산 등록" 단추가 없다 — 자산 등록은 자산 화면에서(03-decisions 13-58, 리뷰 R-41). 시험 계정은 등록할 수 있는 최고 관리자다
+  await expect(page.getByRole('heading', { level: 1, name: '대시보드' })).toBeVisible()
+  await expect(page.locator('.dash').getByRole('link', { name: '자산 등록' })).toHaveCount(0)
   for (const label of ['분실 자산', '초기화 필요', '30일 안에 만료', '실사 미확인']) {
     await expect(page.getByRole('region', { name: label })).toBeVisible()
     // 숫자 아래 보조 설명 한 줄 + 목록 보기 — 0 일 때도 비지 않는다(03-decisions ⑩ S-16)

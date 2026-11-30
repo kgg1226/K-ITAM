@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   applyTermination, monthOf, monthsBetween, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
   accrualMonths, accrualsOffMonths, autoContractMonths, maxContractMonths, validContractMonths, OUTSIDE_NOTE,
-  addMonths, allocateSoftware, baseMonthly, foreignAt, lastDayOf, leasedAssets, minorToText, monthlyAt, nextTwelve,
+  addMonths, allocateSoftware, baseMonthly, coversMonth, foreignAt, lastDayOf, leasedAssets, minorToText, monthlyAt, nextSoftwareStart, nextTwelve,
   percentOf, perHead, purchaseOf, sharesAt, softwareOver, splitAcrossTargets, splitPeople, subtreeOf, summarizeHardware,
   textToMinor, topAndRest, windowLabel,
   type ContractFacts, type PlanFacts, type SeatFacts, type SoftwareShare,
@@ -651,5 +651,44 @@ describe('예전 규칙으로 만든 채 남은 월 환산 찾기', () => {
 
   it('있어야 할 달이 비면 어긋남', () => {
     expect(accrualsOffMonths(want, rows(want.slice(0, 11)))).toBe(true)
+  })
+})
+
+describe('이번 달에 걸친 계약 · 가장 이른 시작일(03-decisions 13-77 · 13-78, 리뷰 R-41)', () => {
+  const window = nextTwelve('2026-11')
+  const dec = contract({ id: 'dec', targets: [sw('s1')], startDay: '2026-12-01', endDay: '2027-11-30' })
+  const nov = contract({ id: 'nov', targets: [sw('s2')], startDay: '2026-11-01', endDay: '2027-10-31' })
+
+  it('걸친 계약은 월 환산이 들어가는 달로 읽는다 — 날짜가 걸쳐도 행이 없는 달은 걸치지 않는다(13-78)', () => {
+    expect(coversMonth(nov, '2026-11')).toBe(true)
+    expect(coversMonth(dec, '2026-11')).toBe(false)
+    // 2025/11/15 ~ 2026/11/14 · 12개월 — 월 환산은 2025/11 ~ 2026/10. 11월 1 ~ 14일은 날짜로 걸치지만 걸친 계약이 아니다
+    const mid = contract({ id: 'mid', targets: [sw('s3')], startDay: '2025-11-15', endDay: '2026-11-14' })
+    expect(coversMonth(mid, '2026-11')).toBe(false)
+    // 자동 갱신이면 이어 붙는 달도 걸친 것이다(monthlyAt 과 같은 규칙)
+    expect(coversMonth({ ...mid, autoRenew: true }, '2026-11')).toBe(true)
+    // 손 보정으로 ₩0 으로 고친 달도 행이 있으므로 걸친 것이다
+    expect(coversMonth({ ...nov, accruals: new Map([...nov.accruals, ['2026-11', 0n]]) }, '2026-11')).toBe(true)
+  })
+
+  it('다음 달에 시작하는 계약만 있으면 그 시작일 — 여럿이면 가장 이른 것', () => {
+    expect(nextSoftwareStart([dec], window)).toBe('2026-12-01')
+    const feb = contract({ id: 'feb', targets: [sw('s4')], startDay: '2027-02-15', endDay: '2028-02-14' })
+    expect(nextSoftwareStart([feb, dec], window)).toBe('2026-12-01')
+  })
+
+  it('이번 달에 걸친 계약이 하나라도 있으면 null — 손 보정 ₩0 도 걸친 계약이다', () => {
+    expect(nextSoftwareStart([nov, dec], window)).toBeNull()
+    const zero = { ...nov, accruals: new Map([...nov.accruals, ['2026-11', 0n]]) }
+    expect(sharesAt([zero], '2026-11').software).toBe(0n)
+    expect(nextSoftwareStart([zero, dec], window)).toBeNull()
+  })
+
+  it('연 비용 기간 밖 · 일회성 · 자산만 덮는 계약은 세지 않는다', () => {
+    const late = contract({ id: 'late', targets: [sw('s5')], startDay: '2027-11-01', endDay: '2028-10-31' })
+    const once = contract({ id: 'once', targets: [sw('s6')], cycle: 'ONETIME', startDay: '2026-12-01', endDay: '2027-11-30' })
+    const lease = contract({ id: 'lease', targets: [hw('a1')], startDay: '2026-12-01', endDay: '2027-11-30' })
+    expect(nextSoftwareStart([late, once, lease], window)).toBeNull()
+    expect(nextSoftwareStart([], window)).toBeNull()
   })
 })
