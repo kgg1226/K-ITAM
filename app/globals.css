@@ -2703,6 +2703,8 @@ a.op-toggle__btn:hover { background: var(--hover); }
 }
 .info-box > :is(.card, .attachments, .contract__facts, .contract__sums, .contract__block):first-child { padding-top: 0; border-top: 0; }
 .info-box .summary-band { margin: 0; }
+/* 계약 사실은 칸이 여럿인 격자다 — 상자의 `.card dl`(이름 · 값 두 칸)이 덮지 않게 */
+.info-box dl.contract__facts { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 16px 20px; }
 .asset-page__card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 10px; }
 .asset-page__card-head h2 { margin: 0; }
 .asset-page__card-help { font-size: 12px; font-weight: 400; color: var(--tx3); }
