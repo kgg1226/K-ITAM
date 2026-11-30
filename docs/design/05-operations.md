@@ -120,6 +120,7 @@ client_max_body_size 11m;                        # 첨부 10MB(03-flows 16) + �
 | 알림 발송 | `notify-flush` | 1분마다 | 1분 → 5분 → 30분 뒤 다시. 아래 "알림 재시도" |
 | 관리 책임 이관 대기 정리 — 자산 | `asset-manager-pending` | 10분마다 | 다음 실행이 다시 본다. 받는 사람이 퇴사(`LEFT`)했으면 `asset.managerPendingId` 를 비우고 `permission_change`(`MANAGER` · 취소 · 시스템)를 남긴다(03-flows 21, 단계 U-8b) |
 | 관리 책임 이관 대기 정리 — 소프트웨어 · 공용 계정 | `account-manager-pending` | 10분마다 | 다음 실행이 다시 본다. `software.managerPendingId` · `software_account.sharedAccountResponsiblePendingId` 를 같은 규칙으로(03-flows 21, 단계 U-8b) |
+| 플랜의 달별 좌석 · 단가 | `plan-seat-month` | 매일 00:10 | 다음 날 같은 작업이 빠진 달을 채운다 — 이 달 줄이 없는 단가 플랜에 지난 달 줄을 옮겨 만든다(없으면 지금 값). 이미 있으면 둔다 — 그 달에 좌석 · 단가를 바꾼 트랜잭션이 먼저 만든 줄을 덮지 않는다(2026-12-01, 03-decisions 13-121 · 13-126, 리뷰 R-38). 줄은 지우지 않는다 |
 | 직무 기본 라이선스 요청 | `account-default-requests` | 10분마다 | 다음 실행이 빠진 요청을 다시 만든다(03-flows 21). 켜지 않았으면(`app_setting.jobDefaultRequestsFrom` 비어 있음) 아무것도 하지 않는다 |
 | 보관 기간 정리 | 아래 표 | 매일 02:00 | 다음 날 |
 

@@ -117,6 +117,11 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | 비어 있는 좌석의 비용 | — (계산값) | 미사용 좌석 | 쓰지 않는 좌석, 유휴 |
 | 쓰는 좌석이 보유 좌석보다 많음 (34 / 33) | — (계산값) | 좌석 초과 · "1석 초과" | 좌석 넘침 (2026-11-25 형운님 — U-12 에서 화면 · 코드를 고친다) |
 | 임직원이 보내는 라이선스 요청 | `account_request` | 할당 · 해제 요청 | 신청, 티켓 |
+| 비용으로 세는 좌석 수 — 상한이 있으면 `max(상한, 사용)`, 없으면 사용(2026-12-01, 03-decisions 13-74 · 리뷰 R-38) | `countedSeats` (`core/domain/plan-cost.ts`) | 셀 좌석 | 과금 좌석, billable |
+| 플랜 단가로 센 한 달 비용 = 월 단가 × 셀 좌석 | `planMonthlyCost` (`core/domain/plan-cost.ts`) | 플랜 단가(비용 파일 · 이달 분 표의 줄 · 월 비용 칸) | 단가 비용, 좌석 비용 |
+| 플랜을 따로 두지 않는 소프트웨어의 플랜(이름 없음) | `isDefault` (`license_plan` 의 칸) | — (이름을 숨김, 소프트웨어 등록 칸에 상한 · 단가) | 무명 플랜, 가상 플랜 |
+| 단가 플랜의 달별 좌석 · 단가 기록 | `planSeatMonth` / `plan_seat_month` | 플랜 달별 좌석 | 좌석 스냅숏, seat history |
+| 단가 플랜을 덮어 비용에 넣지 않는 계약 줄의 비고 | — | 단가로 셈 | 제외, 무시 |
 
 **범주어 "소프트웨어" 는 설치형만이 아니다.** SaaS·내부 시스템·패키지 셋을 담는 상위 개념이다(02-data-model). 좁은 쪽이 `PACKAGE` 다. 라벨 묶음의 코드 이름은 `softwareType`, 지원 종료 판정은 `eolVerdict` 로 한 곳에만 둔다.
 
@@ -201,6 +206,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `LoginLock` | 로그인 막힘 |
 | `PermissionChange` | 권한 변경 이력 |
 | `PersonDisposal` | 임직원 개인정보 파기 이력 |
+| `PlanSeatMonth` | 플랜 달별 좌석 |
 
 `SoftwareAccount` · `SharedAccountAccess` · `EolReview` · `IpSetting` 은 지금 이름 그대로 둔다(2026-11-12, 03-decisions 3-1). "변경 이력" 은 띄어 쓴다 — 02-terms 는 붙여 적었으나 화면이 띄어 쓰고 있어 그쪽에 맞췄다(2026-11-13).
 
