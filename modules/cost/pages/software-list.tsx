@@ -304,10 +304,14 @@ export default async function SoftwareListPage(props: {
                           '—'
                         )}
                       </td>
+                      {/* 기본 플랜은 이름을 숨긴다(03-decisions 13-74 · 13-123, 리뷰 R-38) — 따로 둔 플랜만 적고, 없으면 "플랜 없음" */}
                       <td className="software__plan">
-                        {s.plans.length === 0 ? ko.noPlanShort
-                          : s.plans.length === 1 ? (s.plans[0]!.name ?? '—')
-                          : ko.planMore(s.plans[0]!.name ?? '—', s.plans.length - 1)}
+                        {(() => {
+                          const named = s.plans.filter((p) => !p.isDefault)
+                          return named.length === 0 ? ko.noPlanShort
+                            : named.length === 1 ? (named[0]!.name ?? '—')
+                            : ko.planMore(named[0]!.name ?? '—', named.length - 1)
+                        })()}
                       </td>
                       {showCost && (
                         <td className="num">
