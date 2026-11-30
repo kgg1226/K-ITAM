@@ -111,7 +111,16 @@ test('줄 끝 "수정" 으로 칸을 열고 잠금 · 막는 문구를 보며 �
 
   // ── 지우기는 ⋯ 안 ──
   await page.goto(`/ko/settings/attributes?classId=${leaf.id}`)
-  await page.getByRole('button', { name: `메모 ${t} 더 보기` }).click()
+  const more = page.getByRole('button', { name: `메모 ${t} 더 보기` })
+  // 키보드 — ⋯ 열기 → Tab 으로 삭제 → Esc 로 닫으면 초점이 ⋯ 단추로 돌아온다(리뷰 78)
+  await more.focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: '삭제' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: '삭제' })).toBeHidden()
+  await expect(more).toBeFocused()
+  await more.click()
   await page.getByRole('button', { name: '삭제' }).click()
   await expect(page.locator('.attr-def__table tbody tr').filter({ hasText: 'e2e_memo' })).toHaveCount(0)
 })
