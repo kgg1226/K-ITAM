@@ -969,4 +969,43 @@ describe('소프트웨어 상세의 계정 목록 한 쪽 — 플랜 칩 · 검�
     // 남의 이름으로 찾아도 나오지 않는다
     expect((await listSoftwareAccountPage(asUser(v.id), sw.id, { q: '사람 01' })).total).toBe(0)
   })
+
+  it('가벼운 목록(13-82) — 쪽과 관계없이 거른 목록 전체의 고를 수 있는 계정, 어느 쪽에서 불러도 같다', async () => {
+    const { sw, full, people } = await crowd()
+    const p1 = await listSoftwareAccountPage(admin, sw.id, { page: 1 })
+    const p2 = await listSoftwareAccountPage(admin, sw.id, { page: 2 })
+    // 26건 가운데 공용 계정 하나만 빠진다(해제된 계정은 목록에도 없다) — 20명을 넘어 둘째 쪽의 계정까지 든다
+    expect(p1.pool).toHaveLength(25)
+    expect(p2.pool).toEqual(p1.pool)
+    const shown = new Set([...p1.rows, ...p2.rows].filter((r) => !r.isShared).map((r) => r.id))
+    expect(new Set(p1.pool.map((a) => a.id))).toEqual(shown)
+    expect(p1.pool.some((a) => !p1.rows.some((r) => r.id === a.id))).toBe(true)
+    // 칩 · 검색으로 좁히면 그 목록 안에서만
+    const byPlan = await listSoftwareAccountPage(admin, sw.id, { chip: full.id })
+    expect(byPlan.pool).toHaveLength(23)
+    expect(byPlan.pool.every((a) => a.planId === full.id)).toBe(true)
+    expect(new Set(byPlan.pool.map((a) => a.personId))).toEqual(new Set(people.map((p) => p.id)))
+    expect((await listSoftwareAccountPage(admin, sw.id, { q: '사람 0' })).pool).toHaveLength(9)
+    expect((await listSoftwareAccountPage(admin, sw.id, { chip: 'shared' })).pool).toEqual([])
+  })
+
+  it('가벼운 목록의 dto — 계정 id · 사람 id · 플랜 id · version 뿐이고 이름 · 로그인 아이디 · 이메일이 없다', async () => {
+    const { sw } = await crowd()
+    const { pool, rows } = await listSoftwareAccountPage(admin, sw.id)
+    for (const a of pool) expect(Object.keys(a).sort()).toEqual(['id', 'personId', 'planId', 'version'])
+    expect(JSON.stringify(pool)).not.toMatch(/사람 \d|example\.com|ROOT|관리 전용/)
+    // version 은 그 계정의 지금 값이다 — 다른 쪽의 계정도 이 값으로 해제된다
+    const far = pool.find((a) => !rows.some((r) => r.id === a.id))!
+    const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id: far.id } })
+    expect(far.version).toBe(row.version)
+    await releaseAccount(admin, { id: far.id, version: far.version })
+    expect((await listSoftwareAccountPage(admin, sw.id)).pool.some((a) => a.id === far.id)).toBe(false)
+  })
+
+  it('가벼운 목록도 계정 표와 같은 판정 — 남의 계정을 볼 수 없는 임직원에게는 자기 계정만', async () => {
+    const { sw, v } = await crowd()
+    const mine = await listSoftwareAccountPage(asUser(v.id), sw.id)
+    expect(mine.pool.map((a) => a.personId)).toEqual([v.id])
+    expect(mine.pool.map((a) => a.id)).toEqual(mine.rows.map((r) => r.id))
+  })
 })

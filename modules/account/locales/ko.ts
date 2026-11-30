@@ -83,6 +83,10 @@ export const ko = {
     `직무로 들어오지 않는 사람 — 직무 없는 재직자 ${noRole}명 · 휴직 ${onLeave}명. 이름으로 찾아 더할 수 있습니다.`,
   jobRoleAccountsPicked: (name: string, n: number) =>
     n > 0 ? `${name} 재직자의 계정 ${n}건을 골랐습니다.` : `${name} 재직자가 든 계정이 없습니다.`,
+  /** 일괄 처리 막대의 덧붙임 — 지금 쪽에 없는 계정을 함께 골랐다(03-decisions 13-82) */
+  pickedElsewhere: (m: number) => `다른 쪽에서 고른 ${m}명 포함`,
+  /** 여러 명 해제가 막힌 계정이 한 번도 화면에 보인 적이 없을 때 — 가벼운 목록에는 이름이 없다(13-82) */
+  elsewhereAccount: '다른 쪽의 계정',
   jobRoleAccountsOutside: (n: number) =>
     `직무로 고를 수 없는 계정 ${n}건 — 직무가 없거나 재직 중이 아닌 사람의 계정입니다.`,
 

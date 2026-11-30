@@ -23,6 +23,9 @@ import { ko } from '../locales/ko'
  * - 좁으면(표 너비 34rem 아래) 줄마다 카드로 쌓는다 — 머리 줄을 숨기고 칸마다 `data-label` 을 이름으로 붙인다
  *   (Modern Web Guidance "responsive-table"). 가로로 밀지 않으므로 ⋯ 메뉴가 잘리지 않는다.
  */
+/** 플랜 줄 끝 ⋯ 단추의 id — 그 메뉴가 연 칸(플랜 수정 · 삭제)이 닫히면 초점이 이 단추로 돌아온다(`side-panel.tsx`) */
+export const planMoreId = (planId: string) => `plan-more-${planId}`
+
 export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref, moreOf }: {
   plans: PlanDto[]
   /** 플랜별 갱신일 — `cost` 조회가 없으면 `null`(계약 칸을 그리지 않는다) */
@@ -120,7 +123,7 @@ export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref
                 )}
                 {showMore && (
                   <td className="plan-summary__more">
-                    {items.length > 0 && <MoreMenu items={items} buttonClass="btn btn--sm more__btn" label={ko.planRowMore(p.name ?? '—')} />}
+                    {items.length > 0 && <MoreMenu items={items} buttonClass="btn btn--sm more__btn" label={ko.planRowMore(p.name ?? '—')} buttonId={planMoreId(p.id)} />}
                   </td>
                 )}
               </tr>

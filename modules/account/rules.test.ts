@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, assignChoicesOf, filterSoftwareAccounts, pickAccountChip,
-  planBody,
+  CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, accountPool, assignChoicesOf, filterSoftwareAccounts,
+  livePicks, outsideJobRoles, pickAccountChip, pickByJobRole, planBody,
 } from './rules'
 
 type P = Parameters<typeof assignChoicesOf>[0][number]
@@ -119,6 +119,58 @@ describe('소프트웨어 상세의 계정 목록 — 플랜 칩 · 검색(03-de
     const hidden = [{ id: 'h', planId: 'pro', isShared: false, personName: null, sharedAccountResponsibleName: null }]
     expect(filterSoftwareAccounts(hidden, CHIP_ALL, '김')).toEqual([])
     expect(filterSoftwareAccounts(hidden, CHIP_ALL, '')).toHaveLength(1)
+  })
+})
+
+describe('쪽을 넘는 선택 · 직무로 고르기 — 가벼운 목록(03-decisions 13-82, 리뷰 R-37)', () => {
+  // 화면이 받는 계정 줄에는 이름 · 로그인 아이디 · 이메일이 함께 있다 — 가벼운 목록으로는 따라가지 않아야 한다
+  const full = (id: string, personId: string | null, planId: string | null, o: { shared?: boolean; status?: string } = {}) => ({
+    id, personId, planId, version: 3, isShared: o.shared ?? false, status: o.status ?? 'ACTIVE',
+    personName: '김지원', personEmail: 'jiwon@example.com', loginId: 'jiwon@example.com', sharedAccountResponsibleName: null,
+  })
+  const rows = [
+    full('a1', 'p1', 'pro'),
+    full('a2', 'p2', 'pro'),
+    full('a3', 'p1', 'org'), // 한 사람이 계정 둘
+    full('a4', 'p3', null),
+    full('a5', null, 'pro', { shared: true }),
+    full('a6', 'p4', 'pro', { status: 'RELEASED' }),
+    full('a7', 'p5', 'pro', { status: 'SUSPENDED' }),
+  ]
+
+  it('고를 수 있는 계정만 — 공용 · 해제된 계정은 빠지고, 비활성 계정은 든다(표의 체크칸과 같은 판정)', () => {
+    expect(accountPool(rows).map((a) => a.id)).toEqual(['a1', 'a2', 'a3', 'a4', 'a7'])
+  })
+
+  it('네 칸만 옮긴다 — 이름 · 로그인 아이디 · 이메일이 따라가지 않는다', () => {
+    for (const a of accountPool(rows)) expect(Object.keys(a).sort()).toEqual(['id', 'personId', 'planId', 'version'])
+    expect(JSON.stringify(accountPool(rows))).not.toMatch(/김지원|example\.com/)
+    expect(accountPool(rows)[0]).toEqual({ id: 'a1', personId: 'p1', planId: 'pro', version: 3 })
+  })
+
+  it('직무로 고르기 — 그 직무 재직자의 계정 전부(한 사람의 계정 둘 다), 재직자가 아닌 사람의 계정은 빠진다', () => {
+    const pool = accountPool(rows)
+    expect(pickByJobRole(pool, ['p1', 'p3'])).toEqual(['a1', 'a3', 'a4'])
+    expect(pickByJobRole(pool, ['p4'])).toEqual([]) // 해제된 계정뿐인 사람
+    expect(pickByJobRole(pool, [])).toEqual([])
+  })
+
+  it('직무로 고를 수 없는 계정 수 — 어느 직무의 재직자도 아닌 사람의 계정', () => {
+    const pool = accountPool(rows)
+    expect(outsideJobRoles(pool, [{ activePersonIds: ['p1'] }, { activePersonIds: ['p2', 'p1'] }])).toBe(2) // a4(p3) · a7(p5)
+    expect(outsideJobRoles(pool, [])).toBe(5)
+  })
+
+  it('고른 것 가운데 지금 목록에 있는 것만 — 다른 쪽의 것은 따로 세고, 목록에서 빠진 계정은 떨어진다', () => {
+    const pool = accountPool(rows)
+    // 지금 쪽에 a1 · a2 가 보인다. a3 · a4 는 다른 쪽, a9 는 그사이 해제돼 목록에 없다
+    expect(livePicks(['a3', 'a1', 'a9', 'a4'], pool, ['a1', 'a2'])).toEqual({ ids: ['a3', 'a1', 'a4'], elsewhere: 2 })
+    expect(livePicks(['a1'], pool, ['a1', 'a2'])).toEqual({ ids: ['a1'], elsewhere: 0 })
+    expect(livePicks([], pool, ['a1'])).toEqual({ ids: [], elsewhere: 0 })
+  })
+
+  it('가벼운 목록이 없는 표(계정 관리)는 지금 표의 줄이 전부다 — 다른 쪽이 없다', () => {
+    expect(livePicks(['a1', 'a6', 'zz'], rows, rows.map((r) => r.id))).toEqual({ ids: ['a1', 'a6'], elsewhere: 0 })
   })
 })
 

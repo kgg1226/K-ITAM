@@ -182,6 +182,23 @@ export type SoftwareAccountPageDto = {
   /** 받아들인 검색어(앞뒤 공백 뺌) */
   q: string
   counts: { all: number; shared: number; noPlan: number; byPlan: Record<string, number> }
+  /** 칩 · 검색으로 거른 목록 **전체**(쪽과 관계없이)에서 고를 수 있는 계정 — 쪽을 넘는 선택과 직무로 고르기가 쓴다 */
+  pool: AccountPickDto[]
+}
+
+/**
+ * 계정 목록에서 **고를 수 있는 계정의 가벼운 목록** 한 줄(03-decisions 13-82, 리뷰 R-37) — 해제되지 않은 개인 계정만 든다
+ * (공용 계정은 고르지 않는다). 소프트웨어 상세의 계정 목록이 20명씩 나뉘어, 다른 쪽에 있는 계정을 고르고 풀려면 이것이 있어야 한다.
+ * **이름 · 로그인 아이디 · 이메일은 담지 않는다** — 고르고 푸는 데 필요한 값만이다(절대 규칙 2). 칸을 더하면 dto 시험이 빨개진다.
+ */
+export type AccountPickDto = {
+  id: string
+  /** 직무로 고르기가 그 직무의 재직자(`JobRolePickDto.activePersonIds`)와 맞춰 본다 */
+  personId: string
+  /** 일괄 처리 막대의 플랜별 수 */
+  planId: string | null
+  /** 해제 요청에 함께 보낸다 — 지금 쪽에 없는 계정도 풀 수 있게(함정 22) */
+  version: number
 }
 
 export type ReclaimRowDto = {
