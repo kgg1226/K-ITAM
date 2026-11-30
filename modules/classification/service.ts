@@ -6,15 +6,18 @@ import {
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
-import { countAssetsInClass, countLiveAssetsByClass, listAssetAttrsInClasses } from '@/core/app/asset/by-class'
+import {
+  countAssetsInClass, countLiveAssetsByClass, listAssetAttrsInClasses, listAssetValuesInClasses,
+} from '@/core/app/asset/by-class'
 import { peekAssetNo } from '@/core/app/settings/company'
 import type {
-  AssetNoPreviewDto, AttrDefDto, AttrTemplatePanelDto, AttrType, ClassDto, ClassMoveImpactDto, ClassNodeDto, MovedAttrDto,
+  AssetNoPreviewDto, AttrDefDto, AttrEditDto, AttrTemplatePanelDto, AttrType, ClassDto, ClassMoveImpactDto, ClassNodeDto, MovedAttrDto,
+  UseCountDto,
 } from './dto'
 import { ATTR_TEMPLATES } from './templates'
 import {
-  ATTR_TYPES, childLevel, diffAttrDefs, isEmptyAttrValue, isValidCode, isValidKey, mergeAttrDefs, planClassMove,
-  reservedAttrError,
+  ATTR_TYPES, attrScopeIds, childLevel, cleanOptions, countByValue, countValued, diffAttrDefs, emptyLiveRows, isEmptyAttrValue,
+  isValidCode, isValidKey, mergeAttrDefs, planClassMove, removedOptionInUse, requiredBlockGroups, reservedAttrError,
 } from './rules'
 import { ko } from './locales/ko'
 
@@ -326,22 +329,42 @@ export async function createAttrDef(
   }
 }
 
+/**
+ * 속성 정의 고치기(02-data-model "attr_def" — 정의를 고칠 때, 03-decisions 13-60 · 13-69 · 13-95, 리뷰 R-43). 키는 바꾸지 않는다 —
+ * 가져오기 · 내보내기의 열 이름이다. 타입 · 선택지 · 필수는 **적용 범위**의 자산을 보고 막는다(`readAttrScope`) — 타입 · 선택지는
+ * 폐기를 넣어 세고 필수는 뺀다. 검사와 고치기 · 이력이 한 트랜잭션이다.
+ */
 export async function updateAttrDef(
   ctx: Ctx,
   input: {
-    id: string; version: number; label?: string; required?: boolean
+    id: string; version: number; label?: string; required?: boolean; type?: AttrType
     options?: string[] | null; order?: number
   },
 ): Promise<void> {
   requireManage(ctx)
+  if (input.type !== undefined && !ATTR_TYPES.includes(input.type)) throw new Invalid('허용되지 않은 타입입니다.')
 
   const current = await prisma.attrDef.findUnique({ where: { id: input.id } })
   if (!current) throw new NotFound(input.id)
 
-  // 키와 타입은 바꾸지 않는다. 이미 들어간 asset.attrs 의 값이 의미를 잃는다.
-  // select 의 선택지를 비우면 그 분류의 자산을 저장할 수 없게 되므로 막는다.
-  if (input.options !== undefined) {
-    assertSelectOptions(current.type as AttrType, input.options)
+  const type = input.type ?? (current.type as AttrType)
+  const typeChanged = type !== current.type
+  const before = Array.isArray(current.options) ? (current.options as string[]) : []
+  // 선택지 — 선택 목록이면 받은 것을 다듬어 쓰고(빈 값 · 겹침 없이 하나 이상), 선택 목록으로 바꾸면 반드시 받는다.
+  // 다른 타입이면 비운다 — 선택 목록에서 바꿀 때 남은 선택지가 등록 화면에 끼지 않게.
+  let options: string[] | null | undefined
+  if (type === 'select') {
+    if (input.options === undefined || input.options === null) {
+      if (typeChanged || input.options === null) throw new Invalid(ko.attrOptionNone)
+    } else {
+      const cleaned = cleanOptions(input.options)
+      if (!cleaned.ok) {
+        throw new Invalid(cleaned.reason === 'duplicate' ? ko.attrOptionDup(cleaned.value) : cleaned.reason === 'blank' ? ko.attrOptionBlank : ko.attrOptionNone)
+      }
+      options = cleaned.options
+    }
+  } else if (typeChanged || input.options !== undefined) {
+    options = null
   }
 
   const label = input.label?.trim()
@@ -351,14 +374,37 @@ export async function updateAttrDef(
     const reserved = reservedAttrError({ label })
     if (reserved) throw new Invalid(reserved)
   }
+  const toRequired = input.required === true && !current.required
+  const dropsOption = current.type === 'select' && type === 'select' && options != null && before.some((v) => !options!.includes(v))
 
   await prisma.$transaction(async (tx) => {
+    if (typeChanged || dropsOption || toRequired) {
+      const { rows, nameOf } = await readAttrScope(tx, current)
+      if (typeChanged) {
+        const valued = countValued(rows, current.key)
+        if (valued.total > 0) throw new Invalid(ko.attrTypeBlocked(ko.attrCount(valued.total, valued.disposed)))
+      }
+      if (dropsOption) {
+        const used = removedOptionInUse(before, options!, countByValue(rows, current.key))
+        if (used) throw new Invalid(ko.attrOptionInUse(used.value, ko.attrCount(used.count.total, used.count.disposed)))
+      }
+      if (toRequired) {
+        const empty = emptyLiveRows(rows, current.key)
+        if (empty.length > 0) {
+          const { groups, rest } = requiredBlockGroups(empty, nameOf)
+          throw new Invalid(ko.attrRequiredBlocked(groups, rest))
+        }
+      }
+    }
+
     const { count } = await tx.attrDef.updateMany({
       where: { id: input.id, version: input.version },
       data: {
         ...(label !== undefined ? { label } : {}),
         ...(input.required !== undefined ? { required: input.required } : {}),
-        ...(input.options !== undefined ? { options: input.options ?? Prisma.DbNull } : {}),
+        ...(typeChanged ? { type } : {}),
+        // nullable Json 에 null 을 그대로 넣을 수 없다. SQL NULL 은 Prisma.DbNull 이다.
+        ...(options !== undefined ? { options: options ?? Prisma.DbNull } : {}),
         ...(input.order !== undefined ? { order: input.order } : {}),
         version: { increment: 1 },
       },
@@ -372,6 +418,65 @@ export async function updateAttrDef(
       action: 'UPDATE', before: current, after,
     })
   })
+}
+
+// ── 적용 범위(02-data-model "attr_def" — 정의를 고칠 때, 리뷰 R-43) ──────────────────
+
+/**
+ * 정의의 **적용 범위**와 그 자산 — 수정 칸 · 고치기 · 자산 목록의 "값이 빈 자산" 거르기가 이 하나를 읽는다. 정의가 놓인 분류와
+ * 그 하위 분류이고, 같은 키를 따로 정의한 하위는 빠진다. 자산 값은 core 창구로 읽는다(자산 표는 위 층의 것이다). 폐기 자산도 온다 —
+ * 무엇을 셀지는 규칙 함수(`emptyLiveRows` · `countValued` · `countByValue`)가 정한다.
+ */
+async function readAttrScope(tx: Prisma.TransactionClient, def: { id: string; classId: string; key: string }) {
+  const [classes, sameKey] = await Promise.all([
+    tx.classification.findMany({
+      select: { id: true, parentId: true, name: true },
+      orderBy: [{ level: 'asc' }, { order: 'asc' }, { name: 'asc' }],
+    }),
+    tx.attrDef.findMany({ where: { key: def.key, NOT: { id: def.id } }, select: { classId: true } }),
+  ])
+  const elsewhere = new Set(sameKey.map((d) => d.classId))
+  const ids = attrScopeIds(classes, def.classId, elsewhere)
+  const names = new Map(classes.map((c) => [c.id, c.name]))
+  const nameOf = (id: string) => names.get(id) ?? ''
+  const rows = await listAssetValuesInClasses(tx, ids)
+  return { ids, rows, nameOf, others: classes.filter((c) => elsewhere.has(c.id)).map((c) => c.name) }
+}
+
+/** 속성 수정 칸(기준 그림 U5) — `classification` 수정 권한이 있을 때만. 숫자는 모두 적용 범위의 자산이다. */
+export async function getAttrEditPanel(ctx: Ctx, id: string): Promise<AttrEditDto> {
+  requireManage(ctx)
+  const def = await prisma.attrDef.findUnique({ where: { id } })
+  if (!def) throw new NotFound(id)
+  const { ids, rows, nameOf, others } = await readAttrScope(prisma, def)
+  const empty = emptyLiveRows(rows, def.key)
+  const use = countByValue(rows, def.key)
+  const dto = toAttrDto(def)
+  const zero: UseCountDto = { total: 0, disposed: 0 }
+  const blocked = empty.length > 0 ? requiredBlockGroups(empty, nameOf) : null
+  return {
+    def: dto,
+    definedAt: { id: def.classId, name: nameOf(def.classId) },
+    scopeNames: ids.slice(1).map(nameOf),
+    liveCount: rows.filter((r) => !r.disposed).length,
+    others,
+    valued: countValued(rows, def.key),
+    optionUse: dto.type === 'select' ? (dto.options ?? []).map((value) => ({ value, ...(use.get(value) ?? zero) })) : [],
+    emptyCount: empty.length,
+    requiredBlock: blocked ? ko.attrRequiredBlocked(blocked.groups, blocked.rest) : null,
+  }
+}
+
+/**
+ * 그 정의의 적용 범위에서 **값이 빈 자산**(폐기 제외)의 id — 자산 목록 `?attrEmpty=` 가 `reads` 로 받는다(13-69 · 13-95).
+ * 수정 칸의 막는 문구 · "빈 자산 n대 보기" 와 같은 판정(`emptyLiveRows`)이다. 없는 정의면 NotFound — 부르는 쪽이 빈 목록과 까닭을 보인다.
+ */
+export async function listAttrEmptyAssets(ctx: Ctx, id: string): Promise<{ label: string; ids: string[] }> {
+  requireRead(ctx)
+  const def = await prisma.attrDef.findUnique({ where: { id } })
+  if (!def) throw new NotFound(id)
+  const { rows } = await readAttrScope(prisma, def)
+  return { label: def.label, ids: emptyLiveRows(rows, def.key).map((r) => r.id) }
 }
 
 /**

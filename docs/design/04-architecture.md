@@ -137,6 +137,7 @@ modules/*/slot.ts  →  modules/index.ts  →  core/slots.ts  →  사이드바 
 | 임직원 상세 | `directory` (층 0) + 자산·라이선스 조각(`lifecycle` · `account` → `panels`) | — | 사람 화면은 층 0. 위 층의 내용은 조각으로 |
 | 조직 구성원 표의 계정 수 (2026-11-29, 03-decisions 13-18) | core (`core/app/software/held.ts` — 사람별 활성 계정 수) · 화면은 `directory` (층 0) | — | 계정 표는 `account`(층 1)의 것이라 층 0 이 읽지 못한다. 임직원 목록의 보유 자산 수(05-questions U4-7)와 같은 길 — 공개 범위는 `directory/visibility.ts` 의 `software.holder` **참조용 사본**으로 판정하고 시험이 `account` 의 선언과 대조한다(07-permissions) |
 | 분류 상세의 "이 분류의 자산" (2026-11-29, 03-decisions 13-45) | `lifecycle` (층 1) → `panels`(`class.detail`) | `classification.reads`(그 분류 아래 말단 분류) | 분류 화면은 층 0, 자산과 사용자 이름(`asset.holder`)은 층 1 의 것이다. 분류 트리의 자산 수는 `classification` 이 core 창구(`core/app/asset/by-class.ts`)로 센다 — 분류 삭제 · 옮기기가 자산 수를 세는 길과 같다 |
+| 속성 정의 수정의 적용 범위 · 빈 자산 (2026-11-30, 03-decisions 13-69 · 13-95, 리뷰 R-43) | `classification` (층 0) — 자산 값은 core 창구(`core/app/asset/by-class.ts`)로 읽는다. 자산 목록의 `?attrEmpty=` 는 `lifecycle` (층 1) | `classification.reads`(값이 빈 자산 id) | 정의와 적용 범위를 가진 모듈이 판정한다 — 필수 막는 문구 · "빈 자산 n대 보기" 의 수 · 걸러진 목록이 **판정 함수 하나**를 지난다. 자산 목록은 받은 id 를 다른 거르기와 AND 로 건다 |
 | CSV 예시 파일 | `integrity` (층 2) | `classification.reads` | 가져오기를 가진 모듈 |
 
 ```
