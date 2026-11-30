@@ -424,7 +424,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `jobDefaultRequestsFrom` | 자동 요청 시작 |
 | `jobRoleId` | 직무 |
 | `keptPaid` | 남긴 결제 |
-| `key` | 열쇠 |
+| `key` | 키 |
 | `kind` | 종류 |
 | `label` | 라벨 |
 | `level` | 단계 |
@@ -492,6 +492,8 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `userIds` | 로그인 계정 |
 | `vendor` | 공급사 |
 | `zeroed` | 0으로 만든 것 |
+
+**대상마다 다른 이름**(2026-12-01, 리뷰 R-44 — "화면 표기 단어집") — 속성 정의(`attr_def`)의 `type` 은 **타입**이다. 다른 대상의 `type`(소프트웨어 종류 · 알림 종류 …)은 위 표의 "종류" 그대로다. 코드는 `CHANGE_FIELD_WORDS_BY_ENTITY` 이고 이 줄과 가드가 맞댄다.
 
 ### 보이지 않는 칸
 
