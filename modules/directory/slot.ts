@@ -12,7 +12,7 @@ export const slot: Slot = {
   search: [{ kind: 'person', order: 20, can: canReadDirectory, load: async (ctx, q, limit) => (await import('./service')).listPersonHits(ctx, q, limit) }],
   navs: [
     { label: '임직원', href: '/people', order: 40, icon: 'person' },
-    { label: '조직', href: '/settings/org', order: 80, icon: 'org' },
+    { label: '조직도', href: '/settings/org', order: 80, icon: 'org' },
     { label: '직무 및 보안 등급', href: '/settings/job-roles', order: 85, icon: 'job' },
   ],
   jobs: [

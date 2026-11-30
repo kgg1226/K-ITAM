@@ -1,4 +1,6 @@
 import { requireCtx } from '@/core/auth/require-ctx'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { canManageDirectory, canMarkPersonLeft, canSeeField } from '@/core/domain/auth/policy'
 import { listJobRoles, listOrgTree, listPeople } from '../service'
@@ -33,6 +35,8 @@ export default async function PeopleListPage(props: {
 
   return (
     <section className="people">
+      {/* 묶음 메뉴의 탭 줄 — 목록은 core 가 번호대로 모은다(rulebook 04-ui "묶음 메뉴", 리뷰 R-50) */}
+      <Tabs items={tabsOf(ctx, '/people')} current="/people" locale={locale} />
       <PageHead title={ko.peopleTitle} desc={ko.peopleHelp} />
 
       <form className="people__filter" method="get">

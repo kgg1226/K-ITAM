@@ -116,15 +116,16 @@ test('소프트웨어 상세의 계정 탭 — 플랜 요약 표 · 플랜 칩, 
   await expect(bodyRows).toHaveCount(0)
 })
 
-test('사이드바 — 대시보드 · 자산 관리 · 조직 설정 · 기록 네 칸과 지금 위치(U-1)', async ({ page }) => {
+// 2026-12-01 리뷰 R-50(03-decisions 13-73) — 네 칸 13줄을 여덟 줄로 줄여 머리가 "자산 관리" 하나가 되었다. 기댓값을 그에 맞췄다
+test('사이드바 — 여덟 줄(머리는 자산 관리 하나)과 지금 위치(U-1 · R-50)', async ({ page }) => {
   const here = page.locator('aside nav a[aria-current="page"]')
   const crumb = page.locator('.top__crumb')
 
   await page.goto('/ko/software')
   await expect(page.locator('.side__brand strong')).toHaveText('자산관리 시스템')
-  // 대시보드는 머리 없이 맨 위, 나머지 세 묶음에 머리가 있다(rulebook 04-ui "사이드바 묶음").
-  await expect(page.locator('aside .nav__head')).toHaveText(['자산 관리', '조직 설정', '기록'])
-  await expect(page.locator('aside nav a').first()).toHaveText('대시보드')
+  // 대시보드는 머리 없이 맨 위, 자산 관리에만 머리가 있고 조직 · 분류 · 기록은 머리 없이 아래 칸(rulebook 04-ui "사이드바 묶음")
+  await expect(page.locator('aside .nav__head')).toHaveText(['자산 관리'])
+  await expect(page.locator('aside nav a')).toHaveText(['대시보드', '자산', '소프트웨어', '계정', '비용·계약', '조직', '분류', '기록'])
   // 알림함과 일반 설정은 사이드바에 없다 — 종 버튼과 프로필 메뉴가 연다.
   await expect(page.locator('aside nav a', { hasText: '알림함' })).toHaveCount(0)
   await expect(page.locator('aside nav a', { hasText: '일반 설정' })).toHaveCount(0)
@@ -143,9 +144,9 @@ test('사이드바 — 대시보드 · 자산 관리 · 조직 설정 · 기록 
   await expect(page.locator('.tabs a').first()).toHaveText('월별 비용')
   await expect(crumb).toHaveText(/자산 관리\s*›\s*비용·계약\s*›\s*계약/)
 
-  // 가장 긴 것이 이긴다 — 변경 이력은 일반 설정이 아니다
+  // 가장 긴 것이 이긴다 — 변경 이력은 일반 설정이 아니다. 변경 이력은 묶음 메뉴 "기록" 의 탭이다(R-50)
   await page.goto('/ko/settings/changes')
-  await expect(here).toHaveText('변경 이력')
+  await expect(here).toHaveText('기록')
   await expect(crumb).toHaveText(/기록\s*›\s*변경 이력/)
   // 프로필 메뉴의 화면은 사이드바에 표시하지 않고 상단 경로로 위치를 보인다.
   await page.goto('/ko/settings')

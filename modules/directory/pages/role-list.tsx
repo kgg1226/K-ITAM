@@ -3,6 +3,8 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { canDeleteJobRole, canManageJobGrade } from '@/core/domain/auth/policy'
 import { securityGrade } from '@/core/domain/security-grade'
 import { GradeTag } from '@/core/ui/grade-tag'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { Panels } from '@/core/ui/panels'
 import { getCiaCriteria, listJobRoles } from '../service'
@@ -31,6 +33,8 @@ export default async function RoleListPage(props: {
 
   return (
     <section className="role">
+      {/* 묶음 메뉴의 탭 줄 — 목록은 core 가 번호대로 모은다(rulebook 04-ui "묶음 메뉴", 리뷰 R-50) */}
+      <Tabs items={tabsOf(ctx, '/settings/job-roles')} current="/settings/job-roles" locale={locale} />
       <PageHead
         title={ko.roleTitle} desc={ko.roleHelp}
         primary={canManage ? <Link className="btn btn--primary" href={`${base}?new=1`}>{ko.roleAdd}</Link> : undefined}

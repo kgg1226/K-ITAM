@@ -254,9 +254,33 @@ export function navItems(ctx: Ctx): NavItem[] {
 export const NAV_SECTIONS = [
   { label: null, from: 0, to: 10 },
   { label: '자산 관리', from: 10, to: 40 },
-  { label: '조직 설정', from: 40, to: 95 },
-  { label: '기록', from: 95, to: 100 },
+  // 조직 · 분류 · 기록은 머리 없이 아래 칸에 놓는다(2026-12-01, 03-decisions 13-73, 리뷰 R-50)
+  { label: null, from: 40, to: 100 },
 ] as const
+
+/**
+ * **묶음 메뉴** — 번호대 하나를 사이드바 한 줄 + 탭 줄로 그린다(03-decisions 13-73, 리뷰 R-50). `rulebook/04-ui.md` 번호대 표의
+ * "묶음 메뉴" 칸이 정본이고 `tests/arch/layer.test.ts` 가 맞댄다. 사이드바 묶음과 같은 까닭으로 **모듈은 고르지 않는다** — 번호로
+ * 든다. 탭은 기존 화면 주소로 가는 링크이고, 사이드바 줄은 볼 수 있는 첫 탭으로 간다. 여러 모듈(기록 — core · ip-guard · evidence)에
+ * 걸쳐도 모듈끼리 import 하지 않는다 — 여기서 모은다(절대 규칙 3 · 4).
+ *
+ * `from` 이상 `to` 미만. 이 번호대의 메뉴는 `group` 탭을 두지 않는다(탭 줄이 두 겹이 된다 — 가드가 막는다).
+ */
+export const NAV_GROUPS: readonly { label: string; from: number; to: number; icon: NavIcon }[] = [
+  { label: '조직', from: 40, to: 90, icon: 'org' },
+  { label: '분류', from: 90, to: 95, icon: 'class' },
+  { label: '기록', from: 95, to: 100, icon: 'history' },
+]
+
+/** 그 번호가 드는 묶음 메뉴. 없으면 null */
+export function navGroupOf(order: number): (typeof NAV_GROUPS)[number] | null {
+  return NAV_GROUPS.find((g) => order >= g.from && order < g.to) ?? null
+}
+
+/** 그 묶음 메뉴에서 볼 수 있는 메뉴(탭) — 번호 순. `navItems` 가 이미 권한으로 거른 목록을 받는다 */
+function groupMembers(items: readonly NavItem[], group: (typeof NAV_GROUPS)[number]): NavItem[] {
+  return items.filter((n) => n.order >= group.from && n.order < group.to)
+}
 
 /** 이 번호부터는 사이드바가 아니라 우상단 프로필 메뉴에 든다(rulebook 04-ui "사이드바 묶음"). */
 export const PROFILE_MENU_FROM = 100
@@ -280,13 +304,25 @@ export function sectionOf(order: number): string | null | undefined {
 
 const toLink = ({ label, href, icon }: NavItem): NavLink => ({ label, href, ...(icon ? { icon } : {}) })
 
-/** 사이드바에 그릴 묶음. 빈 묶음은 그리지 않는다 — 권한 없는 사람에게 머리만 남지 않게. */
+/**
+ * 사이드바에 그릴 묶음. 빈 묶음은 그리지 않는다 — 권한 없는 사람에게 머리만 남지 않게.
+ * 묶음 메뉴(`NAV_GROUPS`)의 번호대는 **한 줄로 모은다** — 이름은 묶음 이름, 주소는 볼 수 있는 첫 탭. 볼 수 있는 탭이 없으면 줄도 없다.
+ * 머리 없는 묶음이 둘이라(맨 위 · 아래 칸) 이름이 아니라 번호대로 가른다.
+ */
 export function navSections(ctx: Ctx): NavSection[] {
   const items = navItems(ctx)
-  return NAV_SECTIONS.map((s) => ({
-    label: s.label,
-    items: items.filter((n) => sectionOf(n.order) === s.label).map(toLink),
-  })).filter((s) => s.items.length > 0)
+  return NAV_SECTIONS.map((s) => {
+    const links: NavLink[] = []
+    const done = new Set<string>()
+    for (const n of items.filter((x) => x.order >= s.from && x.order < s.to)) {
+      const g = navGroupOf(n.order)
+      if (!g) { links.push(toLink(n)); continue }
+      if (done.has(g.label)) continue
+      done.add(g.label)
+      links.push({ label: g.label, href: groupMembers(items, g)[0]!.href, icon: g.icon })
+    }
+    return { label: s.label, items: links }
+  }).filter((s) => s.items.length > 0)
 }
 
 /**
@@ -312,7 +348,11 @@ export function navMatches(ctx: Ctx): NavMatch[] {
   const all = allNavs()
   const visible = all.filter((n) => !n.can || n.can(ctx))
   const byHref = new Map(all.filter((n) => !n.group).map((n) => [n.href, n]))
+  const top = navItems(ctx)
   const fromNavs = visible.map((n) => {
+    // 묶음 메뉴의 화면 — 사이드바는 묶음 줄(주소는 볼 수 있는 첫 탭), 경로는 "묶음 메뉴 › 탭"(rulebook 04-ui "지금 위치")
+    const band = n.group ? null : navGroupOf(n.order)
+    if (band) return { href: n.href, root: groupMembers(top, band)[0]!.href, trail: [band.label, n.label] }
     const root = n.group ?? n.href
     const head = byHref.get(root)
     const section = head ? sectionOf(head.order) : undefined
@@ -338,6 +378,9 @@ export function navMatches(ctx: Ctx): NavMatch[] {
 export function tabsOf(ctx: Ctx, href: string): NavItem[] {
   const all = allNavs()
   const self = all.find((n) => n.href === href)
+  // 묶음 메뉴의 화면이면 그 번호대의 볼 수 있는 메뉴가 탭이다(rulebook 04-ui "묶음 메뉴")
+  const band = self && !self.group ? navGroupOf(self.order) : null
+  if (band) return groupMembers(navItems(ctx), band)
   const root = self?.group ?? href
   const members = all.filter((n) => n.group === root)
   if (members.length === 0) return []
