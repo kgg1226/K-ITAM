@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import ts from 'typescript'
-import { CHANGE_ENTITY_WORDS, CHANGE_ENUM_AXES, CHANGE_ENUM_WORDS, CHANGE_FIELD_WORDS, CHANGE_HIDDEN_FIELDS, CHANGE_TYPE_WORDS } from '@/core/domain/change-words'
+import {
+  ASSET_EVENT_WORKS, CHANGE_ENTITY_WORDS, CHANGE_ENUM_AXES, CHANGE_ENUM_WORDS, CHANGE_FIELD_WORDS, CHANGE_FIELD_WORDS_BY_ENTITY,
+  CHANGE_HIDDEN_FIELDS, CHANGE_TYPE_DETAILS, CHANGE_TYPE_WORDS, CHANGE_WORK_GROUP, CHANGE_WORKS,
+} from '@/core/domain/change-words'
+import { common } from '@/core/locales/ko'
 
 /**
  * 변경 이력의 작업명 · 대상 종류의 말(rulebook 06-glossary "변경 이력의 작업명", step-U U-12g).
@@ -36,6 +40,21 @@ function wordsTable(heading: string, header: string[]): Record<string, string> {
     if (!m || !word) throw new Error(`"${heading}" 표의 줄을 읽지 못했다: ${key} | ${word}`)
     return [m[1]!, word]
   }))
+}
+
+/**
+ * 작업명 표 셋 칸(이벤트 · 작업명 · 고유한 말, 03-decisions 13-100 · 13-101) — 작업명과 고유한 말(— 은 없음)을 따로 돌려준다.
+ */
+function worksTable(heading: string, header: string[]): { works: Record<string, string>; details: Record<string, string> } {
+  const works: Record<string, string> = {}
+  const details: Record<string, string> = {}
+  for (const [key, work, detail] of tableUnder(GLOSSARY, heading, header)) {
+    const m = /^`([A-Za-z_][A-Za-z0-9_]*)`$/.exec(key ?? '')
+    if (!m || !work || !detail) throw new Error(`"${heading}" 표의 줄을 읽지 못했다: ${key} | ${work} | ${detail}`)
+    works[m[1]!] = work
+    if (detail !== '—') details[m[1]!] = detail
+  }
+  return { works, details }
 }
 
 /** 03-flows 6 "`change_log.type` 은 …" 표의 값 칸에 적힌 이벤트들 — 이벤트 이름은 밑줄이 든 대문자다(같은 칸의 `permission_change`(`MANAGER`) 같은 꼬리는 뺀다) */
@@ -124,7 +143,9 @@ const missing = (have: Readonly<Record<string, string>>, want: Iterable<string>)
 
 describe('변경 이력의 작업명 · 대상 종류의 말 — 06-glossary 가 정본(step-U U-12g)', () => {
   it('06-glossary 의 표들과 core/domain/change-words.ts 가 같다(작업명 · 대상 종류 · 항목 이름 · 보이지 않는 칸)', () => {
-    expect(CHANGE_TYPE_WORDS).toEqual(wordsTable('### 작업명', ['이벤트', '작업명']))
+    const table = worksTable('### 작업명', ['이벤트', '작업명', '고유한 말'])
+    expect(CHANGE_TYPE_WORDS).toEqual(table.works)
+    expect(CHANGE_TYPE_DETAILS).toEqual(table.details)
     expect(CHANGE_ENTITY_WORDS).toEqual(wordsTable('### 대상 종류', ['대상', '화면의 말']))
     expect(CHANGE_FIELD_WORDS).toEqual(wordsTable('### 항목 이름', ['칸', '항목 이름']))
     const hidden = tableUnder(GLOSSARY, '### 보이지 않는 칸', ['칸']).map(([k]) => /^`([A-Za-z_]+)`$/.exec(k ?? '')?.[1])
@@ -172,6 +193,31 @@ describe('변경 이력의 작업명 · 대상 종류의 말 — 06-glossary 가
     const listed = flowsTypes()
     expect(listed.length, '03-flows 의 목록을 못 읽었다').toBeGreaterThan(50)
     expect(missing(CHANGE_TYPE_WORDS, listed)).toEqual([])
+  })
+
+  it('작업명은 열 가지 가운데 하나이고 묶음이 있다 — 변경 이력 · 자산 이력 모두(03-decisions 13-70 · 13-100 · 13-101)', () => {
+    const ten = new Set<string>(CHANGE_WORKS)
+    expect(ten.size).toBe(10)
+    expect(Object.keys(CHANGE_WORK_GROUP).sort()).toEqual([...CHANGE_WORKS].sort())
+    expect(Object.entries(CHANGE_TYPE_WORDS).filter(([, w]) => !ten.has(w))).toEqual([])
+    expect(Object.entries(ASSET_EVENT_WORKS).filter(([, v]) => !ten.has(v.work))).toEqual([])
+    // 고유한 말은 작업명과 다를 때만 둔다
+    expect(Object.entries(CHANGE_TYPE_DETAILS).filter(([e, d]) => d === CHANGE_TYPE_WORDS[e])).toEqual([])
+    // 차단 해제는 접속 통제라 로그인(13-100) — "해제" 는 계정 · 좌석을 놓는 일
+    expect([CHANGE_TYPE_WORDS.BLOCK_RELEASE, CHANGE_TYPE_WORDS.LOGIN_UNLOCK, CHANGE_TYPE_WORDS.BLOCK_PERMANENT]).toEqual(['로그인', '로그인', '로그인'])
+  })
+
+  it('자산 이력의 작업명 — 06-glossary 표 = 코드, 모든 자산 이력 종류가 표에 있다(새 종류를 빠뜨리면 실패)', () => {
+    const table = worksTable('### 자산 이력의 작업명 (2026-12-01, 03-decisions 13-101, 리뷰 R-44)', ['자산 이력 종류', '작업명', '고유한 말'])
+    expect(Object.fromEntries(Object.entries(ASSET_EVENT_WORKS).map(([k, v]) => [k, v.work]))).toEqual(table.works)
+    expect(Object.fromEntries(Object.entries(ASSET_EVENT_WORKS).filter(([, v]) => v.detail !== null).map(([k, v]) => [k, v.detail]))).toEqual(table.details)
+    // 자산 이력 종류의 이름표(03-flows 6 의 목록 전부, core/locales "eventType")에 있는 종류는 모두 이 표에 있다
+    expect(missing(Object.fromEntries(Object.keys(ASSET_EVENT_WORKS).map((k) => [k, k])), Object.keys(common.eventType))).toEqual([])
+  })
+
+  it('대상마다 다른 항목 이름 — 속성 정의의 type 은 타입이고 06-glossary 에 그 줄이 있다(리뷰 R-44)', () => {
+    expect(CHANGE_FIELD_WORDS_BY_ENTITY).toEqual({ attr_def: { type: '타입' } })
+    expect(readFileSync(join(ROOT, GLOSSARY), 'utf8')).toContain('속성 정의(`attr_def`)의 `type` 은 **타입**이다')
   })
 
   it('검사가 일한다 — 표에 없는 이벤트 · 글자가 아닌 값을 잡는다', () => {

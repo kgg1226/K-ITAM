@@ -5,6 +5,8 @@ import { assetActionsOf } from '@/core/slots'
 import { Panels } from '@/core/ui/panels'
 import { PageHead } from '@/core/ui/page-head'
 import { showDate } from '@/core/ui/date'
+import { assetEventWork } from '@/core/domain/change-words'
+import { WorkTag } from '@/core/ui/work-tag'
 import { uuidOr404 } from '@/core/http/page-guard'
 import { canDisposeAsset } from '@/core/domain/auth/policy'
 import { ManagerHead, ManagerTransferBox } from '@/core/ui/manager'
@@ -175,8 +177,15 @@ export default async function AssetDetailPage(props: {
             <ol className="asset-history">
               {events.map((e) => (
                 <li key={e.id}>
+                  {/*
+                    작업명 꼬리표(03-decisions 13-101, 리뷰 R-44) — 변경 이력과 같은 열 가지 · 같은 묶음 색. 종류의 고유한 말(회수 접수 · 수리 입고 …)은
+                    꼬리표 뒤에 이어 적는다. 작업명만으로 충분한 종류(등록 · 할당 · 폐기)는 꼬리표만
+                  */}
                   <p className="asset-history__head">
-                    <strong>{ko.eventType[e.type] ?? e.type}</strong>
+                    <span className="asset-history__what">
+                      <WorkTag work={assetEventWork(e.type).work} />
+                      {assetEventWork(e.type).detail && <strong>{assetEventWork(e.type).detail}</strong>}
+                    </span>
                     <span className="num asset-history__at">{showDate(e.at)}</span>
                   </p>
                   <p className="asset-history__actor">

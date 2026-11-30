@@ -18,6 +18,7 @@
   --amber: #9D640C; --amberF: #FDF4E6; --amberB: #E3C68C;
   --green: #2F7D4F; --greenF: #EDF6F0; --greenB: #A9CDB7;
   --blue:  #375281; --blueF:  #EAF1F8; --blueB:  #AEC0D8;
+  --vio:   #6B4C9A; --vioF:   #F3EFFA; --vioB:   #CBBDE3;
   --neutF: #F1F3F2;
 
   --u0: #A8C8E8; --u1: #5B8DC8; --u2: #D99A3C; --u3: #C0564A; --u4: #8E2A1E;
@@ -50,6 +51,7 @@
   --amber: #DFB155; --amberF: #362B15; --amberB: #6B552A;
   --green: #6DC48A; --greenF: #16301F; --greenB: #35704A;
   --blue:  #9CABCC; --blueF:  #242939; --blueB:  #4A5570;
+  --vio:   #B7A3DE; --vioF:   #2A2338; --vioB:   #54476E;
   --neutF: #242529;
 
   --u0: #5A7FA8; --u1: #7AA6D8; --u2: #E0AD5E; --u3: #D4776A; --u4: #B04A3C;
@@ -76,6 +78,7 @@
     --amber: #DFB155; --amberF: #362B15; --amberB: #6B552A;
     --green: #6DC48A; --greenF: #16301F; --greenB: #35704A;
     --blue:  #9CABCC; --blueF:  #242939; --blueB:  #4A5570;
+    --vio:   #B7A3DE; --vioF:   #2A2338; --vioB:   #54476E;
     --neutF: #242529;
 
     --u0: #5A7FA8; --u1: #7AA6D8; --u2: #E0AD5E; --u3: #D4776A; --u4: #B04A3C;
@@ -2776,3 +2779,14 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .assets__attr-empty { margin: 0 0 8px; font-size: 12.5px; color: var(--tx2); word-break: keep-all; }
 .tag--clear { color: var(--tx2); text-decoration: none; }
 .tag--clear:hover { background: var(--bd); color: var(--tx); }
+
+/* ── 작업명 꼬리표(design-system "작업명 꼬리표", 03-decisions 13-70 · 13-100 · 13-101, 리뷰 R-44) — 상태 꼬리표와 같은 알약 · 묶음 다섯 ── */
+.tag--work { border: 1px solid transparent; }
+.tag--work-make { background: var(--greenF); border-color: var(--greenB); color: var(--green); }
+.tag--work-change { background: var(--blueF); border-color: var(--blueB); color: var(--blue); }
+.tag--work-move { background: var(--vioF); border-color: var(--vioB); color: var(--vio); }
+.tag--work-remove { background: var(--redF); border-color: var(--redB); color: var(--red); }
+.tag--work-other { background: var(--neutF); border-color: var(--bd2); color: var(--tx2); }
+.work-legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
+.changes__what { font-weight: 600; color: var(--tx); }
+.asset-history__what { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
