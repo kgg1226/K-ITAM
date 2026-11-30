@@ -28,14 +28,19 @@ export function assertDemoPlace(env: Env = process.env): void {
   const mode = modeOf(env)
   if (mode === 'off') return
   if (mode === 'invalid') throw new DemoModeRefused('DEMO_MODE 는 1(켜짐) 또는 0 · 빈 값(꺼짐)만 받습니다. 값을 고친 뒤 다시 시작하십시오.')
-  if ((env.VERCEL ?? '').trim() !== '1') {
+  if (!onVercel(env)) {
     throw new DemoModeRefused('검증 환경(Vercel, VERCEL=1)에서만 켤 수 있습니다. 이 서버에서 DEMO_MODE 를 지우고 다시 시작하십시오.')
   }
 }
 
+/** 검증 환경(Vercel)에서 도는가 — Vercel 이 빌드 · 실행에 넣는 `VERCEL=1`. 시드의 검증 환경 전용 단계가 본다(03-decisions 13-79). */
+export function onVercel(env: Env = process.env): boolean {
+  return (env.VERCEL ?? '').trim() === '1'
+}
+
 /** 시연 모드가 켜져 있고 받아들일 수 있는 곳인가. 받아들일 수 없는 곳이면 거짓이다 — 그 경우는 시작에서 이미 멈춘다. */
 export function demoOn(env: Env = process.env): boolean {
-  return modeOf(env) === 'on' && (env.VERCEL ?? '').trim() === '1'
+  return modeOf(env) === 'on' && onVercel(env)
 }
 
 /** 시연 계정 — 시연 모드이고 두 값이 모두 있을 때만. 하나라도 비면 `null`(시드는 시연 계정 단계만 건너뛴다). */
