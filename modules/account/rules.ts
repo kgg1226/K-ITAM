@@ -61,3 +61,67 @@ export function grantBasisOf(a: { inJobDefaults: boolean; companyWide: boolean }
   if (a.companyWide) return 'COMPANY'
   return 'INDIVIDUAL'
 }
+
+// ── 소프트웨어 상세의 계정 목록 — 플랜 칩 · 검색(03-decisions 13-64, 리뷰 R-37) ─────────────────
+
+/** 소프트웨어 상세 계정 목록의 한 쪽 건수 — 20명씩(R-37 완료 조건) */
+export const SOFTWARE_ACCOUNT_PAGE_SIZE = 20
+
+/** 플랜 칩 가운데 플랜이 아닌 셋 — 전체 · 공용 · 플랜 없음(관리 전용 계정). 그 밖의 값은 플랜 id 다 */
+export const CHIP_ALL = 'all'
+export const CHIP_SHARED = 'shared'
+export const CHIP_NO_PLAN = 'none'
+
+type ChipRow = {
+  isShared: boolean
+  planId: string | null
+  personName: string | null
+  sharedAccountResponsibleName: string | null
+  loginId?: string | null
+}
+
+export type AccountChipCounts = {
+  all: number
+  /** 공용 계정 — 플랜이 있어도 여기에 센다(칩끼리 겹치지 않게) */
+  shared: number
+  /** 플랜 없는 개인 계정(관리 전용 · 내부 시스템) */
+  noPlan: number
+  /** 플랜 id → 그 플랜의 개인 계정 수. 계정이 없는 플랜도 0 으로 든다 */
+  byPlan: Record<string, number>
+}
+
+/**
+ * 칩마다의 건수. **칩은 서로 겹치지 않는다** — 공용 계정은 "공용" 에만, 개인 계정은 자기 플랜(없으면 "플랜 없음")에만 센다.
+ * 그래서 칩의 합이 "전체" 다. 좌석 수(`used` — 좌석을 쓰는 계정)와는 다른 숫자다(03-flows 10).
+ */
+export function accountChipCounts(rows: readonly ChipRow[], planIds: readonly string[]): AccountChipCounts {
+  const byPlan: Record<string, number> = Object.fromEntries(planIds.map((id) => [id, 0]))
+  let shared = 0
+  let noPlan = 0
+  for (const r of rows) {
+    if (r.isShared) shared += 1
+    else if (r.planId === null) noPlan += 1
+    else byPlan[r.planId] = (byPlan[r.planId] ?? 0) + 1
+  }
+  return { all: rows.length, shared, noPlan, byPlan }
+}
+
+/** 주소의 칩 값을 고른다 — 이 소프트웨어의 플랜 id · `shared` · `none` 이 아니면 "전체"(목록에 없는 값은 무시, 04-ui) */
+export function pickAccountChip(value: string | undefined, planIds: readonly string[]): string {
+  if (value === CHIP_SHARED || value === CHIP_NO_PLAN) return value
+  return value !== undefined && planIds.includes(value) ? value : CHIP_ALL
+}
+
+/**
+ * 칩과 검색어로 거른다. 검색은 **이름 · 로그인 아이디**(공용 계정은 관리 책임자 이름)에 대소문자 없이 들어 있는지 본다.
+ * 이름 · 로그인 아이디가 이 사람에게 가려져 오지 않았으면 그 칸으로는 찾아지지 않는다 — 가린 칸으로 거를 수 없다(07-permissions).
+ */
+export function filterSoftwareAccounts<T extends ChipRow>(rows: readonly T[], chip: string, q: string): T[] {
+  const needle = q.trim().toLowerCase()
+  return rows.filter((r) => {
+    if (chip === CHIP_SHARED ? !r.isShared : chip === CHIP_NO_PLAN ? r.isShared || r.planId !== null : chip !== CHIP_ALL && (r.isShared || r.planId !== chip)) return false
+    if (!needle) return true
+    return [r.isShared ? r.sharedAccountResponsibleName : r.personName, r.loginId]
+      .some((v) => typeof v === 'string' && v.toLowerCase().includes(needle))
+  })
+}

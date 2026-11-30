@@ -166,6 +166,24 @@ export type AccountDto = {
  * 퇴사자가 아직 들고 있는 계정. 비어야 정상인 목록이다.
  * 정지된 계정도 올라온다 — 정지는 원장 안의 표시일 뿐 SaaS 쪽 계정은 남아 있다.
  */
+/**
+ * 소프트웨어 상세의 계정 목록 한 쪽(03-decisions 13-64, 리뷰 R-37) — 플랜 칩 · 검색으로 거르고 20명씩 나눈다.
+ * 칩의 건수(`counts`)는 검색 · 쪽과 관계없이 전체다.
+ */
+export type SoftwareAccountPageDto = {
+  /** 지금 쪽의 계정 */
+  rows: AccountDto[]
+  /** 칩 · 검색으로 거른 건수 */
+  total: number
+  /** 받아들인 쪽 번호(1 부터) — 넘친 번호는 마지막 쪽 */
+  page: number
+  /** 받아들인 칩 — `all` · `shared` · `none` · 플랜 id. 모르는 값은 `all` */
+  chip: string
+  /** 받아들인 검색어(앞뒤 공백 뺌) */
+  q: string
+  counts: { all: number; shared: number; noPlan: number; byPlan: Record<string, number> }
+}
+
 export type ReclaimRowDto = {
   accountId: string
   /** 목록에서 바로 해제를 누를 수 있게 함께 보낸다 — 함정 22. */

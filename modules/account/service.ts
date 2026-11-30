@@ -22,11 +22,14 @@ import {
   getPersonEmail, getPersonStatus, listAssignablePeople, listJobAssignedSince, listJobRoleNames, listPersonEmails, listPersonJobLabels,
   listPersonJobs, listPersonNames,
 } from '@/modules/directory/reads'
-import { assignChoicesOf, grantBasisOf, jobDefaultSince } from './rules'
+import {
+  SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, assignChoicesOf, filterSoftwareAccounts, grantBasisOf, jobDefaultSince, pickAccountChip,
+} from './rules'
+import { pageRange } from '@/core/domain/page-range'
 import type {
   AccessRecordDto, AccountDto, AccountExportRowDto, AccountRequestKind, AccountRequestStatus, AccountStatus, AssignChoicesDto, AssignResultDto,
   JobDefaultRequestsDto, JobDefaultsDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PersonLicensesDto, PlanDto, ReclaimRowDto,
-  RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareDto, SoftwareType,
+  RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareAccountPageDto, SoftwareDto, SoftwareType,
 } from './dto'
 import { fields, managerFilterOf } from './visibility'
 
@@ -704,6 +707,35 @@ export async function listAccounts(ctx: Ctx, f: AccountFilter = {}, opts: { with
     const job = jobs.get(a.personId)
     return { ...a, ...(email !== undefined ? { personEmail: email } : {}), ...(job ? { personJob: job.jobRoleName } : {}) }
   })
+}
+
+/**
+ * 소프트웨어 상세의 계정 목록 한 쪽(03-decisions 13-64, 리뷰 R-37). 그 소프트웨어의 계정(해제됨 제외)을 `listAccounts` 와 같은
+ * 판정으로 읽어 — 남의 계정을 볼 수 없는 사람에게는 자기 계정만 — 플랜 칩 · 검색으로 거르고 20명씩 나눈다. 공용 계정도 든다.
+ * 거르는 규칙은 `rules.ts`(`filterSoftwareAccounts`)이고, 이름 · 로그인 아이디가 가려진 사람은 그 칸으로 찾을 수 없다.
+ */
+export async function listSoftwareAccountPage(
+  ctx: Ctx,
+  softwareId: string,
+  f: { chip?: string; q?: string; page?: number } = {},
+): Promise<SoftwareAccountPageDto> {
+  const [all, plans] = await Promise.all([
+    listAccounts(ctx, { softwareId }, { withPerson: true }),
+    prisma.licensePlan.findMany({ where: { softwareId }, select: { id: true }, orderBy: { order: 'asc' } }),
+  ])
+  const planIds = plans.map((p) => p.id)
+  const chip = pickAccountChip(f.chip, planIds)
+  const q = (f.q ?? '').trim().slice(0, 100)
+  const picked = filterSoftwareAccounts(all, chip, q)
+  const range = pageRange(picked.length, SOFTWARE_ACCOUNT_PAGE_SIZE, f.page ?? 1)
+  return {
+    rows: picked.slice(range.skip, range.skip + SOFTWARE_ACCOUNT_PAGE_SIZE),
+    total: picked.length,
+    page: range.page,
+    chip,
+    q,
+    counts: accountChipCounts(all, planIds),
+  }
 }
 
 /**
