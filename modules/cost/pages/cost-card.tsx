@@ -16,7 +16,7 @@ export type CostFigure = { label: string; value: string; unit?: string; sub?: st
  * 대시보드 비용 카드(screens.md "대시보드", 시안 `Main.png` · `CostTabs.png`). 비교 기준을 누르면 카드 안만 바뀐다 —
  * 네 보기의 숫자는 처음에 함께 받는다(클라이언트 상태). 원형 그래프는 CSS 로 그린다(06-tech-choices — 차트 라이브러리 없음).
  */
-export function CostCard({ id, title, basis, figures, tabs, users, notes, locale }: {
+export function CostCard({ id, title, basis, figures, tabs, users, notes, locale, empty = d.empty }: {
   /** 소프트웨어 이름 링크의 언어(step-U U-12k) */
   locale: string
   id: string
@@ -26,6 +26,8 @@ export function CostCard({ id, title, basis, figures, tabs, users, notes, locale
   tabs: CostTabDto[]
   users?: { averageKrw: string | null; people: CostPersonDto[] } | null
   notes: string[]
+  /** 줄이 없을 때의 문구 — 기본 "이번 달에 셀 비용이 없습니다."(03-decisions 13-77 — 소프트웨어 카드는 까닭을 말할 수 있다) */
+  empty?: string
 }) {
   const [key, setKey] = useState(tabs[0]?.key)
   const tab = tabs.find((t) => t.key === key) ?? tabs[0]
@@ -69,7 +71,7 @@ export function CostCard({ id, title, basis, figures, tabs, users, notes, locale
 
       {tab ? (
         <div className="cost-card__body" id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${tab.key}`}>
-          {tab.key === 'user' && users ? <UserRank users={users} /> : <Breakdown tab={tab} locale={locale} />}
+          {tab.key === 'user' && users ? <UserRank users={users} empty={empty} /> : <Breakdown tab={tab} locale={locale} empty={empty} />}
         </div>
       ) : null}
 
@@ -81,7 +83,7 @@ export function CostCard({ id, title, basis, figures, tabs, users, notes, locale
 const color = (l: CostLineDto) => (l.tone ? `var(--c${l.tone})` : 'var(--cg)')
 
 /** 원형 그래프 + 목록 */
-function Breakdown({ tab, locale }: { tab: CostTabDto; locale: string }) {
+function Breakdown({ tab, locale, empty }: { tab: CostTabDto; locale: string; empty: string }) {
   const total = tab.lines.reduce((s, l) => s + Number(l.amountKrw), 0)
   let at = 0
   const stops = tab.lines.map((l) => {
@@ -90,7 +92,7 @@ function Breakdown({ tab, locale }: { tab: CostTabDto; locale: string }) {
     return `${color(l)} ${from}% ${at}%`
   })
   const label = tab.lines.map((l) => `${l.label} ${l.percent}%`).join(', ')
-  if (tab.lines.length === 0) return <p className="cost-card__empty">{d.empty}</p>
+  if (tab.lines.length === 0) return <p className="cost-card__empty">{empty}</p>
   return (
     <div className="cost-card__split">
       <div
@@ -131,7 +133,7 @@ function Breakdown({ tab, locale }: { tab: CostTabDto; locale: string }) {
 const TOP_PEOPLE = 5
 
 /** 사용자별 — 1인당 평균과 금액 순위. 다섯 사람 뒤는 펼쳐 본다 */
-function UserRank({ users }: { users: { averageKrw: string | null; people: CostPersonDto[] } }) {
+function UserRank({ users, empty }: { users: { averageKrw: string | null; people: CostPersonDto[] }; empty: string }) {
   const row = (p: CostPersonDto) => (
     <li key={p.rank}>
       <span className="cost-rank__no">{p.rank}</span>
@@ -140,7 +142,7 @@ function UserRank({ users }: { users: { averageKrw: string | null; people: CostP
       <span className="cost-lines__pct">{p.ratio ?? ''}</span>
     </li>
   )
-  if (users.people.length === 0) return <p className="cost-card__empty">{d.empty}</p>
+  if (users.people.length === 0) return <p className="cost-card__empty">{empty}</p>
   return (
     <div className="cost-rank">
       <p className="cost-rank__avg">

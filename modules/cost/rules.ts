@@ -412,6 +412,36 @@ export function softwareOver(contracts: readonly ContractFacts[], months: readon
 }
 
 /**
+ * 그 달에 **걸친** 계약인가 — 월 환산이 들어가는 달(03-decisions 13-78 — 시작 달부터 계약 개월 수만큼, 13-1 · R-34)로 읽는다.
+ * 저장된 행이 있으면 걸친 것이다(손 보정으로 ₩0 으로 고친 달 · 해지로 0 인 달도). 행이 없어도 자동 갱신으로 이어 붙는 달이면 걸친 것이다
+ * (`monthlyAt` 과 같은 규칙).
+ */
+export function coversMonth(c: ContractFacts, period: string): boolean {
+  if (c.accruals.has(period)) return true
+  return !c.terminatedDay && !c.archived && c.autoRenew && period > lastAccrualMonth(c)
+}
+
+/**
+ * 이번 달에 걸친 소프트웨어 계약이 **하나도 없을 때**, 연 비용 기간 안에서 시작하는 계약 가운데 가장 이른 시작일(03-decisions 13-77).
+ * 카드의 빈 칸 문구 "가장 이른 계약은 yyyy/mm/dd 에 시작합니다" 에 쓴다. 걸친 계약이 하나라도 있으면(손 보정 ₩0 포함) `null` —
+ * 그때는 "이번 달에 걸친 계약이 없습니다" 가 틀린 말이다. 일회성 · 자산만 덮는 계약은 소프트웨어 비용에 들지 않으므로 세지 않는다.
+ *
+ * @param months 연 비용 기간 — 이번 달이 첫 달이다(`nextTwelve`)
+ */
+export function nextSoftwareStart(contracts: readonly ContractFacts[], months: readonly string[]): string | null {
+  const thisMonth = months[0]
+  const last = months[months.length - 1]
+  if (!thisMonth || !last) return null
+  const software = contracts.filter((c) => c.cycle !== 'ONETIME' && c.targets.some((t) => t.softwareId))
+  if (software.some((c) => coversMonth(c, thisMonth))) return null
+  const starts = software
+    .filter((c) => monthOf(c.startDay) > thisMonth && monthOf(c.startDay) <= last && softwareOver([c], months) > 0n)
+    .map((c) => c.startDay)
+    .sort()
+  return starts[0] ?? null
+}
+
+/**
  * 임대 · 유지보수 계약의 대상 — "구매가 없음" 에서 뺀다(U7-5 (가)). 해지 · 보관하지 않은 월간 · 연간 계약이 가리키는 자산이다.
  * 임대와 유지보수는 계약에서 가를 칸이 없어 함께 뺀다.
  */

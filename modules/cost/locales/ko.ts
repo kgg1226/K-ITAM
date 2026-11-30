@@ -231,6 +231,8 @@ export const ko = {
     userAll: (n: number) => `전체 ${n}명 모두 보기`,
     seeAll: '모두 보기',
     empty: '이번 달에 셀 비용이 없습니다.',
+    /** 이번 달에 걸친 계약이 없고 연 비용 기간 안에 시작하는 계약이 있을 때(03-decisions 13-77). 날짜는 부르는 쪽이 `showDate` 로 */
+    emptyNext: (day: string) => `이번 달에 걸친 계약이 없습니다. 가장 이른 계약은 ${day} 에 시작합니다.`,
     hwEmpty: '보유 자산이 없습니다.',
     donut: (label: string) => `${label} 비율`,
     purchaseTitle: '구매 정보',
