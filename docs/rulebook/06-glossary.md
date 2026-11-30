@@ -435,6 +435,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `typeChanged` | 종류 바뀜 |
 | `unchangedCount` | 그대로인 건수 |
 | `unitPrice` | 단가 |
+| `unitPriceMonths` | 단가 기준(개월) |
 | `updatedCount` | 편집 건수 |
 | `uploadedAt` | 올린 시각 |
 | `uploadedBy` | 올린 사람 |

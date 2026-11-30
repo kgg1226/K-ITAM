@@ -374,7 +374,7 @@ id, name, vendor, type(saas / internal / package), note?, **managerId?**, **mana
 
 ### license_plan — 라이선스 플랜
 
-id, softwareId, name, seatTotal, unitPrice, currency, order, version
+id, softwareId, name, seatTotal, unitPrice, unitPriceMonths, currency, order, version
 
 Figma 의 뷰어·데브·풀, MS 365 의 E3·E5 처럼 한 소프트웨어 아래 플랜이 여럿일 때 쓴다.
 
@@ -383,6 +383,8 @@ Figma 의 뷰어·데브·풀, MS 365 의 E3·E5 처럼 한 소프트웨어 아�
 `seatTotal` 이 **null 이면 좌석 상한이 없다**(뷰어처럼 무제한·무료). `0` 은 "좌석을 다 뺐다" 로 뜻이 다르다. 상한이 없으면 화면에 바를 그리지 않고 이용자 수만 적는다.
 
 `(id, softwareId)` 에 유니크를 둔다. 계정이 **같은 소프트웨어의** 플랜만 가리키도록 복합 외래키를 받쳐 주기 위한 것이다.
+
+`unitPriceMonths` 는 **단가 기준 — 그 단가가 몇 달 치인가**다(2026-11-30, 03-decisions 13-66 · 리뷰 R-37). 월 1 · 분기 3 · 반기 6 · 연 12 · 2년 ~ 10년은 24 ~ 120(12 의 배수) 가운데 하나다(CHECK `license_plan_unit_price_months_valid`). **월 단가 = `unitPrice ÷ unitPriceMonths`** — 셈은 `core/domain/plan-price.ts` 한 곳이다. 단가와 짝이다 — 단가가 비면 함께 비우고, 단가가 있으면 반드시 있다(CHECK `license_plan_unit_price_months_paired`). 월 · 연 · 기타를 글자로 두지 않고 개월 수로 둔다 — 셈할 때마다 다시 바꾸지 않게. 이미 있던 플랜의 단가는 기준 없는 참고값이었으므로 마이그레이션(`20261130090000_plan_unit_price_months`)이 **월(1)** 로 채웠다. 이 값으로 비용을 세는 것은 R-38 이다(03-decisions 13-74) — 그 전까지 비용은 계약 금액만 센다.
 
 ### software_account — 계정 · ISMS-P 2.5.1 · 2.5.6 · 2.2.5
 
