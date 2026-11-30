@@ -53,9 +53,10 @@ export default async function DashSoftware({ ctx, locale }: PanelProps) {
 function MonthShare({ t, locale }: { t: NonNullable<SoftwareCardDto['thisMonth']>; locale: string }) {
   const cols = d.monthCols
   return (
-    <section className="month-share" aria-labelledby="month-share-title">
+    <div className="month-share">
       <h3 id="month-share-title" className="month-share__title">{d.monthTitle}</h3>
-      <div className="month-share__scroll" role="region" aria-label={d.monthTitle} tabIndex={0}>
+      {/* 좁은 화면에서는 이 칸 안에서만 가로로 민다 — 키보드로도 밀 수 있게 초점을 받고, 제목으로 이름을 단다(Modern Web Guidance responsive-table) */}
+      <div className="month-share__scroll" role="region" aria-labelledby="month-share-title" tabIndex={0}>
         <table className="month-share__table">
           <thead>
             <tr>
@@ -79,6 +80,6 @@ function MonthShare({ t, locale }: { t: NonNullable<SoftwareCardDto['thisMonth']
       </div>
       {t.more > 0 && <p className="month-share__more"><Link href={`/${locale}/costs`}>{d.monthMore(t.more)}</Link></p>}
       <p className="month-share__sum">{d.monthSum(won(t.sumKrw))}</p>
-    </section>
+    </div>
   )
 }
