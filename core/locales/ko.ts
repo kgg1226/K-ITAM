@@ -148,8 +148,8 @@ export const common = {
     GRADE_CHANGE: '등급 변경', ATTR_CHANGE: '속성 변경', FIELD_CHANGE: '정보 수정', ASSET_NO_CHANGE: '자산번호 변경', MANAGER_CHANGE: '관리 책임자 변경',
     IMPORT_UPDATE: 'CSV 가져오기 수정', REVERT: '되돌리기',
   } as Record<string, string>,
-  /** 변경 이력의 동작. 화면의 말은 06-glossary 의 "상태값" 표와 같다(생성 · 편집 · 삭제). */
-  changeAction: { CREATE: '생성', UPDATE: '편집', DELETE: '삭제' } as Record<string, string>,
+  /** 변경 이력의 동작. 화면의 말은 06-glossary 의 "상태값" 표와 같다(생성 · 수정 · 삭제). */
+  changeAction: { CREATE: '생성', UPDATE: '수정', DELETE: '삭제' } as Record<string, string>,
   /**
    * 알림 종류의 화면 말(03-flows 17 의 표). 알림함 · 받는 계정 정하기 · Slack 글이 같은 말을 쓴다.
    * 정본은 03-flows 17 이고 tests/app 이 그 표와 맞댄다.

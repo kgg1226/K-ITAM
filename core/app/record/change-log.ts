@@ -7,7 +7,7 @@ import { canReadChangeLog } from '@/core/domain/auth/policy'
 import { Forbidden, Invalid } from '@/core/domain/errors'
 import { SEED_ACTOR, actorLabeler, actorPersonIds } from '@/core/app/account/names'
 import { kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
-import { changeEntityWord, changeTypeWord } from '@/core/domain/change-words'
+import { changeEntityWord, changeTypeDetail, changeTypeWord } from '@/core/domain/change-words'
 import { viewChange, type ChangeItem, type ChangeSummary } from '@/core/domain/change-diff'
 
 export type ChangeAction = 'CREATE' | 'UPDATE' | 'DELETE'
@@ -292,10 +292,11 @@ export async function getChange(ctx: Ctx, id: string): Promise<ChangeDetailDto |
 // ── 즉시 내보내기의 변경 이력 파일(03-flows 15 "즉시 내보내기", 03-decisions 13-31) ──────────
 
 /**
- * 변경 이력 파일의 칸. 작업명은 화면과 같은 말(06-glossary "변경 이력의 작업명"), 코드 칸은 감사용 영문 코드 그대로 — 둘 다 남긴다.
+ * 변경 이력 파일의 칸. 작업명은 화면과 같은 열 가지(06-glossary "변경 이력의 작업명", 13-100), **내용**은 이벤트의 고유한 말(해지 · 퇴사 처리 …,
+ * 없으면 빈 칸 — 증적 2.9.4 에서 무엇을 했는지 잃지 않게), 코드 칸은 감사용 영문 코드 그대로 — 셋 다 남긴다. 내용은 정해진 말이라 가림과 상관없다.
  * 가림을 켜면 `MASK_DROPPED` 세 칸을 통째로 뺀다 — 라벨과 전 · 후 값에는 이름 · 이메일이 정해진 자리 없이 들어 있어 가릴 수 없다.
  */
-export const CHANGE_EXPORT_HEADER = ['시각', '작업명', '코드', '대상 종류', '대상', '동작', '수행자', '출처', '변경 전', '변경 후'] as const
+export const CHANGE_EXPORT_HEADER = ['시각', '작업명', '내용', '코드', '대상 종류', '대상', '동작', '수행자', '출처', '변경 전', '변경 후'] as const
 const MASK_DROPPED: ReadonlySet<string> = new Set(['대상', '변경 전', '변경 후'])
 
 export type ChangeExportFile = {
@@ -330,7 +331,7 @@ export async function listChangesForExport(
   return {
     header: pick(CHANGE_EXPORT_HEADER),
     rows: rows.map((r) => pick([
-      kstStamp(r.at), changeTypeWord(r.type), r.type, changeEntityWord(r.entity), text(r.label),
+      kstStamp(r.at), changeTypeWord(r.type), changeTypeDetail(r.type), r.type, changeEntityWord(r.entity), text(r.label),
       r.action, actorOf(actor, r), r.source, text(r.before), text(r.after),
     ])),
     dropped: opts.mask ? CHANGE_EXPORT_HEADER.filter((h) => MASK_DROPPED.has(h)) : [],
