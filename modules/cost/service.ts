@@ -1256,6 +1256,8 @@ export async function getTargetCosts(
   ctx: Ctx,
   targetIds: string[],
   period = monthOf(kstToday()),
+  /** 오늘(한국 날짜) — 그 달이 지난 달인지(달별 줄) 이번 달인지(지금 값) 가른다. 시험이 날을 고정한다 */
+  today = kstToday(),
 ): Promise<Map<string, TargetCostDto>> {
   requireAmount(ctx)
   const out = new Map<string, TargetCostDto>()
@@ -1277,7 +1279,6 @@ export async function getTargetCosts(
     },
   })
 
-  const today = kstToday()
   // 플랜 단가로 세는 비용(03-flows 13, 리뷰 R-38) — 이 소프트웨어들의 단가 플랜. 덮인 계약은 그 달 금액을 세지 않는다(13-122)
   const pcs = await planCosts(ctx, period, period, targetIds, today)
   const look = coverageLook(pcs, today)

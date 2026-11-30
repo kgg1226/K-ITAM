@@ -278,7 +278,8 @@ export async function listSoftwareHits(ctx: Ctx, q: string, limit: number): Prom
   const ci = { contains: q, mode: 'insensitive' as const }
   const rows = await prisma.software.findMany({
     where: { OR: [{ name: ci }, { vendor: ci }] },
-    select: { id: true, name: true, vendor: true, _count: { select: { plans: true } } },
+    // 플랜 수에 기본 플랜은 세지 않는다(03-decisions 13-123 — 플랜을 따로 두지 않은 소프트웨어는 "플랜 0개")
+    select: { id: true, name: true, vendor: true, _count: { select: { plans: { where: { isDefault: false } } } } },
     orderBy: { name: 'asc' },
     take: limit,
   })
@@ -562,16 +563,16 @@ function requirePlanPriceWrite(ctx: Ctx, writesPrice: boolean) {
 }
 
 /**
- * 기본 플랜의 계정을 새 플랜으로 옮긴다(03-decisions 13-123). 계정마다 `ACCOUNT_UPDATE` 한 줄 — 플랜을 바꾼 것과 같다.
- * 옮긴 뒤 기본 플랜이 비고 지난 달 비용 기록이 없으면 기본 플랜을 지운다(`PLAN_DELETE`) — 이름 없는 빈 줄이 플랜 요약 표에 남지 않게.
+ * 이름 있는 플랜을 더할 때 기본 플랜을 걷는다(03-decisions 13-123). `move` 면 기본 플랜의 계정을 새 플랜으로 옮긴다 — 계정마다 `ACCOUNT_UPDATE`
+ * 한 줄(플랜을 바꾼 것과 같다). 그 뒤 기본 플랜이 비고 지난 달 비용 기록이 없으면 지운다(`PLAN_DELETE`) — 빈 "기본 플랜" 줄이 플랜 요약 표에 남지 않게.
  * 지난 달 기록이 있으면 남긴다(13-121 ③). 남은 기본 플랜의 id 를 돌려준다(이 달 줄을 고쳐 쓰게).
  */
-async function moveDefaultAccounts(
-  tx: Prisma.TransactionClient, ctx: Ctx, softwareId: string, toPlanId: string, label: string,
+async function retireDefaultPlan(
+  tx: Prisma.TransactionClient, ctx: Ctx, softwareId: string, toPlanId: string, label: string, move: boolean,
 ): Promise<{ defaultPlanId: string | null }> {
   const def = await tx.licensePlan.findFirst({ where: { softwareId, isDefault: true }, include: { software: { select: { name: true } } } })
   if (!def || def.id === toPlanId) return { defaultPlanId: null }
-  const accounts = await tx.softwareAccount.findMany({ where: { planId: def.id } })
+  const accounts = move ? await tx.softwareAccount.findMany({ where: { planId: def.id } }) : []
   for (const a of accounts) {
     await tx.softwareAccount.update({ where: { id: a.id }, data: { planId: toPlanId, version: { increment: 1 } } })
     await writeChangeLog(tx, ctx, {
@@ -580,9 +581,15 @@ async function moveDefaultAccounts(
     })
   }
   const period = monthOfDay(kstToday())
-  const past = await tx.planSeatMonth.count({ where: { planId: def.id, period: { lt: period } } })
-  if (past > 0) return { defaultPlanId: def.id }
+  const [left, past] = await Promise.all([
+    tx.softwareAccount.count({ where: { planId: def.id } }),
+    tx.planSeatMonth.count({ where: { planId: def.id, period: { lt: period } } }),
+  ])
+  if (left > 0 || past > 0) return { defaultPlanId: def.id }
   await tx.planSeatMonth.deleteMany({ where: { planId: def.id, period } })
+  // 직무 기본 라이선스 · 요청이 가리키면 외래 키가 막는다 — 그때는 남긴다(지우지 못하는 것이 잃는 것보다 낫다)
+  const refs = await Promise.all([tx.jobDefaultPlan.count({ where: { planId: def.id } }), tx.accountRequest.count({ where: { planId: def.id } })])
+  if (refs[0] + refs[1] > 0) return { defaultPlanId: def.id }
   await tx.licensePlan.delete({ where: { id: def.id } })
   await writeChangeLog(tx, ctx, {
     entity: 'license_plan', entityId: def.id, type: 'PLAN_DELETE', label: `${def.software.name} · ${def.name}`, action: 'DELETE', before: def,
@@ -618,10 +625,11 @@ export async function createPlan(ctx: Ctx, input: PlanInput): Promise<{ id: stri
         entity: 'license_plan', entityId: row.id, type: 'PLAN_CREATE',
         label: `${sw.name} · ${row.name}`, action: 'CREATE', after: row,
       })
-      // 기본 플랜의 계정을 이 플랜으로 옮긴다(03-decisions 13-123, screens "플랜을 처음 더하면 … 옮길까요?") — 고른 때만
-      const moved = input.moveDefaultAccounts ? await moveDefaultAccounts(tx, ctx, input.softwareId, row.id, `${sw.name} · ${row.name}`) : null
-      // 단가 플랜이면 이 달 줄(13-121 ①). 옮겼으면 기본 플랜의 줄도 고쳐 쓴다
-      await recordPlanMonths(tx, [row.id, moved?.defaultPlanId])
+      // 이름 있는 플랜을 더하면 기본 플랜을 걷는다(03-decisions 13-123, screens "플랜을 처음 더하면 … 옮길까요?") — 옮기기를 고르면
+      // 계정을 이 플랜으로 옮기고, 기본 플랜이 비고 지난 달 비용 기록이 없으면 지운다. 계정이 남으면(옮기지 않음) 기본 플랜도 남는다
+      const moved = await retireDefaultPlan(tx, ctx, input.softwareId, row.id, `${sw.name} · ${row.name}`, input.moveDefaultAccounts ?? false)
+      // 단가 플랜이면 이 달 줄(13-121 ①). 기본 플랜이 남았으면 그 줄도 고쳐 쓴다
+      await recordPlanMonths(tx, [row.id, moved.defaultPlanId])
       return { id: row.id }
     })
   } catch (e) {
