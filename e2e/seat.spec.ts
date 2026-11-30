@@ -20,14 +20,14 @@ test('좌석 토글은 집계를 바꾸고 관리자 토글은 바꾸지 않는�
   await expect(page.locator('table.accounts input[aria-label="관리자"]')).toHaveCount(0)
   await expect(page.locator('table.accounts select')).toHaveCount(0)
 
-  // 좌석 집계는 개요 탭의 플랜 묶음, 계정 표는 계정 탭(처음 탭)이다(03-decisions 13-34)
+  // 좌석 집계는 계정 탭(처음 탭)의 플랜 요약 표, 계정 표는 그 아래 목록 하나다(03-decisions 13-54 · 13-64)
   const seatOf = async () => {
-    await page.goto(`${detail}?tab=overview`)
-    const plan = page.locator('.plans__row').filter({ hasText: SEAT_PLAN })
-    return ((await plan.locator('.plans__seat .num').textContent()) ?? '').trim()
+    await page.goto(detail)
+    const plan = page.locator('.plan-summary tbody tr').filter({ hasText: SEAT_PLAN })
+    return ((await plan.locator('.plan-summary__seat .num').textContent()) ?? '').trim()
   }
-  /** 상한 있는 플랜(SEAT_PLAN)의 묶음 — 상세의 계정 표는 플랜별로 나눈다 */
-  const group = () => page.locator('table.accounts tbody').filter({ has: page.locator('tr.accounts__group', { hasText: SEAT_PLAN }) })
+  /** 계정 표 — 목록 하나다. 상한 있는 플랜(SEAT_PLAN)의 줄은 "플랜" 열로 가린다 */
+  const group = () => page.locator('table.accounts tbody')
 
   const before = await seatOf()
   await page.goto(detail)
@@ -35,7 +35,7 @@ test('좌석 토글은 집계를 바꾸고 관리자 토글은 바꾸지 않는�
    * 좌석을 쓰는 행을 고르고 **사람으로 기억한다.** `:checked` 로 매번 다시 찾으면 좌석을 끈 뒤에는
    * 그 행이 걸리지 않아 되돌리기가 조용히 다른 행에 걸린다. 한 플랜에 같은 사람의 계정은 하나다.
    */
-  const first = group().locator('tr').filter({ has: page.locator('input[aria-label="좌석"]:checked') }).first()
+  const first = group().locator('tr').filter({ hasText: SEAT_PLAN }).filter({ has: page.locator('input[aria-label="좌석"]:checked') }).first()
   await expect(first, '좌석을 쓰는 행이 없다').toBeVisible()
   // 사용자 칸에는 이메일 · 꼬리표도 붙으므로 이름만 읽는다(13-36)
   const who = ((await first.locator('.accounts__name').textContent()) ?? '').trim()

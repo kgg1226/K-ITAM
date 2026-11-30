@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { assignChoicesOf } from './rules'
+import {
+  CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, accountPool, assignChoicesOf, filterSoftwareAccounts,
+  livePicks, outsideJobRoles, pickAccountChip, pickByJobRole, planBody,
+} from './rules'
 
 type P = Parameters<typeof assignChoicesOf>[0][number]
 const person = (id: string, status: P['status'], jobRoleId: string | null, jobRoleName: string | null = null): P => ({
@@ -59,5 +62,148 @@ describe('직무로 고르기 — 직무를 그룹으로 쓴다(03-flows 10 "여
   it('이메일은 담지 않는다 — 고르는 데 이름이면 된다(절대 규칙 2)', () => {
     const c = assignChoicesOf([{ ...person('a', 'ACTIVE', null), email: 'x@example.invalid' } as P])
     expect(Object.keys(c.people[0]).sort()).toEqual(['id', 'name'])
+  })
+})
+
+describe('소프트웨어 상세의 계정 목록 — 플랜 칩 · 검색(03-decisions 13-64, 리뷰 R-37)', () => {
+  const row = (id: string, planId: string | null, name: string | null, loginId: string | null, shared = false) => ({
+    id, planId, isShared: shared, personName: shared ? null : name, sharedAccountResponsibleName: shared ? name : null, loginId,
+  })
+  const rows = [
+    row('a1', 'pro', '김지원', 'jiwon@example.com'),
+    row('a2', 'pro', '이서연', 'Seoyeon@example.com'),
+    row('a3', 'org', '정하준', null),
+    row('a4', null, '관리 담당', 'root'),
+    row('a5', 'pro', '박책임', 'design-shared', true),
+  ]
+  const plans = ['pro', 'org', 'starter']
+
+  it('20명씩 나눈다', () => {
+    expect(SOFTWARE_ACCOUNT_PAGE_SIZE).toBe(20)
+  })
+
+  it('칩은 겹치지 않는다 — 공용은 플랜이 있어도 "공용" 에만, 계정 없는 플랜은 0, 합이 전체', () => {
+    const c = accountChipCounts(rows, plans)
+    expect(c).toEqual({ all: 5, shared: 1, noPlan: 1, byPlan: { pro: 2, org: 1, starter: 0 } })
+    expect(c.shared + c.noPlan + Object.values(c.byPlan).reduce((s, n) => s + n, 0)).toBe(c.all)
+  })
+
+  it('주소의 칩 — 이 소프트웨어의 플랜 · shared · none 만 받고 그 밖은 전체', () => {
+    expect(pickAccountChip('pro', plans)).toBe('pro')
+    expect(pickAccountChip(CHIP_SHARED, plans)).toBe(CHIP_SHARED)
+    expect(pickAccountChip(CHIP_NO_PLAN, plans)).toBe(CHIP_NO_PLAN)
+    for (const v of [undefined, '', 'other-plan', 'ALL']) expect(pickAccountChip(v, plans)).toBe(CHIP_ALL)
+  })
+
+  it('칩으로 거른다 — 플랜 칩은 그 플랜의 개인 계정만', () => {
+    const ids = (chip: string, q = '') => filterSoftwareAccounts(rows, chip, q).map((r) => r.id)
+    expect(ids(CHIP_ALL)).toEqual(['a1', 'a2', 'a3', 'a4', 'a5'])
+    expect(ids('pro')).toEqual(['a1', 'a2'])
+    expect(ids('starter')).toEqual([])
+    expect(ids(CHIP_NO_PLAN)).toEqual(['a4'])
+    expect(ids(CHIP_SHARED)).toEqual(['a5'])
+  })
+
+  it('검색 — 이름 · 로그인 아이디에 대소문자 없이, 공용 계정은 관리 책임자 이름. 칩과 함께 걸린다', () => {
+    const ids = (chip: string, q: string) => filterSoftwareAccounts(rows, chip, q).map((r) => r.id)
+    expect(ids(CHIP_ALL, '서연')).toEqual(['a2'])
+    expect(ids(CHIP_ALL, 'SEOYEON')).toEqual(['a2'])
+    expect(ids(CHIP_ALL, 'example.com')).toEqual(['a1', 'a2'])
+    expect(ids(CHIP_ALL, '박책임')).toEqual(['a5'])
+    expect(ids(CHIP_ALL, 'shared')).toEqual(['a5'])
+    expect(ids('org', '지원')).toEqual([])
+    expect(ids(CHIP_ALL, '   ')).toHaveLength(5)
+  })
+
+  it('가려져 오지 않은 이름 · 로그인 아이디로는 찾아지지 않는다', () => {
+    const hidden = [{ id: 'h', planId: 'pro', isShared: false, personName: null, sharedAccountResponsibleName: null }]
+    expect(filterSoftwareAccounts(hidden, CHIP_ALL, '김')).toEqual([])
+    expect(filterSoftwareAccounts(hidden, CHIP_ALL, '')).toHaveLength(1)
+  })
+})
+
+describe('쪽을 넘는 선택 · 직무로 고르기 — 가벼운 목록(03-decisions 13-82, 리뷰 R-37)', () => {
+  // 화면이 받는 계정 줄에는 이름 · 로그인 아이디 · 이메일이 함께 있다 — 가벼운 목록으로는 따라가지 않아야 한다
+  const full = (id: string, personId: string | null, planId: string | null, o: { shared?: boolean; status?: string } = {}) => ({
+    id, personId, planId, version: 3, isShared: o.shared ?? false, status: o.status ?? 'ACTIVE',
+    personName: '김지원', personEmail: 'jiwon@example.com', loginId: 'jiwon@example.com', sharedAccountResponsibleName: null,
+  })
+  const rows = [
+    full('a1', 'p1', 'pro'),
+    full('a2', 'p2', 'pro'),
+    full('a3', 'p1', 'org'), // 한 사람이 계정 둘
+    full('a4', 'p3', null),
+    full('a5', null, 'pro', { shared: true }),
+    full('a6', 'p4', 'pro', { status: 'RELEASED' }),
+    full('a7', 'p5', 'pro', { status: 'SUSPENDED' }),
+  ]
+
+  it('고를 수 있는 계정만 — 공용 · 해제된 계정은 빠지고, 비활성 계정은 든다(표의 체크칸과 같은 판정)', () => {
+    expect(accountPool(rows).map((a) => a.id)).toEqual(['a1', 'a2', 'a3', 'a4', 'a7'])
+  })
+
+  it('네 칸만 옮긴다 — 이름 · 로그인 아이디 · 이메일이 따라가지 않는다', () => {
+    for (const a of accountPool(rows)) expect(Object.keys(a).sort()).toEqual(['id', 'personId', 'planId', 'version'])
+    expect(JSON.stringify(accountPool(rows))).not.toMatch(/김지원|example\.com/)
+    expect(accountPool(rows)[0]).toEqual({ id: 'a1', personId: 'p1', planId: 'pro', version: 3 })
+  })
+
+  it('직무로 고르기 — 그 직무 재직자의 계정 전부(한 사람의 계정 둘 다), 재직자가 아닌 사람의 계정은 빠진다', () => {
+    const pool = accountPool(rows)
+    expect(pickByJobRole(pool, ['p1', 'p3'])).toEqual(['a1', 'a3', 'a4'])
+    expect(pickByJobRole(pool, ['p4'])).toEqual([]) // 해제된 계정뿐인 사람
+    expect(pickByJobRole(pool, [])).toEqual([])
+  })
+
+  it('직무로 고를 수 없는 계정 수 — 어느 직무의 재직자도 아닌 사람의 계정', () => {
+    const pool = accountPool(rows)
+    expect(outsideJobRoles(pool, [{ activePersonIds: ['p1'] }, { activePersonIds: ['p2', 'p1'] }])).toBe(2) // a4(p3) · a7(p5)
+    expect(outsideJobRoles(pool, [])).toBe(5)
+  })
+
+  it('고른 것 가운데 지금 목록에 있는 것만 — 다른 쪽의 것은 따로 세고, 목록에서 빠진 계정은 떨어진다', () => {
+    const pool = accountPool(rows)
+    // 지금 쪽에 a1 · a2 가 보인다. a3 · a4 는 다른 쪽, a9 는 그사이 해제돼 목록에 없다
+    expect(livePicks(['a3', 'a1', 'a9', 'a4'], pool, ['a1', 'a2'])).toEqual({ ids: ['a3', 'a1', 'a4'], elsewhere: 2 })
+    expect(livePicks(['a1'], pool, ['a1', 'a2'])).toEqual({ ids: ['a1'], elsewhere: 0 })
+    expect(livePicks([], pool, ['a1'])).toEqual({ ids: [], elsewhere: 0 })
+  })
+
+  it('가벼운 목록이 없는 표(계정 관리)는 지금 표의 줄이 전부다 — 다른 쪽이 없다', () => {
+    expect(livePicks(['a1', 'a6', 'zz'], rows, rows.map((r) => r.id))).toEqual({ ids: ['a1', 'a6'], elsewhere: 0 })
+  })
+})
+
+describe('플랜 칸이 보내는 본문 — 좌석 상한 · 단가와 단가 기준의 짝(리뷰 R-37)', () => {
+  const f = { name: ' Enterprise ', seatTotal: '5', unitPrice: '270000', currency: 'KRW', unitPriceMonths: 3 }
+
+  it('좌석 상한을 비우면 null(무제한) — 0 과 다르다', () => {
+    expect(planBody({ ...f, seatTotal: '' }, { showPrice: true, editing: false }).seatTotal).toBeNull()
+    expect(planBody({ ...f, seatTotal: '0' }, { showPrice: true, editing: false }).seatTotal).toBe(0)
+  })
+
+  it('단가가 있으면 통화 · 단가 기준을 함께 보낸다', () => {
+    expect(planBody(f, { showPrice: true, editing: false })).toEqual({
+      name: 'Enterprise', seatTotal: 5, unitPrice: '270000', currency: 'KRW', unitPriceMonths: 3,
+    })
+  })
+
+  it('단가를 비우면 통화 · 단가 기준도 비운다 — 짝이다', () => {
+    expect(planBody({ ...f, unitPrice: '  ' }, { showPrice: true, editing: true })).toEqual({
+      name: 'Enterprise', seatTotal: 5, unitPrice: null, currency: null, unitPriceMonths: null,
+    })
+  })
+
+  it('단가 칸이 숨김인 사람이 고칠 때는 단가 칸들을 보내지 않는다 — 볼 수 없는 단가를 지우지 않게', () => {
+    const body = planBody({ ...f, unitPrice: '', currency: 'KRW' }, { showPrice: false, editing: true })
+    expect(body).toEqual({ name: 'Enterprise', seatTotal: 5 })
+    expect('unitPrice' in body).toBe(false)
+    expect('unitPriceMonths' in body).toBe(false)
+  })
+
+  it('단가 칸이 숨김인 사람이 새로 만들 때는 api 가 요구하는 칸을 null 로 보낸다', () => {
+    expect(planBody({ ...f, unitPrice: '' }, { showPrice: false, editing: false })).toEqual({
+      name: 'Enterprise', seatTotal: 5, unitPrice: null, currency: null,
+    })
   })
 })

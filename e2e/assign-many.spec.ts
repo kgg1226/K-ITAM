@@ -40,12 +40,12 @@ async function softwareWithPlan(page: Page, name: string, plan: string) {
   await page.locator('.software__table tbody tr').filter({ hasText: name }).locator('.software__name a').click()
   await page.waitForURL(/\/ko\/software\/[0-9a-f-]{36}$/)
   const detail = page.url()
-  // 플랜 묶음은 개요 탭(03-decisions 13-34 — 처음 열면 계정 탭)
-  await page.goto(`${detail}?tab=overview`)
-  await page.click('.costs__block:has-text("플랜") button:has-text("추가")')
+  // 플랜 추가는 계정 탭(처음 탭)의 단추 줄 — 오른쪽 영역에 칸이 열린다(03-decisions 13-54 · 13-64)
+  await page.goto(detail)
+  await page.getByRole('link', { name: '플랜 추가' }).click()
   await page.fill('#plan-name', plan)
-  await page.click('.inline-form button:has-text("저장")')
-  await expect(page.locator('.plans__row').filter({ hasText: plan })).toHaveCount(1)
+  await page.click('.plan-form button:has-text("플랜 만들기")')
+  await expect(page.locator('.plan-summary tbody tr').filter({ hasText: plan })).toHaveCount(1)
   return detail
 }
 

@@ -7,6 +7,7 @@ import {
   canRequestAccount, canReadSoftware, canSeeField,
 } from '@/core/domain/auth/policy'
 import { kstDayOf, kstToday } from '@/core/domain/day'
+import { PRICE_BASIS_DEFAULT, isPriceBasisMonths } from '@/core/domain/plan-price'
 import { readJobDefaultRequestsFrom, saveJobDefaultRequests } from '@/core/app/settings/module-setting'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { listOwnChanges, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
@@ -21,11 +22,14 @@ import {
   getPersonEmail, getPersonStatus, listAssignablePeople, listJobAssignedSince, listJobRoleNames, listPersonEmails, listPersonJobLabels,
   listPersonJobs, listPersonNames,
 } from '@/modules/directory/reads'
-import { assignChoicesOf, grantBasisOf, jobDefaultSince } from './rules'
+import {
+  SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, accountPool, assignChoicesOf, filterSoftwareAccounts, grantBasisOf, jobDefaultSince, pickAccountChip,
+} from './rules'
+import { pageRange } from '@/core/domain/page-range'
 import type {
   AccessRecordDto, AccountDto, AccountExportRowDto, AccountRequestKind, AccountRequestStatus, AccountStatus, AssignChoicesDto, AssignResultDto,
   JobDefaultRequestsDto, JobDefaultsDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PersonLicensesDto, PlanDto, ReclaimRowDto,
-  RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareDto, SoftwareType,
+  RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareAccountPageDto, SoftwareDto, SoftwareType,
 } from './dto'
 import { fields, managerFilterOf } from './visibility'
 
@@ -130,7 +134,7 @@ function toPlanDto(
     ...(canSeeField(ctx, fields.seats)
       ? { seatTotal: p.seatTotal, used: n.used, members: n.members, over: overOf(p.seatTotal, n.used) }
       : {}),
-    ...(canSeeField(ctx, fields.planPrice) ? { unitPrice: money(p.unitPrice) } : {}),
+    ...(canSeeField(ctx, fields.planPrice) ? { unitPrice: money(p.unitPrice), unitPriceMonths: p.unitPriceMonths } : {}),
     currency: p.currency,
     order: p.order,
   }
@@ -172,6 +176,8 @@ function managerPart(ctx: Ctx, r: ManagerRow): Pick<SoftwareDto, 'manager' | 'ma
     manage: canManageAccountOf(ctx, r),
     assignManager: canAssignManager(ctx),
     acceptManager: canAcceptManager(ctx, r),
+    // 플랜 단가 칸(`software.planPrice`)이 이 사람에게 보이는가 — 플랜이 하나도 없어도 플랜 추가 칸이 단가를 물을지 안다
+    seePlanPrice: canSeeField(ctx, fields.planPrice),
   }
   // 이관을 받을 본인에게는 이름이 숨김이어도 이관 대기를 보인다 — 자기에게 온 요청이다
   if (!canSeeField(ctx, fields.manager, r) && !can.acceptManager) return { can }
@@ -396,11 +402,25 @@ export type PlanInput = {
   /** null 이면 좌석 상한이 없다. 0 과 뜻이 다르다. */
   seatTotal: number | null
   unitPrice: string | null
+  /**
+   * 단가 기준 — 그 단가가 몇 달 치인가(03-flows 10 "플랜 단가와 단가 기준", 03-decisions 13-66). 단가를 적고 이것을 비우면 월(1)이다.
+   * 단가가 없으면 함께 비운다 — 보내도 버린다.
+   */
+  unitPriceMonths?: number | null
   currency: string | null
   order?: number
 }
 
-function assertPlan(input: Pick<PlanInput, 'seatTotal' | 'unitPrice' | 'currency'>) {
+/** 저장할 단가 기준 — 단가가 없으면 없고, 있으면 보낸 값 · 지금 값 · 월(1) 순서다. 단가와 짝이다(CHECK). */
+function priceMonthsOf(unitPrice: string | null, given: number | null | undefined, current: number | null = null): number | null {
+  if (unitPrice === null) return null
+  return given ?? current ?? PRICE_BASIS_DEFAULT
+}
+
+function assertPlan(input: Pick<PlanInput, 'seatTotal' | 'unitPrice' | 'currency'> & { unitPriceMonths: number | null }) {
+  if (input.unitPriceMonths !== null && !isPriceBasisMonths(input.unitPriceMonths)) {
+    throw new Invalid('단가 기준은 월 · 분기 · 반기 · 연 · 2년 ~ 10년 가운데 하나여야 합니다.')
+  }
   if (input.seatTotal !== null && (!Number.isInteger(input.seatTotal) || input.seatTotal < 0)) {
     throw new Invalid('좌석 수는 0 이상의 정수이거나 비어 있어야 합니다.')
   }
@@ -415,11 +435,23 @@ function assertPlan(input: Pick<PlanInput, 'seatTotal' | 'unitPrice' | 'currency
   }
 }
 
+/**
+ * **숨긴 칸은 쓰지도 못한다**(07-permissions "숨긴 칸은 쓰기도 막는다", 03-decisions 13-85). 플랜 단가(`software.planPrice`)가 이
+ * 사람에게 숨김인데 요청이 단가 · 단가 기준 · 통화를 고치려 하면 거절한다 — 권한 없음과 같은 답. 쓰기가 읽기를 우회하지 않게.
+ * 그 칸을 싣지 않은 요청(이름 · 좌석 상한만)은 그대로 받는다.
+ */
+function requirePlanPriceWrite(ctx: Ctx, writesPrice: boolean) {
+  if (writesPrice && !canSeeField(ctx, fields.planPrice)) throw new Forbidden()
+}
+
 export async function createPlan(ctx: Ctx, input: PlanInput): Promise<{ id: string }> {
   requireManage(ctx)
+  // 만들 때는 api 가 단가 · 통화 칸을 요구한다 — 빈 값(`null`)은 "단가 없음" 이라 숨김인 사람도 보낼 수 있다. 값이 있으면 쓰기다
+  requirePlanPriceWrite(ctx, input.unitPrice != null || input.unitPriceMonths != null || input.currency != null)
   const name = input.name.trim()
   if (!name) throw new Invalid('플랜 이름을 입력해야 합니다.')
-  assertPlan(input)
+  const unitPriceMonths = priceMonthsOf(input.unitPrice, input.unitPriceMonths)
+  assertPlan({ ...input, unitPriceMonths })
 
   try {
     return await prisma.$transaction(async (tx) => {
@@ -431,6 +463,7 @@ export async function createPlan(ctx: Ctx, input: PlanInput): Promise<{ id: stri
           softwareId: input.softwareId, name,
           seatTotal: input.seatTotal,
           unitPrice: input.unitPrice,
+          unitPriceMonths,
           currency: input.currency,
           order: input.order ?? 0,
         },
@@ -452,6 +485,8 @@ export async function updatePlan(
   input: Omit<Partial<PlanInput>, 'softwareId'> & { id: string; version: number },
 ): Promise<void> {
   requireManage(ctx)
+  // 고칠 때는 칸을 실은 것 자체가 쓰기다 — 빈 값(`null`)은 단가를 지운다. 볼 수 없는 단가를 지우는 것도 막는다
+  requirePlanPriceWrite(ctx, input.unitPrice !== undefined || input.unitPriceMonths !== undefined || input.currency !== undefined)
   const name = input.name?.trim()
   if (input.name !== undefined && !name) throw new Invalid('플랜 이름을 입력해야 합니다.')
 
@@ -463,9 +498,13 @@ export async function updatePlan(
       })
       if (!before) throw new NotFound(input.id)
 
+      const unitPrice = input.unitPrice !== undefined ? input.unitPrice : money(before.unitPrice)
+      // 단가와 짝 — 단가를 지우면 기준도 지우고, 단가가 있으면 보낸 값 · 지금 값 · 월 순서로 채운다
+      const unitPriceMonths = priceMonthsOf(unitPrice, input.unitPriceMonths, before.unitPriceMonths)
       assertPlan({
         seatTotal: input.seatTotal !== undefined ? input.seatTotal : before.seatTotal,
-        unitPrice: input.unitPrice !== undefined ? input.unitPrice : money(before.unitPrice),
+        unitPrice,
+        unitPriceMonths,
         currency: input.currency !== undefined ? input.currency : before.currency,
       })
 
@@ -475,6 +514,7 @@ export async function updatePlan(
           ...(name !== undefined ? { name } : {}),
           ...(input.seatTotal !== undefined ? { seatTotal: input.seatTotal } : {}),
           ...(input.unitPrice !== undefined ? { unitPrice: input.unitPrice } : {}),
+          unitPriceMonths,
           ...(input.currency !== undefined ? { currency: input.currency } : {}),
           ...(input.order !== undefined ? { order: input.order } : {}),
           version: { increment: 1 },
@@ -682,6 +722,38 @@ export async function listAccounts(ctx: Ctx, f: AccountFilter = {}, opts: { with
     const job = jobs.get(a.personId)
     return { ...a, ...(email !== undefined ? { personEmail: email } : {}), ...(job ? { personJob: job.jobRoleName } : {}) }
   })
+}
+
+/**
+ * 소프트웨어 상세의 계정 목록 한 쪽(03-decisions 13-64, 리뷰 R-37). 그 소프트웨어의 계정(해제됨 제외)을 `listAccounts` 와 같은
+ * 판정으로 읽어 — 남의 계정을 볼 수 없는 사람에게는 자기 계정만 — 플랜 칩 · 검색으로 거르고 20명씩 나눈다. 공용 계정도 든다.
+ * 거르는 규칙은 `rules.ts`(`filterSoftwareAccounts`)이고, 이름 · 로그인 아이디가 가려진 사람은 그 칸으로 찾을 수 없다.
+ * `pool` 은 거른 목록 전체(쪽과 관계없이)에서 고를 수 있는 계정의 가벼운 목록이다 — 쪽을 넘는 선택 · 직무로 고르기(13-82).
+ */
+export async function listSoftwareAccountPage(
+  ctx: Ctx,
+  softwareId: string,
+  f: { chip?: string; q?: string; page?: number } = {},
+): Promise<SoftwareAccountPageDto> {
+  const [all, plans] = await Promise.all([
+    listAccounts(ctx, { softwareId }, { withPerson: true }),
+    prisma.licensePlan.findMany({ where: { softwareId }, select: { id: true }, orderBy: { order: 'asc' } }),
+  ])
+  const planIds = plans.map((p) => p.id)
+  const chip = pickAccountChip(f.chip, planIds)
+  const q = (f.q ?? '').trim().slice(0, 100)
+  const picked = filterSoftwareAccounts(all, chip, q)
+  const range = pageRange(picked.length, SOFTWARE_ACCOUNT_PAGE_SIZE, f.page ?? 1)
+  return {
+    rows: picked.slice(range.skip, range.skip + SOFTWARE_ACCOUNT_PAGE_SIZE),
+    total: picked.length,
+    page: range.page,
+    chip,
+    q,
+    counts: accountChipCounts(all, planIds),
+    // 쪽을 나누기 전의 거른 목록에서 — 그래서 다른 쪽의 계정도 고르고 풀 수 있다(13-82). 보이는 계정만 든다(같은 판정)
+    pool: accountPool(picked),
+  }
 }
 
 /**
