@@ -244,6 +244,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   typeChanged: '종류 바뀜',
   unchangedCount: '그대로인 건수',
   unitPrice: '단가',
+  unitPriceMonths: '단가 기준(개월)',
   updatedCount: '편집 건수',
   uploadedAt: '올린 시각',
   uploadedBy: '올린 사람',

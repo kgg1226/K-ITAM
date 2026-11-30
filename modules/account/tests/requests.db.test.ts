@@ -93,7 +93,8 @@ describe('관리 책임자 지정과 이관 확인(03-decisions 8-3)', () => {
     expect((await inbox(MG)).map((n) => n.kind)).toEqual(['MANAGER_TRANSFER'])
     expect((await inbox(SU)).map((n) => n.kind)).toEqual([])
     // 확인 전에는 맡지 않는다
-    expect((await getSoftware(mgCtx, sw.id)).can).toEqual({ manage: false, assignManager: false, acceptManager: true })
+    // `seePlanPrice` 는 플랜 단가 공개 범위(`software.planPrice`)다 — 맡기 전의 일반 임직원에게는 숨김이다(리뷰 R-37 에서 더한 칸)
+    expect((await getSoftware(mgCtx, sw.id)).can).toEqual({ manage: false, assignManager: false, acceptManager: true, seePlanPrice: false })
     expect(await resolvedOf('MANAGER_TRANSFER', sw.id)).toEqual([false])
     // 누르면 그 소프트웨어 상세로(03-decisions 13-29)
     expect((await prisma.notificationLog.findFirstOrThrow({ where: { kind: 'MANAGER_TRANSFER' } })).href).toBe(`/software/${sw.id}`)

@@ -6,7 +6,7 @@ import { ADMIN, ensurePeople } from './helpers'
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다.
  */
 
-test('소프트웨어 상세의 계정 표 — 플랜별 묶음, 해제, 여러 명 해제(18 · 19 · 20)와 할당 묶음의 검색·전체 선택(15)', async ({ page }) => {
+test('소프트웨어 상세의 계정 탭 — 플랜 요약 표 · 플랜 칩, 해제, 여러 명 해제(18 · 19 · 20)와 할당 묶음의 검색·전체 선택(15)', async ({ page }) => {
   await ensurePeople(page, 3)
   const tag = String(Date.now()).slice(-6)
   const sw = `E2E 계정 표 ${tag}`
@@ -19,19 +19,28 @@ test('소프트웨어 상세의 계정 표 — 플랜별 묶음, 해제, 여러 
   await page.waitForURL(/\/ko\/software\/[0-9a-f-]{36}$/)
   const detail = page.url()
 
-  // 플랜 묶음은 개요 탭, 할당 묶음 · 계정 표는 계정 탭(처음 탭)이다(03-decisions 13-34)
+  // 개요 탭은 없다 — 예전 주소 `?tab=overview` 는 계정 탭으로 연다(03-decisions 13-54)
   await page.goto(`${detail}?tab=overview`)
+  await expect(page.locator('.tabs a')).toHaveText([/^계정/, /^계약/, '변경 이력'])
+  await expect(page.locator('.tabs a[aria-current="page"]')).toHaveText(/^계정/)
+  // 플랜 추가는 계정 탭의 단추 줄 — 오른쪽 영역에 칸이 열리고, 만들면 닫히며 요약 표에 줄이 생긴다(13-64)
+  const summary = page.locator('.plan-summary tbody tr')
   for (const plan of ['플랜 가', '플랜 나']) {
-    await page.click('.costs__block:has-text("플랜") button:has-text("추가")')
+    await page.getByRole('link', { name: '플랜 추가' }).click()
+    await expect(page).toHaveURL(/do=plan/)
     await page.fill('#plan-name', plan)
-    await page.click('.inline-form button:has-text("저장")')
-    await expect(page.locator('.plans__row').filter({ hasText: plan })).toHaveCount(1)
+    await page.click('.plan-form button:has-text("플랜 만들기")')
+    await expect(page).not.toHaveURL(/do=plan/)
+    await expect(summary.filter({ hasText: plan })).toHaveCount(1)
   }
 
   // ── 할당 묶음: 검색으로 좁히고 "보이는 사람 전체 선택" 은 보이는 사람만 고른다 ──
   await page.goto(detail)
-  await page.click('button:has-text("계정 할당")')
+  await page.getByRole('link', { name: '계정 할당' }).click()
   const boxes = page.locator('.assign fieldset input[type=checkbox]')
+  // "계정 할당" 은 주소를 바꾸는 링크다 — 오른쪽 영역이 열린 뒤에 센다
+  await expect(page).toHaveURL(/do=assign/)
+  await expect(boxes.first()).toBeVisible()
   const all = await boxes.count()
   expect(all, '할당할 임직원이 화면에 없다').toBeGreaterThanOrEqual(3)
   await page.getByRole('searchbox', { name: '이름으로 찾기' }).fill('점검 대상 1')
@@ -56,28 +65,49 @@ test('소프트웨어 상세의 계정 표 — 플랜별 묶음, 해제, 여러 
   await page.click('.assign button:has-text("계정 할당")')
   await expect(page.locator('.assign .field-done')).toContainText('2명')
   await page.goto(detail)
-  await page.click('button:has-text("계정 할당")')
+  await page.getByRole('link', { name: '계정 할당' }).click()
   await page.locator('.assign fieldset input[type=checkbox]').nth(2).check()
   await page.locator('.assign').getByLabel('플랜', { exact: true }).selectOption({ label: '플랜 나' })
   await page.click('.assign button:has-text("계정 할당")')
   await expect(page.locator('.assign .field-done')).toContainText('1명')
 
-  // ── 플랜별 묶음과 이용자 수 — 묶음 머리에 플랜 · 수(13-34), 열은 시안 그대로(13-36) ──
+  // ── 플랜 요약 표와 칩 — 플랜마다 한 줄, 칩은 전체 · 플랜별 건수(13-64). 계정 표는 목록 하나이고 플랜이 열이다(13-36) ──
   await page.goto(detail)
-  const groups = page.locator('.accounts tr.accounts__group')
-  await expect(groups.locator('.accounts__group-name')).toHaveText(['플랜 가', '플랜 나'])
-  await expect(groups.locator('.count')).toHaveText(['2', '1'])
+  await expect(summary.locator('th[scope=row] a')).toHaveText(['플랜 가', '플랜 나'])
+  const chips = page.getByRole('list', { name: '플랜으로 거르기' }).getByRole('link')
+  await expect(chips).toHaveText([/^전체\s*3$/, /^플랜 가\s*2$/, /^플랜 나\s*1$/])
+  await expect(chips.first()).toHaveAttribute('aria-current', 'true')
   // 소프트웨어 열이 없다 — 이 화면이 그 소프트웨어다
   await expect(page.locator('.accounts thead')).not.toContainText('소프트웨어')
-  await expect(page.locator('.accounts thead th')).toHaveText(['선택', '사용자', '직무', '로그인 아이디', '좌석', '할당일', '처리'])
+  await expect(page.locator('.accounts thead th')).toHaveText(['선택', '사용자', '직무', '로그인 아이디', '플랜', '좌석', '할당일', '처리'])
+  const bodyRows = page.locator('.accounts tbody tr')
+  await expect(bodyRows).toHaveCount(3)
+
+  // 요약 표의 플랜 이름을 누르면 그 플랜 칩이 켜지고 목록이 걸러진다 — 주소에 남는다
+  await summary.filter({ hasText: '플랜 나' }).getByRole('link', { name: '플랜 나' }).click()
+  await expect(page).toHaveURL(/plan=[0-9a-f-]{36}/)
+  await expect(chips.nth(2)).toHaveAttribute('aria-current', 'true')
+  await expect(summary.filter({ hasText: '플랜 나' })).toHaveClass(/is-on/)
+  await expect(bodyRows).toHaveCount(1)
+  await expect(bodyRows.first().locator('td').nth(4)).toHaveText('플랜 나')
+  // 검색 — 이름으로 좁히면 칩과 함께 걸린다(플랜 나 에는 "점검 대상 1" 이 없을 수 있다 — 전체에서 찾는다)
+  await chips.first().click()
+  await expect(page).not.toHaveURL(/plan=/)
+  await page.getByRole('searchbox', { name: '이름 · 로그인 아이디 검색' }).fill('없는 이름 xyz')
+  await page.getByRole('search').getByRole('button', { name: '검색' }).click()
+  await expect(page).toHaveURL(/q=/)
+  await expect(page.locator('.software-detail__accounts')).toContainText('조건에 맞는 계정이 없습니다.')
+  // 칩의 건수는 검색과 관계없이 전체다
+  await expect(chips.first()).toHaveText(/^전체\s*3$/)
+  await page.goto(detail)
 
   // ── 행마다 해제 ──
-  const bodyRows = page.locator('.accounts tbody tr:not(.accounts__group)')
   await expect(bodyRows).toHaveCount(3)
-  await bodyRows.last().getByRole('button', { name: '해제' }).click()
+  await bodyRows.filter({ hasText: '플랜 나' }).getByRole('button', { name: '해제' }).click()
   await expect(bodyRows).toHaveCount(2)
-  // 계정이 없는 플랜도 묶음 머리는 남는다 — 갱신일이 사라지지 않게(13-34)
-  await expect(groups.locator('.count')).toHaveText(['2', '0'])
+  // 계정이 없는 플랜도 요약 표에 줄이 남는다 — 플랜별 갱신일이 사라지지 않게(13-34 → 13-64)
+  await expect(summary.locator('th[scope=row] a')).toHaveText(['플랜 가', '플랜 나'])
+  await expect(chips).toHaveText([/^전체\s*2$/, /^플랜 가\s*2$/, /^플랜 나\s*0$/])
 
   // ── 여러 명 해제 — 계정 관리와 같은 방식 ──
   for (let i = 0; i < 2; i++) await bodyRows.nth(i).locator('input[type=checkbox]').first().check()

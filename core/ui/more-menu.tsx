@@ -17,12 +17,14 @@ export type MoreItem = { label: string; danger?: boolean } & (
  * 화면 머리의 더 보기(⋯) — 03-decisions S-2 2안. 주 버튼 하나 밖의 일은 여기에 둔다.
  * 바깥을 누르거나 Esc 를 누르면 닫힌다(상단 프로필 메뉴와 같은 동작).
  */
-export function MoreMenu({ items, buttonClass = 'btn more__btn', label = common.more }: {
+export function MoreMenu({ items, buttonClass = 'btn more__btn', label = common.more, buttonId }: {
   items: MoreItem[]
   /** 단추 모양 — 머리에서는 버튼, 필터 버튼 줄에서는 필터 버튼과 같은 모양(0건 접기, 03-decisions 13-2) */
   buttonClass?: string
   /** 화면 읽기 프로그램이 읽을 이름 */
   label?: string
+  /** ⋯ 단추의 id — 메뉴가 연 칸이 닫힌 뒤 초점을 이 단추로 돌려줄 때(소프트웨어 상세의 플랜 수정 · 삭제) */
+  buttonId?: string
 }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -42,7 +44,7 @@ export function MoreMenu({ items, buttonClass = 'btn more__btn', label = common.
   return (
     <div className="more" ref={root}>
       <button
-        type="button" className={buttonClass} aria-haspopup="menu" aria-expanded={open} aria-label={label}
+        type="button" id={buttonId} className={buttonClass} aria-haspopup="menu" aria-expanded={open} aria-label={label}
         onClick={() => setOpen((o) => !o)}
       >
         ⋯
