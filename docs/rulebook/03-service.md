@@ -140,6 +140,7 @@ export const onJobRoleCreate: CreateHook = async (tx, ctx, id, extra) => {
 |---|---|---|
 | `eol_review` (`confirmEol`) | 행 하나가 곧 "누가 언제 무엇으로 확인했다" 는 기록이다. 판정·확인자·시각·확인 당시 OS 를 전부 들고 있다 | 2026-11-07 |
 | `cost_accrual` | 월 환산 파생값이다. 원인인 계약·결제 변경이 이미 `change_log` 에 남으므로, 파생값마다 또 남기면 계약 한 번 수정에 이력 수십 건이 생긴다 | 단계 4 |
+| `plan_seat_month` | 플랜의 달별 좌석 · 단가 파생값이다(02-data-model, 03-decisions 13-121). 원인인 플랜 · 계정 변경(`PLAN_*` · `ACCOUNT_*`)이 이미 `change_log` 에 남고, 변화 없는 달을 옮겨 만드는 작업(`plan-seat-month`)은 바뀐 것이 없다 — `cost_accrual` 과 같다 | 2026-12-01 리뷰 R-38 |
 | `audit_item` | 행 하나가 곧 "그 회차에 누가 언제 이 자산을 확인했다" 는 기록이다(`checkedBy`·`checkedAt`). 자산 쪽 이력은 `asset_event` 의 `AUDIT_CHECK`·`AUDIT_MISS`·`AUDIT_ESCALATE` 가 남긴다. 회차를 열고 닫는 일은 `change_log` 에 남긴다 | 단계 7 — 위 원칙("그 표 자체가 이력")을 그대로 적용 |
 
 **예외는 여기 적힌 것뿐이다.** `tests/arch/service.test.ts` 의 `LOG_EXEMPT_TABLES` 가 이 목록과 같아야 하고, 더는 위반하지 않는 항목이 남아 있으면 가드가 빨개진다.

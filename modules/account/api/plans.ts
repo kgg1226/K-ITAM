@@ -16,6 +16,8 @@ const CreateInput = z.object({
   unitPriceMonths: z.number().int().min(1).max(120).nullable().optional(),
   currency: zCurrency.nullable(),
   order: z.number().int().min(0).max(9999).optional(),
+  // 기본 플랜의 계정을 이 플랜으로 옮긴다(리뷰 R-38, 03-decisions 13-123) — 화면이 "옮길까요?" 를 물은 뒤
+  moveDefaultAccounts: z.boolean().optional(),
 })
 
 export const POST = handler(async (req: Request) => {

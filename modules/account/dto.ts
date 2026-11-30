@@ -403,3 +403,25 @@ export type AccountExportRowDto = {
   /** 'YYYY-MM-DD'(한국 날짜) */
   createdOn: string
 }
+
+/** 플랜 한 달의 셈 재료(13-121 · 13-125) — 상한 · 쓰는 좌석 · 단가 · 단가 기준 · 통화. 원화는 없다 */
+export type PlanMonthBasisDto = {
+  seatCap: number | null
+  seatsUsed: number
+  unitPrice: string | null
+  unitPriceMonths: number | null
+  currency: string | null
+}
+
+/** 플랜 하나의 비용 재료 — 지금 값과 기간 안의 달별 줄(`plan_seat_month`) */
+export type PlanCostBasisDto = {
+  planId: string
+  softwareId: string
+  softwareName: string
+  planName: string
+  isDefault: boolean
+  /** 지금 값 — 이번 달 · 앞으로의 달에 쓴다(03-flows 13 "플랜 단가로 세는 비용") */
+  live: PlanMonthBasisDto
+  /** 지난 달 줄 — 그 달에 남긴 값(13-121). 줄이 없는 달은 계약으로 센다 */
+  months: ReadonlyMap<string, PlanMonthBasisDto>
+}
