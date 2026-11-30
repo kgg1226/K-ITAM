@@ -13,7 +13,8 @@ import { showDate } from '@/core/ui/date'
 import { changePurchase } from '@/core/app/asset/purchase'
 import { unitOfWork } from '@/core/infra/prisma/asset-repo'
 import { getAssetPurchase, listAssetLabels, listCostAssets } from '@/modules/lifecycle/reads'
-import { getSoftware, listPlanBriefs, listSeatFacts, listSoftwareNames } from '@/modules/account/reads'
+import { getSoftware, listPlanBriefs, listPlanCostBasis, listSeatFacts, listSoftwareNames, type PlanCostBasisDto } from '@/modules/account/reads'
+import { fromMinor, planMonthlyCost } from '@/core/domain/plan-cost'
 import { listCostPeople, type CostPeopleDto } from '@/modules/directory/reads'
 import { getClassPath } from '@/modules/classification/reads'
 import type {
@@ -21,14 +22,14 @@ import type {
   AccrualDto, ContractCycle, ContractRowDto, CostSummaryDto, MonthCostDto,
   PaymentDto, RenewalDto, TargetCostDto, TargetDto, TerminateResultDto, PlanRenewalDto,
   AssetPurchaseInfoDto, CostExportRowDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto, SoftwareFiguresDto,
-  SoftwareRenewalsDto,
+  SoftwareRenewalsDto, MonthShareDto,
 } from './dto'
 import {
   applyTermination, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
   accrualMonths, accrualsOffMonths, autoContractMonths, maxContractMonths, validContractMonths, OUTSIDE_NOTE,
   addMonths, allocateSoftware, baseMonthly, byAmountDesc, coversMonth, leasedAssets, minorToText, monthShareRows, monthsBetween, nextSoftwareStart, nextTwelve, percentOf, perHead, purchaseOf,
   sharesAt, softwareOver, splitAcrossTargets, splitPeople, subtreeOf, summarizeHardware, textToMinor, topAndRest, windowLabel,
-  type Allocation,
+  lastDayOf, type Allocation, type ContractFacts,
 } from './rules'
 import { ko } from './locales/ko'
 import { fields } from './visibility'
@@ -1318,7 +1319,10 @@ export async function listMonthlyCosts(ctx: Ctx, period: string): Promise<Monthl
 const TONES = 6
 
 /** 계약 · 대상(`contract_target.id` 오름차순 — 나머지를 받는 첫 대상) · 기간 안의 월 환산을 계산 재료로 읽는다. */
-async function contractFacts(from: string, to: string, where: Prisma.ContractWhereInput = {}) {
+async function contractFacts(
+  from: string, to: string, where: Prisma.ContractWhereInput = {},
+  plans?: { ctx: Ctx; softwareIds?: readonly string[]; today?: string },
+): Promise<CostFact[]> {
   const rows = await prisma.contract.findMany({
     where,
     include: {
@@ -1327,7 +1331,7 @@ async function contractFacts(from: string, to: string, where: Prisma.ContractWhe
     },
     orderBy: { name: 'asc' },
   })
-  return rows.map((c) => ({
+  const contracts: CostFact[] = rows.map((c) => ({
     id: c.id, name: c.name, cycle: c.cycle as ContractCycle, currency: c.currency,
     amountKrw: BigInt(toKrw(c.amount.toString(), money(c.fxRate))),
     amountMinor: textToMinor(c.amount.toString()),
@@ -1336,6 +1340,112 @@ async function contractFacts(from: string, to: string, where: Prisma.ContractWhe
     accruals: new Map(c.accruals.map((a) => [a.period, BigInt(a.amountKrw.toFixed(0))])),
     targets: c.targets,
   }))
+  // 플랜 단가로 세는 비용(03-flows 13, 리뷰 R-38) — 단가 플랜에 덮인 달을 계약에 적고, 단가 플랜마다 줄 하나를 더한다
+  if (!plans) return contracts
+  const pcs = await planCosts(plans.ctx, from, to, plans.softwareIds, plans.today)
+  return [...withCoverage(contracts, pcs, plans.today), ...planFacts(pcs, from, to)]
+}
+
+/** 플랜 단가 줄의 비고 — "좌석 n석 × 월 x"(그 플랜의 통화), 환율이 없으면 " · 환율 없음"(13-125) */
+function planNote(v: PlanMonthCost): string {
+  return ko.planSeatsNote(v.seats, amount(v.unitMonthly, v.currency)) + (v.krw === null ? ` · ${ko.noFx}` : '')
+}
+
+/** 계약 하나 또는 플랜 단가 줄 하나(13-124) — 계약 이름 · 플랜 단가 줄이면 그 재료 */
+type CostFact = ContractFacts & { name: string; plan?: PlanCosts }
+
+/** 플랜 한 달의 비용 — 원화(환율이 없으면 `null` — "환율 없음") · 원래 통화 금액 · 셀 좌석 · 월 단가 */
+export type PlanMonthCost = { krw: bigint | null; minor: bigint; currency: string; seats: number; unitMonthly: string }
+type PlanCosts = { plan: PlanCostBasisDto; byMonth: Map<string, PlanMonthCost>; pricedNow: boolean }
+
+/**
+ * 단가 플랜의 달별 비용(03-flows 13 "플랜 단가로 세는 비용", 03-decisions 13-121 · 13-125). **지난 달**은 그 달에 남긴 줄,
+ * **이번 달 · 앞으로의 달**은 지금 값(셈은 `planMonthlyCost` 하나). 원화는 **그 달 1일 기준 환율**(계약과 같은 `findFxRate` · `toKrw`) —
+ * 앞으로의 달은 이번 달 환율, 7일 넘은 고시만 있으면 `krw` 가 비고(환율 없음) 합계에는 들지 않는다. 줄이 없는 지난 달 · 단가 없는 달은 없다.
+ */
+async function planCosts(ctx: Ctx, from: string, to: string, softwareIds?: readonly string[], today = kstToday()): Promise<PlanCosts[]> {
+  const thisMonth = monthOf(today)
+  const bases = await listPlanCostBasis(ctx, { from, to, softwareIds })
+  const rates = new Map<string, string | null>()
+  const rateOf = async (currency: string, period: string) => {
+    const on = `${period > thisMonth ? thisMonth : period}-01`
+    const key = `${currency}|${on}`
+    if (!rates.has(key)) {
+      const found = await findFxRate(ctx, currency, on)
+      rates.set(key, found && found.ageDays <= FX_MAX_AGE_DAYS ? found.rate : null)
+    }
+    return rates.get(key)!
+  }
+  const out: PlanCosts[] = []
+  for (const plan of bases) {
+    const byMonth = new Map<string, PlanMonthCost>()
+    for (const period of monthsBetween(`${from}-01`, `${to}-01`)) {
+      const basis = period < thisMonth ? plan.months.get(period) : plan.live
+      const cost = basis ? planMonthlyCost(basis) : null
+      if (!basis || !cost) continue
+      const currency = basis.currency ?? 'KRW'
+      const text = fromMinor(cost.minor)
+      const krw = currency === 'KRW' ? BigInt(toKrw(text, null)) : await rateOf(currency, period).then((r) => (r ? BigInt(toKrw(text, r)) : null))
+      byMonth.set(period, { krw, minor: cost.minor, currency, seats: cost.seats, unitMonthly: cost.unitMonthly })
+    }
+    out.push({ plan, byMonth, pricedNow: planMonthlyCost(plan.live) !== null })
+  }
+  return out
+}
+
+/**
+ * 단가 플랜에 덮인 달을 계약에 적는다(13-122). 플랜 계약은 그 플랜이 그 달 단가 플랜이면, 소프트웨어 전체 계약은 그 소프트웨어의 플랜
+ * 가운데 **하나라도** 그 달 단가 플랜이면 덮인다. 지금 단가가 있으면 이번 달부터 앞으로의 달이 모두 덮인다(`coveredFrom`).
+ */
+function withCoverage<T extends ContractFacts>(contracts: T[], pcs: readonly PlanCosts[], today = kstToday()): T[] {
+  if (pcs.length === 0) return contracts
+  const look = coverageLook(pcs, today)
+  return contracts.map((c) => {
+    const { covered, from } = look(c.targets)
+    return covered.size === 0 && !from ? c : { ...c, covered, coveredFrom: from }
+  })
+}
+
+/** 계약 대상으로 덮인 달을 찾는 함수를 만든다(13-122) — 플랜 계약은 그 플랜, 소프트웨어 전체 계약은 그 소프트웨어의 플랜 하나라도 */
+function coverageLook(pcs: readonly PlanCosts[], today = kstToday()) {
+  const thisMonth = monthOf(today)
+  const byPlan = new Map(pcs.map((x) => [x.plan.planId, x]))
+  const bySw = new Map<string, PlanCosts[]>()
+  for (const x of pcs) bySw.set(x.plan.softwareId, [...(bySw.get(x.plan.softwareId) ?? []), x])
+  return (targets: readonly { softwareId: string | null; planId: string | null }[]) => {
+    const covered = new Set<string>()
+    let from: string | null = null
+    for (const t of targets) {
+      if (!t.softwareId) continue
+      const list = t.planId ? [byPlan.get(t.planId)].filter((x): x is PlanCosts => !!x) : (bySw.get(t.softwareId) ?? [])
+      for (const x of list) {
+        for (const m of x.byMonth.keys()) covered.add(m)
+        if (x.pricedNow) from = thisMonth
+      }
+    }
+    return { covered, from }
+  }
+}
+
+/** 단가 플랜마다 계약 모양의 줄 하나(13-124 "플랜 단가" 줄) — 달마다 원화 · 원래 통화 금액. 환율이 없는 달은 0 으로 센다 */
+function planFacts(pcs: readonly PlanCosts[], from: string, to: string): (ContractFacts & { name: string; plan: PlanCosts })[] {
+  return pcs.filter((x) => x.byMonth.size > 0).map((x) => {
+    const accruals = new Map<string, bigint>()
+    const foreign = new Map<string, bigint>()
+    let currency = 'KRW'
+    for (const [m, v] of x.byMonth) {
+      accruals.set(m, v.krw ?? 0n)
+      currency = v.currency
+      if (v.currency !== 'KRW') foreign.set(m, v.minor)
+    }
+    return {
+      id: `plan:${x.plan.planId}`, name: `${x.plan.softwareName} · ${x.plan.planName}`, kind: 'PLAN' as const, plan: x,
+      cycle: 'MONTHLY' as ContractCycle, currency, amountKrw: 0n, amountMinor: 0n,
+      startDay: `${from}-01`, endDay: lastDayOf(to), months: 1, autoRenew: false, terminatedDay: null, archived: false,
+      accruals, ...(currency !== 'KRW' ? { foreignByMonth: foreign } : {}),
+      targets: [{ assetId: null, softwareId: x.plan.softwareId, planId: x.plan.planId }],
+    }
+  })
 }
 
 /** 줄 하나 — 금액 · 비율 · 색. */
@@ -1373,7 +1483,7 @@ async function allocateMonth(ctx: Ctx, thisMonth: string) {
   const window = nextTwelve(thisMonth)
   const lastMonth = addMonths(thisMonth, -1)
   const [contracts, seats, people] = await Promise.all([
-    contractFacts(lastMonth, window[window.length - 1]!),
+    contractFacts(lastMonth, window[window.length - 1]!, {}, { ctx, today: `${thisMonth}-01` }),
     listSeatFacts(ctx),
     listCostPeople(ctx),
   ])
@@ -1511,12 +1621,23 @@ export async function getSoftwareCard(ctx: Ctx, today = kstToday()): Promise<Sof
   if (canSeeField(ctx, fields.amount)) {
     const names = new Map(m.seats.software.map((s) => [s.id, s.name]))
     const rows = monthShareRows(m.contracts, thisMonth)
+    const factOf = new Map(m.contracts.map((c) => [c.id, c]))
     thisMonthTable = {
-      rows: rows.slice(0, MONTH_SHARE_ROWS).map((r) => {
+      rows: rows.slice(0, MONTH_SHARE_ROWS).map((r): MonthShareDto => {
+        // 플랜 단가 줄(13-124) — 계약 칸 "단가 기준", 금액 대신 "좌석 n석 × 월 x", 환율이 없으면 이달 분을 비운다
+        const plan = r.kind === 'PLAN' ? factOf.get(r.contractId)?.plan?.byMonth.get(thisMonth) : undefined
+        if (r.kind === 'PLAN') {
+          return {
+            contractId: null, label: r.name, startDay: null, endDay: null, amountKrw: null, months: null,
+            shareKrw: plan?.krw == null ? null : r.share.toString(), kind: 'PLAN', note: plan ? planNote(plan) : null,
+          }
+        }
         const sw = r.softwareIds.map((id) => names.get(id)).filter((n): n is string => !!n)
         return {
           contractId: r.contractId, label: sw.length > 0 ? sw.join(' · ') : r.name,
-          startDay: r.startDay, endDay: r.endDay, amountKrw: r.amountKrw.toString(), months: r.months, shareKrw: r.share.toString(),
+          startDay: r.startDay, endDay: r.endDay, amountKrw: r.amountKrw.toString(), months: r.months,
+          // 단가 플랜에 덮인 계약(13-122) — 줄은 남기되 이달 분을 비우고 비고 "단가로 셈"(13-124)
+          shareKrw: r.covered ? null : r.share.toString(), kind: 'CONTRACT', note: r.covered ? ko.byPlanPrice : null,
         }
       }),
       more: Math.max(rows.length - MONTH_SHARE_ROWS, 0),
@@ -1618,8 +1739,9 @@ export async function getSoftwareFigures(ctx: Ctx, today = kstToday()): Promise<
   if (!canSeeField(ctx, fields.dashSoftware)) throw new NotFound()
   const thisMonth = monthOf(today)
   const window = nextTwelve(thisMonth)
-  const contracts = await contractFacts(addMonths(thisMonth, -1), window[window.length - 1]!)
-  const software = contracts.filter((c) => c.cycle !== 'ONETIME' && c.targets.some((t) => t.softwareId))
+  const contracts = await contractFacts(addMonths(thisMonth, -1), window[window.length - 1]!, {}, { ctx, today })
+  // 계약 건수 — 플랜 단가 줄은 계약이 아니라 세지 않는다
+  const software = contracts.filter((c) => c.kind !== 'PLAN' && c.cycle !== 'ONETIME' && c.targets.some((t) => t.softwareId))
   return {
     period: thisMonth,
     monthKrw: sharesAt(contracts, thisMonth).software.toString(),

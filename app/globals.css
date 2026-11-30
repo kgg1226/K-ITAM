@@ -832,6 +832,9 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .month-share__title { margin: 0 0 10px; font-size: 14px; font-weight: 650; color: var(--tx); }
 .month-share__scroll { overflow-x: auto; }
 .month-share__table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+/* 플랜 단가 줄 · 단가 플랜에 덮인 계약(13-124, 리뷰 R-38) — 덮인 계약의 이달 분은 "—" 와 비고 "단가로 셈" */
+.month-share__none { color: var(--tx3); }
+.month-share__none small { font-size: 11.5px; }
 .month-share__table th, .month-share__table td { padding: 9px 10px; border-bottom: 1px solid var(--bd); text-align: left; white-space: nowrap; }
 .month-share__table thead th { font-size: 11.5px; font-weight: 600; color: var(--tx3); border-bottom-color: var(--bd2); }
 .month-share__table tbody th { font-weight: 500; color: var(--tx); }
