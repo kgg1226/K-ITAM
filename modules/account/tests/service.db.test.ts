@@ -611,6 +611,55 @@ describe('금액 자리', () => {
   })
 })
 
+describe('플랜 단가 기준 — 단가와 짝, 비우면 월(03-flows 10 "플랜 단가와 단가 기준", 03-decisions 13-66)', () => {
+  const planOf = async (softwareId: string, id: string) => (await getSoftware(admin, softwareId)).plans.find((p) => p.id === id)!
+
+  it('단가를 적고 기준을 보내지 않으면 월(1)이고, 단가가 없으면 기준도 없다', async () => {
+    const { sw, full } = await figma()
+    expect(await planOf(sw.id, full.id)).toMatchObject({ unitPrice: '20000', unitPriceMonths: 1 })
+    const free = await createPlan(admin, { softwareId: sw.id, name: '단가 없음', seatTotal: 3, unitPrice: null, unitPriceMonths: 12, currency: null })
+    // 단가 없이 보낸 기준은 버린다 — 짝이 없다
+    expect(await planOf(sw.id, free.id)).toMatchObject({ unitPrice: null, unitPriceMonths: null })
+  })
+
+  it('분기 단가로 만들고, 연으로 고치고, 단가를 지우면 기준도 지워진다 — 이력에 기준이 남는다', async () => {
+    const { sw } = await figma()
+    const q = await createPlan(admin, { softwareId: sw.id, name: '분기', seatTotal: 5, unitPrice: '270000', unitPriceMonths: 3, currency: 'KRW' })
+    let p = await planOf(sw.id, q.id)
+    expect(p).toMatchObject({ unitPrice: '270000', unitPriceMonths: 3 })
+    await updatePlan(admin, { id: q.id, version: p.version, unitPriceMonths: 12 })
+    p = await planOf(sw.id, q.id)
+    expect(p).toMatchObject({ unitPrice: '270000', unitPriceMonths: 12 })
+    // 단가만 고치면 기준은 그대로다
+    await updatePlan(admin, { id: q.id, version: p.version, unitPrice: '300000' })
+    p = await planOf(sw.id, q.id)
+    expect(p).toMatchObject({ unitPrice: '300000', unitPriceMonths: 12 })
+    await updatePlan(admin, { id: q.id, version: p.version, unitPrice: null })
+    p = await planOf(sw.id, q.id)
+    expect(p).toMatchObject({ unitPrice: null, unitPriceMonths: null })
+    // 단가를 다시 적으면 기준은 월부터
+    await updatePlan(admin, { id: q.id, version: p.version, unitPrice: '1000' })
+    expect(await planOf(sw.id, q.id)).toMatchObject({ unitPrice: '1000', unitPriceMonths: 1 })
+    const logs = await prisma.changeLog.findMany({ where: { entityId: q.id, type: 'PLAN_UPDATE' }, orderBy: { at: 'asc' } })
+    expect((logs[0]!.after as { unitPriceMonths: number }).unitPriceMonths).toBe(12)
+  })
+
+  it('고를 수 없는 기준(2개월 · 18개월)은 400 쪽 오류로 막는다 — DB 까지 내려가지 않는다', async () => {
+    const { sw, full } = await figma()
+    await expect(createPlan(admin, { softwareId: sw.id, name: '두 달', seatTotal: 1, unitPrice: '1000', unitPriceMonths: 2, currency: 'KRW' }))
+      .rejects.toThrow(Invalid)
+    const p = await planOf(sw.id, full.id)
+    await expect(updatePlan(admin, { id: full.id, version: p.version, unitPriceMonths: 18 })).rejects.toThrow(Invalid)
+  })
+
+  it('단가가 숨김인 사람에게는 단가 기준도 오지 않는다(software.planPrice)', async () => {
+    const { sw } = await figma()
+    const plan = (await getSoftware(user, sw.id)).plans[0]!
+    expect('unitPrice' in plan).toBe(false)
+    expect('unitPriceMonths' in plan).toBe(false)
+  })
+})
+
 describe('계정 수', () => {
   it('해제된 계정은 세지 않는다', async () => {
     const { sw, full } = await figma()

@@ -7,6 +7,7 @@ import {
   canRequestAccount, canReadSoftware, canSeeField,
 } from '@/core/domain/auth/policy'
 import { kstDayOf, kstToday } from '@/core/domain/day'
+import { PRICE_BASIS_DEFAULT, isPriceBasisMonths } from '@/core/domain/plan-price'
 import { readJobDefaultRequestsFrom, saveJobDefaultRequests } from '@/core/app/settings/module-setting'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { listOwnChanges, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
@@ -130,7 +131,7 @@ function toPlanDto(
     ...(canSeeField(ctx, fields.seats)
       ? { seatTotal: p.seatTotal, used: n.used, members: n.members, over: overOf(p.seatTotal, n.used) }
       : {}),
-    ...(canSeeField(ctx, fields.planPrice) ? { unitPrice: money(p.unitPrice) } : {}),
+    ...(canSeeField(ctx, fields.planPrice) ? { unitPrice: money(p.unitPrice), unitPriceMonths: p.unitPriceMonths } : {}),
     currency: p.currency,
     order: p.order,
   }
@@ -396,11 +397,25 @@ export type PlanInput = {
   /** null 이면 좌석 상한이 없다. 0 과 뜻이 다르다. */
   seatTotal: number | null
   unitPrice: string | null
+  /**
+   * 단가 기준 — 그 단가가 몇 달 치인가(03-flows 10 "플랜 단가와 단가 기준", 03-decisions 13-66). 단가를 적고 이것을 비우면 월(1)이다.
+   * 단가가 없으면 함께 비운다 — 보내도 버린다.
+   */
+  unitPriceMonths?: number | null
   currency: string | null
   order?: number
 }
 
-function assertPlan(input: Pick<PlanInput, 'seatTotal' | 'unitPrice' | 'currency'>) {
+/** 저장할 단가 기준 — 단가가 없으면 없고, 있으면 보낸 값 · 지금 값 · 월(1) 순서다. 단가와 짝이다(CHECK). */
+function priceMonthsOf(unitPrice: string | null, given: number | null | undefined, current: number | null = null): number | null {
+  if (unitPrice === null) return null
+  return given ?? current ?? PRICE_BASIS_DEFAULT
+}
+
+function assertPlan(input: Pick<PlanInput, 'seatTotal' | 'unitPrice' | 'currency'> & { unitPriceMonths: number | null }) {
+  if (input.unitPriceMonths !== null && !isPriceBasisMonths(input.unitPriceMonths)) {
+    throw new Invalid('단가 기준은 월 · 분기 · 반기 · 연 · 2년 ~ 10년 가운데 하나여야 합니다.')
+  }
   if (input.seatTotal !== null && (!Number.isInteger(input.seatTotal) || input.seatTotal < 0)) {
     throw new Invalid('좌석 수는 0 이상의 정수이거나 비어 있어야 합니다.')
   }
@@ -419,7 +434,8 @@ export async function createPlan(ctx: Ctx, input: PlanInput): Promise<{ id: stri
   requireManage(ctx)
   const name = input.name.trim()
   if (!name) throw new Invalid('플랜 이름을 입력해야 합니다.')
-  assertPlan(input)
+  const unitPriceMonths = priceMonthsOf(input.unitPrice, input.unitPriceMonths)
+  assertPlan({ ...input, unitPriceMonths })
 
   try {
     return await prisma.$transaction(async (tx) => {
@@ -431,6 +447,7 @@ export async function createPlan(ctx: Ctx, input: PlanInput): Promise<{ id: stri
           softwareId: input.softwareId, name,
           seatTotal: input.seatTotal,
           unitPrice: input.unitPrice,
+          unitPriceMonths,
           currency: input.currency,
           order: input.order ?? 0,
         },
@@ -463,9 +480,13 @@ export async function updatePlan(
       })
       if (!before) throw new NotFound(input.id)
 
+      const unitPrice = input.unitPrice !== undefined ? input.unitPrice : money(before.unitPrice)
+      // 단가와 짝 — 단가를 지우면 기준도 지우고, 단가가 있으면 보낸 값 · 지금 값 · 월 순서로 채운다
+      const unitPriceMonths = priceMonthsOf(unitPrice, input.unitPriceMonths, before.unitPriceMonths)
       assertPlan({
         seatTotal: input.seatTotal !== undefined ? input.seatTotal : before.seatTotal,
-        unitPrice: input.unitPrice !== undefined ? input.unitPrice : money(before.unitPrice),
+        unitPrice,
+        unitPriceMonths,
         currency: input.currency !== undefined ? input.currency : before.currency,
       })
 
@@ -475,6 +496,7 @@ export async function updatePlan(
           ...(name !== undefined ? { name } : {}),
           ...(input.seatTotal !== undefined ? { seatTotal: input.seatTotal } : {}),
           ...(input.unitPrice !== undefined ? { unitPrice: input.unitPrice } : {}),
+          unitPriceMonths,
           ...(input.currency !== undefined ? { currency: input.currency } : {}),
           ...(input.order !== undefined ? { order: input.order } : {}),
           version: { increment: 1 },
