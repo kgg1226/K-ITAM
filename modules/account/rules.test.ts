@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { assignChoicesOf } from './rules'
+import {
+  CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, assignChoicesOf, filterSoftwareAccounts, pickAccountChip,
+} from './rules'
 
 type P = Parameters<typeof assignChoicesOf>[0][number]
 const person = (id: string, status: P['status'], jobRoleId: string | null, jobRoleName: string | null = null): P => ({
@@ -59,5 +61,62 @@ describe('직무로 고르기 — 직무를 그룹으로 쓴다(03-flows 10 "여
   it('이메일은 담지 않는다 — 고르는 데 이름이면 된다(절대 규칙 2)', () => {
     const c = assignChoicesOf([{ ...person('a', 'ACTIVE', null), email: 'x@example.invalid' } as P])
     expect(Object.keys(c.people[0]).sort()).toEqual(['id', 'name'])
+  })
+})
+
+describe('소프트웨어 상세의 계정 목록 — 플랜 칩 · 검색(03-decisions 13-64, 리뷰 R-37)', () => {
+  const row = (id: string, planId: string | null, name: string | null, loginId: string | null, shared = false) => ({
+    id, planId, isShared: shared, personName: shared ? null : name, sharedAccountResponsibleName: shared ? name : null, loginId,
+  })
+  const rows = [
+    row('a1', 'pro', '김지원', 'jiwon@example.com'),
+    row('a2', 'pro', '이서연', 'Seoyeon@example.com'),
+    row('a3', 'org', '정하준', null),
+    row('a4', null, '관리 담당', 'root'),
+    row('a5', 'pro', '박책임', 'design-shared', true),
+  ]
+  const plans = ['pro', 'org', 'starter']
+
+  it('20명씩 나눈다', () => {
+    expect(SOFTWARE_ACCOUNT_PAGE_SIZE).toBe(20)
+  })
+
+  it('칩은 겹치지 않는다 — 공용은 플랜이 있어도 "공용" 에만, 계정 없는 플랜은 0, 합이 전체', () => {
+    const c = accountChipCounts(rows, plans)
+    expect(c).toEqual({ all: 5, shared: 1, noPlan: 1, byPlan: { pro: 2, org: 1, starter: 0 } })
+    expect(c.shared + c.noPlan + Object.values(c.byPlan).reduce((s, n) => s + n, 0)).toBe(c.all)
+  })
+
+  it('주소의 칩 — 이 소프트웨어의 플랜 · shared · none 만 받고 그 밖은 전체', () => {
+    expect(pickAccountChip('pro', plans)).toBe('pro')
+    expect(pickAccountChip(CHIP_SHARED, plans)).toBe(CHIP_SHARED)
+    expect(pickAccountChip(CHIP_NO_PLAN, plans)).toBe(CHIP_NO_PLAN)
+    for (const v of [undefined, '', 'other-plan', 'ALL']) expect(pickAccountChip(v, plans)).toBe(CHIP_ALL)
+  })
+
+  it('칩으로 거른다 — 플랜 칩은 그 플랜의 개인 계정만', () => {
+    const ids = (chip: string, q = '') => filterSoftwareAccounts(rows, chip, q).map((r) => r.id)
+    expect(ids(CHIP_ALL)).toEqual(['a1', 'a2', 'a3', 'a4', 'a5'])
+    expect(ids('pro')).toEqual(['a1', 'a2'])
+    expect(ids('starter')).toEqual([])
+    expect(ids(CHIP_NO_PLAN)).toEqual(['a4'])
+    expect(ids(CHIP_SHARED)).toEqual(['a5'])
+  })
+
+  it('검색 — 이름 · 로그인 아이디에 대소문자 없이, 공용 계정은 관리 책임자 이름. 칩과 함께 걸린다', () => {
+    const ids = (chip: string, q: string) => filterSoftwareAccounts(rows, chip, q).map((r) => r.id)
+    expect(ids(CHIP_ALL, '서연')).toEqual(['a2'])
+    expect(ids(CHIP_ALL, 'SEOYEON')).toEqual(['a2'])
+    expect(ids(CHIP_ALL, 'example.com')).toEqual(['a1', 'a2'])
+    expect(ids(CHIP_ALL, '박책임')).toEqual(['a5'])
+    expect(ids(CHIP_ALL, 'shared')).toEqual(['a5'])
+    expect(ids('org', '지원')).toEqual([])
+    expect(ids(CHIP_ALL, '   ')).toHaveLength(5)
+  })
+
+  it('가려져 오지 않은 이름 · 로그인 아이디로는 찾아지지 않는다', () => {
+    const hidden = [{ id: 'h', planId: 'pro', isShared: false, personName: null, sharedAccountResponsibleName: null }]
+    expect(filterSoftwareAccounts(hidden, CHIP_ALL, '김')).toEqual([])
+    expect(filterSoftwareAccounts(hidden, CHIP_ALL, '')).toHaveLength(1)
   })
 })

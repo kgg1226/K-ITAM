@@ -8,7 +8,7 @@ import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { changePersonStatus, createJobRole, createPerson } from '@/modules/directory/service'
 import {
   assignAccount, countAccountsByView, countReclaimPending, createPlan, createSoftware, deletePlan, deleteSoftware,
-  getAssignChoices, getSoftware, listAccessRecords, listAccounts, listReclaimPending, listSoftware,
+  getAssignChoices, getSoftware, listAccessRecords, listAccounts, listReclaimPending, listSoftware, listSoftwareAccountPage,
   listSoftwareNames, recordAccess, releaseAccount, assignSharedResponsible, confirmSharedResponsible,
   updateAccount, updatePlan, updateSoftware,
 } from '../service'
@@ -892,5 +892,81 @@ describe('소프트웨어 상세 계정 표 — 사용자 이메일 · 직무 ·
     const mine = await listAccounts(asUser(p.id), { softwareId: sw.id }, { withPerson: true })
     expect(mine).toHaveLength(1)
     expect('personEmail' in mine[0]!).toBe(false)
+  })
+})
+
+describe('소프트웨어 상세의 계정 목록 한 쪽 — 플랜 칩 · 검색 · 20명씩(03-decisions 13-64, 리뷰 R-37)', () => {
+  /** 풀 23명 · 뷰어 1명 · 플랜 없는 관리 전용 1명 · 풀을 쓰는 공용 계정 1 · 해제된 계정 1 */
+  async function crowd() {
+    const { sw, full, viewer } = await figma()
+    const people = []
+    for (let i = 0; i < 23; i++) people.push(await person(`사람 ${String(i + 1).padStart(2, '0')}`))
+    for (const [i, p] of people.entries()) {
+      await assignAccount(admin, personal(sw.id, full.id, p.id, { loginId: `user${String(i + 1).padStart(2, '0')}@example.com` }))
+    }
+    const v = await person('뷰어 사람')
+    await assignAccount(admin, personal(sw.id, viewer.id, v.id, { consumesSeat: false }))
+    const root = await person('관리 전용')
+    await assignAccount(admin, personal(sw.id, null, root.id, { consumesSeat: false, isAdmin: true, loginId: 'ROOT' }))
+    const owner = await maker('공용 책임자')
+    await assignAccount(owner.ctx, {
+      softwareId: sw.id, planId: full.id, personId: null, isAdmin: false, consumesSeat: true, isShared: true,
+      sharedAccountResponsibleId: owner.id, loginId: 'shared@example.com', access: [owner.id],
+    })
+    const gone = await person('해제된 사람')
+    const g = await assignAccount(admin, personal(sw.id, viewer.id, gone.id, { consumesSeat: false }))
+    const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id: g.id } })
+    await releaseAccount(admin, { id: g.id, version: row.version })
+    return { sw, full, viewer, people, v }
+  }
+
+  it('칩의 건수는 겹치지 않고 합이 전체다 — 해제된 계정은 세지 않고, 검색 · 쪽과 관계없다', async () => {
+    const { sw, full, viewer } = await crowd()
+    const first = await listSoftwareAccountPage(admin, sw.id)
+    expect(first.counts).toEqual({ all: 26, shared: 1, noPlan: 1, byPlan: { [full.id]: 23, [viewer.id]: 1 } })
+    expect(first).toMatchObject({ chip: 'all', q: '', page: 1, total: 26 })
+    expect(first.rows).toHaveLength(20)
+    const searched = await listSoftwareAccountPage(admin, sw.id, { q: '사람 01', page: 1 })
+    expect(searched.counts).toEqual(first.counts)
+  })
+
+  it('20명씩 — 둘째 쪽은 나머지, 넘친 쪽 번호는 마지막 쪽으로, 두 쪽에 같은 계정이 없다', async () => {
+    const { sw } = await crowd()
+    const p1 = await listSoftwareAccountPage(admin, sw.id, { page: 1 })
+    const p2 = await listSoftwareAccountPage(admin, sw.id, { page: 2 })
+    expect(p2.rows).toHaveLength(6)
+    expect(new Set([...p1.rows, ...p2.rows].map((r) => r.id)).size).toBe(26)
+    expect(await listSoftwareAccountPage(admin, sw.id, { page: 99 })).toMatchObject({ page: 2 })
+    expect((await listSoftwareAccountPage(admin, sw.id, { page: 99 })).rows.map((r) => r.id)).toEqual(p2.rows.map((r) => r.id))
+  })
+
+  it('플랜 칩 · 공용 · 플랜 없음으로 거르고, 모르는 칩은 전체로 읽는다', async () => {
+    const { sw, full, viewer } = await crowd()
+    const by = async (chip: string) => listSoftwareAccountPage(admin, sw.id, { chip })
+    expect(await by(full.id)).toMatchObject({ chip: full.id, total: 23 })
+    expect((await by(full.id)).rows.every((r) => !r.isShared && r.planId === full.id)).toBe(true)
+    expect(await by(viewer.id)).toMatchObject({ total: 1 })
+    expect((await by('shared')).rows.map((r) => r.loginId)).toEqual(['shared@example.com'])
+    expect((await by('none')).rows.map((r) => r.personName)).toEqual(['관리 전용'])
+    expect(await by('00000000-0000-0000-0000-000000000000')).toMatchObject({ chip: 'all', total: 26 })
+  })
+
+  it('검색 — 이름 · 로그인 아이디(대소문자 없이), 칩과 함께 걸린다', async () => {
+    const { sw, viewer } = await crowd()
+    expect((await listSoftwareAccountPage(admin, sw.id, { q: '사람 0' })).total).toBe(9)
+    expect((await listSoftwareAccountPage(admin, sw.id, { q: 'root' })).rows.map((r) => r.personName)).toEqual(['관리 전용'])
+    expect((await listSoftwareAccountPage(admin, sw.id, { q: 'USER23@' })).total).toBe(1)
+    expect((await listSoftwareAccountPage(admin, sw.id, { chip: viewer.id, q: '사람 01' })).total).toBe(0)
+    expect((await listSoftwareAccountPage(admin, sw.id, { q: '공용 책임자' })).rows.map((r) => r.isShared)).toEqual([true])
+  })
+
+  it('남의 계정을 볼 수 없는 임직원에게는 자기 계정만 — 건수도 자기 것만 센다', async () => {
+    const { sw, v } = await crowd()
+    const mine = await listSoftwareAccountPage(asUser(v.id), sw.id)
+    expect(mine.total).toBe(1)
+    expect(mine.counts.all).toBe(1)
+    expect(mine.rows.map((r) => r.personId)).toEqual([v.id])
+    // 남의 이름으로 찾아도 나오지 않는다
+    expect((await listSoftwareAccountPage(asUser(v.id), sw.id, { q: '사람 01' })).total).toBe(0)
   })
 })
