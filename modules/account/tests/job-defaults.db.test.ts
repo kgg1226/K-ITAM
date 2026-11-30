@@ -25,6 +25,8 @@ const switchOn = (from: Date | null) =>
 
 async function software(name: string, plans: string[], companyWide = false) {
   const { id } = await createSoftware(admin, { name, vendor: null, type: 'SAAS', note: null, companyWide })
+  // 이름 있는 플랜을 둘 때는 기본 플랜을 걷는다 — 화면의 플랜 추가(createPlan)가 하는 것과 같다(03-decisions 13-123, 리뷰 R-38)
+  if (plans.length > 0) await prisma.licensePlan.deleteMany({ where: { softwareId: id, isDefault: true } })
   const made = []
   for (const [i, p] of plans.entries()) {
     made.push(await prisma.licensePlan.create({ data: { softwareId: id, name: p, seatTotal: 10, order: i } }))
