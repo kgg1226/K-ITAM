@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
-import { canRegisterAsset } from '@/core/domain/auth/policy'
 import { shouldSuggestIpGuard } from '@/core/app/access/notice'
 import { IP_GUIDE } from '@/core/app/settings/prefs'
 import { tabsOf } from '@/core/slots'
@@ -17,7 +16,7 @@ const ORDER: OpStatus[] = ['IN_USE', 'IN_STOCK', 'WIPE_REQUIRED', 'REPAIR', 'DIS
 /**
  * 대시보드(screens.md "대시보드", 시안 Ex01). 오늘 할 일 카드 · 곧 만료 · 최근 변경 · 비용 카드는 그 일을 가진 모듈의 조각이다
  * (04-architecture, 단계 U-7 · U-7b) — 이 화면은 자리만 두고, 자산 상태 막대만 그린다. 등록이 없으면 그 자리를 그리지 않는다.
- * 머리 아래에 IP 제한 안내 띠(단계 U-12b) — 다른 화면에는 없다.
+ * 머리 아래에 IP 제한 안내 띠(단계 U-12b) — 다른 화면에는 없다. 머리에 주 버튼은 없다 — 자산 등록은 자산 화면에서 한다(03-decisions 13-58, 리뷰 R-41).
  */
 export default async function DashboardPage(props: { params: Promise<{ locale: string }> }) {
   const ctx = await requireCtx()
@@ -29,11 +28,7 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
 
   return (
     <section className="dash">
-      <PageHead
-        title={ko.dashTitle}
-        desc={ko.dashHelp}
-        primary={canRegisterAsset(ctx) ? <Link className="btn btn--primary" href={`${assets}/new`}>{ko.addAsset}</Link> : undefined}
-      />
+      <PageHead title={ko.dashTitle} desc={ko.dashHelp} />
 
       {suggestIp && ipHref && <IpNotice href={`/${locale}${ipHref}`} guideKey={IP_GUIDE} />}
 

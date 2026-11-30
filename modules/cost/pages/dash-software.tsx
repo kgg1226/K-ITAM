@@ -45,6 +45,8 @@ export default async function DashSoftware({ ctx, locale }: PanelProps) {
       tabs={withLocale(c.tabs, locale)}
       users={c.users}
       notes={notes}
+      // 이번 달에 걸친 계약이 없고 다음 달 이후에 시작하는 계약이 있으면 까닭을 말한다(03-decisions 13-77)
+      empty={c.nextStartDay ? d.emptyNext(showDate(c.nextStartDay)) : undefined}
     />
   )
 }
