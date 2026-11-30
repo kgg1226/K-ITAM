@@ -38,7 +38,7 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
 
       {/* 카드 줄 넷 — 하드웨어 자산 · 소프트웨어 월 환산 · 소프트웨어 연 비용 · 90일 안 계약 갱신(03-decisions 13-102, 기준 그림 U3).
           볼 수 없는 카드는 조각이 그리지 않는다 */}
-      <div className="dash__cards">
+      <div className="dash__figures">
         <Panels ctx={ctx} place="dashboard.cards" locale={locale} />
       </div>
 

@@ -37,7 +37,7 @@ test('카드 줄 넷 — 월 환산 카드 = "이번 달에 셀 비용" 합 문�
   expect(made.status()).toBe(201)
 
   await page.goto('/ko')
-  const cards = page.locator('.dash__cards')
+  const cards = page.locator('.dash__figures')
   await expect(cards.locator('.figure-card__label')).toHaveText(['하드웨어 자산', '소프트웨어 월 환산', '소프트웨어 연 비용', '90일 안 계약 갱신'])
   await expect(page.getByRole('region', { name: '하드웨어 자산' }).locator('.figure-card__num')).toHaveText(/^\d+대$/)
 
@@ -98,6 +98,6 @@ test('계약 목록 — "90일 안 갱신" 버튼(75일은 들고 120일은 빠�
 test('390px — 카드 줄과 이번 달에 셀 비용 표가 옆으로 밀리지 않는다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/ko')
-  await expect(page.locator('.dash__cards .figure-card').first()).toBeVisible()
+  await expect(page.locator('.dash__figures .figure-card').first()).toBeVisible()
   expect(await overflowsX(page)).toBe(false)
 })

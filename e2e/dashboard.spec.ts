@@ -32,7 +32,7 @@ test('대시보드 — 오늘 할 일 넷 · 카드 줄 넷 · 비용 카드 둘
   const sw = page.getByRole('region', { name: '소프트웨어 비용' })
   const hw = page.getByRole('region', { name: '하드웨어 비용' })
   // 카드 줄 넷 — 이름에 무엇을 센 것인지(03-decisions 13-102). 월 환산 · 연 비용은 카드 줄로 옮겨 소프트웨어 비용 카드에는 미사용 좌석만
-  await expect(page.locator('.dash__cards .figure-card__label')).toHaveText(['하드웨어 자산', '소프트웨어 월 환산', '소프트웨어 연 비용', '90일 안 계약 갱신'])
+  await expect(page.locator('.dash__figures .figure-card__label')).toHaveText(['하드웨어 자산', '소프트웨어 월 환산', '소프트웨어 연 비용', '90일 안 계약 갱신'])
   // 날짜는 yyyy/mm/dd(design-system "날짜", 리뷰 49) — 연 비용 카드 아래 줄에 기간 · 계약 n건
   await expect(page.getByRole('region', { name: '소프트웨어 연 비용' }).locator('.figure-card__line')).toHaveText(/^\d{4}\/\d\d\/01~\d{4}\/\d\d\/\d\d · 계약 \d+건$/)
   await expect(sw.locator('.cost-card__figures dt')).toHaveText(['미사용 좌석'])

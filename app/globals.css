@@ -775,8 +775,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 
 /* 카드 줄(screens.md "대시보드" 카드 줄, 03-decisions 13-102, 기준 그림 U3) — 오늘 할 일 아래 카드 넷. 한 조각이 카드 여럿을 그리므로
    조각 상자는 칸을 만들지 않는다(display: contents — 카드가 곧 격자의 칸). 넓으면 넷, 좁으면 둘 · 하나 */
-.dash__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; margin: 0 0 20px; }
-.dash__cards > .panel { display: contents; }
+.dash__figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; margin: 0 0 20px; }
+.dash__figures > .panel { display: contents; }
 .figure-card {
   min-width: 0; padding: 18px 20px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);
   display: flex; flex-direction: column; gap: 6px;
