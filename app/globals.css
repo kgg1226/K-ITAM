@@ -1459,7 +1459,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .software-form__plan { flex: 1 0 100%; max-width: 36rem; border: 1px solid var(--bd); border-radius: var(--r); padding: 10px 12px 12px; }
 .software-form__plan > legend { padding: 0 4px; font-weight: 600; color: var(--tx); }
 .software-form__plan .form-help { margin: 0; }
-.software-form__plan .plan-form__radio label { display: inline; margin: 0; }
+.software-form__plan .plan-form__radio label { display: inline; margin: 0; white-space: nowrap; }
+.software-form__plan input[type='radio'] { width: auto; height: auto; padding: 0; border: 0; }
 .software-form__plan .plan-form__basis legend { font-weight: 400; color: var(--tx2); }
 
 .accounts {
