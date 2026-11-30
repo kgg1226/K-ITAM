@@ -268,6 +268,11 @@ export type AssignChoicesDto = {
   activeWithoutJobRole: number
   /** 휴직자 수. 직무로 고르지 않는다 — 이름으로는 고를 수 있다. */
   onLeave: number
+  /**
+   * 좌석 초과 경고 상자의 "좌석 상한 고치기" 를 보일지 — `software` 수정 권한(플랜을 고칠 수 있는 사람)에게만(03-decisions 13-89).
+   * 관리 책임자 자격으로만 할당하는 사람에게는 `false` 다
+   */
+  canEditPlan: boolean
 }
 
 /**
@@ -364,7 +369,8 @@ export type PersonLicensesDto = {
   canEditDefaults: boolean
   /** 라이선스 부여 묶음 — `software` 수정이고 재직일 때만. 그 직무의 기본이 미리 골라져 있다 */
   grant: null | {
-    software: { id: string; name: string; plans: { id: string; name: string; free: number | null }[] }[]
+    /** `used` · `seatTotal` 은 좌석이 보일 때만 — 좌석 초과 경고 상자가 "n석을 모두 쓰고 있습니다 … n+1 / n" 을 적는다(03-decisions 13-65) */
+    software: { id: string; name: string; plans: { id: string; name: string; free: number | null; used?: number; seatTotal?: number | null }[] }[]
     /** 소프트웨어 id → 플랜 id(없으면 '') — 직무 기본 */
     defaults: Record<string, string>
     hasAccountIn: string[]
