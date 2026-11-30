@@ -268,12 +268,10 @@ export function RequestBox({ softwareId, box, plans, canEditPlan = false }: {
             <h2>{ko.requestBoxTitle(n)}</h2>
             <p>{ko.requestBoxHelp(box.managerName)}</p>
           </div>
-          {(
-            <ul>
-              {box.pending.map((r) => <PendingRow key={r.id} r={r} plans={plans} softwareId={softwareId} canEditPlan={canEditPlan} />)}
-              {box.reclaims.map((r) => <ReclaimRow key={r.accountId} r={r} />)}
-            </ul>
-          )}
+          <ul>
+            {box.pending.map((r) => <PendingRow key={r.id} r={r} plans={plans} softwareId={softwareId} canEditPlan={canEditPlan} />)}
+            {box.reclaims.map((r) => <ReclaimRow key={r.accountId} r={r} />)}
+          </ul>
         </section>
       )}
       {!box.canManage && <RequestForm softwareId={softwareId} box={box} plans={plans} />}
