@@ -8,6 +8,7 @@ import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { money } from '@/core/infra/money'
 import { dayOf, dayToDate, daysBetween, isRealDay, kstToday } from '@/core/domain/day'
+import { termOf } from '@/core/domain/contract-term'
 import { amount, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
 import { changePurchase } from '@/core/app/asset/purchase'
@@ -20,10 +21,10 @@ import type {
   MonthlyCostDto,
   AccrualDto, ContractCycle, ContractRowDto, CostSummaryDto, MonthCostDto,
   PaymentDto, RenewalDto, TargetCostDto, TargetDto, TerminateResultDto, PlanRenewalDto,
-  AssetPurchaseInfoDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto,
+  AssetPurchaseInfoDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto, LastContractTermDto,
 } from './dto'
 import {
-  applyTermination, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
+  applyTermination, contractTermKey, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
   accrualMonths, accrualsOffMonths, autoContractMonths, maxContractMonths, validContractMonths, OUTSIDE_NOTE,
   addMonths, allocateSoftware, byAmountDesc, leasedAssets, minorToText, nextSoftwareStart, nextTwelve, percentOf, perHead, purchaseOf,
   sharesAt, softwareOver, splitAcrossTargets, splitPeople, subtreeOf, summarizeHardware, textToMinor, topAndRest, windowLabel,
@@ -1206,6 +1207,27 @@ export async function listPlanRenewals(ctx: Ctx, softwareId: string): Promise<Pl
     })),
     (day) => daysBetween(today, day),
   )
+}
+
+/**
+ * 새 계약 폼의 기간 기본값 — 대상(소프트웨어 · 플랜)마다 **지난 계약**의 기간(03-flows 12 "계약 기간과 종료일", 03-decisions 13-56,
+ * 리뷰 R-39 — 갱신은 새 계약 추가다). 지난 계약 = 그 대상을 덮는 계약 가운데 **시작일이 가장 늦은 것**(해지 · 보관 포함 — 쓰던 기간이
+ * 남아 있다). 기간은 저장하지 않으므로 날짜 · 계약 개월 수로 되짚는다(`termOf`, 02-data-model `contract`). 계약을 만들 수 있는 사람에게만.
+ */
+export async function listLastContractTerms(ctx: Ctx): Promise<LastContractTermDto[]> {
+  requireManage(ctx)
+  const rows = await prisma.contractTarget.findMany({
+    where: { softwareId: { not: null } },
+    select: { softwareId: true, planId: true, contract: { select: { startDate: true, endDate: true, months: true } } },
+  })
+  const last = new Map<string, { start: string; end: string; months: number }>()
+  for (const r of rows) {
+    const key = contractTermKey(r.softwareId!, r.planId)
+    const c = { start: dayOf(r.contract.startDate)!, end: dayOf(r.contract.endDate)!, months: r.contract.months }
+    const cur = last.get(key)
+    if (!cur || c.start > cur.start) last.set(key, c)
+  }
+  return [...last].map(([key, c]) => ({ key, term: termOf(c.start, c.end, c.months) }))
 }
 
 /**
