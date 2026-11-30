@@ -8,8 +8,8 @@ import { Conflict, Forbidden, NotFound } from '@/core/domain/errors'
 import { panelsOf } from '@/core/slots'
 import { registerAsset, runAction, countWipeRequired } from '@/modules/lifecycle/service'
 import {
-  archiveContract, createContract, getAssetPurchaseInfo, getHardwareCard, getSoftwareCard, getTargetCosts, listOrgCosts,
-  terminateContract, updateAssetPurchase,
+  adjustAccrual, archiveContract, createContract, getAssetPurchaseInfo, getHardwareCard, getSoftwareCard, getTargetCosts, listAccruals,
+  listOrgCosts, terminateContract, updateAssetPurchase,
 } from '../service'
 import { ASSET_MANAGER, OLD_ADMIN, asCtx, asUser, withVisibility } from '@/tests/ctx'
 
@@ -275,7 +275,7 @@ describe('플랜 단가는 참고값 — 비용은 계약 금액만 센다(03-de
   })
 })
 
-describe('R-41 — 이번 달에 걸친 계약이 있으면 연 비용 > 0 일 때 월 환산 > 0(03-decisions 13-58)', () => {
+describe('R-41 — 이번 달에 걸친 계약(이번 달에 행이 있는 계약)이 있으면 연 비용 > 0 일 때 월 환산 > 0(03-decisions 13-58 · 13-77 · 13-78)', () => {
   // 형운님 화면 점검(2026-11-30)의 날 — 연 비용 기간이 2026/11/01~2027/10/31 이다
   const DAY = '2026-11-30'
   const base = { vendor: null, renewDate: null, currency: 'KRW', cycle: 'ANNUAL' as const, autoRenew: false }
@@ -296,10 +296,10 @@ describe('R-41 — 이번 달에 걸친 계약이 있으면 연 비용 > 0 일 �
     expect(sw.lines.map((l) => [l.label, l.amountKrw])).toEqual([
       ['Adobe Creative Cloud', '400000'], ['Notion', '280000'], ['1Password', '86333'],
     ])
+    expect(c.nextStartDay).toBeNull()
   })
 
-  // 05-questions §25 의 실측 — 이번 달(11월)에 월 환산이 들어가는 계약은 아래 요인을 바꿔도 ₩0 이 되지 않는다.
-  // 시작일이 다음 달 이후인 계약(R41-1)과 "걸친" 의 읽기(R41-2)는 답을 받은 뒤 더한다.
+  // 05-questions §25 의 실측 — 이번 달(11월)에 월 환산 행이 있는 계약(13-78)은 아래 요인을 바꿔도 ₩0 이 되지 않는다.
   const cases: { what: string; input: Record<string, unknown>; after?: 'archive' | 'terminate'; month: string; year: string }[] = [
     { what: '원화 · 연간', input: { amount: '1200000' }, month: '100000', year: '1200000' },
     { what: '달러 · 수기 환율', input: { amount: '1000', currency: 'USD', fxAuto: false, fxRate: '1400', fxSource: '시험' }, month: '116666', year: '1400000' },
@@ -311,7 +311,7 @@ describe('R-41 — 이번 달에 걸친 계약이 있으면 연 비용 > 0 일 �
     // 시작 달부터 12달(2026/11 ~ 2027/10)이 연 비용 기간과 같다(13-1)
     { what: '시작일이 이번 달 마지막 날(2026/11/30~2027/11/29)', input: { amount: '1200000', startDate: '2026-11-30', endDate: '2027-11-29' }, month: '100000', year: '1200000' },
   ]
-  it.each(cases)('$what — 월 환산 $month · 연 비용 $year', async ({ input, after, month, year }) => {
+  it.each(cases)('이번 달에 행이 있는 계약: $what — 월 환산 $month · 연 비용 $year', async ({ input, after, month, year }) => {
     const sw = await prisma.software.create({ data: { name: '요인', type: 'SAAS' } })
     const { id } = await createContract(admin, {
       ...base, name: '요인 계약', amount: '0', startDate: '2026-11-01', endDate: '2027-10-31', softwareIds: [sw.id], ...input,
@@ -323,5 +323,32 @@ describe('R-41 — 이번 달에 걸친 계약이 있으면 연 비용 > 0 일 �
     expect(c.yearKrw).toBe(year)
     expect(c.totalKrw).toBe(month)
     expect(BigInt(c.yearKrw) > 0n && c.totalKrw === '0').toBe(false)
+    expect(c.nextStartDay).toBeNull()
+  })
+
+  it('(ㄱ) 다음 달(2026/12/01)에 시작하는 계약만 있으면 월 ₩0 · 연 > 0 이 맞고, 가장 이른 시작일을 싣는다(13-77) — 검증 환경의 자료', async () => {
+    const sw = await prisma.software.create({ data: { name: '다음 달 시작', type: 'SAAS' } })
+    await createContract(admin, { ...base, name: '12월 시작 연간', amount: '10868000', startDate: '2026-12-01', endDate: '2027-12-01', months: 12, softwareIds: [sw.id] })
+    const c = await getSoftwareCard(admin, DAY)
+    expect(c.totalKrw).toBe('0')
+    expect(c.diffKrw).toBe('0')
+    // 2026/12 ~ 2027/10 의 11달 × ₩905,666(₩10,868,000 ÷ 12 내림)
+    expect(c.yearKrw).toBe(String(905_666 * 11))
+    expect(c.nextStartDay).toBe('2026-12-01')
+    expect(c.tabs.find((t) => t.key === 'software')!.lines).toEqual([])
+  })
+
+  it('(ㄴ) 이번 달 행을 손 보정으로 ₩0 으로 고친 계약은 월 ₩0 이어도 틀린 것이 아니다 — 걸친 계약이라 시작일을 싣지 않는다', async () => {
+    const sw = await prisma.software.create({ data: { name: '손 보정', type: 'SAAS' } })
+    const { id } = await createContract(admin, { ...base, name: '보정 계약', amount: '1200000', startDate: '2026-11-01', endDate: '2027-10-31', softwareIds: [sw.id] })
+    const row = (await listAccruals(admin, { contractId: id })).find((a) => a.period === '2026-11')!
+    await adjustAccrual(admin, { id: row.id, amountKrw: '0', note: '이번 달 무상' })
+    // 다음 달에 시작하는 계약이 함께 있어도 — 걸친 계약(손 보정 ₩0)이 있으므로 "이번 달에 걸친 계약이 없습니다" 가 아니다
+    const next = await prisma.software.create({ data: { name: '함께 있는 다음 달 시작', type: 'SAAS' } })
+    await createContract(admin, { ...base, name: '12월 시작', amount: '1200000', startDate: '2026-12-01', endDate: '2027-11-30', softwareIds: [next.id] })
+    const c = await getSoftwareCard(admin, DAY)
+    expect(c.totalKrw).toBe('0')
+    expect(c.yearKrw).toBe(String(1_100_000 + 1_100_000))
+    expect(c.nextStartDay).toBeNull()
   })
 })

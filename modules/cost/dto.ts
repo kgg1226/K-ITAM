@@ -213,6 +213,11 @@ export type SoftwareCardDto = {
   users: { averageKrw: string | null; people: CostPersonDto[] } | null
   /** 외화 문구의 통화마다 최근 고시(U7-4 (가)). 외화 계약이 없으면 빈 배열 */
   fx: { currency: string; date: string; rate: string }[]
+  /**
+   * 'YYYY-MM-DD' — 이번 달 몫이 0 이고 이번 달에 걸친 계약이 없을 때, 연 비용 기간 안에서 가장 이른 계약 시작일(03-decisions 13-77).
+   * 빈 칸 문구 "가장 이른 계약은 yyyy/mm/dd 에 시작합니다" 에 쓴다. 그 밖에는 `null`
+   */
+  nextStartDay: string | null
 }
 
 export type HardwareCardDto = {
