@@ -5,10 +5,13 @@ import { NotFound } from '@/core/domain/errors'
 import { dismissedGuidesOf } from '@/core/app/settings/prefs'
 import { ScreenGuide } from '@/core/ui/screen-guide'
 import { PageHead } from '@/core/ui/page-head'
-import { getAttrTemplatePanel, listAttrDefs, listClassTree } from '../service'
-import type { AttrDefDto, AttrTemplatePanelDto, ClassNodeDto } from '../dto'
+import { assetListHref, attrDefsHref } from '@/core/ui/links'
+import { getAttrEditPanel, getAttrTemplatePanel, listAttrDefs, listClassTree } from '../service'
+import type { AttrDefDto, AttrEditDto, AttrTemplatePanelDto, ClassNodeDto } from '../dto'
 import { ko } from '../locales/ko'
 import { AttrEditor } from './attr-editor'
+import { AttrEdit } from './attr-edit'
+import { AttrRowActions } from './attr-row-actions'
 import { AttrTemplatePanel } from './attr-templates'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -17,11 +20,18 @@ function flatten(nodes: ClassNodeDto[], depth = 0): { node: ClassNodeDto; depth:
   return nodes.flatMap((n) => [{ node: n, depth }, ...flatten(n.children, depth + 1)])
 }
 
+/**
+ * 속성 정의(screens "속성 정의"). 분류를 고르면 표가 나오고, 줄 끝의 "수정" 이 `?edit=` 로 **오른쪽에 속성 수정 칸**을 연다
+ * (리뷰 R-43, 03-decisions 13-60 · 13-69 · 13-95, 기준 그림 U5). 삭제는 줄 끝 ⋯ 안이다 — 빨간 단추로 목록을 덮지 않는다.
+ * 물려받은 줄도 고칠 수 있다 — 수정 칸 맨 위 "정의된 곳" 이 그 정의가 놓인 분류와 적용 범위를 적는다.
+ */
 export default async function AttrListPage(props: {
-  searchParams: Promise<{ classId?: string }>
+  params: Promise<{ locale: string }>
+  searchParams: Promise<{ classId?: string; edit?: string }>
 }) {
   const ctx = await requireCtx()
-  const raw = (await props.searchParams).classId
+  const [{ locale }, q] = await Promise.all([props.params, props.searchParams])
+  const raw = q.classId
   // 북마크나 뒤로가기로 지워진 분류가 올 수 있다. 화면이 죽지 않게 여기서 떨어뜨린다.
   const classId = raw && UUID.test(raw) ? raw : null
 
@@ -46,8 +56,71 @@ export default async function AttrListPage(props: {
   // 기본 속성 템플릿 — 수정 권한이 있을 때만 단추와 패널이 있다(03-flows 23 "권한")
   const panel: AttrTemplatePanelDto | null = canManage && picked && classId ? await getAttrTemplatePanel(ctx, classId) : null
 
+  // 속성 수정 칸 — 고칠 수 있는 사람이 이 분류의 표에 있는 줄을 골랐을 때만. 표에 없는 id(지워짐 · 다른 분류)는 "없습니다" 로
+  const editId = canManage && picked && q.edit && UUID.test(q.edit) ? q.edit : null
+  const editing = Boolean(q.edit) && canManage && picked
+  let edit: AttrEditDto | null = null
+  if (editId && defs.some((d) => d.id === editId)) {
+    try {
+      edit = await getAttrEditPanel(ctx, editId)
+    } catch (e) {
+      if (!(e instanceof NotFound)) throw e
+    }
+  }
+  const base = attrDefsHref(locale, { classId })
+
+  const table = defs.length === 0 ? (
+    <div className="attr-def__empty attr-def__empty--box">
+      <p>{panel ? ko.attrEmptyTemplate : ko.attrEmpty}</p>
+      {panel && <AttrTemplatePanel panel={panel} empty />}
+    </div>
+  ) : (
+    <>
+      {panel && <div className="attr-def__tools"><AttrTemplatePanel panel={panel} empty={false} /></div>}
+      <div className="attr-def__scroll">
+        <table className="attr-def__table">
+          <thead>
+            <tr>
+              <th>{ko.colKey}</th>
+              <th>{ko.colLabel}</th>
+              <th>{ko.colAttrType}</th>
+              <th>{ko.colRequired}</th>
+              <th>{ko.colOrder}</th>
+              <th>{ko.colSource}</th>
+              {canManage && <th className="attr-def__actions" aria-label={ko.actions} />}
+            </tr>
+          </thead>
+          <tbody>
+            {defs.map((d) => (
+              <tr key={d.id} aria-current={edit?.def.id === d.id ? 'true' : undefined}>
+                <td className="attr-def__key">{d.key}</td>
+                <td>{d.label}</td>
+                <td>
+                  {d.type}
+                  {d.type === 'select' && d.options ? ` (${d.options.join(' · ')})` : ''}
+                </td>
+                <td>{d.required ? ko.required : ''}</td>
+                <td className="attr-def__num">{d.order}</td>
+                <td>{d.inherited ? <span className="tag">{ko.inherited}</span> : ''}</td>
+                {canManage && (
+                  <td className="attr-def__actions">
+                    <AttrRowActions
+                      def={d} editHref={attrDefsHref(locale, { classId, edit: d.id })} closeHref={base}
+                      // 지우기는 이 분류에 놓인 정의만 — 물려받은 줄은 그 분류에서 지운다(지금과 같다)
+                      canDelete={canDelete && !d.inherited} editing={edit?.def.id === d.id}
+                    />
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )
+
   return (
-    <section className="attr-def">
+    <section className={editing ? 'attr-def attr-def--wide' : 'attr-def'}>
       <PageHead title={ko.attrTitle} desc={ko.attrHelp}>
         {/* 닫아 둔 안내는 머리의 "사용 안내" 단추로 다시 연다. 일반 설정의 "모두 다시 보기" 가 목록을 비운다(rulebook 04-ui). */}
         <ScreenGuide
@@ -65,7 +138,7 @@ export default async function AttrListPage(props: {
             <option value="">{ko.attrPickClass}</option>
             {rows.map(({ node, depth }) => (
               <option key={node.id} value={node.id}>
-                {' '.repeat(depth * 2)}{node.name} ({node.code})
+                {' '.repeat(depth * 2)}{node.name} ({node.code})
               </option>
             ))}
           </select>
@@ -77,54 +150,27 @@ export default async function AttrListPage(props: {
 
       {!picked ? (
         !gone && <p className="attr-def__empty">{ko.attrPickClass}</p>
+      ) : editing ? (
+        // 왼쪽 표 · 오른쪽 수정 칸(분류 관리와 같은 배치, 03-decisions S-4). 좁으면 칸이 표 아래로 내려간다
+        <div className="split-pane">
+          <div className="split-pane__main">
+            {table}
+            {classId && <AttrEditor mode="add" classId={classId} />}
+          </div>
+          <div className="split-pane__side">
+            {edit ? (
+              <AttrEdit
+                key={`${edit.def.id}:${edit.def.version}`} data={edit} closeHref={base}
+                emptyHref={assetListHref(locale, { attrEmpty: edit.def.id })}
+              />
+            ) : (
+              <p className="attr-def__error" role="alert">{ko.attrEditGone}</p>
+            )}
+          </div>
+        </div>
       ) : (
         <>
-          {defs.length === 0 ? (
-            <div className="attr-def__empty attr-def__empty--box">
-              <p>{panel ? ko.attrEmptyTemplate : ko.attrEmpty}</p>
-              {panel && <AttrTemplatePanel panel={panel} empty />}
-            </div>
-          ) : (
-            <>
-            {panel && <div className="attr-def__tools"><AttrTemplatePanel panel={panel} empty={false} /></div>}
-            <div className="attr-def__scroll">
-              <table className="attr-def__table">
-                <thead>
-                  <tr>
-                    <th>{ko.colKey}</th>
-                    <th>{ko.colLabel}</th>
-                    <th>{ko.colAttrType}</th>
-                    <th>{ko.colRequired}</th>
-                    <th>{ko.colOrder}</th>
-                    <th>{ko.colSource}</th>
-                    {canManage && <th className="attr-def__actions" aria-label={ko.actions} />}
-                  </tr>
-                </thead>
-                <tbody>
-                  {defs.map((d) => (
-                    <tr key={d.id}>
-                      <td className="attr-def__key">{d.key}</td>
-                      <td>{d.label}</td>
-                      <td>
-                        {d.type}
-                        {d.type === 'select' && d.options ? ` (${d.options.join(' · ')})` : ''}
-                      </td>
-                      <td>{d.required ? ko.required : ''}</td>
-                      <td className="attr-def__num">{d.order}</td>
-                      <td>{d.inherited ? <span className="tag">{ko.inherited}</span> : ''}</td>
-                      {canManage && (
-                        <td className="attr-def__actions">
-                          {d.inherited || !canDelete ? null : <AttrEditor mode="remove" def={d} />}
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            </>
-          )}
-
+          {table}
           {canManage && classId && <AttrEditor mode="add" classId={classId} />}
         </>
       )}
