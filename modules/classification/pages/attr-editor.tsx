@@ -2,12 +2,11 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import type { AttrDefDto, AttrType } from '../dto'
+import type { AttrType } from '../dto'
 import { ko } from '../locales/ko'
 
-type Props =
-  | { mode: 'add'; classId: string; def?: never }
-  | { mode: 'remove'; def: AttrDefDto; classId?: never }
+// 지우기는 줄 끝 ⋯ 안으로 옮겼다(`attr-row-actions.tsx`, 리뷰 R-43). 이 조각은 아래의 "속성 추가" 폼이다.
+type Props = { mode: 'add'; classId: string }
 
 const TYPES: AttrType[] = ['text', 'number', 'select', 'date', 'boolean']
 
@@ -37,20 +36,6 @@ export function AttrEditor(props: Props) {
     }
     router.refresh()
     return true
-  }
-
-  if (props.mode === 'remove') {
-    return (
-      <>
-        <button
-          type="button" className="btn btn--danger" disabled={busy}
-          onClick={() => send(`/api/classification/attr-defs/${props.def.id}`, 'DELETE')}
-        >
-          {ko.remove}
-        </button>
-        {error && <p className="attr-def__error" role="alert">{error}</p>}
-      </>
-    )
   }
 
   async function add(e: React.FormEvent) {
