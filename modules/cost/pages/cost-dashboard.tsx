@@ -16,7 +16,7 @@ import { getCostSummary, listAccruals, listContracts, listRenewals } from '../se
 import type { ContractCycle } from '../dto'
 import { ko } from '../locales/ko'
 import { amount, rate, won } from '@/core/domain/money-view'
-import { contractHref } from '@/core/ui/links'
+import { contractHref, softwareHref } from '@/core/ui/links'
 
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/
 /**
@@ -103,11 +103,14 @@ export default async function CostDashboardPage(props: {
   }
 
   // 계약별로 묶어 이 기간에 돈이 가장 많이 들어간 곳을 보여준다.
-  const byContract = new Map<string, { name: string; total: bigint; onetime: boolean }>()
+  // 단가 플랜에 덮인 달(13-122)은 세지 않고, 플랜 단가 줄(13-124)은 그 소프트웨어 상세로 간다 — 합계(`getCostSummary`)와 같은 읽기
+  const byContract = new Map<string, { name: string; total: bigint; onetime: boolean; href: string }>()
   for (const a of accruals) {
+    if (a.covered) continue
     if (!passes(cycles, 'or', (c) => a.cycle === c)) continue
     const got = byContract.get(a.contractId) ?? {
       name: a.contractName, total: 0n, onetime: a.cycle === 'ONETIME',
+      href: a.plan && a.softwareId ? softwareHref(locale, a.softwareId) : contractHref(locale, a.contractId),
     }
     got.total += BigInt(a.amountKrw)
     byContract.set(a.contractId, got)
@@ -119,7 +122,7 @@ export default async function CostDashboardPage(props: {
   const rankedTotal = ranked.reduce((a, r) => a + r.total, 0n)
 
   // 주기 버튼(13-9)의 건수 — 그 주기 하나만 골랐을 때 고른 기간에 월 환산이 있는 계약 수. 같은 기간 · 같은 권한의 `accruals` 에서 센다
-  const contractsIn = (cycle: ContractCycle) => new Set(accruals.filter((a) => a.cycle === cycle).map((a) => a.contractId)).size
+  const contractsIn = (cycle: ContractCycle) => new Set(accruals.filter((a) => !a.plan && a.cycle === cycle).map((a) => a.contractId)).size
   const sentence = filterSentence([{ subject: ko.sentenceCycle, labels: cycles.map((c) => ko.contractCycle[c]), op: 'or' }], byContract.size)
 
   return (
@@ -227,7 +230,7 @@ export default async function CostDashboardPage(props: {
           <ul className="costs__rank">
             {ranked.map((r) => (
               <li key={r.id}>
-                <Link href={contractHref(locale, r.id)}>{r.name}</Link>
+                <Link href={r.href}>{r.name}</Link>
                 {/* 태그가 없는 행도 자리를 차지해야 한다. 비우면 격자 열이 밀려 막대가 사라진다. */}
                 <span className="costs__rank-tag">
                   {r.onetime && <span className="tag tag--onetime">{ko.contractCycle.ONETIME}</span>}
