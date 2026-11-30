@@ -72,7 +72,6 @@ export const ko = {
   assigned: (n: number) => `${n}명에게 붙였습니다.`,
   assignedOver: (n: number, over: number) => `${n}명에게 붙였습니다. 좌석을 ${over} 넘겼습니다.`,
   // 좌석 초과 경고 상자(03-decisions 13-65 · 13-88 · 13-89, 리뷰 R-48) — 할당하면 상한을 넘게 될 때만 보내기 전에 묻는다.
-  // 비용 문장("그래도 할당하면 비용도 n석으로 셉니다")은 R-38 이 넣는다(13-88)
   seatOverLine: (plan: string, o: { used: number; total: number; after: number; over: number }) =>
     o.used >= o.total
       ? `${plan} 좌석 ${o.total}석을 모두 쓰고 있습니다. 할당하면 ${o.after} / ${o.total} 로 ${o.over}석 초과됩니다.`
@@ -80,6 +79,8 @@ export const ko = {
   seatOverHelp: '공급사에서 좌석을 늘렸다면 좌석 상한을 먼저 고치십시오.',
   seatOverFix: '좌석 상한 고치기',
   seatOverGo: '그래도 할당',
+  // 단가 플랜일 때만(13-88, 리뷰 R-38) — 금액은 그 플랜의 통화. 단가 없는 플랜은 비용이 계약이라 이 문장이 없다
+  seatOverCost: (seats: number, monthly: string) => `그래도 할당하면 비용도 ${seats}석(월 ${monthly})으로 셉니다.`,
 
   // 직무로 고르기 — 직무를 그룹으로 쓴다(03-flows 10 "여러 건을 한 번에")
   pickByJobRole: '직무로 고르기',

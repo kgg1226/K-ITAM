@@ -6,7 +6,7 @@ import { seatOverAfter } from '@/core/domain/seat'
 import { planEditHref } from '@/core/ui/links'
 import { ko } from '../locales/ko'
 import { sendAssign } from './assign-send'
-import { SeatOverBox, useSeatAsk, type SeatOverLine } from './seat-over-box'
+import { SeatOverBox, seatOverCost, useSeatAsk, type PlanPriceOpt, type SeatOverLine } from './seat-over-box'
 
 /**
  * `free` — 빈 좌석(좌석이 보이고 상한이 있을 때만, 단계 U-8). `used` · `seatTotal` — 좌석이 보일 때만 오는 수이고,
@@ -15,7 +15,7 @@ import { SeatOverBox, useSeatAsk, type SeatOverLine } from './seat-over-box'
 type SoftwareOpt = {
   id: string
   name: string
-  plans: { id: string; name: string; free?: number | null; used?: number; seatTotal?: number | null }[]
+  plans: ({ id: string; name: string; free?: number | null; used?: number; seatTotal?: number | null } & PlanPriceOpt)[]
 }
 
 /** 선택만일 때 줄 끝 — "{플랜} 외 n · 빈 좌석 n". 플랜이 없으면 "플랜 없음" */
@@ -113,7 +113,11 @@ export function AssignToPersonBlock({
     if (!plan || plan.used === undefined || plan.seatTotal === undefined) return []
     const over = seatOverAfter(plan.used, plan.seatTotal, usesSeat(plan.id) ? 1 : 0)
     return over
-      ? [{ key: s.id, name: `${s.name} · ${plan.name}`, ...over, fixHref: canEditPlan ? planEditHref(locale, s.id, plan.id) : undefined }]
+      ? [{
+        key: s.id, name: `${s.name} · ${plan.name}`, ...over, fixHref: canEditPlan ? planEditHref(locale, s.id, plan.id) : undefined,
+        // 단가 플랜이면 "그래도 할당하면 비용도 n석(월 x)으로 셉니다"(13-88)
+        cost: seatOverCost({ ...plan, used: plan.used, seatTotal: plan.seatTotal }, usesSeat(plan.id) ? 1 : 0),
+      }]
       : []
   })
   // 경고 상자는 누른 그 고름에만 묶는다 — 소프트웨어 · 플랜 · 좌석 칸을 바꾸면 닫힌다

@@ -16,7 +16,7 @@ import {
   getAssignChoices, getRequestBox, getSoftware, listManagerCandidates, listSeatHolders, listSoftwareAccountPage, type PlanDto,
 } from '@/modules/account/reads'
 import { AccountRows, AssignBlock, ManagerHead, ManagerTransferBox, PlanForm, RequestBox, SoftwareEdit } from '@/modules/account/ui'
-import { getTargetCosts, listContracts, listPlanRenewals } from '../service'
+import { getSoftwarePlanCosts, getTargetCosts, listContracts, listPlanRenewals } from '../service'
 import { monthOf } from '../rules'
 import { ko } from '../locales/ko'
 import { amount, won } from '@/core/domain/money-view'
@@ -56,7 +56,7 @@ export default async function SoftwareDetailPage(props: {
   const canReadAll = canReadAllAccounts(ctx) || software.can.manage
 
   // 볼 수 없는 것은 묻지 않는다 — 404 가 돌아와 화면이 빈다.
-  const [accountPage, contracts, costs, choices, planRenewals, holders] = await orNotFound(Promise.all([
+  const [accountPage, contracts, costs, choices, planRenewals, holders, planCost] = await orNotFound(Promise.all([
     // 계정 목록 한 쪽 — 플랜 칩 · 검색으로 거르고 20명씩(13-64). 사용자 이메일 · 직무는 directory 가 공개 범위로 거른 값(13-36)
     listSoftwareAccountPage(ctx, id, { chip: one(q.plan), q: one(q.q), page: pageParam(one(q.page)) }),
     showContracts ? listContracts(ctx, { targetId: id }) : Promise.resolve([]),
@@ -70,6 +70,8 @@ export default async function SoftwareDetailPage(props: {
     // 좌석 사용자 이름 — 남의 계정을 모두 보는 사람은 계정 표로 본다. 그 밖은 `software.holder` 를 공개했을 때만
     // 이름이 온다(로그인 아이디 없이, 05-questions U4-2 (나)). 숨김이면 account 가 빈 목록을 준다.
     canReadAll ? Promise.resolve([]) : listSeatHolders(ctx, id),
+    // 플랜 단가로 센 이번 달 비용 · 덮인 계약의 비교 · 섞인 계약 경고(03-flows 13, 13-122, 리뷰 R-38) — 금액이라 `cost.amount` 가 있을 때만
+    showAmount ? getSoftwarePlanCosts(ctx, id, software.plans.map((p) => ({ id: p.id, name: p.name ?? null }))) : Promise.resolve(null),
   ]))
   // 처리 대기 상자 · 내 요청(03-flows 21)과 관리 책임자로 고를 사람(최고 관리자만)
   const [box, candidates] = await Promise.all([
@@ -231,7 +233,7 @@ export default async function SoftwareDetailPage(props: {
       {/* 본문 맨 위 — 처리 대기 상자, 또는 사용 · 반납 요청과 내 요청(screens.md "소프트웨어 상세") */}
       <RequestBox
         softwareId={id} box={box}
-        plans={software.plans.flatMap((p) => (p.name ? [{ id: p.id, name: p.name, used: p.used, seatTotal: p.seatTotal }] : []))}
+        plans={software.plans.flatMap((p) => (p.name ? [{ id: p.id, name: p.name, used: p.used, seatTotal: p.seatTotal, unitPrice: p.unitPrice, unitPriceMonths: p.unitPriceMonths, currency: p.currency }] : []))}
         // 요청을 받아들여 좌석을 넘기게 되면 먼저 묻는다(13-90). "좌석 상한 고치기" 는 플랜을 고칠 수 있는 사람에게만(13-89)
         canEditPlan={canEditSoftware}
       />
@@ -272,6 +274,8 @@ export default async function SoftwareDetailPage(props: {
               chip={chip}
               chipHref={chipHref}
               moreOf={moreOf}
+              costs={planCost ? planCost.plans : null}
+              unpricedCovered={planCost?.unpricedCovered ?? []}
             />
 
             {/* USER 에게는 자기 계정만 온다. 숫자에 이름을 붙이지 않으면 목록의 전사 숫자와 달라 보여 틀린 것처럼 읽힌다 — 07-permissions */}
@@ -365,7 +369,7 @@ export default async function SoftwareDetailPage(props: {
                 <AssignBlock
                   softwareId={id}
                   // 좌석 수는 보일 때만 온다 — 넘게 되면 할당 묶음이 보내기 전에 묻는다(13-65 · 13-91)
-                  plans={software.plans.map((p) => ({ id: p.id, name: p.name ?? '—', used: p.used, seatTotal: p.seatTotal }))}
+                  plans={software.plans.map((p) => ({ id: p.id, name: p.name ?? '—', used: p.used, seatTotal: p.seatTotal, unitPrice: p.unitPrice, unitPriceMonths: p.unitPriceMonths, currency: p.currency }))}
                   choices={choices}
                   closeHref={closePanel}
                 />
@@ -399,6 +403,10 @@ export default async function SoftwareDetailPage(props: {
               </div>
             </div>
           )}
+          {/* 단가 플랜과 단가 없는 플랜이 한 계약에 섞이면 단가 없는 플랜의 비용이 빠진다(13-122) — 플랜 요약 표와 같은 경고 */}
+          {planCost && planCost.unpricedCovered.length > 0 && (
+            <p className="field-warn" role="note">{ko.planMixedWarn(planCost.unpricedCovered.join(' · '))}</p>
+          )}
           {!showContracts ? null : contracts.length === 0 ? (
             <p className="empty">{ko.contractEmpty}</p>
           ) : (
@@ -422,6 +430,12 @@ export default async function SoftwareDetailPage(props: {
                   <b className="num">
                     {amount(c.amount, c.currency)}
                   </b>
+                  {/* 단가 플랜에 덮인 계약 — 비용에 넣지 않고 비교에만(13-122). "계약 ₩a · 단가로 센 값 ₩b · 차이 ₩c" */}
+                  {planCost?.contracts[c.id] && (
+                    <small className="software-detail__compare">
+                      {ko.planCompare(won(planCost.contracts[c.id]!.contractKrw), won(planCost.contracts[c.id]!.planKrw), won(planCost.contracts[c.id]!.diffKrw))}
+                    </small>
+                  )}
                 </li>
               ))}
             </ul>

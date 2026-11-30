@@ -376,7 +376,12 @@ export type PersonLicensesDto = {
   /** 라이선스 부여 묶음 — `software` 수정이고 재직일 때만. 그 직무의 기본이 미리 골라져 있다 */
   grant: null | {
     /** `used` · `seatTotal` 은 좌석이 보일 때만 — 좌석 초과 경고 상자가 "n석을 모두 쓰고 있습니다 … n+1 / n" 을 적는다(03-decisions 13-65) */
-    software: { id: string; name: string; plans: { id: string; name: string; free: number | null; used?: number; seatTotal?: number | null }[] }[]
+    software: {
+      id: string
+      name: string
+      /** 단가(`unitPrice` · `unitPriceMonths` · `currency`)는 `software.planPrice` 가 보일 때만 — 경고 상자의 비용 문장(13-88, 리뷰 R-38) */
+      plans: { id: string; name: string; free: number | null; used?: number; seatTotal?: number | null; unitPrice?: string | null; unitPriceMonths?: number | null; currency?: string | null }[]
+    }[]
     /** 소프트웨어 id → 플랜 id(없으면 '') — 직무 기본 */
     defaults: Record<string, string>
     hasAccountIn: string[]

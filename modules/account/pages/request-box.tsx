@@ -8,7 +8,7 @@ import { personHref, planEditHref } from '@/core/ui/links'
 import { showDate } from '@/core/ui/date'
 import type { PendingRequestDto, ReclaimRowDto, RequestBoxDto } from '../dto'
 import { ko } from '../locales/ko'
-import { SeatOverBox, useSeatAsk } from './seat-over-box'
+import { SeatOverBox, seatOverCost, useSeatAsk, type PlanPriceOpt } from './seat-over-box'
 
 async function send(url: string, method: string, body: unknown): Promise<string | null> {
   const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -17,8 +17,8 @@ async function send(url: string, method: string, body: unknown): Promise<string 
   return j?.message ?? ko.failed
 }
 
-/** 고를 플랜 — 좌석 수(`used` · `seatTotal`)는 이 사람에게 보일 때만 온다(`software.seats`) */
-type Plan = { id: string; name: string; used?: number; seatTotal?: number | null }
+/** 고를 플랜 — 좌석 수(`used` · `seatTotal`)는 이 사람에게 보일 때만 온다(`software.seats`). 단가는 `software.planPrice` 가 보일 때만(13-88) */
+type Plan = { id: string; name: string; used?: number; seatTotal?: number | null } & PlanPriceOpt
 
 /** 요청 한 줄의 처리 — 할당이면 플랜 · 로그인 아이디 · 좌석 소비를, 자기 요청이면 사유를 받는다(05-questions U5-5, 03-decisions 8-4). */
 /** 사람 이름 — id 가 오면(이름이 보일 때만) 임직원 상세로(step-U 연결 이동 표 "할당 요청") */
@@ -121,7 +121,12 @@ function PendingRow({ r, plans, softwareId, canEditPlan }: { r: PendingRequestDt
           )}
           {asking && over && plan && (
             <SeatOverBox
-              lines={[{ key: plan.id, name: plan.name, ...over, fixHref: canEditPlan ? planEditHref(locale, softwareId, plan.id) : undefined }]}
+              lines={[{
+                key: plan.id, name: plan.name, ...over, fixHref: canEditPlan ? planEditHref(locale, softwareId, plan.id) : undefined,
+                cost: plan.used !== undefined && plan.seatTotal !== undefined
+                  ? seatOverCost({ ...plan, used: plan.used, seatTotal: plan.seatTotal }, seat ? 1 : 0)
+                  : undefined,
+              }]}
               busy={busy}
               onCancel={() => { backToDo.current = true; setAsked(false) }}
               onGo={() => void run('APPROVE')}
