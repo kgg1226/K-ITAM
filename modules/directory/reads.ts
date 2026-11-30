@@ -1,5 +1,6 @@
 // 다른 모듈에 공개하는 읽기 전용 창구. 쓰기는 공개하지 않는다.
 import { prisma } from '@/core/infra/db'
+import type { Prisma } from '@prisma/client'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadDirectory, canSeeField } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
@@ -312,6 +313,15 @@ export async function getInheritedJobName(ctx: Ctx, jobRoleId: string, holderId:
 }
 
 /** 직무 이름들 — 직무 화면의 기본 라이선스 조각이 머리에 쓴다. 직무 이름은 목록 그 자체라 거르지 않는다 */
+/**
+ * 직무 이름 하나를 **부른 쪽의 트랜잭션에서** 읽는다(03-decisions 13-93). 직무를 만든 같은 트랜잭션에서 잇는 갈고리(`onCreate.job_role`)가
+ * 이력 이름을 적을 때 쓴다 — 아직 커밋되지 않은 새 직무는 트랜잭션 밖에서 보이지 않는다. 없으면 `null`.
+ */
+export async function findJobRoleNameTx(tx: Prisma.TransactionClient, ctx: Ctx, id: string): Promise<string | null> {
+  requireRead(ctx)
+  return (await tx.jobRole.findUnique({ where: { id }, select: { name: true } }))?.name ?? null
+}
+
 export async function listJobRoleNames(ctx: Ctx): Promise<{ id: string; name: string }[]> {
   requireRead(ctx)
   return prisma.jobRole.findMany({ select: { id: true, name: true }, orderBy: [{ order: 'asc' }, { name: 'asc' }] })

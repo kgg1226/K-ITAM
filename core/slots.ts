@@ -1,5 +1,6 @@
 // 코어가 모듈을 아는 유일한 지점. 다른 core 파일은 modules 를 import 하지 않는다.
 import type { ReactNode } from 'react'
+import type { Prisma } from '@prisma/client'
 import { slots } from '@/modules'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { sortFields, type FieldSpec } from '@/core/domain/auth/visibility'
@@ -10,6 +11,7 @@ import {
 import type { NavIcon, NavMatch } from '@/core/domain/nav'
 import { SEARCH_LIMIT, normalizeSearch } from '@/core/domain/search'
 import { errFields, log } from '@/core/infra/log'
+import { Invalid } from '@/core/domain/errors'
 
 export type NavItem = {
   label: string
@@ -75,7 +77,23 @@ export type Slot = {
   managedBy?: ManagedByLoader
   /** 전체 검색에 오를 객체 찾기(04-architecture `search`, 단계 U-10). 자기 목록 화면과 같은 조회 권한 · 공개 범위로 거른다 */
   search?: SearchSource[]
+  /**
+   * **만든 뒤 같은 트랜잭션에서 잇는 일**(04-architecture `onCreate`, 03-decisions 13-93). 아래 층 모듈이 그 표에 한 줄을 만들 때
+   * 이 모듈이 같은 트랜잭션에서 자기 표에 이어 쓴다. 값은 **지연 로더** — `slot.ts` 가 service 를 정적으로 들이지 않게
+   * (`onCreate: { job_role: async () => (await import('./hooks')).onJobRoleCreate }`).
+   */
+  onCreate?: Partial<Record<CreateTable, () => Promise<CreateHook>>>
 }
+
+/** `onCreate` 를 걸 수 있는 표 — **core 가 정한 이름만**. 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
+export const CREATE_TABLES = ['job_role'] as const
+export type CreateTable = (typeof CREATE_TABLES)[number]
+
+/**
+ * 갈고리 하나(03-service "만든 뒤 같은 트랜잭션에서 잇는 일"). **받은 `tx` 로만 쓴다**(`tests/arch/hooks.test.ts`).
+ * `id` 는 방금 만든 줄, `extra` 는 이 모듈 몫으로 화면이 보낸 값이다 — 모양 · 권한 검사는 갈고리가 한다. 던지면 만든 줄도 되돌아간다.
+ */
+export type CreateHook = (tx: Prisma.TransactionClient, ctx: Ctx, id: string, extra: unknown) => Promise<void>
 
 /** 전체 검색 묶음의 종류. **core 가 정한 것만** — 순서와 이름도 여기서 정한다(screens "전체 검색"). */
 export const SEARCH_KINDS = { asset: '자산', person: '사람', software: '소프트웨어' } as const
@@ -104,6 +122,8 @@ export type SearchGroup = { kind: SearchKind; label: string; hits: SearchHit[] }
  */
 export const PANEL_PLACES = [
   'dashboard.today', 'dashboard.soon', 'dashboard.main', 'person.detail', 'job.detail', 'org.summary', 'class.detail', 'asset.detail',
+  // 직무 추가 칸 안(03-decisions 13-93) — 폼 안에 그려지고, 고른 값을 `extra.<모듈 id>` 이름의 숨은 칸으로 폼에 싣는다
+  'job.new',
 ] as const
 export type PanelPlace = (typeof PANEL_PLACES)[number]
 
@@ -413,6 +433,34 @@ export async function searchOf(ctx: Ctx, raw: string | null | undefined): Promis
 }
 
 /** 그 자리에 끼울 조각 — 볼 수 있는 것만, 순서대로. 화면은 `core/ui/panels.tsx` 의 `Panels` 로 그린다. */
+/**
+ * 만든 뒤 잇는 갈고리를 부른다(04-architecture `onCreate`, 03-decisions 13-93). **만드는 모듈의 service 가 자기 트랜잭션 안에서**
+ * 줄과 이력을 쓴 뒤 부른다 — 갈고리가 던지면 모두 되돌아간다. core 는 등록과 부르기만 한다.
+ *
+ * `extra` 는 `{ <모듈 id>: 값 }` 이다(화면이 `extra.<모듈 id>` 이름의 칸으로 보낸 것). 만드는 모듈은 열어 보지 않고 넘기고,
+ * core 는 모듈마다 제 몫만 넘긴다. **갈고리가 없는 모듈 id 가 오면 막는다** — 모르는 값을 말없이 버리지 않는다.
+ */
+export async function runCreateHooks(
+  table: CreateTable, tx: Prisma.TransactionClient, ctx: Ctx, id: string, extra: unknown,
+): Promise<void> {
+  return runHooksOf(slots, table, tx, ctx, id, extra)
+}
+
+/** `runCreateHooks` 의 몸통 — 등록을 받아 시험이 가짜 등록으로도 돌린다 */
+export async function runHooksOf(
+  all: readonly Pick<Slot, 'id' | 'onCreate'>[], table: CreateTable, tx: Prisma.TransactionClient, ctx: Ctx, id: string, extra: unknown,
+): Promise<void> {
+  const given = extra ?? {}
+  if (typeof given !== 'object' || Array.isArray(given)) throw new Invalid('함께 보낸 값의 모양이 맞지 않습니다.')
+  const hooks = all.flatMap((s) => {
+    const load = s.onCreate?.[table]
+    return load ? [{ id: s.id, load }] : []
+  })
+  const known = new Set(hooks.map((h) => h.id))
+  if (Object.keys(given).some((k) => !known.has(k))) throw new Invalid('함께 보낸 값을 받을 곳이 없습니다.')
+  for (const h of hooks) await (await h.load())(tx, ctx, id, (given as Record<string, unknown>)[h.id])
+}
+
 export function panelsOf(ctx: Ctx, place: PanelPlace): Panel[] {
   return slots
     .flatMap((s) => s.panels ?? [])
