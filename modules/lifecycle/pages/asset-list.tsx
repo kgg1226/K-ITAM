@@ -3,8 +3,8 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
-import { AutoFilter } from '@/core/ui/auto-filter'
-import { HiddenKeep, StatusFilter } from '@/core/ui/status-filter'
+import { FilterBar } from '@/core/ui/filter-bar'
+import { StatusFilter } from '@/core/ui/status-filter'
 import { CheckMenu } from '@/core/ui/check-menu'
 import { filterSentence, listOf, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
 import { Pager } from '@/core/ui/pager'
@@ -147,22 +147,36 @@ export default async function AssetListPage(props: {
       />
 
       {/*
-        필터 버튼(03-decisions 13-2 · 13-7) — "전체" 는 폐기를 포함한다. 0건인 버튼은 맨 끝 ⋯ 안으로 접고, 고른 버튼은 0건이어도 줄에 남긴다.
-        여럿 고르고 줄 끝에서 OR · AND 를 바꾼다 — 운영 상태와 분실이 겹친다("사용 중 AND 분실")
+        필터 줄(13-118) — 필터 버튼(03-decisions 13-2 · 13-7) · 고르기 칸 · 검색을 한 줄에. "전체" 는 폐기를 포함한다. 0건인 버튼은 맨 끝 ⋯ 안으로 접고,
+        고른 버튼은 0건이어도 줄에 남긴다. 여럿 고르고 줄 끝에서 OR · AND 를 바꾼다 — 운영 상태와 분실이 겹친다("사용 중 AND 분실").
+        고르면 곧바로 거른다 — "조회" 버튼 없음(S-1), 체크 펼침 목록은 닫을 때 거른다. 운영 상태 · 사고 상태는 필터 버튼이 맡는다.
+        720px 아래에서는 고르기 칸 · 체크를 "거르기 n" 으로 접는다 — 고른 것이 있으면 펼친 채
       */}
-      <StatusFilter
-        path={assetListHref(locale)} param="status" selected={statuses} op={statusOp} overlappable
-        keep={{ ...keep, size: sizeKeep }} label={ko.colOpStatus} collapseEmpty
-        items={[
-          { value: null, label: ko.filterAll, count: counts.total },
-          ...BUTTONS.map((b) => ({ value: b, label: buttonLabel(b), count: counts[b] })),
-        ]}
-      />
-
-      {/* 고르면 곧바로 거른다 — "조회" 버튼 없음(03-decisions S-1). 체크 펼침 목록은 닫을 때 거른다. 운영 상태 · 사고 상태는 위 필터 버튼이 맡는다 */}
-      <AutoFilter className="assets__filter" label={ko.listTitle}>
-        {/* 고른 필터 버튼을 들고 간다 — 고르기 칸을 바꿔도 버튼이 풀리지 않게 */}
-        <HiddenKeep keep={{ ...statusKeep, managerId: filter.managerId, attrEmpty: filter.attrEmpty, size: sizeKeep }} />
+      <FilterBar
+        label={ko.listTitle}
+        buttons={(
+          <StatusFilter
+            path={assetListHref(locale)} param="status" selected={statuses} op={statusOp} overlappable
+            keep={{ ...keep, size: sizeKeep }} label={ko.colOpStatus} collapseEmpty
+            items={[
+              { value: null, label: ko.filterAll, count: counts.total },
+              ...BUTTONS.map((b) => ({ value: b, label: buttonLabel(b), count: counts[b] })),
+            ]}
+          />
+        )}
+        // 고른 필터 버튼을 들고 간다 — 고르기 칸을 바꿔도 버튼이 풀리지 않게
+        keep={{ ...statusKeep, managerId: filter.managerId, attrEmpty: filter.attrEmpty, size: sizeKeep }}
+        picked={[
+          classIds.length > 0, seeHolder && holderIds.length > 0, seeHolder && orgIds.length > 0,
+          Boolean(q.warranty), Boolean(q.eol), q.auditUnchecked === '1', canRegister && q.managerLeft === '1',
+        ].filter(Boolean).length}
+        search={(
+          <div>
+            <label htmlFor="q">{ko.searchAsset}</label>
+            <input id="q" name="q" type="search" defaultValue={q.q ?? ''} />
+          </div>
+        )}
+      >
         <CheckMenu name="classId" label={ko.colClass} allLabel={ko.filterAll} selected={classIds}
           options={classes.map((c) => ({ value: c.id, label: `${c.name} (${c.code})` }))} />
         {seeHolder && (
@@ -200,11 +214,7 @@ export default async function AssetListPage(props: {
             <label htmlFor="managerLeft">{managerText.left}</label>
           </div>
         )}
-        <div>
-          <label htmlFor="q">{ko.searchAsset}</label>
-          <input id="q" name="q" type="search" defaultValue={q.q ?? ''} />
-        </div>
-      </AutoFilter>
+      </FilterBar>
 
       {/*
         값이 빈 자산(R-43) — 걸린 거르기를 꼬리표로 보이고 누르면 푼다. 걸 수 없으면(없는 정의 · 상세 정보 숨김) 무시하지 않고

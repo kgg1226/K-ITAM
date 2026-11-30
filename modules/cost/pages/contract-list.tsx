@@ -3,8 +3,8 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
-import { AutoFilter } from '@/core/ui/auto-filter'
-import { HiddenKeep, StatusFilter } from '@/core/ui/status-filter'
+import { FilterBar } from '@/core/ui/filter-bar'
+import { StatusFilter } from '@/core/ui/status-filter'
 import { CheckMenu } from '@/core/ui/check-menu'
 import { filterSentence, passes, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
 import { showDate } from '@/core/ui/date'
@@ -99,26 +99,34 @@ export default async function ContractListPage(props: {
         </aside>
       )}
 
-      {/* 필터 버튼(13-5). 주기 · 검색은 아래 고르기 칸 */}
-      <StatusFilter
-        path={contractListHref(locale)} param="state" selected={states} op={stateOp} overlappable label={ko.contractTitle}
-        keep={{ cycle: cycles, q: q.q }}
-        items={[
-          { value: null, label: ko.filterAll, count: all.filter((c) => inAll(c.id)).length },
-          ...BUTTONS.map((b) => ({ value: b, label: buttonLabel[b], count: all.filter((c) => bucket.get(c.id)!.includes(b)).length })),
-        ]}
-      />
-
-      {/* 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1) */}
-      <AutoFilter className="contracts__filter" label={ko.contractTitle}>
-        <HiddenKeep keep={{ state: states, stateOp: states.length > 0 && stateOp === 'and' ? 'and' : undefined }} />
+      {/*
+        필터 줄(13-118) — 필터 버튼(13-5) · 주기 · 검색을 한 줄에. 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1).
+        720px 아래에서는 주기를 "거르기 n" 으로 접는다 — 고른 것이 있으면 펼친 채
+      */}
+      <FilterBar
+        label={ko.contractTitle}
+        buttons={(
+          <StatusFilter
+            path={contractListHref(locale)} param="state" selected={states} op={stateOp} overlappable label={ko.contractTitle}
+            keep={{ cycle: cycles, q: q.q }}
+            items={[
+              { value: null, label: ko.filterAll, count: all.filter((c) => inAll(c.id)).length },
+              ...BUTTONS.map((b) => ({ value: b, label: buttonLabel[b], count: all.filter((c) => bucket.get(c.id)!.includes(b)).length })),
+            ]}
+          />
+        )}
+        keep={{ state: states, stateOp: states.length > 0 && stateOp === 'and' ? 'and' : undefined }}
+        picked={cycles.length > 0 ? 1 : 0}
+        search={(
+          <div>
+            <label htmlFor="q">{ko.search}</label>
+            <input id="q" name="q" type="search" defaultValue={q.q ?? ''} placeholder={ko.searchHint} />
+          </div>
+        )}
+      >
         <CheckMenu name="cycle" label={ko.colCycle} allLabel={ko.filterAll} selected={cycles}
           options={CYCLES.map((c) => ({ value: c, label: ko.contractCycle[c] }))} />
-        <div>
-          <label htmlFor="q">{ko.search}</label>
-          <input id="q" name="q" type="search" defaultValue={q.q ?? ''} placeholder={ko.searchHint} />
-        </div>
-      </AutoFilter>
+      </FilterBar>
 
       {sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}
 

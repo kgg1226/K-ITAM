@@ -19,7 +19,6 @@ export const ko = {
   auditOnlyPending: '아직 확인하지 않은 것만',
   auditGraceLeft: (n: number) => (n > 0 ? `유예 ${n}일 남음` : '유예 끝 — 다음 03:00 에 조사 대상'),
   auditPast: '지난 회차',
-  auditPastEmpty: '지난 회차가 없습니다.',
   auditPastLine: (missing: number, escalated: number) => `미확인 ${missing}대 · 조사 대상 ${escalated}대`,
   auditToIncidents: '분실 처리에서 판정',
   auditShared: '공용계정 접근자도 함께 확인합니다',

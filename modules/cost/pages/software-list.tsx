@@ -10,9 +10,9 @@ import { addMonths, monthOf, renewSoon, RENEW_SOON_DAYS } from '../rules'
 import { kstToday } from '@/core/domain/day'
 import type { TargetCostDto } from '../dto'
 import { PageHead } from '@/core/ui/page-head'
-import { AutoFilter } from '@/core/ui/auto-filter'
-import { HiddenKeep, StatusFilter } from '@/core/ui/status-filter'
-import { SummaryCard, SummaryCards } from '@/core/ui/summary-card'
+import { FilterBar } from '@/core/ui/filter-bar'
+import { StatusFilter } from '@/core/ui/status-filter'
+import { SummaryBand, SummaryItem } from '@/core/ui/summary-band'
 import { appendKeep, filterSentence, passes, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
 import { showDate } from '@/core/ui/date'
 import { seatClass, seatFlags, seatSum, seatWidth } from '@/core/domain/seat'
@@ -139,7 +139,7 @@ export default async function SoftwareListPage(props: {
     { subject: ko.sentenceSearch, labels: q.q?.trim() ? [`"${q.q.trim()}"`] : [], op: 'or' },
   ], rows.length)
 
-  // ── 요약 카드(S-3) — 필터 버튼과 같은 줄(`all`)을 센다. 누르면 그 버튼만 고른 목록 ──
+  // ── 요약 띠(S-3 → 13-117) — 필터 버튼과 같은 줄(`all`)을 센다. 누르면 그 버튼만 고른 목록. 합계 · 금액이라 필터 버튼과 기준이 달라 띠로 남는다 ──
   const base: Query = { type: q.type, q: q.q, managerLeft: q.managerLeft, managerId, assign: q.assign }
   const onlyState = (v: State) => withQuery(listPath, { ...base, state: v })
   const sums = all.map((s) => seatSum(s.plans))
@@ -172,44 +172,55 @@ export default async function SoftwareListPage(props: {
       {canWrite && q.new === '1' && <SoftwareNew closeHref={withQuery(listPath, { ...q, new: undefined })} />}
 
       {(showCost || seeSeats) && all.length > 0 && (
-        <SummaryCards label={ko.cardsLabel}>
+        <SummaryBand label={ko.cardsLabel}>
           {showCost && (
-            <SummaryCard
+            <SummaryItem
               label={ko.cardMonthly} value={won(monthly)} href={`/${locale}/costs`}
               sub={diff === 0n ? ko.cardMonthlySame : ko.cardMonthlyDiff(`${diff > 0n ? '+' : ''}${won(diff)}`)}
             />
           )}
           {seeSeats && (
-            <SummaryCard
+            <SummaryItem
               label={ko.cardSeats} value={seatTotals.used} unit={ko.cardSeatsUnit(seatTotals.total)}
               sub={ko.cardSeatsSub(seatTotals.free, countOf('over'), seatTotals.over)}
               href={onlyState('over')} current={isOnly('over')}
             />
           )}
           {showCost && (
-            <SummaryCard
+            <SummaryItem
               label={ko.cardRenew(RENEW_SOON_DAYS)} value={renewing.length} tone={renewing.length > 0 ? 'warn' : null}
               sub={renewing[0] ? ko.cardRenewSub(renewText(renewing[0].days), renewing[0].name) : ko.cardRenewNone}
               href={onlyState('renew')} current={isOnly('renew')}
             />
           )}
-        </SummaryCards>
+        </SummaryBand>
       )}
 
-      {offered.length > 0 && (
-        <StatusFilter
-          path={listPath} param="state" selected={states} op={stateOp} overlappable label={ko.softwareTitle}
-          keep={{ type: q.type, q: q.q, managerLeft: q.managerLeft, managerId, assign: q.assign }}
-          items={[
-            { value: null, label: ko.filterAll, count: all.length },
-            ...offered.map((v) => ({ value: v, label: stateLabel[v], count: countOf(v) })),
-          ]}
-        />
-      )}
-
-      {/* 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1) */}
-      <AutoFilter className="software__filter" label={ko.softwareTitle}>
-        <HiddenKeep keep={{ state: states, stateOp: states.length > 0 && stateOp === 'and' ? 'and' : undefined, managerId, assign: q.assign }} />
+      {/*
+        필터 줄(13-118) — 필터 버튼 · 종류 · 책임자 퇴사 체크 · 검색을 한 줄에. 고르면 곧바로 거른다("적용" 버튼 없음, S-1).
+        720px 아래에서는 종류 · 체크를 "거르기 n" 으로 접는다 — 고른 것이 있으면 펼친 채
+      */}
+      <FilterBar
+        label={ko.softwareTitle}
+        buttons={offered.length > 0 && (
+          <StatusFilter
+            path={listPath} param="state" selected={states} op={stateOp} overlappable label={ko.softwareTitle}
+            keep={{ type: q.type, q: q.q, managerLeft: q.managerLeft, managerId, assign: q.assign }}
+            items={[
+              { value: null, label: ko.filterAll, count: all.length },
+              ...offered.map((v) => ({ value: v, label: stateLabel[v], count: countOf(v) })),
+            ]}
+          />
+        )}
+        keep={{ state: states, stateOp: states.length > 0 && stateOp === 'and' ? 'and' : undefined, managerId, assign: q.assign }}
+        picked={[Boolean(q.type), canWrite && q.managerLeft === '1'].filter(Boolean).length}
+        search={(
+          <div>
+            <label htmlFor="q">{ko.search}</label>
+            <input id="q" name="q" type="search" defaultValue={q.q ?? ''} placeholder={ko.softwareSearchHint} />
+          </div>
+        )}
+      >
         <div>
           <label htmlFor="type">{ko.colType}</label>
           <select id="type" name="type" defaultValue={q.type ?? ''}>
@@ -221,21 +232,18 @@ export default async function SoftwareListPage(props: {
             ))}
           </select>
         </div>
-        <div>
-          <label htmlFor="q">{ko.search}</label>
-          <input id="q" name="q" type="search" defaultValue={q.q ?? ''} placeholder={ko.softwareSearchHint} />
-        </div>
         {canWrite && (
           <div className="software__check">
             <input id="managerLeft" name="managerLeft" type="checkbox" value="1" defaultChecked={q.managerLeft === '1'} />
             <label htmlFor="managerLeft">{ko.managerLeftFilter}</label>
           </div>
         )}
-      </AutoFilter>
+      </FilterBar>
 
       {sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}
 
-      <div className={`software__layout${canWrite ? ' software__layout--assign' : ''}`}>
+      {/* 우측 할당 영역은 소프트웨어를 고른 뒤에만(13-63 원칙 ③) — 고르기 전에는 표가 줄 전체를 쓴다 */}
+      <div className={`software__layout${assignTo ? ' software__layout--assign' : ''}`}>
         {rows.length === 0 ? (
           <p className="empty">{ko.softwareEmpty}</p>
         ) : (
@@ -325,7 +333,7 @@ export default async function SoftwareListPage(props: {
                           <Link
                             className={`btn${open ? ' is-on' : ''}`} scroll={false}
                             href={open ? closeAssign : `${withQuery(listPath, { ...q, assign: s.id })}#assign-panel`}
-                            aria-expanded={open} aria-controls="assign-panel"
+                            aria-expanded={open} aria-controls={open ? 'assign-panel' : undefined}
                           >
                             {ko.assignOpen}
                           </Link>
@@ -339,27 +347,21 @@ export default async function SoftwareListPage(props: {
           </div>
         )}
 
-        {canWrite && choices && (
+        {assignTo && choices && (
           <aside id="assign-panel" className="software__panel" aria-label={ko.assignPanelLabel}>
-            {assignTo ? (
-              <>
-                <div className="software__panel-head">
-                  <h2>{ko.assignPanelTitle(assignTo.name)}</h2>
-                  <Link className="icon-btn" href={closeAssign} scroll={false} aria-label={ko.assignClose}>×</Link>
-                </div>
-                {/* 소프트웨어를 바꾸면 고른 사람 · 플랜을 비운다 — 다른 소프트웨어에 그대로 붙지 않게 */}
-                <AssignBlock
-                  key={assignTo.id}
-                  softwareId={assignTo.id}
-                  // 좌석 수는 보일 때만 온다 — 넘게 되면 할당 묶음이 보내기 전에 묻는다(13-65 · 13-91)
-                  plans={assignTo.plans.map((p) => ({ id: p.id, name: p.name ?? '—', used: p.used, seatTotal: p.seatTotal }))}
-                  choices={choices}
-                  closeHref={closeAssign}
-                />
-              </>
-            ) : (
-              <p className="software__panel-empty">{ko.assignPanelEmpty}</p>
-            )}
+            <div className="software__panel-head">
+              <h2>{ko.assignPanelTitle(assignTo.name)}</h2>
+              <Link className="icon-btn" href={closeAssign} scroll={false} aria-label={ko.assignClose}>×</Link>
+            </div>
+            {/* 소프트웨어를 바꾸면 고른 사람 · 플랜을 비운다 — 다른 소프트웨어에 그대로 붙지 않게 */}
+            <AssignBlock
+              key={assignTo.id}
+              softwareId={assignTo.id}
+              // 좌석 수는 보일 때만 온다 — 넘게 되면 할당 묶음이 보내기 전에 묻는다(13-65 · 13-91)
+              plans={assignTo.plans.map((p) => ({ id: p.id, name: p.name ?? '—', used: p.used, seatTotal: p.seatTotal }))}
+              choices={choices}
+              closeHref={closeAssign}
+            />
           </aside>
         )}
       </div>
