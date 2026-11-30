@@ -203,8 +203,8 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | 화면의 말 | 뜻 | 쓰는 곳 | 쓰지 않는 말 |
 |---|---|---|---|
 | 키 | 속성을 가리키는 영문 이름(`snake_case`) — 가져오기 · 내보내기의 열 이름 | 속성 정의 · 변경 이력의 속성 정의 줄 | 열쇠 |
-| 타입 | 속성 값의 형식 — 텍스트 · 숫자 · 날짜 · 예/아니요 · 선택 목록 | 속성 정의 · 변경 이력의 속성 정의 줄 | 종류(값 형식을 뜻할 때만 — 소프트웨어 종류 · 알림 종류 · 대상 종류는 그대로) |
-| 텍스트 · 숫자 · 날짜 · 예/아니요 · 선택 목록 | 타입의 다섯 값(02-data-model `attr_def.type`) | 속성 정의 · 기본 속성 템플릿 | 문자 · 목록(선택 목록을 뜻할 때) |
+| 타입 | 속성 값의 형식 — 텍스트 · 숫자 · 날짜 · 예 / 아니요 · 선택 목록 | 속성 정의 · 변경 이력의 속성 정의 줄 | 종류(값 형식을 뜻할 때만 — 소프트웨어 종류 · 알림 종류 · 대상 종류는 그대로) |
+| 텍스트 · 숫자 · 날짜 · 예 / 아니요 · 선택 목록 | 타입의 다섯 값(02-data-model `attr_def.type`, 아래 "문자열 칸의 값") | 속성 정의 · 기본 속성 템플릿 · 변경 이력의 속성 정의 줄 | 문자 · 목록(선택 목록을 뜻할 때) |
 | 로그인 아이디 | 그 서비스에 들어가는 이름 | 계정 | 접속 이름 |
 | IP · MAC · OS · SaaS · CSV · Slack | 업계에서 그대로 쓰는 말 | 어디서나 | 우리말로 옮긴 말 |
 | 계정 · 좌석 · 계약 · 분류 | 우리말이 이미 굳은 말 | 어디서나 | 어카운트 · 시트 |
@@ -367,7 +367,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 
 ### 항목 이름
 
-펼친 행의 "항목별 변경 전 · 후 표" 와 "변경 내용" 한 줄이 쓰는 칸 이름이다(2026-11-28, 03-decisions 13-25). core 가 기록의 `before` · `after` 윗단 칸을 견줘 바뀐 칸만 이 말로 보인다 — 모듈은 바뀌지 않는다. 표에 없는 칸은 열쇠 그대로 보인다(값을 숨기지 않는다). 새 칸을 기록에 넣으면 여기 한 줄을 더한다.
+펼친 행의 "항목별 변경 전 · 후 표" 와 "변경 내용" 한 줄이 쓰는 칸 이름이다(2026-11-28, 03-decisions 13-25). core 가 기록의 `before` · `after` 윗단 칸을 견줘 바뀐 칸만 이 말로 보인다 — 모듈은 바뀌지 않는다. 표에 없는 칸은 키 그대로 보인다(값을 숨기지 않는다). 새 칸을 기록에 넣으면 여기 한 줄을 더한다.
 
 - **사람 · 객체를 가리키는 칸**(`…Id` · `…Ids` · `…By`)은 값 대신 "바뀜" 이다. 같은 기록에 그 이름이 함께 있으면(`software` 의 `name` · `…Name`) 이름을 보인다. id 를 지금 이름으로 바꾸어 읽지 않는다 — 파기로 가린 이름이 되살아나지 않게.
 - 예 · 아니오 칸은 "예" · "아니오", 빈 값은 "—", 목록은 "n개", 날짜 · 시각은 화면의 날짜 꼴이다.
@@ -375,9 +375,13 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | 칸 | 항목 이름 |
 |---|---|
 | `access` | 접근자 |
+| `accountId` | 계정 |
 | `amount` | 금액 |
+| `amountForeign` | 외화 금액 |
+| `amountKrw` | 원화 금액 |
 | `appliedAt` | 적용 시각 |
 | `appliedBy` | 적용한 사람 |
+| `archived` | 보관 여부 |
 | `archivedAt` | 보관 시각 |
 | `assetId` | 자산 |
 | `assetNoFormat` | 자산번호 양식 |
@@ -386,6 +390,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `attrDefs` | 속성 정의 |
 | `autoRenew` | 자동 갱신 |
 | `blockedAt` | 차단 시각 |
+| `changes` | 변경 이력 거르기 |
 | `children` | 하위 분류 |
 | `ciaA` | 가용성 점수 |
 | `ciaC` | 기밀성 점수 |
@@ -414,6 +419,9 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `fxAuto` | 환율 자동 |
 | `fxRate` | 환율 |
 | `fxSource` | 환율 출처 |
+| `handledAt` | 처리 시각 |
+| `handledBy` | 처리한 사람 |
+| `handleNote` | 처리 사유 |
 | `headId` | 조직장 |
 | `ip` | IP |
 | `isAdmin` | 관리자 |
@@ -431,6 +439,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `loginId` | 로그인 ID |
 | `managerId` | 관리 책임자 |
 | `managerPendingId` | 이관 대기 관리 책임자 |
+| `masked` | 가림 |
 | `maxOs` | 최대 OS |
 | `method` | 방식 |
 | `model` | 모델 |
@@ -447,6 +456,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `order` | 순서 |
 | `orgId` | 조직 |
 | `origin` | 출처 |
+| `paidAt` | 결제일 |
 | `parentId` | 상위 |
 | `parentPath` | 상위 경로 |
 | `pendingUntil` | 유예 기한 |
@@ -459,6 +469,8 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `releasedBy` | 해제한 사람 |
 | `removed` | 지운 것 |
 | `renewDate` | 갱신일 |
+| `requestedAt` | 요청 시각 |
+| `requestedBy` | 요청한 사람 |
 | `required` | 필수 |
 | `retainUntil` | 파기 예정일 |
 | `revertedAt` | 되돌린 시각 |
@@ -467,6 +479,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `rowCount` | 줄 수 |
 | `scope` | 범위 |
 | `seatTotal` | 좌석 수 |
+| `selected` | 고른 건수 |
 | `sha256` | 파일 지문 |
 | `sharedAccountResponsibleId` | 관리 책임자 |
 | `sharedAccountResponsiblePendingId` | 이관 대기 관리 책임자 |
@@ -478,6 +491,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `source` | 출처 |
 | `startDate` | 시작일 |
 | `status` | 상태 |
+| `targets` | 대상 |
 | `template` | 양식 |
 | `terminatedAt` | 해지일 |
 | `type` | 종류 |
@@ -529,6 +543,27 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `software` | `type` | `SoftwareType` |
 | `software_account` | `status` | `AccountStatus` |
 | `user` | `role` | `Role` |
+
+### 문자열 칸의 값
+
+(2026-12-01, 리뷰 R-44 — 위 "화면 표기 단어집") 스키마의 enum 이 아니라 **문자열 칸**인데 값이 몇 가지로 정해진 칸이다. 화면은 값 대신 아래 화면의 말을 보인다 — 업계에서 그대로 쓰는 기술 용어(텍스트 · CSV · API)는 옮기지 않는다. 값이 소문자라 "상태값" 표(SCREAMING_SNAKE)에 넣지 않고 여기 둔다. 표에 없는 값은 기록된 그대로 보인다. 내보내기 파일은 원값이다.
+
+- `attr_def` · `type` — 변경 이력의 항목별 표 · 한 줄(`core/domain/change-words.ts` 의 `CHANGE_TEXT_VALUE_WORDS`)과 속성 정의 화면(`modules/classification/locales` 의 `attrTplType`)이 같은 말이다.
+- `asset_event` · `source` — 자산 상세 "변경 이력" 의 수행자 아래 한 줄(`modules/lifecycle/locales` 의 `eventSource`). 값은 02-data-model `asset_event.source` 다.
+
+`tests/arch/change-words.test.ts` 가 이 표와 세 곳의 코드를 맞댄다.
+
+| 대상 | 칸 | 값 | 화면의 말 |
+|---|---|---|---|
+| `attr_def` | `type` | `text` | 텍스트 |
+| `attr_def` | `type` | `number` | 숫자 |
+| `attr_def` | `type` | `date` | 날짜 |
+| `attr_def` | `type` | `boolean` | 예 / 아니요 |
+| `attr_def` | `type` | `select` | 선택 목록 |
+| `asset_event` | `source` | `ui` | 화면 |
+| `asset_event` | `source` | `csv` | CSV 가져오기 |
+| `asset_event` | `source` | `api` | API |
+| `asset_event` | `source` | `system` | 시스템 |
 
 ## 상태값
 
