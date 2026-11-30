@@ -139,9 +139,12 @@ export default async function SoftwareDetailPage(props: {
     ...(showContracts && canAddContract ? [{ label: ko.addPlanContract, href: contractNewHref(locale, { software: id, plan: p.id }) }] : []),
     ...(canDelete ? [{ label: ko.planDelete, href: hrefOf({ do: 'plan-delete', pid: p.id }), danger: true }] : []),
   ]
+  // 기본 플랜 하나뿐인 소프트웨어(플랜을 따로 두지 않음) — 화면에는 플랜 이름 · 요약 표를 숨긴다(03-decisions 13-74 · 13-123, 리뷰 R-38).
+  // 좌석은 요약 줄, 월 환산은 요약 줄, 상한 · 단가 · 단가 기준은 소프트웨어 수정 칸에 있다. 다른 플랜을 더하면 그때부터 보인다
+  const onlyDefault = software.plans.length > 0 && software.plans.every((p) => p.isDefault)
   const chips: { key: string; label: string; n: number }[] = [
     { key: CHIP_ALL, label: ko.chipAll, n: counts.all },
-    ...software.plans.map((p) => ({ key: p.id, label: p.name ?? '—', n: counts.byPlan[p.id] ?? 0 })),
+    ...(onlyDefault ? [] : software.plans.map((p) => ({ key: p.id, label: p.name ?? '—', n: counts.byPlan[p.id] ?? 0 }))),
     ...(counts.noPlan > 0 ? [{ key: CHIP_NO_PLAN, label: ko.chipNoPlan, n: counts.noPlan }] : []),
     ...(counts.shared > 0 ? [{ key: CHIP_SHARED, label: ko.chipShared, n: counts.shared }] : []),
   ]
@@ -266,7 +269,7 @@ export default async function SoftwareDetailPage(props: {
               </div>
             )}
 
-            <PlanSummary
+            {!onlyDefault && <PlanSummary
               plans={software.plans}
               renewals={showContracts ? planRenewals : null}
               showPrice={showPrice}
@@ -276,7 +279,7 @@ export default async function SoftwareDetailPage(props: {
               moreOf={moreOf}
               costs={planCost ? planCost.plans : null}
               unpricedCovered={planCost?.unpricedCovered ?? []}
-            />
+            />}
 
             {/* USER 에게는 자기 계정만 온다. 숫자에 이름을 붙이지 않으면 목록의 전사 숫자와 달라 보여 틀린 것처럼 읽힌다 — 07-permissions */}
             {!canReadAll && software.accountCount !== undefined && (
@@ -321,7 +324,7 @@ export default async function SoftwareDetailPage(props: {
                 canWrite={canWrite}
                 showPerson={canReadAll}
                 showSoftware={false}
-                showPlan
+                showPlan={!onlyDefault}
                 // 이 화면은 한 소프트웨어다 — 직무로 고르면 그 직무 재직자의 이 소프트웨어 계정만 골라진다(17)
                 jobRoles={choices?.jobRoles}
                 // 쪽과 관계없이 고르고 풀 수 있게 — 계정을 관리할 수 있는 사람의 화면에만 보낸다

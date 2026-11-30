@@ -973,8 +973,9 @@ export async function listPlanCostBasis(
     by: ['planId'], where: { planId: { in: plans.map((p) => p.id) }, status: 'ACTIVE', consumesSeat: true }, _count: { _all: true },
   })
   const usedOf = new Map(used.map((u) => [u.planId, u._count._all]))
+  const show = { name: canSeeField(ctx, fields.plan), seats: canSeeField(ctx, fields.seats), price: canSeeField(ctx, fields.planPrice) }
   return plans.map((p) => ({
-    planId: p.id, softwareId: p.softwareId, softwareName: p.software.name, planName: p.name, isDefault: p.isDefault,
+    planId: p.id, softwareId: p.softwareId, softwareName: p.software.name, planName: p.name, isDefault: p.isDefault, show,
     live: {
       seatCap: p.seatTotal, seatsUsed: usedOf.get(p.id) ?? 0,
       unitPrice: money(p.unitPrice), unitPriceMonths: p.unitPriceMonths, currency: p.currency,

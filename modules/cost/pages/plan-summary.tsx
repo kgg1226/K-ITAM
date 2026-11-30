@@ -42,7 +42,7 @@ export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref
    * 플랜 단가로 센 이번 달 비용(03-flows 13, 리뷰 R-38) — `cost.amount` 가 없으면 `null`(월 환산 칸을 그리지 않는다).
    * 단가 플랜만 들어 있다 — 없는 플랜은 "계약으로 셈"
    */
-  costs?: Record<string, { seats: number; unitMonthly: string; currency: string; krw: string | null }> | null
+  costs?: Record<string, { seats?: number; unitMonthly?: string; currency: string; krw: string | null }> | null
   /** 단가 플랜과 함께 소프트웨어 전체 계약에 덮인 단가 없는 플랜(13-122) — 표 아래 경고 */
   unpricedCovered?: readonly string[]
 }) {
@@ -120,7 +120,10 @@ export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref
                     {costs[p.id] ? (
                       <>
                         {costs[p.id]!.krw === null ? <span className="tag tag--warn">{ko.noFx}</span> : <b>{won(costs[p.id]!.krw!)}</b>}
-                        <small className="plan-summary__cost">{ko.planSeatsNote(costs[p.id]!.seats, amount(costs[p.id]!.unitMonthly, costs[p.id]!.currency))}</small>
+                        {/* 셀 좌석 · 단가가 둘 다 보일 때만 온다(07-permissions) */}
+                        {costs[p.id]!.seats !== undefined && costs[p.id]!.unitMonthly !== undefined && (
+                          <small className="plan-summary__cost">{ko.planSeatsNote(costs[p.id]!.seats!, amount(costs[p.id]!.unitMonthly!, costs[p.id]!.currency))}</small>
+                        )}
                       </>
                     ) : <span className="plan-summary__note">{ko.planByContract}</span>}
                   </td>
