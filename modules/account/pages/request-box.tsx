@@ -8,7 +8,7 @@ import { personHref, planEditHref } from '@/core/ui/links'
 import { showDate } from '@/core/ui/date'
 import type { PendingRequestDto, ReclaimRowDto, RequestBoxDto } from '../dto'
 import { ko } from '../locales/ko'
-import { SeatOverBox } from './seat-over-box'
+import { SeatOverBox, useSeatAsk } from './seat-over-box'
 
 async function send(url: string, method: string, body: unknown): Promise<string | null> {
   const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -46,9 +46,8 @@ function PendingRow({ r, plans, softwareId, canEditPlan }: { r: PendingRequestDt
     ? seatOverAfter(plan.used, plan.seatTotal, seat ? 1 : 0)
     : null
   // 경고 상자는 "처리" 를 누른 그 고름에만 묶는다 — 플랜 · 좌석 칸을 바꾸면 닫힌다
-  const askKey = `${planId}|${seat}`
-  const [asked, setAsked] = useState<string | null>(null)
-  const asking = over !== null && asked === askKey
+  const [asked, setAsked] = useSeatAsk(`${open}|${planId}|${seat}`)
+  const asking = over !== null && asked
   // 취소로 상자를 닫으면 초점을 "처리" 단추로 돌려준다
   const doBtn = useRef<HTMLButtonElement>(null)
   const backToDo = useRef(false)
@@ -62,7 +61,7 @@ function PendingRow({ r, plans, softwareId, canEditPlan }: { r: PendingRequestDt
   async function run(action: 'APPROVE' | 'REJECT') {
     setBusy(true)
     setError('')
-    setAsked(null)
+    setAsked(false)
     const body = action === 'APPROVE' && r.kind === 'ASSIGN'
       ? { action, planId: planId || null, ...(loginId.trim() ? { loginId: loginId.trim() } : {}), consumesSeat: seat, note: note.trim() || null }
       : { action, note: note.trim() || null }
@@ -115,7 +114,7 @@ function PendingRow({ r, plans, softwareId, canEditPlan }: { r: PendingRequestDt
             <button
               type="button" className="btn btn--primary btn--sm" ref={doBtn}
               disabled={busy || (needNote && !note.trim())}
-              onClick={() => (open === 'APPROVE' && over ? setAsked(askKey) : void run(open))}
+              onClick={() => (open === 'APPROVE' && over ? setAsked(true) : void run(open))}
             >
               {open === 'REJECT' ? ko.handleReject : ko.handleDo}
             </button>
@@ -124,7 +123,7 @@ function PendingRow({ r, plans, softwareId, canEditPlan }: { r: PendingRequestDt
             <SeatOverBox
               lines={[{ key: plan.id, name: plan.name, ...over, fixHref: canEditPlan ? planEditHref(locale, softwareId, plan.id) : undefined }]}
               busy={busy}
-              onCancel={() => { backToDo.current = true; setAsked(null) }}
+              onCancel={() => { backToDo.current = true; setAsked(false) }}
               onGo={() => void run('APPROVE')}
             />
           )}

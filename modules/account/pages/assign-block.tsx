@@ -9,7 +9,7 @@ import type { AssignChoicesDto, JobRolePickDto } from '../dto'
 import { ko } from '../locales/ko'
 import { sendAssign } from './assign-send'
 import { JobRolePick } from './job-role-pick'
-import { SeatOverBox } from './seat-over-box'
+import { SeatOverBox, useSeatAsk } from './seat-over-box'
 
 /** 고를 플랜 — 좌석 수(`used` · `seatTotal`)는 이 사람에게 보일 때만 온다(`software.seats`). 없으면 넘는지를 미리 알 수 없다 */
 type Opt = { id: string; name: string; used?: number; seatTotal?: number | null }
@@ -71,9 +71,8 @@ export function AssignBlock({
     ? seatOverAfter(plan.used, plan.seatTotal, consumesSeat ? picked.length : 0)
     : null
   // 경고 상자는 "계정 할당" 을 누른 그 고름에만 묶는다 — 사람 · 플랜 · 좌석 칸을 바꾸면 숫자가 달라지므로 닫힌다
-  const askKey = `${planId}|${consumesSeat}|${picked.join(',')}`
-  const [asked, setAsked] = useState<string | null>(null)
-  const asking = over !== null && asked === askKey
+  const [asked, setAsked] = useSeatAsk(`${planId}|${consumesSeat}|${picked.join(',')}`)
+  const asking = over !== null && asked
   // 취소로 상자를 닫으면 초점을 "계정 할당" 단추로 돌려준다 — 상자의 단추는 함께 사라진다
   const submitBtn = useRef<HTMLButtonElement>(null)
   const backToSubmit = useRef(false)
@@ -118,7 +117,7 @@ export function AssignBlock({
     if (over) {
       setError('')
       setDone('')
-      setAsked(askKey)
+      setAsked(true)
       return
     }
     void send()
@@ -150,7 +149,7 @@ export function AssignBlock({
     }
 
     setBusy(false)
-    setAsked(null)
+    setAsked(false)
     if (failed.length > 0) setError(failed.join(' · '))
     const ok = picked.length - failed.length
     if (ok > 0) {
@@ -271,7 +270,7 @@ export function AssignBlock({
             fixHref: choices.canEditPlan ? planEditHref(locale, softwareId, plan.id) : undefined,
           }]}
           busy={busy}
-          onCancel={() => { backToSubmit.current = true; setAsked(null) }}
+          onCancel={() => { backToSubmit.current = true; setAsked(false) }}
           onGo={() => void send()}
         />
       )}
