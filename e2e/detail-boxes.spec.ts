@@ -31,7 +31,7 @@ test('자산 · 계약 상세 — 정보 상자 하나, 첨부 0건은 한 줄, 
   await expect(box).toHaveClass(/info-box/)
   // 구획 — 기본 정보 · 첨부(구매 정보는 비용 권한이 있을 때 조각으로 붙는다). 상자는 하나다
   await expect(box.getByRole('heading', { name: '기본 정보' })).toBeVisible()
-  await expect(page.locator('.asset-page__main .card.info-box')).toHaveCount(1)
+  await expect(page.locator('.card.info-box')).toHaveCount(1)
   // 안의 구획은 테두리 상자가 아니다 — 윗줄 하나로만 나뉜다
   const part = box.locator('.attachments')
   expect(await part.evaluate((el) => getComputedStyle(el).borderLeftWidth)).toBe('0px')
