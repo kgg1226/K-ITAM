@@ -153,6 +153,10 @@ export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref
           {counts.shared > 0 && extra(CHIP_SHARED, ko.sharedTitle, null, counts.shared)}
         </tbody>
       </table>
+      {/* 단가 플랜과 단가 없는 플랜을 한 계약이 덮으면 단가 없는 플랜의 비용이 빠진다(13-122) — 계약 탭과 같은 경고 */}
+      {costs && unpricedCovered.length > 0 && (
+        <p className="field-warn" role="note">{ko.planMixedWarn(unpricedCovered.join(' · '))}</p>
+      )}
     </div>
   )
 }
