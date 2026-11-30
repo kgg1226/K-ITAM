@@ -56,7 +56,7 @@ export type SoftwareDto = {
   /** 이관을 기다리는 사람(03-decisions 8-3). 위와 같은 공개 범위를 따른다 */
   managerPending?: { name: string } | null
   /** 이 사람이 이 소프트웨어에 할 수 있는 것 — 판정은 서버가 한다(07-permissions). 화면은 이것으로 단추를 고른다 */
-  can: { manage: boolean; assignManager: boolean; acceptManager: boolean }
+  can: { manage: boolean; assignManager: boolean; acceptManager: boolean; seePlanPrice: boolean }
 }
 
 /** `id` 는 이름과 같은 판정으로 싣는다 — 이름이 가려지면 칸째 없다(rulebook 04-ui "연결 이동") */

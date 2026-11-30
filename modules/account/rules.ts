@@ -125,3 +125,21 @@ export function filterSoftwareAccounts<T extends ChipRow>(rows: readonly T[], ch
       .some((v) => typeof v === 'string' && v.toLowerCase().includes(needle))
   })
 }
+
+// ── 플랜 추가 · 수정 칸이 보내는 본문(리뷰 R-37) ─────────────────
+
+export type PlanFormValues = { name: string; seatTotal: string; unitPrice: string; currency: string; unitPriceMonths: number }
+
+/**
+ * 플랜 칸의 값을 api 본문으로. **좌석 상한을 비우면 `null`(무제한)이다 — 0 과 뜻이 다르다**(03-flows 10).
+ * 단가를 비우면 통화 · 단가 기준도 비운다(단가와 짝, 02-data-model).
+ *
+ * **단가 칸이 숨김인 사람(`software.planPrice`)이 고칠 때는 단가 칸들을 보내지 않는다.** 보내면 빈 칸이 `null` 로 가서
+ * 볼 수 없는 단가를 지운다 — 예전 칸이 그랬다. 새로 만들 때는 api 가 칸을 요구하므로 `null` 을 보낸다.
+ */
+export function planBody(f: PlanFormValues, o: { showPrice: boolean; editing: boolean }): Record<string, unknown> {
+  const base = { name: f.name.trim(), seatTotal: f.seatTotal.trim() === '' ? null : Number(f.seatTotal) }
+  if (!o.showPrice) return o.editing ? base : { ...base, unitPrice: null, currency: null }
+  const unitPrice = f.unitPrice.trim() || null
+  return { ...base, unitPrice, currency: unitPrice ? f.currency : null, unitPriceMonths: unitPrice ? f.unitPriceMonths : null }
+}

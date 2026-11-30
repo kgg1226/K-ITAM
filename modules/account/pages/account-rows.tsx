@@ -12,25 +12,6 @@ import { personHref, sharedAccountsHref, softwareHref } from '@/core/ui/links'
 
 type PlanOpt = { id: string; softwareId: string; name: string }
 
-/** 플랜별 묶음 하나. `planId` 가 null 이면 플랜 없는 계정(관리 전용)이다. */
-type Group = { key: string; title: string | null; rows: AccountDto[] }
-
-/**
- * 플랜별로 나눈다(screens.md 소프트웨어 상세 — 04-usage-feedback 19). 플랜 순서는 받은 `plans` 의 순서,
- * 플랜 없음은 맨 뒤. 계정이 없는 플랜은 묶음을 만들지 않는다 — 다만 묶음 머리(`heads`)를 받은 플랜은 계정이 없어도
- * 머리를 보인다(플랜별 갱신일이 묶음 머리로 옮겨 와 사라지지 않게, 03-decisions 13-34).
- */
-function byPlan(rows: AccountDto[], plans: PlanOpt[], heads?: Record<string, ReactNode>): Group[] {
-  const order = [...plans.map((p) => p.id), null]
-  return order
-    .map((id) => ({
-      key: id ?? 'none',
-      title: id ? (plans.find((p) => p.id === id)?.name ?? '') : ko.noPlanOption,
-      rows: rows.filter((r) => (r.planId ?? null) === id),
-    }))
-    .filter((g) => g.rows.length > 0 || (g.key !== 'none' && heads?.[g.key] !== undefined))
-}
-
 /**
  * 계정 표. **관리자 여부와 좌석 소비는 따로 켠다** — 별개 축이다(03-flows 10).
  * 관리자라서 좌석을 안 쓰는 경우도, 관리자이면서 쓰는 경우도 있다.
@@ -38,7 +19,8 @@ function byPlan(rows: AccountDto[], plans: PlanOpt[], heads?: Record<string, Rea
  * **계정 표는 이것 하나다.** 계정 관리와 소프트웨어 상세(`cost` 의 화면, `account/ui.ts` 로 연다)가 함께 쓴다 —
  * 표를 둘이 따로 그리면 한쪽에만 기능이 생긴다(04-usage-feedback 18 · 20).
  *
- * @param groupByPlan 플랜별로 나눠 묶음마다 이용자 수를 단다(소프트웨어 상세)
+ * @param showPlan 플랜 열(소프트웨어 상세, 03-decisions 13-64) — 목록 하나에 플랜을 열로 보인다. 예전의 플랜 묶음 · 묶음 머리는
+ *   없앴고, 좌석 · 갱신 · 근거는 그 화면의 플랜 요약 표가 보인다. 플랜으로 좁히는 것은 그 화면의 칩(주소 질의)이다
  * @param showSoftware 소프트웨어 열. 한 소프트웨어의 화면에서는 끈다
  * @param jobRoles 주면 "직무로 고르기" 가 나온다. **한 소프트웨어의 계정만 담긴 표에만 준다** —
  *   여러 소프트웨어가 섞인 표에서 직무로 고르면 그 사람들의 모든 계정이 골라져 뜻한 것보다 많이 풀린다(03-flows 10).
@@ -47,12 +29,11 @@ function byPlan(rows: AccountDto[], plans: PlanOpt[], heads?: Record<string, Rea
  *   책임자가 퇴사한 공용 계정은 "책임자 지정"(공용계정 화면). 그 밖의 줄에는 버튼이 없다.
  *   체크칸도 **"회수 필요" 줄에만** — 일괄 막대는 "고른 n건 회수 완료"(해제, 03-decisions 13-47). 직무로 고르기는 주지 않는다.
  *
- * **쓰는 모양**(소프트웨어 상세, 03-decisions 13-36)의 열은 시안 그대로 — 사용자(이름 · 이메일) · 직무 · 로그인 아이디 · 좌석 ·
- * 할당일, 행 끝 "해제" 와 ⋯. 플랜은 묶음 머리이고, 관리자 · 상태 · 플랜 바꾸기는 ⋯ 안에 있다(열에서 빠진 일을 잃지 않게).
+ * **쓰는 모양**(소프트웨어 상세, 03-decisions 13-36 · 13-64)의 열 — 사용자(이름 · 이메일) · 직무 · 로그인 아이디 · 플랜 · 좌석 ·
+ * 할당일, 행 끝 "해제" 와 ⋯. 관리자 · 상태 · 플랜 바꾸기는 ⋯ 안에 있다(열에서 빠진 일을 잃지 않게).
  * 관리자 계정은 사용자 옆 "관리자" 꼬리표, 활성이 아니면 상태 꼬리표.
- *
- * @param planHeads 플랜 묶음 머리에 덧붙일 것(플랜 id → 조각) — 소프트웨어 상세가 좌석 · 갱신 · 근거를 그려 넘긴다
- *   (`cost` 의 정보라 이 모듈은 모른다, 13-34). 받은 플랜은 계정이 없어도 묶음 머리를 보인다.
+ * **공용 계정 줄**(소프트웨어 상세의 "공용" 칩)은 고르기 · 해제 · ⋯ 없이 줄 끝에 "공용 계정에서 관리" — 접근자 · 책임자를 함께
+ * 다루는 공용 계정 화면으로 보낸다.
  */
 /** 사람 이름 — id 가 있으면 임직원 상세로(step-U 연결 이동 표). 이름과 id 는 서버가 같은 판정으로 싣는다 */
 function nameLink(locale: string, id: string | null, name: string | null): ReactNode {
@@ -61,17 +42,16 @@ function nameLink(locale: string, id: string | null, name: string | null): React
 }
 
 export function AccountRows({
-  rows, plans, canWrite, showPerson, showSoftware = true, groupByPlan = false, jobRoles, readOnly = false, planHeads,
+  rows, plans, canWrite, showPerson, showSoftware = true, showPlan = false, jobRoles, readOnly = false,
 }: {
   rows: AccountDto[]
   plans: PlanOpt[]
   canWrite: boolean
   showPerson: boolean
   showSoftware?: boolean
-  groupByPlan?: boolean
+  showPlan?: boolean
   jobRoles?: JobRolePickDto[]
   readOnly?: boolean
-  planHeads?: Record<string, ReactNode>
 }) {
   const router = useRouter()
   const locale = (useParams().locale as string) ?? 'ko'
@@ -188,13 +168,12 @@ export function AccountRows({
     router.refresh()
   }
 
-  const groups: Group[] = groupByPlan ? byPlan(rows, plans, planHeads) : [{ key: 'all', title: null, rows }]
-  // 묶음 머리 행이 표 너비를 다 덮게 열 수를 센다 — 로그인 아이디 · 좌석 · 할당일 + 사용자 · 직무 + 소프트웨어 + 고르기 · 행 끝
-  const cols = 3 + (showPerson ? 2 : 0) + (showSoftware ? 1 : 0) + (canWrite ? 2 : 0)
+  // ⋯ 로 연 줄이 표 너비를 다 덮게 열 수를 센다 — 로그인 아이디 · 좌석 · 할당일 + 사용자 · 직무 + 소프트웨어 + 플랜 + 고르기 · 행 끝
+  const cols = 3 + (showPerson ? 2 : 0) + (showSoftware ? 1 : 0) + (showPlan ? 1 : 0) + (canWrite ? 2 : 0)
 
   /** 고른 계정의 플랜별 수 — 일괄 처리 막대의 덧붙임("Professional 2 · Organization 1", 시안) */
   const pickedNote = (() => {
-    if (!groupByPlan || checked.length === 0) return undefined
+    if (!showPlan || checked.length === 0) return undefined
     const counts = new Map<string, number>()
     for (const id of checked) {
       const r = rows.find((x) => x.id === id)
@@ -295,7 +274,7 @@ export function AccountRows({
       <tr key={a.id} className={released ? 'is-archived' : undefined}>
         {canWrite && (
           <td>
-            {!released && (
+            {!released && !a.isShared && (
               <input
                 type="checkbox"
                 aria-label={`${a.softwareName} ${a.personName ?? ''} ${ko.pick}`}
@@ -335,8 +314,9 @@ export function AccountRows({
           {/* 사용자 칸이 없는 표(자기 계정만 보는 사람)는 꼬리표를 여기에 단다 */}
           {!showPerson && rowTags(a)}
         </td>
+        {showPlan && <td>{a.planName ?? (a.planId === null ? ko.noPlanOption : '—')}</td>}
         <td>
-          {canWrite && !released ? (
+          {canWrite && !released && !a.isShared ? (
             <label className="accounts__seat">
               <input
                 type="checkbox" aria-label={ko.colSeat}
@@ -354,7 +334,9 @@ export function AccountRows({
         <td className="num nowrap">{a.assignedOn ? showDate(a.assignedOn) : '—'}</td>
         {canWrite && (
           <td className="num accounts__end">
-            {!released && (
+            {/* 공용 계정은 접근자 · 책임자를 함께 다루는 공용 계정 화면에서 관리한다 */}
+            {!released && a.isShared && <Link className="btn btn--sm" href={sharedAccountsHref(locale)}>{ko.manageShared}</Link>}
+            {!released && !a.isShared && (
               <>
                 <button
                   type="button" className="btn btn--sm"
@@ -462,6 +444,7 @@ export function AccountRows({
               {showPerson && <th>{ko.colJob}</th>}
               {showSoftware && <th>{ko.colSoftware}</th>}
               <th>{ko.colLoginName}</th>
+              {showPlan && <th>{ko.colPlan}</th>}
               <th>{ko.colSeat}</th>
               <th>{ko.colAssignedOn}</th>
               {canWrite && (
@@ -471,24 +454,7 @@ export function AccountRows({
               )}
             </tr>
           </thead>
-          {groups.map((g) => (
-            <tbody key={g.key}>
-              {g.title !== null && (
-                <tr className="accounts__group">
-                  <th colSpan={cols} scope="rowgroup">
-                    <span className="accounts__group-name">{g.title}</span>
-                    {g.key === 'none' ? (
-                      <span className="accounts__group-meta"> · {ko.adminOnlyCount(g.rows.length)}</span>
-                    ) : (
-                      <span className="count">{g.rows.length}</span>
-                    )}
-                    {planHeads?.[g.key]}
-                  </th>
-                </tr>
-              )}
-              {g.rows.flatMap(renderRow)}
-            </tbody>
-          ))}
+          <tbody>{rows.flatMap(renderRow)}</tbody>
         </table>
         )}
       </div>
