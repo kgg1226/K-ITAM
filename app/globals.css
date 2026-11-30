@@ -1351,15 +1351,87 @@ a.summary-card--danger:hover { background: var(--redF); border-color: var(--red)
 }
 .software-detail__period { font-size: 12px; color: var(--tx3); font-variant-numeric: tabular-nums; }
 
-.plans { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.plans__row {
-  display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(10rem, 16rem) auto auto;
-  gap: 12px; align-items: center; font-size: 13px;
-  padding: 10px 14px; border: 1px solid var(--bd); border-radius: 8px; background: var(--bg);
+/* ── 소프트웨어 상세 계정 탭(03-decisions 13-54 · 13-64 · 13-66, 리뷰 R-37) — 단추 줄 · 플랜 요약 표 · 칩과 검색 · 플랜 칸 ── */
+/* 탭 줄 아래 16px — 단추 줄이 탭 밑줄에 붙지 않게(R-37 "구분선에 붙어 있다") */
+.software-detail__accounts { margin: 16px 0 24px; }
+.software-detail__accounts > .split-pane__main { gap: 16px; }
+.software-detail__accounts:not(.split-pane) > .split-pane__main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; min-width: 0; }
+/* 단추 줄과 표 사이는 간격 토큰 16px(위 gap) */
+.software-detail__tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.software-detail__sub { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+
+/* 플랜 요약 표 — 넓으면 표, 좁으면(표 너비 34rem 아래) 줄마다 카드로 쌓는다. 가로로 밀지 않아 ⋯ 메뉴가 잘리지 않는다 */
+.plan-summary { container-type: inline-size; }
+.plan-summary table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.plan-summary caption { text-align: left; font-size: 12px; color: var(--tx3); padding: 0 0 6px; }
+.plan-summary thead th {
+  text-align: left; font-size: 12px; font-weight: 500; color: var(--tx2);
+  padding: 8px 10px; border-bottom: 1px solid var(--bd2); white-space: nowrap;
 }
-.plans__name { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; font-weight: 500; }
-.plans__seat { display: grid; gap: 4px; }
-.plans__seat .num { font-size: 12.5px; text-align: left; }
+.plan-summary thead th.num { text-align: right; }
+.plan-summary tbody th, .plan-summary tbody td { padding: 10px; border-bottom: 1px solid var(--bd); text-align: left; vertical-align: middle; }
+.plan-summary tbody td.num { text-align: right; }
+.plan-summary tbody th { font-weight: 600; }
+.plan-summary tbody th a { color: var(--tx); text-decoration: none; }
+.plan-summary tbody th a:hover { text-decoration: underline; }
+.plan-summary tbody th .tag { margin-left: 6px; font-weight: 400; }
+.plan-summary tbody tr.is-on > * { background: var(--a50); }
+.plan-summary tbody tr.is-on th a { color: var(--a900); }
+.plan-summary__note { margin-left: 6px; font-size: 11.5px; font-weight: 400; color: var(--tx3); }
+.plan-summary__seat { display: grid; grid-template-columns: auto minmax(4rem, 8rem); gap: 10px; align-items: center; justify-content: start; }
+.plan-summary__seat .num { font-size: 12.5px; text-align: left; white-space: nowrap; }
+/* 갱신일 · 근거는 꼬리표 아래 한 줄 — 좁은 칸에서 낱말마다 꺾이지 않게 */
+.plan-summary__renew { display: block; margin-top: 3px; font-size: 11.5px; color: var(--tx3); white-space: nowrap; }
+.plan-summary__renew .dday { margin-left: 6px; }
+.plan-summary__more { width: 1%; text-align: right; white-space: nowrap; }
+@container (width < 34rem) {
+  .plan-summary table, .plan-summary tbody, .plan-summary tr, .plan-summary tbody th, .plan-summary tbody td { display: block; }
+  /* 머리 줄은 숨기고 칸마다 이름을 붙인다(Modern Web Guidance "responsive-table") */
+  .plan-summary thead { display: none; }
+  .plan-summary tbody tr { margin: 0 0 10px; padding: 4px 0; border: 1px solid var(--bd); border-radius: 8px; }
+  .plan-summary tbody th, .plan-summary tbody td { border: 0; padding: 6px 12px; text-align: left; }
+  .plan-summary tbody td.num { text-align: left; }
+  .plan-summary tbody td[data-label]::before { content: attr(data-label) ": "; font-size: 11.5px; color: var(--tx3); }
+  .plan-summary__seat { display: inline-grid; vertical-align: middle; }
+  .plan-summary__more { width: auto; text-align: left; }
+  .plan-summary__more:empty { display: none; }
+}
+
+/* 플랜 칩과 검색 한 줄 — 좁으면 검색이 아래로 내려간다 */
+.software-detail__filter { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.software-detail__filter .status-filter { margin: 0; padding: 0; list-style: none; }
+.software-detail__search { display: flex; gap: 6px; flex: 0 1 20rem; min-width: 0; }
+.software-detail__search input[type="search"] {
+  flex: 1 1 auto; min-width: 0; height: 30px; padding: 0 10px; font-size: 12.5px;
+  border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx);
+}
+.software-detail__search input[type="search"]:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
+
+/* 플랜 추가 · 수정 · 삭제 칸(오른쪽 영역) */
+.plan-form { display: grid; gap: 12px; margin: 0; }
+.plan-form__field { display: grid; gap: 4px; min-width: 0; }
+.plan-form__field label, .plan-form legend { font-size: 12.5px; color: var(--tx2); }
+.plan-form__field input, .plan-form select {
+  height: 32px; min-width: 0; padding: 0 8px; font-size: 13px;
+  border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx);
+}
+.plan-form__field input:focus, .plan-form select:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
+.plan-form small { font-size: 10.5px; color: var(--tx3); }
+.plan-form__pair { display: grid; grid-template-columns: minmax(0, 1fr) 5rem; gap: 10px; align-items: start; }
+.plan-form__basis { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 0; }
+.plan-form__basis legend { padding: 0; margin: 0 0 2px; }
+.plan-form__radios { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.plan-form__radio { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
+.plan-form__radio input { accent-color: var(--a700); margin: 0; }
+.plan-form__monthly {
+  margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--hover);
+  display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 12.5px; color: var(--tx2);
+}
+.plan-form__monthly output b { font-size: 14px; color: var(--tx); }
+.plan-form__monthly output span.num { font-size: 11.5px; color: var(--tx3); }
+.plan-form__ask { margin: 0; font-size: 13px; font-weight: 600; }
+.plan-form__help { margin: 0; font-size: 12.5px; color: var(--tx2); }
+.plan-form__end { display: flex; justify-content: flex-end; gap: 8px; }
 
 .accounts {
   width: 100%; min-width: 46rem; border-collapse: collapse; table-layout: fixed; font-size: 13px;
@@ -1377,18 +1449,7 @@ a.summary-card--danger:hover { background: var(--redF); border-color: var(--red)
 .accounts__login { font-family: var(--mono); font-size: 12px; }
 .accounts__status .tag + .tag { margin-left: 4px; }
 .accounts__left { color: var(--tx3); font-size: 12px; }
-/* 플랜별 묶음의 머리 행(소프트웨어 상세 — screens.md). 머리글 행과 같은 글씨로 두되 바탕으로 가른다. */
-.accounts tr.accounts__group th {
-  text-align: left; padding: 9px 10px 5px; background: var(--hover);
-  font-size: 12.5px; color: var(--tx2); border-bottom: 1px solid var(--bd);
-}
-.accounts tbody + tbody tr.accounts__group th { border-top: 8px solid var(--bg); }
-/* 소프트웨어 상세 계정 표(step-U U-12j, 03-decisions 13-34 · 13-36) — 묶음 머리 · 사용자 칸 · 행 끝 · ⋯ 로 여는 칸 */
-.accounts__group-name { color: var(--tx); font-weight: 600; }
-.accounts__group-meta { font-weight: 400; color: var(--tx2); }
-.accounts__group-meta .dday { margin-left: 6px; }
-.accounts__group-tag { margin-left: 8px; }
-.accounts__group-link { margin-left: 10px; font-weight: 600; color: var(--a700); }
+/* 소프트웨어 상세 계정 표(step-U U-12j, 03-decisions 13-34 · 13-36 · 13-64) — 사용자 칸 · 행 끝 · ⋯ 로 여는 칸 */
 .accounts__who .tag { margin-left: 6px; }
 .accounts__email { font-size: 12.5px; color: var(--tx3); }
 .accounts__login .tag { margin-left: 6px; font-family: var(--font); }
@@ -1538,7 +1599,6 @@ a.summary-card--danger:hover { background: var(--redF); border-color: var(--red)
 }
 .assign .inline-form { border: 0; padding: 0; background: transparent; }
 
-.plans__tools { display: flex; gap: 6px; }
 .accounts__pick-col { width: 3rem; }
 .accounts__bulk {
   display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center;

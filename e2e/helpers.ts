@@ -172,30 +172,30 @@ export async function ensureSeatFixture(page: Page): Promise<string> {
   await page.waitForURL(/\/ko\/software\/[0-9a-f-]{36}$/)
   const detail = page.url()
 
-  // 플랜 묶음은 개요 탭, 할당 묶음은 계정 탭이다(03-decisions 13-34 — 처음 열면 계정 탭)
-  await page.goto(`${detail}?tab=overview`)
-  const plan = page.locator('.plans__row').filter({ hasText: SEAT_PLAN })
+  // 플랜은 계정 탭(처음 탭)의 플랜 요약 표에 있고, "플랜 추가" · "계정 할당" 은 오른쪽 영역에 칸을 연다(03-decisions 13-54 · 13-64)
+  await page.goto(detail)
+  const plan = page.locator('.plan-summary tbody tr').filter({ hasText: SEAT_PLAN })
   if ((await plan.count()) === 0) {
-    await page.click('.costs__block:has-text("플랜") button:has-text("추가")')
+    await page.getByRole('link', { name: '플랜 추가' }).click()
     await page.fill('#plan-name', SEAT_PLAN)
     await page.fill('#plan-seats', '3')
-    await page.click('.inline-form button:has-text("저장")')
+    await page.click('.plan-form button:has-text("플랜 만들기")')
     await expect(plan).toHaveCount(1)
   }
 
   // 좌석이 0 이면 한 명 붙인다. 숫자로 보므로 두 번 붙지 않는다.
-  const count = ((await plan.locator('.plans__seat .num').textContent()) ?? '').trim()
+  const count = ((await plan.locator('.plan-summary__seat .num').textContent()) ?? '').trim()
   if (count.startsWith('0 ')) {
     await page.goto(detail)
-    await page.click('button:has-text("계정 할당")')
+    await page.getByRole('link', { name: '계정 할당' }).click()
     const people = page.locator('.assign fieldset input[type=checkbox]')
     await expect(people.first()).toBeVisible()
     await people.first().check()
     await page.locator('.assign').getByLabel('플랜', { exact: true }).selectOption({ label: SEAT_PLAN })
     await page.click('.assign button:has-text("계정 할당")')
     await expect(page.locator('.assign .field-done')).toBeVisible()
-    await page.goto(`${detail}?tab=overview`)
-    await expect(plan.locator('.plans__seat .num')).not.toContainText('0 / 3')
+    await page.goto(detail)
+    await expect(plan.locator('.plan-summary__seat .num')).not.toContainText('0 / 3')
   }
   return detail
 }

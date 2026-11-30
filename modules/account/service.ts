@@ -176,6 +176,8 @@ function managerPart(ctx: Ctx, r: ManagerRow): Pick<SoftwareDto, 'manager' | 'ma
     manage: canManageAccountOf(ctx, r),
     assignManager: canAssignManager(ctx),
     acceptManager: canAcceptManager(ctx, r),
+    // 플랜 단가 칸(`software.planPrice`)이 이 사람에게 보이는가 — 플랜이 하나도 없어도 플랜 추가 칸이 단가를 물을지 안다
+    seePlanPrice: canSeeField(ctx, fields.planPrice),
   }
   // 이관을 받을 본인에게는 이름이 숨김이어도 이관 대기를 보인다 — 자기에게 온 요청이다
   if (!canSeeField(ctx, fields.manager, r) && !can.acceptManager) return { can }

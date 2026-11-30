@@ -1,0 +1,135 @@
+import Link from 'next/link'
+import { dayClass, dayText } from '@/core/domain/day'
+import { amount } from '@/core/domain/money-view'
+import { PRICE_BASIS_DEFAULT, monthlyUnitPrice } from '@/core/domain/plan-price'
+import { seatClass, seatWidth } from '@/core/domain/seat'
+import { showDate } from '@/core/ui/date'
+import { MoreMenu, type MoreItem } from '@/core/ui/more-menu'
+import { SeatTag } from '@/core/ui/seat-tag'
+import { CHIP_NO_PLAN, CHIP_SHARED, type PlanDto } from '@/modules/account/reads'
+import type { PlanRenewalDto } from '../dto'
+import { ko } from '../locales/ko'
+
+/**
+ * 플랜 요약 표(screens.md "소프트웨어 상세 — 계정 탭", 03-decisions 13-64, 리뷰 R-37). **플랜마다 한 줄** — 플랜 · 좌석(사용 / 상한) ·
+ * 좌석당 월 단가 · 계약 · ⋯. 계정이 없는 플랜도 한 줄이고, 플랜 없는 계정(관리 전용) · 공용 계정이 있으면 끝에 한 줄씩 붙는다.
+ * 예전 계정 표의 플랜 묶음 머리(좌석 · 갱신 · 근거 · "이 플랜의 계약 추가")를 이 표가 이어받았다.
+ *
+ * - 플랜 이름은 링크다 — 누르면 아래 계정 목록이 그 플랜 칩으로 걸러지고(`chipHref`), 지금 켜진 줄은 `aria-current` 로 알린다.
+ * - 칸은 받은 값이 있을 때만 그린다: 좌석은 `software.seats`, 좌석당 월 단가는 `software.planPrice`(`showPrice`),
+ *   계약은 `cost` 조회(`renewals` 가 `null` 이 아닐 때). 숨긴 칸은 열째 빠진다.
+ * - 좌석당 월 단가 = 단가 ÷ 단가 기준(`core/domain/plan-price.ts` — 플랜 칸의 "월로 환산" 과 같은 함수). R-38 까지 참고값이다.
+ *   **"월 비용" 칸은 R-38 이 넣는다**(05-questions R37-1).
+ * - 좁으면(표 너비 34rem 아래) 줄마다 카드로 쌓는다 — 머리 줄을 숨기고 칸마다 `data-label` 을 이름으로 붙인다
+ *   (Modern Web Guidance "responsive-table"). 가로로 밀지 않으므로 ⋯ 메뉴가 잘리지 않는다.
+ */
+export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref, moreOf }: {
+  plans: PlanDto[]
+  /** 플랜별 갱신일 — `cost` 조회가 없으면 `null`(계약 칸을 그리지 않는다) */
+  renewals: PlanRenewalDto[] | null
+  showPrice: boolean
+  /** 플랜 없는 계정 · 공용 계정의 수 — 0 이면 그 줄을 그리지 않는다 */
+  counts: { noPlan: number; shared: number }
+  /** 지금 켜진 칩 */
+  chip: string
+  chipHref: (chip: string) => string
+  /** 줄 끝 ⋯ 의 항목(플랜 수정 · 삭제 · 이 플랜의 계약 추가) — 없으면 그 칸을 그리지 않는다 */
+  moreOf: (plan: PlanDto) => MoreItem[]
+}) {
+  const showSeats = plans.some((p) => p.seatTotal !== undefined)
+  const renewOf = new Map((renewals ?? []).map((r) => [r.planId, r]))
+  const more = new Map(plans.map((p) => [p.id, moreOf(p)]))
+  const showMore = [...more.values()].some((m) => m.length > 0)
+  if (plans.length === 0 && counts.noPlan === 0 && counts.shared === 0) return <p className="empty">{ko.planSummaryEmpty}</p>
+
+  /** 플랜이 아닌 줄(플랜 없음 · 공용 계정) — 좌석 칸에는 계정 수, 나머지는 "—" */
+  const extra = (key: string, label: string, note: string | null, n: number) => (
+    <tr key={key} className={chip === key ? 'is-on' : undefined}>
+      <th scope="row">
+        <Link href={chipHref(key)} scroll={false} aria-current={chip === key ? 'true' : undefined}>{label}</Link>
+        {note && <small className="plan-summary__note">{note}</small>}
+      </th>
+      {showSeats && <td data-label={ko.colSeatsUsed}><span className="num">{n}</span></td>}
+      {showPrice && <td data-label={ko.colUnitMonthly} className="num">—</td>}
+      {renewals && <td data-label={ko.contractTitle}>—</td>}
+      {showMore && <td className="plan-summary__more" />}
+    </tr>
+  )
+
+  return (
+    <div className="plan-summary">
+      <table>
+        <caption>{ko.planSummaryCaption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{ko.colPlanShort}</th>
+            {showSeats && <th scope="col">{ko.colSeatsUsed}</th>}
+            {showPrice && <th scope="col" className="num">{ko.colUnitMonthly}</th>}
+            {renewals && <th scope="col">{ko.contractTitle}</th>}
+            {showMore && <th scope="col"><span className="sr-only">{ko.planMoreCol}</span></th>}
+          </tr>
+        </thead>
+        <tbody>
+          {plans.map((p) => {
+            const r = renewOf.get(p.id)
+            const monthly = p.unitPrice ? monthlyUnitPrice(p.unitPrice, p.unitPriceMonths ?? PRICE_BASIS_DEFAULT) : null
+            const items = more.get(p.id) ?? []
+            return (
+              <tr key={p.id} className={chip === p.id ? 'is-on' : undefined}>
+                <th scope="row">
+                  <Link href={chipHref(p.id)} scroll={false} aria-current={chip === p.id ? 'true' : undefined}>{p.name ?? '—'}</Link>
+                  {p.used !== undefined && p.seatTotal !== undefined && <SeatTag used={p.used} total={p.seatTotal} />}
+                </th>
+                {showSeats && (
+                  <td data-label={ko.colSeatsUsed}>
+                    {p.used !== undefined && p.seatTotal !== undefined ? (
+                      <span className="plan-summary__seat">
+                        {/* 상한이 없으면 `12 / 무제한` 으로 적고 막대를 그리지 않는다(03-flows 10) */}
+                        <span className="num">
+                          {p.seatTotal === null ? `${p.members} / ${ko.seatUnlimited}` : `${p.used} / ${p.seatTotal}`}
+                        </span>
+                        {p.seatTotal !== null && (
+                          <span className="seat__bar" aria-hidden="true">
+                            <span className={seatClass(p.used, p.seatTotal)} style={{ width: `${seatWidth(p.used, p.seatTotal)}%` }} />
+                          </span>
+                        )}
+                      </span>
+                    ) : '—'}
+                  </td>
+                )}
+                {showPrice && (
+                  <td data-label={ko.colUnitMonthly} className="num">
+                    {monthly === null ? '—' : Number(monthly) === 0 ? ko.planFree : amount(monthly, p.currency)}
+                  </td>
+                )}
+                {renewals && (
+                  <td data-label={ko.contractTitle}>
+                    <span className={`tag${r?.from ? ' tag--ok' : ' tag--quiet'}`}>{r?.from ? ko.planContractYes : ko.planRenewNone}</span>
+                    {r?.renewOn && (
+                      <small className="plan-summary__renew">
+                        {ko.planHeadRenew} <span className="num">{showDate(r.renewOn)}</span>
+                        {r.renewDays !== null && (
+                          <span className={`dday ${dayClass(r.renewDays)}`}>
+                            {r.renewDays < 0 ? `${ko.overdue} ${-r.renewDays}${ko.daysUnit}` : dayText(r.renewDays)}
+                          </span>
+                        )}
+                        {r.from && <> · {ko.planHeadFrom[r.from]}</>}
+                      </small>
+                    )}
+                  </td>
+                )}
+                {showMore && (
+                  <td className="plan-summary__more">
+                    {items.length > 0 && <MoreMenu items={items} buttonClass="btn btn--sm more__btn" label={ko.planRowMore(p.name ?? '—')} />}
+                  </td>
+                )}
+              </tr>
+            )
+          })}
+          {counts.noPlan > 0 && extra(CHIP_NO_PLAN, ko.chipNoPlan, ko.noPlanRowNote, counts.noPlan)}
+          {counts.shared > 0 && extra(CHIP_SHARED, ko.sharedTitle, null, counts.shared)}
+        </tbody>
+      </table>
+    </div>
+  )
+}
