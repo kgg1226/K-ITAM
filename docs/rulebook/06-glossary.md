@@ -262,6 +262,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `FEEDBACK_SUBMITTED` | 생성 | 의견 접수 |
 | `FEEDBACK_STATUS_CHANGED` | 수정 | 상태 |
 | `FEEDBACK_ISSUE_LINKED` | 수정 | 이슈 주소 |
+| `FEEDBACK_PURGE` | 시스템 | 보관 기간 정리 |
 | `ATTR_CREATE` | 생성 | — |
 | `ATTR_UPDATE` | 수정 | — |
 | `ATTR_DELETE` | 삭제 | — |

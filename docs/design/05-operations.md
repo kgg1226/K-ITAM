@@ -141,10 +141,11 @@ IP 유예 만료는 이 표에 없다. 아래 "어디서 도나"를 본다.
 | `import_batch`·`import_conflict` 적용 뒤 3개월 경과 | `import-cleanup` | 삭제 — 되돌리기 기간(3개월)이 끝난 뒤. 적용하지 않은 묶음은 올린 뒤 3개월. `change_log` 에 `IMPORT_PURGE` |
 | 월간 내보내기 만든 뒤 5년 경과 | `export-cleanup` | 묶음 삭제. `change_log` 에 `EXPORT_PURGE` |
 | `notification_log` 1년 경과 | `notification-cleanup` | 삭제. `change_log` 에 `NOTIFICATION_PURGE` — 지운 건수와 기준일 |
+| 닫힌 의견(완료 · 반려) 마지막으로 바뀐 날부터 3년 경과 | `feedback-cleanup` | 삭제. 접수 · 검토 중 · Git 작업 등록은 지우지 않는다. `change_log` 에 `FEEDBACK_PURGE` — 지운 건수와 기준일(03-decisions 13-116) |
 | `change_log` 3년 경과 | `change-log-cleanup` | 삭제. **`*_PURGE` 줄은 남긴다**(03-decisions 5-4 (다)). `change_log` 에 `CHANGE_LOG_PURGE` — 지운 건수와 기준일 |
 | `person.retainUntil` 경과 | `person-retention-remind` | **삭제하지 않고 담당자에게 알림.** 확인 후 수동 파기하며 `person_disposal` 에 기록. 파기는 이름 · 이메일을 가리고 행은 남긴다(03-flows 18) |
 
-**작업은 표의 주인이 가진다.** 한 작업에 모으지 않는다 — `asset_event` 는 lifecycle, `login_log` 는 ip-guard, `import_*` 는 integrity, 월간 내보내기는 evidence, `person` 은 directory 가 자기 `service.ts` 에 두고 자기 `slot.ts` 에 등록한다. `notification_log` 는 core 의 표라(모듈은 `notify()` 로만 쓴다) `core/app/notify` 가 지우고 `coreJobs` 에 등록한다. `change_log` 도 core 의 표라 `core/app/record` 가 지운다. 한 곳에 모으면 그 한 곳이 모든 모듈의 표를 직접 만지게 되어 층 규칙이 깨진다.
+**작업은 표의 주인이 가진다.** 한 작업에 모으지 않는다 — `asset_event` 는 lifecycle, `login_log` 는 ip-guard, `import_*` 는 integrity, 월간 내보내기는 evidence, 의견은 feedback, `person` 은 directory 가 자기 `service.ts` 에 두고 자기 `slot.ts` 에 등록한다. `notification_log` 는 core 의 표라(모듈은 `notify()` 로만 쓴다) `core/app/notify` 가 지우고 `coreJobs` 에 등록한다. `change_log` 도 core 의 표라 `core/app/record` 가 지운다. 한 곳에 모으면 그 한 곳이 모든 모듈의 표를 직접 만지게 되어 층 규칙이 깨진다.
 
 **"N년 경과" 의 기준은 한국 날짜다.** 오늘(한국 날짜)에서 N년 전 같은 날의 00:00(KST)보다 이른 행을 지운다. 그날 몇 번을 돌려도 기준이 같아 두 번째 실행은 지울 것이 없다. 2월 29일의 N년 전은 2월 28일로 당긴다 — 덜 지우는 쪽이다. 계산은 `core/domain/day.ts` 의 `shiftDayYears` · `kstDayStart` 한 곳에서 한다.
 

@@ -8,7 +8,8 @@ import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { registerAsset } from '@/modules/lifecycle/service'
 import { createPerson } from '@/modules/directory/service'
 import {
-  createFeedback, getFeedback, getFeedbackInbox, getFeedbackIssuePreview, registerFeedbackIssue, updateFeedbackIssue, updateFeedbackStatus,
+  createFeedback, getFeedback, getFeedbackInbox, getFeedbackIssuePreview, registerFeedbackIssue, runFeedbackCleanup, updateFeedbackIssue,
+  updateFeedbackStatus,
 } from '../service'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
 
@@ -216,5 +217,30 @@ describe('이슈 주소(03-flows 24)', () => {
     const sec = await send(asUser(`${tag}-w`), { kind: 'SECURITY' })
     await expect(prisma.feedback.update({ where: { id: sec.id }, data: { issueUrl: 'https://github.com/a/b/issues/1' } })).rejects.toThrow()
     await expect(prisma.feedback.update({ where: { id: sec.id }, data: { status: 'REJECTED' } })).rejects.toThrow()
+  })
+})
+
+describe('보관 — 닫힌 의견 3년(03-decisions 13-116)', () => {
+  it('3년 지난 완료 · 반려만 지우고, 처리 중 · 3년 안 된 닫힌 의견은 남으며, FEEDBACK_PURGE 한 줄에 건수와 기준일', async () => {
+    const now = new Date('2026-12-01T03:00:00Z') // 한국 2026-12-01 12:00 — 기준일은 2023-12-01
+    const old = new Date('2023-11-30T00:00:00Z')
+    const fresh = new Date('2023-12-01T00:00:00Z')
+    const mk = async (status: 'RECEIVED' | 'REVIEWING' | 'GIT_REGISTERED' | 'DONE' | 'REJECTED', updatedAt: Date) => {
+      const { id } = await send(asUser(`${tag}-w`))
+      // 시험은 층 검사의 예외 — 상태와 바뀐 때를 직접 맞춘다(반려는 사유가 있어야 한다 — CHECK)
+      await prisma.$executeRaw`UPDATE feedback SET status = ${status}::"FeedbackStatus", reject_reason = ${status === 'REJECTED' ? '사유' : null}, updated_at = ${updatedAt} WHERE id = ${id}::uuid`
+      return id
+    }
+    const gone = [await mk('DONE', old), await mk('REJECTED', old)]
+    const kept = [await mk('RECEIVED', old), await mk('REVIEWING', old), await mk('GIT_REGISTERED', old), await mk('DONE', fresh)]
+    expect(await runFeedbackCleanup(now)).toEqual({ deleted: 2, before: '2023-12-01' })
+    expect(await prisma.feedback.count({ where: { id: { in: gone } } })).toBe(0)
+    expect(await prisma.feedback.count({ where: { id: { in: kept } } })).toBe(4)
+    const log = await prisma.changeLog.findFirstOrThrow({ where: { type: 'FEEDBACK_PURGE' } })
+    expect(log).toMatchObject({ entity: 'feedback', entityId: '2023-12-01', action: 'DELETE', actorId: null, source: 'system' })
+    expect(log.before).toEqual({ count: 2, before: '2023-12-01' })
+    // 같은 날 다시 돌면 지울 것이 없고 줄도 남기지 않는다
+    expect(await runFeedbackCleanup(now)).toEqual({ deleted: 0, before: '2023-12-01' })
+    expect(await prisma.changeLog.count({ where: { type: 'FEEDBACK_PURGE' } })).toBe(1)
   })
 })

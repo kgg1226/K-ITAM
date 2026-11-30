@@ -750,7 +750,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 - 만들기 · 상태 바꾸기 · 이슈 주소 붙이기는 각각 `change_log`(entity `feedback`)에 같은 트랜잭션으로 남긴다 — `FEEDBACK_SUBMITTED` · `FEEDBACK_STATUS_CHANGED` · `FEEDBACK_ISSUE_LINKED`(03-flows 24). 변경 이력의 라벨은 `의견 #n` 이다 — 제목은 적은 사람의 글이라 라벨에 싣지 않는다.
 - **이슈 본문은 저장하지 않는다.** Git 작업 미리보기 · 새 창 주소는 그때마다 이 줄에서 만들고 거른다(13-111). 원문은 원장 안에만 있다.
 - `GIT_REGISTERED` 인데 `issueUrl` 이 비면 의견함 목록에 "이슈 주소 없음"(13-71). 공개 뒤 자동 조회가 붙일 이슈 번호 · 연결된 PR · 머지 여부는 R-46b 가 칸을 더한다(13-115).
-- 보관 기간은 아직 정하지 않았다 — 지우는 작업을 두지 않는다(05-operations "보관 기간 정리 작업" 에 줄이 없다).
+- **보관 — 닫힌 의견(완료 · 반려)은 마지막으로 바뀐 날(`updatedAt`)로부터 3년이 지나면 지운다**(2026-12-01, 03-decisions 13-116). 접수 · 검토 중 · Git 작업 등록은 처리 중이라 지우지 않는다. 지운 사실은 `change_log` `FEEDBACK_PURGE` 한 줄(건수 · 기준일). 작업은 `feedback-cleanup`(05-operations "보관 기간 정리 작업").
 
 ---
 
@@ -761,6 +761,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 자산 이력 | 3년 |
 | 권한 변경 (그룹·개별 권한·공개 범위 포함) | 5년 |
 | 할당·해제 요청 | 3년 |
+| 의견(닫힌 것 — 완료 · 반려, 마지막으로 바뀐 날부터) | 3년 |
 | 로그인 이력 | 1년 |
 | 월간 내보내기 | 5년 |
 | 원본 CSV | 1개월 (지금은 DB `stored_file`, 나중에 S3) |

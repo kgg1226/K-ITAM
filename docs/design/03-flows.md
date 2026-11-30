@@ -319,7 +319,7 @@ flowchart TD
 | 월간 내보내기 | `EXPORT_CREATE` `EXPORT_PURGE` |
 | 즉시 내보내기 | `EXPORT_GENERATED`(대상 종류 `instant_export`) — 파일을 만들어 내려주었다. 대상 · 기간 · 고른 자산 수 · 변경 이력의 거르기 · 가림 여부 · 대상별 행 수 · zip 의 SHA-256. 파일 내용은 적지 않는다(15 "즉시 내보내기") |
 | 첨부 | `ATTACHMENT_ADD` `ATTACHMENT_DELETE` |
-| 의견 | `FEEDBACK_SUBMITTED` — 의견 보내기로 한 줄을 만들었다(라벨 `의견 #n`, 제목은 싣지 않는다) · `FEEDBACK_STATUS_CHANGED` — 상태를 바꿨다(반려면 사유를 함께) · `FEEDBACK_ISSUE_LINKED` — 이슈 주소를 붙이거나 고쳤다(24) |
+| 의견 | `FEEDBACK_SUBMITTED` — 의견 보내기로 한 줄을 만들었다(라벨 `의견 #n`, 제목은 싣지 않는다) · `FEEDBACK_STATUS_CHANGED` — 상태를 바꿨다(반려면 사유를 함께) · `FEEDBACK_ISSUE_LINKED` — 이슈 주소를 붙이거나 고쳤다(24) · `FEEDBACK_PURGE` — 보관 기간(닫힌 뒤 3년)이 지나 지웠다. 지운 건수와 기준일만(13-116) |
 | 알림 받는 계정 | `NOTIFICATION_RECEIVER_CHANGE` — 최고 관리자가 한 종류의 받는 계정을 바꿨다. 바꾸기 전과 뒤의 계정 목록(17) |
 | 보관 기간 정리 | `ASSET_EVENT_PURGE` `LOGIN_LOG_PURGE` `NOTIFICATION_PURGE` `CHANGE_LOG_PURGE` — 로그 표를 기간이 지나 지웠다는 기록. **`*_PURGE` 는 `change_log` 3년 정리에서도 남는다**(5-4). 한 번에 한 줄, 지운 건수와 기준일(05-operations "보관 기간 정리 작업") |
 
@@ -1350,4 +1350,5 @@ flowchart TD
 | 저장소 설정 | `FEEDBACK_REPO`(환경 변수, 비밀 아님, `owner/name` 꼴만). 비었거나 꼴이 틀리면 Git 작업 단추를 잠그고 까닭을 적는다. 라벨 넷은 저장소에 사람이 미리 만든다 |
 | 이슈 주소 | 상세의 "이슈 주소" 칸에 붙여 넣는다 — `https://github.com/<FEEDBACK_REPO>/issues/<번호>` 꼴만 받는다(다른 저장소 · 다른 주소는 막는다). `FEEDBACK_ISSUE_LINKED` 한 줄. Git 작업 등록인데 비었으면 목록에 "이슈 주소 없음" |
 | 보안 | 공개 이슈 단추를 보이지 않는다. Git 작업 자리에 "저장소가 공개되면 비공개 보안 권고로 등록합니다"(13-115), GitHub 칸은 "비공개". 이슈 주소 칸도 없다 |
+| 보관 | 닫힌 의견(완료 · 반려)은 마지막으로 바뀐 날로부터 3년이 지나면 `feedback-cleanup` 이 지운다. 처리 중(접수 · 검토 중 · Git 작업 등록)은 지우지 않는다(13-116, 05-operations) |
 | 개발 흐름 | 원장에서 온 이슈(`from-ledger`)는 정시 점검 세션이 읽고 01-structure 지적 · 03-decisions 로 옮긴 뒤 개발한다(설계 먼저). 개발 PR 본문에 `Closes #n`(00-protocol) |
