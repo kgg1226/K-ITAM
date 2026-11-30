@@ -247,6 +247,21 @@ describe('임직원 상세의 라이선스 — 부여 근거와 공개 범위(05
     expect(d.grant!.hasAccountIn.sort()).toEqual([w.figma.id, w.slack.id, w.notion.id].sort())
   })
 
+  it('부여 묶음의 플랜에 쓰는 좌석 · 상한이 실린다 — 좌석 초과 경고 상자가 미리 판정한다(03-decisions 13-65 · 13-91, 리뷰 R-48)', async () => {
+    const w = await designerWithAccounts()
+    const d = (await getPersonLicenses(admin, w.p.id))!
+    for (const s of d.grant!.software) {
+      for (const p of s.plans) {
+        const row = await prisma.licensePlan.findUniqueOrThrow({ where: { id: p.id } })
+        const used = await prisma.softwareAccount.count({ where: { planId: p.id, consumesSeat: true, status: { not: 'RELEASED' } } })
+        expect([p.used, p.seatTotal]).toEqual([used, row.seatTotal])
+        // 빈 좌석은 같은 수에서 나온다 — 상한이 없으면 null
+        expect(p.free).toBe(row.seatTotal === null ? null : Math.max(0, row.seatTotal - used))
+      }
+    }
+    expect(d.grant!.software.flatMap((s) => s.plans).length).toBeGreaterThan(0)
+  })
+
   it('일반 사용자에게 남의 라이선스 조각은 없다 — 본인은 보이고, 관리 책임자는 맡은 소프트웨어만', async () => {
     const w = await designerWithAccounts()
     expect(await getPersonLicenses(asUser('u-user'), w.p.id)).toBeNull()

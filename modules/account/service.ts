@@ -1063,7 +1063,8 @@ export async function getAssignChoices(ctx: Ctx, softwareId?: string): Promise<A
   const sw = softwareId ? await prisma.software.findUnique({ where: { id: softwareId }, select: SW_BRIEF }) : null
   if (sw) requireManageOf(ctx, sw)
   else requireManage(ctx)
-  return assignChoicesOf(await listAssignablePeople(ctx))
+  // "좌석 상한 고치기" 는 플랜을 고칠 수 있는 사람(`software` 수정)에게만 — 관리 책임자 자격만으로는 아니다(13-89)
+  return { ...assignChoicesOf(await listAssignablePeople(ctx)), canEditPlan: canManageAccount(ctx) }
 }
 
 export type AccountPatch = {
@@ -2134,6 +2135,8 @@ async function grantChoices(
       plans: s.plans.map((p) => ({
         id: p.id, name: p.name ?? '—',
         free: p.seatTotal === undefined || p.seatTotal === null || p.used === undefined ? null : Math.max(0, p.seatTotal - p.used),
+        // 좌석 초과 경고 상자가 쓰는 수 — 좌석이 숨김이면 오지 않는다(13-91)
+        ...(p.seatTotal !== undefined && p.used !== undefined ? { used: p.used, seatTotal: p.seatTotal } : {}),
       })),
     })),
     defaults: Object.fromEntries(defaults.map((d) => {

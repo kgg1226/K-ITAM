@@ -1,18 +1,24 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
+import { seatOverAfter } from '@/core/domain/seat'
+import { planEditHref } from '@/core/ui/links'
 import type { AssignChoicesDto, JobRolePickDto } from '../dto'
 import { ko } from '../locales/ko'
 import { sendAssign } from './assign-send'
 import { JobRolePick } from './job-role-pick'
+import { SeatOverBox, useSeatAsk } from './seat-over-box'
 
-type Opt = { id: string; name: string }
+/** 고를 플랜 — 좌석 수(`used` · `seatTotal`)는 이 사람에게 보일 때만 온다(`software.seats`). 없으면 넘는지를 미리 알 수 없다 */
+type Opt = { id: string; name: string; used?: number; seatTotal?: number | null }
 
 /**
  * 계정 할당. **여러 사람에게 한 번에 붙일 수 있다** — screens.md 의 일괄 할당이다.
- * 좌석을 넘겨도 막지 않고 넘긴 수를 알려준다(03-flows 10).
+ * 좌석을 넘겨도 막지 않는다(03-flows 10 "좌석을 넘겨 할당할 때"). **넘게 되면 보내기 전에 묻는다** — 좌석 초과 경고 상자
+ * (`SeatOverBox`, 03-decisions 13-65 · 13-91): 받은 좌석 수로 화면이 미리 판정하고(`seatOverAfter`), "그래도 할당" 을 눌러야 보낸다.
+ * 좌석 수가 숨김이거나 그사이 다른 사람이 할당해 넘긴 경우는 지금처럼 보낸 뒤 넘긴 수를 알려준다.
  *
  * 사람 목록 위에 이름 검색 · 전체 선택 · 전체 해제가 있다(04-usage-feedback 15). **전체 선택은 검색으로
  * 좁힌 목록에만 걸린다** — 보이지 않는 사람이 함께 골라지지 않게. 화면 안의 일이라 service 는 그대로다.
@@ -46,6 +52,7 @@ export function AssignBlock({
   const people = choices.people
   const uid = useId()
   const router = useRouter()
+  const locale = (useParams().locale as string) ?? 'ko'
   const [open, setOpen] = useState(closeHref !== undefined)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -57,6 +64,24 @@ export function AssignBlock({
   const [consumesSeat, setConsumesSeat] = useState(true)
   const [loginId, setLoginId] = useState('')
   const [query, setQuery] = useState('')
+
+  // 할당하면 상한을 넘게 되는가 — 받은 좌석 수로 미리 판정한다(13-91). 좌석을 쓰지 않는 할당은 더할 좌석이 0 이다
+  const plan = plans.find((p) => p.id === planId)
+  const over = plan && plan.used !== undefined && plan.seatTotal !== undefined
+    ? seatOverAfter(plan.used, plan.seatTotal, consumesSeat ? picked.length : 0)
+    : null
+  // 경고 상자는 "계정 할당" 을 누른 그 고름에만 묶는다 — 사람 · 플랜 · 좌석 칸을 바꾸면 숫자가 달라지므로 닫힌다
+  const [asked, setAsked] = useSeatAsk(`${planId}|${consumesSeat}|${picked.join(',')}`)
+  const asking = over !== null && asked
+  // 취소로 상자를 닫으면 초점을 "계정 할당" 단추로 돌려준다 — 상자의 단추는 함께 사라진다
+  const submitBtn = useRef<HTMLButtonElement>(null)
+  const backToSubmit = useRef(false)
+  useEffect(() => {
+    if (!asking && backToSubmit.current) {
+      backToSubmit.current = false
+      submitBtn.current?.focus()
+    }
+  }, [asking])
 
   // 이름으로 좁힌다. 빈칸과 대소문자를 가리지 않는다.
   const q = query.trim().toLowerCase()
@@ -82,12 +107,23 @@ export function AssignBlock({
       ? ko.jobRolePeopleOutside(choices.activeWithoutJobRole, choices.onLeave)
       : ''
 
-  async function submit(e: React.FormEvent) {
+  function submit(e: React.FormEvent) {
     e.preventDefault()
     if (picked.length === 0) {
       setError(ko.pickPerson)
       return
     }
+    // 넘게 되면 보내지 않고 묻는다. 상자가 떠 있을 때 칸에서 Enter 를 눌러도 보내지 않는다 — "그래도 할당" 만 보낸다
+    if (over) {
+      setError('')
+      setDone('')
+      setAsked(true)
+      return
+    }
+    void send()
+  }
+
+  async function send() {
     setBusy(true)
     setError('')
     setDone('')
@@ -113,6 +149,7 @@ export function AssignBlock({
     }
 
     setBusy(false)
+    setAsked(false)
     if (failed.length > 0) setError(failed.join(' · '))
     const ok = picked.length - failed.length
     if (ok > 0) {
@@ -204,10 +241,12 @@ export function AssignBlock({
           />
           {ko.colSeat}
         </label>
-        <button type="submit" className="btn btn--primary" disabled={busy}>
-          {ko.assign}
-        </button>
-        {closeHref !== undefined ? (
+        {!asking && (
+          <button type="submit" className="btn btn--primary" disabled={busy} ref={submitBtn}>
+            {ko.assign}
+          </button>
+        )}
+        {asking ? null : closeHref !== undefined ? (
           <Link className="btn" href={closeHref} scroll={false}>{ko.cancel}</Link>
         ) : (
           <button
@@ -222,6 +261,19 @@ export function AssignBlock({
           </button>
         )}
       </div>
+
+      {/* 좌석 초과 경고 상자 — 넘게 될 때만. "그래도 할당" 을 눌러야 보낸다(13-65). 고칠 수 있는 사람에게만 "좌석 상한 고치기"(13-89) */}
+      {asking && over && plan && (
+        <SeatOverBox
+          lines={[{
+            key: plan.id, name: plan.name, ...over,
+            fixHref: choices.canEditPlan ? planEditHref(locale, softwareId, plan.id) : undefined,
+          }]}
+          busy={busy}
+          onCancel={() => { backToSubmit.current = true; setAsked(false) }}
+          onGo={() => void send()}
+        />
+      )}
 
       <p className="form-help">{ko.assignHelp}</p>
       {done && <p className="field-done">{done}</p>}

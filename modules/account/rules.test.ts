@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { seatOverAfter } from '@/core/domain/seat'
+import { ko } from './locales/ko'
 import {
   CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, accountPool, assignChoicesOf, filterSoftwareAccounts,
   livePicks, outsideJobRoles, pickAccountChip, pickByJobRole, planBody,
@@ -205,5 +207,26 @@ describe('플랜 칸이 보내는 본문 — 좌석 상한 · 단가와 단가 �
     expect(planBody({ ...f, unitPrice: '' }, { showPrice: false, editing: false })).toEqual({
       name: 'Enterprise', seatTotal: 5, unitPrice: null, currency: null,
     })
+  })
+})
+
+describe('좌석 초과 경고 상자의 문장(03-decisions 13-65 · 13-88, 리뷰 R-48)', () => {
+  const line = (plan: string, used: number, total: number, add: number) => ko.seatOverLine(plan, seatOverAfter(used, total, add)!)
+
+  it('꽉 찬 플랜에 한 명 — 기준 그림 U1 의 문장 그대로', () => {
+    expect(line('Organization', 2, 2, 1)).toBe('Organization 좌석 2석을 모두 쓰고 있습니다. 할당하면 3 / 2 로 1석 초과됩니다.')
+  })
+
+  it('빈 좌석이 남았는데 여럿을 골라 넘으면 쓰는 수를 적는다 — "모두 쓰고 있습니다" 는 사실이 아니다', () => {
+    expect(line('Professional', 8, 10, 5)).toBe('Professional 좌석 10석 가운데 8석을 쓰고 있습니다. 할당하면 13 / 10 로 3석 초과됩니다.')
+  })
+
+  it('이미 넘긴 플랜에 한 명을 더하면 넘는 수가 는다', () => {
+    expect(line('Professional', 11, 10, 1)).toBe('Professional 좌석 10석을 모두 쓰고 있습니다. 할당하면 12 / 10 로 2석 초과됩니다.')
+  })
+
+  it('비용 문장은 없다 — R-38 이 넣는다(13-88)', () => {
+    expect(`${line('A', 2, 2, 1)} ${ko.seatOverHelp}`).not.toMatch(/비용|₩/)
+    expect(ko.seatOverHelp).toBe('공급사에서 좌석을 늘렸다면 좌석 상한을 먼저 고치십시오.')
   })
 })
