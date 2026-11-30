@@ -9,6 +9,8 @@ import { SESSION_IDLE_SEC, SESSION_TOUCH_SEC } from '@/core/domain/auth/session'
 import { DENIED_CODE, DENIED_MESSAGE } from '@/core/app/access/guard'
 import { authText } from '@/core/locales/ko'
 import { DEVICE_COOKIE, onSignIn } from '@/core/app/access/sign-in'
+import { PASSWORD_MIN_LENGTH, isShortPassword, skipsLengthCheck } from '@/core/domain/access/password'
+import { demoEmail } from '@/core/infra/demo'
 import { hashPassword, verifyPassword } from './password'
 
 export const auth = betterAuth({
@@ -22,8 +24,10 @@ export const auth = betterAuth({
     // 임직원 이름 · 이메일과 자산 목록을 읽는다. 계정은 시드(별도 인스턴스)와 나중의 SSO · 계정 만들기로만 생긴다
     // (07-permissions "계정은 어디서 생기나"). e2e/access.spec.ts 가 실제 주소로 거절되는지 본다.
     disableSignUp: true,
-    // 지시값 12자. NIST SP 800-63B Rev.4 는 15자 이상을 권장함.
-    minPasswordLength: 12,
+    // 지시값 12자(core/domain/access/password.ts 한 곳). 비밀번호 변경 · 계정 만들기가 이 값을 본다.
+    // **로그인은 이 값을 보지 않는다**(1.7.16 — 07-pitfalls 49 바로잡음) — 아래 before 훅이 같은 값으로 막는다.
+    // 시연 계정 하나의 예외(03-decisions 13-76) 때문에 이 값을 낮추지 않는다 — 낮추면 모든 계정이 풀린다.
+    minPasswordLength: PASSWORD_MIN_LENGTH,
     autoSignIn: false,
     password: { hash: hashPassword, verify: verifyPassword },
   },
@@ -65,6 +69,20 @@ export const auth = betterAuth({
   // 로그인 한 번의 뒤처리 — 로그인 이력·시스템 운영자 IP 거부·기기 등록(03-flows 1·2).
   // after 훅은 비밀번호가 틀려 엔드포인트가 오류를 던져도 불린다. 그 오류가 context.returned 에 있다.
   hooks: {
+    // 로그인 길이 검사(03-flows 1 "비밀번호 길이"). 라이브러리의 로그인은 최소 길이를 보지 않으므로 여기서 본다 — 비밀번호를
+    // 맞춰 보기 전에, 세션을 만들기 전에 막는다. 답은 틀린 비밀번호와 같다(401 INVALID_EMAIL_OR_PASSWORD) — 길이 규칙에 걸렸다는 것을
+    // 밝히지 않는다. 예외는 검증 환경의 시연 계정 하나(DEMO_MODE 이고 이메일이 DEMO_ADMIN_EMAIL 과 같을 때, core/infra/demo.ts).
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== '/sign-in/email') return
+      const body = ctx.body as { email?: unknown; password?: unknown } | undefined
+      const password = typeof body?.password === 'string' ? body.password : ''
+      const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : null
+      if (!isShortPassword(password) || skipsLengthCheck(email, demoEmail())) return
+      const headers = ctx.headers ?? new Headers()
+      await onSignIn({ ip: clientIp(headers), userAgent: headers.get('user-agent'), email, ok: false, reason: 'INVALID_EMAIL_OR_PASSWORD' })
+      throw new APIError('UNAUTHORIZED', { message: 'Invalid email or password', code: 'INVALID_EMAIL_OR_PASSWORD' })
+    }),
+
     after: createAuthMiddleware(async (ctx) => {
       if (ctx.path !== '/sign-in/email') return
       const headers = ctx.headers ?? new Headers()

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { authClient } from '@/lib/auth-client'
 import { authText } from '@/core/locales/ko'
 import { retryAfterOf, useRetryWait } from '@/core/ui/use-retry-wait'
+import { PASSWORD_MIN_LENGTH, isShortPassword } from '@/core/domain/access/password'
 
 export default function PasswordPage() {
   const [current, setCurrent] = useState('')
@@ -27,7 +28,8 @@ export default function PasswordPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (next !== again) { setError('새 비밀번호가 서로 다릅니다.'); return }
-    if (next.length < 12) { setError('비밀번호는 12자 이상이어야 합니다.'); return }
+    // 시연 모드에서도 12자 그대로다 — 길이 예외는 로그인 하나뿐(03-decisions 13-76)
+    if (isShortPassword(next)) { setError(`비밀번호는 ${PASSWORD_MIN_LENGTH}자 이상이어야 합니다.`); return }
     setBusy(true)
     setError('')
     // 속도 제한(10초 3회, 03-flows 1)의 남은 초는 헤더에만 있다.
@@ -71,7 +73,7 @@ export default function PasswordPage() {
         <input id="cur" type="password" value={current} autoComplete="current-password"
           onChange={(e) => setCurrent(e.target.value)} required />
 
-        <label htmlFor="new">새 비밀번호 (12자 이상)</label>
+        <label htmlFor="new">새 비밀번호 ({PASSWORD_MIN_LENGTH}자 이상)</label>
         <input id="new" type="password" value={next} autoComplete="new-password"
           onChange={(e) => setNext(e.target.value)} required />
 
