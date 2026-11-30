@@ -57,7 +57,7 @@ ISMS-P 대응 IT 자산관리 시스템. 1인 운영. 설계 문서를 벗어나
 ## 모듈 층
 
 - 0: classification, directory
-- 1: lifecycle, account
+- 1: lifecycle, account, feedback
 - 2: cost, eol, loss, inventory-audit, integrity, ip-guard
 - 3: evidence, asset-map, pii-flow, expiry
 
