@@ -71,7 +71,6 @@ export const ko = {
   pickOne: '내보낼 대상을 하나 이상 고릅니다.',
   resultTitle: '생성 결과',
   resultDone: '생성 완료',
-  resultEmpty: '대상을 고르고 "파일 생성" 을 누르면 결과가 여기에 보입니다.',
   resultFilename: '파일명',
   resultActor: '수행자',
   resultPeriod: '기간',

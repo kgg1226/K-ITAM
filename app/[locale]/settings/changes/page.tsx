@@ -10,14 +10,14 @@ import { common } from '@/core/locales/ko'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
-import { HiddenKeep, StatusFilter } from '@/core/ui/status-filter'
+import { StatusFilter } from '@/core/ui/status-filter'
 import { appendKeep, filterSentence, pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { changeTarget } from '@/core/domain/change-target'
 import {
   CHANGE_ENTITY_WORDS, changeEntityChoices, changeEntityWord, changeTypeDetail, changeTypeWord,
 } from '@/core/domain/change-words'
 import { WorkLegend, WorkTag } from '@/core/ui/work-tag'
-import { AutoFilter } from '@/core/ui/auto-filter'
+import { FilterBar } from '@/core/ui/filter-bar'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
 import { Icon } from '@/core/ui/nav-icon'
@@ -94,23 +94,30 @@ export default async function ChangesPage(props: {
       />
 
       {/* 대상 하나만 거른 때는 종류 버튼 대신 안내와 "모두 보기"(13-24) — 종류가 이미 정해졌다 */}
-      {target ? (
+      {target && (
         <p className="changes__target">
           {`${target.label}의 기록만 보고 있습니다.`}{' '}
           <a href={`${base}${q.from || q.to ? `?${appendKeep(new URLSearchParams(), { from: q.from, to: q.to })}` : ''}`}>모두 보기</a>
         </p>
-      ) : (
-      /* 대상 종류는 건수가 붙은 필터 버튼 — 누르면 곧바로 거른다(03-decisions S-1 · 13-5). 여럿 고르고 OR 로 잠근다(13-7). 기간은 즉시 반영 폼 */
-      <StatusFilter
-        path={base} param="entity" selected={entities} label="대상 종류" keep={{ from: q.from, to: q.to }}
-        items={[
-          { value: null, label: '전체', count: counts.total },
-          ...changeEntityChoices(counts.byEntity, entities),
-        ]}
-      />
       )}
-      <AutoFilter className="changes__filter" label="기간">
-        <HiddenKeep keep={{ entity: entities, id: target?.entityId }} />
+      {/*
+        필터 줄(13-118) — 대상 종류는 건수가 붙은 필터 버튼, 누르면 곧바로 거른다(03-decisions S-1 · 13-5). 여럿 고르고 OR 로 잠근다(13-7).
+        기간은 즉시 반영 폼 — 720px 아래에서는 "거르기 n" 으로 접는다
+      */}
+      <FilterBar
+        label="기간"
+        buttons={!target && (
+          <StatusFilter
+            path={base} param="entity" selected={entities} label="대상 종류" keep={{ from: q.from, to: q.to }}
+            items={[
+              { value: null, label: '전체', count: counts.total },
+              ...changeEntityChoices(counts.byEntity, entities),
+            ]}
+          />
+        )}
+        keep={{ entity: entities, id: target?.entityId }}
+        picked={[q.from, q.to].filter(Boolean).length}
+      >
         <div>
           <label htmlFor="from">시작일</label>
           <DateInput id="from" name="from" defaultValue={q.from ?? ''} />
@@ -119,7 +126,7 @@ export default async function ChangesPage(props: {
           <label htmlFor="to">종료일</label>
           <DateInput id="to" name="to" defaultValue={q.to ?? ''} />
         </div>
-      </AutoFilter>
+      </FilterBar>
 
       {!target && sentence && <p className="filter-sentence" aria-label={common.filterOp.sentenceLabel}>{sentence}</p>}
 

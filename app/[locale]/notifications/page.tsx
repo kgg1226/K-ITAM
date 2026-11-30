@@ -12,8 +12,7 @@ import { countInbox, listInbox } from '@/core/app/notify/inbox'
 import { common, inboxText as t } from '@/core/locales/ko'
 import { InboxList, ReadAllButton } from '@/core/ui/inbox-list'
 import { PageHead } from '@/core/ui/page-head'
-import { AutoFilter } from '@/core/ui/auto-filter'
-import { HiddenKeep } from '@/core/ui/status-filter'
+import { FilterBar } from '@/core/ui/filter-bar'
 import { CheckMenu } from '@/core/ui/check-menu'
 
 export default async function NotificationsPage(props: {
@@ -66,12 +65,11 @@ export default async function NotificationsPage(props: {
         ))}
       </nav>
 
-      {/* 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1). 종류 고르기는 13-5 그대로 */}
-      <AutoFilter className="software__filter" label={t.title}>
-        <HiddenKeep keep={{ tab: tab === 'unread' ? undefined : tab }} />
+      {/* 필터 줄(13-118) — 고르면 곧바로 거른다, "적용" 버튼 없음(S-1). 종류 고르기는 13-5 그대로. 720px 아래에서는 "거르기 n" 으로 접는다 */}
+      <FilterBar label={t.title} keep={{ tab: tab === 'unread' ? undefined : tab }} picked={kinds.length > 0 ? 1 : 0}>
         <CheckMenu name="kind" label={t.filterKind} allLabel={t.filterAll} selected={kinds}
           options={NOTIFY_KINDS.map((k) => ({ value: k, label: common.notifyKind[k] }))} />
-      </AutoFilter>
+      </FilterBar>
 
       {sentence && <p className="filter-sentence" aria-label={common.filterOp.sentenceLabel}>{sentence}</p>}
 

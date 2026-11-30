@@ -3,8 +3,9 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
-import { AutoFilter } from '@/core/ui/auto-filter'
-import { HiddenKeep, StatusFilter } from '@/core/ui/status-filter'
+import { FilterBar } from '@/core/ui/filter-bar'
+import { StatusFilter } from '@/core/ui/status-filter'
+import { SummaryBand, SummaryItem } from '@/core/ui/summary-band'
 import { filterSentence, passes, pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
@@ -126,37 +127,30 @@ export default async function CostDashboardPage(props: {
       <Tabs items={tabs} current="/costs" locale={locale} />
       <PageHead title={ko.costTitle} desc={ko.bothNote} />
 
-      <div className="costs__totals">
-        <div>
-          <span>{ko.paidLabel}</span>
-          <b className="num">{won(totalPaid)}</b>
-          <small>{ko.paidHelp}</small>
-        </div>
-        <div>
-          <span>{ko.accruedLabel}</span>
-          <b className="num">{won(totalAccrued)}</b>
-          <small>{ko.accruedHelp}</small>
-        </div>
-        <div>
-          <span>{ko.onetimeLabel}</span>
-          <b className="num">{won(totalOnetime)}</b>
-          <small>{ko.onetimeHelp}</small>
-        </div>
-      </div>
+      {/* 요약 띠(13-63) — 고른 기간의 실제 지출 · 월 환산 · 일회성 몫 합(예전 숫자 상자 셋). 필터 버튼(계약 수)과 기준이 달라 띠로 둔다(13-117) */}
+      <SummaryBand label={ko.costTotalsLabel}>
+        <SummaryItem label={ko.paidLabel} value={won(totalPaid)} sub={ko.paidHelp} />
+        <SummaryItem label={ko.accruedLabel} value={won(totalAccrued)} sub={ko.accruedHelp} />
+        <SummaryItem label={ko.onetimeLabel} value={won(totalOnetime)} sub={ko.onetimeHelp} />
+      </SummaryBand>
 
       {/*
-        주기 버튼(13-9) — 연간 · 월간 · 일회성. "전체" 버튼이 없어 아무것도 고르지 않은 것이 전체이고, 고른 버튼을 다시 누르면 풀린다.
-        한 계약은 주기가 하나라 OR 로 잠근다 — 연간 OR 월간 = 예전 "일회성 제외"
+        필터 줄(13-118) — 주기 버튼(13-9) 연간 · 월간 · 일회성과 기간 칸. "전체" 버튼이 없어 아무것도 고르지 않은 것이 전체이고, 고른 버튼을 다시 누르면 풀린다.
+        한 계약은 주기가 하나라 OR 로 잠근다 — 연간 OR 월간 = 예전 "일회성 제외". 기간은 고르면 곧바로(S-1), 달 칸은 2026/11 꼴(9-5), 다 적고 Enter.
+        720px 아래에서는 기간을 "거르기 n" 으로 접는다 — 기본 기간이 아니면 펼친 채
       */}
-      <StatusFilter
-        path={`/${locale}/costs`} param="cycle" selected={cycles} label={ko.cycleFilter}
-        keep={{ from: q.from, to: q.to }}
-        items={CYCLES.map((c) => ({ value: c, label: ko.contractCycle[c], count: contractsIn(c) }))}
-      />
-
-      {/* 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1). 달 칸은 2026/11 꼴(9-5), 다 적고 Enter */}
-      <AutoFilter className="costs__filter" label={ko.costTitle}>
-        <HiddenKeep keep={{ cycle: cycles }} />
+      <FilterBar
+        label={ko.costTitle}
+        buttons={(
+          <StatusFilter
+            path={`/${locale}/costs`} param="cycle" selected={cycles} label={ko.cycleFilter}
+            keep={{ from: q.from, to: q.to }}
+            items={CYCLES.map((c) => ({ value: c, label: ko.contractCycle[c], count: contractsIn(c) }))}
+          />
+        )}
+        keep={{ cycle: cycles }}
+        picked={[from !== addMonths(today, -5), to !== addMonths(today, 6)].filter(Boolean).length}
+      >
         <div>
           <label htmlFor="from">{ko.fieldFrom}</label>
           <DateInput id="from" name="from" month defaultValue={from} />
@@ -165,7 +159,7 @@ export default async function CostDashboardPage(props: {
           <label htmlFor="to">{ko.fieldTo}</label>
           <DateInput id="to" name="to" month defaultValue={to} />
         </div>
-      </AutoFilter>
+      </FilterBar>
 
       {/* 결과 문장(13-7) — 고른 주기와 그 기간에 월 환산이 있는 계약 수 */}
       {sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}

@@ -6,7 +6,10 @@ export const ko = {
 
   peopleTitle: '임직원',
   peopleHelp: '조직과 직무를 여기서 정합니다. 자산을 할당하면 그 사람 직무의 보안 등급이 자산에 적용됩니다.',
-  peopleEmpty: '등록된 임직원이 없습니다. 아래에서 한 명 추가하세요.',
+  peopleEmpty: '등록된 임직원이 없습니다. 머리의 "임직원 추가" 로 한 명 추가하세요.',
+  /** 머리 주 단추 · 추가 칸(13-119, 리뷰 R-47) — 예전에는 목록 아래에 늘 펼쳐진 폼이었다 */
+  personAdd: '임직원 추가',
+  personAddClose: '임직원 추가 닫기',
   colEmail: '메일',
   colOrg: '조직',
   colRole: '직무',

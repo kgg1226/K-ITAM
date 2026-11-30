@@ -307,21 +307,21 @@ main { padding: 28px 32px 48px; min-width: 0; }
   white-space: nowrap;
 }
 
-.classification__form, .attr-def__form, .attr-def__pick {
+.classification__form, .attr-def__form {
   display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end;
   margin-top: 20px; padding: 20px; border: 1px solid var(--bd);
   border-radius: 10px; background: var(--bg);
 }
-.classification__form label, .attr-def__form label, .attr-def__pick label {
+.classification__form label, .attr-def__form label {
   display: block; font-size: 12.5px; color: var(--tx2); margin-bottom: 4px;
 }
 .classification__form input, .classification__form select,
-.attr-def__form input, .attr-def__form select, .attr-def__pick select {
+.attr-def__form input, .attr-def__form select {
   height: 32px; border: 1px solid var(--bd2); border-radius: 6px;
   background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
 }
 .classification__form input:focus, .classification__form select:focus,
-.attr-def__form input:focus, .attr-def__form select:focus, .attr-def__pick select:focus {
+.attr-def__form input:focus, .attr-def__form select:focus {
   outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400);
 }
 .attr-def__check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
@@ -364,17 +364,6 @@ main { padding: 28px 32px 48px; min-width: 0; }
 /* 변경 이력 */
 .changes { padding: 24px 16px; max-width: 1100px; }
 
-.changes__filter {
-  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end;
-  margin-bottom: 20px; padding: 20px; border: 1px solid var(--bd);
-  border-radius: 10px; background: var(--bg);
-}
-.changes__filter label { display: block; font-size: 12.5px; color: var(--tx2); margin-bottom: 4px; }
-.changes__filter input, .changes__filter select {
-  height: 32px; border: 1px solid var(--bd2); border-radius: 6px;
-  background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
-}
-.changes__filter a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 
 .changes__table { width: 100%; min-width: 820px; border-collapse: collapse; table-layout: fixed; }
 .changes__table th {
@@ -585,16 +574,15 @@ main { padding: 28px 32px 48px; min-width: 0; }
 }
 .people__table td input[type=date] { width: 130px; }
 
-.people__form, .people__filter, .org__form, .role__form {
+.people__form, .org__form, .role__form {
   display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end;
   margin-top: 20px; padding: 20px; border: 1px solid var(--bd);
   border-radius: 10px; background: var(--bg);
 }
-.people__filter { margin-top: 0; margin-bottom: 20px; }
-.people__form label, .people__filter label, .org__form label, .role__form label {
+.people__form label, .org__form label, .role__form label {
   display: block; font-size: 12.5px; color: var(--tx2); margin-bottom: 4px;
 }
-.people__form input, .people__form select, .people__filter select,
+.people__form input, .people__form select,
 .org__form input, .org__form select, .role__form input, .role__form select {
   height: 32px; border: 1px solid var(--bd2); border-radius: 6px;
   background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
@@ -635,19 +623,9 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .dday.d2 { color: var(--amber); }
 .dday.d3 { color: var(--red); }
 
-.assets__filter, .dash__cards { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
+.dash__cards { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
 .assets__check { display: flex; gap: 6px; align-items: center; padding-bottom: 8px; }
 .assets__check label { margin: 0; }
-.assets__filter {
-  margin-bottom: 20px; padding: 20px; border: 1px solid var(--bd);
-  border-radius: 10px; background: var(--bg);
-}
-.assets__filter label { display: block; font-size: 12.5px; color: var(--tx2); margin-bottom: 4px; }
-.assets__filter input, .assets__filter select {
-  height: 32px; border: 1px solid var(--bd2); border-radius: 6px;
-  background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
-}
-.assets__filter .btn { text-decoration: none; display: inline-flex; align-items: center; }
 
 .assets__table, .events__table, .dash__table, .disposed__table {
   width: 100%; border-collapse: collapse; table-layout: fixed;
@@ -996,19 +974,6 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .contracts__renew-on { font-size: 12px; color: var(--tx3); font-variant-numeric: tabular-nums; }
 .contracts__renew-note { font-size: 12px; color: var(--red); margin: 10px 0 0; }
 
-.contracts__filter {
-  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end;
-  margin: 20px 0; padding: 20px; border: 1px solid var(--bd);
-  border-radius: 10px; background: var(--bg);
-}
-.contracts__filter label { display: block; font-size: 12.5px; color: var(--tx2); margin-bottom: 4px; }
-.contracts__filter input, .contracts__filter select {
-  height: 32px; border: 1px solid var(--bd2); border-radius: 6px;
-  background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
-}
-.contracts__filter input:focus, .contracts__filter select:focus {
-  outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400);
-}
 .contracts__archived { display: flex; align-items: center; gap: 6px; font-size: 13px; padding-bottom: 8px; }
 .contracts__archived label { margin: 0; }
 
@@ -1182,29 +1147,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .costs__head { margin-bottom: 20px; }
 .costs__head p { font-size: 12.5px; color: var(--tx3); margin: 4px 0 0; }
 
-.costs__totals {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 16px;
-  margin-bottom: 20px;
-}
-.costs__totals > div {
-  padding: 16px 20px; border: 1px solid var(--bd); border-radius: 10px;
-  background: var(--bg); display: grid; gap: 2px;
-}
-.costs__totals span { font-size: 11px; color: var(--tx3); }
-.costs__totals b { font-size: 20px; font-variant-numeric: tabular-nums; }
-.costs__totals small { font-size: 10.5px; color: var(--tx3); }
 
-.costs__filter {
-  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end;
-  margin-bottom: 24px; padding: 20px;
-  border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);
-}
-.costs__filter label { display: block; font-size: 12.5px; color: var(--tx2); margin-bottom: 4px; }
-.costs__filter input, .costs__filter select {
-  height: 32px; border: 1px solid var(--bd2); border-radius: 6px;
-  background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
-}
-.costs__filter input:focus, .costs__filter select:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
 
 .costs__block { margin-bottom: 28px; }
 .costs__block h2 {
@@ -1275,17 +1218,6 @@ main { padding: 28px 32px 48px; min-width: 0; }
 
 .software__head { margin-bottom: 20px; }
 .software__head p { font-size: 12.5px; color: var(--tx3); margin: 4px 0 0; }
-.software__filter {
-  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end;
-  margin-bottom: 20px; padding: 20px;
-  border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);
-}
-.software__filter label { display: block; font-size: 12.5px; color: var(--tx2); margin-bottom: 4px; }
-.software__filter input, .software__filter select {
-  height: 32px; border: 1px solid var(--bd2); border-radius: 6px;
-  background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
-}
-.software__filter input:focus, .software__filter select:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
 
 /* 표 + 우측 할당 영역(U-12d, 03-decisions ⑩ S-7, 정본 Ex03). 할당 영역은 관리 권한이 있을 때만 — 없으면 표가 줄 전체를 쓴다.
    좁으면(64rem 아래) 영역이 표 아래로 내려간다. 행의 "할당" 이 `#assign-panel` 로 옮겨 준다. */
@@ -1337,7 +1269,6 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .software__panel-head h2 { margin: 0; font-size: 14px; font-weight: 700; }
 .software__panel-head a { font-size: 18px; line-height: 1; color: var(--tx3); padding: 2px 6px; border-radius: 6px; }
 .software__panel-head a:hover { background: var(--hover); color: var(--tx); }
-.software__panel-empty { margin: 0; font-size: 12.5px; color: var(--tx3); }
 .software__panel .assign { padding: 0; border: 0; margin: 0; background: transparent; }
 .software__panel .assign fieldset { border: 0; padding: 0; }
 .software__panel .assign legend { padding: 0; margin-bottom: 6px; }
@@ -1350,27 +1281,66 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .software__panel .role-pick select { flex: 1 1 10rem; min-width: 0; height: 32px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx); }
 .software__table td.software__plan { white-space: nowrap; }
 
-/* 목록 위 요약 카드(S-3 — 소프트웨어 · 계정 · 로그인 이력). 카드 전체가 링크다 — 누르면 그 항목만 조회. */
-.summary-cards {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 12px; margin: 0 0 16px;
+/* 요약 띠(2026-12-01, 03-decisions 13-63 · 13-117, 리뷰 R-47 — core/ui/summary-band.tsx). 표 위 한 줄, 테두리 없음, --hover 바탕.
+   항목마다 "이름 숫자" 를 · 로 잇고 넘치면 줄바꿈한다(항목 안에서는 끊지 않음). 링크면 숫자가 강조색, 지금 고른 것은 밑줄. */
+.summary-band { margin: 0 0 12px; padding: 8px 12px; border-radius: var(--r); background: var(--hover); }
+.summary-band__list { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 0; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+/* 이름 · 숫자 · 단위는 끊지 않고, 보조 글만 줄바꿈한다 — 좁은 화면에서 띠가 가로로 넘치지 않게 */
+.summary-band__label, .summary-band__num, .summary-band__unit { white-space: nowrap; }
+.summary-band__item + .summary-band__item::before { content: '·' / ''; margin: 0 10px; color: var(--tx3); }
+.summary-band__label { font-size: 12.5px; color: var(--tx2); }
+.summary-band__num { font-family: var(--mono); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--tx); }
+.summary-band__unit, .summary-band__sub { font-size: 12px; color: var(--tx3); }
+.summary-band__link { color: inherit; text-decoration: none; border-radius: 4px; }
+.summary-band__link .summary-band__num { color: var(--a700); }
+.summary-band__link:hover .summary-band__label { color: var(--tx); }
+.summary-band__link[aria-current] .summary-band__num { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.summary-band__link:focus-visible { outline: 2px solid var(--a700); outline-offset: 2px; }
+.summary-band__item--warn .summary-band__label, .summary-band__item--warn .summary-band__num { color: var(--amber); }
+.summary-band__item--danger .summary-band__label, .summary-band__item--danger .summary-band__num { color: var(--red); }
+
+/* 필터 줄(2026-12-01, 03-decisions 13-63 · 13-118, 리뷰 R-47 — core/ui/filter-bar.tsx). 필터 버튼 · 고르기 칸 · 검색을 테두리 없는 한 줄에,
+   넘치면 줄바꿈. 720px 아래에서만 고르기 칸을 "거르기 n"(<details>)으로 접는다 — 넓은 화면에서는 단추를 숨기고 펼친 채로 둔다
+   (::details-content 를 모르는 브라우저는 넓은 화면에서도 단추로 연다 — @supports 밖이라 단추가 남는다). */
+.filter-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 0 0 16px; }
+.filter-bar > .status-filter { margin: 0; }
+.filter-bar__form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; min-width: 0; }
+.filter-bar__form label { display: block; font-size: 12.5px; color: var(--tx2); margin-bottom: 4px; }
+.filter-bar__form input:not([type=checkbox]):not([type=radio]), .filter-bar__form select {
+  height: 32px; border: 1px solid var(--bd2); border-radius: 6px;
+  background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
 }
-.summary-card {
-  display: grid; gap: 6px; align-content: start; padding: 16px 20px;
-  border: 1px solid var(--bd); border-radius: 10px; background: var(--bg); color: var(--tx);
+.filter-bar__form input:focus, .filter-bar__form select:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
+.filter-bar__form .assets__check label, .filter-bar__form .software__check label { margin: 0; }
+.filter-fold { min-width: 0; }
+.filter-fold__body { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
+.filter-fold__toggle {
+  list-style: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;
+  border: 1px solid var(--bd2); border-radius: var(--r); background: var(--bg); color: var(--tx); font-size: 13px; cursor: pointer;
 }
-a.summary-card:hover { border-color: var(--bd2); background: var(--hover); color: var(--tx); }
-a.summary-card[aria-current] { border-color: var(--a400); box-shadow: inset 0 0 0 1px var(--a400); }
-.summary-card__label { font-size: 12.5px; color: var(--tx2); }
-.summary-card__value { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
-.summary-card__num { font-family: var(--mono); font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
-.summary-card__unit { font-size: 12.5px; color: var(--tx3); }
-.summary-card__sub { font-size: 12px; color: var(--tx3); }
-.summary-card--warn { background: var(--amberF); border-color: var(--amberB); }
-.summary-card--warn .summary-card__label, .summary-card--warn .summary-card__num { color: var(--amber); }
-a.summary-card--warn:hover { background: var(--amberF); border-color: var(--amber); }
-.summary-card--danger { background: var(--redF); border-color: var(--redB); }
-.summary-card--danger .summary-card__label, .summary-card--danger .summary-card__num { color: var(--red); }
-a.summary-card--danger:hover { background: var(--redF); border-color: var(--red); }
+.filter-fold__toggle::-webkit-details-marker { display: none; }
+.filter-fold__toggle::before { content: '▸' / ''; font-size: 11px; color: var(--tx3); }
+.filter-fold[open] > .filter-fold__toggle::before { content: '▾' / ''; }
+.filter-fold__toggle:focus-visible { outline: 2px solid var(--a700); outline-offset: 2px; }
+.filter-fold__n { min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--a50); color: var(--a700); font-size: 11.5px; font-weight: 700; text-align: center; }
+.filter-fold[open] > .filter-fold__body { margin-top: 8px; }
+@media (width > 720px) {
+  @supports selector(::details-content) {
+    .filter-fold > .filter-fold__toggle { display: none; }
+    .filter-fold::details-content { content-visibility: visible; }
+    .filter-fold[open] > .filter-fold__body { margin-top: 0; }
+  }
+}
+
+/* 머리 주 단추가 여는 추가 칸(2026-12-01, 03-decisions 13-119, 리뷰 R-47 — core/ui/new-panel.tsx). 계정 할당 칸(13-47)과 같은 모양 */
+.new-panel {
+  margin: 0 0 20px; padding: 16px 18px;
+  border: 1px solid var(--bd2); border-radius: 10px; background: var(--bg);
+  display: grid; gap: 12px;
+}
+.new-panel__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.new-panel__head h2 { margin: 0; font-size: 14px; font-weight: 700; }
+.new-panel .people__form, .new-panel .attr-def__form { margin: 0; padding: 0; border: 0; background: transparent; }
 
 /* 좌석 막대. 상한이 없는 플랜은 그리지 않는다 — 비교할 기준이 없다. */
 .seat { display: grid; gap: 4px; }
@@ -1721,16 +1691,6 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 
 .eol-page { padding: 24px 16px; max-width: 1200px; }
 
-.eol__stats {
-  display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: flex-end;
-  padding: 14px 16px; margin: 0 0 14px;
-  border: 1px solid var(--bd); border-radius: 8px; background: var(--bg);
-}
-.eol__stat { display: flex; flex-direction: column; gap: 2px; min-width: 7rem; }
-.eol__stat span { font-size: 11.5px; color: var(--tx3); }
-.eol__num { font-size: 22px; font-weight: 650; line-height: 1.1; }
-/* 수집일은 숫자가 아니라 단서다. 오래되면 사람이 알아차려야 한다(05-operations). */
-.eol__fetched { margin: 0 0 0 auto; font-size: 11.5px; color: var(--tx3); }
 .eol__warn { margin: 0 0 12px; font-size: 12.5px; color: var(--amber); }
 .eol__empty { margin: 12px 0; font-size: 13px; color: var(--tx3); }
 
@@ -1788,10 +1748,6 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .btn--sm { padding: 3px 9px; font-size: 12px; }
 .field-hint { display: block; margin-top: 3px; font-size: 11.5px; color: var(--tx3); }
 
-@media (max-width: 40rem) {
-  .eol__stats { gap: 10px 14px; }
-  .eol__fetched { margin-left: 0; }
-}
 
 /* ── 사이드바 구분선과 화면 탭 ─────────────────────────── */
 
@@ -2197,8 +2153,10 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 }
 
 /* 새 내보내기 | 생성 결과 — 좁으면 위아래 */
-.exports__instant { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
-@media (max-width: 900px) { .exports__instant { grid-template-columns: minmax(0, 1fr); } }
+/* 생성 결과는 만든 뒤에만 그린다(13-63 원칙 ③) — 결과가 있을 때만 두 칸, 없으면 폼이 줄 전체를 쓴다 */
+.exports__instant { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.exports__instant:has(> .exports__result) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 900px) { .exports__instant:has(> .exports__result) { grid-template-columns: minmax(0, 1fr); } }
 .exports__new form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .exports__targets { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 2px; }
 .exports__targets:focus-visible { outline: 2px solid var(--a700); outline-offset: 4px; border-radius: 4px; }
@@ -2242,7 +2200,7 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .exports__result-head h2 { margin: 0; }
 .exports__result-head h2:focus-visible { outline: 2px solid var(--a700); outline-offset: 2px; border-radius: 4px; }
 .exports__result-at { margin-left: auto; font-size: 12px; color: var(--tx3); }
-.exports__result [role="status"] { display: grid; gap: 14px; }
+.exports__result-body { display: grid; gap: 14px; }
 .exports__result dl { grid-template-columns: 80px 1fr; }
 .exports__columns { color: var(--tx2); font-size: 12.5px; }
 .exports__sub { font-size: 12.5px; font-weight: 600; color: var(--tx2); margin: 0; }
@@ -2667,7 +2625,8 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .org-members__table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .org-members__email { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
 .org-members__status { margin-left: 6px; }
-.org-members__empty, .org-members__note { margin: 0; font-size: 12.5px; color: var(--tx3); }
+.org-members__note { margin: 0; font-size: 12.5px; color: var(--tx3); }
+.org-members__none { margin: 12px 0 0; font-size: 12.5px; color: var(--tx3); }
 .org-members__note { margin-top: 10px; font-size: 12px; }
 
 /* 임직원 상세 — 머리의 "정보 수정" · 더 보기가 여는 칸(U-12f, S-2, 정본 Ex06) */

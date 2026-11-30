@@ -116,7 +116,8 @@ export async function overflowsX(page: Page): Promise<boolean> {
  * 고정 이메일로 찾으므로 몇 번을 돌려도 같다.
  */
 export async function ensurePeople(page: Page, want = 3) {
-  await page.goto('/ko/people')
+  // 임직원 추가 칸은 머리 주 단추가 `?new=1` 로 연다(03-decisions 13-119, 리뷰 R-47 — 예전에는 늘 열린 폼)
+  await page.goto('/ko/people?new=1')
   for (let i = 1; i <= want; i++) {
     // 실존하지 않는 내부 도메인. 실제 개인정보를 쓰지 않는다.
     const email = `e2e-person-${i}@asset-ledger.local`

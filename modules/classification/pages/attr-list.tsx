@@ -6,7 +6,10 @@ import { dismissedGuidesOf } from '@/core/app/settings/prefs'
 import { ScreenGuide } from '@/core/ui/screen-guide'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
+import Link from 'next/link'
 import { PageHead } from '@/core/ui/page-head'
+import { FilterBar } from '@/core/ui/filter-bar'
+import { NewPanel } from '@/core/ui/new-panel'
 import { assetListHref, attrDefsHref } from '@/core/ui/links'
 import { getAttrEditPanel, getAttrTemplatePanel, listAttrDefs, listClassTree } from '../service'
 import type { AttrDefDto, AttrEditDto, AttrTemplatePanelDto, ClassNodeDto } from '../dto'
@@ -29,7 +32,7 @@ function flatten(nodes: ClassNodeDto[], depth = 0): { node: ClassNodeDto; depth:
  */
 export default async function AttrListPage(props: {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ classId?: string; edit?: string }>
+  searchParams: Promise<{ classId?: string; edit?: string; new?: string }>
 }) {
   const ctx = await requireCtx()
   const [{ locale }, q] = await Promise.all([props.params, props.searchParams])
@@ -70,6 +73,9 @@ export default async function AttrListPage(props: {
     }
   }
   const base = attrDefsHref(locale, { classId })
+  // 속성 추가(13-119) — 분류를 고른 뒤, 머리 주 단추와 추가 칸을 같은 판정(`canManageClassification`)으로 그린다. 권한 없이 `?new=1` 이면 칸을 그리지 않는다
+  const canAdd = canManage && picked && Boolean(classId)
+  const adding = canAdd && q.new === '1'
 
   const table = defs.length === 0 ? (
     <div className="attr-def__empty attr-def__empty--box">
@@ -126,7 +132,10 @@ export default async function AttrListPage(props: {
     <section className={editing ? 'attr-def attr-def--wide' : 'attr-def'}>
       {/* 묶음 메뉴의 탭 줄 — 목록은 core 가 번호대로 모은다(rulebook 04-ui "묶음 메뉴", 리뷰 R-50) */}
       <Tabs items={tabsOf(ctx, '/settings/attributes')} current="/settings/attributes" locale={locale} />
-      <PageHead title={ko.attrTitle} desc={ko.attrHelp}>
+      <PageHead
+        title={ko.attrTitle} desc={ko.attrHelp}
+        primary={canAdd ? <Link className="btn btn--primary" href={attrDefsHref(locale, { classId, new: '1' })} scroll={false}>{ko.attrAdd}</Link> : undefined}
+      >
         {/* 닫아 둔 안내는 머리의 "사용 안내" 단추로 다시 연다. 일반 설정의 "모두 다시 보기" 가 목록을 비운다(rulebook 04-ui). */}
         <ScreenGuide
           guideKey="attributes"
@@ -136,7 +145,14 @@ export default async function AttrListPage(props: {
         />
       </PageHead>
 
-      <form className="attr-def__pick" method="get">
+      {adding && classId && (
+        <NewPanel id="attr-new" title={ko.attrAdd} closeHref={base} closeLabel={ko.attrAddClose}>
+          <AttrEditor mode="add" classId={classId} />
+        </NewPanel>
+      )}
+
+      {/* 필터 줄(13-118) — 분류를 고르면 곧바로 표가 바뀐다("불러오기" 단추 없음, S-1). 분류는 이 화면의 주 고르기라 좁은 화면에서도 접지 않는다 */}
+      <FilterBar label={ko.attrTitle} search={(
         <div>
           <label htmlFor="classId">{ko.colClass}</label>
           <select id="classId" name="classId" defaultValue={classId ?? ''}>
@@ -148,8 +164,7 @@ export default async function AttrListPage(props: {
             ))}
           </select>
         </div>
-        <button type="submit" className="btn">{ko.attrLoad}</button>
-      </form>
+      )} />
 
       {gone && <p className="attr-def__error" role="alert">{ko.attrClassGone}</p>}
 
@@ -160,7 +175,6 @@ export default async function AttrListPage(props: {
         <div className="split-pane">
           <div className="split-pane__main">
             {table}
-            {classId && <AttrEditor mode="add" classId={classId} />}
           </div>
           <div className="split-pane__side">
             {edit ? (
@@ -176,7 +190,6 @@ export default async function AttrListPage(props: {
       ) : (
         <>
           {table}
-          {canManage && classId && <AttrEditor mode="add" classId={classId} />}
         </>
       )}
     </section>

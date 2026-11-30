@@ -38,9 +38,9 @@ test('로그인 이력 — 카드 넷 · 버튼 다섯, 없는 아이디는 가�
 
   await page.goto('/ko/settings/login-log')
 
-  // 요약 카드 넷 — 최근 7일(13-41)
+  // 요약 띠 — 최근 7일(13-41). 예전 요약 카드 넷이 표 위 한 줄로(13-117, 리뷰 R-47) — 이름 넷은 그대로
   const cards = page.getByRole('region', { name: '최근 7일 로그인 시도' })
-  await expect(cards.locator('.summary-card__label')).toHaveText([
+  await expect(cards.locator('.summary-band__label')).toHaveText([
     '성공 · 최근 7일', '비밀번호 틀림 · 최근 7일', '허용되지 않은 IP · 최근 7일', '잠긴 계정 · 최근 7일',
   ])
 
