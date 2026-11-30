@@ -28,42 +28,56 @@ export function seatWidth(used: number, total: number | null): number {
 }
 
 /**
- * 좌석 상태(03-decisions ⑩ 용어) — 쓰는 좌석이 보유 좌석보다 많으면 `over`(넘긴 좌석 수와 함께), 같으면 `full`.
- * 상한이 없거나(`null`) 아무도 쓰지 않는 상한 0 은 `ok` 다 — 0석에 0명은 "한도 도달" 로 부를 일이 아니다.
+ * 좌석 상태(03-decisions ⑩ 용어) — 쓰는 좌석이 보유 좌석보다 많으면 `over`(넘긴 좌석 수와 함께), 그 밖에는 `ok` 다.
+ * **쓰는 좌석이 보유와 같은 것은 따로 알리지 않는다** — 예전의 "좌석 한도 도달"(`full`)을 없앴다(03-decisions 13-65, 리뷰 R-48).
+ * 상한이 없으면(`null`) 넘칠 수 없다. 상한 0 에 한 명이라도 있으면 초과다(03-flows 10).
  */
-export function seatState(used: number, total: number | null): { kind: 'ok' } | { kind: 'full' } | { kind: 'over'; over: number } {
+export function seatState(used: number, total: number | null): { kind: 'ok' } | { kind: 'over'; over: number } {
   if (total === null) return { kind: 'ok' }
   if (used > total) return { kind: 'over', over: used - total }
-  if (used === total && total > 0) return { kind: 'full' }
   return { kind: 'ok' }
+}
+
+/**
+ * **할당하면 상한을 넘게 되는가**(03-decisions 13-65, 리뷰 R-48) — 좌석을 넘겨 할당하려 할 때만 묻는 경고의 판정 하나.
+ * 넘지 않으면 `null`, 넘으면 지금 쓰는 좌석 · 상한 · 할당한 뒤의 좌석 · 넘는 수를 낸다.
+ *
+ * - 상한이 없으면(`null`) 넘지 않는다. 더할 좌석이 0 이하면(좌석을 쓰지 않는 할당) 묻지 않는다 — 이미 넘긴 플랜이어도 더 넘기지 않는다.
+ * - 딱 채우는 것(9 / 10 에 한 명)은 넘는 것이 아니다. 이미 넘긴 플랜(11 / 10)에 한 명을 더하면 12 / 10 · 2석 초과다.
+ * - 막지 않는다 — 묻기만 한다(03-flows 10 "좌석을 넘겨 할당할 때").
+ *
+ * @param add 이번에 더할 좌석 수 — 좌석을 쓰는(`consumesSeat`) 계정만 센다
+ */
+export function seatOverAfter(
+  used: number, total: number | null, add: number,
+): { used: number; total: number; after: number; over: number } | null {
+  if (total === null || add <= 0) return null
+  const after = used + add
+  return after > total ? { used, total, after, over: after - total } : null
 }
 
 /** 빈 좌석이 보유의 이 비율 이상이면 "빈 좌석 많음"(03-decisions 13-3) — 백분율 정수로 둔다(소수 비교를 피한다) */
 export const IDLE_SEAT_PERCENT = 30
 
 /**
- * 소프트웨어 목록 필터 버튼의 좌석 셋(03-decisions 13-3, 05-questions U12-2 (가)) — **상한 있는 플랜만** 본다.
+ * 소프트웨어 목록 필터 버튼의 좌석 둘(03-decisions 13-3 · 13-65, 05-questions U12-2 (가)) — **상한 있는 플랜만** 본다.
  * 상한이 없는 플랜(`seatTotal` 이 null)과 좌석 정보가 숨겨진 플랜(`used` · `seatTotal` 이 없음)은 세지 않는다.
  *
  * - `over` — 쓰는 좌석 > 보유 좌석인 플랜이 하나라도(좌석 초과)
- * - `full` — 초과는 없고, 쓰는 좌석 = 보유 좌석인 플랜이 하나라도(좌석 한도 도달). 0석에 0명은 아니다(`seatState`)
  * - `idle` — 빈 좌석이 보유의 30% 이상인 플랜이 하나라도(빈 좌석 많음). 0석 플랜은 비율이 없어 빼고, 초과한 플랜은 빈 좌석이 없다
  */
 export function seatFlags(
   plans: readonly { used?: number; seatTotal?: number | null }[],
-): { over: boolean; full: boolean; idle: boolean } {
+): { over: boolean; idle: boolean } {
   let over = false
-  let full = false
   let idle = false
   for (const p of plans) {
     if (p.used === undefined || p.seatTotal === undefined || p.seatTotal === null) continue
-    const s = seatState(p.used, p.seatTotal)
-    if (s.kind === 'over') over = true
-    else if (s.kind === 'full') full = true
+    if (seatState(p.used, p.seatTotal).kind === 'over') over = true
     // 빈 좌석 ÷ 보유 ≥ 30% — 정수로 견준다(29% 는 빠지고 30% 는 든다)
     if (p.seatTotal > 0 && (p.seatTotal - p.used) * 100 >= p.seatTotal * IDLE_SEAT_PERCENT) idle = true
   }
-  return { over, full: full && !over, idle }
+  return { over, idle }
 }
 
 /**

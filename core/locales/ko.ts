@@ -61,10 +61,9 @@ export const common = {
   // 플랜 수정 · 삭제 — 소프트웨어 상세의 요약 표 ⋯(cost)와 그 칸(account)이 같은 말을 쓴다(리뷰 R-37)
   planEdit: '플랜 수정',
   planDelete: '플랜 삭제',
-  /** 좌석 상태(⑩ 용어, 06-glossary) — 쓰는 좌석 > 보유 좌석이면 "좌석 초과"("1석 초과"), 같으면 "좌석 한도 도달". */
+  /** 좌석 상태(⑩ 용어, 06-glossary) — 쓰는 좌석 > 보유 좌석이면 "좌석 초과"("1석 초과"). 같은 것은 알리지 않는다(03-decisions 13-65). */
   seatOverName: '좌석 초과',
   seatOver: (n: number) => `${n}석 초과`,
-  seatFull: '좌석 한도 도달',
 
   // ── 날짜 입력 칸(03-decisions 9-5 · S-15 — 국문 예시 문구, yyyy/mm/dd) ──
   /** 화면 머리의 더 보기(⋯, 03-decisions S-2) */
