@@ -227,15 +227,23 @@ export type SoftwareCardDto = {
 
 /** "이번 달에 셀 비용" 표의 한 줄 */
 export type MonthShareDto = {
-  contractId: string
-  /** 그 계약의 소프트웨어 이름들(" · " 로 이음). 이름을 모르면 계약 이름 */
+  /** 계약 줄은 계약 id, 플랜 단가 줄(13-124)은 `null` */
+  contractId: string | null
+  /** 계약 줄은 그 계약의 소프트웨어 이름들(" · " 로 이음, 이름을 모르면 계약 이름), 플랜 단가 줄은 "소프트웨어 · 플랜" */
   label: string
-  startDay: string
-  endDay: string
-  amountKrw: string
-  /** 계약 개월 수. 월간 계약은 `null` — 화면 "월간" */
+  /** 계약 기간 — 플랜 단가 줄은 `null`(화면 "단가 기준") */
+  startDay: string | null
+  endDay: string | null
+  /** 계약 금액 — 플랜 단가 줄은 `null`(화면에 "좌석 n석 × 월 x") */
+  amountKrw: string | null
+  /** 계약 개월 수. 월간 계약 · 플랜 단가 줄은 `null` */
   months: number | null
-  shareKrw: string
+  /** 이달 분 — 단가 플랜에 덮인 계약은 `null`(화면 "—" · 비고 "단가로 셈"), 환율이 없는 플랜 단가 줄도 `null`(비고 "환율 없음") */
+  shareKrw: string | null
+  /** 플랜 단가 줄(13-124)인가 */
+  kind: 'CONTRACT' | 'PLAN'
+  /** 비고 — "단가로 셈" · "좌석 n석 × 월 x" · "환율 없음" */
+  note: string | null
 }
 
 /**

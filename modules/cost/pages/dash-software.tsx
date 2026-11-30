@@ -67,12 +67,17 @@ function MonthShare({ t, locale }: { t: NonNullable<SoftwareCardDto['thisMonth']
           </thead>
           <tbody>
             {t.rows.map((r) => (
-              <tr key={r.contractId}>
+              // 플랜 단가 줄(13-124) — 계약 기간 칸 "단가 기준", 금액 칸 "좌석 n석 × 월 x". 단가 플랜에 덮인 계약은 이달 분 "—" · "단가로 셈"
+              <tr key={r.contractId ?? `plan:${r.label}`} className={r.kind === 'PLAN' ? 'month-share__plan' : undefined}>
                 <th scope="row">{r.label}</th>
-                <td className="mono">{showDate(r.startDay)} ~ {showDate(r.endDay)}</td>
-                <td className="num">{won(r.amountKrw)}</td>
-                <td className="num">{r.months ?? d.monthMonthly}</td>
-                <td className="num"><b>{won(r.shareKrw)}</b></td>
+                <td className={r.kind === 'PLAN' ? undefined : 'mono'}>
+                  {r.kind === 'PLAN' ? d.monthPlanBasis : <>{showDate(r.startDay)} ~ {showDate(r.endDay)}</>}
+                </td>
+                <td className="num">{r.kind === 'PLAN' ? r.note : won(r.amountKrw ?? '0')}</td>
+                <td className="num">{r.kind === 'PLAN' ? '—' : (r.months ?? d.monthMonthly)}</td>
+                <td className="num">
+                  {r.shareKrw === null ? <span className="month-share__none">— <small>{r.kind === 'PLAN' ? '' : r.note}</small></span> : <b>{won(r.shareKrw)}</b>}
+                </td>
               </tr>
             ))}
           </tbody>
