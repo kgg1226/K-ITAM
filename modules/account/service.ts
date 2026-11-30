@@ -435,8 +435,19 @@ function assertPlan(input: Pick<PlanInput, 'seatTotal' | 'unitPrice' | 'currency
   }
 }
 
+/**
+ * **숨긴 칸은 쓰지도 못한다**(07-permissions "숨긴 칸은 쓰기도 막는다", 03-decisions 13-85). 플랜 단가(`software.planPrice`)가 이
+ * 사람에게 숨김인데 요청이 단가 · 단가 기준 · 통화를 고치려 하면 거절한다 — 권한 없음과 같은 답. 쓰기가 읽기를 우회하지 않게.
+ * 그 칸을 싣지 않은 요청(이름 · 좌석 상한만)은 그대로 받는다.
+ */
+function requirePlanPriceWrite(ctx: Ctx, writesPrice: boolean) {
+  if (writesPrice && !canSeeField(ctx, fields.planPrice)) throw new Forbidden()
+}
+
 export async function createPlan(ctx: Ctx, input: PlanInput): Promise<{ id: string }> {
   requireManage(ctx)
+  // 만들 때는 api 가 단가 · 통화 칸을 요구한다 — 빈 값(`null`)은 "단가 없음" 이라 숨김인 사람도 보낼 수 있다. 값이 있으면 쓰기다
+  requirePlanPriceWrite(ctx, input.unitPrice != null || input.unitPriceMonths != null || input.currency != null)
   const name = input.name.trim()
   if (!name) throw new Invalid('플랜 이름을 입력해야 합니다.')
   const unitPriceMonths = priceMonthsOf(input.unitPrice, input.unitPriceMonths)
@@ -474,6 +485,8 @@ export async function updatePlan(
   input: Omit<Partial<PlanInput>, 'softwareId'> & { id: string; version: number },
 ): Promise<void> {
   requireManage(ctx)
+  // 고칠 때는 칸을 실은 것 자체가 쓰기다 — 빈 값(`null`)은 단가를 지운다. 볼 수 없는 단가를 지우는 것도 막는다
+  requirePlanPriceWrite(ctx, input.unitPrice !== undefined || input.unitPriceMonths !== undefined || input.currency !== undefined)
   const name = input.name?.trim()
   if (input.name !== undefined && !name) throw new Invalid('플랜 이름을 입력해야 합니다.')
 

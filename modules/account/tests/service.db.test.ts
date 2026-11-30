@@ -657,6 +657,79 @@ describe('플랜 단가 기준 — 단가와 짝, 비우면 월(03-flows 10 "플
     const plan = (await getSoftware(user, sw.id)).plans[0]!
     expect('unitPrice' in plan).toBe(false)
     expect('unitPriceMonths' in plan).toBe(false)
+  })})
+
+describe('숨긴 칸은 쓰지도 못한다 — 플랜 단가(07-permissions, 03-decisions 13-85, 리뷰 R-37)', () => {
+  // 소프트웨어를 고칠 수 있지만(software 수정) 비용 조회가 없어 플랜 단가가 숨김인 사람
+  const editor: Ctx = asCtx('u-editor', { software: 2 })
+  const row = (id: string) => prisma.licensePlan.findUniqueOrThrow({ where: { id } })
+  const priced = async () => {
+    const { sw, full } = await figma()
+    const p = await row(full.id)
+    await updatePlan(admin, { id: full.id, version: p.version, unitPrice: '15000', unitPriceMonths: 12, currency: 'KRW' })
+    return { sw, full, before: await row(full.id) }
+  }
+
+  it('전제 — 이 사람은 플랜을 고칠 수 있고 단가는 보이지 않는다', async () => {
+    const { sw } = await figma()
+    const dto = await getSoftware(editor, sw.id)
+    expect(dto.can.seePlanPrice).toBe(false)
+    expect(dto.plans.every((p) => !('unitPrice' in p))).toBe(true)
+  })
+
+  it('① 숨김인 사람이 단가를 실어 고치면 거절한다 — 플랜도 이력도 그대로', async () => {
+    const { full, before } = await priced()
+    const logs = await prisma.changeLog.count({ where: { entityId: full.id } })
+    await expect(updatePlan(editor, { id: full.id, version: before.version, unitPrice: '1' })).rejects.toThrow(Forbidden)
+    // 단가 기준만, 통화만 실어도 같다 — 셋 가운데 하나라도 있으면 쓰기다
+    await expect(updatePlan(editor, { id: full.id, version: before.version, unitPriceMonths: 1 })).rejects.toThrow(Forbidden)
+    await expect(updatePlan(editor, { id: full.id, version: before.version, currency: 'USD' })).rejects.toThrow(Forbidden)
+    // 다른 칸과 함께 실어도 통째로 거절한다 — 이름만 바뀌고 넘어가지 않는다
+    await expect(updatePlan(editor, { id: full.id, version: before.version, name: '새 이름', unitPrice: '1' })).rejects.toThrow(Forbidden)
+    expect(await row(full.id)).toEqual(before)
+    expect(await prisma.changeLog.count({ where: { entityId: full.id } })).toBe(logs)
+  })
+
+  it('빈 값을 실어 단가를 지우는 것도 쓰기다 — 볼 수 없는 단가를 지우지 못한다', async () => {
+    const { full, before } = await priced()
+    await expect(updatePlan(editor, { id: full.id, version: before.version, unitPrice: null })).rejects.toThrow(Forbidden)
+    await expect(updatePlan(editor, { id: full.id, version: before.version, name: '새 이름', unitPrice: null, currency: null })).rejects.toThrow(Forbidden)
+    expect(await row(full.id)).toEqual(before)
+  })
+
+  it('② 같은 사람이 이름 · 좌석 상한만 고치면 받아들이고 단가는 그대로다', async () => {
+    const { full, before } = await priced()
+    await updatePlan(editor, { id: full.id, version: before.version, name: '풀 좌석', seatTotal: 12 })
+    const after = await row(full.id)
+    expect(after).toMatchObject({ name: '풀 좌석', seatTotal: 12, unitPriceMonths: 12, currency: 'KRW' })
+    expect(after.unitPrice?.toString()).toBe(before.unitPrice?.toString())
+  })
+
+  it('③ 단가가 보이는 사람은 단가를 고친다', async () => {
+    const { full, before } = await priced()
+    await updatePlan(admin, { id: full.id, version: before.version, unitPrice: '20000', unitPriceMonths: 1 })
+    expect(await row(full.id)).toMatchObject({ unitPriceMonths: 1 })
+    expect(Number((await row(full.id)).unitPrice)).toBe(20000)
+    // 공개 범위에서 단가를 공개로 바꾸면 비용 권한이 없어도 고친다 — 판정은 "보이는가" 하나다
+    const opened = withVisibility(editor, { 'software.planPrice': { general: true, manager: true } })
+    const now = await row(full.id)
+    await updatePlan(opened, { id: full.id, version: now.version, unitPrice: '21000' })
+    expect(Number((await row(full.id)).unitPrice)).toBe(21000)
+  })
+
+  it('④ 숨김인 사람이 단가를 실어 만들면 거절한다 — 플랜이 생기지 않는다', async () => {
+    const { sw } = await figma()
+    const n = await prisma.licensePlan.count({ where: { softwareId: sw.id } })
+    await expect(createPlan(editor, { softwareId: sw.id, name: '값 있음', seatTotal: 1, unitPrice: '1000', currency: 'KRW' })).rejects.toThrow(Forbidden)
+    await expect(createPlan(editor, { softwareId: sw.id, name: '기준만', seatTotal: 1, unitPrice: null, unitPriceMonths: 12, currency: null })).rejects.toThrow(Forbidden)
+    await expect(createPlan(editor, { softwareId: sw.id, name: '통화만', seatTotal: 1, unitPrice: null, currency: 'USD' })).rejects.toThrow(Forbidden)
+    expect(await prisma.licensePlan.count({ where: { softwareId: sw.id } })).toBe(n)
+  })
+
+  it('숨김인 사람도 단가 없는 플랜은 만든다 — 화면의 플랜 추가 칸이 보내는 모양(빈 단가 · 빈 통화)', async () => {
+    const { sw } = await figma()
+    const made = await createPlan(editor, { softwareId: sw.id, name: '단가 없음', seatTotal: null, unitPrice: null, currency: null })
+    expect(await row(made.id)).toMatchObject({ name: '단가 없음', unitPrice: null, unitPriceMonths: null, currency: null })
   })
 })
 
