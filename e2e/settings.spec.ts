@@ -50,9 +50,9 @@ test('관리자 설정 — 첫 탭으로 보내고, 권한 그룹 줄 · 탭 셋
   await page.locator('.sset__res a', { hasText: '세션 정책' }).click()
   await page.waitForURL(/\/ko\/settings\/ip#session$/)
 
-  // 로그인 이력에는 탭도 차단 목록도 없다
+  // 로그인 이력에는 접속 보안 탭도 차단 목록도 없다. 2026-12-01 리뷰 R-50 으로 탭 줄은 묶음 메뉴 "기록" 의 것 하나다
   await page.goto('/ko/settings/login-log')
-  await expect(page.locator('.tabs')).toHaveCount(0)
+  await expect(page.locator('.tabs a')).toHaveText(['변경 이력', '로그인 이력', '내보내기'])
   await expect(page.locator('.login-log__blocks')).toHaveCount(0)
 })
 

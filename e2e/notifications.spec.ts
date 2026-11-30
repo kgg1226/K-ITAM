@@ -127,7 +127,8 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   await lostRow.getByRole('checkbox').first().check()
   await lostSlack.click()
   await expect(status).toHaveText('저장하지 않은 변경 2건')
-  await page.getByRole('link', { name: '변경 이력', exact: true }).first().click()
+  // 사이드바의 다른 메뉴로 떠나 본다 — 2026-12-01 리뷰 R-50 으로 변경 이력은 묶음 메뉴 "기록" 의 탭이 되어 사이드바 줄 이름이 "기록" 이다
+  await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '기록', exact: true }).click()
   const leave = page.getByRole('dialog', { name: '저장하지 않은 변경이 있습니다' })
   await expect(leave).toBeVisible()
   await expect(leave).toContainText('변경한 2건이 반영되지 않습니다')
@@ -147,7 +148,7 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   await expect(lostRow).not.toHaveClass(/receivers__row--dirty/)
 
   // 저장한 뒤에는 묻지 않고 떠난다
-  await page.getByRole('link', { name: '변경 이력', exact: true }).first().click()
+  await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '기록', exact: true }).click()
   await page.waitForURL(/\/ko\/settings\/changes/)
 
   // 바꾼 것은 변경 이력에 남는다 — 받는 계정은 종류마다, Slack 발송은 설정 한 줄
