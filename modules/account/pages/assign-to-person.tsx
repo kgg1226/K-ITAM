@@ -6,7 +6,7 @@ import { seatOverAfter } from '@/core/domain/seat'
 import { planEditHref } from '@/core/ui/links'
 import { ko } from '../locales/ko'
 import { sendAssign } from './assign-send'
-import { SeatOverBox, type SeatOverLine } from './seat-over-box'
+import { SeatOverBox, useSeatAsk, type SeatOverLine } from './seat-over-box'
 
 /**
  * `free` — 빈 좌석(좌석이 보이고 상한이 있을 때만, 단계 U-8). `used` · `seatTotal` — 좌석이 보일 때만 오는 수이고,
@@ -117,9 +117,8 @@ export function AssignToPersonBlock({
       : []
   })
   // 경고 상자는 누른 그 고름에만 묶는다 — 소프트웨어 · 플랜 · 좌석 칸을 바꾸면 닫힌다
-  const askKey = `${consumesSeat}|${Object.entries(picked).map(([k, v]) => `${k}:${v}`).join(',')}`
-  const [asked, setAsked] = useState<string | null>(null)
-  const asking = overLines.length > 0 && asked === askKey
+  const [asked, setAsked] = useSeatAsk(`${consumesSeat}|${Object.entries(picked).map(([k, v]) => `${k}:${v}`).join(',')}`)
+  const asking = overLines.length > 0 && asked
   // 취소로 상자를 닫으면 초점을 부여 · 할당 단추로 돌려준다
   const submitBtn = useRef<HTMLButtonElement>(null)
   const backToSubmit = useRef(false)
@@ -140,7 +139,7 @@ export function AssignToPersonBlock({
     if (overLines.length > 0) {
       setError('')
       setDone('')
-      setAsked(askKey)
+      setAsked(true)
       return
     }
     void send()
@@ -169,7 +168,7 @@ export function AssignToPersonBlock({
     }
 
     setBusy(false)
-    setAsked(null)
+    setAsked(false)
     if (failed.length > 0) setError(failed.join(' · '))
     const ok = pickedIds.length - failed.length
     if (ok > 0) {
@@ -285,7 +284,7 @@ export function AssignToPersonBlock({
         <SeatOverBox
           lines={overLines}
           busy={busy}
-          onCancel={() => { backToSubmit.current = true; setAsked(null) }}
+          onCancel={() => { backToSubmit.current = true; setAsked(false) }}
           onGo={() => void send()}
         />
       )}

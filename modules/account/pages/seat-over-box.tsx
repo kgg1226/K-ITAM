@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { common } from '@/core/locales/ko'
 import { ko } from '../locales/ko'
@@ -16,6 +16,16 @@ export type SeatOverLine = {
   over: number
   /** "좌석 상한 고치기" — `software` 수정 권한이 있을 때만(03-decisions 13-89) */
   fixHref?: string
+}
+
+/**
+ * 경고 상자를 띄웠는가 — **누른 그 고름에만 묶는다.** 고른 것(`key` — 사람 · 플랜 · 좌석 칸)이 바뀌면 숫자가 달라지므로 저절로 풀리고,
+ * 같은 고름으로 되돌려도 다시 뜨지 않는다 — 단추를 다시 눌러야 묻는다. 풀기는 그리는 자리에서 한다(효과에서 지우면 한 번 더 그린다).
+ */
+export function useSeatAsk(key: string): [boolean, (on: boolean) => void] {
+  const [state, setState] = useState({ key, on: false })
+  if (state.key !== key) setState({ key, on: false })
+  return [state.key === key && state.on, (on) => setState({ key, on })]
 }
 
 /**
