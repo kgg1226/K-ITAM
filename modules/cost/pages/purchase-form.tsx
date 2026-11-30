@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { ko } from '../locales/ko'
 import { DateInput } from '@/core/ui/date-input'
 
@@ -9,6 +9,7 @@ const d = ko.dash
 
 /** 개별 구매가 · 취득일 입력(02-data-model `asset.purchasePrice`). 비우고 저장하면 개별 값을 지운다. */
 export function PurchaseForm({ assetId, version, price, day }: { assetId: string; version: number; price: string | null; day: string | null }) {
+  const dayId = useId()
   const router = useRouter()
   const [p, setP] = useState(price ?? '')
   const [dt, setDt] = useState(day ?? '')
@@ -43,10 +44,11 @@ export function PurchaseForm({ assetId, version, price, day }: { assetId: string
         {d.purchasePrice}
         <input inputMode="numeric" pattern="\d*" value={p} onChange={(e) => setP(e.target.value.replace(/[^\d]/g, ''))} />
       </label>
-      <label>
-        {d.purchaseDay}
-        <DateInput value={dt} onChange={setDt} />
-      </label>
+      {/* 날짜 칸은 감싸지 않고 for 로 잇는다 — 감싸면 달력 단추의 이름이 칸 이름에 섞인다(리뷰 R-40) */}
+      <div className="purchase__field">
+        <label htmlFor={dayId}>{d.purchaseDay}</label>
+        <DateInput id={dayId} value={dt} onChange={setDt} />
+      </div>
       <button type="submit" disabled={busy}>{d.save}</button>
       {error ? <p className="field-error" role="alert">{error}</p> : null}
       {done ? <p className="field-done" role="status">{d.saved}</p> : null}
