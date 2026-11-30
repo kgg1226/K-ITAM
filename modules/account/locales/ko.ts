@@ -71,6 +71,15 @@ export const ko = {
   assignHelp: '여러 명을 한 번에 붙일 수 있습니다. 관리자 여부와 좌석 소비는 별개로 켭니다. 좌석을 넘겨도 막지 않고 알려줍니다.',
   assigned: (n: number) => `${n}명에게 붙였습니다.`,
   assignedOver: (n: number, over: number) => `${n}명에게 붙였습니다. 좌석을 ${over} 넘겼습니다.`,
+  // 좌석 초과 경고 상자(03-decisions 13-65 · 13-88 · 13-89, 리뷰 R-48) — 할당하면 상한을 넘게 될 때만 보내기 전에 묻는다.
+  // 비용 문장("그래도 할당하면 비용도 n석으로 셉니다")은 R-38 이 넣는다(13-88)
+  seatOverLine: (plan: string, o: { used: number; total: number; after: number; over: number }) =>
+    o.used >= o.total
+      ? `${plan} 좌석 ${o.total}석을 모두 쓰고 있습니다. 할당하면 ${o.after} / ${o.total} 로 ${o.over}석 초과됩니다.`
+      : `${plan} 좌석 ${o.total}석 가운데 ${o.used}석을 쓰고 있습니다. 할당하면 ${o.after} / ${o.total} 로 ${o.over}석 초과됩니다.`,
+  seatOverHelp: '공급사에서 좌석을 늘렸다면 좌석 상한을 먼저 고치십시오.',
+  seatOverFix: '좌석 상한 고치기',
+  seatOverGo: '그래도 할당',
 
   // 직무로 고르기 — 직무를 그룹으로 쓴다(03-flows 10 "여러 건을 한 번에")
   pickByJobRole: '직무로 고르기',
@@ -233,7 +242,6 @@ export const ko = {
   grantNoJob: '직무가 정해지지 않아 미리 고른 라이선스가 없습니다.',
   grantDefaultTag: '기본',
   grantFree: (n: number) => `빈 좌석 ${n}`,
-  grantOver: (names: string) => `${names} — 빈 좌석이 없어 부여하면 1석씩 좌석 초과가 됩니다. 부여는 진행되며, 초과 좌석 수는 소프트웨어 화면에 보입니다.`,
   // 선택만으로 부여(03-decisions ⑩ S-8, U-12f)
   alreadyHeld: '이미 보유',
   grantPickOnlyHelp: '플랜은 직무 기본 플랜, 없으면 유일한 플랜, 여럿이면 첫 플랜으로 붙습니다. 다른 플랜은 부여 뒤 소프트웨어 상세에서 바꿉니다.',

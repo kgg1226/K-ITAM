@@ -70,6 +70,8 @@ export default async function PersonLicenses({ ctx, locale, subjectId }: PanelPr
             hasAccountIn={d.grant.hasAccountIn}
             defaults={d.grant.defaults}
             embedded
+            // 부여 묶음은 `software` 수정 권한이 있을 때만 온다 — 그 사람은 플랜도 고칠 수 있다(13-89)
+            canEditPlan
           />
         </section>
       )}

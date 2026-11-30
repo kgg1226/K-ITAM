@@ -80,7 +80,7 @@ test('자산 — 사용 중 OR 분실, AND 로 바꾸면 둘 다 맞는 자산�
   await expect(rows).toHaveCount(3)
 })
 
-test('소프트웨어 — 좌석 한도 도달 OR 빈 좌석 많음, AND 면 둘 다인 소프트웨어만', async ({ page }) => {
+test('소프트웨어 — 좌석 초과 OR 빈 좌석 많음, AND 면 둘 다인 소프트웨어만. "좌석 한도 도달" 버튼은 없다(13-65)', async ({ page }) => {
   const tag = String(Date.now()).slice(-6)
   const p = await person(page, tag, 1)
   const make = async (name: string, plans: { seats: number; used: number }[]) => {
@@ -104,25 +104,34 @@ test('소프트웨어 — 좌석 한도 도달 OR 빈 좌석 많음, AND 면 둘
       }
     }
   }
-  // 가: 한 플랜은 한도(1/1), 다른 플랜은 비어 있음(0/10) — 둘 다. 나: 한도만
-  await make('가', [{ seats: 1, used: 1 }, { seats: 10, used: 0 }])
-  await make('나', [{ seats: 1, used: 1 }])
+  // 가: 한 플랜은 초과(1/0 — 상한 0 에 한 명), 다른 플랜은 비어 있음(0/10) — 둘 다. 나: 초과만. 다: 꽉 참(1/1) — 어느 쪽도 아니다
+  await make('가', [{ seats: 0, used: 1 }, { seats: 10, used: 0 }])
+  await make('나', [{ seats: 0, used: 1 }])
+  await make('다', [{ seats: 1, used: 1 }])
   const cards = page.locator('.software__table tbody tr')
 
   await page.goto(`/ko/software?q=${encodeURIComponent(`E2E 여럿 SW ${tag}`)}`)
-  await expect(cards).toHaveCount(2)
-  await button(page, '소프트웨어', /^좌석 한도 도달/).click()
-  await expect(page).toHaveURL(/state=full/)
+  await expect(cards).toHaveCount(3)
+  // "좌석 한도 도달" 은 버튼도 꼬리표도 없다(13-65, 리뷰 R-48) — 꽉 찬 "다" 는 꼬리표 없이 1 / 1 만 보인다
+  await expect(page.getByText('좌석 한도 도달')).toHaveCount(0)
+  await expect(cards.filter({ hasText: `E2E 여럿 SW ${tag} 다` }).locator('.seat .tag')).toHaveCount(0)
+  await expect(cards.filter({ hasText: `E2E 여럿 SW ${tag} 나` }).locator('.seat .tag')).toHaveText('좌석 초과')
+  // 예전 주소의 값(state=full)은 무시하고 연다
+  await page.goto(`/ko/software?state=full&q=${encodeURIComponent(`E2E 여럿 SW ${tag}`)}`)
+  await expect(cards).toHaveCount(3)
+  await button(page, '소프트웨어', /^좌석 초과/).click()
+  await expect(page).toHaveURL(/state=over/)
+  await expect(page).not.toHaveURL(/state=full/)
   await expect(cards).toHaveCount(2)
   await button(page, '소프트웨어', /^빈 좌석 많음/).click()
-  await expect(page).toHaveURL(/state=full&state=idle/)
+  await expect(page).toHaveURL(/state=over&state=idle/)
   await expect(cards).toHaveCount(2)
-  await expect(sentence(page)).toContainText('좌석 한도 도달 OR 빈 좌석 많음')
+  await expect(sentence(page)).toContainText('좌석 초과 OR 빈 좌석 많음')
   await andOf(page, '소프트웨어').click()
   await expect(page).toHaveURL(/stateOp=and/)
   await expect(cards).toHaveCount(1)
   await expect(cards.first()).toContainText(`E2E 여럿 SW ${tag} 가`)
-  await expect(sentence(page)).toContainText('좌석 한도 도달 AND 빈 좌석 많음')
+  await expect(sentence(page)).toContainText('좌석 초과 AND 빈 좌석 많음')
 })
 
 test('계정 — 확인 필요 AND 관리 전용(퇴사자가 쓰던 관리 전용 계정), 결과 문장에 상태 OR · 소프트웨어', async ({ page }) => {

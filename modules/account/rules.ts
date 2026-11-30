@@ -13,7 +13,7 @@ import type { AccountPickDto, AssignChoicesDto, JobRolePickDto } from './dto'
  */
 export function assignChoicesOf(
   people: Pick<PersonDto, 'id' | 'name' | 'status' | 'jobRoleId' | 'jobRoleName'>[],
-): AssignChoicesDto {
+): Omit<AssignChoicesDto, 'canEditPlan'> {
   const open = people.filter((p) => p.status !== 'LEFT')
   const roles = new Map<string, JobRolePickDto>()
   let activeWithoutJobRole = 0
