@@ -5,12 +5,14 @@ import { deleteAttrDef, updateAttrDef } from '../service'
 
 const Id = z.string().uuid()
 
-// 키와 타입은 바꾸지 않는다. 이미 들어간 asset.attrs 의 값이 의미를 잃는다.
+// 키는 바꾸지 않는다 — 가져오기 · 내보내기의 열 이름이다. 타입은 값이 있는 자산이 없을 때만 바뀐다(service 가 적용 범위를 보고 막는다,
+// 02-data-model "attr_def" — 정의를 고칠 때, 리뷰 R-43). 선택지의 빈 값 · 겹침도 service 가 본다.
 const UpdateInput = z.object({
   version: z.number().int().min(0),
   label: z.string().trim().min(1).max(60).optional(),
   required: z.boolean().optional(),
-  options: z.array(z.string().trim().min(1).max(60)).min(1).max(50).nullable().optional(),
+  type: z.enum(['text', 'number', 'select', 'date', 'boolean']).optional(),
+  options: z.array(z.string().max(60)).max(50).nullable().optional(),
   order: z.number().int().min(0).optional(),
 })
 

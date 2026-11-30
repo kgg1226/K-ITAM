@@ -13,7 +13,8 @@ import { canExport, canRegisterAsset, canSeeField } from '@/core/domain/auth/pol
 import { listLeafClasses } from '@/modules/classification/reads'
 import { listAssignablePeople, listOrgOptions } from '@/modules/directory/reads'
 import {
-  ASSET_PAGE_SIZE, ASSET_PAGE_SIZES, countAssetsByStatus, listAssetPage, type AssetButton, type AssetFilter, type DateWindow,
+  ASSET_PAGE_SIZE, ASSET_PAGE_SIZES, countAssetsByStatus, getAttrEmptyFilter, listAssetPage, type AssetButton, type AssetFilter,
+  type DateWindow,
 } from '../service'
 import { AssetTable } from './asset-table'
 import { managerText } from '@/core/locales/ko'
@@ -42,6 +43,8 @@ type Query = {
   managerLeft?: string
   /** 관리 책임자(임직원 상세 "관리하는 자산 n개" 에서 옴, step-U U-12k) */
   managerId?: string
+  /** 속성 정의 id — 그 속성 값이 빈 자산만(속성 수정 칸의 "빈 자산 n대 보기 →", 03-decisions 13-69 · 13-95, 리뷰 R-43) */
+  attrEmpty?: string
   q?: string
   /** 쪽 번호(03-decisions S-5, step-U U-12c). 거르기를 바꾸면 1쪽부터 본다 */
   page?: string
@@ -90,17 +93,20 @@ export default async function AssetListPage(props: {
     // 관리 책임자 재지정 필요 — 맡은 사람이 퇴사한 자산만(02-data-model `asset.managerId`). 고칠 수 있는 사람에게만 보인다
     managerLeft: canRegister && q.managerLeft === '1' ? true : undefined,
     managerId: uuidOrUndefined(q.managerId),
+    // 값이 빈 자산(R-43) — 다른 거르기와 달리 틀린 값도 버리지 않는다. service 가 0건과 까닭으로 받는다(13-95 조건 3)
+    attrEmpty: q.attrEmpty?.trim() || undefined,
     q: q.q?.trim() || undefined,
   }
-  const [list, counts] = await Promise.all([
+  const [list, counts, attrEmpty] = await Promise.all([
     listAssetPage(ctx, { ...filter, statuses, statusOp }, pageParam(q.page), sizeParam(q.size, ASSET_PAGE_SIZES, ASSET_PAGE_SIZE)),
     countAssetsByStatus(ctx, filter),
+    filter.attrEmpty ? getAttrEmptyFilter(ctx, filter.attrEmpty) : Promise.resolve(null),
   ])
   const { rows, total, range, size } = list
   // 거르기 조건 — 바뀌면 고른 행이 풀린다(표의 열쇠). 쪽 · 쪽 크기는 여기 없다 — 넘겨도 고른 행이 남는다(13-13)
   const keep = {
     classId: classIds, holderId: holderIds, orgId: orgIds, warranty: q.warranty, eol: q.eol,
-    auditUnchecked: q.auditUnchecked, managerLeft: q.managerLeft, managerId: filter.managerId, q: q.q,
+    auditUnchecked: q.auditUnchecked, managerLeft: q.managerLeft, managerId: filter.managerId, attrEmpty: filter.attrEmpty, q: q.q,
   }
   // 필터 버튼 줄의 고른 값 — 고르기 칸 · 쪽 이동이 들고 간다. 묶음은 고른 값이 있을 때만
   const statusKeep = { status: statuses, statusOp: statuses.length > 0 && statusOp === 'and' ? 'and' : undefined }
@@ -125,8 +131,11 @@ export default async function AssetListPage(props: {
       labels: filter.managerId ? [people.find((p) => p.id === filter.managerId)?.name ?? managerText.picked] : [],
       op: 'or',
     },
+    { labels: attrEmpty && 'label' in attrEmpty ? [ko.attrEmptyTag(attrEmpty.label)] : [], op: 'or' },
     { subject: ko.sentenceSearch, labels: filter.q ? [`"${filter.q}"`] : [], op: 'or' },
   ], total)
+  // "값이 빈 자산" 꼬리표를 누르면 그 거르기만 풀린다 — 나머지 조건 · 필터 버튼 · 쪽 크기는 들고 간다
+  const withoutAttrEmpty = assetListHref(locale, { ...keep, attrEmpty: undefined, ...statusKeep, size: sizeKeep })
 
   return (
     <section className="assets">
@@ -153,7 +162,7 @@ export default async function AssetListPage(props: {
       {/* 고르면 곧바로 거른다 — "조회" 버튼 없음(03-decisions S-1). 체크 펼침 목록은 닫을 때 거른다. 운영 상태 · 사고 상태는 위 필터 버튼이 맡는다 */}
       <AutoFilter className="assets__filter" label={ko.listTitle}>
         {/* 고른 필터 버튼을 들고 간다 — 고르기 칸을 바꿔도 버튼이 풀리지 않게 */}
-        <HiddenKeep keep={{ ...statusKeep, managerId: filter.managerId, size: sizeKeep }} />
+        <HiddenKeep keep={{ ...statusKeep, managerId: filter.managerId, attrEmpty: filter.attrEmpty, size: sizeKeep }} />
         <CheckMenu name="classId" label={ko.colClass} allLabel={ko.filterAll} selected={classIds}
           options={classes.map((c) => ({ value: c.id, label: `${c.name} (${c.code})` }))} />
         {seeHolder && (
@@ -196,6 +205,20 @@ export default async function AssetListPage(props: {
           <input id="q" name="q" type="search" defaultValue={q.q ?? ''} />
         </div>
       </AutoFilter>
+
+      {/*
+        값이 빈 자산(R-43) — 걸린 거르기를 꼬리표로 보이고 누르면 푼다. 걸 수 없으면(없는 정의 · 상세 정보 숨김) 무시하지 않고
+        0건과 까닭을 보인다(13-95 조건 3) — 무시하면 걸러진 줄 알고 전체를 보게 된다
+      */}
+      {attrEmpty && (
+        <p className="assets__attr-empty" role={'blocked' in attrEmpty ? 'status' : undefined}>
+          {'blocked' in attrEmpty && <span>{ko.attrEmptyBlocked[attrEmpty.blocked]} </span>}
+          <Link className="tag tag--clear" href={withoutAttrEmpty}
+            aria-label={'label' in attrEmpty ? ko.attrEmptyClear(attrEmpty.label) : ko.attrEmptyClearBlocked}>
+            {'label' in attrEmpty ? ko.attrEmptyTag(attrEmpty.label) : ko.attrEmptyClearBlocked} <span aria-hidden="true">×</span>
+          </Link>
+        </p>
+      )}
 
       {sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}
 

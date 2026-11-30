@@ -25,7 +25,7 @@ import {
   reportManagerAutoCancel, reportManagerReject,
 } from '@/core/app/access/manager'
 import {
-  assertLeafClass, getClassCode, getClassPath, listLeafIdsUnder, listResolvedAttrDefs, validateAttrs,
+  assertLeafClass, getClassCode, getClassPath, listAttrEmptyAssetIds, listLeafIdsUnder, listResolvedAttrDefs, validateAttrs,
 } from '@/modules/classification/reads'
 import {
   actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgSubtreeIds, listPersonJobs,
@@ -118,6 +118,11 @@ export type AssetFilter = {
   classIds?: string[]
   holderIds?: string[]
   orgIds?: string[]
+  /**
+   * 그 속성 정의의 적용 범위에서 **값이 빈 자산**만(속성 수정 칸의 "빈 자산 n대 보기 →", 03-decisions 13-69 · 13-95, 리뷰 R-43). 폐기는 빠진다.
+   * 다른 거르기와 달리 **무시하지 않는다** — 정의가 없거나 상세 정보(`asset.attrs`)를 볼 수 없으면 0건이다(`attrEmptyOf`).
+   */
+  attrEmpty?: string
 }
 
 /** 자산 목록의 필터 버튼 값(03-decisions 13-2) — 운영 상태 다섯과 분실 */
@@ -149,12 +154,42 @@ function dateFilter(w: DateWindow | undefined): Prisma.DateTimeNullableFilter | 
  * 길을 막는다. 사용자가 숨김이면 **사용자 · 조직 필터를 함께** 무시하고(조직은 사용자의 조직이다), 일련번호가 숨김이면
  * 검색 대상에서 일련번호만 뺀다 — 자산번호 · 이름 검색은 그대로다. 화면과 api 가 같은 길을 지난다.
  */
-async function visibleFilter(ctx: Ctx, f: AssetFilter): Promise<{ f: AssetFilter; serial: boolean }> {
+async function visibleFilter(ctx: Ctx, f: AssetFilter): Promise<{ f: AssetFilter; serial: boolean; ids?: string[] }> {
   const holder = canSeeField(ctx, fields.holder)
+  const empty = f.attrEmpty !== undefined ? await attrEmptyOf(ctx, f.attrEmpty) : null
   return {
     f: holder ? await orgSubtrees(ctx, f) : { ...f, holderId: undefined, orgId: undefined, holderIds: undefined, orgIds: undefined },
     serial: canSeeField(ctx, fields.serial),
+    ...(empty ? { ids: 'ids' in empty ? empty.ids : [] } : {}),
   }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** "값이 빈 자산" 거르기를 걸 수 없는 까닭 — 없는 정의(지워졌거나 주소가 틀림) · 상세 정보를 볼 수 없음 */
+export type AttrEmptyBlocked = 'gone' | 'hidden'
+
+/**
+ * 자산 목록 `?attrEmpty=` 를 푼다(리뷰 R-43, 03-decisions 13-95 조건 3). 상세 정보(`asset.attrs`)가 숨김인 사람에게는 걸지 않는다 —
+ * 숨긴 값을 거르기로 알아내는 길을 막는다(07-permissions "정보 공개 범위"). 판정은 classification 이 수정 칸과 같은 함수로 한다.
+ * 걸 수 없으면 **까닭**을 돌려준다 — 부르는 쪽은 거르기를 무시하지 않고 0건으로 둔다(무시하면 걸러진 줄 알고 전체를 보게 된다).
+ */
+async function attrEmptyOf(ctx: Ctx, id: string): Promise<{ label: string; ids: string[] } | { blocked: AttrEmptyBlocked }> {
+  if (!canSeeField(ctx, fields.attrs)) return { blocked: 'hidden' }
+  if (!UUID.test(id)) return { blocked: 'gone' }
+  try {
+    return await listAttrEmptyAssetIds(ctx, id)
+  } catch (e) {
+    if (e instanceof NotFound) return { blocked: 'gone' }
+    throw e
+  }
+}
+
+/** 자산 목록 머리의 "{라벨} 값이 빈 자산" 꼬리표 · 걸 수 없는 까닭(screens "자산 목록"). 목록 · 건수와 같은 `attrEmptyOf` 를 지난다. */
+export async function getAttrEmptyFilter(ctx: Ctx, id: string): Promise<{ label: string } | { blocked: AttrEmptyBlocked }> {
+  requireRead(ctx)
+  const r = await attrEmptyOf(ctx, id)
+  return 'blocked' in r ? r : { label: r.label }
 }
 
 /** 어떤 조직과도 맞지 않는 id — 조직으로 걸렀는데 남는 조직이 없을 때 "0건" 을 지키려고 쓴다(빈 목록은 "거르지 않음" 이다). */
@@ -192,12 +227,14 @@ function multiWhere(f: AssetFilter): Prisma.AssetWhereInput[] {
   return out
 }
 
-function where(f: AssetFilter, searchSerial: boolean): Prisma.AssetWhereInput {
+function where(f: AssetFilter, searchSerial: boolean, ids?: string[]): Prisma.AssetWhereInput {
   const warranty = dateFilter(f.warranty)
   const eol = dateFilter(f.eol)
   const multi = multiWhere(f)
   return {
     ...(multi.length > 0 ? { AND: multi } : {}),
+    // "값이 빈 자산"(R-43) — 받은 id 안에서만. 다른 조건과 AND 다
+    ...(ids ? { id: { in: ids } } : {}),
     ...(f.classId ? { classId: f.classId } : {}),
     ...(f.opStatus ? { opStatus: f.opStatus } : {}),
     ...(f.incidentStatus ? { incidentStatus: f.incidentStatus } : f.lost ? { incidentStatus: { not: 'NONE' as const } } : {}),
@@ -263,9 +300,9 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
 
 export async function listAssets(ctx: Ctx, filter: AssetFilter = {}): Promise<AssetRowDto[]> {
   requireRead(ctx)
-  const { f, serial } = await visibleFilter(ctx, filter)
+  const { f, serial, ids } = await visibleFilter(ctx, filter)
   const rows = await prisma.asset.findMany({
-    where: where(f, serial),
+    where: where(f, serial, ids),
     include: ROW_INCLUDE,
     orderBy: { assetNo: 'asc' },
     take: 500,
@@ -283,8 +320,8 @@ export async function listAssetPage(
   ctx: Ctx, filter: AssetFilter = {}, page = 1, size: number = ASSET_PAGE_SIZE,
 ): Promise<AssetPageDto> {
   requireRead(ctx)
-  const { f, serial } = await visibleFilter(ctx, filter)
-  const w = where(f, serial)
+  const { f, serial, ids } = await visibleFilter(ctx, filter)
+  const w = where(f, serial, ids)
   const take = sizeParam(size, ASSET_PAGE_SIZES, ASSET_PAGE_SIZE)
   const total = await prisma.asset.count({ where: w })
   const range = pageRange(total, take, page)
@@ -347,10 +384,10 @@ export async function listDisposedAssets(
  */
 export async function countAssetsByStatus(ctx: Ctx, filter: AssetFilter = {}): Promise<AssetStatusCounts> {
   requireRead(ctx)
-  const { f, serial } = await visibleFilter(ctx, {
+  const { f, serial, ids } = await visibleFilter(ctx, {
     ...filter, opStatus: undefined, incidentStatus: undefined, lost: undefined, statuses: undefined, statusOp: undefined,
   })
-  const base = where(f, serial)
+  const base = where(f, serial, ids)
   const [byOp, lost] = await Promise.all([
     prisma.asset.groupBy({ by: ['opStatus'], where: base, _count: { _all: true } }),
     prisma.asset.count({ where: { AND: [base, { incidentStatus: { not: 'NONE' } }] } }),

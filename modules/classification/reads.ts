@@ -7,7 +7,7 @@ import type { AttrDefDto, ClassDto, ClassPathDto } from './dto'
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
 export type { AttrDefDto, AttrType, ClassDto, ClassPathDto } from './dto'
-import { listAttrDefs } from './service'
+import { listAttrDefs, listAttrEmptyAssets } from './service'
 import { validateAttrValues } from './rules'
 
 const MAX_DEPTH = 3
@@ -19,6 +19,14 @@ function requireRead(ctx: Ctx) {
 /** 자산 등록·수정 화면이 입력칸을 그릴 때 쓴다. 상속이 적용된 목록이다. */
 export async function listResolvedAttrDefs(ctx: Ctx, classId: string): Promise<AttrDefDto[]> {
   return listAttrDefs(ctx, classId)
+}
+
+/**
+ * 자산 목록 `?attrEmpty=` 의 재료(03-decisions 13-69 · 13-95, 리뷰 R-43) — 그 속성 정의의 **적용 범위에서 값이 빈 자산**(폐기 제외)의 id 와
+ * 라벨. 속성 수정 칸의 막는 문구 · "빈 자산 n대 보기" 와 같은 판정 함수를 지난다. 없는 정의면 NotFound — 자산 목록이 빈 목록과 까닭을 보인다.
+ */
+export async function listAttrEmptyAssetIds(ctx: Ctx, attrDefId: string): Promise<{ label: string; ids: string[] }> {
+  return listAttrEmptyAssets(ctx, attrDefId)
 }
 
 /** 자산 저장 전 검증. jsonb 는 DB 가 타입을 보지 않으므로 반드시 통과시킨다. */
