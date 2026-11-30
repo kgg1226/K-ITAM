@@ -253,6 +253,34 @@ export type SoftwareFiguresDto = {
   yearContracts: number
 }
 
+/**
+ * 즉시 내보내기 "비용" 한 줄(03-decisions 13-108, 03-flows 15) — 기간 안 어느 달에든 걸친 계약 하나. 금액은 원화다.
+ * 일회성 계약은 `monthlyKrw` · `periodKrw` 가 null(파일에서 빈 칸)이다.
+ */
+export type CostExportRowDto = {
+  contractId: string
+  name: string
+  /** 대상 이름들(소프트웨어 이름 · 자산) — ", " 로 이음 */
+  targets: string
+  startDay: string
+  endDay: string
+  amountKrw: string
+  months: number
+  /** 금액 ÷ 계약 개월 수(월간은 금액) */
+  monthlyKrw: string | null
+  /** 기간 안 달의 월 환산 합 — 소프트웨어 몫 + 자산 몫(`sharesAt`, 손 보정 포함) */
+  periodKrw: string | null
+  oneTime: boolean
+}
+
+/** 소프트웨어 · 플랜의 갱신일(03-flows 13 "플랜별 갱신일") — 즉시 내보내기 "소프트웨어" 의 갱신일 칸 */
+export type SoftwareRenewalsDto = {
+  /** 플랜 id → 그 플랜의 갱신일(플랜 계약, 없으면 소프트웨어 전체 계약) */
+  byPlan: Map<string, string | null>
+  /** 소프트웨어 id → 살아 있는 계약 가운데 가장 이른 갱신일(플랜이 없는 소프트웨어의 줄) */
+  bySoftware: Map<string, string | null>
+}
+
 export type HardwareCardDto = {
   period: string
   heldCount: number
