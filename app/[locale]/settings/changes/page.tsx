@@ -7,6 +7,8 @@ import { exportChangesHref } from '@/core/ui/export-pick'
 import { changeTargetHref, personHref } from '@/core/ui/links'
 import { countChangesByEntity, getChange, listChanges } from '@/core/app/record/change-log'
 import { common } from '@/core/locales/ko'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { HiddenKeep, StatusFilter } from '@/core/ui/status-filter'
 import { appendKeep, filterSentence, pickMany, type QueryValue } from '@/core/domain/multi-filter'
@@ -79,6 +81,8 @@ export default async function ChangesPage(props: {
 
   return (
     <section className="changes">
+      {/* 묶음 메뉴의 탭 줄 — 목록은 core 가 번호대로 모은다(rulebook 04-ui "묶음 메뉴", 리뷰 R-50) */}
+      <Tabs items={tabsOf(ctx, '/settings/changes')} current="/settings/changes" locale={locale} />
       <PageHead
         title="변경 이력"
         desc="자산과 설정의 변경 내역(수행자, 시각, 변경 내용)을 기록합니다. 기록은 수정하거나 삭제할 수 없습니다."
