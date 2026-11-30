@@ -89,6 +89,11 @@ export type AccrualDto = {
    * `OUTSIDE_PERIOD` 기간이 바뀌어 계약 기간 밖에 남은 달.
    */
   offRule: 'NONE' | 'AFTER_TERMINATION' | 'OUTSIDE_PERIOD'
+  /** 단가 플랜에 덮여 비용에서 빠지는 달인가(13-122, 리뷰 R-38) — 행은 그대로, 합계 · 순위가 세지 않는다 */
+  covered?: boolean
+  /** 플랜 단가 줄인가(13-124) — 계약 id 자리에 `plan:<플랜 id>`, 그 소프트웨어 id 를 함께(이름이 소프트웨어 상세로 간다) */
+  plan?: boolean
+  softwareId?: string
 }
 
 /** 한 달의 두 숫자. 이름을 붙여 보내 "월 비용" 이라는 모호한 말을 쓰지 않게 한다. */
@@ -152,12 +157,22 @@ export type TargetCostDto = {
 
 /** 한 달의 계약·비용 한 줄 — 월간 내보내기의 넷째 파일(03-flows 15). 금액은 원 단위 글자. */
 export type MonthlyCostDto = {
+  kind: 'CONTRACT'
   contract: ContractRowDto
-  /** 그달 월 환산(원). 그달 월 환산이 없고 결제만 있으면 null */
+  /** 그달 월 환산(원). 그달 월 환산이 없고 결제만 있으면 null. 단가 플랜에 덮인 달도 null(보정 사유 "단가로 셈", 13-122) */
   accrualKrw: string | null
   accrualNote: string | null
   /** 그달 결제 합(원) */
   paidKrw: string
+} | {
+  /** 플랜 단가 줄(13-124, 리뷰 R-38) — 계약이 아니라 단가 플랜 하나의 그달 비용 */
+  kind: 'PLAN'
+  /** "소프트웨어 · 플랜" */
+  label: string
+  /** 그달 월 단가 × 셀 좌석(원). 환율이 없으면 null */
+  accrualKrw: string | null
+  /** "좌석 n석 × 월 x" (· "환율 없음") */
+  accrualNote: string | null
 }
 
 // ── 대시보드 비용 · 구매 정보 · 조직 비용 (03-flows 13, screens.md "대시보드", 단계 U-7) ─────────────────
@@ -266,15 +281,22 @@ export type SoftwareFiguresDto = {
  * 일회성 계약은 `monthlyKrw` · `periodKrw` 가 null(파일에서 빈 칸)이다.
  */
 export type CostExportRowDto = {
-  contractId: string
+  /** 계약 줄 · 플랜 단가 줄(13-124) */
+  kind: 'CONTRACT' | 'PLAN'
+  /** 플랜 단가 줄은 `null` */
+  contractId: string | null
+  /** 계약 이름 — 플랜 단가 줄은 "단가 기준" */
   name: string
-  /** 대상 이름들(소프트웨어 이름 · 자산) — ", " 로 이음 */
+  /** 대상 이름들(소프트웨어 이름 · 자산) — ", " 로 이음. 플랜 단가 줄은 "소프트웨어 · 플랜" */
   targets: string
-  startDay: string
-  endDay: string
-  amountKrw: string
-  months: number
-  /** 금액 ÷ 계약 개월 수(월간은 금액) */
+  /** 계약 기간 · 금액 · 계약 개월 수 — 플랜 단가 줄은 `null` */
+  startDay: string | null
+  endDay: string | null
+  amountKrw: string | null
+  months: number | null
+  /** 비고 — "단가로 셈"(덮인 계약) · "좌석 n석 × 월 x"(플랜 단가 줄) · "환율 없음" */
+  note: string | null
+  /** 금액 ÷ 계약 개월 수(월간은 금액). 플랜 단가 줄은 기간 마지막 달의 월 단가 × 셀 좌석, 덮인 계약은 `null` */
   monthlyKrw: string | null
   /** 기간 안 달의 월 환산 합 — 소프트웨어 몫 + 자산 몫(`sharesAt`, 손 보정 포함) */
   periodKrw: string | null
