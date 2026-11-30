@@ -14,11 +14,29 @@ export const ko = {
   // 플랜
   planEmpty: '플랜이 없습니다.',
   planName: '플랜 이름',
-  // 플랜 단가는 참고값 — 비용은 계약 금액만 센다(03-decisions 9-3, R-29)
-  unitPrice: '단가(참고)',
+  // 플랜 단가는 R-38 까지 참고값 — 비용은 계약 금액만 센다(03-decisions 9-3 → 13-74, screens "소프트웨어 상세")
+  unitPrice: '좌석당 단가(참고)',
   unitPriceHelp: '비용은 계약 금액으로 셉니다',
   currency: '통화',
-  seatEmptyHelp: '비우면 상한이 없습니다. 0 과 뜻이 다릅니다.',
+  seatCap: '좌석 상한',
+  seatEmptyHelp: '비우면 무제한입니다. 0 과 뜻이 다릅니다.',
+  // 플랜 추가 · 수정 · 삭제 칸(03-decisions 13-66, 리뷰 R-37)
+  planAdd: '플랜 추가',
+  planCreate: '플랜 만들기',
+  priceBasis: '단가 기준',
+  basisMonth: '월',
+  basisYear: '연',
+  basisOther: '기타',
+  basisOtherPick: '기타 단가 기준',
+  basisOtherHelp: '기타 — 분기 · 반기 · 2년 … 10년 가운데 하나를 고릅니다.',
+  /** 단가 기준의 이름 — 3 분기 · 6 반기 · 24 이상은 n년 */
+  basisName: (months: number) => (months === 1 ? '월' : months === 3 ? '분기' : months === 6 ? '반기' : months === 12 ? '연' : `${months / 12}년`),
+  monthly: '월로 환산',
+  monthlyCalc: (price: string, months: number) => `${price} ÷ ${months}개월`,
+  monthlyNone: '단가를 적으면 월 단가를 보입니다.',
+  planDeleteAsk: (name: string) => `"${name}" 플랜을 삭제합니다.`,
+  planDeleteHelp: '이 플랜을 쓰는 계정 · 계약 · 직무 기본 라이선스가 있으면 삭제할 수 없습니다. 삭제하면 되돌릴 수 없습니다.',
+  planSaved: '저장했습니다.',
 
   // 계정
   accountHelp: '소프트웨어별 사용자 계정을 관리합니다. 퇴사자 계정을 우선 표시합니다.',
@@ -36,6 +54,7 @@ export const ko = {
   sentenceSoftware: '소프트웨어가',
   sentencePerson: '사람이',
   shared: '공용',
+  manageShared: '공용 계정에서 관리',
   pick: '선택',
   picked: (n: number) => `${n}건 선택됨`,
   releaseMany: (n: number) => `선택한 ${n}개 해제`,
@@ -64,6 +83,10 @@ export const ko = {
     `직무로 들어오지 않는 사람 — 직무 없는 재직자 ${noRole}명 · 휴직 ${onLeave}명. 이름으로 찾아 더할 수 있습니다.`,
   jobRoleAccountsPicked: (name: string, n: number) =>
     n > 0 ? `${name} 재직자의 계정 ${n}건을 골랐습니다.` : `${name} 재직자가 든 계정이 없습니다.`,
+  /** 일괄 처리 막대의 덧붙임 — 지금 쪽에 없는 계정을 함께 골랐다(03-decisions 13-82). 세는 말은 막대의 "개" 하나다(13-86) */
+  pickedElsewhere: (m: number) => `다른 쪽에서 고른 ${m}개 포함`,
+  /** 여러 명 해제가 막힌 계정이 한 번도 화면에 보인 적이 없을 때 — 가벼운 목록에는 이름이 없다(13-82) */
+  elsewhereAccount: '다른 쪽의 계정',
   jobRoleAccountsOutside: (n: number) =>
     `직무로 고를 수 없는 계정 ${n}건 — 직무가 없거나 재직 중이 아닌 사람의 계정입니다.`,
 

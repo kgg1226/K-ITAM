@@ -139,6 +139,29 @@ describe('좌석 상한 — null 과 0 은 다르다', () => {
   })
 })
 
+describe('플랜 단가 기준 — 고를 수 있는 개월 수만, 단가와 짝(03-decisions 13-66, 리뷰 R-37)', () => {
+  it('단가 없이 기준만 적으면 막는다', async () => {
+    await blocked(`update license_plan set unit_price_months = 12 where id = '${PLAN}'`, 'license_plan_unit_price_months_paired')
+  })
+
+  it('단가만 적고 기준을 비우면 막는다', async () => {
+    await blocked(`update license_plan set unit_price = 1000 where id = '${PLAN}'`, 'license_plan_unit_price_months_paired')
+  })
+
+  it('목록에 없는 개월 수(2 · 18 · 132)는 막는다', async () => {
+    for (const m of [2, 18, 132]) {
+      await blocked(`update license_plan set unit_price = 1000, unit_price_months = ${m} where id = '${PLAN}'`, 'license_plan_unit_price_months_valid')
+    }
+  })
+
+  it('월 · 분기 · 연 · 10년은 받고, 둘 다 비우는 것도 받는다', async () => {
+    for (const m of [1, 3, 12, 120]) {
+      await allowed(`update license_plan set unit_price = 1000, unit_price_months = ${m} where id = '${PLAN}'`)
+    }
+    await allowed(`update license_plan set unit_price = null, unit_price_months = null where id = '${PLAN}'`)
+  })
+})
+
 describe('계약', () => {
   it('기간이 거꾸로면 막는다', async () => {
     await blocked(`update contract set end_date = '2025-01-01' where id = '${CON}'`,

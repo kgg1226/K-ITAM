@@ -58,6 +58,9 @@ export const common = {
   deleteSoftware: '소프트웨어 삭제',
   /** 좌석 상한이 null 이다. 0 과 뜻이 다르다(03-flows 10). */
   seatUnlimited: '무제한',
+  // 플랜 수정 · 삭제 — 소프트웨어 상세의 요약 표 ⋯(cost)와 그 칸(account)이 같은 말을 쓴다(리뷰 R-37)
+  planEdit: '플랜 수정',
+  planDelete: '플랜 삭제',
   /** 좌석 상태(⑩ 용어, 06-glossary) — 쓰는 좌석 > 보유 좌석이면 "좌석 초과"("1석 초과"), 같으면 "좌석 한도 도달". */
   seatOverName: '좌석 초과',
   seatOver: (n: number) => `${n}석 초과`,

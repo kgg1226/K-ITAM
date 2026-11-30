@@ -12,6 +12,8 @@ const CreateInput = z.object({
   name: z.string().trim().min(1).max(60),
   seatTotal: z.number().int().min(0).max(1_000_000).nullable(),
   unitPrice: zMoney.nullable(),
+  // 단가 기준(개월 수) — 고를 수 있는 값인지는 service 가 본다(core/domain/plan-price.ts). 비우면 월
+  unitPriceMonths: z.number().int().min(1).max(120).nullable().optional(),
   currency: zCurrency.nullable(),
   order: z.number().int().min(0).max(9999).optional(),
 })

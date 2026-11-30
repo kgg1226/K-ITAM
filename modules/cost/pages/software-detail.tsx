@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import {
@@ -6,13 +5,17 @@ import {
 } from '@/core/domain/auth/policy'
 import { LinkTabs, type LinkTab } from '@/core/ui/tabs'
 import { dayClass, dayText, kstToday } from '@/core/domain/day'
+import { pageParam, pageRange } from '@/core/domain/page-range'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { showDate } from '@/core/ui/date'
+import type { MoreItem } from '@/core/ui/more-menu'
 import { PageHead } from '@/core/ui/page-head'
+import { Pager } from '@/core/ui/pager'
 import {
-  getAssignChoices, getRequestBox, getSoftware, listAccounts, listManagerCandidates, listSeatHolders,
+  CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE,
+  getAssignChoices, getRequestBox, getSoftware, listManagerCandidates, listSeatHolders, listSoftwareAccountPage, type PlanDto,
 } from '@/modules/account/reads'
-import { AccountRows, AssignBlock, ManagerHead, ManagerTransferBox, PlanBlock, RequestBox, SoftwareEdit } from '@/modules/account/ui'
+import { AccountRows, AssignBlock, ManagerHead, ManagerTransferBox, PlanForm, RequestBox, SoftwareEdit } from '@/modules/account/ui'
 import { getTargetCosts, listContracts, listPlanRenewals } from '../service'
 import { monthOf } from '../rules'
 import { ko } from '../locales/ko'
@@ -20,14 +23,20 @@ import { amount, won } from '@/core/domain/money-view'
 import { fields } from '../visibility'
 import { seatSum } from '@/core/domain/seat'
 import { accountListHref, contractHref, contractNewHref, personHref, softwareHref, softwareListHref } from '@/core/ui/links'
+import { PlanSummary, planMoreId } from './plan-summary'
+import { SidePanel } from './side-panel'
 
-/** 탭 넷(03-decisions 13-34) — 처음 열면 계정 탭 */
-type TabKey = 'overview' | 'accounts' | 'contracts' | 'history'
+/** 탭 셋(03-decisions 13-54) — 개요 탭은 계정 탭에 합쳤다. 처음 열면 계정 탭이고, 예전 주소 `?tab=overview` 도 계정 탭으로 연다 */
+type TabKey = 'accounts' | 'contracts' | 'history'
 const FIRST_TAB: TabKey = 'accounts'
+
+type Q = string | string[] | undefined
+const one = (v: Q) => (typeof v === 'string' ? v : undefined)
 
 export default async function SoftwareDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
-  searchParams: Promise<{ tab?: string | string[]; edit?: string | string[]; do?: string | string[] }>
+  /** `plan` · `q` · `page` 는 계정 목록의 칩 · 검색 · 쪽, `do` · `pid` 는 오른쪽 영역에 여는 칸(계정 할당 · 플랜 추가 · 수정 · 삭제) */
+  searchParams: Promise<{ tab?: Q; edit?: Q; do?: Q; pid?: Q; plan?: Q; q?: Q; page?: Q }>
 }) {
   const ctx = await requireCtx()
   const { locale } = await props.params
@@ -47,9 +56,9 @@ export default async function SoftwareDetailPage(props: {
   const canReadAll = canReadAllAccounts(ctx) || software.can.manage
 
   // 볼 수 없는 것은 묻지 않는다 — 404 가 돌아와 화면이 빈다.
-  const [accounts, contracts, costs, choices, planRenewals, holders] = await orNotFound(Promise.all([
-    // 계정 표의 사용자 이메일 · 직무는 directory 가 공개 범위로 거른 값(03-decisions 13-36)
-    listAccounts(ctx, { softwareId: id }, { withPerson: true }),
+  const [accountPage, contracts, costs, choices, planRenewals, holders] = await orNotFound(Promise.all([
+    // 계정 목록 한 쪽 — 플랜 칩 · 검색으로 거르고 20명씩(13-64). 사용자 이메일 · 직무는 directory 가 공개 범위로 거른 값(13-36)
+    listSoftwareAccountPage(ctx, id, { chip: one(q.plan), q: one(q.q), page: pageParam(one(q.page)) }),
     showContracts ? listContracts(ctx, { targetId: id }) : Promise.resolve([]),
     showAmount
       ? getTargetCosts(ctx, [id], monthOf(kstToday()))
@@ -69,8 +78,8 @@ export default async function SoftwareDetailPage(props: {
   ])
   const cost = costs.get(id)
 
-  const shared = accounts.filter((a) => a.isShared)
-  const personal = accounts.filter((a) => !a.isShared)
+  const { counts, chip } = accountPage
+  const range = pageRange(accountPage.total, SOFTWARE_ACCOUNT_PAGE_SIZE, accountPage.page)
   // 요약 줄(시안 v1.6 SoftwareDetail, step-U U-12j) — 이용자 / 좌석은 목록과 같은 셈(상한 있는 플랜의 합, `seatSum`)
   const seats = seatSum(software.plans)
   // 계약 n — 이 소프트웨어 전체를 덮는 계약과 한 플랜만 덮는 계약을 나눠 센다
@@ -80,12 +89,12 @@ export default async function SoftwareDetailPage(props: {
   const showCostTab = showAmount || showContracts
   const showHistory = canReadChangeLog(ctx)
   const tabs: LinkTab[] = [
-    { key: 'overview', label: ko.tabOverview },
-    { key: 'accounts', label: canReadAll ? ko.tabAccounts : ko.myAccountTitle, count: personal.length },
+    // 계정 n — 공용 계정을 포함한 전체(칩 "전체" 와 같은 수)
+    { key: 'accounts', label: canReadAll ? ko.tabAccounts : ko.myAccountTitle, count: counts.all },
     ...(showCostTab ? [{ key: 'contracts', label: ko.tabContracts, ...(showContracts ? { count: contracts.length } : {}) }] : []),
     ...(showHistory ? [{ key: 'history', label: ko.tabHistory }] : []),
   ]
-  const want = typeof q.tab === 'string' ? q.tab : undefined
+  const want = one(q.tab)
   const tab = (tabs.some((t) => t.key === want) ? want : FIRST_TAB) as TabKey
 
   // 머리 아래에 여는 칸 — 더 보기(⋯)의 "소프트웨어 수정" · "삭제"(13-35). 권한이 없으면 주소에 있어도 열지 않는다
@@ -95,11 +104,45 @@ export default async function SoftwareDetailPage(props: {
     ...(canDelete ? [{ label: ko.deleteSoftware, href: `${base}?do=delete`, danger: true }] : []),
   ]
 
-  // 계정 표의 플랜 묶음 머리 — "n / m석 · 갱신 {날짜} · [근거]"(13-34). 좌석은 `software.seats`, 갱신 · 근거는 `cost` 조회
-  const renewOf = new Map(planRenewals.map((r) => [r.planId, r]))
-  const planHeads: Record<string, ReactNode> = Object.fromEntries(
-    software.plans.map((p) => [p.id, <PlanHead key={p.id} plan={p} renew={renewOf.get(p.id)} addHref={showContracts && canAddContract ? contractNewHref(locale, { software: id, plan: p.id }) : null} />]),
-  )
+  // ── 계정 탭(13-54 · 13-64) — 주소 질의가 칩 · 검색 · 쪽과 오른쪽 영역을 든다 ──
+  /** 지금 고른 것을 그대로 들고 일부만 바꾼 주소. 값이 비면 그 질의를 뺀다 */
+  const hrefOf = (patch: Record<string, string | undefined>) => {
+    const now: Record<string, string | undefined> = {
+      plan: chip !== CHIP_ALL ? chip : undefined,
+      q: accountPage.q || undefined,
+      page: accountPage.page > 1 ? String(accountPage.page) : undefined,
+    }
+    const qs = new URLSearchParams()
+    for (const [k, v] of Object.entries({ ...now, ...patch })) if (v) qs.set(k, v)
+    const text = qs.toString()
+    return text ? `${base}?${text}` : base
+  }
+  /** 칩을 바꾸면 첫 쪽부터 — 검색어는 그대로 든다 */
+  const chipHref = (c: string) => hrefOf({ plan: c !== CHIP_ALL ? c : undefined, page: undefined })
+  // 오른쪽 영역에 여는 칸 — 권한이 없거나 없는 플랜이면 주소에 있어도 열지 않는다
+  const doWhat = one(q.do)
+  const target = software.plans.find((p) => p.id === one(q.pid))
+  const panel =
+    doWhat === 'assign' && canWrite && choices ? 'assign'
+    : doWhat === 'plan' && canEditSoftware ? 'plan-add'
+    : doWhat === 'plan-edit' && canEditSoftware && target ? 'plan-edit'
+    : doWhat === 'plan-delete' && canDelete && target ? 'plan-delete'
+    : null
+  const closePanel = hrefOf({})
+  // 플랜 단가는 `software.planPrice` 다 — 보이는지는 account 가 판정해 준다(05-questions U4-4). 숨김이면 단가 칸째 빠진다
+  const showPrice = software.can.seePlanPrice
+  /** 요약 표 줄 끝 ⋯ — 플랜 수정 · 삭제(13-64), `cost` 수정이 있으면 플랜까지 채운 계약 추가(13-34 의 묶음 머리에서 옮김) */
+  const moreOf = (p: PlanDto): MoreItem[] => [
+    ...(canEditSoftware ? [{ label: ko.planEdit, href: hrefOf({ do: 'plan-edit', pid: p.id }) }] : []),
+    ...(showContracts && canAddContract ? [{ label: ko.addPlanContract, href: contractNewHref(locale, { software: id, plan: p.id }) }] : []),
+    ...(canDelete ? [{ label: ko.planDelete, href: hrefOf({ do: 'plan-delete', pid: p.id }), danger: true }] : []),
+  ]
+  const chips: { key: string; label: string; n: number }[] = [
+    { key: CHIP_ALL, label: ko.chipAll, n: counts.all },
+    ...software.plans.map((p) => ({ key: p.id, label: p.name ?? '—', n: counts.byPlan[p.id] ?? 0 })),
+    ...(counts.noPlan > 0 ? [{ key: CHIP_NO_PLAN, label: ko.chipNoPlan, n: counts.noPlan }] : []),
+    ...(counts.shared > 0 ? [{ key: CHIP_SHARED, label: ko.chipShared, n: counts.shared }] : []),
+  ]
 
   return (
     <section className="software-detail">
@@ -125,6 +168,9 @@ export default async function SoftwareDetailPage(props: {
       >
         <ManagerHead software={software} candidates={candidates} locale={locale} />
       </PageHead>
+
+      {/* 메모는 머리 아래 한 줄 — 탭과 관계없이 보인다(03-decisions 13-54) */}
+      {software.note && <p className="software-detail__note">{software.note}</p>}
 
       {opening && <SoftwareEdit software={software} mode={opening} closeHref={base} listHref={softwareListHref(locale)} />}
 
@@ -190,99 +236,148 @@ export default async function SoftwareDetailPage(props: {
 
       <LinkTabs tabs={tabs} current={tab} href={base} label={ko.softwareTabs} />
 
-      {/* 개요 — 메모 · 플랜 묶음 · 공용 계정 · 좌석 사용자(13-34) */}
-      {tab === 'overview' && (
-        <>
-          {software.note && <p className="software-detail__note">{software.note}</p>}
-
-          <PlanBlock
-            softwareId={id}
-            plans={software.plans}
-            canWrite={canEditSoftware}
-            canDelete={canDelete}
-            // 플랜 단가는 `software.planPrice` 다 — 숨김이면 account 가 칸째 빼서 준다(05-questions U4-4)
-            showPrice={software.plans.some((p) => p.unitPrice !== undefined)}
-          />
-
-          {shared.length > 0 && (
-            <section className="costs__block">
-              <h2>
-                {ko.sharedTitle}
-                <span className="count">{shared.length}</span>
-              </h2>
-              <ul className="shared">
-                {shared.map((a) => (
-                  <li key={a.id}>
-                    <span className="shared__id">{a.loginId ?? '—'}</span>
-                    <span className="shared__owner">
-                      {ko.responsible} {a.sharedAccountResponsibleName ?? '—'}
-                    </span>
-                    <span className={`tag${a.status === 'ACTIVE' ? '' : ' tag--warn'}`}>
-                      {ko.accountStatus[a.status]}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {holders.length > 0 && (
-            <section className="costs__block">
-              <h2>
-                {ko.seatHoldersTitle}
-                <span className="count">{holders.length}</span>
-              </h2>
-              {/* 이름만 — 로그인 아이디 · 관리자 여부는 오지 않는다 */}
-              <ul className="costs__rank">
-                {holders.map((h, i) => (
-                  <li key={`${h.planId ?? '-'}:${i}`}>
-                    <span><Link href={personHref(locale, h.personId)}>{h.personName}</Link></span>
-                    {h.planName && <span className="tag tag--quiet">{h.planName}</span>}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </>
-      )}
-
-      {/* 계정 — 할당 묶음 + 계정 표(플랜 묶음 머리에 좌석 · 갱신 · 근거, 13-34 · 13-36) */}
+      {/* 계정 — 단추 줄 → 플랜 요약 표 → 계정 목록 하나(13-54 · 13-64). 단추가 여는 칸은 오른쪽 영역(소프트웨어 목록의 우측 할당 영역과 같은 꼴) */}
       {tab === 'accounts' && (
-        <section className="costs__block" aria-labelledby="sw-accounts-title">
-          <h2 id="sw-accounts-title" className="sr-only">{canReadAll ? ko.accountTitle : ko.myAccountTitle}</h2>
-          {/* USER 에게는 자기 계정만 온다. 숫자에 이름을 붙이지 않으면 목록의 전사 숫자와 달라 보여 틀린 것처럼 읽힌다 — 07-permissions */}
-          {!canReadAll && software.accountCount !== undefined && (
-            <p className="form-help"><span className="tag tag--quiet">{ko.allAccounts(software.accountCount)}</span></p>
-          )}
-          {canWrite && choices && (
-            <AssignBlock
-              softwareId={id}
-              plans={software.plans.map((p) => ({ id: p.id, name: p.name ?? '—' }))}
-              choices={choices}
+        <div className={panel ? 'split-pane software-detail__accounts' : 'software-detail__accounts'}>
+          <section className="split-pane__main" aria-labelledby="sw-accounts-title">
+            <h2 id="sw-accounts-title" className="sr-only">{canReadAll ? ko.accountTitle : ko.myAccountTitle}</h2>
+            {(canWrite && choices || canEditSoftware) && (
+              <div className="software-detail__tools">
+                {canWrite && choices && (
+                  <Link
+                    id="sw-do-assign" className={`btn btn--primary${panel === 'assign' ? ' is-on' : ''}`} scroll={false}
+                    href={hrefOf({ do: panel === 'assign' ? undefined : 'assign' })} aria-expanded={panel === 'assign'} aria-controls="sw-side"
+                  >
+                    {ko.btnAssign}
+                  </Link>
+                )}
+                {canEditSoftware && (
+                  <Link
+                    id="sw-do-plan" className={`btn${panel === 'plan-add' ? ' is-on' : ''}`} scroll={false}
+                    href={hrefOf({ do: panel === 'plan-add' ? undefined : 'plan' })} aria-expanded={panel === 'plan-add'} aria-controls="sw-side"
+                  >
+                    {ko.btnAddPlan}
+                  </Link>
+                )}
+              </div>
+            )}
+
+            <PlanSummary
+              plans={software.plans}
+              renewals={showContracts ? planRenewals : null}
+              showPrice={showPrice}
+              counts={counts}
+              chip={chip}
+              chipHref={chipHref}
+              moreOf={moreOf}
             />
+
+            {/* USER 에게는 자기 계정만 온다. 숫자에 이름을 붙이지 않으면 목록의 전사 숫자와 달라 보여 틀린 것처럼 읽힌다 — 07-permissions */}
+            {!canReadAll && software.accountCount !== undefined && (
+              <p className="form-help"><span className="tag tag--quiet">{ko.allAccounts(software.accountCount)}</span></p>
+            )}
+
+            {/* 플랜 칩 · 검색 — 남의 계정을 모두 보는 사람에게만(자기 계정만 보는 사람은 거를 것이 없다). 칩은 링크, 검색은 GET 폼이다 */}
+            {canReadAll && (
+              <search className="software-detail__filter">
+                {/* 필터 버튼과 같은 모양(04-ui "필터 버튼") — 한 번에 하나만 켜지는 링크다 */}
+                <ul className="status-filter" aria-label={ko.chipsLabel}>
+                  {chips.map((c) => (
+                    <li key={c.key}>
+                      <Link
+                        className={c.key === chip ? 'status-btn status-btn--on' : 'status-btn'} scroll={false}
+                        href={chipHref(c.key)} aria-current={c.key === chip ? 'true' : undefined}
+                      >
+                        {c.label} <span className="status-btn__count num">{c.n}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                <form className="software-detail__search" action={base} method="get">
+                  {chip !== CHIP_ALL && <input type="hidden" name="plan" value={chip} />}
+                  <label className="sr-only" htmlFor="sw-account-q">{ko.accountSearch}</label>
+                  <input id="sw-account-q" type="search" name="q" defaultValue={accountPage.q} placeholder={ko.accountSearch} maxLength={100} />
+                  <button type="submit" className="btn btn--sm">{ko.search}</button>
+                </form>
+              </search>
+            )}
+
+            {/* 계정 표는 account 의 것 하나다 — 계정 관리와 같은 표에 해제 · 여러 명 해제가 있다(04-usage-feedback 18 · 20).
+                여기서는 플랜을 열로 보이고 소프트웨어 열을 끈다 — 이 화면이 그 소프트웨어다(19) */}
+            {accountPage.rows.length === 0 ? (
+              <p className="empty">{counts.all === 0 ? ko.swAccountEmpty : ko.accountListEmpty}</p>
+            ) : (
+              <AccountRows
+                // 칩 · 검색이 바뀌면 다른 목록이다 — 고른 줄을 비운다. 쪽을 넘기는 것은 같은 목록이라 고른 줄이 남는다(13-82)
+                key={`${chip}|${accountPage.q}`}
+                rows={accountPage.rows}
+                plans={software.plans.map((p) => ({ id: p.id, softwareId: id, name: p.name ?? '—' }))}
+                canWrite={canWrite}
+                showPerson={canReadAll}
+                showSoftware={false}
+                showPlan
+                // 이 화면은 한 소프트웨어다 — 직무로 고르면 그 직무 재직자의 이 소프트웨어 계정만 골라진다(17)
+                jobRoles={choices?.jobRoles}
+                // 쪽과 관계없이 고르고 풀 수 있게 — 계정을 관리할 수 있는 사람의 화면에만 보낸다
+                pool={canWrite ? accountPage.pool : undefined}
+              />
+            )}
+            {canReadAll && accountPage.total > 0 && (
+              <Pager path={base} range={range} total={accountPage.total} keep={{ plan: chip !== CHIP_ALL ? chip : undefined, q: accountPage.q || undefined }} />
+            )}
+
+            {/* 좌석 사용자 — 남의 계정을 모두 볼 수 없는 사람에게 `software.holder` 를 공개했을 때(개요 탭에서 옮김, 13-54) */}
+            {holders.length > 0 && (
+              <section className="costs__block">
+                <h3 className="software-detail__sub">
+                  {ko.seatHoldersTitle}
+                  <span className="count">{holders.length}</span>
+                </h3>
+                {/* 이름만 — 로그인 아이디 · 관리자 여부는 오지 않는다 */}
+                <ul className="costs__rank">
+                  {holders.map((h, i) => (
+                    <li key={`${h.planId ?? '-'}:${i}`}>
+                      <span><Link href={personHref(locale, h.personId)}>{h.personName}</Link></span>
+                      {h.planName && <span className="tag tag--quiet">{h.planName}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </section>
+
+          {/* 오른쪽 영역 — 열리면 초점이 제목으로, 닫히면 연 단추로 돌아간다(`side-panel.tsx`) */}
+          {panel && (
+            <SidePanel
+              kind={target ? `${panel}:${target.id}` : panel}
+              label={ko.sidePanelLabel}
+              title={panel === 'assign' ? ko.assignPanelTitle(software.name)
+                : panel === 'plan-add' ? ko.btnAddPlan
+                : panel === 'plan-edit' ? ko.planEdit : ko.planDelete}
+              closeHref={closePanel}
+              closeLabel={ko.sidePanelClose}
+              returnTo={panel === 'assign' ? '#sw-do-assign' : target && panel !== 'plan-add' ? `#${planMoreId(target.id)}` : '#sw-do-plan'}
+              fallback={canEditSoftware ? '#sw-do-plan' : '#sw-do-assign'}
+            >
+              {panel === 'assign' && choices ? (
+                <AssignBlock
+                  softwareId={id}
+                  plans={software.plans.map((p) => ({ id: p.id, name: p.name ?? '—' }))}
+                  choices={choices}
+                  closeHref={closePanel}
+                />
+              ) : panel === 'plan-add' ? (
+                <PlanForm key="add" softwareId={id} mode="add" showPrice={showPrice} closeHref={closePanel} />
+              ) : (panel === 'plan-edit' || panel === 'plan-delete') && target ? (
+                <PlanForm key={`${panel}:${target.id}`} softwareId={id} plan={target} mode={panel === 'plan-edit' ? 'edit' : 'delete'} showPrice={showPrice} closeHref={closePanel} />
+              ) : null}
+            </SidePanel>
           )}
-          {/* 계정 표는 account 의 것 하나다 — 계정 관리와 같은 표에 해제·여러 명 해제가 있다(04-usage-feedback 18 · 20).
-              여기서는 플랜별로 묶고 소프트웨어 열을 끈다 — 이 화면이 그 소프트웨어다(19). */}
-          {personal.length === 0 && !software.plans.some((p) => planHeads[p.id]) ? (
-            <p className="empty">{ko.swAccountEmpty}</p>
-          ) : (
-            <AccountRows
-              rows={personal}
-              plans={software.plans.map((p) => ({ id: p.id, softwareId: id, name: p.name ?? '—' }))}
-              canWrite={canWrite}
-              showPerson={canReadAll}
-              showSoftware={false}
-              groupByPlan
-              planHeads={planHeads}
-              // 이 화면은 한 소프트웨어다 — 직무로 고르면 그 직무 재직자의 이 소프트웨어 계정만 골라진다(17)
-              jobRoles={choices?.jobRoles}
-            />
-          )}
-        </section>
+        </div>
       )}
 
       {/* 계약 — 일회성 · 계약 목록 · "계약 추가"(13-34, 리뷰 65). 월 환산 · 가장 이른 갱신은 탭 위 요약 줄에만 — 같은 숫자를
-          두 번 보이지 않는다. 플랜별 갱신일은 계정 탭의 묶음 머리로 옮겼다 */}
+          두 번 보이지 않는다. 플랜별 갱신일은 계정 탭 플랜 요약 표의 계약 칸에 있다(13-64) */}
       {tab === 'contracts' && showCostTab && (
         <section className="costs__block">
           <h2>
@@ -350,39 +445,4 @@ function markOf(name: string): string {
   if (chars.length === 0) return '—'
   if (!/[A-Za-z0-9]/.test(chars[0]!)) return chars[0]!
   return (chars[0]!.toUpperCase() + (chars[1] ?? '').toLowerCase()).trim()
-}
-
-/**
- * 계정 표의 플랜 묶음 머리 덧붙임(13-34, 시안 "Professional · 6 / 8석 · 갱신 2027-03-14 [이 플랜의 계약]").
- * 좌석은 `software.seats`(플랜에 칸이 오지 않으면 뺀다), 갱신 · 근거는 `cost` 조회로 읽은 플랜별 갱신일(없으면 뺀다).
- */
-function PlanHead({ plan, renew, addHref }: {
-  plan: { seatTotal?: number | null; used?: number; members?: number }
-  renew: { renewOn: string | null; renewDays: number | null; from: 'PLAN' | 'SOFTWARE' | null } | undefined
-  addHref: string | null
-}) {
-  const seat = plan.seatTotal != null && plan.used !== undefined
-    ? ko.planHeadSeats(plan.used, plan.seatTotal)
-    : plan.members !== undefined ? ko.planHeadMembers(plan.members) : null
-  return (
-    <span className="accounts__group-meta">
-      {seat && <> · <span className="num">{seat}</span></>}
-      {renew?.renewOn && (
-        <>
-          {' · '}{ko.planHeadRenew} <span className="num">{showDate(renew.renewOn)}</span>
-          {renew.renewDays !== null && (
-            <span className={`dday ${dayClass(renew.renewDays)}`}>
-              {renew.renewDays < 0 ? `${ko.overdue} ${-renew.renewDays}${ko.daysUnit}` : dayText(renew.renewDays)}
-            </span>
-          )}
-        </>
-      )}
-      {renew && (
-        <span className="tag tag--quiet accounts__group-tag">
-          {renew.from ? ko.planHeadFrom[renew.from] : ko.planRenewNone}
-        </span>
-      )}
-      {addHref && <Link className="accounts__group-link" href={addHref}>{ko.addPlanContract}</Link>}
-    </span>
-  )
 }

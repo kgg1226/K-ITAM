@@ -145,7 +145,7 @@ test('계정 — 확인 필요 AND 관리 전용(퇴사자가 쓰던 관리 전�
   expect((await page.request.patch(`/api/directory/people/${leaver.id}`, {
     data: { version: leaver.version, status: 'LEFT', retainUntil: '2999-01-01' },
   })).status()).toBe(204)
-  const rows = page.locator('table.accounts tbody tr:not(.accounts__group)')
+  const rows = page.locator('table.accounts tbody tr')
 
   // 기본은 "확인 필요" — 퇴사자가 쓰던 둘
   await page.goto(`/ko/accounts?softwareId=${softwareId}`)

@@ -16,6 +16,11 @@ export type PlanDto = {
   seatTotal?: number | null
   /** 플랜 단가 — `software.planPrice`(항목 `cost`, 기본 숨김)가 숨김이면 없다(05-questions U4-4). */
   unitPrice?: string | null
+  /**
+   * 단가 기준 — 그 단가가 몇 달 치인가(1 · 3 · 6 · 12 · 24 ~ 120, 03-decisions 13-66). 단가와 함께 오고 함께 빠진다.
+   * 월 단가는 화면이 `core/domain/plan-price.ts` 의 `monthlyUnitPrice` 로 센다
+   */
+  unitPriceMonths?: number | null
   currency: string | null
   order: number
   /** consumesSeat 가 켜진 활성 계정 수. 상한과 견주는 숫자다. */
@@ -51,7 +56,7 @@ export type SoftwareDto = {
   /** 이관을 기다리는 사람(03-decisions 8-3). 위와 같은 공개 범위를 따른다 */
   managerPending?: { name: string } | null
   /** 이 사람이 이 소프트웨어에 할 수 있는 것 — 판정은 서버가 한다(07-permissions). 화면은 이것으로 단추를 고른다 */
-  can: { manage: boolean; assignManager: boolean; acceptManager: boolean }
+  can: { manage: boolean; assignManager: boolean; acceptManager: boolean; seePlanPrice: boolean }
 }
 
 /** `id` 는 이름과 같은 판정으로 싣는다 — 이름이 가려지면 칸째 없다(rulebook 04-ui "연결 이동") */
@@ -161,6 +166,41 @@ export type AccountDto = {
  * 퇴사자가 아직 들고 있는 계정. 비어야 정상인 목록이다.
  * 정지된 계정도 올라온다 — 정지는 원장 안의 표시일 뿐 SaaS 쪽 계정은 남아 있다.
  */
+/**
+ * 소프트웨어 상세의 계정 목록 한 쪽(03-decisions 13-64, 리뷰 R-37) — 플랜 칩 · 검색으로 거르고 20명씩 나눈다.
+ * 칩의 건수(`counts`)는 검색 · 쪽과 관계없이 전체다.
+ */
+export type SoftwareAccountPageDto = {
+  /** 지금 쪽의 계정 */
+  rows: AccountDto[]
+  /** 칩 · 검색으로 거른 건수 */
+  total: number
+  /** 받아들인 쪽 번호(1 부터) — 넘친 번호는 마지막 쪽 */
+  page: number
+  /** 받아들인 칩 — `all` · `shared` · `none` · 플랜 id. 모르는 값은 `all` */
+  chip: string
+  /** 받아들인 검색어(앞뒤 공백 뺌) */
+  q: string
+  counts: { all: number; shared: number; noPlan: number; byPlan: Record<string, number> }
+  /** 칩 · 검색으로 거른 목록 **전체**(쪽과 관계없이)에서 고를 수 있는 계정 — 쪽을 넘는 선택과 직무로 고르기가 쓴다 */
+  pool: AccountPickDto[]
+}
+
+/**
+ * 계정 목록에서 **고를 수 있는 계정의 가벼운 목록** 한 줄(03-decisions 13-82, 리뷰 R-37) — 해제되지 않은 개인 계정만 든다
+ * (공용 계정은 고르지 않는다). 소프트웨어 상세의 계정 목록이 20명씩 나뉘어, 다른 쪽에 있는 계정을 고르고 풀려면 이것이 있어야 한다.
+ * **이름 · 로그인 아이디 · 이메일은 담지 않는다** — 고르고 푸는 데 필요한 값만이다(절대 규칙 2). 칸을 더하면 dto 시험이 빨개진다.
+ */
+export type AccountPickDto = {
+  id: string
+  /** 직무로 고르기가 그 직무의 재직자(`JobRolePickDto.activePersonIds`)와 맞춰 본다 */
+  personId: string
+  /** 일괄 처리 막대의 플랜별 수 */
+  planId: string | null
+  /** 해제 요청에 함께 보낸다 — 지금 쪽에 없는 계정도 풀 수 있게(함정 22) */
+  version: number
+}
+
 export type ReclaimRowDto = {
   accountId: string
   /** 목록에서 바로 해제를 누를 수 있게 함께 보낸다 — 함정 22. */

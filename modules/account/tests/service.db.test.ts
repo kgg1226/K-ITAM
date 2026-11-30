@@ -8,7 +8,7 @@ import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { changePersonStatus, createJobRole, createPerson } from '@/modules/directory/service'
 import {
   assignAccount, countAccountsByView, countReclaimPending, createPlan, createSoftware, deletePlan, deleteSoftware,
-  getAssignChoices, getSoftware, listAccessRecords, listAccounts, listReclaimPending, listSoftware,
+  getAssignChoices, getSoftware, listAccessRecords, listAccounts, listReclaimPending, listSoftware, listSoftwareAccountPage,
   listSoftwareNames, recordAccess, releaseAccount, assignSharedResponsible, confirmSharedResponsible,
   updateAccount, updatePlan, updateSoftware,
 } from '../service'
@@ -611,6 +611,128 @@ describe('금액 자리', () => {
   })
 })
 
+describe('플랜 단가 기준 — 단가와 짝, 비우면 월(03-flows 10 "플랜 단가와 단가 기준", 03-decisions 13-66)', () => {
+  const planOf = async (softwareId: string, id: string) => (await getSoftware(admin, softwareId)).plans.find((p) => p.id === id)!
+
+  it('단가를 적고 기준을 보내지 않으면 월(1)이고, 단가가 없으면 기준도 없다', async () => {
+    const { sw, full } = await figma()
+    expect(await planOf(sw.id, full.id)).toMatchObject({ unitPrice: '20000', unitPriceMonths: 1 })
+    const free = await createPlan(admin, { softwareId: sw.id, name: '단가 없음', seatTotal: 3, unitPrice: null, unitPriceMonths: 12, currency: null })
+    // 단가 없이 보낸 기준은 버린다 — 짝이 없다
+    expect(await planOf(sw.id, free.id)).toMatchObject({ unitPrice: null, unitPriceMonths: null })
+  })
+
+  it('분기 단가로 만들고, 연으로 고치고, 단가를 지우면 기준도 지워진다 — 이력에 기준이 남는다', async () => {
+    const { sw } = await figma()
+    const q = await createPlan(admin, { softwareId: sw.id, name: '분기', seatTotal: 5, unitPrice: '270000', unitPriceMonths: 3, currency: 'KRW' })
+    let p = await planOf(sw.id, q.id)
+    expect(p).toMatchObject({ unitPrice: '270000', unitPriceMonths: 3 })
+    await updatePlan(admin, { id: q.id, version: p.version, unitPriceMonths: 12 })
+    p = await planOf(sw.id, q.id)
+    expect(p).toMatchObject({ unitPrice: '270000', unitPriceMonths: 12 })
+    // 단가만 고치면 기준은 그대로다
+    await updatePlan(admin, { id: q.id, version: p.version, unitPrice: '300000' })
+    p = await planOf(sw.id, q.id)
+    expect(p).toMatchObject({ unitPrice: '300000', unitPriceMonths: 12 })
+    await updatePlan(admin, { id: q.id, version: p.version, unitPrice: null })
+    p = await planOf(sw.id, q.id)
+    expect(p).toMatchObject({ unitPrice: null, unitPriceMonths: null })
+    // 단가를 다시 적으면 기준은 월부터
+    await updatePlan(admin, { id: q.id, version: p.version, unitPrice: '1000' })
+    expect(await planOf(sw.id, q.id)).toMatchObject({ unitPrice: '1000', unitPriceMonths: 1 })
+    const logs = await prisma.changeLog.findMany({ where: { entityId: q.id, type: 'PLAN_UPDATE' }, orderBy: { at: 'asc' } })
+    expect((logs[0]!.after as { unitPriceMonths: number }).unitPriceMonths).toBe(12)
+  })
+
+  it('고를 수 없는 기준(2개월 · 18개월)은 400 쪽 오류로 막는다 — DB 까지 내려가지 않는다', async () => {
+    const { sw, full } = await figma()
+    await expect(createPlan(admin, { softwareId: sw.id, name: '두 달', seatTotal: 1, unitPrice: '1000', unitPriceMonths: 2, currency: 'KRW' }))
+      .rejects.toThrow(Invalid)
+    const p = await planOf(sw.id, full.id)
+    await expect(updatePlan(admin, { id: full.id, version: p.version, unitPriceMonths: 18 })).rejects.toThrow(Invalid)
+  })
+
+  it('단가가 숨김인 사람에게는 단가 기준도 오지 않는다(software.planPrice)', async () => {
+    const { sw } = await figma()
+    const plan = (await getSoftware(user, sw.id)).plans[0]!
+    expect('unitPrice' in plan).toBe(false)
+    expect('unitPriceMonths' in plan).toBe(false)
+  })})
+
+describe('숨긴 칸은 쓰지도 못한다 — 플랜 단가(07-permissions, 03-decisions 13-85, 리뷰 R-37)', () => {
+  // 소프트웨어를 고칠 수 있지만(software 수정) 비용 조회가 없어 플랜 단가가 숨김인 사람
+  const editor: Ctx = asCtx('u-editor', { software: 2 })
+  const row = (id: string) => prisma.licensePlan.findUniqueOrThrow({ where: { id } })
+  const priced = async () => {
+    const { sw, full } = await figma()
+    const p = await row(full.id)
+    await updatePlan(admin, { id: full.id, version: p.version, unitPrice: '15000', unitPriceMonths: 12, currency: 'KRW' })
+    return { sw, full, before: await row(full.id) }
+  }
+
+  it('전제 — 이 사람은 플랜을 고칠 수 있고 단가는 보이지 않는다', async () => {
+    const { sw } = await figma()
+    const dto = await getSoftware(editor, sw.id)
+    expect(dto.can.seePlanPrice).toBe(false)
+    expect(dto.plans.every((p) => !('unitPrice' in p))).toBe(true)
+  })
+
+  it('① 숨김인 사람이 단가를 실어 고치면 거절한다 — 플랜도 이력도 그대로', async () => {
+    const { full, before } = await priced()
+    const logs = await prisma.changeLog.count({ where: { entityId: full.id } })
+    await expect(updatePlan(editor, { id: full.id, version: before.version, unitPrice: '1' })).rejects.toThrow(Forbidden)
+    // 단가 기준만, 통화만 실어도 같다 — 셋 가운데 하나라도 있으면 쓰기다
+    await expect(updatePlan(editor, { id: full.id, version: before.version, unitPriceMonths: 1 })).rejects.toThrow(Forbidden)
+    await expect(updatePlan(editor, { id: full.id, version: before.version, currency: 'USD' })).rejects.toThrow(Forbidden)
+    // 다른 칸과 함께 실어도 통째로 거절한다 — 이름만 바뀌고 넘어가지 않는다
+    await expect(updatePlan(editor, { id: full.id, version: before.version, name: '새 이름', unitPrice: '1' })).rejects.toThrow(Forbidden)
+    expect(await row(full.id)).toEqual(before)
+    expect(await prisma.changeLog.count({ where: { entityId: full.id } })).toBe(logs)
+  })
+
+  it('빈 값을 실어 단가를 지우는 것도 쓰기다 — 볼 수 없는 단가를 지우지 못한다', async () => {
+    const { full, before } = await priced()
+    await expect(updatePlan(editor, { id: full.id, version: before.version, unitPrice: null })).rejects.toThrow(Forbidden)
+    await expect(updatePlan(editor, { id: full.id, version: before.version, name: '새 이름', unitPrice: null, currency: null })).rejects.toThrow(Forbidden)
+    expect(await row(full.id)).toEqual(before)
+  })
+
+  it('② 같은 사람이 이름 · 좌석 상한만 고치면 받아들이고 단가는 그대로다', async () => {
+    const { full, before } = await priced()
+    await updatePlan(editor, { id: full.id, version: before.version, name: '풀 좌석', seatTotal: 12 })
+    const after = await row(full.id)
+    expect(after).toMatchObject({ name: '풀 좌석', seatTotal: 12, unitPriceMonths: 12, currency: 'KRW' })
+    expect(after.unitPrice?.toString()).toBe(before.unitPrice?.toString())
+  })
+
+  it('③ 단가가 보이는 사람은 단가를 고친다', async () => {
+    const { full, before } = await priced()
+    await updatePlan(admin, { id: full.id, version: before.version, unitPrice: '20000', unitPriceMonths: 1 })
+    expect(await row(full.id)).toMatchObject({ unitPriceMonths: 1 })
+    expect(Number((await row(full.id)).unitPrice)).toBe(20000)
+    // 공개 범위에서 단가를 공개로 바꾸면 비용 권한이 없어도 고친다 — 판정은 "보이는가" 하나다
+    const opened = withVisibility(editor, { 'software.planPrice': { general: true, manager: true } })
+    const now = await row(full.id)
+    await updatePlan(opened, { id: full.id, version: now.version, unitPrice: '21000' })
+    expect(Number((await row(full.id)).unitPrice)).toBe(21000)
+  })
+
+  it('④ 숨김인 사람이 단가를 실어 만들면 거절한다 — 플랜이 생기지 않는다', async () => {
+    const { sw } = await figma()
+    const n = await prisma.licensePlan.count({ where: { softwareId: sw.id } })
+    await expect(createPlan(editor, { softwareId: sw.id, name: '값 있음', seatTotal: 1, unitPrice: '1000', currency: 'KRW' })).rejects.toThrow(Forbidden)
+    await expect(createPlan(editor, { softwareId: sw.id, name: '기준만', seatTotal: 1, unitPrice: null, unitPriceMonths: 12, currency: null })).rejects.toThrow(Forbidden)
+    await expect(createPlan(editor, { softwareId: sw.id, name: '통화만', seatTotal: 1, unitPrice: null, currency: 'USD' })).rejects.toThrow(Forbidden)
+    expect(await prisma.licensePlan.count({ where: { softwareId: sw.id } })).toBe(n)
+  })
+
+  it('숨김인 사람도 단가 없는 플랜은 만든다 — 화면의 플랜 추가 칸이 보내는 모양(빈 단가 · 빈 통화)', async () => {
+    const { sw } = await figma()
+    const made = await createPlan(editor, { softwareId: sw.id, name: '단가 없음', seatTotal: null, unitPrice: null, currency: null })
+    expect(await row(made.id)).toMatchObject({ name: '단가 없음', unitPrice: null, unitPriceMonths: null, currency: null })
+  })
+})
+
 describe('계정 수', () => {
   it('해제된 계정은 세지 않는다', async () => {
     const { sw, full } = await figma()
@@ -843,5 +965,120 @@ describe('소프트웨어 상세 계정 표 — 사용자 이메일 · 직무 ·
     const mine = await listAccounts(asUser(p.id), { softwareId: sw.id }, { withPerson: true })
     expect(mine).toHaveLength(1)
     expect('personEmail' in mine[0]!).toBe(false)
+  })
+})
+
+describe('소프트웨어 상세의 계정 목록 한 쪽 — 플랜 칩 · 검색 · 20명씩(03-decisions 13-64, 리뷰 R-37)', () => {
+  /** 풀 23명 · 뷰어 1명 · 플랜 없는 관리 전용 1명 · 풀을 쓰는 공용 계정 1 · 해제된 계정 1 */
+  async function crowd() {
+    const { sw, full, viewer } = await figma()
+    const people = []
+    for (let i = 0; i < 23; i++) people.push(await person(`사람 ${String(i + 1).padStart(2, '0')}`))
+    for (const [i, p] of people.entries()) {
+      await assignAccount(admin, personal(sw.id, full.id, p.id, { loginId: `user${String(i + 1).padStart(2, '0')}@example.com` }))
+    }
+    const v = await person('뷰어 사람')
+    await assignAccount(admin, personal(sw.id, viewer.id, v.id, { consumesSeat: false }))
+    const root = await person('관리 전용')
+    await assignAccount(admin, personal(sw.id, null, root.id, { consumesSeat: false, isAdmin: true, loginId: 'ROOT' }))
+    const owner = await maker('공용 책임자')
+    await assignAccount(owner.ctx, {
+      softwareId: sw.id, planId: full.id, personId: null, isAdmin: false, consumesSeat: true, isShared: true,
+      sharedAccountResponsibleId: owner.id, loginId: 'shared@example.com', access: [owner.id],
+    })
+    const gone = await person('해제된 사람')
+    const g = await assignAccount(admin, personal(sw.id, viewer.id, gone.id, { consumesSeat: false }))
+    const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id: g.id } })
+    await releaseAccount(admin, { id: g.id, version: row.version })
+    return { sw, full, viewer, people, v }
+  }
+
+  it('칩의 건수는 겹치지 않고 합이 전체다 — 해제된 계정은 세지 않고, 검색 · 쪽과 관계없다', async () => {
+    const { sw, full, viewer } = await crowd()
+    const first = await listSoftwareAccountPage(admin, sw.id)
+    expect(first.counts).toEqual({ all: 26, shared: 1, noPlan: 1, byPlan: { [full.id]: 23, [viewer.id]: 1 } })
+    expect(first).toMatchObject({ chip: 'all', q: '', page: 1, total: 26 })
+    expect(first.rows).toHaveLength(20)
+    const searched = await listSoftwareAccountPage(admin, sw.id, { q: '사람 01', page: 1 })
+    expect(searched.counts).toEqual(first.counts)
+  })
+
+  it('20명씩 — 둘째 쪽은 나머지, 넘친 쪽 번호는 마지막 쪽으로, 두 쪽에 같은 계정이 없다', async () => {
+    const { sw } = await crowd()
+    const p1 = await listSoftwareAccountPage(admin, sw.id, { page: 1 })
+    const p2 = await listSoftwareAccountPage(admin, sw.id, { page: 2 })
+    expect(p2.rows).toHaveLength(6)
+    expect(new Set([...p1.rows, ...p2.rows].map((r) => r.id)).size).toBe(26)
+    expect(await listSoftwareAccountPage(admin, sw.id, { page: 99 })).toMatchObject({ page: 2 })
+    expect((await listSoftwareAccountPage(admin, sw.id, { page: 99 })).rows.map((r) => r.id)).toEqual(p2.rows.map((r) => r.id))
+  })
+
+  it('플랜 칩 · 공용 · 플랜 없음으로 거르고, 모르는 칩은 전체로 읽는다', async () => {
+    const { sw, full, viewer } = await crowd()
+    const by = async (chip: string) => listSoftwareAccountPage(admin, sw.id, { chip })
+    expect(await by(full.id)).toMatchObject({ chip: full.id, total: 23 })
+    expect((await by(full.id)).rows.every((r) => !r.isShared && r.planId === full.id)).toBe(true)
+    expect(await by(viewer.id)).toMatchObject({ total: 1 })
+    expect((await by('shared')).rows.map((r) => r.loginId)).toEqual(['shared@example.com'])
+    expect((await by('none')).rows.map((r) => r.personName)).toEqual(['관리 전용'])
+    expect(await by('00000000-0000-0000-0000-000000000000')).toMatchObject({ chip: 'all', total: 26 })
+  })
+
+  it('검색 — 이름 · 로그인 아이디(대소문자 없이), 칩과 함께 걸린다', async () => {
+    const { sw, viewer } = await crowd()
+    expect((await listSoftwareAccountPage(admin, sw.id, { q: '사람 0' })).total).toBe(9)
+    expect((await listSoftwareAccountPage(admin, sw.id, { q: 'root' })).rows.map((r) => r.personName)).toEqual(['관리 전용'])
+    expect((await listSoftwareAccountPage(admin, sw.id, { q: 'USER23@' })).total).toBe(1)
+    expect((await listSoftwareAccountPage(admin, sw.id, { chip: viewer.id, q: '사람 01' })).total).toBe(0)
+    expect((await listSoftwareAccountPage(admin, sw.id, { q: '공용 책임자' })).rows.map((r) => r.isShared)).toEqual([true])
+  })
+
+  it('남의 계정을 볼 수 없는 임직원에게는 자기 계정만 — 건수도 자기 것만 센다', async () => {
+    const { sw, v } = await crowd()
+    const mine = await listSoftwareAccountPage(asUser(v.id), sw.id)
+    expect(mine.total).toBe(1)
+    expect(mine.counts.all).toBe(1)
+    expect(mine.rows.map((r) => r.personId)).toEqual([v.id])
+    // 남의 이름으로 찾아도 나오지 않는다
+    expect((await listSoftwareAccountPage(asUser(v.id), sw.id, { q: '사람 01' })).total).toBe(0)
+  })
+
+  it('가벼운 목록(13-82) — 쪽과 관계없이 거른 목록 전체의 고를 수 있는 계정, 어느 쪽에서 불러도 같다', async () => {
+    const { sw, full, people } = await crowd()
+    const p1 = await listSoftwareAccountPage(admin, sw.id, { page: 1 })
+    const p2 = await listSoftwareAccountPage(admin, sw.id, { page: 2 })
+    // 26건 가운데 공용 계정 하나만 빠진다(해제된 계정은 목록에도 없다) — 20명을 넘어 둘째 쪽의 계정까지 든다
+    expect(p1.pool).toHaveLength(25)
+    expect(p2.pool).toEqual(p1.pool)
+    const shown = new Set([...p1.rows, ...p2.rows].filter((r) => !r.isShared).map((r) => r.id))
+    expect(new Set(p1.pool.map((a) => a.id))).toEqual(shown)
+    expect(p1.pool.some((a) => !p1.rows.some((r) => r.id === a.id))).toBe(true)
+    // 칩 · 검색으로 좁히면 그 목록 안에서만
+    const byPlan = await listSoftwareAccountPage(admin, sw.id, { chip: full.id })
+    expect(byPlan.pool).toHaveLength(23)
+    expect(byPlan.pool.every((a) => a.planId === full.id)).toBe(true)
+    expect(new Set(byPlan.pool.map((a) => a.personId))).toEqual(new Set(people.map((p) => p.id)))
+    expect((await listSoftwareAccountPage(admin, sw.id, { q: '사람 0' })).pool).toHaveLength(9)
+    expect((await listSoftwareAccountPage(admin, sw.id, { chip: 'shared' })).pool).toEqual([])
+  })
+
+  it('가벼운 목록의 dto — 계정 id · 사람 id · 플랜 id · version 뿐이고 이름 · 로그인 아이디 · 이메일이 없다', async () => {
+    const { sw } = await crowd()
+    const { pool, rows } = await listSoftwareAccountPage(admin, sw.id)
+    for (const a of pool) expect(Object.keys(a).sort()).toEqual(['id', 'personId', 'planId', 'version'])
+    expect(JSON.stringify(pool)).not.toMatch(/사람 \d|example\.com|ROOT|관리 전용/)
+    // version 은 그 계정의 지금 값이다 — 다른 쪽의 계정도 이 값으로 해제된다
+    const far = pool.find((a) => !rows.some((r) => r.id === a.id))!
+    const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id: far.id } })
+    expect(far.version).toBe(row.version)
+    await releaseAccount(admin, { id: far.id, version: far.version })
+    expect((await listSoftwareAccountPage(admin, sw.id)).pool.some((a) => a.id === far.id)).toBe(false)
+  })
+
+  it('가벼운 목록도 계정 표와 같은 판정 — 남의 계정을 볼 수 없는 임직원에게는 자기 계정만', async () => {
+    const { sw, v } = await crowd()
+    const mine = await listSoftwareAccountPage(asUser(v.id), sw.id)
+    expect(mine.pool.map((a) => a.personId)).toEqual([v.id])
+    expect(mine.pool.map((a) => a.id)).toEqual(mine.rows.map((r) => r.id))
   })
 })
