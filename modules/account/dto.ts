@@ -333,9 +333,15 @@ export type JobDefaultsDto = {
   lines: JobDefaultLineDto[]
   /** `job_grade` 수정 — "기본 구성 수정" · "기본 라이선스 만들기" */
   canEdit: boolean
-  /** 고를 수 있는 소프트웨어(전사 공통은 빠진다). 편집할 수 있을 때만 채운다 */
-  choices: { id: string; name: string; plans: { id: string; name: string }[] }[]
+  /** 고를 거리 — 편집할 수 있을 때만 채운다 */
+  choices: JobDefaultChoiceDto[]
 }
+
+/**
+ * 기본 라이선스 고를 거리 한 줄 — **등록된 소프트웨어 전부**(계약 · 비용과 상관없다, 03-decisions 13-59). 전사 공통도 들고
+ * `companyWide` 로 알린다 — 화면은 그 줄을 끈 채 보인다(13-92). 직무 화면의 기본 라이선스 칸과 직무 추가 칸이 같은 것을 받는다.
+ */
+export type JobDefaultChoiceDto = { id: string; name: string; companyWide: boolean; plans: { id: string; name: string }[] }
 
 /** 부여 근거 — 저장하지 않고 계산한다. 지금 직무의 기본 → 전사 공통 → 개별 부여(05-questions U8-1 (가)) */
 export type GrantBasis = 'JOB' | 'COMPANY' | 'INDIVIDUAL'
