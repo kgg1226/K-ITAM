@@ -2209,7 +2209,8 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .exports__field { display: grid; align-content: start; }
 /* 기간 · 파일 형식 — 정본 Ex13 처럼 두 칸, 좁으면 한 줄씩 */
 .exports__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 12px; }
-.exports__period { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 4px; }
+/* 기간은 카드 한 줄 전체 — "파일 형식" 과 나란히 두면 반쪽 카드 안에서 날짜 글자가 잘렸다(리뷰 83, PR #184). 파일 형식은 그 아래 줄 */
+.exports__period { grid-column: 1 / -1; border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 4px; }
 .exports__period legend { font-size: 12px; font-weight: 600; color: var(--tx2); padding: 0; margin-bottom: 6px; }
 /* 날짜 칸 둘은 남은 폭을 나눠 쓴다 — 입력 칸의 고유 폭이 카드를 밀어내지 않게(390px) */
 .exports__period-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; }

@@ -107,3 +107,18 @@ test('390px — 대상 여덟과 기간 단추가 옆으로 밀리지 않는다'
   await expect(page.getByRole('group', { name: '기간 빠르게 고르기' })).toBeVisible()
   expect(await overflowsX(page)).toBe(false)
 })
+
+// 리뷰 83(PR #184) — 기간 날짜 칸이 "2026/12/" 에서 잘렸다. 넓은 화면 · 390px 둘 다 날짜 글자를 다 보인다
+for (const width of [1440, 390]) {
+  test(`${width}px — 기간 날짜 칸의 글자가 잘리지 않는다(yyyy/mm/dd 전부)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/ko/exports')
+    const form = page.locator('.exports__new')
+    for (const name of ['시작일', '끝일']) {
+      const box = form.getByRole('textbox', { name })
+      await expect(box).toHaveValue(/^\d{4}\/\d{2}\/\d{2}$/)
+      const fits = await box.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth)
+      expect(fits, `${name} 칸의 글자가 잘린다`).toBe(true)
+    }
+  })
+}
