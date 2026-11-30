@@ -1,5 +1,6 @@
 # 06 용어
 
+> v3.4 · 2026-12-01 · "의견" 절(의견 · 의견함 · Git 작업)과 상태값 `FeedbackKind` · `FeedbackStatus` 를 더했다(03-decisions 13-71 · 13-75 · 13-111 ~ 13-115, 리뷰 R-46).
 > v3.3 · 2026-12-01 · 화면 표기 단어집에 "조직 · 조직도" · "분류 · 기록"(묶음 메뉴와 탭의 이름, 03-decisions 13-73 · 리뷰 R-50)을 더했다.
 > v3.2 · 2026-11-29 · 로그인 이력의 결과 꼬리표 표를 더했다(03-decisions 13-41 · 13-42).
 > v3.1 · 2026-11-29 · 조직장(`org.headId`)과 변경 이력 칸 `headId` 를 더했다(03-decisions 13-43).
@@ -168,6 +169,17 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | 새 자리에서 없어지는 상속 속성 | `removed` | 빠지는 속성 | deleted(값은 지우지 않는다) |
 | 새 자리에서 필수가 되는 속성 | `newlyRequired` | 새로 필수가 되는 속성 | — |
 
+## 의견 (2026-12-01, 03-decisions 13-71 · 13-75, 리뷰 R-46)
+
+| 뜻 | 쓸 이름 | 화면의 말 | 쓰지 말 것 |
+|---|---|---|---|
+| 로그인한 사람이 원장 안에서 적은 버그 · 결함 · 기능 요청 · 보안 한 건 | `feedback` | 의견 · 의견 #n | 티켓, 문의, issue(GitHub 이슈와 혼동) |
+| 의견을 모아 보고 처리하는 화면 — 최고 관리자만 | `/feedback` | 의견함 | 피드백함, 티켓함 |
+| 머리의 단추와 그 창 | — | 의견 보내기 | 피드백, 신고(분실 신고와 혼동) |
+| 의견을 GitHub 이슈로 올리는 일과 그 상태 | `GIT_REGISTERED` | Git 작업으로 등록(단추) · Git 작업 등록(상태) | GitHub 등록(13-71 이 물렸다) |
+| GitHub 에 올리기 전 서버가 만든 제목 · 본문 | — | 미리보기 | — |
+| 이슈 본문에서 이름 · 이메일 · 자산번호 · 시리얼을 `[이름]` 꼴로 바꾸는 일 | `redact` | 가림 · "n곳을 가렸습니다" | 마스킹(내보내기의 "가림" 과 같은 말을 쓴다) |
+
 ## 표의 한국어 이름
 
 화면의 메뉴·제목과 문서가 표를 부를 때 쓰는 말이다.
@@ -247,6 +259,9 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `EXPORT_PURGE` | 시스템 | 보관 기간 정리 |
 | `ATTACHMENT_ADD` | 생성 | 첨부 |
 | `ATTACHMENT_DELETE` | 삭제 | — |
+| `FEEDBACK_SUBMITTED` | 생성 | 의견 접수 |
+| `FEEDBACK_STATUS_CHANGED` | 수정 | 상태 |
+| `FEEDBACK_ISSUE_LINKED` | 수정 | 이슈 주소 |
 | `ATTR_CREATE` | 생성 | — |
 | `ATTR_UPDATE` | 수정 | — |
 | `ATTR_DELETE` | 삭제 | — |
@@ -353,6 +368,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `contract` | 계약 |
 | `cost_accrual` | 월 환산 |
 | `export_snapshot` | 월간 내보내기 |
+| `feedback` | 의견 |
 | `hw_support` | 기기 지원 종료 |
 | `import_batch` | CSV 가져오기 |
 | `instant_export` | 즉시 내보내기 |
@@ -631,6 +647,15 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `ConflictMatch` | `DIFFERENT_ASSETS` | 자산번호와 시리얼이 서로 다른 자산 | 자산번호와 시리얼이 각각 다른 자산을 가리킨다 |
 | `AuditRoundStatus` | `OPEN` | — | 실사 회차가 열려 있다. 열린 회차는 하나뿐이다 |
 | `AuditRoundStatus` | `CLOSED` | — | 실사 회차를 마감했다 |
+| `FeedbackKind` | `BUG` | 버그 | 오류 · 깨짐 · 틀린 값(13-75). GitHub 라벨 `bug` |
+| `FeedbackKind` | `DEFECT` | 결함 | 기능이나 흐름이 업무에 맞지 않음. 버그와 다른 결로 받는다(13-75). GitHub 라벨 `defect` |
+| `FeedbackKind` | `FEATURE` | 기능 요청 | 새로 있었으면 하는 것. GitHub 라벨 `feature` |
+| `FeedbackKind` | `SECURITY` | 보안 | 권한 없이 남의 정보가 보이는 것 같은 문제. 공개 이슈로 올리지 않고 접수 즉시 최고 관리자 전원에게 알린다(13-75) |
+| `FeedbackStatus` | `RECEIVED` | 접수 | 들어왔고 아직 보지 않았다(노랑 — 할 일) |
+| `FeedbackStatus` | `REVIEWING` | 검토 중 | 최고 관리자가 보고 있다(파랑) |
+| `FeedbackStatus` | `GIT_REGISTERED` | Git 작업 등록 | GitHub 이슈로 올렸다 — 개발이 진행 중이다(파랑) |
+| `FeedbackStatus` | `DONE` | 완료 | 반영을 확인했다(초록 — 초록은 완료에만, 13-71) |
+| `FeedbackStatus` | `REJECTED` | 반려 | 하지 않기로 했다. 사유가 있다(회색, 13-113) |
 | `AuditItemStatus` | `PENDING` | 아직 | 이 회차에서 아직 확인하지 않았다 |
 | `AuditItemStatus` | `CHECKED` | 확인함 | 눈으로 확인했다 |
 | `AuditItemStatus` | `MISSING` | 미확인 · 유예 중 | 마감 때까지 확인하지 못했다. 1개월 유예가 돈다 |
@@ -675,6 +700,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | 직무와 등급 | 직무 및 보안 등급 | 2026-11-23 |
 | 쓰지 않는 좌석 | 미사용 좌석 | 2026-11-23 |
 | 넘침 | 좌석 초과 | 2026-11-25 |
+| GitHub 등록 | Git 작업 등록 | 2026-12-01 |
 | 좌석 한도 도달 | (쓰는 좌석이 보유 좌석과 같은 것은 꼬리표 · 필터 버튼으로 알리지 않는다 — 상한을 넘겨 할당하려 할 때만 묻는다, 03-decisions 13-65 · 리뷰 R-48) | 2026-11-30 |
 
 > 단계 U 에서 물린 말(2026-11-23, 03-decisions U-3 · U-8 · U-16 · U-18)은 모두 위 표에 있다. 여섯 줄은 U-1 에서 화면 글자를 바꾼 커밋이, 마지막 "쓰지 않는 좌석" 줄은 그 말을 처음 화면에 쓴 U-7(대시보드 비용)이 옮겼다(05-questions U1-1).
