@@ -113,7 +113,7 @@ export function dayIndex(day: string): number {
   return daysBetween('1970-01-01', day)
 }
 
-// ── D-day 표시 ────────────────────────────────────────
+// ── D-day 표시 · 남은 날 ──────────────────────────────
 // 자산·계약·지원 종료가 같은 눈금을 쓰므로 모듈이 아니라 여기 둔다 —
 // 층 2 가 층 1 의 rules.ts 를 부를 수는 없다(CLAUDE.md 규칙 3).
 
@@ -131,15 +131,25 @@ export function dayClass(days: number | null): '' | 'd0' | 'd1' | 'd2' | 'd3' {
 }
 
 /**
- * 만료일 아래에 작게 붙이는 글자. `D-12` `D+3` 처럼 쓴다.
+ * 남은 날 — 날짜 아래에 작게 붙이는 글자. **사건의 말을 앞에** 적는다(03-decisions 13-68 · 13-104, design-system "D-day") —
+ * "갱신 31일 전" · "오늘 갱신" · "갱신 31일 지남". `event` 는 `core/locales` 의 `common.dayEvent`(갱신 · 만료 · 유예 마감) 가운데 하나다 —
+ * 말은 그곳 한 곳에 둔다(R-52 가 보증 이름을 바꿀 때 그곳만 고친다). "D-31" · "D+3" 은 쓰지 않는다(`tests/arch/days-left.test.ts`).
  * 1년 넘게 지난 건은 날수가 의미 없으므로 화면이 넘긴 말(`longPast`)로 바꿔 쓴다.
  */
-export function dayText(days: number | null, longPast = ''): string {
+export function daysLeftText(event: string, days: number | null, longPast = ''): string {
   if (days === null) return ''
-  if (days >= 0) return `D-${days}`
+  if (days > 0) return `${event} ${days}일 전`
+  if (days === 0) return `오늘 ${event}`
   if (-days > 365 && longPast) return longPast
-  return `D+${-days}`
+  return `${event} ${-days}일 지남`
 }
+
+/**
+ * **갱신 임박**의 날 수 — 갱신일이 오늘부터 이 날 수 안이거나 지난 계약(03-decisions 13-68 · 13-103, 03-flows 13 "갱신 임박의 창").
+ * 대시보드 "90일 안 계약 갱신" · 소프트웨어 목록 "갱신 임박" · 계약 목록 "90일 안 갱신" · 만료 알림의 계약 갱신이 이 하나를 쓴다.
+ * 갱신 목록을 읽는 곳에 날 수를 숫자로 쓰지 않는다(`tests/arch/days-left.test.ts`). D-day 색 네 단계(60 · 30 · 15)와는 다르다 — 색은 급한 정도다.
+ */
+export const RENEW_SOON_DAYS = 90
 
 /**
  * 상대 시각 — 대시보드 "최근 변경" 의 "10분 전" · "1시간 전" · "어제"(screens.md "대시보드", 단계 U-7b). 하루를 넘으면

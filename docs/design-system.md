@@ -236,13 +236,18 @@ const seatClass = (p: number) =>
 
 ## D-day
 
+남은 날은 **사건의 말을 앞에** 적는다(2026-12-01, 03-decisions 13-68 · 13-104, 리뷰 R-49) — "갱신 31일 전 · 오늘 갱신 · 갱신 31일 지남", "만료 31일 전 · 오늘 만료 · 만료 31일 지남", "유예 마감 …". "D-31" · "D+3" 은 쓰지 않는다(`tests/arch/days-left.test.ts` 가 화면 글자에서 막는다). 사건의 말은 `core/locales` 의 `common.dayEvent` 한 곳이다.
+
 ```ts
 const dayClass = (d: number | null) =>
   d === null ? '' : d <= 15 ? 'd3' : d <= 30 ? 'd2' : d <= 60 ? 'd1' : 'd0'
 
-const dayText = (d: number | null) =>
-  d === null ? '' : d >= 0 ? `D-${d}` : -d > 365 ? '보증 종료' : `D+${-d}`
+// core/domain/day.ts — event 는 common.dayEvent 의 말, longPast 는 1년 넘게 지났을 때의 말(보증 "보증 종료")
+const daysLeftText = (event: string, d: number | null, longPast = '') =>
+  d === null ? '' : d > 0 ? `${event} ${d}일 전` : d === 0 ? `오늘 ${event}` : longPast && -d > 365 ? longPast : `${event} ${-d}일 지남`
 ```
+
+색 네 단계는 그대로다 — 갱신 창이 90일(13-103)이어도 61 ~ 90일은 가장 옅은 회색이다. 색은 급한 정도이지 창이 아니다.
 
 | 범위 | 색 |
 |---|---|

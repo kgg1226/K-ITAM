@@ -1,4 +1,5 @@
 import { common } from '@/core/locales/ko'
+import { daysLeftText } from '@/core/domain/day'
 
 export const ko = {
   ...common,
@@ -26,7 +27,8 @@ export const ko = {
   auditDone: '모든 자산을 확인했습니다. 마감하면 미확인 없이 닫힙니다.',
   // 대시보드 "오늘 할 일" 카드(screens.md "대시보드", 단계 U-7)
   auditTodayLabel: '실사 미확인',
-  auditTodayGrace: (days: number) => (days < 0 ? `유예 마감 ${-days}일 지남` : `가장 가까운 유예 마감 D-${days}`),
+  // 남은 날은 사건의 말을 앞에(03-decisions 13-104) — "가장 가까운 것 · 유예 마감 3일 전" · "… 오늘 유예 마감" · "… 유예 마감 2일 지남"
+  auditTodayGrace: (days: number) => `가장 가까운 것 · ${daysLeftText(common.dayEvent.grace, days)}`,
   /** 유예 중인 자산이 없을 때도 보조 설명 한 줄은 둔다(03-decisions ⑩ S-16) */
   auditTodayNoGrace: '유예 중인 자산 없음',
 }

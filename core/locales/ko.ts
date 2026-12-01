@@ -10,6 +10,11 @@ import type { Area, Level, Role } from '@/core/domain/auth/ctx'
 // 이 파일은 순수 값만 둔다. 모듈도 외부 라이브러리도 import 하지 않는다.
 
 export const common = {
+  /**
+   * 남은 날 글자의 사건(03-decisions 13-104, `daysLeftText`) — "갱신 31일 전" · "오늘 만료" · "유예 마감 3일 지남". 사건의 말은 여기 한 곳이다 —
+   * 보증 이름을 바꿀 때(R-52) 이 줄만 고친다.
+   */
+  dayEvent: { renew: '갱신', expire: '만료', grace: '유예 마감' },
   /** 화면 조각 하나를 불러오지 못했을 때 그 자리에 둔다(05-questions U2-1). 나머지 화면은 그대로다. */
   panelFailed: '불러오지 못했습니다.',
   /** 대시보드 "오늘 할 일" 카드의 이동(core/ui/today-card.tsx, 단계 U-7) */

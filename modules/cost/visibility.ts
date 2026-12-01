@@ -14,7 +14,7 @@ export const fields = {
   },
   dashSoftware: {
     key: 'cost.dashSoftware', area: 'cost', label: '소프트웨어 비용', group: '대시보드', order: 1,
-    description: '대시보드 하단의 비용 비교 영역(소프트웨어별 · 팀별 · 직무별 · 사용자별)과 조직 화면의 비용 조각',
+    description: '대시보드 하단의 비용 비교 영역(소프트웨어별 · 팀별 · 직무별 · 사용자별), 카드 줄의 소프트웨어 월 환산 · 연 비용과 조직 화면의 비용 조각',
     defaults: { general: false, manager: false },
   },
   dashHardware: {
