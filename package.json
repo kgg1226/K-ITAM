@@ -19,7 +19,8 @@
     "ip-block:release": "node --env-file-if-exists=.env --import tsx scripts/ip-block-release.ts",
     "contract:months-rebuild": "node --env-file-if-exists=.env --import tsx scripts/contract-months-rebuild.ts",
     "auth:generate": "npx auth@1.7.17 generate --config lib/auth.ts --output prisma/schema/auth.prisma -y",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "build:intake": "node --import tsx tools/feedback-intake/build.ts"
   },
   "dependencies": {
     "@fontsource/nanum-gothic-coding": "5.3.0",
