@@ -65,10 +65,10 @@ export default async function AssetDetailPage(props: {
       <PageHead
         // 제목은 자산번호 하나 — 상태 꼬리표는 아래 줄(제목 글자를 자산번호로 두어 읽기 · 찾기가 흔들리지 않게)
         title={a.assetNo}
-        // 아래 줄 — "이름 · 모델 · 사용자 {이름}" + 상태(시안). 사용자 이름은 공개 범위가 숨기면 칸째 오지 않는다(07-permissions)
+        // 아래 줄 — "이름 · 모델" + 상태(시안). 사용자는 그 아래 머리 줄로 옮겼다 — 관리 책임자와 한 줄(03-decisions 13-98 · 리뷰 R-53)
         desc={
           <>
-            {[a.name, a.model, 'holderName' in a && a.holderName ? `${ko.colHolder} ${a.holderName}` : null].filter(Boolean).join(' · ')}
+            {[a.name, a.model].filter(Boolean).join(' · ')}
             <span className={`chip chip--${a.opStatus.toLowerCase()}`}>{ko.opStatus[a.opStatus]}</span>
             {a.incidentStatus !== 'NONE' && (
               <span className={`chip chip--${a.incidentStatus.toLowerCase()}`}>
@@ -84,8 +84,19 @@ export default async function AssetDetailPage(props: {
         // 위 층 모듈의 동작(분실 신고 등)은 더 보기에 — 주 버튼은 수정 하나다(03-decisions S-2)
         more={extra.map((x) => ({ label: x.label, href: `/${locale}${x.href}` }))}
       >
-        {/* 머리의 "관리 책임자 {이름} ({조직}) · 변경"(screens.md "소프트웨어 상세" — 자산 상세도 같다, 03-flows 21) */}
-        <ManagerHead base={managerApi} view={a} candidates={candidates} locale={locale} />
+        {/*
+          머리 줄 "사용자 {이름} · 관리 책임자 {이름} ({조직}) · 변경"(03-decisions 13-98 · 리뷰 R-53, 03-flows 21). 사용자 이름이 공개 범위로
+          숨김이면 "사용자" 부분째 없다(07-permissions) — 없는 것(없음)과 숨긴 것(칸 없음)을 가른다
+        */}
+        <ManagerHead
+          base={managerApi} view={a} candidates={candidates} locale={locale}
+          lead={'holderName' in a ? (
+            <span className="mgr-head__holder">
+              <span className="mgr-head__label">{ko.colHolder}</span>{' '}
+              {a.holderId && a.holderName ? <Link href={personHref(locale, a.holderId)}><b>{a.holderName}</b></Link> : <b>{a.holderName ?? managerText.none}</b>}
+            </span>
+          ) : undefined}
+        />
       </PageHead>
 
       <ManagerTransferBox base={managerApi} view={a} body={ko.assetTransferBody} />

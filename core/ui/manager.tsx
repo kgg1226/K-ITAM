@@ -3,7 +3,7 @@
 // 관리 책임자 머리 · 이관 확인 상자 — 소프트웨어 · 하드웨어 자산이 같은 모양이다(screens.md "소프트웨어 상세" — "자산 상세 ·
 // 공용 계정도 같다", 03-flows 21). 같은 층 모듈(account · lifecycle)은 서로를 import 하지 못하므로 core 에 하나만 둔다.
 // 객체를 가진 모듈이 자기 api 주소(`base`)와 서버가 고른 칸(`view`)을 넘긴다 — 판정은 서버가 했다.
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { personHref } from '@/core/ui/links'
@@ -32,12 +32,14 @@ export type ManagerCandidate = { id: string; name: string; orgName: string | nul
  * 머리의 "관리 책임자 {이름} ({조직}) · 변경"(screens.md). "변경" 은 최고 관리자에게만 — 사람과 사유를 받아 **이관 대기**에
  * 넣는다. 받는 사람이 확인하기 전까지 "이관 대기 — {이름}" 을 함께 보이고, 최고 관리자는 그 지정을 거둘 수 있다.
  */
-export function ManagerHead({ base, view, candidates, locale }: {
+export function ManagerHead({ base, view, candidates, locale, lead }: {
   base: string
   view: ManagerView
   candidates: ManagerCandidate[] | null
   /** 이름 링크의 언어. 없으면 글자로 둔다 */
   locale?: string
+  /** 같은 줄 앞에 둘 것 — 자산 상세의 "사용자 {이름}"(03-decisions 13-98 · 리뷰 R-53). 뒤에 " · " 로 잇는다 */
+  lead?: ReactNode
 }) {
   const router = useRouter()
   const [open, setOpen] = useState<'assign' | 'cancel' | null>(null)
@@ -60,6 +62,7 @@ export function ManagerHead({ base, view, candidates, locale }: {
   const m = view.manager
   return (
     <div className="mgr-head">
+      {lead && <>{lead}<span className="mgr-head__sep" aria-hidden="true">·</span></>}
       <span className="mgr-head__label">{t.label}</span>{' '}
       {m?.id && locale ? <Link href={personHref(locale, m.id)}><b>{m.name}</b></Link> : <b>{m ? m.name : t.none}</b>}
       {m?.orgName && <span className="mgr-head__org"> ({m.orgName})</span>}

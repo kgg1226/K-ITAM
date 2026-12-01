@@ -12,6 +12,8 @@ import {
   assignAssetManager, cancelAssetManagerTransfer, confirmAssetManager, createAttachment, deleteAttachment, getAsset,
   listAssets, registerAsset, rejectAssetManager, runAction, updateAsset,
 } from '../service'
+import { listAssetsAsOf } from '../reads'
+import { Invalid } from '@/core/domain/errors'
 
 const tag = `amgr-${Date.now().toString(36)}`
 const SU = `${tag}-su`
@@ -90,7 +92,7 @@ describe('관리 책임자 지정과 이관 확인(03-decisions 8-3)', () => {
     expect((await inbox(MG)).map((n) => n.kind)).toEqual(['MANAGER_TRANSFER'])
     // 확인 전에는 맡지 않는다 — 머리에 이관 대기가 보이고 받는 사람에게 확인 상자가 열린다
     const before = await getAsset(mgCtx, mine.id)
-    expect([before.can, before.managerPending]).toEqual([{ write: false, assignManager: false, acceptManager: true }, { name: '맡은사람' }])
+    expect([before.can, before.managerPending]).toEqual([{ write: false, assignManager: false, acceptManager: true }, { id: mgr.id, name: '맡은사람' }])
 
     await confirmAssetManager(mgCtx, { assetId: mine.id })
     row = await prisma.asset.findUniqueOrThrow({ where: { id: mine.id } })
@@ -136,6 +138,97 @@ describe('관리 책임자 지정과 이관 확인(03-decisions 8-3)', () => {
     const asset = await prisma.asset.findUniqueOrThrow({ where: { id: mine.id } })
     const row = (await listPermissionHolders(su)).find((h) => h.userId === MG)
     expect(row?.tags).toEqual([`${asset.assetNo} 노트북 관리 책임자`])
+  })
+})
+
+describe('등록 · 수정 칸에서 지정(03-flows 21 "자산 등록 · 수정 칸에서 지정할 때", 03-decisions 13-98 · 리뷰 R-53)', () => {
+  const steps = async () => (await prisma.permissionChange.findMany({ where: { kind: 'MANAGER' }, orderBy: { at: 'asc' } }))
+    .map((s) => [(s.after as { step: string }).step, s.reason])
+
+  it('최고 관리자가 등록 칸에서 고르면 — 자산 등록과 같은 트랜잭션에 이관 대기 · permission_change("자산 등록"), 커밋 뒤 받는 사람에게 알림', async () => {
+    const { id } = await registerAsset(su, { name: '새 노트북', classId: null, ...blank, manager: { personId: mgr.id } })
+    const row = await prisma.asset.findUniqueOrThrow({ where: { id } })
+    // 받는 사람이 확인하기 전에는 맡지 않는다 — 이관 확인을 건너뛰지 않는다
+    expect([row.managerId, row.managerPendingId]).toEqual([null, mgr.id])
+    expect(await steps()).toEqual([['요청', '자산 등록']])
+    expect((await inbox(MG)).map((n) => n.kind)).toEqual(['MANAGER_TRANSFER'])
+    expect(await prisma.assetEvent.count({ where: { assetId: id, type: 'REGISTER' } })).toBe(1)
+    await confirmAssetManager(mgCtx, { assetId: id })
+    expect((await prisma.asset.findUniqueOrThrow({ where: { id } })).managerId).toBe(mgr.id)
+  })
+
+  it('최고 관리자가 아닌 사람이 값을 실어 보내면 거절 — 지정 api 와 같은 404, 자산도 만들어지지 · 고쳐지지 않는다', async () => {
+    const before = await prisma.asset.count()
+    await expect(registerAsset(editor, { name: '몰래', classId: null, ...blank, manager: { personId: mgr.id } })).rejects.toBeInstanceOf(NotFound)
+    expect(await prisma.asset.count()).toBe(before)
+    // 그 자산의 관리 책임자도 수정은 하지만 지정은 못 한다
+    await makeManager()
+    await expect(updateAsset(mgCtx, { id: mine.id, version: mine.version, name: '바꿈', classId: null, ...blank, manager: { personId: holder.id, reason: 'r' } }))
+      .rejects.toBeInstanceOf(NotFound)
+    await expect(updateAsset(editor, { id: mine.id, version: mine.version, name: '바꿈', classId: null, ...blank, manager: { personId: mgr.id, reason: 'r' } }))
+      .rejects.toBeInstanceOf(NotFound)
+    const row = await prisma.asset.findUniqueOrThrow({ where: { id: mine.id } })
+    expect([row.name, row.managerPendingId]).toEqual(['노트북', null])
+    expect(await steps()).toEqual([['요청', '시험 — 지정'], ['확인', '이관 확인']])
+  })
+
+  it('받을 수 없는 사람(로그인 계정 없음)을 고르면 — 자산도 만들어지지 않고 permission_change 도 남지 않는다(한 트랜잭션)', async () => {
+    const before = await prisma.asset.count()
+    await expect(registerAsset(su, { name: '안 됨', classId: null, ...blank, manager: { personId: holder.id } })).rejects.toBeInstanceOf(Conflict)
+    expect(await prisma.asset.count()).toBe(before)
+    expect(await steps()).toEqual([])
+    expect(await prisma.assetEvent.count({ where: { type: 'REGISTER' } })).toBe(2)
+  })
+
+  it('수정 칸 — 사유가 필수이고, 자산 수정과 같은 트랜잭션에 이관 대기를 넣는다. 받을 수 없는 사람이면 수정도 남지 않는다', async () => {
+    await expect(updateAsset(su, { id: mine.id, version: mine.version, name: '바꿈', classId: null, ...blank, manager: { personId: mgr.id, reason: ' ' } }))
+      .rejects.toBeInstanceOf(Invalid)
+    await expect(updateAsset(su, { id: mine.id, version: mine.version, name: '바꿈', classId: null, ...blank, manager: { personId: holder.id, reason: '맡김' } }))
+      .rejects.toBeInstanceOf(Conflict)
+    expect((await prisma.asset.findUniqueOrThrow({ where: { id: mine.id } })).name).toBe('노트북')
+    await updateAsset(su, { id: mine.id, version: mine.version, name: '바꿈', classId: null, ...blank, manager: { personId: mgr.id, reason: '개발팀 장비 담당' } })
+    const row = await prisma.asset.findUniqueOrThrow({ where: { id: mine.id } })
+    expect([row.name, row.managerPendingId]).toEqual(['바꿈', mgr.id])
+    expect(await steps()).toEqual([['요청', '개발팀 장비 담당']])
+    expect((await inbox(MG)).map((n) => n.kind)).toEqual(['MANAGER_TRANSFER'])
+  })
+
+  it('수정 칸에서 지금 맡은 사람이나 대기 중인 사람을 고르면 바꾸는 것이 없다 — 수정만 남는다', async () => {
+    await makeManager()
+    await updateAsset(su, { id: mine.id, version: mine.version, name: '바꿈', classId: null, ...blank, manager: { personId: mgr.id, reason: '같은 사람' } })
+    expect((await prisma.asset.findUniqueOrThrow({ where: { id: mine.id } })).name).toBe('바꿈')
+    expect((await steps()).map(([step]) => step)).toEqual(['요청', '확인'])
+  })
+
+  it('목록 열 — 관리 책임자 · 이관 대기는 사용자 이름이 숨김인 일반 사용자에게도 온다(상세 머리와 같은 판정)', async () => {
+    await makeManager()
+    await assignAssetManager(su, { assetId: other.id, personId: mgr.id, reason: '대기' })
+    const rows = await listAssets(usCtx)
+    const byId = new Map(rows.map((r) => [r.id, r]))
+    expect(byId.get(mine.id)!.manager).toEqual({ id: mgr.id, name: '맡은사람', orgName: null, left: false })
+    expect(byId.get(mine.id)!.managerPending).toBeNull()
+    expect([byId.get(other.id)!.manager, byId.get(other.id)!.managerPending]).toEqual([null, { id: mgr.id, name: '맡은사람' }])
+    // 같은 자산의 상세 머리와 같은 값이다
+    const detail = await getAsset(usCtx, mine.id)
+    expect([detail.manager, detail.managerPending]).toEqual([byId.get(mine.id)!.manager, byId.get(mine.id)!.managerPending])
+    // 사용자 이름은 공개 범위를 따른다 — 일반 사용자에게 숨김(칸 없음)
+    expect('holderName' in byId.get(mine.id)!).toBe(false)
+  })
+
+  it('월간 자산 현황의 관리 책임자는 그달 말일 시점 — 이관 확인 이력으로 되살린다(이관 대기는 넣지 않는다)', async () => {
+    await assignAssetManager(su, { assetId: mine.id, personId: mgr.id, reason: '대기만' })
+    const pendingOnly = await listAssetsAsOf(su, new Date(Date.now() + 60_000))
+    expect(pendingOnly.find((a) => a.id === mine.id)!.managerId).toBeNull()
+    await confirmAssetManager(mgCtx, { assetId: mine.id })
+    const cutoff = new Date(Date.now() + 1)
+    await new Promise((r) => setTimeout(r, 5))
+    // 기준 시각 뒤에 다른 사람에게 넘어가도 그달 파일은 그때의 관리 책임자다
+    const other2 = await prisma.person.create({ data: { email: `${tag}-p2@example.com`, name: '다음사람' }, select: { id: true } })
+    await account(`${tag}-p2`, 'USER', other2.id)
+    await assignAssetManager(su, { assetId: mine.id, personId: other2.id, reason: '넘김' })
+    await confirmAssetManager(await ctxOf(`${tag}-p2`, other2.id), { assetId: mine.id })
+    expect((await listAssetsAsOf(su, cutoff)).find((a) => a.id === mine.id)!.managerId).toBe(mgr.id)
+    expect((await listAssetsAsOf(su, new Date(Date.now() + 60_000))).find((a) => a.id === mine.id)!.managerId).toBe(other2.id)
   })
 })
 
