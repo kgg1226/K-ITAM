@@ -83,11 +83,11 @@ export default function PasswordPage() {
 
         {wait.left > 0 ? <p role="alert">{authText.tooMany(wait.left)}</p> : error && <p role="alert">{error}</p>}
         {changed ? (
-          <button type="button" onClick={finish} disabled={busy}>
+          <button type="button" className="btn btn--primary" onClick={finish} disabled={busy}>
             {busy ? '처리 중' : '마무리하고 들어가기'}
           </button>
         ) : (
-          <button type="submit" disabled={busy || wait.left > 0}>
+          <button type="submit" className="btn btn--primary" disabled={busy || wait.left > 0}>
             {busy ? '변경 중' : wait.left > 0 ? authText.waitButton(wait.left) : '변경'}
           </button>
         )}
