@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
+import { zCurrency, zMoney } from '@/core/http/zod'
 import { createSoftware, listSoftware } from '../service'
 
 const SwType = z.enum(['SAAS', 'INTERNAL', 'PACKAGE'])
@@ -11,6 +12,13 @@ const CreateInput = z.object({
   type: SwType,
   note: z.string().trim().max(2000).nullable(),
   companyWide: z.boolean().optional(),
+  // 기본 플랜의 좌석 상한 · 단가(리뷰 R-38, 03-decisions 13-123) — 칸 규칙은 플랜 추가와 같다(plans.ts)
+  defaultPlan: z.object({
+    seatTotal: z.number().int().min(0).max(1_000_000).nullable(),
+    unitPrice: zMoney.nullable(),
+    unitPriceMonths: z.number().int().min(1).max(120).nullable().optional(),
+    currency: zCurrency.nullable(),
+  }).optional(),
 })
 
 // 질의도 검증한다. 걸러내지 않으면 엉뚱한 값이 Prisma 까지 내려가 500 이 된다.

@@ -23,6 +23,11 @@ export type PlanDto = {
   unitPriceMonths?: number | null
   currency: string | null
   order: number
+  /**
+   * 기본 플랜인가(02-data-model `license_plan.isDefault`, 03-decisions 13-123, 리뷰 R-38) — 소프트웨어 등록 · 수정 칸이 이 플랜의 상한 · 단가를
+   * 보이고, 플랜을 처음 더할 때 "기본 플랜의 계정을 옮길까요?" 를 묻는다
+   */
+  isDefault: boolean
   /** consumesSeat 가 켜진 활성 계정 수. 상한과 견주는 숫자다. */
   used?: number
   /**
@@ -376,7 +381,12 @@ export type PersonLicensesDto = {
   /** 라이선스 부여 묶음 — `software` 수정이고 재직일 때만. 그 직무의 기본이 미리 골라져 있다 */
   grant: null | {
     /** `used` · `seatTotal` 은 좌석이 보일 때만 — 좌석 초과 경고 상자가 "n석을 모두 쓰고 있습니다 … n+1 / n" 을 적는다(03-decisions 13-65) */
-    software: { id: string; name: string; plans: { id: string; name: string; free: number | null; used?: number; seatTotal?: number | null }[] }[]
+    software: {
+      id: string
+      name: string
+      /** 단가(`unitPrice` · `unitPriceMonths` · `currency`)는 `software.planPrice` 가 보일 때만 — 경고 상자의 비용 문장(13-88, 리뷰 R-38) */
+      plans: { id: string; name: string; free: number | null; used?: number; seatTotal?: number | null; unitPrice?: string | null; unitPriceMonths?: number | null; currency?: string | null; isDefault: boolean }[]
+    }[]
     /** 소프트웨어 id → 플랜 id(없으면 '') — 직무 기본 */
     defaults: Record<string, string>
     hasAccountIn: string[]
@@ -402,4 +412,31 @@ export type AccountExportRowDto = {
   status: AccountStatus
   /** 'YYYY-MM-DD'(한국 날짜) */
   createdOn: string
+}
+
+/** 플랜 한 달의 셈 재료(13-121 · 13-125) — 상한 · 쓰는 좌석 · 단가 · 단가 기준 · 통화. 원화는 없다 */
+export type PlanMonthBasisDto = {
+  seatCap: number | null
+  seatsUsed: number
+  unitPrice: string | null
+  unitPriceMonths: number | null
+  currency: string | null
+}
+
+/** 플랜 하나의 비용 재료 — 지금 값과 기간 안의 달별 줄(`plan_seat_month`) */
+export type PlanCostBasisDto = {
+  planId: string
+  softwareId: string
+  softwareName: string
+  planName: string
+  isDefault: boolean
+  /** 지금 값 — 이번 달 · 앞으로의 달에 쓴다(03-flows 13 "플랜 단가로 세는 비용") */
+  live: PlanMonthBasisDto
+  /** 지난 달 줄 — 그 달에 남긴 값(13-121). 줄이 없는 달은 계약으로 센다 */
+  months: ReadonlyMap<string, PlanMonthBasisDto>
+  /**
+   * 화면에 플랜 이름(`software.plan`) · 셀 좌석(`software.seats`) · 단가(`software.planPrice`)를 보일지 — 이 모듈이 판정해 담는다(07-permissions,
+   * `listSeatFacts` 의 `show` 와 같은 꼴). 비용(곱)을 보일지는 `cost.amount` 로 cost 가 정한다. 내보내기는 공개 범위 밖이라 쓰지 않는다
+   */
+  show: { name: boolean; seats: boolean; price: boolean }
 }

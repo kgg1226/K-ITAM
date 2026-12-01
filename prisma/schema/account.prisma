@@ -21,6 +21,7 @@ model Software {
 
   plans          LicensePlan[]
   accounts       SoftwareAccount[]
+  planSeatMonths PlanSeatMonth[]
   targets        ContractTarget[]
   requests       AccountRequest[]
   jobDefaults    JobDefaultPlan[]
@@ -49,6 +50,9 @@ model LicensePlan {
   /// ISO 4217 세 자리
   currency        String?
   order           Int      @default(0)
+  /// 기본 플랜(02-data-model, 03-decisions 13-123) — 플랜을 따로 두지 않는 소프트웨어도 상한 · 단가를 가지도록 소프트웨어마다 하나.
+  /// 부분 유니크 license_plan_one_default(마이그레이션 20261201120000_plan_seat_month — Prisma 로 적을 수 없어 SQL 로 둔다).
+  isDefault       Boolean  @default(false) @map("is_default")
   version         Int      @default(0)
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
@@ -62,6 +66,8 @@ model LicensePlan {
   /// 이 플랜을 직무 기본으로 쓰는 줄. 가리키는 직무가 있으면 플랜을 지울 수 없다(02-data-model job_default_plan).
   jobDefaults     JobDefaultPlan[]
   requests        AccountRequest[]
+  /// 달별 좌석 · 단가(13-121). 지난 달 줄이 있으면 플랜을 지울 수 없다(Restrict) — 이미 센 비용이 사라지지 않게
+  seatMonths      PlanSeatMonth[]
 
   @@unique([softwareId, name])
   // 계정이 "같은 소프트웨어의" 플랜만 가리키도록 복합 외래키를 받쳐 주는 유니크.
@@ -222,4 +228,32 @@ enum AccountRequestStatus {
   DONE
   REJECTED
   CANCELLED
+}
+
+/// 플랜의 달별 좌석 · 단가(02-data-model "plan_seat_month", 03-decisions 13-121 · 13-125 · 13-126, 리뷰 R-38).
+/// 단가 플랜의 지난 달 비용이 오늘의 할당으로 바뀌지 않게 달마다 남긴다. 좌석 · 단가 · 상한을 바꾸는 account 의 함수가 같은 트랜잭션에서
+/// 그 달 줄을 고쳐 쓰고, 변화 없는 달은 작업 plan-seat-month 가 만든다. **원화를 적지 않는다** — cost 가 읽을 때 그 달 1일 기준 환율로 센다.
+/// 지우지 않는다(보관 — cost_accrual 과 같다).
+model PlanSeatMonth {
+  id              String   @id @default(uuid()) @db.Uuid
+  planId          String   @map("plan_id") @db.Uuid
+  softwareId      String   @map("software_id") @db.Uuid
+  /// YYYY-MM(한국 달)
+  period          String
+  /// 그 달의 좌석 상한 — null 이면 상한 없음
+  seatCap         Int?     @map("seat_cap")
+  /// 그 달에 좌석을 쓰는 활성 계정 수(consumesSeat · ACTIVE) — 그 달의 마지막 값
+  seatsUsed       Int      @map("seats_used")
+  unitPrice       Decimal? @map("unit_price") @db.Decimal(14, 2)
+  unitPriceMonths Int?     @map("unit_price_months")
+  currency        String?
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  plan     LicensePlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  software Software    @relation(fields: [softwareId], references: [id], onDelete: Restrict)
+
+  @@unique([planId, period])
+  @@index([softwareId, period])
+  @@map("plan_seat_month")
 }

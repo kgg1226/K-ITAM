@@ -471,8 +471,10 @@ export async function createInstantExport(
       if (sw.plans.length === 0) {
         return [{ ...base, plan: null, used: null, cap: null, users: null, renewOn: renewals?.bySoftware.get(sw.id) ?? null }]
       }
+      // 기본 플랜 하나뿐이면 플랜 열은 빈 칸(03-decisions 13-127) — 좌석 · 이용자는 그대로 적는다
+      const solo = sw.plans.length === 1 && sw.plans[0]!.isDefault
       return sw.plans.map((p) => ({
-        ...base, plan: p.name ?? null, used: p.used ?? null, cap: p.seatTotal ?? null, users: p.members ?? null,
+        ...base, plan: solo ? '' : p.name ?? null, used: p.used ?? null, cap: p.seatTotal ?? null, users: p.members ?? null,
         renewOn: renewals?.byPlan.get(p.id) ?? null,
       }))
     })

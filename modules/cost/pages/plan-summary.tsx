@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { dayClass, daysLeftText } from '@/core/domain/day'
-import { amount } from '@/core/domain/money-view'
+import { amount, won } from '@/core/domain/money-view'
 import { PRICE_BASIS_DEFAULT, monthlyUnitPrice } from '@/core/domain/plan-price'
 import { seatClass, seatWidth } from '@/core/domain/seat'
 import { showDate } from '@/core/ui/date'
@@ -19,14 +19,14 @@ import { ko } from '../locales/ko'
  * - 칸은 받은 값이 있을 때만 그린다: 좌석은 `software.seats`, 좌석당 월 단가는 `software.planPrice`(`showPrice`),
  *   계약은 `cost` 조회(`renewals` 가 `null` 이 아닐 때). 숨긴 칸은 열째 빠진다.
  * - 좌석당 월 단가 = 단가 ÷ 단가 기준(`core/domain/plan-price.ts` — 플랜 칸의 "월로 환산" 과 같은 함수). R-38 까지 참고값이다.
- *   **"월 비용" 칸은 R-38 이 넣는다**(05-questions R37-1).
+ *   **"월 환산" 칸**(플랜 단가로 센 이번 달 비용 — 05-questions R37-1, 리뷰 R-38)은 `costs` 가 있을 때만. "월 비용" 은 쓰지 않는 말이다(06-glossary).
  * - 좁으면(표 너비 34rem 아래) 줄마다 카드로 쌓는다 — 머리 줄을 숨기고 칸마다 `data-label` 을 이름으로 붙인다
  *   (Modern Web Guidance "responsive-table"). 가로로 밀지 않으므로 ⋯ 메뉴가 잘리지 않는다.
  */
 /** 플랜 줄 끝 ⋯ 단추의 id — 그 메뉴가 연 칸(플랜 수정 · 삭제)이 닫히면 초점이 이 단추로 돌아온다(`side-panel.tsx`) */
 export const planMoreId = (planId: string) => `plan-more-${planId}`
 
-export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref, moreOf }: {
+export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref, moreOf, costs = null, unpricedCovered = [] }: {
   plans: PlanDto[]
   /** 플랜별 갱신일 — `cost` 조회가 없으면 `null`(계약 칸을 그리지 않는다) */
   renewals: PlanRenewalDto[] | null
@@ -38,6 +38,13 @@ export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref
   chipHref: (chip: string) => string
   /** 줄 끝 ⋯ 의 항목(플랜 수정 · 삭제 · 이 플랜의 계약 추가) — 없으면 그 칸을 그리지 않는다 */
   moreOf: (plan: PlanDto) => MoreItem[]
+  /**
+   * 플랜 단가로 센 이번 달 비용(03-flows 13, 리뷰 R-38) — `cost.amount` 가 없으면 `null`(월 환산 칸을 그리지 않는다).
+   * 단가 플랜만 들어 있다 — 없는 플랜은 "계약으로 셈"
+   */
+  costs?: Record<string, { seats?: number; unitMonthly?: string; currency: string; krw: string | null }> | null
+  /** 단가 플랜과 함께 소프트웨어 전체 계약에 덮인 단가 없는 플랜(13-122) — 표 아래 경고 */
+  unpricedCovered?: readonly string[]
 }) {
   const showSeats = plans.some((p) => p.seatTotal !== undefined)
   const renewOf = new Map((renewals ?? []).map((r) => [r.planId, r]))
@@ -54,6 +61,7 @@ export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref
       </th>
       {showSeats && <td data-label={ko.colSeatsUsed}><span className="num">{n}</span></td>}
       {showPrice && <td data-label={ko.colUnitMonthly} className="num">—</td>}
+      {costs && <td data-label={ko.colPlanCost} className="num">—</td>}
       {renewals && <td data-label={ko.contractTitle}>—</td>}
       {showMore && <td className="plan-summary__more" />}
     </tr>
@@ -68,6 +76,7 @@ export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref
             <th scope="col">{ko.colPlanShort}</th>
             {showSeats && <th scope="col">{ko.colSeatsUsed}</th>}
             {showPrice && <th scope="col" className="num">{ko.colUnitMonthly}</th>}
+            {costs && <th scope="col" className="num">{ko.colPlanCost}</th>}
             {renewals && <th scope="col">{ko.contractTitle}</th>}
             {showMore && <th scope="col"><span className="sr-only">{ko.planMoreCol}</span></th>}
           </tr>
@@ -105,6 +114,20 @@ export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref
                     {monthly === null ? '—' : Number(monthly) === 0 ? ko.planFree : amount(monthly, p.currency)}
                   </td>
                 )}
+                {costs && (
+                  // 월 환산(03-flows 13) — 단가 플랜은 "좌석 n석 × 월 x" 와 그 곱, 단가 없는 플랜은 "계약으로 셈"
+                  <td data-label={ko.colPlanCost} className="num">
+                    {costs[p.id] ? (
+                      <>
+                        {costs[p.id]!.krw === null ? <span className="tag tag--warn">{ko.noFx}</span> : <b>{won(costs[p.id]!.krw!)}</b>}
+                        {/* 셀 좌석 · 단가가 둘 다 보일 때만 온다(07-permissions) */}
+                        {costs[p.id]!.seats !== undefined && costs[p.id]!.unitMonthly !== undefined && (
+                          <small className="plan-summary__cost">{ko.planSeatsNote(costs[p.id]!.seats!, amount(costs[p.id]!.unitMonthly!, costs[p.id]!.currency))}</small>
+                        )}
+                      </>
+                    ) : <span className="plan-summary__note">{ko.planByContract}</span>}
+                  </td>
+                )}
                 {renewals && (
                   <td data-label={ko.contractTitle}>
                     <span className={`tag${r?.from ? ' tag--ok' : ' tag--quiet'}`}>{r?.from ? ko.planContractYes : ko.planRenewNone}</span>
@@ -133,6 +156,10 @@ export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref
           {counts.shared > 0 && extra(CHIP_SHARED, ko.sharedTitle, null, counts.shared)}
         </tbody>
       </table>
+      {/* 단가 플랜과 단가 없는 플랜을 한 계약이 덮으면 단가 없는 플랜의 비용이 빠진다(13-122) — 계약 탭과 같은 경고 */}
+      {costs && unpricedCovered.length > 0 && (
+        <p className="field-warn" role="note">{ko.planMixedWarn(unpricedCovered.join(' · '))}</p>
+      )}
     </div>
   )
 }

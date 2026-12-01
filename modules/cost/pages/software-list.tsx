@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canManageAccount, canSeeField } from '@/core/domain/auth/policy'
 import { dayClass, daysLeftText } from '@/core/domain/day'
-import { getAssignChoices, listSoftware, managerFilterOf, type SoftwareType } from '@/modules/account/reads'
+import { canSeePlanPrice, getAssignChoices, listSoftware, managerFilterOf, type SoftwareType } from '@/modules/account/reads'
 import { uuidOrUndefined } from '@/core/http/page-guard'
 import { AssignBlock, SoftwareNew } from '@/modules/account/ui'
 import { getTargetCosts } from '../service'
@@ -169,7 +169,7 @@ export default async function SoftwareListPage(props: {
       />
 
       {/* 등록은 별도 화면을 만들지 않고 머리 아래에서 연다 — screens.md 의 화면 수. 주 버튼이 `?new=1` 로 연다(S-2) */}
-      {canWrite && q.new === '1' && <SoftwareNew closeHref={withQuery(listPath, { ...q, new: undefined })} />}
+      {canWrite && q.new === '1' && <SoftwareNew closeHref={withQuery(listPath, { ...q, new: undefined })} showPrice={canSeePlanPrice(ctx)} />}
 
       {(showCost || seeSeats) && all.length > 0 && (
         <SummaryBand label={ko.cardsLabel}>
@@ -304,10 +304,14 @@ export default async function SoftwareListPage(props: {
                           '—'
                         )}
                       </td>
+                      {/* 기본 플랜은 이름을 숨긴다(03-decisions 13-74 · 13-123, 리뷰 R-38) — 따로 둔 플랜만 적고, 없으면 "플랜 없음" */}
                       <td className="software__plan">
-                        {s.plans.length === 0 ? ko.noPlanShort
-                          : s.plans.length === 1 ? (s.plans[0]!.name ?? '—')
-                          : ko.planMore(s.plans[0]!.name ?? '—', s.plans.length - 1)}
+                        {(() => {
+                          const named = s.plans.filter((p) => !p.isDefault)
+                          return named.length === 0 ? ko.noPlanShort
+                            : named.length === 1 ? (named[0]!.name ?? '—')
+                            : ko.planMore(named[0]!.name ?? '—', named.length - 1)
+                        })()}
                       </td>
                       {showCost && (
                         <td className="num">
@@ -358,7 +362,7 @@ export default async function SoftwareListPage(props: {
               key={assignTo.id}
               softwareId={assignTo.id}
               // 좌석 수는 보일 때만 온다 — 넘게 되면 할당 묶음이 보내기 전에 묻는다(13-65 · 13-91)
-              plans={assignTo.plans.map((p) => ({ id: p.id, name: p.name ?? '—', used: p.used, seatTotal: p.seatTotal }))}
+              plans={assignTo.plans.map((p) => ({ id: p.id, name: p.name ?? '—', used: p.used, seatTotal: p.seatTotal, unitPrice: p.unitPrice, unitPriceMonths: p.unitPriceMonths, currency: p.currency, isDefault: p.isDefault }))}
               choices={choices}
               closeHref={closeAssign}
             />

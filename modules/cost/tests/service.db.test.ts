@@ -712,7 +712,8 @@ describe('플랜만 덮는 계약 — contract_target.planId (03-flows 13 "플�
     })
     await expect(deletePlan(admin, full.id)).rejects.toThrow(Conflict)
     expect(await prisma.licensePlan.count({ where: { id: full.id } })).toBe(1)
-    expect(await prisma.changeLog.count({ where: { type: 'PLAN_DELETE' } })).toBe(0)
+    // 그 플랜의 삭제 기록만 센다 — 첫 플랜을 더할 때 빈 기본 플랜을 걷은 기록(리뷰 R-38, 13-123)은 다른 줄이다
+    expect(await prisma.changeLog.count({ where: { type: 'PLAN_DELETE', entityId: full.id } })).toBe(0)
   })
 })
 

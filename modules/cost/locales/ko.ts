@@ -145,6 +145,18 @@ export const ko = {
   costTitle: '비용',
   /** 비용·계약 요약 띠의 이름(13-63, 리뷰 R-47) — 고른 기간의 합 셋 */
   costTotalsLabel: '고른 기간의 합',
+  /** 플랜 단가로 세는 비용(03-flows 13, 03-decisions 13-122 ~ 13-125, 리뷰 R-38) */
+  byPlanPrice: '단가로 셈',
+  // 일부 대상 몫만 단가 플랜에 덮인 계약(13-128) — 남은 몫(자산 · 다른 소프트웨어)을 적는다
+  byPlanPricePart: '일부 단가로 셈',
+  planBasisLabel: '단가 기준',
+  planSeatsNote: (seats: number, unit: string) => `좌석 ${seats}석 × 월 ${unit}`,
+  noFx: '환율 없음',
+  // 칸 이름은 "월 환산" — "월 비용" 은 쓰지 않는 말이다(06-glossary)
+  colPlanCost: '월 환산',
+  planByContract: '계약으로 셈',
+  planCompare: (contract: string, plan: string, diff: string) => `계약 ${contract} · 단가로 센 값 ${plan} · 차이 ${diff}`,
+  planMixedWarn: (names: string) => `단가 없는 플랜(${names})의 비용이 빠집니다 — 플랜마다 계약을 나누거나 단가를 넣으십시오.`,
   /** 계약 상세의 정보 상자 · 합계 띠 이름(13-63 원칙 ④, 리뷰 R-47) */
   contractInfoLabel: '계약 정보',
   contractSumsLabel: '이 계약의 합계',
@@ -233,6 +245,8 @@ export const ko = {
     monthTitle: '이번 달에 셀 비용',
     monthCols: { software: '소프트웨어', period: '계약 기간', amount: '계약 금액', months: '개월 수', share: '이달 분' },
     monthMonthly: '월간',
+    /** 플랜 단가 줄의 계약 기간 칸(13-124) */
+    monthPlanBasis: '단가 기준',
     monthSum: (w: string) => `이번 달에 걸친 계약의 (금액 ÷ 계약 개월 수) 합 = ${w}`,
     monthMore: (n: number) => `외 ${n}건 — 비용 화면에서`,
     perMonth: '/월',

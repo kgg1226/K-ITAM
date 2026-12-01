@@ -6,7 +6,7 @@ import { seatOverAfter } from '@/core/domain/seat'
 import { planEditHref } from '@/core/ui/links'
 import { ko } from '../locales/ko'
 import { sendAssign } from './assign-send'
-import { SeatOverBox, useSeatAsk, type SeatOverLine } from './seat-over-box'
+import { SeatOverBox, seatOverCost, useSeatAsk, type PlanPriceOpt, type SeatOverLine } from './seat-over-box'
 
 /**
  * `free` — 빈 좌석(좌석이 보이고 상한이 있을 때만, 단계 U-8). `used` · `seatTotal` — 좌석이 보일 때만 오는 수이고,
@@ -15,13 +15,17 @@ import { SeatOverBox, useSeatAsk, type SeatOverLine } from './seat-over-box'
 type SoftwareOpt = {
   id: string
   name: string
-  plans: { id: string; name: string; free?: number | null; used?: number; seatTotal?: number | null }[]
+  plans: ({ id: string; name: string; free?: number | null; used?: number; seatTotal?: number | null; isDefault?: boolean } & PlanPriceOpt)[]
 }
 
-/** 선택만일 때 줄 끝 — "{플랜} 외 n · 빈 좌석 n". 플랜이 없으면 "플랜 없음" */
+/** 기본 플랜 하나뿐인 소프트웨어인가 — 플랜 이름 · 고르기를 보이지 않는다(03-decisions 13-127) */
+const soloDefault = (s: SoftwareOpt) => s.plans.length === 1 && !!s.plans[0]!.isDefault
+
+/** 선택만일 때 줄 끝 — "{플랜} 외 n · 빈 좌석 n". 플랜이 없으면 "플랜 없음", 기본 플랜 하나뿐이면 "빈 좌석 n" 만(13-127) */
 function planLabel(s: SoftwareOpt, planId: string): string {
   const plan = s.plans.find((p) => p.id === planId)
   if (!plan) return ko.noPlanOption
+  if (soloDefault(s)) return plan.free == null ? '' : ko.grantFree(plan.free)
   const name = s.plans.length > 1 ? ko.planMore(plan.name, s.plans.length - 1) : plan.name
   return plan.free == null ? name : `${name} · ${ko.grantFree(plan.free)}`
 }
@@ -113,7 +117,11 @@ export function AssignToPersonBlock({
     if (!plan || plan.used === undefined || plan.seatTotal === undefined) return []
     const over = seatOverAfter(plan.used, plan.seatTotal, usesSeat(plan.id) ? 1 : 0)
     return over
-      ? [{ key: s.id, name: `${s.name} · ${plan.name}`, ...over, fixHref: canEditPlan ? planEditHref(locale, s.id, plan.id) : undefined }]
+      ? [{
+        key: s.id, name: `${s.name} · ${plan.name}`, ...over, fixHref: canEditPlan ? planEditHref(locale, s.id, plan.id) : undefined,
+        // 단가 플랜이면 "그래도 할당하면 비용도 n석(월 x)으로 셉니다"(13-88)
+        cost: seatOverCost({ ...plan, used: plan.used, seatTotal: plan.seatTotal }, usesSeat(plan.id) ? 1 : 0),
+      }]
       : []
   })
   // 경고 상자는 누른 그 고름에만 묶는다 — 소프트웨어 · 플랜 · 좌석 칸을 바꾸면 닫힌다
@@ -218,7 +226,7 @@ export function AssignToPersonBlock({
                   {s.name}{held(s) && <span className="assign__held"> — {ko.alreadyHeld}</span>}
                 </label>
                 {defaults && s.id in defaults && !held(s) && <span className="tag tag--pending">{ko.grantDefaultTag}</span>}
-                {!held(s) && <span className="assign__plan">{planLabel(s, planFor(s))}</span>}
+                {!held(s) && planLabel(s, planFor(s)) && <span className="assign__plan">{planLabel(s, planFor(s))}</span>}
               </li>
             ) : (
               <li key={s.id}>
@@ -228,19 +236,22 @@ export function AssignToPersonBlock({
                 </label>
                 {defaults && s.id in defaults && <span className="tag tag--pending">{ko.grantDefaultTag}</span>}
                 {hasAccountIn.includes(s.id) && <span className="tag tag--quiet">{ko.hasAccount}</span>}
-                <select
-                  aria-label={`${s.name} ${ko.colPlan}`}
-                  value={picked[s.id] ?? firstPlan(s)}
-                  disabled={!(s.id in picked)}
-                  onChange={(e) => setPicked((prev) => ({ ...prev, [s.id]: e.target.value }))}
-                >
-                  <option value="">{ko.noPlanOption}</option>
-                  {s.plans.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.free == null ? p.name : `${p.name} · ${ko.grantFree(p.free)}`}
-                    </option>
-                  ))}
-                </select>
+                {/* 기본 플랜 하나뿐이면 고르기를 그리지 않고 기본 플랜으로 넣는다(13-127) */}
+                {!soloDefault(s) && (
+                  <select
+                    aria-label={`${s.name} ${ko.colPlan}`}
+                    value={picked[s.id] ?? firstPlan(s)}
+                    disabled={!(s.id in picked)}
+                    onChange={(e) => setPicked((prev) => ({ ...prev, [s.id]: e.target.value }))}
+                  >
+                    <option value="">{ko.noPlanOption}</option>
+                    {s.plans.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.free == null ? p.name : `${p.name} · ${ko.grantFree(p.free)}`}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </li>
             ))
           )}

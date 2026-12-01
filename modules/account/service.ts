@@ -30,7 +30,7 @@ import { pageRange } from '@/core/domain/page-range'
 import type {
   AccessRecordDto, AccountDto, AccountExportRowDto, AccountRequestKind, AccountRequestStatus, AccountStatus, AssignChoicesDto, AssignResultDto,
   JobDefaultChoiceDto, JobDefaultRequestsDto, JobDefaultsDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PersonLicensesDto, PlanDto, ReclaimRowDto,
-  RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareAccountPageDto, SoftwareDto, SoftwareType,
+  RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareAccountPageDto, SoftwareDto, SoftwareType, PlanCostBasisDto, PlanMonthBasisDto,
 } from './dto'
 import { fields, managerFilterOf } from './visibility'
 
@@ -115,6 +115,83 @@ async function planCounts(
   return out
 }
 
+/** 한국 달 `YYYY-MM` */
+const monthOfDay = (day: string) => day.slice(0, 7)
+
+/**
+ * **그 달의 좌석 · 단가 줄을 지금 값으로 고쳐 쓴다**(02-data-model "plan_seat_month", 03-decisions 13-121 ① · 13-125, 리뷰 R-38).
+ * 좌석 · 단가 · 상한을 바꾸는 함수가 **같은 트랜잭션 안에서** 바꾼 뒤에 부른다(절대 규칙 6) — 지난 달 줄은 건드리지 않는다.
+ * 줄을 갖는 것은 단가가 있는 플랜 · 이 달 줄이 이미 있는 플랜이다(단가를 지운 달은 그 달 줄이 "단가 없음" 으로 남는다).
+ * 쓰는 좌석은 `consumesSeat` 인 활성 계정 수 — 좌석 바 · 좌석 초과와 같은 수다(`planCounts`). 원화는 적지 않는다(13-125).
+ */
+async function recordPlanMonths(
+  tx: Prisma.TransactionClient,
+  planIds: readonly (string | null | undefined)[],
+  day = kstToday(),
+): Promise<void> {
+  const ids = [...new Set(planIds.filter((x): x is string => !!x))]
+  if (ids.length === 0) return
+  const period = monthOfDay(day)
+  const [plans, used, existing] = await Promise.all([
+    tx.licensePlan.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, softwareId: true, seatTotal: true, unitPrice: true, unitPriceMonths: true, currency: true },
+    }),
+    tx.softwareAccount.groupBy({
+      by: ['planId'], where: { planId: { in: ids }, status: 'ACTIVE', consumesSeat: true }, _count: { _all: true },
+    }),
+    tx.planSeatMonth.findMany({ where: { planId: { in: ids }, period }, select: { planId: true } }),
+  ])
+  const usedOf = new Map(used.map((u) => [u.planId, u._count._all]))
+  const has = new Set(existing.map((r) => r.planId))
+  for (const p of plans) {
+    if (p.unitPrice === null && !has.has(p.id)) continue
+    const values = {
+      seatCap: p.seatTotal, seatsUsed: usedOf.get(p.id) ?? 0,
+      unitPrice: p.unitPrice, unitPriceMonths: p.unitPriceMonths, currency: p.currency,
+    }
+    await tx.planSeatMonth.upsert({
+      where: { planId_period: { planId: p.id, period } },
+      create: { planId: p.id, softwareId: p.softwareId, period, ...values },
+      update: values,
+    })
+  }
+}
+
+/**
+ * 작업 `plan-seat-month`(05-operations, 03-decisions 13-126) — **이 달 줄이 없는 단가 플랜**에 줄을 만든다. 값은 그 플랜의 가장 최근
+ * 줄(지난 달)을 옮기고, 지난 줄이 없으면 지금 값이다. 이미 있으면 둔다 — 그 달에 바꾼 트랜잭션이 먼저 만든 줄을 덮지 않는다.
+ * 매일 00:10(한국 시각) 돌아 놓친 날을 채운다. 같은 날 두 번 돌아도 한 줄이다(`(planId, period)` 유니크 · 없을 때만 만든다).
+ *
+ * @returns 만든 줄 수
+ */
+export async function runPlanSeatMonth(now = new Date()): Promise<{ created: number; period: string }> {
+  const period = monthOfDay(kstToday(now))
+  const plans = await prisma.licensePlan.findMany({
+    where: { unitPrice: { not: null }, seatMonths: { none: { period } } },
+    select: { id: true },
+  })
+  let created = 0
+  for (const { id } of plans) {
+    created += await prisma.$transaction(async (tx) => {
+      if (await tx.planSeatMonth.findUnique({ where: { planId_period: { planId: id, period } } })) return 0
+      const last = await tx.planSeatMonth.findFirst({ where: { planId: id, period: { lt: period } }, orderBy: { period: 'desc' } })
+      if (!last) {
+        await recordPlanMonths(tx, [id], `${period}-01`)
+        return 1
+      }
+      await tx.planSeatMonth.create({
+        data: {
+          planId: id, softwareId: last.softwareId, period, seatCap: last.seatCap, seatsUsed: last.seatsUsed,
+          unitPrice: last.unitPrice, unitPriceMonths: last.unitPriceMonths, currency: last.currency,
+        },
+      })
+      return 1
+    })
+  }
+  return { created, period }
+}
+
 /** 상한이 없는 플랜은 넘길 수가 없다. 0 을 돌려준다. */
 function overOf(seatTotal: number | null, used: number): number {
   return seatTotal === null ? 0 : Math.max(0, used - seatTotal)
@@ -138,6 +215,7 @@ function toPlanDto(
     ...(canSeeField(ctx, fields.planPrice) ? { unitPrice: money(p.unitPrice), unitPriceMonths: p.unitPriceMonths } : {}),
     currency: p.currency,
     order: p.order,
+    isDefault: p.isDefault,
   }
 }
 
@@ -201,7 +279,8 @@ export async function listSoftwareHits(ctx: Ctx, q: string, limit: number): Prom
   const ci = { contains: q, mode: 'insensitive' as const }
   const rows = await prisma.software.findMany({
     where: { OR: [{ name: ci }, { vendor: ci }] },
-    select: { id: true, name: true, vendor: true, _count: { select: { plans: true } } },
+    // 플랜 수에 기본 플랜은 세지 않는다(03-decisions 13-123 — 플랜을 따로 두지 않은 소프트웨어는 "플랜 0개")
+    select: { id: true, name: true, vendor: true, _count: { select: { plans: { where: { isDefault: false } } } } },
     orderBy: { name: 'asc' },
     take: limit,
   })
@@ -311,7 +390,15 @@ export type SoftwareInput = {
   note: string | null
   /** 전사 공통(02-data-model software.companyWide, 단계 U-8). 비우면 끔 */
   companyWide?: boolean
+  /**
+   * 기본 플랜의 좌석 상한 · 단가(02-data-model license_plan.isDefault, 03-decisions 13-123, 리뷰 R-38) — 만들 때만. 비우면 상한 · 단가 없음.
+   * 단가를 실으면 플랜 단가 쓰기 권한(`software.planPrice`)이 있어야 한다 — 플랜 추가와 같다
+   */
+  defaultPlan?: { seatTotal: number | null; unitPrice: string | null; unitPriceMonths?: number | null; currency: string | null }
 }
+
+/** 기본 플랜의 이름 — 따로 정하지 않는다(03-decisions 13-123). 플랜 요약 표 · 계정 표에 이 글자로 보인다 */
+export const DEFAULT_PLAN_NAME = '기본 플랜'
 
 function isUnique(e: unknown): boolean {
   return e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002'
@@ -321,6 +408,10 @@ export async function createSoftware(ctx: Ctx, input: SoftwareInput): Promise<{ 
   requireManage(ctx)
   const name = input.name.trim()
   if (!name) throw new Invalid('이름을 입력해야 합니다.')
+  const dp = input.defaultPlan ?? { seatTotal: null, unitPrice: null, unitPriceMonths: null, currency: null }
+  requirePlanPriceWrite(ctx, dp.unitPrice != null || dp.unitPriceMonths != null || dp.currency != null)
+  const unitPriceMonths = priceMonthsOf(dp.unitPrice, dp.unitPriceMonths)
+  assertPlan({ ...dp, unitPriceMonths })
 
   try {
     return await prisma.$transaction(async (tx) => {
@@ -331,6 +422,18 @@ export async function createSoftware(ctx: Ctx, input: SoftwareInput): Promise<{ 
         entity: 'software', entityId: row.id, type: 'SW_CREATE',
         label: row.name, action: 'CREATE', after: row,
       })
+      // 기본 플랜 — 소프트웨어마다 하나, 저절로(13-123). 단가가 있으면 이 달 줄(13-121 ①)
+      const plan = await tx.licensePlan.create({
+        data: {
+          softwareId: row.id, name: DEFAULT_PLAN_NAME, isDefault: true,
+          seatTotal: dp.seatTotal, unitPrice: dp.unitPrice, unitPriceMonths, currency: dp.currency,
+        },
+      })
+      await writeChangeLog(tx, ctx, {
+        entity: 'license_plan', entityId: plan.id, type: 'PLAN_CREATE',
+        label: `${row.name} · ${plan.name}`, action: 'CREATE', after: plan,
+      })
+      await recordPlanMonths(tx, [plan.id])
       return { id: row.id }
     })
   } catch (e) {
@@ -383,13 +486,19 @@ export async function deleteSoftware(ctx: Ctx, id: string): Promise<void> {
     const before = await tx.software.findUnique({ where: { id } })
     if (!before) throw new NotFound(id)
 
-    // 딸린 것이 있으면 막는다. DB 도 막지만 메시지가 없다.
-    const plans = await tx.licensePlan.count({ where: { softwareId: id } })
+    // 딸린 것이 있으면 막는다. DB 도 막지만 메시지가 없다. 기본 플랜은 세지 않는다 — 계정이 없으면 함께 지운다(13-123)
+    const plans = await tx.licensePlan.count({ where: { softwareId: id, isDefault: false } })
     if (plans > 0) throw new Conflict(`플랜이 ${plans}개 있어 지울 수 없습니다.`)
     const accounts = await tx.softwareAccount.count({ where: { softwareId: id } })
     if (accounts > 0) throw new Conflict(`계정이 ${accounts}개 있어 지울 수 없습니다.`)
     const targets = await tx.contractTarget.count({ where: { softwareId: id } })
     if (targets > 0) throw new Conflict(`계약 대상으로 걸려 있어 지울 수 없습니다.`)
+    // 기본 플랜의 달별 비용 기록 — 지난 달 줄이 있으면 막는다(13-121 ③), 이 달 줄만 있으면 함께 지운다
+    const period = monthOfDay(kstToday())
+    const past = await tx.planSeatMonth.count({ where: { softwareId: id, period: { lt: period } } })
+    if (past > 0) throw new Conflict('이 소프트웨어의 달별 비용 기록이 있어 지울 수 없습니다.')
+    await tx.planSeatMonth.deleteMany({ where: { softwareId: id } })
+    await tx.licensePlan.deleteMany({ where: { softwareId: id, isDefault: true } })
 
     await tx.software.delete({ where: { id } })
     await writeChangeLog(tx, ctx, {
@@ -414,6 +523,11 @@ export type PlanInput = {
   unitPriceMonths?: number | null
   currency: string | null
   order?: number
+  /**
+   * 기본 플랜의 계정을 이 플랜으로 옮긴다(03-decisions 13-123, screens "플랜을 처음 더하면 … 옮길까요?"). 옮긴 뒤 기본 플랜이 비고
+   * 지난 달 비용 기록이 없으면 기본 플랜을 지운다. 만들 때만 쓴다
+   */
+  moveDefaultAccounts?: boolean
 }
 
 /** 저장할 단가 기준 — 단가가 없으면 없고, 있으면 보낸 값 · 지금 값 · 월(1) 순서다. 단가와 짝이다(CHECK). */
@@ -449,6 +563,41 @@ function requirePlanPriceWrite(ctx: Ctx, writesPrice: boolean) {
   if (writesPrice && !canSeeField(ctx, fields.planPrice)) throw new Forbidden()
 }
 
+/**
+ * 이름 있는 플랜을 더할 때 기본 플랜을 걷는다(03-decisions 13-123). `move` 면 기본 플랜의 계정을 새 플랜으로 옮긴다 — 계정마다 `ACCOUNT_UPDATE`
+ * 한 줄(플랜을 바꾼 것과 같다). 그 뒤 기본 플랜이 비고 지난 달 비용 기록이 없으면 지운다(`PLAN_DELETE`) — 빈 "기본 플랜" 줄이 플랜 요약 표에 남지 않게.
+ * 지난 달 기록이 있으면 남긴다(13-121 ③). 남은 기본 플랜의 id 를 돌려준다(이 달 줄을 고쳐 쓰게).
+ */
+async function retireDefaultPlan(
+  tx: Prisma.TransactionClient, ctx: Ctx, softwareId: string, toPlanId: string, label: string, move: boolean,
+): Promise<{ defaultPlanId: string | null }> {
+  const def = await tx.licensePlan.findFirst({ where: { softwareId, isDefault: true }, include: { software: { select: { name: true } } } })
+  if (!def || def.id === toPlanId) return { defaultPlanId: null }
+  const accounts = move ? await tx.softwareAccount.findMany({ where: { planId: def.id } }) : []
+  for (const a of accounts) {
+    await tx.softwareAccount.update({ where: { id: a.id }, data: { planId: toPlanId, version: { increment: 1 } } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'software_account', entityId: a.id, type: 'ACCOUNT_UPDATE',
+      label, action: 'UPDATE', before: { planId: a.planId }, after: { planId: toPlanId },
+    })
+  }
+  const period = monthOfDay(kstToday())
+  const [left, past] = await Promise.all([
+    tx.softwareAccount.count({ where: { planId: def.id } }),
+    tx.planSeatMonth.count({ where: { planId: def.id, period: { lt: period } } }),
+  ])
+  if (left > 0 || past > 0) return { defaultPlanId: def.id }
+  await tx.planSeatMonth.deleteMany({ where: { planId: def.id, period } })
+  // 직무 기본 라이선스 · 요청이 가리키면 외래 키가 막는다 — 그때는 남긴다(지우지 못하는 것이 잃는 것보다 낫다)
+  const refs = await Promise.all([tx.jobDefaultPlan.count({ where: { planId: def.id } }), tx.accountRequest.count({ where: { planId: def.id } })])
+  if (refs[0] + refs[1] > 0) return { defaultPlanId: def.id }
+  await tx.licensePlan.delete({ where: { id: def.id } })
+  await writeChangeLog(tx, ctx, {
+    entity: 'license_plan', entityId: def.id, type: 'PLAN_DELETE', label: `${def.software.name} · ${def.name}`, action: 'DELETE', before: def,
+  })
+  return { defaultPlanId: null }
+}
+
 export async function createPlan(ctx: Ctx, input: PlanInput): Promise<{ id: string }> {
   requireManage(ctx)
   // 만들 때는 api 가 단가 · 통화 칸을 요구한다 — 빈 값(`null`)은 "단가 없음" 이라 숨김인 사람도 보낼 수 있다. 값이 있으면 쓰기다
@@ -477,6 +626,11 @@ export async function createPlan(ctx: Ctx, input: PlanInput): Promise<{ id: stri
         entity: 'license_plan', entityId: row.id, type: 'PLAN_CREATE',
         label: `${sw.name} · ${row.name}`, action: 'CREATE', after: row,
       })
+      // 이름 있는 플랜을 더하면 기본 플랜을 걷는다(03-decisions 13-123, screens "플랜을 처음 더하면 … 옮길까요?") — 옮기기를 고르면
+      // 계정을 이 플랜으로 옮기고, 기본 플랜이 비고 지난 달 비용 기록이 없으면 지운다. 계정이 남으면(옮기지 않음) 기본 플랜도 남는다
+      const moved = await retireDefaultPlan(tx, ctx, input.softwareId, row.id, `${sw.name} · ${row.name}`, input.moveDefaultAccounts ?? false)
+      // 단가 플랜이면 이 달 줄(13-121 ①). 기본 플랜이 남았으면 그 줄도 고쳐 쓴다
+      await recordPlanMonths(tx, [row.id, moved.defaultPlanId])
       return { id: row.id }
     })
   } catch (e) {
@@ -528,6 +682,8 @@ export async function updatePlan(
       if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
 
       const after = await tx.licensePlan.findUnique({ where: { id: input.id } })
+      // 상한 · 단가가 바뀌었을 수 있다 — 이 달 줄을 지금 값으로(13-121 ①)
+      await recordPlanMonths(tx, [input.id])
       await writeChangeLog(tx, ctx, {
         entity: 'license_plan', entityId: input.id, type: 'PLAN_UPDATE',
         label: `${before.software.name} · ${after!.name}`, action: 'UPDATE', before, after,
@@ -550,6 +706,11 @@ export async function deletePlan(ctx: Ctx, id: string): Promise<void> {
 
     const accounts = await tx.softwareAccount.count({ where: { planId: id } })
     if (accounts > 0) throw new Conflict(`이 플랜을 쓰는 계정이 ${accounts}개 있어 지울 수 없습니다.`)
+    // 달별 비용 기록(13-121 ③ — 지우지 않는 표). 지난 달 줄이 있으면 막는다 — 이미 센 비용이 사라지지 않게. 이 달 줄만 있으면 함께 지운다
+    const period = monthOfDay(kstToday())
+    const past = await tx.planSeatMonth.count({ where: { planId: id, period: { lt: period } } })
+    if (past > 0) throw new Conflict('이 플랜의 달별 비용 기록이 있어 지울 수 없습니다. 단가를 지우고 좌석을 비워 두십시오.')
+    await tx.planSeatMonth.deleteMany({ where: { planId: id, period } })
 
     // 이 플랜만 덮는 계약이 있으면 외래키(Restrict)가 막는다. 계약은 cost(층 2)의 표라 여기서 세지 않는다 —
     // 거절을 문구로만 바꾼다(02-data-model contract_target).
@@ -568,13 +729,29 @@ export async function deletePlan(ctx: Ctx, id: string): Promise<void> {
   })
 }
 
+/**
+ * 화면 · 내보내기가 플랜 이름을 읽을 때 함께 읽는 칸(03-decisions 13-127, 리뷰 R-38) — 기본 플랜인지와 그 소프트웨어의 플랜 수.
+ * `shownPlanName` 이 이 값으로 "기본 플랜 하나뿐인가" 를 판정한다.
+ */
+const PLAN_PICK = { select: { name: true, isDefault: true, software: { select: { _count: { select: { plans: true } } } } } } as const
+type PlanPick = { name: string; isDefault: boolean; software: { _count: { plans: number } } }
+
+/**
+ * 화면 · 내보내기에 적을 플랜 이름(03-decisions 13-127). **기본 플랜 하나뿐인 소프트웨어면 빈 글자** — 플랜 이름을 어디에도 보이지 않는다
+ * (화면은 빈 칸, 내보내기는 빈 열). 다른 플랜과 함께 남은 기본 플랜은 "기본 플랜" 그대로. 플랜이 없으면 `null`.
+ */
+function shownPlanName(plan: PlanPick | null | undefined): string | null {
+  if (!plan) return null
+  return plan.isDefault && plan.software._count.plans <= 1 ? '' : plan.name
+}
+
 // ── 계정 ──────────────────────────────────────────────
 // isAdmin 과 consumesSeat 는 별개 축이다. 좌석 집계는 consumesSeat 만 센다 — 03-flows 10.
 
 type AccountRow = Prisma.SoftwareAccountGetPayload<{
   include: {
     software: { select: { name: true } }
-    plan: { select: { name: true } }
+    plan: typeof PLAN_PICK
     person: { select: { name: true; status: true } }
     sharedAccountResponsible: { select: { name: true; status: true } }
     sharedAccountResponsiblePending: { select: { name: true } }
@@ -583,7 +760,7 @@ type AccountRow = Prisma.SoftwareAccountGetPayload<{
 
 const ACCOUNT_INCLUDE = {
   software: { select: { name: true } },
-  plan: { select: { name: true } },
+  plan: PLAN_PICK,
   person: { select: { name: true, status: true } },
   sharedAccountResponsible: { select: { name: true, status: true } },
   sharedAccountResponsiblePending: { select: { name: true } },
@@ -602,7 +779,7 @@ function toAccountDto(ctx: Ctx, r: AccountRow, seeAll: boolean): AccountDto {
     id: r.id, version: r.version,
     softwareId: r.softwareId, softwareName: r.software.name,
     planId: r.planId,
-    ...(canSeeField(ctx, fields.plan) ? { planName: r.plan?.name ?? null } : {}),
+    ...(canSeeField(ctx, fields.plan) ? { planName: shownPlanName(r.plan) } : {}),
     personId: r.personId, personName: r.person?.name ?? null,
     isAdmin: r.isAdmin, consumesSeat: r.consumesSeat, isShared: r.isShared,
     sharedAccountResponsibleId: r.sharedAccountResponsibleId, sharedAccountResponsibleName: r.sharedAccountResponsible?.name ?? null,
@@ -771,14 +948,14 @@ export async function listSeatHolders(ctx: Ctx, softwareId: string): Promise<Sea
   if (!canSeeField(ctx, fields.holder)) return []
   const rows = await prisma.softwareAccount.findMany({
     where: { softwareId, isShared: false, personId: { not: null }, status: { not: 'RELEASED' } },
-    select: { planId: true, plan: { select: { name: true, order: true } }, person: { select: { id: true, name: true } } },
+    select: { planId: true, plan: { select: { ...PLAN_PICK.select, order: true } }, person: { select: { id: true, name: true } } },
     orderBy: [{ plan: { order: 'asc' } }, { person: { name: 'asc' } }],
     take: 1000,
   })
   const seePlan = canSeeField(ctx, fields.plan)
   return rows.map((r) => ({
     planId: r.planId,
-    ...(seePlan ? { planName: r.plan?.name ?? null } : {}),
+    ...(seePlan ? { planName: shownPlanName(r.plan) } : {}),
     personId: r.person!.id,
     personName: r.person!.name,
   }))
@@ -788,6 +965,43 @@ export async function listSeatHolders(ctx: Ctx, softwareId: string): Promise<Sea
  * 대시보드 비용의 좌석 나누기 재료(`SeatFactsDto`). 화면에는 `cost` 가 묶은 금액만 그린다 — 카드를 그릴지는 `cost` 가
  * `cost.dashSoftware` 로 정한다(05-questions X-1). 좌석은 위 "좌석 집계" 와 같은 기준이다.
  */
+/**
+ * 플랜 단가로 세는 비용의 재료(03-flows 13 "플랜 단가로 세는 비용", 리뷰 R-38). `cost` 가 원화로 바꿔 셈한다(13-125 — 환율은 cost 의 것).
+ * 단가가 있는 플랜과 기간 안에 달별 줄이 있는 플랜만 돌려준다 — 그 밖의 플랜은 계약으로 센다. `software` 조회 권한이 있어야 한다.
+ */
+export async function listPlanCostBasis(
+  ctx: Ctx,
+  range: { from: string; to: string; softwareIds?: readonly string[] },
+): Promise<PlanCostBasisDto[]> {
+  requireRead(ctx)
+  const swWhere = range.softwareIds ? { softwareId: { in: [...range.softwareIds] } } : {}
+  const plans = await prisma.licensePlan.findMany({
+    where: { ...swWhere, OR: [{ unitPrice: { not: null } }, { seatMonths: { some: { period: { gte: range.from, lte: range.to } } } }] },
+    select: {
+      id: true, name: true, isDefault: true, softwareId: true, seatTotal: true, unitPrice: true, unitPriceMonths: true, currency: true,
+      software: { select: { name: true } },
+      seatMonths: { where: { period: { gte: range.from, lte: range.to } }, orderBy: { period: 'asc' } },
+    },
+    orderBy: [{ softwareId: 'asc' }, { order: 'asc' }, { name: 'asc' }],
+  })
+  if (plans.length === 0) return []
+  const used = await prisma.softwareAccount.groupBy({
+    by: ['planId'], where: { planId: { in: plans.map((p) => p.id) }, status: 'ACTIVE', consumesSeat: true }, _count: { _all: true },
+  })
+  const usedOf = new Map(used.map((u) => [u.planId, u._count._all]))
+  const show = { name: canSeeField(ctx, fields.plan), seats: canSeeField(ctx, fields.seats), price: canSeeField(ctx, fields.planPrice) }
+  return plans.map((p) => ({
+    planId: p.id, softwareId: p.softwareId, softwareName: p.software.name, planName: p.name, isDefault: p.isDefault, show,
+    live: {
+      seatCap: p.seatTotal, seatsUsed: usedOf.get(p.id) ?? 0,
+      unitPrice: money(p.unitPrice), unitPriceMonths: p.unitPriceMonths, currency: p.currency,
+    },
+    months: new Map(p.seatMonths.map((r) => [r.period, {
+      seatCap: r.seatCap, seatsUsed: r.seatsUsed, unitPrice: money(r.unitPrice), unitPriceMonths: r.unitPriceMonths, currency: r.currency,
+    }])),
+  }))
+}
+
 export async function listSeatFacts(ctx: Ctx): Promise<SeatFactsDto> {
   requireRead(ctx)
   const [software, seats] = await Promise.all([
@@ -829,11 +1043,12 @@ export async function listRecentSeatChanges(ctx: Ctx, limit: number): Promise<Re
   const planIds = [...new Set(facts.map((f) => f.planId).filter((x): x is string => x !== null))]
   const [software, plans, names] = await Promise.all([
     prisma.software.findMany({ where: { id: { in: swIds } }, select: { id: true, name: true, managerId: true } }),
-    prisma.licensePlan.findMany({ where: { id: { in: planIds } }, select: { id: true, name: true } }),
+    prisma.licensePlan.findMany({ where: { id: { in: planIds } }, select: { id: true, ...PLAN_PICK.select } }),
     listPersonNames(ctx, facts.map((f) => f.personId).filter((x): x is string => x !== null)),
   ])
   const sw = new Map(software.map((s) => [s.id, s]))
-  const plan = new Map(plans.map((p) => [p.id, p.name]))
+  // 기본 플랜 하나뿐이면 이름을 보이지 않는다(13-127)
+  const plan = new Map(plans.map((p) => [p.id, shownPlanName(p)]))
   return facts.map(({ r, softwareId, planId, personId, shared }) => {
     const s = softwareId ? sw.get(softwareId) : undefined
     const own = { managerId: s?.managerId ?? null }
@@ -1053,6 +1268,8 @@ async function assignAccountTx(
         }
       }
       if (row.personId) await cancelFulfilledRequests(tx, ctx, { personId: row.personId, softwareId: row.softwareId, planId: row.planId, accountId: row.id, label: sw.name })
+      // 좌석이 늘었다 — 그 플랜의 이 달 줄을 지금 값으로(13-121 ①)
+      await recordPlanMonths(tx, [input.planId])
       return { id: row.id, over: await overAfter(tx, input.planId) }
     }
   }
@@ -1120,6 +1337,8 @@ export async function updateAccount(ctx: Ctx, input: AccountPatch): Promise<Assi
       if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
 
       const after = await tx.softwareAccount.findUnique({ where: { id: input.id } })
+      // 플랜 · 좌석 · 상태가 바뀌면 옮기기 전 · 뒤 플랜의 이 달 줄을 지금 값으로(13-121 ①)
+      await recordPlanMonths(tx, [before.planId, planId])
       await writeChangeLog(tx, ctx, {
         entity: 'software_account', entityId: input.id, type: 'ACCOUNT_UPDATE',
         label: before.software.name, action: 'UPDATE', before,
@@ -1174,6 +1393,8 @@ async function releaseAccountTx(
     })
     if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
 
+    // 좌석이 줄었다 — 그 플랜의 이 달 줄을 지금 값으로(13-121 ①)
+    await recordPlanMonths(tx, [before.planId])
     await writeChangeLog(tx, ctx, {
       entity: 'software_account', entityId: input.id, type: 'ACCOUNT_RELEASE',
       label: before.software.name, action: 'UPDATE',
@@ -1325,7 +1546,7 @@ export async function listReclaimPending(ctx: Ctx): Promise<ReclaimRowDto[]> {
     where: RECLAIM_WHERE,
     include: {
       software: { select: { name: true } },
-      plan: { select: { name: true } },
+      plan: PLAN_PICK,
       person: { select: { id: true, name: true, status: true } },
       sharedAccountResponsible: { select: { id: true, name: true, status: true } },
     },
@@ -1347,7 +1568,7 @@ export async function listReclaimPending(ctx: Ctx): Promise<ReclaimRowDto[]> {
       accountId: r.id,
       version: r.version,
       softwareName: r.software.name,
-      planName: r.plan?.name ?? null,
+      planName: shownPlanName(r.plan),
       loginId: r.loginId,
       status: r.status as AccountStatus,
       personId: hit.who.id,
@@ -1890,8 +2111,8 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
       ? prisma.accountRequest.findMany({
           where: { softwareId, status: 'PENDING' },
           include: {
-            person: { select: { name: true } }, plan: { select: { name: true } },
-            account: { select: { loginId: true, plan: { select: { name: true } } } },
+            person: { select: { name: true } }, plan: PLAN_PICK,
+            account: { select: { loginId: true, plan: PLAN_PICK } },
             // 직무 기본 요청을 만들 때의 직무(이름은 위 jobLabels 가 보일 때만 쓴다)
             jobRole: { select: { name: true } },
           },
@@ -1902,7 +2123,7 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
     canManage
       ? prisma.softwareAccount.findMany({
           where: { softwareId, status: { not: 'RELEASED' }, isShared: false, person: { status: 'LEFT' } },
-          include: { plan: { select: { name: true } }, person: { select: { id: true, name: true } } },
+          include: { plan: PLAN_PICK, person: { select: { id: true, name: true } } },
           orderBy: { person: { name: 'asc' } },
           take: 200,
         })
@@ -1910,7 +2131,7 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
     ctx.personId
       ? prisma.accountRequest.findMany({
           where: { softwareId, personId: ctx.personId },
-          include: { plan: { select: { name: true } } },
+          include: { plan: PLAN_PICK },
           orderBy: { requestedAt: 'desc' },
           take: 10,
         })
@@ -1918,7 +2139,7 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
     ctx.personId
       ? prisma.softwareAccount.findMany({
           where: { softwareId, personId: ctx.personId, status: { not: 'RELEASED' } },
-          select: { id: true, loginId: true, plan: { select: { name: true } } },
+          select: { id: true, loginId: true, plan: PLAN_PICK },
         })
       : Promise.resolve([]),
   ])
@@ -1934,8 +2155,8 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
       personName: seeName ? r.person.name : '—',
       ...(seeName ? { personId: r.personId } : {}),
       planId: r.planId,
-      planName: seePlan ? r.plan?.name ?? null : null,
-      account: r.account ? { planName: seePlan ? r.account.plan?.name ?? null : null, loginId: r.account.loginId } : null,
+      planName: seePlan ? shownPlanName(r.plan) : null,
+      account: r.account ? { planName: seePlan ? shownPlanName(r.account.plan) : null, loginId: r.account.loginId } : null,
       reason: r.reason,
       requestedAt: r.requestedAt.toISOString(),
       self: ctx.personId !== null && r.personId === ctx.personId,
@@ -1945,16 +2166,16 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
         : {}),
     })),
     reclaims: reclaims.map((r): ReclaimRowDto => ({
-      accountId: r.id, version: r.version, softwareName: sw.name, planName: r.plan?.name ?? null,
+      accountId: r.id, version: r.version, softwareName: sw.name, planName: shownPlanName(r.plan),
       loginId: r.loginId, status: r.status as AccountStatus,
       ...(seeName ? { personId: r.person!.id } : {}), personName: seeName ? r.person!.name : '—', reason: 'HOLDER_LEFT',
     })),
     mine: mine.map((r): MyRequestDto => ({
       id: r.id, kind: r.kind as AccountRequestKind, status: r.status as AccountRequestStatus,
-      planName: seePlan ? r.plan?.name ?? null : null, reason: r.reason,
+      planName: seePlan ? shownPlanName(r.plan) : null, reason: r.reason,
       requestedAt: r.requestedAt.toISOString(), handledAt: r.handledAt?.toISOString() ?? null, handleNote: r.handleNote,
     })),
-    myAccounts: myAccounts.map((a) => ({ id: a.id, planName: seePlan ? a.plan?.name ?? null : null, loginId: a.loginId })),
+    myAccounts: myAccounts.map((a) => ({ id: a.id, planName: seePlan ? shownPlanName(a.plan) : null, loginId: a.loginId })),
     managerName: sw.manager && canSeeField(ctx, fields.manager, sw) ? sw.manager.name : null,
   }
 }
@@ -1979,14 +2200,19 @@ async function jobNameOf(ctx: Ctx, jobRoleId: string): Promise<string> {
  */
 export async function listJobDefaultChoices(ctx: Ctx): Promise<JobDefaultChoiceDto[]> {
   requireJobGrade(ctx)
-  return prisma.software.findMany({
+  const rows = await prisma.software.findMany({
     select: {
       id: true, name: true, companyWide: true,
-      plans: { select: { id: true, name: true }, orderBy: [{ order: 'asc' }, { name: 'asc' }] },
+      plans: { select: { id: true, name: true, isDefault: true }, orderBy: [{ order: 'asc' }, { name: 'asc' }] },
     },
     orderBy: { name: 'asc' },
     take: JOB_DEFAULT_MAX_ITEMS,
   })
+  // 기본 플랜 하나뿐이면 고를 플랜을 보내지 않는다 — 플랜 고르기 없이 기본 플랜으로 붙는다(03-decisions 13-127, "비면 첫 플랜")
+  return rows.map((s) => ({
+    id: s.id, name: s.name, companyWide: s.companyWide,
+    plans: s.plans.length === 1 && s.plans[0]!.isDefault ? [] : s.plans.map((p) => ({ id: p.id, name: p.name })),
+  }))
 }
 
 /**
@@ -2001,7 +2227,7 @@ export async function getJobDefaults(ctx: Ctx, jobRoleId: string): Promise<JobDe
   const [rows, choices] = await Promise.all([
     prisma.jobDefaultPlan.findMany({
       where: { jobRoleId },
-      include: { software: { select: { name: true } }, plan: { select: { name: true } } },
+      include: { software: { select: { name: true } }, plan: PLAN_PICK },
       orderBy: { software: { name: 'asc' } },
     }),
     canEdit ? listJobDefaultChoices(ctx) : Promise.resolve([]),
@@ -2010,7 +2236,7 @@ export async function getJobDefaults(ctx: Ctx, jobRoleId: string): Promise<JobDe
     jobRoleId, jobName, canEdit,
     lines: rows.map((r) => ({
       softwareId: r.softwareId, softwareName: r.software.name, planId: r.planId,
-      ...(seePlan ? { planName: r.plan?.name ?? null } : {}),
+      ...(seePlan ? { planName: shownPlanName(r.plan) } : {}),
     })),
     choices,
   }
@@ -2097,14 +2323,14 @@ async function visiblePersonLicenses(ctx: Ctx, personId: string) {
       where: { personId, isShared: false, status: { not: 'RELEASED' } },
       include: {
         software: { select: { id: true, name: true, managerId: true, companyWide: true } },
-        plan: { select: { name: true } },
+        plan: PLAN_PICK,
       },
       orderBy: { software: { name: 'asc' } },
       take: 500,
     }),
     prisma.accountRequest.findMany({
       where: { personId, source: 'JOB_DEFAULT', status: 'PENDING' },
-      include: { software: { select: { name: true, managerId: true } }, plan: { select: { name: true } } },
+      include: { software: { select: { name: true, managerId: true } }, plan: PLAN_PICK },
       orderBy: { requestedAt: 'asc' },
     }),
   ])
@@ -2152,13 +2378,13 @@ export async function getPersonLicenses(ctx: Ctx, personId: string): Promise<Per
     personName: names.get(personId) ?? '',
     rows: rows.map((a) => ({
       id: a.id, version: a.version, softwareId: a.softwareId, softwareName: a.software.name,
-      ...(seePlan ? { planName: a.plan?.name ?? null } : {}),
+      ...(seePlan ? { planName: shownPlanName(a.plan) } : {}),
       assignedOn: kstToday(a.createdAt),
       basis: grantBasisOf({ inJobDefaults: defaultIds.has(a.softwareId), companyWide: a.software.companyWide }),
       canRelease: canManageAccountOf(ctx, a.software),
     })),
     waiting: waiting.map((r) => ({
-      id: r.id, softwareId: r.softwareId, softwareName: r.software.name, ...(seePlan ? { planName: r.plan?.name ?? null } : {}),
+      id: r.id, softwareId: r.softwareId, softwareName: r.software.name, ...(seePlan ? { planName: shownPlanName(r.plan) } : {}),
     })),
     job: jobRoleId ? { id: jobRoleId, ...(label?.jobRoleName ? { name: label.jobRoleName } : {}) } : null,
     jobHasDefaults: defaults.length > 0,
@@ -2176,10 +2402,12 @@ async function grantChoices(
     software: software.map((s) => ({
       id: s.id, name: s.name,
       plans: s.plans.map((p) => ({
-        id: p.id, name: p.name ?? '—',
+        id: p.id, name: p.name ?? '—', isDefault: p.isDefault,
         free: p.seatTotal === undefined || p.seatTotal === null || p.used === undefined ? null : Math.max(0, p.seatTotal - p.used),
         // 좌석 초과 경고 상자가 쓰는 수 — 좌석이 숨김이면 오지 않는다(13-91)
         ...(p.seatTotal !== undefined && p.used !== undefined ? { used: p.used, seatTotal: p.seatTotal } : {}),
+        // 비용 문장의 단가 — `software.planPrice` 가 숨김이면 listSoftware 가 이미 뺐다(13-88, 리뷰 R-38)
+        ...(p.unitPrice !== undefined ? { unitPrice: p.unitPrice, unitPriceMonths: p.unitPriceMonths ?? null, currency: p.currency } : {}),
       })),
     })),
     defaults: Object.fromEntries(defaults.map((d) => {
@@ -2412,11 +2640,11 @@ export async function listAccountsForExport(ctx: Ctx, limit: number): Promise<Ac
     select: {
       personId: true, sharedAccountResponsibleId: true, isShared: true, loginId: true, isAdmin: true,
       consumesSeat: true, status: true, createdAt: true,
-      software: { select: { name: true } }, plan: { select: { name: true } },
+      software: { select: { name: true } }, plan: PLAN_PICK,
     },
   })
   return rows.map((r) => ({
-    software: r.software.name, plan: r.plan?.name ?? null,
+    software: r.software.name, plan: shownPlanName(r.plan),
     personId: r.isShared ? r.sharedAccountResponsibleId : r.personId,
     isShared: r.isShared, loginId: r.loginId, isAdmin: r.isAdmin, consumesSeat: r.consumesSeat,
     status: r.status, createdOn: kstDayOf(r.createdAt) ?? '',
