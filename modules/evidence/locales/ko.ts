@@ -26,10 +26,19 @@ export const ko = {
   processSteps: ['대상 선택', '기간 · 파일 형식', '개인정보 가림', '파일 생성', '내려받기', '생성 기록 보존'],
   newTitle: '새 내보내기',
   whatLabel: '무엇을',
-  targetLabel: { assets: '자산 목록', accounts: '계정 목록', changes: '변경 이력', logins: '로그인 이력', audit: '자산 실사 결과' } as Record<string, string>,
-  targetShort: { assets: '자산', accounts: '계정', changes: '변경 이력', logins: '로그인 이력', audit: '실사' } as Record<string, string>,
+  // 소프트웨어 · 원장 사용자 · 비용은 2026-12-01(03-decisions 13-107 ~ 13-110, 리뷰 R-45)
+  targetLabel: {
+    assets: '자산 목록', accounts: '계정 목록', changes: '변경 이력', logins: '로그인 이력', audit: '자산 실사 결과',
+    software: '소프트웨어', users: '원장 사용자', costs: '비용',
+  } as Record<string, string>,
+  targetShort: {
+    assets: '자산', accounts: '계정', changes: '변경 이력', logins: '로그인 이력', audit: '실사', software: '소프트웨어', users: '원장 사용자', costs: '비용',
+  } as Record<string, string>,
   targetPeriod: '기간 적용',
   targetCount: (n: number) => `${countText(n)}건`,
+  targetPeople: (n: number) => `${countText(n)}명`,
+  /** 원장 사용자는 최고 관리자만(13-110) — 잠긴 줄의 까닭 */
+  targetSuperadminOnly: '최고 관리자만',
   targetAudit: (name: string, n: number) => `${name} · ${countText(n)}건`,
   targetNoRound: '회차 없음',
   targetNoAccess: '볼 권한 없음',
@@ -41,7 +50,15 @@ export const ko = {
   periodLabel: '기간',
   periodFrom: '시작일',
   periodTo: '끝일',
-  periodHelp: '변경 이력 · 로그인 이력에만 적용됩니다.',
+  periodHelp: '변경 이력 · 로그인 이력 · 비용에만 적용됩니다.',
+  // "이번 달 · 지난달 · 올해" 단추(03-decisions 13-107)
+  quickPeriod: { thisMonth: '이번 달', lastMonth: '지난달', thisYear: '올해' } as Record<string, string>,
+  quickPeriodLabel: '기간 빠르게 고르기',
+  // 소프트웨어 · 원장 사용자 파일의 말
+  userSuperadmin: '최고 관리자',
+  userGeneral: '일반 사용자',
+  userActive: '사용 중',
+  userLocked: '퇴사 · 로그인 막음',
   periodMissing: '기간의 시작일과 끝일을 모두 적습니다.',
   periodReversed: '끝일이 시작일보다 앞섭니다.',
   formatLabel: '파일 형식',

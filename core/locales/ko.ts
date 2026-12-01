@@ -10,6 +10,11 @@ import type { Area, Level, Role } from '@/core/domain/auth/ctx'
 // 이 파일은 순수 값만 둔다. 모듈도 외부 라이브러리도 import 하지 않는다.
 
 export const common = {
+  /**
+   * 남은 날 글자의 사건(03-decisions 13-104, `daysLeftText`) — "갱신 31일 전" · "오늘 만료" · "유예 마감 3일 지남". 사건의 말은 여기 한 곳이다 —
+   * 보증 이름을 바꿀 때(R-52) 이 줄만 고친다.
+   */
+  dayEvent: { renew: '갱신', expire: '만료', grace: '유예 마감' },
   /** 화면 조각 하나를 불러오지 못했을 때 그 자리에 둔다(05-questions U2-1). 나머지 화면은 그대로다. */
   panelFailed: '불러오지 못했습니다.',
   /** 대시보드 "오늘 할 일" 카드의 이동(core/ui/today-card.tsx, 단계 U-7) */
@@ -148,8 +153,8 @@ export const common = {
     GRADE_CHANGE: '등급 변경', ATTR_CHANGE: '속성 변경', FIELD_CHANGE: '정보 수정', ASSET_NO_CHANGE: '자산번호 변경', MANAGER_CHANGE: '관리 책임자 변경',
     IMPORT_UPDATE: 'CSV 가져오기 수정', REVERT: '되돌리기',
   } as Record<string, string>,
-  /** 변경 이력의 동작. 화면의 말은 06-glossary 의 "상태값" 표와 같다(생성 · 편집 · 삭제). */
-  changeAction: { CREATE: '생성', UPDATE: '편집', DELETE: '삭제' } as Record<string, string>,
+  /** 변경 이력의 동작. 화면의 말은 06-glossary 의 "상태값" 표와 같다(생성 · 수정 · 삭제). */
+  changeAction: { CREATE: '생성', UPDATE: '수정', DELETE: '삭제' } as Record<string, string>,
   /**
    * 알림 종류의 화면 말(03-flows 17 의 표). 알림함 · 받는 계정 정하기 · Slack 글이 같은 말을 쓴다.
    * 정본은 03-flows 17 이고 tests/app 이 그 표와 맞댄다.
@@ -168,6 +173,9 @@ export const common = {
     ACCOUNT_REQUEST: '할당·해제 요청',
     MANAGER_ACTION: '관리 책임자 처리 내역',
     MANAGER_TRANSFER: '관리 책임 이관 요청',
+    FEEDBACK_NEW: '새 의견',
+    FEEDBACK_SECURITY: '보안 의견',
+    FEEDBACK_STATUS: '의견 처리',
   } satisfies Record<NotifyKind, string>,
   /** 02-terms 확정 — 코드 이름 `eolVerdict`, 정의는 한 곳에만. */
   eolVerdict: {

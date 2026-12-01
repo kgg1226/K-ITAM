@@ -74,7 +74,7 @@ export async function listMyNotifications(ctx: Ctx, managedSoftware: readonly st
     if (designated.has(kind) && canReceive(ctx, kind)) reasons.push('RECEIVER')
     const managerOf = typeof rule === 'object' && 'manager' in rule ? managerSummary(managedSoftware) : null
     if (managerOf) reasons.push('MANAGER')
-    if (superadmin && (rule === 'ALL_SUPERADMINS' || (rule !== 'TARGET' && !covered.has(kind)))) reasons.push('SUPERADMIN')
+    if (superadmin && (rule === 'ALL_SUPERADMINS' || (rule !== 'TARGET' && rule !== 'WRITER' && !covered.has(kind)))) reasons.push('SUPERADMIN')
     if (reasons.length === 0) continue
     const canMute = reasons.includes('RECEIVER')
     rows.push({

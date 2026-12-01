@@ -101,8 +101,10 @@ test('내보내기 — 한 번 받으면 증적 세 건과 계약·비용, 목�
   await importAsset(page, `E2E-${tagOf()}-EX`, 'E2E 내보내기 대상')
   // 주소로 바로 열지 않고 **사이드바에서 들어간다.** evidence 모듈이 `modules/index.ts` 에 없어 메뉴가
   // 없던 것을, 주소로 여는 검사는 단계 8 부터 보지 못했다(07-pitfalls 67).
+  // 2026-12-01 리뷰 R-50 — 내보내기는 사이드바 "기록" 묶음의 탭이 되었다. 사이드바 → 탭 줄로 들어간다
   await page.goto('/ko')
-  await page.locator('aside nav a', { hasText: '내보내기' }).click()
+  await page.locator('aside nav a', { hasText: '기록' }).click()
+  await page.getByRole('navigation', { name: '화면 묶음' }).getByRole('link', { name: '내보내기' }).click()
   await expect(page).toHaveURL(/\/ko\/exports$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('내보내기')
 
@@ -254,7 +256,8 @@ test('변경 이력의 "이 조건으로 내보내기" — 거른 조건을 들�
   const csv = zipText(zip, '변경 이력.csv')
   // 첫 줄 — BOM 뒤 칸 이름(쓰는 곳이 모든 칸을 따옴표로 감싼다)
   expect(csv.charCodeAt(0)).toBe(0xfeff)
-  expect(csv.slice(1).split('\r\n')[0]!.replaceAll('"', '')).toBe('시각,작업명,코드,대상 종류,동작,수행자,출처')
+  // 작업명은 화면과 같은 열 가지, 내용은 고유한 말(13-100) — 정해진 말이라 가림을 켜도 남는다
+  expect(csv.slice(1).split('\r\n')[0]!.replaceAll('"', '')).toBe('시각,작업명,내용,코드,대상 종류,동작,수행자,출처')
   expect(csv).toContain('CLASS_CREATE')
   expect(csv).not.toContain(`E2E 내보내기 ${code}`)
   expect(zipText(zip, '목록.txt')).toContain('변경 이력 거르기: 대상 종류 분류')

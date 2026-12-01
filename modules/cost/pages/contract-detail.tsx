@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canDeleteContract, canManageCost } from '@/core/domain/auth/policy'
-import { dayClass, dayText } from '@/core/domain/day'
+import { dayClass, daysLeftText } from '@/core/domain/day'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { showDate } from '@/core/ui/date'
 import { PageHead } from '@/core/ui/page-head'
@@ -101,9 +101,7 @@ export default async function ContractDetailPage(props: {
             {showDate(contract.renewDate ?? contract.endDate)}
             {contract.renewDays !== null && (
               <span className={`dday ${dayClass(contract.renewDays)}`}>
-                {contract.renewDays < 0
-                  ? `${ko.overdue} ${-contract.renewDays}${ko.daysUnit}`
-                  : dayText(contract.renewDays)}
+                {daysLeftText(ko.dayEvent.renew, contract.renewDays)}
               </span>
             )}
             {contract.autoRenew && <span className="tag tag--quiet">{ko.autoRenewOn}</span>}

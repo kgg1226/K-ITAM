@@ -103,7 +103,7 @@ export function viewChange(entity: string, before: unknown, after: unknown): Cha
       pair = [changeEnumWord(entity, key, b[key]) ?? show(b[key]), changeEnumWord(entity, key, a[key]) ?? show(a[key])]
     }
     if (pair[0] === pair[1]) continue
-    items.push({ key, label: changeFieldWord(key), before: pair[0], after: pair[1] })
+    items.push({ key, label: changeFieldWord(key, entity), before: pair[0], after: pair[1] })
   }
   return { summary: summarize(items, Object.keys(b).length === 0, Object.keys(a).length === 0), items }
 }

@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { Panels } from '@/core/ui/panels'
 import { GradeTag } from '@/core/ui/grade-tag'
@@ -39,6 +41,8 @@ export default async function OrgTreePage(props: {
 
   return (
     <section className="org">
+      {/* 묶음 메뉴의 탭 줄 — 목록은 core 가 번호대로 모은다(rulebook 04-ui "묶음 메뉴", 리뷰 R-50) */}
+      <Tabs items={tabsOf(ctx, '/settings/org')} current="/settings/org" locale={locale} />
       <PageHead
         title={ko.orgTitle} desc={ko.orgHelp}
         primary={canManage ? <Link className="btn btn--primary" href={`${base}?new=1`}>{ko.orgAdd}</Link> : undefined}
