@@ -78,7 +78,8 @@ async function buildBundle(ctx: Ctx, period: string, generatedAt: Date, origin: 
   const [paths, defs, people, actors] = await Promise.all([
     Promise.all(classIds.map(async (id) => [id, (await getClassPath(ctx, id).catch(() => null))?.names.join(' > ') ?? ''] as const)),
     Promise.all(classIds.map(async (id) => [id, await listResolvedAttrDefs(ctx, id).catch(() => [])] as const)),
-    listPeopleBriefs(ctx, shapes.map((s) => s.holderId).filter((x): x is string => Boolean(x))),
+    // 사용자 · 관리 책임자(리뷰 R-53)의 이름 · 조직
+    listPeopleBriefs(ctx, shapes.flatMap((s) => [s.holderId, s.managerId]).filter((x): x is string => Boolean(x))),
     actorNames(events.map((e) => e.actorId)),
   ])
   const pathOf = new Map(paths)
@@ -427,7 +428,7 @@ export async function createInstantExport(
   const auditAssets = audit ? await listAssetsNow(ctx, { ids: audit.items.map((i) => i.assetId), limit: over }) : []
   const shapes = [...assets, ...auditAssets]
   const classIds = [...new Set(shapes.map((a) => a.classId).filter((x): x is string => Boolean(x)))]
-  const personIds = [...shapes.map((a) => a.holderId), ...accounts.map((a) => a.personId)].filter((x): x is string => Boolean(x))
+  const personIds = [...shapes.flatMap((a) => [a.holderId, a.managerId]), ...accounts.map((a) => a.personId)].filter((x): x is string => Boolean(x))
   const [paths, defs, people, checkers, loginAccounts] = await Promise.all([
     Promise.all(classIds.map(async (id) => [id, (await getClassPath(ctx, id).catch(() => null))?.names.join(' > ') ?? ''] as const)),
     // 속성 칸은 자산 목록만 쓴다
