@@ -10,8 +10,9 @@ import { canJudgeLoss, canReadLoss, canReportLost } from '@/core/domain/auth/pol
 import { Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { changeIncident } from '@/core/app/asset/incident'
 import { notify } from '@/core/app/notify'
-import { listAccountLabels } from '@/core/app/account/names'
+import { actorPersonIds, listAccountLabels } from '@/core/app/account/names'
 import { findIncidentAsset, listIncidentAssets, listIncidentEvents } from '@/modules/lifecycle/reads'
+import { sameNameSubs } from '@/modules/directory/reads'
 import type { IncidentEventRowDto, IncidentRowDto, ReportTargetDto } from './dto'
 
 /** 신고 목록은 `loss` 조회(05-questions U3-9). 권한이 없으면 404 — 화면이 있다는 것도 드러내지 않는다(07-permissions). */
@@ -87,14 +88,24 @@ export async function listIncidents(ctx: Ctx): Promise<{
   for (const e of events) {
     if ((e.type === 'LOST_REPORT' || e.type === 'AUDIT_ESCALATE') && !cause.has(e.assetId)) cause.set(e.assetId, e)
   }
-  const names = await actorNames(events.map((e) => e.actorId))
-  const row = (a: (typeof assets)[number]): IncidentRowDto => ({
+  const recent = events.slice(0, 30)
+  const awaiting = assets.filter((a) => a.incidentStatus === 'SUSPECT_LOST' || a.incidentStatus === 'INVESTIGATING')
+  const shownActor = (e: (typeof events)[number]) => e.source !== 'system' && e.actorId
+  const [names, persons] = await Promise.all([
+    actorNames(events.map((e) => e.actorId)),
+    actorPersonIds(recent.map((e) => (shownActor(e) ? e.actorId : null))),
+  ])
+  // 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 판정을 기다리는 표의 사용자(이름이 보일 때만 — 숨김과 없음이 둘 다 null 이라
+  // `holderId` 칸이 있는지로 가른다)와 최근 기록의 수행자(이어진 임직원이 있을 때만)
+  const subs = await sameNameSubs(ctx, [...awaiting.map((a) => ('holderId' in a ? a.holderId : null)), ...persons.values()])
+  const row = (a: (typeof assets)[number], withSub: boolean): IncidentRowDto => ({
     assetId: a.id,
     assetNo: a.assetNo,
     name: a.name,
     // `asset.holder` 가 숨김이면 lifecycle 이 빼서 준다(loss 조회만 받은 사람) — 화면은 "—" 로 그린다
     holderName: a.holderName ?? null,
     ...('holderId' in a ? { holderId: a.holderId } : {}),
+    ...(withSub && 'holderId' in a && a.holderId && subs.has(a.holderId) ? { holderSub: subs.get(a.holderId)! } : {}),
     incidentStatus: a.incidentStatus as IncidentRowDto['incidentStatus'],
     auditUnchecked: a.auditUnchecked,
     highConfidentiality: a.ciaC >= 3,
@@ -102,13 +113,19 @@ export async function listIncidents(ctx: Ctx): Promise<{
     reportedAt: cause.get(a.id)?.at ?? null,
     reportNote: cause.get(a.id)?.note ?? null,
   })
+  const actorSubOf = (e: (typeof events)[number]) => {
+    const pid = shownActor(e) ? persons.get(e.actorId!) : undefined
+    return pid && subs.has(pid) ? { actorSub: subs.get(pid)! } : {}
+  }
   return {
-    awaiting: assets.filter((a) => a.incidentStatus === 'SUSPECT_LOST' || a.incidentStatus === 'INVESTIGATING').map(row),
-    lost: assets.filter((a) => a.incidentStatus === 'LOST').map(row),
-    recent: events.slice(0, 30).map((e) => ({
+    awaiting: awaiting.map((a) => row(a, true)),
+    // 분실 확정 표는 사용자 칸이 없다 — 보조 글도 싣지 않는다
+    lost: assets.filter((a) => a.incidentStatus === 'LOST').map((a) => row(a, false)),
+    recent: recent.map((e) => ({
       id: e.id, at: e.at, assetId: e.assetId, assetNo: e.assetNo,
       type: e.type as IncidentEventRowDto['type'], note: e.note,
       actor: e.source === 'system' ? null : (e.actorId ? names.get(e.actorId) ?? null : null),
+      ...actorSubOf(e),
     })),
   }
 }

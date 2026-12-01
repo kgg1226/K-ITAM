@@ -83,3 +83,44 @@ test('두 "김지원" — 고르기 칸 · 목록 열 · 상세 머리 · 전체
   await expect(hits.filter({ hasText: '선임' })).toContainText(`E2E 개발팀 ${tag} · 선임`)
   expect(errors).toEqual([])
 })
+
+/**
+ * 같은 이름일 때만 붙이는 남은 자리(리뷰 R-57) — 자산 상세 머리 줄의 사용자 옆 "조직 · 직책"(조직 화면 링크)과 기본 정보의 사용자 줄.
+ * 다른 자리(조직 상세 · 소프트웨어 · 분실 · 실사 · 변경 이력 대상 · 대시보드 · 의견함 · 권한 화면)와 알림 본문 · 가린 이름은 DB 시험
+ * (`tests/app/same-name-*.db.test.ts`)이 본다.
+ */
+test('자산 상세 — 같은 이름인 사용자에게만 머리 줄 · 기본 정보에 "조직 · 직책" (R-57)', async ({ page }) => {
+  const errors = watchErrors(page)
+  const tag = String(Date.now()).slice(-6)
+  const name = `E2E 김하늘 ${tag}`
+  const dev = await post(page, '/api/directory/orgs', { parentId: null, name: `E2E 개발팀 ${tag}` })
+  const ops = await post(page, '/api/directory/orgs', { parentId: null, name: `E2E 운영팀 ${tag}` })
+  const a = await post(page, '/api/directory/people', { name, email: `same57-a-${tag}@example.com`, orgId: dev.id, jobRoleId: null, title: '선임' })
+  await post(page, '/api/directory/people', { name, email: `same57-b-${tag}@example.com`, orgId: ops.id, jobRoleId: null, title: null })
+  const solo = await post(page, '/api/directory/people', { name: `E2E 한 명 ${tag}`, email: `same57-c-${tag}@example.com`, orgId: dev.id, jobRoleId: null, title: '팀장' })
+  const blank = { classId: null, attrs: {}, serial: null, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null }
+  const twin = await post(page, '/api/lifecycle/assets', { name: `E2E 같은 이름 상세 ${tag}`, ...blank })
+  const single = await post(page, '/api/lifecycle/assets', { name: `E2E 한 명 상세 ${tag}`, ...blank })
+  for (const [asset, holderId] of [[twin.id, a.id], [single.id, solo.id]] as const) {
+    const res = await page.request.post(`/api/lifecycle/assets/${asset}/action`, { data: { action: 'ASSIGN', holderId } })
+    expect(res.ok(), await res.text()).toBe(true)
+  }
+
+  // 같은 이름 — 머리 줄 "사용자 {이름} {조직 · 직책}", 조직 이름은 조직 화면 링크. 읽는 순서는 이름 다음
+  await page.goto(`/ko/assets/${twin.id}`)
+  const head = page.locator('.mgr-head__holder')
+  await expect(head).toContainText(name)
+  const sub = head.locator('.person-sub')
+  await expect(sub).toHaveText(`E2E 개발팀 ${tag} · 선임`)
+  await expect(sub.getByRole('link', { name: `E2E 개발팀 ${tag}` })).toHaveAttribute('href', new RegExp(`org=${dev.id}`))
+  expect(await head.evaluate((el) => el.textContent!.indexOf(el.querySelector('.person-sub')!.textContent!) > el.textContent!.indexOf('김하늘'))).toBe(true)
+  // 기본 정보의 사용자 줄도 같다
+  await expect(page.locator('.info-box dd .person-sub')).toHaveText(`E2E 개발팀 ${tag} · 선임`)
+
+  // 한 명뿐인 이름 — 붙지 않는다
+  await page.goto(`/ko/assets/${single.id}`)
+  await expect(page.locator('.mgr-head__holder')).toContainText(`E2E 한 명 ${tag}`)
+  await expect(page.locator('.mgr-head__holder .person-sub')).toHaveCount(0)
+  await expect(page.locator('.info-box dd .person-sub')).toHaveCount(0)
+  expect(errors).toEqual([])
+})

@@ -6,7 +6,7 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { canExport } from '@/core/domain/auth/policy'
 import { exportChangesHref } from '@/core/ui/export-pick'
 import { changeTargetHref, personHref } from '@/core/ui/links'
-import { countChangesByEntity, getChange, listChanges } from '@/core/app/record/change-log'
+import { countChangesByEntity, getChange, listChanges, type ChangeRowDto } from '@/core/app/record/change-log'
 import { common } from '@/core/locales/ko'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
@@ -44,9 +44,15 @@ function SummaryText({ s }: { s: ChangeSummary | null }) {
 }
 
 /** 변경 이력 행의 대상 이름 — 상세가 있고 지워지지 않은 대상이면 그 상세로 가는 링크 */
-function TargetName({ locale, row }: { locale: string; row: { entity: string; label: string | null; targetId?: string } }) {
+function TargetName({ locale, row }: { locale: string; row: Pick<ChangeRowDto, 'entity' | 'label' | 'targetId' | 'targetSub'> }) {
   const go = row.targetId ? changeTargetHref(locale, row.entity, row.targetId) : null
-  return go ? <Link href={go}>{row.label}</Link> : <>{row.label}</>
+  return (
+    <>
+      {go ? <Link href={go}>{row.label}</Link> : row.label}
+      {/* 대상이 사람이고 같은 이름일 때만 지금의 "조직 · 직책"(리뷰 R-57) — 이름은 그때 적은 글 그대로 */}
+      {row.targetSub && <PersonSub {...row.targetSub} locale={locale} />}
+    </>
+  )
 }
 
 export default async function ChangesPage(props: {

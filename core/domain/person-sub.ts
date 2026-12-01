@@ -10,6 +10,14 @@ export function personSubText(p: PersonSubSource): string {
 
 /** 고르기 칸(`<select>`)의 줄 — "이름 (조직 · 직책)". 보조 글이 없으면 이름만. 줄 안에는 링크를 둘 수 없어 글자로 쓴다 */
 export function personOptionLabel(p: PersonSubSource & { name: string }): string {
-  const sub = personSubText(p)
-  return sub ? `${p.name} (${sub})` : p.name
+  return withPersonSub(p.name, p)
+}
+
+/**
+ * 글자 자리의 "이름 (조직 · 직책)" — 알림 본문처럼 링크를 둘 수 없는 곳(03-flows 17 "본문의 사람 이름", 리뷰 R-57). 보조 글이 없거나
+ * 비었으면(같은 이름이 아니거나 조직 · 직책이 다 비었으면) 이름 그대로다. 같은 이름인지는 부르는 쪽이 `sameNameSubs` 로 판정해 넘긴다.
+ */
+export function withPersonSub(name: string, sub: PersonSubSource | null | undefined): string {
+  const text = sub ? personSubText(sub) : ''
+  return text ? `${name} (${text})` : name
 }

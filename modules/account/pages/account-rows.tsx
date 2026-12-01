@@ -330,6 +330,8 @@ export function AccountRows({
                 <span className="accounts__name">{nameLink(locale, a.personId, a.personName)}</span>
                 {/* 이메일은 `person.email` 이 보일 때만 온다 — 없으면 이름만(07-permissions) */}
                 {a.personEmail && <span className="accounts__email"> · {a.personEmail}</span>}
+                {/* 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 서버가 판정해 실었다. 표 칸이라 "이름 · 메일" 아래 둘째 줄 */}
+                {a.personSub && <PersonSub {...a.personSub} locale={locale} />}
               </>
             )}
             {rowTags(a)}

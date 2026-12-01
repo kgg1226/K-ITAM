@@ -50,6 +50,11 @@ export type ChangeRowDto = {
    * — 지운 기록(`action: DELETE`)이 있으면 글자로 둔다. 행을 펼치면 보이는 `entityId` 와 같은 값이다
    */
   targetId?: string
+  /**
+   * 대상이 사람이고 링크가 걸릴 때(`targetId`)의 **지금** "조직 · 직책" — 같은 이름의 사람이 둘 이상일 때만(screens "사람 이름 옆 보조 글",
+   * 리뷰 R-57). 대상 이름(`label`)은 그때 적은 글 그대로다
+   */
+  targetSub?: PersonSubParts
   /** 관리 책임자 자격으로 한 일인가 — `after.byManager`(03-flows 21 "기록", 단계 U-5). 화면이 "관리 책임자" 꼬리표를 붙인다 */
   byManager: boolean
   /** 어느 화면에서 했나 — `after.path`(예: "소프트웨어 상세 › 할당·해제 요청"). 없으면 null */
@@ -238,8 +243,10 @@ export async function listChanges(ctx: Ctx, f: ChangeFilter = {}): Promise<Chang
     take: Math.min(f.limit ?? 100, 500),
   })
   const [actor, persons] = await Promise.all([actorLabeler(rows.map((r) => r.actorId)), actorPersonIds(rows.map((r) => r.actorId))])
-  // 수행자 — 같은 이름일 때만 "조직 · 직책"(03-decisions 13-135 · 리뷰 R-54). 이어진 임직원이 있는 수행자만
-  const [live, subs] = await Promise.all([liveTargets(rows), sameNameSubs(ctx, [...persons.values()])])
+  // 수행자 — 같은 이름일 때만 "조직 · 직책"(03-decisions 13-135 · 리뷰 R-54). 이어진 임직원이 있는 수행자만.
+  // 대상이 사람인 줄(리뷰 R-57) — 링크가 걸리는 줄(지운 기록이 없는 대상)에만 아래에서 붙인다
+  const people = rows.filter((r) => r.entity === 'person').map((r) => r.entityId)
+  const [live, subs] = await Promise.all([liveTargets(rows), sameNameSubs(ctx, [...persons.values(), ...people])])
   return rows.map((r) => ({
     id: r.id,
     at: r.at.toISOString(),
@@ -255,6 +262,7 @@ export async function listChanges(ctx: Ctx, f: ChangeFilter = {}): Promise<Chang
     ...managerMark(r.after),
     summary: viewChange(r.entity, r.before, r.after).summary,
     ...(live.has(`${r.entity}:${r.entityId}`) ? { targetId: r.entityId } : {}),
+    ...(r.entity === 'person' && r.label && live.has(`person:${r.entityId}`) && subs.has(r.entityId) ? { targetSub: subs.get(r.entityId)! } : {}),
   }))
 }
 

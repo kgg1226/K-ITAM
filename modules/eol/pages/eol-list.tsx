@@ -3,6 +3,7 @@ import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { showDate } from '@/core/ui/date'
 import { PageHead } from '@/core/ui/page-head'
+import { PersonSub } from '@/core/ui/person-sub'
 import { SummaryBand, SummaryItem } from '@/core/ui/summary-band'
 import { canManageEol } from '@/core/domain/auth/policy'
 import { listEolAssets, listHwSupport } from '../service'
@@ -68,7 +69,11 @@ export default async function EolListPage(props: { params: Promise<{ locale: str
                     <Link className="eol__no" href={assetHref(locale, r.assetId)}>{r.assetNo}</Link>
                     <span className="eol__name">{r.name}</span>
                   </td>
-                  <td className="eol__holder">{r.holderId && r.holderName ? <Link href={personHref(locale, r.holderId)}>{r.holderName}</Link> : (r.holderName ?? '—')}</td>
+                  <td className="eol__holder">
+                    {r.holderId && r.holderName ? <Link href={personHref(locale, r.holderId)}>{r.holderName}</Link> : (r.holderName ?? '—')}
+                    {/* 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 표 칸이라 이름 아래 둘째 줄 */}
+                    {r.holderSub && <PersonSub {...r.holderSub} locale={locale} />}
+                  </td>
                   <td>
                     {/* 릴리스가 주 표시. 라벨에 에디션이 함께 들어 있다. */}
                     <span className="eol__os">{r.osLabel}</span>

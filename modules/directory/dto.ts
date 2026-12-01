@@ -1,3 +1,5 @@
+import type { PersonSubParts } from '@/core/app/person/same-name'
+
 export type PersonStatus = 'ACTIVE' | 'ON_LEAVE' | 'LEFT'
 export type Grade = 1 | 2 | 3
 export type Cia = { c: Grade; i: Grade; a: Grade }
@@ -66,6 +68,8 @@ export type OrgMemberDto = PersonDto & {
   accountCount?: number
   /** 이 조직의 조직장인가 — 이름 옆 꼬리표 */
   isHead: boolean
+  /** 같은 이름의 사람이 둘 이상일 때만 이름 옆 "조직 · 직책"(screens "사람 이름 옆 보조 글", 리뷰 R-57). 파기한 사람에게는 없다 */
+  sub?: PersonSubParts
 }
 
 export type OrgNodeDto = OrgDto & { children: OrgNodeDto[] }

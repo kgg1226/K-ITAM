@@ -50,7 +50,7 @@ describe('같은 이름일 때만 붙이는 자리 셋(13-135)', () => {
     expect(plain.get(x.id)).not.toHaveProperty('holderSub')
   })
 
-  it('계정 관리 목록 — 같은 이름인 사용자에게만. 다른 화면(소프트웨어 상세의 계정 표)은 R-57 까지 싣지 않는다', async () => {
+  it('계정 관리 목록 — 같은 이름인 사용자에게만. 켜지 않은 자리는 싣지 않는다(소프트웨어 상세의 계정 표는 R-57 — same-name-software)', async () => {
     const { ops, b } = await twoJiwon()
     const sw = await prisma.software.create({ data: { name: 'Figma', type: 'SAAS' } })
     await prisma.softwareAccount.create({ data: { softwareId: sw.id, personId: b.id, loginId: 'b-figma', consumesSeat: false } })

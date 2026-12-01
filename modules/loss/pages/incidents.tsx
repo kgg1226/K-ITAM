@@ -6,6 +6,7 @@ import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { showDate } from '@/core/ui/date'
 import { PageHead } from '@/core/ui/page-head'
+import { PersonSub } from '@/core/ui/person-sub'
 import { listIncidents } from '../service'
 import type { IncidentRowDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -50,6 +51,8 @@ export default async function IncidentsPage(props: { params: Promise<{ locale: s
                     <Link href={assetHref(locale, r.assetId)} className="mono">{r.assetNo}</Link>
                     <span className="incidents__name">{r.name}</span>
                     <span className="form-help">{r.holderId && r.holderName ? <Link href={personHref(locale, r.holderId)}>{r.holderName}</Link> : (r.holderName ?? '—')}</span>
+                    {/* 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 서버가 판정해 실었다. 읽는 순서는 이름 다음, 표 칸이라 사용자 아래 줄 */}
+                    {r.holderSub && <PersonSub {...r.holderSub} locale={locale} />}
                     {r.highConfidentiality && <span className="tag tag--warn">{ko.lossHighC}</span>}
                   </td>
                   <td><span className={`chip chip--${r.incidentStatus.toLowerCase()}`}>{ko.incidentStatus[r.incidentStatus]}</span></td>
@@ -88,7 +91,10 @@ export default async function IncidentsPage(props: { params: Promise<{ locale: s
             {recent.map((e) => (
               <li key={e.id}>
                 <span className="num">{showDate(e.at)}</span> · <Link className="mono" href={assetHref(locale, e.assetId)}>{e.assetNo}</Link> · {ko.lossEvent[e.type]}
-                {' · '}{e.actor ?? ko.lossSystem}{e.note && <> — {e.note}</>}
+                {' · '}{e.actor ?? ko.lossSystem}
+                {/* 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 이어진 임직원이 있는 수행자만 */}
+                {e.actorSub && <PersonSub {...e.actorSub} locale={locale} />}
+                {e.note && <> — {e.note}</>}
               </li>
             ))}
           </ul>

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { PanelProps } from '@/core/slots'
 import { showDate } from '@/core/ui/date'
+import { PersonSub } from '@/core/ui/person-sub'
 import { listRecentChanges } from '../service'
 import type { RecentChangeDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -37,6 +38,8 @@ export default async function RecentChanges({ ctx, locale }: PanelProps) {
               <span className="recent-list__what">
                 {r.href ? <Link href={`/${locale}${r.href}`}>{r.target}</Link> : r.target}
                 {who(r)}
+                {/* 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 이름이 하나인 줄에만 서버가 실었다 */}
+                {r.userSub && <PersonSub {...r.userSub} locale={locale} />}
               </span>
               <span className="recent-list__when">{showDate(r.when)}</span>
             </li>

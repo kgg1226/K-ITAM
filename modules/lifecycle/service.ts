@@ -460,6 +460,14 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
   const actor = await actorLabelerFor(ctx, r.events.map((e) => e.actorId))
   // 수행자 이름 링크 — 계정에 이어진 사람 id 만(03-decisions 13-51)
   const persons = await actorPersonIds(r.events.map((e) => e.actorId))
+  // 같은 이름일 때만 "조직 · 직책"(screens "사람 이름 옆 보조 글", 리뷰 R-57) — 머리 줄 사용자(이름이 보일 때만) · 관리 책임자 ·
+  // 이관 대기 · 이력 수행자(이어진 임직원이 있을 때만). 가린 사용자는 넘기지 않는다(절대 규칙 2)
+  const holder = holderOf(ctx, r)
+  const subs = await sameNameSubs(ctx, [
+    'holderName' in holder ? r.holderId : null, r.managerId, r.managerPendingId, ...persons.values(),
+  ])
+  const subOf = (id: string | null | undefined) => (id && subs.has(id) ? { sub: subs.get(id)! } : {})
+  const mgr = managerOf(r)
   // 물려준 직무가 없는 INHERITED 는 재고 기본 등급이다 — 등록 때 기본값이 INHERITED 라 출처 칸만으로는 가를 수 없다(리뷰 R-33)
   const ciaFrom = r.ciaSource === 'INHERITED' && r.inheritedFrom
     ? { jobName: await getInheritedJobName(ctx, r.inheritedFrom, r.holderId) }
@@ -475,7 +483,8 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     opStatus: r.opStatus as OpStatus,
     incidentStatus: r.incidentStatus as IncidentStatus,
     auditUnchecked: r.auditUnchecked,
-    ...holderOf(ctx, r),
+    ...holder,
+    ...('holderName' in holder && r.holderId && subs.has(r.holderId) ? { holderSub: subs.get(r.holderId)! } : {}),
     cia: { c: r.ciaC as 1 | 2 | 3, i: r.ciaI as 1 | 2 | 3, a: r.ciaA as 1 | 2 | 3 },
     ciaSource: r.ciaSource as 'INHERITED' | 'MANUAL',
     ciaFrom,
@@ -490,14 +499,19 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
       ),
     ],
     // 관리 책임자 이름은 공개 범위 표에 없다 — 목록 그 자체처럼 늘 보인다. 목록 열과 같은 판정(리뷰 R-53)
-    ...managerOf(r),
+    manager: mgr.manager && { ...mgr.manager, ...subOf(mgr.manager.id) },
+    managerPending: mgr.managerPending && { ...mgr.managerPending, ...subOf(mgr.managerPending.id) },
     can: { write, assignManager: canAssignManager(ctx), acceptManager: canAcceptManager(ctx, r) },
-    events: r.events.map((e) => ({
-      id: e.id, type: e.type, at: e.occurredAt.toISOString(),
-      actor: actor(e.actorId), source: e.source,
-      ...(e.actorId && persons.has(e.actorId) ? { actorPersonId: persons.get(e.actorId)! } : {}),
-      ...eventMark(e.after),
-    })),
+    events: r.events.map((e) => {
+      const pid = e.actorId ? persons.get(e.actorId) : undefined
+      return {
+        id: e.id, type: e.type, at: e.occurredAt.toISOString(),
+        actor: actor(e.actorId), source: e.source,
+        ...(pid ? { actorPersonId: pid } : {}),
+        ...(pid && subs.has(pid) ? { actorSub: subs.get(pid)! } : {}),
+        ...eventMark(e.after),
+      }
+    }),
   }
 }
 

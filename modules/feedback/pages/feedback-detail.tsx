@@ -3,6 +3,7 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { showDate } from '@/core/ui/date'
+import { PersonSub } from '@/core/ui/person-sub'
 import { reportFlags } from '@/core/domain/report-flags'
 import type { FeedbackBundleDto, FeedbackDetailDto, FeedbackPreviewDto, FeedbackRegisterDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -31,10 +32,12 @@ async function send(url: string, method: string, body?: unknown): Promise<Sent> 
  * 미리보기의 글이 검사(13-130 ②)에 걸리면 격리 안내 한 줄 — 고칠 때마다 같은 함수로 다시 본다(막지 않음, 13-130 ①).
  * 비슷한 묶음을 고르면 확인 때 서버가 본문 끝에 `묶음: #n` 을 붙인다(13-131 ③).
  */
-export function FeedbackDetail({ item, repoState, statusTone }: {
+export function FeedbackDetail({ item, repoState, statusTone, locale }: {
   item: FeedbackDetailDto
   repoState: RepoState
   statusTone: Record<FeedbackStatus, string>
+  /** 적은 사람 보조 글의 조직 링크 언어(리뷰 R-57) */
+  locale?: string
 }) {
   const router = useRouter()
   const id = useId()
@@ -130,6 +133,8 @@ export function FeedbackDetail({ item, repoState, statusTone }: {
         <span className={item.kind === 'SECURITY' ? 'fb-detail__kind fb-detail__kind--security' : 'fb-detail__kind'}>{ko.kind[item.kind]}</span>
         {' · '}{ko.detailNo(item.no)}{' · '}{ko.writtenAt} {showDate(item.createdAt, { time: true })}
         {' · '}{ko.writer} {item.writerName ?? '—'}({item.writerJob ?? ko.noJob})
+        {/* 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — "이름(직무)" 한 덩어리 뒤에 */}
+        {item.writerSub && <PersonSub {...item.writerSub} locale={locale} />}
       </p>
       <dl className="fb-detail__body">
         <dt>{ko.screen}</dt>

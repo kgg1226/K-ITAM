@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound } from '@/core/http/page-guard'
 import { canManagePermissions } from '@/core/domain/auth/policy'
+import { personSubText } from '@/core/domain/person-sub'
 import { getUserPermissions, listGrantCandidates, listPermissionHolders } from '@/core/app/access/admin'
 import { managedByOf, tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
@@ -48,7 +49,8 @@ export default async function AdminUsersPage(props: {
                 >
                   <span>
                     <b>{h.name}</b>
-                    <small>{h.org ?? '—'}{!h.superadmin && h.tags.length === 0 ? ` · ${t.noGroup}` : ''}</small>
+                    {/* 같은 이름이면 조직 자리에 "조직 · 직책"(리뷰 R-57) — 줄 전체가 링크라 조직 링크 없이 글자로 */}
+                    <small>{h.sub ? personSubText(h.sub) : (h.org ?? '—')}{!h.superadmin && h.tags.length === 0 ? ` · ${t.noGroup}` : ''}</small>
                   </span>
                   <span className="admin__tags">
                     {h.superadmin && <span className="tag tag--warn">{t.superadmin}</span>}
