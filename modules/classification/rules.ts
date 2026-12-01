@@ -27,7 +27,9 @@ export const RESERVED_ATTR_KEYS = [
 ] as const
 
 export const RESERVED_ATTR_LABELS = [
-  '자산번호', '시리얼', '이름', '분류', '모델', 'OS 제품', 'OS 릴리스', 'OS 에디션', '보증 만료일', '내용연수 만료일',
+  '자산번호', '시리얼', '이름', '분류', '모델', 'OS 제품', 'OS 릴리스', 'OS 에디션',
+  // 끝나는 날 이름(03-decisions 13-97 · 리뷰 R-52) — 지금 이름 넷과 예전 이름 둘(예전 CSV 머리로 받으므로 속성 라벨로도 막는다)
+  '무상 수리 만료', '무상 수리(보증) 만료', '보안 지원 종료', '내용연수 만료', '보증 만료일', '내용연수 만료일',
   '운영 상태', '사용자', '관리 책임자', '구매가', '취득일', '구매일', '사고 상태', '실사 미확인', 'CIA 점수', '기밀성', '무결성', '가용성',
   '보안 등급',
 ] as const
@@ -39,13 +41,15 @@ const normLabel = (l: string) => l.replace(/\s+/g, '').toLowerCase()
 
 const KEYS = new Map(RESERVED_ATTR_KEYS.map((k) => [normKey(k), k]))
 const LABELS = new Map(RESERVED_ATTR_LABELS.map((l) => [normLabel(l), l]))
+/** 예전 이름이 걸리면 안내는 지금 이름으로 한다(03-decisions 13-97) — 화면에 예전 이름을 다시 보이지 않게 */
+const NOW_NAME: Partial<Record<(typeof RESERVED_ATTR_LABELS)[number], string>> = { '보증 만료일': '무상 수리 만료', '내용연수 만료일': '내용연수 만료' }
 
 /** 예약 키 · 라벨이면 화면에 보일 이유, 아니면 null. 넘긴 것만 본다 — 라벨만 고칠 때는 라벨만 넘긴다. */
 export function reservedAttrError(input: { key?: string; label?: string }): string | null {
   const key = input.key === undefined ? undefined : KEYS.get(normKey(input.key))
   if (key) return `키 ${input.key} 는 자산의 고정 칸(${key})과 겹쳐 쓸 수 없습니다.`
   const label = input.label === undefined ? undefined : LABELS.get(normLabel(input.label))
-  if (label) return `라벨 "${input.label}" 은 자산의 고정 칸(${label})과 겹쳐 쓸 수 없습니다. 이미 자산 화면과 CSV 에 있는 칸입니다.`
+  if (label) return `라벨 "${input.label}" 은 자산의 고정 칸(${NOW_NAME[label] ?? label})과 겹쳐 쓸 수 없습니다. 이미 자산 화면과 CSV 에 있는 칸입니다.`
   return null
 }
 

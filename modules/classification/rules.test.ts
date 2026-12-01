@@ -38,10 +38,15 @@ describe('예약 키 · 라벨 (02-data-model attr_def, 05-questions U9-1 (가))
   })
 
   it('라벨은 공백을 빼고 소문자로 맞춰 비교한다', () => {
-    for (const l of ['보증 만료일', '보증만료일', ' 보증  만료일 ', 'os 제품', 'OS제품', '관리 책임자', '구매가', 'CIA 점수', '보안 등급']) {
+    for (const l of ['보증 만료일', '보증만료일', ' 보증  만료일 ', 'os 제품', 'OS제품', '관리 책임자', '구매가', 'CIA 점수', '보안 등급',
+      // 끝나는 날의 지금 이름(13-97 · R-52) — 예전 이름(보증 만료일 · 내용연수 만료일)도 위처럼 막힌다
+      '무상 수리 만료', '무상수리(보증)만료', '보안 지원 종료', '내용연수 만료', '내용연수만료일']) {
       expect(reservedAttrError({ label: l }), l).not.toBeNull()
     }
     expect(reservedAttrError({ label: '보증 업체' })).toBeNull()
+    // 예전 이름이 걸려도 안내는 지금 이름으로 한다 — 화면에 예전 이름을 다시 보이지 않게(13-97)
+    expect(reservedAttrError({ label: '보증만료일' })).toContain('고정 칸(무상 수리 만료)')
+    expect(reservedAttrError({ label: '내용연수 만료일' })).toContain('고정 칸(내용연수 만료)')
     expect(reservedAttrError({ label: '메모리' })).toBeNull()
   })
 

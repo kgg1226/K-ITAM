@@ -40,7 +40,7 @@ describe('날짜', () => {
     expect(daysLeftText('만료', 12)).toBe('만료 12일 전')
     expect(daysLeftText('만료', 0)).toBe('오늘 만료')
     expect(daysLeftText('만료', -3)).toBe('만료 3일 지남')
-    expect(daysLeftText('만료', -400, '보증 종료')).toBe('보증 종료')
+    expect(daysLeftText('만료', -400, '무상 수리 끝남')).toBe('무상 수리 끝남')
     expect(daysLeftText('만료', -400)).toBe('만료 400일 지남')
     expect(daysLeftText('만료', null)).toBe('')
   })
