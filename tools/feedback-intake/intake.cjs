@@ -180,6 +180,8 @@ exports.repoStateOf = repoStateOf;
 exports.securityReportUrl = securityReportUrl;
 exports.withBundleLine = withBundleLine;
 exports.bundleSearchWords = bundleSearchWords;
+exports.fixedVersionOf = fixedVersionOf;
+exports.compareVersions = compareVersions;
 exports.stageOf = stageOf;
 exports.isRepo = isRepo;
 exports.issueNewUrl = issueNewUrl;
@@ -272,6 +274,21 @@ function bundleSearchWords(redactedTitle) {
 }
 exports.BUNDLE_STAGES = ['접수', '검토 중', '개발 중', '하지 않음'];
 exports.FIXED_STAGE = /^고침 v\d{1,4}\.\d{1,4}\.\d{1,4}$/;
+function fixedVersionOf(stage) {
+    const m = /^고침 v(\d{1,4}\.\d{1,4}\.\d{1,4})$/.exec(stage ?? '');
+    return m ? m[1] : null;
+}
+function compareVersions(a, b) {
+    const parse = (v) => (/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(v) ? v.split('.').map(Number) : null);
+    const x = parse(a);
+    const y = parse(b);
+    if (!x || !y)
+        return null;
+    for (let i = 0; i < 3; i++)
+        if (x[i] !== y[i])
+            return x[i] - y[i];
+    return 0;
+}
 function stageOf(labels) {
     const fixed = labels.find((l) => exports.FIXED_STAGE.test(l));
     if (fixed)

@@ -295,8 +295,18 @@ describe('제보 저장소 · 격리 · 묶음(03-decisions 13-129 ~ 13-131 · �
     expect(github).toEqual([])
     await updateFeedbackIssue(su, { id, version: 0, issueUrl: `https://github.com/${REPO}/issues/171` })
     fakeGithub(() => Response.json({ ...bundleHit(12), state: 'open', labels: [{ name: '묶음' }, { name: '개발 중' }] }))
-    expect(await getFeedbackBundle(su, id)).toEqual({ number: 12, url: `https://github.com/${REPO}/issues/12`, stage: '개발 중', closed: false })
+    expect(await getFeedbackBundle(su, id)).toEqual({
+      number: 12, url: `https://github.com/${REPO}/issues/12`, stage: '개발 중', closed: false, fixedIn: null, updateNeeded: false,
+    })
     expect(github.map((g) => g.url)).toEqual([`https://api.github.com/repos/${REPO}/issues/171/parent`])
+    // 고쳐졌으면(13-131 ⑤ · 리뷰 92) — 이 설치본(APP_VERSION)보다 높은 판이면 업데이트를 권하고, 같거나 낮으면 권하지 않는다
+    const fixed = (v: string) => fakeGithub(() => Response.json({ ...bundleHit(12), state: 'closed', labels: [{ name: '묶음' }, { name: `고침 v${v}` }] }))
+    fixed('999.0.0')
+    expect(await getFeedbackBundle(su, id)).toMatchObject({ stage: '고침 v999.0.0', closed: true, fixedIn: '999.0.0', updateNeeded: true })
+    fixed(APP_VERSION)
+    expect(await getFeedbackBundle(su, id)).toMatchObject({ fixedIn: APP_VERSION, updateNeeded: false })
+    fixed('0.0.1')
+    expect(await getFeedbackBundle(su, id)).toMatchObject({ fixedIn: '0.0.1', updateNeeded: false })
     fakeGithub(() => Response.json({ message: 'Not Found' }, { status: 404 }))
     expect(await getFeedbackBundle(su, id)).toBeNull()
     await expect(getFeedbackBundle(admin, id)).rejects.toThrow(NotFound)

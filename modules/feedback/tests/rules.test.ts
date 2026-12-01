@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_FEEDBACK_REPO, ISSUE_URL_MAX, bundleSearchWords, cleanScreenPath, isBundleNumber, isLedgerIssue, issueBody, issueKindOf, issueLabels,
+  DEFAULT_FEEDBACK_REPO, ISSUE_URL_MAX, compareVersions, fixedVersionOf, bundleSearchWords, cleanScreenPath, isBundleNumber, isLedgerIssue, issueBody, issueKindOf, issueLabels,
   issueNewUrl, issueNumberOf, issueTitle, isRepo, kindLabelOf, parseIssueUrl, repoStateOf, securityReportUrl, stageOf, withBundleLine,
 } from '../rules'
+import { ko } from '../locales/ko'
 
 describe('의견의 순수 규칙(03-flows 24, 03-decisions 13-71)', () => {
   it('화면 경로 — 언어 앞머리 · 질의 문자열 · # 뒤를 떼고, 앱 안 경로가 아니면 버린다', () => {
@@ -122,5 +123,27 @@ describe('제보 저장소 · 묶음(03-decisions 13-129 ~ 13-131 · 리뷰 R-55
     expect(stageOf(['묶음', '개발 중', '고침 v1.4.0'])).toBe('고침 v1.4.0')
     expect(stageOf(['묶음', '고침 v1.4'])).toBeNull()
     expect(stageOf(['묶음'])).toBeNull()
+  })
+
+  it('고쳐진 판(13-131 ⑤ · 리뷰 92) — 고침 vX.Y.Z 의 판, 판 견주기는 자리마다(같음 · 낮음 · 높음 · 자리수 다름)', () => {
+    expect(fixedVersionOf('고침 v1.4.0')).toBe('1.4.0')
+    expect(fixedVersionOf('개발 중')).toBeNull()
+    expect(fixedVersionOf('고침 v1.4')).toBeNull()
+    expect(fixedVersionOf(null)).toBeNull()
+    expect(compareVersions('1.4.0', '1.4.0')).toBe(0)
+    expect(compareVersions('0.1.0', '1.4.0')).toBeLessThan(0)
+    expect(compareVersions('2.0.0', '1.4.0')).toBeGreaterThan(0)
+    // 글자로 견주면 0.10.0 < 0.9.0 이 된다 — 숫자로 견준다
+    expect(compareVersions('0.10.0', '0.9.0')).toBeGreaterThan(0)
+    expect(compareVersions('0.9.0', '0.10.0')).toBeLessThan(0)
+    expect(compareVersions('1.4', '1.4.0')).toBeNull()
+    expect(compareVersions('v1.4.0', '1.4.0')).toBeNull()
+  })
+
+  it('묶음 현황 글 — 고쳐졌으면 "판 vX.Y.Z 에서 고쳐짐", 이 설치본이 낮으면 "— 업데이트하십시오"', () => {
+    const base = { number: 12, closed: true }
+    expect(ko.bundleStatus({ ...base, stage: '고침 v1.4.0', fixedIn: '1.4.0', updateNeeded: true })).toBe('묶음 #12 · 판 v1.4.0 에서 고쳐짐 — 업데이트하십시오')
+    expect(ko.bundleStatus({ ...base, stage: '고침 v1.4.0', fixedIn: '1.4.0', updateNeeded: false })).toBe('묶음 #12 · 판 v1.4.0 에서 고쳐짐')
+    expect(ko.bundleStatus({ number: 12, closed: false, stage: '개발 중', fixedIn: null, updateNeeded: false })).toBe('묶음 #12 · 지금 단계: 개발 중')
   })
 })

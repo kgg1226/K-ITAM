@@ -109,7 +109,15 @@ describe('라벨(13-140) — 주소의 labels= 대신 작업이 붙인다', () =
     expect(f.calls[0]).toEqual(['addLabels', 30, ['defect']])
   })
 
-  it('정해진 셋 밖의 종류 줄은 라벨이 되지 않는다 · 이미 붙은 라벨은 다시 붙이지 않는다', async () => {
+  it('종류 줄 "보안" 은 공개 이슈로 오지 않는 종류라 라벨이 되지 않는다 — 설치본 표지가 맞아도 from-ledger 만(리뷰 92)', async () => {
+    const r = issue(30, { body: '## 종류\n보안\n\n## 무엇이 일어났는지\n다른 조직의 목록이 보입니다\n\n— K-ITAM 판 v0.1.0' })
+    const f = fake([r], [])
+    await handle('issues', ev('opened', r), f.api)
+    expect(f.calls[0]).toEqual(['addLabels', 30, ['from-ledger']])
+    expect(f.calls.some((c) => c[0] === 'addLabels' && (c[2] as string[]).some((l) => !['from-ledger'].includes(l)))).toBe(false)
+  })
+
+  it('정해진 셋 밖의(보안 포함) 종류 줄은 라벨이 되지 않는다 · 이미 붙은 라벨은 다시 붙이지 않는다', async () => {
     for (const word of ['관리자', 'bug', 'help wanted', '버그 — 급함', '보안']) {
       const r = issue(30, { body: `## 종류\n${word}\n\n## 무엇이 일어났는지\n목록이 비어 보입니다` })
       const f = fake([r], [])

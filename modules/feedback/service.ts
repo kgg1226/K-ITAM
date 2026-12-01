@@ -19,7 +19,7 @@ import type {
   FeedbackSubmitDto,
 } from './dto'
 import {
-  CLOSED_STATUSES, FEEDBACK_STATUSES, ISSUE_TITLE_HEAD, ISSUE_URL_MAX, LIMITS, bundleSearchWords, canGoPublic, cleanScreenPath, isBundleNumber,
+  CLOSED_STATUSES, FEEDBACK_STATUSES, ISSUE_TITLE_HEAD, compareVersions, fixedVersionOf, ISSUE_URL_MAX, LIMITS, bundleSearchWords, canGoPublic, cleanScreenPath, isBundleNumber,
   issueBody, issueLabels, issueNewUrl, issueNumberOf, issueTitle, parseIssueUrl, repoStateOf, securityReportUrl, withBundleLine,
   type FeedbackChip, type FeedbackKind, type FeedbackStatus,
 } from './rules'
@@ -271,7 +271,12 @@ export async function getFeedbackBundle(ctx: Ctx, id: string): Promise<FeedbackB
   if (!repo || !canGoPublic(r.kind) || !r.issueUrl) return null
   const parsed = parseIssueUrl(r.issueUrl, repo)
   if (!parsed) return null
-  return bundleOfIssue(repo, parsed.number)
+  const b = await bundleOfIssue(repo, parsed.number)
+  if (!b) return null
+  // 고쳐졌으면(13-131 ⑤) 그 판 — 이 설치본이 그보다 낮거나 판을 견줄 수 없으면 업데이트를 권한다
+  const fixedIn = fixedVersionOf(b.stage)
+  const cmp = fixedIn ? compareVersions(APP_VERSION, fixedIn) : 0
+  return { ...b, fixedIn, updateNeeded: fixedIn !== null && (cmp === null || cmp < 0) }
 }
 
 /**

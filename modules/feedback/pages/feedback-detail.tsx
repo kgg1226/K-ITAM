@@ -256,7 +256,7 @@ export function FeedbackDetail({ item, repoState, statusTone }: {
           {bundleStatus && (
             <p className="fb-detail__bundle">
               <a href={bundleStatus.url} target="_blank" rel="noopener noreferrer">
-                {ko.bundleStatus(bundleStatus.number, bundleStatus.stage, bundleStatus.closed)} ↗ <span className="sr-only">{ko.newWindow}</span>
+                {ko.bundleStatus(bundleStatus)} ↗ <span className="sr-only">{ko.newWindow}</span>
               </a>
             </p>
           )}
