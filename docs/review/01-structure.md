@@ -2432,3 +2432,29 @@ R-46 은 저장소가 비공개인 동안의 몫으로 닫았다(13-115). 공개
 - 직책은 공개 범위를 두지 않는다. 애플리케이션 로그(pino)에는 남기지 않는다(절대 규칙 9 와 같은 결 — 이름과 묶이면 사람을 가리킨다).
 - CSV 가져오기 — "직책" 열(없으면 그대로, 길이 상한 넘으면 그 줄 거절과 까닭).
 - 시험 — 마이그레이션, 같은 이름 판정(DB — 재직 · 퇴사 섞임), 가려진 이름에는 보조 글 없음(dto), CSV 직책 열 왕복, e2e — 사람 고르기 칸의 두 "김지원".
+
+---
+
+# 제품 이름 (2026-12-01) — R-56
+
+## R-56 · 제품 이름이 asset-ledger · 자산 원장 · 자산관리 시스템으로 갈려 있다
+
+**상태**: 열림 · **중요도**: 중 · 03-decisions 13-132 · **순서**: 지금 열린 개발 PR 이 머지된 바로 다음, 다른 개발 PR 이 열려 있지 않을 때 한 번에(시험 파일을 많이 건드려 충돌이 잦다). 개발 도구: 해당 없음(이름만 — 화면 구조 · 권한을 건드리지 않음).
+
+### 무엇
+
+형운님이 제품 이름을 **K-ITAM** 으로 정하고 저장소 이름으로 통일하라고 했다. 지금은 저장소 `assetManager_Renewal` · 코드 `asset-ledger` · 문서 "자산 원장" · 화면 "자산관리 시스템" 이 서로 다르다.
+
+### 형운님이 먼저 할 것(코드 밖)
+
+1. GitHub 저장소 Settings → Repository name 을 `K-ITAM` 으로. 예전 주소는 GitHub 가 넘겨 준다.
+2. 개발 세션 · 점검 예약이 새 이름으로 저장소에 붙는다(`add_repo` owner `kgg1226`, repo `K-ITAM`). `git remote set-url origin` 은 새 주소로.
+
+### 완료 조건
+
+- 문서 먼저 — CLAUDE.md 제목 `# K-ITAM`, docs/README 첫 줄, 06-glossary 에 "제품 이름 K-ITAM — asset-ledger · 자산 원장(제품 이름으로) · 자산관리 시스템은 쓰지 않는 말", 01-overview · 03-flows · 05-operations · 08-cloud · roadmap 의 제품 이름. "원장" 이 자산 기록을 뜻하는 곳은 그대로.
+- 코드 — `app/layout.tsx` · `app/[locale]/layout.tsx` 의 이름 `K-ITAM`(주석의 U-4 설명도 13-132 로), `package.json` · `package-lock.json` 의 `name` 을 `k-itam`, Slack 시험 발송 머리 `[K-ITAM]`, 시험 · e2e 의 가짜 이메일 도메인 `@asset-ledger.local` → `@k-itam.local`.
+- 05-operations 의 시연 주소 · `BETTER_AUTH_URL` 줄을 `https://k-itam-verify.vercel.app` 으로(기획이 Vercel 을 먼저 바꾼다 — 아래).
+- 가드 — 용어집 가드(또는 arch 시험)에 `asset-ledger` · 화면 글자의 "자산관리 시스템" · "자산 원장"(제품 이름) 을 막는 줄. 닫힌 단계 안내서 · `docs/design/mockup/` 은 가드에서 뺀다.
+- 바꾸지 않는 것 — 닫힌 단계 안내서의 지난 코드 조각, 화면 시안 HTML, 데이터베이스 이름 · 테이블 이름(마이그레이션 없음).
+- 시험 — CI `test` 통과, e2e 로그인 화면 · 탭 제목이 `K-ITAM`.
