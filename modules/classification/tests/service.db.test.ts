@@ -202,7 +202,7 @@ describe('변경 이력', () => {
     expect(csv).toContain('노트북')
     expect(csv).toContain('랩톱')
     const masked = await listChangesForExport(admin, { from: '2000-01-01', to: '2099-12-31', limit: 10 }, { mask: true })
-    expect(masked.header).toEqual(['시각', '작업명', '코드', '대상 종류', '동작', '수행자', '출처'])
+    expect(masked.header).toEqual(['시각', '작업명', '내용', '코드', '대상 종류', '동작', '수행자', '출처'])
     expect(masked.dropped).toEqual(['대상', '변경 전', '변경 후'])
     expect(JSON.stringify(masked.rows)).not.toMatch(/노트북|랩톱/)
     await expect(listChangesForExport(user, { from: '2000-01-01', to: '2099-12-31', limit: 10 }, { mask: true })).rejects.toThrow(Forbidden)
