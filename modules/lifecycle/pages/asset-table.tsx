@@ -11,6 +11,7 @@ import { BULK_STATUS_ACTIONS, dayClass, daysLeftText, type BulkStatusAction } fr
 import { ko } from '../locales/ko'
 import { sendAction, type ActionBody } from './action-send'
 import { assetHref, classHref, personHref } from '@/core/ui/links'
+import { managerText } from '@/core/locales/ko'
 
 type Person = { id: string; name: string }
 /** 고른 자산 — id → 자산번호. 다른 쪽에서 고른 자산은 지금 표에 없으므로 결과에 보일 번호를 들고 있는다 */
@@ -195,7 +196,8 @@ export function AssetTable({ rows, locale, people, canExport = false }: {
       </div>
 
       {rows.length === 0 ? <p className="assets__empty">{ko.listEmpty}</p> : (
-        <div className="assets__scroll">
+        // 열이 늘어 좁은 화면에서 옆으로 넘친다 — 키보드로도 밀 수 있게 이름 있는 영역 · Tab 한 번(Modern Web Guidance "responsive-table", 리뷰 R-53)
+        <div className="assets__scroll" role="region" aria-label={ko.listTitle} tabIndex={0}>
           <table className={selectable ? 'assets__table assets__table--pick' : 'assets__table'}>
             <thead>
               <tr>
@@ -205,7 +207,7 @@ export function AssetTable({ rows, locale, people, canExport = false }: {
                   </th>
                 )}
                 <th>{ko.colNo}</th><th>{ko.colName}</th><th>{ko.colClass}</th>
-                <th>{ko.colHolder}</th><th>{ko.colOpStatus}</th><th>{ko.colTags}</th>
+                <th>{ko.colHolder}</th><th>{managerText.label}</th><th>{ko.colOpStatus}</th><th>{ko.colTags}</th>
                 <th>{ko.colWarranty}</th>
               </tr>
             </thead>
@@ -228,6 +230,11 @@ export function AssetTable({ rows, locale, people, canExport = false }: {
                     <td>{r.classId ? <Link href={classHref(locale, r.classId)}>{r.classPath}</Link> : r.classPath}</td>
                     {/* 숨김이면 칸이 오지 않는다 — 본인 자산만 이름이 있다. id 는 이름과 같은 판정으로 온다 */}
                     <td>{r.holderId && r.holderName ? <Link href={personHref(locale, r.holderId)}>{r.holderName}</Link> : (r.holderName ?? '')}</td>
+                    {/* 관리 책임자(03-decisions 13-98 · 리뷰 R-53) — 없으면 "없음", 이관 대기면 그 아래 작게. 이름은 늘 보인다(상세 머리와 같은 판정) */}
+                    <td className="assets__manager">
+                      {r.manager ? <Link href={personHref(locale, r.manager.id)}>{r.manager.name}</Link> : <span className="assets__none">{managerText.none}</span>}
+                      {r.managerPending && <small className="assets__pending">{managerText.pending(r.managerPending.name)}</small>}
+                    </td>
                     <td>
                       <span className={`chip chip--${r.opStatus.toLowerCase()}`}>{ko.opStatus[r.opStatus]}</span>
                     </td>

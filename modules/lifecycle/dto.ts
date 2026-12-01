@@ -20,11 +20,17 @@ export type AssetRowDto = {
    * 숨긴 것(칸 없음)을 가른다. 본인 자산은 늘 온다(05-questions U4-3).
    */
   holderName?: string | null
+  /**
+   * 관리 책임자 열(03-decisions 13-98 · 리뷰 R-53). 이름은 공개 범위 표에 없어 늘 온다 — 자산 상세 머리와 같은 판정(`managerOf`).
+   * 맡은 사람이 없으면 null, 이관 대기는 `managerPending`.
+   */
+  manager: AssetManagerDto | null
+  managerPending: { id: string; name: string } | null
   opStatus: OpStatus
   incidentStatus: IncidentStatus
   auditUnchecked: boolean
   warrantyUntil: string | null
-  /** 보증 만료까지 남은 날. 지난 건은 음수. 없으면 null. */
+  /** 무상 수리 만료까지 남은 날. 지난 건은 음수. 없으면 null. */
   warrantyDays: number | null
   /**
    * 이 사람이 이 자산에 동작(할당 · 회수 등)을 할 수 있는가 — `asset` 수정 또는 그 자산의 관리 책임자(07-permissions).
@@ -121,7 +127,8 @@ export type AssetDetailDto = {
   allowed: ('ASSIGN' | 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' | 'REPAIR_OUT' | 'DISPOSE')[]
   /** 관리 책임자 · 이관 대기(03-flows 21). 맡은 사람이 없으면 null */
   manager: AssetManagerDto | null
-  managerPending: { name: string } | null
+  /** `id` 는 수정 칸의 고르기에서 지금 대기 중인 사람을 빼는 데 쓴다(리뷰 R-53) */
+  managerPending: { id: string; name: string } | null
   /**
    * 서버가 판정한 것 — 화면이 판정을 다시 하지 않는다. `write` 는 `asset` 수정 또는 그 자산의 관리 책임자(수정 · 할당 · 회수 ·
    * 초기화 완료 · 첨부 올리기), 나머지는 관리 책임자 지정 · 이관 확인(03-decisions 8-3).

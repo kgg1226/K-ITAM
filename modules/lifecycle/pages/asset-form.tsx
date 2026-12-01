@@ -3,8 +3,9 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { AttrDefDto } from '@/modules/classification/reads'
-import type { AssetDetailDto } from '../dto'
+import type { AssetDetailDto, ManagerCandidateDto } from '../dto'
 import { ko } from '../locales/ko'
+import { managerText } from '@/core/locales/ko'
 import { DateInput } from '@/core/ui/date-input'
 import { assetHref, assetListHref } from '@/core/ui/links'
 
@@ -12,13 +13,18 @@ type ClassOpt = { id: string; name: string; code: string }
 
 /** 등록과 수정이 같은 폼을 쓴다. 입력칸 구성이 분류에 달려 있어 한 곳에 둔다. */
 export function AssetForm({
-  locale, classes, asset, defs,
+  locale, classes, asset, defs, managerCandidates = null,
 }: {
   locale: string
   classes: ClassOpt[]
   /** 수정일 때만 들어온다. */
   asset?: AssetDetailDto
   defs: AttrDefDto[]
+  /**
+   * 관리 책임자로 고를 수 있는 사람 — **최고 관리자에게만** 온다(03-flows 21 "자산 등록 · 수정 칸에서 지정할 때", 리뷰 R-53). 없으면
+   * 고르기 칸을 그리지 않는다. 서버도 최고 관리자가 아니면 그 값을 거절한다 — 칸을 숨긴 것만으로 막지 않는다.
+   */
+  managerCandidates?: ManagerCandidateDto[] | null
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -31,6 +37,11 @@ export function AssetForm({
   const [reissue, setReissue] = useState(false)
   const classChanged = Boolean(asset) && (classId || null) !== (asset?.classId ?? null)
   const noTyped = Boolean(asset) && assetNo.trim() !== asset?.assetNo
+  // 관리 책임자 고르기 — 비우면 등록은 "나중에 지정", 수정은 "바꾸지 않음". 수정에서 사람을 고르면 사유가 필수다(상세의 "변경" 과 같다)
+  const [managerId, setManagerId] = useState('')
+  const [managerReason, setManagerReason] = useState('')
+  // 지금 맡은 사람 · 대기 중인 사람은 고르기에서 뺀다 — 골라도 바뀌는 것이 없다
+  const managerChoices = (managerCandidates ?? []).filter((c) => c.id !== asset?.manager?.id && c.id !== asset?.managerPending?.id)
   const [f, setF] = useState({
     name: asset?.name ?? '',
     serial: asset?.serial ?? '',
@@ -68,6 +79,7 @@ export function AssetForm({
       osEdition: f.osEdition.trim() || null,
       warrantyUntil: f.warrantyUntil || null,
       eolUntil: f.eolUntil || null,
+      ...(managerId ? { manager: { personId: managerId, ...(asset ? { reason: managerReason } : {}) } } : {}),
       ...(asset
         ? {
             version: asset.version,
@@ -161,6 +173,30 @@ export function AssetForm({
           <label htmlFor="eol">{ko.fieldEol}</label>
           <DateInput id="eol" value={f.eolUntil} onChange={(v) => setF({ ...f, eolUntil: v })} />
         </div>
+        {managerCandidates && (
+          // 관리 책임자(03-decisions 13-98 · 리뷰 R-53) — 고른 사람이 이관을 확인해야 맡는다. 설명 글은 칸에 aria-describedby 로 잇는다
+          <div className="asset-form__manager">
+            <label htmlFor="manager">{managerText.label}</label>
+            <select
+              id="manager" value={managerId} onChange={(e) => setManagerId(e.target.value)}
+              aria-describedby={asset ? 'manager-now manager-help' : 'manager-help'}
+            >
+              <option value="">{asset ? ko.formManagerKeep : ko.formManagerLater}</option>
+              {managerChoices.map((c) => <option key={c.id} value={c.id}>{c.orgName ? `${c.name} (${c.orgName})` : c.name}</option>)}
+            </select>
+            {asset && <p className="form-help" id="manager-now">{ko.formManagerNow(asset.manager?.name ?? null, asset.managerPending?.name ?? null)}</p>}
+            <p className="form-help" id="manager-help">{ko.formManagerHelp}</p>
+            {asset && managerId && (
+              <div className="asset-form__manager-reason">
+                <label htmlFor="manager-reason">{managerText.reason}</label>
+                <input
+                  id="manager-reason" required maxLength={200} autoComplete="off" value={managerReason}
+                  placeholder={managerText.reasonPlaceholder} onChange={(e) => setManagerReason(e.target.value)}
+                />
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {attrDefs.length > 0 && (

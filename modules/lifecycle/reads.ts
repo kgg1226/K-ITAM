@@ -344,6 +344,11 @@ export type AssetShapeDto = {
   incidentStatus: string
   auditUnchecked: boolean
   holderId: string | null
+  /**
+   * 관리 책임자(사람 id, 03-decisions 13-98 · 리뷰 R-53). 이력의 자산 모양에는 대개 이 칸이 없다 — 관리 책임자는 이관 확인
+   * (`MANAGER_CHANGE`)으로만 바뀌므로 `listAssetsAsOf` 가 그 이력으로 되살린다. 지금 행에서 읽은 모양에는 그대로 있다.
+   */
+  managerId: string | null
   cia: { c: number; i: number; a: number }
   osProduct: string | null
   osRelease: string | null
@@ -372,7 +377,7 @@ function shapeOf(v: unknown): AssetShapeDto | null {
     classId: str(a.classId), serial: str(a.serial), model: str(a.model),
     opStatus: LEGACY_OP_STATUS[String(a.opStatus ?? '')] ?? String(a.opStatus ?? ''),
     incidentStatus: String(a.incidentStatus ?? 'NONE'),
-    auditUnchecked: a.auditUnchecked === true || a.auditFlag === true, holderId: str(a.holderId),
+    auditUnchecked: a.auditUnchecked === true || a.auditFlag === true, holderId: str(a.holderId), managerId: str(a.managerId),
     // 도메인 모양은 cia 묶음, 행 모양은 ciaC·ciaI·ciaA 다 — 둘 다 받는다
     cia: typeof a.cia === 'object' && a.cia
       ? { c: Number((a.cia as Record<string, unknown>).c), i: Number((a.cia as Record<string, unknown>).i), a: Number((a.cia as Record<string, unknown>).a) }
@@ -412,9 +417,41 @@ export async function listAssetsAsOf(ctx: Ctx, cutoff: Date): Promise<AssetShape
     for (const e of firstAfter) state.set(e.assetId, shapeOf(e.before))
   }
   for (const a of existed) if (!state.get(a.id)) state.set(a.id, shapeOf(a))
+  const managers = await managersAsOf(ids, cutoff, new Map(existed.map((a) => [a.id, a.managerId])))
   return [...state.values()]
     .filter((s): s is AssetShapeDto => s !== null && s.opStatus !== 'DISPOSED')
+    .map((s) => ({ ...s, managerId: managers.get(s.id) ?? null }))
     .sort((x, y) => x.assetNo.localeCompare(y.assetNo))
+}
+
+/**
+ * 기준 시각 직전의 관리 책임자(리뷰 R-53). 관리 책임자 칸은 이관 확인(`MANAGER_CHANGE`)으로만 바뀐다(03-flows 21) — 그래서 자산마다
+ * 기준 시각 전 마지막 `MANAGER_CHANGE` 의 `after`, 없으면 기준 시각 뒤 첫 `MANAGER_CHANGE` 의 `before`, 그것도 없으면 그 뒤로 바뀐
+ * 적이 없으므로 지금 행의 값이다(위 자산 모양과 같은 순서). 이관 대기는 맡기 전이라 넣지 않는다.
+ */
+async function managersAsOf(ids: string[], cutoff: Date, now: Map<string, string | null>): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>()
+  if (ids.length === 0) return out
+  const pick = (v: unknown) => (v && typeof v === 'object' ? str((v as Record<string, unknown>).managerId) : null)
+  const before = await prisma.assetEvent.findMany({
+    where: { assetId: { in: ids }, type: 'MANAGER_CHANGE', occurredAt: { lt: cutoff } },
+    orderBy: [{ assetId: 'asc' }, { occurredAt: 'desc' }, { seq: 'desc' }],
+    distinct: ['assetId'],
+    select: { assetId: true, after: true },
+  })
+  for (const e of before) out.set(e.assetId, pick(e.after))
+  const rest = ids.filter((id) => !out.has(id))
+  if (rest.length > 0) {
+    const after = await prisma.assetEvent.findMany({
+      where: { assetId: { in: rest }, type: 'MANAGER_CHANGE', occurredAt: { gte: cutoff } },
+      orderBy: [{ assetId: 'asc' }, { occurredAt: 'asc' }, { seq: 'asc' }],
+      distinct: ['assetId'],
+      select: { assetId: true, before: true },
+    })
+    for (const e of after) out.set(e.assetId, pick(e.before))
+  }
+  for (const id of ids) if (!out.has(id)) out.set(id, now.get(id) ?? null)
+  return out
 }
 
 /** 즉시 내보내기의 자산 한 줄 — 월간 현황과 같은 모양에 취득일을 더한다(03-flows 15 "즉시 내보내기"). */
