@@ -145,6 +145,9 @@ export const ko = {
   costTitle: '비용',
   /** 비용·계약 요약 띠의 이름(13-63, 리뷰 R-47) — 고른 기간의 합 셋 */
   costTotalsLabel: '고른 기간의 합',
+  /** 계약 상세의 정보 상자 · 합계 띠 이름(13-63 원칙 ④, 리뷰 R-47) */
+  contractInfoLabel: '계약 정보',
+  contractSumsLabel: '이 계약의 합계',
   paidLabel: '실제 지출',
   accruedLabel: '관리용 월 환산',
   onetimeLabel: '일회성 몫',

@@ -73,6 +73,8 @@ export const ko = {
   changeClass: '분류 바꾸기',
 
   detailBasic: '기본 정보',
+  /** 정보 상자 하나의 이름(13-63 원칙 ④, 리뷰 R-47) — 기본 정보 · 상세 정보 · 구매 정보 · 첨부를 묶는다 */
+  detailInfoLabel: '자산 정보',
   detailCia: '보안 등급',
   detailEvents: '변경 이력',
   ciaSource: { INHERITED: '직무에서 물려받음', MANUAL: '직접 지정' } as Record<string, string>,
@@ -137,7 +139,8 @@ export const ko = {
   // 첨부 (03-flows 16)
   attachTitle: '첨부자료',
   attachContractTitle: '계약서 첨부자료',
-  attachEmpty: '붙인 파일이 없습니다.',
+  /** 첨부 0건의 한 줄(13-119, 리뷰 R-47) — "첨부자료 0건" */
+  attachNone: (title: string) => `${title} 0건`,
   attachHelp: '한 파일 10MB 까지. 누르면 파일로 저장됩니다 — 브라우저에서 열지 않습니다.',
   attachUpload: '올리기',
   attachFile: '파일',

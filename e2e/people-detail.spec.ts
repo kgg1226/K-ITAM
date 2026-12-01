@@ -84,6 +84,8 @@ test('임직원 상세 — 머리 · 보유 자산 · 보유 계정, 직무 기�
   const owned = page.getByRole('region', { name: /보유 계정/ })
   await expect(owned).toContainText('가진 계정이 없습니다.')
 
+  // 라이선스 부여는 평소 접혀 있다 — "라이선스 부여" 단추를 눌러 펼친다(13-119, 리뷰 R-47)
+  await page.locator('.person-grant > summary').click()
   const grant = page.getByRole('region', { name: /라이선스 부여/ })
   await expect(grant).toContainText(`직무 ${w.roleName}의 기본 라이선스를 미리 골라 두었습니다.`)
   await expect(grant.getByRole('checkbox', { name: w.swName })).toBeChecked()
