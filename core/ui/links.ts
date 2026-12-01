@@ -29,9 +29,13 @@ const seg = (id: string) => encodeURIComponent(id)
 export const personHref = (locale: string, id: string) => at(locale, `/people/${seg(id)}`)
 /**
  * 임직원 목록 — 조직(하위 조직까지, 03-decisions 13-44) · 직무로 거를 수 있다. 소속 인원 숫자에서 갈 때는 `status: 'CURRENT'`
- * (퇴사 제외 — 13-53)를 함께 실어 숫자와 건수를 맞춘다
+ * (퇴사 제외 — 13-53)를 함께 실어 숫자와 건수를 맞춘다. 상태 고르기 칸의 값(재직 · 휴직 · 퇴사)도 그대로 싣는다.
+ * `new: '1'` 은 머리 주 단추가 여는 임직원 추가 칸(03-decisions 13-119, 리뷰 R-47)
  */
-export const peopleHref = (locale: string, q: { orgId?: string; jobRoleId?: string; status?: 'CURRENT' } = {}) => at(locale, '/people', q)
+export const peopleHref = (
+  locale: string,
+  q: { orgId?: string; jobRoleId?: string; status?: 'CURRENT' | 'ACTIVE' | 'ON_LEAVE' | 'LEFT'; new?: '1' } = {},
+) => at(locale, '/people', q)
 
 // ── 자산 ──────────────────────────────────────────────
 
@@ -100,8 +104,8 @@ export const jobRoleHref = (locale: string, roleId?: string | null, anchor?: str
   at(locale, '/settings/job-roles', { role: roleId }, anchor)
 /** 분류 화면 — `classId` 를 주면 그 분류가 골라진 채 */
 export const classHref = (locale: string, classId?: string | null) => at(locale, '/settings/classification', { class: classId })
-/** 속성 정의 — 분류를 고른 채(`classId`), 줄 하나의 수정 칸을 연 채(`edit`, 리뷰 R-43) */
-export const attrDefsHref = (locale: string, q: { classId?: string | null; edit?: string | null } = {}) =>
+/** 속성 정의 — 분류를 고른 채(`classId`), 줄 하나의 수정 칸을 연 채(`edit`, 리뷰 R-43), 속성 추가 칸을 연 채(`new: '1'`, 13-119 · 리뷰 R-47) */
+export const attrDefsHref = (locale: string, q: { classId?: string | null; edit?: string | null; new?: '1' } = {}) =>
   at(locale, '/settings/attributes', q)
 
 // ── 변경 이력의 대상 ──────────────────────────────────

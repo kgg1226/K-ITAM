@@ -5,9 +5,12 @@ import type { QueryValue } from '@/core/domain/multi-filter'
 import { orNotFound } from '@/core/http/page-guard'
 import { showDate } from '@/core/ui/date'
 import { exportLoginsHref } from '@/core/ui/export-pick'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { StatusFilter } from '@/core/ui/status-filter'
-import { SummaryCard, SummaryCards } from '@/core/ui/summary-card'
+import { SummaryBand, SummaryItem } from '@/core/ui/summary-band'
+import { FilterBar } from '@/core/ui/filter-bar'
 import { countLoginFilters, countLoginWeek, listLoginLogs, LOG_LIMIT, LOGIN_FILTERS } from '../service'
 import type { LoginFilterDto, LoginTagDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -46,6 +49,8 @@ export default async function LoginLogPage(props: {
 
   return (
     <section className="login-log">
+      {/* 묶음 메뉴의 탭 줄 — 목록은 core 가 번호대로 모은다(rulebook 04-ui "묶음 메뉴", 리뷰 R-50) */}
+      <Tabs items={tabsOf(ctx, '/settings/login-log')} current="/settings/login-log" locale={locale} />
       <PageHead
         title={ko.logTitle} desc={ko.logHelp}
         primary={canExport(ctx)
@@ -53,24 +58,28 @@ export default async function LoginLogPage(props: {
           : undefined}
       />
 
-      {/* 요약 카드 넷 — 최근 7일(13-41). 누르면 그 버튼 하나만 고른 목록 */}
-      <SummaryCards label={ko.logCardsLabel}>
+      {/*
+        요약 띠 — 최근 7일(13-41). 누르면 그 버튼 하나만 고른 목록. 필터 버튼(남은 기록 전부)과 기준이 달라 띠로 남는다(13-117)
+      */}
+      <SummaryBand label={ko.logCardsLabel}>
         {LOGIN_FILTERS.map((f) => (
-          <SummaryCard
+          <SummaryItem
             key={f} label={ko.logCardName[f]} value={week[f]} tone={tone(f)}
             href={only(f)} current={results.length === 1 && results[0] === f}
           />
         ))}
-      </SummaryCards>
+      </SummaryBand>
 
-      {/* 결과 버튼 다섯(13-42) — 공통 필터 버튼. 한 줄이 결과 하나라 OR 로 잠근다. 건수는 남은 기록 전부 */}
-      <StatusFilter
-        path={base} param="result" selected={results} label={ko.logFilterLabel} keep={{}}
-        items={[
-          { value: null, label: ko.filterAll, count: counts.all },
-          ...LOGIN_FILTERS.map((f) => ({ value: f, label: ko.logFilterName[f], count: counts[f] })),
-        ]}
-      />
+      {/* 결과 버튼 다섯(13-42) — 공통 필터 버튼. 한 줄이 결과 하나라 OR 로 잠근다. 건수는 남은 기록 전부. 고르기 칸이 없어 필터 줄은 버튼만(13-118) */}
+      <FilterBar label={ko.logFilterLabel} buttons={(
+        <StatusFilter
+          path={base} param="result" selected={results} label={ko.logFilterLabel} keep={{}}
+          items={[
+            { value: null, label: ko.filterAll, count: counts.all },
+            ...LOGIN_FILTERS.map((f) => ({ value: f, label: ko.logFilterName[f], count: counts[f] })),
+          ]}
+        />
+      )} />
 
       {logs.length === 0 ? (
         <p className="empty">{ko.logEmpty}</p>

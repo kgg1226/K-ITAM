@@ -77,7 +77,9 @@ export const ko = {
   attrEmpty: '이 분류에는 속성이 없습니다. 아래에서 첫 속성을 추가하세요.',
   attrPickClass: '분류를 먼저 고르세요.',
   attrClassGone: '고른 분류가 없습니다. 지워졌을 수 있습니다. 다시 고르세요.',
-  attrLoad: '불러오기',
+  /** 머리 주 단추 · 추가 칸(13-119, 리뷰 R-47) — 예전에는 표 아래 늘 펼쳐진 폼, 분류 고르기는 "불러오기" 단추였다 */
+  attrAdd: '속성 추가',
+  attrAddClose: '속성 추가 닫기',
   colKey: '키',
   colLabel: '라벨',
   colAttrType: '타입',
@@ -102,8 +104,9 @@ export const ko = {
   attrTplAll: '전체 선택',
   attrTplExists: '이미 있음',
   attrTplInherited: (name: string) => `${name}에서 물려받음`,
-  attrTplType: { text: '텍스트', number: '숫자', date: '날짜', boolean: '예 / 아니요', select: '목록' } as Record<string, string>,
-  attrTplSelect: (options: string) => `목록 (${options})`,
+  // 타입의 다섯 값(06-glossary "화면 표기 단어집", 리뷰 R-44) — 기술 용어는 옮기지 않는다: 텍스트 · 선택 목록
+  attrTplType: { text: '텍스트', number: '숫자', date: '날짜', boolean: '예 / 아니요', select: '선택 목록' } as Record<string, string>,
+  attrTplSelect: (options: string) => `선택 목록 (${options})`,
   attrTplNote: '이미 있는 항목(이 분류나 상위 분류에 같은 키가 있음)은 고를 수 없습니다. 가져온 항목은 직접 추가한 항목과 똑같이 고치고 지울 수 있습니다.',
   attrTplPicked: (n: number) => `${n}개 선택`,
   attrTplCancel: '취소',

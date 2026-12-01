@@ -19,7 +19,7 @@ async function newAsset(page: Page, name: string): Promise<string> {
   return (await res.json()).id as string
 }
 
-test('대시보드 — 오늘 할 일 넷과 비용 카드 둘, 비교 기준을 누르면 그 카드 안만 바뀐다', async ({ page }) => {
+test('대시보드 — 오늘 할 일 넷 · 카드 줄 넷 · 비용 카드 둘, 비교 기준을 누르면 그 카드 안만 바뀐다', async ({ page }) => {
   await page.goto('/ko')
   // 머리에 "자산 등록" 단추가 없다 — 자산 등록은 자산 화면에서(03-decisions 13-58, 리뷰 R-41). 시험 계정은 등록할 수 있는 최고 관리자다
   await expect(page.getByRole('heading', { level: 1, name: '대시보드' })).toBeVisible()
@@ -31,9 +31,12 @@ test('대시보드 — 오늘 할 일 넷과 비용 카드 둘, 비교 기준을
   }
   const sw = page.getByRole('region', { name: '소프트웨어 비용' })
   const hw = page.getByRole('region', { name: '하드웨어 비용' })
-  await expect(sw).toContainText('지난달 대비')
-  // 날짜는 yyyy/mm/dd(design-system "날짜", 리뷰 49)
-  await expect(sw).toContainText(/연 비용 \(\d{4}\/\d\d\/01~\d{4}\/\d\d\/\d\d 예상금액\)/)
+  // 카드 줄 넷 — 이름에 무엇을 센 것인지(03-decisions 13-102). 월 환산 · 연 비용은 카드 줄로 옮겨 소프트웨어 비용 카드에는 미사용 좌석만
+  await expect(page.locator('.dash__figures .figure-card__label')).toHaveText(['하드웨어 자산', '소프트웨어 월 환산', '소프트웨어 연 비용', '90일 안 계약 갱신'])
+  // 날짜는 yyyy/mm/dd(design-system "날짜", 리뷰 49) — 연 비용 카드 아래 줄에 기간 · 계약 n건
+  await expect(page.getByRole('region', { name: '소프트웨어 연 비용' }).locator('.figure-card__line')).toHaveText(/^\d{4}\/\d\d\/01~\d{4}\/\d\d\/\d\d · 계약 \d+건$/)
+  await expect(sw.locator('.cost-card__figures dt')).toHaveText(['미사용 좌석'])
+  await expect(sw).not.toContainText('지난달 대비')
   await expect(sw.locator('.cost-card__basis')).toHaveText(/^\d{4}\/\d\d 기준$/)
   await expect(hw.locator('.cost-card__basis')).toHaveText(/^\d{4}\/\d\d 기준$/)
   await expect(sw).toContainText('미사용 좌석')
@@ -98,7 +101,8 @@ test('구매 정보 — 연동한 계약이 없으면 개별 입력으로 저장
   const after = page.getByRole('region', { name: '구매 정보' })
   await expect(after).toContainText('2026/03/01 · ₩1,234,000')
   await expect(after.locator('.tag')).toHaveText('개별 입력')
-  await expect(page.locator('.asset-history')).toContainText('정보 수정')
+  // 자산 이력도 작업명 꼬리표 — 정보 수정은 "수정"(03-decisions 13-101)
+  await expect(page.locator('.asset-history li').first().locator('.tag--work-change')).toHaveText('수정')
 })
 
 test('구매 정보 — 일회성 구매 계약에 연동하면 "계약 연동" 과 나눈 대수를 보이고 입력 칸이 없다', async ({ page }) => {

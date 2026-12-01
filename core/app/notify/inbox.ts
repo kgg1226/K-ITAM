@@ -240,6 +240,7 @@ function needLabel(kind: NotifyKind): string {
   const need = RECEIVE_AREA[kind]
   if (need === 'SUPERADMIN' || need === 'ALL_SUPERADMINS') return ROLE_LABEL.SUPERADMIN
   if (need === 'TARGET') return '지정된 사람'
+  if (need === 'WRITER') return '적은 사람'
   const area = `${AREA_LABEL[need.area]} ${LEVEL_LABEL[need.level]}`
   return 'manager' in need ? `관리 책임자 → 없으면 ${area}` : area
 }

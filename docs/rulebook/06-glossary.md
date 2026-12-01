@@ -1,5 +1,7 @@
 # 06 용어
 
+> v3.4 · 2026-12-01 · "의견" 절(의견 · 의견함 · Git 작업)과 상태값 `FeedbackKind` · `FeedbackStatus` 를 더했다(03-decisions 13-71 · 13-75 · 13-111 ~ 13-115, 리뷰 R-46).
+> v3.3 · 2026-12-01 · 화면 표기 단어집에 "조직 · 조직도" · "분류 · 기록"(묶음 메뉴와 탭의 이름, 03-decisions 13-73 · 리뷰 R-50)을 더했다.
 > v3.2 · 2026-11-29 · 로그인 이력의 결과 꼬리표 표를 더했다(03-decisions 13-41 · 13-42).
 > v3.1 · 2026-11-29 · 조직장(`org.headId`)과 변경 이력 칸 `headId` 를 더했다(03-decisions 13-43).
 > v3.0 · 2026-11-23 · 화면 시안 v1.6 의 말을 옮겼다(03-decisions U-4 · U-8 · U-9 · U-16 · U-18). 역할 표를 사용자 종류로 바꿨다.
@@ -167,6 +169,17 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | 새 자리에서 없어지는 상속 속성 | `removed` | 빠지는 속성 | deleted(값은 지우지 않는다) |
 | 새 자리에서 필수가 되는 속성 | `newlyRequired` | 새로 필수가 되는 속성 | — |
 
+## 의견 (2026-12-01, 03-decisions 13-71 · 13-75, 리뷰 R-46)
+
+| 뜻 | 쓸 이름 | 화면의 말 | 쓰지 말 것 |
+|---|---|---|---|
+| 로그인한 사람이 원장 안에서 적은 버그 · 결함 · 기능 요청 · 보안 한 건 | `feedback` | 의견 · 의견 #n | 티켓, 문의, issue(GitHub 이슈와 혼동) |
+| 의견을 모아 보고 처리하는 화면 — 최고 관리자만 | `/feedback` | 의견함 | 피드백함, 티켓함 |
+| 머리의 단추와 그 창 | — | 의견 보내기 | 피드백, 신고(분실 신고와 혼동) |
+| 의견을 GitHub 이슈로 올리는 일과 그 상태 | `GIT_REGISTERED` | Git 작업으로 등록(단추) · Git 작업 등록(상태) | GitHub 등록(13-71 이 물렸다) |
+| GitHub 에 올리기 전 서버가 만든 제목 · 본문 | — | 미리보기 | — |
+| 이슈 본문에서 이름 · 이메일 · 자산번호 · 시리얼을 `[이름]` 꼴로 바꾸는 일 | `redact` | 가림 · "n곳을 가렸습니다" | 마스킹(내보내기의 "가림" 과 같은 말을 쓴다) |
+
 ## 표의 한국어 이름
 
 화면의 메뉴·제목과 문서가 표를 부를 때 쓰는 말이다.
@@ -191,95 +204,154 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 
 `SoftwareAccount` · `SharedAccountAccess` · `EolReview` · `IpSetting` 은 지금 이름 그대로 둔다(2026-11-12, 03-decisions 3-1). "변경 이력" 은 띄어 쓴다 — 02-terms 는 붙여 적었으나 화면이 띄어 쓰고 있어 그쪽에 맞췄다(2026-11-13).
 
+## 화면 표기 단어집 (2026-12-01, 03-decisions 13-61 · 13-70, 리뷰 R-44)
+
+화면에 보일 말을 정할 때 먼저 이 표를 본다. **새 화면의 말은 여기에 먼저 올린다.** 원칙 둘 —
+
+- **업계에서 그대로 쓰는 기술 용어는 옮기지 않는다** — 키 · 타입 · 텍스트 · 선택 목록 · IP · OS · MAC · SaaS · CSV · Slack · 로그인 아이디. 옮기면 뜻이 흐려진다("열쇠 test · 종류 text").
+- **우리말이 이미 굳은 말은 우리말** — 계정 · 좌석 · 계약 · 분류.
+
+"쓰지 않는 말" 칸의 말 가운데 어디서도 쓰지 않는 것은 아래 "쓰지 않는 말" 표에도 올라 가드(`tests/arch/glossary.test.ts`)가 지킨다. "종류" 처럼 다른 뜻으로는 쓰는 말은 가드에 올리지 않고 이 표의 "쓰는 곳" 이 범위를 정한다.
+
+| 화면의 말 | 뜻 | 쓰는 곳 | 쓰지 않는 말 |
+|---|---|---|---|
+| 키 | 속성을 가리키는 영문 이름(`snake_case`) — 가져오기 · 내보내기의 열 이름 | 속성 정의 · 변경 이력의 속성 정의 줄 | 열쇠 |
+| 타입 | 속성 값의 형식 — 텍스트 · 숫자 · 날짜 · 예 / 아니요 · 선택 목록 | 속성 정의 · 변경 이력의 속성 정의 줄 | 종류(값 형식을 뜻할 때만 — 소프트웨어 종류 · 알림 종류 · 대상 종류는 그대로) |
+| 텍스트 · 숫자 · 날짜 · 예 / 아니요 · 선택 목록 | 타입의 다섯 값(02-data-model `attr_def.type`, 아래 "문자열 칸의 값") | 속성 정의 · 기본 속성 템플릿 · 변경 이력의 속성 정의 줄 | 문자 · 목록(선택 목록을 뜻할 때) |
+| 로그인 아이디 | 그 서비스에 들어가는 이름 | 계정 | 접속 이름 |
+| IP · MAC · OS · SaaS · CSV · Slack | 업계에서 그대로 쓰는 말 | 어디서나 | (우리말로 옮기지 않는다) |
+| 계정 · 좌석 · 계약 · 분류 | 우리말이 이미 굳은 말 | 어디서나 | 어카운트 · 시트 |
+| 생성 · 수정 · 할당 · 회수 · 이동 · 삭제 · 폐기 · 해제 · 시스템 · 로그인 | 변경 이력 · 자산 이력의 작업명 열 가지(13-70 · 13-100) — 아래 "변경 이력의 작업명" | 변경 이력 · 자산 상세 이력 · 변경 이력 내보내기 | 만듦 · 고침 · 편집(작업명으로) |
+| 꼬리표 | 상태 · 작업을 보이는 알약 — **누를 수 없다** | 목록의 상태 · 작업명 · "자동" | 칩(누를 수 없는 것을) |
+| 칩 | 누르면 목록이 걸러지는 알약 — 필터 버튼 · 고른 거르기 | 목록 머리 | 꼬리표(누르는 것을) |
+| 이달 분 | 이번 달에 셀 비용(월 환산의 이번 달 몫) | 대시보드 "이번 달에 셀 비용" 표의 머리(13-68 · 13-105) | 이번 달 몫 |
+| 하드웨어 자산 · 소프트웨어 월 환산 · 소프트웨어 연 비용 · 90일 안 계약 갱신 | 대시보드 카드 줄의 이름 — 무엇을 센 것인지 적는다(2026-12-01, 13-68 · 13-102) | 대시보드 카드 줄 | (센 것을 빼고 "월 환산" · "연 비용" 만 적지 않는다) |
+| 갱신 31일 전 · 오늘 갱신 · 갱신 31일 지남 | 남은 날 — 사건의 말을 앞에(2026-12-01, 13-68 · 13-104). 보증은 "만료 31일 전 · 오늘 만료 · 만료 31일 지남", 실사는 "유예 마감 …". 사건의 말은 `core/locales` 의 `common.dayEvent` 한 곳 | 날짜 아래 작은 글자 · 곧 만료 · 만료 알림 | (D-31 · D+3 꼴 — `tests/arch/days-left.test.ts` 가 화면 글자에서 막는다) |
+| 90일 안 갱신 | 계약 목록 필터 — 갱신일이 90일 안이거나 지남(2026-12-01, 13-103 — `RENEW_SOON_DAYS`) | 계약 목록 | 60일 안 갱신 |
+| 조직 · 조직도 | "조직" 은 사이드바 묶음 메뉴의 이름(탭 임직원 · 조직도 · 직무 및 보안 등급), "조직도" 는 조직의 나무를 만들고 고치는 화면(`/settings/org`)과 그 탭의 이름(2026-12-01, 13-73 · 리뷰 R-50). 표 `org` 의 화면의 말 · 조직 칸 · 변경 이력의 대상 종류는 그대로 "조직" | 사이드바 · 탭 줄 · 상단 경로 | 조직(그 화면의 탭 이름으로) |
+| 분류 · 기록 | 사이드바 묶음 메뉴의 이름 — 분류(탭 분류 · 속성 정의), 기록(탭 변경 이력 · 로그인 이력 · 내보내기). "분류" 는 그 묶음의 첫 탭 이름이기도 하다(2026-12-01, 13-73 · 리뷰 R-50) | 사이드바 · 탭 줄 · 상단 경로 | 조직 설정 · 기록(사이드바 머리로 — 머리는 "자산 관리" 하나) |
+
 ## 변경 이력의 작업명 (2026-11-28, step-U U-12g · 03-decisions ⑩ S-9)
 
 변경 이력은 영문 이벤트 코드(`change_log.type`)를 화면에 보이지 않는다. 이벤트마다 **작업명**을, 기록의 대상(`change_log.entity`)마다 **대상 종류의 말**을 여기 적고, 코드(`core/domain/change-words.ts`)가 이 두 표와 같다 — `tests/arch/change-words.test.ts` 가 두 표 · 코드 · 기록하는 곳(`writeChangeLog` · `writeSystemChangeLog` 의 `type` · `entity`) · 03-flows 6 의 `change_log.type` 목록을 맞댄다. 새 이벤트를 더하면 여기 한 줄부터 적는다.
 
 - 작업명은 짧은 동사다. 무엇에 한 일인지는 옆의 **대상**("분류 · 개발용")이 말한다 — 정본 Ex10.
-- 만들기 · 고치기 · 지우기는 "상태값" 표 `ChangeAction` 과 같은 **생성 · 편집 · 삭제** 다(정본 그림의 "수정" · "등록" 자리에 이 말을 쓴다 — 변경 이력의 동작을 정한 "상태값" 표 `ChangeAction` 과 아래 "표에 넣지 않은 말" 의 추가 · 수정 줄). "할당" · "해제" · "퇴사 처리" 처럼 화면의 단추가 따로 있는 일은 그 단추의 말을 쓴다.
-- 내보내기 묶음의 `변경 이력.csv`(03-flows 15 "즉시 내보내기")는 감사용이라 작업명과 영문 코드를 **둘 다** 적는다 — 가림을 켜도 남는 칸이다.
+- **작업명은 열 가지다**(2026-12-01, 03-decisions 13-70 · 13-100, 리뷰 R-44) — 생성 · 수정 · 할당 · 회수 · 이동 · 삭제 · 폐기 · 해제 · 시스템 · 로그인. 이벤트의 **고유한 말**(해지 · 보관 · 퇴사 처리 · 권한 변경 · 거절 …)은 아래 표의 셋째 칸이고, 화면은 "내용" 칸 맨 앞에 붙인다. "해제" 는 계정 · 좌석을 놓는 일(과 계약 해지)에만 쓰고, 접속 통제(차단 해제 · 영구 차단 · 로그인 막음 · 막음 풀기)는 로그인이다. 만들기 · 고치기 · 지우기는 "상태값" 표 `ChangeAction` 과 같은 **생성 · 수정 · 삭제** 다.
+- 작업명은 **꼬리표**(design-system "작업명 꼬리표")로 보이고, 색은 묶음 다섯이다 — 생성 초록 · 수정 파랑 · 할당 · 회수 · 이동 보라 · 삭제 · 폐기 · 해제 빨강 · 시스템 · 로그인 회색.
+- 내보내기 묶음의 `변경 이력.csv`(03-flows 15 "즉시 내보내기")는 감사용이라 작업명과 영문 코드를 **둘 다** 적는다 — 가림을 켜도 남는 칸이다 작업명 칸은 화면과 같은 열 가지이고, 고유한 말은 "내용" 칸 맨 앞에 남긴다(증적 2.9.4 — 무엇을 했는지 잃지 않는다).
 
 ### 작업명
 
-| 이벤트 | 작업명 |
-|---|---|
-| `ACCOUNT_ASSIGN` | 할당 |
-| `ACCOUNT_UPDATE` | 편집 |
-| `ACCOUNT_RELEASE` | 해제 |
-| `ACCOUNT_REQUEST_CREATE` | 요청 |
-| `ACCOUNT_REQUEST_REJECT` | 거절 |
-| `ACCOUNT_REQUEST_CANCEL` | 요청 취소 |
-| `ACCRUAL_ADJUST` | 조정 |
-| `ASSET_EVENT_PURGE` | 보관 기간 정리 |
-| `CHANGE_LOG_PURGE` | 보관 기간 정리 |
-| `LOGIN_LOG_PURGE` | 보관 기간 정리 |
-| `NOTIFICATION_PURGE` | 보관 기간 정리 |
-| `IMPORT_PURGE` | 보관 기간 정리 |
-| `EXPORT_PURGE` | 보관 기간 정리 |
-| `ATTACHMENT_ADD` | 첨부 |
-| `ATTACHMENT_DELETE` | 삭제 |
-| `ATTR_CREATE` | 생성 |
-| `ATTR_UPDATE` | 편집 |
-| `ATTR_DELETE` | 삭제 |
-| `AUDIT_ROUND_OPEN` | 시작 |
-| `AUDIT_ROUND_CLOSE` | 마감 |
-| `BLOCK_RELEASE` | 차단 해제 |
-| `BLOCK_PERMANENT` | 영구 차단 |
-| `CLASS_CREATE` | 생성 |
-| `CLASS_UPDATE` | 편집 |
-| `CLASS_DELETE` | 삭제 |
-| `CLASS_MOVE` | 옮기기 |
-| `CONTRACT_CREATE` | 생성 |
-| `CONTRACT_UPDATE` | 편집 |
-| `CONTRACT_TERMINATE` | 해지 |
-| `CONTRACT_ARCHIVE` | 보관 |
-| `CONTRACT_DELETE` | 삭제 |
-| `EXPORT_CREATE` | 생성 |
-| `EXPORT_GENERATED` | 생성 |
-| `HW_SUPPORT_CREATE` | 생성 |
-| `HW_SUPPORT_UPDATE` | 편집 |
-| `HW_SUPPORT_DELETE` | 삭제 |
-| `IMPORT_UPLOAD` | 올리기 |
-| `IMPORT_APPLY` | 적용 |
-| `IMPORT_DISCARD` | 버리기 |
-| `IMPORT_REVERT` | 되돌리기 |
-| `IP_GUARD_UPDATE` | 편집 |
-| `IP_GUARD_CONFIRM` | 확정 |
-| `IP_ALLOW_ADD` | 생성 |
-| `IP_ALLOW_REMOVE` | 삭제 |
-| `JOB_DEFAULT_UPDATE` | 편집 |
-| `LOGIN_LOCK` | 로그인 막음 |
-| `LOGIN_UNLOCK` | 막음 풀기 |
-| `LOGIN_MASK` | 가림 |
-| `PASSWORD_RESET` | 비밀번호 재설정 |
-| `USER_CREATE` | 생성 |
-| `USER_PASSWORD_REISSUE` | 임시 비밀번호 재발급 |
-| `NOTIFICATION_RECEIVER_CHANGE` | 받는 계정 정하기 |
-| `ORG_CREATE` | 생성 |
-| `ORG_UPDATE` | 편집 |
-| `ORG_DELETE` | 삭제 |
-| `PAYMENT_CREATE` | 생성 |
-| `PAYMENT_UPDATE` | 편집 |
-| `PAYMENT_DELETE` | 삭제 |
-| `PERMISSION_CHANGE` | 권한 변경 |
-| `PERSON_CREATE` | 생성 |
-| `PERSON_UPDATE` | 편집 |
-| `PERSON_STATUS` | 상태 변경 |
-| `PERSON_LEFT` | 퇴사 처리 |
-| `PERSON_DISPOSE` | 파기 |
-| `PLAN_CREATE` | 생성 |
-| `PLAN_UPDATE` | 편집 |
-| `PLAN_DELETE` | 삭제 |
-| `ROLE_CREATE` | 생성 |
-| `ROLE_UPDATE` | 편집 |
-| `ROLE_DELETE` | 삭제 |
-| `SETTING_UPDATE` | 편집 |
-| `SHARED_ACCESS_RECORD` | 접근자 기록 |
-| `SHARED_RESPONSIBLE_CHANGE` | 관리 책임자 이관 |
-| `SOFTWARE_MANAGER_CHANGE` | 관리 책임자 이관 |
-| `SW_CREATE` | 생성 |
-| `SW_UPDATE` | 편집 |
-| `SW_DELETE` | 삭제 |
+| 이벤트 | 작업명 | 고유한 말 |
+|---|---|---|
+| `ACCOUNT_ASSIGN` | 할당 | — |
+| `ACCOUNT_UPDATE` | 수정 | — |
+| `ACCOUNT_RELEASE` | 해제 | — |
+| `ACCOUNT_REQUEST_CREATE` | 생성 | 요청 |
+| `ACCOUNT_REQUEST_REJECT` | 수정 | 거절 |
+| `ACCOUNT_REQUEST_CANCEL` | 삭제 | 요청 취소 |
+| `ACCRUAL_ADJUST` | 수정 | 조정 |
+| `ASSET_EVENT_PURGE` | 시스템 | 보관 기간 정리 |
+| `CHANGE_LOG_PURGE` | 시스템 | 보관 기간 정리 |
+| `LOGIN_LOG_PURGE` | 시스템 | 보관 기간 정리 |
+| `NOTIFICATION_PURGE` | 시스템 | 보관 기간 정리 |
+| `IMPORT_PURGE` | 시스템 | 보관 기간 정리 |
+| `EXPORT_PURGE` | 시스템 | 보관 기간 정리 |
+| `ATTACHMENT_ADD` | 생성 | 첨부 |
+| `ATTACHMENT_DELETE` | 삭제 | — |
+| `FEEDBACK_SUBMITTED` | 생성 | 의견 접수 |
+| `FEEDBACK_STATUS_CHANGED` | 수정 | 상태 |
+| `FEEDBACK_ISSUE_LINKED` | 수정 | 이슈 주소 |
+| `FEEDBACK_PURGE` | 시스템 | 보관 기간 정리 |
+| `ATTR_CREATE` | 생성 | — |
+| `ATTR_UPDATE` | 수정 | — |
+| `ATTR_DELETE` | 삭제 | — |
+| `AUDIT_ROUND_OPEN` | 생성 | 시작 |
+| `AUDIT_ROUND_CLOSE` | 수정 | 마감 |
+| `BLOCK_RELEASE` | 로그인 | 차단 해제 |
+| `BLOCK_PERMANENT` | 로그인 | 영구 차단 |
+| `CLASS_CREATE` | 생성 | — |
+| `CLASS_UPDATE` | 수정 | — |
+| `CLASS_DELETE` | 삭제 | — |
+| `CLASS_MOVE` | 이동 | 옮기기 |
+| `CONTRACT_CREATE` | 생성 | — |
+| `CONTRACT_UPDATE` | 수정 | — |
+| `CONTRACT_TERMINATE` | 해제 | 해지 |
+| `CONTRACT_ARCHIVE` | 수정 | 보관 |
+| `CONTRACT_DELETE` | 삭제 | — |
+| `EXPORT_CREATE` | 생성 | — |
+| `EXPORT_GENERATED` | 시스템 | — |
+| `HW_SUPPORT_CREATE` | 생성 | — |
+| `HW_SUPPORT_UPDATE` | 수정 | — |
+| `HW_SUPPORT_DELETE` | 삭제 | — |
+| `IMPORT_UPLOAD` | 생성 | 올리기 |
+| `IMPORT_APPLY` | 생성 | 적용 |
+| `IMPORT_DISCARD` | 삭제 | 버리기 |
+| `IMPORT_REVERT` | 삭제 | 되돌리기 |
+| `IP_GUARD_UPDATE` | 수정 | — |
+| `IP_GUARD_CONFIRM` | 수정 | 확정 |
+| `IP_ALLOW_ADD` | 생성 | — |
+| `IP_ALLOW_REMOVE` | 삭제 | — |
+| `JOB_DEFAULT_UPDATE` | 수정 | — |
+| `LOGIN_LOCK` | 로그인 | 로그인 막음 |
+| `LOGIN_UNLOCK` | 로그인 | 막음 풀기 |
+| `LOGIN_MASK` | 로그인 | 가림 |
+| `PASSWORD_RESET` | 로그인 | 비밀번호 재설정 |
+| `USER_CREATE` | 생성 | — |
+| `USER_PASSWORD_REISSUE` | 로그인 | 임시 비밀번호 재발급 |
+| `NOTIFICATION_RECEIVER_CHANGE` | 수정 | 받는 계정 정하기 |
+| `ORG_CREATE` | 생성 | — |
+| `ORG_UPDATE` | 수정 | — |
+| `ORG_DELETE` | 삭제 | — |
+| `PAYMENT_CREATE` | 생성 | — |
+| `PAYMENT_UPDATE` | 수정 | — |
+| `PAYMENT_DELETE` | 삭제 | — |
+| `PERMISSION_CHANGE` | 수정 | 권한 변경 |
+| `PERSON_CREATE` | 생성 | — |
+| `PERSON_UPDATE` | 수정 | — |
+| `PERSON_STATUS` | 수정 | 상태 변경 |
+| `PERSON_LEFT` | 수정 | 퇴사 처리 |
+| `PERSON_DISPOSE` | 폐기 | 파기 |
+| `PLAN_CREATE` | 생성 | — |
+| `PLAN_UPDATE` | 수정 | — |
+| `PLAN_DELETE` | 삭제 | — |
+| `ROLE_CREATE` | 생성 | — |
+| `ROLE_UPDATE` | 수정 | — |
+| `ROLE_DELETE` | 삭제 | — |
+| `SETTING_UPDATE` | 수정 | — |
+| `SHARED_ACCESS_RECORD` | 생성 | 접근자 기록 |
+| `SHARED_RESPONSIBLE_CHANGE` | 이동 | 관리 책임자 이관 |
+| `SOFTWARE_MANAGER_CHANGE` | 이동 | 관리 책임자 이관 |
+| `SW_CREATE` | 생성 | — |
+| `SW_UPDATE` | 수정 | — |
+| `SW_DELETE` | 삭제 | — |
+
+### 자산 이력의 작업명 (2026-12-01, 03-decisions 13-101, 리뷰 R-44)
+
+자산 상세 "이력" 도 같은 열 가지 · 같은 꼬리표다. 변경 이력과 자산 이력은 표를 나눈 채로 둔다(02-data-model `change_log` — "자산 밖의 모든 변경 이력"). 종류의 이름(`eventType`, `core/locales/ko.ts`)이 고유한 말의 자리이고, 아래 셋째 칸이 그 가운데 내용 앞에 붙이는 말이다.
+
+| 자산 이력 종류 | 작업명 | 고유한 말 |
+|---|---|---|
+| `REGISTER` | 생성 | — |
+| `ASSIGN` | 할당 | — |
+| `RETURN` | 회수 | 회수 접수 |
+| `WIPE_DONE` | 수정 | 초기화 완료 |
+| `REPAIR_IN` | 수정 | 수리 입고 |
+| `REPAIR_OUT` | 수정 | 수리 완료 |
+| `DISPOSE` | 폐기 | — |
+| `LOST_REPORT` | 수정 | 분실 신고 |
+| `LOST_CONFIRM` | 수정 | 분실 확정 |
+| `LOST_DISMISS` | 수정 | 분실 종결 |
+| `AUDIT_CHECK` | 수정 | 실사 확인 |
+| `AUDIT_MISS` | 수정 | 실사 미확인 |
+| `AUDIT_ESCALATE` | 수정 | 실사 조사 대상 |
+| `GRADE_CHANGE` | 수정 | 등급 변경 |
+| `ATTR_CHANGE` | 수정 | 속성 변경 |
+| `FIELD_CHANGE` | 수정 | — |
+| `ASSET_NO_CHANGE` | 수정 | 자산번호 변경 |
+| `MANAGER_CHANGE` | 이동 | 관리 책임자 변경 |
+| `IMPORT_UPDATE` | 수정 | CSV 가져오기 |
+| `REVERT` | 수정 | 되돌리기 |
 
 ### 대상 종류
 
@@ -297,6 +369,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `contract` | 계약 |
 | `cost_accrual` | 월 환산 |
 | `export_snapshot` | 월간 내보내기 |
+| `feedback` | 의견 |
 | `hw_support` | 기기 지원 종료 |
 | `import_batch` | CSV 가져오기 |
 | `instant_export` | 즉시 내보내기 |
@@ -317,7 +390,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 
 ### 항목 이름
 
-펼친 행의 "항목별 변경 전 · 후 표" 와 "변경 내용" 한 줄이 쓰는 칸 이름이다(2026-11-28, 03-decisions 13-25). core 가 기록의 `before` · `after` 윗단 칸을 견줘 바뀐 칸만 이 말로 보인다 — 모듈은 바뀌지 않는다. 표에 없는 칸은 열쇠 그대로 보인다(값을 숨기지 않는다). 새 칸을 기록에 넣으면 여기 한 줄을 더한다.
+펼친 행의 "항목별 변경 전 · 후 표" 와 "변경 내용" 한 줄이 쓰는 칸 이름이다(2026-11-28, 03-decisions 13-25). core 가 기록의 `before` · `after` 윗단 칸을 견줘 바뀐 칸만 이 말로 보인다 — 모듈은 바뀌지 않는다. 표에 없는 칸은 키 그대로 보인다(값을 숨기지 않는다). 새 칸을 기록에 넣으면 여기 한 줄을 더한다.
 
 - **사람 · 객체를 가리키는 칸**(`…Id` · `…Ids` · `…By`)은 값 대신 "바뀜" 이다. 같은 기록에 그 이름이 함께 있으면(`software` 의 `name` · `…Name`) 이름을 보인다. id 를 지금 이름으로 바꾸어 읽지 않는다 — 파기로 가린 이름이 되살아나지 않게.
 - 예 · 아니오 칸은 "예" · "아니오", 빈 값은 "—", 목록은 "n개", 날짜 · 시각은 화면의 날짜 꼴이다.
@@ -325,9 +398,13 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | 칸 | 항목 이름 |
 |---|---|
 | `access` | 접근자 |
+| `accountId` | 계정 |
 | `amount` | 금액 |
+| `amountForeign` | 외화 금액 |
+| `amountKrw` | 원화 금액 |
 | `appliedAt` | 적용 시각 |
 | `appliedBy` | 적용한 사람 |
+| `archived` | 보관 여부 |
 | `archivedAt` | 보관 시각 |
 | `assetId` | 자산 |
 | `assetNoFormat` | 자산번호 양식 |
@@ -336,6 +413,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `attrDefs` | 속성 정의 |
 | `autoRenew` | 자동 갱신 |
 | `blockedAt` | 차단 시각 |
+| `changes` | 변경 이력 거르기 |
 | `children` | 하위 분류 |
 | `ciaA` | 가용성 점수 |
 | `ciaC` | 기밀성 점수 |
@@ -364,23 +442,28 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `fxAuto` | 환율 자동 |
 | `fxRate` | 환율 |
 | `fxSource` | 환율 출처 |
+| `handledAt` | 처리 시각 |
+| `handledBy` | 처리한 사람 |
+| `handleNote` | 처리 사유 |
 | `headId` | 조직장 |
 | `ip` | IP |
 | `isAdmin` | 관리자 |
 | `isShared` | 공용 계정 |
+| `issueUrl` | 이슈 주소 |
 | `itemCount` | 항목 수 |
 | `items` | 항목 |
 | `jobAssignedAt` | 직무 지정일 |
 | `jobDefaultRequestsFrom` | 자동 요청 시작 |
 | `jobRoleId` | 직무 |
 | `keptPaid` | 남긴 결제 |
-| `key` | 열쇠 |
+| `key` | 키 |
 | `kind` | 종류 |
 | `label` | 라벨 |
 | `level` | 단계 |
 | `loginId` | 로그인 ID |
 | `managerId` | 관리 책임자 |
 | `managerPendingId` | 이관 대기 관리 책임자 |
+| `masked` | 가림 |
 | `maxOs` | 최대 OS |
 | `method` | 방식 |
 | `model` | 모델 |
@@ -397,6 +480,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `order` | 순서 |
 | `orgId` | 조직 |
 | `origin` | 출처 |
+| `paidAt` | 결제일 |
 | `parentId` | 상위 |
 | `parentPath` | 상위 경로 |
 | `pendingUntil` | 유예 기한 |
@@ -409,6 +493,8 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `releasedBy` | 해제한 사람 |
 | `removed` | 지운 것 |
 | `renewDate` | 갱신일 |
+| `requestedAt` | 요청 시각 |
+| `requestedBy` | 요청한 사람 |
 | `required` | 필수 |
 | `retainUntil` | 파기 예정일 |
 | `revertedAt` | 되돌린 시각 |
@@ -417,6 +503,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `rowCount` | 줄 수 |
 | `scope` | 범위 |
 | `seatTotal` | 좌석 수 |
+| `selected` | 고른 건수 |
 | `sha256` | 파일 지문 |
 | `sharedAccountResponsibleId` | 관리 책임자 |
 | `sharedAccountResponsiblePendingId` | 이관 대기 관리 책임자 |
@@ -427,7 +514,9 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `sortOrder` | 순서 |
 | `source` | 출처 |
 | `startDate` | 시작일 |
+| `rejectReason` | 반려 사유 |
 | `status` | 상태 |
+| `targets` | 대상 |
 | `template` | 양식 |
 | `terminatedAt` | 해지일 |
 | `type` | 종류 |
@@ -442,6 +531,8 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `userIds` | 로그인 계정 |
 | `vendor` | 공급사 |
 | `zeroed` | 0으로 만든 것 |
+
+**대상마다 다른 이름**(2026-12-01, 리뷰 R-44 — "화면 표기 단어집") — 속성 정의(`attr_def`)의 `type` 은 **타입**이다. 다른 대상의 `type`(소프트웨어 종류 · 알림 종류 …)은 위 표의 "종류" 그대로다. 코드는 `CHANGE_FIELD_WORDS_BY_ENTITY` 이고 이 줄과 가드가 맞댄다.
 
 ### 보이지 않는 칸
 
@@ -472,11 +563,34 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `account_request` | `status` | `AccountRequestStatus` |
 | `contract` | `cycle` | `ContractCycle` |
 | `export_snapshot` | `origin` | `ExportOrigin` |
+| `feedback` | `kind` | `FeedbackKind` |
+| `feedback` | `status` | `FeedbackStatus` |
 | `import_batch` | `status` | `ImportStatus` |
 | `person` | `status` | `PersonStatus` |
 | `software` | `type` | `SoftwareType` |
 | `software_account` | `status` | `AccountStatus` |
 | `user` | `role` | `Role` |
+
+### 문자열 칸의 값
+
+(2026-12-01, 리뷰 R-44 — 위 "화면 표기 단어집") 스키마의 enum 이 아니라 **문자열 칸**인데 값이 몇 가지로 정해진 칸이다. 화면은 값 대신 아래 화면의 말을 보인다 — 업계에서 그대로 쓰는 기술 용어(텍스트 · CSV · API)는 옮기지 않는다. 값이 소문자라 "상태값" 표(SCREAMING_SNAKE)에 넣지 않고 여기 둔다. 표에 없는 값은 기록된 그대로 보인다. 내보내기 파일은 원값이다.
+
+- `attr_def` · `type` — 변경 이력의 항목별 표 · 한 줄(`core/domain/change-words.ts` 의 `CHANGE_TEXT_VALUE_WORDS`)과 속성 정의 화면(`modules/classification/locales` 의 `attrTplType`)이 같은 말이다.
+- `asset_event` · `source` — 자산 상세 "변경 이력" 의 수행자 아래 한 줄(`modules/lifecycle/locales` 의 `eventSource`). 값은 02-data-model `asset_event.source` 다.
+
+`tests/arch/change-words.test.ts` 가 이 표와 세 곳의 코드를 맞댄다.
+
+| 대상 | 칸 | 값 | 화면의 말 |
+|---|---|---|---|
+| `attr_def` | `type` | `text` | 텍스트 |
+| `attr_def` | `type` | `number` | 숫자 |
+| `attr_def` | `type` | `date` | 날짜 |
+| `attr_def` | `type` | `boolean` | 예 / 아니요 |
+| `attr_def` | `type` | `select` | 선택 목록 |
+| `asset_event` | `source` | `ui` | 화면 |
+| `asset_event` | `source` | `csv` | CSV 가져오기 |
+| `asset_event` | `source` | `api` | API |
+| `asset_event` | `source` | `system` | 시스템 |
 
 ## 상태값
 
@@ -504,7 +618,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `Role` | `SUPERADMIN` | 최고 관리자 | 시스템의 모든 것을 관리하는 로그인 계정이다(위 "사용자 종류"). Prisma enum 이 아니라 `user.role` 문자열 칸이고, 값의 정본은 코드의 `Role` 타입이다 |
 | `Role` | `USER` | 일반 사용자 | 아무 관리 권한도 없는 로그인 계정이다. 할 수 있는 일은 권한 그룹 · 개별 권한으로 정해진다 |
 | `ChangeAction` | `CREATE` | 생성 | 새로 만들었다 |
-| `ChangeAction` | `UPDATE` | 편집 | 있는 것을 고쳤다 |
+| `ChangeAction` | `UPDATE` | 수정 | 있는 것을 고쳤다 |
 | `ChangeAction` | `DELETE` | 삭제 | 지웠다 |
 | `AccountStatus` | `ACTIVE` | 활성 | 쓰고 있다. 좌석을 차지한다 |
 | `AccountStatus` | `SUSPENDED` | 비활성 | 잠시 막아 두었다. 공급자 쪽 계정은 남아 있다. 해제로 가는 중간 단계다 |
@@ -538,6 +652,15 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `ConflictMatch` | `DIFFERENT_ASSETS` | 자산번호와 시리얼이 서로 다른 자산 | 자산번호와 시리얼이 각각 다른 자산을 가리킨다 |
 | `AuditRoundStatus` | `OPEN` | — | 실사 회차가 열려 있다. 열린 회차는 하나뿐이다 |
 | `AuditRoundStatus` | `CLOSED` | — | 실사 회차를 마감했다 |
+| `FeedbackKind` | `BUG` | 버그 | 오류 · 깨짐 · 틀린 값(13-75). GitHub 라벨 `bug` |
+| `FeedbackKind` | `DEFECT` | 결함 | 기능이나 흐름이 업무에 맞지 않음. 버그와 다른 결로 받는다(13-75). GitHub 라벨 `defect` |
+| `FeedbackKind` | `FEATURE` | 기능 요청 | 새로 있었으면 하는 것. GitHub 라벨 `feature` |
+| `FeedbackKind` | `SECURITY` | 보안 | 권한 없이 남의 정보가 보이는 것 같은 문제. 공개 이슈로 올리지 않고 접수 즉시 최고 관리자 전원에게 알린다(13-75) |
+| `FeedbackStatus` | `RECEIVED` | 접수 | 들어왔고 아직 보지 않았다(노랑 — 할 일) |
+| `FeedbackStatus` | `REVIEWING` | 검토 중 | 최고 관리자가 보고 있다(파랑) |
+| `FeedbackStatus` | `GIT_REGISTERED` | Git 작업 등록 | GitHub 이슈로 올렸다 — 개발이 진행 중이다(파랑) |
+| `FeedbackStatus` | `DONE` | 완료 | 반영을 확인했다(초록 — 초록은 완료에만, 13-71) |
+| `FeedbackStatus` | `REJECTED` | 반려 | 하지 않기로 했다. 사유가 있다(회색, 13-113) |
 | `AuditItemStatus` | `PENDING` | 아직 | 이 회차에서 아직 확인하지 않았다 |
 | `AuditItemStatus` | `CHECKED` | 확인함 | 눈으로 확인했다 |
 | `AuditItemStatus` | `MISSING` | 미확인 · 유예 중 | 마감 때까지 확인하지 못했다. 1개월 유예가 돈다 |
@@ -561,6 +684,12 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 
 | 물러난 말 | 대신 쓰는 말 | 물러난 날 |
 |---|---|---|
+| 열쇠 | 키 | 2026-12-01 |
+| 접속 이름 | 로그인 아이디 | 2026-12-01 |
+| 어카운트 | 계정 | 2026-12-01 |
+| 시트 | 좌석 | 2026-12-01 |
+| 60일 안 갱신 | 90일 안 갱신 | 2026-12-01 |
+| 이번 달 몫 | (이달 분 — 비용 표의 머리, 13-68. 그 표는 아직 화면에 없다) | 2026-12-01 |
 | 보유자 | 사용자 | 2026-11-13 |
 | 최고관리자 | 최고 관리자 | 2026-11-13 |
 | 접속 기록 | 로그인 이력 | 2026-11-13 |
@@ -576,6 +705,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | 직무와 등급 | 직무 및 보안 등급 | 2026-11-23 |
 | 쓰지 않는 좌석 | 미사용 좌석 | 2026-11-23 |
 | 넘침 | 좌석 초과 | 2026-11-25 |
+| GitHub 등록 | Git 작업 등록 | 2026-12-01 |
 | 좌석 한도 도달 | (쓰는 좌석이 보유 좌석과 같은 것은 꼬리표 · 필터 버튼으로 알리지 않는다 — 상한을 넘겨 할당하려 할 때만 묻는다, 03-decisions 13-65 · 리뷰 R-48) | 2026-11-30 |
 
 > 단계 U 에서 물린 말(2026-11-23, 03-decisions U-3 · U-8 · U-16 · U-18)은 모두 위 표에 있다. 여섯 줄은 U-1 에서 화면 글자를 바꾼 커밋이, 마지막 "쓰지 않는 좌석" 줄은 그 말을 처음 화면에 쓴 U-7(대시보드 비용)이 옮겼다(05-questions U1-1).
@@ -595,11 +725,17 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | 말 | 물러난 쓰임 | 넣지 않은 까닭 | 대신 지키는 것 |
 |---|---|---|---|
 | 첨부 | 표 `Attachment` 를 부르는 말 — "첨부자료" 로 바꿨다 | "첨부자료" 안에 들어 있다. "첨부한다" 처럼 동작을 가리킬 때는 지금도 쓴다 | 없음 — 사람이 본다 |
-| 추가 · 수정 | 변경 이력의 동작 — "생성 · 편집" 으로 바꿨다 | 단추의 말로는 지금도 쓴다 | "상태값" 표의 `ChangeAction` 이 그 자리의 말을 지킨다 |
+| 추가 | 변경 이력의 동작 — "생성" 으로 바꿨다("수정" 은 2026-12-01 13-70 으로 작업명이 되었다) | 단추의 말로는 지금도 쓴다 | "상태값" 표의 `ChangeAction` 이 그 자리의 말을 지킨다 |
 | 구매일 | 자산을 들인 날 — "취득일" 로 바꿨다(2026-11-25 ⑩) | 예전 CSV 머리로 알아봐야 해서 가져오기의 빼는 칸 · 예약 라벨 목록에 글자가 남는다 | `tests/arch/import-columns.test.ts` 가 빼는 칸 · 예약 라벨을 문서 표와 맞춘다. 화면 라벨은 사람이 본다 |
 | 등급 | 라이선스의 종류 — "플랜" 이다 | 자산 · 직무에는 "보안 등급"(1 · 2 · 3등급)을 쓴다. C · I · A 는 "점수" 다(2026-11-24, U-1) | 없음 — 사람이 본다 |
+| 만듦 · 고침 · 편집 | 변경 이력 · 자산 이력의 작업명 — "생성 · 수정" 으로 바꿨다(2026-12-01, 13-70 · 13-100) | 작업명 밖에서는 지금도 쓴다 — 단추 "기준 편집", 항목 이름 "편집 건수", 기록의 대상 이름 "계정 만듦 — 권한 부여" | `tests/arch/change-words.test.ts` 가 작업명을 열 가지(`CHANGE_WORKS`)로 묶고 이벤트마다 그 가운데 하나인지 본다 |
+| 종류 | 속성 값의 형식 — "타입" 으로 바꿨다(2026-12-01, 13-61) | 소프트웨어 종류 · 알림 종류 · 대상 종류처럼 갈래를 뜻할 때는 지금도 쓴다 | `tests/arch/change-words.test.ts` 가 속성 정의의 `type` 항목 이름(타입)과 "문자열 칸의 값" 을 본다 |
+| 문자 · 목록 | 타입의 값 — "텍스트" · "선택 목록" 으로 바꿨다(2026-12-01, 13-61) | "선택 목록" 안에 "목록" 이 들어 있고, "문자" 는 "문자열" 처럼 다른 뜻으로도 쓴다 | `tests/arch/change-words.test.ts` 가 타입의 다섯 값을 속성 정의 화면 · 변경 이력과 맞댄다("문자열 칸의 값") |
+| 조직 | 조직의 나무를 고치는 화면(`/settings/org`)의 사이드바 · 탭 이름 — "조직도" 로 바꿨다(2026-12-01, 13-73 · 리뷰 R-50) | 묶음 메뉴의 이름, 표 `org` 의 화면의 말, 임직원의 조직 칸으로 지금도 쓴다 | `e2e/menu-groups.spec.ts` 가 조직 묶음의 탭 이름(임직원 · 조직도 · 직무 및 보안 등급)을 본다 |
+| 조직 설정 · 기록 | 사이드바 묶음의 머리 — 없앴다(2026-12-01, 13-73 · 리뷰 R-50). 머리는 "자산 관리" 하나다 | "기록" 은 묶음 메뉴 이름으로, "조직 설정" 은 권한 그룹 화면의 항목 묶음 이름(`core/locales/ko.ts` 권한 표)으로 지금도 쓴다 | `tests/arch/layer.test.ts` 가 사이드바 머리를 04-ui 번호대 표와 맞댄다 |
+| 칩 · 꼬리표 | 서로 바꿔 부르던 말 — 누를 수 있으면 칩, 없으면 꼬리표(2026-12-01, 리뷰 R-44) | 둘 다 지금 쓰는 말이고, 무엇을 가리키는지는 글자로 가를 수 없다 | 없음 — 사람이 본다 |
 
-가드는 이 표도 읽는다. 이 문서의 본문이 `"…" 는 쓰지 않는다` 고 적은 말이 두 표 어디에도 없으면 실패한다.
+가드는 이 표도 읽는다. 이 문서의 본문이 `"…" 는 쓰지 않는다` 고 적은 말이 두 표 어디에도 없으면 실패한다. 위 "화면 표기 단어집" 의 "쓰지 않는 말" 칸의 말(괄호는 쓰는 조건이라 뺀다, 괄호만 적은 칸은 말이 아니다)도 두 표 어디엔가 있어야 한다(2026-12-01, 리뷰 R-44).
 
 ## 바꾼 이름
 

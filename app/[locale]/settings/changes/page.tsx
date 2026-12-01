@@ -7,12 +7,17 @@ import { exportChangesHref } from '@/core/ui/export-pick'
 import { changeTargetHref, personHref } from '@/core/ui/links'
 import { countChangesByEntity, getChange, listChanges } from '@/core/app/record/change-log'
 import { common } from '@/core/locales/ko'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
-import { HiddenKeep, StatusFilter } from '@/core/ui/status-filter'
+import { StatusFilter } from '@/core/ui/status-filter'
 import { appendKeep, filterSentence, pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { changeTarget } from '@/core/domain/change-target'
-import { CHANGE_ENTITY_WORDS, changeEntityChoices, changeEntityWord, changeTypeWord } from '@/core/domain/change-words'
-import { AutoFilter } from '@/core/ui/auto-filter'
+import {
+  CHANGE_ENTITY_WORDS, changeEntityChoices, changeEntityWord, changeTypeDetail, changeTypeWord,
+} from '@/core/domain/change-words'
+import { WorkLegend, WorkTag } from '@/core/ui/work-tag'
+import { FilterBar } from '@/core/ui/filter-bar'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
 import { Icon } from '@/core/ui/nav-icon'
@@ -76,6 +81,8 @@ export default async function ChangesPage(props: {
 
   return (
     <section className="changes">
+      {/* 묶음 메뉴의 탭 줄 — 목록은 core 가 번호대로 모은다(rulebook 04-ui "묶음 메뉴", 리뷰 R-50) */}
+      <Tabs items={tabsOf(ctx, '/settings/changes')} current="/settings/changes" locale={locale} />
       <PageHead
         title="변경 이력"
         desc="자산과 설정의 변경 내역(수행자, 시각, 변경 내용)을 기록합니다. 기록은 수정하거나 삭제할 수 없습니다."
@@ -87,23 +94,30 @@ export default async function ChangesPage(props: {
       />
 
       {/* 대상 하나만 거른 때는 종류 버튼 대신 안내와 "모두 보기"(13-24) — 종류가 이미 정해졌다 */}
-      {target ? (
+      {target && (
         <p className="changes__target">
           {`${target.label}의 기록만 보고 있습니다.`}{' '}
           <a href={`${base}${q.from || q.to ? `?${appendKeep(new URLSearchParams(), { from: q.from, to: q.to })}` : ''}`}>모두 보기</a>
         </p>
-      ) : (
-      /* 대상 종류는 건수가 붙은 필터 버튼 — 누르면 곧바로 거른다(03-decisions S-1 · 13-5). 여럿 고르고 OR 로 잠근다(13-7). 기간은 즉시 반영 폼 */
-      <StatusFilter
-        path={base} param="entity" selected={entities} label="대상 종류" keep={{ from: q.from, to: q.to }}
-        items={[
-          { value: null, label: '전체', count: counts.total },
-          ...changeEntityChoices(counts.byEntity, entities),
-        ]}
-      />
       )}
-      <AutoFilter className="changes__filter" label="기간">
-        <HiddenKeep keep={{ entity: entities, id: target?.entityId }} />
+      {/*
+        필터 줄(13-118) — 대상 종류는 건수가 붙은 필터 버튼, 누르면 곧바로 거른다(03-decisions S-1 · 13-5). 여럿 고르고 OR 로 잠근다(13-7).
+        기간은 즉시 반영 폼 — 720px 아래에서는 "거르기 n" 으로 접는다
+      */}
+      <FilterBar
+        label="기간"
+        buttons={!target && (
+          <StatusFilter
+            path={base} param="entity" selected={entities} label="대상 종류" keep={{ from: q.from, to: q.to }}
+            items={[
+              { value: null, label: '전체', count: counts.total },
+              ...changeEntityChoices(counts.byEntity, entities),
+            ]}
+          />
+        )}
+        keep={{ entity: entities, id: target?.entityId }}
+        picked={[q.from, q.to].filter(Boolean).length}
+      >
         <div>
           <label htmlFor="from">시작일</label>
           <DateInput id="from" name="from" defaultValue={q.from ?? ''} />
@@ -112,9 +126,12 @@ export default async function ChangesPage(props: {
           <label htmlFor="to">종료일</label>
           <DateInput id="to" name="to" defaultValue={q.to ?? ''} />
         </div>
-      </AutoFilter>
+      </FilterBar>
 
       {!target && sentence && <p className="filter-sentence" aria-label={common.filterOp.sentenceLabel}>{sentence}</p>}
+
+      {/* 작업 색 범례 — 묶음 다섯, 목록과 같은 꼬리표(그림 U6, 13-70) */}
+      <WorkLegend />
 
       {rows.length === 0 ? (
         <p className="changes__empty">기간 안에 남은 변경이 없습니다. 기간을 넓혀 보세요.</p>
@@ -142,15 +159,20 @@ export default async function ChangesPage(props: {
                         {r.byManager && <span className="tag tag--quiet">관리 책임자</span>}
                         {r.path && <small className="changes__path">{r.path}</small>}
                       </td>
-                      {/* 국문 작업명(06-glossary) — 영문 코드는 CSV 에만 */}
-                      <td><span className="tag changes__work">{changeTypeWord(r.type)}</span></td>
+                      {/* 작업명 꼬리표 — 열 가지 · 묶음 색(06-glossary, 13-70 · 13-100). 영문 코드는 CSV 에만 */}
+                      <td><WorkTag work={changeTypeWord(r.type)} className="changes__work" /></td>
                       <td>
                         <span className="changes__kind">{changeEntityWord(r.entity)}</span>
                         {/* 대상 → 그 상세(step-U 연결 이동 표). 상세가 없는 종류 · 지워진 대상은 글자 */}
                         {r.label ? <> · <TargetName locale={locale} row={r} /></> : null}
                       </td>
                       {/* 변경 내용 한 줄 — core 가 전 · 후를 견줘 만든다(03-decisions 13-25) */}
-                      <td className="changes__summary"><SummaryText s={r.summary} /></td>
+                      {/* 이벤트의 고유한 말(해지 · 퇴사 처리 …)을 맨 앞에 — 작업명이 열 가지로 모인 만큼 무엇을 했는지 여기서 가른다(13-100) */}
+                      <td className="changes__summary">
+                        {changeTypeDetail(r.type) && <strong className="changes__what">{changeTypeDetail(r.type)}</strong>}
+                        {changeTypeDetail(r.type) && r.summary && ' · '}
+                        {(r.summary || !changeTypeDetail(r.type)) && <SummaryText s={r.summary} />}
+                      </td>
                       <td className="changes__actions">
                         {/* 정본 Ex10 의 줄 끝 ▸ · ▾ — 주소를 바꾸는 링크라 상태는 이름("상세" · "접기")으로 알린다 */}
                         {r.hasDetail && (

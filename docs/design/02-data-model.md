@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **49개**. Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 49개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24)을 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **50개**. Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 49개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback`(2026-12-01)을 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 형운님, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
 
@@ -459,6 +459,8 @@ id, name, vendor, cycle(ANNUAL/MONTHLY/ONETIME), amount, currency, startDate, en
 
 **계약은 업체와의 약속이다.** 라이선스 이름·수량·단가는 `license_plan` 에 있고, 계약서 파일은 `attachment` 에 붙는다. 보통은 단가 × 좌석 × 기간이 계약 금액과 같아야 하지만 할인·협상·중간 좌석 추가 때문에 다르다 — **돈의 정본은 계약 금액이고 플랜 단가는 참고값**이다.
 
+**기간은 저장하지 않는다**(2026-12-01, 03-decisions 13-56 · 13-67 · 13-96, 리뷰 R-39). 계약 화면의 "기간"(월간 · 연간 · 기타 — 분기 · 반기 · 2년 ~ 10년 · 직접)은 시작일 · 종료일 · `months` 로 **되짚는다** — 종료일이 "시작일 + `months` 개월" 로 센 날과 같고 `months` 가 고를 수 있는 개월 수(1 · 3 · 6 · 12 · 24 ~ 120, 플랜 단가 기준과 같은 표)면 그 기간, 아니면 "직접". 같은 뜻을 두 칸에 두면 어긋날 수 있기 때문이다. 종료일 계산과 되짚기는 `core/domain/contract-term.ts` 의 같은 함수를 지난다. **말일 규칙**(13-96) — 종료일 = (시작일 − 1일)에 n개월을 더한 날, 그 날이 그 달 말일이면 더한 달의 말일(1/31 월간 → 2/28, 3/1 월간 → 3/31, 2024/2/29 연간 → 2025/2/28).
+
 **`months` — 계약 개월 수**(2026-11-27, 03-decisions 13-1). 월 환산은 계약 금액을 이 수로 나눈다. 라이선스마다 끝나는 날이 다르다 — 전날까지 · 같은 날까지 · 유예 기간 포함. 날짜만으로 달 수를 세면 1년 계약이 13개월로 나뉜다(2026/12/01 ~ 2027/12/01 → ₩10,868,000 ÷ 13 = ₩836,000, 맞는 값은 ÷ 12 = ₩905,666). 그래서 **종료일은 실제로 끝나는 날(유예 포함)을 그대로 적고, 나눌 달 수는 따로 적는다.**
 
 | 무엇 | 규칙 |
@@ -724,6 +726,36 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 ---
 
+## 형운님 화면 점검 뒤 (1)
+
+### feedback — 의견 (2026-12-01, 리뷰 R-46 · 03-decisions 13-71 · 13-75 · 13-111 ~ 13-115)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| no | 정수, **유일**, 1부터 늘어난다(시퀀스). GitHub 이슈 제목의 `[의견 #n]` 과 알림의 번호다 |
+| kind | `BUG` · `DEFECT` · `FEATURE` · `SECURITY`(버그 · 결함 · 기능 요청 · 보안, 13-75) |
+| title | 120자까지 |
+| happened | 무엇이 일어났는지. 2,000자까지 |
+| expected? | 어떻게 되어야 하는지. 2,000자까지, 비울 수 있다 |
+| screenPath? | 어느 화면 이야기인지 — 창을 연 화면의 경로(언어 앞머리 · 질의 문자열 · `#` 뒤를 뗀 앱 안 경로, 200자까지). 비울 수 있다 |
+| status | `RECEIVED` · `REVIEWING` · `GIT_REGISTERED` · `DONE` · `REJECTED`(접수 · 검토 중 · Git 작업 등록 · 완료 · 반려) |
+| rejectReason? | 반려 사유. **반려로 바꿀 때 비울 수 없다**(200자까지, 13-113). 다른 상태로 바꾸면 비운다 — 지난 사유는 변경 이력에 남는다 |
+| issueUrl? | 붙여 넣은 GitHub 이슈 주소. `https://github.com/<FEEDBACK_REPO>/issues/<번호>` 꼴만 받는다. 보안 의견에는 두지 않는다 |
+| writerUserId | 적은 로그인 계정(`user.id`). 외래 키를 걸지 않는다 — `notification_inbox` 와 같은 까닭(계정을 지워도 의견은 남는다) |
+| writerJob? | **적은 때의** 직무 이름. 그때 값을 남긴다 — 나중에 직무가 바뀌어도 이슈 본문의 "적은 사람 직무" 가 같다. 직무가 없으면 비고 화면은 "직무 없음" |
+| version | 낙관적 잠금 |
+| createdAt · updatedAt | |
+
+로그인한 누구나 머리의 "의견 보내기" 창으로 한 줄을 만들고, 최고 관리자가 의견함에서 상태를 바꾼다(03-flows 24). **`feedback` 모듈(층 1)의 표다** — 적은 사람의 직무를 `directory`(층 0)의 reads 로 읽는다. 첨부는 두지 않는다.
+
+- 만들기 · 상태 바꾸기 · 이슈 주소 붙이기는 각각 `change_log`(entity `feedback`)에 같은 트랜잭션으로 남긴다 — `FEEDBACK_SUBMITTED` · `FEEDBACK_STATUS_CHANGED` · `FEEDBACK_ISSUE_LINKED`(03-flows 24). 변경 이력의 라벨은 `의견 #n` 이다 — 제목은 적은 사람의 글이라 라벨에 싣지 않는다.
+- **이슈 본문은 저장하지 않는다.** Git 작업 미리보기 · 새 창 주소는 그때마다 이 줄에서 만들고 거른다(13-111). 원문은 원장 안에만 있다.
+- `GIT_REGISTERED` 인데 `issueUrl` 이 비면 의견함 목록에 "이슈 주소 없음"(13-71). 공개 뒤 자동 조회가 붙일 이슈 번호 · 연결된 PR · 머지 여부는 R-46b 가 칸을 더한다(13-115).
+- **보관 — 닫힌 의견(완료 · 반려)은 마지막으로 바뀐 날(`updatedAt`)로부터 3년이 지나면 지운다**(2026-12-01, 03-decisions 13-116). 접수 · 검토 중 · Git 작업 등록은 처리 중이라 지우지 않는다. 지운 사실은 `change_log` `FEEDBACK_PURGE` 한 줄(건수 · 기준일). 작업은 `feedback-cleanup`(05-operations "보관 기간 정리 작업").
+
+---
+
 ## 보관 기간 정리
 
 | 대상 | 기간 |
@@ -731,6 +763,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 자산 이력 | 3년 |
 | 권한 변경 (그룹·개별 권한·공개 범위 포함) | 5년 |
 | 할당·해제 요청 | 3년 |
+| 의견(닫힌 것 — 완료 · 반려, 마지막으로 바뀐 날부터) | 3년 |
 | 로그인 이력 | 1년 |
 | 월간 내보내기 | 5년 |
 | 원본 CSV | 1개월 (지금은 DB `stored_file`, 나중에 S3) |
@@ -754,7 +787,8 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 묶음 E 알림함 | notification_receiver, notification_inbox (2) | 38 |
 | 묶음 F 파기 | login_lock (1) | 39 |
 | 단계 U 화면 개편 | perm_group, perm_group_grant, user_perm_group, user_perm_grant, user_pref, notification_mute, account_request, job_default_plan, ip_restricted_user (9) | 48 |
+| 리뷰 R-46 의견 보내기 | feedback (1) | 49 |
 
-Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 49개는 이 표의 누적 48개에 `user` 를 더한 것이다. `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
+Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 50개는 이 표의 누적 49개에 `user` 를 더한 것이다. `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
 
 단계 1 에 `ip_allowlist` 와 `ip_setting` 이 들어가는 이유는 `proxy.ts` 가 그것을 읽기 때문이다. 화면은 단계 6 에서 만든다.

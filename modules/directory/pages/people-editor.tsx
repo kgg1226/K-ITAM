@@ -31,10 +31,6 @@ export function PeopleEditor({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [email, setEmail] = useState('')
-  const [name, setName] = useState('')
-  const [orgId, setOrgId] = useState('')
-  const [roleId, setRoleId] = useState('')
   const [leaving, setLeaving] = useState<string | null>(null)
   // 파기는 되돌릴 수 없다 — 한 번 더 확인받는다(03-flows 18).
   const [disposing, setDisposing] = useState<string | null>(null)
@@ -66,13 +62,6 @@ export function PeopleEditor({
     return res.status === 204 ? {} : await res.json().catch(() => ({}))
   }
 
-  async function add(e: React.FormEvent) {
-    e.preventDefault()
-    const ok = await send('/api/directory/people', 'POST', {
-      email, name, orgId: orgId || null, jobRoleId: roleId || null,
-    })
-    if (ok) { setEmail(''); setName('') }
-  }
 
   const patch = (p: PersonDto, body: Record<string, unknown>) =>
     send(`/api/directory/people/${p.id}`, 'PATCH', { version: p.version, ...body })
@@ -296,37 +285,7 @@ export function PeopleEditor({
       {notice && <p className="people__notice">{notice}</p>}
       {error && <p className="people__error" role="alert">{error}</p>}
 
-      {canManage && (
-        <form className="people__form" onSubmit={add}>
-          <div>
-            <label htmlFor="name">{ko.colName}</label>
-            <input id="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} />
-          </div>
-          <div>
-            <label htmlFor="email">{ko.colEmail}</label>
-            <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          </div>
-          <div>
-            <label htmlFor="org">{ko.colOrg}</label>
-            <select id="org" value={orgId} onChange={(e) => setOrgId(e.target.value)}>
-              <option value="">—</option>
-              {orgs.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {' '.repeat((o.depth ?? 0) * 2)}{o.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="role">{ko.colRole}</label>
-            <select id="role" value={roleId} onChange={(e) => setRoleId(e.target.value)}>
-              <option value="">—</option>
-              {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-            </select>
-          </div>
-          <button type="submit" className="btn btn--primary" disabled={busy}>{ko.add}</button>
-        </form>
-      )}
+      {/* 임직원 추가 폼은 머리 주 단추가 여는 칸으로 옮겼다(13-119, person-new.tsx) */}
     </>
   )
 }

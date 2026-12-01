@@ -87,8 +87,10 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   await expect(page.locator('.receivers__table')).toHaveCount(0)
   await page.goto('/ko/settings/admin/notify')
   const rows = page.locator('.receivers__table tbody tr')
-  // 13종 가운데 받는 사람이 정해진 둘(관리 책임자 처리 내역 · 관리 책임 이관 요청)은 고르지 않는다(단계 U-5)
-  await expect(rows).toHaveCount(11)
+  // 16종 가운데 받는 사람이 정해진 넷(관리 책임자 처리 내역 · 관리 책임 이관 요청 · 보안 의견 · 의견 처리)은 고르지 않는다
+  // (단계 U-5, 리뷰 R-46 — 새 의견은 고른다)
+  await expect(rows).toHaveCount(12)
+  await expect(rows.filter({ hasText: '새 의견' })).toHaveCount(1)
   // 줄의 "변경" 이 체크 목록을 연다(정본 Ex15). 받을 수 있는 권한은 목록 위에 — 차단을 해제할 수 있는 접속 보안 수정(E-3, U3-10)
   const ipRow = rows.filter({ hasText: 'IP 자동 차단' })
   const ipChange = ipRow.getByRole('button', { name: 'IP 자동 차단 받는 계정 변경' })
@@ -127,7 +129,8 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   await lostRow.getByRole('checkbox').first().check()
   await lostSlack.click()
   await expect(status).toHaveText('저장하지 않은 변경 2건')
-  await page.getByRole('link', { name: '변경 이력', exact: true }).first().click()
+  // 사이드바의 다른 메뉴로 떠나 본다 — 2026-12-01 리뷰 R-50 으로 변경 이력은 묶음 메뉴 "기록" 의 탭이 되어 사이드바 줄 이름이 "기록" 이다
+  await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '기록', exact: true }).click()
   const leave = page.getByRole('dialog', { name: '저장하지 않은 변경이 있습니다' })
   await expect(leave).toBeVisible()
   await expect(leave).toContainText('변경한 2건이 반영되지 않습니다')
@@ -147,12 +150,14 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   await expect(lostRow).not.toHaveClass(/receivers__row--dirty/)
 
   // 저장한 뒤에는 묻지 않고 떠난다
-  await page.getByRole('link', { name: '변경 이력', exact: true }).first().click()
+  await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '기록', exact: true }).click()
   await page.waitForURL(/\/ko\/settings\/changes/)
 
   // 바꾼 것은 변경 이력에 남는다 — 받는 계정은 종류마다, Slack 발송은 설정 한 줄
   await page.goto('/ko/settings/changes?entity=notification_receiver')
-  const logRow = page.locator('.changes__table tbody tr').filter({ has: page.locator('.changes__work', { hasText: /^받는 계정 정하기$/ }) }).filter({ hasText: '분실 신고' })
+  // 작업명은 "수정", 고유한 말 "받는 계정 정하기" 는 내용 맨 앞(03-decisions 13-100)
+  const logRow = page.locator('.changes__table tbody tr').filter({ has: page.locator('.changes__work', { hasText: /^수정$/ }) })
+    .filter({ has: page.locator('.changes__what', { hasText: /^받는 계정 정하기$/ }) }).filter({ hasText: '분실 신고' })
   await expect(logRow.first()).toContainText('알림 받는 계정')
   await page.goto('/ko/settings/changes?entity=app_setting')
   await expect(page.locator('.changes__table tbody tr').filter({ hasText: 'Slack 발송 — 분실 신고 끔' }).first()).toBeVisible()

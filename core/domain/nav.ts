@@ -37,7 +37,7 @@ export function currentRoot(path: string, matches: readonly NavMatch[]): string 
  */
 export const NAV_ICONS = [
   'dashboard', 'asset', 'software', 'account', 'cost', 'person', 'org', 'job', 'class', 'attr',
-  'history', 'login', 'export', 'settings',
+  'history', 'login', 'export', 'settings', 'feedback',
 ] as const
 export type NavIcon = (typeof NAV_ICONS)[number]
 
