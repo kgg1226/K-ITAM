@@ -2428,6 +2428,11 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .mgr-head { margin: 6px 0 0; font-size: 13px; color: var(--tx2); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .mgr-head__label { color: var(--tx3); }
 .mgr-head b { color: var(--tx); }
+/* 자산 상세 머리 줄 "사용자 {이름} · 관리 책임자 …"(리뷰 R-53) — 가운뎃점은 보이기만 한다(읽지 않음) */
+.mgr-head__sep { color: var(--tx3); }
+/* 자산 목록의 관리 책임자 열(리뷰 R-53) — 없음은 흐리게, 이관 대기는 이름 아래 작게 */
+.assets__manager .assets__none { color: var(--tx3); }
+.assets__manager .assets__pending { display: block; font-size: 12px; color: var(--tx3); }
 .btn-link { background: none; border: 0; padding: 0; color: var(--a700); text-decoration: underline; cursor: pointer; font: inherit; }
 .tag--pending { background: var(--amberF); color: var(--amber); }
 .mgr-form { flex-basis: 100%; display: grid; gap: 8px; max-width: 520px; margin-top: 8px; }

@@ -79,6 +79,12 @@ export const ko = {
   endDatesTitle: '끝나는 날',
   endWarrantyHelp: '제조사 무상 A/S 가 끝나는 날',
   endEolHelp: '회계상 쓰는 기간이 끝나는 날',
+  // 등록 · 수정 칸의 관리 책임자 고르기(03-flows 21 "자산 등록 · 수정 칸에서 지정할 때", 03-decisions 13-98 · 리뷰 R-53)
+  formManagerLater: '나중에 지정',
+  formManagerKeep: '바꾸지 않음',
+  formManagerHelp: '고른 사람이 자산 상세에서 이관을 확인해야 맡습니다.',
+  formManagerNow: (manager: string | null, pending: string | null) =>
+    `지금 ${manager ?? '없음'}${pending ? ` · 이관 대기 — ${pending}` : ''}`,
   /** 정보 상자 하나의 이름(13-63 원칙 ④, 리뷰 R-47) — 기본 정보 · 상세 정보 · 구매 정보 · 첨부를 묶는다 */
   detailInfoLabel: '자산 정보',
   detailCia: '보안 등급',

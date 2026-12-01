@@ -36,7 +36,7 @@ import type {
 import { actionsFor, daysUntil, disposeMismatch, topGroups } from './rules'
 import { pageRange, sizeParam } from '@/core/domain/page-range'
 import type { FilterOp } from '@/core/domain/multi-filter'
-import { fields, holderOf, pickName } from './visibility'
+import { MANAGER_INCLUDE, fields, holderOf, managerOf, pickName } from './visibility'
 import { ko } from './locales/ko'
 import { actorPersonIds } from '@/core/app/account/names'
 
@@ -273,7 +273,7 @@ async function classPaths(ctx: Ctx, ids: (string | null)[]): Promise<Map<string,
   return out
 }
 
-const ROW_INCLUDE = { holder: { select: { name: true } } } as const
+const ROW_INCLUDE = { holder: { select: { name: true } }, ...MANAGER_INCLUDE } as const
 type RowSource = Prisma.AssetGetPayload<{ include: typeof ROW_INCLUDE }>
 
 /** 목록 한 줄 — 목록 api 와 자산 목록 화면(쪽 구분)이 같은 모양을 쓴다. */
@@ -287,6 +287,8 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
       classId: r.classId,
       // 이름과 id 를 한 판정으로 — 가린 줄은 둘 다 없다(rulebook 04-ui "연결 이동")
       ...holderOf(ctx, r),
+      // 관리 책임자 열(03-decisions 13-98 · 리뷰 R-53) — 상세 머리와 같은 판정
+      ...managerOf(r),
       opStatus: r.opStatus as OpStatus,
       incidentStatus: r.incidentStatus as IncidentStatus,
       auditUnchecked: r.auditUnchecked,
@@ -438,8 +440,7 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     where: { id },
     include: {
       holder: { select: { name: true } },
-      manager: { select: { name: true, status: true, org: { select: { name: true } } } },
-      managerPending: { select: { name: true } },
+      ...MANAGER_INCLUDE,
       events: { orderBy: { occurredAt: 'desc' }, take: historyTake },
     },
   })
@@ -484,12 +485,8 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
         r.incidentStatus as IncidentStatus,
       ),
     ],
-    // 관리 책임자 이름은 공개 범위 표에 없다 — 목록 그 자체처럼 늘 보인다(07-permissions "정보 공개 범위")
-    manager: r.manager && r.managerId
-      ? { id: r.managerId, name: r.manager.name, orgName: r.manager.org?.name ?? null, left: r.manager.status === 'LEFT' }
-      : null,
-    // 확인 전까지 머리에 "이관 대기 — {이름}" 을 함께 보인다(screens.md "소프트웨어 상세" — 자산 상세도 같다)
-    managerPending: r.managerPending ? { name: r.managerPending.name } : null,
+    // 관리 책임자 이름은 공개 범위 표에 없다 — 목록 그 자체처럼 늘 보인다. 목록 열과 같은 판정(리뷰 R-53)
+    ...managerOf(r),
     can: { write, assignManager: canAssignManager(ctx), acceptManager: canAcceptManager(ctx, r) },
     events: r.events.map((e) => ({
       id: e.id, type: e.type, at: e.occurredAt.toISOString(),
@@ -517,6 +514,19 @@ export type AssetInput = {
   osEdition: string | null
   warrantyUntil: string | null
   eolUntil: string | null
+  /**
+   * 등록 · 수정 칸의 "관리 책임자" 고르기(03-flows 21 "자산 등록 · 수정 칸에서 지정할 때", 03-decisions 13-98 · 리뷰 R-53).
+   * **최고 관리자만** 실을 수 있다 — 다른 사람이 실으면 지정 api 와 같은 404 다. 사유는 수정에서만 받는다(등록은 "자산 등록").
+   */
+  manager?: { personId: string; reason?: string | null }
+}
+
+/** 등록 칸에서 지정했을 때 `permission_change` 에 남는 사유(03-flows 21 — 공용 계정 만들기와 같은 모양) */
+const REASON_REGISTER = '자산 등록'
+
+/** 등록 · 수정 칸의 지정은 최고 관리자만 — 상세의 지정 api 와 같은 판정 · 같은 404(07-permissions) */
+function requireFormManager(ctx: Ctx, m: AssetInput['manager']) {
+  if (m && !canAssignManager(ctx)) throw new NotFound()
 }
 
 async function assertClassAndAttrs(
@@ -533,6 +543,7 @@ async function assertClassAndAttrs(
 /** 등록. 자산번호는 양식에서 뽑아 붙인다. */
 export async function registerAsset(ctx: Ctx, input: AssetInput): Promise<{ id: string }> {
   requireRegister(ctx)
+  requireFormManager(ctx, input.manager)
   const name = input.name.trim()
   if (!name) throw new Invalid('이름을 입력해야 합니다.')
   await assertClassAndAttrs(ctx, input.classId, input.attrs)
@@ -541,8 +552,10 @@ export async function registerAsset(ctx: Ctx, input: AssetInput): Promise<{ id: 
   // 층 방향은 맞아도 모듈 경계가 뚫린다(절대 규칙 3, 07-pitfalls 45).
   const classCode = input.classId ? await getClassCode(ctx, input.classId) : null
 
-  // 자산번호 발급·자산 생성·이력 기록이 한 트랜잭션이다 — 절대 규칙 6.
-  return unitOfWork.run(async ({ asset, event, assetNo }) => {
+  // 자산번호 발급·자산 생성·이력 기록 — 등록 칸에서 관리 책임자를 골랐으면 이관 대기 · permission_change 까지 — 이 한
+  // 트랜잭션이다(절대 규칙 6). 받을 수 없는 사람이면 자산도 만들어지지 않는다(03-flows 21).
+  const made = await prisma.$transaction(async (tx) => {
+    const { asset, event, assetNo } = reposIn(tx)
     // 시리얼이 같은 자산이 이미 있으면 막는다 — 부분 유니크 인덱스가 DB 에서도 막는다.
     if (input.serial) {
       const dup = await asset.findBySerial(input.serial)
@@ -576,8 +589,14 @@ export async function registerAsset(ctx: Ctx, input: AssetInput): Promise<{ id: 
       before: null, after: created,
       actorId: ctx.userId, source: 'ui',
     })
-    return { id: created.id }
+    if (!input.manager) return { id: created.id, transfer: null }
+    const row = await managerRowIn(tx, created.id)
+    await requestManagerIn(tx, ctx, row, input.manager.personId, REASON_REGISTER)
+    return { id: created.id, transfer: { asset: row, personId: input.manager.personId, reason: REASON_REGISTER } }
   })
+  // 받는 사람에게 알림 — 커밋 뒤(03-flows 21 "지정")
+  if (made.transfer) await notifyManagerTransfer(made.transfer.asset, made.transfer.personId, made.transfer.reason)
+  return { id: made.id }
 }
 
 /** 수정. 상태와 사용자는 여기서 바꾸지 않는다 — 전이 함수만 바꾼다. */
@@ -598,7 +617,10 @@ export async function updateAsset(
   input: AssetInput & { id: string; version: number; assetNo?: string; reissueAssetNo?: boolean },
 ): Promise<void> {
   const target = await requireWriteOf(ctx, input.id)
+  requireFormManager(ctx, input.manager)
   const byManager = asManager(ctx, target)
+  // 수정 칸의 지정은 사유가 필수다 — 상세의 "변경" 과 같다(03-flows 21). 트랜잭션 전에 본다
+  const pick = input.manager ? { personId: input.manager.personId, reason: managerReasonOf(input.manager.reason) } : null
   const name = input.name.trim()
   if (!name) throw new Invalid('이름을 입력해야 합니다.')
   const typedNo = input.assetNo === undefined ? undefined : input.assetNo.trim()
@@ -613,8 +635,10 @@ export async function updateAsset(
   // 새 번호를 받을 때만 새 분류의 코드를 읽는다. 분류는 classification 의 창구로(절대 규칙 3).
   const classCode = input.reissueAssetNo && input.classId ? await getClassCode(ctx, input.classId) : null
 
+  let transfer: { asset: ManagerRow; personId: string; reason: string } | null = null
   try {
-    await unitOfWork.run(async ({ asset, event, assetNo }) => {
+    await prisma.$transaction(async (tx) => {
+      const { asset, event, assetNo } = reposIn(tx)
       const before = await asset.findById(input.id)
       if (!before) throw new NotFound(input.id)
       if (before.opStatus === 'DISPOSED') throw new Conflict('폐기된 자산은 고칠 수 없습니다.')
@@ -668,6 +692,14 @@ export async function updateAsset(
         after: { ...after, version: input.version + 1, ...markOf(byManager, PATH_EDIT) },
         actorId: ctx.userId, source: 'ui',
       })
+      // 수정 칸에서 고른 사람 — 지금 관리 책임자나 대기 중인 사람과 다를 때만 지정한다(같으면 바꾸지 않음과 같다)
+      if (pick) {
+        const row = await managerRowIn(tx, input.id)
+        if (pick.personId !== row.managerId && pick.personId !== row.managerPendingId) {
+          await requestManagerIn(tx, ctx, row, pick.personId, pick.reason)
+          transfer = { asset: row, ...pick }
+        }
+      }
     })
   } catch (e) {
     // 미리 찾은 뒤 저장하기 전에 남이 같은 번호를 썼다 — 유일 제약이 막는다.
@@ -676,6 +708,9 @@ export async function updateAsset(
     }
     throw e
   }
+  // 받는 사람에게 알림 — 커밋 뒤(03-flows 21 "지정"). `transfer` 는 콜백 안에서 채워 TS 가 좁히지 못한다
+  const sent = transfer as { asset: ManagerRow; personId: string; reason: string } | null
+  if (sent) await notifyManagerTransfer(sent.asset, sent.personId, sent.reason)
   // 관리 책임자 자격으로 고쳤으면 최고 관리자에게 알린다 — 커밋 뒤(03-flows 21 "보고")
   if (byManager) await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, '자산 정보를 고쳤습니다', PATH_EDIT)
 }
@@ -808,19 +843,39 @@ export async function assignAssetManager(ctx: Ctx, input: { assetId: string; per
   requireAssignManager(ctx)
   const reason = managerReasonOf(input.reason)
   const a = await prisma.$transaction(async (tx) => {
-    const before = await tx.asset.findUnique({ where: { id: input.assetId }, select: MANAGER_ROW })
-    if (!before) throw new NotFound(input.assetId)
-    if (before.managerId === input.personId) throw new Invalid('이미 이 자산의 관리 책임자입니다.')
-    if (before.managerPendingId === input.personId) throw new Invalid('이미 이관을 기다리고 있습니다.')
-    await assertManagerCandidate(tx, input.personId)
-    await tx.asset.update({ where: { id: before.id }, data: { managerPendingId: input.personId, version: { increment: 1 } } })
-    await recordManagerChange(tx, ctx, {
-      object: 'asset', id: before.id, label: labelOf(before), step: 'REQUEST', reason,
-      before: { managerId: before.managerId, pendingId: before.managerPendingId },
-      after: { managerId: before.managerId, pendingId: input.personId },
-    })
+    const before = await managerRowIn(tx, input.assetId)
+    await requestManagerIn(tx, ctx, before, input.personId, reason)
     return before
   })
+  await notifyManagerTransfer(a, input.personId, reason)
+}
+
+/** 관리 책임자 칸 · 대기 칸을 함께 읽는다. 없는 자산이면 404 */
+async function managerRowIn(tx: Prisma.TransactionClient, assetId: string): Promise<ManagerRow> {
+  const row = await tx.asset.findUnique({ where: { id: assetId }, select: MANAGER_ROW })
+  if (!row) throw new NotFound(assetId)
+  return row
+}
+
+/**
+ * 지정의 안쪽 — 대기 칸에 받는 사람을 넣고 `permission_change(MANAGER · 요청)` 를 **받은 트랜잭션에** 남긴다. 상세의 "변경"
+ * (`assignAssetManager`)과 등록 · 수정 칸(03-flows 21 "자산 등록 · 수정 칸에서 지정할 때", 리뷰 R-53)이 이 하나를 쓴다 — 받을 수
+ * 있는 사람 조건 · 이관 확인을 건너뛰지 않는 것이 갈라지지 않게. 권한은 부르는 쪽이 이미 봤다. 알림은 커밋 뒤 `notifyManagerTransfer`.
+ */
+async function requestManagerIn(tx: Prisma.TransactionClient, ctx: Ctx, before: ManagerRow, personId: string, reason: string): Promise<void> {
+  if (before.managerId === personId) throw new Invalid('이미 이 자산의 관리 책임자입니다.')
+  if (before.managerPendingId === personId) throw new Invalid('이미 이관을 기다리고 있습니다.')
+  await assertManagerCandidate(tx, personId)
+  await tx.asset.update({ where: { id: before.id }, data: { managerPendingId: personId, version: { increment: 1 } } })
+  await recordManagerChange(tx, ctx, {
+    object: 'asset', id: before.id, label: labelOf(before), step: 'REQUEST', reason,
+    before: { managerId: before.managerId, pendingId: before.managerPendingId },
+    after: { managerId: before.managerId, pendingId: personId },
+  })
+}
+
+/** 받는 사람에게 `MANAGER_TRANSFER` — 커밋 뒤에만 부른다 */
+async function notifyManagerTransfer(a: AssetBrief, personId: string, reason: string): Promise<void> {
   await notify({
     kind: 'MANAGER_TRANSFER',
     href: `/assets/${a.id}`,
@@ -828,7 +883,7 @@ export async function assignAssetManager(ctx: Ctx, input: { assetId: string; per
     body: `최고 관리자가 회원님을 ${labelOf(a)} 의 관리 책임자로 지정했습니다. 사유: ${reason}\n` +
       '자산 상세의 "관리 책임 이관 요청" 상자에서 확인하면 수정 · 할당 · 회수 · 초기화 완료와 첨부 올리기를 맡습니다.',
     targetId: a.id,
-    toPersonIds: [input.personId],
+    toPersonIds: [personId],
   })
 }
 
