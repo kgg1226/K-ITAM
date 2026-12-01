@@ -236,7 +236,7 @@ export default async function SoftwareDetailPage(props: {
       {/* 본문 맨 위 — 처리 대기 상자, 또는 사용 · 반납 요청과 내 요청(screens.md "소프트웨어 상세") */}
       <RequestBox
         softwareId={id} box={box}
-        plans={software.plans.flatMap((p) => (p.name ? [{ id: p.id, name: p.name, used: p.used, seatTotal: p.seatTotal, unitPrice: p.unitPrice, unitPriceMonths: p.unitPriceMonths, currency: p.currency }] : []))}
+        plans={software.plans.flatMap((p) => (p.name ? [{ id: p.id, name: p.name, used: p.used, seatTotal: p.seatTotal, unitPrice: p.unitPrice, unitPriceMonths: p.unitPriceMonths, currency: p.currency, isDefault: p.isDefault }] : []))}
         // 요청을 받아들여 좌석을 넘기게 되면 먼저 묻는다(13-90). "좌석 상한 고치기" 는 플랜을 고칠 수 있는 사람에게만(13-89)
         canEditPlan={canEditSoftware}
       />
@@ -372,7 +372,7 @@ export default async function SoftwareDetailPage(props: {
                 <AssignBlock
                   softwareId={id}
                   // 좌석 수는 보일 때만 온다 — 넘게 되면 할당 묶음이 보내기 전에 묻는다(13-65 · 13-91)
-                  plans={software.plans.map((p) => ({ id: p.id, name: p.name ?? '—', used: p.used, seatTotal: p.seatTotal, unitPrice: p.unitPrice, unitPriceMonths: p.unitPriceMonths, currency: p.currency }))}
+                  plans={software.plans.map((p) => ({ id: p.id, name: p.name ?? '—', used: p.used, seatTotal: p.seatTotal, unitPrice: p.unitPrice, unitPriceMonths: p.unitPriceMonths, currency: p.currency, isDefault: p.isDefault }))}
                   choices={choices}
                   closeHref={closePanel}
                 />

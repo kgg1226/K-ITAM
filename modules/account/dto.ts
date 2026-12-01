@@ -385,7 +385,7 @@ export type PersonLicensesDto = {
       id: string
       name: string
       /** 단가(`unitPrice` · `unitPriceMonths` · `currency`)는 `software.planPrice` 가 보일 때만 — 경고 상자의 비용 문장(13-88, 리뷰 R-38) */
-      plans: { id: string; name: string; free: number | null; used?: number; seatTotal?: number | null; unitPrice?: string | null; unitPriceMonths?: number | null; currency?: string | null }[]
+      plans: { id: string; name: string; free: number | null; used?: number; seatTotal?: number | null; unitPrice?: string | null; unitPriceMonths?: number | null; currency?: string | null; isDefault: boolean }[]
     }[]
     /** 소프트웨어 id → 플랜 id(없으면 '') — 직무 기본 */
     defaults: Record<string, string>

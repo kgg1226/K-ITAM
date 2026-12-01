@@ -24,7 +24,7 @@ export default async function ContractEditPage(props: {
       <PageHead title={contract.name} desc={ko.editHelp} />
       <ContractForm
         locale={locale}
-        software={software.map((s) => ({ id: s.id, name: s.name, plans: s.plans.map((p) => ({ id: p.id, name: p.name ?? '—' })) }))}
+        software={software.map((s) => ({ id: s.id, name: s.name, plans: s.plans.length === 1 && s.plans[0]!.isDefault ? [] : s.plans.map((p) => ({ id: p.id, name: p.name ?? '—' })) }))}
         contract={contract}
       />
     </section>

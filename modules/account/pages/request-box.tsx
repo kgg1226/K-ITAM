@@ -18,7 +18,7 @@ async function send(url: string, method: string, body: unknown): Promise<string 
 }
 
 /** 고를 플랜 — 좌석 수(`used` · `seatTotal`)는 이 사람에게 보일 때만 온다(`software.seats`). 단가는 `software.planPrice` 가 보일 때만(13-88) */
-type Plan = { id: string; name: string; used?: number; seatTotal?: number | null } & PlanPriceOpt
+type Plan = { id: string; name: string; used?: number; seatTotal?: number | null; isDefault?: boolean } & PlanPriceOpt
 
 /** 요청 한 줄의 처리 — 할당이면 플랜 · 로그인 아이디 · 좌석 소비를, 자기 요청이면 사유를 받는다(05-questions U5-5, 03-decisions 8-4). */
 /** 사람 이름 — id 가 오면(이름이 보일 때만) 임직원 상세로(step-U 연결 이동 표 "할당 요청") */
@@ -31,7 +31,9 @@ function PendingRow({ r, plans, softwareId, canEditPlan }: { r: PendingRequestDt
   const router = useRouter()
   const locale = (useParams().locale as string) ?? 'ko'
   const [open, setOpen] = useState<'APPROVE' | 'REJECT' | null>(null)
-  const [planId, setPlanId] = useState(r.planId ?? '')
+  // 기본 플랜 하나뿐이면 플랜 고르기를 그리지 않고 기본 플랜으로 넣는다(03-decisions 13-127)
+  const soloDefault = plans.length === 1 && plans[0]!.isDefault ? plans[0]! : null
+  const [planId, setPlanId] = useState(r.planId ?? soloDefault?.id ?? '')
   const [loginId, setLoginId] = useState('')
   const [seat, setSeat] = useState(true)
   const [note, setNote] = useState('')
@@ -93,12 +95,14 @@ function PendingRow({ r, plans, softwareId, canEditPlan }: { r: PendingRequestDt
         <div className="req-row__form">
           {open === 'APPROVE' && r.kind === 'ASSIGN' && (
             <>
-              <label><span>{ko.requestPlan}</span>
-                <select value={planId} onChange={(e) => setPlanId(e.target.value)} disabled={busy}>
-                  <option value="">{ko.noPlanOption}</option>
-                  {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-              </label>
+              {!soloDefault && (
+                <label><span>{ko.requestPlan}</span>
+                  <select value={planId} onChange={(e) => setPlanId(e.target.value)} disabled={busy}>
+                    <option value="">{ko.noPlanOption}</option>
+                    {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                </label>
+              )}
               <label><span>{ko.handleLogin}</span>
                 <input value={loginId} onChange={(e) => setLoginId(e.target.value)} placeholder={ko.handleLoginHint} maxLength={120} disabled={busy} />
               </label>
@@ -199,12 +203,15 @@ function RequestForm({ softwareId, box, plans }: { softwareId: string; box: Requ
       {kind && (
         <div className="req-row__form">
           {kind === 'ASSIGN' ? (
-            <label><span>{ko.requestPlan}</span>
-              <select value={planId} onChange={(e) => setPlanId(e.target.value)} disabled={busy}>
-                <option value="">{ko.requestPlanAny}</option>
-                {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-            </label>
+            // 기본 플랜 하나뿐이면 고를 플랜이 없다(13-127) — "아무 플랜" 으로 보내고 처리하는 사람이 기본 플랜으로 넣는다
+            plans.length === 1 && plans[0]!.isDefault ? null : (
+              <label><span>{ko.requestPlan}</span>
+                <select value={planId} onChange={(e) => setPlanId(e.target.value)} disabled={busy}>
+                  <option value="">{ko.requestPlanAny}</option>
+                  {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
+            )
           ) : (
             <label><span>{ko.requestAccount}</span>
               <select value={accountId} onChange={(e) => setAccountId(e.target.value)} disabled={busy}>

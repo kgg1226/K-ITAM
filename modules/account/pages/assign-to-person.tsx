@@ -15,13 +15,17 @@ import { SeatOverBox, seatOverCost, useSeatAsk, type PlanPriceOpt, type SeatOver
 type SoftwareOpt = {
   id: string
   name: string
-  plans: ({ id: string; name: string; free?: number | null; used?: number; seatTotal?: number | null } & PlanPriceOpt)[]
+  plans: ({ id: string; name: string; free?: number | null; used?: number; seatTotal?: number | null; isDefault?: boolean } & PlanPriceOpt)[]
 }
 
-/** 선택만일 때 줄 끝 — "{플랜} 외 n · 빈 좌석 n". 플랜이 없으면 "플랜 없음" */
+/** 기본 플랜 하나뿐인 소프트웨어인가 — 플랜 이름 · 고르기를 보이지 않는다(03-decisions 13-127) */
+const soloDefault = (s: SoftwareOpt) => s.plans.length === 1 && !!s.plans[0]!.isDefault
+
+/** 선택만일 때 줄 끝 — "{플랜} 외 n · 빈 좌석 n". 플랜이 없으면 "플랜 없음", 기본 플랜 하나뿐이면 "빈 좌석 n" 만(13-127) */
 function planLabel(s: SoftwareOpt, planId: string): string {
   const plan = s.plans.find((p) => p.id === planId)
   if (!plan) return ko.noPlanOption
+  if (soloDefault(s)) return plan.free == null ? '' : ko.grantFree(plan.free)
   const name = s.plans.length > 1 ? ko.planMore(plan.name, s.plans.length - 1) : plan.name
   return plan.free == null ? name : `${name} · ${ko.grantFree(plan.free)}`
 }
@@ -222,7 +226,7 @@ export function AssignToPersonBlock({
                   {s.name}{held(s) && <span className="assign__held"> — {ko.alreadyHeld}</span>}
                 </label>
                 {defaults && s.id in defaults && !held(s) && <span className="tag tag--pending">{ko.grantDefaultTag}</span>}
-                {!held(s) && <span className="assign__plan">{planLabel(s, planFor(s))}</span>}
+                {!held(s) && planLabel(s, planFor(s)) && <span className="assign__plan">{planLabel(s, planFor(s))}</span>}
               </li>
             ) : (
               <li key={s.id}>
@@ -232,19 +236,22 @@ export function AssignToPersonBlock({
                 </label>
                 {defaults && s.id in defaults && <span className="tag tag--pending">{ko.grantDefaultTag}</span>}
                 {hasAccountIn.includes(s.id) && <span className="tag tag--quiet">{ko.hasAccount}</span>}
-                <select
-                  aria-label={`${s.name} ${ko.colPlan}`}
-                  value={picked[s.id] ?? firstPlan(s)}
-                  disabled={!(s.id in picked)}
-                  onChange={(e) => setPicked((prev) => ({ ...prev, [s.id]: e.target.value }))}
-                >
-                  <option value="">{ko.noPlanOption}</option>
-                  {s.plans.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.free == null ? p.name : `${p.name} · ${ko.grantFree(p.free)}`}
-                    </option>
-                  ))}
-                </select>
+                {/* 기본 플랜 하나뿐이면 고르기를 그리지 않고 기본 플랜으로 넣는다(13-127) */}
+                {!soloDefault(s) && (
+                  <select
+                    aria-label={`${s.name} ${ko.colPlan}`}
+                    value={picked[s.id] ?? firstPlan(s)}
+                    disabled={!(s.id in picked)}
+                    onChange={(e) => setPicked((prev) => ({ ...prev, [s.id]: e.target.value }))}
+                  >
+                    <option value="">{ko.noPlanOption}</option>
+                    {s.plans.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.free == null ? p.name : `${p.name} · ${ko.grantFree(p.free)}`}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </li>
             ))
           )}
