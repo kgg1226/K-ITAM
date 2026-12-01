@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest'
 // 아래 "대시보드 비용" 묶음은 03-flows 13 · 05-questions U7-1 ~ U7-5 · 단계 U-7 완료 조건을 본다.
 import {
-  applyTermination, monthOf, monthsBetween, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
-  accrualMonths, accrualsOffMonths, autoContractMonths, maxContractMonths, validContractMonths, OUTSIDE_NOTE,
-  addMonths, allocateSoftware, baseMonthly, coversMonth, foreignAt, lastDayOf, leasedAssets, minorToText, monthlyAt, nextSoftwareStart, nextTwelve,
-  percentOf, perHead, purchaseOf, sharesAt, softwareOver, splitAcrossTargets, splitPeople, subtreeOf, summarizeHardware,
-  textToMinor, topAndRest, windowLabel, monthShareRows,
-  type ContractFacts, type PlanFacts, type SeatFacts, type SoftwareShare,
+  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, type ContractFacts, coveredAt, coversMonth, foreignAt, lastDayOf, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareOver, softwarePart, type SoftwareShare, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel,
 } from './rules'
 import { ko } from './locales/ko'
 import { showDate } from '@/core/ui/date'
@@ -731,5 +726,32 @@ describe('이번 달에 걸친 계약 · 가장 이른 시작일(03-decisions 13
     const lease = contract({ id: 'lease', targets: [hw('a1')], startDay: '2026-12-01', endDay: '2027-11-30' })
     expect(nextSoftwareStart([late, once, lease], window)).toBeNull()
     expect(nextSoftwareStart([], window)).toBeNull()
+  })
+})
+
+describe('대상마다 나누는 덮음(03-decisions 13-128)', () => {
+  const asset = { assetId: 'a', softwareId: null, planId: null }
+  const sw = (covered: boolean) => ({ assetId: null, softwareId: 's', planId: null, ...(covered ? { covered: new Set(['2026-12']) } : {}) })
+  const other = { assetId: null, softwareId: 'o', planId: null }
+
+  it('자산 + 덮인 소프트웨어 — 자산 몫만 남는다. 나머지는 첫 대상(자산)이 받는다', () => {
+    expect(uncoveredPart(200_001n, [asset, sw(true)], '2026-12')).toBe(100_001n)
+    expect(uncoveredPart(200_001n, [sw(true), asset], '2026-12')).toBe(100_000n)
+  })
+  it('덮이지 않은 달 · 덮인 대상이 없으면 금액 전부, 모두 덮이면 0', () => {
+    expect(uncoveredPart(200_000n, [asset, sw(true)], '2027-01')).toBe(200_000n)
+    expect(uncoveredPart(200_000n, [asset, other], '2026-12')).toBe(200_000n)
+    expect(uncoveredPart(200_000n, [sw(true)], '2026-12')).toBe(0n)
+  })
+  it('전부 덮임은 "단가로 셈", 일부는 "일부 단가로 셈"', () => {
+    expect(coveredAt({ targets: [sw(true)] }, '2026-12')).toBe(true)
+    expect(coveredAt({ targets: [asset, sw(true)] }, '2026-12')).toBe(false)
+    expect(partlyCoveredAt({ targets: [asset, sw(true)] }, '2026-12')).toBe(true)
+    expect(partlyCoveredAt({ targets: [sw(true)] }, '2026-12')).toBe(false)
+    expect(coveredAt({ targets: [] }, '2026-12')).toBe(false)
+  })
+  it('소프트웨어 하나의 몫 — 비교 줄의 "계약 ₩a"', () => {
+    expect(softwarePart(200_000n, [asset, sw(true), other], 's')).toBe(66_666n)
+    expect(softwarePart(200_000n, [sw(true), asset], 's')).toBe(100_000n)
   })
 })

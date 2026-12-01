@@ -147,6 +147,8 @@ export const ko = {
   costTotalsLabel: '고른 기간의 합',
   /** 플랜 단가로 세는 비용(03-flows 13, 03-decisions 13-122 ~ 13-125, 리뷰 R-38) */
   byPlanPrice: '단가로 셈',
+  // 일부 대상 몫만 단가 플랜에 덮인 계약(13-128) — 남은 몫(자산 · 다른 소프트웨어)을 적는다
+  byPlanPricePart: '일부 단가로 셈',
   planBasisLabel: '단가 기준',
   planSeatsNote: (seats: number, unit: string) => `좌석 ${seats}석 × 월 ${unit}`,
   noFx: '환율 없음',
