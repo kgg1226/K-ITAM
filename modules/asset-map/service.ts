@@ -5,6 +5,7 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { relativeTime } from '@/core/domain/day'
 import { listRecentAssetChanges } from '@/modules/lifecycle/reads'
 import { listRecentSeatChanges } from '@/modules/account/reads'
+import { sameNameSubs } from '@/modules/directory/reads'
 import { mergeRecent, type RecentEvent } from './rules'
 import type { RecentChangeDto } from './dto'
 
@@ -19,21 +20,29 @@ export async function listRecentChanges(ctx: Ctx, now = new Date()): Promise<Rec
   const events: RecentEvent[] = [
     ...assets.map((a) => ({
       id: a.id, at: a.at, kind: a.kind, targetId: a.assetId, target: a.assetNo, actorId: a.actorId,
-      ...('holderName' in a ? { user: a.holderName ?? null } : {}),
+      ...('holderName' in a ? { user: a.holderName ?? null, userId: a.holderId ?? null } : {}),
     })),
     ...seats.map((s) => ({
       id: s.id, at: s.at, kind: s.kind === 'ASSIGN' ? 'SEAT_ASSIGN' as const : 'SEAT_RELEASE' as const,
       targetId: s.softwareId, target: s.planName ? `${s.softwareName} ${s.planName}` : s.softwareName, actorId: s.actorId,
-      ...(s.shared ? { user: null } : 'personName' in s ? { user: s.personName ?? null } : {}),
+      ...(s.shared ? { user: null } : 'personName' in s ? { user: s.personName ?? null, userId: s.personId ?? null } : {}),
     })),
   ]
-  return mergeRecent(events, ROWS).map((l) => ({
-    id: l.id,
-    kind: l.kind,
-    target: l.target,
-    href: l.targetId ? (l.kind.startsWith('SEAT') ? `/software/${l.targetId}` : `/assets/${l.targetId}`) : null,
-    ...(l.count > 1 ? {} : 'user' in l ? { user: l.user ?? null } : {}),
-    count: l.count,
-    when: relativeTime(l.at, now),
-  }))
+  const lines = mergeRecent(events, ROWS)
+  // 사람 이름이 하나인 줄만 — 같은 이름일 때만 "조직 · 직책"(screens "대시보드 최근 변경", 리뷰 R-57). "n명" 으로 묶인 줄 · 이름이 가려진 줄은 없다
+  const one = (l: (typeof lines)[number]) => (l.count === 1 && l.user ? l.userId ?? null : null)
+  const subs = await sameNameSubs(ctx, lines.map(one))
+  return lines.map((l) => {
+    const uid = one(l)
+    return {
+      id: l.id,
+      kind: l.kind,
+      target: l.target,
+      href: l.targetId ? (l.kind.startsWith('SEAT') ? `/software/${l.targetId}` : `/assets/${l.targetId}`) : null,
+      ...(l.count > 1 ? {} : 'user' in l ? { user: l.user ?? null } : {}),
+      ...(uid && subs.has(uid) ? { userSub: subs.get(uid)! } : {}),
+      count: l.count,
+      when: relativeTime(l.at, now),
+    }
+  })
 }

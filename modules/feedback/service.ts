@@ -10,10 +10,10 @@ import { redactMatcher, redactWith } from '@/core/domain/redact'
 import { countText } from '@/core/domain/money-view'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { kstDayStart, kstToday, shiftDayYears } from '@/core/domain/day'
-import { listAccountNames } from '@/core/app/account/names'
+import { actorPersonIds, listAccountNames } from '@/core/app/account/names'
 import { loadRedactWords } from '@/core/app/redact/words'
 import { notify } from '@/core/app/notify'
-import { listPersonJobLabels } from '@/modules/directory/reads'
+import { listPersonJobLabels, sameNameSubs } from '@/modules/directory/reads'
 import type {
   FeedbackBundleDto, FeedbackCountsDto, FeedbackDetailDto, FeedbackInboxDto, FeedbackPreviewDto, FeedbackRegisterDto, FeedbackRowDto,
   FeedbackSubmitDto,
@@ -150,11 +150,15 @@ export async function getFeedback(ctx: Ctx, id: string): Promise<FeedbackDetailD
     select: { ...ROW_SELECT, happened: true, expected: true, screenPath: true, rejectReason: true, writerUserId: true, version: true },
   })
   if (!r) throw new NotFound(id)
-  const names = await listAccountNames([r.writerUserId])
+  const [names, persons] = await Promise.all([listAccountNames([r.writerUserId]), actorPersonIds([r.writerUserId])])
+  // 적은 사람 — 계정에 이어진 임직원이 같은 이름일 때만 "조직 · 직책"(리뷰 R-57). 이름이 없거나 이어진 사람이 없으면 없다
+  const writerPerson = names.has(r.writerUserId) ? persons.get(r.writerUserId) : undefined
+  const subs = await sameNameSubs(ctx, [writerPerson])
   const repo = repoOf()
   return {
     ...toRow(r), happened: r.happened, expected: r.expected, screenPath: r.screenPath, rejectReason: r.rejectReason,
     writerName: names.get(r.writerUserId) ?? null, version: r.version,
+    ...(writerPerson && subs.has(writerPerson) ? { writerSub: subs.get(writerPerson)! } : {}),
     securityReportUrl: r.kind === 'SECURITY' && repo ? securityReportUrl(repo) : null,
   }
 }

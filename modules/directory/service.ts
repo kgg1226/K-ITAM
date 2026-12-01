@@ -21,6 +21,7 @@ import {
 import { readCiaCriteria, saveCiaCriteria } from '@/core/app/settings/module-setting'
 import { securityGrade } from '@/core/domain/security-grade'
 import { countActiveAccountsOf } from '@/core/app/software/held'
+import { sameNameSubs } from '@/core/app/person/same-name'
 import type {
   Cia, CiaCriteria, CriteriaDto, Grade, GradeImpactDto, JobRoleDto, OrgMemberDto, OrgNodeDto, PersonDetailDto, PersonDto, PersonStatus,
 } from './dto'
@@ -522,10 +523,12 @@ export async function listOrgMembers(ctx: Ctx, orgId: string): Promise<OrgMember
   if (!org) throw new NotFound(orgId)
   const people = await listPeople(ctx, { orgId })
   const seen = people.filter((p) => canSeeField(ctx, accountHolderRef, { holderId: p.id }))
-  const accounts = await countActiveAccountsOf(seen.map((p) => p.id))
+  // 같은 이름일 때만 "조직 · 직책"(screens "사람 이름 옆 보조 글", 리뷰 R-57). 파기해 이름을 가린 사람은 판정 함수가 뺀다
+  const [accounts, subs] = await Promise.all([countActiveAccountsOf(seen.map((p) => p.id)), sameNameSubs(ctx, people.map((p) => p.id))])
   return people.map((p) => ({
     ...p,
     ...(accounts.has(p.id) ? { accountCount: accounts.get(p.id)! } : {}),
+    ...(subs.has(p.id) ? { sub: subs.get(p.id)! } : {}),
     isHead: p.id === org.headId,
   }))
 }

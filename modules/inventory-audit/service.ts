@@ -16,6 +16,7 @@ import { writeChangeLog } from '@/core/app/record/change-log'
 import { escalateAuditMiss, recordAuditCheck, recordAuditMiss } from '@/core/app/asset/audit'
 import { notify } from '@/core/app/notify'
 import { listAssetBriefs, listAuditTargetIds } from '@/modules/lifecycle/reads'
+import { sameNameSubs } from '@/modules/directory/reads'
 import type { AuditExportBriefDto, AuditExportDto, AuditItemDto, AuditRoundDto, AuditRoundSummaryDto, AuditStatus } from './dto'
 import { graceUntilOf } from './rules'
 
@@ -54,6 +55,15 @@ async function itemsOf(ctx: Ctx, roundId: string): Promise<AuditItemDto[]> {
     .sort((x, y) => x.assetNo.localeCompare(y.assetNo))
 }
 
+/**
+ * 보이는 줄의 사용자에게 "조직 · 직책" — 같은 이름일 때만(screens "사람 이름 옆 보조 글", 리뷰 R-57). id 는 lifecycle 이 이름과 같은
+ * 판정으로 낸다 — 가린 줄은 넘기지 않는다. 화면에 그릴 줄만 받는다(지난 회차는 유예 · 승격 줄만).
+ */
+async function withHolderSubs(ctx: Ctx, items: AuditItemDto[]): Promise<AuditItemDto[]> {
+  const subs = await sameNameSubs(ctx, items.map((i) => i.holderId))
+  return items.map((i) => (i.holderId && i.holderName && subs.has(i.holderId) ? { ...i, holderSub: subs.get(i.holderId)! } : i))
+}
+
 function summaryOf(r: { id: string; name: string; status: string; openedAt: Date; closedAt: Date | null; version: number }, items: AuditItemDto[]): AuditRoundSummaryDto {
   const count = (s: AuditStatus) => items.filter((i) => i.status === s).length
   return {
@@ -79,7 +89,7 @@ export async function findOpenAuditRound(ctx: Ctx): Promise<AuditRoundDto | null
   const r = await prisma.auditRound.findFirst({ where: { status: 'OPEN' } })
   if (!r) return null
   const items = await itemsOf(ctx, r.id)
-  return { ...summaryOf(r, items), items }
+  return { ...summaryOf(r, items), items: await withHolderSubs(ctx, items) }
 }
 
 /**
@@ -100,7 +110,7 @@ export async function listAuditRounds(ctx: Ctx): Promise<AuditRoundDto[]> {
   const out: AuditRoundDto[] = []
   for (const r of rounds) {
     const items = await itemsOf(ctx, r.id)
-    out.push({ ...summaryOf(r, items), items: items.filter((i) => i.status === 'MISSING' || i.status === 'ESCALATED') })
+    out.push({ ...summaryOf(r, items), items: await withHolderSubs(ctx, items.filter((i) => i.status === 'MISSING' || i.status === 'ESCALATED')) })
   }
   return out
 }

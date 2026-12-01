@@ -7,6 +7,7 @@ import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { showDate } from '@/core/ui/date'
 import { PageHead } from '@/core/ui/page-head'
+import { PersonSub } from '@/core/ui/person-sub'
 import { findOpenAuditRound, listAuditRounds } from '../service'
 import { ko } from '../locales/ko'
 import { assetHref, personHref } from '@/core/ui/links'
@@ -66,7 +67,11 @@ export default async function AuditPage(props: {
                 {items.map((i) => (
                   <tr key={i.id} className={`audit__row--${i.status.toLowerCase()}`}>
                     <td><Link className="mono" href={assetHref(locale, i.assetId)}>{i.assetNo}</Link> <span>{i.name}</span></td>
-                    <td>{i.holderId && i.holderName ? <Link href={personHref(locale, i.holderId)}>{i.holderName}</Link> : (i.holderName ?? '—')}</td>
+                    <td>
+                      {i.holderId && i.holderName ? <Link href={personHref(locale, i.holderId)}>{i.holderName}</Link> : (i.holderName ?? '—')}
+                      {/* 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 표 칸이라 이름 아래 둘째 줄 */}
+                      {i.holderSub && <PersonSub {...i.holderSub} locale={locale} />}
+                    </td>
                     <td>
                       {i.status === 'PENDING' ? (run ? <CheckButton itemId={i.id} /> : <span className="tag">{ko.auditStatus[i.status]}</span>) : (
                         <span className="tag">{ko.auditStatus[i.status]}{i.checkedAt && ` · ${showDate(i.checkedAt)}`}</span>
@@ -92,7 +97,10 @@ export default async function AuditPage(props: {
                   {r.items.map((i) => (
                     <tr key={i.id}>
                       <td><Link className="mono" href={assetHref(locale, i.assetId)}>{i.assetNo}</Link> <span>{i.name}</span></td>
-                      <td>{i.holderId && i.holderName ? <Link href={personHref(locale, i.holderId)}>{i.holderName}</Link> : (i.holderName ?? '—')}</td>
+                      <td>
+                        {i.holderId && i.holderName ? <Link href={personHref(locale, i.holderId)}>{i.holderName}</Link> : (i.holderName ?? '—')}
+                        {i.holderSub && <PersonSub {...i.holderSub} locale={locale} />}
+                      </td>
                       <td>
                         {i.status === 'MISSING' ? (
                           <>

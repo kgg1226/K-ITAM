@@ -59,14 +59,17 @@ export type SoftwareDto = {
    * 맡은 사람이 퇴사했으면 `left` — "관리 책임자 재지정 필요"(05-questions U5-7).
    */
   manager?: SoftwareManagerDto | null
-  /** 이관을 기다리는 사람(03-decisions 8-3). 위와 같은 공개 범위를 따른다 */
-  managerPending?: { name: string } | null
+  /** 이관을 기다리는 사람(03-decisions 8-3). 위와 같은 공개 범위를 따른다. `sub` 는 같은 이름일 때만(리뷰 R-57) */
+  managerPending?: { name: string; sub?: PersonSubParts } | null
   /** 이 사람이 이 소프트웨어에 할 수 있는 것 — 판정은 서버가 한다(07-permissions). 화면은 이것으로 단추를 고른다 */
   can: { manage: boolean; assignManager: boolean; acceptManager: boolean; seePlanPrice: boolean }
 }
 
-/** `id` 는 이름과 같은 판정으로 싣는다 — 이름이 가려지면 칸째 없다(rulebook 04-ui "연결 이동") */
-export type SoftwareManagerDto = { id: string; name: string; orgName: string | null; left: boolean }
+/**
+ * `id` 는 이름과 같은 판정으로 싣는다 — 이름이 가려지면 칸째 없다(rulebook 04-ui "연결 이동"). `sub` 는 같은 이름의 사람이 둘 이상일
+ * 때만 "조직 · 직책"(screens "사람 이름 옆 보조 글", 리뷰 R-57) — 상세 머리는 "(조직)" 자리에, 소프트웨어 현황은 이름 옆에 그린다
+ */
+export type SoftwareManagerDto = { id: string; name: string; orgName: string | null; left: boolean; sub?: PersonSubParts }
 
 /** 관리 책임자로 고를 수 있는 사람 — 로그인 계정이 이어진 재직 · 휴직자(05-questions U5-1 (다)) */
 export type ManagerCandidateDto = { id: string; name: string; orgName: string | null; /** 직책(리뷰 R-54) — 고르기 칸의 "이름 (조직 · 직책)" */ title: string | null }
@@ -82,6 +85,8 @@ export type PendingRequestDto = {
   personName: string
   /** 요청한 사람의 id — 이름이 보일 때만(이름 링크, step-U U-12k) */
   personId?: string
+  /** 요청한 사람의 "조직 · 직책" — 이름이 보이고 같은 이름의 사람이 둘 이상일 때만(리뷰 R-57) */
+  personSub?: PersonSubParts
   planId: string | null
   planName: string | null
   /** 해제 요청이 가리키는 계정 */
@@ -119,6 +124,11 @@ export type RequestBoxDto = {
   myAccounts: { id: string; planName: string | null; loginId: string | null }[]
   /** 상자 아래 한 줄의 관리 책임자 이름 — 없거나 숨김이면 null */
   managerName: string | null
+  /**
+   * 그 이름의 "조직 · 직책" 글자 — 같은 이름의 사람이 둘 이상일 때만(리뷰 R-57). 문장 안이라 링크 없이 글자로 잇는다(`personSubText`).
+   * 이름이 null 이면 없다
+   */
+  managerSubText?: string
 }
 
 export type AccountDto = {
@@ -138,6 +148,8 @@ export type AccountDto = {
   isShared: boolean
   sharedAccountResponsibleId: string | null
   sharedAccountResponsibleName: string | null
+  /** 공용 계정 책임자의 "조직 · 직책" — 같은 이름일 때만, 공용 계정 카드에서만 싣는다(`withResponsibleSub`, 리뷰 R-57) */
+  responsibleSub?: PersonSubParts
   /**
    * 그 서비스에서의 계정 식별자. 남의 계정은 `software` 조회 권한자에게만 온다 — 07-permissions.
    * 공용 계정은 `shared.loginId` 를 따른다(책임자는 관리 책임자 칸 — 05-questions X-7).
@@ -165,7 +177,8 @@ export type AccountDto = {
    * (`software` 수정 또는 그 계정의 관리 책임자), 나머지는 책임자 지정 · 이관 확인.
    */
   shared?: {
-    pending: { name: string } | null
+    /** `sub` 는 위 `responsibleSub` 와 같다 — 같은 이름일 때만, 공용 계정 카드에서만(리뷰 R-57) */
+    pending: { name: string; sub?: PersonSubParts } | null
     can: { record: boolean; assignManager: boolean; acceptManager: boolean }
   }
 }
@@ -221,6 +234,8 @@ export type ReclaimRowDto = {
   /** 이름과 같은 판정으로 싣는다 — 소프트웨어 상세의 회수 줄에서 이름이 가려지면 id 도 없다(rulebook 04-ui "연결 이동") */
   personId?: string
   personName: string
+  /** 소프트웨어 상세 요청 상자의 회수 줄만 — 이름이 보이고 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) */
+  personSub?: PersonSubParts
   /**
    * 할 일이 다르다. `HOLDER_LEFT` 는 계정을 지우고 해제하는 일,
    * `RESPONSIBLE_LEFT` 는 책임자를 새로 지정하는 일이다 — 03-flows 10.
@@ -234,6 +249,8 @@ export type AccessRecordDto = {
   accountId: string
   personId: string
   personName: string
+  /** 같은 이름의 사람이 둘 이상일 때만 이름 옆 "조직 · 직책"(리뷰 R-57) */
+  personSub?: PersonSubParts
   recordedAt: string
   recordedBy: string
 }
@@ -294,6 +311,8 @@ export type SeatHolderDto = {
   /** 이름 링크(step-U U-12k). 이름이 숨김이면 목록째 비므로 id 도 없다 */
   personId: string
   personName: string
+  /** 같은 이름의 사람이 둘 이상일 때만 이름 옆 "조직 · 직책"(리뷰 R-57) */
+  personSub?: PersonSubParts
 }
 
 /**
@@ -324,6 +343,8 @@ export type RecentSeatChangeDto = {
   softwareName: string
   planName?: string | null
   personName?: string | null
+  /** 사용자 id — `personName` 과 같은 판정으로 싣는다(이름이 보일 때만). 같은 이름 판정에 쓴다(리뷰 R-57) — 화면에 보내지 않는다 */
+  personId?: string | null
   shared: boolean
   /** 같은 수행자의 할당을 한 줄로 묶을 때만 쓴다 — 화면에 보내지 않는다 */
   actorId: string | null

@@ -20,6 +20,7 @@ import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { kstStamp } from '@/core/domain/day'
 import { toCsv } from '@/core/domain/csv/write'
 import { writeChangeLog } from '@/core/app/record/change-log'
+import { sameNameSubs, type PersonSubParts } from '@/core/app/person/same-name'
 import { AREA_LABEL, LEVEL_LABEL } from '@/core/locales/ko'
 import { LINKABLE_STATUS, effectiveByUser, grantsOf, linkedUsersByPerson, permsOf } from './perms'
 import { managedByOf, type ManagedItem } from '@/core/slots'
@@ -79,6 +80,11 @@ export type HolderRowDto = {
   name: string
   /** 소속 조직 — 사람과 이어지지 않은 계정은 비어 있다 */
   org: string | null
+  /**
+   * 이어진 임직원이 같은 이름일 때만 "조직 · 직책"(screens "사람 이름 옆 보조 글", 리뷰 R-57) — 화면은 이것이 있으면 조직(`org`) 자리에
+   * 그린다(조직을 두 번 쓰지 않는다)
+   */
+  sub?: PersonSubParts
   superadmin: boolean
   /** 권한 그룹 이름. 그룹 없이 개별 권한만 있으면 "개별 추가" */
   tags: string[]
@@ -126,6 +132,8 @@ export async function listPermissionHolders(ctx: Ctx): Promise<HolderRowDto[]> {
     select: { id: true, name: true, email: true, role: true, personId: true },
   })
   const people = await peopleOf(prisma, users)
+  // 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 이어진 임직원이 있는 계정만
+  const subs = await sameNameSubs(ctx, users.map((u) => people.get(u.id)?.id))
   const locked = new Set(locks.map((l) => l.userId))
   const ownSet = new Set(own.map((g) => g.userId))
   return users
@@ -140,8 +148,10 @@ export async function listPermissionHolders(ctx: Ctx): Promise<HolderRowDto[]> {
             ...(ownSet.has(u.id) && groups.length === 0 ? ['개별 추가'] : []),
             ...(groups.length === 0 && !ownSet.has(u.id) && mine.length > 0 ? [managerTag(mine)] : []),
           ]
+      const pid = people.get(u.id)?.id
       return {
         userId: u.id, name: u.name || u.email, org: people.get(u.id)?.org?.name ?? null,
+        ...(pid && subs.has(pid) ? { sub: subs.get(pid)! } : {}),
         superadmin, tags, locked: locked.has(u.id),
       }
     })
@@ -168,6 +178,8 @@ export type UserPermDto = {
   name: string
   email: string
   org: string | null
+  /** 이어진 임직원이 같은 이름일 때만 "조직 · 직책" — 편집 머리가 조직 자리에 그린다(리뷰 R-57) */
+  sub?: PersonSubParts
   superadmin: boolean
   locked: boolean
   /** 임시 비밀번호로 만든 뒤 아직 바꾸지 않았는가 */
@@ -225,6 +237,9 @@ export async function getUserPermissions(ctx: Ctx, userId: string): Promise<User
     permsOf(prisma, [userId]),
   ])
   const superadmin = isSuperadmin(target.get(userId)!)
+  const personId = people.get(u.id)?.id ?? null
+  // 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 이어진 임직원이 있을 때만
+  const sub = (await sameNameSubs(ctx, [personId])).get(personId ?? '')
   const groups = memberOf.map((m) => m.group).sort((a, b) => a.name.localeCompare(b.name, 'ko'))
   const fromGroups = await groupLevelsOf(prisma, groups.map((g) => g.id))
   const ownLevels = levelsOf(own)
@@ -242,7 +257,8 @@ export async function getUserPermissions(ctx: Ctx, userId: string): Promise<User
         ],
   }))
   return {
-    userId: u.id, personId: people.get(u.id)?.id ?? null, name: u.name || u.email, email: u.email, org: people.get(u.id)?.org?.name ?? null,
+    userId: u.id, personId, name: u.name || u.email, email: u.email, org: people.get(u.id)?.org?.name ?? null,
+    ...(sub ? { sub } : {}),
     superadmin, locked: lock > 0, mustChangePassword: u.mustChangePassword,
     ipRestricted: listed > 0,
     ipWarning: !superadmin && listed === 0 && (await lastLoginOutside(userId)),

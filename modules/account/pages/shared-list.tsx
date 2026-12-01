@@ -23,7 +23,8 @@ export default async function SharedListPage(props: {
   const { locale } = await props.params
   const manage = canManageAccount(ctx)
   const [rows, people, software, candidates, responsibles] = await orNotFound(Promise.all([
-    listAccounts(ctx, { isShared: true }),
+    // 책임자 · 이관 대기 — 같은 이름일 때만 "조직 · 직책"(리뷰 R-57)
+    listAccounts(ctx, { isShared: true }, { withResponsibleSub: true }),
     listAssignablePeople(ctx),
     manage ? listSoftware(ctx) : Promise.resolve([]),
     canAssignManager(ctx) ? listManagerCandidates(ctx) : Promise.resolve(null),

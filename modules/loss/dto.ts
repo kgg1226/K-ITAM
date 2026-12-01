@@ -1,4 +1,5 @@
 // 분실 처리 화면이 주고받는 값. 시각은 한국 시각 문자열.
+import type { PersonSubParts } from '@/modules/directory/reads'
 
 export type IncidentRowDto = {
   assetId: string
@@ -7,6 +8,8 @@ export type IncidentRowDto = {
   holderName: string | null
   /** 사용자 이름 링크(step-U U-12k) — lifecycle 이 이름과 같은 판정으로 낼 때만 */
   holderId?: string | null
+  /** 사용자의 "조직 · 직책" — 판정을 기다리는 표에서, 이름이 보이고 같은 이름의 사람이 둘 이상일 때만(리뷰 R-57) */
+  holderSub?: PersonSubParts
   incidentStatus: 'SUSPECT_LOST' | 'INVESTIGATING' | 'LOST'
   auditUnchecked: boolean
   /** 기밀성 등급 3 이면 체크리스트의 개인정보·기밀 확인을 먼저 한다. */
@@ -26,6 +29,8 @@ export type IncidentEventRowDto = {
   type: 'LOST_REPORT' | 'AUDIT_ESCALATE' | 'LOST_CONFIRM' | 'LOST_DISMISS'
   note: string | null
   actor: string | null
+  /** 수행자의 "조직 · 직책" — 이어진 임직원이 같은 이름일 때만(리뷰 R-57) */
+  actorSub?: PersonSubParts
 }
 
 export type ReportTargetDto = {

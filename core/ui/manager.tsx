@@ -9,6 +9,8 @@ import { useRouter } from 'next/navigation'
 import { personHref } from '@/core/ui/links'
 import { managerText as t } from '@/core/locales/ko'
 import { personOptionLabel } from '@/core/domain/person-sub'
+import type { PersonSubParts } from '@/core/app/person/same-name'
+import { PersonSub } from './person-sub'
 
 async function send(url: string, method: string, body?: unknown): Promise<string | null> {
   const res = await fetch(url, {
@@ -21,9 +23,13 @@ async function send(url: string, method: string, body?: unknown): Promise<string
 
 /** 서버가 정한 관리 책임자 칸. `manager` 가 없으면(undefined) 공개 범위로 숨긴 것 — 줄째 그리지 않는다. */
 export type ManagerView = {
-  /** `id` 는 이름을 싣는 판정이 함께 싣는다 — 있으면 이름이 임직원 상세로 가는 링크(step-U U-12k) */
-  manager?: { id?: string; name: string; orgName: string | null; left: boolean } | null
-  managerPending?: { name: string } | null
+  /**
+   * `id` 는 이름을 싣는 판정이 함께 싣는다 — 있으면 이름이 임직원 상세로 가는 링크(step-U U-12k). `sub` 는 같은 이름의 사람이 둘
+   * 이상일 때만 서버가 싣는 "조직 · 직책"(screens "사람 이름 옆 보조 글", 리뷰 R-57) — 있으면 "(조직)" 자리에 그린다(조직을 두 번 쓰지 않는다)
+   */
+  manager?: { id?: string; name: string; orgName: string | null; left: boolean; sub?: PersonSubParts } | null
+  /** 이관 대기 — `sub` 는 위와 같다 */
+  managerPending?: { name: string; sub?: PersonSubParts } | null
   can: { assignManager: boolean; acceptManager: boolean }
 }
 
@@ -66,9 +72,15 @@ export function ManagerHead({ base, view, candidates, locale, lead }: {
       {lead && <>{lead}<span className="mgr-head__sep" aria-hidden="true">·</span></>}
       <span className="mgr-head__label">{t.label}</span>{' '}
       {m?.id && locale ? <Link href={personHref(locale, m.id)}><b>{m.name}</b></Link> : <b>{m ? m.name : t.none}</b>}
-      {m?.orgName && <span className="mgr-head__org"> ({m.orgName})</span>}
+      {/* 같은 이름이면 "(조직)" 자리에 "조직 · 직책"(screens "사람 이름 옆 보조 글", 리뷰 R-57) — 조직을 두 번 쓰지 않는다 */}
+      {m?.sub ? <PersonSub {...m.sub} locale={locale} /> : m?.orgName && <span className="mgr-head__org"> ({m.orgName})</span>}
       {m?.left && <span className="tag tag--warn">{t.left}</span>}
-      {view.managerPending && <span className="tag tag--pending">{t.pending(view.managerPending.name)}</span>}
+      {view.managerPending && (
+        <span className="tag tag--pending">
+          {t.pending(view.managerPending.name)}
+          {view.managerPending.sub && <PersonSub {...view.managerPending.sub} locale={locale} />}
+        </span>
+      )}
       {view.can.assignManager && (
         <>
           {' '}

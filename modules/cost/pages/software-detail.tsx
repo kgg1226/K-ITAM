@@ -10,6 +10,7 @@ import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { showDate } from '@/core/ui/date'
 import type { MoreItem } from '@/core/ui/more-menu'
 import { PageHead } from '@/core/ui/page-head'
+import { PersonSub } from '@/core/ui/person-sub'
 import { Pager } from '@/core/ui/pager'
 import {
   CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE,
@@ -346,7 +347,11 @@ export default async function SoftwareDetailPage(props: {
                 <ul className="costs__rank">
                   {holders.map((h, i) => (
                     <li key={`${h.planId ?? '-'}:${i}`}>
-                      <span><Link href={personHref(locale, h.personId)}>{h.personName}</Link></span>
+                      <span>
+                        <Link href={personHref(locale, h.personId)}>{h.personName}</Link>
+                        {/* 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 서버가 판정해 실었다 */}
+                        {h.personSub && <PersonSub {...h.personSub} locale={locale} />}
+                      </span>
                       {h.planName && <span className="tag tag--quiet">{h.planName}</span>}
                     </li>
                   ))}
