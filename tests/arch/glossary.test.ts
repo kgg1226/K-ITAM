@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import ts from 'typescript'
+import { screenSources, stripComments } from './source-text'
 // 화면 라벨은 런타임 값으로 읽는다 — 공유 라벨과 모듈 라벨에 흩어져 있다.
 import { ROLE_LABEL, common } from '@/core/locales/ko'
 import { ko as ipGuard } from '@/modules/ip-guard/locales/ko'
@@ -185,8 +185,6 @@ describe('용어집의 상태값 표 — 이름·화면의 말·뜻이 한 곳�
  * - 글자만으로 가를 수 없는 말은 표에 넣지 않는다("표에 넣지 않은 말"). 넣으면 맞는 글자가 실패한다.
  */
 
-const SCAN_DIRS = ['app', 'core', 'modules']
-
 /** `instead` 는 대신 쓰는 말들. 대신 쓸 말이 하나로 정해지지 않은 줄은 비어 있고 `howTo` 에 쓰는 방법이 있다. */
 type Retired = { word: string; instead: string[]; howTo: string | null; since: string }
 
@@ -219,54 +217,6 @@ function finder(word: string): RegExp {
   return new RegExp(parts.join('\\s*'), 'g')
 }
 
-/**
- * 주석을 지운다 — TypeScript 파서가 가른 토큰만 남기고 그 사이의 글자를 지운다. 줄 수는 그대로 둔다.
- *
- * 글자를 따라가며 `//` 를 찾는 식으로는 가르지 못한다. 그렇게 만들어 재 보니 정규식 `[/Edg\//, 'Edge']` 의
- * `\//` 뒤를 주석으로 읽어 그 줄의 `'Edge'` 를 지웠다(8줄 — `core/domain/access/device-label.ts` 일곱,
- * `core/app/eol/parse.ts` 하나). 지운 줄은 보지 못한 채 초록이 된다(07-pitfalls 56).
- * 파서는 정규식·JSX 글자 안의 `//` 를 글자로 읽는다. 문서 주석(JSDoc)은 노드로 잡히므로 따로 건너뛴다.
- */
-function stripComments(file: string, text: string): string {
-  const kind = file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
-  const src = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, kind)
-  const keep: [number, number][] = []
-  const visit = (node: ts.Node) => {
-    if (node.kind >= ts.SyntaxKind.FirstJSDocNode && node.kind <= ts.SyntaxKind.LastJSDocNode) return
-    const kids = node.getChildren(src)
-    if (kids.length > 0) { kids.forEach(visit); return }
-    // JSX 글자는 앞의 빈칸까지 글자다. 다른 토큰은 앞에 붙은 빈칸·주석을 뺀 자리부터다.
-    const start = node.kind === ts.SyntaxKind.JsxText ? node.pos : node.getStart(src)
-    if (node.end > start) keep.push([start, node.end])
-  }
-  visit(src)
-  keep.sort((x, y) => x[0] - y[0])
-  const blank = (gap: string) => gap.replace(/\S/g, '')
-  let out = ''
-  let at = 0
-  for (const [from, to] of keep) {
-    if (from < at) throw new Error(`${file}: 토큰이 겹친다(${from} < ${at}) — 주석 지우개가 이 파일을 읽지 못했다`)
-    out += blank(text.slice(at, from)) + text.slice(from, to)
-    at = to
-  }
-  return out + blank(text.slice(at))
-}
-
-type Source = { file: string; text: string }
-
-function screenSources(): Source[] {
-  const out: Source[] = []
-  const walk = (dir: string) => {
-    for (const e of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
-      const rel = `${dir}/${e.name}`
-      if (e.isDirectory()) { if (e.name !== 'tests' && e.name !== 'node_modules') walk(rel); continue }
-      if (!/\.tsx?$/.test(e.name) || /\.test\.tsx?$/.test(e.name)) continue
-      out.push({ file: rel, text: stripComments(rel, readFileSync(join(ROOT, rel), 'utf8')) })
-    }
-  }
-  for (const d of SCAN_DIRS) walk(d)
-  return out
-}
 
 describe('용어집의 "쓰지 않는 말" — 물러난 말이 화면에 나가는 글자로 돌아오지 않는다', () => {
   const retired = retiredWords()
@@ -347,6 +297,19 @@ describe('용어집의 "쓰지 않는 말" — 물러난 말이 화면에 나가
       }
     }
     expect(bad).toEqual([])
+  })
+
+  it('화면 표기 단어집의 "쓰지 않는 말" 칸이 두 표 가운데 하나에 있다(리뷰 R-44)', () => {
+    // 단어집에만 적으면 지키는 것이 없다 — 글자로 가를 수 있으면 "쓰지 않는 말", 없으면 "표에 넣지 않은 말" 에 까닭과 함께.
+    const cells = tableUnder('## 화면 표기 단어집 (2026-12-01, 03-decisions 13-61 · 13-70, 리뷰 R-44)', ['화면의 말', '뜻', '쓰는 곳', '쓰지 않는 말'])
+      .map((row) => (row[3] ?? '').trim())
+    expect(cells.length, '"화면 표기 단어집" 표를 못 읽었다').toBeGreaterThan(5)
+    // 괄호만 적은 칸은 말이 아니라 쓰는 방법이다. 말 뒤의 괄호는 쓰는 조건이라 뺀다
+    const words = cells.filter((c) => !/^\(.*\)$/.test(c))
+      .flatMap((c) => c.replace(/\([^()]*\)/g, '').split(' · ').map((w) => w.trim()).filter(Boolean))
+    expect(words.length, '단어집의 "쓰지 않는 말" 을 못 읽었다 — 이 검사의 식이 틀렸다').toBeGreaterThanOrEqual(10)
+    const known = [...retired.map((r) => r.word), ...out.flatMap((o) => o.words)]
+    expect(words.filter((w) => !known.includes(w)), '단어집은 쓰지 않는다고 했는데 두 표에 없다').toEqual([])
   })
 
   it('용어집 본문이 "쓰지 않는다" 고 적은 말이 두 표 가운데 하나에 있다', () => {
