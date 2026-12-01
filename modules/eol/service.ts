@@ -7,8 +7,8 @@ import { canManageEol, canReadEol } from '@/core/domain/auth/policy'
 import { Invalid, NotFound } from '@/core/domain/errors'
 import { dayOf, daysBetween, kstDayOf, kstStamp, kstToday } from '@/core/domain/day'
 import { writeChangeLog } from '@/core/app/record/change-log'
-import { listOsAssets } from '@/modules/lifecycle/reads'
-import type { EolRowDto, EolSummaryDto, HwSupportDto } from './dto'
+import { getAssetOs, listOsAssets } from '@/modules/lifecycle/reads'
+import type { AssetEosDto, EolRowDto, EolSummaryDto, HwSupportDto } from './dto'
 import { ko } from './locales/ko'
 import { type Verdict, decide, needsAction, parseMaxOs, pickEol } from './rules'
 
@@ -142,6 +142,28 @@ export async function listEolAssets(
       shown: assets.length,
     },
   }
+}
+
+/**
+ * 자산 하나의 보안 지원 종료일(자산 상세 "끝나는 날", 03-decisions 13-97 · 리뷰 R-52). 목록(`listEolAssets`)과 같은 수집분 · 같은
+ * 고르기(`pickEol`)를 쓴다 — 상세와 목록이 다른 날을 말하지 않게. 판정(업그레이드 · 교체)은 여기서 내지 않는다 — 날짜만이다.
+ *
+ * 자산은 `lifecycle.reads` 로만 읽는다(절대 규칙 3). 자산 조회 권한이 없거나 없는 자산이면 그쪽이 404 를 던진다.
+ */
+export async function getAssetEos(ctx: Ctx, assetId: string): Promise<AssetEosDto> {
+  requireRead(ctx)
+  const os = await getAssetOs(ctx, assetId)
+  if (!os.osProduct || !os.osRelease) return { state: 'NO_OS', eolDate: null, editionGuessed: false }
+  const rows = await prisma.osEol.findMany({
+    where: { product: os.osProduct, release: os.osRelease },
+    select: { edition: true, label: true, eolDate: true, policyLink: true },
+  })
+  const hit = pickEol(
+    rows.map((r) => ({ edition: r.edition, eolDate: dayOf(r.eolDate)!, label: r.label, policyLink: r.policyLink })),
+    os.osEdition ?? '',
+  )
+  if (!hit) return { state: 'NOT_COLLECTED', eolDate: null, editionGuessed: false }
+  return { state: 'FOUND', eolDate: hit.eolDate, editionGuessed: hit.guessed }
 }
 
 /**

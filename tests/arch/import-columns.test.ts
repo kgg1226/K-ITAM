@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { ATTR_PREFIX, COLUMNS, IGNORED_COLUMNS } from '@/modules/integrity/rules'
+import { ATTR_PREFIX, COLUMNS, IGNORED_COLUMNS, OLD_COLUMNS } from '@/modules/integrity/rules'
 import { RESERVED_ATTR_KEYS, RESERVED_ATTR_LABELS, reservedAttrError } from '@/modules/classification/rules'
 
 /**
@@ -37,6 +37,15 @@ describe('CSV 가 바꾸는 칸은 03-flows 14 의 표와 같다', () => {
   it('가드가 빈 것을 보고 있지 않다', () => {
     expect(excluded).toEqual(['사고 상태', '실사 미확인', 'CIA 점수', '관리 책임자', '구매가', '취득일'])
     expect(columns.length).toBeGreaterThan(10)
+  })
+
+  it('예전 머리는 문서가 적은 것만 — 03-flows 14 의 그 줄에 "예전 머리" 로 적혀 있고, 가리키는 머리가 가져오는 열이다(13-97 · R-52)', () => {
+    for (const [old, now] of Object.entries(OLD_COLUMNS)) {
+      expect(Object.keys(COLUMNS), `${old} 가 가리키는 ${now} 가 가져오는 열이 아니다`).toContain(now)
+      const line = md.split('\n').find((l) => l.startsWith('|') && l.split('|')[1]!.includes(now))
+      expect(line, `03-flows 14 에 ${now} 줄이 없다`).toBeDefined()
+      expect(line!, `03-flows 14 의 ${now} 줄이 예전 머리 "${old}" 를 적지 않았다`).toContain(`"${old}"`)
+    }
   })
 
   it('가져오는 열 이름이 문서와 같다 — 속성 열 포함', () => {
@@ -84,7 +93,8 @@ describe('속성 예약 키 · 라벨은 02-data-model 의 표 · CSV 열 이름
   })
 
   it('CSV 의 열 이름(가져오는 칸 · 빼는 칸)은 모두 속성 라벨로 쓸 수 없다', () => {
-    for (const col of [...Object.keys(COLUMNS), ...Object.keys(IGNORED_COLUMNS)]) {
+    // 예전 머리(13-97 · R-52)도 가져오기가 같은 칸으로 받으므로 속성 라벨로 쓸 수 없다
+    for (const col of [...Object.keys(COLUMNS), ...Object.keys(IGNORED_COLUMNS), ...Object.keys(OLD_COLUMNS)]) {
       expect(reservedAttrError({ label: col }), `${col} 을 속성 라벨로 쓸 수 있다`).not.toBeNull()
     }
   })

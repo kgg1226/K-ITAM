@@ -7,7 +7,7 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { kstToday } from '@/core/domain/day'
 import { Invalid, NotFound } from '@/core/domain/errors'
 import { registerAsset } from '@/modules/lifecycle/service'
-import { confirmEol, listEolAssets, listHwSupport, deleteHwSupport, upsertHwSupport } from '../service'
+import { confirmEol, getAssetEos, listEolAssets, listHwSupport, deleteHwSupport, upsertHwSupport } from '../service'
 import { listEolDue } from '../reads'
 import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
@@ -382,5 +382,40 @@ describe('요약', () => {
     })
     const { summary } = await listEolAssets(admin)
     expect(summary.fetchedOn).toBe('2026-11-07')
+  })
+})
+
+describe('자산 상세 "끝나는 날" 의 보안 지원 종료 줄(13-97 · R-52)', () => {
+  it('목록과 같은 날을 말한다 — 지난 날도, 남은 날도 날짜만 낸다', async () => {
+    const past = await pc({ name: '지난 것' })
+    const later = await pc({ name: '남은 것', osRelease: '11-24h2' })
+    await eolRow({ eolDate: PAST })
+    await eolRow({ release: '11-24h2', label: '11 24H2', eolDate: FUTURE })
+    expect(await getAssetEos(user, past.id)).toEqual({ state: 'FOUND', eolDate: PAST, editionGuessed: false })
+    expect(await getAssetEos(user, later.id)).toEqual({ state: 'FOUND', eolDate: FUTURE, editionGuessed: false })
+    // 목록의 그 자산과 같은 날 — 상세와 목록이 다른 날을 말하지 않는다
+    const row = (await listEolAssets(admin)).rows.find((r) => r.assetId === past.id)!
+    expect(row.eolDate).toBe(PAST)
+  })
+
+  it('에디션이 비면 그 릴리스의 가장 이른 날 — "에디션 미확인" 을 붙인다', async () => {
+    const a = await pc()
+    await eolRow({ edition: 'e', eolDate: FUTURE })
+    await eolRow({ edition: 'w', eolDate: PAST })
+    expect(await getAssetEos(user, a.id)).toEqual({ state: 'FOUND', eolDate: PAST, editionGuessed: true })
+  })
+
+  it('OS 가 비었거나 종료일을 모으기 전이면 날짜 없이 까닭만', async () => {
+    const noOs = await registerAsset(admin, {
+      name: 'OS 없음', serial: null, classId: null, attrs: {}, model: null,
+      osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
+    })
+    const notYet = await pc({ osRelease: '12-26h1' })
+    expect(await getAssetEos(user, noOs.id)).toEqual({ state: 'NO_OS', eolDate: null, editionGuessed: false })
+    expect(await getAssetEos(user, notYet.id)).toEqual({ state: 'NOT_COLLECTED', eolDate: null, editionGuessed: false })
+  })
+
+  it('없는 자산은 404 — 자산은 lifecycle 의 판정으로 읽는다', async () => {
+    await expect(getAssetEos(user, '00000000-0000-4000-8000-000000000000')).rejects.toBeInstanceOf(NotFound)
   })
 })

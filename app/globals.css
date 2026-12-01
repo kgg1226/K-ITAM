@@ -2738,6 +2738,14 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .info-box .summary-band { margin: 0; }
 /* 계약 사실은 칸이 여럿인 격자다 — 상자의 `.card dl`(이름 · 값 두 칸)이 덮지 않게 */
 .info-box dl.contract__facts { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 16px 20px; }
+/* 자산 상세 "끝나는 날"(screens.md "끝나는 날", 03-decisions 13-97 · 리뷰 R-52). 줄마다 `div` 묶음(이름 dt · 날짜 dd · 설명 dd) — 가운데 줄은
+   eol 조각이고 조각 상자(.panel)가 그 묶음이다. 묶음이 dl 의 두 칸을 물려받아(subgrid) 줄끼리 이름 칸이 맞는다. 앞 줄은 subgrid 를
+   모르는 브라우저의 대신이다(Modern Web Guidance "css-layout"). 이름은 낱말 안에서 끊지 않는다(keep-all) — 좁은 칸에서 "만료" 가 갈라지지 않게 */
+.end-dates > div { grid-column: 1 / -1; display: grid; grid-template-columns: 96px 1fr; grid-template-columns: subgrid; row-gap: 2px; margin: 0; }
+.end-dates dt { word-break: keep-all; }
+.end-dates .end-dates__day, .end-dates .end-dates__help { grid-column: 2; }
+.end-dates .end-dates__help { font-size: 12px; color: var(--tx3); }
+.end-dates__none { display: block; font-size: 12px; color: var(--tx3); }
 .asset-page__card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 10px; }
 .asset-page__card-head h2 { margin: 0; }
 .asset-page__card-help { font-size: 12px; font-weight: 400; color: var(--tx3); }

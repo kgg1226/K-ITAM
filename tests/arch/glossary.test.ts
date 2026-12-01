@@ -327,3 +327,49 @@ describe('용어집의 "쓰지 않는 말" — 물러난 말이 화면에 나가
     expect(said.filter((w) => !known.includes(w)), '본문은 쓰지 않는다고 했는데 표에 없다').toEqual([])
   })
 })
+
+/**
+ * 끝나는 날 이름(03-decisions 13-97 · 리뷰 R-52) — 용어집 "표에 넣지 않은 말" 의 "보증 만료 · 보증 만료일 · 내용연수 만료일" · "지원 종료" 를 지킨다.
+ *
+ * 자산의 끝나는 날 셋(무상 수리 · 보안 지원 · 내용연수)이 맨 "보증 만료" · 맨 "지원 종료" 로 불리면 무엇이 끝나는지 드러나지 않는다 —
+ * 시연 상대가 "보증기간 만료" 를 EOS 로 읽을 뻔했다. 그런데 이 말들은 위 "쓰지 않는 말" 표로 막을 수 없다.
+ * - "지원 종료" 는 지금 이름 "보안 지원 종료" · 변경 이력의 "기기 지원 종료" 안에 들어 있다.
+ * - "보증 만료일" · "내용연수 만료일" 은 예전 CSV 머리라 가져오기가 알아봐야 한다 — 머리 표와 예약 라벨에 글자가 남는다.
+ * 그래서 자리를 좁혀서 본다.
+ */
+describe('끝나는 날 이름 — 무엇이 끝나는지 이름에 붙인다(13-97 · R-52)', () => {
+  const sources = screenSources()
+  /** 예전 이름 글자가 남아도 되는 곳 — 가져오기 머리 표(예전 머리 → 지금 머리)와 속성 예약 라벨 */
+  const OLD_NAME_FILES = ['modules/integrity/rules.ts', 'modules/classification/rules.ts']
+  const hits = (re: RegExp) => sources.flatMap((s) =>
+    [...s.text.matchAll(re)].map((m) => ({ file: s.file, line: s.text.slice(0, m.index).split('\n').length, word: m[0] })))
+
+  it('가드가 빈 것을 보고 있지 않다 — 지금 이름 셋이 화면 글자에 있고, 예전 머리는 두 곳에 있다', () => {
+    for (const now of ['무상 수리(보증) 만료', '무상 수리 만료', '보안 지원 종료(EOS)', '보안 지원 종료', '내용연수 만료', '끝나는 날']) {
+      expect(hits(finder(now)).length, `"${now}" 가 화면 글자에 없다`).toBeGreaterThan(0)
+    }
+    const old = hits(/보증\s*만료일|내용연수\s*만료일/g).map((h) => h.file)
+    for (const f of OLD_NAME_FILES) expect(old, `${f} 에 예전 머리가 없다 — 예전 CSV 를 알아보지 못한다`).toContain(f)
+  })
+
+  it('화면 글자에 맨 "보증 만료" 가 없다 — "보증 만료일" 은 가져오기 머리 표 · 예약 라벨에만 있다', () => {
+    const bad = hits(/보증\s*만료(일)?/g)
+      .filter((h) => !(h.word.endsWith('일') && OLD_NAME_FILES.includes(h.file)))
+      .map((h) => `${h.file}:${h.line} — "${h.word}" · 대신 쓰는 말: "무상 수리(보증) 만료" · 좁은 자리는 "무상 수리 만료" (${DOC} "화면 표기 단어집")`)
+    expect(bad).toEqual([])
+  })
+
+  it('"내용연수 만료일" 은 가져오기 머리 표 · 예약 라벨에만 있다', () => {
+    const bad = hits(/내용연수\s*만료일/g)
+      .filter((h) => !OLD_NAME_FILES.includes(h.file))
+      .map((h) => `${h.file}:${h.line} — "${h.word}" · 대신 쓰는 말: "내용연수 만료"`)
+    expect(bad).toEqual([])
+  })
+
+  it('화면 글자의 "지원 종료" 앞에는 늘 "보안 " 이나 "기기 " 가 붙는다', () => {
+    const bad = sources.flatMap((s) => [...s.text.matchAll(/지원\s*종료/g)]
+      .filter((m) => !/(보안|기기)\s*$/.test(s.text.slice(Math.max(0, m.index! - 8), m.index)))
+      .map((m) => `${s.file}:${s.text.slice(0, m.index).split('\n').length} — 맨 "지원 종료" · 대신 쓰는 말: "보안 지원 종료"`))
+    expect(bad).toEqual([])
+  })
+})

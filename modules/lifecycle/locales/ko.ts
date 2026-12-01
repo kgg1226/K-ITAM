@@ -11,7 +11,7 @@ export const ko = {
   colNo: '자산번호',
   colOpStatus: '운영 상태',
   colTags: '꼬리표',
-  colWarranty: '보증',
+  colWarranty: '무상 수리 만료',
 
   auditTag: '실사 미확인',
   expired: '만료',
@@ -24,10 +24,11 @@ export const ko = {
   sentenceClass: '분류가',
   sentenceHolder: '사용자가',
   sentenceOrg: '조직이',
-  sentenceWarranty: '보증 만료가',
-  sentenceEol: '지원 종료가',
-  filterWarranty: '보증 만료',
-  filterEol: '지원 종료',
+  // 끝나는 날 세 이름(03-decisions 13-97 · 리뷰 R-52). 둘째 필터는 `eolUntil`(내용연수)을 거른다 — OS 의 보안 지원 종료는 "보안 지원 종료" 탭이 본다
+  sentenceWarranty: '무상 수리 만료가',
+  sentenceEol: '내용연수 만료가',
+  filterWarranty: '무상 수리 만료',
+  filterEol: '내용연수 만료',
   filterAudit: '점검 필요만',
   // 속성 값이 빈 자산(속성 정의 › 속성 수정 칸의 "빈 자산 n대 보기 →", 03-decisions 13-69 · 13-95, 리뷰 R-43)
   attrEmptyTag: (label: string) => `${label} 값이 빈 자산`,
@@ -39,8 +40,9 @@ export const ko = {
   } as Record<'gone' | 'hidden', string>,
   windowMonth: '이번 달',
   windowPast: '지남',
-  warrantyEnded: '보증 종료',
-  eolEnded: '지원 종료',
+  // 1년 넘게 지난 끝나는 날 — 날수 대신 쓴다(`daysLeftText`)
+  warrantyEnded: '무상 수리 끝남',
+  eolEnded: '내용연수 끝남',
   searchAsset: '자산번호 · 이름 · 시리얼',
   find: '조회',
 
@@ -59,8 +61,8 @@ export const ko = {
   fieldOsProduct: 'OS',
   fieldOsRelease: 'OS 버전',
   fieldOsEdition: 'OS 에디션',
-  fieldWarranty: '보증 만료일',
-  fieldEol: '내용연수 만료일',
+  fieldWarranty: '무상 수리(보증) 만료',
+  fieldEol: '내용연수 만료',
   attrsTitle: '분류별 속성',
   detailAttrsTitle: '상세 정보',
   attrsHelp: '분류별로 입력받는 정보입니다.',
@@ -73,6 +75,10 @@ export const ko = {
   changeClass: '분류 바꾸기',
 
   detailBasic: '기본 정보',
+  // 자산 상세 "끝나는 날" 구획(screens.md "끝나는 날", 03-decisions 13-97 · 리뷰 R-52) — 줄마다 무엇이 끝나는지 한 줄 설명
+  endDatesTitle: '끝나는 날',
+  endWarrantyHelp: '제조사 무상 A/S 가 끝나는 날',
+  endEolHelp: '회계상 쓰는 기간이 끝나는 날',
   /** 정보 상자 하나의 이름(13-63 원칙 ④, 리뷰 R-47) — 기본 정보 · 상세 정보 · 구매 정보 · 첨부를 묶는다 */
   detailInfoLabel: '자산 정보',
   detailCia: '보안 등급',
