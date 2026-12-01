@@ -10,6 +10,7 @@ import {
 } from './rules'
 import { ko } from './locales/ko'
 import { showDate } from '@/core/ui/date'
+import { CONTRACT_TERM_MONTHS, termEndDay } from '@/core/domain/contract-term'
 
 describe('기간의 달 목록', () => {
   it('시작·종료 달을 모두 넣는다', () => {
@@ -731,5 +732,19 @@ describe('이번 달에 걸친 계약 · 가장 이른 시작일(03-decisions 13
     const lease = contract({ id: 'lease', targets: [hw('a1')], startDay: '2026-12-01', endDay: '2027-11-30' })
     expect(nextSoftwareStart([late, once, lease], window)).toBeNull()
     expect(nextSoftwareStart([], window)).toBeNull()
+  })
+})
+
+// 계약 기간(03-decisions 13-96 조건 2, 리뷰 R-39) — 기간으로 센 종료일의 자동 개월 수가 그 기간과 같다.
+// 다르면 "직접" 으로 바꿨을 때 계약 개월 수가 튄다.
+describe('기간으로 센 종료일 — autoContractMonths 가 고른 개월 수와 같다', () => {
+  it('모든 개월 수 × 말일 시작 · 1일 시작', () => {
+    const starts = ['2026-01-31', '2026-01-30', '2026-02-28', '2024-02-29', '2026-04-30', '2026-12-31', '2026-12-01', '2026-03-01']
+    for (const start of starts) {
+      for (const months of CONTRACT_TERM_MONTHS) {
+        const end = termEndDay(start, months)!
+        expect(autoContractMonths(start, end), `${start} + ${months} → ${end}`).toBe(months)
+      }
+    }
   })
 })
