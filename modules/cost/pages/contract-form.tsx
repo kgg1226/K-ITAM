@@ -4,7 +4,11 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { ContractCycle, ContractRowDto } from '../dto'
 import { ko } from '../locales/ko'
-import { autoContractMonths, maxContractMonths } from '../rules'
+import { autoContractMonths, contractTermKey, maxContractMonths } from '../rules'
+import {
+  CONTRACT_TERM_DEFAULT, CONTRACT_TERM_OTHER, contractTermKind, termEndDay, termOf, type ContractTermKind,
+} from '@/core/domain/contract-term'
+import { showDate } from '@/core/ui/date'
 import { DateInput } from '@/core/ui/date-input'
 import { isSendEnter } from '@/core/ui/enter-key'
 import { DAY_RE } from '@/core/domain/day'
@@ -16,8 +20,12 @@ type AssetHit = { id: string; assetNo: string; name: string }
 const CYCLES: ContractCycle[] = ['ANNUAL', 'MONTHLY', 'ONETIME']
 
 /** 등록과 수정이 같은 폼을 쓴다. 환율 칸이 통화와 체크에 달려 있어 한 곳에 둔다. */
+/** 기간 단추 넷 — 월간 · 연간 · 기타 · 직접(13-67) */
+type TermKind = ContractTermKind | 'DIRECT'
+const TERM_KINDS: TermKind[] = ['MONTH', 'YEAR', 'OTHER', 'DIRECT']
+
 export function ContractForm({
-  locale, software, contract, initial,
+  locale, software, contract, initial, lastTerms = {},
 }: {
   locale: string
   software: SoftwareOpt[]
@@ -25,6 +33,11 @@ export function ContractForm({
   contract?: ContractRowDto
   /** 등록 화면을 대상이 채워진 채 열 때(소프트웨어 상세의 "계약 추가", screens.md). */
   initial?: { softwareId: string; planId: string | null }
+  /**
+   * 새 계약의 기간 기본값 — 대상 열쇠(`contractTermKey`) → 지난 계약의 기간(직접이면 null). 갱신은 새 계약 추가다(리뷰 R-39).
+   * 열쇠가 없으면(지난 계약 없음) 연간.
+   */
+  lastTerms?: Record<string, number | null>
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -47,6 +60,25 @@ export function ContractForm({
     fxRate: contract?.fxRate ?? '',
     fxSource: contract?.fxSource ?? '',
   })
+
+  /** 대상의 지난 계약 기간 — 없으면 연간(03-flows 12 "계약 기간과 종료일") */
+  const lastTermOf = (softwareId: string | undefined, planId: string | null): number | null => {
+    if (!softwareId) return CONTRACT_TERM_DEFAULT
+    const key = contractTermKey(softwareId, planId)
+    return key in lastTerms ? lastTerms[key]! : CONTRACT_TERM_DEFAULT
+  }
+  // 기간(개월 수) — 저장하지 않는다. 고친 계약은 날짜 · 개월 수로 되짚고(02-data-model contract), 새 계약은 지난 계약의 기간. null 이면 "직접"
+  const [term, setTerm] = useState<number | null>(() =>
+    contract
+      ? termOf(contract.startDate, contract.endDate, contract.months)
+      : lastTermOf(initial?.softwareId, initial?.planId ?? null),
+  )
+  // 사람이 기간을 고르면 대상을 바꿔도 기본값으로 되돌리지 않는다
+  const [termTouched, setTermTouched] = useState(Boolean(contract))
+  // "기타" 목록에서 마지막으로 고른 것 — 기타를 다시 누르면 그 값
+  const [other, setOther] = useState(term !== null && contractTermKind(term) === 'OTHER' ? term : CONTRACT_TERM_OTHER[0]!)
+  // 기간으로 채운 값을 한 번 읽는다(기간을 고를 때만 — 글자를 칠 때마다 읽지 않는다)
+  const [termNote, setTermNote] = useState('')
 
   // targetId 가 자산·소프트웨어의 id 다. 조인 행 id 를 보내면 저장이 통째로 막힌다.
   const [softwareIds, setSoftwareIds] = useState<string[]>(
@@ -75,9 +107,58 @@ export function ContractForm({
   const datesReady = DAY_RE.test(f.startDate) && DAY_RE.test(f.endDate) && f.endDate >= f.startDate
   const autoMonths = datesReady ? autoContractMonths(f.startDate, f.endDate) : null
   const differs = autoMonths !== null && f.months !== '' && Number(f.months) !== autoMonths
+  // 종료일 · 계약 개월 수가 지금 기간으로 채워진 그대로인가 — 두 칸 이름 옆 "자동" 꼬리표
+  const termEnd = term !== null && DAY_RE.test(f.startDate) ? termEndDay(f.startDate, term) : null
+  const endAuto = termEnd !== null && f.endDate === termEnd
+  const monthsAuto = endAuto && f.months === String(term)
+  const termKind: TermKind = term === null ? 'DIRECT' : contractTermKind(term)
+
+  /** 시작일 · 기간으로 종료일과 계약 개월 수를 채운다. 기간이 "직접" 이거나 시작일이 덜 찼으면 날짜로 센 자동값만 다시 센다 */
+  function fillByTerm(startDate: string, next: number | null, announce: boolean) {
+    const end = next !== null && DAY_RE.test(startDate) ? termEndDay(startDate, next) : null
+    if (end === null) {
+      const ready = DAY_RE.test(startDate) && DAY_RE.test(f.endDate) && f.endDate >= startDate
+      setF({ ...f, startDate, months: ready ? String(autoContractMonths(startDate, f.endDate)) : f.months })
+      return
+    }
+    setF({ ...f, startDate, endDate: end, months: String(next) })
+    if (announce) setTermNote(ko.termFilled(showDate(end), next!))
+  }
+
+  function pickTerm(next: number | null) {
+    setTerm(next)
+    setTermTouched(true)
+    if (next !== null && contractTermKind(next) === 'OTHER') setOther(next)
+    fillByTerm(f.startDate, next, true)
+  }
+
+  function pickKind(k: TermKind) {
+    pickTerm(k === 'MONTH' ? 1 : k === 'YEAR' ? 12 : k === 'OTHER' ? other : null)
+  }
+
+  /** 대상이 바뀌면 — 기간을 아직 손대지 않은 새 계약은 그 대상의 지난 계약 기간으로 */
+  function retarget(ids: string[], plans: Record<string, string>) {
+    if (termTouched || contract) return
+    const first = ids[0]
+    const next = lastTermOf(first, first ? (plans[first] ?? null) : null)
+    if (next === term) return
+    setTerm(next)
+    if (next !== null && contractTermKind(next) === 'OTHER') setOther(next)
+    fillByTerm(f.startDate, next, false)
+  }
 
   /** 날짜를 바꾸면 계약 개월 수를 자동값으로 다시 채운다. 사람이 고친 값은 다음 날짜 변경까지 그대로 둔다. */
   function setDates(next: { startDate?: string; endDate?: string }) {
+    // 시작일을 바꾸면 기간으로 종료일을 다시 센다
+    if (next.startDate !== undefined && term !== null) {
+      fillByTerm(next.startDate, term, false)
+      return
+    }
+    // 종료일을 기간으로 센 날과 다르게 고치면 "직접"(13-56)
+    if (next.endDate !== undefined && term !== null && next.endDate !== termEnd) {
+      setTerm(null)
+      setTermTouched(true)
+    }
     const startDate = next.startDate ?? f.startDate
     const endDate = next.endDate ?? f.endDate
     const ready = DAY_RE.test(startDate) && DAY_RE.test(endDate) && endDate >= startDate
@@ -85,7 +166,9 @@ export function ContractForm({
   }
 
   function toggleSoftware(id: string) {
-    setSoftwareIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+    const ids = softwareIds.includes(id) ? softwareIds.filter((x) => x !== id) : [...softwareIds, id]
+    setSoftwareIds(ids)
+    retarget(ids, planBy)
   }
 
   /** 자산은 수가 많아 목록으로 못 보여준다. 찾아서 더한다. */
@@ -207,16 +290,54 @@ export function ContractForm({
           <label htmlFor="startDate">{ko.fieldStart}</label>
           <DateInput id="startDate" required value={f.startDate} onChange={(v) => setDates({ startDate: v })} />
         </div>
+        {/*
+          기간(03-flows 12, 13-56 · 13-67) — 서로 배타인 넷은 늘 보이는 라디오 묶음(단추 모양, 화살표로 옮김). 기타만 고르기 칸을 연다.
+          기간을 고르면 종료일 · 계약 개월 수를 채우고 한 번 읽는다(role=status)
+        */}
+        <fieldset className="contract-form__wide contract-form__term" aria-describedby="term-help">
+          <legend>{ko.fieldTerm}</legend>
+          <div className="contract-form__term-row">
+            <div className="seg">
+              {TERM_KINDS.map((k) => (
+                <span key={k} className="seg__item">
+                  <input
+                    type="radio" id={`term-${k}`} name="contract-term" checked={termKind === k} onChange={() => pickKind(k)}
+                  />
+                  <label htmlFor={`term-${k}`}>
+                    {k === 'MONTH' ? ko.termMonth : k === 'YEAR' ? ko.termYear : k === 'OTHER' ? ko.termOther : ko.termDirect}
+                  </label>
+                </span>
+              ))}
+            </div>
+            {termKind === 'OTHER' && (
+              <select aria-label={ko.termOtherPick} value={term ?? other} onChange={(e) => pickTerm(Number(e.target.value))}>
+                {CONTRACT_TERM_OTHER.map((m) => <option key={m} value={m}>{ko.termName(m)}</option>)}
+              </select>
+            )}
+          </div>
+          <small id="term-help">{ko.termHelp}</small>
+          <p className="sr-only" role="status">{termNote}</p>
+        </fieldset>
         <div>
-          <label htmlFor="endDate">{ko.fieldEnd}</label>
-          <DateInput id="endDate" required value={f.endDate} onChange={(v) => setDates({ endDate: v })} />
+          {/* "자동" 꼬리표는 칸 이름 밖에 두고 설명으로 잇는다 — 이름에 넣으면 칸 이름이 "종료일 자동" 이 된다 */}
+          <div className="contract-form__label">
+            <label htmlFor="endDate">{ko.fieldEnd}</label>
+            {endAuto && <span id="end-auto" className="tag tag--auto">{ko.termAuto}</span>}
+          </div>
+          <DateInput
+            id="endDate" required value={f.endDate} onChange={(v) => setDates({ endDate: v })}
+            aria-describedby={endAuto ? 'end-auto' : undefined}
+          />
         </div>
         <div>
-          <label htmlFor="months">{ko.fieldMonths}</label>
+          <div className="contract-form__label">
+            <label htmlFor="months">{ko.fieldMonths}</label>
+            {monthsAuto && <span id="months-auto" className="tag tag--auto">{ko.termAuto}</span>}
+          </div>
           <input
             id="months" type="number" inputMode="numeric" className="num" required step={1} min={1}
             max={datesReady ? maxContractMonths(f.startDate, f.endDate) : undefined}
-            value={f.months} aria-describedby="months-help"
+            value={f.months} aria-describedby={monthsAuto ? 'months-auto months-help' : 'months-help'}
             onChange={(e) => setF({ ...f, months: e.target.value })}
           />
           <small id="months-help">
@@ -292,7 +413,11 @@ export function ContractForm({
                   <select
                     aria-label={`${s.name} ${ko.targetPlan}`}
                     value={planBy[s.id] ?? ''}
-                    onChange={(e) => setPlanBy((prev) => ({ ...prev, [s.id]: e.target.value }))}
+                    onChange={(e) => {
+                      const plans = { ...planBy, [s.id]: e.target.value }
+                      setPlanBy(plans)
+                      retarget(softwareIds, plans)
+                    }}
                   >
                     <option value="">{ko.targetWholeSoftware}</option>
                     {s.plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}

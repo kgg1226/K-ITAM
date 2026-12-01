@@ -281,3 +281,9 @@ export type AssetPurchaseInfoDto = {
 
 /** 조직 화면의 조직별 소프트웨어 월 환산 — 하위 조직 포함(U7-1 (ㄱ)) */
 export type OrgCostDto = { id: string; name: string; depth: number; people: number; amountKrw: string }
+
+/**
+ * 새 계약 폼의 기간 기본값 한 줄(03-flows 12 "계약 기간과 종료일", 리뷰 R-39) — 대상(`소프트웨어 id:플랜 id`, 플랜이 없으면 `소프트웨어 id:`)의
+ * 지난 계약에서 되짚은 기간(개월 수). 그 계약이 "직접" 이었으면 `null`.
+ */
+export type LastContractTermDto = { key: string; term: number | null }
