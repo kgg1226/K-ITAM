@@ -57,13 +57,24 @@ describe('한 화면 안의 상자 — 요약 띠 · 필터 줄(리뷰 R-47)', (
     expect(page.text).toMatch(/<FilterBar\b/)
   })
 
-  it('요약 띠를 쓰는 목록 — 소프트웨어 · 로그인 이력 · 지원 종료 · 비용·계약', () => {
+  it('요약 띠를 쓰는 화면 — 소프트웨어 · 로그인 이력 · 지원 종료 · 비용·계약 목록과 계약 상세의 합계', () => {
     const users = sources.filter((s) => /<SummaryBand\b/.test(s.text)).map((s) => s.file).sort()
     expect(users).toEqual([
+      'modules/cost/pages/contract-detail.tsx',
       'modules/cost/pages/cost-dashboard.tsx',
       'modules/cost/pages/software-list.tsx',
       'modules/eol/pages/eol-list.tsx',
       'modules/ip-guard/pages/login-log.tsx',
     ])
+  })
+
+  it('상세는 정보 상자 하나 — 자산 · 계약 상세의 카드 여럿이 한 상자의 구획이다(13-63 원칙 ④ · 13-120, 리뷰 R-47 ②)', () => {
+    for (const file of ['modules/lifecycle/pages/asset-detail.tsx', 'modules/cost/pages/contract-detail.tsx']) {
+      const text = sources.find((s) => s.file === file)!.text
+      expect(text.match(/\binfo-box\b/g), file).toHaveLength(1)
+    }
+    // 계약 상세에는 변경 이력을 더하지 않는다(13-120)
+    const contract = sources.find((s) => s.file === 'modules/cost/pages/contract-detail.tsx')!.text
+    expect(contract).not.toMatch(/listChanges|change-log|ChangeHistory/)
   })
 })

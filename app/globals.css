@@ -530,10 +530,17 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .person__email { font-family: var(--mono); font-size: 12.5px; }
 .person__panels { display: flex; flex-direction: column; gap: 20px; }
 .person__panels > .panel { margin: 0; }
-.person-licenses { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 20px; align-items: start; }
-@media (max-width: 1080px) { .person-licenses { grid-template-columns: minmax(0, 1fr); } }
+/* 부여 칸은 라이선스 카드 안에 접혀 있다(13-119, 리뷰 R-47) — 예전 오른쪽 둘째 칸이 없어 한 단 */
+.person-licenses { display: grid; gap: 20px; align-items: start; }
 .person-card { border: 1px solid var(--bd); border-radius: 10px; padding: 20px; background: var(--bg); min-width: 0; }
-.person-card--grant { border-color: var(--a200, var(--bd)); }
+/* 라이선스 부여 — "라이선스 부여" 단추(<details>)를 누르면 카드 안에 펼친다. 넓어도 칸 너비는 예전 오른쪽 칸만큼 */
+.person-grant { margin: 16px 0 0; }
+.person-grant > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.person-grant > summary::-webkit-details-marker { display: none; }
+.person-grant > summary::before { content: '▸' / ''; font-size: 11px; color: var(--tx3); }
+.person-grant[open] > summary::before { content: '▾' / ''; }
+.person-grant__body { max-width: 380px; margin: 12px 0 0; }
+.person-grant__body > .person-card__count { margin: 0 0 8px; }
 .person-card h2 { display: flex; align-items: baseline; gap: 6px; margin: 0 0 12px; font-size: 15px; font-weight: 650; }
 .person-card__count { font-size: 12px; font-weight: 400; color: var(--tx3); }
 .person-card__empty { margin: 0; font-size: 13px; color: var(--tx3); }
@@ -553,17 +560,17 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .person-grant__link { font-weight: 600; color: var(--a700); font-size: 12.5px; }
 .field-warn { margin: 8px 0 0; font-size: 12.5px; color: var(--amber); }
 /* 임직원 상세의 부여 묶음 — 소프트웨어가 많아도 카드가 길어지지 않게 목록만 스크롤한다(시안 EmployeeDetail.png) */
-.person-card--grant .assign { border: 0; padding: 0; margin: 0; }
-.person-card--grant fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-.person-card--grant legend { font-size: 12.5px; color: var(--tx3); margin: 0 0 8px; }
-.person-card--grant .assign__tools input[type="search"] { flex: 1 1 100%; min-width: 0; }
-.person-card--grant .assign__software {
+.person-grant__body .assign { border: 0; padding: 0; margin: 0; }
+.person-grant__body fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.person-grant__body legend { font-size: 12.5px; color: var(--tx3); margin: 0 0 8px; }
+.person-grant__body .assign__tools input[type="search"] { flex: 1 1 100%; min-width: 0; }
+.person-grant__body .assign__software {
   max-height: 320px; overflow-y: auto; border: 1px solid var(--bd); border-radius: 8px; padding: 6px 10px; gap: 0;
 }
-.person-card--grant .assign__software li { padding: 5px 0; font-size: 13px; flex-wrap: nowrap; }
-.person-card--grant .assign__software label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.person-card--grant .assign__software select { max-width: 50%; }
-.person-card--grant .inline-form { margin: 10px 0 0; }
+.person-grant__body .assign__software li { padding: 5px 0; font-size: 13px; flex-wrap: nowrap; }
+.person-grant__body .assign__software label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-grant__body .assign__software select { max-width: 50%; }
+.person-grant__body .inline-form { margin: 10px 0 0; }
 .req-row__job { color: var(--tx3); }
 
 .people__actions .btn, .org__actions .btn, .role__actions .btn { margin-left: 4px; }
@@ -1013,16 +1020,9 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .contract__facts .dday { display: inline; font-size: 12px; font-weight: 600; }
 .contract__fx-src { flex-basis: 100%; font-size: 10.5px; color: var(--tx3); }
 
-/* 실제 지출과 월 환산을 나란히. 어느 쪽인지 이름을 붙인다 — 03-flows 13. */
-.contract__sums {
-  display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: baseline;
-  margin: 0 0 24px; padding: 16px 20px;
-  border: 1px solid var(--bd); border-radius: 10px; background: var(--hover);
-}
-.contract__sums > div { display: flex; flex-direction: column; gap: 2px; }
-.contract__sums span { font-size: 11px; color: var(--tx3); }
-.contract__sums b { font-size: 17px; font-variant-numeric: tabular-nums; }
-.contract__sums p { flex: 1 1 18rem; font-size: 11.5px; color: var(--tx3); margin: 0; }
+/* 실제 지출과 월 환산 — 요약 띠 한 줄과 뜻 한 줄(13-63, 리뷰 R-47 — 예전 숫자 상자). 어느 쪽인지 이름을 붙인다 — 03-flows 13 */
+.contract__sums { display: grid; gap: 6px; }
+.contract__sums .form-help { margin: 0; }
 
 .contract__block { margin-bottom: 28px; }
 .contract__block h2 {
@@ -2125,6 +2125,10 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .attachments__list a { overflow-wrap: anywhere; }
 .attachments__form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
 .attachments__form input[type=file] { max-width: 100%; }
+/* 0건 — 제목 · 올리기 · 안내를 한 줄에(13-119), 좁으면 줄바꿈 */
+.attachments--none { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.attachments--none h2 { margin: 0; }
+.attachments--none .attachments__form { margin: 0; }
 
 /* ── 내보내기 (03-flows 15 · "즉시 내보내기", 단계 8 · U-12i, 정본 Ex13) ── */
 .exports { padding: 24px 16px; max-width: 1100px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -2658,15 +2662,15 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .person-action.is-danger .person-action__warn { background: var(--redF); color: var(--red); border-color: var(--redB); }
 
 /* 선택만으로 부여(S-8) — 줄 끝에 붙을 플랜 · 빈 좌석, 이미 가진 것은 흐리게, 부여 버튼은 칸 너비 */
-.person-card--grant .assign__plan { margin-left: auto; font-size: 12px; color: var(--tx3); white-space: nowrap; }
-.person-card--grant .assign__software li.is-held label { color: var(--tx3); }
+.person-grant__body .assign__plan { margin-left: auto; font-size: 12px; color: var(--tx3); white-space: nowrap; }
+.person-grant__body .assign__software li.is-held label { color: var(--tx3); }
 .assign__held { color: var(--tx3); }
 .assign__submit { margin: 10px 0 0; }
 .assign__submit .btn { width: 100%; justify-content: center; }
 /* 부여 칸 안 — 뒤에 오는 .assign fieldset 규칙이 테두리를 다시 그리던 것을 막고, 검색 칸을 다른 입력칸과 같은 모양으로 */
-.person-card--grant .assign fieldset { border: 0; padding: 0; }
-.person-card--grant .assign legend { padding: 0; }
-.person-card--grant .assign__tools input[type="search"] {
+.person-grant__body .assign fieldset { border: 0; padding: 0; }
+.person-grant__body .assign legend { padding: 0; }
+.person-grant__body .assign__tools input[type="search"] {
   height: 34px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx); padding: 0 10px; font-size: 13px;
 }
 
@@ -2703,8 +2707,19 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .asset-page__path { margin: 0 0 4px; font-size: 12.5px; color: var(--tx2); }
 .asset-page__layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 64rem) { .asset-page__layout { grid-template-columns: minmax(0, 1fr); } }
-.asset-page__main { display: grid; gap: 16px; min-width: 0; }
-.asset-page__main > * { margin: 0; }
+.asset-page__main { min-width: 0; }
+
+/* 정보 상자 하나(2026-12-01, 03-decisions 13-63 원칙 ④ · 13-120, 리뷰 R-47 — design-system "정보 상자"). 상세의 카드 여럿(조각이 그리는 .card ·
+   첨부 · 계약의 사실 · 결제 · 월 환산 · 합계 띠)을 한 카드의 구획으로 — 구획은 테두리 · 바탕 없이 윗줄 하나로 나눈다.
+   조각 상자(Panels)는 칸을 만들지 않으므로(display: contents) 구획은 자식 관계가 아니라 클래스로 고른다. */
+.info-box { display: grid; gap: 16px; }
+.info-box :is(.card, .attachments, .contract__facts, .contract__sums, .contract__block) {
+  margin: 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--bd); border-radius: 0; background: transparent;
+}
+.info-box > :is(.card, .attachments, .contract__facts, .contract__sums, .contract__block):first-child { padding-top: 0; border-top: 0; }
+.info-box .summary-band { margin: 0; }
+/* 계약 사실은 칸이 여럿인 격자다 — 상자의 `.card dl`(이름 · 값 두 칸)이 덮지 않게 */
+.info-box dl.contract__facts { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 16px 20px; }
 .asset-page__card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 10px; }
 .asset-page__card-head h2 { margin: 0; }
 .asset-page__card-help { font-size: 12px; font-weight: 400; color: var(--tx3); }

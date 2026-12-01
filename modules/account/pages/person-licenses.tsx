@@ -53,28 +53,35 @@ export default async function PersonLicenses({ ctx, locale, subjectId }: PanelPr
           </ul>
         )}
         <p className="person-card__note">{ko.personLicensesNote}{d.rows.length > 0 && <> {ko.personPlanNote}</>}</p>
-      </section>
 
-      {d.grant && (
-        <section className="person-card person-card--grant" aria-labelledby="person-grant-title">
-          <h2 id="person-grant-title">{ko.grantTitle} <span className="person-card__count">{ko.grantSub}</span></h2>
-          <p className="person-grant__box">
-            {!d.job ? ko.grantNoJob : d.jobHasDefaults ? ko.grantDefaults(d.job.name ?? ko.basisJob) : ko.grantNoDefaults(d.job.name ?? ko.basisJob)}
-            {d.canEditDefaults && jobLink && (
-              <Link className="person-grant__link" href={jobLink}>{d.jobHasDefaults ? ko.jobDefaultsEdit : ko.jobDefaultsCreate}</Link>
-            )}
-          </p>
-          <AssignToPersonBlock
-            person={{ id: d.personId, name: d.personName }}
-            software={d.grant.software}
-            hasAccountIn={d.grant.hasAccountIn}
-            defaults={d.grant.defaults}
-            embedded
-            // 부여 묶음은 `software` 수정 권한이 있을 때만 온다 — 그 사람은 플랜도 고칠 수 있다(13-89)
-            canEditPlan
-          />
-        </section>
-      )}
+        {/*
+          라이선스 부여는 평소 접어 둔다(13-119, 리뷰 R-47 — 예전에는 늘 열린 상자 하나) — "라이선스 부여" 단추(<details>)를 누르면 그 자리에 펼친다.
+          부여 묶음은 `software` 수정 권한이 있을 때만 온다 — 없으면 단추도 없다
+        */}
+        {d.grant && (
+          <details className="person-grant">
+            <summary className="btn">{ko.grantTitle}</summary>
+            <section className="person-grant__body" aria-label={ko.grantTitle}>
+              <p className="person-card__count">{ko.grantSub}</p>
+              <p className="person-grant__box">
+                {!d.job ? ko.grantNoJob : d.jobHasDefaults ? ko.grantDefaults(d.job.name ?? ko.basisJob) : ko.grantNoDefaults(d.job.name ?? ko.basisJob)}
+                {d.canEditDefaults && jobLink && (
+                  <Link className="person-grant__link" href={jobLink}>{d.jobHasDefaults ? ko.jobDefaultsEdit : ko.jobDefaultsCreate}</Link>
+                )}
+              </p>
+              <AssignToPersonBlock
+                person={{ id: d.personId, name: d.personName }}
+                software={d.grant.software}
+                hasAccountIn={d.grant.hasAccountIn}
+                defaults={d.grant.defaults}
+                embedded
+                // 부여 묶음은 `software` 수정 권한이 있을 때만 온다 — 그 사람은 플랜도 고칠 수 있다(13-89)
+                canEditPlan
+              />
+            </section>
+          </details>
+        )}
+      </section>
     </div>
   )
 }

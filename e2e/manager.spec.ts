@@ -34,11 +34,11 @@ test('최고 관리자가 소프트웨어의 관리 책임자를 지정하면 �
   const { id } = (await res.json()) as { id: string }
   await page.goto(`/ko/software/${id}`)
 
-  // ── 머리에 "관리 책임자 없음 · 변경", 본문 맨 위에 처리 대기 상자(최고 관리자는 software 수정이 있다) ──
+  // ── 머리에 "관리 책임자 없음 · 변경". 처리 대기 상자는 요청이 있을 때만 — 0건이면 그리지 않는다(13-119, 리뷰 R-47 — 예전에는 "요청 0건" 상자) ──
   const head = page.locator('.mgr-head')
   await expect(head).toContainText('관리 책임자')
   await expect(head).toContainText('없음')
-  await expect(page.locator('.req-box h2')).toHaveText('처리 대기 중인 할당·해제 요청 0건')
+  await expect(page.locator('.req-box')).toHaveCount(0)
 
   // ── 지정 — 사람과 사유. 받는 사람이 확인하기 전까지 이관 대기다 ──
   await head.locator('button:has-text("변경")').click()

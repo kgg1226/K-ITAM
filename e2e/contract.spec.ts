@@ -56,7 +56,8 @@ test('월 환산 합계가 계약 금액과 같다', async ({ page }) => {
 
   const cells = await page.locator('.accruals__amount').allTextContents()
   const sum = cells.reduce((a, t) => a + BigInt(t.replace(/[^\d-]/g, '') || '0'), 0n)
-  const accrued = await page.locator('.contract__sums b').nth(1).textContent()
+  // 합계는 요약 띠 한 줄 — 둘째 항목이 관리용 월 환산(13-63, 리뷰 R-47 ② — 예전 숫자 상자의 둘째 숫자)
+  const accrued = await page.locator('.contract__sums .summary-band__num').nth(1).textContent()
   expect(sum.toString()).toBe((accrued ?? '').replace(/[^\d-]/g, ''))
 })
 

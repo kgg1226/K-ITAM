@@ -256,13 +256,14 @@ export function RequestBox({ softwareId, box, plans, canEditPlan = false }: {
   const n = box.pending.length + box.reclaims.length
   return (
     <>
-      {box.canManage && (
+      {/* 처리 대기 상자는 요청 · 회수 대기가 있을 때만(13-119, 리뷰 R-47 — 예전 "요청 0건" 상자를 늘 그림) */}
+      {box.canManage && n > 0 && (
         <section className="req-box" aria-label={ko.requestBoxTitle(n)}>
           <div className="req-box__head">
             <h2>{ko.requestBoxTitle(n)}</h2>
             <p>{ko.requestBoxHelp(box.managerName)}</p>
           </div>
-          {n === 0 ? <p className="empty">{ko.requestBoxEmpty}</p> : (
+          {(
             <ul>
               {box.pending.map((r) => <PendingRow key={r.id} r={r} plans={plans} softwareId={softwareId} canEditPlan={canEditPlan} />)}
               {box.reclaims.map((r) => <ReclaimRow key={r.accountId} r={r} />)}
