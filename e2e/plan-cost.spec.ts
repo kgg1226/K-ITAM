@@ -96,7 +96,8 @@ test('단가 플랜 — 요약 표의 월 환산 · 덮인 계약의 비교 줄 
 
 test('소프트웨어 등록 · 수정 칸의 기본 플랜 — 상한 · 좌석당 단가로 세고, 플랜을 처음 더하면 계정을 옮길지 묻는다', async ({ page }) => {
   const tag = tagOf()
-  const name = `E2E 기본 플랜 ${tag}`
+  // 이름에 "기본 플랜" 을 넣지 않는다 — 다른 시험이 화면 전체에서 그 글자가 없음을 본다(13-127)
+  const name = `E2E 기본칸 ${tag}`
 
   // ── 등록 — 기본 플랜 칸에 상한 5 · 좌석당 월 ₩12,000 ──
   await page.goto('/ko/software?new=1')
@@ -150,6 +151,9 @@ test('소프트웨어 등록 · 수정 칸의 기본 플랜 — 상한 · 좌석
   await expect(page.locator('.plan-summary tbody tr').filter({ hasText: '팀' }).locator('.plan-summary__seat .num')).toHaveText(/^1 \//)
 })
 
+/** 플랜 이름 "기본 플랜" — 부여 칸 도움말의 "직무 기본 플랜"(규칙 설명)은 플랜 이름이 아니라 뺀다 */
+const PLAN_WORD = /(?<!직무 )기본 플랜/
+
 /** zip 의 파일 하나를 글자로(무압축 묶음 — exports-r45.spec.ts 와 같은 방법) */
 function zipText(z: Buffer, want: string): string {
   const end = z.length - 22
@@ -181,7 +185,7 @@ test('기본 플랜만 있는 소프트웨어 — 할당 묶음 · 임직원 부
   await form.getByLabel(p1!.name, { exact: true }).check()
   await form.getByRole('button', { name: '계정 할당' }).click()
   await expect(form.locator('.field-done')).toHaveText('1명에게 붙였습니다.')
-  await expect(page.locator('main')).not.toContainText('기본 플랜')
+  await expect(page.locator('main')).not.toContainText(PLAN_WORD)
 
   // ② 임직원 상세의 라이선스 부여 — 그 소프트웨어 줄에 플랜 이름 · 고르기가 없다
   await page.goto(`/ko/people/${p2!.id}?tab=licenses`)
@@ -198,12 +202,13 @@ test('기본 플랜만 있는 소프트웨어 — 할당 묶음 · 임직원 부
 
   // ③ 임직원 상세의 라이선스 — 보유 계정 줄의 플랜 칸이 비어 있다
   await expect(owned.getByRole('row', { name: new RegExp(swName) })).not.toContainText('기본 플랜')
-  await expect(page.locator('main')).not.toContainText('기본 플랜')
+  await expect(page.locator('main')).not.toContainText(PLAN_WORD)
 
   // ④ 계정 관리 목록 — 그 소프트웨어의 두 줄 모두 플랜 칸이 비어 있다
   await page.goto(`/ko/accounts?softwareId=${sw.id}&view=all`)
-  await expect(page.getByRole('row').filter({ hasText: swName })).toHaveCount(2)
-  await expect(page.locator('main')).not.toContainText('기본 플랜')
+  const rows = page.getByRole('row').filter({ hasText: swName })
+  await expect(rows).toHaveCount(2)
+  for (const r of await rows.all()) await expect(r).not.toContainText(PLAN_WORD)
 
   // ⑤ 내보내기 — 계정 목록 · 소프트웨어 파일의 플랜 열이 빈 칸
   await page.goto('/ko/exports')
