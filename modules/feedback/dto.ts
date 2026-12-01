@@ -43,6 +43,8 @@ export type FeedbackInboxDto = {
   repoReady: boolean
   /** 잠근 까닭을 가르는 값 — 준비됨 · 꺼 둠(`off`) · 비었음 · 꼴이 틀림(03-flows 24 "저장소 설정") */
   repoState: RepoState
+  /** GitHub 로 넘어가기 전 안내 줄에 보일 제보 저장소 `owner/name`(13-146) — 단추가 열릴 때만, 잠겼으면 null. 비밀이 아닌 설정값이다 */
+  repo: string | null
 }
 
 /** Git 작업 미리보기 — 서버가 거른 제목 · 본문과 가린 곳의 수. 무엇을 가렸는지(값)는 없다 */

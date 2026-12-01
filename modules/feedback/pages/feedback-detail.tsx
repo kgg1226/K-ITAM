@@ -7,7 +7,7 @@ import { PersonSub } from '@/core/ui/person-sub'
 import { reportFlags } from '@/core/domain/report-flags'
 import type { FeedbackBundleDto, FeedbackDetailDto, FeedbackPreviewDto, FeedbackRegisterDto } from '../dto'
 import { ko } from '../locales/ko'
-import { FEEDBACK_STATUSES, LIMITS, canGoPublic, type FeedbackStatus, type RepoState } from '../rules'
+import { FEEDBACK_STATUSES, LIMITS, canGoPublic, guideRepo, type FeedbackStatus, type RepoState } from '../rules'
 
 type Sent = { ok: true; data: unknown } | { ok: false; message: string }
 
@@ -32,9 +32,11 @@ async function send(url: string, method: string, body?: unknown): Promise<Sent> 
  * 미리보기의 글이 검사(13-130 ②)에 걸리면 격리 안내 한 줄 — 고칠 때마다 같은 함수로 다시 본다(막지 않음, 13-130 ①).
  * 비슷한 묶음을 고르면 확인 때 서버가 본문 끝에 `묶음: #n` 을 붙인다(13-131 ③).
  */
-export function FeedbackDetail({ item, repoState, statusTone, locale }: {
+export function FeedbackDetail({ item, repoState, repo, statusTone, locale }: {
   item: FeedbackDetailDto
   repoState: RepoState
+  /** 안내 줄에 보일 제보 저장소(13-146) — 단추가 열릴 때만 값이 있다 */
+  repo: string | null
   statusTone: Record<FeedbackStatus, string>
   /** 적은 사람 보조 글의 조직 링크 언어(리뷰 R-57) */
   locale?: string
@@ -45,6 +47,8 @@ export function FeedbackDetail({ item, repoState, statusTone, locale }: {
   const pub = canGoPublic(item.kind)
   const repoReady = repoState === 'READY'
   const noRepo = repoState === 'OFF' ? ko.gitOff : ko.gitNoRepo
+  // GitHub 로 넘어가기 전 안내 줄(13-146) — 단추가 잠기면 없다(잠긴 까닭 줄만)
+  const guide = guideRepo(repoState, repo)
 
   const [status, setStatus] = useState<FeedbackStatus>(item.status)
   const [reason, setReason] = useState(item.rejectReason ?? '')
@@ -173,14 +177,18 @@ export function FeedbackDetail({ item, repoState, statusTone, locale }: {
           {!pub ? (
             <>
               {/* 보안 — 비공개 취약점 신고(13-129). 주소에 제목 · 본문을 싣지 않는다. 상태는 사람이 바꾼다 */}
-              {item.securityReportUrl ? (
-                <a className="btn btn--primary" href={item.securityReportUrl} target="_blank" rel="noopener noreferrer" aria-describedby={`${id}-sec-help`}>
-                  {ko.securityReport} ↗ <span className="sr-only">{ko.newWindow}</span>
-                </a>
+              {item.securityReportUrl && guide ? (
+                <>
+                  <a className="btn btn--primary" href={item.securityReportUrl} target="_blank" rel="noopener noreferrer"
+                    aria-describedby={`${id}-sec-gh ${id}-sec-help`}>
+                    {ko.securityReport} ↗ <span className="sr-only">{ko.newWindow}</span>
+                  </a>
+                  <p id={`${id}-sec-gh`} className="field-hint">{ko.githubGuide(guide)}</p>
+                </>
               ) : (
                 <button type="button" className="btn btn--primary" disabled aria-describedby={`${id}-sec-help`}>{ko.securityReport}</button>
               )}
-              <p id={`${id}-sec-help`} className="field-hint">{item.securityReportUrl ? ko.securityHelp : noRepo}</p>
+              <p id={`${id}-sec-help`} className="field-hint">{item.securityReportUrl && guide ? ko.securityHelp : noRepo}</p>
             </>
           ) : (
             <>
@@ -203,6 +211,7 @@ export function FeedbackDetail({ item, repoState, statusTone, locale }: {
       {pub && preview && (
         <section className="fb-preview" aria-labelledby={`${id}-pv`}>
           <h3 id={`${id}-pv`}>{ko.previewHead}</h3>
+          {guide && <p id={`${id}-gh`} className="field-hint fb-preview__guide">{ko.githubGuide(guide)}</p>}
           {isolated && <p id={`${id}-iso`} role="note" className="fb-preview__isolation">{ko.isolationNote}</p>}
           <label className="fb-field">
             <span>{ko.previewTitle}</span>
@@ -240,7 +249,7 @@ export function FeedbackDetail({ item, repoState, statusTone, locale }: {
           {gitErr && <p role="alert" className="field-error">{gitErr}</p>}
           <div className="fb-dialog__actions">
             <button type="button" className="btn" onClick={() => { setPreview(null); setGitErr(null) }}>{ko.cancel}</button>
-            <button type="button" className="btn btn--primary" disabled={busy} onClick={confirmOpen}>
+            <button type="button" className="btn btn--primary" disabled={busy} onClick={confirmOpen} aria-describedby={guide ? `${id}-gh` : undefined}>
               {ko.confirmOpen} ↗ <span className="sr-only">{ko.newWindow}</span>
             </button>
           </div>

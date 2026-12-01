@@ -39,7 +39,20 @@ export function issueLabels(kind: FeedbackKind): string[] {
 }
 
 /**
+ * 상세 화면의 ID 자리를 가진 첫 칸(13-145) — 앱 경로 `app/[locale]/<첫 칸>/[id]` 의 첫 칸. 시험이 앱 폴더와 견준다
+ * (상세 화면이 새로 생기면 시험이 잡는다).
+ */
+export const ID_ROUTE_PARENTS = ['assets', 'contracts', 'import', 'people', 'software'] as const
+/** 같은 자리의 고정 화면 — ID 가 아니다(`/assets/new`). 시험이 위 첫 칸 아래 `[id]` 밖의 폴더와 견준다 */
+export const ID_ROUTE_STATIC = ['new'] as const
+/** ID 자리에 대신 적는 글자(13-145) */
+export const ID_SEGMENT = ':id'
+/** 글자 검사에서 넘기는 ID 자리 — 위 첫 칸 바로 아래의 `:id` 하나뿐 */
+const ID_AT = new RegExp(`^/(${ID_ROUTE_PARENTS.join('|')})/${ID_SEGMENT}(?=/|$)`)
+
+/**
  * 창을 연 화면의 경로를 앱 안 경로로 다듬는다 — 언어 앞머리(`/ko`) · 질의 문자열 · `#` 뒤를 뗀다(13-71 "질의 문자열은 싣지 않는다").
+ * 상세 화면의 ID 자리는 `:id` 로 바꾼다(13-145 — `/assets/<ID>/edit` → `/assets/:id/edit`). 이미 `:id` 면 그대로라 두 번 거쳐도 같다.
  * 앱 안 경로가 아니거나 비면 null. 길면 자른다.
  */
 export function cleanScreenPath(raw: string | null | undefined): string | null {
@@ -47,9 +60,22 @@ export function cleanScreenPath(raw: string | null | undefined): string | null {
   let p = raw.trim().split(/[?#]/)[0] ?? ''
   if (!p.startsWith('/') || p.startsWith('//')) return null
   p = p.replace(/^\/[a-z]{2}(?=\/|$)/, '') || '/'
-  // 앱 안 경로에 쓰는 글자만 — 공백 · 따옴표 · 꺾쇠가 섞이면 버린다
-  if (!/^\/[A-Za-z0-9\-._~/%]*$/.test(p)) return null
+  const seg = p.split('/')
+  if ((ID_ROUTE_PARENTS as readonly string[]).includes(seg[1] ?? '') && seg[2] && !(ID_ROUTE_STATIC as readonly string[]).includes(seg[2])) {
+    seg[2] = ID_SEGMENT
+    p = seg.join('/')
+  }
+  // 앱 안 경로에 쓰는 글자만 — 공백 · 따옴표 · 꺾쇠가 섞이면 버린다. `:` 는 위에서 넣은 ID 자리에만 쓴다
+  if (!/^\/[A-Za-z0-9\-._~/%]*$/.test(p.replace(ID_AT, '/$1'))) return null
   return p.slice(0, LIMITS.screenPath)
+}
+
+/**
+ * GitHub 로 넘어가기 전 안내 줄에 보일 제보 저장소(13-146) — 단추가 열릴 때만. 꺼 두었거나(`off`) 꼴이 틀려 단추가 잠기면 null —
+ * 그때는 잠긴 까닭 줄만 보인다.
+ */
+export function guideRepo(state: RepoState, repo: string | null): string | null {
+  return state === 'READY' && repo ? repo : null
 }
 
 
