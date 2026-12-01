@@ -12,6 +12,8 @@ const CreateInput = z.object({
   name: z.string().trim().min(1).max(60),
   orgId: z.string().uuid().nullable(),
   jobRoleId: z.string().uuid().nullable(),
+  // 직책(리뷰 R-54) — 자유 입력. 40자 · 공백 처리는 service 가 본다(앞뒤 공백을 뺀 길이)
+  title: z.string().max(200).nullable().optional(),
 })
 
 export const GET = handler(async (req: Request) => {

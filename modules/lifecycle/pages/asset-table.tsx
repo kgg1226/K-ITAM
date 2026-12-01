@@ -12,8 +12,9 @@ import { ko } from '../locales/ko'
 import { sendAction, type ActionBody } from './action-send'
 import { assetHref, classHref, personHref } from '@/core/ui/links'
 import { managerText } from '@/core/locales/ko'
+import { personOptionLabel } from '@/core/domain/person-sub'
 
-type Person = { id: string; name: string }
+type Person = { id: string; name: string; orgName?: string | null; title?: string | null }
 /** 고른 자산 — id → 자산번호. 다른 쪽에서 고른 자산은 지금 표에 없으므로 결과에 보일 번호를 들고 있는다 */
 type Picked = Record<string, string>
 type Outcome = { id: string; assetNo: string; elsewhere: boolean; ok: boolean; message?: string }
@@ -136,7 +137,7 @@ export function AssetTable({ rows, locale, people, canExport = false }: {
               <label htmlFor="bulk-holder" className="sr-only">{ko.bulkAssignTo}</label>
               <select id="bulk-holder" value={holderId} onChange={(e) => setHolderId(e.target.value)} disabled={busy}>
                 <option value="">{ko.bulkAssignPick}</option>
-                {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                {people.map((p) => <option key={p.id} value={p.id}>{personOptionLabel(p)}</option>)}
               </select>
               <button type="button" className="btn btn--primary" disabled={!holderId || busy}
                 onClick={() => run({ action: 'ASSIGN', holderId }, null)}>

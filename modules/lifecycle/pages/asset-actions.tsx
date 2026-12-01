@@ -1,13 +1,14 @@
 'use client'
 
 import { useState } from 'react'
+import { personOptionLabel } from '@/core/domain/person-sub'
 import { useRouter } from 'next/navigation'
 import { ko } from '../locales/ko'
 import { DISPOSE_REASON_MAX, disposeMismatch } from '../rules'
 import { sendAction, type ActionBody } from './action-send'
 
 type Action = 'ASSIGN' | 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' | 'REPAIR_OUT' | 'DISPOSE'
-type Person = { id: string; name: string; orgName: string | null }
+type Person = { id: string; name: string; orgName: string | null; title: string | null }
 
 /** 전이표에서 허용된 동작만 버튼으로 받는다. 화면이 규칙을 다시 판단하지 않는다. */
 export function AssetActions({
@@ -74,7 +75,8 @@ export function AssetActions({
             <option value="">—</option>
             {people.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name}{p.orgName ? ` · ${p.orgName}` : ''}
+                {/* "이름 (조직 · 직책)"(03-decisions 13-99 · 리뷰 R-54) */}
+                {personOptionLabel(p)}
               </option>
             ))}
           </select>

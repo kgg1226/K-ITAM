@@ -239,7 +239,7 @@ export default async function AssetListPage(props: {
       <AssetTable
         key={JSON.stringify({ ...keep, ...statusKeep })}
         rows={rows} locale={locale}
-        people={seeHolder ? people.map((p) => ({ id: p.id, name: p.name })) : null}
+        people={seeHolder ? people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title })) : null}
         canExport={canExport(ctx)}
       />
       {/* 쪽 이동 · 쪽 크기(S-5 · 13-13) — 필터 버튼 건수는 쪽과 관계없이 전체다 */}

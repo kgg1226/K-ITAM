@@ -107,7 +107,7 @@ export default async function AssetDetailPage(props: {
           assetNo={a.assetNo}
           serial={'serial' in a ? a.serial ?? null : null}
           allowed={allowed}
-          people={people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName }))}
+          people={people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))}
           hasHolder={Boolean(a.holderId)}
         />
       )}

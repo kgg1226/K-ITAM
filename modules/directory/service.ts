@@ -1,4 +1,5 @@
 import { prisma } from '@/core/infra/db'
+import { personSubText } from '@/core/domain/person-sub'
 import type { Prisma } from '@prisma/client'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
@@ -98,7 +99,7 @@ export async function listPeople(
   return rows.map((p) => ({
     id: p.id, version: p.version, name: p.name,
     ...(seeEmail ? { email: p.email } : {}),
-    orgId: p.orgId, orgName: p.org?.name ?? null,
+    orgId: p.orgId, orgName: p.org?.name ?? null, title: p.title,
     ...(seeJob ? {
       jobRoleId: p.jobRoleId, jobRoleName: p.jobRole?.name ?? null,
       jobGrade: p.jobRole ? securityGrade(p.jobRole.ciaC, p.jobRole.ciaI, p.jobRole.ciaA) as Grade : null,
@@ -120,16 +121,17 @@ export async function listPersonHits(ctx: Ctx, q: string, limit: number): Promis
   requireRead(ctx)
   const ci = { contains: q, mode: 'insensitive' as const }
   const seeEmail = canSeeField(ctx, fields.email)
-  const seeJob = canSeeField(ctx, fields.job)
+
   const rows = await prisma.person.findMany({
     where: { disposals: { none: {} }, OR: [{ name: ci }, ...(seeEmail ? [{ email: ci }] : [])] },
-    include: { org: { select: { name: true } }, jobRole: { select: { name: true } } },
+    include: { org: { select: { name: true } } },
     orderBy: [{ status: 'asc' }, { name: 'asc' }],
     take: limit,
   })
   return rows.map((p) => ({
     kind: 'person', id: p.id, label: p.name, href: `/people/${p.id}`,
-    sub: [p.org?.name ?? '', seeJob ? p.jobRole?.name ?? '' : ''].filter(Boolean).join(' · '),
+    // "조직 · 직책"(03-decisions 13-99 · 리뷰 R-54) — 직무는 공개 범위로 가려지는 정보라 쓰지 않는다
+    sub: personSubText({ orgName: p.org?.name, title: p.title }),
     ...(p.status !== 'ACTIVE' ? { tag: ko.personStatus[p.status] } : {}),
   }))
 }
@@ -139,20 +141,32 @@ function isDisposable(status: PersonStatus, retainUntil: Date | null, disposed: 
   return status === 'LEFT' && !disposed && retainUntil !== null && retainUntil < today
 }
 
+/** 직책의 길이 상한(02-data-model person.title, 리뷰 R-54) */
+export const TITLE_MAX = 40
+
+/** 직책 — 앞뒤 공백을 빼고 비면 null, 40자를 넘으면 막는다. 보내지 않았으면(undefined) 그대로 */
+function titleOf(raw: string | null | undefined): string | null | undefined {
+  if (raw === undefined) return undefined
+  const v = raw?.trim() ?? ''
+  if (v.length > TITLE_MAX) throw new Invalid(`직책은 ${TITLE_MAX}자까지입니다.`)
+  return v || null
+}
+
 export async function createPerson(
   ctx: Ctx,
-  input: { email: string; name: string; orgId: string | null; jobRoleId: string | null },
+  input: { email: string; name: string; orgId: string | null; jobRoleId: string | null; title?: string | null },
 ): Promise<PersonDto> {
   requireManage(ctx)
   const name = input.name.trim()
   if (!name) throw new Invalid('이름을 입력해야 합니다.')
+  const title = titleOf(input.title) ?? null
 
   try {
     const created = await prisma.$transaction(async (tx) => {
       const row = await tx.person.create({
         data: {
           email: input.email.trim().toLowerCase(), name,
-          orgId: input.orgId, jobRoleId: input.jobRoleId,
+          orgId: input.orgId, jobRoleId: input.jobRoleId, title,
           // 직무를 정한 시각 — 직무 기본 라이선스 요청(account, 03-flows 21)이 읽는다(02-data-model person.jobAssignedAt)
           jobAssignedAt: input.jobRoleId ? new Date() : null,
         },
@@ -196,12 +210,13 @@ export async function updatePerson(
   ctx: Ctx,
   input: {
     id: string; version: number
-    name?: string; orgId?: string | null; jobRoleId?: string | null
+    name?: string; orgId?: string | null; jobRoleId?: string | null; title?: string | null
   },
 ): Promise<{ regraded: number; skipped: number }> {
   requireManage(ctx)
   const name = input.name?.trim()
   if (input.name !== undefined && !name) throw new Invalid('이름을 입력해야 합니다.')
+  const title = titleOf(input.title)
 
   let roleChanged = false
 
@@ -217,6 +232,7 @@ export async function updatePerson(
         ...(name !== undefined ? { name } : {}),
         ...(input.orgId !== undefined ? { orgId: input.orgId } : {}),
         ...(input.jobRoleId !== undefined ? { jobRoleId: input.jobRoleId } : {}),
+        ...(title !== undefined ? { title } : {}),
         // 직무를 바꾼 시각 — 같은 트랜잭션에서 적는다. 직무를 비우면 함께 비운다(02-data-model person.jobAssignedAt)
         ...(roleChanged ? { jobAssignedAt: input.jobRoleId ? new Date() : null } : {}),
         version: { increment: 1 },
@@ -916,7 +932,7 @@ export async function getPersonDetail(ctx: Ctx, personId: string): Promise<Perso
   const disposed = p._count.disposals > 0
   return {
     id: p.id, version: p.version, name: p.name, status: p.status as PersonStatus,
-    orgId: p.orgId, orgName: p.org?.name ?? null,
+    orgId: p.orgId, orgName: p.org?.name ?? null, title: p.title,
     ...(canSeeField(ctx, fields.email, own) ? { email: p.email } : {}),
     ...(canSeeField(ctx, fields.job, own)
       ? { job: job ? { id: job.id, name: job.name, grade: securityGrade(job.ciaC, job.ciaI, job.ciaA) as Grade } : null }

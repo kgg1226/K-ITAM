@@ -22,6 +22,8 @@ export type PersonDto = {
   name: string
   orgId: string | null
   orgName: string | null
+  /** 직책(02-data-model person.title, 리뷰 R-54). 공개 범위를 두지 않는다 — 이름 · 조직처럼 늘 온다. 없으면 null */
+  title: string | null
   /** 직무. `person.job` 이 숨김이면 id 와 이름이 함께 없다 — 직무로 고르기도 할 수 없다(단계 U-4). */
   jobRoleId?: string | null
   jobRoleName?: string | null
@@ -97,6 +99,8 @@ export type PersonDetailDto = {
   /** 조직 링크(조직 화면 `?org=`)와 "정보 수정" 의 기본값(U-12f, U-12k 연결 이동) */
   orgId: string | null
   orgName: string | null
+  /** 직책(리뷰 R-54) — 머리의 "조직 · 직책" 과 "정보 수정" 의 기본값. 없으면 null */
+  title: string | null
   email?: string
   job?: { id: string; name: string; grade: Grade } | null
   disposed: boolean

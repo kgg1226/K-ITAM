@@ -1,10 +1,11 @@
 'use client'
 
 import { useState } from 'react'
+import { personOptionLabel } from '@/core/domain/person-sub'
 import { useRouter } from 'next/navigation'
 import { ko } from '../locales/ko'
 
-type Opt = { id: string; name: string }
+type Opt = { id: string; name: string; orgName?: string | null; title?: string | null }
 
 /**
  * 공용계정 등록. 사람에게 묶이지 않는 계정이라 **책임자와 접근 가능자 명단이
@@ -93,7 +94,7 @@ export function SharedNew({ software, people, responsibles }: { software: Opt[];
             <option value="">—</option>
             {responsibles.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name}
+                {personOptionLabel(p)}
               </option>
             ))}
           </select>

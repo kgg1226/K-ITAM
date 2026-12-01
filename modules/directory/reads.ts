@@ -6,6 +6,7 @@ import { canReadDirectory, canSeeField } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
 import { actorLabeler, actorNameLabeler } from '@/core/app/account/names'
 import { kstToday } from '@/core/domain/day'
+import { personSubText } from '@/core/domain/person-sub'
 import { fields } from './visibility'
 import type { Cia, PersonDto, PersonStatus as PersonStatusValue } from './dto'
 
@@ -325,4 +326,45 @@ export async function findJobRoleNameTx(tx: Prisma.TransactionClient, ctx: Ctx, 
 export async function listJobRoleNames(ctx: Ctx): Promise<{ id: string; name: string }[]> {
   requireRead(ctx)
   return prisma.jobRole.findMany({ select: { id: true, name: true }, orderBy: [{ order: 'asc' }, { name: 'asc' }] })
+}
+
+// ── 같은 이름의 사람 가르기(03-decisions 13-99 · 리뷰 R-54) ──────────────
+
+/**
+ * 넘긴 사람들 가운데 **같은 이름의 사람이 둘 이상 있는 사람**에게만 보조 글 "조직 · 직책"(`personSubText`)을 돌려준다 — 같은 이름일
+ * 때만 붙이는 자리(screens "사람 이름 옆 보조 글")가 쓴다. 판정은 여기 하나다 — 화면은 사람 전체 목록을 받아 세지 않는다.
+ *
+ * - 같은 이름 = **앞뒤 공백을 뺀 이름이 같다.** 재직 상태와 상관없이(퇴사자도 센다).
+ * - **보는 사람이 이름을 볼 수 있는 사람만 센다** — 임직원 원장을 볼 수 있으면(`canReadDirectory`) 원장 전체에서, 아니면 이 자리에
+ *   보이는 사람끼리만. 파기한 사람(이름을 가린 사람, 03-flows 18)은 세지 않는다. 가려진 사람의 존재가 보조 글로 드러나지 않게.
+ * - `shownIds` 는 부르는 자리가 **이름을 보이는** 사람만 넘긴다 — 이름이 가려진 자리에는 보조 글도 없다(절대 규칙 2).
+ * - 보조 글이 빈(조직 · 직책이 둘 다 없는) 사람은 넣지 않는다.
+ */
+export async function sameNameSubs(ctx: Ctx, shownIds: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>()
+  const ids = [...new Set(shownIds)]
+  if (ids.length === 0) return out
+  const select = { id: true, name: true, title: true, org: { select: { name: true } } } as const
+  const shown = await prisma.person.findMany({ where: { id: { in: ids }, disposals: { none: {} } }, select })
+  const key = (n: string) => n.trim()
+  const names = [...new Set(shown.map((p) => key(p.name)).filter(Boolean))]
+  if (names.length === 0) return out
+  // 원장 전체에서 센다 — 이름은 DB 에 앞뒤 공백 없이 들어가지만, 예전 줄을 위해 담는 쪽으로 찾아 메모리에서 다시 맞춘다
+  const pool = canReadDirectory(ctx)
+    ? await prisma.person.findMany({
+      where: { disposals: { none: {} }, OR: names.map((n) => ({ name: { contains: n } })) },
+      select: { id: true, name: true },
+    })
+    : shown
+  const count = new Map<string, number>()
+  for (const p of pool) {
+    const k = key(p.name)
+    if (names.includes(k)) count.set(k, (count.get(k) ?? 0) + 1)
+  }
+  for (const p of shown) {
+    if ((count.get(key(p.name)) ?? 0) < 2) continue
+    const sub = personSubText({ orgName: p.org?.name, title: p.title })
+    if (sub) out.set(p.id, sub)
+  }
+  return out
 }

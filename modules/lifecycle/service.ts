@@ -831,7 +831,7 @@ export async function listAssetManagerCandidates(ctx: Ctx): Promise<ManagerCandi
   const [ids, people] = await Promise.all([listManagerCandidateIds(), listAssignablePeople(ctx)])
   return people
     .filter((p) => ids.has(p.id))
-    .map((p) => ({ id: p.id, name: p.name, orgName: p.orgName }))
+    .map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))
     .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
 }
 
