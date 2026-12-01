@@ -384,9 +384,10 @@ export async function revertPersonLeft(
 }
 
 /**
- * 파기 — 보유기간이 지난 퇴사자의 이름 · 이메일을 되돌릴 수 없는 값으로 바꾼다(2026-11-19, 03-flows 18 · 03-decisions 5-3 (가)).
+ * 파기 — 보유기간이 지난 퇴사자의 이름 · 이메일을 되돌릴 수 없는 값으로 바꾸고 직책을 비운다(2026-11-19, 03-flows 18 ·
+ * 03-decisions 5-3 (가) · 13-136 — 직책은 조직과 함께 한 사람을 가리킨다. 조직은 그대로).
  * 행은 지우지 않는다(자산 · 계정 · 이력이 그 행을 가리킨다). 같은 이메일의 로그인 계정도 함께 가린다(F-1).
- * 사람 행 · 계정 · `person_disposal` · 이력이 한 트랜잭션이다(절대 규칙 6). 이력에는 이름 · 이메일을 적지 않는다.
+ * 사람 행 · 계정 · `person_disposal` · 이력이 한 트랜잭션이다(절대 규칙 6). 이력에는 이름 · 이메일 · 직책을 적지 않는다.
  */
 export async function disposePerson(ctx: Ctx, input: { id: string; version: number }, now = new Date()): Promise<void> {
   if (!canMarkPersonLeft(ctx)) throw new Forbidden()
@@ -405,7 +406,7 @@ export async function disposePerson(ctx: Ctx, input: { id: string; version: numb
 
     const { count } = await tx.person.updateMany({
       where: { id: p.id, version: input.version },
-      data: { name: DISPOSED_NAME, email: disposedEmail(p.id), version: { increment: 1 } },
+      data: { name: DISPOSED_NAME, email: disposedEmail(p.id), title: null, version: { increment: 1 } },
     })
     if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 하세요.')
     // 가리기 **전의** 이메일로 계정을 찾는다.

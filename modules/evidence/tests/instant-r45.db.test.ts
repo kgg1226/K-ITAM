@@ -8,7 +8,7 @@ import { Forbidden, Invalid } from '@/core/domain/errors'
 import { parseCsv } from '@/core/domain/csv/parse'
 import { kstToday } from '@/core/domain/day'
 import { registerAsset } from '@/modules/lifecycle/service'
-import { createPerson } from '@/modules/directory/service'
+import { changePersonStatus, createPerson, disposePerson, listPeople } from '@/modules/directory/service'
 import { adjustAccrual, createContract, getHardwareCard, getSoftwareCard, listAccruals } from '@/modules/cost/service'
 import { createInstantExport, getInstantExport } from '../service'
 import { OLD_ADMIN, asCtx, asSuper } from '@/tests/ctx'
@@ -147,6 +147,28 @@ describe('원장 사용자 — 최고 관리자만(13-110)', () => {
     // 가림을 켜도 직책은 남는다 — 조직과 같은 쪽(13-134)
     expect(masked.rows.find((r) => r['로그인 계정'] === 'par***@example.com')).toMatchObject({ '이름': '박*리', '직책': '선임' })
     expect(masked.rows.some((r) => r['로그인 계정'] === 'park@example.com' || r['이름'] === '박관리')).toBe(false)
+  })
+
+  it('파기한 사람은 직책이 비어 임직원 목록 · 원장 사용자의 직책 칸이 빈 칸이다 — 조직은 그대로(13-136 · 리뷰 91)', async () => {
+    await users()
+    const org = await prisma.org.create({ data: { name: '개발팀' } })
+    const p = await createPerson(su, { email: 'gone@example.com', name: '최퇴사', orgId: org.id, jobRoleId: null, title: '팀장' })
+    // 파기는 같은 이메일의 로그인 계정도 가린다 — 원장 사용자 줄은 그 계정이 이어진 임직원(user.personId)의 직책을 읽는다
+    await prisma.user.create({ data: { id: `${tag}-gone`, name: '최퇴사', email: 'gone@example.com', role: 'USER', personId: p.id } })
+    const version = async () => (await prisma.person.findUniqueOrThrow({ where: { id: p.id } })).version
+    await changePersonStatus(su, { id: p.id, version: await version(), status: 'LEFT', retainUntil: '2020-01-01' })
+    expect((await file(su, 'users', '원장 사용자.csv')).rows.find((r) => r['로그인 계정'] === 'gone@example.com')?.['직책']).toBe('팀장')
+
+    await disposePerson(su, { id: p.id, version: await version() })
+    const row = await prisma.person.findUniqueOrThrow({ where: { id: p.id } })
+    expect([row.name, row.title, row.orgId]).toEqual(['파기됨', null, org.id])
+    expect((await listPeople(su, { status: 'LEFT' })).find((x) => x.id === p.id)).toMatchObject({ title: null, orgId: org.id })
+    const { rows } = await file(su, 'users', '원장 사용자.csv')
+    expect(rows.find((r) => r['로그인 계정'] === `disposed-${tag}-gone@disposed.invalid`)).toMatchObject({ '이름': '파기됨', '직책': '' })
+    expect(rows.some((r) => r['직책'] === '팀장')).toBe(false)
+    // 파기 이력에도 직책이 없다(이름 · 이메일과 같다)
+    const log = await prisma.changeLog.findFirstOrThrow({ where: { type: 'PERSON_DISPOSE', entityId: p.id } })
+    expect(JSON.stringify(log)).not.toContain('팀장')
   })
 })
 
