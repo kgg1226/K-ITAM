@@ -41,8 +41,15 @@ test('등록 칸에서 관리 책임자를 고르면 이관 대기 — 상세에
   await expect(head.locator('.tag--pending')).toHaveText(`이관 대기 — ${me}`)
 
   // 목록 열 — 없음과 이관 대기
+  await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(`/ko/assets?q=${encodeURIComponent(name)}`)
   await expect(page.getByRole('columnheader', { name: '관리 책임자' })).toBeVisible()
+  // 열이 하나 늘어도 넓은 화면에서 마지막 열까지 옆으로 밀지 않고 보이고, 머리 칸이 세로로 접히지 않는다(열 폭 합 100%)
+  const scroll = page.locator('.assets__scroll')
+  expect(await scroll.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  const last = page.getByRole('columnheader', { name: '무상 수리 만료' })
+  await expect(last).toBeInViewport()
+  expect((await last.boundingBox())!.height).toBeLessThan(40)
   const cell = (await rowOf(page, name)).locator('td.assets__manager')
   await expect(cell).toContainText('없음')
   await expect(cell.locator('.assets__pending')).toHaveText(`이관 대기 — ${me}`)
