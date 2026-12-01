@@ -3,6 +3,7 @@ import { slot as classification } from './classification/slot'
 import { slot as directory } from './directory/slot'
 import { slot as lifecycle } from './lifecycle/slot'
 import { slot as account } from './account/slot'
+import { slot as feedback } from './feedback/slot'
 import { slot as cost } from './cost/slot'
 import { slot as eol } from './eol/slot'
 import { slot as expiry } from './expiry/slot'
@@ -17,5 +18,5 @@ import { slot as assetMap } from './asset-map/slot'
 // **빠뜨리면 메뉴와 예약 작업이 조용히 사라진다** — evidence 가 단계 8 부터 여기 없어 월간 내보내기가
 // 한 번도 예약되지 않았다(리뷰 01 R-14). `tests/arch/jobs.test.ts` 가 slot.ts 를 둔 모듈이 다 있는지 본다.
 export const slots: Slot[] = [
-  classification, directory, lifecycle, account, cost, eol, expiry, ipGuard, loss, inventoryAudit, integrity, evidence, assetMap,
+  classification, directory, lifecycle, account, feedback, cost, eol, expiry, ipGuard, loss, inventoryAudit, integrity, evidence, assetMap,
 ]

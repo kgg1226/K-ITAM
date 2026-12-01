@@ -110,6 +110,8 @@ const TABLE_OWNER: Record<string, string> = {
   importBatch: 'integrity',
   importConflict: 'integrity',
   exportSnapshot: 'evidence',
+  // 의견(리뷰 R-46) — 의견 보내기 · 의견함
+  feedback: 'feedback',
   // 접근 통제 — 화면과 판단은 ip-guard, 요청마다 도는 집행은 core/app/access(core 는 어느 표든 쓴다)
   ipAllowlist: 'ip-guard',
   ipSetting: 'ip-guard',
