@@ -1929,7 +1929,34 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .guide__steps li { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .guide__steps b { min-width: 7rem; }
 
-.login__company { margin: -4px 0 16px; font-size: 13px; color: var(--tx3); }
+/* ── 로그인 · 비밀번호 변경 — 화면 가운데 카드 하나(03-decisions 13-143, 리뷰 R-58) ───────────
+   화면 시안이 없어 design-system 토큰만 쓴다 — 카드(테두리 --bd · 반지름 10px · 패딩 20px · 배경 --bg) ·
+   입력(높이 32px · 테두리 --bd2 · 반지름 --r · 포커스 --a400 + --a200) · 이름표 위 11.5px --tx2 ·
+   오류 11.5px --red · 주 단추(.btn--primary) 카드 폭 전체.
+   글자 · 문구 · 동작 · autoComplete · role="alert" 는 그대로라 칸을 묶는 요소를 새로 넣지 않는다 —
+   이름표 · 입력이 form 의 형제로 늘어서므로 칸 사이(16px)만 이름표 위 여백으로 띄운다.
+   이름표와 입력 사이(4px)가 칸 사이보다 좁아야 어느 이름표가 어느 칸인지 읽힌다(Modern Web Guidance forms). */
+.shell--bare:has(> .login) { display: grid; min-block-size: 100dvb; padding: 24px 16px; }
+/* `main` 의 바깥 여백(28px 32px)과 `.shell--bare > main` 의 0 을 이긴다 — 같은 무게이므로 이 줄이 뒤에 있어야 한다.
+   비밀번호 변경은 메뉴가 있는 틀의 `main` 안이라 세로로는 위에서 시작한다(블록 흐름의 auto 는 0). */
+main.login, main.pw {
+  box-sizing: border-box; inline-size: 100%; max-inline-size: 400px; margin: auto;
+  padding: 20px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);
+}
+.login h1, .pw h1 { margin: 0; font-size: 22px; font-weight: 650; }
+.login__company { margin: 4px 0 0; font-size: 13px; color: var(--tx3); }
+.pw h1 + p { margin: 4px 0 0; font-size: 13px; color: var(--tx2); }
+.login form, .pw form { display: grid; gap: 4px; margin-top: 20px; }
+.login label, .pw label { font-size: 11.5px; color: var(--tx2); }
+.login input + label, .pw input + label { margin-top: 12px; }
+.login input, .pw input {
+  box-sizing: border-box; inline-size: 100%; height: 32px; padding: 0 8px;
+  border: 1px solid var(--bd2); border-radius: var(--r); background: var(--bg); color: var(--tx);
+  font: inherit; font-size: 13px;
+}
+.login input:focus, .pw input:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
+.login [role="alert"], .pw [role="alert"] { margin: 12px 0 0; font-size: 11.5px; color: var(--red); }
+.login .btn, .pw .btn { inline-size: 100%; margin-top: 20px; }
 .ip-guard__blocks { margin-top: 28px; }
 .ip-guard__session { margin-top: 28px; }
 .ip-guard__session-value { margin: 6px 0 4px; font-weight: 600; }
