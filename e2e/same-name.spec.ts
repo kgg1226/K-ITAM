@@ -64,6 +64,14 @@ test('두 "김지원" — 고르기 칸 · 목록 열 · 상세 머리 · 전체
   const sub = page.locator('.assets__table tbody tr').filter({ hasText: `E2E 같은 이름 ${tag}` }).locator('.person-sub')
   await expect(sub).toHaveText(`E2E 운영팀 ${tag}`)
   await expect(sub.getByRole('link', { name: `E2E 운영팀 ${tag}` })).toHaveAttribute('href', new RegExp(`org=${ops.id}`))
+  // 표 칸은 한 줄 말줄임 — 보조 글은 이름 아래 둘째 줄이라 칸 안에 들어온다(옆에 붙이면 잘려 안 보였다, 04-ui)
+  const fits = await sub.evaluate((el) => {
+    const cell = el.closest('td')!.getBoundingClientRect()
+    const box = el.getBoundingClientRect()
+    const name = el.previousElementSibling!.getBoundingClientRect()
+    return box.top >= name.bottom - 1 && box.left >= cell.left && box.left < cell.right - 10
+  })
+  expect(fits).toBe(true)
 
   // 전체 검색 — 사람 줄의 보조 글 "조직 · 직책"
   await page.goto('/ko/assets')
