@@ -8,6 +8,8 @@ import { overflowsX, watchErrors } from './helpers'
  */
 
 const REPO = process.env.E2E_FEEDBACK_REPO ?? 'example-owner/example-repo'
+/** GitHub 로 넘어가기 전 안내 줄(13-146, 리뷰 R-61) — 설정값 저장소 이름이 실린다 */
+const GUIDE = new RegExp(`github\\.com 의 K-ITAM 제보 저장소\\(${REPO.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}\\)가 새 창으로 열립니다\\. GitHub 계정으로 로그인해야 올릴 수 있으며, K-ITAM 은 GitHub 계정 정보를 받지 않습니다\\.`)
 
 async function openDialog(page: Page) {
   await page.getByRole('button', { name: '의견 보내기' }).click()
@@ -58,6 +60,24 @@ test('머리의 의견 보내기 — 보던 화면 위의 창, 화면 경로가 
   await expect(dlg.getByRole('textbox', { name: '어느 화면 이야기인지' })).toHaveValue('')
   await dlg.getByRole('button', { name: '취소' }).click()
   await expect(dlg).toBeHidden()
+  expect(errors).toEqual([])
+})
+
+test('상세 화면에서 연 의견 창 — 화면 경로의 ID 자리는 :id(13-145, 리뷰 R-60)', async ({ page }) => {
+  const errors = watchErrors(page)
+  const res = await page.request.post('/api/lifecycle/assets', {
+    data: { name: `E2E 경로 ${Date.now().toString(36)}`, classId: null, attrs: {}, serial: null, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null },
+  })
+  expect(res.status()).toBe(201)
+  const { id } = (await res.json()) as { id: string }
+  await page.goto(`/ko/assets/${id}?tab=history#top`)
+  const dlg = await openDialog(page)
+  await expect(dlg.getByRole('textbox', { name: '어느 화면 이야기인지' })).toHaveValue('/assets/:id')
+  await dlg.getByRole('button', { name: '취소' }).click()
+  await page.goto('/ko/assets/new')
+  const dlg2 = await openDialog(page)
+  await expect(dlg2.getByRole('textbox', { name: '어느 화면 이야기인지' })).toHaveValue('/assets/new')
+  await dlg2.getByRole('button', { name: '취소' }).click()
   expect(errors).toEqual([])
 })
 
@@ -118,6 +138,12 @@ test('Git 작업 — 서버가 거른 미리보기("n곳을 가렸습니다"), �
 
   const preview = page.locator('.fb-preview')
   await expect(preview.getByRole('heading')).toHaveText('공개 저장소에 그대로 올라갑니다 — 올리기 전에 여기서 고치십시오')
+  // 갈 곳 · 로그인 안내 한 줄 — 노란 상자 머리 바로 아래, 확인 단추가 그 줄을 설명으로 가리킨다(13-146, 리뷰 R-61)
+  const guide = preview.locator('.fb-preview__guide')
+  await expect(guide).toHaveText(GUIDE)
+  await expect(guide).toContainText('계정이 없으면 올리지 않아도 됩니다 — 이 의견은 의견함에 그대로 남습니다.')
+  expect(await preview.locator('h3 + p').getAttribute('class')).toContain('fb-preview__guide')
+  await expect(preview.getByRole('button', { name: /확인하고 GitHub 열기/ })).toHaveAccessibleDescription(GUIDE)
   const title = preview.getByRole('textbox', { name: '이슈 제목' })
   // 공개 제보 이슈의 표지(13-138) — [의견] · 종류 줄 · 끝 줄 K-ITAM 판, 의견 번호 · 직무 없음
   await expect(title).toHaveValue(/^\[의견\] E2E 버그 .+ — \[이름\] 계정$/)
@@ -171,6 +197,9 @@ test('보안 의견 — 공개 이슈 단추가 없고 GitHub 칸은 "비공개"
   await expect(report).toHaveAttribute('target', '_blank')
   await expect(report).toHaveAttribute('rel', 'noopener noreferrer')
   await expect(report).toHaveAccessibleDescription(/제목 · 본문은 미리 채우지 않습니다/)
+  // 갈 곳 · 로그인 안내 줄도 단추 아래 · 단추의 설명에(13-146, 리뷰 R-61)
+  await expect(report).toHaveAccessibleDescription(GUIDE)
+  await expect(detail.locator('.fb-detail__git')).toContainText('계정이 없으면 올리지 않아도 됩니다')
   await expect(detail.getByRole('button', { name: 'Git 작업으로 등록' })).toHaveCount(0)
   await expect(detail.getByRole('textbox', { name: '이슈 주소' })).toHaveCount(0)
   await expect(detail.getByRole('combobox', { name: '상태' }).locator('option')).toHaveText(['접수', '검토 중', '완료', '반려'])
