@@ -238,7 +238,7 @@ describe('변경 이력 대상 (03-decisions 13-31 · 13-32)', () => {
     const text = files.get('변경 이력.csv')!
     expect(text.charCodeAt(0)).toBe(0xfeff)
     const rows = rowsOf(text)
-    expect(Object.keys(rows[0]!)).toEqual(['시각', '작업명', '코드', '대상 종류', '대상', '동작', '수행자', '출처', '변경 전', '변경 후'])
+    expect(Object.keys(rows[0]!)).toEqual(['시각', '작업명', '내용', '코드', '대상 종류', '대상', '동작', '수행자', '출처', '변경 전', '변경 후'])
     const person = rows.find((x) => x['코드'] === 'PERSON_CREATE' && x['대상']!.includes('김지원'))
     expect(person).toBeTruthy()
     expect(person!['수행자']).toBe(`박관리 (${admin.userId}@asset-ledger.local)`)
@@ -252,7 +252,7 @@ describe('변경 이력 대상 (03-decisions 13-31 · 13-32)', () => {
     await seed()
     const files = unzip((await createInstantExport(admin, { targets: ['changes'], period: today(), mask: true })).bytes)
     const text = files.get('변경 이력.csv')!
-    expect(parseCsv(text)[0]).toEqual(['시각', '작업명', '코드', '대상 종류', '동작', '수행자', '출처'])
+    expect(parseCsv(text)[0]).toEqual(['시각', '작업명', '내용', '코드', '대상 종류', '동작', '수행자', '출처'])
     for (const raw of ['김지원', '이산', 'jiwon@example.com', 'san@example.com', '박관리', `${admin.userId}@`]) expect(text).not.toContain(raw)
     expect(rowsOf(text).some((x) => x['수행자'] === '박*리 (ins***@asset-ledger.local)')).toBe(true)
     expect(files.get('목록.txt')).toContain('가림으로 대상 · 변경 전 · 변경 후 칸을 뺐다')

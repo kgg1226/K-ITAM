@@ -11,7 +11,10 @@ import { PageHead } from '@/core/ui/page-head'
 import { HiddenKeep, StatusFilter } from '@/core/ui/status-filter'
 import { appendKeep, filterSentence, pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { changeTarget } from '@/core/domain/change-target'
-import { CHANGE_ENTITY_WORDS, changeEntityChoices, changeEntityWord, changeTypeWord } from '@/core/domain/change-words'
+import {
+  CHANGE_ENTITY_WORDS, changeEntityChoices, changeEntityWord, changeTypeDetail, changeTypeWord,
+} from '@/core/domain/change-words'
+import { WorkLegend, WorkTag } from '@/core/ui/work-tag'
 import { AutoFilter } from '@/core/ui/auto-filter'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
@@ -116,6 +119,9 @@ export default async function ChangesPage(props: {
 
       {!target && sentence && <p className="filter-sentence" aria-label={common.filterOp.sentenceLabel}>{sentence}</p>}
 
+      {/* 작업 색 범례 — 묶음 다섯, 목록과 같은 꼬리표(그림 U6, 13-70) */}
+      <WorkLegend />
+
       {rows.length === 0 ? (
         <p className="changes__empty">기간 안에 남은 변경이 없습니다. 기간을 넓혀 보세요.</p>
       ) : (
@@ -142,15 +148,20 @@ export default async function ChangesPage(props: {
                         {r.byManager && <span className="tag tag--quiet">관리 책임자</span>}
                         {r.path && <small className="changes__path">{r.path}</small>}
                       </td>
-                      {/* 국문 작업명(06-glossary) — 영문 코드는 CSV 에만 */}
-                      <td><span className="tag changes__work">{changeTypeWord(r.type)}</span></td>
+                      {/* 작업명 꼬리표 — 열 가지 · 묶음 색(06-glossary, 13-70 · 13-100). 영문 코드는 CSV 에만 */}
+                      <td><WorkTag work={changeTypeWord(r.type)} className="changes__work" /></td>
                       <td>
                         <span className="changes__kind">{changeEntityWord(r.entity)}</span>
                         {/* 대상 → 그 상세(step-U 연결 이동 표). 상세가 없는 종류 · 지워진 대상은 글자 */}
                         {r.label ? <> · <TargetName locale={locale} row={r} /></> : null}
                       </td>
                       {/* 변경 내용 한 줄 — core 가 전 · 후를 견줘 만든다(03-decisions 13-25) */}
-                      <td className="changes__summary"><SummaryText s={r.summary} /></td>
+                      {/* 이벤트의 고유한 말(해지 · 퇴사 처리 …)을 맨 앞에 — 작업명이 열 가지로 모인 만큼 무엇을 했는지 여기서 가른다(13-100) */}
+                      <td className="changes__summary">
+                        {changeTypeDetail(r.type) && <strong className="changes__what">{changeTypeDetail(r.type)}</strong>}
+                        {changeTypeDetail(r.type) && r.summary && ' · '}
+                        {(r.summary || !changeTypeDetail(r.type)) && <SummaryText s={r.summary} />}
+                      </td>
                       <td className="changes__actions">
                         {/* 정본 Ex10 의 줄 끝 ▸ · ▾ — 주소를 바꾸는 링크라 상태는 이름("상세" · "접기")으로 알린다 */}
                         {r.hasDetail && (

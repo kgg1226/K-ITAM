@@ -87,8 +87,8 @@ test('회사 정보 — {seq:N} 이 없으면 저장이 막히고, 회사명은 
 
   // 바꾼 것은 변경 이력에 남는다
   await page.goto('/ko/settings/changes?entity=app_setting')
-  // 영문 이벤트 코드는 화면에 보이지 않는다 — 작업명 "편집" · 대상 종류 "설정"(06-glossary "변경 이력의 작업명", step-U U-12g)
-  await expect(page.locator('.changes__table tbody tr').filter({ hasText: '편집' }).filter({ hasText: '설정 · ' }).filter({ hasText: '회사명' }).first()).toBeVisible()
+  // 영문 이벤트 코드는 화면에 보이지 않는다 — 작업명 "수정"(13-70) · 대상 종류 "설정"(06-glossary "변경 이력의 작업명", step-U U-12g)
+  await expect(page.locator('.changes__table tbody tr').filter({ hasText: '수정' }).filter({ hasText: '설정 · ' }).filter({ hasText: '회사명' }).first()).toBeVisible()
   await expect(page.locator('.changes__table')).not.toContainText('SETTING_UPDATE')
 
   // 되돌린다
