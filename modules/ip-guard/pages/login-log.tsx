@@ -5,6 +5,8 @@ import type { QueryValue } from '@/core/domain/multi-filter'
 import { orNotFound } from '@/core/http/page-guard'
 import { showDate } from '@/core/ui/date'
 import { exportLoginsHref } from '@/core/ui/export-pick'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { StatusFilter } from '@/core/ui/status-filter'
 import { SummaryCard, SummaryCards } from '@/core/ui/summary-card'
@@ -46,6 +48,8 @@ export default async function LoginLogPage(props: {
 
   return (
     <section className="login-log">
+      {/* 묶음 메뉴의 탭 줄 — 목록은 core 가 번호대로 모은다(rulebook 04-ui "묶음 메뉴", 리뷰 R-50) */}
+      <Tabs items={tabsOf(ctx, '/settings/login-log')} current="/settings/login-log" locale={locale} />
       <PageHead
         title={ko.logTitle} desc={ko.logHelp}
         primary={canExport(ctx)

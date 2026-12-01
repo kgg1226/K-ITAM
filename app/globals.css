@@ -1810,10 +1810,12 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 
 /* ── 사이드바 구분선과 화면 탭 ─────────────────────────── */
 
-/* 사이드바 묶음 — 대시보드(머리 없음) · 자산 관리 · 조직 설정 · 기록. 묶음은 번호대가 정한다(rulebook 04-ui "사이드바 묶음"). */
+/* 사이드바 묶음 — 대시보드(머리 없음) · 자산 관리 · 아래 칸(머리 없음 — 조직 · 분류 · 기록, 리뷰 R-50). 묶음은 번호대가 정한다(rulebook 04-ui "사이드바 묶음"). */
 .side__nav { display: flex; flex-direction: column; gap: 4px; }
 .nav__section { display: flex; flex-direction: column; gap: 4px; }
 .nav__head { margin: 0; padding: 14px 10px 4px; font-size: 11.5px; font-weight: 600; color: var(--tx3); }
+/* 머리 없는 아래 칸 — 머리 한 줄만큼 띄운다(그림 U8) */
+.nav__section--apart { margin-top: 18px; }
 .nav__item {
   display: flex; align-items: center; gap: 10px; padding: 0 10px; height: 36px; border-radius: var(--r);
   color: var(--tx2); text-decoration: none; position: relative; font-size: 13px;
