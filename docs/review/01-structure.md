@@ -2454,7 +2454,8 @@ R-46 은 저장소가 비공개인 동안의 몫으로 닫았다(13-115). 공개
 
 - 문서 먼저 — CLAUDE.md 제목 `# K-ITAM`, docs/README 첫 줄, 06-glossary 에 "제품 이름 K-ITAM — asset-ledger · 자산 원장(제품 이름으로) · 자산관리 시스템은 쓰지 않는 말", 01-overview · 03-flows · 05-operations · 08-cloud · roadmap 의 제품 이름. "원장" 이 자산 기록을 뜻하는 곳은 그대로.
 - 코드 — `app/layout.tsx` · `app/[locale]/layout.tsx` 의 이름 `K-ITAM`(주석의 U-4 설명도 13-132 로), `package.json` · `package-lock.json` 의 `name` 을 `k-itam`, Slack 시험 발송 머리 `[K-ITAM]`, 시험 · e2e 의 가짜 이메일 도메인 `@asset-ledger.local` → `@k-itam.local`.
-- 05-operations 의 시연 주소 · `BETTER_AUTH_URL` 줄을 `https://k-itam-verify.vercel.app` 으로(기획이 Vercel 을 먼저 바꾼다 — 아래).
+- 05-operations 의 시연 주소 · `BETTER_AUTH_URL` 줄을 `https://k-itam-verify.vercel.app` 으로(기획이 2026-12-01 에 Vercel 프로젝트 이름 · 주소 · `BETTER_AUTH_URL` 을 바꾸고 재배포했다).
+- 예전 주소 넘기기 — `asset-ledger-verify.vercel.app` 은 프로젝트에 **붙여 둔 채** 코드로 넘긴다(대시보드의 도메인 Redirect 는 "다른 프로젝트에서 쓰는 중" 으로 막혔다). `vercel.json` 의 `redirects` 에 `has: [{ "type": "host", "value": "asset-ledger-verify.vercel.app" }]` 조건으로 `https://k-itam-verify.vercel.app/:path*` 308 한 줄. 도메인을 떼지 않는 까닭 — 떼면 그 vercel.app 이름을 남이 다시 잡아 예전 링크가 남의 사이트로 갈 수 있다. 시험 — 배포 뒤 `curl -I https://asset-ledger-verify.vercel.app/ko/login` 이 308 과 새 주소를 돌려준다(PR 본문에 결과). 05-operations 에 "예전 주소는 붙여 두고 넘긴다 — 떼지 않는다" 한 줄.
 - 가드 — 용어집 가드(또는 arch 시험)에 `asset-ledger` · 화면 글자의 "자산관리 시스템" · "자산 원장"(제품 이름) 을 막는 줄. 닫힌 단계 안내서 · `docs/design/mockup/` 은 가드에서 뺀다.
 - 바꾸지 않는 것 — 닫힌 단계 안내서의 지난 코드 조각, 화면 시안 HTML, 데이터베이스 이름 · 테이블 이름(마이그레이션 없음).
 - 시험 — CI `test` 통과, e2e 로그인 화면 · 탭 제목이 `K-ITAM`.
