@@ -79,6 +79,67 @@ export function issueBody(i: IssueBodyInput): string {
   return parts.join('\n\n')
 }
 
+/** `FEEDBACK_REPO` 를 끄는 값(03-decisions 13-129) — 대소문자를 가리지 않는다 */
+export const FEEDBACK_REPO_OFF = 'off'
+
+/** 제보 저장소 설정의 상태 — 준비됨 · 꺼 둠(`off`) · 비었음 · 꼴이 틀림(03-flows 24 "저장소 설정") */
+export const REPO_STATES = ['READY', 'OFF', 'MISSING', 'INVALID'] as const
+export type RepoState = (typeof REPO_STATES)[number]
+
+/**
+ * `FEEDBACK_REPO` 의 값을 읽는다. `off` 면 꺼 둠, 비면 비었음, `owner/name` 꼴이면 준비됨, 그 밖은 꼴이 틀림.
+ * 비었을 때의 기본값(제보 저장소)은 05-questions R55-1 의 답 뒤에 정한다.
+ */
+export function repoStateOf(raw: string | null | undefined): { state: RepoState; repo: string | null } {
+  const v = raw?.trim() ?? ''
+  if (!v) return { state: 'MISSING', repo: null }
+  if (v.toLowerCase() === FEEDBACK_REPO_OFF) return { state: 'OFF', repo: null }
+  return isRepo(v) ? { state: 'READY', repo: v } : { state: 'INVALID', repo: null }
+}
+
+/**
+ * 보안 의견의 비공개 취약점 신고 화면(13-129). **제목 · 본문을 싣지 않는다** — 주소 질의는 브라우저 기록 · 서버 로그에 남는다.
+ */
+export function securityReportUrl(repo: string): string {
+  return `https://github.com/${repo}/security/advisories/new`
+}
+
+/** 본문 끝의 묶음 줄(13-131 ③) — `묶음: #n`. 제보 저장소의 작업이 이 줄로 하위 이슈를 잇는다 */
+export const BUNDLE_LINE = /(?:^|\n)묶음:\s*#(\d{1,9})\s*$/
+
+/** 묶음 번호의 범위 — GitHub 이슈 번호 */
+export const isBundleNumber = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 1 && n <= 999_999_999
+
+/**
+ * 본문 끝에 `묶음: #n` 을 붙인다. 이미 끝에 묶음 줄이 있으면 바꾼다(미리보기에서 고른 것을 바꾼 경우). n 이 null 이면 그 줄을 뺀다.
+ */
+export function withBundleLine(body: string, bundle: number | null): string {
+  const base = body.replace(BUNDLE_LINE, '').trimEnd()
+  return bundle === null ? base : `${base}\n\n묶음: #${bundle}`
+}
+
+/**
+ * 비슷한 묶음을 찾을 낱말(13-131 ③) — **거른 제목**에서 `[의견 …]` 머리와 가린 자리(`[이름]` 따위)를 빼고, 글자 · 숫자만 남긴
+ * 두 글자 이상의 낱말 여섯까지. 검색 문법 글자(`:` · `"` · `-` 따위)는 남지 않는다.
+ */
+export function bundleSearchWords(redactedTitle: string): string[] {
+  const t = redactedTitle.replace(/^\s*\[의견[^\]]*\]\s*/, '').replace(/\[[^\]]{1,10}\]/g, ' ')
+  const words = t.split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 2)
+  return [...new Set(words)].slice(0, 6)
+}
+
+/** 묶음 이슈의 단계 라벨(13-131 ②) — 넷과 판마다 만드는 `고침 vX.Y.Z` */
+export const BUNDLE_STAGES = ['접수', '검토 중', '개발 중', '하지 않음'] as const
+export const FIXED_STAGE = /^고침 v\d{1,4}\.\d{1,4}\.\d{1,4}$/
+
+/** 라벨 이름들에서 단계 하나를 고른다 — `고침 vX.Y.Z` 가 먼저, 그다음 넷의 뒤쪽(더 나아간 단계). 없으면 null */
+export function stageOf(labels: readonly string[]): string | null {
+  const fixed = labels.find((l) => FIXED_STAGE.test(l))
+  if (fixed) return fixed
+  for (const s of [...BUNDLE_STAGES].reverse()) if (labels.includes(s)) return s
+  return null
+}
+
 /** `owner/name` 꼴인가(`FEEDBACK_REPO`). GitHub 의 소유자는 영문 · 숫자 · `-`, 저장소는 거기에 `.` · `_` 를 더한다 */
 export function isRepo(v: string | null | undefined): v is string {
   return typeof v === 'string' && /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/.test(v) && !v.endsWith('/.') && !v.includes('/..')

@@ -54,7 +54,20 @@ export const ko = {
   gitRegister: 'Git 작업으로 등록',
   gitHelp: '누르면 아래에 올라갈 내용을 먼저 보여 줍니다. 확인하면 GitHub 새 이슈 화면을 새 창으로 엽니다.',
   gitNoRepo: 'GitHub 저장소 설정(FEEDBACK_REPO)이 없어 등록할 수 없습니다. 서버 설정 파일에 owner/name 꼴로 적어 주십시오.',
-  gitSecurity: '저장소가 공개되면 비공개 보안 권고로 등록합니다. 보안 의견은 공개 이슈로 올리지 않습니다.',
+  gitOff: '이 설치본은 제보를 보내지 않게 꺼 두었습니다(FEEDBACK_REPO=off). 보내려면 서버 설정에서 off 를 지우십시오.',
+  /** 보안 의견 — 비공개 취약점 신고(13-129 · 리뷰 R-55) */
+  securityReport: '비공개 취약점 신고로 등록',
+  securityHelp: '제보 저장소의 비공개 신고 화면을 새 창으로 엽니다. 제목 · 본문은 미리 채우지 않습니다 — 신고 화면에 직접 적습니다. 사람 이름 · 이메일 · 자산번호 · 시리얼은 넣지 않습니다. 보안 의견은 공개 이슈로 올리지 않습니다.',
+  /** 미리보기 격리 안내(13-130 ①) — 막지 않는다 */
+  isolationNote: '명령 · SQL · 코드처럼 보이는 글은 격리됩니다 — 증상을 말로 적어 주십시오',
+  /** 비슷한 묶음(13-131 ③) */
+  bundlesTitle: '비슷한 묶음',
+  bundlesHelp: '같은 문제를 모으는 제보 저장소의 열린 묶음입니다. 고르면 본문 끝에 "묶음: #번호" 가 붙어 그 묶음에 이어집니다.',
+  bundleNone: '묶음 없이 올리기',
+  bundleOpen: '열기',
+  /** 묶음 현황(13-131 ②) */
+  bundleStatus: (n: number, stage: string | null, closed: boolean) =>
+    `묶음 #${n} · 지금 단계: ${stage ?? (closed ? '닫힘' : '단계 없음')}`,
   previewHead: '공개 저장소에 그대로 올라갑니다 — 올리기 전에 여기서 고치십시오',
   previewTitle: '이슈 제목',
   previewBody: '이슈 본문',

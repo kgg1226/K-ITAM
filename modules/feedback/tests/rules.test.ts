@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ISSUE_URL_MAX, cleanScreenPath, issueBody, issueLabels, issueNewUrl, issueNumberOf, issueTitle, isRepo, parseIssueUrl,
+  ISSUE_URL_MAX, bundleSearchWords, cleanScreenPath, isBundleNumber, issueBody, issueLabels, issueNewUrl, issueNumberOf, issueTitle, isRepo,
+  parseIssueUrl, repoStateOf, securityReportUrl, stageOf, withBundleLine,
 } from '../rules'
 
 describe('의견의 순수 규칙(03-flows 24, 03-decisions 13-71)', () => {
@@ -59,5 +60,48 @@ describe('의견의 순수 규칙(03-flows 24, 03-decisions 13-71)', () => {
     ]) expect(parseIssueUrl(bad, 'o/n'), bad).toBeNull()
     expect(issueNumberOf('https://github.com/o/n/issues/171')).toBe(171)
     expect(issueNumberOf(null)).toBeNull()
+  })
+})
+
+describe('제보 저장소 · 묶음(03-decisions 13-129 ~ 13-131 · 리뷰 R-55)', () => {
+  it('FEEDBACK_REPO — off 는 꺼 둠(대소문자 무시), 비면 비었음, 꼴이 틀리면 틀림, owner/name 이면 준비됨', () => {
+    expect(repoStateOf('off')).toEqual({ state: 'OFF', repo: null })
+    expect(repoStateOf(' OFF ')).toEqual({ state: 'OFF', repo: null })
+    expect(repoStateOf('')).toEqual({ state: 'MISSING', repo: null })
+    expect(repoStateOf(undefined)).toEqual({ state: 'MISSING', repo: null })
+    expect(repoStateOf('not a repo')).toEqual({ state: 'INVALID', repo: null })
+    expect(repoStateOf('https://github.com/a/b')).toEqual({ state: 'INVALID', repo: null })
+    expect(repoStateOf(' example-owner/example-repo ')).toEqual({ state: 'READY', repo: 'example-owner/example-repo' })
+  })
+
+  it('비공개 취약점 신고 주소 — 질의가 없다(제목 · 본문을 싣지 않는다)', () => {
+    const u = new URL(securityReportUrl('example-owner/example-repo'))
+    expect(`${u.origin}${u.pathname}`).toBe('https://github.com/example-owner/example-repo/security/advisories/new')
+    expect(u.search).toBe('')
+  })
+
+  it('묶음 줄 — 본문 끝에 한 줄, 이미 있으면 바꾸고, null 이면 뺀다', () => {
+    expect(withBundleLine('본문\n', 12)).toBe('본문\n\n묶음: #12')
+    expect(withBundleLine('본문\n\n묶음: #12', 40)).toBe('본문\n\n묶음: #40')
+    expect(withBundleLine('본문\n\n묶음: #12  ', null)).toBe('본문')
+    // 본문 가운데의 같은 꼴은 건드리지 않는다 — 끝 줄만
+    expect(withBundleLine('묶음: #3 이 아닙니다\n둘째 줄', 5)).toBe('묶음: #3 이 아닙니다\n둘째 줄\n\n묶음: #5')
+    expect([1, 999_999_999].every(isBundleNumber)).toBe(true)
+    expect([0, -1, 1.5, 1e10, '3', null].some(isBundleNumber)).toBe(false)
+  })
+
+  it('찾는 낱말 — 거른 제목에서 머리 · 가린 자리 · 검색 문법 글자를 빼고 두 글자 이상 여섯까지', () => {
+    expect(bundleSearchWords('[의견 #7] [이름] 노트북이 안 켜집니다')).toEqual(['노트북이', '켜집니다'])
+    expect(bundleSearchWords('[의견] repo:evil label:"x" is:open -no')).toEqual(['repo', 'evil', 'label', 'is', 'open', 'no'])
+    expect(bundleSearchWords('가 나 다')).toEqual([])
+    expect(bundleSearchWords('하나 둘둘 셋셋 넷넷 다섯 여섯 일곱 하나')).toHaveLength(6)
+  })
+
+  it('단계 — 고침 vX.Y.Z 가 먼저, 그다음 더 나아간 단계', () => {
+    expect(stageOf(['묶음', '접수'])).toBe('접수')
+    expect(stageOf(['묶음', '접수', '개발 중'])).toBe('개발 중')
+    expect(stageOf(['묶음', '개발 중', '고침 v1.4.0'])).toBe('고침 v1.4.0')
+    expect(stageOf(['묶음', '고침 v1.4'])).toBeNull()
+    expect(stageOf(['묶음'])).toBeNull()
   })
 })
