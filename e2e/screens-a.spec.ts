@@ -263,3 +263,44 @@ test('로그인 화면 — 가운데 카드 하나, 이름표가 칸 위, 390px 
   expect(await page.evaluate(() => { window.scrollTo(9999, 0); return window.scrollX })).toBe(0)
   await ctx.close()
 })
+
+test('비밀번호 변경 화면 — 주요 영역(main)이 하나, 카드는 틀의 본문 안에서 가로 가운데(리뷰 R-59)', async ({ page, browser }, testInfo) => {
+  const base = testInfo.project.use.baseURL!
+  const tag = String(Date.now()).slice(-6)
+  const email = `e2e-r59-${tag}@example.com`
+  // 임시 비밀번호로 처음 들어오는 계정 — 비밀번호 변경 화면으로 간다(바꾸지 않고 보기만 한다)
+  const person = await page.request.post('/api/directory/people', { data: { email, name: `E2E 주요 영역 ${tag}`, orgId: null, jobRoleId: null } })
+  expect(person.status(), await person.text()).toBe(201)
+  const granted = await page.request.post('/api/admin/accounts', { data: { personId: (await person.json()).id } })
+  // 응답 본문에 임시 비밀번호가 있다 — 실패 메시지에 싣지 않는다(시험 기록에 남는다)
+  expect(granted.ok(), `계정 부여 ${granted.status()}`).toBe(true)
+  const { tempPassword } = (await granted.json()) as { tempPassword: string | null }
+  expect(tempPassword).toBeTruthy()
+
+  const ctx = await browser.newContext({ baseURL: base, storageState: { cookies: [], origins: [] } })
+  const user = await ctx.newPage()
+  // 다른 시험과 겹치지 않는 문서용 주소 — 로그인 속도 제한(10초 1회)은 IP 마다다
+  const signIn = await ctx.request.post('/api/auth/sign-in/email', {
+    headers: { 'x-real-ip': `192.0.2.${200 + (Number(tag) % 50)}`, origin: base, 'content-type': 'application/json' },
+    data: { email, password: tempPassword },
+  })
+  expect(signIn.status()).toBe(200)
+  await user.goto('/ko/password')
+  await expect(user.locator('#cur')).toBeVisible()
+
+  // 틀이 본문을 <main> 으로 감싸고 화면은 <div> — 보이는 main 은 하나
+  await expect(user.getByRole('main')).toHaveCount(1)
+  const card = user.locator('.pw')
+  await expect(card).toHaveJSProperty('tagName', 'DIV')
+  // 카드는 최대 400px, 틀의 본문(main) 안에서 가로 가운데 · 위에서 시작
+  const box = (await card.boundingBox())!
+  const main = (await user.getByRole('main').boundingBox())!
+  expect(box.width).toBeLessThanOrEqual(400)
+  expect(Math.abs((box.x - main.x) - (main.x + main.width - box.x - box.width))).toBeLessThanOrEqual(1)
+  expect(box.y - main.y).toBeLessThan(40)
+  // 배치만 바꿨다 — 자동완성 속성은 그대로
+  await expect(user.locator('#cur')).toHaveAttribute('autocomplete', 'current-password')
+  await expect(user.locator('#new')).toHaveAttribute('autocomplete', 'new-password')
+  await expect(user.locator('#again')).toHaveAttribute('autocomplete', 'new-password')
+  await ctx.close()
+})

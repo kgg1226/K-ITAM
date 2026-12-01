@@ -1938,9 +1938,10 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
    이름표와 입력 사이(4px)가 칸 사이보다 좁아야 어느 이름표가 어느 칸인지 읽힌다(Modern Web Guidance forms). */
 /* `.shell` 의 두 칸(메뉴 232px · 본문)을 물려받지 않게 한 칸으로 — 물려받으면 카드가 왼쪽 232px 칸에 갇힌다. */
 .shell--bare:has(> .login) { display: grid; grid-template-columns: minmax(0, 1fr); min-block-size: 100dvb; padding: 24px 16px; }
-/* `main` 의 바깥 여백(28px 32px)과 `.shell--bare > main` 의 0 을 이긴다 — 같은 무게이므로 이 줄이 뒤에 있어야 한다.
-   비밀번호 변경은 메뉴가 있는 틀의 `main` 안이라 세로로는 위에서 시작한다(블록 흐름의 auto 는 0). */
-main.login, main.pw {
+/* 로그인 카드는 `main` 자체다 — `main` 의 바깥 여백(28px 32px)과 `.shell--bare > main` 의 0 을 이긴다(같은 무게라 이 줄이 뒤에 있어야 한다).
+   비밀번호 변경 카드는 틀의 `main` 안의 `div` 다(보이는 `main` 은 하나, 리뷰 R-59) — 바깥 여백은 틀의 `main` 이 그대로 갖고,
+   카드는 세로로 위에서 시작한다(블록 흐름의 auto 는 0). */
+main.login, .pw {
   box-sizing: border-box; inline-size: 100%; max-inline-size: 400px; margin: auto;
   padding: 20px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);
 }
