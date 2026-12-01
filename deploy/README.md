@@ -15,7 +15,7 @@ EC2 한 대 + Docker Compose(05-operations "서버 구성"). 설계와 실측은
 2. **접속 기기마다** — 사내 DNS 를 두지 않는다.
    - `root.crt` 를 신뢰할 루트로 설치한다.
    - hosts 에 `<EC2 탄력적 IP> asset.internal` 한 줄을 적는다.
-   - **자산 원장에서 그 기기의 `사내 접속 설정일` 속성에 오늘 날짜를 적는다.** 이것이 설치한 기기 목록이다. 속성은 단말 대분류에 한 번 정의한다(날짜, 열쇠 `internal_access_setup_on`).
+   - **K-ITAM 에서 그 기기의 `사내 접속 설정일` 속성에 오늘 날짜를 적는다.** 이것이 설치한 기기 목록이다. 속성은 단말 대분류에 한 번 정의한다(날짜, 열쇠 `internal_access_setup_on`).
 3. **서버** — Docker·Compose 플러그인·SSM 에이전트·**AWS CLI**(자동 배포가 서버에서 `aws ecr get-login-password` 를 부른다). `bash`·`flock`·`curl`·`openssl`·`tar`·`sha256sum` 도 있어야 한다 — `deploy.sh` 와 `restore.sh` 가 쓴다. 탄력적 IP·보안그룹·IAM 은 08-cloud 대로.
 4. **배포 폴더**
    ```bash

@@ -122,7 +122,9 @@ test('사이드바 — 여덟 줄(머리는 자산 관리 하나)과 지금 위�
   const crumb = page.locator('.top__crumb')
 
   await page.goto('/ko/software')
-  await expect(page.locator('.side__brand strong')).toHaveText('자산관리 시스템')
+  // 제품 이름 K-ITAM(03-decisions 13-132 · 리뷰 R-56) — 왼쪽 위 이름과 탭 제목
+  await expect(page.locator('.side__brand strong')).toHaveText('K-ITAM')
+  await expect(page).toHaveTitle('K-ITAM')
   // 대시보드는 머리 없이 맨 위, 자산 관리에만 머리가 있고 조직 · 분류 · 기록은 머리 없이 아래 칸(rulebook 04-ui "사이드바 묶음")
   await expect(page.locator('aside .nav__head')).toHaveText(['자산 관리'])
   await expect(page.locator('aside nav a')).toHaveText(['대시보드', '자산', '소프트웨어', '계정', '비용·계약', '조직', '분류', '기록'])
@@ -216,4 +218,14 @@ test('수행자는 "이름 (이메일)" 이다 — 변경 이력과 자산 상�
   await page.goto(`/ko/assets/${id}`)
   await expect(page.locator('.asset-history li').first()).toContainText(`(${ADMIN.email})`)
   await expect(page.locator('aside nav a[aria-current="page"]')).toHaveText('자산')
+})
+
+test('로그인 화면 — 제목과 탭 제목이 제품 이름 K-ITAM(03-decisions 13-132 · 리뷰 R-56)', async ({ browser }, testInfo) => {
+  // 로그인하지 않은 새 창으로 본다
+  const ctx = await browser.newContext({ baseURL: testInfo.project.use.baseURL, storageState: { cookies: [], origins: [] } })
+  const page = await ctx.newPage()
+  await page.goto('/ko/login')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('K-ITAM')
+  await expect(page).toHaveTitle('K-ITAM')
+  await ctx.close()
 })

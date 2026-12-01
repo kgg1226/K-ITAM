@@ -15,7 +15,7 @@ mkdir -p "$out"
 
 openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$out/root.key"
 openssl req -x509 -new -key "$out/root.key" -sha256 -days "$days" \
-  -subj "/O=asset-ledger/CN=asset-ledger internal root CA" \
+  -subj "/O=K-ITAM/CN=K-ITAM internal root CA" \
   -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
   -addext "keyUsage=critical,keyCertSign,cRLSign" \
   -out "$out/root.crt"

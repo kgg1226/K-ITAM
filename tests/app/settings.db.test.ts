@@ -39,7 +39,7 @@ async function makeUsers() {
   for (const [userId, name, role] of rows) {
     await prisma.user.upsert({
       where: { id: userId },
-      create: { id: userId, name, email: `${userId}@asset-ledger.local`, role },
+      create: { id: userId, name, email: `${userId}@k-itam.local`, role },
       update: { role },
     })
   }
@@ -245,7 +245,7 @@ describe('관리자 설정 › 알림 · Slack(03-flows 17, U6-2 · U6-3)', () =
     expect(sent[0]).not.toContain(user.name)
     expect(sent[0]).not.toContain(user.email)
     expect(sent[0]).not.toMatch(/@/)
-    expect(sent[0]).toMatch(/^\[자산 원장\] Slack 연결 시험 — 알림함에서 확인하세요: /)
+    expect(sent[0]).toMatch(/^\[K-ITAM\] Slack 연결 시험 — 알림함에서 확인하세요: /)
     expect(await prisma.notificationLog.count()).toBe(0)
     // 실패하면 고칠 방법을 적어 알린다 · 수정 권한이 없으면 막는다 · 웹훅이 없으면 보내지 않는다
     await expect(sendSlackTest(su, async () => { throw new Error('boom') })).rejects.toBeInstanceOf(Invalid)

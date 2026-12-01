@@ -47,7 +47,7 @@ test('권한 그룹을 만들고, 권한 부여로 계정을 만들어 그 그�
   await page.goto('/ko/admin/users')
   await page.click('button:has-text("권한 부여")')
   const pick = page.locator('.admin__grant select')
-  const value = await pick.locator('option', { hasText: 'e2e-person-1@asset-ledger.local' }).getAttribute('value')
+  const value = await pick.locator('option', { hasText: 'e2e-person-1@k-itam.local' }).getAttribute('value')
   await pick.selectOption(value!)
   await page.click('.admin__grant button:has-text("계정 확인 · 만들기")')
   await expect(page.locator('.admin__temp')).toBeVisible()
@@ -75,7 +75,7 @@ test('권한 그룹을 만들고, 권한 부여로 계정을 만들어 그 그�
   expect(res.status()).toBe(200)
   expect(res.headers()['content-disposition']).toContain('attachment')
   const csv = await res.text()
-  expect(csv).toContain('e2e-person-1@asset-ledger.local')
+  expect(csv).toContain('e2e-person-1@k-itam.local')
   expect(csv).toContain(`그룹: ${group}`)
 })
 

@@ -3,8 +3,8 @@ import { cookies } from 'next/headers'
 import { readTheme } from '@/core/domain/theme'
 import './globals.css'
 
-// 사용자에게 보이는 이름이다. 저장소 · 코드의 이름(asset-ledger, 자산 원장)은 그대로 둔다(03-decisions U-4, 05-questions U1-7).
-export const metadata = { title: '자산관리 시스템' }
+// 사용자에게 보이는 이름이다. 저장소 · 코드 · 문서 · 시연 주소와 같은 이름 K-ITAM(03-decisions 13-132 — U-4 를 바꿈).
+export const metadata = { title: 'K-ITAM' }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Next 16 에서 cookies() 는 await 한다. 쿠키가 없으면 data-theme 을 그리지 않는다 — 라이트다.

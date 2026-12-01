@@ -56,7 +56,7 @@ beforeEach(async () => {
   await prisma.session.deleteMany({ where: { userId: { startsWith: tag } } })
   await prisma.account.deleteMany({ where: { userId: { startsWith: tag } } })
   await prisma.user.deleteMany({ where: { id: { startsWith: tag } } })
-  await login(OP, `${tag}-op@asset-ledger.local`, 'SUPERADMIN')
+  await login(OP, `${tag}-op@k-itam.local`, 'SUPERADMIN')
 })
 afterAll(async () => {
   await clean()
@@ -68,8 +68,8 @@ afterAll(async () => {
 
 describe('퇴사 처리 때 같은 이메일의 로그인 계정을 막는다(F-1)', () => {
   it('막음 한 줄 · 세션 모두 끊김 · 이력 LOGIN_LOCK — 이름 · 이메일은 이력에 없다', async () => {
-    const p = await person('홍길동', `${tag}-hong@asset-ledger.local`)
-    await login(uid('hong'), `${tag}-HONG@asset-ledger.local`) // 대소문자가 달라도 같은 계정이다
+    const p = await person('홍길동', `${tag}-hong@k-itam.local`)
+    await login(uid('hong'), `${tag}-HONG@k-itam.local`) // 대소문자가 달라도 같은 계정이다
     await leave(p.id)
 
     const lock = await prisma.loginLock.findUniqueOrThrow({ where: { userId: uid('hong') } })
@@ -82,8 +82,8 @@ describe('퇴사 처리 때 같은 이메일의 로그인 계정을 막는다(F-
   })
 
   it('막힌 계정은 비밀번호가 맞아도 로그인이 거부된다 — 이력에 BLOCKED · ACCOUNT_LOCKED', async () => {
-    const p = await person('홍길동', `${tag}-hong@asset-ledger.local`)
-    await login(uid('hong'), `${tag}-hong@asset-ledger.local`)
+    const p = await person('홍길동', `${tag}-hong@k-itam.local`)
+    await login(uid('hong'), `${tag}-hong@k-itam.local`)
     await leave(p.id)
     const v = await onSignIn({
       ip: '203.0.113.9', userAgent: 'test', email: null,
@@ -95,13 +95,13 @@ describe('퇴사 처리 때 같은 이메일의 로그인 계정을 막는다(F-
   })
 
   it('실제 로그인 요청도 403 "로그인할 수 없습니다." 로 거절되고, 방금 만든 세션이 남지 않는다', async () => {
-    const p = await person('홍길순', `${tag}-soon@asset-ledger.local`)
-    await login(uid('soon'), `${tag}-soon@asset-ledger.local`, 'ADMIN', 'right-password-123456')
+    const p = await person('홍길순', `${tag}-soon@k-itam.local`)
+    await login(uid('soon'), `${tag}-soon@k-itam.local`, 'ADMIN', 'right-password-123456')
     await leave(p.id)
     // 운영 인스턴스(lib/auth)의 로그인 뒤 훅까지 거친다 — 막혔다는 말은 밝히지 않는다(03-flows 18).
     const { auth } = await import('@/lib/auth')
     const err = await auth.api
-      .signInEmail({ body: { email: `${tag}-soon@asset-ledger.local`, password: 'right-password-123456' } })
+      .signInEmail({ body: { email: `${tag}-soon@k-itam.local`, password: 'right-password-123456' } })
       .then(() => null, (e: unknown) => e as { statusCode?: number; body?: { code?: string; message?: string } })
     expect(err?.statusCode).toBe(403)
     expect([err?.body?.code, err?.body?.message]).toEqual(['ACCOUNT_LOCKED', '로그인할 수 없습니다.'])
@@ -111,7 +111,7 @@ describe('퇴사 처리 때 같은 이메일의 로그인 계정을 막는다(F-
   })
 
   it('같은 이메일의 로그인 계정이 없으면 사람 상태만 바뀐다', async () => {
-    const p = await person('무계정', `${tag}-none@asset-ledger.local`)
+    const p = await person('무계정', `${tag}-none@k-itam.local`)
     await leave(p.id)
     expect((await prisma.person.findUniqueOrThrow({ where: { id: p.id } })).status).toBe('LEFT')
     expect(await prisma.loginLock.count()).toBe(0)
@@ -119,16 +119,16 @@ describe('퇴사 처리 때 같은 이메일의 로그인 계정을 막는다(F-
 
   it('자기 계정은 막지 않는다 — 퇴사 처리 전체가 되돌아간다', async () => {
     // 막히지 않은 다른 시스템 운영자를 둔다 — "마지막 운영자" 가드가 대신 막지 않게, 자기 계정 가드만 본다.
-    await login(uid('op3'), `${tag}-op3@asset-ledger.local`, 'SUPERADMIN')
-    const p = await person('운영자 본인', `${tag}-op@asset-ledger.local`)
+    await login(uid('op3'), `${tag}-op3@k-itam.local`, 'SUPERADMIN')
+    const p = await person('운영자 본인', `${tag}-op@k-itam.local`)
     await expect(leave(p.id)).rejects.toThrow(Conflict)
     expect((await prisma.person.findUniqueOrThrow({ where: { id: p.id } })).status).toBe('ACTIVE')
     expect(await prisma.loginLock.count()).toBe(0)
   })
 
   it('막히지 않은 마지막 시스템 운영자 계정은 막지 않는다', async () => {
-    const p = await person('다른 운영자', `${tag}-op2@asset-ledger.local`)
-    await login(uid('op2'), `${tag}-op2@asset-ledger.local`, 'SUPERADMIN')
+    const p = await person('다른 운영자', `${tag}-op2@k-itam.local`)
+    await login(uid('op2'), `${tag}-op2@k-itam.local`, 'SUPERADMIN')
     // 다른 시험이 남긴 시스템 운영자까지 모두 막아, op2 와 OP 만 남게 한다. 그다음 OP 도 막는다.
     const others = await prisma.user.findMany({ where: { role: 'SUPERADMIN', id: { not: uid('op2') } }, select: { id: true } })
     await prisma.loginLock.createMany({ data: others.map((u) => ({ userId: u.id, reason: 'TEST' })) })
@@ -143,8 +143,8 @@ describe('퇴사 되돌리기 — 파기 전에만, 시스템 운영자만(R-23)
     revertPersonLeft(ctx, { id, version: await version(id), reason })
 
   it('재직 · 보유기한 비움 · 막음 지움 · 이력 PERSON_STATUS(사유) 와 LOGIN_UNLOCK — 세션은 되살리지 않고, 다시 로그인된다', async () => {
-    const p = await person('나복귀', `${tag}-back@asset-ledger.local`)
-    await login(uid('back'), `${tag}-back@asset-ledger.local`, 'ADMIN', 'back-password-123456')
+    const p = await person('나복귀', `${tag}-back@k-itam.local`)
+    await login(uid('back'), `${tag}-back@k-itam.local`, 'ADMIN', 'back-password-123456')
     await leave(p.id, '2999-01-01')
     expect(await prisma.loginLock.count({ where: { userId: uid('back') } })).toBe(1)
     expect(await prisma.session.count({ where: { userId: uid('back') } })).toBe(0)
@@ -168,7 +168,7 @@ describe('퇴사 되돌리기 — 파기 전에만, 시스템 운영자만(R-23)
 
     // 실제 로그인 요청(lib/auth)으로 들어간다
     const { auth } = await import('@/lib/auth')
-    const res = await auth.api.signInEmail({ body: { email: `${tag}-back@asset-ledger.local`, password: 'back-password-123456' } })
+    const res = await auth.api.signInEmail({ body: { email: `${tag}-back@k-itam.local`, password: 'back-password-123456' } })
     expect(res.user.id).toBe(uid('back'))
     const log = await prisma.loginLog.findFirstOrThrow({ where: { userId: uid('back') } })
     expect(log.result).toBe('SUCCESS')
@@ -177,15 +177,15 @@ describe('퇴사 되돌리기 — 파기 전에만, 시스템 운영자만(R-23)
   })
 
   it('보유기간이 지났어도 파기 전이면 되돌린다', async () => {
-    const p = await person('늦은 복귀', `${tag}-late@asset-ledger.local`)
+    const p = await person('늦은 복귀', `${tag}-late@k-itam.local`)
     await leave(p.id, '2020-01-01')
     await revert(p.id)
     expect((await prisma.person.findUniqueOrThrow({ where: { id: p.id } })).status).toBe('ACTIVE')
   })
 
   it('파기한 사람은 되돌리지 못한다 — 아무것도 바뀌지 않는다', async () => {
-    const p = await person('김파기', `${tag}-kim@asset-ledger.local`)
-    await login(uid('kim'), `${tag}-kim@asset-ledger.local`)
+    const p = await person('김파기', `${tag}-kim@k-itam.local`)
+    await login(uid('kim'), `${tag}-kim@k-itam.local`)
     await leave(p.id, '2020-01-01')
     await disposePerson(op, { id: p.id, version: await version(p.id) })
     await expect(revert(p.id)).rejects.toThrow(Conflict)
@@ -196,8 +196,8 @@ describe('퇴사 되돌리기 — 파기 전에만, 시스템 운영자만(R-23)
   })
 
   it('시스템 운영자가 아니면 거절한다 — 막음도 그대로다', async () => {
-    const p = await person('나복귀', `${tag}-back@asset-ledger.local`)
-    await login(uid('back'), `${tag}-back@asset-ledger.local`)
+    const p = await person('나복귀', `${tag}-back@k-itam.local`)
+    await login(uid('back'), `${tag}-back@k-itam.local`)
     await leave(p.id)
     await expect(revert(p.id, '사유', admin)).rejects.toThrow(Forbidden)
     expect((await prisma.person.findUniqueOrThrow({ where: { id: p.id } })).status).toBe('LEFT')
@@ -205,17 +205,17 @@ describe('퇴사 되돌리기 — 파기 전에만, 시스템 운영자만(R-23)
   })
 
   it('사유가 비었거나, 퇴사한 사람이 아니면 거절한다', async () => {
-    const p = await person('나복귀', `${tag}-back@asset-ledger.local`)
+    const p = await person('나복귀', `${tag}-back@k-itam.local`)
     await leave(p.id)
     await expect(revert(p.id, '   ')).rejects.toThrow(Invalid)
     await expect(revert(p.id, 'x'.repeat(201))).rejects.toThrow(Invalid)
     expect((await prisma.person.findUniqueOrThrow({ where: { id: p.id } })).status).toBe('LEFT')
-    const active = await person('재직자', `${tag}-act@asset-ledger.local`)
+    const active = await person('재직자', `${tag}-act@k-itam.local`)
     await expect(revert(active.id)).rejects.toThrow(Conflict)
   })
 
   it('같은 이메일의 로그인 계정이 없어도 사람만 되돌린다', async () => {
-    const p = await person('계정 없음', `${tag}-none@asset-ledger.local`)
+    const p = await person('계정 없음', `${tag}-none@k-itam.local`)
     await leave(p.id)
     await revert(p.id)
     expect((await prisma.person.findUniqueOrThrow({ where: { id: p.id } })).status).toBe('ACTIVE')
@@ -225,8 +225,8 @@ describe('퇴사 되돌리기 — 파기 전에만, 시스템 운영자만(R-23)
 
 describe('파기 — 보유기간이 지난 퇴사자의 이름 · 이메일을 가린다(5-3 (가))', () => {
   it('사람 행 · 그 로그인 계정을 가리고, person_disposal 한 줄, 이력에는 이름 · 이메일이 없다', async () => {
-    const p = await person('김파기', `${tag}-kim@asset-ledger.local`)
-    await login(uid('kim'), `${tag}-kim@asset-ledger.local`)
+    const p = await person('김파기', `${tag}-kim@k-itam.local`)
+    await login(uid('kim'), `${tag}-kim@k-itam.local`)
     await leave(p.id, '2020-01-01')
     await prisma.session.createMany({ data: [{ id: `${uid('kim')}-s9`, token: 't9', userId: uid('kim'), expiresAt: new Date(Date.now() + 1e7) }] })
     await disposePerson(op, { id: p.id, version: await version(p.id) })
@@ -249,7 +249,7 @@ describe('파기 — 보유기간이 지난 퇴사자의 이름 · 이메일을 
   })
 
   it('보유기간 경과 알림이 파기한 사람을 더는 세지 않는다', async () => {
-    const p = await person('김파기', `${tag}-kim@asset-ledger.local`)
+    const p = await person('김파기', `${tag}-kim@k-itam.local`)
     await leave(p.id, '2020-01-01')
     expect((await runPersonRetentionReminder()).overdue).toBe(1)
     await disposePerson(op, { id: p.id, version: await version(p.id) })
@@ -257,8 +257,8 @@ describe('파기 — 보유기간이 지난 퇴사자의 이름 · 이메일을 
   })
 
   it('파기할 사람이 0명이 되는 파기가 같은 트랜잭션에서 보유기간 경과 알림을 처리 완료로 — 한 명 남으면 그대로(03-decisions 13-28)', async () => {
-    const a = await person('파기 하나', `${tag}-r1@asset-ledger.local`)
-    const b = await person('파기 둘', `${tag}-r2@asset-ledger.local`)
+    const a = await person('파기 하나', `${tag}-r1@k-itam.local`)
+    const b = await person('파기 둘', `${tag}-r2@k-itam.local`)
     await leave(a.id, '2020-01-01')
     await leave(b.id, '2020-01-01')
     expect((await runPersonRetentionReminder()).notified).toBe(true)
@@ -272,8 +272,8 @@ describe('파기 — 보유기간이 지난 퇴사자의 이름 · 이메일을 
   })
 
   it('목록은 파기할 수 있는 줄과 파기한 줄을 알려 준다', async () => {
-    const past = await person('지난 사람', `${tag}-past@asset-ledger.local`)
-    const future = await person('남은 사람', `${tag}-future@asset-ledger.local`)
+    const past = await person('지난 사람', `${tag}-past@k-itam.local`)
+    const future = await person('남은 사람', `${tag}-future@k-itam.local`)
     await leave(past.id, '2020-01-01')
     await leave(future.id, '2999-01-01')
     const before = await listPeople(op, { status: 'LEFT' })
@@ -285,14 +285,14 @@ describe('파기 — 보유기간이 지난 퇴사자의 이름 · 이메일을 
   })
 
   it('퇴사하지 않았거나 보유기간이 남았거나 이미 파기했으면 막는다', async () => {
-    const active = await person('재직자', `${tag}-act@asset-ledger.local`)
+    const active = await person('재직자', `${tag}-act@k-itam.local`)
     await expect(disposePerson(op, { id: active.id, version: await version(active.id) })).rejects.toThrow(Conflict)
-    const keep = await person('보유 중', `${tag}-keep@asset-ledger.local`)
+    const keep = await person('보유 중', `${tag}-keep@k-itam.local`)
     await leave(keep.id, '2999-01-01')
     await expect(disposePerson(op, { id: keep.id, version: await version(keep.id) })).rejects.toThrow(Conflict)
     // 문구의 보유기간은 화면 꼴(03-decisions 13-48)
     await expect(disposePerson(op, { id: keep.id, version: await version(keep.id) })).rejects.toThrow('보유기간(2999/01/01)이 지나야 파기할 수 있습니다.')
-    const done = await person('끝남', `${tag}-done@asset-ledger.local`)
+    const done = await person('끝남', `${tag}-done@k-itam.local`)
     await leave(done.id, '2020-01-01')
     await disposePerson(op, { id: done.id, version: await version(done.id) })
     await expect(disposePerson(op, { id: done.id, version: await version(done.id) })).rejects.toThrow(Conflict)
@@ -300,7 +300,7 @@ describe('파기 — 보유기간이 지난 퇴사자의 이름 · 이메일을 
   })
 
   it('시스템 운영자만 파기한다', async () => {
-    const p = await person('김파기', `${tag}-kim@asset-ledger.local`)
+    const p = await person('김파기', `${tag}-kim@k-itam.local`)
     await leave(p.id, '2020-01-01')
     await expect(disposePerson(admin, { id: p.id, version: await version(p.id) })).rejects.toThrow(Forbidden)
   })
@@ -338,8 +338,8 @@ describe('비밀번호 비상 명령 — 서버에서 임시 비밀번호(R-22)'
   const credHash = async (id: string) => (await prisma.account.findUniqueOrThrow({ where: { id: `${id}-cred` } })).password!
 
   it('옛 비밀번호는 안 되고 새 것은 되며, 변경이 강제되고, 세션이 없고, 이력이 한 줄이다', async () => {
-    await login(uid('boss'), `${tag}-boss@asset-ledger.local`, 'SUPERADMIN', 'old-password-123456')
-    const r = await resetPasswordFromShell(`${tag}-BOSS@asset-ledger.local`)
+    await login(uid('boss'), `${tag}-boss@k-itam.local`, 'SUPERADMIN', 'old-password-123456')
+    const r = await resetPasswordFromShell(`${tag}-BOSS@k-itam.local`)
     if (r.result !== 'RESET') throw new Error(`바꾸지 못했다: ${r.result}`)
     expect(r.password.length).toBeGreaterThanOrEqual(12)
     const hash = await credHash(uid('boss'))
@@ -350,7 +350,7 @@ describe('비밀번호 비상 명령 — 서버에서 임시 비밀번호(R-22)'
 
     // 실제 로그인 함수(운영 인스턴스 lib/auth)로도 본다 — 옛 것은 거절, 새 것은 들어가고 변경 강제가 실려 온다.
     const { auth } = await import('@/lib/auth')
-    const email = `${tag}-boss@asset-ledger.local`
+    const email = `${tag}-boss@k-itam.local`
     const old = await auth.api.signInEmail({ body: { email, password: 'old-password-123456' } }).then(() => 'in', () => 'refused')
     expect(old).toBe('refused')
     const fresh = await auth.api.signInEmail({ body: { email, password: r.password } })
@@ -366,13 +366,13 @@ describe('비밀번호 비상 명령 — 서버에서 임시 비밀번호(R-22)'
   })
 
   it('없는 계정 · 막힌 계정 · 비밀번호 없는 계정은 아무것도 바꾸지 않는다', async () => {
-    expect(await resetPasswordFromShell(`${tag}-ghost@asset-ledger.local`)).toEqual({ result: 'NO_USER' })
-    await login(uid('sso'), `${tag}-sso@asset-ledger.local`)
-    expect(await resetPasswordFromShell(`${tag}-sso@asset-ledger.local`)).toEqual({ result: 'NO_PASSWORD' })
-    await login(uid('gone'), `${tag}-gone@asset-ledger.local`, 'ADMIN', 'gone-password-123456')
+    expect(await resetPasswordFromShell(`${tag}-ghost@k-itam.local`)).toEqual({ result: 'NO_USER' })
+    await login(uid('sso'), `${tag}-sso@k-itam.local`)
+    expect(await resetPasswordFromShell(`${tag}-sso@k-itam.local`)).toEqual({ result: 'NO_PASSWORD' })
+    await login(uid('gone'), `${tag}-gone@k-itam.local`, 'ADMIN', 'gone-password-123456')
     await prisma.loginLock.create({ data: { userId: uid('gone'), reason: 'PERSON_LEFT' } })
     const before = await credHash(uid('gone'))
-    expect(await resetPasswordFromShell(`${tag}-gone@asset-ledger.local`)).toEqual({ result: 'LOCKED' })
+    expect(await resetPasswordFromShell(`${tag}-gone@k-itam.local`)).toEqual({ result: 'LOCKED' })
     expect(await credHash(uid('gone'))).toBe(before)
     expect(await prisma.changeLog.count({ where: { type: 'PASSWORD_RESET' } })).toBe(0)
   })
