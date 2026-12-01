@@ -15,7 +15,7 @@ import { securityGrade } from '@/core/domain/security-grade'
 import { GradeTag } from '@/core/ui/grade-tag'
 import { listAssignablePeople } from '@/modules/directory/reads'
 import { getAsset, listAssetManagerCandidates } from '../service'
-import { ciaSourceText, dayClass, dayText, daysUntil } from '../rules'
+import { ciaSourceText, dayClass, daysLeftText, daysUntil } from '../rules'
 import { ko } from '../locales/ko'
 import { AssetActions } from './asset-actions'
 import { AttachmentPanel } from './attachment-panel'
@@ -208,14 +208,14 @@ export default async function AssetDetailPage(props: {
   )
 }
 
-/** 만료일 한 칸. 날짜 아래에 D-day 를 작게 붙인다. */
+/** 만료일 한 칸. 날짜 아래에 남은 날("만료 31일 전", 13-104)을 작게 붙인다. */
 function DayCell({ day, past }: { day: string | null; past: string }) {
   if (!day) return <>—</>
   const d = daysUntil(day)
   return (
     <>
       {showDate(day)}
-      <small className={`dday ${dayClass(d)}`}>{dayText(d, past)}</small>
+      <small className={`dday ${dayClass(d)}`}>{daysLeftText(ko.dayEvent.expire, d, past)}</small>
     </>
   )
 }

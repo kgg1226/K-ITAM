@@ -4,7 +4,7 @@ import {
   canDeleteSoftware, canManageAccount, canManageCost, canReadAllAccounts, canReadChangeLog, canSeeCost, canSeeField,
 } from '@/core/domain/auth/policy'
 import { LinkTabs, type LinkTab } from '@/core/ui/tabs'
-import { dayClass, dayText, kstToday } from '@/core/domain/day'
+import { dayClass, daysLeftText, kstToday } from '@/core/domain/day'
 import { pageParam, pageRange } from '@/core/domain/page-range'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { showDate } from '@/core/ui/date'
@@ -207,7 +207,7 @@ export default async function SoftwareDetailPage(props: {
                     <span className="num">{showDate(cost.renewOn)}</span>
                     {cost.renewDays !== null && (
                       <span className={`dday ${dayClass(cost.renewDays)}`}>
-                        {cost.renewDays < 0 ? `${ko.overdue} ${-cost.renewDays}${ko.daysUnit}` : dayText(cost.renewDays)}
+                        {daysLeftText(ko.dayEvent.renew, cost.renewDays)}
                       </span>
                     )}
                   </>

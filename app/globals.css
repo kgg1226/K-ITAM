@@ -773,6 +773,20 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .today-card--warn { background: var(--amberF); border-color: var(--amberB); }
 .today-card--warn .today-card__label, .today-card--warn .today-card__num, .today-card--warn .today-card__sub { color: var(--amber); }
 
+/* 카드 줄(screens.md "대시보드" 카드 줄, 03-decisions 13-102, 기준 그림 U3) — 오늘 할 일 아래 카드 넷. 한 조각이 카드 여럿을 그리므로
+   조각 상자는 칸을 만들지 않는다(display: contents — 카드가 곧 격자의 칸). 넓으면 넷, 좁으면 둘 · 하나 */
+.dash__figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; margin: 0 0 20px; }
+.dash__figures > .panel { display: contents; }
+.figure-card {
+  min-width: 0; padding: 18px 20px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.figure-card__label { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--tx2); }
+.figure-card__num { font-family: var(--mono); font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; overflow-wrap: anywhere; }
+.figure-card__num a { color: var(--tx); text-decoration: none; }
+.figure-card__num a:hover { text-decoration: underline; }
+.figure-card__line { margin: 0; font-size: 12px; color: var(--tx3); overflow-wrap: anywhere; }
+
 /* 곧 만료 · 최근 변경(screens.md "대시보드", 시안 Main.png, 단계 U-7b) — 오늘 할 일과 비용 카드 사이에 두 칸 */
 .dash__soon { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 16px; margin: 0 0 20px; }
 .dash__soon > .panel { margin: 0; min-width: 0; }
@@ -788,7 +802,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 }
 /* 날짜(10자) · D-day 칸은 폭을 고정하고, 남는 폭은 대상 이름이 쓴다 — 좁은 화면에서 날짜가 잘리지 않게 */
 .soon-card__table th:nth-child(2) { width: 104px; }
-.soon-card__table th:last-child { width: 64px; }
+/* 남은 날 "갱신 30일 전" · "만료 30일 지남"(03-decisions 13-104) — 예전 "D-30" 보다 길다 */
+.soon-card__table th:last-child { width: 108px; }
 .soon-card__table td {
   padding: 10px; border-bottom: 1px solid var(--bd); font-size: 12.5px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -827,6 +842,17 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .cost-card__sub.is-down { color: var(--green); }
 .cost-card__split { display: grid; grid-template-columns: 200px 1fr; gap: 24px; align-items: center; }
 .cost-card__note, .cost-card__empty { margin: 14px 0 0; font-size: 12px; color: var(--tx3); }
+/* 이번 달에 셀 비용 표(03-decisions 13-105, 기준 그림 U3 ③) — 좁은 화면에서는 이 칸 안에서만 가로로 민다(초점 · 이름, Modern Web Guidance) */
+.month-share { margin: 20px 0 0; padding: 16px 0 0; border-top: 1px solid var(--bd); }
+.month-share__title { margin: 0 0 10px; font-size: 14px; font-weight: 650; color: var(--tx); }
+.month-share__scroll { overflow-x: auto; }
+.month-share__table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.month-share__table th, .month-share__table td { padding: 9px 10px; border-bottom: 1px solid var(--bd); text-align: left; white-space: nowrap; }
+.month-share__table thead th { font-size: 11.5px; font-weight: 600; color: var(--tx3); border-bottom-color: var(--bd2); }
+.month-share__table tbody th { font-weight: 500; color: var(--tx); }
+.month-share__table .num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.month-share__table .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.month-share__more, .month-share__sum { margin: 10px 0 0; font-size: 12px; color: var(--tx3); }
 .cost-donut { width: 200px; height: 200px; border-radius: 50%; display: grid; place-items: center; }
 .cost-donut__hole {
   width: 128px; height: 128px; border-radius: 50%; background: var(--bg);

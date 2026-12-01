@@ -169,7 +169,7 @@
 | | 접근자 명단 `shared.access` | 숨김 | 보임 | software | account |
 | 임직원 | 이메일 `person.email` (개인정보) — 숨기면 자산 상세 최근 이력의 수행자 · 소프트웨어 상세 계정 표의 사용자에 이름만 적는다 | 숨김 | 보임 | directory | directory |
 | | 직무 · 보안 등급 `person.job` — 숨기면 소프트웨어 상세 계정 표의 직무 칸이 "—"(2026-11-29, 03-decisions 13-36) | 숨김 | 보임 | job_grade | directory |
-| 대시보드 | 소프트웨어 비용 `cost.dashSoftware` — 조직 화면의 비용 조각도 따른다 | 숨김 | 숨김 | cost | cost |
+| 대시보드 | 소프트웨어 비용 `cost.dashSoftware` — 조직 화면의 비용 조각, 카드 줄의 "소프트웨어 월 환산" · "소프트웨어 연 비용"(2026-12-01, 13-102)도 따른다. 카드 줄의 "90일 안 계약 갱신" 은 계약을 읽으므로 `cost` 조회까지, 카드 아래 "이번 달에 셀 비용" 표는 계약 금액을 보이므로 `cost.amount` 도 보일 때만 | 숨김 | 숨김 | cost | cost |
 | | 하드웨어 비용 `cost.dashHardware` — 끄면 교체 예정 줄을 포함한 카드 전체를 그리지 않는다 | 숨김 | 숨김 | cost | cost |
 | | 교체 예정 금액 `cost.replacement` — 하드웨어 비용 카드 안의 한 줄 | 숨김 | 숨김 | cost | cost |
 
