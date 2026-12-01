@@ -52,7 +52,10 @@ test('두 "김지원" — 고르기 칸 · 목록 열 · 상세 머리 · 전체
   await page.goto(`/ko/assets/${asset.id}`)
   await page.getByRole('button', { name: '할당', exact: true }).click()
   const options = page.locator('select option').filter({ hasText: name })
-  await expect(options).toHaveText([`${name} (E2E 개발팀 ${tag} · 선임)`, `${name} (E2E 운영팀 ${tag})`])
+  // 같은 이름 둘의 순서는 정해지지 않는다(이름 순) — 글자만 견준다
+  await expect(options).toHaveCount(2)
+  expect((await options.allTextContents()).map((t) => t.trim()).sort())
+    .toEqual([`${name} (E2E 개발팀 ${tag} · 선임)`, `${name} (E2E 운영팀 ${tag})`].sort())
 
   // 자산 목록 — 같은 이름인 사용자에게만 이름 옆 "조직 · 직책"(13-135). 조직 이름은 조직 화면 링크
   const assigned = await page.request.post(`/api/lifecycle/assets/${asset.id}/action`, { data: { action: 'ASSIGN', holderId: b.id } })
@@ -66,7 +69,8 @@ test('두 "김지원" — 고르기 칸 · 목록 열 · 상세 머리 · 전체
   await page.goto('/ko/assets')
   const search = page.getByRole('combobox').first()
   await search.fill(name)
-  const hits = page.getByRole('option').filter({ hasText: name })
+  // 검색 팝업의 "사람" 묶음만 본다 — 이 화면의 사용자 고르기 칸(<select>)과 자산 묶음(보조 줄에 사용자 이름)도 같은 이름을 가진다
+  const hits = page.getByRole('listbox').getByRole('region', { name: '사람' }).getByRole('option').filter({ hasText: name })
   await expect(hits).toHaveCount(2)
   await expect(hits.filter({ hasText: '선임' })).toContainText(`E2E 개발팀 ${tag} · 선임`)
   expect(errors).toEqual([])
