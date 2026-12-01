@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ISSUE_URL_MAX, bundleSearchWords, cleanScreenPath, isBundleNumber, issueBody, issueLabels, issueNewUrl, issueNumberOf, issueTitle, isRepo,
-  parseIssueUrl, repoStateOf, securityReportUrl, stageOf, withBundleLine,
+  DEFAULT_FEEDBACK_REPO, ISSUE_URL_MAX, bundleSearchWords, cleanScreenPath, isBundleNumber, isLedgerIssue, issueBody, issueKindOf, issueLabels,
+  issueNewUrl, issueNumberOf, issueTitle, isRepo, kindLabelOf, parseIssueUrl, repoStateOf, securityReportUrl, stageOf, withBundleLine,
 } from '../rules'
 
 describe('의견의 순수 규칙(03-flows 24, 03-decisions 13-71)', () => {
@@ -16,14 +16,30 @@ describe('의견의 순수 규칙(03-flows 24, 03-decisions 13-71)', () => {
     expect(cleanScreenPath(`/ko/${'a'.repeat(300)}`)!.length).toBe(200)
   })
 
-  it('제목 · 본문 — 정해진 칸 순서, 빈 칸은 뺀다, 직무가 없으면 "직무 없음"', () => {
-    expect(issueTitle(23, '월 환산이 ₩0')).toBe('[의견 #23] 월 환산이 ₩0')
-    expect(issueBody({ no: 23, screenPath: '/dashboard', happened: '₩0 입니다.', expected: '이번 달 비용이 나와야 합니다.', writerJob: '인사 담당' })).toBe(
-      '## 화면\n/dashboard\n\n## 무엇이 일어났는지\n₩0 입니다.\n\n## 어떻게 되어야 하는지\n이번 달 비용이 나와야 합니다.\n\n— 원장 의견 #23 · 적은 사람 직무: 인사 담당',
+  it('제목 · 본문 — 공개 제보 이슈의 표지(13-138): [의견] · 종류 줄 · 정해진 칸 순서 · 빈 칸은 뺀다 · 끝 줄 K-ITAM 판, 의견 번호 · 직무는 없다', () => {
+    expect(issueTitle('월 환산이 ₩0')).toBe('[의견] 월 환산이 ₩0')
+    expect(issueBody({ kind: 'BUG', screenPath: '/dashboard', happened: '₩0 입니다.', expected: '이번 달 비용이 나와야 합니다.', version: '0.1.0' })).toBe(
+      '## 종류\n버그\n\n## 화면\n/dashboard\n\n## 무엇이 일어났는지\n₩0 입니다.\n\n## 어떻게 되어야 하는지\n이번 달 비용이 나와야 합니다.\n\n— K-ITAM 판 v0.1.0',
     )
-    expect(issueBody({ no: 1, screenPath: null, happened: 'x', expected: '  ', writerJob: null })).toBe(
-      '## 무엇이 일어났는지\nx\n\n— 원장 의견 #1 · 적은 사람 직무: 직무 없음',
+    expect(issueBody({ kind: 'FEATURE', screenPath: null, happened: 'x', expected: '  ', version: '1.2.3' })).toBe(
+      '## 종류\n기능 요청\n\n## 무엇이 일어났는지\nx\n\n— K-ITAM 판 v1.2.3',
     )
+  })
+
+  it('설치본에서 온 제보 · 종류 줄(13-140) — 정해진 셋과 정확히 맞을 때만, 그 밖의 글은 라벨이 되지 않는다', () => {
+    const body = issueBody({ kind: 'DEFECT', screenPath: null, happened: 'x', expected: null, version: '0.1.0' })
+    expect(isLedgerIssue('[의견] 제목', body)).toBe(true)
+    expect(isLedgerIssue('[의견] 제목', `${body}\n\n묶음: #12`)).toBe(true)
+    expect(isLedgerIssue('제목', body)).toBe(false)
+    expect(isLedgerIssue('[의견] 제목', `${body}\n덧붙인 줄`)).toBe(false)
+    expect(isLedgerIssue('[의견] 제목', '— K-ITAM 판 v0.1')).toBe(false)
+    expect(issueKindOf(body)).toBe('DEFECT')
+    // 이슈 양식은 ### 머리와 빈 줄
+    expect(issueKindOf('### 종류\n\n기능 요청\n\n### 화면\n\n_No response_')).toBe('FEATURE')
+    for (const bad of ['## 종류\n보안', '## 종류\nbug', '## 종류\n버그 — 급함', '## 종류\n관리자 권한', '종류: 버그', '## 화면\n버그']) {
+      expect(issueKindOf(bad), bad).toBeNull()
+    }
+    expect(kindLabelOf('BUG')).toBe('bug')
   })
 
   it('라벨 — from-ledger + 종류, 보안은 없음', () => {
@@ -42,12 +58,14 @@ describe('의견의 순수 규칙(03-flows 24, 03-decisions 13-71)', () => {
   })
 
   it('새 이슈 주소 — 값을 모두 싸서 줄바꿈 · & · # 이 주소를 깨지 않는다', () => {
-    const url = issueNewUrl('o/n', { title: '[의견 #2] a&b', body: '## 화면\n/x#y', labels: ['from-ledger', 'bug'] })
+    const url = issueNewUrl('o/n', { title: '[의견] a&b&labels=x', body: '## 화면\n/x#y' })
     expect(url.startsWith('https://github.com/o/n/issues/new?')).toBe(true)
     const q = new URL(url).searchParams
-    expect(q.get('title')).toBe('[의견 #2] a&b')
+    expect(q.get('title')).toBe('[의견] a&b&labels=x')
     expect(q.get('body')).toBe('## 화면\n/x#y')
-    expect(q.get('labels')).toBe('from-ledger,bug')
+    // 라벨 권한 없는 사람이 열면 GitHub 가 404 를 낸다 — labels= 를 싣지 않는다(13-140)
+    expect(q.has('labels')).toBe(false)
+    expect([...q.keys()]).toEqual(['title', 'body'])
     expect(ISSUE_URL_MAX).toBe(8000)
   })
 
@@ -64,11 +82,12 @@ describe('의견의 순수 규칙(03-flows 24, 03-decisions 13-71)', () => {
 })
 
 describe('제보 저장소 · 묶음(03-decisions 13-129 ~ 13-131 · 리뷰 R-55)', () => {
-  it('FEEDBACK_REPO — off 는 꺼 둠(대소문자 무시), 비면 비었음, 꼴이 틀리면 틀림, owner/name 이면 준비됨', () => {
+  it('FEEDBACK_REPO — off 는 꺼 둠(대소문자 무시), 비면 기본 제보 저장소(13-137), 꼴이 틀리면 틀림, owner/name 이면 그 저장소', () => {
     expect(repoStateOf('off')).toEqual({ state: 'OFF', repo: null })
     expect(repoStateOf(' OFF ')).toEqual({ state: 'OFF', repo: null })
-    expect(repoStateOf('')).toEqual({ state: 'MISSING', repo: null })
-    expect(repoStateOf(undefined)).toEqual({ state: 'MISSING', repo: null })
+    expect(DEFAULT_FEEDBACK_REPO).toBe('kgg1226/K-ITAM-feedback')
+    expect(repoStateOf('')).toEqual({ state: 'READY', repo: 'kgg1226/K-ITAM-feedback' })
+    expect(repoStateOf(undefined)).toEqual({ state: 'READY', repo: 'kgg1226/K-ITAM-feedback' })
     expect(repoStateOf('not a repo')).toEqual({ state: 'INVALID', repo: null })
     expect(repoStateOf('https://github.com/a/b')).toEqual({ state: 'INVALID', repo: null })
     expect(repoStateOf(' example-owner/example-repo ')).toEqual({ state: 'READY', repo: 'example-owner/example-repo' })

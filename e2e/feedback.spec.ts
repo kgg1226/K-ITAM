@@ -119,10 +119,12 @@ test('Git 작업 — 서버가 거른 미리보기("n곳을 가렸습니다"), �
   const preview = page.locator('.fb-preview')
   await expect(preview.getByRole('heading')).toHaveText('공개 저장소에 그대로 올라갑니다 — 올리기 전에 여기서 고치십시오')
   const title = preview.getByRole('textbox', { name: '이슈 제목' })
-  await expect(title).toHaveValue(/^\[의견 #\d+\] E2E 버그 .+ — \[이름\] 계정$/)
+  // 공개 제보 이슈의 표지(13-138) — [의견] · 종류 줄 · 끝 줄 K-ITAM 판, 의견 번호 · 직무 없음
+  await expect(title).toHaveValue(/^\[의견\] E2E 버그 .+ — \[이름\] 계정$/)
   const body = preview.getByRole('textbox', { name: '이슈 본문' })
-  await expect(body).toHaveValue(/## 화면\n\/costs\n\n## 무엇이 일어났는지\n연락은 \[이메일\] 로 주십시오\./)
-  await expect(body).toHaveValue(/— 원장 의견 #\d+ · 적은 사람 직무: /)
+  await expect(body).toHaveValue(/^## 종류\n버그\n\n## 화면\n\/costs\n\n## 무엇이 일어났는지\n연락은 \[이메일\] 로 주십시오\./)
+  await expect(body).toHaveValue(/\n\n— K-ITAM 판 v\d+\.\d+\.\d+$/)
+  await expect(body).not.toHaveValue(/직무|의견 #/)
   await expect(preview).toContainText('2곳을 가렸습니다.')
   await expect(preview.locator('.tag')).toHaveText(['from-ledger', 'bug'])
 
@@ -131,9 +133,10 @@ test('Git 작업 — 서버가 거른 미리보기("n곳을 가렸습니다"), �
   const [popup] = await Promise.all([page.waitForEvent('popup'), preview.getByRole('button', { name: /확인하고 GitHub 열기/ }).click()])
   const u = new URL(popup.url())
   expect(`${u.origin}${u.pathname}`).toBe(`https://github.com/${REPO}/issues/new`)
-  expect(u.searchParams.get('title')).toMatch(/^\[의견 #\d+\] E2E 버그/)
+  expect(u.searchParams.get('title')).toMatch(/^\[의견\] E2E 버그/)
   expect(u.searchParams.get('body')).not.toContain('admin@asset-ledger.local')
-  expect(u.searchParams.get('labels')).toBe('from-ledger,bug')
+  // 라벨 권한 없는 사람이 열면 GitHub 가 404 를 낸다 — 라벨은 제보 저장소의 작업이 붙인다(13-140)
+  expect(u.searchParams.has('labels')).toBe(false)
   await popup.close()
 
   const row = page.locator('.fb-table tbody tr').filter({ hasText: `E2E 버그 ${tag}` })

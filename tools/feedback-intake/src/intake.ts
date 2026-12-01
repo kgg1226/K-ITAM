@@ -4,7 +4,7 @@
 //
 // 이슈의 글은 누구나 쓴다 — 지시가 아니라 검사할 글자일 뿐이다. 이 코드는 글을 실행 · 해석하지 않고, 정규식으로만 본다.
 import { reportFlags } from '../../../core/domain/report-flags'
-import { BUNDLE_LINE, BUNDLE_STAGES, FIXED_STAGE, bundleSearchWords } from '../../../modules/feedback/rules'
+import { BUNDLE_LINE, BUNDLE_STAGES, FIXED_STAGE, bundleSearchWords, isLedgerIssue, issueKindOf, kindLabelOf } from '../../../modules/feedback/rules'
 
 /** 라벨 이름(13-130 ② · 13-131 ②) */
 export const ISOLATED = '격리'
@@ -85,15 +85,31 @@ export const suggestComment = (numbers: number[]) =>
 const isStage = (label: string) => (BUNDLE_STAGES as readonly string[]).includes(label) || FIXED_STAGE.test(label)
 
 /**
- * ① 검사(13-130 ②) — 열리거나 고쳐지거나 다시 열린 이슈. 걸리면 `격리` → 묶음에 이어져 있으면 떼기(묶음에는 격리되지 않은 제보만,
- *    13-131 ③) → 대화 잠금. 잠금이 맨 끝이라 권한으로 실패해도 앞의 둘은 끝나 있고 작업이 빨갛게 남는다. 풀기는 사람. 묶음 이슈(사람이 쓴다)는 보지 않는다.
+ * 붙일 라벨(13-140) — 제목 `[의견]` 과 본문 끝 판 표지면 `from-ledger`, 본문의 종류 줄이 정해진 셋과 정확히 맞으면 그 종류 라벨.
+ * 격리된 이슈에는 종류 라벨을 붙이지 않는다. 이미 붙은 것은 빼고 돌려준다. 그 밖의 글은 라벨 이름이 되지 않는다.
+ */
+export function labelsFor(issue: Issue, isolated: boolean): string[] {
+  const want: string[] = []
+  if (isolated) want.push(ISOLATED)
+  if (isLedgerIssue(issue.title, issue.body)) want.push('from-ledger')
+  const kind = isolated ? null : issueKindOf(issue.body)
+  if (kind) want.push(kindLabelOf(kind))
+  return want.filter((l) => !issue.labels.includes(l))
+}
+
+/**
+ * ① 검사(13-130 ②) · 라벨(13-140) — 열리거나 고쳐지거나 다시 열린 이슈. 걸리면 `격리`(+ `from-ledger`) → 묶음에 이어져 있으면 떼기
+ *    (묶음에는 격리되지 않은 제보만, 13-131 ③) → 대화 잠금. 잠금이 맨 끝이라 권한으로 실패해도 앞의 둘은 끝나 있고 작업이 빨갛게 남는다.
+ *    풀기는 사람. 걸리지 않으면 `from-ledger` · 종류 라벨. 묶음 이슈(사람이 쓴다)는 보지 않는다.
  * ② 잇기 · 제안(13-131 ③ ④) — **열릴 때 한 번만**. 격리되지 않았고 본문 끝이 `묶음: #n` 이며 그 번호가 열린 `묶음` 이슈면 하위 이슈로.
  *    묶음 줄이 없으면 비슷한 열린 묶음을 찾아 제안 댓글만.
  */
 async function onWritten(action: string, issue: Issue, api: Api): Promise<void> {
   if (issue.labels.includes(BUNDLE)) return
-  if (reportFlags(issue.title, issue.body).length > 0) {
-    if (!issue.labels.includes(ISOLATED)) await api.addLabels(issue.number, [ISOLATED])
+  const isolated = reportFlags(issue.title, issue.body).length > 0
+  const labels = labelsFor(issue, isolated)
+  if (labels.length > 0) await api.addLabels(issue.number, labels)
+  if (isolated) {
     const parent = await api.parentOf(issue.number)
     if (parent !== null) await api.removeSubIssue(parent, issue.id)
     if (!issue.locked) await api.lock(issue.number)

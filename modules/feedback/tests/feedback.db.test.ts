@@ -12,6 +12,7 @@ import {
   updateFeedbackIssue, updateFeedbackStatus,
 } from '../service'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
+import { APP_VERSION } from '@/core/infra/app-version'
 
 const tag = `r46-${Date.now().toString(36)}`
 const admin: Ctx = asCtx(`${tag}-ad`, OLD_ADMIN)
@@ -165,34 +166,39 @@ describe('Git 작업 — 서버가 거른다(13-111)', () => {
     return { w, f, assetNo }
   }
 
-  it('미리보기 — 이름 · 자산번호 · 시리얼 · 이메일을 가리고 가린 곳의 수만 준다 · 적은 사람의 이름은 받는 자리가 없다', async () => {
+  it('미리보기 — 이름 · 자산번호 · 시리얼 · 이메일을 가리고 가린 곳의 수만 준다 · 적은 사람의 이름 · 직무 · 의견 번호는 공개 이슈에 없다(13-138)', async () => {
     const { f, assetNo } = await world()
     const p = await getFeedbackIssuePreview(su, f.id)
-    expect(p.title).toBe(`[의견 #${f.no}] [이름] 노트북이 안 켜집니다`)
+    expect(p.title).toBe('[의견] [이름] 노트북이 안 켜집니다')
     expect(p.body).toBe([
+      '## 종류\n버그',
       '## 화면\n/dashboard',
       '## 무엇이 일어났는지\n[자산번호](시리얼 [시리얼])이 안 켜집니다. 연락은 [이메일] 으로.',
       '## 어떻게 되어야 하는지\n[이름] 님께 전달해 주십시오.',
-      `— 원장 의견 #${f.no} · 적은 사람 직무: 인사 담당 ${tag}`,
+      `— K-ITAM 판 v${APP_VERSION}`,
     ].join('\n\n'))
+    expect(JSON.stringify(p)).not.toContain(`인사 담당 ${tag}`)
+    expect(JSON.stringify(p)).not.toContain(`#${f.no}`)
     expect(p.hidden).toBe(5)
     expect(p.labels).toEqual(['from-ledger', 'bug'])
     for (const leak of ['한지우', '최고관', assetNo, 'C02XK1ABCD', 'example.com']) expect(JSON.stringify(p)).not.toContain(leak)
-    // 비슷한 묶음(13-131 ③, 리뷰 R-55)이 한 칸 더 — 저장소 설정이 없으면 찾지 않아 빈 목록이다
+    // 비슷한 묶음(13-131 ③, 리뷰 R-55)이 한 칸 더 — 가짜 GitHub 의 빈 검색이라 빈 목록이다
     expect(Object.keys(p).sort()).toEqual(['body', 'bundles', 'hidden', 'labels', 'title'])
   })
 
-  it('확인 — 저장소 설정이 없으면 막는다 · 고친 글도 다시 거르고 [의견 #n] 을 되붙인다 · 상태가 Git 작업 등록', async () => {
+  it('확인 — 저장소 꼴이 틀리면 막는다 · 비면 기본 제보 저장소(13-137) · 고친 글도 다시 거르고 [의견] 을 되붙인다 · labels= 없음(13-140) · 상태가 Git 작업 등록', async () => {
     const { f } = await world()
-    delete process.env.FEEDBACK_REPO
+    process.env.FEEDBACK_REPO = 'not a repo'
     await expect(registerFeedbackIssue(su, { id: f.id, version: 0, title: 'x', body: 'y' })).rejects.toThrow(Invalid)
+    delete process.env.FEEDBACK_REPO
+    expect((await getFeedbackInbox(su)).repoState).toBe('READY')
     process.env.FEEDBACK_REPO = REPO
     const r = await registerFeedbackIssue(su, { id: f.id, version: 0, title: '노트북 문제 — 한지우', body: '최고관 님이 보셨습니다' })
     const u = new URL(r.url)
     expect(`${u.origin}${u.pathname}`).toBe(`https://github.com/${REPO}/issues/new`)
-    expect(u.searchParams.get('title')).toBe(`[의견 #${f.no}] 노트북 문제 — [이름]`)
+    expect(u.searchParams.get('title')).toBe('[의견] 노트북 문제 — [이름]')
     expect(u.searchParams.get('body')).toBe('[이름] 님이 보셨습니다')
-    expect(u.searchParams.get('labels')).toBe('from-ledger,bug')
+    expect(u.searchParams.has('labels')).toBe(false)
     expect(r.hidden).toBe(2)
     expect(await prisma.feedback.findUniqueOrThrow({ where: { id: f.id }, select: { status: true, version: true } })).toEqual({ status: 'GIT_REGISTERED', version: 1 })
     expect((await inboxOf(`${tag}-w`)).map((x) => x.notification.title)).toEqual([`의견 #${f.no} — 상태: Git 작업 등록`])
@@ -222,8 +228,9 @@ describe('제보 저장소 · 격리 · 묶음(03-decisions 13-129 ~ 13-131 · �
     await expect(updateFeedbackIssue(su, { id, version: 0, issueUrl: `https://github.com/${REPO}/issues/1` })).rejects.toThrow(/꺼 두었습니다/)
     process.env.FEEDBACK_REPO = 'not a repo'
     expect((await getFeedbackInbox(su)).repoState).toBe('INVALID')
+    // 비면 기본 제보 저장소(13-137)
     delete process.env.FEEDBACK_REPO
-    expect((await getFeedbackInbox(su)).repoState).toBe('MISSING')
+    expect(await getFeedbackInbox(su)).toMatchObject({ repoReady: true, repoState: 'READY' })
     expect(github).toEqual([])
   })
 
@@ -249,7 +256,7 @@ describe('제보 저장소 · 격리 · 묶음(03-decisions 13-129 ~ 13-131 · �
     const f = await send(asUser(`${tag}-w`))
     const p = await getFeedbackIssuePreview(su, f.id)
     expect(p.bundles).toEqual([])
-    expect(p.title).toBe(`[의견 #${f.no}] 대시보드 월 환산이 ₩0`)
+    expect(p.title).toBe('[의견] 대시보드 월 환산이 ₩0')
   })
 
   it('확인 — 고른 묶음은 본문 끝 "묶음: #n" 한 줄, 다시 고르면 바뀌고, 번호가 이상하면 막는다', async () => {
@@ -263,9 +270,11 @@ describe('제보 저장소 · 격리 · 묶음(03-decisions 13-129 ~ 13-131 · �
     await expect(registerFeedbackIssue(su, { id: f.id, version: 2, title: 'x', body: 'y', bundle: 1.5 })).rejects.toThrow(Invalid)
   })
 
-  it('보안 의견 — 비공개 취약점 신고 주소는 저장소가 준비됐을 때만, 글을 싣지 않는다 · 다른 의견에는 없다', async () => {
+  it('보안 의견 — 비공개 취약점 신고 주소는 저장소가 준비됐을 때만(비면 기본 제보 저장소), 글을 싣지 않는다 · 다른 의견에는 없다', async () => {
     const sec = await send(asUser(`${tag}-w`), { kind: 'SECURITY', title: '권한 없이 남의 계정이 보입니다', happened: '한지우 계정으로 다른 사람 화면이 보입니다' })
     delete process.env.FEEDBACK_REPO
+    expect((await getFeedback(su, sec.id)).securityReportUrl).toBe('https://github.com/kgg1226/K-ITAM-feedback/security/advisories/new')
+    process.env.FEEDBACK_REPO = 'not a repo'
     expect((await getFeedback(su, sec.id)).securityReportUrl).toBeNull()
     process.env.FEEDBACK_REPO = 'off'
     expect((await getFeedback(su, sec.id)).securityReportUrl).toBeNull()
