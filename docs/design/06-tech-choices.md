@@ -145,6 +145,7 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 | `tests/app/demo.db.test.ts` | 시드를 따로 띄워 `DEMO_MODE` 가드가 멈추는지 본다 |
 | `tests/schema/constraints.db.test.ts` | Prisma 를 거치지 않는 SQL 로 DB 제약(CHECK)을 시험한다 |
 | `modules/cost/tests/plan-cost.db.test.ts` | 마이그레이션의 데이터 SQL 을 그대로 다시 돌린다 |
+| `tests/arch/supply-chain.test.ts` | 이 가드 자신 — 찾을 글자를 적어 두고, 가짜 파일로 잡히는지 시험한다 |
 | `.claude/skills/security-audit/validate-findings.test.cjs` | 개발 도구 security-audit(아래)의 자체 시험 |
 | `.claude/skills/security-audit/validate-coverage-ledger.test.cjs` | 개발 도구 security-audit(아래)의 자체 시험 |
 
