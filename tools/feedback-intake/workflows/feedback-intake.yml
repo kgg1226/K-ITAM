@@ -1,0 +1,28 @@
+# 제보 저장소의 작업(03-decisions 13-130 ② · 13-131 · 리뷰 R-55) — K-ITAM 저장소의 tools/feedback-intake 에서 옮겨 넣는다.
+# 쓰기 권한은 issues: write 하나다. 저장소를 체크아웃하지 않는다(제3자 Action 없음) — 이 커밋의 intake.cjs 한 파일을
+# 공개 주소에서 받아 돈다. 이슈의 글은 셸에 넣지 않는다(이벤트 파일을 스크립트가 읽는다).
+name: feedback-intake
+
+on:
+  issues:
+    types: [opened, edited, reopened, labeled, closed]
+  workflow_dispatch: {}
+
+permissions:
+  issues: write
+
+concurrency:
+  group: feedback-intake-${{ github.event.issue.number || 'dispatch' }}
+  cancel-in-progress: false
+
+jobs:
+  intake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 검사 스크립트 받기(이 커밋 고정)
+        run: curl -fsSL --retry 2 "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/.github/feedback-intake/intake.cjs" -o "${RUNNER_TEMP}/intake.cjs"
+      - name: 검사 · 묶음
+        run: node "${RUNNER_TEMP}/intake.cjs"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
