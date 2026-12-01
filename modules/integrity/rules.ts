@@ -169,7 +169,8 @@ export function readHeader(cells: string[]): Header | { error: string } {
   for (const n of names) {
     if (seen.has(n)) return { error: `머리글에 "${n}" 열이 두 번 있습니다.` }
     seen.add(n)
-    const col = n in COLUMNS ? (n as keyof typeof COLUMNS) : OLD_COLUMNS[n]
+    // 자기 열쇠만 본다(`Object.hasOwn`) — `in` 은 "toString" · "constructor" 같은 머리를 물려받은 열쇠로 알아본다
+    const col = Object.hasOwn(COLUMNS, n) ? (n as keyof typeof COLUMNS) : Object.hasOwn(OLD_COLUMNS, n) ? OLD_COLUMNS[n] : undefined
     if (col) {
       const field = COLUMNS[col]
       const prev = byField.get(field)
@@ -180,7 +181,7 @@ export function readHeader(cells: string[]): Header | { error: string } {
     else if (n.startsWith(ATTR_PREFIX) && n.length > ATTR_PREFIX.length) out.cols.push({ attr: n.slice(ATTR_PREFIX.length).trim() })
     else {
       out.cols.push(null)
-      if (n in IGNORED_COLUMNS) out.ignored.push(n)
+      if (Object.hasOwn(IGNORED_COLUMNS, n)) out.ignored.push(n)
       else if (n) out.unknown.push(n)
     }
   }
