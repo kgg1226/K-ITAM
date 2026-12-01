@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 import {
-  DEFAULT_FEEDBACK_REPO, ISSUE_URL_MAX, compareVersions, fixedVersionOf, bundleSearchWords, cleanScreenPath, isBundleNumber, isLedgerIssue, issueBody, issueKindOf, issueLabels,
+  DEFAULT_FEEDBACK_REPO, ID_ROUTE_PARENTS, ID_ROUTE_STATIC, ISSUE_URL_MAX, compareVersions, guideRepo, fixedVersionOf, bundleSearchWords, cleanScreenPath, isBundleNumber, isLedgerIssue, issueBody, issueKindOf, issueLabels,
   issueNewUrl, issueNumberOf, issueTitle, isRepo, kindLabelOf, parseIssueUrl, repoStateOf, securityReportUrl, stageOf, withBundleLine,
 } from '../rules'
 import { ko } from '../locales/ko'
@@ -9,12 +11,55 @@ describe('의견의 순수 규칙(03-flows 24, 03-decisions 13-71)', () => {
   it('화면 경로 — 언어 앞머리 · 질의 문자열 · # 뒤를 떼고, 앱 안 경로가 아니면 버린다', () => {
     expect(cleanScreenPath('/ko/dashboard')).toBe('/dashboard')
     expect(cleanScreenPath('/ko')).toBe('/')
-    expect(cleanScreenPath('/ko/people/3f1c?status=LEFT&q=김민수#top')).toBe('/people/3f1c')
+    // 상세 화면의 ID 자리는 :id(13-145, 리뷰 R-60) — 예전 기대값은 '/people/3f1c' 였다
+    expect(cleanScreenPath('/ko/people/3f1c?status=LEFT&q=김민수#top')).toBe('/people/:id')
     expect(cleanScreenPath('https://evil.example/ko')).toBeNull()
     expect(cleanScreenPath('//evil.example/x')).toBeNull()
     expect(cleanScreenPath('/ko/a b')).toBeNull()
     expect(cleanScreenPath('  ')).toBeNull()
     expect(cleanScreenPath(`/ko/${'a'.repeat(300)}`)!.length).toBe(200)
+  })
+
+  it('화면 경로의 ID 자리(13-145, 리뷰 R-60) — 상세 화면의 ID 는 :id, new 와 다른 화면은 그대로, 두 번 거쳐도 같다', () => {
+    expect(cleanScreenPath('/ko/assets/abc123?x=1#y')).toBe('/assets/:id')
+    expect(cleanScreenPath('/assets/abc/edit')).toBe('/assets/:id/edit')
+    expect(cleanScreenPath('/ko/contracts/c-9/edit')).toBe('/contracts/:id/edit')
+    expect(cleanScreenPath('/ko/software/s1')).toBe('/software/:id')
+    expect(cleanScreenPath('/ko/import/j7')).toBe('/import/:id')
+    expect(cleanScreenPath('/assets/new')).toBe('/assets/new')
+    expect(cleanScreenPath('/ko/contracts/new')).toBe('/contracts/new')
+    expect(cleanScreenPath('/ko/assets')).toBe('/assets')
+    expect(cleanScreenPath('/settings/admin/company')).toBe('/settings/admin/company')
+    // 이미 다듬은 경로(의견 창이 미리 채운 값)도 받는다 — 서버가 한 번 더 거친다
+    expect(cleanScreenPath('/assets/:id/edit')).toBe('/assets/:id/edit')
+    // ID 자리에 이상한 글자가 있어도 :id 로 바뀌어 남지 않는다. 다른 자리에 있으면 전처럼 버린다
+    expect(cleanScreenPath('/ko/people/a"b<c')).toBe('/people/:id')
+    expect(cleanScreenPath('/ko/people/x/<b>')).toBeNull()
+    // `:` 는 그 자리에만 — 다른 곳에 적은 :id · 콜론은 버린다
+    expect(cleanScreenPath('/dashboard/:id')).toBeNull()
+    expect(cleanScreenPath('/assets/:id/a:b')).toBeNull()
+  })
+
+  it('ID 자리 목록은 앱의 상세 화면 폴더와 같다 — app/[locale]/<첫 칸>/[id] 의 첫 칸, 그 옆의 고정 화면은 ID_ROUTE_STATIC 안에', () => {
+    const root = join(process.cwd(), 'app', '[locale]')
+    const dirs = (p: string) => readdirSync(p).filter((n) => statSync(join(p, n)).isDirectory())
+    const parents = dirs(root).filter((d) => dirs(join(root, d)).includes('[id]')).sort()
+    expect(parents.length, '가드가 빈 것을 보고 있지 않다').toBeGreaterThan(0)
+    expect(parents).toEqual([...ID_ROUTE_PARENTS].sort())
+    for (const p of parents) {
+      const statics = dirs(join(root, p)).filter((d) => d !== '[id]')
+      for (const s of statics) expect(ID_ROUTE_STATIC as readonly string[], `${p}/${s} 는 ID 가 아니다 — ID_ROUTE_STATIC 에 더한다`).toContain(s)
+    }
+  })
+
+  it('GitHub 로 넘어가기 전 안내 줄(13-146, 리뷰 R-61) — 단추가 열릴 때만 저장소 이름, 꺼 두었거나 꼴이 틀리면 없다', () => {
+    expect(guideRepo('READY', 'example-owner/example-repo')).toBe('example-owner/example-repo')
+    expect(guideRepo(repoStateOf('').state, repoStateOf('').repo)).toBe(DEFAULT_FEEDBACK_REPO)
+    expect(guideRepo(repoStateOf('off').state, repoStateOf('off').repo)).toBeNull()
+    expect(guideRepo(repoStateOf('not a repo').state, repoStateOf('not a repo').repo)).toBeNull()
+    expect(ko.githubGuide('example-owner/example-repo')).toBe(
+      'github.com 의 K-ITAM 제보 저장소(example-owner/example-repo)가 새 창으로 열립니다. GitHub 계정으로 로그인해야 올릴 수 있으며, K-ITAM 은 GitHub 계정 정보를 받지 않습니다. 계정이 없으면 올리지 않아도 됩니다 — 이 의견은 의견함에 그대로 남습니다.',
+    )
   })
 
   it('제목 · 본문 — 공개 제보 이슈의 표지(13-138): [의견] · 종류 줄 · 정해진 칸 순서 · 빈 칸은 뺀다 · 끝 줄 K-ITAM 판, 의견 번호 · 직무는 없다', () => {

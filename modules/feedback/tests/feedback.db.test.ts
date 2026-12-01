@@ -166,6 +166,18 @@ describe('Git 작업 — 서버가 거른다(13-111)', () => {
     return { w, f, assetNo }
   }
 
+  it('화면 경로의 ID 자리(13-145, 리뷰 R-60) — 저장 때 :id, 그 전에 저장된 경로도 미리보기에서 :id', async () => {
+    const w = await writer()
+    const f = await send(w, { screenPath: '/ko/assets/abc123?x=1#y' })
+    expect((await prisma.feedback.findUniqueOrThrow({ where: { id: f.id }, select: { screenPath: true } })).screenPath).toBe('/assets/:id')
+    expect((await getFeedbackIssuePreview(su, f.id)).body).toContain('## 화면\n/assets/:id\n')
+    // 13-145 전에 저장된 의견 — 경로에 ID 가 그대로 있다
+    await prisma.feedback.update({ where: { id: f.id }, data: { screenPath: '/contracts/4b1d6c2e-old/edit' } })
+    const p = await getFeedbackIssuePreview(su, f.id)
+    expect(p.body).toContain('## 화면\n/contracts/:id/edit\n')
+    expect(p.body).not.toContain('4b1d6c2e')
+  })
+
   it('미리보기 — 이름 · 자산번호 · 시리얼 · 이메일을 가리고 가린 곳의 수만 준다 · 적은 사람의 이름 · 직무 · 의견 번호는 공개 이슈에 없다(13-138)', async () => {
     const { f, assetNo } = await world()
     const p = await getFeedbackIssuePreview(su, f.id)
@@ -223,14 +235,17 @@ describe('제보 저장소 · 격리 · 묶음(03-decisions 13-129 ~ 13-131 · �
   it('FEEDBACK_REPO=off — 의견함은 그대로, Git 작업 · 이슈 주소는 꺼 둔 까닭으로 막는다', async () => {
     process.env.FEEDBACK_REPO = 'off'
     const { id } = await send(asUser(`${tag}-w`))
-    expect(await getFeedbackInbox(su)).toMatchObject({ repoReady: false, repoState: 'OFF' })
+    // 안내 줄의 저장소(13-146, 리뷰 R-61) — 단추가 잠기면 없다
+    expect(await getFeedbackInbox(su)).toMatchObject({ repoReady: false, repoState: 'OFF', repo: null })
     await expect(registerFeedbackIssue(su, { id, version: 0, title: 'x', body: 'y' })).rejects.toThrow(/꺼 두었습니다/)
     await expect(updateFeedbackIssue(su, { id, version: 0, issueUrl: `https://github.com/${REPO}/issues/1` })).rejects.toThrow(/꺼 두었습니다/)
     process.env.FEEDBACK_REPO = 'not a repo'
-    expect((await getFeedbackInbox(su)).repoState).toBe('INVALID')
+    expect(await getFeedbackInbox(su)).toMatchObject({ repoState: 'INVALID', repo: null })
     // 비면 기본 제보 저장소(13-137)
     delete process.env.FEEDBACK_REPO
-    expect(await getFeedbackInbox(su)).toMatchObject({ repoReady: true, repoState: 'READY' })
+    expect(await getFeedbackInbox(su)).toMatchObject({ repoReady: true, repoState: 'READY', repo: 'kgg1226/K-ITAM-feedback' })
+    process.env.FEEDBACK_REPO = REPO
+    expect((await getFeedbackInbox(su)).repo).toBe(REPO)
     expect(github).toEqual([])
   })
 
