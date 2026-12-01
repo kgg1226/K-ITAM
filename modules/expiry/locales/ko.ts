@@ -3,9 +3,10 @@ import { common } from '@/core/locales/ko'
 export const ko = {
   ...common,
 
-  digestTitle: (n: number) => `만료·회수·지원 종료 ${n}건을 확인하세요`,
+  digestTitle: (n: number) => `만료·회수·보안 지원 종료 ${n}건을 확인하세요`,
   digestHead: (on: string) => `${on} 기준으로 챙길 것입니다.`,
-  warrantyBlock: '[보증 만료]',
+  // 끝나는 날 이름(03-decisions 13-97 · 리뷰 R-52) — 무엇이 끝나는지 붙인다
+  warrantyBlock: '[무상 수리 만료]',
   renewalBlock: '[계약 갱신]',
   reclaimBlock: '[회수 대기]',
   eolBlock: '[보안 지원 종료]',
@@ -14,7 +15,7 @@ export const ko = {
   expiryTodayLabel: '30일 안에 만료',
   soonTitle: '곧 만료',
   soonCols: { target: '대상', on: '만료일', days: '남은 날' },
-  soonKind: { WARRANTY: '보증', CONTRACT: '계약' },
-  soonEmpty: '30일 안에 끝나는 보증 · 계약이 없습니다.',
-  expiryTodayParts: (contracts: number, warranty: number) => `계약 ${contracts} · 보증 ${warranty}`,
+  soonKind: { WARRANTY: '무상 수리', CONTRACT: '계약' },
+  soonEmpty: '30일 안에 끝나는 무상 수리 · 계약이 없습니다.',
+  expiryTodayParts: (contracts: number, warranty: number) => `계약 ${contracts} · 무상 수리 ${warranty}`,
 } as const

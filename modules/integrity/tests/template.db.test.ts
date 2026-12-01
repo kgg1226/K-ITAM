@@ -42,7 +42,7 @@ describe('예시 파일 받기', () => {
     expect(attrCols).toEqual(['속성:maker', '속성:ram', '속성:mdm', '속성:disk_enc', '속성:inch'])
     expect(new Set(header).size).toBe(header!.length)
     expect(header!.slice(0, 12)).toEqual([
-      '자산번호', '시리얼', '이름', '분류', '모델', 'OS 제품', 'OS 릴리스', 'OS 에디션', '보증 만료일', '내용연수 만료일', '운영 상태', '사용자',
+      '자산번호', '시리얼', '이름', '분류', '모델', 'OS 제품', 'OS 릴리스', 'OS 에디션', '무상 수리 만료', '내용연수 만료', '운영 상태', '사용자',
     ])
     // 예시 행 하나 — 처음 고른 분류(개발용)의 코드 · 그 분류의 속성만 채움
     const cell = (h: string) => example![header!.indexOf(h)]

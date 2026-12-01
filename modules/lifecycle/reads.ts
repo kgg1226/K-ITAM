@@ -152,6 +152,23 @@ export async function listOsAssets(
 }
 
 
+/**
+ * 자산 하나의 OS(03-decisions 13-97 · 리뷰 R-52) — 자산 상세 "끝나는 날" 의 보안 지원 종료 줄을 eol(층 2)이 그릴 때 읽는다.
+ * 자산 조회 권한을 본다 — 상세 화면과 같은 판정이다. 없는 자산이면 404. 빈 칸은 `null` 그대로 낸다(판정은 eol 이 한다).
+ */
+export async function getAssetOs(
+  ctx: Ctx,
+  assetId: string,
+): Promise<{ osProduct: string | null; osRelease: string | null; osEdition: string | null }> {
+  requireRead(ctx)
+  const r = await prisma.asset.findUnique({
+    where: { id: assetId },
+    select: { osProduct: true, osRelease: true, osEdition: true },
+  })
+  if (!r) throw new NotFound(assetId)
+  return r
+}
+
 // ── 사고 상태 (단계 7) — loss 가 쓴다. 자산 표의 주인은 이 모듈이라 읽기를 여기서 연다 ──
 
 export type IncidentAssetDto = {

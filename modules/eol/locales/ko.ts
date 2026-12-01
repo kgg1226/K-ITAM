@@ -25,7 +25,7 @@ export const ko = {
   needsRecheckHelp: 'OS 가 바뀌어 이전 확인이 무효가 되었습니다.',
 
   /** 표 위 요약 띠(13-63, 리뷰 R-47) — 판정 건수와 수집일 */
-  statsLabel: '지원 종료 요약',
+  statsLabel: '보안 지원 종료 요약',
   fetchedLabel: '수집일',
   notFetchedShort: '아직 수집 전',
   daysPast: (n: number) => (n >= 0 ? `${n}일 지남` : `${-n}일 남음`),
@@ -47,5 +47,11 @@ export const ko = {
   hwEmpty: '등록된 모델이 없습니다. 등록하면 판정 보류가 풀립니다.',
 
   empty: '보안 지원이 끝난 자산이 없습니다.',
+
+  // 자산 상세 "끝나는 날" 의 보안 지원 종료 줄(screens.md "끝나는 날", 03-decisions 13-97 · 리뷰 R-52)
+  endLabel: '보안 지원 종료(EOS)',
+  endHelp: 'OS · 기기의 보안 업데이트가 끝나는 날',
+  endLongPast: '보안 지원 끝남',
+  endNoOs: 'OS 가 적혀 있지 않습니다',
   noOs: 'OS 가 적힌 자산이 없습니다. 자산 등록 화면에서 OS 제품과 릴리스를 적으면 판정이 시작됩니다.',
 } as const

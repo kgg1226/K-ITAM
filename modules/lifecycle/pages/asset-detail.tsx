@@ -15,10 +15,11 @@ import { securityGrade } from '@/core/domain/security-grade'
 import { GradeTag } from '@/core/ui/grade-tag'
 import { listAssignablePeople } from '@/modules/directory/reads'
 import { getAsset, listAssetManagerCandidates } from '../service'
-import { ciaSourceText, dayClass, daysLeftText, daysUntil } from '../rules'
+import { ciaSourceText } from '../rules'
 import { ko } from '../locales/ko'
 import { AssetActions } from './asset-actions'
 import { AttachmentPanel } from './attachment-panel'
+import { EndDateRow, EndDay } from './end-date-row'
 import { assetEditHref, assetHref, assetListHref, classHref, personHref } from '@/core/ui/links'
 
 /** 오른쪽 이력에 처음 보일 건수(03-decisions 13-37). 더 있으면 "전체 보기" 로 같은 화면에서 펼친다 */
@@ -129,10 +130,28 @@ export default async function AssetDetailPage(props: {
               </dd>
               <dt>{ko.fieldOsProduct}</dt>
               <dd>{[a.osProduct, a.osRelease, a.osEdition].filter(Boolean).join(' ') || '—'}</dd>
-              <dt>{ko.fieldWarranty}</dt>
-              <dd className="mono"><DayCell day={a.warrantyUntil} past={ko.warrantyEnded} /></dd>
-              <dt>{ko.fieldEol}</dt>
-              <dd className="mono"><DayCell day={a.eolUntil} past={ko.eolEnded} /></dd>
+            </dl>
+          </div>
+
+          {/*
+            끝나는 날(screens.md "끝나는 날", 03-decisions 13-97 · 리뷰 R-52) — 무엇이 끝나는지 이름에 붙인 세 날짜를 한 묶음으로.
+            줄마다 `div` 로 묶는다 — 가운데 보안 지원 종료 줄은 eol(층 2)의 조각이고, 조각 상자(`div`)가 곧 그 줄의 묶음이다.
+            `dl` 의 자식이 `div` 와 `dt`/`dd` 로 섞이지 않게 lifecycle 의 두 줄도 `div` 로 묶는다
+          */}
+          <div className="card">
+            <h2>{ko.endDatesTitle}</h2>
+            <dl className="end-dates">
+              <div>
+                <EndDateRow id="end-warranty" label={ko.fieldWarranty} help={ko.endWarrantyHelp}>
+                  <EndDay day={a.warrantyUntil} longPast={ko.warrantyEnded} />
+                </EndDateRow>
+              </div>
+              <Panels ctx={ctx} place="asset.endDates" locale={locale} subjectId={a.id} />
+              <div>
+                <EndDateRow id="end-eol" label={ko.fieldEol} help={ko.endEolHelp}>
+                  <EndDay day={a.eolUntil} longPast={ko.eolEnded} />
+                </EndDateRow>
+              </div>
             </dl>
           </div>
 
@@ -212,17 +231,6 @@ export default async function AssetDetailPage(props: {
 }
 
 /** 만료일 한 칸. 날짜 아래에 남은 날("만료 31일 전", 13-104)을 작게 붙인다. */
-function DayCell({ day, past }: { day: string | null; past: string }) {
-  if (!day) return <>—</>
-  const d = daysUntil(day)
-  return (
-    <>
-      {showDate(day)}
-      <small className={`dday ${dayClass(d)}`}>{daysLeftText(ko.dayEvent.expire, d, past)}</small>
-    </>
-  )
-}
-
 function formatAttr(v: unknown): string {
   if (v === undefined || v === null || v === '') return '—'
   if (typeof v === 'boolean') return v ? '예' : '아니오'
