@@ -1,6 +1,7 @@
 // 화면과 주고받을 값의 모양. 서버는 여기 적힌 필드만 보낸다 — 절대 규칙 2.
 // 정보 공개 범위(07-permissions, 단계 U-4)로 숨긴 칸은 undefined 로 뺀다 — 없는 것 · 0 과 숨긴 것을 가른다.
 // 열쇠는 이 모듈의 visibility.ts 에 있다.
+import type { PersonSubParts } from '@/modules/directory/reads'
 
 export type SoftwareType = 'SAAS' | 'INTERNAL' | 'PACKAGE'
 export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'RELEASED'
@@ -68,7 +69,7 @@ export type SoftwareDto = {
 export type SoftwareManagerDto = { id: string; name: string; orgName: string | null; left: boolean }
 
 /** 관리 책임자로 고를 수 있는 사람 — 로그인 계정이 이어진 재직 · 휴직자(05-questions U5-1 (다)) */
-export type ManagerCandidateDto = { id: string; name: string; orgName: string | null }
+export type ManagerCandidateDto = { id: string; name: string; orgName: string | null; /** 직책(리뷰 R-54) — 고르기 칸의 "이름 (조직 · 직책)" */ title: string | null }
 
 export type AccountRequestKind = 'ASSIGN' | 'RELEASE'
 export type AccountRequestStatus = 'PENDING' | 'DONE' | 'REJECTED' | 'CANCELLED'
@@ -130,6 +131,8 @@ export type AccountDto = {
   planName?: string | null
   personId: string | null
   personName: string | null
+  /** 같은 이름의 사람이 둘 이상일 때만 이름 옆 "조직 · 직책"(03-decisions 13-135 · 리뷰 R-54) — 계정 관리 목록에서만 싣는다 */
+  personSub?: PersonSubParts
   isAdmin: boolean
   consumesSeat: boolean
   isShared: boolean
@@ -266,7 +269,7 @@ export type JobRolePickDto = {
  */
 export type AssignChoicesDto = {
   /** 계정을 줄 수 있는 사람 — 퇴사자를 뺀 재직자와 휴직자. 이름으로 고른다. */
-  people: { id: string; name: string }[]
+  people: { id: string; name: string; orgName: string | null; title: string | null }[]
   /** 재직자가 한 명이라도 있는 직무. 이름 순. */
   jobRoles: JobRolePickDto[]
   /** 재직자 가운데 직무가 없어 직무로 고를 수 없는 사람 수. */

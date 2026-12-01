@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { PersonSub } from '@/core/ui/person-sub'
 // 변경 이력. 목록은 최소 정보만 내려보내고, 상세는 고른 한 건만 더 읽는다.
 // 자바스크립트를 쓰지 않는다 — 펼치기도 링크로 처리한다.
 import { requireCtx } from '@/core/auth/require-ctx'
@@ -155,6 +156,8 @@ export default async function ChangesPage(props: {
                       <td>
                         {/* 수행자 이름 → 임직원 상세(이어진 사람이 있을 때, 03-decisions 13-51) */}
                         {r.actorPersonId ? <Link href={personHref(locale, r.actorPersonId)}>{r.actor}</Link> : r.actor}
+                        {/* 같은 이름일 때만 "조직 · 직책"(13-135 · R-54) — 서버가 판정해 실었다 */}
+                        {r.actorSub && <PersonSub {...r.actorSub} locale={locale} />}
                         {/* 관리 책임자 자격으로 한 일 — 꼬리표와 경로(03-flows 21 "기록", 단계 U-5) */}
                         {r.byManager && <span className="tag tag--quiet">관리 책임자</span>}
                         {r.path && <small className="changes__path">{r.path}</small>}

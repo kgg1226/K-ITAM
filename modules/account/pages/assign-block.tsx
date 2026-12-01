@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
+import { PersonSub } from '@/core/ui/person-sub'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { seatOverAfter } from '@/core/domain/seat'
@@ -218,6 +219,8 @@ export function AssignBlock({
               <label key={p.id} className="inline-check">
                 <input type="checkbox" checked={picked.includes(p.id)} onChange={() => toggle(p.id)} />
                 {p.name}
+                {/* "조직 · 직책" — 같은 이름을 가른다(03-decisions 13-99 · 리뷰 R-54). 줄 안이라 링크 없이 글자로 */}
+                <PersonSub orgName={p.orgName} title={p.title} />
               </label>
             ))
           )}

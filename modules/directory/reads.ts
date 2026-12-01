@@ -160,15 +160,16 @@ export async function findPersonByEmail(
 export async function listPeopleBriefs(
   ctx: Ctx,
   ids: string[],
-): Promise<Map<string, { name: string; orgPath: string | null }>> {
+): Promise<Map<string, { name: string; orgPath: string | null; title: string | null }>> {
   requireRead(ctx)
   if (ids.length === 0) return new Map()
   const [rows, orgs] = await Promise.all([
-    prisma.person.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, name: true, orgId: true } }),
+    // 직책(리뷰 R-54) — 내보내기의 "사용자 직책"(13-134)
+    prisma.person.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, name: true, orgId: true, title: true } }),
     listOrgOptions(ctx),
   ])
   const path = new Map(orgs.map((o) => [o.id, o.path]))
-  return new Map(rows.map((r) => [r.id, { name: r.name, orgPath: r.orgId ? (path.get(r.orgId) ?? null) : null }]))
+  return new Map(rows.map((r) => [r.id, { name: r.name, orgPath: r.orgId ? (path.get(r.orgId) ?? null) : null, title: r.title }]))
 }
 
 /**
@@ -326,3 +327,7 @@ export async function listJobRoleNames(ctx: Ctx): Promise<{ id: string; name: st
   requireRead(ctx)
   return prisma.jobRole.findMany({ select: { id: true, name: true }, orderBy: [{ order: 'asc' }, { name: 'asc' }] })
 }
+
+// ── 같은 이름의 사람 가르기(03-decisions 13-99 · 13-135 · 리뷰 R-54) ──────────────
+// 판정은 core 의 한 함수다 — 변경 이력(core)도 같은 함수를 써야 해서 core 에 두고 여기서 다시 연다(모듈 화면은 이 창구로)
+export { sameNameSubs, type PersonSubParts } from '@/core/app/person/same-name'

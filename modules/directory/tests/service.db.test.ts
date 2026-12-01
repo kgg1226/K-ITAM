@@ -8,8 +8,9 @@ import {
   changePersonStatus, createJobRole, createOrg, createPerson, deleteJobRole, deleteOrg,
   getGradeImpact, listJobRoles, listOrgTree, listPeople, updateJobRole, updateOrg, updatePerson,
 } from '../service'
-import { getPersonGrade, listAssignablePeople } from '../reads'
+import { getPersonGrade, listAssignablePeople, sameNameSubs } from '../reads'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
+import { personSubText } from '@/core/domain/person-sub'
 
 const su: Ctx = asSuper('u-super')
 const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
@@ -210,5 +211,55 @@ describe('변경 이력', () => {
     const p = await createPerson(admin, { email: 'a@b.com', name: '가', orgId: null, jobRoleId: null })
     await expect(updatePerson(admin, { id: p.id, version: 99, name: '다' })).rejects.toThrow(Conflict)
     expect(await prisma.changeLog.count({ where: { type: 'PERSON_UPDATE' } })).toBe(0)
+  })
+})
+
+describe('직책 · 같은 이름 가르기(03-decisions 13-99 · 리뷰 R-54)', () => {
+  it('직책은 앞뒤 공백을 빼고 비면 null, 40자를 넘으면 막는다 — 등록 · 수정 · 목록 · 변경 이력', async () => {
+    const p = await createPerson(admin, { email: 't@example.com', name: '김지원', orgId: null, jobRoleId: null, title: '  선임 ' })
+    expect(p.title).toBe('선임')
+    await expect(createPerson(admin, { email: 'u@example.com', name: '박', orgId: null, jobRoleId: null, title: '가'.repeat(41) }))
+      .rejects.toBeInstanceOf(Invalid)
+    await updatePerson(admin, { id: p.id, version: 0, title: '   ' })
+    expect((await prisma.person.findUniqueOrThrow({ where: { id: p.id } })).title).toBeNull()
+    await updatePerson(admin, { id: p.id, version: 1, title: '팀장' })
+    expect((await listPeople(user)).find((x) => x.id === p.id)!.title).toBe('팀장')
+    const log = await prisma.changeLog.findFirstOrThrow({ where: { entityId: p.id, type: 'PERSON_UPDATE' }, orderBy: { at: 'desc' } })
+    expect([(log.before as { title: string | null }).title, (log.after as { title: string }).title]).toEqual([null, '팀장'])
+  })
+
+  it('같은 이름이 둘 이상인 사람에게만 "조직 · 직책" — 앞뒤 공백을 뺀 이름, 재직 상태와 상관없이(퇴사자도 센다)', async () => {
+    const dev = await createOrg(admin, { name: '개발팀', parentId: null })
+    const ops = await createOrg(admin, { name: '운영팀', parentId: null })
+    const a = await createPerson(admin, { email: 'a@example.com', name: '김지원', orgId: dev.id, jobRoleId: null, title: '선임' })
+    const b = await createPerson(admin, { email: 'b@example.com', name: '김지원', orgId: ops.id, jobRoleId: null, title: null })
+    const c = await createPerson(admin, { email: 'c@example.com', name: '박서연', orgId: dev.id, jobRoleId: null, title: '팀장' })
+    const d = await createPerson(admin, { email: 'd@example.com', name: '이하준', orgId: null, jobRoleId: null, title: null })
+    const e = await createPerson(admin, { email: 'e@example.com', name: '이하준', orgId: null, jobRoleId: null, title: null })
+    // b 를 퇴사 — 그래도 같은 이름으로 센다
+    await changePersonStatus(su, { id: b.id, version: 0, status: 'LEFT', retainUntil: '2099-01-01' })
+    // 이름 앞뒤에 공백이 남은 예전 줄도 같은 이름이다
+    await prisma.person.update({ where: { id: a.id }, data: { name: ' 김지원 ' } })
+
+    const text = async (ids: string[]) => Object.fromEntries([...(await sameNameSubs(user, ids))].map(([id, p]) => [id, personSubText(p)]))
+    const subs = await sameNameSubs(user, [a.id, b.id, c.id, d.id, e.id])
+    expect(await text([a.id, b.id, c.id, d.id, e.id])).toEqual({ [a.id]: '개발팀 · 선임', [b.id]: '운영팀' })
+    // 조직은 조직 화면 링크 — 조직 id 도 함께 온다
+    expect(subs.get(a.id)).toEqual({ orgId: dev.id, orgName: '개발팀', title: '선임' })
+    // 이 자리에 한 명만 보여도 원장 전체에서 센다 — 다른 쪽의 같은 이름 때문에 붙는다
+    expect(await text([a.id])).toEqual({ [a.id]: '개발팀 · 선임' })
+    // 조직 · 직책이 둘 다 없으면 같은 이름이어도 붙일 글이 없다(d · e)
+    expect(subs.has(d.id)).toBe(false)
+  })
+
+  it('파기한 사람(이름을 가린 사람)은 세지 않는다 — 가려진 사람의 존재가 보조 글로 드러나지 않게', async () => {
+    const dev = await createOrg(admin, { name: '개발팀', parentId: null })
+    const a = await createPerson(admin, { email: 'a@example.com', name: '김지원', orgId: dev.id, jobRoleId: null, title: '선임' })
+    const gone = await createPerson(admin, { email: 'g@example.com', name: '김지원', orgId: null, jobRoleId: null, title: null })
+    // 파기 기록 한 줄(03-flows 18) — 이름을 가린 사람으로 본다
+    await prisma.personDisposal.create({
+      data: { personId: gone.id, retainedUntil: new Date('2026-01-01'), disposedAt: new Date(), disposedBy: 'u-super', method: '시험' },
+    })
+    expect((await sameNameSubs(user, [a.id])).size).toBe(0)
   })
 })

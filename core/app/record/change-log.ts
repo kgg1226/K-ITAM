@@ -1,6 +1,7 @@
 // 자산 밖의 모든 변경을 남긴다. 자산 자체는 asset_event 에 남는다.
 // 쓰기는 반드시 호출한 service 의 트랜잭션 안에서 일어나야 한다 — 절대 규칙 6.
 import { Prisma } from '@prisma/client'
+import { sameNameSubs, type PersonSubParts } from '@/core/app/person/same-name'
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadChangeLog } from '@/core/domain/auth/policy'
@@ -40,6 +41,8 @@ export type ChangeRowDto = {
   actor: string
   /** 수행자 계정에 이어진 사람 — 이름이 임직원 상세로 가는 링크(03-decisions 13-51). 이어진 사람이 없거나 시드 · 시스템이면 없다 */
   actorPersonId?: string
+  /** 수행자의 "조직 · 직책" — 이어진 임직원이 같은 이름일 때만(03-decisions 13-135 · 리뷰 R-54) */
+  actorSub?: PersonSubParts
   source: string
   hasDetail: boolean
   /**
@@ -148,6 +151,14 @@ function actorPersonOf(persons: Map<string, string>, r: { actorId: string | null
   return pid ? { actorPersonId: pid } : {}
 }
 
+/** 수행자의 "조직 · 직책" — 이어진 임직원이 같은 이름일 때만(03-decisions 13-135 · 리뷰 R-54). 이름 링크와 같은 판정으로 */
+function actorSubOf(
+  persons: Map<string, string>, subs: Map<string, PersonSubParts>, r: { actorId: string | null; source: string },
+): { actorSub?: PersonSubParts } {
+  const pid = actorPersonOf(persons, r).actorPersonId
+  return pid && subs.has(pid) ? { actorSub: subs.get(pid)! } : {}
+}
+
 export type ChangeFilter = {
   /** 대상 종류 — 하나 또는 여럿(R-36 — 한 기록은 대상 종류가 하나라 늘 OR) */
   entity?: string | readonly string[]
@@ -227,7 +238,8 @@ export async function listChanges(ctx: Ctx, f: ChangeFilter = {}): Promise<Chang
     take: Math.min(f.limit ?? 100, 500),
   })
   const [actor, persons] = await Promise.all([actorLabeler(rows.map((r) => r.actorId)), actorPersonIds(rows.map((r) => r.actorId))])
-  const live = await liveTargets(rows)
+  // 수행자 — 같은 이름일 때만 "조직 · 직책"(03-decisions 13-135 · 리뷰 R-54). 이어진 임직원이 있는 수행자만
+  const [live, subs] = await Promise.all([liveTargets(rows), sameNameSubs(ctx, [...persons.values()])])
   return rows.map((r) => ({
     id: r.id,
     at: r.at.toISOString(),
@@ -237,6 +249,7 @@ export async function listChanges(ctx: Ctx, f: ChangeFilter = {}): Promise<Chang
     action: r.action as ChangeAction,
     actor: actorOf(actor, r),
     ...actorPersonOf(persons, r),
+    ...actorSubOf(persons, subs, r),
     source: r.source,
     hasDetail: r.before !== null || r.after !== null,
     ...managerMark(r.after),

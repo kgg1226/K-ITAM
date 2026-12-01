@@ -20,7 +20,7 @@ const shape = (over: Partial<AssetShapeDto> = {}): AssetShapeDto => ({
 const look: Lookup = {
   classPath: (id) => (id === 'c1' ? '노트북 > 업무용' : id === 'c2' ? '모니터' : ''),
   attrLabels: (id) => (id === 'c1' ? [{ key: 'cpu', label: 'CPU' }, { key: 'secret', label: '보안 칩' }] : []),
-  person: (id) => (id === 'p1' ? { name: '홍길동', orgPath: '본사 > 개발팀' } : id === 'p2' ? { name: '김철수', orgPath: null } : null),
+  person: (id) => (id === 'p1' ? { name: '홍길동', orgPath: '본사 > 개발팀', title: '선임' } : id === 'p2' ? { name: '김철수', orgPath: null, title: null } : null),
   actor: (id) => (id ? '관리자' : '시스템'),
   opStatus: { IN_USE: '사용 중', IN_STOCK: '재고', DISPOSED: '폐기' },
   incidentStatus: { NONE: '', LOST: '분실' },
@@ -67,14 +67,14 @@ describe('자산 현황 — 사용자는 이름·조직만', () => {
   it('칸이 03-flows 15 의 순서이고 속성은 정의 순서로 한 칸', () => {
     const [header, row] = csv(assetsFile([shape({ managerId: 'p2' })], look).text)
     expect(header).toEqual(['자산번호', '이름', '분류', '시리얼', '모델', '운영 상태', '사고 상태', '실사 미확인', '사용자', '사용자 조직',
-      '관리 책임자', '기밀성', '무결성', '가용성', 'OS', '무상 수리 만료', '내용연수 만료', '속성'])
+      '사용자 직책', '관리 책임자', '기밀성', '무결성', '가용성', 'OS', '무상 수리 만료', '내용연수 만료', '속성'])
     expect(row).toEqual(['NB-1', '노트북', '노트북 > 업무용', 'S1', 'T14', '사용 중', '', '', '홍길동', '본사 > 개발팀',
-      '김철수', '2', '2', '1', 'windows 11 pro', '2027-03-31', '', 'CPU: i5 · 보안 칩: 예'])
+      '선임', '김철수', '2', '2', '1', 'windows 11 pro', '2027-03-31', '', 'CPU: i5 · 보안 칩: 예'])
   })
 
   it('관리 책임자가 없으면 빈 칸이다(리뷰 R-53)', () => {
     const [, row] = csv(assetsFile([shape({ managerId: null })], look).text)
-    expect(row![10]).toBe('')
+    expect(row![11]).toBe('')
   })
 
   it('수식으로 읽힐 이름은 작은따옴표가 붙는다', () => {
@@ -266,10 +266,12 @@ describe('즉시 내보내기 — 소프트웨어 · 원장 사용자 · 비용(
 
   it('원장 사용자 — 마지막 로그인은 KST 시각, 만든 날은 KST 날짜, 그룹은 " · " 로 · 가림은 넘긴 함수가 한다', () => {
     const f = instantUsersFile([
-      { email: 'park@example.com', name: '박관리', superadmin: false, groups: ['비용', '자산 담당'], locked: false,
+      { email: 'park@example.com', name: '박관리', title: '선임', superadmin: false, groups: ['비용', '자산 담당'], locked: false,
         lastLoginAt: new Date('2026-11-30T16:30:00Z'), createdAt: new Date('2026-01-01T15:30:00Z') },
     ], { login: (v) => (v ? `${v.slice(0, 3)}***` : v), name: (v) => `${v[0]}*`, superadmin: '최고 관리자', user: '일반 사용자', active: '사용 중', locked: '퇴사 · 로그인 막음' })
-    expect(csv(f.text)[1]).toEqual(['par***', '박*', '일반 사용자', '비용 · 자산 담당', '사용 중', '2026-12-01 01:30', '2026-01-02'])
+    // 직책(13-134 · 리뷰 R-54)은 이름 뒤 — 가림 함수를 거치지 않는다(가려도 남는다)
+    expect(csv(f.text)[0]!.slice(0, 3)).toEqual(['로그인 계정', '이름', '직책'])
+    expect(csv(f.text)[1]).toEqual(['par***', '박*', '선임', '일반 사용자', '비용 · 자산 담당', '사용 중', '2026-12-01 01:30', '2026-01-02'])
   })
 
   it('비용 — 금액은 숫자 칸, 일회성은 월 환산 · 기간 합이 빈 칸 · 수식처럼 보이는 계약 이름은 따옴표 앞에 \' · 비고 칸(13-124)', () => {

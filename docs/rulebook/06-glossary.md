@@ -55,7 +55,8 @@
 | 이 시스템에 로그인하는 계정 | `user` | — | account (소프트웨어 계정과 혼동) |
 | 조직 | `org` | 조직 | department, team, group |
 | 조직장 — 그 조직에 바로 속한 재직자 한 명, 보이기만 한다(2026-11-29, 03-decisions 13-43) | `org.headId` | 조직장 | leader, manager(관리 책임자와 혼동), owner |
-| 직무 | `jobRole` | 직무 | position, title, job |
+| 직무 | `jobRole` | 직무 | position, title(직책과 혼동), job |
+| 직책 — 회사 안의 직위 · 맡은 자리, 자유 입력(2026-12-01, 03-decisions 13-99 · 리뷰 R-54). 직무와 다르다 — 직무는 보안 등급과 이어지고 공개 범위로 가려진다 | `person.title` | 직책 | position, rank, jobTitle |
 
 `person` 과 `user` 는 다르다. 모든 임직원이 이 시스템의 사용자는 아니다.
 
@@ -529,6 +530,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `targets` | 대상 |
 | `template` | 양식 |
 | `terminatedAt` | 해지일 |
+| `title` | 직책 |
 | `type` | 종류 |
 | `typeChanged` | 종류 바뀜 |
 | `unchangedCount` | 그대로인 건수 |

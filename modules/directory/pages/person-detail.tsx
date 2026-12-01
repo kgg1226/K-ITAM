@@ -101,6 +101,8 @@ export default async function PersonDetailPage(props: {
           desc={
             <span className="person__meta">
               {p.orgId ? <Link href={orgHref(locale, p.orgId)}>{p.orgName}</Link> : <span>{ko.personNoOrg}</span>}
+              {/* 직책(03-decisions 13-99 · 리뷰 R-54) — 머리에는 늘 붙인다. 비면 빠진다 */}
+              {p.title && <span className="person__title">{p.title}</span>}
               {p.job !== undefined && (
                 p.job ? (
                   <span>

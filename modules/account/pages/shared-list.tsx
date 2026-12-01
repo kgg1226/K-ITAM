@@ -29,7 +29,8 @@ export default async function SharedListPage(props: {
     canAssignManager(ctx) ? listManagerCandidates(ctx) : Promise.resolve(null),
     manage ? listSharedResponsibleCandidates(ctx) : Promise.resolve([]),
   ]))
-  const peopleOpts = people.map((p) => ({ id: p.id, name: p.name }))
+  // 고르기 줄의 "조직 · 직책"(03-decisions 13-99 · 리뷰 R-54)
+  const peopleOpts = people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))
 
   const records = await Promise.all(
     // 이관을 기다리기만 하는 사람은 아직 책임자가 아니다 — 그 계정의 기록은 읽지 않는다(맡은 뒤에 본다)
