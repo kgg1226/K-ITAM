@@ -1,18 +1,123 @@
 /**
- * 변경 이력의 **작업명**과 **대상 종류의 말**(rulebook 06-glossary "변경 이력의 작업명", step-U U-12g · 03-decisions ⑩ S-9).
+ * 변경 이력의 **작업명**과 **대상 종류의 말**(rulebook 06-glossary "변경 이력의 작업명", step-U U-12g · 03-decisions ⑩ S-9 · 13-70 · 13-100 · 13-101).
  * 영문 이벤트 코드(`change_log.type`)를 화면에 보이지 않는다. 정본은 06-glossary 의 두 표이고 `tests/arch/change-words.test.ts` 가
  * 표 · 이 파일 · 기록하는 곳(`writeChangeLog` 의 `type` · `entity`) · 03-flows 6 의 목록을 맞댄다. 외부 라이브러리를 쓰지 않는다(절대 규칙 5).
  */
 
-/** 이벤트 → 작업명. 만들기 · 고치기 · 지우기는 `ChangeAction` 과 같은 생성 · 편집 · 삭제 */
-export const CHANGE_TYPE_WORDS: Readonly<Record<string, string>> = {
+/**
+ * **작업명 열 가지**(03-decisions 13-70 · 13-100, 리뷰 R-44) — 변경 이력 · 자산 이력의 작업 칸은 이 가운데 하나다.
+ * 이벤트의 고유한 말(해지 · 퇴사 처리 …)은 `CHANGE_TYPE_DETAILS` 이고 화면은 "내용" 칸 맨 앞에 붙인다.
+ */
+export const CHANGE_WORKS = ['생성', '수정', '할당', '회수', '이동', '삭제', '폐기', '해제', '시스템', '로그인'] as const
+export type ChangeWork = (typeof CHANGE_WORKS)[number]
+
+/** 꼬리표 색의 묶음 다섯(design-system "작업명 꼬리표") — 만듦 초록 · 고침 파랑 · 옮김 보라 · 없앰 빨강 · 그 밖 회색 */
+export type ChangeWorkGroup = 'make' | 'change' | 'move' | 'remove' | 'other'
+export const CHANGE_WORK_GROUP: Readonly<Record<ChangeWork, ChangeWorkGroup>> = {
+  생성: 'make', 수정: 'change', 할당: 'move', 회수: 'move', 이동: 'move',
+  삭제: 'remove', 폐기: 'remove', 해제: 'remove', 시스템: 'other', 로그인: 'other',
+}
+/** 범례의 묶음 순서와 이름(변경 이력 머리 줄 — 그림 U6) */
+export const CHANGE_WORK_LEGEND: readonly { group: ChangeWorkGroup; label: string }[] = [
+  { group: 'make', label: '생성' }, { group: 'change', label: '수정' }, { group: 'move', label: '할당 · 회수 · 이동' },
+  { group: 'remove', label: '삭제 · 폐기 · 해제' }, { group: 'other', label: '시스템 · 로그인' },
+]
+
+/** 이벤트 → 작업명(열 가지, 06-glossary "작업명" 표의 둘째 칸) */
+export const CHANGE_TYPE_WORDS: Readonly<Record<string, ChangeWork>> = {
   ACCOUNT_ASSIGN: '할당',
-  ACCOUNT_UPDATE: '편집',
+  ACCOUNT_UPDATE: '수정',
   ACCOUNT_RELEASE: '해제',
+  ACCOUNT_REQUEST_CREATE: '생성',
+  ACCOUNT_REQUEST_REJECT: '수정',
+  ACCOUNT_REQUEST_CANCEL: '삭제',
+  ACCRUAL_ADJUST: '수정',
+  ASSET_EVENT_PURGE: '시스템',
+  CHANGE_LOG_PURGE: '시스템',
+  LOGIN_LOG_PURGE: '시스템',
+  NOTIFICATION_PURGE: '시스템',
+  IMPORT_PURGE: '시스템',
+  EXPORT_PURGE: '시스템',
+  ATTACHMENT_ADD: '생성',
+  ATTACHMENT_DELETE: '삭제',
+  FEEDBACK_SUBMITTED: '생성',
+  FEEDBACK_STATUS_CHANGED: '수정',
+  FEEDBACK_ISSUE_LINKED: '수정',
+  FEEDBACK_PURGE: '시스템',
+  ATTR_CREATE: '생성',
+  ATTR_UPDATE: '수정',
+  ATTR_DELETE: '삭제',
+  AUDIT_ROUND_OPEN: '생성',
+  AUDIT_ROUND_CLOSE: '수정',
+  BLOCK_RELEASE: '로그인',
+  BLOCK_PERMANENT: '로그인',
+  CLASS_CREATE: '생성',
+  CLASS_UPDATE: '수정',
+  CLASS_DELETE: '삭제',
+  CLASS_MOVE: '이동',
+  CONTRACT_CREATE: '생성',
+  CONTRACT_UPDATE: '수정',
+  CONTRACT_TERMINATE: '해제',
+  CONTRACT_ARCHIVE: '수정',
+  CONTRACT_DELETE: '삭제',
+  EXPORT_CREATE: '생성',
+  EXPORT_GENERATED: '시스템',
+  HW_SUPPORT_CREATE: '생성',
+  HW_SUPPORT_UPDATE: '수정',
+  HW_SUPPORT_DELETE: '삭제',
+  IMPORT_UPLOAD: '생성',
+  IMPORT_APPLY: '생성',
+  IMPORT_DISCARD: '삭제',
+  IMPORT_REVERT: '삭제',
+  IP_GUARD_UPDATE: '수정',
+  IP_GUARD_CONFIRM: '수정',
+  IP_ALLOW_ADD: '생성',
+  IP_ALLOW_REMOVE: '삭제',
+  JOB_DEFAULT_UPDATE: '수정',
+  LOGIN_LOCK: '로그인',
+  LOGIN_UNLOCK: '로그인',
+  LOGIN_MASK: '로그인',
+  PASSWORD_RESET: '로그인',
+  USER_CREATE: '생성',
+  USER_PASSWORD_REISSUE: '로그인',
+  NOTIFICATION_RECEIVER_CHANGE: '수정',
+  ORG_CREATE: '생성',
+  ORG_UPDATE: '수정',
+  ORG_DELETE: '삭제',
+  PAYMENT_CREATE: '생성',
+  PAYMENT_UPDATE: '수정',
+  PAYMENT_DELETE: '삭제',
+  PERMISSION_CHANGE: '수정',
+  PERSON_CREATE: '생성',
+  PERSON_UPDATE: '수정',
+  PERSON_STATUS: '수정',
+  PERSON_LEFT: '수정',
+  PERSON_DISPOSE: '폐기',
+  PLAN_CREATE: '생성',
+  PLAN_UPDATE: '수정',
+  PLAN_DELETE: '삭제',
+  ROLE_CREATE: '생성',
+  ROLE_UPDATE: '수정',
+  ROLE_DELETE: '삭제',
+  SETTING_UPDATE: '수정',
+  SHARED_ACCESS_RECORD: '생성',
+  SHARED_RESPONSIBLE_CHANGE: '이동',
+  SOFTWARE_MANAGER_CHANGE: '이동',
+  SW_CREATE: '생성',
+  SW_UPDATE: '수정',
+  SW_DELETE: '삭제',
+}
+
+/** 이벤트 → 고유한 말(06-glossary "작업명" 표의 셋째 칸) — 작업명만으로 무엇을 했는지 가를 수 없을 때. "내용" 칸 맨 앞에 붙인다 */
+export const CHANGE_TYPE_DETAILS: Readonly<Record<string, string>> = {
   ACCOUNT_REQUEST_CREATE: '요청',
   ACCOUNT_REQUEST_REJECT: '거절',
   ACCOUNT_REQUEST_CANCEL: '요청 취소',
   ACCRUAL_ADJUST: '조정',
+  FEEDBACK_SUBMITTED: '의견 접수',
+  FEEDBACK_STATUS_CHANGED: '상태',
+  FEEDBACK_ISSUE_LINKED: '이슈 주소',
+  FEEDBACK_PURGE: '보관 기간 정리',
   ASSET_EVENT_PURGE: '보관 기간 정리',
   CHANGE_LOG_PURGE: '보관 기간 정리',
   LOGIN_LOG_PURGE: '보관 기간 정리',
@@ -20,69 +125,58 @@ export const CHANGE_TYPE_WORDS: Readonly<Record<string, string>> = {
   IMPORT_PURGE: '보관 기간 정리',
   EXPORT_PURGE: '보관 기간 정리',
   ATTACHMENT_ADD: '첨부',
-  ATTACHMENT_DELETE: '삭제',
-  ATTR_CREATE: '생성',
-  ATTR_UPDATE: '편집',
-  ATTR_DELETE: '삭제',
   AUDIT_ROUND_OPEN: '시작',
   AUDIT_ROUND_CLOSE: '마감',
   BLOCK_RELEASE: '차단 해제',
   BLOCK_PERMANENT: '영구 차단',
-  CLASS_CREATE: '생성',
-  CLASS_UPDATE: '편집',
-  CLASS_DELETE: '삭제',
   CLASS_MOVE: '옮기기',
-  CONTRACT_CREATE: '생성',
-  CONTRACT_UPDATE: '편집',
   CONTRACT_TERMINATE: '해지',
   CONTRACT_ARCHIVE: '보관',
-  CONTRACT_DELETE: '삭제',
-  EXPORT_CREATE: '생성',
-  EXPORT_GENERATED: '생성',
-  HW_SUPPORT_CREATE: '생성',
-  HW_SUPPORT_UPDATE: '편집',
-  HW_SUPPORT_DELETE: '삭제',
   IMPORT_UPLOAD: '올리기',
   IMPORT_APPLY: '적용',
   IMPORT_DISCARD: '버리기',
   IMPORT_REVERT: '되돌리기',
-  IP_GUARD_UPDATE: '편집',
   IP_GUARD_CONFIRM: '확정',
-  IP_ALLOW_ADD: '생성',
-  IP_ALLOW_REMOVE: '삭제',
-  JOB_DEFAULT_UPDATE: '편집',
   LOGIN_LOCK: '로그인 막음',
   LOGIN_UNLOCK: '막음 풀기',
   LOGIN_MASK: '가림',
   PASSWORD_RESET: '비밀번호 재설정',
-  USER_CREATE: '생성',
   USER_PASSWORD_REISSUE: '임시 비밀번호 재발급',
   NOTIFICATION_RECEIVER_CHANGE: '받는 계정 정하기',
-  ORG_CREATE: '생성',
-  ORG_UPDATE: '편집',
-  ORG_DELETE: '삭제',
-  PAYMENT_CREATE: '생성',
-  PAYMENT_UPDATE: '편집',
-  PAYMENT_DELETE: '삭제',
   PERMISSION_CHANGE: '권한 변경',
-  PERSON_CREATE: '생성',
-  PERSON_UPDATE: '편집',
   PERSON_STATUS: '상태 변경',
   PERSON_LEFT: '퇴사 처리',
   PERSON_DISPOSE: '파기',
-  PLAN_CREATE: '생성',
-  PLAN_UPDATE: '편집',
-  PLAN_DELETE: '삭제',
-  ROLE_CREATE: '생성',
-  ROLE_UPDATE: '편집',
-  ROLE_DELETE: '삭제',
-  SETTING_UPDATE: '편집',
   SHARED_ACCESS_RECORD: '접근자 기록',
   SHARED_RESPONSIBLE_CHANGE: '관리 책임자 이관',
   SOFTWARE_MANAGER_CHANGE: '관리 책임자 이관',
-  SW_CREATE: '생성',
-  SW_UPDATE: '편집',
-  SW_DELETE: '삭제',
+}
+
+/**
+ * 자산 이력 종류(`asset_event.type`) → 작업명 · 고유한 말(06-glossary "자산 이력의 작업명", 03-decisions 13-101). 자산 상세 "이력" 이 쓴다.
+ * 종류의 이름(`eventType` locale)이 따로 있고, 고유한 말이 null 이면 작업명만으로 충분하다(등록 → 생성 · 할당 · 폐기 · 정보 수정).
+ */
+export const ASSET_EVENT_WORKS: Readonly<Record<string, { work: ChangeWork; detail: string | null }>> = {
+  REGISTER: { work: '생성', detail: null },
+  ASSIGN: { work: '할당', detail: null },
+  RETURN: { work: '회수', detail: '회수 접수' },
+  WIPE_DONE: { work: '수정', detail: '초기화 완료' },
+  REPAIR_IN: { work: '수정', detail: '수리 입고' },
+  REPAIR_OUT: { work: '수정', detail: '수리 완료' },
+  DISPOSE: { work: '폐기', detail: null },
+  LOST_REPORT: { work: '수정', detail: '분실 신고' },
+  LOST_CONFIRM: { work: '수정', detail: '분실 확정' },
+  LOST_DISMISS: { work: '수정', detail: '분실 종결' },
+  AUDIT_CHECK: { work: '수정', detail: '실사 확인' },
+  AUDIT_MISS: { work: '수정', detail: '실사 미확인' },
+  AUDIT_ESCALATE: { work: '수정', detail: '실사 조사 대상' },
+  GRADE_CHANGE: { work: '수정', detail: '등급 변경' },
+  ATTR_CHANGE: { work: '수정', detail: '속성 변경' },
+  FIELD_CHANGE: { work: '수정', detail: null },
+  ASSET_NO_CHANGE: { work: '수정', detail: '자산번호 변경' },
+  MANAGER_CHANGE: { work: '이동', detail: '관리 책임자 변경' },
+  IMPORT_UPDATE: { work: '수정', detail: 'CSV 가져오기' },
+  REVERT: { work: '수정', detail: '되돌리기' },
 }
 
 /** 기록의 대상(`change_log.entity`) → 대상 종류의 말 */
@@ -99,6 +193,7 @@ export const CHANGE_ENTITY_WORDS: Readonly<Record<string, string>> = {
   contract: '계약',
   cost_accrual: '월 환산',
   export_snapshot: '월간 내보내기',
+  feedback: '의견',
   hw_support: '기기 지원 종료',
   import_batch: 'CSV 가져오기',
   instant_export: '즉시 내보내기',
@@ -125,6 +220,21 @@ export function changeTypeWord(type: string): string {
   return Object.hasOwn(CHANGE_TYPE_WORDS, type) ? CHANGE_TYPE_WORDS[type]! : UNKNOWN_CHANGE_WORD
 }
 
+/** 이벤트의 고유한 말 — 없으면 null(작업명으로 충분) */
+export function changeTypeDetail(type: string): string | null {
+  return Object.hasOwn(CHANGE_TYPE_DETAILS, type) ? CHANGE_TYPE_DETAILS[type]! : null
+}
+
+/** 작업명의 꼬리표 묶음 — 모르는 말(옛 기록)은 그 밖 */
+export function changeWorkGroup(work: string): ChangeWorkGroup {
+  return Object.hasOwn(CHANGE_WORK_GROUP, work) ? CHANGE_WORK_GROUP[work as ChangeWork] : 'other'
+}
+
+/** 자산 이력 종류 → 작업명 · 고유한 말. 모르는 종류는 작업명 "수정" 에 종류 그대로를 고유한 말로(영문이면 부르는 쪽이 이름을 바꾼다) */
+export function assetEventWork(type: string): { work: ChangeWork; detail: string | null } {
+  return Object.hasOwn(ASSET_EVENT_WORKS, type) ? ASSET_EVENT_WORKS[type]! : { work: '수정', detail: null }
+}
+
 export function changeEntityWord(entity: string): string {
   return Object.hasOwn(CHANGE_ENTITY_WORDS, entity) ? CHANGE_ENTITY_WORDS[entity]! : UNKNOWN_CHANGE_WORD
 }
@@ -135,9 +245,13 @@ export function changeEntityWord(entity: string): string {
  */
 export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   access: '접근자',
+  accountId: '계정',
   amount: '금액',
+  amountForeign: '외화 금액',
+  amountKrw: '원화 금액',
   appliedAt: '적용 시각',
   appliedBy: '적용한 사람',
+  archived: '보관 여부',
   archivedAt: '보관 시각',
   assetId: '자산',
   assetNoFormat: '자산번호 양식',
@@ -146,6 +260,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   attrDefs: '속성 정의',
   autoRenew: '자동 갱신',
   blockedAt: '차단 시각',
+  changes: '변경 이력 거르기',
   children: '하위 분류',
   ciaA: '가용성 점수',
   ciaC: '기밀성 점수',
@@ -174,6 +289,9 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   fxAuto: '환율 자동',
   fxRate: '환율',
   fxSource: '환율 출처',
+  handledAt: '처리 시각',
+  handledBy: '처리한 사람',
+  handleNote: '처리 사유',
   headId: '조직장',
   ip: 'IP',
   isAdmin: '관리자',
@@ -184,13 +302,15 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   jobDefaultRequestsFrom: '자동 요청 시작',
   jobRoleId: '직무',
   keptPaid: '남긴 결제',
-  key: '열쇠',
+  key: '키',
+  issueUrl: '이슈 주소',
   kind: '종류',
   label: '라벨',
   level: '단계',
   loginId: '로그인 ID',
   managerId: '관리 책임자',
   managerPendingId: '이관 대기 관리 책임자',
+  masked: '가림',
   maxOs: '최대 OS',
   method: '방식',
   model: '모델',
@@ -207,6 +327,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   order: '순서',
   orgId: '조직',
   origin: '출처',
+  paidAt: '결제일',
   parentId: '상위',
   parentPath: '상위 경로',
   pendingUntil: '유예 기한',
@@ -219,6 +340,8 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   releasedBy: '해제한 사람',
   removed: '지운 것',
   renewDate: '갱신일',
+  requestedAt: '요청 시각',
+  requestedBy: '요청한 사람',
   required: '필수',
   retainUntil: '파기 예정일',
   revertedAt: '되돌린 시각',
@@ -227,6 +350,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   rowCount: '줄 수',
   scope: '범위',
   seatTotal: '좌석 수',
+  selected: '고른 건수',
   sha256: '파일 지문',
   sharedAccountResponsibleId: '관리 책임자',
   sharedAccountResponsiblePendingId: '이관 대기 관리 책임자',
@@ -237,7 +361,9 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   sortOrder: '순서',
   source: '출처',
   startDate: '시작일',
+  rejectReason: '반려 사유',
   status: '상태',
+  targets: '대상',
   template: '양식',
   terminatedAt: '해지일',
   type: '종류',
@@ -257,7 +383,17 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
 /** 기술 칸 — 표에도 한 줄에도 나오지 않는다(06-glossary "보이지 않는 칸"). 내보내기에는 그대로 들어간다 */
 export const CHANGE_HIDDEN_FIELDS: ReadonlySet<string> = new Set(['_count', 'byManager', 'createdAt', 'createdBy', 'fileKey', 'id', 'path', 'requestId', 'updatedAt', 'updatedBy', 'version'])
 
-export function changeFieldWord(key: string): string {
+/**
+ * 대상마다 다른 항목 이름(06-glossary "항목 이름" 아래 줄, "화면 표기 단어집") — 속성 정의의 값 형식은 **타입**이다(13-61, 리뷰 R-44).
+ * 다른 대상의 `type`(소프트웨어 종류 · 알림 종류 …)은 위 표의 "종류" 그대로다.
+ */
+export const CHANGE_FIELD_WORDS_BY_ENTITY: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  attr_def: { type: '타입' },
+}
+
+export function changeFieldWord(key: string, entity?: string): string {
+  const own = entity !== undefined && Object.hasOwn(CHANGE_FIELD_WORDS_BY_ENTITY, entity) ? CHANGE_FIELD_WORDS_BY_ENTITY[entity]! : null
+  if (own && Object.hasOwn(own, key)) return own[key]!
   return Object.hasOwn(CHANGE_FIELD_WORDS, key) ? CHANGE_FIELD_WORDS[key]! : key
 }
 
@@ -272,6 +408,8 @@ export const CHANGE_ENUM_AXES: Readonly<Record<string, string>> = {
   'account_request.status': 'AccountRequestStatus',
   'contract.cycle': 'ContractCycle',
   'export_snapshot.origin': 'ExportOrigin',
+  'feedback.kind': 'FeedbackKind',
+  'feedback.status': 'FeedbackStatus',
   'import_batch.status': 'ImportStatus',
   'person.status': 'PersonStatus',
   'software.type': 'SoftwareType',
@@ -286,6 +424,8 @@ export const CHANGE_ENUM_WORDS: Readonly<Record<string, Readonly<Record<string, 
   AccountRequestStatus: { PENDING: '대기', DONE: '처리됨', REJECTED: '거절', CANCELLED: '취소' },
   ContractCycle: { ANNUAL: '연간', MONTHLY: '월간', ONETIME: '일회성' },
   ExportOrigin: { SCHEDULE: '자동', CATCH_UP: '보정', MANUAL: '수동' },
+  FeedbackKind: { BUG: '버그', DEFECT: '결함', FEATURE: '기능 요청', SECURITY: '보안' },
+  FeedbackStatus: { RECEIVED: '접수', REVIEWING: '검토 중', GIT_REGISTERED: 'Git 작업 등록', DONE: '완료', REJECTED: '반려' },
   ImportStatus: { READY: '미리보기', APPLIED: '적용함', DISCARDED: '버림', REVERTED: '되돌림' },
   PersonStatus: { ACTIVE: '재직', ON_LEAVE: '휴직', LEFT: '퇴사' },
   SoftwareType: { SAAS: 'SaaS', INTERNAL: '내부 시스템', PACKAGE: '패키지' },
@@ -293,12 +433,20 @@ export const CHANGE_ENUM_WORDS: Readonly<Record<string, Readonly<Record<string, 
   Role: { SUPERADMIN: '최고 관리자', USER: '일반 사용자' },
 }
 
-/** 대상 · 칸의 열거값 → 화면의 말. 축 표에 없는 칸이거나 모르는 값이면 null(부르는 쪽이 값 그대로 보인다) */
+/**
+ * **문자열 칸의 값**(06-glossary "문자열 칸의 값", 리뷰 R-44) — enum 이 아닌 문자열 칸인데 값이 정해진 칸. `대상.칸` → 값 → 화면의 말.
+ * 속성 정의의 타입은 속성 정의 화면(classification locale `attrTplType`)과 같은 말이다 — 가드가 셋을 맞댄다.
+ */
+export const CHANGE_TEXT_VALUE_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'attr_def.type': { text: '텍스트', number: '숫자', date: '날짜', boolean: '예 / 아니요', select: '선택 목록' },
+}
+
+/** 대상 · 칸의 열거값 → 화면의 말. 축 표 · 문자열 칸의 값 표에 없는 칸이거나 모르는 값이면 null(부르는 쪽이 값 그대로 보인다) */
 export function changeEnumWord(entity: string, key: string, value: unknown): string | null {
   if (typeof value !== 'string') return null
   const id = `${entity}.${key}`
-  if (!Object.hasOwn(CHANGE_ENUM_AXES, id)) return null
-  const words = CHANGE_ENUM_WORDS[CHANGE_ENUM_AXES[id]!]
+  const words = Object.hasOwn(CHANGE_ENUM_AXES, id) ? CHANGE_ENUM_WORDS[CHANGE_ENUM_AXES[id]!]
+    : Object.hasOwn(CHANGE_TEXT_VALUE_WORDS, id) ? CHANGE_TEXT_VALUE_WORDS[id] : undefined
   return words && Object.hasOwn(words, value) ? words[value]! : null
 }
 

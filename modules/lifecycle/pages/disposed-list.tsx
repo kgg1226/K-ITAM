@@ -3,7 +3,7 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
-import { AutoFilter } from '@/core/ui/auto-filter'
+import { FilterBar } from '@/core/ui/filter-bar'
 import { DateInput } from '@/core/ui/date-input'
 import { Pager } from '@/core/ui/pager'
 import { showDate } from '@/core/ui/date'
@@ -42,9 +42,8 @@ export default async function DisposedListPage(props: {
       <Tabs items={tabsOf(ctx, '/disposed')} current="/disposed" locale={locale} />
       <PageHead title={ko.disposedTitle} desc={ko.disposedHelp} />
 
-      {/* 고르면 곧바로 거른다 — "적용" 없음(S-1). 날짜 칸은 2026/11/25 꼴, 다 적고 Enter */}
-      <AutoFilter className="assets__filter" label={ko.disposedTitle}>
-        {sizeKeep && <input type="hidden" name="size" value={sizeKeep} />}
+      {/* 필터 줄(13-118) — 고르면 곧바로 거른다, "적용" 없음(S-1). 날짜 칸은 2026/11/25 꼴, 다 적고 Enter. 720px 아래에서는 "거르기 n" 으로 접는다 */}
+      <FilterBar label={ko.disposedTitle} keep={{ size: sizeKeep }} picked={[from, to].filter(Boolean).length}>
         <div>
           <label htmlFor="from">{ko.disposedFrom}</label>
           <DateInput id="from" name="from" defaultValue={from} />
@@ -53,7 +52,7 @@ export default async function DisposedListPage(props: {
           <label htmlFor="to">{ko.disposedTo}</label>
           <DateInput id="to" name="to" defaultValue={to} />
         </div>
-      </AutoFilter>
+      </FilterBar>
 
       {rows.length === 0 ? (
         <p className="assets__empty">{ko.disposedEmpty}</p>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { dayOf, kstDayOf, kstToday, relativeTime, shiftDays } from './day'
+import { RENEW_SOON_DAYS, dayOf, daysLeftText, kstDayOf, kstToday, relativeTime, shiftDays } from './day'
+import { common } from '@/core/locales/ko'
 
 describe('dayOf · kstDayOf — 날짜 칸과 시각 칸을 가른다 (리뷰 01 R-8)', () => {
   it('dayOf 는 날짜 칸(UTC 자정 저장)을 그대로 자른다', () => {
@@ -135,5 +136,31 @@ describe('n일 앞뒤 — 로그인 이력 "최근 7일"(03-decisions 13-41)', (
     expect(shiftDays('2028-03-01', -1)).toBe('2028-02-29')
     expect(shiftDays('2026-11-29', 0)).toBe('2026-11-29')
     expect(shiftDays('2026-11-29', 3)).toBe('2026-12-02')
+  })
+})
+
+describe('남은 날 — 사건의 말을 앞에(03-decisions 13-68 · 13-104, 리뷰 R-49)', () => {
+  const { renew, expire, grace } = common.dayEvent
+  it('사건 셋 × 1 · 0 · −1 · 큰 수 — "D-n" 이 아니다', () => {
+    expect([renew, expire, grace]).toEqual(['갱신', '만료', '유예 마감'])
+    for (const e of [renew, expire, grace]) {
+      expect(daysLeftText(e, 1)).toBe(`${e} 1일 전`)
+      expect(daysLeftText(e, 0)).toBe(`오늘 ${e}`)
+      expect(daysLeftText(e, -1)).toBe(`${e} 1일 지남`)
+      expect(daysLeftText(e, 400)).toBe(`${e} 400일 전`)
+      expect(daysLeftText(e, -400)).toBe(`${e} 400일 지남`)
+      expect(daysLeftText(e, null)).toBe('')
+    }
+    expect(daysLeftText(renew, 31)).toBe('갱신 31일 전')
+  })
+
+  it('1년 넘게 지난 것은 화면이 넘긴 말 — 넘긴 말이 없으면 날수 그대로', () => {
+    expect(daysLeftText(expire, -366, '보증 종료')).toBe('보증 종료')
+    expect(daysLeftText(expire, -365, '보증 종료')).toBe('만료 365일 지남')
+    expect(daysLeftText(expire, 400, '보증 종료')).toBe('만료 400일 전')
+  })
+
+  it('갱신 임박은 90일(13-103) — D-day 색 단계(60)와 다르다', () => {
+    expect(RENEW_SOON_DAYS).toBe(90)
   })
 })

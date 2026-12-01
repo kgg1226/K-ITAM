@@ -218,6 +218,67 @@ export type SoftwareCardDto = {
    * 빈 칸 문구 "가장 이른 계약은 yyyy/mm/dd 에 시작합니다" 에 쓴다. 그 밖에는 `null`
    */
   nextStartDay: string | null
+  /**
+   * "이번 달에 셀 비용" 표(03-decisions 13-105) — 앞 열 줄과 나머지 수, 모든 줄의 합(= `totalKrw`). 계약 금액을 보이므로
+   * `cost.amount` 가 보일 때만 담고 아니면 `null`. 걸친 계약이 없으면 `rows` 가 빈 배열이다.
+   */
+  thisMonth: { rows: MonthShareDto[]; more: number; sumKrw: string } | null
+}
+
+/** "이번 달에 셀 비용" 표의 한 줄 */
+export type MonthShareDto = {
+  contractId: string
+  /** 그 계약의 소프트웨어 이름들(" · " 로 이음). 이름을 모르면 계약 이름 */
+  label: string
+  startDay: string
+  endDay: string
+  amountKrw: string
+  /** 계약 개월 수. 월간 계약은 `null` — 화면 "월간" */
+  months: number | null
+  shareKrw: string
+}
+
+/**
+ * 대시보드 카드 줄의 "소프트웨어 월 환산" · "소프트웨어 연 비용"(03-decisions 13-102). 소프트웨어 비용 카드와 같은 읽기라
+ * `monthKrw` 는 그 카드의 합 · "이번 달에 셀 비용" 표의 합과 같다.
+ */
+export type SoftwareFiguresDto = {
+  /** 'YYYY-MM' */
+  period: string
+  monthKrw: string
+  /** 연 비용 기간 "2026/12/01~2027/11/30" */
+  yearLabel: string
+  yearKrw: string
+  /** 연 비용 기간에 소프트웨어 몫이 있는 계약 수(일회성 제외) */
+  yearContracts: number
+}
+
+/**
+ * 즉시 내보내기 "비용" 한 줄(03-decisions 13-108, 03-flows 15) — 기간 안 어느 달에든 걸친 계약 하나. 금액은 원화다.
+ * 일회성 계약은 `monthlyKrw` · `periodKrw` 가 null(파일에서 빈 칸)이다.
+ */
+export type CostExportRowDto = {
+  contractId: string
+  name: string
+  /** 대상 이름들(소프트웨어 이름 · 자산) — ", " 로 이음 */
+  targets: string
+  startDay: string
+  endDay: string
+  amountKrw: string
+  months: number
+  /** 금액 ÷ 계약 개월 수(월간은 금액) */
+  monthlyKrw: string | null
+  /** 기간 안 달의 월 환산 합 — 소프트웨어 몫 + 자산 몫(`sharesAt`, 손 보정 포함) */
+  periodKrw: string | null
+  oneTime: boolean
+}
+
+/** 소프트웨어 · 플랜의 갱신일(03-flows 13 "플랜별 갱신일") — 즉시 내보내기 "소프트웨어" 의 갱신일 칸 */
+export type SoftwareRenewalsDto = {
+  /** 플랜 id → 그 플랜의 갱신일(플랜 계약, 없으면 소프트웨어 전체 계약) */
+  byPlan: Map<string, string | null>
+  /** 소프트웨어 id → 살아 있는 계약 가운데 가장 이른 갱신일(플랜이 없는 소프트웨어의 줄) */
+  bySoftware: Map<string, string | null>
 }
 
 export type HardwareCardDto = {
@@ -248,3 +309,9 @@ export type AssetPurchaseInfoDto = {
 
 /** 조직 화면의 조직별 소프트웨어 월 환산 — 하위 조직 포함(U7-1 (ㄱ)) */
 export type OrgCostDto = { id: string; name: string; depth: number; people: number; amountKrw: string }
+
+/**
+ * 새 계약 폼의 기간 기본값 한 줄(03-flows 12 "계약 기간과 종료일", 리뷰 R-39) — 대상(`소프트웨어 id:플랜 id`, 플랜이 없으면 `소프트웨어 id:`)의
+ * 지난 계약에서 되짚은 기간(개월 수). 그 계약이 "직접" 이었으면 `null`.
+ */
+export type LastContractTermDto = { key: string; term: number | null }

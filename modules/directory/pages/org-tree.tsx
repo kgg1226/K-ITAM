@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { Panels } from '@/core/ui/panels'
 import { GradeTag } from '@/core/ui/grade-tag'
@@ -39,6 +41,8 @@ export default async function OrgTreePage(props: {
 
   return (
     <section className="org">
+      {/* 묶음 메뉴의 탭 줄 — 목록은 core 가 번호대로 모은다(rulebook 04-ui "묶음 메뉴", 리뷰 R-50) */}
+      <Tabs items={tabsOf(ctx, '/settings/org')} current="/settings/org" locale={locale} />
       <PageHead
         title={ko.orgTitle} desc={ko.orgHelp}
         primary={canManage ? <Link className="btn btn--primary" href={`${base}?new=1`}>{ko.orgAdd}</Link> : undefined}
@@ -120,12 +124,12 @@ function TreeList({ nodes, pickedId, base }: { nodes: OrgNodeDto[]; pickedId: st
 function Members({ people, locale, showEmail, showJob, showAssets, showAccounts }: {
   people: OrgMemberDto[]; locale: string; showEmail: boolean; showJob: boolean; showAssets: boolean; showAccounts: boolean
 }) {
+  // 바로 속한 사람이 없으면 표 카드 대신 한 줄(13-63 원칙 ③, 리뷰 R-47) — 머리 카드의 "구성원 n명"(하위 포함)은 그대로다
+  if (people.length === 0) return <p className="org-members__none">{ko.orgMembersEmpty}</p>
   return (
     <section className="card org-members" aria-labelledby="org-members-title">
       <h2 id="org-members-title">{ko.orgMembers}</h2>
-      {people.length === 0 ? (
-        <p className="org-members__empty">{ko.orgMembersEmpty}</p>
-      ) : (
+      {(
         <div className="org-members__scroll" role="region" aria-labelledby="org-members-title" tabIndex={0}>
           <table className="org-members__table">
             <thead>

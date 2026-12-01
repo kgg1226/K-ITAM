@@ -173,8 +173,10 @@ describe('생성 기록 · 서버에 남지 않음 · 권한', () => {
     // 로그인 이력은 볼 권한(`login_log`)이 없으면 줄이 없다(13-30) — 자산 담당자 기본값에는 없다
     expect(form.targets.map((t) => [t.key, t.available, t.note])).toEqual([
       ['assets', true, '2건'], ['accounts', true, '1건'], ['changes', true, '기간 적용'], ['audit', false, '회차 없음'],
+      // 2026-12-01(13-107 ~ 13-110) — 원장 사용자는 최고 관리자만이라 잠긴다
+      ['software', true, '1건'], ['users', false, '최고 관리자만'], ['costs', true, '기간 적용'],
     ])
-    expect((await getInstantExport(auditor)).targets.map((t) => t.key)).toEqual(['assets', 'accounts', 'changes', 'logins', 'audit'])
+    expect((await getInstantExport(auditor)).targets.map((t) => t.key)).toEqual(['assets', 'accounts', 'changes', 'logins', 'audit', 'software', 'users', 'costs'])
     // 기간 칸의 기본값 — 이번 달 1일 ~ 오늘(한국 날짜)
     expect(form.period).toEqual({ from: `${kstToday().slice(0, 8)}01`, to: kstToday() })
   })
@@ -238,7 +240,7 @@ describe('변경 이력 대상 (03-decisions 13-31 · 13-32)', () => {
     const text = files.get('변경 이력.csv')!
     expect(text.charCodeAt(0)).toBe(0xfeff)
     const rows = rowsOf(text)
-    expect(Object.keys(rows[0]!)).toEqual(['시각', '작업명', '코드', '대상 종류', '대상', '동작', '수행자', '출처', '변경 전', '변경 후'])
+    expect(Object.keys(rows[0]!)).toEqual(['시각', '작업명', '내용', '코드', '대상 종류', '대상', '동작', '수행자', '출처', '변경 전', '변경 후'])
     const person = rows.find((x) => x['코드'] === 'PERSON_CREATE' && x['대상']!.includes('김지원'))
     expect(person).toBeTruthy()
     expect(person!['수행자']).toBe(`박관리 (${admin.userId}@asset-ledger.local)`)
@@ -252,7 +254,7 @@ describe('변경 이력 대상 (03-decisions 13-31 · 13-32)', () => {
     await seed()
     const files = unzip((await createInstantExport(admin, { targets: ['changes'], period: today(), mask: true })).bytes)
     const text = files.get('변경 이력.csv')!
-    expect(parseCsv(text)[0]).toEqual(['시각', '작업명', '코드', '대상 종류', '동작', '수행자', '출처'])
+    expect(parseCsv(text)[0]).toEqual(['시각', '작업명', '내용', '코드', '대상 종류', '동작', '수행자', '출처'])
     for (const raw of ['김지원', '이산', 'jiwon@example.com', 'san@example.com', '박관리', `${admin.userId}@`]) expect(text).not.toContain(raw)
     expect(rowsOf(text).some((x) => x['수행자'] === '박*리 (ins***@asset-ledger.local)')).toBe(true)
     expect(files.get('목록.txt')).toContain('가림으로 대상 · 변경 전 · 변경 후 칸을 뺐다')

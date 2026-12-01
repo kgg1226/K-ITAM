@@ -3,6 +3,7 @@ import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { showDate } from '@/core/ui/date'
 import { PageHead } from '@/core/ui/page-head'
+import { SummaryBand, SummaryItem } from '@/core/ui/summary-band'
 import { canManageEol } from '@/core/domain/auth/policy'
 import { listEolAssets, listHwSupport } from '../service'
 import Link from 'next/link'
@@ -27,23 +28,13 @@ export default async function EolListPage(props: { params: Promise<{ locale: str
       <Tabs items={tabs} current="/eol" locale={locale} />
       <PageHead title={ko.title} desc={ko.help} />
 
-      <div className="eol__stats">
-        <div className="eol__stat">
-          <b className="eol__num">{summary.replace}</b>
-          <span>{ko.eolVerdict.REPLACE}</span>
-        </div>
-        <div className="eol__stat">
-          <b className="eol__num">{summary.upgrade}</b>
-          <span>{ko.eolVerdict.UPGRADE}</span>
-        </div>
-        <div className="eol__stat">
-          <b className="eol__num">{summary.hold}</b>
-          <span>{ko.eolVerdict.HOLD}</span>
-        </div>
-        <p className="eol__fetched">
-          {summary.fetchedOn ? ko.fetchedOn(showDate(summary.fetchedOn)) : ko.notFetched}
-        </p>
-      </div>
+      {/* 요약 띠(13-63) — 교체 · 업그레이드 · 보류 건수와 수집일(예전 숫자 상자). 수집일은 숫자가 아니라 단서다 — 오래되면 사람이 알아차려야 한다(05-operations) */}
+      <SummaryBand label={ko.statsLabel}>
+        <SummaryItem label={ko.eolVerdict.REPLACE} value={summary.replace} />
+        <SummaryItem label={ko.eolVerdict.UPGRADE} value={summary.upgrade} />
+        <SummaryItem label={ko.eolVerdict.HOLD} value={summary.hold} />
+        <SummaryItem label={ko.fetchedLabel} value={summary.fetchedOn ? showDate(summary.fetchedOn) : ko.notFetchedShort} />
+      </SummaryBand>
 
       {summary.shown < summary.total && (
         <p className="eol__warn">{ko.limited(summary.shown, summary.total)}</p>

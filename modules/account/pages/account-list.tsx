@@ -3,9 +3,8 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
-import { AutoFilter } from '@/core/ui/auto-filter'
-import { HiddenKeep, StatusFilter } from '@/core/ui/status-filter'
-import { SummaryCard, SummaryCards } from '@/core/ui/summary-card'
+import { StatusFilter } from '@/core/ui/status-filter'
+import { FilterBar } from '@/core/ui/filter-bar'
 import { CheckMenu } from '@/core/ui/check-menu'
 import { appendKeep, filterSentence, listOf, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
 import { canManageAccount, canReadAllAccounts } from '@/core/domain/auth/policy'
@@ -101,13 +100,9 @@ export default async function AccountListPage(props: {
     viewOp: views.length > 1 && viewOp === 'and' ? 'and' : undefined,
   }
   const viewLabel: Record<View, string> = { check: ko.accountViewCheck, admin: ko.accountViewAdmin }
-  // 요약 카드(S-3) — 필터 버튼과 같은 건수. 누르면 그 버튼만 고른 목록(다른 줄의 고른 값은 그대로)
   const listPath = accountListHref(locale)
-  const viewHref = (view: string | undefined) => {
-    const qs = appendKeep(new URLSearchParams(), { softwareId: softwareIds, personId: q.personId, status: statusKeep, view }).toString()
-    return qs ? `${listPath}?${qs}` : listPath
-  }
-  const onlyCheck = views.length === 1 && views[0] === 'check'
+  // 필터 줄의 "거르기 n"(13-118) — 기본값과 다르게 고른 칸의 수. 계정 상태는 기본(활성 · 비활성)이 아닐 때만 센다
+  const statusPicked = statusKeep !== undefined
   // 할당 칸을 여닫는 주소 — 다른 줄의 고른 값은 그대로 든다(소프트웨어 목록의 `?new=1` 과 같은 방식)
   const keepNow = () => appendKeep(new URLSearchParams(), { softwareId: softwareIds, personId: q.personId, status: statusKeep, ...viewKeep })
   const closeAssign = (() => {
@@ -148,35 +143,32 @@ export default async function AccountListPage(props: {
         />
       )}
 
-      {/* 요약 카드(S-3) — 머리 바로 아래(정본 Ex04) */}
-      {counts && (
-        <SummaryCards label={ko.accountCardsLabel}>
-          <SummaryCard
-            label={ko.cardReclaim} value={counts.check} sub={ko.cardReclaimSub}
-            tone={counts.check > 0 ? 'danger' : null} href={viewHref(undefined)} current={onlyCheck}
-          />
-          <SummaryCard label={ko.cardAllAccounts} value={counts.all} href={viewHref('all')} current={views.length === 0} />
-        </SummaryCards>
-      )}
-
-      {counts && (
-        // 필터 버튼(13-4 · 13-7) — 확인 필요(기본) · 전체 · 관리 전용. 확인 필요가 회수 대기다(따로 묶음을 두지 않는다, 13-47). 둘을 함께 고르면 OR · AND
-        <StatusFilter
-          path={accountListHref(locale)} param="view" selected={views} op={viewOp} overlappable
-          defaults={VIEW_DEFAULT} emptyToken="all" label={ko.accountTitle}
-          keep={{ softwareId: softwareIds, personId: q.personId, status: statusKeep }}
-          items={[
-            { value: 'check', label: ko.accountViewCheck, count: counts.check },
-            { value: null, label: ko.filterAll, count: counts.all },
-            { value: 'admin', label: ko.accountViewAdmin, count: counts.admin },
-          ]}
-        />
-      )}
-
-      {all && (
-        // 고르면 곧바로 거른다 — "적용" 버튼 없음(S-1). 체크 펼침 목록은 닫을 때 거른다
-        <AutoFilter className="software__filter" label={ko.accountTitle}>
-          <HiddenKeep keep={viewKeep} />
+      {/*
+        요약 띠는 두지 않는다(13-117) — 예전 카드 "퇴사자 계정 · 회수 필요" · "전체 계정" 은 바로 아래 필터 버튼 "확인 필요" · "전체" 와
+        같은 숫자 · 같은 기준 · 같은 링크였다. 건수는 필터 버튼이 보인다.
+        필터 줄(13-118) — 필터 버튼(13-4 · 13-7) 확인 필요(기본) · 전체 · 관리 전용. 확인 필요가 회수 대기다(따로 묶음을 두지 않는다, 13-47).
+        둘을 함께 고르면 OR · AND. 고르기 칸은 모든 계정을 보는 사람에게만 — 고르면 곧바로(S-1), 체크 펼침 목록은 닫을 때 거른다
+      */}
+      {(counts || all) && (
+        <FilterBar
+          label={ko.accountTitle}
+          buttons={counts && (
+            <StatusFilter
+              path={accountListHref(locale)} param="view" selected={views} op={viewOp} overlappable
+              defaults={VIEW_DEFAULT} emptyToken="all" label={ko.accountTitle}
+              keep={{ softwareId: softwareIds, personId: q.personId, status: statusKeep }}
+              items={[
+                { value: 'check', label: ko.accountViewCheck, count: counts.check },
+                { value: null, label: ko.filterAll, count: counts.all },
+                { value: 'admin', label: ko.accountViewAdmin, count: counts.admin },
+              ]}
+            />
+          )}
+          keep={all ? viewKeep : undefined}
+          picked={[softwareIds.length > 0, Boolean(personId), statusPicked].filter(Boolean).length}
+        >
+          {all && (
+            <>
           <CheckMenu name="softwareId" label={ko.colSoftware} allLabel={ko.filterAll} selected={softwareIds}
             options={software.map((x) => ({ value: x.id, label: x.name }))} />
           <div>
@@ -193,7 +185,9 @@ export default async function AccountListPage(props: {
           {/* 계정 상태 — 기본 활성 · 비활성(해제됨 제외). 다 풀면 전체(해제됨 포함) */}
           <CheckMenu name="status" label={ko.colStatus} allLabel={ko.accountStatusAll} selected={statuses} emptyToken="ALL"
             options={STATUSES.map((st) => ({ value: st, label: ko.accountStatus[st] }))} />
-        </AutoFilter>
+            </>
+          )}
+        </FilterBar>
       )}
 
       {sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}

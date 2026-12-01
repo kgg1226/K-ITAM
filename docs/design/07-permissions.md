@@ -70,6 +70,7 @@
 | 최고 관리자 지정 · 해제 (2026-11-24, 03-decisions 8-2) | 사용자별 권한 화면에서 사유를 적고 한다. 마지막 한 명은 해제할 수 없다. 대상의 세션을 끊는다 |
 | 허용 IP 고치기 · 지우기 · IP 제한 전체 끄기 (2026-11-24, 03-decisions 8-1) | 목록을 줄이면 최고 관리자가 잠길 수 있다. 넘겨받은 사람은 조회 · 추가 · 차단 해제만 한다 — 추가로는 아무도 잠기지 않는다 |
 | IP 제한 대상 지정 (2026-11-24, 03-decisions 7-8) | 누구를 허용 IP 에 묶을지는 사람의 접근 통제다. `access_security` 는 허용 IP 목록만 다룬다 |
+| 의견함 — 의견 보기 · 상태 바꾸기 · Git 작업 · 이슈 주소 (2026-12-01, 03-decisions 13-71 · 13-114, 리뷰 R-46) | 적은 사람의 글에 이름 · 자산번호가 들 수 있고, 그 글을 공개 저장소로 올리는 일이다. 원장 사용자 내보내기(13-110)와 같은 자리다 — 새 권한 영역을 두지 않는다 |
 
 ### 실제 권한 — 더하기만 한다
 
@@ -123,11 +124,13 @@
 | 실사 진행 · CSV 가져오기 · 예시 CSV 받기 | — | `asset` 수정 (운영 상태 "폐기" 행은 **누구도 받지 않는다** — 최고 관리자여도 오류, 2026-11-27 03-decisions 13-10 · 05-questions R35-1 (가)) |
 | 가져오기 되돌리기 | — | 최고 관리자 |
 | 월간 내보내기 조회 · 생성·내려받기 | — | `export` 조회 · 수정 (계약·비용 파일이 든 묶음은 `cost` 조회도) |
-| 즉시 내보내기 생성 · 최근 내보낸 기록 보기 | — | 생성은 `export` 수정 + 대상의 조회(계정 목록은 `software` 조회, 변경 이력은 `change_log` 조회, 로그인 이력은 `login_log` 조회, 자산 실사 결과는 `asset` 조회 — 13-30 · 13-31), 기록 보기는 `export` 조회 (2026-11-29 단계 U-12i) |
+| 즉시 내보내기 생성 · 최근 내보낸 기록 보기 | — | 생성은 `export` 수정 + 대상의 조회(계정 목록 · 소프트웨어는 `software` 조회, 변경 이력은 `change_log` 조회, 로그인 이력은 `login_log` 조회, 자산 실사 결과는 `asset` 조회, 비용은 `cost` 조회 — 13-30 · 13-31 · 13-108. **원장 사용자는 최고 관리자만** — 권한 관리와 같은 자리, 13-110. 소프트웨어의 갱신일 칸은 `cost` 조회가 있을 때만), 기록 보기는 `export` 조회 (2026-11-29 단계 U-12i) |
 | 로그인 이력 조회 | — | `login_log` 조회 |
 | IP 제한 설정 · 차단 해제·영구 전환 | — | `access_security` 수정은 허용 IP 추가 · 차단 해제 · 영구 전환. 허용 IP 고치기 · 지우기 · 전체 끄기 · 유예 확인은 최고 관리자(03-decisions 8-1) |
 | 권한 관리 | — | 최고 관리자 |
 | 알림함 조회 · 읽음 표시 | — | **자기에게 온 것만.** 받을 알림이 하나라도 있는 사람에게 메뉴가 보인다 |
+| 의견 보내기(머리의 단추 — 03-flows 24) | **모두** — 로그인한 누구나. 적은 뒤에는 자기 의견도 열어 보지 못하고 상태가 바뀌면 알림함으로 받는다(13-113) | — |
+| 의견함(보기 · 상태 · Git 작업 · 이슈 주소) | — | 최고 관리자. 다른 사람에게 의견함 주소 · api 는 404 |
 | 알림 · Slack 탭 조회(받는 계정 · Slack 발송 · 연결 상태) | — | `notify` 조회 |
 | 알림 수신 계정 지정 · Slack 발송 종류 · 시험 발송 | — | `notify` 수정 |
 | 일반 설정(화면 테마 · 받을 알림 끄기 · 화면 안내 다시 보기) | **모두** — 자기 설정만. 받을 알림은 수신 계정으로 받는 종류만 끈다 | — |
@@ -169,7 +172,7 @@
 | | 접근자 명단 `shared.access` | 숨김 | 보임 | software | account |
 | 임직원 | 이메일 `person.email` (개인정보) — 숨기면 자산 상세 최근 이력의 수행자 · 소프트웨어 상세 계정 표의 사용자에 이름만 적는다 | 숨김 | 보임 | directory | directory |
 | | 직무 · 보안 등급 `person.job` — 숨기면 소프트웨어 상세 계정 표의 직무 칸이 "—"(2026-11-29, 03-decisions 13-36) | 숨김 | 보임 | job_grade | directory |
-| 대시보드 | 소프트웨어 비용 `cost.dashSoftware` — 조직 화면의 비용 조각도 따른다 | 숨김 | 숨김 | cost | cost |
+| 대시보드 | 소프트웨어 비용 `cost.dashSoftware` — 조직 화면의 비용 조각, 카드 줄의 "소프트웨어 월 환산" · "소프트웨어 연 비용"(2026-12-01, 13-102)도 따른다. 카드 줄의 "90일 안 계약 갱신" 은 계약을 읽으므로 `cost` 조회까지, 카드 아래 "이번 달에 셀 비용" 표는 계약 금액을 보이므로 `cost.amount` 도 보일 때만 | 숨김 | 숨김 | cost | cost |
 | | 하드웨어 비용 `cost.dashHardware` — 끄면 교체 예정 줄을 포함한 카드 전체를 그리지 않는다 | 숨김 | 숨김 | cost | cost |
 | | 교체 예정 금액 `cost.replacement` — 하드웨어 비용 카드 안의 한 줄 | 숨김 | 숨김 | cost | cost |
 
@@ -295,6 +298,8 @@ export const canReadNotifySettings = (ctx: Ctx) => canRead(ctx, 'notify') // 알
 export const canOpenAdminSettings = (ctx: Ctx) =>
   canReadCompany(ctx) || canReadNotifySettings(ctx) || canReadIpGuard(ctx) || canManageAccount(ctx) // 라이선스 탭(U-8, 리뷰 34)
 export const canReadInbox = (_ctx: Ctx) => true // 알림함은 늘 자기 줄만 읽는다(05-questions X-5)
+export const canSendFeedback = (_ctx: Ctx) => true // 의견 보내기 — 로그인한 누구나(03-flows 24, 리뷰 R-46)
+export const canManageFeedback = (ctx: Ctx) => isSuperadmin(ctx) // 의견함 — 최고 관리자 전용(13-71 · 13-114)
 /** 할당 · 해제 요청 보내기와 자기 요청 취소 — 자기 것만(05-questions U5-8). 권한 항목과 관계없다 */
 export const canRequestAccount = (ctx: Ctx, req: { personId: string }) =>
   ctx.personId !== null && req.personId === ctx.personId

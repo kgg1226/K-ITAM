@@ -59,7 +59,8 @@ export const ko = {
   sentenceType: '종류가',
   sentenceCycle: '주기가',
   filterLive: '진행 중',
-  filterRenew60: '60일 안 갱신',
+  /** 갱신 임박 `RENEW_SOON_DAYS`(90) 와 같은 수 — rules.test 가 맞댄다(03-decisions 13-103) */
+  filterRenewWithin: '90일 안 갱신',
 
   softwareTitle: '소프트웨어',
   softwareHelp: '사용 중인 소프트웨어의 좌석 현황과 갱신일을 관리합니다. 각 행의 "할당" 버튼으로 사용자를 바로 지정할 수 있습니다.',
@@ -97,7 +98,6 @@ export const ko = {
   assignOpen: '할당',
   assignPanelLabel: '할당 영역',
   assignPanelTitle: (name: string) => `${name} — 할당`,
-  assignPanelEmpty: '표에서 소프트웨어 행의 "할당" 을 누르면 여기서 사람을 고릅니다.',
   assignClose: '할당 영역 닫기',
   allAccounts: (n: number) => `전사 ${n}건`,
   swAccountEmpty: '등록된 계정이 없습니다.',
@@ -143,6 +143,8 @@ export const ko = {
   responsible: '책임자',
 
   costTitle: '비용',
+  /** 비용·계약 요약 띠의 이름(13-63, 리뷰 R-47) — 고른 기간의 합 셋 */
+  costTotalsLabel: '고른 기간의 합',
   paidLabel: '실제 지출',
   accruedLabel: '관리용 월 환산',
   onetimeLabel: '일회성 몫',
@@ -171,6 +173,19 @@ export const ko = {
   fieldCurrency: '통화',
   fieldStart: '시작일',
   fieldEnd: '종료일',
+  // 계약 기간(03-flows 12 "계약 기간과 종료일", 03-decisions 13-56 · 13-67 · 13-96, 리뷰 R-39)
+  fieldTerm: '기간',
+  termMonth: '월간',
+  termYear: '연간',
+  termOther: '기타',
+  termDirect: '직접',
+  termOtherPick: '기타 기간',
+  /** 기간의 이름 — 3 분기 · 6 반기 · 24 이상은 n년 */
+  termName: (months: number) => (months === 1 ? '월간' : months === 3 ? '분기' : months === 6 ? '반기' : months === 12 ? '연간' : `${months / 12}년`),
+  termHelp: '시작일과 기간을 고르면 종료일과 계약 개월 수를 채웁니다. 종료일을 고치면 "직접" 으로 바뀝니다. 기타 — 분기 · 반기 · 2년 … 10년.',
+  termAuto: '자동',
+  termFilled: (end: string, months: number) => `종료일 ${end} · 계약 개월 수 ${months} — 기간으로 채웠습니다.`,
+  termFromLast: (name: string) => `지난 계약의 기간(${name})을 골라 두었습니다.`,
   /** 계약 개월 수(03-decisions 13-1) — 월 환산을 나누는 달 수 */
   fieldMonths: '계약 개월 수',
   monthsHelp: '월 환산을 나누는 달 수입니다. 날짜를 바꾸면 다시 채웁니다.',
@@ -204,6 +219,19 @@ export const ko = {
     diff: '지난달 대비',
     year: (label: string) => `연 비용 (${label} 예상금액)`,
     unused: '미사용 좌석',
+    // 카드 줄(03-decisions 13-102) — 카드 이름에 무엇을 센 것인지 적는다(13-68)
+    cardMonth: '소프트웨어 월 환산',
+    cardYear: '소프트웨어 연 비용',
+    cardYearSub: (label: string, n: number) => `${label} · 계약 ${n}건`,
+    cardRenew: (days: number) => `${days}일 안 계약 갱신`,
+    cardRenewValue: (n: number) => `${n}건`,
+    cardRenewLine: (name: string, when: string) => `${name} · ${when}`,
+    // 이번 달에 셀 비용 표(03-decisions 13-105)
+    monthTitle: '이번 달에 셀 비용',
+    monthCols: { software: '소프트웨어', period: '계약 기간', amount: '계약 금액', months: '개월 수', share: '이달 분' },
+    monthMonthly: '월간',
+    monthSum: (w: string) => `이번 달에 걸친 계약의 (금액 ÷ 계약 개월 수) 합 = ${w}`,
+    monthMore: (n: number) => `외 ${n}건 — 비용 화면에서`,
     perMonth: '/월',
     held: '보유 자산 구매가',
     noPrice: (n: number) => `구매가 없음 ${n}대`,

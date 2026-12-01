@@ -1,0 +1,49 @@
+/// 의견 — 로그인한 누구나 적는 버그 · 결함 · 기능 요청 · 보안 한 건(02-data-model "feedback", 03-flows 24, 리뷰 R-46).
+/// feedback 모듈(층 1)의 표다. 적은 사람의 직무는 directory(층 0)의 reads 로 읽어 그때 값을 남긴다.
+/// 이슈 본문은 저장하지 않는다 — Git 작업 미리보기 · 새 창 주소는 그때마다 이 줄에서 만들고 거른다(03-decisions 13-111).
+model Feedback {
+  id           String         @id @default(uuid()) @db.Uuid
+  /// `[의견 #n]` 의 n. 1부터 늘어난다(시퀀스)
+  no           Int            @unique @default(autoincrement())
+  kind         FeedbackKind
+  /// 120자까지(마이그레이션 CHECK)
+  title        String
+  /// 무엇이 일어났는지. 2,000자까지
+  happened     String
+  /// 어떻게 되어야 하는지. 2,000자까지, 비울 수 있다
+  expected     String?
+  /// 창을 연 화면의 앱 안 경로 — 언어 앞머리 · 질의 문자열 · `#` 뒤를 뗀 값. 200자까지
+  screenPath   String?        @map("screen_path")
+  status       FeedbackStatus @default(RECEIVED)
+  /// 반려 사유. 반려면 비울 수 없고 다른 상태면 비어 있다(마이그레이션 CHECK, 03-decisions 13-113)
+  rejectReason String?        @map("reject_reason")
+  /// 붙여 넣은 GitHub 이슈 주소. 보안 의견에는 두지 않는다(마이그레이션 CHECK)
+  issueUrl     String?        @map("issue_url")
+  /// 적은 로그인 계정(user.id). 외래 키를 걸지 않는다 — notification_inbox 와 같은 까닭
+  writerUserId String         @map("writer_user_id")
+  /// 적은 때의 직무 이름. 없으면 비어 있다
+  writerJob    String?        @map("writer_job")
+  version      Int            @default(0)
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@map("feedback")
+}
+
+/// 06-glossary "상태값" — 버그 · 결함 · 기능 요청 · 보안(03-decisions 13-75)
+enum FeedbackKind {
+  BUG
+  DEFECT
+  FEATURE
+  SECURITY
+}
+
+/// 06-glossary "상태값" — 접수 · 검토 중 · Git 작업 등록 · 완료 · 반려(03-decisions 13-71)
+enum FeedbackStatus {
+  RECEIVED
+  REVIEWING
+  GIT_REGISTERED
+  DONE
+  REJECTED
+}

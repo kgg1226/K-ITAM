@@ -27,10 +27,11 @@ export type NotifyInput = {
   targetId?: string | null
   /**
    * **누르면 갈 앱 안 경로**(03-decisions 13-29) — 언어 앞머리 없이 `/software/{id}` 처럼. 그 화면을 가진 곳이 적는다.
+   * **`null` 은 갈 곳이 없다는 뜻이다** — 받는 사람이 열 화면이 없는 알림(의견 처리, 03-decisions 13-113). 알림함이 링크 없이 펼친다.
    * 앱 안 경로가 아니면(`isAppPath`) 주소만 버리고 알림은 남긴다 — 알림을 잃지 않는 쪽을 고른다(02-data-model).
    * 이동한 화면이 객체 단위 인가를 다시 한다(절대 규칙 7).
    */
-  href: string
+  href: string | null
   /**
    * 같은 알림을 두 번 만들지 않기 위한 열쇠. `expiry:2026-11-06` 처럼
    * **작업과 날짜**로 만든다. 이미 있으면 조용히 건너뛴다.
@@ -41,6 +42,11 @@ export type NotifyInput = {
    * 관리 책임 이관 요청은 지정된 사람(03-flows 17, 05-questions U5-4). core 가 사람에게 이어진 로그인 계정을 찾는다.
    */
   toPersonIds?: readonly string[]
+  /**
+   * 받을 **로그인 계정**(`user.id`). `WRITER` 종류만 읽는다 — 의견을 적은 계정(03-decisions 13-113). 계정이 없어졌으면
+   * 최고 관리자 전원이 대신 받는다(`NO_RECEIVER`) — 알림이 아무의 알림함에도 없는 일을 막는다.
+   */
+  toUserIds?: readonly string[]
 }
 
 /**
@@ -58,8 +64,8 @@ export type NotifyInput = {
  */
 export async function notify(input: NotifyInput): Promise<string | null> {
   // 앱 밖으로 나가는 주소는 저장하지 않는다 — 저장 · 그릴 때 두 번 거르는 첫째(03-decisions 13-29). 주소는 로그에 남기지 않는다.
-  const href = isAppPath(input.href) ? input.href : null
-  if (href === null) log.error({ kind: input.kind }, '알림 주소가 앱 안 경로가 아니라 버렸다')
+  const href = input.href !== null && isAppPath(input.href) ? input.href : null
+  if (href === null && input.href !== null) log.error({ kind: input.kind }, '알림 주소가 앱 안 경로가 아니라 버렸다')
   try {
     return await prisma.$transaction(async (tx) => {
       // Slack 으로도 보낼 종류인가 — 목록은 설정 값 한 곳에 있다(5-2).
@@ -168,6 +174,7 @@ async function superadmins(db: Db): Promise<string[]> {
  * - 최고 관리자 전원(`MANAGER_ACTION`) — 받는 계정 설정과 관계없다.
  * - 관리 책임자가 먼저(`ACCOUNT_REQUEST`) — `toPersonIds` 에 이어진 계정이 있으면 그 계정. 없으면(관리 책임자가 없거나,
  *   계정이 없거나, 재직이 아니면) 아래 기본 순서로 넘어간다(05-questions U5-4).
+ * - 적은 계정(`FEEDBACK_STATUS`, `WRITER`) — `toUserIds` 의 로그인 계정. 없어졌으면 최고 관리자 전원(`NO_RECEIVER`).
  * - 지정된 사람(`MANAGER_TRANSFER`) — 그 사람의 계정. 지정할 때 자격을 보므로 보통 있다. 그래도 없으면 최고 관리자
  *   전원에게 보내 알림이 아무의 알림함에도 없는 일을 막는다(`NO_RECEIVER`).
  * - 그 밖 — `receiversOf`(끈 알림을 보는 길은 여기 하나다 — 관리 책임자 · 지정된 사람 · 최고 관리자 전원은 끄지 못한다).
@@ -175,6 +182,11 @@ async function superadmins(db: Db): Promise<string[]> {
 async function recipientsOf(db: Db, input: NotifyInput): Promise<Recipients> {
   const rule = RECEIVE_AREA[input.kind]
   if (rule === 'ALL_SUPERADMINS') return { users: await superadmins(db), fallback: 'NONE' }
+  if (rule === 'WRITER') {
+    const ids = [...new Set(input.toUserIds ?? [])]
+    const users = ids.length === 0 ? [] : (await db.user.findMany({ where: { id: { in: ids } }, select: { id: true }, orderBy: { id: 'asc' } })).map((u) => u.id)
+    return users.length > 0 ? { users, fallback: 'NONE' } : { users: await superadmins(db), fallback: 'NO_RECEIVER' }
+  }
   if (rule === 'TARGET' || (typeof rule === 'object' && 'manager' in rule)) {
     const linked = input.toPersonIds?.length ? await linkedUsersByPerson(db, input.toPersonIds) : new Map<string, string[]>()
     const users = [...new Set([...linked.values()].flat())].sort()

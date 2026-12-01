@@ -252,6 +252,12 @@ export const canSetSuperadmin = (ctx: Ctx) => isSuperadmin(ctx)
  */
 export const canReadInbox = (_ctx: Ctx) => true
 
+/** 의견 보내기 — 로그인한 누구나(03-flows 24, 리뷰 R-46). 머리의 단추와 보내기 api 가 같은 판정을 쓴다. */
+export const canSendFeedback = (_ctx: Ctx) => true
+
+/** 의견함 — 보기 · 상태 · Git 작업 · 이슈 주소. 최고 관리자 전용(07-permissions, 03-decisions 13-71 · 13-114). */
+export const canManageFeedback = (ctx: Ctx) => isSuperadmin(ctx)
+
 /**
  * 알림 받는 계정 정하기 · Slack 발송 켜기 · 끄기 · 시험 발송 — `notify` 수정
  * (07-permissions "알림 수신 계정 지정 · Slack 발송 종류 · 시험 발송").
@@ -284,6 +290,7 @@ export const canOpenAdminSettings = (ctx: Ctx) =>
  * - `{ manager: true, area, level }` — **그 객체의 관리 책임자**가 먼저 받고, 없으면 `{ area, level }` 과 같다(단계 U-5).
  * - `'ALL_SUPERADMINS'` — 받는 계정 설정과 관계없이 최고 관리자 전원. 끌 수 없다.
  * - `'TARGET'` — 지정된 사람만. 받는 계정을 정하지 않는다. 끌 수 없다.
+ * - `'WRITER'` — 그 객체를 만든 **로그인 계정**(임직원이 아니라 `user.id` — 의견을 적은 사람, 03-decisions 13-113). 끌 수 없다.
  */
 export type ReceiveRule =
   | { area: Area; level: 1 | 2 | 3 }
@@ -291,6 +298,7 @@ export type ReceiveRule =
   | { manager: true; area: Area; level: 1 | 2 | 3 }
   | 'ALL_SUPERADMINS'
   | 'TARGET'
+  | 'WRITER'
 
 /**
  * 그 종류의 알림을 받을 수 있는가 — **그 알림을 볼 권한이 있는 사람만**(E-3). 종류마다 항목 하나와 단계 하나를 본다
@@ -310,12 +318,15 @@ export const RECEIVE_AREA: Readonly<Record<NotifyKind, ReceiveRule>> = {
   ACCOUNT_REQUEST: { manager: true, area: 'software', level: 2 }, // 그 소프트웨어의 관리 책임자 → 계정 할당 · 해제
   MANAGER_ACTION: 'ALL_SUPERADMINS', // 권한 관리 — 관리 책임자가 한 일을 최고 관리자가 본다(03-decisions U-10)
   MANAGER_TRANSFER: 'TARGET', // 지정된 사람 한 명(03-decisions 8-3)
+  FEEDBACK_NEW: 'SUPERADMIN', // 의견함 — 받는 계정을 정할 수 있고 기본은 최고 관리자 전원(03-decisions 13-112)
+  FEEDBACK_SECURITY: 'ALL_SUPERADMINS', // 보안 의견 — 끌 수 없다(13-75 · 13-112)
+  FEEDBACK_STATUS: 'WRITER', // 의견을 적은 로그인 계정 한 명(13-113)
 }
 
 /** 받는 계정 정하기 화면에서 고를 수 있는 종류인가 — 최고 관리자 전원 · 지정된 사람은 고르지 않는다. */
 export const isAssignableKind = (kind: NotifyKind) => {
   const need = RECEIVE_AREA[kind]
-  return need !== 'ALL_SUPERADMINS' && need !== 'TARGET'
+  return need !== 'ALL_SUPERADMINS' && need !== 'TARGET' && need !== 'WRITER'
 }
 
 /**
@@ -324,7 +335,7 @@ export const isAssignableKind = (kind: NotifyKind) => {
  */
 export const canReceive = (ctx: Ctx, kind: NotifyKind) => {
   const need = RECEIVE_AREA[kind]
-  if (need === 'TARGET') return false
+  if (need === 'TARGET' || need === 'WRITER') return false
   if (need === 'SUPERADMIN' || need === 'ALL_SUPERADMINS') return isSuperadmin(ctx)
   return level(ctx, need.area) >= need.level
 }
