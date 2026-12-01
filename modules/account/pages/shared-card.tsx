@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { PersonSub } from '@/core/ui/person-sub'
 import { useRouter } from 'next/navigation'
 import { ManagerHead, type ManagerCandidate } from '@/core/ui/manager'
 import { managerText } from '@/core/locales/ko'
@@ -8,7 +9,7 @@ import { showDate } from '@/core/ui/date'
 import type { AccessRecordDto, AccountDto } from '../dto'
 import { ko } from '../locales/ko'
 
-type PersonOpt = { id: string; name: string }
+type PersonOpt = { id: string; name: string; orgName?: string | null; title?: string | null }
 
 async function send(url: string, body: unknown): Promise<string | null> {
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -27,6 +28,7 @@ function PeoplePick({ people, picked, onToggle, disabled }: {
         <label key={p.id} className="inline-check">
           <input type="checkbox" checked={picked.includes(p.id)} onChange={() => onToggle(p.id)} disabled={disabled} />
           {p.name}
+          <PersonSub orgName={p.orgName} title={p.title} />
         </label>
       ))}
     </div>

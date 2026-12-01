@@ -415,7 +415,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .people__table, .org__table, .role__table {
   width: 100%; border-collapse: collapse; table-layout: fixed;
 }
-.people__table { min-width: 860px; }
+.people__table { min-width: 940px; }
 .role__table { min-width: 640px; }
 .people__table th, .org__table th, .role__table th {
   text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--bd);
@@ -431,15 +431,17 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .people__mail { font-family: var(--mono); font-size: 12px; }
 .people__num, .org__num, .role__num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
-.people__table th:nth-child(1) { width: 11%; }
-.people__table th:nth-child(2) { width: 17%; }
-.people__table th:nth-child(3) { width: 13%; }
-.people__table th:nth-child(4) { width: 11%; }
-.people__table th:nth-child(5) { width: 14%; }
-.people__table th:nth-child(6) { width: 8%; }
+/* 이름 · 이메일 · 조직 · 직책(리뷰 R-54) · 직무 · 상태 · 보유 자산 · 동작 — 칸을 더하면 여기도 함께 나눈다(합 100%) */
+.people__table th:nth-child(1) { width: 10%; }
+.people__table th:nth-child(2) { width: 15%; }
+.people__table th:nth-child(3) { width: 12%; }
+.people__table th:nth-child(4) { width: 9%; }
+.people__table th:nth-child(5) { width: 10%; }
+.people__table th:nth-child(6) { width: 12%; }
+.people__table th:nth-child(7) { width: 8%; }
 /* 퇴사 처리에 들어가면 날짜 칸과 버튼 둘이 함께 들어온다.
    한 줄로 묶으면 칸을 넘쳐 눌리지 않으므로 여기만 줄바꿈을 허용한다. */
-.people__actions { text-align: right; width: 26%; white-space: normal; }
+.people__actions { text-align: right; width: 24%; white-space: normal; }
 .people__actions .btn, .people__actions input { margin: 2px 0 2px 4px; }
 /* 파기 확인 — 되돌릴 수 없다는 한 줄(03-flows 18). */
 .people__warn { display: block; font-size: 12px; color: var(--red); margin: 2px 0; text-align: left; }
@@ -594,6 +596,9 @@ main { padding: 28px 32px 48px; min-width: 0; }
   height: 32px; border: 1px solid var(--bd2); border-radius: 6px;
   background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
 }
+
+/* 폼 아래 한 줄 도움말(직책 — 리뷰 R-54) — 칸들 사이에 끼지 않게 폭 전체 */
+.people__form > .form-help { flex-basis: 100%; }
 
 .people__empty, .org__empty, .role__empty { color: var(--tx2); font-size: 13px; }
 .people__error, .org__error, .role__error { color: var(--red); font-size: 12px; margin: 8px 0 0; }
@@ -2434,6 +2439,11 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .mgr-head b { color: var(--tx); }
 /* 자산 상세 머리 줄 "사용자 {이름} · 관리 책임자 …"(리뷰 R-53) — 가운뎃점은 보이기만 한다(읽지 않음) */
 .mgr-head__sep { color: var(--tx3); }
+/* 사람 이름 옆 보조 글 "조직 · 직책"(03-decisions 13-99 · 리뷰 R-54) — 이름보다 흐리고 작게. 고르기 줄 안에서는 이름 뒤에 띄어 둔다 */
+.person-sub { margin-left: 6px; font-size: 12px; color: var(--tx3); }
+.person-sub a { color: inherit; }
+/* 표 칸(한 줄 말줄임) 안에서는 이름 아래 둘째 줄 — 옆에 붙이면 보조 글이 먼저 잘린다(관리 책임자 열의 이관 대기와 같은 자리) */
+td .person-sub { display: block; margin-left: 0; overflow: hidden; text-overflow: ellipsis; }
 /* 자산 목록의 관리 책임자 열(리뷰 R-53) — 없음은 흐리게, 이관 대기는 이름 아래 작게 */
 .assets__manager .assets__none { color: var(--tx3); }
 .assets__manager .assets__pending { display: block; font-size: 12px; color: var(--tx3); overflow: hidden; text-overflow: ellipsis; }

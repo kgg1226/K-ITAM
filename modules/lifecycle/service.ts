@@ -28,8 +28,7 @@ import {
   assertLeafClass, getClassCode, getClassPath, listAttrEmptyAssetIds, listLeafClassPaths, listLeafIdsUnder, listResolvedAttrDefs, validateAttrs,
 } from '@/modules/classification/reads'
 import {
-  actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgSubtreeIds, listPersonJobs,
-} from '@/modules/directory/reads'
+  actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgSubtreeIds, listPersonJobs, sameNameSubs } from '@/modules/directory/reads'
 import type {
   AssetDetailDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, ManagerCandidateDto, OpStatus, PersonAssetDto,
 } from './dto'
@@ -278,17 +277,22 @@ type RowSource = Prisma.AssetGetPayload<{ include: typeof ROW_INCLUDE }>
 
 /** 목록 한 줄 — 목록 api 와 자산 목록 화면(쪽 구분)이 같은 모양을 쓴다. */
 async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
-  const paths = await classPaths(ctx, rows.map((r) => r.classId))
+  // 같은 이름일 때만 "조직 · 직책"(03-decisions 13-135 · 리뷰 R-54) — 이름이 보이는 사용자 · 관리 책임자만 넘긴다(가린 이름에는 없다)
+  const shown = rows.flatMap((r) => [('holderName' in holderOf(ctx, r) ? r.holderId : null), r.managerId])
+  const [paths, subs] = await Promise.all([classPaths(ctx, rows.map((r) => r.classId)), sameNameSubs(ctx, shown)])
   return rows.map((r) => {
     const warrantyUntil = dayOf(r.warrantyUntil)
+    const holder = holderOf(ctx, r)
     return {
       id: r.id, assetNo: r.assetNo, name: r.name,
       classPath: r.classId ? (paths.get(r.classId) ?? '') : '',
       classId: r.classId,
       // 이름과 id 를 한 판정으로 — 가린 줄은 둘 다 없다(rulebook 04-ui "연결 이동")
-      ...holderOf(ctx, r),
+      ...holder,
+      ...('holderName' in holder && r.holderId && subs.has(r.holderId) ? { holderSub: subs.get(r.holderId)! } : {}),
       // 관리 책임자 열(03-decisions 13-98 · 리뷰 R-53) — 상세 머리와 같은 판정
       ...managerOf(r),
+      ...(r.managerId && subs.has(r.managerId) ? { managerSub: subs.get(r.managerId)! } : {}),
       opStatus: r.opStatus as OpStatus,
       incidentStatus: r.incidentStatus as IncidentStatus,
       auditUnchecked: r.auditUnchecked,
@@ -831,7 +835,7 @@ export async function listAssetManagerCandidates(ctx: Ctx): Promise<ManagerCandi
   const [ids, people] = await Promise.all([listManagerCandidateIds(), listAssignablePeople(ctx)])
   return people
     .filter((p) => ids.has(p.id))
-    .map((p) => ({ id: p.id, name: p.name, orgName: p.orgName }))
+    .map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))
     .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
 }
 

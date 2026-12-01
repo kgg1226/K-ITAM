@@ -19,10 +19,12 @@ const UpdateInput = z.union([
       name: z.string().trim().min(1).max(60).optional(),
       orgId: z.string().uuid().nullable().optional(),
       jobRoleId: z.string().uuid().nullable().optional(),
+      // 직책(리뷰 R-54) — 40자 · 공백 처리는 service 가 본다
+      title: z.string().max(200).nullable().optional(),
     })
     // 아무 칸도 없는 요청은 version 만 올리고 빈 이력을 남긴다. 거부한다.
     .refine(
-      (v) => v.name !== undefined || v.orgId !== undefined || v.jobRoleId !== undefined,
+      (v) => v.name !== undefined || v.orgId !== undefined || v.jobRoleId !== undefined || v.title !== undefined,
       '고칠 내용이 없습니다.',
     ),
 ])

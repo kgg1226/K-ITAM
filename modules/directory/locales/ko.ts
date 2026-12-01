@@ -12,6 +12,9 @@ export const ko = {
   personAddClose: '임직원 추가 닫기',
   colEmail: '메일',
   colOrg: '조직',
+  // 직책(02-data-model person.title, 03-decisions 13-99 · 리뷰 R-54) — 직무와 다르다
+  colPersonTitle: '직책',
+  titleHelp: '예: 선임 · 팀장 · 인턴. 같은 이름의 사람을 가를 때 조직과 함께 보입니다.',
   colRole: '직무',
   colAssets: '보유 자산',
   retainLabel: '파기 예정일',

@@ -446,7 +446,8 @@ export async function createInstantExport(
     attrLabels: (id) => (id ? defsOf.get(id) ?? [] : []).map((d) => ({ key: d.key, label: d.label })),
     person: (id) => {
       const p = id ? people.get(id) : undefined
-      return p ? { name: name(p.name), orgPath: p.orgPath } : null
+      // 직책은 가리지 않는다 — 조직과 같은 쪽(03-decisions 13-134 · 리뷰 R-54)
+      return p ? { name: name(p.name), orgPath: p.orgPath, title: p.title } : null
     },
     actor: (id) => (id === null ? '' : name(checkers.get(id) ?? unknownActor(id))),
     login: (v) => (input.mask ? maskLogin(v) : v),

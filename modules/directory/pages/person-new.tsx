@@ -21,6 +21,7 @@ export function PersonNew({ orgs, roles, closeHref }: { orgs: Opt[]; roles: Opt[
   const [name, setName] = useState('')
   const [orgId, setOrgId] = useState('')
   const [roleId, setRoleId] = useState('')
+  const [title, setTitle] = useState('')
 
   async function add(e: React.FormEvent) {
     e.preventDefault()
@@ -28,7 +29,7 @@ export function PersonNew({ orgs, roles, closeHref }: { orgs: Opt[]; roles: Opt[
     const res = await fetch('/api/directory/people', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, name, orgId: orgId || null, jobRoleId: roleId || null }),
+      body: JSON.stringify({ email, name, orgId: orgId || null, jobRoleId: roleId || null, title: title.trim() || null }),
     })
     setBusy(false)
     if (!res.ok) {
@@ -63,6 +64,12 @@ export function PersonNew({ orgs, roles, closeHref }: { orgs: Opt[]; roles: Opt[
           </select>
         </div>
         <div>
+          {/* 직책(리뷰 R-54) — 자유 입력, 비워도 됨, 40자. 도움말은 칸의 설명으로 잇는다(글은 폼 맨 아래 한 줄) */}
+          <label htmlFor="title">{ko.colPersonTitle}</label>
+          <input id="title" value={title} maxLength={40} autoComplete="organization-title" aria-describedby="title-help"
+            onChange={(e) => setTitle(e.target.value)} />
+        </div>
+        <div>
           <label htmlFor="role">{ko.colRole}</label>
           <select id="role" value={roleId} onChange={(e) => setRoleId(e.target.value)}>
             <option value="">—</option>
@@ -70,6 +77,8 @@ export function PersonNew({ orgs, roles, closeHref }: { orgs: Opt[]; roles: Opt[
           </select>
         </div>
         <button type="submit" className="btn btn--primary" disabled={busy}>{ko.add}</button>
+        {/* 칸 옆에 두면 한 줄 폼(flex)에서 칸들 사이로 끼어든다 — 폼 폭 전체의 아랫줄 */}
+        <p id="title-help" className="form-help">{ko.titleHelp}</p>
       </form>
       {error && <p className="people__error" role="alert">{error}</p>}
     </NewPanel>

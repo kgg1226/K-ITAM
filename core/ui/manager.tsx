@@ -8,6 +8,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { personHref } from '@/core/ui/links'
 import { managerText as t } from '@/core/locales/ko'
+import { personOptionLabel } from '@/core/domain/person-sub'
 
 async function send(url: string, method: string, body?: unknown): Promise<string | null> {
   const res = await fetch(url, {
@@ -26,7 +27,7 @@ export type ManagerView = {
   can: { assignManager: boolean; acceptManager: boolean }
 }
 
-export type ManagerCandidate = { id: string; name: string; orgName: string | null }
+export type ManagerCandidate = { id: string; name: string; orgName: string | null; title?: string | null }
 
 /**
  * 머리의 "관리 책임자 {이름} ({조직}) · 변경"(screens.md). "변경" 은 최고 관리자에게만 — 사람과 사유를 받아 **이관 대기**에
@@ -87,7 +88,7 @@ export function ManagerHead({ base, view, candidates, locale, lead }: {
             <select value={personId} onChange={(e) => setPersonId(e.target.value)} disabled={busy}>
               <option value="">{t.pickNone}</option>
               {candidates.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}{c.orgName ? ` (${c.orgName})` : ''}</option>
+                <option key={c.id} value={c.id}>{personOptionLabel(c) /* "이름 (조직 · 직책)" — 같은 이름을 가른다(13-99 · R-54) */}</option>
               ))}
             </select>
           </label>

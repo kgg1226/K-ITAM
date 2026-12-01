@@ -27,6 +27,9 @@ model Person {
   name          String
   orgId         String?      @map("org_id") @db.Uuid
   jobRoleId     String?      @map("job_role_id") @db.Uuid
+  /// 직책(02-data-model, 03-decisions 13-99 · 리뷰 R-54) — 자유 입력, 40자까지. 이름 옆 보조 글 "조직 · 직책" 으로 같은 이름을 가른다.
+  /// 직무(jobRoleId)와 다르다 — 공개 범위를 두지 않는다. 애플리케이션 로그에 남기지 않는다.
+  title         String?      @db.VarChar(40)
   /// jobRoleId 를 정하거나 바꾼 시각(02-data-model, 03-decisions 7-9). directory 가 등록 · 수정과 같은 트랜잭션에서 적는다.
   /// 직무 기본 라이선스 요청(03-flows 21)이 읽는다. 직무를 비우면 함께 비운다.
   jobAssignedAt DateTime?    @map("job_assigned_at")

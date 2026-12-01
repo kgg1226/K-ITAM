@@ -47,6 +47,7 @@ export function PersonAction({ kind, person, orgs, roles, base }: {
   const [notice, setNotice] = useState('')
   const [name, setName] = useState(person.name)
   const [orgId, setOrgId] = useState(person.orgId ?? '')
+  const [personTitle, setPersonTitle] = useState(person.title ?? '')
   const [roleId, setRoleId] = useState(person.job?.id ?? '')
   const [confirmRole, setConfirmRole] = useState<number | null>(null)
   const [retainUntil, setRetainUntil] = useState('')
@@ -78,6 +79,7 @@ export function PersonAction({ kind, person, orgs, roles, base }: {
     const body: Record<string, unknown> = { version: person.version }
     if (name.trim() !== person.name) body.name = name
     if ((person.orgId ?? '') !== orgId) body.orgId = orgId || null
+    if ((person.title ?? '') !== personTitle.trim()) body.title = personTitle.trim() || null
     if (roleChanged) body.jobRoleId = roleId || null
     if (Object.keys(body).length === 1) { done(); return }
     const out = await run(`/api/directory/people/${person.id}`, 'PATCH', body)
@@ -125,6 +127,12 @@ export function PersonAction({ kind, person, orgs, roles, base }: {
               {orgs.map((o) => <option key={o.id} value={o.id}>{' '.repeat((o.depth ?? 0) * 2)}{o.name}</option>)}
             </select>
           </div>
+          <div>
+            {/* 직책(리뷰 R-54) — 자유 입력, 비워도 됨, 40자 */}
+            <label htmlFor="person-edit-title">{ko.colPersonTitle}</label>
+            <input id="person-edit-title" value={personTitle} maxLength={40} autoComplete="organization-title" aria-describedby="person-edit-title-help"
+              onChange={(e) => setPersonTitle(e.target.value)} />
+          </div>
           {showJob && (
             <div>
               <label htmlFor="person-edit-role">{ko.colRole}</label>
@@ -134,6 +142,8 @@ export function PersonAction({ kind, person, orgs, roles, base }: {
               </select>
             </div>
           )}
+          {/* 직책 도움말 — 칸 안에 두면 그 칸만 길어져 옆 칸과 줄이 어긋난다. 격자 전체 폭 한 줄 */}
+          <p id="person-edit-title-help" className="form-help">{ko.titleHelp}</p>
           {confirmRole !== null && <p className="person-action__warn" role="alert">{confirmRole}{ko.moveConfirm}</p>}
           {notice && <p className="person-action__notice" role="status">{notice}</p>}
           {error && <p className="people__error" role="alert">{error}</p>}

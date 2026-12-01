@@ -62,9 +62,11 @@ describe('직무로 고르기 — 직무를 그룹으로 쓴다(03-flows 10 "여
     expect(c.jobRoles.map((r) => r.name)).toEqual(['개발', '디자인', '회계'])
   })
 
-  it('이메일은 담지 않는다 — 고르는 데 이름이면 된다(절대 규칙 2)', () => {
-    const c = assignChoicesOf([{ ...person('a', 'ACTIVE', null), email: 'x@example.invalid' } as P])
-    expect(Object.keys(c.people[0]).sort()).toEqual(['id', 'name'])
+  it('이메일은 담지 않는다 — 고르는 데 이름과 보조 글 "조직 · 직책" 이면 된다(절대 규칙 2, 03-decisions 13-99 · 리뷰 R-54)', () => {
+    const c = assignChoicesOf([{ ...person('a', 'ACTIVE', null), email: 'x@example.invalid', orgName: '개발팀', title: '선임' } as P])
+    expect(Object.keys(c.people[0]).sort()).toEqual(['id', 'name', 'orgName', 'title'])
+    expect(c.people[0]).not.toHaveProperty('email')
+    expect([c.people[0]!.orgName, c.people[0]!.title]).toEqual(['개발팀', '선임'])
   })
 })
 

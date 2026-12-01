@@ -107,7 +107,7 @@ export function PeopleEditor({
           <table className="people__table">
             <thead>
               <tr>
-                <th>{ko.colName}</th>{showEmail && <th>{ko.colEmail}</th>}<th>{ko.colOrg}</th>
+                <th>{ko.colName}</th>{showEmail && <th>{ko.colEmail}</th>}<th>{ko.colOrg}</th><th>{ko.colPersonTitle}</th>
                 {showJob && <th>{ko.colRole}</th>}<th>{ko.colStatus}</th>{showAssets && <th>{ko.colAssets}</th>}
                 {canManage && <th className="people__actions" aria-label={ko.actions} />}
               </tr>
@@ -133,6 +133,8 @@ export function PeopleEditor({
                       </select>
                     ) : p.orgId && p.orgName ? <Link href={orgHref(locale, p.orgId)}>{p.orgName}</Link> : (p.orgName ?? '')}
                   </td>
+                  {/* 직책(리뷰 R-54) — 사람 원장이라 보조 글 대신 열. 고치기는 임직원 상세의 "정보 수정" 에서 */}
+                  <td>{p.title ?? ''}</td>
                   {showJob && <td>
                     {canManage && p.status !== 'LEFT' ? (
                       <select

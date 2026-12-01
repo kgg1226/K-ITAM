@@ -6,6 +6,7 @@ import type { AttrDefDto } from '@/modules/classification/reads'
 import type { AssetDetailDto, ManagerCandidateDto } from '../dto'
 import { ko } from '../locales/ko'
 import { managerText } from '@/core/locales/ko'
+import { personOptionLabel } from '@/core/domain/person-sub'
 import { DateInput } from '@/core/ui/date-input'
 import { assetHref, assetListHref } from '@/core/ui/links'
 
@@ -182,7 +183,7 @@ export function AssetForm({
               aria-describedby={asset ? 'manager-now manager-help' : 'manager-help'}
             >
               <option value="">{asset ? ko.formManagerKeep : ko.formManagerLater}</option>
-              {managerChoices.map((c) => <option key={c.id} value={c.id}>{c.orgName ? `${c.name} (${c.orgName})` : c.name}</option>)}
+              {managerChoices.map((c) => <option key={c.id} value={c.id}>{personOptionLabel(c)}</option>)}
             </select>
             {asset && <p className="form-help" id="manager-now">{ko.formManagerNow(asset.manager?.name ?? null, asset.managerPending?.name ?? null)}</p>}
             <p className="form-help" id="manager-help">{ko.formManagerHelp}</p>
