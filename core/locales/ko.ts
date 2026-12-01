@@ -173,6 +173,9 @@ export const common = {
     ACCOUNT_REQUEST: '할당·해제 요청',
     MANAGER_ACTION: '관리 책임자 처리 내역',
     MANAGER_TRANSFER: '관리 책임 이관 요청',
+    FEEDBACK_NEW: '새 의견',
+    FEEDBACK_SECURITY: '보안 의견',
+    FEEDBACK_STATUS: '의견 처리',
   } satisfies Record<NotifyKind, string>,
   /** 02-terms 확정 — 코드 이름 `eolVerdict`, 정의는 한 곳에만. */
   eolVerdict: {

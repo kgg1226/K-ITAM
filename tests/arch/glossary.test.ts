@@ -8,6 +8,7 @@ import { ko as ipGuard } from '@/modules/ip-guard/locales/ko'
 import { ko as integrity } from '@/modules/integrity/locales/ko'
 import { ko as inventoryAudit } from '@/modules/inventory-audit/locales/ko'
 import { ko as evidence } from '@/modules/evidence/locales/ko'
+import { ko as feedback } from '@/modules/feedback/locales/ko'
 import { ko as lifecycle } from '@/modules/lifecycle/locales/ko'
 
 /**
@@ -93,6 +94,8 @@ const SCREEN: Record<string, Record<string, string>> = {
   ExportOrigin: evidence.exportOrigin,
   CiaSource: lifecycle.ciaSource,
   Role: ROLE_LABEL,
+  FeedbackKind: feedback.kind,
+  FeedbackStatus: feedback.status,
 }
 
 /**

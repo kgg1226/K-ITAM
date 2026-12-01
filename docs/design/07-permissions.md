@@ -70,6 +70,7 @@
 | 최고 관리자 지정 · 해제 (2026-11-24, 03-decisions 8-2) | 사용자별 권한 화면에서 사유를 적고 한다. 마지막 한 명은 해제할 수 없다. 대상의 세션을 끊는다 |
 | 허용 IP 고치기 · 지우기 · IP 제한 전체 끄기 (2026-11-24, 03-decisions 8-1) | 목록을 줄이면 최고 관리자가 잠길 수 있다. 넘겨받은 사람은 조회 · 추가 · 차단 해제만 한다 — 추가로는 아무도 잠기지 않는다 |
 | IP 제한 대상 지정 (2026-11-24, 03-decisions 7-8) | 누구를 허용 IP 에 묶을지는 사람의 접근 통제다. `access_security` 는 허용 IP 목록만 다룬다 |
+| 의견함 — 의견 보기 · 상태 바꾸기 · Git 작업 · 이슈 주소 (2026-12-01, 03-decisions 13-71 · 13-114, 리뷰 R-46) | 적은 사람의 글에 이름 · 자산번호가 들 수 있고, 그 글을 공개 저장소로 올리는 일이다. 원장 사용자 내보내기(13-110)와 같은 자리다 — 새 권한 영역을 두지 않는다 |
 
 ### 실제 권한 — 더하기만 한다
 
@@ -128,6 +129,8 @@
 | IP 제한 설정 · 차단 해제·영구 전환 | — | `access_security` 수정은 허용 IP 추가 · 차단 해제 · 영구 전환. 허용 IP 고치기 · 지우기 · 전체 끄기 · 유예 확인은 최고 관리자(03-decisions 8-1) |
 | 권한 관리 | — | 최고 관리자 |
 | 알림함 조회 · 읽음 표시 | — | **자기에게 온 것만.** 받을 알림이 하나라도 있는 사람에게 메뉴가 보인다 |
+| 의견 보내기(머리의 단추 — 03-flows 24) | **모두** — 로그인한 누구나. 적은 뒤에는 자기 의견도 열어 보지 못하고 상태가 바뀌면 알림함으로 받는다(13-113) | — |
+| 의견함(보기 · 상태 · Git 작업 · 이슈 주소) | — | 최고 관리자. 다른 사람에게 의견함 주소 · api 는 404 |
 | 알림 · Slack 탭 조회(받는 계정 · Slack 발송 · 연결 상태) | — | `notify` 조회 |
 | 알림 수신 계정 지정 · Slack 발송 종류 · 시험 발송 | — | `notify` 수정 |
 | 일반 설정(화면 테마 · 받을 알림 끄기 · 화면 안내 다시 보기) | **모두** — 자기 설정만. 받을 알림은 수신 계정으로 받는 종류만 끈다 | — |
@@ -295,6 +298,8 @@ export const canReadNotifySettings = (ctx: Ctx) => canRead(ctx, 'notify') // 알
 export const canOpenAdminSettings = (ctx: Ctx) =>
   canReadCompany(ctx) || canReadNotifySettings(ctx) || canReadIpGuard(ctx) || canManageAccount(ctx) // 라이선스 탭(U-8, 리뷰 34)
 export const canReadInbox = (_ctx: Ctx) => true // 알림함은 늘 자기 줄만 읽는다(05-questions X-5)
+export const canSendFeedback = (_ctx: Ctx) => true // 의견 보내기 — 로그인한 누구나(03-flows 24, 리뷰 R-46)
+export const canManageFeedback = (ctx: Ctx) => isSuperadmin(ctx) // 의견함 — 최고 관리자 전용(13-71 · 13-114)
 /** 할당 · 해제 요청 보내기와 자기 요청 취소 — 자기 것만(05-questions U5-8). 권한 항목과 관계없다 */
 export const canRequestAccount = (ctx: Ctx, req: { personId: string }) =>
   ctx.personId !== null && req.personId === ctx.personId
