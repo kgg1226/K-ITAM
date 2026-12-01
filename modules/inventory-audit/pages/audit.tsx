@@ -80,8 +80,9 @@ export default async function AuditPage(props: {
         </>
       )}
 
-      <h2 className="audit__sub">{ko.auditPast}</h2>
-      {past.length === 0 ? <p className="empty">{ko.auditPastEmpty}</p> : past.map((r) => (
+      {/* 지난 회차는 닫은 회차가 있을 때만(13-63 원칙 ③, 리뷰 R-47) — 예전에는 "지난 회차가 없습니다." 를 늘 그렸다 */}
+      {past.length > 0 && <h2 className="audit__sub">{ko.auditPast}</h2>}
+      {past.map((r) => (
         <div key={r.id} className="audit__past">
           <p><b>{r.name}</b> <span className="form-help">{showDate(r.closedAt)} · {ko.auditProgress(r.checked, r.total)} · {ko.auditPastLine(r.missing, r.escalated)}</span></p>
           {r.items.length > 0 && (

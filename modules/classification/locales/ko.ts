@@ -77,7 +77,9 @@ export const ko = {
   attrEmpty: '이 분류에는 속성이 없습니다. 아래에서 첫 속성을 추가하세요.',
   attrPickClass: '분류를 먼저 고르세요.',
   attrClassGone: '고른 분류가 없습니다. 지워졌을 수 있습니다. 다시 고르세요.',
-  attrLoad: '불러오기',
+  /** 머리 주 단추 · 추가 칸(13-119, 리뷰 R-47) — 예전에는 표 아래 늘 펼쳐진 폼, 분류 고르기는 "불러오기" 단추였다 */
+  attrAdd: '속성 추가',
+  attrAddClose: '속성 추가 닫기',
   colKey: '키',
   colLabel: '라벨',
   colAttrType: '타입',

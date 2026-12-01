@@ -77,6 +77,9 @@ export const common = {
   planMore: (first: string, n: number) => `${first} 외 ${n}`,
   /** 필터 버튼 줄의 ⋯ — 0건인 버튼을 접어 둔 곳(03-decisions 13-2) */
   moreFilters: '0건인 필터 더 보기',
+  /** 필터 줄의 접는 단추(03-decisions 13-118, 리뷰 R-47) — 720px 아래에서만 보인다. 고른 칸 수는 숫자로 붙이고 읽기 프로그램에는 말로 */
+  filterFold: '거르기',
+  filterFoldPicked: (n: number) => `고른 조건 ${n}개`,
   /**
    * 필터 여러 개 고르기(03-decisions 13-7, R-36) — 말은 AND · OR 그대로(06-glossary), 처음 보이는 곳에 뜻을 붙인다.
    * 줄 끝 전환 · 잠근 줄 · 체크 펼침 목록 · 결과 문장이 쓴다.

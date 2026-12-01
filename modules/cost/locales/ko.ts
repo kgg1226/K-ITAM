@@ -98,7 +98,6 @@ export const ko = {
   assignOpen: '할당',
   assignPanelLabel: '할당 영역',
   assignPanelTitle: (name: string) => `${name} — 할당`,
-  assignPanelEmpty: '표에서 소프트웨어 행의 "할당" 을 누르면 여기서 사람을 고릅니다.',
   assignClose: '할당 영역 닫기',
   allAccounts: (n: number) => `전사 ${n}건`,
   swAccountEmpty: '등록된 계정이 없습니다.',
@@ -144,6 +143,8 @@ export const ko = {
   responsible: '책임자',
 
   costTitle: '비용',
+  /** 비용·계약 요약 띠의 이름(13-63, 리뷰 R-47) — 고른 기간의 합 셋 */
+  costTotalsLabel: '고른 기간의 합',
   paidLabel: '실제 지출',
   accruedLabel: '관리용 월 환산',
   onetimeLabel: '일회성 몫',

@@ -33,7 +33,9 @@ test('조직 화면 — "조직 추가" 로 만들면 그 조직을 고른 채 �
   await expect(page).toHaveURL(/org=/)
   const head = side.getByRole('region', { name: `E2E 본부 ${tag}` })
   await expect(head).toContainText('0명')
-  await expect(side.getByRole('region', { name: '구성원' })).toContainText('이 조직에 바로 속한 임직원이 없습니다.')
+  // 바로 속한 사람이 없으면 구성원 카드 대신 한 줄(13-63 원칙 ③, 리뷰 R-47 — 같은 글을 카드 없이)
+  await expect(side.getByRole('region', { name: '구성원' })).toHaveCount(0)
+  await expect(side.locator('.org-members__none')).toHaveText('이 조직에 바로 속한 임직원이 없습니다.')
 
   // 하위 조직과 구성원 둘(한 명은 직무 있음) — api 로 만든다
   const top = (await (await page.request.get('/api/directory/orgs')).json() as { id: string; name: string }[])
@@ -67,7 +69,9 @@ test('조직 화면 — "조직 추가" 로 만들면 그 조직을 고른 채 �
   // 상위 조직의 숫자는 하위 조직을 더한다(구성원 표는 바로 속한 사람만 — 비어 있다)
   await pick(page, `E2E 본부 ${tag}`)
   await expect(side.getByRole('region', { name: `E2E 본부 ${tag}` })).toContainText('2명')
-  await expect(side.getByRole('region', { name: '구성원' })).toContainText('이 조직에 바로 속한 임직원이 없습니다.')
+  // 바로 속한 사람이 없으면 구성원 카드 대신 한 줄(13-63 원칙 ③, 리뷰 R-47 — 같은 글을 카드 없이)
+  await expect(side.getByRole('region', { name: '구성원' })).toHaveCount(0)
+  await expect(side.locator('.org-members__none')).toHaveText('이 조직에 바로 속한 임직원이 없습니다.')
   await expect(tree(page).getByRole('link', { name: new RegExp(`^E2E 본부 ${tag} 2명$`) })).toBeVisible()
   // 보유 자산 n대 — 하위 조직까지 거른 자산 목록으로 간다
   await expect(side.getByRole('region', { name: `E2E 본부 ${tag}` }).getByRole('link', { name: '0대' }))

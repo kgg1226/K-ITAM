@@ -59,7 +59,8 @@ test('소프트웨어 목록 — 표의 이용자/좌석은 상한 있는 플랜
   await expect(rowGa).toContainText('기본 외 1')
   await expect(rows.filter({ hasText: `${tag} 나` }).locator('.seat__count')).toContainText('1 / 5')
 
-  // 카드 셋(S-3) — 필터 버튼과 같은 줄을 센다. "넘친 곳" 이 아니라 "좌석 초과"(⑩ 용어)
+  // 요약 띠(S-3 → 13-117, 리뷰 R-47 — 예전 카드 셋) — 필터 버튼과 같은 줄을 센다. "넘친 곳" 이 아니라 "좌석 초과"(⑩ 용어).
+  // 합계 · 금액이라 필터 버튼과 기준이 달라 띠로 남는다 — 이름 · 링크 · 건수는 예전 카드와 같다
   const cards = page.getByRole('region', { name: '소프트웨어 요약' })
   const seatCard = cards.getByRole('link', { name: /좌석 사용/ })
   await expect(seatCard).toContainText('4')
@@ -76,7 +77,7 @@ test('소프트웨어 목록 — 표의 이용자/좌석은 상한 있는 플랜
   await expect(page.getByRole('region', { name: '소프트웨어 요약' }).getByRole('link', { name: /좌석 사용/ })).toHaveAttribute('aria-current', 'true')
 })
 
-test('계정 목록 — 조회 전용, 퇴사자 계정은 "회수 필요" 와 행 끝 "회수 완료", 관리 전용 꼬리표, 카드 건수', async ({ page }) => {
+test('계정 목록 — 조회 전용, 퇴사자 계정은 "회수 필요" 와 행 끝 "회수 완료", 관리 전용 꼬리표, 필터 버튼 건수', async ({ page }) => {
   const tag = String(Date.now()).slice(-6)
   const leaver = await person(page, tag, 1)
   const stay = await person(page, tag, 2)
@@ -107,19 +108,21 @@ test('계정 목록 — 조회 전용, 퇴사자 계정은 "회수 필요" 와 �
   expect(hrefs.length).toBeGreaterThan(0)
   expect(hrefs.filter((h) => !/^\/ko\/(people|software)\/[^/?#]+$/.test(h))).toEqual([])
 
-  // 카드(S-3) — 확인 필요 건수와 같다. 누르면 확인 필요만
-  const cards = page.getByRole('region', { name: '계정 요약' })
-  await expect(cards.getByRole('link', { name: /퇴사자 계정 · 회수 필요/ })).toContainText('1')
-  await expect(cards.getByRole('link', { name: /전체 계정/ })).toContainText('2')
-  await expect(cards.getByRole('link', { name: /전체 계정/ })).toHaveAttribute('aria-current', 'true')
-  await cards.getByRole('link', { name: /퇴사자 계정 · 회수 필요/ }).click()
+  // 요약 띠가 없다(13-117, 리뷰 R-47) — 예전 카드 "퇴사자 계정 · 회수 필요" · "전체 계정" 은 바로 아래 필터 버튼 "확인 필요" · "전체" 와
+  // 같은 숫자 · 같은 링크였다. 같은 건수 · 같은 이동을 필터 버튼에서 본다(기댓값을 옮긴 것 — 약하게 하지 않았다)
+  await expect(page.getByRole('region', { name: '계정 요약' })).toHaveCount(0)
+  const buttons = page.getByRole('navigation', { name: '계정' })
+  await expect(buttons.getByRole('link', { name: /확인 필요/ })).toContainText('1')
+  await expect(buttons.getByRole('link', { name: /^전체/ })).toContainText('2')
+  await expect(buttons.getByRole('link', { name: /^전체/ })).toHaveAttribute('aria-current', 'true')
+  await buttons.getByRole('link', { name: /확인 필요/ }).click()
   await expect(page).not.toHaveURL(/view=all/)
   await expect(rows).toHaveCount(1)
 
   // "회수 완료" 는 해제다 — 누르면 확인 필요에서 빠진다
   await rows.first().getByRole('button', { name: '회수 완료' }).click()
   await expect(rows).toHaveCount(0)
-  await expect(cards.getByRole('link', { name: /퇴사자 계정 · 회수 필요/ })).toContainText('0')
+  await expect(buttons.getByRole('link', { name: /확인 필요/ })).toContainText('0')
 })
 
 test('390px — 소프트웨어 · 계정 목록이 옆으로 밀리지 않는다', async ({ page }) => {
