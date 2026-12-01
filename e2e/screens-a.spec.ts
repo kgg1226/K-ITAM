@@ -231,3 +231,35 @@ test('로그인 화면 — 제목과 탭 제목이 제품 이름 K-ITAM(03-decis
   await expect(page).toHaveTitle('K-ITAM')
   await ctx.close()
 })
+
+test('로그인 화면 — 가운데 카드 하나, 이름표가 칸 위, 390px 가로 넘침 없음(03-decisions 13-143 · 리뷰 R-58)', async ({ browser }, testInfo) => {
+  const ctx = await browser.newContext({ baseURL: testInfo.project.use.baseURL, storageState: { cookies: [], origins: [] } })
+  const page = await ctx.newPage()
+  await page.goto('/ko/login')
+  const card = page.locator('main.login')
+  // 이름표 아래 끝 ≤ 칸 위 끝 — 예전에는 한 줄에 붙어 있었다(PR #202 캡처)
+  for (const [label, id] of [['아이디', '#email'], ['비밀번호', '#password']] as const) {
+    const l = (await page.locator(`label[for="${id.slice(1)}"]`, { hasText: label }).boundingBox())!
+    const i = (await page.locator(id).boundingBox())!
+    expect(l.y + l.height, label).toBeLessThanOrEqual(i.y + 0.5)
+  }
+  // 배치만 바꿨다 — 자동완성 속성은 그대로
+  await expect(page.locator('#email')).toHaveAttribute('autocomplete', 'username')
+  await expect(page.locator('#password')).toHaveAttribute('autocomplete', 'current-password')
+  // 카드는 최대 폭 400px 로 가운데, 주 단추는 카드 안 폭 전체
+  const box = (await card.boundingBox())!
+  const vw = page.viewportSize()!.width
+  expect(box.width).toBeLessThanOrEqual(400)
+  expect(Math.abs(box.x - (vw - box.x - box.width))).toBeLessThanOrEqual(1)
+  const form = (await card.locator('form').boundingBox())!
+  const button = (await page.getByRole('button', { name: '로그인' }).boundingBox())!
+  expect(Math.abs(button.width - form.width)).toBeLessThanOrEqual(1)
+
+  // 390px — 좌우 16px 를 남기고 가로로 넘치지 않는다(design-system "폰 너비")
+  await page.setViewportSize({ width: 390, height: 844 })
+  const narrow = (await card.boundingBox())!
+  expect(narrow.x).toBeGreaterThanOrEqual(16)
+  expect(narrow.x + narrow.width).toBeLessThanOrEqual(390 - 16)
+  expect(await page.evaluate(() => { window.scrollTo(9999, 0); return window.scrollX })).toBe(0)
+  await ctx.close()
+})
