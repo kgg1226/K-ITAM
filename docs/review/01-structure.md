@@ -2497,7 +2497,7 @@ R-46b(이슈 자동 조회 · 완료 확인 필요)는 제보 저장소가 공�
 
 ### 무엇
 
-R-54 는 같은 이름 판정 함수(`sameNameSubs`, directory)와 보조 글 조각(`PersonSub` · `personOptionLabel`, core)을 만들고, 같은 이름일 때만 붙이는 자리 가운데 셋(자산 목록 · 계정 관리 목록 · 변경 이력 수행자)에 붙였다. 13-99 의 "그 밖의 사람 이름" 과 알림이 남았다.
+R-54 는 같은 이름 판정 함수(`sameNameSubs`, core — directory reads 가 다시 엶)와 보조 글 조각(`PersonSub` · `personOptionLabel`, core)을 만들고, 같은 이름일 때만 붙이는 자리 가운데 셋(자산 목록 · 계정 관리 목록 · 변경 이력 수행자)에 붙였다. 13-99 의 "그 밖의 사람 이름" 과 알림이 남았다.
 
 ### 완료 조건
 
