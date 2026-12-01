@@ -24,8 +24,10 @@ export const ko = {
   needsRecheck: '재확인 필요',
   needsRecheckHelp: 'OS 가 바뀌어 이전 확인이 무효가 되었습니다.',
 
-  fetchedOn: (on: string) => `수집일 ${on}`,
-  notFetched: '아직 수집되지 않았습니다',
+  /** 표 위 요약 띠(13-63, 리뷰 R-47) — 판정 건수와 수집일 */
+  statsLabel: '지원 종료 요약',
+  fetchedLabel: '수집일',
+  notFetchedShort: '아직 수집 전',
   daysPast: (n: number) => (n >= 0 ? `${n}일 지남` : `${-n}일 남음`),
   limited: (shown: number, total: number) =>
     `${total}건 중 ${shown}건만 보입니다. 범위를 좁혀 다시 보십시오.`,

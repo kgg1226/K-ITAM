@@ -244,16 +244,19 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
           </form>
         </section>
 
-        <section className={result ? 'card exports__result is-made' : 'card exports__result'} aria-labelledby={`${ids}-result`}>
-          <div className="exports__result-head">
-            <h2 id={`${ids}-result`} ref={resultHead} tabIndex={-1}>{ko.resultTitle}</h2>
-            {result && <span className="tag tag--ok">{ko.resultDone}</span>}
-            {result && <span className="num exports__result-at">{showDate(result.summary.generatedAt)}</span>}
-          </div>
-          <div role="status">
-            {!result ? <p className="empty">{ko.resultEmpty}</p> : <ResultBody r={result} saved={phase === 'saved'} onSave={() => setPhase('saved')} />}
-          </div>
-        </section>
+        {/* 생성 결과는 만든 뒤에만(13-63 원칙 ③, 리뷰 R-47) — 만들기 전에는 카드가 없고 폼이 줄 전체를 쓴다. 만들면 제목으로 초점이 간다 */}
+        {result && (
+          <section className="card exports__result is-made" aria-labelledby={`${ids}-result`}>
+            <div className="exports__result-head">
+              <h2 id={`${ids}-result`} ref={resultHead} tabIndex={-1}>{ko.resultTitle}</h2>
+              <span className="tag tag--ok">{ko.resultDone}</span>
+              <span className="num exports__result-at">{showDate(result.summary.generatedAt)}</span>
+            </div>
+            <div className="exports__result-body">
+              <ResultBody r={result} saved={phase === 'saved'} onSave={() => setPhase('saved')} />
+            </div>
+          </section>
+        )}
       </div>
     </>
   )
