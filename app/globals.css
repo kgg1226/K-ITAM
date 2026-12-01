@@ -18,6 +18,7 @@
   --amber: #9D640C; --amberF: #FDF4E6; --amberB: #E3C68C;
   --green: #2F7D4F; --greenF: #EDF6F0; --greenB: #A9CDB7;
   --blue:  #375281; --blueF:  #EAF1F8; --blueB:  #AEC0D8;
+  --vio:   #6B4C9A; --vioF:   #F3EFFA; --vioB:   #CBBDE3;
   --neutF: #F1F3F2;
 
   --u0: #A8C8E8; --u1: #5B8DC8; --u2: #D99A3C; --u3: #C0564A; --u4: #8E2A1E;
@@ -50,6 +51,7 @@
   --amber: #DFB155; --amberF: #362B15; --amberB: #6B552A;
   --green: #6DC48A; --greenF: #16301F; --greenB: #35704A;
   --blue:  #9CABCC; --blueF:  #242939; --blueB:  #4A5570;
+  --vio:   #B7A3DE; --vioF:   #2A2338; --vioB:   #54476E;
   --neutF: #242529;
 
   --u0: #5A7FA8; --u1: #7AA6D8; --u2: #E0AD5E; --u3: #D4776A; --u4: #B04A3C;
@@ -76,6 +78,7 @@
     --amber: #DFB155; --amberF: #362B15; --amberB: #6B552A;
     --green: #6DC48A; --greenF: #16301F; --greenB: #35704A;
     --blue:  #9CABCC; --blueF:  #242939; --blueB:  #4A5570;
+    --vio:   #B7A3DE; --vioF:   #2A2338; --vioB:   #54476E;
     --neutF: #242529;
 
     --u0: #5A7FA8; --u1: #7AA6D8; --u2: #E0AD5E; --u3: #D4776A; --u4: #B04A3C;
@@ -770,6 +773,20 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .today-card--warn { background: var(--amberF); border-color: var(--amberB); }
 .today-card--warn .today-card__label, .today-card--warn .today-card__num, .today-card--warn .today-card__sub { color: var(--amber); }
 
+/* 카드 줄(screens.md "대시보드" 카드 줄, 03-decisions 13-102, 기준 그림 U3) — 오늘 할 일 아래 카드 넷. 한 조각이 카드 여럿을 그리므로
+   조각 상자는 칸을 만들지 않는다(display: contents — 카드가 곧 격자의 칸). 넓으면 넷, 좁으면 둘 · 하나 */
+.dash__figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; margin: 0 0 20px; }
+.dash__figures > .panel { display: contents; }
+.figure-card {
+  min-width: 0; padding: 18px 20px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.figure-card__label { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--tx2); }
+.figure-card__num { font-family: var(--mono); font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; overflow-wrap: anywhere; }
+.figure-card__num a { color: var(--tx); text-decoration: none; }
+.figure-card__num a:hover { text-decoration: underline; }
+.figure-card__line { margin: 0; font-size: 12px; color: var(--tx3); overflow-wrap: anywhere; }
+
 /* 곧 만료 · 최근 변경(screens.md "대시보드", 시안 Main.png, 단계 U-7b) — 오늘 할 일과 비용 카드 사이에 두 칸 */
 .dash__soon { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 16px; margin: 0 0 20px; }
 .dash__soon > .panel { margin: 0; min-width: 0; }
@@ -785,7 +802,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 }
 /* 날짜(10자) · D-day 칸은 폭을 고정하고, 남는 폭은 대상 이름이 쓴다 — 좁은 화면에서 날짜가 잘리지 않게 */
 .soon-card__table th:nth-child(2) { width: 104px; }
-.soon-card__table th:last-child { width: 64px; }
+/* 남은 날 "갱신 30일 전" · "만료 30일 지남"(03-decisions 13-104) — 예전 "D-30" 보다 길다 */
+.soon-card__table th:last-child { width: 108px; }
 .soon-card__table td {
   padding: 10px; border-bottom: 1px solid var(--bd); font-size: 12.5px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -824,6 +842,17 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .cost-card__sub.is-down { color: var(--green); }
 .cost-card__split { display: grid; grid-template-columns: 200px 1fr; gap: 24px; align-items: center; }
 .cost-card__note, .cost-card__empty { margin: 14px 0 0; font-size: 12px; color: var(--tx3); }
+/* 이번 달에 셀 비용 표(03-decisions 13-105, 기준 그림 U3 ③) — 좁은 화면에서는 이 칸 안에서만 가로로 민다(초점 · 이름, Modern Web Guidance) */
+.month-share { margin: 20px 0 0; padding: 16px 0 0; border-top: 1px solid var(--bd); }
+.month-share__title { margin: 0 0 10px; font-size: 14px; font-weight: 650; color: var(--tx); }
+.month-share__scroll { overflow-x: auto; }
+.month-share__table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.month-share__table th, .month-share__table td { padding: 9px 10px; border-bottom: 1px solid var(--bd); text-align: left; white-space: nowrap; }
+.month-share__table thead th { font-size: 11.5px; font-weight: 600; color: var(--tx3); border-bottom-color: var(--bd2); }
+.month-share__table tbody th { font-weight: 500; color: var(--tx); }
+.month-share__table .num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.month-share__table .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.month-share__more, .month-share__sum { margin: 10px 0 0; font-size: 12px; color: var(--tx3); }
 .cost-donut { width: 200px; height: 200px; border-radius: 50%; display: grid; place-items: center; }
 .cost-donut__hole {
   width: 128px; height: 128px; border-radius: 50%; background: var(--bg);
@@ -1111,6 +1140,21 @@ main { padding: 28px 32px 48px; min-width: 0; }
   align-items: start;
 }
 .contract-form__wide { grid-column: 1 / -1; }
+/* 계약 기간(03-flows 12, 리뷰 R-39) — 라디오 넷을 단추 모양으로(라디오 그대로 — 화살표로 옮기고 하나만 고른다) */
+.contract-form__label { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.contract-form .contract-form__label label { margin: 0; }
+.tag--auto { background: var(--a50); color: var(--a700); font-weight: 600; }
+.contract-form__term { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 4px; }
+.contract-form__term legend { padding: 0; margin: 0 0 4px; font-size: 12.5px; color: var(--tx2); }
+.contract-form__term-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.contract-form .contract-form__term-row select { width: auto; min-width: 7rem; }
+.seg { display: inline-flex; border: 1px solid var(--bd2); border-radius: 6px; overflow: hidden; }
+.seg__item { position: relative; display: inline-flex; }
+.seg__item + .seg__item { border-left: 1px solid var(--bd2); }
+.contract-form .seg__item input[type='radio'] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.contract-form .seg__item label { display: inline-flex; align-items: center; height: 32px; margin: 0; padding: 0 14px; font-size: 13px; color: var(--tx2); background: var(--bg); cursor: pointer; }
+.seg__item input:checked + label { background: var(--a700); color: var(--on-a); font-weight: 600; }
+.seg__item input:focus-visible + label { outline: 2px solid var(--a400); outline-offset: -2px; }
 .contract-form label { display: block; font-size: 12.5px; color: var(--tx2); margin-bottom: 4px; }
 .contract-form input:not([type='checkbox']), .contract-form select {
   height: 32px; width: 100%; border: 1px solid var(--bd2); border-radius: 6px;
@@ -2180,10 +2224,14 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .exports__field { display: grid; align-content: start; }
 /* 기간 · 파일 형식 — 정본 Ex13 처럼 두 칸, 좁으면 한 줄씩 */
 .exports__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 12px; }
-.exports__period { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 4px; }
+/* 기간은 카드 한 줄 전체 — "파일 형식" 과 나란히 두면 반쪽 카드 안에서 날짜 글자가 잘렸다(리뷰 83, PR #184). 파일 형식은 그 아래 줄 */
+.exports__period { grid-column: 1 / -1; border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 4px; }
 .exports__period legend { font-size: 12px; font-weight: 600; color: var(--tx2); padding: 0; margin-bottom: 6px; }
 /* 날짜 칸 둘은 남은 폭을 나눠 쓴다 — 입력 칸의 고유 폭이 카드를 밀어내지 않게(390px) */
 .exports__period-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; }
+/* "이번 달 · 지난달 · 올해"(03-decisions 13-107, 그림 U7 ②) — 지금 두 날짜 칸과 같은 기간의 단추는 눌린 모양(글자색 · 테두리 · 바탕 셋 다 바뀜 — 색만으로 알리지 않게 aria-pressed) */
+.exports__quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.exports__quick .btn[aria-pressed="true"] { background: var(--sel); border-color: var(--a700); color: var(--a700); font-weight: 600; }
 .exports__period-row .date-input {
   width: 100%; min-width: 0; height: 36px; border: 1px solid var(--bd2); border-radius: var(--r);
   background: var(--bg); color: var(--tx); padding: 0 10px; font-size: 13px;
@@ -2776,3 +2824,14 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .assets__attr-empty { margin: 0 0 8px; font-size: 12.5px; color: var(--tx2); word-break: keep-all; }
 .tag--clear { color: var(--tx2); text-decoration: none; }
 .tag--clear:hover { background: var(--bd); color: var(--tx); }
+
+/* ── 작업명 꼬리표(design-system "작업명 꼬리표", 03-decisions 13-70 · 13-100 · 13-101, 리뷰 R-44) — 상태 꼬리표와 같은 알약 · 묶음 다섯 ── */
+.tag--work { border: 1px solid transparent; }
+.tag--work-make { background: var(--greenF); border-color: var(--greenB); color: var(--green); }
+.tag--work-change { background: var(--blueF); border-color: var(--blueB); color: var(--blue); }
+.tag--work-move { background: var(--vioF); border-color: var(--vioB); color: var(--vio); }
+.tag--work-remove { background: var(--redF); border-color: var(--redB); color: var(--red); }
+.tag--work-other { background: var(--neutF); border-color: var(--bd2); color: var(--tx2); }
+.work-legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
+.changes__what { font-weight: 600; color: var(--tx); }
+.asset-history__what { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }

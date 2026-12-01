@@ -25,7 +25,7 @@ export type ExportListDto = {
 
 // ── 즉시 내보내기 (03-flows 15 "즉시 내보내기", 단계 U-12i) ──
 
-export type InstantTargetKey = 'assets' | 'accounts' | 'changes' | 'logins' | 'audit'
+export type InstantTargetKey = 'assets' | 'accounts' | 'changes' | 'logins' | 'audit' | 'software' | 'users' | 'costs'
 
 /** 새 내보내기의 대상 줄 하나 */
 export type InstantTargetDto = {

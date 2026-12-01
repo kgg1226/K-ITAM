@@ -1,16 +1,17 @@
 // 월간 내보내기의 판단과 파일 모양(03-flows 15). DB 를 모른다 — 읽은 것을 받아 글자로 만든다.
 
 import { toCsv, type CsvCell } from '@/core/domain/csv/write'
-import { isRealDay, kstMonthStart, kstPeriod, kstStamp, kstToday, shiftPeriod } from '@/core/domain/day'
+import { isRealDay, kstDayOf, kstMonthStart, kstPeriod, kstStamp, kstToday, shiftPeriod } from '@/core/domain/day'
 import { pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { CHANGE_ENTITY_WORDS, changeEntityWord } from '@/core/domain/change-words'
 import { changeTarget, type ChangeTarget } from '@/core/domain/change-target'
 import type { AssetEventRowDto, AssetNowDto, AssetShapeDto } from '@/modules/lifecycle/reads'
-import type { MonthlyCostDto } from '@/modules/cost/reads'
+import type { CostExportRowDto, MonthlyCostDto } from '@/modules/cost/reads'
 import type { AccountExportRowDto } from '@/modules/account/reads'
 import type { AuditExportDto } from '@/modules/inventory-audit/reads'
 import type { LoginLogExportDto } from '@/modules/ip-guard/reads'
 import type { ChangeExportFile } from '@/core/app/record/change-log'
+import type { LedgerUserRow } from '@/core/app/access/ledger-users'
 
 /** 묶음 안의 파일 이름(03-flows 15 의 표). */
 export const FILES = {
@@ -216,11 +217,12 @@ export function manifestText(input: {
 // ── 즉시 내보내기 (03-flows 15 "즉시 내보내기", 단계 U-12i) ────────────
 
 /** 즉시 내보내기의 대상 — 화면 · api · 기록이 이 순서로 적는다(정본 Ex13 의 줄 순서) */
-export const INSTANT_TARGETS = ['assets', 'accounts', 'changes', 'logins', 'audit'] as const
+// 소프트웨어 · 원장 사용자 · 비용은 2026-12-01(03-decisions 13-62 · 13-107 ~ 13-110, 리뷰 R-45)
+export const INSTANT_TARGETS = ['assets', 'accounts', 'changes', 'logins', 'audit', 'software', 'users', 'costs'] as const
 export type InstantTarget = (typeof INSTANT_TARGETS)[number]
 
-/** 기간이 걸리는 대상 — 나머지는 지금 모습(자산 · 계정)이거나 최근 회차(실사)다(03-flows 15 "기간 · 파일 형식") */
-export const PERIOD_TARGETS: readonly InstantTarget[] = ['changes', 'logins']
+/** 기간이 걸리는 대상 — 나머지는 지금 모습(자산 · 계정 · 소프트웨어 · 원장 사용자)이거나 최근 회차(실사)다(03-flows 15 "기간 · 파일 형식") */
+export const PERIOD_TARGETS: readonly InstantTarget[] = ['changes', 'logins', 'costs']
 
 /** 처음 열었을 때 골라 둔 대상 — 정본 Ex13(자산 목록 · 계정 목록) */
 export const DEFAULT_PICKED: readonly InstantTarget[] = ['assets', 'accounts']
@@ -235,6 +237,9 @@ export const INSTANT_FILES = {
   changes: '변경 이력.csv',
   logins: '로그인 이력.csv',
   audit: '자산 실사 결과.csv',
+  software: '소프트웨어.csv',
+  users: '원장 사용자.csv',
+  costs: '비용.csv',
   manifest: '목록.txt',
 } as const
 
@@ -253,6 +258,26 @@ export type InstantPeriod = { from: string; to: string }
 export function defaultPeriod(now: Date): InstantPeriod {
   const today = kstToday(now)
   return { from: `${today.slice(0, 8)}01`, to: today }
+}
+
+/** "이번 달 · 지난달 · 올해" 단추(03-decisions 13-107, 그림 U7 ②) */
+export const QUICK_PERIODS = ['thisMonth', 'lastMonth', 'thisYear'] as const
+export type QuickPeriod = (typeof QUICK_PERIODS)[number]
+
+/**
+ * 단추 하나가 채우는 기간(한국 날짜) — 이번 달 1일 ~ 오늘, 지난달 1일 ~ 말일, 올해 1월 1일 ~ 오늘(03-decisions 13-107).
+ * 기본값(`defaultPeriod`)은 "이번 달" 과 같다.
+ */
+export function quickPeriod(kind: QuickPeriod, now: Date): InstantPeriod {
+  const today = kstToday(now)
+  if (kind === 'thisYear') return { from: `${today.slice(0, 4)}-01-01`, to: today }
+  if (kind === 'thisMonth') return { from: `${today.slice(0, 8)}01`, to: today }
+  const y = Number(today.slice(0, 4))
+  const m = Number(today.slice(5, 7))
+  const [py, pm] = m === 1 ? [y - 1, 12] : [y, m - 1]
+  const last = new Date(Date.UTC(py, pm, 0)).getUTCDate()
+  const mm = String(pm).padStart(2, '0')
+  return { from: `${py}-${mm}-01`, to: `${py}-${mm}-${String(last).padStart(2, '0')}` }
 }
 
 /** 기간이 쓸 수 있는가 — 빈 칸 · 없는 날은 `missing`, 끝일이 시작일보다 앞서면 `reversed`. 맞으면 null */
@@ -357,6 +382,66 @@ export function instantLoginsFile(rows: LoginLogExportDto[], look: InstantLookup
   return { name: INSTANT_FILES.logins, text: toCsv(header, out), rows: out.length, columns: header }
 }
 
+/** 소프트웨어 파일 한 줄의 재료 — 서버가 account · cost 의 읽기 창구로 모은다(관리 책임자 이름은 이미 가린 값) */
+export type SoftwareExportRow = {
+  software: string
+  type: string
+  /** 플랜이 없는 소프트웨어는 null(빈 칸) */
+  plan: string | null
+  used: number | null
+  /** null 이면 상한 없음 */
+  cap: number | null
+  users: number | null
+  renewOn: string | null
+  manager: string | null
+}
+
+/**
+ * 소프트웨어 — **플랜마다 한 줄**(03-decisions 13-109). 좌석은 "사용 / 상한"(상한이 없으면 "n / 무제한"), 이용자는 그 플랜의 활성 계정 수.
+ * 갱신일은 비용의 칸이라 `cost` 조회가 없으면 칸째 뺀다(`withRenew`). 관리 책임자 열의 머리는 "관리 책임자"(13-98).
+ */
+export function instantSoftwareFile(rows: SoftwareExportRow[], withRenew: boolean, unlimited: string): CsvFile {
+  const header = ['소프트웨어', '종류', '플랜', '좌석', '이용자', ...(withRenew ? ['갱신일'] : []), '관리 책임자']
+  const out: CsvCell[][] = rows.map((r) => [
+    r.software, r.type, r.plan,
+    r.plan === null || r.used === null ? null : `${r.used} / ${r.cap === null ? unlimited : r.cap}`,
+    r.plan === null ? null : r.users,
+    ...(withRenew ? [r.renewOn] : []),
+    r.manager,
+  ])
+  return { name: INSTANT_FILES.software, text: toCsv(header, out), rows: out.length, columns: header }
+}
+
+/**
+ * 원장 사용자 — 이 시스템의 로그인 계정(03-decisions 13-110, ISMS-P 2.5). 마지막 로그인은 KST `YYYY-MM-DD HH:mm`, 만든 날은 KST 날짜.
+ * 로그인 계정(이메일) · 이름은 가림이면 `look` 이 가린 값을 돌려준다.
+ */
+export function instantUsersFile(
+  rows: LedgerUserRow[],
+  look: { login: (v: string | null) => string | null; name: (v: string) => string; superadmin: string; user: string; active: string; locked: string },
+): CsvFile {
+  const header = ['로그인 계정', '이름', '사용자 종류', '권한 그룹', '상태', '마지막 로그인', '만든 날']
+  const out: CsvCell[][] = rows.map((u) => [
+    look.login(u.email), look.name(u.name), u.superadmin ? look.superadmin : look.user, u.groups.join(' · ') || null,
+    u.locked ? look.locked : look.active, u.lastLoginAt ? kstStamp(u.lastLoginAt) : null, kstDayOf(u.createdAt),
+  ])
+  return { name: INSTANT_FILES.users, text: toCsv(header, out), rows: out.length, columns: header }
+}
+
+/**
+ * 비용 — 계약마다 한 줄(03-decisions 13-108). 금액 · 월 환산 · 기간 합은 원 단위 숫자. 일회성 계약은 월 환산 · 기간 합이 빈 칸이고
+ * 일회성 "예" 다. 기간 합의 합계는 대시보드 · 비용 화면과 같은 읽기라 맞는다(cost 의 `listCostsForExport`).
+ */
+export function instantCostsFile(rows: CostExportRowDto[], look: { yes: string; no: string }): CsvFile {
+  const header = ['계약', '대상', '계약 기간', '금액', '계약 개월 수', '월 환산', '기간 합', '일회성']
+  const out: CsvCell[][] = rows.map((r) => [
+    r.name, r.targets, `${r.startDay} ~ ${r.endDay}`, Number(r.amountKrw), r.months,
+    r.monthlyKrw === null ? null : Number(r.monthlyKrw), r.periodKrw === null ? null : Number(r.periodKrw),
+    r.oneTime ? look.yes : look.no,
+  ])
+  return { name: INSTANT_FILES.costs, text: toCsv(header, out), rows: out.length, columns: header }
+}
+
 /** 즉시 내보내기의 목록.txt — 만든 시각 · 대상 · 기간 · 가림 여부 · 파일별 행 수와 SHA-256 */
 export function instantManifestText(input: {
   generatedAt: Date
@@ -377,7 +462,7 @@ export function instantManifestText(input: {
     '자산 원장 즉시 내보내기',
     `만든 시각: ${kstStamp(input.generatedAt)} KST`,
     `대상: ${input.targets}`,
-    ...(input.period ? [`기간: ${periodText(input.period)} (한국 날짜, 변경 이력 · 로그인 이력에 적용)`] : []),
+    ...(input.period ? [`기간: ${periodText(input.period)} (한국 날짜, 변경 이력 · 로그인 이력 · 비용에 적용)`] : []),
     ...(input.changesFilter ? [`변경 이력 거르기: ${changesFilterText(input.changesFilter)}`] : []),
     `개인정보 가림: ${input.masked ? '켬 — 이름은 가운데 글자, 로그인 아이디 · 이메일은 앞 3글자를 남기고 가렸다' : '끔'}`,
     ...(input.dropped.length > 0

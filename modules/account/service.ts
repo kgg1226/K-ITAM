@@ -152,7 +152,11 @@ const NO_SEATS = { used: 0, members: 0 }
  * `managerLeft` — 맡은 사람이 퇴사해 **관리 책임자 재지정이 필요한** 소프트웨어만(05-questions U5-7 (나)). 회수 대기에 넣지 않고
  * 목록에서 거른다 — 하드웨어 자산의 같은 거르기와 같다(02-data-model).
  */
-export type SoftwareFilter = { type?: SoftwareType; q?: string; managerLeft?: boolean; managerId?: string }
+export type SoftwareFilter = {
+  type?: SoftwareType; q?: string; managerLeft?: boolean; managerId?: string
+  /** 읽을 줄 수(기본 500). 즉시 내보내기는 상한보다 한 줄 더 읽어 넘침을 안다 — 몰래 자르지 않는다(03-flows 15) */
+  limit?: number
+}
 
 /** 관리 책임자 · 이관 대기를 읽는 모양 — 목록과 상세가 같이 쓴다. */
 const MANAGER_INCLUDE = {
@@ -230,7 +234,7 @@ export async function listSoftware(ctx: Ctx, f: SoftwareFilter = {}): Promise<So
       ...MANAGER_INCLUDE,
     },
     orderBy: { name: 'asc' },
-    take: 500,
+    take: f.limit ?? 500,
   })
 
   const used = await planCounts(rows.map((r) => r.id))
@@ -2417,6 +2421,12 @@ export async function listAccountsForExport(ctx: Ctx, limit: number): Promise<Ac
     isShared: r.isShared, loginId: r.loginId, isAdmin: r.isAdmin, consumesSeat: r.consumesSeat,
     status: r.status, createdOn: kstDayOf(r.createdAt) ?? '',
   }))
+}
+
+/** 즉시 내보내기의 "소프트웨어 n건" — 등록된 소프트웨어 수(03-decisions 13-109). 계정 전체를 보는 권한(`software` 조회)이 있을 때만 */
+export async function countSoftwareForExport(ctx: Ctx): Promise<number> {
+  requireReadAll(ctx)
+  return prisma.software.count()
 }
 
 /** 즉시 내보내기 화면의 대상 줄 "계정 목록 n건". */

@@ -9,7 +9,7 @@ import { expect, test } from '@playwright/test'
 
 const letters = () => Array.from({ length: 3 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('')
 
-test('분류 이름을 바꾸면 변경 이력 줄에 작업명 "편집" 과 "이름 전 → 후" 가 보이고, 상세를 펼치면 항목별 전 · 후 표가 나온다', async ({ page }) => {
+test('분류 이름을 바꾸면 변경 이력 줄에 작업명 "수정"(13-70) 과 "이름 전 → 후" 가 보이고, 상세를 펼치면 항목별 전 · 후 표가 나온다', async ({ page }) => {
   const t = letters()
   const oldName = `E2E 변경 ${t}`
   const newName = `E2E 변경 ${t} 새`
@@ -21,7 +21,7 @@ test('분류 이름을 바꾸면 변경 이력 줄에 작업명 "편집" 과 "�
 
   await page.goto('/ko/settings/changes?entity=classification')
   const row = page.locator('.changes__table > tbody > tr')
-    .filter({ has: page.locator('.changes__work', { hasText: /^편집$/ }) })
+    .filter({ has: page.locator('.changes__work', { hasText: /^수정$/ }) })
     .filter({ hasText: `${newName} (${t})` })
   await expect(row).toHaveCount(1)
   // 대상은 "대상 종류 · 대상"(정본 Ex10 "분류 · 개발용"), 변경 내용은 바뀐 항목 한 줄

@@ -10,7 +10,7 @@ import { filterSentence, passes, pickMany, pickOp, type QueryValue } from '@/cor
 import { showDate } from '@/core/ui/date'
 import { orNotFound } from '@/core/http/page-guard'
 import { canManageCost } from '@/core/domain/auth/policy'
-import { dayClass, dayText } from '@/core/domain/day'
+import { RENEW_SOON_DAYS, dayClass, daysLeftText } from '@/core/domain/day'
 import { listContracts, listRenewals } from '../service'
 import { contractButtons, type ContractButton } from '../rules'
 import type { ContractCycle } from '../dto'
@@ -20,10 +20,10 @@ import { contractHref, contractListHref, contractNewHref } from '@/core/ui/links
 
 const CYCLES: ContractCycle[] = ['ANNUAL', 'MONTHLY', 'ONETIME']
 
-/** 필터 버튼(03-decisions 13-5) — 전체(값 없음, 보관 제외) · 진행 중 · 60일 안 갱신 · 해지 · 보관 */
+/** 필터 버튼(03-decisions 13-5) — 전체(값 없음, 보관 제외) · 진행 중 · 90일 안 갱신 · 해지 · 보관 */
 const BUTTONS: ContractButton[] = ['live', 'renew', 'terminated', 'archived']
 
-/** 필터 버튼 · 주기는 여럿 고른다(R-36) — 버튼 줄은 겹칠 수 있어(진행 중 · 60일 안 갱신) 묶음 `stateOp`, 주기는 늘 OR */
+/** 필터 버튼 · 주기는 여럿 고른다(R-36) — 버튼 줄은 겹칠 수 있어(진행 중 · 90일 안 갱신) 묶음 `stateOp`, 주기는 늘 OR */
 type Query = { cycle?: QueryValue; q?: string; state?: QueryValue; stateOp?: QueryValue }
 
 export default async function ContractListPage(props: {
@@ -47,7 +47,7 @@ export default async function ContractListPage(props: {
       q: q.q?.trim() || undefined,
       includeArchived: true,
     }),
-    listRenewals(ctx, 60),
+    listRenewals(ctx, RENEW_SOON_DAYS),
   ]))
   const bucket = new Map(all.map((c) => [c.id, contractButtons(c)]))
   // "전체" 는 보관을 뺀다 — 보관한 계약은 목록에서 치운 것이다(03-flows 12). 보관은 "보관" 버튼으로 본다
@@ -55,7 +55,7 @@ export default async function ContractListPage(props: {
   // 여러 개 고르기(13-7) — 고른 것이 없으면 "전체"(보관 제외), 있으면 한 줄 안 OR(기본) · AND
   const rows = all.filter((c) => (states.length === 0 ? inAll(c.id) : passes(states, stateOp, (b) => bucket.get(c.id)!.includes(b))))
   const buttonLabel: Record<ContractButton, string> = {
-    live: ko.filterLive, renew: ko.filterRenew60, terminated: ko.terminated, archived: ko.archived,
+    live: ko.filterLive, renew: ko.filterRenewWithin, terminated: ko.terminated, archived: ko.archived,
   }
 
   // 결과 문장(13-7) — 표 위 한 줄, 고른 조건을 AND · OR 그대로
@@ -88,7 +88,7 @@ export default async function ContractListPage(props: {
               <li key={r.contractId}>
                 <Link href={contractHref(locale, r.contractId)}>{r.name}</Link>
                 <span className={`dday ${r.overdue ? 'd3' : dayClass(r.days)}`}>
-                  {r.overdue ? `${ko.overdue} ${-r.days}${ko.daysUnit}` : dayText(r.days)}
+                  {daysLeftText(ko.dayEvent.renew, r.days)}
                 </span>
                 <span className="contracts__renew-on">{showDate(r.on)}</span>
                 {r.autoRenew && <span className="tag tag--quiet">{ko.autoRenewOn}</span>}
