@@ -3,6 +3,8 @@ import { canExport } from '@/core/domain/auth/policy'
 import { fileSize } from '@/core/domain/file-size'
 import { orNotFound } from '@/core/http/page-guard'
 import { showDate } from '@/core/ui/date'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { EXPORT_CHANGES_QUERY, EXPORT_LOGINS_QUERY, EXPORT_PICK_QUERY } from '@/core/ui/export-pick'
 import { isRealDay } from '@/core/domain/day'
@@ -22,11 +24,12 @@ import { InstantExport } from './instant-export'
  * 로그인 이력만 골라 두고 그 기간(최근 7일)을 담는다(13-39).
  */
 export default async function ExportsPage(props: {
+  params: Promise<{ locale: string }>
   searchParams: Promise<{ from?: string; target?: string; entity?: QueryValue; id?: QueryValue; start?: string; end?: string }>
 }) {
   const ctx = await requireCtx()
-  const [{ rows, missing }, instant, q] = await Promise.all([
-    orNotFound(listExports(ctx)), orNotFound(getInstantExport(ctx)), props.searchParams,
+  const [{ rows, missing }, instant, q, { locale }] = await Promise.all([
+    orNotFound(listExports(ctx)), orNotFound(getInstantExport(ctx)), props.searchParams, props.params,
   ])
   const fileWord = (name: string) => name.replace(/\.(csv|txt)$/, '')
   const day = (v: string | undefined) => (v && isRealDay(v) ? v : null)
@@ -41,6 +44,8 @@ export default async function ExportsPage(props: {
 
   return (
     <section className="exports">
+      {/* 묶음 메뉴의 탭 줄 — 목록은 core 가 번호대로 모은다(rulebook 04-ui "묶음 메뉴", 리뷰 R-50) */}
+      <Tabs items={tabsOf(ctx, '/exports')} current="/exports" locale={locale} />
       <PageHead title={ko.exportTitle} desc={ko.exportPageHelp} />
 
       {instant.canGenerate && (

@@ -23,6 +23,8 @@ function needOf(raw: string): ReceiveRule | null {
   // 단계 U-5 의 세 줄 — 받는 사람을 객체가 정한다(03-flows 17 "단계 U 에서 더한 알림")
   if (cell.startsWith('최고 관리자 전원')) return 'ALL_SUPERADMINS'
   if (cell.startsWith('지정된 사람')) return 'TARGET'
+  // 의견 처리(2026-12-01 리뷰 R-46) — 의견을 적은 로그인 계정 한 명(03-decisions 13-113)
+  if (cell.startsWith('적은 로그인 계정')) return 'WRITER'
   const area = (s: string) => {
     const m = /`(\w+)` (조회|수정|삭제)/.exec(s)
     return m && (AREAS as readonly string[]).includes(m[1]!) ? { area: m[1] as Area, level: LEVEL_WORD[m[2]!]! } : null
@@ -77,9 +79,9 @@ describe('알림 종류 — 03-flows 17 의 표와 코드가 같다', () => {
       expect(RECEIVE_AREA[kind], r.kind).toEqual(need)
       // 아무 권한도 없는 일반 임직원은 받는 계정으로 고를 수 없다(E-3)
       expect(canReceive(asUser('u'), kind), r.kind).toBe(false)
-      // 지정된 사람에게만 가는 종류는 아무도 고르지 않는다 — 최고 관리자도. 그 밖은 최고 관리자가 모두 받을 수 있다(E-4)
-      expect(canReceive(asSuper('u'), kind), r.kind).toBe(need !== 'TARGET')
-      expect(isAssignableKind(kind), r.kind).toBe(need !== 'TARGET' && need !== 'ALL_SUPERADMINS')
+      // 지정된 사람 · 적은 사람에게만 가는 종류는 아무도 고르지 않는다 — 최고 관리자도. 그 밖은 최고 관리자가 모두 받을 수 있다(E-4)
+      expect(canReceive(asSuper('u'), kind), r.kind).toBe(need !== 'TARGET' && need !== 'WRITER')
+      expect(isAssignableKind(kind), r.kind).toBe(need !== 'TARGET' && need !== 'ALL_SUPERADMINS' && need !== 'WRITER')
       if (need === null || typeof need === 'string') continue
       // 그 단계면 받고, 한 단계 아래면 받지 않는다 — 위 단계가 아래를 포함한다(03-decisions 7-1)
       expect(canReceive(asCtx('u', { [need.area]: need.level }), kind), `${r.kind} ${r.need}`).toBe(true)
@@ -98,6 +100,7 @@ describe('알림 종류 — 03-flows 17 의 표와 코드가 같다', () => {
     expect(needOf('최고 관리자')).toBe('SUPERADMIN')
     expect(needOf('자산 담당자 · 시스템 운영자')).toBeNull()
     expect(needOf('`losses` 수정')).toBeNull()
+    expect(needOf('**적은 로그인 계정 한 명** (끌 수 없다)')).toBe('WRITER')
     expect(needOf('**그 소프트웨어의 관리 책임자.** 없으면 `software` 수정 — 받는 계정으로 정한 사람')).toEqual({ manager: true, area: 'software', level: 2 })
     expect(needOf('**그 소프트웨어의 관리 책임자.** 없으면 받는 계정')).toBeNull()
     expect(needOf('**최고 관리자 전원** (끌 수 없다)')).toBe('ALL_SUPERADMINS')

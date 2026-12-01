@@ -5,7 +5,7 @@ import type { AssetDetailDto, IncidentStatus, OpStatus } from './dto'
 import { ko } from './locales/ko'
 
 // D-day 는 core/domain/day.ts 가 정본이다. 이 모듈의 화면이 쓰던 이름을 그대로 둔다.
-export { dayClass, dayText } from '@/core/domain/day'
+export { dayClass, daysLeftText } from '@/core/domain/day'
 
 /** 오늘 기준 남은 날. 지난 건은 음수. 오늘은 한국 시각으로 센다. */
 export function daysUntil(dateText: string | null, now: Date = new Date()): number | null {
@@ -16,6 +16,18 @@ export function daysUntil(dateText: string | null, now: Date = new Date()): numb
 /** 폐기된 자산은 보유로 세지 않는다. 사람의 보유 자산 수와 같은 기준이다. */
 export function isHeld(status: OpStatus): boolean {
   return status !== 'DISPOSED'
+}
+
+/**
+ * 묶음별 대수 → 많은 순 앞 `n` 개와 나머지 합(대시보드 "하드웨어 자산" 의 "노트북 72 · 모니터 38 · 기타 18", 03-decisions 13-102).
+ * 같은 이름은 합치고, 대수가 같으면 이름 순이다. 0 대인 묶음은 뺀다.
+ */
+export function topGroups(rows: readonly { name: string; count: number }[], n = 3): { top: { name: string; count: number }[]; rest: number } {
+  const merged = new Map<string, number>()
+  for (const r of rows) if (r.count > 0) merged.set(r.name, (merged.get(r.name) ?? 0) + r.count)
+  const sorted = [...merged].map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ko'))
+  return { top: sorted.slice(0, n), rest: sorted.slice(n).reduce((s, r) => s + r.count, 0) }
 }
 
 export type AssetAction = OpAction

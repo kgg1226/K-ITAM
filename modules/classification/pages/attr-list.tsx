@@ -4,6 +4,8 @@ import { canDeleteClassification, canManageClassification } from '@/core/domain/
 import { NotFound } from '@/core/domain/errors'
 import { dismissedGuidesOf } from '@/core/app/settings/prefs'
 import { ScreenGuide } from '@/core/ui/screen-guide'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { assetListHref, attrDefsHref } from '@/core/ui/links'
 import { getAttrEditPanel, getAttrTemplatePanel, listAttrDefs, listClassTree } from '../service'
@@ -95,8 +97,9 @@ export default async function AttrListPage(props: {
               <tr key={d.id} aria-current={edit?.def.id === d.id ? 'true' : undefined}>
                 <td className="attr-def__key">{d.key}</td>
                 <td>{d.label}</td>
+                {/* 타입은 화면의 말로(06-glossary "화면 표기 단어집" — 텍스트 · 선택 목록 …) */}
                 <td>
-                  {d.type}
+                  {ko.attrTplType[d.type] ?? d.type}
                   {d.type === 'select' && d.options ? ` (${d.options.join(' · ')})` : ''}
                 </td>
                 <td>{d.required ? ko.required : ''}</td>
@@ -121,6 +124,8 @@ export default async function AttrListPage(props: {
 
   return (
     <section className={editing ? 'attr-def attr-def--wide' : 'attr-def'}>
+      {/* 묶음 메뉴의 탭 줄 — 목록은 core 가 번호대로 모은다(rulebook 04-ui "묶음 메뉴", 리뷰 R-50) */}
+      <Tabs items={tabsOf(ctx, '/settings/attributes')} current="/settings/attributes" locale={locale} />
       <PageHead title={ko.attrTitle} desc={ko.attrHelp}>
         {/* 닫아 둔 안내는 머리의 "사용 안내" 단추로 다시 연다. 일반 설정의 "모두 다시 보기" 가 목록을 비운다(rulebook 04-ui). */}
         <ScreenGuide

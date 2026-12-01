@@ -44,7 +44,7 @@ describe('viewChange — 변경 내용 한 줄 · 항목별 전 · 후 표(03-de
     expect(gone.items.every((i) => i.after === '—')).toBe(true)
   })
 
-  it('시각은 한국 시각, 표에 없는 칸은 열쇠 그대로, 바뀐 것이 없으면 한 줄도 없다', () => {
+  it('시각은 한국 시각, 표에 없는 칸은 키 그대로, 바뀐 것이 없으면 한 줄도 없다', () => {
     const v = viewChange('block', { blockedAt: null }, { blockedAt: '2026-11-27T15:30:00.000Z', mystery: 'x' })
     expect(v.items).toEqual([
       { key: 'blockedAt', label: '차단 시각', before: '—', after: '2026/11/28 00:30' },
@@ -65,5 +65,15 @@ describe('viewChange — 변경 내용 한 줄 · 항목별 전 · 후 표(03-de
     // 모르는 값 · 물려받은 속성 이름은 값 그대로
     expect(viewChange('person', null, { status: 'MYSTERY' }).items[0]!.after).toBe('MYSTERY')
     expect(viewChange('person', null, { status: 'toString' }).items[0]!.after).toBe('toString')
+  })
+
+  it('문자열 칸의 값 — 속성 정의의 타입은 "키 · 타입 텍스트", 보관은 "보관 여부"(06-glossary, 리뷰 R-44)', () => {
+    // R-44 의 지적 "열쇠 test · 종류 text" 가 이렇게 보인다
+    expect(viewChange('attr_def', null, { key: 'test', type: 'text' }).summary).toEqual({ kind: 'text', text: '키 test · 타입 텍스트' })
+    expect(viewChange('attr_def', { type: 'text' }, { type: 'select' }).items[0]).toMatchObject({ label: '타입', before: '텍스트', after: '선택 목록' })
+    // 다른 대상의 type 은 이 표를 쓰지 않는다 · 모르는 값은 그대로
+    expect(viewChange('notification', null, { type: 'text' }).items[0]).toMatchObject({ label: '종류', after: 'text' })
+    expect(viewChange('attr_def', null, { type: 'json' }).items[0]!.after).toBe('json')
+    expect(viewChange('contract', { archived: false }, { archived: true }).summary).toEqual({ kind: 'pair', label: '보관 여부', before: '아니오', after: '예', more: 0 })
   })
 })
