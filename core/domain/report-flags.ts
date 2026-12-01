@@ -91,7 +91,7 @@ const SHELL: readonly RegExp[] = [
   /\bdocker\s+(?:run|exec|pull)\b/,
   /\b(?:python3?|perl|ruby)\s+-[ce]\b/,
   /\bnode\s+-e\b/,
-  /\bchild_process\b/,
+  /\bchild[_ ]?process\b/,
   /\b(?:eval|exec)\s*\(/,
   /\bnew\s+function\s*\(/,
 ]
