@@ -29,6 +29,7 @@ ISMS-P 대응 IT 자산관리 시스템. 1인 운영. 설계 문서를 벗어나
 | 배포·백업·스케줄을 건드림 | `docs/design/05-operations.md` (AWS 보안그룹·IAM·S3 는 `docs/design/08-cloud.md`) |
 | 라이브러리를 추가하려 함 | `docs/design/06-tech-choices.md` |
 | 이름을 정함 (변수·테이블·함수) | `docs/rulebook/06-glossary.md` |
+| 화면에 보일 말을 정함 | `docs/rulebook/06-glossary.md` 화면 표기 단어집 |
 | 막히거나 애매함 | `docs/rulebook/07-pitfalls.md` |
 | 리뷰 지적을 고침 | `docs/review/01-structure.md` |
 | PR 을 올림 | `docs/review/00-protocol.md` (PR 에 적을 것 · 설계에서 벗어날 때) |
@@ -56,7 +57,7 @@ ISMS-P 대응 IT 자산관리 시스템. 1인 운영. 설계 문서를 벗어나
 ## 모듈 층
 
 - 0: classification, directory
-- 1: lifecycle, account
+- 1: lifecycle, account, feedback
 - 2: cost, eol, loss, inventory-audit, integrity, ip-guard
 - 3: evidence, asset-map, pii-flow, expiry
 

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import { signOut } from '@/lib/auth-client'
 import { currentMatch, stripLocale, type NavMatch } from '@/core/domain/nav'
@@ -28,8 +28,15 @@ export function unreadBadge(n: number): string | null {
  * 바깥을 누르거나 Esc 를 누르면 닫는다.
  */
 export function TopBar({
-  matches, locale, bell, me, profileMenu,
-}: { matches: NavMatch[]; locale: string; bell: BellDto | null; me: Me; profileMenu: NavLink[] }) {
+  matches, locale, bell, me, profileMenu, actions,
+}: {
+  matches: NavMatch[]; locale: string; bell: BellDto | null; me: Me; profileMenu: NavLink[]
+  /**
+   * 머리 자리(`top.actions`)의 조각 — 레이아웃(서버)이 그려 넘긴다. 머리는 클라이언트라 모듈을 모르고 받은 것만 놓는다
+   * (04-architecture, 리뷰 R-46 — 의견 보내기). 알림 종 버튼과 프로필 사이에 선다.
+   */
+  actions?: ReactNode
+}) {
   const trail = currentMatch(stripLocale(usePathname() ?? '/'), matches)?.trail ?? []
   const [open, setOpen] = useState<'bell' | 'profile' | null>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -115,6 +122,8 @@ export function TopBar({
             </section>
           </div>
         )}
+
+        {actions}
 
         <div className="top__wrap">
           <button

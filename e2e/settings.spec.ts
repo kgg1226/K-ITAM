@@ -50,9 +50,9 @@ test('관리자 설정 — 첫 탭으로 보내고, 권한 그룹 줄 · 탭 셋
   await page.locator('.sset__res a', { hasText: '세션 정책' }).click()
   await page.waitForURL(/\/ko\/settings\/ip#session$/)
 
-  // 로그인 이력에는 탭도 차단 목록도 없다
+  // 로그인 이력에는 접속 보안 탭도 차단 목록도 없다. 2026-12-01 리뷰 R-50 으로 탭 줄은 묶음 메뉴 "기록" 의 것 하나다
   await page.goto('/ko/settings/login-log')
-  await expect(page.locator('.tabs')).toHaveCount(0)
+  await expect(page.locator('.tabs a')).toHaveText(['변경 이력', '로그인 이력', '내보내기'])
   await expect(page.locator('.login-log__blocks')).toHaveCount(0)
 })
 
@@ -87,8 +87,8 @@ test('회사 정보 — {seq:N} 이 없으면 저장이 막히고, 회사명은 
 
   // 바꾼 것은 변경 이력에 남는다
   await page.goto('/ko/settings/changes?entity=app_setting')
-  // 영문 이벤트 코드는 화면에 보이지 않는다 — 작업명 "편집" · 대상 종류 "설정"(06-glossary "변경 이력의 작업명", step-U U-12g)
-  await expect(page.locator('.changes__table tbody tr').filter({ hasText: '편집' }).filter({ hasText: '설정 · ' }).filter({ hasText: '회사명' }).first()).toBeVisible()
+  // 영문 이벤트 코드는 화면에 보이지 않는다 — 작업명 "수정"(13-70) · 대상 종류 "설정"(06-glossary "변경 이력의 작업명", step-U U-12g)
+  await expect(page.locator('.changes__table tbody tr').filter({ hasText: '수정' }).filter({ hasText: '설정 · ' }).filter({ hasText: '회사명' }).first()).toBeVisible()
   await expect(page.locator('.changes__table')).not.toContainText('SETTING_UPDATE')
 
   // 되돌린다

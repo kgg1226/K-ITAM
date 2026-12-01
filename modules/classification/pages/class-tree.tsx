@@ -2,6 +2,8 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canDeleteClassification, canManageClassification } from '@/core/domain/auth/policy'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { Panels } from '@/core/ui/panels'
 import type { ClassNodeDto } from '../dto'
@@ -34,6 +36,8 @@ export default async function ClassTreePage(props: {
 
   return (
     <section className="classification">
+      {/* 묶음 메뉴의 탭 줄 — 목록은 core 가 번호대로 모은다(rulebook 04-ui "묶음 메뉴", 리뷰 R-50) */}
+      <Tabs items={tabsOf(ctx, '/settings/classification')} current="/settings/classification" locale={locale} />
       <PageHead
         title={ko.classTitle} desc={ko.classHelp}
         primary={canManage ? <Link className="btn btn--primary" href={`${base}?new=1`}>{ko.classAdd}</Link> : undefined}
