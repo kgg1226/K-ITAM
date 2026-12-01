@@ -304,7 +304,7 @@ export type TargetFacts = {
 }
 
 /** 그 대상의 몫이 그 달 단가 플랜에 덮였나(13-128) */
-export function targetCoveredAt(t: Pick<TargetFacts, 'covered' | 'coveredFrom'>, period: string): boolean {
+export function targetCoveredAt(t: Pick<TargetFacts, 'softwareId' | 'covered' | 'coveredFrom'>, period: string): boolean {
   if (t.covered?.has(period)) return true
   return !!t.coveredFrom && period >= t.coveredFrom
 }
@@ -313,7 +313,7 @@ export function targetCoveredAt(t: Pick<TargetFacts, 'covered' | 'coveredFrom'>,
  * 그 달 금액 가운데 **덮이지 않은 대상들의 몫**(03-decisions 13-128). 나누기는 지금 대상 배분(`splitAcrossTargets` — 똑같이, 나머지는 첫 대상)
  * 그대로다. 덮인 대상이 없으면 금액 전부, 모두 덮였으면 0.
  */
-export function uncoveredPart(amount: bigint, targets: readonly Pick<TargetFacts, 'covered' | 'coveredFrom'>[], period: string): bigint {
+export function uncoveredPart(amount: bigint, targets: readonly Pick<TargetFacts, 'softwareId' | 'covered' | 'coveredFrom'>[], period: string): bigint {
   if (!targets.some((t) => targetCoveredAt(t, period))) return amount
   return splitAcrossTargets(amount, targets).reduce((s, x) => s + (targetCoveredAt(x.target, period) ? 0n : x.amount), 0n)
 }
@@ -349,12 +349,12 @@ export type ContractFacts = {
 }
 
 /** 그 달 계약의 **모든** 대상 몫이 단가 플랜에 덮였나 — 계약 금액 전체가 비교로만 간다(13-122, 비고 "단가로 셈") */
-export function coveredAt(c: { targets: readonly Pick<TargetFacts, 'covered' | 'coveredFrom'>[] }, period: string): boolean {
+export function coveredAt(c: { targets: readonly Pick<TargetFacts, 'softwareId' | 'covered' | 'coveredFrom'>[] }, period: string): boolean {
   return c.targets.length > 0 && c.targets.every((t) => targetCoveredAt(t, period))
 }
 
 /** 그 달 **일부** 대상 몫만 덮였나 — 남은 몫만 센다(13-128, 비고 "일부 단가로 셈") */
-export function partlyCoveredAt(c: { targets: readonly Pick<TargetFacts, 'covered' | 'coveredFrom'>[] }, period: string): boolean {
+export function partlyCoveredAt(c: { targets: readonly Pick<TargetFacts, 'softwareId' | 'covered' | 'coveredFrom'>[] }, period: string): boolean {
   return c.targets.some((t) => targetCoveredAt(t, period)) && !coveredAt(c, period)
 }
 

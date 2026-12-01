@@ -122,8 +122,9 @@ export default async function AccountListPage(props: {
     { subject: ko.sentencePerson, labels: personId ? [people.find((p) => p.id === personId)!.name] : [], op: 'or' },
   ], rows.length) : null
 
+  // 기본 플랜 하나뿐이면 소프트웨어 이름만(03-decisions 13-127)
   const plans = software.flatMap((s) =>
-    s.plans.map((p) => ({ id: p.id, softwareId: s.id, name: `${s.name} · ${p.name}` })),
+    s.plans.map((p) => ({ id: p.id, softwareId: s.id, name: s.plans.length === 1 && p.isDefault ? s.name : `${s.name} · ${p.name}` })),
   )
 
   return (
@@ -137,7 +138,7 @@ export default async function AccountListPage(props: {
 
       {assigning && choices && (
         <AssignNew
-          software={software.map((s) => ({ id: s.id, name: s.name, plans: s.plans.map((p) => ({ id: p.id, name: p.name ?? '—', used: p.used, seatTotal: p.seatTotal, unitPrice: p.unitPrice, unitPriceMonths: p.unitPriceMonths, currency: p.currency })) }))}
+          software={software.map((s) => ({ id: s.id, name: s.name, plans: s.plans.map((p) => ({ id: p.id, name: p.name ?? '—', used: p.used, seatTotal: p.seatTotal, unitPrice: p.unitPrice, unitPriceMonths: p.unitPriceMonths, currency: p.currency, isDefault: p.isDefault })) }))}
           choices={choices}
           closeHref={closeAssign}
         />

@@ -15,7 +15,7 @@ import { SeatOverBox, seatOverCost, useSeatAsk, type PlanPriceOpt } from './seat
  * 고를 플랜 — 좌석 수(`used` · `seatTotal`)는 이 사람에게 보일 때만 온다(`software.seats`). 없으면 넘는지를 미리 알 수 없다.
  * 단가(`unitPrice` · `unitPriceMonths` · `currency`)는 `software.planPrice` 가 보일 때만 — 경고 상자의 비용 문장에 쓴다(13-88)
  */
-type Opt = { id: string; name: string; used?: number; seatTotal?: number | null } & PlanPriceOpt
+type Opt = { id: string; name: string; used?: number; seatTotal?: number | null; isDefault?: boolean } & PlanPriceOpt
 
 /**
  * 계정 할당. **여러 사람에게 한 번에 붙일 수 있다** — screens.md 의 일괄 할당이다.
@@ -62,7 +62,9 @@ export function AssignBlock({
   const [done, setDone] = useState('')
 
   const [picked, setPicked] = useState<string[]>([])
-  const [planId, setPlanId] = useState('')
+  // 기본 플랜 하나뿐인 소프트웨어 — 플랜 고르기를 그리지 않고 기본 플랜으로 넣는다(03-decisions 13-127)
+  const soloDefault = plans.length === 1 && plans[0]!.isDefault ? plans[0]! : null
+  const [planId, setPlanId] = useState(soloDefault?.id ?? '')
   const [isAdmin, setIsAdmin] = useState(false)
   const [consumesSeat, setConsumesSeat] = useState(true)
   const [loginId, setLoginId] = useState('')
@@ -187,7 +189,7 @@ export function AssignBlock({
 
   return (
     <form className="assign" onSubmit={submit}>
-      {planFirst && <div className="inline-form">{planField}</div>}
+      {planFirst && !soloDefault && <div className="inline-form">{planField}</div>}
       <fieldset>
         <legend>{ko.pickPeople}</legend>
         {people.length > 0 && (
@@ -223,7 +225,7 @@ export function AssignBlock({
       </fieldset>
 
       <div className="inline-form">
-        {!planFirst && planField}
+        {!planFirst && !soloDefault && planField}
         {picked.length === 1 && (
           <div>
             <label htmlFor={`${uid}-login`}>{ko.colLoginId}</label>

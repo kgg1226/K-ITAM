@@ -93,9 +93,11 @@ export function PersonAccountRows({ rows, locale }: { rows: PersonAccountRow[]; 
                 )}
                 <td><Link href={softwareHref(locale, r.softwareId)}>{r.softwareName}</Link></td>
                 <td>
+                  {/* 기본 플랜 하나뿐이면 이름이 빈 글자로 온다 — 칸을 비운다(13-127) */}
                   {r.planName === undefined || r.planName === null
                     ? '—'
-                    : <Link className="person-card__plan" href={softwareHref(locale, r.softwareId)}>{r.planName}</Link>}
+                    : r.planName === '' ? null
+                      : <Link className="person-card__plan" href={softwareHref(locale, r.softwareId)}>{r.planName}</Link>}
                 </td>
                 <td className="person-card__mono">{showDate(r.assignedOn)}</td>
                 <td>

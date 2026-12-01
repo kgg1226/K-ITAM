@@ -729,13 +729,29 @@ export async function deletePlan(ctx: Ctx, id: string): Promise<void> {
   })
 }
 
+/**
+ * 화면 · 내보내기가 플랜 이름을 읽을 때 함께 읽는 칸(03-decisions 13-127, 리뷰 R-38) — 기본 플랜인지와 그 소프트웨어의 플랜 수.
+ * `shownPlanName` 이 이 값으로 "기본 플랜 하나뿐인가" 를 판정한다.
+ */
+const PLAN_PICK = { select: { name: true, isDefault: true, software: { select: { _count: { select: { plans: true } } } } } } as const
+type PlanPick = { name: string; isDefault: boolean; software: { _count: { plans: number } } }
+
+/**
+ * 화면 · 내보내기에 적을 플랜 이름(03-decisions 13-127). **기본 플랜 하나뿐인 소프트웨어면 빈 글자** — 플랜 이름을 어디에도 보이지 않는다
+ * (화면은 빈 칸, 내보내기는 빈 열). 다른 플랜과 함께 남은 기본 플랜은 "기본 플랜" 그대로. 플랜이 없으면 `null`.
+ */
+function shownPlanName(plan: PlanPick | null | undefined): string | null {
+  if (!plan) return null
+  return plan.isDefault && plan.software._count.plans <= 1 ? '' : plan.name
+}
+
 // ── 계정 ──────────────────────────────────────────────
 // isAdmin 과 consumesSeat 는 별개 축이다. 좌석 집계는 consumesSeat 만 센다 — 03-flows 10.
 
 type AccountRow = Prisma.SoftwareAccountGetPayload<{
   include: {
     software: { select: { name: true } }
-    plan: { select: { name: true } }
+    plan: typeof PLAN_PICK
     person: { select: { name: true; status: true } }
     sharedAccountResponsible: { select: { name: true; status: true } }
     sharedAccountResponsiblePending: { select: { name: true } }
@@ -744,7 +760,7 @@ type AccountRow = Prisma.SoftwareAccountGetPayload<{
 
 const ACCOUNT_INCLUDE = {
   software: { select: { name: true } },
-  plan: { select: { name: true } },
+  plan: PLAN_PICK,
   person: { select: { name: true, status: true } },
   sharedAccountResponsible: { select: { name: true, status: true } },
   sharedAccountResponsiblePending: { select: { name: true } },
@@ -763,7 +779,7 @@ function toAccountDto(ctx: Ctx, r: AccountRow, seeAll: boolean): AccountDto {
     id: r.id, version: r.version,
     softwareId: r.softwareId, softwareName: r.software.name,
     planId: r.planId,
-    ...(canSeeField(ctx, fields.plan) ? { planName: r.plan?.name ?? null } : {}),
+    ...(canSeeField(ctx, fields.plan) ? { planName: shownPlanName(r.plan) } : {}),
     personId: r.personId, personName: r.person?.name ?? null,
     isAdmin: r.isAdmin, consumesSeat: r.consumesSeat, isShared: r.isShared,
     sharedAccountResponsibleId: r.sharedAccountResponsibleId, sharedAccountResponsibleName: r.sharedAccountResponsible?.name ?? null,
@@ -932,14 +948,14 @@ export async function listSeatHolders(ctx: Ctx, softwareId: string): Promise<Sea
   if (!canSeeField(ctx, fields.holder)) return []
   const rows = await prisma.softwareAccount.findMany({
     where: { softwareId, isShared: false, personId: { not: null }, status: { not: 'RELEASED' } },
-    select: { planId: true, plan: { select: { name: true, order: true } }, person: { select: { id: true, name: true } } },
+    select: { planId: true, plan: { select: { ...PLAN_PICK.select, order: true } }, person: { select: { id: true, name: true } } },
     orderBy: [{ plan: { order: 'asc' } }, { person: { name: 'asc' } }],
     take: 1000,
   })
   const seePlan = canSeeField(ctx, fields.plan)
   return rows.map((r) => ({
     planId: r.planId,
-    ...(seePlan ? { planName: r.plan?.name ?? null } : {}),
+    ...(seePlan ? { planName: shownPlanName(r.plan) } : {}),
     personId: r.person!.id,
     personName: r.person!.name,
   }))
@@ -1027,11 +1043,12 @@ export async function listRecentSeatChanges(ctx: Ctx, limit: number): Promise<Re
   const planIds = [...new Set(facts.map((f) => f.planId).filter((x): x is string => x !== null))]
   const [software, plans, names] = await Promise.all([
     prisma.software.findMany({ where: { id: { in: swIds } }, select: { id: true, name: true, managerId: true } }),
-    prisma.licensePlan.findMany({ where: { id: { in: planIds } }, select: { id: true, name: true } }),
+    prisma.licensePlan.findMany({ where: { id: { in: planIds } }, select: { id: true, ...PLAN_PICK.select } }),
     listPersonNames(ctx, facts.map((f) => f.personId).filter((x): x is string => x !== null)),
   ])
   const sw = new Map(software.map((s) => [s.id, s]))
-  const plan = new Map(plans.map((p) => [p.id, p.name]))
+  // 기본 플랜 하나뿐이면 이름을 보이지 않는다(13-127)
+  const plan = new Map(plans.map((p) => [p.id, shownPlanName(p)]))
   return facts.map(({ r, softwareId, planId, personId, shared }) => {
     const s = softwareId ? sw.get(softwareId) : undefined
     const own = { managerId: s?.managerId ?? null }
@@ -1529,7 +1546,7 @@ export async function listReclaimPending(ctx: Ctx): Promise<ReclaimRowDto[]> {
     where: RECLAIM_WHERE,
     include: {
       software: { select: { name: true } },
-      plan: { select: { name: true } },
+      plan: PLAN_PICK,
       person: { select: { id: true, name: true, status: true } },
       sharedAccountResponsible: { select: { id: true, name: true, status: true } },
     },
@@ -1551,7 +1568,7 @@ export async function listReclaimPending(ctx: Ctx): Promise<ReclaimRowDto[]> {
       accountId: r.id,
       version: r.version,
       softwareName: r.software.name,
-      planName: r.plan?.name ?? null,
+      planName: shownPlanName(r.plan),
       loginId: r.loginId,
       status: r.status as AccountStatus,
       personId: hit.who.id,
@@ -2094,8 +2111,8 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
       ? prisma.accountRequest.findMany({
           where: { softwareId, status: 'PENDING' },
           include: {
-            person: { select: { name: true } }, plan: { select: { name: true } },
-            account: { select: { loginId: true, plan: { select: { name: true } } } },
+            person: { select: { name: true } }, plan: PLAN_PICK,
+            account: { select: { loginId: true, plan: PLAN_PICK } },
             // 직무 기본 요청을 만들 때의 직무(이름은 위 jobLabels 가 보일 때만 쓴다)
             jobRole: { select: { name: true } },
           },
@@ -2106,7 +2123,7 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
     canManage
       ? prisma.softwareAccount.findMany({
           where: { softwareId, status: { not: 'RELEASED' }, isShared: false, person: { status: 'LEFT' } },
-          include: { plan: { select: { name: true } }, person: { select: { id: true, name: true } } },
+          include: { plan: PLAN_PICK, person: { select: { id: true, name: true } } },
           orderBy: { person: { name: 'asc' } },
           take: 200,
         })
@@ -2114,7 +2131,7 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
     ctx.personId
       ? prisma.accountRequest.findMany({
           where: { softwareId, personId: ctx.personId },
-          include: { plan: { select: { name: true } } },
+          include: { plan: PLAN_PICK },
           orderBy: { requestedAt: 'desc' },
           take: 10,
         })
@@ -2122,7 +2139,7 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
     ctx.personId
       ? prisma.softwareAccount.findMany({
           where: { softwareId, personId: ctx.personId, status: { not: 'RELEASED' } },
-          select: { id: true, loginId: true, plan: { select: { name: true } } },
+          select: { id: true, loginId: true, plan: PLAN_PICK },
         })
       : Promise.resolve([]),
   ])
@@ -2138,8 +2155,8 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
       personName: seeName ? r.person.name : '—',
       ...(seeName ? { personId: r.personId } : {}),
       planId: r.planId,
-      planName: seePlan ? r.plan?.name ?? null : null,
-      account: r.account ? { planName: seePlan ? r.account.plan?.name ?? null : null, loginId: r.account.loginId } : null,
+      planName: seePlan ? shownPlanName(r.plan) : null,
+      account: r.account ? { planName: seePlan ? shownPlanName(r.account.plan) : null, loginId: r.account.loginId } : null,
       reason: r.reason,
       requestedAt: r.requestedAt.toISOString(),
       self: ctx.personId !== null && r.personId === ctx.personId,
@@ -2149,16 +2166,16 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
         : {}),
     })),
     reclaims: reclaims.map((r): ReclaimRowDto => ({
-      accountId: r.id, version: r.version, softwareName: sw.name, planName: r.plan?.name ?? null,
+      accountId: r.id, version: r.version, softwareName: sw.name, planName: shownPlanName(r.plan),
       loginId: r.loginId, status: r.status as AccountStatus,
       ...(seeName ? { personId: r.person!.id } : {}), personName: seeName ? r.person!.name : '—', reason: 'HOLDER_LEFT',
     })),
     mine: mine.map((r): MyRequestDto => ({
       id: r.id, kind: r.kind as AccountRequestKind, status: r.status as AccountRequestStatus,
-      planName: seePlan ? r.plan?.name ?? null : null, reason: r.reason,
+      planName: seePlan ? shownPlanName(r.plan) : null, reason: r.reason,
       requestedAt: r.requestedAt.toISOString(), handledAt: r.handledAt?.toISOString() ?? null, handleNote: r.handleNote,
     })),
-    myAccounts: myAccounts.map((a) => ({ id: a.id, planName: seePlan ? a.plan?.name ?? null : null, loginId: a.loginId })),
+    myAccounts: myAccounts.map((a) => ({ id: a.id, planName: seePlan ? shownPlanName(a.plan) : null, loginId: a.loginId })),
     managerName: sw.manager && canSeeField(ctx, fields.manager, sw) ? sw.manager.name : null,
   }
 }
@@ -2183,14 +2200,19 @@ async function jobNameOf(ctx: Ctx, jobRoleId: string): Promise<string> {
  */
 export async function listJobDefaultChoices(ctx: Ctx): Promise<JobDefaultChoiceDto[]> {
   requireJobGrade(ctx)
-  return prisma.software.findMany({
+  const rows = await prisma.software.findMany({
     select: {
       id: true, name: true, companyWide: true,
-      plans: { select: { id: true, name: true }, orderBy: [{ order: 'asc' }, { name: 'asc' }] },
+      plans: { select: { id: true, name: true, isDefault: true }, orderBy: [{ order: 'asc' }, { name: 'asc' }] },
     },
     orderBy: { name: 'asc' },
     take: JOB_DEFAULT_MAX_ITEMS,
   })
+  // 기본 플랜 하나뿐이면 고를 플랜을 보내지 않는다 — 플랜 고르기 없이 기본 플랜으로 붙는다(03-decisions 13-127, "비면 첫 플랜")
+  return rows.map((s) => ({
+    id: s.id, name: s.name, companyWide: s.companyWide,
+    plans: s.plans.length === 1 && s.plans[0]!.isDefault ? [] : s.plans.map((p) => ({ id: p.id, name: p.name })),
+  }))
 }
 
 /**
@@ -2205,7 +2227,7 @@ export async function getJobDefaults(ctx: Ctx, jobRoleId: string): Promise<JobDe
   const [rows, choices] = await Promise.all([
     prisma.jobDefaultPlan.findMany({
       where: { jobRoleId },
-      include: { software: { select: { name: true } }, plan: { select: { name: true } } },
+      include: { software: { select: { name: true } }, plan: PLAN_PICK },
       orderBy: { software: { name: 'asc' } },
     }),
     canEdit ? listJobDefaultChoices(ctx) : Promise.resolve([]),
@@ -2214,7 +2236,7 @@ export async function getJobDefaults(ctx: Ctx, jobRoleId: string): Promise<JobDe
     jobRoleId, jobName, canEdit,
     lines: rows.map((r) => ({
       softwareId: r.softwareId, softwareName: r.software.name, planId: r.planId,
-      ...(seePlan ? { planName: r.plan?.name ?? null } : {}),
+      ...(seePlan ? { planName: shownPlanName(r.plan) } : {}),
     })),
     choices,
   }
@@ -2301,14 +2323,14 @@ async function visiblePersonLicenses(ctx: Ctx, personId: string) {
       where: { personId, isShared: false, status: { not: 'RELEASED' } },
       include: {
         software: { select: { id: true, name: true, managerId: true, companyWide: true } },
-        plan: { select: { name: true } },
+        plan: PLAN_PICK,
       },
       orderBy: { software: { name: 'asc' } },
       take: 500,
     }),
     prisma.accountRequest.findMany({
       where: { personId, source: 'JOB_DEFAULT', status: 'PENDING' },
-      include: { software: { select: { name: true, managerId: true } }, plan: { select: { name: true } } },
+      include: { software: { select: { name: true, managerId: true } }, plan: PLAN_PICK },
       orderBy: { requestedAt: 'asc' },
     }),
   ])
@@ -2356,13 +2378,13 @@ export async function getPersonLicenses(ctx: Ctx, personId: string): Promise<Per
     personName: names.get(personId) ?? '',
     rows: rows.map((a) => ({
       id: a.id, version: a.version, softwareId: a.softwareId, softwareName: a.software.name,
-      ...(seePlan ? { planName: a.plan?.name ?? null } : {}),
+      ...(seePlan ? { planName: shownPlanName(a.plan) } : {}),
       assignedOn: kstToday(a.createdAt),
       basis: grantBasisOf({ inJobDefaults: defaultIds.has(a.softwareId), companyWide: a.software.companyWide }),
       canRelease: canManageAccountOf(ctx, a.software),
     })),
     waiting: waiting.map((r) => ({
-      id: r.id, softwareId: r.softwareId, softwareName: r.software.name, ...(seePlan ? { planName: r.plan?.name ?? null } : {}),
+      id: r.id, softwareId: r.softwareId, softwareName: r.software.name, ...(seePlan ? { planName: shownPlanName(r.plan) } : {}),
     })),
     job: jobRoleId ? { id: jobRoleId, ...(label?.jobRoleName ? { name: label.jobRoleName } : {}) } : null,
     jobHasDefaults: defaults.length > 0,
@@ -2380,7 +2402,7 @@ async function grantChoices(
     software: software.map((s) => ({
       id: s.id, name: s.name,
       plans: s.plans.map((p) => ({
-        id: p.id, name: p.name ?? '—',
+        id: p.id, name: p.name ?? '—', isDefault: p.isDefault,
         free: p.seatTotal === undefined || p.seatTotal === null || p.used === undefined ? null : Math.max(0, p.seatTotal - p.used),
         // 좌석 초과 경고 상자가 쓰는 수 — 좌석이 숨김이면 오지 않는다(13-91)
         ...(p.seatTotal !== undefined && p.used !== undefined ? { used: p.used, seatTotal: p.seatTotal } : {}),
@@ -2618,11 +2640,11 @@ export async function listAccountsForExport(ctx: Ctx, limit: number): Promise<Ac
     select: {
       personId: true, sharedAccountResponsibleId: true, isShared: true, loginId: true, isAdmin: true,
       consumesSeat: true, status: true, createdAt: true,
-      software: { select: { name: true } }, plan: { select: { name: true } },
+      software: { select: { name: true } }, plan: PLAN_PICK,
     },
   })
   return rows.map((r) => ({
-    software: r.software.name, plan: r.plan?.name ?? null,
+    software: r.software.name, plan: shownPlanName(r.plan),
     personId: r.isShared ? r.sharedAccountResponsibleId : r.personId,
     isShared: r.isShared, loginId: r.loginId, isAdmin: r.isAdmin, consumesSeat: r.consumesSeat,
     status: r.status, createdOn: kstDayOf(r.createdAt) ?? '',

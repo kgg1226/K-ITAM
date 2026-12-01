@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 
 /**
@@ -147,4 +148,83 @@ test('소프트웨어 등록 · 수정 칸의 기본 플랜 — 상한 · 좌석
   await expect(page.locator('.plan-summary tbody tr').filter({ hasText: '기본 플랜' })).toHaveCount(0)
   await expect(page.locator('.plan-summary tbody tr').filter({ hasText: '팀' })).toHaveCount(1)
   await expect(page.locator('.plan-summary tbody tr').filter({ hasText: '팀' }).locator('.plan-summary__seat .num')).toHaveText(/^1 \//)
+})
+
+/** zip 의 파일 하나를 글자로(무압축 묶음 — exports-r45.spec.ts 와 같은 방법) */
+function zipText(z: Buffer, want: string): string {
+  const end = z.length - 22
+  let p = z.readUInt32LE(end + 16)
+  for (let i = 0; i < z.readUInt16LE(end + 10); i++) {
+    const size = z.readUInt32LE(p + 24)
+    const nameLen = z.readUInt16LE(p + 28)
+    const local = z.readUInt32LE(p + 42)
+    if (z.subarray(p + 46, p + 46 + nameLen).toString('utf8') === want) {
+      const at = local + 30 + z.readUInt16LE(local + 26)
+      return z.subarray(at, at + size).toString('utf8')
+    }
+    p += 46 + nameLen
+  }
+  throw new Error(`${want} 이 묶음에 없다`)
+}
+
+test('기본 플랜만 있는 소프트웨어 — 할당 묶음 · 임직원 부여 · 계정 관리 · 임직원 상세 · 내보내기 다섯 곳에 "기본 플랜" 글자가 없다(13-127)', async ({ page }) => {
+  const tag = tagOf()
+  const swName = `E2E 기본만 ${tag}`
+  const sw = (await post<{ id: string }>(page, '/api/account/software', { name: swName, vendor: null, type: 'SAAS', note: null }))!
+  const [p1, p2] = await Promise.all([1, 2].map((n) => person(page, tag, 20 + n)))
+
+  // ① 할당 묶음 — 플랜 고르기가 없고, 기본 플랜으로 붙는다
+  await page.goto(`/ko/software/${sw.id}?do=assign`)
+  const form = page.locator('#sw-side form.assign')
+  await expect(form.getByLabel('플랜', { exact: true })).toHaveCount(0)
+  await form.getByRole('searchbox').fill(p1!.name)
+  await form.getByLabel(p1!.name, { exact: true }).check()
+  await form.getByRole('button', { name: '계정 할당' }).click()
+  await expect(form.locator('.field-done')).toHaveText('1명에게 붙였습니다.')
+  await expect(page.locator('main')).not.toContainText('기본 플랜')
+
+  // ② 임직원 상세의 라이선스 부여 — 그 소프트웨어 줄에 플랜 이름 · 고르기가 없다
+  await page.goto(`/ko/people/${p2!.id}?tab=licenses`)
+  await page.locator('.person-grant > summary').click()
+  const grant = page.getByRole('region', { name: /라이선스 부여/ })
+  await grant.getByRole('searchbox').fill(swName)
+  const row = grant.getByRole('listitem').filter({ hasText: swName })
+  await expect(row).not.toContainText('기본 플랜')
+  await expect(row.getByRole('combobox')).toHaveCount(0)
+  await grant.getByRole('checkbox', { name: swName }).check()
+  await grant.getByRole('button', { name: '1개 부여' }).click()
+  const owned = page.getByRole('region', { name: /보유 계정/ })
+  await expect(owned.getByRole('row', { name: new RegExp(swName) })).toHaveCount(1)
+
+  // ③ 임직원 상세의 라이선스 — 보유 계정 줄의 플랜 칸이 비어 있다
+  await expect(owned.getByRole('row', { name: new RegExp(swName) })).not.toContainText('기본 플랜')
+  await expect(page.locator('main')).not.toContainText('기본 플랜')
+
+  // ④ 계정 관리 목록 — 그 소프트웨어의 두 줄 모두 플랜 칸이 비어 있다
+  await page.goto(`/ko/accounts?softwareId=${sw.id}&view=all`)
+  await expect(page.getByRole('row').filter({ hasText: swName })).toHaveCount(2)
+  await expect(page.locator('main')).not.toContainText('기본 플랜')
+
+  // ⑤ 내보내기 — 계정 목록 · 소프트웨어 파일의 플랜 열이 빈 칸
+  await page.goto('/ko/exports')
+  const ex = page.locator('.exports__new')
+  await ex.getByRole('checkbox', { name: '자산 목록', exact: true }).uncheck()
+  await ex.getByRole('checkbox', { name: '계정 목록', exact: true }).check()
+  await ex.getByRole('checkbox', { name: '소프트웨어', exact: true }).check()
+  await ex.getByRole('button', { name: '파일 생성' }).click()
+  const result = page.locator('.exports__result')
+  await expect(result).toContainText('생성 완료', { timeout: 30_000 })
+  const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '내려받기' }).click()])
+  const zip = await readFile((await download.path())!)
+  const linesOf = (file: string) => zipText(zip, file).replace(/^\uFEFF/, '').split('\r\n').filter((l) => l.startsWith(`"${swName}"`))
+  const cell = (line: string, i: number) => line.split(',')[i]!.replaceAll('"', '')
+  const accounts = linesOf('계정 목록.csv')
+  expect(accounts).toHaveLength(2)
+  for (const l of accounts) expect(cell(l, 1)).toBe('')
+  const software = linesOf('소프트웨어.csv')
+  expect(software).toHaveLength(1)
+  expect(cell(software[0]!, 2)).toBe('')
+  // 좌석 · 이용자는 그대로 적는다 — 이름만 숨긴다
+  expect(cell(software[0]!, 3)).toBe('2 / 무제한')
+  for (const l of [...accounts, ...software]) expect(l).not.toContain('기본 플랜')
 })
