@@ -7,7 +7,8 @@ import {
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { money } from '@/core/infra/money'
-import { dayOf, dayToDate, daysBetween, isRealDay, kstToday } from '@/core/domain/day'
+import { RENEW_SOON_DAYS, dayOf, dayToDate, daysBetween, isRealDay, kstToday } from '@/core/domain/day'
+import { termOf } from '@/core/domain/contract-term'
 import { amount, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
 import { changePurchase } from '@/core/app/asset/purchase'
@@ -20,12 +21,12 @@ import type {
   MonthlyCostDto,
   AccrualDto, ContractCycle, ContractRowDto, CostSummaryDto, MonthCostDto,
   PaymentDto, RenewalDto, TargetCostDto, TargetDto, TerminateResultDto, PlanRenewalDto,
-  AssetPurchaseInfoDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto,
+  AssetPurchaseInfoDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto, SoftwareFiguresDto, LastContractTermDto,
 } from './dto'
 import {
-  applyTermination, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
+  applyTermination, contractTermKey, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
   accrualMonths, accrualsOffMonths, autoContractMonths, maxContractMonths, validContractMonths, OUTSIDE_NOTE,
-  addMonths, allocateSoftware, byAmountDesc, leasedAssets, minorToText, nextSoftwareStart, nextTwelve, percentOf, perHead, purchaseOf,
+  addMonths, allocateSoftware, byAmountDesc, leasedAssets, minorToText, monthShareRows, nextSoftwareStart, nextTwelve, percentOf, perHead, purchaseOf,
   sharesAt, softwareOver, splitAcrossTargets, splitPeople, subtreeOf, summarizeHardware, textToMinor, topAndRest, windowLabel,
   type Allocation,
 } from './rules'
@@ -1140,7 +1141,7 @@ function renewalWindow(until: string) {
   }
 }
 
-export async function listRenewals(ctx: Ctx, withinDays = 60): Promise<RenewalDto[]> {
+export async function listRenewals(ctx: Ctx, withinDays = RENEW_SOON_DAYS): Promise<RenewalDto[]> {
   requireRead(ctx)
   const today = kstToday()
   const until = addDays(today, withinDays)
@@ -1165,7 +1166,7 @@ export async function listRenewals(ctx: Ctx, withinDays = 60): Promise<RenewalDt
     .sort((a, b) => a.days - b.days)
 }
 
-export async function countRenewals(ctx: Ctx, withinDays = 60): Promise<number> {
+export async function countRenewals(ctx: Ctx, withinDays = RENEW_SOON_DAYS): Promise<number> {
   requireRead(ctx)
   const until = addDays(kstToday(), withinDays)
   return prisma.contract.count({
@@ -1206,6 +1207,38 @@ export async function listPlanRenewals(ctx: Ctx, softwareId: string): Promise<Pl
     })),
     (day) => daysBetween(today, day),
   )
+}
+
+/**
+ * 새 계약 폼의 기간 기본값 — 대상(소프트웨어 · 플랜)마다 **지난 계약**의 기간(03-flows 12 "계약 기간과 종료일", 03-decisions 13-56,
+ * 리뷰 R-39 — 갱신은 새 계약 추가다). 지난 계약 = 그 대상을 덮는 계약 가운데 **시작일이 가장 늦은 것**(해지 · 보관 포함 — 쓰던 기간이
+ * 남아 있다). **시작일이 같으면 늦게 만든 것, 그것도 같으면 id 가 큰 것**(리뷰 80) — DB 가 돌려준 순서에 기본 기간이 달려 있지 않게.
+ * 기간은 저장하지 않으므로 날짜 · 계약 개월 수로 되짚는다(`termOf`, 02-data-model `contract`). 계약을 만들 수 있는 사람에게만.
+ */
+export async function listLastContractTerms(ctx: Ctx): Promise<LastContractTermDto[]> {
+  requireManage(ctx)
+  const rows = await prisma.contractTarget.findMany({
+    where: { softwareId: { not: null } },
+    select: {
+      softwareId: true, planId: true,
+      contract: { select: { id: true, startDate: true, endDate: true, months: true, createdAt: true } },
+    },
+  })
+  type Last = { start: string; end: string; months: number; created: number; id: string }
+  // 시작일 → 만든 때 → id 순으로 늦은 것이 이긴다
+  const later = (a: Last, b: Last) =>
+    a.start !== b.start ? a.start > b.start : a.created !== b.created ? a.created > b.created : a.id > b.id
+  const last = new Map<string, Last>()
+  for (const r of rows) {
+    const key = contractTermKey(r.softwareId!, r.planId)
+    const c: Last = {
+      start: dayOf(r.contract.startDate)!, end: dayOf(r.contract.endDate)!, months: r.contract.months,
+      created: r.contract.createdAt.getTime(), id: r.contract.id,
+    }
+    const cur = last.get(key)
+    if (!cur || later(c, cur)) last.set(key, c)
+  }
+  return [...last].map(([key, c]) => ({ key, term: termOf(c.start, c.end, c.months) }))
 }
 
 /**
@@ -1505,6 +1538,24 @@ export async function getSoftwareCard(ctx: Ctx, today = kstToday()): Promise<Sof
     .filter((r): r is NonNullable<typeof r> => r !== null)
     .map((r) => ({ currency: r.currency, date: dayOf(r.date)!, rate: r.rate.toString() }))
 
+  // 이번 달에 셀 비용 표(03-decisions 13-105) — 계약 금액을 보이므로 `cost.amount` 도 보일 때만(07-permissions 대시보드 줄)
+  let thisMonthTable: SoftwareCardDto['thisMonth'] = null
+  if (canSeeField(ctx, fields.amount)) {
+    const names = new Map(m.seats.software.map((s) => [s.id, s.name]))
+    const rows = monthShareRows(m.contracts, thisMonth)
+    thisMonthTable = {
+      rows: rows.slice(0, MONTH_SHARE_ROWS).map((r) => {
+        const sw = r.softwareIds.map((id) => names.get(id)).filter((n): n is string => !!n)
+        return {
+          contractId: r.contractId, label: sw.length > 0 ? sw.join(' · ') : r.name,
+          startDay: r.startDay, endDay: r.endDay, amountKrw: r.amountKrw.toString(), months: r.months, shareKrw: r.share.toString(),
+        }
+      }),
+      more: Math.max(rows.length - MONTH_SHARE_ROWS, 0),
+      sumKrw: rows.reduce((s, r) => s + r.share, 0n).toString(),
+    }
+  }
+
   return {
     period: thisMonth,
     totalKrw: total.toString(),
@@ -1520,6 +1571,30 @@ export async function getSoftwareCard(ctx: Ctx, today = kstToday()): Promise<Sof
     fx,
     // 이번 달 몫이 0 일 때만 — 까닭이 "다음 달 이후에 시작하는 계약뿐" 이면 그 시작일(13-77)
     nextStartDay: total === 0n ? nextSoftwareStart(m.contracts, m.window) : null,
+    thisMonth: thisMonthTable,
+  }
+}
+
+/** "이번 달에 셀 비용" 표에 그리는 줄 수 — 넘으면 "외 n건 — 비용 화면에서"(03-decisions 13-105) */
+const MONTH_SHARE_ROWS = 10
+
+/**
+ * 대시보드 카드 줄의 "소프트웨어 월 환산" · "소프트웨어 연 비용"(03-decisions 13-102, screens.md "대시보드" 카드 줄).
+ * 소프트웨어 비용 카드(`getSoftwareCard`)와 같은 읽기(`contractFacts` → `sharesAt` · `softwareOver`)라 월 환산은 그 카드 · "이번 달에 셀 비용"
+ * 표의 합과 같다. 좌석 · 사람은 읽지 않는다. `cost.dashSoftware` 가 보일 때만 — 숨김이면 404 다.
+ */
+export async function getSoftwareFigures(ctx: Ctx, today = kstToday()): Promise<SoftwareFiguresDto> {
+  if (!canSeeField(ctx, fields.dashSoftware)) throw new NotFound()
+  const thisMonth = monthOf(today)
+  const window = nextTwelve(thisMonth)
+  const contracts = await contractFacts(addMonths(thisMonth, -1), window[window.length - 1]!)
+  const software = contracts.filter((c) => c.cycle !== 'ONETIME' && c.targets.some((t) => t.softwareId))
+  return {
+    period: thisMonth,
+    monthKrw: sharesAt(contracts, thisMonth).software.toString(),
+    yearLabel: windowLabel(window),
+    yearKrw: softwareOver(contracts, window).toString(),
+    yearContracts: software.filter((c) => softwareOver([c], window) > 0n).length,
   }
 }
 

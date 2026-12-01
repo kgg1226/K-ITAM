@@ -5,6 +5,8 @@ import { assetActionsOf } from '@/core/slots'
 import { Panels } from '@/core/ui/panels'
 import { PageHead } from '@/core/ui/page-head'
 import { showDate } from '@/core/ui/date'
+import { assetEventWork } from '@/core/domain/change-words'
+import { WorkTag } from '@/core/ui/work-tag'
 import { uuidOr404 } from '@/core/http/page-guard'
 import { canDisposeAsset } from '@/core/domain/auth/policy'
 import { ManagerHead, ManagerTransferBox } from '@/core/ui/manager'
@@ -13,7 +15,7 @@ import { securityGrade } from '@/core/domain/security-grade'
 import { GradeTag } from '@/core/ui/grade-tag'
 import { listAssignablePeople } from '@/modules/directory/reads'
 import { getAsset, listAssetManagerCandidates } from '../service'
-import { ciaSourceText, dayClass, dayText, daysUntil } from '../rules'
+import { ciaSourceText, dayClass, daysLeftText, daysUntil } from '../rules'
 import { ko } from '../locales/ko'
 import { AssetActions } from './asset-actions'
 import { AttachmentPanel } from './attachment-panel'
@@ -175,8 +177,15 @@ export default async function AssetDetailPage(props: {
             <ol className="asset-history">
               {events.map((e) => (
                 <li key={e.id}>
+                  {/*
+                    작업명 꼬리표(03-decisions 13-101, 리뷰 R-44) — 변경 이력과 같은 열 가지 · 같은 묶음 색. 종류의 고유한 말(회수 접수 · 수리 입고 …)은
+                    꼬리표 뒤에 이어 적는다. 작업명만으로 충분한 종류(등록 · 할당 · 폐기)는 꼬리표만
+                  */}
                   <p className="asset-history__head">
-                    <strong>{ko.eventType[e.type] ?? e.type}</strong>
+                    <span className="asset-history__what">
+                      <WorkTag work={assetEventWork(e.type).work} />
+                      {assetEventWork(e.type).detail && <strong>{assetEventWork(e.type).detail}</strong>}
+                    </span>
                     <span className="num asset-history__at">{showDate(e.at)}</span>
                   </p>
                   <p className="asset-history__actor">
@@ -185,7 +194,8 @@ export default async function AssetDetailPage(props: {
                     {e.byManager && <span className="tag tag--quiet">{managerText.byManagerTag}</span>}
                   </p>
                   <p className="asset-history__source">
-                    {e.source}
+                    {/* 출처 코드(ui · csv …)는 화면의 말로(06-glossary "문자열 칸의 값", 리뷰 R-44) */}
+                    {Object.hasOwn(ko.eventSource, e.source) ? ko.eventSource[e.source] : e.source}
                     {e.path && <small className="changes__path">{e.path}</small>}
                   </p>
                 </li>
@@ -198,14 +208,14 @@ export default async function AssetDetailPage(props: {
   )
 }
 
-/** 만료일 한 칸. 날짜 아래에 D-day 를 작게 붙인다. */
+/** 만료일 한 칸. 날짜 아래에 남은 날("만료 31일 전", 13-104)을 작게 붙인다. */
 function DayCell({ day, past }: { day: string | null; past: string }) {
   if (!day) return <>—</>
   const d = daysUntil(day)
   return (
     <>
       {showDate(day)}
-      <small className={`dday ${dayClass(d)}`}>{dayText(d, past)}</small>
+      <small className={`dday ${dayClass(d)}`}>{daysLeftText(ko.dayEvent.expire, d, past)}</small>
     </>
   )
 }

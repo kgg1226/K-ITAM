@@ -95,8 +95,9 @@ export default async function AttrListPage(props: {
               <tr key={d.id} aria-current={edit?.def.id === d.id ? 'true' : undefined}>
                 <td className="attr-def__key">{d.key}</td>
                 <td>{d.label}</td>
+                {/* 타입은 화면의 말로(06-glossary "화면 표기 단어집" — 텍스트 · 선택 목록 …) */}
                 <td>
-                  {d.type}
+                  {ko.attrTplType[d.type] ?? d.type}
                   {d.type === 'select' && d.options ? ` (${d.options.join(' · ')})` : ''}
                 </td>
                 <td>{d.required ? ko.required : ''}</td>

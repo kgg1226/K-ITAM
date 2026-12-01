@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
+import { RENEW_SOON_DAYS } from '@/core/domain/day'
 import { getCostSummary, listRenewals } from '../service'
 import { Period } from './accruals'
 
@@ -16,8 +17,8 @@ export const GET = handler(async (req: Request) => {
 
   const within = p.get('renewals')
   if (within !== null) {
-    // 빈 값은 기본 60일, 숫자가 아니면 400 이다. 조용히 60일로 바꾸지 않는다.
-    const days = within === '' ? 60 : Within.parse(within)
+    // 빈 값은 기본 갱신 임박(90일, `RENEW_SOON_DAYS`), 숫자가 아니면 400 이다. 조용히 기본값으로 바꾸지 않는다.
+    const days = within === '' ? RENEW_SOON_DAYS : Within.parse(within)
     return Response.json(await listRenewals(ctx, days))
   }
 

@@ -1,6 +1,6 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
 // 월 환산을 나누는 규칙이 여기 있다 — DB 없이 돌려 확인할 수 있어야 한다.
-import { DAY_RE } from '@/core/domain/day'
+import { DAY_RE, RENEW_SOON_DAYS } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import type { ContractCycle, PlanRenewalDto } from './dto'
 
@@ -421,6 +421,39 @@ export function coversMonth(c: ContractFacts, period: string): boolean {
   return !c.terminatedDay && !c.archived && c.autoRenew && period > lastAccrualMonth(c)
 }
 
+/** "이번 달에 셀 비용" 표의 한 줄(03-decisions 13-105) — 이번 달에 걸친 소프트웨어 계약 하나 */
+export type MonthShareRow = {
+  contractId: string
+  name: string
+  softwareIds: string[]
+  startDay: string
+  endDay: string
+  amountKrw: bigint
+  /** 금액을 나누는 계약 개월 수. 월간 계약은 금액이 이미 한 달 치라 `null`(화면 "월간") */
+  months: number | null
+  /** 이달 분 — 그 계약의 이번 달 소프트웨어 몫 */
+  share: bigint
+}
+
+/**
+ * "이번 달에 셀 비용" 표의 줄(03-decisions 13-105, 03-flows 13 "카드 줄과 이번 달에 셀 비용 표"). 이번 달에 **걸친**(13-78 `coversMonth`)
+ * 소프트웨어 계약마다 한 줄이고, 이달 분은 월 환산을 세는 **같은 읽기**(`sharesAt` — 저장된 월 환산 · 손 보정 · 자동 갱신 이어 붙임)의
+ * 그 계약 몫이다. 그래서 줄의 합 = `sharesAt(contracts, period).software`(소프트웨어 월 환산)다. 일회성은 월 환산에 들지 않아 뺀다.
+ * 이달 분 큰 순, 같으면 계약 이름 순.
+ */
+export function monthShareRows(contracts: readonly (ContractFacts & { name: string })[], period: string): MonthShareRow[] {
+  return contracts
+    .filter((c) => c.cycle !== 'ONETIME' && c.targets.some((t) => t.softwareId) && coversMonth(c, period))
+    .map((c) => ({
+      contractId: c.id, name: c.name,
+      softwareIds: [...new Set(c.targets.flatMap((t) => (t.softwareId ? [t.softwareId] : [])))],
+      startDay: c.startDay, endDay: c.endDay, amountKrw: c.amountKrw,
+      months: c.cycle === 'MONTHLY' ? null : Math.max(c.months, 1),
+      share: sharesAt([c], period).software,
+    }))
+    .sort((a, b) => (a.share === b.share ? a.name.localeCompare(b.name, 'ko') : a.share > b.share ? -1 : 1))
+}
+
 /**
  * 이번 달에 걸친 소프트웨어 계약이 **하나도 없을 때**, 연 비용 기간 안에서 시작하는 계약 가운데 가장 이른 시작일(03-decisions 13-77).
  * 카드의 빈 칸 문구 "가장 이른 계약은 yyyy/mm/dd 에 시작합니다" 에 쓴다. 걸친 계약이 하나라도 있으면(손 보정 ₩0 포함) `null` —
@@ -727,26 +760,31 @@ export function textToMinor(v: string): bigint {
 
 // ── 목록 필터 버튼(03-decisions 13-3 · 13-5, step-U U-12a) ──
 
-/** 갱신 임박의 날 수 — 갱신 목록(`listRenewals`) · 요약 카드 "60일 안에 갱신" 과 같은 창 */
-export const RENEW_SOON_DAYS = 60
+/** 갱신 임박의 날 수(90) — 정본은 core/domain 하나다(03-decisions 13-103). 갱신 목록(`listRenewals`) · 요약 카드 "90일 안에 갱신" 과 같은 창 */
+export { RENEW_SOON_DAYS }
 
 /**
- * 갱신일이 오늘부터 60일 안이거나 **이미 지났다**(갱신 목록과 같은 기준 — 지난 갱신을 빼면 놓친 계약이 조용히 사라진다, 03-flows 13).
+ * 갱신일이 오늘부터 90일(`RENEW_SOON_DAYS`) 안이거나 **이미 지났다**(갱신 목록과 같은 기준 — 지난 갱신을 빼면 놓친 계약이 조용히 사라진다, 03-flows 13).
  * 해지 · 보관한 계약은 남은 날이 `null` 이라 들지 않는다.
  */
 export function renewSoon(days: number | null | undefined): boolean {
   return days !== null && days !== undefined && days <= RENEW_SOON_DAYS
 }
 
-/** 계약 목록의 필터 버튼(13-5) — 전체(보관 제외) · 진행 중 · 60일 안 갱신 · 해지 · 보관 */
+/** 계약 목록의 필터 버튼(13-5) — 전체(보관 제외) · 진행 중 · 90일 안 갱신 · 해지 · 보관 */
 export type ContractButton = 'live' | 'renew' | 'terminated' | 'archived'
 
 /**
  * 계약 하나가 드는 버튼들. **보관은 다른 버튼에 들지 않는다** — 보관한 계약은 목록에서 치운 것이라 기본(전체)에서 빠진다(03-flows 12).
- * 진행 중 = 해지 · 보관되지 않은 계약("살아 있는" 계약, 03-flows 13). 60일 안 갱신은 진행 중의 일부다.
+ * 진행 중 = 해지 · 보관되지 않은 계약("살아 있는" 계약, 03-flows 13). 90일 안 갱신은 진행 중의 일부다.
  */
 export function contractButtons(c: { terminatedAt: string | null; archivedAt: string | null; renewDays: number | null }): ContractButton[] {
   if (c.archivedAt) return ['archived']
   if (c.terminatedAt) return ['terminated']
   return renewSoon(c.renewDays) ? ['live', 'renew'] : ['live']
+}
+
+/** 새 계약 폼의 기간 기본값을 찾는 열쇠 — `소프트웨어 id:플랜 id`, 플랜이 없으면 `소프트웨어 id:`(리뷰 R-39). service 와 폼이 같이 쓴다 */
+export function contractTermKey(softwareId: string, planId: string | null): string {
+  return `${softwareId}:${planId ?? ''}`
 }
