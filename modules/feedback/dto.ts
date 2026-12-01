@@ -1,5 +1,6 @@
 // 화면 · api 로 보내는 값의 모양(절대 규칙 2). 여기 적은 칸만 나간다.
 // 원장의 거름 목록(이름 · 자산번호 · 시리얼)은 어느 dto 에도 없다(03-decisions 13-111).
+import type { PersonSubParts } from '@/modules/directory/reads'
 import type { FeedbackKind, FeedbackStatus, RepoState } from './rules'
 
 /** 의견함 목록 한 줄 — 적은 사람은 **직무만**(03-decisions 13-114) */
@@ -25,6 +26,8 @@ export type FeedbackDetailDto = FeedbackRowDto & {
   screenPath: string | null
   rejectReason: string | null
   writerName: string | null
+  /** 적은 사람의 "조직 · 직책" — 계정에 이어진 임직원이 같은 이름일 때만(리뷰 R-57). 이름과 같이 이 값에만 있다 */
+  writerSub?: PersonSubParts
   version: number
   /** 보안 의견의 비공개 취약점 신고 화면(13-129) — 제보 저장소가 준비됐을 때만. 제목 · 본문을 싣지 않은 주소다 */
   securityReportUrl: string | null

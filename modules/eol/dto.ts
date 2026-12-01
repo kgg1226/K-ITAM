@@ -1,3 +1,5 @@
+import type { PersonSubParts } from '@/modules/directory/reads'
+
 /** 화면과 알림이 보는 한 줄. 서버가 보내는 값은 여기 적은 칸만 포함한다(절대 규칙 2). */
 export type EolRowDto = {
   assetId: string
@@ -7,6 +9,8 @@ export type EolRowDto = {
   holderName?: string | null
   /** 사용자 이름 링크(step-U U-12k) — 이름과 같은 판정으로, 숨김이면 칸이 없다 */
   holderId?: string | null
+  /** 사용자의 "조직 · 직책" — 같은 이름의 사람이 둘 이상일 때만(리뷰 R-57). 이름이 숨김이면 없다 */
+  holderSub?: PersonSubParts
   /** 화면에 앞세우는 값. `Windows 11 24H2` 처럼 릴리스가 주 표시다(03-flows 7). */
   osLabel: string
   osProduct: string

@@ -10,6 +10,8 @@ import { kstStamp } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { listAccountNames } from '@/core/app/account/names'
 import { notify, resolveNotices } from '@/core/app/notify'
+import { sameNameSubs } from '@/core/app/person/same-name'
+import { withPersonSub } from '@/core/domain/person-sub'
 import { linkedUsersByPerson, type Db } from './perms'
 
 /** 지정 요청 · 이관 확인 · 거절 · 취소(03-decisions 8-3). 기록의 `after.step` 에 화면의 말로 남는다. */
@@ -91,6 +93,17 @@ export async function recordManagerChange(
 export type ManagerTarget = { id: string; label: string; href: string }
 
 /**
+ * 알림 본문의 수행자 — 로그인 계정 이름. 이어진 임직원(`ctx.personId`)이 같은 이름이면 "이름 (조직 · 직책)"(03-flows 17 "본문의 사람
+ * 이름", 리뷰 R-57). 보낸 사람(수행자)의 눈으로 센다 — 화면과 같은 판정. 이어진 임직원이 없는 계정은 이름만. 보낸 글은 고치지 않는다.
+ */
+async function actorText(ctx: Ctx): Promise<string> {
+  const [names, subs] = await Promise.all([listAccountNames([ctx.userId]), sameNameSubs(ctx, [ctx.personId])])
+  const name = names.get(ctx.userId)
+  if (!name) return '알 수 없음'
+  return withPersonSub(name, ctx.personId ? subs.get(ctx.personId) : null)
+}
+
+/**
  * 관리 책임자가 처리한 일을 최고 관리자 전원에게 알린다(`MANAGER_ACTION`, 03-flows 21 "보고"). **건마다** 한 건 —
  * 누가 · 무엇을 · 언제 · 어떤 경로로. 자기 요청을 처리했으면 그 사실과 사유를 함께 적는다(03-decisions 8-4).
  * 객체를 가진 모듈이 **커밋 뒤에** 부른다 — 알림 실패가 처리를 되돌리지 않게. 소프트웨어 · 하드웨어 자산 · 공용 계정이
@@ -99,7 +112,7 @@ export type ManagerTarget = { id: string; label: string; href: string }
 export async function reportManagerAction(
   ctx: Ctx, target: ManagerTarget, what: string, path: string, self?: { note: string },
 ): Promise<void> {
-  const actor = (await listAccountNames([ctx.userId])).get(ctx.userId) ?? '알 수 없음'
+  const actor = await actorText(ctx)
   await notify({
     kind: 'MANAGER_ACTION',
     href: target.href,
@@ -116,7 +129,7 @@ export async function reportManagerAction(
 
 /** 관리 책임 이관 거절을 최고 관리자 전원에게 알린다(03-flows 21 "거절"). 커밋 뒤에 부른다. */
 export async function reportManagerReject(ctx: Ctx, target: ManagerTarget, note: string): Promise<void> {
-  const actor = (await listAccountNames([ctx.userId])).get(ctx.userId) ?? '알 수 없음'
+  const actor = await actorText(ctx)
   await notify({
     kind: 'MANAGER_ACTION',
     href: target.href,

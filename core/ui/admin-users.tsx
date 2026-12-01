@@ -7,6 +7,7 @@ import type { GrantCandidateDto, UserPermDto } from '@/core/app/access/admin'
 import type { ManagedItem } from '@/core/slots'
 import { AREA_HELP, AREA_LABEL, AREA_SECTIONS, adminText as t } from '@/core/locales/ko'
 import { LevelSeg } from './level-seg'
+import { personSubText } from '@/core/domain/person-sub'
 
 async function send(url: string, method: string, body: unknown): Promise<{ ok: true; json: unknown } | { ok: false; message: string }> {
   const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -181,7 +182,8 @@ export function UserPermEditor({ dto, managed }: { dto: UserPermDto; managed: Ma
     <div className="admin__editor">
       <section className="card admin__who">
         <h2 className="admin__name">
-          {dto.name} <span className="admin__sub">{dto.org ? `${dto.org} · ` : ''}<span className="mono">{dto.email}</span></span>
+          {/* 같은 이름이면 조직 자리에 "조직 · 직책"(리뷰 R-57) — 조직을 두 번 쓰지 않는다 */}
+          {dto.name} <span className="admin__sub">{dto.sub ? `${personSubText(dto.sub)} · ` : dto.org ? `${dto.org} · ` : ''}<span className="mono">{dto.email}</span></span>
           {dto.locked && <span className="tag tag--warn">{t.locked}</span>}
           {dto.mustChangePassword && <span className="tag tag--quiet">{t.mustChange}</span>}
         </h2>

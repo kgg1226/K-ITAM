@@ -26,6 +26,7 @@ import {
   JOB_DEFAULT_MAX_ITEMS, type JobDefaultItem,
 } from './rules'
 import { pageRange } from '@/core/domain/page-range'
+import { personSubText, withPersonSub } from '@/core/domain/person-sub'
 import type {
   AccessRecordDto, AccountDto, AccountExportRowDto, AccountRequestKind, AccountRequestStatus, AccountStatus, AssignChoicesDto, AssignResultDto,
   JobDefaultChoiceDto, JobDefaultRequestsDto, JobDefaultsDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PersonLicensesDto, PlanDto, ReclaimRowDto,
@@ -272,6 +273,22 @@ function managerPart(ctx: Ctx, r: ManagerRow): Pick<SoftwareDto, 'manager' | 'ma
   }
 }
 
+/**
+ * `managerPart` 가 보인 관리 책임자 · 이관 대기에 "조직 · 직책" 을 더한다 — 같은 이름의 사람이 둘 이상일 때만(screens "사람 이름 옆
+ * 보조 글", 리뷰 R-57). 숨긴 칸(`undefined`)은 넘기지 않는다 — 가린 이름에는 보조 글도 없다(절대 규칙 2). 소프트웨어 현황 · 상세가 쓴다.
+ */
+async function withManagerSubs(
+  ctx: Ctx, list: { part: ReturnType<typeof managerPart>; r: ManagerRow }[],
+): Promise<ReturnType<typeof managerPart>[]> {
+  const subs = await sameNameSubs(ctx, list.flatMap(({ part, r }) => [part.manager ? r.managerId : null, part.managerPending ? r.managerPendingId : null]))
+  const subOf = (id: string | null) => (id && subs.has(id) ? { sub: subs.get(id)! } : {})
+  return list.map(({ part, r }) => ({
+    ...part,
+    ...(part.manager ? { manager: { ...part.manager, ...subOf(r.managerId) } } : {}),
+    ...(part.managerPending ? { managerPending: { ...part.managerPending, ...subOf(r.managerPendingId) } } : {}),
+  }))
+}
+
 /** 전체 검색의 "소프트웨어" 묶음(step-U U-10). 소프트웨어 목록과 같은 조회 권한 — 이름 · 공급사로 찾고 플랜 수를 보인다. */
 export async function listSoftwareHits(ctx: Ctx, q: string, limit: number): Promise<SearchHit[]> {
   requireRead(ctx)
@@ -315,13 +332,16 @@ export async function listSoftware(ctx: Ctx, f: SoftwareFilter = {}): Promise<So
     take: f.limit ?? 500,
   })
 
-  const used = await planCounts(rows.map((r) => r.id))
-  return rows.map((r) => ({
+  const [used, managers] = await Promise.all([
+    planCounts(rows.map((r) => r.id)),
+    withManagerSubs(ctx, rows.map((r) => ({ part: managerPart(ctx, r), r }))),
+  ])
+  return rows.map((r, i) => ({
     id: r.id, version: r.version, name: r.name, vendor: r.vendor,
     type: r.type as SoftwareType, note: r.note, companyWide: r.companyWide,
     plans: r.plans.map((p) => toPlanDto(ctx, p, used.get(p.id) ?? NO_SEATS)),
     ...countOf(ctx, r._count.accounts),
-    ...managerPart(ctx, r),
+    ...managers[i]!,
   }))
 }
 
@@ -336,13 +356,13 @@ export async function getSoftware(ctx: Ctx, id: string): Promise<SoftwareDto> {
     },
   })
   if (!r) throw new NotFound(id)
-  const used = await planCounts([r.id])
+  const [used, [manager]] = await Promise.all([planCounts([r.id]), withManagerSubs(ctx, [{ part: managerPart(ctx, r), r }])])
   return {
     id: r.id, version: r.version, name: r.name, vendor: r.vendor,
     type: r.type as SoftwareType, note: r.note, companyWide: r.companyWide,
     plans: r.plans.map((p) => toPlanDto(ctx, p, used.get(p.id) ?? NO_SEATS)),
     ...countOf(ctx, r._count.accounts),
-    ...managerPart(ctx, r),
+    ...manager!,
   }
 }
 
@@ -878,9 +898,12 @@ const ADMIN_ONLY_WHERE = { planId: null, consumesSeat: false } satisfies Prisma.
  * @param opts.withPerson 사용자의 이메일 · 직무 이름을 함께 싣는다 — 소프트웨어 상세 계정 표(03-decisions 13-36)만 켠다.
  *   directory 가 `person.email` · `person.job` 공개 범위로 거른 값이다(받은 쪽은 다시 거르지 않는다). 모든 계정을 보는
  *   사람에게만 — 자기 계정만 보는 사람의 표에는 사용자 칸이 없다.
+ * @param opts.withSameName 개인 계정 사용자의 "조직 · 직책"(`personSub`) — 같은 이름일 때만. 계정 관리 목록(R-54) · 소프트웨어 상세
+ *   계정 표(R-57)가 켠다.
+ * @param opts.withResponsibleSub 공용 계정 책임자 · 이관 대기의 "조직 · 직책" — 같은 이름일 때만. 공용 계정 카드(R-57)만 켠다.
  */
 export async function listAccounts(
-  ctx: Ctx, f: AccountFilter = {}, opts: { withPerson?: boolean; withSameName?: boolean } = {},
+  ctx: Ctx, f: AccountFilter = {}, opts: { withPerson?: boolean; withSameName?: boolean; withResponsibleSub?: boolean } = {},
 ): Promise<AccountDto[]> {
   requireRead(ctx)
   // 그 소프트웨어의 관리 책임자는 그 소프트웨어의 계정 표를 본다(07-permissions "관리 책임자가 맡은 객체에 할 수 있는 것")
@@ -896,12 +919,32 @@ export async function listAccounts(
     take: 1000,
   })
   const plain = rows.map((r) => toAccountDto(ctx, r, all))
-  // 계정 관리 목록의 사용자 — 같은 이름일 때만 "조직 · 직책"(03-decisions 13-135 · 리뷰 R-54). 이름이 보이는 줄만 넘긴다
-  const subs = opts.withSameName
-    ? await sameNameSubs(ctx, plain.filter((a) => !a.isShared && a.personName).map((a) => a.personId))
-    : null
+  // 계정 관리 목록의 사용자 — 같은 이름일 때만 "조직 · 직책"(03-decisions 13-135 · 리뷰 R-54). 이름이 보이는 줄만 넘긴다.
+  // 공용 계정 카드의 책임자 · 이관 대기(리뷰 R-57) — 책임자 이름은 공개 범위 표에 없어 늘 보인다
+  const shown = [
+    ...(opts.withSameName ? plain.filter((a) => !a.isShared && a.personName).map((a) => a.personId) : []),
+    ...(opts.withResponsibleSub
+      ? rows.filter((r) => r.isShared).flatMap((r) => [r.sharedAccountResponsible ? r.sharedAccountResponsibleId : null, r.sharedAccountResponsiblePendingId])
+      : []),
+  ]
+  const subs = opts.withSameName || opts.withResponsibleSub ? await sameNameSubs(ctx, shown) : null
+  const subOf = (id: string | null) => (id && subs?.has(id) ? subs.get(id)! : undefined)
   const list = subs
-    ? plain.map((a) => (a.personId && !a.isShared && a.personName && subs.has(a.personId) ? { ...a, personSub: subs.get(a.personId)! } : a))
+    ? plain.map((a, i) => {
+      const r = rows[i]!
+      if (!a.isShared) {
+        const sub = opts.withSameName && a.personName ? subOf(a.personId) : undefined
+        return sub ? { ...a, personSub: sub } : a
+      }
+      if (!opts.withResponsibleSub) return a
+      const responsible = a.sharedAccountResponsibleName ? subOf(r.sharedAccountResponsibleId) : undefined
+      const pending = a.shared?.pending ? subOf(r.sharedAccountResponsiblePendingId) : undefined
+      return {
+        ...a,
+        ...(responsible ? { responsibleSub: responsible } : {}),
+        ...(pending && a.shared?.pending ? { shared: { ...a.shared, pending: { ...a.shared.pending, sub: pending } } } : {}),
+      }
+    })
     : plain
   if (!opts.withPerson || !all) return list
   const ids = [...new Set(rows.flatMap((r) => (r.personId && !r.isShared ? [r.personId] : [])))]
@@ -926,7 +969,8 @@ export async function listSoftwareAccountPage(
   f: { chip?: string; q?: string; page?: number } = {},
 ): Promise<SoftwareAccountPageDto> {
   const [all, plans] = await Promise.all([
-    listAccounts(ctx, { softwareId }, { withPerson: true }),
+    // 계정 줄의 사용자 — 같은 이름일 때만 "조직 · 직책"(리뷰 R-57)
+    listAccounts(ctx, { softwareId }, { withPerson: true, withSameName: true }),
     prisma.licensePlan.findMany({ where: { softwareId }, select: { id: true }, orderBy: { order: 'asc' } }),
   ])
   const planIds = plans.map((p) => p.id)
@@ -961,11 +1005,14 @@ export async function listSeatHolders(ctx: Ctx, softwareId: string): Promise<Sea
     take: 1000,
   })
   const seePlan = canSeeField(ctx, fields.plan)
+  // 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 이름이 숨김이면 위에서 빈 목록이라 여기 오지 않는다
+  const subs = await sameNameSubs(ctx, rows.map((r) => r.person!.id))
   return rows.map((r) => ({
     planId: r.planId,
     ...(seePlan ? { planName: shownPlanName(r.plan) } : {}),
     personId: r.person!.id,
     personName: r.person!.name,
+    ...(subs.has(r.person!.id) ? { personSub: subs.get(r.person!.id)! } : {}),
   }))
 }
 
@@ -1064,7 +1111,8 @@ export async function listRecentSeatChanges(ctx: Ctx, limit: number): Promise<Re
       id: r.id, at: r.at, kind: r.type === 'ACCOUNT_RELEASE' ? 'RELEASE' as const : 'ASSIGN' as const,
       softwareId, softwareName: s?.name ?? r.label ?? '', shared, actorId: r.actorId,
       ...(canSeeField(ctx, fields.plan, own) ? { planName: planId ? plan.get(planId) ?? null : null } : {}),
-      ...(canSeeField(ctx, fields.holder, own) ? { personName: personId ? names.get(personId) ?? null : null } : {}),
+      // 이름과 id 를 한 판정으로 — id 는 같은 이름 판정에만 쓰고 화면에 보내지 않는다(asset-map 이 거른다, 리뷰 R-57)
+      ...(canSeeField(ctx, fields.holder, own) ? { personName: personId ? names.get(personId) ?? null : null, personId } : {}),
     }
   })
 }
@@ -1490,9 +1538,12 @@ export async function listAccessRecords(
     orderBy: { recordedAt: 'desc' },
     take: 500,
   })
+  // 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 명단이 숨김이면 위에서 빈 목록이라 여기 오지 않는다
+  const subs = await sameNameSubs(ctx, rows.map((r) => r.personId))
   return rows.map((r) => ({
     id: r.id, accountId: r.accountId, personId: r.personId,
     personName: r.person.name,
+    ...(subs.has(r.personId) ? { personSub: subs.get(r.personId)! } : {}),
     recordedAt: r.recordedAt.toISOString(),
     recordedBy: r.recordedBy,
   }))
@@ -2092,9 +2143,11 @@ export async function handleAccountRequest(ctx: Ctx, input: HandleInput): Promis
   }))
 
   if (byManager) {
+    // 요청한 사람 — 같은 이름이면 "이름 (조직 · 직책)", 보낸 사람(처리한 관리 책임자)의 눈으로 센다(03-flows 17, 리뷰 R-57)
+    const who = withPersonSub(req.person.name, (await sameNameSubs(ctx, [req.personId])).get(req.personId))
     const what = input.action === 'REJECT'
-      ? `${req.person.name} 님의 ${req.kind === 'ASSIGN' ? '할당' : '해제'} 요청을 거절했습니다`
-      : `${req.person.name} 님의 ${req.kind === 'ASSIGN' ? '할당' : '해제'} 요청을 처리했습니다`
+      ? `${who} 님의 ${req.kind === 'ASSIGN' ? '할당' : '해제'} 요청을 거절했습니다`
+      : `${who} 님의 ${req.kind === 'ASSIGN' ? '할당' : '해제'} 요청을 처리했습니다`
     await reportOn(ctx, sw, what, PATH_REQUESTS, self ? { note: note! } : undefined)
   }
   return out
@@ -2153,7 +2206,17 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
   ])
 
   // 직무 기본 요청의 직무 이름 · 직무 지정일 — 사람마다 `person.job` 이 보일 때만(directory 가 거른다, 05-questions U8-3)
-  const jobLabels = await listPersonJobLabels(ctx, pending.filter((r) => r.source === 'JOB_DEFAULT').map((r) => r.personId))
+  // 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 이름이 보이는 요청 · 회수 줄의 사람과 상자 아래 문장의 관리 책임자만 넘긴다
+  const seeManager = sw.manager !== null && canSeeField(ctx, fields.manager, sw)
+  const [jobLabels, subs] = await Promise.all([
+    listPersonJobLabels(ctx, pending.filter((r) => r.source === 'JOB_DEFAULT').map((r) => r.personId)),
+    sameNameSubs(ctx, [
+      ...(seeName ? [...pending.map((r) => r.personId), ...reclaims.map((r) => r.person!.id)] : []),
+      seeManager ? sw.managerId : null,
+    ]),
+  ])
+  const subOf = (id: string) => (seeName && subs.has(id) ? { personSub: subs.get(id)! } : {})
+  const managerSub = seeManager && sw.managerId ? subs.get(sw.managerId) : undefined
 
   return {
     canManage,
@@ -2162,6 +2225,7 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
       kind: r.kind as AccountRequestKind,
       personName: seeName ? r.person.name : '—',
       ...(seeName ? { personId: r.personId } : {}),
+      ...subOf(r.personId),
       planId: r.planId,
       planName: seePlan ? shownPlanName(r.plan) : null,
       account: r.account ? { planName: seePlan ? shownPlanName(r.account.plan) : null, loginId: r.account.loginId } : null,
@@ -2176,7 +2240,7 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
     reclaims: reclaims.map((r): ReclaimRowDto => ({
       accountId: r.id, version: r.version, softwareName: sw.name, planName: shownPlanName(r.plan),
       loginId: r.loginId, status: r.status as AccountStatus,
-      ...(seeName ? { personId: r.person!.id } : {}), personName: seeName ? r.person!.name : '—', reason: 'HOLDER_LEFT',
+      ...(seeName ? { personId: r.person!.id } : {}), personName: seeName ? r.person!.name : '—', ...subOf(r.person!.id), reason: 'HOLDER_LEFT',
     })),
     mine: mine.map((r): MyRequestDto => ({
       id: r.id, kind: r.kind as AccountRequestKind, status: r.status as AccountRequestStatus,
@@ -2184,7 +2248,9 @@ export async function getRequestBox(ctx: Ctx, softwareId: string): Promise<Reque
       requestedAt: r.requestedAt.toISOString(), handledAt: r.handledAt?.toISOString() ?? null, handleNote: r.handleNote,
     })),
     myAccounts: myAccounts.map((a) => ({ id: a.id, planName: seePlan ? shownPlanName(a.plan) : null, loginId: a.loginId })),
-    managerName: sw.manager && canSeeField(ctx, fields.manager, sw) ? sw.manager.name : null,
+    managerName: seeManager ? sw.manager!.name : null,
+    // 문장 안이라 링크 없이 글자로(리뷰 R-57)
+    ...(managerSub ? { managerSubText: personSubText(managerSub) } : {}),
   }
 }
 

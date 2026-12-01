@@ -10,6 +10,7 @@ import { WorkTag } from '@/core/ui/work-tag'
 import { uuidOr404 } from '@/core/http/page-guard'
 import { canDisposeAsset } from '@/core/domain/auth/policy'
 import { ManagerHead, ManagerTransferBox } from '@/core/ui/manager'
+import { PersonSub } from '@/core/ui/person-sub'
 import { managerText } from '@/core/locales/ko'
 import { securityGrade } from '@/core/domain/security-grade'
 import { GradeTag } from '@/core/ui/grade-tag'
@@ -94,6 +95,8 @@ export default async function AssetDetailPage(props: {
             <span className="mgr-head__holder">
               <span className="mgr-head__label">{ko.colHolder}</span>{' '}
               {a.holderId && a.holderName ? <Link href={personHref(locale, a.holderId)}><b>{a.holderName}</b></Link> : <b>{a.holderName ?? managerText.none}</b>}
+              {/* 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 서버가 판정해 실었다. 가린 이름에는 오지 않는다 */}
+              {a.holderSub && <PersonSub {...a.holderSub} locale={locale} />}
             </span>
           ) : undefined}
         />
@@ -131,7 +134,13 @@ export default async function AssetDetailPage(props: {
               {'serial' in a && <><dt>{ko.fieldSerial}</dt><dd className="mono">{a.serial ?? '—'}</dd></>}
               {/* 사용자 이름 → 임직원 상세. id 는 이름과 같은 판정(`holderOf`)으로 온다 */}
               {'holderName' in a && (
-                <><dt>{ko.colHolder}</dt><dd>{a.holderId && a.holderName ? <Link href={personHref(locale, a.holderId)}>{a.holderName}</Link> : (a.holderName ?? '—')}</dd></>
+                <>
+                  <dt>{ko.colHolder}</dt>
+                  <dd>
+                    {a.holderId && a.holderName ? <Link href={personHref(locale, a.holderId)}>{a.holderName}</Link> : (a.holderName ?? '—')}
+                    {a.holderSub && <PersonSub {...a.holderSub} locale={locale} />}
+                  </dd>
+                </>
               )}
               {/* 자산 상세는 등급만 보인다 — 점수는 직무 수정 칸에서만(screens.md "직무 및 보안 등급"). 출처는 등급 옆 한 줄 */}
               <dt>{ko.detailCia}</dt>
@@ -224,6 +233,8 @@ export default async function AssetDetailPage(props: {
                   <p className="asset-history__actor">
                     {/* 수행자 이름 → 임직원 상세(이어진 사람이 있을 때, 03-decisions 13-51) */}
                     {e.actorPersonId ? <Link href={personHref(locale, e.actorPersonId)}>{e.actor}</Link> : e.actor}
+                    {/* 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 이어진 임직원이 있는 수행자만 */}
+                    {e.actorSub && <PersonSub {...e.actorSub} locale={locale} />}
                     {e.byManager && <span className="tag tag--quiet">{managerText.byManagerTag}</span>}
                   </p>
                   <p className="asset-history__source">

@@ -8,6 +8,7 @@ import { Invalid, NotFound } from '@/core/domain/errors'
 import { dayOf, daysBetween, kstDayOf, kstStamp, kstToday } from '@/core/domain/day'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { getAssetOs, listOsAssets } from '@/modules/lifecycle/reads'
+import { sameNameSubs } from '@/modules/directory/reads'
 import type { AssetEosDto, EolRowDto, EolSummaryDto, HwSupportDto } from './dto'
 import { ko } from './locales/ko'
 import { type Verdict, decide, needsAction, parseMaxOs, pickEol } from './rules'
@@ -130,8 +131,10 @@ export async function listEolAssets(
     })
   }
 
+  // 사용자 — 같은 이름일 때만 "조직 · 직책"(리뷰 R-57). id 는 lifecycle 이 이름과 같은 판정으로 낸다 — 가린 줄은 넘기지 않는다
+  const subs = await sameNameSubs(ctx, out.map((r) => ('holderName' in r ? r.holderId : null)))
   return {
-    rows: out,
+    rows: out.map((r) => (r.holderId && 'holderName' in r && subs.has(r.holderId) ? { ...r, holderSub: subs.get(r.holderId)! } : r)),
     summary: {
       fetchedOn,
       upgrade: count.UPGRADE,
