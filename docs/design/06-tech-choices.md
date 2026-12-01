@@ -88,6 +88,66 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 
 **라이브러리를 추가하려면 먼저 묻는다.** 위 목록에 없는 것도 마찬가지다.
 
+## 공급망 가드 — 의존성 · 바깥 주소 · 금지 구문 (2026-12-01, 03-decisions 13-130 ④ · 리뷰 R-55)
+
+제보가 열리면 정상 요청처럼 보이는 백도어 요청이 들어올 수 있다. 글자 검사로 다 막을 수 없으므로 마지막 관문은 코드다. `npm run test:arch` 의 `tests/arch/supply-chain.test.ts` 가 **아래 세 표를 읽어** 코드와 맞댄다 — 표에 없는 것이 코드에 생기면 CI 가 빨개진다. 표에 줄을 더하는 것은 라이브러리를 더하는 것과 같다. **먼저 묻는다**(위 "쓰지 않는 것").
+
+### 의존성 허용 목록
+
+`package.json` 의 `dependencies` · `devDependencies` 는 이 표에 있는 이름만 둔다.
+
+| 패키지 | 쓰는 곳 |
+|---|---|
+| `next` | 앱 틀(위 "스택") |
+| `react` | 화면(위 "스택") |
+| `react-dom` | 화면 — react 와 짝 |
+| `prisma` | 스키마 · 마이그레이션(위 "스택", 7.10.1 고정) |
+| `@prisma/client` | DB 접근 — prisma 와 짝 |
+| `@prisma/adapter-pg` | PostgreSQL 연결(위 "스택") |
+| `better-auth` | 로그인 · 세션(위 "스택") |
+| `zod` | api 입력 검사(위 "스택") |
+| `node-cron` | 스케줄 작업(위 "쓰지 않는 것" 작업 큐 줄 · 05-operations "스케줄 작업") |
+| `pino` | 애플리케이션 로그(절대 규칙 9) |
+| `pino-pretty` | 개발 중 로그 보기 |
+| `tsx` | 시드 · 서버 명령(`scripts/`) 실행 |
+| `pretendard` | 글꼴(위 "스택", 1.3.9 고정) |
+| `@fontsource/nanum-gothic-coding` | 고정폭 글꼴(위 "스택", 5.3.0 고정) |
+| `typescript` | 타입 검사(위 "스택") |
+| `vitest` | 단위 · 구조 · DB 시험(위 "스택") |
+| `@playwright/test` | e2e 시험(위 "스택") |
+| `eslint` | 정적 검사 |
+| `eslint-config-next` | Next.js 정적 검사 규칙 |
+| `@types/node` | Node 타입 |
+| `@types/node-cron` | node-cron 타입 |
+| `@types/react` | React 타입 |
+| `@types/react-dom` | react-dom 타입 |
+
+### 바깥 주소 허용 목록
+
+서버가 바깥으로 부르는 곳과, 코드에 적힌 바깥 주소는 이 표만이다. **서버 코드(`'use client'` 가 없는 파일)에서 `fetch(` 의 첫 인자가 `/` 로 시작하는 앱 안 주소가 아니면 그 파일이 이 표의 "파일" 칸에 있어야 한다.** 코드의 `http(s)://호스트` 글자도 이 표의 호스트만 쓴다(시험 파일은 빼고).
+
+| 호스트 | 파일 | 무엇 | 근거 |
+|---|---|---|---|
+| `endoflife.date` | `core/app/eol/index.ts` | OS 종료일 수집 | 05-operations "OS 종료일 수집" |
+| `oapi.koreaexim.go.kr` | `core/app/fx/koreaexim.ts` | 환율 수집 | 05-operations "환율 수집" |
+| `api.github.com` | `modules/feedback/github.ts` | 의견함의 비슷한 묶음 · 묶음 현황(토큰 없음, 3초) | 03-decisions 13-131 |
+| `github.com` | — | 새 이슈 · 비공개 신고 화면 링크. 서버가 부르지 않는다 — 브라우저가 새 창으로 연다 | 13-71 · 13-129 |
+| Slack 웹훅 | `core/app/notify/index.ts` | 중요 알림. 주소는 비밀이라 코드에 없다(`SLACK_WEBHOOK_URL`) | 05-operations "외부 연동" |
+
+### 금지 구문
+
+`child_process` · `eval(` · `new Function(` · `$queryRawUnsafe` · `$executeRawUnsafe` 는 저장소의 코드 파일(`.ts` · `.tsx` · `.js` · `.mjs` · `.cjs`, `node_modules` · `.next` 밖) 어디에도 쓰지 않는다. 예외는 아래 파일뿐이다 — 모두 시험 · 개발 도구이고 앱에 들지 않는다.
+
+| 파일 | 왜 |
+|---|---|
+| `tests/arch/deploy.test.ts` | 배포 스크립트가 `.env` 를 읽는 줄을 셸로 실제로 돌려 본다 |
+| `tests/app/release-gate.test.ts` | 릴리스 관문 스크립트를 임시 git 저장소에서 돌린다 |
+| `tests/app/demo.db.test.ts` | 시드를 따로 띄워 `DEMO_MODE` 가드가 멈추는지 본다 |
+| `tests/schema/constraints.db.test.ts` | Prisma 를 거치지 않는 SQL 로 DB 제약(CHECK)을 시험한다 |
+| `modules/cost/tests/plan-cost.db.test.ts` | 마이그레이션의 데이터 SQL 을 그대로 다시 돌린다 |
+| `.claude/skills/security-audit/validate-findings.test.cjs` | 개발 도구 security-audit(아래)의 자체 시험 |
+| `.claude/skills/security-audit/validate-coverage-ledger.test.cjs` | 개발 도구 security-audit(아래)의 자체 시험 |
+
 ## 개발 도구 — 앱에 들어가지 않는 것 (2026-11-28)
 
 개발 에이전트가 읽는 안내서다. `package.json` 에 들지 않고, 앱을 쓰는 사람에게는 바뀌는 것이 없다. 비용 ₩0.
