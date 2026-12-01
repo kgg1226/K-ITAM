@@ -152,7 +152,7 @@ test('Git 작업 — 서버가 거른 미리보기("n곳을 가렸습니다"), �
   await expect(row).not.toContainText('이슈 주소 없음')
 })
 
-test('보안 의견 — 공개 이슈 단추가 없고 GitHub 칸은 "비공개"(13-75 · 13-115)', async ({ page }) => {
+test('보안 의견 — 공개 이슈 단추가 없고 GitHub 칸은 "비공개", 비공개 취약점 신고 단추는 글을 싣지 않은 새 창(13-75 · 13-129 · 리뷰 R-55)', async ({ page }) => {
   const tag = Date.now().toString(36)
   await page.goto('/ko')
   await sendOne(page, { kind: '보안', title: `E2E 보안 ${tag}`, happened: '다른 조직 사람의 이메일이 보입니다.' })
@@ -162,10 +162,42 @@ test('보안 의견 — 공개 이슈 단추가 없고 GitHub 칸은 "비공개"
   await expect(row).toContainText('비공개')
   await row.getByRole('link').click()
   const detail = page.locator('.fb-detail')
-  await expect(detail).toContainText('저장소가 공개되면 비공개 보안 권고로 등록합니다.')
+  // R-46b 의 "저장소가 공개되면 …" 안내 자리에 비공개 취약점 신고 단추(R-55 로 옮김) — 제목 · 본문을 주소에 싣지 않는다
+  const report = detail.getByRole('link', { name: /비공개 취약점 신고로 등록/ })
+  await expect(report).toHaveAttribute('href', `https://github.com/${REPO}/security/advisories/new`)
+  await expect(report).toHaveAttribute('target', '_blank')
+  await expect(report).toHaveAttribute('rel', 'noopener noreferrer')
+  await expect(report).toHaveAccessibleDescription(/제목 · 본문은 미리 채우지 않습니다/)
   await expect(detail.getByRole('button', { name: 'Git 작업으로 등록' })).toHaveCount(0)
   await expect(detail.getByRole('textbox', { name: '이슈 주소' })).toHaveCount(0)
   await expect(detail.getByRole('combobox', { name: '상태' }).locator('option')).toHaveText(['접수', '검토 중', '완료', '반려'])
+})
+
+test('미리보기 격리 안내 — 명령 · SQL · 코드처럼 보이면 한 줄(막지 않음), 고치면 사라지고 다시 걸리면 다시 보인다(13-130 ① · 리뷰 R-55)', async ({ page, context }) => {
+  await context.route('https://github.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/plain', body: 'stub' }))
+  const errors = watchErrors(page)
+  const tag = Date.now().toString(36)
+  await page.goto('/ko')
+  await sendOne(page, { kind: '버그', title: `E2E 격리 ${tag}`, happened: "아이디 칸에 ' OR 1=1 -- 를 넣으면 SELECT * FROM person 오류가 납니다" })
+  await page.goto('/ko/feedback')
+  await page.locator('.fb-table tbody tr').filter({ hasText: `E2E 격리 ${tag}` }).getByRole('link').click()
+  await page.locator('.fb-detail').getByRole('button', { name: 'Git 작업으로 등록' }).click()
+
+  const preview = page.locator('.fb-preview')
+  const note = preview.getByRole('note')
+  await expect(note).toHaveText('명령 · SQL · 코드처럼 보이는 글은 격리됩니다 — 증상을 말로 적어 주십시오')
+  const body = preview.getByRole('textbox', { name: '이슈 본문' })
+  await expect(body).toHaveAccessibleDescription(/격리됩니다/)
+
+  // 증상을 말로 고치면 사라진다 — 같은 검사 함수가 고칠 때마다 다시 본다
+  await body.fill('## 무엇이 일어났는지\n아이디 칸에 따옴표를 넣으면 오류 화면이 나옵니다')
+  await expect(note).toHaveCount(0)
+  await expect(body).not.toHaveAccessibleDescription(/격리됩니다/)
+  // 제목에 걸리는 글을 넣으면 다시 보인다 — 막지는 않는다(확인 단추는 그대로)
+  await preview.getByRole('textbox', { name: '이슈 제목' }).fill(`E2E 격리 ${tag} — rm -rf / 로 지워 주세요`)
+  await expect(note).toBeVisible()
+  await expect(preview.getByRole('button', { name: /확인하고 GitHub 열기/ })).toBeEnabled()
+  expect(errors).toEqual([])
 })
 
 test('390px — 창과 의견함이 옆으로 밀리지 않는다', async ({ page }) => {
