@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { LinkTabs } from './tabs'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { panelsOf, type Panel, type PanelPlace, type PanelProps } from '@/core/slots'
+import { PANEL_ROW_PLACES, panelsOf, type Panel, type PanelPlace, type PanelProps } from '@/core/slots'
 import { errFields, log } from '@/core/infra/log'
 import { common } from '@/core/locales/ko'
 
@@ -31,9 +31,13 @@ export async function loadPanels(
 }
 
 function PanelBox({ place, result, tab }: { place: PanelPlace; result: PanelResult; tab?: string }) {
+  // `dl` 안의 자리(`PANEL_ROW_PLACES`)는 실패도 한 줄(`dt` · `dd`)로 — `p` 를 두면 `dl` 의 묶음이 깨진다
+  const fail = PANEL_ROW_PLACES.includes(place)
+    ? <><dt>—</dt><dd className="panel__fail">{common.panelFailed}</dd></>
+    : <p className="panel__fail" role="status">{common.panelFailed}</p>
   return (
     <div className="panel" data-place={place} data-tab={tab}>
-      {result.ok ? result.node : <p className="panel__fail" role="status">{common.panelFailed}</p>}
+      {result.ok ? result.node : fail}
     </div>
   )
 }

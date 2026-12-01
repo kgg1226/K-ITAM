@@ -123,12 +123,21 @@ export type SearchGroup = { kind: SearchKind; label: string; hits: SearchHit[] }
 export const PANEL_PLACES = [
   // dashboard.cards — 오늘 할 일 아래 카드 줄 넷(03-decisions 13-102). 한 조각이 카드 여럿을 그려도 된다 — 상자가 칸을 만들지 않는다
   'dashboard.today', 'dashboard.cards', 'dashboard.soon', 'dashboard.main', 'person.detail', 'job.detail', 'org.summary', 'class.detail', 'asset.detail',
+  // asset.endDates — 자산 상세 "끝나는 날" 의 `dl` 안, 무상 수리 만료와 내용연수 만료 사이(03-decisions 13-97 · 리뷰 R-52). 조각은 `dt` · `dd` 만
+  // 그리고, 조각 상자(`div`)가 그 줄의 묶음이 된다 — `PANEL_ROW_PLACES`
+  'asset.endDates',
   // top.actions — 머리 오른쪽 위, 알림 종 버튼과 프로필 사이(리뷰 R-46 — 의견 보내기). 레이아웃이 그려 머리(클라이언트)에 넘긴다
   'top.actions',
   // 직무 추가 칸 안(03-decisions 13-93) — 폼 안에 그려지고, 고른 값을 `extra.<모듈 id>` 이름의 숨은 칸으로 폼에 싣는다
   'job.new',
 ] as const
 export type PanelPlace = (typeof PANEL_PLACES)[number]
+
+/**
+ * `dl` 안의 자리 — 조각 하나가 한 줄(`dt` · `dd`)이고 조각 상자 `div` 가 그 줄의 묶음이다(HTML 의 `dl` 은 `div` 묶음 안에 `dt` · `dd` 만 둔다).
+ * 그래서 조각을 불러오지 못했을 때도 상자가 `dt` · `dd` 로 그린다(`core/ui/panels.tsx`).
+ */
+export const PANEL_ROW_PLACES: readonly PanelPlace[] = ['asset.endDates']
 
 /** 조각이 받는 값. 대상이 있는 자리(임직원 상세 · 자산 상세 …)는 그 id 를 함께 받는다. */
 /** `locale` 은 조각 안의 링크(`/${locale}/assets` …)를 만들 때 쓴다 — 조각은 화면의 params 를 모른다(단계 U-7). */

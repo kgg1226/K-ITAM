@@ -35,10 +35,10 @@ test('자산 수정 — 달력 단추가 지금 값에서 달력을 열고, 다�
   const { id } = (await made.json()) as { id: string }
 
   await page.goto(`/ko/assets/${id}/edit`)
-  const text = page.getByLabel('보증 만료일', { exact: true })
+  const text = page.getByLabel('무상 수리(보증) 만료', { exact: true })
   await expect(text).toHaveValue('2026/11/25')
   // 단추는 칸 이름을 앞에 붙여 읽는다 · Tab 으로 글자 칸 다음에 닿는다(숨은 달력 칸은 Tab 에서 빠진다)
-  const pick = page.getByRole('button', { name: '보증 만료일 달력에서 고르기' })
+  const pick = page.getByRole('button', { name: '무상 수리(보증) 만료 달력에서 고르기' })
   await text.focus()
   await page.keyboard.press('Tab')
   await expect(pick).toBeFocused()
@@ -56,7 +56,7 @@ test('자산 수정 — 달력 단추가 지금 값에서 달력을 열고, 다�
 
   // 글자로 쳐도 된다(지금과 같다)
   await page.goto(`/ko/assets/${id}/edit`)
-  await page.getByLabel('보증 만료일', { exact: true }).fill('2025/07/01')
+  await page.getByLabel('무상 수리(보증) 만료', { exact: true }).fill('2025/07/01')
   await page.getByRole('button', { name: '저장' }).click()
   await expect(page.locator('dd').filter({ hasText: '2025/07/01' })).toBeVisible()
 })

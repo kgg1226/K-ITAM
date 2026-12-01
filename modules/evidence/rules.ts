@@ -102,9 +102,12 @@ export function attrsText(a: AssetShapeDto, look: Lookup): string {
 /** 묶음 안의 CSV 하나. `columns` 는 즉시 내보내기의 "포함 항목"(화면의 생성 결과)이 쓴다 */
 export type CsvFile = { name: string; text: string; rows: number; columns?: string[] }
 
-/** 자산 현황의 칸 — 월간 `자산 현황.csv` 와 즉시 내보내기 `자산 목록.csv` 가 같이 쓴다(두 길의 칸이 어긋나지 않게) */
+/**
+ * 자산 현황의 칸 — 월간 `자산 현황.csv` 와 즉시 내보내기 `자산 목록.csv` 가 같이 쓴다(두 길의 칸이 어긋나지 않게).
+ * 끝나는 날 두 칸은 지금 이름이다(03-decisions 13-97) — CSV 가져오기가 같은 머리로 받는다.
+ */
 const ASSET_HEADER = ['자산번호', '이름', '분류', '시리얼', '모델', '운영 상태', '사고 상태', '실사 미확인', '사용자', '사용자 조직',
-  '기밀성', '무결성', '가용성', 'OS', '보증 만료일', '내용연수 만료일', '속성']
+  '기밀성', '무결성', '가용성', 'OS', '무상 수리 만료', '내용연수 만료', '속성']
 
 function assetRow(a: AssetShapeDto, look: Lookup): CsvCell[] {
   const p = look.person(a.holderId)
@@ -143,8 +146,9 @@ export function changeSummary(e: AssetEventRowDto, look: Lookup): string {
     ['사용자', look.person(b.holderId)?.name ?? '', look.person(a.holderId)?.name ?? ''],
     ['CIA', `${b.cia.c}/${b.cia.i}/${b.cia.a}`, `${a.cia.c}/${a.cia.i}/${a.cia.a}`],
     ['OS', os(b), os(a)],
-    ['보증 만료일', show.text(b.warrantyUntil), show.text(a.warrantyUntil)],
-    ['내용연수 만료일', show.text(b.eolUntil), show.text(a.eolUntil)],
+    // 끝나는 날 이름(03-decisions 13-97 · 리뷰 R-52)
+    ['무상 수리 만료', show.text(b.warrantyUntil), show.text(a.warrantyUntil)],
+    ['내용연수 만료', show.text(b.eolUntil), show.text(a.eolUntil)],
     ['속성', attrsText(b, look), attrsText(a, look)],
   ]
   return fields

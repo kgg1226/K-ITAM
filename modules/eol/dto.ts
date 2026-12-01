@@ -55,3 +55,16 @@ export type HwSupportDto = {
   maxOs: string
   updatedAt: string
 }
+
+/**
+ * 자산 상세 "끝나는 날" 의 보안 지원 종료 줄(03-decisions 13-97 · 리뷰 R-52). 판정은 목록과 같다 — 에디션이 비면 그 릴리스의
+ * 가장 이른 종료일(`pickEol`).
+ */
+export type AssetEosDto = {
+  /** `NO_OS` OS 제품 · 릴리스 가운데 하나라도 비었다 · `NOT_COLLECTED` 그 릴리스의 종료일을 모으기 전 · `FOUND` 종료일이 있다 */
+  state: 'NO_OS' | 'NOT_COLLECTED' | 'FOUND'
+  /** 'YYYY-MM-DD'. `FOUND` 일 때만 */
+  eolDate: string | null
+  /** 에디션이 비어 가장 이른 종료일을 쓴 경우 — 화면이 "에디션 미확인" 을 붙인다 */
+  editionGuessed: boolean
+}

@@ -136,7 +136,7 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
       if (seenSerial.has(v.serial)) errors.push(`${seenSerial.get(v.serial)}행과 시리얼이 같습니다.`)
       else seenSerial.set(v.serial, rowNo)
     }
-    for (const [label, val] of [['보증 만료일', v.warrantyUntil], ['내용연수 만료일', v.eolUntil]] as const) {
+    for (const [label, val] of [['무상 수리 만료', v.warrantyUntil], ['내용연수 만료', v.eolUntil]] as const) {
       const e = dayError(label, val)
       if (e) errors.push(e)
     }

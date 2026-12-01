@@ -140,7 +140,7 @@ describe('하루 한 통', () => {
     // 본문을 함께 저장한다 — 나중에 조립하면 그때의 내용이 남지 않는다.
     expect(n.body).toContain('노트북 C')
     expect(n.body).toContain('갱신 임박')
-    expect(n.body).toContain('[보증 만료]')
+    expect(n.body).toContain('[무상 수리 만료]')
     expect(n.body).toContain('[회수 대기]')
     // 날짜는 화면 꼴 yyyy/mm/dd — 기준일과 각 줄(03-decisions 13-48, design-system "날짜")
     const slash = (iso: string) => iso.replaceAll('-', '/')

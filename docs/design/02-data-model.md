@@ -32,8 +32,8 @@
 | opStatus | enum | IN_USE / WIPE_REQUIRED / IN_STOCK / REPAIR / DISPOSED |
 | incidentStatus | enum | NONE / SUSPECT_LOST / INVESTIGATING / LOST |
 | auditUnchecked | boolean | 실사 미확인 |
-| warrantyUntil | date? | 상태가 아님. 지나도 사용 중 |
-| eolUntil | date? | 내용연수. 상태가 아님 |
+| warrantyUntil | date? | **무상 수리(보증) 만료** — 제조사 무상 A/S 가 끝나는 날(화면 이름, 2026-12-01 13-97). 상태가 아님. 지나도 사용 중 |
+| eolUntil | date? | **내용연수 만료** — 회계상 쓰는 기간이 끝나는 날(13-97). 상태가 아님. 이름의 `eol` 은 보안 지원 종료(`eol` 모듈)와 다르다 — 코드 이름은 바꾸지 않는다 |
 | holderId | uuid? | person |
 | purchasePrice | bigint? | **개별 구매가**(원, 2026-11-24, 03-decisions 7-3). 이 자산을 가리키는 일회성 구매 계약이 **없을 때만** 쓴다. 계약을 연동하면 값은 그대로 두되 쓰지 않는다 — 연동을 풀면 다시 쓰인다. 쓰고 고치는 것은 `cost` 의 "구매 정보" 조각이며 `cost` 수정 권한이 있어야 한다(07-permissions). 바꾸면 `asset_event`(`FIELD_CHANGE` — 03-flows 의 이력 종류 목록, 전 · 후에 자산 전체)에 남는다. 쓰기는 core 창구 `core/app/asset/purchase.ts` 다(단계 U-7) |
 | purchasedAt | date? | 개별 취득일(화면 · CSV 이름 "취득일", 2026-11-25). 위와 같다 |
@@ -342,7 +342,7 @@ id, classId, key, label, **type**, required, options?, order, version, createdAt
 | 막는 것 | 목록 | 비교 |
 |---|---|---|
 | 예약 키 | `assetNo` · `serial` · `name` · `classId` · `model` · `osProduct` · `osRelease` · `osEdition` · `warrantyUntil` · `eolUntil` · `opStatus` · `holderId` · `managerId` · `managerPendingId` · `incidentStatus` · `auditUnchecked` · `ciaC` · `ciaI` · `ciaA` · `ciaSource` · `purchasePrice` · `purchasedAt` | `_` 를 빼고 소문자로 맞춘 뒤 비교한다 — 속성 키 규칙(영소문자 snake_case)으로 적는 `asset_no` · `warranty_until` · `purchase_price` 가 여기서 걸린다 |
-| 예약 라벨 | 자산번호 · 시리얼 · 이름 · 분류 · 모델 · OS 제품 · OS 릴리스 · OS 에디션 · 보증 만료일 · 내용연수 만료일 · 운영 상태 · 사용자 · 관리 책임자 · 구매가 · 취득일 · 구매일 · 사고 상태 · 실사 미확인 · CIA 점수 · 기밀성 · 무결성 · 가용성 · 보안 등급 | 공백을 모두 빼고 소문자로 맞춘 뒤 비교한다 — "보증만료일" · "os 제품" 도 걸린다 "구매일" 은 취득일의 예전 CSV 머리다 — 같은 칸으로 알아본다(2026-11-25 ⑩, 06-glossary) |
+| 예약 라벨 | 자산번호 · 시리얼 · 이름 · 분류 · 모델 · OS 제품 · OS 릴리스 · OS 에디션 · 무상 수리 만료 · 무상 수리(보증) 만료 · 보안 지원 종료 · 내용연수 만료 · 보증 만료일 · 내용연수 만료일 · 운영 상태 · 사용자 · 관리 책임자 · 구매가 · 취득일 · 구매일 · 사고 상태 · 실사 미확인 · CIA 점수 · 기밀성 · 무결성 · 가용성 · 보안 등급 | 공백을 모두 빼고 소문자로 맞춘 뒤 비교한다 — "보증만료일" · "os 제품" 도 걸린다 "구매일" 은 취득일의 예전 CSV 머리다 — 같은 칸으로 알아본다(2026-11-25 ⑩, 06-glossary) "보증 만료일" · "내용연수 만료일" 은 무상 수리 만료 · 내용연수 만료의 예전 이름이자 예전 CSV 머리다 — 같은 칸으로 받으므로 속성 라벨로도 막는다(2026-12-01, 13-97 · 리뷰 R-52) |
 
 - 예약 라벨은 **CSV 가져오기의 열 이름(가져오는 칸 · 빼는 칸) 전부**를 담는다. `tests/arch/import-columns.test.ts` 가 03-flows 14 의 두 표와 이 목록을 맞춰 본다.
 - 속성을 **만들 때**(키 · 라벨)와 **라벨을 고칠 때** 막는다. 이미 저장된 정의는 지우지 않는다 — 라벨을 고치기 전까지 그대로 쓴다.

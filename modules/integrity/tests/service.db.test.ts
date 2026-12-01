@@ -2,6 +2,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb } from '@/tests/db/clean'
+import { dayOf } from '@/core/domain/day'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { DISPOSE_NOT_IMPORTED } from '../rules'
@@ -186,10 +187,31 @@ describe('가져오는 칸과 빼는 칸', () => {
     expect([(await assetOf(a.id)).name, (await assetOf(a.id)).model]).toEqual(['새 이름', 'X1'])
   })
 
+  it('예전 머리("보증 만료일" · "내용연수 만료일")로 만든 파일도 같은 칸으로 들어간다(13-97 · R-52)', async () => {
+    const a = await pc('노트북 예전', 'S-OLD')
+    const b = await pc('노트북 지금', 'S-NOW')
+    await apply(await upload(['자산번호,보증 만료일,내용연수 만료일', `${a.assetNo},2027-03-31,2030-12-31`]))
+    await apply(await upload(['자산번호,무상 수리 만료,내용연수 만료', `${b.assetNo},2027-03-31,2030-12-31`]))
+    for (const x of [await assetOf(a.id), await assetOf(b.id)]) {
+      expect([dayOf(x.warrantyUntil), dayOf(x.eolUntil)]).toEqual(['2027-03-31', '2030-12-31'])
+    }
+    // 이력의 칸 변경도 같다 — 머리가 달라도 같은 칸을 고쳤다
+    const last = async (id: string) => (await eventsOf(id)).at(-1)!
+    expect([(await last(a.id)).type, (await last(b.id)).type]).toEqual(['IMPORT_UPDATE', 'IMPORT_UPDATE'])
+  })
+
+  it('날짜 오류는 지금 이름으로 알린다 — 예전 머리로 올려도', async () => {
+    const a = await pc('노트북', 'S-A')
+    const p = await getImportPreview(admin, await upload(['자산번호,보증 만료일', `${a.assetNo},2026-13-01`]))
+    expect(p.rows[0]!.kind).toBe('ERROR')
+    expect(JSON.stringify(p.rows[0])).toContain('무상 수리 만료')
+    expect(JSON.stringify(p.rows[0])).not.toContain('보증 만료일')
+  })
+
   it('오류 행은 적용하지 않는다 — 날짜·운영 상태·사용자·파일 안 겹침', async () => {
     const a = await pc('노트북', 'S-A')
     const id = await upload([
-      '자산번호,시리얼,이름,보증 만료일,운영 상태,사용자',
+      '자산번호,시리얼,이름,무상 수리 만료,운영 상태,사용자',
       `${a.assetNo},,날짜 틀림,2026-13-01,,`,
       ',S-2,상태 모름,,분실,',
       ',S-3,사용자 없음,,,nobody@example.com',

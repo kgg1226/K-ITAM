@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   COLUMNS, DISPOSE_NOT_IMPORTED, applyValues, attrFormatLabel, buildTemplate, exampleAttrValue, isExampleRow, matchRow, planTransition, readAttrValue,
-  readHeader, readOpStatus, readRow, templateFilename, type Header,
+  OLD_COLUMNS, readHeader, readOpStatus, readRow, templateFilename, type Header,
 } from './rules'
 
 const A = { id: 'a', assetNo: 'NB-1', serial: 'S-A' }
@@ -103,6 +103,32 @@ describe('머리글과 행', () => {
     expect(readHeader(['모델', '메모'])).toHaveProperty('error')
   })
 
+  it('끝나는 날 두 칸 — 지금 머리와 예전 머리("보증 만료일" · "내용연수 만료일")가 같은 칸이다(13-97 · R-52)', () => {
+    const now = readHeader(['자산번호', '무상 수리 만료', '내용연수 만료']) as Header
+    const old = readHeader(['자산번호', '보증 만료일', '내용연수 만료일']) as Header
+    expect(now.cols).toEqual([{ field: 'assetNo' }, { field: 'warrantyUntil' }, { field: 'eolUntil' }])
+    expect(old.cols).toEqual(now.cols)
+    // 예전 머리는 모르는 열로 세지 않는다 — 미리보기가 "모르는 열" 로 알리면 값이 버려진다고 읽힌다
+    expect([old.unknown, old.ignored]).toEqual([[], []])
+    // 예시 파일 · 내보내기는 지금 머리만 — 예전 머리는 받기만 한다
+    expect(Object.keys(COLUMNS)).not.toContain('보증 만료일')
+    expect(Object.keys(OLD_COLUMNS).map((k) => COLUMNS[OLD_COLUMNS[k]!])).toEqual(['warrantyUntil', 'eolUntil'])
+  })
+
+  it('물려받은 열쇠 이름의 머리("toString" · "constructor" · "__proto__")는 모르는 열이다 — 칸으로 알아보지 않는다', () => {
+    const h = readHeader(['자산번호', 'toString', 'constructor', '__proto__']) as Header
+    expect(h.cols).toEqual([{ field: 'assetNo' }, null, null, null])
+    expect(h.unknown).toEqual(['toString', 'constructor', '__proto__'])
+    expect(h.ignored).toEqual([])
+  })
+
+  it('한 파일에 예전 머리와 지금 머리가 함께 있으면 어느 값을 쓸지 몰라 막는다', () => {
+    const r = readHeader(['자산번호', '무상 수리 만료', '보증 만료일'])
+    expect(r).toHaveProperty('error')
+    expect((r as { error: string }).error).toContain('같은 칸(무상 수리 만료)')
+    expect(readHeader(['자산번호', '내용연수 만료일', '내용연수 만료'])).toHaveProperty('error')
+  })
+
   it('빈 칸은 바꾸지 않는다 — 값으로 담지 않는다', () => {
     const h = readHeader(['자산번호', '이름', '모델']) as Header
     expect(readRow(h, ['NB-1', '', ' T14 '])).toEqual({ values: { assetNo: 'NB-1', model: 'T14' }, attrs: {} })
@@ -182,7 +208,7 @@ describe('예시 파일 (03-flows 14 "예시 파일", 05-questions U9-2 (가))',
     expect(cell('자산번호')).toBe('예시-0001')
     expect(cell('이름')).toBe('예시 자산')
     expect(cell('분류')).toBe('NBD')
-    for (const h of ['시리얼', '모델', 'OS 제품', '보증 만료일', '운영 상태', '사용자']) expect(cell(h)).toBe('')
+    for (const h of ['시리얼', '모델', 'OS 제품', '무상 수리 만료', '운영 상태', '사용자']) expect(cell(h)).toBe('')
     expect(cell('속성:maker')).toBe('예시')
     expect(cell('속성:ram')).toBe('8 GB')
     expect(cell('속성:mdm')).toBe('예')

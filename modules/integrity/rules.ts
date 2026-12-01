@@ -17,13 +17,23 @@ export const COLUMNS = {
   'OS 제품': 'osProduct',
   'OS 릴리스': 'osRelease',
   'OS 에디션': 'osEdition',
-  '보증 만료일': 'warrantyUntil',
-  '내용연수 만료일': 'eolUntil',
+  // 끝나는 날 이름(03-decisions 13-97 · 리뷰 R-52). 예전 머리는 아래 `OLD_COLUMNS` 가 같은 칸으로 받는다
+  '무상 수리 만료': 'warrantyUntil',
+  '내용연수 만료': 'eolUntil',
   '운영 상태': 'opStatus',
   사용자: 'holderEmail',
 } as const
 
 export type Field = (typeof COLUMNS)[keyof typeof COLUMNS]
+
+/**
+ * 예전 머리 → 지금 머리(03-flows 14 "가져오는 칸", 03-decisions 13-97 · 리뷰 R-52). 예전 서식으로 만든 파일이 그대로 들어오게 같은 칸으로 받는다.
+ * 예시 파일 · 내보내기는 지금 머리만 쓴다. 한 파일에 예전 머리와 지금 머리가 함께 있으면 어느 값을 쓸지 몰라 막는다(`readHeader`).
+ */
+export const OLD_COLUMNS: Record<string, keyof typeof COLUMNS> = {
+  '보증 만료일': '무상 수리 만료',
+  '내용연수 만료일': '내용연수 만료',
+}
 
 /** 분류 속성 열의 머리. `속성:cpu` → attrs.cpu */
 export const ATTR_PREFIX = '속성:'
@@ -153,15 +163,25 @@ export type Header = {
 export function readHeader(cells: string[]): Header | { error: string } {
   const names = cells.map((c) => c.trim())
   const seen = new Set<string>()
+  // 칸마다 처음 본 머리 — 예전 머리와 지금 머리가 같은 칸을 두 번 채우지 않게(R-52)
+  const byField = new Map<Field, string>()
   const out: Header = { cols: [], ignored: [], unknown: [] }
   for (const n of names) {
     if (seen.has(n)) return { error: `머리글에 "${n}" 열이 두 번 있습니다.` }
     seen.add(n)
-    if (n in COLUMNS) out.cols.push({ field: COLUMNS[n as keyof typeof COLUMNS] })
+    // 자기 열쇠만 본다(`Object.hasOwn`) — `in` 은 "toString" · "constructor" 같은 머리를 물려받은 열쇠로 알아본다
+    const col = Object.hasOwn(COLUMNS, n) ? (n as keyof typeof COLUMNS) : Object.hasOwn(OLD_COLUMNS, n) ? OLD_COLUMNS[n] : undefined
+    if (col) {
+      const field = COLUMNS[col]
+      const prev = byField.get(field)
+      if (prev) return { error: `머리글의 "${prev}" 와 "${n}" 은 같은 칸(${col})입니다. 하나만 남기십시오.` }
+      byField.set(field, n)
+      out.cols.push({ field })
+    }
     else if (n.startsWith(ATTR_PREFIX) && n.length > ATTR_PREFIX.length) out.cols.push({ attr: n.slice(ATTR_PREFIX.length).trim() })
     else {
       out.cols.push(null)
-      if (n in IGNORED_COLUMNS) out.ignored.push(n)
+      if (Object.hasOwn(IGNORED_COLUMNS, n)) out.ignored.push(n)
       else if (n) out.unknown.push(n)
     }
   }
