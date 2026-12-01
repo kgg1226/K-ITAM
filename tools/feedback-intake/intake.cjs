@@ -169,9 +169,10 @@ __modules["rules"] = (() => {
 const exports = {};
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.FIXED_STAGE = exports.BUNDLE_STAGES = exports.isBundleNumber = exports.BUNDLE_LINE = exports.REPO_STATES = exports.DEFAULT_FEEDBACK_REPO = exports.FEEDBACK_REPO_OFF = exports.kindLabelOf = exports.versionLine = exports.ISSUE_KIND_WORD = exports.ISSUE_TITLE_HEAD = exports.canGoPublic = exports.FEEDBACK_CHIPS = exports.CLOSED_STATUSES = exports.ISSUE_URL_MAX = exports.LIMITS = exports.FEEDBACK_STATUSES = exports.FEEDBACK_KINDS = void 0;
+exports.FIXED_STAGE = exports.BUNDLE_STAGES = exports.isBundleNumber = exports.BUNDLE_LINE = exports.REPO_STATES = exports.DEFAULT_FEEDBACK_REPO = exports.FEEDBACK_REPO_OFF = exports.kindLabelOf = exports.versionLine = exports.ISSUE_KIND_WORD = exports.ISSUE_TITLE_HEAD = exports.ID_SEGMENT = exports.ID_ROUTE_STATIC = exports.ID_ROUTE_PARENTS = exports.canGoPublic = exports.FEEDBACK_CHIPS = exports.CLOSED_STATUSES = exports.ISSUE_URL_MAX = exports.LIMITS = exports.FEEDBACK_STATUSES = exports.FEEDBACK_KINDS = void 0;
 exports.issueLabels = issueLabels;
 exports.cleanScreenPath = cleanScreenPath;
+exports.guideRepo = guideRepo;
 exports.issueTitle = issueTitle;
 exports.issueBody = issueBody;
 exports.isLedgerIssue = isLedgerIssue;
@@ -201,6 +202,10 @@ function issueLabels(kind) {
         return [];
     return ['from-ledger', KIND_LABEL[kind]];
 }
+exports.ID_ROUTE_PARENTS = ['assets', 'contracts', 'import', 'people', 'software'];
+exports.ID_ROUTE_STATIC = ['new'];
+exports.ID_SEGMENT = ':id';
+const ID_AT = new RegExp(`^/(${exports.ID_ROUTE_PARENTS.join('|')})/${exports.ID_SEGMENT}(?=/|$)`);
 function cleanScreenPath(raw) {
     if (!raw)
         return null;
@@ -208,9 +213,17 @@ function cleanScreenPath(raw) {
     if (!p.startsWith('/') || p.startsWith('//'))
         return null;
     p = p.replace(/^\/[a-z]{2}(?=\/|$)/, '') || '/';
-    if (!/^\/[A-Za-z0-9\-._~/%]*$/.test(p))
+    const seg = p.split('/');
+    if (exports.ID_ROUTE_PARENTS.includes(seg[1] ?? '') && seg[2] && !exports.ID_ROUTE_STATIC.includes(seg[2])) {
+        seg[2] = exports.ID_SEGMENT;
+        p = seg.join('/');
+    }
+    if (!/^\/[A-Za-z0-9\-._~/%]*$/.test(p.replace(ID_AT, '/$1')))
         return null;
     return p.slice(0, exports.LIMITS.screenPath);
+}
+function guideRepo(state, repo) {
+    return state === 'READY' && repo ? repo : null;
 }
 exports.ISSUE_TITLE_HEAD = '[의견]';
 function issueTitle(title) {

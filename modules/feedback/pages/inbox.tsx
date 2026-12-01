@@ -104,7 +104,7 @@ export default async function FeedbackInboxPage(props: {
         </div>
       )}
 
-      {picked && <FeedbackDetail key={picked.id} item={picked} repoState={inbox.repoState} statusTone={STATUS_TONE} locale={locale} />}
+      {picked && <FeedbackDetail key={picked.id} item={picked} repoState={inbox.repoState} repo={inbox.repo} statusTone={STATUS_TONE} locale={locale} />}
     </section>
   )
 }
