@@ -20,7 +20,7 @@ import type {
 } from './dto'
 import {
   CLOSED_STATUSES, FEEDBACK_STATUSES, ISSUE_TITLE_HEAD, compareVersions, fixedVersionOf, ISSUE_URL_MAX, LIMITS, bundleSearchWords, canGoPublic, cleanScreenPath, isBundleNumber,
-  issueBody, issueLabels, issueNewUrl, issueNumberOf, issueTitle, parseIssueUrl, repoStateOf, securityReportUrl, withBundleLine,
+  guideRepo, issueBody, issueLabels, issueNewUrl, issueNumberOf, issueTitle, parseIssueUrl, repoStateOf, securityReportUrl, withBundleLine,
   type FeedbackChip, type FeedbackKind, type FeedbackStatus,
 } from './rules'
 import { bundleOfIssue, searchOpenBundles } from './github'
@@ -139,7 +139,7 @@ export async function getFeedbackInbox(ctx: Ctx, filter: { chips?: readonly Feed
     if (CLOSED_STATUSES.includes(g.status)) counts.CLOSED += g._count._all
   }
   const repo = repoState()
-  return { rows: rows.map(toRow), counts, repoReady: repo.state === 'READY', repoState: repo.state }
+  return { rows: rows.map(toRow), counts, repoReady: repo.state === 'READY', repoState: repo.state, repo: guideRepo(repo.state, repo.repo) }
 }
 
 /** 의견 하나 — 적은 사람의 이름은 이 값에만 있다(13-114). 최고 관리자만 */
@@ -233,7 +233,9 @@ async function redactedIssue(b: { kind: Exclude<FeedbackKind, 'SECURITY'>; title
   const title = redactWith(b.title, m)
   const happened = redactWith(b.happened, m)
   const expected = b.expected ? redactWith(b.expected, m) : null
-  const screen = b.screenPath ? redactWith(b.screenPath, m) : null
+  // 저장된 경로도 한 번 더 다듬는다 — 13-145 전에 저장된 의견은 ID 자리가 그대로다. 이미 다듬은 경로는 그대로 나온다
+  const path = cleanScreenPath(b.screenPath)
+  const screen = path ? redactWith(path, m) : null
   return {
     title: issueTitle(title.text),
     body: issueBody({ kind: b.kind, screenPath: screen?.text ?? null, happened: happened.text, expected: expected?.text ?? null, version: APP_VERSION }),
