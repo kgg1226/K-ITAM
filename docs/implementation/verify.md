@@ -159,7 +159,7 @@ p.on('pageerror', (e) => console.log('PAGEERROR', e.message))
 ```bash
 until [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:3000/api/auth/sign-in/email \
   -H 'Content-Type: application/json' -H 'Origin: http://localhost:3000' \
-  -d '{"email":"nobody@asset-ledger.local","password":"xxxxxxxxxxxx"}')" != "429" ]; do sleep 5; done
+  -d '{"email":"nobody@k-itam.local","password":"xxxxxxxxxxxx"}')" != "429" ]; do sleep 5; done
 ```
 
 **계정을 처음 상태로 되돌릴 때**는 지우고 다시 시드한다.

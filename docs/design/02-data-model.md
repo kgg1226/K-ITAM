@@ -197,7 +197,7 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | 칸 | 비고 |
 |---|---|
 | id | 고정 1. upsert 로만 다룬다 |
-| companyName | 로그인 화면 제목 아래에 표시(2026-11-24, 05-questions U6-3). 왼쪽 위 이름은 "자산관리 시스템" 고정이다. 1~60자. 바꾸는 길과 기록은 아래 `assetNoFormat` 과 같다 |
+| companyName | 로그인 화면 제목 아래에 표시(2026-11-24, 05-questions U6-3). 왼쪽 위 이름은 "K-ITAM"(13-132) 고정이다. 1~60자. 바꾸는 길과 기록은 아래 `assetNoFormat` 과 같다 |
 | logoS3Key? | 아이콘. **단계 U 밖이다** — 올리고 내려주는 길을 만들지 않았다(05-questions U6-3) |
 | assetNoFormat | 예: `{분류}-{YYYY}-{seq:4}`. `{YYYY}` 는 **한국 달력 연도**다 (05-operations 시각 규정). 쓸 수 있는 자리는 `{분류}` · `{YYYY}` · `{seq:N}`(N 은 1~9) 뿐이고 **`{seq:N}` 은 정확히 하나**다 — 없으면 두 번째 등록부터 번호가 겹친다. 저장 전에 다음 번호를 미리 보이고, 바꿔도 일련번호는 처음부터 세지 않고 이어진다(2026-11-24, 05-questions U6-3). `company` 수정 권한으로 바꾸고 `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다 |
 | assetNoSeq | 일련번호 카운터 |
