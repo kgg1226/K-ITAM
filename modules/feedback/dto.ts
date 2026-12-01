@@ -55,8 +55,18 @@ export type FeedbackPreviewDto = {
 /** 비슷한 묶음 한 줄 — 번호 · 제목(GitHub 의 글, 화면은 글자로만 그린다) · 그 저장소의 이슈 주소 */
 export type FeedbackBundleHitDto = { number: number; title: string; url: string }
 
-/** 이어진 이슈의 묶음 현황(13-131 ②) — 없거나 조회가 실패하면 null */
-export type FeedbackBundleDto = { number: number; url: string; stage: string | null; closed: boolean } | null
+/**
+ * 이어진 이슈의 묶음 현황(13-131 ② ⑤) — 없거나 조회가 실패하면 null. 고쳐졌으면 그 판(`fixedIn`)과, 이 설치본이 그 판보다 낮아
+ * 업데이트가 필요한지(`updateNeeded`)
+ */
+export type FeedbackBundleDto = {
+  number: number
+  url: string
+  stage: string | null
+  closed: boolean
+  fixedIn: string | null
+  updateNeeded: boolean
+} | null
 
 /** 확인 — 서버가 다시 거른 뒤 만든 새 이슈 화면 주소. 화면은 이 주소만 연다 */
 export type FeedbackRegisterDto = { url: string; hidden: number; version: number }

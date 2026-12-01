@@ -170,6 +170,25 @@ export function bundleSearchWords(redactedTitle: string): string[] {
 export const BUNDLE_STAGES = ['접수', '검토 중', '개발 중', '하지 않음'] as const
 export const FIXED_STAGE = /^고침 v\d{1,4}\.\d{1,4}\.\d{1,4}$/
 
+/** `고침 vX.Y.Z` 단계의 판(`X.Y.Z`) — 고침 단계가 아니면 null(13-131 ⑤) */
+export function fixedVersionOf(stage: string | null): string | null {
+  const m = /^고침 v(\d{1,4}\.\d{1,4}\.\d{1,4})$/.exec(stage ?? '')
+  return m ? m[1]! : null
+}
+
+/**
+ * 판 견주기 — 점으로 나눈 숫자 셋을 자리마다(`0.10.0` 이 `0.9.0` 보다 높다). a 가 낮으면 음수, 같으면 0, 높으면 양수.
+ * 꼴이 `X.Y.Z` 가 아니면 null(견줄 수 없음).
+ */
+export function compareVersions(a: string, b: string): number | null {
+  const parse = (v: string) => (/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(v) ? v.split('.').map(Number) : null)
+  const x = parse(a)
+  const y = parse(b)
+  if (!x || !y) return null
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i]! - y[i]!
+  return 0
+}
+
 /** 라벨 이름들에서 단계 하나를 고른다 — `고침 vX.Y.Z` 가 먼저, 그다음 넷의 뒤쪽(더 나아간 단계). 없으면 null */
 export function stageOf(labels: readonly string[]): string | null {
   const fixed = labels.find((l) => FIXED_STAGE.test(l))
