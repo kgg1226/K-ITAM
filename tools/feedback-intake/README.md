@@ -4,7 +4,7 @@
 
 ## 옮겨 넣는 법
 
-1. `workflows/feedback-intake.yml` → `.github/workflows/`, `ISSUE_TEMPLATE/*` → `.github/ISSUE_TEMPLATE/`, `intake.cjs` → `.github/feedback-intake/intake.cjs`
+1. `workflows/feedback-intake.yml` → `.github/workflows/`, `ISSUE_TEMPLATE/*` → `.github/ISSUE_TEMPLATE/`, `intake.cjs` → `.github/feedback-intake/intake.cjs`, `REPO-README.md` → 저장소 맨 위 `README.md`(제보하는 사람이 보는 안내)
 2. Settings → Code security → **Private vulnerability reporting** 을 켠다(보안 의견의 비공개 신고 화면).
 3. Actions 탭 → `feedback-intake` → **Run workflow** 를 한 번 누른다 — 라벨(`격리` · `묶음` · 단계 넷 · `from-ledger` · 종류 셋)을 만든다.
 4. 판마다 `고침 vX.Y.Z` 라벨은 사람이 만든다. 묶음 이슈에 단계 라벨을 붙이면 하위 이슈마다 댓글이 간다.
@@ -19,6 +19,10 @@
 - 묶음 이슈에 단계 라벨(`접수` · `검토 중` · `개발 중` · `하지 않음`)이 붙으면 하위 이슈마다 "묶음 #n — 지금 단계: …".
 - 묶음 이슈가 `고침 vX.Y.Z` 를 달고 닫히면 하위 이슈마다 같은 댓글을 달고 닫는다.
 - 작업의 쓰기 권한은 `issues: write` 하나다. 저장소를 체크아웃하지 않고, 그 커밋의 `intake.cjs` 한 파일만 받아 돈다.
+
+## 들어온 뒤 — 누가 어떻게 가르나 (03-flows 24 "제보 처리 흐름" · 13-144)
+
+검토 점검이 하루 한 번 격리되지 않은 새 제보를 읽는다. ① 01-overview 의 범위 · 판단 순서와 08-cloud 의 비용 기준에서 벗어나면 `하지 않음` · 까닭 한 줄 · 닫음. ② 버그 · 결함은 설계대로가 아니면 바로 `docs/review` 지적. ③ 기능 요청은 서로 다른 계정 셋부터 후보. ④ 매월 1일 후보와 지난달 닫은 목록을 형운님께 보드로 묻는다. 점검은 제보 이슈를 고치거나 지우지 않고 격리를 풀지 않는다.
 
 ## 공개 프로젝트 보드 (전체 현황 링크 하나 — 13-131 ②)
 
