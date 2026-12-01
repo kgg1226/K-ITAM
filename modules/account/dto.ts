@@ -1,6 +1,7 @@
 // 화면과 주고받을 값의 모양. 서버는 여기 적힌 필드만 보낸다 — 절대 규칙 2.
 // 정보 공개 범위(07-permissions, 단계 U-4)로 숨긴 칸은 undefined 로 뺀다 — 없는 것 · 0 과 숨긴 것을 가른다.
 // 열쇠는 이 모듈의 visibility.ts 에 있다.
+import type { PersonSubParts } from '@/modules/directory/reads'
 
 export type SoftwareType = 'SAAS' | 'INTERNAL' | 'PACKAGE'
 export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'RELEASED'
@@ -130,6 +131,8 @@ export type AccountDto = {
   planName?: string | null
   personId: string | null
   personName: string | null
+  /** 같은 이름의 사람이 둘 이상일 때만 이름 옆 "조직 · 직책"(03-decisions 13-135 · 리뷰 R-54) — 계정 관리 목록에서만 싣는다 */
+  personSub?: PersonSubParts
   isAdmin: boolean
   consumesSeat: boolean
   isShared: boolean

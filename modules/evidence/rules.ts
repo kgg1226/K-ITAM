@@ -67,7 +67,7 @@ export function retentionCutoff(now: Date): Date {
 export type Lookup = {
   classPath: (id: string | null) => string
   attrLabels: (classId: string | null) => { key: string; label: string }[]
-  person: (id: string | null) => { name: string; orgPath: string | null } | null
+  person: (id: string | null) => { name: string; orgPath: string | null; title?: string | null } | null
   actor: (id: string | null) => string
   opStatus: Record<string, string>
   incidentStatus: Record<string, string>
@@ -107,7 +107,7 @@ export type CsvFile = { name: string; text: string; rows: number; columns?: stri
  * 끝나는 날 두 칸은 지금 이름이다(03-decisions 13-97) — CSV 가져오기가 같은 머리로 받는다.
  */
 const ASSET_HEADER = ['자산번호', '이름', '분류', '시리얼', '모델', '운영 상태', '사고 상태', '실사 미확인', '사용자', '사용자 조직',
-  '관리 책임자', '기밀성', '무결성', '가용성', 'OS', '무상 수리 만료', '내용연수 만료', '속성']
+  '사용자 직책', '관리 책임자', '기밀성', '무결성', '가용성', 'OS', '무상 수리 만료', '내용연수 만료', '속성']
 
 function assetRow(a: AssetShapeDto, look: Lookup): CsvCell[] {
   const p = look.person(a.holderId)
@@ -115,6 +115,8 @@ function assetRow(a: AssetShapeDto, look: Lookup): CsvCell[] {
     a.assetNo, a.name, look.classPath(a.classId), a.serial, a.model,
     look.opStatus[a.opStatus] ?? a.opStatus, look.incidentStatus[a.incidentStatus] || null,
     a.auditUnchecked ? look.yes : null, p?.name ?? null, p?.orgPath ?? null,
+    // 사용자 직책(03-decisions 13-134 · 리뷰 R-54) — 가림을 켜도 남는다(조직과 같은 쪽)
+    p?.title ?? null,
     // 관리 책임자(03-decisions 13-98 · 리뷰 R-53) — 맡은 사람의 이름. 가림이면 `look` 이 가린 이름을 돌려준다
     look.person(a.managerId)?.name ?? null,
     a.cia.c, a.cia.i, a.cia.a, os(a) || null, a.warrantyUntil, a.eolUntil, attrsText(a, look) || null,
@@ -355,12 +357,13 @@ export function instantAssetsFile(assets: AssetNowDto[], look: Lookup): CsvFile 
 
 /** 계정 목록 — 사용자는 이름 · 조직(공용 계정은 책임자), 로그인 아이디는 그 서비스의 계정 식별자 */
 export function instantAccountsFile(accounts: AccountExportRowDto[], look: InstantLookup): CsvFile {
-  const header = ['소프트웨어', '플랜', '사용자', '사용자 조직', '로그인 아이디', '공용', '관리자 권한', '좌석 사용', '상태', '만든 날']
+  // 사용자 직책(03-decisions 13-134 · 리뷰 R-54) — "사용자 조직" 바로 뒤, 가림을 켜도 남는다
+  const header = ['소프트웨어', '플랜', '사용자', '사용자 조직', '사용자 직책', '로그인 아이디', '공용', '관리자 권한', '좌석 사용', '상태', '만든 날']
   const yn = (b: boolean) => (b ? look.yes : look.no)
   const rows: CsvCell[][] = accounts.map((r) => {
     const p = look.person(r.personId)
     return [
-      r.software, r.plan, p?.name ?? null, p?.orgPath ?? null, look.login(r.loginId),
+      r.software, r.plan, p?.name ?? null, p?.orgPath ?? null, p?.title ?? null, look.login(r.loginId),
       yn(r.isShared), yn(r.isAdmin), yn(r.consumesSeat), look.accountStatus[r.status] ?? r.status, r.createdOn,
     ]
   })
@@ -433,9 +436,10 @@ export function instantUsersFile(
   rows: LedgerUserRow[],
   look: { login: (v: string | null) => string | null; name: (v: string) => string; superadmin: string; user: string; active: string; locked: string },
 ): CsvFile {
-  const header = ['로그인 계정', '이름', '사용자 종류', '권한 그룹', '상태', '마지막 로그인', '만든 날']
+  // 직책(03-decisions 13-134 · 리뷰 R-54) — 계정과 이어진 임직원의 직책. 가림을 켜도 남는다
+  const header = ['로그인 계정', '이름', '직책', '사용자 종류', '권한 그룹', '상태', '마지막 로그인', '만든 날']
   const out: CsvCell[][] = rows.map((u) => [
-    look.login(u.email), look.name(u.name), u.superadmin ? look.superadmin : look.user, u.groups.join(' · ') || null,
+    look.login(u.email), look.name(u.name), u.title, u.superadmin ? look.superadmin : look.user, u.groups.join(' · ') || null,
     u.locked ? look.locked : look.active, u.lastLoginAt ? kstStamp(u.lastLoginAt) : null, kstDayOf(u.createdAt),
   ])
   return { name: INSTANT_FILES.users, text: toCsv(header, out), rows: out.length, columns: header }

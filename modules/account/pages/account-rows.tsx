@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { PersonSub } from '@/core/ui/person-sub'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { BulkBar } from '@/core/ui/bulk-bar'
@@ -266,6 +267,8 @@ export function AccountRows({
             ) : (
               <>
                 {nameLink(locale, a.personId, a.personName)}
+                {/* 같은 이름일 때만 "조직 · 직책"(13-135 · R-54) — 서버가 판정해 실었다 */}
+                {a.personSub && <PersonSub {...a.personSub} locale={locale} />}
                 {a.reclaim === 'HOLDER_LEFT' && <span className="accounts__left"> {ko.personLeftMark}</span>}
               </>
             )}

@@ -109,7 +109,9 @@ describe('소프트웨어 — 플랜마다 한 줄(13-109)', () => {
 describe('원장 사용자 — 최고 관리자만(13-110)', () => {
   async function users() {
     await prisma.user.create({ data: { id: `${tag}-su`, name: '최고관', email: 'root@example.com', role: 'SUPERADMIN' } })
-    await prisma.user.create({ data: { id: `${tag}-a`, name: '박관리', email: 'park@example.com', role: 'USER' } })
+    // 박관리는 임직원과 이어져 있고 직책이 있다(13-134 · 리뷰 R-54)
+    const parkPerson = await prisma.person.create({ data: { email: 'park-person@example.com', name: '박관리', title: '선임' } })
+    await prisma.user.create({ data: { id: `${tag}-a`, name: '박관리', email: 'park@example.com', role: 'USER', personId: parkPerson.id } })
     await prisma.user.create({ data: { id: `${tag}-b`, name: '이산', email: 'san@example.com', role: 'USER' } })
     const g = await prisma.permGroup.create({ data: { name: '자산 담당' } })
     await prisma.userPermGroup.create({ data: { userId: `${tag}-a`, groupId: g.id } })
@@ -130,19 +132,20 @@ describe('원장 사용자 — 최고 관리자만(13-110)', () => {
     const total = await prisma.user.count()
     expect((await getInstantExport(su)).targets.find((t) => t.key === 'users')).toMatchObject({ available: true, note: `${total}명` })
     const { head, rows: all } = await file(su, 'users', '원장 사용자.csv')
-    expect(head).toEqual(['로그인 계정', '이름', '사용자 종류', '권한 그룹', '상태', '마지막 로그인', '만든 날'])
+    expect(head).toEqual(['로그인 계정', '이름', '직책', '사용자 종류', '권한 그룹', '상태', '마지막 로그인', '만든 날'])
     expect(all).toHaveLength(total)
     // 최고 관리자가 먼저 — 다른 시험 · 시드가 남긴 계정은 빼고 이 시험의 셋을 본다
     const supersFirst = all.findIndex((r) => r['사용자 종류'] !== '최고 관리자')
     expect(all.slice(supersFirst).every((r) => r['사용자 종류'] === '일반 사용자')).toBe(true)
     const rows = all.filter((r) => r['로그인 계정'].endsWith('@example.com'))
-    expect(rows.map((r) => [r['로그인 계정'], r['사용자 종류'], r['권한 그룹'], r['상태'], r['마지막 로그인']])).toEqual([
-      ['root@example.com', '최고 관리자', '', '사용 중', ''],
-      ['park@example.com', '일반 사용자', '자산 담당', '사용 중', '2026-11-20 10:00'],
-      ['san@example.com', '일반 사용자', '', '퇴사 · 로그인 막음', ''],
+    expect(rows.map((r) => [r['로그인 계정'], r['직책'], r['사용자 종류'], r['권한 그룹'], r['상태'], r['마지막 로그인']])).toEqual([
+      ['root@example.com', '', '최고 관리자', '', '사용 중', ''],
+      ['park@example.com', '선임', '일반 사용자', '자산 담당', '사용 중', '2026-11-20 10:00'],
+      ['san@example.com', '', '일반 사용자', '', '퇴사 · 로그인 막음', ''],
     ])
     const masked = rowsOf(unzip((await createInstantExport(su, { targets: ['users'], mask: true })).bytes).get('원장 사용자.csv')!)
-    expect(masked.rows.find((r) => r['로그인 계정'] === 'par***@example.com')).toMatchObject({ '이름': '박*리' })
+    // 가림을 켜도 직책은 남는다 — 조직과 같은 쪽(13-134)
+    expect(masked.rows.find((r) => r['로그인 계정'] === 'par***@example.com')).toMatchObject({ '이름': '박*리', '직책': '선임' })
     expect(masked.rows.some((r) => r['로그인 계정'] === 'park@example.com' || r['이름'] === '박관리')).toBe(false)
   })
 })

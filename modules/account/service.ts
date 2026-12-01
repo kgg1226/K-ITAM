@@ -20,8 +20,7 @@ import { money } from '@/core/infra/money'
 import type { SearchHit } from '@/core/slots'
 import {
   findJobRoleNameTx, getPersonEmail, getPersonStatus, listAssignablePeople, listJobAssignedSince, listJobRoleNames, listPersonEmails, listPersonJobLabels,
-  listPersonJobs, listPersonNames,
-} from '@/modules/directory/reads'
+  listPersonJobs, listPersonNames, sameNameSubs } from '@/modules/directory/reads'
 import {
   SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, accountPool, assignChoicesOf, filterSoftwareAccounts, grantBasisOf, jobDefaultSince, pickAccountChip,
   JOB_DEFAULT_MAX_ITEMS, type JobDefaultItem,
@@ -880,7 +879,9 @@ const ADMIN_ONLY_WHERE = { planId: null, consumesSeat: false } satisfies Prisma.
  *   directory 가 `person.email` · `person.job` 공개 범위로 거른 값이다(받은 쪽은 다시 거르지 않는다). 모든 계정을 보는
  *   사람에게만 — 자기 계정만 보는 사람의 표에는 사용자 칸이 없다.
  */
-export async function listAccounts(ctx: Ctx, f: AccountFilter = {}, opts: { withPerson?: boolean } = {}): Promise<AccountDto[]> {
+export async function listAccounts(
+  ctx: Ctx, f: AccountFilter = {}, opts: { withPerson?: boolean; withSameName?: boolean } = {},
+): Promise<AccountDto[]> {
   requireRead(ctx)
   // 그 소프트웨어의 관리 책임자는 그 소프트웨어의 계정 표를 본다(07-permissions "관리 책임자가 맡은 객체에 할 수 있는 것")
   const sw = f.softwareId ? await prisma.software.findUnique({ where: { id: f.softwareId }, select: { managerId: true } }) : null
@@ -894,7 +895,14 @@ export async function listAccounts(ctx: Ctx, f: AccountFilter = {}, opts: { with
     orderBy: [{ software: { name: 'asc' } }, { person: { name: 'asc' } }],
     take: 1000,
   })
-  const list = rows.map((r) => toAccountDto(ctx, r, all))
+  const plain = rows.map((r) => toAccountDto(ctx, r, all))
+  // 계정 관리 목록의 사용자 — 같은 이름일 때만 "조직 · 직책"(03-decisions 13-135 · 리뷰 R-54). 이름이 보이는 줄만 넘긴다
+  const subs = opts.withSameName
+    ? await sameNameSubs(ctx, plain.filter((a) => !a.isShared && a.personName).map((a) => a.personId))
+    : null
+  const list = subs
+    ? plain.map((a) => (a.personId && !a.isShared && a.personName && subs.has(a.personId) ? { ...a, personSub: subs.get(a.personId)! } : a))
+    : plain
   if (!opts.withPerson || !all) return list
   const ids = [...new Set(rows.flatMap((r) => (r.personId && !r.isShared ? [r.personId] : [])))]
   const [emails, jobs] = await Promise.all([listPersonEmails(ctx, ids), listPersonJobLabels(ctx, ids)])

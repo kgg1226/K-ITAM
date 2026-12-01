@@ -10,6 +10,8 @@ import { NotFound } from '@/core/domain/errors'
 export type LedgerUserRow = {
   email: string
   name: string
+  /** 계정과 이어진 임직원의 직책(03-decisions 13-134 · 리뷰 R-54). 이어진 임직원이 없거나 직책이 없으면 null. 가림 대상이 아니다 */
+  title: string | null
   superadmin: boolean
   /** 속한 권한 그룹 이름(가나다 순) */
   groups: string[]
@@ -38,18 +40,22 @@ export async function countLedgerUsers(ctx: Ctx): Promise<number> {
 export async function listLedgerUsersForExport(ctx: Ctx, limit: number): Promise<LedgerUserRow[]> {
   requireSuperadmin(ctx)
   const users = await prisma.user.findMany({
-    select: { id: true, email: true, name: true, createdAt: true },
+    select: { id: true, email: true, name: true, createdAt: true, personId: true },
     orderBy: [{ name: 'asc' }, { email: 'asc' }],
     take: limit,
   })
   const ids = users.map((u) => u.id)
   // 역할은 조회 조건으로만 고른다 — 역할 값을 코드에서 견주지 않는다(tests/arch/policy.test.ts, 실제 권한 내보내기와 같은 꼴)
-  const [supers, members, locks, last] = await Promise.all([
+  const personIds = [...new Set(users.flatMap((u) => (u.personId ? [u.personId] : [])))]
+  const [supers, members, locks, last, titles] = await Promise.all([
     prisma.user.findMany({ where: { id: { in: ids }, role: 'SUPERADMIN' }, select: { id: true } }),
     prisma.userPermGroup.findMany({ where: { userId: { in: ids } }, select: { userId: true, group: { select: { name: true } } } }),
     prisma.loginLock.findMany({ where: { userId: { in: ids } }, select: { userId: true } }),
     prisma.loginLog.groupBy({ by: ['userId'], where: { userId: { in: ids }, result: 'SUCCESS' }, _max: { at: true } }),
+    // 직책만 읽는다 — 이름 · 이메일은 계정 표의 것을 쓴다
+    prisma.person.findMany({ where: { id: { in: personIds } }, select: { id: true, title: true } }),
   ])
+  const titleOf = new Map(titles.map((p) => [p.id, p.title]))
   const groupsOf = new Map<string, string[]>()
   for (const m of members) groupsOf.set(m.userId, [...(groupsOf.get(m.userId) ?? []), m.group.name])
   const superSet = new Set(supers.map((u) => u.id))
@@ -57,7 +63,7 @@ export async function listLedgerUsersForExport(ctx: Ctx, limit: number): Promise
   const lastOf = new Map(last.map((r) => [r.userId, r._max.at]))
   return users
     .map((u) => ({
-      email: u.email, name: u.name, superadmin: superSet.has(u.id),
+      email: u.email, name: u.name, title: (u.personId ? titleOf.get(u.personId) : null) ?? null, superadmin: superSet.has(u.id),
       groups: (groupsOf.get(u.id) ?? []).sort((a, b) => a.localeCompare(b, 'ko')),
       locked: locked.has(u.id), lastLoginAt: lastOf.get(u.id) ?? null, createdAt: u.createdAt,
     }))

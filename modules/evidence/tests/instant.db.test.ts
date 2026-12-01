@@ -125,6 +125,21 @@ describe('즉시 내보내기 — 세 대상의 칸 · 범위', () => {
     expect(files.get('목록.txt')).toContain('개인정보 가림: 켬')
   })
 
+  it('"사용자 조직" 바로 뒤 "사용자 직책" — 자산 목록 · 계정 목록, 가림을 켜도 직책은 남는다(03-decisions 13-134 · 리뷰 R-54)', async () => {
+    const { p2, a } = await seed()
+    await prisma.person.update({ where: { id: p2.id }, data: { title: '선임' } })
+    const holder = (await prisma.asset.findUniqueOrThrow({ where: { id: a.id }, select: { holderId: true } })).holderId!
+    await prisma.person.update({ where: { id: holder }, data: { title: '팀장' } })
+    for (const mask of [false, true]) {
+      const files = unzip((await createInstantExport(admin, { targets: ['assets', 'accounts'], mask })).bytes)
+      const head = (name: string) => parseCsv(files.get(name)!)[0]!
+      const after = (h: string[], col: string) => h[h.indexOf(col) + 1]
+      expect([after(head('자산 목록.csv'), '사용자 조직'), after(head('계정 목록.csv'), '사용자 조직')]).toEqual(['사용자 직책', '사용자 직책'])
+      expect(rowsOf(files.get('자산 목록.csv')!).find((x) => x['이름'] === '업무 노트북')!['사용자 직책']).toBe('팀장')
+      expect(rowsOf(files.get('계정 목록.csv')!)[0]!['사용자 직책']).toBe('선임')
+    }
+  })
+
   it('고른 자산만 — 자산 목록에서 들고 온 id 가운데 있는 것만, 고른 것이면 폐기한 자산도', async () => {
     const { a, gone } = await seed()
     const r = await createInstantExport(admin, { targets: ['assets'], assetIds: [a.id, gone.id, a.id], mask: false })
