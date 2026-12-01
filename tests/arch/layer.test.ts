@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { asSuper } from '@/tests/ctx'
 // 메뉴 검사만 런타임 값을 읽는다 — 번호는 코드에 흩어져 있고 합쳐 본 뒤에야 충돌이 드러난다.
-import { NAV_SECTIONS, PROFILE_MENU_FROM, allNavs, navSections, profileMenuOf, sectionOf } from '@/core/slots'
+import { NAV_GROUPS, NAV_SECTIONS, PROFILE_MENU_FROM, allNavs, navGroupOf, navSections, profileMenuOf, sectionOf } from '@/core/slots'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
@@ -484,7 +484,7 @@ describe('사이드바 묶음은 04-ui 의 번호대 표대로 core 가 번호�
    * `section` — 묶음 머리. `null` 은 머리 없이 맨 위에 놓는 묶음(표의 "(머리 없음 — 맨 위)"),
    * `undefined` 는 사이드바에 오르지 않는 번호대(표의 "—", 100 이상의 프로필 메뉴).
    */
-  type Band = { text: string; from: number; to: number; section: string | null | undefined }
+  type Band = { text: string; from: number; to: number; section: string | null | undefined; group: string | null }
   const HEADLESS = /^\(머리 없음/
 
   function bands(): Band[] {
@@ -496,11 +496,11 @@ describe('사이드바 묶음은 04-ui 의 번호대 표대로 core 가 번호�
       if (lines[i]!.startsWith('|')) table.push(lines[i]!.split('|').slice(1, -1).map((c) => c.trim()))
       else if (table.length > 0) break
     }
-    const header = ['번호대', '무엇', '지금 쓰는 것', '사이드바 묶음']
+    const header = ['번호대', '무엇', '지금 쓰는 것', '사이드바 묶음', '묶음 메뉴']
     if ((table[0] ?? []).join('|') !== header.join('|')) {
       throw new Error(`번호대 표의 머리 행이 바뀌었다(${(table[0] ?? []).join(' | ')}) — 이 가드의 칸 번호를 함께 고친다`)
     }
-    return table.slice(2).map(([band, , , cell]) => {
+    return table.slice(2).map(([band, , , cell, groupCell]) => {
       const m = /^(\d+)(?:~(\d+)?)?$/.exec(band ?? '')
       if (!m) throw new Error(`번호대를 읽지 못했다: "${band}" — "10~19" · "0" · 끝이 없으면 "100~" 꼴로 적는다`)
       const from = Number(m[1])
@@ -509,7 +509,9 @@ describe('사이드바 묶음은 04-ui 의 번호대 표대로 core 가 번호�
       const open = (band ?? '').endsWith('~')
       const to = open ? Infinity : Number(m[2] ?? m[1]) + 1
       const section = cell === '—' ? undefined : HEADLESS.test(cell ?? '') ? null : cell ?? ''
-      return { text: band!, from, to, section }
+      // "묶음 메뉴" 칸 — 이름이 있으면 그 번호대가 사이드바 한 줄 + 탭 줄이다(리뷰 R-50). "—" 는 묶음 메뉴가 아니다
+      const group = !groupCell || groupCell === '—' ? null : groupCell
+      return { text: band!, from, to, section, group }
     })
   }
 
@@ -549,6 +551,23 @@ describe('사이드바 묶음은 04-ui 의 번호대 표대로 core 가 번호�
     const inCore = new Set<string | null>(NAV_SECTIONS.map((s) => s.label))
     for (const l of inCore) if (!inTable.has(l)) bad.push(`core 의 묶음 "${show(l)}" 이 표에 없다`)
     for (const l of inTable) if (!inCore.has(l)) bad.push(`표의 묶음 "${show(l)}" 이 core 에 없다`)
+    expect(bad).toEqual([])
+  })
+
+  it('core 의 NAV_GROUPS 가 표의 "묶음 메뉴" 칸과 같다 — 번호대마다 같은 묶음 메뉴에 든다(리뷰 R-50)', () => {
+    const bad: string[] = []
+    expect(table.filter((b) => b.group).length, '"묶음 메뉴" 칸을 못 읽었다').toBeGreaterThanOrEqual(3)
+    for (const b of table) {
+      const xs = b.to === Infinity ? [b.from, b.from + 10.5] : [b.from, (b.from + b.to) / 2, b.to - 0.01]
+      for (const x of xs) {
+        const got = navGroupOf(x)?.label ?? null
+        if (got !== b.group) bad.push(`order ${x}: 표(${b.text})는 "${b.group ?? '—'}", core 는 "${got ?? '—'}"`)
+      }
+    }
+    const inTable = new Set(table.map((b) => b.group).filter(Boolean))
+    for (const g of NAV_GROUPS) if (!inTable.has(g.label)) bad.push(`core 의 묶음 메뉴 "${g.label}" 이 표에 없다`)
+    // 묶음 메뉴는 사이드바에 오르는 번호대 안에만 있다 — 프로필 메뉴(100~)를 묶지 않는다
+    for (const g of NAV_GROUPS) if (g.to > PROFILE_MENU_FROM) bad.push(`묶음 메뉴 "${g.label}" 이 프로필 메뉴 번호대에 걸친다`)
     expect(bad).toEqual([])
   })
 

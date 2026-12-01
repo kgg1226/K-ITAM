@@ -40,7 +40,8 @@ test('사이드바의 모든 메뉴가 열린다 — 막다른 길이 없다', a
  * 사이드바만 돌면 그 셋이 검사에서 빠지므로 탭도 함께 돈다(rulebook 04-ui).
  */
 test('모든 탭이 열리고 돌아올 길이 있다', async ({ page }) => {
-  const roots = ['/ko/assets', '/ko/accounts', '/ko/costs']
+  // 조직 · 분류 · 기록은 묶음 메뉴의 첫 탭(리뷰 R-50) — 임직원 · 조직도 · 직무 및 보안 등급 · 속성 정의 · 로그인 이력 · 내보내기도 탭으로만 들어간다
+  const roots = ['/ko/assets', '/ko/accounts', '/ko/costs', '/ko/people', '/ko/settings/classification', '/ko/settings/changes']
   for (const root of roots) {
     await page.goto(root)
     const tabs = await page.locator('.tabs a').evaluateAll((as) =>
