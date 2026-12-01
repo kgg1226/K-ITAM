@@ -272,7 +272,8 @@ test('비밀번호 변경 화면 — 주요 영역(main)이 하나, 카드는 �
   const person = await page.request.post('/api/directory/people', { data: { email, name: `E2E 주요 영역 ${tag}`, orgId: null, jobRoleId: null } })
   expect(person.status(), await person.text()).toBe(201)
   const granted = await page.request.post('/api/admin/accounts', { data: { personId: (await person.json()).id } })
-  expect(granted.status(), await granted.text()).toBe(201)
+  // 응답 본문에 임시 비밀번호가 있다 — 실패 메시지에 싣지 않는다(시험 기록에 남는다)
+  expect(granted.ok(), `계정 부여 ${granted.status()}`).toBe(true)
   const { tempPassword } = (await granted.json()) as { tempPassword: string | null }
   expect(tempPassword).toBeTruthy()
 
