@@ -7,7 +7,7 @@ import { watchErrors } from './helpers'
  * - 임직원 추가 칸에 "직책"(자유 입력, 비워도 됨) — 목록 열 "직책", 상세 머리에 직책.
  * - **사람을 고르는 칸은 늘** "이름 (조직 · 직책)" — 자산 할당의 사용자 고르기에서 두 "김지원" 이 갈린다.
  * - 전체 검색의 사람 줄 보조 글은 "조직 · 직책"(예전 "조직 · 직무").
- * - 같은 이름일 때만 붙이는 자리는 05-questions §37 R54-3 의 답 뒤에 더한다.
+ * - 같은 이름일 때만 붙이는 자리(13-135) — 자산 목록의 사용자. 계정 관리 · 변경 이력 수행자는 DB 시험(`tests/app/same-name.db.test.ts`)이 본다.
  */
 async function post(page: Page, url: string, data: unknown): Promise<{ id: string }> {
   const res = await page.request.post(url, { data })
@@ -53,6 +53,14 @@ test('두 "김지원" — 고르기 칸 · 목록 열 · 상세 머리 · 전체
   await page.getByRole('button', { name: '할당', exact: true }).click()
   const options = page.locator('select option').filter({ hasText: name })
   await expect(options).toHaveText([`${name} (E2E 개발팀 ${tag} · 선임)`, `${name} (E2E 운영팀 ${tag})`])
+
+  // 자산 목록 — 같은 이름인 사용자에게만 이름 옆 "조직 · 직책"(13-135). 조직 이름은 조직 화면 링크
+  const assigned = await page.request.post(`/api/lifecycle/assets/${asset.id}/action`, { data: { action: 'ASSIGN', holderId: b.id } })
+  expect(assigned.ok(), await assigned.text()).toBe(true)
+  await page.goto(`/ko/assets?q=${encodeURIComponent(`E2E 같은 이름 ${tag}`)}`)
+  const sub = page.locator('.assets__table tbody tr').filter({ hasText: `E2E 같은 이름 ${tag}` }).locator('.person-sub')
+  await expect(sub).toHaveText(`E2E 운영팀 ${tag}`)
+  await expect(sub.getByRole('link', { name: `E2E 운영팀 ${tag}` })).toHaveAttribute('href', new RegExp(`org=${ops.id}`))
 
   // 전체 검색 — 사람 줄의 보조 글 "조직 · 직책"
   await page.goto('/ko/assets')
