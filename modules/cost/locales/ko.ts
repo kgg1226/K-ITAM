@@ -171,6 +171,19 @@ export const ko = {
   fieldCurrency: '통화',
   fieldStart: '시작일',
   fieldEnd: '종료일',
+  // 계약 기간(03-flows 12 "계약 기간과 종료일", 03-decisions 13-56 · 13-67 · 13-96, 리뷰 R-39)
+  fieldTerm: '기간',
+  termMonth: '월간',
+  termYear: '연간',
+  termOther: '기타',
+  termDirect: '직접',
+  termOtherPick: '기타 기간',
+  /** 기간의 이름 — 3 분기 · 6 반기 · 24 이상은 n년 */
+  termName: (months: number) => (months === 1 ? '월간' : months === 3 ? '분기' : months === 6 ? '반기' : months === 12 ? '연간' : `${months / 12}년`),
+  termHelp: '시작일과 기간을 고르면 종료일과 계약 개월 수를 채웁니다. 종료일을 고치면 "직접" 으로 바뀝니다. 기타 — 분기 · 반기 · 2년 … 10년.',
+  termAuto: '자동',
+  termFilled: (end: string, months: number) => `종료일 ${end} · 계약 개월 수 ${months} — 기간으로 채웠습니다.`,
+  termFromLast: (name: string) => `지난 계약의 기간(${name})을 골라 두었습니다.`,
   /** 계약 개월 수(03-decisions 13-1) — 월 환산을 나누는 달 수 */
   fieldMonths: '계약 개월 수',
   monthsHelp: '월 환산을 나누는 달 수입니다. 날짜를 바꾸면 다시 채웁니다.',
