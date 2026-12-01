@@ -27,7 +27,7 @@ async function plan(page: Page, softwareId: string, name: string, seatTotal: num
 async function person(page: Page, tag: string, n: number, jobRoleId: string | null = null) {
   const name = `초과 ${tag}-${n}`
   const p = (await post<{ id: string }>(page, '/api/directory/people', {
-    email: `e2e-over-${tag}-${n}@asset-ledger.local`, name, orgId: null, jobRoleId,
+    email: `e2e-over-${tag}-${n}@k-itam.local`, name, orgId: null, jobRoleId,
   }))!
   return { id: p.id, name }
 }

@@ -264,7 +264,7 @@ test('가입 주소는 거절된다 — 계정은 가입으로 생기지 않는�
     baseURL: BASE,
     extraHTTPHeaders: { 'x-real-ip': '192.0.2.70', origin: BASE },
   })
-  const email = `e2e-signup-${Date.now()}@asset-ledger.local`
+  const email = `e2e-signup-${Date.now()}@k-itam.local`
   const password = 'sign-up-probe-123456'
   const res = await ctx.post('/api/auth/sign-up/email', { data: { email, password, name: '가입 시험' } })
   expect(res.status()).toBe(400)

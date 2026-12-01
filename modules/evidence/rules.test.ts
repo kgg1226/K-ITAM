@@ -163,7 +163,7 @@ describe('즉시 내보내기 — 기간 칸(03-flows 15 "기간 · 파일 형�
     expect(orderTargets(['audit', 'logins', 'x', 'changes', 'assets'])).toEqual(['assets', 'changes', 'logins', 'audit'])
   })
   it('묶음 이름은 한국 날짜(리뷰 01 R-6 (나) — 한국 오전 9시 전에 전날이 되지 않는다)', () => {
-    expect(instantFilename(new Date('2026-11-06T23:30:00Z'))).toBe('자산원장_내보내기_20261107.zip')
+    expect(instantFilename(new Date('2026-11-06T23:30:00Z'))).toBe('K-ITAM_내보내기_20261107.zip')
   })
 })
 

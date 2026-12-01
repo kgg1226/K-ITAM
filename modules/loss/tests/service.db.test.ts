@@ -18,7 +18,7 @@ afterAll(async () => { await cleanDb(); await prisma.$disconnect() })
 
 /** 사람 하나와 그 사람이 쓰는 노트북 하나. 일반 사용자 ctx 는 그 사람으로 들어온다. */
 async function held() {
-  const p = await createPerson(admin, { email: `p-${Math.random()}@asset-ledger.local`, name: '사용자', orgId: null, jobRoleId: null })
+  const p = await createPerson(admin, { email: `p-${Math.random()}@k-itam.local`, name: '사용자', orgId: null, jobRoleId: null })
   const a = await registerAsset(admin, {
     name: '노트북', serial: null, classId: null, attrs: {}, model: null,
     osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,

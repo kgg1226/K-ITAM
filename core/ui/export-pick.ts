@@ -2,7 +2,7 @@
 // 쪽을 넘는 선택(쪽마다 최대 500)은 주소 길이를 넘을 수 있어 주소에 싣지 않고 **이 창(탭)의 sessionStorage** 에 둔다 —
 // 새로 고쳐도 남고, 다른 창에는 가지 않는다. 자산 id 만 둔다(이름 · 번호 없음). 브라우저에서만 부른다.
 
-const KEY = 'asset-ledger:export-pick'
+const KEY = 'k-itam:export-pick'
 
 /** 내보내기 화면 주소에 붙는 표시 — 이것이 있을 때만 고른 자산을 읽는다(그냥 연 화면에 지난 선택이 끼지 않게) */
 export const EXPORT_PICK_QUERY = { from: 'assets' } as const

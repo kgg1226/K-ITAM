@@ -25,7 +25,7 @@ const su: Ctx = asSuper(SU)
 beforeEach(async () => {
   await cleanDb()
   await prisma.user.upsert({
-    where: { id: SU }, create: { id: SU, name: '처리 시험 최고', email: `${SU}@asset-ledger.local`, role: 'SUPERADMIN' }, update: {},
+    where: { id: SU }, create: { id: SU, name: '처리 시험 최고', email: `${SU}@k-itam.local`, role: 'SUPERADMIN' }, update: {},
   })
 })
 afterAll(async () => {
@@ -42,7 +42,7 @@ async function laptop(name = '노트북') {
 }
 /** 사람이 쓰다가 반납해 초기화 필요가 된 자산 */
 async function wipeRequired(name: string) {
-  const p = await createPerson(admin, { email: `${tag}-${Math.random()}@asset-ledger.local`, name: '사용자', orgId: null, jobRoleId: null })
+  const p = await createPerson(admin, { email: `${tag}-${Math.random()}@k-itam.local`, name: '사용자', orgId: null, jobRoleId: null })
   const a = await laptop(name)
   await runAction(admin, { id: a.id, action: 'ASSIGN', holderId: p.id })
   await runAction(admin, { id: a.id, action: 'RETURN' })

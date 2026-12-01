@@ -16,7 +16,7 @@ const blank = {
 
 async function holderWithAsset(page: Page, roleId: string, tag: string) {
   const person = await page.request.post('/api/directory/people', {
-    data: { email: `e2e-u12e-${tag}@asset-ledger.local`, name: `E2E 직무원 ${tag}`, orgId: null, jobRoleId: roleId },
+    data: { email: `e2e-u12e-${tag}@k-itam.local`, name: `E2E 직무원 ${tag}`, orgId: null, jobRoleId: roleId },
   })
   expect(person.status()).toBe(201)
   const { id: holderId } = (await person.json()) as { id: string }

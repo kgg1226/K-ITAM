@@ -9,7 +9,7 @@ async function withCandidate(page: Page): Promise<string> {
   await page.goto('/ko/admin/users')
   await page.click('button:has-text("권한 부여")')
   const pick = page.locator('.admin__grant select')
-  const personId = await pick.locator('option', { hasText: 'e2e-person-2@asset-ledger.local' }).getAttribute('value')
+  const personId = await pick.locator('option', { hasText: 'e2e-person-2@k-itam.local' }).getAttribute('value')
   await pick.selectOption(personId!)
   await page.click('.admin__grant button:has-text("계정 확인 · 만들기")')
   // 결과 창은 늘 뜬다 — 새로 만들었으면 임시 비밀번호, 이미 있었으면 잇기만 했다는 안내. 값은 읽지 않고 닫는다

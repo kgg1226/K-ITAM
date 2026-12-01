@@ -69,7 +69,7 @@ export function slackKindsOf(notifyChannels: unknown): NotifyKind[] {
  * IP 가 들어 있다. 받아서 거르지 않고 처음부터 받지 않는다. 보내면 Slack 이 개인정보 수탁자가 된다(step-9 Q5).
  */
 export function slackText(kindLabel: string, count: number, inboxUrl: string): string {
-  return `[자산 원장] ${kindLabel} ${count}건 — 알림함에서 확인하세요: ${inboxUrl}`
+  return `[K-ITAM] ${kindLabel} ${count}건 — 알림함에서 확인하세요: ${inboxUrl}`
 }
 
 /**
@@ -77,7 +77,7 @@ export function slackText(kindLabel: string, count: number, inboxUrl: string): s
  * 누른 사람의 이름 · 이메일 · IP 를 받는 자리가 없다. 머리는 알림 글(`slackText`)과 같다.
  */
 export function slackTestText(inboxUrl: string): string {
-  return `[자산 원장] Slack 연결 시험 — 알림함에서 확인하세요: ${inboxUrl}`
+  return `[K-ITAM] Slack 연결 시험 — 알림함에서 확인하세요: ${inboxUrl}`
 }
 
 /**

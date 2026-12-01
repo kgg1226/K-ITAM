@@ -46,7 +46,7 @@ test('조직 화면 — "조직 추가" 로 만들면 그 조직을 고른 채 �
   const roleId = roles.find((r) => r.name === `E2E 조직 직무 ${tag}`)!.id
   for (const [n, jobRoleId] of [[1, roleId], [2, null]] as const) {
     expect((await page.request.post('/api/directory/people', {
-      data: { email: `e2e-u12e-org-${tag}-${n}@asset-ledger.local`, name: `E2E 구성원 ${tag} ${n}`, orgId: team.id, jobRoleId },
+      data: { email: `e2e-u12e-org-${tag}-${n}@k-itam.local`, name: `E2E 구성원 ${tag} ${n}`, orgId: team.id, jobRoleId },
     })).status()).toBe(201)
   }
 
@@ -98,7 +98,7 @@ test('조직장 — "수정" 에서 바로 속한 재직자 가운데 고르면 
   const sub = await org(page, `E2E 장 하위 ${tag}`, team.id)
   const add = async (n: string, orgId: string) => {
     const res = await page.request.post('/api/directory/people', {
-      data: { email: `e2e-u12e-head-${tag}-${n}@asset-ledger.local`, name: `E2E 장 ${tag} ${n}`, orgId, jobRoleId: null },
+      data: { email: `e2e-u12e-head-${tag}-${n}@k-itam.local`, name: `E2E 장 ${tag} ${n}`, orgId, jobRoleId: null },
     })
     expect(res.status()).toBe(201)
     return ((await res.json()) as { id: string }).id
@@ -165,7 +165,7 @@ test('390px — 조직 화면이 옆으로 밀리지 않고, 상세가 조직도
   const top = await org(page, `E2E 좁은 ${tag}`, null)
   // 구성원 표가 그려져야 한다 — 표의 최소 폭이 오른쪽 칸을 밀던 것을 잡는다(빈 표로는 못 잡았다)
   expect((await page.request.post('/api/directory/people', {
-    data: { email: `e2e-u12e-narrow-${tag}@asset-ledger.local`, name: `E2E 좁은 구성원 ${tag}`, orgId: top.id, jobRoleId: null },
+    data: { email: `e2e-u12e-narrow-${tag}@k-itam.local`, name: `E2E 좁은 구성원 ${tag}`, orgId: top.id, jobRoleId: null },
   })).status()).toBe(201)
   await page.goto(`/ko/settings/org?org=${top.id}`)
   const side = page.getByRole('region', { name: '조직 상세' })

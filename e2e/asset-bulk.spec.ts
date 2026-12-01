@@ -30,8 +30,8 @@ test('자산 목록 — 행을 골라 사용자를 한꺼번에 지정하면 건
   const tag = String(Date.now()).slice(-6)
   await ensurePeople(page, 2)
   const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; name: string; email?: string }[]
-  const first = people.find((p) => p.email === 'e2e-person-1@asset-ledger.local')!
-  const second = people.find((p) => p.email === 'e2e-person-2@asset-ledger.local')!
+  const first = people.find((p) => p.email === 'e2e-person-1@k-itam.local')!
+  const second = people.find((p) => p.email === 'e2e-person-2@k-itam.local')!
 
   // 넷 중 하나는 미리 다른 사람이 쓰는 중, 하나는 그 사람 것으로 수리 중 — 둘 다 재고가 아니라 지정이 막혀야 한다.
   // 수리 중인 자산에 할당이 통과하면 초기화 없이 다른 사람에게 넘어간다(리뷰 50 에서 막음, core/domain ACTION_FROM)
@@ -102,7 +102,7 @@ test('상태 변경 — 섞인 상태에서 그 처리를 할 수 있는 자산�
   const tag = String(Date.now()).slice(-6)
   await ensurePeople(page, 1)
   const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; email?: string }[]
-  const holder = people.find((p) => p.email === 'e2e-person-1@asset-ledger.local')!
+  const holder = people.find((p) => p.email === 'e2e-person-1@k-itam.local')!
   // 사용 중 둘 · 재고 하나 — "회수 접수" 는 사용 중에서만 된다
   const used1 = await makeAsset(page, `E2E 일괄 ${tag} 가`)
   const stock = await makeAsset(page, `E2E 일괄 ${tag} 나`)

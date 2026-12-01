@@ -8,7 +8,7 @@ import { allJobs } from '@/core/slots'
 import { log } from '@/core/infra/log'
 import { TIMEZONE, runJob } from './index'
 
-const FLAG = Symbol.for('asset-ledger.scheduler')
+const FLAG = Symbol.for('k-itam.scheduler')
 type Global = typeof globalThis & { [FLAG]?: boolean }
 
 export function startScheduler(): void {

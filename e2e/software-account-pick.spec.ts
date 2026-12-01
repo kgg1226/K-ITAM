@@ -33,7 +33,7 @@ async function crowd(page: Page) {
   for (let n = 1; n <= 23; n++) {
     const inRole = [1, 2, 21, 22].includes(n)
     const p = (await post<{ id: string }>(page, '/api/directory/people', {
-      email: `e2e-page-${tag}-${n}@asset-ledger.local`, name: nameOf(n), orgId: null, jobRoleId: inRole ? jobRoleId : null,
+      email: `e2e-page-${tag}-${n}@k-itam.local`, name: nameOf(n), orgId: null, jobRoleId: inRole ? jobRoleId : null,
     }))!
     await post(page, '/api/account/accounts', {
       softwareId: sw.id, planId: n === 21 ? planB.id : planA.id, personId: p.id, isAdmin: false, consumesSeat: true,

@@ -190,7 +190,7 @@ SELECT pg_try_advisory_xact_lock(hashtext('job:<작업 이름>'));
 | GitHub 제보 저장소(`api.github.com`, 토큰 없음 — 2026-12-01, 13-131 · 리뷰 R-55) | 의견함 미리보기의 "비슷한 묶음" 과 의견 상세의 "묶음 현황" 이 보이지 않을 뿐이다. Git 작업 등록 · 비공개 신고는 브라우저가 GitHub 화면을 여는 것이라 그대로다. 3초를 넘기면 기다리지 않는다 |
 | 사내 CA 인증서 | 만료 30일 전부터 알림. **알려 주는 곳이 아무도 없으므로 우리가 한다.** 공인 인증서를 쓰지 않기로 했다(2026-11-09, step-9 "인증서") |
 
-> **2026-11-23 — 관리자 설정 › 알림 · Slack 에 "시험 발송" 을 둔다**(03-decisions U-22). 같은 웹훅으로 `[자산관리 시스템] 시험 발송 — YYYY-MM-DD HH:mm` 한 줄만 보낸다. 이름 · 이메일 · IP 를 넣지 않는다. 결과(성공 · 실패와 응답 코드)를 화면에 보이고 `change_log`(`SLACK_TEST`)에 남긴다. 채널은 웹훅을 만들 때 Slack 에서 정하므로 화면에서 바꾸지 않는다.
+> **2026-11-23 — 관리자 설정 › 알림 · Slack 에 "시험 발송" 을 둔다**(03-decisions U-22). 같은 웹훅으로 `[K-ITAM] 시험 발송 — YYYY-MM-DD HH:mm`(제품 이름 13-132) 한 줄만 보낸다. 이름 · 이메일 · IP 를 넣지 않는다. 결과(성공 · 실패와 응답 코드)를 화면에 보이고 `change_log`(`SLACK_TEST`)에 남긴다. 채널은 웹훅을 만들 때 Slack 에서 정하므로 화면에서 바꾸지 않는다.
 
 SSO 만 접속 자체를 막는다. 그래서 로컬 최고 관리자 계정을 삭제하지 않고 비활성으로 남긴다.
 
@@ -285,7 +285,7 @@ main 푸시
 | 실행 | 클라우드 작업 환경에서 `next build` + `next start` · 필요 시 Vercel |
 | DB | 같은 환경에 띄운 PostgreSQL 18.6 (운영과 같은 버전). **Vercel 을 쓸 때만** 관리형 DB 하나를 붙인다 — 아래 |
 | 데이터 | **가짜만.** 실제 임직원 이름·이메일·자산 정보를 넣지 않는다 |
-| 접근 | **데모 동안은 보호를 걸지 않는다**(2026-11-07 결정). `asset-ledger-verify.vercel.app` 은 인증 없이 열린다 — Vercel 의 `all_except_custom_domains` 가 프로젝트 도메인을 예외로 두기 때문이고, 그대로 두기로 했다. URL 을 외부에 공유하지 않는 것으로 관리한다. **아래 세 조건이 깨지면 보호를 켠다** |
+| 접근 | **데모 동안은 보호를 걸지 않는다**(2026-11-07 결정). `k-itam-verify.vercel.app` 은 인증 없이 열린다 — Vercel 의 `all_except_custom_domains` 가 프로젝트 도메인을 예외로 두기 때문이고, 그대로 두기로 했다. URL 을 외부에 공유하지 않는 것으로 관리한다. **아래 세 조건이 깨지면 보호를 켠다** |
 | 폐기 | 1단계 검증이 끝나면 환경과 DB 를 지운다 |
 
 **보호를 켜야 하는 세 조건.** 하나라도 걸리면 Vercel 설정의 배포 보호를 `all` 로 올린다.
@@ -328,7 +328,7 @@ Vercel 은 이 작업 환경의 DB 에 닿을 수 없으므로 관리형 DB 가 
 
 **`BETTER_AUTH_URL` 은 실제 배포 도메인과 같아야 한다.** 다르면 로그인이 403 으로 막힌다 — 같은 실수를 로컬에서 한 번 했다(`e2e/helpers.ts` 의 주석).
 
-검증 환경의 값은 **공개 주소 `https://asset-ledger-verify.vercel.app`** 다(2026-11-18). 팀 주소(`asset-ledger-verify-kgg1226s-projects.vercel.app`)는 Vercel 계정 로그인을 요구하므로 쓰지 않는다. 처음에는 팀 주소로 적혀 있어 공개 주소에서 로그인이 막혔다 — 01-structure R-21.
+검증 환경의 값은 **공개 주소 `https://k-itam-verify.vercel.app`** 다(2026-12-01, 13-132 — 기획이 Vercel 프로젝트 이름 · 주소 · `BETTER_AUTH_URL` 을 바꾸고 재배포했다). 팀 주소(`…-kgg1226s-projects.vercel.app`)는 Vercel 계정 로그인을 요구하므로 쓰지 않는다. **예전 주소 `asset-ledger-verify.vercel.app` 은 프로젝트에 붙여 두고 새 주소로 넘긴다 — 떼지 않는다**(`vercel.json` 의 `redirects` — 그 호스트로 온 요청을 `https://k-itam-verify.vercel.app/:path*` 로 308). 떼면 그 vercel.app 이름을 남이 다시 잡아 예전 링크가 남의 사이트로 갈 수 있다. 대시보드의 도메인 Redirect 는 "다른 프로젝트에서 쓰는 중" 으로 막혀 코드로 넘긴다. 처음에는 팀 주소로 적혀 있어 공개 주소에서 로그인이 막혔다 — 01-structure R-21.
 
 **검증 범위 밖인 것**
 

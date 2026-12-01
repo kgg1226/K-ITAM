@@ -25,7 +25,7 @@ async function world(page: Page) {
   // 시험마다 조직 하나 — 임직원 목록을 그 조직으로 좁혀 쌓인 줄 수와 상관없이 찾는다
   const org = await post(page, '/api/directory/orgs', { parentId: null, name: `E2E 연결 소속 ${t}` })
   const person = await post(page, '/api/directory/people', {
-    email: `e2e-u12k-${t}@asset-ledger.local`, name, orgId: org.id, jobRoleId: null,
+    email: `e2e-u12k-${t}@k-itam.local`, name, orgId: org.id, jobRoleId: null,
   })
   const asset = await post(page, '/api/lifecycle/assets', { name: `E2E 연결 자산 ${t}`, classId: null, ...blank })
   const assigned = await page.request.post(`/api/lifecycle/assets/${asset.id}/action`, { data: { action: 'ASSIGN', holderId: person.id } })
@@ -84,7 +84,7 @@ test('수행자 — 변경 이력의 수행자 이름을 누르면 그 계정에
   const mine = people.find((p) => p.email?.toLowerCase() === ADMIN.email.toLowerCase())!
   // 이 시험 계정이 한 일 하나 — 임직원 만들기가 변경 이력에 "생성" 으로 남는다
   const t = String(Date.now()).slice(-6)
-  const made = await post(page, '/api/directory/people', { email: `e2e-u12k-actor-${t}@asset-ledger.local`, name: `E2E 수행 ${t}`, orgId: null, jobRoleId: null })
+  const made = await post(page, '/api/directory/people', { email: `e2e-u12k-actor-${t}@k-itam.local`, name: `E2E 수행 ${t}`, orgId: null, jobRoleId: null })
   await page.goto('/ko/settings/changes?entity=person')
   const row = page.getByRole('row', { name: new RegExp(`E2E 수행 ${t}`) })
   // 수행자 칸(둘째 칸)의 글자는 계정 표시(이름 · 메일)라 사람 이름과 다를 수 있다 — 칸으로 찾는다
@@ -98,7 +98,7 @@ test('소속 인원 — 조직 상세의 구성원 n명은 그 조직(하위 포
   const t = String(Date.now()).slice(-6)
   const org = await post(page, '/api/directory/orgs', { parentId: null, name: `E2E 연결 조직 ${t}` })
   const child = await post(page, '/api/directory/orgs', { parentId: org.id, name: `E2E 연결 하위 ${t}` })
-  const person = await post(page, '/api/directory/people', { email: `e2e-u12k-org-${t}@asset-ledger.local`, name: `E2E 소속 ${t}`, orgId: child.id, jobRoleId: null })
+  const person = await post(page, '/api/directory/people', { email: `e2e-u12k-org-${t}@k-itam.local`, name: `E2E 소속 ${t}`, orgId: child.id, jobRoleId: null })
   await page.goto(`/ko/settings/org?org=${org.id}`)
   await page.locator('.org-head__stats').getByRole('link', { name: '1명' }).click()
   await expect(page).toHaveURL(new RegExp(`/ko/people\\?orgId=${org.id}&status=CURRENT$`))

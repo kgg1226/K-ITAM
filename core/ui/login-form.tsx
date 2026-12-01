@@ -43,7 +43,7 @@ export function LoginForm({ companyName }: { companyName: string }) {
 
   return (
     <main className="login">
-      <h1>자산관리 시스템</h1>
+      <h1>K-ITAM</h1>
       {companyName && <p className="login__company">{companyName}</p>}
       <form onSubmit={submit}>
         <label htmlFor="email">아이디</label>

@@ -12,7 +12,7 @@ describe('가입 — 계정은 가입으로 생기지 않는다', () => {
     process.env.BETTER_AUTH_SECRET ??= 'sign-up-guard-not-a-secret-0123456789'
     const { auth } = await import('@/lib/auth')
     const tried = await auth.api
-      .signUpEmail({ body: { email: 'sign-up-guard@asset-ledger.local', password: 'guard-password-123456', name: '가드' } })
+      .signUpEmail({ body: { email: 'sign-up-guard@k-itam.local', password: 'guard-password-123456', name: '가드' } })
       .then(() => 'created', (e: { status?: string; statusCode?: number }) => e.status ?? String(e.statusCode))
     expect(tried).toBe('BAD_REQUEST')
   })

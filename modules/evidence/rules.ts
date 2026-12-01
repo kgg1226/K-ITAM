@@ -214,7 +214,7 @@ export function manifestText(input: {
 }): string {
   const { from, to } = periodRange(input.period)
   const lines = [
-    '자산 원장 월간 내보내기 (ISMS-P 증적)',
+    'K-ITAM 월간 내보내기 (ISMS-P 증적)',
     `기간: ${input.period} (${kstStamp(from)} ~ ${kstStamp(to)} 전, KST)`,
     `만든 시각: ${kstStamp(input.generatedAt)} KST`,
     `만든 길: ${input.origin}`,
@@ -261,9 +261,9 @@ export const INSTANT_FILES = {
 /** 대상 하나의 행 상한 — 넘으면 만들지 않는다(몰래 자르지 않는다). 예전 변경 이력 CSV 의 상한과 같은 수 */
 export const INSTANT_ROW_LIMIT = 50_000
 
-/** 묶음 이름 — `자산원장_내보내기_YYYYMMDD.zip`(한국 날짜) */
+/** 묶음 이름 — `K-ITAM_내보내기_YYYYMMDD.zip`(한국 날짜) */
 export function instantFilename(now: Date): string {
-  return `자산원장_내보내기_${kstToday(now).replaceAll('-', '')}.zip`
+  return `K-ITAM_내보내기_${kstToday(now).replaceAll('-', '')}.zip`
 }
 
 /** 기간 — 한국 날짜 ISO(`2026-11-01`). 끝일 하루 전부를 넣는다(`kstDayRange`) */
@@ -477,7 +477,7 @@ export function instantManifestText(input: {
   files: { name: string; rows: number; sha256: string }[]
 }): string {
   const lines = [
-    '자산 원장 즉시 내보내기',
+    'K-ITAM 즉시 내보내기',
     `만든 시각: ${kstStamp(input.generatedAt)} KST`,
     `대상: ${input.targets}`,
     ...(input.period ? [`기간: ${periodText(input.period)} (한국 날짜, 변경 이력 · 로그인 이력 · 비용에 적용)`] : []),
