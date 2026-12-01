@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "asset-ledger-verify.vercel.app" }],
+      "destination": "https://k-itam-verify.vercel.app/:path*",
+      "statusCode": 308
+    }
+  ]
+}

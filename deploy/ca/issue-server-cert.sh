@@ -16,7 +16,7 @@ umask 077
 mkdir -p "$out"
 
 openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$out/server.key"
-openssl req -new -key "$out/server.key" -subj "/O=asset-ledger/CN=$name" -out "$out/server.csr"
+openssl req -new -key "$out/server.key" -subj "/O=K-ITAM/CN=$name" -out "$out/server.csr"
 
 ext=$(mktemp)
 trap 'rm -f "$ext" "$out/server.csr"' EXIT

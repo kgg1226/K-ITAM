@@ -190,7 +190,7 @@ test('즉시 내보내기 — 자산 목록에서 고른 자산을 들고 와 �
 
   // ── 내려받기는 이 창의 메모리에서 — 서버에 다시 묻지 않는다 ──
   const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '내려받기' }).click()])
-  expect(download.suggestedFilename()).toMatch(/^자산원장_내보내기_\d{8}\.zip$/)
+  expect(download.suggestedFilename()).toMatch(/^K-ITAM_내보내기_\d{8}\.zip$/)
   const zip = await readFile((await download.path())!)
   expect(zipNames(zip)).toEqual(['자산 목록.csv', '목록.txt'])
   const csv = zipText(zip, '자산 목록.csv')

@@ -24,7 +24,7 @@ if [ -z "$url" ]; then
 fi
 
 # JSON 문자열로 옮긴다 — 역슬래시·따옴표·줄바꿈만 다루면 된다(글은 우리가 만든 한 줄이다).
-esc=$(printf '%s' "[asset-ledger · $host] $msg" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr '\n' ' ')
+esc=$(printf '%s' "[K-ITAM · $host] $msg" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr '\n' ' ')
 curl -fsS --max-time 10 -X POST -H 'content-type: application/json' \
   --data "{\"text\":\"$esc\"}" "$url" > /dev/null \
   || { echo "[경보] Slack 으로 보내지 못했다" >&2; exit 1; }

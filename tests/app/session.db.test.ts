@@ -10,7 +10,7 @@ import { SESSION_IDLE_SEC, SESSION_MAX_MS, SESSION_TOUCH_SEC } from '@/core/doma
 // user 는 cleanDb 가 지우지 않으므로(시드 계정을 남긴다) 끝에서 직접 지운다.
 const tag = `sess-${Date.now().toString(36)}`
 const USER = `${tag}-u`
-const EMAIL = `${tag}-u@asset-ledger.local`
+const EMAIL = `${tag}-u@k-itam.local`
 const PASSWORD = 'session-password-123456'
 const MIN = 60_000
 

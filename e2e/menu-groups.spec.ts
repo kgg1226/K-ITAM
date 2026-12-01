@@ -41,7 +41,7 @@ test('상세 화면 — 탭 줄 없이 사이드바는 묶음 줄, 상단 경로
   // 빈 DB 를 전제하지 않는다 — 시험이 쓸 임직원 한 명을 만든다(이름 · 이메일은 시험용)
   const t = Date.now().toString(36)
   const made = await page.request.post('/api/directory/people', {
-    data: { email: `e2e-r50-${t}@asset-ledger.local`, name: `E2E 묶음 ${t}`, orgId: null, jobRoleId: null },
+    data: { email: `e2e-r50-${t}@k-itam.local`, name: `E2E 묶음 ${t}`, orgId: null, jobRoleId: null },
   })
   expect(made.status()).toBe(201)
   await page.goto('/ko/people')

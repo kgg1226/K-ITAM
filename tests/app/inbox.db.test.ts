@@ -34,7 +34,7 @@ async function makeUsers() {
   for (const [userId, name, role] of rows) {
     await prisma.user.upsert({
       where: { id: userId },
-      create: { id: userId, name, email: `${userId}@asset-ledger.local`, role },
+      create: { id: userId, name, email: `${userId}@k-itam.local`, role },
       update: { role },
     })
   }
@@ -157,7 +157,7 @@ describe('받는 계정 정하기 — 시스템 운영자만, 볼 권한이 있�
     expect(ipRow.need).toBe('접속 보안 수정')
     expect(ipRow.candidates.map((c) => c.userId)).not.toContain(AD)
     // 계정은 "이름 (이메일)" 로 보인다 — 수행자 표시와 같다
-    expect(lostRow.candidates.find((c) => c.userId === AD)!.label).toBe(`담당 시험 하나 (${AD}@asset-ledger.local)`)
+    expect(lostRow.candidates.find((c) => c.userId === AD)!.label).toBe(`담당 시험 하나 (${AD}@k-itam.local)`)
   })
 })
 
@@ -270,7 +270,7 @@ describe('Slack — 종류 · 건수 · 알림함 주소만(5-2)', () => {
     const sent: string[] = []
     const r = await flushNotifications(new Date(Date.now() + 1_000), async (text) => { sent.push(text) })
     expect(r.sent).toBe(3)
-    expect(sent).toEqual([`[자산 원장] 분실 신고 2건 — 알림함에서 확인하세요: ${inboxUrl()}`])
+    expect(sent).toEqual([`[K-ITAM] 분실 신고 2건 — 알림함에서 확인하세요: ${inboxUrl()}`])
     // 자산 이름 · IP · 사람 이름이 하나도 가지 않는다
     for (const secret of ['맥북', 'A-0007', '203.0.113.7', '택시', '홍길동']) {
       expect(sent.join('\n'), secret).not.toContain(secret)
@@ -326,8 +326,8 @@ describe('웹훅으로 실제로 보낸다 — 본문은 {"text": …} 하나', 
 
   it('JSON 의 text 하나로 보낸다', async () => {
     process.env.SLACK_WEBHOOK_URL = url
-    await postSlack('[자산 원장] 분실 신고 1건')
-    expect(got.at(-1)).toEqual({ body: JSON.stringify({ text: '[자산 원장] 분실 신고 1건' }), type: 'application/json' })
+    await postSlack('[K-ITAM] 분실 신고 1건')
+    expect(got.at(-1)).toEqual({ body: JSON.stringify({ text: '[K-ITAM] 분실 신고 1건' }), type: 'application/json' })
   })
 
   it('실패 글에 웹훅 주소를 담지 않는다 — 주소는 비밀이다', async () => {
