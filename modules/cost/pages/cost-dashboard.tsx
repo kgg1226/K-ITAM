@@ -9,7 +9,7 @@ import { filterSentence, passes, pickMany, type QueryValue } from '@/core/domain
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
 import { orNotFound } from '@/core/http/page-guard'
-import { dayClass, dayText, kstToday } from '@/core/domain/day'
+import { RENEW_SOON_DAYS, dayClass, daysLeftText, kstToday } from '@/core/domain/day'
 import { monthOf } from '../rules'
 import { getCostSummary, listAccruals, listContracts, listRenewals } from '../service'
 import type { ContractCycle } from '../dto'
@@ -51,7 +51,7 @@ export default async function CostDashboardPage(props: {
 
   const [summary, renewals, accruals, contracts] = await orNotFound(Promise.all([
     getCostSummary(ctx, { from, to, cycles }),
-    listRenewals(ctx, 60),
+    listRenewals(ctx, RENEW_SOON_DAYS),
     listAccruals(ctx, { from, to }),
     listContracts(ctx, {}),
   ]))
@@ -309,7 +309,7 @@ export default async function CostDashboardPage(props: {
               <li key={r.contractId}>
                 <Link href={contractHref(locale, r.contractId)}>{r.name}</Link>
                 <span className={`dday ${r.overdue ? 'd3' : dayClass(r.days)}`}>
-                  {r.overdue ? `${ko.overdue} ${-r.days}${ko.daysUnit}` : dayText(r.days)}
+                  {daysLeftText(ko.dayEvent.renew, r.days)}
                 </span>
                 <span className="costs__renew-on">{showDate(r.on)}</span>
               </li>

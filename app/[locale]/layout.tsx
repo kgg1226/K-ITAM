@@ -7,6 +7,7 @@ import { myAccount } from '@/core/app/account/names'
 import { ROLE_LABEL } from '@/core/locales/ko'
 import { SidebarNav } from '@/core/ui/sidebar-nav'
 import { TopBar } from '@/core/ui/top-bar'
+import { Panels } from '@/core/ui/panels'
 
 /** 화면 왼쪽 위의 이름. 저장소 · 코드의 이름(asset-ledger, 자산 원장)은 그대로 둔다(03-decisions U-4). */
 const SERVICE_NAME = '자산관리 시스템'
@@ -54,6 +55,8 @@ export default async function LocaleLayout(props: LayoutProps<'/[locale]'>) {
           bell={bell}
           me={{ name: me?.name || me?.email || '', email: me?.email ?? '', roleLabel }}
           profileMenu={profileMenuOf(ctx)}
+          // 머리 자리의 조각(04-architecture `top.actions`) — 의견 보내기(리뷰 R-46). 서버에서 그려 넘긴다
+          actions={<Panels ctx={ctx} place="top.actions" locale={locale} />}
         />
         <main>
           {props.children}

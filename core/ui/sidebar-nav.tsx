@@ -18,8 +18,9 @@ export function SidebarNav({
   const here = currentRoot(stripLocale(usePathname() ?? '/'), matches)
   return (
     <nav aria-label="주 메뉴" className="side__nav">
-      {sections.map((s) => (
-        <div key={s.label ?? 'top'} className="nav__section">
+      {sections.map((s, n) => (
+        // 머리 없는 아래 칸(조직 · 분류 · 기록, 리뷰 R-50)은 머리 대신 띄움으로 위 묶음과 가른다(그림 U8)
+        <div key={s.label ?? `top-${n}`} className={!s.label && n > 0 ? 'nav__section nav__section--apart' : 'nav__section'}>
           {s.label && <p className="nav__head">{s.label}</p>}
           {s.items.map((i) => (
             <a

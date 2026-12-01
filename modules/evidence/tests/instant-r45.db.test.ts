@@ -1,0 +1,191 @@
+// 즉시 내보내기 — 소프트웨어 · 원장 사용자 · 비용(03-decisions 13-62 · 13-107 ~ 13-110, 리뷰 R-45). DB 를 쓰는 시험이다.
+// 시험은 층 검사의 예외라 모듈의 service 와 표를 직접 써서 밑자료를 만든다.
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { prisma } from '@/core/infra/db'
+import { cleanDb } from '@/tests/db/clean'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { Forbidden, Invalid } from '@/core/domain/errors'
+import { parseCsv } from '@/core/domain/csv/parse'
+import { kstToday } from '@/core/domain/day'
+import { registerAsset } from '@/modules/lifecycle/service'
+import { createPerson } from '@/modules/directory/service'
+import { adjustAccrual, createContract, getHardwareCard, getSoftwareCard, listAccruals } from '@/modules/cost/service'
+import { createInstantExport, getInstantExport } from '../service'
+import { OLD_ADMIN, asCtx, asSuper } from '@/tests/ctx'
+
+const tag = `r45-${Date.now().toString(36)}`
+const admin: Ctx = asCtx(`${tag}-ad`, OLD_ADMIN)
+const su: Ctx = asSuper(`${tag}-su`)
+const base = { vendor: null, renewDate: null, currency: 'KRW', cycle: 'ANNUAL' as const, autoRenew: false }
+
+beforeEach(async () => {
+  await cleanDb()
+  await prisma.user.deleteMany({ where: { id: { startsWith: tag } } })
+})
+afterAll(async () => {
+  await cleanDb()
+  await prisma.user.deleteMany({ where: { id: { startsWith: tag } } })
+  await prisma.$disconnect()
+})
+
+/** zip 을 끝머리에서 거꾸로 읽는다(instant.db.test.ts 와 같은 방법 — 쓰는 코드와 다른 길) */
+function unzip(z: Uint8Array): Map<string, string> {
+  const v = new DataView(z.buffer, z.byteOffset, z.byteLength)
+  const end = z.length - 22
+  let p = v.getUint32(end + 16, true)
+  const out = new Map<string, string>()
+  for (let i = 0; i < v.getUint16(end + 10, true); i++) {
+    const size = v.getUint32(p + 24, true)
+    const nameLen = v.getUint16(p + 28, true)
+    const local = v.getUint32(p + 42, true)
+    const name = new TextDecoder().decode(z.subarray(p + 46, p + 46 + nameLen))
+    const at = local + 30 + v.getUint16(local + 26, true)
+    out.set(name, new TextDecoder('utf-8', { ignoreBOM: true }).decode(z.subarray(at, at + size)))
+    p += 46 + nameLen
+  }
+  return out
+}
+function rowsOf(text: string): { head: string[]; rows: Record<string, string>[] } {
+  const [head, ...rest] = parseCsv(text)
+  return { head: head!, rows: rest.map((r) => Object.fromEntries(head!.map((h, i) => [h, r[i] ?? '']))) }
+}
+const thisMonth = () => ({ from: `${kstToday().slice(0, 8)}01`, to: kstToday() })
+const file = async (ctx: Ctx, target: string, name: string, extra: Record<string, unknown> = {}) =>
+  rowsOf(unzip((await createInstantExport(ctx, { targets: [target], mask: false, ...extra })).bytes).get(name)!)
+
+describe('소프트웨어 — 플랜마다 한 줄(13-109)', () => {
+  async function world() {
+    const manager = await createPerson(admin, { email: 'jiwon@example.com', name: '김지원', orgId: null, jobRoleId: null })
+    const slack = await prisma.software.create({ data: { name: 'Slack', type: 'SAAS', managerId: manager.id } })
+    const pro = await prisma.licensePlan.create({ data: { softwareId: slack.id, name: 'Pro', seatTotal: 5, order: 0 } })
+    const viewer = await prisma.licensePlan.create({ data: { softwareId: slack.id, name: 'Viewer', seatTotal: null, order: 1 } })
+    const people = await Promise.all(['a', 'b', 'c'].map((x) =>
+      createPerson(admin, { email: `user-${x}@example.com`, name: `사람 ${x}`, orgId: null, jobRoleId: null })))
+    for (const [i, [planId, seat]] of ([[pro.id, true], [pro.id, true], [viewer.id, false]] as const).entries()) {
+      await prisma.softwareAccount.create({ data: { softwareId: slack.id, planId, personId: people[i]!.id, consumesSeat: seat } })
+    }
+    await prisma.software.create({ data: { name: '사내 위키', type: 'INTERNAL' } })
+    // Pro 플랜만 덮는 계약 — 플랜별 갱신일(03-flows 13). 소프트웨어 전체 계약이 없으니 Viewer 는 비어 있다
+    await createContract(admin, {
+      ...base, name: 'Slack Pro 연간', amount: '1200000', startDate: '2026-01-01', endDate: '2026-12-31', softwareIds: [slack.id],
+      planIds: { [slack.id]: pro.id },
+    } as Parameters<typeof createContract>[1])
+    return { slack, pro, viewer }
+  }
+
+  it('플랜마다 한 줄 · 플랜 없는 소프트웨어는 플랜 칸이 빈 한 줄 · 좌석 "사용 / 상한"(상한 없으면 무제한) · 관리 책임자', async () => {
+    await world()
+    const { head, rows } = await file(admin, 'software', '소프트웨어.csv')
+    expect(head).toEqual(['소프트웨어', '종류', '플랜', '좌석', '이용자', '갱신일', '관리 책임자'])
+    expect(rows.map((r) => [r['소프트웨어'], r['종류'], r['플랜'], r['좌석'], r['이용자'], r['관리 책임자']])).toEqual([
+      ['Slack', 'SaaS', 'Pro', '2 / 5', '2', '김지원'],
+      ['Slack', 'SaaS', 'Viewer', '0 / 무제한', '1', '김지원'],
+      ['사내 위키', '내부 시스템', '', '', '', ''],
+    ])
+  })
+
+  it('갱신일은 비용의 칸 — cost 조회가 없으면 칸째 빠진다 · 가림을 켜면 관리 책임자 이름을 가린다', async () => {
+    await world()
+    const noCost = asCtx(`${tag}-nocost`, { ...OLD_ADMIN, cost: 0 })
+    const { head } = await file(noCost, 'software', '소프트웨어.csv')
+    expect(head).not.toContain('갱신일')
+    const masked = rowsOf(unzip((await createInstantExport(admin, { targets: ['software'], mask: true })).bytes).get('소프트웨어.csv')!)
+    expect(masked.rows[0]!['관리 책임자']).toBe('김*원')
+  })
+
+  it('소프트웨어가 하나도 없어도 칸 머리는 같다 — 갱신일 칸은 권한만 보고 정한다', async () => {
+    const { head, rows } = await file(admin, 'software', '소프트웨어.csv')
+    expect(rows).toEqual([])
+    expect(head).toContain('갱신일')
+  })
+
+  it('software 조회가 없으면 잠기고 api 로도 막힌다', async () => {
+    const noSoftware = asCtx(`${tag}-nosw`, { ...OLD_ADMIN, software: 0 })
+    expect((await getInstantExport(noSoftware)).targets.find((t) => t.key === 'software')).toMatchObject({ available: false })
+    await expect(createInstantExport(noSoftware, { targets: ['software'], mask: true })).rejects.toThrow(Forbidden)
+  })
+})
+
+describe('원장 사용자 — 최고 관리자만(13-110)', () => {
+  async function users() {
+    await prisma.user.create({ data: { id: `${tag}-su`, name: '최고관', email: 'root@example.com', role: 'SUPERADMIN' } })
+    await prisma.user.create({ data: { id: `${tag}-a`, name: '박관리', email: 'park@example.com', role: 'USER' } })
+    await prisma.user.create({ data: { id: `${tag}-b`, name: '이산', email: 'san@example.com', role: 'USER' } })
+    const g = await prisma.permGroup.create({ data: { name: '자산 담당' } })
+    await prisma.userPermGroup.create({ data: { userId: `${tag}-a`, groupId: g.id } })
+    await prisma.loginLock.create({ data: { userId: `${tag}-b`, reason: 'PERSON_LEFT' } })
+    await prisma.loginLog.create({ data: { userId: `${tag}-a`, ip: '10.0.0.1', result: 'SUCCESS', at: new Date('2026-11-20T01:00:00Z') } })
+    await prisma.loginLog.create({ data: { userId: `${tag}-a`, ip: '10.0.0.1', result: 'FAIL', at: new Date('2026-11-25T01:00:00Z') } })
+  }
+
+  it('최고 관리자가 아니면 "최고 관리자만" 으로 잠기고 api 로도 막힌다 — 기록도 없다', async () => {
+    const form = await getInstantExport(admin)
+    expect(form.targets.find((t) => t.key === 'users')).toMatchObject({ available: false, note: '최고 관리자만' })
+    await expect(createInstantExport(admin, { targets: ['users'], mask: true })).rejects.toThrow(Forbidden)
+    expect(await prisma.changeLog.count({ where: { type: 'EXPORT_GENERATED' } })).toBe(0)
+  })
+
+  it('최고 관리자가 먼저 · 권한 그룹 · 상태 · 마지막 로그인은 성공한 로그인만(KST) · 가림을 켜면 이메일 · 이름을 가린다', async () => {
+    await users()
+    const total = await prisma.user.count()
+    expect((await getInstantExport(su)).targets.find((t) => t.key === 'users')).toMatchObject({ available: true, note: `${total}명` })
+    const { head, rows: all } = await file(su, 'users', '원장 사용자.csv')
+    expect(head).toEqual(['로그인 계정', '이름', '사용자 종류', '권한 그룹', '상태', '마지막 로그인', '만든 날'])
+    expect(all).toHaveLength(total)
+    // 최고 관리자가 먼저 — 다른 시험 · 시드가 남긴 계정은 빼고 이 시험의 셋을 본다
+    const supersFirst = all.findIndex((r) => r['사용자 종류'] !== '최고 관리자')
+    expect(all.slice(supersFirst).every((r) => r['사용자 종류'] === '일반 사용자')).toBe(true)
+    const rows = all.filter((r) => r['로그인 계정'].endsWith('@example.com'))
+    expect(rows.map((r) => [r['로그인 계정'], r['사용자 종류'], r['권한 그룹'], r['상태'], r['마지막 로그인']])).toEqual([
+      ['root@example.com', '최고 관리자', '', '사용 중', ''],
+      ['park@example.com', '일반 사용자', '자산 담당', '사용 중', '2026-11-20 10:00'],
+      ['san@example.com', '일반 사용자', '', '퇴사 · 로그인 막음', ''],
+    ])
+    const masked = rowsOf(unzip((await createInstantExport(su, { targets: ['users'], mask: true })).bytes).get('원장 사용자.csv')!)
+    expect(masked.rows.find((r) => r['로그인 계정'] === 'par***@example.com')).toMatchObject({ '이름': '박*리' })
+    expect(masked.rows.some((r) => r['로그인 계정'] === 'park@example.com' || r['이름'] === '박관리')).toBe(false)
+  })
+})
+
+describe('비용 — 계약마다 한 줄 · 기간 합(13-108)', () => {
+  it('기간이 이번 달 하나면 기간 합의 합계 = 소프트웨어 월 환산 + 월 임대 · 유지보수 · 일회성은 월 환산 · 기간 합이 빈 칸', async () => {
+    const start = `${kstToday().slice(0, 8)}01`
+    const sw = await prisma.software.create({ data: { name: 'Notion', type: 'SAAS' } })
+    await createContract(admin, { ...base, name: 'Notion 연간', amount: '3360000', startDate: start, endDate: '2099-12-31', months: 12, softwareIds: [sw.id] } as Parameters<typeof createContract>[1])
+    const a = await registerAsset(admin, {
+      name: '복합기', serial: null, classId: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
+    })
+    await createContract(admin, { ...base, cycle: 'MONTHLY', name: '복합기 임대', amount: '50000', startDate: start, endDate: '2099-12-31', months: 12, assetIds: [a.id] } as Parameters<typeof createContract>[1])
+    await createContract(admin, { ...base, cycle: 'ONETIME', name: '설치비', amount: '900000', startDate: start, endDate: kstToday(), softwareIds: [sw.id] } as Parameters<typeof createContract>[1])
+
+    const { head, rows } = await file(admin, 'costs', '비용.csv', { period: thisMonth() })
+    expect(head).toEqual(['계약', '대상', '계약 기간', '금액', '계약 개월 수', '월 환산', '기간 합', '일회성'])
+    expect(rows.map((r) => [r['계약'], r['월 환산'], r['기간 합'], r['일회성']])).toEqual([
+      ['Notion 연간', '280000', '280000', '아니오'],
+      ['복합기 임대', '50000', '50000', '아니오'],
+      ['설치비', '', '', '예'],
+    ])
+    const sum = rows.reduce((s, r) => s + Number(r['기간 합'] || 0), 0)
+    const card = await getSoftwareCard(admin, kstToday())
+    const hw = await getHardwareCard(admin, kstToday())
+    expect(sum).toBe(Number(card.totalKrw) + Number(hw.leaseKrw))
+  })
+
+  it('손 보정한 달은 보정값 · 여러 달이면 기간 합은 달마다의 합 · 기간 밖에만 걸친 계약은 없다', async () => {
+    const sw = await prisma.software.create({ data: { name: 'Zoom', type: 'SAAS' } })
+    const { id } = await createContract(admin, { ...base, name: 'Zoom 연간', amount: '1200000', startDate: '2026-01-01', endDate: '2026-12-31', softwareIds: [sw.id] })
+    const row = (await listAccruals(admin, { contractId: id })).find((x) => x.period === '2026-03')!
+    await adjustAccrual(admin, { id: row.id, amountKrw: '0', note: '무상 달' })
+    const old = await prisma.software.create({ data: { name: '옛 도구', type: 'SAAS' } })
+    await createContract(admin, { ...base, name: '지난해 계약', amount: '1200000', startDate: '2025-01-01', endDate: '2025-12-31', softwareIds: [old.id] })
+    const { rows } = await file(admin, 'costs', '비용.csv', { period: { from: '2026-02-01', to: '2026-04-30' } })
+    expect(rows.map((r) => [r['계약'], r['기간 합']])).toEqual([['Zoom 연간', '200000']])
+  })
+
+  it('cost 조회가 없으면 잠기고 api 로도 막힌다 · 기간이 없으면 만들지 않는다', async () => {
+    const noCost = asCtx(`${tag}-nc`, { ...OLD_ADMIN, cost: 0 })
+    expect((await getInstantExport(noCost)).targets.find((t) => t.key === 'costs')).toMatchObject({ available: false, note: '볼 권한 없음' })
+    await expect(createInstantExport(noCost, { targets: ['costs'], period: thisMonth(), mask: true })).rejects.toThrow(Forbidden)
+    await expect(createInstantExport(admin, { targets: ['costs'], mask: true })).rejects.toThrow(Invalid)
+  })
+})
