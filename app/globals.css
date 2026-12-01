@@ -2440,10 +2440,12 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 /* 자산 상세 머리 줄 "사용자 {이름} · 관리 책임자 …"(리뷰 R-53) — 가운뎃점은 보이기만 한다(읽지 않음) */
 .mgr-head__sep { color: var(--tx3); }
 /* 사람 이름 옆 보조 글 "조직 · 직책"(03-decisions 13-99 · 리뷰 R-54) — 이름보다 흐리고 작게. 고르기 줄 안에서는 이름 뒤에 띄어 둔다 */
-.person-sub { margin-left: 6px; font-size: 12px; color: var(--tx3); }
+.person-sub { margin-left: 6px; font-size: 12px; font-weight: 400; color: var(--tx3); }
 .person-sub a { color: inherit; }
 /* 표 칸(한 줄 말줄임) 안에서는 이름 아래 둘째 줄 — 옆에 붙이면 보조 글이 먼저 잘린다(관리 책임자 열의 이관 대기와 같은 자리) */
-td .person-sub { display: block; margin-left: 0; overflow: hidden; text-overflow: ellipsis; }
+td .person-sub, th .person-sub { display: block; margin-left: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 행 머리(th)의 이름 링크 색이 보조 글의 조직 링크까지 덮지 않게(조직 상세 구성원, 리뷰 R-57) */
+.org-members__table tbody th .person-sub a { color: inherit; }
 /* 관리 책임자 머리는 flex 의 gap 이 띄운다 — "(조직)" 자리의 보조 글(리뷰 R-57)이 두 번 띄워지지 않게. 소프트웨어 현황의 작은 줄보다 커지지 않게 */
 .mgr-head > .person-sub { margin-left: 0; }
 .software__sub .person-sub { font-size: inherit; }
