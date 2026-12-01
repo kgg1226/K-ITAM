@@ -76,6 +76,8 @@ export const ko = {
   detailCia: '보안 등급',
   detailEvents: '변경 이력',
   ciaSource: { INHERITED: '직무에서 물려받음', MANUAL: '직접 지정' } as Record<string, string>,
+  /** 자산 이력의 출처(asset_event.source) — 06-glossary "문자열 칸의 값"(리뷰 R-44). 모르는 값은 그대로 */
+  eventSource: { ui: '화면', csv: 'CSV 가져오기', api: 'API', system: '시스템' } as Record<string, string>,
   /** 등급 출처 — 물려준 직무 이름이 보일 때(리뷰 R-33) */
   ciaFromJob: (job: string) => `직무 ${job}에서 물려받음`,
   /** 등급 출처 — 물려준 직무가 없는 INHERITED(새 자산 · 초기화를 마친 재고 · 직무 없는 사람에게 할당) */

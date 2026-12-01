@@ -152,7 +152,9 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
 
   // 바꾼 것은 변경 이력에 남는다 — 받는 계정은 종류마다, Slack 발송은 설정 한 줄
   await page.goto('/ko/settings/changes?entity=notification_receiver')
-  const logRow = page.locator('.changes__table tbody tr').filter({ has: page.locator('.changes__work', { hasText: /^받는 계정 정하기$/ }) }).filter({ hasText: '분실 신고' })
+  // 작업명은 "수정", 고유한 말 "받는 계정 정하기" 는 내용 맨 앞(03-decisions 13-100)
+  const logRow = page.locator('.changes__table tbody tr').filter({ has: page.locator('.changes__work', { hasText: /^수정$/ }) })
+    .filter({ has: page.locator('.changes__what', { hasText: /^받는 계정 정하기$/ }) }).filter({ hasText: '분실 신고' })
   await expect(logRow.first()).toContainText('알림 받는 계정')
   await page.goto('/ko/settings/changes?entity=app_setting')
   await expect(page.locator('.changes__table tbody tr').filter({ hasText: 'Slack 발송 — 분실 신고 끔' }).first()).toBeVisible()
