@@ -1,0 +1,65 @@
+import { expect, test, type Page } from '@playwright/test'
+import { watchErrors } from './helpers'
+
+/**
+ * 같은 이름의 사람 가르기 — 직책 · "조직 · 직책"(03-decisions 13-99, 리뷰 R-54).
+ *
+ * - 임직원 추가 칸에 "직책"(자유 입력, 비워도 됨) — 목록 열 "직책", 상세 머리에 직책.
+ * - **사람을 고르는 칸은 늘** "이름 (조직 · 직책)" — 자산 할당의 사용자 고르기에서 두 "김지원" 이 갈린다.
+ * - 전체 검색의 사람 줄 보조 글은 "조직 · 직책"(예전 "조직 · 직무").
+ * - 같은 이름일 때만 붙이는 자리는 05-questions §37 R54-3 의 답 뒤에 더한다.
+ */
+async function post(page: Page, url: string, data: unknown): Promise<{ id: string }> {
+  const res = await page.request.post(url, { data })
+  expect(res.status(), `${url} ${await res.text()}`).toBe(201)
+  return (await res.json()) as { id: string }
+}
+
+test('두 "김지원" — 고르기 칸 · 목록 열 · 상세 머리 · 전체 검색이 "조직 · 직책" 으로 가른다 (R-54)', async ({ page }) => {
+  const errors = watchErrors(page)
+  const tag = String(Date.now()).slice(-6)
+  const name = `E2E 김지원 ${tag}`
+  const dev = await post(page, '/api/directory/orgs', { parentId: null, name: `E2E 개발팀 ${tag}` })
+  const ops = await post(page, '/api/directory/orgs', { parentId: null, name: `E2E 운영팀 ${tag}` })
+
+  // 한 명은 화면의 추가 칸으로 — 직책 칸이 있고 도움말이 칸의 설명이다
+  await page.goto('/ko/people?new=1')
+  await page.getByLabel('이름', { exact: true }).fill(name)
+  await page.getByLabel('메일', { exact: false }).first().fill(`same-a-${tag}@example.com`)
+  await page.locator('#org').selectOption(dev.id)
+  const title = page.getByLabel('직책', { exact: true })
+  await expect(title).toHaveAccessibleDescription(/같은 이름의 사람을 가를 때/)
+  await title.fill('선임')
+  await page.getByRole('button', { name: '추가', exact: true }).click()
+  // 다른 한 명은 api 로 — 직책 없음
+  const b = await post(page, '/api/directory/people', { name, email: `same-b-${tag}@example.com`, orgId: ops.id, jobRoleId: null, title: null })
+
+  // 목록 열 "직책"
+  await page.goto(`/ko/people?orgId=${dev.id}`)
+  await expect(page.getByRole('columnheader', { name: '직책' })).toBeVisible()
+  await expect(page.locator('.people__table tbody tr').filter({ hasText: name })).toContainText('선임')
+
+  // 상세 머리 — 직책
+  await page.goto(`/ko/people/${b.id}`)
+  await expect(page.locator('.person__meta')).toContainText(`E2E 운영팀 ${tag}`)
+  await expect(page.locator('.person__title')).toHaveCount(0)
+
+  // 자산 할당의 사용자 고르기 — 두 줄이 "이름 (조직 · 직책)" 로 갈린다
+  const asset = await post(page, '/api/lifecycle/assets', {
+    name: `E2E 같은 이름 ${tag}`, classId: null, attrs: {}, serial: null, model: null,
+    osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
+  })
+  await page.goto(`/ko/assets/${asset.id}`)
+  await page.getByRole('button', { name: '할당', exact: true }).click()
+  const options = page.locator('select option').filter({ hasText: name })
+  await expect(options).toHaveText([`${name} (E2E 개발팀 ${tag} · 선임)`, `${name} (E2E 운영팀 ${tag})`])
+
+  // 전체 검색 — 사람 줄의 보조 글 "조직 · 직책"
+  await page.goto('/ko/assets')
+  const search = page.getByRole('combobox').first()
+  await search.fill(name)
+  const hits = page.getByRole('option').filter({ hasText: name })
+  await expect(hits).toHaveCount(2)
+  await expect(hits.filter({ hasText: '선임' })).toContainText(`E2E 개발팀 ${tag} · 선임`)
+  expect(errors).toEqual([])
+})
