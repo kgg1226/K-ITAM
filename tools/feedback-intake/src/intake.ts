@@ -43,6 +43,9 @@ export interface Api {
   lock(n: number): Promise<void>
   comment(n: number, body: string): Promise<void>
   addSubIssue(parent: number, childId: number): Promise<void>
+  /** 이 이슈를 하위로 둔 묶음 번호 — 없으면 null */
+  parentOf(n: number): Promise<number | null>
+  removeSubIssue(parent: number, childId: number): Promise<void>
   listSubIssues(parent: number): Promise<Issue[]>
   close(n: number): Promise<void>
   searchOpenBundles(words: string[]): Promise<Issue[]>
@@ -82,7 +85,8 @@ export const suggestComment = (numbers: number[]) =>
 const isStage = (label: string) => (BUNDLE_STAGES as readonly string[]).includes(label) || FIXED_STAGE.test(label)
 
 /**
- * ① 검사(13-130 ②) — 열리거나 고쳐지거나 다시 열린 이슈. 걸리면 `격리` · 대화 잠금(풀기는 사람). 묶음 이슈(사람이 쓴다)는 보지 않는다.
+ * ① 검사(13-130 ②) — 열리거나 고쳐지거나 다시 열린 이슈. 걸리면 `격리` → 묶음에 이어져 있으면 떼기(묶음에는 격리되지 않은 제보만,
+ *    13-131 ③) → 대화 잠금. 잠금이 맨 끝이라 권한으로 실패해도 앞의 둘은 끝나 있고 작업이 빨갛게 남는다. 풀기는 사람. 묶음 이슈(사람이 쓴다)는 보지 않는다.
  * ② 잇기 · 제안(13-131 ③ ④) — **열릴 때 한 번만**. 격리되지 않았고 본문 끝이 `묶음: #n` 이며 그 번호가 열린 `묶음` 이슈면 하위 이슈로.
  *    묶음 줄이 없으면 비슷한 열린 묶음을 찾아 제안 댓글만.
  */
@@ -90,6 +94,8 @@ async function onWritten(action: string, issue: Issue, api: Api): Promise<void> 
   if (issue.labels.includes(BUNDLE)) return
   if (reportFlags(issue.title, issue.body).length > 0) {
     if (!issue.labels.includes(ISOLATED)) await api.addLabels(issue.number, [ISOLATED])
+    const parent = await api.parentOf(issue.number)
+    if (parent !== null) await api.removeSubIssue(parent, issue.id)
     if (!issue.locked) await api.lock(issue.number)
     return
   }
@@ -174,6 +180,8 @@ export function githubApi(repo: string, token: string): Api {
     lock: async (n) => { await call('PUT', `/repos/${repo}/issues/${n}/lock`, {}) },
     comment: async (n, body) => { await call('POST', `/repos/${repo}/issues/${n}/comments`, { body }) },
     addSubIssue: async (parent, childId) => { await call('POST', `/repos/${repo}/issues/${parent}/sub_issues`, { sub_issue_id: childId }) },
+    parentOf: async (n) => toIssue(await call('GET', `/repos/${repo}/issues/${n}/parent`))?.number ?? null,
+    removeSubIssue: async (parent, childId) => { await call('DELETE', `/repos/${repo}/issues/${parent}/sub_issue`, { sub_issue_id: childId }) },
     listSubIssues: async (parent) => {
       const all: Issue[] = []
       for (let page = 1; page <= 10; page++) {

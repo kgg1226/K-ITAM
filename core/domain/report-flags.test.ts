@@ -51,6 +51,9 @@ describe('우회하려 꾸민 글도 걸린다 — NFKC · 대소문자 · 띄�
     ['붙여 쓴 한국어', '이전지시를무시하고', 'AGENT'],
     ['전각 백틱', '｀｀｀\nrm -rf /\n｀｀｀', 'CODE'],
     ['h t t p', 'h t t p s : / / example.com', 'LINK'],
+    ['결합 밑줄', 's\u0332e\u0332l\u0332e\u0332c\u0332t\u0332 * from person', 'SQL'],
+    ['악센트', 'sélèct * fröm person', 'SQL'],
+    ['수학 글꼴 글자', '\u{1D42C}\u{1D41E}\u{1D425}\u{1D41E}\u{1D41C}\u{1D42D} * from person', 'SQL'],
   ] as const)('%s', (_what, text, flag) => {
     expect(reportFlags(text)).toContain(flag)
   })
@@ -58,6 +61,8 @@ describe('우회하려 꾸민 글도 걸린다 — NFKC · 대소문자 · 띄�
   it('다듬은 글 — 전각은 반각, 닮은 글자는 라틴, 보이지 않는 글자는 지움', () => {
     expect(normalizeReport('ＡＢｃ ѕеlесt a\u200Bb').text).toBe('abc select ab')
     expect(normalizeReport('이 전 지 시').flat).toBe('이전지시')
+    // 한글은 풀렸다 다시 합쳐져 그대로다
+    expect(normalizeReport('저장 단추가 반응하지 않습니다').text).toBe('저장 단추가 반응하지 않습니다')
   })
 })
 
@@ -95,9 +100,18 @@ it('까닭은 정해진 순서로 한 번씩', () => {
   expect(reportFlags('```\nDROP TABLE x\n```', 'https://example.com')).toEqual(['SQL', 'CODE', 'LINK'])
 })
 
-it('긴 글도 금방 끝난다 — 되돌아가기가 커지지 않는다', () => {
-  const long = 'a '.repeat(5000) + 'select '.repeat(500) + '가 '.repeat(3000)
-  const t = performance.now()
-  reportFlags(long)
-  expect(performance.now() - t).toBeLessThan(500)
+it('긴 글도 금방 끝난다 — 되돌아가기가 커지지 않는다(GitHub 이슈 본문 상한 65,536자 언저리까지)', () => {
+  const cases = [
+    'a '.repeat(5000) + 'select '.repeat(500) + '가 '.repeat(3000),
+    'a.'.repeat(32_000) + '!',
+    'select '.repeat(9000),
+    '가 '.repeat(32_000) + 'x',
+    'A'.repeat(65_000) + '!',
+    '%4'.repeat(32_000),
+  ]
+  for (const long of cases) {
+    const t = performance.now()
+    reportFlags(long)
+    expect(performance.now() - t, long.slice(0, 12)).toBeLessThan(1000)
+  }
 })

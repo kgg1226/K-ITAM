@@ -29,11 +29,14 @@ const SPACED_LATIN = /(?<![a-z0-9])(?:[a-z0-9][ \t._*'"`+\-]{1,3}){2,}[a-z0-9](?
 const SPACED_HANGUL = /(?<![가-힣])(?:[가-힣][ \t._*\-]{1,3}){2,}[가-힣](?![가-힣])/g
 
 /**
- * 검사용으로 다듬은 글 — NFKC(전각 → 반각 · 합성 글자) → 보이지 않는 글자 지움 → 소문자 → 닮은 글자 → 띄어 쓴 낱말 붙임.
+ * 검사용으로 다듬은 글 — NFKD 로 풀어 결합 표시(악센트 · 밑줄 따위 `\p{M}`)를 지운 뒤 NFKC(전각 → 반각 · 합성 글자) → 보이지 않는 글자 지움 →
+ * 소문자 → 닮은 글자 → 띄어 쓴 낱말 붙임. 한글은 NFKD 에서 자모로 풀렸다가 NFKC 에서 다시 합쳐진다(자모는 결합 표시가 아니다).
  * `flat` 은 띄어쓰기 · 문장부호까지 모두 뺀 글이다(에이전트를 향한 말을 붙여 쓴 꼴까지 찾는다).
  */
 export function normalizeReport(raw: string): { text: string; flat: string } {
   const text = raw
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
     .normalize('NFKC')
     .replace(INVISIBLE, '')
     .toLowerCase()
