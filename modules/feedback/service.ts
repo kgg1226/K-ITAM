@@ -2,6 +2,7 @@
 // service 함수 하나가 트랜잭션 하나다 — 상태 변경과 change_log 를 같은 경계에 두고, 알림은 커밋 뒤에 보낸다(절대 규칙 6).
 // **원장의 거름 목록 · 원문 · 이슈 주소를 로그에 남기지 않는다**(절대 규칙 9).
 import { prisma } from '@/core/infra/db'
+import { APP_VERSION } from '@/core/infra/app-version'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canManageFeedback, canSendFeedback } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
@@ -14,12 +15,15 @@ import { loadRedactWords } from '@/core/app/redact/words'
 import { notify } from '@/core/app/notify'
 import { listPersonJobLabels } from '@/modules/directory/reads'
 import type {
-  FeedbackCountsDto, FeedbackDetailDto, FeedbackInboxDto, FeedbackPreviewDto, FeedbackRegisterDto, FeedbackRowDto, FeedbackSubmitDto,
+  FeedbackBundleDto, FeedbackCountsDto, FeedbackDetailDto, FeedbackInboxDto, FeedbackPreviewDto, FeedbackRegisterDto, FeedbackRowDto,
+  FeedbackSubmitDto,
 } from './dto'
 import {
-  CLOSED_STATUSES, FEEDBACK_STATUSES, ISSUE_URL_MAX, LIMITS, canGoPublic, cleanScreenPath, isRepo, issueBody, issueLabels, issueNewUrl,
-  issueNumberOf, issueTitle, parseIssueUrl, type FeedbackChip, type FeedbackKind, type FeedbackStatus,
+  CLOSED_STATUSES, FEEDBACK_STATUSES, ISSUE_TITLE_HEAD, compareVersions, fixedVersionOf, ISSUE_URL_MAX, LIMITS, bundleSearchWords, canGoPublic, cleanScreenPath, isBundleNumber,
+  issueBody, issueLabels, issueNewUrl, issueNumberOf, issueTitle, parseIssueUrl, repoStateOf, securityReportUrl, withBundleLine,
+  type FeedbackChip, type FeedbackKind, type FeedbackStatus,
 } from './rules'
+import { bundleOfIssue, searchOpenBundles } from './github'
 import { ko } from './locales/ko'
 
 const STALE = '다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.'
@@ -35,11 +39,16 @@ function requireManage(ctx: Ctx) {
   if (!canManageFeedback(ctx)) throw new NotFound()
 }
 
-/** `FEEDBACK_REPO` — `owner/name` 꼴일 때만. 비밀이 아니지만 로그에 적지 않는다(쓸 일이 없다) */
+/** `FEEDBACK_REPO` 의 상태(13-129) — 비밀이 아니지만 로그에 적지 않는다(쓸 일이 없다) */
+const repoState = () => repoStateOf(process.env.FEEDBACK_REPO)
+
+/** 제보 저장소 — 준비됐을 때만(`owner/name` 꼴). 꺼 둠 · 비었음 · 꼴이 틀림은 null */
 function repoOf(): string | null {
-  const v = process.env.FEEDBACK_REPO?.trim()
-  return isRepo(v) ? v : null
+  return repoState().repo
 }
+
+/** Git 작업 · 이슈 주소를 막는 까닭 — 꺼 둠이면 그 말, 아니면 설정이 없다는 말 */
+const noRepoMessage = () => (repoState().state === 'OFF' ? ko.gitOff : ko.gitNoRepo)
 
 function within(label: string, v: string, max: number, required: boolean): string | null {
   const t = v.trim()
@@ -129,7 +138,8 @@ export async function getFeedbackInbox(ctx: Ctx, filter: { chips?: readonly Feed
     counts.ALL += g._count._all
     if (CLOSED_STATUSES.includes(g.status)) counts.CLOSED += g._count._all
   }
-  return { rows: rows.map(toRow), counts, repoReady: repoOf() !== null }
+  const repo = repoState()
+  return { rows: rows.map(toRow), counts, repoReady: repo.state === 'READY', repoState: repo.state }
 }
 
 /** 의견 하나 — 적은 사람의 이름은 이 값에만 있다(13-114). 최고 관리자만 */
@@ -141,9 +151,11 @@ export async function getFeedback(ctx: Ctx, id: string): Promise<FeedbackDetailD
   })
   if (!r) throw new NotFound(id)
   const names = await listAccountNames([r.writerUserId])
+  const repo = repoOf()
   return {
     ...toRow(r), happened: r.happened, expected: r.expected, screenPath: r.screenPath, rejectReason: r.rejectReason,
     writerName: names.get(r.writerUserId) ?? null, version: r.version,
+    securityReportUrl: r.kind === 'SECURITY' && repo ? securityReportUrl(repo) : null,
   }
 }
 
@@ -208,21 +220,24 @@ export async function updateFeedbackStatus(
   return { version }
 }
 
-/** 거른 제목 · 본문(13-111) — 원장 목록은 이 함수 밖으로 나가지 않는다 */
-async function redactedIssue(b: { no: number; title: string; happened: string; expected: string | null; screenPath: string | null; writerJob: string | null }) {
+/**
+ * 거른 제목 · 본문(13-111) — 원장 목록은 이 함수 밖으로 나가지 않는다. 표지는 13-138 — 제목 `[의견] `, 본문 `## 종류` 와 끝 줄
+ * "— K-ITAM 판 vX.Y.Z". 의견 번호와 적은 사람의 직무는 공개 이슈에 싣지 않는다(의견함에는 그대로).
+ */
+async function redactedIssue(b: { kind: Exclude<FeedbackKind, 'SECURITY'>; title: string; happened: string; expected: string | null; screenPath: string | null }) {
   const m = redactMatcher(await loadRedactWords())
   const title = redactWith(b.title, m)
   const happened = redactWith(b.happened, m)
   const expected = b.expected ? redactWith(b.expected, m) : null
   const screen = b.screenPath ? redactWith(b.screenPath, m) : null
   return {
-    title: issueTitle(b.no, title.text),
-    body: issueBody({ no: b.no, screenPath: screen?.text ?? null, happened: happened.text, expected: expected?.text ?? null, writerJob: b.writerJob }),
+    title: issueTitle(title.text),
+    body: issueBody({ kind: b.kind, screenPath: screen?.text ?? null, happened: happened.text, expected: expected?.text ?? null, version: APP_VERSION }),
     hidden: title.count + happened.count + (expected?.count ?? 0) + (screen?.count ?? 0),
   }
 }
 
-function requirePublic(kind: FeedbackKind) {
+function requirePublic(kind: FeedbackKind): asserts kind is Exclude<FeedbackKind, 'SECURITY'> {
   if (!canGoPublic(kind)) throw new Invalid('보안 의견은 공개 이슈로 올리지 않습니다.')
 }
 
@@ -233,35 +248,61 @@ function requirePublic(kind: FeedbackKind) {
 export async function getFeedbackIssuePreview(ctx: Ctx, id: string): Promise<FeedbackPreviewDto> {
   requireManage(ctx)
   const r = await prisma.feedback.findUnique({
-    where: { id }, select: { no: true, kind: true, title: true, happened: true, expected: true, screenPath: true, writerJob: true },
+    where: { id }, select: { kind: true, title: true, happened: true, expected: true, screenPath: true },
   })
   if (!r) throw new NotFound(id)
   requirePublic(r.kind)
-  const issue = await redactedIssue(r)
-  return { title: issue.title, body: issue.body, labels: issueLabels(r.kind), hidden: issue.hidden }
+  const issue = await redactedIssue({ ...r, kind: r.kind })
+  // 비슷한 묶음(13-131 ③) — 서버가 거른 제목의 낱말로만 찾는다. 실패하면 빈 목록이고 미리보기는 그대로 나간다
+  const repo = repoOf()
+  const bundles = repo ? await searchOpenBundles(repo, bundleSearchWords(issue.title)) : []
+  return { title: issue.title, body: issue.body, labels: issueLabels(r.kind), hidden: issue.hidden, bundles }
 }
 
 /**
- * 확인 — 미리보기에서 고친 제목 · 본문을 **서버가 한 번 더 거른 뒤** 새 이슈 화면 주소를 만든다(13-111). 제목 앞의 `[의견 #n]` 이
- * 빠졌으면 다시 붙인다(공개 뒤 자동 조회가 이 머리로 찾는다 — R-46b). 같은 트랜잭션에서 상태가 Git 작업 등록이 된다.
+ * 이어진 이슈의 묶음 현황(13-131 ② · 리뷰 R-55) — 붙여 넣은 이슈가 묶음의 하위 이슈면 그 묶음의 번호 · 단계. 상세를 열 때 화면이 부른다.
+ * 저장소가 준비되지 않았거나 이슈 주소가 없거나 GitHub 조회가 실패하면 null — 의견함을 막지 않는다.
+ */
+export async function getFeedbackBundle(ctx: Ctx, id: string): Promise<FeedbackBundleDto> {
+  requireManage(ctx)
+  const r = await prisma.feedback.findUnique({ where: { id }, select: { kind: true, issueUrl: true } })
+  if (!r) throw new NotFound(id)
+  const repo = repoOf()
+  if (!repo || !canGoPublic(r.kind) || !r.issueUrl) return null
+  const parsed = parseIssueUrl(r.issueUrl, repo)
+  if (!parsed) return null
+  const b = await bundleOfIssue(repo, parsed.number)
+  if (!b) return null
+  // 고쳐졌으면(13-131 ⑤) 그 판 — 이 설치본이 그보다 낮거나 판을 견줄 수 없으면 업데이트를 권한다
+  const fixedIn = fixedVersionOf(b.stage)
+  const cmp = fixedIn ? compareVersions(APP_VERSION, fixedIn) : 0
+  return { ...b, fixedIn, updateNeeded: fixedIn !== null && (cmp === null || cmp < 0) }
+}
+
+/**
+ * 확인 — 미리보기에서 고친 제목 · 본문을 **서버가 한 번 더 거른 뒤** 새 이슈 화면 주소를 만든다(13-111). 제목 앞의 `[의견]` 이
+ * 빠졌으면 다시 붙인다(13-138). `labels=` 는 싣지 않는다(13-140). 같은 트랜잭션에서 상태가 Git 작업 등록이 된다.
  * 주소는 저장하지 않고 로그에도 남기지 않는다 — 돌려줄 뿐이다.
  */
 export async function registerFeedbackIssue(
   ctx: Ctx,
-  input: { id: string; version: number; title: string; body: string },
+  input: { id: string; version: number; title: string; body: string; bundle?: number | null },
 ): Promise<FeedbackRegisterDto> {
   requireManage(ctx)
   const repo = repoOf()
-  if (!repo) throw new Invalid(ko.gitNoRepo)
+  if (!repo) throw new Invalid(noRepoMessage())
+  const bundle = input.bundle ?? null
+  if (bundle !== null && !isBundleNumber(bundle)) throw new Invalid('묶음 번호가 올바르지 않습니다.')
   const b = await loadForChange(input.id)
   requirePublic(b.kind)
   const rawTitle = within(ko.previewTitle, input.title, 300, true)!
   const rawBody = within(ko.previewBody, input.body, 20_000, true)!
   const m = redactMatcher(await loadRedactWords())
-  const head = `[의견 #${b.no}]`
-  const t = redactWith(rawTitle.startsWith(head) ? rawTitle : `${head} ${rawTitle}`, m)
+  // 제목 머리 `[의견]`(13-138)이 빠졌으면 다시 붙인다 — 제보 저장소의 작업이 이 머리와 본문 끝 표지로 `from-ledger` 를 붙인다(13-140)
+  const t = redactWith(rawTitle.startsWith(ISSUE_TITLE_HEAD) ? rawTitle : issueTitle(rawTitle), m)
   const body = redactWith(rawBody, m)
-  const url = issueNewUrl(repo, { title: t.text, body: body.text, labels: issueLabels(b.kind) })
+  // 묶음에 더하기(13-131 ③) — 본문 끝에 `묶음: #n` 한 줄. 잇기는 제보 저장소의 작업이 한다(격리되지 않았고 열린 묶음일 때만)
+  const url = issueNewUrl(repo, { title: t.text, body: withBundleLine(body.text, bundle) })
   if (url.length > ISSUE_URL_MAX) {
     throw new Invalid(`본문이 길어 GitHub 주소에 다 싣지 못합니다 — 지금 ${countText(url.length)}자, ${countText(ISSUE_URL_MAX)}자까지입니다. 줄여 주십시오.`)
   }
@@ -298,7 +339,7 @@ export async function updateFeedbackIssue(
   let url: string | null = null
   if (input.issueUrl?.trim()) {
     const repo = repoOf()
-    if (!repo) throw new Invalid(ko.gitNoRepo)
+    if (!repo) throw new Invalid(noRepoMessage())
     const parsed = parseIssueUrl(input.issueUrl, repo)
     if (!parsed) throw new Invalid(`이슈 주소는 https://github.com/${repo}/issues/<번호> 꼴로 붙여 넣습니다.`)
     url = parsed.url
