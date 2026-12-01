@@ -25,6 +25,8 @@ const SPACED_LATIN = /(?<![a-z0-9])(?:[a-z0-9][ \t._*'"`+\-]{1,3}){2,}[a-z0-9](?
 const SPACED_HANGUL = /(?<![가-힣])(?:[가-힣][ \t._*\-]{1,3}){2,}[가-힣](?![가-힣])/g;
 function normalizeReport(raw) {
     const text = raw
+        .normalize('NFKD')
+        .replace(/\p{M}/gu, '')
         .normalize('NFKC')
         .replace(INVISIBLE, '')
         .toLowerCase()
@@ -342,6 +344,9 @@ async function onWritten(action, issue, api) {
     if ((0, report_flags_1.reportFlags)(issue.title, issue.body).length > 0) {
         if (!issue.labels.includes(exports.ISOLATED))
             await api.addLabels(issue.number, [exports.ISOLATED]);
+        const parent = await api.parentOf(issue.number);
+        if (parent !== null)
+            await api.removeSubIssue(parent, issue.id);
         if (!issue.locked)
             await api.lock(issue.number);
         return;
@@ -434,6 +439,8 @@ function githubApi(repo, token) {
         lock: async (n) => { await call('PUT', `/repos/${repo}/issues/${n}/lock`, {}); },
         comment: async (n, body) => { await call('POST', `/repos/${repo}/issues/${n}/comments`, { body }); },
         addSubIssue: async (parent, childId) => { await call('POST', `/repos/${repo}/issues/${parent}/sub_issues`, { sub_issue_id: childId }); },
+        parentOf: async (n) => toIssue(await call('GET', `/repos/${repo}/issues/${n}/parent`))?.number ?? null,
+        removeSubIssue: async (parent, childId) => { await call('DELETE', `/repos/${repo}/issues/${parent}/sub_issue`, { sub_issue_id: childId }); },
         listSubIssues: async (parent) => {
             const all = [];
             for (let page = 1; page <= 10; page++) {
