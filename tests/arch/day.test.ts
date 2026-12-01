@@ -341,3 +341,28 @@ describe('화면 머리는 PageHead 하나 — <h1> 은 page-head.tsx 에만', (
     expect(bad, 'core/ui/page-head.tsx 의 PageHead 로 머리를 그린다').toEqual([])
   })
 })
+
+/**
+ * 보이는 `<main>` 은 하나다(리뷰 R-59, rulebook 04-ui "레이아웃") — 틀(`app/[locale]/layout.tsx`)이 본문을 감싸고,
+ * 세션이 없는 틀(`.shell--bare`)만 로그인 화면이 `<main>` 을 그린다. 화면이 또 그리면 화면 읽기 프로그램의 주요 영역이 둘이 된다
+ * (비밀번호 변경 화면이 그랬다).
+ */
+describe('<main> 은 틀과 로그인 화면에만', () => {
+  const files = walk(ROOT).filter((f) => f.endsWith('.tsx'))
+  const OWNERS = ['app/[locale]/layout.tsx', 'core/ui/login-form.tsx']
+  const MAIN = /<main[\s>]/
+
+  it('가드가 빈 것을 보고 있지 않다', () => {
+    for (const f of OWNERS) {
+      expect(files.map(rel), `${f} 가 없다 — 목록을 고친다`).toContain(f)
+      expect(MAIN.test(readFileSync(join(ROOT, f), 'utf8')), `${f} 에서 <main> 을 못 찾는다`).toBe(true)
+    }
+    expect(MAIN.test('<main className="x">')).toBe(true)
+    expect(MAIN.test('<mainline>')).toBe(false)
+  })
+
+  it('다른 화면 파일에 <main> 이 없다', () => {
+    const bad = files.filter((f) => !OWNERS.includes(rel(f))).filter((f) => MAIN.test(readFileSync(f, 'utf8'))).map(rel)
+    expect(bad, '틀이 본문을 <main> 으로 감싼다 — 화면은 <div> 로 그린다').toEqual([])
+  })
+})
