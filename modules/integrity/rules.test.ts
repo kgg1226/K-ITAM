@@ -115,6 +115,13 @@ describe('머리글과 행', () => {
     expect(Object.keys(OLD_COLUMNS).map((k) => COLUMNS[OLD_COLUMNS[k]!])).toEqual(['warrantyUntil', 'eolUntil'])
   })
 
+  it('물려받은 열쇠 이름의 머리("toString" · "constructor" · "__proto__")는 모르는 열이다 — 칸으로 알아보지 않는다', () => {
+    const h = readHeader(['자산번호', 'toString', 'constructor', '__proto__']) as Header
+    expect(h.cols).toEqual([{ field: 'assetNo' }, null, null, null])
+    expect(h.unknown).toEqual(['toString', 'constructor', '__proto__'])
+    expect(h.ignored).toEqual([])
+  })
+
   it('한 파일에 예전 머리와 지금 머리가 함께 있으면 어느 값을 쓸지 몰라 막는다', () => {
     const r = readHeader(['자산번호', '무상 수리 만료', '보증 만료일'])
     expect(r).toHaveProperty('error')
