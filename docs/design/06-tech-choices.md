@@ -109,7 +109,7 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 | `node-cron` | 스케줄 작업(위 "쓰지 않는 것" 작업 큐 줄 · 05-operations "스케줄 작업") |
 | `pino` | 애플리케이션 로그(절대 규칙 9) |
 | `pino-pretty` | 개발 중 로그 보기 |
-| `tsx` | 시드 · 서버 명령(`scripts/`) 실행 |
+| `tsx` | 시드 · 서버 명령(`scripts/`) 실행, 제보 작업 스크립트 만들기(`npm run build:intake`) |
 | `pretendard` | 글꼴(위 "스택", 1.3.9 고정) |
 | `@fontsource/nanum-gothic-coding` | 고정폭 글꼴(위 "스택", 5.3.0 고정) |
 | `typescript` | 타입 검사(위 "스택") |
