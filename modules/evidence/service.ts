@@ -9,7 +9,8 @@ import { prisma } from '@/core/infra/db'
 import { fileStore } from '@/core/infra/file-store'
 import { SYSTEM_CTX, type Ctx } from '@/core/domain/auth/ctx'
 import {
-  canExport, canReadAllAccounts, canReadAsset, canReadAudit, canReadChangeLog, canReadExport, canReadExports, canSeeLoginLog,
+  canExport, canManagePermissions, canReadAllAccounts, canReadAsset, canReadAudit, canReadChangeLog, canReadExport, canReadExports,
+  canSeeCost, canSeeLoginLog,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { kstStamp, kstToday } from '@/core/domain/day'
@@ -22,8 +23,9 @@ import { maskLogin, maskName } from '@/core/domain/mask'
 import { countAssetsNow, listAssetEventsBetween, listAssetsAsOf, listAssetsNow } from '@/modules/lifecycle/reads'
 import { getClassPath, listResolvedAttrDefs } from '@/modules/classification/reads'
 import { listPeopleBriefs } from '@/modules/directory/reads'
-import { listMonthlyCosts } from '@/modules/cost/reads'
-import { countAccountsForExport, listAccountsForExport } from '@/modules/account/reads'
+import { listCostsForExport, listMonthlyCosts, listSoftwareRenewals } from '@/modules/cost/reads'
+import { countLedgerUsers, listLedgerUsersForExport } from '@/core/app/access/ledger-users'
+import { countAccountsForExport, countSoftwareForExport, listAccountsForExport, listSoftware } from '@/modules/account/reads'
 import { getLatestAuditBrief, getLatestAuditForExport } from '@/modules/inventory-audit/reads'
 import { listLoginLogsForExport } from '@/modules/ip-guard/reads'
 import type {
@@ -32,9 +34,10 @@ import type {
 import {
   assetsFile, changesFile, changesFilterOf, changesFilterText, costsFile, defaultPeriod, disposedFile, FILES,
   INSTANT_FILES, INSTANT_ROW_LIMIT, instantAccountsFile, instantAssetsFile, instantAuditFile, instantChangesFile,
-  instantFilename, instantLoginsFile, instantManifestText, isLastMonthlyAttempt, manifestText, manualPeriods,
+  instantCostsFile, instantFilename, instantLoginsFile, instantManifestText, instantSoftwareFile, instantUsersFile, isLastMonthlyAttempt,
+  manifestText, manualPeriods,
   orderTargets, PERIOD_TARGETS, periodProblem, periodRange, periodText, previousPeriod, retentionCutoff,
-  type ChangesFilter, type CsvFile, type InstantLookup, type InstantPeriod, type InstantTarget, type Lookup,
+  type ChangesFilter, type CsvFile, type InstantLookup, type InstantPeriod, type InstantTarget, type Lookup, type SoftwareExportRow,
 } from './rules'
 import { ko } from './locales/ko'
 
@@ -274,6 +277,11 @@ const CAN_READ_TARGET: Record<InstantTarget, (ctx: Ctx) => boolean> = {
   changes: canReadChangeLog,
   logins: canSeeLoginLog,
   audit: canReadAudit,
+  // 2026-12-01(03-decisions 13-108 ~ 13-110, 리뷰 R-45) — 소프트웨어는 계정 목록과 같은 `software` 조회(좌석 · 이용자 · 관리 책임자가 빠짐없이
+  // 실린다), 비용은 `cost` 조회, 원장 사용자는 권한 관리와 같은 자리라 최고 관리자만
+  software: canReadAllAccounts,
+  costs: canSeeCost,
+  users: canManagePermissions,
 }
 
 type GeneratedAfter = {
@@ -302,11 +310,13 @@ function recordContent(after: GeneratedAfter): string {
 export async function getInstantExport(ctx: Ctx, now = new Date()): Promise<InstantExportDto> {
   requireRead(ctx)
   const can = (t: InstantTarget) => CAN_READ_TARGET[t](ctx)
-  const [assets, accounts, audit, rows] = await Promise.all([
+  const [assets, accounts, audit, rows, software, users] = await Promise.all([
     can('assets') ? countAssetsNow(ctx) : null,
     can('accounts') ? countAccountsForExport(ctx) : null,
     can('audit') ? getLatestAuditBrief(ctx) : null,
     listOwnChanges(INSTANT_ENTITY, [INSTANT_EVENT], RECENT_LIMIT),
+    can('software') ? countSoftwareForExport(ctx) : null,
+    can('users') ? countLedgerUsers(ctx) : null,
   ])
   const targets: InstantTargetDto[] = [
     { key: 'assets', label: ko.targetLabel.assets!, available: assets !== null, note: assets === null ? ko.targetNoAccess : ko.targetCount(assets) },
@@ -318,6 +328,10 @@ export async function getInstantExport(ctx: Ctx, now = new Date()): Promise<Inst
       key: 'audit', label: ko.targetLabel.audit!, available: audit !== null,
       note: !can('audit') ? ko.targetNoAccess : audit === null ? ko.targetNoRound : ko.targetAudit(audit.name, audit.items),
     },
+    // 소프트웨어 · 원장 사용자 · 비용(13-107 ~ 13-110). 원장 사용자는 최고 관리자가 아니면 잠긴 줄 — 까닭은 "최고 관리자만"
+    { key: 'software', label: ko.targetLabel.software!, available: software !== null, note: software === null ? ko.targetNoAccess : ko.targetCount(software) },
+    { key: 'users', label: ko.targetLabel.users!, available: users !== null, note: users === null ? ko.targetSuperadminOnly : ko.targetPeople(users) },
+    { key: 'costs', label: ko.targetLabel.costs!, available: can('costs'), note: can('costs') ? ko.targetPeriod : ko.targetNoAccess },
   ]
   // 수행자는 화면의 "수행자 표시" 규칙(이름 (이메일)) — 변경 이력 화면과 같은 말
   const actor = await actorLabeler(rows.map((r) => r.actorId))
@@ -385,6 +399,18 @@ export async function createInstantExport(
     targets.includes('logins') && period ? listLoginLogsForExport(ctx, { from: period.from, to: period.to, limit: over }) : [],
     targets.includes('audit') ? getLatestAuditForExport(ctx, over) : null,
   ])
+  // 소프트웨어 · 원장 사용자 · 비용(03-decisions 13-108 ~ 13-110) — 각자 그 원장을 가진 쪽의 창구가 권한을 다시 본다
+  const [software, users, costs] = await Promise.all([
+    targets.includes('software') ? listSoftware(ctx, { limit: over }) : [],
+    targets.includes('users') ? listLedgerUsersForExport(ctx, over) : [],
+    targets.includes('costs') && period ? listCostsForExport(ctx, { from: period.from, to: period.to, limit: over }) : [],
+  ])
+  // 갱신일은 비용의 칸 — `cost` 조회가 있을 때만 읽고 칸을 둔다(13-109, 03-flows 15)
+  // 칸이 있는지는 권한만 보고 정한다 — 소프트웨어가 없어도 머리는 같다
+  const withRenew = canSeeCost(ctx)
+  const renewals = withRenew && software.length > 0
+    ? await listSoftwareRenewals(ctx, software.map((sw) => ({ id: sw.id, plans: sw.plans.map((p) => ({ id: p.id, name: p.name ?? '' })) })))
+    : null
   if (targets.includes('audit') && audit === null) throw new Invalid(ko.instantNoRound)
   const tooMany = (t: InstantTarget, n: number) => {
     if (n > INSTANT_ROW_LIMIT) throw new Invalid(ko.instantTooMany(ko.targetLabel[t]!, INSTANT_ROW_LIMIT))
@@ -394,6 +420,8 @@ export async function createInstantExport(
   tooMany('changes', changes?.rows.length ?? 0)
   tooMany('logins', logins.length)
   tooMany('audit', audit?.items.length ?? 0)
+  tooMany('users', users.length)
+  tooMany('costs', costs.length)
 
   // 실사 결과의 자산은 지금 모습(폐기한 자산도) — 자산번호 · 이름 · 분류 · 사용자
   const auditAssets = audit ? await listAssetsNow(ctx, { ids: audit.items.map((i) => i.assetId), limit: over }) : []
@@ -436,6 +464,27 @@ export async function createInstantExport(
   if (changes) csvs.push(instantChangesFile(changes))
   if (targets.includes('logins')) csvs.push(instantLoginsFile(logins, look))
   if (audit) csvs.push(instantAuditFile(audit, new Map(auditAssets.map((a) => [a.id, a])), look))
+  if (targets.includes('software')) {
+    // 플랜마다 한 줄, 플랜이 없는 소프트웨어는 플랜 칸이 빈 한 줄(13-109). 관리 책임자는 사람 이름이라 가림을 따른다
+    const rowsOf: SoftwareExportRow[] = software.flatMap((sw) => {
+      const base = { software: sw.name, type: ko.softwareType[sw.type] ?? sw.type, manager: sw.manager ? name(sw.manager.name) : null }
+      if (sw.plans.length === 0) {
+        return [{ ...base, plan: null, used: null, cap: null, users: null, renewOn: renewals?.bySoftware.get(sw.id) ?? null }]
+      }
+      return sw.plans.map((p) => ({
+        ...base, plan: p.name ?? null, used: p.used ?? null, cap: p.seatTotal ?? null, users: p.members ?? null,
+        renewOn: renewals?.byPlan.get(p.id) ?? null,
+      }))
+    })
+    tooMany('software', rowsOf.length)
+    csvs.push(instantSoftwareFile(rowsOf, withRenew, ko.seatUnlimited))
+  }
+  if (targets.includes('users')) {
+    csvs.push(instantUsersFile(users, {
+      login: look.login, name, superadmin: ko.userSuperadmin, user: ko.userGeneral, active: ko.userActive, locked: ko.userLocked,
+    }))
+  }
+  if (targets.includes('costs')) csvs.push(instantCostsFile(costs, { yes: ko.exportYes, no: ko.exportNo }))
 
   const enc = new TextEncoder()
   const files = csvs.map((f) => {
@@ -449,7 +498,7 @@ export async function createInstantExport(
   const manifest = instantManifestText({
     generatedAt: now, targets: targetsText, period, changesFilter: filter, masked: input.mask,
     dropped: changes?.dropped ?? [], hasLogins: targets.includes('logins'),
-    withEmail: targets.includes('changes') || targets.includes('logins'), files,
+    withEmail: targets.includes('changes') || targets.includes('logins') || targets.includes('users'), files,
   })
   // zip 의 시각 칸은 시간대가 없다 — 받는 사람이 보는 한국 시각으로 옮겨 적는다(월간 묶음과 같다)
   const zip = storeZip(

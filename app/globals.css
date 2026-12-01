@@ -2224,10 +2224,14 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .exports__field { display: grid; align-content: start; }
 /* 기간 · 파일 형식 — 정본 Ex13 처럼 두 칸, 좁으면 한 줄씩 */
 .exports__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 12px; }
-.exports__period { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 4px; }
+/* 기간은 카드 한 줄 전체 — "파일 형식" 과 나란히 두면 반쪽 카드 안에서 날짜 글자가 잘렸다(리뷰 83, PR #184). 파일 형식은 그 아래 줄 */
+.exports__period { grid-column: 1 / -1; border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 4px; }
 .exports__period legend { font-size: 12px; font-weight: 600; color: var(--tx2); padding: 0; margin-bottom: 6px; }
 /* 날짜 칸 둘은 남은 폭을 나눠 쓴다 — 입력 칸의 고유 폭이 카드를 밀어내지 않게(390px) */
 .exports__period-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; }
+/* "이번 달 · 지난달 · 올해"(03-decisions 13-107, 그림 U7 ②) — 지금 두 날짜 칸과 같은 기간의 단추는 눌린 모양(글자색 · 테두리 · 바탕 셋 다 바뀜 — 색만으로 알리지 않게 aria-pressed) */
+.exports__quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.exports__quick .btn[aria-pressed="true"] { background: var(--sel); border-color: var(--a700); color: var(--a700); font-weight: 600; }
 .exports__period-row .date-input {
   width: 100%; min-width: 0; height: 36px; border: 1px solid var(--bd2); border-radius: var(--r);
   background: var(--bg); color: var(--tx); padding: 0 10px; font-size: 13px;
