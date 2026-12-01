@@ -366,6 +366,8 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   targets: '대상',
   template: '양식',
   terminatedAt: '해지일',
+  // 사람의 직책(02-data-model person.title, 리뷰 R-54)
+  title: '직책',
   type: '종류',
   typeChanged: '종류 바뀜',
   unchangedCount: '그대로인 건수',

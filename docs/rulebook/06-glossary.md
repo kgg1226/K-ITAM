@@ -530,6 +530,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `targets` | 대상 |
 | `template` | 양식 |
 | `terminatedAt` | 해지일 |
+| `title` | 직책 |
 | `type` | 종류 |
 | `typeChanged` | 종류 바뀜 |
 | `unchangedCount` | 그대로인 건수 |

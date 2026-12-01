@@ -89,7 +89,7 @@ export type AssetEventDto = {
 export type AssetManagerDto = { id: string; name: string; orgName: string | null; left: boolean }
 
 /** 관리 책임자로 고를 수 있는 사람 — 로그인 계정이 이어진 재직 · 휴직자(05-questions U5-1 (다)) */
-export type ManagerCandidateDto = { id: string; name: string; orgName: string | null }
+export type ManagerCandidateDto = { id: string; name: string; orgName: string | null; /** 직책(리뷰 R-54) — 고르기 칸의 "이름 (조직 · 직책)" */ title: string | null }
 
 export type AssetDetailDto = {
   id: string

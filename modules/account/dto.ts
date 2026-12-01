@@ -68,7 +68,7 @@ export type SoftwareDto = {
 export type SoftwareManagerDto = { id: string; name: string; orgName: string | null; left: boolean }
 
 /** 관리 책임자로 고를 수 있는 사람 — 로그인 계정이 이어진 재직 · 휴직자(05-questions U5-1 (다)) */
-export type ManagerCandidateDto = { id: string; name: string; orgName: string | null }
+export type ManagerCandidateDto = { id: string; name: string; orgName: string | null; /** 직책(리뷰 R-54) — 고르기 칸의 "이름 (조직 · 직책)" */ title: string | null }
 
 export type AccountRequestKind = 'ASSIGN' | 'RELEASE'
 export type AccountRequestStatus = 'PENDING' | 'DONE' | 'REJECTED' | 'CANCELLED'
@@ -266,7 +266,7 @@ export type JobRolePickDto = {
  */
 export type AssignChoicesDto = {
   /** 계정을 줄 수 있는 사람 — 퇴사자를 뺀 재직자와 휴직자. 이름으로 고른다. */
-  people: { id: string; name: string }[]
+  people: { id: string; name: string; orgName: string | null; title: string | null }[]
   /** 재직자가 한 명이라도 있는 직무. 이름 순. */
   jobRoles: JobRolePickDto[]
   /** 재직자 가운데 직무가 없어 직무로 고를 수 없는 사람 수. */

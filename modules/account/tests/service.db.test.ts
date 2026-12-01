@@ -819,7 +819,8 @@ describe('할당 묶음이 고를 것 — 직무를 그룹으로 쓴다(03-flows
     expect(choices.onLeave).toBe(1)
     // 이름으로는 휴직자와 직무 없는 사람도 고를 수 있다. 퇴사자는 없다.
     expect(choices.people.map((p) => p.id).sort()).toEqual([a, b, c, onLeave, noRole].sort())
-    expect(choices.people.every((p) => Object.keys(p).sort().join() === 'id,name')).toBe(true)
+    // 고르는 데 필요한 칸만 — 이름과 보조 글 "조직 · 직책"(03-decisions 13-99 · 리뷰 R-54). 이메일은 담지 않는다
+    expect(choices.people.every((p) => Object.keys(p).sort().join() === 'id,name,orgName,title')).toBe(true)
   })
 
   it('USER 는 받지 못한다 — 할당 권한과 같다(07-permissions)', async () => {
