@@ -2530,3 +2530,22 @@ R-54 는 같은 이름 판정 함수(`sameNameSubs`, core — directory reads �
 - 글자 · 문구 · 동작 · `autoComplete` · `role="alert"` 는 그대로(diff 에 CSS 와 className 만).
 - e2e — 로그인 화면에서 이름표가 칸 위에 있다(이름표 아래 끝 ≤ 칸 위 끝), 가로 넘침 없음(390px).
 - 캡처 — 로그인 · 비밀번호 변경 × 밝은 · 어두운 · 390px, 오류 문구가 보이는 로그인 한 장.
+
+---
+
+# 제보 처리 흐름 (2026-12-02) — R-60
+
+## R-60 · 제보 이슈의 화면 경로에 내부 ID 가 실린다
+
+**상태**: 열림 · **중요도**: 낮음 · 03-decisions 13-144 · 13-145 · **순서**: R-59 다음. 개발 도구: security-audit 안내 모드(공개로 나가는 글 — 언어 앞머리 · 질의 문자열 · `#` 뒤 떼기와 글자 거름을 그대로 두는지). Modern Web Guidance 해당 없음.
+
+### 무엇
+
+의견 창이 싣는 화면 경로가 `/assets/<내부 ID>` 꼴 그대로 공개 이슈 본문 `## 화면` 에 들어간다. 그 설치본 밖에서는 뜻이 없는 값이고, 묶음을 가를 때도 화면 종류만 있으면 된다(13-145). 제보 처리 흐름(13-144)은 검토 점검 몫이라 코드 일은 이것 하나다.
+
+### 완료 조건
+
+- `cleanScreenPath` 가 상세 화면의 ID 자리를 `:id` 로 바꾼다 — `/assets/:id` · `/assets/:id/edit` · `/contracts/:id` · `/contracts/:id/edit` · `/people/:id` · `/software/:id` · `/import/:id`. `new` 는 그대로. 지금 하는 언어 앞머리 · 질의 문자열 · `#` 뒤 떼기, 허용 글자 검사, 200자 자르기는 그대로.
+- ID 자리를 가진 첫 칸 목록은 `modules/feedback/rules.ts` 의 상수 하나에 둔다. 시험이 `app/[locale]` 아래 `[id]` 폴더의 부모 이름 목록과 그 상수가 같은지 본다 — 상세 화면이 새로 생기면 시험이 잡는다.
+- 시험 — `/ko/assets/abc123?x=1#y` → `/assets/:id`, `/assets/abc/edit` → `/assets/:id/edit`, `/assets/new` 그대로, `/settings/admin/company` 그대로, 미리보기 본문의 `## 화면` 줄이 `:id` 꼴.
+- 03-flows 24 "Git 작업으로 등록" 칸은 기획이 이미 고쳤다(13-145). 코드가 그 줄과 같은지만 본다.
