@@ -65,7 +65,7 @@ export default function PasswordPage() {
   }
 
   return (
-    <main className="pw">
+    <div className="pw">
       <h1>비밀번호 변경</h1>
       <p>최초 로그인입니다. 비밀번호를 바꿔야 다음으로 넘어갑니다.</p>
       <form onSubmit={submit}>
@@ -92,6 +92,6 @@ export default function PasswordPage() {
           </button>
         )}
       </form>
-    </main>
+    </div>
   )
 }
