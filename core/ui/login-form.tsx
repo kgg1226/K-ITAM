@@ -56,7 +56,7 @@ export function LoginForm({ companyName }: { companyName: string }) {
 
         {waiting ? <p role="alert">{authText.tooMany(wait.left)}</p>
           : error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={busy || waiting}>
+        <button type="submit" className="btn btn--primary" disabled={busy || waiting}>
           {busy ? '확인 중' : waiting ? authText.waitButton(wait.left) : '로그인'}
         </button>
       </form>
