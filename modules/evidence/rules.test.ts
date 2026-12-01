@@ -6,6 +6,7 @@ import {
   periodRange, previousPeriod, retentionCutoff, type Lookup,
   changesFilterOf, changesFilterText, defaultPeriod, instantFilename, instantLoginsFile, instantManifestText, orderTargets,
   periodProblem, periodText, type InstantLookup,
+  INSTANT_TARGETS, PERIOD_TARGETS, instantCostsFile, instantSoftwareFile, instantUsersFile, quickPeriod,
 } from './rules'
 
 const shape = (over: Partial<AssetShapeDto> = {}): AssetShapeDto => ({
@@ -206,7 +207,7 @@ describe('즉시 내보내기 — 목록.txt', () => {
   }
   it('기간 · 뺀 칸 · 로그인 이력의 가림 · 이메일이 드는 파일을 적는다', () => {
     const t = instantManifestText({ ...base, period: { from: '2026-11-01', to: '2026-11-29' } })
-    expect(t).toContain('기간: 2026/11/01 ~ 2026/11/29 (한국 날짜, 변경 이력 · 로그인 이력에 적용)')
+    expect(t).toContain('기간: 2026/11/01 ~ 2026/11/29 (한국 날짜, 변경 이력 · 로그인 이력 · 비용에 적용)')
     expect(t).toContain('가림으로 대상 · 변경 전 · 변경 후 칸을 뺐다')
     expect(t).toContain('등록되지 않은 아이디는 가림과 상관없이 늘 가렸다')
     expect(t).toContain('"이름 (이메일)"')
@@ -220,5 +221,61 @@ describe('즉시 내보내기 — 목록.txt', () => {
   it('변경 이력 화면의 거르기를 적는다', () => {
     const t = instantManifestText({ ...base, period: { from: '2026-11-01', to: '2026-11-29' }, changesFilter: { entity: ['person'], target: { entity: 'person', entityId: 'x', label: '임직원 한 명' } } })
     expect(t).toContain('변경 이력 거르기: 임직원 한 명')
+  })
+})
+
+describe('즉시 내보내기 — 소프트웨어 · 원장 사용자 · 비용(03-decisions 13-107 ~ 13-110, 리뷰 R-45)', () => {
+  const csv = (text: string) => parseCsv(text)
+
+  it('대상 여덟 — 기간이 걸리는 것은 변경 이력 · 로그인 이력 · 비용 · 고른 순서와 상관없이 정한 순서', () => {
+    expect(INSTANT_TARGETS).toEqual(['assets', 'accounts', 'changes', 'logins', 'audit', 'software', 'users', 'costs'])
+    expect(PERIOD_TARGETS).toEqual(['changes', 'logins', 'costs'])
+    expect(orderTargets(['costs', 'users', 'assets', 'software'])).toEqual(['assets', 'software', 'users', 'costs'])
+  })
+
+  it('"이번 달 · 지난달 · 올해" — 한국 날짜, 해가 바뀌는 1월 · 윤년 2월', () => {
+    // 한국 시각 2027-01-01 08:00 = UTC 2026-12-31 23:00 — 한국 날짜로 센다
+    const jan1 = new Date('2026-12-31T23:00:00Z')
+    expect(quickPeriod('thisMonth', jan1)).toEqual({ from: '2027-01-01', to: '2027-01-01' })
+    expect(quickPeriod('lastMonth', jan1)).toEqual({ from: '2026-12-01', to: '2026-12-31' })
+    expect(quickPeriod('thisYear', jan1)).toEqual({ from: '2027-01-01', to: '2027-01-01' })
+    const mar = new Date('2028-03-15T03:00:00Z')
+    expect(quickPeriod('lastMonth', mar)).toEqual({ from: '2028-02-01', to: '2028-02-29' })
+    expect(quickPeriod('thisMonth', mar)).toEqual(defaultPeriod(mar))
+  })
+
+  it('소프트웨어 — 플랜 없는 줄은 좌석 · 이용자가 빈 칸, 상한 없으면 "n / 무제한", 갱신일 칸은 볼 때만', () => {
+    const rows = [
+      { software: 'Slack', type: 'SaaS', plan: 'Pro', used: 2, cap: 5, users: 2, renewOn: '2026-12-31', manager: '김*원' },
+      { software: 'Slack', type: 'SaaS', plan: 'Viewer', used: 0, cap: null, users: 3, renewOn: null, manager: '김*원' },
+      { software: '위키', type: '내부 시스템', plan: null, used: null, cap: null, users: null, renewOn: null, manager: null },
+    ]
+    expect(csv(instantSoftwareFile(rows, true, '무제한').text)).toEqual([
+      ['소프트웨어', '종류', '플랜', '좌석', '이용자', '갱신일', '관리 책임자'],
+      ['Slack', 'SaaS', 'Pro', '2 / 5', '2', '2026-12-31', '김*원'],
+      ['Slack', 'SaaS', 'Viewer', '0 / 무제한', '3', '', '김*원'],
+      ['위키', '내부 시스템', '', '', '', '', ''],
+    ])
+    expect(csv(instantSoftwareFile(rows, false, '무제한').text)[0]).not.toContain('갱신일')
+  })
+
+  it('원장 사용자 — 마지막 로그인은 KST 시각, 만든 날은 KST 날짜, 그룹은 " · " 로 · 가림은 넘긴 함수가 한다', () => {
+    const f = instantUsersFile([
+      { email: 'park@example.com', name: '박관리', superadmin: false, groups: ['비용', '자산 담당'], locked: false,
+        lastLoginAt: new Date('2026-11-30T16:30:00Z'), createdAt: new Date('2026-01-01T15:30:00Z') },
+    ], { login: (v) => (v ? `${v.slice(0, 3)}***` : v), name: (v) => `${v[0]}*`, superadmin: '최고 관리자', user: '일반 사용자', active: '사용 중', locked: '퇴사 · 로그인 막음' })
+    expect(csv(f.text)[1]).toEqual(['par***', '박*', '일반 사용자', '비용 · 자산 담당', '사용 중', '2026-12-01 01:30', '2026-01-02'])
+  })
+
+  it('비용 — 금액은 숫자 칸, 일회성은 월 환산 · 기간 합이 빈 칸 · 수식처럼 보이는 계약 이름은 따옴표 앞에 \'', () => {
+    const f = instantCostsFile([
+      { contractId: 'c1', name: '=HYPERLINK("x")', targets: 'Notion', startDay: '2026-12-01', endDay: '2027-11-30', amountKrw: '3360000', months: 12, monthlyKrw: '280000', periodKrw: '280000', oneTime: false },
+      { contractId: 'c2', name: '설치비', targets: 'Notion', startDay: '2026-12-01', endDay: '2026-12-01', amountKrw: '900000', months: 1, monthlyKrw: null, periodKrw: null, oneTime: true },
+    ], { yes: '예', no: '아니오' })
+    expect(f.text).toContain(`"'=HYPERLINK(""x"")"`)
+    expect(csv(f.text).slice(1)).toEqual([
+      ["'=HYPERLINK(\"x\")", 'Notion', '2026-12-01 ~ 2027-11-30', '3360000', '12', '280000', '280000', '아니오'],
+      ['설치비', 'Notion', '2026-12-01 ~ 2026-12-01', '900000', '1', '', '', '예'],
+    ])
   })
 })

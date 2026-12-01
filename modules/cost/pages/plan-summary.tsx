@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { dayClass, dayText } from '@/core/domain/day'
+import { dayClass, daysLeftText } from '@/core/domain/day'
 import { amount } from '@/core/domain/money-view'
 import { PRICE_BASIS_DEFAULT, monthlyUnitPrice } from '@/core/domain/plan-price'
 import { seatClass, seatWidth } from '@/core/domain/seat'
@@ -113,7 +113,7 @@ export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref
                         {ko.planHeadRenew} <span className="num">{showDate(r.renewOn)}</span>
                         {r.renewDays !== null && (
                           <span className={`dday ${dayClass(r.renewDays)}`}>
-                            {r.renewDays < 0 ? `${ko.overdue} ${-r.renewDays}${ko.daysUnit}` : dayText(r.renewDays)}
+                            {daysLeftText(ko.dayEvent.renew, r.renewDays)}
                           </span>
                         )}
                         {r.from && <> · {ko.planHeadFrom[r.from]}</>}

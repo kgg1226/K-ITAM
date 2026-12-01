@@ -63,7 +63,7 @@ export function AttrEditor(props: Props) {
       <div>
         <label htmlFor="type">{ko.typeLabel}</label>
         <select id="type" value={type} onChange={(e) => setType(e.target.value as AttrType)}>
-          {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+          {TYPES.map((t) => <option key={t} value={t}>{ko.attrTplType[t] ?? t}</option>)}
         </select>
       </div>
 

@@ -9,7 +9,7 @@ import { DateInput } from '@/core/ui/date-input'
 import { clearExportPick, parseExportPick, readExportPickRaw } from '@/core/ui/export-pick'
 import { showDate } from '@/core/ui/date'
 import type { ChangesPresetDto, InstantSummaryDto, InstantTargetDto, InstantTargetKey, LoginsPresetDto } from '../dto'
-import { DEFAULT_PICKED, INSTANT_SUMMARY_HEADER, PERIOD_TARGETS, periodProblem } from '../rules'
+import { DEFAULT_PICKED, INSTANT_SUMMARY_HEADER, PERIOD_TARGETS, QUICK_PERIODS, periodProblem, quickPeriod } from '../rules'
 import { ko } from '../locales/ko'
 
 /** 생성 결과의 "포함 항목" 에 보일 칸 수 — 나머지는 "외 n" */
@@ -52,6 +52,9 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
   const [from, setFrom] = useState(changesPreset?.from ?? loginsPreset?.from ?? period.from)
   const [to, setTo] = useState(changesPreset?.to ?? loginsPreset?.to ?? period.to)
   const [periodError, setPeriodError] = useState('')
+  // "이번 달 · 지난달 · 올해"(03-decisions 13-107) — 오늘은 서버가 정한 기본 기간의 끝일(한국 날짜)에서 잡는다. 그리는 곳마다 날짜가 달라지지 않게
+  const today = useMemo(() => new Date(`${period.to}T12:00:00+09:00`), [period.to])
+  const quick = useMemo(() => QUICK_PERIODS.map((q) => ({ key: q, ...quickPeriod(q, today) })), [today])
   // 고른 자산은 이 창의 저장소에서 — 자산 목록에서 온 때만(그냥 연 화면에 지난 선택이 끼지 않게). 서버에서는 없다
   const raw = useSyncExternalStore(noSubscribe, () => (fromPick ? readExportPickRaw() : null), () => null)
   const [dropped, setDropped] = useState(false)
@@ -201,6 +204,20 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
                     onChange={(v) => { setTo(v); setPeriodError('') }}
                   />
                 </div>
+                {/* 기간이 걸리는 대상(변경 이력 · 로그인 이력 · 비용)을 골랐을 때만 — 누르면 두 날짜 칸을 채운다(13-107, 그림 U7 ②) */}
+                {[...picked].some((k) => PERIOD_TARGETS.includes(k)) && (
+                  <div className="exports__quick" role="group" aria-label={ko.quickPeriodLabel}>
+                    {quick.map((q) => (
+                      <button
+                        key={q.key} type="button" className="btn btn--sm" disabled={phase === 'busy'}
+                        aria-pressed={from === q.from && to === q.to}
+                        onClick={() => { setFrom(q.from); setTo(q.to); setPeriodError('') }}
+                      >
+                        {ko.quickPeriod[q.key]}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <p className="form-help" id={`${ids}-period-help`}>{ko.periodHelp}</p>
                 {periodError && <p className="field-error" id={`${ids}-period-err`} role="alert">{periodError}</p>}
               </fieldset>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ACTION_FROM } from '@/core/domain/asset/rules'
-import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, ciaSourceText, dayClass, dayText, daysUntil, disposeMismatch, isHeld } from './rules'
+import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, isHeld, topGroups } from './rules'
 
 // 한국 시각으로 11월 5일 오후 6시. UTC 로 세면 아직 11월 5일 오전이다.
 const today = new Date('2026-11-05T09:00:00Z')
@@ -36,13 +36,13 @@ describe('날짜', () => {
     expect(dayClass(null)).toBe('')
   })
 
-  it('지난 건은 D+ 로, 1년 넘게 지난 건은 말로 적는다', () => {
-    expect(dayText(12)).toBe('D-12')
-    expect(dayText(0)).toBe('D-0')
-    expect(dayText(-3)).toBe('D+3')
-    expect(dayText(-400, '보증 종료')).toBe('보증 종료')
-    expect(dayText(-400)).toBe('D+400')
-    expect(dayText(null)).toBe('')
+  it('남은 날은 사건의 말을 앞에 — 지난 건은 "n일 지남", 1년 넘게 지난 건은 말로 적는다(03-decisions 13-104)', () => {
+    expect(daysLeftText('만료', 12)).toBe('만료 12일 전')
+    expect(daysLeftText('만료', 0)).toBe('오늘 만료')
+    expect(daysLeftText('만료', -3)).toBe('만료 3일 지남')
+    expect(daysLeftText('만료', -400, '보증 종료')).toBe('보증 종료')
+    expect(daysLeftText('만료', -400)).toBe('만료 400일 지남')
+    expect(daysLeftText('만료', null)).toBe('')
   })
 })
 
@@ -119,5 +119,23 @@ describe('폐기 확인(disposeMismatch, R-35) — 화면과 service 가 같은 
   })
   it('시리얼이 없는 자산은 자산번호만 본다', () => {
     expect(disposeMismatch({ assetNo: 'MN-1', serial: null }, { assetNo: 'MN-1', reason: '파손' })).toBeNull()
+  })
+})
+
+describe('하드웨어 자산 카드 — 대분류별 대수 앞 셋 + 기타(03-decisions 13-102)', () => {
+  it('많은 순 앞 셋, 나머지는 합 — 같은 이름은 합치고 0 대는 뺀다', () => {
+    const r = topGroups([
+      { name: '노트북', count: 40 }, { name: '모니터', count: 38 }, { name: '노트북', count: 32 },
+      { name: '태블릿', count: 10 }, { name: '분류 없음', count: 8 }, { name: '복합기', count: 0 },
+    ])
+    expect(r.top).toEqual([{ name: '노트북', count: 72 }, { name: '모니터', count: 38 }, { name: '태블릿', count: 10 }])
+    expect(r.rest).toBe(8)
+  })
+
+  it('대수가 같으면 이름 순 · 셋 이하면 기타가 0', () => {
+    expect(topGroups([{ name: '모니터', count: 5 }, { name: '노트북', count: 5 }])).toEqual({
+      top: [{ name: '노트북', count: 5 }, { name: '모니터', count: 5 }], rest: 0,
+    })
+    expect(topGroups([])).toEqual({ top: [], rest: 0 })
   })
 })

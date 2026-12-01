@@ -5,7 +5,7 @@
 
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canSeeCost } from '@/core/domain/auth/policy'
-import { kstToday } from '@/core/domain/day'
+import { RENEW_SOON_DAYS, daysLeftText, kstToday } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { notify } from '@/core/app/notify'
 import { listReclaimPending } from '@/modules/account/reads'
@@ -15,7 +15,10 @@ import { listWarrantyDue } from '@/modules/lifecycle/reads'
 import type { DueSoonDto, ExpiryDigestDto, ExpiryItemDto } from './dto'
 import { ko } from './locales/ko'
 
-/** 며칠 앞까지 보나. 화면의 D-day 첫 단계와 같은 60일이다(design-system). */
+/**
+ * 보증 만료를 며칠 앞까지 보나. 화면의 D-day 첫 단계와 같은 60일이다(design-system). 계약 갱신은 이 창이 아니라
+ * 갱신 임박 `RENEW_SOON_DAYS`(90일)다 — 종류마다 할 일이 달라 창도 따로 둔다(03-decisions 13-103, 03-flows 13 "갱신 임박의 창").
+ */
 export const WINDOW_DAYS = 60
 
 /**
@@ -25,12 +28,13 @@ export const WINDOW_DAYS = 60
 export async function getExpiryDigest(
   ctx: Ctx,
   withinDays = WINDOW_DAYS,
+  renewWithinDays = RENEW_SOON_DAYS,
 ): Promise<ExpiryDigestDto> {
   const on = kstToday()
 
   const [warrantyRows, renewalRows, reclaimRows, eolRows] = await Promise.all([
     listWarrantyDue(ctx, withinDays).catch(() => []),
-    listRenewals(ctx, withinDays).catch(() => []),
+    listRenewals(ctx, renewWithinDays).catch(() => []),
     listReclaimPending(ctx).catch(() => []),
     listEolDue(ctx).catch(() => []),
   ])
@@ -125,21 +129,22 @@ export async function runDailyExpiry(ctx: Ctx): Promise<{ total: number; notifie
 /** 알림 본문. 보낸 글 그대로 남으므로 여기서 완성한다(02-data-model). */
 function digestBody(d: ExpiryDigestDto): string {
   const lines: string[] = [ko.digestHead(showDate(d.on))]
-  const block = (title: string, items: ExpiryItemDto[], empty: string) => {
+  // 남은 날은 사건의 말을 앞에 — "갱신 31일 전" · "만료 3일 지남"(03-decisions 13-104)
+  const block = (title: string, items: ExpiryItemDto[], empty: string, event: string) => {
     lines.push('', title)
     if (items.length === 0) {
       lines.push(`  ${empty}`)
       return
     }
     for (const i of items.slice(0, 20)) {
-      const when = i.days === null ? '' : i.days < 0 ? ` (${-i.days}일 지남)` : ` (D-${i.days})`
+      const when = i.days === null ? '' : ` (${daysLeftText(event, i.days)})`
       lines.push(`  · ${i.label}${i.on ? ` — ${showDate(i.on)}` : ''}${when}`)
     }
     if (items.length > 20) lines.push(`  … 외 ${items.length - 20}건`)
   }
-  block(ko.warrantyBlock, d.warranty, ko.none)
-  block(ko.renewalBlock, d.renewal, ko.none)
-  block(ko.reclaimBlock, d.reclaim, ko.none)
-  block(ko.eolBlock, d.eol, ko.none)
+  block(ko.warrantyBlock, d.warranty, ko.none, ko.dayEvent.expire)
+  block(ko.renewalBlock, d.renewal, ko.none, ko.dayEvent.renew)
+  block(ko.reclaimBlock, d.reclaim, ko.none, ko.dayEvent.expire)
+  block(ko.eolBlock, d.eol, ko.none, ko.dayEvent.expire)
   return lines.join('\n')
 }

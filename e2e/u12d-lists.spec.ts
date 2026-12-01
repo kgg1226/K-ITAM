@@ -68,7 +68,7 @@ test('소프트웨어 목록 — 표의 이용자/좌석은 상한 있는 플랜
   // 7 − 4 = 3 이 아니라 빈 4 · 초과 1석으로 셈이 맞는다(리뷰 55)
   await expect(seatCard).toContainText('빈 좌석 4 · 좌석 초과 1곳(1석)')
   await expect(cards.getByRole('link', { name: /월 환산/ })).toBeVisible()
-  await expect(cards.getByRole('link', { name: /60일 안에 갱신/ })).toBeVisible()
+  await expect(cards.getByRole('link', { name: /90일 안에 갱신/ })).toBeVisible()
   await seatCard.click()
   await expect(page).toHaveURL(/state=over/)
   await expect(rows).toHaveCount(1)
