@@ -77,5 +77,12 @@ export const slot: Slot = {
       cron: '*/10 * * * *',
       run: async () => (await import('./service')).runAccountManagerPendingCleanup(),
     },
+    {
+      // 플랜의 달별 좌석 · 단가(05-operations, 03-decisions 13-121 · 13-126, 리뷰 R-38) — 이 달 줄이 없는 단가 플랜에 지난 달 줄을 옮겨 만든다.
+      // 매일 00:10(한국 시각)에 돌아 놓친 날을 채운다. 이미 있으면 둔다
+      name: 'plan-seat-month',
+      cron: '10 0 * * *',
+      run: async () => (await import('./service')).runPlanSeatMonth(),
+    },
   ],
 }

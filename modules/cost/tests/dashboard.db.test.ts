@@ -255,8 +255,8 @@ describe('오늘 할 일 — 초기화 필요(반납 뒤 48시간)', () => {
   })
 })
 
-describe('플랜 단가는 참고값 — 비용은 계약 금액만 센다(03-decisions 9-3, R-29)', () => {
-  it('단가만 있고 계약이 없는 소프트웨어는 월 환산 0 — 대시보드 · 소프트웨어 현황 · 조직 어디에도 더하지 않는다', async () => {
+describe('단가 플랜은 단가로 센다 — 월 단가 × 셀 좌석(03-decisions 13-74 · 13-121, 리뷰 R-38 — 예전 9-3 "단가는 참고값" 을 바꿈)', () => {
+  it('단가만 있고 계약이 없는 소프트웨어 — 상한 3 · 1명이면 3석 × ₩420,000. 대시보드 · 소프트웨어 현황 · 조직이 같은 숫자', async () => {
     const org = await prisma.org.create({ data: { name: '단가 팀' } })
     const p = await prisma.person.create({ data: { name: '단가 사람', email: 'price@dash.test', orgId: org.id } })
     const sw = await prisma.software.create({ data: { name: '단가만', type: 'SAAS' } })
@@ -266,12 +266,16 @@ describe('플랜 단가는 참고값 — 비용은 계약 금액만 센다(03-de
     await prisma.softwareAccount.create({ data: { softwareId: sw.id, planId: plan.id, personId: p.id, consumesSeat: true } })
 
     const c = await getSoftwareCard(admin, TODAY)
-    expect(c.totalKrw).toBe('0')
-    expect(c.yearKrw).toBe('0')
-    expect(c.unusedKrw).toBe('0')
-    expect(sum(c.tabs.find((t) => t.key === 'software')!.lines)).toBe(0n)
-    expect((await getTargetCosts(admin, [sw.id], '2026-11')).get(sw.id)?.monthlyKrw ?? '0').toBe('0')
-    expect((await listOrgCosts(admin, TODAY)).find((r) => r.id === org.id)).toMatchObject({ amountKrw: '0' })
+    // 셀 좌석 = max(상한 3, 사용 1) = 3 — 이번 달은 지금 값(03-flows 13 "어느 달의 좌석 · 단가")
+    expect(c.totalKrw).toBe('1260000')
+    // 사람 몫 = 1석 비용(월 단가) × 1석, 빈 두 석은 미사용 좌석(03-flows 13 "나누기")
+    expect(c.unusedKrw).toBe('840000')
+    expect(c.unusedSeats).toBe(2)
+    expect(sum(c.tabs.find((t) => t.key === 'software')!.lines)).toBe(1260000n)
+    expect((await getTargetCosts(admin, [sw.id], '2026-11', TODAY)).get(sw.id)?.monthlyKrw).toBe('1260000')
+    expect((await listOrgCosts(admin, TODAY)).find((r) => r.id === org.id)).toMatchObject({ amountKrw: '420000' })
+    // 연 비용 — 앞으로의 달도 지금 좌석 · 단가로(예상) — 12달 × 1,260,000
+    expect(c.yearKrw).toBe((1260000n * 12n).toString())
   })
 })
 

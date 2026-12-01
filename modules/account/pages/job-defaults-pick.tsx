@@ -44,7 +44,7 @@ export function JobDefaultsChoiceList({ choices, picked, onChange, busy = false 
             </label>
             {s.companyWide ? (
               <span id={why} className="job-defaults__why">{ko.jobDefaultsWideWhy}</span>
-            ) : (
+            ) : s.plans.length === 0 ? null : (
               <select
                 aria-label={`${s.name} ${ko.colPlan}`} disabled={busy || !(s.id in picked)}
                 value={picked[s.id] ?? ''} onChange={(e) => onChange({ ...picked, [s.id]: e.target.value })}

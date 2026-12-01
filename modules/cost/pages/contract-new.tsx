@@ -31,7 +31,7 @@ export default async function ContractNewPage(props: {
       <PageHead title={ko.contractNewTitle} desc={ko.newHelp} />
       <ContractForm
         locale={locale}
-        software={software.map((s) => ({ id: s.id, name: s.name, plans: s.plans.map((p) => ({ id: p.id, name: p.name ?? '—' })) }))}
+        software={software.map((s) => ({ id: s.id, name: s.name, plans: s.plans.length === 1 && s.plans[0]!.isDefault ? [] : s.plans.map((p) => ({ id: p.id, name: p.name ?? '—' })) }))}
         initial={initial}
         // 갱신은 새 계약 추가다 — 같은 대상의 지난 계약의 기간을 기본으로(03-flows 12 "계약 기간과 종료일", 리뷰 R-39)
         lastTerms={Object.fromEntries(lastTerms.map((t) => [t.key, t.term]))}

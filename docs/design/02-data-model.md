@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **50개**. Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 49개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback`(2026-12-01)을 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **51개**. Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01)을 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 형운님, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
 
@@ -384,7 +384,7 @@ id, name, vendor, type(saas / internal / package), note?, **managerId?**, **mana
 
 ### license_plan — 라이선스 플랜
 
-id, softwareId, name, seatTotal, unitPrice, unitPriceMonths, currency, order, version
+id, softwareId, name, seatTotal, unitPrice, unitPriceMonths, currency, order, **isDefault**, version
 
 Figma 의 뷰어·데브·풀, MS 365 의 E3·E5 처럼 한 소프트웨어 아래 플랜이 여럿일 때 쓴다.
 
@@ -393,6 +393,19 @@ Figma 의 뷰어·데브·풀, MS 365 의 E3·E5 처럼 한 소프트웨어 아�
 `seatTotal` 이 **null 이면 좌석 상한이 없다**(뷰어처럼 무제한·무료). `0` 은 "좌석을 다 뺐다" 로 뜻이 다르다. 상한이 없으면 화면에 바를 그리지 않고 이용자 수만 적는다.
 
 `(id, softwareId)` 에 유니크를 둔다. 계정이 **같은 소프트웨어의** 플랜만 가리키도록 복합 외래키를 받쳐 주기 위한 것이다.
+
+**`isDefault` — 기본 플랜**(2026-12-01, 03-decisions 13-123 · 리뷰 R-38). 플랜을 따로 두지 않는 소프트웨어도 좌석 상한 · 좌석당 단가를 가지도록, 소프트웨어마다 **하나**의 기본 플랜을 둔다(부분 유니크 `license_plan_one_default` — `isDefault` 인 줄은 소프트웨어마다 하나). 소프트웨어를 만들 때 저절로 생기고(`name` 칸이 비지 않으므로 "기본 플랜" 으로 적는다. **기본 플랜 하나뿐이면 플랜 이름을 어디에도 보이지 않는다**(13-127) — 소프트웨어 상세의 플랜 요약 표 · 플랜 칩 · 계정 목록의 플랜 열, 소프트웨어 목록 · 계정 관리 목록 · 임직원 상세 라이선스의 플랜 칸은 비우고, 할당 묶음 · 임직원 상세 부여는 플랜을 고르지 않고 기본 플랜으로 넣으며, 내보내기의 플랜 열은 빈 칸이다. 좌석 · 월 환산은 소프트웨어 상세 요약 줄에, 상한 · 단가 · 단가 기준은 소프트웨어 등록 · 수정 칸에 보인다. 다른 플랜과 함께 남아 있으면 — 옮기지 않은 계정이 있을 때 — 어디서나 "기본 플랜" 으로 보인다), 소프트웨어를 지울 때 계정이 없으면 함께 지운다. 다른 플랜을 처음 더하면 기본 플랜의 계정을 그 플랜으로 옮길지 묻는다. 마이그레이션(`20261201120000_plan_seat_month`)이 플랜 없는 소프트웨어마다 기본 플랜을 만들고 그 소프트웨어의 플랜 없는 계정을 이어 좌석을 켠다 — 상한 · 단가가 없어 비용은 바뀌지 않는다. 플랜이 이미 있는 소프트웨어의 플랜 없는 계정(관리 전용)은 건드리지 않는다.
+
+### plan_seat_month — 플랜의 달별 좌석 · 단가 (2026-12-01, 03-decisions 13-121 · 13-125 · 13-126, 리뷰 R-38)
+
+id, planId, softwareId, period(YYYY-MM), seatCap?, seatsUsed, unitPrice?, unitPriceMonths?, currency?, createdAt, updatedAt
+
+단가 플랜의 **지난 달 비용이 오늘의 할당으로 바뀌지 않게** 달마다 그 달의 좌석 상한 · 쓰는 좌석(`consumesSeat` 인 활성 계정 수) · 단가 · 단가 기준 · 통화를 남긴다(`cost_accrual` 과 같은 생각). **주인은 account**(`TABLE_OWNER` `planSeatMonth: 'account'`) — 좌석 · 단가 · 상한을 바꾸는 account 의 service 함수가 **같은 트랜잭션에서** 그 달 줄을 고쳐 쓴다(절대 규칙 6, 13-121 ①). 변화 없는 달의 줄은 account 의 작업 `plan-seat-month`(매일 00:10, 이 달 줄이 없는 단가 플랜에 지난 달 줄을 옮겨 만듦 — 지난 줄이 없으면 지금 값, 13-126)가 만든다.
+
+- `(planId, period)` 유니크. 단가가 있는 플랜(또는 이 달 줄이 이미 있는 플랜)만 줄을 가진다 — 단가가 없는 달의 비용은 계약으로 센다.
+- **원화를 적지 않는다**(13-125). cost 가 읽을 때 그 달 1일 기준 환율(계약과 같은 `findFxRate` · `toKrw`, 7일 넘은 고시만 있으면 "환율 없음")로 센다 — 고시는 고치거나 지우지 않으므로 같은 달은 늘 같은 원화다.
+- **지우지 않는다**(13-121 ③). 플랜을 지울 때 **지난 달 줄이 있으면 막는다**(`plan_seat_month` → `license_plan` 외래 키 Restrict, 메시지 "달별 비용 기록이 있어 지울 수 없습니다") — 이미 센 비용이 사라지지 않게. 이 달 줄만 있으면(만든 달에 지움) 함께 지운다.
+- 셀 좌석 = 상한이 있으면 `max(상한, 사용)`, 없으면 사용(13-74). 월 비용 = 월 단가(13-66) × 셀 좌석 — 셈은 `core/domain/plan-cost.ts` 한 곳이다.
 
 `unitPriceMonths` 는 **단가 기준 — 그 단가가 몇 달 치인가**다(2026-11-30, 03-decisions 13-66 · 리뷰 R-37). 월 1 · 분기 3 · 반기 6 · 연 12 · 2년 ~ 10년은 24 ~ 120(12 의 배수) 가운데 하나다(CHECK `license_plan_unit_price_months_valid`). **월 단가 = `unitPrice ÷ unitPriceMonths`** — 셈은 `core/domain/plan-price.ts` 한 곳이다. 단가와 짝이다 — 단가가 비면 함께 비우고, 단가가 있으면 반드시 있다(CHECK `license_plan_unit_price_months_paired`). 월 · 연 · 기타를 글자로 두지 않고 개월 수로 둔다 — 셈할 때마다 다시 바꾸지 않게. 이미 있던 플랜의 단가는 기준 없는 참고값이었으므로 마이그레이션(`20261130090000_plan_unit_price_months`)이 **월(1)** 로 채웠다. 이 값으로 비용을 세는 것은 R-38 이다(03-decisions 13-74) — 그 전까지 비용은 계약 금액만 센다.
 
@@ -457,7 +470,7 @@ id, accountId, personId, recordedAt, recordedBy
 
 id, name, vendor, cycle(ANNUAL/MONTHLY/ONETIME), amount, currency, startDate, endDate, **months**, renewDate, autoRenew, **terminatedAt?**, **archivedAt?**, **fxRate?**, **fxSource?**, version
 
-**계약은 업체와의 약속이다.** 라이선스 이름·수량·단가는 `license_plan` 에 있고, 계약서 파일은 `attachment` 에 붙는다. 보통은 단가 × 좌석 × 기간이 계약 금액과 같아야 하지만 할인·협상·중간 좌석 추가 때문에 다르다 — **돈의 정본은 계약 금액이고 플랜 단가는 참고값**이다.
+**계약은 업체와의 약속이다.**(2026-12-01 13-74 · 13-121 ~ 13-125 로 비용의 기준이 바뀜 — **단가가 있는 플랜은 월 단가 × 셀 좌석이 비용**이고, 그 플랜을 덮는 계약은 비용에 넣지 않고 "청구서와 차이" 비교에만 쓴다(13-122). 아래 "참고값" 은 단가가 없는 플랜에만 맞다.) 라이선스 이름·수량·단가는 `license_plan` 에 있고, 계약서 파일은 `attachment` 에 붙는다. 보통은 단가 × 좌석 × 기간이 계약 금액과 같아야 하지만 할인·협상·중간 좌석 추가 때문에 다르다 — **돈의 정본은 계약 금액이고 플랜 단가는 참고값**이다.
 
 **기간은 저장하지 않는다**(2026-12-01, 03-decisions 13-56 · 13-67 · 13-96, 리뷰 R-39). 계약 화면의 "기간"(월간 · 연간 · 기타 — 분기 · 반기 · 2년 ~ 10년 · 직접)은 시작일 · 종료일 · `months` 로 **되짚는다** — 종료일이 "시작일 + `months` 개월" 로 센 날과 같고 `months` 가 고를 수 있는 개월 수(1 · 3 · 6 · 12 · 24 ~ 120, 플랜 단가 기준과 같은 표)면 그 기간, 아니면 "직접". 같은 뜻을 두 칸에 두면 어긋날 수 있기 때문이다. 종료일 계산과 되짚기는 `core/domain/contract-term.ts` 의 같은 함수를 지난다. **말일 규칙**(13-96) — 종료일 = (시작일 − 1일)에 n개월을 더한 날, 그 날이 그 달 말일이면 더한 달의 말일(1/31 월간 → 2/28, 3/1 월간 → 3/31, 2024/2/29 연간 → 2025/2/28).
 
@@ -556,6 +569,8 @@ dto 에는 `offRule` 을 하나 더 얹어 보낸다 — 이 행의 금액이 �
 다시 만들 때 이미 `payment` 가 붙은 행은 남기고, **그 금액을 총액에서 뺀 잔액을 나머지 달에 쪼갠다.** 빼지 않으면 그만큼 합계가 계약 금액을 넘는다 — 396만원 계약의 1월에 33만원이 붙은 채 120만원으로 고치면 합계가 143만원이 됐다. 기간이 바뀌어 새 기간 밖으로 나간 행은 금액을 그대로 두고 `note` 에 "계약 기간 밖" 을 적는다. 나간 돈을 장부에서 지우지 않는다(03-flows 12).
 
 연 396만원을 3월에 결제하면 `payment` 는 3월에 396만, `cost_accrual` 은 매월 33만이다. 합계는 같지만 달별 값이 다르다. 화면에서 "월 비용"이라고만 적지 않는다.
+
+**단가 플랜을 덮는 계약의 행**(2026-12-01, 03-decisions 13-122 · 13-128 · 리뷰 R-38)은 지우지 않고 그대로 둔다 — 비용 셈에서만 빼고 비교에 쓴다. 계약이 자산이나 다른 소프트웨어를 함께 덮으면 행 금액을 대상 배분대로 나눠 단가 플랜이 있는 소프트웨어의 몫만 뺀다(13-128). 단가를 지우면 다시 계약으로 센다.
 
 ### os_eol — OS 지원 종료일 · ISMS-P 2.10.8
 
@@ -769,6 +784,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 원본 CSV | 1개월 (지금은 DB `stored_file`, 나중에 S3) |
 | 가져오기 묶음·충돌 기록 | 적용 뒤 3개월 — 되돌리기 기간과 같다. 적용하지 않은 묶음은 올린 뒤 3개월 |
 | 되돌리기 | 3개월 · 최대 3개 버전 |
+| 플랜의 달별 좌석 · 단가(`plan_seat_month`) | **지우지 않는다** — 관리용 월 환산(`cost_accrual`)과 같다(2026-12-01, 03-decisions 13-121 ③) |
 
 ## 언제 무엇을 스키마에 넣나
 
@@ -788,7 +804,8 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 묶음 F 파기 | login_lock (1) | 39 |
 | 단계 U 화면 개편 | perm_group, perm_group_grant, user_perm_group, user_perm_grant, user_pref, notification_mute, account_request, job_default_plan, ip_restricted_user (9) | 48 |
 | 리뷰 R-46 의견 보내기 | feedback (1) | 49 |
+| 리뷰 R-38 플랜 단가 기준 비용 | plan_seat_month (1) | 50 |
 
-Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 50개는 이 표의 누적 49개에 `user` 를 더한 것이다. `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
+Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 51개는 이 표의 누적 50개에 `user` 를 더한 것이다. `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
 
 단계 1 에 `ip_allowlist` 와 `ip_setting` 이 들어가는 이유는 `proxy.ts` 가 그것을 읽기 때문이다. 화면은 단계 6 에서 만든다.

@@ -114,8 +114,8 @@ describe('계약·비용', () => {
       terminatedAt: null, archivedAt: null, targets: [{ kind: 'SOFTWARE' as const, targetId: 's', name: 'Figma', planId: null, planName: null, label: 'Figma' }], paymentCount: 0, renewDays: null,
     }
     const f = costsFile([
-      { contract: base, accrualKrw: '100000', accrualNote: null, paidKrw: '0' },
-      { contract: { ...base, name: '끝난 계약', terminatedAt: '2026-06-30' }, accrualKrw: '0', accrualNote: '해지', paidKrw: '-5000' },
+      { kind: "CONTRACT" as const, contract: base, accrualKrw: '100000', accrualNote: null, paidKrw: '0' },
+      { kind: "CONTRACT" as const, contract: { ...base, name: '끝난 계약', terminatedAt: '2026-06-30' }, accrualKrw: '0', accrualNote: '해지', paidKrw: '-5000' },
     ], look)
     const rows = csv(f.text)
     expect(rows[1]).toEqual(['Figma', 'Figma Inc.', 'Figma', '연간', '2026-01-01', '2026-12-31', '1200000', 'KRW', '', '100000', '', '0', '진행'])
@@ -267,15 +267,28 @@ describe('즉시 내보내기 — 소프트웨어 · 원장 사용자 · 비용(
     expect(csv(f.text)[1]).toEqual(['par***', '박*', '일반 사용자', '비용 · 자산 담당', '사용 중', '2026-12-01 01:30', '2026-01-02'])
   })
 
-  it('비용 — 금액은 숫자 칸, 일회성은 월 환산 · 기간 합이 빈 칸 · 수식처럼 보이는 계약 이름은 따옴표 앞에 \'', () => {
+  it('비용 — 금액은 숫자 칸, 일회성은 월 환산 · 기간 합이 빈 칸 · 수식처럼 보이는 계약 이름은 따옴표 앞에 \' · 비고 칸(13-124)', () => {
     const f = instantCostsFile([
-      { contractId: 'c1', name: '=HYPERLINK("x")', targets: 'Notion', startDay: '2026-12-01', endDay: '2027-11-30', amountKrw: '3360000', months: 12, monthlyKrw: '280000', periodKrw: '280000', oneTime: false },
-      { contractId: 'c2', name: '설치비', targets: 'Notion', startDay: '2026-12-01', endDay: '2026-12-01', amountKrw: '900000', months: 1, monthlyKrw: null, periodKrw: null, oneTime: true },
+      { kind: 'CONTRACT', contractId: 'c1', name: '=HYPERLINK("x")', targets: 'Notion', startDay: '2026-12-01', endDay: '2027-11-30', amountKrw: '3360000', months: 12, monthlyKrw: '280000', periodKrw: '280000', oneTime: false, note: null },
+      { kind: 'CONTRACT', contractId: 'c2', name: '설치비', targets: 'Notion', startDay: '2026-12-01', endDay: '2026-12-01', amountKrw: '900000', months: 1, monthlyKrw: null, periodKrw: null, oneTime: true, note: null },
     ], { yes: '예', no: '아니오' })
     expect(f.text).toContain(`"'=HYPERLINK(""x"")"`)
+    // 비고 칸이 하나 늘었다(13-124 — 플랜 단가 줄 · "단가로 셈"). 앞 여덟 칸은 그대로다
+    expect(csv(f.text)[0]).toEqual(['계약', '대상', '계약 기간', '금액', '계약 개월 수', '월 환산', '기간 합', '일회성', '비고'])
     expect(csv(f.text).slice(1)).toEqual([
-      ["'=HYPERLINK(\"x\")", 'Notion', '2026-12-01 ~ 2027-11-30', '3360000', '12', '280000', '280000', '아니오'],
-      ['설치비', 'Notion', '2026-12-01 ~ 2026-12-01', '900000', '1', '', '', '예'],
+      ["'=HYPERLINK(\"x\")", 'Notion', '2026-12-01 ~ 2027-11-30', '3360000', '12', '280000', '280000', '아니오', ''],
+      ['설치비', 'Notion', '2026-12-01 ~ 2026-12-01', '900000', '1', '', '', '예', ''],
+    ])
+  })
+
+  it('비용 — 플랜 단가 줄은 계약 "단가 기준" · 계약 기간 · 금액 · 개월 수가 빈 칸, 덮인 계약은 월 환산 · 기간 합이 빈 칸과 "단가로 셈"(13-124)', () => {
+    const f = instantCostsFile([
+      { kind: 'PLAN', contractId: null, name: '단가 기준', targets: 'Figma · Professional', startDay: null, endDay: null, amountKrw: null, months: null, monthlyKrw: '300000', periodKrw: '300000', oneTime: false, note: '좌석 10석 × 월 ₩30,000' },
+      { kind: 'CONTRACT', contractId: 'c3', name: 'Figma 연간', targets: 'Figma', startDay: '2026-12-01', endDay: '2027-11-30', amountKrw: '3000000', months: 12, monthlyKrw: null, periodKrw: null, oneTime: false, note: '단가로 셈' },
+    ], { yes: '예', no: '아니오' })
+    expect(csv(f.text).slice(1)).toEqual([
+      ['단가 기준', 'Figma · Professional', '', '', '', '300000', '300000', '아니오', '좌석 10석 × 월 ₩30,000'],
+      ['Figma 연간', 'Figma', '2026-12-01 ~ 2027-11-30', '3000000', '12', '', '', '아니오', '단가로 셈'],
     ])
   })
 })

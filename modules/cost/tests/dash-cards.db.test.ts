@@ -65,7 +65,7 @@ describe('이번 달에 셀 비용 표 — 줄의 합 = 소프트웨어 월 환�
     ])
     expect(t.more).toBe(0)
     expect(t.sumKrw).toBe(c.totalKrw)
-    expect(t.rows.reduce((s, r) => s + BigInt(r.shareKrw), 0n).toString()).toBe((await getSoftwareFigures(admin, DAY)).monthKrw)
+    expect(t.rows.reduce((s, r) => s + BigInt(r.shareKrw ?? 0), 0n).toString()).toBe((await getSoftwareFigures(admin, DAY)).monthKrw)
   })
 
   it('손 보정한 달은 보정값 — ₩0 으로 고친 계약도 걸친 계약이라 줄에 남고, 합은 그래도 월 환산과 같다', async () => {

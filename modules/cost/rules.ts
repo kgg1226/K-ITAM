@@ -290,7 +290,38 @@ export function splitAcrossTargets<T>(amount: bigint, targets: readonly T[]): { 
 
 // ── 계약의 달마다 금액 (U7-5 (가)) ─────────────────────────────
 
-export type TargetFacts = { assetId: string | null; softwareId: string | null; planId: string | null }
+export type TargetFacts = {
+  assetId: string | null
+  softwareId: string | null
+  planId: string | null
+  /**
+   * **이 대상의 몫이 단가 플랜에 덮여 비용에서 빠지는 달**(03-decisions 13-122 · 13-128, 리뷰 R-38). 소프트웨어 대상만 — 플랜 계약은 그 플랜이,
+   * 소프트웨어 전체 계약은 그 소프트웨어의 플랜 하나라도 그 달 단가 플랜이면 덮인다. 자산 대상 · 단가 플랜이 없는 다른 소프트웨어의 몫은
+   * 덮이지 않고 비용에 남는다. `coveredFrom` 은 그 달부터 앞으로의 달이 모두 덮인다는 뜻(지금 단가가 있으면 이번 달)
+   */
+  covered?: ReadonlySet<string>
+  coveredFrom?: string | null
+}
+
+/** 그 대상의 몫이 그 달 단가 플랜에 덮였나(13-128) */
+export function targetCoveredAt(t: Pick<TargetFacts, 'softwareId' | 'covered' | 'coveredFrom'>, period: string): boolean {
+  if (t.covered?.has(period)) return true
+  return !!t.coveredFrom && period >= t.coveredFrom
+}
+
+/**
+ * 그 달 금액 가운데 **덮이지 않은 대상들의 몫**(03-decisions 13-128). 나누기는 지금 대상 배분(`splitAcrossTargets` — 똑같이, 나머지는 첫 대상)
+ * 그대로다. 덮인 대상이 없으면 금액 전부, 모두 덮였으면 0.
+ */
+export function uncoveredPart(amount: bigint, targets: readonly Pick<TargetFacts, 'softwareId' | 'covered' | 'coveredFrom'>[], period: string): bigint {
+  if (!targets.some((t) => targetCoveredAt(t, period))) return amount
+  return splitAcrossTargets(amount, targets).reduce((s, x) => s + (targetCoveredAt(x.target, period) ? 0n : x.amount), 0n)
+}
+
+/** 그 달 금액 가운데 소프트웨어 하나의 몫(13-128) — 계약 탭 비교 줄의 "계약 ₩a". 그 소프트웨어 대상이 여럿이면 합 */
+export function softwarePart(amount: bigint, targets: readonly Pick<TargetFacts, 'softwareId'>[], softwareId: string): bigint {
+  return splitAcrossTargets(amount, targets).reduce((s, x) => s + (x.target.softwareId === softwareId ? x.amount : 0n), 0n)
+}
 
 export type ContractFacts = {
   id: string
@@ -309,8 +340,22 @@ export type ContractFacts = {
   archived: boolean
   /** 저장된 월 환산(`cost_accrual`) — 나머지 · 손 보정 · 해지 0 이 들어 있다. */
   accruals: ReadonlyMap<string, bigint>
-  /** 대상 — 순서가 나머지를 받는 자리를 정한다. */
+  /** 대상 — 순서가 나머지를 받는 자리를 정한다. 단가 플랜에 덮인 몫(13-122 · 13-128)은 대상마다 적는다(`TargetFacts.covered`) */
   targets: readonly TargetFacts[]
+  /** 플랜 단가 줄이면 `'PLAN'`(13-124) — 계약이 아니라 단가 플랜 하나의 달별 비용이다. 그 밖에는 계약 */
+  kind?: 'PLAN'
+  /** 플랜 단가 줄의 달별 원래 통화 금액(보조 단위) — 좌석이 달마다 달라 `amountMinor ÷ 개월 수` 로 셀 수 없다 */
+  foreignByMonth?: ReadonlyMap<string, bigint>
+}
+
+/** 그 달 계약의 **모든** 대상 몫이 단가 플랜에 덮였나 — 계약 금액 전체가 비교로만 간다(13-122, 비고 "단가로 셈") */
+export function coveredAt(c: { targets: readonly Pick<TargetFacts, 'softwareId' | 'covered' | 'coveredFrom'>[] }, period: string): boolean {
+  return c.targets.length > 0 && c.targets.every((t) => targetCoveredAt(t, period))
+}
+
+/** 그 달 **일부** 대상 몫만 덮였나 — 남은 몫만 센다(13-128, 비고 "일부 단가로 셈") */
+export function partlyCoveredAt(c: { targets: readonly Pick<TargetFacts, 'softwareId' | 'covered' | 'coveredFrom'>[] }, period: string): boolean {
+  return c.targets.some((t) => targetCoveredAt(t, period)) && !coveredAt(c, period)
 }
 
 /** 나누는 달 수 — 계약 개월 수(03-decisions 13-1). 월간 계약의 금액은 이미 한 달 치라 나누지 않는다. */
@@ -339,8 +384,14 @@ function lastAccrualMonth(c: Pick<ContractFacts, 'startDay' | 'months'>): string
  * - **자동 갱신이고 월 환산이 끝난 뒤의 달**(시작 달 + 계약 개월 수부터)이면 기본 월액을 이어 붙인다. 갱신일이 이미 지난
  *   자동 갱신 계약도 이번 달부터 이어 붙는다 — 그래야 월 환산 · 지난달 대비 · 1석 비용이 0 으로 떨어지지 않는다.
  *   종료일이 속한 달로 자르지 않는다 — 2026/12/01 ~ 2027/12/01 계약은 2027/11 까지 12달이고, 2027/12 가 비면 안 된다(R-34).
+ * - **단가 플랜에 덮인 대상 몫은 뺀다**(13-122 · 13-128) — 행은 그대로 두고 비교에만 쓴다. 자산 · 덮이지 않은 소프트웨어의 몫은 남는다.
  */
 export function monthlyAt(c: ContractFacts, period: string): bigint {
+  return uncoveredPart(fullMonthlyAt(c, period), c.targets, period)
+}
+
+/** 덮인 몫을 빼기 전의 그 달 금액 — 저장된 월 환산 · 자동 갱신 이어 붙임(`monthlyAt` 의 앞 단계). 비교 줄 · 대상 나누기가 쓴다 */
+export function fullMonthlyAt(c: ContractFacts, period: string): bigint {
   const saved = c.accruals.get(period)
   if (saved !== undefined) return saved
   if (c.terminatedDay || c.archived) return 0n
@@ -353,12 +404,18 @@ export function monthlyAt(c: ContractFacts, period: string): bigint {
  * 0 이면 0 이다. 원화 계약은 0(화면에 외화 금액을 적지 않는다).
  */
 export function foreignAt(c: ContractFacts, period: string): bigint {
-  if (c.currency === 'KRW' || monthlyAt(c, period) === 0n) return 0n
+  if (c.currency === 'KRW' || fullMonthlyAt(c, period) === 0n) return 0n
+  if (c.foreignByMonth) return c.foreignByMonth.get(period) ?? 0n
   return c.amountMinor / periodMonths(c)
 }
 
 /** 소프트웨어 대상 하나가 받은 그달 몫. `planId` 가 비면 소프트웨어 전체 계약이다. */
-export type SoftwareShare = { planId: string | null; amount: bigint }
+export type SoftwareShare = {
+  planId: string | null
+  amount: bigint
+  /** 플랜 단가 줄의 몫인가(리뷰 R-38) — 상한이 없어도 쓰는 좌석으로 나눈다(1석 비용 = 월 단가) */
+  priced?: boolean
+}
 
 export type MonthShares = {
   /** 소프트웨어마다 받은 몫(일회성 제외) */
@@ -381,15 +438,18 @@ export function sharesAt(contracts: readonly ContractFacts[], period: string): M
     bySoftware: new Map(), software: 0n, assetLease: 0n, softwareOneTime: 0n, softwareOneTimeCount: 0, foreign: new Map(),
   }
   for (const c of contracts) {
-    const month = monthlyAt(c, period)
+    // 대상마다 나눈 뒤 단가 플랜에 덮인 몫만 뺀다(13-128) — 자산 몫 · 덮이지 않은 소프트웨어 몫은 그대로 센다
+    const month = fullMonthlyAt(c, period)
     const parts = splitAcrossTargets(month, c.targets)
     const fx = splitAcrossTargets(foreignAt(c, period), c.targets)
-    if (c.cycle === 'ONETIME' && month > 0n && c.targets.some((t) => t.softwareId)) out.softwareOneTimeCount += 1
+    const counted = (t: TargetFacts) => !targetCoveredAt(t, period)
+    if (c.cycle === 'ONETIME' && parts.some((x) => x.target.softwareId && counted(x.target) && x.amount > 0n)) out.softwareOneTimeCount += 1
     parts.forEach(({ target: t, amount }, i) => {
+      if (!counted(t)) return
       if (t.softwareId) {
         if (c.cycle === 'ONETIME') { out.softwareOneTime += amount; return }
         const list = out.bySoftware.get(t.softwareId) ?? []
-        list.push({ planId: t.planId, amount })
+        list.push({ planId: t.planId, amount, ...(c.kind === 'PLAN' ? { priced: true } : {}) })
         out.bySoftware.set(t.softwareId, list)
         out.software += amount
         const minor = fx[i]!.amount
@@ -433,6 +493,12 @@ export type MonthShareRow = {
   months: number | null
   /** 이달 분 — 그 계약의 이번 달 소프트웨어 몫 */
   share: bigint
+  /** 플랜 단가 줄인가(13-124) */
+  kind?: 'PLAN'
+  /** 단가 플랜에 덮여 이달 분을 세지 않는 계약인가(13-122 · 13-124 — 비고 "단가로 셈") */
+  covered: boolean
+  /** 일부 대상 몫만 덮였나 — 남은 몫이 이달 분(13-128, 비고 "일부 단가로 셈") */
+  partCovered?: boolean
 }
 
 /**
@@ -450,6 +516,9 @@ export function monthShareRows(contracts: readonly (ContractFacts & { name: stri
       startDay: c.startDay, endDay: c.endDay, amountKrw: c.amountKrw,
       months: c.cycle === 'MONTHLY' ? null : Math.max(c.months, 1),
       share: sharesAt([c], period).software,
+      ...(c.kind === 'PLAN' ? { kind: 'PLAN' as const } : {}),
+      covered: coveredAt(c, period),
+      ...(partlyCoveredAt(c, period) ? { partCovered: true } : {}),
     }))
     .sort((a, b) => (a.share === b.share ? a.name.localeCompare(b.name, 'ko') : a.share > b.share ? -1 : 1))
 }
@@ -526,12 +595,14 @@ export function allocateSoftware(
   const known = new Set(plans.map((p) => p.id))
   const pool = new Map<string, bigint>()
   const contracted = new Set<string>()
+  const priced = new Set<string>()
   let whole = 0n
   let common = 0n
   for (const s of shares) {
     if (s.planId && known.has(s.planId)) {
       pool.set(s.planId, (pool.get(s.planId) ?? 0n) + s.amount)
       contracted.add(s.planId)
+      if (s.priced) priced.add(s.planId)
     } else if (s.planId) {
       common += s.amount // 이 소프트웨어에 없는 플랜 — 나눌 좌석이 없다
     } else {
@@ -544,6 +615,8 @@ export function allocateSoftware(
   const used = (planId: string) => usedOf.get(planId) ?? 0
   const capped = plans.filter((p) => p.seatTotal !== null)
   const denom = new Map(capped.map((p) => [p.id, Math.max(p.seatTotal!, used(p.id))]))
+  // 상한 없는 단가 플랜(리뷰 R-38) — 셀 좌석이 쓰는 좌석이라 그 수로 나눈다. 1석 비용 = 월 단가, 미사용 좌석은 없다
+  for (const p of plans) if (p.seatTotal === null && priced.has(p.id)) denom.set(p.id, used(p.id))
 
   // 1 · 전체 계약을 플랜 계약이 없는 상한 있는 플랜에 좌석 비율로
   const receivers = capped.filter((p) => !contracted.has(p.id))

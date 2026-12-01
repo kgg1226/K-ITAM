@@ -159,7 +159,8 @@ describe('비용 — 계약마다 한 줄 · 기간 합(13-108)', () => {
     await createContract(admin, { ...base, cycle: 'ONETIME', name: '설치비', amount: '900000', startDate: start, endDate: kstToday(), softwareIds: [sw.id] } as Parameters<typeof createContract>[1])
 
     const { head, rows } = await file(admin, 'costs', '비용.csv', { period: thisMonth() })
-    expect(head).toEqual(['계약', '대상', '계약 기간', '금액', '계약 개월 수', '월 환산', '기간 합', '일회성'])
+    // 비고 칸 하나 더(13-124, 리뷰 R-38 — 플랜 단가 줄 · "단가로 셈"). 앞 여덟 칸은 그대로다
+    expect(head).toEqual(['계약', '대상', '계약 기간', '금액', '계약 개월 수', '월 환산', '기간 합', '일회성', '비고'])
     expect(rows.map((r) => [r['계약'], r['월 환산'], r['기간 합'], r['일회성']])).toEqual([
       ['Notion 연간', '280000', '280000', '아니오'],
       ['복합기 임대', '50000', '50000', '아니오'],
