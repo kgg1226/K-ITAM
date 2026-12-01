@@ -29,7 +29,7 @@ beforeEach(async () => {
   await cleanDb()
   await prisma.user.upsert({
     where: { id: admin.userId },
-    create: { id: admin.userId, name: '박관리', email: `${admin.userId}@asset-ledger.local`, role: 'ADMIN' }, update: {},
+    create: { id: admin.userId, name: '박관리', email: `${admin.userId}@k-itam.local`, role: 'ADMIN' }, update: {},
   })
 })
 afterAll(async () => {
@@ -109,7 +109,7 @@ describe('즉시 내보내기 — 세 대상의 칸 · 범위', () => {
     expect(files.get('자산 목록.csv')).not.toContain('jiwon@example.com')
     expect(r.summary.files.map((f) => [f.name, f.rows])).toEqual([['자산 목록.csv', 2], ['계정 목록.csv', 1]])
     expect(r.summary.files[0]!.columns).toContain('취득일')
-    expect(r.filename).toMatch(/^자산원장_내보내기_\d{8}\.zip$/)
+    expect(r.filename).toMatch(/^K-ITAM_내보내기_\d{8}\.zip$/)
     expect(a.id).toBeTruthy()
   })
 
@@ -258,7 +258,7 @@ describe('변경 이력 대상 (03-decisions 13-31 · 13-32)', () => {
     expect(Object.keys(rows[0]!)).toEqual(['시각', '작업명', '내용', '코드', '대상 종류', '대상', '동작', '수행자', '출처', '변경 전', '변경 후'])
     const person = rows.find((x) => x['코드'] === 'PERSON_CREATE' && x['대상']!.includes('김지원'))
     expect(person).toBeTruthy()
-    expect(person!['수행자']).toBe(`박관리 (${admin.userId}@asset-ledger.local)`)
+    expect(person!['수행자']).toBe(`박관리 (${admin.userId}@k-itam.local)`)
     expect(rows[0]!['시각']).toMatch(new RegExp(`^${kstToday()} \\d{2}:\\d{2}$`))
     // 어제까지만 고르면 오늘 기록은 들지 않는다
     const before = unzip((await createInstantExport(admin, { targets: ['changes'], period: { from: '2020-01-01', to: '2020-01-31' }, mask: false })).bytes)
@@ -271,7 +271,7 @@ describe('변경 이력 대상 (03-decisions 13-31 · 13-32)', () => {
     const text = files.get('변경 이력.csv')!
     expect(parseCsv(text)[0]).toEqual(['시각', '작업명', '내용', '코드', '대상 종류', '동작', '수행자', '출처'])
     for (const raw of ['김지원', '이산', 'jiwon@example.com', 'san@example.com', '박관리', `${admin.userId}@`]) expect(text).not.toContain(raw)
-    expect(rowsOf(text).some((x) => x['수행자'] === '박*리 (ins***@asset-ledger.local)')).toBe(true)
+    expect(rowsOf(text).some((x) => x['수행자'] === '박*리 (ins***@k-itam.local)')).toBe(true)
     expect(files.get('목록.txt')).toContain('가림으로 대상 · 변경 전 · 변경 후 칸을 뺐다')
   })
 

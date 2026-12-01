@@ -17,7 +17,7 @@ async function post(page: Page, url: string, data: unknown) {
 
 async function person(page: Page, t: string, n: number, extra: { orgId?: string | null; jobRoleId?: string | null } = {}) {
   return (await post(page, '/api/directory/people', {
-    email: `e2e-u12f-${t}-${n}@asset-ledger.local`, name: `E2E 상세 ${t} ${n}`, orgId: null, jobRoleId: null, ...extra,
+    email: `e2e-u12f-${t}-${n}@k-itam.local`, name: `E2E 상세 ${t} ${n}`, orgId: null, jobRoleId: null, ...extra,
   }))!
 }
 

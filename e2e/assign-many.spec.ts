@@ -18,7 +18,7 @@ async function roleWithPeople(page: Page) {
 
   const make = async (n: number) => {
     const res = await page.request.post('/api/directory/people', {
-      data: { email: `e2e-role-${tag}-${n}@asset-ledger.local`, name: `직무원 ${tag}-${n}`, orgId: null, jobRoleId },
+      data: { email: `e2e-role-${tag}-${n}@k-itam.local`, name: `직무원 ${tag}-${n}`, orgId: null, jobRoleId },
     })
     expect(res.status()).toBe(201)
     return (await res.json()) as { id: string; name: string; version: number }

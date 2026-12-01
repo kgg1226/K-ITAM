@@ -68,7 +68,7 @@ test('임직원 상세 — 머리 · 보유 자산 · 보유 계정, 직무 기�
     data: { items: [{ softwareId: w.sw.id, planId: null }] },
   })).status()).toBe(200)
   const person = await post(page, '/api/directory/people', {
-    email: `e2e-u8-${w.t}@asset-ledger.local`, name: `E2E 지원 ${w.t}`, orgId: null, jobRoleId: w.role.id,
+    email: `e2e-u8-${w.t}@k-itam.local`, name: `E2E 지원 ${w.t}`, orgId: null, jobRoleId: w.role.id,
   })
 
   // 임직원 목록에서 이름을 누르면 상세로 간다

@@ -9,8 +9,8 @@ import { SidebarNav } from '@/core/ui/sidebar-nav'
 import { TopBar } from '@/core/ui/top-bar'
 import { Panels } from '@/core/ui/panels'
 
-/** 화면 왼쪽 위의 이름. 저장소 · 코드의 이름(asset-ledger, 자산 원장)은 그대로 둔다(03-decisions U-4). */
-const SERVICE_NAME = '자산관리 시스템'
+/** 화면 왼쪽 위의 이름 — 제품 이름 K-ITAM(03-decisions 13-132 — U-4 를 바꿈). */
+const SERVICE_NAME = 'K-ITAM'
 
 // <html> 과 <body> 는 app/layout.tsx 에만 있다. 여기서 또 렌더하면 중첩된다.
 export default async function LocaleLayout(props: LayoutProps<'/[locale]'>) {
