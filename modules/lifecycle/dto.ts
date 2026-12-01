@@ -1,4 +1,5 @@
 import type { PageRange } from '@/core/domain/page-range'
+import type { PersonSubParts } from '@/modules/directory/reads'
 import type { AttrDefDto } from '@/modules/classification/reads'
 
 export type OpStatus = 'IN_USE' | 'WIPE_REQUIRED' | 'IN_STOCK' | 'REPAIR' | 'DISPOSED'
@@ -26,6 +27,12 @@ export type AssetRowDto = {
    */
   manager: AssetManagerDto | null
   managerPending: { id: string; name: string } | null
+  /**
+   * 같은 이름의 사람이 둘 이상일 때만 이름 옆 "조직 · 직책"(03-decisions 13-135 · 리뷰 R-54) — 판정은 서버(`sameNameSubs`). 사용자
+   * 이름이 가려진 줄에는 없다(절대 규칙 2)
+   */
+  holderSub?: PersonSubParts
+  managerSub?: PersonSubParts
   opStatus: OpStatus
   incidentStatus: IncidentStatus
   auditUnchecked: boolean

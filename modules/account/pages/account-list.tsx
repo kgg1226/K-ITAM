@@ -89,7 +89,7 @@ export default async function AccountListPage(props: {
     statuses,
   }
   const [rows, counts] = await Promise.all([
-    listAccounts(ctx, { ...base, needsCheck: views.includes('check'), adminOnly: views.includes('admin'), viewOp }),
+    listAccounts(ctx, { ...base, needsCheck: views.includes('check'), adminOnly: views.includes('admin'), viewOp }, { withSameName: true }),
     all ? countAccountsByView(ctx, base) : Promise.resolve(null),
   ])
   // 다른 줄의 고른 값 — 주소에는 기본과 다를 때만 적는다

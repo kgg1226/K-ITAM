@@ -10,6 +10,7 @@ import {
 } from '../service'
 import { getPersonGrade, listAssignablePeople, sameNameSubs } from '../reads'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
+import { personSubText } from '@/core/domain/person-sub'
 
 const su: Ctx = asSuper('u-super')
 const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
@@ -240,10 +241,13 @@ describe('직책 · 같은 이름 가르기(03-decisions 13-99 · 리뷰 R-54)',
     // 이름 앞뒤에 공백이 남은 예전 줄도 같은 이름이다
     await prisma.person.update({ where: { id: a.id }, data: { name: ' 김지원 ' } })
 
+    const text = async (ids: string[]) => Object.fromEntries([...(await sameNameSubs(user, ids))].map(([id, p]) => [id, personSubText(p)]))
     const subs = await sameNameSubs(user, [a.id, b.id, c.id, d.id, e.id])
-    expect(Object.fromEntries(subs)).toEqual({ [a.id]: '개발팀 · 선임', [b.id]: '운영팀' })
+    expect(await text([a.id, b.id, c.id, d.id, e.id])).toEqual({ [a.id]: '개발팀 · 선임', [b.id]: '운영팀' })
+    // 조직은 조직 화면 링크 — 조직 id 도 함께 온다
+    expect(subs.get(a.id)).toEqual({ orgId: dev.id, orgName: '개발팀', title: '선임' })
     // 이 자리에 한 명만 보여도 원장 전체에서 센다 — 다른 쪽의 같은 이름 때문에 붙는다
-    expect(Object.fromEntries(await sameNameSubs(user, [a.id]))).toEqual({ [a.id]: '개발팀 · 선임' })
+    expect(await text([a.id])).toEqual({ [a.id]: '개발팀 · 선임' })
     // 조직 · 직책이 둘 다 없으면 같은 이름이어도 붙일 글이 없다(d · e)
     expect(subs.has(d.id)).toBe(false)
   })
