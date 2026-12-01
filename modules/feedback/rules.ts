@@ -29,6 +29,10 @@ export const canGoPublic = (kind: FeedbackKind) => kind !== 'SECURITY'
 /** GitHub 라벨 — `from-ledger` + 종류(13-71). 보안은 라벨이 없다(올리지 않는다) */
 const KIND_LABEL: Record<Exclude<FeedbackKind, 'SECURITY'>, string> = { BUG: 'bug', DEFECT: 'defect', FEATURE: 'feature' }
 
+/**
+ * 붙을 라벨(미리보기에 보인다). **새 이슈 주소에는 싣지 않는다** — 라벨 권한 없는 바깥 사람은 GitHub 가 404 를 낸다.
+ * 제보 저장소의 검사 작업이 제목 · 본문 표지와 종류 줄로 붙인다(13-140).
+ */
 export function issueLabels(kind: FeedbackKind): string[] {
   if (kind === 'SECURITY') return []
   return ['from-ledger', KIND_LABEL[kind]]
@@ -48,51 +52,85 @@ export function cleanScreenPath(raw: string | null | undefined): string | null {
   return p.slice(0, LIMITS.screenPath)
 }
 
-/** 이슈 제목 — `[의견 #n] ` + 제목(13-71). 제목은 거른 글이다 */
-export function issueTitle(no: number, title: string): string {
-  return `[의견 #${no}] ${title}`
+
+/** 공개 제보 이슈의 제목 머리(13-138) — 설치본 번호를 싣지 않는다(공개 저장소에서 뜻이 없고 GitHub 번호와 헷갈린다) */
+export const ISSUE_TITLE_HEAD = '[의견]'
+
+/** 이슈 제목 — `[의견] ` + 제목(13-138). 제목은 거른 글이다 */
+export function issueTitle(title: string): string {
+  return `${ISSUE_TITLE_HEAD} ${title}`
 }
 
-/** 이슈 본문의 재료 — 모두 거른 글이다. 적은 사람의 이름은 받는 자리가 없다(13-114) */
+/** 본문의 종류 줄에 쓰는 말(13-138) — 정해진 셋. 보안은 공개 이슈로 올리지 않아 없다 */
+export const ISSUE_KIND_WORD: Record<Exclude<FeedbackKind, 'SECURITY'>, string> = { BUG: '버그', DEFECT: '결함', FEATURE: '기능 요청' }
+
+/** 이슈 본문의 재료 — 모두 거른 글이다. 적은 사람의 이름 · 직무와 의견 번호는 받는 자리가 없다(13-114 · 13-138) */
 export type IssueBodyInput = {
-  no: number
+  kind: Exclude<FeedbackKind, 'SECURITY'>
   screenPath: string | null
   happened: string
   expected: string | null
-  writerJob: string | null
+  /** 설치본의 판(`package.json` 의 version) */
+  version: string
 }
 
-/** 직무가 없을 때의 말 — 06-glossary "의견", 03-decisions 13-114 */
-export const NO_JOB = '직무 없음'
+/** 본문 끝 표지(13-138) — `— K-ITAM 판 vX.Y.Z` */
+export const versionLine = (version: string) => `— K-ITAM 판 v${version}`
 
 /**
- * 이슈 본문 — 정해진 칸 순서(13-71). `## 화면`(비면 뺌) · `## 무엇이 일어났는지` · `## 어떻게 되어야 하는지`(비면 뺌) ·
- * 마지막 줄 "— 원장 의견 #n · 적은 사람 직무: …".
+ * 이슈 본문 — 정해진 칸 순서(13-130 ① · 13-138). `## 종류` · `## 화면`(비면 뺌) · `## 무엇이 일어났는지` ·
+ * `## 어떻게 되어야 하는지`(비면 뺌) · 마지막 줄 "— K-ITAM 판 vX.Y.Z".
  */
 export function issueBody(i: IssueBodyInput): string {
-  const parts: string[] = []
+  const parts: string[] = [`## 종류\n${ISSUE_KIND_WORD[i.kind]}`]
   if (i.screenPath) parts.push(`## 화면\n${i.screenPath}`)
   parts.push(`## 무엇이 일어났는지\n${i.happened.trim()}`)
   const expected = i.expected?.trim()
   if (expected) parts.push(`## 어떻게 되어야 하는지\n${expected}`)
-  parts.push(`— 원장 의견 #${i.no} · 적은 사람 직무: ${i.writerJob?.trim() || NO_JOB}`)
+  parts.push(versionLine(i.version))
   return parts.join('\n\n')
 }
+
+/**
+ * 설치본에서 온 제보인가(13-140) — 제목이 `[의견]` 으로 시작하고 본문 끝이 판 표지다(그 뒤 `묶음: #n` 한 줄은 있어도 된다).
+ * 제보 저장소의 검사 작업이 `from-ledger` 라벨을 붙일 때 본다.
+ */
+export function isLedgerIssue(title: string, body: string): boolean {
+  return title.trimStart().startsWith(ISSUE_TITLE_HEAD)
+    && /(?:^|\n)— K-ITAM 판 v\d{1,4}\.\d{1,4}\.\d{1,4}\s*(?:\n+묶음:\s*#\d{1,9}\s*)?$/.test(body)
+}
+
+/**
+ * 본문의 종류 줄(13-140) — `## 종류`(설치본) · `### 종류`(이슈 양식) 다음 첫 글줄이 정해진 셋과 **정확히** 맞을 때만 그 종류.
+ * 그 밖의 글은 라벨 이름이 되지 않는다(제보자가 아무 라벨이나 만들지 못하게).
+ */
+export function issueKindOf(body: string): Exclude<FeedbackKind, 'SECURITY'> | null {
+  const m = /^#{2,3} 종류[ \t]*\r?\n(?:[ \t]*\r?\n)*([^\r\n]*)/m.exec(body)
+  if (!m) return null
+  const word = m[1]!.trim()
+  for (const [k, w] of Object.entries(ISSUE_KIND_WORD)) if (w === word) return k as Exclude<FeedbackKind, 'SECURITY'>
+  return null
+}
+
+/** 종류의 GitHub 라벨 이름(13-140) — 정해진 셋 */
+export const kindLabelOf = (kind: Exclude<FeedbackKind, 'SECURITY'>) => KIND_LABEL[kind]
 
 /** `FEEDBACK_REPO` 를 끄는 값(03-decisions 13-129) — 대소문자를 가리지 않는다 */
 export const FEEDBACK_REPO_OFF = 'off'
 
-/** 제보 저장소 설정의 상태 — 준비됨 · 꺼 둠(`off`) · 비었음 · 꼴이 틀림(03-flows 24 "저장소 설정") */
-export const REPO_STATES = ['READY', 'OFF', 'MISSING', 'INVALID'] as const
+/** 제보 저장소의 기본값(03-decisions 13-137) — 형운님이 만든 공개 제보 저장소. 설치본이 자기 저장소로 바꾸거나 `off` 로 끈다 */
+export const DEFAULT_FEEDBACK_REPO = 'kgg1226/K-ITAM-feedback'
+
+/** 제보 저장소 설정의 상태 — 준비됨 · 꺼 둠(`off`) · 꼴이 틀림(03-flows 24 "저장소 설정"). 비면 기본값이라 준비됨이다 */
+export const REPO_STATES = ['READY', 'OFF', 'INVALID'] as const
 export type RepoState = (typeof REPO_STATES)[number]
 
 /**
- * `FEEDBACK_REPO` 의 값을 읽는다. `off` 면 꺼 둠, 비면 비었음, `owner/name` 꼴이면 준비됨, 그 밖은 꼴이 틀림.
- * 비었을 때의 기본값(제보 저장소)은 05-questions R55-1 의 답 뒤에 정한다.
+ * `FEEDBACK_REPO` 의 값을 읽는다. 비면 기본값(13-137), `off` 면 꺼 둠, `owner/name` 꼴이면 그 저장소, 그 밖은 꼴이 틀림.
  */
 export function repoStateOf(raw: string | null | undefined): { state: RepoState; repo: string | null } {
   const v = raw?.trim() ?? ''
-  if (!v) return { state: 'MISSING', repo: null }
+  if (!v) return { state: 'READY', repo: DEFAULT_FEEDBACK_REPO }
   if (v.toLowerCase() === FEEDBACK_REPO_OFF) return { state: 'OFF', repo: null }
   return isRepo(v) ? { state: 'READY', repo: v } : { state: 'INVALID', repo: null }
 }
@@ -145,14 +183,12 @@ export function isRepo(v: string | null | undefined): v is string {
   return typeof v === 'string' && /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/.test(v) && !v.endsWith('/.') && !v.includes('/..')
 }
 
-/** 새 이슈 화면 주소(13-71). 값은 모두 `encodeURIComponent` 로 싼다 — 줄바꿈 · `&` · `#` 이 주소를 깨지 않게 */
-export function issueNewUrl(repo: string, input: { title: string; body: string; labels: readonly string[] }): string {
-  const q = [
-    `title=${encodeURIComponent(input.title)}`,
-    `body=${encodeURIComponent(input.body)}`,
-    ...(input.labels.length > 0 ? [`labels=${encodeURIComponent(input.labels.join(','))}`] : []),
-  ].join('&')
-  return `https://github.com/${repo}/issues/new?${q}`
+/**
+ * 새 이슈 화면 주소(13-71). 값은 모두 `encodeURIComponent` 로 싼다 — 줄바꿈 · `&` · `#` 이 주소를 깨지 않게.
+ * **`labels=` 는 싣지 않는다** — 라벨 권한 없는 사람이 열면 GitHub 가 404 를 낸다(13-140). 라벨은 제보 저장소의 검사 작업이 붙인다.
+ */
+export function issueNewUrl(repo: string, input: { title: string; body: string }): string {
+  return `https://github.com/${repo}/issues/new?title=${encodeURIComponent(input.title)}&body=${encodeURIComponent(input.body)}`
 }
 
 /**

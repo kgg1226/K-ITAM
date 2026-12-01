@@ -169,11 +169,13 @@ __modules["rules"] = (() => {
 const exports = {};
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.FIXED_STAGE = exports.BUNDLE_STAGES = exports.isBundleNumber = exports.BUNDLE_LINE = exports.REPO_STATES = exports.FEEDBACK_REPO_OFF = exports.NO_JOB = exports.canGoPublic = exports.FEEDBACK_CHIPS = exports.CLOSED_STATUSES = exports.ISSUE_URL_MAX = exports.LIMITS = exports.FEEDBACK_STATUSES = exports.FEEDBACK_KINDS = void 0;
+exports.FIXED_STAGE = exports.BUNDLE_STAGES = exports.isBundleNumber = exports.BUNDLE_LINE = exports.REPO_STATES = exports.DEFAULT_FEEDBACK_REPO = exports.FEEDBACK_REPO_OFF = exports.kindLabelOf = exports.versionLine = exports.ISSUE_KIND_WORD = exports.ISSUE_TITLE_HEAD = exports.canGoPublic = exports.FEEDBACK_CHIPS = exports.CLOSED_STATUSES = exports.ISSUE_URL_MAX = exports.LIMITS = exports.FEEDBACK_STATUSES = exports.FEEDBACK_KINDS = void 0;
 exports.issueLabels = issueLabels;
 exports.cleanScreenPath = cleanScreenPath;
 exports.issueTitle = issueTitle;
 exports.issueBody = issueBody;
+exports.isLedgerIssue = isLedgerIssue;
+exports.issueKindOf = issueKindOf;
 exports.repoStateOf = repoStateOf;
 exports.securityReportUrl = securityReportUrl;
 exports.withBundleLine = withBundleLine;
@@ -208,27 +210,47 @@ function cleanScreenPath(raw) {
         return null;
     return p.slice(0, exports.LIMITS.screenPath);
 }
-function issueTitle(no, title) {
-    return `[의견 #${no}] ${title}`;
+exports.ISSUE_TITLE_HEAD = '[의견]';
+function issueTitle(title) {
+    return `${exports.ISSUE_TITLE_HEAD} ${title}`;
 }
-exports.NO_JOB = '직무 없음';
+exports.ISSUE_KIND_WORD = { BUG: '버그', DEFECT: '결함', FEATURE: '기능 요청' };
+const versionLine = (version) => `— K-ITAM 판 v${version}`;
+exports.versionLine = versionLine;
 function issueBody(i) {
-    const parts = [];
+    const parts = [`## 종류\n${exports.ISSUE_KIND_WORD[i.kind]}`];
     if (i.screenPath)
         parts.push(`## 화면\n${i.screenPath}`);
     parts.push(`## 무엇이 일어났는지\n${i.happened.trim()}`);
     const expected = i.expected?.trim();
     if (expected)
         parts.push(`## 어떻게 되어야 하는지\n${expected}`);
-    parts.push(`— 원장 의견 #${i.no} · 적은 사람 직무: ${i.writerJob?.trim() || exports.NO_JOB}`);
+    parts.push((0, exports.versionLine)(i.version));
     return parts.join('\n\n');
 }
+function isLedgerIssue(title, body) {
+    return title.trimStart().startsWith(exports.ISSUE_TITLE_HEAD)
+        && /(?:^|\n)— K-ITAM 판 v\d{1,4}\.\d{1,4}\.\d{1,4}\s*(?:\n+묶음:\s*#\d{1,9}\s*)?$/.test(body);
+}
+function issueKindOf(body) {
+    const m = /^#{2,3} 종류[ \t]*\r?\n(?:[ \t]*\r?\n)*([^\r\n]*)/m.exec(body);
+    if (!m)
+        return null;
+    const word = m[1].trim();
+    for (const [k, w] of Object.entries(exports.ISSUE_KIND_WORD))
+        if (w === word)
+            return k;
+    return null;
+}
+const kindLabelOf = (kind) => KIND_LABEL[kind];
+exports.kindLabelOf = kindLabelOf;
 exports.FEEDBACK_REPO_OFF = 'off';
-exports.REPO_STATES = ['READY', 'OFF', 'MISSING', 'INVALID'];
+exports.DEFAULT_FEEDBACK_REPO = 'kgg1226/K-ITAM-feedback';
+exports.REPO_STATES = ['READY', 'OFF', 'INVALID'];
 function repoStateOf(raw) {
     const v = raw?.trim() ?? '';
     if (!v)
-        return { state: 'MISSING', repo: null };
+        return { state: 'READY', repo: exports.DEFAULT_FEEDBACK_REPO };
     if (v.toLowerCase() === exports.FEEDBACK_REPO_OFF)
         return { state: 'OFF', repo: null };
     return isRepo(v) ? { state: 'READY', repo: v } : { state: 'INVALID', repo: null };
@@ -263,12 +285,7 @@ function isRepo(v) {
     return typeof v === 'string' && /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/.test(v) && !v.endsWith('/.') && !v.includes('/..');
 }
 function issueNewUrl(repo, input) {
-    const q = [
-        `title=${encodeURIComponent(input.title)}`,
-        `body=${encodeURIComponent(input.body)}`,
-        ...(input.labels.length > 0 ? [`labels=${encodeURIComponent(input.labels.join(','))}`] : []),
-    ].join('&');
-    return `https://github.com/${repo}/issues/new?${q}`;
+    return `https://github.com/${repo}/issues/new?title=${encodeURIComponent(input.title)}&body=${encodeURIComponent(input.body)}`;
 }
 function parseIssueUrl(raw, repo) {
     const m = /^https:\/\/github\.com\/([^/?#\s]+\/[^/?#\s]+)\/issues\/(\d{1,9})\/?(?:[?#].*)?$/.exec(raw.trim());
@@ -292,6 +309,7 @@ const exports = {};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.suggestComment = exports.stageComment = exports.LABEL_DEFS = exports.BUNDLE = exports.ISOLATED = void 0;
 exports.toIssue = toIssue;
+exports.labelsFor = labelsFor;
 exports.handle = handle;
 exports.githubApi = githubApi;
 exports.main = main;
@@ -338,12 +356,25 @@ exports.stageComment = stageComment;
 const suggestComment = (numbers) => `비슷한 묶음: ${numbers.map((n) => `#${n}`).join(' · ')} — 같은 문제면 관리자가 묶음에 이어 드립니다(자동으로 잇지 않습니다).`;
 exports.suggestComment = suggestComment;
 const isStage = (label) => rules_1.BUNDLE_STAGES.includes(label) || rules_1.FIXED_STAGE.test(label);
+function labelsFor(issue, isolated) {
+    const want = [];
+    if (isolated)
+        want.push(exports.ISOLATED);
+    if ((0, rules_1.isLedgerIssue)(issue.title, issue.body))
+        want.push('from-ledger');
+    const kind = isolated ? null : (0, rules_1.issueKindOf)(issue.body);
+    if (kind)
+        want.push((0, rules_1.kindLabelOf)(kind));
+    return want.filter((l) => !issue.labels.includes(l));
+}
 async function onWritten(action, issue, api) {
     if (issue.labels.includes(exports.BUNDLE))
         return;
-    if ((0, report_flags_1.reportFlags)(issue.title, issue.body).length > 0) {
-        if (!issue.labels.includes(exports.ISOLATED))
-            await api.addLabels(issue.number, [exports.ISOLATED]);
+    const isolated = (0, report_flags_1.reportFlags)(issue.title, issue.body).length > 0;
+    const labels = labelsFor(issue, isolated);
+    if (labels.length > 0)
+        await api.addLabels(issue.number, labels);
+    if (isolated) {
         const parent = await api.parentOf(issue.number);
         if (parent !== null)
             await api.removeSubIssue(parent, issue.id);

@@ -53,7 +53,7 @@ export const ko = {
   gitTitle: 'Git 작업',
   gitRegister: 'Git 작업으로 등록',
   gitHelp: '누르면 아래에 올라갈 내용을 먼저 보여 줍니다. 확인하면 GitHub 새 이슈 화면을 새 창으로 엽니다.',
-  gitNoRepo: 'GitHub 저장소 설정(FEEDBACK_REPO)이 없어 등록할 수 없습니다. 서버 설정 파일에 owner/name 꼴로 적어 주십시오.',
+  gitNoRepo: 'GitHub 저장소 설정(FEEDBACK_REPO)이 owner/name 꼴이 아니어서 등록할 수 없습니다. 서버 설정 파일을 고치거나 비워 기본 제보 저장소를 쓰십시오.',
   gitOff: '이 설치본은 제보를 보내지 않게 꺼 두었습니다(FEEDBACK_REPO=off). 보내려면 서버 설정에서 off 를 지우십시오.',
   /** 보안 의견 — 비공개 취약점 신고(13-129 · 리뷰 R-55) */
   securityReport: '비공개 취약점 신고로 등록',
@@ -71,7 +71,8 @@ export const ko = {
   previewHead: '공개 저장소에 그대로 올라갑니다 — 올리기 전에 여기서 고치십시오',
   previewTitle: '이슈 제목',
   previewBody: '이슈 본문',
-  previewLabels: '라벨',
+  /** 붙을 라벨 — 주소에는 싣지 않고 제보 저장소의 작업이 붙인다(13-140) */
+  previewLabels: '붙을 라벨(제보 저장소가 붙입니다)',
   hidden: (n: number) => (n > 0 ? `${n}곳을 가렸습니다.` : '가린 곳이 없습니다.'),
   previewHelp: '올린 뒤에는 GitHub 에서만 고칠 수 있고, 고치기 전 내용도 GitHub 수정 기록에 누구나 볼 수 있게 남습니다. 사람 이름 · 이메일 · 자산번호 · 시리얼은 넣지 않습니다. 확인할 때 서버가 한 번 더 거릅니다.',
   confirmOpen: '확인하고 GitHub 열기',

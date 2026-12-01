@@ -79,6 +79,50 @@ describe('① 검사 — 걸리면 격리 · 잠금(13-130 ②)', () => {
   })
 })
 
+describe('라벨(13-140) — 주소의 labels= 대신 작업이 붙인다', () => {
+  const ledgerBody = (kind: '버그' | '결함' | '기능 요청', extra = '') =>
+    `## 종류\n${kind}\n\n## 무엇이 일어났는지\n저장 단추를 눌러도 반응이 없습니다${extra}\n\n— K-ITAM 판 v0.1.0`
+
+  it('설치본 제보(제목 [의견] · 본문 끝 판 표지)는 from-ledger · 종류 줄로 종류 라벨 — 한 번에', async () => {
+    const r = issue(30, { body: ledgerBody('버그') })
+    const f = fake([r], [])
+    await handle('issues', ev('opened', r), f.api)
+    expect(f.calls[0]).toEqual(['addLabels', 30, ['from-ledger', 'bug']])
+    // 묶음 줄이 판 표지 뒤에 있어도 설치본 제보다
+    const b = issue(31, { body: `${ledgerBody('기능 요청')}\n\n묶음: #12` })
+    const g = fake([b, bundle(12)])
+    await handle('issues', ev('opened', b), g.api)
+    expect(g.calls).toEqual([['addLabels', 31, ['from-ledger', 'feature']], ['getIssue', 12], ['addSubIssue', 12, 1031]])
+  })
+
+  it('격리된 설치본 제보에는 격리 · from-ledger 만 — 종류 라벨은 붙이지 않는다', async () => {
+    const r = issue(30, { body: ledgerBody('결함', '\nSELECT * FROM person') })
+    const f = fake([r])
+    await handle('issues', ev('opened', r), f.api)
+    expect(f.calls).toEqual([['addLabels', 30, ['격리', 'from-ledger']], ['parentOf', 30], ['lock', 30]])
+  })
+
+  it('이슈 양식(### 종류)은 종류 라벨만 — 판 표지가 없어 from-ledger 는 아니다', async () => {
+    const r = issue(30, { body: '### 종류\n\n결함\n\n### 무엇이 일어났는지\n\n목록이 비어 보입니다' })
+    const f = fake([r], [])
+    await handle('issues', ev('opened', r), f.api)
+    expect(f.calls[0]).toEqual(['addLabels', 30, ['defect']])
+  })
+
+  it('정해진 셋 밖의 종류 줄은 라벨이 되지 않는다 · 이미 붙은 라벨은 다시 붙이지 않는다', async () => {
+    for (const word of ['관리자', 'bug', 'help wanted', '버그 — 급함', '보안']) {
+      const r = issue(30, { body: `## 종류\n${word}\n\n## 무엇이 일어났는지\n목록이 비어 보입니다` })
+      const f = fake([r], [])
+      await handle('issues', ev('opened', r), f.api)
+      expect(f.calls.filter((c) => c[0] === 'addLabels'), word).toEqual([])
+    }
+    const done = issue(30, { body: ledgerBody('버그'), labels: ['from-ledger', 'bug'] })
+    const f = fake([done], [])
+    await handle('issues', ev('edited', done), f.api)
+    expect(f.calls).toEqual([])
+  })
+})
+
 describe('② 잇기 · 제안 — 열릴 때 한 번(13-131 ③ ④)', () => {
   it('본문 끝 "묶음: #n" 이 열린 묶음이면 하위 이슈로 잇는다(전역 id 로)', async () => {
     const r = issue(30, { body: '저장 단추를 눌러도 반응이 없습니다\n\n묶음: #12' })
