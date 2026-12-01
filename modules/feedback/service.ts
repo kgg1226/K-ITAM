@@ -14,12 +14,15 @@ import { loadRedactWords } from '@/core/app/redact/words'
 import { notify } from '@/core/app/notify'
 import { listPersonJobLabels } from '@/modules/directory/reads'
 import type {
-  FeedbackCountsDto, FeedbackDetailDto, FeedbackInboxDto, FeedbackPreviewDto, FeedbackRegisterDto, FeedbackRowDto, FeedbackSubmitDto,
+  FeedbackBundleDto, FeedbackCountsDto, FeedbackDetailDto, FeedbackInboxDto, FeedbackPreviewDto, FeedbackRegisterDto, FeedbackRowDto,
+  FeedbackSubmitDto,
 } from './dto'
 import {
-  CLOSED_STATUSES, FEEDBACK_STATUSES, ISSUE_URL_MAX, LIMITS, canGoPublic, cleanScreenPath, isRepo, issueBody, issueLabels, issueNewUrl,
-  issueNumberOf, issueTitle, parseIssueUrl, type FeedbackChip, type FeedbackKind, type FeedbackStatus,
+  CLOSED_STATUSES, FEEDBACK_STATUSES, ISSUE_URL_MAX, LIMITS, bundleSearchWords, canGoPublic, cleanScreenPath, isBundleNumber, issueBody,
+  issueLabels, issueNewUrl, issueNumberOf, issueTitle, parseIssueUrl, repoStateOf, securityReportUrl, withBundleLine,
+  type FeedbackChip, type FeedbackKind, type FeedbackStatus,
 } from './rules'
+import { bundleOfIssue, searchOpenBundles } from './github'
 import { ko } from './locales/ko'
 
 const STALE = '다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.'
@@ -35,11 +38,16 @@ function requireManage(ctx: Ctx) {
   if (!canManageFeedback(ctx)) throw new NotFound()
 }
 
-/** `FEEDBACK_REPO` — `owner/name` 꼴일 때만. 비밀이 아니지만 로그에 적지 않는다(쓸 일이 없다) */
+/** `FEEDBACK_REPO` 의 상태(13-129) — 비밀이 아니지만 로그에 적지 않는다(쓸 일이 없다) */
+const repoState = () => repoStateOf(process.env.FEEDBACK_REPO)
+
+/** 제보 저장소 — 준비됐을 때만(`owner/name` 꼴). 꺼 둠 · 비었음 · 꼴이 틀림은 null */
 function repoOf(): string | null {
-  const v = process.env.FEEDBACK_REPO?.trim()
-  return isRepo(v) ? v : null
+  return repoState().repo
 }
+
+/** Git 작업 · 이슈 주소를 막는 까닭 — 꺼 둠이면 그 말, 아니면 설정이 없다는 말 */
+const noRepoMessage = () => (repoState().state === 'OFF' ? ko.gitOff : ko.gitNoRepo)
 
 function within(label: string, v: string, max: number, required: boolean): string | null {
   const t = v.trim()
@@ -129,7 +137,8 @@ export async function getFeedbackInbox(ctx: Ctx, filter: { chips?: readonly Feed
     counts.ALL += g._count._all
     if (CLOSED_STATUSES.includes(g.status)) counts.CLOSED += g._count._all
   }
-  return { rows: rows.map(toRow), counts, repoReady: repoOf() !== null }
+  const repo = repoState()
+  return { rows: rows.map(toRow), counts, repoReady: repo.state === 'READY', repoState: repo.state }
 }
 
 /** 의견 하나 — 적은 사람의 이름은 이 값에만 있다(13-114). 최고 관리자만 */
@@ -141,9 +150,11 @@ export async function getFeedback(ctx: Ctx, id: string): Promise<FeedbackDetailD
   })
   if (!r) throw new NotFound(id)
   const names = await listAccountNames([r.writerUserId])
+  const repo = repoOf()
   return {
     ...toRow(r), happened: r.happened, expected: r.expected, screenPath: r.screenPath, rejectReason: r.rejectReason,
     writerName: names.get(r.writerUserId) ?? null, version: r.version,
+    securityReportUrl: r.kind === 'SECURITY' && repo ? securityReportUrl(repo) : null,
   }
 }
 
@@ -238,7 +249,25 @@ export async function getFeedbackIssuePreview(ctx: Ctx, id: string): Promise<Fee
   if (!r) throw new NotFound(id)
   requirePublic(r.kind)
   const issue = await redactedIssue(r)
-  return { title: issue.title, body: issue.body, labels: issueLabels(r.kind), hidden: issue.hidden }
+  // 비슷한 묶음(13-131 ③) — 서버가 거른 제목의 낱말로만 찾는다. 실패하면 빈 목록이고 미리보기는 그대로 나간다
+  const repo = repoOf()
+  const bundles = repo ? await searchOpenBundles(repo, bundleSearchWords(issue.title)) : []
+  return { title: issue.title, body: issue.body, labels: issueLabels(r.kind), hidden: issue.hidden, bundles }
+}
+
+/**
+ * 이어진 이슈의 묶음 현황(13-131 ② · 리뷰 R-55) — 붙여 넣은 이슈가 묶음의 하위 이슈면 그 묶음의 번호 · 단계. 상세를 열 때 화면이 부른다.
+ * 저장소가 준비되지 않았거나 이슈 주소가 없거나 GitHub 조회가 실패하면 null — 의견함을 막지 않는다.
+ */
+export async function getFeedbackBundle(ctx: Ctx, id: string): Promise<FeedbackBundleDto> {
+  requireManage(ctx)
+  const r = await prisma.feedback.findUnique({ where: { id }, select: { kind: true, issueUrl: true } })
+  if (!r) throw new NotFound(id)
+  const repo = repoOf()
+  if (!repo || !canGoPublic(r.kind) || !r.issueUrl) return null
+  const parsed = parseIssueUrl(r.issueUrl, repo)
+  if (!parsed) return null
+  return bundleOfIssue(repo, parsed.number)
 }
 
 /**
@@ -248,11 +277,13 @@ export async function getFeedbackIssuePreview(ctx: Ctx, id: string): Promise<Fee
  */
 export async function registerFeedbackIssue(
   ctx: Ctx,
-  input: { id: string; version: number; title: string; body: string },
+  input: { id: string; version: number; title: string; body: string; bundle?: number | null },
 ): Promise<FeedbackRegisterDto> {
   requireManage(ctx)
   const repo = repoOf()
-  if (!repo) throw new Invalid(ko.gitNoRepo)
+  if (!repo) throw new Invalid(noRepoMessage())
+  const bundle = input.bundle ?? null
+  if (bundle !== null && !isBundleNumber(bundle)) throw new Invalid('묶음 번호가 올바르지 않습니다.')
   const b = await loadForChange(input.id)
   requirePublic(b.kind)
   const rawTitle = within(ko.previewTitle, input.title, 300, true)!
@@ -261,7 +292,8 @@ export async function registerFeedbackIssue(
   const head = `[의견 #${b.no}]`
   const t = redactWith(rawTitle.startsWith(head) ? rawTitle : `${head} ${rawTitle}`, m)
   const body = redactWith(rawBody, m)
-  const url = issueNewUrl(repo, { title: t.text, body: body.text, labels: issueLabels(b.kind) })
+  // 묶음에 더하기(13-131 ③) — 본문 끝에 `묶음: #n` 한 줄. 잇기는 제보 저장소의 작업이 한다(격리되지 않았고 열린 묶음일 때만)
+  const url = issueNewUrl(repo, { title: t.text, body: withBundleLine(body.text, bundle), labels: issueLabels(b.kind) })
   if (url.length > ISSUE_URL_MAX) {
     throw new Invalid(`본문이 길어 GitHub 주소에 다 싣지 못합니다 — 지금 ${countText(url.length)}자, ${countText(ISSUE_URL_MAX)}자까지입니다. 줄여 주십시오.`)
   }
@@ -298,7 +330,7 @@ export async function updateFeedbackIssue(
   let url: string | null = null
   if (input.issueUrl?.trim()) {
     const repo = repoOf()
-    if (!repo) throw new Invalid(ko.gitNoRepo)
+    if (!repo) throw new Invalid(noRepoMessage())
     const parsed = parseIssueUrl(input.issueUrl, repo)
     if (!parsed) throw new Invalid(`이슈 주소는 https://github.com/${repo}/issues/<번호> 꼴로 붙여 넣습니다.`)
     url = parsed.url

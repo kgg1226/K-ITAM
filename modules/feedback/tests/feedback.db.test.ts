@@ -1,6 +1,6 @@
 // 의견 보내기 · 의견함(03-flows 24, 03-decisions 13-71 · 13-75 · 13-111 ~ 13-115, 리뷰 R-46). DB 를 쓰는 시험이다.
 // 시험은 층 검사의 예외라 다른 모듈의 service 와 표를 직접 써서 밑자료를 만든다. 이름 · 이메일 · 번호는 모두 지어낸 것이다.
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
@@ -8,8 +8,8 @@ import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { registerAsset } from '@/modules/lifecycle/service'
 import { createPerson } from '@/modules/directory/service'
 import {
-  createFeedback, getFeedback, getFeedbackInbox, getFeedbackIssuePreview, registerFeedbackIssue, runFeedbackCleanup, updateFeedbackIssue,
-  updateFeedbackStatus,
+  createFeedback, getFeedback, getFeedbackBundle, getFeedbackInbox, getFeedbackIssuePreview, registerFeedbackIssue, runFeedbackCleanup,
+  updateFeedbackIssue, updateFeedbackStatus,
 } from '../service'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
 
@@ -37,13 +37,22 @@ const send = (ctx: Ctx, over: Partial<Parameters<typeof createFeedback>[1]> = {}
 const inboxOf = (userId: string) =>
   prisma.notificationInbox.findMany({ where: { userId }, select: { notification: { select: { kind: true, title: true, body: true, href: true } } } })
 
+/** GitHub 공개 API 는 이 시험에서 부르지 않는다 — 가짜 답(기본: 빈 검색). 부른 주소를 남긴다(13-131 · 리뷰 R-55) */
+let github: { url: string }[] = []
+function fakeGithub(answer: (url: string) => Response = () => Response.json({ items: [] })) {
+  github = []
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => { github.push({ url }); return answer(url) }))
+}
+
 beforeEach(async () => {
+  fakeGithub()
   await cleanDb()
   await prisma.user.deleteMany({ where: { id: { startsWith: tag } } })
   await prisma.jobRole.deleteMany({ where: { name: { endsWith: tag } } })
   await users()
 })
 afterEach(() => {
+  vi.unstubAllGlobals()
   if (repoBefore === undefined) delete process.env.FEEDBACK_REPO
   else process.env.FEEDBACK_REPO = repoBefore
 })
@@ -169,7 +178,8 @@ describe('Git 작업 — 서버가 거른다(13-111)', () => {
     expect(p.hidden).toBe(5)
     expect(p.labels).toEqual(['from-ledger', 'bug'])
     for (const leak of ['한지우', '최고관', assetNo, 'C02XK1ABCD', 'example.com']) expect(JSON.stringify(p)).not.toContain(leak)
-    expect(Object.keys(p).sort()).toEqual(['body', 'hidden', 'labels', 'title'])
+    // 비슷한 묶음(13-131 ③, 리뷰 R-55)이 한 칸 더 — 저장소 설정이 없으면 찾지 않아 빈 목록이다
+    expect(Object.keys(p).sort()).toEqual(['body', 'bundles', 'hidden', 'labels', 'title'])
   })
 
   it('확인 — 저장소 설정이 없으면 막는다 · 고친 글도 다시 거르고 [의견 #n] 을 되붙인다 · 상태가 Git 작업 등록', async () => {
@@ -196,6 +206,91 @@ describe('Git 작업 — 서버가 거른다(13-111)', () => {
     const sec = await send(asUser(`${tag}-w`), { kind: 'SECURITY' })
     await expect(getFeedbackIssuePreview(su, sec.id)).rejects.toThrow(Invalid)
     await expect(registerFeedbackIssue(su, { id: sec.id, version: 0, title: 'x', body: 'y' })).rejects.toThrow(Invalid)
+  })
+})
+
+describe('제보 저장소 · 격리 · 묶음(03-decisions 13-129 ~ 13-131 · 리뷰 R-55)', () => {
+  const bundleHit = (n: number) => ({
+    number: n, title: `묶음 ${n} — 노트북이 켜지지 않음`, html_url: `https://github.com/${REPO}/issues/${n}`, labels: [{ name: '묶음' }],
+  })
+
+  it('FEEDBACK_REPO=off — 의견함은 그대로, Git 작업 · 이슈 주소는 꺼 둔 까닭으로 막는다', async () => {
+    process.env.FEEDBACK_REPO = 'off'
+    const { id } = await send(asUser(`${tag}-w`))
+    expect(await getFeedbackInbox(su)).toMatchObject({ repoReady: false, repoState: 'OFF' })
+    await expect(registerFeedbackIssue(su, { id, version: 0, title: 'x', body: 'y' })).rejects.toThrow(/꺼 두었습니다/)
+    await expect(updateFeedbackIssue(su, { id, version: 0, issueUrl: `https://github.com/${REPO}/issues/1` })).rejects.toThrow(/꺼 두었습니다/)
+    process.env.FEEDBACK_REPO = 'not a repo'
+    expect((await getFeedbackInbox(su)).repoState).toBe('INVALID')
+    delete process.env.FEEDBACK_REPO
+    expect((await getFeedbackInbox(su)).repoState).toBe('MISSING')
+    expect(github).toEqual([])
+  })
+
+  it('미리보기 — 거른 제목의 낱말로만 열린 묶음을 찾는다(이름 · 이메일은 질의에 없다)', async () => {
+    process.env.FEEDBACK_REPO = REPO
+    await writer()
+    fakeGithub(() => Response.json({ items: [bundleHit(12), bundleHit(40)] }))
+    const f = await send(asUser(`${tag}-w`), { title: '한지우 노트북이 켜지지 않습니다' })
+    const p = await getFeedbackIssuePreview(su, f.id)
+    expect(p.bundles).toEqual([
+      { number: 12, title: '묶음 12 — 노트북이 켜지지 않음', url: `https://github.com/${REPO}/issues/12` },
+      { number: 40, title: '묶음 40 — 노트북이 켜지지 않음', url: `https://github.com/${REPO}/issues/40` },
+    ])
+    expect(github).toHaveLength(1)
+    const q = new URL(github[0]!.url).searchParams.get('q')!
+    expect(q).toBe(`repo:${REPO} is:issue is:open label:"묶음" 노트북이 켜지지 않습니다`)
+    expect(q).not.toContain('한지우')
+  })
+
+  it('미리보기 — GitHub 가 실패해도 미리보기는 나간다(목록 없이)', async () => {
+    process.env.FEEDBACK_REPO = REPO
+    fakeGithub(() => { throw new Error('network down') })
+    const f = await send(asUser(`${tag}-w`))
+    const p = await getFeedbackIssuePreview(su, f.id)
+    expect(p.bundles).toEqual([])
+    expect(p.title).toBe(`[의견 #${f.no}] 대시보드 월 환산이 ₩0`)
+  })
+
+  it('확인 — 고른 묶음은 본문 끝 "묶음: #n" 한 줄, 다시 고르면 바뀌고, 번호가 이상하면 막는다', async () => {
+    process.env.FEEDBACK_REPO = REPO
+    const f = await send(asUser(`${tag}-w`))
+    const r = await registerFeedbackIssue(su, { id: f.id, version: 0, title: 'x', body: '본문입니다\n\n묶음: #3', bundle: 12 })
+    expect(new URL(r.url).searchParams.get('body')).toBe('본문입니다\n\n묶음: #12')
+    const again = await registerFeedbackIssue(su, { id: f.id, version: 1, title: 'x', body: '본문입니다\n\n묶음: #12', bundle: null })
+    expect(new URL(again.url).searchParams.get('body')).toBe('본문입니다')
+    await expect(registerFeedbackIssue(su, { id: f.id, version: 2, title: 'x', body: 'y', bundle: 0 })).rejects.toThrow(Invalid)
+    await expect(registerFeedbackIssue(su, { id: f.id, version: 2, title: 'x', body: 'y', bundle: 1.5 })).rejects.toThrow(Invalid)
+  })
+
+  it('보안 의견 — 비공개 취약점 신고 주소는 저장소가 준비됐을 때만, 글을 싣지 않는다 · 다른 의견에는 없다', async () => {
+    const sec = await send(asUser(`${tag}-w`), { kind: 'SECURITY', title: '권한 없이 남의 계정이 보입니다', happened: '한지우 계정으로 다른 사람 화면이 보입니다' })
+    delete process.env.FEEDBACK_REPO
+    expect((await getFeedback(su, sec.id)).securityReportUrl).toBeNull()
+    process.env.FEEDBACK_REPO = 'off'
+    expect((await getFeedback(su, sec.id)).securityReportUrl).toBeNull()
+    process.env.FEEDBACK_REPO = REPO
+    const url = (await getFeedback(su, sec.id)).securityReportUrl!
+    expect(url).toBe(`https://github.com/${REPO}/security/advisories/new`)
+    for (const leak of ['권한', '한지우', '?']) expect(url).not.toContain(leak)
+    const bug = await send(asUser(`${tag}-w`))
+    expect((await getFeedback(su, bug.id)).securityReportUrl).toBeNull()
+    // 상태는 그대로 — 신고를 올렸으면 사람이 바꾼다
+    expect((await prisma.feedback.findUniqueOrThrow({ where: { id: sec.id } })).status).toBe('RECEIVED')
+  })
+
+  it('묶음 현황 — 이어진 이슈의 부모가 묶음이면 번호 · 단계, 아니면 null · 최고 관리자만', async () => {
+    process.env.FEEDBACK_REPO = REPO
+    const { id } = await send(asUser(`${tag}-w`))
+    expect(await getFeedbackBundle(su, id)).toBeNull()
+    expect(github).toEqual([])
+    await updateFeedbackIssue(su, { id, version: 0, issueUrl: `https://github.com/${REPO}/issues/171` })
+    fakeGithub(() => Response.json({ ...bundleHit(12), state: 'open', labels: [{ name: '묶음' }, { name: '개발 중' }] }))
+    expect(await getFeedbackBundle(su, id)).toEqual({ number: 12, url: `https://github.com/${REPO}/issues/12`, stage: '개발 중', closed: false })
+    expect(github.map((g) => g.url)).toEqual([`https://api.github.com/repos/${REPO}/issues/171/parent`])
+    fakeGithub(() => Response.json({ message: 'Not Found' }, { status: 404 }))
+    expect(await getFeedbackBundle(su, id)).toBeNull()
+    await expect(getFeedbackBundle(admin, id)).rejects.toThrow(NotFound)
   })
 })
 

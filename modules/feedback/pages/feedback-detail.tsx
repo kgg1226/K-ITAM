@@ -1,11 +1,12 @@
 'use client'
 
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { showDate } from '@/core/ui/date'
-import type { FeedbackDetailDto, FeedbackPreviewDto, FeedbackRegisterDto } from '../dto'
+import { reportFlags } from '@/core/domain/report-flags'
+import type { FeedbackBundleDto, FeedbackDetailDto, FeedbackPreviewDto, FeedbackRegisterDto } from '../dto'
 import { ko } from '../locales/ko'
-import { FEEDBACK_STATUSES, LIMITS, canGoPublic, type FeedbackStatus } from '../rules'
+import { FEEDBACK_STATUSES, LIMITS, canGoPublic, type FeedbackStatus, type RepoState } from '../rules'
 
 type Sent = { ok: true; data: unknown } | { ok: false; message: string }
 
@@ -27,16 +28,20 @@ async function send(url: string, method: string, body?: unknown): Promise<Sent> 
  * 의견 하나(screens "의견함" 의견 상세, 그림 U8 ② ③ ④ ⑥). 상태 바꾸기 · Git 작업 미리보기와 확인 · 이슈 주소.
  * 미리보기의 제목 · 본문은 **서버가 거른 글**이다 — 원장의 거름 목록은 이 화면에 오지 않는다(03-decisions 13-111).
  * 확인하면 서버가 다시 거른 주소를 돌려주고, 화면은 그 주소만 새 창으로 연다(`noopener`).
+ * 미리보기의 글이 검사(13-130 ②)에 걸리면 격리 안내 한 줄 — 고칠 때마다 같은 함수로 다시 본다(막지 않음, 13-130 ①).
+ * 비슷한 묶음을 고르면 확인 때 서버가 본문 끝에 `묶음: #n` 을 붙인다(13-131 ③).
  */
-export function FeedbackDetail({ item, repoReady, statusTone }: {
+export function FeedbackDetail({ item, repoState, statusTone }: {
   item: FeedbackDetailDto
-  repoReady: boolean
+  repoState: RepoState
   statusTone: Record<FeedbackStatus, string>
 }) {
   const router = useRouter()
   const id = useId()
   const api = `/api/feedback/${item.id}`
   const pub = canGoPublic(item.kind)
+  const repoReady = repoState === 'READY'
+  const noRepo = repoState === 'OFF' ? ko.gitOff : ko.gitNoRepo
 
   const [status, setStatus] = useState<FeedbackStatus>(item.status)
   const [reason, setReason] = useState(item.rejectReason ?? '')
@@ -48,6 +53,21 @@ export function FeedbackDetail({ item, repoReady, statusTone }: {
   const [gitErr, setGitErr] = useState<string | null>(null)
   const [opened, setOpened] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [bundle, setBundle] = useState<number | null>(null)
+  // 격리 안내(13-130 ①) — 서버와 제보 저장소가 쓰는 같은 검사 함수. 타이핑마다 다시 보지만 읽어 주지는 않는다(설명으로 이어 둠)
+  const isolated = preview !== null && reportFlags(pTitle, pBody).length > 0
+
+  // 묶음 현황(13-131 ②) — 이슈 주소가 있을 때만 서버에 묻는다. 실패하면 아무것도 보이지 않는다
+  const [bundleStatus, setBundleStatus] = useState<FeedbackBundleDto>(null)
+  useEffect(() => {
+    if (!pub || !repoReady || !item.issueUrl) return
+    const ctrl = new AbortController()
+    fetch(`${api}/bundle`, { signal: ctrl.signal })
+      .then((r) => (r.ok ? (r.json() as Promise<FeedbackBundleDto>) : null))
+      .then((b) => setBundleStatus(b))
+      .catch(() => setBundleStatus(null))
+    return () => ctrl.abort()
+  }, [api, pub, repoReady, item.issueUrl])
 
   const [issue, setIssue] = useState(item.issueUrl ?? '')
   const [issueMsg, setIssueMsg] = useState<{ ok: boolean; text: string } | null>(null)
@@ -72,12 +92,13 @@ export function FeedbackDetail({ item, repoReady, statusTone }: {
     setPreview(p)
     setPTitle(p.title)
     setPBody(p.body)
+    setBundle(null)
   }
 
   async function confirmOpen() {
     setBusy(true)
     setGitErr(null)
-    const r = await send(`${api}/register`, 'POST', { version: item.version, title: pTitle, body: pBody })
+    const r = await send(`${api}/register`, 'POST', { version: item.version, title: pTitle, body: pBody, bundle })
     setBusy(false)
     if (!r.ok) { setGitErr(r.message); return }
     const { url } = r.data as FeedbackRegisterDto
@@ -145,13 +166,23 @@ export function FeedbackDetail({ item, repoReady, statusTone }: {
         <section className="fb-detail__git" aria-labelledby={`${id}-git`}>
           <h3 id={`${id}-git`}>{ko.gitTitle}</h3>
           {!pub ? (
-            <p className="fb-detail__note">{ko.gitSecurity}</p>
+            <>
+              {/* 보안 — 비공개 취약점 신고(13-129). 주소에 제목 · 본문을 싣지 않는다. 상태는 사람이 바꾼다 */}
+              {item.securityReportUrl ? (
+                <a className="btn btn--primary" href={item.securityReportUrl} target="_blank" rel="noopener noreferrer" aria-describedby={`${id}-sec-help`}>
+                  {ko.securityReport} ↗ <span className="sr-only">{ko.newWindow}</span>
+                </a>
+              ) : (
+                <button type="button" className="btn btn--primary" disabled aria-describedby={`${id}-sec-help`}>{ko.securityReport}</button>
+              )}
+              <p id={`${id}-sec-help`} className="field-hint">{item.securityReportUrl ? ko.securityHelp : noRepo}</p>
+            </>
           ) : (
             <>
               <button type="button" className="btn btn--primary" disabled={!repoReady || busy || preview !== null} onClick={openPreview}>
                 {ko.gitRegister}
               </button>
-              <p className="field-hint">{repoReady ? ko.gitHelp : ko.gitNoRepo}</p>
+              <p className="field-hint">{repoReady ? ko.gitHelp : noRepo}</p>
             </>
           )}
           {gitErr && !preview && <p role="alert" className="field-error">{gitErr}</p>}
@@ -167,14 +198,34 @@ export function FeedbackDetail({ item, repoReady, statusTone }: {
       {pub && preview && (
         <section className="fb-preview" aria-labelledby={`${id}-pv`}>
           <h3 id={`${id}-pv`}>{ko.previewHead}</h3>
+          {isolated && <p id={`${id}-iso`} role="note" className="fb-preview__isolation">{ko.isolationNote}</p>}
           <label className="fb-field">
             <span>{ko.previewTitle}</span>
-            <input type="text" value={pTitle} onChange={(e) => setPTitle(e.target.value)} />
+            <input type="text" value={pTitle} aria-describedby={isolated ? `${id}-iso` : undefined} onChange={(e) => setPTitle(e.target.value)} />
           </label>
           <label className="fb-field">
             <span>{ko.previewBody}</span>
-            <textarea rows={9} value={pBody} onChange={(e) => setPBody(e.target.value)} />
+            <textarea rows={9} value={pBody} aria-describedby={isolated ? `${id}-iso` : undefined} onChange={(e) => setPBody(e.target.value)} />
           </label>
+          {preview.bundles.length > 0 && (
+            <fieldset className="fb-bundles" aria-describedby={`${id}-bundles-help`}>
+              <legend>{ko.bundlesTitle}</legend>
+              <p id={`${id}-bundles-help`} className="field-hint">{ko.bundlesHelp}</p>
+              <div className="fb-bundles__row">
+                <input type="radio" id={`${id}-b0`} name={`${id}-bundle`} checked={bundle === null} onChange={() => setBundle(null)} />
+                <label htmlFor={`${id}-b0`}>{ko.bundleNone}</label>
+              </div>
+              {preview.bundles.map((b) => (
+                <div key={b.number} className="fb-bundles__row">
+                  <input type="radio" id={`${id}-b${b.number}`} name={`${id}-bundle`} checked={bundle === b.number} onChange={() => setBundle(b.number)} />
+                  <label htmlFor={`${id}-b${b.number}`}>#{b.number} {b.title}</label>
+                  <a href={b.url} target="_blank" rel="noopener noreferrer">
+                    {ko.bundleOpen} ↗ <span className="sr-only">#{b.number} {ko.newWindow}</span>
+                  </a>
+                </div>
+              ))}
+            </fieldset>
+          )}
           <p className="fb-preview__labels">
             {ko.previewLabels}{' '}
             {preview.labels.map((l) => <span key={l} className="tag tag--quiet">{l}</span>)}
@@ -202,6 +253,13 @@ export function FeedbackDetail({ item, repoReady, statusTone }: {
             <button type="submit" className="btn" disabled={busy || !repoReady}>{ko.issueSave}</button>
           </div>
           <p id={`${id}-issue-help`} className="field-hint">{ko.issueHelp}</p>
+          {bundleStatus && (
+            <p className="fb-detail__bundle">
+              <a href={bundleStatus.url} target="_blank" rel="noopener noreferrer">
+                {ko.bundleStatus(bundleStatus.number, bundleStatus.stage, bundleStatus.closed)} ↗ <span className="sr-only">{ko.newWindow}</span>
+              </a>
+            </p>
+          )}
           {issueMsg && <p role={issueMsg.ok ? 'status' : 'alert'} className={issueMsg.ok ? 'field-done' : 'field-error'}>{issueMsg.text}</p>}
         </form>
       )}
