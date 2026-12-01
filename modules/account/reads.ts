@@ -9,7 +9,7 @@ export type {
 } from './dto'
 
 import {
-  countAccountsForExport, countReclaimPending, getAssignChoices, getRequestBox, getSoftware, listAccounts, listAccountsForExport, listManagedShared, listManagedSoftware, listManagerCandidates,
+  countAccountsForExport, countReclaimPending, countSoftwareForExport, getAssignChoices, getRequestBox, getSoftware, listAccounts, listAccountsForExport, listManagedShared, listManagedSoftware, listManagerCandidates,
   listPlanBriefs, listReclaimPending, listRecentSeatChanges, listSeatFacts, listSeatHolders, listSoftware, listSoftwareAccountPage, listSoftwareNames,
 } from './service'
 import { managerFilterOf } from './visibility'
@@ -86,3 +86,6 @@ export { listRecentSeatChanges }
  * 계정 전체를 보는 권한(`software` 조회)이 있어야 한다. 공개 범위로 거르지 않는다(내보내기는 공개 범위 밖).
  */
 export { listAccountsForExport, countAccountsForExport }
+
+/** 즉시 내보내기의 "소프트웨어 n건"(evidence, 03-decisions 13-109) */
+export { countSoftwareForExport }

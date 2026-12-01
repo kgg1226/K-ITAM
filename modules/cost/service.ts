@@ -21,12 +21,13 @@ import type {
   MonthlyCostDto,
   AccrualDto, ContractCycle, ContractRowDto, CostSummaryDto, MonthCostDto,
   PaymentDto, RenewalDto, TargetCostDto, TargetDto, TerminateResultDto, PlanRenewalDto,
-  AssetPurchaseInfoDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto, SoftwareFiguresDto, LastContractTermDto,
+  AssetPurchaseInfoDto, CostExportRowDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto, SoftwareFiguresDto, LastContractTermDto,
+  SoftwareRenewalsDto,
 } from './dto'
 import {
   applyTermination, contractTermKey, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
   accrualMonths, accrualsOffMonths, autoContractMonths, maxContractMonths, validContractMonths, OUTSIDE_NOTE,
-  addMonths, allocateSoftware, byAmountDesc, leasedAssets, minorToText, monthShareRows, nextSoftwareStart, nextTwelve, percentOf, perHead, purchaseOf,
+  addMonths, allocateSoftware, baseMonthly, byAmountDesc, coversMonth, leasedAssets, minorToText, monthShareRows, monthsBetween, nextSoftwareStart, nextTwelve, percentOf, perHead, purchaseOf,
   sharesAt, softwareOver, splitAcrossTargets, splitPeople, subtreeOf, summarizeHardware, textToMinor, topAndRest, windowLabel,
   type Allocation,
 } from './rules'
@@ -1573,6 +1574,69 @@ export async function getSoftwareCard(ctx: Ctx, today = kstToday()): Promise<Sof
     nextStartDay: total === 0n ? nextSoftwareStart(m.contracts, m.window) : null,
     thisMonth: thisMonthTable,
   }
+}
+
+/**
+ * 즉시 내보내기 "비용"(03-decisions 13-108, 03-flows 15 "즉시 내보내기" 비용). 기간(한국 날짜)이 걸친 달 가운데 어느 달에든 **걸친**
+ * 계약(13-78 `coversMonth`) — 소프트웨어 · 자산 계약 모두, 계약 이름 순, `limit` 줄까지. 기간 합은 대시보드 · 비용 화면과 같은 읽기
+ * (`sharesAt` 의 소프트웨어 몫 + 자산 몫, 손 보정 포함)라 기간이 이번 달 하나면 합계가 소프트웨어 월 환산 + 월 임대 · 유지보수와 같다.
+ * 일회성 계약은 월 환산 · 기간 합이 없다(월 환산에 들지 않는다). `cost` 조회가 없으면 404 다.
+ */
+export async function listCostsForExport(ctx: Ctx, f: { from: string; to: string; limit: number }): Promise<CostExportRowDto[]> {
+  requireRead(ctx)
+  const months = monthsBetween(f.from, f.to)
+  if (months.length === 0) return []
+  const facts = (await contractFacts(months[0]!, months[months.length - 1]!))
+    .filter((c) => months.some((m) => coversMonth(c, m)))
+    .slice(0, f.limit)
+  const rows = await prisma.contract.findMany({ where: { id: { in: facts.map((c) => c.id) } }, include: CONTRACT_INCLUDE })
+  const names = await targetNames(ctx, rows)
+  const rowOf = new Map(rows.map((r) => [r.id, r]))
+  return facts.map((c) => {
+    const oneTime = c.cycle === 'ONETIME'
+    const period = months.reduce((s, m) => {
+      const x = sharesAt([c], m)
+      return s + x.software + x.assetLease
+    }, 0n)
+    const row = rowOf.get(c.id)
+    return {
+      contractId: c.id, name: c.name,
+      targets: row ? toTargets(row, names).map((t) => t.label).join(', ') : '',
+      startDay: c.startDay, endDay: c.endDay, amountKrw: c.amountKrw.toString(), months: c.months,
+      monthlyKrw: oneTime ? null : baseMonthly(c).toString(),
+      periodKrw: oneTime ? null : period.toString(),
+      oneTime,
+    }
+  })
+}
+
+/**
+ * 소프트웨어마다 플랜별 갱신일(03-flows 13 "플랜별 갱신일") — 소프트웨어 상세의 `listPlanRenewals` 를 한 번에. 플랜은 부르는 쪽이
+ * account 의 읽기 창구로 받아 넘긴다(license_plan 은 갱신일을 모른다). 계산은 `pickPlanRenewals` 한 곳. `cost` 조회가 없으면 404 다.
+ */
+export async function listSoftwareRenewals(
+  ctx: Ctx,
+  software: readonly { id: string; plans: readonly { id: string; name: string }[] }[],
+): Promise<SoftwareRenewalsDto> {
+  requireRead(ctx)
+  const targets = await prisma.contractTarget.findMany({
+    where: { softwareId: { in: software.map((s) => s.id) } },
+    select: {
+      softwareId: true, planId: true,
+      contract: { select: { renewDate: true, endDate: true, terminatedAt: true, archivedAt: true } },
+    },
+  })
+  const today = kstToday()
+  const byPlan = new Map<string, string | null>()
+  const bySoftware = new Map<string, string | null>()
+  for (const s of software) {
+    const mine = targets.filter((t) => t.softwareId === s.id).map((t) => ({
+      planId: t.planId, renewOn: renewOn(t.contract), live: !t.contract.terminatedAt && !t.contract.archivedAt,
+    }))
+    for (const r of pickPlanRenewals([...s.plans], mine, (day) => daysBetween(today, day))) byPlan.set(r.planId, r.renewOn)
+    bySoftware.set(s.id, mine.filter((t) => t.live).map((t) => t.renewOn).sort()[0] ?? null)
+  }
+  return { byPlan, bySoftware }
 }
 
 /** "이번 달에 셀 비용" 표에 그리는 줄 수 — 넘으면 "외 n건 — 비용 화면에서"(03-decisions 13-105) */
