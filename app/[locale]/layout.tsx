@@ -37,7 +37,7 @@ export default async function LocaleLayout(props: LayoutProps<'/[locale]'>) {
     <div className="shell">
       <aside className="side">
         <div className="side__brand">
-          <span className="side__logo" aria-hidden="true">자산</span>
+          <span className="side__logo" aria-hidden="true">K</span>
           <strong>{SERVICE_NAME}</strong>
         </div>
         {sections.length === 0 ? (

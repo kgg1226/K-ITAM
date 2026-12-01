@@ -124,6 +124,8 @@ test('사이드바 — 여덟 줄(머리는 자산 관리 하나)과 지금 위�
   await page.goto('/ko/software')
   // 제품 이름 K-ITAM(03-decisions 13-132 · 리뷰 R-56) — 왼쪽 위 이름과 탭 제목
   await expect(page.locator('.side__brand strong')).toHaveText('K-ITAM')
+  // 로고 칸 글자는 K(13-142) — 예전 "자산" 은 "자산관리 시스템" 의 줄임이었다
+  await expect(page.locator('.side__logo')).toHaveText('K')
   await expect(page).toHaveTitle('K-ITAM')
   // 대시보드는 머리 없이 맨 위, 자산 관리에만 머리가 있고 조직 · 분류 · 기록은 머리 없이 아래 칸(rulebook 04-ui "사이드바 묶음")
   await expect(page.locator('aside .nav__head')).toHaveText(['자산 관리'])
