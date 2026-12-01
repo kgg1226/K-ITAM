@@ -856,3 +856,8 @@ export function contractButtons(c: { terminatedAt: string | null; archivedAt: st
   if (c.terminatedAt) return ['terminated']
   return renewSoon(c.renewDays) ? ['live', 'renew'] : ['live']
 }
+
+/** 새 계약 폼의 기간 기본값을 찾는 열쇠 — `소프트웨어 id:플랜 id`, 플랜이 없으면 `소프트웨어 id:`(리뷰 R-39). service 와 폼이 같이 쓴다 */
+export function contractTermKey(softwareId: string, planId: string | null): string {
+  return `${softwareId}:${planId ?? ''}`
+}
