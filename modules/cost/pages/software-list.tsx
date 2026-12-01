@@ -10,6 +10,7 @@ import { addMonths, monthOf, renewSoon, RENEW_SOON_DAYS } from '../rules'
 import { kstToday } from '@/core/domain/day'
 import type { TargetCostDto } from '../dto'
 import { PageHead } from '@/core/ui/page-head'
+import { PersonSub } from '@/core/ui/person-sub'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { StatusFilter } from '@/core/ui/status-filter'
 import { SummaryBand, SummaryItem } from '@/core/ui/summary-band'
@@ -278,6 +279,8 @@ export default async function SoftwareListPage(props: {
                             <p className="software__sub">
                               {ko.softwareType[s.type]}
                               {s.manager && <> · {ko.managerShort} <Link href={personHref(locale, s.manager.id)}>{s.manager.name}</Link></>}
+                              {/* 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 서버가 판정해 실었다 */}
+                              {s.manager?.sub && <PersonSub {...s.manager.sub} locale={locale} />}
                               {s.manager?.left && <span className="tag tag--warn">{ko.managerLeftFilter}</span>}
                             </p>
                           </div>

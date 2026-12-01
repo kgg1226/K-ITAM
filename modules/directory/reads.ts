@@ -330,4 +330,5 @@ export async function listJobRoleNames(ctx: Ctx): Promise<{ id: string; name: st
 
 // ── 같은 이름의 사람 가르기(03-decisions 13-99 · 13-135 · 리뷰 R-54) ──────────────
 // 판정은 core 의 한 함수다 — 변경 이력(core)도 같은 함수를 써야 해서 core 에 두고 여기서 다시 연다(모듈 화면은 이 창구로)
-export { sameNameSubs, type PersonSubParts } from '@/core/app/person/same-name'
+// `sameNameSubsAll` 은 보는 사람이 없는 자리(매일 작업의 알림)가 원장 전체에서 셀 때만 쓴다(03-flows 17, 리뷰 R-57)
+export { sameNameSubs, sameNameSubsAll, type PersonSubParts } from '@/core/app/person/same-name'

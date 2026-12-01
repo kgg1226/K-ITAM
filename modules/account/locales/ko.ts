@@ -179,9 +179,10 @@ export const ko = {
 
   // 할당 · 해제 요청(03-flows 21, 단계 U-5)
   requestBoxTitle: (n: number) => `처리 대기 중인 할당·해제 요청 ${n}건`,
-  requestBoxHelp: (name: string | null) =>
+  /** `sub` — 같은 이름일 때만 오는 "조직 · 직책"(리뷰 R-57). 괄호 안이라 괄호를 겹치지 않고 " · " 로 잇는다 */
+  requestBoxHelp: (name: string | null, sub?: string) =>
     name
-      ? `관리 책임자(${name})가 직접 처리할 수 있습니다. 처리 내역은 최고 관리자에게 알림으로 전달되고 변경 이력에 기록됩니다.`
+      ? `관리 책임자(${sub ? `${name} · ${sub}` : name})가 직접 처리할 수 있습니다. 처리 내역은 최고 관리자에게 알림으로 전달되고 변경 이력에 기록됩니다.`
       : '관리 책임자가 직접 처리하면 처리 내역이 최고 관리자에게 알림으로 전달되고 변경 이력에 기록됩니다.',
   requestKind: { ASSIGN: '할당', RELEASE: '해제' } as Record<string, string>,
   requestStatus: { PENDING: '대기', DONE: '처리됨', REJECTED: '거절', CANCELLED: '취소' } as Record<string, string>,

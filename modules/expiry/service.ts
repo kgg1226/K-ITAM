@@ -9,6 +9,8 @@ import { RENEW_SOON_DAYS, daysLeftText, kstToday } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { notify } from '@/core/app/notify'
 import { listReclaimPending } from '@/modules/account/reads'
+import { sameNameSubsAll } from '@/modules/directory/reads'
+import { withPersonSub } from '@/core/domain/person-sub'
 import { listRenewals } from '@/modules/cost/reads'
 import { listEolDue } from '@/modules/eol/reads'
 import { listWarrantyDue } from '@/modules/lifecycle/reads'
@@ -45,9 +47,12 @@ export async function getExpiryDigest(
   const renewal: ExpiryItemDto[] = renewalRows.map((r) => ({
     id: r.contractId, label: r.name, on: r.on, days: r.days,
   }))
+  // 회수 대기 사람 — 같은 이름이면 "이름 (조직 · 직책)"(03-flows 17 "본문의 사람 이름", 리뷰 R-57). 매일 작업이라 보는 사람이 없다 —
+  // 원장 전체에서 센다. 알림 본문은 보낸 글 그대로 남는다
+  const subs = await sameNameSubsAll(reclaimRows.map((r) => r.personId))
   const reclaim: ExpiryItemDto[] = reclaimRows.map((r) => ({
     id: r.accountId,
-    label: `${r.personName} · ${r.softwareName}`,
+    label: `${withPersonSub(r.personName, r.personId ? subs.get(r.personId) : null)} · ${r.softwareName}`,
     on: null,
     days: null,
   }))

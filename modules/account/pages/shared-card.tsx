@@ -139,8 +139,12 @@ export function SharedCard({
       <ManagerHead
         base={`/api/account/accounts/${account.id}/responsible`}
         view={{
+          // 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 서버가 판정해 실었다
           manager: account.sharedAccountResponsibleName
-            ? { id: account.sharedAccountResponsibleId ?? undefined, name: account.sharedAccountResponsibleName, orgName: null, left: false }
+            ? {
+                id: account.sharedAccountResponsibleId ?? undefined, name: account.sharedAccountResponsibleName, orgName: null, left: false,
+                ...(account.responsibleSub ? { sub: account.responsibleSub } : {}),
+              }
             : null,
           managerPending: shared.pending,
           can: { assignManager: shared.can.assignManager, acceptManager: shared.can.acceptManager },
@@ -164,6 +168,8 @@ export function SharedCard({
               latest.map((r) => (
                 <span key={r.id} className="tag tag--quiet">
                   {r.personName}
+                  {/* 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) */}
+                  {r.personSub && <PersonSub {...r.personSub} locale={locale} />}
                 </span>
               ))
             )}
@@ -180,6 +186,7 @@ export function SharedCard({
                     <li key={r.id}>
                       <span className="shared-card__at">{showDate(r.recordedAt, { time: false })}</span>
                       {r.personName}
+                      {r.personSub && <PersonSub {...r.personSub} locale={locale} />}
                     </li>
                   ))}
                 </ul>

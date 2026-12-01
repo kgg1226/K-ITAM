@@ -85,6 +85,8 @@ export type AssetEventDto = {
   actor: string
   /** 수행자 계정에 이어진 사람 — 이름이 임직원 상세로 가는 링크(03-decisions 13-51). 없으면 칸이 없다 */
   actorPersonId?: string
+  /** 수행자의 "조직 · 직책" — 이어진 임직원이 같은 이름일 때만(screens "사람 이름 옆 보조 글", 리뷰 R-57) */
+  actorSub?: PersonSubParts
   source: string
   /** 관리 책임자 자격으로 한 일인가 — `after.byManager`(03-flows 21 "기록", 단계 U-5b). 화면이 "관리 책임자" 꼬리표를 붙인다 */
   byManager: boolean
@@ -92,8 +94,11 @@ export type AssetEventDto = {
   path: string | null
 }
 
-/** 자산의 관리 책임자(02-data-model `asset.managerId`). 공개 범위 표에 없어 늘 보인다 */
-export type AssetManagerDto = { id: string; name: string; orgName: string | null; left: boolean }
+/**
+ * 자산의 관리 책임자(02-data-model `asset.managerId`). 공개 범위 표에 없어 늘 보인다. `sub` 는 자산 상세 머리만 싣는다 — 같은 이름의
+ * 사람이 둘 이상일 때만 "(조직)" 자리의 "조직 · 직책"(리뷰 R-57). 목록 열은 줄의 `managerSub` 를 쓴다(R-54)
+ */
+export type AssetManagerDto = { id: string; name: string; orgName: string | null; left: boolean; sub?: PersonSubParts }
 
 /** 관리 책임자로 고를 수 있는 사람 — 로그인 계정이 이어진 재직 · 휴직자(05-questions U5-1 (다)) */
 export type ManagerCandidateDto = { id: string; name: string; orgName: string | null; /** 직책(리뷰 R-54) — 고르기 칸의 "이름 (조직 · 직책)" */ title: string | null }
@@ -117,6 +122,8 @@ export type AssetDetailDto = {
   /** `asset.holder` 가 숨김이면 id 와 이름을 **함께** 뺀다 — id 를 임직원 목록과 맞대 알아내지 못하게(U4-3). 본인 자산은 늘 온다. */
   holderId?: string | null
   holderName?: string | null
+  /** 사용자의 "조직 · 직책" — 같은 이름의 사람이 둘 이상일 때만(리뷰 R-57). 사용자 이름이 가려지면 없다(절대 규칙 2) */
+  holderSub?: PersonSubParts
   cia: { c: Grade; i: Grade; a: Grade }
   ciaSource: 'INHERITED' | 'MANUAL'
   /**
@@ -134,8 +141,8 @@ export type AssetDetailDto = {
   allowed: ('ASSIGN' | 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' | 'REPAIR_OUT' | 'DISPOSE')[]
   /** 관리 책임자 · 이관 대기(03-flows 21). 맡은 사람이 없으면 null */
   manager: AssetManagerDto | null
-  /** `id` 는 수정 칸의 고르기에서 지금 대기 중인 사람을 빼는 데 쓴다(리뷰 R-53) */
-  managerPending: { id: string; name: string } | null
+  /** `id` 는 수정 칸의 고르기에서 지금 대기 중인 사람을 빼는 데 쓴다(리뷰 R-53). `sub` 는 같은 이름일 때만(리뷰 R-57) */
+  managerPending: { id: string; name: string; sub?: PersonSubParts } | null
   /**
    * 서버가 판정한 것 — 화면이 판정을 다시 하지 않는다. `write` 는 `asset` 수정 또는 그 자산의 관리 책임자(수정 · 할당 · 회수 ·
    * 초기화 완료 · 첨부 올리기), 나머지는 관리 책임자 지정 · 이관 확인(03-decisions 8-3).

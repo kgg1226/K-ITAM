@@ -20,6 +20,21 @@ export type PersonSubParts = { orgId: string | null; orgName: string | null; tit
  * - 직책은 애플리케이션 로그에 남기지 않는다 — 이 함수는 로그를 쓰지 않는다.
  */
 export async function sameNameSubs(ctx: Ctx, shownIds: (string | null | undefined)[]): Promise<Map<string, PersonSubParts>> {
+  // 임직원 원장을 볼 수 있으면 원장 전체에서 센다 — 보낸 사람이 없는 알림과 같은 셈(`sameNameSubsAll`)
+  return subsOf(shownIds, canReadDirectory(ctx))
+}
+
+/**
+ * 보는 사람이 없는 자리 — 매일 작업이 보내는 알림(03-flows 17 "본문의 사람 이름", 리뷰 R-57) — 의 같은 이름 판정. **원장 전체에서**
+ * 센다(파기한 사람은 빼고). 그 밖의 규칙은 `sameNameSubs` 와 같다 — 이름을 적는 사람만 넘긴다. 화면에서는 쓰지 않는다 — 화면은 보는
+ * 사람의 눈(`sameNameSubs`)으로 센다.
+ */
+export async function sameNameSubsAll(shownIds: (string | null | undefined)[]): Promise<Map<string, PersonSubParts>> {
+  return subsOf(shownIds, true)
+}
+
+/** `wholeLedger` — 원장 전체에서 세는가(아니면 넘긴 사람끼리만) */
+async function subsOf(shownIds: (string | null | undefined)[], wholeLedger: boolean): Promise<Map<string, PersonSubParts>> {
   const out = new Map<string, PersonSubParts>()
   const ids = [...new Set(shownIds.filter((x): x is string => Boolean(x)))]
   if (ids.length === 0) return out
@@ -31,7 +46,7 @@ export async function sameNameSubs(ctx: Ctx, shownIds: (string | null | undefine
   const names = [...new Set(shown.map((p) => key(p.name)).filter(Boolean))]
   if (names.length === 0) return out
   // 원장 전체에서 센다 — 이름은 앞뒤 공백 없이 들어가지만, 예전 줄을 위해 담는 쪽으로 찾아 메모리에서 다시 맞춘다
-  const pool = canReadDirectory(ctx)
+  const pool = wholeLedger
     ? await prisma.person.findMany({
       where: { disposals: { none: {} }, OR: names.map((n) => ({ name: { contains: n } })) },
       select: { id: true, name: true },

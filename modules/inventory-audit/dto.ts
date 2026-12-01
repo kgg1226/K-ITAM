@@ -1,4 +1,5 @@
 // 실사 화면이 주고받는 값. 시각은 한국 시각 문자열.
+import type { PersonSubParts } from '@/modules/directory/reads'
 
 export type AuditStatus = 'PENDING' | 'CHECKED' | 'MISSING' | 'ESCALATED'
 
@@ -10,6 +11,8 @@ export type AuditItemDto = {
   holderName: string | null
   /** 사용자 이름 링크(step-U U-12k) — lifecycle 이 이름과 같은 판정으로 낼 때만 */
   holderId?: string | null
+  /** 사용자의 "조직 · 직책" — 이름이 보이고 같은 이름의 사람이 둘 이상일 때만(리뷰 R-57) */
+  holderSub?: PersonSubParts
   status: AuditStatus
   checkedAt: string | null
   /** 유예 마감. 미확인(MISSING)일 때만. */

@@ -577,6 +577,8 @@ export type RecentAssetChangeDto = {
   assetId: string
   assetNo: string
   holderName?: string | null
+  /** 사용자 id — `holderName` 과 같은 판정으로 싣는다(이름이 보일 때만). 같은 이름 판정에 쓴다(리뷰 R-57) — 화면에 보내지 않는다 */
+  holderId?: string | null
   /** 같은 수행자의 할당을 묶을 때만 쓴다 — 화면에 보내지 않는다 */
   actorId: string | null
 }
@@ -609,7 +611,7 @@ export async function listRecentAssetChanges(ctx: Ctx, limit: number): Promise<R
     return {
       id: r.id, at: r.occurredAt, kind: r.type as RecentAssetChangeDto['kind'], assetId: r.assetId, assetNo: r.asset.assetNo,
       actorId: r.actorId,
-      ...('holderName' in h ? { holderName: h.holderName ?? null } : {}),
+      ...('holderName' in h ? { holderName: h.holderName ?? null, holderId: h.holderId ?? null } : {}),
     }
   })
 }

@@ -10,6 +10,8 @@ export type RecentEvent = {
   target: string
   /** 사용자 이름 — 가진 모듈이 공개 범위로 거른 값. 숨김이면 undefined, 없으면 null */
   user?: string | null
+  /** 사용자 id — 이름과 같은 판정으로 온다(이름이 보일 때만). 같은 이름 판정에만 쓴다(리뷰 R-57) */
+  userId?: string | null
   actorId: string | null
 }
 

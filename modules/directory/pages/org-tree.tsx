@@ -5,6 +5,7 @@ import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { Panels } from '@/core/ui/panels'
 import { GradeTag } from '@/core/ui/grade-tag'
+import { PersonSub } from '@/core/ui/person-sub'
 import { canDeleteOrg, canManageDirectory, canSeeField } from '@/core/domain/auth/policy'
 import { countOrgAssets, listOrgMembers, listOrgTree } from '../service'
 import type { OrgMemberDto, OrgNodeDto } from '../dto'
@@ -147,6 +148,8 @@ function Members({ people, locale, showEmail, showJob, showAssets, showAccounts 
                 <tr key={p.id}>
                   <th scope="row">
                     <Link href={personHref(locale, p.id)}>{p.name}</Link>
+                    {/* 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 서버가 판정해 실었다 */}
+                    {p.sub && <PersonSub {...p.sub} locale={locale} />}
                     {p.isHead && <span className="tag tag--info org-members__status">{ko.orgHead}</span>}
                     {p.status !== 'ACTIVE' && <span className="tag org-members__status">{ko.personStatus[p.status]}</span>}
                   </th>
