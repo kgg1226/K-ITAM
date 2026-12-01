@@ -641,7 +641,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .disposed__table { min-width: 1080px; }
 .disposed__table th:nth-child(1) { width: 150px; }
 .disposed__table td:nth-last-child(3) { white-space: normal; }
-.assets__table { min-width: 940px; }
+.assets__table { min-width: 1040px; }
 .events__table { min-width: 560px; }
 .assets__table th, .events__table th, .disposed__table th {
   text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--bd);
@@ -655,22 +655,26 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .assets__no a { color: var(--tx); text-decoration: none; }
 .assets__no a:hover { text-decoration: underline; }
 .assets__no, .assets__num, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.assets__table th:nth-child(1) { width: 15%; }
-.assets__table th:nth-child(2) { width: 20%; }
-.assets__table th:nth-child(3) { width: 17%; }
+/* 열 여덟 — 자산번호 · 이름 · 분류 · 사용자 · 관리 책임자(리뷰 R-53) · 운영 상태 · 꼬리표 · 무상 수리 만료. 합이 100% 다 —
+   열을 더하면 여기도 함께 나눈다(빠뜨리면 마지막 열이 폭 0 으로 접혀 머리가 세로로 길어진다) */
+.assets__table th:nth-child(1) { width: 13%; }
+.assets__table th:nth-child(2) { width: 17%; }
+.assets__table th:nth-child(3) { width: 13%; }
 .assets__table th:nth-child(4) { width: 10%; }
-.assets__table th:nth-child(5) { width: 10%; }
-.assets__table th:nth-child(6) { width: 16%; }
-.assets__table th:nth-child(7) { width: 12%; }
+.assets__table th:nth-child(5) { width: 15%; }
+.assets__table th:nth-child(6) { width: 9%; }
+.assets__table th:nth-child(7) { width: 11%; }
+.assets__table th:nth-child(8) { width: 12%; }
 /* 행 선택 열이 붙은 표(03-decisions S-5, step-U U-12c) — 첫 칸은 체크칸, 나머지 너비는 위와 같은 비율로 한 칸씩 민다 */
 .assets__table--pick th:nth-child(1) { width: 40px; }
-.assets__table--pick th:nth-child(2) { width: 15%; }
-.assets__table--pick th:nth-child(3) { width: 20%; }
-.assets__table--pick th:nth-child(4) { width: 17%; }
+.assets__table--pick th:nth-child(2) { width: 13%; }
+.assets__table--pick th:nth-child(3) { width: 17%; }
+.assets__table--pick th:nth-child(4) { width: 13%; }
 .assets__table--pick th:nth-child(5) { width: 10%; }
-.assets__table--pick th:nth-child(6) { width: 10%; }
-.assets__table--pick th:nth-child(7) { width: 16%; }
-.assets__table--pick th:nth-child(8) { width: 12%; }
+.assets__table--pick th:nth-child(6) { width: 15%; }
+.assets__table--pick th:nth-child(7) { width: 9%; }
+.assets__table--pick th:nth-child(8) { width: 11%; }
+.assets__table--pick th:nth-child(9) { width: 12%; }
 .assets__pick { text-align: center; }
 .assets__pick input { margin: 0; vertical-align: middle; }
 .assets__table tbody tr.is-picked td { background: var(--a50); }
@@ -2432,7 +2436,7 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .mgr-head__sep { color: var(--tx3); }
 /* 자산 목록의 관리 책임자 열(리뷰 R-53) — 없음은 흐리게, 이관 대기는 이름 아래 작게 */
 .assets__manager .assets__none { color: var(--tx3); }
-.assets__manager .assets__pending { display: block; font-size: 12px; color: var(--tx3); }
+.assets__manager .assets__pending { display: block; font-size: 12px; color: var(--tx3); overflow: hidden; text-overflow: ellipsis; }
 .btn-link { background: none; border: 0; padding: 0; color: var(--a700); text-decoration: underline; cursor: pointer; font: inherit; }
 .tag--pending { background: var(--amberF); color: var(--amber); }
 .mgr-form { flex-basis: 100%; display: grid; gap: 8px; max-width: 520px; margin-top: 8px; }
