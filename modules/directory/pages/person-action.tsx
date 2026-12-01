@@ -132,7 +132,6 @@ export function PersonAction({ kind, person, orgs, roles, base }: {
             <label htmlFor="person-edit-title">{ko.colPersonTitle}</label>
             <input id="person-edit-title" value={personTitle} maxLength={40} autoComplete="organization-title" aria-describedby="person-edit-title-help"
               onChange={(e) => setPersonTitle(e.target.value)} />
-            <small id="person-edit-title-help" className="form-help">{ko.titleHelp}</small>
           </div>
           {showJob && (
             <div>
@@ -143,6 +142,8 @@ export function PersonAction({ kind, person, orgs, roles, base }: {
               </select>
             </div>
           )}
+          {/* 직책 도움말 — 칸 안에 두면 그 칸만 길어져 옆 칸과 줄이 어긋난다. 격자 전체 폭 한 줄 */}
+          <p id="person-edit-title-help" className="form-help">{ko.titleHelp}</p>
           {confirmRole !== null && <p className="person-action__warn" role="alert">{confirmRole}{ko.moveConfirm}</p>}
           {notice && <p className="person-action__notice" role="status">{notice}</p>}
           {error && <p className="people__error" role="alert">{error}</p>}
