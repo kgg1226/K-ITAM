@@ -9,7 +9,10 @@ import { kstToday } from '@/core/domain/day'
 import {
   assignAccount, createPlan, createSoftware, deletePlan, releaseAccount, runPlanSeatMonth, updateAccount, updatePlan,
 } from '@/modules/account/service'
-import { createContract, getSoftwareCard, getSoftwarePlanCosts, getTargetCosts, listCostsForExport } from '../service'
+import {
+  createContract, getCostSummary, getHardwareCard, getSoftwareCard, getSoftwarePlanCosts, getTargetCosts, listCostsForExport, listMonthlyCosts,
+} from '../service'
+import { registerAsset } from '@/modules/lifecycle/service'
 import { asCtx, asSuper, withVisibility } from '@/tests/ctx'
 
 /**
@@ -280,5 +283,57 @@ describe('공개 범위 — 플랜 단가 줄도 플랜 이름 · 셀 좌석 · 
     const exporter = withVisibility(asCtx('u-r38-export', { cost: 1 }), { 'software.plan': { general: false, manager: false } })
     const file = await listCostsForExport(exporter, { from: `${THIS}-01`, to: TODAY, limit: 100 })
     expect(file.find((r) => r.kind === 'PLAN')).toMatchObject({ targets: '숨김 · Pro', note: '좌석 2석 × 월 ₩10,000' })
+  })
+})
+
+describe('자산이나 다른 소프트웨어를 함께 덮는 계약 — 대상마다 나눈다(03-decisions 13-128)', () => {
+  /** 자산 하나 + 단가 플랜 소프트웨어 하나를 덮는 연 ₩2,400,000 계약 — 이달 ₩200,000 을 대상 둘이 ₩100,000 씩 */
+  async function mixed() {
+    const s = await sw('혼합 단가')
+    const p = await plan(s, 'Pro', 2, '10000')
+    await seat(s, p, (await people(1))[0]!)
+    const a = await registerAsset(admin, {
+      name: '혼합 노트북', serial: null, classId: null, attrs: {},
+      model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
+    })
+    const c = await createContract(admin, {
+      name: '혼합 연간', vendor: null, cycle: 'ANNUAL', amount: '2400000', currency: 'KRW', startDate: `${THIS}-01`, endDate: '2099-12-31', months: 12,
+      renewDate: null, autoRenew: false, softwareIds: [s], assetIds: [a.id],
+    } as Parameters<typeof createContract>[1])
+    return { s, p, c }
+  }
+
+  it('① 자산 몫은 대시보드 · 이달 분 표 · 비용 파일에 남고, 소프트웨어 몫만 단가로 — 세 곳의 합이 같다', async () => {
+    await mixed()
+    // 대시보드 — 소프트웨어 월 환산은 단가(2석 × ₩10,000)만, 자산 몫 ₩100,000 은 "월 임대 · 유지보수" 에 남는다
+    const swCard = await getSoftwareCard(admin, TODAY)
+    expect(swCard.totalKrw).toBe('20000')
+    const hwCard = await getHardwareCard(admin, TODAY)
+    expect(hwCard.leaseKrw).toBe('100000')
+    const dashboard = BigInt(swCard.totalKrw) + BigInt(hwCard.leaseKrw)
+
+    // 이달 분 표 — 계약 줄은 남은 몫 ₩100,000 · 비고 "일부 단가로 셈", 플랜 단가 줄 ₩20,000
+    const table = await listMonthlyCosts(admin, THIS)
+    const row = table.find((r) => r.kind === 'CONTRACT')!
+    expect(row).toMatchObject({ accrualKrw: '100000', accrualNote: '일부 단가로 셈' })
+    expect(table.find((r) => r.kind === 'PLAN')).toMatchObject({ accrualKrw: '20000' })
+    const tableSum = table.reduce((t, r) => t + BigInt(r.accrualKrw ?? 0), 0n)
+
+    // 비용 파일 — 계약 줄의 월 환산 · 기간 합이 남은 몫, 비고 "일부 단가로 셈"
+    const file = await listCostsForExport(admin, { from: `${THIS}-01`, to: TODAY, limit: 100 })
+    expect(file.find((r) => r.name === '혼합 연간')).toMatchObject({ monthlyKrw: '100000', periodKrw: '100000', note: '일부 단가로 셈' })
+    const fileSum = file.reduce((t, r) => t + BigInt(r.periodKrw ?? 0), 0n)
+
+    expect(dashboard).toBe(120000n)
+    expect(tableSum).toBe(dashboard)
+    expect(fileSum).toBe(dashboard)
+    // 비용 화면의 합계도 같은 읽기 — 계약 행에서 덮인 몫만 뺀다
+    expect((await getCostSummary(admin, { from: THIS, to: THIS })).totalAccruedKrw).toBe('120000')
+  })
+
+  it('② 계약 탭 비교 줄의 "계약 ₩a" 는 그 소프트웨어의 몫 — 계약 이달 ₩200,000 가운데 ₩100,000', async () => {
+    const { s, p, c } = await mixed()
+    const got = await getSoftwarePlanCosts(admin, s, [{ id: p, name: 'Pro' }], TODAY)
+    expect(got.contracts[c.id]).toEqual({ contractKrw: '100000', planKrw: '20000', diffKrw: '80000' })
   })
 })

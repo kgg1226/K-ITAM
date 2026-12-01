@@ -89,8 +89,10 @@ export type AccrualDto = {
    * `OUTSIDE_PERIOD` 기간이 바뀌어 계약 기간 밖에 남은 달.
    */
   offRule: 'NONE' | 'AFTER_TERMINATION' | 'OUTSIDE_PERIOD'
-  /** 단가 플랜에 덮여 비용에서 빠지는 달인가(13-122, 리뷰 R-38) — 행은 그대로, 합계 · 순위가 세지 않는다 */
+  /** 단가 플랜에 덮여 비용에서 빠지는 달인가(13-122, 리뷰 R-38) — 행은 그대로, 합계 · 순위가 세지 않는다. 모든 대상 몫이 덮였을 때 */
   covered?: boolean
+  /** 일부 대상 몫만 덮였을 때 남은 몫(13-128) — 합계 · 순위는 `amountKrw` 대신 이 값을 센다 */
+  countedKrw?: string
   /** 플랜 단가 줄인가(13-124) — 계약 id 자리에 `plan:<플랜 id>`, 그 소프트웨어 id 를 함께(이름이 소프트웨어 상세로 간다) */
   plan?: boolean
   softwareId?: string

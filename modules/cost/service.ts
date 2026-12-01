@@ -29,7 +29,7 @@ import {
   accrualMonths, accrualsOffMonths, autoContractMonths, maxContractMonths, validContractMonths, OUTSIDE_NOTE,
   addMonths, allocateSoftware, baseMonthly, byAmountDesc, coversMonth, leasedAssets, minorToText, monthShareRows, monthsBetween, nextSoftwareStart, nextTwelve, percentOf, perHead, purchaseOf,
   sharesAt, softwareOver, splitAcrossTargets, splitPeople, subtreeOf, summarizeHardware, textToMinor, topAndRest, windowLabel,
-  coveredAt, lastDayOf, type Allocation, type ContractFacts,
+  coveredAt, fullMonthlyAt, lastDayOf, partlyCoveredAt, softwarePart, targetCoveredAt, uncoveredPart, type Allocation, type ContractFacts,
 } from './rules'
 import { ko } from './locales/ko'
 import { fields } from './visibility'
@@ -972,20 +972,23 @@ export async function listAccruals(
       contract: {
         select: {
           name: true, cycle: true, startDate: true, endDate: true, months: true, terminatedAt: true,
-          targets: { select: { softwareId: true, planId: true } },
+          // 나머지를 받는 첫 대상이 `contract_target.id` 오름차순의 첫째다 — 덮인 몫을 뺄 때 같은 나누기(13-128)
+          targets: { orderBy: { id: 'asc' }, select: { softwareId: true, planId: true } },
         },
       },
     },
     orderBy: [{ period: 'asc' }, { contractId: 'asc' }],
     take: 2000,
   })
-  // 단가 플랜에 덮인 달(13-122) — 행은 그대로 두고 `covered` 로 알린다. 화면 · 합계가 그 달 금액을 세지 않는다
+  // 단가 플랜에 덮인 몫(13-122 · 13-128) — 행은 그대로 두고, 모두 덮였으면 `covered`, 일부면 남은 몫 `countedKrw` 로 알린다.
+  // 화면 · 합계는 그 달 금액 대신 남은 몫을 센다
   const periods = rows.map((r) => r.period).sort()
   const pcs = periods.length > 0 ? await planCosts(ctx, f.from ?? periods[0]!, f.to ?? periods[periods.length - 1]!) : []
   const look = coverageLook(pcs)
   const out: AccrualDto[] = rows.map((r) => {
-    const cover = look(r.contract.targets)
-    const covered = cover.covered.has(r.period) || (!!cover.from && r.period >= cover.from)
+    const ts = coverTargets(r.contract.targets, look)
+    const covered = coveredAt({ targets: ts }, r.period)
+    const part = partlyCoveredAt({ targets: ts }, r.period)
     return {
       id: r.id, contractId: r.contractId, contractName: r.contract.name,
       cycle: r.contract.cycle as ContractCycle,
@@ -993,6 +996,7 @@ export async function listAccruals(
       paymentId: r.paymentId, note: r.note,
       offRule: offRuleOf(r, r.contract),
       ...(covered ? { covered: true } : {}),
+      ...(part ? { countedKrw: uncoveredPart(BigInt(r.amountKrw.toFixed(0)), ts, r.period).toString() } : {}),
     }
   })
   // 기간으로 읽을 때(비용 화면)는 플랜 단가 줄을 덧붙인다(13-124) — 계약 화면(계약 하나)에는 붙이지 않는다
@@ -1097,7 +1101,7 @@ export async function getCostSummary(
       where: { period: { gte: range.from, lte: range.to }, ...byCycle },
       select: {
         period: true, amountKrw: true,
-        contract: { select: { cycle: true, targets: { select: { softwareId: true, planId: true } } } },
+        contract: { select: { cycle: true, targets: { orderBy: { id: 'asc' }, select: { softwareId: true, planId: true } } } },
       },
     }),
   ])
@@ -1119,10 +1123,11 @@ export async function getCostSummary(
     b.paid += BigInt(p.amountKrw.toFixed(0))
   }
   for (const a of accruals) {
-    const cover = look(a.contract.targets)
-    if (cover.covered.has(a.period) || (!!cover.from && a.period >= cover.from)) continue
+    // 덮인 대상 몫만 뺀다(13-128) — 자산 몫 · 덮이지 않은 소프트웨어 몫은 남는다
+    const ts = coverTargets(a.contract.targets, look)
+    if (coveredAt({ targets: ts }, a.period)) continue
+    const v = uncoveredPart(BigInt(a.amountKrw.toFixed(0)), ts, a.period)
     const b = bucket(a.period)
-    const v = BigInt(a.amountKrw.toFixed(0))
     b.accrued += v
     if (a.contract.cycle === 'ONETIME') b.onetime += v
   }
@@ -1294,11 +1299,11 @@ export async function getTargetCosts(
     const key = t.assetId ?? t.softwareId!
     const got = out.get(key) ?? blank(key)
     // 계약의 그달 월 환산을 대상 수로 나눈 몫이다. 전에는 대상마다 전액을 더해 대상이 둘이면 두 번 셌다(U7-3).
-    const cover = look(t.contract.targets)
-    const isCovered = cover.covered.has(period) || (!!cover.from && period >= cover.from)
-    const whole = isCovered ? 0n : t.contract.accruals.reduce((a, r) => a + BigInt(r.amountKrw.toFixed(0)), 0n)
+    // 단가 플랜에 덮인 몫은 그 대상만 0(13-122 · 13-128) — 같은 계약의 자산 · 다른 소프트웨어 몫은 그대로
+    const ts = coverTargets(t.contract.targets, look)
+    const whole = t.contract.accruals.reduce((a, r) => a + BigInt(r.amountKrw.toFixed(0)), 0n)
     const i = t.contract.targets.findIndex((x) => x.id === t.id)
-    const amount = splitAcrossTargets(whole, t.contract.targets)[i]?.amount ?? 0n
+    const amount = i >= 0 && targetCoveredAt(ts[i]!, period) ? 0n : splitAcrossTargets(whole, t.contract.targets)[i]?.amount ?? 0n
     if (t.contract.cycle === 'ONETIME') {
       got.onetimeKrw = (BigInt(got.onetimeKrw) + amount).toString()
     } else {
@@ -1329,7 +1334,8 @@ export async function getTargetCosts(
 /**
  * 소프트웨어 상세의 플랜 단가 비용(03-flows 13 "플랜 단가로 세는 비용", screens "소프트웨어 상세", 리뷰 R-38) — 이번 달.
  * - `plans` — 단가 플랜마다 "좌석 n석 × 월 x" 와 그 곱(원화 · 환율 없으면 `null`). 단가 없는 플랜은 없다(화면 "계약으로 셈").
- * - `contracts` — 단가 플랜에 덮인 계약마다 "계약 ₩a · 단가로 센 값 ₩b · 차이 ₩c"(13-122). a 는 그 계약의 이번 달 월 환산, b 는 덮인 단가 플랜의 합.
+ * - `contracts` — 단가 플랜에 덮인 계약마다 "계약 ₩a · 단가로 센 값 ₩b · 차이 ₩c"(13-122). a 는 그 계약의 이번 달 월 환산 가운데 **이 소프트웨어의 몫**
+ *   (자산 · 다른 소프트웨어를 함께 덮으면 대상 배분대로 나눈 몫 — 13-128), b 는 덮인 단가 플랜의 합.
  * - `unpricedCovered` — 단가 플랜과 함께 소프트웨어 전체 계약에 덮인 **단가 없는 플랜**의 이름(경고 "단가 없는 플랜(이름)의 비용이 빠집니다").
  * `cost.amount` 가 있어야 한다(금액이다).
  */
@@ -1361,7 +1367,13 @@ export async function getSoftwarePlanCosts(
     where: { softwareId },
     select: {
       contractId: true, planId: true,
-      contract: { select: { accruals: { where: { period }, select: { amountKrw: true } }, terminatedAt: true, archivedAt: true } },
+      contract: {
+        select: {
+          accruals: { where: { period }, select: { amountKrw: true } }, terminatedAt: true, archivedAt: true,
+          // 계약 금액을 대상끼리 나누는 순서(`contract_target.id` 오름차순) — 비교 줄의 "계약 ₩a" 는 이 소프트웨어의 몫이다(13-128)
+          targets: { orderBy: { id: 'asc' }, select: { softwareId: true } },
+        },
+      },
     },
   })
   let wholeCovered = false
@@ -1369,7 +1381,7 @@ export async function getSoftwarePlanCosts(
     const covers = t.planId ? (priced.has(t.planId) ? [t.planId] : []) : [...priced.keys()]
     if (covers.length === 0) continue
     if (!t.planId) wholeCovered = true
-    const contractKrw = t.contract.accruals.reduce((a, r) => a + BigInt(r.amountKrw.toFixed(0)), 0n)
+    const contractKrw = softwarePart(t.contract.accruals.reduce((a, r) => a + BigInt(r.amountKrw.toFixed(0)), 0n), t.contract.targets, softwareId)
     const planKrw = covers.reduce((a, id) => a + (priced.get(id) ?? 0n), 0n)
     out.contracts[t.contractId] = { contractKrw: contractKrw.toString(), planKrw: planKrw.toString(), diffKrw: (contractKrw - planKrw).toString() }
   }
@@ -1409,13 +1421,15 @@ export async function listMonthlyCosts(ctx: Ctx, period: string): Promise<Monthl
   const look = coverageLook(pcs)
   const rows = contracts.map((c): MonthlyCostDto => {
     const a = byContract.get(c.id)
-    const cover = look(c.targets)
-    const covered = cover.covered.has(period) || (!!cover.from && period >= cover.from)
+    // 덮인 대상 몫은 빼고 남은 몫을 적는다(13-128) — 모두 덮였으면 비우고 "단가로 셈", 일부면 "일부 단가로 셈"
+    const ts = coverTargets([...c.targets].sort((x, y) => x.id.localeCompare(y.id)), look)
+    const covered = coveredAt({ targets: ts }, period)
+    const part = partlyCoveredAt({ targets: ts }, period)
     return {
       kind: 'CONTRACT',
       contract: toContractDto(c, names, today),
-      accrualKrw: a && !covered ? a.amountKrw.toFixed(0) : null,
-      accrualNote: covered && a ? ko.byPlanPrice : a?.note ?? null,
+      accrualKrw: a && !covered ? uncoveredPart(BigInt(a.amountKrw.toFixed(0)), ts, period).toString() : null,
+      accrualNote: a && covered ? ko.byPlanPrice : a && part ? ko.byPlanPricePart : a?.note ?? null,
       paidKrw: (paid.get(c.id) ?? 0n).toString(),
     }
   })
@@ -1517,37 +1531,48 @@ async function planCosts(ctx: Ctx, from: string, to: string, softwareIds?: reado
 }
 
 /**
- * 단가 플랜에 덮인 달을 계약에 적는다(13-122). 플랜 계약은 그 플랜이 그 달 단가 플랜이면, 소프트웨어 전체 계약은 그 소프트웨어의 플랜
- * 가운데 **하나라도** 그 달 단가 플랜이면 덮인다. 지금 단가가 있으면 이번 달부터 앞으로의 달이 모두 덮인다(`coveredFrom`).
+ * 단가 플랜에 덮인 달을 **대상마다** 적는다(13-122 · 13-128). 플랜 계약은 그 플랜이 그 달 단가 플랜이면, 소프트웨어 전체 계약은 그 소프트웨어의
+ * 플랜 가운데 **하나라도** 그 달 단가 플랜이면 그 대상 몫이 덮인다. 자산 대상 · 단가 플랜이 없는 다른 소프트웨어의 몫은 덮이지 않는다.
+ * 지금 단가가 있으면 이번 달부터 앞으로의 달이 모두 덮인다(`coveredFrom`).
  */
 function withCoverage<T extends ContractFacts>(contracts: T[], pcs: readonly PlanCosts[], today = kstToday()): T[] {
   if (pcs.length === 0) return contracts
   const look = coverageLook(pcs, today)
   return contracts.map((c) => {
-    const { covered, from } = look(c.targets)
-    return covered.size === 0 && !from ? c : { ...c, covered, coveredFrom: from }
+    const targets = coverTargets(c.targets, look)
+    return targets.every((t, i) => t === c.targets[i]) ? c : { ...c, targets }
   })
 }
 
-/** 계약 대상으로 덮인 달을 찾는 함수를 만든다(13-122) — 플랜 계약은 그 플랜, 소프트웨어 전체 계약은 그 소프트웨어의 플랜 하나라도 */
+type CoverLook = ReturnType<typeof coverageLook>
+
+/** 대상 하나가 덮인 달을 찾는 함수를 만든다(13-122 · 13-128) — 플랜 계약은 그 플랜, 소프트웨어 전체 계약은 그 소프트웨어의 플랜 하나라도 */
 function coverageLook(pcs: readonly PlanCosts[], today = kstToday()) {
   const thisMonth = monthOf(today)
   const byPlan = new Map(pcs.map((x) => [x.plan.planId, x]))
   const bySw = new Map<string, PlanCosts[]>()
   for (const x of pcs) bySw.set(x.plan.softwareId, [...(bySw.get(x.plan.softwareId) ?? []), x])
-  return (targets: readonly { softwareId: string | null; planId: string | null }[]) => {
+  return (t: { softwareId: string | null; planId: string | null }): { covered: Set<string>; from: string | null } => {
     const covered = new Set<string>()
     let from: string | null = null
-    for (const t of targets) {
-      if (!t.softwareId) continue
-      const list = t.planId ? [byPlan.get(t.planId)].filter((x): x is PlanCosts => !!x) : (bySw.get(t.softwareId) ?? [])
-      for (const x of list) {
-        for (const m of x.byMonth.keys()) covered.add(m)
-        if (x.pricedNow) from = thisMonth
-      }
+    if (!t.softwareId) return { covered, from }
+    const list = t.planId ? [byPlan.get(t.planId)].filter((x): x is PlanCosts => !!x) : (bySw.get(t.softwareId) ?? [])
+    for (const x of list) {
+      for (const m of x.byMonth.keys()) covered.add(m)
+      if (x.pricedNow) from = thisMonth
     }
     return { covered, from }
   }
+}
+
+/** 대상마다 덮인 달을 붙인다(13-128) — 덮인 달이 없는 대상은 그대로 돌려준다. 순서는 받은 그대로(나머지를 받는 첫 대상) */
+function coverTargets<T extends { softwareId: string | null; planId: string | null }>(
+  targets: readonly T[], look: CoverLook,
+): (T & { covered?: ReadonlySet<string>; coveredFrom?: string | null })[] {
+  return targets.map((t) => {
+    const { covered, from } = look(t)
+    return covered.size === 0 && !from ? t : { ...t, covered, coveredFrom: from }
+  })
 }
 
 /** 단가 플랜마다 계약 모양의 줄 하나(13-124 "플랜 단가" 줄) — 달마다 원화 · 원래 통화 금액. 환율이 없는 달은 0 으로 센다 */
@@ -1761,7 +1786,7 @@ export async function getSoftwareCard(ctx: Ctx, today = kstToday()): Promise<Sof
           contractId: r.contractId, label: sw.length > 0 ? sw.join(' · ') : r.name,
           startDay: r.startDay, endDay: r.endDay, amountKrw: r.amountKrw.toString(), months: r.months,
           // 단가 플랜에 덮인 계약(13-122) — 줄은 남기되 이달 분을 비우고 비고 "단가로 셈"(13-124)
-          shareKrw: r.covered ? null : r.share.toString(), kind: 'CONTRACT', note: r.covered ? ko.byPlanPrice : null,
+          shareKrw: r.covered ? null : r.share.toString(), kind: 'CONTRACT', note: r.covered ? ko.byPlanPrice : r.partCovered ? ko.byPlanPricePart : null,
         }
       }),
       more: Math.max(rows.length - MONTH_SHARE_ROWS, 0),
@@ -1822,18 +1847,19 @@ export async function listCostsForExport(ctx: Ctx, f: { from: string; to: string
       }
     }
     const oneTime = c.cycle === 'ONETIME'
-    // 단가 플랜에 덮인 계약 — 줄은 남기되 월 환산 · 기간 합을 비우고 비고 "단가로 셈"(13-124). 기간 일부만 덮였으면 덮이지 않은 달만 센다
+    // 단가 플랜에 덮인 계약 — 줄은 남긴다(13-124). 모든 대상 몫이 덮였으면 월 환산 · 기간 합을 비우고 비고 "단가로 셈",
+    // 일부 대상 몫(자산 · 다른 소프트웨어)이 남거나 기간 일부만 덮였으면 남은 몫을 적고 비고 "일부 단가로 셈"(13-128)
     const coveredAll = months.every((m) => !coversMonth(c, m) || coveredAt(c, m))
-    const anyCovered = months.some((m) => coveredAt(c, m))
+    const touched = months.some((m) => coversMonth(c, m) && c.targets.some((t) => targetCoveredAt(t, m)))
     const row = rowOf.get(c.id)
     return {
       kind: 'CONTRACT', contractId: c.id, name: c.name,
       targets: row ? toTargets(row, names).map((t) => t.label).join(', ') : '',
       startDay: c.startDay, endDay: c.endDay, amountKrw: c.amountKrw.toString(), months: c.months,
-      monthlyKrw: oneTime || coveredAll ? null : baseMonthly(c).toString(),
+      monthlyKrw: oneTime || coveredAll ? null : uncoveredPart(baseMonthly(c), c.targets, last).toString(),
       periodKrw: oneTime || coveredAll ? null : periodOf(c).toString(),
       oneTime,
-      note: anyCovered ? ko.byPlanPrice : null,
+      note: touched ? (coveredAll ? ko.byPlanPrice : ko.byPlanPricePart) : null,
     }
   })
 }

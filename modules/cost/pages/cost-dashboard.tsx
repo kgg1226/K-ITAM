@@ -112,7 +112,8 @@ export default async function CostDashboardPage(props: {
       name: a.contractName, total: 0n, onetime: a.cycle === 'ONETIME',
       href: a.plan && a.softwareId ? softwareHref(locale, a.softwareId) : contractHref(locale, a.contractId),
     }
-    got.total += BigInt(a.amountKrw)
+    // 일부 대상 몫만 덮였으면 남은 몫을 센다(13-128) — 합계(`getCostSummary`)와 같은 읽기
+    got.total += BigInt(a.countedKrw ?? a.amountKrw)
     byContract.set(a.contractId, got)
   }
   const ranked = [...byContract.entries()]
