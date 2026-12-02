@@ -26,6 +26,7 @@ ISMS-P 대응 IT 자산 관리(ITAM). 제품 이름은 K-ITAM(03-decisions 13-13
 | 색·테마·폰트를 건드림 | `docs/design-system.md` (정본은 화면 시안 v1.6 `docs/design/mockup/v2/`) |
 | 테스트를 씀 | `docs/rulebook/05-test.md` |
 | 단계를 닫기 전에 돌려서 확인함 | `docs/implementation/verify.md` |
+| 할 지적이 없음 (QA 순회) | `docs/implementation/qa-round.md` |
 | 배포·백업·스케줄을 건드림 | `docs/design/05-operations.md` (AWS 보안그룹·IAM·S3 는 `docs/design/08-cloud.md`) |
 | 라이브러리를 추가하려 함 | `docs/design/06-tech-choices.md` |
 | 이름을 정함 (변수·테이블·함수) | `docs/rulebook/06-glossary.md` |
@@ -68,6 +69,7 @@ ISMS-P 대응 IT 자산 관리(ITAM). 제품 이름은 K-ITAM(03-decisions 13-13
 ## 작업 방식
 
 - 단계를 시작하기 전에 `docs/review/` 에 **열린 지적**이 있는지 본다. 열린 것부터 닫는다.
+- 열린 지적도 머지를 기다리는 기획 문서 PR 도 없으면 `docs/implementation/qa-round.md` 대로 **QA 순회**를 한다 — 코드는 고치지 않고 보고서만 올린다(03-decisions 13-149).
 - 한 번에 한 단계만. 완료 조건을 확인하고 다음으로.
 - 단계를 닫기 전에 `docs/implementation/verify.md` 대로 한 번 돌린다. 정적 검사만 통과한 코드는 검증된 것이 아니다.
 - 파일을 추가하기 전에 `npm run test:arch` 를 돌린다.
