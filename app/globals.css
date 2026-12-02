@@ -1918,6 +1918,15 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .slack-box__line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .slack-box__test { margin-left: auto; }
 .slack-box .form-help { margin: 8px 0 0; }
+/* "Slack 주소" 칸(13-147, 리뷰 R-62) — 이름표 · 칸 · 단추를 한 줄에, 좁으면 칸이 줄을 바꾼다. 저장 뒤에는 끝 네 자리 · 바꾸기 · 지우기 */
+.slack-box__url { margin-bottom: 12px; }
+.slack-box__url-form, .slack-box__url-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.slack-box__url-form label, .slack-box__url-name { font-size: 13px; color: var(--tx2); }
+.slack-box__url-form input {
+  flex: 1 1 16rem; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid var(--bd2); border-radius: var(--r);
+  background: var(--bg); color: var(--tx); font: inherit; font-size: 13px;
+}
+.slack-box__url-form input:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
 
 /* 화면 안내(core/ui/screen-guide.tsx) — 머리의 "사용 안내" 단추로 다시 연다 */
 .guide { margin: 0 0 16px; }

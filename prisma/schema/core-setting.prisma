@@ -14,6 +14,9 @@ model AppSetting {
   ciaCriteria            Json?     @map("cia_criteria")
   /// 직무 기본 라이선스 자동 요청을 켠 시각(05-questions U8-2 (나)). 비면 꺼짐. account 가 software 수정 권한으로 켜고 끈다
   jobDefaultRequestsFrom DateTime? @map("job_default_requests_from")
+  /// 관리자 설정 › 알림 · Slack 의 "Slack 주소"(03-decisions 13-147, 리뷰 R-62). `https://hooks.slack.com/services/` 로 시작하는 것만 받는다.
+  /// 서버 설정 `SLACK_WEBHOOK_URL` 이 있으면 그것이 먼저다. **비밀값** — 화면 · dto · 로그 · 변경 이력에 싣지 않는다(끝 네 자리만 화면에)
+  slackWebhookUrl        String?   @map("slack_webhook_url")
   updatedAt              DateTime  @updatedAt @map("updated_at")
 
   @@map("app_setting")

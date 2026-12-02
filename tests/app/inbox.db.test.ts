@@ -348,7 +348,8 @@ describe('웹훅으로 실제로 보낸다 — 본문은 {"text": …} 하나', 
 
   it('웹훅 주소가 없으면 보내지 못한 것으로 다룬다 — 다시 보낸다', async () => {
     delete process.env.SLACK_WEBHOOK_URL
-    await expect(postSlack('x')).rejects.toThrow('SLACK_WEBHOOK_URL 이 없어')
+    // 서버 설정도 화면에서 넣은 주소도 없다(리뷰 R-62 — 예전 문구 "SLACK_WEBHOOK_URL 이 없어")
+    await expect(postSlack('x')).rejects.toThrow('Slack 주소가 없어')
   })
 })
 

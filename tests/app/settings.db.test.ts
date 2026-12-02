@@ -1,6 +1,6 @@
 // 설정 재편(단계 U-6) — 끈 알림과 대신 받음 · 받을 알림 · 회사 정보 · Slack 발송 · 연결 상태 · 시험 발송 · 화면 안내.
 // 03-flows 17, 05-questions U6-1 ~ U6-3. DB 를 쓰는 테스트다.
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
@@ -9,7 +9,8 @@ import { giveGroup } from '@/tests/db/perm'
 import { Forbidden, Invalid } from '@/core/domain/errors'
 import { notify, readSlackKinds } from '@/core/app/notify'
 import { listInbox, listReceiverRows, setReceivers } from '@/core/app/notify/inbox'
-import { getSlackStatus, saveNotifySettings, sendSlackTest, setSlackKind } from '@/core/app/notify/settings'
+import { getSlackStatus, saveNotifySettings, saveSlackUrl, sendSlackTest, setSlackKind } from '@/core/app/notify/settings'
+import { postSlack } from '@/core/app/notify'
 import { getCompany, readCompanyName, updateCompany } from '@/core/app/settings/company'
 import { IP_GUIDE, boxGuides, dismissGuide, dismissedGuidesOf, listMyNotifications, resetGuides, restoreGuide, setNotificationMute } from '@/core/app/settings/prefs'
 import { issueAssetNo } from '@/core/app/asset/asset-no'
@@ -58,6 +59,8 @@ beforeEach(async () => {
   await clean()
   await makeUsers()
   delete process.env.SLACK_WEBHOOK_URL
+  delete process.env.DEMO_MODE
+  delete process.env.VERCEL
 })
 afterAll(async () => {
   await clean()
@@ -228,7 +231,8 @@ describe('관리자 설정 › 알림 · Slack(03-flows 17, U6-2 · U6-3)', () =
     await prisma.notificationLog.create({
       data: { kind: 'LOST_REPORTED', title: 't', body: 'b', channel: 'SLACK', result: 'SENT', sentAt, createdAt: new Date('2026-11-23T00:11:00Z') },
     })
-    expect(await getSlackStatus(a)).toEqual({ state: 'CONNECTED', lastSentAt: '2026-11-23 09:12' })
+    // 서버 설정 주소 — 어디서 왔는지만, 끝 네 자리도 싣지 않는다(리뷰 R-62)
+    expect(await getSlackStatus(a)).toEqual({ state: 'CONNECTED', lastSentAt: '2026-11-23 09:12', source: 'ENV', tail: null })
     await prisma.notificationLog.create({
       data: { kind: 'LOST_REPORTED', title: 't', body: 'b', channel: 'SLACK', result: 'PENDING', retryCount: 1, nextTryAt: new Date() },
     })
@@ -252,6 +256,85 @@ describe('관리자 설정 › 알림 · Slack(03-flows 17, U6-2 · U6-3)', () =
     await expect(sendSlackTest(a, async () => {})).rejects.toBeInstanceOf(Forbidden)
     delete process.env.SLACK_WEBHOOK_URL
     await expect(sendSlackTest(su, async () => { sent.push('x') })).rejects.toBeInstanceOf(Invalid)
+    expect(sent).toHaveLength(1)
+  })
+})
+
+// "Slack 주소" 칸(03-decisions 13-147, 03-flows 17, 리뷰 R-62). 예시 주소는 지어낸 값이고 실제 Slack 으로 보내지 않는다(가짜 fetch).
+const HOOK = 'https://hooks.slack.com/services/T0000EXAMPLE/B0000EXAMPLE/secretEXAMPLEwxyz'
+
+describe('관리자 설정 › 알림 · Slack — Slack 주소 칸(13-147, 리뷰 R-62)', () => {
+  it('넣으면 화면에서 넣은 주소로 연결 — dto 에는 어디서 왔는지와 끝 네 자리만, 이력에는 값이 없다', async () => {
+    expect(await getSlackStatus(a)).toMatchObject({ state: 'NOT_SET', source: 'NONE', tail: null })
+    const dto = await saveSlackUrl(editor, `  ${HOOK}  `)
+    expect(dto).toEqual({ state: 'NO_HISTORY', lastSentAt: null, source: 'SETTING', tail: 'wxyz' })
+    expect(JSON.stringify(dto)).not.toContain('secretEXAMPLE')
+    expect(JSON.stringify(await getSlackStatus(a))).not.toContain('hooks.slack.com')
+    expect((await prisma.appSetting.findUniqueOrThrow({ where: { id: 1 }, select: { slackWebhookUrl: true } })).slackWebhookUrl).toBe(HOOK)
+    // 이력 — "바꿨다" 한 줄, 전 · 후 값 없음
+    const log = await prisma.changeLog.findMany({ where: { type: 'SETTING_UPDATE', entityId: 'slackWebhookUrl' } })
+    expect(log).toHaveLength(1)
+    expect(log[0]).toMatchObject({ label: 'Slack 주소를 바꿨다', before: null, after: null, actorId: editor.userId })
+    expect(JSON.stringify(log)).not.toContain('hooks.slack.com')
+    // 같은 값이면 아무것도 바꾸지 않는다
+    await saveSlackUrl(editor, HOOK)
+    expect(await prisma.changeLog.count({ where: { entityId: 'slackWebhookUrl' } })).toBe(1)
+    // 빈 값은 지우기 — "지웠다", 다시 연결 안 됨
+    expect(await saveSlackUrl(editor, '   ')).toMatchObject({ state: 'NOT_SET', source: 'NONE', tail: null })
+    expect((await prisma.appSetting.findUniqueOrThrow({ where: { id: 1 }, select: { slackWebhookUrl: true } })).slackWebhookUrl).toBeNull()
+    const labels = (await prisma.changeLog.findMany({ where: { entityId: 'slackWebhookUrl' }, orderBy: { at: 'asc' } })).map((l) => l.label)
+    expect(labels).toEqual(['Slack 주소를 바꿨다', 'Slack 주소를 지웠다'])
+  })
+
+  it('받지 않는 주소 · 권한 없음은 막고, 거절 글에 넣은 값이 없다', async () => {
+    const bad = 'https://evil.example/services/leak-me'
+    const err = await saveSlackUrl(editor, bad).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(Invalid)
+    expect((err as Error).message).toBe('Slack 에서 만든 Incoming Webhook 주소만 넣을 수 있습니다.')
+    expect((err as Error).message).not.toContain('leak-me')
+    await expect(saveSlackUrl(editor, 'http://hooks.slack.com/services/T0/B0/x')).rejects.toBeInstanceOf(Invalid)
+    // notify 조회만 가능한 자산 담당자 · 일반 사용자는 못 바꾼다
+    await expect(saveSlackUrl(a, HOOK)).rejects.toBeInstanceOf(Forbidden)
+    await expect(saveSlackUrl(us, HOOK)).rejects.toBeInstanceOf(Forbidden)
+    expect(await prisma.changeLog.count({ where: { entityId: 'slackWebhookUrl' } })).toBe(0)
+  })
+
+  it('서버 설정이 먼저 — 있으면 칸을 잠그고(저장 막음) 그 주소로 보낸다', async () => {
+    await saveSlackUrl(editor, HOOK)
+    process.env.SLACK_WEBHOOK_URL = 'https://hooks.slack.com/services/ENV0EXAMPLE/B0/envEXAMPLE'
+    expect(await getSlackStatus(a)).toMatchObject({ state: 'NO_HISTORY', source: 'ENV', tail: null })
+    await expect(saveSlackUrl(editor, '')).rejects.toThrow('서버 설정으로 연결되어 있어 바꿀 수 없습니다')
+    const fetched: string[] = []
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      fetched.push(String(input))
+      // 리디렉션을 따르지 않는다 — 받은 주소에서 다른 곳으로 넘어가지 않게
+      expect(init?.redirect).toBe('error')
+      return new Response('ok', { status: 200 })
+    })
+    try {
+      await postSlack('시험')
+      delete process.env.SLACK_WEBHOOK_URL
+      await postSlack('시험')
+    } finally {
+      spy.mockRestore()
+    }
+    // 서버 설정이 있을 때는 그것, 지우면 화면에서 넣은 주소
+    expect(fetched).toEqual(['https://hooks.slack.com/services/ENV0EXAMPLE/B0/envEXAMPLE', HOOK])
+  })
+
+  it('시연 환경에서는 바꿀 수 없다 — 시연 계정이 남의 채널로 돌려 놓지 않게', async () => {
+    process.env.DEMO_MODE = '1'
+    process.env.VERCEL = '1'
+    await expect(saveSlackUrl(editor, HOOK)).rejects.toThrow('시연 환경에서는 바꿀 수 없습니다.')
+    await expect(saveSlackUrl(su, '')).rejects.toThrow('시연 환경에서는 바꿀 수 없습니다.')
+    expect(await prisma.changeLog.count({ where: { entityId: 'slackWebhookUrl' } })).toBe(0)
+  })
+
+  it('화면에서 넣은 주소로도 시험 발송 — 주소가 없으면 칸에 넣으라고 알린다', async () => {
+    await expect(sendSlackTest(su, async () => {})).rejects.toThrow('"Slack 주소" 칸')
+    await saveSlackUrl(su, HOOK)
+    const sent: string[] = []
+    await sendSlackTest(su, async (text) => { sent.push(text) })
     expect(sent).toHaveLength(1)
   })
 })

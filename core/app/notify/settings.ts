@@ -11,33 +11,35 @@ import { kstStamp } from '@/core/domain/day'
 import { NOTIFY_KINDS, isNotifyKind, slackTestText, type NotifyKind } from '@/core/domain/notify/kinds'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { common } from '@/core/locales/ko'
-import { inboxUrl, postSlack, readSlackKinds, type SlackSend } from './index'
+import { demoOn } from '@/core/infra/demo'
+import { parseSlackUrl, slackUrlTail, type SlackSource } from '@/core/domain/notify/slack-url'
+import { inboxUrl, postSlack, readSlackKinds, slackTarget, type SlackSend } from './index'
 import { checkReceivers, writeReceivers, type CheckedReceivers } from './inbox'
 
 /**
  * Slack 연결 상태(03-flows 17 의 표). **알림 발송 기록만으로** 정한다 — 새 칸을 두지 않는다. 시험 발송은 기록하지 않으므로
  * 여기 들어가지 않는다.
- * - `NOT_SET` — 서버 설정 파일에 웹훅 주소가 없다
+ * - `NOT_SET` — 화면에서 넣은 Slack 주소도, 서버 설정 `SLACK_WEBHOOK_URL` 도 없다
  * - `NO_HISTORY` — 주소는 있으나 Slack 으로 보낸 알림이 아직 없다
  * - `CONNECTED` — 마지막으로 보낸 Slack 알림이 성공했고 그 뒤에 실패한 것이 없다
  * - `FAILING` — 마지막 성공 뒤에 다시 보내는 중이거나 포기한 Slack 알림이 있다
  */
 export type SlackState = 'NOT_SET' | 'NO_HISTORY' | 'CONNECTED' | 'FAILING'
 
-/** Slack 연결 상자. 웹훅 주소는 싣지 않는다 — 비밀이다(03-decisions E-7). */
+/** Slack 연결 상자. **웹훅 주소는 싣지 않는다** — 비밀이다(03-decisions E-7 · 13-147, 절대 규칙 2). 어디서 온 주소인지와 끝 네 자리만 */
 export type SlackStatusDto = {
   state: SlackState
   /** 마지막으로 보낸 Slack 알림의 시각. 한국 시각 'YYYY-MM-DD HH:mm'. 없으면 null. */
   lastSentAt: string | null
-}
-
-/** 웹훅 주소가 서버 설정에 있는가. 값은 읽어 넘기지 않는다. */
-function slackConfigured(): boolean {
-  return Boolean(process.env.SLACK_WEBHOOK_URL)
+  /** 쓰는 주소가 어디서 왔나 — 서버 설정(칸을 잠근다) · 화면에서 넣은 값 · 없음(13-147, 리뷰 R-62) */
+  source: SlackSource
+  /** 화면에서 넣은 주소의 끝 네 자리(`…abcd`). 서버 설정 주소 · 없음이면 null */
+  tail: string | null
 }
 
 export async function getSlackStatus(ctx: Ctx): Promise<SlackStatusDto> {
   if (!canReadNotifySettings(ctx)) throw new Forbidden()
+  const target = await slackTarget()
   const last = await prisma.notificationLog.findFirst({
     where: { channel: 'SLACK', result: 'SENT', sentAt: { not: null } },
     orderBy: { sentAt: 'desc' },
@@ -54,8 +56,47 @@ export async function getSlackStatus(ctx: Ctx): Promise<SlackStatusDto> {
       ],
     },
   })
-  const state: SlackState = !slackConfigured() ? 'NOT_SET' : failing > 0 ? 'FAILING' : lastAt ? 'CONNECTED' : 'NO_HISTORY'
-  return { state, lastSentAt: lastAt ? kstStamp(lastAt) : null }
+  const state: SlackState = !target.url ? 'NOT_SET' : failing > 0 ? 'FAILING' : lastAt ? 'CONNECTED' : 'NO_HISTORY'
+  return {
+    state, lastSentAt: lastAt ? kstStamp(lastAt) : null, source: target.source,
+    tail: target.source === 'SETTING' ? slackUrlTail(target.url) : null,
+  }
+}
+
+/** 받지 않는 주소일 때의 문구 — 넣은 값을 되풀이하지 않는다 */
+const SLACK_URL_INVALID = 'Slack 에서 만든 Incoming Webhook 주소만 넣을 수 있습니다.'
+
+/**
+ * "Slack 주소" 칸 저장(`notify` 수정, 03-decisions 13-147, 03-flows 17, 리뷰 R-62). 앞뒤 공백을 떼고 `https://hooks.slack.com/services/`
+ * 로 시작하는 주소만 받는다 — 서버가 아무 주소로나 요청을 보내지 않게. 빈 값은 지우기. 서버 설정이 있으면 막는다(그것이 먼저라
+ * 저장해도 쓰이지 않는다). 시연 환경에서는 막는다 — 시연 계정이 남의 채널로 돌려 놓지 않게.
+ * 저장과 이력(`SETTING_UPDATE` — "Slack 주소를 바꿨다 · 지웠다", **값은 남기지 않는다**)이 한 트랜잭션이다(절대 규칙 6).
+ * 같은 값이면 아무것도 바꾸지 않는다. 주소는 로그 · 오류 글 · 돌려주는 값에 없다(절대 규칙 2 · 9).
+ */
+export async function saveSlackUrl(ctx: Ctx, raw: string): Promise<SlackStatusDto> {
+  if (!canAssignNotification(ctx)) throw new Forbidden()
+  if (demoOn()) throw new Invalid('시연 환경에서는 바꿀 수 없습니다.')
+  if (process.env.SLACK_WEBHOOK_URL?.trim()) {
+    throw new Invalid('서버 설정으로 연결되어 있어 바꿀 수 없습니다. 화면에서 넣으려면 서버 설정의 SLACK_WEBHOOK_URL 을 지우십시오.')
+  }
+  const url = parseSlackUrl(raw)
+  if (url === 'INVALID') throw new Invalid(SLACK_URL_INVALID)
+  await prisma.$transaction(async (tx) => {
+    // 설정 한 줄은 처음 고칠 때 생긴다(회사 정보 · 공개 범위와 같은 방식)
+    const row = await tx.appSetting.upsert({ where: { id: 1 }, create: {}, update: {}, select: { slackWebhookUrl: true } })
+    const before = row.slackWebhookUrl ?? null
+    if (before === url) return
+    await tx.appSetting.update({ where: { id: 1 }, data: { slackWebhookUrl: url } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'app_setting',
+      entityId: 'slackWebhookUrl',
+      type: 'SETTING_UPDATE',
+      label: url ? 'Slack 주소를 바꿨다' : 'Slack 주소를 지웠다',
+      action: 'UPDATE',
+    })
+  })
+  log.info({ set: url !== null }, 'Slack 주소 저장')
+  return getSlackStatus(ctx)
 }
 
 /**
@@ -65,8 +106,8 @@ export async function getSlackStatus(ctx: Ctx): Promise<SlackStatusDto> {
  */
 export async function sendSlackTest(ctx: Ctx, send: SlackSend = postSlack): Promise<void> {
   if (!canAssignNotification(ctx)) throw new Forbidden()
-  if (!slackConfigured()) {
-    throw new Invalid('서버 설정 파일에 Slack 웹훅 주소가 없어 보낼 수 없습니다. 서버 관리자에게 웹훅 주소 등록을 요청하십시오.')
+  if (!(await slackTarget()).url) {
+    throw new Invalid('Slack 주소가 없어 보낼 수 없습니다. 아래 "Slack 주소" 칸에 Incoming Webhook 주소를 넣으십시오.')
   }
   try {
     await send(slackTestText(inboxUrl()))
