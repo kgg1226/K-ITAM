@@ -154,7 +154,7 @@ describe('공급망 가드 — 바깥 주소 허용 목록(13-130 ④)', () => {
   const scanned = [...server, ...walk(join(ROOT, 'prisma')), ...(existsSync(join(ROOT, 'tools')) ? walk(join(ROOT, 'tools')) : [])].filter((f) => !isTest(rel(f)))
 
   it('표를 읽었다 — 호스트와 부르는 파일', () => {
-    expect([...hosts].sort()).toEqual(['api.github.com', 'endoflife.date', 'github.com', 'oapi.koreaexim.go.kr'])
+    expect([...hosts].sort()).toEqual(['api.github.com', 'docs.slack.dev', 'endoflife.date', 'github.com', 'hooks.slack.com', 'oapi.koreaexim.go.kr'])
     expect(callers.size).toBe(4)
     expect(server.length).toBeGreaterThan(200)
   })
