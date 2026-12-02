@@ -385,7 +385,7 @@ thead th.on .ar{opacity:1}
 
 <div class="main">
   <div class="top">
-    <div class="org"><span class="odot"></span>트리플콤마</div>
+    <div class="org"><span class="odot"></span>예시 회사</div>
     <button class="picker" id="pk-dept">전체 부서 <i class="caret"></i></button>
     <button class="picker" id="pk-fy">2026 회계연도 <i class="caret"></i></button>
     <div class="gsearch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>검색<span class="kbd">⌘K</span></div>
@@ -787,21 +787,21 @@ const SW=[
 /* 사람 */
 const PPLK=['nm','email','org','role','st'];
 const PPL=[
-['김○○','kim.hw@triplecomma.com','정보보안팀','정보보안','재직'],
-['이○○','lee.js@triplecomma.com','플랫폼개발팀','개발','재직'],
-['박○○','park.mj@triplecomma.com','플랫폼개발팀','개발','재직'],
-['최○○','choi.sy@triplecomma.com','디자인팀','디자인','재직'],
-['정○○','jung.dh@triplecomma.com','서비스개발팀','개발','재직'],
-['강○○','kang.hj@triplecomma.com','경영지원팀','총무','재직'],
-['윤○○','yoon.tk@triplecomma.com','서비스개발팀','개발','재직'],
-['한○○','han.sm@triplecomma.com','영업팀','영업','재직'],
-['오○○','oh.jw@triplecomma.com','영업팀','영업','퇴직'],
-['서○○','seo.yn@triplecomma.com','경영지원팀','인사','재직']
+['김○○','kim.hw@example.com','정보보안팀','정보보안','재직'],
+['이○○','lee.js@example.com','플랫폼개발팀','개발','재직'],
+['박○○','park.mj@example.com','플랫폼개발팀','개발','재직'],
+['최○○','choi.sy@example.com','디자인팀','디자인','재직'],
+['정○○','jung.dh@example.com','서비스개발팀','개발','재직'],
+['강○○','kang.hj@example.com','경영지원팀','총무','재직'],
+['윤○○','yoon.tk@example.com','서비스개발팀','개발','재직'],
+['한○○','han.sm@example.com','영업팀','영업','재직'],
+['오○○','oh.jw@example.com','영업팀','영업','퇴직'],
+['서○○','seo.yn@example.com','경영지원팀','인사','재직']
 ].map(r=>Object.fromEntries(PPLK.map((k,i)=>[k,r[i]])));
 
 /* 조직 트리 */
 const ORG=[
-{id:1,nm:'트리플콤마',pid:null},
+{id:1,nm:'예시 회사',pid:null},
 {id:2,nm:'경영',pid:1},{id:3,nm:'개발본부',pid:1},{id:4,nm:'디자인팀',pid:1},
 {id:5,nm:'영업팀',pid:1},{id:6,nm:'경영지원팀',pid:1},{id:7,nm:'정보보안팀',pid:2},
 {id:8,nm:'플랫폼개발팀',pid:3},{id:9,nm:'서비스개발팀',pid:3}
@@ -823,40 +823,40 @@ const TIER={
 /* 계정 — 자산명, 이메일, 사람, 유형, 관리자, 좌석소비, 등급, 상태 */
 const ACCK=['asset','email','who','type','adm','seat','tier','st'];
 const ACC=[
-['Slack','kim.hw@triplecomma.com','김○○','개인',1,1,null,'활성'],
-['Slack','lee.js@triplecomma.com','이○○','개인',0,1,null,'활성'],
-['Slack','park.mj@triplecomma.com','박○○','개인',0,1,null,'활성'],
-['Slack','choi.sy@triplecomma.com','최○○','개인',0,1,null,'활성'],
-['Slack','info@triplecomma.com',null,'공용',0,1,null,'활성'],
-['Slack','oh.jw@triplecomma.com','오○○','개인',0,1,null,'활성'],
-['Figma','choi.sy@triplecomma.com','최○○','개인',1,1,'풀','활성'],
-['Figma','jung.dh@triplecomma.com','정○○','개인',0,1,'데브','활성'],
-['Figma','lee.js@triplecomma.com','이○○','개인',0,1,'데브','활성'],
-['Figma','kang.hj@triplecomma.com','강○○','개인',0,0,'뷰어','활성'],
-['Google Workspace','kim.hw@triplecomma.com','김○○','개인',1,1,'Business Standard','활성'],
-['Google Workspace','kim.admin@triplecomma.com','김○○','관리자 전용',1,0,null,'활성'],
-['Google Workspace','info@triplecomma.com',null,'공용',0,1,'Business Standard','활성'],
-['Google Workspace','hr@triplecomma.com',null,'공용',0,1,'Business Standard','활성'],
-['Google Workspace','oh.jw@triplecomma.com','오○○','개인',0,1,'Business Standard','활성'],
-['GitHub Team','lee.js@triplecomma.com','이○○','개인',1,1,null,'활성'],
-['GitHub Team','park.mj@triplecomma.com','박○○','개인',0,1,null,'활성'],
-['GitHub Team','deploy-bot@triplecomma.com',null,'서비스',0,0,null,'활성'],
-['자산 원장 시스템','kim.hw@triplecomma.com','김○○','개인',1,0,null,'활성'],
-['자산 원장 시스템','kim.admin@triplecomma.com','김○○','관리자 전용',1,0,null,'활성'],
-['자산 원장 시스템','lee.js@triplecomma.com','이○○','개인',0,0,null,'활성'],
-['운영 관리 콘솔','ops@triplecomma.com',null,'공용',1,0,null,'활성'],
-['운영 관리 콘솔','jung.dh@triplecomma.com','정○○','개인',1,0,null,'활성'],
-['Channel Talk','support@triplecomma.com',null,'공용',0,1,null,'활성'],
-['1Password','kim.hw@triplecomma.com','김○○','개인',1,1,null,'활성']
+['Slack','kim.hw@example.com','김○○','개인',1,1,null,'활성'],
+['Slack','lee.js@example.com','이○○','개인',0,1,null,'활성'],
+['Slack','park.mj@example.com','박○○','개인',0,1,null,'활성'],
+['Slack','choi.sy@example.com','최○○','개인',0,1,null,'활성'],
+['Slack','info@example.com',null,'공용',0,1,null,'활성'],
+['Slack','oh.jw@example.com','오○○','개인',0,1,null,'활성'],
+['Figma','choi.sy@example.com','최○○','개인',1,1,'풀','활성'],
+['Figma','jung.dh@example.com','정○○','개인',0,1,'데브','활성'],
+['Figma','lee.js@example.com','이○○','개인',0,1,'데브','활성'],
+['Figma','kang.hj@example.com','강○○','개인',0,0,'뷰어','활성'],
+['Google Workspace','kim.hw@example.com','김○○','개인',1,1,'Business Standard','활성'],
+['Google Workspace','kim.admin@example.com','김○○','관리자 전용',1,0,null,'활성'],
+['Google Workspace','info@example.com',null,'공용',0,1,'Business Standard','활성'],
+['Google Workspace','hr@example.com',null,'공용',0,1,'Business Standard','활성'],
+['Google Workspace','oh.jw@example.com','오○○','개인',0,1,'Business Standard','활성'],
+['GitHub Team','lee.js@example.com','이○○','개인',1,1,null,'활성'],
+['GitHub Team','park.mj@example.com','박○○','개인',0,1,null,'활성'],
+['GitHub Team','deploy-bot@example.com',null,'서비스',0,0,null,'활성'],
+['자산 원장 시스템','kim.hw@example.com','김○○','개인',1,0,null,'활성'],
+['자산 원장 시스템','kim.admin@example.com','김○○','관리자 전용',1,0,null,'활성'],
+['자산 원장 시스템','lee.js@example.com','이○○','개인',0,0,null,'활성'],
+['운영 관리 콘솔','ops@example.com',null,'공용',1,0,null,'활성'],
+['운영 관리 콘솔','jung.dh@example.com','정○○','개인',1,0,null,'활성'],
+['Channel Talk','support@example.com',null,'공용',0,1,null,'활성'],
+['1Password','kim.hw@example.com','김○○','개인',1,1,null,'활성']
 ].map(r=>Object.fromEntries(ACCK.map((k,i)=>[k,r[i]])));
 
 /* 공용계정 부가 정보 — 이메일로 연결 */
 const SHARED={
- 'info@triplecomma.com':{owner:'강○○',use:'대표 문의 수신',mfa:1,chk:'2026-06-30',alt:'불가'},
- 'hr@triplecomma.com':{owner:'서○○',use:'채용 지원서 수신',mfa:1,chk:'2026-05-12',alt:'검토 필요'},
- 'support@triplecomma.com':{owner:null,use:'고객 문의 대응',mfa:0,chk:'2025-11-20',alt:'불가'},
- 'ops@triplecomma.com':{owner:'정○○',use:'운영 콘솔 공용 접근',mfa:0,chk:'2026-04-02',alt:'가능'},
- 'deploy-bot@triplecomma.com':{owner:'이○○',use:'배포 자동화',mfa:0,chk:'2026-09-02',alt:'불가'}
+ 'info@example.com':{owner:'강○○',use:'대표 문의 수신',mfa:1,chk:'2026-06-30',alt:'불가'},
+ 'hr@example.com':{owner:'서○○',use:'채용 지원서 수신',mfa:1,chk:'2026-05-12',alt:'검토 필요'},
+ 'support@example.com':{owner:null,use:'고객 문의 대응',mfa:0,chk:'2025-11-20',alt:'불가'},
+ 'ops@example.com':{owner:'정○○',use:'운영 콘솔 공용 접근',mfa:0,chk:'2026-04-02',alt:'가능'},
+ 'deploy-bot@example.com':{owner:'이○○',use:'배포 자동화',mfa:0,chk:'2026-09-02',alt:'불가'}
 };
 
 const HWK=['code','n','mi','user','dp','gr','buy','wty','enc','st','loc','price'];
