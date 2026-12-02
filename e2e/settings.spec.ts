@@ -122,6 +122,58 @@ test('알림 · Slack — 종류마다 Slack 발송을 켜고 끄며(아래 저�
   await expect(sw).toHaveAttribute('aria-checked', String(was))
 })
 
+/**
+ * "Slack 주소" 칸(03-decisions 13-147, 리뷰 R-62). 시험 서버는 서버 설정 `SLACK_WEBHOOK_URL` 이 없어 칸이 열려 있다.
+ * 예시 주소는 지어낸 값이다 — 시험 발송은 누르지 않고(실제 Slack 으로 가지 않게), 끝에서 바로 지운다.
+ */
+test('알림 · Slack — Slack 주소 칸: 넣으면 끝 네 자리만 보이고 시험 발송이 켜지며, 지우면 다시 연결 안 됨(R-62)', async ({ page }) => {
+  await page.goto('/ko/settings/admin/notify')
+  const box = page.locator('#slack')
+  const field = box.getByLabel('Slack 주소')
+  // 비밀 칸 — 가린 입력 · 자동완성 끔, 칸 아래 만드는 법 한 줄과 Slack 안내 문서(새 창)
+  await expect(field).toHaveAttribute('type', 'password')
+  await expect(field).toHaveAttribute('autocomplete', 'off')
+  await expect(field).toHaveAccessibleDescription(/Slack 에서 앱 만들기 → Incoming Webhooks 켜기 → 채널을 골라 주소 복사/)
+  const doc = box.getByRole('link', { name: /Slack 안내 문서/ })
+  await expect(doc).toHaveAttribute('href', /^https:\/\/docs\.slack\.dev\//)
+  await expect(doc).toHaveAttribute('target', '_blank')
+  await expect(doc).toHaveAttribute('rel', 'noopener noreferrer')
+  const testSend = box.getByRole('button', { name: '시험 발송' })
+  await expect(box.locator('.slack-box__line .tag')).toHaveText('연결 안 됨')
+  await expect(testSend).toBeDisabled()
+
+  // 다른 주소는 받지 않는다 — 넣은 값을 되풀이하지 않는 문구
+  await field.fill('https://evil.example/services/leak-me')
+  await box.getByRole('button', { name: '주소 저장' }).click()
+  await expect(box.getByRole('alert')).toHaveText('Slack 에서 만든 Incoming Webhook 주소만 넣을 수 있습니다.')
+
+  // 넣는다 — 응답에도 화면에도 주소 전체가 없다
+  const hook = 'https://hooks.slack.com/services/T0000EXAMPLE/B0000EXAMPLE/e2eEXAMPLEwxyz'
+  await field.fill(hook)
+  const [res] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/notifications/slack/url') && r.request().method() === 'PUT'),
+    box.getByRole('button', { name: '주소 저장' }).click(),
+  ])
+  expect(res.status()).toBe(200)
+  expect(await res.text()).not.toContain('hooks.slack.com')
+  await expect(box.getByRole('status')).toHaveText('저장했습니다.')
+  await expect(box.locator('.slack-box__url-line')).toContainText('…wxyz')
+  await expect(box.getByLabel('Slack 주소')).toHaveCount(0)
+  await expect(box.locator('.slack-box__line .tag')).toHaveText('발송 기록 없음')
+  await expect(testSend).toBeEnabled()
+  // 다시 불러와도 끝 네 자리만 — 페이지 어디에도 주소가 없다
+  await page.reload()
+  await expect(box.locator('.slack-box__url-line')).toContainText('…wxyz')
+  expect(await page.content()).not.toContain('e2eEXAMPLE')
+
+  // 지운다 — 다시 칸이 열리고 연결 안 됨
+  await box.getByRole('button', { name: '지우기' }).click()
+  await expect(box.getByRole('status')).toHaveText('Slack 주소를 지웠습니다.')
+  await expect(box.getByLabel('Slack 주소')).toBeVisible()
+  await expect(box.locator('.slack-box__line .tag')).toHaveText('연결 안 됨')
+  await expect(testSend).toBeDisabled()
+})
+
 test('받을 알림 — 수신 계정으로 지정된 종류는 끌 수 있고, 최고 관리자로 받는 종류는 끌 수 없다', async ({ page }) => {
   const meName = new RegExp(ADMIN.email.replace(/[.]/g, '\\.'))
   // 분실 신고의 받는 계정에 시험 계정을 넣는다
