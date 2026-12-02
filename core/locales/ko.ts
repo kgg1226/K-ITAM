@@ -431,7 +431,21 @@ export const settingsText = {
   slackState: { NOT_SET: '연결 안 됨', NO_HISTORY: '발송 기록 없음', CONNECTED: '연결됨', FAILING: '발송 실패' },
   slackLast: (at: string) => `마지막 발송 ${at}`,
   slackHelp:
-    'Slack 수신 웹훅(Incoming Webhook)으로 연결합니다. 채널은 Slack에서 웹훅을 만들 때 정해지며, 웹훅 주소는 서버 설정 파일에만 보관하므로 이 화면에서는 변경할 수 없습니다. Slack에는 알림 종류·건수·알림함 주소만 보냅니다.',
+    'Slack 수신 웹훅(Incoming Webhook)으로 연결합니다. 채널은 Slack에서 웹훅을 만들 때 정해집니다. Slack에는 알림 종류·건수·알림함 주소만 보냅니다.',
+  // "Slack 주소" 칸(03-decisions 13-147, 03-flows 17, 리뷰 R-62) — 저장 뒤에는 끝 네 자리만
+  slackUrl: 'Slack 주소',
+  slackUrlEnv: '서버 설정으로 연결됨',
+  slackUrlNone: '넣은 주소가 없습니다.',
+  slackUrlTail: (tail: string) => `…${tail}`,
+  // 받는 계정 표의 "저장" 과 갈리게 — 같은 화면에 저장 단추가 둘이다
+  slackUrlSave: '주소 저장',
+  slackUrlChange: '바꾸기',
+  slackUrlClear: '지우기',
+  slackUrlSaved: '저장했습니다.',
+  slackUrlCleared: 'Slack 주소를 지웠습니다.',
+  slackUrlHow: 'Slack 에서 앱 만들기 → Incoming Webhooks 켜기 → 채널을 골라 주소 복사',
+  slackUrlDoc: 'Slack 안내 문서',
+  newWindow: '(새 창)',
   slackTest: '시험 발송',
   slackTestDone: '시험 글을 보냈습니다. Slack 채널에서 확인하십시오.',
 } as const

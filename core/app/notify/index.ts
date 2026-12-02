@@ -14,6 +14,7 @@ import {
 } from '@/core/domain/notify/kinds'
 import { writeSystemChangeLog } from '@/core/app/record/change-log'
 import { isAppPath } from '@/core/domain/notify/href'
+import { pickSlackUrl, type SlackSource } from '@/core/domain/notify/slack-url'
 import { common } from '@/core/locales/ko'
 
 export type NotifyInput = {
@@ -299,12 +300,25 @@ export function inboxUrl(): string {
 const SLACK_TIMEOUT_MS = 10_000
 
 /**
- * 웹훅으로 한 통 보낸다. **웹훅 주소는 비밀이다** — `.env` 의 `SLACK_WEBHOOK_URL` 로만 읽고(backup 과 같은 값,
- * 03-decisions E-7), 오류 글에도 담지 않는다(step-9 Q5 · 규칙 9). 주소가 없으면 실패로 다루어 다시 보낸다.
+ * 지금 쓸 Slack 주소 — **주소 고르기는 이 한 곳**(03-decisions 13-147, 리뷰 R-62). 서버 설정 `SLACK_WEBHOOK_URL` 이 있으면 그것,
+ * 없으면 관리자 설정의 "Slack 주소"(`app_setting.slackWebhookUrl`). 발송(`postSlack`) · 시험 발송 · 연결 상태가 모두 이것을 부른다.
+ * **주소는 비밀이다** — 부르는 쪽은 보내는 데만 쓰고 화면 · 로그 · 오류 글 · 이력에 싣지 않는다(끝 네 자리만 화면에).
+ * 운영 경보(`deploy/ops/alert.sh`)는 앱이 멈춰도 가야 하므로 서버 설정만 쓴다 — 여기를 거치지 않는다.
+ */
+export async function slackTarget(): Promise<{ url: string | null; source: SlackSource }> {
+  const env = process.env.SLACK_WEBHOOK_URL
+  if (env?.trim()) return pickSlackUrl(env, null)
+  const row = await prisma.appSetting.findUnique({ where: { id: 1 }, select: { slackWebhookUrl: true } })
+  return pickSlackUrl(null, row?.slackWebhookUrl)
+}
+
+/**
+ * 웹훅으로 한 통 보낸다. **웹훅 주소는 비밀이다** — `slackTarget` 이 고른 주소로만 보내고(서버 설정이 먼저, backup 과 같은 값
+ * 03-decisions E-7 · 13-147), 오류 글에도 담지 않는다(step-9 Q5 · 규칙 9). 주소가 없으면 실패로 다루어 다시 보낸다.
  */
 export async function postSlack(text: string): Promise<void> {
-  const url = process.env.SLACK_WEBHOOK_URL
-  if (!url) throw new Error('SLACK_WEBHOOK_URL 이 없어 Slack 으로 보내지 못했다')
+  const { url } = await slackTarget()
+  if (!url) throw new Error('Slack 주소가 없어 Slack 으로 보내지 못했다')
   let res: Response
   try {
     res = await fetch(url, {
