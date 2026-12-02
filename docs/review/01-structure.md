@@ -2097,6 +2097,7 @@ U-12a 의 필터 버튼(`core/ui/status-filter.tsx`)과 목록 화면의 고르�
 > **리뷰 95 확인(2026-12-01) — PR #204 R-58 로그인 · 비밀번호 변경 화면 배치(03-decisions 13-143).** CI `test` 통과 · main 과 충돌 없음. 문서 커밋(screens 로그인 · 비밀번호 변경 · design-system 카드)이 코드보다 앞선다. 카드 · 입력 · 주 단추가 design-system 토큰만 쓰고, tsx 는 단추 `className` 세 줄뿐이라 문구 · 자동완성 · `role="alert"` · 속도 제한 표시가 그대로다(security-audit — 가리는 규칙 · 입력값을 새게 하는 선택자 없음). 바깥 틀은 `.shell--bare:has(> .login)` 일 때만 한 칸 grid 로 바꿔 다른 화면에 번지지 않는다. 카드는 `margin: auto` 로 두어 낮은 화면에서 위가 잘리지 않는다. PR 이 찾은 비밀번호 변경 화면의 `main` 겹침은 R-59 로 연다. **받아들인다.** R-58 을 닫는다.
 > **리뷰 96 확인(2026-12-02) — PR #206 R-59 비밀번호 변경 화면의 주요 영역.** CI `test` 통과 · main 과 충돌 없음. 문서 커밋(04-ui 레이아웃 줄을 실제에 맞춤 · screens 비밀번호 변경)이 코드보다 앞선다. tsx diff 는 여는 · 닫는 태그 두 줄뿐이라 문구 · 자동완성 · `role="alert"` · 강제 변경 흐름이 그대로다(security-audit — 새 e2e 는 임시 비밀번호를 실패 메시지에 싣지 않는다). CSS 는 `main.login, .pw` 한 규칙으로, 카드가 `div` 라 틀의 `main` 여백과 다투지 않는다. `<main>` 은 틀과 로그인 화면에만 두는 가드를 `tests/arch/day.test.ts` 에 더했다. **받아들인다.** R-59 를 닫는다.
 > **리뷰 97 확인(2026-12-02) — PR #207 R-60 · R-61 화면 경로의 ID 자리 · GitHub 로 넘어가기 전 안내.** CI `test` 통과 · main 과 충돌 없음. 문서(13-144 ~ 13-146 · screens 의견함 · 03-flows 24)는 기획 PR #205 가 코드보다 먼저 넣었다. `cleanScreenPath` 는 `ID_ROUTE_PARENTS` 첫 칸 아래 둘째 칸만 `:id` 로 바꾸고(`ID_ROUTE_STATIC` 의 `new` 는 그대로), `:` 는 그 자리에서만 글자 검사를 넘긴다. 단위 시험이 그 목록을 `app/[locale]/*/[id]` 폴더와 견준다. 미리보기는 저장된 옛 경로도 한 번 더 다듬어 공개로 나갈 때 내부 ID 가 없다. 안내 줄은 13-146 문구 그대로이고 저장소 이름은 의견함 dto `repo`(설정값) — `guideRepo` 가 단추가 열릴 때만 값을 주며, 확인 · 신고 단추가 `aria-describedby` 로 가리킨다. 새 창 · `noopener` · 주소 만들기는 바뀌지 않았다. 노란 바탕 위 대비 때문에 안내 줄 글자색을 `--tx2` 로 했다. **받아들인다.** R-60 · R-61 을 닫는다.
+> **리뷰 98 확인(2026-12-02) — PR #210 R-62 Slack 주소 칸(03-decisions 13-147).** CI `test` 통과 · main 과 충돌 없음. 06-tech-choices 바깥 주소 허용 목록(`hooks.slack.com` · `docs.slack.dev`)과 가드 호스트 목록이 코드보다 먼저 고쳐졌다. 주소 고르기는 `slackTarget()` 한 곳(서버 설정이 먼저, 규칙은 `core/domain` 순수 함수 `pickSlackUrl`)이고 발송 · 시험 발송 · 연결 상태가 모두 이것을 부른다. 저장은 `notify` 수정만, `https://hooks.slack.com/services/` + `[A-Za-z0-9/_-]` 만 받고 서버 설정 · 시연 환경이면 막으며, 저장과 값 없는 `SETTING_UPDATE` 이력이 한 트랜잭션이다. dto 는 `source` 와 화면에서 넣은 주소의 끝 네 자리뿐이고 거절 글 · 로그 · 이력에 값이 없다(security-audit — 발송은 리디렉션을 따르지 않는다). 칸은 가린 입력 · 자동완성 끔 · 만드는 법 한 줄이 칸의 설명이고 저장 뒤 비운다. `deploy/ops/alert.sh` 는 서버 설정만 그대로. **받아들인다.** R-62 를 닫는다.
 
 ---
 
@@ -2599,7 +2600,7 @@ R-54 는 같은 이름 판정 함수(`sameNameSubs`, core — directory reads �
 
 ## R-62 · Slack 을 이으려면 서버 설정 파일을 고쳐야 한다
 
-**상태**: 열림 · **중요도**: 중 · 03-decisions 13-147 · **순서**: R-61 다음. 개발 도구: security-audit 안내 모드(비밀값 — 주소 거름 · dto · 로그 · 이력에 값이 새지 않는지, 서버가 받은 주소로 요청을 보내는 자리), Modern Web Guidance(`forms` — 비밀 칸 · 자동완성).
+**상태**: 닫힘(2026-12-02, PR #210) · **중요도**: 중 · 03-decisions 13-147 · **순서**: R-61 다음. 개발 도구: security-audit 안내 모드(비밀값 — 주소 거름 · dto · 로그 · 이력에 값이 새지 않는지, 서버가 받은 주소로 요청을 보내는 자리), Modern Web Guidance(`forms` — 비밀 칸 · 자동완성).
 
 ### 무엇
 
