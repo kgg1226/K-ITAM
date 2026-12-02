@@ -326,6 +326,9 @@ export async function postSlack(text: string): Promise<void> {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ text }),
       signal: AbortSignal.timeout(SLACK_TIMEOUT_MS),
+      // 리디렉션을 따르지 않는다 — 화면에서 넣은 주소(13-147)는 hooks.slack.com 만 받지만, 거기서 다른 곳으로 돌려보내도
+      // 서버가 따라가 요청을 보내지 않게(리뷰 R-62 security-audit). Incoming Webhook 은 리디렉션 없이 바로 답한다
+      redirect: 'error',
     })
   } catch {
     // fetch 의 오류에는 주소가 섞일 수 있다. 원인을 그대로 올리지 않는다.

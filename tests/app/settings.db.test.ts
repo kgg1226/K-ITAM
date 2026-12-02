@@ -305,8 +305,10 @@ describe('관리자 설정 › 알림 · Slack — Slack 주소 칸(13-147, 리�
     expect(await getSlackStatus(a)).toMatchObject({ state: 'NO_HISTORY', source: 'ENV', tail: null })
     await expect(saveSlackUrl(editor, '')).rejects.toThrow('서버 설정으로 연결되어 있어 바꿀 수 없습니다')
     const fetched: string[] = []
-    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       fetched.push(String(input))
+      // 리디렉션을 따르지 않는다 — 받은 주소에서 다른 곳으로 넘어가지 않게
+      expect(init?.redirect).toBe('error')
       return new Response('ok', { status: 200 })
     })
     try {
