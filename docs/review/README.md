@@ -10,6 +10,7 @@
 | `03-decisions.md` | 2026-11-11 | 사람이 정할 것 — 무엇·왜·기준·시점 |
 | `04-usage-feedback.md` | 2026-11-18 | 직접 써 본 소감 20건과 설계에 넣을 자리 |
 | `05-questions.md` | 2026-11-24 | 개발이 묻는 것 — 작업 전·중에 생긴 질문과 답(00-protocol "개발이 물을 때") |
+| `qa/YYYY-MM-DD.md` | 2026-12-02 | 할 지적이 없을 때 개발이 도는 QA 순회의 보고서(`docs/implementation/qa-round.md`). 기획이 지적 · 결정 보드로 옮긴다 |
 
 ## `07-pitfalls.md` 와 무엇이 다른가
 
