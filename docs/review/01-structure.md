@@ -2656,3 +2656,32 @@ QA 순회(13-149)가 찾은 버그 · 의도와 다름 아홉 가운데 근거�
 - 이 PR 에서 QA 보고서 `docs/review/qa/2026-12-02.md` 의 "그다음" 아래에 "옮김 — R-63(1 ~ 9) · 결정 보드 둘(10 · 11 ~ 14)" 한 줄을 더한다.
 
 > **리뷰 99 확인(2026-12-03) — R-63 닫힘.** 가: 비용 조회 권한이 없으면 `countDueSoon` 이 계약 창구를 부르지 않고 `null` 을 돌려 보조 줄이 "무상 수리 n" 하나다. 나: 일회성은 `renewalWindow` 한 곳과 `renews()` 하나로 갱신 목록 · 수 · 남은 날 어디에도 들지 않는다(13-151). 다 · 라 · 마 · 바 · 사: 폐기 화면 바깥 틀 · 열 폭, 말줄임 칸의 `title` 과 꼬리표 · 남은 날 보존, 날짜 칸의 브라우저 `change` 와 거꾸로 된 기간 안내, 수집 전 문구, 구매가 없는 하드웨어 카드(13-152). 아: 필터 버튼은 누를 때의 주소에서 `nextFilterQuery` 로 다음 주소를 만든다. 13-153(05-questions §39 답)을 이 PR 에서 03-decisions 에 넣었다.
+
+---
+
+# 제보 미리보기의 말 (2026-12-03) — R-64
+
+## R-64 · 제보에 예전 이름이 남고, 안내 줄이 올리지 않아도 된다고 한다
+
+**상태**: 열림 · **중요도**: 중 · 03-decisions 13-154 · **순서**: R-63 다음(R-63 이 아직 없으면 이것부터). 개발 도구: Modern Web Guidance(`a11y` — 칸 이름이 바뀐 `<label>` · `aria-describedby`), security-audit 안내 모드(제보 저장소 작업의 권한이 `issues: write` 하나 그대로인지 · 종류 줄 거름이 정해진 셋 밖의 글을 라벨로 만들지 않는지).
+
+### 무엇
+
+의견함의 GitHub 미리보기에 세 가지가 틀렸다(형운님 2026-12-03).
+
+1. 붙을 라벨이 `from-ledger` — 예전 이름(asset-ledger)이 공개 저장소에 그대로 보인다.
+2. 안내 줄이 "계정이 없으면 올리지 않아도 됩니다 — 이 의견은 의견함에 그대로 남습니다" 라고 한다. 이 단추는 최고 관리자(담당자)만 누르고, 올리지 않은 의견은 개발로 가는 길이 없다. 올리지 않아도 된다는 말은 틀렸다.
+3. 본문 칸 이름 "무엇이 일어났는지 · 어떻게 되어야 하는지" 가 말하는 투다. 공개 문서 양식은 격식 문서체로 쓴다.
+
+### 완료 조건
+
+- 설계 문서는 기획이 이 PR 에서 고쳤다(13-154 · screens 의견함 · 03-flows 24 · 02-data-model `feedback` · 06-glossary 의견). 그대로 만든다.
+- 라벨 — `from-ledger` 를 `의견함` 으로. `modules/feedback/rules.ts` 의 함수 이름 `isLedgerIssue` → `isInboxIssue`. `tools/feedback-intake/` 의 라벨 정의는 **`from-ledger` 가 있으면 이름을 `의견함` 으로 바꾸고(`PATCH /repos/{owner}/{repo}/labels/from-ledger` 의 `new_name`), 없으면 만든다** — 붙은 이슈가 그대로 따라가게. 작업 권한은 `issues: write` 하나 그대로. `npm run build:intake` 로 `intake.cjs` 를 다시 만든다. README · REPO-README 의 라벨 이름도.
+- 안내 줄 — `githubGuide` 의 마지막 문장을 "제보 저장소에 올린 의견만 K-ITAM 개발에 반영됩니다." 로. 앞 두 문장 · 저장소 이름 · `aria-describedby` · 보안 단추 아래 같은 줄은 그대로.
+- 칸 이름 — 의견 보내기 창 · 의견함 표 머리 · 의견 상세 · 미리보기 본문을 구분 · 발생 화면 · 현상 · 기대 결과로. `issueBody` 는 `## 구분` · `## 발생 화면`(비면 뺌) · `## 현상` · `## 기대 결과`(비면 뺌) · 끝 줄 `— K-ITAM 판 vX.Y.Z`. 제목 머리 `[의견]` · 끝 줄은 그대로.
+- 제보 저장소 이슈 양식(`tools/feedback-intake/ISSUE_TEMPLATE/feedback.yml`)의 칸 `label` 도 구분 · 발생 화면 · 현상 · 기대 결과.
+- 종류 줄 읽기 — `## 구분` · `### 구분` 과 함께 앞선 판의 `## 종류` · `### 종류` 도 받는다(이미 깔린 설치본은 옛 칸으로 보낸다). 정해진 셋과 정확히 맞을 때만 라벨이 되는 규칙은 그대로.
+- 스키마 · 칸 이름(`kind` · `screenPath` · `happened` · `expected`)은 바꾸지 않는다 — 마이그레이션 없음.
+- 시험 — `issueBody` 의 새 칸 이름과 순서, 안내 줄 새 문장(단위 · e2e), 종류 줄이 `구분` 과 `종류` 둘 다 라벨이 됨, `isInboxIssue` 가 `의견함` 을 원함, 라벨 정의가 옛 이름을 바꾸는 길과 새로 만드는 길(가짜 api). 옛 문구 · `from-ledger` 가 코드 · 시험 · 문서에 남지 않음(03-decisions · 05-questions · 01-structure 의 지난 기록은 예외).
+- 캡처 — 의견 보내기 창 · 미리보기 각 한 장(밝은).
+- 머지 뒤 형운님이 할 일을 PR 본문에 적는다 — 제보 저장소에 `ISSUE_TEMPLATE/feedback.yml` · `intake.cjs` · `REPO-README.md` 를 다시 옮기고 Actions 의 `feedback-intake` 를 한 번 돌린다(라벨 이름 바꾸기).
