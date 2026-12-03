@@ -252,6 +252,8 @@ export const ko = {
     perMonth: '/월',
     held: '보유 자산 구매가',
     noPrice: (n: number) => `구매가 없음 ${n}대`,
+    // 구매가가 있는 자산이 하나도 없을 때 원 그래프 자리(03-decisions 13-152 ③, design-system "빈 상태" — 무엇을 하면 채워지는지)
+    hwNoPriced: "구매가가 적힌 자산이 없습니다. 자산 상세의 '구매 정보' 에 적거나 일회성 구매 계약에 연동하십시오.",
     lease: '월 임대·유지보수 비용',
     replacement: (label: string) => `교체 예정 (${label} 예상금액)`,
     overdue: (n: number) => `지남 ${n}대`,

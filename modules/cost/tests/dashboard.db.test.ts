@@ -12,6 +12,7 @@ import {
   listOrgCosts, terminateContract, updateAssetPurchase,
 } from '../service'
 import { ASSET_MANAGER, OLD_ADMIN, asCtx, asUser, withVisibility } from '@/tests/ctx'
+import DashHardware from '../pages/dash-hardware'
 
 const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
 const TODAY = '2026-11-24'
@@ -168,6 +169,22 @@ describe('하드웨어 비용 카드 — 계약 연동이 개별 구매가를 �
     const team = c.tabs.find((t) => t.key === 'team')!
     expect(sum(team.lines)).toBe(3_600_001n)
     expect(team.lines.map((l) => l.label)).toEqual(expect.arrayContaining(['재고', '퇴사자 (회수 대기)']))
+  })
+
+  it('구매가가 있는 자산이 하나도 없으면 원 그래프 대신 적는 길을 보인다(13-152 ③, 리뷰 R-63 사)', async () => {
+    await asset('노트북 A')
+    await asset('노트북 B')
+    const c = await getHardwareCard(admin, TODAY)
+    expect(c.pricedCount).toBe(0)
+    expect(c.noPriceCount).toBe(2)
+    const card = await DashHardware({ ctx: admin, locale: 'ko' })
+    expect(card.props.tabs).toEqual([])
+    expect(card.props.extra.props.children).toBe("구매가가 적힌 자산이 없습니다. 자산 상세의 '구매 정보' 에 적거나 일회성 구매 계약에 연동하십시오.")
+    // 구매가가 하나라도 있으면 원 그래프(탭)가 돌아온다
+    await world()
+    const priced = await DashHardware({ ctx: admin, locale: 'ko' })
+    expect(priced.props.tabs.length).toBeGreaterThan(0)
+    expect(priced.props.extra).toBeUndefined()
   })
 
   it('하드웨어 카드만 공개하고 교체 예정은 숨기면 그 줄이 없다', async () => {

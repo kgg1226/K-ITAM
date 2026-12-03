@@ -2048,6 +2048,7 @@ export async function getHardwareCard(ctx: Ctx, today = kstToday()): Promise<Har
     heldCount: sum.heldCount,
     heldKrw: sum.heldPrice.toString(),
     noPriceCount: sum.noPriceCount,
+    pricedCount: sum.pricedCount,
     leaseKrw: sharesAt(contracts, thisMonth).assetLease.toString(),
     replacement: canSeeField(ctx, fields.replacement)
       ? { label: windowLabel(window), count: sum.replacementCount, amountKrw: sum.replacementPrice.toString(), overdue: sum.replacementOverdue }

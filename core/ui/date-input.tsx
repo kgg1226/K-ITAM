@@ -19,9 +19,13 @@ import { common } from '@/core/locales/ko'
  * - 읽을 수 없는 글자면 `onChange` 를 부르지 않고 칸을 틀림으로 표시한다(`setCustomValidity` — 저장을 막는다).
  * - GET 거르기 폼처럼 상태 없이 쓰려면 `name` 만 준다 — ISO 값을 숨은 칸으로 보낸다. 달력에서 고르면 **곧바로 거른다**(03-decisions S-1
  *   "고르면 곧바로") — 숨은 ISO 칸을 먼저 고쳐 둔 뒤 변경이 폼(`AutoFilter`)으로 올라간다.
+ * - 글자로 친 날짜는 Enter 로 거른다(screens "목록 거르기"). `commitOnLeave` 를 주면 **칸을 벗어날 때**(값이 바뀌었으면 — 브라우저의
+ *   `change`) 거른다 — 폐기 목록의 기간(screens 폐기 목록 "Enter 없이 — 칸을 벗어나면 거른다", 리뷰 R-63 마). 읽을 수 없는 글자면
+ *   보내지 않는다.
  */
 export function DateInput({
-  id, name, value, defaultValue, onChange, month = false, required, disabled, 'aria-describedby': describedBy, 'aria-label': label,
+  id, name, value, defaultValue, onChange, month = false, required, disabled, commitOnLeave = false,
+  'aria-describedby': describedBy, 'aria-label': label,
 }: {
   id?: string
   name?: string
@@ -31,6 +35,8 @@ export function DateInput({
   month?: boolean
   required?: boolean
   disabled?: boolean
+  /** 거르기 폼에서 Enter 없이 칸을 벗어날 때 거른다(`AutoFilter` 가 `data-commit` 칸의 `change` 를 받아 보낸다) */
+  commitOnLeave?: boolean
   'aria-describedby'?: string
   'aria-label'?: string
 }) {
@@ -106,6 +112,7 @@ export function DateInput({
         disabled={disabled}
         aria-describedby={describedBy}
         aria-label={label}
+        data-commit={commitOnLeave ? '' : undefined}
       />
       {/* 이름은 단추 안의 숨은 글자다 — aria-label 로 두면 "레이블로 찾기"가 칸과 단추를 함께 잡는다 */}
       <button type="button" className="date-field__pick" onClick={open} disabled={disabled} title={common.datePick('')}>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { decide, parseMaxOs, pickEol } from './rules'
+import { ko } from './locales/ko'
 
 const T = '2026-11-06'
 
@@ -76,5 +77,16 @@ describe('pickEol', () => {
 
   it('수집분이 없으면 null', () => {
     expect(pickEol([], 'e')).toBeNull()
+  })
+})
+
+describe('판정하지 못한 자산의 줄(03-decisions 13-152 ①, 리뷰 R-63 바)', () => {
+  it('한 번도 수집하지 않았으면 "아직 수집하지 않아" — 범위 밖이 아니라 아직 안 모은 것이다', () => {
+    expect(ko.notCollectedCount(3, null)).toBe('아직 OS 릴리스를 수집하지 않아 자산 3건을 판정하지 못했습니다.')
+    expect(ko.notCollectedCount(3, null)).not.toContain('수집 범위 밖')
+  })
+
+  it('수집한 뒤에는 "수집 범위 밖"', () => {
+    expect(ko.notCollectedCount(2, '2026-12-01')).toBe('OS 릴리스가 수집 범위 밖인 자산 2건이 있습니다. 판정하지 못했습니다.')
   })
 })

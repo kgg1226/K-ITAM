@@ -749,6 +749,8 @@ export type HardwareSummary = {
   heldPrice: bigint
   /** 구매가를 모르는 대수 — 임대 · 유지보수 계약의 대상은 세지 않는다(U7-5 (가)) */
   noPriceCount: number
+  /** 구매가가 있는 대수(계약 연동 · 개별 입력). 0 이면 대시보드가 빈 원 그래프 대신 적는 길을 보인다(13-152 ③) */
+  pricedCount: number
   replacementCount: number
   replacementPrice: bigint
   /** 교체 예정 가운데 내용연수가 이미 지난 대수(U7-5 (가) — 가장 급한 자산이 빠지지 않게) */
@@ -769,20 +771,23 @@ export function summarizeHardware(
   const end = lastDayOf(window[window.length - 1]!)
   let heldPrice = 0n
   let noPriceCount = 0
+  let pricedCount = 0
   let replacementCount = 0
   let replacementPrice = 0n
   let replacementOverdue = 0
   for (const a of held) {
     const p = prices.get(a.id)
-    if (p) heldPrice += p.amount
-    else if (!leased.has(a.id)) noPriceCount += 1
+    if (p) {
+      heldPrice += p.amount
+      pricedCount += 1
+    } else if (!leased.has(a.id)) noPriceCount += 1
     if (a.eolUntil && a.eolUntil <= end) {
       replacementCount += 1
       replacementPrice += p?.amount ?? 0n
       if (a.eolUntil < start) replacementOverdue += 1
     }
   }
-  return { heldCount: held.length, heldPrice, noPriceCount, replacementCount, replacementPrice, replacementOverdue }
+  return { heldCount: held.length, heldPrice, noPriceCount, pricedCount, replacementCount, replacementPrice, replacementOverdue }
 }
 
 // ── 나눠 보기 ─────────────────────────────────────────

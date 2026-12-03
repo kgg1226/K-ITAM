@@ -149,12 +149,13 @@ export default async function ContractListPage(props: {
             <tbody>
               {rows.map((c) => (
                 <tr key={c.id} className={c.archivedAt ? 'is-archived' : undefined}>
-                  <td>
+                  {/* 말줄임하는 칸은 전체 글을 title 로(리뷰 R-63 라) */}
+                  <td title={c.name}>
                     <Link href={contractHref(locale, c.id)}>{c.name}</Link>
                     {c.terminatedAt && <span className="tag tag--warn">{ko.terminated}</span>}
                     {c.archivedAt && <span className="tag tag--quiet">{ko.archived}</span>}
                   </td>
-                  <td>{c.vendor ?? '—'}</td>
+                  <td title={c.vendor ?? undefined}>{c.vendor ?? '—'}</td>
                   <td>
                     <span className={c.cycle === 'ONETIME' ? 'tag tag--onetime' : 'tag tag--quiet'}>
                       {ko.contractCycle[c.cycle]}
@@ -180,7 +181,7 @@ export default async function ContractListPage(props: {
                       </>
                     ) : '—'}
                   </td>
-                  <td>
+                  <td title={c.targets.length === 0 ? undefined : c.targets.map((t) => t.label).join(', ')}>
                     {c.targets.length === 0
                       ? '—'
                       : c.targets.map((t) => t.label).join(', ')}

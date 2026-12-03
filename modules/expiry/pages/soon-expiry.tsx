@@ -25,9 +25,14 @@ export default async function SoonExpiry({ ctx, locale }: PanelProps) {
           <tbody>
             {rows.map((r) => (
               <tr key={`${r.kind}-${r.id}`}>
+                {/* 이름만 말줄임하고 꼬리표는 그 밖 — 좁으면 꼬리표가 다음 줄로(리뷰 R-63 라). 이름의 전체 글은 title */}
                 <td>
-                  <Link href={r.kind === 'CONTRACT' ? contractHref(locale, r.id) : assetHref(locale, r.id)}>{r.label}</Link>
-                  <span className="soon-card__kind"> · {ko.soonKind[r.kind]}</span>
+                  <div className="soon-card__what">
+                    <Link className="soon-card__name" href={r.kind === 'CONTRACT' ? contractHref(locale, r.id) : assetHref(locale, r.id)} title={r.label}>
+                      {r.label}
+                    </Link>
+                    <span className="soon-card__kind">· {ko.soonKind[r.kind]}</span>
+                  </div>
                 </td>
                 <td className="soon-card__mono">{showDate(r.on)}</td>
                 <td className={`soon-card__mono dday ${dayClass(r.days)}`}>{daysLeftText(r.kind === 'CONTRACT' ? ko.dayEvent.renew : ko.dayEvent.expire, r.days)}</td>

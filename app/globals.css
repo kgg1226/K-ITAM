@@ -642,10 +642,16 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .assets__table, .events__table, .dash__table, .disposed__table {
   width: 100%; border-collapse: collapse; table-layout: fixed;
 }
-/* 폐기 목록(R-35) — 사유 열을 넓게, 나머지는 자산 목록과 같은 줄 꼴 */
-.disposed__table { min-width: 1080px; }
-.disposed__table th:nth-child(1) { width: 150px; }
+/* 폐기 목록(R-35) — 사유 열을 넓게, 나머지는 자산 목록과 같은 줄 꼴. 1280px 화면(본문 약 950px)에서 "확인서" 까지 가로 스크롤 없이
+   보이게 최소 폭을 본문 안으로 둔다 — 좁은 화면만 스크롤 래퍼(리뷰 R-63 다). 날짜 · 자산번호 · 확인서는 글자에 맞춘 폭, 나머지가 나눈다 */
+.disposed__table { min-width: 880px; }
+.disposed__table th:nth-child(1) { width: 96px; }
+.disposed__table th:nth-child(2) { width: 132px; }
+.disposed__table th:last-child { width: 64px; }
 .disposed__table td:nth-last-child(3) { white-space: normal; }
+/* 거꾸로 된 기간의 안내(13-152 ②) — 칸 아래. 비어 있어도 자리를 지키는 알림 영역이라 글이 없으면 높이만 접는다 */
+.disposed__note { margin: 4px 0 0; font-size: 12.5px; color: var(--amber); }
+.disposed__note:empty { margin: 0; }
 .assets__table { min-width: 1040px; }
 .events__table { min-width: 560px; }
 .assets__table th, .events__table th, .disposed__table th {
@@ -803,10 +809,16 @@ main { padding: 28px 32px 48px; min-width: 0; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .soon-card__table a { color: var(--tx); }
-.soon-card__kind { color: var(--tx3); }
+/* 대상 칸(리뷰 R-63 라) — 이름만 말줄임하고 꼬리표(무상 수리 · 계약)는 그 밖에 둔다. 둘이 한 줄에 들지 않으면 꼬리표가 다음 줄로
+   내려간다 — 390px 에서도 꼬리표가 보인다. 이름의 전체 글은 title */
+.soon-card__what { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; min-width: 0; }
+.soon-card__name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soon-card__kind { flex: none; color: var(--tx3); }
 .soon-card__mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 /* .dday 는 만료일 아래 작은 줄(display: block)이라 표 칸에서는 칸으로 되돌린다 */
 .soon-card__table td.dday { display: table-cell; font-size: 12.5px; line-height: inherit; font-weight: 600; }
+/* 남은 날은 자르지 않는다(리뷰 R-63 라) — "만료 30일 지남" 이 칸보다 길면 줄을 바꾼다 */
+.soon-card__table td.dday { white-space: normal; overflow: visible; }
 .recent-list { list-style: none; margin: 0; padding: 0; }
 .recent-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--bd); font-size: 13px; }
 .recent-list li:last-child { border-bottom: 0; }
@@ -1006,6 +1018,12 @@ main { padding: 28px 32px 48px; min-width: 0; }
   padding: 0 10px 8px; border-bottom: 1px solid var(--bd); white-space: nowrap;
 }
 .contracts__table th.num { text-align: right; }
+/* 열 폭(리뷰 R-63 라) — 같은 폭으로 나누면 기간 칸 "2026/09/04 ~ 2027/09/03" 이 1280px 에서도 잘렸다. 주기 · 금액 · 기간 · 갱신은
+   글자에 맞춘 폭, 계약 · 업체 · 대상이 남는 폭을 나눈다(잘리면 title 로 전체 글) */
+.contracts__table th:nth-child(3) { width: 76px; }
+.contracts__table th:nth-child(4) { width: 128px; }
+.contracts__table th:nth-child(5) { width: 196px; }
+.contracts__table th:nth-child(6) { width: 156px; }
 .contracts__table td { padding: 7px 10px; border-bottom: 1px solid var(--bd); vertical-align: top; }
 /* 보관한 계약은 치운 것이므로 흐리게 둔다. 지운 것이 아니라 숫자는 그대로다. */
 .contracts__table tr.is-archived td { color: var(--tx3); }
