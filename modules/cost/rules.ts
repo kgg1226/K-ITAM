@@ -926,6 +926,66 @@ export function renewTerm(prev: { startDate: string; endDate: string; months: nu
   return { startDate, endDate, months: Math.min(prev.months, maxContractMonths(startDate, endDate)) }
 }
 
+/**
+ * 갱신 계약의 갱신일 — **앞 계약의 (종료일 − 갱신일) 날 수만큼 새 종료일 앞**(03-decisions 13-174 ②, screens 계약 "갱신 · 연도별 비용").
+ * 앞 계약 갱신일이 비었으면 비운다. 종료 15일 전에 갱신하던 계약은 새 계약도 새 종료 15일 전이다.
+ */
+export function renewDateOf(prev: { endDate: string; renewDate: string | null }, nextEndDate: string): string | null {
+  if (prev.renewDate === null) return null
+  return shiftDays(nextEndDate, -daysBetween(prev.renewDate, prev.endDate))
+}
+
+// ── 외화 계약의 환율 (03-flows 13 "외화 계약의 환율") ─────────────
+
+/**
+ * 고시 환율을 며칠까지 거슬러 쓸지. 공시는 영업일에만 나오므로 주말·공휴일에는
+ * 직전 영업일 행을 쓴다. 7일은 설·추석 연휴(최대 5일 + 주말)를 덮는 가장 짧은 길이다.
+ * 이보다 오래된 고시만 남아 있으면 수집이 멈춘 것이므로 자동 적용을 포기하고 사람에게 넘긴다.
+ */
+export const FX_MAX_AGE_DAYS = 7
+
+/** 고시 환율 한 줄 — 율 · 고시 기관 · 고시일 */
+export type FxQuote = { rate: string; source: string; on: string }
+
+/**
+ * 환율을 찾는 날 — 기준일, 그날이 **오늘보다 뒤면 오늘**(03-decisions 13-174 ①). 아직 오지 않은 날의 고시는 없다.
+ * 갱신을 미리 만들거나 갱신일이 앞날인 계약을 저장할 때다. 기준일이 오늘이거나 지났으면 기준일 그대로다.
+ */
+export function fxLookupDay(baseDay: string, today: string): string {
+  return baseDay > today ? today : baseDay
+}
+
+/**
+ * 찾은 고시에 며칠 지났는지(`ageDays`)를 붙인다 — **찾는 날(`fxLookupDay`)부터** 잰다. 기준일이 앞날이면 7일 상한은 오늘부터다
+ * (03-decisions 13-174 ①). 기준일부터 재면 오늘 나온 고시도 "n일 지났다" 며 늘 막힌다.
+ */
+export function fxAged(quote: FxQuote, baseDay: string, today: string): FxQuote & { ageDays: number } {
+  return { ...quote, ageDays: daysBetween(quote.on, fxLookupDay(baseDay, today)) }
+}
+
+/**
+ * 자동 적용으로 저장할 수 없는 까닭 — 쓸 수 있으면 `null`. 저장 경로(만들기 · 고치기)가 함께 쓴다(03-flows 13).
+ * 찾는 날까지 고시가 아예 없거나(시스템 도입 전 기준일 · 수집 전), 가장 최근 고시가 7일을 넘었으면(수집이 멈춤) 사람에게 넘긴다.
+ */
+export function fxBlockReason(
+  currency: string,
+  baseDay: string,
+  today: string,
+  found: (FxQuote & { ageDays: number }) | null,
+): string | null {
+  if (!found) {
+    // 기준일이 시스템 도입 전이면 그 날짜 고시가 아예 없다. 과거 계약을 옮겨 적는
+    // 초기 작업에서 늘 걸리므로, 수집기 문제처럼 읽히지 않게 날짜를 함께 적는다.
+    return `${showDate(fxLookupDay(baseDay, today))} 이전의 ${currency} 고시 환율이 없습니다. ` +
+      '자동 적용을 끄고 당시 적용 환율을 직접 적으십시오.'
+  }
+  if (found.ageDays > FX_MAX_AGE_DAYS) {
+    return `가장 최근 ${currency} 고시가 ${showDate(found.on)} 자로 ${found.ageDays}일 지났습니다. ` +
+      '자동 적용을 끄고 직접 적으십시오.'
+  }
+  return null
+}
+
 /** 사슬을 이루는 계약 하나 — id · 앞 계약 · 정렬 열쇠 */
 export type ChainLink = { id: string; previousId: string | null; startDate: string; createdAt: number }
 

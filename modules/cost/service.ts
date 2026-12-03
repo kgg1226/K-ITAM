@@ -31,7 +31,8 @@ import {
   addMonths, allocateSoftware, baseMonthly, byAmountDesc, coversMonth, leasedAssets, minorToText, monthShareRows, monthsBetween, nextSoftwareStart, nextTwelve, percentOf, perHead, purchaseOf,
   sharesAt, softwareOver, splitAcrossTargets, splitPeople, subtreeOf, summarizeHardware, textToMinor, topAndRest, windowLabel,
   coveredAt, fullMonthlyAt, lastDayOf, partlyCoveredAt, renews, softwarePart, targetCoveredAt, uncoveredPart, type Allocation, type ContractFacts,
-  changeFromPrevious, chainOf, makesLoop, renewable, renewTerm, sharesTarget, type ChainLink,
+  changeFromPrevious, chainOf, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, type ChainLink,
+  FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type FxQuote,
 } from './rules'
 import { ko } from './locales/ko'
 import { fields } from './visibility'
@@ -71,41 +72,31 @@ function requireDelete(ctx: Ctx) {
 const MAX_MONEY = 10 ** 12
 const CURRENCY = /^[A-Z]{3}$/
 
-/**
- * 고시 환율을 며칠까지 거슬러 쓸지. 공시는 영업일에만 나오므로 주말·공휴일에는
- * 직전 영업일 행을 쓴다. 7일은 설·추석 연휴(최대 5일 + 주말)를 덮는 가장 짧은 길이다.
- * 이보다 오래된 고시만 남아 있으면 수집이 멈춘 것이므로 자동 적용을 포기하고 사람에게 넘긴다.
- */
-const FX_MAX_AGE_DAYS = 7
-
 // ── 환율 ──────────────────────────────────────────────
 
 /**
  * 그 날짜에 적용할 환율. 주말·공휴일에는 고시가 없으므로 **직전 영업일 행**을 찾는다.
+ * 그 날짜가 오늘보다 뒤면 **오늘까지**의 가장 최근 고시를 찾고 `ageDays` 도 오늘부터 잰다(`fxLookupDay` · `fxAged`,
+ * 03-decisions 13-174 ①) — 만들기 · 고치기(`resolveFx`) · 비용 화면 환산(`planCosts`)이 이 한 곳을 쓴다.
  *
  * 상한을 두지 않고 찾아 `ageDays` 를 함께 돌려준다 — 화면은 오래된 고시도
  * 날짜와 함께 보여줘야 사람이 판단할 수 있다. **저장 경로가 상한을 본다**
- * (`assertFxForSave`). 수집이 끊기면 1년 전 고시를 조용히 쓰던 길이었다 (4-C 리뷰 높음 6).
+ * (`fxBlockReason`). 수집이 끊기면 1년 전 고시를 조용히 쓰던 길이었다 (4-C 리뷰 높음 6).
  */
 export async function findFxRate(
   ctx: Ctx,
   currency: string,
   on: string,
-): Promise<{ rate: string; source: string; on: string; ageDays: number } | null> {
+  today = kstToday(),
+): Promise<(FxQuote & { ageDays: number }) | null> {
   requireRead(ctx)
   if (currency === 'KRW') return null
   const row = await prisma.fxRate.findFirst({
-    where: { currency, date: { lte: dayToDate(on) } },
+    where: { currency, date: { lte: dayToDate(fxLookupDay(on, today)) } },
     orderBy: { date: 'desc' },
   })
   if (!row) return null
-  const quoted = dayOf(row.date)!
-  return {
-    rate: row.rate.toString(),
-    source: row.source,
-    on: quoted,
-    ageDays: daysBetween(quoted, on),
-  }
+  return fxAged({ rate: row.rate.toString(), source: row.source, on: dayOf(row.date)! }, on, today)
 }
 
 /**
@@ -130,21 +121,12 @@ async function resolveFx(
     return { fxRate: rate, fxSource: input.fxSource ?? null }
   }
 
-  const found = await findFxRate(ctx, input.currency, baseDay)
-  if (!found) {
-    // 기준일이 시스템 도입 전이면 그 날짜 고시가 아예 없다. 과거 계약을 옮겨 적는
-    // 초기 작업에서 늘 걸리므로, 수집기 문제처럼 읽히지 않게 날짜를 함께 적는다.
-    throw new Invalid(
-      `${showDate(baseDay)} 이전의 ${input.currency} 고시 환율이 없습니다. ` +
-        '자동 적용을 끄고 당시 적용 환율을 직접 적으십시오.',
-    )
-  }
-  if (found.ageDays > FX_MAX_AGE_DAYS) {
-    throw new Invalid(
-      `가장 최근 ${input.currency} 고시가 ${showDate(found.on)} 자로 ${found.ageDays}일 지났습니다. ` +
-        '자동 적용을 끄고 직접 적으십시오.',
-    )
-  }
+  // 기준일이 앞날이면 오늘까지의 최근 고시 · 상한은 오늘부터(13-174 ①). 기준일이 와도 저절로 다시 가져오지 않는다 — 재저장 규칙 그대로
+  const today = kstToday()
+  const found = await findFxRate(ctx, input.currency, baseDay, today)
+  const blocked = fxBlockReason(input.currency, baseDay, today, found)
+  if (blocked !== null || found === null) throw new Invalid(blocked ?? '')
+  // 고시일은 실제로 쓴 고시의 날이다(기준일이 아니다)
   return { fxRate: found.rate, fxSource: `${found.source} ${found.on}` }
 }
 
@@ -299,11 +281,14 @@ export async function getRenewDraft(ctx: Ctx, id: string): Promise<RenewDraftDto
   }
   if (!renewable({ cycle: c.cycle, terminatedAt: dayOf(c.terminatedAt), renewed: c._count.renewals > 0 })) throw new NotFound(id)
   const targets = toTargets(c, await targetNames(ctx, [c]))
+  const term = renewTerm({ startDate: prev.startDate, endDate: prev.endDate, months: c.months })
   return {
     previous: prev,
     name: c.name, vendor: c.vendor, cycle: c.cycle as ContractCycle,
     amount: prev.amount, currency: c.currency, autoRenew: c.autoRenew,
-    ...renewTerm({ startDate: prev.startDate, endDate: prev.endDate, months: c.months }),
+    ...term,
+    // 갱신일은 앞 계약의 간격을 잇는다. 환율은 잇지 않는다 — 화면이 자동 적용으로 연다(13-174 ②)
+    renewDate: renewDateOf({ endDate: prev.endDate, renewDate: dayOf(c.renewDate) }, term.endDate),
     softwareIds: targets.filter((t) => t.kind === 'SOFTWARE').map((t) => t.targetId),
     planBySoftware: Object.fromEntries(targets.filter((t) => t.kind === 'SOFTWARE' && t.planId).map((t) => [t.targetId, t.planId!])),
     assets: targets.filter((t) => t.kind === 'ASSET').map((t) => ({ id: t.targetId, name: t.name })),
@@ -670,7 +655,9 @@ export async function updateContract(
       months: input.months ?? (datesMoved ? autoContractMonths(startDate, endDate) : before.months),
       renewDate: input.renewDate !== undefined ? input.renewDate : dayOf(before.renewDate),
       fxAuto: fxAutoNext,
-      fxRate: input.fxRate !== undefined ? input.fxRate : money(before.fxRate),
+      // 자동 적용이면 저장된 환율은 고시에서 온 값이라 "직접 적은 값" 으로 넘기지 않는다 — 넘기면 자동 적용 · 직접 적기 배타 검사에
+      // 걸려 화면(자동 적용이면 환율 칸을 보내지 않는다)에서 고칠 수 없다(03-flows 13 "재저장하면"). 환율을 다시 정하지 않으면 아래에서 그대로 둔다
+      fxRate: input.fxRate !== undefined ? input.fxRate : fxAutoNext ? null : money(before.fxRate),
     }
     assertContract(merged)
 

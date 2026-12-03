@@ -15,7 +15,7 @@ import {
   listPreviousChoices, listRenewals, listSoftwareRenewals, terminateContract, updateContract,
   type ContractInput,
 } from '../service'
-import { kstToday } from '@/core/domain/day'
+import { kstToday, shiftDays } from '@/core/domain/day'
 import { listContractYears as readsYears } from '../reads'
 import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
@@ -190,9 +190,42 @@ describe('갱신 등록 화면에 채울 값 — ?renewFrom=', () => {
     expect(d).toEqual({
       previous: { id: prev.id, name: '예시 디자인 도구 연간', startDate: '2024-12-01', endDate: '2025-11-30', amount: '2400000', currency: 'KRW' },
       name: '예시 디자인 도구 연간', vendor: '예시 공급사', cycle: 'ANNUAL', amount: '2400000', currency: 'KRW', autoRenew: true,
-      startDate: '2025-12-01', endDate: '2026-11-30', months: 12,
+      startDate: '2025-12-01', endDate: '2026-11-30', months: 12, renewDate: null,
       softwareIds: [sw.id], planBySoftware: { [sw.id]: plan.id }, assets: [],
     })
+  })
+
+  it('갱신일은 앞 계약의 간격을 잇는다 — 종료 15일 전이면 새 종료 15일 전(13-174 ②)', async () => {
+    const sw = await software('예시 회계 도구')
+    const prev = await contract({ softwareIds: [sw.id], renewDate: '2025-11-15' })
+    const d = await getRenewDraft(admin, prev.id)
+    expect([d.endDate, d.renewDate]).toEqual(['2026-11-30', '2026-11-15'])
+  })
+
+  it('외화 계약 — 환율은 잇지 않고, 오늘 고시 한 줄로 앞날 시작의 갱신이 저장된다(13-174 ① · ②)', async () => {
+    const today = kstToday()
+    await prisma.fxRate.create({
+      data: { date: new Date(`${today}T00:00:00.000Z`), currency: 'USD', rate: '1400' as unknown as never, source: '한국수출입은행 매매기준율' },
+    })
+    const sw = await software('예시 협업 도구')
+    // 앞 계약 — 환율을 직접 적었고, 종료 25일 전 · 갱신일은 종료 15일 전
+    const prev = await contract({
+      name: '협업 도구 연간(외화)', amount: '1200', currency: 'USD', fxAuto: false, fxRate: '1380', fxSource: '예시 근거',
+      startDate: shiftDays(today, -339), endDate: shiftDays(today, 25), renewDate: shiftDays(today, 10), softwareIds: [sw.id],
+    })
+    const d = await getRenewDraft(admin, prev.id)
+    expect(d.startDate).toBe(shiftDays(today, 26))
+    expect(d.renewDate).toBe(shiftDays(d.endDate, -15))
+    expect(d).not.toHaveProperty('fxRate')
+    expect(d).not.toHaveProperty('fxAuto')
+
+    // 화면이 채운 그대로(환율 칸은 자동 적용) 저장 — 전에는 "고시가 … 자로 n일 지났습니다" 로 막혔다
+    const { previous, assets, ...draft } = d
+    const next = await createContract(admin, { ...draft, assetIds: assets.map((a) => a.id), fxAuto: true, previousId: previous.id })
+    const got = await getContract(admin, next.id)
+    expect([got.fxAuto, got.fxRate, got.fxSource]).toEqual([true, '1400', `한국수출입은행 매매기준율 ${today}`])
+    expect(got.renewDate).toBe(d.renewDate)
+    expect(got.previousId).toBe(prev.id)
   })
 
   it('없는 계약 · 일회성 · 해지한 계약은 404, 조회만 있으면 403, 비용 권한이 없으면 404', async () => {

@@ -539,6 +539,59 @@ describe('환율 자동 적용과 유효기간', () => {
     expect(rows.reduce((a, r) => a + BigInt(r.amountKrw), 0n)).toBe(2700n)
   })
 
+  it('기준일이 앞날이면 오늘까지의 최근 고시를 쓰고, 7일 상한은 오늘부터 잰다(13-174 ①)', async () => {
+    // 갱신일이 8일 넘게 앞인 새 외화 계약 — 전에는 오늘 고시도 "26일 지났습니다" 로 막혔다
+    await fxRow(kstToday(), 'USD', '1400')
+    const sw = await software('앞날기준SW')
+    const c = await createContract(admin, {
+      name: '앞날 기준', vendor: null, cycle: 'ANNUAL', amount: '1000', currency: 'USD',
+      startDate: addDays(kstToday(), 26), endDate: addDays(kstToday(), 390),
+      renewDate: addDays(kstToday(), 375), autoRenew: false, softwareIds: [sw.id],
+    })
+    const got = await getContract(admin, c.id)
+    expect(got.fxRate).toBe('1400')
+    expect(got.fxAuto).toBe(true)
+    expect(got.fxSource).toBe(`한국수출입은행 매매기준율 ${kstToday()}`) // 실제로 쓴 고시일
+
+    // 오늘부터 8일 지난 고시만 있으면 막고, 문구의 날 수는 오늘부터다
+    await fxRow(addDays(kstToday(), -8), 'EUR', '1500')
+    await expect(createContract(admin, {
+      name: '앞날 기준 오래된 고시', vendor: null, cycle: 'ANNUAL', amount: '1000', currency: 'EUR',
+      startDate: addDays(kstToday(), 26), endDate: addDays(kstToday(), 390),
+      renewDate: null, autoRenew: false, softwareIds: [sw.id],
+    })).rejects.toThrow(`고시가 ${addDays(kstToday(), -8).replaceAll('-', '/')} 자로 8일 지났습니다.`)
+  })
+
+  it('자동 적용 외화 계약은 이름만 고쳐도 저장되고 환율은 그대로다', async () => {
+    // 화면은 자동 적용이면 환율 칸을 보내지 않는다 — 저장된 고시 환율을 "직접 적은 값" 으로 읽어 막던 길
+    await fxRow(addDays(kstToday(), -2), 'USD', '1395')
+    const sw = await software('자동이름SW')
+    const c = await createContract(admin, {
+      name: '자동 이름', vendor: null, cycle: 'ANNUAL', amount: '1000', currency: 'USD',
+      startDate: kstToday(), endDate: addDays(kstToday(), 364),
+      renewDate: null, autoRenew: false, softwareIds: [sw.id],
+    })
+    await updateContract(admin, { id: c.id, version: 0, name: '자동 이름 고침', fxAuto: true })
+    const got = await getContract(admin, c.id)
+    expect([got.name, got.fxAuto, got.fxRate]).toEqual(['자동 이름 고침', true, '1395'])
+  })
+
+  it('고칠 때 기준일을 앞날로 옮겨도 같은 규칙 — 오늘 고시를 다시 가져온다', async () => {
+    await fxRow(addDays(kstToday(), -3), 'USD', '1390')
+    const sw = await software('앞날고침SW')
+    const c = await createContract(admin, {
+      name: '앞날 고침', vendor: null, cycle: 'ANNUAL', amount: '1000', currency: 'USD',
+      startDate: kstToday(), endDate: addDays(kstToday(), 364),
+      renewDate: null, autoRenew: false, softwareIds: [sw.id],
+    })
+    expect((await getContract(admin, c.id)).fxRate).toBe('1390')
+    await fxRow(kstToday(), 'USD', '1410')
+    await updateContract(admin, { id: c.id, version: 0, renewDate: addDays(kstToday(), 350) })
+    const got = await getContract(admin, c.id)
+    expect(got.fxRate).toBe('1410')
+    expect(got.fxSource).toBe(`한국수출입은행 매매기준율 ${kstToday()}`)
+  })
+
   it('통화를 바꾸면서 고시가 있으면 환율이 따라 들어온다', async () => {
     await fxRow(kstToday(), 'USD', '1400')
     const c = await annual({ amount: '1000', startDate: kstToday(), endDate: addDays(kstToday(), 300) })
