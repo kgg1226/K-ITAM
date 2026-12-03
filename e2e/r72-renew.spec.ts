@@ -42,10 +42,12 @@ async function costViewer(browser: Browser, page: Page, tag: string) {
     id: null, name: `E2E 비용 조회 ${tag}`, description: null, levels: { cost: 1 }, memberIds: [granted.userId], reason: 'e2e R-72',
   })
 
-  const ctx = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] } })
+  const ip = `203.0.113.${100 + (Number(tag) % 50)}`
+  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 시험과 한 버킷을 나눠 429 를 받는다(R-81)
+  const ctx = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   const user = await ctx.newPage()
   const signIn = await ctx.request.post('/api/auth/sign-in/email', {
-    headers: { 'x-real-ip': `203.0.113.${100 + (Number(tag) % 50)}`, origin: BASE, 'content-type': 'application/json' },
+    headers: { 'x-real-ip': ip, origin: BASE, 'content-type': 'application/json' },
     data: { email, password: granted.tempPassword },
   })
   expect(signIn.status()).toBe(200)
@@ -55,7 +57,12 @@ async function costViewer(browser: Browser, page: Page, tag: string) {
   await user.fill('#cur', granted.tempPassword!)
   await user.fill('#new', next)
   await user.fill('#again', next)
-  await user.click('button[type=submit]')
+  const [changed] = await Promise.all([
+    user.waitForResponse((r) => r.url().includes('/api/auth/change-password'), { timeout: 20_000 }),
+    user.click('button[type=submit]'),
+  ])
+  // 응답 본문은 싣지 않는다 — 상태 코드만(R-81)
+  expect(changed.status(), '비밀번호 변경 응답').toBe(200)
   // 비밀번호 변경 화면에도 메뉴가 보인다 — 주소로 넘어갔는지 본다(07-pitfalls 47)
   await user.waitForURL((u) => !u.pathname.includes('/password'), { timeout: 20_000 })
   return { ctx, user, groupId: group.id }

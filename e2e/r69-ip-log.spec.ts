@@ -51,10 +51,12 @@ test('차단 줄의 "로그인 이력 보기" → 그 IP 줄만 · 꼬리표의 
   await post(page, '/api/admin/users', {
     userId: granted.userId, groupIds: [], levels: { access_security: 1 }, ipRestricted: false, superadmin: false, reason: 'e2e R-69 접속 보안 조회만',
   }, 'PUT')
-  const other = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { origin: BASE } })
+  const themIp = `198.51.100.${200 + (Number(tag) % 40)}`
+  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 시험과 한 버킷을 나눠 429 를 받는다(R-81)
+  const other = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': themIp, origin: BASE } })
   const them = await other.newPage()
   const signIn = await other.request.post('/api/auth/sign-in/email', {
-    headers: { 'x-real-ip': `198.51.100.${200 + (Number(tag) % 40)}`, 'content-type': 'application/json' },
+    headers: { 'x-real-ip': themIp, 'content-type': 'application/json' },
     data: { email, password: granted.tempPassword },
   })
   expect(signIn.status()).toBe(200)
