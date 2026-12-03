@@ -2865,4 +2865,4 @@ R-66 차(13-159 ①)는 "~고릅니다 · ~적습니다" 꼴만 고쳤다. 04-ui
 - `modules/**/locales` · `core/locales` · `core/domain/change-words.ts`(시험 제외)에서 화면에 보이는 "거르기" 를 13-164 대로 바꾼다. 지금 열두 곳 남짓 — 예 `core/locales/ko.ts` `filterReset: '거르기 풀기'` · `filterFold: '거르기'`, `modules/lifecycle/locales/ko.ts` `attrEmptyClearBlocked` · `hidden`, `modules/ip-guard/locales/ko.ts` `logFilterLabel`, `modules/feedback/locales/ko.ts` `inboxFilterLabel`, `modules/cost/locales/ko.ts` `chipsLabel`, `core/domain/change-words.ts` `changes`. PR 에 바꾼 목록을 적는다.
 - 키 이름 · 코드 이름은 바꾸지 않는다. 시험의 기대 문구는 따라 바꾼다.
 - 가드 하나 — 화면 글자 파일(`locales/**` · `change-words.ts`)에 "거르기" 가 없다(`tests/arch` 의 다른 단어 가드와 같은 꼴).
-- screens 의 화면 글자(따옴표 안)는 기획이 13-164 로 따로 맞춘다 — 이 지적은 코드만.
+- screens 의 화면 글자(따옴표 안)는 기획이 13-164 로 따로 맞춘다 — 이 PR 에서 screens · design-system 의 "거르기 n" 을 "필터 n" 으로 맞췄다. 이 지적은 코드만.
