@@ -6,7 +6,8 @@ import { GradeTag } from '@/core/ui/grade-tag'
 import type { MoreItem } from '@/core/ui/more-menu'
 import { PageHead } from '@/core/ui/page-head'
 import { Panels, PanelTabs } from '@/core/ui/panels'
-import { countLeaveBlockingAssets, getPendingHolderRegrade, getPersonDetail, listJobRoleOptions, listOrgTree } from '../service'
+import { countLeaveBlockingAssets, getPendingHolderRegrade, getPersonDetail, listOrgTree } from '../service'
+import { listJobRoleNames } from '../reads'
 import type { OrgNodeDto, PersonDetailDto } from '../dto'
 import { ko } from '../locales/ko'
 import { PersonAction, RegradeLine, type PersonActionKind } from './person-action'
@@ -84,7 +85,8 @@ export default async function PersonDetailPage(props: {
   const [orgs, roles] = kind === 'edit'
     ? await Promise.all([
       listOrgTree(ctx).then((t) => flatOrgs(t)),
-      p.job !== undefined ? listJobRoleOptions(ctx) : Promise.resolve([]),
+      // 직무 이름만 — 직무 고르기는 `job_grade` 조회 없이도 쓴다(03-decisions 13-171 ①)
+      p.job !== undefined ? listJobRoleNames(ctx) : Promise.resolve([]),
     ])
     : [[], []]
 

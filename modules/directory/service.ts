@@ -58,7 +58,7 @@ function requireDeleteJobRole(ctx: Ctx) {
 
 /**
  * 직무 및 보안 등급 화면의 값(직무별 등급 · C · I · A 점수 · 물려받은 자산 수 · 기준 문구)은 `job_grade` 조회다(03-decisions
- * 13-171 ①). 없으면 화면 · api 모두 없는 것과 같다 — 직무 이름만 쓰는 자리는 `listJobRoleOptions` 로 읽는다.
+ * 13-171 ①). 없으면 화면 · api 모두 없는 것과 같다 — 직무 이름만 쓰는 자리는 `reads.ts` 의 `listJobRoleNames`(이름 · id, `directory` 조회)로 읽는다.
  */
 function requireReadJobGrade(ctx: Ctx) {
   if (!canReadJobGrade(ctx)) throw new NotFound()
@@ -735,15 +735,6 @@ export async function deleteOrg(ctx: Ctx, id: string): Promise<void> {
 }
 
 // ── 직무와 등급 ───────────────────────────────────────
-
-/**
- * 직무 **이름만** — 임직원 등록 · 수정의 직무 고르기와 임직원 목록의 직무 필터(03-decisions 13-171 ①). 등급 · 점수를 싣지 않으므로
- * 그 자리의 권한(`directory` 조회 — 전사 공개)을 따른다. 직무 칸이 보이는지는 부르는 쪽이 `person.job` 으로 가린다.
- */
-export async function listJobRoleOptions(ctx: Ctx): Promise<{ id: string; name: string }[]> {
-  requireRead(ctx)
-  return prisma.jobRole.findMany({ select: { id: true, name: true }, orderBy: [{ order: 'asc' }, { name: 'asc' }] })
-}
 
 /** 직무 및 보안 등급 화면의 표 — 등급 · 점수 · 물려받은 자산 수가 실린다. `job_grade` 조회(13-171 ①) */
 export async function listJobRoles(ctx: Ctx): Promise<JobRoleDto[]> {

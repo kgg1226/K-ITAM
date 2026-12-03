@@ -5,10 +5,9 @@ import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import {
-  createPerson, getCiaCriteria, getGradeImpact, getPendingRegrade, getPersonDetail, listJobRoleOptions, listJobRoles, updateCiaCriteria,
-  updatePerson,
+  createPerson, getCiaCriteria, getGradeImpact, getPendingRegrade, getPersonDetail, listJobRoles, updateCiaCriteria, updatePerson,
 } from '../service'
-import { listJobAssignedSince, listPersonJobLabels } from '../reads'
+import { listJobAssignedSince, listJobRoleNames, listPersonJobLabels } from '../reads'
 import { CRITERIA_MAX, DEFAULT_CRITERIA } from '../rules'
 import { ASSET_MANAGER, OLD_ADMIN, asCtx, asUser, withVisibility } from '@/tests/ctx'
 
@@ -125,7 +124,7 @@ describe('직무 및 보안 등급은 job_grade 조회부터(03-decisions 13-171
   it('직무 이름만 내는 목록은 그 자리 권한 그대로 — 일반 사용자도 읽고, 등급 · 점수 · 인원은 싣지 않는다', async () => {
     const b = await prisma.jobRole.create({ data: { name: '디자이너', order: 2 } })
     const a = await prisma.jobRole.create({ data: { name: '개발자', order: 1, ciaC: 3 } })
-    const got = await listJobRoleOptions(asUser('u-user'))
+    const got = await listJobRoleNames(asUser('u-user'))
     expect(got).toEqual([{ id: a.id, name: '개발자' }, { id: b.id, name: '디자이너' }])
   })
 })
