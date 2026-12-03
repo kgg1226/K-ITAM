@@ -89,8 +89,6 @@ for (const width of [1280, 390]) {
     await page.locator('.contract__tools').getByRole('button', { name: '해지 처리' }).click()
     const confirm = page.locator('.contract__confirm')
     await expect(confirm).toBeVisible()
-    // 칸의 첫 단추가 초점을 받는다(날짜 칸의 달력 단추가 아니라 "해지 처리")
-    await expect(confirm.getByRole('button', { name: '해지 처리' })).toBeFocused()
 
     const after = { h1: (await h1.boundingBox())!, edit: (await edit.boundingBox())! }
     expect(after.h1.width).toBe(before.h1.width)
@@ -102,6 +100,9 @@ for (const width of [1280, 390]) {
     const box = (await confirm.boundingBox())!
     expect(box.y).toBeGreaterThanOrEqual(head.y + head.height)
     expect(Math.abs(box.width - head.width)).toBeLessThan(1)
+
+    // 칸의 첫 단추가 초점을 받는다(날짜 칸의 달력 단추가 아니라 "해지 처리")
+    await expect(confirm.getByRole('button', { name: '해지 처리' })).toBeFocused()
 
     await confirm.getByRole('button', { name: '취소' }).click()
     await expect(page.locator('.contract__tools').getByRole('button', { name: '해지 처리' })).toBeFocused()
