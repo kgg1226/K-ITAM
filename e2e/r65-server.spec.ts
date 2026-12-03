@@ -93,7 +93,7 @@ test('다 · 카 — 겹친 시리얼은 이동 · 편집 둘을 묻고, 시리�
   const long = await page.request.post('/api/lifecycle/assets', { data: { ...blank, name: 'E2E 긴 시리얼', serial: 'S'.repeat(121) } })
   expect(long.status()).toBe(400)
   const msg = ((await long.json()) as { message: string }).message
-  expect(msg).toBe('시리얼 칸은 120자까지 적습니다.')
+  expect(msg).toBe('시리얼 칸은 120자까지 적으십시오.')
   expect(msg).not.toMatch(/serial/i)
 
   // 다 — 같은 시리얼로 저장

@@ -196,7 +196,7 @@ export async function createIpAllow(
   requireAdd(ctx)
   const cidr = normalizeCidr(input.cidr)
   if (!cidr) {
-    throw new Invalid(`IPv4 주소나 대역으로 적습니다. 예: 203.0.113.7 또는 203.0.113.0/24 — /${MIN_PREFIX} 보다 넓은 대역은 받지 않습니다.`)
+    throw new Invalid(`IPv4 주소나 대역으로 적으십시오. 예: 203.0.113.7 또는 203.0.113.0/24 — /${MIN_PREFIX} 보다 넓은 대역은 받지 않습니다.`)
   }
   const note = input.note?.trim() || null
   const id = await prisma.$transaction(async (tx) => {

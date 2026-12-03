@@ -9,6 +9,7 @@ import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { dayOf, dayToDate, kstToday } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
+import { changeEnumWord } from '@/core/domain/change-words'
 import { notify, resolveNotices } from '@/core/app/notify'
 import {
   DISPOSED_NAME, disposedEmail, lockLoginOfPerson, maskLoginOfEmail, unlockLoginOfPerson,
@@ -337,7 +338,8 @@ export async function changePersonStatus(
     await writeChangeLog(tx, ctx, {
       entity: 'person', entityId: input.id,
       type: input.status === 'LEFT' ? 'PERSON_LEFT' : 'PERSON_STATUS',
-      label: `${before.name} → ${input.status}`,
+      // 상태는 화면 말(13-159 ④) — 같은 줄 변경 내용이 쓰는 06-glossary "상태값" 표 하나
+      label: `${before.name} → ${changeEnumWord('person', 'status', input.status) ?? input.status}`,
       action: 'UPDATE', before, after,
     })
     // 조직장이 퇴사하면 조직장을 비운다 — 같은 트랜잭션(03-flows 18, 03-decisions 13-43). 휴직은 그대로 둔다
@@ -380,7 +382,7 @@ export async function revertPersonLeft(
     const after = await tx.person.findUniqueOrThrow({ where: { id: before.id } })
     await writeChangeLog(tx, ctx, {
       entity: 'person', entityId: before.id, type: 'PERSON_STATUS',
-      label: `${before.name} → ACTIVE (퇴사 되돌리기)`,
+      label: `${before.name} → ${changeEnumWord('person', 'status', 'ACTIVE')} (퇴사 되돌리기)`,
       action: 'UPDATE', before, after: { ...after, reason },
     })
   })
@@ -660,8 +662,8 @@ export async function updateOrg(
       await tx.$queryRaw`SELECT 1 FROM person WHERE id = ${input.headId}::uuid FOR UPDATE`
       const head = await tx.person.findUnique({ where: { id: input.headId }, select: { orgId: true, status: true } })
       if (!head) throw new NotFound(input.headId)
-      if (head.orgId !== input.id) throw new Conflict('조직장은 이 조직에 바로 속한 임직원 가운데 고릅니다.')
-      if (head.status !== 'ACTIVE') throw new Conflict('조직장은 재직 중인 임직원 가운데 고릅니다.')
+      if (head.orgId !== input.id) throw new Conflict('조직장은 이 조직에 바로 속한 임직원 가운데 고르십시오.')
+      if (head.status !== 'ACTIVE') throw new Conflict('조직장은 재직 중인 임직원 가운데 고르십시오.')
     }
 
     const { count } = await tx.org.updateMany({

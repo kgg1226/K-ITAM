@@ -119,7 +119,7 @@ describe('계약과 월 환산', () => {
     await expect(pay('2027-02')).rejects.toThrow('2027/02 은 이 계약의 기간이 아닙니다.')
     await pay('2026-01')
     await expect(pay('2026-01')).rejects.toThrow('2026/01 에는 이미 결제가 매여 있습니다.')
-    await expect(pay('2026-1')).rejects.toThrow("달은 '2026/03' 처럼 적습니다.")
+    await expect(pay('2026-1')).rejects.toThrow("달은 '2026/03' 처럼 적으십시오.")
   })
 
   it('결제가 붙은 달은 남고, 그 금액은 잔액에서 빠진다', async () => {
@@ -202,6 +202,30 @@ describe('계약과 월 환산', () => {
     const s = await getCostSummary(admin, { from: '2026-01', to: '2026-12' })
     expect(s.totalAccruedKrw).toBe('1200000')
     expect(s.totalOnetimeKrw).toBe('1200000')
+  })
+})
+
+describe('변경 이력의 대상 글 — 금액은 04-ui 금액 표기(03-decisions 13-159 ④)', () => {
+  const label = async (type: string, entityId: string) =>
+    (await prisma.changeLog.findFirstOrThrow({ where: { type, entityId }, orderBy: { at: 'desc' } })).label
+
+  it('계약을 만들고 고친 기록은 ₩ 와 천 단위 쉼표 — 외화는 그 통화 기호', async () => {
+    const c = await annual({ name: '예시 연간 계약', vendor: '예시 공급사', amount: '2400000' })
+    expect(await label('CONTRACT_CREATE', c.id)).toBe('예시 연간 계약 (₩2,400,000)')
+    await updateContract(admin, { id: c.id, version: 0, amount: '1200000' })
+    expect(await label('CONTRACT_UPDATE', c.id)).toBe('예시 연간 계약 (₩1,200,000)')
+    const f = await annual({ name: '예시 외화 계약', vendor: '예시 공급사', amount: '2700', currency: 'USD', fxRate: '1466.666667' })
+    expect(await label('CONTRACT_CREATE', f.id)).toBe('예시 외화 계약 ($2,700.00)')
+  })
+
+  it('결제 기록은 원화 금액 표기 — 환불은 부호를 기호 앞에', async () => {
+    const c = await annual({ name: '예시 연간 계약', vendor: '예시 공급사' })
+    const p = await createPayment(admin, {
+      contractId: c.id, paidAt: '2026-03-20',
+      amountForeign: null, currency: null, fxRate: null, fxSource: null,
+      amountKrw: '-360000', note: null, period: null,
+    })
+    expect(await label('PAYMENT_CREATE', p.id)).toBe('예시 연간 계약 2026-03-20 -₩360,000')
   })
 })
 

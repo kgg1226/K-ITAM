@@ -148,8 +148,10 @@ describe('권한 부여 — 로그인 계정 만들기와 임시 비밀번호(03
     const acc = await prisma.account.findFirstOrThrow({ where: { userId: out.userId, providerId: 'credential' } })
     expect(await verifyPassword({ hash: acc.password!, password: out.tempPassword! })).toBe(true)
     const log = await prisma.changeLog.findFirstOrThrow({ where: { type: 'USER_CREATE' } })
-    // 이름 · 이메일 · 비밀번호는 이력에 없다
-    expect(JSON.stringify(log)).not.toMatch(/@example\.com|가상 임직원/)
+    // 대상 글은 그 사람 이름이고 id 조각이 없다(03-decisions 13-159 ④). 이메일 · 비밀번호는 이력에 없다
+    expect(log.label).toBe('계정 만듦 — 권한 부여(가상 임직원)')
+    expect(log.label).not.toContain(out.userId.slice(0, 8))
+    expect(JSON.stringify(log)).not.toMatch(/@example\.com/)
     expect(JSON.stringify(log)).not.toContain(out.tempPassword!)
   })
 
@@ -167,7 +169,10 @@ describe('권한 부여 — 로그인 계정 만들기와 임시 비밀번호(03
     expect((await prisma.user.findUniqueOrThrow({ where: { id: A } })).mustChangePassword).toBe(true)
     const acc = await prisma.account.findFirstOrThrow({ where: { userId: A } })
     expect(await verifyPassword({ hash: acc.password!, password: tempPassword })).toBe(true)
-    expect(await prisma.changeLog.count({ where: { type: 'USER_PASSWORD_REISSUE', entityId: A } })).toBe(1)
+    const re = await prisma.changeLog.findFirstOrThrow({ where: { type: 'USER_PASSWORD_REISSUE', entityId: A } })
+    // 사람과 이어지지 않은 계정은 로그인 아이디(13-159 ④). 임시 비밀번호는 이력에 없다
+    expect(re.label).toBe(`임시 비밀번호 다시 발급(${A}@example.com)`)
+    expect(JSON.stringify(re)).not.toContain(tempPassword)
     await expect(reissuePassword(su, { userId: SU })).rejects.toThrow(Invalid)
   })
 })
@@ -190,6 +195,9 @@ describe('최고 관리자 지정 · 해제(03-decisions 8-2)', () => {
     // 사람과 이어지지 않은 최고 관리자(기본 계정)는 로그인이 막힌다 — 시드 계정도 이 줄에 든다
     expect(await prisma.loginLock.findUnique({ where: { userId: SU } })).toMatchObject({ reason: 'DEFAULT_ACCOUNT' })
     expect(await prisma.loginLock.count({ where: { userId: A } })).toBe(0)
+    // 사람과 이어지지 않은 계정의 대상 글은 로그인 아이디(03-decisions 13-159 ④) — id 조각이 없다
+    const lockLog = await prisma.changeLog.findFirstOrThrow({ where: { type: 'LOGIN_LOCK', entityId: SU } })
+    expect(lockLog.label).toBe(`로그인 막음 — 기본 계정(${SU}@example.com)`)
   })
 
   it('마지막 최고 관리자(기본 계정 제외)는 해제할 수 없다', async () => {

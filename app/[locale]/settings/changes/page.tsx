@@ -24,6 +24,7 @@ import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
 import { Icon } from '@/core/ui/nav-icon'
 import type { ChangeSummary } from '@/core/domain/change-diff'
+import { ListEmpty } from '@/core/ui/list-empty'
 
 // 영문 이벤트 코드는 화면에 보이지 않는다 — 작업명 · 대상 종류의 말은 06-glossary "변경 이력의 작업명" 한 곳(step-U U-12g,
 // tests/arch/change-words.test.ts). 대상 종류 버튼은 그 표의 종류 중 지금 기간으로 기록이 있는 것만 · 많은 순(리뷰 59,
@@ -144,8 +145,16 @@ export default async function ChangesPage(props: {
       {/* 작업 색 범례 — 묶음 다섯, 목록과 같은 꼬리표(그림 U6, 13-70) */}
       <WorkLegend />
 
+      {/*
+        거른 0건(대상 종류 · 대상 하나 · 기간)은 "조건에 맞는 기록이 없습니다" 와 거르기 풀기(리뷰 R-66 다).
+        기간 없이 센 전체가 0 일 때만 기록이 없다는 말 — 건수(counts)는 기간만 걸고 센다
+      */}
       {rows.length === 0 ? (
-        <p className="changes__empty">기간 안에 남은 변경이 없습니다. 기간을 넓혀 보세요.</p>
+        <ListEmpty
+          className="changes__empty" resetHref={base}
+          filtered={!(counts.total === 0 && !q.from && !q.to)}
+          empty="아직 변경 이력이 없습니다. 자산 · 사람 · 설정을 바꾸면 여기에 쌓입니다."
+        />
       ) : (
         // 좁은 화면에서는 이 칸 안에서만 가로로 민다 — 키보드로도 밀 수 있게 초점을 받고 이름을 단다(Modern Web Guidance responsive-table)
         <div className="changes__scroll" role="region" aria-label="변경 이력 목록" tabIndex={0}>

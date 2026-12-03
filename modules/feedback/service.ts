@@ -56,7 +56,7 @@ function within(label: string, v: string, max: number, required: boolean): strin
     if (required) throw new Invalid(`${label} 칸을 채워 주십시오.`)
     return null
   }
-  if (t.length > max) throw new Invalid(`${label} 칸은 ${countText(max)}자까지 적습니다.`)
+  if (t.length > max) throw new Invalid(`${label} 칸은 ${countText(max)}자까지 적으십시오.`)
   return t
 }
 
@@ -347,7 +347,7 @@ export async function updateFeedbackIssue(
     const repo = repoOf()
     if (!repo) throw new Invalid(noRepoMessage())
     const parsed = parseIssueUrl(input.issueUrl, repo)
-    if (!parsed) throw new Invalid(`이슈 주소는 https://github.com/${repo}/issues/<번호> 꼴로 붙여 넣습니다.`)
+    if (!parsed) throw new Invalid(`이슈 주소는 https://github.com/${repo}/issues/<번호> 꼴로 붙여 넣으십시오.`)
     url = parsed.url
   }
   if (url === b.issueUrl) throw new Invalid('바뀐 것이 없습니다.')

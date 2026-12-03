@@ -11,6 +11,7 @@ import { PageHead } from '@/core/ui/page-head'
 import { StatusFilter } from '@/core/ui/status-filter'
 import { SummaryBand, SummaryItem } from '@/core/ui/summary-band'
 import { FilterBar } from '@/core/ui/filter-bar'
+import { ListEmpty } from '@/core/ui/list-empty'
 import { countLoginFilters, countLoginWeek, listLoginLogs, LOG_LIMIT, LOGIN_FILTERS } from '../service'
 import type { LoginFilterDto, LoginTagDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -81,8 +82,9 @@ export default async function LoginLogPage(props: {
         />
       )} />
 
+      {/* 거른 0건은 "조건에 맞는 기록이 없습니다" 와 거르기 풀기, 기록이 하나도 없을 때만 "아직 …"(리뷰 R-66 다) */}
       {logs.length === 0 ? (
-        <p className="empty">{ko.logEmpty}</p>
+        <ListEmpty filtered={results.length > 0 && counts.all > 0} empty={ko.logEmpty} resetHref={base} />
       ) : (
         <div className="table-scroll" role="region" aria-label={ko.logTitle} tabIndex={0}>
           <table className="login-log__table">

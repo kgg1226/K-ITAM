@@ -8,7 +8,7 @@ export const GET = handler(async () => {
   return Response.json(await listExports(ctx))
 })
 
-const Create = z.object({ period: z.string().regex(/^\d{4}-\d{2}$/, '기간은 YYYY-MM 으로 적습니다.') })
+const Create = z.object({ period: z.string().regex(/^\d{4}-\d{2}$/, '기간은 YYYY-MM 으로 적으십시오.') })
 
 /** 수동 생성 — 아직 묶음이 없는 지난 달(03-flows 15). */
 export const POST = handler(async (req: Request) => {

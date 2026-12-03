@@ -48,6 +48,8 @@ export const ko = {
   accountHelp: '소프트웨어별 사용자 계정을 관리합니다. 퇴사자 계정을 우선 표시합니다.',
   accountHelpUser: '내게 할당된 계정입니다.',
   accountEmpty: '해당하는 계정이 없습니다.',
+  /** 거르기가 걸려 0건일 때(리뷰 R-66 다) — 소프트웨어 상세의 계정 목록과 같은 말 */
+  accountFilterEmpty: '조건에 맞는 계정이 없습니다.',
   colSoftware: '소프트웨어',
   noPlanOption: '플랜 없음',
   includeReleased: '해제된 계정 포함',

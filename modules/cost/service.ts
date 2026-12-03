@@ -397,7 +397,7 @@ function assertContract(input: {
   }
 
   if (!CURRENCY.test(input.currency)) {
-    throw new Invalid('통화는 USD 처럼 세 자리 대문자로 적습니다.')
+    throw new Invalid('통화는 USD 처럼 세 자리 대문자로 적으십시오.')
   }
   const n = Number(input.amount)
   if (!Number.isFinite(n) || n < 0) throw new Invalid('금액을 0 이상으로 적어야 합니다.')
@@ -489,7 +489,7 @@ export async function createContract(ctx: Ctx, input: ContractInput): Promise<{ 
     await rebuildAccruals(tx, row.id)
     await writeChangeLog(tx, ctx, {
       entity: 'contract', entityId: row.id, type: 'CONTRACT_CREATE',
-      label: `${row.name} (${row.amount} ${row.currency})`, action: 'CREATE', after: row,
+      label: `${row.name} (${amount(row.amount.toString(), row.currency)})`, action: 'CREATE', after: row,
     })
     return { id: row.id }
   })
@@ -607,7 +607,7 @@ export async function updateContract(
     const after = await tx.contract.findUnique({ where: { id: input.id } })
     await writeChangeLog(tx, ctx, {
       entity: 'contract', entityId: input.id, type: 'CONTRACT_UPDATE',
-      label: `${after!.name} (${after!.amount} ${after!.currency})`,
+      label: `${after!.name} (${amount(after!.amount.toString(), after!.currency)})`,
       action: 'UPDATE', before, after,
     })
   })
@@ -787,7 +787,7 @@ export type PaymentInput = {
 function assertPayment(input: PaymentInput) {
   if (!isRealDay(input.paidAt)) throw new Invalid('결제일이 올바른 날짜가 아닙니다.')
   if (input.period !== undefined && input.period !== null && !/^\d{4}-(0[1-9]|1[0-2])$/.test(input.period)) {
-    throw new Invalid("달은 '2026/03' 처럼 적습니다.")
+    throw new Invalid("달은 '2026/03' 처럼 적으십시오.")
   }
   const n = Number(input.amountKrw)
   if (!Number.isFinite(n)) throw new Invalid('원화 금액을 숫자로 적어야 합니다.')
@@ -798,7 +798,7 @@ function assertPayment(input: PaymentInput) {
       throw new Invalid('외화 금액을 적었으면 통화와 환율도 적어야 합니다.')
     }
     if (!CURRENCY.test(input.currency)) {
-      throw new Invalid('통화는 USD 처럼 세 자리 대문자로 적습니다.')
+      throw new Invalid('통화는 USD 처럼 세 자리 대문자로 적으십시오.')
     }
     const f = Number(input.amountForeign)
     if (!Number.isFinite(f) || Math.abs(f) >= MAX_MONEY) throw new Invalid('외화 금액이 올바르지 않습니다.')
@@ -867,7 +867,7 @@ export async function createPayment(ctx: Ctx, input: PaymentInput): Promise<{ id
 
     await writeChangeLog(tx, ctx, {
       entity: 'payment', entityId: row.id, type: 'PAYMENT_CREATE',
-      label: `${c.name} ${dayOf(row.paidAt)} ${row.amountKrw}`,
+      label: `${c.name} ${dayOf(row.paidAt)} ${won(row.amountKrw.toString())}`,
       action: 'CREATE', after: row,
     })
     return { id: row.id }
@@ -926,7 +926,7 @@ export async function updatePayment(
 
     await writeChangeLog(tx, ctx, {
       entity: 'payment', entityId: input.id, type: 'PAYMENT_UPDATE',
-      label: `${c.name} ${dayOf(after.paidAt)} ${after.amountKrw}`,
+      label: `${c.name} ${dayOf(after.paidAt)} ${won(after.amountKrw.toString())}`,
       action: 'UPDATE', before, after,
     })
   })
@@ -2127,12 +2127,12 @@ export async function updateAssetPurchase(ctx: Ctx, input: PurchaseWrite): Promi
   if (!canManageCost(ctx)) throw new Forbidden()
   const price = input.purchasePrice?.trim() || null
   if (price !== null && (!/^\d+$/.test(price) || Number(price) > MAX_MONEY)) {
-    throw new Invalid('구매가는 0 이상의 원 단위 정수로 적습니다.')
+    throw new Invalid('구매가는 0 이상의 원 단위 정수로 적으십시오.')
   }
   const day = input.purchasedAt?.trim() || null
-  if (day !== null && !isRealDay(day)) throw new Invalid('취득일은 YYYY-MM-DD 로 적습니다.')
+  if (day !== null && !isRealDay(day)) throw new Invalid('취득일은 YYYY-MM-DD 로 적으십시오.')
   if ((await oneTimeFor(a.id)).length > 0) {
-    throw new Conflict('구매 계약이 연동된 자산입니다. 구매가는 계약에서 고칩니다.')
+    throw new Conflict('구매 계약이 연동된 자산입니다. 구매가는 계약에서 고치십시오.')
   }
   await changePurchase(unitOfWork, {
     assetId: a.id, version: input.version, actorId: ctx.userId,

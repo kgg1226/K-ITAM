@@ -67,7 +67,7 @@ afterAll(async () => {
 })
 
 describe('퇴사 처리 때 같은 이메일의 로그인 계정을 막는다(F-1)', () => {
-  it('막음 한 줄 · 세션 모두 끊김 · 이력 LOGIN_LOCK — 이름 · 이메일은 이력에 없다', async () => {
+  it('막음 한 줄 · 세션 모두 끊김 · 이력 LOGIN_LOCK — 대상 글은 그 사람 이름, 이메일 · id 조각은 이력에 없다', async () => {
     const p = await person('홍길동', `${tag}-hong@k-itam.local`)
     await login(uid('hong'), `${tag}-HONG@k-itam.local`) // 대소문자가 달라도 같은 계정이다
     await leave(p.id)
@@ -77,7 +77,8 @@ describe('퇴사 처리 때 같은 이메일의 로그인 계정을 막는다(F-
     expect(await prisma.session.count({ where: { userId: uid('hong') } })).toBe(0)
     const log = await prisma.changeLog.findFirstOrThrow({ where: { type: 'LOGIN_LOCK' } })
     expect(log.entityId).toBe(uid('hong'))
-    expect(JSON.stringify(log)).not.toContain('홍길동')
+    // 로그인 계정은 그 사람 이름으로 적는다(03-decisions 13-159 ④)
+    expect(log.label).toBe('로그인 막음 — 퇴사 처리(홍길동)')
     expect(JSON.stringify(log).toLowerCase()).not.toContain(`${tag}-hong@`)
   })
 
@@ -159,12 +160,12 @@ describe('퇴사 되돌리기 — 파기 전에만, 시스템 운영자만(R-23)
 
     const st = await prisma.changeLog.findMany({ where: { entityId: p.id, type: 'PERSON_STATUS' } })
     expect(st).toHaveLength(1)
-    expect(st[0]!.label).toContain('퇴사 되돌리기')
+    expect(st[0]!.label).toBe('나복귀 → 재직 (퇴사 되돌리기)')
     expect((st[0]!.after as { reason?: string; status?: string })).toMatchObject({ reason: '다시 입사했다', status: 'ACTIVE' })
     const un = await prisma.changeLog.findMany({ where: { type: 'LOGIN_UNLOCK' } })
     expect(un.map((l) => [l.entityId, l.actorId])).toEqual([[uid('back'), OP]])
     expect(JSON.stringify(un[0]).toLowerCase()).not.toContain(`${tag}-back@`)
-    expect(JSON.stringify(un[0])).not.toContain('나복귀')
+    expect(un[0]!.label).toBe('로그인 막음 풀림 — 퇴사 되돌리기(나복귀)')
 
     // 실제 로그인 요청(lib/auth)으로 들어간다
     const { auth } = await import('@/lib/auth')
@@ -359,10 +360,11 @@ describe('비밀번호 비상 명령 — 서버에서 임시 비밀번호(R-22)'
     const logs = await prisma.changeLog.findMany({ where: { type: 'PASSWORD_RESET' } })
     expect(logs).toHaveLength(1)
     expect([logs[0]!.actorId, logs[0]!.source, logs[0]!.entityId]).toEqual([null, 'system', uid('boss')])
-    expect(logs[0]!.label).toContain('서버 명령')
-    // 비밀번호 · 해시 · 이메일이 이력에 없다
+    // 사람과 이어지지 않은 계정은 로그인 아이디로 적는다(03-decisions 13-159 ④) — id 조각은 없다
+    expect(logs[0]!.label).toBe(`임시 비밀번호 발급 — 서버 명령(${tag}-boss@k-itam.local)`)
+    // 비밀번호 · 해시는 이력에 없다
     const text = JSON.stringify(logs[0])
-    for (const secret of [r.password, hash, `${tag}-boss@`]) expect(text.toLowerCase()).not.toContain(secret.toLowerCase())
+    for (const secret of [r.password, hash]) expect(text).not.toContain(secret)
   })
 
   it('없는 계정 · 막힌 계정 · 비밀번호 없는 계정은 아무것도 바꾸지 않는다', async () => {

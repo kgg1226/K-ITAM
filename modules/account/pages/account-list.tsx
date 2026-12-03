@@ -15,6 +15,7 @@ import { ko } from '../locales/ko'
 import { AccountRows } from './account-rows'
 import { AssignNew } from './assign-new'
 import { accountListHref } from '@/core/ui/links'
+import { ListEmpty } from '@/core/ui/list-empty'
 
 const STATUSES: AccountStatus[] = ['ACTIVE', 'SUSPENDED', 'RELEASED']
 /** 계정 상태의 기본 — 활성 · 비활성(해제됨 제외). 다 풀면 `ALL`(전체, 해제됨 포함)을 적는다(예전 주소와 같다) */
@@ -193,8 +194,16 @@ export default async function AccountListPage(props: {
 
       {sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}
 
+      {/*
+        거른 0건은 "조건에 맞는 계정이 없습니다" 와 거르기 풀기(리뷰 R-66 다) — 기본(활성 · 비활성 · 확인 필요)도 거르기다.
+        모두 푼 목록(상태 전체 · 보기 전체 · 소프트웨어 · 사용자 없음)이 비었을 때만 지금 문구
+      */}
       {rows.length === 0 ? (
-        <p className="empty">{ko.accountEmpty}</p>
+        <ListEmpty
+          filtered={!(statuses.length === STATUSES.length && views.length === 0 && softwareIds.length === 0 && !personId)}
+          empty={ko.accountEmpty} filteredText={ko.accountFilterEmpty}
+          resetHref={`${listPath}?${appendKeep(new URLSearchParams(), { status: ['ALL'], view: all ? 'all' : undefined })}`}
+        />
       ) : (
         // 조회 전용(S-6) — 플랜 · 관리자 · 좌석 · 상태는 소프트웨어 상세의 같은 표에서 바꾼다. 행 끝 · 체크칸은 처리할 줄에만(13-47)
         <AccountRows readOnly rows={rows} plans={plans} canWrite={canWrite} showPerson={all} />

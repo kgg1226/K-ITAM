@@ -35,6 +35,23 @@ async function loginOfEmail(tx: Tx, email: string) {
 }
 
 /**
+ * 변경 이력 대상 글에 적는 로그인 계정의 말(03-decisions 13-159 ④) — 이어진 임직원의 이름, 없으면 로그인 아이디(로그인에 쓰는 이메일).
+ * 내부 id 조각은 쓰지 않는다. 이어진 사람은 `personId` 로, 없으면 같은 이메일의 사람으로 찾는다(`loginOfEmail` 과 같은 규칙).
+ * 파기한 대상(계정 가림)은 이 함수를 쓰지 않는다 — 가릴 것이 이름이라 id 앞 여덟 자리로 둔다.
+ *
+ * 이름은 변경 이력 화면(`change_log` 조회 권한자)에 보이고, 내보내기에서 가림을 켜면 대상 칸째 빠진다(13-31) — 사람 대상 줄과 같다.
+ * 파기 뒤에도 이미 적은 이름은 남고 3년 정리로 사라진다(03-flows 18).
+ */
+export async function loginWordOf(tx: Tx, userId: string): Promise<string> {
+  const u = await tx.user.findUnique({ where: { id: userId }, select: { email: true, personId: true } })
+  if (!u) return userId.slice(0, 8)
+  const p = u.personId
+    ? await tx.person.findUnique({ where: { id: u.personId }, select: { name: true } })
+    : await tx.person.findFirst({ where: { email: { equals: u.email.trim(), mode: 'insensitive' } }, select: { name: true } })
+  return p?.name ?? u.email
+}
+
+/**
  * 퇴사 처리 때 그 사람의 로그인 계정을 막는다 — `login_lock` 한 줄, 세션 모두 끊기, 이력 `LOGIN_LOCK`.
  * 같은 이메일의 계정이 없으면 막을 것이 없다.
  *
@@ -67,10 +84,10 @@ export async function lockLoginOfPerson(
     update: {},
   })
   const ended = await tx.session.deleteMany({ where: { userId: login.id } })
-  // 이름 · 이메일을 적지 않는다 — 계정 id 앞 8자만.
+  // 대상 글은 그 사람 이름(13-159 ④). 이메일은 적지 않는다
   await writeChangeLog(tx, ctx, {
     entity: 'user', entityId: login.id, type: 'LOGIN_LOCK',
-    label: `로그인 막음 — 퇴사 처리(계정 ${login.id.slice(0, 8)})`,
+    label: `로그인 막음 — 퇴사 처리(${await loginWordOf(tx, login.id)})`,
     action: 'UPDATE', before: null, after: { reason: 'PERSON_LEFT', sessionsEnded: ended.count },
   })
   return { lockedUserId: login.id }
@@ -89,10 +106,10 @@ export async function unlockLoginOfPerson(
   if (!login) return { unlockedUserId: null }
   const { count } = await tx.loginLock.deleteMany({ where: { userId: login.id } })
   if (count === 0) return { unlockedUserId: null }
-  // 이름 · 이메일을 적지 않는다 — 계정 id 앞 8자만.
+  // 대상 글은 그 사람 이름(13-159 ④). 이메일은 적지 않는다
   await writeChangeLog(tx, ctx, {
     entity: 'user', entityId: login.id, type: 'LOGIN_UNLOCK',
-    label: `로그인 막음 풀림 — 퇴사 되돌리기(계정 ${login.id.slice(0, 8)})`,
+    label: `로그인 막음 풀림 — 퇴사 되돌리기(${await loginWordOf(tx, login.id)})`,
     action: 'UPDATE', before: { reason: 'PERSON_LEFT' }, after: null,
   })
   return { unlockedUserId: login.id }
@@ -107,6 +124,7 @@ export async function maskLoginOfEmail(tx: Tx, ctx: Ctx, email: string): Promise
   if (!login) return { maskedUserId: null }
   await tx.user.update({ where: { id: login.id }, data: { name: DISPOSED_NAME, email: disposedEmail(login.id) } })
   await tx.session.deleteMany({ where: { userId: login.id } })
+  // 파기 — 가릴 것이 이름이라 id 앞 여덟 자리로 둔다(13-159 ④ 의 예외)
   await writeChangeLog(tx, ctx, {
     entity: 'user', entityId: login.id, type: 'LOGIN_MASK',
     label: `계정 가림 — 파기(계정 ${login.id.slice(0, 8)})`,

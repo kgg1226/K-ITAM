@@ -136,8 +136,9 @@ describe('⑤ 시드를 두 번 돌려도 시연 계정은 하나 — 비밀번�
     expect(logs.map((l) => [l.type, l.source, l.actorId])).toEqual([
       ['USER_CREATE', 'seed', null], ['PASSWORD_RESET', 'seed', null], ['LOGIN_UNLOCK', 'seed', null], ['BLOCK_RELEASE', 'seed', null],
     ])
-    // 이력에 이메일 · 비밀번호가 없다
+    // 이력에 이메일 · 비밀번호가 없다. 대상 글에 계정 id 조각도 없다(03-decisions 13-159 ④)
     expect(JSON.stringify(logs)).not.toContain(DEMO_EMAIL)
+    expect(logs.map((l) => l.label).join(' ')).not.toContain(u.id.slice(0, 8))
     expect(JSON.stringify(logs.map((l) => [l.label, l.before, l.after]))).not.toContain(SHORT)
     await prisma.changeLog.deleteMany({ where: { entityId: block.id } })
   })

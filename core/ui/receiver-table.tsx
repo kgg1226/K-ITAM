@@ -34,7 +34,7 @@ export function ReceiverTable({ rows, editable, slackBox }: { rows: ReceiverRowD
                     )}
                     {r.managerFirst && <p className="form-help receivers__note">{t.managerFirst}</p>}
                   </td>
-                  <td>{r.slack ? t.slackSendOn : '—'}</td>
+                  <td>{r.slack ? t.slackSendOn : t.slackSendOff}</td>
                 </tr>
               ))}
             </tbody>

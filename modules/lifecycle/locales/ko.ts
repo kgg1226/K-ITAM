@@ -116,7 +116,7 @@ export const ko = {
   disposeReasonHint: '예: 노후로 수리 불가 · 업체 회수',
   disposeNoMismatch: '자산번호가 맞지 않습니다.',
   disposeSerialMismatch: '시리얼이 맞지 않습니다.',
-  disposeReasonMissing: '폐기 사유를 적습니다.',
+  disposeReasonMissing: '폐기 사유를 적으십시오.',
   disposeReasonTooLong: (max: number) => `폐기 사유는 ${max}자까지입니다.`,
   // 폐기 목록(03-flows "폐기 확인과 폐기 목록" · R-35)
   disposedTitle: '폐기',

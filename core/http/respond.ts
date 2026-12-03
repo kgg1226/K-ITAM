@@ -66,7 +66,7 @@ export function toResponse(e: unknown): Response {
  * 어느 칸이 왜 틀렸는지 적는다. 값이 아니라 칸 이름만 쓰므로 개인정보가 섞이지 않는다.
  *
  * 스키마에 적은 문구를 먼저 쓴다. 그것이 무엇이 틀렸는지 말해 준다 —
- * "원화 금액은 정수로 적습니다" 가 "원화 금액 칸의 값이 올바르지 않습니다" 보다 낫다.
+ * "원화 금액은 정수로 적으십시오" 가 "원화 금액 칸의 값이 올바르지 않습니다" 보다 낫다.
  *
  * zod 의 기본 메시지는 영문이라 사용자에게 보여줄 수 없다. 한글이 섞였는지로 가른다 —
  * 이 시스템의 사용자 문구는 전부 한국어이므로 그것으로 충분하다.
@@ -82,7 +82,7 @@ function zodMessage(e: ZodError): string {
   const key = first.path.findLast((p): p is string => typeof p === 'string')
   const word = key !== undefined && Object.hasOwn(CHANGE_FIELD_WORDS, key) ? CHANGE_FIELD_WORDS[key]! : null
   if (!word) return '입력이 올바르지 않습니다.'
-  if (first.code === 'too_big' && first.origin === 'string') return `${word} 칸은 ${first.maximum}자까지 적습니다.`
+  if (first.code === 'too_big' && first.origin === 'string') return `${word} 칸은 ${first.maximum}자까지 적으십시오.`
   if (first.code === 'too_small' && first.origin === 'string' && first.minimum === 1) return `${word} 칸을 채워야 합니다.`
   return `${word} 칸의 값이 올바르지 않습니다.`
 }
