@@ -1594,6 +1594,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 /* 대상 이름은 낱말 안에서 끊지 않는다(design-system 낱말 줄바꿈, 리뷰 R-86 다 — "예시 협 / 업 도구" 가 되지 않게).
    띄어쓰기 없는 아주 긴 이름만 칸 안에서 접는다 */
 .contract-form__sw .inline-check { word-break: keep-all; overflow-wrap: anywhere; min-width: 0; }
+/* 플랜 고르기 칸은 제 내용 폭 — 폼 공통 `width: 100%` 를 따르면 묶음 폭을 다 가져가 옆 이름이 최소 폭으로 접힌다(R-86 다) */
+.contract-form__sw select { width: auto; max-width: 100%; flex: none; }
 /* 할당 묶음의 검색 · 전체 선택 · 전체 해제(04-usage-feedback 15). */
 .assign__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
 .assign__tools input[type="search"] { min-width: 12rem; }
