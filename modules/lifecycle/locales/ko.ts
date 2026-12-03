@@ -173,6 +173,8 @@ export const ko = {
   // 임직원 상세의 보유 자산 조각(screens.md "임직원 상세", 단계 U-8)
   personAssetsTitle: '보유 자산',
   personAssetsCount: (n: number) => `${n}개`,
+  // 퇴사 정리 상자의 회수할 자산(screens "임직원 상세", 03-decisions 13-161 · 리뷰 R-68) — 줄의 단추는 `action.RETURN`("회수 접수")
+  leaveAssetsTitle: '회수할 자산',
   personAssetsEmpty: '쓰고 있는 자산이 없습니다.',
   personAssetsNo: '자산번호',
   personAssetsName: '이름',

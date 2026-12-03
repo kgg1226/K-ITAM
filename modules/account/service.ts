@@ -24,13 +24,13 @@ import {
   listPersonJobs, listPersonNames, sameNameSubs } from '@/modules/directory/reads'
 import {
   SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, accountPool, assignChoicesOf, filterSoftwareAccounts, grantBasisOf, jobDefaultSince, pickAccountChip,
-  JOB_DEFAULT_MAX_ITEMS, type JobDefaultItem,
+  JOB_DEFAULT_MAX_ITEMS, leaveAccountsOf, leaveSharedOf, type JobDefaultItem,
 } from './rules'
 import { pageRange } from '@/core/domain/page-range'
 import { personSubText, withPersonSub } from '@/core/domain/person-sub'
 import type {
   AccessRecordDto, AccountDto, AccountExportRowDto, AccountRequestKind, AccountRequestStatus, AccountStatus, AssignChoicesDto, AssignResultDto,
-  JobDefaultChoiceDto, JobDefaultRequestsDto, JobDefaultsDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PersonLicensesDto, PlanDto, ReclaimRowDto,
+  JobDefaultChoiceDto, JobDefaultRequestsDto, JobDefaultsDto, LeaveAccountsDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PersonLicensesDto, PlanDto, ReclaimRowDto,
   RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareAccountPageDto, SoftwareDto, SoftwareType, PlanCostBasisDto, PlanMonthBasisDto,
 } from './dto'
 import { fields, managerFilterOf } from './visibility'
@@ -2413,6 +2413,59 @@ async function visiblePersonLicenses(ctx: Ctx, personId: string) {
   const rows = accounts.filter((a) => visible(a.software))
   const waiting = waitingRows.filter((r) => visible(r.software))
   return !seeAll && rows.length === 0 && waiting.length === 0 ? null : { accounts, rows, waiting }
+}
+
+/**
+ * 퇴사 정리 상자의 "해제할 계정 n" · "맡은 것 n"(조각 `person.leave`, screens "임직원 상세", 03-decisions 13-161 · 리뷰 R-68).
+ * - 해제할 계정 — 라이선스 탭과 **같은 판정**(`visiblePersonLicenses` — 라이선스 사용자 이름 `software.holder`)으로 본 계정 가운데 해제 전(비활성 포함).
+ *   해제는 계정 관리 · 라이선스 탭과 같은 api(`DELETE /api/account/accounts/{id}`)이고 그 판정(`canManageAccountOf`)을 싣는다.
+ * - 맡은 것 — 관리 책임자인 소프트웨어(관리 책임자 이름 `software.manager` 가 보일 때 — 임직원 상세의 "관리하는 소프트웨어 n개" 와 같다) ·
+ *   책임자인 공용 계정(모든 계정을 보는 사람(`software` 조회) · 본인 — 공용 계정 화면과 같다). "인수자 지정" 은 관리 책임자 지정 api 그대로
+ *   (최고 관리자, 이관 대기에 넣는다 — 받는 사람이 확인해야 맡는다). 새 권한은 없다.
+ * 보일 것이 하나도 없으면 `null`(조각째 없다).
+ */
+export async function getLeaveAccounts(ctx: Ctx, personId: string): Promise<LeaveAccountsDto | null> {
+  const seePlan = canSeeField(ctx, fields.plan)
+  const seeManager = canSeeField(ctx, fields.manager, { managerId: personId })
+  const seeShared = canReadAllAccounts(ctx) || ctx.personId === personId
+  const [seen, software, shared] = await Promise.all([
+    visiblePersonLicenses(ctx, personId),
+    seeManager
+      ? prisma.software.findMany({
+        where: { managerId: personId },
+        select: { id: true, name: true, managerPending: { select: { name: true } } },
+        orderBy: { name: 'asc' },
+      })
+      : Promise.resolve([]),
+    seeShared
+      ? prisma.softwareAccount.findMany({
+        where: { isShared: true, sharedAccountResponsibleId: personId, status: { not: 'RELEASED' } },
+        select: { id: true, isShared: true, status: true, software: { select: { name: true } }, sharedAccountResponsiblePending: { select: { name: true } } },
+        orderBy: { software: { name: 'asc' } },
+      })
+      : Promise.resolve([]),
+  ])
+  const accounts = seen === null ? [] : leaveAccountsOf(seen.rows)
+  const handovers: LeaveAccountsDto['handovers'] = [
+    ...software.map((s) => ({ kind: 'software' as const, id: s.id, label: s.name, ...(s.managerPending ? { pendingName: s.managerPending.name } : {}) })),
+    ...leaveSharedOf(shared).map((a) => ({
+      kind: 'shared' as const, id: a.id, label: sharedLabel(a),
+      ...(a.sharedAccountResponsiblePending ? { pendingName: a.sharedAccountResponsiblePending.name } : {}),
+    })),
+  ]
+  if (accounts.length === 0 && handovers.length === 0) return null
+  return {
+    accounts: accounts.map((a) => ({
+      id: a.id, version: a.version, softwareId: a.softwareId, softwareName: a.software.name,
+      ...(seePlan ? { planName: shownPlanName(a.plan) } : {}),
+      suspended: a.status === 'SUSPENDED',
+      canRelease: canManageAccountOf(ctx, a.software),
+    })),
+    handovers,
+    candidates: handovers.length > 0 && canAssignManager(ctx)
+      ? (await listManagerCandidates(ctx)).filter((c) => c.id !== personId)
+      : null,
+  }
 }
 
 /** 임직원 상세 탭 "계정 · 라이선스 n" 의 건수 — 보유 계정 줄 수(03-decisions 13-22). 조각과 같은 판정, 조각이 없을 사람에게는 `null` */

@@ -6,6 +6,7 @@ import {
   canDeleteJobRole, canDeleteOrg, canManageDirectory, canManageJobGrade, canMarkPersonLeft, canReadDirectory, canSeeField,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
+import { LEAVE_BLOCKING_STATUSES } from '@/core/domain/asset/rules'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { dayOf, dayToDate, kstToday } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
@@ -293,6 +294,23 @@ export async function regradeHolderRemaining(
  * 상태 변경. 퇴사는 시스템 운영자만 하고, 회수 접수하지 않은 자산(사용 중 · 수리 중)이 남아 있으면 막는다(03-decisions 13-155).
  * 퇴사로 바꿀 때 보유기간을 함께 정한다 — docs/screens.md.
  */
+/** 퇴사를 막는 자산 — 사용자의 자산 가운데 회수 접수하지 않은 것(03-decisions 13-155) */
+const LEAVE_BLOCKING_ASSETS = { opStatus: { in: [...LEAVE_BLOCKING_STATUSES] } } satisfies Prisma.AssetWhereInput
+
+/**
+ * 퇴사 정리 상자의 "퇴사 확정" 을 켤지(03-decisions 13-161 · 리뷰 R-68) — 퇴사를 막는 자산의 수. 퇴사 처리(`changePersonStatus`)와
+ * **같은 셈**이다. 상자는 막는 것을 바꾸지 않는다 — 단추가 켜져도 서버가 퇴사 처리 때 다시 센다. 퇴사 처리를 할 수 있는 사람만 읽는다.
+ */
+export async function countLeaveBlockingAssets(ctx: Ctx, personId: string): Promise<number> {
+  if (!canMarkPersonLeft(ctx)) throw new Forbidden()
+  // 퇴사 처리와 같은 길 — 사람 줄의 관계 수(`_count.assets`)로 센다. 자산 표(lifecycle 소유)를 직접 읽지 않는다(tests/arch/layer)
+  const p = await prisma.person.findUnique({
+    where: { id: personId }, select: { _count: { select: { assets: { where: LEAVE_BLOCKING_ASSETS } } } },
+  })
+  if (!p) throw new NotFound(personId)
+  return p._count.assets
+}
+
 export async function changePersonStatus(
   ctx: Ctx,
   input: { id: string; version: number; status: PersonStatus; retainUntil?: string },
@@ -307,8 +325,9 @@ export async function changePersonStatus(
     const before = await tx.person.findUnique({
       where: { id: input.id },
       // 퇴사를 막는 셈은 사용 중 · 수리 중만(03-decisions 13-155, 리뷰 R-65 바) — 회수 접수한 자산(초기화 필요)은 받은 기기다.
-      // 사용자 · 등급은 초기화 완료까지 남아(03-flows 6) 그 기기를 찾을 실마리가 끊기지 않는다. 목록의 보유 자산 수(폐기 제외)와는 다른 셈이다
-      include: { _count: { select: { assets: { where: { opStatus: { in: ['IN_USE', 'REPAIR'] } } } } } },
+      // 사용자 · 등급은 초기화 완료까지 남아(03-flows 6) 그 기기를 찾을 실마리가 끊기지 않는다. 목록의 보유 자산 수(폐기 제외)와는 다른 셈이다.
+      // 퇴사 정리 상자의 "회수할 자산"(리뷰 R-68)과 같은 목록(`LEAVE_BLOCKING_STATUSES`)이다
+      include: { _count: { select: { assets: { where: LEAVE_BLOCKING_ASSETS } } } },
     })
     if (!before) throw new NotFound(input.id)
 

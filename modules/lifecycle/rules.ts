@@ -1,5 +1,5 @@
 // 순수 함수만 둔다. 상태 전이 자체는 core/domain/asset/rules.ts 가 정본이다.
-import { ACTION_FROM, type OpAction } from '@/core/domain/asset/rules'
+import { ACTION_FROM, blocksLeave, type OpAction } from '@/core/domain/asset/rules'
 import { DAY_RE, daysBetween, kstToday } from '@/core/domain/day'
 import type { AssetDetailDto, IncidentStatus, OpStatus } from './dto'
 import { ko } from './locales/ko'
@@ -99,4 +99,23 @@ export function ciaSourceText(a: Pick<AssetDetailDto, 'ciaSource' | 'ciaFrom'>):
   if (a.ciaSource === 'MANUAL') return ko.ciaSource.MANUAL!
   if (!a.ciaFrom) return ko.ciaStock
   return a.ciaFrom.jobName ? ko.ciaFromJob(a.ciaFrom.jobName) : ko.ciaSource.INHERITED!
+}
+
+/**
+ * 퇴사 정리 상자의 "회수 접수" 한 줄이 보낼 동작(03-decisions 13-161 · 리뷰 R-68). 자산 상세 · 목록과 같은 요청이다(`action-send.ts`).
+ * 사용 중이면 회수 접수(`RETURN`), 수리 중이면 수리 완료 · 회수(`REPAIR_OUT` → 초기화 필요) — 수리 중인 자산은 회수 접수(`RETURN`)를
+ * 받지 않으므로(core `ACTION_FROM`) 전이표의 "수리 완료 · 회수" 칸을 탄다(03-flows "운영 상태 전이표"). 둘 다 퇴사를 막지 않는 상태가 된다.
+ */
+export type LeaveAssetSend = { action: 'RETURN' } | { action: 'REPAIR_OUT'; repairTo: 'WIPE_REQUIRED' }
+
+/**
+ * 사용자의 자산 가운데 **퇴사를 막는 것**과 그 줄의 동작(13-155 · 13-161). 회수 접수한 자산(초기화 필요) · 재고 · 폐기는 빠진다.
+ * 막는 상태는 core 의 목록 하나(`LEAVE_BLOCKING_STATUSES`)다 — 퇴사 처리(directory)가 세는 것과 같다.
+ */
+export function leaveAssetsOf<T extends { opStatus: OpStatus }>(rows: readonly T[]): (T & { send: LeaveAssetSend })[] {
+  return rows.flatMap((r) => {
+    if (!blocksLeave(r.opStatus)) return []
+    const send: LeaveAssetSend = r.opStatus === 'REPAIR' ? { action: 'REPAIR_OUT', repairTo: 'WIPE_REQUIRED' } : { action: 'RETURN' }
+    return [{ ...r, send }]
+  })
 }

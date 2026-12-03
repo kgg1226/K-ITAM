@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ACTION_FROM } from '@/core/domain/asset/rules'
-import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, isHeld, topGroups } from './rules'
+import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, isHeld, leaveAssetsOf, topGroups } from './rules'
 
 // 한국 시각으로 11월 5일 오후 6시. UTC 로 세면 아직 11월 5일 오전이다.
 const today = new Date('2026-11-05T09:00:00Z')
@@ -137,5 +137,29 @@ describe('하드웨어 자산 카드 — 대분류별 대수 앞 셋 + 기타(03
       top: [{ name: '노트북', count: 5 }, { name: '모니터', count: 5 }], rest: 0,
     })
     expect(topGroups([])).toEqual({ top: [], rest: 0 })
+  })
+})
+
+describe('퇴사 정리 상자의 회수할 자산(03-decisions 13-161 · 리뷰 R-68)', () => {
+  const rows = [
+    { id: 'use', opStatus: 'IN_USE' as const },
+    { id: 'repair', opStatus: 'REPAIR' as const },
+    { id: 'wipe', opStatus: 'WIPE_REQUIRED' as const },
+    { id: 'stock', opStatus: 'IN_STOCK' as const },
+    { id: 'gone', opStatus: 'DISPOSED' as const },
+  ]
+
+  it('퇴사를 막는 것(사용 중 · 수리 중)만 남고, 회수 접수한 자산(초기화 필요) · 재고 · 폐기는 빠진다(13-155)', () => {
+    expect(leaveAssetsOf(rows).map((r) => r.id)).toEqual(['use', 'repair'])
+    expect(leaveAssetsOf([])).toEqual([])
+  })
+
+  it('"회수 접수" 가 보낼 동작 — 사용 중은 회수 접수, 수리 중은 수리 완료 · 회수(초기화 필요로) — 둘 다 전이표가 받는 동작이다', () => {
+    const [use, repair] = leaveAssetsOf(rows)
+    expect(use!.send).toEqual({ action: 'RETURN' })
+    expect(repair!.send).toEqual({ action: 'REPAIR_OUT', repairTo: 'WIPE_REQUIRED' })
+    expect(ACTION_FROM.RETURN).toContain('IN_USE')
+    expect(ACTION_FROM.RETURN).not.toContain('REPAIR')
+    expect(ACTION_FROM.REPAIR_OUT).toContain('REPAIR')
   })
 })

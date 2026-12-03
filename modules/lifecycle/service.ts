@@ -30,9 +30,9 @@ import {
 import {
   actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgSubtreeIds, listPersonJobs, sameNameSubs } from '@/modules/directory/reads'
 import type {
-  AssetDetailDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, ManagerCandidateDto, OpStatus, PersonAssetDto,
+  AssetDetailDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
 } from './dto'
-import { actionsFor, daysUntil, disposeMismatch, topGroups } from './rules'
+import { actionsFor, daysUntil, disposeMismatch, leaveAssetsOf, topGroups } from './rules'
 import { pageRange, sizeParam } from '@/core/domain/page-range'
 import type { FilterOp } from '@/core/domain/multi-filter'
 import { MANAGER_INCLUDE, fields, holderOf, managerOf, pickName } from './visibility'
@@ -1257,7 +1257,7 @@ async function visiblePersonAssets(ctx: Ctx, personId: string) {
   const seeAll = canSeeField(ctx, fields.holder, { holderId: personId })
   const assets = await prisma.asset.findMany({
     where: { holderId: personId, opStatus: { not: 'DISPOSED' } },
-    select: { id: true, assetNo: true, name: true, managerId: true },
+    select: { id: true, assetNo: true, name: true, managerId: true, opStatus: true },
     orderBy: { assetNo: 'asc' },
     take: 500,
   })
@@ -1290,6 +1290,20 @@ export async function listClassAssets(ctx: Ctx, classId: string): Promise<ClassA
 }
 
 /** 임직원 상세 탭 "보유 자산 n" 의 건수(03-decisions 13-22). 조각과 같은 판정 — 조각이 그려지지 않을 사람에게는 `null` */
+/**
+ * 퇴사 정리 상자의 "회수할 자산"(조각 `person.leave`, screens "임직원 상세", 03-decisions 13-161 · 리뷰 R-68). 그 사람이 사용자인 자산 가운데
+ * **퇴사를 막는 것**(사용 중 · 수리 중, 13-155)만 — 보유 자산 탭과 같은 조회 권한 · 정보 공개 범위(`asset.holder`)를 지난다. 줄의 "회수 접수" 는
+ * 그 자산을 회수할 수 있을 때만 싣는다(`canWriteAsset` — api 가 같은 판정을 다시 한다). 보일 것이 없으면 `null`(조각째 없다).
+ */
+export async function listLeaveAssets(ctx: Ctx, personId: string): Promise<LeaveAssetDto[] | null> {
+  const shown = await visiblePersonAssets(ctx, personId)
+  if (shown === null) return null
+  return leaveAssetsOf(shown.map((a) => ({ ...a, opStatus: a.opStatus as OpStatus }))).map((a) => ({
+    id: a.id, assetNo: a.assetNo, name: a.name, opStatus: a.opStatus as LeaveAssetDto['opStatus'],
+    ...(canWriteAsset(ctx, { managerId: a.managerId }) ? { send: a.send } : {}),
+  }))
+}
+
 export async function countPersonAssets(ctx: Ctx, personId: string): Promise<number | null> {
   const shown = await visiblePersonAssets(ctx, personId)
   return shown === null ? null : shown.length

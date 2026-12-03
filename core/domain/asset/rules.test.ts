@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { TransitionDenied } from '@/core/domain/errors'
 import {
-  ACTION_FROM, acceptReturn, assign, canAssign, canTransition, completeWipe, dispose, repairIn, repairOut,
+  ACTION_FROM, LEAVE_BLOCKING_STATUSES, acceptReturn, assign, blocksLeave, canAssign, canTransition, completeWipe, dispose, repairIn, repairOut,
   type OpAction,
 } from './rules'
 import type { Asset, Cia, OpStatus } from './types'
@@ -152,5 +152,16 @@ describe('동작마다 시작할 수 있는 상태(ACTION_FROM) — 전이표의
         expect(goes[action].some((to) => canTransition(from, to)), `${action} ← ${from}`).toBe(true)
       }
     }
+  })
+})
+
+describe('퇴사를 막는 상태(03-decisions 13-155 · 리뷰 R-68)', () => {
+  it('사용 중 · 수리 중만 막는다 — 회수 접수한 자산(초기화 필요) · 재고 · 폐기는 막지 않는다', () => {
+    expect([...LEAVE_BLOCKING_STATUSES]).toEqual(['IN_USE', 'REPAIR'])
+    expect(blocksLeave('IN_USE')).toBe(true)
+    expect(blocksLeave('REPAIR')).toBe(true)
+    expect(blocksLeave('WIPE_REQUIRED')).toBe(false)
+    expect(blocksLeave('IN_STOCK')).toBe(false)
+    expect(blocksLeave('DISPOSED')).toBe(false)
   })
 })

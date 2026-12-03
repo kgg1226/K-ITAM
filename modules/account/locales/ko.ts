@@ -211,6 +211,15 @@ export const ko = {
 
   // 공통
   release: '해제',
+  // 퇴사 정리 상자(screens "임직원 상세", 03-decisions 13-161 · 리뷰 R-68) — 해제할 계정 · 맡은 것
+  leaveAccountsTitle: '해제할 계정',
+  leaveHandoversTitle: '맡은 것',
+  leaveAsManager: '관리 책임자',
+  leaveAsResponsible: '공용계정 책임자',
+  // 그 일을 넘겨받을 사람을 고른다 — 누구에게 넘기는지가 드러나는 말(13-161)
+  handover: '인수자 지정',
+  handoverDefaultReason: '퇴사 정리',
+  leaveNote: "남은 계정 · 맡은 것은 퇴사 뒤 계정 관리 '확인 필요' 에 올라갑니다.",
   // 직무 기본 라이선스 · 전사 공통 · 임직원 상세(단계 U-8, 03-decisions 7-9 · 05-questions U8-1 ~ U8-4)
   companyWide: '전사 공통',
   companyWideHelp: '켜면 직무와 상관없이 모든 재직자의 기본 라이선스로 봅니다. 직무 기본 라이선스 목록에서는 빠집니다.',

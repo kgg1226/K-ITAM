@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation'
 import type { PersonDto } from '../dto'
 import { ko } from '../locales/ko'
 import { REVERT_REASON_MAX } from '../rules'
-import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
 import { assetListHref, orgHref, personHref } from '@/core/ui/links'
 
@@ -32,13 +31,11 @@ export function PeopleEditor({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [leaving, setLeaving] = useState<string | null>(null)
   // 파기는 되돌릴 수 없다 — 한 번 더 확인받는다(03-flows 18).
   const [disposing, setDisposing] = useState<string | null>(null)
   // 퇴사 되돌리기 — 파기 전에만, 사유를 받는다(01-structure R-23).
   const [reverting, setReverting] = useState<string | null>(null)
   const [reason, setReason] = useState('')
-  const [retainUntil, setRetainUntil] = useState('')
 
   async function send(url: string, method: string, body?: unknown) {
     setBusy(true); setError(''); setNotice('')
@@ -158,20 +155,6 @@ export function PeopleEditor({
                           <button type="button" className="btn" disabled={busy}
                             onClick={() => { setReverting(p.id); setReason(''); setNotice(ko.revertWarn) }}>{ko.revertLeft}</button>
                         ) : null
-                      ) : leaving === p.id ? (
-                        <>
-                          <DateInput aria-label={ko.retainLabel} value={retainUntil} onChange={setRetainUntil} />
-                          <button
-                            type="button" className="btn btn--danger" disabled={busy || !retainUntil}
-                            onClick={async () => {
-                              if (await patch(p, { status: 'LEFT', retainUntil })) setLeaving(null)
-                            }}
-                          >
-                            {ko.save}
-                          </button>
-                          <button type="button" className="btn" disabled={busy}
-                            onClick={() => setLeaving(null)}>{ko.cancel}</button>
-                        </>
                       ) : (
                         <>
                           {p.status === 'ACTIVE' ? (
@@ -181,17 +164,12 @@ export function PeopleEditor({
                             <button type="button" className="btn" disabled={busy}
                               onClick={() => patch(p, { status: 'ACTIVE' })}>{ko.markActive}</button>
                           )}
+                          {/*
+                            퇴사 처리는 상세의 정리 상자 칸으로 간다(`?do=leave`, 03-decisions 13-161 · 리뷰 R-68) — 회수할 자산 · 해제할 계정 · 맡은 것을
+                            한 화면에서 보고 처리한 뒤 파기 예정일을 넣는다. 목록에서 바로 퇴사시키던 칸은 그 칸 하나로 모았다
+                          */}
                           {canMarkLeft && (
-                            <button
-                              type="button" className="btn btn--danger" disabled={busy}
-                              onClick={() => {
-                                setLeaving(p.id)
-                                setRetainUntil('')
-                                setNotice(ko.leftWarn)
-                              }}
-                            >
-                              {ko.markLeft}
-                            </button>
+                            <Link className="btn btn--danger" href={`${personHref(locale, p.id)}?do=leave`}>{ko.markLeft}</Link>
                           )}
                         </>
                       )}

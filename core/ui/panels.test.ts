@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loadPanels, loadTabs, pickTab } from './panels'
+import { loadPanels, loadTabs, nothingDrawn, pickTab } from './panels'
 import { asUser } from '@/tests/ctx'
 
 const ctx = asUser('u')
@@ -41,5 +41,14 @@ describe('loadTabs · pickTab — 조각을 탭으로(04-architecture, 03-decisi
     expect(pickTab(tabs, 'nope')).toBe('assets')
     expect(pickTab([{ key: 'licenses' }], 'assets')).toBe('licenses')
     expect(pickTab([], 'assets')).toBeNull()
+  })
+})
+
+describe('nothingDrawn — 자리의 조각이 모두 비었는가(퇴사 정리 상자 "정리할 것이 없습니다.", 리뷰 R-68)', () => {
+  it('모든 조각이 null · undefined · false 를 그렸을 때만 참이고, 실패한 조각이 있으면 거짓이다', () => {
+    expect(nothingDrawn([{ ok: true, node: null }, { ok: true, node: undefined }, { ok: true, node: false }])).toBe(true)
+    expect(nothingDrawn([])).toBe(true)
+    expect(nothingDrawn([{ ok: true, node: null }, { ok: true, node: 'row' }])).toBe(false)
+    expect(nothingDrawn([{ ok: true, node: null }, { ok: false }])).toBe(false)
   })
 })

@@ -23,6 +23,11 @@ export const ko = {
   markActive: '재직 복귀',
   markLeft: '퇴사 처리',
   leftWarn: '보유 자산을 모두 회수한 뒤에만 퇴사 처리가 됩니다. 같은 이메일의 로그인 계정은 막혀 더는 로그인할 수 없습니다.',
+  // 퇴사 정리 상자(screens "임직원 상세", 03-decisions 13-161 · 리뷰 R-68) — 묶음은 위 층 조각(`person.leave`)이 그린다
+  offboardTitle: '퇴사 정리',
+  offboardEmpty: '정리할 것이 없습니다.',
+  leaveConfirm: '퇴사 확정',
+  leaveBlocked: '보유 자산을 모두 회수 접수해야 퇴사할 수 있습니다.',
   dispose: '파기',
   disposeConfirm: '파기 확정',
   disposeWarn: '되돌릴 수 없습니다 — 이름 · 이메일과 그 로그인 계정의 이름 · 이메일이 가려집니다.',
