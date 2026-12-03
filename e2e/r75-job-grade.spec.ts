@@ -29,10 +29,12 @@ async function plainUser(browser: Browser, page: Page, tag: string, jobRoleId: s
   const granted = await post<{ tempPassword: string | null }>(page, '/api/admin/accounts', { personId: person.id })
   expect(granted.tempPassword).toBeTruthy()
 
-  const ctx = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] } })
+  const ip = `192.0.2.${10 + (Number.parseInt(tag, 16) % 40)}`
+  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 시험과 한 버킷을 나눠 429 를 받는다(R-81)
+  const ctx = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   const user = await ctx.newPage()
   const signIn = await ctx.request.post('/api/auth/sign-in/email', {
-    headers: { 'x-real-ip': `192.0.2.${10 + (Number.parseInt(tag, 16) % 40)}`, origin: BASE, 'content-type': 'application/json' },
+    headers: { 'x-real-ip': ip, origin: BASE, 'content-type': 'application/json' },
     data: { email, password: granted.tempPassword },
   })
   expect(signIn.status()).toBe(200)

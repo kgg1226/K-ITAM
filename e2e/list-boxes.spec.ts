@@ -129,9 +129,10 @@ test('권한 없이 ?new=1 — 임직원 추가 · 속성 추가 칸과 주 단�
   const granted = await post<{ tempPassword: string | null }>(page, '/api/admin/accounts', { personId: person.id })
   expect(granted.tempPassword).toBeTruthy()
 
-  const other = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] } })
-  const user = await other.newPage()
   const ip = `192.0.2.${100 + (Number(tag) % 100)}`
+  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 시험과 한 버킷을 나눠 429 를 받는다(R-81)
+  const other = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
+  const user = await other.newPage()
   const signIn = await other.request.post('/api/auth/sign-in/email', {
     headers: { 'x-real-ip': ip, origin: BASE, 'content-type': 'application/json' },
     data: { email: `e2e-r47-${tag}@example.com`, password: granted.tempPassword },
