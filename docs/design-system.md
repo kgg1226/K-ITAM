@@ -331,7 +331,7 @@ const daysLeftText = (event: string, d: number | null, longPast = '') =>
 
 ```
 등록된 자산이 없습니다.
-[자산 등록] 또는 [CSV 가져오기] 로 시작하세요.
+[자산 등록] 으로 시작하십시오.
 ```
 
 ## 폰 너비
