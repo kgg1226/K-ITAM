@@ -12,7 +12,7 @@ import { orNotFound } from '@/core/http/page-guard'
 import { canManageCost } from '@/core/domain/auth/policy'
 import { RENEW_SOON_DAYS, dayClass, daysLeftText } from '@/core/domain/day'
 import { listContracts, listRenewals } from '../service'
-import { contractButtons, type ContractButton } from '../rules'
+import { contractButtons, renews, type ContractButton } from '../rules'
 import type { ContractCycle } from '../dto'
 import { ko } from '../locales/ko'
 import { amount, rate } from '@/core/domain/money-view'
@@ -149,12 +149,13 @@ export default async function ContractListPage(props: {
             <tbody>
               {rows.map((c) => (
                 <tr key={c.id} className={c.archivedAt ? 'is-archived' : undefined}>
-                  <td>
+                  {/* 말줄임하는 칸은 전체 글을 title 로(리뷰 R-63 라) */}
+                  <td title={c.name}>
                     <Link href={contractHref(locale, c.id)}>{c.name}</Link>
                     {c.terminatedAt && <span className="tag tag--warn">{ko.terminated}</span>}
                     {c.archivedAt && <span className="tag tag--quiet">{ko.archived}</span>}
                   </td>
-                  <td>{c.vendor ?? '—'}</td>
+                  <td title={c.vendor ?? undefined}>{c.vendor ?? '—'}</td>
                   <td>
                     <span className={c.cycle === 'ONETIME' ? 'tag tag--onetime' : 'tag tag--quiet'}>
                       {ko.contractCycle[c.cycle]}
@@ -171,11 +172,16 @@ export default async function ContractListPage(props: {
                   <td className="nowrap">
                     {showDate(c.startDate)} ~ {showDate(c.endDate)}
                   </td>
+                  {/* 일회성은 갱신이 없다(03-decisions 13-151, 리뷰 R-63 나) */}
                   <td className="nowrap">
-                    {showDate(c.renewDate ?? c.endDate)}
-                    {c.autoRenew && <span className="tag tag--quiet">{ko.autoRenewOn}</span>}
+                    {renews(c.cycle) ? (
+                      <>
+                        {showDate(c.renewDate ?? c.endDate)}
+                        {c.autoRenew && <span className="tag tag--quiet">{ko.autoRenewOn}</span>}
+                      </>
+                    ) : '—'}
                   </td>
-                  <td>
+                  <td title={c.targets.length === 0 ? undefined : c.targets.map((t) => t.label).join(', ')}>
                     {c.targets.length === 0
                       ? '—'
                       : c.targets.map((t) => t.label).join(', ')}

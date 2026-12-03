@@ -43,7 +43,7 @@ export default async function EolListPage(props: { params: Promise<{ locale: str
 
       {/* 판정하지 못한 자산. 목록에 올리지 않으므로 여기서 세어 알린다. */}
       {summary.notCollected > 0 && (
-        <p className="eol__warn">{ko.notCollectedCount(summary.notCollected)}</p>
+        <p className="eol__warn">{ko.notCollectedCount(summary.notCollected, summary.fetchedOn)}</p>
       )}
 
       {rows.length === 0 ? (

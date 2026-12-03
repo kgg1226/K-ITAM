@@ -30,34 +30,40 @@ export default async function DisposedListPage(props: {
   // 없는 날이 들어오면 그 칸을 무시한다(screens "필터는 URL 질의로" — 목록에 없는 값은 버린다)
   const from = q.from && isRealDay(q.from) ? q.from : undefined
   const to = q.to && isRealDay(q.to) ? q.to : undefined
+  // 시작일이 끝일보다 늦으면 거르지 않는다 — 칸은 적은 그대로 두고 아래에 까닭을 보인다(03-decisions 13-152 ②, 리뷰 R-63 마)
+  const reversed = Boolean(from && to && from > to)
   const { rows, total, range, size } = await listDisposedAssets(
-    ctx, { from, to }, pageParam(q.page), sizeParam(q.size, ASSET_PAGE_SIZES, ASSET_PAGE_SIZE),
+    ctx, reversed ? {} : { from, to }, pageParam(q.page), sizeParam(q.size, ASSET_PAGE_SIZES, ASSET_PAGE_SIZE),
   )
   const sizeKeep = size !== ASSET_PAGE_SIZE ? String(size) : undefined
   // 시리얼 칸은 숨김이면 오지 않는다 — 첫 줄로 가른다(빈 목록이면 열을 그리지 않으므로 상관없다)
   const seeSerial = rows.length > 0 && 'serial' in rows[0]!
 
   return (
-    <section className="disposed">
+    // 자산 묶음의 다른 탭 화면과 같은 바깥 틀(`.assets` — 여백 · 최대 폭) — 탭 줄 · 제목 자리가 탭마다 같다(리뷰 R-63 다)
+    <section className="assets disposed">
       <Tabs items={tabsOf(ctx, '/disposed')} current="/disposed" locale={locale} />
       <PageHead title={ko.disposedTitle} desc={ko.disposedHelp} />
 
-      {/* 필터 줄(13-118) — 고르면 곧바로 거른다, "적용" 없음(S-1). 날짜 칸은 2026/11/25 꼴, 다 적고 Enter. 720px 아래에서는 "거르기 n" 으로 접는다 */}
+      {/* 필터 줄(13-118) — 고르면 곧바로 거른다, "적용" 없음(S-1). 날짜 칸은 2026/11/25 꼴, Enter 없이 칸을 벗어나면 거른다(screens 폐기 목록,
+          리뷰 R-63 마). 720px 아래에서는 "거르기 n" 으로 접는다 */}
       <FilterBar label={ko.disposedTitle} keep={{ size: sizeKeep }} picked={[from, to].filter(Boolean).length}>
         <div>
           <label htmlFor="from">{ko.disposedFrom}</label>
-          <DateInput id="from" name="from" defaultValue={from} />
+          <DateInput id="from" name="from" defaultValue={from} commitOnLeave aria-describedby={reversed ? 'disposed-reversed' : undefined} />
         </div>
         <div>
           <label htmlFor="to">{ko.disposedTo}</label>
-          <DateInput id="to" name="to" defaultValue={to} />
+          <DateInput id="to" name="to" defaultValue={to} commitOnLeave aria-describedby={reversed ? 'disposed-reversed' : undefined} />
         </div>
       </FilterBar>
+      <p id="disposed-reversed" role="status" className="disposed__note">{reversed ? ko.disposedReversed : ''}</p>
 
       {rows.length === 0 ? (
         <p className="assets__empty">{ko.disposedEmpty}</p>
       ) : (
-        <div className="assets__scroll">
+        // 좁은 화면에서만 옆으로 민다 — 키보드로도 밀 수 있게 초점을 받고, 화면 읽기 프로그램에 이름을 준다(Modern Web Guidance responsive-table)
+        <div className="assets__scroll" tabIndex={0} role="region" aria-label={ko.disposedTableLabel}>
           <table className="disposed__table">
             <thead>
               <tr>
@@ -71,12 +77,13 @@ export default async function DisposedListPage(props: {
                 <tr key={`${r.assetId}-${r.at}`}>
                   <td className="mono">{showDate(r.at)}</td>
                   <td className="assets__no"><Link href={assetHref(locale, r.assetId)}>{r.assetNo}</Link></td>
-                  <td>{r.name}</td>
-                  <td>{r.classPath}</td>
-                  {seeSerial && <td className="mono">{r.serial ?? '—'}</td>}
-                  <td>{r.model ?? '—'}</td>
+                  {/* 말줄임하는 칸은 전체 글을 title 로(리뷰 R-63 라) — 글은 잘리지 않고 DOM 에 그대로라 화면 읽기 · 찾기 · 복사는 전체를 본다 */}
+                  <td title={r.name}>{r.name}</td>
+                  <td title={r.classPath}>{r.classPath}</td>
+                  {seeSerial && <td className="mono" title={r.serial ?? undefined}>{r.serial ?? '—'}</td>}
+                  <td title={r.model ?? undefined}>{r.model ?? '—'}</td>
                   <td>{r.reason ?? '—'}</td>
-                  <td>{r.actor}</td>
+                  <td title={r.actor}>{r.actor}</td>
                   <td>{r.certificate ? ko.certificateYes : ko.certificateNo}</td>
                 </tr>
               ))}

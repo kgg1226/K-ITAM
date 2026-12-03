@@ -121,6 +121,9 @@ export const ko = {
   disposedEmpty: '폐기한 자산이 없습니다.',
   disposedFrom: '폐기일 시작',
   disposedTo: '폐기일 끝',
+  // 기간이 거꾸로면 거르지 않고 칸 아래에 보인다(03-decisions 13-152 ②, 리뷰 R-63 마)
+  disposedReversed: '시작일이 끝일보다 늦습니다.',
+  disposedTableLabel: '폐기한 자산',
   colDisposedAt: '폐기 일시',
   colReason: '사유',
   colActor: '수행자',

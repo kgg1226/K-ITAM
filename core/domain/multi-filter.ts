@@ -97,3 +97,56 @@ export function filterSentence(rows: readonly SentenceRow[], count: number): str
   if (parts.length === 0) return null
   return `${parts.join(` · ${OP_WORD.and} `)} → ${countText(count)}건`
 }
+
+/**
+ * 필터 버튼 줄 하나의 규칙 — 버튼이 다음 주소를 만들 때 쓴다. 서버 화면이 넘기는 값이라 직렬화할 수 있는 값만 둔다.
+ * `order` 는 아는 값의 순서(버튼 순서), `defaults` · `emptyToken` 은 `encodeSelection` 과 같다.
+ */
+export type FilterLine = {
+  param: string
+  order: readonly string[]
+  overlappable: boolean
+  defaults?: readonly string[]
+  emptyToken?: string
+}
+
+/** 버튼 하나가 하는 일 — 값 하나 넣거나 빼기 · "전체"(그 줄을 다 풀기) · 묶음 바꾸기 */
+export type FilterMove = { kind: 'toggle'; value: string } | { kind: 'clear' } | { kind: 'op'; op: FilterOp }
+
+/**
+ * 주소에 적힌 값에서 **지금 고른 값**을 읽는다 — 기본이 있는 줄은 비었으면 기본, `emptyToken` 이면 아무것도 고르지 않음.
+ * 화면이 `pickMany` 로 읽는 것과 같은 규칙이다(계정 목록의 "확인 필요" 처럼 기본이 있는 줄도).
+ */
+export function decodeSelection(raw: QueryValue, line: Pick<FilterLine, 'order' | 'defaults' | 'emptyToken'>): string[] {
+  const got = listOf(raw)
+  if (line.emptyToken && got.includes(line.emptyToken)) return []
+  if (got.length === 0 && line.defaults) return [...line.defaults]
+  return pickMany(got, line.order)
+}
+
+/**
+ * 필터 버튼을 **누를 때의 주소**(`current`)에서 다음 주소의 검색 조건을 만든다(리뷰 R-63 아). 서버가 그린 링크는 그린 때의 주소로
+ * 만든 것이라, 주소가 바뀐 직후 화면이 아직 다시 그려지기 전에 다른 버튼을 누르면 앞 상태가 섞였다("진행 중" 을 뺀 직후 "해지" 를
+ * 누르면 "진행 중" 이 되살아남). 이 줄의 값 · 묶음만 바꾸고 다른 조건은 지금 주소 그대로 둔다 — 쪽 번호는 버린다.
+ *
+ * `keepKeys` — 들고 갈 다른 조건의 이름(서버 링크의 `keep` 과 같은 이름들). 주면 그 밖의 이름(예전 주소의 `opStatus` 처럼 화면이 읽고
+ * 버리는 것)은 서버 링크처럼 뺀다. 안 주면 이 줄 · 쪽 번호 밖의 모든 조건을 들고 간다.
+ */
+export function nextFilterQuery(
+  current: URLSearchParams, line: FilterLine, move: FilterMove, keepKeys?: readonly string[],
+): URLSearchParams {
+  const selected = decodeSelection(current.getAll(line.param), line)
+  const op = pickOp(current.getAll(opParam(line.param)), line.overlappable)
+  const next = move.kind === 'toggle' ? toggled(selected, move.value, line.order) : move.kind === 'clear' ? [] : selected
+  const nextOp = move.kind === 'op' ? move.op : op
+  const q = new URLSearchParams()
+  for (const [k, v] of current) {
+    if (k === line.param || k === opParam(line.param) || k === 'page') continue
+    if (keepKeys && !keepKeys.includes(k)) continue
+    q.append(k, v)
+  }
+  for (const v of encodeSelection(next, line)) q.append(line.param, v)
+  // 묶음은 고른 값이 있을 때만 적는다 — 다 풀면 OR 로 돌아간다(서버가 그린 링크와 같은 규칙)
+  if (line.overlappable && nextOp === 'and' && next.length > 0) q.set(opParam(line.param), 'and')
+  return q
+}

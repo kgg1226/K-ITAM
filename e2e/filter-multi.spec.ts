@@ -22,6 +22,12 @@ const button = (page: Page, row: string, name: RegExp) =>
 const andOf = (page: Page, row: string) =>
   page.getByRole('navigation', { name: row }).getByRole('link', { name: 'AND — 모두 맞음' })
 const sentence = (page: Page) => page.locator('.filter-sentence')
+/**
+ * 주소의 검색 조건 **전체**(이름 · 값 · 순서)가 같은가(리뷰 R-63 아). 정규식(`/state=renew&state=terminated/`)은 앞에 `state=live&` 가 붙어도
+ * 지나가 필터 버튼의 경합 — 앞 상태가 섞인 주소 — 를 못 잡았다.
+ */
+const expectQuery = (page: Page, pairs: [string, string][]) =>
+  expect.poll(() => [...new URL(page.url()).searchParams]).toEqual(pairs)
 
 async function person(page: Page, tag: string, n: number) {
   const res = await page.request.post('/api/directory/people', {
@@ -50,25 +56,26 @@ test('자산 — 사용 중 OR 분실, AND 로 바꾸면 둘 다 맞는 자산�
   const rows = page.locator('.assets__table tbody tr')
 
   await page.goto(`/ko/assets?q=${q}`)
+  const Q: [string, string] = ['q', `E2E 여럿 ${tag}`]
   await button(page, '운영 상태', /^사용 중/).click()
-  await expect(page).toHaveURL(/status=IN_USE/)
+  await expectQuery(page, [Q, ['status', 'IN_USE']])
   await expect(rows).toHaveCount(2)
   // 둘째 버튼 — 넣으면 OR(기본). 건수는 버튼 하나만 골랐을 때의 수라 그대로다
   await expect(button(page, '운영 상태', /^분실/)).toContainText('2')
   await button(page, '운영 상태', /^분실/).click()
-  await expect(page).toHaveURL(/status=IN_USE&status=LOST/)
+  await expectQuery(page, [Q, ['status', 'IN_USE'], ['status', 'LOST']])
   await expect(rows).toHaveCount(3)
   await expect(sentence(page)).toHaveText(`사용 중 OR 분실 · AND 검색어 "E2E 여럿 ${tag}" → 3건`)
 
   // AND — 사용 중이면서 분실(의심)인 자산만
   await andOf(page, '운영 상태').click()
-  await expect(page).toHaveURL(/statusOp=and/)
+  await expectQuery(page, [Q, ['status', 'IN_USE'], ['status', 'LOST'], ['statusOp', 'and']])
   await expect(rows).toHaveCount(1)
   await expect(rows.first()).toContainText(`E2E 여럿 ${tag} 가`)
   await expect(sentence(page)).toHaveText(`사용 중 AND 분실 · AND 검색어 "E2E 여럿 ${tag}" → 1건`)
   // 고른 버튼을 다시 누르면 그 값만 풀린다 — 하나 남으면 묶음은 뜻이 없다
   await button(page, '운영 상태', /^분실/).click()
-  await expect(page).not.toHaveURL(/status=LOST/)
+  await expectQuery(page, [Q, ['status', 'IN_USE'], ['statusOp', 'and']])
   await expect(rows).toHaveCount(2)
 
   // 예전 주소(값 하나) — 대시보드 카드가 쓰던 opStatus
@@ -119,16 +126,17 @@ test('소프트웨어 — 좌석 초과 OR 빈 좌석 많음, AND 면 둘 다인
   // 예전 주소의 값(state=full)은 무시하고 연다
   await page.goto(`/ko/software?state=full&q=${encodeURIComponent(`E2E 여럿 SW ${tag}`)}`)
   await expect(cards).toHaveCount(3)
+  const SQ: [string, string] = ['q', `E2E 여럿 SW ${tag}`]
   await button(page, '소프트웨어', /^좌석 초과/).click()
-  await expect(page).toHaveURL(/state=over/)
-  await expect(page).not.toHaveURL(/state=full/)
+  // 예전 값(state=full)은 따라오지 않는다
+  await expectQuery(page, [SQ, ['state', 'over']])
   await expect(cards).toHaveCount(2)
   await button(page, '소프트웨어', /^빈 좌석 많음/).click()
-  await expect(page).toHaveURL(/state=over&state=idle/)
+  await expectQuery(page, [SQ, ['state', 'over'], ['state', 'idle']])
   await expect(cards).toHaveCount(2)
   await expect(sentence(page)).toContainText('좌석 초과 OR 빈 좌석 많음')
   await andOf(page, '소프트웨어').click()
-  await expect(page).toHaveURL(/stateOp=and/)
+  await expectQuery(page, [SQ, ['state', 'over'], ['state', 'idle'], ['stateOp', 'and']])
   await expect(cards).toHaveCount(1)
   await expect(cards.first()).toContainText(`E2E 여럿 SW ${tag} 가`)
   await expect(sentence(page)).toContainText('좌석 초과 AND 빈 좌석 많음')
@@ -161,17 +169,18 @@ test('계정 — 확인 필요 AND 관리 전용(퇴사자가 쓰던 관리 전�
   await expect(button(page, '계정', /^확인 필요/)).toHaveAttribute('aria-current', 'true')
   await expect(rows).toHaveCount(2)
   // 관리 전용을 더하면 OR — 셋
+  const SW: [string, string] = ['softwareId', softwareId]
   await button(page, '계정', /^관리 전용/).click()
-  await expect(page).toHaveURL(/view=check&view=admin/)
+  await expectQuery(page, [SW, ['view', 'check'], ['view', 'admin']])
   await expect(rows).toHaveCount(3)
   // AND — 퇴사자가 쓰던 관리 전용 계정 하나
   await andOf(page, '계정').click()
-  await expect(page).toHaveURL(/viewOp=and/)
+  await expectQuery(page, [SW, ['view', 'check'], ['view', 'admin'], ['viewOp', 'and']])
   await expect(rows).toHaveCount(1)
   await expect(sentence(page)).toHaveText(`확인 필요 AND 관리 전용 · AND 상태가 활성 OR 비활성 · AND 소프트웨어가 E2E 여럿 계정 ${tag} → 1건`)
   // "전체" 는 줄을 모두 푼다 — 주소에는 view=all
   await button(page, '계정', /^전체/).click()
-  await expect(page).toHaveURL(/view=all/)
+  await expectQuery(page, [SW, ['view', 'all']])
   await expect(rows).toHaveCount(3)
 })
 
@@ -197,23 +206,25 @@ test('계약 — 진행 중 AND 90일 안 갱신, 90일 안 갱신 OR 해지, �
   const rows = page.locator('.contracts__table tbody tr')
 
   await page.goto(`/ko/contracts?q=${encodeURIComponent(`E2E 여럿 계약 ${tag}`)}`)
+  const CQ: [string, string] = ['q', `E2E 여럿 계약 ${tag}`]
   await button(page, '계약', /^진행 중/).click()
-  await expect(page).toHaveURL(/state=live/)
+  await expectQuery(page, [CQ, ['state', 'live']])
   await expect(rows).toHaveCount(2)
   await button(page, '계약', /^90일 안 갱신/).click()
-  await expect(page).toHaveURL(/state=live&state=renew/)
+  await expectQuery(page, [CQ, ['state', 'live'], ['state', 'renew']])
   await andOf(page, '계약').click()
-  await expect(page).toHaveURL(/stateOp=and/)
+  await expectQuery(page, [CQ, ['state', 'live'], ['state', 'renew'], ['stateOp', 'and']])
   await expect(rows).toHaveCount(1)
   await expect(rows.first()).toContainText('곧')
-  // 진행 중을 빼고 해지를 넣으면(AND 는 유지) — 90일 안 갱신 AND 해지 → 0건. OR 로 돌리면 둘
+  // 진행 중을 빼고 해지를 넣으면(AND 는 유지) — 90일 안 갱신 AND 해지 → 0건. OR 로 돌리면 둘.
+  // 주소가 바뀌자마자 다음 단추를 누른다 — 화면이 다시 그려지기 전의 단추도 누를 때의 주소에서 다음 주소를 만든다(리뷰 R-63 아)
   await button(page, '계약', /^진행 중/).click()
-  await expect(page).toHaveURL(/state=renew&stateOp=and$/)
+  await expectQuery(page, [CQ, ['state', 'renew'], ['stateOp', 'and']])
   await button(page, '계약', /^해지/).click()
-  await expect(page).toHaveURL(/state=renew&state=terminated&stateOp=and/)
+  await expectQuery(page, [CQ, ['state', 'renew'], ['state', 'terminated'], ['stateOp', 'and']])
   await expect(rows).toHaveCount(0)
   await page.getByRole('navigation', { name: '계약' }).getByRole('link', { name: 'OR — 하나라도 맞음' }).click()
-  await expect(page).not.toHaveURL(/stateOp/)
+  await expectQuery(page, [CQ, ['state', 'renew'], ['state', 'terminated']])
   await expect(rows).toHaveCount(2)
   await expect(sentence(page)).toContainText('90일 안 갱신 OR 해지')
 
@@ -226,7 +237,7 @@ test('계약 — 진행 중 AND 90일 안 갱신, 90일 안 갱신 OR 해지, �
   await menu.getByLabel('연간', { exact: true }).check()
   await expect(page).not.toHaveURL(/cycle=/)
   await page.keyboard.press('Escape')
-  await expect(page).toHaveURL(/cycle=ANNUAL&cycle=MONTHLY/)
+  await expectQuery(page, [['cycle', 'ANNUAL'], ['cycle', 'MONTHLY'], CQ])
   await expect(rows).toHaveCount(2)
   await expect(sentence(page)).toContainText('주기가 연간 OR 월간')
 })

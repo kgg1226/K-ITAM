@@ -20,6 +20,12 @@ async function newAsset(page: Page, name: string): Promise<string> {
 }
 
 test('대시보드 — 오늘 할 일 넷 · 카드 줄 넷 · 비용 카드 둘, 비교 기준을 누르면 그 카드 안만 바뀐다', async ({ page }) => {
+  // 하드웨어 카드의 비교 기준(분류별 …)은 구매가가 적힌 자산이 하나라도 있어야 나온다(13-152 ③, 리뷰 R-63 사) — 앞 시험에 기대지 않고
+  // 여기서 하나 만든다. 하나도 없을 때의 안내 문구는 DB 시험(dashboard.db.test.ts)이 본다
+  const priced = await newAsset(page, `E2E 구매가 ${String(Date.now()).slice(-6)}`)
+  const { version } = (await (await page.request.get(`/api/lifecycle/assets/${priced}`)).json()) as { version: number }
+  const put = await page.request.put(`/api/cost/assets/${priced}/purchase`, { data: { version, purchasePrice: '1200000', purchasedAt: '2026-01-02' } })
+  expect(put.status()).toBe(204)
   await page.goto('/ko')
   // 머리에 "자산 등록" 단추가 없다 — 자산 등록은 자산 화면에서(03-decisions 13-58, 리뷰 R-41). 시험 계정은 등록할 수 있는 최고 관리자다
   await expect(page.getByRole('heading', { level: 1, name: '대시보드' })).toBeVisible()
@@ -156,4 +162,34 @@ test('IP 제한 안내 — 대시보드에만 띠, "표시하지 않기" 로 닫
   await expect(sw).toHaveAttribute('aria-checked', 'true')
   await page.goto('/ko')
   await expect(page.locator('.ip-notice')).toBeVisible()
+})
+
+test('곧 만료 — 이름만 말줄임하고 꼬리표 · 남은 날은 390px 에서도 보인다, 이름의 전체 글은 title(리뷰 R-63 라)', async ({ page }) => {
+  const tag = String(Date.now()).slice(-6)
+  const name = `E2E 곧 만료 이름이 아주 긴 개발용 노트북 ${tag}`
+  // 아주 오래전에 끝난 무상 수리 — 지난 것이 맨 위라 다섯 줄 안에 든다
+  const res = await page.request.post('/api/lifecycle/assets', { data: { name, classId: null, ...blank, warrantyUntil: '1990-01-01' } })
+  expect(res.status()).toBe(201)
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/ko')
+    const row = page.getByRole('region', { name: '곧 만료' }).locator('tbody tr').filter({ hasText: tag })
+    await expect(row).toHaveCount(1)
+    const link = row.locator('.soon-card__name')
+    await expect(link).toHaveAttribute('title', new RegExp(`${name}$`))
+    // 꼬리표는 칸 안에 다 보인다 — 칸의 오른쪽 끝을 넘지 않는다
+    const kind = row.locator('.soon-card__kind')
+    await expect(kind).toHaveText('· 무상 수리')
+    const cell = (await row.locator('td').first().boundingBox())!
+    const kb = (await kind.boundingBox())!
+    expect(kb.x + kb.width).toBeLessThanOrEqual(cell.x + cell.width + 0.5)
+    expect(kb.width).toBeGreaterThan(20)
+    // 날짜(yyyy/mm/dd)도 좁은 카드에서 잘리지 않는다 — 좁은 카드는 날짜 · 남은 날 칸을 줄인다(@container soon)
+    expect(await row.locator('td').nth(1).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    // 남은 날은 자르지 않는다
+    const days = row.locator('td').last()
+    await expect(days).toHaveText(/^만료 [\d,]+일 지남$/)
+    expect(await days.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
+  expect(await overflowsX(page)).toBe(false)
 })
