@@ -143,7 +143,7 @@ test('결제 기록 — "묶을 달" 은 2026/03 꼴로 받고, 틀린 달은 �
   // 기간 밖 달 — 서버 문구의 달도 화면 꼴
   await period.fill('2027/02')
   await block.locator('button[type=submit]').click()
-  await expect(block.locator('.field-error')).toHaveText('2027/02 은 이 계약의 기간이 아닙니다.')
+  await expect(block.locator('.field-error')).toHaveText('묶을 달(2027/02)은 이 계약의 기간이 아닙니다.')
 
   // 2026/03 — 저장되고, api 에는 ISO 달(2026-03)로 가서 그 달 월 환산 행에 결제가 매인다
   await period.fill('2026/03')

@@ -80,12 +80,16 @@ describe('보내기 — 로그인한 누구나(03-flows 24)', () => {
     const got = (await inboxOf(`${tag}-su`)).map((r) => r.notification)
     expect(got).toEqual([{ kind: 'FEEDBACK_NEW', title: `새 의견 #${no} — 버그`, body: expect.any(String), href: `/feedback?id=${id}` }])
     expect(got[0]!.body).not.toContain('대시보드')
+    // 조사는 번호가 아니라 고정된 말 "의견" 에(13-171 ④ · 리뷰 R-82 나)
+    expect(got[0]!.body).toBe(`의견(#${no} · 버그)이 들어왔습니다. 의견함에서 확인하십시오.`)
     expect(await inboxOf(`${tag}-w`)).toEqual([])
   })
 
   it('보안 의견은 FEEDBACK_SECURITY — 최고 관리자 전원', async () => {
     const { no } = await send(asUser(`${tag}-w`), { kind: 'SECURITY', title: '다른 조직 이메일이 보입니다' })
-    expect((await inboxOf(`${tag}-su`)).map((r) => [r.notification.kind, r.notification.title])).toEqual([['FEEDBACK_SECURITY', `보안 의견 #${no} — 보안`]])
+    expect((await inboxOf(`${tag}-su`)).map((r) => [r.notification.kind, r.notification.title, r.notification.body])).toEqual([[
+      'FEEDBACK_SECURITY', `보안 의견 #${no} — 보안`, `보안 의견(#${no})이 들어왔습니다. 공개 이슈로 올리지 않습니다 — 의견함에서 확인하십시오.`,
+    ]])
   })
 
   it('칸이 비거나 길면 막는다 · 앱 밖 경로는 버린다 · 직무가 없으면 비운다', async () => {

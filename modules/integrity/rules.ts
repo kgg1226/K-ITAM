@@ -191,7 +191,8 @@ export function readHeader(cells: string[]): Header | { error: string } {
     if (col) {
       const field = COLUMNS[col]
       const prev = byField.get(field)
-      if (prev) return { error: `머리글의 "${prev}" 와 "${n}" 은 같은 칸(${col})입니다. 하나만 남기십시오.` }
+      // 열 이름 바로 뒤에 조사를 붙이지 않는다(13-171 ④ · 리뷰 R-82 나)
+      if (prev) return { error: `머리글에 같은 칸(${col})을 가리키는 열이 둘 있습니다 — "${prev}" · "${n}". 하나만 남기십시오.` }
       byField.set(field, n)
       out.cols.push({ field })
     }
@@ -388,21 +389,38 @@ export function applyValues(
   return { next, changed }
 }
 
+/** 분류가 없는 자산의 분류 칸 — 미리보기 줄에서 빈 글자 대신 적는다(리뷰 R-82 가). */
+export const NO_CLASS = '(빈 칸)'
+
+/**
+ * 미리보기 줄의 값 하나(리뷰 R-82 가). 참/거짓은 "예" · "아니오"(자산 상세 · 변경 이력과 같은 말), 비면 빈 글자, 글자는 그대로,
+ * 그 밖(숫자 · 목록)은 JSON 글자 그대로다.
+ */
+export function showValue(v: unknown): string {
+  if (v === null || v === undefined) return ''
+  if (typeof v === 'boolean') return v ? '예' : '아니오'
+  return typeof v === 'string' ? v : JSON.stringify(v)
+}
+
 /**
  * 미리보기의 바뀌는 칸 줄. 속성은 묶음 하나(`attrs`)가 아니라 **바뀐 열쇠마다 한 줄**(`attrs.<열쇠>`)이다 — 화면이 열 이름
- * `속성:<열쇠>` 로 적는다(리뷰 R-80 라 ①). 예전에는 속성 전체를 JSON 한 덩어리로 보였다. 값은 `show` 로 화면 글자로 바꾼다.
+ * `속성:<열쇠>` 로 적는다(리뷰 R-80 라 ①). 값은 `showValue` 로 적고, 분류는 id 가 아니라 사용자가 CSV 의 "분류" 열에 적는
+ * **분류 코드**다(`classCode` — 부르는 쪽이 id 로 찾아 준다, 리뷰 R-82 가). 분류가 없으면 `NO_CLASS`. 코드를 못 찾으면 id 를 그대로 적는다
+ * (자산이 가리키는 분류는 지울 수 없어 생기지 않는 일이다).
  */
 export function changeLines(
   cur: Descriptive,
   next: Descriptive,
   changed: readonly (keyof Descriptive)[],
-  show: (v: unknown) => string,
+  classCode: (id: string) => string | undefined,
 ): { field: string; oldValue: string; newValue: string }[] {
+  const showClass = (id: string | null) => (id === null ? NO_CLASS : classCode(id) ?? id)
   return changed.flatMap((f) => {
-    if (f !== 'attrs') return [{ field: f, oldValue: show(cur[f]), newValue: show(next[f]) }]
+    if (f === 'classId') return [{ field: f, oldValue: showClass(cur.classId), newValue: showClass(next.classId) }]
+    if (f !== 'attrs') return [{ field: f, oldValue: showValue(cur[f]), newValue: showValue(next[f]) }]
     const keys = [...new Set([...Object.keys(cur.attrs), ...Object.keys(next.attrs)])]
     return keys
       .filter((k) => JSON.stringify(cur.attrs[k]) !== JSON.stringify(next.attrs[k]))
-      .map((k) => ({ field: `${ATTR_FIELD}${k}`, oldValue: show(cur.attrs[k]), newValue: show(next.attrs[k]) }))
+      .map((k) => ({ field: `${ATTR_FIELD}${k}`, oldValue: showValue(cur.attrs[k]), newValue: showValue(next.attrs[k]) }))
   })
 }
