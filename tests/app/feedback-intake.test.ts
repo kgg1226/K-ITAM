@@ -1,18 +1,19 @@
 // 제보 저장소의 작업(03-decisions 13-130 ② · 13-131 · 리뷰 R-55) — 가짜 이벤트와 가짜 GitHub 로.
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { buildIntake } from '@/tools/feedback-intake/build'
-import { handle, stageComment, suggestComment, type Api, type Issue } from '@/tools/feedback-intake/src/intake'
+import { LABEL_DEFS, githubApi, handle, stageComment, suggestComment, type Api, type Issue } from '@/tools/feedback-intake/src/intake'
 
 const DIR = join(process.cwd(), 'tools/feedback-intake')
 
 type Call = [string, ...unknown[]]
 
 /** 가짜 GitHub — 이슈 몇 건을 들고, 부른 일을 차례로 남긴다 */
-function fake(issues: Issue[], search: Issue[] = []): { api: Api; calls: Call[]; subs: Map<number, Issue[]>; parents: Map<number, number> } {
+function fake(issues: Issue[], search: Issue[] = [], repoLabels: string[] = []): { api: Api; calls: Call[]; subs: Map<number, Issue[]>; parents: Map<number, number> } {
   const calls: Call[] = []
+  const labels = new Set(repoLabels)
   const byNo = new Map(issues.map((i) => [i.number, i]))
   const subs = new Map<number, Issue[]>()
   const parents = new Map<number, number>()
@@ -27,13 +28,15 @@ function fake(issues: Issue[], search: Issue[] = []): { api: Api; calls: Call[];
     listSubIssues: async (parent) => { calls.push(['listSubIssues', parent]); return subs.get(parent) ?? [] },
     close: async (n) => { calls.push(['close', n]) },
     searchOpenBundles: async (words) => { calls.push(['search', words]); return search },
-    ensureLabel: async (def) => { calls.push(['ensureLabel', def.name]) },
+    hasLabel: async (name) => { calls.push(['hasLabel', name]); return labels.has(name) },
+    createLabel: async (def) => { calls.push(['createLabel', def.name]); labels.add(def.name) },
+    renameLabel: async (from, def) => { calls.push(['renameLabel', from, def.name]); labels.delete(from); labels.add(def.name) },
   }
   return { api, calls, subs, parents }
 }
 
 const issue = (number: number, over: Partial<Issue> = {}): Issue => ({
-  id: 1000 + number, number, title: '[의견] 저장 단추가 반응하지 않습니다', body: '## 무엇이 일어났는지\n저장 단추를 눌러도 반응이 없습니다',
+  id: 1000 + number, number, title: '[의견] 저장 단추가 반응하지 않습니다', body: '## 현상\n저장 단추를 눌러도 반응이 없습니다',
   open: true, locked: false, labels: [], isPull: false, ...over,
 })
 const bundle = (number: number, over: Partial<Issue> = {}) => issue(number, { title: '저장이 안 되는 문제', labels: ['묶음', '접수'], ...over })
@@ -79,52 +82,63 @@ describe('① 검사 — 걸리면 격리 · 잠금(13-130 ②)', () => {
   })
 })
 
-describe('라벨(13-140) — 주소의 labels= 대신 작업이 붙인다', () => {
-  const ledgerBody = (kind: '버그' | '결함' | '기능 요청', extra = '') =>
-    `## 종류\n${kind}\n\n## 무엇이 일어났는지\n저장 단추를 눌러도 반응이 없습니다${extra}\n\n— K-ITAM 판 v0.1.0`
+describe('라벨(13-140 · 13-154) — 주소의 labels= 대신 작업이 붙인다', () => {
+  const inboxBody = (kind: '버그' | '결함' | '기능 요청', extra = '', head = '## 구분') =>
+    `${head}\n${kind}\n\n## 현상\n저장 단추를 눌러도 반응이 없습니다${extra}\n\n— K-ITAM 판 v0.1.0`
 
-  it('설치본 제보(제목 [의견] · 본문 끝 판 표지)는 from-ledger · 종류 줄로 종류 라벨 — 한 번에', async () => {
-    const r = issue(30, { body: ledgerBody('버그') })
+  it('설치본 제보(제목 [의견] · 본문 끝 판 표지)는 의견함 · 구분 줄로 종류 라벨 — 한 번에', async () => {
+    const r = issue(30, { body: inboxBody('버그') })
     const f = fake([r], [])
     await handle('issues', ev('opened', r), f.api)
-    expect(f.calls[0]).toEqual(['addLabels', 30, ['from-ledger', 'bug']])
+    expect(f.calls[0]).toEqual(['addLabels', 30, ['의견함', 'bug']])
     // 묶음 줄이 판 표지 뒤에 있어도 설치본 제보다
-    const b = issue(31, { body: `${ledgerBody('기능 요청')}\n\n묶음: #12` })
+    const b = issue(31, { body: `${inboxBody('기능 요청')}\n\n묶음: #12` })
     const g = fake([b, bundle(12)])
     await handle('issues', ev('opened', b), g.api)
-    expect(g.calls).toEqual([['addLabels', 31, ['from-ledger', 'feature']], ['getIssue', 12], ['addSubIssue', 12, 1031]])
+    expect(g.calls).toEqual([['addLabels', 31, ['의견함', 'feature']], ['getIssue', 12], ['addSubIssue', 12, 1031]])
   })
 
-  it('격리된 설치본 제보에는 격리 · from-ledger 만 — 종류 라벨은 붙이지 않는다', async () => {
-    const r = issue(30, { body: ledgerBody('결함', '\nSELECT * FROM person') })
+  it('앞선 판의 설치본이 보낸 칸 이름(## 종류)도 같은 라벨 — 이미 깔린 설치본(13-154)', async () => {
+    const r = issue(30, { body: inboxBody('결함', '', '## 종류') })
+    const f = fake([r], [])
+    await handle('issues', ev('opened', r), f.api)
+    expect(f.calls[0]).toEqual(['addLabels', 30, ['의견함', 'defect']])
+  })
+
+  it('격리된 설치본 제보에는 격리 · 의견함 만 — 종류 라벨은 붙이지 않는다', async () => {
+    const r = issue(30, { body: inboxBody('결함', '\nSELECT * FROM person') })
     const f = fake([r])
     await handle('issues', ev('opened', r), f.api)
-    expect(f.calls).toEqual([['addLabels', 30, ['격리', 'from-ledger']], ['parentOf', 30], ['lock', 30]])
+    expect(f.calls).toEqual([['addLabels', 30, ['격리', '의견함']], ['parentOf', 30], ['lock', 30]])
   })
 
-  it('이슈 양식(### 종류)은 종류 라벨만 — 판 표지가 없어 from-ledger 는 아니다', async () => {
-    const r = issue(30, { body: '### 종류\n\n결함\n\n### 무엇이 일어났는지\n\n목록이 비어 보입니다' })
-    const f = fake([r], [])
-    await handle('issues', ev('opened', r), f.api)
-    expect(f.calls[0]).toEqual(['addLabels', 30, ['defect']])
-  })
-
-  it('종류 줄 "보안" 은 공개 이슈로 오지 않는 종류라 라벨이 되지 않는다 — 설치본 표지가 맞아도 from-ledger 만(리뷰 92)', async () => {
-    const r = issue(30, { body: '## 종류\n보안\n\n## 무엇이 일어났는지\n다른 조직의 목록이 보입니다\n\n— K-ITAM 판 v0.1.0' })
-    const f = fake([r], [])
-    await handle('issues', ev('opened', r), f.api)
-    expect(f.calls[0]).toEqual(['addLabels', 30, ['from-ledger']])
-    expect(f.calls.some((c) => c[0] === 'addLabels' && (c[2] as string[]).some((l) => !['from-ledger'].includes(l)))).toBe(false)
-  })
-
-  it('정해진 셋 밖의(보안 포함) 종류 줄은 라벨이 되지 않는다 · 이미 붙은 라벨은 다시 붙이지 않는다', async () => {
-    for (const word of ['관리자', 'bug', 'help wanted', '버그 — 급함', '보안']) {
-      const r = issue(30, { body: `## 종류\n${word}\n\n## 무엇이 일어났는지\n목록이 비어 보입니다` })
+  it('이슈 양식(### 구분 · 앞선 양식의 ### 종류)은 종류 라벨만 — 판 표지가 없어 의견함 은 아니다', async () => {
+    for (const head of ['### 구분', '### 종류']) {
+      const r = issue(30, { body: `${head}\n\n결함\n\n### 현상\n\n목록이 비어 보입니다` })
       const f = fake([r], [])
       await handle('issues', ev('opened', r), f.api)
-      expect(f.calls.filter((c) => c[0] === 'addLabels'), word).toEqual([])
+      expect(f.calls[0], head).toEqual(['addLabels', 30, ['defect']])
     }
-    const done = issue(30, { body: ledgerBody('버그'), labels: ['from-ledger', 'bug'] })
+  })
+
+  it('구분 줄 "보안" 은 공개 이슈로 오지 않는 종류라 라벨이 되지 않는다 — 설치본 표지가 맞아도 의견함 만(리뷰 92)', async () => {
+    const r = issue(30, { body: '## 구분\n보안\n\n## 현상\n다른 조직의 목록이 보입니다\n\n— K-ITAM 판 v0.1.0' })
+    const f = fake([r], [])
+    await handle('issues', ev('opened', r), f.api)
+    expect(f.calls[0]).toEqual(['addLabels', 30, ['의견함']])
+    expect(f.calls.some((c) => c[0] === 'addLabels' && (c[2] as string[]).some((l) => !['의견함'].includes(l)))).toBe(false)
+  })
+
+  it('정해진 셋 밖의(보안 포함) 구분 · 종류 줄은 라벨이 되지 않는다 · 이미 붙은 라벨은 다시 붙이지 않는다', async () => {
+    for (const head of ['## 구분', '## 종류']) {
+      for (const word of ['관리자', 'bug', 'help wanted', '버그 — 급함', '보안']) {
+        const r = issue(30, { body: `${head}\n${word}\n\n## 현상\n목록이 비어 보입니다` })
+        const f = fake([r], [])
+        await handle('issues', ev('opened', r), f.api)
+        expect(f.calls.filter((c) => c[0] === 'addLabels'), `${head} ${word}`).toEqual([])
+      }
+    }
+    const done = issue(30, { body: inboxBody('버그'), labels: ['의견함', 'bug'] })
     const f = fake([done], [])
     await handle('issues', ev('edited', done), f.api)
     expect(f.calls).toEqual([])
@@ -209,10 +223,64 @@ describe('③ 단계 · ④ 끝(13-131 ② ⑤)', () => {
     expect(f.calls).toEqual([])
   })
 
-  it('손으로 돌리면 라벨을 만든다 — 고침 vX.Y.Z 는 판마다 사람이', async () => {
+  it('손으로 돌리면 없는 라벨을 만든다 — 고침 vX.Y.Z 는 판마다 사람이', async () => {
     const f = fake([])
     await handle('workflow_dispatch', {}, f.api)
-    expect(f.calls.map((c) => c[1])).toEqual(['격리', '묶음', '접수', '검토 중', '개발 중', '하지 않음', 'from-ledger', 'bug', 'defect', 'feature'])
+    const names = ['격리', '묶음', '접수', '검토 중', '개발 중', '하지 않음', '의견함', 'bug', 'defect', 'feature']
+    expect(f.calls.filter((c) => c[0] === 'createLabel').map((c) => c[1])).toEqual(names)
+    expect(f.calls.filter((c) => c[0] === 'renameLabel')).toEqual([])
+    // 이미 있는 라벨은 건드리지 않는다 — 두 번째 실행은 묻기만
+    const again = fake([], [], names)
+    await handle('workflow_dispatch', {}, again.api)
+    expect(again.calls.every((c) => c[0] === 'hasLabel')).toBe(true)
+  })
+
+  it('앞선 이름(from-ledger)만 있으면 만들지 않고 이름을 의견함 으로 바꾼다 — 붙은 이슈가 따라간다(13-154)', async () => {
+    const f = fake([], [], ['격리', '묶음', '접수', '검토 중', '개발 중', '하지 않음', 'from-ledger', 'bug', 'defect', 'feature'])
+    await handle('workflow_dispatch', {}, f.api)
+    expect(f.calls.filter((c) => c[0] !== 'hasLabel')).toEqual([['renameLabel', 'from-ledger', '의견함']])
+    expect(f.calls.filter((c) => c[0] === 'hasLabel').map((c) => c[1])).toContain('from-ledger')
+    // 새 이름이 이미 있으면 앞선 라벨을 찾지도 바꾸지도 않는다 — 앞선 라벨은 사람이 지운다
+    const both = fake([], [], ['의견함', 'from-ledger'])
+    await handle('workflow_dispatch', {}, both.api)
+    expect(both.calls.some((c) => c[0] === 'renameLabel' || (c[0] === 'hasLabel' && c[1] === 'from-ledger'))).toBe(false)
+    // 앞선 이름을 가진 정의는 의견함 하나뿐이다
+    expect(LABEL_DEFS.filter((d) => d.renamedFrom).map((d) => [d.renamedFrom, d.name])).toEqual([['from-ledger', '의견함']])
+  })
+})
+
+describe('GitHub REST — 라벨 묻기 · 만들기 · 이름 바꾸기(13-154)', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('없으면 404 → false, 만들기는 POST, 이름 바꾸기는 앞선 이름의 PATCH 에 new_name — 토큰은 머리에만', async () => {
+    const sent: { method: string; url: string; body: unknown; auth: string | null }[] = []
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      sent.push({ method: init.method!, url, body: init.body ? JSON.parse(String(init.body)) : undefined, auth: new Headers(init.headers).get('authorization') })
+      if (init.method === 'GET') return new Response('{}', { status: url.endsWith('/labels/from-ledger') ? 200 : 404 })
+      return new Response('{}', { status: init.method === 'POST' ? 201 : 200 })
+    })
+    const api = githubApi('example-owner/example-repo', 'test-token')
+    expect(await api.hasLabel('의견함')).toBe(false)
+    expect(await api.hasLabel('from-ledger')).toBe(true)
+    const def = LABEL_DEFS.find((d) => d.name === '의견함')!
+    await api.renameLabel('from-ledger', { name: def.name, color: def.color, description: def.description })
+    await api.createLabel({ name: 'bug', color: 'd73a4a', description: '버그' })
+    const base = 'https://api.github.com/repos/example-owner/example-repo/labels'
+    expect(sent.map((r) => [r.method, r.url])).toEqual([
+      ['GET', `${base}/${encodeURIComponent('의견함')}`],
+      ['GET', `${base}/from-ledger`],
+      ['PATCH', `${base}/from-ledger`],
+      ['POST', base],
+    ])
+    expect(sent[2]!.body).toEqual({ new_name: '의견함', color: def.color, description: def.description })
+    expect(sent[3]!.body).toEqual({ name: 'bug', color: 'd73a4a', description: '버그' })
+    expect(sent.every((r) => r.auth === 'Bearer test-token' && !r.url.includes('test-token'))).toBe(true)
+  })
+
+  it('이름 바꾸기가 실패하면 던진다 — 작업이 빨갛게 남아 사람이 본다', async () => {
+    vi.stubGlobal('fetch', async () => new Response('{}', { status: 422 }))
+    await expect(githubApi('example-owner/example-repo', 'test-token').renameLabel('from-ledger', { name: '의견함', color: 'ededed', description: 'x' }))
+      .rejects.toThrow('GitHub PATCH /repos/example-owner/example-repo/labels/from-ledger → 422')
   })
 })
 

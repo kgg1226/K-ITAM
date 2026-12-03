@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { readdirSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import {
-  DEFAULT_FEEDBACK_REPO, ID_ROUTE_PARENTS, ID_ROUTE_STATIC, ISSUE_URL_MAX, compareVersions, guideRepo, fixedVersionOf, bundleSearchWords, cleanScreenPath, isBundleNumber, isLedgerIssue, issueBody, issueKindOf, issueLabels,
+  DEFAULT_FEEDBACK_REPO, ID_ROUTE_PARENTS, ID_ROUTE_STATIC, ISSUE_URL_MAX, compareVersions, guideRepo, fixedVersionOf, bundleSearchWords, cleanScreenPath, isBundleNumber, isInboxIssue, issueBody, issueKindOf, issueLabels,
   issueNewUrl, issueNumberOf, issueTitle, isRepo, kindLabelOf, parseIssueUrl, repoStateOf, securityReportUrl, stageOf, withBundleLine,
 } from '../rules'
 import { ko } from '../locales/ko'
@@ -52,46 +52,53 @@ describe('의견의 순수 규칙(03-flows 24, 03-decisions 13-71)', () => {
     }
   })
 
-  it('GitHub 로 넘어가기 전 안내 줄(13-146, 리뷰 R-61) — 단추가 열릴 때만 저장소 이름, 꺼 두었거나 꼴이 틀리면 없다', () => {
+  it('GitHub 로 넘어가기 전 안내 줄(13-146 · 13-154, 리뷰 R-61 · R-64) — 단추가 열릴 때만 저장소 이름, 꺼 두었거나 꼴이 틀리면 없다', () => {
     expect(guideRepo('READY', 'example-owner/example-repo')).toBe('example-owner/example-repo')
     expect(guideRepo(repoStateOf('').state, repoStateOf('').repo)).toBe(DEFAULT_FEEDBACK_REPO)
     expect(guideRepo(repoStateOf('off').state, repoStateOf('off').repo)).toBeNull()
     expect(guideRepo(repoStateOf('not a repo').state, repoStateOf('not a repo').repo)).toBeNull()
     expect(ko.githubGuide('example-owner/example-repo')).toBe(
-      'github.com 의 K-ITAM 제보 저장소(example-owner/example-repo)가 새 창으로 열립니다. GitHub 계정으로 로그인해야 올릴 수 있으며, K-ITAM 은 GitHub 계정 정보를 받지 않습니다. 계정이 없으면 올리지 않아도 됩니다 — 이 의견은 의견함에 그대로 남습니다.',
+      'github.com 의 K-ITAM 제보 저장소(example-owner/example-repo)가 새 창으로 열립니다. GitHub 계정으로 로그인해야 올릴 수 있으며, K-ITAM 은 GitHub 계정 정보를 받지 않습니다. 제보 저장소에 올린 의견만 K-ITAM 개발에 반영됩니다.',
     )
   })
 
-  it('제목 · 본문 — 공개 제보 이슈의 표지(13-138): [의견] · 종류 줄 · 정해진 칸 순서 · 빈 칸은 뺀다 · 끝 줄 K-ITAM 판, 의견 번호 · 직무는 없다', () => {
+  it('제목 · 본문 — 공개 제보 이슈의 표지(13-138): [의견] · 구분 줄 · 정해진 칸 순서(13-154) · 빈 칸은 뺀다 · 끝 줄 K-ITAM 판, 의견 번호 · 직무는 없다', () => {
     expect(issueTitle('월 환산이 ₩0')).toBe('[의견] 월 환산이 ₩0')
     expect(issueBody({ kind: 'BUG', screenPath: '/dashboard', happened: '₩0 입니다.', expected: '이번 달 비용이 나와야 합니다.', version: '0.1.0' })).toBe(
-      '## 종류\n버그\n\n## 화면\n/dashboard\n\n## 무엇이 일어났는지\n₩0 입니다.\n\n## 어떻게 되어야 하는지\n이번 달 비용이 나와야 합니다.\n\n— K-ITAM 판 v0.1.0',
+      '## 구분\n버그\n\n## 발생 화면\n/dashboard\n\n## 현상\n₩0 입니다.\n\n## 기대 결과\n이번 달 비용이 나와야 합니다.\n\n— K-ITAM 판 v0.1.0',
     )
     expect(issueBody({ kind: 'FEATURE', screenPath: null, happened: 'x', expected: '  ', version: '1.2.3' })).toBe(
-      '## 종류\n기능 요청\n\n## 무엇이 일어났는지\nx\n\n— K-ITAM 판 v1.2.3',
+      '## 구분\n기능 요청\n\n## 현상\nx\n\n— K-ITAM 판 v1.2.3',
     )
   })
 
-  it('설치본에서 온 제보 · 종류 줄(13-140) — 정해진 셋과 정확히 맞을 때만, 그 밖의 글은 라벨이 되지 않는다', () => {
+  it('설치본에서 온 제보 · 구분 줄(13-140 · 13-154) — 정해진 셋과 정확히 맞을 때만, 그 밖의 글은 라벨이 되지 않는다', () => {
     const body = issueBody({ kind: 'DEFECT', screenPath: null, happened: 'x', expected: null, version: '0.1.0' })
-    expect(isLedgerIssue('[의견] 제목', body)).toBe(true)
-    expect(isLedgerIssue('[의견] 제목', `${body}\n\n묶음: #12`)).toBe(true)
-    expect(isLedgerIssue('제목', body)).toBe(false)
-    expect(isLedgerIssue('[의견] 제목', `${body}\n덧붙인 줄`)).toBe(false)
-    expect(isLedgerIssue('[의견] 제목', '— K-ITAM 판 v0.1')).toBe(false)
+    expect(isInboxIssue('[의견] 제목', body)).toBe(true)
+    expect(isInboxIssue('[의견] 제목', `${body}\n\n묶음: #12`)).toBe(true)
+    expect(isInboxIssue('제목', body)).toBe(false)
+    expect(isInboxIssue('[의견] 제목', `${body}\n덧붙인 줄`)).toBe(false)
+    expect(isInboxIssue('[의견] 제목', '— K-ITAM 판 v0.1')).toBe(false)
     expect(issueKindOf(body)).toBe('DEFECT')
     // 이슈 양식은 ### 머리와 빈 줄
-    expect(issueKindOf('### 종류\n\n기능 요청\n\n### 화면\n\n_No response_')).toBe('FEATURE')
-    for (const bad of ['## 종류\n보안', '## 종류\nbug', '## 종류\n버그 — 급함', '## 종류\n관리자 권한', '종류: 버그', '## 화면\n버그']) {
+    expect(issueKindOf('### 구분\n\n기능 요청\n\n### 발생 화면\n\n_No response_')).toBe('FEATURE')
+    // 앞선 판이 보내는 칸 이름(## 종류) · 앞선 양식(### 종류)도 같게 본다 — 이미 깔린 설치본(13-154)
+    expect(issueKindOf('## 종류\n버그\n\n## 현상\nx\n\n— K-ITAM 판 v0.1.0')).toBe('BUG')
+    expect(issueKindOf('### 종류\n\n결함\n\n### 현상\n\nx')).toBe('DEFECT')
+    for (const head of ['## 구분', '### 구분', '## 종류', '### 종류']) {
+      for (const bad of ['보안', 'bug', '버그 — 급함', '관리자 권한', 'help wanted']) expect(issueKindOf(`${head}\n${bad}`), `${head} ${bad}`).toBeNull()
+    }
+    // 머리가 아닌 줄 · 다른 머리 · 머리 이름 뒤에 다른 글이 붙은 줄은 보지 않는다
+    for (const bad of ['구분: 버그', '종류: 버그', '## 발생 화면\n버그', '#### 구분\n버그', '## 구분 버그', '## 구분과 종류\n버그']) {
       expect(issueKindOf(bad), bad).toBeNull()
     }
     expect(kindLabelOf('BUG')).toBe('bug')
   })
 
-  it('라벨 — from-ledger + 종류, 보안은 없음', () => {
-    expect(issueLabels('BUG')).toEqual(['from-ledger', 'bug'])
-    expect(issueLabels('DEFECT')).toEqual(['from-ledger', 'defect'])
-    expect(issueLabels('FEATURE')).toEqual(['from-ledger', 'feature'])
+  it('라벨 — 의견함 + 구분(13-154), 보안은 없음', () => {
+    expect(issueLabels('BUG')).toEqual(['의견함', 'bug'])
+    expect(issueLabels('DEFECT')).toEqual(['의견함', 'defect'])
+    expect(issueLabels('FEATURE')).toEqual(['의견함', 'feature'])
     expect(issueLabels('SECURITY')).toEqual([])
   })
 
@@ -190,5 +197,49 @@ describe('제보 저장소 · 묶음(03-decisions 13-129 ~ 13-131 · 리뷰 R-55
     expect(ko.bundleStatus({ ...base, stage: '고침 v1.4.0', fixedIn: '1.4.0', updateNeeded: true })).toBe('묶음 #12 · 판 v1.4.0 에서 고쳐짐 — 업데이트하십시오')
     expect(ko.bundleStatus({ ...base, stage: '고침 v1.4.0', fixedIn: '1.4.0', updateNeeded: false })).toBe('묶음 #12 · 판 v1.4.0 에서 고쳐짐')
     expect(ko.bundleStatus({ number: 12, closed: false, stage: '개발 중', fixedIn: null, updateNeeded: false })).toBe('묶음 #12 · 지금 단계: 개발 중')
+  })
+})
+
+describe('옛 이름 · 옛 문구가 남지 않는다(03-decisions 13-154, 리뷰 R-64)', () => {
+  const ROOT = process.cwd()
+  /** 지난 기록 — 결정 · 질문 · 지적의 글은 그때의 말을 그대로 둔다 */
+  const HISTORY = ['docs/review/01-structure.md', 'docs/review/03-decisions.md', 'docs/review/05-questions.md']
+  /** 앞선 라벨을 새 이름으로 바꾸는 자리(라벨 정의 · 만든 파일)와 그 길을 보는 시험만 앞선 이름을 부른다 */
+  const RENAME = ['tools/feedback-intake/src/intake.ts', 'tools/feedback-intake/intake.cjs', 'tests/app/feedback-intake.test.ts']
+  const SELF = 'modules/feedback/tests/rules.test.ts'
+  const OLD_WORDS = ['어떻게 되어야 하는지', '어느 화면 이야기인지', '## 무엇이 일어났는지', '## 화면\n', '계정이 없으면 올리지 않아도', 'isLedgerIssue']
+  const OLD_LABEL = 'from-ledger'
+
+  function files(dir: string): string[] {
+    return readdirSync(join(ROOT, dir)).flatMap((n) => {
+      const rel = `${dir}/${n}`
+      if (n === 'node_modules' || n.startsWith('.')) return []
+      if (statSync(join(ROOT, rel)).isDirectory()) return files(rel)
+      return /\.(?:ts|tsx|cjs|mjs|md|yml|prisma|css)$/.test(n) ? [rel] : []
+    })
+  }
+  /** 06-glossary 의 표에서는 "쓰지 않는 말" 칸(줄의 마지막 칸)에만 있어도 된다 */
+  function onlyInLastCell(line: string, word: string): boolean {
+    const cells = line.split('|').slice(1, -1)
+    return cells.length > 1 && cells.slice(0, -1).every((c) => !c.includes(word))
+  }
+
+  it('코드 · 시험 · 문서 — 칸 이름 · 안내 문장 · 함수 이름 · 라벨', () => {
+    const left: string[] = []
+    for (const f of ['app', 'core', 'modules', 'tools', 'tests', 'e2e', 'docs', 'prisma'].flatMap(files)) {
+      if (HISTORY.includes(f) || f === SELF) continue
+      const lines = readFileSync(join(ROOT, f), 'utf8').split('\n')
+      lines.forEach((line, i) => {
+        const at = `${relative(ROOT, join(ROOT, f))}:${i + 1}`
+        for (const w of OLD_WORDS.filter((w) => !w.includes('\n'))) {
+          if (line.includes(w) && !(f === 'docs/rulebook/06-glossary.md' && onlyInLastCell(line, w))) left.push(`${at} ${w}`)
+        }
+        if (/^#{2,3} 화면\s*$/.test(line)) left.push(`${at} ## 화면`)
+        if (line.includes(OLD_LABEL) && !RENAME.includes(f) && !(f === 'docs/rulebook/06-glossary.md' && onlyInLastCell(line, OLD_LABEL))) left.push(`${at} ${OLD_LABEL}`)
+      })
+    }
+    expect(left).toEqual([])
+    // 앞선 이름은 라벨 정의의 renamedFrom 한 자리뿐이다
+    expect(readFileSync(join(ROOT, 'tools/feedback-intake/src/intake.ts'), 'utf8').match(/from-ledger/g)).toHaveLength(1)
   })
 })

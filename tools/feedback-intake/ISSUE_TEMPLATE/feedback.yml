@@ -1,4 +1,4 @@
-# 제보 양식(03-decisions 13-130 ① · 리뷰 R-55) — 정해진 칸만. 설치본의 의견함에서 오는 제보는 이 양식 없이 미리 채운 글로 온다.
+# 제보 양식(03-decisions 13-130 ① · 리뷰 R-55) — 정해진 칸만. 칸 이름은 격식 문서체(13-154). 설치본의 의견함에서 오는 제보는 이 양식 없이 미리 채운 글로 온다.
 name: 제보
 description: K-ITAM 을 쓰다 겪은 버그 · 결함 · 기능 요청을 알려 주십시오.
 title: "[의견] "
@@ -11,22 +11,22 @@ body:
   - type: dropdown
     id: kind
     attributes:
-      label: 종류
+      label: 구분
       options: [버그, 결함, 기능 요청]
     validations:
       required: true
   - type: input
     id: screen
     attributes:
-      label: 화면
-      description: 어느 화면 이야기인지(예 — 자산 목록). 특정 화면이 아니면 비웁니다.
+      label: 발생 화면
+      description: 문제가 생긴 화면(예 — 자산 목록). 특정 화면이 아니면 비웁니다.
   - type: textarea
     id: happened
     attributes:
-      label: 무엇이 일어났는지
+      label: 현상
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: 어떻게 되어야 하는지
+      label: 기대 결과

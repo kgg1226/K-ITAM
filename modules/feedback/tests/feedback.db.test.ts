@@ -170,11 +170,11 @@ describe('Git 작업 — 서버가 거른다(13-111)', () => {
     const w = await writer()
     const f = await send(w, { screenPath: '/ko/assets/abc123?x=1#y' })
     expect((await prisma.feedback.findUniqueOrThrow({ where: { id: f.id }, select: { screenPath: true } })).screenPath).toBe('/assets/:id')
-    expect((await getFeedbackIssuePreview(su, f.id)).body).toContain('## 화면\n/assets/:id\n')
+    expect((await getFeedbackIssuePreview(su, f.id)).body).toContain('## 발생 화면\n/assets/:id\n')
     // 13-145 전에 저장된 의견 — 경로에 ID 가 그대로 있다
     await prisma.feedback.update({ where: { id: f.id }, data: { screenPath: '/contracts/4b1d6c2e-old/edit' } })
     const p = await getFeedbackIssuePreview(su, f.id)
-    expect(p.body).toContain('## 화면\n/contracts/:id/edit\n')
+    expect(p.body).toContain('## 발생 화면\n/contracts/:id/edit\n')
     expect(p.body).not.toContain('4b1d6c2e')
   })
 
@@ -183,16 +183,16 @@ describe('Git 작업 — 서버가 거른다(13-111)', () => {
     const p = await getFeedbackIssuePreview(su, f.id)
     expect(p.title).toBe('[의견] [이름] 노트북이 안 켜집니다')
     expect(p.body).toBe([
-      '## 종류\n버그',
-      '## 화면\n/dashboard',
-      '## 무엇이 일어났는지\n[자산번호](시리얼 [시리얼])이 안 켜집니다. 연락은 [이메일] 으로.',
-      '## 어떻게 되어야 하는지\n[이름] 님께 전달해 주십시오.',
+      '## 구분\n버그',
+      '## 발생 화면\n/dashboard',
+      '## 현상\n[자산번호](시리얼 [시리얼])이 안 켜집니다. 연락은 [이메일] 으로.',
+      '## 기대 결과\n[이름] 님께 전달해 주십시오.',
       `— K-ITAM 판 v${APP_VERSION}`,
     ].join('\n\n'))
     expect(JSON.stringify(p)).not.toContain(`인사 담당 ${tag}`)
     expect(JSON.stringify(p)).not.toContain(`#${f.no}`)
     expect(p.hidden).toBe(5)
-    expect(p.labels).toEqual(['from-ledger', 'bug'])
+    expect(p.labels).toEqual(['의견함', 'bug'])
     for (const leak of ['한지우', '최고관', assetNo, 'C02XK1ABCD', 'example.com']) expect(JSON.stringify(p)).not.toContain(leak)
     // 비슷한 묶음(13-131 ③, 리뷰 R-55)이 한 칸 더 — 가짜 GitHub 의 빈 검색이라 빈 목록이다
     expect(Object.keys(p).sort()).toEqual(['body', 'bundles', 'hidden', 'labels', 'title'])

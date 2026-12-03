@@ -9,7 +9,7 @@ import { overflowsX, watchErrors } from './helpers'
 
 const REPO = process.env.E2E_FEEDBACK_REPO ?? 'example-owner/example-repo'
 /** GitHub 로 넘어가기 전 안내 줄(13-146, 리뷰 R-61) — 설정값 저장소 이름이 실린다 */
-const GUIDE = new RegExp(`github\\.com 의 K-ITAM 제보 저장소\\(${REPO.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}\\)가 새 창으로 열립니다\\. GitHub 계정으로 로그인해야 올릴 수 있으며, K-ITAM 은 GitHub 계정 정보를 받지 않습니다\\.`)
+const GUIDE = new RegExp(`github\\.com 의 K-ITAM 제보 저장소\\(${REPO.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}\\)가 새 창으로 열립니다\\. GitHub 계정으로 로그인해야 올릴 수 있으며, K-ITAM 은 GitHub 계정 정보를 받지 않습니다\\. 제보 저장소에 올린 의견만 K-ITAM 개발에 반영됩니다\\.`)
 
 async function openDialog(page: Page) {
   await page.getByRole('button', { name: '의견 보내기' }).click()
@@ -22,8 +22,8 @@ async function sendOne(page: Page, input: { kind: string; title: string; happene
   const dlg = await openDialog(page)
   await dlg.getByRole('radio', { name: input.kind, exact: true }).check()
   await dlg.getByRole('textbox', { name: '제목' }).fill(input.title)
-  await dlg.getByRole('textbox', { name: '무엇이 일어났는지' }).fill(input.happened)
-  if (input.expected) await dlg.getByRole('textbox', { name: /어떻게 되어야 하는지/ }).fill(input.expected)
+  await dlg.getByRole('textbox', { name: '현상', exact: true }).fill(input.happened)
+  if (input.expected) await dlg.getByRole('textbox', { name: /^기대 결과/ }).fill(input.expected)
   await dlg.getByRole('button', { name: '보내기' }).click()
   const done = dlg.getByRole('status')
   await expect(done).toContainText(/보냈습니다 — 의견 #\d+/)
@@ -43,11 +43,14 @@ test('머리의 의견 보내기 — 보던 화면 위의 창, 화면 경로가 
   expect(order.indexOf('의견 보내기')).toBe(order.findIndex((t) => t.includes('최고 관리자')) - 1)
 
   const dlg = await openDialog(page)
-  await expect(dlg.getByRole('group', { name: '종류' }).getByRole('radio')).toHaveCount(4)
+  // 칸 이름은 격식 문서체 — 구분 · 제목 · 현상 · 기대 결과 · 발생 화면(13-154, 리뷰 R-64)
+  await expect(dlg.getByRole('group', { name: '구분' }).getByRole('radio')).toHaveCount(4)
+  await expect(dlg.locator('.fb-field > span, .fb-field > label')).toHaveText(['제목', '현상', /^기대 결과 — 적지 않아도 됨$/, /^발생 화면 미리 채움$/])
   await expect(dlg.getByRole('radio', { name: '버그', exact: true })).toBeChecked()
   await expect(dlg).toContainText('결함 — 기능이나 흐름이 업무에 맞지 않음')
   // 질의 문자열 · # 뒤 · 언어 앞머리는 싣지 않는다
-  await expect(dlg.getByRole('textbox', { name: '어느 화면 이야기인지' })).toHaveValue('/software')
+  await expect(dlg.getByRole('textbox', { name: '발생 화면' })).toHaveValue('/software')
+  await expect(dlg.getByRole('textbox', { name: '발생 화면' })).toHaveAccessibleDescription(/창을 연 화면 주소가 미리 들어갑니다/)
   await expect(dlg.getByRole('textbox', { name: '제목' })).toBeFocused()
   await dlg.getByRole('textbox', { name: '제목' }).fill('적다 만 글')
   await page.keyboard.press('Escape')
@@ -55,9 +58,9 @@ test('머리의 의견 보내기 — 보던 화면 위의 창, 화면 경로가 
   await expect(send).toBeFocused()
   await send.click()
   await expect(dlg.getByRole('textbox', { name: '제목' })).toHaveValue('적다 만 글')
-  // × 로 화면 경로를 지운다
-  await dlg.getByRole('button', { name: '화면 경로 지우기' }).click()
-  await expect(dlg.getByRole('textbox', { name: '어느 화면 이야기인지' })).toHaveValue('')
+  // × 로 발생 화면을 지운다 — 단추 이름이 칸 이름을 담는다
+  await dlg.getByRole('button', { name: '발생 화면 지우기' }).click()
+  await expect(dlg.getByRole('textbox', { name: '발생 화면' })).toHaveValue('')
   await dlg.getByRole('button', { name: '취소' }).click()
   await expect(dlg).toBeHidden()
   expect(errors).toEqual([])
@@ -72,11 +75,11 @@ test('상세 화면에서 연 의견 창 — 화면 경로의 ID 자리는 :id(1
   const { id } = (await res.json()) as { id: string }
   await page.goto(`/ko/assets/${id}?tab=history#top`)
   const dlg = await openDialog(page)
-  await expect(dlg.getByRole('textbox', { name: '어느 화면 이야기인지' })).toHaveValue('/assets/:id')
+  await expect(dlg.getByRole('textbox', { name: '발생 화면' })).toHaveValue('/assets/:id')
   await dlg.getByRole('button', { name: '취소' }).click()
   await page.goto('/ko/assets/new')
   const dlg2 = await openDialog(page)
-  await expect(dlg2.getByRole('textbox', { name: '어느 화면 이야기인지' })).toHaveValue('/assets/new')
+  await expect(dlg2.getByRole('textbox', { name: '발생 화면' })).toHaveValue('/assets/new')
   await dlg2.getByRole('button', { name: '취소' }).click()
   expect(errors).toEqual([])
 })
@@ -96,6 +99,7 @@ test('의견함 — 보낸 의견이 접수로 들고, 반려는 사유가 있�
   const filters = page.getByRole('navigation', { name: '상태로 거르기' })
   await expect(filters.getByRole('link')).toHaveText([/^전체/, /^접수/, /^검토 중/, /^Git 작업 등록/, /^닫힘/])
 
+  await expect(page.locator('.fb-table thead th').first()).toHaveText('구분')
   const row = page.locator('.fb-table tbody tr').filter({ hasText: `E2E 결함 ${tag}` })
   await expect(row.locator('td').nth(0)).toHaveText('결함')
   // 목록의 적은 사람 칸은 직무만 — 이름(시험 계정의 이름 admin)은 상세에만(13-114)
@@ -107,6 +111,8 @@ test('의견함 — 보낸 의견이 접수로 들고, 반려는 사유가 있�
   await expect(detail).toContainText(`의견 #${no}`)
   await expect(detail).toContainText('/assets')
   await expect(detail.locator('.fb-detail__meta')).toContainText(/적은 사람 admin\(/)
+  // 상세의 칸 이름도 창과 같다(13-154)
+  await expect(detail.locator('.fb-detail__body dt')).toHaveText(['발생 화면', '현상', '기대 결과'])
 
   // 반려 — 사유가 비면 브라우저가 막고, 적으면 저장된다
   await detail.getByRole('combobox', { name: '상태' }).selectOption({ label: '반려' })
@@ -141,18 +147,20 @@ test('Git 작업 — 서버가 거른 미리보기("n곳을 가렸습니다"), �
   // 갈 곳 · 로그인 안내 한 줄 — 노란 상자 머리 바로 아래, 확인 단추가 그 줄을 설명으로 가리킨다(13-146, 리뷰 R-61)
   const guide = preview.locator('.fb-preview__guide')
   await expect(guide).toHaveText(GUIDE)
-  await expect(guide).toContainText('계정이 없으면 올리지 않아도 됩니다 — 이 의견은 의견함에 그대로 남습니다.')
+  // 마지막 문장 — 올린 의견만 개발에 반영된다(13-154, 리뷰 R-64). 올리지 않아도 된다는 말은 없다
+  await expect(guide).toContainText('제보 저장소에 올린 의견만 K-ITAM 개발에 반영됩니다.')
+  await expect(guide).not.toContainText('올리지 않아도')
   expect(await preview.locator('h3 + p').getAttribute('class')).toContain('fb-preview__guide')
   await expect(preview.getByRole('button', { name: /확인하고 GitHub 열기/ })).toHaveAccessibleDescription(GUIDE)
   const title = preview.getByRole('textbox', { name: '이슈 제목' })
-  // 공개 제보 이슈의 표지(13-138) — [의견] · 종류 줄 · 끝 줄 K-ITAM 판, 의견 번호 · 직무 없음
+  // 공개 제보 이슈의 표지(13-138) — [의견] · 구분 줄 · 칸 순서(13-154) · 끝 줄 K-ITAM 판, 의견 번호 · 직무 없음
   await expect(title).toHaveValue(/^\[의견\] E2E 버그 .+ — \[이름\] 계정$/)
   const body = preview.getByRole('textbox', { name: '이슈 본문' })
-  await expect(body).toHaveValue(/^## 종류\n버그\n\n## 화면\n\/costs\n\n## 무엇이 일어났는지\n연락은 \[이메일\] 로 주십시오\./)
+  await expect(body).toHaveValue(/^## 구분\n버그\n\n## 발생 화면\n\/costs\n\n## 현상\n연락은 \[이메일\] 로 주십시오\.\n\n## 기대 결과\n월 환산이 나와야 합니다\.\n\n— K-ITAM 판 /)
   await expect(body).toHaveValue(/\n\n— K-ITAM 판 v\d+\.\d+\.\d+$/)
   await expect(body).not.toHaveValue(/직무|의견 #/)
   await expect(preview).toContainText('2곳을 가렸습니다.')
-  await expect(preview.locator('.tag')).toHaveText(['from-ledger', 'bug'])
+  await expect(preview.locator('.tag')).toHaveText(['의견함', 'bug'])
 
   // 미리보기에서 이메일을 되살려도 확인 때 서버가 다시 가린다
   await body.fill(`${await body.inputValue()}\n추가: admin@asset-ledger.local`)
@@ -199,7 +207,8 @@ test('보안 의견 — 공개 이슈 단추가 없고 GitHub 칸은 "비공개"
   await expect(report).toHaveAccessibleDescription(/제목 · 본문은 미리 채우지 않습니다/)
   // 갈 곳 · 로그인 안내 줄도 단추 아래 · 단추의 설명에(13-146, 리뷰 R-61)
   await expect(report).toHaveAccessibleDescription(GUIDE)
-  await expect(detail.locator('.fb-detail__git')).toContainText('계정이 없으면 올리지 않아도 됩니다')
+  await expect(detail.locator('.fb-detail__git')).toContainText('제보 저장소에 올린 의견만 K-ITAM 개발에 반영됩니다.')
+  await expect(detail.locator('.fb-detail__git')).not.toContainText('올리지 않아도')
   await expect(detail.getByRole('button', { name: 'Git 작업으로 등록' })).toHaveCount(0)
   await expect(detail.getByRole('textbox', { name: '이슈 주소' })).toHaveCount(0)
   await expect(detail.getByRole('combobox', { name: '상태' }).locator('option')).toHaveText(['접수', '검토 중', '완료', '반려'])
@@ -222,7 +231,7 @@ test('미리보기 격리 안내 — 명령 · SQL · 코드처럼 보이면 한
   await expect(body).toHaveAccessibleDescription(/격리됩니다/)
 
   // 증상을 말로 고치면 사라진다 — 같은 검사 함수가 고칠 때마다 다시 본다
-  await body.fill('## 무엇이 일어났는지\n아이디 칸에 따옴표를 넣으면 오류 화면이 나옵니다')
+  await body.fill('## 현상\n아이디 칸에 따옴표를 넣으면 오류 화면이 나옵니다')
   await expect(note).toHaveCount(0)
   await expect(body).not.toHaveAccessibleDescription(/격리됩니다/)
   // 제목에 걸리는 글을 넣으면 다시 보인다 — 막지는 않는다(확인 단추는 그대로)

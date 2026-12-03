@@ -4,21 +4,26 @@
 //
 // 이슈의 글은 누구나 쓴다 — 지시가 아니라 검사할 글자일 뿐이다. 이 코드는 글을 실행 · 해석하지 않고, 정규식으로만 본다.
 import { reportFlags } from '../../../core/domain/report-flags'
-import { BUNDLE_LINE, BUNDLE_STAGES, FIXED_STAGE, bundleSearchWords, isLedgerIssue, issueKindOf, kindLabelOf } from '../../../modules/feedback/rules'
+import { BUNDLE_LINE, BUNDLE_STAGES, FIXED_STAGE, INBOX_LABEL, bundleSearchWords, isInboxIssue, issueKindOf, kindLabelOf } from '../../../modules/feedback/rules'
 
 /** 라벨 이름(13-130 ② · 13-131 ②) */
 export const ISOLATED = '격리'
 export const BUNDLE = '묶음'
 
-/** 라벨 정의 — 손으로 한 번 돌리면(workflow_dispatch) 없는 것을 만든다. `고침 vX.Y.Z` 는 판마다 사람이 만든다 */
-export const LABEL_DEFS: readonly { name: string; color: string; description: string }[] = [
+export type LabelDef = { name: string; color: string; description: string }
+
+/**
+ * 라벨 정의 — 손으로 한 번 돌리면(workflow_dispatch) 없는 것을 만든다. `고침 vX.Y.Z` 는 판마다 사람이 만든다.
+ * `renamedFrom` 은 앞선 이름 — 새 이름이 없고 앞선 이름이 있으면 만들지 않고 이름을 바꾼다(붙은 이슈가 그대로 따라간다, 13-154).
+ */
+export const LABEL_DEFS: readonly (LabelDef & { renamedFrom?: string })[] = [
   { name: ISOLATED, color: 'b60205', description: '자동 검사에 걸린 제보 — 사람이 본 뒤 푼다(13-130)' },
   { name: BUNDLE, color: '5319e7', description: '같은 문제의 제보를 모으는 이슈(13-131)' },
   { name: '접수', color: 'fbca04', description: '묶음의 단계 — 받았다' },
   { name: '검토 중', color: '1d76db', description: '묶음의 단계 — 보고 있다' },
   { name: '개발 중', color: '0e8a16', description: '묶음의 단계 — 고치고 있다' },
   { name: '하지 않음', color: 'cfd3d7', description: '묶음의 단계 — 하지 않는다(까닭은 묶음 본문에)' },
-  { name: 'from-ledger', color: 'ededed', description: '설치본의 의견함에서 온 제보(13-71)' },
+  { name: INBOX_LABEL, color: 'ededed', description: '설치본의 의견함에서 온 제보(13-71 · 13-154)', renamedFrom: 'from-ledger' },
   { name: 'bug', color: 'd73a4a', description: '버그' },
   { name: 'defect', color: 'e99695', description: '결함' },
   { name: 'feature', color: 'a2eeef', description: '기능 요청' },
@@ -49,7 +54,10 @@ export interface Api {
   listSubIssues(parent: number): Promise<Issue[]>
   close(n: number): Promise<void>
   searchOpenBundles(words: string[]): Promise<Issue[]>
-  ensureLabel(def: { name: string; color: string; description: string }): Promise<void>
+  hasLabel(name: string): Promise<boolean>
+  createLabel(def: LabelDef): Promise<void>
+  /** 라벨 `from` 의 이름 · 색 · 설명을 `def` 로 바꾼다 — 붙은 이슈는 그대로 */
+  renameLabel(from: string, def: LabelDef): Promise<void>
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -85,22 +93,22 @@ export const suggestComment = (numbers: number[]) =>
 const isStage = (label: string) => (BUNDLE_STAGES as readonly string[]).includes(label) || FIXED_STAGE.test(label)
 
 /**
- * 붙일 라벨(13-140) — 제목 `[의견]` 과 본문 끝 판 표지면 `from-ledger`, 본문의 종류 줄이 정해진 셋과 정확히 맞으면 그 종류 라벨.
+ * 붙일 라벨(13-140) — 제목 `[의견]` 과 본문 끝 판 표지면 `의견함`(13-154), 본문의 종류 줄이 정해진 셋과 정확히 맞으면 그 종류 라벨.
  * 격리된 이슈에는 종류 라벨을 붙이지 않는다. 이미 붙은 것은 빼고 돌려준다. 그 밖의 글은 라벨 이름이 되지 않는다.
  */
 export function labelsFor(issue: Issue, isolated: boolean): string[] {
   const want: string[] = []
   if (isolated) want.push(ISOLATED)
-  if (isLedgerIssue(issue.title, issue.body)) want.push('from-ledger')
+  if (isInboxIssue(issue.title, issue.body)) want.push(INBOX_LABEL)
   const kind = isolated ? null : issueKindOf(issue.body)
   if (kind) want.push(kindLabelOf(kind))
   return want.filter((l) => !issue.labels.includes(l))
 }
 
 /**
- * ① 검사(13-130 ②) · 라벨(13-140) — 열리거나 고쳐지거나 다시 열린 이슈. 걸리면 `격리`(+ `from-ledger`) → 묶음에 이어져 있으면 떼기
+ * ① 검사(13-130 ②) · 라벨(13-140) — 열리거나 고쳐지거나 다시 열린 이슈. 걸리면 `격리`(+ `의견함`) → 묶음에 이어져 있으면 떼기
  *    (묶음에는 격리되지 않은 제보만, 13-131 ③) → 대화 잠금. 잠금이 맨 끝이라 권한으로 실패해도 앞의 둘은 끝나 있고 작업이 빨갛게 남는다.
- *    풀기는 사람. 걸리지 않으면 `from-ledger` · 종류 라벨. 묶음 이슈(사람이 쓴다)는 보지 않는다.
+ *    풀기는 사람. 걸리지 않으면 `의견함` · 종류 라벨. 묶음 이슈(사람이 쓴다)는 보지 않는다.
  * ② 잇기 · 제안(13-131 ③ ④) — **열릴 때 한 번만**. 격리되지 않았고 본문 끝이 `묶음: #n` 이며 그 번호가 열린 `묶음` 이슈면 하위 이슈로.
  *    묶음 줄이 없으면 비슷한 열린 묶음을 찾아 제안 댓글만.
  */
@@ -147,12 +155,21 @@ async function onClosed(issue: Issue, api: Api): Promise<void> {
   }
 }
 
-/** 이벤트 하나를 처리한다 — `issues` 와 손으로 돌리기(`workflow_dispatch` — 라벨 만들기)만 */
-export async function handle(event: string, payload: unknown, api: Api): Promise<void> {
-  if (event === 'workflow_dispatch') {
-    for (const def of LABEL_DEFS) await api.ensureLabel(def)
-    return
+/**
+ * 라벨 정의를 저장소에 맞춘다 — 있으면 그대로 둔다. 없고 앞선 이름(`renamedFrom`)이 있으면 그 라벨의 이름을 바꾼다 —
+ * 이미 붙은 이슈가 새 이름으로 따라간다(13-154). 둘 다 없으면 만든다. 둘 다 있으면 새 이름만 쓰고 앞선 라벨은 사람이 지운다.
+ */
+export async function ensureLabels(api: Api): Promise<void> {
+  for (const { renamedFrom, ...def } of LABEL_DEFS) {
+    if (await api.hasLabel(def.name)) continue
+    if (renamedFrom && (await api.hasLabel(renamedFrom))) await api.renameLabel(renamedFrom, def)
+    else await api.createLabel(def)
   }
+}
+
+/** 이벤트 하나를 처리한다 — `issues` 와 손으로 돌리기(`workflow_dispatch` — 라벨 만들기 · 이름 바꾸기)만 */
+export async function handle(event: string, payload: unknown, api: Api): Promise<void> {
+  if (event === 'workflow_dispatch') return ensureLabels(api)
   if (event !== 'issues' || !isObj(payload)) return
   const issue = toIssue(payload.issue)
   if (!issue || issue.isPull) return
@@ -214,9 +231,10 @@ export function githubApi(repo: string, token: string): Api {
       const r = await call('GET', `/search/issues?q=${encodeURIComponent(q)}&per_page=5`)
       return isObj(r) ? issues(r.items) : []
     },
-    ensureLabel: async (def) => {
-      if ((await call('GET', `/repos/${repo}/labels/${encodeURIComponent(def.name)}`)) !== null) return
-      await call('POST', `/repos/${repo}/labels`, def)
+    hasLabel: async (name) => (await call('GET', `/repos/${repo}/labels/${encodeURIComponent(name)}`)) !== null,
+    createLabel: async (def) => { await call('POST', `/repos/${repo}/labels`, def) },
+    renameLabel: async (from, def) => {
+      await call('PATCH', `/repos/${repo}/labels/${encodeURIComponent(from)}`, { new_name: def.name, color: def.color, description: def.description })
     },
   }
 }

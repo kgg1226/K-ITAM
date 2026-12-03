@@ -6,13 +6,13 @@
 
 1. `workflows/feedback-intake.yml` → `.github/workflows/`, `ISSUE_TEMPLATE/*` → `.github/ISSUE_TEMPLATE/`, `intake.cjs` → `.github/feedback-intake/intake.cjs`, `REPO-README.md` → 저장소 맨 위 `README.md`(제보하는 사람이 보는 안내)
 2. Settings → Code security → **Private vulnerability reporting** 을 켠다(보안 의견의 비공개 신고 화면).
-3. Actions 탭 → `feedback-intake` → **Run workflow** 를 한 번 누른다 — 라벨(`격리` · `묶음` · 단계 넷 · `from-ledger` · 종류 셋)을 만든다.
+3. Actions 탭 → `feedback-intake` → **Run workflow** 를 한 번 누른다 — 라벨(`격리` · `묶음` · 단계 넷 · `의견함` · 구분 셋)을 만든다. 앞선 이름의 라벨이 있으면 만들지 않고 이름을 `의견함` 으로 바꾼다 — 붙은 이슈가 따라간다(13-154).
 4. 판마다 `고침 vX.Y.Z` 라벨은 사람이 만든다. 묶음 이슈에 단계 라벨을 붙이면 하위 이슈마다 댓글이 간다.
 5. 검사 규칙이 바뀌면 K-ITAM 저장소에서 `npm run build:intake` 로 만든 `intake.cjs` 를 다시 옮긴다.
 
 ## 하는 일
 
-- 라벨 — 제목 `[의견]` 과 본문 끝 `— K-ITAM 판 vX.Y.Z` 면 `from-ledger`, 본문의 `## 종류` 줄이 버그 · 결함 · 기능 요청과 정확히 맞으면 `bug` · `defect` · `feature`(13-140). 설치본이 `FEEDBACK_REPO` 를 자기 저장소로 바꾸면 라벨은 그 저장소 몫이다 — 그 저장소에도 이 파일들을 넣어야 붙는다.
+- 라벨 — 제목 `[의견]` 과 본문 끝 `— K-ITAM 판 vX.Y.Z` 면 `의견함`(13-154), 본문의 `## 구분` 줄(앞선 판의 `## 종류` · 양식의 `### 구분` 도 같게 본다)이 버그 · 결함 · 기능 요청과 정확히 맞으면 `bug` · `defect` · `feature`(13-140). 설치본이 `FEEDBACK_REPO` 를 자기 저장소로 바꾸면 라벨은 그 저장소 몫이다 — 그 저장소에도 이 파일들을 넣어야 붙는다.
 - 이슈가 열리거나 고쳐지면 검사(`core/domain/report-flags.ts` 와 같은 함수) — 걸리면 라벨 `격리`, 묶음에 이어져 있었으면 떼고, 대화 잠금. 푸는 것은 사람이다.
   잠금 API 는 "push 권한" 을 말한다 — 작업 토큰(`issues: write`)으로 되는지 문서에 없다(확인하지 못함). 잠금이 실패하면 라벨 · 떼기는 끝난 채 작업이 빨갛게 남으니, 그때 손으로 잠근다.
 - 격리되지 않은 새 이슈의 본문 끝이 `묶음: #n` 이고 그 번호가 열린 `묶음` 이슈면 그 하위 이슈로 잇는다. 묶음 줄이 없으면 "비슷한 묶음: #n" 을 **제안만** 한다.
