@@ -132,9 +132,14 @@ export async function regradeInheritedAssets(
  * 직무를 비우면(`to === null`) 물려받을 등급이 없다. 등급은 그대로 두고 출처만
  * `MANUAL` 로 돌린다 — 등급을 조용히 1/1/1 로 떨어뜨리면 기기에 남은 데이터보다
  * 낮은 등급이 붙고, `inheritedFrom` 을 그대로 두면 없어질 직무를 가리킨다.
+ *
+ * 이때 대상은 **물려준 직무가 있는** `INHERITED` 자산뿐이다(03-decisions 13-172 ①). 직무 없는
+ * 사람에게 배정한 자산은 `INHERITED` · `inheritedFrom: null` 로 남는데, 물려받은 등급이 처음부터
+ * 없으므로 "남은 건" 이 아니다 — 세거나 `MANUAL` 로 돌리면 뒤에 직무를 주어도 등급이 따라가지 않는다.
+ * 남은 건 줄의 수 · "남은 건 이어 갱신" · 직무를 비울 때의 갱신이 모두 이 조건 하나를 쓴다.
  */
 function pendingByHolder(holderId: string, to: GradeSource): Prisma.AssetWhereInput {
-  if (!to) return { ciaSource: 'INHERITED', holderId }
+  if (!to) return { ciaSource: 'INHERITED', holderId, inheritedFrom: { not: null } }
   return {
     ciaSource: 'INHERITED',
     holderId,

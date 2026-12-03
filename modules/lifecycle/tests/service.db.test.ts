@@ -9,7 +9,7 @@ import { createAttrDef, createClass } from '@/modules/classification/service'
 import { kstYear } from '@/core/domain/day'
 import {
   changePersonStatus, createJobRole as makeRole, deleteJobRole,
-  listJobRoles as allRoles, updatePerson,
+  getPendingHolderRegrade, listJobRoles as allRoles, regradeHolderRemaining, updatePerson,
 } from '@/modules/directory/service'
 import { countAssetsByStatus, getAsset, getDashboard, listAssets, registerAsset, runAction, updateAsset } from '../service'
 import { ciaSourceText } from '../rules'
@@ -594,6 +594,63 @@ describe('임직원의 직무가 바뀔 때', () => {
     expect(a.cia).toEqual({ c: 3, i: 2, a: 3 })
     expect(a.ciaSource).toBe('MANUAL')
     expect((await prisma.asset.findUniqueOrThrow({ where: { id } })).inheritedFrom).toBeNull()
+  })
+
+  // 리뷰 R-78 · 03-decisions 13-172 ① — 직무 없는 사람이 든 자산은 직무 비움의 "남은 건" 이 아니다
+  it('직무 없는 사람이 든 자산은 남은 건이 아니고, 뒤에 직무를 주면 새 등급을 받는다', async () => {
+    const { cls } = await fixture()
+    const noRole = await createPerson(admin, {
+      email: 'none@example.com', name: '문무직', orgId: null, jobRoleId: null,
+    })
+    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+    await runAction(admin, { id, action: 'ASSIGN', holderId: noRole.id })
+    // 배정 규칙은 그대로 — 재고 등급 · INHERITED · 물려준 직무 없음
+    const held = await prisma.asset.findUniqueOrThrow({ where: { id } })
+    expect([held.ciaSource, held.inheritedFrom]).toEqual(['INHERITED', null])
+
+    expect((await getPendingHolderRegrade(admin, noRole.id)).affected).toBe(0)
+    // "남은 건 이어 갱신" 을 불러도 손대지 않는다 — MANUAL 로 돌리지 않는다
+    expect(await regradeHolderRemaining(admin, noRole.id)).toEqual({ regraded: 0, skipped: 0 })
+    expect((await prisma.asset.findUniqueOrThrow({ where: { id } })).ciaSource).toBe('INHERITED')
+    expect(await prisma.assetEvent.count({ where: { assetId: id, type: 'GRADE_CHANGE' } })).toBe(0)
+
+    // 직무를 주면 그 자산도 새 직무의 등급을 받는다(직무를 줄 때의 갱신은 그대로)
+    const role = (await allRoles(admin)).find((r) => r.name === '개발')!
+    const out = await updatePerson(admin, {
+      id: noRole.id, version: await versionOf(noRole.id), jobRoleId: role.id,
+    })
+    expect(out.regraded).toBe(1)
+    const after = await prisma.asset.findUniqueOrThrow({ where: { id } })
+    expect([after.ciaC, after.ciaI, after.ciaA]).toEqual([3, 2, 3])
+    expect([after.ciaSource, after.inheritedFrom]).toEqual(['INHERITED', role.id])
+  })
+
+  it('직무를 비운 뒤 갱신이 끊겨 물려준 직무가 남은 자산은 남은 건 하나다', async () => {
+    const { id, role, person } = await assigned()
+    // 사람의 직무만 비워지고 자산 갱신은 아직 돌지 않은 상태(끊긴 일괄 갱신)
+    await prisma.person.update({ where: { id: person.id }, data: { jobRoleId: null } })
+    expect((await prisma.asset.findUniqueOrThrow({ where: { id } })).inheritedFrom).toBe(role.id)
+
+    expect((await getPendingHolderRegrade(admin, person.id)).affected).toBe(1)
+    expect(await regradeHolderRemaining(admin, person.id)).toEqual({ regraded: 1, skipped: 0 })
+    const a = await prisma.asset.findUniqueOrThrow({ where: { id } })
+    expect([a.ciaSource, a.inheritedFrom]).toEqual(['MANUAL', null])
+    expect((await getPendingHolderRegrade(admin, person.id)).affected).toBe(0)
+  })
+
+  it('직무를 비우면 물려준 직무가 있는 자산만 직접 지정으로 바뀐다', async () => {
+    const { id, person } = await assigned()
+    // 같은 사람이 든 또 하나 — 물려준 직무가 없는 INHERITED(직무 없던 때 배정된 것과 같은 모양)
+    const { id: bare } = await registerAsset(admin, { name: '모니터', classId: null, ...blank })
+    await prisma.asset.update({ where: { id: bare }, data: { holderId: person.id, opStatus: 'IN_USE' } })
+
+    const out = await updatePerson(admin, {
+      id: person.id, version: await versionOf(person.id), jobRoleId: null,
+    })
+    expect(out.regraded).toBe(1)
+    expect((await prisma.asset.findUniqueOrThrow({ where: { id } })).ciaSource).toBe('MANUAL')
+    const b = await prisma.asset.findUniqueOrThrow({ where: { id: bare } })
+    expect([b.ciaSource, b.inheritedFrom]).toEqual(['INHERITED', null])
   })
 
   it('손수 지정한 등급은 직무를 옮겨도 건드리지 않는다', async () => {
