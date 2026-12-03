@@ -240,7 +240,7 @@ export async function updatePerson(
         version: { increment: 1 },
       },
     })
-    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+    if (count === 0) throw new Conflict(ko.stale)
 
     const after = await tx.person.findUnique({ where: { id: input.id } })
     await writeChangeLog(tx, ctx, {
@@ -332,7 +332,7 @@ export async function changePersonStatus(
       where: { id: input.id, version: input.version },
       data: { status: input.status, retainUntil, version: { increment: 1 } },
     })
-    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+    if (count === 0) throw new Conflict(ko.stale)
 
     const after = await tx.person.findUnique({ where: { id: input.id } })
     await writeChangeLog(tx, ctx, {
@@ -369,14 +369,14 @@ export async function revertPersonLeft(
     })
     if (!found) throw new NotFound(input.id)
     const { _count, ...before } = found
-    if (_count.disposals > 0) throw new Conflict('파기한 사람은 퇴사를 되돌릴 수 없습니다. 새 사람으로 등록하세요.')
+    if (_count.disposals > 0) throw new Conflict('파기한 사람은 퇴사를 되돌릴 수 없습니다. 새 사람으로 등록하십시오.')
     if (before.status !== 'LEFT') throw new Conflict('퇴사한 사람만 되돌릴 수 있습니다.')
 
     const { count } = await tx.person.updateMany({
       where: { id: before.id, version: input.version },
       data: { status: 'ACTIVE', retainUntil: null, version: { increment: 1 } },
     })
-    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 하세요.')
+    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 하십시오.')
     await unlockLoginOfPerson(tx, ctx, { email: before.email })
 
     const after = await tx.person.findUniqueOrThrow({ where: { id: before.id } })
@@ -413,7 +413,7 @@ export async function disposePerson(ctx: Ctx, input: { id: string; version: numb
       where: { id: p.id, version: input.version },
       data: { name: DISPOSED_NAME, email: disposedEmail(p.id), title: null, version: { increment: 1 } },
     })
-    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 하세요.')
+    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 하십시오.')
     // 가리기 **전의** 이메일로 계정을 찾는다.
     await maskLoginOfEmail(tx, ctx, p.email)
     await tx.personDisposal.create({
@@ -676,7 +676,7 @@ export async function updateOrg(
         version: { increment: 1 },
       },
     })
-    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+    if (count === 0) throw new Conflict(ko.stale)
 
     const after = await tx.org.findUnique({ where: { id: input.id } })
     await writeChangeLog(tx, ctx, {
@@ -694,7 +694,7 @@ export async function deleteOrg(ctx: Ctx, id: string): Promise<void> {
     if (!row) throw new NotFound(id)
 
     const children = await tx.org.count({ where: { parentId: id } })
-    if (children > 0) throw new Conflict('하위 조직이 있어 지울 수 없습니다. 아래부터 지우세요.')
+    if (children > 0) throw new Conflict('하위 조직이 있어 지울 수 없습니다. 아래부터 지우십시오.')
 
     const people = await tx.person.count({ where: { orgId: id } })
     if (people > 0) throw new Conflict(`소속 임직원이 ${people}명 있어 지울 수 없습니다.`)
@@ -833,7 +833,7 @@ export async function updateJobRole(
           version: { increment: 1 },
         },
       })
-      if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+      if (count === 0) throw new Conflict(ko.stale)
 
       const after = await tx.jobRole.findUnique({ where: { id: input.id } })
       await writeChangeLog(tx, ctx, {

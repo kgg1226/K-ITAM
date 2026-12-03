@@ -26,7 +26,6 @@ import {
 import { bundleOfIssue, searchOpenBundles } from './github'
 import { ko } from './locales/ko'
 
-const STALE = '다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.'
 /** 의견함 목록 한 번에 — 최신이 위(screens "의견함") */
 export const INBOX_TAKE = 200
 
@@ -213,7 +212,7 @@ export async function updateFeedbackStatus(
       where: { id: b.id, version: input.version },
       data: { status: input.status, rejectReason: reason, version: { increment: 1 } },
     })
-    if (count === 0) throw new Conflict(STALE)
+    if (count === 0) throw new Conflict(ko.stale)
     await writeChangeLog(tx, ctx, {
       entity: 'feedback', entityId: b.id, type: 'FEEDBACK_STATUS_CHANGED', label: labelOf(b.no), action: 'UPDATE',
       before: { status: b.status, rejectReason: b.rejectReason }, after: { status: input.status, rejectReason: reason },
@@ -318,7 +317,7 @@ export async function registerFeedbackIssue(
       where: { id: b.id, version: input.version },
       data: { status: 'GIT_REGISTERED', rejectReason: null, version: { increment: 1 } },
     })
-    if (count === 0) throw new Conflict(STALE)
+    if (count === 0) throw new Conflict(ko.stale)
     if (changed) {
       await writeChangeLog(tx, ctx, {
         entity: 'feedback', entityId: b.id, type: 'FEEDBACK_STATUS_CHANGED', label: labelOf(b.no), action: 'UPDATE',
@@ -356,7 +355,7 @@ export async function updateFeedbackIssue(
       where: { id: b.id, version: input.version },
       data: { issueUrl: url, version: { increment: 1 } },
     })
-    if (count === 0) throw new Conflict(STALE)
+    if (count === 0) throw new Conflict(ko.stale)
     await writeChangeLog(tx, ctx, {
       entity: 'feedback', entityId: b.id, type: 'FEEDBACK_ISSUE_LINKED', label: labelOf(b.no), action: 'UPDATE',
       before: { issueUrl: b.issueUrl }, after: { issueUrl: url },

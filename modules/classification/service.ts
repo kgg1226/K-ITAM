@@ -227,7 +227,7 @@ export async function updateClass(
         },
       })
       if (count === 0) {
-        throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+        throw new Conflict(ko.stale)
       }
 
       const after = await tx.classification.findUnique({ where: { id: input.id } })
@@ -260,7 +260,7 @@ export async function deleteClass(ctx: Ctx, id: string): Promise<void> {
     if (!row) throw new NotFound(id)
 
     const children = await tx.classification.count({ where: { parentId: id } })
-    if (children > 0) throw new Conflict('하위 분류가 있어 지울 수 없습니다. 아래부터 지우세요.')
+    if (children > 0) throw new Conflict('하위 분류가 있어 지울 수 없습니다. 아래부터 지우십시오.')
 
     // 자산 표는 층 1(lifecycle)의 것이다. 직접 세지 않고 공통 창구를 거친다 — 분류 옮기기와 같다(01-structure R-24).
     const assets = await countAssetsInClass(tx, id)
@@ -409,7 +409,7 @@ export async function updateAttrDef(
         version: { increment: 1 },
       },
     })
-    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+    if (count === 0) throw new Conflict(ko.stale)
 
     const after = await tx.attrDef.findUnique({ where: { id: input.id } })
     await writeChangeLog(tx, ctx, {
@@ -713,7 +713,7 @@ export async function moveClass(
         version: { increment: 1 },
       },
     })
-    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 옮기세요.')
+    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 옮기십시오.')
 
     // 하위 분류 전체의 단계를 같은 만큼 옮긴다. 단계가 그대로면 고칠 것이 없다.
     const delta = plan.toLevel - plan.fromLevel
