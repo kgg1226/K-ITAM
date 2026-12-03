@@ -379,6 +379,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .classification__move-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .classification__notice { color: var(--tx2); font-size: 12.5px; margin: 8px 0 0; }
 .classification__error, .attr-def__error { color: var(--red); font-size: 12px; margin: 8px 0 0; }
+/* 속성 추가 폼의 키 규칙 한 줄 — 칸들 아래 한 줄을 다 쓴다(리뷰 R-77 마) */
+.attr-def__help { flex-basis: 100%; margin: 0; font-size: 11.5px; color: var(--tx3); }
 
 /* 변경 이력 */
 .changes { max-width: 1100px; }
@@ -435,7 +437,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
   width: 100%; border-collapse: collapse; table-layout: fixed;
 }
 .people__table { min-width: 940px; }
-.role__table { min-width: 640px; }
+/* 네 열이 1280px 의 왼쪽 칸(오른쪽 칸 25rem 뒤 약 570px)에 가로 스크롤 없이 든다(리뷰 R-77 가). 더 좁으면 스크롤 래퍼 */
+.role__table { min-width: 520px; }
 .people__table th, .org__table th, .role__table th {
   text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--bd);
   font-size: 11.5px; font-weight: 600; color: var(--tx3);
@@ -2717,6 +2720,8 @@ a.op-toggle__btn:hover { background: var(--hover); }
    좁으면(64rem 아래) 우측이 아래로 내려간다. 우측 칸은 화면을 따라 내려가지 않는다 — 긴 수정 칸이 잘리지 않게. */
 .split-pane { display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem); gap: 16px; align-items: start; }
 @media (max-width: 64rem) { .split-pane { grid-template-columns: minmax(0, 1fr); } }
+/* 직무 화면의 오른쪽 수정 칸은 정본 Ex09 폭(400px) — 왼쪽 직무 표가 1280px 에서 네 열을 다 보인다(리뷰 R-77 가) */
+@media (width > 64rem) { .role .split-pane { grid-template-columns: minmax(0, 1fr) minmax(20rem, 25rem); } }
 /* 왼쪽이 트리인 판(분류 · 조직, 정본 Ex07 · Ex08) — 트리는 좁게, 수정 칸은 넓게 */
 .split-pane--tree { grid-template-columns: minmax(15rem, 18rem) minmax(0, 1fr); }
 @media (max-width: 64rem) { .split-pane--tree { grid-template-columns: minmax(0, 1fr); } }
@@ -2764,9 +2769,15 @@ a.op-toggle__btn:hover { background: var(--hover); }
 /* 분류 상세 — 이 분류의 자산(lifecycle 조각 class.detail, 03-decisions 13-45, 정본 Ex08) */
 .class-assets { border-color: var(--bd); }
 .class-assets h2 { margin: 0; font-size: 14px; font-weight: 700; }
-.class-assets__scroll { overflow-x: auto; }
-.class-assets__table { width: 100%; min-width: 420px; border-collapse: collapse; font-size: 13px; }
+.class-assets__scroll { overflow-x: auto; contain: paint; }
+/* 긴 이름이 표를 밀지 않는다(리뷰 R-77 나) — 칸 폭을 정해 두고 이름 · 사용자는 한 줄 말줄임, 전체 글은 title.
+   자산번호 · 상태는 정한 폭, 남은 폭을 이름 · 사용자가 나눈다. "사용 중" 꼬리표는 한 줄 */
+.class-assets__table { width: 100%; min-width: 420px; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
 .class-assets__table th, .class-assets__table td { padding: 8px 10px; border-bottom: 1px solid var(--bd); text-align: left; }
+.class-assets__table td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.class-assets__table th:nth-child(1) { width: 8rem; }
+.class-assets__table th:nth-child(4) { width: 6.5rem; }
+.class-assets__table .chip { white-space: nowrap; }
 .class-assets__table thead th { font-size: 12px; font-weight: 600; color: var(--tx3); }
 .class-assets__no { font-family: var(--mono); font-size: 12px; white-space: nowrap; }
 .class-assets__empty, .class-assets__note { margin: 0; font-size: 12.5px; color: var(--tx3); }
@@ -2779,7 +2790,8 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .side-card.classification__move { margin-top: 0; }
 
 /* 조직 관리 — 좌측 조직도 + 우측 상세(U-12e, S-4, 정본 Ex07). 트리 모양은 분류 관리와 같은 .class-tree 를 쓴다 */
-.class-tree__count { font-size: 11.5px; font-weight: 400; color: var(--tx3); font-variant-numeric: tabular-nums; }
+/* 트리의 수(조직 인원 · 분류 자산 수, 둘이 함께 쓴다) — 긴 이름 줄에서도 "0명" 이 꺾이지 않고 줄지 않는다. 줄바꿈은 이름이 맡는다(리뷰 R-77 사) */
+.class-tree__count { flex: none; white-space: nowrap; font-size: 11.5px; font-weight: 400; color: var(--tx3); font-variant-numeric: tabular-nums; }
 .class-tree__note { margin: 10px 8px 0; font-size: 11.5px; color: var(--tx3); }
 .org-head { border-color: var(--bd); }
 .org-head__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 12px; margin: 0; }

@@ -785,7 +785,7 @@ export async function createJobRole(
       await runCreateHooks('job_role', tx, ctx, row.id, input.extra)
     })
   } catch (e) {
-    if (isUnique(e)) throw new Conflict(`${name} 은 이미 있는 직무입니다.`)
+    if (isUnique(e)) throw new Conflict('같은 이름의 직무가 이미 있습니다.')
     throw e
   }
 }
@@ -871,7 +871,7 @@ export async function updateJobRole(
       })
     })
   } catch (e) {
-    if (isUnique(e)) throw new Conflict(`${name} 은 이미 있는 직무입니다.`)
+    if (isUnique(e)) throw new Conflict('같은 이름의 직무가 이미 있습니다.')
     throw e
   }
 

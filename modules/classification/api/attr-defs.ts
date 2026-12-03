@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
 import { createAttrDef, listAttrDefs } from '../service'
+import { ko } from '../locales/ko'
 
 const ClassId = z.string().uuid()
 
@@ -10,7 +11,7 @@ const ClassId = z.string().uuid()
 const CreateInput = z.discriminatedUnion('type', [
   z.object({
     classId: ClassId,
-    key: z.string().regex(/^[a-z][a-z0-9_]{0,29}$/, '키는 영소문자 snake_case'),
+    key: z.string().regex(/^[a-z][a-z0-9_]{0,29}$/, ko.attrKeyRule),
     label: z.string().trim().min(1).max(60),
     type: z.literal('select'),
     required: z.boolean(),
@@ -18,7 +19,7 @@ const CreateInput = z.discriminatedUnion('type', [
   }),
   z.object({
     classId: ClassId,
-    key: z.string().regex(/^[a-z][a-z0-9_]{0,29}$/, '키는 영소문자 snake_case'),
+    key: z.string().regex(/^[a-z][a-z0-9_]{0,29}$/, ko.attrKeyRule),
     label: z.string().trim().min(1).max(60),
     type: z.enum(['text', 'number', 'date', 'boolean']),
     required: z.boolean(),

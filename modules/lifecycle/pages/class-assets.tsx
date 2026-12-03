@@ -38,8 +38,9 @@ export default async function ClassAssets({ ctx, locale, subjectId }: PanelProps
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td className="class-assets__no"><Link href={assetHref(locale, r.id)}>{r.assetNo}</Link></td>
-                  <td>{r.name}</td>
-                  <td>{r.holderName ?? ''}</td>
+                  {/* 칸보다 긴 글은 말줄임 — 전체 글은 title, 누르면 자산 상세(리뷰 R-77 나) */}
+                  <td title={r.name}>{r.name}</td>
+                  <td title={r.holderName ?? undefined}>{r.holderName ?? ''}</td>
                   <td><span className={`chip chip--${r.opStatus.toLowerCase()}`}>{ko.opStatus[r.opStatus]}</span></td>
                 </tr>
               ))}

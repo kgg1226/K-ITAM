@@ -54,11 +54,13 @@ export function AttrEditor(props: Props) {
     <form className="attr-def__form" onSubmit={add}>
       <div>
         <label htmlFor="key">{ko.keyLabel}</label>
-        <input id="key" value={key} onChange={(e) => setKey(e.target.value)} required placeholder="cpu_core" />
+        {/* 서버와 같은 규칙으로 미리 막는다(분류 코드 칸과 같은 꼴, 리뷰 R-77 마) — 규칙은 아래 도움말 한 줄 */}
+        <input id="key" value={key} onChange={(e) => setKey(e.target.value)} required placeholder="cpu_core"
+          pattern="[a-z][a-z0-9_]{0,29}" maxLength={30} aria-describedby="key-help" />
       </div>
       <div>
         <label htmlFor="label">{ko.labelLabel}</label>
-        <input id="label" value={label} onChange={(e) => setLabel(e.target.value)} required />
+        <input id="label" value={label} onChange={(e) => setLabel(e.target.value)} required maxLength={60} />
       </div>
       <div>
         <label htmlFor="type">{ko.typeLabel}</label>
@@ -80,6 +82,7 @@ export function AttrEditor(props: Props) {
       </label>
 
       <button type="submit" className="btn btn--primary" disabled={busy}>{ko.add}</button>
+      <p id="key-help" className="attr-def__help">{ko.attrKeyRule}</p>
       {error && <p className="attr-def__error" role="alert">{error}</p>}
     </form>
   )

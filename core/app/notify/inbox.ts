@@ -317,7 +317,7 @@ export async function checkReceivers(input: { kind: string; userIds: string[] })
   if (refused.length > 0) {
     const labels = await listAccountLabels(refused.map((c) => c.userId))
     throw new Invalid(
-      `${refused.map((c) => labels.get(c.userId) ?? c.userId).join(', ')} 은(는) "${common.notifyKind[kind]}" 알림을 볼 권한이 없어 받을 수 없습니다.`,
+      `"${common.notifyKind[kind]}" 알림을 볼 권한이 없어 받을 수 없는 계정이 있습니다 — ${refused.map((c) => labels.get(c.userId) ?? c.userId).join(', ')}.`,
     )
   }
   return { kind, ids }
