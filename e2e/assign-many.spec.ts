@@ -135,11 +135,11 @@ test('계정 관리 — 머리 "계정 할당" 칸은 소프트웨어 → 플랜
   const rows = page.locator('table.accounts tbody tr')
   await expect(rows.filter({ hasText: sw1 })).toHaveCount(2)
 
-  // 소프트웨어를 바꾸면 고른 사람 · 플랜을 비운다
+  // 소프트웨어를 바꾸면 고른 사람을 비우고, 플랜은 그 소프트웨어의 처음 값(유일한 플랜 → 여럿이면 첫 플랜)으로 다시 든다(13-157)
   await panel.getByLabel(a.name, { exact: true }).check()
   await panel.getByLabel('소프트웨어').selectOption({ label: sw2 })
   await expect(panel.locator('.assign__count')).toHaveText('0건 선택됨')
-  await expect(panel.getByLabel('플랜')).toHaveValue('')
+  await expect(panel.getByLabel('플랜').locator('option:checked')).toHaveText('기본')
   // 취소 — new 를 뺀 주소로 닫는다
   await panel.getByRole('link', { name: '취소' }).click()
   await expect(page).toHaveURL(/\/ko\/accounts\?view=all$/)

@@ -473,7 +473,7 @@ export function AccountRows({
               {showPerson && <th>{ko.colPerson}</th>}
               {showPerson && <th>{ko.colJob}</th>}
               {showSoftware && <th>{ko.colSoftware}</th>}
-              <th>{ko.colLoginName}</th>
+              <th>{ko.colLoginId}</th>
               {showPlan && <th>{ko.colPlan}</th>}
               <th>{ko.colSeat}</th>
               <th>{ko.colAssignedOn}</th>

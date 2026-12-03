@@ -160,7 +160,6 @@ export const ko = {
   rowActionCol: '처리',
   // 소프트웨어 상세 계정 표(03-decisions 13-36, 시안 SoftwareDetail)
   colJob: '직무',
-  colLoginName: '로그인 아이디',
   colAssignedOn: '할당일',
   seatUse: '사용',
   seatNotUse: '안 씀',
@@ -193,7 +192,6 @@ export const ko = {
   handleReject: '거절',
   handleNote: '처리 사유',
   handleNoteSelf: '처리 사유 (자기 요청 — 필수)',
-  handleLogin: '로그인 아이디',
   handleLoginHint: '비우면 그 사람의 이메일',
   handleSeat: '좌석 소비',
   handleDo: '처리',

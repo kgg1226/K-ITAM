@@ -30,7 +30,7 @@ const isNil = (v: unknown) => v === null || v === undefined
 const same = (a: unknown, b: unknown) => (isNil(a) && isNil(b)) || JSON.stringify(a) === JSON.stringify(b)
 const cut = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s)
 
-/** 이름은 `…Id` 로 끝나도 사람이 읽는 값인 칸 — 로그인 ID 는 그대로 보인다 */
+/** 이름은 `…Id` 로 끝나도 사람이 읽는 값인 칸 — 로그인 아이디는 그대로 보인다 */
 const NOT_REF = new Set(['loginId'])
 
 /** 사람 · 객체를 가리키는 칸 — 값은 id 다 */

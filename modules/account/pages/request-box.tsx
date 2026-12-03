@@ -112,7 +112,7 @@ function PendingRow({ r, plans, softwareId, canEditPlan }: { r: PendingRequestDt
                   </select>
                 </label>
               )}
-              <label><span>{ko.handleLogin}</span>
+              <label><span>{ko.colLoginId}</span>
                 <input value={loginId} onChange={(e) => setLoginId(e.target.value)} placeholder={ko.handleLoginHint} maxLength={120} disabled={busy} />
               </label>
               <label className="req-row__check">

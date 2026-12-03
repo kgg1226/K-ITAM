@@ -4,6 +4,7 @@ import {
   canDeleteSoftware, canManageAccount, canManageCost, canReadAllAccounts, canReadChangeLog, canSeeCost, canSeeField,
 } from '@/core/domain/auth/policy'
 import { LinkTabs, type LinkTab } from '@/core/ui/tabs'
+import { FilterBar } from '@/core/ui/filter-bar'
 import { dayClass, daysLeftText, kstToday } from '@/core/domain/day'
 import { pageParam, pageRange } from '@/core/domain/page-range'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
@@ -287,29 +288,36 @@ export default async function SoftwareDetailPage(props: {
               <p className="form-help"><span className="tag tag--quiet">{ko.allAccounts(software.accountCount)}</span></p>
             )}
 
-            {/* 플랜 칩 · 검색 — 남의 계정을 모두 보는 사람에게만(자기 계정만 보는 사람은 거를 것이 없다). 칩은 링크, 검색은 GET 폼이다 */}
+            {/*
+              플랜 칩 · 검색 — 남의 계정을 모두 보는 사람에게만(자기 계정만 보는 사람은 거를 것이 없다). 칩은 링크다.
+              검색은 자산 목록 · 소프트웨어 목록과 같은 필터 줄 — "검색" 단추 없이 Enter 로 거른다(S-1, 리뷰 R-65 타). 고른 칩은 숨은 칸으로 든다
+            */}
             {canReadAll && (
-              <search className="software-detail__filter">
-                {/* 필터 버튼과 같은 모양(04-ui "필터 버튼") — 한 번에 하나만 켜지는 링크다 */}
-                <ul className="status-filter" aria-label={ko.chipsLabel}>
-                  {chips.map((c) => (
-                    <li key={c.key}>
-                      <Link
-                        className={c.key === chip ? 'status-btn status-btn--on' : 'status-btn'} scroll={false}
-                        href={chipHref(c.key)} aria-current={c.key === chip ? 'true' : undefined}
-                      >
-                        {c.label} <span className="status-btn__count num">{c.n}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-                <form className="software-detail__search" action={base} method="get">
-                  {chip !== CHIP_ALL && <input type="hidden" name="plan" value={chip} />}
-                  <label className="sr-only" htmlFor="sw-account-q">{ko.accountSearch}</label>
-                  <input id="sw-account-q" type="search" name="q" defaultValue={accountPage.q} placeholder={ko.accountSearch} maxLength={100} />
-                  <button type="submit" className="btn btn--sm">{ko.search}</button>
-                </form>
-              </search>
+              <FilterBar
+                label={ko.accountSearch}
+                buttons={(
+                  // 필터 버튼과 같은 모양(04-ui "필터 버튼") — 한 번에 하나만 켜지는 링크다
+                  <ul className="status-filter" aria-label={ko.chipsLabel}>
+                    {chips.map((c) => (
+                      <li key={c.key}>
+                        <Link
+                          className={c.key === chip ? 'status-btn status-btn--on' : 'status-btn'} scroll={false}
+                          href={chipHref(c.key)} aria-current={c.key === chip ? 'true' : undefined}
+                        >
+                          {c.label} <span className="status-btn__count num">{c.n}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                keep={{ plan: chip !== CHIP_ALL ? chip : undefined }}
+                search={(
+                  <div>
+                    <label htmlFor="sw-account-q">{ko.search}</label>
+                    <input id="sw-account-q" type="search" name="q" defaultValue={accountPage.q} placeholder={ko.accountSearch} maxLength={100} />
+                  </div>
+                )}
+              />
             )}
 
             {/* 계정 표는 account 의 것 하나다 — 계정 관리와 같은 표에 해제 · 여러 명 해제가 있다(04-usage-feedback 18 · 20).

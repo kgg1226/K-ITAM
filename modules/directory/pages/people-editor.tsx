@@ -8,17 +8,18 @@ import { ko } from '../locales/ko'
 import { REVERT_REASON_MAX } from '../rules'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
-import { assetListHref, jobRoleHref, orgHref, personHref } from '@/core/ui/links'
+import { assetListHref, orgHref, personHref } from '@/core/ui/links'
 
-type Opt = { id: string; name: string; depth?: number }
-
+/**
+ * 임직원 목록 표 — **목록은 보는 곳이다**(03-decisions 13-156). 조직 칸은 조직 화면 링크, 직무 칸은 글자다.
+ * 이름 · 조직 · 직무는 임직원 상세의 "정보 수정" 한 곳에서 고친다(직무를 바꾸면 함께 바뀔 자산 수를 먼저 보인다).
+ * 줄의 휴직 · 퇴사 처리 · 퇴사 되돌리기 · 파기 단추는 그대로다.
+ */
 export function PeopleEditor({
-  locale, people, orgs, roles, canManage, canMarkLeft, showEmail, showJob, showAssets,
+  locale, people, canManage, canMarkLeft, showEmail, showJob, showAssets,
 }: {
   locale: string
   people: PersonDto[]
-  orgs: Opt[]
-  roles: Opt[]
   canManage: boolean
   canMarkLeft: boolean
   /** 정보 공개 범위 — 숨긴 열은 머리째 그리지 않는다(단계 U-4) */
@@ -38,12 +39,6 @@ export function PeopleEditor({
   const [reverting, setReverting] = useState<string | null>(null)
   const [reason, setReason] = useState('')
   const [retainUntil, setRetainUntil] = useState('')
-  // 직무를 옮기면 보유 자산 등급이 함께 바뀐다. 건수를 보여주고 한 번 더 확인받는다.
-  const [moving, setMoving] = useState<
-    { personId: string; roleId: string | null; affected: number } | null
-  >(null)
-  // 일괄 갱신이 중간에 끊겼을 때 남은 건수.
-  const [pending, setPending] = useState<{ personId: string; count: number } | null>(null)
 
   async function send(url: string, method: string, body?: unknown) {
     setBusy(true); setError(''); setNotice('')
@@ -62,41 +57,8 @@ export function PeopleEditor({
     return res.status === 204 ? {} : await res.json().catch(() => ({}))
   }
 
-
   const patch = (p: PersonDto, body: Record<string, unknown>) =>
     send(`/api/directory/people/${p.id}`, 'PATCH', { version: p.version, ...body })
-
-  async function loadPending(personId: string) {
-    const res = await fetch(`/api/directory/people?pending=${personId}`)
-    if (!res.ok) return
-    const count = (await res.json()).affected as number
-    setPending(count > 0 ? { personId, count } : null)
-  }
-
-  /** 직무를 고르면 바로 저장하지 않는다. 함께 바뀔 자산이 있으면 먼저 건수를 보여준다. */
-  async function pickRole(p: PersonDto, roleId: string | null) {
-    setError(''); setNotice(''); setPending(null)
-    const res = await fetch(`/api/directory/people?impact=${p.id}`)
-    const affected = res.ok ? ((await res.json()).affected as number) : 0
-    if (affected === 0) { await saveRole(p, roleId); return }
-    setMoving({ personId: p.id, roleId, affected })
-  }
-
-  async function saveRole(p: PersonDto, roleId: string | null) {
-    const out = await patch(p, { jobRoleId: roleId })
-    setMoving(null)
-    if (!out) return
-    const { regraded = 0, skipped = 0 } = out as { regraded?: number; skipped?: number }
-    if (regraded > 0) setNotice(`${regraded}${ko.regraded}`)
-    if (skipped > 0) await loadPending(p.id)
-  }
-
-  async function continueRegrade(personId: string) {
-    const out = await send(`/api/directory/people/${personId}/regrade`, 'POST')
-    if (!out) return
-    setNotice(`${(out as { regraded?: number }).regraded ?? 0}${ko.regraded}`)
-    await loadPending(personId)
-  }
 
   return (
     <>
@@ -118,39 +80,12 @@ export function PeopleEditor({
                   {/* 이름을 누르면 임직원 상세(단계 U-8) */}
                   <td><Link href={personHref(locale, p.id)}>{p.name}</Link></td>
                   {showEmail && <td className="people__mail">{p.email}</td>}
-                  <td>
-                    {canManage && p.status !== 'LEFT' ? (
-                      <select
-                        aria-label={`${p.name} ${ko.colOrg}`} value={p.orgId ?? ''} disabled={busy}
-                        onChange={(e) => patch(p, { orgId: e.target.value || null })}
-                      >
-                        <option value="">—</option>
-                        {orgs.map((o) => (
-                          <option key={o.id} value={o.id}>
-                            {' '.repeat((o.depth ?? 0) * 2)}{o.name}
-                          </option>
-                        ))}
-                      </select>
-                    ) : p.orgId && p.orgName ? <Link href={orgHref(locale, p.orgId)}>{p.orgName}</Link> : (p.orgName ?? '')}
-                  </td>
+                  {/* 조직 이름은 조직 화면으로(screens 임직원 목록) — 수정 권한이 있어도 고르기 칸을 그리지 않는다(13-156) */}
+                  <td>{p.orgId && p.orgName ? <Link href={orgHref(locale, p.orgId)}>{p.orgName}</Link> : (p.orgName ?? '')}</td>
                   {/* 직책(리뷰 R-54) — 사람 원장이라 보조 글 대신 열. 고치기는 임직원 상세의 "정보 수정" 에서 */}
                   <td>{p.title ?? ''}</td>
-                  {showJob && <td>
-                    {canManage && p.status !== 'LEFT' ? (
-                      <select
-                        aria-label={`${p.name} ${ko.colRole}`} disabled={busy}
-                        value={
-                          moving?.personId === p.id
-                            ? (moving.roleId ?? '')
-                            : (p.jobRoleId ?? '')
-                        }
-                        onChange={(e) => pickRole(p, e.target.value || null)}
-                      >
-                        <option value="">—</option>
-                        {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-                      </select>
-                    ) : p.jobRoleId && p.jobRoleName ? <Link href={jobRoleHref(locale, p.jobRoleId)}>{p.jobRoleName}</Link> : (p.jobRoleName ?? '')}
-                  </td>}
+                  {/* 직무는 글자(13-156) */}
+                  {showJob && <td>{p.jobRoleName ?? ''}</td>}
                   <td>
                     {ko.personStatus[p.status]}
                     {p.disposed ? (
@@ -261,29 +196,6 @@ export function PeopleEditor({
         </div>
       )}
 
-      {moving && (
-        <p className="people__notice" role="alert">
-          {moving.affected}{ko.moveConfirm}{' '}
-          <button
-            type="button" className="btn btn--primary" disabled={busy}
-            onClick={() => {
-              const p = people.find((x) => x.id === moving.personId)
-              if (p) saveRole(p, moving.roleId)
-            }}
-          >
-            {ko.regradeGo}
-          </button>
-          <button type="button" className="btn" disabled={busy}
-            onClick={() => setMoving(null)}>{ko.cancel}</button>
-        </p>
-      )}
-      {pending && (
-        <p className="people__notice" role="alert">
-          {pending.count}{ko.pendingLeft}{' '}
-          <button type="button" className="btn" disabled={busy}
-            onClick={() => continueRegrade(pending.personId)}>{ko.pendingGo}</button>
-        </p>
-      )}
       {notice && <p className="people__notice">{notice}</p>}
       {error && <p className="people__error" role="alert">{error}</p>}
 

@@ -93,8 +93,10 @@ test('소프트웨어 상세의 계정 탭 — 플랜 요약 표 · 플랜 칩, 
   // 검색 — 이름으로 좁히면 칩과 함께 걸린다(플랜 나 에는 "점검 대상 1" 이 없을 수 있다 — 전체에서 찾는다)
   await chips.first().click()
   await expect(page).not.toHaveURL(/plan=/)
-  await page.getByRole('searchbox', { name: '이름 · 로그인 아이디 검색' }).fill('없는 이름 xyz')
-  await page.getByRole('search').getByRole('button', { name: '검색' }).click()
+  // 검색 단추는 없다 — 필터 줄의 검색 칸에서 Enter 로 거른다(S-1, 리뷰 R-65 타)
+  const accountSearch = page.getByRole('form', { name: '이름 · 로그인 아이디 검색' }).getByRole('searchbox')
+  await accountSearch.fill('없는 이름 xyz')
+  await accountSearch.press('Enter')
   await expect(page).toHaveURL(/q=/)
   await expect(page.locator('.software-detail__accounts')).toContainText('조건에 맞는 계정이 없습니다.')
   // 칩의 건수는 검색과 관계없이 전체다

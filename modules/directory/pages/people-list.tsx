@@ -93,8 +93,6 @@ export default async function PeopleListPage(props: {
       <PeopleEditor
         locale={locale}
         people={people}
-        orgs={orgs}
-        roles={roles.map((r) => ({ id: r.id, name: r.name }))}
         canManage={canManage}
         canMarkLeft={canMarkPersonLeft(ctx)}
         // 숨긴 열은 머리째 그리지 않는다 — 값은 service 가 이미 뺐다(07-permissions, 단계 U-4)

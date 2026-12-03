@@ -65,19 +65,23 @@ export function AssignBlock({
   const [picked, setPicked] = useState<string[]>([])
   // 기본 플랜 하나뿐인 소프트웨어 — 플랜 고르기를 그리지 않고 기본 플랜으로 넣는다(03-decisions 13-127)
   const soloDefault = plans.length === 1 && plans[0]!.isDefault ? plans[0]! : null
-  const [planId, setPlanId] = useState(soloDefault?.id ?? '')
+  // 플랜 칸의 처음 값 — 유일한 플랜, 여럿이면 첫 플랜(03-decisions 13-157, 리뷰 R-65 나). "플랜 없음 + 좌석" 은 03-flows 10 이 막는
+  // 조합이라 처음 값으로 두지 않는다
+  const [planId, setPlanId] = useState(plans[0]?.id ?? '')
   const [isAdmin, setIsAdmin] = useState(false)
   const [consumesSeat, setConsumesSeat] = useState(true)
+  // 좌석 칸은 플랜이 있을 때만 켤 수 있다 — 플랜이 없거나 "플랜 없음" 이면 끄고 잠근다(13-157). 보내는 값도 이것이다
+  const seat = planId !== '' && consumesSeat
   const [loginId, setLoginId] = useState('')
   const [query, setQuery] = useState('')
 
   // 할당하면 상한을 넘게 되는가 — 받은 좌석 수로 미리 판정한다(13-91). 좌석을 쓰지 않는 할당은 더할 좌석이 0 이다
   const plan = plans.find((p) => p.id === planId)
   const over = plan && plan.used !== undefined && plan.seatTotal !== undefined
-    ? seatOverAfter(plan.used, plan.seatTotal, consumesSeat ? picked.length : 0)
+    ? seatOverAfter(plan.used, plan.seatTotal, seat ? picked.length : 0)
     : null
   // 경고 상자는 "계정 할당" 을 누른 그 고름에만 묶는다 — 사람 · 플랜 · 좌석 칸을 바꾸면 숫자가 달라지므로 닫힌다
-  const [asked, setAsked] = useSeatAsk(`${planId}|${consumesSeat}|${picked.join(',')}`)
+  const [asked, setAsked] = useSeatAsk(`${planId}|${seat}|${picked.join(',')}`)
   const asking = over !== null && asked
   // 취소로 상자를 닫으면 초점을 "계정 할당" 단추로 돌려준다 — 상자의 단추는 함께 사라진다
   const submitBtn = useRef<HTMLButtonElement>(null)
@@ -143,7 +147,7 @@ export function AssignBlock({
         planId: planId || null,
         personId,
         isAdmin,
-        consumesSeat,
+        consumesSeat: seat,
         // 식별자는 여러 명에게 같은 값을 붙일 수 없다. 한 명일 때만 보낸다.
         loginId: picked.length === 1 ? loginId.trim() || null : null,
       })
@@ -177,7 +181,11 @@ export function AssignBlock({
   const planField = (
     <div>
       <label htmlFor={`${uid}-plan`}>{ko.colPlan}</label>
-      <select id={`${uid}-plan`} value={planId} onChange={(e) => setPlanId(e.target.value)}>
+      <select
+        id={`${uid}-plan`} value={planId}
+        // 플랜을 고르면 좌석 칸을 켠다 — "플랜 없음" 이면 아래 칸이 꺼지고 잠긴다(13-157)
+        onChange={(e) => { setPlanId(e.target.value); setConsumesSeat(e.target.value !== '') }}
+      >
         <option value="">{ko.noPlanOption}</option>
         {plans.map((p) => (
           <option key={p.id} value={p.id}>
@@ -244,7 +252,7 @@ export function AssignBlock({
         </label>
         <label className="inline-check">
           <input
-            type="checkbox" checked={consumesSeat}
+            type="checkbox" checked={seat} disabled={planId === ''}
             onChange={(e) => setConsumesSeat(e.target.checked)}
           />
           {ko.colSeat}
@@ -277,7 +285,7 @@ export function AssignBlock({
             key: plan.id, name: plan.name, ...over,
             fixHref: choices.canEditPlan ? planEditHref(locale, softwareId, plan.id) : undefined,
             cost: plan.used !== undefined && plan.seatTotal !== undefined
-              ? seatOverCost({ ...plan, used: plan.used, seatTotal: plan.seatTotal }, consumesSeat ? picked.length : 0)
+              ? seatOverCost({ ...plan, used: plan.used, seatTotal: plan.seatTotal }, seat ? picked.length : 0)
               : undefined,
           }]}
           busy={busy}
