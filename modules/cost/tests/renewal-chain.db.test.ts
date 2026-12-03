@@ -2,7 +2,7 @@
 // 계약 갱신 사슬 · 연도별 비용(03-decisions 13-166, 02-data-model `contract.previousId`, 리뷰 R-72).
 // 갱신 저장 → previousId · 앞 계약은 그대로, 다른 대상 · 자기 자신 · 고리는 409, 앞 계약을 지우면 이 칸만 빈다,
 // 사슬 셋의 연도별 금액 · 전년 대비 %, 갱신 등록 화면에 채울 값과 그 권한(없음 · 갱신 없는 계약 · 권한 없음은 404 · 403).
-// 갱신한 계약(뒤 계약이 있음)은 갱신 창에서 빠지고 뒤 계약을 지우면 돌아온다(03-decisions 13-169 ②, 리뷰 R-73).
+// 갱신한 계약(뒤 계약이 있음)은 갱신 창에서 빠지고 남은 날도 없으며, 뒤 계약을 지우면 돌아온다(03-decisions 13-169 ② · 13-170, 리뷰 R-73 · R-74).
 // 테스트는 층 검사의 예외라 다른 모듈의 service 를 직접 불러 밑자료를 만든다. 이름은 지어낸 것이다(03-decisions 13-150).
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
@@ -50,8 +50,9 @@ describe('갱신 저장 — 새 계약의 previousId 가 앞 계약, 앞 계약�
     })
     expect((await getContract(admin, next.id)).previousId).toBe(prev.id)
     expect(before.renewed).toBe(false)
-    // 저장한 값 · version 은 그대로 — 뒤 계약이 생겼다는 표시(`renewed`, 13-169 ② 리뷰 R-73)만 켜진다
-    expect(await getContract(admin, prev.id)).toEqual({ ...before, renewed: true })
+    expect(before.renewDays).toEqual(expect.any(Number))
+    // 저장한 값 · version 은 그대로 — 뒤 계약이 생겼다는 표시(`renewed`, 13-169 ② 리뷰 R-73)가 켜지고 남은 날이 빈다(13-170, 리뷰 R-74)
+    expect(await getContract(admin, prev.id)).toEqual({ ...before, renewed: true, renewDays: null })
     // 변경 이력의 "생성" 기록에 앞 계약 칸이 남는다(06-glossary 항목 이름 "이전 계약")
     const log = await prisma.changeLog.findFirst({ where: { entityId: next.id, type: 'CONTRACT_CREATE' } })
     expect((log!.after as { previousId: string }).previousId).toBe(prev.id)
@@ -244,10 +245,11 @@ describe('갱신한 계약은 갱신 창에서 빠진다 — 뒤 계약을 지�
     const next = await contract({ startDate: day(-35), endDate: day(330), softwareIds: [sw.id], previousId: prev.id })
     expect(await look()).toEqual({ ids: [], count: 0, software: day(330), plan: day(330), planOnDetail: [day(330)], target: day(330) })
     expect((await listRenewals(admin, 400)).map((r) => r.contractId)).toEqual([next.id])
-    // 계약 자체는 그대로 — 상세의 남은 날 · 진행 중, "갱신" 단추와 갱신 초안만 없다
+    // 계약 자체는 그대로 — 진행 중 · 갱신일 날짜. 남은 날(13-170, 리뷰 R-74) · "갱신" 단추 · 갱신 초안만 없다
     const done = await getContract(admin, prev.id)
     expect(done.renewed).toBe(true)
-    expect(done.renewDays).toBe(-36)
+    expect(done.renewDays).toBeNull()
+    expect(done.endDate).toBe(day(-36))
     expect(done.terminatedAt).toBeNull()
     expect((await getContract(admin, next.id)).renewed).toBe(false)
     await expect(getRenewDraft(admin, prev.id)).rejects.toThrow(NotFound)
@@ -256,7 +258,10 @@ describe('갱신한 계약은 갱신 창에서 빠진다 — 뒤 계약을 지�
     // 뒤 계약을 지우면(SET NULL) 앞 계약이 다시 창에 든다 — 놓친 계약이 조용히 사라지지 않게
     await deleteContract(admin, next.id)
     expect(await look()).toEqual(waiting)
-    expect((await getContract(admin, prev.id)).renewed).toBe(false)
+    const back = await getContract(admin, prev.id)
+    expect(back.renewed).toBe(false)
+    // 남은 날도 다시 보인다(13-170)
+    expect(back.renewDays).toBe(-36)
     expect((await getRenewDraft(admin, prev.id)).previous.id).toBe(prev.id)
   })
 
