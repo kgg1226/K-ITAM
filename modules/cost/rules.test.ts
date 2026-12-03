@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 // 아래 "대시보드 비용" 묶음은 03-flows 13 · 05-questions U7-1 ~ U7-5 · 단계 U-7 완료 조건을 본다.
 import {
-  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewTerm, sharesTarget, type ContractFacts, coveredAt, coversMonth, foreignAt, lastDayOf, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel,
+  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, coveredAt, coversMonth, foreignAt, lastDayOf, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel,
 } from './rules'
 import { ko } from './locales/ko'
 import { showDate } from '@/core/ui/date'
@@ -832,6 +832,65 @@ describe('갱신 — 단추가 있는 계약 · 같은 대상 · 기간(R-72)', 
     const direct = renewTerm({ startDate: '2026-01-10', endDate: '2026-03-20', months: 3 })
     expect(direct).toEqual({ startDate: '2026-03-21', endDate: '2026-05-29', months: 3 })
     expect(renewTerm({ startDate: '2026-01-31', endDate: '2026-02-01', months: 2 })).toEqual({ startDate: '2026-02-02', endDate: '2026-02-03', months: 1 })
+  })
+
+  it('갱신일 — 앞 계약의 (종료일 − 갱신일) 간격만큼 새 종료일 앞, 앞 계약 갱신일이 비면 빈 값(13-174 ②)', () => {
+    // 종료 15일 전에 갱신하던 계약은 새 계약도 새 종료 15일 전
+    expect(renewDateOf({ endDate: '2026-12-28', renewDate: '2026-12-13' }, '2027-12-28')).toBe('2027-12-13')
+    // 월간 — 말일이 바뀌어도 날 수로 잰다
+    expect(renewDateOf({ endDate: '2026-03-31', renewDate: '2026-03-24' }, '2026-04-30')).toBe('2026-04-23')
+    // 종료일에 갱신 · 갱신일 없음
+    expect(renewDateOf({ endDate: '2026-11-30', renewDate: '2026-11-30' }, '2027-11-30')).toBe('2027-11-30')
+    expect(renewDateOf({ endDate: '2026-11-30', renewDate: null }, '2027-11-30')).toBeNull()
+  })
+})
+
+describe('외화 계약의 환율 — 앞날이 기준일일 때(13-174 ①, 03-flows 13)', () => {
+  const today = '2026-12-04'
+  const quote = (on: string) => ({ rate: '1380', source: '한국수출입은행 매매기준율', on })
+
+  it('찾는 날 — 기준일이 오늘보다 뒤면 오늘, 오늘이거나 지났으면 기준일', () => {
+    expect(fxLookupDay('2026-12-30', today)).toBe(today)
+    expect(fxLookupDay(today, today)).toBe(today)
+    expect(fxLookupDay('2026-11-20', today)).toBe('2026-11-20')
+  })
+
+  it('기준일 = 오늘 + 26일, 오늘 고시만 있음 → 그 고시 · ageDays 0 · 막지 않는다', () => {
+    const base = '2026-12-30'
+    const found = fxAged(quote(today), base, today)
+    expect(found).toEqual({ ...quote(today), ageDays: 0 })
+    expect(fxBlockReason('USD', base, today, found)).toBeNull()
+  })
+
+  it('기준일 = 오늘 + 26일, 마지막 고시 = 오늘 − 8일 → 막힘, 문구의 날 수는 오늘부터 8', () => {
+    const base = '2026-12-30'
+    const found = fxAged(quote('2026-11-26'), base, today)
+    expect(found.ageDays).toBe(8)
+    expect(fxBlockReason('USD', base, today, found)).toBe(
+      '가장 최근 USD 고시가 2026/11/26 자로 8일 지났습니다. 자동 적용을 끄고 직접 적으십시오.',
+    )
+    // 상한 그대로 — 오늘부터 7일이면 쓴다
+    expect(FX_MAX_AGE_DAYS).toBe(7)
+    expect(fxBlockReason('USD', base, today, fxAged(quote('2026-11-27'), base, today))).toBeNull()
+  })
+
+  it('기준일이 지난날이면 지금 결과 그대로 — 기준일부터 잰다', () => {
+    const base = '2026-11-20'
+    expect(fxAged(quote('2026-11-18'), base, today).ageDays).toBe(2)
+    const old = fxAged(quote('2026-11-10'), base, today)
+    expect(old.ageDays).toBe(10)
+    expect(fxBlockReason('USD', base, today, old)).toBe(
+      '가장 최근 USD 고시가 2026/11/10 자로 10일 지났습니다. 자동 적용을 끄고 직접 적으십시오.',
+    )
+    expect(fxBlockReason('USD', '2020-03-02', today, null)).toBe(
+      '2020/03/02 이전의 USD 고시 환율이 없습니다. 자동 적용을 끄고 당시 적용 환율을 직접 적으십시오.',
+    )
+  })
+
+  it('고시가 아예 없으면 막고, 앞날 기준일이면 문구의 날짜는 찾은 날(오늘)이다', () => {
+    expect(fxBlockReason('USD', '2026-12-30', today, null)).toBe(
+      '2026/12/04 이전의 USD 고시 환율이 없습니다. 자동 적용을 끄고 당시 적용 환율을 직접 적으십시오.',
+    )
   })
 })
 

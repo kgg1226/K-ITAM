@@ -62,10 +62,12 @@ export function ContractForm({
     startDate: from?.startDate ?? '',
     endDate: from?.endDate ?? '',
     months: from ? String(from.months) : '',
-    renewDate: contract?.renewDate ?? '',
+    // 갱신은 앞 계약의 갱신일 간격을 이은 값(13-174 ②)
+    renewDate: contract?.renewDate ?? renew?.renewDate ?? '',
     autoRenew: from?.autoRenew ?? false,
     // 원화 계약은 DB CHECK 때문에 fxAuto 가 늘 false 다. 그 값을 물려받으면
     // 통화를 외화로 바꿀 때 자동 적용이 꺼진 채 열린다 — service 와 같은 기본을 쓴다.
+    // 갱신은 앞 계약의 환율 방식 · 환율을 잇지 않고 자동 적용으로 연다(13-174 ② — 1년 전 환율이 조용히 남지 않게)
     fxAuto: contract && contract.currency !== 'KRW' ? contract.fxAuto : true,
     fxRate: contract?.fxRate ?? '',
     fxSource: contract?.fxSource ?? '',

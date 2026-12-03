@@ -79,6 +79,8 @@ export type RenewDraftDto = {
   startDate: string
   endDate: string
   months: number
+  /** 앞 계약의 (종료일 − 갱신일) 간격만큼 새 종료일 앞 — 앞 계약 갱신일이 비면 null(03-decisions 13-174 ②). 환율은 잇지 않는다 */
+  renewDate: string | null
   softwareIds: string[]
   planBySoftware: Record<string, string>
   /** 자산 대상 — 이름은 그 사람이 볼 수 있는 것만(가린 자산은 빈 이름, 계약 수정 화면과 같다) */
