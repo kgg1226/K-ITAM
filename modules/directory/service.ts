@@ -289,7 +289,7 @@ export async function regradeHolderRemaining(
 }
 
 /**
- * 상태 변경. 퇴사는 시스템 운영자만 하고, 보유 자산이 남아 있으면 막는다.
+ * 상태 변경. 퇴사는 시스템 운영자만 하고, 회수 접수하지 않은 자산(사용 중 · 수리 중)이 남아 있으면 막는다(03-decisions 13-155).
  * 퇴사로 바꿀 때 보유기간을 함께 정한다 — docs/screens.md.
  */
 export async function changePersonStatus(
@@ -305,7 +305,9 @@ export async function changePersonStatus(
   await prisma.$transaction(async (tx) => {
     const before = await tx.person.findUnique({
       where: { id: input.id },
-      include: { _count: { select: { assets: { where: { opStatus: { not: 'DISPOSED' } } } } } },
+      // 퇴사를 막는 셈은 사용 중 · 수리 중만(03-decisions 13-155, 리뷰 R-65 바) — 회수 접수한 자산(초기화 필요)은 받은 기기다.
+      // 사용자 · 등급은 초기화 완료까지 남아(03-flows 6) 그 기기를 찾을 실마리가 끊기지 않는다. 목록의 보유 자산 수(폐기 제외)와는 다른 셈이다
+      include: { _count: { select: { assets: { where: { opStatus: { in: ['IN_USE', 'REPAIR'] } } } } } },
     })
     if (!before) throw new NotFound(input.id)
 
@@ -314,7 +316,7 @@ export async function changePersonStatus(
     }
     if (input.status === 'LEFT' && !canMarkLeft(before._count.assets)) {
       throw new Conflict(
-        `보유 자산이 ${before._count.assets}건 남아 있어 퇴사 처리할 수 없습니다. 회수를 먼저 끝내세요.`,
+        `회수 접수하지 않은 자산이 ${before._count.assets}건 남아 있어 퇴사 처리할 수 없습니다. 회수 접수를 먼저 하십시오.`,
       )
     }
     // 같은 이메일의 로그인 계정을 막는다(03-flows 18, F-1). 같은 트랜잭션 — 막지 못하면 퇴사 처리도 되돌린다.

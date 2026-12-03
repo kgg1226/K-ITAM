@@ -56,6 +56,9 @@ export const ko = {
   reissueHelp: '분류를 바꿨습니다. 켜면 새 분류의 코드로 번호를 새로 받습니다. 실물에 라벨을 붙였다면 번호를 바꾸면 라벨과 어긋납니다.',
   reissueBlocked: '자산번호를 직접 고쳤으면 새 번호를 함께 받을 수 없습니다.',
   assetNoHelp: '실물에 라벨을 붙였다면 번호를 바꾸면 라벨과 어긋납니다. 바뀌기 전 번호는 이력에 남습니다.',
+  // 자산번호 · 시리얼이 겹쳤을 때 안내 줄 아래 두 가지(screens "자산 등록·수정", 리뷰 R-65 다)
+  dupGoExisting: '기존 자산으로 이동',
+  dupKeepEditing: '그대로 편집',
   fieldClass: '분류',
   fieldModel: '모델명',
   fieldOsProduct: 'OS',

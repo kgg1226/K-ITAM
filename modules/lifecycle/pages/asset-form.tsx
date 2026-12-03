@@ -1,7 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import type { DuplicateAssetDto } from '@/core/domain/errors'
 import type { AttrDefDto } from '@/modules/classification/reads'
 import type { AssetDetailDto, ManagerCandidateDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -30,6 +32,8 @@ export function AssetForm({
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // 자산번호 · 시리얼이 겹쳤다 — 409 가 실어 온 기존 자산(리뷰 R-65 다). 안내 줄 아래 "기존 자산으로 이동" · "그대로 편집"
+  const [dup, setDup] = useState<DuplicateAssetDto | null>(null)
   const [classId, setClassId] = useState(asset?.classId ?? '')
   const [attrDefs, setAttrDefs] = useState<AttrDefDto[]>(defs)
   const [attrs, setAttrs] = useState<Record<string, unknown>>(asset?.attrs ?? {})
@@ -62,13 +66,25 @@ export function AssetForm({
     setAttrDefs(res.ok ? await res.json() : [])
   }
 
+  /** 겹친 칸 — 고칠 칸임을 읽어 주고 안내 줄과 잇는다(aria-invalid · aria-describedby) */
+  function dupMark(field: DuplicateAssetDto['field']) {
+    return dup?.field === field ? { 'aria-invalid': true, 'aria-describedby': 'asset-form-error' } : {}
+  }
+
+  /** "그대로 편집" — 겹친 칸으로 초점을 옮기고 글자를 골라 둔다. 안내 줄은 남긴다 */
+  function keepEditing() {
+    if (!dup) return
+    const el = document.getElementById(dup.field)
+    if (el instanceof HTMLInputElement) { el.focus(); el.select() }
+  }
+
   function setAttr(key: string, v: unknown) {
     setAttrs((prev) => ({ ...prev, [key]: v }))
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    setBusy(true); setError('')
+    setBusy(true); setError(''); setDup(null)
     const body = {
       name: f.name,
       serial: f.serial.trim() || null,
@@ -100,8 +116,9 @@ export function AssetForm({
     )
     setBusy(false)
     if (!res.ok) {
-      const j = await res.json().catch(() => ({ message: ko.failed }))
+      const j: { message?: string; duplicate?: DuplicateAssetDto } = await res.json().catch(() => ({ message: ko.failed }))
       setError(j.message ?? ko.failed)
+      setDup(j.duplicate ?? null)
       return
     }
     const id = asset ? asset.id : (await res.json()).id
@@ -114,7 +131,7 @@ export function AssetForm({
         {asset && (
           <div>
             <label htmlFor="assetNo">{ko.fieldAssetNo}</label>
-            <input id="assetNo" value={assetNo} required maxLength={60}
+            <input id="assetNo" value={assetNo} required maxLength={60} {...dupMark('assetNo')}
               onChange={(e) => setAssetNo(e.target.value)} />
             {noTyped && <p className="form-help">{ko.assetNoHelp}</p>}
           </div>
@@ -143,27 +160,27 @@ export function AssetForm({
         </div>
         <div>
           <label htmlFor="serial">{ko.fieldSerial}</label>
-          <input id="serial" value={f.serial}
+          <input id="serial" value={f.serial} maxLength={120} {...dupMark('serial')}
             onChange={(e) => setF({ ...f, serial: e.target.value })} />
         </div>
         <div>
           <label htmlFor="model">{ko.fieldModel}</label>
-          <input id="model" value={f.model}
+          <input id="model" value={f.model} maxLength={120}
             onChange={(e) => setF({ ...f, model: e.target.value })} />
         </div>
         <div>
           <label htmlFor="osProduct">{ko.fieldOsProduct}</label>
-          <input id="osProduct" value={f.osProduct} placeholder="macos / windows / ubuntu"
+          <input id="osProduct" value={f.osProduct} maxLength={60} placeholder="macos / windows / ubuntu"
             onChange={(e) => setF({ ...f, osProduct: e.target.value })} />
         </div>
         <div>
           <label htmlFor="osRelease">{ko.fieldOsRelease}</label>
-          <input id="osRelease" value={f.osRelease} placeholder="26 / 11-25h2"
+          <input id="osRelease" value={f.osRelease} maxLength={60} placeholder="26 / 11-25h2"
             onChange={(e) => setF({ ...f, osRelease: e.target.value })} />
         </div>
         <div>
           <label htmlFor="osEdition">{ko.fieldOsEdition}</label>
-          <input id="osEdition" value={f.osEdition} placeholder="home / pro"
+          <input id="osEdition" value={f.osEdition} maxLength={60} placeholder="home / pro"
             onChange={(e) => setF({ ...f, osEdition: e.target.value })} />
         </div>
         <div>
@@ -245,7 +262,14 @@ export function AssetForm({
         </>
       )}
 
-      {error && <p className="asset-form__error" role="alert">{error}</p>}
+      {error && <p className="asset-form__error" id="asset-form-error" role="alert">{error}</p>}
+      {dup && (
+        // 겹친 자산 — 그 자산으로 갈지, 이 칸을 고칠지(screens "자산 등록·수정", 리뷰 R-65 다). 폐기한 자산이어도 상세로 간다
+        <div className="asset-form__dup">
+          <Link className="btn" href={assetHref(locale, dup.id)}>{ko.dupGoExisting} · {dup.assetNo}</Link>
+          <button type="button" className="btn" onClick={keepEditing}>{ko.dupKeepEditing}</button>
+        </div>
+      )}
 
       <div className="asset-form__buttons">
         <button type="submit" className="btn btn--primary" disabled={busy}>{ko.save}</button>

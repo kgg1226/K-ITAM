@@ -25,6 +25,24 @@ export class Conflict extends Error {
   }
 }
 
+/** 409 본문에 싣는 겹친 자산 — 이 세 칸만 내보낸다(절대 규칙 2) */
+export type DuplicateAssetDto = { field: 'assetNo' | 'serial'; id: string; assetNo: string }
+
+/**
+ * 자산번호 · 시리얼이 이미 다른 자산에 있다. Conflict 이므로 409 이고, 본문에 그 자산의 id · 자산번호를 싣는다(screens "자산
+ * 등록·수정" — "기존 자산으로 이동할지 그대로 편집할지 묻는다", 리뷰 R-65 다). 자산 조회는 로그인한 누구나라(07-permissions) 새로
+ * 드러나는 것이 없다 — 문장에도 이미 그 자산번호가 있었다. 폐기한 자산도 같다(상세로 가는 링크만 쓴다).
+ */
+export class DuplicateAsset extends Conflict {
+  readonly duplicate: DuplicateAssetDto
+
+  constructor(message: string, duplicate: DuplicateAssetDto) {
+    super(message)
+    this.name = 'DuplicateAsset'
+    this.duplicate = duplicate
+  }
+}
+
 /**
  * 상태 전이를 표가 막음. Conflict 이므로 409 로 내보낸다(리뷰 50).
  *
