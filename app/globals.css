@@ -2573,7 +2573,8 @@ td .person-sub, th .person-sub { display: block; margin-left: 0; overflow: hidde
   border: 1px solid var(--a200); background: var(--a50); border-radius: var(--r); font-size: 13px;
 }
 .mgr-transfer p { margin: 0; flex: 1 1 320px; color: var(--tx2); }
-.mgr-transfer input { flex: 0 1 200px; }
+/* 글 입력칸(거절 사유)만 — 체크 칸(공용 계정의 접근 가능자 고르기)은 등록 폼과 같은 보통 크기, 이름은 한 줄(리뷰 R-76 가) */
+.mgr-transfer input:not([type=checkbox]) { flex: 0 1 200px; }
 /* 공용 계정 이관 확인 — 접근 가능자 고르기는 한 줄을 다 쓴다(05-questions U5-9 (ㄱ), 단계 U-5b) */
 .mgr-transfer .shared-card__pick { flex-basis: 100%; border: 0; padding: 0; margin: 0; }
 .mgr-transfer .shared-card__pick legend { font-size: 12px; color: var(--tx2); }
@@ -2593,7 +2594,7 @@ td .person-sub, th .person-sub { display: block; margin-left: 0; overflow: hidde
 .req-box h2 { font-size: 14px; color: var(--amber); margin: 0; }
 .req-box__head p { margin: 0; font-size: 12px; color: var(--tx2); }
 /* 관리 책임자 지정 · 이관 · 요청 처리 폼의 입력칸 — 최고 관리자 설정의 입력칸과 같은 모양 */
-.mgr-form input, .mgr-form select, .mgr-transfer input,
+.mgr-form input, .mgr-form select, .mgr-transfer input:not([type=checkbox]),
 .req-row__form input:not([type=checkbox]), .req-row__form select {
   height: 32px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
 }

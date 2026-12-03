@@ -135,14 +135,14 @@ describe('공용 계정 카드 — 책임자 · 이관 대기 · 접근자(리�
 
     const cards = new Map((await listAccounts(admin, { isShared: true }, { withResponsibleSub: true })).map((r) => [r.id, r]))
     expect(cards.get(acc.id)!.responsibleSub).toEqual(subA)
-    expect(cards.get(acc.id)!.shared!.pending).toEqual({ name: '김지원', sub: subB })
+    expect(cards.get(acc.id)!.shared!.pending).toEqual({ name: '김지원', sub: subB, byCreator: false })
     expect(cards.get(solo.id)).not.toHaveProperty('responsibleSub')
     // 켜지 않은 자리(계정 관리 목록)는 싣지 않는다
     const [plain] = (await listAccounts(admin, { isShared: true })).filter((r) => r.id === acc.id)
     expect(plain).not.toHaveProperty('responsibleSub')
-    expect(plain!.shared!.pending).toEqual({ name: '김지원' })
+    expect(plain!.shared!.pending).toEqual({ name: '김지원', byCreator: false })
 
-    const records = new Map((await listAccessRecords(admin, acc.id)).map((r) => [r.personId, r]))
+    const records = new Map((await listAccessRecords(admin, acc.id))!.map((r) => [r.personId, r]))
     expect(records.get(a.id)!.personSub).toEqual(subA)
     expect(records.get(c.id)).not.toHaveProperty('personSub')
   })

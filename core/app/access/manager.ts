@@ -87,6 +87,34 @@ export async function recordManagerChange(
 }
 
 /**
+ * 대기 중인 지정의 사유 — 객체마다 **가장 최근의** `permission_change(MANAGER · 요청)` 한 줄의 사유(리뷰 R-76 나).
+ * 대기 칸은 요청이 채우고 확인 · 거절 · 취소가 비우며, 새 지정은 새 요청 줄을 남기므로 대기 칸이 찬 동안에는 가장 최근 요청이
+ * 그 칸을 채운 것이다. 객체를 가진 모듈이 사유의 뜻(예: 공용 계정을 만들며 고른 것)을 가른다 — 여기는 사유를 돌려줄 뿐이다.
+ * 사유 원문은 화면으로 보내지 않는다 — 부른 쪽이 필요한 판정만 dto 에 싣는다.
+ */
+export async function latestRequestReasons(object: ManagedObject, ids: string[], db: Db = prisma): Promise<Map<string, string>> {
+  const out = new Map<string, string>()
+  if (ids.length === 0) return out
+  const rows = await db.permissionChange.findMany({
+    where: {
+      kind: 'MANAGER',
+      AND: [
+        { after: { path: ['object'], equals: object } },
+        { after: { path: ['step'], equals: MANAGER_STEP_LABEL.REQUEST } },
+        { OR: ids.map((id) => ({ after: { path: ['id'], equals: id } })) },
+      ],
+    },
+    orderBy: { at: 'desc' },
+    select: { after: true, reason: true },
+  })
+  for (const r of rows) {
+    const id = (r.after as { id?: unknown }).id
+    if (typeof id === 'string' && !out.has(id)) out.set(id, r.reason)
+  }
+  return out
+}
+
+/**
  * 보고 알림의 대상 — 객체를 가진 모듈이 준다. `href` 는 그 객체 화면의 앱 안 경로(03-decisions 13-29 — 소프트웨어
  * `/software/{id}` · 공용 계정 `/accounts/shared` · 자산 `/assets/{id}`).
  */

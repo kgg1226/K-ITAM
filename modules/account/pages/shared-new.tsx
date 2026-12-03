@@ -4,8 +4,7 @@ import { useState } from 'react'
 import { personOptionLabel } from '@/core/domain/person-sub'
 import { useRouter } from 'next/navigation'
 import { ko } from '../locales/ko'
-
-type Opt = { id: string; name: string; orgName?: string | null; title?: string | null }
+import { PeoplePick, type PersonOpt as Opt } from './shared-card'
 
 /**
  * 공용계정 등록. 사람에게 묶이지 않는 계정이라 **책임자와 접근 가능자 명단이
@@ -113,14 +112,8 @@ export function SharedNew({ software, people, responsibles }: { software: Opt[];
       <fieldset>
         <legend>{ko.accessList}</legend>
         <p className="form-help">{ko.accessNeeded}</p>
-        <div className="shared-card__people">
-          {people.map((p) => (
-            <label key={p.id} className="inline-check">
-              <input type="checkbox" checked={access.includes(p.id)} onChange={() => toggle(p.id)} />
-              {p.name}
-            </label>
-          ))}
-        </div>
+        {/* 이관 요청 상자와 같은 조각 — 사람을 고르는 칸이라 "조직 · 직책" 을 붙인다(03-decisions 13-99, 리뷰 R-76 라) */}
+        <PeoplePick people={people} picked={access} onToggle={toggle} disabled={busy} />
       </fieldset>
 
       {error && <p className="field-error">{error}</p>}

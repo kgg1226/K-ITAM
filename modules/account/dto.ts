@@ -190,8 +190,12 @@ export type AccountDto = {
    * (`software` 수정 또는 그 계정의 관리 책임자), 나머지는 책임자 지정 · 이관 확인.
    */
   shared?: {
-    /** `sub` 는 위 `responsibleSub` 와 같다 — 같은 이름일 때만, 공용 계정 카드에서만(리뷰 R-57) */
-    pending: { name: string; sub?: PersonSubParts } | null
+    /**
+     * `sub` 는 위 `responsibleSub` 와 같다 — 같은 이름일 때만, 공용 계정 카드에서만(리뷰 R-57).
+     * `byCreator` — 이 지정이 공용 계정을 **만들며** 고른 것인가(아니면 최고 관리자의 지정). 받는 사람 상자의 문장이 이것을
+     * 따른다(리뷰 R-76 나). 지정 사유 원문은 싣지 않는다.
+     */
+    pending: { name: string; sub?: PersonSubParts; byCreator: boolean } | null
     can: { record: boolean; assignManager: boolean; acceptManager: boolean }
   }
 }
