@@ -15,7 +15,7 @@ import { contractListHref } from '@/core/ui/links'
  * **단추는 머리, 확인 칸은 머리 아래**(2026-12-04, 03-decisions 13-174 ③ · screens "계약 상세의 머리", 리뷰 R-85) — 확인 칸을
  * 단추 줄 안에서 열면 머리가 갈라져 제목 폭 · 단추 자리가 바뀐다. 그래서 단추(`ContractActions`)와 확인 칸(`ContractConfirm`)을
  * 따로 그리고, 둘이 `ContractActionsScope` 의 상태 하나를 나눈다. 셋 다 확인 칸을 연다 — 보관 해제만 확인 없이 한 번에.
- * 칸이 열리면 초점은 칸의 첫 단추로, 닫히면 연 단추로 돌아간다(연 단추가 사라졌으면 — 해지 뒤 — 결과 문장으로).
+ * 칸이 열리면 초점은 칸의 첫 단추로 — 삭제 칸만 "취소" 로(13-175). 닫히면 연 단추로 돌아간다(연 단추가 사라졌으면 — 해지 뒤 — 결과 문장으로).
  */
 type Asking = '' | 'terminate' | 'archive' | 'delete'
 
@@ -33,7 +33,7 @@ type Shared = {
   terminate: () => void
   archive: (next: boolean) => void
   remove: () => void
-  /** 칸이 열리면 초점을 받을 첫 단추 */
+  /** 칸이 열리면 초점을 받을 단추 — 칸의 첫 단추, 삭제 칸은 "취소"(13-175) */
   first: RefObject<HTMLButtonElement | null>
   /** 연 단추가 사라졌을 때 초점을 받을 결과 문장 */
   note: RefObject<HTMLParagraphElement | null>
@@ -68,7 +68,7 @@ export function ContractActionsScope({
   const first = useRef<HTMLButtonElement | null>(null)
   const note = useRef<HTMLParagraphElement | null>(null)
 
-  // 칸이 열리면 첫 단추로
+  // 칸이 열리면 첫 단추로(삭제 칸은 "취소")
   useEffect(() => {
     if (asking !== '') first.current?.focus()
   }, [asking])
@@ -226,10 +226,11 @@ export function ContractConfirm() {
         <div className="contract__confirm">
           <p id="deleteHelp">{ko.deleteHelp}</p>
           <div className="contract__actions-row">
-            <button ref={first} type="button" className="btn btn--danger" disabled={busy} onClick={remove} aria-describedby="deleteHelp">
+            <button type="button" className="btn btn--danger" disabled={busy} onClick={remove} aria-describedby="deleteHelp">
               {ko.remove}
             </button>
-            <button type="button" className="btn" onClick={() => close()}>
+            {/* 삭제는 되돌릴 수 없어 초점은 "취소" 에서 시작한다(13-175) — 머리 "삭제" 를 누른 손놀림이 칸의 "삭제" 로 이어지지 않게 */}
+            <button ref={first} type="button" className="btn" onClick={() => close()} aria-describedby="deleteHelp">
               {ko.cancel}
             </button>
           </div>

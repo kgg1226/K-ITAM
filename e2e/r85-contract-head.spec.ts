@@ -8,6 +8,7 @@ import { watchErrors } from './helpers'
  *   칸이 열리면 초점은 칸의 첫 단추, 닫히면 연 단추로.
  * - 나: 확인 칸은 머리 아래 본문 폭으로 열린다 — 1280 · 390px 에서 "해지 처리" 를 누르기 전과 뒤의 제목 너비 · "수정" 단추 x 가 같다.
  * - 다: 해지한 계약은 사실 구획에 "해지 yyyy/mm/dd", 갱신일 칸은 "—". 월 환산 칸의 메모는 yyyy/mm/dd 로 보인다. 계약 목록 갱신일 칸도 "—".
+ * - 라: 삭제 칸만 초기 초점이 "취소"(13-175, 리뷰 122) — "취소" 면 닫히고 초점은 머리 "삭제", 계약은 그대로.
  *
  * 이 시험이 만든 계약은 끝에 지운다(결제가 없어 지워진다). 이름은 지어낸 것이다(03-decisions 13-150).
  */
@@ -147,6 +148,33 @@ test('다 — 해지한 계약은 "해지 yyyy/mm/dd" · 갱신일 "—" · 메�
   const row = page.locator('tbody tr', { hasText: name })
   await expect(row).toHaveCount(1)
   await expect(row.locator('td.nowrap').nth(1)).toHaveText('—')
+
+  await drop(page, id)
+  expect(errors).toEqual([])
+})
+
+test('라 — 삭제 칸은 머리 아래에 열리고 초점이 "취소", 취소면 닫히고 초점은 머리 "삭제" · 계약은 그대로', async ({ page }) => {
+  const errors = watchErrors(page)
+  const tag = String(Date.now()).slice(-6)
+  const id = await makeContract(page, `E2E 삭제 초점 ${tag}`)
+
+  await page.goto(`/ko/contracts/${id}`)
+  const tools = page.locator('.contract__tools')
+  const confirm = page.locator('.contract__confirm')
+
+  // 결제가 없는 계약이라 머리에 "삭제" 가 있다 — 누르면 칸이 머리 아래에, 초점은 칸의 "취소"(삭제가 아니라)
+  await tools.getByRole('button', { name: '삭제' }).click()
+  await expect(confirm).toBeVisible()
+  const head = (await page.locator('.page-head').boundingBox())!
+  expect((await confirm.boundingBox())!.y).toBeGreaterThanOrEqual(head.y + head.height)
+  await expect(confirm.getByRole('button', { name: '취소' })).toBeFocused()
+  await expect(confirm.getByRole('button', { name: '취소' })).toHaveAttribute('aria-describedby', 'deleteHelp')
+
+  // 취소 — 칸이 닫히고 초점은 머리 "삭제", 계약은 그대로
+  await confirm.getByRole('button', { name: '취소' }).click()
+  await expect(confirm).toHaveCount(0)
+  await expect(tools.getByRole('button', { name: '삭제' })).toBeFocused()
+  expect((await page.request.get(`/api/cost/contracts/${id}`)).status()).toBe(200)
 
   await drop(page, id)
   expect(errors).toEqual([])
