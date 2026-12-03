@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { isSendEnter } from './enter-key'
 
 /**
@@ -8,8 +8,26 @@ import { isSendEnter } from './enter-key'
  * 검색 칸은 Enter 로 보낸다. 체크 펼침 목록(`CheckMenu`)은 닫을 때 보낸다. GET 폼이라 주소가 곧 거르기 조건이다 — 새로 고쳐도 · 링크로 나눠도 같은 목록이 나온다.
  */
 export function AutoFilter({ className, label, children }: { className?: string; label: string; children: ReactNode }) {
+  const form = useRef<HTMLFormElement>(null)
+  /**
+   * `data-commit` 칸(날짜 칸의 `commitOnLeave`, 리뷰 R-63 마)은 **브라우저의 `change`** — 값이 바뀌고 칸을 벗어날 때(Tab · 다른 곳
+   * 누르기), 또는 Enter — 에서 보낸다. React 의 `onChange` 는 칠 때마다 오는 `input` 이라 쓰지 않는다. 읽을 수 없는 날짜(칸이 틀림)는
+   * 보내지 않는다 — 칸에 글자가 남아 고칠 수 있다.
+   */
+  useEffect(() => {
+    const el = form.current
+    if (!el) return
+    const commit = (e: Event) => {
+      const t = e.target as HTMLInputElement
+      if (!t.matches?.('[data-commit]') || !t.checkValidity()) return
+      el.requestSubmit()
+    }
+    el.addEventListener('change', commit)
+    return () => el.removeEventListener('change', commit)
+  }, [])
   return (
     <form
+      ref={form}
       method="get"
       className={className ? `auto-filter ${className}` : 'auto-filter'}
       aria-label={label}
@@ -27,6 +45,8 @@ export function AutoFilter({ className, label, children }: { className?: string;
         const t = e.target as unknown as HTMLInputElement
         if (isSendEnter(e) && (t.type === 'text' || t.type === 'search')) {
           e.preventDefault()
+          // `data-commit` 칸은 Enter 에도 브라우저가 `change` 를 낸다 — 위 `commit` 이 보내므로 여기서 또 보내지 않는다(두 번 이동)
+          if (t.matches?.('[data-commit]')) return
           e.currentTarget.requestSubmit()
         }
       }}

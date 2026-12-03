@@ -30,7 +30,7 @@ import {
   accrualMonths, accrualsOffMonths, autoContractMonths, maxContractMonths, validContractMonths, OUTSIDE_NOTE,
   addMonths, allocateSoftware, baseMonthly, byAmountDesc, coversMonth, leasedAssets, minorToText, monthShareRows, monthsBetween, nextSoftwareStart, nextTwelve, percentOf, perHead, purchaseOf,
   sharesAt, softwareOver, splitAcrossTargets, splitPeople, subtreeOf, summarizeHardware, textToMinor, topAndRest, windowLabel,
-  coveredAt, fullMonthlyAt, lastDayOf, partlyCoveredAt, softwarePart, targetCoveredAt, uncoveredPart, type Allocation, type ContractFacts,
+  coveredAt, fullMonthlyAt, lastDayOf, partlyCoveredAt, renews, softwarePart, targetCoveredAt, uncoveredPart, type Allocation, type ContractFacts,
 } from './rules'
 import { ko } from './locales/ko'
 import { fields } from './visibility'
@@ -225,8 +225,8 @@ function toContractDto(
     archivedAt: c.archivedAt?.toISOString() ?? null,
     targets: toTargets(c, names),
     paymentCount: c._count.payments,
-    // 끝난 계약의 남은 날은 뜻이 없다.
-    renewDays: live ? daysBetween(today, renewOn(c)) : null,
+    // 끝난 계약의 남은 날은 뜻이 없다. 일회성은 갱신이 없다(13-151)
+    renewDays: live && renews(c.cycle) ? daysBetween(today, renewOn(c)) : null,
   }
 }
 
@@ -1179,6 +1179,8 @@ function nextMonthFirst(period: string): string {
  */
 function renewalWindow(until: string) {
   return {
+    // 일회성은 갱신이 없다(03-decisions 13-151) — 종료일이 지난 구매 계약이 "갱신 n일 지남" 으로 영영 남지 않게
+    cycle: { not: 'ONETIME' as const },
     OR: [
       { renewDate: { not: null, lte: dayToDate(until) } },
       { renewDate: null, endDate: { lte: dayToDate(until) } },
@@ -1237,7 +1239,7 @@ export async function listPlanRenewals(ctx: Ctx, softwareId: string): Promise<Pl
       where: { softwareId },
       select: {
         planId: true,
-        contract: { select: { renewDate: true, endDate: true, terminatedAt: true, archivedAt: true } },
+        contract: { select: { renewDate: true, endDate: true, terminatedAt: true, archivedAt: true, cycle: true } },
       },
     }),
   ])
@@ -1247,8 +1249,8 @@ export async function listPlanRenewals(ctx: Ctx, softwareId: string): Promise<Pl
     targets.map((t) => ({
       planId: t.planId,
       renewOn: renewOn(t.contract),
-      // 끝난 계약의 갱신일은 뜻이 없다 — 갱신 목록과 같은 기준.
-      live: !t.contract.terminatedAt && !t.contract.archivedAt,
+      // 끝난 계약 · 일회성(13-151)의 갱신일은 뜻이 없다 — 갱신 목록과 같은 기준.
+      live: !t.contract.terminatedAt && !t.contract.archivedAt && renews(t.contract.cycle),
     })),
     (day) => daysBetween(today, day),
   )
@@ -1351,8 +1353,8 @@ export async function getTargetCosts(
       got.terminatedOn = cut
     }
 
-    // 끝난 계약의 갱신일은 뜻이 없다.
-    if (!t.contract.terminatedAt && !t.contract.archivedAt) {
+    // 끝난 계약 · 일회성(13-151)의 갱신일은 뜻이 없다.
+    if (!t.contract.terminatedAt && !t.contract.archivedAt && renews(t.contract.cycle)) {
       const on = renewOn(t.contract)
       if (got.renewOn === null || on < got.renewOn) {
         got.renewOn = on
@@ -1910,7 +1912,7 @@ export async function listSoftwareRenewals(
     where: { softwareId: { in: software.map((s) => s.id) } },
     select: {
       softwareId: true, planId: true,
-      contract: { select: { renewDate: true, endDate: true, terminatedAt: true, archivedAt: true } },
+      contract: { select: { renewDate: true, endDate: true, terminatedAt: true, archivedAt: true, cycle: true } },
     },
   })
   const today = kstToday()
@@ -1918,7 +1920,8 @@ export async function listSoftwareRenewals(
   const bySoftware = new Map<string, string | null>()
   for (const s of software) {
     const mine = targets.filter((t) => t.softwareId === s.id).map((t) => ({
-      planId: t.planId, renewOn: renewOn(t.contract), live: !t.contract.terminatedAt && !t.contract.archivedAt,
+      // 일회성은 갱신이 없다(13-151)
+      planId: t.planId, renewOn: renewOn(t.contract), live: !t.contract.terminatedAt && !t.contract.archivedAt && renews(t.contract.cycle),
     }))
     for (const r of pickPlanRenewals([...s.plans], mine, (day) => daysBetween(today, day))) byPlan.set(r.planId, r.renewOn)
     bySoftware.set(s.id, mine.filter((t) => t.live).map((t) => t.renewOn).sort()[0] ?? null)
@@ -2045,6 +2048,7 @@ export async function getHardwareCard(ctx: Ctx, today = kstToday()): Promise<Har
     heldCount: sum.heldCount,
     heldKrw: sum.heldPrice.toString(),
     noPriceCount: sum.noPriceCount,
+    pricedCount: sum.pricedCount,
     leaseKrw: sharesAt(contracts, thisMonth).assetLease.toString(),
     replacement: canSeeField(ctx, fields.replacement)
       ? { label: windowLabel(window), count: sum.replacementCount, amountKrw: sum.replacementPrice.toString(), overdue: sum.replacementOverdue }

@@ -60,3 +60,73 @@ test('폐기 확인 — 자산번호 · 시리얼을 다시 적고 사유를 적
   await row.getByRole('link', { name: assetNo }).click()
   await expect(page).toHaveURL(new RegExp(`/ko/assets/${id}$`))
 })
+
+/** 폐기한 자산 하나를 만든다(api) — 폐기 목록이 비지 않게 */
+async function disposedAsset(page: import('@playwright/test').Page, tag: string) {
+  const serial = `E2E-DSP2-${tag}`
+  const made = await page.request.post('/api/lifecycle/assets', { data: { name: `E2E 폐기 틀 ${tag}`, serial, classId: null, ...blank } })
+  expect(made.status()).toBe(201)
+  const { id } = (await made.json()) as { id: string }
+  const { assetNo } = (await (await page.request.get(`/api/lifecycle/assets/${id}`)).json()) as { assetNo: string }
+  const done = await page.request.post(`/api/lifecycle/assets/${id}/action`, {
+    data: { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: serial, reason: '시험 — 폐기 화면 틀' },
+  })
+  expect(done.ok()).toBe(true)
+  return assetNo
+}
+
+test('폐기 목록 — 탭 줄 · 제목 자리가 보안 지원 종료와 같고, 1280px 에서 확인서 열이 가로 스크롤 없이 래퍼 안에 있다(리뷰 R-63 다)', async ({ page }) => {
+  await disposedAsset(page, String(Date.now()).slice(-6))
+  await page.setViewportSize({ width: 1280, height: 900 })
+  const spots = async (url: string) => {
+    await page.goto(url)
+    const tab = await page.getByRole('navigation', { name: '화면 묶음' }).getByRole('link', { name: '보안 지원 종료', exact: true }).boundingBox()
+    const h1 = await page.getByRole('heading', { level: 1 }).boundingBox()
+    return { tab: [tab!.x, tab!.y], h1: [h1!.x, h1!.y] }
+  }
+  const eol = await spots('/ko/eol')
+  const disposed = await spots('/ko/disposed')
+  expect(disposed).toEqual(eol)
+
+  const wrap = page.getByRole('region', { name: '폐기한 자산' })
+  expect(await wrap.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  const w = (await wrap.boundingBox())!
+  const cert = (await wrap.getByRole('columnheader', { name: '확인서' }).boundingBox())!
+  expect(cert.x + cert.width).toBeLessThanOrEqual(w.x + w.width + 0.5)
+  // 글자에 맞춘 열(폐기 일시 · 자산번호 · 확인서)은 1280px 에서 잘리지 않는다 — 폐기 일시는 시각까지 적는다
+  const first = wrap.locator('tbody tr').first()
+  for (const i of [0, 1, -1]) {
+    const cell = i < 0 ? first.locator('td').last() : first.locator('td').nth(i)
+    expect(await cell.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
+
+  // 390px 는 지금처럼 표만 옆으로 민다 — 문서는 밀리지 않는다
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/ko/disposed')
+  expect(await page.getByRole('region', { name: '폐기한 자산' }).evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})
+
+test('폐기 기간 — 날짜를 적고 칸을 벗어나면(Tab) 거르고, 시작일이 끝일보다 늦으면 거르지 않고 안내한다(리뷰 R-63 마, 13-152 ②)', async ({ page }) => {
+  const assetNo = await disposedAsset(page, String(Date.now()).slice(-6))
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/ko/disposed')
+  await page.waitForLoadState('networkidle')
+  // Enter 없이 Tab — 주소에 from 이 붙는다
+  await page.getByLabel('폐기일 시작', { exact: true }).fill('2000/01/01')
+  await page.getByLabel('폐기일 시작', { exact: true }).press('Tab')
+  await expect.poll(() => new URL(page.url()).searchParams.get('from')).toBe('2000-01-01')
+  await expect(page.getByLabel('폐기일 시작', { exact: true })).toHaveValue('2000/01/01')
+  await expect(page.locator('#disposed-reversed')).toHaveText('')
+  await expect(page.locator('.disposed__table tbody tr').filter({ hasText: assetNo })).toHaveCount(1)
+
+  // 거꾸로 — 끝일이 시작일보다 앞선다. 거르지 않고(방금 폐기한 자산이 그대로) 칸 아래 안내
+  await page.waitForLoadState('networkidle')
+  await page.getByLabel('폐기일 끝', { exact: true }).fill('1999/12/31')
+  await page.getByLabel('폐기일 끝', { exact: true }).press('Tab')
+  await expect.poll(() => new URL(page.url()).searchParams.get('to')).toBe('1999-12-31')
+  const note = page.getByRole('status').filter({ hasText: '시작일이 끝일보다 늦습니다.' })
+  await expect(note).toHaveText('시작일이 끝일보다 늦습니다.')
+  await expect(page.locator('.disposed__table tbody tr').filter({ hasText: assetNo })).toHaveCount(1)
+  await expect(page.getByLabel('폐기일 끝', { exact: true })).toHaveAttribute('aria-describedby', 'disposed-reversed')
+})

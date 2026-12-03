@@ -155,3 +155,31 @@ test('결제 기록 — "묶을 달" 은 2026/03 꼴로 받고, 틀린 달은 �
   // 기간 밖 달을 서버가 400 으로 막은 한 줄은 일부러 낸 것이다
   expect(errs.filter((e) => !/status of 400/.test(e))).toEqual([])
 })
+
+test('계약 목록 — 1280px 에서 기간 칸의 시작 · 끝일이 다 보이고, 일회성 계약의 갱신 칸은 "—"(리뷰 R-63 라 · 나)', async ({ page }) => {
+  const tag = String(Date.now()).slice(-6)
+  const sw = await page.request.post('/api/account/software', { data: { name: `E2E 기간 칸 ${tag}`, vendor: null, type: 'SAAS', note: null } })
+  const softwareId = ((await sw.json()) as { id: string }).id
+  for (const [name, cycle] of [['연간', 'ANNUAL'], ['일회성', 'ONETIME']] as const) {
+    const r = await page.request.post('/api/cost/contracts', {
+      data: {
+        name: `E2E 기간 칸 ${tag} ${name}`, vendor: '예시 벤더', cycle, amount: '1200000', currency: 'KRW',
+        startDate: '2026-09-04', endDate: '2027-09-03', renewDate: null, autoRenew: false, softwareIds: [softwareId],
+      },
+    })
+    expect(r.status()).toBe(201)
+  }
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`/ko/contracts?q=${encodeURIComponent(`E2E 기간 칸 ${tag}`)}`)
+  const rows = page.locator('.contracts__table tbody tr')
+  await expect(rows).toHaveCount(2)
+  for (const row of [rows.nth(0), rows.nth(1)]) {
+    const period = row.locator('td').nth(4)
+    await expect(period).toHaveText('2026/09/04 ~ 2027/09/03')
+    expect(await period.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    // 말줄임하는 칸(계약 이름)은 title 로 전체 글
+    await expect(row.locator('td').first()).toHaveAttribute('title', new RegExp(`^E2E 기간 칸 ${tag} `))
+  }
+  await expect(rows.filter({ hasText: '일회성' }).locator('td').nth(5)).toHaveText('—')
+  await expect(rows.filter({ hasText: `${tag} 연간` }).locator('td').nth(5)).toHaveText('2027/09/03')
+})

@@ -80,14 +80,15 @@ const TODAY_DAYS = 30
 
 /**
  * 오늘 할 일의 "30일 안에 만료" 카드(단계 U-7) — 30일 안에 갱신일이 오는 계약(지난 것 포함, 03-flows 13 "갱신이 지난 계약")과
- * 보증이 끝나는 자산의 수. 비용 권한이 없으면 계약은 0 이다 — 위 `getExpiryDigest` 와 같은 규칙이다.
+ * 보증이 끝나는 자산의 수. **비용 조회 권한이 없으면 계약은 `null`** — 0 이 아니다. "계약 0" 은 "계약이 없다" 로 읽히고,
+ * 권한 없는 사람에게 계약의 있고 없음을 알리는 값이 된다(리뷰 R-63 가). 계약 창구를 부르지도 않는다 — 아래 `listDueSoon` 과 같다.
  */
-export async function countDueSoon(ctx: Ctx): Promise<{ contracts: number; warranty: number }> {
+export async function countDueSoon(ctx: Ctx): Promise<{ contracts: number | null; warranty: number }> {
   const [renewals, warranty] = await Promise.all([
-    listRenewals(ctx, TODAY_DAYS).catch(() => []),
+    canSeeCost(ctx) ? listRenewals(ctx, TODAY_DAYS).catch(() => []) : Promise.resolve(null),
     listWarrantyDue(ctx, TODAY_DAYS).catch(() => []),
   ])
-  return { contracts: renewals.length, warranty: warranty.length }
+  return { contracts: renewals?.length ?? null, warranty: warranty.length }
 }
 
 /** 대시보드 "곧 만료" 의 줄 수(screens.md "대시보드") */

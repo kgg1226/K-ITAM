@@ -749,6 +749,8 @@ export type HardwareSummary = {
   heldPrice: bigint
   /** 구매가를 모르는 대수 — 임대 · 유지보수 계약의 대상은 세지 않는다(U7-5 (가)) */
   noPriceCount: number
+  /** 구매가가 있는 대수(계약 연동 · 개별 입력). 0 이면 대시보드가 빈 원 그래프 대신 적는 길을 보인다(13-152 ③) */
+  pricedCount: number
   replacementCount: number
   replacementPrice: bigint
   /** 교체 예정 가운데 내용연수가 이미 지난 대수(U7-5 (가) — 가장 급한 자산이 빠지지 않게) */
@@ -769,20 +771,23 @@ export function summarizeHardware(
   const end = lastDayOf(window[window.length - 1]!)
   let heldPrice = 0n
   let noPriceCount = 0
+  let pricedCount = 0
   let replacementCount = 0
   let replacementPrice = 0n
   let replacementOverdue = 0
   for (const a of held) {
     const p = prices.get(a.id)
-    if (p) heldPrice += p.amount
-    else if (!leased.has(a.id)) noPriceCount += 1
+    if (p) {
+      heldPrice += p.amount
+      pricedCount += 1
+    } else if (!leased.has(a.id)) noPriceCount += 1
     if (a.eolUntil && a.eolUntil <= end) {
       replacementCount += 1
       replacementPrice += p?.amount ?? 0n
       if (a.eolUntil < start) replacementOverdue += 1
     }
   }
-  return { heldCount: held.length, heldPrice, noPriceCount, replacementCount, replacementPrice, replacementOverdue }
+  return { heldCount: held.length, heldPrice, noPriceCount, pricedCount, replacementCount, replacementPrice, replacementOverdue }
 }
 
 // ── 나눠 보기 ─────────────────────────────────────────
@@ -842,6 +847,15 @@ export { RENEW_SOON_DAYS }
  */
 export function renewSoon(days: number | null | undefined): boolean {
   return days !== null && days !== undefined && days <= RENEW_SOON_DAYS
+}
+
+/**
+ * 갱신 대상인 주기인가(03-decisions 13-151, 리뷰 R-63) — **일회성(`ONETIME`)은 갱신이 없다.** 한 번 사고 끝나는 돈이라 다시 낼 날이
+ * 없고, 구매 계약의 종료일은 보증 · 내용연수의 끝이지 갱신일이 아니다. 갱신 임박(90일) · 급한 일의 창(30일) · 만료 알림 · 소프트웨어
+ * 갱신 임박 · 계약 목록 "90일 안 갱신" 이 모두 이 판정을 따른다. 계약 목록 · 상세의 갱신 칸은 일회성이면 "—" 다.
+ */
+export function renews(cycle: string): boolean {
+  return cycle !== 'ONETIME'
 }
 
 /** 계약 목록의 필터 버튼(13-5) — 전체(보관 제외) · 진행 중 · 90일 안 갱신 · 해지 · 보관 */

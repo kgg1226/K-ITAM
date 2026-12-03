@@ -8,6 +8,7 @@ import { PageHead } from '@/core/ui/page-head'
 import { SummaryBand, SummaryItem } from '@/core/ui/summary-band'
 import { getContract, listAccruals, listPayments } from '../service'
 import { ko } from '../locales/ko'
+import { renews } from '../rules'
 import { ContractActions } from './contract-actions'
 import { PaymentBlock } from './payment-block'
 import { AttachmentPanel } from '@/modules/lifecycle/ui'
@@ -103,14 +104,19 @@ export default async function ContractDetailPage(props: {
         </div>
         <div>
           <dt>{ko.colRenew}</dt>
+          {/* 일회성은 갱신이 없다(03-decisions 13-151, 리뷰 R-63 나) */}
           <dd className="nowrap">
-            {showDate(contract.renewDate ?? contract.endDate)}
-            {contract.renewDays !== null && (
-              <span className={`dday ${dayClass(contract.renewDays)}`}>
-                {daysLeftText(ko.dayEvent.renew, contract.renewDays)}
-              </span>
-            )}
-            {contract.autoRenew && <span className="tag tag--quiet">{ko.autoRenewOn}</span>}
+            {renews(contract.cycle) ? (
+              <>
+                {showDate(contract.renewDate ?? contract.endDate)}
+                {contract.renewDays !== null && (
+                  <span className={`dday ${dayClass(contract.renewDays)}`}>
+                    {daysLeftText(ko.dayEvent.renew, contract.renewDays)}
+                  </span>
+                )}
+                {contract.autoRenew && <span className="tag tag--quiet">{ko.autoRenewOn}</span>}
+              </>
+            ) : '—'}
           </dd>
         </div>
         <div>

@@ -10,7 +10,8 @@ const d = ko.dash
 
 /**
  * 대시보드 — 하드웨어 비용 카드(screens.md "대시보드", 03-flows 13). `cost.dashHardware` 가 숨김이면 부르지 않는다.
- * 교체 예정 줄은 `cost.replacement` 도 보여야 그린다.
+ * 교체 예정 줄은 `cost.replacement` 도 보여야 그린다. 구매가가 있는 자산이 하나도 없으면 빈 원 그래프(₩0 · 0.0%) 대신
+ * 무엇을 하면 채워지는지 적는다(03-decisions 13-152 ③, 리뷰 R-63 사).
  */
 export default async function DashHardware({ ctx, locale }: PanelProps) {
   const c = await getHardwareCard(ctx)
@@ -34,7 +35,8 @@ export default async function DashHardware({ ctx, locale }: PanelProps) {
       title={d.hwTitle}
       basis={d.basis(showDate(c.period))}
       figures={figures}
-      tabs={withLocale(c.tabs, locale)}
+      tabs={c.pricedCount === 0 ? [] : withLocale(c.tabs, locale)}
+      extra={c.pricedCount === 0 ? <p className="cost-card__empty">{d.hwNoPriced}</p> : undefined}
       notes={c.replacement ? [d.replacementNote] : []}
     />
   )

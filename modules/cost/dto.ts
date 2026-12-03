@@ -318,6 +318,8 @@ export type HardwareCardDto = {
   heldCount: number
   heldKrw: string
   noPriceCount: number
+  /** 구매가가 있는 대수 — 0 이면 원 그래프 대신 "구매가가 적힌 자산이 없습니다 …"(03-decisions 13-152 ③, 리뷰 R-63 사) */
+  pricedCount: number
   leaseKrw: string
   /** 교체 예정 — `cost.replacement` 가 숨김이면 null */
   replacement: { label: string; count: number; amountKrw: string; overdue: number } | null

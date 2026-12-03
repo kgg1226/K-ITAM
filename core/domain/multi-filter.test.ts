@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { appendKeep, encodeSelection, filterSentence, passes, pickMany, pickOp, toggled } from './multi-filter'
+import {
+  appendKeep, decodeSelection, encodeSelection, filterSentence, nextFilterQuery, passes, pickMany, pickOp, toggled, type FilterLine,
+} from './multi-filter'
 
 // 필터 여러 개 고르기(03-decisions 13-7 · 13-9, R-36) — 줄 안 OR · AND, 잠근 줄, 줄 사이 AND, 예전 주소, 결과 문장
 const STATUS = ['IN_USE', 'IN_STOCK', 'LOST'] as const
@@ -94,5 +96,48 @@ describe('filterSentence — 표 위 한 줄', () => {
   it('고른 것이 없는 줄은 빼고, 하나도 없으면 문장이 없다', () => {
     expect(filterSentence([{ labels: ['사용 중'], op: 'or' }, { subject: '분류가', labels: [], op: 'or' }], 1234)).toBe('사용 중 → 1,234건')
     expect(filterSentence([{ labels: [], op: 'and' }], 0)).toBeNull()
+  })
+})
+
+describe('nextFilterQuery — 누를 때의 주소에서 다음 주소(리뷰 R-63 아)', () => {
+  const STATE: FilterLine = { param: 'state', order: ['live', 'renew', 'terminated', 'archived'], overlappable: true }
+  const q = (s: string) => new URLSearchParams(s)
+
+  it('이 줄의 값만 바꾸고 다른 조건은 지금 주소 그대로, 쪽 번호는 버린다', () => {
+    expect(nextFilterQuery(q('q=adobe&state=live&page=3&cycle=ANNUAL'), STATE, { kind: 'toggle', value: 'renew' }).toString())
+      .toBe('q=adobe&cycle=ANNUAL&state=live&state=renew')
+  })
+
+  it('경합 — 화면이 "진행 중" 을 고른 채 그려져 있어도, 주소에서 이미 뺐으면 되살리지 않는다', () => {
+    // 그린 때: state=live&state=renew&state=terminated. "진행 중" 을 빼 주소가 바뀐 직후, 화면은 아직 앞 상태다
+    const now = q('state=renew&state=terminated')
+    expect(nextFilterQuery(now, STATE, { kind: 'op', op: 'and' }).toString()).toBe('state=renew&state=terminated&stateOp=and')
+  })
+
+  it('"전체" 는 그 줄을 다 풀고, 다 풀면 묶음도 OR 로 돌아간다', () => {
+    expect(nextFilterQuery(q('state=renew&stateOp=and&q=x'), STATE, { kind: 'clear' }).toString()).toBe('q=x')
+    expect(nextFilterQuery(q('state=renew&stateOp=and'), STATE, { kind: 'toggle', value: 'renew' }).toString()).toBe('')
+  })
+
+  it('keepKeys 를 주면 서버 링크처럼 그 이름들만 들고 간다 — 예전 주소의 값(opStatus)은 버린다', () => {
+    const STATUS_LINE: FilterLine = { param: 'status', order: ['IN_USE', 'LOST'], overlappable: true }
+    expect(nextFilterQuery(q('opStatus=IN_USE&q=x&status=IN_USE'), STATUS_LINE, { kind: 'toggle', value: 'IN_USE' }, ['q', 'classId']).toString())
+      .toBe('q=x')
+  })
+
+  it('잠근 줄은 AND 를 적지 않는다 · 모르는 값은 버린다', () => {
+    const locked: FilterLine = { ...STATE, overlappable: false }
+    expect(nextFilterQuery(q('state=live&state=nope'), locked, { kind: 'op', op: 'and' }).toString()).toBe('state=live')
+  })
+
+  it('기본이 있는 줄 — 비었으면 기본, emptyToken 이면 아무것도 고르지 않음(서버 링크와 같은 규칙)', () => {
+    const VIEW: FilterLine = { param: 'view', order: ['check', 'admin'], overlappable: true, defaults: ['check'], emptyToken: 'all' }
+    expect(decodeSelection(undefined, VIEW)).toEqual(['check'])
+    expect(decodeSelection('all', VIEW)).toEqual([])
+    // 기본(check)에서 check 를 빼면 아무것도 고르지 않음 → all
+    expect(nextFilterQuery(q(''), VIEW, { kind: 'toggle', value: 'check' }).toString()).toBe('view=all')
+    // 전체(all)에서 check 를 넣으면 기본과 같아 비운다
+    expect(nextFilterQuery(q('view=all'), VIEW, { kind: 'toggle', value: 'check' }).toString()).toBe('')
+    expect(nextFilterQuery(q(''), VIEW, { kind: 'toggle', value: 'admin' }).toString()).toBe('view=check&view=admin')
   })
 })

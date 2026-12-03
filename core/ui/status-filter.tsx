@@ -1,9 +1,9 @@
-import Link from 'next/link'
 import { countText } from '@/core/domain/money-view'
 import {
-  appendKeep, encodeSelection, opParam, toggled, type FilterOp, type QueryKeep,
+  appendKeep, encodeSelection, opParam, toggled, type FilterLine, type FilterMove, type FilterOp, type QueryKeep,
 } from '@/core/domain/multi-filter'
 import { common } from '@/core/locales/ko'
+import { FilterLink, type FreshFilter } from './filter-link'
 import { MoreMenu } from './more-menu'
 import { splitFilterItems, type StatusItem } from './filter-items'
 
@@ -20,6 +20,9 @@ export type { StatusItem } from './filter-items'
  *
  * - `defaults` · `emptyToken` — 기본으로 골라진 값이 있는 줄(계정의 "확인 필요")은 기본과 같으면 주소에서 빼고, 다 풀면 `emptyToken` 을 적는다.
  * - `collapseEmpty` — 0건인 버튼을 맨 끝 ⋯ 안으로 접는다(자산 목록만, 13-2). ⋯ 안의 줄도 누르면 곧바로 거르고, 고른 버튼은 접지 않는다.
+ *
+ * **다음 주소는 누를 때 만든다**(리뷰 R-63 아) — 그린 링크는 스크립트가 없을 때 · 새 탭으로 열 때만 쓰고, 그냥 누르면 그때의 주소에서
+ * 이 줄의 값만 바꾼다(`FilterLink`). 주소가 바뀐 직후 화면이 아직 다시 그려지기 전에 다른 버튼을 눌러도 앞 상태가 섞이지 않는다.
  */
 export function StatusFilter({
   path, param, selected, items, keep, label, op = 'or', overlappable = false,
@@ -55,26 +58,35 @@ export function StatusFilter({
   }
   const target = (it: StatusItem) => href(it.value === null ? [] : toggled(selected, it.value, order), op)
   const isOn = (it: StatusItem) => (it.value === null ? selected.length === 0 : selected.includes(it.value))
+  // 누를 때 다음 주소를 만드는 규칙(리뷰 R-63 아) — 그린 링크와 같은 규칙을 그때의 주소에 건다
+  const line: FilterLine = { param, order, overlappable, defaults, emptyToken }
+  const keepKeys = Object.keys(keep).filter((k) => k !== param && k !== opParam(param) && k !== 'page')
+  const fresh = (move: FilterMove): FreshFilter => ({ path, line, move, keepKeys })
+  const moveOf = (it: StatusItem): FilterMove => (it.value === null ? { kind: 'clear' } : { kind: 'toggle', value: it.value })
   const { shown, folded } = splitFilterItems(items, selected, collapseEmpty)
   return (
     <nav className="status-filter" aria-label={label}>
       {shown.map((it) => {
         const on = isOn(it)
         return (
-          <Link key={it.value ?? '*'} href={target(it)} className={on ? 'status-btn status-btn--on' : 'status-btn'} aria-current={on ? 'true' : undefined}>
+          <FilterLink key={it.value ?? '*'} href={target(it)} fresh={fresh(moveOf(it))} className={on ? 'status-btn status-btn--on' : 'status-btn'} current={on}>
             {it.label}
             <span className="status-btn__count num">{countText(it.count)}</span>
-          </Link>
+          </FilterLink>
         )
       })}
       {folded.length > 0 && (
         <MoreMenu
           buttonClass="status-btn status-btn--more"
           label={common.moreFilters}
-          items={folded.map((it) => ({ label: `${it.label} ${countText(it.count)}`, href: target(it) }))}
+          items={folded.map((it) => ({ label: `${it.label} ${countText(it.count)}`, href: target(it), fresh: fresh(moveOf(it)) }))}
         />
       )}
-      <OpToggle label={label} op={op} locked={!overlappable} orHref={href(selected, 'or')} andHref={href(selected, 'and')} />
+      <OpToggle
+        label={label} op={op} locked={!overlappable}
+        or={{ href: href(selected, 'or'), fresh: fresh({ kind: 'op', op: 'or' }) }}
+        and={{ href: href(selected, 'and'), fresh: fresh({ kind: 'op', op: 'and' }) }}
+      />
     </nav>
   )
 }
@@ -83,26 +95,27 @@ export function StatusFilter({
  * 줄 끝의 **OR · AND 전환**(13-7). 말은 AND · OR 그대로 쓰고 처음 보이는 곳에 뜻을 붙인다(06-glossary) — 단추의 이름이 뜻까지 읽는다.
  * 잠근 줄은 AND 를 누를 수 없게 그린다(전환을 잠근 채 보임).
  */
-export function OpToggle({ label, op, locked, orHref, andHref }: {
+export function OpToggle({ label, op, locked, or, and }: {
   label: string
   op: FilterOp
   locked: boolean
-  orHref?: string
-  andHref?: string
+  /** OR · AND 단추가 갈 곳 — 그린 링크와 누를 때 만드는 규칙(리뷰 R-63 아) */
+  or?: { href: string; fresh: FreshFilter }
+  and?: { href: string; fresh: FreshFilter }
 }) {
   const t = common.filterOp
   return (
     <span className={locked ? 'op-toggle op-toggle--locked' : 'op-toggle'} role="group" aria-label={`${label} ${t.group}`}
       title={locked ? t.lockedHelp : t.help}>
-      {locked || !orHref || !andHref ? (
+      {locked || !or || !and ? (
         <>
           <span className="op-toggle__btn op-toggle__btn--on" aria-label={t.orName}>OR</span>
           <span className="op-toggle__btn" aria-disabled="true" aria-label={t.andLockedName}>AND</span>
         </>
       ) : (
         <>
-          <Link href={orHref} className={op === 'or' ? 'op-toggle__btn op-toggle__btn--on' : 'op-toggle__btn'} aria-current={op === 'or' ? 'true' : undefined} aria-label={t.orName}>OR</Link>
-          <Link href={andHref} className={op === 'and' ? 'op-toggle__btn op-toggle__btn--on' : 'op-toggle__btn'} aria-current={op === 'and' ? 'true' : undefined} aria-label={t.andName}>AND</Link>
+          <FilterLink href={or.href} fresh={or.fresh} className={op === 'or' ? 'op-toggle__btn op-toggle__btn--on' : 'op-toggle__btn'} current={op === 'or'} label={t.orName}>OR</FilterLink>
+          <FilterLink href={and.href} fresh={and.fresh} className={op === 'and' ? 'op-toggle__btn op-toggle__btn--on' : 'op-toggle__btn'} current={op === 'and'} label={t.andName}>AND</FilterLink>
         </>
       )}
     </span>

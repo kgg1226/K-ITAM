@@ -507,6 +507,7 @@ describe('하드웨어 — 구매가 · 구매가 없음 · 교체 예정(7-3, U
     expect(s.heldCount).toBe(5)
     expect(s.heldPrice).toBe(2_890_003n + 2_890_000n + 500_000n)
     expect(s.noPriceCount).toBe(1)
+    expect(s.pricedCount).toBe(3)
     expect(s.replacementCount).toBe(2)
     expect(s.replacementPrice).toBe(2_890_003n + 500_000n)
     expect(s.replacementOverdue).toBe(1)
