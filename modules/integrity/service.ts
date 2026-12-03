@@ -116,6 +116,8 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
   const bySerial = new Map(assets.filter((a) => a.serial).map((a) => [a.serial!, a]))
 
   const classes = new Map<string, { id: string; code: string } | null>()
+  /** 분류 id → 코드. 미리보기 줄이 분류를 id 가 아니라 CSV 의 분류 코드로 적는다(리뷰 R-82 가) */
+  const codeOfClass = new Map<string, string>()
   const defsOf = new Map<string, AttrDefDto[]>()
   const people = new Map<string, { id: string; status: string } | null>()
   const seenNo = new Map<string, number>()
@@ -148,7 +150,7 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
       if (!classes.has(v.classCode)) classes.set(v.classCode, await findLeafClassByCode(ctx, v.classCode))
       const c = classes.get(v.classCode)
       if (!c) errors.push(`분류 코드 "${v.classCode}" 가 없거나 말단 분류가 아닙니다.`)
-      else classId = c.id
+      else { classId = c.id; codeOfClass.set(c.id, c.code) }
     }
     let holderId: string | undefined
     if (v.holderEmail) {
@@ -209,12 +211,16 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
     if (errors.length > 0) { out.push(base); continue }
 
     const kind = !existing ? 'NEW' : changed.length > 0 || transition ? 'UPDATE' : 'UNCHANGED'
+    if (existing && changed.includes('classId') && cur.classId && !codeOfClass.has(cur.classId)) {
+      const code = await getClassCode(ctx, cur.classId)
+      if (code) codeOfClass.set(cur.classId, code)
+    }
     out.push({
       ...base,
       kind,
       assetNo: existing?.assetNo ?? v.assetNo ?? null,
       label: next.name || base.label,
-      changes: existing ? changeLines(cur, next, changed, show) : [],
+      changes: existing ? changeLines(cur, next, changed, (id) => codeOfClass.get(id)) : [],
       action: transition ? ko.actionLabel[transition.action] ?? transition.action : null,
       apply: {
         assetId: existing?.id ?? null,
@@ -229,8 +235,6 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
   }
   return { planned: out, examples }
 }
-
-const show = (v: unknown) => (v === null || v === undefined ? '' : typeof v === 'string' ? v : JSON.stringify(v))
 
 function countOf(rows: Planned[]) {
   const c = (k: PreviewRowDto['kind']) => rows.filter((r) => r.kind === k).length

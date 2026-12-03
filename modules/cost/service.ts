@@ -1013,7 +1013,8 @@ export async function createPayment(ctx: Ctx, input: PaymentInput): Promise<{ id
       const hit = await tx.costAccrual.findUnique({
         where: { contractId_period: { contractId: input.contractId, period: input.period } },
       })
-      if (!hit) throw new Invalid(`${showDate(input.period)} 은 이 계약의 기간이 아닙니다.`)
+      // 조사는 고정된 말 "묶을 달"(화면 칸 이름)에 붙인다 — 날짜 끝자리에 따라 은/는이 갈리지 않게(리뷰 R-82 나)
+      if (!hit) throw new Invalid(`묶을 달(${showDate(input.period)})은 이 계약의 기간이 아닙니다.`)
       if (hit.paymentId !== null) {
         throw new Conflict(`${showDate(input.period)} 에는 이미 결제가 매여 있습니다. 그 결제를 고치십시오.`)
       }

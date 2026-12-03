@@ -75,6 +75,9 @@ describe('등록', () => {
     // 말단이 아닌 분류를 받으면 자산번호의 분류 코드가 어느 분류인지 모호해진다.
     await expect(registerAsset(admin, { name: '맥북', classId: parent.id, ...blank }))
       .rejects.toThrow(Invalid)
+    // 조사는 분류 이름이 아니라 고정된 말 "분류" 에(13-171 ④ · 리뷰 R-82 나)
+    await expect(registerAsset(admin, { name: '맥북', classId: parent.id, ...blank }))
+      .rejects.toThrow('분류(노트북)는 하위 분류가 있어 자산에 붙일 수 없습니다. 말단 분류를 고르십시오.')
   })
 
   it('등록하면 REGISTER 이력이 남는다', async () => {

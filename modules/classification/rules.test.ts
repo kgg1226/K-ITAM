@@ -139,6 +139,22 @@ describe('값 검증 — 경계', () => {
     const errs = validateAttrValues([def({ type: 'select', options: [] })], { k: '8GB' })
     expect(errs[0]).toContain('속성 정의')
   })
+
+  // 라벨은 사람이 짓는 말이라 받침 따라 바뀌는 조사를 바로 뒤에 붙이면 반은 틀린다(03-decisions 13-171 ④ · 리뷰 R-82 나)
+  it('문장은 고정된 말 "속성" · 라벨 · 쌍점으로 시작한다 — 라벨 바로 뒤에 조사가 없다', () => {
+    const one = (o: Partial<AttrDefDto>, v: unknown) => validateAttrValues([def({ label: 'CPU', ...o })], { k: v })
+    expect(one({ required: true }, '')).toEqual(['속성 CPU: 값을 입력해야 합니다.'])
+    expect(one({}, 3)).toEqual(['속성 CPU: 글자여야 합니다.'])
+    expect(one({}, 'a'.repeat(501))).toEqual(['속성 CPU: 500자를 넘을 수 없습니다.'])
+    expect(one({ type: 'number' }, 'x')).toEqual(['속성 CPU: 유한한 숫자여야 합니다.'])
+    expect(one({ type: 'select', options: [] }, 'A')).toEqual(['속성 CPU: 선택지가 비어 있습니다. 속성 정의를 고쳐야 합니다.'])
+    expect(one({ type: 'select', options: ['A'] }, 'B')).toEqual(['속성 CPU: 목록에 있는 값이어야 합니다.'])
+    expect(one({ type: 'date' }, '2026-02-31')).toEqual(['속성 CPU: YYYY-MM-DD 형식의 실제 날짜여야 합니다.'])
+    expect(one({ type: 'boolean' }, '예')).toEqual(['속성 CPU: 예/아니오여야 합니다.'])
+    // 어느 문장도 라벨 바로 뒤에 은/는 · 이/가 · 을/를 · 와/과 를 붙이지 않는다
+    const all = [one({ required: true }, ''), one({}, 3), one({ type: 'number' }, 'x'), one({ type: 'boolean' }, 1)].flat()
+    for (const m of all) expect(m, m).not.toMatch(/CPU\s?(은|는|이|가|을|를|와|과)/)
+  })
 })
 
 describe('상속 표시 순서', () => {
