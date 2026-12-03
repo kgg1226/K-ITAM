@@ -1,12 +1,13 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
-import { canManageDirectory, canMarkPersonLeft, canReadChangeLog } from '@/core/domain/auth/policy'
+import { canManageDirectory, canMarkPersonLeft, canReadChangeLog, canReadJobGrade } from '@/core/domain/auth/policy'
 import { GradeTag } from '@/core/ui/grade-tag'
 import type { MoreItem } from '@/core/ui/more-menu'
 import { PageHead } from '@/core/ui/page-head'
 import { Panels, PanelTabs } from '@/core/ui/panels'
-import { countLeaveBlockingAssets, getPendingHolderRegrade, getPersonDetail, listJobRoles, listOrgTree } from '../service'
+import { countLeaveBlockingAssets, getPendingHolderRegrade, getPersonDetail, listOrgTree } from '../service'
+import { listJobRoleNames } from '../reads'
 import type { OrgNodeDto, PersonDetailDto } from '../dto'
 import { ko } from '../locales/ko'
 import { PersonAction, RegradeLine, type PersonActionKind } from './person-action'
@@ -84,7 +85,8 @@ export default async function PersonDetailPage(props: {
   const [orgs, roles] = kind === 'edit'
     ? await Promise.all([
       listOrgTree(ctx).then((t) => flatOrgs(t)),
-      p.job !== undefined ? listJobRoles(ctx).then((rs) => rs.map((r) => ({ id: r.id, name: r.name }))) : Promise.resolve([]),
+      // 직무 이름만 — 직무 고르기는 `job_grade` 조회 없이도 쓴다(03-decisions 13-171 ①)
+      p.job !== undefined ? listJobRoleNames(ctx) : Promise.resolve([]),
     ])
     : [[], []]
 
@@ -112,7 +114,8 @@ export default async function PersonDetailPage(props: {
               {p.job !== undefined && (
                 p.job ? (
                   <span>
-                    <Link href={jobRoleHref(locale, p.job.id)}>{p.job.name}</Link> <GradeTag grade={p.job.grade} />
+                    {/* 직무 화면은 `job_grade` 조회가 있어야 열린다(13-171 ①) — 없으면 누르면 404 인 링크 대신 이름만 */}
+                    {canReadJobGrade(ctx) ? <Link href={jobRoleHref(locale, p.job.id)}>{p.job.name}</Link> : p.job.name} <GradeTag grade={p.job.grade} />
                   </span>
                 ) : <span>{ko.personNoJob}</span>
               )}

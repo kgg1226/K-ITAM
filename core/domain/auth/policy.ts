@@ -71,6 +71,13 @@ export const canManageDirectory = (ctx: Ctx) => canEdit(ctx, 'directory')
 /** 조직 지우기 — `directory` 삭제(05-questions U3-9). */
 export const canDeleteOrg = (ctx: Ctx) => canDelete(ctx, 'directory')
 
+/**
+ * 직무 및 보안 등급 화면과 직무별 보안 등급 · C · I · A 점수 · 물려받은 자산 수 · 기준 문구 — `job_grade` 조회(03-decisions
+ * 13-171 ①, 07-permissions 항목 표 "직무와 CIA 점수"). 직무 **이름만** 쓰는 자리(임직원 직무 고르기 · 직무 필터)는
+ * `canReadDirectory` 를 따른다 — 임직원의 직무 · 등급 칸은 정보 공개 범위(`person.job`)가 거른다.
+ */
+export const canReadJobGrade = (ctx: Ctx) => canRead(ctx, 'job_grade')
+
 /** 직무 · CIA 점수 편집 — `job_grade` 수정(05-questions X-2 — `canManageDirectory` 에서 직무를 뗐다). */
 export const canManageJobGrade = (ctx: Ctx) => canEdit(ctx, 'job_grade')
 

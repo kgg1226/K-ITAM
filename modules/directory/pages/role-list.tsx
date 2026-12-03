@@ -1,6 +1,7 @@
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 import { requireCtx } from '@/core/auth/require-ctx'
-import { canDeleteJobRole, canManageJobGrade } from '@/core/domain/auth/policy'
+import { canDeleteJobRole, canManageJobGrade, canReadJobGrade } from '@/core/domain/auth/policy'
 import { securityGrade } from '@/core/domain/security-grade'
 import { GradeTag } from '@/core/ui/grade-tag'
 import { tabsOf } from '@/core/slots'
@@ -24,6 +25,8 @@ export default async function RoleListPage(props: {
   searchParams: Promise<{ role?: string; new?: string }>
 }) {
   const ctx = await requireCtx()
+  // `job_grade` 조회가 없으면 화면 · `?role=` · `?new=1` 모두 없는 주소다(03-decisions 13-171 ①) — 탭 · 사이드바도 같은 판정으로 그리지 않는다
+  if (!canReadJobGrade(ctx)) notFound()
   const [{ locale }, q] = await Promise.all([props.params, props.searchParams])
   const [roles, about] = await Promise.all([listJobRoles(ctx), getCiaCriteria(ctx)])
   const canManage = canManageJobGrade(ctx)

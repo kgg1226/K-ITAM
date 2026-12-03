@@ -1,4 +1,4 @@
-import { canReadDirectory } from '@/core/domain/auth/policy'
+import { canReadDirectory, canReadJobGrade } from '@/core/domain/auth/policy'
 import type { Slot } from '@/core/slots'
 import { fields } from './visibility'
 
@@ -13,7 +13,8 @@ export const slot: Slot = {
   navs: [
     { label: '임직원', href: '/people', order: 40, icon: 'person' },
     { label: '조직도', href: '/settings/org', order: 80, icon: 'org' },
-    { label: '직무 및 보안 등급', href: '/settings/job-roles', order: 85, icon: 'job' },
+    // `job_grade` 조회가 있어야 그린다 — 화면 · api 가 같은 판정으로 404 다(03-decisions 13-171 ①)
+    { label: '직무 및 보안 등급', href: '/settings/job-roles', order: 85, icon: 'job', can: canReadJobGrade },
   ],
   jobs: [
     {

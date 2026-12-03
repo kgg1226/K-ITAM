@@ -120,6 +120,20 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
     for (const n of COST_EDIT) expect(call(n, asCtx('u', { ...ASSET_MANAGER, cost: 3 })), n).toBe(true)
   })
 
+  /** 전사 공개에서 `job_grade` 조회로 좁힌 판정(03-decisions 13-171 ①, 리뷰 R-75) — 자산 담당자 기본값(삭제)은 그대로 한다. */
+  const JOB_GRADE_READ = ['canReadJobGrade']
+
+  it('직무 및 보안 등급 조회는 job_grade 조회부터 — 아무 권한 없는 사람은 못 한다(13-171 ①)', () => {
+    for (const n of JOB_GRADE_READ) {
+      expect(call(n, am), n).toBe(true)
+      expect(call(n, asSuper('u')), n).toBe(true)
+      expect(call(n, asCtx('u', { job_grade: 1 })), n).toBe(true)
+      expect(call(n, asCtx('u', {})), n).toBe(false)
+      // 임직원 · 조직 권한은 직무 화면을 열지 않는다 — 항목이 따로다(05-questions X-2)
+      expect(call(n, asCtx('u', { directory: 3 })), n).toBe(false)
+    }
+  })
+
   it('최고 관리자 전용이던 것은 지금도 자산 담당자가 못 한다', () => {
     for (const n of SUPER_ONLY) expect(call(n, am), n).toBe(false)
     for (const n of SUPER_ONLY) expect(call(n, asSuper('u')), n).toBe(true)
@@ -129,7 +143,7 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
     const always = ['canReadClassification', 'canReadDirectory', 'canReadAsset', 'canReadSoftware', 'canReadEol', 'canReadAttachment', 'canReadInbox', 'canSendFeedback']
     const special = ['isSuperadmin', 'isIpRestricted', 'canReceive', 'canSeeField', 'canAcceptManager', 'canRequestAccount', 'isAssignableKind']
     const exported = Object.entries(policy).filter(([, v]) => typeof v === 'function').map(([k]) => k).sort()
-    expect(exported).toEqual([...WAS_ADMIN, ...COST_EDIT, ...SUPER_ONLY, ...Object.keys(ADMIN_SETTINGS), ...always, ...special].sort())
+    expect(exported).toEqual([...WAS_ADMIN, ...COST_EDIT, ...SUPER_ONLY, ...Object.keys(ADMIN_SETTINGS), ...JOB_GRADE_READ, ...always, ...special].sort())
   })
 
   it('마이그레이션이 넣는 "자산 담당자" 의 단계가 07-permissions 의 기본값과 같다', () => {

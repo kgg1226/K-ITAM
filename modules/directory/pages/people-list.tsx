@@ -6,7 +6,8 @@ import { PageHead } from '@/core/ui/page-head'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { peopleHref } from '@/core/ui/links'
 import { canManageDirectory, canMarkPersonLeft, canSeeField } from '@/core/domain/auth/policy'
-import { listJobRoles, listOrgTree, listPeople } from '../service'
+import { listOrgTree, listPeople } from '../service'
+import { listJobRoleNames } from '../reads'
 import type { OrgNodeDto, PersonStatus } from '../dto'
 import { ko } from '../locales/ko'
 import { PeopleEditor } from './people-editor'
@@ -30,7 +31,8 @@ export default async function PeopleListPage(props: {
   const current = q.status === 'CURRENT'
   const showJob = canSeeField(ctx, fields.job)
 
-  const [orgTree, roles] = await Promise.all([listOrgTree(ctx), listJobRoles(ctx)])
+  // 직무 이름만 — 직무 필터와 추가 칸의 직무 고르기는 `job_grade` 조회 없이도 쓴다(03-decisions 13-171 ①)
+  const [orgTree, roles] = await Promise.all([listOrgTree(ctx), listJobRoleNames(ctx)])
   const orgs = flat(orgTree)
   // 조직 · 직무 필터(step-U U-12k) — 목록에 있는 값만 받는다. 조직은 하위 조직까지(13-44), 직무는 직무가 보일 때만
   const orgTreeId = orgs.some((o) => o.id === q.orgId) ? q.orgId : undefined
@@ -52,7 +54,7 @@ export default async function PeopleListPage(props: {
 
       {adding && (
         <PersonNew
-          orgs={orgs} roles={roles.map((r) => ({ id: r.id, name: r.name }))}
+          orgs={orgs} roles={roles}
           closeHref={peopleHref(locale, filterNow)}
         />
       )}

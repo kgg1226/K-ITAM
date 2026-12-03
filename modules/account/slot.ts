@@ -1,5 +1,5 @@
 import type { ManagedItem, Slot } from '@/core/slots'
-import { canManageAccount, canManageJobGrade, canReadSoftware, canSeeField } from '@/core/domain/auth/policy'
+import { canManageAccount, canManageJobGrade, canReadJobGrade, canReadSoftware, canSeeField } from '@/core/domain/auth/policy'
 import { fields } from './visibility'
 
 // 층 1 — 원장을 들고 있다. classification·directory(층 0)만 참조한다.
@@ -43,7 +43,8 @@ export const slot: Slot = {
   ],
   // 직무 화면의 기본 라이선스 · 임직원 상세의 계정 · 라이선스(04-architecture, 단계 U-8)
   panels: [
-    { place: 'job.detail', order: 10, load: () => import('./pages/job-defaults') },
+    // 직무 화면 안이라 화면과 같이 `job_grade` 조회가 있어야 그린다(03-decisions 13-171 ①)
+    { place: 'job.detail', order: 10, can: canReadJobGrade, load: () => import('./pages/job-defaults') },
     // 직무 추가 칸 안의 기본 라이선스 고르기(03-decisions 13-59 · 13-93) — 고른 값은 `extra.account` 칸으로 폼에 실린다
     { place: 'job.new', order: 10, can: canManageJobGrade, load: () => import('./pages/job-new-defaults') },
     // 탭 "계정 · 라이선스 n"(03-decisions 13-22) — 건수는 보유 계정 줄 수, 조각과 같은 판정
