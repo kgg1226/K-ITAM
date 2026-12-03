@@ -117,12 +117,13 @@ test('갱신 — 곧 만료 "갱신" → 채워진 등록 화면 → 금액 고�
     await expect(lines).toHaveCount(2)
     await expect(lines.nth(0).locator('th')).toHaveText('1974')
     await expect(lines.nth(0).getByRole('link', { name: '1974' })).toHaveAttribute('href', `/ko/contracts/${prev.id}`)
-    await expect(lines.nth(0).locator('td').nth(1)).toHaveText('₩1,200,000')
+    // 금액에 주기 꼬리(13-174 ⑤, 리뷰 R-86 나) — 연간은 "/년"
+    await expect(lines.nth(0).locator('td').nth(1)).toHaveText('₩1,200,000/년')
     await expect(lines.nth(0).locator('td').nth(2)).toHaveText('—')
     await expect(lines.nth(1)).toHaveAttribute('aria-current', 'true')
     await expect(lines.nth(1).locator('th')).toHaveText('1975 이 계약')
     await expect(lines.nth(1).locator('td').nth(0)).toHaveText('1975/07/01 ~ 1976/06/30')
-    await expect(lines.nth(1).locator('td').nth(1)).toHaveText('₩1,300,000')
+    await expect(lines.nth(1).locator('td').nth(1)).toHaveText('₩1,300,000/년')
     await expect(lines.nth(1).locator('td').nth(2)).toHaveText('+8.3%')
     // 앞 계약 상세에서도 같은 두 줄 — 사슬은 어느 계약에서 보아도 같다
     await page.goto(`/ko/contracts/${prev.id}`)

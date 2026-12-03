@@ -170,6 +170,28 @@ describe('연도별 비용 — 사슬 전체, 오래된 순, 원화, 전년 대�
     expect(await readsYears(admin, y2.id)).toEqual(await listContractYears(admin, y2.id))
   })
 
+  it('월간 → 연간으로 이어지면 금액은 주기 한 번 치 그대로 · 주기가 다른 줄의 전년 대비는 null(13-174 ⑤, 리뷰 R-86 나)', async () => {
+    const sw = await software('예시 회의 도구')
+    const m1 = await contract({
+      name: '회의 월간 2025', cycle: 'MONTHLY', amount: '150000', startDate: '2025-01-01', endDate: '2025-12-31', softwareIds: [sw.id],
+    })
+    const m2 = await contract({
+      name: '회의 월간 2026', cycle: 'MONTHLY', amount: '165000', startDate: '2026-01-01', endDate: '2026-12-31',
+      softwareIds: [sw.id], previousId: m1.id,
+    })
+    const a3 = await contract({
+      name: '회의 연간 2027', cycle: 'ANNUAL', amount: '1800000', startDate: '2027-01-01', endDate: '2027-12-31',
+      softwareIds: [sw.id], previousId: m2.id,
+    })
+    const rows = await listContractYears(admin, a3.id)
+    expect(rows.map((r) => [r.year, r.cycle, r.amountKrw, r.changePct])).toEqual([
+      [2025, 'MONTHLY', '150000', null],
+      [2026, 'MONTHLY', '165000', 10],
+      // 한 달 치 165,000 과 한 해 치 1,800,000 은 견주지 않는다 — 견주면 +990.9%
+      [2027, 'ANNUAL', '1800000', null],
+    ])
+  })
+
   it('사슬이 이 계약뿐이면 한 줄 · 전년 대비 없음, 비용 조회 권한이 없으면 404', async () => {
     const sw = await software('예시 단독 도구')
     const only = await contract({ softwareIds: [sw.id] })

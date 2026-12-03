@@ -1050,6 +1050,18 @@ export function changeFromPrevious(prev: bigint | null, cur: bigint): number | n
   return Number(r) / 10
 }
 
+/**
+ * 연도별 비용 한 줄의 전년 대비 — **주기가 같은** 바로 앞 줄과만 견준다(2026-12-04, 03-decisions 13-174 ⑤). 월간 계약의 금액은 한 달 치,
+ * 연간은 한 해 치라 주기가 다르면 견줄 수 없다 — 그때 · 앞 줄이 없을 때 `null`("—"). 금액은 원화 정수(`toKrw`)다.
+ */
+export function yearChange(
+  prev: { cycle: ContractCycle; krw: bigint } | null,
+  cur: { cycle: ContractCycle; krw: bigint },
+): number | null {
+  if (prev === null || prev.cycle !== cur.cycle) return null
+  return changeFromPrevious(prev.krw, cur.krw)
+}
+
 /** 전년 대비를 화면 글자로 — `+8.3%` · `-2%` · `0%`. 없으면 "—" */
 export function changeText(pct: number | null): string {
   if (pct === null) return '—'

@@ -32,6 +32,8 @@ export default async function ContractDetailPage(props: {
   ]))
   const canWrite = canManageCost(ctx)
   const canDelete = canDeleteContract(ctx)
+  // 머리의 "갱신" 단추가 보이는가 — 연도별 비용의 빈 칸 문구도 이 단추가 있을 때만 "갱신 단추로 …" 를 잇는다(13-174 ⑥)
+  const canRenew = canWrite && renewable(contract)
 
   const accruedTotal = accruals.reduce((a, r) => a + BigInt(r.amountKrw), 0n)
   const paidTotal = payments.reduce((a, r) => a + BigInt(r.amountKrw), 0n)
@@ -60,7 +62,7 @@ export default async function ContractDetailPage(props: {
           // 해지 · 보관 · 삭제는 확인 칸을 여는 단추라 더 보기(링크)에 넣지 못한다 — 수정 옆 제자리에 둔다
           <div className="contract__tools">
             {/* 갱신이 되는 계약이면 맨 앞에 "갱신"(13-166) — 앞 계약 값을 채운 등록 화면으로 */}
-            {renewable(contract) && (
+            {canRenew && (
               <Link className="btn" href={contractRenewHref(locale, id)}>
                 {ko.renew}
               </Link>
@@ -205,13 +207,13 @@ export default async function ContractDetailPage(props: {
       </section>
 
       {/*
-        연도별 비용(03-decisions 13-166 ③) — 갱신 사슬의 계약마다 한 줄, 오래된 것이 위. 금액은 원화, 전년 대비는 바로 위 줄과 견준다.
-        사슬이 이 계약뿐이면 표 대신 한 줄. 표는 좁으면 가로로 밀리는 영역(키보드로도 밀리게 tabIndex)
+        연도별 비용(03-decisions 13-166 ③) — 갱신 사슬의 계약마다 한 줄, 오래된 것이 위. 금액은 원화에 주기 꼬리("/월" · "/년", 13-174 ⑤),
+        전년 대비는 주기가 같은 바로 위 줄과 견준다. 사슬이 이 계약뿐이면 표 대신 한 줄 — "갱신 단추로 …" 는 단추가 보일 때만(13-174 ⑥). 표는 좁으면 가로로 밀리는 영역(키보드로도 밀리게 tabIndex)
       */}
       <section className="contract__block contract__years" aria-labelledby="years-title">
         <h2 id="years-title">{ko.yearsTitle}</h2>
         {years.length <= 1 ? (
-          <p className="empty">{ko.yearsEmpty}</p>
+          <p className="empty">{canRenew ? `${ko.yearsEmpty} ${ko.yearsEmptyRenew}` : ko.yearsEmpty}</p>
         ) : (
           <div className="table-scroll" role="region" aria-labelledby="years-title" tabIndex={0}>
             <table className="contract__years-table">
@@ -234,7 +236,7 @@ export default async function ContractDetailPage(props: {
                         : <Link href={contractHref(locale, y.id)} title={y.name}>{y.year}</Link>}
                     </th>
                     <td className="nowrap">{showDate(y.startDate)} ~ {showDate(y.endDate)}</td>
-                    <td className="num">{won(y.amountKrw)}</td>
+                    <td className="num">{won(y.amountKrw)}{ko.perCycle[y.cycle]}</td>
                     <td className="num">{changeText(y.changePct)}</td>
                   </tr>
                 ))}

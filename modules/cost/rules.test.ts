@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 // 아래 "대시보드 비용" 묶음은 03-flows 13 · 05-questions U7-1 ~ U7-5 · 단계 U-7 완료 조건을 본다.
 import {
-  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, coveredAt, coversMonth, foreignAt, lastDayOf, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel,
+  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, coveredAt, coversMonth, foreignAt, lastDayOf, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
 } from './rules'
 import { ko } from './locales/ko'
 import { showDate } from '@/core/ui/date'
@@ -939,5 +939,18 @@ describe('갱신 사슬 · 연도별 비용(R-72)', () => {
     expect(changeText(0)).toBe('0%')
     expect(changeText(8.3)).toBe('+8.3%')
     expect(changeText(-7.7)).toBe('-7.7%')
+  })
+
+  it('전년 대비는 주기가 같은 바로 앞 줄과만 — 주기가 다르면 "—"(13-174 ⑤, 리뷰 R-86 나)', () => {
+    // 월간 ₩150,000(한 달 치) 뒤의 연간 ₩2,400,000(한 해 치) — 견주면 +1,500% 가 되지만 견줄 수 없는 두 금액이다
+    expect(yearChange({ cycle: 'MONTHLY', krw: 150_000n }, { cycle: 'ANNUAL', krw: 2_400_000n })).toBeNull()
+    expect(changeText(yearChange({ cycle: 'MONTHLY', krw: 150_000n }, { cycle: 'ANNUAL', krw: 2_400_000n }))).toBe('—')
+    expect(yearChange({ cycle: 'ANNUAL', krw: 2_400_000n }, { cycle: 'ONETIME', krw: 500_000n })).toBeNull()
+    // 같은 주기면 지금과 같다
+    expect(yearChange({ cycle: 'ANNUAL', krw: 2_400_000n }, { cycle: 'ANNUAL', krw: 2_600_000n })).toBe(8.3)
+    expect(yearChange({ cycle: 'MONTHLY', krw: 150_000n }, { cycle: 'MONTHLY', krw: 150_000n })).toBe(0)
+    // 앞 줄이 없거나 앞 줄 금액이 0 이면 "—"
+    expect(yearChange(null, { cycle: 'ANNUAL', krw: 2_400_000n })).toBeNull()
+    expect(yearChange({ cycle: 'ANNUAL', krw: 0n }, { cycle: 'ANNUAL', krw: 2_400_000n })).toBeNull()
   })
 })

@@ -227,9 +227,13 @@ export const ko = {
   previousLoop: '그 계약은 이 계약 뒤에 이어진 계약이라 이전 계약으로 고를 수 없습니다.',
   renewalOtherTarget: '이 계약에 이어진 다음 계약과 대상이 하나도 겹치지 않게 됩니다. 대상을 하나 이상 남기십시오.',
   yearsTitle: '연도별 비용',
-  yearsCaption: '갱신으로 이어진 계약 — 오래된 것이 위. 금액은 원화, 전년 대비는 바로 위 줄과 견줍니다.',
+  yearsCaption: '갱신으로 이어진 계약 — 오래된 것이 위. 금액은 원화, 전년 대비는 주기가 같은 바로 위 줄과 견줍니다.',
   yearCols: { year: '시작 연도', period: '기간', amount: '금액(원화)', change: '전년 대비' },
-  yearsEmpty: '이어진 계약이 없습니다. 갱신 단추로 다음 계약을 만들면 연도별로 쌓입니다.',
+  // 빈 칸 문구는 읽는 사람이 할 수 있는 일만 말한다(13-174 ⑥) — 뒷 문장은 그 계약에 "갱신" 단추가 보일 때만
+  yearsEmpty: '이어진 계약이 없습니다.',
+  yearsEmptyRenew: '갱신 단추로 다음 계약을 만들면 연도별로 쌓입니다.',
+  // 연도별 비용 금액의 주기 꼬리(13-174 ⑤) — 월간 금액은 한 달 치, 연간은 한 해 치. 일회성은 붙이지 않는다
+  perCycle: { ANNUAL: '/년', MONTHLY: '/월', ONETIME: '' } as Record<string, string>,
   yearThis: '이 계약',
   fxLegend: '환율',
   fxAutoLabel: '고시 환율 자동 적용',
