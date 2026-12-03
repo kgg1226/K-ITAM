@@ -4,7 +4,7 @@ import { JOB_DEFAULT_MAX_ITEMS, parseJobDefaultItems } from './rules'
 import { ko } from './locales/ko'
 import {
   CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, accountPool, assignChoicesOf, filterSoftwareAccounts,
-  livePicks, outsideJobRoles, pickAccountChip, pickByJobRole, planBody,
+  leaveAccountsOf, leaveSharedOf, livePicks, outsideJobRoles, pickAccountChip, pickByJobRole, planBody,
 } from './rules'
 
 type P = Parameters<typeof assignChoicesOf>[0][number]
@@ -261,5 +261,24 @@ describe('직무 추가 칸이 보낸 기본 라이선스의 모양(03-decisions
     const many = Array.from({ length: JOB_DEFAULT_MAX_ITEMS + 1 }, () => ({ softwareId: A, planId: null }))
     expect(parseJobDefaultItems(many)).toBeNull()
     expect(parseJobDefaultItems(many.slice(1))).toHaveLength(JOB_DEFAULT_MAX_ITEMS)
+  })
+})
+
+describe('퇴사 정리 상자의 해제할 계정 · 맡은 공용 계정(03-decisions 13-161 · 리뷰 R-68)', () => {
+  const rows = [
+    { id: 'active', isShared: false, status: 'ACTIVE' as const },
+    { id: 'suspended', isShared: false, status: 'SUSPENDED' as const },
+    { id: 'released', isShared: false, status: 'RELEASED' as const },
+    { id: 'shared', isShared: true, status: 'ACTIVE' as const },
+    { id: 'shared-off', isShared: true, status: 'SUSPENDED' as const },
+    { id: 'shared-released', isShared: true, status: 'RELEASED' as const },
+  ]
+
+  it('해제할 계정 — 해제된 계정은 빠지고 비활성(정지) 계정은 든다. 공용 계정은 사용자가 없어 빠진다', () => {
+    expect(leaveAccountsOf(rows).map((r) => r.id)).toEqual(['active', 'suspended'])
+  })
+
+  it('맡은 공용 계정 — 해제 전 공용 계정만(비활성 포함)', () => {
+    expect(leaveSharedOf(rows).map((r) => r.id)).toEqual(['shared', 'shared-off'])
   })
 })

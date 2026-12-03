@@ -179,6 +179,18 @@ export type AttachmentDto = {
 export type PersonAssetDto = { id: string; assetNo: string; name: string; assignedOn: string | null }
 
 /**
+ * 퇴사 정리 상자의 "회수할 자산" 한 줄(03-decisions 13-161 · 리뷰 R-68) — 그리는 칸만. `send` 는 "회수 접수" 가 보낼 동작이고,
+ * 그 자산을 회수할 권한(`asset` 수정 또는 그 자산의 관리 책임자)이 없으면 없다 — 단추 없이 줄만 그린다.
+ */
+export type LeaveAssetDto = {
+  id: string
+  assetNo: string
+  name: string
+  opStatus: 'IN_USE' | 'REPAIR'
+  send?: { action: 'RETURN' } | { action: 'REPAIR_OUT'; repairTo: 'WIPE_REQUIRED' }
+}
+
+/**
  * 분류 상세의 "이 분류의 자산"(조각 `class.detail`, screens "분류 관리", 03-decisions 13-45). 그 분류와 하위 분류에 붙은 자산 가운데
  * 폐기를 뺀 **최근 등록 10건**. 사용자 이름은 자산 목록과 같은 공개 범위다(`holderName` 이 없으면 숨김).
  */

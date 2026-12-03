@@ -15,6 +15,17 @@ const ALLOWED: Record<OpStatus, OpStatus[]> = {
   DISPOSED: [],
 }
 
+/**
+ * 사용자의 퇴사를 막는 운영 상태 — 사용 중 · 수리 중(03-decisions 13-155). 회수 접수한 자산(초기화 필요)은 받은 기기라 세지 않는다.
+ * 퇴사 처리(directory)의 막는 셈과 퇴사 정리 상자의 "회수할 자산"(lifecycle, 리뷰 R-68)이 이 목록 하나를 쓴다 — 두 곳에 적으면
+ * 상자가 비었는데 퇴사가 막히거나 그 반대가 된다.
+ */
+export const LEAVE_BLOCKING_STATUSES = ['IN_USE', 'REPAIR'] as const satisfies readonly OpStatus[]
+
+export function blocksLeave(status: OpStatus): boolean {
+  return (LEAVE_BLOCKING_STATUSES as readonly OpStatus[]).includes(status)
+}
+
 export function canTransition(from: OpStatus, to: OpStatus): boolean {
   return ALLOWED[from].includes(to)
 }

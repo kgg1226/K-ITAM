@@ -11,7 +11,7 @@ import { keepEditOpen, regradeOutcome, REVERT_REASON_MAX } from '../rules'
 type Opt = { id: string; name: string; depth?: number }
 
 /** 머리의 주 버튼 · 더 보기가 여는 칸(주소 `?edit=1` · `?do=`). 서버 화면이 고른 것 하나만 그린다. */
-export type PersonActionKind = 'edit' | 'on-leave' | 'active' | 'left' | 'revert' | 'dispose'
+export type PersonActionKind = 'edit' | 'on-leave' | 'active' | 'leave' | 'revert' | 'dispose'
 
 async function call(url: string, method: string, body?: unknown): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; message: string }> {
   const res = await fetch(url, {
@@ -79,7 +79,7 @@ export function RegradeLine({ personId, count }: { personId: string; count: numb
  * 저장하면 칸을 닫고 머리로 돌아간다(`base`). 직무 변경으로 자산 등급이 바뀌었거나 건너뛴 자산이 남았으면 건수 · "남은 건 이어 갱신" 줄을
  * 남긴 채 칸을 둔다(13-158). 상세를 열 때 이미 남은 건이 있으면 그 수(`pending`)를 받아 같은 줄을 처음부터 보인다.
  */
-export function PersonAction({ kind, person, orgs, roles, base, pending: pendingAtOpen = 0 }: {
+export function PersonAction({ kind, person, orgs, roles, base, pending: pendingAtOpen = 0, blocking = 0 }: {
   kind: PersonActionKind
   person: PersonDetailDto
   orgs: Opt[]
@@ -88,6 +88,11 @@ export function PersonAction({ kind, person, orgs, roles, base, pending: pending
   base: string
   /** 정보 수정 칸 — 상세를 열 때 이미 남은 이어 갱신 건수(수정 권한이 있을 때만 서버가 센다, 13-158) */
   pending?: number
+  /**
+   * 퇴사 칸 — 퇴사를 막는 자산 수(사용 중 · 수리 중, 13-155). 0 이 아니면 "퇴사 확정" 을 끄고 까닭을 단추 아래에 둔다(13-161 · 리뷰 R-68).
+   * 정리 상자에서 하나 처리하면 서버가 다시 센 값으로 다시 그린다. 서버는 퇴사 처리 때 같은 셈을 다시 한다
+   */
+  blocking?: number
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -162,9 +167,12 @@ export function PersonAction({ kind, person, orgs, roles, base, pending: pending
 
   const title = {
     edit: ko.personEditTitle, 'on-leave': ko.personToLeave, active: ko.personToActive,
-    left: ko.markLeft, revert: ko.revertLeft, dispose: ko.dispose,
+    leave: ko.markLeft, revert: ko.revertLeft, dispose: ko.dispose,
   }[kind]
-  const danger = kind === 'left' || kind === 'dispose'
+  const danger = kind === 'leave' || kind === 'dispose'
+  // 회수 접수하지 않은 자산이 남으면 "퇴사 확정" 을 끈다 — `aria-disabled` 로 두어 단추에 닿을 수 있고 까닭(`aria-describedby`)을 읽는다
+  // (Modern Web Guidance `accessibility` — `disabled` 는 초점 순서에서 빠진다). 누름은 아래에서 막는다
+  const leaveBlocked = blocking > 0
 
   return (
     <section className={`side-card person-action${danger ? ' is-danger' : ''}`} aria-labelledby="person-action-title">
@@ -228,7 +236,7 @@ export function PersonAction({ kind, person, orgs, roles, base, pending: pending
         </>
       )}
 
-      {kind === 'left' && (
+      {kind === 'leave' && (
         <>
           <p className="person-action__warn">{ko.leftWarn}</p>
           <div>
@@ -238,10 +246,15 @@ export function PersonAction({ kind, person, orgs, roles, base, pending: pending
           {error && <p className="people__error" role="alert">{error}</p>}
           <div className="side-card__actions">
             <Link className="btn" href={base} scroll={false}>{ko.cancel}</Link>
-            <button type="button" className="btn btn--danger" disabled={busy || !retainUntil} onClick={() => status('LEFT')}>
-              {ko.markLeft}
+            <button
+              type="button" className="btn btn--danger" disabled={busy || !retainUntil}
+              aria-disabled={leaveBlocked || undefined} aria-describedby={leaveBlocked ? 'person-leave-blocked' : undefined}
+              onClick={() => { if (!leaveBlocked) void status('LEFT') }}
+            >
+              {ko.leaveConfirm}
             </button>
           </div>
+          {leaveBlocked && <p id="person-leave-blocked" className="person-action__hint">{ko.leaveBlocked}</p>}
         </>
       )}
 

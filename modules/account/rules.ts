@@ -1,7 +1,7 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
 // 직무로 사람을 고르는 규칙이 여기 있다 — DB 없이 돌려 확인할 수 있어야 한다.
 import type { PersonDto } from '@/modules/directory/reads'
-import type { AccountPickDto, AssignChoicesDto, JobRolePickDto } from './dto'
+import type { AccountPickDto, AccountStatus, AssignChoicesDto, JobRolePickDto } from './dto'
 
 /**
  * 할당 묶음이 고를 수 있는 것을 만든다. **직무를 그룹으로 쓴다** — 새 표 없이(04-usage-feedback 17).
@@ -207,4 +207,17 @@ export function parseJobDefaultItems(value: unknown): JobDefaultItem[] | null {
     out.push({ softwareId, planId: typeof planId === 'string' ? planId : null })
   }
   return out
+}
+
+/**
+ * 퇴사 정리 상자의 "해제할 계정"(03-decisions 13-161 · 리뷰 R-68, 03-flows 10 "퇴사와 계정 회수") — 그 사람이 사용자인 **해제 전** 계정.
+ * 비활성(`SUSPENDED`)도 든다 — 비활성은 해제가 아니다(SaaS 쪽에 계정이 남는다). 공용 계정은 사용자가 없어 빠진다(맡은 것의 몫).
+ */
+export function leaveAccountsOf<T extends { isShared: boolean; status: AccountStatus }>(rows: readonly T[]): T[] {
+  return rows.filter((r) => !r.isShared && r.status !== 'RELEASED')
+}
+
+/** 퇴사 정리 상자의 "맡은 것" 가운데 공용 계정 — 책임자로 맡은 해제 전 공용 계정(해제된 계정은 맡을 일이 없다, `listManagedShared` 와 같다) */
+export function leaveSharedOf<T extends { isShared: boolean; status: AccountStatus }>(rows: readonly T[]): T[] {
+  return rows.filter((r) => r.isShared && r.status !== 'RELEASED')
 }

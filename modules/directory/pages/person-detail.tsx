@@ -6,7 +6,7 @@ import { GradeTag } from '@/core/ui/grade-tag'
 import type { MoreItem } from '@/core/ui/more-menu'
 import { PageHead } from '@/core/ui/page-head'
 import { Panels, PanelTabs } from '@/core/ui/panels'
-import { getPendingHolderRegrade, getPersonDetail, listJobRoles, listOrgTree } from '../service'
+import { countLeaveBlockingAssets, getPendingHolderRegrade, getPersonDetail, listJobRoles, listOrgTree } from '../service'
 import type { OrgNodeDto, PersonDetailDto } from '../dto'
 import { ko } from '../locales/ko'
 import { PersonAction, RegradeLine, type PersonActionKind } from './person-action'
@@ -17,7 +17,7 @@ import { managedByOf } from '@/core/slots'
 /** 관리 책임자 자산 목록의 상태 — 폐기를 뺀 넷(맡은 자산 수가 폐기를 빼고 세므로 목록 건수를 맞춘다) */
 const MANAGED_ASSET_STATUSES = ['IN_USE', 'IN_STOCK', 'WIPE_REQUIRED', 'REPAIR'] as const
 
-const KINDS: PersonActionKind[] = ['on-leave', 'active', 'left', 'revert', 'dispose']
+const KINDS: PersonActionKind[] = ['on-leave', 'active', 'leave', 'revert', 'dispose']
 
 function flatOrgs(nodes: OrgNodeDto[], depth = 0): { id: string; name: string; depth: number }[] {
   return nodes.flatMap((n) => [{ id: n.id, name: n.name, depth }, ...flatOrgs(n.children, depth + 1)])
@@ -34,7 +34,8 @@ function moreOf(p: PersonDetailDto, base: string, canManage: boolean, canLeft: b
     if (canManage) out.push(p.status === 'ACTIVE'
       ? { label: ko.personToLeave, href: `${base}?do=on-leave` }
       : { label: ko.personToActive, href: `${base}?do=active` })
-    if (canLeft) out.push({ label: ko.markLeft, href: `${base}?do=left`, danger: true })
+    // 퇴사 처리는 정리 상자가 있는 칸(`?do=leave`, 03-decisions 13-161 · 리뷰 R-68) — 임직원 목록 줄의 "퇴사 처리" 도 여기로 온다
+    if (canLeft) out.push({ label: ko.markLeft, href: `${base}?do=leave`, danger: true })
   } else if (canLeft && !p.disposed) {
     out.push({ label: ko.revertLeft, href: `${base}?do=revert` })
     if (p.disposable) out.push({ label: ko.dispose, href: `${base}?do=dispose`, danger: true })
@@ -77,6 +78,8 @@ export default async function PersonDetailPage(props: {
   const kind = openKind(q, p, canManage, more)
   // 끊긴 사람 등급 갱신의 남은 수(03-decisions 13-158) — 이어 갱신할 수 있는 사람(`directory` 수정)에게만 센다
   const pending = canManage ? (await getPendingHolderRegrade(ctx, p.id)).affected : 0
+  // 퇴사 칸의 "퇴사 확정" 을 켤지 — 퇴사를 막는 자산 수(13-155 · 13-161). 칸을 열 때만 센다(`leave` 는 퇴사 처리 권한이 있을 때만 열린다)
+  const blocking = kind === 'leave' ? await countLeaveBlockingAssets(ctx, p.id) : 0
   // 정보 수정 칸의 고르기 목록 — 칸을 열 때만 읽는다. 직무가 보이지 않으면 직무 목록도 싣지 않는다
   const [orgs, roles] = kind === 'edit'
     ? await Promise.all([
@@ -136,7 +139,21 @@ export default async function PersonDetailPage(props: {
 
       {/* 남은 건 이어 갱신 — 정보 수정 칸이 열려 있으면 그 안에, 아니면 머리 아래에(13-158, 03-flows 166) */}
       {kind !== 'edit' && showRegradeLine(canManage, pending) && <RegradeLine personId={p.id} count={pending} />}
-      {kind && <PersonAction key={kind} kind={kind} person={p} orgs={orgs} roles={roles} base={base} pending={kind === 'edit' ? pending : 0} />}
+      {/*
+        퇴사 정리 상자(screens "임직원 상세", 03-decisions 13-161 · 리뷰 R-68) — 퇴사 칸 위. 회수할 자산 · 해제할 계정 · 맡은 것은 위 층의 것이라
+        이 화면(층 0)은 자리(`person.leave`)만 두고 조각이 그린다(04-architecture "임직원 상세"). 줄의 단추는 그 모듈의 api 를 그대로 부르고
+        처리하면 다시 그린다. 모두 비면 "정리할 것이 없습니다." 한 줄 — 상자 제목은 처리 뒤 초점이 돌아올 자리다(`tabIndex=-1`)
+      */}
+      {kind === 'leave' && (
+        <section className="offboard" aria-labelledby="offboard-title" data-focus-region>
+          <h2 id="offboard-title" className="offboard__title" tabIndex={-1} data-focus-title>{ko.offboardTitle}</h2>
+          <Panels ctx={ctx} place="person.leave" locale={locale} subjectId={p.id} empty={ko.offboardEmpty} />
+        </section>
+      )}
+      {kind && (
+        <PersonAction key={kind} kind={kind} person={p} orgs={orgs} roles={roles} base={base}
+          pending={kind === 'edit' ? pending : 0} blocking={blocking} />
+      )}
 
       {/* 보유 자산 · 계정 · 라이선스는 건수 붙은 탭(03-decisions 13-22) — 고른 탭의 조각만 그린다(`?tab=`) */}
       <div className="person__panels">

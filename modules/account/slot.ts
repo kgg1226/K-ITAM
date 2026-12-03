@@ -54,6 +54,8 @@ export const slot: Slot = {
         count: async ({ ctx, subjectId }) => (subjectId ? (await import('./service')).countPersonLicenses(ctx, subjectId) : null),
       },
     },
+    // 퇴사 정리 상자의 해제할 계정 · 맡은 것(03-decisions 13-161 · 리뷰 R-68) — 회수할 자산(lifecycle, 10) 다음. 임직원 화면(층 0)은 자리만 둔다
+    { place: 'person.leave', order: 20, load: () => import('./pages/leave-accounts') },
   ],
   // 직무를 만든 같은 트랜잭션에서 기본 라이선스를 쓴다(04-architecture `onCreate`, 03-decisions 13-93). service 를 정적으로 들이지 않는다
   onCreate: { job_role: async () => (await import('./hooks')).onJobRoleCreate },
