@@ -156,7 +156,9 @@ describe('원장 사용자 — 최고 관리자만(13-110)', () => {
     // 파기는 같은 이메일의 로그인 계정도 가린다 — 원장 사용자 줄은 그 계정이 이어진 임직원(user.personId)의 직책을 읽는다
     await prisma.user.create({ data: { id: `${tag}-gone`, name: '최퇴사', email: 'gone@example.com', role: 'USER', personId: p.id } })
     const version = async () => (await prisma.person.findUniqueOrThrow({ where: { id: p.id } })).version
-    await changePersonStatus(su, { id: p.id, version: await version(), status: 'LEFT', retainUntil: '2020-01-01' })
+    // 지난 파기 예정일은 퇴사 처리가 받지 않는다(13-172 ②) — 퇴사한 뒤 보유기간이 지난 것으로 날을 당긴다
+    await changePersonStatus(su, { id: p.id, version: await version(), status: 'LEFT' })
+    await prisma.person.update({ where: { id: p.id }, data: { retainUntil: new Date('2020-01-01T00:00:00Z') } })
     expect((await file(su, 'users', '원장 사용자.csv')).rows.find((r) => r['로그인 계정'] === 'gone@example.com')?.['직책']).toBe('팀장')
 
     await disposePerson(su, { id: p.id, version: await version() })

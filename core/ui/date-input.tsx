@@ -17,6 +17,10 @@ import { common } from '@/core/locales/ko'
  *   않는다 — 감싼 label 의 글자에 단추 이름이 섞여 칸 이름이 길어진다(`for` 로 잇는다).
  * - `value` · `onChange` 는 ISO(`2026-11-25`, 달은 `2026-11`)다. 비우면 `''`. API 로 보내는 값은 그대로 ISO 다.
  * - 읽을 수 없는 글자면 `onChange` 를 부르지 않고 칸을 틀림으로 표시한다(`setCustomValidity` — 저장을 막는다).
+ * - `min`(ISO)을 주면 **그보다 이른 날을 받지 않는다** — 달력은 그 날 앞을 고를 수 없고(숨은 날짜 칸의 `min`), 글자로 친 이른 날은
+ *   읽을 수 없는 글자와 같이 `onChange` 를 부르지 않고 칸을 틀림으로 둔다. 틀림 문장은 `minMessage` 다(없으면 날짜 틀림 문장).
+ *   서버도 같은 규칙으로 다시 막는다 — 칸의 제약은 사용성일 뿐이다(Modern Web Guidance `forms` "Security vs UX").
+ *   틀림을 보조 기술에 알리는 `aria-invalid` 는 칸을 벗어날 때 켜고, 고쳐지면 바로 끈다 — 치는 동안 매 글자마다 틀렸다고 하지 않는다.
  * - GET 거르기 폼처럼 상태 없이 쓰려면 `name` 만 준다 — ISO 값을 숨은 칸으로 보낸다. 달력에서 고르면 **곧바로 거른다**(03-decisions S-1
  *   "고르면 곧바로") — 숨은 ISO 칸을 먼저 고쳐 둔 뒤 변경이 폼(`AutoFilter`)으로 올라간다.
  * - 글자로 친 날짜는 Enter 로 거른다(screens "목록 거르기"). `commitOnLeave` 를 주면 **칸을 벗어날 때**(값이 바뀌었으면 — 브라우저의
@@ -24,7 +28,7 @@ import { common } from '@/core/locales/ko'
  *   보내지 않는다.
  */
 export function DateInput({
-  id, name, value, defaultValue, onChange, month = false, required, disabled, commitOnLeave = false,
+  id, name, value, defaultValue, onChange, month = false, required, disabled, commitOnLeave = false, min, minMessage, placeholder,
   'aria-describedby': describedBy, 'aria-label': label,
 }: {
   id?: string
@@ -37,6 +41,12 @@ export function DateInput({
   disabled?: boolean
   /** 거르기 폼에서 Enter 없이 칸을 벗어날 때 거른다(`AutoFilter` 가 `data-commit` 칸의 `change` 를 받아 보낸다) */
   commitOnLeave?: boolean
+  /** 가장 이른 날(ISO). 이보다 이른 날은 받지 않는다 — 달력에서 고를 수 없고, 글자로 치면 칸이 틀림이 된다 */
+  min?: string
+  /** `min` 보다 이른 날을 쳤을 때의 틀림 문장 — 서버가 같은 경우에 내는 문장과 맞춘다 */
+  minMessage?: string
+  /** 칸이 빌 때의 자리 글. 주지 않으면 꼴 예시("예: 2026/11/25"). 값을 채워 여는 칸은 `''` 로 지운다(퇴사 칸 파기 예정일, R-79) */
+  placeholder?: string
   'aria-describedby'?: string
   'aria-label'?: string
 }) {
@@ -51,6 +61,9 @@ export function DateInput({
     setText(shown(value))
     setIso(value)
   }
+  // 칸을 벗어날 때 본 틀림 — `aria-invalid`. 고쳐지면 치는 중에도 끈다. 손대지 않고 지나간 칸은 틀렸다고 하지 않는다(`:user-invalid` 와 같은 때)
+  const [shownInvalid, setShownInvalid] = useState(false)
+  const edited = useRef(false)
   const textRef = useRef<HTMLInputElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   const hidden = useRef<HTMLInputElement>(null)
@@ -61,11 +74,21 @@ export function DateInput({
     if (own) setField(own)
   }, [])
 
+  /** 받을 수 있는 날이면 ISO(비우면 `''`), 읽을 수 없거나 `min` 보다 이르면 null. 틀림 문장도 함께 */
+  function judge(t: string): { next: string | null; message: string } {
+    const next = parseDateInput(t, { month })
+    if (next === null) return { next, message: month ? common.dateMonthInvalid : common.dateInvalid }
+    if (next && min && next < min) return { next: null, message: minMessage ?? common.dateInvalid }
+    return { next, message: '' }
+  }
+
   function change(e: React.ChangeEvent<HTMLInputElement>) {
     const t = e.target.value
     setText(t)
-    const next = parseDateInput(t, { month })
-    e.target.setCustomValidity(next === null ? (month ? common.dateMonthInvalid : common.dateInvalid) : '')
+    edited.current = true
+    const { next, message } = judge(t)
+    e.target.setCustomValidity(message)
+    if (!message) setShownInvalid(false)
     if (next === null) return
     setIso(next)
     onChange?.(next)
@@ -86,10 +109,12 @@ export function DateInput({
   /** 달력에서 고른 날 — 글자 칸에 `2026/11/25` 로 적고 ISO 를 넘긴다. 지운 것(빈 값)은 받지 않는다 — 지우기는 글자 칸에서 */
   function picked(e: React.ChangeEvent<HTMLInputElement>) {
     const next = e.target.value
-    if (!next) return
+    // 지운 것 · 가장 이른 날보다 앞(숨은 칸의 `min` 이 막지만 브라우저가 받아 둔 값)은 받지 않는다
+    if (!next || (min && next < min)) return
     // GET 폼은 이 변경이 폼으로 올라가자마자 보낸다 — 숨은 ISO 칸을 먼저(동기로) 고친다
     if (hidden.current) hidden.current.value = next
     textRef.current?.setCustomValidity('')
+    setShownInvalid(false)
     setText(shown(next))
     setIso(next)
     onChange?.(next)
@@ -104,12 +129,17 @@ export function DateInput({
         inputMode="numeric"
         autoComplete="off"
         className="date-input num"
-        placeholder={month ? common.dateMonthPlaceholder : common.datePlaceholder}
+        placeholder={placeholder ?? (month ? common.dateMonthPlaceholder : common.datePlaceholder)}
         value={text}
         onChange={change}
-        onBlur={() => { if (iso && parseDateInput(text, { month }) !== null) setText(shown(iso)) }}
+        onBlur={(e) => {
+          // 받은 값이면 꼴을 맞춘다(20271203 → 2027/12/03). 이른 날 · 읽을 수 없는 글자는 친 그대로 둔다 — 앞 값으로 덮으면 친 것이 말없이 사라진다
+          if (iso && judge(text).next !== null) setText(shown(iso))
+          if (edited.current) setShownInvalid(!e.currentTarget.validity.valid)
+        }}
         required={required}
         disabled={disabled}
+        aria-invalid={shownInvalid || undefined}
         aria-describedby={describedBy}
         aria-label={label}
         data-commit={commitOnLeave ? '' : undefined}
@@ -125,7 +155,7 @@ export function DateInput({
       */}
       <input
         ref={picker} type={month ? 'month' : 'date'} className="date-field__native" tabIndex={-1} aria-hidden="true"
-        onChange={picked} disabled={disabled}
+        min={min} onChange={picked} disabled={disabled}
         style={{
           position: 'absolute', left: 0, bottom: 0, width: '100%', height: 1, margin: 0, padding: 0, border: 0,
           opacity: 0, pointerEvents: 'none',

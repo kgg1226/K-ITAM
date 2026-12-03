@@ -4,9 +4,10 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { DateInput } from '@/core/ui/date-input'
+import { kstToday } from '@/core/domain/day'
 import type { PersonDetailDto } from '../dto'
 import { ko } from '../locales/ko'
-import { keepEditOpen, regradeOutcome, REVERT_REASON_MAX } from '../rules'
+import { defaultRetainUntil, earliestRetainDay, keepEditOpen, regradeOutcome, REVERT_REASON_MAX } from '../rules'
 
 type Opt = { id: string; name: string; depth?: number }
 
@@ -103,7 +104,9 @@ export function PersonAction({ kind, person, orgs, roles, base, pending: pending
   const [personTitle, setPersonTitle] = useState(person.title ?? '')
   const [roleId, setRoleId] = useState(person.job?.id ?? '')
   const [confirmRole, setConfirmRole] = useState<number | null>(null)
-  const [retainUntil, setRetainUntil] = useState('')
+  // 퇴사 칸은 파기 예정일을 오늘(한국 날짜) + 보유기간으로 채워 연다 — 서버 기본값과 같은 함수 · 같은 값(03-decisions 13-172 ②)
+  const [today] = useState(() => kstToday())
+  const [retainUntil, setRetainUntil] = useState(() => defaultRetainUntil(today))
   const [reason, setReason] = useState('')
   // 남은 이어 갱신 건수 · 저장 횟수 — 저장할 때마다 줄을 새로 그려 새 건수로 시작한다
   const [pending, setPending] = useState(pendingAtOpen)
@@ -156,9 +159,25 @@ export function PersonAction({ kind, person, orgs, roles, base, pending: pending
 
   async function status(to: 'ACTIVE' | 'ON_LEAVE' | 'LEFT') {
     const out = await run(`/api/directory/people/${person.id}`, 'PATCH', {
-      version: person.version, status: to, ...(to === 'LEFT' ? { retainUntil } : {}),
+      // 칸을 비우면 보내지 않는다 — 서버가 같은 기본값(오늘 + 보유기간)을 정한다
+      version: person.version, status: to, ...(to === 'LEFT' && retainUntil ? { retainUntil } : {}),
     })
     if (out) done()
+  }
+
+  /**
+   * 퇴사 확정. 날짜 칸이 받지 않은 글자(내일보다 이른 날 · 읽을 수 없는 날)가 남아 있으면 보내지 않고 그 칸의 문장을 단추 위에 보인 뒤
+   * 칸으로 초점을 옮긴다 — 칸이 받은 앞 값을 대신 보내지 않는다. 서버도 같은 규칙으로 400 을 낸다(Modern Web Guidance `forms`)
+   */
+  function leave() {
+    if (leaveBlocked) return
+    const field = document.getElementById('person-retain') as HTMLInputElement | null
+    if (field && !field.checkValidity()) {
+      setError(field.validationMessage)
+      field.focus()
+      return
+    }
+    void status('LEFT')
   }
 
   async function post(path: string, body: Record<string, unknown>) {
@@ -241,15 +260,20 @@ export function PersonAction({ kind, person, orgs, roles, base, pending: pending
           <p className="person-action__warn">{ko.leftWarn}</p>
           <div>
             <label htmlFor="person-retain">{ko.retainLabel}</label>
-            <DateInput id="person-retain" value={retainUntil} onChange={setRetainUntil} />
+            <DateInput
+              id="person-retain" value={retainUntil} onChange={(v) => { setRetainUntil(v); setError('') }}
+              min={earliestRetainDay(today)} minMessage={ko.retainTooEarly} placeholder=""
+              aria-describedby={error ? 'person-leave-error' : undefined}
+            />
           </div>
-          {error && <p className="people__error" role="alert">{error}</p>}
+          {error && <p id="person-leave-error" className="people__error" role="alert">{error}</p>}
           <div className="side-card__actions">
             <Link className="btn" href={base} scroll={false}>{ko.cancel}</Link>
+            {/* 칸이 비어도 누를 수 있다 — 서버 기본값. 단추를 꺼서 날짜를 막지 않는다(틀린 날은 누른 뒤 문장으로 알린다) */}
             <button
-              type="button" className="btn btn--danger" disabled={busy || !retainUntil}
+              type="button" className="btn btn--danger" disabled={busy}
               aria-disabled={leaveBlocked || undefined} aria-describedby={leaveBlocked ? 'person-leave-blocked' : undefined}
-              onClick={() => { if (!leaveBlocked) void status('LEFT') }}
+              onClick={leave}
             >
               {ko.leaveConfirm}
             </button>

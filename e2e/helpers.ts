@@ -1,4 +1,6 @@
 import { expect, type Page } from '@playwright/test'
+import { PrismaPg } from '@prisma/adapter-pg'
+import { PrismaClient } from '@prisma/client'
 
 /**
  * **비밀번호를 코드에 적지 않는다.** `.env` 의 값을 읽고 없으면 멈춘다 —
@@ -200,3 +202,38 @@ export async function ensureSeatFixture(page: Page): Promise<string> {
   }
   return detail
 }
+
+/**
+ * 시험이 만든 퇴사자 한 사람의 파기 예정일을 **지난 날로 당긴다** — 보유기간이 지난 퇴사자(파기 대상)를 만드는 길이 이것뿐이다.
+ * 화면 · api 는 내일보다 이른 파기 예정일을 받지 않으므로(03-decisions 13-172 ②, 리뷰 R-79) 보유기간이 지난 사람은 날이 흘러야만
+ * 생긴다. e2e 한 회차 안에서는 DB 의 그 칸 하나만 바꾼다 — 서버와 같은 `.env` 의 `DATABASE_URL` 을 쓴다.
+ * 퇴사(`LEFT`) 상태인 그 사람 한 줄이 아니면 멈춘다(다른 줄 · 재직자를 건드리지 않는다).
+ */
+export async function backdateRetain(personId: string, day = '2020-01-01') {
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: must('DATABASE_URL') }) })
+  try {
+    const { count } = await db.person.updateMany({
+      where: { id: personId, status: 'LEFT' },
+      data: { retainUntil: new Date(`${day}T00:00:00Z`) },
+    })
+    expect(count, '보유기간을 당길 퇴사자 한 사람').toBe(1)
+  } finally {
+    await db.$disconnect()
+  }
+}
+
+/**
+ * 오늘(한국 날짜)에서 `months` 개월 · `days` 일 뒤를 ISO(`2026-12-03`)로 — 서버 · 화면 코드와 **따로** 셈한 시험의 기댓값.
+ * 달을 더한 날이 그 달에 없으면 그 달의 마지막 날이다(1월 31일 + 1개월 = 2월 28일).
+ */
+export function kstDay({ months = 0, days = 0 }: { months?: number; days?: number } = {}): string {
+  const now = new Date(Date.now() + 9 * 3_600_000)
+  const y = now.getUTCFullYear()
+  const m = now.getUTCMonth() + months
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate()
+  const at = Date.UTC(y, m, Math.min(now.getUTCDate(), last)) + days * 86_400_000
+  return new Date(at).toISOString().slice(0, 10)
+}
+
+/** ISO 날짜(`2026-12-03`)를 날짜 칸에 보이는 꼴(`2026/12/03`)로 */
+export const shownDay = (iso: string) => iso.replaceAll('-', '/')

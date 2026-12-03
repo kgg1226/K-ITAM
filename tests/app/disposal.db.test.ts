@@ -2,6 +2,7 @@
 // 03-flows 18 · 19. DB 를 쓰는 테스트다.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
+import { dayToDate, kstToday } from '@/core/domain/day'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Forbidden, Invalid } from '@/core/domain/errors'
@@ -48,8 +49,18 @@ async function person(name: string, email: string) {
   return createPerson(op, { email, name, orgId: null, jobRoleId: null })
 }
 const version = async (id: string) => (await prisma.person.findUniqueOrThrow({ where: { id } })).version
-const leave = async (id: string, retainUntil = '2020-01-01', ctx = op) =>
-  changePersonStatus(ctx, { id, version: await version(id), status: 'LEFT', retainUntil })
+/**
+ * 퇴사 처리. 퇴사 처리는 내일보다 이른 파기 예정일을 받지 않으므로(03-decisions 13-172 ②, R-79) 지난 날을 주면 기본값으로 퇴사한 뒤
+ * 그 날로 당긴다 — 보유기간이 흘러 지난 것과 같다.
+ */
+async function leave(id: string, retainUntil = '2020-01-01', ctx = op) {
+  if (retainUntil > kstToday()) {
+    await changePersonStatus(ctx, { id, version: await version(id), status: 'LEFT', retainUntil })
+    return
+  }
+  await changePersonStatus(ctx, { id, version: await version(id), status: 'LEFT' })
+  await prisma.person.update({ where: { id }, data: { retainUntil: dayToDate(retainUntil) } })
+}
 
 beforeEach(async () => {
   await clean()

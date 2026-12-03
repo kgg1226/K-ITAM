@@ -28,14 +28,12 @@ import type {
   Cia, CiaCriteria, CriteriaDto, Grade, GradeImpactDto, JobRoleDto, OrgMemberDto, OrgNodeDto, PersonDetailDto, PersonDto, PersonStatus,
 } from './dto'
 import {
-  REVERT_REASON_MAX, canChangeStatus, statusDenied, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, retainUntilFrom,
+  REVERT_REASON_MAX, canChangeStatus, statusDenied, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, defaultRetainUntil, isRetainTooEarly,
 } from './rules'
 import { runCreateHooks, type SearchHit } from '@/core/slots'
 import { ko } from './locales/ko'
 import { accountHolderRef, assetHolderRef, fields } from './visibility'
 
-/** 퇴사자 자료 보유기간. 설계에 적힌 기본값이며 화면에서 바꿀 수 있다. */
-const RETAIN_MONTHS = 12
 const MAX_ORG_DEPTH = 5
 
 function requireRead(ctx: Ctx) {
@@ -328,6 +326,11 @@ export async function changePersonStatus(
   } else {
     requireManage(ctx)
   }
+  // 파기 예정일의 가장 이른 날은 내일(한국 날짜, 03-decisions 13-172 ②) — 날짜 칸의 `min` 과 같은 규칙. 칸이 비어 오면 아래 기본값
+  const today = kstToday()
+  if (input.status === 'LEFT' && input.retainUntil !== undefined && isRetainTooEarly(input.retainUntil, today)) {
+    throw new Invalid(ko.retainTooEarly)
+  }
 
   await prisma.$transaction(async (tx) => {
     const before = await tx.person.findUnique({
@@ -352,7 +355,7 @@ export async function changePersonStatus(
 
     const retainUntil =
       input.status === 'LEFT'
-        ? new Date(input.retainUntil ?? retainUntilFrom(new Date(), RETAIN_MONTHS))
+        ? dayToDate(input.retainUntil ?? defaultRetainUntil(today))
         : null
 
     const { count } = await tx.person.updateMany({

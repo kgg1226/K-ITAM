@@ -11,6 +11,9 @@ import {
 import { getPersonGrade, listAssignablePeople, sameNameSubs } from '../reads'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
 import { personSubText } from '@/core/domain/person-sub'
+import { kstToday, shiftDays } from '@/core/domain/day'
+import { toResponse } from '@/core/http/respond'
+import { defaultRetainUntil } from '../rules'
 
 const su: Ctx = asSuper('u-super')
 const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
@@ -66,6 +69,32 @@ describe('임직원', () => {
     const after = (await listPeople(su)).find((x) => x.id === p.id)!
     expect(after.status).toBe('LEFT')
     expect(after.retainUntil).toBe('2027-01-01')
+  })
+
+  it('지난 날 · 오늘을 파기 예정일로 퇴사 처리하면 400 — 상태 · 판 · 이력이 그대로다(03-decisions 13-172 ②, R-79)', async () => {
+    const p = await createPerson(admin, { email: 'a@b.com', name: '가', orgId: null, jobRoleId: null })
+    const today = kstToday()
+    for (const retainUntil of ['2020-01-01', shiftDays(today, -1), today]) {
+      const err = await changePersonStatus(su, { id: p.id, version: 0, status: 'LEFT', retainUntil }).catch((e: unknown) => e)
+      expect(err, retainUntil).toBeInstanceOf(Invalid)
+      const res = toResponse(err)
+      expect(res.status, retainUntil).toBe(400)
+      expect(await res.json(), retainUntil).toEqual({ message: '파기 예정일은 내일 이후로 정하십시오.' })
+    }
+    const row = await prisma.person.findUniqueOrThrow({ where: { id: p.id } })
+    expect([row.status, row.retainUntil, row.version]).toEqual(['ACTIVE', null, 0])
+    expect(await prisma.changeLog.count({ where: { entityId: p.id, type: { in: ['PERSON_STATUS', 'PERSON_LEFT'] } } })).toBe(0)
+  })
+
+  it('파기 예정일은 내일이면 받고, 비우면 오늘(한국 날짜) + 12개월이다', async () => {
+    const today = kstToday()
+    const a = await createPerson(admin, { email: 'a@b.com', name: '가', orgId: null, jobRoleId: null })
+    await changePersonStatus(su, { id: a.id, version: 0, status: 'LEFT', retainUntil: shiftDays(today, 1) })
+    const b = await createPerson(admin, { email: 'b@b.com', name: '나', orgId: null, jobRoleId: null })
+    await changePersonStatus(su, { id: b.id, version: 0, status: 'LEFT' })
+    const left = await listPeople(su, { status: 'LEFT' })
+    expect(left.find((x) => x.id === a.id)?.retainUntil).toBe(shiftDays(today, 1))
+    expect(left.find((x) => x.id === b.id)?.retainUntil).toBe(defaultRetainUntil(today))
   })
 
   it('퇴사에서 되돌아오지 못한다', async () => {
