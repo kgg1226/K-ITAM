@@ -115,7 +115,7 @@ export const ko = {
   // 계정 탭 — 단추 줄 · 플랜 요약 표 · 플랜 칩 · 검색 · 오른쪽 영역(03-decisions 13-54 · 13-64, 리뷰 R-37)
   btnAssign: '계정 할당',
   btnAddPlan: '플랜 추가',
-  planSummaryCaption: '플랜 요약 — 플랜 이름을 누르면 아래 목록이 그 플랜으로 걸러집니다',
+  planSummaryCaption: '플랜 요약 — 플랜 이름을 누르면 아래 목록이 그 플랜으로 좁혀집니다',
   planSummaryEmpty: '플랜이 없습니다. "플랜 추가" 로 만드십시오.',
   colSeatsUsed: '좌석 (사용 / 상한)',
   colUnitMonthly: '좌석당 월 단가',
@@ -124,7 +124,7 @@ export const ko = {
   planMoreCol: '플랜 수정 · 삭제',
   planRowMore: (name: string) => `${name} 플랜 더 보기`,
   noPlanRowNote: '관리 전용 계정',
-  chipsLabel: '플랜으로 거르기',
+  chipsLabel: '플랜 필터',
   chipAll: '전체',
   chipNoPlan: '플랜 없음',
   chipShared: '공용',

@@ -74,7 +74,7 @@ test('소프트웨어 상세의 계정 탭 — 플랜 요약 표 · 플랜 칩, 
   // ── 플랜 요약 표와 칩 — 플랜마다 한 줄, 칩은 전체 · 플랜별 건수(13-64). 계정 표는 목록 하나이고 플랜이 열이다(13-36) ──
   await page.goto(detail)
   await expect(summary.locator('th[scope=row] a')).toHaveText(['플랜 가', '플랜 나'])
-  const chips = page.getByRole('list', { name: '플랜으로 거르기' }).getByRole('link')
+  const chips = page.getByRole('list', { name: '플랜 필터' }).getByRole('link')
   await expect(chips).toHaveText([/^전체\s*3$/, /^플랜 가\s*2$/, /^플랜 나\s*1$/])
   await expect(chips.first()).toHaveAttribute('aria-current', 'true')
   // 소프트웨어 열이 없다 — 이 화면이 그 소프트웨어다

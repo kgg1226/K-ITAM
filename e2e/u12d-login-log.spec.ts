@@ -45,7 +45,7 @@ test('로그인 이력 — 카드 넷 · 버튼 다섯, 없는 아이디는 가�
   ])
 
   // 결과 버튼 다섯(13-42) — "없는 아이디" 는 버튼이 없다
-  const filter = page.getByRole('navigation', { name: '결과로 거르기' })
+  const filter = page.getByRole('navigation', { name: '결과 필터' })
   // 버튼 글자는 건수 앞의 글 마디다
   const names = await filter.locator('.status-btn').evaluateAll((els) => els.map((e) => e.firstChild?.textContent ?? ''))
   expect(names).toEqual(['전체', '성공', '비밀번호 틀림', '허용되지 않은 IP', '잠김'])

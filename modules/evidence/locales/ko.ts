@@ -45,7 +45,7 @@ export const ko = {
   pickedAssets: (n: number) => `고른 ${countText(n)}대`,
   pickedAssetsLabel: (n: number) => `자산 목록 — 고른 ${countText(n)}대`,
   pickedReset: '전체로 바꾸기',
-  changesFilteredLabel: (text: string) => `변경 이력 — 거른 조건(${text})`,
+  changesFilteredLabel: (text: string) => `변경 이력 — 필터 조건(${text})`,
   changesPresetReset: '조건 풀기',
   periodLabel: '기간',
   periodFrom: '시작일',

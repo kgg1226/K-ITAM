@@ -96,7 +96,7 @@ test('의견함 — 보낸 의견이 접수로 들고, 반려는 사유가 있�
   await expect(page).toHaveURL(/\/ko\/feedback$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('의견함')
   await expect(page.locator('.top__crumb')).toHaveText('의견함')
-  const filters = page.getByRole('navigation', { name: '상태로 거르기' })
+  const filters = page.getByRole('navigation', { name: '상태 필터' })
   await expect(filters.getByRole('link')).toHaveText([/^전체/, /^접수/, /^검토 중/, /^Git 작업 등록/, /^닫힘/])
 
   await expect(page.locator('.fb-table thead th').first()).toHaveText('구분')

@@ -93,7 +93,7 @@ test('줄 끝 "수정" 으로 칸을 열고 잠금 · 막는 문구를 보며 �
   await expect(page).toHaveURL(new RegExp(`/ko/assets\\?attrEmpty=${usage.id}`))
   await expect(page.locator('.assets__table tbody tr')).toHaveCount(1)
   await expect(page.locator('.assets__table tbody tr')).toContainText(emptyNo)
-  const tag = page.getByRole('link', { name: `용도 바꿈 ${t} 값이 빈 자산 거르기 풀기` })
+  const tag = page.getByRole('link', { name: `용도 바꿈 ${t} 값이 빈 자산 필터 해제` })
   await expect(tag).toBeVisible()
   // 다른 거르기를 바꿔도 이 거르기는 들고 간다
   await page.getByLabel('자산번호 · 이름 · 시리얼').fill(emptyNo)
@@ -106,7 +106,7 @@ test('줄 끝 "수정" 으로 칸을 열고 잠금 · 막는 문구를 보며 �
 
   // ── 걸 수 없는 거르기는 무시하지 않는다 — 0건과 까닭 ──
   await page.goto('/ko/assets?attrEmpty=00000000-0000-4000-8000-000000000000')
-  await expect(page.getByRole('status').filter({ hasText: '걸러 볼 속성이 없습니다' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: '필터를 걸 속성이 없습니다' })).toBeVisible()
   await expect(page.locator('.assets__table tbody tr')).toHaveCount(0)
 
   // ── 지우기는 ⋯ 안 ──

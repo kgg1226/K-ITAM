@@ -4,7 +4,7 @@ import { orNotFound } from '@/core/http/page-guard'
 import { clientIp } from '@/core/http/client-ip'
 import { adminSettingsHead } from '@/core/app/settings/admin-head'
 import { AdminSettingsHead } from '@/core/ui/admin-settings-head'
-import { canAddIpAllow, canManageIpGuard, canReleaseBlock } from '@/core/domain/auth/policy'
+import { canAddIpAllow, canManageIpGuard, canReleaseBlock, canSeeLoginLog } from '@/core/domain/auth/policy'
 import { sessionPolicyText } from '@/core/domain/auth/session'
 import { getIpGuard, listBlocks } from '../service'
 import { ko } from '../locales/ko'
@@ -35,7 +35,7 @@ export default async function IpSettingsPage(props: { params: Promise<{ locale: 
       </header>
       <IpGuardEditor dto={dto} canManage={manage} canAdd={canAddIpAllow(ctx)} />
       <p className="form-help">{ko.ipRecover}</p>
-      <BlockList blocks={blocks} release={canReleaseBlock(ctx)} />
+      <BlockList blocks={blocks} release={canReleaseBlock(ctx)} logBase={canSeeLoginLog(ctx) ? `/${locale}/settings/login-log` : null} />
       {/* 세션 정책은 표시만 한다 — 값은 코드에 고정(lib/auth.ts · proxy.ts, 07-permissions "세션 정책", 단계 U-6a) */}
       <section className="ip-guard__session" id="session" aria-label={ko.sessionTitle}>
         <h2>{ko.sessionTitle}</h2>

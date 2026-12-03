@@ -63,8 +63,11 @@ export type LoginLogRowDto = {
 /** 요약 카드 넷 — 최근 7일(오늘 포함, 한국 날짜) 안의 시도 수(13-41) */
 export type LoginWeekCountsDto = Record<LoginFilterDto, number> & { from: string; to: string }
 
-/** 결과 버튼의 건수 — 남아 있는 기록 전부(screens "필터 버튼" 로그인 이력 줄). `all` 은 "전체" */
-export type LoginFilterCountsDto = Record<LoginFilterDto, number> & { all: number }
+/**
+ * 결과 버튼의 건수 — 남아 있는 기록 전부(screens "필터 버튼" 로그인 이력 줄). `all` 은 "전체"(IP 필터가 걸리면 그 IP 안).
+ * `total` 은 IP 필터와 상관없이 남은 기록 전부 — 빈 화면의 두 말을 가른다(리뷰 R-66 다 · R-69)
+ */
+export type LoginFilterCountsDto = Record<LoginFilterDto, number> & { all: number; total: number }
 
 /**
  * 즉시 내보내기의 로그인 이력 한 줄(03-flows 15 "즉시 내보내기", 03-decisions 13-30). **입력한 아이디 원문 칸이 없다** —

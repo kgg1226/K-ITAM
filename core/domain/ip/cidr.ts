@@ -49,3 +49,13 @@ export function normalizeCidr(raw: string): string | null {
   const mask = (0xffffffff << (32 - bits)) >>> 0
   return `${fromInt((n & mask) >>> 0)}/${bits}`
 }
+
+/**
+ * 주소 칸에서 받은 **IPv4 한 주소** — 점 넷, 칸마다 0 ~ 255 를 앞 0 없이 적은 모양만(`198.51.100.7`). 대역(`/24`) · 빈칸 ·
+ * 앞 0(`010.…`) · IPv6 · 그 밖은 `null`. 로그인 이력의 IP 필터(`?ip=`, 03-decisions 13-163)가 쓴다 — 저장된 IP(nginx 의
+ * `$remote_addr`, 절대 규칙 8)와 **글자로 같아야** 맞으므로 다른 모양을 같은 주소로 맞춰 주지 않고 버린다.
+ */
+export function exactIpv4(raw: string): string | null {
+  if (!/^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){3}$/.test(raw)) return null
+  return toInt(raw) === null ? null : raw
+}

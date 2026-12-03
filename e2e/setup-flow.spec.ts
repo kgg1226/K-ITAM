@@ -83,7 +83,7 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   await page.goto(detail)
   const capped = summary.filter({ has: page.locator('.seat__bar') })
   await expect(capped.locator('.plan-summary__seat .num')).toContainText(`${n} / 3`)
-  await expect(page.getByRole('list', { name: '플랜으로 거르기' }).getByRole('link', { name: /^상한 3석/ })).toContainText(String(n))
+  await expect(page.getByRole('list', { name: '플랜 필터' }).getByRole('link', { name: /^상한 3석/ })).toContainText(String(n))
 
   // ── 공용계정: 책임자와 명단이 둘 다 있어야 저장된다 ──
   await page.goto('/ko/accounts/shared')

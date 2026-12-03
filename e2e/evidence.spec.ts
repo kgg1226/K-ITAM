@@ -227,7 +227,7 @@ test('변경 이력의 "이 조건으로 내보내기" — 거른 조건을 들�
 
   const form = page.locator('.exports__new')
   // 변경 이력 줄만 골라진다 — 다른 대상은 골라 두지 않는다(13-32)
-  await expect(form.getByRole('checkbox', { name: '변경 이력 — 거른 조건(대상 종류 분류)' })).toBeChecked()
+  await expect(form.getByRole('checkbox', { name: '변경 이력 — 필터 조건(대상 종류 분류)' })).toBeChecked()
   await expect(form.getByRole('checkbox', { name: '자산 목록' })).not.toBeChecked()
   await expect(form.getByRole('checkbox', { name: '계정 목록' })).not.toBeChecked()
   // 기간 기본값 — 이번 달 1일 ~ 오늘, yyyy/mm/dd

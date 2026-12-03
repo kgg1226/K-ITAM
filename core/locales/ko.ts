@@ -36,7 +36,7 @@ export const common = {
   filterAll: '전체',
   /** 거르기가 걸려 0건일 때(리뷰 R-66 다) — 기록이 하나도 없을 때의 말은 화면마다 둔다 */
   filterEmpty: '조건에 맞는 기록이 없습니다.',
-  filterReset: '거르기 풀기',
+  filterReset: '필터 해제',
   colName: '이름',
   colStatus: '상태',
   /** 소프트웨어 종류. 분류의 속성 타입은 classification 의 `colAttrType` 이다. */
@@ -87,7 +87,7 @@ export const common = {
   /** 필터 버튼 줄의 ⋯ — 0건인 버튼을 접어 둔 곳(03-decisions 13-2) */
   moreFilters: '0건인 필터 더 보기',
   /** 필터 줄의 접는 단추(03-decisions 13-118, 리뷰 R-47) — 720px 아래에서만 보인다. 고른 칸 수는 숫자로 붙이고 읽기 프로그램에는 말로 */
-  filterFold: '거르기',
+  filterFold: '필터',
   filterFoldPicked: (n: number) => `고른 조건 ${n}개`,
   /**
    * 필터 여러 개 고르기(03-decisions 13-7, R-36) — 말은 AND · OR 그대로(06-glossary), 처음 보이는 곳에 뜻을 붙인다.
