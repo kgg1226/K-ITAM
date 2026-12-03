@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  COLUMNS, DISPOSE_NOT_IMPORTED, applyValues, attrFormatLabel, buildTemplate, exampleAttrValue, isExampleRow, matchRow, planTransition, readAttrValue,
-  OLD_COLUMNS, readHeader, readOpStatus, readRow, templateFilename, type Header,
+  COLUMNS, DISPOSE_NOT_IMPORTED, applyValues, attrFormatLabel, buildTemplate, changeLines, columnOf, dayError, exampleAttrValue, isExampleRow, matchRow,
+  planTransition, readAttrValue, OLD_COLUMNS, readHeader, readOpStatus, readRow, templateFilename, type Header,
 } from './rules'
 
 const A = { id: 'a', assetNo: 'NB-1', serial: 'S-A' }
@@ -156,6 +156,38 @@ describe('칸 비교', () => {
     const r = applyValues(cur, {}, { ram: '16GB' }, undefined)
     expect(r.next.attrs).toEqual({ cpu: 'i5', ram: '16GB' })
     expect(r.changed).toEqual(['attrs'])
+  })
+
+  // 리뷰 R-80 라 ① — 미리보기는 속성을 JSON 한 덩어리가 아니라 바뀐 열쇠마다 한 줄로 보인다
+  it('바뀌는 칸 줄 — 속성은 바뀐 열쇠마다 한 줄(attrs.<열쇠>), 같은 열쇠 값은 줄이 없다', () => {
+    const show = (v: unknown) => (v === undefined || v === null ? '' : String(v))
+    const r = applyValues(cur, { model: 'X1' }, { cpu: 'i5', ram: '16GB' }, undefined)
+    expect(changeLines(cur, r.next, r.changed, show)).toEqual([
+      { field: 'attrs.ram', oldValue: '', newValue: '16GB' },
+      { field: 'model', oldValue: 'T14', newValue: 'X1' },
+    ])
+    const s = applyValues(cur, {}, { cpu: 'i7' }, undefined)
+    expect(changeLines(cur, s.next, s.changed, show)).toEqual([{ field: 'attrs.cpu', oldValue: 'i5', newValue: 'i7' }])
+  })
+})
+
+describe('화면에 적는 열 이름 · 날짜 오류 (리뷰 R-80 라 ① ②)', () => {
+  it('칸 코드는 CSV 머리글 이름으로 — 공통 열 열두 개 · 분류(classId) · 속성(속성:<열쇠>)', () => {
+    for (const [col, field] of Object.entries(COLUMNS)) expect(columnOf(field), field).toBe(col)
+    expect(columnOf('name')).toBe('이름')
+    expect(columnOf('serial')).toBe('시리얼')
+    expect(columnOf('assetNo')).toBe('자산번호')
+    expect(columnOf('classId')).toBe('분류')
+    expect(columnOf('warrantyUntil')).toBe('무상 수리 만료')
+    expect(columnOf('attrs.cpu')).toBe('속성:cpu')
+    expect(columnOf('모르는칸')).toBe('모르는칸')
+  })
+
+  it('날짜 오류는 고정된 말 "날짜 칸" 뒤에 열 이름 — 이름 뒤에 조사를 붙이지 않는다(03-decisions 13-171 ④)', () => {
+    expect(dayError('무상 수리 만료', '2026-13-01')).toBe('날짜 칸 무상 수리 만료: YYYY-MM-DD 로 적으십시오(받은 값: 2026-13-01).')
+    expect(dayError('내용연수 만료', '2026/12/01')).toBe('날짜 칸 내용연수 만료: YYYY-MM-DD 로 적으십시오(받은 값: 2026/12/01).')
+    expect(dayError('무상 수리 만료', '2026-02-28')).toBeNull()
+    expect(dayError('무상 수리 만료', undefined)).toBeNull()
   })
 })
 

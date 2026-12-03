@@ -28,7 +28,7 @@ import type {
   ImportBatchDto, ImportPreviewDto, ImportTemplateClassDto, ImportTemplateDto, PreviewRowDto, RevertPlanDto,
 } from './dto'
 import {
-  COLUMNS, DISPOSE_NOT_IMPORTED, applyValues, attrFormatLabel, buildTemplate, dayError, isExampleRow, matchRow, planTransition, readAttrValue, readHeader,
+  COLUMNS, DISPOSE_NOT_IMPORTED, applyValues, attrFormatLabel, buildTemplate, changeLines, columnOf, dayError, isExampleRow, matchRow, planTransition, readAttrValue, readHeader,
   readOpStatus, readRow, templateFilename, type Descriptive, type Header, type RowValues,
 } from './rules'
 import { ko } from './locales/ko'
@@ -136,8 +136,8 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
       if (seenSerial.has(v.serial)) errors.push(`${seenSerial.get(v.serial)}행과 시리얼이 같습니다.`)
       else seenSerial.set(v.serial, rowNo)
     }
-    for (const [label, val] of [['무상 수리 만료', v.warrantyUntil], ['내용연수 만료', v.eolUntil]] as const) {
-      const e = dayError(label, val)
+    for (const field of ['warrantyUntil', 'eolUntil'] as const) {
+      const e = dayError(columnOf(field), v[field])
       if (e) errors.push(e)
     }
     const opStatus = v.opStatus ? readOpStatus(v.opStatus) : undefined
@@ -214,9 +214,7 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
       kind,
       assetNo: existing?.assetNo ?? v.assetNo ?? null,
       label: next.name || base.label,
-      changes: existing
-        ? changed.map((f) => ({ field: f, oldValue: show(cur[f]), newValue: show(next[f]) }))
-        : [],
+      changes: existing ? changeLines(cur, next, changed, show) : [],
       action: transition ? ko.actionLabel[transition.action] ?? transition.action : null,
       apply: {
         assetId: existing?.id ?? null,

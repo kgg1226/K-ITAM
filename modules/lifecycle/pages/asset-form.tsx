@@ -192,9 +192,11 @@ export function AssetForm({
           <DateInput id="eol" value={f.eolUntil} onChange={(v) => setF({ ...f, eolUntil: v })} />
         </div>
         {managerCandidates && (
-          // 관리 책임자(03-decisions 13-98 · 리뷰 R-53) — 고른 사람이 이관을 확인해야 맡는다. 설명 글은 칸에 aria-describedby 로 잇는다
+          // 관리 책임자(03-decisions 13-98 · 리뷰 R-53) — 고른 사람이 이관을 확인해야 맡는다. 설명 글은 칸에 aria-describedby 로 잇는다.
+          // 수정 칸의 지금 값은 고르기 칸 위 한 줄(screens 자산 등록 · 수정 관리 책임자 표, 리뷰 R-80 나) — 칸 아래는 도움말 한 줄
           <div className="asset-form__manager">
             <label htmlFor="manager">{managerText.label}</label>
+            {asset && <p className="form-help asset-form__now" id="manager-now">{ko.formManagerNow(asset.manager?.name ?? null, asset.managerPending?.name ?? null)}</p>}
             <select
               id="manager" value={managerId} onChange={(e) => setManagerId(e.target.value)}
               aria-describedby={asset ? 'manager-now manager-help' : 'manager-help'}
@@ -202,7 +204,6 @@ export function AssetForm({
               <option value="">{asset ? ko.formManagerKeep : ko.formManagerLater}</option>
               {managerChoices.map((c) => <option key={c.id} value={c.id}>{personOptionLabel(c)}</option>)}
             </select>
-            {asset && <p className="form-help" id="manager-now">{ko.formManagerNow(asset.manager?.name ?? null, asset.managerPending?.name ?? null)}</p>}
             <p className="form-help" id="manager-help">{ko.formManagerHelp}</p>
             {asset && managerId && (
               <div className="asset-form__manager-reason">

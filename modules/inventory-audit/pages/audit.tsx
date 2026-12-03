@@ -60,14 +60,23 @@ export default async function AuditPage(props: {
             <Link href={`/${locale}/audit`} aria-current={!onlyPending ? 'page' : undefined}>{ko.filterAll}</Link>
             <Link href={`/${locale}/audit?pending=1`} aria-current={onlyPending ? 'page' : undefined}>{ko.auditOnlyPending}</Link>
           </nav>
-          <div className="table-scroll">
+          {/* 긴 이름이 표를 밀지 않는다(리뷰 R-80 가 — R-77 나와 같은 꼴). 자산번호 · 확인 칸은 정한 폭, 이름 · 사용자는 한 줄 말줄임과
+              title(전체 글은 누르면 자산 · 임직원 상세). 좁은 화면은 감싸개가 가로로 스크롤한다 — 키보드로도 밀 수 있게 초점을 받는다 */}
+          <div className="table-scroll" role="region" aria-label={open.name} tabIndex={0}>
             <table className="audit__table">
-              <thead><tr><th>{ko.auditColAsset}</th><th>{ko.colHolder}</th><th>{ko.auditColStatus}</th></tr></thead>
+              <AuditCols />
+              <thead>
+                <tr>
+                  <th scope="col">{ko.auditColNo}</th><th scope="col">{ko.auditColAsset}</th>
+                  <th scope="col">{ko.colHolder}</th><th scope="col">{ko.auditColStatus}</th>
+                </tr>
+              </thead>
               <tbody>
                 {items.map((i) => (
                   <tr key={i.id} className={`audit__row--${i.status.toLowerCase()}`}>
-                    <td><Link className="mono" href={assetHref(locale, i.assetId)}>{i.assetNo}</Link> <span>{i.name}</span></td>
-                    <td>
+                    <td className="audit__no"><Link className="mono" href={assetHref(locale, i.assetId)}>{i.assetNo}</Link></td>
+                    <td className="audit__clip" title={i.name}>{i.name}</td>
+                    <td className="audit__clip" title={i.holderName ?? undefined}>
                       {i.holderId && i.holderName ? <Link href={personHref(locale, i.holderId)}>{i.holderName}</Link> : (i.holderName ?? '—')}
                       {/* 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 표 칸이라 이름 아래 둘째 줄 */}
                       {i.holderSub && <PersonSub {...i.holderSub} locale={locale} />}
@@ -91,13 +100,15 @@ export default async function AuditPage(props: {
         <div key={r.id} className="audit__past">
           <p><b>{r.name}</b> <span className="form-help">{showDate(r.closedAt)} · {ko.auditProgress(r.checked, r.total)} · {ko.auditPastLine(r.missing, r.escalated)}</span></p>
           {r.items.length > 0 && (
-            <div className="table-scroll">
+            <div className="table-scroll" role="region" aria-label={r.name} tabIndex={0}>
               <table className="audit__table">
+                <AuditCols />
                 <tbody>
                   {r.items.map((i) => (
                     <tr key={i.id}>
-                      <td><Link className="mono" href={assetHref(locale, i.assetId)}>{i.assetNo}</Link> <span>{i.name}</span></td>
-                      <td>
+                      <td className="audit__no"><Link className="mono" href={assetHref(locale, i.assetId)}>{i.assetNo}</Link></td>
+                      <td className="audit__clip" title={i.name}>{i.name}</td>
+                      <td className="audit__clip" title={i.holderName ?? undefined}>
                         {i.holderId && i.holderName ? <Link href={personHref(locale, i.holderId)}>{i.holderName}</Link> : (i.holderName ?? '—')}
                         {i.holderSub && <PersonSub {...i.holderSub} locale={locale} />}
                       </td>
@@ -120,5 +131,17 @@ export default async function AuditPage(props: {
         </div>
       ))}
     </section>
+  )
+}
+
+/** 열 폭 — 자산번호 · 확인은 정한 폭, 이름 · 사용자가 남은 폭을 나눈다. 머리 줄이 없는 지난 회차 표도 같은 폭이다(`table-layout: fixed`). */
+function AuditCols() {
+  return (
+    <colgroup>
+      <col className="audit__col-no" />
+      <col />
+      <col />
+      <col className="audit__col-check" />
+    </colgroup>
   )
 }

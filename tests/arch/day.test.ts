@@ -324,7 +324,7 @@ describe('화면 날짜에 YY.MM.DD · YYYY년 M월 꼴이 없다 — showDate �
  */
 describe('화면 머리는 PageHead 하나 — <h1> 은 page-head.tsx 에만', () => {
   const files = walk(ROOT).filter((f) => f.endsWith('.tsx'))
-  const OUTSIDE_SHELL = new Set(['core/ui/login-form.tsx', 'app/[locale]/password/page.tsx'])
+  const OUTSIDE_SHELL = new Set(['core/ui/login-form.tsx', 'core/ui/password-form.tsx'])
   const H1 = /<h1[\s>]/
 
   it('가드가 빈 것을 보고 있지 않다', () => {

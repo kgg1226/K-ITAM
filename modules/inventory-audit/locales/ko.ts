@@ -14,7 +14,9 @@ export const ko = {
   auditCloseConfirm: (n: number) => `확인하지 못한 자산 ${n}대가 실사 미확인이 되고 1개월 유예가 시작됩니다. 마감할까요?`,
   auditProgress: (checked: number, total: number) => `${total}대 중 ${checked}대 확인`,
   auditCheck: '확인',
-  auditColAsset: '자산',
+  // 실사 표의 열(리뷰 R-80 가) — 자산번호를 제 칸으로 떼어 정한 폭, 이름은 말줄임. 분류 화면 자산 표(R-77 나)와 같은 말
+  auditColNo: '자산번호',
+  auditColAsset: '이름',
   auditColStatus: '확인',
   auditOnlyPending: '아직 확인하지 않은 것만',
   auditGraceLeft: (n: number) => (n > 0 ? `유예 ${n}일 남음` : '유예 끝 — 다음 03:00 에 조사 대상'),

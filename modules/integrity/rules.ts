@@ -38,6 +38,23 @@ export const OLD_COLUMNS: Record<string, keyof typeof COLUMNS> = {
 /** 분류 속성 열의 머리. `속성:cpu` → attrs.cpu */
 export const ATTR_PREFIX = '속성:'
 
+/** 미리보기 줄의 속성 칸 이름. `attrs.cpu` 는 열 `속성:cpu` 다. */
+const ATTR_FIELD = 'attrs.'
+
+/** 칸 → 열 이름. 분류는 열에 코드로 들어와 `classId` 로 바뀌므로 둘 다 "분류" 다. */
+const COLUMN_OF: Record<string, string> = Object.fromEntries(Object.entries(COLUMNS).map(([col, field]) => [field, col]))
+COLUMN_OF.classId = COLUMN_OF.classCode!
+
+/**
+ * 화면에 적을 열 이름(03-flows 14 "가져오는 칸" 의 열 이름 — 예시 CSV 머리와 같은 `COLUMNS` 한 곳). 미리보기의 바뀌는 칸 · 충돌 칸 ·
+ * 날짜 오류가 코드 이름(`name` · `serial`)이 아니라 사용자가 CSV 에서 고치는 머리글로 적는다(리뷰 R-80 라 ①). 속성은 `속성:<열쇠>`.
+ * 모르는 칸은 받은 이름 그대로다.
+ */
+export function columnOf(field: string): string {
+  if (field.startsWith(ATTR_FIELD)) return `${ATTR_PREFIX}${field.slice(ATTR_FIELD.length)}`
+  return COLUMN_OF[field] ?? field
+}
+
 /**
  * 가져오지 않는 칸(03-flows 14 "빼는 칸", 2026-11-07). 열이 있으면 미리보기에 알린다 — 조용히 버리면
  * 사용자는 바꿨다고 믿는다. 값은 화면에 보일 이유다.
@@ -215,10 +232,13 @@ export function readOpStatus(v: string): OpStatus | null {
   return hit ? (hit[0] as OpStatus) : null
 }
 
-/** 날짜 열의 형식 오류. 맞으면 null. */
-export function dayError(label: string, v: string | undefined): string | null {
+/**
+ * 날짜 열의 형식 오류. 맞으면 null. 열 이름 뒤에 조사를 붙이지 않는다 — 고정된 말 "날짜 칸" 을 앞에 두고 열 이름은 쌍점 앞에
+ * 둔다(03-decisions 13-171 ④, 리뷰 R-80 라 ②). 받침에 따라 바뀌는 조사를 이름에 붙이면 반은 틀린다.
+ */
+export function dayError(column: string, v: string | undefined): string | null {
   if (v === undefined) return null
-  return isRealDay(v) ? null : `${label} 은 YYYY-MM-DD 로 적으십시오(받은 값: ${v}).`
+  return isRealDay(v) ? null : `날짜 칸 ${column}: YYYY-MM-DD 로 적으십시오(받은 값: ${v}).`
 }
 
 // ── 대조 (03-flows 14 "대조 규칙") ─────────────────────────
@@ -366,4 +386,23 @@ export function applyValues(
   }
   const changed = DESCRIPTIVE.filter((k) => JSON.stringify(next[k]) !== JSON.stringify(cur[k]))
   return { next, changed }
+}
+
+/**
+ * 미리보기의 바뀌는 칸 줄. 속성은 묶음 하나(`attrs`)가 아니라 **바뀐 열쇠마다 한 줄**(`attrs.<열쇠>`)이다 — 화면이 열 이름
+ * `속성:<열쇠>` 로 적는다(리뷰 R-80 라 ①). 예전에는 속성 전체를 JSON 한 덩어리로 보였다. 값은 `show` 로 화면 글자로 바꾼다.
+ */
+export function changeLines(
+  cur: Descriptive,
+  next: Descriptive,
+  changed: readonly (keyof Descriptive)[],
+  show: (v: unknown) => string,
+): { field: string; oldValue: string; newValue: string }[] {
+  return changed.flatMap((f) => {
+    if (f !== 'attrs') return [{ field: f, oldValue: show(cur[f]), newValue: show(next[f]) }]
+    const keys = [...new Set([...Object.keys(cur.attrs), ...Object.keys(next.attrs)])]
+    return keys
+      .filter((k) => JSON.stringify(cur.attrs[k]) !== JSON.stringify(next.attrs[k]))
+      .map((k) => ({ field: `${ATTR_FIELD}${k}`, oldValue: show(cur.attrs[k]), newValue: show(next.attrs[k]) }))
+  })
 }

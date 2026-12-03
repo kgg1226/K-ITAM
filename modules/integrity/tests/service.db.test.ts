@@ -8,6 +8,7 @@ import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { DISPOSE_NOT_IMPORTED } from '../rules'
 import { registerAsset, runAction, updateAsset } from '@/modules/lifecycle/service'
 import { createPerson } from '@/modules/directory/service'
+import { createAttrDef, createClass } from '@/modules/classification/service'
 import {
   applyImport, createImport, discardImport, getImportPreview, getRevertPlan, listImports, revertImport, runImportCleanup,
 } from '../service'
@@ -206,6 +207,27 @@ describe('가져오는 칸과 빼는 칸', () => {
     expect(p.rows[0]!.kind).toBe('ERROR')
     expect(JSON.stringify(p.rows[0])).toContain('무상 수리 만료')
     expect(JSON.stringify(p.rows[0])).not.toContain('보증 만료일')
+    // 열 이름 뒤에 조사를 붙이지 않는다 — 고정된 말 "날짜 칸" 을 앞에(03-decisions 13-171 ④, 리뷰 R-80 라 ②)
+    expect(p.rows[0]!.errors).toEqual(['날짜 칸 무상 수리 만료: YYYY-MM-DD 로 적으십시오(받은 값: 2026-13-01).'])
+  })
+
+  it('미리보기의 바뀌는 칸 — 속성은 묶음 하나가 아니라 바뀐 열쇠마다 한 줄(attrs.<열쇠>)이다(리뷰 R-80 라 ①)', async () => {
+    const hw = await createClass(admin, { parentId: null, name: '하드웨어', code: 'HW' })
+    await createAttrDef(admin, { classId: hw.id, key: 'maker', label: '제조사', type: 'text', required: false, options: null })
+    await createAttrDef(admin, { classId: hw.id, key: 'inch', label: '크기', type: 'number', required: false, options: null })
+    const { id } = await registerAsset(admin, {
+      name: '모니터', serial: 'S-M', classId: hw.id, attrs: { maker: '예시전자', inch: 24 }, model: null,
+      osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
+    })
+    const a = await assetOf(id)
+    const p = await getImportPreview(admin, await upload([
+      '자산번호,이름,속성:maker,속성:inch', `${a.assetNo},큰 모니터,예시전자,27`,
+    ]))
+    expect(p.rows[0]!.kind).toBe('UPDATE')
+    expect(p.rows[0]!.changes).toEqual([
+      { field: 'name', oldValue: '모니터', newValue: '큰 모니터' },
+      { field: 'attrs.inch', oldValue: '24', newValue: '27' },
+    ])
   })
 
   it('오류 행은 적용하지 않는다 — 날짜·운영 상태·사용자·파일 안 겹침', async () => {

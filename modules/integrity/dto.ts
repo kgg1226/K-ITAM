@@ -25,6 +25,7 @@ export type PreviewRowDto = {
   kind: 'NEW' | 'UPDATE' | 'UNCHANGED' | 'CONFLICT' | 'ERROR'
   assetNo: string | null
   label: string
+  /** 바뀌는 칸. `field` 는 칸 코드(속성은 열쇠마다 `attrs.<열쇠>`) — 화면은 `columnOf` 로 CSV 열 이름을 적는다(리뷰 R-80 라). */
   changes: { field: string; oldValue: string; newValue: string }[]
   /** 상태 전이가 있으면 그 동작 이름(배정·회수 등). */
   action: string | null

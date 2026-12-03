@@ -771,6 +771,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
   background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
 }
 .asset-form input[type=checkbox] { width: auto; height: auto; }
+/* 관리 책임자 수정 칸의 지금 값 — 이름표와 고르기 칸 사이 한 줄(리뷰 R-80 나). 이름표와 같은 4px 로 칸에서 띄운다 */
+.asset-form__now { margin: -2px 0 4px; }
 .asset-form__buttons { display: flex; gap: 8px; margin-top: 24px; }
 .asset-form__error { color: var(--red); font-size: 12px; margin: 12px 0 0; }
 /* 겹친 자산의 두 갈래 — 안내 줄 바로 아래(리뷰 R-65 다) */
@@ -2175,7 +2177,14 @@ main.login, .pw {
   color: var(--tx2); text-decoration: none;
 }
 .audit__filter a[aria-current="page"] { background: var(--a50); border-color: var(--a400); color: var(--a900); }
-.audit__table { width: 100%; min-width: 36rem; border-collapse: collapse; font-size: 13px; }
+/* 긴 이름이 표를 밀지 않는다(리뷰 R-80 가 — R-77 나 `.class-assets__table` 과 같은 꼴). 끊을 곳 없는 120자 이름 · 60자 사람 이름이
+   칸의 최소 폭을 키워 1280px 에서도 "확인" 열이 가로 스크롤 뒤로 숨었다. 칸 폭을 정해 두고(자산번호 · 확인) 이름 · 사용자는 한 줄
+   말줄임, 전체 글은 title. 390px 은 min-width 로 감싸개(.table-scroll)의 가로 스크롤이 받는다 */
+.audit__table { width: 100%; min-width: 40rem; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+.audit__col-no { width: 8rem; }
+.audit__col-check { width: 13rem; }
+.audit__no { white-space: nowrap; }
+.audit__clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .audit__table th {
   text-align: left; font-size: 11.5px; font-weight: 600; color: var(--tx3);
   padding: 0 10px 8px; border-bottom: 1px solid var(--bd);
