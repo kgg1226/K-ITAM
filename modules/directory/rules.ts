@@ -15,8 +15,8 @@ export function isCia(v: { c: unknown; i: unknown; a: unknown }): v is Cia {
 }
 
 /**
- * 퇴사로 바꿀 수 있는지.
- * 보유 자산이 남아 있으면 막는다 — 자산을 회수하지 않은 채 퇴사 처리되면 원장이 어긋난다.
+ * 퇴사로 바꿀 수 있는지. 받는 수는 회수 접수하지 않은 자산(사용 중 · 수리 중)이다(03-decisions 13-155).
+ * 남아 있으면 막는다 — 기기를 받지 않은 채 퇴사 처리되면 그 기기를 찾을 실마리가 끊긴다.
  */
 export function canMarkLeft(assetCount: number): boolean {
   return assetCount === 0

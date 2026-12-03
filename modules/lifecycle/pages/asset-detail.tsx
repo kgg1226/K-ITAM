@@ -7,7 +7,7 @@ import { PageHead } from '@/core/ui/page-head'
 import { showDate } from '@/core/ui/date'
 import { assetEventWork } from '@/core/domain/change-words'
 import { WorkTag } from '@/core/ui/work-tag'
-import { uuidOr404 } from '@/core/http/page-guard'
+import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { canDisposeAsset } from '@/core/domain/auth/policy'
 import { ManagerHead, ManagerTransferBox } from '@/core/ui/manager'
 import { PersonSub } from '@/core/ui/person-sub'
@@ -34,7 +34,8 @@ export default async function AssetDetailPage(props: {
   const { locale } = await props.params
   const q = await props.searchParams
   const id = uuidOr404((await props.params).id)
-  const a = await getAsset(ctx, id)
+  // 없는 id 는 404(리뷰 R-65 가) — 도메인 `NotFound` 가 그대로 나가면 500 이다
+  const a = await orNotFound(getAsset(ctx, id))
   // `asset` 수정 또는 그 자산의 관리 책임자 — 서버가 그 자산으로 판정했다(07-permissions, 단계 U-5b)
   const canWrite = a.can.write
   const [people, candidates] = await Promise.all([

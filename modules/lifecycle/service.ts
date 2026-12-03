@@ -6,7 +6,7 @@ import {
   canAcceptManager, canAssignManager, canDeleteAttachment, canDisposeAsset, canReadAsset, canReadAttachment, canRegisterAsset,
   canSeeField, canSeeFullAssetHistory, canWriteAsset, canWriteAttachment,
 } from '@/core/domain/auth/policy'
-import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
+import { Conflict, DuplicateAsset, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import {
   acceptReturn as ruleAcceptReturn, assign as ruleAssign, completeWipe as ruleCompleteWipe,
   dispose as ruleDispose, repairIn as ruleRepairIn, repairOut as ruleRepairOut,
@@ -575,9 +575,12 @@ export async function registerAsset(ctx: Ctx, input: AssetInput): Promise<{ id: 
   const made = await prisma.$transaction(async (tx) => {
     const { asset, event, assetNo } = reposIn(tx)
     // 시리얼이 같은 자산이 이미 있으면 막는다 — 부분 유니크 인덱스가 DB 에서도 막는다.
+    // 409 에 그 자산을 싣는다 — 화면이 "기존 자산으로 이동" · "그대로 편집" 을 묻는다(리뷰 R-65 다)
     if (input.serial) {
       const dup = await asset.findBySerial(input.serial)
-      if (dup) throw new Conflict(`시리얼 ${input.serial} 은 이미 ${dup.assetNo} 에 등록되어 있습니다.`)
+      if (dup) {
+        throw new DuplicateAsset(`시리얼 ${input.serial} 은 이미 ${dup.assetNo} 에 등록되어 있습니다.`, { field: 'serial', id: dup.id, assetNo: dup.assetNo })
+      }
     }
 
     const created = await asset.create({
@@ -663,7 +666,9 @@ export async function updateAsset(
 
       if (input.serial && input.serial !== before.serial) {
         const dup = await asset.findBySerial(input.serial)
-        if (dup) throw new Conflict(`시리얼 ${input.serial} 은 이미 ${dup.assetNo} 에 등록되어 있습니다.`)
+        if (dup) {
+          throw new DuplicateAsset(`시리얼 ${input.serial} 은 이미 ${dup.assetNo} 에 등록되어 있습니다.`, { field: 'serial', id: dup.id, assetNo: dup.assetNo })
+        }
       }
 
       // ── 자산번호 ──
@@ -676,7 +681,7 @@ export async function updateAsset(
       if (typedChange) {
         const dup = await asset.findByAssetNo(typedNo)
         if (dup && dup.id !== before.id) {
-          throw new Conflict(`자산번호 ${typedNo} 는 이미 다른 자산(${dup.name})이 쓰고 있습니다.`)
+          throw new DuplicateAsset(`자산번호 ${typedNo} 는 이미 다른 자산(${dup.name})이 쓰고 있습니다.`, { field: 'assetNo', id: dup.id, assetNo: dup.assetNo })
         }
         nextNo = typedNo
       } else if (input.reissueAssetNo) {

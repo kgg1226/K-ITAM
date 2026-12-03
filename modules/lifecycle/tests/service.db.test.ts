@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
+import { Conflict, DuplicateAsset, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { createJobRole, createPerson, listJobRoles } from '@/modules/directory/service'
 import { createAttrDef, createClass } from '@/modules/classification/service'
 import { kstYear } from '@/core/domain/day'
@@ -89,6 +89,25 @@ describe('등록', () => {
     await registerAsset(admin, { name: '1', classId: cls.id, ...blank, serial: 'SN-1' })
     await expect(registerAsset(admin, { name: '2', classId: cls.id, ...blank, serial: 'SN-1' }))
       .rejects.toThrow(Conflict)
+  })
+
+  it('겹친 시리얼 · 자산번호는 그 자산의 id · 자산번호를 싣는다 — 화면이 "기존 자산으로 이동" 을 만든다(R-65 다)', async () => {
+    const { cls } = await fixture()
+    const first = await registerAsset(admin, { name: '1', classId: cls.id, ...blank, serial: 'SN-1' })
+    const firstNo = (await getAsset(admin, first.id)).assetNo
+    const err = await registerAsset(admin, { name: '2', classId: cls.id, ...blank, serial: 'SN-1' }).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(DuplicateAsset)
+    expect((err as DuplicateAsset).duplicate).toEqual({ field: 'serial', id: first.id, assetNo: firstNo })
+
+    // 수정 — 시리얼 · 자산번호 둘 다
+    const second = await registerAsset(admin, { name: '2', classId: cls.id, ...blank, serial: 'SN-2' })
+    const v = (await getAsset(admin, second.id)).version
+    const bySerial = await updateAsset(admin, { id: second.id, version: v, name: '2', classId: cls.id, ...blank, serial: 'SN-1' })
+      .catch((e: unknown) => e)
+    expect((bySerial as DuplicateAsset).duplicate).toEqual({ field: 'serial', id: first.id, assetNo: firstNo })
+    const byNo = await updateAsset(admin, { id: second.id, version: v, name: '2', classId: cls.id, ...blank, serial: 'SN-2', assetNo: firstNo })
+      .catch((e: unknown) => e)
+    expect((byNo as DuplicateAsset).duplicate).toEqual({ field: 'assetNo', id: first.id, assetNo: firstNo })
   })
 
   it('시리얼이 없는 자산은 여러 건 등록된다', async () => {
