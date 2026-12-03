@@ -457,7 +457,7 @@ export async function createSoftware(ctx: Ctx, input: SoftwareInput): Promise<{ 
       return { id: row.id }
     })
   } catch (e) {
-    if (isUnique(e)) throw new Conflict(`${name} 은 이미 등록된 소프트웨어입니다.`)
+    if (isUnique(e)) throw new Conflict('같은 이름의 소프트웨어가 이미 등록되어 있습니다.')
     throw e
   }
 }
@@ -495,7 +495,7 @@ export async function updateSoftware(
       })
     })
   } catch (e) {
-    if (isUnique(e)) throw new Conflict(`${name} 은 이미 등록된 소프트웨어입니다.`)
+    if (isUnique(e)) throw new Conflict('같은 이름의 소프트웨어가 이미 등록되어 있습니다.')
     throw e
   }
 }
@@ -654,7 +654,7 @@ export async function createPlan(ctx: Ctx, input: PlanInput): Promise<{ id: stri
       return { id: row.id }
     })
   } catch (e) {
-    if (isUnique(e)) throw new Conflict(`${name} 은 이미 있는 플랜입니다.`)
+    if (isUnique(e)) throw new Conflict('같은 이름의 플랜이 이미 있습니다.')
     throw e
   }
 }
@@ -710,7 +710,7 @@ export async function updatePlan(
       })
     })
   } catch (e) {
-    if (isUnique(e)) throw new Conflict(`${name} 은 이미 있는 플랜입니다.`)
+    if (isUnique(e)) throw new Conflict('같은 이름의 플랜이 이미 있습니다.')
     throw e
   }
 }
@@ -2365,7 +2365,7 @@ export async function updateJobDefaultsTx(
   const sws = await tx.software.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, companyWide: true } })
   if (sws.length !== ids.length) throw new NotFound()
   const wide = sws.find((s) => s.companyWide)
-  if (wide) throw new Invalid(`${wide.name} 은 전사 공통이라 직무 기본 라이선스에 넣지 않습니다.`)
+  if (wide) throw new Invalid(`전사 공통 소프트웨어(${wide.name})는 직무 기본 라이선스에 넣지 않습니다.`)
   for (const i of input.items) await assertPlanOf(tx, i.softwareId, i.planId)
 
   const before = await tx.jobDefaultPlan.findMany({

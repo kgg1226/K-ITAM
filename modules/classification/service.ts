@@ -286,7 +286,7 @@ export async function createAttrDef(
   },
 ): Promise<AttrDefDto> {
   requireManage(ctx)
-  if (!isValidKey(input.key)) throw new Invalid('키는 영소문자로 시작하는 snake_case 여야 합니다.')
+  if (!isValidKey(input.key)) throw new Invalid(ko.attrKeyRule)
   if (!ATTR_TYPES.includes(input.type)) throw new Invalid('허용되지 않은 타입입니다.')
   assertSelectOptions(input.type, input.options)
 

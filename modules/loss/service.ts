@@ -69,7 +69,7 @@ export async function reportLoss(ctx: Ctx, input: { assetId: string; reason: str
     kind: 'LOST_REPORTED',
     href: '/incidents',
     title: `분실 신고 — ${a.assetNo} ${a.name}`,
-    body: `${a.assetNo} ${a.name} 이(가) 분실 의심으로 신고되었습니다. 사유: ${note}\n분실 처리 화면에서 체크리스트를 보고 판정하십시오.`,
+    body: `분실 의심 신고가 들어왔습니다 — ${a.assetNo} ${a.name}. 사유: ${note}\n분실 처리 화면에서 체크리스트를 보고 판정하십시오.`,
     targetId: a.id,
   })
 }

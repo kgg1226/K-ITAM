@@ -201,7 +201,7 @@ export async function createIpAllow(
   const note = input.note?.trim() || null
   const id = await prisma.$transaction(async (tx) => {
     const exists = await tx.ipAllowlist.findFirst({ where: { cidr } })
-    if (exists) throw new Conflict(`${cidr} 는 이미 목록에 있습니다.`)
+    if (exists) throw new Conflict(`같은 대역(${cidr})이 이미 목록에 있습니다.`)
     const after = await tx.ipAllowlist.create({ data: { cidr, note, createdBy: ctx.userId } })
     // 추가는 유예를 다시 걸지 않는다 — 목록을 넓힐 뿐이라 아무도 잠그지 못한다. 이미 걸린 유예는 그대로 둔다.
     // 누가 추가하든 같다 — 넘겨받은 사람의 추가가 IP 제한을 끄는 길이 되지 않게(03-flows 2, 05-questions U3-11).

@@ -79,7 +79,7 @@ export default async function AttrListPage(props: {
 
   const table = defs.length === 0 ? (
     <div className="attr-def__empty attr-def__empty--box">
-      <p>{panel ? ko.attrEmptyTemplate : ko.attrEmpty}</p>
+      <p>{panel ? ko.attrEmptyTemplate : canAdd ? ko.attrEmpty : ko.attrEmptyReadOnly}</p>
       {panel && <AttrTemplatePanel panel={panel} empty />}
     </div>
   ) : (

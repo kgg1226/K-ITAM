@@ -163,7 +163,7 @@ export const ko = {
   attachUpload: '올리기',
   attachFile: '파일',
   attachDelete: '지우기',
-  attachDeleteConfirm: (name: string) => `${name} 을 지울까요? 되돌릴 수 없습니다.`,
+  attachDeleteConfirm: (name: string) => `첨부 파일(${name})을 지울까요? 되돌릴 수 없습니다.`,
   attachFailed: '처리하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
 
   // 초기화 필요 알림 (03-flows 6 · 05-operations) — 알림 본문으로 그대로 남는다

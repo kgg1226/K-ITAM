@@ -58,7 +58,7 @@ export async function createAutoBlock(ip: string, count: number, email: string |
   await notify({
     kind: 'IP_BLOCKED',
     href: '/settings/ip',
-    title: `로그인 시도가 몰려 ${ip} 를 차단했습니다`,
+    title: `로그인 시도가 몰린 IP(${ip})를 차단했습니다`,
     body: `${ip} 에서 1초에 로그인 시도 ${count}회가 왔습니다. 저절로 풀리지 않습니다. 관리자 설정 › 접속 보안에서 해제하거나 영구 차단으로 올리십시오.`,
     targetId: id,
     dedupeKey: `ip-block:${id}`,
