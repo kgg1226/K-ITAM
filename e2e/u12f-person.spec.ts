@@ -121,7 +121,7 @@ test('라이선스 부여 — 선택만: 붙을 플랜과 빈 좌석을 보이�
   await grant.getByRole('button', { name: '2개 부여' }).click()
   // 빈 좌석이 없어도 막지 않는다(03-flows 10) — 경고 상자가 뜨고 "그래도 할당" 을 눌러야 붙는다
   const box = grant.getByRole('alert')
-  await expect(box).toContainText(`E2E 선택 ${t} 가 · 기본 좌석 1석을 모두 쓰고 있습니다. 할당하면 2 / 1 로 1석 초과됩니다.`)
+  await expect(box).toContainText(`E2E 선택 ${t} 가 · 기본 좌석 1석을 모두 쓰고 있습니다. 할당하면 쓰는 좌석이 2석이 되어 1석 초과됩니다.`)
   await expect(page.getByRole('region', { name: /보유 계정/ }).getByRole('row', { name: new RegExp(`E2E 선택 ${t} 가`) })).toHaveCount(0)
   await box.getByRole('button', { name: '그래도 할당' }).click()
 
