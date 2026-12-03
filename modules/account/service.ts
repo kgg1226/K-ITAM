@@ -563,7 +563,7 @@ function assertPlan(input: Pick<PlanInput, 'seatTotal' | 'unitPrice' | 'currency
     throw new Invalid('좌석 수는 0 이상의 정수이거나 비어 있어야 합니다.')
   }
   if (input.currency !== null && !CURRENCY.test(input.currency)) {
-    throw new Invalid('통화는 USD 처럼 세 자리 대문자로 적습니다.')
+    throw new Invalid('통화는 USD 처럼 세 자리 대문자로 적으십시오.')
   }
   if (input.unitPrice !== null) {
     const n = Number(input.unitPrice)

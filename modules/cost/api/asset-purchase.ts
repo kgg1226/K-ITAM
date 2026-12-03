@@ -9,7 +9,7 @@ import { updateAssetPurchase } from '../service'
 const Input = z.object({
   version: z.number().int().min(0),
   /** 원 단위 정수 글자. 비우면 개별 구매가를 지운다 */
-  purchasePrice: z.string().trim().regex(/^\d{0,13}$/, '구매가는 0 이상의 원 단위 정수로 적습니다.').nullable(),
+  purchasePrice: z.string().trim().regex(/^\d{0,13}$/, '구매가는 0 이상의 원 단위 정수로 적으십시오.').nullable(),
   purchasedAt: zDay.nullable(),
 })
 

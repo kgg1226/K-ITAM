@@ -141,7 +141,7 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
       if (e) errors.push(e)
     }
     const opStatus = v.opStatus ? readOpStatus(v.opStatus) : undefined
-    if (v.opStatus && !opStatus) errors.push(`운영 상태 "${v.opStatus}" 를 모릅니다. 사용 중 · 초기화 필요 · 재고 · 수리 중 가운데 하나로 적습니다.`)
+    if (v.opStatus && !opStatus) errors.push(`운영 상태 "${v.opStatus}" 를 모릅니다. 사용 중 · 초기화 필요 · 재고 · 수리 중 가운데 하나로 적으십시오.`)
 
     let classId: string | null | undefined
     if (v.classCode) {

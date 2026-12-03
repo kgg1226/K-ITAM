@@ -218,7 +218,7 @@ export function readOpStatus(v: string): OpStatus | null {
 /** 날짜 열의 형식 오류. 맞으면 null. */
 export function dayError(label: string, v: string | undefined): string | null {
   if (v === undefined) return null
-  return isRealDay(v) ? null : `${label} 은 YYYY-MM-DD 로 적습니다(받은 값: ${v}).`
+  return isRealDay(v) ? null : `${label} 은 YYYY-MM-DD 로 적으십시오(받은 값: ${v}).`
 }
 
 // ── 대조 (03-flows 14 "대조 규칙") ─────────────────────────
@@ -307,7 +307,7 @@ export function planTransition(
     case 'IN_STOCK>IN_USE':
       return want.holderId
         ? { kind: 'ACTION', action: 'ASSIGN', holderId: want.holderId }
-        : { kind: 'ERROR', message: '사용 중으로 바꾸려면 사용자(이메일)를 함께 적습니다.' }
+        : { kind: 'ERROR', message: '사용 중으로 바꾸려면 사용자(이메일)를 함께 적으십시오.' }
     case 'IN_USE>WIPE_REQUIRED':
       return { kind: 'ACTION', action: 'RETURN' }
     case 'WIPE_REQUIRED>IN_STOCK':

@@ -20,6 +20,7 @@ import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { kstStamp } from '@/core/domain/day'
 import { toCsv } from '@/core/domain/csv/write'
 import { writeChangeLog } from '@/core/app/record/change-log'
+import { loginWordOf } from '@/core/app/account/lock'
 import { sameNameSubs, type PersonSubParts } from '@/core/app/person/same-name'
 import { AREA_LABEL, LEVEL_LABEL } from '@/core/locales/ko'
 import { LINKABLE_STATUS, effectiveByUser, grantsOf, linkedUsersByPerson, permsOf } from './perms'
@@ -440,7 +441,7 @@ async function lockDefaultAccountsTx(tx: Tx, ctx: Ctx, skip: string[]): Promise<
     const ended = await tx.session.deleteMany({ where: { userId: d.id } })
     await writeChangeLog(tx, ctx, {
       entity: 'user', entityId: d.id, type: 'LOGIN_LOCK',
-      label: `로그인 막음 — 기본 계정(계정 ${d.id.slice(0, 8)})`,
+      label: `로그인 막음 — 기본 계정(${await loginWordOf(tx, d.id)})`,
       action: 'UPDATE', before: null, after: { reason: 'DEFAULT_ACCOUNT', sessionsEnded: ended.count },
     })
   }
@@ -494,10 +495,10 @@ export async function grantAccount(ctx: Ctx, input: { personId: string }): Promi
     await tx.account.create({
       data: { id: randomUUID(), accountId: userId, providerId: 'credential', userId, password: hash },
     })
-    // 이름 · 이메일 · 비밀번호는 적지 않는다 — 계정 id 앞 8자와 사람 id 만
+    // 대상 글은 그 사람 이름(13-159 ④). 이메일 · 비밀번호는 적지 않는다
     await writeChangeLog(tx, ctx, {
       entity: 'user', entityId: userId, type: 'USER_CREATE',
-      label: `계정 만듦 — 권한 부여(계정 ${userId.slice(0, 8)})`,
+      label: `계정 만듦 — 권한 부여(${p.name})`,
       action: 'CREATE', before: null, after: { personId: p.id, mustChangePassword: true },
     })
     return { userId, tempPassword: password }
@@ -510,7 +511,7 @@ export async function grantAccount(ctx: Ctx, input: { personId: string }): Promi
  */
 export async function reissuePassword(ctx: Ctx, input: { userId: string }): Promise<{ tempPassword: string }> {
   requireAdmin(ctx)
-  if (input.userId === ctx.userId) throw new Invalid('자기 계정은 "비밀번호 변경" 에서 바꿉니다.')
+  if (input.userId === ctx.userId) throw new Invalid('자기 계정은 "비밀번호 변경" 에서 바꾸십시오.')
   const password = tempPassword()
   const hash = await hashPassword(password)
   await prisma.$transaction(async (tx) => {
@@ -524,7 +525,7 @@ export async function reissuePassword(ctx: Ctx, input: { userId: string }): Prom
     const ended = await tx.session.deleteMany({ where: { userId: u.id } })
     await writeChangeLog(tx, ctx, {
       entity: 'user', entityId: u.id, type: 'USER_PASSWORD_REISSUE',
-      label: `임시 비밀번호 다시 발급(계정 ${u.id.slice(0, 8)})`,
+      label: `임시 비밀번호 다시 발급(${await loginWordOf(tx, u.id)})`,
       action: 'UPDATE', before: null, after: { mustChangePassword: true, sessionsEnded: ended.count },
     })
   })

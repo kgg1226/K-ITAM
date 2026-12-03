@@ -113,7 +113,7 @@ describe('폐기 확인(disposeMismatch, R-35) — 화면과 service 가 같은 
     expect(disposeMismatch(asset, { ...ok, assetNo: '' })).toBe('자산번호가 맞지 않습니다.')
     expect(disposeMismatch(asset, { ...ok, serial: 'C02XK2' })).toBe('시리얼이 맞지 않습니다.')
     expect(disposeMismatch(asset, { ...ok, serial: null })).toBe('시리얼이 맞지 않습니다.')
-    expect(disposeMismatch(asset, { ...ok, reason: '  ' })).toBe('폐기 사유를 적습니다.')
+    expect(disposeMismatch(asset, { ...ok, reason: '  ' })).toBe('폐기 사유를 적으십시오.')
     expect(disposeMismatch(asset, { ...ok, reason: '가'.repeat(DISPOSE_REASON_MAX + 1) })).toContain(`${DISPOSE_REASON_MAX}자`)
     expect(disposeMismatch(asset, { ...ok, reason: '가'.repeat(DISPOSE_REASON_MAX) })).toBeNull()
   })

@@ -36,7 +36,7 @@ test('폐기 확인 — 자산번호 · 시리얼을 다시 적고 사유를 적
   // 대소문자 · 앞뒤 빈칸은 따지지 않는다
   await box.getByLabel('자산번호 다시 적기').fill(` ${assetNo.toLowerCase()} `)
   await box.getByLabel('시리얼 다시 적기').fill(serial.toLowerCase())
-  await expect(box).toContainText('폐기 사유를 적습니다.')
+  await expect(box).toContainText('폐기 사유를 적으십시오.')
   await expect(go).toBeDisabled()
   await box.getByLabel('폐기 사유').fill('노후로 수리 불가')
   await expect(go).toBeEnabled()

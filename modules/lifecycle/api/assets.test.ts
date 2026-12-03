@@ -28,13 +28,13 @@ describe('자산 입력 거름 — 칸 이름은 화면의 말 (R-65 카)', () =
   it('121자 시리얼은 400 이고, 문구에 영문 키 `serial` 이 없다', async () => {
     const r = await messageOf({ ...blank, serial: 'S'.repeat(121) })
     expect(r.status).toBe(400)
-    expect(r.message).toBe('시리얼 칸은 120자까지 적습니다.')
+    expect(r.message).toBe('시리얼 칸은 120자까지 적으십시오.')
     expect(r.message).not.toMatch(/serial/i)
   })
 
   it('121자 모델도 화면의 말로 몇 자까지인지 말한다', async () => {
     const r = await messageOf({ ...blank, model: 'M'.repeat(121) })
-    expect(r).toEqual({ status: 400, message: '모델 칸은 120자까지 적습니다.' })
+    expect(r).toEqual({ status: 400, message: '모델 칸은 120자까지 적으십시오.' })
   })
 
   it('빈 이름은 "채워야 합니다"', async () => {

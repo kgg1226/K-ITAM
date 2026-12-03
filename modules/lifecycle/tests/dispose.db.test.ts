@@ -34,7 +34,7 @@ describe('폐기 확인 — 자산번호 · 시리얼을 다시 적고 사유를
     await expect(dispose(a.id, { assetNo: 'NB-9999', serial: a.serial, reason: '노후' })).rejects.toThrow(new Invalid('자산번호가 맞지 않습니다.'))
     await expect(dispose(a.id, { assetNo: a.assetNo, serial: 'SN-ABC-2', reason: '노후' })).rejects.toThrow(new Invalid('시리얼이 맞지 않습니다.'))
     await expect(dispose(a.id, { assetNo: a.assetNo, serial: null, reason: '노후' })).rejects.toThrow(Invalid)
-    await expect(dispose(a.id, { assetNo: a.assetNo, serial: a.serial, reason: '   ' })).rejects.toThrow(new Invalid('폐기 사유를 적습니다.'))
+    await expect(dispose(a.id, { assetNo: a.assetNo, serial: a.serial, reason: '   ' })).rejects.toThrow(new Invalid('폐기 사유를 적으십시오.'))
     await expect(dispose(a.id, { assetNo: a.assetNo, serial: a.serial, reason: '가'.repeat(201) })).rejects.toThrow(Invalid)
     expect((await getAsset(admin, a.id)).opStatus).toBe('IN_STOCK')
     expect(await disposeEvent(a.id)).toBeNull()

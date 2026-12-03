@@ -207,6 +207,15 @@ describe('변경 이력', () => {
     expect((log!.after as { status: string }).status).toBe('LEFT')
   })
 
+  it('상태 변경 이력의 대상 글은 화면 말이다 — 영문 상태 코드가 없다(03-decisions 13-159 ④)', async () => {
+    const p = await createPerson(admin, { email: 'r66@example.com', name: '윤채아', orgId: null, jobRoleId: null })
+    await changePersonStatus(su, { id: p.id, version: 0, status: 'ON_LEAVE' })
+    await changePersonStatus(su, { id: p.id, version: 1, status: 'LEFT', retainUntil: '2027-01-01' })
+    const labels = (await prisma.changeLog.findMany({ where: { entityId: p.id, type: { in: ['PERSON_STATUS', 'PERSON_LEFT'] } }, orderBy: { at: 'asc' } })).map((l) => l.label)
+    expect(labels).toEqual(['윤채아 → 휴직', '윤채아 → 퇴사'])
+    expect(labels.join(' ')).not.toMatch(/ON_LEAVE|LEFT/)
+  })
+
   it('막힌 변경은 이력도 남지 않는다', async () => {
     const p = await createPerson(admin, { email: 'a@b.com', name: '가', orgId: null, jobRoleId: null })
     await expect(updatePerson(admin, { id: p.id, version: 99, name: '다' })).rejects.toThrow(Conflict)

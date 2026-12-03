@@ -125,7 +125,7 @@ export async function createAuditRound(ctx: Ctx, input: { name: string }): Promi
   const targets = await listAuditTargetIds(ctx)
   return prisma.$transaction(async (tx) => {
     if (await tx.auditRound.findFirst({ where: { status: 'OPEN' }, select: { id: true } })) {
-      throw new Conflict('이미 열린 실사 회차가 있습니다. 마감한 뒤 새로 엽니다.')
+      throw new Conflict('이미 열린 실사 회차가 있습니다. 마감한 뒤 새로 여십시오.')
     }
     const round = await tx.auditRound.create({ data: { name, openedBy: ctx.userId } })
     await tx.auditItem.createMany({ data: targets.map((assetId) => ({ roundId: round.id, assetId })) })

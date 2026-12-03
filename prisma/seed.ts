@@ -102,7 +102,8 @@ async function seedDemoAccount() {
   const passwordHash = await hashPassword(demo.password)
   const r = await prisma.$transaction(async (tx) => {
     const r = await resetDemoAccountTx(tx, { email: demo.email, passwordHash })
-    const who = `시연 계정(계정 ${r.userId.slice(0, 8)})`
+    // 대상 글에 id 조각 · 로그인 아이디를 적지 않는다 — 시연 계정의 아이디는 저장소 · 기록 어디에도 남기지 않는다(R-51 · 03-decisions 13-159 ④)
+    const who = '시연 계정'
     if (r.created) {
       await writeSeedChangeLog(tx, {
         entity: 'user', entityId: r.userId, type: 'USER_CREATE', label: `${who} — 검증 환경 배포`,

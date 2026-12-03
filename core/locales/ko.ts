@@ -34,6 +34,9 @@ export const common = {
   // ── 표 머리글·필터 ─────────────────────────────────
   actions: '동작',
   filterAll: '전체',
+  /** 거르기가 걸려 0건일 때(리뷰 R-66 다) — 기록이 하나도 없을 때의 말은 화면마다 둔다 */
+  filterEmpty: '조건에 맞는 기록이 없습니다.',
+  filterReset: '거르기 풀기',
   colName: '이름',
   colStatus: '상태',
   /** 소프트웨어 종류. 분류의 속성 타입은 classification 의 `colAttrType` 이다. */
@@ -113,8 +116,8 @@ export const common = {
   bulkClear: '선택 해제',
   datePlaceholder: '예: 2026/11/25',
   dateMonthPlaceholder: '예: 2026/11',
-  dateInvalid: '날짜는 2026/11/25 꼴로 적습니다.',
-  dateMonthInvalid: '달은 2026/11 꼴로 적습니다.',
+  dateInvalid: '날짜는 2026/11/25 꼴로 적으십시오.',
+  dateMonthInvalid: '달은 2026/11 꼴로 적으십시오.',
   // 날짜 칸 옆 달력 단추(03-decisions 13-57, 리뷰 R-40) — 칸 이름을 앞에 붙여 읽는다(같은 폼의 시작 · 끝 날짜를 가르게)
   datePick: (field: string) => (field ? `${field} 달력에서 고르기` : '달력에서 고르기'),
 
@@ -215,11 +218,11 @@ export function transitionText(d: {
   const name = (s: string) => status[s] ?? '다른 상태'
   const verb = TRANSITION_DO[d.subject][d.action] ?? '처리할'
   if (d.incident && d.incident !== 'NONE') {
-    return `${common.incidentStatus[d.incident] || '사고'} 상태인 자산은 ${verb} 수 없습니다. 분실 처리를 먼저 끝냅니다.`
+    return `${common.incidentStatus[d.incident] || '사고'} 상태인 자산은 ${verb} 수 없습니다. 분실 처리를 먼저 끝내십시오.`
   }
   // 퇴사는 상태 바꾸기로 되돌리지 않는다 — 임직원 상세의 "퇴사 되돌리기"(03-flows 18, R-23)
   if (d.subject === 'person' && d.from === 'LEFT') {
-    return '퇴사한 사람의 상태는 바꾸지 않습니다. 파기 전이면 임직원 상세의 "퇴사 되돌리기"를 씁니다.'
+    return '퇴사한 사람의 상태는 바꾸지 않습니다. 파기 전이면 임직원 상세의 "퇴사 되돌리기"를 쓰십시오.'
   }
   const now = `지금 상태는 ${name(d.from)}입니다.`
   const who = d.subject === 'asset' ? '자산' : '사람'
@@ -415,8 +418,9 @@ export const settingsText = {
   colReceivers: '알림 수신 계정 리스트',
   colSlack: 'Slack 발송',
   slackOn: (kind: string) => `${kind} Slack 발송`,
-  /** 조회만 가능한 사람에게 보이는 Slack 발송 칸의 값 */
+  /** 조회만 가능한 사람에게 보이는 Slack 발송 칸의 값 — 끈 것도 "끔" 이다. "—" 는 이 묶음에서 "값 없음"(03-decisions 13-159 ③) */
   slackSendOn: '켬',
+  slackSendOff: '끔',
   // 여러 줄 고친 뒤 한 번 저장(03-decisions ⑩ S-13, 정본 Ex15)
   change: '변경',
   changeOf: (kind: string) => `${kind} 받는 계정 변경`,

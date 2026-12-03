@@ -221,7 +221,7 @@ export async function listHwSupport(ctx: Ctx): Promise<HwSupportDto[]> {
 function assertMaxOs(raw: string): string {
   const v = raw.trim()
   if (!parseMaxOs(v)) {
-    throw new Invalid(`상위 OS 는 제품과 릴리스를 함께 적습니다. 예: windows 11-24h2`)
+    throw new Invalid(`상위 OS 는 제품과 릴리스를 함께 적으십시오. 예: windows 11-24h2`)
   }
   return v
 }

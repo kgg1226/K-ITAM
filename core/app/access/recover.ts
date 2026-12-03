@@ -5,6 +5,7 @@
 import { randomBytes } from 'node:crypto'
 import { prisma } from '@/core/infra/db'
 import { writeSystemChangeLog } from '@/core/app/record/change-log'
+import { loginWordOf } from '@/core/app/account/lock'
 import { hashPassword } from '@/lib/password'
 
 /** IP 제한을 끈다. 허용 목록은 그대로 둔다 — 회선이 바뀐 뒤 목록만 고쳐 다시 켤 수 있게. */
@@ -60,7 +61,8 @@ export type PasswordResetResult =
  * 시스템 운영자가 비밀번호를 잊었을 때 서버에서 임시 비밀번호를 낸다(03-flows 19, 01-structure R-22).
  *
  * 비밀번호 · 강제 변경 · 세션 끊기 · 이력(`PASSWORD_RESET`)이 한 트랜잭션이다(절대 규칙 6). 수행자는 비어 있고
- * 라벨에 "서버 명령" 이라 적는다. **비밀번호와 해시는 이력에도 로그에도 넣지 않는다**(절대 규칙 9) — 이메일도 적지 않는다.
+ * 라벨에 "서버 명령" 이라 적는다. **비밀번호와 해시는 이력에도 로그에도 넣지 않는다**(절대 규칙 9).
+ * 라벨의 계정은 그 사람 이름, 사람과 이어지지 않은 계정이면 로그인 아이디다(03-decisions 13-159 ④) — 앱 로그에는 적지 않는다.
  */
 export async function resetPasswordFromShell(email: string): Promise<PasswordResetResult> {
   const user = await prisma.user.findFirst({
@@ -83,7 +85,7 @@ export async function resetPasswordFromShell(email: string): Promise<PasswordRes
     const ended = await tx.session.deleteMany({ where: { userId: user.id } })
     await writeSystemChangeLog(tx, {
       entity: 'user', entityId: user.id, type: 'PASSWORD_RESET',
-      label: `임시 비밀번호 발급 — 서버 명령(계정 ${user.id.slice(0, 8)})`,
+      label: `임시 비밀번호 발급 — 서버 명령(${await loginWordOf(tx, user.id)})`,
       action: 'UPDATE',
       before: { mustChangePassword: user.mustChangePassword },
       after: { mustChangePassword: true, sessionsEnded: ended.count },
