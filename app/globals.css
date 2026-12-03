@@ -110,6 +110,8 @@ body {
 .shell--bare > main, .shell--bare { padding: 0; }
 .shell__main { min-width: 0; display: flex; flex-direction: column; }
 main { padding: 28px 32px 48px; min-width: 0; }
+/* 바깥 틀은 main 의 여백 하나다(화면 시안 v1.6) — 화면 상자(.assets · .people · .software …)는 여백을 더하지 않는다.
+   더하면 그 화면만 탭 줄 · 뒤로 링크 · 제목 자리가 16 · 24px 밀린다(리뷰 R-65 사 · R-63 다). 최대 폭은 화면마다 다를 수 있다 */
 
 .side { border-right: 1px solid var(--bd); padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; }
 .side__brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; font-size: 15px; }
@@ -236,7 +238,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 }
 
 /* 분류 관리 · 속성 정의 — 클래스 이름은 화면 이름을 접두로 둔다 */
-.classification, .attr-def { padding: 24px 16px; max-width: 900px; }
+.classification, .attr-def { max-width: 900px; }
 
 .classification__table, .attr-def__table {
   width: 100%; min-width: 680px; border-collapse: collapse; table-layout: fixed;
@@ -362,7 +364,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .classification__error, .attr-def__error { color: var(--red); font-size: 12px; margin: 8px 0 0; }
 
 /* 변경 이력 */
-.changes { padding: 24px 16px; max-width: 1100px; }
+.changes { max-width: 1100px; }
 
 
 .changes__table { width: 100%; min-width: 820px; border-collapse: collapse; table-layout: fixed; }
@@ -408,7 +410,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .changes__empty { color: var(--tx2); font-size: 13px; }
 
 /* 임직원 · 조직 · 직무 — 표 모양은 분류 화면과 같다 */
-.people, .org, .role { padding: 24px 16px; max-width: 1000px; }
+.people, .org, .role { max-width: 1000px; }
 /* 좌측 목록 + 우측 상세(U-12e, S-4)는 두 칸이라 폭을 넓힌다 */
 .org, .role, .classification { max-width: none; }
 
@@ -429,19 +431,27 @@ main { padding: 28px 32px 48px; min-width: 0; }
   background: var(--hover);
 }
 .people__mail { font-family: var(--mono); font-size: 12px; }
+/* 메일은 말줄임하지 않는다 — 1280px 에서 칸을 넓혀 한 줄, 더 긴 주소는 아무 자리에서나 줄을 바꾼다(리뷰 R-65 마) */
+.people__table td.people__mail { white-space: normal; overflow-wrap: anywhere; }
+/* 퇴사의 파기됨 · 파기 예정일 꼬리표는 상태 아래 둘째 줄 — 말줄임 밖에 두어 날짜가 잘리지 않는다(리뷰 R-65 마) */
+.people__status .tag { display: block; inline-size: fit-content; max-inline-size: 100%; margin-top: 2px; white-space: normal; }
 .people__num, .org__num, .role__num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
-/* 이름 · 이메일 · 조직 · 직책(리뷰 R-54) · 직무 · 상태 · 보유 자산 · 동작 — 칸을 더하면 여기도 함께 나눈다(합 100%) */
-.people__table th:nth-child(1) { width: 10%; }
-.people__table th:nth-child(2) { width: 15%; }
+/* 이름 · 이메일 · 조직 · 직책(리뷰 R-54) · 직무 · 상태 · 보유 자산 · 동작 — 칸을 더하면 여기도 함께 나눈다(합 100%).
+   메일 칸은 1280px(본문 약 980px)에서 흔한 길이의 주소가 한 줄에 들게 넓다(리뷰 R-65 마) */
+.people__table th:nth-child(1) { width: 11%; }
+.people__table th:nth-child(2) { width: 21%; }
 .people__table th:nth-child(3) { width: 12%; }
-.people__table th:nth-child(4) { width: 9%; }
+.people__table th:nth-child(4) { width: 8%; }
 .people__table th:nth-child(5) { width: 10%; }
-.people__table th:nth-child(6) { width: 12%; }
-.people__table th:nth-child(7) { width: 8%; }
+.people__table th:nth-child(6) { width: 11%; }
+.people__table th:nth-child(7) { width: 7%; }
 /* 퇴사 처리에 들어가면 날짜 칸과 버튼 둘이 함께 들어온다.
    한 줄로 묶으면 칸을 넘쳐 눌리지 않으므로 여기만 줄바꿈을 허용한다. */
-.people__actions { text-align: right; width: 24%; white-space: normal; }
+.people__actions { text-align: right; width: 20%; white-space: normal; }
+/* 동작 칸은 말줄임하지 않는다 — 단추 줄이 칸 안쪽 끝을 조금이라도 넘으면 말줄임표 자리가 단추를 덮어 눌리지 않는다(리뷰 R-65 마).
+   단추 사이에는 줄을 바꿀 틈이 없어 넘친 단추가 다음 줄로 내려가지 않는다. 폭 20% 는 "퇴사 되돌리기 · 파기" 한 줄이 드는 폭이다 */
+.people__table td.people__actions { text-overflow: clip; }
 .people__actions .btn, .people__actions input { margin: 2px 0 2px 4px; }
 /* 파기 확인 — 되돌릴 수 없다는 한 줄(03-flows 18). */
 .people__warn { display: block; font-size: 12px; color: var(--red); margin: 2px 0; text-align: left; }
@@ -608,7 +618,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 }
 
 /* 자산 목록 · 상세 · 등록 · 대시보드 */
-.assets, .asset-page, .dash { padding: 24px 16px; max-width: 1180px; }
+.assets, .asset-page, .dash { max-width: 1180px; }
 .dash__empty { font-size: 12.5px; color: var(--tx3); margin: 0 0 20px; }
 .asset-page .page-head__text > p .chip, .asset-page .page-head__text > p .tag { margin-left: 6px; }
 .asset-page__crumb { font-size: 12.5px; margin: 0 0 12px; }
@@ -653,7 +663,9 @@ main { padding: 28px 32px 48px; min-width: 0; }
 /* 거꾸로 된 기간의 안내(13-152 ②) — 칸 아래. 비어 있어도 자리를 지키는 알림 영역이라 글이 없으면 높이만 접는다 */
 .disposed__note { margin: 4px 0 0; font-size: 12.5px; color: var(--amber); }
 .disposed__note:empty { margin: 0; }
-.assets__table { min-width: 1040px; }
+/* 1280px 화면(본문 약 980px, 창 스크롤 막대가 있어도 960px 남짓)에서 "무상 수리 만료" 까지 가로 스크롤 없이 보이게 최소 폭을 본문 안으로 둔다 —
+   좁은 화면만 스크롤 래퍼(리뷰 R-65 라 · R-63 다와 같은 규칙). 줄어든 폭은 말줄임 칸이 나눠 지고 전체 글은 title 로 준다(R-65 마) */
+.assets__table { min-width: 920px; }
 .events__table { min-width: 560px; }
 .assets__table th, .events__table th, .disposed__table th {
   text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--bd);
@@ -1750,7 +1762,7 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 
 /* ── 보안 지원 종료 (단계 5-C) ─────────────────────────── */
 
-.eol-page { padding: 24px 16px; max-width: 1200px; }
+.eol-page { max-width: 1200px; }
 
 .eol__warn { margin: 0 0 12px; font-size: 12.5px; color: var(--amber); }
 .eol__empty { margin: 12px 0; font-size: 13px; color: var(--tx3); }
@@ -2008,7 +2020,7 @@ main.login, .pw {
 .ip-notice__again { margin: 8px 0 0; font-size: 12.5px; color: var(--tx2); }
 
 /* ── 접근 통제 — IP 제한 (단계 6) ─────────────────────────── */
-.ip-guard, .login-log { padding: 24px 16px; max-width: 1100px; }
+.ip-guard, .login-log { max-width: 1100px; }
 .ip-guard__head p, .login-log__head p { margin: 0 0 14px; color: var(--tx2); font-size: 13px; }
 .ip-guard__head .ip-guard__scope { color: var(--tx); font-weight: 600; margin-bottom: 6px; }
 
@@ -2073,7 +2085,7 @@ main.login, .pw {
 .login-log__note { margin: 12px 0 0; font-size: 12px; color: var(--tx3); }
 
 /* ── 분실 처리 (단계 7) ───────────────────────────────────── */
-.incidents { padding: 24px 16px; max-width: 1100px; }
+.incidents { max-width: 1100px; }
 .incidents__check { margin: 0 0 18px; }
 .incidents__check ol { margin: 0; padding-left: 20px; font-size: 13px; color: var(--tx2); }
 .incidents__check li + li { margin-top: 4px; }
@@ -2100,7 +2112,7 @@ main.login, .pw {
 .incidents__report-actions { display: flex; gap: 8px; justify-content: flex-end; }
 
 /* ── 실사 (단계 7) ────────────────────────────────────────── */
-.audit { padding: 24px 16px; max-width: 1100px; }
+.audit { max-width: 1100px; }
 .audit__empty p { margin: 0 0 12px; font-size: 13px; color: var(--tx2); }
 .audit__open { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
 .audit__open label span { display: block; font-size: 11.5px; color: var(--tx2); margin-bottom: 4px; }
@@ -2129,7 +2141,7 @@ main.login, .pw {
 .audit__past p { margin: 0 0 6px; font-size: 13px; }
 
 /* ── CSV 가져오기 (단계 7) ────────────────────────────────── */
-.import { padding: 24px 16px; max-width: 1100px; }
+.import { max-width: 1100px; }
 .import__upload { margin: 0 0 18px; }
 .import__upload p { margin: 0 0 6px; }
 .import__form, .import__apply { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 8px 0 14px; }
@@ -2215,7 +2227,7 @@ main.login, .pw {
 .attachments--none .attachments__form { margin: 0; }
 
 /* ── 내보내기 (03-flows 15 · "즉시 내보내기", 단계 8 · U-12i, 정본 Ex13) ── */
-.exports { padding: 24px 16px; max-width: 1100px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.exports { max-width: 1100px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .exports .page-head { margin-bottom: 0; }
 .exports__table { width: 100%; min-width: 40rem; border-collapse: collapse; font-size: 13px; }
 .exports__table th {

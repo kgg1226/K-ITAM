@@ -6,7 +6,7 @@ import { canSeePlanPrice, getAssignChoices, listSoftware, managerFilterOf, type 
 import { uuidOrUndefined } from '@/core/http/page-guard'
 import { AssignBlock, SoftwareNew } from '@/modules/account/ui'
 import { getTargetCosts } from '../service'
-import { addMonths, monthOf, renewSoon, RENEW_SOON_DAYS } from '../rules'
+import { addMonths, monthOf, renewSoon, RENEW_SOON_DAYS, softwareMark } from '../rules'
 import { kstToday } from '@/core/domain/day'
 import type { TargetCostDto } from '../dto'
 import { PageHead } from '@/core/ui/page-head'
@@ -50,11 +50,6 @@ function withQuery(path: string, q: Query): string {
 
 function pick<T extends string>(value: string | undefined, allowed: readonly T[]): T | undefined {
   return value && (allowed as readonly string[]).includes(value) ? (value as T) : undefined
-}
-
-/** 표 첫 칸의 표지 — 이름 앞 두 글자. 꾸밈이라 읽지 않는다(`aria-hidden`). */
-function markOf(name: string): string {
-  return Array.from(name.replace(/\s+/g, '')).slice(0, 2).join('')
 }
 
 /** 갱신일까지 남은 날 — "갱신 31일 전 · 오늘 갱신 · 갱신 31일 지남"(목록 · 카드가 같은 말, 03-decisions 13-104) */
@@ -272,7 +267,7 @@ export default async function SoftwareListPage(props: {
                       {/* 행 머리 — 다른 칸이 어느 소프트웨어의 값인지 읽기 프로그램이 함께 읽는다 */}
                       <th scope="row">
                         <div className="software__name">
-                          <span className="software__mark" aria-hidden="true">{markOf(s.name)}</span>
+                          <span className="software__mark" aria-hidden="true">{softwareMark(s.name)}</span>
                           <div>
                             <Link href={softwareHref(locale, s.id)}>{s.name}</Link>
                             {/* 종류 · "책임자 {이름}" — 정보 공개 범위 software.manager(screens.md "소프트웨어 현황", 단계 U-5) */}

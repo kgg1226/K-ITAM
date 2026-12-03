@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { PersonSub } from '@/core/ui/person-sub'
+import { withPersonSub } from '@/core/domain/person-sub'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { BulkBar } from '@/core/ui/bulk-bar'
@@ -44,6 +45,17 @@ type PlanOpt = { id: string; softwareId: string; name: string }
 function nameLink(locale: string, id: string | null, name: string | null): ReactNode {
   if (!name) return '—'
   return id ? <Link href={personHref(locale, id)}>{name}</Link> : name
+}
+
+/**
+ * 사용자 칸의 전체 글(리뷰 R-63 라 · R-65 마) — 칸이 말줄임해도 마우스를 올리면 다 보인다. 공유 계정은 책임자 이름,
+ * 개인 계정은 "이름 (조직 · 직책)" 에 메일(보일 때만, `withMail`)을 붙인다. 보조 글은 같은 이름일 때만 온다(R-57)
+ */
+function whoTitle(a: AccountDto, withMail = false): string | undefined {
+  if (a.isShared) return a.sharedAccountResponsibleName ?? undefined
+  if (!a.personName) return undefined
+  const name = withPersonSub(a.personName, a.personSub)
+  return withMail && a.personEmail ? `${name} · ${a.personEmail}` : name
 }
 
 /** 막힌 계정을 알릴 때의 이름 — 누구의 어느 계정인지 둘 다 적는다(한 사람이 여러 계정을 들 수 있다) */
@@ -258,7 +270,7 @@ export function AccountRows({
           </td>
         )}
         {showPerson && (
-          <td>
+          <td title={whoTitle(a)}>
             {a.isShared ? (
               <>
                 <span className="tag tag--quiet">{ko.shared}</span>
@@ -275,7 +287,7 @@ export function AccountRows({
           </td>
         )}
         {showSoftware && <td><Link href={softwareHref(locale, a.softwareId)}>{a.softwareName}</Link></td>}
-        <td className="accounts__login">{a.loginId ?? '—'}</td>
+        <td className="accounts__login" title={a.loginId ?? undefined}>{a.loginId ?? '—'}</td>
         <td>{a.planName ?? (a.planId === null ? ko.noPlanOption : '—')}</td>
         <td className="accounts__status">{statusTags(a)}</td>
         {canWrite && <td className="num">{!released && rowAction(a)}</td>}
@@ -319,7 +331,7 @@ export function AccountRows({
           </td>
         )}
         {showPerson && (
-          <td className="accounts__who">
+          <td className="accounts__who" title={whoTitle(a, true)}>
             {a.isShared ? (
               <>
                 <span className="tag tag--quiet">{ko.shared}</span>
@@ -339,7 +351,7 @@ export function AccountRows({
         )}
         {showPerson && <td>{a.isShared ? '—' : (a.personJob ?? '—')}</td>}
         {showSoftware && <td><Link href={softwareHref(locale, a.softwareId)}>{a.softwareName}</Link></td>}
-        <td className="accounts__login">
+        <td className="accounts__login" title={a.loginId ?? undefined}>
           {a.loginId ?? '—'}
           {/* 사용자 칸이 없는 표(자기 계정만 보는 사람)는 꼬리표를 여기에 단다 */}
           {!showPerson && rowTags(a)}

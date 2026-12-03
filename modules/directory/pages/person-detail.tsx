@@ -127,7 +127,8 @@ export default async function PersonDetailPage(props: {
             </span>
           }
           primary={canManage && p.status !== 'LEFT'
-            ? <Link className="btn" href={`${base}?edit=1`} scroll={false}>{ko.personEdit}</Link>
+            // 머리의 주 동작 하나 — 주 단추 모양(04-ui "주 버튼 1개" · 리뷰 R-65 사)
+            ? <Link className="btn btn--primary" href={`${base}?edit=1`} scroll={false}>{ko.personEdit}</Link>
             : undefined}
           more={more}
         />

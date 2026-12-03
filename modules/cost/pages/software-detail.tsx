@@ -19,7 +19,7 @@ import {
 } from '@/modules/account/reads'
 import { AccountRows, AssignBlock, ManagerHead, ManagerTransferBox, PlanForm, RequestBox, SoftwareEdit } from '@/modules/account/ui'
 import { getSoftwarePlanCosts, getTargetCosts, listContracts, listPlanRenewals } from '../service'
-import { monthOf } from '../rules'
+import { monthOf, softwareMark } from '../rules'
 import { ko } from '../locales/ko'
 import { amount, won } from '@/core/domain/money-view'
 import { fields } from '../visibility'
@@ -160,7 +160,7 @@ export default async function SoftwareDetailPage(props: {
         title={
           <>
             {/* 머리 글자 상자(시안) — 이름의 앞 두 글자. 읽는 사람에게는 이름이 이미 있다 */}
-            <span className="software-detail__mark" aria-hidden="true">{markOf(software.name)}</span>
+            <span className="software-detail__mark" aria-hidden="true">{softwareMark(software.name)}</span>
             {software.name}
             <span className="tag tag--quiet">{ko.softwareType[software.type]}</span>
           </>
@@ -476,10 +476,3 @@ export default async function SoftwareDetailPage(props: {
   )
 }
 
-/** 머리 글자 상자의 글자 — 이름 앞 두 글자(라틴 글자는 첫 글자 대문자 · 둘째 소문자, 한글은 첫 글자 하나) */
-function markOf(name: string): string {
-  const chars = Array.from(name.trim())
-  if (chars.length === 0) return '—'
-  if (!/[A-Za-z0-9]/.test(chars[0]!)) return chars[0]!
-  return (chars[0]!.toUpperCase() + (chars[1] ?? '').toLowerCase()).trim()
-}

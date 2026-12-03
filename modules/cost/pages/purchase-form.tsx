@@ -49,7 +49,8 @@ export function PurchaseForm({ assetId, version, price, day }: { assetId: string
         <label htmlFor={dayId}>{d.purchaseDay}</label>
         <DateInput id={dayId} value={dt} onChange={setDt} />
       </div>
-      <button type="submit" disabled={busy}>{d.save}</button>
+      {/* 이 상자의 주 동작 — 주 단추 모양(리뷰 R-65 아) */}
+      <button type="submit" className="btn btn--primary" disabled={busy}>{d.save}</button>
       {error ? <p className="field-error" role="alert">{error}</p> : null}
       {done ? <p className="field-done" role="status">{d.saved}</p> : null}
     </form>
