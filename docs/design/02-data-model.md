@@ -753,8 +753,8 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | no | 정수, **유일**, 1부터 늘어난다(시퀀스). GitHub 이슈 제목의 `[의견 #n]` 과 알림의 번호다 |
 | kind | `BUG` · `DEFECT` · `FEATURE` · `SECURITY`(버그 · 결함 · 기능 요청 · 보안, 13-75) |
 | title | 120자까지 |
-| happened | 무엇이 일어났는지. 2,000자까지 |
-| expected? | 어떻게 되어야 하는지. 2,000자까지, 비울 수 있다 |
+| happened | 현상(화면 칸 이름, 13-153). 2,000자까지 |
+| expected? | 기대 결과(화면 칸 이름, 13-153). 2,000자까지, 비울 수 있다 |
 | screenPath? | 어느 화면 이야기인지 — 창을 연 화면의 경로(언어 앞머리 · 질의 문자열 · `#` 뒤를 뗀 앱 안 경로, 200자까지). 비울 수 있다 |
 | status | `RECEIVED` · `REVIEWING` · `GIT_REGISTERED` · `DONE` · `REJECTED`(접수 · 검토 중 · Git 작업 등록 · 완료 · 반려) |
 | rejectReason? | 반려 사유. **반려로 바꿀 때 비울 수 없다**(200자까지, 13-113). 다른 상태로 바꾸면 비운다 — 지난 사유는 변경 이력에 남는다 |
