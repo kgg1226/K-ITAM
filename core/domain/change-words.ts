@@ -260,7 +260,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   attrDefs: '속성 정의',
   autoRenew: '자동 갱신',
   blockedAt: '차단 시각',
-  changes: '변경 이력 거르기',
+  changes: '변경 이력 필터',
   children: '하위 분류',
   ciaA: '가용성 점수',
   ciaC: '기밀성 점수',

@@ -48,7 +48,9 @@ export const ko = {
   } as Record<string, string>,
   logNewDevice: '새 기기',
   logEmpty: '아직 로그인 기록이 없습니다. 누군가 로그인하면 여기에 쌓입니다.',
-  logFilterLabel: '결과로 거르기',
+  logFilterLabel: '결과 필터',
+  // IP 필터(03-decisions 13-163 · 리뷰 R-69) — 결과 버튼 줄 오른쪽의 꼬리표 "IP <주소> · 필터 해제"
+  logIpTag: (ip: string) => `IP ${ip}`,
   // 결과 꼬리표 · 버튼 · 카드(06-glossary "로그인 이력의 결과 꼬리표", 03-decisions 13-41 · 13-42)
   logTag: {
     SUCCESS: '성공', WRONG_PASSWORD: '비밀번호 틀림', UNKNOWN_ID: '없는 아이디',
@@ -79,5 +81,7 @@ export const ko = {
   blockEmpty: '막혀 있는 IP 가 없습니다.',
   blockReleasedTitle: '해제된 차단',
   blockReleasedBy: (by: string | null, at: string) => `${at} ${by ?? '알 수 없음'} 해제`,
+  // 차단 줄마다 — 로그인 이력 `?ip=` 로 간다. 로그인 이력 조회 권한이 있을 때만(03-decisions 13-163)
+  blockSeeLog: '로그인 이력 보기',
   blockNat: '사무실이 공인 IP 하나를 나눠 쓰면 사무실 전체가 함께 막힙니다. 이 화면에 못 들어오면 서버에서 npm run ip-block:release -- <IP> 로 풉니다.',
 }

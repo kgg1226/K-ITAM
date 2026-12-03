@@ -50,7 +50,7 @@ test('계정 목록 — 고른 줄이 쪽을 넘겨도 남고, 칩을 바꾸면 
   const rows = page.locator('table.accounts tbody tr')
   const pager = page.getByRole('navigation', { name: '쪽 이동' })
   const bar = page.getByRole('region', { name: '고른 항목 일괄 처리' })
-  const chips = page.getByRole('list', { name: '플랜으로 거르기' }).getByRole('link')
+  const chips = page.getByRole('list', { name: '플랜 필터' }).getByRole('link')
   const pick = (n: number) => page.getByRole('checkbox', { name: `${swName} ${nameOf(n)} 선택` })
 
   // ── 20명씩 — 1쪽 20명 · 2쪽 3명 ──
@@ -180,7 +180,7 @@ test('오른쪽 영역 — 열리면 초점이 제목으로, 닫히면 연 단�
   await expect(add).toBeFocused()
 
   // ── 칩은 링크다 — 초점을 두고 Enter 면 걸러지고, 켜진 칩을 aria-current 로 알린다 ──
-  const chips = page.getByRole('list', { name: '플랜으로 거르기' }).getByRole('link')
+  const chips = page.getByRole('list', { name: '플랜 필터' }).getByRole('link')
   await chips.nth(1).focus()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/plan=[0-9a-f-]{36}/)

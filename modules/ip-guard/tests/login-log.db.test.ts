@@ -29,7 +29,7 @@ async function account(id: string, name: string, email: string): Promise<string>
   return full
 }
 
-type Row = { result: 'SUCCESS' | 'FAIL' | 'BLOCKED'; userId?: string; attemptedId?: string; failReason?: string; at?: Date }
+type Row = { result: 'SUCCESS' | 'FAIL' | 'BLOCKED'; userId?: string; attemptedId?: string; failReason?: string; at?: Date; ip?: string }
 async function log(...rows: Row[]) {
   for (const r of rows) await prisma.loginLog.create({ data: { ip: IP, ...r } })
 }
@@ -115,9 +115,55 @@ describe('결과 버튼 다섯 · 건수(13-42, screens "필터 버튼")', () =>
   it('버튼 건수는 남은 기록 전부, 버튼 하나만 골랐을 때의 수와 같다', async () => {
     await seed()
     const counts = await countLoginFilters(sup)
-    expect(counts).toEqual({ all: 6, SUCCESS: 2, FAIL: 2, IP_NOT_ALLOWED: 1, ACCOUNT_LOCKED: 1 })
+    expect(counts).toEqual({ all: 6, total: 6, SUCCESS: 2, FAIL: 2, IP_NOT_ALLOWED: 1, ACCOUNT_LOCKED: 1 })
     for (const f of ['SUCCESS', 'FAIL', 'IP_NOT_ALLOWED', 'ACCOUNT_LOCKED'] as const) {
       expect((await listLoginLogs(sup, { results: [f] })).length).toBe(counts[f])
+    }
+  })
+})
+
+describe('IP 필터 — 한 주소와 정확히 같은 줄만(03-decisions 13-163 · 리뷰 R-69)', () => {
+  /** 다른 IP — 같은 앞부분(`203.0.113.`)이라 앞부분 맞춤 · 대역으로 걸면 섞인다 */
+  const OTHER = '203.0.113.70'
+
+  async function seed() {
+    const ua = await account('a', '가나다', `gana@${D}`)
+    await log(
+      { result: 'SUCCESS', userId: ua },
+      { result: 'FAIL', attemptedId: `stranger@${D}`, failReason: 'INVALID_EMAIL_OR_PASSWORD' },
+      { result: 'BLOCKED', userId: ua, failReason: 'IP_NOT_ALLOWED' },
+      { result: 'SUCCESS', userId: ua, ip: OTHER },
+      { result: 'FAIL', attemptedId: `gana@${D}`, failReason: 'INVALID_EMAIL_OR_PASSWORD', ip: OTHER },
+    )
+  }
+
+  it('고른 IP 의 줄만 나온다 — 다른 IP(앞부분이 같아도)는 빠지고, 결과 버튼과 함께 걸린다(AND)', async () => {
+    await seed()
+    const mine = await listLoginLogs(sup, { ip: IP })
+    expect(mine.map((r) => r.ip)).toEqual([IP, IP, IP])
+    expect(mine.map((r) => r.tag).sort()).toEqual(['IP_NOT_ALLOWED', 'SUCCESS', 'UNKNOWN_ID'])
+    expect((await listLoginLogs(sup, { ip: OTHER })).map((r) => r.tag).sort()).toEqual(['SUCCESS', 'WRONG_PASSWORD'])
+    // 결과 버튼과 함께 — 이 IP 의 비밀번호 틀림만
+    const fails = await listLoginLogs(sup, { results: ['FAIL'], ip: IP })
+    expect(fails.map((r) => [r.ip, r.tag])).toEqual([[IP, 'UNKNOWN_ID']])
+    // 계정 칸 가림 규칙은 거른 줄에도 그대로 — 지금 없는 아이디는 가린 값만
+    expect(fails[0]).toMatchObject({ account: null, maskedId: `str***@${D}` })
+  })
+
+  it('결과 버튼 건수 · 요약 띠도 그 IP 안에서 센다 — "전체" 도 그 IP, total 은 IP 와 상관없이 전부', async () => {
+    await seed()
+    expect(await countLoginFilters(sup, { ip: IP })).toEqual({ all: 3, total: 5, SUCCESS: 1, FAIL: 1, IP_NOT_ALLOWED: 1, ACCOUNT_LOCKED: 0 })
+    expect(await countLoginFilters(sup, { ip: OTHER })).toEqual({ all: 2, total: 5, SUCCESS: 1, FAIL: 1, IP_NOT_ALLOWED: 0, ACCOUNT_LOCKED: 0 })
+    expect(await countLoginFilters(sup, { ip: '198.51.100.1' })).toMatchObject({ all: 0, total: 5 })
+    expect(await countLoginWeek(sup, { ip: IP })).toMatchObject({ SUCCESS: 1, FAIL: 1, IP_NOT_ALLOWED: 1, ACCOUNT_LOCKED: 0 })
+    expect(await countLoginWeek(sup)).toMatchObject({ SUCCESS: 2, FAIL: 2, IP_NOT_ALLOWED: 1 })
+  })
+
+  it('IPv4 한 주소가 아니면 걸지 않는다 — 창구도 다시 본다(대역 · 앞부분 · 꾸민 값은 전체)', async () => {
+    await seed()
+    for (const bad of ['203.0.113.0/24', '203.0.113', '203.0.113.', "203.0.113.7' OR '1'='1", ' 203.0.113.7', '', null]) {
+      expect((await listLoginLogs(sup, { ip: bad })).length, String(bad)).toBe(5)
+      expect(await countLoginFilters(sup, { ip: bad })).toMatchObject({ all: 5, total: 5 })
     }
   })
 })
@@ -144,6 +190,10 @@ describe('권한 — 로그인 이력 조회(07-permissions)', () => {
       await expect(listLoginLogs(ctx)).rejects.toThrow(NotFound)
       await expect(countLoginWeek(ctx)).rejects.toThrow(NotFound)
       await expect(countLoginFilters(ctx)).rejects.toThrow(NotFound)
+      // IP 필터를 걸어도 같다 — 걸러 보는 길로 권한을 비켜 가지 않는다(리뷰 R-69)
+      await expect(listLoginLogs(ctx, { ip: IP })).rejects.toThrow(NotFound)
+      await expect(countLoginWeek(ctx, { ip: IP })).rejects.toThrow(NotFound)
+      await expect(countLoginFilters(ctx, { ip: IP })).rejects.toThrow(NotFound)
     }
     const reader = asCtx('u-reader', { login_log: 1 })
     expect(await countLoginFilters(reader)).toMatchObject({ all: 0 })

@@ -29,7 +29,7 @@ export const ko = {
   inboxHelp: '최고 관리자만 봅니다. 상태를 바꾸면 적은 사람의 알림함에 갑니다.',
   inboxAll: '전체',
   chipClosed: '닫힘',
-  inboxFilterLabel: '상태로 거르기',
+  inboxFilterLabel: '상태 필터',
   colKind: '구분',
   colTitle: '제목',
   colWriter: '적은 사람',
@@ -80,7 +80,7 @@ export const ko = {
   /** 붙을 라벨 — 주소에는 싣지 않고 제보 저장소의 작업이 붙인다(13-140) */
   previewLabels: '붙을 라벨(제보 저장소가 붙입니다)',
   hidden: (n: number) => (n > 0 ? `${n}곳을 가렸습니다.` : '가린 곳이 없습니다.'),
-  previewHelp: '올린 뒤에는 GitHub 에서만 고칠 수 있고, 고치기 전 내용도 GitHub 수정 기록에 누구나 볼 수 있게 남습니다. 사람 이름 · 이메일 · 자산번호 · 시리얼은 넣지 않습니다. 확인할 때 서버가 한 번 더 거릅니다.',
+  previewHelp: '올린 뒤에는 GitHub 에서만 고칠 수 있고, 고치기 전 내용도 GitHub 수정 기록에 누구나 볼 수 있게 남습니다. 사람 이름 · 이메일 · 자산번호 · 시리얼은 넣지 않습니다. 확인할 때 서버가 한 번 더 찾아 가립니다.',
   confirmOpen: '확인하고 GitHub 열기',
   newWindow: '(새 창)',
   popupBlocked: 'GitHub 새 이슈 화면을 새 창으로 열었습니다. 열리지 않았으면 이 링크를 누르십시오 —',

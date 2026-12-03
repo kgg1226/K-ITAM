@@ -72,7 +72,7 @@ test('넓은 화면 — 요약 띠 · 필터 줄, 접는 단추 없음, 할당 �
   expect(errors).toEqual([])
 })
 
-test('390px — 고르기 칸은 "거르기 n" 으로 접히고, 고른 조건이 있으면 펼친 채 · 가로로 밀리지 않는다 (13-118)', async ({ page }) => {
+test('390px — 고르기 칸은 "필터 n" 으로 접히고, 고른 조건이 있으면 펼친 채 · 가로로 밀리지 않는다 (13-118)', async ({ page }) => {
   const errors = watchErrors(page)
   await page.setViewportSize({ width: 390, height: 844 })
 
@@ -81,7 +81,7 @@ test('390px — 고르기 칸은 "거르기 n" 으로 접히고, 고른 조건�
   // 체크 펼침 목록도 `<details>` 라 바로 아래 단추만 잡는다
   const toggle = fold.locator('> summary')
   await expect(toggle).toBeVisible()
-  await expect(toggle).toHaveText('거르기')
+  await expect(toggle).toHaveText('필터')
   await expect(fold).not.toHaveAttribute('open', '')
   await expect(page.locator('#warranty')).toBeHidden()
   // 검색 칸 · 필터 버튼은 접지 않는다
@@ -94,7 +94,7 @@ test('390px — 고르기 칸은 "거르기 n" 으로 접히고, 고른 조건�
   // 고른 조건이 있으면 처음부터 펼친다 — 걸린 조건이 숨지 않게. 단추 글에 고른 칸 수(읽기 프로그램에는 "고른 조건 1개")
   await page.goto('/ko/assets?warranty=month')
   await expect(page.locator('.filter-fold')).toHaveAttribute('open', '')
-  await expect(page.locator('.filter-fold > summary')).toHaveAccessibleName(/거르기\s*고른 조건 1개/)
+  await expect(page.locator('.filter-fold > summary')).toHaveAccessibleName(/필터\s*고른 조건 1개/)
   await expect(page.locator('#warranty')).toBeVisible()
   await expect(page.locator('#warranty')).toHaveValue('month')
   expect(await overflowsX(page)).toBe(false)

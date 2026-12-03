@@ -284,10 +284,10 @@ describe('변경 이력 대상 (03-decisions 13-31 · 13-32)', () => {
     expect(rows.length).toBeGreaterThan(0)
     expect(rows.every((x) => x['대상 종류'] === '임직원')).toBe(true)
     expect(rows.some((x) => x['대상']!.includes('이산'))).toBe(false)
-    expect(one.get('목록.txt')).toContain('변경 이력 거르기: 임직원 한 명')
+    expect(one.get('목록.txt')).toContain('변경 이력 필터: 임직원 한 명')
     const log = await prisma.changeLog.findFirstOrThrow({ where: { type: 'EXPORT_GENERATED' } })
     expect(log.after).toMatchObject({ changes: { entity: ['person'], entityId: p3.id } })
-    expect(log.label).toContain('변경 이력 — 거른 조건(임직원 한 명)')
+    expect(log.label).toContain('변경 이력 — 필터 조건(임직원 한 명)')
 
     const kinds = unzip((await createInstantExport(admin, {
       targets: ['changes'], period: today(), changes: { entity: ['software', 'no-such-kind'] }, mask: false,

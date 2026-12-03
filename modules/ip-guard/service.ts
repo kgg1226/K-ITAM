@@ -11,7 +11,7 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { canAddIpAllow, canManageIpGuard, canReadIpGuard, canReleaseBlock, canSeeLoginLog } from '@/core/domain/auth/policy'
 import { countIpRestricted } from '@/core/app/access/perms'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
-import { isAllowed, normalizeCidr, MIN_PREFIX } from '@/core/domain/ip/cidr'
+import { exactIpv4, isAllowed, normalizeCidr, MIN_PREFIX } from '@/core/domain/ip/cidr'
 import { kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
 import { maskLogin } from '@/core/domain/mask'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
@@ -256,6 +256,18 @@ function filtersWhere(fs: readonly LoginFilterDto[]): Prisma.LoginLogWhereInput 
   return fs.length === 0 ? {} : { OR: fs.map(filterWhere) }
 }
 
+/** 로그인 이력의 IP 필터(03-decisions 13-163) — 한 주소. 비면 걸지 않는다 */
+export type LoginIpScope = { ip?: string | null }
+
+/**
+ * IP 필터의 조건 — 그 주소와 **정확히 같은** 줄만(대역 · 앞부분 맞춤 없음). 화면이 `?ip=` 를 먼저 검사하지만 이 창구도 다시 본다 —
+ * IPv4 한 주소가 아니면 걸지 않는다(화면과 같은 규칙: 잘못된 값은 오류가 아니라 무시, 리뷰 R-69).
+ */
+function ipWhere(scope: LoginIpScope): Prisma.LoginLogWhereInput {
+  const ip = scope.ip ? exactIpv4(scope.ip) : null
+  return ip ? { ip } : {}
+}
+
 /** 결과 꼬리표(06-glossary "로그인 이력의 결과 꼬리표") — 실패는 입력한 아이디가 지금 있는 계정이면 비밀번호 틀림, 아니면 없는 아이디 */
 function tagOf(result: string, failReason: string | null, registered: boolean): LoginTagDto {
   if (result === 'SUCCESS') return 'SUCCESS'
@@ -274,11 +286,12 @@ function tagOf(result: string, failReason: string | null, registered: boolean): 
  */
 export async function listLoginLogs(
   ctx: Ctx,
-  filter: { results?: readonly LoginFilterDto[] } = {},
+  filter: { results?: readonly LoginFilterDto[] } & LoginIpScope = {},
 ): Promise<LoginLogRowDto[]> {
   requireLog(ctx)
   const rows = await prisma.loginLog.findMany({
-    where: filtersWhere(filter.results ?? []),
+    // 결과 버튼(OR)과 IP 필터는 함께 걸린다(AND) — 200건 제한 · 정렬은 거른 뒤의 줄에 그대로(리뷰 R-69)
+    where: { AND: [filtersWhere(filter.results ?? []), ipWhere(filter)] },
     orderBy: { at: 'desc' },
     take: LOG_LIMIT,
     select: {
@@ -312,21 +325,32 @@ export async function listLoginLogs(
 /**
  * 요약 카드 넷(13-41) — **최근 7일**(오늘 포함, 한국 날짜) 안의 로그인 시도 수. 표의 200건 제한과 따로 센다.
  * `from` · `to` 는 같은 7일 — 화면의 "내보내기" 단추가 내보내기 화면의 기간 칸에 담는다(13-39).
+ * IP 필터가 걸려 있으면 그 IP 의 시도만 센다(리뷰 R-69 — 요약 띠도 같은 `ip` 를 건다).
  */
-export async function countLoginWeek(ctx: Ctx, now = new Date()): Promise<LoginWeekCountsDto> {
+export async function countLoginWeek(ctx: Ctx, scope: LoginIpScope = {}, now = new Date()): Promise<LoginWeekCountsDto> {
   requireLog(ctx)
   const to = kstToday(now)
   const from = shiftDays(to, -6)
   const at = kstDayRange(from, to)!
-  const counts = await countByFilter({ at })
+  const counts = await countByFilter({ at, ...ipWhere(scope) })
   return { ...counts, from, to }
 }
 
-/** 결과 버튼의 건수 — 남아 있는 기록 전부(1년, screens "필터 버튼" 로그인 이력 줄). 버튼 하나만 골랐을 때의 수와 "전체" */
-export async function countLoginFilters(ctx: Ctx): Promise<LoginFilterCountsDto> {
+/**
+ * 결과 버튼의 건수 — 남아 있는 기록 전부(1년, screens "필터 버튼" 로그인 이력 줄). 버튼 하나만 골랐을 때의 수와 "전체".
+ * IP 필터가 걸려 있으면 그 IP 안에서 센다(다른 줄 조건은 걸린 채 — `StatusFilter` 의 건수 규칙). `total` 은 IP 와 상관없이
+ * 남은 기록 전부 — 걸러 0건일 때 "조건에 맞는 기록이 없습니다" 와 "아직 …" 을 가른다(리뷰 R-66 다).
+ */
+export async function countLoginFilters(ctx: Ctx, scope: LoginIpScope = {}): Promise<LoginFilterCountsDto> {
   requireLog(ctx)
-  const [counts, all] = await Promise.all([countByFilter({}), prisma.loginLog.count()])
-  return { ...counts, all }
+  const where = ipWhere(scope)
+  const scoped = Object.keys(where).length > 0
+  const [counts, all, total] = await Promise.all([
+    countByFilter(where),
+    prisma.loginLog.count({ where }),
+    scoped ? prisma.loginLog.count() : null,
+  ])
+  return { ...counts, all, total: total ?? all }
 }
 
 /** 결과 · 까닭으로 한 번에 센다 — 버튼 넷의 조건(`filterWhere`)과 같은 가르기 */
