@@ -27,7 +27,7 @@ export function JobDefaultToggle({ state }: { state: JobDefaultRequestsDto }) {
   }
 
   return (
-    <div className="inline-form">
+    <div className="inline-form job-default-toggle">
       <span className={state.on ? 'tag tag--ok' : 'tag'} role="status">
         {state.on && state.from ? ko.adminLicenseOn(showDate(state.from)) : ko.adminLicenseOff}
       </span>

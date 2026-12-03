@@ -56,13 +56,13 @@ export function CompanyForm({ dto, editable }: { dto: CompanyDto; editable: bool
       <div className="settings__form">
         <label htmlFor="company-name">{t.companyName}</label>
         <div>
-          <input id="company-name" value={name} maxLength={60} onChange={(e) => { setName(e.target.value); setDone('') }} />
+          <input id="company-name" className="input" value={name} maxLength={60} onChange={(e) => { setName(e.target.value); setDone('') }} />
           <p className="form-help">{t.companyNameHelp}</p>
         </div>
         <label htmlFor="asset-no">{t.assetNo}</label>
         <div>
           <input
-            id="asset-no" className="settings__mono" value={format} maxLength={40}
+            id="asset-no" className="input settings__mono" value={format} maxLength={40}
             onChange={(e) => { setFormat(e.target.value); setDone('') }}
             aria-invalid={bad ? true : undefined} aria-describedby="asset-no-help"
           />
