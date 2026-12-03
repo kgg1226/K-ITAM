@@ -75,7 +75,7 @@ test('단가 플랜 — 요약 표의 월 환산 · 덮인 계약의 비교 줄 
   await form.getByLabel('플랜', { exact: true }).selectOption({ label: '단가 둘' })
   await form.getByRole('button', { name: '계정 할당' }).click()
   const box = form.getByRole('alert')
-  await expect(box).toContainText('단가 둘 좌석 2석을 모두 쓰고 있습니다. 할당하면 3 / 2 로 1석 초과됩니다.')
+  await expect(box).toContainText('단가 둘 좌석 2석을 모두 쓰고 있습니다. 할당하면 쓰는 좌석이 3석이 되어 1석 초과됩니다.')
   await expect(box.locator('.seat-over__cost')).toHaveText('그래도 할당하면 비용도 3석(월 ₩30,000)으로 셉니다.')
   // 단가 없는 플랜은 비용 문장이 없다 — 비용이 계약이라 사실이 아니다
   await box.getByRole('button', { name: '취소' }).click()

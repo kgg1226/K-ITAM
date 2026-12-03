@@ -80,10 +80,11 @@ export const ko = {
   assigned: (n: number) => `${n}명에게 붙였습니다.`,
   assignedOver: (n: number, over: number) => `${n}명에게 붙였습니다. 좌석을 ${over} 넘겼습니다.`,
   // 좌석 초과 경고 상자(03-decisions 13-65 · 13-88 · 13-89, 리뷰 R-48) — 할당하면 상한을 넘게 될 때만 보내기 전에 묻는다.
+  // 숫자 바로 뒤에 "로" · "으로" 를 붙이지 않는다 — 끝자리에 따라 갈린다(13-173 · 13-171 ④, 리뷰 R-83). 조사는 고정된 말 "좌석이" · "석이" 에 붙는다
   seatOverLine: (plan: string, o: { used: number; total: number; after: number; over: number }) =>
     o.used >= o.total
-      ? `${plan} 좌석 ${o.total}석을 모두 쓰고 있습니다. 할당하면 ${o.after} / ${o.total} 로 ${o.over}석 초과됩니다.`
-      : `${plan} 좌석 ${o.total}석 가운데 ${o.used}석을 쓰고 있습니다. 할당하면 ${o.after} / ${o.total} 로 ${o.over}석 초과됩니다.`,
+      ? `${plan} 좌석 ${o.total}석을 모두 쓰고 있습니다. 할당하면 쓰는 좌석이 ${o.after}석이 되어 ${o.over}석 초과됩니다.`
+      : `${plan} 좌석 ${o.total}석 가운데 ${o.used}석을 쓰고 있습니다. 할당하면 쓰는 좌석이 ${o.after}석이 되어 ${o.over}석 초과됩니다.`,
   seatOverHelp: '공급사에서 좌석을 늘렸다면 좌석 상한을 먼저 고치십시오.',
   seatOverFix: '좌석 상한 고치기',
   seatOverGo: '그래도 할당',
