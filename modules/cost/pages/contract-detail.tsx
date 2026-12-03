@@ -6,14 +6,14 @@ import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { showDate } from '@/core/ui/date'
 import { PageHead } from '@/core/ui/page-head'
 import { SummaryBand, SummaryItem } from '@/core/ui/summary-band'
-import { getContract, listAccruals, listPayments } from '../service'
+import { getContract, listAccruals, listContractYears, listPayments } from '../service'
 import { ko } from '../locales/ko'
-import { renews } from '../rules'
+import { changeText, renewable, renews } from '../rules'
 import { ContractActions } from './contract-actions'
 import { PaymentBlock } from './payment-block'
 import { AttachmentPanel } from '@/modules/lifecycle/ui'
 import { amount, rate, won } from '@/core/domain/money-view'
-import { assetHref, contractEditHref, contractListHref, softwareHref } from '@/core/ui/links'
+import { assetHref, contractEditHref, contractHref, contractListHref, contractRenewHref, softwareHref } from '@/core/ui/links'
 
 export default async function ContractDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
@@ -23,9 +23,10 @@ export default async function ContractDetailPage(props: {
   const id = uuidOr404((await props.params).id)
 
   const contract = await orNotFound(getContract(ctx, id))
-  const [payments, accruals] = await orNotFound(Promise.all([
+  const [payments, accruals, years] = await orNotFound(Promise.all([
     listPayments(ctx, id),
     listAccruals(ctx, { contractId: id }),
+    listContractYears(ctx, id),
   ]))
   const canWrite = canManageCost(ctx)
   const canDelete = canDeleteContract(ctx)
@@ -51,6 +52,12 @@ export default async function ContractDetailPage(props: {
         primary={canWrite ? (
           // 해지 · 보관 · 삭제는 확인 칸을 여는 단추라 더 보기(링크)에 넣지 못한다 — 수정 옆 제자리에 둔다
           <div className="contract__tools">
+            {/* 갱신이 되는 계약이면 맨 앞에 "갱신"(13-166) — 앞 계약 값을 채운 등록 화면으로 */}
+            {renewable(contract) && (
+              <Link className="btn" href={contractRenewHref(locale, id)}>
+                {ko.renew}
+              </Link>
+            )}
             <Link className="btn btn--primary" href={contractEditHref(locale, id)}>
               {ko.edit}
             </Link>
@@ -180,6 +187,46 @@ export default async function ContractDetailPage(props: {
               </li>
             ))}
           </ul>
+        )}
+      </section>
+
+      {/*
+        연도별 비용(03-decisions 13-166 ③) — 갱신 사슬의 계약마다 한 줄, 오래된 것이 위. 금액은 원화, 전년 대비는 바로 위 줄과 견준다.
+        사슬이 이 계약뿐이면 표 대신 한 줄. 표는 좁으면 가로로 밀리는 영역(키보드로도 밀리게 tabIndex)
+      */}
+      <section className="contract__block contract__years" aria-labelledby="years-title">
+        <h2 id="years-title">{ko.yearsTitle}</h2>
+        {years.length <= 1 ? (
+          <p className="empty">{ko.yearsEmpty}</p>
+        ) : (
+          <div className="table-scroll" role="region" aria-labelledby="years-title" tabIndex={0}>
+            <table className="contract__years-table">
+              <caption>{ko.yearsCaption}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{ko.yearCols.year}</th>
+                  <th scope="col">{ko.yearCols.period}</th>
+                  <th scope="col" className="num">{ko.yearCols.amount}</th>
+                  <th scope="col" className="num">{ko.yearCols.change}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {years.map((y) => (
+                  <tr key={y.id} aria-current={y.id === id ? 'true' : undefined}>
+                    <th scope="row">
+                      {/* 이 계약은 글자로, 다른 계약은 그 상세로 — 이름은 title 로 */}
+                      {y.id === id
+                        ? <>{y.year} <span className="tag tag--quiet">{ko.yearThis}</span></>
+                        : <Link href={contractHref(locale, y.id)} title={y.name}>{y.year}</Link>}
+                    </th>
+                    <td className="nowrap">{showDate(y.startDate)} ~ {showDate(y.endDate)}</td>
+                    <td className="num">{won(y.amountKrw)}</td>
+                    <td className="num">{changeText(y.changePct)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 

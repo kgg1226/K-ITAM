@@ -335,6 +335,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   permanent: '영구',
   personId: '임직원',
   planId: '플랜',
+  previousId: '이전 계약',
   reason: '사유',
   releasedAt: '해제 시각',
   releasedBy: '해제한 사람',

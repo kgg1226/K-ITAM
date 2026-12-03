@@ -1,6 +1,7 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
 // 월 환산을 나누는 규칙이 여기 있다 — DB 없이 돌려 확인할 수 있어야 한다.
-import { DAY_RE, RENEW_SOON_DAYS } from '@/core/domain/day'
+import { DAY_RE, RENEW_SOON_DAYS, daysBetween, shiftDays } from '@/core/domain/day'
+import { termEndDay, termOf } from '@/core/domain/contract-term'
 import { showDate } from '@/core/ui/date'
 import type { ContractCycle, PlanRenewalDto } from './dto'
 
@@ -882,4 +883,114 @@ export function contractButtons(c: { terminatedAt: string | null; archivedAt: st
 /** 새 계약 폼의 기간 기본값을 찾는 열쇠 — `소프트웨어 id:플랜 id`, 플랜이 없으면 `소프트웨어 id:`(리뷰 R-39). service 와 폼이 같이 쓴다 */
 export function contractTermKey(softwareId: string, planId: string | null): string {
   return `${softwareId}:${planId ?? ''}`
+}
+
+// ── 갱신 사슬 · 연도별 비용(03-decisions 13-166, 리뷰 R-72) ─────────────────
+
+/**
+ * "갱신" 단추를 그리는 계약인가 — **일회성 · 해지한 계약은 없다**(13-166 ①, screens 계약 "갱신 · 연도별 비용"). 일회성은 갱신이
+ * 없고(13-151), 해지한 계약은 이어 갈 계약이 아니다. 보관은 목록에서 치운 것이라 막지 않는다. 권한(비용 수정)은 화면이 따로 본다.
+ */
+export function renewable(c: { cycle: string; terminatedAt: string | null }): boolean {
+  return renews(c.cycle) && !c.terminatedAt
+}
+
+type TargetRef = { assetId: string | null; softwareId: string | null; planId: string | null }
+
+/** 계약 대상 줄의 열쇠 — 자산은 `asset:<id>`, 소프트웨어는 플랜까지 `sw:<소프트웨어 id>:<플랜 id>`(지난 계약 기간과 같은 열쇠, R-39) */
+function targetKey(t: TargetRef): string {
+  return t.assetId ? `asset:${t.assetId}` : `sw:${contractTermKey(t.softwareId!, t.planId)}`
+}
+
+/**
+ * 두 계약이 **같은 대상**인가 — 대상 줄이 하나 이상 같다(소프트웨어는 플랜까지 같아야 한다). 갱신 사슬은 같은 대상의 앞 계약만 잇는다
+ * (02-data-model `contract.previousId`). 해마다 자산 한 대를 더하거나 빼도 같은 계약의 다음 해로 본다.
+ */
+export function sharesTarget(a: readonly TargetRef[], b: readonly TargetRef[]): boolean {
+  const keys = new Set(a.map(targetKey))
+  return b.some((t) => keys.has(targetKey(t)))
+}
+
+/**
+ * 갱신 계약의 기간 — **앞 계약 종료일 다음 날부터 같은 길이**, 개월 수는 그 값(screens 계약 "갱신 · 연도별 비용").
+ * 앞 계약의 기간이 고르는 기간(월간 · 연간 · 기타)이면 그 기간으로 종료일을 세고(`termEndDay` — 말일을 지킨다), "직접" 이면 같은 날 수로 둔다.
+ * 직접일 때 개월 수는 앞 계약의 값이되 새 날짜가 걸친 달 수를 넘지 않는다.
+ */
+export function renewTerm(prev: { startDate: string; endDate: string; months: number }): { startDate: string; endDate: string; months: number } {
+  const startDate = shiftDays(prev.endDate, 1)
+  const term = termOf(prev.startDate, prev.endDate, prev.months)
+  if (term !== null) return { startDate, endDate: termEndDay(startDate, term)!, months: term }
+  const endDate = shiftDays(startDate, daysBetween(prev.startDate, prev.endDate))
+  return { startDate, endDate, months: Math.min(prev.months, maxContractMonths(startDate, endDate)) }
+}
+
+/** 사슬을 이루는 계약 하나 — id · 앞 계약 · 정렬 열쇠 */
+export type ChainLink = { id: string; previousId: string | null; startDate: string; createdAt: number }
+
+/**
+ * `id` 가 든 **사슬 전체** — 앞으로는 `previousId` 를, 뒤로는 그 계약을 앞 계약으로 둔 계약들을 따라간다. 한 계약을 두 번 갱신했으면
+ * 둘 다 든다(갈래). 오래된 순 — 시작일 → 만든 때 → id. 고리는 service 가 막지만, 읽을 때도 한 번 본 계약은 다시 따라가지 않는다.
+ */
+export function chainOf(links: readonly ChainLink[], id: string): ChainLink[] {
+  const byId = new Map(links.map((l) => [l.id, l]))
+  const next = new Map<string, string[]>()
+  for (const l of links) if (l.previousId) next.set(l.previousId, [...(next.get(l.previousId) ?? []), l.id])
+  if (!byId.has(id)) return []
+  const seen = new Set<string>()
+  // 맨 앞까지 거슬러 간 뒤 거기서부터 뒤로 모두 — 앞쪽 갈래(앞 계약의 다른 갱신)도 같은 사슬이다
+  let head = id
+  while (true) {
+    seen.add(head)
+    const p = byId.get(head)!.previousId
+    if (!p || !byId.has(p) || seen.has(p)) break
+    head = p
+  }
+  const out = new Set<string>([head])
+  const queue = [head]
+  while (queue.length) {
+    for (const c of next.get(queue.shift()!) ?? []) {
+      if (out.has(c)) continue
+      out.add(c)
+      queue.push(c)
+    }
+  }
+  return [...out].map((x) => byId.get(x)!).sort((a, b) =>
+    a.startDate !== b.startDate ? (a.startDate < b.startDate ? -1 : 1)
+      : a.createdAt !== b.createdAt ? a.createdAt - b.createdAt
+        : a.id < b.id ? -1 : 1)
+}
+
+/**
+ * `id` 의 앞 계약으로 `previousId` 를 두면 **고리**가 생기는가 — `previousId` 에서 앞으로 거슬러 가다 `id` 를 만나면 고리다.
+ * `lookup` 은 계약 id → 그 계약의 앞 계약. 자기 자신은 고리다.
+ */
+export function makesLoop(id: string, previousId: string, lookup: ReadonlyMap<string, string | null>): boolean {
+  const seen = new Set<string>()
+  let cur: string | null = previousId
+  while (cur) {
+    if (cur === id) return true
+    if (seen.has(cur)) return false
+    seen.add(cur)
+    cur = lookup.get(cur) ?? null
+  }
+  return false
+}
+
+/**
+ * 연도별 비용의 전년 대비 — **바로 앞 줄과 견준** 증감률(%, 소수 첫째 자리 반올림). 앞 줄이 없거나 앞 줄 금액이 0 이면 `null`("—").
+ * 금액은 원화 정수(`toKrw`)다.
+ */
+export function changeFromPrevious(prev: bigint | null, cur: bigint): number | null {
+  if (prev === null || prev === 0n) return null
+  const tenths = ((cur - prev) * 2000n) / prev
+  // 반올림 — 0.05 는 0.1 로(음수는 −0.05 → −0.1)
+  const r = tenths >= 0n ? (tenths + 1n) / 2n : (tenths - 1n) / 2n
+  return Number(r) / 10
+}
+
+/** 전년 대비를 화면 글자로 — `+8.3%` · `-2%` · `0%`. 없으면 "—" */
+export function changeText(pct: number | null): string {
+  if (pct === null) return '—'
+  if (pct === 0) return '0%'
+  return `${pct > 0 ? '+' : '-'}${Math.abs(pct)}%`
 }

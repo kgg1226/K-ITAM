@@ -4,14 +4,17 @@ import { dayClass, daysLeftText } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { listDueSoon } from '../service'
 import { ko } from '../locales/ko'
-import { assetHref, contractHref } from '@/core/ui/links'
+import { assetHref, contractHref, contractRenewHref } from '@/core/ui/links'
+import { canManageCost } from '@/core/domain/auth/policy'
 
 /**
  * 대시보드 — 곧 만료(screens.md "대시보드", 단계 U-7b). 30일 안에 끝나는 보증 · 계약, 가까운 순 5건. 계약 줄은 `cost`
- * 조회 권한이 있을 때만 있다. 줄을 누르면 자산 상세 · 계약으로 간다.
+ * 조회 권한이 있을 때만 있다. 줄을 누르면 자산 상세 · 계약으로 간다. 계약 줄에는 비용 수정 권한이면 **"갱신"**(03-decisions 13-166, 리뷰 R-72) —
+ * 앞 계약 값을 채운 등록 화면으로. 이 창의 계약은 갱신 목록(`cost` reads)에서 오므로 일회성 · 해지는 이미 빠졌다.
  */
 export default async function SoonExpiry({ ctx, locale }: PanelProps) {
   const rows = await listDueSoon(ctx)
+  const canRenew = canManageCost(ctx)
   return (
     <section className="soon-card" aria-labelledby="soon-expiry-title">
       <h2 id="soon-expiry-title">{ko.soonTitle}</h2>
@@ -28,10 +31,19 @@ export default async function SoonExpiry({ ctx, locale }: PanelProps) {
                 {/* 이름만 말줄임하고 꼬리표는 그 밖 — 좁으면 꼬리표가 다음 줄로(리뷰 R-63 라). 이름의 전체 글은 title */}
                 <td>
                   <div className="soon-card__what">
-                    <Link className="soon-card__name" href={r.kind === 'CONTRACT' ? contractHref(locale, r.id) : assetHref(locale, r.id)} title={r.label}>
+                    <Link id={`due-${r.kind}-${r.id}-name`} className="soon-card__name" href={r.kind === 'CONTRACT' ? contractHref(locale, r.id) : assetHref(locale, r.id)} title={r.label}>
                       {r.label}
                     </Link>
                     <span className="soon-card__kind">· {ko.soonKind[r.kind]}</span>
+                    {/* 이름에 계약 이름을 잇는다 — 줄마다 같은 글자 "갱신" 이 주소만 다르다 */}
+                    {r.kind === 'CONTRACT' && canRenew && (
+                      <Link
+                        id={`due-${r.id}-renew`} className="renew-link" href={contractRenewHref(locale, r.id)}
+                        aria-labelledby={`due-${r.id}-renew due-${r.kind}-${r.id}-name`}
+                      >
+                        {ko.renew}
+                      </Link>
+                    )}
                   </div>
                 </td>
                 <td className="soon-card__mono">{showDate(r.on)}</td>

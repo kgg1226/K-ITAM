@@ -26,6 +26,8 @@ const CreateInput = z.object({
   softwareIds: z.array(zUuid).max(500).optional(),
   // 소프트웨어 id → 그 소프트웨어의 한 플랜. 없는 소프트웨어는 전체를 덮는다(03-flows 13 "플랜별 갱신일").
   planBySoftware: z.record(zUuid, zUuid).optional(),
+  // 갱신 — 앞 계약(03-decisions 13-166, 리뷰 R-72). 같은 대상 · 고리 없음은 service 가 본다(409)
+  previousId: zUuid.nullable().optional(),
 })
 
 const Query = z.object({

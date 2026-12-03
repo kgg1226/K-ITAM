@@ -34,15 +34,21 @@ model Contract {
    * 고시 환율을 저장할 때 자동으로 가져올지. 끄면 fxRate 를 사람이 적고 재생성이 덮지 않는다.
    */
   fxAuto       Boolean       @default(false) @map("fx_auto")
+  /// 이 계약이 이어 받은 앞 계약 — 갱신 사슬(03-decisions 13-166, 리뷰 R-72). 같은 대상의 앞 계약만, 자기 자신 · 사슬 고리는
+  /// service 가 막는다(409). 앞 계약을 지우면 **이 칸만 빈다**(SetNull) — 이 계약과 그 비용 숫자는 남는다.
+  previousId   String?       @map("previous_id") @db.Uuid
   version      Int           @default(0)
   createdAt    DateTime      @default(now()) @map("created_at")
   updatedAt    DateTime      @updatedAt @map("updated_at")
 
+  previous    Contract?        @relation("ContractRenewal", fields: [previousId], references: [id], onDelete: SetNull)
+  renewals    Contract[]       @relation("ContractRenewal")
   targets     ContractTarget[]
   payments    Payment[]
   accruals    CostAccrual[]
   attachments Attachment[]
 
+  @@index([previousId])
   @@index([endDate])
   @@index([renewDate])
   @@index([terminatedAt])

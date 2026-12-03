@@ -209,6 +209,26 @@ export const ko = {
   monthsRange: (max: number) => `계약 개월 수는 1 ~ ${max} 사이여야 합니다.`,
   fieldAutoRenew: '자동 갱신',
   renewHelp: '비우면 종료일을 갱신일로 봅니다.',
+
+  // 갱신 · 연도별 비용(03-decisions 13-166, screens 계약 "갱신 · 연도별 비용", 리뷰 R-72)
+  /** 갱신 등록 화면 머리 아래 한 줄 — "앞 계약: <이름 · 기간>" */
+  renewPrevLabel: '앞 계약:',
+  renewHelp2: '앞 계약의 대상 · 이름 · 거래처 · 주기 · 금액 · 통화 · 자동 갱신을 채웠고, 기간은 앞 계약 종료일 다음 날부터 같은 길이입니다. 저장하면 앞 계약에 이어집니다 — 앞 계약은 바뀌지 않습니다.',
+  /** 금액 칸 아래 — 지난 계약의 금액 */
+  renewLastAmount: (amount: string) => `지난 계약 ${amount}`,
+  fieldPrevious: '이전 계약',
+  previousNone: '없음',
+  previousHelp: '이 계약이 이어 받은 앞 계약입니다. 같은 대상의 계약만 고를 수 있습니다. 고르면 연도별 비용에 함께 나옵니다.',
+  previousSelf: '자기 자신을 이전 계약으로 고를 수 없습니다.',
+  previousGone: '이전 계약을 찾을 수 없습니다. 지워졌을 수 있으니 화면을 새로 고치십시오.',
+  previousOtherTarget: '이전 계약은 같은 대상의 계약이어야 합니다 — 대상이 하나도 겹치지 않습니다.',
+  previousLoop: '그 계약은 이 계약 뒤에 이어진 계약이라 이전 계약으로 고를 수 없습니다.',
+  renewalOtherTarget: '이 계약에 이어진 다음 계약과 대상이 하나도 겹치지 않게 됩니다. 대상을 하나 이상 남기십시오.',
+  yearsTitle: '연도별 비용',
+  yearsCaption: '갱신으로 이어진 계약 — 오래된 것이 위. 금액은 원화, 전년 대비는 바로 위 줄과 견줍니다.',
+  yearCols: { year: '시작 연도', period: '기간', amount: '금액(원화)', change: '전년 대비' },
+  yearsEmpty: '이어진 계약이 없습니다. 갱신 단추로 다음 계약을 만들면 연도별로 쌓입니다.',
+  yearThis: '이 계약',
   fxLegend: '환율',
   fxAutoLabel: '고시 환율 자동 적용',
   fxAutoHelp: '저장할 때 기준일(갱신일, 없으면 시작일)의 한국수출입은행 매매기준율을 가져옵니다. 7일 넘은 고시만 있으면 저장이 막히니 체크를 끄고 직접 적으십시오.',
@@ -240,7 +260,8 @@ export const ko = {
     cardYearSub: (label: string, n: number) => `${label} · 계약 ${n}건`,
     cardRenew: (days: number) => `${days}일 안 계약 갱신`,
     cardRenewValue: (n: number) => `${n}건`,
-    cardRenewLine: (name: string, when: string) => `${name} · ${when}`,
+    /** 이름 뒤에 붙는 " · 갱신 31일 전" — 이름을 따로 그릴 때(갱신 링크의 이름을 잇는다, R-72) */
+    cardRenewWhen: (when: string) => ` · ${when}`,
     // 이번 달에 셀 비용 표(03-decisions 13-105)
     monthTitle: '이번 달에 셀 비용',
     monthCols: { software: '소프트웨어', period: '계약 기간', amount: '계약 금액', months: '개월 수', share: '이달 분' },

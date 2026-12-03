@@ -23,7 +23,7 @@ import type {
   AccrualDto, ContractCycle, ContractRowDto, CostSummaryDto, MonthCostDto,
   PaymentDto, RenewalDto, TargetCostDto, TargetDto, TerminateResultDto, PlanRenewalDto,
   AssetPurchaseInfoDto, CostExportRowDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto, SoftwareFiguresDto, LastContractTermDto,
-  SoftwareRenewalsDto, MonthShareDto,
+  SoftwareRenewalsDto, MonthShareDto, ContractYearDto, PreviousChoiceDto, RenewDraftDto,
 } from './dto'
 import {
   applyTermination, contractTermKey, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
@@ -31,6 +31,7 @@ import {
   addMonths, allocateSoftware, baseMonthly, byAmountDesc, coversMonth, leasedAssets, minorToText, monthShareRows, monthsBetween, nextSoftwareStart, nextTwelve, percentOf, perHead, purchaseOf,
   sharesAt, softwareOver, splitAcrossTargets, splitPeople, subtreeOf, summarizeHardware, textToMinor, topAndRest, windowLabel,
   coveredAt, fullMonthlyAt, lastDayOf, partlyCoveredAt, renews, softwarePart, targetCoveredAt, uncoveredPart, type Allocation, type ContractFacts,
+  changeFromPrevious, chainOf, makesLoop, renewable, renewTerm, sharesTarget, type ChainLink,
 } from './rules'
 import { ko } from './locales/ko'
 import { fields } from './visibility'
@@ -227,6 +228,7 @@ function toContractDto(
     paymentCount: c._count.payments,
     // 끝난 계약의 남은 날은 뜻이 없다. 일회성은 갱신이 없다(13-151)
     renewDays: live && renews(c.cycle) ? daysBetween(today, renewOn(c)) : null,
+    previousId: c.previousId,
   }
 }
 
@@ -275,6 +277,114 @@ export async function getContract(ctx: Ctx, id: string): Promise<ContractRowDto>
   const c = await prisma.contract.findUnique({ where: { id }, include: CONTRACT_INCLUDE })
   if (!c) throw new NotFound(id)
   return toContractDto(c, await targetNames(ctx, [c]), kstToday())
+}
+
+// ── 갱신 사슬(03-decisions 13-166, 리뷰 R-72) ─────────────────────
+
+const TARGET_REF = { select: { assetId: true, softwareId: true, planId: true } } as const
+
+/**
+ * 갱신 등록 화면에 채울 값(`/contracts/new?renewFrom=<id>`, screens 계약 "갱신 · 연도별 비용"). **계약을 만들 수 있는 사람만**(비용 수정) —
+ * 조회만 있으면 403, 조회도 없으면 404. 없는 계약 · 갱신이 없는 계약(일회성 · 해지)은 404 — 빈 등록 화면으로 열지 않는다.
+ * 채우는 칸은 화면 문서가 적은 것만(대상 · 이름 · 거래처 · 주기 · 금액 · 통화 · 자동 갱신 · 기간 · 개월 수). 앞 계약은 읽기만 한다.
+ */
+export async function getRenewDraft(ctx: Ctx, id: string): Promise<RenewDraftDto> {
+  requireManage(ctx)
+  const c = await prisma.contract.findUnique({ where: { id }, include: CONTRACT_INCLUDE })
+  if (!c) throw new NotFound(id)
+  const prev = {
+    id: c.id, name: c.name, startDate: dayOf(c.startDate)!, endDate: dayOf(c.endDate)!,
+    amount: c.amount.toString(), currency: c.currency,
+  }
+  if (!renewable({ cycle: c.cycle, terminatedAt: dayOf(c.terminatedAt) })) throw new NotFound(id)
+  const targets = toTargets(c, await targetNames(ctx, [c]))
+  return {
+    previous: prev,
+    name: c.name, vendor: c.vendor, cycle: c.cycle as ContractCycle,
+    amount: prev.amount, currency: c.currency, autoRenew: c.autoRenew,
+    ...renewTerm({ startDate: prev.startDate, endDate: prev.endDate, months: c.months }),
+    softwareIds: targets.filter((t) => t.kind === 'SOFTWARE').map((t) => t.targetId),
+    planBySoftware: Object.fromEntries(targets.filter((t) => t.kind === 'SOFTWARE' && t.planId).map((t) => [t.targetId, t.planId!])),
+    assets: targets.filter((t) => t.kind === 'ASSET').map((t) => ({ id: t.targetId, name: t.name })),
+  }
+}
+
+/**
+ * 수정 화면 "이전 계약" 고르기 칸의 선택지(screens 계약 "갱신 · 연도별 비용") — **같은 대상의 계약만**, 자기 자신과 자기 뒤 계약(고르면
+ * 고리가 되는 것)은 뺀다. 시작일이 늦은 것이 위. 계약을 고칠 수 있는 사람만. 저장할 때 service 가 다시 본다(`assertPrevious`).
+ */
+export async function listPreviousChoices(ctx: Ctx, id: string): Promise<PreviousChoiceDto[]> {
+  requireManage(ctx)
+  const self = await prisma.contract.findUnique({ where: { id }, select: { targets: TARGET_REF } })
+  if (!self) throw new NotFound(id)
+  const assetIds = self.targets.flatMap((t) => (t.assetId ? [t.assetId] : []))
+  const softwareIds = self.targets.flatMap((t) => (t.softwareId ? [t.softwareId] : []))
+  const [rows, links] = await Promise.all([
+    prisma.contract.findMany({
+      where: {
+        id: { not: id },
+        targets: { some: { OR: [{ assetId: { in: assetIds } }, { softwareId: { in: softwareIds } }] } },
+      },
+      select: { id: true, name: true, startDate: true, endDate: true, targets: TARGET_REF },
+      orderBy: [{ startDate: 'desc' }, { name: 'asc' }],
+      take: 200,
+    }),
+    prisma.contract.findMany({ select: { id: true, previousId: true } }),
+  ])
+  const lookup = new Map(links.map((l) => [l.id, l.previousId]))
+  return rows
+    .filter((r) => sharesTarget(self.targets, r.targets) && !makesLoop(id, r.id, lookup))
+    .map((r) => ({ id: r.id, name: r.name, startDate: dayOf(r.startDate)!, endDate: dayOf(r.endDate)! }))
+}
+
+/**
+ * 계약 상세 "연도별 비용"(screens 계약 "갱신 · 연도별 비용", 03-decisions 13-166 ③) — `id` 가 든 갱신 사슬 전체(앞 · 뒤 모두)를 오래된 순으로.
+ * 금액은 원화(외화는 그 계약의 `fxRate` — 월 환산과 같은 `toKrw`), 전년 대비 % 는 바로 앞 줄과 견준다(앞 줄 없으면 null).
+ * 사슬은 앞 계약 칸을 따라 거슬러 가고, 맨 앞에서 뒤 계약들을 차례로 읽는다 — 사슬 길이만큼만 읽는다. 비용 조회 권한.
+ * `cost/reads.ts` 로 연다 — 재무 숫자 "마"(내년 예상 금액)를 고르면 같은 함수를 쓴다.
+ */
+export async function listContractYears(ctx: Ctx, id: string): Promise<ContractYearDto[]> {
+  requireRead(ctx)
+  const select = {
+    id: true, name: true, previousId: true, startDate: true, endDate: true, createdAt: true,
+    amount: true, fxRate: true,
+  } as const
+  type Row = Prisma.ContractGetPayload<{ select: typeof select }>
+  const got = new Map<string, Row>()
+  const first = await prisma.contract.findUnique({ where: { id }, select })
+  if (!first) throw new NotFound(id)
+  got.set(first.id, first)
+  // 맨 앞까지 거슬러 간다
+  let head = first
+  while (head.previousId && !got.has(head.previousId)) {
+    const p = await prisma.contract.findUnique({ where: { id: head.previousId }, select })
+    if (!p) break
+    got.set(p.id, p)
+    head = p
+  }
+  // 맨 앞에서 뒤 계약들을 읽는다(갈래 포함). 거슬러 오며 이미 읽은 계약도 그 뒤를 다시 펼친다 — 펼친 것만 건너뛴다
+  const expanded = new Set<string>()
+  let frontier = [head.id]
+  while (frontier.length) {
+    for (const f of frontier) expanded.add(f)
+    const next = await prisma.contract.findMany({ where: { previousId: { in: frontier } }, select })
+    for (const r of next) got.set(r.id, r)
+    frontier = next.map((r) => r.id).filter((x) => !expanded.has(x))
+  }
+  const links: ChainLink[] = [...got.values()].map((r) => ({
+    id: r.id, previousId: r.previousId, startDate: dayOf(r.startDate)!, createdAt: r.createdAt.getTime(),
+  }))
+  let before: bigint | null = null
+  return chainOf(links, id).map((l) => {
+    const r = got.get(l.id)!
+    const krw = BigInt(toKrw(r.amount.toString(), money(r.fxRate)))
+    const row: ContractYearDto = {
+      id: r.id, name: r.name, year: Number(l.startDate.slice(0, 4)), startDate: l.startDate, endDate: dayOf(r.endDate)!,
+      amountKrw: krw.toString(), changePct: changeFromPrevious(before, krw),
+    }
+    before = krw
+    return row
+  })
 }
 
 // ── 월 환산 ───────────────────────────────────────────
@@ -377,6 +487,11 @@ export type ContractInput = {
    * 적지 않은 소프트웨어는 전체를 덮는다(03-flows 13 "플랜별 갱신일"). `softwareIds` 에 없는 열쇠는 받지 않는다.
    */
   planBySoftware?: Record<string, string>
+  /**
+   * 이 계약이 이어 받은 앞 계약 — 갱신 사슬(03-decisions 13-166, 리뷰 R-72). 등록은 "갱신" 단추로 연 화면이 보내고, 수정은 "이전 계약"
+   * 고르기 칸이 보낸다(null 이면 사슬에서 뺀다). 고칠 때 보내지 않으면 그대로 둔다. 같은 대상 · 자기 자신 아님 · 고리 없음을 본다(409).
+   */
+  previousId?: string | null
 }
 
 function assertContract(input: {
@@ -454,6 +569,28 @@ async function targetRows(
   ]
 }
 
+type TargetRef = { assetId: string | null; softwareId: string | null; planId: string | null }
+
+/**
+ * 갱신 사슬의 앞 계약을 확인한다(02-data-model `contract.previousId`, 03-decisions 13-166, 리뷰 R-72) — 있고, 자기 자신이 아니고,
+ * **같은 대상**(대상 줄이 하나 이상 같다 — `sharesTarget`)이고, 이으면 **고리**가 생기지 않는다. 어긋나면 409 와 화면 문구.
+ * `self` 는 고치는 계약의 id(등록이면 null — 새 계약을 가리키는 계약이 없으니 고리가 생기지 않는다). 저장과 같은 트랜잭션에서 읽는다.
+ */
+async function assertPrevious(tx: Prisma.TransactionClient, self: string | null, previousId: string, targets: readonly TargetRef[]) {
+  if (self === previousId) throw new Conflict(ko.previousSelf)
+  const prev = await tx.contract.findUnique({
+    where: { id: previousId },
+    select: { targets: { select: { assetId: true, softwareId: true, planId: true } } },
+  })
+  if (!prev) throw new Conflict(ko.previousGone)
+  if (!sharesTarget(targets, prev.targets)) throw new Conflict(ko.previousOtherTarget)
+  if (self) {
+    // 계약 수는 수백 건이다 — 앞 계약 칸만 한 번에 읽어 거슬러 간다
+    const links = await tx.contract.findMany({ select: { id: true, previousId: true } })
+    if (makesLoop(self, previousId, new Map(links.map((l) => [l.id, l.previousId])))) throw new Conflict(ko.previousLoop)
+  }
+}
+
 export async function createContract(ctx: Ctx, input: ContractInput): Promise<{ id: string }> {
   requireManage(ctx)
   const name = input.name.trim()
@@ -472,8 +609,11 @@ export async function createContract(ctx: Ctx, input: ContractInput): Promise<{ 
   )
 
   return prisma.$transaction(async (tx) => {
+    // 갱신 — 앞 계약을 같은 트랜잭션에서 확인한다. 앞 계약은 바꾸지 않는다(13-166 ①)
+    if (input.previousId) await assertPrevious(tx, null, input.previousId, targets)
     const row = await tx.contract.create({
       data: {
+        previousId: input.previousId ?? null,
         name, vendor: input.vendor, cycle: input.cycle,
         amount: new Prisma.Decimal(input.amount), currency: input.currency,
         startDate: dayToDate(input.startDate), endDate: dayToDate(input.endDate),
@@ -561,9 +701,27 @@ export async function updateContract(
           )
         : { fxRate: money(before.fxRate), fxSource: before.fxSource }
 
+    // 갱신 사슬(리뷰 R-72) — 앞 계약을 바꾸거나 대상을 바꾸면 앞 · 뒤 계약이 여전히 같은 대상인지 본다
+    const targetsSent = input.assetIds !== undefined || input.softwareIds !== undefined
+    const nextTargets = targetsSent
+      ? await targetRows(ctx, input)
+      : await tx.contractTarget.findMany({ where: { contractId: input.id }, select: { assetId: true, softwareId: true, planId: true } })
+    const previousId = input.previousId !== undefined ? input.previousId : before.previousId
+    if (previousId && (input.previousId !== undefined || targetsSent)) {
+      await assertPrevious(tx, input.id, previousId, nextTargets)
+    }
+    if (targetsSent) {
+      const renewals = await tx.contract.findMany({
+        where: { previousId: input.id },
+        select: { targets: { select: { assetId: true, softwareId: true, planId: true } } },
+      })
+      if (renewals.some((r) => !sharesTarget(nextTargets, r.targets))) throw new Conflict(ko.renewalOtherTarget)
+    }
+
     const { count } = await tx.contract.updateMany({
       where: { id: input.id, version: input.version },
       data: {
+        ...(input.previousId !== undefined ? { previousId: input.previousId } : {}),
         ...(name !== undefined ? { name } : {}),
         ...(input.vendor !== undefined ? { vendor: input.vendor } : {}),
         ...(input.cycle !== undefined ? { cycle: input.cycle } : {}),
@@ -585,11 +743,10 @@ export async function updateContract(
     if (count === 0) throw new Conflict(ko.stale)
 
     // 대상을 보냈으면 통째로 바꾼다. 보내지 않으면 그대로 둔다.
-    if (input.assetIds !== undefined || input.softwareIds !== undefined) {
-      const targets = await targetRows(ctx, input)
+    if (targetsSent) {
       await tx.contractTarget.deleteMany({ where: { contractId: input.id } })
       await tx.contractTarget.createMany({
-        data: targets.map((t) => ({ contractId: input.id, ...t })),
+        data: nextTargets.map((t) => ({ contractId: input.id, ...t })),
       })
     }
 

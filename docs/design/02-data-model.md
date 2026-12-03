@@ -470,7 +470,7 @@ id, accountId, personId, recordedAt, recordedBy
 
 ### contract — 계약
 
-id, name, vendor, cycle(ANNUAL/MONTHLY/ONETIME), amount, currency, startDate, endDate, **months**, renewDate, autoRenew, **terminatedAt?**, **archivedAt?**, **fxRate?**, **fxSource?**, **previousId?**(이 계약이 이어 받은 앞 계약 — 갱신 사슬, 2026-12-03 13-166. 같은 대상의 앞 계약만, 자기 자신 · 사슬 고리 금지, 앞 계약을 지워도 이 칸만 빈다), version
+id, name, vendor, cycle(ANNUAL/MONTHLY/ONETIME), amount, currency, startDate, endDate, **months**, renewDate, autoRenew, **terminatedAt?**, **archivedAt?**, **fxRate?**, **fxSource?**, **previousId?**(이 계약이 이어 받은 앞 계약 — 갱신 사슬, 2026-12-03 13-166. 같은 대상(대상 줄 하나 이상 같음, 소프트웨어는 플랜까지)의 앞 계약만, 자기 자신 · 사슬 고리 금지, 앞 계약을 지워도 이 칸만 빈다), version
 
 **계약은 업체와의 약속이다.**(2026-12-01 13-74 · 13-121 ~ 13-125 로 비용의 기준이 바뀜 — **단가가 있는 플랜은 월 단가 × 셀 좌석이 비용**이고, 그 플랜을 덮는 계약은 비용에 넣지 않고 "청구서와 차이" 비교에만 쓴다(13-122). 아래 "참고값" 은 단가가 없는 플랜에만 맞다.) 라이선스 이름·수량·단가는 `license_plan` 에 있고, 계약서 파일은 `attachment` 에 붙는다. 보통은 단가 × 좌석 × 기간이 계약 금액과 같아야 하지만 할인·협상·중간 좌석 추가 때문에 다르다 — **돈의 정본은 계약 금액이고 플랜 단가는 참고값**이다.
 

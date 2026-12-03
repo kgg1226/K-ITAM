@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 // 아래 "대시보드 비용" 묶음은 03-flows 13 · 05-questions U7-1 ~ U7-5 · 단계 U-7 완료 조건을 본다.
 import {
-  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, type ContractFacts, coveredAt, coversMonth, foreignAt, lastDayOf, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel,
+  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewTerm, sharesTarget, type ContractFacts, coveredAt, coversMonth, foreignAt, lastDayOf, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel,
 } from './rules'
 import { ko } from './locales/ko'
 import { showDate } from '@/core/ui/date'
@@ -784,5 +784,89 @@ describe('소프트웨어 표지 — 이름 앞 두 글자(리뷰 R-65 자)', ()
   it('한 글자 이름은 한 글자, 이모지는 반쪽이 남지 않는다', () => {
     expect(softwareMark('X')).toBe('X')
     expect(softwareMark('📦상자')).toBe('📦상')
+  })
+})
+
+// ── 갱신 사슬 · 연도별 비용(03-decisions 13-166, 리뷰 R-72) ──
+describe('갱신 — 단추가 있는 계약 · 같은 대상 · 기간(R-72)', () => {
+  it('일회성 · 해지한 계약은 갱신이 없다 — 보관은 막지 않는다', () => {
+    expect(renewable({ cycle: 'ANNUAL', terminatedAt: null })).toBe(true)
+    expect(renewable({ cycle: 'MONTHLY', terminatedAt: null })).toBe(true)
+    expect(renewable({ cycle: 'ONETIME', terminatedAt: null })).toBe(false)
+    expect(renewable({ cycle: 'ANNUAL', terminatedAt: '2026-06-30' })).toBe(false)
+  })
+
+  it('같은 대상 = 대상 줄이 하나 이상 같다, 소프트웨어는 플랜까지', () => {
+    const sw = (softwareId: string, planId: string | null = null) => ({ assetId: null, softwareId, planId })
+    const asset = (assetId: string) => ({ assetId, softwareId: null, planId: null })
+    expect(sharesTarget([sw('s1')], [sw('s1')])).toBe(true)
+    expect(sharesTarget([sw('s1'), asset('a1')], [asset('a1'), asset('a2')])).toBe(true)
+    expect(sharesTarget([sw('s1')], [sw('s2')])).toBe(false)
+    // 소프트웨어 전체 계약과 그 소프트웨어 한 플랜의 계약은 다른 대상이다
+    expect(sharesTarget([sw('s1')], [sw('s1', 'p1')])).toBe(false)
+    expect(sharesTarget([sw('s1', 'p1')], [sw('s1', 'p1')])).toBe(true)
+    // 자산 id 와 소프트웨어 id 가 같은 글자여도 섞이지 않는다
+    expect(sharesTarget([asset('x')], [sw('x')])).toBe(false)
+    expect(sharesTarget([], [sw('s1')])).toBe(false)
+  })
+
+  it('기간 — 앞 계약 종료일 다음 날부터 같은 길이, 개월 수는 그 값', () => {
+    // 연간 — 말일을 지킨다(termEndDay)
+    expect(renewTerm({ startDate: '2025-12-01', endDate: '2026-11-30', months: 12 })).toEqual({ startDate: '2026-12-01', endDate: '2027-11-30', months: 12 })
+    expect(renewTerm({ startDate: '2026-03-01', endDate: '2026-03-31', months: 1 })).toEqual({ startDate: '2026-04-01', endDate: '2026-04-30', months: 1 })
+    // 2년
+    expect(renewTerm({ startDate: '2024-01-15', endDate: '2026-01-14', months: 24 })).toEqual({ startDate: '2026-01-15', endDate: '2028-01-14', months: 24 })
+    // 직접(고르는 기간이 아님) — 같은 날 수, 개월 수는 앞 값이되 새 날짜가 걸친 달 수를 넘지 않는다
+    const direct = renewTerm({ startDate: '2026-01-10', endDate: '2026-03-20', months: 3 })
+    expect(direct).toEqual({ startDate: '2026-03-21', endDate: '2026-05-29', months: 3 })
+    expect(renewTerm({ startDate: '2026-01-31', endDate: '2026-02-01', months: 2 })).toEqual({ startDate: '2026-02-02', endDate: '2026-02-03', months: 1 })
+  })
+})
+
+describe('갱신 사슬 · 연도별 비용(R-72)', () => {
+  const link = (id: string, previousId: string | null, startDate: string, createdAt = 0) => ({ id, previousId, startDate, createdAt })
+
+  it('사슬 전체 — 앞 · 뒤 모두, 오래된 순', () => {
+    const links = [link('c', 'b', '2026-01-01'), link('a', null, '2024-01-01'), link('b', 'a', '2025-01-01'), link('x', null, '2025-06-01')]
+    for (const id of ['a', 'b', 'c']) expect(chainOf(links, id).map((l) => l.id)).toEqual(['a', 'b', 'c'])
+    expect(chainOf(links, 'x').map((l) => l.id)).toEqual(['x'])
+    expect(chainOf(links, 'missing')).toEqual([])
+  })
+
+  it('한 계약을 두 번 갱신했으면 갈래 둘 다 든다 — 시작일 → 만든 때 → id 순', () => {
+    const links = [link('a', null, '2025-01-01'), link('b2', 'a', '2026-01-01', 2), link('b1', 'a', '2026-01-01', 1)]
+    expect(chainOf(links, 'b2').map((l) => l.id)).toEqual(['a', 'b1', 'b2'])
+  })
+
+  it('저장된 고리가 있어도 끝없이 돌지 않는다', () => {
+    const links = [link('a', 'b', '2025-01-01'), link('b', 'a', '2026-01-01')]
+    expect(chainOf(links, 'a').map((l) => l.id).sort()).toEqual(['a', 'b'])
+  })
+
+  it('고리 — 앞 계약에서 거슬러 가다 자기를 만나면 고리, 자기 자신도 고리', () => {
+    const lookup = new Map<string, string | null>([['a', null], ['b', 'a'], ['c', 'b'], ['x', null]])
+    expect(makesLoop('a', 'c', lookup)).toBe(true)
+    expect(makesLoop('a', 'b', lookup)).toBe(true)
+    expect(makesLoop('a', 'a', lookup)).toBe(true)
+    expect(makesLoop('c', 'x', lookup)).toBe(false)
+    expect(makesLoop('x', 'c', lookup)).toBe(false)
+    // 이미 고리인 자료에서도 멈춘다
+    expect(makesLoop('z', 'p', new Map([['p', 'q'], ['q', 'p']]))).toBe(false)
+  })
+
+  it('전년 대비 — 바로 앞 줄과 견준 %, 소수 첫째 자리 반올림, 앞 줄 없음 · 0 원은 "—"', () => {
+    expect(changeFromPrevious(null, 2_400_000n)).toBeNull()
+    expect(changeFromPrevious(0n, 2_400_000n)).toBeNull()
+    expect(changeFromPrevious(2_400_000n, 2_600_000n)).toBe(8.3)
+    expect(changeFromPrevious(2_400_000n, 2_400_000n)).toBe(0)
+    expect(changeFromPrevious(2_600_000n, 2_400_000n)).toBe(-7.7)
+    expect(changeFromPrevious(1_000n, 1_000_825n / 1000n)).toBe(0)
+    // 반올림 경계 — 8.25% → 8.3, -8.25% → -8.3
+    expect(changeFromPrevious(400n, 433n)).toBe(8.3)
+    expect(changeFromPrevious(400n, 367n)).toBe(-8.3)
+    expect(changeText(null)).toBe('—')
+    expect(changeText(0)).toBe('0%')
+    expect(changeText(8.3)).toBe('+8.3%')
+    expect(changeText(-7.7)).toBe('-7.7%')
   })
 })

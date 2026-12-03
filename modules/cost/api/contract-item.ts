@@ -25,6 +25,8 @@ const UpdateInput = z
     softwareIds: z.array(zUuid).max(500).optional(),
     // 소프트웨어 id → 그 소프트웨어의 한 플랜. 없는 소프트웨어는 전체를 덮는다(03-flows 13 "플랜별 갱신일").
     planBySoftware: z.record(zUuid, zUuid).optional(),
+    // 이전 계약(R-72) — null 이면 사슬에서 뺀다. 보내지 않으면 그대로
+    previousId: zUuid.nullable().optional(),
   })
   .refine(
     (v) => Object.keys(v).some((k) => k !== 'version'),

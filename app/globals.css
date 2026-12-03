@@ -848,6 +848,10 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .soon-card__what { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; min-width: 0; }
 .soon-card__name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .soon-card__kind { flex: none; color: var(--tx3); }
+/* 갱신 링크(03-decisions 13-166, 리뷰 R-72) — 곧 만료 · 갱신 카드 · 계약 목록 줄 끝의 작은 링크. 줄이 좁으면 통째로 다음 줄로 */
+.renew-link { flex: none; margin-left: 8px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+/* 곧 만료 칸은 column-gap 이 사이를 둔다 — 다음 줄로 내려갈 때 들여 쓰이지 않게 */
+.soon-card__what > .renew-link { margin-left: 0; }
 .soon-card__mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 /* .dday 는 만료일 아래 작은 줄(display: block)이라 표 칸에서는 칸으로 되돌린다 */
 .soon-card__table td.dday { display: table-cell; font-size: 12.5px; line-height: inherit; font-weight: 600; }
@@ -1073,6 +1077,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 /* ── 계약 상세 ─────────────────────────────────────────── */
 
 .contract__crumb { font-size: 12px; margin: 0 0 4px; }
+/* 갱신 등록 화면 머리 아래 "앞 계약: <이름 · 기간>"(리뷰 R-72) */
+.contract__prev { margin: -8px 0 16px; font-size: 13px; color: var(--tx2); }
 .contract__crumb a { color: var(--tx3); }
 .contract__tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 
@@ -1096,6 +1102,14 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .contract__sums .form-help { margin: 0; }
 
 .contract__block { margin-bottom: 28px; }
+/* 연도별 비용(리뷰 R-72) — 표 머리 아래 설명은 표 위 caption, 이 계약 줄은 옅은 바탕 */
+.contract__years-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.contract__years-table caption { caption-side: top; text-align: start; font-size: 12px; color: var(--tx3); padding: 0 0 6px; }
+.contract__years-table :is(th, td) { padding: 8px 10px; border-bottom: 1px solid var(--bd); text-align: start; }
+.contract__years-table thead th { font-size: 12px; font-weight: 600; color: var(--tx2); }
+.contract__years-table tbody th { font-weight: 600; white-space: nowrap; }
+.contract__years-table .num { text-align: end; font-variant-numeric: tabular-nums; }
+.contract__years-table tr[aria-current="true"] { background: var(--sel); }
 .contract__block h2 {
   display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
   font-size: 13px; font-weight: 600; margin: 0 0 12px;
