@@ -14,7 +14,8 @@ import { kstDay, shownDay, watchErrors } from './helpers'
 const TOO_EARLY = '파기 예정일은 내일 이후로 정하십시오.'
 
 async function person(page: Page, tag: string, n: number): Promise<{ id: string; version: number; name: string }> {
-  const name = `E2E 퇴사 칸 ${tag}-${n}`
+  // 이름에 상태 글자("재직" · "퇴사")를 넣지 않는다 — 머리글의 상태로 처리가 끝났는지 본다
+  const name = `E2E 보유기간 ${tag}-${n}`
   const res = await page.request.post('/api/directory/people', {
     data: { email: `e2e-r79-${tag}-${n}@example.com`, name, orgId: null, jobRoleId: null },
   })
@@ -76,7 +77,7 @@ test('퇴사 칸 — 파기 예정일이 12개월 뒤로 채워져 열리고, �
   await expect(field).not.toHaveAttribute('aria-invalid')
   await confirm.click()
   await expect(h1).toContainText('퇴사')
-  expect(await retainOf(page, p.id)).toBe(kstDay({ days: 1 }))
+  await expect.poll(() => retainOf(page, p.id)).toBe(kstDay({ days: 1 }))
 
   // ── 칸을 비우고 누르면 서버 기본값(오늘 + 12개월) ──
   const q = await person(page, tag, 2)
@@ -85,7 +86,7 @@ test('퇴사 칸 — 파기 예정일이 12개월 뒤로 채워져 열리고, �
   await field2.fill('')
   await page.getByRole('region', { name: '퇴사 처리' }).getByRole('button', { name: '퇴사 확정' }).click()
   await expect(h1).toContainText('퇴사')
-  expect(await retainOf(page, q.id)).toBe(kstDay({ months: 12 }))
+  await expect.poll(() => retainOf(page, q.id)).toBe(kstDay({ months: 12 }))
 
   expect(errors).toEqual([])
 })
