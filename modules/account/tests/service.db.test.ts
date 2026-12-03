@@ -275,7 +275,7 @@ describe('공용계정', () => {
 
   it('만들 때 명단이 기록된다', async () => {
     const { id } = await shared()
-    expect((await listAccessRecords(admin, id)).length).toBe(2)
+    expect(await listAccessRecords(admin, id)).toHaveLength(2)
   })
 
   it('책임자가 바뀔 때 맡는 사람이 명단을 함께 적어야 확인한다(05-questions U5-9 (ㄱ))', async () => {
@@ -289,7 +289,7 @@ describe('공용계정', () => {
     await recordAccess(admin, { accountId: id, personIds: [member.id] })
 
     // 2(생성) + 1 + 1(실사 기록) = 4. 같은 사람이 여러 번 나온다.
-    expect((await listAccessRecords(admin, id)).length).toBe(4)
+    expect(await listAccessRecords(admin, id)).toHaveLength(4)
   })
 
   it('퇴사자를 책임자로 지정할 수 없다 — 지정은 최고 관리자, 받을 수 있는 사람만(03-decisions 8-3)', async () => {

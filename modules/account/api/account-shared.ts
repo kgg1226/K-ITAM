@@ -12,7 +12,10 @@ const AccessInput = z.object({
 
 type Params = { params: Promise<{ id: string }> }
 
-/** 시점별 접근자 기록. 현재 명단을 덮어쓰지 않으므로 같은 사람이 여러 번 나온다. */
+/**
+ * 시점별 접근자 기록. 현재 명단을 덮어쓰지 않으므로 같은 사람이 여러 번 나온다. 명단이 이 사람에게 숨김이면 `null` —
+ * 빈 배열은 볼 수 있고 기록이 없을 때만이다(03-decisions 13-171 ②, 리뷰 R-76 다).
+ */
 export const GET = handler(async (_req: Request, { params }: Params) => {
   const ctx = await requireCtx()
   return Response.json(await listAccessRecords(ctx, Uuid.parse((await params).id)))

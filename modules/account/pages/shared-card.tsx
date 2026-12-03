@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { PersonSub } from '@/core/ui/person-sub'
 import { useRouter } from 'next/navigation'
 import { ManagerHead, type ManagerCandidate } from '@/core/ui/manager'
@@ -9,7 +9,7 @@ import { showDate } from '@/core/ui/date'
 import type { AccessRecordDto, AccountDto } from '../dto'
 import { ko } from '../locales/ko'
 
-type PersonOpt = { id: string; name: string; orgName?: string | null; title?: string | null }
+export type PersonOpt = { id: string; name: string; orgName?: string | null; title?: string | null }
 
 async function send(url: string, body: unknown): Promise<string | null> {
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -18,15 +18,22 @@ async function send(url: string, body: unknown): Promise<string | null> {
   return j?.message ?? ko.failed
 }
 
-/** 접근 가능자 고르기 — 기록 · 이관 확인이 같은 모양을 쓴다. */
-function PeoplePick({ people, picked, onToggle, disabled }: {
+/**
+ * 접근 가능자 고르기 — 기록 · 이관 확인 · 공용계정 등록이 같은 모양을 쓴다(리뷰 R-76 라). 사람을 고르는 칸이라 "조직 · 직책" 을
+ * 늘 붙인다(03-decisions 13-99) — 이름표 안에 두어 화면 낭독기도 같은 이름 둘을 이름표로 가른다. 이름표는 감싸기에 더해 `for` 로도
+ * 잇는다(음성 입력 도구가 `for`/`id` 를 읽는다).
+ */
+export function PeoplePick({ people, picked, onToggle, disabled }: {
   people: PersonOpt[]; picked: string[]; onToggle: (id: string) => void; disabled: boolean
 }) {
+  const base = useId()
   return (
     <div className="shared-card__people">
       {people.map((p) => (
-        <label key={p.id} className="inline-check">
-          <input type="checkbox" checked={picked.includes(p.id)} onChange={() => onToggle(p.id)} disabled={disabled} />
+        <label key={p.id} className="inline-check" htmlFor={`${base}-${p.id}`}>
+          <input
+            id={`${base}-${p.id}`} type="checkbox" checked={picked.includes(p.id)} onChange={() => onToggle(p.id)} disabled={disabled}
+          />
           {p.name}
           <PersonSub orgName={p.orgName} title={p.title} />
         </label>
@@ -66,7 +73,8 @@ function SharedTransferBox({ account, people }: { account: AccountDto; people: P
   return (
     <section className="mgr-transfer" aria-label={managerText.transferTitle}>
       <b>{managerText.transferTitle}</b>
-      <p>{ko.sharedTransferBody}</p>
+      {/* 지정한 사람을 따른다 — 최고 관리자 · 공용 계정을 만든 사람(리뷰 R-76 나) */}
+      <p>{account.shared?.pending?.byCreator ? ko.sharedTransferBodyByCreator : ko.sharedTransferBody}</p>
       <fieldset className="shared-card__pick">
         <legend>{ko.accessList}</legend>
         <PeoplePick people={people} picked={picked} onToggle={toggle} disabled={busy} />
@@ -92,7 +100,8 @@ export function SharedCard({
   locale: string
   account: AccountDto
   people: PersonOpt[]
-  records: AccessRecordDto[]
+  /** `null` 이면 이 사람에게 명단이 숨김이다 — "접근 가능자" 줄을 그리지 않는다(03-decisions 13-171 ②, 리뷰 R-76 다) */
+  records: AccessRecordDto[] | null
   /** 최고 관리자에게만 — 책임자로 고를 수 있는 사람(로그인 계정이 이어진 재직 · 휴직자) */
   candidates: ManagerCandidate[] | null
 }) {
@@ -110,8 +119,8 @@ export function SharedCard({
    *
    * `listAccessRecords` 가 `recordedAt desc` 로 주므로 첫 행과 같은 시각만 남긴다.
    */
-  const at = records[0]?.recordedAt ?? null
-  const latest = at === null ? [] : records.filter((r) => r.recordedAt === at)
+  const at = records?.[0]?.recordedAt ?? null
+  const latest = at === null || !records ? [] : records.filter((r) => r.recordedAt === at)
 
   /** 명단만 기록한다 — `software` 수정 또는 이 계정의 관리 책임자(07-permissions, 단계 U-5b) */
   async function record() {
@@ -154,47 +163,50 @@ export function SharedCard({
       />
       {shared.can.acceptManager && <SharedTransferBox account={account} people={people} />}
 
-      <dl className="shared-card__facts">
-        <div>
-          <dt>
-            {ko.accessList}
-            {/* 어느 시점 명단인지 적지 않으면 무엇을 소명하는 기록인지 알 수 없다. */}
-            {at && <span className="shared-card__at">{showDate(at, { time: false })}</span>}
-          </dt>
-          <dd>
-            {latest.length === 0 ? (
-              <span className="shared-card__none">{ko.noAccessYet}</span>
-            ) : (
-              latest.map((r) => (
-                <span key={r.id} className="tag tag--quiet">
-                  {r.personName}
-                  {/* 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) */}
-                  {r.personSub && <PersonSub {...r.personSub} locale={locale} />}
-                </span>
-              ))
-            )}
-          </dd>
-        </div>
-        {records.length > latest.length && (
+      {/* 명단이 숨김이면(`null`) 줄을 그리지 않는다 — "아직 기록된 명단이 없습니다." 는 볼 수 있고 기록이 없을 때만(13-171 ②) */}
+      {records && (
+        <dl className="shared-card__facts">
           <div>
-            <dt>{ko.accessHistory}</dt>
+            <dt>
+              {ko.accessList}
+              {/* 어느 시점 명단인지 적지 않으면 무엇을 소명하는 기록인지 알 수 없다. */}
+              {at && <span className="shared-card__at">{showDate(at, { time: false })}</span>}
+            </dt>
             <dd>
-              <details className="shared-card__history">
-                <summary>{ko.accessHistoryCount(records.length - latest.length)}</summary>
-                <ul>
-                  {records.slice(latest.length).map((r) => (
-                    <li key={r.id}>
-                      <span className="shared-card__at">{showDate(r.recordedAt, { time: false })}</span>
-                      {r.personName}
-                      {r.personSub && <PersonSub {...r.personSub} locale={locale} />}
-                    </li>
-                  ))}
-                </ul>
-              </details>
+              {latest.length === 0 ? (
+                <span className="shared-card__none">{ko.noAccessYet}</span>
+              ) : (
+                latest.map((r) => (
+                  <span key={r.id} className="tag tag--quiet">
+                    {r.personName}
+                    {/* 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) */}
+                    {r.personSub && <PersonSub {...r.personSub} locale={locale} />}
+                  </span>
+                ))
+              )}
             </dd>
           </div>
-        )}
-      </dl>
+          {records.length > latest.length && (
+            <div>
+              <dt>{ko.accessHistory}</dt>
+              <dd>
+                <details className="shared-card__history">
+                  <summary>{ko.accessHistoryCount(records.length - latest.length)}</summary>
+                  <ul>
+                    {records.slice(latest.length).map((r) => (
+                      <li key={r.id}>
+                        <span className="shared-card__at">{showDate(r.recordedAt, { time: false })}</span>
+                        {r.personName}
+                        {r.personSub && <PersonSub {...r.personSub} locale={locale} />}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </dd>
+            </div>
+          )}
+        </dl>
+      )}
 
       {shared.can.record && (
         <button type="button" className="btn" onClick={() => setOpen(!open)}>

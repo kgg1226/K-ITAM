@@ -8,7 +8,7 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { ctxOfUser } from '@/core/app/access/perms'
 import { exportEffectivePermissions, listPermissionHolders } from '@/core/app/access/admin'
-import { asCtx, asSuper } from '@/tests/ctx'
+import { asCtx, asSuper, withVisibility } from '@/tests/ctx'
 import { tabsOf } from '@/core/slots'
 import {
   assignSoftwareManager, cancelAccountRequest, cancelSoftwareManagerTransfer, confirmSoftwareManager, createAccountRequest, getRequestBox,
@@ -315,7 +315,7 @@ describe('공용 계정의 관리 책임자(step-U U-5b — `{ managerId: shared
     expect((await inbox(SU)).map((n) => n.kind)).toEqual(['MANAGER_ACTION'])
     const log = await prisma.changeLog.findFirstOrThrow({ where: { type: 'SHARED_ACCESS_RECORD', entityId: shared.id } })
     expect(log.after).toMatchObject({ byManager: true, path: '공용 계정' })
-    expect((await listAccessRecords(mgCtx, shared.id)).map((r) => r.personName).sort()).toEqual(['맡은사람', '요청한사람'])
+    expect((await listAccessRecords(mgCtx, shared.id))!.map((r) => r.personName).sort()).toEqual(['맡은사람', '요청한사람'])
 
     await expect(recordAccess(mgCtx, { accountId: others.id, personIds: [mgr.id] })).rejects.toBeInstanceOf(NotFound)
     await expect(listAccessRecords(mgCtx, others.id)).rejects.toBeInstanceOf(NotFound)
@@ -336,7 +336,7 @@ describe('공용계정 책임자의 지정과 이관 확인(03-decisions 8-3, 05
     // 받는 사람은 공용 계정 목록에서 그 계정을 보고 확인 상자를 받는다 — 아직 맡지 않았으니 기록은 못 한다
     const [row] = await listAccounts(mgCtx, { isShared: true })
     expect([row?.id, row?.shared]).toEqual([shared.id, {
-      pending: { name: '맡은사람' }, can: { record: false, assignManager: false, acceptManager: true },
+      pending: { name: '맡은사람', byCreator: false }, can: { record: false, assignManager: false, acceptManager: true },
     }])
 
     await expect(confirmSharedResponsible(mgCtx, { accountId: shared.id, access: [] })).rejects.toBeInstanceOf(Invalid)
@@ -460,5 +460,47 @@ describe('공용 계정을 만들 때의 책임자(03-flows 21 "공용 계정을
     await expect(assignAccount(asCtx(`${tag}-x`, { software: 3 }, nobody.id), sharedInput(mgr.id))).rejects.toBeInstanceOf(Conflict)
     expect(await prisma.softwareAccount.count({ where: { isShared: true } })).toBe(0)
     expect(await prisma.permissionChange.count({ where: { kind: 'MANAGER' } })).toBe(0)
+  })
+})
+
+describe('공용계정 화면의 어긋남(리뷰 R-76)', () => {
+  const makerCtx = () => asCtx(US, { software: 3 }, user.id)
+  const sharedInput = (responsibleId: string) => ({
+    softwareId: sw.id, planId: null, personId: null, isAdmin: true, consumesSeat: false, isShared: true,
+    sharedAccountResponsibleId: responsibleId, loginId: 'ops', access: [user.id],
+  })
+  const pendingOf = async (ctx: Ctx, id: string) => (await listAccounts(ctx, { isShared: true })).find((a) => a.id === id)?.shared?.pending
+
+  it('나 — 대기 중인 지정이 공용 계정을 만들며 고른 것인지 dto 에 싣는다(사유 원문은 싣지 않는다) · 새 지정이 덮으면 최고 관리자의 지정', async () => {
+    const { id } = await assignAccount(makerCtx(), sharedInput(mgr.id))
+    const made = await pendingOf(mgCtx, id)
+    expect(made).toEqual({ name: '맡은사람', byCreator: true })
+    expect(JSON.stringify(made)).not.toContain('공용 계정 만들기')
+
+    // 최고 관리자가 대기를 다른 사람으로 바꾸면 가장 최근 요청이 대기 칸을 채운 것이다
+    await account(`${tag}-n`, 'USER', nobody.id)
+    await assignSharedResponsible(su, { accountId: id, personId: nobody.id, reason: '담당 교체' })
+    expect(await pendingOf(su, id)).toEqual({ name: '계정없음', byCreator: false })
+    // 처음부터 최고 관리자가 지정한 대기도 거짓
+    const other = await prisma.softwareAccount.create({
+      data: { softwareId: sw.id, isShared: true, sharedAccountResponsibleId: user.id, consumesSeat: false, loginId: 'ops2' },
+    })
+    await assignSharedResponsible(su, { accountId: other.id, personId: mgr.id, reason: '운영 계정 담당 교체' })
+    expect(await pendingOf(mgCtx, other.id)).toEqual({ name: '맡은사람', byCreator: false })
+  })
+
+  it('다 — 접근자 명단이 숨김이면 null, 볼 수 있고 기록이 없으면 빈 목록 — 숨긴 사람의 명단은 싣지 않는다(13-171 ②)', async () => {
+    const shared = await prisma.softwareAccount.create({
+      data: { softwareId: sw.id, isShared: true, sharedAccountResponsibleId: mgr.id, consumesSeat: false, loginId: 'ops' },
+    })
+    // 볼 수 있고(책임자 — 기본 공개) 기록이 없다
+    expect(await listAccessRecords(mgCtx, shared.id)).toEqual([])
+    await recordAccess(mgCtx, { accountId: shared.id, personIds: [user.id] })
+    expect((await listAccessRecords(mgCtx, shared.id))!.map((r) => r.personName)).toEqual(['요청한사람'])
+    // 최고 관리자가 책임자에게 명단을 숨기면 — 기록이 있어도 빈 목록이 아니라 null
+    const hidden = withVisibility(mgCtx, { 'shared.access': { general: false, manager: false } })
+    expect(await listAccessRecords(hidden, shared.id)).toBeNull()
+    // `software` 조회는 공개 범위와 관계없이 본다
+    expect(await listAccessRecords(asCtx('viewer', { software: 1 }), shared.id)).toHaveLength(1)
   })
 })

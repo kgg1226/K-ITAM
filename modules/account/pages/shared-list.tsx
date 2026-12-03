@@ -34,8 +34,9 @@ export default async function SharedListPage(props: {
   const peopleOpts = people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))
 
   const records = await Promise.all(
-    // 이관을 기다리기만 하는 사람은 아직 책임자가 아니다 — 그 계정의 기록은 읽지 않는다(맡은 뒤에 본다)
-    rows.map(async (a) => [a.id, manage || a.shared?.can.record ? await listAccessRecords(ctx, a.id) : []] as const),
+    // 이관을 기다리기만 하는 사람은 아직 책임자가 아니다 — 그 계정의 기록은 읽지 않는다(맡은 뒤에 본다). 그 사람에게 명단은
+    // 숨김이다 — 빈 목록이 아니라 `null`(03-decisions 13-171 ②, 리뷰 R-76 다)
+    rows.map(async (a) => [a.id, manage || a.shared?.can.record ? await listAccessRecords(ctx, a.id) : null] as const),
   )
   const byAccount = new Map(records)
 
@@ -44,14 +45,19 @@ export default async function SharedListPage(props: {
       <Tabs items={tabs} current="/accounts/shared" locale={locale} />
       <PageHead title={ko.sharedTitle} desc={ko.accessNeeded} />
 
-      {/* 공용 계정 만들기는 담당자만 — 만든 사람이 임시 책임자, 고른 사람이 다르면 이관 확인까지 대기(03-flows 21, R-30) */}
+      {/* 공용 계정 만들기는 담당자만 — 만든 사람이 임시 책임자, 고른 사람이 다르면 이관 확인까지 대기(03-flows 21, R-30).
+          임직원과 이어지지 않은 계정(설치 때의 기본 계정)은 맡을 수 없어 단추 대신 한 줄 — 폼을 다 채운 뒤 막지 않는다(13-171 ③) */}
       {manage && (
         <div className="software__new">
-          <SharedNew
-            software={software.map((s) => ({ id: s.id, name: s.name }))}
-            people={peopleOpts}
-            responsibles={responsibles.map((p) => ({ id: p.id, name: p.name }))}
-          />
+          {ctx.personId === null ? (
+            <p className="empty">{ko.sharedNeedsPerson}</p>
+          ) : (
+            <SharedNew
+              software={software.map((s) => ({ id: s.id, name: s.name }))}
+              people={peopleOpts}
+              responsibles={responsibles.map((p) => ({ id: p.id, name: p.name }))}
+            />
+          )}
         </div>
       )}
 
@@ -66,7 +72,7 @@ export default async function SharedListPage(props: {
                 locale={locale}
                 account={a}
                 people={peopleOpts}
-                records={byAccount.get(a.id) ?? []}
+                records={byAccount.get(a.id) ?? null}
                 candidates={candidates}
               />
             </li>

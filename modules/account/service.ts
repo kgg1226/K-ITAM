@@ -14,8 +14,8 @@ import { common } from '@/core/locales/ko'
 import { listOwnChanges, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { notify, resolveNotices } from '@/core/app/notify'
 import {
-  REASON_RECEIVER_LEFT, assertManagerCandidate, listManagerCandidateIds, managerReasonOf, recordManagerChange, reportManagerAction,
-  reportManagerAutoCancel, reportManagerReject,
+  REASON_RECEIVER_LEFT, assertManagerCandidate, latestRequestReasons, listManagerCandidateIds, managerReasonOf, recordManagerChange,
+  reportManagerAction, reportManagerAutoCancel, reportManagerReject,
 } from '@/core/app/access/manager'
 import { money } from '@/core/infra/money'
 import type { SearchHit } from '@/core/slots'
@@ -791,7 +791,7 @@ const ACCOUNT_INCLUDE = {
  * 자기 계정의 식별자는 본인이 이미 아는 값이므로 그때는 보낸다.
  * 공용 계정의 식별자는 `shared.loginId` 를 따른다 — 책임자를 넘긴다(05-questions X-7, 판정은 U-5 에서 넓어진다).
  */
-function toAccountDto(ctx: Ctx, r: AccountRow, seeAll: boolean): AccountDto {
+function toAccountDto(ctx: Ctx, r: AccountRow, seeAll: boolean, byCreator: ReadonlySet<string>): AccountDto {
   const loginId = r.isShared
     ? canSeeField(ctx, fields.loginId, { managerId: r.sharedAccountResponsibleId })
     : seeAll || r.personId !== null
@@ -816,7 +816,9 @@ function toAccountDto(ctx: Ctx, r: AccountRow, seeAll: boolean): AccountDto {
     ...(r.isShared
       ? {
           shared: {
-            pending: r.sharedAccountResponsiblePending ? { name: r.sharedAccountResponsiblePending.name } : null,
+            pending: r.sharedAccountResponsiblePending
+              ? { name: r.sharedAccountResponsiblePending.name, byCreator: byCreator.has(r.id) }
+              : null,
             can: {
               record: canManageAccountOf(ctx, sharedOf(r)),
               assignManager: canAssignManager(ctx),
@@ -919,7 +921,9 @@ export async function listAccounts(
     orderBy: [{ software: { name: 'asc' } }, { person: { name: 'asc' } }],
     take: 1000,
   })
-  const plain = rows.map((r) => toAccountDto(ctx, r, all))
+  // 이관 대기 중인 공용 계정 — 그 지정이 공용 계정을 만들며 고른 것인지(받는 사람 상자의 문장, 리뷰 R-76 나)
+  const byCreator = await pendingByCreator(rows.filter((r) => r.isShared && r.sharedAccountResponsiblePendingId).map((r) => r.id))
+  const plain = rows.map((r) => toAccountDto(ctx, r, all, byCreator))
   // 계정 관리 목록의 사용자 — 같은 이름일 때만 "조직 · 직책"(03-decisions 13-135 · 리뷰 R-54). 이름이 보이는 줄만 넘긴다.
   // 공용 계정 카드의 책임자 · 이관 대기(리뷰 R-57) — 책임자 이름은 공개 범위 표에 없어 늘 보인다
   const shown = [
@@ -1521,25 +1525,29 @@ export async function recordAccess(
   return { recorded: input.personIds.length }
 }
 
-/** 시점별 기록을 최신 순으로. 현재 명단을 덮어쓰지 않으므로 같은 사람이 여러 번 나온다. */
+/**
+ * 시점별 기록을 최신 순으로. 현재 명단을 덮어쓰지 않으므로 같은 사람이 여러 번 나온다.
+ * **명단이 숨김이면 `null`** — 빈 목록 `[]` 은 볼 수 있고 기록이 없을 때만이다. 화면은 `null` 이면 "접근 가능자" 줄을 그리지
+ * 않는다 — 숨긴 것과 없는 것을 한 말로 적지 않는다(03-decisions 13-171 ②, 리뷰 R-76 다).
+ */
 export async function listAccessRecords(
   ctx: Ctx,
   accountId: string,
-): Promise<AccessRecordDto[]> {
+): Promise<AccessRecordDto[] | null> {
   // 누가 공용계정에 접근할 수 있는지가 담긴 목록이다 — `software` 조회 또는 그 계정의 관리 책임자(07-permissions 동작 표
   // "공용계정 접근자 명단 조회", 단계 U-5b). 맡지 않은 계정은 없는 것과 같다.
   const account = await prisma.softwareAccount.findUnique({ where: { id: accountId }, select: { sharedAccountResponsibleId: true } })
   if (!account) throw new NotFound(accountId)
   if (!canReadAllAccounts(ctx) && !canManageAccountOf(ctx, sharedOf(account))) throw new NotFound(accountId)
   // 접근자 명단은 `shared.access` 를 따른다 — 책임자를 넘긴다(05-questions X-7)
-  if (!canSeeField(ctx, fields.access, sharedOf(account))) return []
+  if (!canSeeField(ctx, fields.access, sharedOf(account))) return null
   const rows = await prisma.sharedAccountAccess.findMany({
     where: { accountId },
     include: { person: { select: { name: true } } },
     orderBy: { recordedAt: 'desc' },
     take: 500,
   })
-  // 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 명단이 숨김이면 위에서 빈 목록이라 여기 오지 않는다
+  // 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 명단이 숨김이면 위에서 `null` 이라 여기 오지 않는다
   const subs = await sameNameSubs(ctx, rows.map((r) => r.personId))
   return rows.map((r) => ({
     id: r.id, accountId: r.accountId, personId: r.personId,
@@ -1854,6 +1862,15 @@ async function notifySharedTransfer(a: SharedRow, personId: string, reason: stri
 
 /** 공용 계정을 만들 때 남기는 권한 변경 사유(03-flows 21 "공용 계정을 만들 때", 03-decisions 9-2) */
 const REASON_SHARED_CREATE = '공용 계정 만들기'
+
+/**
+ * 이관 대기 중인 공용 계정 가운데 그 지정이 **공용 계정을 만들며** 고른 것 — 대기 칸을 채운 `permission_change(MANAGER · 요청)`
+ * 의 사유가 `REASON_SHARED_CREATE` 다(리뷰 R-76 나). 그 밖은 최고 관리자의 지정이다.
+ */
+async function pendingByCreator(accountIds: string[]): Promise<Set<string>> {
+  const reasons = await latestRequestReasons('shared', accountIds)
+  return new Set([...reasons].flatMap(([id, reason]) => (reason === REASON_SHARED_CREATE ? [id] : [])))
+}
 
 /** 대기 중인 지정을 거둔다 — 최고 관리자만. `permission_change(MANAGER · 취소)`. */
 export async function cancelSharedResponsibleTransfer(ctx: Ctx, input: { accountId: string; reason: string }): Promise<void> {
