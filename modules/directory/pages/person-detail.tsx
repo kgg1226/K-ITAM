@@ -6,10 +6,11 @@ import { GradeTag } from '@/core/ui/grade-tag'
 import type { MoreItem } from '@/core/ui/more-menu'
 import { PageHead } from '@/core/ui/page-head'
 import { Panels, PanelTabs } from '@/core/ui/panels'
-import { getPersonDetail, listJobRoles, listOrgTree } from '../service'
+import { getPendingHolderRegrade, getPersonDetail, listJobRoles, listOrgTree } from '../service'
 import type { OrgNodeDto, PersonDetailDto } from '../dto'
 import { ko } from '../locales/ko'
-import { PersonAction, type PersonActionKind } from './person-action'
+import { PersonAction, RegradeLine, type PersonActionKind } from './person-action'
+import { showRegradeLine } from '../rules'
 import { assetListHref, jobRoleHref, orgHref, peopleHref, personHref, softwareListHref } from '@/core/ui/links'
 import { managedByOf } from '@/core/slots'
 
@@ -74,6 +75,8 @@ export default async function PersonDetailPage(props: {
   const changes = canReadChangeLog(ctx) ? `/${locale}/settings/changes?entity=person&id=${p.id}` : null
   const more = moreOf(p, base, canManage, canMarkPersonLeft(ctx), changes)
   const kind = openKind(q, p, canManage, more)
+  // 끊긴 사람 등급 갱신의 남은 수(03-decisions 13-158) — 이어 갱신할 수 있는 사람(`directory` 수정)에게만 센다
+  const pending = canManage ? (await getPendingHolderRegrade(ctx, p.id)).affected : 0
   // 정보 수정 칸의 고르기 목록 — 칸을 열 때만 읽는다. 직무가 보이지 않으면 직무 목록도 싣지 않는다
   const [orgs, roles] = kind === 'edit'
     ? await Promise.all([
@@ -130,7 +133,9 @@ export default async function PersonDetailPage(props: {
         />
       </div>
 
-      {kind && <PersonAction key={kind} kind={kind} person={p} orgs={orgs} roles={roles} base={base} />}
+      {/* 남은 건 이어 갱신 — 정보 수정 칸이 열려 있으면 그 안에, 아니면 머리 아래에(13-158, 03-flows 166) */}
+      {kind !== 'edit' && showRegradeLine(canManage, pending) && <RegradeLine personId={p.id} count={pending} />}
+      {kind && <PersonAction key={kind} kind={kind} person={p} orgs={orgs} roles={roles} base={base} pending={kind === 'edit' ? pending : 0} />}
 
       {/* 보유 자산 · 계정 · 라이선스는 건수 붙은 탭(03-decisions 13-22) — 고른 탭의 조각만 그린다(`?tab=`) */}
       <div className="person__panels">

@@ -16,7 +16,7 @@ describe('viewChange — 변경 내용 한 줄 · 항목별 전 · 후 표(03-de
     expect(v.summary).toEqual({ kind: 'pair', label: '상태', before: 'ACTIVE', after: 'ON_LEAVE', more: 1 })
   })
 
-  it('사람 · 객체 칸은 id 대신 "바뀜" — 같은 기록에 이름이 있으면 이름, 로그인 ID 는 그대로', () => {
+  it('사람 · 객체 칸은 id 대신 "바뀜" — 같은 기록에 이름이 있으면 이름, 로그인 아이디는 그대로', () => {
     const v = viewChange(
       'software_account',
       { orgId: 'o1', planId: 'p1', software: { name: 'Figma' }, softwareId: 's1', closedBy: null, loginId: 'kim' },
@@ -27,7 +27,7 @@ describe('viewChange — 변경 내용 한 줄 · 항목별 전 · 후 표(03-de
       { key: 'software', label: '소프트웨어', before: 'Figma', after: 'Miro' },
       { key: 'softwareId', label: '소프트웨어', before: 'Figma', after: 'Miro' },
       { key: 'closedBy', label: '마감한 사람', before: '—', after: '지정됨' },
-      { key: 'loginId', label: '로그인 ID', before: 'kim', after: 'kim2' },
+      { key: 'loginId', label: '로그인 아이디', before: 'kim', after: 'kim2' },
     ])
     // uuid 는 화면에 나오지 않는다
     expect(JSON.stringify(v)).not.toMatch(/o1|o2|s1|s2|u1/)

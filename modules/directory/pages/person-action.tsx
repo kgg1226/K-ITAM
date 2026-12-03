@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { DateInput } from '@/core/ui/date-input'
 import type { PersonDetailDto } from '../dto'
 import { ko } from '../locales/ko'
-import { REVERT_REASON_MAX } from '../rules'
+import { keepEditOpen, regradeOutcome, REVERT_REASON_MAX } from '../rules'
 
 type Opt = { id: string; name: string; depth?: number }
 
@@ -26,20 +26,68 @@ async function call(url: string, method: string, body?: unknown): Promise<{ ok: 
   return { ok: true, data: res.status === 204 ? {} : await res.json().catch(() => ({})) }
 }
 
+/** 아직 새 직무 등급을 받지 못한 보유 자산 수(`GET /api/directory/people?pending=`). 읽지 못하면 0 — 줄을 띄우지 않는다 */
+async function pendingOf(personId: string): Promise<number> {
+  const res = await fetch(`/api/directory/people?pending=${personId}`)
+  if (!res.ok) return 0
+  return ((await res.json().catch(() => ({}))) as { affected?: number }).affected ?? 0
+}
+
 /**
- * 임직원 상세 머리 아래의 칸 하나(03-decisions ⑩ S-2, 정본 Ex06, U-12f). 임직원 목록 줄에서 하던 일과 **같은 api · 같은 확인**이다 —
+ * "n건이 아직 바뀌지 않았습니다. [남은 건 이어 갱신]" 줄(03-decisions 13-158). 직무를 바꿔 보유 자산 등급을 100건씩 고치다 버전 충돌로
+ * 건너뛴 자산이 남았을 때 — 정보 수정 저장 직후와 상세를 열 때 모두 보인다(03-flows 166 "끊기면 재실행으로 이어간다").
+ * 단추는 남은 것만 다시 고치고(`POST …/regrade`), 끝나면 남은 수를 다시 읽는다 — 직무 화면(`role-editor.tsx`)과 같은 꼴.
+ * 보일지는 부르는 쪽이 `showRegradeLine`(수정 권한 · 남은 수)으로 정한다.
+ */
+export function RegradeLine({ personId, count }: { personId: string; count: number }) {
+  const router = useRouter()
+  const [pending, setPending] = useState(count)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+
+  async function go() {
+    setBusy(true); setError(''); setNotice('')
+    const out = await call(`/api/directory/people/${personId}/regrade`, 'POST')
+    if (!out.ok) { setBusy(false); setError(out.message); return }
+    setNotice(`${regradeOutcome(out.data).regraded}${ko.regraded}`)
+    setPending(await pendingOf(personId))
+    setBusy(false)
+    router.refresh()
+  }
+
+  if (pending <= 0 && !notice && !error) return null
+  return (
+    <div className="person-regrade">
+      {pending > 0 && (
+        <p className="person-action__warn" role="alert">
+          {pending}{ko.pendingLeft}{' '}
+          <button type="button" className="btn" disabled={busy} onClick={go}>{ko.pendingGo}</button>
+        </p>
+      )}
+      {notice && <p className="person-action__notice" role="status">{notice}</p>}
+      {error && <p className="people__error" role="alert">{error}</p>}
+    </div>
+  )
+}
+
+/**
+ * 임직원 상세 머리 아래의 칸 하나(03-decisions ⑩ S-2, 정본 Ex06, U-12f). 사람 정보를 고치는 곳은 여기 하나다(13-156) —
  * 정보 수정(이름 · 조직 · 직무 — 직무를 바꾸면 함께 바뀔 자산 수를 먼저 보이고 한 번 더 누른다), 휴직 · 재직 복귀, 퇴사 처리(파기 예정일),
  * 퇴사 되돌리기(사유), 파기(한 번 더). 권한은 서버가 판단해 링크를 그리지 않고, api 가 다시 막는다.
  *
- * 저장하면 칸을 닫고 머리로 돌아간다(`base`). 직무 변경으로 자산 등급이 바뀌었으면 건수를 남긴 채 칸을 둔다.
+ * 저장하면 칸을 닫고 머리로 돌아간다(`base`). 직무 변경으로 자산 등급이 바뀌었거나 건너뛴 자산이 남았으면 건수 · "남은 건 이어 갱신" 줄을
+ * 남긴 채 칸을 둔다(13-158). 상세를 열 때 이미 남은 건이 있으면 그 수(`pending`)를 받아 같은 줄을 처음부터 보인다.
  */
-export function PersonAction({ kind, person, orgs, roles, base }: {
+export function PersonAction({ kind, person, orgs, roles, base, pending: pendingAtOpen = 0 }: {
   kind: PersonActionKind
   person: PersonDetailDto
   orgs: Opt[]
   /** 직무가 보이지 않는 사람에게는 비어 온다 — 직무 칸을 그리지 않는다 */
   roles: Opt[]
   base: string
+  /** 정보 수정 칸 — 상세를 열 때 이미 남은 이어 갱신 건수(수정 권한이 있을 때만 서버가 센다, 13-158) */
+  pending?: number
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -52,6 +100,9 @@ export function PersonAction({ kind, person, orgs, roles, base }: {
   const [confirmRole, setConfirmRole] = useState<number | null>(null)
   const [retainUntil, setRetainUntil] = useState('')
   const [reason, setReason] = useState('')
+  // 남은 이어 갱신 건수 · 저장 횟수 — 저장할 때마다 줄을 새로 그려 새 건수로 시작한다
+  const [pending, setPending] = useState(pendingAtOpen)
+  const [saves, setSaves] = useState(0)
   const showJob = person.job !== undefined
 
   async function run(url: string, method: string, body?: unknown) {
@@ -70,7 +121,7 @@ export function PersonAction({ kind, person, orgs, roles, base }: {
   async function saveEdit(e: React.FormEvent) {
     e.preventDefault()
     const roleChanged = showJob && (person.job?.id ?? '') !== roleId
-    // 직무를 바꾸면 보유 자산 등급이 함께 바뀐다 — 건수를 먼저 보이고 한 번 더 누르게 한다(임직원 목록과 같다)
+    // 직무를 바꾸면 보유 자산 등급이 함께 바뀐다 — 건수를 먼저 보이고 한 번 더 누르게 한다(직무 화면과 같다)
     if (roleChanged && confirmRole === null) {
       const res = await fetch(`/api/directory/people?impact=${person.id}`)
       const affected = res.ok ? ((await res.json()).affected as number) : 0
@@ -85,8 +136,16 @@ export function PersonAction({ kind, person, orgs, roles, base }: {
     const out = await run(`/api/directory/people/${person.id}`, 'PATCH', body)
     setConfirmRole(null)
     if (!out) return
-    const regraded = (out as { regraded?: number }).regraded ?? 0
-    if (regraded > 0) { setNotice(`${ko.personSaved} ${regraded}${ko.regraded}`); router.refresh(); return }
+    // 바꾼 건수만 보고 건너뛴 건을 버리지 않는다 — 남았으면 남은 수를 다시 읽어 이어 갱신 줄을 띄운다(13-158)
+    const { regraded, checkPending } = regradeOutcome(out)
+    const left = checkPending ? await pendingOf(person.id) : 0
+    if (keepEditOpen(regraded, left)) {
+      setNotice(regraded > 0 ? `${ko.personSaved} ${regraded}${ko.regraded}` : ko.personSaved)
+      setPending(left)
+      setSaves((n) => n + 1)
+      router.refresh()
+      return
+    }
     done()
   }
 
@@ -146,6 +205,7 @@ export function PersonAction({ kind, person, orgs, roles, base }: {
           <p id="person-edit-title-help" className="form-help">{ko.titleHelp}</p>
           {confirmRole !== null && <p className="person-action__warn" role="alert">{confirmRole}{ko.moveConfirm}</p>}
           {notice && <p className="person-action__notice" role="status">{notice}</p>}
+          {pending > 0 && <RegradeLine key={saves} personId={person.id} count={pending} />}
           {error && <p className="people__error" role="alert">{error}</p>}
           <div className="side-card__actions">
             <Link className="btn" href={base} scroll={false}>{ko.cancel}</Link>

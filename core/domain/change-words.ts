@@ -307,7 +307,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   kind: '종류',
   label: '라벨',
   level: '단계',
-  loginId: '로그인 ID',
+  loginId: '로그인 아이디',
   managerId: '관리 책임자',
   managerPendingId: '이관 대기 관리 책임자',
   masked: '가림',
