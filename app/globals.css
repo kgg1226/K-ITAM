@@ -645,7 +645,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 /* 폐기 목록(R-35) — 사유 열을 넓게, 나머지는 자산 목록과 같은 줄 꼴. 1280px 화면(본문 약 950px)에서 "확인서" 까지 가로 스크롤 없이
    보이게 최소 폭을 본문 안으로 둔다 — 좁은 화면만 스크롤 래퍼(리뷰 R-63 다). 날짜 · 자산번호 · 확인서는 글자에 맞춘 폭, 나머지가 나눈다 */
 .disposed__table { min-width: 880px; }
-.disposed__table th:nth-child(1) { width: 96px; }
+/* 폐기 일시는 시각까지("2026/12/03 11:00") — 1280px 에서 잘리지 않게(리뷰 R-63 다 · 라) */
+.disposed__table th:nth-child(1) { width: 128px; }
 .disposed__table th:nth-child(2) { width: 132px; }
 .disposed__table th:last-child { width: 64px; }
 .disposed__table td:nth-last-child(3) { white-space: normal; }

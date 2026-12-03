@@ -93,6 +93,12 @@ test('폐기 목록 — 탭 줄 · 제목 자리가 보안 지원 종료와 같�
   const w = (await wrap.boundingBox())!
   const cert = (await wrap.getByRole('columnheader', { name: '확인서' }).boundingBox())!
   expect(cert.x + cert.width).toBeLessThanOrEqual(w.x + w.width + 0.5)
+  // 글자에 맞춘 열(폐기 일시 · 자산번호 · 확인서)은 1280px 에서 잘리지 않는다 — 폐기 일시는 시각까지 적는다
+  const first = wrap.locator('tbody tr').first()
+  for (const i of [0, 1, -1]) {
+    const cell = i < 0 ? first.locator('td').last() : first.locator('td').nth(i)
+    expect(await cell.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
 
   // 390px 는 지금처럼 표만 옆으로 민다 — 문서는 밀리지 않는다
   await page.setViewportSize({ width: 390, height: 844 })
