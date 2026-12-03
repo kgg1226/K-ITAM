@@ -260,7 +260,6 @@ export const ko = {
     cardYearSub: (label: string, n: number) => `${label} · 계약 ${n}건`,
     cardRenew: (days: number) => `${days}일 안 계약 갱신`,
     cardRenewValue: (n: number) => `${n}건`,
-    cardRenewLine: (name: string, when: string) => `${name} · ${when}`,
     /** 이름 뒤에 붙는 " · 갱신 31일 전" — 이름을 따로 그릴 때(갱신 링크의 이름을 잇는다, R-72) */
     cardRenewWhen: (when: string) => ` · ${when}`,
     // 이번 달에 셀 비용 표(03-decisions 13-105)

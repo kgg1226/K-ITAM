@@ -60,8 +60,17 @@ test('카드 줄 넷 — 월 환산 카드 = "이번 달에 셀 비용" 합 문�
   await expect(renew.locator('.figure-card__num')).toHaveText(/^\d+건$/)
   const lines = renew.locator('.figure-card__line')
   expect(await lines.count()).toBeLessThanOrEqual(2)
-  for (const t of await lines.allInnerTexts()) expect(t).toMatch(new RegExp(`^(.+ · ${RENEW_LEFT.source}|갱신할 계약 없음)$`))
-  await expect(renew.getByRole('link')).toHaveAttribute('href', '/ko/contracts?state=renew')
+  // 줄 끝의 "갱신"(13-166, 리뷰 R-72)은 링크라 줄 글자에서 빼고 본다 — 비용 수정 권한(최고 관리자)이면 계약 줄마다 하나
+  for (const line of await lines.all()) {
+    const t = await line.evaluate((el) => {
+      const c = el.cloneNode(true) as HTMLElement
+      c.querySelector('.renew-link')?.remove()
+      return c.textContent ?? ''
+    })
+    expect(t).toMatch(new RegExp(`^(.+ · ${RENEW_LEFT.source}|갱신할 계약 없음)$`))
+    if (t !== '갱신할 계약 없음') await expect(line.getByRole('link', { name: /^갱신 .+/ })).toHaveCount(1)
+  }
+  await expect(renew.locator('.figure-card__num').getByRole('link')).toHaveAttribute('href', '/ko/contracts?state=renew')
 
   // 화면 어디에도 "D-31" · "D+3" 이 없다
   expect(await page.locator('main').innerText()).not.toMatch(/\bD[-+]\d/)
