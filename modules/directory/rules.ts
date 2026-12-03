@@ -1,5 +1,5 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
-import { dayOf } from '@/core/domain/day'
+import { dayOf, dayToDate, shiftDays } from '@/core/domain/day'
 import { TransitionDenied } from '@/core/domain/errors'
 import type { Cia, CiaCriteria, CriteriaRow, Grade, PersonStatus } from './dto'
 import { ko } from './locales/ko'
@@ -56,6 +56,30 @@ export function retainUntilFrom(leftOn: Date, months: number): string {
   const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate()
   const d = new Date(Date.UTC(y, m, Math.min(leftOn.getUTCDate(), lastDay)))
   return dayOf(d)!
+}
+
+/**
+ * 보유기간 기본값(03-flows 18 "보유기간 기본 12개월"). 퇴사 칸이 채워 여는 날과, 칸이 비어 왔을 때 서버가 정하는 날이
+ * **이 값 하나**를 쓴다(03-decisions 13-172 ②) — 값을 두 벌 두지 않는다.
+ */
+export const RETAIN_MONTHS = 12
+
+/** 오늘(한국 날짜 'YYYY-MM-DD')에 퇴사하면 정해지는 파기 예정일 — 퇴사 칸을 열 때 채우는 값이고, 서버의 기본값이다. */
+export function defaultRetainUntil(today: string): string {
+  return retainUntilFrom(dayToDate(today), RETAIN_MONTHS)
+}
+
+/**
+ * 파기 예정일의 가장 이른 날 — **내일**(03-decisions 13-172 ②). 오늘 · 지난 날을 받으면 퇴사와 파기가 같은 날 끝나
+ * 퇴사 되돌리기(R-23)를 쓸 틈이 없다. 날짜 칸의 `min` 과 서버의 거부가 이 함수 하나를 쓴다.
+ */
+export function earliestRetainDay(today: string): string {
+  return shiftDays(today, 1)
+}
+
+/** 파기 예정일이 가장 이른 날(내일)보다 이른가. 'YYYY-MM-DD' 끼리는 글자 순서가 날짜 순서다. */
+export function isRetainTooEarly(retainUntil: string, today: string): boolean {
+  return retainUntil < earliestRetainDay(today)
 }
 
 // ── 사람 등급 이어 갱신(03-decisions 13-158, 03-flows 166) ──────────────────

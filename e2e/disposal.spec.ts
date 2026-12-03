@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { backdateRetain } from './helpers'
 
 /**
  * 묶음 F(03-flows 18 · 03-decisions 5-3 (가)) — 파기를 **화면으로** 본다.
@@ -13,10 +14,11 @@ test('보유기간이 지난 퇴사자를 파기하면 이름 · 이메일이 �
   })
   expect(res.status()).toBe(201)
   const p = (await res.json()) as { id: string; version: number }
-  // 보유기간이 이미 지난 날로 퇴사 처리한다
+  // 퇴사 처리한 뒤 보유기간이 지난 것으로 날을 당긴다 — 퇴사 처리는 내일보다 이른 파기 예정일을 받지 않는다(13-172 ②, R-79)
   expect((await page.request.patch(`/api/directory/people/${p.id}`, {
-    data: { version: p.version, status: 'LEFT', retainUntil: '2020-01-01' },
+    data: { version: p.version, status: 'LEFT' },
   })).status()).toBe(204)
+  await backdateRetain(p.id)
   // 보유기간이 남은 퇴사자에게는 "파기" 가 없다
   const keep = await page.request.post('/api/directory/people', {
     data: { email: `e2e-keep-${tag}@k-itam.local`, name: `보유 중 ${tag}`, orgId: null, jobRoleId: null },

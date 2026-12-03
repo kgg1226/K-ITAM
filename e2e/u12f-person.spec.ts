@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX } from './helpers'
+import { kstDay, overflowsX, shownDay } from './helpers'
 
 /**
  * 임직원 상세(03-decisions ⑩ S-2 · S-8, 정본 Ex06, step-U U-12f) — 머리의 주 버튼 "정보 수정" + 더 보기(⋯),
@@ -62,14 +62,16 @@ test('더 보기 — 휴직 처리 · 재직 복귀, 퇴사 처리(파기 예정
   await page.getByRole('region', { name: '재직 복귀' }).getByRole('button', { name: '바꾸기' }).click()
   await expect(h1).toContainText('재직')
 
-  // 퇴사 처리 — 칸 위에 퇴사 정리 상자(13-161, 리뷰 R-68). 정리할 것이 없는 사람이면 한 줄. 위험 색 줄, 파기 예정일을 넣어야 "퇴사 확정" 을 누를 수 있다
+  // 퇴사 처리 — 칸 위에 퇴사 정리 상자(13-161, 리뷰 R-68). 정리할 것이 없는 사람이면 한 줄. 위험 색 줄. 파기 예정일은 12개월 뒤로
+  // 채워 열리므로 "퇴사 확정" 을 바로 누를 수 있다(13-172 ②, 리뷰 R-79) — 날을 고쳐 넣어도 된다
   await more(page).click()
   await page.getByRole('link', { name: '퇴사 처리' }).click()
   await expect(page).toHaveURL(/\?do=leave$/)
   await expect(page.getByRole('region', { name: '퇴사 정리' }).getByRole('status')).toHaveText('정리할 것이 없습니다.')
   const left = page.getByRole('region', { name: '퇴사 처리' })
   await expect(left).toContainText('로그인 계정은 막혀')
-  await expect(left.getByRole('button', { name: '퇴사 확정' })).toBeDisabled()
+  await expect(left.getByLabel('파기 예정일')).toHaveValue(shownDay(kstDay({ months: 12 })))
+  await expect(left.getByRole('button', { name: '퇴사 확정' })).toBeEnabled()
   await left.getByLabel('파기 예정일').fill('2999/01/01')
   await left.getByRole('button', { name: '퇴사 확정' }).click()
   await expect(h1).toContainText('퇴사')

@@ -3,6 +3,7 @@ import { toResponse } from '@/core/http/respond'
 import type { PersonStatus } from './dto'
 import {
   CRITERIA_MAX, DEFAULT_CRITERIA, canChangeStatus, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, isGrade, isUpgrade,
+  RETAIN_MONTHS, defaultRetainUntil, earliestRetainDay, isRetainTooEarly,
   keepEditOpen, regradeOutcome, retainUntilFrom, showRegradeLine, statusDenied,
 } from './rules'
 
@@ -43,6 +44,31 @@ describe('퇴사', () => {
     expect(retainUntilFrom(new Date('2026-03-31T00:00:00Z'), 12)).toBe('2027-03-31')
     // 1월 31일 + 1개월이 3월로 굴러가지 않는다
     expect(retainUntilFrom(new Date('2026-01-31T00:00:00Z'), 1)).toBe('2026-02-28')
+  })
+
+  it('퇴사 칸이 채워 여는 날 · 서버 기본값은 오늘 + 12개월 하나다(03-decisions 13-172 ②, R-79)', () => {
+    expect(RETAIN_MONTHS).toBe(12)
+    expect(defaultRetainUntil('2026-12-03')).toBe('2027-12-03')
+    // 윤일에 퇴사하면 다음 해 2월의 마지막 날 — 3월로 굴러가지 않는다
+    expect(defaultRetainUntil('2028-02-29')).toBe('2029-02-28')
+  })
+
+  it('파기 예정일의 가장 이른 날은 내일이다 — 달 · 해가 바뀌어도', () => {
+    expect(earliestRetainDay('2026-12-03')).toBe('2026-12-04')
+    expect(earliestRetainDay('2026-11-30')).toBe('2026-12-01')
+    expect(earliestRetainDay('2026-12-31')).toBe('2027-01-01')
+  })
+
+  it('내일보다 이른 날 · 오늘은 거부하고 내일은 받는다(R-79)', () => {
+    const today = '2026-12-03'
+    expect(isRetainTooEarly('2020-01-01', today)).toBe(true)
+    expect(isRetainTooEarly('2026-12-02', today)).toBe(true)
+    expect(isRetainTooEarly('2026-12-03', today)).toBe(true)
+    expect(isRetainTooEarly('2026-12-04', today)).toBe(false)
+    expect(isRetainTooEarly(defaultRetainUntil(today), today)).toBe(false)
+    // 해가 바뀌는 날 — 12월 31일의 내일은 1월 1일
+    expect(isRetainTooEarly('2026-12-31', '2026-12-31')).toBe(true)
+    expect(isRetainTooEarly('2027-01-01', '2026-12-31')).toBe(false)
   })
 })
 
