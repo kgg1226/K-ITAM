@@ -26,7 +26,10 @@ export type FeedbackChip = (typeof FEEDBACK_CHIPS)[number]
 /** 보안은 공개 이슈로 올리지 않는다(13-75) */
 export const canGoPublic = (kind: FeedbackKind) => kind !== 'SECURITY'
 
-/** GitHub 라벨 — `from-ledger` + 종류(13-71). 보안은 라벨이 없다(올리지 않는다) */
+/** 설치본의 의견함에서 온 제보에 붙는 라벨(13-71 · 13-154) */
+export const INBOX_LABEL = '의견함'
+
+/** GitHub 라벨 — `의견함` + 종류(13-71). 보안은 라벨이 없다(올리지 않는다) */
 const KIND_LABEL: Record<Exclude<FeedbackKind, 'SECURITY'>, string> = { BUG: 'bug', DEFECT: 'defect', FEATURE: 'feature' }
 
 /**
@@ -35,7 +38,7 @@ const KIND_LABEL: Record<Exclude<FeedbackKind, 'SECURITY'>, string> = { BUG: 'bu
  */
 export function issueLabels(kind: FeedbackKind): string[] {
   if (kind === 'SECURITY') return []
-  return ['from-ledger', KIND_LABEL[kind]]
+  return [INBOX_LABEL, KIND_LABEL[kind]]
 }
 
 /**
@@ -104,34 +107,35 @@ export type IssueBodyInput = {
 export const versionLine = (version: string) => `— K-ITAM 판 v${version}`
 
 /**
- * 이슈 본문 — 정해진 칸 순서(13-130 ① · 13-138). `## 종류` · `## 화면`(비면 뺌) · `## 무엇이 일어났는지` ·
- * `## 어떻게 되어야 하는지`(비면 뺌) · 마지막 줄 "— K-ITAM 판 vX.Y.Z".
+ * 이슈 본문 — 정해진 칸 순서(13-130 ① · 13-138). `## 구분` · `## 발생 화면`(비면 뺌) · `## 현상` ·
+ * `## 기대 결과`(비면 뺌) · 마지막 줄 "— K-ITAM 판 vX.Y.Z". 칸 이름은 격식 문서체(13-154).
  */
 export function issueBody(i: IssueBodyInput): string {
-  const parts: string[] = [`## 종류\n${ISSUE_KIND_WORD[i.kind]}`]
-  if (i.screenPath) parts.push(`## 화면\n${i.screenPath}`)
-  parts.push(`## 무엇이 일어났는지\n${i.happened.trim()}`)
+  const parts: string[] = [`## 구분\n${ISSUE_KIND_WORD[i.kind]}`]
+  if (i.screenPath) parts.push(`## 발생 화면\n${i.screenPath}`)
+  parts.push(`## 현상\n${i.happened.trim()}`)
   const expected = i.expected?.trim()
-  if (expected) parts.push(`## 어떻게 되어야 하는지\n${expected}`)
+  if (expected) parts.push(`## 기대 결과\n${expected}`)
   parts.push(versionLine(i.version))
   return parts.join('\n\n')
 }
 
 /**
  * 설치본에서 온 제보인가(13-140) — 제목이 `[의견]` 으로 시작하고 본문 끝이 판 표지다(그 뒤 `묶음: #n` 한 줄은 있어도 된다).
- * 제보 저장소의 검사 작업이 `from-ledger` 라벨을 붙일 때 본다.
+ * 제보 저장소의 검사 작업이 `의견함` 라벨을 붙일 때 본다(13-154).
  */
-export function isLedgerIssue(title: string, body: string): boolean {
+export function isInboxIssue(title: string, body: string): boolean {
   return title.trimStart().startsWith(ISSUE_TITLE_HEAD)
     && /(?:^|\n)— K-ITAM 판 v\d{1,4}\.\d{1,4}\.\d{1,4}\s*(?:\n+묶음:\s*#\d{1,9}\s*)?$/.test(body)
 }
 
 /**
- * 본문의 종류 줄(13-140) — `## 종류`(설치본) · `### 종류`(이슈 양식) 다음 첫 글줄이 정해진 셋과 **정확히** 맞을 때만 그 종류.
+ * 본문의 종류 줄(13-140) — `## 구분`(설치본) · `### 구분`(이슈 양식) 다음 첫 글줄이 정해진 셋과 **정확히** 맞을 때만 그 종류.
+ * 앞선 판의 칸 이름 `## 종류` · `### 종류` 도 같게 본다 — 이미 깔린 설치본은 옛 칸으로 보낸다(13-154).
  * 그 밖의 글은 라벨 이름이 되지 않는다(제보자가 아무 라벨이나 만들지 못하게).
  */
 export function issueKindOf(body: string): Exclude<FeedbackKind, 'SECURITY'> | null {
-  const m = /^#{2,3} 종류[ \t]*\r?\n(?:[ \t]*\r?\n)*([^\r\n]*)/m.exec(body)
+  const m = /^#{2,3} (?:구분|종류)[ \t]*\r?\n(?:[ \t]*\r?\n)*([^\r\n]*)/m.exec(body)
   if (!m) return null
   const word = m[1]!.trim()
   for (const [k, w] of Object.entries(ISSUE_KIND_WORD)) if (w === word) return k as Exclude<FeedbackKind, 'SECURITY'>

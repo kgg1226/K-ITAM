@@ -304,7 +304,7 @@ export async function registerFeedbackIssue(
   const rawTitle = within(ko.previewTitle, input.title, 300, true)!
   const rawBody = within(ko.previewBody, input.body, 20_000, true)!
   const m = redactMatcher(await loadRedactWords())
-  // 제목 머리 `[의견]`(13-138)이 빠졌으면 다시 붙인다 — 제보 저장소의 작업이 이 머리와 본문 끝 표지로 `from-ledger` 를 붙인다(13-140)
+  // 제목 머리 `[의견]`(13-138)이 빠졌으면 다시 붙인다 — 제보 저장소의 작업이 이 머리와 본문 끝 표지로 `의견함` 을 붙인다(13-140 · 13-154)
   const t = redactWith(rawTitle.startsWith(ISSUE_TITLE_HEAD) ? rawTitle : issueTitle(rawTitle), m)
   const body = redactWith(rawBody, m)
   // 묶음에 더하기(13-131 ③) — 본문 끝에 `묶음: #n` 한 줄. 잇기는 제보 저장소의 작업이 한다(격리되지 않았고 열린 묶음일 때만)

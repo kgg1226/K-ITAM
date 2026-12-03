@@ -7,17 +7,18 @@ export const ko = {
 
   send: '의견 보내기',
   dialogTitle: '의견 보내기',
-  kindLabel: '종류',
+  kindLabel: '구분',
   /** 칸 아래의 뜻 한 줄씩(13-75) */
   kindHelp: '버그 — 오류 · 깨짐 · 틀린 값. 결함 — 기능이나 흐름이 업무에 맞지 않음. 보안 — 권한 없이 남의 정보가 보이는 것 같은 문제(공개되지 않고 관리자에게 바로 알림).',
   fieldTitle: '제목',
-  happened: '무엇이 일어났는지',
-  expected: '어떻게 되어야 하는지',
+  happened: '현상',
+  expected: '기대 결과',
   optional: '적지 않아도 됨',
-  screen: '어느 화면 이야기인지',
+  screen: '발생 화면',
   prefilled: '미리 채움',
   screenHelp: '창을 연 화면 주소가 미리 들어갑니다. 다른 화면 이야기면 고치고, 특정 화면이 아니면 지웁니다.',
-  clearScreen: '화면 경로 지우기',
+  /** × 단추의 이름 — 칸 이름(발생 화면)을 그대로 담는다(13-154) */
+  clearScreen: '발생 화면 지우기',
   submit: '보내기',
   sending: '보내는 중…',
   sendFailed: '보내지 못했습니다. 잠시 뒤 다시 보내 주십시오.',
@@ -29,7 +30,7 @@ export const ko = {
   inboxAll: '전체',
   chipClosed: '닫힘',
   inboxFilterLabel: '상태로 거르기',
-  colKind: '종류',
+  colKind: '구분',
   colTitle: '제목',
   colWriter: '적은 사람',
   colGithub: 'GitHub',
@@ -58,9 +59,9 @@ export const ko = {
   /** 보안 의견 — 비공개 취약점 신고(13-129 · 리뷰 R-55) */
   securityReport: '비공개 취약점 신고로 등록',
   securityHelp: '제보 저장소의 비공개 신고 화면을 새 창으로 엽니다. 제목 · 본문은 미리 채우지 않습니다 — 신고 화면에 직접 적습니다. 사람 이름 · 이메일 · 자산번호 · 시리얼은 넣지 않습니다. 보안 의견은 공개 이슈로 올리지 않습니다.',
-  /** GitHub 로 넘어가기 전 안내 줄(13-146) — 갈 곳 · 로그인 · 계정 정보 · 올리지 않아도 됨. 저장소는 설정값 그대로 */
+  /** GitHub 로 넘어가기 전 안내 줄(13-146 · 13-154) — 갈 곳 · 로그인 · 계정 정보 · 올린 의견만 개발에 반영됨. 저장소는 설정값 그대로 */
   githubGuide: (repo: string) =>
-    `github.com 의 K-ITAM 제보 저장소(${repo})가 새 창으로 열립니다. GitHub 계정으로 로그인해야 올릴 수 있으며, K-ITAM 은 GitHub 계정 정보를 받지 않습니다. 계정이 없으면 올리지 않아도 됩니다 — 이 의견은 의견함에 그대로 남습니다.`,
+    `github.com 의 K-ITAM 제보 저장소(${repo})가 새 창으로 열립니다. GitHub 계정으로 로그인해야 올릴 수 있으며, K-ITAM 은 GitHub 계정 정보를 받지 않습니다. 제보 저장소에 올린 의견만 K-ITAM 개발에 반영됩니다.`,
   /** 미리보기 격리 안내(13-130 ①) — 막지 않는다 */
   isolationNote: '명령 · SQL · 코드처럼 보이는 글은 격리됩니다 — 증상을 말로 적어 주십시오',
   /** 비슷한 묶음(13-131 ③) */

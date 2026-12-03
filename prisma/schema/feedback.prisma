@@ -8,9 +8,9 @@ model Feedback {
   kind         FeedbackKind
   /// 120자까지(마이그레이션 CHECK)
   title        String
-  /// 무엇이 일어났는지. 2,000자까지
+  /// 현상(화면 칸 이름, 13-154). 2,000자까지
   happened     String
-  /// 어떻게 되어야 하는지. 2,000자까지, 비울 수 있다
+  /// 기대 결과(화면 칸 이름, 13-154). 2,000자까지, 비울 수 있다
   expected     String?
   /// 창을 연 화면의 앱 안 경로 — 언어 앞머리 · 질의 문자열 · `#` 뒤를 뗀 값. 200자까지
   screenPath   String?        @map("screen_path")

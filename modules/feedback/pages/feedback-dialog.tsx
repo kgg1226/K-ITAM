@@ -102,17 +102,17 @@ export function FeedbackDialog() {
               <p className="field-hint">{ko.kindHelp}</p>
             </fieldset>
 
-            <label className="fb-field">
+            <label className="fb-field" htmlFor={`${id}-subject`}>
               <span>{ko.fieldTitle}</span>
-              <input ref={titleRef} type="text" required maxLength={LIMITS.title} value={title} onChange={(e) => setTitle(e.target.value)} />
+              <input id={`${id}-subject`} ref={titleRef} type="text" required maxLength={LIMITS.title} value={title} onChange={(e) => setTitle(e.target.value)} />
             </label>
-            <label className="fb-field">
+            <label className="fb-field" htmlFor={`${id}-happened`}>
               <span>{ko.happened}</span>
-              <textarea required rows={3} maxLength={LIMITS.body} value={happened} onChange={(e) => setHappened(e.target.value)} />
+              <textarea id={`${id}-happened`} required rows={3} maxLength={LIMITS.body} value={happened} onChange={(e) => setHappened(e.target.value)} />
             </label>
-            <label className="fb-field">
+            <label className="fb-field" htmlFor={`${id}-expected`}>
               <span>{ko.expected} <small>— {ko.optional}</small></span>
-              <textarea rows={2} maxLength={LIMITS.body} value={expected} onChange={(e) => setExpected(e.target.value)} />
+              <textarea id={`${id}-expected`} rows={2} maxLength={LIMITS.body} value={expected} onChange={(e) => setExpected(e.target.value)} />
             </label>
             <div className="fb-field">
               <label htmlFor={`${id}-screen`}>

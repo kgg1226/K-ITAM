@@ -755,7 +755,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | title | 120자까지 |
 | happened | 현상(화면 칸 이름, 13-154). 2,000자까지 |
 | expected? | 기대 결과(화면 칸 이름, 13-154). 2,000자까지, 비울 수 있다 |
-| screenPath? | 어느 화면 이야기인지 — 창을 연 화면의 경로(언어 앞머리 · 질의 문자열 · `#` 뒤를 뗀 앱 안 경로, 200자까지). 비울 수 있다 |
+| screenPath? | 발생 화면(화면 칸 이름, 13-154) — 창을 연 화면의 경로(언어 앞머리 · 질의 문자열 · `#` 뒤를 뗀 앱 안 경로, 200자까지). 비울 수 있다 |
 | status | `RECEIVED` · `REVIEWING` · `GIT_REGISTERED` · `DONE` · `REJECTED`(접수 · 검토 중 · Git 작업 등록 · 완료 · 반려) |
 | rejectReason? | 반려 사유. **반려로 바꿀 때 비울 수 없다**(200자까지, 13-113). 다른 상태로 바꾸면 비운다 — 지난 사유는 변경 이력에 남는다 |
 | issueUrl? | 붙여 넣은 GitHub 이슈 주소. `https://github.com/<FEEDBACK_REPO>/issues/<번호>` 꼴만 받는다. 보안 의견에는 두지 않는다 |
