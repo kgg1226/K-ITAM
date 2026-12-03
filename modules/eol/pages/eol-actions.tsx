@@ -125,7 +125,7 @@ export function HwEditor({
       {error && <p className="field-error">{error}</p>}
 
       {rows.length === 0 ? (
-        <p className="eol__empty">{ko.hwEmpty}</p>
+        <p className="eol__empty">{canManage ? `${ko.hwEmpty} ${ko.hwEmptyAdd}` : ko.hwEmpty}</p>
       ) : (
         <div className="table-scroll">
           <table className="hw">

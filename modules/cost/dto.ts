@@ -101,7 +101,10 @@ export type ContractYearDto = {
   year: number
   startDate: string
   endDate: string
+  /** 계약 금액을 원화로 — 주기 한 번 치(월간은 한 달, 연간은 한 해). 화면은 주기 꼬리를 붙인다(13-174 ⑤) */
   amountKrw: string
+  cycle: ContractCycle
+  /** 주기가 같은 바로 앞 줄과 견준 증감률. 앞 줄이 없거나 주기가 다르면 null */
   changePct: number | null
 }
 

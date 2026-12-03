@@ -31,7 +31,7 @@ import {
   addMonths, allocateSoftware, baseMonthly, byAmountDesc, coversMonth, leasedAssets, minorToText, monthShareRows, monthsBetween, nextSoftwareStart, nextTwelve, percentOf, perHead, purchaseOf,
   sharesAt, softwareOver, splitAcrossTargets, splitPeople, subtreeOf, summarizeHardware, textToMinor, topAndRest, windowLabel,
   coveredAt, fullMonthlyAt, lastDayOf, partlyCoveredAt, renews, softwarePart, targetCoveredAt, uncoveredPart, type Allocation, type ContractFacts,
-  changeFromPrevious, chainOf, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, type ChainLink,
+  chainOf, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, yearChange, type ChainLink,
   FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type FxQuote,
 } from './rules'
 import { ko } from './locales/ko'
@@ -333,7 +333,7 @@ export async function listContractYears(ctx: Ctx, id: string): Promise<ContractY
   requireRead(ctx)
   const select = {
     id: true, name: true, previousId: true, startDate: true, endDate: true, createdAt: true,
-    amount: true, fxRate: true,
+    amount: true, fxRate: true, cycle: true,
   } as const
   type Row = Prisma.ContractGetPayload<{ select: typeof select }>
   const got = new Map<string, Row>()
@@ -360,15 +360,17 @@ export async function listContractYears(ctx: Ctx, id: string): Promise<ContractY
   const links: ChainLink[] = [...got.values()].map((r) => ({
     id: r.id, previousId: r.previousId, startDate: dayOf(r.startDate)!, createdAt: r.createdAt.getTime(),
   }))
-  let before: bigint | null = null
+  // 전년 대비는 주기가 같은 바로 앞 줄과만(13-174 ⑤)
+  let before: { cycle: ContractCycle; krw: bigint } | null = null
   return chainOf(links, id).map((l) => {
     const r = got.get(l.id)!
     const krw = BigInt(toKrw(r.amount.toString(), money(r.fxRate)))
+    const cur = { cycle: r.cycle as ContractCycle, krw }
     const row: ContractYearDto = {
       id: r.id, name: r.name, year: Number(l.startDate.slice(0, 4)), startDate: l.startDate, endDate: dayOf(r.endDate)!,
-      amountKrw: krw.toString(), changePct: changeFromPrevious(before, krw),
+      amountKrw: krw.toString(), cycle: cur.cycle, changePct: yearChange(before, cur),
     }
-    before = krw
+    before = cur
     return row
   })
 }
