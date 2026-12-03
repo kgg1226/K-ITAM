@@ -58,6 +58,26 @@ export function retainUntilFrom(leftOn: Date, months: number): string {
   return dayOf(d)!
 }
 
+// ── 사람 등급 이어 갱신(03-decisions 13-158, 03-flows 166) ──────────────────
+
+/**
+ * 직무를 바꿔 저장한 응답에서 화면이 할 일. 바꾼 건수(`regraded`)는 알림으로 보이고, 버전 충돌로 건너뛴 건(`skipped`)이 있으면 남은 수를
+ * 다시 읽어 "남은 건 이어 갱신" 줄을 띄운다 — 바꾼 건수만 보고 건너뛴 건을 버리지 않는다(리뷰 102).
+ */
+export function regradeOutcome(out: { regraded?: number; skipped?: number }): { regraded: number; checkPending: boolean } {
+  return { regraded: out.regraded ?? 0, checkPending: (out.skipped ?? 0) > 0 }
+}
+
+/** 정보 수정을 저장한 뒤 칸을 그대로 둘지 — 바꾼 건이나 남은 건이 있으면 두어 알림 · 이어 갱신 줄을 보인다. 둘 다 없으면 머리로 돌아간다 */
+export function keepEditOpen(regraded: number, pending: number): boolean {
+  return regraded > 0 || pending > 0
+}
+
+/** "남은 건 이어 갱신" 줄을 보일지 — `directory` 수정 권한이 있고 남은 건이 1 이상일 때(13-158). 이어 갱신 api 가 같은 권한을 본다 */
+export function showRegradeLine(canManage: boolean, pending: number | null | undefined): boolean {
+  return canManage && (pending ?? 0) > 0
+}
+
 /** 등급이 올라가는 방향인지. 알림 문구를 가르는 데 쓴다. */
 export function isUpgrade(before: Cia, after: Cia): boolean {
   return after.c + after.i + after.a > before.c + before.i + before.a
