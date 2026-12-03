@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 // 아래 "대시보드 비용" 묶음은 03-flows 13 · 05-questions U7-1 ~ U7-5 · 단계 U-7 완료 조건을 본다.
 import {
-  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, type ContractFacts, coveredAt, coversMonth, foreignAt, lastDayOf, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareOver, softwarePart, type SoftwareShare, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel,
+  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, type ContractFacts, coveredAt, coversMonth, foreignAt, lastDayOf, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel,
 } from './rules'
 import { ko } from './locales/ko'
 import { showDate } from '@/core/ui/date'
@@ -769,5 +769,20 @@ describe('대상마다 나누는 덮음(03-decisions 13-128)', () => {
   it('소프트웨어 하나의 몫 — 비교 줄의 "계약 ₩a"', () => {
     expect(softwarePart(200_000n, [asset, sw(true), other], 's')).toBe(66_666n)
     expect(softwarePart(200_000n, [sw(true), asset], 's')).toBe(100_000n)
+  })
+})
+
+describe('소프트웨어 표지 — 이름 앞 두 글자(리뷰 R-65 자)', () => {
+  it('한글 이름도 두 글자다 — 상세 머리가 한 글자이던 것', () => {
+    expect(softwareMark('예시 협업 도구')).toBe('예시')
+    expect(softwareMark('노트')).toBe('노트')
+  })
+  it('빈칸은 건너뛰고, 글자 그대로 둔다', () => {
+    expect(softwareMark('  a b c')).toBe('ab')
+    expect(softwareMark('Example Docs')).toBe('Ex')
+  })
+  it('한 글자 이름은 한 글자, 이모지는 반쪽이 남지 않는다', () => {
+    expect(softwareMark('X')).toBe('X')
+    expect(softwareMark('📦상자')).toBe('📦상')
   })
 })

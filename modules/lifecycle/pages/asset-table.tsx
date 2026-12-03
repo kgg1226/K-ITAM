@@ -13,7 +13,7 @@ import { sendAction, type ActionBody } from './action-send'
 import { assetHref, classHref, personHref } from '@/core/ui/links'
 import { managerText } from '@/core/locales/ko'
 import { PersonSub } from '@/core/ui/person-sub'
-import { personOptionLabel } from '@/core/domain/person-sub'
+import { personOptionLabel, withPersonSub } from '@/core/domain/person-sub'
 
 type Person = { id: string; name: string; orgName?: string | null; title?: string | null }
 /** 고른 자산 — id → 자산번호. 다른 쪽에서 고른 자산은 지금 표에 없으므로 결과에 보일 번호를 들고 있는다 */
@@ -228,16 +228,17 @@ export function AssetTable({ rows, locale, people, canExport = false }: {
                     <td className="assets__no">
                       <Link href={assetHref(locale, r.id)}>{r.assetNo}</Link>
                     </td>
-                    <td>{r.name}</td>
-                    <td>{r.classId ? <Link href={classHref(locale, r.classId)}>{r.classPath}</Link> : r.classPath}</td>
+                    {/* 말줄임하는 칸은 전체 글을 title 로(리뷰 R-63 라 · R-65 마) — 글은 DOM 에 그대로라 화면 읽기 · 찾기 · 복사는 전체를 본다 */}
+                    <td title={r.name}>{r.name}</td>
+                    <td title={r.classPath}>{r.classId ? <Link href={classHref(locale, r.classId)}>{r.classPath}</Link> : r.classPath}</td>
                     {/* 숨김이면 칸이 오지 않는다 — 본인 자산만 이름이 있다. id 는 이름과 같은 판정으로 온다 */}
-                    <td>
+                    <td title={r.holderName ? withPersonSub(r.holderName, r.holderSub) : undefined}>
                       {r.holderId && r.holderName ? <Link href={personHref(locale, r.holderId)}>{r.holderName}</Link> : (r.holderName ?? '')}
                       {/* 같은 이름일 때만 "조직 · 직책"(13-135 · R-54) — 서버가 판정해 실었다 */}
                       {r.holderSub && <PersonSub {...r.holderSub} locale={locale} />}
                     </td>
                     {/* 관리 책임자(03-decisions 13-98 · 리뷰 R-53) — 없으면 "없음", 이관 대기면 그 아래 작게. 이름은 늘 보인다(상세 머리와 같은 판정) */}
-                    <td className="assets__manager">
+                    <td className="assets__manager" title={r.manager ? withPersonSub(r.manager.name, r.managerSub) : undefined}>
                       {r.manager ? <Link href={personHref(locale, r.manager.id)}>{r.manager.name}</Link> : <span className="assets__none">{managerText.none}</span>}
                       {r.managerSub && <PersonSub {...r.managerSub} locale={locale} />}
                       {r.managerPending && <small className="assets__pending">{managerText.pending(r.managerPending.name)}</small>}

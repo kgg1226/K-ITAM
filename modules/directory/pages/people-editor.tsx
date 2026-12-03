@@ -57,6 +57,12 @@ export function PeopleEditor({
     return res.status === 204 ? {} : await res.json().catch(() => ({}))
   }
 
+  /** 상태 칸의 전체 글 — 상태와 둘째 줄 꼬리표를 함께 */
+  const statusTitle = (p: PersonDto) => [
+    ko.personStatus[p.status],
+    p.disposed ? ko.disposed : p.retainUntil ? `${ko.retainLabel} ${showDate(p.retainUntil)}` : '',
+  ].filter(Boolean).join(' · ')
+
   const patch = (p: PersonDto, body: Record<string, unknown>) =>
     send(`/api/directory/people/${p.id}`, 'PATCH', { version: p.version, ...body })
 
@@ -77,16 +83,18 @@ export function PeopleEditor({
             <tbody>
               {people.map((p) => (
                 <tr key={p.id}>
+                  {/* 말줄임하는 칸은 전체 글을 title 로(리뷰 R-63 라 · R-65 마). 메일은 칸을 넓히고 줄바꿈해 잘리지 않는다 */}
                   {/* 이름을 누르면 임직원 상세(단계 U-8) */}
-                  <td><Link href={personHref(locale, p.id)}>{p.name}</Link></td>
+                  <td title={p.name}><Link href={personHref(locale, p.id)}>{p.name}</Link></td>
                   {showEmail && <td className="people__mail">{p.email}</td>}
                   {/* 조직 이름은 조직 화면으로(screens 임직원 목록) — 수정 권한이 있어도 고르기 칸을 그리지 않는다(13-156) */}
-                  <td>{p.orgId && p.orgName ? <Link href={orgHref(locale, p.orgId)}>{p.orgName}</Link> : (p.orgName ?? '')}</td>
+                  <td title={p.orgName ?? undefined}>{p.orgId && p.orgName ? <Link href={orgHref(locale, p.orgId)}>{p.orgName}</Link> : (p.orgName ?? '')}</td>
                   {/* 직책(리뷰 R-54) — 사람 원장이라 보조 글 대신 열. 고치기는 임직원 상세의 "정보 수정" 에서 */}
-                  <td>{p.title ?? ''}</td>
+                  <td title={p.title ?? undefined}>{p.title ?? ''}</td>
                   {/* 직무는 글자(13-156) */}
-                  {showJob && <td>{p.jobRoleName ?? ''}</td>}
-                  <td>
+                  {showJob && <td title={p.jobRoleName ?? undefined}>{p.jobRoleName ?? ''}</td>}
+                  {/* 퇴사의 파기됨 · 파기 예정일 꼬리표는 상태 아래 둘째 줄 — 말줄임 밖이라 날짜가 잘리지 않는다(R-65 마) */}
+                  <td className="people__status" title={statusTitle(p)}>
                     {ko.personStatus[p.status]}
                     {p.disposed ? (
                       <span className="tag tag--quiet">{ko.disposed}</span>

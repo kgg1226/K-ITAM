@@ -10,6 +10,14 @@ export function monthOf(day: string): string {
 }
 
 /**
+ * 소프트웨어 표지 — 이름 앞 두 글자(빈칸은 건너뛴다). 목록 첫 칸과 상세 머리가 같은 함수를 쓴다(screens 소프트웨어 상세
+ * "이름 앞 두 글자", 리뷰 R-65 자). 꾸밈이라 화면은 읽지 않게 둔다(`aria-hidden`). 글자는 `Array.from` 으로 나눈다 — 이모지 반쪽이 남지 않게.
+ */
+export function softwareMark(name: string): string {
+  return Array.from(name.replace(/\s+/g, '')).slice(0, 2).join('')
+}
+
+/**
  * 계약 기간이 덮는 달 목록. 시작·종료 달을 모두 넣는다.
  * 하루만 걸친 달도 한 달로 센다 — 일할 계산은 하지 않는다(03-flows 12).
  */
