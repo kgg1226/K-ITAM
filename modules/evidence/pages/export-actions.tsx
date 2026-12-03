@@ -32,7 +32,7 @@ export function ManualExport({ periods }: { periods: string[] }) {
     <form className="exports__form" onSubmit={submit}>
       <label>
         <span className="sr-only">{ko.exportColPeriod}</span>
-        <select value={period} onChange={(e) => setPeriod(e.target.value)}>
+        <select className="input" value={period} onChange={(e) => setPeriod(e.target.value)}>
           {periods.map((p) => <option key={p} value={p}>{showDate(p)}</option>)}
         </select>
       </label>

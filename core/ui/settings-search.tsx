@@ -23,7 +23,7 @@ export function SettingsSearch({ items, locale }: { items: SettingSearchItem[]; 
     <div className="sset">
       <input
         type="search"
-        className="sset__box"
+        className="input sset__box"
         value={q}
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Escape') setQ('') }}

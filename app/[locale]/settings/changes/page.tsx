@@ -25,6 +25,7 @@ import { showDate } from '@/core/ui/date'
 import { Icon } from '@/core/ui/nav-icon'
 import type { ChangeSummary } from '@/core/domain/change-diff'
 import { ListEmpty } from '@/core/ui/list-empty'
+import { withPersonSub } from '@/core/domain/person-sub'
 
 // 영문 이벤트 코드는 화면에 보이지 않는다 — 작업명 · 대상 종류의 말은 06-glossary "변경 이력의 작업명" 한 곳(step-U U-12g,
 // tests/arch/change-words.test.ts). 대상 종류 버튼은 그 표의 종류 중 지금 기간으로 기록이 있는 것만 · 많은 순(리뷰 59,
@@ -43,6 +44,26 @@ function SummaryText({ s }: { s: ChangeSummary | null }) {
       {s.more > 0 ? ` 외 ${s.more}` : ''}
     </>
   )
+}
+
+/** 변경 내용 한 줄의 글자 — 말줄임한 칸의 `title`(리뷰 R-66 나). `SummaryText` 가 보이는 글과 같다 */
+function summaryPlain(s: ChangeSummary | null): string {
+  if (!s) return '—'
+  if (s.kind === 'text') return s.text
+  return `${s.label} ${s.before} → ${s.after}${s.more > 0 ? ` 외 ${s.more}` : ''}`
+}
+
+/**
+ * 말줄임하는 세 칸(수행자 · 대상 · 변경 내용)의 전체 글 — 보이는 글과 같은 `title`(리뷰 R-66 나, R-63 라 · R-65 마와 같은 규칙).
+ * 글은 잘리지 않고 DOM 에 그대로라 화면 읽기 · 찾기 · 복사는 전체를 본다. `title` 은 마우스로 보는 사람의 몫이다
+ */
+function rowTitles(r: ChangeRowDto): { actor: string; target: string; summary: string } {
+  const what = changeTypeDetail(r.type)
+  return {
+    actor: [withPersonSub(r.actor, r.actorSub), r.byManager ? '관리 책임자' : '', r.path ?? ''].filter(Boolean).join(' · '),
+    target: [changeEntityWord(r.entity), r.label ? withPersonSub(r.label, r.targetSub) : ''].filter(Boolean).join(' · '),
+    summary: [what, r.summary || !what ? summaryPlain(r.summary) : ''].filter(Boolean).join(' · '),
+  }
 }
 
 /** 변경 이력 행의 대상 이름 — 상세가 있고 지워지지 않은 대상이면 그 상세로 가는 링크 */
@@ -168,11 +189,12 @@ export default async function ChangesPage(props: {
             <tbody>
               {rows.map((r) => {
                 const open = detail?.id === r.id
+                const t = rowTitles(r)
                 return (
                   <>
                     <tr key={r.id} className={open ? 'is-open' : undefined}>
                       <td className="changes__num">{showDate(r.at, { time: true })}</td>
-                      <td>
+                      <td title={t.actor}>
                         {/* 수행자 이름 → 임직원 상세(이어진 사람이 있을 때, 03-decisions 13-51) */}
                         {r.actorPersonId ? <Link href={personHref(locale, r.actorPersonId)}>{r.actor}</Link> : r.actor}
                         {/* 같은 이름일 때만 "조직 · 직책"(13-135 · R-54) — 서버가 판정해 실었다 */}
@@ -183,14 +205,14 @@ export default async function ChangesPage(props: {
                       </td>
                       {/* 작업명 꼬리표 — 열 가지 · 묶음 색(06-glossary, 13-70 · 13-100). 영문 코드는 CSV 에만 */}
                       <td><WorkTag work={changeTypeWord(r.type)} className="changes__work" /></td>
-                      <td>
+                      <td title={t.target}>
                         <span className="changes__kind">{changeEntityWord(r.entity)}</span>
                         {/* 대상 → 그 상세(step-U 연결 이동 표). 상세가 없는 종류 · 지워진 대상은 글자 */}
                         {r.label ? <> · <TargetName locale={locale} row={r} /></> : null}
                       </td>
                       {/* 변경 내용 한 줄 — core 가 전 · 후를 견줘 만든다(03-decisions 13-25) */}
                       {/* 이벤트의 고유한 말(해지 · 퇴사 처리 …)을 맨 앞에 — 작업명이 열 가지로 모인 만큼 무엇을 했는지 여기서 가른다(13-100) */}
-                      <td className="changes__summary">
+                      <td className="changes__summary" title={t.summary}>
                         {changeTypeDetail(r.type) && <strong className="changes__what">{changeTypeDetail(r.type)}</strong>}
                         {changeTypeDetail(r.type) && r.summary && ' · '}
                         {(r.summary || !changeTypeDetail(r.type)) && <SummaryText s={r.summary} />}
