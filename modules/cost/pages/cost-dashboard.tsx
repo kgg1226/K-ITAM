@@ -8,7 +8,7 @@ import { StatusFilter } from '@/core/ui/status-filter'
 import { SummaryBand, SummaryItem } from '@/core/ui/summary-band'
 import { filterSentence, passes, pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { DateInput } from '@/core/ui/date-input'
-import { showDate } from '@/core/ui/date'
+import { showDate, showDatesIn } from '@/core/ui/date'
 import { orNotFound } from '@/core/http/page-guard'
 import { RENEW_SOON_DAYS, dayClass, daysLeftText, kstToday } from '@/core/domain/day'
 import { monthOf } from '../rules'
@@ -289,7 +289,8 @@ export default async function CostDashboardPage(props: {
                 <span className="costs__renew-on">{showDate(a.period)}</span>
                 <span className="num">{won(a.amountKrw)}</span>
                 <span className="tag tag--warn">{ko.offRule[a.offRule]}</span>
-                {a.note && <span className="form-help">{a.note}</span>}
+                {/* 메모는 저장값(ISO) 그대로 — 보일 때만 날짜를 yyyy/mm/dd 로(13-174 ④) */}
+                {a.note && <span className="form-help">{showDatesIn(a.note)}</span>}
               </li>
             ))}
           </ul>

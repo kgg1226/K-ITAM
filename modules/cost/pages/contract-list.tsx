@@ -175,9 +175,9 @@ export default async function ContractListPage(props: {
                   <td className="nowrap">
                     {showDate(c.startDate)} ~ {showDate(c.endDate)}
                   </td>
-                  {/* 일회성은 갱신이 없다(03-decisions 13-151, 리뷰 R-63 나) */}
+                  {/* 일회성 · 해지한 계약은 갱신이 없다(03-decisions 13-151 · 13-174 ④, 리뷰 R-63 나 · R-85 다) */}
                   <td className="nowrap">
-                    {renews(c.cycle) ? (
+                    {renews(c.cycle) && !c.terminatedAt ? (
                       <>
                         {showDate(c.renewDate ?? c.endDate)}
                         {c.autoRenew && <span className="tag tag--quiet">{ko.autoRenewOn}</span>}

@@ -1,15 +1,17 @@
+import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canDeleteContract, canManageCost } from '@/core/domain/auth/policy'
 import { dayClass, daysLeftText } from '@/core/domain/day'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
-import { showDate } from '@/core/ui/date'
+import { showDate, showDatesIn } from '@/core/ui/date'
 import { PageHead } from '@/core/ui/page-head'
 import { SummaryBand, SummaryItem } from '@/core/ui/summary-band'
 import { getContract, listAccruals, listContractYears, listPayments } from '../service'
+import type { ContractRowDto } from '../dto'
 import { ko } from '../locales/ko'
 import { changeText, renewable, renews } from '../rules'
-import { ContractActions } from './contract-actions'
+import { ContractActions, ContractActionsScope, ContractConfirm } from './contract-actions'
 import { PaymentBlock } from './payment-block'
 import { AttachmentPanel } from '@/modules/lifecycle/ui'
 import { amount, rate, won } from '@/core/domain/money-view'
@@ -40,6 +42,11 @@ export default async function ContractDetailPage(props: {
       <p className="contract__crumb">
         <Link href={contractListHref(locale)}>{ko.contractTitle}</Link>
       </p>
+      {/*
+        해지 · 보관 · 삭제의 확인 칸은 머리 아래 본문 폭으로 연다(13-174 ③, 리뷰 R-85 나) — 머리의 단추와 칸이 한 상태를 나눈다.
+        쓸 수 없는 사람에게는 단추도 칸도 없다
+      */}
+      <MaybeScope on={canWrite} locale={locale} contract={contract} canDelete={canDelete}>
       <PageHead
         title={
           <>
@@ -61,10 +68,12 @@ export default async function ContractDetailPage(props: {
             <Link className="btn btn--primary" href={contractEditHref(locale, id)}>
               {ko.edit}
             </Link>
-            <ContractActions locale={locale} contract={contract} canDelete={canDelete} />
+            <ContractActions />
           </div>
         ) : undefined}
       />
+      {canWrite && <ContractConfirm />}
+      </MaybeScope>
 
       {/*
         정보 상자 하나(13-63 원칙 ④ · 13-120, 리뷰 R-47) — 사실 · 합계 · 결제 · 월 환산 · 계약서 첨부를 한 상자의 구획으로(예전 상자 다섯).
@@ -102,6 +111,10 @@ export default async function ContractDetailPage(props: {
           <dt>{ko.colPeriod}</dt>
           <dd className="nowrap">
             {showDate(contract.startDate)} ~ {showDate(contract.endDate)}
+            {/* 해지한 계약은 해지일을 사실 구획에(13-174 ④, 리뷰 R-85 다) — 계약 기간을 끊은 날이라 기간 옆에 */}
+            {contract.terminatedAt && (
+              <span className="tag tag--warn">{ko.terminated} {showDate(contract.terminatedAt)}</span>
+            )}
           </dd>
         </div>
         {/* 월 환산을 나누는 달 수(03-decisions 13-1) — 종료일과 따로 적는다 */}
@@ -111,9 +124,9 @@ export default async function ContractDetailPage(props: {
         </div>
         <div>
           <dt>{ko.colRenew}</dt>
-          {/* 일회성은 갱신이 없다(03-decisions 13-151, 리뷰 R-63 나) */}
+          {/* 일회성은 갱신이 없다(03-decisions 13-151, 리뷰 R-63 나). 해지한 계약도 갱신일 · 남은 날을 그리지 않는다(13-174 ④) */}
           <dd className="nowrap">
-            {renews(contract.cycle) ? (
+            {renews(contract.cycle) && !contract.terminatedAt ? (
               <>
                 {showDate(contract.renewDate ?? contract.endDate)}
                 {contract.renewDays !== null && (
@@ -183,7 +196,8 @@ export default async function ContractDetailPage(props: {
                 {a.offRule !== 'NONE' && (
                   <span className="accruals__why">{ko.offRule[a.offRule]}</span>
                 )}
-                {a.note && <span className="accruals__note">{a.note}</span>}
+                {/* 메모는 저장값(ISO) 그대로 — 보일 때만 날짜를 yyyy/mm/dd 로(13-174 ④) */}
+                {a.note && <span className="accruals__note">{showDatesIn(a.note)}</span>}
               </li>
             ))}
           </ul>
@@ -235,4 +249,18 @@ export default async function ContractDetailPage(props: {
       </section>
     </section>
   )
+}
+
+/** 쓸 수 있는 사람에게만 단추 · 확인 칸의 상태를 둔다 — 아니면 감싸지 않는다 */
+function MaybeScope({
+  on, locale, contract, canDelete, children,
+}: {
+  on: boolean
+  locale: string
+  contract: ContractRowDto
+  canDelete: boolean
+  children: ReactNode
+}) {
+  if (!on) return <>{children}</>
+  return <ContractActionsScope locale={locale} contract={contract} canDelete={canDelete}>{children}</ContractActionsScope>
 }

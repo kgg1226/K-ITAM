@@ -30,6 +30,15 @@ export function showDate(v: string | null | undefined, opts: { time?: boolean; e
 }
 
 /**
+ * **글 속의 날짜**를 화면 꼴로 — 서버가 저장해 둔 문구(비용 행 메모 `중도 해지 (2026-12-03)` 같은 것)에 든 ISO 날짜만
+ * `showDate` 로 바꾸고 나머지 글자는 그대로 둔다(2026-12-04, 03-decisions 13-174 ④, design-system "날짜" v3.1 · v3.2).
+ * 저장값은 ISO 그대로다 — 이 함수도 화면에 그릴 때만 부른다. 시각이 붙은 값(`T…`)이나 더 긴 숫자의 일부는 건드리지 않는다.
+ */
+export function showDatesIn(text: string): string {
+  return text.replace(/(?<![\d-])\d{4}-\d{2}-\d{2}(?![\d-]|T\d)/g, (d) => showDate(d))
+}
+
+/**
  * 날짜 입력 칸의 글자를 ISO 로 — `2026/11/25` · `2026-11-25` · `2026.11.25` · `20261125` 를 받는다. 달 칸(`month`)은 `2026/11` 꼴.
  * 비었으면 `''`, 읽을 수 없거나 없는 날(2월 30일)이면 `null`.
  */
