@@ -2,9 +2,9 @@
 // 층 3 의 expiry 가 만료 알림을 만들 때 이것을 부른다.
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
-export type { ContractCycle, CostExportRowDto, MonthlyCostDto, RenewalDto, SoftwareRenewalsDto, TargetCostDto } from './dto'
+export type { ContractCycle, ContractYearDto, CostExportRowDto, MonthlyCostDto, RenewalDto, SoftwareRenewalsDto, TargetCostDto } from './dto'
 
-import { countRenewals, getTargetCosts, listCostsForExport, listMonthlyCosts, listRenewals, listSoftwareRenewals } from './service'
+import { countRenewals, getTargetCosts, listContractYears, listCostsForExport, listMonthlyCosts, listRenewals, listSoftwareRenewals } from './service'
 
 /** 갱신이 다가온 계약. 해지·보관된 계약은 들어가지 않는다. */
 export { listRenewals }
@@ -23,3 +23,9 @@ export { listCostsForExport }
 
 /** 소프트웨어 · 플랜의 갱신일 — 즉시 내보내기 "소프트웨어" 의 갱신일 칸(evidence, 03-decisions 13-109) */
 export { listSoftwareRenewals }
+
+/**
+ * 계약 하나가 든 갱신 사슬의 연도별 비용 — 오래된 순, 원화 금액 · 전년 대비 %(03-decisions 13-166 ③, 리뷰 R-72). 계약 상세 "연도별 비용" 이
+ * 쓰고, 재무 숫자 "마"(내년 예상 금액)를 고르면 같은 함수를 쓴다. 비용 조회 권한 — 없으면 404.
+ */
+export { listContractYears }

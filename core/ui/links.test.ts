@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   accountListHref, assetEditHref, assetHref, assetListHref, assetNewHref, changeTargetHref, classHref, contractEditHref,
-  contractHref, contractListHref, contractNewHref, jobRoleHref, orgHref, peopleHref, personHref, sharedAccountsHref,
+  contractHref, contractListHref, contractNewHref, contractRenewHref, jobRoleHref, orgHref, peopleHref, personHref, sharedAccountsHref,
   softwareHref, softwareListHref,
 } from './links'
 
@@ -46,6 +46,8 @@ describe('연결 이동 주소(rulebook 04-ui "연결 이동")', () => {
     expect(classHref('ko', 'k1')).toBe('/ko/settings/classification?class=k1')
     expect(contractNewHref('ko', { software: 's1' })).toBe('/ko/contracts/new?software=s1')
     expect(contractNewHref('ko', { software: 's1', plan: 'p1' })).toBe('/ko/contracts/new?software=s1&plan=p1')
+    // 갱신 — 앞 계약 값을 채운 등록 화면(리뷰 R-72)
+    expect(contractRenewHref('ko', 'c1')).toBe('/ko/contracts/new?renewFrom=c1')
   })
 
   it('id 의 특수 문자는 주소 마디 안에 가둔다 — 경로가 갈라지지 않는다', () => {

@@ -12,11 +12,12 @@ import { orNotFound } from '@/core/http/page-guard'
 import { canManageCost } from '@/core/domain/auth/policy'
 import { RENEW_SOON_DAYS, dayClass, daysLeftText } from '@/core/domain/day'
 import { listContracts, listRenewals } from '../service'
-import { contractButtons, renews, type ContractButton } from '../rules'
+import { contractButtons, renewable, renews, type ContractButton } from '../rules'
 import type { ContractCycle } from '../dto'
 import { ko } from '../locales/ko'
 import { amount, rate } from '@/core/domain/money-view'
 import { contractHref, contractListHref, contractNewHref } from '@/core/ui/links'
+import { RenewLink } from './renew-link'
 
 const CYCLES: ContractCycle[] = ['ANNUAL', 'MONTHLY', 'ONETIME']
 
@@ -86,12 +87,14 @@ export default async function ContractListPage(props: {
           <ul>
             {renewals.slice(0, 8).map((r) => (
               <li key={r.contractId}>
-                <Link href={contractHref(locale, r.contractId)}>{r.name}</Link>
+                <Link id={`soon-${r.contractId}-name`} href={contractHref(locale, r.contractId)}>{r.name}</Link>
                 <span className={`dday ${r.overdue ? 'd3' : dayClass(r.days)}`}>
                   {daysLeftText(ko.dayEvent.renew, r.days)}
                 </span>
                 <span className="contracts__renew-on">{showDate(r.on)}</span>
                 {r.autoRenew && <span className="tag tag--quiet">{ko.autoRenewOn}</span>}
+                {/* 갱신 — 앞 계약 값을 채운 등록 화면(13-166). 갱신 목록은 일회성 · 해지를 이미 뺐다 */}
+                {canWrite && <RenewLink locale={locale} contractId={r.contractId} id={`soon-${r.contractId}-renew`} nameId={`soon-${r.contractId}-name`} />}
               </li>
             ))}
           </ul>
@@ -151,7 +154,7 @@ export default async function ContractListPage(props: {
                 <tr key={c.id} className={c.archivedAt ? 'is-archived' : undefined}>
                   {/* 말줄임하는 칸은 전체 글을 title 로(리뷰 R-63 라) */}
                   <td title={c.name}>
-                    <Link href={contractHref(locale, c.id)}>{c.name}</Link>
+                    <Link id={`row-${c.id}-name`} href={contractHref(locale, c.id)}>{c.name}</Link>
                     {c.terminatedAt && <span className="tag tag--warn">{ko.terminated}</span>}
                     {c.archivedAt && <span className="tag tag--quiet">{ko.archived}</span>}
                   </td>
@@ -178,6 +181,10 @@ export default async function ContractListPage(props: {
                       <>
                         {showDate(c.renewDate ?? c.endDate)}
                         {c.autoRenew && <span className="tag tag--quiet">{ko.autoRenewOn}</span>}
+                        {/* "90일 안 갱신" 줄에 갱신(13-166) — 해지 · 보관은 그 버튼에 들지 않는다 */}
+                        {canWrite && renewable(c) && bucket.get(c.id)!.includes('renew') && (
+                          <RenewLink locale={locale} contractId={c.id} id={`row-${c.id}-renew`} nameId={`row-${c.id}-name`} />
+                        )}
                       </>
                     ) : '—'}
                   </td>

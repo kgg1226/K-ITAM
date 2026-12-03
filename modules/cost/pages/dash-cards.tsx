@@ -1,4 +1,4 @@
-import { canSeeCost } from '@/core/domain/auth/policy'
+import { canManageCost, canSeeCost } from '@/core/domain/auth/policy'
 import { RENEW_SOON_DAYS, daysLeftText } from '@/core/domain/day'
 import { won } from '@/core/domain/money-view'
 import type { PanelProps } from '@/core/slots'
@@ -7,6 +7,7 @@ import { FigureCard } from '@/core/ui/figure-card'
 import { contractListHref } from '@/core/ui/links'
 import { getSoftwareFigures, listRenewals } from '../service'
 import { ko } from '../locales/ko'
+import { RenewLink } from './renew-link'
 
 const d = ko.dash
 
@@ -18,6 +19,7 @@ const d = ko.dash
  */
 export default async function DashCards({ ctx, locale }: PanelProps) {
   const seeContracts = canSeeCost(ctx)
+  const canWrite = canManageCost(ctx)
   const [f, renewals] = await Promise.all([
     getSoftwareFigures(ctx),
     seeContracts ? listRenewals(ctx, RENEW_SOON_DAYS) : Promise.resolve(null),
@@ -32,9 +34,15 @@ export default async function DashCards({ ctx, locale }: PanelProps) {
           label={d.cardRenew(RENEW_SOON_DAYS)}
           value={d.cardRenewValue(renewals.length)}
           href={`${contractListHref(locale)}?state=renew`}
-          // 가까운 순 두 줄(지난 것이 맨 위) — "이름 · 갱신 31일 전"(13-104)
+          // 가까운 순 두 줄(지난 것이 맨 위) — "이름 · 갱신 31일 전"(13-104). 비용 수정 권한이면 줄 끝에 "갱신"(13-166)
           lines={renewals.length > 0
-            ? renewals.slice(0, 2).map((r) => d.cardRenewLine(r.name, daysLeftText(ko.dayEvent.renew, r.days)))
+            ? renewals.slice(0, 2).map((r) => (
+                <>
+                  <span id={`card-${r.contractId}-name`}>{r.name}</span>
+                  {d.cardRenewWhen(daysLeftText(ko.dayEvent.renew, r.days))}
+                  {canWrite && <RenewLink locale={locale} contractId={r.contractId} id={`card-${r.contractId}-renew`} nameId={`card-${r.contractId}-name`} />}
+                </>
+              ))
             : [ko.cardRenewNone]}
         />
       )}

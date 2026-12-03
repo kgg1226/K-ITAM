@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import type { ContractCycle, ContractRowDto } from '../dto'
+import type { ContractCycle, ContractRowDto, PreviousChoiceDto, RenewDraftDto } from '../dto'
 import { ko } from '../locales/ko'
 import { autoContractMonths, contractTermKey, maxContractMonths } from '../rules'
 import {
@@ -13,6 +13,7 @@ import { DateInput } from '@/core/ui/date-input'
 import { isSendEnter } from '@/core/ui/enter-key'
 import { DAY_RE } from '@/core/domain/day'
 import { contractHref } from '@/core/ui/links'
+import { amount as amountText } from '@/core/domain/money-view'
 
 type SoftwareOpt = { id: string; name: string; plans: { id: string; name: string }[] }
 type AssetHit = { id: string; assetNo: string; name: string }
@@ -25,7 +26,7 @@ type TermKind = ContractTermKind | 'DIRECT'
 const TERM_KINDS: TermKind[] = ['MONTH', 'YEAR', 'OTHER', 'DIRECT']
 
 export function ContractForm({
-  locale, software, contract, initial, lastTerms = {},
+  locale, software, contract, initial, lastTerms = {}, renew, previousChoices,
 }: {
   locale: string
   software: SoftwareOpt[]
@@ -38,27 +39,38 @@ export function ContractForm({
    * 열쇠가 없으면(지난 계약 없음) 연간.
    */
   lastTerms?: Record<string, number | null>
+  /**
+   * 갱신 — 앞 계약 값을 채운 등록 화면(`?renewFrom=`, 03-decisions 13-166, 리뷰 R-72). 대상 · 이름 · 거래처 · 주기 · 금액 · 통화 · 자동 갱신 ·
+   * 기간이 채워지고 금액은 고칠 수 있다(칸 아래 "지난 계약 ₩…"). 저장하면 새 계약의 `previousId` 가 앞 계약이다.
+   */
+  renew?: RenewDraftDto
+  /** 수정 화면 "이전 계약" 고르기 칸의 선택지 — 같은 대상의 계약(R-72). 없으면 칸을 그리지 않는다 */
+  previousChoices?: PreviousChoiceDto[]
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
+  // 고칠 계약 · 갱신으로 채울 값 · 빈 등록 — 셋 가운데 하나에서 시작한다
+  const from = contract ?? renew
   const [f, setF] = useState({
-    name: contract?.name ?? '',
-    vendor: contract?.vendor ?? '',
-    cycle: (contract?.cycle ?? 'ANNUAL') as ContractCycle,
-    amount: contract?.amount ?? '',
-    currency: contract?.currency ?? 'KRW',
-    startDate: contract?.startDate ?? '',
-    endDate: contract?.endDate ?? '',
-    months: contract ? String(contract.months) : '',
+    name: from?.name ?? '',
+    vendor: from?.vendor ?? '',
+    cycle: (from?.cycle ?? 'ANNUAL') as ContractCycle,
+    amount: from?.amount ?? '',
+    currency: from?.currency ?? 'KRW',
+    startDate: from?.startDate ?? '',
+    endDate: from?.endDate ?? '',
+    months: from ? String(from.months) : '',
     renewDate: contract?.renewDate ?? '',
-    autoRenew: contract?.autoRenew ?? false,
+    autoRenew: from?.autoRenew ?? false,
     // 원화 계약은 DB CHECK 때문에 fxAuto 가 늘 false 다. 그 값을 물려받으면
     // 통화를 외화로 바꿀 때 자동 적용이 꺼진 채 열린다 — service 와 같은 기본을 쓴다.
     fxAuto: contract && contract.currency !== 'KRW' ? contract.fxAuto : true,
     fxRate: contract?.fxRate ?? '',
     fxSource: contract?.fxSource ?? '',
+    // 이전 계약(R-72) — 고칠 때만 고른다. 빈 값은 사슬에서 뺀다
+    previousId: contract?.previousId ?? '',
   })
 
   /** 대상의 지난 계약 기간 — 없으면 연간(03-flows 12 "계약 기간과 종료일") */
@@ -69,12 +81,12 @@ export function ContractForm({
   }
   // 기간(개월 수) — 저장하지 않는다. 고친 계약은 날짜 · 개월 수로 되짚고(02-data-model contract), 새 계약은 지난 계약의 기간. null 이면 "직접"
   const [term, setTerm] = useState<number | null>(() =>
-    contract
-      ? termOf(contract.startDate, contract.endDate, contract.months)
+    from
+      ? termOf(from.startDate, from.endDate, from.months)
       : lastTermOf(initial?.softwareId, initial?.planId ?? null),
   )
-  // 사람이 기간을 고르면 대상을 바꿔도 기본값으로 되돌리지 않는다
-  const [termTouched, setTermTouched] = useState(Boolean(contract))
+  // 사람이 기간을 고르면 대상을 바꿔도 기본값으로 되돌리지 않는다. 갱신은 앞 계약과 같은 길이로 채웠으니 손댄 것으로 본다
+  const [termTouched, setTermTouched] = useState(Boolean(from))
   // "기타" 목록에서 마지막으로 고른 것 — 기타를 다시 누르면 그 값
   const [other, setOther] = useState(term !== null && contractTermKind(term) === 'OTHER' ? term : CONTRACT_TERM_OTHER[0]!)
   // 기간으로 채운 값을 한 번 읽는다(기간을 고를 때만 — 글자를 칠 때마다 읽지 않는다)
@@ -83,6 +95,7 @@ export function ContractForm({
   // targetId 가 자산·소프트웨어의 id 다. 조인 행 id 를 보내면 저장이 통째로 막힌다.
   const [softwareIds, setSoftwareIds] = useState<string[]>(
     contract?.targets.filter((t) => t.kind === 'SOFTWARE').map((t) => t.targetId)
+      ?? renew?.softwareIds
       ?? (initial ? [initial.softwareId] : []),
   )
   // 소프트웨어 id → 그 소프트웨어의 한 플랜. 비우면 소프트웨어 전체를 덮는다(03-flows 13 "플랜별 갱신일").
@@ -91,12 +104,15 @@ export function ContractForm({
       ? Object.fromEntries(
           contract.targets.filter((t) => t.kind === 'SOFTWARE' && t.planId).map((t) => [t.targetId, t.planId!]),
         )
-      : initial?.planId ? { [initial.softwareId]: initial.planId } : {},
+      : renew ? renew.planBySoftware
+        : initial?.planId ? { [initial.softwareId]: initial.planId } : {},
   )
   const [assets, setAssets] = useState<AssetHit[]>(
     contract?.targets
       .filter((t) => t.kind === 'ASSET')
-      .map((t) => ({ id: t.targetId, assetNo: '', name: t.name })) ?? [],
+      .map((t) => ({ id: t.targetId, assetNo: '', name: t.name }))
+      ?? renew?.assets.map((a) => ({ id: a.id, assetNo: '', name: a.name }))
+      ?? [],
   )
   const [assetQuery, setAssetQuery] = useState('')
   const [hits, setHits] = useState<AssetHit[]>([])
@@ -222,6 +238,9 @@ export function ContractForm({
       planBySoftware: Object.fromEntries(Object.entries(planBy).filter(([sw, plan]) => plan && softwareIds.includes(sw))),
       assetIds: assets.map((a) => a.id),
       ...(contract ? { version: contract.version } : {}),
+      // 갱신 사슬(R-72) — 갱신 등록은 앞 계약을, 수정은 "이전 계약" 칸을 바꿨을 때만 보낸다
+      ...(renew ? { previousId: renew.previous.id } : {}),
+      ...(contract && (f.previousId || null) !== contract.previousId ? { previousId: f.previousId || null } : {}),
     }
 
     const res = await fetch(
@@ -276,8 +295,11 @@ export function ContractForm({
           <label htmlFor="amount">{ko.colAmount}</label>
           <input
             id="amount" required inputMode="decimal" placeholder="0" value={f.amount}
+            aria-describedby={renew ? 'amount-last' : undefined}
             onChange={(e) => setF({ ...f, amount: e.target.value })}
           />
+          {/* 갱신 — 미리 채운 금액은 고칠 수 있고, 지난 계약의 금액을 칸 아래에 둔다(13-166 "금액이 달라지면?") */}
+          {renew && <small id="amount-last">{ko.renewLastAmount(amountText(renew.previous.amount, renew.previous.currency))}</small>}
         </div>
         <div>
           <label htmlFor="currency">{ko.fieldCurrency}</label>
@@ -356,6 +378,22 @@ export function ContractForm({
           />
           {ko.fieldAutoRenew}
         </label>
+        {/* 이전 계약(13-166 ②) — 예전 계약을 갱신 사슬에 잇는다. 같은 대상의 계약만, 비울 수 있다 */}
+        {contract && previousChoices && (
+          <div className="contract-form__wide">
+            <label htmlFor="previousId">{ko.fieldPrevious}</label>
+            <select
+              id="previousId" value={f.previousId} aria-describedby="previous-help"
+              onChange={(e) => setF({ ...f, previousId: e.target.value })}
+            >
+              <option value="">{ko.previousNone}</option>
+              {previousChoices.map((p) => (
+                <option key={p.id} value={p.id}>{`${p.name} · ${showDate(p.startDate)} ~ ${showDate(p.endDate)}`}</option>
+              ))}
+            </select>
+            <small id="previous-help">{ko.previousHelp}</small>
+          </div>
+        )}
       </div>
 
       {foreign && (

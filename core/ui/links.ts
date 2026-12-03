@@ -84,6 +84,8 @@ export const contractHref = (locale: string, id: string) => at(locale, `/contrac
 export const contractEditHref = (locale: string, id: string) => at(locale, `/contracts/${seg(id)}/edit`)
 /** 계약 등록 — 소프트웨어 상세에서 열면 그 소프트웨어(와 플랜)를 고른 채 */
 export const contractNewHref = (locale: string, q: { software?: string; plan?: string } = {}) => at(locale, '/contracts/new', q)
+/** 계약 갱신 — 앞 계약 값을 채운 등록 화면(03-decisions 13-166, 리뷰 R-72) */
+export const contractRenewHref = (locale: string, id: string) => at(locale, '/contracts/new', { renewFrom: id })
 /** 계약 목록 */
 export const contractListHref = (locale: string) => at(locale, '/contracts')
 

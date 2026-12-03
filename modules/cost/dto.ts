@@ -58,6 +58,47 @@ export type ContractRowDto = {
   paymentCount: number
   /** 갱신일까지 남은 날. 지난 건은 음수. 해지·보관된 계약은 null. */
   renewDays: number | null
+  /** 이 계약이 이어 받은 앞 계약 — 갱신 사슬(03-decisions 13-166, 리뷰 R-72). 없거나 앞 계약을 지웠으면 null */
+  previousId: string | null
+}
+
+/**
+ * 갱신 등록 화면 `/contracts/new?renewFrom=<id>` 에 채울 값(screens 계약 "갱신 · 연도별 비용", 리뷰 R-72) — 대상 · 이름 · 거래처 · 주기 ·
+ * 금액 · 통화 · 자동 갱신, 기간은 앞 계약 종료일 다음 날부터 같은 길이. **앞 계약의 다른 칸(환율 · 결제 · 해지 · 메모 등)은 싣지 않는다.**
+ */
+export type RenewDraftDto = {
+  previous: { id: string; name: string; startDate: string; endDate: string; amount: string; currency: string }
+  name: string
+  vendor: string | null
+  cycle: ContractCycle
+  amount: string
+  currency: string
+  autoRenew: boolean
+  startDate: string
+  endDate: string
+  months: number
+  softwareIds: string[]
+  planBySoftware: Record<string, string>
+  /** 자산 대상 — 이름은 그 사람이 볼 수 있는 것만(가린 자산은 빈 이름, 계약 수정 화면과 같다) */
+  assets: { id: string; name: string }[]
+}
+
+/** 수정 화면 "이전 계약" 고르기 칸의 선택지 — 같은 대상의 계약(자기 자신 · 뒤 계약 제외, 리뷰 R-72) */
+export type PreviousChoiceDto = { id: string; name: string; startDate: string; endDate: string }
+
+/**
+ * 계약 상세 "연도별 비용" 한 줄 — 사슬의 계약 하나(screens 계약 "갱신 · 연도별 비용", 리뷰 R-72). 오래된 것이 위.
+ * 금액은 원화(외화는 그 계약의 `fxRate`), 전년 대비는 바로 앞 줄과 견준 %(앞 줄 없으면 null).
+ */
+export type ContractYearDto = {
+  id: string
+  name: string
+  /** 시작 연도 */
+  year: number
+  startDate: string
+  endDate: string
+  amountKrw: string
+  changePct: number | null
 }
 
 export type PaymentDto = {
