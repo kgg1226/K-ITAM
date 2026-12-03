@@ -225,7 +225,7 @@ describe('즉시 내보내기 — 목록.txt', () => {
   })
   it('변경 이력 화면의 거르기를 적는다', () => {
     const t = instantManifestText({ ...base, period: { from: '2026-11-01', to: '2026-11-29' }, changesFilter: { entity: ['person'], target: { entity: 'person', entityId: 'x', label: '임직원 한 명' } } })
-    expect(t).toContain('변경 이력 거르기: 임직원 한 명')
+    expect(t).toContain('변경 이력 필터: 임직원 한 명')
   })
 })
 
