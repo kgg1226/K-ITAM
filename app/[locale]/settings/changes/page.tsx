@@ -5,6 +5,7 @@ import { PersonSub } from '@/core/ui/person-sub'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canExport } from '@/core/domain/auth/policy'
 import { exportChangesHref } from '@/core/ui/export-pick'
+import { orNotFound, uuidOrUndefined } from '@/core/http/page-guard'
 import { changeTargetHref, personHref } from '@/core/ui/links'
 import { countChangesByEntity, getChange, listChanges, type ChangeRowDto } from '@/core/app/record/change-log'
 import { common } from '@/core/locales/ko'
@@ -71,11 +72,14 @@ export default async function ChangesPage(props: {
   const target = changeTarget(q.entity, q.id)
   // 버튼이 된 대상 종류만 받는다 — 모르는 값은 무시한다(R-36)
   const entities = target ? [target.entity] : pickMany(q.entity, ENTITY_KINDS)
-  const [rows, counts] = await Promise.all([
+  // `change_log` 조회 권한이 없으면 404 — service 의 `Forbidden` 을 그대로 두면 500 이다(리뷰 R-65 가)
+  const [rows, counts] = await orNotFound(Promise.all([
     listChanges(ctx, { entity: entities, entityId: target?.entityId, from: q.from, to: q.to }),
     countChangesByEntity(ctx, { from: q.from, to: q.to }),
-  ])
-  const detail = q.detail ? await getChange(ctx, q.detail) : null
+  ]))
+  // 펼칠 한 건 — uuid 가 아니면 없는 것으로 본다(Prisma 까지 내려가면 500)
+  const detailId = uuidOrUndefined(q.detail)
+  const detail = detailId ? await getChange(ctx, detailId) : null
 
   // 목록 · 건수 · 내보내기 · 펼치기가 같은 조건을 든다(04-ui "같은 조건 · 같은 권한")
   const keep = { entity: entities, id: target?.entityId, from: q.from, to: q.to }

@@ -351,6 +351,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   scope: '범위',
   seatTotal: '좌석 수',
   selected: '고른 건수',
+  serial: '시리얼',
   sha256: '파일 지문',
   sharedAccountResponsibleId: '관리 책임자',
   sharedAccountResponsiblePendingId: '이관 대기 관리 책임자',

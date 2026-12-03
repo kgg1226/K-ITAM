@@ -1,7 +1,7 @@
 import { requireCtx } from '@/core/auth/require-ctx'
-import { uuidOr404 } from '@/core/http/page-guard'
+import { notFound } from 'next/navigation'
+import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { PageHead } from '@/core/ui/page-head'
-import { NotFound } from '@/core/domain/errors'
 import { listLeafClasses } from '@/modules/classification/reads'
 import { getAsset, listAssetManagerCandidates } from '../service'
 import { ko } from '../locales/ko'
@@ -13,9 +13,10 @@ export default async function AssetEditPage(props: {
   const ctx = await requireCtx()
   const { locale } = await props.params
   const id = uuidOr404((await props.params).id)
-  const [asset, classes] = await Promise.all([getAsset(ctx, id), listLeafClasses(ctx)])
+  // 없는 id 는 404 — 도메인 `NotFound` 를 그대로 두면 서버 컴포넌트에서 500 이 된다(리뷰 R-65 가, `core/http/page-guard.ts`)
+  const [asset, classes] = await orNotFound(Promise.all([getAsset(ctx, id), listLeafClasses(ctx)]))
   // `asset` 수정 또는 그 자산의 관리 책임자 — 서버가 그 자산으로 판정했다(07-permissions, 단계 U-5b). 못 고치면 없는 것과 같다
-  if (!asset.can.write) throw new NotFound(id)
+  if (!asset.can.write) notFound()
   // 관리 책임자 고르기는 최고 관리자에게만 — 서버가 그 사람으로 판정했다(리뷰 R-53)
   const managerCandidates = asset.can.assignManager ? await listAssetManagerCandidates(ctx) : null
 

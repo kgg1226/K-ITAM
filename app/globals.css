@@ -741,6 +741,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .asset-form input[type=checkbox] { width: auto; height: auto; }
 .asset-form__buttons { display: flex; gap: 8px; margin-top: 24px; }
 .asset-form__error { color: var(--red); font-size: 12px; margin: 12px 0 0; }
+/* 겹친 자산의 두 갈래 — 안내 줄 바로 아래(리뷰 R-65 다) */
+.asset-form__dup { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 
 /* 대시보드 */
 .dash__card {
