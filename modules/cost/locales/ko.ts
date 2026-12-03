@@ -24,6 +24,8 @@ export const ko = {
     `${zeroed}개월이 0 으로 바뀌었고, 결제가 붙은 ${kept}개월은 남았습니다.`,
   deleteHelp: '결제가 없는 계약만 지울 수 있습니다. 월 환산도 함께 사라집니다. 되돌릴 수 없습니다.',
   archive: '보관',
+  // 보관 확인 칸의 문장(03-decisions 13-174 ③) — 보관 해제는 확인 없이
+  archiveHelp: '보관하면 갱신 목록 · 만료 알림에서 빠집니다. 비용은 그대로 셉니다.',
   unarchive: '보관 해제',
   includeArchived: '보관 포함',
   autoRenewOn: '자동',

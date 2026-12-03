@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseDateInput, showDate } from './date'
+import { parseDateInput, showDate, showDatesIn } from './date'
 
 // 화면 날짜 표기 · 입력 하나(03-decisions 9-5, step-U U-12a). DB · API · CSV 는 ISO 그대로이고 화면에서만 바꾼다.
 describe('showDate — 화면 날짜는 yyyy/mm/dd', () => {
@@ -48,5 +48,22 @@ describe('parseDateInput — 입력 칸의 글자를 ISO 로', () => {
     expect(parseDateInput('2026-1', { month: true })).toBe('2026-01')
     expect(parseDateInput('202611', { month: true })).toBe('2026-11')
     expect(parseDateInput('2026/13', { month: true })).toBeNull()
+  })
+})
+
+// 저장된 문구 속 날짜(03-decisions 13-174 ④, 리뷰 R-85 다) — 비용 행 메모는 ISO 로 저장되고 보일 때만 바뀐다
+describe('showDatesIn — 글 속의 ISO 날짜만 yyyy/mm/dd', () => {
+  it('중도 해지 메모', () => {
+    expect(showDatesIn('중도 해지 (2026-12-03)')).toBe('중도 해지 (2026/12/03)')
+  })
+  it('날짜가 둘이면 둘 다, 날짜가 없으면 그대로', () => {
+    expect(showDatesIn('2026-01-01 ~ 2026-12-31 조정')).toBe('2026/01/01 ~ 2026/12/31 조정')
+    expect(showDatesIn('카드 결제 분할')).toBe('카드 결제 분할')
+    expect(showDatesIn('')).toBe('')
+  })
+  it('시각이 붙은 값 · 더 긴 숫자의 일부 · 달은 건드리지 않는다', () => {
+    expect(showDatesIn('2026-12-03T05:01:00.000Z')).toBe('2026-12-03T05:01:00.000Z')
+    expect(showDatesIn('번호 12026-12-031')).toBe('번호 12026-12-031')
+    expect(showDatesIn('2026-12 정산')).toBe('2026-12 정산')
   })
 })
