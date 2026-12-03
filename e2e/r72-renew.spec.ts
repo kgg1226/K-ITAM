@@ -9,6 +9,7 @@ import { watchErrors } from './helpers'
  *   → 금액만 고쳐 저장 → 새 계약 상세의 "연도별 비용" 이 두 줄(앞 계약 · 이 계약, 전년 대비 +8.3%).
  * - 일회성 계약은 갱신이 없다 — 곧 만료에 오지 않고, 계약 목록 줄 · 상세에 "갱신" 이 없다.
  * - 비용 **조회만** 하는 계정 — 곧 만료에 계약 줄은 보이지만 "갱신" 은 없다.
+ * - 갱신한 앞 계약은 갱신 창에서 빠진다(03-decisions 13-169 ②, 리뷰 R-73) — 곧 만료에는 뒤 계약 줄만, 앞 계약의 목록 줄 · 상세에 "갱신" 이 없다.
  *
  * 곧 만료는 가까운 순 다섯 줄이라 지난 것이 위다. 다른 시험이 남긴 지난 항목(1990 년 무상 수리)보다 앞서도록 1975 년에 끝난 계약을
  * 쓴다. 이 시험이 만든 계약은 끝에 지운다(결제가 없어 지워진다) — 다음 실행의 다섯 줄을 차지하지 않게.
@@ -118,6 +119,18 @@ test('갱신 — 곧 만료 "갱신" → 채워진 등록 화면 → 금액 고�
     // 앞 계약 상세에서도 같은 두 줄 — 사슬은 어느 계약에서 보아도 같다
     await page.goto(`/ko/contracts/${prev.id}`)
     await expect(page.getByRole('region', { name: '연도별 비용' }).locator('tbody tr')).toHaveCount(2)
+    // 갱신한 앞 계약에는 "갱신" 이 없다 — 뒤 계약이 생기면 갱신을 처리한 것이다(13-169 ②, 리뷰 R-73)
+    await expect(page.getByRole('link', { name: '갱신', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: '수정', exact: true })).toBeVisible()
+
+    // ── 갱신 뒤 대시보드 곧 만료 — 앞 계약 줄은 빠지고 뒤 계약 줄(같은 이름)이 "갱신" 을 든다(R-73) ──
+    await page.goto('/ko')
+    const soonAfter = page.getByRole('region', { name: '곧 만료' })
+    await expect(soonAfter.locator(`a[href="/ko/contracts/${nextId}"]`)).toHaveCount(1)
+    await expect(soonAfter.locator(`a[href="/ko/contracts/${prev.id}"]`)).toHaveCount(0)
+    await expect(soonAfter.getByRole('link', { name: `갱신 ${name}` })).toHaveAttribute('href', `/ko/contracts/new?renewFrom=${nextId}`)
+    // 갱신 등록 주소도 404 — 화면으로 열면 콘솔에 404 가 남아 오류 감시에 걸리므로 요청으로 본다
+    expect((await page.request.get(`/ko/contracts/new?renewFrom=${prev.id}`)).status()).toBe(404)
 
     // ── 일회성 — 목록 줄 · 상세에 "갱신" 없음 ──
     await page.goto(`/ko/contracts?q=${encodeURIComponent(onetime)}`)
@@ -127,10 +140,15 @@ test('갱신 — 곧 만료 "갱신" → 채워진 등록 화면 → 금액 고�
     await page.goto(`/ko/contracts/${once.id}`)
     await expect(page.getByRole('link', { name: '갱신', exact: true })).toHaveCount(0)
     await expect(page.getByRole('link', { name: '수정', exact: true })).toBeVisible()
-    // 반대로 연간 계약은 목록 줄 · 상세에 "갱신" 이 있다
+    // 반대로 연간 계약은 목록 줄 · 상세에 "갱신" 이 있다 — 갱신한 앞 계약(1974 년) 줄에는 없고 뒤 계약(1975 년) 줄에만(R-73)
     await page.goto(`/ko/contracts?q=${encodeURIComponent(name)}`)
-    const annualRow = page.locator('.contracts__table tbody tr').filter({ hasText: name }).filter({ hasNotText: '일회성' }).first()
-    await expect(annualRow.getByRole('link', { name: new RegExp(`^갱신 ${name}`) })).toHaveCount(1)
+    const annual = page.locator('.contracts__table tbody tr').filter({ hasText: name }).filter({ hasNotText: '일회성' })
+    const nextRow = annual.filter({ hasText: '1975/07/01' })
+    const prevRow = annual.filter({ hasText: '1974/07/01' })
+    await expect(nextRow).toHaveCount(1)
+    await expect(prevRow).toHaveCount(1)
+    await expect(nextRow.getByRole('link', { name: new RegExp(`^갱신 ${name}`) })).toHaveCount(1)
+    await expect(prevRow.getByRole('link', { name: /^갱신/ })).toHaveCount(0)
     await page.goto(`/ko/contracts/${nextId}`)
     await expect(page.getByRole('link', { name: '갱신', exact: true })).toHaveAttribute('href', `/ko/contracts/new?renewFrom=${nextId}`)
 

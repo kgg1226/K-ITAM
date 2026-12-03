@@ -2,6 +2,7 @@
 // 계약 갱신 사슬 · 연도별 비용(03-decisions 13-166, 02-data-model `contract.previousId`, 리뷰 R-72).
 // 갱신 저장 → previousId · 앞 계약은 그대로, 다른 대상 · 자기 자신 · 고리는 409, 앞 계약을 지우면 이 칸만 빈다,
 // 사슬 셋의 연도별 금액 · 전년 대비 %, 갱신 등록 화면에 채울 값과 그 권한(없음 · 갱신 없는 계약 · 권한 없음은 404 · 403).
+// 갱신한 계약(뒤 계약이 있음)은 갱신 창에서 빠지고 뒤 계약을 지우면 돌아온다(03-decisions 13-169 ②, 리뷰 R-73).
 // 테스트는 층 검사의 예외라 다른 모듈의 service 를 직접 불러 밑자료를 만든다. 이름은 지어낸 것이다(03-decisions 13-150).
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
@@ -10,9 +11,11 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Forbidden, NotFound } from '@/core/domain/errors'
 import { createPlan, createSoftware } from '@/modules/account/service'
 import {
-  createContract, deleteContract, getContract, getRenewDraft, listContractYears, listPreviousChoices, terminateContract, updateContract,
+  countRenewals, createContract, deleteContract, getContract, getRenewDraft, getTargetCosts, listContractYears, listPlanRenewals,
+  listPreviousChoices, listRenewals, listSoftwareRenewals, terminateContract, updateContract,
   type ContractInput,
 } from '../service'
+import { kstToday } from '@/core/domain/day'
 import { listContractYears as readsYears } from '../reads'
 import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
@@ -46,7 +49,9 @@ describe('갱신 저장 — 새 계약의 previousId 가 앞 계약, 앞 계약�
       softwareIds: [sw.id], previousId: prev.id,
     })
     expect((await getContract(admin, next.id)).previousId).toBe(prev.id)
-    expect(await getContract(admin, prev.id)).toEqual(before)
+    expect(before.renewed).toBe(false)
+    // 저장한 값 · version 은 그대로 — 뒤 계약이 생겼다는 표시(`renewed`, 13-169 ② 리뷰 R-73)만 켜진다
+    expect(await getContract(admin, prev.id)).toEqual({ ...before, renewed: true })
     // 변경 이력의 "생성" 기록에 앞 계약 칸이 남는다(06-glossary 항목 이름 "이전 계약")
     const log = await prisma.changeLog.findFirst({ where: { entityId: next.id, type: 'CONTRACT_CREATE' } })
     expect((log!.after as { previousId: string }).previousId).toBe(prev.id)
@@ -206,5 +211,66 @@ describe('갱신 등록 화면에 채울 값 — ?renewFrom=', () => {
       name: '몰래 갱신', vendor: null, cycle: 'ANNUAL', amount: '1', currency: 'KRW', startDate: '2025-12-01', endDate: '2026-11-30',
       renewDate: null, autoRenew: false, softwareIds: [sw.id], previousId: live.id,
     })).rejects.toThrow(Forbidden)
+  })
+})
+
+describe('갱신한 계약은 갱신 창에서 빠진다 — 뒤 계약을 지우면 돌아온다(13-169 ②, 리뷰 R-73)', () => {
+  /** 오늘(한국 날짜)에서 n 일 — 앞 계약은 갱신일이 지났고, 뒤 계약은 90일 창 밖에서 갱신한다 */
+  const day = (n: number) => {
+    const d = new Date(`${kstToday()}T00:00:00.000Z`)
+    d.setUTCDate(d.getUTCDate() + n)
+    return d.toISOString().slice(0, 10)
+  }
+
+  it('갱신 목록 · 건수 · 소프트웨어 갱신일 · 플랜별 갱신일 · 대상별 갱신일, 그리고 "갱신" 단추 · 갱신 초안', async () => {
+    const sw = await software('예시 설계 도구')
+    const plan = await createPlan(admin, { softwareId: sw.id, name: '팀', seatTotal: 10, unitPrice: null, currency: null })
+    const prev = await contract({ startDate: day(-400), endDate: day(-36), softwareIds: [sw.id] })
+    const look = async () => {
+      const bySw = await listSoftwareRenewals(admin, [{ id: sw.id, plans: [{ id: plan.id, name: '팀' }] }])
+      return {
+        ids: (await listRenewals(admin)).map((r) => r.contractId),
+        count: await countRenewals(admin),
+        software: bySw.bySoftware.get(sw.id) ?? null,
+        plan: bySw.byPlan.get(plan.id) ?? null,
+        planOnDetail: (await listPlanRenewals(admin, sw.id)).map((p) => p.renewOn),
+        target: (await getTargetCosts(admin, [sw.id])).get(sw.id)?.renewOn ?? null,
+      }
+    }
+    const waiting = { ids: [prev.id], count: 1, software: day(-36), plan: day(-36), planOnDetail: [day(-36)], target: day(-36) }
+    expect(await look()).toEqual(waiting)
+
+    // 갱신 — 앞 계약은 갱신을 처리했다. 창에는 뒤 계약의 갱신일(330일 뒤)만 남는다
+    const next = await contract({ startDate: day(-35), endDate: day(330), softwareIds: [sw.id], previousId: prev.id })
+    expect(await look()).toEqual({ ids: [], count: 0, software: day(330), plan: day(330), planOnDetail: [day(330)], target: day(330) })
+    expect((await listRenewals(admin, 400)).map((r) => r.contractId)).toEqual([next.id])
+    // 계약 자체는 그대로 — 상세의 남은 날 · 진행 중, "갱신" 단추와 갱신 초안만 없다
+    const done = await getContract(admin, prev.id)
+    expect(done.renewed).toBe(true)
+    expect(done.renewDays).toBe(-36)
+    expect(done.terminatedAt).toBeNull()
+    expect((await getContract(admin, next.id)).renewed).toBe(false)
+    await expect(getRenewDraft(admin, prev.id)).rejects.toThrow(NotFound)
+    expect((await getRenewDraft(admin, next.id)).previous.id).toBe(next.id)
+
+    // 뒤 계약을 지우면(SET NULL) 앞 계약이 다시 창에 든다 — 놓친 계약이 조용히 사라지지 않게
+    await deleteContract(admin, next.id)
+    expect(await look()).toEqual(waiting)
+    expect((await getContract(admin, prev.id)).renewed).toBe(false)
+    expect((await getRenewDraft(admin, prev.id)).previous.id).toBe(prev.id)
+  })
+
+  it('"이전 계약" 고르기로 예전 계약을 이어도 같다 — 수정으로 잇고 끊으면 창에서 빠졌다 돌아온다', async () => {
+    const sw = await software('예시 측량 도구')
+    const a = await contract({ name: '1년차', startDate: day(-400), endDate: day(-36), softwareIds: [sw.id] })
+    const b = await contract({ name: '2년차', startDate: day(-35), endDate: day(330), softwareIds: [sw.id] })
+    expect((await listRenewals(admin)).map((r) => r.contractId)).toEqual([a.id])
+    const v = async (id: string) => (await getContract(admin, id)).version
+    await updateContract(admin, { id: b.id, version: await v(b.id), previousId: a.id })
+    expect((await listRenewals(admin)).map((r) => r.contractId)).toEqual([])
+    expect(await countRenewals(admin)).toBe(0)
+    await updateContract(admin, { id: b.id, version: await v(b.id), previousId: null })
+    expect((await listRenewals(admin)).map((r) => r.contractId)).toEqual([a.id])
+    expect(await countRenewals(admin)).toBe(1)
   })
 })

@@ -874,10 +874,11 @@ export type ContractButton = 'live' | 'renew' | 'terminated' | 'archived'
  * 계약 하나가 드는 버튼들. **보관은 다른 버튼에 들지 않는다** — 보관한 계약은 목록에서 치운 것이라 기본(전체)에서 빠진다(03-flows 12).
  * 진행 중 = 해지 · 보관되지 않은 계약("살아 있는" 계약, 03-flows 13). 90일 안 갱신은 진행 중의 일부다.
  */
-export function contractButtons(c: { terminatedAt: string | null; archivedAt: string | null; renewDays: number | null }): ContractButton[] {
+export function contractButtons(c: { terminatedAt: string | null; archivedAt: string | null; renewDays: number | null; renewed: boolean }): ContractButton[] {
   if (c.archivedAt) return ['archived']
   if (c.terminatedAt) return ['terminated']
-  return renewSoon(c.renewDays) ? ['live', 'renew'] : ['live']
+  // 뒤 계약이 있으면 갱신을 처리한 것 — 90일 안 갱신에 들지 않는다(13-169 ②, 갱신 목록 `renewalWindow` 와 같음)
+  return renewSoon(c.renewDays) && !c.renewed ? ['live', 'renew'] : ['live']
 }
 
 /** 새 계약 폼의 기간 기본값을 찾는 열쇠 — `소프트웨어 id:플랜 id`, 플랜이 없으면 `소프트웨어 id:`(리뷰 R-39). service 와 폼이 같이 쓴다 */
@@ -890,9 +891,10 @@ export function contractTermKey(softwareId: string, planId: string | null): stri
 /**
  * "갱신" 단추를 그리는 계약인가 — **일회성 · 해지한 계약은 없다**(13-166 ①, screens 계약 "갱신 · 연도별 비용"). 일회성은 갱신이
  * 없고(13-151), 해지한 계약은 이어 갈 계약이 아니다. 보관은 목록에서 치운 것이라 막지 않는다. 권한(비용 수정)은 화면이 따로 본다.
+ * **뒤 계약이 이미 있으면 없다** — 갱신을 처리한 계약이다(13-169 ②). 한 계약을 두 번 잇는 갈래는 "이전 계약" 고르기로만 생긴다.
  */
-export function renewable(c: { cycle: string; terminatedAt: string | null }): boolean {
-  return renews(c.cycle) && !c.terminatedAt
+export function renewable(c: { cycle: string; terminatedAt: string | null; renewed: boolean }): boolean {
+  return renews(c.cycle) && !c.terminatedAt && !c.renewed
 }
 
 type TargetRef = { assetId: string | null; softwareId: string | null; planId: string | null }
