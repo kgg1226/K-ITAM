@@ -94,7 +94,7 @@ test('390px — 고르기 칸은 "필터 n" 으로 접히고, 고른 조건이 �
   // 고른 조건이 있으면 처음부터 펼친다 — 걸린 조건이 숨지 않게. 단추 글에 고른 칸 수(읽기 프로그램에는 "고른 조건 1개")
   await page.goto('/ko/assets?warranty=month')
   await expect(page.locator('.filter-fold')).toHaveAttribute('open', '')
-  await expect(page.locator('.filter-fold > summary')).toHaveAccessibleName(/거르기\s*고른 조건 1개/)
+  await expect(page.locator('.filter-fold > summary')).toHaveAccessibleName(/필터\s*고른 조건 1개/)
   await expect(page.locator('#warranty')).toBeVisible()
   await expect(page.locator('#warranty')).toHaveValue('month')
   expect(await overflowsX(page)).toBe(false)
