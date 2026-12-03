@@ -55,7 +55,11 @@ test('공용계정 — 이관 요청 상자의 체크 칸 · 지정한 사람의
   await ensureAdminPerson(page)
   const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; email?: string }[]
   const me = people.find((p) => p.email?.toLowerCase() === ADMIN.email.toLowerCase())!
-  const { id: softwareId } = await post(page, '/api/account/software', { name: `E2E 공용 R76 ${tag}`, vendor: null, type: 'SAAS', note: null })
+  // 카드는 소프트웨어 이름으로 가른다 — 로그인 아이디는 맡기 전의 받는 사람에게 보이지 않는다(`shared.loginId` 는 지금 책임자 기준)
+  const madeSw = `E2E 공용 R76 만듦 ${tag}`
+  const asgSw = `E2E 공용 R76 지정 ${tag}`
+  const { id: madeSwId } = await post(page, '/api/account/software', { name: madeSw, vendor: null, type: 'SAAS', note: null })
+  const { id: asgSwId } = await post(page, '/api/account/software', { name: asgSw, vendor: null, type: 'SAAS', note: null })
 
   // 같은 이름 둘 — 조직이 다르다(라)
   const name = `E2E 동명 ${tag}`
@@ -68,12 +72,12 @@ test('공용계정 — 이관 요청 상자의 체크 칸 · 지정한 사람의
   try {
     // ── 받는 사람이 기다리는 공용 계정 둘 — 하나는 만들며 고름(나), 하나는 최고 관리자가 지정 ──
     await post(page, '/api/account/accounts', {
-      softwareId, planId: null, personId: null, isAdmin: true, consumesSeat: false, isShared: true,
+      softwareId: madeSwId, planId: null, personId: null, isAdmin: true, consumesSeat: false, isShared: true,
       sharedAccountResponsibleId: receiver, loginId: `r76-made-${tag}`, access: [twinA.id],
     })
     // 둘째는 시험 계정이 맡은 채로 만든 뒤 최고 관리자로서 받는 사람을 지정한다
     const assigned = await post(page, '/api/account/accounts', {
-      softwareId, planId: null, personId: null, isAdmin: true, consumesSeat: false, isShared: true,
+      softwareId: asgSwId, planId: null, personId: null, isAdmin: true, consumesSeat: false, isShared: true,
       sharedAccountResponsibleId: me.id, loginId: `r76-asg-${tag}`, access: [twinB.id],
     })
     const asked = await page.request.post(`/api/account/accounts/${assigned.id}/responsible`, {
@@ -83,8 +87,12 @@ test('공용계정 — 이관 요청 상자의 체크 칸 · 지정한 사람의
 
     const errors = watchErrors(user)
     await user.goto('/ko/accounts/shared')
-    const made = user.locator('.shared-card').filter({ hasText: `r76-made-${tag}` })
-    const byAdmin = user.locator('.shared-card').filter({ hasText: `r76-asg-${tag}` })
+    const made = user.locator('.shared-card').filter({ hasText: madeSw })
+    const byAdmin = user.locator('.shared-card').filter({ hasText: asgSw })
+    await expect(made).toHaveCount(1)
+    await expect(byAdmin).toHaveCount(1)
+    // 맡기 전에는 로그인 아이디도 보이지 않는다(공개 범위 그대로)
+    await expect(made).not.toContainText(`r76-made-${tag}`)
 
     // ── 나 — 문장이 지정한 사람을 따른다 ──
     await expect(made.locator('.mgr-transfer > p').first())
