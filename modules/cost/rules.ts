@@ -844,6 +844,15 @@ export function renewSoon(days: number | null | undefined): boolean {
   return days !== null && days !== undefined && days <= RENEW_SOON_DAYS
 }
 
+/**
+ * 갱신 대상인 주기인가(03-decisions 13-151, 리뷰 R-63) — **일회성(`ONETIME`)은 갱신이 없다.** 한 번 사고 끝나는 돈이라 다시 낼 날이
+ * 없고, 구매 계약의 종료일은 보증 · 내용연수의 끝이지 갱신일이 아니다. 갱신 임박(90일) · 급한 일의 창(30일) · 만료 알림 · 소프트웨어
+ * 갱신 임박 · 계약 목록 "90일 안 갱신" 이 모두 이 판정을 따른다. 계약 목록 · 상세의 갱신 칸은 일회성이면 "—" 다.
+ */
+export function renews(cycle: string): boolean {
+  return cycle !== 'ONETIME'
+}
+
 /** 계약 목록의 필터 버튼(13-5) — 전체(보관 제외) · 진행 중 · 90일 안 갱신 · 해지 · 보관 */
 export type ContractButton = 'live' | 'renew' | 'terminated' | 'archived'
 

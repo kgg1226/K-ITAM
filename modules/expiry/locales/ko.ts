@@ -18,4 +18,6 @@ export const ko = {
   soonKind: { WARRANTY: '무상 수리', CONTRACT: '계약' },
   soonEmpty: '30일 안에 끝나는 무상 수리 · 계약이 없습니다.',
   expiryTodayParts: (contracts: number, warranty: number) => `계약 ${contracts} · 무상 수리 ${warranty}`,
+  // 비용 조회 권한이 없을 때 — 계약 수를 보이지 않는다(리뷰 R-63 가)
+  expiryTodayWarranty: (warranty: number) => `무상 수리 ${warranty}`,
 } as const

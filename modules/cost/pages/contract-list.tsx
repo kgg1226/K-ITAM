@@ -12,7 +12,7 @@ import { orNotFound } from '@/core/http/page-guard'
 import { canManageCost } from '@/core/domain/auth/policy'
 import { RENEW_SOON_DAYS, dayClass, daysLeftText } from '@/core/domain/day'
 import { listContracts, listRenewals } from '../service'
-import { contractButtons, type ContractButton } from '../rules'
+import { contractButtons, renews, type ContractButton } from '../rules'
 import type { ContractCycle } from '../dto'
 import { ko } from '../locales/ko'
 import { amount, rate } from '@/core/domain/money-view'
@@ -171,9 +171,14 @@ export default async function ContractListPage(props: {
                   <td className="nowrap">
                     {showDate(c.startDate)} ~ {showDate(c.endDate)}
                   </td>
+                  {/* 일회성은 갱신이 없다(03-decisions 13-151, 리뷰 R-63 나) */}
                   <td className="nowrap">
-                    {showDate(c.renewDate ?? c.endDate)}
-                    {c.autoRenew && <span className="tag tag--quiet">{ko.autoRenewOn}</span>}
+                    {renews(c.cycle) ? (
+                      <>
+                        {showDate(c.renewDate ?? c.endDate)}
+                        {c.autoRenew && <span className="tag tag--quiet">{ko.autoRenewOn}</span>}
+                      </>
+                    ) : '—'}
                   </td>
                   <td>
                     {c.targets.length === 0
