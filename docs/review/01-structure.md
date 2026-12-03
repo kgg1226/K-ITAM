@@ -2624,7 +2624,7 @@ Slack 알림은 서버 설정 `SLACK_WEBHOOK_URL` 로만 켜진다. 설치본 �
 
 ## R-64 · 제보에 예전 이름이 남고, 안내 줄이 올리지 않아도 된다고 한다
 
-**상태**: 열림 · **중요도**: 중 · 03-decisions 13-153 · **순서**: R-63 다음(R-63 이 아직 없으면 이것부터). 개발 도구: Modern Web Guidance(`a11y` — 칸 이름이 바뀐 `<label>` · `aria-describedby`), security-audit 안내 모드(제보 저장소 작업의 권한이 `issues: write` 하나 그대로인지 · 종류 줄 거름이 정해진 셋 밖의 글을 라벨로 만들지 않는지).
+**상태**: 열림 · **중요도**: 중 · 03-decisions 13-154 · **순서**: R-63 다음(R-63 이 아직 없으면 이것부터). 개발 도구: Modern Web Guidance(`a11y` — 칸 이름이 바뀐 `<label>` · `aria-describedby`), security-audit 안내 모드(제보 저장소 작업의 권한이 `issues: write` 하나 그대로인지 · 종류 줄 거름이 정해진 셋 밖의 글을 라벨로 만들지 않는지).
 
 ### 무엇
 
@@ -2636,7 +2636,7 @@ Slack 알림은 서버 설정 `SLACK_WEBHOOK_URL` 로만 켜진다. 설치본 �
 
 ### 완료 조건
 
-- 설계 문서는 기획이 이 PR 에서 고쳤다(13-153 · screens 의견함 · 03-flows 24 · 02-data-model `feedback` · 06-glossary 의견). 그대로 만든다.
+- 설계 문서는 기획이 이 PR 에서 고쳤다(13-154 · screens 의견함 · 03-flows 24 · 02-data-model `feedback` · 06-glossary 의견). 그대로 만든다.
 - 라벨 — `from-ledger` 를 `의견함` 으로. `modules/feedback/rules.ts` 의 함수 이름 `isLedgerIssue` → `isInboxIssue`. `tools/feedback-intake/` 의 라벨 정의는 **`from-ledger` 가 있으면 이름을 `의견함` 으로 바꾸고(`PATCH /repos/{owner}/{repo}/labels/from-ledger` 의 `new_name`), 없으면 만든다** — 붙은 이슈가 그대로 따라가게. 작업 권한은 `issues: write` 하나 그대로. `npm run build:intake` 로 `intake.cjs` 를 다시 만든다. README · REPO-README 의 라벨 이름도.
 - 안내 줄 — `githubGuide` 의 마지막 문장을 "제보 저장소에 올린 의견만 K-ITAM 개발에 반영됩니다." 로. 앞 두 문장 · 저장소 이름 · `aria-describedby` · 보안 단추 아래 같은 줄은 그대로.
 - 칸 이름 — 의견 보내기 창 · 의견함 표 머리 · 의견 상세 · 미리보기 본문을 구분 · 발생 화면 · 현상 · 기대 결과로. `issueBody` 는 `## 구분` · `## 발생 화면`(비면 뺌) · `## 현상` · `## 기대 결과`(비면 뺌) · 끝 줄 `— K-ITAM 판 vX.Y.Z`. 제목 머리 `[의견]` · 끝 줄은 그대로.
