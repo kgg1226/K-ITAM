@@ -3,7 +3,7 @@ import { toResponse } from '@/core/http/respond'
 import type { PersonStatus } from './dto'
 import {
   CRITERIA_MAX, DEFAULT_CRITERIA, canChangeStatus, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, isGrade, isUpgrade,
-  retainUntilFrom, statusDenied,
+  keepEditOpen, regradeOutcome, retainUntilFrom, showRegradeLine, statusDenied,
 } from './rules'
 
 describe('등급', () => {
@@ -93,5 +93,29 @@ describe('임직원 상태를 바꿀 수 없을 때의 문장(리뷰 50) — 화
     expect(await text('ON_LEAVE', 'ON_LEAVE')).toBe('재직인 사람만 휴직으로 바꿀 수 있습니다. 지금 상태는 휴직입니다.')
     expect(await text('ACTIVE', 'ACTIVE')).toBe('휴직인 사람만 재직으로 돌릴 수 있습니다. 지금 상태는 재직입니다.')
     expect(await text('LEFT', 'ACTIVE')).toContain('퇴사 되돌리기')
+  })
+})
+
+// 사람 등급 이어 갱신 줄(03-decisions 13-158, 리뷰 102) — 줄이 보이려면 버전 충돌로 건너뛴 자산이 있어야 해 e2e 로 만들기 어렵다.
+// 화면 조각이 기대는 판정을 여기서 본다
+describe('사람 등급 이어 갱신 줄(13-158)', () => {
+  it('저장 응답 — 건너뛴 것이 있을 때만 남은 수를 다시 센다', () => {
+    expect(regradeOutcome({ regraded: 3, skipped: 2 })).toEqual({ regraded: 3, checkPending: true })
+    expect(regradeOutcome({ regraded: 3, skipped: 0 })).toEqual({ regraded: 3, checkPending: false })
+    expect(regradeOutcome({})).toEqual({ regraded: 0, checkPending: false })
+  })
+
+  it('고친 것이나 남은 것이 있으면 정보 수정 칸을 닫지 않는다', () => {
+    expect(keepEditOpen(0, 0)).toBe(false)
+    expect(keepEditOpen(4, 0)).toBe(true)
+    expect(keepEditOpen(0, 2)).toBe(true)
+  })
+
+  it('상세의 줄 — 이어 갱신할 수 있는 사람에게, 남은 것이 있을 때만', () => {
+    expect(showRegradeLine(true, 5)).toBe(true)
+    expect(showRegradeLine(true, 0)).toBe(false)
+    expect(showRegradeLine(true, null)).toBe(false)
+    expect(showRegradeLine(true, undefined)).toBe(false)
+    expect(showRegradeLine(false, 5)).toBe(false)
   })
 })
