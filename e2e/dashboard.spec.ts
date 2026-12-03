@@ -157,3 +157,31 @@ test('IP 제한 안내 — 대시보드에만 띠, "표시하지 않기" 로 닫
   await page.goto('/ko')
   await expect(page.locator('.ip-notice')).toBeVisible()
 })
+
+test('곧 만료 — 이름만 말줄임하고 꼬리표 · 남은 날은 390px 에서도 보인다, 이름의 전체 글은 title(리뷰 R-63 라)', async ({ page }) => {
+  const tag = String(Date.now()).slice(-6)
+  const name = `E2E 곧 만료 이름이 아주 긴 개발용 노트북 ${tag}`
+  // 아주 오래전에 끝난 무상 수리 — 지난 것이 맨 위라 다섯 줄 안에 든다
+  const res = await page.request.post('/api/lifecycle/assets', { data: { name, classId: null, ...blank, warrantyUntil: '1990-01-01' } })
+  expect(res.status()).toBe(201)
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/ko')
+    const row = page.getByRole('region', { name: '곧 만료' }).locator('tbody tr').filter({ hasText: tag })
+    await expect(row).toHaveCount(1)
+    const link = row.locator('.soon-card__name')
+    await expect(link).toHaveAttribute('title', new RegExp(`${name}$`))
+    // 꼬리표는 칸 안에 다 보인다 — 칸의 오른쪽 끝을 넘지 않는다
+    const kind = row.locator('.soon-card__kind')
+    await expect(kind).toHaveText('· 무상 수리')
+    const cell = (await row.locator('td').first().boundingBox())!
+    const kb = (await kind.boundingBox())!
+    expect(kb.x + kb.width).toBeLessThanOrEqual(cell.x + cell.width + 0.5)
+    expect(kb.width).toBeGreaterThan(20)
+    // 남은 날은 자르지 않는다
+    const days = row.locator('td').last()
+    await expect(days).toHaveText(/^만료 [\d,]+일 지남$/)
+    expect(await days.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
+  expect(await overflowsX(page)).toBe(false)
+})

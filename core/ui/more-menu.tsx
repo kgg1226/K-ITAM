@@ -1,15 +1,18 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { common } from '@/core/locales/ko'
+import { freshFilterClick, type FreshFilter } from './filter-link'
 
 /**
  * 더 보기(⋯) 안의 한 줄. 서버 화면은 링크(`href`)만 넘길 수 있다. 클라이언트 화면은 누르면 바로 하는 일(`onSelect` — 순서 바꾸기 ·
  * 삭제처럼 주소가 없는 일)도 넘긴다. `danger` 는 퇴사 처리 · 삭제처럼 되돌리기 어려운 일.
  */
 export type MoreItem = { label: string; danger?: boolean } & (
-  | { href: string }
+  /** `fresh` — 필터 버튼 줄의 접힌 버튼. 누를 때의 주소에서 다음 주소를 만든다(리뷰 R-63 아) */
+  | { href: string; fresh?: FreshFilter }
   | { onSelect: () => void; disabled?: boolean }
 )
 
@@ -28,6 +31,7 @@ export function MoreMenu({ items, buttonClass = 'btn more__btn', label = common.
   buttonId?: string
 }) {
   const [open, setOpen] = useState(false)
+  const router = useRouter()
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
 
@@ -60,7 +64,10 @@ export function MoreMenu({ items, buttonClass = 'btn more__btn', label = common.
         {items.map((m) => {
           const cls = m.danger ? 'pop__item pop__item--danger' : 'pop__item'
           return 'href' in m ? (
-            <Link key={m.href + m.label} href={m.href} className={cls} onClick={() => setOpen(false)}>
+            <Link key={m.href + m.label} href={m.href} className={cls} onClick={(e) => {
+              setOpen(false)
+              if (m.fresh) freshFilterClick(e, m.fresh, router.push)
+            }}>
               {m.label}
             </Link>
           ) : (

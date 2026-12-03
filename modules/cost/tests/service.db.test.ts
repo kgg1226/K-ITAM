@@ -595,24 +595,31 @@ describe('보정과 갱신과 대상별 비용', () => {
     expect(await countRenewals(admin, 30)).toBe(2)
   })
 
-  it('대상별 비용은 되풀이와 일회성을 갈라 세고 가장 이른 갱신일을 고른다', async () => {
+  it('대상별 비용은 되풀이와 일회성을 갈라 세고 가장 이른 갱신일을 고른다 — 일회성의 갱신일은 세지 않는다(13-151)', async () => {
     const sw = await software('Adobe')
     await createContract(admin, {
       name: 'Adobe 연간', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
       startDate: '2026-01-01', endDate: '2026-12-31', renewDate: null, autoRenew: true,
       softwareIds: [sw.id],
     })
+    // 되풀이 계약 둘 — 갱신일이 더 이른 쪽(09-01)을 고르는지 본다
+    await createContract(admin, {
+      name: 'Adobe 추가 연간', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
+      startDate: '2026-01-01', endDate: '2026-12-31', renewDate: '2026-09-01', autoRenew: false,
+      softwareIds: [sw.id],
+    })
     await createContract(admin, {
       name: 'Adobe 플러그인', vendor: null, cycle: 'ONETIME', amount: '120000', currency: 'KRW',
-      // 갱신일을 일부러 더 이르게 둔다 — "가장 이른" 을 고르는지 확인한다.
+      // 일회성의 갱신일을 일부러 가장 이르게 둔다 — 일회성은 갱신이 없으니(03-decisions 13-151) 고르지 않는다.
+      // 13-151 전에는 이 07-01 을 골랐다(리뷰 R-63 나)
       startDate: '2026-01-01', endDate: '2026-12-31', renewDate: '2026-07-01', autoRenew: false,
       softwareIds: [sw.id],
     })
 
     const got = await getTargetCosts(admin, [sw.id], '2026-03')
-    expect(got.get(sw.id)!.monthlyKrw).toBe('100000')
+    expect(got.get(sw.id)!.monthlyKrw).toBe('200000')
     expect(got.get(sw.id)!.onetimeKrw).toBe('10000')
-    expect(got.get(sw.id)!.renewOn).toBe('2026-07-01')
+    expect(got.get(sw.id)!.renewOn).toBe('2026-09-01')
   })
 })
 

@@ -802,8 +802,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 }
 /* 날짜(10자) · D-day 칸은 폭을 고정하고, 남는 폭은 대상 이름이 쓴다 — 좁은 화면에서 날짜가 잘리지 않게 */
 .soon-card__table th:nth-child(2) { width: 104px; }
-/* 남은 날 "갱신 30일 전" · "만료 30일 지남"(03-decisions 13-104) — 예전 "D-30" 보다 길다 */
-.soon-card__table th:last-child { width: 108px; }
+/* 남은 날 "갱신 30일 전" · "만료 365일 지남"(03-decisions 13-104) — 예전 "D-30" 보다 길다. 한 줄에 들게(리뷰 R-63 라) */
+.soon-card__table th:last-child { width: 124px; }
 .soon-card__table td {
   padding: 10px; border-bottom: 1px solid var(--bd); font-size: 12.5px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
