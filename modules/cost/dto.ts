@@ -56,7 +56,7 @@ export type ContractRowDto = {
   targets: TargetDto[]
   /** 결제 건수. 0 이 아니면 지울 수 없다. */
   paymentCount: number
-  /** 갱신일까지 남은 날. 지난 건은 음수. 해지·보관된 계약은 null. */
+  /** 갱신일까지 남은 날. 지난 건은 음수. 해지·보관된 계약 · 일회성 · 갱신한 계약(뒤 계약이 있음, 03-decisions 13-170)은 null. */
   renewDays: number | null
   /** 이 계약이 이어 받은 앞 계약 — 갱신 사슬(03-decisions 13-166, 리뷰 R-72). 없거나 앞 계약을 지웠으면 null */
   previousId: string | null

@@ -213,7 +213,6 @@ function toContractDto(
   names: Awaited<ReturnType<typeof targetNames>>,
   today: string,
 ): ContractRowDto {
-  const live = !c.terminatedAt && !c.archivedAt
   return {
     id: c.id, version: c.version, name: c.name, vendor: c.vendor,
     cycle: c.cycle as ContractCycle,
@@ -227,8 +226,8 @@ function toContractDto(
     archivedAt: c.archivedAt?.toISOString() ?? null,
     targets: toTargets(c, names),
     paymentCount: c._count.payments,
-    // 끝난 계약의 남은 날은 뜻이 없다. 일회성은 갱신이 없다(13-151)
-    renewDays: live && renews(c.cycle) ? daysBetween(today, renewOn(c)) : null,
+    // 끝난 계약 · 일회성(13-151) · 갱신한 계약(뒤 계약이 있음, 13-170)의 남은 날은 뜻이 없다 — 갱신 창과 같은 기준(`awaitsRenewal`)
+    renewDays: awaitsRenewal(c) ? daysBetween(today, renewOn(c)) : null,
     previousId: c.previousId,
     renewed: c._count.renewals > 0,
   }
