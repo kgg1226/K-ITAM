@@ -60,6 +60,8 @@ export type ContractRowDto = {
   renewDays: number | null
   /** 이 계약이 이어 받은 앞 계약 — 갱신 사슬(03-decisions 13-166, 리뷰 R-72). 없거나 앞 계약을 지웠으면 null */
   previousId: string | null
+  /** 이 계약을 이어 받은 뒤 계약이 있는가 — 있으면 갱신을 처리한 것이다(03-decisions 13-169 ②). 갱신 목록 · "갱신" 단추에서 빠진다 */
+  renewed: boolean
 }
 
 /**

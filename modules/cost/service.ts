@@ -151,12 +151,13 @@ async function resolveFx(
 // ── 계약 조회 ─────────────────────────────────────────
 
 type ContractRow = Prisma.ContractGetPayload<{
-  include: { targets: true; _count: { select: { payments: true } } }
+  include: { targets: true; _count: { select: { payments: true; renewals: true } } }
 }>
 
 const CONTRACT_INCLUDE = {
   targets: true,
-  _count: { select: { payments: true } },
+  // renewals — 이 계약을 이어 받은 뒤 계약 수(갱신을 처리했는가, 03-decisions 13-169 ②)
+  _count: { select: { payments: true, renewals: true } },
 } as const
 
 /** 대상 이름은 그 모듈의 reads 로 읽는다. 두 테이블을 직접 조인하지 않는다 — 함정 7. */
@@ -229,6 +230,7 @@ function toContractDto(
     // 끝난 계약의 남은 날은 뜻이 없다. 일회성은 갱신이 없다(13-151)
     renewDays: live && renews(c.cycle) ? daysBetween(today, renewOn(c)) : null,
     previousId: c.previousId,
+    renewed: c._count.renewals > 0,
   }
 }
 
@@ -296,7 +298,7 @@ export async function getRenewDraft(ctx: Ctx, id: string): Promise<RenewDraftDto
     id: c.id, name: c.name, startDate: dayOf(c.startDate)!, endDate: dayOf(c.endDate)!,
     amount: c.amount.toString(), currency: c.currency,
   }
-  if (!renewable({ cycle: c.cycle, terminatedAt: dayOf(c.terminatedAt) })) throw new NotFound(id)
+  if (!renewable({ cycle: c.cycle, terminatedAt: dayOf(c.terminatedAt), renewed: c._count.renewals > 0 })) throw new NotFound(id)
   const targets = toTargets(c, await targetNames(ctx, [c]))
   return {
     previous: prev,
@@ -1333,16 +1335,37 @@ function nextMonthFirst(period: string): string {
  * 갱신 창. **지난 갱신일에 하한을 두지 않는다** — 놓친 계약이 알림에서 조용히
  * 사라지면 만료 관리 증적이 비고, 그것이 가장 위험하다 (4-C 리뷰 중간 14).
  * 처리하거나 해지·보관하면 목록에서 빠지므로 무한히 쌓이지 않는다.
+ *
+ * 창에 드는 계약은 `awaitsRenewal` 과 같다 — 이것은 DB 조건(갱신 목록 · 건수), 그것은 읽은 줄의 조건(소프트웨어 갱신일 · 갱신 임박 ·
+ * 플랜별 갱신일). 하나를 바꾸면 다른 하나도 바꾼다.
  */
 function renewalWindow(until: string) {
   return {
+    terminatedAt: null,
+    archivedAt: null,
     // 일회성은 갱신이 없다(03-decisions 13-151) — 종료일이 지난 구매 계약이 "갱신 n일 지남" 으로 영영 남지 않게
     cycle: { not: 'ONETIME' as const },
+    // 뒤 계약이 있으면 갱신을 처리한 것이다(13-169 ②). 뒤 계약을 지우면(SET NULL) 다시 든다 — 놓친 계약이 조용히 사라지지 않게
+    renewals: { none: {} },
     OR: [
       { renewDate: { not: null, lte: dayToDate(until) } },
       { renewDate: null, endDate: { lte: dayToDate(until) } },
     ],
   }
+}
+
+/** `awaitsRenewal` 이 보는 계약 칸 — 대상 줄에서 계약을 읽을 때 `select` 로 쓴다 */
+const RENEW_FACTS = {
+  renewDate: true, endDate: true, terminatedAt: true, archivedAt: true, cycle: true,
+  _count: { select: { renewals: true } },
+} as const
+
+/**
+ * 갱신을 기다리는 계약인가 — `renewalWindow` 의 날짜 밖 조건과 같다(해지 · 보관 아님, 일회성 아님, 뒤 계약 없음 — 13-151 · 13-169 ②).
+ * 끝난 계약 · 일회성 · 갱신한 계약의 갱신일은 뜻이 없다.
+ */
+function awaitsRenewal(c: { terminatedAt: Date | null; archivedAt: Date | null; cycle: string; _count: { renewals: number } }): boolean {
+  return !c.terminatedAt && !c.archivedAt && renews(c.cycle) && c._count.renewals === 0
 }
 
 export async function listRenewals(ctx: Ctx, withinDays = RENEW_SOON_DAYS): Promise<RenewalDto[]> {
@@ -1351,7 +1374,7 @@ export async function listRenewals(ctx: Ctx, withinDays = RENEW_SOON_DAYS): Prom
   const until = addDays(today, withinDays)
 
   const rows = await prisma.contract.findMany({
-    where: { terminatedAt: null, archivedAt: null, ...renewalWindow(until) },
+    where: renewalWindow(until),
     include: CONTRACT_INCLUDE,
     take: 500,
   })
@@ -1374,7 +1397,7 @@ export async function countRenewals(ctx: Ctx, withinDays = RENEW_SOON_DAYS): Pro
   requireRead(ctx)
   const until = addDays(kstToday(), withinDays)
   return prisma.contract.count({
-    where: { terminatedAt: null, archivedAt: null, ...renewalWindow(until) },
+    where: renewalWindow(until),
   })
 }
 
@@ -1396,7 +1419,7 @@ export async function listPlanRenewals(ctx: Ctx, softwareId: string): Promise<Pl
       where: { softwareId },
       select: {
         planId: true,
-        contract: { select: { renewDate: true, endDate: true, terminatedAt: true, archivedAt: true, cycle: true } },
+        contract: { select: RENEW_FACTS },
       },
     }),
   ])
@@ -1406,8 +1429,8 @@ export async function listPlanRenewals(ctx: Ctx, softwareId: string): Promise<Pl
     targets.map((t) => ({
       planId: t.planId,
       renewOn: renewOn(t.contract),
-      // 끝난 계약 · 일회성(13-151)의 갱신일은 뜻이 없다 — 갱신 목록과 같은 기준.
-      live: !t.contract.terminatedAt && !t.contract.archivedAt && renews(t.contract.cycle),
+      // 갱신 목록과 같은 기준(끝난 계약 · 일회성 · 갱신한 계약은 뺌)
+      live: awaitsRenewal(t.contract),
     })),
     (day) => daysBetween(today, day),
   )
@@ -1465,8 +1488,7 @@ export async function getTargetCosts(
     include: {
       contract: {
         select: {
-          id: true, cycle: true, renewDate: true, endDate: true,
-          terminatedAt: true, archivedAt: true,
+          id: true, ...RENEW_FACTS,
           accruals: { where: { period }, select: { amountKrw: true } },
           // 대상 수로 나눈다 — 나머지를 받는 첫 대상은 `contract_target.id` 오름차순의 첫째(05-questions U7-3 (가)).
           // 소프트웨어 · 플랜은 단가 플랜에 덮였는지 보려고 함께 읽는다(13-122)
@@ -1510,8 +1532,8 @@ export async function getTargetCosts(
       got.terminatedOn = cut
     }
 
-    // 끝난 계약 · 일회성(13-151)의 갱신일은 뜻이 없다.
-    if (!t.contract.terminatedAt && !t.contract.archivedAt && renews(t.contract.cycle)) {
+    // 갱신 목록과 같은 기준(끝난 계약 · 일회성 · 갱신한 계약은 뺌)
+    if (awaitsRenewal(t.contract)) {
       const on = renewOn(t.contract)
       if (got.renewOn === null || on < got.renewOn) {
         got.renewOn = on
@@ -2069,7 +2091,7 @@ export async function listSoftwareRenewals(
     where: { softwareId: { in: software.map((s) => s.id) } },
     select: {
       softwareId: true, planId: true,
-      contract: { select: { renewDate: true, endDate: true, terminatedAt: true, archivedAt: true, cycle: true } },
+      contract: { select: RENEW_FACTS },
     },
   })
   const today = kstToday()
@@ -2077,8 +2099,8 @@ export async function listSoftwareRenewals(
   const bySoftware = new Map<string, string | null>()
   for (const s of software) {
     const mine = targets.filter((t) => t.softwareId === s.id).map((t) => ({
-      // 일회성은 갱신이 없다(13-151)
-      planId: t.planId, renewOn: renewOn(t.contract), live: !t.contract.terminatedAt && !t.contract.archivedAt && renews(t.contract.cycle),
+      // 갱신 목록과 같은 기준(끝난 계약 · 일회성 · 갱신한 계약은 뺌)
+      planId: t.planId, renewOn: renewOn(t.contract), live: awaitsRenewal(t.contract),
     }))
     for (const r of pickPlanRenewals([...s.plans], mine, (day) => daysBetween(today, day))) byPlan.set(r.planId, r.renewOn)
     bySoftware.set(s.id, mine.filter((t) => t.live).map((t) => t.renewOn).sort()[0] ?? null)

@@ -552,10 +552,17 @@ describe('필터 버튼 — 갱신 임박 · 계약', () => {
 
   it('보관은 다른 버튼에 들지 않고, 해지는 진행 중이 아니며, 90일 안 갱신은 진행 중의 일부다', async () => {
     const { contractButtons } = await import('./rules')
-    expect(contractButtons({ archivedAt: '2026-01-01', terminatedAt: '2025-12-01', renewDays: null })).toEqual(['archived'])
-    expect(contractButtons({ archivedAt: null, terminatedAt: '2026-01-01', renewDays: null })).toEqual(['terminated'])
-    expect(contractButtons({ archivedAt: null, terminatedAt: null, renewDays: 30 })).toEqual(['live', 'renew'])
-    expect(contractButtons({ archivedAt: null, terminatedAt: null, renewDays: 200 })).toEqual(['live'])
+    expect(contractButtons({ archivedAt: '2026-01-01', terminatedAt: '2025-12-01', renewDays: null, renewed: false })).toEqual(['archived'])
+    expect(contractButtons({ archivedAt: null, terminatedAt: '2026-01-01', renewDays: null, renewed: false })).toEqual(['terminated'])
+    expect(contractButtons({ archivedAt: null, terminatedAt: null, renewDays: 30, renewed: false })).toEqual(['live', 'renew'])
+    expect(contractButtons({ archivedAt: null, terminatedAt: null, renewDays: 200, renewed: false })).toEqual(['live'])
+  })
+
+  it('뒤 계약이 있는 계약은 갱신을 처리한 것 — 진행 중이지만 90일 안 갱신에 들지 않는다(13-169 ②, 리뷰 R-73)', async () => {
+    const { contractButtons } = await import('./rules')
+    expect(contractButtons({ archivedAt: null, terminatedAt: null, renewDays: 30, renewed: true })).toEqual(['live'])
+    expect(contractButtons({ archivedAt: null, terminatedAt: null, renewDays: -10, renewed: true })).toEqual(['live'])
+    expect(contractButtons({ archivedAt: '2026-01-01', terminatedAt: null, renewDays: null, renewed: true })).toEqual(['archived'])
   })
 
   it('필터 · 카드 이름의 날 수는 갱신 임박 상수와 같다 — "90일 안 갱신" · "90일 안 계약 갱신" · "90일 안에 갱신"', async () => {
@@ -790,10 +797,15 @@ describe('소프트웨어 표지 — 이름 앞 두 글자(리뷰 R-65 자)', ()
 // ── 갱신 사슬 · 연도별 비용(03-decisions 13-166, 리뷰 R-72) ──
 describe('갱신 — 단추가 있는 계약 · 같은 대상 · 기간(R-72)', () => {
   it('일회성 · 해지한 계약은 갱신이 없다 — 보관은 막지 않는다', () => {
-    expect(renewable({ cycle: 'ANNUAL', terminatedAt: null })).toBe(true)
-    expect(renewable({ cycle: 'MONTHLY', terminatedAt: null })).toBe(true)
-    expect(renewable({ cycle: 'ONETIME', terminatedAt: null })).toBe(false)
-    expect(renewable({ cycle: 'ANNUAL', terminatedAt: '2026-06-30' })).toBe(false)
+    expect(renewable({ cycle: 'ANNUAL', terminatedAt: null, renewed: false })).toBe(true)
+    expect(renewable({ cycle: 'MONTHLY', terminatedAt: null, renewed: false })).toBe(true)
+    expect(renewable({ cycle: 'ONETIME', terminatedAt: null, renewed: false })).toBe(false)
+    expect(renewable({ cycle: 'ANNUAL', terminatedAt: '2026-06-30', renewed: false })).toBe(false)
+  })
+
+  it('뒤 계약이 이미 있으면 갱신이 없다 — 갱신을 처리한 계약(13-169 ②, 리뷰 R-73)', () => {
+    expect(renewable({ cycle: 'ANNUAL', terminatedAt: null, renewed: true })).toBe(false)
+    expect(renewable({ cycle: 'MONTHLY', terminatedAt: null, renewed: true })).toBe(false)
   })
 
   it('같은 대상 = 대상 줄이 하나 이상 같다, 소프트웨어는 플랜까지', () => {
