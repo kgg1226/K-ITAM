@@ -91,14 +91,15 @@ export async function createFeedback(
     return made
   })
 
-  // 커밋 뒤 — 알림이 실패해도 의견은 남는다. 본문은 종류 · 번호만(03-decisions 13-112)
+  // 커밋 뒤 — 알림이 실패해도 의견은 남는다. 본문은 종류 · 번호만(03-decisions 13-112). 조사는 번호가 아니라 고정된 말 "의견" 에
+  // 붙인다(13-171 ④ · 리뷰 R-82 나)
   const security = input.kind === 'SECURITY'
   await notify({
     kind: security ? 'FEEDBACK_SECURITY' : 'FEEDBACK_NEW',
     title: `${security ? '보안 의견' : '새 의견'} #${row.no} — ${ko.kind[input.kind]}`,
     body: security
-      ? `보안 의견 #${row.no} 이 들어왔습니다. 공개 이슈로 올리지 않습니다 — 의견함에서 확인하십시오.`
-      : `의견 #${row.no}(${ko.kind[input.kind]})이 들어왔습니다. 의견함에서 확인하십시오.`,
+      ? `보안 의견(#${row.no})이 들어왔습니다. 공개 이슈로 올리지 않습니다 — 의견함에서 확인하십시오.`
+      : `의견(#${row.no} · ${ko.kind[input.kind]})이 들어왔습니다. 의견함에서 확인하십시오.`,
     href: `/feedback?id=${row.id}`,
     targetId: row.id,
   })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   COLUMNS, DISPOSE_NOT_IMPORTED, applyValues, attrFormatLabel, buildTemplate, changeLines, columnOf, dayError, exampleAttrValue, isExampleRow, matchRow,
-  planTransition, readAttrValue, OLD_COLUMNS, readHeader, readOpStatus, readRow, templateFilename, type Header,
+  planTransition, readAttrValue, NO_CLASS, OLD_COLUMNS, readHeader, readOpStatus, readRow, showValue, templateFilename, type Header,
 } from './rules'
 
 const A = { id: 'a', assetNo: 'NB-1', serial: 'S-A' }
@@ -125,7 +125,7 @@ describe('머리글과 행', () => {
   it('한 파일에 예전 머리와 지금 머리가 함께 있으면 어느 값을 쓸지 몰라 막는다', () => {
     const r = readHeader(['자산번호', '무상 수리 만료', '보증 만료일'])
     expect(r).toHaveProperty('error')
-    expect((r as { error: string }).error).toContain('같은 칸(무상 수리 만료)')
+    expect((r as { error: string }).error).toBe('머리글에 같은 칸(무상 수리 만료)을 가리키는 열이 둘 있습니다 — "무상 수리 만료" · "보증 만료일". 하나만 남기십시오.')
     expect(readHeader(['자산번호', '내용연수 만료일', '내용연수 만료'])).toHaveProperty('error')
   })
 
@@ -160,14 +160,37 @@ describe('칸 비교', () => {
 
   // 리뷰 R-80 라 ① — 미리보기는 속성을 JSON 한 덩어리가 아니라 바뀐 열쇠마다 한 줄로 보인다
   it('바뀌는 칸 줄 — 속성은 바뀐 열쇠마다 한 줄(attrs.<열쇠>), 같은 열쇠 값은 줄이 없다', () => {
-    const show = (v: unknown) => (v === undefined || v === null ? '' : String(v))
+    const none = () => undefined
     const r = applyValues(cur, { model: 'X1' }, { cpu: 'i5', ram: '16GB' }, undefined)
-    expect(changeLines(cur, r.next, r.changed, show)).toEqual([
+    expect(changeLines(cur, r.next, r.changed, none)).toEqual([
       { field: 'attrs.ram', oldValue: '', newValue: '16GB' },
       { field: 'model', oldValue: 'T14', newValue: 'X1' },
     ])
     const s = applyValues(cur, {}, { cpu: 'i7' }, undefined)
-    expect(changeLines(cur, s.next, s.changed, show)).toEqual([{ field: 'attrs.cpu', oldValue: 'i5', newValue: 'i7' }])
+    expect(changeLines(cur, s.next, s.changed, none)).toEqual([{ field: 'attrs.cpu', oldValue: 'i5', newValue: 'i7' }])
+  })
+
+  // 리뷰 R-82 가 — 분류는 id 가 아니라 CSV 에 적는 분류 코드, 참/거짓은 "예" · "아니오"
+  it('바뀌는 칸 줄의 값 — 분류는 코드(없으면 "(빈 칸)"), 참/거짓은 예 · 아니오, 숫자 · 글자는 그대로', () => {
+    const codes = new Map([['cls-nb', 'HW-NB'], ['cls-mon', 'HW-MON']])
+    const code = (id: string) => codes.get(id)
+    const toNb = applyValues(cur, {}, {}, 'cls-nb')
+    expect(changeLines(cur, toNb.next, toNb.changed, code)).toEqual([{ field: 'classId', oldValue: '(빈 칸)', newValue: 'HW-NB' }])
+    const nb = { ...cur, classId: 'cls-nb', attrs: { mdm: false, inch: 14 } }
+    const r = applyValues(nb, {}, { mdm: true, inch: 16 }, 'cls-mon')
+    expect(changeLines(nb, r.next, r.changed, code)).toEqual([
+      { field: 'classId', oldValue: 'HW-NB', newValue: 'HW-MON' },
+      { field: 'attrs.mdm', oldValue: '아니오', newValue: '예' },
+      { field: 'attrs.inch', oldValue: '14', newValue: '16' },
+    ])
+    const off = applyValues({ ...nb, attrs: {} }, {}, { mdm: false }, undefined)
+    expect(changeLines({ ...nb, attrs: {} }, off.next, off.changed, code)).toEqual([{ field: 'attrs.mdm', oldValue: '', newValue: '아니오' }])
+  })
+
+  it('값 하나 — 빈 값은 빈 글자, 참/거짓은 예 · 아니오, 글자는 그대로, 그 밖은 JSON', () => {
+    expect([showValue(null), showValue(undefined), showValue(true), showValue(false)]).toEqual(['', '', '예', '아니오'])
+    expect([showValue('2026-12-01'), showValue(27), showValue(['a', 'b'])]).toEqual(['2026-12-01', '27', '["a","b"]'])
+    expect(NO_CLASS).toBe('(빈 칸)')
   })
 })
 

@@ -93,41 +93,42 @@ export function validateAttrValues(
   attrs: Record<string, unknown>,
 ): string[] {
   const errors: string[] = []
+  // 문장은 고정된 말 "속성" 과 라벨 뒤 쌍점으로 시작한다 — 라벨 바로 뒤에 받침 따라 바뀌는 조사를 붙이지 않는다(03-decisions 13-171 ④ · 리뷰 R-82 나)
   for (const d of defs) {
     // 공백만 있는 문자열은 빈 값으로 본다. 그대로 두면 필수 칸을 스페이스로 통과한다.
     const raw = attrs[d.key]
     const v = typeof raw === 'string' ? raw.trim() : raw
     const empty = v === undefined || v === null || v === ''
     if (empty) {
-      if (d.required) errors.push(`${d.label} 을(를) 입력해야 합니다.`)
+      if (d.required) errors.push(`속성 ${d.label}: 값을 입력해야 합니다.`)
       continue
     }
     switch (d.type) {
       case 'text':
-        if (typeof v !== 'string') errors.push(`${d.label} 은(는) 글자여야 합니다.`)
-        else if (v.length > 500) errors.push(`${d.label} 은(는) 500자를 넘을 수 없습니다.`)
+        if (typeof v !== 'string') errors.push(`속성 ${d.label}: 글자여야 합니다.`)
+        else if (v.length > 500) errors.push(`속성 ${d.label}: 500자를 넘을 수 없습니다.`)
         break
       case 'number':
         // Number.isNaN 만으로는 Infinity 가 통과한다. jsonb 에 무한대를 넣을 수 없다.
         if (typeof v !== 'number' || !Number.isFinite(v)) {
-          errors.push(`${d.label} 은(는) 유한한 숫자여야 합니다.`)
+          errors.push(`속성 ${d.label}: 유한한 숫자여야 합니다.`)
         }
         break
       case 'select':
         if (!d.options || d.options.length === 0) {
           // 값이 아니라 정의가 잘못된 경우다. 값 탓으로 돌리면 원인을 못 찾는다.
-          errors.push(`${d.label} 의 선택지가 비어 있습니다. 속성 정의를 고쳐야 합니다.`)
+          errors.push(`속성 ${d.label}: 선택지가 비어 있습니다. 속성 정의를 고쳐야 합니다.`)
         } else if (typeof v !== 'string' || !d.options.includes(v)) {
-          errors.push(`${d.label} 은(는) 목록에 있는 값이어야 합니다.`)
+          errors.push(`속성 ${d.label}: 목록에 있는 값이어야 합니다.`)
         }
         break
       case 'date':
         if (typeof v !== 'string' || !isRealDay(v)) {
-          errors.push(`${d.label} 은(는) YYYY-MM-DD 형식의 실제 날짜여야 합니다.`)
+          errors.push(`속성 ${d.label}: YYYY-MM-DD 형식의 실제 날짜여야 합니다.`)
         }
         break
       case 'boolean':
-        if (typeof v !== 'boolean') errors.push(`${d.label} 은(는) 예/아니오여야 합니다.`)
+        if (typeof v !== 'boolean') errors.push(`속성 ${d.label}: 예/아니오여야 합니다.`)
         break
     }
   }

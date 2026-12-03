@@ -230,6 +230,29 @@ describe('가져오는 칸과 빼는 칸', () => {
     ])
   })
 
+  it('미리보기의 분류는 id 가 아니라 CSV 에 적는 분류 코드, 참/거짓은 예 · 아니오다(리뷰 R-82 가)', async () => {
+    const nb = await createClass(admin, { parentId: null, name: '노트북', code: 'NB' })
+    const mon = await createClass(admin, { parentId: null, name: '모니터', code: 'MON' })
+    await createAttrDef(admin, { classId: nb.id, key: 'mdm', label: 'MDM 등록', type: 'boolean', required: false, options: null })
+    const reg = async (name: string, classId: string | null, attrs: Record<string, unknown>) => assetOf((await registerAsset(admin, {
+      name, serial: null, classId, attrs, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
+    })).id)
+    const moved = await reg('옮길 노트북', nb.id, { mdm: false })
+    const bare = await reg('분류 없는 자산', null, {})
+    const flag = await reg('MDM 노트북', nb.id, { mdm: false })
+    const p = await getImportPreview(admin, await upload([
+      '자산번호,분류,속성:mdm', `${moved.assetNo},MON,`, `${bare.assetNo},NB,`, `${flag.assetNo},,예`,
+    ]))
+    expect(p.rows.map((r) => [r.kind, r.changes])).toEqual([
+      ['UPDATE', [{ field: 'classId', oldValue: 'NB', newValue: 'MON' }]],
+      ['UPDATE', [{ field: 'classId', oldValue: '(빈 칸)', newValue: 'NB' }]],
+      ['UPDATE', [{ field: 'attrs.mdm', oldValue: '아니오', newValue: '예' }]],
+    ])
+    // id 는 미리보기 어디에도 없다 — 저장 값(적용)은 그대로 id 다
+    expect(JSON.stringify(p.rows)).not.toContain(nb.id)
+    expect(JSON.stringify(p.rows)).not.toContain(mon.id)
+  })
+
   it('오류 행은 적용하지 않는다 — 날짜·운영 상태·사용자·파일 안 겹침', async () => {
     const a = await pc('노트북', 'S-A')
     const id = await upload([
