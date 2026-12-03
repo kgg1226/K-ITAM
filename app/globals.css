@@ -444,11 +444,14 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .people__table th:nth-child(3) { width: 12%; }
 .people__table th:nth-child(4) { width: 8%; }
 .people__table th:nth-child(5) { width: 10%; }
-.people__table th:nth-child(6) { width: 12%; }
+.people__table th:nth-child(6) { width: 11%; }
 .people__table th:nth-child(7) { width: 7%; }
 /* 퇴사 처리에 들어가면 날짜 칸과 버튼 둘이 함께 들어온다.
    한 줄로 묶으면 칸을 넘쳐 눌리지 않으므로 여기만 줄바꿈을 허용한다. */
-.people__actions { text-align: right; width: 19%; white-space: normal; }
+.people__actions { text-align: right; width: 20%; white-space: normal; }
+/* 동작 칸은 말줄임하지 않는다 — 단추 줄이 칸 안쪽 끝을 조금이라도 넘으면 말줄임표 자리가 단추를 덮어 눌리지 않는다(리뷰 R-65 마).
+   단추 사이에는 줄을 바꿀 틈이 없어 넘친 단추가 다음 줄로 내려가지 않는다. 폭 20% 는 "퇴사 되돌리기 · 파기" 한 줄이 드는 폭이다 */
+.people__table td.people__actions { text-overflow: clip; }
 .people__actions .btn, .people__actions input { margin: 2px 0 2px 4px; }
 /* 파기 확인 — 되돌릴 수 없다는 한 줄(03-flows 18). */
 .people__warn { display: block; font-size: 12px; color: var(--red); margin: 2px 0; text-align: left; }
