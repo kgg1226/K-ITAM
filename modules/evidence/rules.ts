@@ -481,7 +481,7 @@ export function instantManifestText(input: {
     `만든 시각: ${kstStamp(input.generatedAt)} KST`,
     `대상: ${input.targets}`,
     ...(input.period ? [`기간: ${periodText(input.period)} (한국 날짜, 변경 이력 · 로그인 이력 · 비용에 적용)`] : []),
-    ...(input.changesFilter ? [`변경 이력 거르기: ${changesFilterText(input.changesFilter)}`] : []),
+    ...(input.changesFilter ? [`변경 이력 필터: ${changesFilterText(input.changesFilter)}`] : []),
     `개인정보 가림: ${input.masked ? '켬 — 이름은 가운데 글자, 로그인 아이디 · 이메일은 앞 3글자를 남기고 가렸다' : '끔'}`,
     ...(input.dropped.length > 0
       ? [`  변경 이력 — 가림으로 ${input.dropped.join(' · ')} 칸을 뺐다. 그 칸에는 이름 · 이메일이 정해진 자리 없이 들어 있다.`]

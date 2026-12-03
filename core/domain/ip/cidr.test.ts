@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inCidr, isAllowed, normalizeCidr } from './cidr'
+import { exactIpv4, inCidr, isAllowed, normalizeCidr } from './cidr'
 
 describe('CIDR 판정', () => {
   it('단일 주소', () => {
@@ -44,5 +44,23 @@ describe('허용 목록에 넣을 모양 — normalizeCidr', () => {
     expect(normalizeCidr('256.0.0.1')).toBeNull()
     expect(normalizeCidr('10.0.0.1/33')).toBeNull()
     expect(normalizeCidr('사무실')).toBeNull()
+  })
+})
+
+describe('IP 필터의 한 주소 — exactIpv4(03-decisions 13-163 · 리뷰 R-69)', () => {
+  it('점 넷 · 칸마다 0 ~ 255 인 주소는 그대로 받는다', () => {
+    for (const ip of ['198.51.100.7', '0.0.0.0', '255.255.255.255', '10.0.0.1']) expect(exactIpv4(ip)).toBe(ip)
+  })
+
+  it('대역 표기는 받지 않는다 — 한 주소만', () => {
+    expect(exactIpv4('198.51.100.0/24')).toBeNull()
+    expect(exactIpv4('198.51.100.7/32')).toBeNull()
+  })
+
+  it('잘못된 값은 받지 않는다 — 범위 밖 · 칸 수 · 앞 0 · 빈칸 · 빈 글자 · IPv6 · 글자', () => {
+    for (const bad of [
+      '256.1.1.1', '1.2.3', '1.2.3.4.5', '010.1.1.1', '1.2.3.04', ' 1.2.3.4', '1.2.3.4 ', '', '...', '1..2.3',
+      '::1', '2001:db8::1', 'abc', '1.2.3.x', '1.2.3.4\n', '１.2.3.4',
+    ]) expect(exactIpv4(bad), bad).toBeNull()
   })
 })
