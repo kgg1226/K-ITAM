@@ -56,6 +56,8 @@ describe('임직원 상세 — 보유 자산', () => {
     expect(panelsOf(asUser('u-user'), 'person.detail').map((p) => p.order)).toEqual([10, 20])
     // 두 조각은 탭이다(03-decisions 13-22) — 주소 ?tab= 의 열쇠
     expect(panelsOf(asUser('u-user'), 'person.detail').map((p) => [p.tab?.key, p.tab?.label])).toEqual([['assets', '보유 자산'], ['licenses', '계정 · 라이선스']])
-    expect(panelsOf(asUser('u-user'), 'job.detail').map((p) => p.order)).toEqual([10])
+    expect(panelsOf(asCtx('u-job', { job_grade: 1 }), 'job.detail').map((p) => p.order)).toEqual([10])
+    // 직무 화면이 `job_grade` 조회 뒤라 그 안의 조각도 따라 닫힌다(03-decisions 13-171 ①, 리뷰 R-75)
+    expect(panelsOf(asUser('u-user'), 'job.detail')).toEqual([])
   })
 })

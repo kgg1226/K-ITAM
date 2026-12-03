@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { canReadJobGrade } from '@/core/domain/auth/policy'
 import type { PanelProps } from '@/core/slots'
 import { getPersonLicenses } from '../service'
 import type { GrantBasis, PersonLicensesDto } from '../dto'
@@ -23,6 +24,7 @@ export default async function PersonLicenses({ ctx, locale, subjectId }: PanelPr
   const d = await getPersonLicenses(ctx, subjectId)
   if (d === null) return null
   const jobLink = d.job ? jobRoleHref(locale, d.job.id, 'job-defaults') : null
+  const canReadJob = canReadJobGrade(ctx)
 
   return (
     <div className="person-licenses">
@@ -38,8 +40,8 @@ export default async function PersonLicenses({ ctx, locale, subjectId }: PanelPr
             locale={locale}
             rows={d.rows.map((r) => ({
               ...r, basisLabel: basisLabel(r.basis, d.job),
-              // 부여 근거 직무 → 직무 화면(step-U 연결 이동 표) — 직무 이름이 보일 때만
-              basisHref: r.basis === 'JOB' && d.job?.name ? jobRoleHref(locale, d.job.id) : null,
+              // 부여 근거 직무 → 직무 화면(step-U 연결 이동 표) — 직무 이름이 보이고 직무 화면이 열릴 때만(`job_grade` 조회, 13-171 ①)
+              basisHref: r.basis === 'JOB' && d.job?.name && canReadJob ? jobRoleHref(locale, d.job.id) : null,
             }))}
           />
         )}

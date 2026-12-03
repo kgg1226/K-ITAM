@@ -3,7 +3,7 @@ import { personSubText } from '@/core/domain/person-sub'
 import type { Prisma } from '@prisma/client'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  canDeleteJobRole, canDeleteOrg, canManageDirectory, canManageJobGrade, canMarkPersonLeft, canReadDirectory, canSeeField,
+  canDeleteJobRole, canDeleteOrg, canManageDirectory, canManageJobGrade, canMarkPersonLeft, canReadDirectory, canReadJobGrade, canSeeField,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { LEAVE_BLOCKING_STATUSES } from '@/core/domain/asset/rules'
@@ -54,6 +54,14 @@ function requireDeleteOrg(ctx: Ctx) {
 /** 직무 지우기는 `job_grade` 삭제다(05-questions U3-9). */
 function requireDeleteJobRole(ctx: Ctx) {
   if (!canDeleteJobRole(ctx)) throw new Forbidden()
+}
+
+/**
+ * 직무 및 보안 등급 화면의 값(직무별 등급 · C · I · A 점수 · 물려받은 자산 수 · 기준 문구)은 `job_grade` 조회다(03-decisions
+ * 13-171 ①). 없으면 화면 · api 모두 없는 것과 같다 — 직무 이름만 쓰는 자리는 `listJobRoleOptions` 로 읽는다.
+ */
+function requireReadJobGrade(ctx: Ctx) {
+  if (!canReadJobGrade(ctx)) throw new NotFound()
 }
 
 /** 직무 · CIA 점수 편집은 `job_grade` 권한이다 — 임직원 · 조직 편집(`directory`)과 따로 준다(05-questions X-2). */
@@ -728,8 +736,18 @@ export async function deleteOrg(ctx: Ctx, id: string): Promise<void> {
 
 // ── 직무와 등급 ───────────────────────────────────────
 
-export async function listJobRoles(ctx: Ctx): Promise<JobRoleDto[]> {
+/**
+ * 직무 **이름만** — 임직원 등록 · 수정의 직무 고르기와 임직원 목록의 직무 필터(03-decisions 13-171 ①). 등급 · 점수를 싣지 않으므로
+ * 그 자리의 권한(`directory` 조회 — 전사 공개)을 따른다. 직무 칸이 보이는지는 부르는 쪽이 `person.job` 으로 가린다.
+ */
+export async function listJobRoleOptions(ctx: Ctx): Promise<{ id: string; name: string }[]> {
   requireRead(ctx)
+  return prisma.jobRole.findMany({ select: { id: true, name: true }, orderBy: [{ order: 'asc' }, { name: 'asc' }] })
+}
+
+/** 직무 및 보안 등급 화면의 표 — 등급 · 점수 · 물려받은 자산 수가 실린다. `job_grade` 조회(13-171 ①) */
+export async function listJobRoles(ctx: Ctx): Promise<JobRoleDto[]> {
+  requireReadJobGrade(ctx)
   const [rows, inherited] = await Promise.all([
     prisma.jobRole.findMany({
       // 인원은 퇴사 제외(03-decisions 13-53) — 조직 인원과 같은 기준, 누르면 간 임직원 목록(퇴사 제외)의 건수와 같다
@@ -783,7 +801,7 @@ export async function createJobRole(
 
 /** 등급을 바꾸기 전에 영향받는 자산 수를 보여준다 — docs/design/03-flows.md 1단계. */
 export async function getGradeImpact(ctx: Ctx, jobRoleId: string): Promise<GradeImpactDto> {
-  requireRead(ctx)
+  requireReadJobGrade(ctx)
   return { jobRoleId, affected: await countInheritedAssets(jobRoleId) }
 }
 
@@ -792,7 +810,7 @@ export async function getGradeImpact(ctx: Ctx, jobRoleId: string): Promise<Grade
  * 일괄 갱신이 중간에 멈췄을 때 남은 건을 보여주고 이어 갱신하는 데 쓴다.
  */
 export async function getPendingRegrade(ctx: Ctx, jobRoleId: string): Promise<GradeImpactDto> {
-  requireRead(ctx)
+  requireReadJobGrade(ctx)
   const role = await prisma.jobRole.findUnique({ where: { id: jobRoleId } })
   if (!role) throw new NotFound(jobRoleId)
   const cia = { c: role.ciaC as 1 | 2 | 3, i: role.ciaI as 1 | 2 | 3, a: role.ciaA as 1 | 2 | 3 }
@@ -969,9 +987,9 @@ export async function getPersonDetail(ctx: Ctx, personId: string): Promise<Perso
   }
 }
 
-/** 직무 화면 머리의 "보안 등급이란" 기준 문구(03-decisions 7-7). 비어 있으면 기본 문구다. 누구나 읽는다 */
+/** 직무 화면 머리의 "보안 등급이란" 기준 문구(03-decisions 7-7). 비어 있으면 기본 문구다. 직무 화면과 같이 `job_grade` 조회(13-171 ①) */
 export async function getCiaCriteria(ctx: Ctx): Promise<CriteriaDto> {
-  requireRead(ctx)
+  requireReadJobGrade(ctx)
   const raw = await readCiaCriteria()
   return { criteria: criteriaOf(raw), custom: raw !== null }
 }

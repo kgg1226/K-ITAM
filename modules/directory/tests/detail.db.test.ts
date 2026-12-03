@@ -4,10 +4,13 @@ import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Forbidden, Invalid, NotFound } from '@/core/domain/errors'
-import { createPerson, getCiaCriteria, getPersonDetail, updateCiaCriteria, updatePerson } from '../service'
+import {
+  createPerson, getCiaCriteria, getGradeImpact, getPendingRegrade, getPersonDetail, listJobRoleOptions, listJobRoles, updateCiaCriteria,
+  updatePerson,
+} from '../service'
 import { listJobAssignedSince, listPersonJobLabels } from '../reads'
 import { CRITERIA_MAX, DEFAULT_CRITERIA } from '../rules'
-import { OLD_ADMIN, asCtx, asUser, withVisibility } from '@/tests/ctx'
+import { ASSET_MANAGER, OLD_ADMIN, asCtx, asUser, withVisibility } from '@/tests/ctx'
 
 const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
 
@@ -52,7 +55,7 @@ describe('직무를 정한 시각 jobAssignedAt(02-data-model, 03-flows 21)', ()
 
 describe('CIA 점수 기준 문구(03-decisions 7-7)', () => {
   it('비어 있으면 기본 문구 · 고치기는 job_grade 수정 · 120자 넘으면 막는다', async () => {
-    expect(await getCiaCriteria(asUser('u-user'))).toEqual({ criteria: DEFAULT_CRITERIA, custom: false })
+    expect(await getCiaCriteria(admin)).toEqual({ criteria: DEFAULT_CRITERIA, custom: false })
     const edited = { ...DEFAULT_CRITERIA, a: { ...DEFAULT_CRITERIA.a, '3': '결제가 멈춤' } }
     await expect(updateCiaCriteria(asUser('u-user'), edited)).rejects.toBeInstanceOf(Forbidden)
     await expect(updateCiaCriteria(admin, { ...edited, c: { ...edited.c, meaning: 'ㄱ'.repeat(CRITERIA_MAX + 1) } }))
@@ -91,5 +94,38 @@ describe('임직원 상세 머리(05-questions U8-4 (가))', () => {
     const opened = withVisibility(asUser('u-user'), { 'person.job': { general: true, manager: false } })
     expect((await getPersonDetail(opened, p.id)).job).toMatchObject({ name: '디자이너' })
     await expect(getPersonDetail(admin, '00000000-0000-0000-0000-000000000000')).rejects.toBeInstanceOf(NotFound)
+  })
+})
+
+describe('직무 및 보안 등급은 job_grade 조회부터(03-decisions 13-171 ①, 리뷰 R-75)', () => {
+  it('권한 없는 일반 사용자 — 직무 목록 · 한 직무의 영향 · 남은 갱신 · 기준 문구 모두 없는 것과 같다(NotFound)', async () => {
+    const role = await prisma.jobRole.create({ data: { name: '개발자', ciaC: 3, ciaI: 2, ciaA: 2 } })
+    const user = asUser('u-user')
+    await expect(listJobRoles(user)).rejects.toBeInstanceOf(NotFound)
+    await expect(getGradeImpact(user, role.id)).rejects.toBeInstanceOf(NotFound)
+    await expect(getPendingRegrade(user, role.id)).rejects.toBeInstanceOf(NotFound)
+    await expect(getCiaCriteria(user)).rejects.toBeInstanceOf(NotFound)
+    // 임직원 · 조직 조회만 가진 사람도 같다 — 직무 화면은 `directory` 가 아니라 `job_grade` 를 본다
+    const dir = asCtx('u-dir', { directory: 3 })
+    await expect(listJobRoles(dir)).rejects.toBeInstanceOf(NotFound)
+    await expect(getCiaCriteria(dir)).rejects.toBeInstanceOf(NotFound)
+  })
+
+  it('자산 담당자 기본값(job_grade 삭제) · 조회만 준 사람은 그대로 읽는다', async () => {
+    const role = await prisma.jobRole.create({ data: { name: '개발자', ciaC: 3, ciaI: 2, ciaA: 2 } })
+    for (const ctx of [asCtx('u-mgr', ASSET_MANAGER), asCtx('u-read', { job_grade: 1 })]) {
+      const got = (await listJobRoles(ctx)).find((r) => r.id === role.id)!
+      expect(got.cia).toEqual({ c: 3, i: 2, a: 2 })
+      expect((await getGradeImpact(ctx, role.id)).affected).toBe(0)
+      expect((await getPendingRegrade(ctx, role.id)).jobRoleId).toBe(role.id)
+      expect((await getCiaCriteria(ctx)).custom).toBe(false)
+    }
+  })
+
+  it('직무 이름만 내는 목록은 그 자리 권한 그대로 — 일반 사용자도 읽고, 등급 · 점수 · 인원은 싣지 않는다', async () => {
+    const b = await prisma.jobRole.create({ data: { name: '디자이너', order: 2 } })
+    const a = await prisma.jobRole.create({ data: { name: '개발자', order: 1, ciaC: 3 } })
+    const got = await listJobRoleOptions(asUser('u-user'))
+    expect(got).toEqual([{ id: a.id, name: '개발자' }, { id: b.id, name: '디자이너' }])
   })
 })
