@@ -793,6 +793,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .soon-card {
   height: 100%; box-sizing: border-box; padding: 20px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);
   display: flex; flex-direction: column; gap: 12px;
+  /* 칸 폭은 화면이 아니라 카드 폭을 따른다 — 아래 @container soon */
+  container: soon / inline-size;
 }
 .soon-card h2 { margin: 0; font-size: 15px; font-weight: 650; color: var(--tx); }
 .soon-card__empty { margin: 0; font-size: 12.5px; color: var(--tx3); }
@@ -819,6 +821,13 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .soon-card__table td.dday { display: table-cell; font-size: 12.5px; line-height: inherit; font-weight: 600; }
 /* 남은 날은 자르지 않는다(리뷰 R-63 라) — "만료 30일 지남" 이 칸보다 길면 줄을 바꾼다 */
 .soon-card__table td.dday { white-space: normal; overflow: visible; }
+/* 좁은 카드(390px 화면 등) — 날짜 · 남은 날 칸과 여백을 줄여 대상 칸에 꼬리표("· 무상 수리")가 들어갈 폭을 남긴다(리뷰 R-63 라).
+   남은 날은 줄을 바꿀 수 있어 칸이 좁아도 잘리지 않는다 */
+@container soon (width < 26rem) {
+  .soon-card__table th, .soon-card__table td { padding-inline: 6px; }
+  .soon-card__table th:nth-child(2) { width: 80px; }
+  .soon-card__table th:last-child { width: 84px; }
+}
 .recent-list { list-style: none; margin: 0; padding: 0; }
 .recent-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--bd); font-size: 13px; }
 .recent-list li:last-child { border-bottom: 0; }
