@@ -5,6 +5,7 @@ import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { getImportPreview } from '../service'
+import { columnOf } from '../rules'
 import { ko } from '../locales/ko'
 import { ApplyBar } from './import-actions'
 import { ImportSteps } from './import-steps'
@@ -58,16 +59,17 @@ export default async function ImportPreviewPage(props: { params: Promise<{ local
                   <td className="num">{r.rowNo}</td>
                   <td><span className={`import__kind import__kind--${r.kind.toLowerCase()}`}>{ko.importKind[r.kind]}</span></td>
                   <td>
-                    <span className="mono">{r.assetNo ?? '—'}</span> {r.label}
+                    {/* 이름 칸이 빈 행은 이름 자리에 자산번호가 와 같은 번호가 두 번 보였다 — 같으면 한 번만(리뷰 R-80 라 ③) */}
+                    <span className="mono">{r.assetNo ?? '—'}</span>{r.label !== r.assetNo && ` ${r.label}`}
                     {r.action && <span className="tag">{r.action}</span>}
                     {r.changes.length > 0 && (
                       <ul className="import__changes">
-                        {r.changes.map((c) => <li key={c.field}><b>{c.field}</b> {c.oldValue || '(빈 칸)'} → {c.newValue}</li>)}
+                        {r.changes.map((c) => <li key={c.field}><b>{columnOf(c.field)}</b> {c.oldValue || '(빈 칸)'} → {c.newValue}</li>)}
                       </ul>
                     )}
                     {r.conflict && (
                       <p className="import__why">
-                        {ko.importMatch[r.conflict.matchType]} — {r.conflict.field}: 기존 {r.conflict.oldValue ?? '(빈 칸)'} · 새 값 {r.conflict.newValue}
+                        {ko.importMatch[r.conflict.matchType]} — {columnOf(r.conflict.field)}: 기존 {r.conflict.oldValue ?? '(빈 칸)'} · 새 값 {r.conflict.newValue}
                       </p>
                     )}
                     {r.errors.map((e) => <p key={e} className="import__why import__why--error">{e}</p>)}
@@ -85,7 +87,7 @@ export default async function ImportPreviewPage(props: { params: Promise<{ local
           <ul className="import__conflicts">
             {p.conflicts.map((c) => (
               <li key={`${c.rowNo}-${c.field}`}>
-                <span className="num">{c.rowNo}</span>{ko.importColRow} · {ko.importMatch[c.matchType]} — {c.field}: 기존 {c.oldValue ?? '(빈 칸)'} · 새 값 {c.newValue}
+                <span className="num">{c.rowNo}</span>{ko.importColRow} · {ko.importMatch[c.matchType]} — {columnOf(c.field)}: 기존 {c.oldValue ?? '(빈 칸)'} · 새 값 {c.newValue}
               </li>
             ))}
           </ul>
