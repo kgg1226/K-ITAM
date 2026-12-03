@@ -290,10 +290,6 @@ export async function regradeHolderRemaining(
   return { regraded: updated, skipped }
 }
 
-/**
- * 상태 변경. 퇴사는 시스템 운영자만 하고, 회수 접수하지 않은 자산(사용 중 · 수리 중)이 남아 있으면 막는다(03-decisions 13-155).
- * 퇴사로 바꿀 때 보유기간을 함께 정한다 — docs/screens.md.
- */
 /** 퇴사를 막는 자산 — 사용자의 자산 가운데 회수 접수하지 않은 것(03-decisions 13-155) */
 const LEAVE_BLOCKING_ASSETS = { opStatus: { in: [...LEAVE_BLOCKING_STATUSES] } } satisfies Prisma.AssetWhereInput
 
@@ -311,6 +307,10 @@ export async function countLeaveBlockingAssets(ctx: Ctx, personId: string): Prom
   return p._count.assets
 }
 
+/**
+ * 상태 변경. 퇴사는 시스템 운영자만 하고, 회수 접수하지 않은 자산(사용 중 · 수리 중)이 남아 있으면 막는다(03-decisions 13-155).
+ * 퇴사로 바꿀 때 보유기간을 함께 정한다 — docs/screens.md.
+ */
 export async function changePersonStatus(
   ctx: Ctx,
   input: { id: string; version: number; status: PersonStatus; retainUntil?: string },

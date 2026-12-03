@@ -1289,7 +1289,6 @@ export async function listClassAssets(ctx: Ctx, classId: string): Promise<ClassA
   }
 }
 
-/** 임직원 상세 탭 "보유 자산 n" 의 건수(03-decisions 13-22). 조각과 같은 판정 — 조각이 그려지지 않을 사람에게는 `null` */
 /**
  * 퇴사 정리 상자의 "회수할 자산"(조각 `person.leave`, screens "임직원 상세", 03-decisions 13-161 · 리뷰 R-68). 그 사람이 사용자인 자산 가운데
  * **퇴사를 막는 것**(사용 중 · 수리 중, 13-155)만 — 보유 자산 탭과 같은 조회 권한 · 정보 공개 범위(`asset.holder`)를 지난다. 줄의 "회수 접수" 는
@@ -1304,6 +1303,7 @@ export async function listLeaveAssets(ctx: Ctx, personId: string): Promise<Leave
   }))
 }
 
+/** 임직원 상세 탭 "보유 자산 n" 의 건수(03-decisions 13-22). 조각과 같은 판정 — 조각이 그려지지 않을 사람에게는 `null` */
 export async function countPersonAssets(ctx: Ctx, personId: string): Promise<number | null> {
   const shown = await visiblePersonAssets(ctx, personId)
   return shown === null ? null : shown.length

@@ -374,7 +374,7 @@ id, name, vendor, type(saas / internal / package), note?, **managerId?**, **mana
 
 | 칸 | 뜻 |
 |---|---|
-| `managerId` | person. **관리 책임자**(2026-11-23, U-9). 그 소프트웨어의 할당·해제와 요청 처리를 한다(07-permissions). 바꾸면 `change_log` 에 남는다. 맡은 사람이 퇴사해도 **비우지 않는다** — 회수 대기에 `MANAGER_LEFT`(관리 책임자를 새로 지정)로 올라온다(03-flows 10) |
+| `managerId` | person. **관리 책임자**(2026-11-23, U-9). 그 소프트웨어의 할당·해제와 요청 처리를 한다(07-permissions). 바꾸면 `change_log` 에 남는다. 맡은 사람이 퇴사해도 **비우지 않는다** — 소프트웨어 목록 '관리 책임자 재지정 필요' 에 나온다(U5-7 · 13-167) |
 | `managerPendingId` | person. 이관을 기다리는 관리 책임자(2026-11-24, 03-decisions 8-3). 자산의 같은 칸과 같다 |
 | `companyWide` | **전사 공통** 표시. 켜면 직무와 상관없이 모든 재직자의 기본 라이선스로 본다(임직원 상세의 "부여 근거 · 전사 공통"). 기본 `false` |
 

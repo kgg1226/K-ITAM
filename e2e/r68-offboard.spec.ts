@@ -7,7 +7,7 @@ import { ADMIN, ensureAdminPerson, watchErrors } from './helpers'
  *
  * 사용 중 자산 하나 · 계정 하나 · 관리 책임자인 소프트웨어 하나인 사람을 만든다 → 임직원 상세 `?do=leave` 에 상자 세 묶음,
  * "퇴사 확정" 은 꺼져 있고 까닭 한 줄 → "회수 접수" → 켜짐 → 퇴사 → 남은 계정은 계정 관리 "확인 필요", 맡은 소프트웨어는
- * 소프트웨어 목록 "관리 책임자 재지정 필요"(05-questions U5-7 (나) — 지금 올라가는 곳)에 있다.
+ * 소프트웨어 목록 "관리 책임자 재지정 필요"(05-questions U5-7 (나) · 03-decisions 13-167)에 있다.
  *
  * 관리 책임자는 지정만으로는 맡지 않는다 — 받는 사람이 이관 확인해야 한다(03-flows 21). 그래서 그 사람에게 권한 부여로 로그인 계정을
  * 만들고(임시 비밀번호는 api 응답에서 받아 이 시험 안에서만 쓰고 남기지 않는다 — list-boxes.spec 과 같은 길) 그 계정으로 확인한다.
@@ -93,7 +93,7 @@ test('퇴사 정리 상자 — 세 묶음, 자산을 회수 접수해야 "퇴사
   await expect(handovers.locator('.offboard__count')).toHaveText('1')
   await expect(handovers.getByRole('link', { name: swManaged })).toHaveAttribute('href', `/ko/software/${managed.id}`)
   await expect(handovers.getByRole('listitem')).toContainText('관리 책임자')
-  await expect(box).toContainText("남은 계정 · 맡은 것은 퇴사 뒤 계정 관리 '확인 필요' 에 올라갑니다.")
+  await expect(box).toContainText("남은 계정 · 맡은 공용계정은 퇴사 뒤 계정 관리 '확인 필요' 에, 맡은 소프트웨어는 소프트웨어 목록 '관리 책임자 재지정 필요' 에 올라갑니다.")
 
   // ── 자산이 남아 있으면 "퇴사 확정" 이 꺼져 있고, 까닭이 단추에 이어져 있다(초점은 받는다) ──
   const leave = page.getByRole('region', { name: '퇴사 처리' })
