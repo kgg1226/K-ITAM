@@ -674,7 +674,7 @@ export async function updateAsset(
       // ── 자산번호 ──
       const typedChange = typedNo !== undefined && typedNo !== before.assetNo
       if (input.reissueAssetNo) {
-        if (typedChange) throw new Invalid('자산번호를 직접 고쳤으면 새 번호를 함께 받을 수 없습니다. 둘 중 하나만 고르세요.')
+        if (typedChange) throw new Invalid('자산번호를 직접 고쳤으면 새 번호를 함께 받을 수 없습니다. 둘 중 하나만 고르십시오.')
         if (input.classId === before.classId) throw new Invalid('새 번호는 분류를 바꿀 때만 받을 수 있습니다.')
       }
       let nextNo = before.assetNo
@@ -727,7 +727,7 @@ export async function updateAsset(
   } catch (e) {
     // 미리 찾은 뒤 저장하기 전에 남이 같은 번호를 썼다 — 유일 제약이 막는다.
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
-      throw new Conflict('같은 자산번호나 시리얼을 다른 자산이 먼저 썼습니다. 새로 불러온 뒤 다시 저장하세요.')
+      throw new Conflict('같은 자산번호나 시리얼을 다른 자산이 먼저 썼습니다. 새로 불러온 뒤 다시 저장하십시오.')
     }
     throw e
   }

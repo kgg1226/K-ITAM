@@ -7,7 +7,7 @@ export const ko = {
 
   listTitle: '자산',
   listHelp: '하드웨어와 정보 자산의 목록을 조회하고 관리합니다.',
-  listEmpty: '등록된 자산이 없습니다. [자산 등록] 으로 시작하세요.',
+  listEmpty: '등록된 자산이 없습니다. [자산 등록] 으로 시작하십시오.',
   colNo: '자산번호',
   colOpStatus: '운영 상태',
   colTags: '꼬리표',
@@ -146,7 +146,7 @@ export const ko = {
   cardHardwareNone: '보유한 자산 없음',
   noClassName: '분류 없음',
   // 대시보드에는 등록 단추가 없다 — 자산 화면을 가리킨다(03-decisions 13-58, 리뷰 R-41)
-  dashEmpty: '아직 자산이 없습니다. 자산 화면의 [자산 등록] 으로 시작하세요.',
+  dashEmpty: '아직 자산이 없습니다. 자산 화면의 [자산 등록] 으로 시작하십시오.',
 
   addAsset: '자산 등록',
   back: '목록으로',
@@ -167,7 +167,7 @@ export const ko = {
   attachFailed: '처리하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
 
   // 초기화 필요 알림 (03-flows 6 · 05-operations) — 알림 본문으로 그대로 남는다
-  wipeRemindTitle: (n: number) => `초기화 필요 자산 ${n}대를 확인하세요`,
+  wipeRemindTitle: (n: number) => `초기화 필요 자산 ${n}대를 확인하십시오`,
   wipeRemindHead: (on: string) => `${on} 기준으로 회수한 뒤 초기화를 기다리는 자산입니다. 초기화를 마치면 자산 화면에서 "초기화 완료" 를 누르십시오.`,
   wipeRemindMore: (n: number) => `… 외 ${n}대`,
   // 임직원 상세의 보유 자산 조각(screens.md "임직원 상세", 단계 U-8)

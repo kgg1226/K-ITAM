@@ -103,7 +103,7 @@ export function repairIn(asset: Asset): Asset {
 export function repairOut(asset: Asset, to: 'IN_USE' | 'WIPE_REQUIRED'): Asset {
   assertAction(asset, 'REPAIR_OUT', to)
   if (to === 'IN_USE' && !asset.holderId) {
-    throw new Conflict('사용자가 없어 사용 중으로 돌릴 수 없습니다. 회수 절차를 타세요.')
+    throw new Conflict('사용자가 없어 사용 중으로 돌릴 수 없습니다. 회수 절차를 타십시오.')
   }
   return { ...asset, opStatus: to }
 }

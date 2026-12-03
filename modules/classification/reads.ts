@@ -52,7 +52,7 @@ export async function assertLeafClass(ctx: Ctx, classId: string): Promise<void> 
   })
   if (!row) throw new NotFound(classId)
   if (row._count.children > 0) {
-    throw new Invalid(`${row.name} 은 하위 분류가 있어 자산에 붙일 수 없습니다. 말단 분류를 고르세요.`)
+    throw new Invalid(`${row.name} 은 하위 분류가 있어 자산에 붙일 수 없습니다. 말단 분류를 고르십시오.`)
   }
 }
 

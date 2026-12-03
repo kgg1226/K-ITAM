@@ -74,9 +74,9 @@ export const ko = {
     { title: '2 속성 추가', body: '해당 분류에만 필요한 입력 항목을 추가합니다. (예: 메모리, MDM 등록)' },
     { title: '3 등록 화면 확인', body: '추가한 항목이 자산 등록 화면에 표시되는지 자산 등록 화면에서 확인합니다.' },
   ],
-  attrEmpty: '이 분류에는 속성이 없습니다. 아래에서 첫 속성을 추가하세요.',
-  attrPickClass: '분류를 먼저 고르세요.',
-  attrClassGone: '고른 분류가 없습니다. 지워졌을 수 있습니다. 다시 고르세요.',
+  attrEmpty: '이 분류에는 속성이 없습니다. 아래에서 첫 속성을 추가하십시오.',
+  attrPickClass: '분류를 먼저 고르십시오.',
+  attrClassGone: '고른 분류가 없습니다. 지워졌을 수 있습니다. 다시 고르십시오.',
   /** 머리 주 단추 · 추가 칸(13-119, 리뷰 R-47) — 예전에는 표 아래 늘 펼쳐진 폼, 분류 고르기는 "불러오기" 단추였다 */
   attrAdd: '속성 추가',
   attrAddClose: '속성 추가 닫기',
@@ -111,7 +111,7 @@ export const ko = {
   attrTplPicked: (n: number) => `${n}개 선택`,
   attrTplCancel: '취소',
   attrTplAdd: (n: number) => `선택한 ${n}개 추가`,
-  attrEmptyTemplate: '이 분류에는 속성이 없습니다. 기본 속성 템플릿에서 가져오거나 아래에서 첫 속성을 추가하세요.',
+  attrEmptyTemplate: '이 분류에는 속성이 없습니다. 기본 속성 템플릿에서 가져오거나 아래에서 첫 속성을 추가하십시오.',
 
   // 속성 수정 칸(03-decisions 13-60 · 13-69 · 13-95, 리뷰 R-43, 기준 그림 U5). 막는 문구는 서버(service)와 칸이 같은 함수를 쓴다.
   attrEdit: '수정',

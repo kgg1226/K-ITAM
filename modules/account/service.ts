@@ -10,6 +10,7 @@ import { kstDayOf, kstToday } from '@/core/domain/day'
 import { PRICE_BASIS_DEFAULT, isPriceBasisMonths } from '@/core/domain/plan-price'
 import { readJobDefaultRequestsFrom, saveJobDefaultRequests } from '@/core/app/settings/module-setting'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
+import { common } from '@/core/locales/ko'
 import { listOwnChanges, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { notify, resolveNotices } from '@/core/app/notify'
 import {
@@ -485,7 +486,7 @@ export async function updateSoftware(
           version: { increment: 1 },
         },
       })
-      if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+      if (count === 0) throw new Conflict(common.stale)
 
       const after = await tx.software.findUnique({ where: { id: input.id } })
       await writeChangeLog(tx, ctx, {
@@ -698,7 +699,7 @@ export async function updatePlan(
           version: { increment: 1 },
         },
       })
-      if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+      if (count === 0) throw new Conflict(common.stale)
 
       const after = await tx.licensePlan.findUnique({ where: { id: input.id } })
       // 상한 · 단가가 바뀌었을 수 있다 — 이 달 줄을 지금 값으로(13-121 ①)
@@ -737,7 +738,7 @@ export async function deletePlan(ctx: Ctx, id: string): Promise<void> {
       await tx.licensePlan.delete({ where: { id } })
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2003') {
-        throw new Conflict('이 플랜만 덮는 계약이 있어 지울 수 없습니다. 계약에서 플랜을 먼저 빼세요.')
+        throw new Conflict('이 플랜만 덮는 계약이 있어 지울 수 없습니다. 계약에서 플랜을 먼저 빼십시오.')
       }
       throw e
     }
@@ -1390,7 +1391,7 @@ export async function updateAccount(ctx: Ctx, input: AccountPatch): Promise<Assi
           version: { increment: 1 },
         },
       })
-      if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+      if (count === 0) throw new Conflict(common.stale)
 
       const after = await tx.softwareAccount.findUnique({ where: { id: input.id } })
       // 플랜 · 좌석 · 상태가 바뀌면 옮기기 전 · 뒤 플랜의 이 달 줄을 지금 값으로(13-121 ①)
@@ -1447,7 +1448,7 @@ async function releaseAccountTx(
       where: { id: input.id, version: input.version },
       data: { status: 'RELEASED', version: { increment: 1 } },
     })
-    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+    if (count === 0) throw new Conflict(common.stale)
 
     // 좌석이 줄었다 — 그 플랜의 이 달 줄을 지금 값으로(13-121 ①)
     await recordPlanMonths(tx, [before.planId])

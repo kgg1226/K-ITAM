@@ -135,13 +135,13 @@ async function resolveFx(
     // 초기 작업에서 늘 걸리므로, 수집기 문제처럼 읽히지 않게 날짜를 함께 적는다.
     throw new Invalid(
       `${showDate(baseDay)} 이전의 ${input.currency} 고시 환율이 없습니다. ` +
-        '자동 적용을 끄고 당시 적용 환율을 직접 적어 주세요.',
+        '자동 적용을 끄고 당시 적용 환율을 직접 적으십시오.',
     )
   }
   if (found.ageDays > FX_MAX_AGE_DAYS) {
     throw new Invalid(
       `가장 최근 ${input.currency} 고시가 ${showDate(found.on)} 자로 ${found.ageDays}일 지났습니다. ` +
-        '자동 적용을 끄고 직접 적어 주세요.',
+        '자동 적용을 끄고 직접 적으십시오.',
     )
   }
   return { fxRate: found.rate, fxSource: `${found.source} ${found.on}` }
@@ -413,7 +413,7 @@ function assertContract(input: {
    * 저장한 사람이 알 수 없다. 화면에서도 체크를 끄면 환율 칸이 열린다.
    */
   if (input.fxAuto && input.fxRate) {
-    throw new Invalid('환율 자동 적용을 켜 두면 환율을 직접 적을 수 없습니다. 체크를 끄고 적어 주세요.')
+    throw new Invalid('환율 자동 적용을 켜 두면 환율을 직접 적을 수 없습니다. 체크를 끄고 적으십시오.')
   }
 
   // 환율과 통화는 짝이다. 한쪽만 채워 저장하면 월 환산이 틀린 채 남는다 — 4-C 리뷰 치명 1.
@@ -507,7 +507,7 @@ export async function updateContract(
     // 이력에 넣는 before 에는 조인 결과를 섞지 않는다. 대상은 따로 읽는다.
     const before = await tx.contract.findUnique({ where: { id: input.id } })
     if (!before) throw new NotFound(input.id)
-    if (before.archivedAt) throw new Conflict('보관된 계약은 고칠 수 없습니다. 보관을 해제하세요.')
+    if (before.archivedAt) throw new Conflict('보관된 계약은 고칠 수 없습니다. 보관을 해제하십시오.')
 
     /**
      * 원화 계약은 `fxAuto` 가 늘 꺼져 있다(DB CHECK). 그래서 원화에서 외화로 바꿀 때
@@ -582,7 +582,7 @@ export async function updateContract(
         version: { increment: 1 },
       },
     })
-    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+    if (count === 0) throw new Conflict(ko.stale)
 
     // 대상을 보냈으면 통째로 바꾼다. 보내지 않으면 그대로 둔다.
     if (input.assetIds !== undefined || input.softwareIds !== undefined) {
@@ -630,7 +630,7 @@ export async function terminateContract(
   return prisma.$transaction(async (tx) => {
     const before = await tx.contract.findUnique({ where: { id: input.id } })
     if (!before) throw new NotFound(input.id)
-    if (before.archivedAt) throw new Conflict('보관된 계약은 해지할 수 없습니다. 보관을 해제하세요.')
+    if (before.archivedAt) throw new Conflict('보관된 계약은 해지할 수 없습니다. 보관을 해제하십시오.')
     if (before.terminatedAt) throw new Conflict('이미 해지된 계약입니다.')
     if (input.on < dayOf(before.startDate)!) {
       throw new Invalid('해지일이 계약 시작일보다 이릅니다.')
@@ -640,7 +640,7 @@ export async function terminateContract(
       where: { id: input.id, version: input.version },
       data: { terminatedAt: dayToDate(input.on), version: { increment: 1 } },
     })
-    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+    if (count === 0) throw new Conflict(ko.stale)
 
     await rebuildAccruals(tx, input.id)
 
@@ -682,7 +682,7 @@ export async function archiveContract(
       where: { id: input.id, version: input.version },
       data: { archivedAt: input.archived ? new Date() : null, version: { increment: 1 } },
     })
-    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+    if (count === 0) throw new Conflict(ko.stale)
 
     await writeChangeLog(tx, ctx, {
       entity: 'contract', entityId: input.id, type: 'CONTRACT_ARCHIVE',
@@ -704,7 +704,7 @@ export async function deleteContract(ctx: Ctx, id: string): Promise<void> {
 
     const payments = await tx.payment.count({ where: { contractId: id } })
     if (payments > 0) {
-      throw new Conflict(`결제 기록이 ${payments}건 있어 지울 수 없습니다. 해지 처리를 쓰세요.`)
+      throw new Conflict(`결제 기록이 ${payments}건 있어 지울 수 없습니다. 해지 처리를 쓰십시오.`)
     }
     const attachments = await tx.attachment.count({ where: { contractId: id } })
     if (attachments > 0) throw new Conflict(`첨부자료가 ${attachments}건 있어 지울 수 없습니다.`)
@@ -857,7 +857,7 @@ export async function createPayment(ctx: Ctx, input: PaymentInput): Promise<{ id
       })
       if (!hit) throw new Invalid(`${showDate(input.period)} 은 이 계약의 기간이 아닙니다.`)
       if (hit.paymentId !== null) {
-        throw new Conflict(`${showDate(input.period)} 에는 이미 결제가 매여 있습니다. 그 결제를 고치세요.`)
+        throw new Conflict(`${showDate(input.period)} 에는 이미 결제가 매여 있습니다. 그 결제를 고치십시오.`)
       }
       await tx.costAccrual.update({
         where: { id: hit.id },

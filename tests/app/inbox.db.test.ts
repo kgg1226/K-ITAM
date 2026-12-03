@@ -270,7 +270,7 @@ describe('Slack — 종류 · 건수 · 알림함 주소만(5-2)', () => {
     const sent: string[] = []
     const r = await flushNotifications(new Date(Date.now() + 1_000), async (text) => { sent.push(text) })
     expect(r.sent).toBe(3)
-    expect(sent).toEqual([`[K-ITAM] 분실 신고 2건 — 알림함에서 확인하세요: ${inboxUrl()}`])
+    expect(sent).toEqual([`[K-ITAM] 분실 신고 2건 — 알림함에서 확인하십시오: ${inboxUrl()}`])
     // 자산 이름 · IP · 사람 이름이 하나도 가지 않는다
     for (const secret of ['맥북', 'A-0007', '203.0.113.7', '택시', '홍길동']) {
       expect(sent.join('\n'), secret).not.toContain(secret)

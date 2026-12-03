@@ -155,7 +155,7 @@ export const ko = {
   reclaimedMany: (n: number) => `${n}건을 회수 완료했습니다.`,
   // 계정 관리 머리 "계정 할당" 칸(13-47) — 소프트웨어 → 플랜 → 사용자
   assignNewClose: '할당 칸 닫기',
-  pickSoftwareFirst: '소프트웨어를 고르세요',
+  pickSoftwareFirst: '소프트웨어를 고르십시오',
   assignNewHelp: '소프트웨어를 고르면 플랜과 사용자를 고르는 칸이 열립니다.',
   pickOwner: '책임자 지정',
   personLeftMark: '(퇴사)',

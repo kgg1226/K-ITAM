@@ -6,6 +6,7 @@ import type {
 import type { IncidentStatus, OpStatus } from '@/core/domain/asset/types'
 import type { NotifyTaskKind } from '@/core/domain/notify/kinds'
 import { Conflict } from '@/core/domain/errors'
+import { common } from '@/core/locales/ko'
 import { issueAssetNo } from '@/core/app/asset/asset-no'
 import { resolveNotices } from '@/core/app/notify'
 import { dayOf, dayToDate } from '@/core/domain/day'
@@ -106,7 +107,7 @@ class PrismaAssetRepo implements AssetRepo {
       },
     })
     if (n.count === 0) {
-      throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하세요.')
+      throw new Conflict(common.stale)
     }
   }
 }
