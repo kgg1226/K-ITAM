@@ -1081,6 +1081,12 @@ export async function countWipeRequired(ctx: Ctx, now = new Date()): Promise<{ t
 /** 한 파일 10MB(03-flows 16). nginx 의 client_max_body_size 도 여기에 맞춘다(05-operations). */
 export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024
 
+/**
+ * 첨부 요청 본문 상한 — 파일 10MB 에 양식 머리를 더한 11MB(03-decisions 13-176 ①). nginx 의 `client_max_body_size 11m`
+ * (05-operations) · `next.config.ts` 의 `proxyClientMaxBodySize` 와 같은 값이다. 셋이 같은지는 첨부 api 의 시험이 본다.
+ */
+export const ATTACHMENT_BODY_MAX_BYTES = 11 * 1024 * 1024
+
 export type AttachmentTarget = { assetId: string; contractId?: undefined } | { contractId: string; assetId?: undefined }
 
 const targetOf = (t: AttachmentTarget) => ({ assetId: t.assetId ?? null, contractId: t.contractId ?? null })

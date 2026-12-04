@@ -11,6 +11,13 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.join(__dirname),
   },
+
+  experimental: {
+    // 첨부 본문 상한(03-flows 16 · 03-decisions 13-176 ①). proxy.ts 가 /api 를 지나며 본문을 이 크기까지만 담는다 —
+    // 기본값 10MB 면 양식 머리 때문에 상한과 같은 10MB 파일도 잘린다. 값은 nginx 의 `client_max_body_size 11m`
+    // (deploy/nginx · 05-operations)과 같다. 첨부 api 의 ATTACHMENT_BODY_MAX_BYTES 도 같은 값이다(그 시험이 셋을 맞춰 본다).
+    proxyClientMaxBodySize: 11 * 1024 * 1024,
+  },
 }
 
 export default nextConfig
