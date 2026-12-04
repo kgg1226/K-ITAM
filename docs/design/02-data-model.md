@@ -461,7 +461,7 @@ jobRoleId, softwareId, planId?, createdAt. 기본 키 (jobRoleId, softwareId).
 
 직무마다 기본으로 주는 라이선스다. **`account` 의 표다** — 소프트웨어·플랜을 가리키므로 층 1 이 갖는다. `directory`(층 0)의 `job_role` 을 가리키는 것은 아래 층을 보는 것이라 괜찮다.
 
-- `(planId, softwareId)` 는 `license_plan(id, softwareId)` 를 가리키는 복합 외래 키다(`software_account` 와 같다). 플랜을 비우면 그 소프트웨어의 첫 플랜을 고르게 둔다.
+- `(planId, softwareId)` 는 `license_plan(id, softwareId)` 를 가리키는 복합 외래 키다(`software_account` 와 같다). 플랜을 비우면 그 소프트웨어의 첫 플랜을 고르게 둔다. "첫 플랜" 은 `order` 오름 → `createdAt` → id 순이다(2026-12-04, 13-176 ② — 플랜을 더해도 기본으로 붙는 플랜이 바뀌지 않게).
 - 직무를 지우면 함께 지운다(`ON DELETE CASCADE`). 소프트웨어를 지우려면 이 줄부터 빼야 한다(Restrict).
 - **자동으로 할당하지 않고 할당 요청을 만든다**(2026-11-24, 03-decisions 7-9 — 3안). 입사하거나 직무가 바뀐 사람에게 이 줄마다 `account_request`(`JOB_DEFAULT`)가 생긴다(03-flows 21). 임직원 상세의 라이선스 부여 묶음도 이 줄로 미리 골라 둔다.
 
