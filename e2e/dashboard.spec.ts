@@ -164,32 +164,66 @@ test('IP 제한 안내 — 대시보드에만 띠, "표시하지 않기" 로 닫
   await expect(page.locator('.ip-notice')).toBeVisible()
 })
 
+/**
+ * 곧 만료 시험이 만드는 자산의 이름 머리와 무상 수리 만료일. 곧 만료는 가까운 순 다섯 줄이고 같은 날이면 "자산번호 이름" 순이다
+ * (`listDueSoon`). 앞선 실행이 남긴 같은 날의 자산이 다섯 대가 되면 새 자산(자산번호가 가장 큼)이 여섯째로 밀려 보이지 않는다
+ * (2026-12-03 e2e DB 에 여섯 대). 그래서 이 시험의 자산은 끝에 폐기하고, 시작할 때 앞선 실행이 남긴 것(중간에 멈춘 실행 · 이 정리가
+ * 없던 때의 실행)도 이 머리로 찾아 폐기한다. 자산을 지우는 api 는 없고(자산번호 영구결번, R-35), 폐기한 자산은 곧 만료에서 빠진다
+ * (`listWarrantyDue` 가 폐기를 거른다).
+ */
+const SOON_NAME = 'E2E 곧 만료 이름이 아주 긴 개발용 노트북'
+const SOON_WARRANTY = '1990-01-01'
+
+/** 폐기 확인(R-35)을 api 로 보낸다 — 시리얼이 없는 자산은 자산번호만 대조한다. 응답 상태를 돌려준다 */
+async function dispose(page: Page, id: string, assetNo: string): Promise<number> {
+  const res = await page.request.post(`/api/lifecycle/assets/${id}/action`, {
+    data: { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: null, reason: 'e2e 정리 — 곧 만료 시험' },
+  })
+  return res.status()
+}
+
 test('곧 만료 — 이름만 말줄임하고 꼬리표 · 남은 날은 390px 에서도 보인다, 이름의 전체 글은 title(리뷰 R-63 라)', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
-  const name = `E2E 곧 만료 이름이 아주 긴 개발용 노트북 ${tag}`
-  // 아주 오래전에 끝난 무상 수리 — 지난 것이 맨 위라 다섯 줄 안에 든다
-  const res = await page.request.post('/api/lifecycle/assets', { data: { name, classId: null, ...blank, warrantyUntil: '1990-01-01' } })
-  expect(res.status()).toBe(201)
-  for (const width of [1280, 390]) {
-    await page.setViewportSize({ width, height: 900 })
-    await page.goto('/ko')
-    const row = page.getByRole('region', { name: '곧 만료' }).locator('tbody tr').filter({ hasText: tag })
-    await expect(row).toHaveCount(1)
-    const link = row.locator('.soon-card__name')
-    await expect(link).toHaveAttribute('title', new RegExp(`${name}$`))
-    // 꼬리표는 칸 안에 다 보인다 — 칸의 오른쪽 끝을 넘지 않는다
-    const kind = row.locator('.soon-card__kind')
-    await expect(kind).toHaveText('· 무상 수리')
-    const cell = (await row.locator('td').first().boundingBox())!
-    const kb = (await kind.boundingBox())!
-    expect(kb.x + kb.width).toBeLessThanOrEqual(cell.x + cell.width + 0.5)
-    expect(kb.width).toBeGreaterThan(20)
-    // 날짜(yyyy/mm/dd)도 좁은 카드에서 잘리지 않는다 — 좁은 카드는 날짜 · 남은 날 칸을 줄인다(@container soon)
-    expect(await row.locator('td').nth(1).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
-    // 남은 날은 자르지 않는다
-    const days = row.locator('td').last()
-    await expect(days).toHaveText(/^만료 [\d,]+일 지남$/)
-    expect(await days.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  // 앞선 실행이 남긴 이 시험의 자산 — 이름 머리와 날짜가 같고 아직 폐기하지 않은 것만 폐기한다
+  const left = await page.request.get('/api/lifecycle/assets', { params: { q: SOON_NAME } })
+  expect(left.status()).toBe(200)
+  type Row = { id: string; assetNo: string; name: string; opStatus: string; warrantyUntil: string | null }
+  for (const a of (await left.json()) as Row[]) {
+    if (!a.name.startsWith(`${SOON_NAME} `) || a.warrantyUntil !== SOON_WARRANTY || a.opStatus === 'DISPOSED') continue
+    expect(await dispose(page, a.id, a.assetNo), `앞선 실행이 남긴 ${a.assetNo} 폐기`).toBe(204)
   }
-  expect(await overflowsX(page)).toBe(false)
+
+  const tag = String(Date.now()).slice(-6)
+  const name = `${SOON_NAME} ${tag}`
+  // 아주 오래전에 끝난 무상 수리 — 지난 것이 맨 위라 다섯 줄 안에 든다
+  const res = await page.request.post('/api/lifecycle/assets', { data: { name, classId: null, ...blank, warrantyUntil: SOON_WARRANTY } })
+  expect(res.status()).toBe(201)
+  const { id } = (await res.json()) as { id: string }
+  const { assetNo } = (await (await page.request.get(`/api/lifecycle/assets/${id}`)).json()) as { assetNo: string }
+  try {
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/ko')
+      const row = page.getByRole('region', { name: '곧 만료' }).locator('tbody tr').filter({ hasText: tag })
+      await expect(row).toHaveCount(1)
+      const link = row.locator('.soon-card__name')
+      await expect(link).toHaveAttribute('title', new RegExp(`${name}$`))
+      // 꼬리표는 칸 안에 다 보인다 — 칸의 오른쪽 끝을 넘지 않는다
+      const kind = row.locator('.soon-card__kind')
+      await expect(kind).toHaveText('· 무상 수리')
+      const cell = (await row.locator('td').first().boundingBox())!
+      const kb = (await kind.boundingBox())!
+      expect(kb.x + kb.width).toBeLessThanOrEqual(cell.x + cell.width + 0.5)
+      expect(kb.width).toBeGreaterThan(20)
+      // 날짜(yyyy/mm/dd)도 좁은 카드에서 잘리지 않는다 — 좁은 카드는 날짜 · 남은 날 칸을 줄인다(@container soon)
+      expect(await row.locator('td').nth(1).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      // 남은 날은 자르지 않는다
+      const days = row.locator('td').last()
+      await expect(days).toHaveText(/^만료 [\d,]+일 지남$/)
+      expect(await days.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    }
+    expect(await overflowsX(page)).toBe(false)
+  } finally {
+    // 다음 실행의 다섯 줄을 차지하지 않게 폐기한다. soft 라 본문이 실패했으면 그 오류를 덮지 않고 함께 알린다
+    expect.soft(await dispose(page, id, assetNo), `${assetNo} 정리 — 폐기`).toBe(204)
+  }
 })
