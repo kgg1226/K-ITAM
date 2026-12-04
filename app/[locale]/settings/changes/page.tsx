@@ -151,13 +151,17 @@ export default async function ChangesPage(props: {
         keep={{ entity: entities, id: target?.entityId }}
         picked={[q.from, q.to].filter(Boolean).length}
       >
+        {/*
+          날짜 칸의 `key` 는 주소의 날짜다 — "필터 해제" 같은 같은 화면 링크(클라이언트 이동)로 날짜가 빠지면 칸을 새로 그려 비운다.
+          `defaultValue` 만으로는 칸이 처음 값을 들고 있어 빠진 날짜가 칸에 남는다(리뷰 R-88 — 부모가 채움을 `key` 로 알린다)
+        */}
         <div>
           <label htmlFor="from">시작일</label>
-          <DateInput id="from" name="from" defaultValue={q.from ?? ''} />
+          <DateInput key={`from-${q.from ?? ''}`} id="from" name="from" defaultValue={q.from ?? ''} />
         </div>
         <div>
           <label htmlFor="to">종료일</label>
-          <DateInput id="to" name="to" defaultValue={q.to ?? ''} />
+          <DateInput key={`to-${q.to ?? ''}`} id="to" name="to" defaultValue={q.to ?? ''} />
         </div>
       </FilterBar>
 
