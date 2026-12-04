@@ -120,6 +120,8 @@ npm run build && npm run start
 
 Playwright 로 자동화한다. 환경에 미리 깔린 브라우저와 패키지 버전이 어긋나면 `executablePath` 로 직접 가리킨다.
 
+브라우저는 `LANG=C.UTF-8` 로 띄운다(2026-12-04, QA 순회 2026-12-04(둘째) 덧붙임). POSIX 로캘이면 한글 이름 파일을 올리지 못하고 내려받은 파일 이름이 `download` 가 된다 — 제품의 결함이 아니다.
+
 ```bash
 ls /opt/pw-browsers/            # chromium-<빌드번호> 확인
 node -e "console.log(require.resolve('playwright'))"
