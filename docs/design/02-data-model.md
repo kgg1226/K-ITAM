@@ -87,7 +87,7 @@ append-only. 수정·삭제하지 않는다. 보관 3년.
 
 ### org — 조직
 
-id, parentId(자기참조), name, sortOrder, headId, version, createdAt, updatedAt. 상·하위 구조이며 조직 수와 이름 모두 편집 가능.
+id, parentId(자기참조), name, sortOrder, headId, version, createdAt, updatedAt. 상·하위 구조이며 조직 수와 이름 모두 편집 가능. **같은 상위(최상위끼리 포함) 아래 같은 이름을 둘 수 없다**(2026-12-04 형운님, 03-decisions 13-178) — 앞뒤 공백을 뺀 이름으로, 대소문자는 가린다. 이미 겹쳐 있는 행이 있을 수 있어 DB 유일 인덱스가 아니라 service 가 만들기 · 이름 바꾸기 · 상위 옮기기에서 같은 트랜잭션 안에 확인한다. 상위가 다르면 같은 이름을 허용한다.
 
 | 칸 | 타입 | 비고 |
 |---|---|---|
