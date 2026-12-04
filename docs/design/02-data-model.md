@@ -37,6 +37,7 @@
 | holderId | uuid? | person |
 | purchasePrice | bigint? | **개별 구매가**(원, 2026-11-24, 03-decisions 7-3). 이 자산을 가리키는 일회성 구매 계약이 **없을 때만** 쓴다. 계약을 연동하면 값은 그대로 두되 쓰지 않는다 — 연동을 풀면 다시 쓰인다. 쓰고 고치는 것은 `cost` 의 "구매 정보" 조각이며 `cost` 수정 권한이 있어야 한다(07-permissions). 바꾸면 `asset_event`(`FIELD_CHANGE` — 03-flows 의 이력 종류 목록, 전 · 후에 자산 전체)에 남는다. 쓰기는 core 창구 `core/app/asset/purchase.ts` 다(단계 U-7) |
 | purchasedAt | date? | 개별 취득일(화면 · CSV 이름 "취득일", 2026-11-25). 위와 같다 |
+| noReplace | boolean | **교체 안 함**(2026-12-04, 03-decisions 13-187). 켜면 내용연수가 끝나도 다시 사지 않을 자산 — 재무 "교체 예상가" 에서만 뺀다. 감가상각 · 잔존가는 그대로 센다. 기본 `false`. 바꾸면 `asset_event`(수정) |
 | managerId | uuid? | person. **관리 책임자**(2026-11-23, 03-decisions U-9). 맡은 사람은 이 자산을 수정·할당·회수할 수 있다(07-permissions). 바꾸면 `asset_event`(`MANAGER_CHANGE`)에 남는다. 맡은 사람이 퇴사해도 **비우지 않는다** — 자산 목록의 "관리 책임자 재지정 필요" 거르기에 올라온다(03-flows 10 "퇴사와 계정 회수" 와 같은 방식) |
 | managerPendingId | uuid? | person. **이관을 기다리는 관리 책임자**(2026-11-24, 03-decisions 8-3). 최고 관리자가 지정하면 여기에 들어가고, 받는 사람이 "이관 확인" 을 누르면 `managerId` 로 옮기고 비운다. 그 전까지는 지금 관리 책임자가 그대로 맡는다(03-flows 21 "관리 책임자 지정과 이관 확인") |
 | ciaC / ciaI / ciaA | int | 1~3 |
@@ -294,6 +295,7 @@ userId, kind, createdAt. 기본 키 (userId, kind). 일반 설정의 "받을 알
 | name | 화면 표시 이름 |
 | code | 자산번호 양식의 `{분류}` 자리에 들어감. 영문 대문자 2~4자 |
 | order | 같은 부모 안에서의 표시 순서. `docs/screens.md` 의 순서 변경에 쓰임 |
+| usefulLifeYears? | **내용연수(년)**(2026-12-04, 03-decisions 13-187). 1 ~ 20 정수. 비우면 상위의 값을 물려받고, 하위에 값이 있으면 하위가 이긴다(속성 상속과 같은 방향). 자산 등록 때 `eolUntil` 을 취득일 + 연수로 미리 채우고, 재무의 감가상각이 쓴다. 바꿔도 이미 있는 자산의 `eolUntil` 은 고치지 않는다 — 감가상각은 자산의 `eolUntil` 을 먼저 본다 |
 | version | 낙관적 잠금 |
 | createdAt / updatedAt | |
 
@@ -366,17 +368,18 @@ id, name(유일), ciaC, ciaI, ciaA, order, version, createdAt, updatedAt. 자산
 
 ---
 
-## 페이즈 1 (10)
+## 페이즈 1 (11)
 
 ### software — 소프트웨어
 
-id, name, vendor, type(saas / internal / package), note?, **managerId?**, **managerPendingId?**, **companyWide**, version
+id, name, vendor, type(saas / internal / package), note?, **managerId?**, **managerPendingId?**, **companyWide**, **expectedRaisePct?**, version
 
 | 칸 | 뜻 |
 |---|---|
 | `managerId` | person. **관리 책임자**(2026-11-23, U-9). 그 소프트웨어의 할당·해제와 요청 처리를 한다(07-permissions). 바꾸면 `change_log` 에 남는다. 맡은 사람이 퇴사해도 **비우지 않는다** — 소프트웨어 목록 '관리 책임자 재지정 필요' 에 나온다(U5-7 · 13-167) |
 | `managerPendingId` | person. 이관을 기다리는 관리 책임자(2026-11-24, 03-decisions 8-3). 자산의 같은 칸과 같다 |
 | `companyWide` | **전사 공통** 표시. 켜면 직무와 상관없이 모든 재직자의 기본 라이선스로 본다(임직원 상세의 "부여 근거 · 전사 공통"). 기본 `false` |
+| `expectedRaisePct` | **관리자가 적은 내년 예상 인상률(%)**(2026-12-04, 03-decisions 13-189). 소수 한 자리, −50 ~ 100. 있으면 재무 "내년 예상" 이 갱신 기록 · 회사 평균 · 소비자물가 대신 이 값을 쓴다. 바꾸면 `change_log`. 주인은 account 지만 화면은 `cost.amount` 가 있을 때만 보인다 |
 
 내부 시스템도 포함한다. 좌석 수는 없어도 관리자/사용자 계정이 나뉘기 때문이다.
 
@@ -549,6 +552,12 @@ id, date, currency, rate, source, collectedAt
 주말·공휴일에는 고시가 없다. 그 날짜의 행이 없으면 **직전 영업일 행**을 쓴다.
 
 자동 수집이 끊겨도 이전 수집분이 남아 있으므로 계약 저장은 막히지 않는다 — 환율 칸을 사람이 적으면 된다. 외부 연동이 끊길 때의 처리는 `docs/design/05-operations.md` 의 외부 연동 표를 따른다.
+
+### cpi_rate — 소비자물가 상승률 (2026-12-04, 03-decisions 13-189)
+
+id, period(YYYY-MM), rate, source, collectedAt
+
+한국은행 경제통계시스템(ECOS)의 **소비자물가 전년 동월 대비 상승률(%)**을 달마다 한 줄 둔다. 유니크 `period`. 주인은 cost. 재무 "내년 예상" 이 갱신 기록도 회사 평균도 없을 때 **가장 최근 줄**을 쓴다. 수집이 끊기면 마지막 줄을 그대로 쓰고 화면에 그 달을 적는다. 지우지 않는다(달마다 한 줄이라 쌓여도 작다).
 
 ### cost_accrual — 관리용 월 환산
 

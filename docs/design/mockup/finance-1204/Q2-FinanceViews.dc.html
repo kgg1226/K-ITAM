@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>재무 숫자 다섯</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1d4ed8}a:hover{color:#1e3a8a}
+</style>
+</helmet>
+<div style="width: 1280px; height: 1960px; box-sizing: border-box; padding: 56px; display: flex; flex-direction: column; gap: 28px; background: #ffffff; color: #1f2328; font-family: 'Noto Sans KR', sans-serif">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 15px; color: #57606a">결정 요청 · 2026/12/02 화면 점검에서 나온 제안</div>
+<h1 style="margin: 0; font-size: 34px; font-weight: 700">대시보드에 어떤 재무 숫자를 더할까요?</h1>
+<p style="margin: 0; font-size: 17px; line-height: 1.6; color: #424a53">대표 · 재무 책임자 · 팀장이 예산을 정할 때 볼 만한 숫자 다섯입니다. 넣을 것을 골라 주십시오. 여럿을 골라도 되고, 하나도 넣지 않아도 됩니다. 그림의 금액은 모두 예시입니다.</p>
+</div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px">
+<div style="border: 1px solid #d0d7de; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 21px; font-weight: 700">가 · 앞으로 12개월 갱신 예정 금액(분기별)</div>
+<div style="font-size: 15px; color: #57606a">보는 사람: 재무 책임자 — 언제 얼마가 다시 나가는지 예산 편성에</div>
+<div style="display: flex; align-items: flex-end; gap: 20px; height: 140px; padding: 12px 16px; background: #f6f8fa; border-radius: 8px">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1"><span style="font-size: 13px">₩4,200,000</span><div style="width: 100%; height: 70px; background: #1d4ed8; border-radius: 4px"></div><span style="font-size: 13px; color: #57606a">1분기</span></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1"><span style="font-size: 13px">₩1,800,000</span><div style="width: 100%; height: 30px; background: #1d4ed8; border-radius: 4px"></div><span style="font-size: 13px; color: #57606a">2분기</span></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1"><span style="font-size: 13px">₩6,000,000</span><div style="width: 100%; height: 96px; background: #1d4ed8; border-radius: 4px"></div><span style="font-size: 13px; color: #57606a">3분기</span></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1"><span style="font-size: 13px">₩2,400,000</span><div style="width: 100%; height: 40px; background: #1d4ed8; border-radius: 4px"></div><span style="font-size: 13px; color: #57606a">4분기</span></div>
+</div>
+<div style="font-size: 15px; line-height: 1.6; color: #424a53">지금 데이터로 됩니다. 외화 계약은 갱신일 환율을 알 수 없어 최근 환율로 셈하고 "예상" 이라고 표시합니다. 개발 크기: 작음.</div>
+</div>
+<div style="border: 1px solid #d0d7de; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 21px; font-weight: 700">나 · 안 쓰는 좌석 비용 — 최근 12개월 누계</div>
+<div style="font-size: 15px; color: #57606a">보는 사람: 재무 책임자 · 팀장 — 좌석을 줄일지 정하려고</div>
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 16px; background: #f6f8fa; border-radius: 8px; font-size: 15px">
+<div style="display: flex; justify-content: space-between"><span>디자인 툴 · 팀 플랜</span><span>3석 · 9개월째 · ₩1,350,000</span></div>
+<div style="display: flex; justify-content: space-between"><span>문서 협업 · 기업 플랜</span><span>5석 · 4개월째 · ₩600,000</span></div>
+<div style="display: flex; justify-content: space-between; font-weight: 700; border-top: 1px solid #d0d7de; padding-top: 8px"><span>합계</span><span>₩1,950,000</span></div>
+</div>
+<div style="font-size: 15px; line-height: 1.6; color: #424a53">지금은 이번 달 숫자 하나뿐입니다. 지난달 좌석 수를 되짚을 기록이 없어 <b>매달 말 좌석 수를 남기는 기록을 새로 만들어야</b> 합니다. 기록을 시작한 달부터 쌓이므로 12개월이 차려면 1년이 걸립니다. 개발 크기: 중간.</div>
+</div>
+<div style="border: 1px solid #d0d7de; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 21px; font-weight: 700">다 · 팀별 1인당 소프트웨어 비용 — 월별 추이</div>
+<div style="font-size: 15px; color: #57606a">보는 사람: 팀장 — 우리 팀 비용이 늘고 있는지</div>
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 16px; background: #f6f8fa; border-radius: 8px; font-size: 15px">
+<div style="display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; color: #57606a"><span>팀</span><span>9월</span><span>10월</span><span>11월</span></div>
+<div style="display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr"><span>개발팀</span><span>₩92,000</span><span>₩95,000</span><span>₩101,000</span></div>
+<div style="display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr"><span>운영팀</span><span>₩48,000</span><span>₩48,000</span><span>₩46,000</span></div>
+</div>
+<div style="font-size: 15px; line-height: 1.6; color: #424a53">지금 데이터로 계산됩니다. 다만 소속 변경 기록이 없어 지난달도 <b>지금 소속</b>으로 셉니다. 팀을 옮긴 사람이 있으면 지난달 숫자가 조금 어긋납니다. 정확히 하려면 소속 기록이 따로 필요합니다. 개발 크기: 중간.</div>
+</div>
+<div style="border: 1px solid #d0d7de; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 21px; font-weight: 700">라 · 하드웨어 남은 가치와 교체 예정 금액(올해 남은 달 · 내년, 예상)</div>
+<div style="font-size: 15px; color: #57606a">보는 사람: 대표 · 재무 책임자 — 장비 교체 예산을 잡으려고</div>
+<div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; padding: 16px; background: #f6f8fa; border-radius: 8px">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #57606a">남은 가치</span><span style="font-size: 20px; font-weight: 700">₩18,400,000</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #57606a">올해 교체 예정 · 예상(오늘 ~ 12/31)</span><span style="font-size: 20px; font-weight: 700">₩6,300,000</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #57606a">내년 교체 예정 · 예상</span><span style="font-size: 20px; font-weight: 700">₩9,800,000</span></div>
+</div>
+<div style="font-size: 15px; line-height: 1.6; color: #424a53"><b>교체 시점</b> — 분류마다 내용연수(예: 노트북 4년 · 모니터 6년)를 정해 두면, 자산 등록 때 취득일 + 연수로 "내용연수 만료" 를 미리 채웁니다(지금은 자산마다 손으로 적음). <b>교체 금액</b> — 그 날이 기간 안에 드는 자산의 구매가 합(지금 대시보드 "교체 예정" 과 같음). 구매가가 없으면 같은 분류 평균 구매가로 셈하고 "예상 n대" 로 보입니다. <b>예외</b> — ① 더 쓰거나 일찍 바꾸는 자산은 그 자산의 만료일만 고칩니다(분류 연수보다 자산 날짜가 우선). ② 바꾸지 않고 없앨 자산(다시 사지 않음)은 "교체 안 함" 표시로 금액에서 뺍니다. ③ 이미 폐기한 자산은 들지 않습니다. <b>남은 가치</b> — 구매가에서 쓴 기간만큼 뺀 값(정액법, 내용연수로 나눔). 개발 크기: 중간(분류 연수 칸 · 교체 안 함 표시가 새로 듦).</div>
+</div>
+<div style="grid-column: 1 / -1; border: 1px solid #d0d7de; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 21px; font-weight: 700">마 · 내년 소프트웨어 예상 금액 — 예상 인상률 반영</div>
+<div style="font-size: 15px; color: #57606a">보는 사람: 대표 · 재무 책임자 — 내년 예산을 잡으려고</div>
+<div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 8px 16px; padding: 16px; background: #f6f8fa; border-radius: 8px; font-size: 15px">
+<span style="color: #57606a">소프트웨어</span><span style="color: #57606a">올해</span><span style="color: #57606a">예상 인상률</span><span style="color: #57606a">내년 예상</span>
+<span>디자인 툴 · 팀 플랜</span><span>₩2,400,000</span><span>예상 12% <span style="color: #57606a">(지난 갱신 기록)</span></span><span>₩2,688,000</span>
+<span>문서 협업 · 기업 플랜</span><span>₩1,800,000</span><span>예상 3.1% <span style="color: #57606a">(소비자물가 — 기록 없음)</span></span><span>₩1,855,800</span>
+<span style="font-weight: 700">합계(예상)</span><span style="font-weight: 700">₩4,200,000</span><span></span><span style="font-weight: 700">₩4,543,800</span>
+</div>
+<div style="font-size: 15px; line-height: 1.6; color: #424a53">올해 금액(월 환산 × 12, 지금 좌석 수)에 인상률을 곱합니다. 인상률은 사람이 적지 않아도 <b>자동으로</b> 정해지고, 앞에서부터 찾습니다 — ① 같은 소프트웨어의 갱신 기록(연도별 비용)이 있으면 그 실제 인상률. ② 없으면 우리 회사 모든 갱신의 평균 인상률(갱신 기록 3건 이상일 때). ③ 그것도 없으면 <b>한국은행 경제통계시스템(ECOS)의 소비자물가 상승률</b> — 달마다 한 번 공식 주소에서 숫자 하나만 받아 저장합니다(AI 없이 예약 작업, 무료 인증키 하나 필요). 받지 못하면 마지막 값. 관리자가 값을 적으면 ② · ③ 대신 그 값을 씁니다. 줄마다 어느 것을 썼는지 적습니다. SaaS 회사들의 가격 페이지를 긁는 방법은 페이지가 자주 바뀌어 깨지기 쉽고 약관에 걸릴 수 있어 넣지 않습니다. 소비자물가는 SaaS 인상보다 낮게 나오기 쉬운 하한선이라 자기 갱신 기록이 쌓일수록 ① · ② 가 정확해집니다. <b>숫자 · 인상률 모두 "예상" 으로 적습니다</b> — 칸 이름 "예상 인상률" · "내년 예상", 카드 제목에도 "예상", 인상률 옆에 무엇으로 정한 예상인지(갱신 기록 · 회사 평균 · 소비자물가 · 관리자 값). 실제 금액처럼 보이지 않게 합니다. 그리고, 좌석 수 변화와 환율은 넣지 않습니다. 지금 데이터로 됩니다. 개발 크기: 작음 ~ 중간.</div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 22px 24px; border-radius: 12px; background: #ddf4ff; border: 1px solid #54aeff; color: #1f2328">
+<div style="font-size: 20px; font-weight: 700">결정(12/04) — 다섯 숫자 모두 넣음 · 대시보드에는 개요만, 숫자마다 상세 페이지</div>
+<div style="font-size: 15px; line-height: 1.6">대시보드에는 다섯 숫자를 한 줄씩 요약해 보입니다. 자세히 볼 숫자는 해당 줄을 눌러 상세 페이지에서 확인합니다.</div>
+<div style="display: grid; grid-template-columns: 1.5fr 1fr 1.8fr auto; gap: 10px 16px; align-items: baseline; font-size: 15px; padding: 14px 16px; background: #ffffff; border-radius: 8px">
+<span>소프트웨어 라이선스 갱신 예정 금액 · 12개월</span><b>₩14,400,000</b><span style="color: #57606a">분기 최대 ₩6,000,000</span><a href="Finance-Renewals.dc.html">상세 →</a>
+<span>소프트웨어 미사용 좌석 비용 · 누계</span><b>₩1,950,000</b><span style="color: #57606a">8석 · 플랜 2개</span><a href="Finance-IdleSeats.dc.html">상세 →</a>
+<span>팀별 1인당 소프트웨어 월 비용 · 11월</span><b>₩118,000</b><span style="color: #57606a">최고 디자인팀 · 개발팀 전월 대비 +6.3%</span><a href="Finance-TeamCost.dc.html">상세 →</a>
+<span>하드웨어 자산 남은 가치</span><b>₩18,400,000</b><span style="color: #57606a">교체 예정 올해 ₩6,300,000 · 내년 ₩9,800,000 (예상)</span><a href="Finance-Hardware.dc.html">상세 →</a>
+<span>내년 소프트웨어 라이선스 예상 비용</span><b>₩15,397,200</b><span style="color: #57606a">올해 대비 +6.9% (예상)</span><a href="Finance-Forecast.dc.html">상세 →</a>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1960}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
