@@ -60,7 +60,10 @@ export function CheckMenu({ name, label, options, selected, allLabel, emptyToken
     <div className="check-menu" role="group" aria-labelledby={labelId} data-defer-submit>
       <span id={labelId} className="check-menu__label">{label}</span>
       <details ref={root} className="check-menu__box">
-        <summary className="check-menu__btn" aria-label={`${label}: ${summary}`}>{summary}</summary>
+        {/* 글은 안쪽 칸이 말줄임한다 — 펼침 단추는 flex 라 제 글을 말줄임하지 못한다(design-system 필터 줄, 리뷰 R-91 나) */}
+        <summary className="check-menu__btn" aria-label={`${label}: ${summary}`} title={summary}>
+          <span className="check-menu__text">{summary}</span>
+        </summary>
         <div className="check-menu__panel">
           <p className="check-menu__note">{common.filterOp.menuNote}</p>
           {options.map((o) => (
