@@ -556,6 +556,9 @@ main { padding: 28px 32px 48px; min-width: 0; }
 /* 직무 추가 칸(.side-card)의 칸 모양(라벨 블록 · 칸 너비 100%)이 줄을 덮지 않게 — 직무 화면의 기본 라이선스 칸과 같은 줄 모양 */
 .side-card .job-defaults__list li > label.inline-check { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 400; font-size: 13px; color: var(--tx); min-width: 0; }
 .side-card .job-defaults__list li > select { width: auto; max-width: 55%; flex: 0 1 auto; height: 28px; }
+/* 직무 추가 칸은 기본 라이선스를 슬롯(.panel)으로 받는다. 그리드 칸의 최소 폭이 기본값(내용 폭)이라 플랜 고르기 칸이 가장 긴 플랜 이름
+   폭으로 자라면 카드 밖으로 밀었다 — 퍼센트 최대 폭은 최소 폭 셈에 들지 않는다(리뷰 R-105 다 — 60자 플랜에 390px 666px · 1280px 1,498px) */
+.side-card > .panel { min-width: 0; }
 
 /* 임직원 상세(screens.md "임직원 상세", 시안 EmployeeDetail.png, 단계 U-8) */
 .person__crumb { font-size: 12.5px; margin: 0 0 12px; }

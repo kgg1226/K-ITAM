@@ -104,7 +104,7 @@ test('나 — 계약 탭 플랜 꼬리표가 줄 안에서 줄을 바꾸고 이�
   }
 })
 
-test('다 — 할당 칸 · 임직원 상세 · 직무 기본 라이선스 · 계정 관리 표도 60자 플랜에 390 · 1280px 문서 폭 = 화면 폭 (R-105 다)', async ({ page }) => {
+test('다 — 할당 칸 · 임직원 상세 · 직무 기본 라이선스(수정 · 추가) · 계정 관리 표도 60자 플랜에 390 · 1280px 문서 폭 = 화면 폭 (R-105 다)', async ({ page }) => {
   const { softwareId, personId, roleId } = await r105(page)
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 })
@@ -127,6 +127,14 @@ test('다 — 할당 칸 · 임직원 상세 · 직무 기본 라이선스 · �
     await panel.getByRole('button', { name: '기본 구성 수정' }).click()
     await expect(panel.getByRole('option', { name: PLAN })).toBeAttached()
     expect(await overflowsX(page), `${width}px 직무 고치기`).toBe(false)
+
+    // 직무 추가 칸 — 기본 라이선스의 플랜 고르기(오른쪽 카드). 고르기 칸은 가장 긴 플랜 이름 폭으로 자란다
+    await page.goto('/ko/settings/job-roles?new=1')
+    const pick = page.getByRole('group', { name: /기본 라이선스/ })
+    await expect(pick.getByRole('checkbox', { name: SW })).toBeVisible()
+    await expect(pick.getByRole('option', { name: PLAN })).toBeAttached()
+    expect(await overflowsX(page), `${width}px 직무 추가`).toBe(false)
+    await inside(page, pick, width, '직무 추가 기본 라이선스')
 
     // 계정 관리 표(그 소프트웨어로 걸러서, 모든 계정)
     await page.goto(`/ko/accounts?softwareId=${softwareId}&view=all`)
