@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { expect, test, type Browser, type Page } from '@playwright/test'
-import { watchErrors } from './helpers'
+import { softwareNamed, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-72 — 계약 갱신 · 연도별 비용(03-decisions 13-166, screens 계약 "갱신 · 연도별 비용").
@@ -73,7 +73,8 @@ test('갱신 — 곧 만료 "갱신" → 채워진 등록 화면 → 금액 고�
   const tag = String(Date.now()).slice(-6)
   const name = `E2E 갱신 ${tag}`
   const onetime = `E2E 갱신 일회성 ${tag}`
-  const sw = await post(page, '/api/account/software', { name: `E2E 갱신 도구 ${tag}`, vendor: null, type: 'SAAS', note: null })
+  // 이름으로 찾아 다시 쓴다 — 돌릴 때마다 새로 만들면 쌓인다(리뷰 R-104)
+  const sw = await softwareNamed(page, 'E2E 갱신 도구 고정')
   const made: string[] = []
   try {
     const prev = await post(page, '/api/cost/contracts', contract(name, 'ANNUAL', sw.id))

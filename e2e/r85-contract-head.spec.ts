@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { watchErrors } from './helpers'
+import { softwareNamed, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-85 — 계약 상세 머리(03-decisions 13-174 ③ · ④, screens "계약 상세의 머리").
@@ -19,7 +19,8 @@ async function post<T = { id: string }>(page: Page, url: string, data: unknown):
 }
 
 async function makeContract(page: Page, name: string): Promise<string> {
-  const sw = await post(page, '/api/account/software', { name: `${name} SW`, vendor: null, type: 'SAAS', note: null })
+  // 대상 소프트웨어는 하나를 이름으로 찾아 다시 쓴다 — 계약마다 새로 만들면 쌓인다(리뷰 R-104)
+  const sw = await softwareNamed(page, 'E2E 계약 머리 대상 고정')
   const c = await post(page, '/api/cost/contracts', {
     name, vendor: '예시 벤더', cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
     startDate: '2026-01-01', endDate: '2026-12-31', renewDate: null, autoRenew: false, softwareIds: [sw.id],

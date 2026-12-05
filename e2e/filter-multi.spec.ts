@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ensurePeople } from './helpers'
+import { ensurePeople, softwareNamed } from './helpers'
 
 /**
  * 필터 여러 개 고르기(03-decisions 13-7 · 13-9, 01-structure R-36) — 화면마다 **겹칠 수 있는 줄** 하나씩.
@@ -186,9 +186,8 @@ test('계정 — 확인 필요 AND 관리 전용(퇴사자가 쓰던 관리 전�
 
 test('계약 — 진행 중 AND 90일 안 갱신, 90일 안 갱신 OR 해지, 주기는 체크 펼침 목록(닫을 때 거른다)', async ({ page }) => {
   const tag = String(Date.now()).slice(-6)
-  // 계약은 대상이 하나 이상 있어야 한다 — 소프트웨어 하나를 대상으로
-  const sw = await page.request.post('/api/account/software', { data: { name: `E2E 여럿 계약 대상 ${tag}`, vendor: null, type: 'SAAS', note: null } })
-  const softwareId = ((await sw.json()) as { id: string }).id
+  // 계약은 대상이 하나 이상 있어야 한다 — 소프트웨어 하나를 대상으로. 이름으로 찾아 다시 쓴다 — 돌릴 때마다 새로 만들면 쌓인다(리뷰 R-104)
+  const softwareId = (await softwareNamed(page, 'E2E 여럿 계약 대상 고정')).id
   const make = async (name: string, cycle: string, endDate: string) => {
     const r = await page.request.post('/api/cost/contracts', {
       data: {

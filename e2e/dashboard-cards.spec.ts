@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { overflowsX } from './helpers'
+import { overflowsX, softwareNamed } from './helpers'
 
 /**
  * 대시보드 카드 줄 · 이번 달에 셀 비용 표 · 남은 날(03-decisions 13-102 ~ 13-105, 리뷰 R-49)을 **화면으로** 본다.
@@ -78,8 +78,8 @@ test('카드 줄 넷 — 월 환산 카드 = "이번 달에 셀 비용" 합 문�
 
 test('계약 목록 — "90일 안 갱신" 버튼(75일은 들고 120일은 빠짐), 계약 상세의 남은 날은 "갱신 75일 전" 이고 "D-n" 이 없다', async ({ page }) => {
   const tag = String(Date.now()).slice(-6)
-  const sw = await page.request.post('/api/account/software', { data: { name: `E2E 90일 ${tag}`, vendor: null, type: 'SAAS', note: null } })
-  const softwareId = ((await sw.json()) as { id: string }).id
+  // 이름으로 찾아 다시 쓴다 — 돌릴 때마다 새로 만들면 쌓인다(리뷰 R-104)
+  const softwareId = (await softwareNamed(page, 'E2E 90일 고정')).id
   const day = (n: number) => new Date(Date.now() + 9 * 3600_000 + n * 86_400_000).toISOString().slice(0, 10)
   for (const [name, endDate] of [['75일', day(75)], ['120일', day(120)]] as const) {
     const r = await page.request.post('/api/cost/contracts', {

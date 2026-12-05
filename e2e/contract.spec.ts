@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { watchErrors } from './helpers'
+import { softwareNamed, watchErrors } from './helpers'
 
 /**
  * 계약을 **만들고 고치는** 왕복. 고치는 길이 막혀 있던 것을 4-D 리뷰가 잡았다 —
@@ -158,8 +158,8 @@ test('결제 기록 — "묶을 달" 은 2026/03 꼴로 받고, 틀린 달은 �
 
 test('계약 목록 — 1280px 에서 기간 칸의 시작 · 끝일이 다 보이고, 일회성 계약의 갱신 칸은 "—"(리뷰 R-63 라 · 나)', async ({ page }) => {
   const tag = String(Date.now()).slice(-6)
-  const sw = await page.request.post('/api/account/software', { data: { name: `E2E 기간 칸 ${tag}`, vendor: null, type: 'SAAS', note: null } })
-  const softwareId = ((await sw.json()) as { id: string }).id
+  // 이름으로 찾아 다시 쓴다 — 돌릴 때마다 새로 만들면 쌓인다(리뷰 R-104)
+  const softwareId = (await softwareNamed(page, 'E2E 기간 칸 고정')).id
   for (const [name, cycle] of [['연간', 'ANNUAL'], ['일회성', 'ONETIME']] as const) {
     const r = await page.request.post('/api/cost/contracts', {
       data: {

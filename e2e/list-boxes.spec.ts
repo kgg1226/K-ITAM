@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX, watchErrors } from './helpers'
+import { overflowsX, softwareNamed, watchErrors } from './helpers'
 
 /**
  * 한 화면 안의 상자(03-decisions 13-63 · 13-117 ~ 13-119, 리뷰 R-47 — rulebook 04-ui "한 화면 안의 상자").
@@ -38,10 +38,11 @@ async function freeCode(page: Page): Promise<string> {
 test('넓은 화면 — 요약 띠 · 필터 줄, 접는 단추 없음, 할당 칸은 고른 뒤에만, 계정 목록엔 띠가 없다 (R-47 · 13-117 · 13-118)', async ({ page }) => {
   const errors = watchErrors(page)
   await page.setViewportSize({ width: 1280, height: 900 })
-  const tag = String(Date.now()).slice(-6)
-  await post(page, '/api/account/software', { name: `E2E 상자 ${tag}`, vendor: null, type: 'SAAS', note: null })
+  // 이름으로 찾아 다시 쓴다 — 돌릴 때마다 새로 만들면 쌓인다(리뷰 R-104)
+  const name = 'E2E 상자 고정'
+  await softwareNamed(page, name)
 
-  await page.goto(`/ko/software?q=${encodeURIComponent(`E2E 상자 ${tag}`)}`)
+  await page.goto(`/ko/software?q=${encodeURIComponent(name)}`)
   // 요약 띠 — 테두리 없는 한 줄(--hover 바탕)
   const band = page.getByRole('region', { name: '소프트웨어 요약' })
   await expect(band).toBeVisible()
@@ -60,7 +61,7 @@ test('넓은 화면 — 요약 띠 · 필터 줄, 접는 단추 없음, 할당 �
 
   // 할당 칸은 소프트웨어를 고른 뒤에만(13-63 원칙 ③) — 고르기 전에는 표가 줄 전체를 쓴다
   await expect(page.locator('#assign-panel')).toHaveCount(0)
-  const row = page.locator('.software__table tbody tr').filter({ hasText: `E2E 상자 ${tag}` })
+  const row = page.locator('.software__table tbody tr').filter({ hasText: name })
   await row.getByRole('link', { name: '할당' }).click()
   await page.waitForURL(/assign=/)
   await expect(page.locator('#assign-panel')).toBeVisible()
