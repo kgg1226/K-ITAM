@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { InboxItemDto } from '@/core/app/notify/inbox'
@@ -11,6 +11,32 @@ import { Icon } from './nav-icon'
 import { common, inboxText as t } from '@/core/locales/ko'
 
 const KIND = common.notifyKind as Record<string, string>
+
+/**
+ * 링크로 떠난 줄(리뷰 R-91 가). 뒤로 가기로 알림함에 돌아오면 Next 의 클라이언트 라우터가 **떠나기 전에 받아 둔 화면**을 다시
+ * 그린다 — 서버에 묻지 않으므로 떠난 줄이 안 읽음으로, 탭 · 머리 · 종 버튼의 건수가 그대로 남는다(브라우저 bfcache 가 아니다 — 문서
+ * 요청도 화면 요청도 없고 창의 상태가 그대로 산다 — PR 에 잰 것을 적었다). 그래서 떠날 때 여기에 적고, 알림함이 다시
+ * 그려질 때(`InboxList` 가 새로 붙을 때) 그 줄을 먼저 읽음으로 그린 뒤 읽음 요청이 끝나기를 기다려 화면을 서버에서 다시 읽는다.
+ * 모듈 값이라 같은 창의 클라이언트 이동 동안만 산다 — 새로 고치면 비고, 그때는 서버가 이미 읽음으로 준다.
+ */
+const left: { ids: Set<string>; sent: Promise<unknown> } = { ids: new Set(), sent: Promise.resolve() }
+
+/** 떠나는 줄의 읽음 표시 — 화면을 옮겨도 요청이 끝나게 `keepalive` 로 보내고, 돌아왔을 때 기다릴 수 있게 적어 둔다 */
+function sendReadLeaving(id: string) {
+  left.ids.add(id)
+  const sent = fetch('/api/notifications/read', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids: [id] }),
+    keepalive: true,
+  }).catch(() => undefined)
+  left.sent = Promise.all([left.sent, sent])
+}
+
+/** 돌아와 다시 읽을 때 — 떠난 줄을 잊는다 */
+function forgetLeft() {
+  left.ids.clear()
+}
 
 /** 읽음 표시를 서버에 보낸다. 서버는 늘 자기 줄로 좁혀 고친다 — 화면은 고른 id 만 보낸다(절대 규칙 7). */
 async function sendRead(body: { ids: string[] } | { all: true }): Promise<string> {
@@ -55,8 +81,21 @@ export function ReadAllButton({ unread }: { unread: number }) {
 export function InboxList({ groups, empty, locale }: { groups: DayGroup<InboxItemDto>[]; empty: string; locale: string }) {
   const router = useRouter()
   // 누른 줄을 바로 읽음으로 그린다. 서버 왕복을 기다리면 굵은 글씨가 잠깐 남는다.
-  const [readNow, setReadNow] = useState<string[]>([])
+  // 떠났다 돌아온 줄은 처음부터 읽음으로 그린다 — 다시 읽기를 기다리는 사이에 굵은 글씨가 보이지 않게
+  const [readNow, setReadNow] = useState<string[]>(() => [...left.ids])
   const [error, setError] = useState('')
+
+  // 돌아왔을 때 다시 읽는다 — 떠난 줄이 있을 때만. 읽음 요청이 끝난 뒤에 읽어야 건수가 줄어 있다
+  useEffect(() => {
+    if (left.ids.size === 0) return
+    let live = true
+    void left.sent.then(() => {
+      if (!live) return
+      forgetLeft()
+      router.refresh()
+    })
+    return () => { live = false }
+  }, [router])
 
   async function open(item: InboxItemDto) {
     if (item.read || readNow.includes(item.id)) return
@@ -74,12 +113,7 @@ export function InboxList({ groups, empty, locale }: { groups: DayGroup<InboxIte
   function leave(item: InboxItemDto) {
     if (item.read || readNow.includes(item.id)) return
     setReadNow((prev) => [...prev, item.id])
-    void fetch('/api/notifications/read', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids: [item.id] }),
-      keepalive: true,
-    }).catch(() => undefined)
+    sendReadLeaving(item.id)
   }
 
   if (groups.length === 0) return <p className="empty">{empty}</p>
