@@ -6,6 +6,7 @@ import { maskLogin, maskName } from '@/core/domain/mask'
 import { countText } from '@/core/domain/money-view'
 import { Switch } from '@/core/ui/switch'
 import { DateInput } from '@/core/ui/date-input'
+import { common } from '@/core/locales/ko'
 import { clearExportPick, parseExportPick, readExportPickRaw } from '@/core/ui/export-pick'
 import { showDate } from '@/core/ui/date'
 import type { ChangesPresetDto, InstantSummaryDto, InstantTargetDto, InstantTargetKey, LoginsPresetDto } from '../dto'
@@ -52,6 +53,8 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
   const [from, setFrom] = useState(changesPreset?.from ?? loginsPreset?.from ?? period.from)
   const [to, setTo] = useState(changesPreset?.to ?? loginsPreset?.to ?? period.to)
   const [periodError, setPeriodError] = useState('')
+  // 빠른 기간 단추를 누른 횟수 — 두 날짜 칸의 `key` 다. 지금 기간과 같은 단추를 눌러도 친 틀린 글자가 그 값으로 되돌아간다(리뷰 R-88)
+  const [fills, setFills] = useState(0)
   // "이번 달 · 지난달 · 올해"(03-decisions 13-107) — 오늘은 서버가 정한 기본 기간의 끝일(한국 날짜)에서 잡는다. 그리는 곳마다 날짜가 달라지지 않게
   const today = useMemo(() => new Date(`${period.to}T12:00:00+09:00`), [period.to])
   const quick = useMemo(() => QUICK_PERIODS.map((q) => ({ key: q, ...quickPeriod(q, today) })), [today])
@@ -102,12 +105,13 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
       targetsBox.current?.focus()
       return
     }
-    // 기간 — 서버와 같은 판정. 끝일이 앞서면 늘 막고, 빈 칸 · 읽지 못한 글자는 기간이 걸리는 대상을 골랐을 때 막는다
+    // 기간 — 서버와 같은 판정. 끝일이 앞서면 늘 막고, 빈 칸 · 읽지 못한 글자는 기간이 걸리는 대상을 골랐을 때 막는다.
+    // 읽지 못한 글자는 빈 칸이 아니다 — 꼴이 틀렸다고 공용 날짜 문장으로 말한다(리뷰 R-88)
     const unreadable = [`${ids}-from`, `${ids}-to`].find((id) => !(document.getElementById(id) as HTMLInputElement | null)?.checkValidity())
-    const problem = unreadable ? 'missing' : periodProblem({ from, to })
+    const problem = unreadable ? 'unreadable' : periodProblem({ from, to })
     const needsPeriod = chosen.some((k) => PERIOD_TARGETS.includes(k))
-    if (problem === 'reversed' || (problem === 'missing' && needsPeriod)) {
-      setPeriodError(problem === 'reversed' ? ko.periodReversed : ko.periodMissing)
+    if (problem === 'reversed' || (problem !== null && needsPeriod)) {
+      setPeriodError(problem === 'reversed' ? ko.periodReversed : problem === 'unreadable' ? common.dateInvalid : ko.periodMissing)
       document.getElementById(problem === 'reversed' ? `${ids}-to` : unreadable ?? `${ids}-from`)?.focus()
       return
     }
@@ -192,14 +196,14 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
                 <div className="exports__period-row">
                   <label className="sr-only" htmlFor={`${ids}-from`}>{ko.periodFrom}</label>
                   <DateInput
-                    id={`${ids}-from`} name="periodFrom" value={from} required disabled={phase === 'busy'}
+                    key={`from-${fills}`} id={`${ids}-from`} name="periodFrom" value={from} required disabled={phase === 'busy'}
                     aria-describedby={periodError ? `${ids}-period-err` : undefined}
                     onChange={(v) => { setFrom(v); setPeriodError('') }}
                   />
                   <span aria-hidden="true">~</span>
                   <label className="sr-only" htmlFor={`${ids}-to`}>{ko.periodTo}</label>
                   <DateInput
-                    id={`${ids}-to`} name="periodTo" value={to} required disabled={phase === 'busy'}
+                    key={`to-${fills}`} id={`${ids}-to`} name="periodTo" value={to} required disabled={phase === 'busy'}
                     aria-describedby={periodError ? `${ids}-period-err` : undefined}
                     onChange={(v) => { setTo(v); setPeriodError('') }}
                   />
@@ -211,7 +215,7 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
                       <button
                         key={q.key} type="button" className="btn btn--sm" disabled={phase === 'busy'}
                         aria-pressed={from === q.from && to === q.to}
-                        onClick={() => { setFrom(q.from); setTo(q.to); setPeriodError('') }}
+                        onClick={() => { setFrom(q.from); setTo(q.to); setFills((n) => n + 1); setPeriodError('') }}
                       >
                         {ko.quickPeriod[q.key]}
                       </button>
