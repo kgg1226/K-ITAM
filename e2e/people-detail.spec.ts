@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX } from './helpers'
+import { overflowsX, planNamed, releaseAccountsOf, softwareNamed } from './helpers'
 
 /**
  * 직무 기본 라이선스 · CIA 기준 편집 · 임직원 상세 · 관리자 설정 › 라이선스(단계 U-8, screens.md "직무 및 보안 등급" · "임직원 상세" ·
@@ -22,16 +22,31 @@ async function newRole(page: Page, name: string): Promise<{ id: string }> {
   return { id: list.find((r) => r.name === name)!.id }
 }
 
-async function world(page: Page) {
+/**
+ * 직무 · 소프트웨어는 **이름으로 찾아 다시 쓴다**(리뷰 R-104). 돌릴 때마다 새로 만들면 앞선 실행이 남긴 소프트웨어에 밀려
+ * 500개 목록(직무 기본 고르기 `JOB_DEFAULT_MAX_ITEMS` · 라이선스 부여 `listSoftware`)에서 제 줄이 빠진다. 소프트웨어 이름은
+ * 숫자로 시작해 이름 차례 맨 앞에 든다(R-103 의 `0E2E…` 와 같은 길). 시험마다 따로 둔다 — 한 시험이 바꾼 상태가 다른 시험에 새지 않게.
+ * 임직원은 그대로 돌릴 때마다 새로 만든다 — 임직원 목록에는 상한이 없다.
+ */
+async function world(page: Page, key: '직무 화면' | '부여') {
   const t = tag()
-  const role = await newRole(page, `E2E 디자이너 ${t}`)
-  const sw = await post(page, '/api/account/software', { name: `E2E 피그마 ${t}`, vendor: null, type: 'SAAS', note: null })
-  await post(page, '/api/account/plans', { softwareId: sw.id, name: '프로', seatTotal: 5, unitPrice: null, currency: null })
-  return { t, role, sw, roleName: `E2E 디자이너 ${t}`, swName: `E2E 피그마 ${t}` }
+  const roleName = `E2E 디자이너 ${key}`
+  const swName = `0E2E 피그마 ${key}`
+  const roles = (await (await page.request.get('/api/directory/job-roles')).json()) as { id: string; name: string }[]
+  const role = roles.find((r) => r.name === roleName) ?? await newRole(page, roleName)
+  const sw = await softwareNamed(page, swName)
+  await planNamed(page, sw.id, '프로', 5)
+  // 앞선 실행이 남긴 것을 되돌린다 — 직무 화면 시험은 빈 기본 라이선스에서 시작한다. 부여 시험의 직무는 늘 같은 기본이라
+  // 비우지 않는다(다시 넣을 때 자동 요청이 켜져 있으면 앞선 실행의 임직원에게 요청이 생긴다). 계정은 해제한다(5석이 차지 않게)
+  if (key === '직무 화면') {
+    expect((await page.request.put(`/api/account/job-defaults/${role.id}`, { data: { items: [] } })).status()).toBe(200)
+  }
+  await releaseAccountsOf(page, sw.id)
+  return { t, role, sw, roleName, swName }
 }
 
 test('직무 화면 — 기본 라이선스가 없으면 "기본 라이선스 만들기", 골라 저장하면 목록이 된다', async ({ page }) => {
-  const w = await world(page)
+  const w = await world(page, '직무 화면')
   await page.goto('/ko/settings/job-roles')
   // 표에서 직무를 고르면 오른쪽에 수정 칸과 기본 라이선스 조각이 온다(U-12e, S-4)
   await page.getByRole('row', { name: new RegExp(w.roleName) }).getByRole('link', { name: w.roleName }).click()
@@ -39,6 +54,8 @@ test('직무 화면 — 기본 라이선스가 없으면 "기본 라이선스 �
   const card = page.getByRole('region', { name: `${w.roleName} 기본 라이선스` })
   await expect(card).toContainText('기본 라이선스가 없습니다.')
   await card.getByRole('button', { name: '기본 라이선스 만들기' }).click()
+  // 500개 목록에 정말 들어 있는지부터(R-104)
+  await expect(card.getByRole('checkbox', { name: w.swName })).toBeVisible()
   await card.getByRole('checkbox', { name: w.swName }).check()
   await card.getByRole('button', { name: '저장' }).click()
   await expect(card.getByRole('status')).toHaveText('기본 라이선스를 저장했습니다.')
@@ -63,7 +80,7 @@ test('직무 화면 — 기준 편집으로 칸을 고치면 저장 뒤 점수�
 })
 
 test('임직원 상세 — 머리 · 보유 자산 · 보유 계정, 직무 기본이 미리 골라진 부여 묶음으로 주면 부여 근거가 직무 이름이다', async ({ page }) => {
-  const w = await world(page)
+  const w = await world(page, '부여')
   expect((await page.request.put(`/api/account/job-defaults/${w.role.id}`, {
     data: { items: [{ softwareId: w.sw.id, planId: null }] },
   })).status()).toBe(200)

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { softwareNamed } from './helpers'
 
 /**
  * R-66 ①(docs/review/01-structure.md "QA 순회 2026-12-03 둘째 옮김", 03-decisions 13-159) — 말 · 기록.
@@ -31,9 +32,9 @@ test('다 — 변경 이력: 기간으로 걸러 0건이면 거른 결과 문구
 })
 
 test('다 — 계정 관리: 계정 없는 소프트웨어로 걸러 0건이면 거른 결과 문구와 필터 해제 링크', async ({ page }) => {
-  const sw = await page.request.post('/api/account/software', { data: { name: `E2E 빈 거르기 ${tag()}`, vendor: null, type: 'SAAS', note: null } })
-  expect(sw.status()).toBe(201)
-  const { id } = (await sw.json()) as { id: string }
+  // 계정이 붙지 않는 소프트웨어 하나 — 이름으로 찾아 다시 쓴다(리뷰 R-104). 거르기 칸은 이름 차례 500개 목록(`listSoftware`)에
+  // 든 id 만 받아, 목록에서 밀리면 거르기가 빠지고 계정이 보인다 — 이름을 숫자로 시작해 맨 앞에 둔다
+  const { id } = await softwareNamed(page, '0E2E 빈 거르기')
 
   await page.goto(`/ko/accounts?softwareId=${id}&status=ALL&view=all`)
   const empty = page.locator('main p.empty[role=status]')

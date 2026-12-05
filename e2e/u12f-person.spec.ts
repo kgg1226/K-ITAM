@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { kstDay, overflowsX, shownDay } from './helpers'
+import { kstDay, overflowsX, planNamed, releaseAccountsOf, shownDay, softwareNamed } from './helpers'
 
 /**
  * 임직원 상세(03-decisions ⑩ S-2 · S-8, 정본 Ex06, step-U U-12f) — 머리의 주 버튼 "정보 수정" + 더 보기(⋯),
@@ -89,11 +89,18 @@ test('더 보기 — 휴직 처리 · 재직 복귀, 퇴사 처리(파기 예정
 test('라이선스 부여 — 선택만: 붙을 플랜과 빈 좌석을 보이고, 플랜 · 관리자 칸이 없으며, 이미 가진 것은 고를 수 없다', async ({ page }) => {
   const t = tag()
   // 가: 플랜 둘(첫 플랜 "기본" 은 1석이고 이미 다른 사람이 씀 → 빈 좌석 0), 나: 플랜 하나
-  const ga = (await post(page, '/api/account/software', { name: `E2E 선택 ${t} 가`, vendor: null, type: 'SAAS', note: null }))!
-  const gaFirst = (await post(page, '/api/account/plans', { softwareId: ga.id, name: '기본', seatTotal: 1, unitPrice: null, currency: null }))!
-  await post(page, '/api/account/plans', { softwareId: ga.id, name: '확장', seatTotal: 10, unitPrice: null, currency: null })
-  const na = (await post(page, '/api/account/software', { name: `E2E 선택 ${t} 나`, vendor: null, type: 'SAAS', note: null }))!
-  await post(page, '/api/account/plans', { softwareId: na.id, name: '팀', seatTotal: null, unitPrice: null, currency: null })
+  // 소프트웨어는 이름으로 다시 쓴다(리뷰 R-104) — 라이선스 부여 고르기는 이름 차례 500개까지라(`listSoftware`) 돌릴 때마다 새로 만들면
+  // 앞선 실행이 남긴 소프트웨어에 밀린다. 숫자로 시작해 맨 앞에 두고, 앞선 실행의 계정은 해제해 좌석이 이 시험의 것에서 시작하게 한다.
+  // 플랜은 처음 만들 때 "기본" 을 먼저 만들어 첫 플랜이 늘 "기본" 이다
+  const gaName = '0E2E 선택 가'
+  const naName = '0E2E 선택 나'
+  const ga = await softwareNamed(page, gaName)
+  const na = await softwareNamed(page, naName)
+  await releaseAccountsOf(page, ga.id)
+  await releaseAccountsOf(page, na.id)
+  const gaFirst = await planNamed(page, ga.id, '기본', 1)
+  await planNamed(page, ga.id, '확장', 10)
+  await planNamed(page, na.id, '팀', null)
   const other = await person(page, t, 3)
   await post(page, '/api/account/accounts', {
     softwareId: ga.id, planId: gaFirst.id, personId: other.id, isAdmin: false, consumesSeat: true,
@@ -106,30 +113,30 @@ test('라이선스 부여 — 선택만: 붙을 플랜과 빈 좌석을 보이�
   // 라이선스 부여는 평소 접혀 있다 — "라이선스 부여" 단추를 눌러 펼친다(13-119, 리뷰 R-47)
   await page.locator('.person-grant > summary').click()
   const grant = page.getByRole('region', { name: /라이선스 부여/ })
-  await grant.getByRole('searchbox').fill(`E2E 선택 ${t}`)
+  await grant.getByRole('searchbox').fill('0E2E 선택')
   // 플랜 · 관리자 · 좌석 고르기가 없다
   await expect(grant.getByRole('combobox')).toHaveCount(0)
   await expect(grant.getByRole('checkbox', { name: '관리자' })).toHaveCount(0)
-  const rowGa = grant.getByRole('listitem').filter({ hasText: `E2E 선택 ${t} 가` })
+  const rowGa = grant.getByRole('listitem').filter({ hasText: gaName })
   await expect(rowGa).toContainText('기본 외 1 · 빈 좌석 0')
-  await expect(grant.getByRole('listitem').filter({ hasText: `E2E 선택 ${t} 나` })).toContainText('팀')
+  await expect(grant.getByRole('listitem').filter({ hasText: naName })).toContainText('팀')
 
-  await grant.getByRole('checkbox', { name: `E2E 선택 ${t} 가` }).check()
-  await grant.getByRole('checkbox', { name: `E2E 선택 ${t} 나` }).check()
+  await grant.getByRole('checkbox', { name: gaName }).check()
+  await grant.getByRole('checkbox', { name: naName }).check()
   // 고르는 동안에는 알리지 않는다 — 넘기게 될 때만, 부여를 누른 뒤 보내기 전에 묻는다(03-decisions 13-65, 리뷰 R-48)
   await expect(grant.getByRole('alert')).toHaveCount(0)
   await grant.getByRole('button', { name: '2개 부여' }).click()
   // 빈 좌석이 없어도 막지 않는다(03-flows 10) — 경고 상자가 뜨고 "그래도 할당" 을 눌러야 붙는다
   const box = grant.getByRole('alert')
-  await expect(box).toContainText(`E2E 선택 ${t} 가 · 기본 좌석 1석을 모두 쓰고 있습니다. 할당하면 쓰는 좌석이 2석이 되어 1석 초과됩니다.`)
-  await expect(page.getByRole('region', { name: /보유 계정/ }).getByRole('row', { name: new RegExp(`E2E 선택 ${t} 가`) })).toHaveCount(0)
+  await expect(box).toContainText(`${gaName} · 기본 좌석 1석을 모두 쓰고 있습니다. 할당하면 쓰는 좌석이 2석이 되어 1석 초과됩니다.`)
+  await expect(page.getByRole('region', { name: /보유 계정/ }).getByRole('row', { name: new RegExp(gaName) })).toHaveCount(0)
   await box.getByRole('button', { name: '그래도 할당' }).click()
 
   const owned = page.getByRole('region', { name: /보유 계정/ })
-  await expect(owned.getByRole('row', { name: new RegExp(`E2E 선택 ${t} 가`) })).toContainText('기본')
-  await expect(owned.getByRole('row', { name: new RegExp(`E2E 선택 ${t} 나`) })).toContainText('팀')
+  await expect(owned.getByRole('row', { name: new RegExp(gaName) })).toContainText('기본')
+  await expect(owned.getByRole('row', { name: new RegExp(naName) })).toContainText('팀')
   // 이제 가진 것 — 고를 수 없다
-  await expect(grant.getByRole('checkbox', { name: new RegExp(`E2E 선택 ${t} 가`) })).toBeDisabled()
+  await expect(grant.getByRole('checkbox', { name: new RegExp(gaName) })).toBeDisabled()
   await expect(rowGa).toContainText('이미 보유')
 })
 

@@ -12,7 +12,15 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   // 공용 계정은 만든 사람이 임시 책임자다 — 시험 계정을 임직원과 이어 둔다(R-30)
   const me = await ensureAdminPerson(page)
   const tag = String(Date.now()).slice(-6)
-  const sw = `E2E 흐름 ${tag}`
+  // 소프트웨어 목록은 이름 차례 500개까지다(`listSoftware`) — 앞선 실행이 남긴 소프트웨어에 밀리면 등록한 줄이 목록에 없다(리뷰 R-104).
+  // 이 시험은 화면으로 **새로 등록하는 것**을 보고, 계정 이력이 남은 소프트웨어는 지울 수 없다(13-176 ⑦). 그래서 이름을 하나로
+  // 두어 숫자로 시작해 목록 맨 앞에 들게 하고, 앞선 실행이 남긴 같은 이름은 예전 자리의 이름("E2E 흐름 …")으로 바꿔 비킨 뒤 새로 등록한다
+  const sw = '0E2E 흐름'
+  const left = (await (await page.request.get(`/api/account/software?q=${encodeURIComponent(sw)}`)).json()) as { id: string; name: string; version: number }[]
+  for (const s of left.filter((s) => s.name === sw)) {
+    const moved = await page.request.patch(`/api/account/software/${s.id}`, { data: { version: s.version, name: `E2E 흐름 지난 ${s.id.slice(0, 8)}` } })
+    expect(moved.status(), '앞선 실행의 소프트웨어 이름 비키기').toBe(204)
+  }
 
   // ── 소프트웨어 등록 ──
   await page.goto('/ko/software')

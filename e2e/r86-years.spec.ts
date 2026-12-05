@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { watchErrors } from './helpers'
+import { softwareNamed, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-86 — 연도별 비용(03-decisions 13-174 ⑤ · ⑥, screens 계약 "갱신 · 연도별 비용").
@@ -22,7 +22,8 @@ async function drop(page: Page, ...ids: string[]) {
 test('가 — 한 계약뿐인 연도별 비용: 갱신 단추가 있으면 두 문장, 해지한 계약은 한 문장', async ({ page }) => {
   const errors = watchErrors(page)
   const tag = String(Date.now()).slice(-6)
-  const sw = await post(page, '/api/account/software', { name: `예시 메모 도구 ${tag}`, vendor: null, type: 'SAAS', note: null })
+  // 이름으로 찾아 다시 쓴다 — 돌릴 때마다 새로 만들면 쌓인다(리뷰 R-104)
+  const sw = await softwareNamed(page, '예시 메모 도구 고정')
   const c = await post(page, '/api/cost/contracts', {
     name: `E2E 연도별 빈 칸 ${tag}`, vendor: '예시 벤더', cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
     startDate: '2026-01-01', endDate: '2026-12-31', renewDate: null, autoRenew: false, softwareIds: [sw.id],
@@ -47,7 +48,8 @@ test('가 — 한 계약뿐인 연도별 비용: 갱신 단추가 있으면 두 
 test('나 — 월간 → 월간 → 연간: 금액에 "/월" · "/년", 주기가 바뀐 줄의 전년 대비는 "—"', async ({ page }) => {
   const errors = watchErrors(page)
   const tag = String(Date.now()).slice(-6)
-  const sw = await post(page, '/api/account/software', { name: `예시 회의 도구 ${tag}`, vendor: null, type: 'SAAS', note: null })
+  // 이름으로 찾아 다시 쓴다 — 돌릴 때마다 새로 만들면 쌓인다(리뷰 R-104)
+  const sw = await softwareNamed(page, '예시 회의 도구 고정')
   const base = { vendor: '예시 벤더', currency: 'KRW', renewDate: null, autoRenew: false, softwareIds: [sw.id] }
   const m1 = await post(page, '/api/cost/contracts', {
     ...base, name: `E2E 회의 월간 ${tag}`, cycle: 'MONTHLY', amount: '150000', startDate: '2025-01-01', endDate: '2025-12-31',

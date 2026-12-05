@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { softwareNamed } from './helpers'
 
 /**
  * 작업명 꼬리표(03-decisions 13-70 · 13-100 · 13-101, 리뷰 R-44)를 **화면으로** 본다.
@@ -15,8 +16,8 @@ test('변경 이력 — 범례 다섯 · 생성 초록 · 수정 파랑 · 삭�
   expect((await page.request.patch(`/api/classification/classes/${cls.id}`, { data: { version: cls.version, name: `E2E 꼬리표 바꿈 ${tag}` } })).status()).toBe(200)
   expect((await page.request.delete(`/api/classification/classes/${cls.id}`)).status()).toBe(204)
   // 계약 하나를 보관한다 — 작업명은 수정, 고유한 말은 보관
-  const sw = await page.request.post('/api/account/software', { data: { name: `E2E 꼬리표 SW ${tag}`, vendor: null, type: 'SAAS', note: null } })
-  const swId = ((await sw.json()) as { id: string }).id
+  // 이름으로 찾아 다시 쓴다 — 돌릴 때마다 새로 만들면 쌓인다(리뷰 R-104)
+  const swId = (await softwareNamed(page, 'E2E 꼬리표 SW 고정')).id
   const c = await page.request.post('/api/cost/contracts', {
     data: {
       name: `E2E 꼬리표 계약 ${tag}`, vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',

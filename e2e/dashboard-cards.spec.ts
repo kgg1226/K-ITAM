@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { overflowsX } from './helpers'
+import { overflowsX, softwareNamed } from './helpers'
 
 /**
  * 대시보드 카드 줄 · 이번 달에 셀 비용 표 · 남은 날(03-decisions 13-102 ~ 13-105, 리뷰 R-49)을 **화면으로** 본다.
@@ -23,14 +23,18 @@ function thisYear(): { start: string; end: string } {
 
 test('카드 줄 넷 — 월 환산 카드 = "이번 달에 셀 비용" 합 문장, 내 계약 줄의 이달 분, 갱신 카드의 "이름 · 갱신 n일 전"', async ({ page }) => {
   const tag = String(Date.now()).slice(-6)
-  const sw = await page.request.post('/api/account/software', { data: { name: `E2E 이달 분 ${tag}`, vendor: null, type: 'SAAS', note: null } })
-  expect(sw.status()).toBe(201)
-  const softwareId = ((await sw.json()) as { id: string }).id
+  // 소프트웨어는 이름으로 다시 쓴다(리뷰 R-104). 표는 이달 분 큰 순 열 줄이고 같은 금액이면 계약 이름 순이라, 돌릴 때마다 같은 금액의
+  // 계약을 더하면 앞선 실행의 계약에 밀려 이 실행의 줄이 열 줄 밖으로 간다. 그 소프트웨어에 걸린 앞선 실행의 계약은 지우고(결제 · 첨부가
+  // 없어 지울 수 있다 — 소프트웨어 줄이 하나), 계약 이름도 숫자로 시작해 같은 금액 가운데 맨 앞에 둔다
+  const swName = '0E2E 이달 분'
+  const { id: softwareId } = await softwareNamed(page, swName)
+  const left = (await (await page.request.get(`/api/cost/contracts?targetId=${softwareId}&includeArchived=1`)).json()) as { id: string }[]
+  for (const c of left) expect((await page.request.delete(`/api/cost/contracts/${c.id}`)).status(), '앞선 실행의 계약 지우기').toBe(204)
   // 이번 달에 걸친 큰 연간 계약 — 이달 분 큰 순 열 줄 안에 든다(₩120,000,000 ÷ 12 = ₩10,000,000)
   const { start, end } = thisYear()
   const made = await page.request.post('/api/cost/contracts', {
     data: {
-      name: `E2E 이달 분 계약 ${tag}`, vendor: null, cycle: 'ANNUAL', amount: '120000000', currency: 'KRW',
+      name: `0E2E 이달 분 계약 ${tag}`, vendor: null, cycle: 'ANNUAL', amount: '120000000', currency: 'KRW',
       startDate: start, endDate: end, renewDate: null, autoRenew: false, softwareIds: [softwareId],
     },
   })
@@ -45,7 +49,7 @@ test('카드 줄 넷 — 월 환산 카드 = "이번 달에 셀 비용" 합 문�
   const table = page.getByRole('region', { name: '소프트웨어 비용' }).locator('.month-share')
   await expect(table.getByRole('heading', { name: '이번 달에 셀 비용' })).toBeVisible()
   await expect(table.locator('thead th')).toHaveText(['소프트웨어', '계약 기간', '계약 금액', '개월 수', '이달 분'])
-  const mine = table.locator('tbody tr').filter({ hasText: `E2E 이달 분 ${tag}` })
+  const mine = table.locator('tbody tr').filter({ hasText: swName })
   await expect(mine).toHaveCount(1)
   await expect(mine.locator('td')).toHaveText([/~/, '₩120,000,000', '12', '₩10,000,000'])
   expect(await table.locator('tbody tr').count()).toBeLessThanOrEqual(10)
@@ -78,8 +82,8 @@ test('카드 줄 넷 — 월 환산 카드 = "이번 달에 셀 비용" 합 문�
 
 test('계약 목록 — "90일 안 갱신" 버튼(75일은 들고 120일은 빠짐), 계약 상세의 남은 날은 "갱신 75일 전" 이고 "D-n" 이 없다', async ({ page }) => {
   const tag = String(Date.now()).slice(-6)
-  const sw = await page.request.post('/api/account/software', { data: { name: `E2E 90일 ${tag}`, vendor: null, type: 'SAAS', note: null } })
-  const softwareId = ((await sw.json()) as { id: string }).id
+  // 이름으로 찾아 다시 쓴다 — 돌릴 때마다 새로 만들면 쌓인다(리뷰 R-104)
+  const softwareId = (await softwareNamed(page, 'E2E 90일 고정')).id
   const day = (n: number) => new Date(Date.now() + 9 * 3600_000 + n * 86_400_000).toISOString().slice(0, 10)
   for (const [name, endDate] of [['75일', day(75)], ['120일', day(120)]] as const) {
     const r = await page.request.post('/api/cost/contracts', {

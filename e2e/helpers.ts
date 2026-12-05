@@ -152,6 +152,39 @@ export async function ensureAdminPerson(page: Page): Promise<string> {
   return me.name
 }
 
+/**
+ * **이름으로 찾아 다시 쓰는 소프트웨어**(리뷰 R-104) — 같은 이름이 있으면 그것을, 없으면 새로 만든다. 소프트웨어 이름은 겹칠 수
+ * 없고 계정 · 계약 대상이 붙으면 지울 수 없어, 돌릴 때마다 새로 만들면 앞선 실행이 남긴 것이 쌓인다. 쌓이면 이름 차례 500개 목록
+ * (`listSoftware` · `JOB_DEFAULT_MAX_ITEMS`)에서 뒤 차례 이름이 밀린다. 그런 목록에서 찾는 시험은 이름을 숫자로 시작해 맨 앞에 둔다.
+ */
+export async function softwareNamed(page: Page, name: string): Promise<{ id: string }> {
+  const res = await page.request.get(`/api/account/software?q=${encodeURIComponent(name)}`)
+  expect(res.status(), name).toBe(200)
+  const hit = ((await res.json()) as { id: string; name: string }[]).find((s) => s.name === name)
+  if (hit) return { id: hit.id }
+  const made = await page.request.post('/api/account/software', { data: { name, vendor: null, type: 'SAAS', note: null } })
+  expect(made.status(), name).toBe(201)
+  return { id: ((await made.json()) as { id: string }).id }
+}
+
+/** 다시 쓰는 소프트웨어의 플랜 — 같은 이름이 있으면 그것을, 없으면 새로 만든다(리뷰 R-104). 플랜 이름은 소프트웨어 안에서 겹칠 수 없다 */
+export async function planNamed(page: Page, softwareId: string, name: string, seatTotal: number | null): Promise<{ id: string }> {
+  const sw = (await (await page.request.get(`/api/account/software/${softwareId}`)).json()) as { plans: { id: string; name: string }[] }
+  const hit = sw.plans.find((p) => p.name === name)
+  if (hit) return { id: hit.id }
+  const made = await page.request.post('/api/account/plans', { data: { softwareId, name, seatTotal, unitPrice: null, currency: null } })
+  expect(made.status(), name).toBe(201)
+  return { id: ((await made.json()) as { id: string }).id }
+}
+
+/** 앞선 실행이 그 소프트웨어에 남긴 계정을 해제한다 — 다시 쓰는 소프트웨어가 빈 좌석 · 빈 계정 목록에서 시작하게(리뷰 R-104) */
+export async function releaseAccountsOf(page: Page, softwareId: string): Promise<void> {
+  const left = (await (await page.request.get(`/api/account/accounts?softwareId=${softwareId}`)).json()) as { id: string; version: number }[]
+  for (const a of left) {
+    expect((await page.request.delete(`/api/account/accounts/${a.id}`, { data: { version: a.version } })).status()).toBe(204)
+  }
+}
+
 export const SEAT_SW = 'E2E 좌석 고정'
 export const SEAT_PLAN = '상한 3석'
 
@@ -162,7 +195,9 @@ export const SEAT_PLAN = '상한 3석'
 export async function ensureSeatFixture(page: Page): Promise<string> {
   await ensurePeople(page, 3)
 
-  await page.goto('/ko/software')
+  // 검색으로 찾는다 — 소프트웨어 목록은 이름 차례 500개까지라(`listSoftware`) 앞선 실행이 남긴 것이 쌓이면 이 이름이 목록에서
+  // 빠지고, 없는 줄 알고 다시 등록하다 같은 이름으로 막힌다(리뷰 R-104). 검색은 상한 앞에서 거른다
+  await page.goto(`/ko/software?q=${encodeURIComponent(SEAT_SW)}`)
   const card = page.locator('.software__table tbody tr').filter({ hasText: SEAT_SW })
   if ((await card.count()) === 0) {
     await page.click('.page-head a:has-text("소프트웨어 등록")')
