@@ -297,14 +297,16 @@ export default async function SoftwareDetailPage(props: {
                 label={ko.accountSearch}
                 buttons={(
                   // 필터 버튼과 같은 모양(04-ui "필터 버튼") — 한 번에 하나만 켜지는 링크다
-                  <ul className="status-filter" aria-label={ko.chipsLabel}>
+                  // 플랜 이름(상한 60자)이 칩 줄 폭을 넘으면 이름만 말줄임하고 건수는 남긴다(리뷰 R-105 가). 전체 이름은 바로 위 플랜 요약 표에
+                  // 있고, 칩의 접근 이름 · 찾기 · 복사는 전체 이름 그대로다. title 은 마우스로 볼 때 덧붙인 길일 뿐이다
+                  <ul className="status-filter status-filter--plans" aria-label={ko.chipsLabel}>
                     {chips.map((c) => (
                       <li key={c.key}>
                         <Link
                           className={c.key === chip ? 'status-btn status-btn--on' : 'status-btn'} scroll={false}
-                          href={chipHref(c.key)} aria-current={c.key === chip ? 'true' : undefined}
+                          href={chipHref(c.key)} aria-current={c.key === chip ? 'true' : undefined} title={c.label}
                         >
-                          {c.label} <span className="status-btn__count num">{c.n}</span>
+                          <span className="status-btn__label">{c.label}</span> <span className="status-btn__count num">{c.n}</span>
                         </Link>
                       </li>
                     ))}
@@ -360,7 +362,7 @@ export default async function SoftwareDetailPage(props: {
                         {/* 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 서버가 판정해 실었다 */}
                         {h.personSub && <PersonSub {...h.personSub} locale={locale} />}
                       </span>
-                      {h.planName && <span className="tag tag--quiet">{h.planName}</span>}
+                      {h.planName && <span className="tag tag--quiet software-detail__plan-tag">{h.planName}</span>}
                     </li>
                   ))}
                 </ul>
@@ -435,8 +437,9 @@ export default async function SoftwareDetailPage(props: {
                 <li key={c.id}>
                   <Link href={contractHref(locale, c.id)}>{c.name}</Link>
                   {/* 이 소프트웨어의 한 플랜만 덮는 계약이면 어느 플랜인지 적는다 */}
+                  {/* 끊을 곳 없는 긴 플랜 이름은 꼬리표 안에서 줄을 바꾼다(리뷰 R-105 나 — R-103 가와 같은 길) */}
                   {c.targets.filter((t) => t.targetId === id && t.planName).map((t) => (
-                    <span key={t.planId} className="tag tag--quiet">{t.planName}</span>
+                    <span key={t.planId} className="tag tag--quiet software-detail__plan-tag">{t.planName}</span>
                   ))}
                   <span className="costs__rank-tag">
                     {c.cycle === 'ONETIME' && (
