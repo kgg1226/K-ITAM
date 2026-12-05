@@ -123,6 +123,13 @@ export const common = {
   dateMonthPlaceholder: '예: 2026/11',
   dateInvalid: '날짜는 2026/11/25 꼴로 적으십시오.',
   dateMonthInvalid: '달은 2026/11 꼴로 적으십시오.',
+  // 금액 칸의 틀림 — 무엇이 틀렸는지 가른다(03-decisions 13-176 ④, 리뷰 R-90 마). 까닭은 core/domain/money-input `moneyProblem`, 문장을 고르는 것은 core/http/zod `zMoney`
+  moneyNegative: '금액은 0 이상으로 적으십시오.',
+  moneyTooBig: '금액은 999,999,999,999 까지 적을 수 있습니다.',
+  moneyFraction: '소수점은 두 자리까지입니다.',
+  moneyNotNumber: '금액은 숫자로 적으십시오.',
+  // 단가 칸이 받는 통화 밖(03-decisions 13-176 ③, 리뷰 R-90 라) — 목록은 core/domain/price-currency
+  priceCurrencyOnly: (codes: readonly string[]) => `통화는 ${codes.join(' · ')} 가운데 하나로 고르십시오.`,
   // 날짜 칸 옆 달력 단추(03-decisions 13-57, 리뷰 R-40) — 칸 이름을 앞에 붙여 읽는다(같은 폼의 시작 · 끝 날짜를 가르게)
   datePick: (field: string) => (field ? `${field} 달력에서 고르기` : '달력에서 고르기'),
 

@@ -63,7 +63,7 @@ export function PlanForm({ softwareId, plan, mode, showPrice, closeHref, default
   function submit(e: React.FormEvent) {
     e.preventDefault()
     const editing = mode === 'edit'
-    const body = planBody(f, { showPrice, editing })
+    const body = planBody(f, { showPrice, editing, currencyWas: plan?.currency ?? null })
     void send(editing ? 'PATCH' : 'POST', editing
       ? { version: plan!.version, ...body }
       : { softwareId, ...body, ...(defaultAccounts > 0 ? { moveDefaultAccounts: move } : {}) })

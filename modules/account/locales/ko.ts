@@ -24,6 +24,8 @@ export const ko = {
   defaultPlanHelp: '플랜을 따로 두지 않는 소프트웨어도 이 상한 · 단가로 셉니다. 플랜을 더하면 플랜 요약 표의 "기본 플랜" 줄이 됩니다.',
   defaultPlanFailed: (why: string) => `소프트웨어는 고쳤지만 기본 플랜은 고치지 못했습니다 — ${why}`,
   currency: '통화',
+  // 예전에 받은, 고시 환율이 없는 통화가 저장된 플랜(03-decisions 13-176 ③ — 바꾸지 않는다, 리뷰 R-90 라)
+  currencyNoFx: '환율 없음 — 비용에 넣지 않습니다',
   seatCap: '좌석 상한',
   seatEmptyHelp: '비우면 무제한입니다. 0 과 뜻이 다릅니다.',
   // 플랜 추가 · 수정 · 삭제 칸(03-decisions 13-66, 리뷰 R-37)
@@ -122,7 +124,13 @@ export const ko = {
     `소프트웨어 ${n}개에 계정을 할당했습니다. 좌석을 넘긴 곳: ${where}`,
   assignManyHelp:
     '소프트웨어마다 플랜을 고릅니다. 관리자 여부와 좌석 소비는 한 번에 정합니다. 이미 계정이 있는 소프트웨어도 다른 플랜이면 할당됩니다.',
-  deleteSoftwareHelp: '계정과 계약이 없는 소프트웨어만 지울 수 있습니다. 되돌릴 수 없습니다.',
+  // 삭제 칸 설명과 막힐 때의 문장(03-decisions 13-176 ⑦, 리뷰 R-90 다) — 막힐 때는 걸린 것만 한 문장에. 고르는 것은 rules `softwareDeleteBlocked`
+  deleteSoftwareHelp: '플랜 · 계정 · 계약 대상 · 지난 달 비용 기록이 없는 소프트웨어만 지울 수 있습니다. 되돌릴 수 없습니다.',
+  deleteSoftwareBlocked: (parts: string[]) => `지울 수 없습니다 — ${parts.join(' · ')}`,
+  deleteBlockPlans: (n: number) => `플랜 ${n}개`,
+  deleteBlockAccounts: (n: number) => `계정 ${n}개`,
+  deleteBlockTarget: '계약 대상',
+  deleteBlockPastCost: '지난 달 비용 기록',
   yes: '예',
   seatNote: '좌석 집계는 "좌석" 이 켜진 계정만 셉니다. 관리자 여부와는 별개입니다.',
   colAdmin: '관리자',

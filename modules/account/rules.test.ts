@@ -4,7 +4,8 @@ import { JOB_DEFAULT_MAX_ITEMS, parseJobDefaultItems } from './rules'
 import { ko } from './locales/ko'
 import {
   CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, accountPool, assignChoicesOf, filterSoftwareAccounts,
-  leaveAccountsOf, leaveSharedOf, livePicks, outsideJobRoles, pickAccountChip, pickByJobRole, planBody,
+  PLAN_ORDER_KEYS, leaveAccountsOf, leaveSharedOf, livePicks, outsideJobRoles, pickAccountChip, pickByJobRole, planBody,
+  softwareDeleteBlocked,
 } from './rules'
 
 type P = Parameters<typeof assignChoicesOf>[0][number]
@@ -210,6 +211,47 @@ describe('플랜 칸이 보내는 본문 — 좌석 상한 · 단가와 단가 �
     expect(planBody({ ...f, unitPrice: '' }, { showPrice: false, editing: false })).toEqual({
       name: 'Enterprise', seatTotal: 5, unitPrice: null, currency: null,
     })
+  })
+
+  it('고칠 때 예전에 받은 목록 밖 통화를 그대로 두면 통화를 보내지 않는다 — 저장된 통화를 바꾸지 않고 막히지도 않게(R-90 라)', () => {
+    const body = planBody({ ...f, currency: 'ABC' }, { showPrice: true, editing: true, currencyWas: 'ABC' })
+    expect(body).toEqual({ name: 'Enterprise', seatTotal: 5, unitPrice: '270000', unitPriceMonths: 3 })
+    expect('currency' in body).toBe(false)
+  })
+
+  it('목록 안 통화로 바꾸면 보낸다 · 목록 안 통화는 그대로여도 예전처럼 보낸다 · 새로 만들 때는 늘 보낸다', () => {
+    expect(planBody({ ...f, currency: 'USD' }, { showPrice: true, editing: true, currencyWas: 'ABC' }).currency).toBe('USD')
+    expect(planBody(f, { showPrice: true, editing: true, currencyWas: 'KRW' }).currency).toBe('KRW')
+    expect(planBody({ ...f, currency: 'ABC' }, { showPrice: true, editing: false, currencyWas: 'ABC' }).currency).toBe('ABC')
+  })
+})
+
+describe('플랜의 순서 — 순서 값 → 먼저 만든 것 → id, 이름은 보지 않는다(03-decisions 13-176 ②, 리뷰 R-90 가)', () => {
+  it('열쇠 셋이 이 차례다 — 같은 순서 값이면 먼저 만든 플랜이 앞(플랜을 더해도 "첫 플랜" 이 그대로)', () => {
+    expect(PLAN_ORDER_KEYS).toEqual(['order', 'createdAt', 'id'])
+    expect(PLAN_ORDER_KEYS).not.toContain('name')
+  })
+})
+
+describe('소프트웨어 삭제가 막히는 까닭 — 걸린 것만 한 문장에(03-decisions 13-176 ⑦, 리뷰 R-90 다)', () => {
+  const none = { plans: 0, accounts: 0, contractTargets: 0, pastCost: 0 }
+
+  it('넷 다 걸리면 넷을 한 문장에 — 이 차례로', () => {
+    expect(softwareDeleteBlocked({ plans: 2, accounts: 3, contractTargets: 1, pastCost: 4 }))
+      .toBe('지울 수 없습니다 — 플랜 2개 · 계정 3개 · 계약 대상 · 지난 달 비용 기록')
+  })
+
+  it('걸린 것만 — 계정 · 계약 대상', () => {
+    expect(softwareDeleteBlocked({ ...none, accounts: 1, contractTargets: 2 })).toBe('지울 수 없습니다 — 계정 1개 · 계약 대상')
+    expect(softwareDeleteBlocked({ ...none, pastCost: 1 })).toBe('지울 수 없습니다 — 지난 달 비용 기록')
+  })
+
+  it('걸린 것이 없으면 null — 지운다', () => {
+    expect(softwareDeleteBlocked(none)).toBeNull()
+  })
+
+  it('삭제 칸 설명은 넷을 모두 적는다', () => {
+    expect(ko.deleteSoftwareHelp).toBe('플랜 · 계정 · 계약 대상 · 지난 달 비용 기록이 없는 소프트웨어만 지울 수 있습니다. 되돌릴 수 없습니다.')
   })
 })
 

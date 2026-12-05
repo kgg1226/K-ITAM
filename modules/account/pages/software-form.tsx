@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { PRICE_BASIS_DEFAULT } from '@/core/domain/plan-price'
+import { isPriceCurrency } from '@/core/domain/price-currency'
 import type { PlanDto, SoftwareDto, SoftwareType } from '../dto'
 import { ko } from '../locales/ko'
 import { PlanPriceFields, type PlanPriceValues } from './plan-price-fields'
@@ -55,7 +56,11 @@ export function SoftwareForm({
     const unitPrice = dp.unitPrice.trim() || null
     return {
       ...(seatShown ? { seatTotal: dp.seatTotal.trim() === '' ? null : Number(dp.seatTotal) } : {}),
-      ...(showPrice ? { unitPrice, currency: unitPrice ? dp.currency : null, unitPriceMonths: unitPrice ? dp.unitPriceMonths : null } : {}),
+      // 단가 칸이 받지 않는 통화가 이미 저장돼 있고 그대로 두었으면 통화를 보내지 않는다 — 저장된 통화는 바꾸지 않는다(13-176 ③, 리뷰 R-90 라)
+      ...(showPrice ? {
+        unitPrice, unitPriceMonths: unitPrice ? dp.unitPriceMonths : null,
+        ...(software && unitPrice && dp.currency === defaultPlan?.currency && !isPriceCurrency(dp.currency) ? {} : { currency: unitPrice ? dp.currency : null }),
+      } : {}),
     }
   }
   const planChanged = JSON.stringify(dp) !== JSON.stringify(plan0)

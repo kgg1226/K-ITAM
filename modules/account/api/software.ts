@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
-import { zCurrency, zMoney } from '@/core/http/zod'
+import { zPriceCurrency, zMoney } from '@/core/http/zod'
 import { createSoftware, listSoftware } from '../service'
 
 const SwType = z.enum(['SAAS', 'INTERNAL', 'PACKAGE'])
@@ -17,7 +17,7 @@ const CreateInput = z.object({
     seatTotal: z.number().int().min(0).max(1_000_000).nullable(),
     unitPrice: zMoney.nullable(),
     unitPriceMonths: z.number().int().min(1).max(120).nullable().optional(),
-    currency: zCurrency.nullable(),
+    currency: zPriceCurrency.nullable(),
   }).optional(),
 })
 
