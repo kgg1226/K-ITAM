@@ -2,6 +2,8 @@
 // 직무로 사람을 고르는 규칙이 여기 있다 — DB 없이 돌려 확인할 수 있어야 한다.
 import type { PersonDto } from '@/modules/directory/reads'
 import type { AccountPickDto, AccountStatus, AssignChoicesDto, JobRolePickDto } from './dto'
+import { isPriceCurrency } from '@/core/domain/price-currency'
+import { ko } from './locales/ko'
 
 /**
  * 할당 묶음이 고를 수 있는 것을 만든다. **직무를 그룹으로 쓴다** — 새 표 없이(04-usage-feedback 17).
@@ -163,6 +165,33 @@ export function livePicks(picked: readonly string[], pool: readonly { id: string
   return { ids, elsewhere: ids.filter((id) => !here.has(id)).length }
 }
 
+// ── 플랜의 순서(03-decisions 13-176 ②, 리뷰 R-90 가) ─────────────────
+
+/**
+ * "첫 플랜" 과 플랜을 늘어놓는 모든 목록의 순서 — 순서 값(`order`) 오름 → 같으면 먼저 만든 플랜(`createdAt`) → id.
+ * **이름은 보지 않는다** — 이름 가나다 순이면 플랜을 하나 더할 때 기본으로 붙는 플랜(라이선스 부여 · 직무 기본 · 할당 묶음의
+ * 처음 값 · "첫 플랜 외 n")이 말없이 바뀌었다(QA 순회 2026-12-04 둘째 #4). service 가 이 열쇠로 정렬 하나(`PLAN_ORDER`)를
+ * 만들어 플랜을 읽는 모든 곳에 쓴다 — 곳마다 다시 적지 않는다.
+ */
+export const PLAN_ORDER_KEYS = ['order', 'createdAt', 'id'] as const
+
+// ── 소프트웨어 삭제가 막히는 까닭(03-decisions 13-176 ⑦, 리뷰 R-90 다) ─────────────────
+
+/**
+ * 걸린 것을 **다 센 뒤** 한 문장으로 — "지울 수 없습니다 — 플랜 n개 · 계정 n개 · 계약 대상 · 지난 달 비용 기록" 에서 걸린 것만.
+ * 예전에는 하나씩 막아, 플랜을 지우고 다시 누르면 계정으로 · 그다음 계약 대상으로 막혔다. 걸린 것이 없으면 `null`.
+ * 플랜은 기본 플랜을 세지 않는다 — 계정이 없으면 함께 지운다(13-123). 비용 기록은 이 달보다 앞선 달 줄만(13-121 ③).
+ */
+export function softwareDeleteBlocked(c: { plans: number; accounts: number; contractTargets: number; pastCost: number }): string | null {
+  const parts = [
+    c.plans > 0 ? ko.deleteBlockPlans(c.plans) : null,
+    c.accounts > 0 ? ko.deleteBlockAccounts(c.accounts) : null,
+    c.contractTargets > 0 ? ko.deleteBlockTarget : null,
+    c.pastCost > 0 ? ko.deleteBlockPastCost : null,
+  ].filter((p): p is string => p !== null)
+  return parts.length > 0 ? ko.deleteSoftwareBlocked(parts) : null
+}
+
 // ── 플랜 추가 · 수정 칸이 보내는 본문(리뷰 R-37) ─────────────────
 
 export type PlanFormValues = { name: string; seatTotal: string; unitPrice: string; currency: string; unitPriceMonths: number }
@@ -173,12 +202,21 @@ export type PlanFormValues = { name: string; seatTotal: string; unitPrice: strin
  *
  * **단가 칸이 숨김인 사람(`software.planPrice`)이 고칠 때는 단가 칸들을 보내지 않는다.** 보내면 빈 칸이 `null` 로 가서
  * 볼 수 없는 단가를 지운다 — 예전 칸이 그랬다. 새로 만들 때는 api 가 칸을 요구하므로 `null` 을 보낸다.
+ *
+ * **고칠 때 단가 칸이 받지 않는 통화가 이미 저장돼 있고 그대로 두었으면 통화를 보내지 않는다**(`currencyWas`, 03-decisions
+ * 13-176 ③ · 리뷰 R-90 라) — api 는 KRW 와 고시 통화만 받으므로, 보내면 좌석 상한만 고쳐도 막힌다. 저장된 통화는 바꾸지 않는다.
  */
-export function planBody(f: PlanFormValues, o: { showPrice: boolean; editing: boolean }): Record<string, unknown> {
+export function planBody(
+  f: PlanFormValues, o: { showPrice: boolean; editing: boolean; currencyWas?: string | null },
+): Record<string, unknown> {
   const base = { name: f.name.trim(), seatTotal: f.seatTotal.trim() === '' ? null : Number(f.seatTotal) }
   if (!o.showPrice) return o.editing ? base : { ...base, unitPrice: null, currency: null }
   const unitPrice = f.unitPrice.trim() || null
-  return { ...base, unitPrice, currency: unitPrice ? f.currency : null, unitPriceMonths: unitPrice ? f.unitPriceMonths : null }
+  const keepCurrency = o.editing && unitPrice !== null && f.currency === o.currencyWas && !isPriceCurrency(f.currency)
+  return {
+    ...base, unitPrice, ...(keepCurrency ? {} : { currency: unitPrice ? f.currency : null }),
+    unitPriceMonths: unitPrice ? f.unitPriceMonths : null,
+  }
 }
 
 // ── 직무 기본 라이선스의 모양(03-decisions 13-93, 리뷰 R-42) ─────────────────

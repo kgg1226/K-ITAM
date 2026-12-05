@@ -5,11 +5,15 @@
 
 import { prisma } from '@/core/infra/db'
 import { dayToDate, kstToday } from '@/core/domain/day'
+import { FX_CURRENCIES } from '@/core/domain/price-currency'
 import { log } from '@/core/infra/log'
 import { RESULT_MESSAGE, parseRate, parseUnit } from './parse'
 
-/** 우리가 쓰는 통화만 저장한다. 전부 받으면 쓰지 않는 행이 날마다 쌓인다. */
-const WANTED = new Set(['USD', 'JPY', 'EUR', 'CNH', 'GBP'])
+/**
+ * 우리가 쓰는 통화만 저장한다. 전부 받으면 쓰지 않는 행이 날마다 쌓인다. 목록은 단가 칸이 받는 통화와 한 곳이다
+ * (core/domain/price-currency, 03-decisions 13-176 ③) — 여기서 받아오지 않는 통화를 단가 칸이 받으면 비용에서 빠진다.
+ */
+const WANTED: ReadonlySet<string> = new Set(FX_CURRENCIES)
 
 const SOURCE = '한국수출입은행 매매기준율'
 const BASE = 'https://oapi.koreaexim.go.kr/site/program/financial/exchangeJSON'

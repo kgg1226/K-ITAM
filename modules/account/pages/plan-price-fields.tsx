@@ -5,6 +5,7 @@ import { amount } from '@/core/domain/money-view'
 import {
   PRICE_BASIS_OTHER, monthlyUnitPrice, priceBasisKind, type PriceBasisKind,
 } from '@/core/domain/plan-price'
+import { PRICE_CURRENCIES, isPriceCurrency } from '@/core/domain/price-currency'
 import { ko } from '../locales/ko'
 
 export type PlanPriceValues = { unitPrice: string; currency: string; unitPriceMonths: number }
@@ -26,6 +27,8 @@ export function PlanPriceFields({ idPrefix, value, onChange }: {
 }) {
   // "기타" 를 눌렀을 때 고르기 칸이 처음 가리킬 값 — 고쳐 둔 값이 기타면 그것, 아니면 분기
   const [other, setOther] = useState(priceBasisKind(value.unitPriceMonths) === 'OTHER' ? value.unitPriceMonths : PRICE_BASIS_OTHER[0]!)
+  // 처음 연 값이 단가 칸이 받지 않는 통화(예전에 받은 "ABC" 등)면 그 통화 — 고르기 칸에 한 줄로 남긴다
+  const [legacy] = useState(value.currency && !isPriceCurrency(value.currency) ? value.currency : null)
   const kind = priceBasisKind(value.unitPriceMonths)
   const hasPrice = value.unitPrice.trim() !== ''
   const monthly = hasPrice ? monthlyUnitPrice(value.unitPrice, value.unitPriceMonths) : null
@@ -46,9 +49,18 @@ export function PlanPriceFields({ idPrefix, value, onChange }: {
           />
           <small id={id('price-help')}>{ko.unitPriceHelp}</small>
         </div>
+        {/* 통화는 고르기 칸 — KRW 와 고시를 받아오는 통화만(03-decisions 13-176 ③, 리뷰 R-90 라, Modern Web Guidance "forms").
+            이미 저장된 다른 통화는 그대로 두고 고를 수 있게 한 줄 더 둔다 — 바꾸지 않으면 보내지 않는다(rules `planBody`) */}
         <div className="plan-form__field plan-form__field--cur">
           <label htmlFor={id('cur')}>{ko.currency}</label>
-          <input id={id('cur')} maxLength={3} autoComplete="off" value={value.currency} onChange={(e) => onChange({ ...value, currency: e.target.value.toUpperCase() })} />
+          <select
+            id={id('cur')} value={value.currency} aria-describedby={legacy && value.currency === legacy ? id('cur-help') : undefined}
+            onChange={(e) => onChange({ ...value, currency: e.target.value })}
+          >
+            {legacy && <option value={legacy}>{legacy}</option>}
+            {PRICE_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+          {legacy && value.currency === legacy && <small id={id('cur-help')}>{ko.currencyNoFx}</small>}
         </div>
       </div>
       {/* 서로 배타인 셋은 늘 보이는 라디오로 — 기타만 고르기 칸을 연다(Modern Web Guidance "forms") */}
