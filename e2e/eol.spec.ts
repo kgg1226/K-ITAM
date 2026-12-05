@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { uniqueTag } from './helpers'
 
 /**
  * 단계 5 완료 조건을 화면으로 고정한다 — **지원 종료된 기기가 목록에 뜨고
@@ -11,7 +12,7 @@ import { expect, test } from '@playwright/test'
  * 자기가 만든 것만 보므로 몇 번을 돌려도 같다.
  */
 test('지원 종료 화면이 열리고 하드웨어 상위 OS 를 등록할 수 있다', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const model = `E2E-MODEL-${tag}`
 
   await page.goto('/ko/eol')

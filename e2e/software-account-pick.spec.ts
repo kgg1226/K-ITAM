@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { uniqueTag } from './helpers'
 
 /**
  * 소프트웨어 상세 계정 목록 — 20명씩 나뉜 목록에서 고르기(03-decisions 13-82, 리뷰 R-37).
@@ -16,7 +17,7 @@ async function post<T>(page: Page, url: string, data: unknown): Promise<T | null
 
 /** 소프트웨어 하나 · 플랜 둘 · 23명(이름 순으로 1쪽 20명 · 2쪽 3명). 직무는 01 · 02(1쪽)와 21 · 22(2쪽), 21 만 "플랜 나" */
 async function crowd(page: Page) {
-  const tag = `${Date.now()}`.slice(-7)
+  const tag = uniqueTag(7)
   const role = `E2E 쪽 직무 ${tag}`
   await post(page, '/api/directory/job-roles', { name: role, cia: { c: 1, i: 1, a: 1 } })
   const roles = (await (await page.request.get('/api/directory/job-roles')).json()) as { id: string; name: string }[]
@@ -127,7 +128,7 @@ test('계정 목록 — 고른 줄이 쪽을 넘겨도 남고, 칩을 바꾸면 
 })
 
 test('오른쪽 영역 — 열리면 초점이 제목으로, 닫히면 연 단추로 돌아온다. 칩은 키보드로 고른다(R-37)', async ({ page }) => {
-  const tag = `${Date.now()}`.slice(-7)
+  const tag = uniqueTag(7)
   const sw = (await post<{ id: string }>(page, '/api/account/software', { name: `E2E 초점 ${tag}`, vendor: null, type: 'SAAS', note: null }))!
   await post(page, '/api/account/plans', { softwareId: sw.id, name: '플랜 가', seatTotal: null, unitPrice: null, currency: null, order: 1 })
   await page.goto(`/ko/software/${sw.id}`)

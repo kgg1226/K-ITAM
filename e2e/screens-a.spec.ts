@@ -1,5 +1,6 @@
+import { randomInt } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { ADMIN, ensurePeople } from './helpers'
+import { ADMIN, ensurePeople, uniqueTag, unusedClassCode } from './helpers'
 
 /**
  * 묶음 A(04-usage-feedback) — 직접 써 보고 나온 화면 문제를 **화면 길로** 고정한다.
@@ -8,7 +9,7 @@ import { ADMIN, ensurePeople } from './helpers'
 
 test('소프트웨어 상세의 계정 탭 — 플랜 요약 표 · 플랜 칩, 해제, 여러 명 해제(18 · 19 · 20)와 할당 묶음의 검색·전체 선택(15)', async ({ page }) => {
   await ensurePeople(page, 3)
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const sw = `E2E 계정 표 ${tag}`
 
   await page.goto('/ko/software')
@@ -201,15 +202,16 @@ test('상단 — 프로필 메뉴는 누르면 열리고 다시 누르면 닫히
 })
 
 test('수행자는 "이름 (이메일)" 이다 — 변경 이력과 자산 상세(1 · 9)', async ({ page }) => {
-  const tag = String(Date.now()).slice(-4)
+  const tag = uniqueTag(4)
   // 분류 하나를 만들어 변경 이력에 한 줄을 남긴다
-  const code = `Q${String.fromCharCode(65 + (Number(tag) % 26))}${String.fromCharCode(65 + (Math.floor(Number(tag) / 26) % 26))}`
+  // 분류 코드는 지금 트리에 없는 것(리뷰 R-107 가) — 예전에는 꼬리표로 셈한 두 글자라 겹치면 409 를 받아들였다
+  const code = await unusedClassCode(page, 'Q')
   const made = await page.request.post('/api/classification/classes', { data: { parentId: null, name: `E2E 수행자 ${tag}`, code } })
-  expect([201, 409]).toContain(made.status())
+  expect(made.status()).toBe(201)
 
   await page.goto('/ko/settings/changes')
   const row = page.locator('.changes__table tbody tr').filter({ hasText: `E2E 수행자 ${tag}` }).first()
-  if (made.status() === 201) await expect(row).toContainText(`(${ADMIN.email})`)
+  await expect(row).toContainText(`(${ADMIN.email})`)
 
   const asset = await page.request.post('/api/lifecycle/assets', {
     data: {
@@ -268,7 +270,7 @@ test('로그인 화면 — 가운데 카드 하나, 이름표가 칸 위, 390px 
 
 test('비밀번호 변경 화면 — 주요 영역(main)이 하나, 카드는 틀의 본문 안에서 가로 가운데(리뷰 R-59)', async ({ page, browser }, testInfo) => {
   const base = testInfo.project.use.baseURL!
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const email = `e2e-r59-${tag}@example.com`
   // 임시 비밀번호로 처음 들어오는 계정 — 비밀번호 변경 화면으로 간다(바꾸지 않고 보기만 한다)
   const person = await page.request.post('/api/directory/people', { data: { email, name: `E2E 주요 영역 ${tag}`, orgId: null, jobRoleId: null } })
@@ -283,7 +285,7 @@ test('비밀번호 변경 화면 — 주요 영역(main)이 하나, 카드는 �
   const user = await ctx.newPage()
   // 다른 시험과 겹치지 않는 문서용 주소 — 로그인 속도 제한(10초 1회)은 IP 마다다
   const signIn = await ctx.request.post('/api/auth/sign-in/email', {
-    headers: { 'x-real-ip': `192.0.2.${200 + (Number(tag) % 50)}`, origin: base, 'content-type': 'application/json' },
+    headers: { 'x-real-ip': `192.0.2.${200 + randomInt(50)}`, origin: base, 'content-type': 'application/json' },
     data: { email, password: tempPassword },
   })
   expect(signIn.status()).toBe(200)

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { uniqueTag } from './helpers'
 
 /**
  * R-66 ②(docs/review/01-structure.md "QA 순회 2026-12-03 둘째 옮김") — 모양 · 배치.
@@ -9,7 +10,7 @@ import { expect, test } from '@playwright/test'
  * 빈 DB 를 전제하지 않는다. 실제 개인정보를 쓰지 않는다.
  */
 
-const tag = () => String(Date.now()).slice(-6)
+const tag = () => uniqueTag(6)
 const flat = (s: string) => s.replace(/\s+/g, ' ').trim()
 
 test.describe('1280px', () => {

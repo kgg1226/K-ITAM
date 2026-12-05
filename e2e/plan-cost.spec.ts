@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
+import { uniqueTag } from './helpers'
 
 /**
  * 플랜 단가 기준 비용 화면(03-flows 13 "플랜 단가로 세는 비용", 03-decisions 13-74 · 13-121 ~ 13-126, 리뷰 R-38).
@@ -17,7 +18,7 @@ async function post<T>(page: Page, url: string, data: unknown): Promise<T | null
   return text ? (JSON.parse(text) as T) : null
 }
 
-const tagOf = () => `${Date.now()}`.slice(-7)
+const tagOf = () => uniqueTag(7)
 
 /** 한국 날짜 기준 이번 달 1일 · 그다음 해 같은 달 말일(12개월 계약) */
 function thisYear(): { start: string; end: string } {

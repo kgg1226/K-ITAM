@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { watchErrors } from './helpers'
+import { watchErrors, uniqueTag } from './helpers'
 
 /**
  * 같은 이름의 사람 가르기 — 직책 · "조직 · 직책"(03-decisions 13-99, 리뷰 R-54).
@@ -17,7 +17,7 @@ async function post(page: Page, url: string, data: unknown): Promise<{ id: strin
 
 test('두 "김지원" — 고르기 칸 · 목록 열 · 상세 머리 · 전체 검색이 "조직 · 직책" 으로 가른다 (R-54)', async ({ page }) => {
   const errors = watchErrors(page)
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const name = `E2E 김지원 ${tag}`
   const dev = await post(page, '/api/directory/orgs', { parentId: null, name: `E2E 개발팀 ${tag}` })
   const ops = await post(page, '/api/directory/orgs', { parentId: null, name: `E2E 운영팀 ${tag}` })
@@ -91,7 +91,7 @@ test('두 "김지원" — 고르기 칸 · 목록 열 · 상세 머리 · 전체
  */
 test('자산 상세 — 같은 이름인 사용자에게만 머리 줄 · 기본 정보에 "조직 · 직책" (R-57)', async ({ page }) => {
   const errors = watchErrors(page)
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const name = `E2E 김하늘 ${tag}`
   const dev = await post(page, '/api/directory/orgs', { parentId: null, name: `E2E 개발팀 ${tag}` })
   const ops = await post(page, '/api/directory/orgs', { parentId: null, name: `E2E 운영팀 ${tag}` })

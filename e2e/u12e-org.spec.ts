@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX } from './helpers'
+import { overflowsX, uniqueTag } from './helpers'
 
 /**
  * 조직 관리(03-decisions ⑩ S-2 · S-4, 정본 Ex07, step-U U-12e) — 좌측 조직도 + 우측 상세.
@@ -19,7 +19,7 @@ async function org(page: Page, name: string, parentId: string | null) {
 }
 
 test('조직 화면 — "조직 추가" 로 만들면 그 조직을 고른 채 돌아오고, 상세에 구성원 표 · 월 환산, "수정" 으로 이름 · 상위를 바꾼다', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   await page.goto('/ko/settings/org')
   const side = page.getByRole('region', { name: '조직 상세' })
   await expect(side).toContainText('조직도에서 조직을 고르면')
@@ -92,7 +92,7 @@ test('조직 화면 — "조직 추가" 로 만들면 그 조직을 고른 채 �
 })
 
 test('조직장 — "수정" 에서 바로 속한 재직자 가운데 고르면 카드 · 구성원 표에 보이고, 다른 조직으로 옮기면 비워진다', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const team = await org(page, `E2E 장 팀 ${tag}`, null)
   const away = await org(page, `E2E 장 옆 ${tag}`, null)
   const sub = await org(page, `E2E 장 하위 ${tag}`, team.id)
@@ -133,7 +133,7 @@ test('조직장 — "수정" 에서 바로 속한 재직자 가운데 고르면 
 })
 
 test('조직 화면 — ⋯ 로 순서를 바꾸고, 구성원이 없는 조직을 지운다', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const top = await org(page, `E2E 상위 조직 ${tag}`, null)
   await org(page, `E2E 가 ${tag}`, top.id)
   await org(page, `E2E 나 ${tag}`, top.id)
@@ -161,7 +161,7 @@ test('조직 화면 — ⋯ 로 순서를 바꾸고, 구성원이 없는 조직�
 
 test('390px — 조직 화면이 옆으로 밀리지 않고, 상세가 조직도 아래로 내려온다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const top = await org(page, `E2E 좁은 ${tag}`, null)
   // 구성원 표가 그려져야 한다 — 표의 최소 폭이 오른쪽 칸을 밀던 것을 잡는다(빈 표로는 못 잡았다)
   expect((await page.request.post('/api/directory/people', {

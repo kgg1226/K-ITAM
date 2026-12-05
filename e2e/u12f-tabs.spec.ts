@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX } from './helpers'
+import { overflowsX, uniqueTag } from './helpers'
 
 /**
  * 임직원 상세 둘째 판(03-decisions 13-22 ~ 13-24, 정본 Ex06) — 두 조각을 건수 붙은 탭으로(고른 탭의 조각만 그림, `?tab=`),
@@ -8,7 +8,7 @@ import { overflowsX } from './helpers'
  * 빈 DB 를 전제하지 않는다. 실제 개인정보를 쓰지 않는다.
  */
 
-const tag = () => String(Date.now()).slice(-6)
+const tag = () => uniqueTag(6)
 
 async function post(page: Page, url: string, data: unknown) {
   const res = await page.request.post(url, { data })

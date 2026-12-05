@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { softwareNamed } from './helpers'
+import { softwareNamed, uniqueTag } from './helpers'
 
 /**
  * 작업명 꼬리표(03-decisions 13-70 · 13-100 · 13-101, 리뷰 R-44)를 **화면으로** 본다.
@@ -7,7 +7,7 @@ import { softwareNamed } from './helpers'
  * 자산 상세 "이력" 도 같은 꼬리표다. 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다.
  */
 test('변경 이력 — 범례 다섯 · 생성 초록 · 수정 파랑 · 삭제 빨강, 보관은 작업명 "수정" 에 내용 맨 앞 "보관"', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const code = Array.from({ length: 3 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('')
   // 분류 하나를 만들고 · 고치고 · 지운다
   const made = await page.request.post('/api/classification/classes', { data: { parentId: null, name: `E2E 꼬리표 ${tag}`, code } })
@@ -63,7 +63,7 @@ test('자산 상세 이력 — 같은 꼬리표(등록 → 생성, 할당 보라
   expect(made.status()).toBe(201)
   const { id } = (await made.json()) as { id: string }
   // 할당 — 사람 하나에게. 할당 · 회수 · 이동 묶음(보라)
-  const t = String(Date.now()).slice(-6)
+  const t = uniqueTag(6)
   const person = await page.request.post('/api/directory/people', {
     data: { email: `e2e-work-tag-${t}@example.com`, name: `E2E 꼬리표 사람 ${t}`, orgId: null, jobRoleId: null },
   })

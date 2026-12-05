@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX } from './helpers'
+import { overflowsX, uniqueTag } from './helpers'
 
 /**
  * 대시보드 비용과 구매 정보(단계 U-7), 곧 만료 · 최근 변경(단계 U-7b) — screens.md "대시보드" · "자산 상세". 시험 계정은
@@ -22,7 +22,7 @@ async function newAsset(page: Page, name: string): Promise<string> {
 test('대시보드 — 오늘 할 일 넷 · 카드 줄 넷 · 비용 카드 둘, 비교 기준을 누르면 그 카드 안만 바뀐다', async ({ page }) => {
   // 하드웨어 카드의 비교 기준(분류별 …)은 구매가가 적힌 자산이 하나라도 있어야 나온다(13-152 ③, 리뷰 R-63 사) — 앞 시험에 기대지 않고
   // 여기서 하나 만든다. 하나도 없을 때의 안내 문구는 DB 시험(dashboard.db.test.ts)이 본다
-  const priced = await newAsset(page, `E2E 구매가 ${String(Date.now()).slice(-6)}`)
+  const priced = await newAsset(page, `E2E 구매가 ${uniqueTag(6)}`)
   const { version } = (await (await page.request.get(`/api/lifecycle/assets/${priced}`)).json()) as { version: number }
   const put = await page.request.put(`/api/cost/assets/${priced}/purchase`, { data: { version, purchasePrice: '1200000', purchasedAt: '2026-01-02' } })
   expect(put.status()).toBe(204)
@@ -61,7 +61,7 @@ test('대시보드 — 오늘 할 일 넷 · 카드 줄 넷 · 비용 카드 둘
 })
 
 test('대시보드 — 곧 만료 · 최근 변경이 오늘 할 일과 비용 카드 사이에 있고, 방금 한 할당이 최근 변경 맨 위에 "→ 이름" 으로 보인다', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const name = `E2E 최근 ${tag}`
   const res = await page.request.post('/api/directory/people', {
     data: { email: `e2e-recent-${tag}@k-itam.local`, name, orgId: null, jobRoleId: null },
@@ -95,7 +95,7 @@ test('대시보드 — 곧 만료 · 최근 변경이 오늘 할 일과 비용 �
 })
 
 test('구매 정보 — 연동한 계약이 없으면 개별 입력으로 저장하고, 변경 이력에 남는다', async ({ page }) => {
-  const id = await newAsset(page, `E2E 구매가 ${String(Date.now()).slice(-6)}`)
+  const id = await newAsset(page, `E2E 구매가 ${uniqueTag(6)}`)
   await page.goto(`/ko/assets/${id}`)
   const box = page.getByRole('region', { name: '구매 정보' })
   await expect(box).toContainText('구매가가 없습니다.')
@@ -112,7 +112,7 @@ test('구매 정보 — 연동한 계약이 없으면 개별 입력으로 저장
 })
 
 test('구매 정보 — 일회성 구매 계약에 연동하면 "계약 연동" 과 나눈 대수를 보이고 입력 칸이 없다', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const a = await newAsset(page, `E2E 연동 A ${tag}`)
   const b = await newAsset(page, `E2E 연동 B ${tag}`)
   const res = await page.request.post('/api/cost/contracts', {
@@ -192,7 +192,7 @@ test('곧 만료 — 이름만 말줄임하고 꼬리표 · 남은 날은 390px 
     expect(await dispose(page, a.id, a.assetNo), `앞선 실행이 남긴 ${a.assetNo} 폐기`).toBe(204)
   }
 
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const name = `${SOON_NAME} ${tag}`
   // 아주 오래전에 끝난 무상 수리 — 지난 것이 맨 위라 다섯 줄 안에 든다
   const res = await page.request.post('/api/lifecycle/assets', { data: { name, classId: null, ...blank, warrantyUntil: SOON_WARRANTY } })

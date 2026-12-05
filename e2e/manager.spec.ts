@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ADMIN, ensureAdminPerson, ensurePeople } from './helpers'
+import { ADMIN, ensureAdminPerson, ensurePeople, uniqueTag } from './helpers'
 
 /**
  * 맡길 사람(점검 대상 2)은 로그인 계정이 이어져 있어야 한다 — 권한 부여로 확인 · 만든다(있으면 잇기만). 이름 끝에 붙일 표시를 돌려준다.
@@ -15,7 +15,7 @@ async function withCandidate(page: Page): Promise<string> {
   // 결과 창은 늘 뜬다 — 새로 만들었으면 임시 비밀번호, 이미 있었으면 잇기만 했다는 안내. 값은 읽지 않고 닫는다
   await page.click('.admin__temp button:has-text("닫기")')
   await page.waitForURL(/\/ko\/admin\/users\?user=/)
-  return String(Date.now()).slice(-6)
+  return uniqueTag(6)
 }
 
 /**

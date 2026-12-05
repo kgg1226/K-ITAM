@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX, watchErrors } from './helpers'
+import { overflowsX, watchErrors, uniqueTag } from './helpers'
 
 /**
  * 상세는 정보 상자 하나(03-decisions 13-63 원칙 ④ · 13-119 · 13-120, 리뷰 R-47 ② — rulebook 04-ui "한 화면 안의 상자").
@@ -19,7 +19,7 @@ async function post(page: Page, url: string, data: unknown): Promise<{ id: strin
 
 test('자산 · 계약 상세 — 정보 상자 하나, 첨부 0건은 한 줄, 계약에는 이력을 더하지 않는다 (R-47 ② · 13-119 · 13-120)', async ({ page }) => {
   const errors = watchErrors(page)
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   type Node = { id: string; children: Node[] }
   const classes = (await (await page.request.get('/api/classification/classes')).json()) as Node[]
   const leaf = (n: Node): Node => (n.children.length > 0 ? leaf(n.children[0]!) : n)

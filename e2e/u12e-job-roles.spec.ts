@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX } from './helpers'
+import { overflowsX, uniqueTag } from './helpers'
 
 /**
  * 직무 및 보안 등급(03-decisions ⑩ S-2 · S-4, 정본 Ex09, step-U U-12e) — 좌측 표 + 우측 수정 칸.
@@ -28,7 +28,7 @@ async function holderWithAsset(page: Page, roleId: string, tag: string) {
 }
 
 test('직무 화면 — "직무 추가" 로 만들고, 표에서 고르면 오른쪽 수정 칸 · 점수를 바꾸면 영향 건수를 보이고 한 번 더 누른다', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const name = `E2E 분석가 ${tag}`
   await page.goto('/ko/settings/job-roles')
 

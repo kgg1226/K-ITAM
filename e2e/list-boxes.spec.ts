@@ -1,6 +1,6 @@
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomInt } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX, softwareNamed, watchErrors } from './helpers'
+import { overflowsX, softwareNamed, watchErrors, uniqueTag } from './helpers'
 
 /**
  * 한 화면 안의 상자(03-decisions 13-63 · 13-117 ~ 13-119, 리뷰 R-47 — rulebook 04-ui "한 화면 안의 상자").
@@ -109,7 +109,7 @@ test('390px — 고르기 칸은 "필터 n" 으로 접히고, 고른 조건이 �
 })
 
 test('권한 없이 ?new=1 — 임직원 추가 · 속성 추가 칸과 주 단추를 그리지 않는다 (13-119)', async ({ page, browser }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
 
   // 관리자에게는 주 단추와 칸이 있다
   await page.goto('/ko/people')
@@ -130,7 +130,7 @@ test('권한 없이 ?new=1 — 임직원 추가 · 속성 추가 칸과 주 단�
   const granted = await post<{ tempPassword: string | null }>(page, '/api/admin/accounts', { personId: person.id })
   expect(granted.tempPassword).toBeTruthy()
 
-  const ip = `192.0.2.${100 + (Number(tag) % 100)}`
+  const ip = `192.0.2.${100 + randomInt(100)}`
   // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 시험과 한 버킷을 나눠 429 를 받는다(R-81)
   const other = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   const user = await other.newPage()

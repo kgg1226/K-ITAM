@@ -1,6 +1,6 @@
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomInt } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
-import { ADMIN, ensureAdminPerson, watchErrors } from './helpers'
+import { ADMIN, ensureAdminPerson, watchErrors, uniqueTag } from './helpers'
 
 /**
  * 리뷰 R-68 — 퇴사 정리 상자(03-decisions 13-161, screens 임직원 상세).
@@ -27,7 +27,7 @@ async function post<T = { id: string }>(page: Page, url: string, data: unknown):
 
 test('퇴사 정리 상자 — 세 묶음, 자산을 회수 접수해야 "퇴사 확정" 이 켜지고, 남은 계정 · 맡은 것은 퇴사 뒤 제자리로 간다', async ({ page, browser }) => {
   const errors = watchErrors(page)
-  const tag = String(Date.now()).slice(-7)
+  const tag = uniqueTag(7)
   const email = `e2e-r68-${tag}@example.com`
   const person = await post<{ id: string; name: string }>(page, '/api/directory/people', {
     email, name: `E2E 정리 대상 ${tag}`, orgId: null, jobRoleId: null,
@@ -51,7 +51,7 @@ test('퇴사 정리 상자 — 세 묶음, 자산을 회수 접수해야 "퇴사
   const granted = await post<{ tempPassword: string | null }>(page, '/api/admin/accounts', { personId: person.id })
   expect(granted.tempPassword).toBeTruthy()
   await post(page, `/api/account/software/${managed.id}/manager`, { personId: person.id, reason: 'e2e 관리 책임자' })
-  const ip = `192.0.2.${200 + (Number(tag) % 50)}`
+  const ip = `192.0.2.${200 + randomInt(50)}`
   // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 시험과 한 버킷을 나눠 429 를 받는다(R-81)
   const other = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   const them = await other.newPage()

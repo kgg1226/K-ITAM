@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ADMIN, watchErrors } from './helpers'
+import { ADMIN, watchErrors, uniqueTag } from './helpers'
 
 /**
  * 리뷰 R-76 마(QA 순회 2026-12-03 셋째 #8, 03-decisions 13-171 ③) — 임직원과 이어지지 않은 계정(설치 때의 기본 계정)에게는
@@ -31,7 +31,7 @@ test('임직원과 이어지지 않은 시드 최고 관리자 — 공용계정 
   await expect(line).toBeVisible()
 
   // 서버의 막음은 그대로 — 화면을 거치지 않고 보내도 400 이고 같은 말이다
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const sw = await page.request.post('/api/account/software', { data: { name: `E2E 연결 없음 ${tag}`, vendor: null, type: 'SAAS', note: null } })
   expect(sw.status()).toBe(201)
   const { id: softwareId } = (await sw.json()) as { id: string }

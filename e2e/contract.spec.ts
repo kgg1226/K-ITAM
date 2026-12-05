@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { softwareNamed, watchErrors } from './helpers'
+import { softwareNamed, watchErrors, uniqueTag } from './helpers'
 
 /**
  * 계약을 **만들고 고치는** 왕복. 고치는 길이 막혀 있던 것을 4-D 리뷰가 잡았다 —
@@ -109,7 +109,7 @@ test('계약 개월 수 — 같은 날까지 적은 1년 계약은 12, 고치면
  */
 test('결제 기록 — "묶을 달" 은 2026/03 꼴로 받고, 틀린 달은 저장하지 않으며, 기간 밖 달의 문구도 같은 꼴이다(13-48)', async ({ page }) => {
   const errs = watchErrors(page)
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const asset = await page.request.post('/api/lifecycle/assets', {
     data: {
       name: `E2E 결제 대상 ${tag}`, classId: null, serial: null, attrs: {}, model: null,
@@ -157,7 +157,7 @@ test('결제 기록 — "묶을 달" 은 2026/03 꼴로 받고, 틀린 달은 �
 })
 
 test('계약 목록 — 1280px 에서 기간 칸의 시작 · 끝일이 다 보이고, 일회성 계약의 갱신 칸은 "—"(리뷰 R-63 라 · 나)', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   // 이름으로 찾아 다시 쓴다 — 돌릴 때마다 새로 만들면 쌓인다(리뷰 R-104)
   const softwareId = (await softwareNamed(page, 'E2E 기간 칸 고정')).id
   for (const [name, cycle] of [['연간', 'ANNUAL'], ['일회성', 'ONETIME']] as const) {

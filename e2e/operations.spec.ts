@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX, watchErrors } from './helpers'
+import { overflowsX, settleAudit, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 단계 7 완료 조건을 화면으로 고정한다 — **실사를 한 회차 돌릴 수 있고, CSV 를 넣었을 때 충돌이
@@ -9,7 +9,7 @@ import { overflowsX, watchErrors } from './helpers'
  * 로그인 계정은 시드의 시스템 운영자다 — 되돌리기까지 지난다.
  */
 
-const tagOf = () => String(Date.now()).slice(-7)
+const tagOf = () => uniqueTag(7)
 
 /** CSV 를 올려 미리보기로 간다. */
 async function upload(page: Page, name: string, lines: string[]) {
@@ -122,10 +122,13 @@ test('실사 — 회차를 열어 확인하고 마감하면 지난 회차에 남
   await upload(page, `e2e-${t}-audit.csv`, ['자산번호,시리얼,이름', `${S},SS-${t},E2E 실사 확인`, `${M},SM-${t},E2E 실사 못 봄`])
   await applyHere(page)
 
+  // 중간에 멈춘 실행이 열어 둔 회차가 있으면 그 항목을 먼저 확인해 둔다 — 닫아도 미확인이 쌓이지 않는다(리뷰 R-107 나)
+  await settleAudit(page)
+  // 마감 확인 창은 미확인이 남을 때만 뜬다 — 정리한 뒤에는 뜨지 않을 수 있어 `once` 대신 이 시험 내내 받아들인다
+  page.on('dialog', (d) => d.accept())
   await page.goto('/ko/audit')
   // 앞선 실행이 열어 둔 회차가 있으면 먼저 닫는다 — 열린 회차는 하나뿐이다
   if (await page.locator('.audit__controls').count()) {
-    page.once('dialog', (d) => d.accept())
     await page.click('.audit__controls button')
     await expect(page.locator('.audit__open')).toBeVisible({ timeout: 30_000 })
   }
@@ -138,19 +141,24 @@ test('실사 — 회차를 열어 확인하고 마감하면 지난 회차에 남
   await item.locator('.audit__check button').click()
   await expect(item).toContainText('확인함')
 
-  page.once('dialog', (d) => d.accept())
+  // 이 시험이 보지 않는 나머지 항목(앞선 실행 · 다른 시험의 자산)은 확인해 두고 닫는다 — 미확인으로 남는 것은 M 하나(리뷰 R-107 나).
+  // 예전에는 원장의 자산이 거의 전부 미확인으로 남아 회차마다 지난 회차 표가 자산 수만큼 자랐다
+  await settleAudit(page, [M])
+  await page.goto('/ko/audit') // 마감 확인 창이 남은 미확인 수(M 하나)를 말하게 새로 연다
   await page.click('.audit__controls button')
   await expect(page.locator('.audit__open')).toBeVisible({ timeout: 30_000 })
   // 지난 회차에는 확인하지 못한 자산만 남고, 1개월 유예가 시작된다
   const past = page.locator('.audit__past').filter({ hasText: name })
   await expect(past).toHaveCount(1)
   await expect(past.locator('tr').filter({ hasText: S })).toHaveCount(0)
+  // 미확인으로 남은 줄은 M 하나뿐이다 — 나머지는 닫기 전에 확인했다(리뷰 R-107 나)
+  await expect(past.locator('tbody tr')).toHaveCount(1)
   await expect(past.locator('tr').filter({ hasText: M }).locator('.tag--warn')).toBeVisible()
   await openAsset(page, M)
   await expect(page.locator('.page-head__text > p .tag')).toHaveText('실사 미확인')
 
   // ── 유예 중에도 확인할 수 있고, 확인하면 표시가 내려간다 ──
-  // 마감은 되돌리는 길이 원장에 없다. 그 사이 원장에 있던 다른 자산은 미확인으로 남는다 — 다른 e2e 는 이 표시를 보지 않는다.
+  // 마감은 되돌리는 길이 원장에 없다. 다른 자산은 닫기 전에 확인해 두었으니 미확인은 M 하나다.
   await page.goto('/ko/audit')
   await past.locator('tr').filter({ hasText: M }).locator('.audit__check button').click()
   await expect(past.locator('tr').filter({ hasText: M })).toHaveCount(0, { timeout: 15_000 })
