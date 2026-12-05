@@ -229,6 +229,24 @@ describe('즉시 내보내기 — 목록.txt', () => {
   })
 })
 
+describe('목록.txt 의 사용자 문장 — 이름 · 조직 · 직책(03-decisions 13-176 ⑥ · 03-flows 15, 리뷰 R-91 다)', () => {
+  const instant = {
+    generatedAt: new Date('2026-11-29T03:00:00Z'), targets: '자산 목록', changesFilter: null, period: null,
+    masked: true, dropped: [], hasLogins: false, files: [{ name: '자산 목록.csv', rows: 1, sha256: 'cd'.repeat(32) }],
+  }
+  it('월별 묶음 · 즉시 내보내기 모두 "이름 · 조직 · 직책만" — 파일의 사용자 직책 칸(13-134)과 맞다. 이메일 문장은 그대로', () => {
+    const monthly = manifestText({
+      period: '2026-10', generatedAt: new Date('2026-11-01T00:00:00Z'), origin: '자동',
+      files: [{ name: '자산 현황.csv', rows: 3, sha256: 'ab'.repeat(32) }], disposedNone: false,
+    })
+    expect(monthly).toContain('사용자는 이름 · 조직 · 직책만 적는다. 이메일은 넣지 않는다.')
+    expect(instantManifestText({ ...instant, withEmail: false })).toContain('사용자는 이름 · 조직 · 직책만 적는다. 이메일은 넣지 않는다.')
+    expect(instantManifestText({ ...instant, withEmail: true }))
+      .toContain('사용자는 이름 · 조직 · 직책만 적는다. 변경 이력의 수행자와 로그인 이력의 계정은 "이름 (이메일)" 로 적는다.')
+    for (const t of [monthly, instantManifestText({ ...instant, withEmail: true })]) expect(t).not.toContain('이름과 조직만')
+  })
+})
+
 describe('즉시 내보내기 — 소프트웨어 · 원장 사용자 · 비용(03-decisions 13-107 ~ 13-110, 리뷰 R-45)', () => {
   const csv = (text: string) => parseCsv(text)
 

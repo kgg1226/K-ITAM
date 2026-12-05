@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { InboxItemDto } from '@/core/app/notify/inbox'
@@ -11,6 +11,36 @@ import { Icon } from './nav-icon'
 import { common, inboxText as t } from '@/core/locales/ko'
 
 const KIND = common.notifyKind as Record<string, string>
+
+/**
+ * 링크로 떠난 줄의 id — 알림함이 다시 그려질 때 읽는다(리뷰 R-91 가). 뒤로 가기는 Next 라우터가 캐시해 둔 앞 화면을 다시 쓴다 —
+ * 같은 문서이고 `pageshow` 도 없다(브라우저 bfcache 가 아님, PR 에 잰 값). 그 화면은 떠나기 전의 서버 값(안 읽음 · 건수)이고,
+ * 누른 줄을 읽음으로 그리던 상태는 화면이 새로 붙으며 사라진다. 그래서 떠날 때 id 를 남기고, 돌아와 붙을 때 다시 읽는다.
+ * 담는 것은 알림 id 뿐이고 탭을 닫으면 사라진다(sessionStorage).
+ */
+const LEFT_KEY = 'k-itam:inbox-left'
+
+function takeLeft(): string[] {
+  try {
+    const raw = sessionStorage.getItem(LEFT_KEY)
+    sessionStorage.removeItem(LEFT_KEY)
+    const ids: unknown = raw ? JSON.parse(raw) : []
+    return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function keepLeft(id: string) {
+  try {
+    const raw = sessionStorage.getItem(LEFT_KEY)
+    const ids: unknown = raw ? JSON.parse(raw) : []
+    const prev = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : []
+    sessionStorage.setItem(LEFT_KEY, JSON.stringify([...new Set([...prev, id])].slice(-50)))
+  } catch {
+    // 저장소를 쓸 수 없으면(사생활 모드 등) 돌아왔을 때 새로 고쳐야 보인다 — 읽음은 서버에 들어갔다
+  }
+}
 
 /** 읽음 표시를 서버에 보낸다. 서버는 늘 자기 줄로 좁혀 고친다 — 화면은 고른 id 만 보낸다(절대 규칙 7). */
 async function sendRead(body: { ids: string[] } | { all: true }): Promise<string> {
@@ -58,6 +88,18 @@ export function InboxList({ groups, empty, locale }: { groups: DayGroup<InboxIte
   const [readNow, setReadNow] = useState<string[]>([])
   const [error, setError] = useState('')
 
+  // 돌아와 다시 붙으면(라우터 되돌림) 떠난 줄의 읽음을 한 번 더 보낸 뒤(떠나며 보낸 것이 아직 끝나지 않았을 수 있다 —
+  // 같은 줄을 두 번 읽음으로 해도 같다) 서버 값으로 다시 그린다 — 줄과 탭 · 머리 · 종 버튼의 건수가 함께 바뀐다.
+  // 여기서 `readNow` 를 바로 고치지 않는다 — 효과 안의 setState 는 한 번 더 그리게 되어 React 가 막는다(react-hooks/set-state-in-effect).
+  // 브라우저가 문서째 되살린 때(`pageshow` 의 `persisted`)도 서버 값으로 다시 그린다
+  useEffect(() => {
+    const left = takeLeft()
+    if (left.length > 0) void sendRead({ ids: left }).then(() => router.refresh())
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted) router.refresh() }
+    window.addEventListener('pageshow', onShow)
+    return () => window.removeEventListener('pageshow', onShow)
+  }, [router])
+
   async function open(item: InboxItemDto) {
     if (item.read || readNow.includes(item.id)) return
     setReadNow((prev) => [...prev, item.id])
@@ -74,6 +116,7 @@ export function InboxList({ groups, empty, locale }: { groups: DayGroup<InboxIte
   function leave(item: InboxItemDto) {
     if (item.read || readNow.includes(item.id)) return
     setReadNow((prev) => [...prev, item.id])
+    keepLeft(item.id)
     void fetch('/api/notifications/read', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

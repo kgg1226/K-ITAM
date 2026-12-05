@@ -337,7 +337,7 @@ export const inboxText = {
   slack: 'Slack 발송',
   /** 관리 책임자 처리 내역 — 최고 관리자 전원에게 가는 알림(03-flows 17) */
   superTag: '최고 관리자 알림',
-  foot: '빨간 점은 Slack 으로도 알리는 알림입니다. Slack 에는 종류 · 건수 · 이 화면 주소만 갑니다. 받을 알림은 일반 설정에서 고릅니다.',
+  foot: '빨간 점은 Slack으로도 알리는 알림입니다. Slack에는 종류 · 건수 · 이 화면 주소만 갑니다. 받을 알림은 일반 설정에서 고릅니다.',
   failed: '처리하지 못했습니다.',
   // 관리자 설정 › 알림 · Slack 의 받는 계정 줄(core/ui/receiver-table.tsx)
   fallback: '아무도 고르지 않으면 최고 관리자가 받습니다.',

@@ -1419,6 +1419,9 @@ main { padding: 28px 32px 48px; min-width: 0; }
   background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
 }
 .filter-bar__form input:focus, .filter-bar__form select:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
+/* 고르기 칸은 제 내용 폭, 최대 240px — 넘으면 고른 값을 말줄임(design-system "필터 줄", 03-decisions 13-176 ⑤, 리뷰 R-91 나).
+   긴 이름 하나가 칸을 줄 끝까지 늘렸다(818px). 체크 펼침 목록(`.check-menu__btn`)은 이미 같은 상한이다 */
+.filter-bar__form select { max-width: 240px; text-overflow: ellipsis; }
 .filter-bar__form .assets__check label, .filter-bar__form .software__check label { margin: 0; }
 .filter-fold { min-width: 0; }
 .filter-fold__body { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }

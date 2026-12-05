@@ -8,6 +8,7 @@ import { FilterBar } from '@/core/ui/filter-bar'
 import { StatusFilter } from '@/core/ui/status-filter'
 import { CheckMenu } from '@/core/ui/check-menu'
 import { filterSentence, listOf, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
+import { personOptionLabel } from '@/core/domain/person-sub'
 import { Pager } from '@/core/ui/pager'
 import { pageParam, sizeParam } from '@/core/domain/page-range'
 import { canExport, canRegisterAsset, canSeeField } from '@/core/domain/auth/policy'
@@ -192,8 +193,9 @@ export default async function AssetListPage(props: {
           options={classes.map((c) => ({ value: c.id, label: `${c.name} (${c.code})` }))} />
         {seeHolder && (
           <>
+            {/* 관리 책임자 줄은 "이름 (조직 · 직책)" — 같은 이름을 가른다(03-decisions 13-176 ⑤, 리뷰 R-91 나) */}
             <CheckMenu name="holderId" label={ko.filterHolder} allLabel={ko.filterAll} selected={holderIds}
-              options={people.map((p) => ({ value: p.id, label: p.name }))} />
+              options={people.map((p) => ({ value: p.id, label: personOptionLabel(p) }))} />
             <CheckMenu name="orgId" label={ko.filterOrg} allLabel={ko.filterAll} selected={orgIds}
               options={orgs.map((o) => ({ value: o.id, label: o.path }))} />
           </>
