@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { planNamed, releaseAccountsOf, softwareNamed } from './helpers'
+import { planNamed, releaseAccountsOf, softwareNamed, uniqueTag } from './helpers'
 
 /**
  * U-12d(03-decisions ⑩ S-3 · S-6 · S-7, 정본 Ex03 · Ex04) — 소프트웨어 목록은 표 + 우측 할당 영역 + 요약 카드,
@@ -38,7 +38,7 @@ async function account(page: Page, softwareId: string, planId: string | null, pe
 }
 
 test('소프트웨어 목록 — 표의 이용자/좌석은 상한 있는 플랜의 합, 플랜은 "외 n", 좌석 카드를 누르면 좌석 초과만', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const a = await person(page, tag, 1)
   const b = await person(page, tag, 2)
   const c = await person(page, tag, 3)
@@ -79,7 +79,7 @@ test('소프트웨어 목록 — 표의 이용자/좌석은 상한 있는 플랜
 })
 
 test('계정 목록 — 조회 전용, 퇴사자 계정은 "회수 필요" 와 행 끝 "회수 완료", 관리 전용 꼬리표, 필터 버튼 건수', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const leaver = await person(page, tag, 1)
   const stay = await person(page, tag, 2)
   // 소프트웨어는 이름으로 다시 쓴다(리뷰 R-104) — 계정 관리의 소프트웨어 거르기는 이름 차례 500개 안의 id 만 받아(`listSoftware`),

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ensurePeople } from './helpers'
+import { ensurePeople, uniqueTag } from './helpers'
 
 /**
  * 최고 관리자 설정 — 권한 그룹 · 사용자별 권한 · 권한 부여 · 권한 변경 기록 · 실제 권한 내보내기(단계 U-3, 03-flows 22),
@@ -26,7 +26,7 @@ test('프로필 메뉴의 최고 관리자 설정 — 탭 셋이 열리고, 마�
 
 test('권한 그룹을 만들고, 권한 부여로 계정을 만들어 그 그룹에 넣으면 실제 권한과 기록이 남는다', async ({ page }) => {
   await ensurePeople(page, 3)
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const group = `E2E 감사 대응 ${tag}`
 
   // ── 그룹 만들기: 변경 이력 조회 · 내보내기 조회만, 삭제가 없는 항목은 줄이 그어져 고를 수 없다 ──
@@ -98,7 +98,7 @@ test('정보 공개 범위 — 다섯 묶음 17줄, 사람 · 대시보드의 �
   const email = row('person.email').getByRole('switch', { name: /일반 사용자/ })
   const emailBefore = await email.getAttribute('aria-checked')
   if (emailBefore === 'false') await email.click()
-  const reason = `E2E 공개 범위 ${String(Date.now()).slice(-6)}`
+  const reason = `E2E 공개 범위 ${uniqueTag(6)}`
   await page.fill('.admin__save input', reason)
   let asked = ''
   page.once('dialog', async (d) => { asked = d.message(); await d.accept() })

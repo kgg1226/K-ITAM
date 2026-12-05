@@ -1,6 +1,6 @@
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomInt } from 'node:crypto'
 import { expect, test, type Browser, type Page } from '@playwright/test'
-import { softwareNamed, watchErrors } from './helpers'
+import { softwareNamed, watchErrors, uniqueTag } from './helpers'
 
 /**
  * 리뷰 R-72 — 계약 갱신 · 연도별 비용(03-decisions 13-166, screens 계약 "갱신 · 연도별 비용").
@@ -42,7 +42,7 @@ async function costViewer(browser: Browser, page: Page, tag: string) {
     id: null, name: `E2E 비용 조회 ${tag}`, description: null, levels: { cost: 1 }, memberIds: [granted.userId], reason: 'e2e R-72',
   })
 
-  const ip = `203.0.113.${100 + (Number(tag) % 50)}`
+  const ip = `203.0.113.${100 + randomInt(50)}`
   // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 시험과 한 버킷을 나눠 429 를 받는다(R-81)
   const ctx = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   const user = await ctx.newPage()
@@ -70,7 +70,7 @@ async function costViewer(browser: Browser, page: Page, tag: string) {
 
 test('갱신 — 곧 만료 "갱신" → 채워진 등록 화면 → 금액 고쳐 저장 → 연도별 비용 두 줄, 일회성 · 조회만 하는 계정엔 단추 없음(R-72)', async ({ page, browser }) => {
   const errors = watchErrors(page)
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const name = `E2E 갱신 ${tag}`
   const onetime = `E2E 갱신 일회성 ${tag}`
   // 이름으로 찾아 다시 쓴다 — 돌릴 때마다 새로 만들면 쌓인다(리뷰 R-104)

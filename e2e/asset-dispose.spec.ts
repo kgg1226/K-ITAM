@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { uniqueTag } from './helpers'
 
 /**
  * 폐기 확인과 폐기 목록(03-decisions 13-10 · 03-flows "폐기 확인과 폐기 목록" · 01-structure R-35).
@@ -9,7 +10,7 @@ import { expect, test } from '@playwright/test'
 const blank = { attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null }
 
 test('폐기 확인 — 자산번호 · 시리얼을 다시 적고 사유를 적어야 폐기되고, 폐기 목록에 사유와 함께 나온다', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const serial = `E2E-DSP-${tag}`
   const made = await page.request.post('/api/lifecycle/assets', { data: { name: `E2E 폐기 ${tag}`, serial, classId: null, ...blank } })
   expect(made.status()).toBe(201)
@@ -76,7 +77,7 @@ async function disposedAsset(page: import('@playwright/test').Page, tag: string)
 }
 
 test('폐기 목록 — 탭 줄 · 제목 자리가 보안 지원 종료와 같고, 1280px 에서 확인서 열이 가로 스크롤 없이 래퍼 안에 있다(리뷰 R-63 다)', async ({ page }) => {
-  await disposedAsset(page, String(Date.now()).slice(-6))
+  await disposedAsset(page, uniqueTag(6))
   await page.setViewportSize({ width: 1280, height: 900 })
   const spots = async (url: string) => {
     await page.goto(url)
@@ -108,7 +109,7 @@ test('폐기 목록 — 탭 줄 · 제목 자리가 보안 지원 종료와 같�
 })
 
 test('폐기 기간 — 날짜를 적고 칸을 벗어나면(Tab) 거르고, 시작일이 끝일보다 늦으면 거르지 않고 안내한다(리뷰 R-63 마, 13-152 ②)', async ({ page }) => {
-  const assetNo = await disposedAsset(page, String(Date.now()).slice(-6))
+  const assetNo = await disposedAsset(page, uniqueTag(6))
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/ko/disposed')
   await page.waitForLoadState('networkidle')

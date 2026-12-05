@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX, watchErrors } from './helpers'
+import { overflowsX, watchErrors, uniqueTag, unusedClassCode } from './helpers'
 
 /**
  * 단계 8 완료 조건을 화면으로 고정한다 — **내보내기 한 번으로 ISMS-P 증적 세 건을 받는다.**
@@ -10,7 +10,7 @@ import { overflowsX, watchErrors } from './helpers'
  * 수동 생성 칸이 비는데, 그때는 "모두 있다" 문구와 이미 있는 묶음의 내려받기를 본다 — 건너뛰지 않는다.
  */
 
-const tagOf = () => String(Date.now()).slice(-7)
+const tagOf = () => uniqueTag(7)
 
 async function importAsset(page: Page, assetNo: string, name: string) {
   await page.goto('/ko/import')
@@ -253,9 +253,8 @@ test('변경 이력의 "이 조건으로 내보내기" — 거른 조건을 들�
   const errors = watchErrors(page)
   const today = kstSlashToday()
   // 오늘 분류 변경이 하나는 있게 — 분류를 하나 만든다
-  // 분류 코드는 영문 대문자 — 돌릴 때마다 다른 값(asset-no.spec 과 같은 꼴, 머리 글자만 다르게)
-  const n = Date.now() % (26 ** 3)
-  const code = 'Y' + [Math.floor(n / 676) % 26, Math.floor(n / 26) % 26, n % 26].map((d) => String.fromCharCode(65 + d)).join('')
+  // 분류 코드는 영문 대문자 — 지금 트리에 없는 코드(asset-no.spec 과 같은 꼴, 머리 글자만 다르게, 리뷰 R-107 가)
+  const code = await unusedClassCode(page, 'Y')
   expect((await page.request.post('/api/classification/classes', { data: { parentId: null, name: `E2E 내보내기 ${code}`, code } })).status()).toBeLessThan(300)
 
   await page.goto('/ko/settings/changes?entity=classification')

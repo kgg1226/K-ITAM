@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { kstDay, overflowsX, planNamed, releaseAccountsOf, shownDay, softwareNamed } from './helpers'
+import { kstDay, overflowsX, planNamed, releaseAccountsOf, shownDay, softwareNamed, uniqueTag } from './helpers'
 
 /**
  * 임직원 상세(03-decisions ⑩ S-2 · S-8, 정본 Ex06, step-U U-12f) — 머리의 주 버튼 "정보 수정" + 더 보기(⋯),
@@ -7,7 +7,7 @@ import { kstDay, overflowsX, planNamed, releaseAccountsOf, shownDay, softwareNam
  * 시험 계정은 최고 관리자라 ⋯ 의 퇴사 처리 · 되돌리기가 보인다. 빈 DB 를 전제하지 않는다. 실제 개인정보를 쓰지 않는다.
  */
 
-const tag = () => String(Date.now()).slice(-6)
+const tag = () => uniqueTag(6)
 
 async function post(page: Page, url: string, data: unknown) {
   const res = await page.request.post(url, { data })

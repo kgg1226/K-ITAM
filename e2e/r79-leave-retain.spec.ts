@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { kstDay, shownDay, watchErrors } from './helpers'
+import { kstDay, shownDay, watchErrors, uniqueTag } from './helpers'
 
 /**
  * 리뷰 R-79 — 퇴사 칸의 파기 예정일(03-decisions 13-172 ②, screens 임직원 상세 "퇴사 처리").
@@ -31,7 +31,7 @@ async function retainOf(page: Page, id: string): Promise<string | null | undefin
 
 test('퇴사 칸 — 파기 예정일이 12개월 뒤로 채워져 열리고, 지난 날 · 오늘은 칸과 api 가 함께 막고, 내일은 받는다 (R-79)', async ({ page }) => {
   const errors = watchErrors(page)
-  const tag = String(Date.now()).slice(-7)
+  const tag = uniqueTag(7)
   const p = await person(page, tag, 1)
 
   await page.goto(`/ko/people/${p.id}?do=leave`)

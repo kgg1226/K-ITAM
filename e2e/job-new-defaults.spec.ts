@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX } from './helpers'
+import { overflowsX, uniqueTag } from './helpers'
 
 /**
  * 직무 기본 라이선스(03-decisions 13-59 · 13-92 ~ 13-94, 리뷰 R-42, 기준 그림 U4).
@@ -16,7 +16,7 @@ async function post<T>(page: Page, url: string, data: unknown): Promise<T | null
 }
 
 async function world(page: Page) {
-  const tag = `${Date.now()}`.slice(-7)
+  const tag = uniqueTag(7)
   const sw = async (name: string, plans: string[], companyWide = false) => {
     const made = (await post<{ id: string }>(page, '/api/account/software', { name, vendor: null, type: 'SAAS', note: null, companyWide }))!
     const ids: string[] = []

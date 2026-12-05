@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { uniqueTag, unusedClassCode } from './helpers'
 
 /**
  * 묶음 B(04-usage-feedback 6 · 7, 03-decisions 6-1) — 자산번호를 바꾸는 두 길을 **화면으로** 본다.
@@ -17,15 +18,9 @@ async function makeAsset(page: Page, name: string, classId: string | null) {
   return (await res.json()).id as string
 }
 
-/** 매번 다른 영문 대문자 코드(2~4자). 분류 코드는 트리 전체에서 유일하다. */
-function freshCode(): string {
-  const n = Date.now() % (26 ** 3)
-  return 'Z' + [Math.floor(n / 676) % 26, Math.floor(n / 26) % 26, n % 26].map((d) => String.fromCharCode(65 + d)).join('')
-}
-
 test('분류를 바꿀 때 새 번호를 받고, 번호를 직접 고치고, 다른 자산의 번호는 막힌다', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
-  const code = freshCode()
+  const tag = uniqueTag(6)
+  const code = await unusedClassCode(page, 'Z')
   const cls = await page.request.post('/api/classification/classes', { data: { parentId: null, name: `E2E 번호 ${tag}`, code } })
   expect(cls.status()).toBe(201)
   const classId = (await cls.json()).id as string

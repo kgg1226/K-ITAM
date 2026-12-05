@@ -1,6 +1,6 @@
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomInt } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
-import { watchErrors } from './helpers'
+import { watchErrors, uniqueTag } from './helpers'
 
 /**
  * 리뷰 R-69 — 차단한 IP 의 로그인 이력(03-decisions 13-163, screens 로그인 이력 "IP 필터" · IP 제한 설정).
@@ -25,8 +25,8 @@ async function post<T = { id: string }>(page: Page, url: string, data: unknown, 
 
 test('차단 줄의 "로그인 이력 보기" → 그 IP 줄만 · 꼬리표의 "필터 해제" 로 돌아온다, 로그인 이력 권한이 없으면 링크가 없다 (R-69)', async ({ page, browser, playwright }) => {
   const errors = watchErrors(page)
-  const tag = String(Date.now()).slice(-6)
-  const ip = `203.0.113.${200 + (Number(tag) % 50)}`
+  const tag = uniqueTag(6)
+  const ip = `203.0.113.${200 + randomInt(50)}`
 
   // ── 같은 IP 에서 1초에 세 번 — 자동 차단(R-9). 앞 실행이 남긴 차단이 살아 있어도 아래는 같다 ──
   const anon = await playwright.request.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] } })
@@ -51,7 +51,7 @@ test('차단 줄의 "로그인 이력 보기" → 그 IP 줄만 · 꼬리표의 
   await post(page, '/api/admin/users', {
     userId: granted.userId, groupIds: [], levels: { access_security: 1 }, ipRestricted: false, superadmin: false, reason: 'e2e R-69 접속 보안 조회만',
   }, 'PUT')
-  const themIp = `198.51.100.${200 + (Number(tag) % 40)}`
+  const themIp = `198.51.100.${200 + randomInt(40)}`
   // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 시험과 한 버킷을 나눠 429 를 받는다(R-81)
   const other = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': themIp, origin: BASE } })
   const them = await other.newPage()

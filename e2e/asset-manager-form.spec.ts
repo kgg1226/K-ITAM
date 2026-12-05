@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ensureAdminPerson, overflowsX, watchErrors } from './helpers'
+import { ensureAdminPerson, overflowsX, watchErrors, uniqueTag } from './helpers'
 
 /**
  * 자산의 관리 책임자를 보이는 곳과 등록 칸에서의 지정(03-decisions 13-98, 리뷰 R-53 — 03-flows 21 "자산 등록 · 수정 칸에서 지정할 때").
@@ -19,7 +19,7 @@ async function rowOf(page: Page, name: string) {
 test('등록 칸에서 관리 책임자를 고르면 이관 대기 — 상세에서 받는 사람이 확인하면 맡고, 목록 열 · 머리 줄이 따라온다 (R-53)', async ({ page }) => {
   const errors = watchErrors(page)
   const me = await ensureAdminPerson(page)
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const name = `E2E 관리 책임 등록 ${tag}`
 
   await page.goto('/ko/assets/new')
@@ -69,7 +69,7 @@ test('등록 칸에서 관리 책임자를 고르면 이관 대기 — 상세에
 
 test('수정 칸 — 지금 값 한 줄, 사람을 고르면 사유 칸이 나타나 필수다. 자산 상세 머리 줄은 "사용자 {이름} · 관리 책임자 …" (R-53)', async ({ page }) => {
   const me = await ensureAdminPerson(page)
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const made = await page.request.post('/api/lifecycle/assets', { data: { name: `E2E 관리 책임 수정 ${tag}`, classId: null, attrs: {}, ...blank } })
   expect(made.status()).toBe(201)
   const { id } = (await made.json()) as { id: string }

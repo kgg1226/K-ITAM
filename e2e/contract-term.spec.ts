@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { uniqueTag } from './helpers'
 
 /**
  * 계약 기간(03-flows 12 "계약 기간과 종료일", 03-decisions 13-56 · 13-67 · 13-96, 리뷰 R-39)을 **화면으로** 본다.
@@ -47,7 +48,7 @@ test('기간 — 연간이 기본, 기타 3년이면 종료일 2029/11/30 · 36,
 })
 
 test('갱신 — 플랜 ⋯ "이 플랜의 계약 추가" 는 그 플랜의 지난 계약 기간(3년)이 골라진 채 열리고, 저장한 계약은 되짚어 3년이다', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const swName = `E2E 도메인 ${tag}`
   const sw = await page.request.post('/api/account/software', { data: { name: swName, vendor: null, type: 'SAAS', note: null } })
   expect(sw.status()).toBe(201)

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { softwareNamed } from './helpers'
+import { softwareNamed, uniqueTag } from './helpers'
 
 /**
  * R-66 ①(docs/review/01-structure.md "QA 순회 2026-12-03 둘째 옮김", 03-decisions 13-159) — 말 · 기록.
@@ -9,7 +9,7 @@ import { softwareNamed } from './helpers'
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 임직원 · 소프트웨어 한 줄과, 새 e2e DB 에서 0건인 거르기만 본다.
  */
 
-const tag = () => String(Date.now()).slice(-6)
+const tag = () => uniqueTag(6)
 
 test('다 — 로그인 이력: 결과 "잠김" 으로 걸러 0건이면 거른 결과 문구와 필터 해제 링크(13-164), "아직" 은 없다', async ({ page }) => {
   // 01-structure 의 예시 `?result=BLOCKED` 는 거르기 값이 아니라(LOGIN_FILTERS) 전체로 돌아간다. 새 e2e DB 에서 0건인 "잠김" 으로 본다.

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX, planNamed, releaseAccountsOf, softwareNamed } from './helpers'
+import { overflowsX, planNamed, releaseAccountsOf, softwareNamed, uniqueTag } from './helpers'
 
 /**
  * 직무 기본 라이선스 · CIA 기준 편집 · 임직원 상세 · 관리자 설정 › 라이선스(단계 U-8, screens.md "직무 및 보안 등급" · "임직원 상세" ·
@@ -7,7 +7,7 @@ import { overflowsX, planNamed, releaseAccountsOf, softwareNamed } from './helpe
  * (modules/account/tests/job-defaults.db.test.ts · modules/directory/tests/detail.db.test.ts · modules/lifecycle/tests/person-assets.db.test.ts)이 본다.
  */
 
-const tag = () => String(Date.now()).slice(-6)
+const tag = () => uniqueTag(6)
 
 async function post(page: Page, url: string, data: unknown): Promise<{ id: string }> {
   const res = await page.request.post(url, { data })

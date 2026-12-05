@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { overflowsX, watchErrors } from './helpers'
+import { overflowsX, watchErrors, uniqueTag } from './helpers'
 
 /**
  * 단계 U-10 — 상단 전체 검색(screens "전체 검색")을 **화면으로** 본다. `/` 로 칸에 들어가 자산번호를 치고 Enter 로 상세가 열린다.
@@ -10,7 +10,7 @@ const blank = { serial: null, classId: null, attrs: {}, model: null, osProduct: 
 
 test('전체 검색 — / 로 들어가 자산번호를 치고 Enter 로 상세가 열린다', async ({ page }) => {
   const errors = watchErrors(page)
-  const tag = String(Date.now()).slice(-7)
+  const tag = uniqueTag(7)
   const made = await page.request.post('/api/lifecycle/assets', { data: { ...blank, name: `E2E 검색 자산 ${tag}` } })
   expect(made.status()).toBe(201)
   const id = (await made.json()).id as string

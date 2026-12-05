@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ensureAdminPerson, ensurePeople } from './helpers'
+import { ensureAdminPerson, ensurePeople, uniqueTag } from './helpers'
 
 /**
  * **화면만으로 끝까지 등록할 수 있는지.** 목록·상세만 만들고 등록 경로를 빠뜨리면
@@ -11,7 +11,7 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   await ensurePeople(page, 3)
   // 공용 계정은 만든 사람이 임시 책임자다 — 시험 계정을 임직원과 이어 둔다(R-30)
   const me = await ensureAdminPerson(page)
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   // 소프트웨어 목록은 이름 차례 500개까지다(`listSoftware`) — 앞선 실행이 남긴 소프트웨어에 밀리면 등록한 줄이 목록에 없다(리뷰 R-104).
   // 이 시험은 화면으로 **새로 등록하는 것**을 보고, 계정 이력이 남은 소프트웨어는 지울 수 없다(13-176 ⑦). 그래서 이름을 하나로
   // 두어 숫자로 시작해 목록 맨 앞에 들게 하고, 앞선 실행이 남긴 같은 이름은 예전 자리의 이름("E2E 흐름 …")으로 바꿔 비킨 뒤 새로 등록한다

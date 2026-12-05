@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ADMIN, ensureAdminPerson, planNamed, releaseAccountsOf, softwareNamed } from './helpers'
+import { ADMIN, ensureAdminPerson, planNamed, releaseAccountsOf, softwareNamed, uniqueTag } from './helpers'
 
 /**
  * 연결 이동(step-U U-12k 완료 조건 3) — 사람 이름 · 자산번호 · 보유 자산 수 · 좌석을 하나씩 눌러 도착 화면을 본다.
@@ -20,7 +20,7 @@ async function post(page: Page, url: string, data: unknown): Promise<{ id: strin
 
 /** 사람 하나 · 그 사람이 쓰는 자산 하나 · 그 사람이 쓰는 소프트웨어 계정 하나 */
 async function world(page: Page) {
-  const t = String(Date.now()).slice(-6)
+  const t = uniqueTag(6)
   const name = `E2E 연결 ${t}`
   // 시험마다 조직 하나 — 임직원 목록을 그 조직으로 좁혀 쌓인 줄 수와 상관없이 찾는다
   const org = await post(page, '/api/directory/orgs', { parentId: null, name: `E2E 연결 소속 ${t}` })
@@ -87,7 +87,7 @@ test('수행자 — 변경 이력의 수행자 이름을 누르면 그 계정에
   const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; email?: string }[]
   const mine = people.find((p) => p.email?.toLowerCase() === ADMIN.email.toLowerCase())!
   // 이 시험 계정이 한 일 하나 — 임직원 만들기가 변경 이력에 "생성" 으로 남는다
-  const t = String(Date.now()).slice(-6)
+  const t = uniqueTag(6)
   const made = await post(page, '/api/directory/people', { email: `e2e-u12k-actor-${t}@k-itam.local`, name: `E2E 수행 ${t}`, orgId: null, jobRoleId: null })
   await page.goto('/ko/settings/changes?entity=person')
   const row = page.getByRole('row', { name: new RegExp(`E2E 수행 ${t}`) })
@@ -99,7 +99,7 @@ test('수행자 — 변경 이력의 수행자 이름을 누르면 그 계정에
 })
 
 test('소속 인원 — 조직 상세의 구성원 n명은 그 조직(하위 포함) · 퇴사 제외로 거른 임직원 목록(13-53)', async ({ page }) => {
-  const t = String(Date.now()).slice(-6)
+  const t = uniqueTag(6)
   const org = await post(page, '/api/directory/orgs', { parentId: null, name: `E2E 연결 조직 ${t}` })
   const child = await post(page, '/api/directory/orgs', { parentId: org.id, name: `E2E 연결 하위 ${t}` })
   const person = await post(page, '/api/directory/people', { email: `e2e-u12k-org-${t}@k-itam.local`, name: `E2E 소속 ${t}`, orgId: child.id, jobRoleId: null })

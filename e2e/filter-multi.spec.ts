@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ensurePeople, planNamed, releaseAccountsOf, softwareNamed } from './helpers'
+import { ensurePeople, planNamed, releaseAccountsOf, softwareNamed, uniqueTag } from './helpers'
 
 /**
  * 필터 여러 개 고르기(03-decisions 13-7 · 13-9, 01-structure R-36) — 화면마다 **겹칠 수 있는 줄** 하나씩.
@@ -38,7 +38,7 @@ async function person(page: Page, tag: string, n: number) {
 }
 
 test('자산 — 사용 중 OR 분실, AND 로 바꾸면 둘 다 맞는 자산만, 예전 주소(opStatus 하나)도 열린다', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   await ensurePeople(page, 1)
   const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; email?: string }[]
   const holder = people.find((p) => p.email === 'e2e-person-1@k-itam.local')!
@@ -88,7 +88,7 @@ test('자산 — 사용 중 OR 분실, AND 로 바꾸면 둘 다 맞는 자산�
 })
 
 test('소프트웨어 — 좌석 초과 OR 빈 좌석 많음, AND 면 둘 다인 소프트웨어만. "좌석 한도 도달" 버튼은 없다(13-65)', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const p = await person(page, tag, 1)
   const make = async (name: string, plans: { seats: number; used: number }[]) => {
     const sw = await page.request.post('/api/account/software', { data: { name: `E2E 여럿 SW ${tag} ${name}`, vendor: null, type: 'SAAS', note: null } })
@@ -143,7 +143,7 @@ test('소프트웨어 — 좌석 초과 OR 빈 좌석 많음, AND 면 둘 다인
 })
 
 test('계정 — 확인 필요 AND 관리 전용(퇴사자가 쓰던 관리 전용 계정), 결과 문장에 상태 OR · 소프트웨어', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const leaver = await person(page, tag, 1)
   const stay = await person(page, tag, 2)
   // 소프트웨어는 이름으로 다시 쓴다(리뷰 R-104) — 계정 관리의 소프트웨어 거르기는 이름 차례 500개 안의 id 만 받아(`listSoftware`),
@@ -188,7 +188,7 @@ test('계정 — 확인 필요 AND 관리 전용(퇴사자가 쓰던 관리 전�
 })
 
 test('계약 — 진행 중 AND 90일 안 갱신, 90일 안 갱신 OR 해지, 주기는 체크 펼침 목록(닫을 때 거른다)', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   // 계약은 대상이 하나 이상 있어야 한다 — 소프트웨어 하나를 대상으로. 이름으로 찾아 다시 쓴다 — 돌릴 때마다 새로 만들면 쌓인다(리뷰 R-104)
   const softwareId = (await softwareNamed(page, 'E2E 여럿 계약 대상 고정')).id
   const make = async (name: string, cycle: string, endDate: string) => {

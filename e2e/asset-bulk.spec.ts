@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { ensurePeople } from './helpers'
+import { ensurePeople, uniqueTag } from './helpers'
 
 /**
  * 자산 목록의 행 선택 · 일괄 처리 막대 · 쪽 이동(03-decisions ⑩ S-5 · 13-10 ~ 13-13, step-U U-12c, 시안 Ex02).
@@ -27,7 +27,7 @@ const act = (page: Page, id: string, data: object) => page.request.post(`/api/li
 const listOf = (tag: string, more = '') => `/ko/assets?q=${encodeURIComponent(`E2E 일괄 ${tag}`)}${more}`
 
 test('자산 목록 — 행을 골라 사용자를 한꺼번에 지정하면 건마다 처리하고, 막힌 자산은 이유와 함께 고른 채로 남는다', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   await ensurePeople(page, 2)
   const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; name: string; email?: string }[]
   const first = people.find((p) => p.email === 'e2e-person-1@k-itam.local')!
@@ -99,7 +99,7 @@ test('자산 목록 — 행을 골라 사용자를 한꺼번에 지정하면 건
 })
 
 test('상태 변경 — 섞인 상태에서 그 처리를 할 수 있는 자산만 바뀌고 나머지는 까닭과 함께 남는다 · 폐기는 메뉴에 없다', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   await ensurePeople(page, 1)
   const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; email?: string }[]
   const holder = people.find((p) => p.email === 'e2e-person-1@k-itam.local')!
@@ -146,7 +146,7 @@ test('상태 변경 — 섞인 상태에서 그 처리를 할 수 있는 자산�
 })
 
 test('쪽 크기 · 쪽을 넘긴 선택 — 여섯 값, 없는 값은 50, 고른 행은 쪽을 넘겨도 남고 거르기를 바꾸면 풀린다', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   // 12대 — 10건씩이면 두 쪽(10 · 2)
   const made: { id: string; assetNo: string }[] = []
   for (let i = 0; i < 12; i++) made.push(await makeAsset(page, `E2E 일괄 ${tag} ${String(i).padStart(2, '0')}`))
