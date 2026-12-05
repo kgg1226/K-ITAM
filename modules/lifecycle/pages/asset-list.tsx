@@ -193,7 +193,8 @@ export default async function AssetListPage(props: {
           options={classes.map((c) => ({ value: c.id, label: `${c.name} (${c.code})` }))} />
         {seeHolder && (
           <>
-            {/* 관리 책임자 줄은 "이름 (조직 · 직책)" — 같은 이름을 가른다(03-decisions 13-176 ⑤, 리뷰 R-91 나) */}
+            {/* 사용자 줄은 "이름 (조직 · 직책)" — 같은 이름을 가른다(03-decisions 13-176 ⑤, 리뷰 R-91 나).
+                지적이 "관리 책임자" 라 부른 칸이 이것이다 — 관리 책임자 거르기(`managerId`)는 고르기 칸이 아니라 링크다 */}
             <CheckMenu name="holderId" label={ko.filterHolder} allLabel={ko.filterAll} selected={holderIds}
               options={people.map((p) => ({ value: p.id, label: personOptionLabel(p) }))} />
             <CheckMenu name="orgId" label={ko.filterOrg} allLabel={ko.filterAll} selected={orgIds}
