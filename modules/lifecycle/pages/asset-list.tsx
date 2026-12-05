@@ -3,6 +3,7 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
+import { ListEmpty } from '@/core/ui/list-empty'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { StatusFilter } from '@/core/ui/status-filter'
 import { CheckMenu } from '@/core/ui/check-menu'
@@ -17,6 +18,7 @@ import {
   type DateWindow,
 } from '../service'
 import { AssetTable } from './asset-table'
+import { assetListEmptyText } from '../rules'
 import { managerText } from '@/core/locales/ko'
 import { ko } from '../locales/ko'
 import { fields } from '../visibility'
@@ -134,6 +136,10 @@ export default async function AssetListPage(props: {
     { labels: attrEmpty && 'label' in attrEmpty ? [ko.attrEmptyTag(attrEmpty.label)] : [], op: 'or' },
     { subject: ko.sentenceSearch, labels: filter.q ? [`"${filter.q}"`] : [], op: 'or' },
   ], total)
+  // 빈 목록의 말(13-174 ⑥ · 리뷰 R-89 가) — 결과 문장이 있거나(필터 버튼 · 고르기 칸 · 검색) "값이 빈 자산" 이 걸렸으면 거른 0건이다.
+  // 거르기 풀기는 쪽 크기만 들고 간다(쪽 크기는 거르기가 아니다)
+  const filtered = sentence !== null || filter.attrEmpty !== undefined
+  const emptyText = assetListEmptyText({ filtered, canRegister })
   // "값이 빈 자산" 꼬리표를 누르면 그 거르기만 풀린다 — 나머지 조건 · 필터 버튼 · 쪽 크기는 들고 간다
   const withoutAttrEmpty = assetListHref(locale, { ...keep, attrEmpty: undefined, ...statusKeep, size: sizeKeep })
 
@@ -152,7 +158,12 @@ export default async function AssetListPage(props: {
         고르면 곧바로 거른다 — "조회" 버튼 없음(S-1), 체크 펼침 목록은 닫을 때 거른다. 운영 상태 · 사고 상태는 필터 버튼이 맡는다.
         720px 아래에서는 고르기 칸 · 체크를 "거르기 n" 으로 접는다 — 고른 것이 있으면 펼친 채
       */}
+      {/*
+        거르기 줄의 `key` 는 거르기 조건이다 — "필터 해제" 같은 같은 화면 링크(클라이언트 이동)로 조건이 바뀌면 칸을 새로 그린다.
+        고르기 칸(`defaultValue`)은 처음 값을 들고 있어 풀린 조건이 칸에 남는다(리뷰 R-88 과 같은 길, R-89 가)
+      */}
       <FilterBar
+        key={JSON.stringify(keep)}
         label={ko.listTitle}
         buttons={(
           <StatusFilter
@@ -241,6 +252,12 @@ export default async function AssetListPage(props: {
         rows={rows} locale={locale}
         people={seeHolder ? people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title })) : null}
         canExport={canExport(ctx)}
+        empty={
+          <ListEmpty
+            className="assets__empty" filtered={filtered} empty={emptyText} filteredText={emptyText}
+            resetHref={assetListHref(locale, { size: sizeKeep })}
+          />
+        }
       />
       {/* 쪽 이동 · 쪽 크기(S-5 · 13-13) — 필터 버튼 건수는 쪽과 관계없이 전체다 */}
       <Pager

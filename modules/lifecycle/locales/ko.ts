@@ -7,7 +7,10 @@ export const ko = {
 
   listTitle: '자산',
   listHelp: '하드웨어와 정보 자산의 목록을 조회하고 관리합니다.',
+  // 목록이 빈 때의 말 셋(03-decisions 13-174 ⑥ · 리뷰 R-89 가) — 고르는 것은 `assetListEmptyText`(rules)
   listEmpty: '등록된 자산이 없습니다. [자산 등록] 으로 시작하십시오.',
+  listEmptyReadOnly: '등록된 자산이 없습니다.',
+  listEmptyFiltered: '조건에 맞는 자산이 없습니다.',
   colNo: '자산번호',
   colOpStatus: '운영 상태',
   colTags: '꼬리표',
