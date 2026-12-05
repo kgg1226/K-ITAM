@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { uniqueTag } from './helpers'
 
 /**
  * 묶음 C(04-usage-feedback 12 · 13) — 소프트웨어 상세에서 계약을 더하고, 한 플랜만 덮는 계약이
@@ -6,7 +7,7 @@ import { expect, test } from '@playwright/test'
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다.
  */
 test('계약 추가 — 대상이 채워진 채 열리고, 플랜 계약이 그 플랜의 갱신일이 된다', async ({ page }) => {
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const swName = `E2E 계약 SW ${tag}`
   const sw = await page.request.post('/api/account/software', { data: { name: swName, vendor: null, type: 'SAAS', note: null } })
   expect(sw.status()).toBe(201)

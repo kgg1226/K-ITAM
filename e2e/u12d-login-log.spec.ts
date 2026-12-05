@@ -1,5 +1,6 @@
+import { randomInt } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { ADMIN, watchErrors } from './helpers'
+import { ADMIN, watchErrors, uniqueTag } from './helpers'
 
 /**
  * U-12d 둘째 — 로그인 이력 화면(screens "로그인 이력", 03-decisions 13-39 · 13-41 · 13-42).
@@ -20,12 +21,12 @@ const minusDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:
 
 test('로그인 이력 — 카드 넷 · 버튼 다섯, 없는 아이디는 가려서 꼬리표로, 내보내기는 로그인 이력 · 최근 7일을 골라 둔다 (U-12d 둘째, 13-39 · 13-41 · 13-42)', async ({ page, playwright }) => {
   const errors = watchErrors(page)
-  const tail = String(Date.now()).slice(-7)
+  const tail = uniqueTag(7)
   // 가린 값은 `@` 앞 3글자 + 도메인만 남는다 — 돌릴 때마다 다른 값은 **도메인**에 넣는다(앞 실행이 남긴 줄과 겹치지 않게)
   const local = `hidden${tail}`
   const domain = `ll${tail}.example`
   const email = `${local}@${domain}`
-  const ip = `198.51.100.${100 + (Number(tail) % 100)}`
+  const ip = `198.51.100.${100 + randomInt(100)}`
 
   // 등록되지 않은 아이디로 한 번 — 로그인 전 상태로(쿠키 없이)
   const anon = await playwright.request.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] } })

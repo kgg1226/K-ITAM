@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ADMIN } from './helpers'
+import { ADMIN, uniqueTag } from './helpers'
 
 /**
  * 설정 재편과 설정 검색(단계 U-6, screens.md "설정"). 시험 계정은 최고 관리자라 세 탭이 모두 보인다 — 탭 · 검색이 권한으로
@@ -73,7 +73,7 @@ test('회사 정보 — {seq:N} 이 없으면 저장이 막히고, 회사명은 
   await expect(save).toBeEnabled()
 
   // 회사명만 바꾼다 — 자산번호 양식은 다른 시험이 쓰므로 그대로 둔다
-  const tag = `E2E 회사 ${String(Date.now()).slice(-6)}`
+  const tag = `E2E 회사 ${uniqueTag(6)}`
   await name.fill(tag)
   await save.click()
   await expect(page.locator('.field-done')).toHaveText('저장했습니다.')

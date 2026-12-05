@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { backdateRetain } from './helpers'
+import { backdateRetain, uniqueTag } from './helpers'
 
 /**
  * 묶음 F(03-flows 18 · 03-decisions 5-3 (가)) — 파기를 **화면으로** 본다.
@@ -7,7 +7,7 @@ import { backdateRetain } from './helpers'
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 사람만 본다. 실제 개인정보를 쓰지 않는다.
  */
 test('보유기간이 지난 퇴사자를 파기하면 이름 · 이메일이 가려지고 되돌릴 수 없다', async ({ page }) => {
-  const tag = `${Date.now()}`.slice(-7)
+  const tag = uniqueTag(7)
   const name = `파기 시험 ${tag}`
   const res = await page.request.post('/api/directory/people', {
     data: { email: `e2e-dispose-${tag}@k-itam.local`, name, orgId: null, jobRoleId: null },
@@ -57,7 +57,7 @@ test('보유기간이 지난 퇴사자를 파기하면 이름 · 이메일이 �
  * 파기한 사람에게 "퇴사 되돌리기" 가 없는 것은 위 시험이 본다.
  */
 test('파기 전의 퇴사자는 사유를 적어야 재직으로 되돌릴 수 있고, 변경 이력에 남는다', async ({ page }) => {
-  const tag = `${Date.now()}`.slice(-7)
+  const tag = uniqueTag(7)
   const name = `되돌리기 시험 ${tag}`
   const res = await page.request.post('/api/directory/people', {
     data: { email: `e2e-revert-${tag}@k-itam.local`, name, orgId: null, jobRoleId: null },

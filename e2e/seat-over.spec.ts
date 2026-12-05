@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ensureAdminPerson, planNamed, releaseAccountsOf, softwareNamed } from './helpers'
+import { ensureAdminPerson, planNamed, releaseAccountsOf, softwareNamed, uniqueTag } from './helpers'
 
 /**
  * 좌석 초과 경고 상자(03-decisions 13-65 · 13-87 ~ 13-91, 리뷰 R-48, 기준 그림 U1). "좌석 한도 도달" 꼬리표는 없고,
@@ -16,7 +16,7 @@ async function post<T>(page: Page, url: string, data: unknown): Promise<T | null
   return text ? (JSON.parse(text) as T) : null
 }
 
-const tagOf = () => `${Date.now()}`.slice(-7)
+const tagOf = () => uniqueTag(7)
 
 async function software(page: Page, name: string) {
   return (await post<{ id: string }>(page, '/api/account/software', { name, vendor: null, type: 'SAAS', note: null }))!

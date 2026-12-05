@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { releaseAccountsOf } from './helpers'
+import { releaseAccountsOf, uniqueTag } from './helpers'
 
 /**
  * 묶음 D(04-usage-feedback 14 · 16 · 17) — 여러 건을 한 번에. 할당·해제는 account 한 곳이고
@@ -9,7 +9,7 @@ import { releaseAccountsOf } from './helpers'
 
 /** 직무 하나와 그 재직자 둘, 같은 직무의 휴직자 하나를 api 로 만든다. 화면 검사는 그 뒤다. */
 async function roleWithPeople(page: Page) {
-  const tag = `${Date.now()}`.slice(-7)
+  const tag = uniqueTag(7)
   const role = `E2E 직무 ${tag}`
   expect((await page.request.post('/api/directory/job-roles', {
     data: { name: role, cia: { c: 1, i: 1, a: 1 } },

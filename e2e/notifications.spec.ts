@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { uniqueTag } from './helpers'
 
 /**
  * 묶음 E(03-flows 17 · 03-decisions 5-2 · E-1~E-7) — 알림함을 **화면으로** 본다.
@@ -20,7 +21,7 @@ async function reportLost(page: Page, name: string, reason: string) {
 }
 
 test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, 받는 계정은 시스템 운영자가 정한다', async ({ page }) => {
-  const tag = String(Date.now()).slice(-7)
+  const tag = uniqueTag(7)
   const name = `E2E 알림 자산 ${tag}`
   const reason = `E2E 시험 신고 ${tag}`
   const assetId = await reportLost(page, name, reason)

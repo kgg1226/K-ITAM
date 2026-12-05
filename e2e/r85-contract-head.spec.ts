@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { softwareNamed, watchErrors } from './helpers'
+import { softwareNamed, watchErrors, uniqueTag } from './helpers'
 
 /**
  * 리뷰 R-85 — 계약 상세 머리(03-decisions 13-174 ③ · ④, screens "계약 상세의 머리").
@@ -40,7 +40,7 @@ async function drop(page: Page, id: string) {
 
 test('가 — 보관은 확인 칸을 열고, 취소면 그대로 · 보관이면 보관 · 보관 해제는 한 번에', async ({ page }) => {
   const errors = watchErrors(page)
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const id = await makeContract(page, `E2E 보관 확인 ${tag}`)
 
   await page.goto(`/ko/contracts/${id}`)
@@ -79,7 +79,7 @@ test('가 — 보관은 확인 칸을 열고, 취소면 그대로 · 보관이�
 
 for (const width of [1280, 390]) {
   test(`나 — 확인 칸은 머리 아래 본문 폭, 열어도 제목 너비 · "수정" 자리가 그대로(${width}px)`, async ({ page }) => {
-    const tag = String(Date.now()).slice(-6)
+    const tag = uniqueTag(6)
     const id = await makeContract(page, `E2E 머리 자리 ${width} ${tag}`)
     await page.setViewportSize({ width, height: 900 })
     await page.goto(`/ko/contracts/${id}`)
@@ -115,7 +115,7 @@ for (const width of [1280, 390]) {
 
 test('다 — 해지한 계약은 "해지 yyyy/mm/dd" · 갱신일 "—" · 메모의 날짜도 yyyy/mm/dd, 목록 갱신일 칸 "—"', async ({ page }) => {
   const errors = watchErrors(page)
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const name = `E2E 해지 머리 ${tag}`
   const id = await makeContract(page, name)
 
@@ -156,7 +156,7 @@ test('다 — 해지한 계약은 "해지 yyyy/mm/dd" · 갱신일 "—" · 메�
 
 test('라 — 삭제 칸은 머리 아래에 열리고 초점이 "취소", 취소면 닫히고 초점은 머리 "삭제" · 계약은 그대로', async ({ page }) => {
   const errors = watchErrors(page)
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   const id = await makeContract(page, `E2E 삭제 초점 ${tag}`)
 
   await page.goto(`/ko/contracts/${id}`)

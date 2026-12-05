@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX, watchErrors } from './helpers'
+import { overflowsX, settleAudit, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-80(QA 순회 2026-12-03 넷째 #2 · #5 · #6 · #7, 03-decisions 13-171 ④) — 실사 표 · 자산 수정 · 비밀번호 변경 · CSV 미리보기.
@@ -12,8 +12,9 @@ import { overflowsX, watchErrors } from './helpers'
  * - 라 — CSV 미리보기 · 적용 결과가 칸을 CSV 열 이름(이름 · 시리얼)으로 적고, 날짜 오류는 "날짜 칸 {열 이름}: …", 이름 칸이 빈 행은
  *   자산번호를 한 번만 보인다.
  *
- * 열린 실사 회차가 있으면 닫고 이 시험의 회차를 연다(operations.spec 과 같은 길 — 열린 회차는 하나뿐이다). 이 시험은 회차를 열어 둔 채
- * 끝낸다 — 마감하면 원장의 모든 자산이 실사 미확인이 된다. 다음 회차는 operations.spec · 이 시험이 먼저 닫는다.
+ * 열린 실사 회차가 있으면 닫고 이 시험의 회차를 연다(operations.spec 과 같은 길 — 열린 회차는 하나뿐이다). 끝에 이 시험의 회차를
+ * 닫는데, 닫기 전에 `settleAudit` 로 항목을 모두 확인해 미확인을 남기지 않는다(리뷰 R-107 나). 예전에는 회차를 열어 둔 채 끝냈고,
+ * 다음에 연 operations.spec 이 닫으면서 원장의 자산이 거의 전부 실사 미확인으로 남아 지난 회차 표가 실행마다 자산 수만큼 자랐다.
  *
  * 강제 변경 계정은 이 시험이 만든다 — 임시 비밀번호는 api 응답에서 받아 메모리에만 두고 찍지 않는다. 출처 IP 는 문서용 예약 대역
  * (RFC 5737) 203.0.113.50 ~ 99 — 다른 시험의 대역과 겹치지 않는다. 메일 · 이름은 지어낸 것이다(03-decisions 13-150).
@@ -48,9 +49,12 @@ test('실사 표 — 120자 자산 이름 · 60자 사람 이름이 있어도 12
 
   // ── 회차 열기 — 열린 회차가 있으면 먼저 닫는다 ──
   await page.setViewportSize({ width: 1280, height: 900 })
+  // 열려 있던 회차(앞선 실행이 중간에 멈춘 것)를 닫아도 미확인이 쌓이지 않게 먼저 확인해 둔다(리뷰 R-107 나 — 이 시험은 미확인 표시를 보지 않는다).
+  // 확인한 뒤에는 마감 확인 창이 뜨지 않을 수 있어 `once` 대신 이 시험 내내 받아들인다
+  await settleAudit(page)
+  page.on('dialog', (d) => d.accept())
   await page.goto('/ko/audit')
   if (await page.locator('.audit__controls').count()) {
-    page.once('dialog', (d) => d.accept())
     await page.click('.audit__controls button')
     await expect(page.locator('.audit__open')).toBeVisible({ timeout: 30_000 })
   }
@@ -87,6 +91,12 @@ test('실사 표 — 120자 자산 이름 · 60자 사람 이름이 있어도 12
   const narrow = await wrap.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }))
   expect(narrow.scroll).toBeGreaterThan(narrow.client)
   await expect(wrap).toHaveAttribute('tabindex', '0')
+
+  // ── 이 시험의 회차를 닫는다 — 항목을 모두 확인한 뒤라 미확인이 남지 않는다(리뷰 R-107 나) ──
+  await settleAudit(page)
+  await page.goto('/ko/audit')
+  await page.click('.audit__controls button') // 미확인이 없으면 확인 창이 뜨지 않는다
+  await expect(page.locator('.audit__open')).toBeVisible({ timeout: 30_000 })
 
   expect(errors).toEqual([])
 })

@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto'
 import { expect, type Page } from '@playwright/test'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
@@ -272,3 +273,80 @@ export function kstDay({ months = 0, days = 0 }: { months?: number; days?: numbe
 
 /** ISO 날짜(`2026-12-03`)를 날짜 칸에 보이는 꼴(`2026/12/03`)로 */
 export const shownDay = (iso: string) => iso.replaceAll('-', '/')
+
+const B36 = '0123456789abcdefghijklmnopqrstuvwxyz'
+
+/**
+ * **겹치지 않는 꼬리표**(리뷰 R-107 가, 03-decisions 13-190 ①). `String(Date.now()).slice(-6)` 은 1,000초(`-7` 은 1만 초)마다
+ * 돌아 쌓인 e2e DB 에서 앞선 실행의 메일 · 이름과 겹쳤다(`u12k-links` 임직원 만들기 409).
+ *
+ * - 길이를 주지 않으면 시각 전부(36진 8자) + 무작위 3자 = 11자 — 시각이 돌지 않으니 앞선 실행과 겹칠 수 없다.
+ * - 길이를 주면 그 길이의 무작위 36진 글자 — 화면에 보이는 이름 길이가 단언에 걸려 예전 길이를 지켜야 하는 곳. 6자면 약 21억 가지라
+ *   쌓인 DB 의 수천 값과 겹칠 확률이 백만분의 몇이고, 같은 앞글자(`e2e-…-`)끼리만 겹침이 문제가 된다.
+ *
+ * 영문 소문자와 숫자만 — 메일 · 이름 · 자산번호 어디에 붙여도 된다. 숫자만이어야 하는 곳(숫자로 셈하는 곳)에는 쓰지 않는다.
+ */
+export function uniqueTag(len?: number): string {
+  const rand = (n: number) => Array.from({ length: n }, () => B36[randomInt(36)]).join('')
+  return len === undefined ? `${Date.now().toString(36)}${rand(3)}` : rand(len)
+}
+
+/**
+ * **쓰이지 않은 분류 코드**(리뷰 R-107 가) — `head` 한 글자 + 영문 대문자 세 글자. 분류 코드는 트리 전체에서 유일해 쌓인 DB 에서
+ * 시각으로 고른 코드(26³ = 17,576 가지가 돈다)가 앞선 실행과 겹치면 서버가 막는다. 지금 트리를 읽어 비어 있는 코드를 고른다.
+ */
+export async function unusedClassCode(page: Page, head: string): Promise<string> {
+  type Node = { code: string; children: Node[] }
+  const used = new Set<string>()
+  const walk = (ns: Node[]) => { for (const n of ns) { used.add(n.code); walk(n.children) } }
+  const res = await page.request.get('/api/classification/classes')
+  expect(res.status()).toBe(200)
+  walk((await res.json()) as Node[])
+  for (;;) {
+    const code = head + Array.from({ length: 3 }, () => String.fromCharCode(65 + randomInt(26))).join('')
+    if (!used.has(code)) return code
+  }
+}
+
+/**
+ * **실사 회차를 닫기 전에, 이 시험이 보지 않는 항목을 확인해 둔다**(리뷰 R-107 나, 03-decisions 13-190 ②).
+ *
+ * 회차는 폐기되지 않은 모든 자산으로 열리고, 마감하면 확인하지 못한 항목이 모두 미확인(유예)으로 남아 "지난 회차" 표에 실린다.
+ * `operations` · `r80-four` 가 실행마다 회차를 열고 거의 전부를 미확인으로 닫아, 쌓인 e2e DB 에서 줄이 자산 수 × 회차 수로 커졌고
+ * `/ko/audit` 이 12초 · 6MB 가 되어 "회차 열기" 칸이 제때 그려지지 못했다. 실사 화면(앱 코드)은 바꾸지 않는다(13-190 ②) —
+ * 시험이 남기는 미확인 줄을 줄인다.
+ *
+ * - 기본 — 열린 회차의 미확인(`PENDING`) 항목을 `keep`(자산번호)에 든 것만 남기고 확인한다. 마감하면 `keep` 만 미확인이 된다.
+ * - `past: true` — 닫힌 회차의 유예 중(`MISSING`) 항목(앞선 실행이 남긴 것)을 확인한다. 유예 중 확인은 화면에 있는 길이다(03-flows 9).
+ *   조사 대상으로 넘어간(`ESCALATED`) 항목은 확인할 수 없어 그대로 둔다. 이 정리는 `auth.setup.ts` 가 실행마다 한 번 한다 —
+ *   예전 시험이 쌓은 수천 줄을 처음 한 번 걷어 내고, 그 뒤로는 남는 줄이 거의 없다.
+ *
+ * 무엇을 확인할지는 DB 에서 읽기만 하고(서버와 같은 `.env` 의 `DATABASE_URL`), 확인은 화면과 같은 api(`/api/audit/check`)로 한다 —
+ * 상태 변경 · 자산 이력이 앱의 한 트랜잭션으로 남는다. 화면을 열기 **전에** 부른다(쌓인 표를 그리는 데 드는 시간을 기다리지 않게).
+ *
+ * @returns 확인한 항목 수
+ */
+export async function settleAudit(page: Page, keep: string[] = [], { past = false } = {}): Promise<number> {
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: must('DATABASE_URL') }) })
+  let ids: string[]
+  try {
+    const rows = await db.auditItem.findMany({
+      where: past
+        ? { status: 'MISSING', round: { status: 'CLOSED' }, asset: { assetNo: { notIn: keep } } }
+        : { status: 'PENDING', round: { status: 'OPEN' }, asset: { assetNo: { notIn: keep } } },
+      select: { id: true },
+    })
+    ids = rows.map((r) => r.id)
+  } finally {
+    await db.$disconnect()
+  }
+  // 여덟 개씩 나란히 보낸다 — 서버가 항목 하나를 약 11ms 에 처리해(자산 760대 ≈ 8.6초, 2026-12-05 로컬) 더 나란히 해도 빨라지지 않았다.
+  // 회차는 폐기되지 않은 모든 자산으로 열리므로 이 시간은 자산 수에 비례한다(PR 의 남은 위험)
+  for (let i = 0; i < ids.length; i += 8) {
+    await Promise.all(ids.slice(i, i + 8).map(async (itemId) => {
+      const res = await page.request.post('/api/audit/check', { data: { itemId } })
+      expect(res.status(), '실사 항목 확인').toBe(204)
+    }))
+  }
+  return ids.length
+}

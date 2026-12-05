@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { watchErrors } from './helpers'
+import { watchErrors, uniqueTag } from './helpers'
 
 /**
  * 알림함 뒤로 가기 · 목록 필터 줄의 사람 고르기 칸(리뷰 R-91 · 03-decisions 13-176 ⑤).
@@ -48,7 +48,7 @@ async function unreadCounts(page: Page): Promise<number[]> {
 
 test('가 — 알림을 눌러 옮긴 뒤 뒤로 가면 그 줄이 읽음이고 안 읽음 건수가 줄어 있다 (R-91 가)', async ({ page }) => {
   const errors = watchErrors(page)
-  const tag = String(Date.now()).slice(-7)
+  const tag = uniqueTag(7)
   const name = `E2E R-91 알림 ${tag}`
   // 분실 신고 — 받는 계정을 정하지 않았으면 시스템 운영자(시험 계정)가 받는다(notifications.spec 과 같은 길)
   const assetId = (await post(page, '/api/lifecycle/assets', { name, classId: null, ...blank })).id

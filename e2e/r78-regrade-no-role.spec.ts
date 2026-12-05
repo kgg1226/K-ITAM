@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { watchErrors } from './helpers'
+import { watchErrors, uniqueTag } from './helpers'
 
 /**
  * 리뷰 R-78(QA 순회 2026-12-03 넷째 #1, 03-decisions 13-172 ①) — 직무 없는 사람이 든 자산은 직무 변경의 "남은 건" 이 아니다.
@@ -22,7 +22,7 @@ async function post<T = { id: string }>(page: Page, url: string, data: unknown):
 
 test('직무 없는 사람의 상세에 "아직 바뀌지 않았습니다" 줄이 없고, 직무를 주면 자산이 새 등급을 받는다', async ({ page }) => {
   const errors = watchErrors(page)
-  const tag = String(Date.now()).slice(-7)
+  const tag = uniqueTag(7)
   const person = await post<{ id: string; name: string }>(page, '/api/directory/people', {
     email: `e2e-r78-${tag}@example.com`, name: `E2E 직무 없음 ${tag}`, orgId: null, jobRoleId: null,
   })

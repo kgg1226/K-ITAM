@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX, watchErrors } from './helpers'
+import { overflowsX, watchErrors, uniqueTag } from './helpers'
 
 /**
  * 끝나는 날 세 이름(03-decisions 13-97, 리뷰 R-52) — 무엇이 끝나는지 이름에 붙인다.
@@ -30,7 +30,7 @@ const HELPS = ['제조사 무상 A/S 가 끝나는 날', 'OS · 기기의 보안
 
 test('자산 상세 — 끝나는 날 세 줄, 줄마다 설명이 보이고 날짜 칸에 이어진다 (R-52)', async ({ page }) => {
   const errors = watchErrors(page)
-  const tag = String(Date.now()).slice(-6)
+  const tag = uniqueTag(6)
   // 수집 범위 밖 릴리스 — 보안 지원 종료 줄은 "—" 와 "종료일 미수집"
   const id = await post(page, {
     name: `E2E 끝나는 날 ${tag}`, warrantyUntil: kstDay(30), eolUntil: kstDay(-400), osProduct: 'windows', osRelease: '99-e2e',
