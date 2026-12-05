@@ -1078,8 +1078,14 @@ export async function countWipeRequired(ctx: Ctx, now = new Date()): Promise<{ t
 // 자산·계약 첨부 모두 여기다 — attachment 는 lifecycle 의 표다. 계약 화면(cost)은 ui.ts 조각을 쓴다.
 // 계약 표는 읽지 않는다. 계약이 있는지는 외래키가 본다.
 
-/** 한 파일 10MB(03-flows 16). nginx 의 client_max_body_size 도 여기에 맞춘다(05-operations). */
+/** 한 파일 10MB(03-flows 16). 본문 상한은 아래 `ATTACHMENT_BODY_MAX_BYTES`(nginx · next.config 와 같은 11MB)다(05-operations). */
 export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024
+
+/**
+ * 첨부 요청 본문 상한 — 파일 10MB 에 양식 머리를 더한 11MB(03-decisions 13-176 ①). nginx 의 `client_max_body_size 11m`
+ * (05-operations) · `next.config.ts` 의 `proxyClientMaxBodySize` 와 같은 값이다. 셋이 같은지는 첨부 api 의 시험이 본다.
+ */
+export const ATTACHMENT_BODY_MAX_BYTES = 11 * 1024 * 1024
 
 export type AttachmentTarget = { assetId: string; contractId?: undefined } | { contractId: string; assetId?: undefined }
 

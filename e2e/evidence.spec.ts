@@ -75,6 +75,43 @@ test('첨부 — 자산에 올리고, 늘 파일로 받고, 지운다', async ({
   expect(errors).toEqual([])
 })
 
+/** 상한 시험의 자산 이름 — 실행마다 만들지 않고 이 이름으로 찾아 다시 쓴다 */
+const LIMIT_ASSET = 'E2E 첨부 상한 대상'
+
+test('첨부 — 상한과 같은 10MB 파일도 운영 빌드의 proxy 를 지나 올라간다 (리뷰 R-87)', async ({ page }) => {
+  type Row = { id: string; name: string; opStatus: string }
+  const found = await page.request.get('/api/lifecycle/assets', { params: { q: LIMIT_ASSET } })
+  expect(found.status()).toBe(200)
+  let assetId = ((await found.json()) as Row[]).find((a) => a.name === LIMIT_ASSET && a.opStatus !== 'DISPOSED')?.id
+  if (!assetId) {
+    const made = await page.request.post('/api/lifecycle/assets', {
+      data: {
+        name: LIMIT_ASSET, serial: null, classId: null, attrs: {}, model: null,
+        osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
+      },
+    })
+    expect(made.status()).toBe(201)
+    assetId = ((await made.json()) as { id: string }).id
+  }
+
+  // 한 파일 상한과 같은 10,485,760 바이트 — 양식 머리까지 더하면 Next 의 proxy 기본 상한(10MB)을 넘는다(13-176 ①)
+  const size = 10 * 1024 * 1024
+  const res = await page.request.post('/api/attachments', {
+    multipart: { assetId, file: { name: '상한 10MB.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(size, 7) } },
+  })
+  const body = (await res.json()) as { id?: string; message?: string }
+  expect(res.status(), body.message).toBe(201)
+  try {
+    // 잘리지 않고 다 담겼다 — 내려받은 파일이 올린 크기 그대로다
+    const file = await page.request.get(`/api/attachments/${body.id}`)
+    expect(file.status()).toBe(200)
+    expect((await file.body()).length).toBe(size)
+  } finally {
+    // 10MB 가 실행마다 쌓이지 않게 지운다(07-pitfalls 39)
+    expect.soft((await page.request.delete(`/api/attachments/${body.id}`)).status(), '상한 시험 첨부 지우기').toBe(204)
+  }
+})
+
 test('계약서 첨부 — 계약 상세에 붙는다', async ({ page }) => {
   const t = tagOf()
   const assetId = await importAsset(page, `E2E-${t}-CT`, 'E2E 계약 대상')

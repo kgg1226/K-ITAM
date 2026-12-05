@@ -168,6 +168,8 @@ export const ko = {
   attachDelete: '지우기',
   attachDeleteConfirm: (name: string) => `첨부 파일(${name})을 지울까요? 되돌릴 수 없습니다.`,
   attachFailed: '처리하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
+  /** 본문이 상한을 넘어 막혔을 때(413) — nginx 가 막으면 본문이 우리 JSON 이 아니다(13-176 ①). api 의 말과 같다 */
+  attachTooBig: '10MB 까지 받습니다.',
 
   // 초기화 필요 알림 (03-flows 6 · 05-operations) — 알림 본문으로 그대로 남는다
   wipeRemindTitle: (n: number) => `초기화 필요 자산 ${n}대를 확인하십시오`,
