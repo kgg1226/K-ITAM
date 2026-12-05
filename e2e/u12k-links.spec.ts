@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ADMIN, ensureAdminPerson } from './helpers'
+import { ADMIN, ensureAdminPerson, planNamed, releaseAccountsOf, softwareNamed } from './helpers'
 
 /**
  * 연결 이동(step-U U-12k 완료 조건 3) — 사람 이름 · 자산번호 · 보유 자산 수 · 좌석을 하나씩 눌러 도착 화면을 본다.
@@ -31,9 +31,13 @@ async function world(page: Page) {
   const assigned = await page.request.post(`/api/lifecycle/assets/${asset.id}/action`, { data: { action: 'ASSIGN', holderId: person.id } })
   expect(assigned.status()).toBe(204)
   const { assetNo } = (await (await page.request.get(`/api/lifecycle/assets/${asset.id}`)).json()) as { assetNo: string }
-  const swName = `E2E 연결 SW ${t}`
-  const sw = await post(page, '/api/account/software', { name: swName, vendor: null, type: 'SAAS', note: null })
-  const plan = await post(page, '/api/account/plans', { softwareId: sw.id, name: '기본', seatTotal: 5, unitPrice: null, currency: null })
+  // 소프트웨어는 이름으로 다시 쓴다(리뷰 R-104) — 좌석 시험이 누른 뒤 가는 계정 관리의 소프트웨어 거르기는 이름 차례 500개 안의
+  // id 만 받는다(`listSoftware`). 돌릴 때마다 새로 만들면 앞선 실행이 남긴 소프트웨어에 밀려 거르기가 조용히 빠진다. 숫자로 시작해 맨 앞에
+  // 두고, 앞선 실행의 계정은 해제해 좌석이 이 시험의 하나("1 / 5")에서 시작하게 한다
+  const swName = '0E2E 연결 SW'
+  const sw = await softwareNamed(page, swName)
+  await releaseAccountsOf(page, sw.id)
+  const plan = await planNamed(page, sw.id, '기본', 5)
   await post(page, '/api/account/accounts', {
     softwareId: sw.id, planId: plan.id, personId: person.id, isAdmin: false, consumesSeat: true,
     isShared: false, sharedAccountResponsibleId: null, loginId: `u12k-${t}`,

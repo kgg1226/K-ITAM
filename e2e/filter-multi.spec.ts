@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ensurePeople, softwareNamed } from './helpers'
+import { ensurePeople, planNamed, releaseAccountsOf, softwareNamed } from './helpers'
 
 /**
  * 필터 여러 개 고르기(03-decisions 13-7 · 13-9, 01-structure R-36) — 화면마다 **겹칠 수 있는 줄** 하나씩.
@@ -146,10 +146,13 @@ test('계정 — 확인 필요 AND 관리 전용(퇴사자가 쓰던 관리 전�
   const tag = String(Date.now()).slice(-6)
   const leaver = await person(page, tag, 1)
   const stay = await person(page, tag, 2)
-  const sw = await page.request.post('/api/account/software', { data: { name: `E2E 여럿 계정 ${tag}`, vendor: null, type: 'SAAS', note: null } })
-  const softwareId = ((await sw.json()) as { id: string }).id
-  const plan = await page.request.post('/api/account/plans', { data: { softwareId, name: '기본', seatTotal: null, unitPrice: null, currency: null } })
-  const planId = ((await plan.json()) as { id: string }).id
+  // 소프트웨어는 이름으로 다시 쓴다(리뷰 R-104) — 계정 관리의 소프트웨어 거르기는 이름 차례 500개 안의 id 만 받아(`listSoftware`),
+  // 돌릴 때마다 새로 만들면 앞선 실행이 남긴 소프트웨어에 밀려 거르기가 조용히 빠지고 줄 수가 틀어진다. 숫자로 시작해 맨 앞에 두고,
+  // 앞선 실행의 계정은 해제해 이 시험의 셋만 남긴다(해제한 계정은 계정 관리 목록에 없다)
+  const swName = '0E2E 여럿 계정'
+  const { id: softwareId } = await softwareNamed(page, swName)
+  await releaseAccountsOf(page, softwareId)
+  const { id: planId } = await planNamed(page, softwareId, '기본', null)
   const account = (personId: string, adminOnly: boolean, n: number) => page.request.post('/api/account/accounts', {
     data: {
       softwareId, planId: adminOnly ? null : planId, personId, isAdmin: adminOnly, consumesSeat: !adminOnly,
@@ -177,7 +180,7 @@ test('계정 — 확인 필요 AND 관리 전용(퇴사자가 쓰던 관리 전�
   await andOf(page, '계정').click()
   await expectQuery(page, [SW, ['view', 'check'], ['view', 'admin'], ['viewOp', 'and']])
   await expect(rows).toHaveCount(1)
-  await expect(sentence(page)).toHaveText(`확인 필요 AND 관리 전용 · AND 상태가 활성 OR 비활성 · AND 소프트웨어가 E2E 여럿 계정 ${tag} → 1건`)
+  await expect(sentence(page)).toHaveText(`확인 필요 AND 관리 전용 · AND 상태가 활성 OR 비활성 · AND 소프트웨어가 ${swName} → 1건`)
   // "전체" 는 줄을 모두 푼다 — 주소에는 view=all
   await button(page, '계정', /^전체/).click()
   await expectQuery(page, [SW, ['view', 'all']])

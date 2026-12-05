@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { releaseAccountsOf } from './helpers'
 
 /**
  * 묶음 D(04-usage-feedback 14 · 16 · 17) — 여러 건을 한 번에. 할당·해제는 account 한 곳이고
@@ -32,26 +33,38 @@ async function roleWithPeople(page: Page) {
   return { tag, role, a, b, away }
 }
 
+/**
+ * 소프트웨어와 플랜 하나를 **이름으로 찾아 다시 쓴다**(리뷰 R-104). 돌릴 때마다 새로 만들면 앞선 실행이 남긴 소프트웨어에 밀려
+ * 이름 차례 500개 목록(소프트웨어 목록 · 계정 할당 칸의 소프트웨어 고르기, `listSoftware`)에서 빠진다 — 이름은 숫자로 시작해
+ * 맨 앞에 둔다. 없을 때만 화면으로 등록 · 플랜 추가하고, 앞선 실행이 남긴 계정은 해제해 빈 소프트웨어에서 시작한다.
+ */
 async function softwareWithPlan(page: Page, name: string, plan: string) {
-  await page.goto('/ko/software')
-  await page.click('.page-head a:has-text("소프트웨어 등록")')
-  await page.fill('#sw-name', name)
-  await page.click('.inline-form button:has-text("저장")')
-  await page.locator('.software__table tbody tr').filter({ hasText: name }).locator('.software__name a').click()
+  await page.goto(`/ko/software?q=${encodeURIComponent(name)}`)
+  const row = page.locator('.software__table tbody tr').filter({ hasText: name })
+  if ((await row.count()) === 0) {
+    await page.click('.page-head a:has-text("소프트웨어 등록")')
+    await page.fill('#sw-name', name)
+    await page.click('.inline-form button:has-text("저장")')
+  }
+  await row.locator('.software__name a').click()
   await page.waitForURL(/\/ko\/software\/[0-9a-f-]{36}$/)
   const detail = page.url()
   // 플랜 추가는 계정 탭(처음 탭)의 단추 줄 — 오른쪽 영역에 칸이 열린다(03-decisions 13-54 · 13-64)
   await page.goto(detail)
-  await page.getByRole('link', { name: '플랜 추가' }).click()
-  await page.fill('#plan-name', plan)
-  await page.click('.plan-form button:has-text("플랜 만들기")')
-  await expect(page.locator('.plan-summary tbody tr').filter({ hasText: plan })).toHaveCount(1)
+  const planRow = page.locator('.plan-summary tbody tr').filter({ hasText: plan })
+  if ((await planRow.count()) === 0) {
+    await page.getByRole('link', { name: '플랜 추가' }).click()
+    await page.fill('#plan-name', plan)
+    await page.click('.plan-form button:has-text("플랜 만들기")')
+  }
+  await expect(planRow).toHaveCount(1)
+  await releaseAccountsOf(page, detail.split('/').pop()!)
   return detail
 }
 
 test('목록에서 직무로 할당하고(14 · 17), 상세에서 직무로 해제한다(17)', async ({ page }) => {
-  const { tag, role, a, b, away } = await roleWithPeople(page)
-  const sw = `E2E 여러 건 ${tag}`
+  const { role, a, b, away } = await roleWithPeople(page)
+  const sw = '0E2E 여러 건'
   const detail = await softwareWithPlan(page, sw, '플랜 가')
 
   // ── 목록의 우측 할당 영역(S-7) — 행의 "할당" 으로 열고, 상세와 같은 묶음이다 ──
@@ -103,9 +116,9 @@ test('목록에서 직무로 할당하고(14 · 17), 상세에서 직무로 해�
 })
 
 test('계정 관리 — 머리 "계정 할당" 칸은 소프트웨어 → 플랜 → 사용자, 체크칸은 회수 필요 줄에만(03-decisions 13-47)', async ({ page }) => {
-  const { tag, a, b } = await roleWithPeople(page)
-  const sw1 = `E2E 할당 칸 ${tag} 하나`
-  const sw2 = `E2E 할당 칸 ${tag} 둘`
+  const { a, b } = await roleWithPeople(page)
+  const sw1 = '0E2E 할당 칸 하나'
+  const sw2 = '0E2E 할당 칸 둘'
   const detail1 = await softwareWithPlan(page, sw1, '기본')
   await softwareWithPlan(page, sw2, '기본')
   const sw1Id = detail1.split('/').pop()!

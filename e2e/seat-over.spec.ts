@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ensureAdminPerson } from './helpers'
+import { ensureAdminPerson, planNamed, releaseAccountsOf, softwareNamed } from './helpers'
 
 /**
  * 좌석 초과 경고 상자(03-decisions 13-65 · 13-87 ~ 13-91, 리뷰 R-48, 기준 그림 U1). "좌석 한도 도달" 꼬리표는 없고,
@@ -154,9 +154,12 @@ test('소프트웨어 상세 — 딱 채우는 할당은 묻지 않고, 넘게 �
 
 test('소프트웨어 목록의 우측 할당 영역 · 계정 관리의 "계정 할당" — 같은 할당 묶음이라 같은 상자가 뜬다', async ({ page }) => {
   const tag = tagOf()
-  const swName = `E2E 초과 묶음 ${tag}`
-  const sw = await software(page, swName)
-  const one = await plan(page, sw.id, '한 석', 1)
+  // 계정 관리 "계정 할당" 칸의 소프트웨어 고르기는 이름 차례 500개까지다(`listSoftware`) — 돌릴 때마다 새로 만들면 앞선 실행이 남긴
+  // 소프트웨어에 밀려 고를 줄이 없다(리뷰 R-104). 이름으로 다시 쓰고, 숫자로 시작해 맨 앞에 두고, 앞선 실행의 계정은 해제한다
+  const swName = '0E2E 초과 묶음'
+  const sw = await softwareNamed(page, swName)
+  await releaseAccountsOf(page, sw.id)
+  const one = await planNamed(page, sw.id, '한 석', 1)
   const a = await person(page, tag, 1)
   const b = await person(page, tag, 2)
   await account(page, sw.id, one.id, a.id, `over-b-${tag}-1`)
@@ -193,20 +196,23 @@ test('소프트웨어 목록의 우측 할당 영역 · 계정 관리의 "계정
 
 test('임직원 상세의 라이선스 부여 — 넘는 소프트웨어마다 한 줄이고 줄마다 "좌석 상한 고치기"', async ({ page }) => {
   const tag = tagOf()
-  const names = ['가', '나', '다'].map((n) => `E2E 초과 부여 ${tag} ${n}`)
-  const [ga, na, da] = await Promise.all(names.map((n) => software(page, n)))
-  const gaPlan = await plan(page, ga!.id, '꽉 참', 1)
-  const naPlan = await plan(page, na!.id, '없음', 0)
-  await plan(page, da!.id, '넉넉', 10)
+  // 소프트웨어 셋은 이름으로 찾아 다시 쓴다 — 부여 고르기는 이름 차례 500개 목록(`listSoftware`)이라, 돌릴 때마다 새로 만들면
+  // 앞선 실행이 남긴 것에 밀려 빠진다(리뷰 R-104). 이름은 숫자로 시작해 맨 앞에 두고, 남은 계정은 해제해 빈 좌석에서 시작한다
+  const names = ['가', '나', '다'].map((n) => `0E2E 초과 부여 ${n}`)
+  const [ga, na, da] = [await softwareNamed(page, names[0]!), await softwareNamed(page, names[1]!), await softwareNamed(page, names[2]!)]
+  for (const sw of [ga, na, da]) await releaseAccountsOf(page, sw.id)
+  const gaPlan = await planNamed(page, ga.id, '꽉 참', 1)
+  const naPlan = await planNamed(page, na.id, '없음', 0)
+  await planNamed(page, da.id, '넉넉', 10)
   const other = await person(page, tag, 1)
-  await account(page, ga!.id, gaPlan.id, other.id, `over-g-${tag}-1`)
+  await account(page, ga.id, gaPlan.id, other.id, `over-g-${tag}-1`)
   const p = await person(page, tag, 2)
 
   await page.goto(`/ko/people/${p.id}?tab=licenses`)
   // 라이선스 부여는 평소 접혀 있다 — "라이선스 부여" 단추를 눌러 펼친다(13-119, 리뷰 R-47)
   await page.locator('.person-grant > summary').click()
   const grant = page.getByRole('region', { name: /라이선스 부여/ })
-  await grant.getByRole('searchbox').fill(`E2E 초과 부여 ${tag}`)
+  await grant.getByRole('searchbox').fill('0E2E 초과 부여')
   for (const n of names) await grant.getByRole('checkbox', { name: n }).check()
   await grant.getByRole('button', { name: '3개 부여' }).click()
 
@@ -216,12 +222,12 @@ test('임직원 상세의 라이선스 부여 — 넘는 소프트웨어마다 �
   await expect(lines).toHaveCount(2)
   await expect(lines.nth(0)).toContainText(`${names[0]} · 꽉 참 좌석 1석을 모두 쓰고 있습니다. 할당하면 쓰는 좌석이 2석이 되어 1석 초과됩니다.`)
   await expect(lines.nth(1)).toContainText(`${names[1]} · 없음 좌석 0석을 모두 쓰고 있습니다. 할당하면 쓰는 좌석이 1석이 되어 1석 초과됩니다.`)
-  await expect(lines.nth(0).getByRole('link', { name: '좌석 상한 고치기' })).toHaveAttribute('href', new RegExp(`/ko/software/${ga!.id}\\?do=plan-edit&pid=${gaPlan.id}$`))
-  await expect(lines.nth(1).getByRole('link', { name: '좌석 상한 고치기' })).toHaveAttribute('href', new RegExp(`/ko/software/${na!.id}\\?do=plan-edit&pid=${naPlan.id}$`))
+  await expect(lines.nth(0).getByRole('link', { name: '좌석 상한 고치기' })).toHaveAttribute('href', new RegExp(`/ko/software/${ga.id}\\?do=plan-edit&pid=${gaPlan.id}$`))
+  await expect(lines.nth(1).getByRole('link', { name: '좌석 상한 고치기' })).toHaveAttribute('href', new RegExp(`/ko/software/${na.id}\\?do=plan-edit&pid=${naPlan.id}$`))
   await expect(box.getByRole('button', { name: '취소' })).toBeFocused()
   // 아직 붙지 않았다
   const owned = page.getByRole('region', { name: /보유 계정/ })
-  await expect(owned.getByRole('row', { name: new RegExp(`E2E 초과 부여 ${tag}`) })).toHaveCount(0)
+  await expect(owned.getByRole('row', { name: /0E2E 초과 부여/ })).toHaveCount(0)
 
   // 취소하면 초점이 부여 단추로 돌아온다. 넘는 것을 빼면 묻지 않는다
   await box.getByRole('button', { name: '취소' }).click()
@@ -238,7 +244,7 @@ test('임직원 상세의 라이선스 부여 — 넘는 소프트웨어마다 �
   await grant.getByRole('button', { name: '2개 부여' }).click()
   await box.getByRole('button', { name: '그래도 할당' }).click()
   await expect(grant.locator('.field-done')).toContainText('좌석을 넘긴 곳')
-  await expect(owned.getByRole('row', { name: new RegExp(`E2E 초과 부여 ${tag}`) })).toHaveCount(3)
+  await expect(owned.getByRole('row', { name: /0E2E 초과 부여/ })).toHaveCount(3)
 })
 
 test('요청 상자의 "할당" — 받아들여 좌석을 넘기게 되면 먼저 묻는다(13-90)', async ({ page }) => {

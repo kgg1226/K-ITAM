@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX, softwareNamed } from './helpers'
+import { overflowsX, planNamed, releaseAccountsOf, softwareNamed } from './helpers'
 
 /**
  * 직무 기본 라이선스 · CIA 기준 편집 · 임직원 상세 · 관리자 설정 › 라이선스(단계 U-8, screens.md "직무 및 보안 등급" · "임직원 상세" ·
@@ -35,19 +35,13 @@ async function world(page: Page, key: '직무 화면' | '부여') {
   const roles = (await (await page.request.get('/api/directory/job-roles')).json()) as { id: string; name: string }[]
   const role = roles.find((r) => r.name === roleName) ?? await newRole(page, roleName)
   const sw = await softwareNamed(page, swName)
-  const detail = (await (await page.request.get(`/api/account/software/${sw.id}`)).json()) as { plans: { name: string }[] }
-  if (!detail.plans.some((p) => p.name === '프로')) {
-    await post(page, '/api/account/plans', { softwareId: sw.id, name: '프로', seatTotal: 5, unitPrice: null, currency: null })
-  }
+  await planNamed(page, sw.id, '프로', 5)
   // 앞선 실행이 남긴 것을 되돌린다 — 직무 화면 시험은 빈 기본 라이선스에서 시작한다. 부여 시험의 직무는 늘 같은 기본이라
   // 비우지 않는다(다시 넣을 때 자동 요청이 켜져 있으면 앞선 실행의 임직원에게 요청이 생긴다). 계정은 해제한다(5석이 차지 않게)
   if (key === '직무 화면') {
     expect((await page.request.put(`/api/account/job-defaults/${role.id}`, { data: { items: [] } })).status()).toBe(200)
   }
-  const left = (await (await page.request.get(`/api/account/accounts?softwareId=${sw.id}`)).json()) as { id: string; version: number }[]
-  for (const a of left) {
-    expect((await page.request.delete(`/api/account/accounts/${a.id}`, { data: { version: a.version } })).status()).toBe(204)
-  }
+  await releaseAccountsOf(page, sw.id)
   return { t, role, sw, roleName, swName }
 }
 

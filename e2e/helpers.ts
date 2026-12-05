@@ -167,6 +167,24 @@ export async function softwareNamed(page: Page, name: string): Promise<{ id: str
   return { id: ((await made.json()) as { id: string }).id }
 }
 
+/** 다시 쓰는 소프트웨어의 플랜 — 같은 이름이 있으면 그것을, 없으면 새로 만든다(리뷰 R-104). 플랜 이름은 소프트웨어 안에서 겹칠 수 없다 */
+export async function planNamed(page: Page, softwareId: string, name: string, seatTotal: number | null): Promise<{ id: string }> {
+  const sw = (await (await page.request.get(`/api/account/software/${softwareId}`)).json()) as { plans: { id: string; name: string }[] }
+  const hit = sw.plans.find((p) => p.name === name)
+  if (hit) return { id: hit.id }
+  const made = await page.request.post('/api/account/plans', { data: { softwareId, name, seatTotal, unitPrice: null, currency: null } })
+  expect(made.status(), name).toBe(201)
+  return { id: ((await made.json()) as { id: string }).id }
+}
+
+/** 앞선 실행이 그 소프트웨어에 남긴 계정을 해제한다 — 다시 쓰는 소프트웨어가 빈 좌석 · 빈 계정 목록에서 시작하게(리뷰 R-104) */
+export async function releaseAccountsOf(page: Page, softwareId: string): Promise<void> {
+  const left = (await (await page.request.get(`/api/account/accounts?softwareId=${softwareId}`)).json()) as { id: string; version: number }[]
+  for (const a of left) {
+    expect((await page.request.delete(`/api/account/accounts/${a.id}`, { data: { version: a.version } })).status()).toBe(204)
+  }
+}
+
 export const SEAT_SW = 'E2E 좌석 고정'
 export const SEAT_PLAN = '상한 3석'
 
