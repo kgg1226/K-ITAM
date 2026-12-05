@@ -27,7 +27,8 @@ export function JobRolePick({
       ) : (
         <>
           <label htmlFor={uid}>{ko.pickByJobRole}</label>
-          <select id={uid} value={roleId} onChange={(e) => setRoleId(e.target.value)}>
+          {/* 모양은 조각 자기 클래스 하나(design-system "입력" `.input`) — 화면마다 두면 빠뜨린 자리(계정 탭)가 브라우저 기본 모양이었다(리뷰 R-90 나) */}
+          <select id={uid} className="input role-pick__select" value={roleId} onChange={(e) => setRoleId(e.target.value)}>
             <option value="">{ko.jobRolePlaceholder}</option>
             {jobRoles.map((r) => (
               <option key={r.jobRoleId} value={r.jobRoleId}>

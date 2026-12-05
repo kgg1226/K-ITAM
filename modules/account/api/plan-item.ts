@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
-import { zCurrency, zMoney, zUuid } from '@/core/http/zod'
+import { zPriceCurrency, zMoney, zUuid } from '@/core/http/zod'
 import { deletePlan, updatePlan } from '../service'
 
 const Id = zUuid
@@ -13,7 +13,7 @@ const UpdateInput = z
     seatTotal: z.number().int().min(0).max(1_000_000).nullable().optional(),
     unitPrice: zMoney.nullable().optional(),
     unitPriceMonths: z.number().int().min(1).max(120).nullable().optional(),
-    currency: zCurrency.nullable().optional(),
+    currency: zPriceCurrency.nullable().optional(),
     order: z.number().int().min(0).max(9999).optional(),
   })
   .refine(

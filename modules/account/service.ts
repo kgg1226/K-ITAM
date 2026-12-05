@@ -24,7 +24,7 @@ import {
   listPersonJobs, listPersonNames, sameNameSubs } from '@/modules/directory/reads'
 import {
   SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, accountPool, assignChoicesOf, filterSoftwareAccounts, grantBasisOf, jobDefaultSince, pickAccountChip,
-  JOB_DEFAULT_MAX_ITEMS, leaveAccountsOf, leaveSharedOf, type JobDefaultItem,
+  JOB_DEFAULT_MAX_ITEMS, PLAN_ORDER_KEYS, leaveAccountsOf, leaveSharedOf, softwareDeleteBlocked, type JobDefaultItem,
 } from './rules'
 import { pageRange } from '@/core/domain/page-range'
 import { personSubText, withPersonSub } from '@/core/domain/person-sub'
@@ -34,6 +34,13 @@ import type {
   RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareAccountPageDto, SoftwareDto, SoftwareType, PlanCostBasisDto, PlanMonthBasisDto,
 } from './dto'
 import { fields, managerFilterOf } from './visibility'
+
+/**
+ * 플랜의 순서 하나 — 순서 값 → 먼저 만든 것 → id(03-decisions 13-176 ②, rules `PLAN_ORDER_KEYS`, 리뷰 R-90 가).
+ * 플랜을 늘어놓거나 "첫 플랜" 을 고르는 곳은 모두 이것을 쓴다. 계정처럼 플랜에 딸린 줄은 `planOrderVia` 로 같은 순서를 탄다.
+ */
+const PLAN_ORDER = PLAN_ORDER_KEYS.map((k) => ({ [k]: 'asc' }) as Prisma.LicensePlanOrderByWithRelationInput)
+const planOrderVia = () => PLAN_ORDER.map((plan) => ({ plan }))
 
 function requireRead(ctx: Ctx) {
   // 없는 것과 권한 없는 것을 구분해 응답하지 않는다 — 04-architecture.
@@ -324,7 +331,7 @@ export async function listSoftware(ctx: Ctx, f: SoftwareFilter = {}): Promise<So
       ...(managerFilterOf(ctx, f.managerId) ? { managerId: f.managerId } : {}),
     },
     include: {
-      plans: { orderBy: [{ order: 'asc' }, { name: 'asc' }] },
+      plans: { orderBy: PLAN_ORDER },
       // 해제된 계정은 세지 않는다. 그래야 listAccounts 의 기본 조회와 숫자가 맞는다.
       _count: { select: { accounts: { where: { status: { not: 'RELEASED' } } } } },
       ...MANAGER_INCLUDE,
@@ -351,7 +358,7 @@ export async function getSoftware(ctx: Ctx, id: string): Promise<SoftwareDto> {
   const r = await prisma.software.findUnique({
     where: { id },
     include: {
-      plans: { orderBy: [{ order: 'asc' }, { name: 'asc' }] },
+      plans: { orderBy: PLAN_ORDER },
       _count: { select: { accounts: { where: { status: { not: 'RELEASED' } } } } },
       ...MANAGER_INCLUDE,
     },
@@ -506,17 +513,18 @@ export async function deleteSoftware(ctx: Ctx, id: string): Promise<void> {
     const before = await tx.software.findUnique({ where: { id } })
     if (!before) throw new NotFound(id)
 
-    // 딸린 것이 있으면 막는다. DB 도 막지만 메시지가 없다. 기본 플랜은 세지 않는다 — 계정이 없으면 함께 지운다(13-123)
-    const plans = await tx.licensePlan.count({ where: { softwareId: id, isDefault: false } })
-    if (plans > 0) throw new Conflict(`플랜이 ${plans}개 있어 지울 수 없습니다.`)
-    const accounts = await tx.softwareAccount.count({ where: { softwareId: id } })
-    if (accounts > 0) throw new Conflict(`계정이 ${accounts}개 있어 지울 수 없습니다.`)
-    const targets = await tx.contractTarget.count({ where: { softwareId: id } })
-    if (targets > 0) throw new Conflict(`계약 대상으로 걸려 있어 지울 수 없습니다.`)
-    // 기본 플랜의 달별 비용 기록 — 지난 달 줄이 있으면 막는다(13-121 ③), 이 달 줄만 있으면 함께 지운다
+    // 딸린 것이 있으면 막는다. DB 도 막지만 메시지가 없다. **넷을 다 센 뒤 걸린 것만 한 문장으로**(13-176 ⑦, 리뷰 R-90 다) —
+    // 하나씩 막으면 하나를 치우고 다시 눌러야 다음 까닭이 보였다. 기본 플랜은 세지 않는다 — 계정이 없으면 함께 지운다(13-123).
+    // 기본 플랜의 달별 비용 기록은 지난 달 줄이 있으면 막고(13-121 ③), 이 달 줄만 있으면 함께 지운다
     const period = monthOfDay(kstToday())
-    const past = await tx.planSeatMonth.count({ where: { softwareId: id, period: { lt: period } } })
-    if (past > 0) throw new Conflict('이 소프트웨어의 달별 비용 기록이 있어 지울 수 없습니다.')
+    const [plans, accounts, contractTargets, pastCost] = [
+      await tx.licensePlan.count({ where: { softwareId: id, isDefault: false } }),
+      await tx.softwareAccount.count({ where: { softwareId: id } }),
+      await tx.contractTarget.count({ where: { softwareId: id } }),
+      await tx.planSeatMonth.count({ where: { softwareId: id, period: { lt: period } } }),
+    ]
+    const blocked = softwareDeleteBlocked({ plans, accounts, contractTargets, pastCost })
+    if (blocked) throw new Conflict(blocked)
     await tx.planSeatMonth.deleteMany({ where: { softwareId: id } })
     await tx.licensePlan.deleteMany({ where: { softwareId: id, isDefault: true } })
 
@@ -976,7 +984,7 @@ export async function listSoftwareAccountPage(
   const [all, plans] = await Promise.all([
     // 계정 줄의 사용자 — 같은 이름일 때만 "조직 · 직책"(리뷰 R-57)
     listAccounts(ctx, { softwareId }, { withPerson: true, withSameName: true }),
-    prisma.licensePlan.findMany({ where: { softwareId }, select: { id: true }, orderBy: { order: 'asc' } }),
+    prisma.licensePlan.findMany({ where: { softwareId }, select: { id: true }, orderBy: PLAN_ORDER }),
   ])
   const planIds = plans.map((p) => p.id)
   const chip = pickAccountChip(f.chip, planIds)
@@ -1006,7 +1014,7 @@ export async function listSeatHolders(ctx: Ctx, softwareId: string): Promise<Sea
   const rows = await prisma.softwareAccount.findMany({
     where: { softwareId, isShared: false, personId: { not: null }, status: { not: 'RELEASED' } },
     select: { planId: true, plan: { select: { ...PLAN_PICK.select, order: true } }, person: { select: { id: true, name: true } } },
-    orderBy: [{ plan: { order: 'asc' } }, { person: { name: 'asc' } }],
+    orderBy: [...planOrderVia(), { person: { name: 'asc' } }],
     take: 1000,
   })
   const seePlan = canSeeField(ctx, fields.plan)
@@ -1042,7 +1050,7 @@ export async function listPlanCostBasis(
       software: { select: { name: true } },
       seatMonths: { where: { period: { gte: range.from, lte: range.to } }, orderBy: { period: 'asc' } },
     },
-    orderBy: [{ softwareId: 'asc' }, { order: 'asc' }, { name: 'asc' }],
+    orderBy: [{ softwareId: 'asc' }, ...PLAN_ORDER],
   })
   if (plans.length === 0) return []
   const used = await prisma.softwareAccount.groupBy({
@@ -1066,7 +1074,7 @@ export async function listSeatFacts(ctx: Ctx): Promise<SeatFactsDto> {
   requireRead(ctx)
   const [software, seats] = await Promise.all([
     prisma.software.findMany({
-      select: { id: true, name: true, plans: { select: { id: true, seatTotal: true }, orderBy: { order: 'asc' } } },
+      select: { id: true, name: true, plans: { select: { id: true, seatTotal: true }, orderBy: PLAN_ORDER } },
       orderBy: { name: 'asc' },
     }),
     prisma.softwareAccount.findMany({
@@ -2295,7 +2303,7 @@ export async function listJobDefaultChoices(ctx: Ctx): Promise<JobDefaultChoiceD
   const rows = await prisma.software.findMany({
     select: {
       id: true, name: true, companyWide: true,
-      plans: { select: { id: true, name: true, isDefault: true }, orderBy: [{ order: 'asc' }, { name: 'asc' }] },
+      plans: { select: { id: true, name: true, isDefault: true }, orderBy: PLAN_ORDER },
     },
     orderBy: { name: 'asc' },
     take: JOB_DEFAULT_MAX_ITEMS,
@@ -2633,7 +2641,7 @@ export async function runJobDefaultRequests(now: Date = new Date()): Promise<{ c
         software: {
           select: {
             id: true, name: true, managerId: true, companyWide: true,
-            plans: { select: { id: true }, orderBy: [{ order: 'asc' }, { name: 'asc' }], take: 1 },
+            plans: { select: { id: true }, orderBy: PLAN_ORDER, take: 1 },
           },
         },
       },
