@@ -147,7 +147,7 @@ export default async function ContractDetailPage(props: {
             {contract.targets.length === 0
               ? '—'
               : contract.targets.map((t) => (
-                  <span key={`${t.kind}-${t.targetId}`} className="tag tag--quiet">
+                  <span key={`${t.kind}-${t.targetId}`} className="tag tag--quiet contract__target">
                     {/* 대상 → 그 상세(step-U 연결 이동 표). 지워진 대상은 이름이 비어 글자로 */}
                     {t.name
                       ? <Link href={t.kind === 'ASSET' ? assetHref(locale, t.targetId) : softwareHref(locale, t.targetId)}>{t.label}</Link>
