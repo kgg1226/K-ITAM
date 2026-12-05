@@ -700,23 +700,25 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .assets__no a:hover { text-decoration: underline; }
 .assets__no, .assets__num, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 /* 열 여덟 — 자산번호 · 이름 · 분류 · 사용자 · 관리 책임자(리뷰 R-53) · 운영 상태 · 꼬리표 · 무상 수리 만료. 합이 100% 다 —
-   열을 더하면 여기도 함께 나눈다(빠뜨리면 마지막 열이 폭 0 으로 접혀 머리가 세로로 길어진다) */
+   열을 더하면 여기도 함께 나눈다(빠뜨리면 마지막 열이 폭 0 으로 접혀 머리가 세로로 길어진다).
+   운영 상태 열은 가장 긴 꼬리표("초기화 필요")가 표의 최소 폭(920px)에서도 들어가게 11% — 체크 칸 열(40px)이 붙어도 칸 안 폭 76px 남짓.
+   9% 일 때 1280px 체크 칸 표에서 6px 잘렸다(리뷰 R-89 다). 늘린 2% 는 말줄임 · title 이 있는 이름 · 관리 책임자에서 1% 씩 */
 .assets__table th:nth-child(1) { width: 13%; }
-.assets__table th:nth-child(2) { width: 17%; }
+.assets__table th:nth-child(2) { width: 16%; }
 .assets__table th:nth-child(3) { width: 13%; }
 .assets__table th:nth-child(4) { width: 10%; }
-.assets__table th:nth-child(5) { width: 15%; }
-.assets__table th:nth-child(6) { width: 9%; }
+.assets__table th:nth-child(5) { width: 14%; }
+.assets__table th:nth-child(6) { width: 11%; }
 .assets__table th:nth-child(7) { width: 11%; }
 .assets__table th:nth-child(8) { width: 12%; }
 /* 행 선택 열이 붙은 표(03-decisions S-5, step-U U-12c) — 첫 칸은 체크칸, 나머지 너비는 위와 같은 비율로 한 칸씩 민다 */
 .assets__table--pick th:nth-child(1) { width: 40px; }
 .assets__table--pick th:nth-child(2) { width: 13%; }
-.assets__table--pick th:nth-child(3) { width: 17%; }
+.assets__table--pick th:nth-child(3) { width: 16%; }
 .assets__table--pick th:nth-child(4) { width: 13%; }
 .assets__table--pick th:nth-child(5) { width: 10%; }
-.assets__table--pick th:nth-child(6) { width: 15%; }
-.assets__table--pick th:nth-child(7) { width: 9%; }
+.assets__table--pick th:nth-child(6) { width: 14%; }
+.assets__table--pick th:nth-child(7) { width: 11%; }
 .assets__table--pick th:nth-child(8) { width: 11%; }
 .assets__table--pick th:nth-child(9) { width: 12%; }
 .assets__pick { text-align: center; }
@@ -2640,7 +2642,9 @@ td .person-sub, th .person-sub { display: block; margin-left: 0; overflow: hidde
 
 /* 화면 머리 — 왼쪽 제목 · 설명, 오른쪽 주 버튼 1개 + 더 보기(⋯) (S-2 2안, core/ui/page-head.tsx) */
 .page-head { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-start; justify-content: space-between; margin-bottom: 20px; }
-.page-head__text { flex: 1 1 20rem; min-width: 0; }
+/* 끊을 곳 없는 긴 글(120자 모델명 · 이름)도 머리 안에서 줄을 바꾼다 — 제목 · 설명 줄 모두(리뷰 R-89 나). `anywhere` 는 최소 폭 셈에도
+   들어가 flex 항목인 제목 글자도 줄어든다(`break-word` 는 아니다) */
+.page-head__text { flex: 1 1 20rem; min-width: 0; overflow-wrap: anywhere; }
 .page-head h1 { font-size: 22px; font-weight: 650; margin: 0 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .page-head h1 .tag { font-weight: 400; }
 /* 설명 줄만 — children(사용 안내 · 관리 책임자 줄)과 주 버튼 자리(설정 검색)의 <p> 오류 · 안내 글에는 번지지 않게 한다 */

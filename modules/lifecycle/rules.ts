@@ -119,3 +119,13 @@ export function leaveAssetsOf<T extends { opStatus: OpStatus }>(rows: readonly T
     return [{ ...r, send }]
   })
 }
+
+/**
+ * 자산 목록이 비었을 때의 말(03-decisions 13-174 ⑥ · 리뷰 R-89 가) — **읽는 사람이 할 수 있는 일만** 말한다.
+ * 거르기 · 검색이 걸려 0건이면 "조건에 맞는 자산이 없습니다."(계정 관리 `accountFilterEmpty` 와 같은 꼴, 거르기 풀기 링크는 `ListEmpty`).
+ * 자산이 정말 없을 때 "[자산 등록] 으로 시작하십시오." 는 등록할 수 있는 사람(`canRegisterAsset`)에게만 붙인다.
+ */
+export function assetListEmptyText(p: { filtered: boolean; canRegister: boolean }): string {
+  if (p.filtered) return ko.listEmptyFiltered
+  return p.canRegister ? ko.listEmpty : ko.listEmptyReadOnly
+}

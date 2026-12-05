@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ACTION_FROM } from '@/core/domain/asset/rules'
-import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, isHeld, leaveAssetsOf, topGroups } from './rules'
+import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetListEmptyText, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, isHeld, leaveAssetsOf, topGroups } from './rules'
 
 // 한국 시각으로 11월 5일 오후 6시. UTC 로 세면 아직 11월 5일 오전이다.
 const today = new Date('2026-11-05T09:00:00Z')
@@ -161,5 +161,20 @@ describe('퇴사 정리 상자의 회수할 자산(03-decisions 13-161 · 리뷰
     expect(ACTION_FROM.RETURN).toContain('IN_USE')
     expect(ACTION_FROM.RETURN).not.toContain('REPAIR')
     expect(ACTION_FROM.REPAIR_OUT).toContain('REPAIR')
+  })
+})
+
+describe('자산 목록이 빈 때의 말(03-decisions 13-174 ⑥ · 리뷰 R-89 가) — 읽는 사람이 할 수 있는 일만', () => {
+  it('거르기 · 검색이 걸려 0건이면 등록 권한과 상관없이 "조건에 맞는 자산이 없습니다."', () => {
+    expect(assetListEmptyText({ filtered: true, canRegister: true })).toBe('조건에 맞는 자산이 없습니다.')
+    expect(assetListEmptyText({ filtered: true, canRegister: false })).toBe('조건에 맞는 자산이 없습니다.')
+  })
+  it('자산이 정말 없고 등록할 수 있으면 등록 단추를 가리킨다', () => {
+    expect(assetListEmptyText({ filtered: false, canRegister: true })).toBe('등록된 자산이 없습니다. [자산 등록] 으로 시작하십시오.')
+  })
+  it('등록할 수 없으면 없는 단추를 가리키지 않는다 — "등록된 자산이 없습니다." 만', () => {
+    const text = assetListEmptyText({ filtered: false, canRegister: false })
+    expect(text).toBe('등록된 자산이 없습니다.')
+    expect(text).not.toContain('자산 등록')
   })
 })

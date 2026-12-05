@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { BulkBar } from '@/core/ui/bulk-bar'
 import { EXPORT_PICK_QUERY, saveExportPick } from '@/core/ui/export-pick'
@@ -21,6 +21,12 @@ type Picked = Record<string, string>
 type Outcome = { id: string; assetNo: string; elsewhere: boolean; ok: boolean; message?: string }
 type Result = { label: string | null; outcomes: Outcome[] }
 
+/** 꼬리표 칸의 전체 글(사고 상태 · 실사 미확인) — 둘 다 없으면 title 을 달지 않는다(리뷰 R-89 다) */
+function tagsTitle(r: Pick<AssetRowDto, 'incidentStatus' | 'auditUnchecked'>): string | undefined {
+  const words = [r.incidentStatus !== 'NONE' ? ko.incidentStatus[r.incidentStatus] : undefined, r.auditUnchecked ? ko.auditTag : undefined]
+  return words.filter(Boolean).join(' · ') || undefined
+}
+
 /**
  * 자산 목록 표 — 행 선택 · 일괄 처리 막대(03-decisions ⑩ S-5 · 13-10 ~ 13-13, step-U U-12c, 시안 Ex02).
  *
@@ -35,13 +41,15 @@ type Result = { label: string | null; outcomes: Outcome[] }
  *   한 대가 막혀도 나머지는 처리한 뒤 **건별 결과를 자산번호로** 보인다 — 다른 쪽에서 고른 자산은 지금 표에 없어서다.
  *   막힌 자산은 고른 채로 남겨 까닭을 보고 다시 할 수 있게 한다.
  */
-export function AssetTable({ rows, locale, people, canExport = false }: {
+export function AssetTable({ rows, locale, people, canExport = false, empty }: {
   rows: AssetRowDto[]
   locale: string
   /** 사용자 지정에서 고를 사람. 사용자 칸이 숨김이라 받지 못했으면 null — 그때는 단추를 그리지 않는다 */
   people: Person[] | null
   /** "선택 항목 내보내기 →" 를 그릴지 — `export` 수정(07-permissions) */
   canExport?: boolean
+  /** 줄이 없을 때 표 자리에 둘 것 — 거른 0건인지 · 등록할 수 있는지는 목록 화면이 안다(리뷰 R-89 가, `ListEmpty`) */
+  empty: ReactNode
 }) {
   const router = useRouter()
   const pickable = rows.filter((r) => r.canAct)
@@ -197,7 +205,7 @@ export function AssetTable({ rows, locale, people, canExport = false }: {
         )}
       </div>
 
-      {rows.length === 0 ? <p className="assets__empty">{ko.listEmpty}</p> : (
+      {rows.length === 0 ? empty : (
         // 열이 늘어 좁은 화면에서 옆으로 넘친다 — 키보드로도 밀 수 있게 이름 있는 영역 · Tab 한 번(Modern Web Guidance "responsive-table", 리뷰 R-53)
         <div className="assets__scroll" role="region" aria-label={ko.listTitle} tabIndex={0}>
           <table className={selectable ? 'assets__table assets__table--pick' : 'assets__table'}>
@@ -243,10 +251,11 @@ export function AssetTable({ rows, locale, people, canExport = false }: {
                       {r.managerSub && <PersonSub {...r.managerSub} locale={locale} />}
                       {r.managerPending && <small className="assets__pending">{managerText.pending(r.managerPending.name)}</small>}
                     </td>
-                    <td>
+                    {/* 운영 상태 · 꼬리표도 좁은 폭에서 잘릴 수 있는 칸이라 전체 글을 title 로(리뷰 R-63 의 규칙 · R-89 다) */}
+                    <td title={ko.opStatus[r.opStatus]}>
                       <span className={`chip chip--${r.opStatus.toLowerCase()}`}>{ko.opStatus[r.opStatus]}</span>
                     </td>
-                    <td>
+                    <td title={tagsTitle(r)}>
                       {r.incidentStatus !== 'NONE' && (
                         <span className={`chip chip--${r.incidentStatus.toLowerCase()}`}>{ko.incidentStatus[r.incidentStatus]}</span>
                       )}
