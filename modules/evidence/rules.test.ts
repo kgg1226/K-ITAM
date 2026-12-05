@@ -140,6 +140,11 @@ describe('목록.txt', () => {
     expect(t).toContain(`자산 현황.csv  3행  sha256 ${'ab'.repeat(32)}`)
     expect(t).toContain('폐기 자산.csv  — 이달 폐기 없음')
   })
+  it('사용자는 이름 · 조직 · 직책만 적는다고 적는다 — 파일의 "사용자 직책" 칸과 같은 말(03-decisions 13-176 ⑥, 리뷰 R-91 다)', () => {
+    const t = manifestText({ period: '2026-10', generatedAt: new Date('2026-11-01T00:00:00Z'), origin: '자동', files: [], disposedNone: false })
+    expect(t).toContain('사용자는 이름 · 조직 · 직책만 적는다. 이메일은 넣지 않는다.')
+    expect(t).not.toContain('이름과 조직만')
+  })
 })
 
 describe('즉시 내보내기 — 기간 칸(03-flows 15 "기간 · 파일 형식", 리뷰 62)', () => {
@@ -216,12 +221,14 @@ describe('즉시 내보내기 — 목록.txt', () => {
     expect(t).toContain('가림으로 대상 · 변경 전 · 변경 후 칸을 뺐다')
     expect(t).toContain('등록되지 않은 아이디는 가림과 상관없이 늘 가렸다')
     expect(t).toContain('"이름 (이메일)"')
+    expect(t).toContain('사용자는 이름 · 조직 · 직책만 적는다. 변경 이력의 수행자와 로그인 이력의 계정은 "이름 (이메일)" 로 적는다.')
   })
   it('기간이 걸리는 대상이 없으면 기간 줄이 없고, 이메일은 넣지 않는다고 적는다', () => {
     const t = instantManifestText({ ...base, targets: '자산 목록', period: null, dropped: [], hasLogins: false, withEmail: false })
     expect(t).not.toContain('기간:')
     expect(t).not.toContain('뺐다')
-    expect(t).toContain('이메일은 넣지 않는다')
+    expect(t).toContain('사용자는 이름 · 조직 · 직책만 적는다. 이메일은 넣지 않는다.')
+    expect(t).not.toContain('이름과 조직만')
   })
   it('변경 이력 화면의 거르기를 적는다', () => {
     const t = instantManifestText({ ...base, period: { from: '2026-11-01', to: '2026-11-29' }, changesFilter: { entity: ['person'], target: { entity: 'person', entityId: 'x', label: '임직원 한 명' } } })

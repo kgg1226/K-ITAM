@@ -1425,6 +1425,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
   height: 32px; border: 1px solid var(--bd2); border-radius: 6px;
   background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 13px;
 }
+/* 고르기 칸은 제 내용 폭, 최대 240px — 넘으면 고른 값을 말줄임(design-system 필터 줄 · 13-176 ⑤, 리뷰 R-91 나). 줄 전체 글은 펼친 목록이 보인다 */
+.filter-bar__form select { max-width: 240px; text-overflow: ellipsis; }
 .filter-bar__form input:focus, .filter-bar__form select:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
 .filter-bar__form .assets__check label, .filter-bar__form .software__check label { margin: 0; }
 .filter-fold { min-width: 0; }
@@ -2708,6 +2710,7 @@ a.op-toggle__btn:hover { background: var(--hover); }
   border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx);
   font-size: 13px; cursor: pointer; list-style: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.check-menu__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .check-menu__btn::-webkit-details-marker { display: none; }
 .check-menu__btn::after { content: '▾'; font-size: 11px; color: var(--tx3); }
 .check-menu__box[open] .check-menu__btn { border-color: var(--a700); }

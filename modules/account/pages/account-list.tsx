@@ -8,6 +8,7 @@ import { FilterBar } from '@/core/ui/filter-bar'
 import { CheckMenu } from '@/core/ui/check-menu'
 import { appendKeep, filterSentence, listOf, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
 import { canManageAccount, canReadAllAccounts } from '@/core/domain/auth/policy'
+import { personOptionLabel } from '@/core/domain/person-sub'
 import { listAssignablePeople } from '@/modules/directory/reads'
 import { countAccountsByView, getAssignChoices, listAccounts, listSoftware, type AccountFilter } from '../service'
 import type { AccountStatus } from '../dto'
@@ -151,8 +152,13 @@ export default async function AccountListPage(props: {
         필터 줄(13-118) — 필터 버튼(13-4 · 13-7) 확인 필요(기본) · 전체 · 관리 전용. 확인 필요가 회수 대기다(따로 묶음을 두지 않는다, 13-47).
         둘을 함께 고르면 OR · AND. 고르기 칸은 모든 계정을 보는 사람에게만 — 고르면 곧바로(S-1), 체크 펼침 목록은 닫을 때 거른다
       */}
+      {/*
+        거르기 줄의 `key` 는 거르기 조건이다 — "필터 해제" 같은 같은 화면 링크(클라이언트 이동)로 조건이 바뀌면 칸을 새로 그린다.
+        사람 고르기 칸(`defaultValue`)은 처음 값을 들고 있어 풀린 사람이 칸에 남는다(자산 목록 R-89 와 같은 길, 리뷰 R-91 나)
+      */}
       {(counts || all) && (
         <FilterBar
+          key={JSON.stringify({ softwareIds, personId, statusKeep, viewKeep })}
           label={ko.accountTitle}
           buttons={counts && (
             <StatusFilter
@@ -178,8 +184,9 @@ export default async function AccountListPage(props: {
             <select id="personId" name="personId" defaultValue={q.personId ?? ''}>
               <option value="">{ko.filterAll}</option>
               {people.map((p) => (
+                // 사람을 고르는 칸의 줄은 "이름 (조직 · 직책)" — 같은 이름을 가른다(13-176 ⑤, 리뷰 R-91 나)
                 <option key={p.id} value={p.id}>
-                  {p.name}
+                  {personOptionLabel(p)}
                 </option>
               ))}
             </select>
