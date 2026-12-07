@@ -333,3 +333,19 @@ export function removedOptionInUse(
   }
   return null
 }
+
+/**
+ * 속성 정의의 템플릿 패널이 처음 보일 템플릿(03-flows 23 "패널을 열 때", 03-decisions 13-177). 템플릿 이름을 ` · ` 로 나눈 낱말 가운데
+ * 지금 분류 이름과 같은 것이 있으면 그 템플릿, 없으면 상위 분류로 하나씩 올라가며 같은 방법으로 찾는다. 끝까지 없으면 첫 템플릿.
+ * `ancestors` 는 **가까운 상위부터**(부모 · 조부모 …) 적는다. 이름 앞뒤 빈칸은 떼고 견준다. 템플릿이 없으면 `null`.
+ */
+export function matchTemplate<T extends { name: string }>(className: string, ancestors: readonly string[], templates: readonly T[]): T | null {
+  if (templates.length === 0) return null
+  const words = templates.map((t) => t.name.split(' · ').map((w) => w.trim()))
+  for (const name of [className, ...ancestors]) {
+    const n = name.trim()
+    const i = words.findIndex((ws) => ws.includes(n))
+    if (i >= 0) return templates[i]!
+  }
+  return templates[0]!
+}

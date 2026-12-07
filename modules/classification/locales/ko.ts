@@ -112,6 +112,8 @@ export const ko = {
   attrTplType: { text: '텍스트', number: '숫자', date: '날짜', boolean: '예 / 아니요', select: '선택 목록' } as Record<string, string>,
   attrTplSelect: (options: string) => `선택 목록 (${options})`,
   attrTplNote: '이미 있는 항목(이 분류나 상위 분류에 같은 키가 있음)은 고를 수 없습니다. 가져온 항목은 직접 추가한 항목과 똑같이 고치고 지울 수 있습니다.',
+  /** 항목 체크 칸 묶음의 이름(화면에는 숨김 — 읽기 프로그램용) */
+  attrTplRows: (name: string) => `${name} 템플릿 항목`,
   attrTplPicked: (n: number) => `${n}개 선택`,
   attrTplCancel: '취소',
   attrTplAdd: (n: number) => `선택한 ${n}개 추가`,
