@@ -110,14 +110,28 @@ function Bars({ d }: { d: TeamCostFinanceDto }) {
         <h2 id="fin-team-bars">{t.barsTitle(showDate(d.periods[lastI]))}</h2>
       </div>
       <ul className="fin-page__bars">
-        {d.rows.map((r, i) => {
+        {d.rows.map((r) => {
           const per = r.perHead?.[lastI] ?? null
           const total = BigInt(r.totalKrw ?? '0')
+          // 두 칸(13-211) — 월 결제 · 연 결제 월분. 칸 이름과 금액은 이름 아래 글로 적는다(색만으로 가르지 않는다)
+          const pay = [
+            { key: 'monthly', label: ko.fin.payMonthly, tone: 1, krw: r.monthlyKrw ?? '0' },
+            { key: 'annual', label: ko.fin.payAnnual, tone: 2, krw: r.annualKrw ?? '0' },
+          ]
           return (
             <li key={r.orgId}>
-              <span className="fin-page__label">{r.name}<small>{t.barSub(r.people, per === null ? null : won(per))}</small></span>
+              <span className="fin-page__label">
+                {r.name}<small>{t.barSub(r.people, per === null ? null : won(per))}</small>
+                <span className="fin-page__pay">
+                  {pay.map((p) => <span key={p.key}><span className={`fin__swatch fin-line__tone--${p.tone}`} aria-hidden="true" />{p.label} {won(p.krw)}</span>)}
+                </span>
+              </span>
               <span className="fin-page__track" aria-hidden="true">
-                <span className={`fin-page__fill fin-line__fill--${tone(i)}`} style={{ inlineSize: `${max > 0n ? Number((total * 1000n) / max) / 10 : 0}%` }} />
+                <span className="fin-page__stack" style={{ inlineSize: `${max > 0n ? Number((total * 1000n) / max) / 10 : 0}%` }}>
+                  {pay.filter((p) => BigInt(p.krw) > 0n).map((p) => (
+                    <span key={p.key} className={`fin-page__part fin-line__fill--${p.tone}`} style={{ flexGrow: Number(p.krw) }} />
+                  ))}
+                </span>
               </span>
               <span className="fin-page__value">{won(total.toString())}</span>
             </li>

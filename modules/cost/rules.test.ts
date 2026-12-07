@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 // 아래 "대시보드 비용" 묶음은 03-flows 13 · 05-questions U7-1 ~ U7-5 · 단계 U-7 완료 조건을 본다.
 import {
-  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, changePct, monthTrend, idleSeatCover, idleSeatKrw, idleSeats, type IdleCoverTarget, coveredAt, coversMonth, foreignAt, lastDayOf, leaveAccountCosts, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, sortTeams, teamTableRows, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
+  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, changePct, monthTrend, idleSeatCover, idleSeatKrw, idleSeats, type IdleCoverTarget, coveredAt, coversMonth, foreignAt, lastDayOf, leaveAccountCosts, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, sortTeams, teamTableRows, byPayPart, payPartOf, planPayPart, teamPayParts, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
 } from './rules'
 import {
   bookMissing as hwMissing, bookTotals as hwTotals, depreciationAt as hwMonth, disposalLossIn as hwLoss, hardwareBook as hwBook,
@@ -293,6 +293,48 @@ describe('여러 대상을 덮는 계약 — 대상 수로 똑같이, 나머지�
     expect(m.softwareOneTimeCount).toBe(1)
     expect(sharesAt([one, hwOnly, later], '2026-03').softwareOneTimeCount).toBe(1)
     expect(sharesAt([one, hwOnly, later], '2026-07').softwareOneTimeCount).toBe(2)
+  })
+})
+
+// 월간 비용 나눠 보기(03-flows 13, 03-decisions 13-211 · 13-215, 리뷰 R-117)
+describe('월간 비용 나눠 보기 — 월 결제 + 연 결제 월분 = 지금의 월간 비용', () => {
+  it('주기로 가른다 — 월간은 월 결제, 연간 · 일회성은 연 결제 월분, 플랜 단가 줄은 덮는 계약의 주기(없으면 월 결제)', () => {
+    expect(payPartOf({ cycle: 'MONTHLY' })).toBe('MONTHLY')
+    expect(payPartOf({ cycle: 'ANNUAL' })).toBe('ANNUAL')
+    expect(payPartOf({ cycle: 'ONETIME' })).toBe('ANNUAL')
+    expect(payPartOf({ cycle: 'MONTHLY', kind: 'PLAN', payPart: 'ANNUAL' })).toBe('ANNUAL')
+    expect(payPartOf({ cycle: 'MONTHLY', kind: 'PLAN' })).toBe('MONTHLY')
+    // 13-182 판정 그대로 — 덮는 계약 없음 · 월 결제는 월 결제, 연 결제는 연 결제 월분, 일회성뿐(null)도 연 결제 월분
+    expect(planPayPart({ cycle: 'MONTHLY', renewOn: null })).toBe('MONTHLY')
+    expect(planPayPart({ cycle: 'ANNUAL', renewOn: '2027-01-01' })).toBe('ANNUAL')
+    expect(planPayPart(null)).toBe('ANNUAL')
+  })
+
+  it('달마다 두 묶음의 소프트웨어 몫 합 = 전체 소프트웨어 몫(원 단위까지) — 나머지 달 · 해지 · 플랜 단가 줄 · 자산 몫이 섞여도', () => {
+    const contracts: ContractFacts[] = [
+      contract({ id: 'y', cycle: 'ANNUAL', amountKrw: 1_000_001n, startDay: '2026-01-01', endDay: '2026-12-31', targets: [sw('s1'), hw('a1')] }),
+      contract({ id: 'm', cycle: 'MONTHLY', amountKrw: 33_333n, startDay: '2026-03-01', endDay: '2027-02-28', targets: [sw('s2')] }),
+      contract({ id: 'o', cycle: 'ONETIME', amountKrw: 600_000n, startDay: '2026-01-01', endDay: '2026-12-31', targets: [sw('s1')] }),
+      { ...contract({ id: 'p', cycle: 'MONTHLY', amountKrw: 0n, targets: [sw('s3', 'pl')] }), kind: 'PLAN', payPart: 'ANNUAL', accruals: new Map([['2026-11', 70_000n]]) },
+      { ...contract({ id: 'q', cycle: 'MONTHLY', amountKrw: 0n, targets: [sw('s4', 'pq')] }), kind: 'PLAN', accruals: new Map([['2026-11', 9_999n]]) },
+    ]
+    const pay = byPayPart(contracts)
+    expect(pay.MONTHLY.map((c) => c.id)).toEqual(['m', 'q'])
+    expect(pay.ANNUAL.map((c) => c.id)).toEqual(['y', 'o', 'p'])
+    for (const period of ['2026-01', '2026-06', '2026-11', '2026-12']) {
+      const all = sharesAt(contracts, period).software
+      expect(sharesAt(pay.MONTHLY, period).software + sharesAt(pay.ANNUAL, period).software, period).toBe(all)
+    }
+    // 2026-11 — 월 결제 33,333 + 9,999 · 연 결제 월분 83,333(자산 몫과 나눈 소프트웨어 몫) + 70,000. 일회성은 지금처럼 월간 비용 밖
+    expect(sharesAt(pay.MONTHLY, '2026-11').software).toBe(33_333n + 9_999n)
+    expect(sharesAt(pay.ANNUAL, '2026-11').software).toBe(sharesAt([contracts[0]!], '2026-11').software + 70_000n)
+    expect(sharesAt(pay.ANNUAL, '2026-11').softwareOneTime).toBe(50_000n)
+  })
+
+  it('팀 막대의 두 칸 — 월 결제 몫이 팀 몫을 넘으면 팀 몫까지, 두 칸의 합은 늘 팀 몫', () => {
+    expect(teamPayParts(100_000n, 30_000n)).toEqual({ monthlyKrw: '30000', annualKrw: '70000' })
+    expect(teamPayParts(100_000n, 120_000n)).toEqual({ monthlyKrw: '100000', annualKrw: '0' })
+    expect(teamPayParts(0n, 0n)).toEqual({ monthlyKrw: '0', annualKrw: '0' })
   })
 })
 

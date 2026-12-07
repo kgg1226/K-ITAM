@@ -369,6 +369,9 @@ export const ko = {
     parts: (month: string) => `${month} 구성`,
     partSoftware: '소프트웨어',
     partHardware: '하드웨어 감가상각',
+    // 월간 비용 나눠 보기(13-211) — 쌓인 막대의 칸 이름. 재무 상세(미사용 좌석 · 팀별 1인당)도 같은 말을 쓴다
+    payMonthly: '월 결제',
+    payAnnual: '연 결제 월분',
     chartLabel: (from: string, to: string, last: string) => `${from}부터 ${to}까지 달마다 전체 월간 비용. ${to} ${last}`,
     cols: { item: '항목', amount: '금액', parts: '구성 · 비교' },
     renewTitle: '소프트웨어 라이선스 갱신 예정 금액',

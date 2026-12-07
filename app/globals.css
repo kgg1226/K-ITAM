@@ -1122,6 +1122,23 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .fin__swatch.fin-line__tone--6, .fin-line__fill--6 { background: var(--c6); }
 .fin-line__tone--6 .fin-line__line, .fin-line__tone--6 .fin-line__dot { stroke: var(--c6); } .fin-line__tone--6 .fin__dot--now { fill: var(--c6); }
 .fin-line__tone--2 .fin__area { fill: color-mix(in srgb, var(--c2) 10%, transparent); }
+/* 달별 쌓인 막대(13-211, 리뷰 R-117) — 막대는 그림, 칸마다 이름 · 금액은 막대 아래 글. 좁은 폭에서는 .fin__chart 안에서 가로로 민다 */
+.fin-stack__legend { justify-content: flex-end; margin: 12px 0 4px; }
+.fin-stack__cols { display: grid; gap: 0 6px; list-style: none; margin: 0; padding: 0; }
+.fin-stack__col { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; text-align: center; }
+.fin-stack__total { font-family: var(--mono); font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--tx2); white-space: nowrap; }
+.fin-stack__col--now .fin-stack__total { font-weight: 700; color: var(--tx); }
+.fin-stack__area { display: flex; align-items: flex-end; justify-content: center; block-size: 140px; border-bottom: 1px solid var(--bd); }
+.fin-stack__bar { display: flex; flex-direction: column-reverse; inline-size: 60%; min-block-size: 0; gap: 1px; border-radius: 3px 3px 0 0; overflow: hidden; }
+.fin-stack__seg { flex-basis: 0; min-block-size: 2px; }
+.fin-stack__parts { margin: 4px 0 0; display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--tx2); text-align: start; }
+.fin-stack__parts div { display: flex; flex-direction: column; }
+.fin-stack__parts dt { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.fin-stack__parts dd { margin: 0 0 0 12px; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--tx); }
+/* 팀 막대의 두 칸(13-211) — 칸 이름 · 금액은 막대 아래 글 */
+.fin-page__pay { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 2px 0 0; font-size: 11.5px; color: var(--tx2); }
+.fin-page__part { flex-basis: 0; }
+.fin-page__pay > span { display: inline-flex; align-items: center; gap: 4px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .fin-page__seg--used { background: var(--a700); }
 .fin-page__seg--idle { background: var(--amber); }
 .fin-page__sum > * { font-weight: 650; }
