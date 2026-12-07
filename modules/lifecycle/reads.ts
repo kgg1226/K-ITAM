@@ -1,6 +1,6 @@
 // 다른 모듈에 공개하는 읽기 전용 창구. 쓰기는 공개하지 않는다.
 import { prisma } from '@/core/infra/db'
-import { dayOf, dayOfJson, daysBetween, kstStamp, kstToday } from '@/core/domain/day'
+import { dayOf, dayOfJson, daysBetween, kstDayOf, kstStamp, kstToday } from '@/core/domain/day'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadAsset, canSeeField } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
@@ -549,6 +549,8 @@ export type CostAssetDto = {
   /** 개별 구매가(원 정수 문자열) · 취득일 */
   purchasePrice: string | null
   purchasedAt: string | null
+  /** 교체 안 함 — 교체 예상가에서만 뺀다(리뷰 R-99) */
+  noReplace: boolean
 }
 
 /**
@@ -560,15 +562,63 @@ export async function listCostAssets(ctx: Ctx): Promise<{ assets: CostAssetDto[]
   requireRead(ctx)
   const rows = await prisma.asset.findMany({
     where: { opStatus: { not: 'DISPOSED' } },
-    select: { id: true, classId: true, holderId: true, eolUntil: true, purchasePrice: true, purchasedAt: true },
+    select: { id: true, classId: true, holderId: true, eolUntil: true, purchasePrice: true, purchasedAt: true, noReplace: true },
   })
   return {
     assets: rows.map((r) => ({
       id: r.id, classId: r.classId, holderId: r.holderId, eolUntil: dayOf(r.eolUntil),
       purchasePrice: r.purchasePrice === null ? null : r.purchasePrice.toString(), purchasedAt: dayOf(r.purchasedAt),
+      noReplace: r.noReplace,
     })),
     show: { holder: canSeeField(ctx, fields.holder) },
   }
+}
+
+/**
+ * 재무 감가상각의 재료 한 대(03-flows 13 "하드웨어 감가상각", 리뷰 R-99). 계산에만 쓴다 — 이름 · 자산번호 · 사용자가 없다.
+ * `disposedOn` · `lostOn` 은 **지금** 폐기 · 분실 확정인 자산의 그 일이 일어난 날(한국 날짜, 가장 최근 `DISPOSE` · `LOST_CONFIRM` 이력).
+ * 이력이 없으면(예전 가져오기) 자산을 마지막으로 고친 날로 본다.
+ */
+export type DepreciationAssetDto = {
+  id: string
+  classId: string | null
+  eolUntil: string | null
+  purchasePrice: string | null
+  purchasedAt: string | null
+  noReplace: boolean
+  disposedOn: string | null
+  lostOn: string | null
+}
+
+/**
+ * 감가상각 재료 — **폐기 · 분실 확정 자산까지 전부**(처분 손실을 그달에 한 번 센다, 03-flows 13 "하드웨어 감가상각" 6). 화면에는 `cost` 가
+ * 묶은 금액만 그린다 — 그릴지는 `cost` 가 `cost.dashHardware` 로 정한다.
+ */
+export async function listDepreciationAssets(ctx: Ctx): Promise<DepreciationAssetDto[]> {
+  requireRead(ctx)
+  const rows = await prisma.asset.findMany({
+    select: {
+      id: true, classId: true, eolUntil: true, purchasePrice: true, purchasedAt: true, noReplace: true,
+      opStatus: true, incidentStatus: true, updatedAt: true,
+    },
+  })
+  const ended = rows.filter((r) => r.opStatus === 'DISPOSED' || r.incidentStatus === 'LOST').map((r) => r.id)
+  const events = ended.length === 0 ? [] : await prisma.assetEvent.findMany({
+    where: { assetId: { in: ended }, type: { in: ['DISPOSE', 'LOST_CONFIRM'] } },
+    select: { assetId: true, type: true, occurredAt: true },
+    orderBy: [{ occurredAt: 'asc' }, { seq: 'asc' }],
+  })
+  // 가장 최근 것이 남는다 — 되돌린 뒤 다시 폐기했으면 다시 한 날
+  const last = new Map<string, Date>()
+  for (const e of events) last.set(`${e.assetId}:${e.type}`, e.occurredAt)
+  const on = (id: string, type: string, fallback: Date) => kstDayOf(last.get(`${id}:${type}`) ?? fallback)
+  return rows.map((r) => ({
+    id: r.id, classId: r.classId, eolUntil: dayOf(r.eolUntil),
+    purchasePrice: r.purchasePrice === null ? null : r.purchasePrice.toString(), purchasedAt: dayOf(r.purchasedAt),
+    noReplace: r.noReplace,
+    disposedOn: r.opStatus === 'DISPOSED' ? on(r.id, 'DISPOSE', r.updatedAt) : null,
+    lostOn: r.incidentStatus === 'LOST' ? on(r.id, 'LOST_CONFIRM', r.updatedAt) : null,
+  }))
 }
 
 /** 자산 상세의 "구매 정보" 조각이 쓰는 한 대(02-data-model `asset.purchasePrice`). 자산 조회 권한이 있어야 한다. */

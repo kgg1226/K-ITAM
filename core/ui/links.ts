@@ -89,6 +89,13 @@ export const contractRenewHref = (locale: string, id: string) => at(locale, '/co
 /** 계약 목록 */
 export const contractListHref = (locale: string) => at(locale, '/contracts')
 
+// ── 대시보드 · 재무 상세 (screens "재무 상세", 리뷰 R-99) ─────────────
+
+/** 대시보드 — 재무 상세 머리의 위치 표시가 돌아가는 곳 */
+export const dashboardHref = (locale: string) => at(locale, '')
+/** 하드웨어 자산 감가액 · 잔존가와 교체 예상가 — 대분류(`category`)로 거른다. 비우면 전체 */
+export const financeHardwareHref = (locale: string, q: { category?: string | null } = {}) => at(locale, '/finance/hardware', q)
+
 /**
  * 계정 관리 — 소프트웨어로 거를 수 있다("이용 좌석 n / m석" 에서 온다). 기본 보기가 "확인 필요" 라 좌석 숫자와 건수를 맞추려면
  * `view: 'all'`(전체)을 함께 싣는다(screens "계정 확인 필요")

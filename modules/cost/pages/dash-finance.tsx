@@ -1,6 +1,9 @@
+import Link from 'next/link'
 import type { PanelProps } from '@/core/slots'
 import { changeText, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
+import { financeHardwareHref } from '@/core/ui/links'
+import { percentOf } from '../rules'
 import { getFinanceOverview } from '../service'
 import type { FinanceOverviewDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -24,13 +27,13 @@ const PAD_TOP = 34
 const PAD_BOTTOM = 10
 
 /**
- * 대시보드 재무 개요(screens "대시보드" 재무 개요, 03-flows 13 "재무 개요와 상세", 03-decisions 13-185 · 13-182, 리뷰 R-98,
- * 기준 시안 `docs/design/mockup/finance-1204/Finance-Overview`). slot 이 `cost` 조회 권한과 `cost.dashSoftware` 를 보고 부른다.
- * 아직 셀 수 없는 줄(하드웨어 감가액 · 잔존가 — R-99, 내년 예상 — R-101)은 그리지 않는다. 상세 페이지가 아직 없어 줄에 링크를 두지 않는다.
+ * 대시보드 재무 개요(screens "대시보드" 재무 개요, 03-flows 13 "재무 개요와 상세", 03-decisions 13-185 · 13-182 · 13-187, 리뷰 R-98 · R-99,
+ * 기준 시안 `docs/design/mockup/finance-1204/Finance-Overview`). slot 이 `cost` 조회 권한과 `cost.dashSoftware` · `cost.dashHardware` 가운데
+ * 하나를 보고 부른다. 아직 셀 수 없는 줄(내년 예상 — R-101)은 그리지 않는다. 상세가 있는 줄(하드웨어 — R-99)만 이름이 상세로 가는 링크다.
  */
-export default async function DashFinance({ ctx }: PanelProps) {
+export default async function DashFinance({ ctx, locale }: PanelProps) {
   const o = await getFinanceOverview(ctx)
-  if (!o.trend && !o.renewals && !o.idle) return null
+  if (!o.trend && !o.renewals && !o.idle && !o.hardware) return null
   return (
     <section className="fin" aria-labelledby="fin-title">
       <h2 id="fin-title" className="fin__title">{f.title}</h2>
@@ -46,6 +49,7 @@ export default async function DashFinance({ ctx }: PanelProps) {
         <tbody>
           {o.renewals && <RenewLine r={o.renewals} />}
           {o.idle && <IdleLine x={o.idle} />}
+          {o.hardware && <HardwareLine h={o.hardware} href={financeHardwareHref(locale)} />}
         </tbody>
       </table>
     </section>
@@ -99,16 +103,53 @@ function Trend({ t }: { t: NonNullable<FinanceOverviewDto['trend']> }) {
           ))}
         </ol>
       </div>
+      <Parts period={last.period} parts={t.parts} />
       <p className="fin__note">{f.trendNote} {f.pctLegend}</p>
     </div>
   )
 }
 
-/** 줄 머리 — 항목 이름과 보조 줄 */
-function Item({ title, sub }: { title: string; sub: string }) {
+/**
+ * 이번 달 구성 막대(screens 재무 개요 "이번 달 구성", 리뷰 R-99) — 소프트웨어 월 환산 · 하드웨어 월 감가상각, 금액과 %. 보이는 몫이 하나뿐이면
+ * 막대를 그리지 않는다(가를 것이 없다). 칸 안 글이 잘려도 같은 글을 막대 아래 범례에 적는다 — 색만으로 가르지 않는다(리뷰 143 과 같은 길).
+ */
+function Parts({ period, parts }: { period: string; parts: NonNullable<FinanceOverviewDto['trend']>['parts'] }) {
+  if (parts.software === null || parts.hardware === null) return null
+  const sw = BigInt(parts.software)
+  const hw = BigInt(parts.hardware)
+  const total = sw + hw
+  if (total === 0n) return null
+  const items = [
+    { key: 'sw', label: f.partSoftware, krw: parts.software, pct: percentOf(sw, total), cls: 'fin__seg--sw' },
+    { key: 'hw', label: f.partHardware, krw: parts.hardware, pct: percentOf(hw, total), cls: 'fin__seg--hw' },
+  ]
+  return (
+    <div className="fin__parts">
+      <span className="fin__parts-title">{f.parts(showDate(period))}</span>
+      <div className="fin__parts-body">
+        <div className="fin__bar" aria-hidden="true">
+          {items.map((it) => (
+            <span key={it.key} className={`fin__seg ${it.cls}`} style={{ flexGrow: share(it.krw, total) }}>{it.label}</span>
+          ))}
+        </div>
+        <ul className="fin__legend" aria-label={f.parts(showDate(period))}>
+          {items.map((it) => (
+            <li key={it.key}>
+              <span className={`fin__swatch ${it.cls}`} aria-hidden="true" />
+              <span className="fin__legend-name">{it.label}</span> {won(it.krw)} · {it.pct}%
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
+/** 줄 머리 — 항목 이름과 보조 줄. 상세가 있으면 이름이 상세로 가는 링크다 */
+function Item({ title, sub, href }: { title: string; sub: string; href?: string }) {
   return (
     <th scope="row" data-label={f.cols.item}>
-      <span className="fin__item">{title}</span>
+      {href ? <Link className="fin__item fin__item--link" href={href}>{title} <span aria-hidden="true">→</span></Link> : <span className="fin__item">{title}</span>}
       <span className="fin__itemsub">{sub}</span>
     </th>
   )
@@ -200,6 +241,50 @@ function IdleLine({ x }: { x: NonNullable<FinanceOverviewDto['idle']> }) {
             )}
           </>
         )}
+      </td>
+    </tr>
+  )
+}
+
+/**
+ * 하드웨어 자산 감가액 · 잔존가(screens 재무 개요 ③, 03-flows 13 "하드웨어 감가상각", 리뷰 R-99) — 보조 "n대 · 취득가 ₩n · 정액법", 금액 칸
+ * 두 줄(감가액(누계) · 잔존가), 대분류별 잔존가 막대(범례 글), "교체 예상가 올해 ₩n · 내년 ₩n (예상)"(`cost.replacement` 가 보일 때만).
+ */
+function HardwareLine({ h, href }: { h: NonNullable<FinanceOverviewDto['hardware']>; href: string }) {
+  const total = h.residualKrw ? BigInt(h.residualKrw) : 0n
+  return (
+    <tr>
+      <Item title={f.hwTitle} sub={f.hwSub(h.count, h.costKrw === undefined ? null : won(h.costKrw))} href={href} />
+      <td className="num" data-label={f.cols.amount}>
+        {h.residualKrw === undefined || h.accumulatedKrw === undefined ? f.none : (
+          <>
+            <span className="fin__amount-sub">{f.accumulated} {won(h.accumulatedKrw)}</span>
+            <b className="fin__amount">{f.residual} {won(h.residualKrw)}</b>
+          </>
+        )}
+      </td>
+      <td data-label={f.cols.parts}>
+        {h.count === 0 ? <span className="fin__empty">{f.hwNone}</span> : (
+          h.bars && total > 0n && (
+            <>
+              <div className="fin__bar" aria-hidden="true">
+                {h.bars.map((b, i) => (
+                  <span key={b.label} className={`fin__seg ${segClass(b.rest, i)}`} style={{ flexGrow: share(b.krw, total) }}>{b.label}</span>
+                ))}
+              </div>
+              <ul className="fin__legend" aria-label={f.hwTitle}>
+                {h.bars.map((b, i) => (
+                  <li key={b.label}>
+                    <span className={`fin__swatch ${segClass(b.rest, i)}`} aria-hidden="true" />
+                    <span className="fin__legend-name">{b.label}</span> {won(b.krw)}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )
+        )}
+        {h.replacement && <span className="fin__foot">{f.hwReplacement(won(h.replacement.thisYearKrw), won(h.replacement.nextYearKrw))}</span>}
+        {h.excluded > 0 && <span className="fin__foot">{f.excluded(h.excluded)}</span>}
       </td>
     </tr>
   )

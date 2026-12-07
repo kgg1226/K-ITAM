@@ -437,11 +437,15 @@ export type LeaveAccountCostsDto = {
 export type FinanceOverviewDto = {
   /** 이번 달 'YYYY-MM' */
   period: string
-  /** 전체 월 비용 추이 — 지난 12개월(이번 달 포함). 지금은 소프트웨어 월 환산만(하드웨어 감가상각은 R-99) */
+  /**
+   * 전체 월 비용 추이 — 지난 12개월(이번 달 포함). 달마다 소프트웨어 월 환산 + 하드웨어 월 감가상각(`cost.dashHardware` 가 보일 때만 —
+   * 아니면 소프트웨어만, `parts.hardware` 가 null). `parts` 는 이번 달 구성 막대(리뷰 R-99).
+   */
   trend: {
     points: { period: string; krw: string; pct: number | null }[]
     monthPct: number | null
     firstPct: number | null
+    parts: { software: string | null; hardware: string | null }
   } | null
   /** 소프트웨어 라이선스 갱신 예정 금액 — 앞으로 12개월 */
   renewals: {
@@ -462,4 +466,54 @@ export type FinanceOverviewDto = {
     /** 결제 주기 나눔(13-182) — 빈 좌석 많은 순 */
     rows: { label: string; seats: number; cycle: 'MONTHLY' | 'ANNUAL'; renewOn: string | null; krw?: string | null }[]
   } | null
+  /**
+   * 하드웨어 자산 감가액 · 잔존가(리뷰 R-99) — `cost.dashHardware` 가 보일 때만. 금액은 `cost.amount`, 교체 예상가는 `cost.replacement` 도
+   * 보일 때만 싣는다. `count` 는 셈에 든 지금 가진 자산, `excluded` 는 셈에서 빠진 대수.
+   */
+  hardware: {
+    count: number
+    excluded: number
+    costKrw?: string
+    accumulatedKrw?: string
+    residualKrw?: string
+    /** 대분류별 잔존가 막대 — 금액 순 앞 셋 + "그 외" */
+    bars?: { label: string; krw: string; rest: boolean }[]
+    replacement?: { thisYearKrw: string; nextYearKrw: string }
+  } | null
+}
+
+/** 교체 예상가 한 칸(올해 · 내년) — 평균가로 센 대수를 함께 */
+export type ReplacementCellDto = { krw?: string; count: number; averaged: number }
+
+/**
+ * 하드웨어 자산 감가액 · 잔존가와 교체 예상가 상세(`/finance/hardware`, screens "재무 상세", 리뷰 R-99). `cost` 조회와 `cost.dashHardware` 가
+ * 있어야 한다(없으면 404). 금액은 `cost.amount`, 교체 예상가 칸은 `cost.replacement` 가 보일 때만 싣는다(절대 규칙 2).
+ * 줄은 분류 — 전체면 대분류마다, 대분류를 고르면 그 아래 말단 분류마다.
+ */
+export type HardwareFinanceDto = {
+  period: string
+  thisYear: string
+  nextYear: string
+  /** 거르기의 대분류 — 자산이 하나라도 있는 것만 */
+  categories: { id: string; name: string }[]
+  /** 고른 대분류(없으면 전체) */
+  category: string | null
+  rows: {
+    key: string
+    label: string
+    /** 내용연수(년) — 줄 안 자산의 분류 연수가 다르면 "3 ~ 5" */
+    years: string | null
+    count: number
+    costKrw?: string
+    accumulatedKrw?: string
+    residualKrw?: string
+    thisYear?: ReplacementCellDto
+    nextYear?: ReplacementCellDto
+    /** 자산 목록으로 갈 때 거를 말단 분류 */
+    classIds: string[]
+  }[]
+  totals: { count: number; costKrw?: string; accumulatedKrw?: string; residualKrw?: string }
+  replacement: { thisYearKrw?: string; nextYearKrw?: string; thisYearCount: number; nextYearCount: number } | null
+  loss: { count: number; krw?: string }
+  excluded: number
 }

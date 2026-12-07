@@ -1017,6 +1017,14 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .fin__cut--monthly { color: var(--amber); }
 .fin__cut--annual { color: var(--blue); }
 .fin__empty { font-size: 12.5px; color: var(--tx3); }
+/* 하드웨어 줄 · 이번 달 구성(리뷰 R-99) — 감가상각 몫은 소프트웨어와 다른 범주색, 금액 칸 위 줄은 작은 글 */
+.fin__seg--sw { background: var(--c1); } .fin__seg--hw { background: var(--c3); }
+.fin__amount-sub { display: block; margin-bottom: 2px; font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--tx2); }
+.fin__item--link { color: var(--a700); text-decoration: none; }
+.fin__item--link:hover, .fin__item--link:focus-visible { text-decoration: underline; }
+.fin__parts { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 14px; margin: 14px 0 0; }
+.fin__parts-title { flex: none; font-size: 13px; color: var(--tx2); padding-top: 2px; }
+.fin__parts-body { flex: 1 1 18rem; min-width: 0; }
 @container fin (width < 40rem) {
   .fin__lines, .fin__lines tbody, .fin__lines tr, .fin__lines th, .fin__lines td { display: block; width: auto; }
   .fin__lines thead { display: none; }
@@ -1024,6 +1032,55 @@ main { padding: 28px 32px 48px; min-width: 0; }
   .fin__lines th, .fin__lines td { padding: 4px 0; border-bottom: 0; }
   .fin__lines td.num { text-align: left; }
   .fin__lines td.num::before { content: attr(data-label) " "; font-size: 12px; color: var(--tx3); }
+}
+
+/* 재무 상세 — 하드웨어 감가액 · 잔존가와 교체 예상가(screens "재무 상세", 리뷰 R-99). 좁은 폭에서는 표가 줄마다 카드로 쌓인다(구획 폭 기준) */
+.fin-page { container-type: inline-size; container-name: finpage; }
+.fin-page__crumb { font-size: 12.5px; margin: 0 0 12px; color: var(--tx3); }
+.fin-page__crumb a { color: var(--tx3); }
+.fin-page__filter { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
+.fin-page__filter select { min-width: 10rem; }
+.fin-page__card { border: 1px solid var(--bd); border-radius: 10px; padding: 18px 20px; background: var(--bg); margin: 0 0 16px; }
+.fin-page__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0 0 12px; font-size: 13px; color: var(--tx2); }
+.fin-page__head h2 { margin: 0; font-size: 14px; font-weight: 650; color: var(--tx); }
+.fin-page__head b { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--tx); }
+.fin-page__muted { color: var(--tx3); font-size: 12.5px; }
+.fin-page__bars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(6rem, 14rem) 1fr auto; gap: 10px 16px; align-items: center; }
+.fin-page__bars li { display: contents; }
+.fin-page__label { font-size: 13px; color: var(--tx); overflow-wrap: anywhere; min-width: 0; }
+.fin-page__label small { display: block; font-size: 11.5px; color: var(--tx3); }
+.fin-page__track { display: block; height: 22px; border-radius: 4px; background: var(--hover); overflow: hidden; min-width: 0; }
+.fin-page__fill { display: block; height: 100%; background: var(--c1); border-radius: 4px; }
+.fin-page__stack { display: flex; height: 100%; gap: 2px; }
+.fin-page__seg { flex-basis: 0; min-width: max-content; padding: 3px 8px; font-size: 11.5px; color: var(--on-a); white-space: nowrap; }
+.fin-page__seg--this { background: var(--red); }
+.fin-page__seg--next { background: var(--c2); }
+.fin-page__value { font-family: var(--mono); font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--tx); text-align: right; white-space: nowrap; }
+.fin-page__table-wrap { padding: 0; overflow: hidden; }
+.fin-page__table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.fin-page__table th, .fin-page__table td { padding: 12px 14px; border-bottom: 1px solid var(--bd); text-align: left; vertical-align: top; }
+.fin-page__table thead th { font-size: 12px; font-weight: 500; color: var(--tx3); }
+.fin-page__table tbody tr:last-child > * { border-bottom: 0; }
+.fin-page__table tbody th { font-weight: 400; overflow-wrap: anywhere; }
+.fin-page__table .num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fin-page__table thead .num { font-family: var(--font); }
+.fin-page__boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 12px; margin: 0 0 12px; }
+.fin-page__box { border: 1px solid var(--bd); border-radius: 10px; padding: 14px 16px; background: var(--bg); }
+.fin-page__box h2 { margin: 0 0 6px; font-size: 13px; font-weight: 650; color: var(--tx); }
+.fin-page__box-sub { font-weight: 400; color: var(--tx2); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.fin-page__box p { margin: 0; font-size: 12.5px; color: var(--tx2); line-height: 1.6; }
+.fin-page__note, .fin-page__empty { font-size: 12.5px; color: var(--tx3); margin: 0 0 12px; }
+@container finpage (width < 44rem) {
+  .fin-page__bars { display: block; }
+  .fin-page__bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; margin: 0 0 12px; }
+  .fin-page__track { grid-column: 1 / -1; grid-row: 2; }
+  .fin-page__table, .fin-page__table tbody, .fin-page__table tr, .fin-page__table th, .fin-page__table td { display: block; width: auto; }
+  .fin-page__table thead { display: none; }
+  .fin-page__table tr { padding: 10px 14px; border-bottom: 1px solid var(--bd); }
+  .fin-page__table tbody tr:last-child { border-bottom: 0; }
+  .fin-page__table th, .fin-page__table td { padding: 3px 0; border-bottom: 0; }
+  .fin-page__table .num { text-align: left; white-space: normal; }
+  .fin-page__table td.num::before { content: attr(data-label) " "; font-family: var(--font); font-size: 12px; color: var(--tx3); }
 }
 
 .dash__status { border: 1px solid var(--bd); border-radius: 10px; padding: 20px; background: var(--bg); }

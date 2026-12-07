@@ -13,17 +13,17 @@ import { amount, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
 import { changePurchase } from '@/core/app/asset/purchase'
 import { unitOfWork } from '@/core/infra/prisma/asset-repo'
-import { getAssetPurchase, listAssetLabels, listCostAssets } from '@/modules/lifecycle/reads'
+import { getAssetPurchase, listAssetLabels, listCostAssets, listDepreciationAssets } from '@/modules/lifecycle/reads'
 import { getLeaveAccounts, getSoftware, listPlanBriefs, listPlanCostBasis, listSeatFacts, listSoftwareNames, type PlanCostBasisDto } from '@/modules/account/reads'
 import { fromMinor, planMonthlyCost } from '@/core/domain/plan-cost'
 import { listCostPeople, type CostPeopleDto } from '@/modules/directory/reads'
-import { getClassPath } from '@/modules/classification/reads'
+import { getClassPath, listClassLives, type ClassLifeDto } from '@/modules/classification/reads'
 import type {
   IdlePlanSeatsDto, MonthlyCostDto,
   AccrualDto, ContractCycle, ContractRowDto, CostSummaryDto, MonthCostDto,
   PaymentDto, RenewalDto, TargetCostDto, TargetDto, TerminateResultDto, PlanRenewalDto,
   AssetPurchaseInfoDto, CostExportRowDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto, SoftwareFiguresDto, LastContractTermDto,
-  SoftwareRenewalsDto, MonthShareDto, FinanceOverviewDto, ContractYearDto, PreviousChoiceDto, RenewDraftDto, LeaveAccountCostsDto,
+  SoftwareRenewalsDto, MonthShareDto, FinanceOverviewDto, HardwareFinanceDto, ReplacementCellDto, ContractYearDto, PreviousChoiceDto, RenewDraftDto, LeaveAccountCostsDto,
 } from './dto'
 import {
   applyTermination, contractTermKey, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
@@ -34,6 +34,7 @@ import {
   chainOf, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, yearChange, type ChainLink,
   FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type FxQuote, leaveAccountCosts,
   idleSeatCover, idleSeatKrw, idleSeats, monthTrend,
+  bookTotals, depreciationAt, disposalLossIn, hardwareBook, replacementEstimate, type BookTotals, type HardwareBookItem, type ReplacementCell,
 } from './rules'
 import { ko } from './locales/ko'
 import { fields } from './visibility'
@@ -2207,17 +2208,29 @@ function yearAheadLast(day: string): string {
 export async function getFinanceOverview(ctx: Ctx, today = kstToday()): Promise<FinanceOverviewDto> {
   requireRead(ctx)
   const thisMonth = monthOf(today)
-  const out: FinanceOverviewDto = { period: thisMonth, trend: null, renewals: null, idle: null }
-  if (!canSeeField(ctx, fields.dashSoftware)) return out
+  const out: FinanceOverviewDto = { period: thisMonth, trend: null, renewals: null, idle: null, hardware: null }
+  const showSoftware = canSeeField(ctx, fields.dashSoftware)
+  const showHardware = canSeeField(ctx, fields.dashHardware)
+  if (!showSoftware && !showHardware) return out
   const showAmount = canSeeField(ctx, fields.amount)
   const months = Array.from({ length: 12 }, (_, i) => addMonths(thisMonth, i - 11))
+  const book = showHardware ? await hardwareBookOf(ctx) : null
 
-  // ── 추이 ──
+  // ── 추이 — 소프트웨어 월 환산 + 하드웨어 월 감가상각(R-99). 줄마다의 공개 설정을 따라 보이는 몫만 더한다 ──
   if (showAmount) {
-    const contracts = await contractFacts(months[0]!, thisMonth, {}, { ctx, today })
-    const t = monthTrend(months.map((period) => ({ period, krw: sharesAt(contracts, period).software })))
-    out.trend = { points: t.points.map((p) => ({ period: p.period, krw: p.krw.toString(), pct: p.pct })), monthPct: t.monthPct, firstPct: t.firstPct }
+    const contracts = showSoftware ? await contractFacts(months[0]!, thisMonth, {}, { ctx, today }) : []
+    const sw = (period: string) => (showSoftware ? sharesAt(contracts, period).software : 0n)
+    const hw = (period: string) => (book ? depreciationAt(book.items, period) : 0n)
+    const t = monthTrend(months.map((period) => ({ period, krw: sw(period) + hw(period) })))
+    out.trend = {
+      points: t.points.map((p) => ({ period: p.period, krw: p.krw.toString(), pct: p.pct })), monthPct: t.monthPct, firstPct: t.firstPct,
+      parts: { software: showSoftware ? sw(thisMonth).toString() : null, hardware: book ? hw(thisMonth).toString() : null },
+    }
   }
+
+  // ── 하드웨어 감가액 · 잔존가(R-99) ──
+  if (book) out.hardware = hardwareLine(ctx, book, thisMonth, today, showAmount)
+  if (!showSoftware) return out
 
   // ── 갱신 예정 ──
   const rows = (await prisma.contract.findMany({
@@ -2304,6 +2317,168 @@ export async function getFinanceOverview(ctx: Ctx, today = kstToday()): Promise<
     ...(showAmount ? { totalKrw: idleTotal.toString() } : {}),
   }
   return out
+}
+
+// ── 하드웨어 감가상각 · 교체 예상가 (03-flows 13 "하드웨어 감가상각", 03-decisions 13-187 · 13-188, 리뷰 R-99) ─────────
+
+/** 재무 개요의 하드웨어 막대 — 대분류 앞 셋 + "그 외"(시안 Finance-Overview) */
+const HARDWARE_BARS = 3
+
+/**
+ * 감가상각 장부 — 모든 자산(폐기 · 분실 확정 포함)의 구매가(7-3, 연동한 일회성 계약 → 개별 입력) · 취득일 · 내용연수(자산 `eolUntil` →
+ * 분류 연수, 물려받은 값). 자산은 `lifecycle.reads`, 분류는 `classification.reads` 로만 읽는다(층 규칙).
+ */
+async function hardwareBookOf(ctx: Ctx): Promise<{ items: HardwareBookItem[]; lives: Map<string, ClassLifeDto> }> {
+  const [assets, lives, purchases, rentals] = await Promise.all([
+    listDepreciationAssets(ctx),
+    listClassLives(ctx),
+    contractFacts('0000-00', '0000-00', { cycle: 'ONETIME', targets: { some: { assetId: { not: null } } } }),
+    contractFacts('0000-00', '0000-00', { cycle: { not: 'ONETIME' }, targets: { some: { assetId: { not: null } } } }),
+  ])
+  const byId = new Map(lives.map((l) => [l.id, l]))
+  const prices = purchaseOf(
+    assets.map((a) => ({ id: a.id, purchasePrice: a.purchasePrice === null ? null : BigInt(a.purchasePrice), purchasedAt: a.purchasedAt })),
+    purchases,
+  )
+  const items = hardwareBook(assets, prices, leasedAssets(rentals), (id) => (id ? byId.get(id)?.years ?? null : null))
+  return { items, lives: byId }
+}
+
+/** 대분류 — 분류가 없거나 끊긴 자산은 "분류 없음" 한 묶음 */
+const NO_CLASS = '-'
+function topOf(lives: ReadonlyMap<string, ClassLifeDto>) {
+  return (b: { classId: string | null }) => (b.classId ? lives.get(b.classId)?.topId ?? NO_CLASS : NO_CLASS)
+}
+
+function sumTotals(groups: Iterable<BookTotals>): BookTotals {
+  const t: BookTotals = { count: 0, cost: 0n, accumulatedDepreciation: 0n, residualValue: 0n }
+  for (const g of groups) {
+    t.count += g.count
+    t.cost += g.cost
+    t.accumulatedDepreciation += g.accumulatedDepreciation
+    t.residualValue += g.residualValue
+  }
+  return t
+}
+
+function hardwareLine(
+  ctx: Ctx, book: { items: HardwareBookItem[]; lives: Map<string, ClassLifeDto> }, thisMonth: string, today: string, showAmount: boolean,
+): NonNullable<FinanceOverviewDto['hardware']> {
+  const top = topOf(book.lives)
+  const { groups, excluded } = bookTotals(book.items, thisMonth, top)
+  const t = sumTotals(groups.values())
+  const line: NonNullable<FinanceOverviewDto['hardware']> = {
+    count: t.count, excluded: [...excluded.values()].reduce((s, n) => s + n, 0),
+  }
+  if (!showAmount) return line
+  line.costKrw = t.cost.toString()
+  line.accumulatedKrw = t.accumulatedDepreciation.toString()
+  line.residualKrw = t.residualValue.toString()
+  const name = (id: string) => (id === NO_CLASS ? ko.dash.noClass : [...book.lives.values()].find((l) => l.id === id)?.path[0] ?? '')
+  const ranked = byAmountDesc([...groups].map(([id, g]) => ({ label: name(id), amount: g.residualValue })))
+  const rest = ranked.slice(HARDWARE_BARS)
+  line.bars = [
+    ...ranked.slice(0, HARDWARE_BARS).map((r) => ({ label: r.label, krw: r.amount.toString(), rest: false })),
+    ...(rest.length > 0 ? [{ label: ko.fin.restClass, krw: rest.reduce((s, r) => s + r.amount, 0n).toString(), rest: true }] : []),
+  ]
+  if (canSeeField(ctx, fields.replacement)) {
+    const r = [...replacementEstimate(book.items, today.slice(0, 4), () => 'all').values()][0]
+    line.replacement = { thisYearKrw: (r?.thisYear.krw ?? 0n).toString(), nextYearKrw: (r?.nextYear.krw ?? 0n).toString() }
+  }
+  return line
+}
+
+/** 교체 예상가 한 칸을 dto 로 — 금액은 `cost.amount` 가 보일 때만 */
+function cellDto(c: ReplacementCell | undefined, showAmount: boolean): ReplacementCellDto {
+  const v = c ?? { krw: 0n, count: 0, averaged: 0 }
+  return { count: v.count, averaged: v.averaged, ...(showAmount ? { krw: v.krw.toString() } : {}) }
+}
+
+/** 말단 분류 연수가 줄 안에서 다르면 "3 ~ 5" */
+function yearsText(ys: readonly (number | null)[]): string | null {
+  const v = [...new Set(ys.filter((y): y is number => y !== null))].sort((a, b) => a - b)
+  if (v.length === 0) return null
+  return v.length === 1 ? String(v[0]) : `${v[0]} ~ ${v[v.length - 1]}`
+}
+
+/**
+ * 하드웨어 자산 감가액 · 잔존가와 교체 예상가 상세(`/finance/hardware`, screens "재무 상세", 03-flows 13 "하드웨어 감가상각", 리뷰 R-99).
+ * `cost` 조회 권한과 `cost.dashHardware` 가 있어야 한다 — 없으면 404(주소로 직접 와도 같다). `category` 는 대분류 id(없거나 모르는 값이면 전체).
+ * 줄 — 전체면 대분류마다, 대분류를 고르면 그 아래 말단 분류마다. 처분 손실은 올해(한국 날짜) 폐기 · 분실 확정한 자산.
+ */
+export async function getHardwareFinance(ctx: Ctx, category: string | null, today = kstToday()): Promise<HardwareFinanceDto> {
+  requireRead(ctx)
+  if (!canSeeField(ctx, fields.dashHardware)) throw new NotFound()
+  const showAmount = canSeeField(ctx, fields.amount)
+  const showReplacement = canSeeField(ctx, fields.replacement)
+  const thisMonth = monthOf(today)
+  const thisYear = today.slice(0, 4)
+  const book = await hardwareBookOf(ctx)
+  const top = topOf(book.lives)
+
+  // 거르기의 대분류 — 자산이 하나라도 있는 것만, 분류 화면 차례로
+  const usedTops = new Set(book.items.map(top))
+  const tops = [...book.lives.values()].filter((l) => l.level === 1 && usedTops.has(l.id)).sort((a, b) => a.topOrder - b.topOrder)
+  const picked = category && tops.some((t) => t.id === category) ? category : null
+
+  // 줄 열쇠 — 전체면 대분류, 고르면 말단 분류(그 대분류 밖 자산은 뺀다)
+  const keyOf = (b: { classId: string | null }): string | null => {
+    if (!picked) return top(b)
+    return top(b) === picked ? (b.classId ?? NO_CLASS) : null
+  }
+  const label = (key: string) => {
+    if (key === NO_CLASS) return ko.dash.noClass
+    const l = book.lives.get(key)
+    if (!l) return ''
+    return picked ? l.path.slice(1).join(' › ') || l.path[0]! : l.path[0]!
+  }
+  const { groups, excluded } = bookTotals(book.items, thisMonth, keyOf)
+  const repl = replacementEstimate(book.items, thisYear, keyOf)
+  const keys = new Set<string>([...groups.keys(), ...repl.keys()])
+  // 줄 안의 말단 분류 — 자산 목록 거르기 · 내용연수
+  const leaves = new Map<string, Set<string>>()
+  for (const b of book.items) {
+    const k = keyOf(b)
+    if (k === null || !b.classId) continue
+    leaves.set(k, (leaves.get(k) ?? new Set()).add(b.classId))
+  }
+  const money = (v: bigint) => (showAmount ? v.toString() : undefined)
+  const rows = [...keys].map((key) => {
+    const g = groups.get(key) ?? { count: 0, cost: 0n, accumulatedDepreciation: 0n, residualValue: 0n }
+    const r = repl.get(key)
+    const ids = [...(leaves.get(key) ?? [])]
+    return {
+      key, label: label(key), years: yearsText(ids.map((id) => book.lives.get(id)?.years ?? null)), count: g.count,
+      ...(showAmount ? { costKrw: money(g.cost), accumulatedKrw: money(g.accumulatedDepreciation), residualKrw: money(g.residualValue) } : {}),
+      ...(showReplacement ? { thisYear: cellDto(r?.thisYear, showAmount), nextYear: cellDto(r?.nextYear, showAmount) } : {}),
+      classIds: ids,
+      sortKey: g.residualValue,
+    }
+  }).sort((a, b) => (a.sortKey === b.sortKey ? a.label.localeCompare(b.label, 'ko') : a.sortKey > b.sortKey ? -1 : 1))
+    .map(({ sortKey: _s, ...row }) => row)
+
+  const t = sumTotals(groups.values())
+  const replAll = [...repl.values()]
+  const sumCell = (k: 'thisYear' | 'nextYear') => replAll.reduce((s, c) => ({ krw: s.krw + c[k].krw, count: s.count + c[k].count }), { krw: 0n, count: 0 })
+  const ty = sumCell('thisYear')
+  const ny = sumCell('nextYear')
+  // 처분 손실은 고른 대분류 안에서만
+  const loss = disposalLossIn(book.items.filter((b) => keyOf(b) !== null), thisYear)
+  return {
+    period: thisMonth, thisYear, nextYear: String(Number(thisYear) + 1),
+    categories: tops.map((l) => ({ id: l.id, name: l.path[0]! })),
+    category: picked,
+    rows,
+    totals: {
+      count: t.count,
+      ...(showAmount ? { costKrw: money(t.cost), accumulatedKrw: money(t.accumulatedDepreciation), residualKrw: money(t.residualValue) } : {}),
+    },
+    replacement: showReplacement
+      ? { thisYearCount: ty.count, nextYearCount: ny.count, ...(showAmount ? { thisYearKrw: money(ty.krw), nextYearKrw: money(ny.krw) } : {}) }
+      : null,
+    loss: { count: loss.count, ...(showAmount ? { krw: money(loss.krw) } : {}) },
+    excluded: [...excluded.values()].reduce((s, n) => s + n, 0),
+  }
 }
 
 /**
