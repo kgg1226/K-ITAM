@@ -168,7 +168,7 @@ describe('소비자물가 수집 — 응답을 흉내 낸다(실제 호출 없�
   })
 
   it('통계표 901Y009 · 월 · 총지수를 24개월 묻고, 12개월 앞 지수가 있는 달마다 상승률 한 줄 — 다시 돌면 이미 있는 달은 둔다', async () => {
-    const fetchJson = vi.fn(async () => ok)
+    const fetchJson = vi.fn<(url: string) => Promise<unknown>>(async () => ok)
     expect(await runCpiCollect(new Date('2026-03-20T02:00:00Z'), fetchJson)).toEqual({ saved: 2, skipped: null })
     expect(fetchJson.mock.calls[0]![0]).toMatch(/\/StatisticSearch\/[^/]+\/json\/kr\/1\/36\/901Y009\/M\/202404\/202603\/0$/)
     const rows = await prisma.cpiRate.findMany({ orderBy: { period: 'asc' } })

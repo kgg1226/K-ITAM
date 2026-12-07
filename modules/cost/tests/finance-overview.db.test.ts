@@ -92,9 +92,10 @@ describe('공개 설정 · 권한(03-flows 13 "재무 개요와 상세" 권한)'
     expect(panelsOf(admin, 'dashboard.main').map((p) => p.order)).toEqual([10, 20])
   })
 
-  it('cost 조회 권한이 있으면 줄 셋(갱신 예정 · 미사용 좌석 · 하드웨어 — R-99)과 추이 — 아직 셀 수 없는 줄(내년 예상)은 칸이 없다', async () => {
+  it('cost 조회 권한이 있으면 줄 넷(갱신 예정 · 미사용 좌석 · 하드웨어 — R-99 · 내년 예상 — R-101)과 추이', async () => {
     const o = await getFinanceOverview(admin, DAY)
-    expect(Object.keys(o).sort()).toEqual(['hardware', 'idle', 'period', 'renewals', 'trend'])
+    expect(Object.keys(o).sort()).toEqual(['forecast', 'hardware', 'idle', 'period', 'renewals', 'trend'])
+    expect(o.forecast).not.toBeNull()
     expect(o.renewals).not.toBeNull()
     expect(o.idle).not.toBeNull()
     expect(o.trend).not.toBeNull()
