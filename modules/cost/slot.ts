@@ -10,14 +10,17 @@ export const slot: Slot = {
   // 이 모듈이 가진 정보의 공개 범위(07-permissions, 단계 U-4)
   visibility: Object.values(fields),
   // 화면을 만든 것만 켠다. 없는 화면의 메뉴를 먼저 넣으면 깨진 링크가 된다.
-  // 대시보드 비용 카드 · 자산 상세 구매 정보 · 조직 비용(04-architecture "화면 조각", 단계 U-7). 비용 카드는 `cost` 조회 권한도
+  // 대시보드 재무 개요 · 자산 상세 구매 정보 · 조직 비용(04-architecture "화면 조각", 단계 U-7). 대시보드 조각은 `cost` 조회 권한도
   // 그 카드의 공개 설정도 없으면 조각을 부르지 않는다 — 요청 자체가 나가지 않는다(05-questions X-1).
   // 구매 정보는 그 자산의 관리 책임자 열을 따르므로(07-permissions) 조각 안에서 자산을 읽은 뒤 판정한다.
   panels: [
     // 카드 줄(03-decisions 13-102) — 하드웨어 자산(lifecycle, 10) 뒤에 비용 카드 셋. 갱신 카드는 조각 안에서 `cost` 조회를 다시 본다
     { place: 'dashboard.cards', order: 20, can: (ctx) => canSeeField(ctx, fields.dashSoftware), load: () => import('./pages/dash-cards') },
-    { place: 'dashboard.main', order: 10, can: (ctx) => canSeeField(ctx, fields.dashSoftware), load: () => import('./pages/dash-software') },
-    { place: 'dashboard.main', order: 20, can: (ctx) => canSeeField(ctx, fields.dashHardware), load: () => import('./pages/dash-hardware') },
+    // 재무 개요(03-decisions 13-185 · 리뷰 R-98) — `cost` 조회 권한이 있을 때만(03-flows 13 "재무 개요와 상세" 권한), 지금 줄은 모두
+    // `cost.dashSoftware` 를 따른다. 소프트웨어 · 하드웨어 비용 카드는 비용·계약 화면의 "비교" 탭으로 옮겼다(13-186)
+    { place: 'dashboard.main', order: 10, can: (ctx) => canSeeCost(ctx) && canSeeField(ctx, fields.dashSoftware), load: () => import('./pages/dash-finance') },
+    // 이번 달에 셀 비용 표 · 외화 문구 — 카드를 옮긴 뒤에도 대시보드에 남는다(03-flows 13 "대시보드의 비용")
+    { place: 'dashboard.main', order: 20, can: (ctx) => canSeeField(ctx, fields.dashSoftware), load: () => import('./pages/dash-month') },
     { place: 'asset.detail', order: 10, load: () => import('./pages/asset-purchase') },
     { place: 'org.summary', order: 10, can: (ctx) => canSeeField(ctx, fields.dashSoftware), load: () => import('./pages/org-costs') },
     // 퇴사 정리 상자의 해제할 계정(03-decisions 13-179 · 리뷰 R-94) — 회수할 자산(lifecycle, 10)과 맡은 것(account, 20) 사이. 줄마다 월 비용을

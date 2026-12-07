@@ -87,7 +87,8 @@ async function world() {
   return { prod, dev, biz, people: { p1, p2, p3, p4, p5, p6, p7 }, a }
 }
 
-describe('소프트웨어 비용 카드 — 사람 몫 + 미사용 + 공통 계약 = 월 환산', () => {
+// 두 카드는 2026-12-04 대시보드에서 비용·계약 화면의 "비교" 탭으로 옮겼다(03-decisions 13-186, 리뷰 R-98) — 셈 · 이 시험은 그대로다
+describe('비교 탭 · 소프트웨어 비용 카드 — 사람 몫 + 미사용 + 공통 계약 = 월 환산(네 보기의 합 = 카드 합계)', () => {
   it('합계 · 지난달 대비 · 연 비용(자동 갱신을 기본 월액으로 이어 붙임) · 미사용 좌석 · 외화', async () => {
     await world()
     const c = await getSoftwareCard(admin, TODAY)
@@ -136,7 +137,7 @@ describe('소프트웨어 비용 카드 — 사람 몫 + 미사용 + 공통 계�
 })
 
 describe('공개 범위 — 비용 조회 권한도 카드 공개도 없으면 조각을 부르지 않는다(X-1)', () => {
-  it('일반 사용자에게 두 카드 조각이 없고, 직접 불러도 없는 것처럼 404 다', async () => {
+  it('일반 사용자에게 대시보드 비용 조각이 없고, 카드를 직접 불러도 없는 것처럼 404 다', async () => {
     const user = asUser('u-user')
     expect(panelsOf(user, 'dashboard.main')).toHaveLength(0)
     await expect(getSoftwareCard(user, TODAY)).rejects.toBeInstanceOf(NotFound)
@@ -144,10 +145,11 @@ describe('공개 범위 — 비용 조회 권한도 카드 공개도 없으면 �
     expect(panelsOf(user, 'org.summary')).toHaveLength(0)
   })
 
-  it('소프트웨어 카드만 공개하면 그 조각만 불리고, 사람 · 직무 탭은 그 정보도 보일 때만 담는다', async () => {
+  it('소프트웨어 카드만 공개하면 이번 달에 셀 비용 조각(20)만 불리고 — 재무 개요(10)는 cost 조회 권한까지 — 사람 · 직무 탭은 그 정보도 보일 때만 담는다', async () => {
     await world()
     const opened = withVisibility(asUser('u-user'), { 'cost.dashSoftware': { general: true, manager: false } })
-    expect(panelsOf(opened, 'dashboard.main').map((p) => p.order)).toEqual([10])
+    expect(panelsOf(opened, 'dashboard.main').map((p) => p.order)).toEqual([20])
+    expect(panelsOf(admin, 'dashboard.main').map((p) => p.order)).toEqual([10, 20])
     const c = await getSoftwareCard(opened, TODAY)
     expect(c.totalKrw).toBe('1109805')
     expect(c.tabs.map((t) => t.key)).toEqual(['software', 'team'])
@@ -156,8 +158,8 @@ describe('공개 범위 — 비용 조회 권한도 카드 공개도 없으면 �
   })
 })
 
-describe('하드웨어 비용 카드 — 계약 연동이 개별 구매가를 이긴다(7-3)', () => {
-  it('보유 합계 · 구매가 없음(임대 대상 제외) · 임대비 · 교체 예정(지남 포함)', async () => {
+describe('비교 탭 · 하드웨어 비용 카드 — 계약 연동이 개별 구매가를 이긴다(7-3)', () => {
+  it('보유 합계 · 구매가 없음(임대 대상 제외) · 임대비 · 교체 예상가(지남 포함)', async () => {
     await world()
     const c = await getHardwareCard(admin, TODAY)
     expect(c.heldCount).toBe(7)
@@ -187,10 +189,10 @@ describe('하드웨어 비용 카드 — 계약 연동이 개별 구매가를 �
     expect(priced.props.extra).toBeUndefined()
   })
 
-  it('하드웨어 카드만 공개하고 교체 예정은 숨기면 그 줄이 없다', async () => {
+  it('하드웨어 카드만 공개하고 교체 예상가는 숨기면 그 줄이 없다 — 대시보드에는 하드웨어 조각이 없다(비교 탭으로 옮김)', async () => {
     await world()
     const opened = withVisibility(asUser('u-user'), { 'cost.dashHardware': { general: true, manager: false } })
-    expect(panelsOf(opened, 'dashboard.main').map((p) => p.order)).toEqual([20])
+    expect(panelsOf(opened, 'dashboard.main')).toHaveLength(0)
     expect((await getHardwareCard(opened, TODAY)).replacement).toBeNull()
   })
 })

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { overflowsX, softwareNamed } from './helpers'
 
 /**
- * 끊을 곳 없는 긴 소프트웨어 이름(리뷰 R-106) — 띄어쓰기 없는 120자(이름 상한) 이름이 대시보드 "소프트웨어 비용" 카드 줄을
+ * 끊을 곳 없는 긴 소프트웨어 이름(리뷰 R-106) — 띄어쓰기 없는 120자(이름 상한) 이름이 "소프트웨어 비용" 카드(비용·계약 비교 탭, R-98) 줄을
  * 옆으로 밀지 않는다. 카드는 금액 큰 순 여섯 줄이라 이름이 다 보여야 한다 — 말줄임이 아니라 줄바꿈이다.
  * 빈 DB 를 전제하지 않는다(03-decisions 13-190 ①) — 소프트웨어는 이름으로 찾아 다시 쓰고(숫자로 시작, R-104), 앞선 실행이 그
  * 소프트웨어에 건 계약은 지운 뒤 카드 여섯 줄 안에 드는 큰 금액 계약을 새로 건다(`dashboard-cards` 첫째와 같은 길). 카드에 그 줄이
@@ -41,7 +41,8 @@ test('가 · 나 — "소프트웨어 비용" 카드 줄의 120자 이름이 줄
 
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 })
-    await page.goto('/ko')
+    // 소프트웨어 비용 카드는 비용·계약 화면의 비교 탭에 있다(2026-12-04, 03-decisions 13-186 · 리뷰 R-98)
+    await page.goto('/ko/costs?tab=compare')
     const card = page.getByRole('region', { name: '소프트웨어 비용' })
     // 먼저 카드에 그 줄이 있는지 — 없으면 아무것도 재지 않는다
     const line = card.locator('.cost-lines li').filter({ has: page.getByRole('link', { name: SW }) })

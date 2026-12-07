@@ -23,7 +23,7 @@ import type {
   AccrualDto, ContractCycle, ContractRowDto, CostSummaryDto, MonthCostDto,
   PaymentDto, RenewalDto, TargetCostDto, TargetDto, TerminateResultDto, PlanRenewalDto,
   AssetPurchaseInfoDto, CostExportRowDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto, SoftwareFiguresDto, LastContractTermDto,
-  SoftwareRenewalsDto, MonthShareDto, ContractYearDto, PreviousChoiceDto, RenewDraftDto, LeaveAccountCostsDto,
+  SoftwareRenewalsDto, MonthShareDto, FinanceOverviewDto, ContractYearDto, PreviousChoiceDto, RenewDraftDto, LeaveAccountCostsDto,
 } from './dto'
 import {
   applyTermination, contractTermKey, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
@@ -33,7 +33,7 @@ import {
   coveredAt, fullMonthlyAt, lastDayOf, partlyCoveredAt, renews, softwarePart, targetCoveredAt, uncoveredPart, type Allocation, type ContractFacts,
   chainOf, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, yearChange, type ChainLink,
   FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type FxQuote, leaveAccountCosts,
-  idleSeatCover, idleSeatKrw, idleSeats,
+  idleSeatCover, idleSeatKrw, idleSeats, monthTrend,
 } from './rules'
 import { ko } from './locales/ko'
 import { fields } from './visibility'
@@ -2182,6 +2182,128 @@ export async function getSoftwareFigures(ctx: Ctx, today = kstToday()): Promise<
     yearKrw: softwareOver(contracts, window).toString(),
     yearContracts: software.filter((c) => softwareOver([c], window) > 0n).length,
   }
+}
+
+/** 재무 개요 갱신 예정 줄의 소프트웨어 막대 수 — 금액 순 앞 넷 + "그 외 n건"(시안 Finance-Overview) */
+const FINANCE_BARS = 4
+
+/** `day` 부터 12개월 안의 마지막 날 — 같은 날짜의 한 해 뒤 바로 앞 날(2026-12-07 → 2027-12-06). 2/29 의 한 해 뒤는 3/1 로 본다 */
+function yearAheadLast(day: string): string {
+  const [y, md] = [Number(day.slice(0, 4)), day.slice(5)]
+  return addDays(md === '02-29' ? `${y + 1}-03-01` : `${y + 1}-${md}`, -1)
+}
+
+/**
+ * 대시보드 재무 개요(screens "대시보드" 재무 개요, 03-flows 13 "재무 개요와 상세", 03-decisions 13-185 · 13-182, 리뷰 R-98).
+ * `cost` 조회 권한이 없으면 404 — 조각도 부르지 않는다. 줄은 그 줄의 공개 설정이 보일 때만, 금액 칸은 `cost.amount` 가 보일 때만 싣는다.
+ *
+ * - **추이** — 지난 12개월(이번 달 포함)의 소프트웨어 월 환산. 카드 줄 "소프트웨어 월 환산"(`getSoftwareFigures`)과 같은 읽기
+ *   (`contractFacts` → `sharesAt`, 플랜 단가는 지난 달 기록 · 이번 달 지금 값)라 달마다 그달 카드의 수와 같다. 하드웨어 감가상각은 R-99 가 더한다.
+ * - **갱신 예정** — 갱신일이 오늘부터 12개월 안인 소프트웨어 계약(갱신 목록과 같은 창 조건 — 일회성 · 해지 · 보관 · 갱신한 계약 제외).
+ *   한 주기 금액 = 계약 금액의 소프트웨어 몫, 외화는 그 통화의 **가장 최근 고시**(없으면 계약의 환율).
+ * - **미사용 좌석(누계)** — 단가 플랜의 달마다 빈 좌석 × 그달 1석 월 단가(`planCosts` 의 `seatKrw`)를 12개월 더한다. 빈 좌석이 있는 플랜은
+ *   결제 주기로 나눈다(13-182 — `idleSeatCover` · `idleSeatKrw`, 소프트웨어 상세 플랜 표와 같은 셈).
+ */
+export async function getFinanceOverview(ctx: Ctx, today = kstToday()): Promise<FinanceOverviewDto> {
+  requireRead(ctx)
+  const thisMonth = monthOf(today)
+  const out: FinanceOverviewDto = { period: thisMonth, trend: null, renewals: null, idle: null }
+  if (!canSeeField(ctx, fields.dashSoftware)) return out
+  const showAmount = canSeeField(ctx, fields.amount)
+  const months = Array.from({ length: 12 }, (_, i) => addMonths(thisMonth, i - 11))
+
+  // ── 추이 ──
+  if (showAmount) {
+    const contracts = await contractFacts(months[0]!, thisMonth, {}, { ctx, today })
+    const t = monthTrend(months.map((period) => ({ period, krw: sharesAt(contracts, period).software })))
+    out.trend = { points: t.points.map((p) => ({ period: p.period, krw: p.krw.toString(), pct: p.pct })), monthPct: t.monthPct, firstPct: t.firstPct }
+  }
+
+  // ── 갱신 예정 ──
+  const rows = (await prisma.contract.findMany({
+    where: { ...renewalWindow(yearAheadLast(today)), targets: { some: { softwareId: { not: null } } } },
+    include: { targets: { orderBy: { id: 'asc' } } },
+    take: 500,
+  })).filter((c) => renewOn(c) >= today)
+  const swIds = [...new Set(rows.flatMap((c) => c.targets.map((t) => t.softwareId).filter((x): x is string => !!x)))]
+  const swNames = await listSoftwareNames(ctx, swIds)
+  const currencies = [...new Set(rows.map((c) => c.currency).filter((c) => c !== 'KRW'))]
+  const latest = new Map((await Promise.all(currencies.map((cur) => prisma.fxRate.findFirst({ where: { currency: cur }, orderBy: { date: 'desc' } }))))
+    .filter((r): r is NonNullable<typeof r> => r !== null).map((r) => [r.currency, r.rate.toString()]))
+  const bySw = new Map<string, bigint>()
+  const renewRows = rows.map((c) => {
+    const rate = c.currency === 'KRW' ? null : latest.get(c.currency) ?? money(c.fxRate)
+    const whole = BigInt(toKrw(c.amount.toString(), rate))
+    let krw = 0n
+    for (const { target, amount: part } of splitAcrossTargets(whole, c.targets)) {
+      if (!target.softwareId) continue
+      krw += part
+      bySw.set(target.softwareId, (bySw.get(target.softwareId) ?? 0n) + part)
+    }
+    const names = c.targets.map((t) => (t.softwareId ? swNames.get(t.softwareId) : undefined)).filter((n): n is string => !!n)
+    return { on: renewOn(c), name: names.length > 0 ? [...new Set(names)].join(' · ') : c.name, krw }
+  }).sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : a.name.localeCompare(b.name, 'ko')))
+  const total = renewRows.reduce((s, r) => s + r.krw, 0n)
+  const first = renewRows[0]
+  out.renewals = {
+    count: renewRows.length,
+    next: first ? { on: first.on, name: first.name, ...(showAmount ? { krw: first.krw.toString() } : {}) } : null,
+  }
+  if (showAmount) {
+    const ranked = byAmountDesc([...bySw].map(([id, amount]) => ({ label: swNames.get(id) ?? '', amount })))
+    const top = ranked.slice(0, FINANCE_BARS)
+    const rest = ranked.slice(FINANCE_BARS)
+    out.renewals.totalKrw = total.toString()
+    out.renewals.bars = [
+      ...top.map((r) => ({ label: r.label, krw: r.amount.toString(), rest: false })),
+      ...(rest.length > 0 ? [{ label: ko.dash.restItems(rest.length), krw: rest.reduce((s, r) => s + r.amount, 0n).toString(), rest: true }] : []),
+    ]
+  }
+
+  // ── 미사용 좌석(누계) ──
+  const pcs = (await planCosts(ctx, months[0]!, thisMonth, undefined, today)).filter((x) => x.plan.show.seats)
+  let idleTotal = 0n
+  let usedSeats = 0
+  let idleNow = 0
+  const counted = new Set<string>()
+  const nowIdle: { pc: PlanCosts; seats: number; seatKrw: bigint | null }[] = []
+  for (const x of pcs) {
+    for (const [period, v] of x.byMonth) {
+      const basis = period < thisMonth ? x.plan.months.get(period) : x.plan.live
+      const empty = basis ? idleSeats(basis.seatCap, basis.seatsUsed) : 0
+      if (empty === 0) continue
+      counted.add(x.plan.planId)
+      if (v.seatKrw !== null) idleTotal += v.seatKrw * BigInt(empty)
+      if (period === thisMonth) {
+        idleNow += empty
+        usedSeats += Math.max(0, x.plan.live.seatsUsed)
+        nowIdle.push({ pc: x, seats: empty, seatKrw: v.seatKrw })
+      }
+    }
+  }
+  const coverTargets = nowIdle.length === 0 ? [] : await prisma.contractTarget.findMany({
+    where: { softwareId: { in: [...new Set(nowIdle.map((x) => x.pc.plan.softwareId))] } },
+    select: { softwareId: true, planId: true, contract: { select: RENEW_FACTS } },
+  })
+  const idleRows: NonNullable<FinanceOverviewDto['idle']>['rows'] = []
+  for (const x of nowIdle) {
+    const cover = idleSeatCover(x.pc.plan.planId, coverTargets.filter((t) => t.softwareId === x.pc.plan.softwareId).map((t) => ({
+      planId: t.planId, renewOn: renewOn(t.contract), live: awaitsRenewal(t.contract), cycle: t.contract.cycle,
+      current: !t.contract.terminatedAt && !t.contract.archivedAt && t.contract._count.renewals === 0,
+    })))
+    if (cover === null) continue
+    const krw = idleSeatKrw(x.seatKrw, x.seats, cover.cycle)
+    idleRows.push({
+      label: planLabel(x.pc.plan), seats: x.seats, cycle: cover.cycle, renewOn: cover.renewOn,
+      ...(showAmount ? { krw: krw === null ? null : krw.toString() } : {}),
+    })
+  }
+  idleRows.sort((a, b) => b.seats - a.seats || a.label.localeCompare(b.label, 'ko'))
+  out.idle = {
+    plans: counted.size, usedSeats, idleSeats: idleNow, rows: idleRows,
+    ...(showAmount ? { totalKrw: idleTotal.toString() } : {}),
+  }
+  return out
 }
 
 /**

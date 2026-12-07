@@ -959,6 +959,67 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .cost-rank__no { font-family: var(--mono); font-size: 12px; color: var(--tx3); }
 .cost-rank__all summary { margin: 10px 0 0; font-size: 12.5px; font-weight: 600; color: var(--a700); cursor: pointer; }
 .dash__main > .panel { margin: 0 0 20px; }
+.dash-month .month-share { margin: 0; padding: 0; border-top: 0; }
+/* 비용·계약 비교 탭(03-decisions 13-186, 리뷰 R-98) — 예전 대시보드의 두 카드를 위아래로 */
+.costs__compare { display: grid; gap: 20px; margin: 16px 0 0; }
+
+/* ── 대시보드 재무 개요(03-decisions 13-185, 리뷰 R-98, 시안 finance-1204/Finance-Overview) ──
+   줄 넷은 표다 — 좁은 폭(이 구획의 폭)에서는 줄마다 카드로 쌓고 칸 이름을 앞에 붙인다(Modern Web Guidance responsive-table, @container) */
+.fin { border: 1px solid var(--bd); border-radius: 10px; padding: 20px; background: var(--bg); container-type: inline-size; container-name: fin; }
+.fin__title { margin: 0 0 14px; font-size: 16px; font-weight: 650; color: var(--tx); }
+.fin__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; font-size: 13px; color: var(--tx2); }
+.fin__head b { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--tx); }
+.fin__sub { margin: 0; font-size: 14px; font-weight: 650; color: var(--tx); }
+.fin__pct { font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--tx3); }
+.fin__pct--up { color: var(--amber); }
+.fin__pct--down { color: var(--a700); }
+.fin__chart { overflow-x: auto; margin: 12px 0 0; }
+.fin__chart:focus-visible { outline: 2px solid var(--a700); outline-offset: 2px; }
+.fin__svg, .fin__months { min-width: 720px; }
+.fin__svg { display: block; width: 100%; height: auto; }
+.fin__area { fill: var(--a50); }
+.fin__line { fill: none; stroke: var(--a700); stroke-width: 2.5; }
+.fin__dot { fill: var(--bg); stroke: var(--a700); stroke-width: 2; }
+.fin__dot--now { fill: var(--a700); }
+.fin__val { font-family: var(--mono); font-size: 12px; fill: var(--tx2); }
+.fin__val--now { font-weight: 700; fill: var(--tx); }
+.fin__months { display: grid; list-style: none; margin: 4px 0 0; padding: 0; text-align: center; }
+.fin__months li { display: flex; flex-direction: column; gap: 2px; }
+.fin__month { font-family: var(--mono); font-size: 11.5px; color: var(--tx3); }
+.fin__note { margin: 10px 0 0; font-size: 12px; color: var(--tx3); }
+.fin__lines { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 18px 0 0; font-size: 13px; }
+/* 칸 폭은 머리 줄이 정한다 — 막대 칸의 글자(nowrap)가 표를 넓히지 않게 */
+.fin__lines thead th:nth-child(1) { width: 32%; } .fin__lines thead th:nth-child(2) { width: 18%; }
+.fin__lines th, .fin__lines td { padding: 14px 10px; border-bottom: 1px solid var(--bd); text-align: left; vertical-align: top; }
+.fin__lines thead th { padding: 8px 10px; font-size: 12px; font-weight: 500; color: var(--tx3); }
+.fin__lines .num { text-align: right; white-space: nowrap; }
+.fin__lines tbody th { font-weight: 400; }
+.fin__item { display: block; font-size: 14px; color: var(--tx); overflow-wrap: anywhere; }
+.fin__itemsub { display: block; margin-top: 4px; font-size: 12px; color: var(--tx3); }
+.fin__amount { font-family: var(--mono); font-size: 16px; font-variant-numeric: tabular-nums; color: var(--tx); }
+.fin__bar { display: flex; list-style: none; margin: 0; padding: 0; border-radius: 4px; overflow: hidden; gap: 2px; }
+.fin__seg {
+  flex-basis: 0; min-width: 0; padding: 3px 8px; font-size: 11.5px; color: var(--on-a);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.fin__seg--1 { background: var(--c1); } .fin__seg--2 { background: var(--c2); }
+.fin__seg--3 { background: var(--c3); } .fin__seg--4 { background: var(--c4); }
+.fin__seg--rest { background: var(--cg); color: var(--tx); }
+.fin__seg--used { background: var(--a700); }
+.fin__seg--idle { background: var(--amber); }
+.fin__foot { display: block; margin: 6px 0 0; font-size: 12px; color: var(--tx2); overflow-wrap: anywhere; }
+.fin__cut { font-weight: 600; }
+.fin__cut--monthly { color: var(--amber); }
+.fin__cut--annual { color: var(--blue); }
+.fin__empty { font-size: 12.5px; color: var(--tx3); }
+@container fin (width < 40rem) {
+  .fin__lines, .fin__lines tbody, .fin__lines tr, .fin__lines th, .fin__lines td { display: block; width: auto; }
+  .fin__lines thead { display: none; }
+  .fin__lines tr { padding: 12px 0; border-bottom: 1px solid var(--bd); }
+  .fin__lines th, .fin__lines td { padding: 4px 0; border-bottom: 0; }
+  .fin__lines td.num { text-align: left; }
+  .fin__lines td.num::before { content: attr(data-label) " "; font-size: 12px; color: var(--tx3); }
+}
 
 .dash__status { border: 1px solid var(--bd); border-radius: 10px; padding: 20px; background: var(--bg); }
 .dash__status .dash__sub { margin-top: 0; }
