@@ -49,7 +49,7 @@ export default async function DashSoftware({ ctx, locale, card }: PanelProps & {
       // 이번 달에 걸친 계약이 없고 다음 달 이후에 시작하는 계약이 있으면 까닭을 말한다(03-decisions 13-77)
       empty={c.nextStartDay ? d.emptyNext(showDate(c.nextStartDay)) : undefined}
       initialTab={card}
-      // 팀별 머리의 "1인당 월 환산 추이 →"(screens "재무 상세", 리뷰 R-100) — 상세는 이 카드와 같은 공개 설정(`cost.dashSoftware`)이다
+      // 팀별 머리의 "1인당 월간 비용 추이 →"(screens "재무 상세", 리뷰 R-100) — 상세는 이 카드와 같은 공개 설정(`cost.dashSoftware`)이다
       tabLinks={{ team: { label: ko.finx.teamLink, href: financeTeamCostHref(locale) } }}
     />
   )

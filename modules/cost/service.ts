@@ -36,7 +36,7 @@ import {
   FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type FxQuote, leaveAccountCosts,
   idleSeatCover, idleSeatKrw, idleSeats, monthTrend,
   bookTotals, depreciationAt, disposalLossIn, hardwareBook, replacementEstimate, type BookTotals, type HardwareBookItem, type ReplacementCell,
-  changePct, idleStreak, periodsBetween, recordedMonths, renewalMonths,
+  byIdleNow, changePct, idleStreak, needsCleanup, periodsBetween, recordedMonths, renewalMonths,
 } from './rules'
 import { ko } from './locales/ko'
 import { fields } from './visibility'
@@ -2830,11 +2830,22 @@ export async function getIdleSeatsFinance(ctx: Ctx, q: { months: 12 | 6 | 3 }, t
     return d !== 0 ? Math.sign(d) : a.label.localeCompare(b.label, 'ko')
   })
   const total = [...byMonth.values()].reduce((s, v) => s + v, 0n)
+  // 그래프 아래 목록(13-207) — 지금 미사용 좌석이 있는 플랜 전부, 이번 달 금액은 위 달별 셈의 이번 달 몫과 같다
+  const nowRows = byIdleNow(plans.filter((p) => p.idle > 0).map((p) => ({
+    softwareId: p.softwareId, planId: p.planId, label: p.label, idle: p.idle, cleanup: needsCleanup(p.streak),
+    nowKrw: p.seatKrw ? BigInt(p.seatKrw) * BigInt(p.idle) : null,
+  })))
   return {
     months: q.months,
     recorded: recordedMonths(firstRecord, months),
     idleSeats: plans.reduce((s, p) => s + p.idle, 0),
-    ...(showAmount ? { totalKrw: total.toString() } : {}),
+    ...(showAmount ? {
+      totalKrw: total.toString(),
+      now: {
+        krw: byMonth.get(thisMonth)!.toString(),
+        rows: nowRows.map(({ nowKrw, ...r }) => ({ ...r, krw: nowKrw === null ? null : nowKrw.toString() })),
+      },
+    } : {}),
     trend: showAmount ? months.map((period) => ({ period, krw: byMonth.get(period)!.toString() })) : null,
     plans,
   }

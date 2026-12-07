@@ -3,7 +3,7 @@ import { kstDay, overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 재무 상세 — 갱신 예정 · 미사용 좌석 · 팀별 1인당(01-structure R-100 · 03-decisions 13-185 · 13-182, screens "재무 상세"). 재무 개요 두 줄과
- * 비교 탭 팀별의 "1인당 월 환산 추이 →" 에서 들어간다. 거르기 값은 주소에 남고(새로 고침 · 뒤로 가기), 모르는 값이면 기본값. 빈 DB 를 전제하지
+ * 비교 탭 팀별의 "1인당 월간 비용 추이 →" 에서 들어간다. 거르기 값은 주소에 남고(새로 고침 · 뒤로 가기), 모르는 값이면 기본값. 빈 DB 를 전제하지
  * 않는다 — 자기가 만든 줄만 본다. 이름 · 메일은 지어낸 값이다. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r100/).
  */
 
@@ -70,7 +70,13 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
   await page.goto('/ko/finance/renewals?range=99&currency=zz')
   await expect(page.getByRole('combobox', { name: '기간' })).toHaveValue('12m')
   await expect(page.getByRole('combobox', { name: '구분' })).toHaveValue('all')
-  if (process.env.SHOT_DIR) await page.locator('main').screenshot({ path: `${process.env.SHOT_DIR}/r100-renewals-light.png` })
+  if (process.env.SHOT_DIR) {
+    // 점 위 이름(13-212)이 이웃 점의 이름과 겹치지 않는지 — 1280px · 390px 캡처로 본다
+    await page.locator('main').screenshot({ path: `${process.env.SHOT_DIR}/r100-renewals-light.png` })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.locator('main').screenshot({ path: `${process.env.SHOT_DIR}/r100-renewals-390.png` })
+    await page.setViewportSize({ width: 1280, height: 720 })
+  }
   // 줄을 누르면 소프트웨어 상세
   await row.getByRole('link').click()
   await expect(page).toHaveURL(new RegExp(`/ko/software/${sw.id}$`))
@@ -87,6 +93,15 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
   const idleRow = page.locator('.fin-page__table tbody tr').filter({ hasText: `E2E 상세 ${tag} · 팀` })
   await expect(idleRow.locator('td').first()).toHaveText('3석')
   await expect(idleRow).toContainText('₩12,000')
+  // 상단 요약은 누계 금액만 — 시트 수 없음(13-208)
+  await expect(page.locator('main')).toContainText('최근 12개월 미사용 비용 누계 ₩')
+  await expect(page.locator('main')).not.toContainText(/지금 \d+석/)
+  // 그래프 아래 목록(13-207) — 이번 달 미사용 비용과 플랜별 "n석 ₩n", 이어진 달 1개월이면 정리 권고 태그 없음
+  await expect(page.locator('.fin-page__now-head')).toContainText('이번 달 미사용 비용 ₩')
+  const nowItem = page.getByRole('list', { name: '이번 달 플랜별 미사용 비용' }).getByRole('listitem').filter({ hasText: `E2E 상세 ${tag} · 팀` })
+  // 빈 3석 × 좌석 단가 ₩12,000 = ₩36,000 — 아래 표와 같은 셈
+  await expect(nowItem).toContainText('3석 ₩36,000')
+  await expect(nowItem.getByText('정리 권고')).toHaveCount(0)
   await page.getByRole('combobox', { name: '기간' }).selectOption('3')
   await expect(page).toHaveURL(/months=3/)
   await page.reload()
@@ -100,7 +115,7 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
   await page.goto('/ko/costs?tab=compare')
   const card = page.getByRole('region', { name: '소프트웨어 비용' })
   await card.getByRole('tab', { name: '팀별' }).click()
-  await card.getByRole('link', { name: '1인당 월 환산 추이' }).click()
+  await card.getByRole('link', { name: '1인당 월간 비용 추이' }).click()
   await expect(page).toHaveURL(/\/ko\/finance\/team-cost$/)
   await page.getByRole('combobox', { name: '팀' }).selectOption(team.id)
   await expect(page).toHaveURL(new RegExp(`team=${team.id}`))

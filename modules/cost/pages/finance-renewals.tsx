@@ -88,6 +88,8 @@ function Chart({ d }: { d: RenewalsFinanceDto }) {
       <FinLine
         label={r.chartLabel(showDate(periods[0]), showDate(periods[lastI]), won(values[lastI]!.toString()))}
         periods={periods}
+        // 이웃 달 이름이 겹치지 않게 하나 걸러 위 줄로(13-212 — 이름은 한 줄 그대로)
+        stagger
         series={[{
           key: 'cum', label: r.chartTitle(d.range), tone: 1, values,
           // 점 위 — 그달 갱신하는 소프트웨어(금액 큰 순 첫째, 더 있으면 "외 n"), 끝 점은 누계

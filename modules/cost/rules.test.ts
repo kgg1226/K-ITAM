@@ -1154,7 +1154,7 @@ describe('replacementEstimate — 교체 예상가(올해 · 내년, 13-188)', (
 })
 
 // ── 재무 상세 — 갱신 예정 · 미사용 좌석 · 팀별 1인당 (03-flows 13 "재무 개요와 상세", 리뷰 R-100) ─────────
-import { idleStreak as r100Streak, periodsBetween as r100Periods, pickOne as r100Pick, recordedMonths as r100Recorded, renewalMonths as r100Months } from './rules'
+import { byIdleNow as r100ByIdleNow, idleStreak as r100Streak, needsCleanup as r100Cleanup, periodsBetween as r100Periods, pickOne as r100Pick, recordedMonths as r100Recorded, renewalMonths as r100Months } from './rules'
 
 describe('재무 상세 거르기 · 달 — 리뷰 R-100', () => {
   it('주소의 값이 허용 값이 아니면 첫 값(기본)', () => {
@@ -1203,6 +1203,29 @@ describe('미사용 좌석 — 이어진 달 · 기록 시작 — 리뷰 R-100',
     expect(r100Recorded('2026-01', twelve)).toBeNull()
     // 지난 달 기록이 하나도 없으면 이번 달(지금 값) 하나
     expect(r100Recorded(null, twelve)).toBe(1)
+  })
+})
+
+describe('미사용 좌석 그래프 아래 목록 — 03-decisions 13-207', () => {
+  it('이어진 달 2 는 정리 권고가 아니고 3 부터 정리 권고', () => {
+    expect(r100Cleanup(0)).toBe(false)
+    expect(r100Cleanup(2)).toBe(false)
+    expect(r100Cleanup(3)).toBe(true)
+    expect(r100Cleanup(14)).toBe(true)
+  })
+
+  it('이번 달 금액 큰 순 · 환율 없음은 뒤 · 같으면 이름 순 — 합치지 않는다', () => {
+    const rows = [
+      { label: '나 도구', nowKrw: 30_000n },
+      { label: '외화 도구', nowKrw: null },
+      { label: '가 도구', nowKrw: 30_000n },
+      { label: '다 도구', nowKrw: 90_000n },
+      { label: '라 도구', nowKrw: 10_000n },
+      { label: '마 도구', nowKrw: 5_000n },
+      { label: '바 도구', nowKrw: 1_000n },
+      { label: '사 도구', nowKrw: 500n },
+    ]
+    expect(r100ByIdleNow(rows).map((r) => r.label)).toEqual(['다 도구', '가 도구', '나 도구', '라 도구', '마 도구', '바 도구', '사 도구', '외화 도구'])
   })
 })
 

@@ -133,6 +133,15 @@ describe('미사용 좌석 상세 — 누계 = 달별 (셀 − 사용) × 월 �
       ['문서 협업 · 기본', 5, 5, 1, '10000', '70000', '디자인팀'],
     ])
     expect(d.idleSeats).toBe(8)
+    // 그래프 아래 목록(13-207) — 이번 달 미사용 비용 = 그래프 이번 달 값 = 줄 금액의 합, 금액 큰 순, 이어진 달 3개월 이상만 정리 권고
+    expect(d.now!.krw).toBe(d.trend![d.trend!.length - 1]!.krw)
+    expect(d.now!.krw).toBe(String(3 * 20_000 + 5 * 10_000))
+    expect(d.now!.rows.reduce((s, r) => s + BigInt(r.krw!), 0n).toString()).toBe(d.now!.krw)
+    expect(d.now!.rows.map((r) => [r.label, r.idle, r.krw, r.cleanup])).toEqual([
+      ['디자인 · 기본', 3, '60000', true],
+      ['문서 협업 · 기본', 5, '50000', false],
+    ])
+    // 상단 누계(13-208) = 표 합계 줄 누계 — 둘 다 같은 totalKrw 이고, 표 줄 누계의 합과 같다(위)
     // 기록은 3달 전부터 — 12개월 가운데 4개월분
     expect(d.recorded).toBe(4)
     // 3개월 — 기간이 기록 안이라 표시 없음, 그 기간 누계만

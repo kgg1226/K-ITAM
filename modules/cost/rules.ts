@@ -1348,6 +1348,27 @@ export function idleStreak(idleOf: (period: string) => number | null, thisMonth:
   return n
 }
 
+/** "정리 권고" 태그를 붙이는 이어진 달 — 3개월 이상(03-decisions 13-207) */
+export const IDLE_CLEANUP_MONTHS = 3
+
+/** 미사용 좌석이 이어진 달이 정리 권고 기준(3개월) 이상인가(03-decisions 13-207) */
+export function needsCleanup(streak: number): boolean {
+  return streak >= IDLE_CLEANUP_MONTHS
+}
+
+/**
+ * 미사용 좌석 화면 그래프 아래 목록의 차례(03-decisions 13-207) — 이번 달 미사용 금액이 큰 순, 금액을 셀 수 없는 줄(환율 없음)은 뒤,
+ * 같으면 이름 순. "그 외" 로 합치지 않는다.
+ */
+export function byIdleNow<T extends { label: string; nowKrw: bigint | null }>(rows: readonly T[]): T[] {
+  return [...rows].sort((a, b) => {
+    if (a.nowKrw === null || b.nowKrw === null) {
+      if (a.nowKrw !== b.nowKrw) return a.nowKrw === null ? 1 : -1
+    } else if (a.nowKrw !== b.nowKrw) return a.nowKrw > b.nowKrw ? -1 : 1
+    return a.label.localeCompare(b.label, 'ko')
+  })
+}
+
 /**
  * 고른 기간 가운데 기록이 있는 달 수(03-flows 13 표 "기록이 고른 기간보다 짧으면 '기록 시작 후 n개월분'"). `firstRecord` 는 가장 이른
  * `plan_seat_month` 의 달(없으면 이번 달 — 지금 값만 있다). 기간보다 짧으면 그 달 수, 아니면 null.

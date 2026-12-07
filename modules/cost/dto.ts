@@ -562,6 +562,14 @@ export type IdleSeatsFinanceDto = {
   idleSeats: number
   /** 달마다 미사용 좌석 비용 */
   trend: { period: string; krw: string }[] | null
+  /**
+   * 그래프 아래 — 이번 달 미사용 비용과 플랜별 줄(03-decisions 13-207). 금액이 보일 때만. 줄은 지금 미사용 좌석이 있는 플랜 전부(합치지 않음),
+   * 이번 달 금액 큰 순. 금액은 아래 표 · 그래프와 같은 셈(미사용 좌석 × 이번 달 1석 단가, 환율이 없으면 null). `cleanup` 은 이어진 달 3개월 이상.
+   */
+  now?: {
+    krw: string
+    rows: { softwareId: string; planId: string; label: string; idle: number; krw: string | null; cleanup: boolean }[]
+  }
   plans: {
     softwareId: string
     planId: string

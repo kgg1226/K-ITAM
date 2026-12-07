@@ -23,8 +23,8 @@ const MONTHS = [3, 6, 12] as const
 const TONES = 6
 
 /**
- * 팀별 1인당 소프트웨어 월 환산(screens "재무 상세" `/finance/team-cost`, 03-flows 13 표 "팀별 1인당 월 비용", 03-decisions 13-185, 리뷰 R-100,
- * 기준 시안 `docs/design/mockup/finance-1204/Finance-TeamCost`). 비용·계약 비교 탭 팀별의 "1인당 월 환산 추이 →" 에서 들어온다. `cost` 조회와
+ * 팀별 1인당 소프트웨어 월간 비용(screens "재무 상세" `/finance/team-cost`, 03-flows 13 표 "팀별 1인당 월 비용", 03-decisions 13-185, 리뷰 R-100,
+ * 기준 시안 `docs/design/mockup/finance-1204/Finance-TeamCost`). 비용·계약 비교 탭 팀별의 "1인당 월간 비용 추이 →" 에서 들어온다. `cost` 조회와
  * `cost.dashSoftware` 가 없으면 404. 팀 · 기간은 주소에 둔다(모르는 값이면 전체 · 3개월). 선 이름은 범례 글, 표에 같은 숫자가 있다.
  */
 export default async function FinanceTeamCostPage(props: {

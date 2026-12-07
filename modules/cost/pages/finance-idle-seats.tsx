@@ -34,7 +34,8 @@ export default async function FinanceIdleSeatsPage(props: {
   const { locale } = await props.params
   const q = await props.searchParams
   const d = await orNotFound(getIdleSeatsFinance(ctx, { months: pickOne(q.months, MONTHS) }))
-  const head = t.head(d.totalKrw === undefined ? null : won(d.totalKrw), d.idleSeats)
+  // 상단 요약은 누계 금액만(13-208) — 금액이 숨김이면 설명만
+  const desc = d.totalKrw === undefined ? t.desc : `${t.desc} ${t.head(d.months, won(d.totalKrw))}`
 
   return (
     <section className="fin-page">
@@ -42,7 +43,7 @@ export default async function FinanceIdleSeatsPage(props: {
         <Link href={dashboardHref(locale)}>{h.crumbDashboard}</Link>
         <span aria-hidden="true"> › </span>{h.crumbFinance}<span aria-hidden="true"> › </span>{t.title}
       </p>
-      <PageHead title={t.title} desc={`${t.desc} ${head}`} />
+      <PageHead title={t.title} desc={desc} />
       {/* 거르기 값은 주소가 정본이다 — 뒤로 가기로 돌아온 쪽에 브라우저가 앞서 고른 값을 되살려 칸과 주소가 어긋나지 않게 autoComplete=off */}
       <FilterBar label={t.months} search={(
         <div>
@@ -57,7 +58,7 @@ export default async function FinanceIdleSeatsPage(props: {
       {d.plans.length === 0 ? <p className="fin-page__empty">{t.empty}</p> : (
         <>
           <Bars d={d} />
-          {d.trend && <Trend trend={d.trend} />}
+          {d.trend && <Trend trend={d.trend} now={d.now} />}
           <Table d={d} locale={locale} />
         </>
       )}
@@ -96,7 +97,7 @@ function Bars({ d }: { d: IdleSeatsFinanceDto }) {
   )
 }
 
-function Trend({ trend }: { trend: NonNullable<IdleSeatsFinanceDto['trend']> }) {
+function Trend({ trend, now }: { trend: NonNullable<IdleSeatsFinanceDto['trend']>; now: IdleSeatsFinanceDto['now'] }) {
   const periods = trend.map((p) => p.period)
   const values = trend.map((p) => BigInt(p.krw))
   const last = trend[trend.length - 1]!
@@ -111,8 +112,31 @@ function Trend({ trend }: { trend: NonNullable<IdleSeatsFinanceDto['trend']> }) 
         periods={periods}
         series={[{ key: 'idle', label: t.trendTitle, tone: 2, values, top: (i) => won(trend[i]!.krw) }]}
       />
-      <p className="fin__note">{t.trendNote}</p>
+      {now && <NowList now={now} />}
     </section>
+  )
+}
+
+/**
+ * 그래프 아래 목록(03-decisions 13-207) — 이번 달 미사용 비용과 플랜별 "이름 n석 ₩n" 을 금액이 큰 순서로 모두("그 외" 없음). 이어진 달이
+ * 3개월 이상인 줄에 태그 "정리 권고". 숫자는 표 · 그래프와 같은 셈이다.
+ */
+function NowList({ now }: { now: NonNullable<IdleSeatsFinanceDto['now']> }) {
+  return (
+    <div className="fin-page__now">
+      <p className="fin-page__now-head">{t.nowTitle} <b>{won(now.krw)}</b></p>
+      {now.rows.length > 0 && (
+        <ul className="fin-page__now-list" aria-label={t.nowLabel}>
+          {now.rows.map((r) => (
+            <li key={r.planId}>
+              <span className="fin-page__now-name">{r.label}</span>
+              {r.cleanup && <span className="tag tag--warn">{t.cleanup}</span>}
+              <span className="fin-page__now-num">{x.seats(r.idle)} <b>{r.krw === null ? x.noFx : won(r.krw)}</b></span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 

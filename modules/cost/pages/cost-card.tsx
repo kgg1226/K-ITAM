@@ -32,7 +32,7 @@ export function CostCard({ id, title, basis, figures, tabs, users, notes, locale
   extra?: ReactNode
   /** 처음 연 비교 기준(주소의 `card` — 재무 상세 팀별에서 왔을 때 "팀별", 리뷰 R-100). 없는 기준이면 첫 기준 */
   initialTab?: string
-  /** 비교 기준마다 본문 머리의 이동 — 팀별의 "1인당 월 환산 추이 →"(screens "재무 상세", 리뷰 R-100) */
+  /** 비교 기준마다 본문 머리의 이동 — 팀별의 "1인당 월간 비용 추이 →"(screens "재무 상세", 리뷰 R-100) */
   tabLinks?: Partial<Record<string, { label: string; href: string }>>
 }) {
   const [key, setKey] = useState(tabs.some((t) => t.key === initialTab) ? initialTab : tabs[0]?.key)
