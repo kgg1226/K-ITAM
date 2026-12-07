@@ -403,7 +403,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `change_log` | 변경 이력 |
 | `classification` | 분류 |
 | `contract` | 계약 |
-| `cost_accrual` | 월 비용 |
+| `cost_accrual` | 월 환산 |
 | `export_snapshot` | 월간 내보내기 |
 | `feedback` | 의견 |
 | `hw_support` | 기기 지원 종료 |
