@@ -3357,7 +3357,7 @@ QA 순회(13-149)가 자산 목록 · 상세, 소프트웨어 현황 · 상세, 
 
 ## R-95 · 실사 확인을 목록에서 줄을 찾아 눌러야만 할 수 있다
 
-**상태**: 열림 · **중요도**: 중 · 03-decisions 13-180 · **순서**: R-94 다음. 개발 도구: Modern Web Guidance(`forms` — `inputmode` · `enterkeyhint` · 결과 줄의 `aria-live`, 휴대폰 폭), security-audit 안내 모드(객체 단위 인가 — 입력한 번호가 이 회차 · 볼 수 있는 자산인지 서버가 확인하는지, 절대 규칙 7).
+**상태**: 닫힘(2026-12-07, PR #277) · **중요도**: 중 · 03-decisions 13-180 · **순서**: R-94 다음. 개발 도구: Modern Web Guidance(`forms` — `inputmode` · `enterkeyhint` · 결과 줄의 `aria-live`, 휴대폰 폭), security-audit 안내 모드(객체 단위 인가 — 입력한 번호가 이 회차 · 볼 수 있는 자산인지 서버가 확인하는지, 절대 규칙 7).
 
 ### 무엇
 
@@ -3370,6 +3370,8 @@ QA 순회(13-149)가 자산 목록 · 상세, 소프트웨어 현황 · 상세, 
 - 화면 — 칸 `inputmode="text"` · `enterkeyhint="done"` · `autocomplete="off"`, 결과 줄 `aria-live="polite"`, Enter 뒤 칸 비움 · 초점 유지. 390px 에서 칸 · 결과가 가로 넘침 없이 보인다.
 - 시험 — 확인 · 대소문자 · 앞뒤 공백 · 이미 확인 · 대상 아님 · 유예 중(MISSING) 항목도 확인됨 · 열린 회차 없으면 칸 없음. e2e 하나 — 번호를 치고 Enter 하면 그 줄이 확인으로 바뀐다.
 - 캡처 — 실사 화면 칸과 결과 줄(밝은 · 390px).
+
+> **리뷰 140 확인(2026-12-07) — R-95 닫힘(PR #277).** 실사 화면에 열린 회차가 있을 때만 자산번호 칸을 둔다. 서버 `checkAuditByAssetNo` 는 `requireAudit` 를 번호 조회보다 먼저 보고, 번호(앞뒤 공백 · 대소문자 무시)로 찾은 자산의 열린 회차 항목(아직 · 유예 중)을 줄 끝 "확인" 과 같은 `checkItemIn` · `recordAuditCheck` 로 확인한다 — 새 경로 · 새 이력 없음(13-180). 이미 확인은 이력 없이 "이미 확인함", 없는 번호 · 폐기 · 회차 밖 · 조사 대상만 남은 자산은 모두 `{ result: 'NOT_TARGET' }` 하나로 자산번호 · 이름을 싣지 않는다. 칸은 `inputmode="text"` · `enterkeyhint="done"` · `autocomplete="off"`, 결과 줄 `aria-live="polite"`, Enter 는 폼 기본 제출(IME 안전) 뒤 칸 비움 · 초점 유지. 캡처 `docs/review/captures/r95/` 두 장(밝은 · 390px). 받아들인 위험: 회차를 연 뒤 폐기한 자산도 그 회차 항목이 남아 있으면 번호로 확인된다(줄 끝 "확인" 과 같은 동작 — 회차 대상은 열 때 정해진다). CI test 통과 · main 과 충돌 없음.
 
 ---
 
