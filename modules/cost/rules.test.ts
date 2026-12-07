@@ -1152,3 +1152,66 @@ describe('replacementEstimate — 교체 예상가(올해 · 내년, 13-188)', (
     expect([s.replacementCount, s.replacementPrice]).toEqual([1, 1_000n])
   })
 })
+
+// ── 재무 상세 — 갱신 예정 · 미사용 좌석 · 팀별 1인당 (03-flows 13 "재무 개요와 상세", 리뷰 R-100) ─────────
+import { idleStreak as r100Streak, periodsBetween as r100Periods, pickOne as r100Pick, recordedMonths as r100Recorded, renewalMonths as r100Months } from './rules'
+
+describe('재무 상세 거르기 · 달 — 리뷰 R-100', () => {
+  it('주소의 값이 허용 값이 아니면 첫 값(기본)', () => {
+    expect(r100Pick('6', [12, 6] as const)).toBe(6)
+    expect(r100Pick('7', [12, 6] as const)).toBe(12)
+    expect(r100Pick(undefined, ['all', 'krw', 'fx'] as const)).toBe('all')
+    expect(r100Pick(['fx', 'krw'], ['all', 'krw', 'fx'] as const)).toBe('fx')
+  })
+
+  it('달 차례는 해를 넘는다', () => {
+    expect(r100Periods('2026-11', '2027-02')).toEqual(['2026-11', '2026-12', '2027-01', '2027-02'])
+  })
+})
+
+describe('갱신 예정의 달마다 누계 — 리뷰 R-100', () => {
+  it('누계는 달마다 더하고, 점 위 이름은 그달 금액 큰 순', () => {
+    const m = r100Months([
+      { on: '2026-12-20', name: '디자인 툴', krw: 2_400_000n },
+      { on: '2027-02-28', name: '문서 협업', krw: 1_800_000n },
+      { on: '2027-02-01', name: '화상회의', krw: 2_000_000n },
+    ], ['2026-12', '2027-01', '2027-02'])
+    expect(m.map((x) => x.cumulative)).toEqual([2_400_000n, 2_400_000n, 6_200_000n])
+    expect(m.map((x) => x.krw)).toEqual([2_400_000n, 0n, 3_800_000n])
+    expect(m[2]!.names).toEqual(['화상회의', '문서 협업'])
+    expect(m[1]!.names).toEqual([])
+  })
+})
+
+describe('미사용 좌석 — 이어진 달 · 기록 시작 — 리뷰 R-100', () => {
+  const idle = (map: Record<string, number>) => (p: string) => (p in map ? map[p]! : null)
+
+  it('이번 달까지 끊기지 않은 달 수 — 끊긴 달(0)에서 다시 1', () => {
+    expect(r100Streak(idle({ '2026-09': 2, '2026-10': 0, '2026-11': 1, '2026-12': 3 }), '2026-12')).toBe(2)
+    expect(r100Streak(idle({ '2026-11': 1, '2026-12': 0 }), '2026-12')).toBe(0)
+    expect(r100Streak(idle({ '2026-10': 1, '2026-11': 2, '2026-12': 2 }), '2026-12')).toBe(3)
+  })
+
+  it('기록이 없는 달은 끊긴 것으로 본다', () => {
+    expect(r100Streak(idle({ '2026-10': 1, '2026-12': 2 }), '2026-12')).toBe(1)
+  })
+
+  it('기록이 고른 기간보다 짧으면 그 달 수, 다 차면 null', () => {
+    const twelve = r100Periods('2026-01', '2026-12')
+    expect(r100Recorded('2026-09', twelve)).toBe(4)
+    expect(r100Recorded('2025-03', twelve)).toBeNull()
+    expect(r100Recorded('2026-01', twelve)).toBeNull()
+    // 지난 달 기록이 하나도 없으면 이번 달(지금 값) 하나
+    expect(r100Recorded(null, twelve)).toBe(1)
+  })
+})
+
+describe('팀별 1인당 — 리뷰 R-100', () => {
+  it('1인당 × 인원 ≤ 팀 몫 합 < (1인당 + 1) × 인원 — 원 단위 내림', () => {
+    for (const [sum, n] of [[1_414_000n, 14], [708_001n, 6], [230_000n, 5], [1n, 3]] as const) {
+      const per = perHead(sum, n)!
+      expect(per * BigInt(n) <= sum).toBe(true)
+      expect((per + 1n) * BigInt(n) > sum).toBe(true)
+    }
+  })
+})
