@@ -2855,6 +2855,9 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .org-head__stats dd a:hover { color: var(--a900); text-decoration: underline; }
 .org-head__help { margin: 4px 0 0; font-size: 11.5px; color: var(--tx3); }
 .org__notice { color: var(--tx2); font-size: 12.5px; margin: 0; }
+/* 같은 상위 아래 이름이 겹친 조직 수(13-178) — 조직도 머리 한 줄 */
+.org__dupes { margin: 0 8px 10px; font-size: 12px; color: var(--amber); }
+.org__name-error { margin: 6px 0 0; }
 .org-members { padding: 16px 18px; }
 .org-members h2 { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
 .org-members__scroll { overflow-x: auto; }

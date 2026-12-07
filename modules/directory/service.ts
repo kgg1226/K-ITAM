@@ -29,6 +29,7 @@ import type {
 } from './dto'
 import {
   REVERT_REASON_MAX, canChangeStatus, statusDenied, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, defaultRetainUntil, isRetainTooEarly,
+  findSiblingNamed, orgNameKey,
 } from './rules'
 import { runCreateHooks, type SearchHit } from '@/core/slots'
 import { ko } from './locales/ko'
@@ -612,6 +613,21 @@ async function heightOf(
   return Math.max(...heights)
 }
 
+/**
+ * 같은 상위(최상위끼리 포함) 아래 같은 이름의 다른 조직이 있으면 막는다(02-data-model org · 03-decisions 13-178). 유일 인덱스가 없어
+ * (이미 겹친 행이 있을 수 있다) 같은 때 들어온 두 저장이 서로를 못 보고 함께 통과할 수 있다 — 트랜잭션 잠금 하나로 조직 이름 검사를
+ * 한 줄로 세운다. 잠금은 이 트랜잭션이 끝나면 풀린다.
+ */
+async function assertOrgNameFree(
+  tx: Prisma.TransactionClient, target: { id?: string; parentId: string | null; name: string },
+): Promise<void> {
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('org:name'))::text AS locked`
+  const siblings = await tx.org.findMany({
+    where: { parentId: target.parentId }, select: { id: true, parentId: true, name: true },
+  })
+  if (findSiblingNamed(siblings, target)) throw new Conflict(ko.orgNameTaken(orgNameKey(target.name)))
+}
+
 export async function createOrg(
   ctx: Ctx,
   input: { parentId: string | null; name: string },
@@ -629,6 +645,7 @@ export async function createOrg(
         throw new Conflict(`조직은 ${MAX_ORG_DEPTH}단계까지만 만듭니다.`)
       }
     }
+    await assertOrgNameFree(tx, { parentId: input.parentId, name })
     const last = await tx.org.findFirst({
       where: { parentId: input.parentId },
       orderBy: { sortOrder: 'desc' },
@@ -683,6 +700,13 @@ export async function updateOrg(
       if (parentDepth + subtree > MAX_ORG_DEPTH) {
         throw new Conflict(`옮기면 ${parentDepth + subtree}단계가 됩니다. ${MAX_ORG_DEPTH}단계까지만 둘 수 있습니다.`)
       }
+    }
+
+    // 같은 상위 아래 같은 이름(13-178) — 이름이나 상위가 **바뀔 때만** 본다. 이미 겹쳐 있던 조직도 조직장 · 순서는 고칠 수 있다
+    const nextParent = input.parentId !== undefined ? input.parentId : before.parentId
+    const nextName = name ?? before.name
+    if (nextParent !== before.parentId || orgNameKey(nextName) !== orgNameKey(before.name)) {
+      await assertOrgNameFree(tx, { id: input.id, parentId: nextParent, name: nextName })
     }
 
     // 조직장은 그 조직에 **바로 속한 재직자**만(03-flows 6). 사람 행을 잠그고 본다 — 같은 때 그 사람을 다른 조직으로 옮기거나 퇴사

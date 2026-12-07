@@ -47,6 +47,9 @@ export const ko = {
   orgAdd: '조직 추가',
   orgTreeTitle: '조직도',
   orgTreeNote: '숫자는 하위 조직을 포함한 인원입니다(퇴사자 제외).',
+  // 같은 이름의 조직(screens 조직 "같은 이름", 13-178) — 바뀌는 이름 바로 뒤에 조사를 붙이지 않는다(13-171 ④): 이름을 따옴표로 묶고 "조직이" 를 뒤에 둔다
+  orgNameTaken: (name: string) => `같은 상위 조직 아래 "${name}" 조직이 이미 있습니다.`,
+  orgDupeNotice: (n: number) => `같은 상위 아래 이름이 겹치는 조직 ${n}개 — 이름을 바꿔 가르십시오`,
   orgSideLabel: '조직 상세',
   orgPickHint: '조직도에서 조직을 고르면 여기서 구성원을 보고 이름 · 상위 조직을 고칩니다.',
   orgNewTitle: '새 조직',
