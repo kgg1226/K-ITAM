@@ -7,7 +7,7 @@
 | `Finance-Overview` | 대시보드의 재무 개요 구획 |
 | `Finance-Renewals` | `/finance/renewals` 소프트웨어 라이선스 갱신 예정 금액 |
 | `Finance-IdleSeats` | `/finance/idle-seats` 소프트웨어 미사용 좌석 비용 |
-| `Finance-TeamCost` | `/finance/team-cost` 팀별 1인당 소프트웨어 월 비용(비용·계약 비교 탭에서 들어옴) |
+| `Finance-TeamCost` | `/finance/team-cost` 팀별 1인당 소프트웨어 월간 비용(비용·계약 비교 탭에서 들어옴) |
 | `Finance-Hardware` | `/finance/hardware` 하드웨어 자산 감가액 · 잔존가와 교체 예상가 |
 | `Finance-Forecast` | `/finance/forecast` 내년 소프트웨어 라이선스 예상 비용 |
 | `Q2-FinanceViews` | 결정 보드(다섯 숫자와 데이터 조건) — 기록용 |
