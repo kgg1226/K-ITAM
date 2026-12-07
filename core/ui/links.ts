@@ -95,8 +95,8 @@ export const contractListHref = (locale: string) => at(locale, '/contracts')
 export const dashboardHref = (locale: string) => at(locale, '')
 /** 하드웨어 자산 감가액 · 잔존가와 교체 예상가 — 대분류(`category`)로 거른다. 비우면 전체 */
 export const financeHardwareHref = (locale: string, q: { category?: string | null } = {}) => at(locale, '/finance/hardware', q)
-/** 소프트웨어 라이선스 갱신 예정 금액(리뷰 R-100) — 기간 `range`(12 · 6) · 구분 `currency`(all · krw · fx) */
-export const financeRenewalsHref = (locale: string, q: { range?: number; currency?: string } = {}) => at(locale, '/finance/renewals', q)
+/** 소프트웨어 라이선스 갱신 예정 금액(리뷰 R-100) — 기간 `range`(12m · 6m) · 구분 `currency`(all · krw · fx) */
+export const financeRenewalsHref = (locale: string, q: { range?: '12m' | '6m'; currency?: string } = {}) => at(locale, '/finance/renewals', q)
 /** 소프트웨어 미사용 좌석 비용(리뷰 R-100) — 기간 `months`(12 · 6 · 3) */
 export const financeIdleSeatsHref = (locale: string, q: { months?: number } = {}) => at(locale, '/finance/idle-seats', q)
 /** 팀별 1인당 소프트웨어 월 환산(리뷰 R-100) — 팀 `team`(조직 id, 비우면 전체) · 기간 `months`(3 · 6 · 12) */

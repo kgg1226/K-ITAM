@@ -18,7 +18,9 @@ const h = ko.hw
 const x = ko.finx
 const r = x.renew
 
-const RANGES = [12, 6] as const
+/** 주소 값 — screens `/finance/renewals?range=12m`(리뷰 146). 화면 안의 기간은 달 수 */
+const RANGES = ['12m', '6m'] as const
+const RANGE_MONTHS = { '12m': 12, '6m': 6 } as const
 const CURRENCIES = ['all', 'krw', 'fx'] as const
 
 /**
@@ -34,7 +36,7 @@ export default async function FinanceRenewalsPage(props: {
   if (!canSeeCost(ctx)) notFound()
   const { locale } = await props.params
   const q = await props.searchParams
-  const d = await orNotFound(getRenewalsFinance(ctx, { range: pickOne(q.range, RANGES), currency: pickOne(q.currency, CURRENCIES) }))
+  const d = await orNotFound(getRenewalsFinance(ctx, { range: RANGE_MONTHS[pickOne(q.range, RANGES)], currency: pickOne(q.currency, CURRENCIES) }))
 
   return (
     <section className="fin-page">
@@ -48,8 +50,8 @@ export default async function FinanceRenewalsPage(props: {
         <>
           <div>
             <label htmlFor="fin-range">{r.range}</label>
-            <select autoComplete="off" id="fin-range" name="range" defaultValue={String(d.range)}>
-              {RANGES.map((v) => <option key={v} value={v}>{r.ranges[v]}</option>)}
+            <select autoComplete="off" id="fin-range" name="range" defaultValue={`${d.range}m`}>
+              {RANGES.map((v) => <option key={v} value={v}>{r.ranges[RANGE_MONTHS[v]]}</option>)}
             </select>
           </div>
           <div>

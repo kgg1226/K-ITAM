@@ -56,10 +56,10 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
   expect([12, 13]).toContain(await page.locator('.fin__months li').count())
   await expect(page.locator('.fin-page__head')).toContainText('합계')
   // 기간 6개월 — 주소에 남고, 새로 고침 · 뒤로 가기에 남는다
-  await page.getByRole('combobox', { name: '기간' }).selectOption('6')
-  await expect(page).toHaveURL(/range=6/)
+  await page.getByRole('combobox', { name: '기간' }).selectOption('6m')
+  await expect(page).toHaveURL(/range=6m/)
   await page.reload()
-  await expect(page.getByRole('combobox', { name: '기간' })).toHaveValue('6')
+  await expect(page.getByRole('combobox', { name: '기간' })).toHaveValue('6m')
   await expect(row).toHaveCount(1)
   await page.getByRole('combobox', { name: '구분' }).selectOption('fx')
   await expect(page).toHaveURL(/currency=fx/)
@@ -68,7 +68,7 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
   await expect(page.getByRole('combobox', { name: '구분' })).toHaveValue('all')
   // 모르는 값은 기본값
   await page.goto('/ko/finance/renewals?range=99&currency=zz')
-  await expect(page.getByRole('combobox', { name: '기간' })).toHaveValue('12')
+  await expect(page.getByRole('combobox', { name: '기간' })).toHaveValue('12m')
   await expect(page.getByRole('combobox', { name: '구분' })).toHaveValue('all')
   if (process.env.SHOT_DIR) await page.locator('main').screenshot({ path: `${process.env.SHOT_DIR}/r100-renewals-light.png` })
   // 줄을 누르면 소프트웨어 상세
