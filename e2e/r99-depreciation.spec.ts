@@ -100,7 +100,7 @@ test('내용연수 칸 · 교체 안 함 · 하드웨어 상세 — 취득가 = 
   const hw = fin.locator('tbody tr').filter({ hasText: '하드웨어 자산 감가액 · 잔존가' })
   await expect(hw.locator('td.num')).toHaveText(/^감가액\(누계\) ₩[\d,]+잔존가 ₩[\d,]+$/)
   await expect(hw.locator('.fin__itemsub')).toHaveText(/^\d+대 · 취득가 ₩[\d,]+ · 정액법$/)
-  await expect(fin.locator('.fin__note')).toContainText('전체 월 비용은 소프트웨어 월 환산과 하드웨어 월 감가상각(정액법)을 합한 금액입니다.')
+  await expect(fin.locator('.fin__note')).toContainText('전체 월간 비용은 소프트웨어 월간 비용과 하드웨어 감가상각(정액법)을 합한 금액입니다.')
   const parts = fin.getByRole('list', { name: /구성$/ }).getByRole('listitem')
   await expect(parts).toHaveCount(2)
   await expect(parts.nth(1)).toHaveText(/^하드웨어 감가상각 ₩[\d,]+ · [\d.]+%$/)

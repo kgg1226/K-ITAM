@@ -42,7 +42,7 @@ test('카드 줄 넷 — 월 환산 카드 = "이번 달에 셀 비용" 합 문�
 
   await page.goto('/ko')
   const cards = page.locator('.dash__figures')
-  await expect(cards.locator('.figure-card__label')).toHaveText(['하드웨어 자산', '소프트웨어 월 환산', '소프트웨어 연 비용', '90일 안 계약 갱신'])
+  await expect(cards.locator('.figure-card__label')).toHaveText(['하드웨어 자산', '소프트웨어 월간 비용', '소프트웨어 연 비용', '90일 안 계약 갱신'])
   await expect(page.getByRole('region', { name: '하드웨어 자산' }).locator('.figure-card__num')).toHaveText(/^\d+대$/)
 
   // 이번 달에 셀 비용 표 — 머리 다섯, 내 계약 줄, 합 문장의 수 = 월 환산 카드의 수(13-105)
@@ -54,7 +54,7 @@ test('카드 줄 넷 — 월 환산 카드 = "이번 달에 셀 비용" 합 문�
   await expect(mine).toHaveCount(1)
   await expect(mine.locator('td')).toHaveText([/~/, '₩120,000,000', '12', '₩10,000,000'])
   expect(await table.locator('tbody tr').count()).toBeLessThanOrEqual(10)
-  const month = await page.getByRole('region', { name: '소프트웨어 월 환산' }).locator('.figure-card__num').innerText()
+  const month = await page.getByRole('region', { name: '소프트웨어 월간 비용' }).locator('.figure-card__num').innerText()
   const sum = await table.locator('.month-share__sum').innerText()
   expect(sum).toMatch(/^이번 달에 걸친 계약의 \(금액 ÷ 계약 개월 수\) 합 = ₩[\d,]+$/)
   expect(won(sum)).toBe(won(month))

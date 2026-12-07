@@ -58,7 +58,7 @@ test('자산 · 계약 상세 — 정보 상자 하나, 첨부 0건은 한 줄, 
   await expect(page.locator('.card.info-box')).toHaveCount(1)
   // 합계는 요약 띠 한 줄 — 실제 지출 · 관리용 월 환산
   await expect(info.getByRole('region', { name: '이 계약의 합계' })).toContainText('실제 지출')
-  await expect(info.getByRole('region', { name: '이 계약의 합계' })).toContainText('관리용 월 환산')
+  await expect(info.getByRole('region', { name: '이 계약의 합계' })).toContainText('관리용 월간 비용')
   await expect(info.locator('.attachments')).toContainText('계약서 첨부자료 0건')
   // 변경 이력은 더하지 않는다(13-120)
   await expect(page.getByRole('complementary', { name: '변경 이력' })).toHaveCount(0)

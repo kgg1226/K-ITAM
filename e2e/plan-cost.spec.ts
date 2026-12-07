@@ -59,11 +59,11 @@ test('단가 플랜 — 요약 표의 월 환산 · 덮인 계약의 비교 줄 
   // ── 요약 표 — 단가 플랜은 2석 × ₩10,000 = ₩20,000, 단가 없는 플랜은 "계약으로 셈". 빈 기본 플랜 줄은 걷혔다 ──
   await page.goto(`/ko/software/${sw.id}`)
   const summary = page.locator('.plan-summary')
-  await expect(summary.locator('thead th')).toContainText(['월 환산'])
+  await expect(summary.locator('thead th')).toContainText(['월간 비용'])
   const row = (name: string) => summary.locator('tbody tr').filter({ hasText: name })
-  await expect(row('단가 둘').locator('td[data-label="월 환산"] b')).toHaveText('₩20,000')
-  await expect(row('단가 둘').locator('td[data-label="월 환산"] .plan-summary__cost')).toHaveText('좌석 2석 × 월 ₩10,000')
-  await expect(row('단가 없음').locator('td[data-label="월 환산"]')).toHaveText('계약으로 셈')
+  await expect(row('단가 둘').locator('td[data-label="월간 비용"] b')).toHaveText('₩20,000')
+  await expect(row('단가 둘').locator('td[data-label="월간 비용"] .plan-summary__cost')).toHaveText('좌석 2석 × ₩10,000')
+  await expect(row('단가 없음').locator('td[data-label="월간 비용"]')).toHaveText('계약으로 셈')
   await expect(summary.locator('tbody tr').filter({ hasText: '기본 플랜' })).toHaveCount(0)
   // 계약이 아직 없으니 섞인 계약 경고도 없다
   await expect(page.getByText(/단가 없는 플랜\(.*\)의 비용이 빠집니다/)).toHaveCount(0)
@@ -118,7 +118,7 @@ test('소프트웨어 등록 · 수정 칸의 기본 플랜 — 상한 · 좌석
   // ── 상세 — 플랜을 따로 두지 않아도 기본 플랜의 상한 5석 × ₩12,000 = ₩60,000 으로 센다. 기본 플랜 하나뿐이면
   //    플랜 이름 · 요약 표 · 플랜 칩은 숨기고(13-74) 요약 줄에 좌석 · 월 환산을 보인다 ──
   await page.goto(`/ko/software/${sw.id}`)
-  const monthly = page.locator('.software-detail__summary div').filter({ has: page.locator('dt', { hasText: '월 환산' }) }).locator('dd')
+  const monthly = page.locator('.software-detail__summary div').filter({ has: page.locator('dt', { hasText: '월간 비용' }) }).locator('dd')
   await expect(monthly).toHaveText('₩60,000')
   await expect(page.locator('.plan-summary')).toHaveCount(0)
   await expect(page.getByText('기본 플랜', { exact: true })).toHaveCount(0)

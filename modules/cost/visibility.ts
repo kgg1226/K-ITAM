@@ -7,7 +7,7 @@ import type { FieldSpec } from '@/core/domain/auth/visibility'
 
 export const fields = {
   amount: {
-    key: 'cost.amount', area: 'cost', label: '계약 금액 · 월 환산', group: '소프트웨어', order: 6,
+    key: 'cost.amount', area: 'cost', label: '계약 금액 · 월간 비용', group: '소프트웨어', order: 6,
     defaults: { general: false, manager: false },
   },
   purchase: {
@@ -16,7 +16,7 @@ export const fields = {
   },
   dashSoftware: {
     key: 'cost.dashSoftware', area: 'cost', label: '소프트웨어 비용', group: '대시보드', order: 1,
-    description: '대시보드 재무 개요의 갱신 예정 · 미사용 좌석 줄과 이번 달에 셀 비용 표, 카드 줄의 소프트웨어 월 환산 · 연 비용, 조직 화면의 비용 조각, 비용·계약 비교 탭의 소프트웨어 비용',
+    description: '대시보드 재무 개요의 갱신 예정 · 미사용 좌석 줄과 이번 달에 셀 비용 표, 카드 줄의 소프트웨어 월간 비용 · 연 비용, 조직 화면의 비용 조각, 비용·계약 비교 탭의 소프트웨어 비용',
     defaults: { general: false, manager: false },
   },
   dashHardware: {

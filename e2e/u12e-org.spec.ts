@@ -65,7 +65,7 @@ test('조직 화면 — "조직 추가" 로 만들면 그 조직을 고른 채 �
   // 이름을 누르면 임직원 상세로 간다
   await expect(first.getByRole('link', { name: `E2E 구성원 ${tag} 1` })).toHaveAttribute('href', /\/ko\/people\//)
   // 소프트웨어 월 환산 — cost 조각이 고른 조직 하나만 그린다(하위 포함 · 퇴사 제외 — "재직" 이라 적지 않는다, R-77 바)
-  await expect(side.getByRole('region', { name: '소프트웨어 월 환산' })).toContainText('하위 조직을 포함한 2명의 좌석 몫입니다.')
+  await expect(side.getByRole('region', { name: '소프트웨어 월간 비용' })).toContainText('하위 조직을 포함한 2명의 좌석 몫입니다.')
   // 상위 조직의 숫자는 하위 조직을 더한다(구성원 표는 바로 속한 사람만 — 비어 있다)
   await pick(page, `E2E 본부 ${tag}`)
   await expect(side.getByRole('region', { name: `E2E 본부 ${tag}` })).toContainText('2명')
