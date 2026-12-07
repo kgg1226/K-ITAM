@@ -83,11 +83,8 @@ export type AttrTemplateDto = { name: string; attrs: AttrTemplateAttrDto[] }
 
 /**
  * 속성 정의 화면의 템플릿 패널이 받는 것. `existing` 은 지금 분류에서 고를 수 없는 키 — 값이 null 이면 이 분류에 이미 있고,
- * 글자면 그 상위 분류에서 물려받았다.
- */
-/**
- * 속성 정의의 템플릿 패널. `initial` 은 패널을 열 때 보일 템플릿의 순번 — 지금 분류(없으면 상위)의 이름과 맞는 템플릿, 없으면 0
- * (03-flows 23 "패널을 열 때", 03-decisions 13-177).
+ * 글자면 그 상위 분류에서 물려받았다. `initial` 은 패널을 열 때 보일 템플릿의 순번 — 지금 분류(없으면 상위)의 이름과 맞는
+ * 템플릿, 없으면 0(03-flows 23 "패널을 열 때", 03-decisions 13-177).
  */
 export type AttrTemplatePanelDto = {
   classId: string; className: string; templates: AttrTemplateDto[]; initial: number; existing: Record<string, string | null>
