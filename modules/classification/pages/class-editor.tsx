@@ -242,7 +242,7 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete }: {
           </div>
           <div>
             <label htmlFor="class-edit-life">{ko.lifeYears}</label>
-            <input id="class-edit-life" type="number" inputMode="numeric" min={1} max={20} step={1} value={life}
+            <input id="class-edit-life" type="text" inputMode="numeric" pattern="[1-9]|1[0-9]|20" maxLength={2} value={life}
               disabled={!canManage} aria-describedby="class-edit-life-help" onChange={(e) => setLife(e.target.value)} />
             <p id="class-edit-life-help" className="class-edit__help">
               {inherited === null ? ko.lifeNone : ko.lifeInherit(inherited)}
