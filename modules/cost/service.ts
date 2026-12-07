@@ -2260,7 +2260,7 @@ export async function getFinanceOverview(ctx: Ctx, today = kstToday()): Promise<
     const hw = (period: string) => (book ? depreciationAt(book.items, period) : 0n)
     const t = monthTrend(months.map((period) => ({ period, krw: sw(period) + hw(period) })))
     out.trend = {
-      points: t.points.map((p) => ({ period: p.period, krw: p.krw.toString(), pct: p.pct })), monthPct: t.monthPct, firstPct: t.firstPct,
+      points: t.points.map((p) => ({ period: p.period, krw: p.krw.toString(), pct: p.pct })), monthPct: t.monthPct,
       parts: { software: showSoftware ? sw(thisMonth).toString() : null, hardware: book ? hw(thisMonth).toString() : null },
     }
   }

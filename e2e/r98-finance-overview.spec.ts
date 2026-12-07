@@ -42,6 +42,8 @@ test('재무 개요 — 추이 12개월 · 갱신 예정 · 미사용 좌석 결
   await expect(fin.locator('.fin__months li')).toHaveCount(12)
   await expect(fin.locator('.fin__months li').first()).toContainText('기준')
   await expect(fin.locator('.fin__head')).toContainText('전월 대비')
+  // 머리 줄의 비교는 전월 대비 하나뿐(03-decisions 13-200, 리뷰 R-113)
+  expect(((await fin.locator('.fin__head').innerText()).match(/대비/g) ?? []).length).toBe(1)
   const renewRow = fin.locator('tbody tr').filter({ hasText: '소프트웨어 라이선스 갱신 예정 금액' })
   await expect(renewRow.locator('.fin__itemsub')).toHaveText(/^앞으로 12개월 · \d+건$/)
   await expect(renewRow.locator('td.num')).toHaveText(/^₩[\d,]+$/)

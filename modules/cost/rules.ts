@@ -883,20 +883,18 @@ export function changePct(prev: bigint, cur: bigint): number | null {
 }
 
 /**
- * 전체 월 비용 추이(리뷰 R-98) — 달마다 금액과 앞 달 대비 %(첫 달은 `null` — 화면 "기준"). 머리 줄의 전월 대비는 마지막 점의 %,
- * 첫 달 대비는 첫 점과 마지막 점을 견준 %. 달이 비어 있으면 둘 다 `null`.
+ * 전체 월 비용 추이(리뷰 R-98) — 달마다 금액과 앞 달 대비 %(첫 달은 `null` — 화면 "기준"). 머리 줄의 전월 대비는 마지막 점의 %.
+ * 첫 달 대비는 두지 않는다(03-decisions 13-200, 리뷰 R-113). 점이 하나뿐이면 `null`.
  */
 export function monthTrend(points: readonly { period: string; krw: bigint }[]): {
   points: { period: string; krw: bigint; pct: number | null }[]
   monthPct: number | null
-  firstPct: number | null
 } {
   const out = points.map((p, i) => ({ ...p, pct: i === 0 ? null : changePct(points[i - 1]!.krw, p.krw) }))
   const last = out[out.length - 1]
   return {
     points: out,
     monthPct: last && out.length > 1 ? last.pct : null,
-    firstPct: last && out.length > 1 ? changePct(out[0]!.krw, last.krw) : null,
   }
 }
 
