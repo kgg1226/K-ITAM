@@ -15,7 +15,7 @@ import {
 import { dayIndex, dayOf, dayToDate, kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
-import type { SearchHit } from '@/core/slots'
+import { runCreateHooks, type SearchHit } from '@/core/slots'
 import { fileStore } from '@/core/infra/file-store'
 import { errFields, log } from '@/core/infra/log'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
@@ -35,7 +35,7 @@ import type {
   AssetDetailDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
 } from './dto'
 import {
-  actionsFor, assetFilterOf, assetQueryOf, assetSentenceRows, daysUntil, disposeMismatch, leaveAssetsOf, topGroups, type AssetQuery,
+  actionsFor, assetFilterOf, assetQueryOf, assetSentenceRows, daysUntil, disposeMismatch, leaveAssetsOf, topGroups, yearWindow, type AssetQuery,
   type AssetQueryChoices, type AssetQueryFilter,
 } from './rules'
 import { pageRange, sizeParam } from '@/core/domain/page-range'
@@ -90,6 +90,8 @@ function requireRegister(ctx: Ctx) {
 
 /** 날짜 필터의 뜻. month = 이번 달 안에 만료, past = 이미 지남. */
 export type DateWindow = 'month' | 'past'
+/** 내용연수 만료 거르기 — 위 둘에 "올해" · "내년"(한국 시간 달력 해, 03-decisions 13-199 ①) */
+export type EolWindow = DateWindow | 'thisYear' | 'nextYear'
 
 export type AssetFilter = {
   classId?: string
@@ -99,7 +101,7 @@ export type AssetFilter = {
   orgId?: string
   auditUnchecked?: boolean
   warranty?: DateWindow
-  eol?: DateWindow
+  eol?: EolWindow
   q?: string
   /**
    * 맡은 사람이 퇴사해 **관리 책임자 재지정이 필요한** 자산만(02-data-model `asset.managerId` — 퇴사해도 비우지 않는다).
@@ -146,9 +148,13 @@ function monthRange(): { start: Date; end: Date } {
   return { start: new Date(Date.UTC(y, m - 1, 1)), end: new Date(Date.UTC(y, m, 0)) }
 }
 
-function dateFilter(w: DateWindow | undefined): Prisma.DateTimeNullableFilter | undefined {
+function dateFilter(w: EolWindow | undefined): Prisma.DateTimeNullableFilter | undefined {
   if (!w) return undefined
   if (w === 'past') return { lt: dayToDate(kstToday()) }
+  if (w === 'thisYear' || w === 'nextYear') {
+    const { from, to } = yearWindow(w, kstToday())
+    return { gte: dayToDate(from), lte: dayToDate(to) }
+  }
   const { start, end } = monthRange()
   return { gte: start, lte: end }
 }
@@ -612,6 +618,11 @@ export type AssetInput = {
    * **최고 관리자만** 실을 수 있다 — 다른 사람이 실으면 지정 api 와 같은 404 다. 사유는 수정에서만 받는다(등록은 "자산 등록").
    */
   manager?: { personId: string; reason?: string | null }
+  /**
+   * 등록에서만 — 등록 칸 안의 위 층 조각(`asset.new`)이 실은 값(`{ <모듈 id>: 값 }`, 예: cost 의 취득일 — 03-decisions 13-198 · 리뷰 R-112).
+   * **열어 보지 않고** core 의 갈고리(`runCreateHooks('asset', …)`)로 같은 트랜잭션에서 넘긴다
+   */
+  extra?: unknown
 }
 
 /** 등록 칸에서 지정했을 때 `permission_change` 에 남는 사유(03-flows 21 — 공용 계정 만들기와 같은 모양) */
@@ -685,6 +696,8 @@ export async function registerAsset(ctx: Ctx, input: AssetInput): Promise<{ id: 
       before: null, after: created,
       actorId: ctx.userId, source: 'ui',
     })
+    // 위 층 모듈이 같은 트랜잭션에서 잇는다(등록 칸의 취득일 → 개별 취득일, 04-architecture `onCreate`). 하나라도 막히면 자산도 만들어지지 않는다
+    await runCreateHooks('asset', tx, ctx, created.id, input.extra)
     if (!input.manager) return { id: created.id, transfer: null }
     const row = await managerRowIn(tx, created.id)
     await requestManagerIn(tx, ctx, row, input.manager.personId, REASON_REGISTER)

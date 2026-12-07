@@ -1,0 +1,110 @@
+// 자산 등록 칸의 취득일 · 하드웨어 상세에서 자산 목록으로 가는 길(01-structure R-112 완료 조건, 03-decisions 13-198 · 13-199).
+// DB 를 쓰는 테스트다. 테스트는 층 검사의 예외라 밑자료를 prisma 와 다른 모듈의 service 로 직접 만든다.
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { prisma } from '@/core/infra/db'
+import { cleanDb as clean } from '@/tests/db/clean'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { Forbidden, Invalid } from '@/core/domain/errors'
+import { panelsOf } from '@/core/slots'
+import { kstToday } from '@/core/domain/day'
+import { createClass } from '@/modules/classification/service'
+import { listAssetPage, registerAsset } from '@/modules/lifecycle/service'
+import { getHardwareFinance } from '../service'
+import { ASSET_MANAGER, OLD_ADMIN, asCtx, withVisibility } from '@/tests/ctx'
+
+/** 옛 관리자 — `cost` 삭제(수정 포함)라 구매 정보 칸이 보인다 */
+const admin: Ctx = asCtx('u-acq', OLD_ADMIN)
+/** 자산 담당자 기본값 — 자산은 등록하지만 `cost` 는 조회뿐이라 구매 정보 칸이 없다 */
+const assetOnly: Ctx = asCtx('u-acq-asset', ASSET_MANAGER)
+
+beforeEach(clean)
+afterAll(async () => { await clean(); await prisma.$disconnect() })
+
+const blank = {
+  serial: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
+} as const
+
+describe('자산 등록 칸의 취득일(13-198) — 구매 정보와 같은 판정 · 등록과 한 트랜잭션', () => {
+  it('적으면 그 자산의 개별 취득일로 저장하고, 구매 정보 변경 이력이 등록 이력과 함께 남는다', async () => {
+    const nb = await createClass(admin, { parentId: null, name: '노트북', code: 'NBA', usefulLifeYears: 4 })
+    const { id } = await registerAsset(admin, {
+      ...blank, name: '취득일 노트북', classId: nb.id, eolUntil: '2030-03-10', extra: { cost: { purchasedAt: '2026-03-10' } },
+    })
+    const row = await prisma.asset.findUniqueOrThrow({ where: { id } })
+    expect(row.purchasedAt?.toISOString().slice(0, 10)).toBe('2026-03-10')
+    expect(row.purchasePrice).toBeNull()
+    const events = await prisma.assetEvent.findMany({ where: { assetId: id }, orderBy: { seq: 'asc' }, select: { type: true } })
+    expect(events.map((e) => e.type)).toEqual(['REGISTER', 'FIELD_CHANGE'])
+  })
+
+  it('비운 날 · 칸이 없는 등록(갈고리에 값이 없음)은 취득일을 쓰지 않는다', async () => {
+    const a = await registerAsset(admin, { ...blank, name: '빈 칸', classId: null, extra: { cost: { purchasedAt: '' } } })
+    const b = await registerAsset(assetOnly, { ...blank, name: '칸 없음', classId: null })
+    for (const { id } of [a, b]) {
+      expect((await prisma.asset.findUniqueOrThrow({ where: { id } })).purchasedAt).toBeNull()
+      expect(await prisma.assetEvent.count({ where: { assetId: id, type: 'FIELD_CHANGE' } })).toBe(0)
+    }
+  })
+
+  it('구매 정보 쓰기가 막히면 자산도 남지 않는다(한 트랜잭션)', async () => {
+    await expect(registerAsset(admin, { ...blank, name: '없는 날', classId: null, extra: { cost: { purchasedAt: '2026-02-30' } } }))
+      .rejects.toBeInstanceOf(Invalid)
+    await expect(registerAsset(admin, { ...blank, name: '틀린 모양', classId: null, extra: { cost: '2026-03-10' } }))
+      .rejects.toBeInstanceOf(Invalid)
+    expect(await prisma.asset.count()).toBe(0)
+    expect(await prisma.assetEvent.count()).toBe(0)
+  })
+
+  it('칸이 없는 사람이 값을 실어 보내면 권한 없음(바깥 답은 404 — 07-permissions) — 자산도 만들어지지 않는다', async () => {
+    await expect(registerAsset(assetOnly, { ...blank, name: '몰래', classId: null, extra: { cost: { purchasedAt: '2026-03-10' } } }))
+      .rejects.toBeInstanceOf(Forbidden)
+    // 공개 설정으로 구매가가 보여도 `cost` 수정 권한이 없으면 같다
+    const opened = withVisibility(assetOnly, { 'cost.purchase': { general: true, manager: true } })
+    await expect(registerAsset(opened, { ...blank, name: '몰래 2', classId: null, extra: { cost: { purchasedAt: '2026-03-10' } } }))
+      .rejects.toBeInstanceOf(Forbidden)
+    expect(await prisma.asset.count()).toBe(0)
+  })
+
+  it('등록 칸의 조각은 같은 판정일 때만 그려진다', () => {
+    expect(panelsOf(admin, 'asset.new').map((p) => p.order)).toEqual([10])
+    expect(panelsOf(assetOnly, 'asset.new')).toHaveLength(0)
+  })
+})
+
+describe('하드웨어 상세에서 가는 길(13-199)', () => {
+  it('셈에서 빠짐 펼침 줄 수 = 표 아래 숫자, 줄마다 빠진 것 · 대분류를 고르면 그 안에서만', async () => {
+    const nb = await createClass(admin, { parentId: null, name: '노트북', code: 'NBB', usefulLifeYears: 4 })
+    const mon = await createClass(admin, { parentId: null, name: '모니터', code: 'MOB' })
+    await registerAsset(admin, { ...blank, name: '셈에 듦', classId: nb.id, extra: { cost: { purchasedAt: '2026-01-05' } } })
+      .then(({ id }) => prisma.asset.update({ where: { id }, data: { purchasePrice: 1_200_000n } }))
+    await registerAsset(admin, { ...blank, name: '나 구매가 없음', classId: nb.id, extra: { cost: { purchasedAt: '2026-01-05' } } })
+    await registerAsset(admin, { ...blank, name: '가 모두 없음', classId: mon.id })
+    const d = await getHardwareFinance(admin, null, '2026-11-30')
+    expect(d.excludedRows).toHaveLength(d.excluded)
+    expect(d.excludedRows.map((r) => [r.name, r.missing])).toEqual([
+      ['가 모두 없음', ['price', 'day', 'life']],
+      ['나 구매가 없음', ['price']],
+    ])
+    const one = await getHardwareFinance(admin, nb.id, '2026-11-30')
+    expect(one.excludedRows.map((r) => r.name)).toEqual(['나 구매가 없음'])
+    expect(one.excluded).toBe(1)
+  })
+
+  it('내용연수 만료 "올해" · "내년" 거르기 — 한국 시간 달력 해, 분류와 함께', async () => {
+    const nb = await createClass(admin, { parentId: null, name: '노트북', code: 'NBC', usefulLifeYears: 4 })
+    const y = Number(kstToday().slice(0, 4))
+    const at = async (name: string, eolUntil: string, classId: string | null = nb.id) =>
+      registerAsset(admin, { ...blank, name, classId, eolUntil })
+    await at('올해 첫날', `${y}-01-01`)
+    await at('올해 끝날', `${y}-12-31`)
+    await at('작년 끝날', `${y - 1}-12-31`)
+    await at('내년 첫날', `${y + 1}-01-01`)
+    await at('내년 끝날', `${y + 1}-12-31`)
+    await at('분류 밖 올해', `${y}-06-01`, null)
+    const names = async (eol: 'thisYear' | 'nextYear', classIds?: string[]) =>
+      (await listAssetPage(admin, { eol, ...(classIds ? { classIds } : {}) })).rows.map((r) => r.name).sort()
+    expect(await names('thisYear', [nb.id])).toEqual(['올해 끝날', '올해 첫날'])
+    expect(await names('thisYear')).toEqual(['분류 밖 올해', '올해 끝날', '올해 첫날'])
+    expect(await names('nextYear', [nb.id])).toEqual(['내년 끝날', '내년 첫날'])
+  })
+})

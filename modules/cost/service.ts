@@ -11,8 +11,8 @@ import { RENEW_SOON_DAYS, dayOf, dayToDate, daysBetween, isRealDay, kstToday } f
 import { termOf } from '@/core/domain/contract-term'
 import { amount, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
-import { changePurchase } from '@/core/app/asset/purchase'
-import { unitOfWork } from '@/core/infra/prisma/asset-repo'
+import { changePurchase, changePurchaseIn } from '@/core/app/asset/purchase'
+import { reposIn, unitOfWork } from '@/core/infra/prisma/asset-repo'
 import { getAssetPurchase, listAssetLabels, listCostAssets, listDepreciationAssets } from '@/modules/lifecycle/reads'
 import { getLeaveAccounts, getSoftware, listPlanBriefs, listPlanCostBasis, listSeatFacts, listSoftwareNames, type PlanCostBasisDto } from '@/modules/account/reads'
 import { fromMinor, planMonthlyCost } from '@/core/domain/plan-cost'
@@ -39,7 +39,7 @@ import {
   byIdleNow, changePct, idleStreak, needsCleanup, periodsBetween, recordedMonths, renewalMonths,
 } from './rules'
 import { ko } from './locales/ko'
-import { fields } from './visibility'
+import { canWritePurchase, fields } from './visibility'
 
 /**
  * 계약 · 결제 · 월 환산 · 갱신 — "비용 · 계약" 메뉴와 계약 화면의 읽기. `cost` 조회 권한이다(05-questions X-1).
@@ -2343,7 +2343,7 @@ const HARDWARE_BARS = 3
  * 감가상각 장부 — 모든 자산(폐기 · 분실 확정 포함)의 구매가(7-3, 연동한 일회성 계약 → 개별 입력) · 취득일 · 내용연수(자산 `eolUntil` →
  * 분류 연수, 물려받은 값). 자산은 `lifecycle.reads`, 분류는 `classification.reads` 로만 읽는다(층 규칙).
  */
-async function hardwareBookOf(ctx: Ctx): Promise<{ items: HardwareBookItem[]; lives: Map<string, ClassLifeDto> }> {
+async function hardwareBookOf(ctx: Ctx): Promise<{ items: HardwareBookItem[]; lives: Map<string, ClassLifeDto>; names: Map<string, string> }> {
   const [assets, lives, purchases, rentals] = await Promise.all([
     listDepreciationAssets(ctx),
     listClassLives(ctx),
@@ -2356,7 +2356,7 @@ async function hardwareBookOf(ctx: Ctx): Promise<{ items: HardwareBookItem[]; li
     purchases,
   )
   const items = hardwareBook(assets, prices, leasedAssets(rentals), (id) => (id ? byId.get(id)?.years ?? null : null))
-  return { items, lives: byId }
+  return { items, lives: byId, names: new Map(assets.map((a) => [a.id, a.name])) }
 }
 
 /** 대분류 — 분류가 없거나 끊긴 자산은 "분류 없음" 한 묶음 */
@@ -2447,7 +2447,7 @@ export async function getHardwareFinance(ctx: Ctx, category: string | null, toda
     if (!l) return ''
     return picked ? l.path.slice(1).join(' › ') || l.path[0]! : l.path[0]!
   }
-  const { groups, excluded } = bookTotals(book.items, thisMonth, keyOf)
+  const { groups, excludedItems } = bookTotals(book.items, thisMonth, keyOf)
   const repl = replacementEstimate(book.items, thisYear, keyOf)
   const keys = new Set<string>([...groups.keys(), ...repl.keys()])
   // 줄 안의 말단 분류 — 자산 목록 거르기 · 내용연수
@@ -2497,7 +2497,11 @@ export async function getHardwareFinance(ctx: Ctx, category: string | null, toda
       ? { thisYearCount: ty.count, nextYearCount: ny.count, ...(showAmount ? { thisYearKrw: money(ty.krw), nextYearKrw: money(ny.krw) } : {}) }
       : null,
     loss: { count: loss.count, ...(showAmount ? { krw: money(loss.krw) } : {}) },
-    excluded: [...excluded.values()].reduce((s, n) => s + n, 0),
+    // 펼침 줄은 숫자를 센 같은 함수의 결과다 — 줄 수 = 숫자(13-199 ②)
+    excluded: excludedItems.length,
+    excludedRows: excludedItems
+      .map((b) => ({ id: b.id, name: book.names.get(b.id) ?? '', missing: b.missing }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'ko') || a.id.localeCompare(b.id)),
   }
 }
 
@@ -2659,8 +2663,35 @@ export async function getAssetPurchaseInfo(ctx: Ctx, assetId: string): Promise<A
     day: p?.day ?? null,
     contracts: p?.source === 'CONTRACT' ? p.contracts.map((c) => ({ id: c.id, name: names.get(c.id) ?? '', assets: c.assets })) : [],
     manual: p?.source === 'CONTRACT' ? null : { price: a.purchasePrice, day: a.purchasedAt },
-    canEdit: canManageCost(ctx) && p?.source !== 'CONTRACT',
+    canEdit: canWritePurchase(ctx, a.managerId) && p?.source !== 'CONTRACT',
   }
+}
+
+/**
+ * 자산 등록 칸의 "취득일" 을 그 자산의 개별 취득일로 쓴다(03-decisions 13-198 · 리뷰 R-112, 04-architecture `onCreate.asset`). **자산을 만든 같은
+ * 트랜잭션**에서 부른다 — 쓰기는 core 창구(`changePurchaseIn`)라 구매 정보 변경 이력도 같은 경계다. 하나라도 막히면 자산도 만들어지지 않는다.
+ *
+ * `extra` 는 등록 칸이 열어 보지 않고 넘긴 `extra.cost` 값 — `{ purchasedAt: 'YYYY-MM-DD' | '' }`. 칸이 없는 사람(구매 정보와 같은 판정이 아님)이
+ * 값을 보내면 403 이다 — 칸을 숨긴 것만으로 막지 않는다(절대 규칙 7). 비운 날은 아무것도 쓰지 않는다.
+ */
+export async function recordNewAssetPurchaseTx(tx: Prisma.TransactionClient, ctx: Ctx, assetId: string, extra: unknown): Promise<void> {
+  if (extra === undefined) return
+  if (!canWritePurchase(ctx, null)) throw new Forbidden()
+  const day = purchasedAtOf(extra)
+  if (day === null) return
+  const repos = reposIn(tx)
+  const a = await repos.asset.findById(assetId)
+  if (!a) throw new NotFound(assetId)
+  await changePurchaseIn(repos, { assetId, version: a.version, actorId: ctx.userId, purchasePrice: a.purchasePrice, purchasedAt: day })
+}
+
+/** `extra.cost` 의 취득일 — 모양이 틀리거나 없는 날이면 `Invalid`, 비우면 null */
+function purchasedAtOf(extra: unknown): string | null {
+  if (typeof extra !== 'object' || extra === null || Array.isArray(extra)) throw new Invalid('취득일의 모양이 맞지 않습니다.')
+  const v = (extra as { purchasedAt?: unknown }).purchasedAt
+  if (v === undefined || v === null || v === '') return null
+  if (typeof v !== 'string' || !isRealDay(v)) throw new Invalid('취득일은 YYYY-MM-DD 로 적으십시오.')
+  return v
 }
 
 export type PurchaseWrite = { assetId: string; version: number; purchasePrice: string | null; purchasedAt: string | null }
@@ -2672,7 +2703,7 @@ export type PurchaseWrite = { assetId: string; version: number; purchasePrice: s
 export async function updateAssetPurchase(ctx: Ctx, input: PurchaseWrite): Promise<void> {
   const a = await getAssetPurchase(ctx, input.assetId)
   if (!canSeeField(ctx, fields.purchase, { managerId: a.managerId })) throw new NotFound()
-  if (!canManageCost(ctx)) throw new Forbidden()
+  if (!canWritePurchase(ctx, a.managerId)) throw new Forbidden()
   const price = input.purchasePrice?.trim() || null
   if (price !== null && (!/^\d+$/.test(price) || Number(price) > MAX_MONEY)) {
     throw new Invalid('구매가는 0 이상의 원 단위 정수로 적으십시오.')

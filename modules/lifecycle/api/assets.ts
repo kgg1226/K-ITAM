@@ -30,7 +30,8 @@ const AssetQuery = z.object({
   // 관리 책임자 재지정 필요 — 맡은 사람이 퇴사한 자산(단계 U-5b)
   managerLeft: z.enum(['1']).transform(() => true).optional(),
   warranty: z.enum(['month', 'past']).optional(),
-  eol: z.enum(['month', 'past']).optional(),
+  // 내용연수 만료는 "올해" · "내년" 도(한국 시간 달력 해, 03-decisions 13-199 ①)
+  eol: z.enum(['month', 'past', 'thisYear', 'nextYear']).optional(),
   q: z.string().trim().min(1).max(120).optional(),
 })
 
@@ -44,9 +45,12 @@ export const GET = handler(async (req: Request) => {
   return Response.json(await listAssets(ctx, AssetQuery.parse(raw)))
 })
 
+// 등록만 — 등록 칸 안의 위 층 조각(`asset.new`)이 실은 값(`{ <모듈 id>: 값 }`, 예: cost 의 취득일). 열어 보지 않고 core 의 갈고리로 넘긴다(13-198)
+const AssetCreate = AssetInput.extend({ extra: z.record(z.string().max(40), z.unknown()).optional() })
+
 export const POST = handler(async (req: Request) => {
   const ctx = await requireCtx()
-  return Response.json(await registerAsset(ctx, AssetInput.parse(await req.json())), { status: 201 })
+  return Response.json(await registerAsset(ctx, AssetCreate.parse(await req.json())), { status: 201 })
 })
 
 export { AssetInput }

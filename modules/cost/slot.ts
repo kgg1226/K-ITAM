@@ -1,6 +1,6 @@
 import type { Slot } from '@/core/slots'
 import { canSeeCost, canSeeField } from '@/core/domain/auth/policy'
-import { fields } from './visibility'
+import { canWritePurchase, fields } from './visibility'
 
 // 층 2 — 아래 원장(lifecycle·account)을 읽어 판단한다.
 // 소프트웨어 현황 화면은 좌석과 비용을 함께 보여주는 조합 화면이므로 이 모듈이 소유한다.
@@ -26,11 +26,15 @@ export const slot: Slot = {
     // 이번 달에 셀 비용 표 · 외화 문구 — 카드를 옮긴 뒤에도 대시보드에 남는다(03-flows 13 "대시보드의 비용")
     { place: 'dashboard.main', order: 20, can: (ctx) => canSeeField(ctx, fields.dashSoftware), load: () => import('./pages/dash-month') },
     { place: 'asset.detail', order: 10, load: () => import('./pages/asset-purchase') },
+    // 자산 등록 칸의 "취득일"(03-decisions 13-198 · 리뷰 R-112) — 자산 상세 "구매 정보" 의 입력 칸과 같은 판정일 때만. 새 자산은 관리 책임자가 없다
+    { place: 'asset.new', order: 10, can: (ctx) => canWritePurchase(ctx, null), load: () => import('./pages/asset-new-acquired') },
     { place: 'org.summary', order: 10, can: (ctx) => canSeeField(ctx, fields.dashSoftware), load: () => import('./pages/org-costs') },
     // 퇴사 정리 상자의 해제할 계정(03-decisions 13-179 · 리뷰 R-94) — 회수할 자산(lifecycle, 10)과 맡은 것(account, 20) 사이. 줄마다 월 비용을
     // 붙이려고 금액을 가진 이 모듈이 그린다. 줄은 누구에게나(account 의 판정 그대로), 금액만 `cost.amount` 가 보일 때 — 조각 안에서 가린다
     { place: 'person.leave', order: 15, load: () => import('./pages/leave-accounts') },
   ],
+  // 자산을 만든 같은 트랜잭션에서 등록 칸의 취득일을 개별 취득일로 쓴다(04-architecture `onCreate`, 03-decisions 13-198). service 를 정적으로 들이지 않는다
+  onCreate: { asset: async () => (await import('./hooks')).onAssetCreate },
   navs: [
     // 소프트웨어 현황은 전사 공개다 — 비용 열만 빠진다(07-permissions).
     { label: '소프트웨어', href: '/software', order: 20, icon: 'software' },

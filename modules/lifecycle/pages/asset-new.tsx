@@ -2,7 +2,8 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { canAssignManager, canRegisterAsset } from '@/core/domain/auth/policy'
 import { notFound } from 'next/navigation'
 import { PageHead } from '@/core/ui/page-head'
-import { listLeafClasses } from '@/modules/classification/reads'
+import { listClassLives, listLeafClasses } from '@/modules/classification/reads'
+import { Panels } from '@/core/ui/panels'
 import { ko } from '../locales/ko'
 import { listAssetManagerCandidates } from '../service'
 import { AssetForm } from './asset-form'
@@ -13,20 +14,26 @@ export default async function AssetNewPage(props: { params: Promise<{ locale: st
   if (!canRegisterAsset(ctx)) notFound()
   const { locale } = await props.params
   // 관리 책임자 고르기는 최고 관리자에게만(03-flows 21 "자산 등록 · 수정 칸에서 지정할 때", 리뷰 R-53)
-  const [classes, managerCandidates] = await Promise.all([
+  // 분류 내용연수(상위에서 물려받은 값) — 취득일과 함께 내용연수 만료를 미리 채운다(13-198). 취득일 칸이 없는 사람은 채움이 없다
+  const [classes, lives, managerCandidates] = await Promise.all([
     listLeafClasses(ctx),
+    listClassLives(ctx),
     canAssignManager(ctx) ? listAssetManagerCandidates(ctx) : Promise.resolve(null),
   ])
+  const years = new Map(lives.map((l) => [l.id, l.years]))
 
   return (
     <section className="asset-page">
       <PageHead title={ko.assetNewTitle} desc={ko.formHelp} />
       <AssetForm
         locale={locale}
-        classes={classes.map((c) => ({ id: c.id, name: c.name, code: c.code }))}
+        classes={classes.map((c) => ({ id: c.id, name: c.name, code: c.code, lifeYears: years.get(c.id) ?? null }))}
         defs={[]}
         managerCandidates={managerCandidates}
-      />
+      >
+        {/* 등록 칸 안의 조각 — cost 의 "취득일"(구매 정보와 같은 판정일 때만, 03-decisions 13-198 · 리뷰 R-112) */}
+        <Panels ctx={ctx} place="asset.new" locale={locale} />
+      </AssetForm>
     </section>
   )
 }

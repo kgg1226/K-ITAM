@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ACTION_FROM } from '@/core/domain/asset/rules'
-import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, isHeld, leaveAssetsOf, topGroups } from './rules'
+import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow } from './rules'
+import { kstToday } from '@/core/domain/day'
 
 // 한국 시각으로 11월 5일 오후 6시. UTC 로 세면 아직 11월 5일 오전이다.
 const today = new Date('2026-11-05T09:00:00Z')
@@ -201,5 +202,39 @@ describe('자산 목록 주소의 거르기 — 자산 목록 화면과 내보�
     expect(assetQueryOf(assetFilterOf({ status: 'IN_STOCK', statusOp: 'and', managerId: ID, auditUnchecked: '1' }, choices)))
       .toEqual({ status: ['IN_STOCK'], statusOp: ['and'], managerId: [ID], auditUnchecked: ['1'] })
     expect(assetQueryOf(assetFilterOf({ statusOp: 'and', holderId: 'p9' }, choices))).toEqual({})
+  })
+})
+
+describe('내용연수 만료 "올해" · "내년"(03-decisions 13-199 ①) — 한국 시간 달력 해', () => {
+  it('12/31 은 그해, 1/1 은 새해 — 한국 시각으로 센 오늘을 쓴다', () => {
+    expect(yearWindow('thisYear', '2026-12-31')).toEqual({ from: '2026-01-01', to: '2026-12-31' })
+    expect(yearWindow('nextYear', '2026-12-31')).toEqual({ from: '2027-01-01', to: '2027-12-31' })
+    expect(yearWindow('thisYear', '2027-01-01')).toEqual({ from: '2027-01-01', to: '2027-12-31' })
+    // UTC 로는 아직 12/31 15:00 이지만 한국은 1/1 00:00 — 새해다
+    expect(yearWindow('thisYear', kstToday(new Date('2026-12-31T15:00:00.000Z')))).toEqual({ from: '2027-01-01', to: '2027-12-31' })
+    expect(yearWindow('thisYear', kstToday(new Date('2026-12-31T14:59:59.000Z')))).toEqual({ from: '2026-01-01', to: '2026-12-31' })
+  })
+
+  it('주소 값 — 내용연수 만료에만 받고, 무상 수리 만료는 받지 않는다 · 결과 문장은 "올해" · "내년"', () => {
+    const choices = { classes: [], people: [], orgs: [], canRegister: false }
+    expect(assetFilterOf({ eol: 'thisYear' }, choices).filter.eol).toBe('thisYear')
+    expect(assetFilterOf({ eol: 'nextYear' }, choices).filter.eol).toBe('nextYear')
+    expect(assetFilterOf({ warranty: 'thisYear' }, choices).filter.warranty).toBeUndefined()
+    expect(assetQueryOf(assetFilterOf({ eol: 'nextYear' }, choices))).toEqual({ eol: ['nextYear'] })
+    const rows = assetSentenceRows(assetFilterOf({ eol: 'thisYear' }, choices), choices, null)
+    expect(rows.find((r) => r.labels.includes('올해'))?.subject).toBe('내용연수 만료가')
+  })
+})
+
+describe('자산 등록 칸의 내용연수 만료 미리 채움(03-decisions 13-198)', () => {
+  it('분류 · 취득일이 모두 있으면 취득일 + 분류 연수', () => {
+    expect(eolPrefill({ acquiredOn: '2026-03-10', years: 4, touched: false })).toBe('2030-03-10')
+  })
+  it('사람이 고친 뒤에는 다시 채우지 않는다', () => {
+    expect(eolPrefill({ acquiredOn: '2026-03-10', years: 4, touched: true })).toBeNull()
+  })
+  it('취득일이 없거나(칸이 없는 사람 포함) 분류 연수가 없으면 채우지 않는다', () => {
+    expect(eolPrefill({ acquiredOn: '', years: 4, touched: false })).toBeNull()
+    expect(eolPrefill({ acquiredOn: '2026-03-10', years: null, touched: false })).toBeNull()
   })
 })

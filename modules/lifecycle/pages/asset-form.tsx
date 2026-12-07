@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { DuplicateAssetDto } from '@/core/domain/errors'
@@ -10,13 +10,16 @@ import { ko } from '../locales/ko'
 import { managerText } from '@/core/locales/ko'
 import { personOptionLabel } from '@/core/domain/person-sub'
 import { DateInput } from '@/core/ui/date-input'
+import { AcquiredOnBridge } from '@/core/ui/asset-new-bridge'
+import { eolPrefill } from '../rules'
 import { assetHref, assetListHref } from '@/core/ui/links'
 
-type ClassOpt = { id: string; name: string; code: string }
+/** `lifeYears` — 분류 내용연수(상위에서 물려받은 값, 등록에서만). 취득일과 함께 내용연수 만료를 미리 채운다(13-198) */
+type ClassOpt = { id: string; name: string; code: string; lifeYears?: number | null }
 
 /** 등록과 수정이 같은 폼을 쓴다. 입력칸 구성이 분류에 달려 있어 한 곳에 둔다. */
 export function AssetForm({
-  locale, classes, asset, defs, managerCandidates = null,
+  locale, classes, asset, defs, managerCandidates = null, children,
 }: {
   locale: string
   classes: ClassOpt[]
@@ -28,6 +31,11 @@ export function AssetForm({
    * 고르기 칸을 그리지 않는다. 서버도 최고 관리자가 아니면 그 값을 거절한다 — 칸을 숨긴 것만으로 막지 않는다.
    */
   managerCandidates?: ManagerCandidateDto[] | null
+  /**
+   * 등록 칸 안의 위 층 조각(core 의 자리 `asset.new` — cost 의 "취득일", 03-decisions 13-198 · 리뷰 R-112). 이 화면은 조각을 모르고,
+   * 조각이 폼에 실은 `extra.<모듈 id>` 값만 함께 보낸다. 적은 취득일은 `AcquiredOnBridge` 로 받아 내용연수 만료를 미리 채운다
+   */
+  children?: ReactNode
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -59,10 +67,24 @@ export function AssetForm({
     warrantyUntil: asset?.warrantyUntil ?? '',
     eolUntil: asset?.eolUntil ?? '',
   })
+  // 내용연수 만료 미리 채움(13-198) — 분류 · 취득일이 모두 있으면 취득일 + 분류 연수. 사람이 칸을 고친 뒤에는 다시 채우지 않는다.
+  // 취득일 칸이 없는 사람(조각이 그려지지 않음)은 취득일이 오지 않아 채우지 않는다
+  const [acquiredOn, setAcquiredOn] = useState('')
+  const [eolTouched, setEolTouched] = useState(false)
+  // 채운 횟수 — 날짜 칸을 새로 그려 글자를 채운 값으로 맞춘다(DateInput 의 "밖에서 채우기")
+  const [eolFills, setEolFills] = useState(0)
+  function prefill(nextClassId: string, nextAcquiredOn: string) {
+    const years = classes.find((c) => c.id === nextClassId)?.lifeYears ?? null
+    const v = eolPrefill({ acquiredOn: nextAcquiredOn, years, touched: eolTouched })
+    if (v === null || v === f.eolUntil) return
+    setF((prev) => ({ ...prev, eolUntil: v }))
+    setEolFills((n) => n + 1)
+  }
 
   /** 분류를 고르면 그 분류의 입력칸을 가져온다 — docs/screens.md. */
   async function pickClass(next: string) {
     setClassId(next)
+    if (!asset) prefill(next, acquiredOn)
     if (!next) { setAttrDefs([]); return }
     const res = await fetch(`/api/classification/attr-defs?classId=${next}`)
     setAttrDefs(res.ok ? await res.json() : [])
@@ -87,6 +109,7 @@ export function AssetForm({
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true); setError(''); setDup(null)
+    const extra = asset ? undefined : extrasOf(e.currentTarget as HTMLFormElement)
     const body = {
       name: f.name,
       serial: f.serial.trim() || null,
@@ -99,6 +122,7 @@ export function AssetForm({
       warrantyUntil: f.warrantyUntil || null,
       eolUntil: f.eolUntil || null,
       ...(managerId ? { manager: { personId: managerId, ...(asset ? { reason: managerReason } : {}) } } : {}),
+      ...(extra ? { extra } : {}),
       ...(asset
         ? {
             version: asset.version,
@@ -186,13 +210,19 @@ export function AssetForm({
           <input id="osEdition" value={f.osEdition} maxLength={60} placeholder="home / pro"
             onChange={(e) => setF({ ...f, osEdition: e.target.value })} />
         </div>
+        {!asset && children && (
+          // 등록 칸 안의 조각 — 취득일(cost). 날짜 칸 차례(취득일 → 무상 수리 만료 → 내용연수 만료)에 둔다
+          <AcquiredOnBridge.Provider value={(iso) => { setAcquiredOn(iso); prefill(classId, iso) }}>
+            {children}
+          </AcquiredOnBridge.Provider>
+        )}
         <div>
           <label htmlFor="warranty">{ko.fieldWarranty}</label>
           <DateInput id="warranty" value={f.warrantyUntil} onChange={(v) => setF({ ...f, warrantyUntil: v })} />
         </div>
         <div>
           <label htmlFor="eol">{ko.fieldEol}</label>
-          <DateInput id="eol" value={f.eolUntil} onChange={(v) => setF({ ...f, eolUntil: v })} />
+          <DateInput key={eolFills} id="eol" value={f.eolUntil} onChange={(v) => { setEolTouched(true); setF({ ...f, eolUntil: v }) }} />
         </div>
         {asset && (
           <div>
@@ -294,4 +324,17 @@ export function AssetForm({
       </div>
     </form>
   )
+}
+
+/**
+ * 폼 안의 `extra.<모듈 id>` 이름 칸을 모은다 — 위 층 모듈의 조각(`asset.new`)이 적은 값을 실어 둔 숨은 칸이다(03-decisions 13-198).
+ * 값은 JSON 문자열이고 이 화면은 뜻을 모른다. 읽을 수 없는 값은 그대로 보내 서버의 갈고리가 막게 한다(직무 추가 칸과 같다)
+ */
+function extrasOf(form: HTMLFormElement): Record<string, unknown> | undefined {
+  const out: Record<string, unknown> = {}
+  for (const [name, value] of new FormData(form)) {
+    if (!name.startsWith('extra.') || typeof value !== 'string') continue
+    try { out[name.slice('extra.'.length)] = JSON.parse(value) } catch { out[name.slice('extra.'.length)] = value }
+  }
+  return Object.keys(out).length > 0 ? out : undefined
 }

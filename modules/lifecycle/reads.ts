@@ -588,6 +588,8 @@ export type DepreciationAssetDto = {
   noReplace: boolean
   disposedOn: string | null
   lostOn: string | null
+  /** 자산 이름 — 하드웨어 상세 "셈에서 빠짐" 펼침 줄(03-decisions 13-199 ②) */
+  name: string
 }
 
 /**
@@ -598,7 +600,7 @@ export async function listDepreciationAssets(ctx: Ctx): Promise<DepreciationAsse
   requireRead(ctx)
   const rows = await prisma.asset.findMany({
     select: {
-      id: true, classId: true, eolUntil: true, purchasePrice: true, purchasedAt: true, noReplace: true,
+      id: true, name: true, classId: true, eolUntil: true, purchasePrice: true, purchasedAt: true, noReplace: true,
       opStatus: true, incidentStatus: true, updatedAt: true,
     },
   })
@@ -613,7 +615,7 @@ export async function listDepreciationAssets(ctx: Ctx): Promise<DepreciationAsse
   for (const e of events) last.set(`${e.assetId}:${e.type}`, e.occurredAt)
   const on = (id: string, type: string, fallback: Date) => kstDayOf(last.get(`${id}:${type}`) ?? fallback)
   return rows.map((r) => ({
-    id: r.id, classId: r.classId, eolUntil: dayOf(r.eolUntil),
+    id: r.id, name: r.name, classId: r.classId, eolUntil: dayOf(r.eolUntil),
     purchasePrice: r.purchasePrice === null ? null : r.purchasePrice.toString(), purchasedAt: dayOf(r.purchasedAt),
     noReplace: r.noReplace,
     disposedOn: r.opStatus === 'DISPOSED' ? on(r.id, 'DISPOSE', r.updatedAt) : null,

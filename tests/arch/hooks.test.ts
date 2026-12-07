@@ -50,7 +50,7 @@ const withHooks = readdirSync(modulesDir).filter((m) => existsSync(join(modulesD
 describe('갈고리는 받은 tx 로만 쓴다 — 만드는 쪽의 트랜잭션 밖으로 새지 않는다(03-decisions 13-93)', () => {
   it('갈고리를 건 모듈은 hooks.ts 를 두고, 걸 수 있는 표는 core 의 목록 안이다', () => {
     const hooked = slots.filter((s) => s.onCreate && Object.keys(s.onCreate).length > 0)
-    expect(hooked.map((s) => s.id), '지금은 account 하나(직무 기본 라이선스)').toEqual(['account'])
+    expect(hooked.map((s) => s.id), '지금은 둘 — account(직무 기본 라이선스) · cost(자산 등록 칸의 취득일, 13-198)').toEqual(['account', 'cost'])
     for (const s of hooked) {
       expect(withHooks, `${s.id} 는 onCreate 를 걸었는데 hooks.ts 가 없다`).toContain(s.id)
       for (const t of Object.keys(s.onCreate!)) expect(CREATE_TABLES as readonly string[]).toContain(t)

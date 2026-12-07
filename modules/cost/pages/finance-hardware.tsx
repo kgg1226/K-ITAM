@@ -6,7 +6,8 @@ import { orNotFound } from '@/core/http/page-guard'
 import { won } from '@/core/domain/money-view'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { PageHead } from '@/core/ui/page-head'
-import { assetListHref, dashboardHref } from '@/core/ui/links'
+import { assetHref, assetListHref, dashboardHref } from '@/core/ui/links'
+import { ExcludedList } from './excluded-list'
 import { getHardwareFinance } from '../service'
 import type { HardwareFinanceDto, ReplacementCellDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -69,7 +70,13 @@ export default async function FinanceHardwarePage(props: {
           <Table d={d} locale={locale} />
         </>
       )}
-      {d.excluded > 0 && <p className="fin-page__note">{h.excluded(d.excluded)}</p>}
+      {/* 셈에서 빠짐 — 누르면 그 자리에서 펼친다(13-199 ②). 줄은 숫자를 센 함수가 같이 만든다 — 자산 목록에 거르기를 더하지 않는다 */}
+      {d.excluded > 0 && (
+        <ExcludedList
+          button={h.excludedButton(d.excluded)} why={h.excludedWhy}
+          rows={d.excludedRows.map((r) => ({ id: r.id, name: r.name, missing: r.missing.map((m) => h.missing[m]).join(' · '), href: assetHref(locale, r.id) }))}
+        />
+      )}
 
       <div className="fin-page__boxes">
         {h.boxes.map((b) => (
@@ -182,7 +189,8 @@ function Table({ d, locale }: { d: HardwareFinanceDto; locale: string }) {
           {d.rows.map((r) => (
             <tr key={r.key}>
               <th scope="row" data-label={c.category}>
-                {r.classIds.length > 0 ? <Link href={assetListHref(locale, { classId: r.classIds })}>{r.label}</Link> : r.label}
+                {/* 분류 + 내용연수 만료 "올해"(13-199 ①) */}
+                {r.classIds.length > 0 ? <Link href={assetListHref(locale, { classId: r.classIds, eol: 'thisYear' })}>{r.label}</Link> : r.label}
               </th>
               <td className="num" data-label={c.years}>{r.years === null ? h.none : h.years(r.years)}</td>
               <td className="num" data-label={c.count}>{h.count(r.count)}</td>
@@ -190,7 +198,14 @@ function Table({ d, locale }: { d: HardwareFinanceDto; locale: string }) {
               <td className="num" data-label={c.accumulated}>{money(r.accumulatedKrw)}</td>
               <td className="num" data-label={c.residual}>{money(r.residualKrw)}</td>
               {d.replacement && <td className="num" data-label={c.thisYear}>{cellText(r.thisYear)}</td>}
-              {d.replacement && <td className="num" data-label={c.nextYear}>{cellText(r.nextYear)}</td>}
+              {d.replacement && (
+                <td className="num" data-label={c.nextYear}>
+                  {/* 내년 칸 금액 — 분류 + 내용연수 만료 "내년"(13-199 ①). 내년에 끝나는 자산이 없으면 글만 */}
+                  {r.classIds.length > 0 && (r.nextYear?.count ?? 0) > 0
+                    ? <Link href={assetListHref(locale, { classId: r.classIds, eol: 'nextYear' })}>{cellText(r.nextYear)}</Link>
+                    : cellText(r.nextYear)}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

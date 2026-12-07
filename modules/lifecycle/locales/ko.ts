@@ -41,8 +41,8 @@ export const ko = {
     gone: '필터를 걸 속성이 없습니다 — 지워졌거나 주소가 틀렸습니다. 그래서 목록이 비어 있습니다.',
     hidden: '상세 정보(분류별 속성)를 볼 수 없어 이 필터를 쓸 수 없습니다. 그래서 목록이 비어 있습니다.',
   } as Record<'gone' | 'hidden', string>,
-  windowMonth: '이번 달',
-  windowPast: '지남',
+  // 날짜 거르기의 값 — 무상 수리 만료는 앞 둘, 내용연수 만료는 넷("올해" · "내년" — 한국 시간 달력 해, 03-decisions 13-199 ①)
+  window: { month: '이번 달', past: '지남', thisYear: '올해', nextYear: '내년' },
   // 1년 넘게 지난 끝나는 날 — 날수 대신 쓴다(`daysLeftText`)
   warrantyEnded: '무상 수리 끝남',
   eolEnded: '내용연수 끝남',
