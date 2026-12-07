@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   assetNoTail, attrScopeIds, childLevel, cleanOptions, countByValue, countValued, diffAttrDefs, emptyLiveRows, isEmptyAttrValue,
-  isValidCode, isValidKey, mergeAttrDefs, planClassMove, removedOptionInUse, requiredBlockGroups, reservedAttrError,
+  isValidCode, isValidKey, matchTemplate, mergeAttrDefs, planClassMove, removedOptionInUse, requiredBlockGroups, reservedAttrError,
   subtreeOf, validateAttrValues, type ClassLink,
 } from './rules'
 import type { AttrDefDto } from './dto'
 import { ko } from './locales/ko'
+import { ATTR_TEMPLATES } from './templates'
 
 const def = (o: Partial<AttrDefDto>): AttrDefDto => ({
   id: 'd', classId: 'c', version: 0, key: 'k', label: '라벨', type: 'text',
@@ -312,5 +313,34 @@ describe('속성 정의 수정 — 적용 범위 · 판정', () => {
     expect(removedOptionInUse(['개발', '디자인', '시험'], ['디자인', '개발'], use)).toBeNull()
     expect(removedOptionInUse(['개발', '디자인', '시험'], ['디자인'], use)).toEqual({ value: '개발', count: { total: 2, disposed: 1 } })
     expect(removedOptionInUse(['개발'], ['개발팀'], use)?.value).toBe('개발')
+  })
+})
+
+describe('템플릿 패널이 처음 보일 템플릿(03-flows 23 "패널을 열 때", R-92)', () => {
+  const name = (className: string, ancestors: string[] = []) => matchTemplate(className, ancestors, ATTR_TEMPLATES)?.name
+  it('분류 이름이 템플릿 이름의 낱말과 같으면 그 템플릿', () => {
+    expect(name('노트북')).toBe('노트북 · 데스크톱')
+    expect(name('데스크톱')).toBe('노트북 · 데스크톱')
+    expect(name('모니터')).toBe('모니터')
+    expect(name('네트워크')).toBe('서버 · 네트워크')
+    expect(name('도메인')).toBe('도메인')
+  })
+  it('맞는 것이 없으면 가까운 상위부터 올라가며 찾는다', () => {
+    expect(name('맥북', ['노트북'])).toBe('노트북 · 데스크톱')
+    expect(name('맥북 프로', ['맥북', '노트북', '하드웨어'])).toBe('노트북 · 데스크톱')
+    // 가까운 상위가 먼저 — 더 위의 "문서" 보다 "모니터"
+    expect(name('27인치', ['모니터', '문서'])).toBe('모니터')
+  })
+  it('끝까지 없으면 첫 템플릿', () => {
+    expect(name('가구')).toBe(ATTR_TEMPLATES[0]!.name)
+    expect(name('의자', ['가구', '비품'])).toBe(ATTR_TEMPLATES[0]!.name)
+  })
+  it('낱말 전체가 같아야 한다 — 일부만 겹치면 맞지 않는다 · 앞뒤 빈칸은 뗀다', () => {
+    expect(name('노트')).toBe(ATTR_TEMPLATES[0]!.name)
+    expect(name('노트북 거치대')).toBe(ATTR_TEMPLATES[0]!.name)
+    expect(name(' 노트북 ')).toBe('노트북 · 데스크톱')
+  })
+  it('템플릿이 없으면 null', () => {
+    expect(matchTemplate('노트북', [], [])).toBeNull()
   })
 })

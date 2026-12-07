@@ -17,7 +17,7 @@ import type {
 import { ATTR_TEMPLATES } from './templates'
 import {
   ATTR_TYPES, attrScopeIds, childLevel, cleanOptions, countByValue, countValued, diffAttrDefs, emptyLiveRows, isEmptyAttrValue,
-  isValidCode, isValidKey, mergeAttrDefs, planClassMove, removedOptionInUse, requiredBlockGroups, reservedAttrError,
+  isValidCode, isValidKey, matchTemplate, mergeAttrDefs, planClassMove, removedOptionInUse, requiredBlockGroups, reservedAttrError,
 } from './rules'
 import { ko } from './locales/ko'
 
@@ -519,9 +519,14 @@ async function existingKeys(tx: Prisma.TransactionClient, classId: string): Prom
 export async function getAttrTemplatePanel(ctx: Ctx, classId: string): Promise<AttrTemplatePanelDto> {
   requireManage(ctx)
   const { chain, existing } = await existingKeys(prisma, classId)
+  const className = chain.at(-1)!.name
+  // chain 은 맨 위부터 — 가까운 상위부터 견주도록 뒤집는다
+  const ancestors = chain.slice(0, -1).map((c) => c.name).reverse()
+  const first = matchTemplate(className, ancestors, ATTR_TEMPLATES)
   return {
-    classId, className: chain.at(-1)!.name,
+    classId, className,
     templates: ATTR_TEMPLATES.map((t) => ({ name: t.name, attrs: t.attrs.map((a) => ({ ...a, options: a.options ? [...a.options] : null })) })),
+    initial: first ? ATTR_TEMPLATES.indexOf(first) : 0,
     existing,
   }
 }

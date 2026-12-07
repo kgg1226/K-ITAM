@@ -18,20 +18,23 @@ function formatOf(a: AttrTemplateAttrDto): string {
 export function AttrTemplatePanel({ panel, empty }: { panel: AttrTemplatePanelDto; empty: boolean }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
-  const [index, setIndex] = useState(0)
+  const [index, setIndex] = useState(panel.initial)
   /** 그 템플릿에서 고를 수 있는 키 — 이 분류나 상위에 같은 키가 없는 줄. */
   const freeOf = (i: number) => panel.templates[i]!.attrs.filter((a) => !(a.key in panel.existing)).map((a) => a.key)
   const tpl = panel.templates[index]!
   const free = freeOf(index)
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(freeOf(0)))
+  const [picked, setPicked] = useState<Set<string>>(() => new Set())
   // 추가한 뒤 새로 고친 목록에서 이미 있게 된 키는 고른 것에서 뺀다
   const chosen = free.filter((k) => picked.has(k))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  /** 템플릿을 열거나 바꾸면 고를 수 있는 줄을 모두 고른 채로 시작한다(시안). */
+  /**
+   * 템플릿을 열거나 바꾸면 **아무 항목도 고르지 않은 채** 시작한다(03-flows 23 "패널을 열 때", 03-decisions 13-177 — 예전에는 모두 고른
+   * 채로 열어 한 번 누르면 맞지 않는 속성까지 붙었다). 0개면 추가 단추가 잠긴다. "전체 선택" 은 그대로 둔다.
+   */
   function show(i: number) {
-    setIndex(i); setPicked(new Set(freeOf(i))); setError('')
+    setIndex(i); setPicked(new Set()); setError('')
   }
 
   useEffect(() => {
@@ -68,7 +71,7 @@ export function AttrTemplatePanel({ panel, empty }: { panel: AttrTemplatePanelDt
 
   return (
     <>
-      <button type="button" className="btn" aria-expanded={open} aria-controls="attr-tpl" onClick={() => { if (!open) show(index); setOpen(!open) }}>
+      <button type="button" className="btn" aria-expanded={open} aria-controls="attr-tpl" onClick={() => { if (!open) show(panel.initial); setOpen(!open) }}>
         {empty ? ko.attrTplOpenEmpty : ko.attrTplOpen}
       </button>
       {open && (
@@ -92,25 +95,28 @@ export function AttrTemplatePanel({ panel, empty }: { panel: AttrTemplatePanelDt
               <span className="form-help">{ko.attrTplCount(tpl.attrs.length, free.length)}</span>
               <button type="button" className="attr-tpl__all" disabled={free.length === 0} onClick={() => setPicked(new Set(free))}>{ko.attrTplAll}</button>
             </div>
-            <ul className="attr-tpl__rows">
-              {tpl.attrs.map((a) => {
-                const taken = a.key in panel.existing
-                const from = panel.existing[a.key]
-                return (
-                  <li key={a.key} className={taken ? 'attr-tpl__row dis' : 'attr-tpl__row'}>
-                    <input
-                      type="checkbox" id={`tpl-${a.key}`} disabled={taken}
-                      checked={!taken && picked.has(a.key)} onChange={() => toggle(a.key)}
-                    />
-                    <label htmlFor={`tpl-${a.key}`}>
-                      <span>{a.label} <span className="attr-tpl__key">{a.key}</span></span>
-                      <span className="form-help">{formatOf(a)}</span>
-                    </label>
-                    {taken ? <span className="tag">{from === null ? ko.attrTplExists : ko.attrTplInherited(from ?? '')}</span> : <span />}
-                  </li>
-                )
-              })}
-            </ul>
+            <fieldset className="attr-tpl__set">
+              <legend className="sr-only">{ko.attrTplRows(tpl.name)}</legend>
+              <ul className="attr-tpl__rows">
+                {tpl.attrs.map((a) => {
+                  const taken = a.key in panel.existing
+                  const from = panel.existing[a.key]
+                  return (
+                    <li key={a.key} className={taken ? 'attr-tpl__row dis' : 'attr-tpl__row'}>
+                      <input
+                        type="checkbox" id={`tpl-${a.key}`} disabled={taken}
+                        checked={!taken && picked.has(a.key)} onChange={() => toggle(a.key)}
+                      />
+                      <label htmlFor={`tpl-${a.key}`}>
+                        <span>{a.label} <span className="attr-tpl__key">{a.key}</span></span>
+                        <span className="form-help">{formatOf(a)}</span>
+                      </label>
+                      {taken ? <span className="tag">{from === null ? ko.attrTplExists : ko.attrTplInherited(from ?? '')}</span> : <span />}
+                    </li>
+                  )
+                })}
+              </ul>
+            </fieldset>
             <p className="form-help">{ko.attrTplNote}</p>
             {error && <p className="attr-def__error" role="alert">{error}</p>}
           </div>

@@ -60,6 +60,17 @@ describe('기본 속성 템플릿 (03-flows 23)', () => {
     expect(free).toEqual(['cpu', 'disk_enc', 'mac_address', 'purchase_vendor'])
   })
 
+  it('패널은 지금 분류에 맞는 템플릿으로 열린다 — 이름 · 상위 이름 · 없으면 첫 템플릿(13-177 · R-92)', async () => {
+    const { hw, nb } = await laptop()
+    const mac = await createClass(admin, { parentId: nb.id, name: '맥북', code: 'MB' })
+    const at = async (id: string) => { const p = await getAttrTemplatePanel(admin, id); return p.templates[p.initial]!.name }
+    expect(await at(nb.id)).toBe(TPL)
+    // 하위 분류 "맥북" 은 맞는 템플릿이 없어 상위 "노트북" 으로 올라가 찾는다
+    expect(await at(mac.id)).toBe(TPL)
+    // "하드웨어" 는 맞는 것이 없고 상위도 없다 — 첫 템플릿
+    expect(await at(hw.id)).toBe('문서')
+  })
+
   it('고른 4개를 추가하면 속성 4칸과 변경 이력 4줄이 한 번에 생긴다 — 템플릿 순서로 마지막 뒤에, after 에 템플릿 이름', async () => {
     const { nb } = await laptop()
     const r = await createAttrDefsFromTemplate(admin, { classId: nb.id, template: TPL, keys: ['purchase_vendor', 'cpu', 'mac_address', 'disk_enc'] })
