@@ -7,7 +7,7 @@ import { showDate } from '@/core/ui/date'
 import { MoreMenu, type MoreItem } from '@/core/ui/more-menu'
 import { SeatTag } from '@/core/ui/seat-tag'
 import { CHIP_NO_PLAN, CHIP_SHARED, type PlanDto } from '@/modules/account/reads'
-import type { PlanRenewalDto } from '../dto'
+import type { IdlePlanSeatsDto, PlanRenewalDto } from '../dto'
 import { ko } from '../locales/ko'
 
 /**
@@ -20,9 +20,19 @@ import { ko } from '../locales/ko'
  *   계약은 `cost` 조회(`renewals` 가 `null` 이 아닐 때). 숨긴 칸은 열째 빠진다.
  * - 좌석당 월 단가 = 단가 ÷ 단가 기준(`core/domain/plan-price.ts` — 플랜 칸의 "월로 환산" 과 같은 함수). R-38 까지 참고값이다.
  *   **"월 환산" 칸**(플랜 단가로 센 이번 달 비용 — 05-questions R37-1, 리뷰 R-38)은 `costs` 가 있을 때만. "월 비용" 은 쓰지 않는 말이다(06-glossary).
+ * - 빈 좌석이 있는 단가 플랜은 **좌석 칸 아래 한 줄**(03-decisions 13-182 · 13-184, 리뷰 R-97) — 월 결제 · 계약 없음 "축소 가능 · 매월 ₩x"(경고색),
+ *   연 결제 "다음 갱신 시 축소 권고(날짜) · 연 ₩x"(안내색). 색만으로 가르지 않는다 — 글이 다르다. `costs` 에 `idle` 이 있을 때만(`cost.amount`).
  * - 좁으면(표 너비 34rem 아래) 줄마다 카드로 쌓는다 — 머리 줄을 숨기고 칸마다 `data-label` 을 이름으로 붙인다
  *   (Modern Web Guidance "responsive-table"). 가로로 밀지 않으므로 ⋯ 메뉴가 잘리지 않는다.
  */
+/** 빈 좌석 줄(13-182 · 13-184) — 월 결제는 경고색, 연 결제는 안내색. 환율이 없으면 금액 자리에 "환율 없음" */
+function IdleLine({ idle }: { idle: IdlePlanSeatsDto }) {
+  const money = idle.krw === null ? ko.noFx : won(idle.krw)
+  return idle.cycle === 'ANNUAL'
+    ? <small className="plan-summary__idle plan-summary__idle--annual">{ko.idleAnnual(idle.seats, showDate(idle.renewOn), money)}</small>
+    : <small className="plan-summary__idle plan-summary__idle--monthly">{ko.idleMonthly(idle.seats, money)}</small>
+}
+
 /** 플랜 줄 끝 ⋯ 단추의 id — 그 메뉴가 연 칸(플랜 수정 · 삭제)이 닫히면 초점이 이 단추로 돌아온다(`side-panel.tsx`) */
 export const planMoreId = (planId: string) => `plan-more-${planId}`
 
@@ -42,7 +52,7 @@ export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref
    * 플랜 단가로 센 이번 달 비용(03-flows 13, 리뷰 R-38) — `cost.amount` 가 없으면 `null`(월 환산 칸을 그리지 않는다).
    * 단가 플랜만 들어 있다 — 없는 플랜은 "계약으로 셈"
    */
-  costs?: Record<string, { seats?: number; unitMonthly?: string; currency: string; krw: string | null }> | null
+  costs?: Record<string, { seats?: number; unitMonthly?: string; currency: string; krw: string | null; idle?: IdlePlanSeatsDto }> | null
   /** 단가 플랜과 함께 소프트웨어 전체 계약에 덮인 단가 없는 플랜(13-122) — 표 아래 경고 */
   unpricedCovered?: readonly string[]
 }) {
@@ -107,6 +117,7 @@ export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref
                         )}
                       </span>
                     ) : '—'}
+                    {costs?.[p.id]?.idle && <IdleLine idle={costs[p.id]!.idle!} />}
                   </td>
                 )}
                 {showPrice && (

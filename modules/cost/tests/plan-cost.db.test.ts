@@ -270,9 +270,11 @@ describe('공개 범위 — 플랜 단가 줄도 플랜 이름 · 셀 좌석 · 
     for (const who of await people(1)) await seat(s, p, who)
 
     const mine = await getSoftwarePlanCosts(viewer, s, [{ id: p, name: null }], TODAY)
-    expect(mine.plans[p]).toEqual({ currency: 'KRW', krw: '20000' })
+    // 상한 2 · 1명 — 빈 좌석 1석 줄(리뷰 R-97)은 좌석이 보이면 함께 온다
+    const idle = { seats: 1, cycle: 'MONTHLY', renewOn: null, krw: '10000' }
+    expect(mine.plans[p]).toEqual({ currency: 'KRW', krw: '20000', idle })
     const full = await getSoftwarePlanCosts(admin, s, [{ id: p, name: 'Pro' }], TODAY)
-    expect(full.plans[p]).toEqual({ seats: 2, unitMonthly: '10000', currency: 'KRW', krw: '20000' })
+    expect(full.plans[p]).toEqual({ seats: 2, unitMonthly: '10000', currency: 'KRW', krw: '20000', idle })
 
     const row = (await getSoftwareCard(viewer, TODAY)).thisMonth!.rows.find((r) => r.kind === 'PLAN')!
     expect(row).toMatchObject({ label: '숨김', shareKrw: '20000', note: null })
