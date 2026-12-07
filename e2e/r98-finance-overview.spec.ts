@@ -45,7 +45,16 @@ test('재무 개요 — 추이 12개월 · 갱신 예정 · 미사용 좌석 결
   const renewRow = fin.locator('tbody tr').filter({ hasText: '소프트웨어 라이선스 갱신 예정 금액' })
   await expect(renewRow.locator('.fin__itemsub')).toHaveText(/^앞으로 12개월 · \d+건$/)
   await expect(renewRow.locator('td.num')).toHaveText(/^₩[\d,]+$/)
+  // 막대의 작은 칸은 이름이 잘린다 — 칸마다 이름 · 금액을 범례 글로 적는다(색만으로 가르지 않는다, 리뷰 143)
+  const segs = renewRow.locator('.fin__bar .fin__seg')
+  const legend = renewRow.getByRole('list', { name: '소프트웨어 라이선스 갱신 예정 금액' }).getByRole('listitem')
+  await expect(legend).toHaveCount(await segs.count())
+  for (const text of await legend.allInnerTexts()) expect(text).toMatch(/\S[\s\S]*\s₩[\d,]+$/)
   const idleRow = fin.locator('tbody tr').filter({ hasText: '소프트웨어 미사용 좌석 비용' })
+  // 사용 · 미사용 두 칸은 글이 잘리지 않는다(리뷰 143)
+  for (const seg of await idleRow.locator('.fin__seg').all()) {
+    expect(await seg.evaluate((el) => el.scrollWidth <= el.clientWidth), await seg.innerText()).toBe(true)
+  }
   await expect(idleRow.locator('.fin__itemsub')).toHaveText(/^누계 · 플랜 \d+개$/)
   // 결제 주기 나눔(13-182) — 계약 없는 단가 플랜은 월 결제 줄에 "이름 n석 · 매월 ₩x"
   await expect(idleRow.locator('.fin__cut--monthly')).toHaveText('축소 가능(월 결제)')

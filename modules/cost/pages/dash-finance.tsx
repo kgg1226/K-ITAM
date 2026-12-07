@@ -1,18 +1,15 @@
 import type { PanelProps } from '@/core/slots'
-import { won } from '@/core/domain/money-view'
+import { changeText, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
 import { getFinanceOverview } from '../service'
 import type { FinanceOverviewDto } from '../dto'
 import { ko } from '../locales/ko'
 
 const f = ko.fin
-/** 증감률 숫자 — 소수 첫째 자리, 천 단위 쉼표(+12,737.7%) */
-const PCT = new Intl.NumberFormat('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
-/** 증감률 글 — 부호를 늘 붙인다(색만으로 가르지 않는다). 견줄 수 없으면 "—" */
+/** 증감률 글 — 부호를 늘 붙인다(색만으로 가르지 않는다, 표기는 money-view). 견줄 수 없으면 "—" */
 function pctText(p: number | null): string {
-  if (p === null) return f.none
-  return `${p > 0 ? '+' : ''}${PCT.format(p)}%`
+  return p === null ? f.none : changeText(p)
 }
 
 function Pct({ p }: { p: number | null }) {
@@ -117,7 +114,12 @@ function Item({ title, sub }: { title: string; sub: string }) {
   )
 }
 
-/** 막대 칸의 몫(천분율) — 0 이어도 글자가 보이게 1 */
+/** 막대 칸 · 범례 표식의 색 — 금액 순 1 ~ 4, "그 외" 는 회색 */
+function segClass(rest: boolean, i: number): string {
+  return rest ? 'fin__seg--rest' : `fin__seg--${i + 1}`
+}
+
+/** 막대 칸의 몫(천분율) — 0 이어도 칸이 보이게 1 */
 function share(krw: string, total: bigint): number {
   return Number((BigInt(krw) * BigInt(1000)) / total) || 1
 }
@@ -132,14 +134,25 @@ function RenewLine({ r }: { r: NonNullable<FinanceOverviewDto['renewals']> }) {
         {r.count === 0 ? <span className="fin__empty">{f.renewNone}</span> : (
           <>
             {r.bars && total > 0n && (
-              <ul className="fin__bar" aria-label={f.renewTitle}>
-                {r.bars.map((b, i) => (
-                  <li key={b.label} className={b.rest ? 'fin__seg fin__seg--rest' : `fin__seg fin__seg--${i + 1}`}
-                    style={{ flexGrow: share(b.krw, total) }}>
-                    {b.label} {won(b.krw)}
-                  </li>
-                ))}
-              </ul>
+              <>
+                {/* 막대는 몫만 보인다 — 작은 칸은 이름이 잘리므로 이름 · 금액은 아래 범례 글에 적는다(색만으로 가르지 않는다,
+                    screens "재무 상세" 머리 · 리뷰 143). 숫자는 범례에만 둔다(rulebook 04-ui "같은 숫자를 두 번 적지 않는다") */}
+                <div className="fin__bar" aria-hidden="true">
+                  {r.bars.map((b, i) => (
+                    <span key={b.label} className={`fin__seg ${segClass(b.rest, i)}`} style={{ flexGrow: share(b.krw, total) }}>
+                      {b.label}
+                    </span>
+                  ))}
+                </div>
+                <ul className="fin__legend" aria-label={f.renewTitle}>
+                  {r.bars.map((b, i) => (
+                    <li key={b.label}>
+                      <span className={`fin__swatch ${segClass(b.rest, i)}`} aria-hidden="true" />
+                      <span className="fin__legend-name">{b.label}</span> {won(b.krw)}
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
             {r.next && (
               <span className="fin__foot">
@@ -164,7 +177,8 @@ function IdleLine({ x }: { x: NonNullable<FinanceOverviewDto['idle']> }) {
       <td data-label={f.cols.parts}>
         {x.idleSeats === 0 ? <span className="fin__empty">{f.idleNone}</span> : (
           <>
-            <ul className="fin__bar" aria-label={f.idleTitle}>
+            {/* 칸이 둘뿐이라 글이 잘리지 않게 글 폭보다 좁아지지 않는다(리뷰 143) */}
+            <ul className="fin__bar fin__bar--fit" aria-label={f.idleTitle}>
               <li className="fin__seg fin__seg--used" style={{ flexGrow: x.usedSeats || 0 }}>{f.idleUsed(x.usedSeats)}</li>
               <li className="fin__seg fin__seg--idle" style={{ flexGrow: x.idleSeats }}>{f.idleIdle(x.idleSeats)}</li>
             </ul>

@@ -65,3 +65,12 @@ export function rate(v: string): string {
 export function countText(n: number): string {
   return n.toLocaleString('ko-KR')
 }
+
+/**
+ * 증감률 — 재무 개요의 전월 대비처럼 소수 첫째 자리 · 천 단위 쉼표, **늘어난 값은 `+` 를 붙인다**(색만으로 가르지 않는다,
+ * 리뷰 R-98 · 리뷰 143). `+12,737.7%` · `-0.1%` · `0.0%`. 견줄 수 없는 값(`null`)은 부르는 쪽이 "—" 로 적는다.
+ */
+export function changeText(p: number): string {
+  const text = p.toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+  return `${p > 0 ? '+' : ''}${text}%`
+}
