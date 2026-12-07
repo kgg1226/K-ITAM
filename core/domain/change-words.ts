@@ -321,6 +321,8 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   note: '메모',
   notifyChannels: 'Slack 발송 종류',
   noticeMutedAt: '안내 끈 시각',
+  // 자산의 교체 안 함 · 분류의 내용연수(02-data-model, 리뷰 R-99)
+  noReplace: '교체 안 함',
   openedAt: '연 시각',
   openedBy: '연 사람',
   options: '선택지',
@@ -378,6 +380,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   updatedCount: '편집 건수',
   uploadedAt: '올린 시각',
   uploadedBy: '올린 사람',
+  usefulLifeYears: '내용연수(년)',
   userId: '로그인 계정',
   userIds: '로그인 계정',
   vendor: '공급사',

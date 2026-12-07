@@ -17,7 +17,7 @@ const base: Asset = {
   holderId: 'p1', cia: { c: 1, i: 1, a: 1 }, ciaSource: 'INHERITED', inheritedFrom: null,
   warrantyUntil: null, eolUntil: null,
   model: null, osProduct: null, osRelease: null, osEdition: null,
-  purchasePrice: null, purchasedAt: null,
+  purchasePrice: null, purchasedAt: null, noReplace: false,
 }
 const STATUSES: OpStatus[] = ['IN_STOCK', 'IN_USE', 'WIPE_REQUIRED', 'REPAIR', 'DISPOSED']
 const INCIDENTS: IncidentStatus[] = ['NONE', 'SUSPECT_LOST', 'INVESTIGATING', 'LOST']

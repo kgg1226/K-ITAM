@@ -11,6 +11,7 @@ const UpdateInput = AssetInput.extend({
   version: z.number().int().min(0),
   assetNo: z.string().max(120).optional(),
   reissueAssetNo: z.boolean().optional(),
+  noReplace: z.boolean().optional(),
 })
 
 type Params = { params: Promise<{ id: string }> }

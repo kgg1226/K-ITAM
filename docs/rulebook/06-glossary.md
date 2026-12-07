@@ -512,6 +512,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `note` | 메모 |
 | `notifyChannels` | Slack 발송 종류 |
 | `noticeMutedAt` | 안내 끈 시각 |
+| `noReplace` | 교체 안 함 |
 | `openedAt` | 연 시각 |
 | `openedBy` | 연 사람 |
 | `options` | 선택지 |
@@ -568,6 +569,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `updatedCount` | 편집 건수 |
 | `uploadedAt` | 올린 시각 |
 | `uploadedBy` | 올린 사람 |
+| `usefulLifeYears` | 내용연수(년) |
 | `userId` | 로그인 계정 |
 | `userIds` | 로그인 계정 |
 | `vendor` | 공급사 |

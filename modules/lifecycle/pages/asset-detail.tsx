@@ -21,6 +21,7 @@ import { ko } from '../locales/ko'
 import { AssetActions } from './asset-actions'
 import { AttachmentPanel } from './attachment-panel'
 import { EndDateRow, EndDay } from './end-date-row'
+import { NoReplaceCheck } from './no-replace-check'
 import { assetEditHref, assetHref, assetListHref, classHref, personHref } from '@/core/ui/links'
 
 /** 오른쪽 이력에 처음 보일 건수(03-decisions 13-37). 더 있으면 "전체 보기" 로 같은 화면에서 펼친다 */
@@ -174,6 +175,7 @@ export default async function AssetDetailPage(props: {
                 </EndDateRow>
               </div>
             </dl>
+            <NoReplaceCheck assetId={a.id} version={a.version} checked={a.noReplace} canEdit={canWrite && a.opStatus !== 'DISPOSED'} />
           </div>
 
           {a.attrs && a.attrDefs.length > 0 && (

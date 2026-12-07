@@ -85,6 +85,9 @@ export const ko = {
   endDatesTitle: '끝나는 날',
   endWarrantyHelp: '제조사 무상 A/S 가 끝나는 날',
   endEolHelp: '회계상 쓰는 기간이 끝나는 날',
+  // 교체 안 함(screens "다른 화면에 더하는 칸", 03-decisions 13-187 · 리뷰 R-99)
+  noReplace: '교체 안 함',
+  noReplaceHelp: '내용연수가 끝나도 다시 사지 않습니다 — 교체 예상가에서 뺍니다',
   // 등록 · 수정 칸의 관리 책임자 고르기(03-flows 21 "자산 등록 · 수정 칸에서 지정할 때", 03-decisions 13-98 · 리뷰 R-53)
   formManagerLater: '나중에 지정',
   formManagerKeep: '바꾸지 않음',

@@ -94,10 +94,10 @@ export function monthlyDepreciation(a: DepreciationAsset, period: string): bigin
  * 그달 말의 감가액(누계) · 잔존가(5). 취득가 = 감가액 + 잔존가. 처분한 달부터는 `null` — 합계에 넣지 않는다.
  * 취득 전 달이면 감가액 0 · 잔존가 = 취득가(아직 없는 자산이지만 셈은 이렇게 둔다 — 부르는 쪽이 고른다).
  */
-export function bookValueAt(a: DepreciationAsset, period: string): { depreciated: bigint; residual: bigint } | null {
+export function residualAt(a: DepreciationAsset, period: string): { accumulatedDepreciation: bigint; residualValue: bigint } | null {
   if (gone(a, period)) return null
-  const depreciated = depreciatedThrough(a, period)
-  return { depreciated, residual: a.cost - depreciated }
+  const accumulatedDepreciation = depreciatedThrough(a, period)
+  return { accumulatedDepreciation, residualValue: a.cost - accumulatedDepreciation }
 }
 
 /**

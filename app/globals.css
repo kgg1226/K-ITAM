@@ -3075,6 +3075,9 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .end-dates .end-dates__day, .end-dates .end-dates__help { grid-column: 2; }
 .end-dates .end-dates__help { font-size: 12px; color: var(--tx3); }
 .end-dates__none { display: block; font-size: 12px; color: var(--tx3); }
+/* 교체 안 함 체크(리뷰 R-99) — 날짜 줄 아래 구분선 위에 한 줄, 설명은 작은 글 */
+.end-dates__check { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--bd); }
+.end-dates__check .end-dates__help { margin: 2px 0 0; font-size: 12px; color: var(--tx3); }
 .asset-page__card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 10px; }
 .asset-page__card-head h2 { margin: 0; }
 .asset-page__card-help { font-size: 12px; font-weight: 400; color: var(--tx3); }

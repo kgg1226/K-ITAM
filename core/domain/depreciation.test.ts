@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  bookValueAt, disposalLoss, endedOnOf, inheritedLifeYears, lifeEndOf, lifeMonths, monthlyDepreciation, type DepreciationAsset,
+  residualAt, disposalLoss, endedOnOf, inheritedLifeYears, lifeEndOf, lifeMonths, monthlyDepreciation, type DepreciationAsset,
 } from './depreciation'
 
 function months(from: string, n: number): string[] {
@@ -23,28 +23,28 @@ describe('정액법 — 03-flows 13 "하드웨어 감가상각" 4 · 5', () => {
     expect(each[46]).toBe(20_833n)
     expect(each[47]).toBe(1_000_001n - 20_833n * 47n)
     expect(each.reduce((s, v) => s + v, 0n)).toBe(1_000_001n)
-    expect(bookValueAt(a, '2029-12')).toEqual({ depreciated: 1_000_001n, residual: 0n })
+    expect(residualAt(a, '2029-12')).toEqual({ accumulatedDepreciation: 1_000_001n, residualValue: 0n })
   })
 
   it('취득한 달부터 센다 — 말일 취득도 그달이 첫 달, 앞 달은 0', () => {
     const a = asset()
     expect(monthlyDepreciation(a, '2025-12')).toBe(0n)
     expect(monthlyDepreciation(a, '2026-01')).toBe(20_833n)
-    expect(bookValueAt(a, '2026-01')).toEqual({ depreciated: 20_833n, residual: 1_000_001n - 20_833n })
+    expect(residualAt(a, '2026-01')).toEqual({ accumulatedDepreciation: 20_833n, residualValue: 1_000_001n - 20_833n })
   })
 
   it('내용연수가 끝나면 월 감가액 0 · 잔존가 0', () => {
     const a = asset()
     expect(monthlyDepreciation(a, '2030-01')).toBe(0n)
     expect(monthlyDepreciation(a, '2031-06')).toBe(0n)
-    expect(bookValueAt(a, '2031-06')).toEqual({ depreciated: 1_000_001n, residual: 0n })
+    expect(residualAt(a, '2031-06')).toEqual({ accumulatedDepreciation: 1_000_001n, residualValue: 0n })
   })
 
   it('취득가 = 감가액 + 잔존가 — 어느 달이든', () => {
     const a = asset({ cost: 3_333_333n, months: 37 })
     for (const p of months('2025-11', 45)) {
-      const v = bookValueAt(a, p)!
-      expect(v.depreciated + v.residual).toBe(3_333_333n)
+      const v = residualAt(a, p)!
+      expect(v.accumulatedDepreciation + v.residualValue).toBe(3_333_333n)
     }
   })
 })
@@ -91,9 +91,9 @@ describe('처분 손실 — 6', () => {
     expect(monthlyDepreciation(a, '2026-12')).toBe(100_000n)
     expect(monthlyDepreciation(a, '2027-01')).toBe(0n)
     expect(monthlyDepreciation(a, '2027-02')).toBe(0n)
-    expect(bookValueAt(a, '2026-12')).toEqual({ depreciated: 1_200_000n, residual: 3_600_000n })
-    expect(bookValueAt(a, '2027-01')).toBeNull()
-    expect(bookValueAt(a, '2028-06')).toBeNull()
+    expect(residualAt(a, '2026-12')).toEqual({ accumulatedDepreciation: 1_200_000n, residualValue: 3_600_000n })
+    expect(residualAt(a, '2027-01')).toBeNull()
+    expect(residualAt(a, '2028-06')).toBeNull()
   })
 
   it('처분하지 않았거나 다 상각한 뒤 처분하면 손실 없음', () => {
