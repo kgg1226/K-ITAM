@@ -444,7 +444,6 @@ export type FinanceOverviewDto = {
   trend: {
     points: { period: string; krw: string; pct: number | null }[]
     monthPct: number | null
-    firstPct: number | null
     parts: { software: string | null; hardware: string | null }
   } | null
   /** 소프트웨어 라이선스 갱신 예정 금액 — 앞으로 12개월 */

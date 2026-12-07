@@ -24,7 +24,7 @@ async function software(name: string) {
 }
 
 describe('전체 월 비용 추이 — 달마다 합 = 그달 카드 줄 "소프트웨어 월 환산"', () => {
-  it('지난 12개월(이번 달 포함) · 달마다 getSoftwareFigures 와 같은 수 · 첫 달 "기준" · 전월 대비 · 첫 달 대비', async () => {
+  it('지난 12개월(이번 달 포함) · 달마다 getSoftwareFigures 와 같은 수 · 첫 달 "기준" · 전월 대비(첫 달 대비 없음, 13-200)', async () => {
     const a = await software('협업 메신저')
     const b = await software('디자인 툴')
     // 2026/01 부터 연간 1,200,000(월 100,000), 2026/06 부터 월간 50,000, 2025/10 에 끝난 계약(추이 밖), 일회성(월 환산에 들지 않음)
@@ -43,7 +43,7 @@ describe('전체 월 비용 추이 — 달마다 합 = 그달 카드 줄 "소프
     // 첫 달은 기준(null), 앞 달이 0 이면 견줄 수 없음(null), 6월 +50.0%
     expect(t.points.map((p) => p.pct)).toEqual([null, null, 0, 0, 0, 0, 50, 0, 0, 0, 0, 0])
     expect(t.monthPct).toBe(0)
-    expect(t.firstPct).toBeNull()
+    expect(t).not.toHaveProperty('firstPct')
     expect(t.points[11]!.krw).toBe((await getSoftwareFigures(admin, DAY)).monthKrw)
   })
 })

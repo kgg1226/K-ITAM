@@ -359,7 +359,6 @@ export const ko = {
     clickHint: '항목을 누르면 상세 페이지로 이동합니다',
     trendTitle: '전체 월 비용 추이',
     monthPct: '전월 대비',
-    firstPct: (month: string) => `${month} 대비`,
     base: '기준',
     none: '—',
     pctLegend: '월 아래 숫자는 전월 대비 증감률입니다.',

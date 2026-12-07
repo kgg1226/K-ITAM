@@ -1059,14 +1059,14 @@ describe('재무 개요 — 전체 월 비용 추이의 증감률(리뷰 R-98)',
     expect(changePct(0n, 5000n)).toBeNull()
   })
 
-  it('monthTrend — 첫 달은 기준(null), 머리 줄의 전월 대비 = 마지막 점, 첫 달 대비 = 첫 점과 마지막 점', () => {
+  it('monthTrend — 첫 달은 기준(null), 머리 줄의 전월 대비 = 마지막 점, 첫 달 대비는 없다(13-200)', () => {
     const t = monthTrend([
       { period: '2025-12', krw: 1_760_000n }, { period: '2026-01', krw: 1_790_000n }, { period: '2026-02', krw: 1_785_000n },
     ])
     expect(t.points.map((p) => p.pct)).toEqual([null, 1.7, -0.3])
     expect(t.monthPct).toBe(-0.3)
-    expect(t.firstPct).toBe(1.4)
-    expect(monthTrend([{ period: '2026-01', krw: 5n }])).toMatchObject({ monthPct: null, firstPct: null })
+    expect(Object.keys(t).sort()).toEqual(['monthPct', 'points'])
+    expect(monthTrend([{ period: '2026-01', krw: 5n }])).toMatchObject({ monthPct: null })
   })
 })
 

@@ -82,7 +82,6 @@ function Trend({ t }: { t: NonNullable<FinanceOverviewDto['trend']> }) {
         <h3 className="fin__sub">{f.trendTitle}</h3>
         <span>{showDate(last.period)} <b>{won(last.krw)}</b></span>
         <span>{f.monthPct} <Pct p={t.monthPct} /></span>
-        {n > 1 && <span>{f.firstPct(showDate(first.period))} <Pct p={t.firstPct} /></span>}
       </div>
       {/* 좁은 화면에서는 이 칸 안에서만 가로로 민다 — 키보드로도 밀 수 있게 초점을 받는다(Modern Web Guidance responsive-table) */}
       <div className="fin__chart" role="region" aria-label={f.trendTitle} tabIndex={0}>
