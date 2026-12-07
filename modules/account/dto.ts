@@ -82,7 +82,12 @@ export type ManagerCandidateDto = { id: string; name: string; orgName: string | 
  * - `candidates` — "인수자 지정" 에서 고를 사람. 지정할 수 있을 때(최고 관리자, 03-decisions 8-3)만 오고, 떠나는 사람은 뺀다. 없으면 단추가 없다
  */
 export type LeaveAccountsDto = {
-  accounts: { id: string; version: number; softwareId: string; softwareName: string; planName?: string | null; suspended: boolean; canRelease: boolean }[]
+  /**
+   * 해제할 계정. `planId` 는 화면에 그리지 않는다 — 줄의 월 비용을 셀 `cost`(층 2)가 `reads` 로 받아 그 플랜의 1석 월 단가를 찾는 열쇠다
+   * (03-decisions 13-179 · 리뷰 R-94). `seatCounted` 도 화면에 그리지 않는다 — 그 계정이 셈에 드는 좌석(활성 · `consumesSeat`, 03-flows 13 좌석 집계와
+   * 같은 기준)인지로, 아니면 `cost` 가 줄 금액을 붙이지 않는다(03-decisions 13-196 · 리뷰 137). 이 묶음은 `cost` 의 조각이 그린다
+   */
+  accounts: { id: string; version: number; softwareId: string; softwareName: string; planId: string | null; seatCounted: boolean; planName?: string | null; suspended: boolean; canRelease: boolean }[]
   handovers: { kind: 'software' | 'shared'; id: string; label: string; pendingName?: string }[]
   candidates: ManagerCandidateDto[] | null
 }

@@ -31,7 +31,7 @@ export const slot: Slot = {
     },
     // 분류 상세의 "이 분류의 자산" — 최근 10건 + 자산 목록에서 보기(03-decisions 13-45). 분류 화면(층 0)은 자리만 둔다
     { place: 'class.detail', order: 10, load: () => import('./pages/class-assets') },
-    // 퇴사 정리 상자의 회수할 자산(03-decisions 13-161 · 리뷰 R-68) — 해제할 계정 · 맡은 것(account, 20) 앞. 임직원 화면(층 0)은 자리만 둔다
+    // 퇴사 정리 상자의 회수할 자산(03-decisions 13-161 · 리뷰 R-68) — 해제할 계정(cost, 15) · 맡은 것(account, 20) 앞. 임직원 화면(층 0)은 자리만 둔다
     { place: 'person.leave', order: 10, load: () => import('./pages/leave-assets') },
   ],
   // 전체 검색의 묶음(04-architecture `search`, 단계 U-10). 목록 화면과 같은 조회 권한 — 지연 로더로 service 를 부른다

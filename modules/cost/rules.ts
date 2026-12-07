@@ -1068,3 +1068,25 @@ export function changeText(pct: number | null): string {
   if (pct === 0) return '0%'
   return `${pct > 0 ? '+' : '-'}${Math.abs(pct)}%`
 }
+
+/**
+ * 퇴사 정리 상자 "해제할 계정" 의 줄 금액과 합계(03-decisions 13-179, screens "임직원 상세", 리뷰 R-94). 줄 금액은 그 계정 플랜의 **1석 월 단가
+ * (원화)** — 03-flows 13 "플랜 단가로 세는 비용" 이 센 값(`seatKrw`)을 받아 쓸 뿐 새로 세지 않는다. 플랜이 없거나 단가가 없거나(지도에 없음)
+ * 무료(0) · 환율 없음(`null`)이면 줄 금액이 없고(`null`) 합계에서 뺀다. 셈에 드는 좌석이 아닌 계정(`seatCounted` 거짓 — 비활성 · 좌석을 쓰지 않음)도
+ * 금액 없이 줄만 두고 합계에서 뺀다 — 03-flows 13 좌석 집계와 같은 기준(03-decisions 13-196 · 리뷰 137). 금액이 붙은 줄이 하나도 없으면 합계도 없다(`null`).
+ */
+export function leaveAccountCosts<T extends { planId: string | null; seatCounted: boolean }>(
+  rows: readonly T[],
+  seatKrw: ReadonlyMap<string, bigint | null>,
+): { rows: (T & { monthlyKrw: string | null })[]; totalKrw: string | null } {
+  let total = 0n
+  let priced = 0
+  const out = rows.map((r) => {
+    const v = r.planId === null || !r.seatCounted ? null : (seatKrw.get(r.planId) ?? null)
+    if (v === null || v <= 0n) return { ...r, monthlyKrw: null }
+    total += v
+    priced += 1
+    return { ...r, monthlyKrw: v.toString() }
+  })
+  return { rows: out, totalKrw: priced === 0 ? null : total.toString() }
+}

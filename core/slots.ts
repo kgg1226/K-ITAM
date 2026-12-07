@@ -131,7 +131,7 @@ export const PANEL_PLACES = [
   // 직무 추가 칸 안(03-decisions 13-93) — 폼 안에 그려지고, 고른 값을 `extra.<모듈 id>` 이름의 숨은 칸으로 폼에 싣는다
   'job.new',
   // person.leave — 임직원 상세 "퇴사 처리" 칸 위의 퇴사 정리 상자(03-decisions 13-161 · 리뷰 R-68). 회수할 자산(lifecycle) ·
-  // 해제할 계정 · 맡은 것(account)을 그린다. 정리할 것이 없는 조각은 아무것도 그리지 않는다 — 모두 비면 화면이 `Panels` 의 `empty` 한 줄
+  // 해제할 계정(cost — 줄마다 월 비용, 13-179 · 리뷰 R-94) · 맡은 것(account)을 그린다. 정리할 것이 없는 조각은 아무것도 그리지 않는다 — 모두 비면 화면이 `Panels` 의 `empty` 한 줄
   'person.leave',
 ] as const
 export type PanelPlace = (typeof PANEL_PLACES)[number]

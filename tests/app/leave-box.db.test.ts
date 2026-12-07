@@ -1,5 +1,5 @@
-// 퇴사 정리 상자(03-decisions 13-161 · 리뷰 R-68) — 세 모듈의 조각과 퇴사 처리의 셈이 같은 것을 보는지. DB 를 쓰는 테스트다.
-// 회수할 자산(lifecycle) · 해제할 계정 · 맡은 것(account) · "퇴사 확정" 을 켤 셈(directory)이 한 사람을 두고 서로 맞아야 한다 —
+// 퇴사 정리 상자(03-decisions 13-161 · 리뷰 R-68) — 네 모듈의 조각과 퇴사 처리의 셈이 같은 것을 보는지. DB 를 쓰는 테스트다.
+// 회수할 자산(lifecycle) · 해제할 계정(cost — 줄 · 판정은 account 의 것, 리뷰 R-94) · 맡은 것(account) · "퇴사 확정" 을 켤 셈(directory)이 한 사람을 두고 서로 맞아야 한다 —
 // 상자가 비었는데 퇴사가 막히거나, 그 반대가 되면 상자가 거짓말을 한다. 실제 개인정보를 쓰지 않는다(example.com · 지어낸 이름).
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
@@ -9,6 +9,7 @@ import { asCtx, asSuper, asUser, OLD_ADMIN } from '@/tests/ctx'
 import { changePersonStatus, countLeaveBlockingAssets } from '@/modules/directory/service'
 import { listLeaveAssets, registerAsset, runAction } from '@/modules/lifecycle/service'
 import { getLeaveAccounts, listReclaimPending, listSoftware } from '@/modules/account/service'
+import { getLeaveAccountCosts } from '@/modules/cost/service'
 
 const tag = `lb-${Date.now().toString(36)}`
 const dropMine = () => prisma.user.deleteMany({ where: { id: { startsWith: tag } } })
@@ -123,10 +124,12 @@ describe('퇴사 정리 상자 — 세 묶음을 고르는 셈(리뷰 R-68)', ()
     expect((await listSoftware(su, { managerLeft: true })).map((s) => s.id)).toEqual([w.sw.id])
   })
 
-  it('정리할 것이 없으면 두 조각 모두 null — 화면은 "정리할 것이 없습니다." 한 줄을 둔다. 자리의 조각은 회수할 자산 · 계정 순서', async () => {
+  it('정리할 것이 없으면 세 조각 모두 null — 화면은 "정리할 것이 없습니다." 한 줄을 둔다. 자리의 조각은 회수할 자산 · 해제할 계정(cost) · 맡은 것 순서', async () => {
     const lone = await prisma.person.create({ data: { name: '빈사람', email: `${tag}-lone@example.com` } })
     expect(await listLeaveAssets(su, lone.id)).toEqual([])
     expect(await getLeaveAccounts(su, lone.id)).toBeNull()
-    expect(panelsOf(su, 'person.leave').map((p) => p.order)).toEqual([10, 20])
+    expect(await getLeaveAccountCosts(su, lone.id)).toBeNull()
+    // 해제할 계정은 줄마다 월 비용을 붙이려고 cost(층 2)가 그린다(03-decisions 13-179 · 리뷰 R-94)
+    expect(panelsOf(su, 'person.leave').map((p) => p.order)).toEqual([10, 15, 20])
   })
 })
