@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { amount, rate, won } from './money-view'
+import { amount, changeText, rate, won } from './money-view'
 
 describe('won — 원화 정수, 기호를 앞에(rulebook 04-ui "숫자")', () => {
   it('₩ 를 앞에 붙이고 천 단위 구분기호를 넣는다 — 숫자 뒤에 "원" 이 없다', () => {
@@ -54,5 +54,14 @@ describe('rate — 환율', () => {
   it('소수 여섯 자리까지 그대로 보여준다 — 기본 세 자리로 깎지 않는다', () => {
     expect(rate('1466.666667')).toBe('1,466.666667')
     expect(rate('1380.500000')).toBe('1,380.5')
+  })
+})
+
+describe('changeText — 증감률(리뷰 143)', () => {
+  it('소수 첫째 자리 · 천 단위 쉼표 · 늘어난 값에 + 를 붙인다', () => {
+    expect(changeText(12737.7)).toBe('+12,737.7%')
+    expect(changeText(-0.1)).toBe('-0.1%')
+    expect(changeText(0)).toBe('0.0%')
+    expect(changeText(2)).toBe('+2.0%')
   })
 })

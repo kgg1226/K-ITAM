@@ -19,7 +19,7 @@ async function newAsset(page: Page, name: string): Promise<string> {
   return (await res.json()).id as string
 }
 
-test('대시보드 — 오늘 할 일 넷 · 카드 줄 넷 · 비용 카드 둘, 비교 기준을 누르면 그 카드 안만 바뀐다', async ({ page }) => {
+test('대시보드 — 오늘 할 일 넷 · 카드 줄 넷 · 재무 개요, 비용 카드 둘은 비용·계약 비교 탭에서 비교 기준을 누르면 그 카드 안만 바뀐다(리뷰 R-98)', async ({ page }) => {
   // 하드웨어 카드의 비교 기준(분류별 …)은 구매가가 적힌 자산이 하나라도 있어야 나온다(13-152 ③, 리뷰 R-63 사) — 앞 시험에 기대지 않고
   // 여기서 하나 만든다. 하나도 없을 때의 안내 문구는 DB 시험(dashboard.db.test.ts)이 본다
   const priced = await newAsset(page, `E2E 구매가 ${uniqueTag(6)}`)
@@ -35,19 +35,34 @@ test('대시보드 — 오늘 할 일 넷 · 카드 줄 넷 · 비용 카드 둘
     // 숫자 아래 보조 설명 한 줄 + 목록 보기 — 0 일 때도 비지 않는다(03-decisions ⑩ S-16)
     await expect(page.getByRole('region', { name: label }).locator('.today-card__sub')).toHaveText(/^\S.* · 목록 보기 →$/)
   }
-  const sw = page.getByRole('region', { name: '소프트웨어 비용' })
-  const hw = page.getByRole('region', { name: '하드웨어 비용' })
+  // 재무 개요(03-decisions 13-185, 리뷰 R-98) — 추이 · 줄 둘(갱신 예정 · 미사용 좌석). 두 비용 카드는 대시보드에 없다(13-186)
+  const fin = page.getByRole('region', { name: '재무 개요' })
+  await expect(fin.getByRole('heading', { name: '전체 월 비용 추이' })).toBeVisible()
+  await expect(fin.locator('.fin__months li').first()).toContainText('기준')
+  await expect(fin.locator('.fin__months li')).toHaveCount(12)
+  await expect(fin.locator('.fin__item')).toHaveText(['소프트웨어 라이선스 갱신 예정 금액', '소프트웨어 미사용 좌석 비용'])
+  await expect(fin.getByRole('link')).toHaveCount(0) // 상세 페이지가 생기기 전에는 링크가 없다
+  await expect(page.getByRole('region', { name: '소프트웨어 비용' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: '하드웨어 비용' })).toHaveCount(0)
   // 카드 줄 넷 — 이름에 무엇을 센 것인지(03-decisions 13-102). 월 환산 · 연 비용은 카드 줄로 옮겨 소프트웨어 비용 카드에는 미사용 좌석만
   await expect(page.locator('.dash__figures .figure-card__label')).toHaveText(['하드웨어 자산', '소프트웨어 월 환산', '소프트웨어 연 비용', '90일 안 계약 갱신'])
   // 날짜는 yyyy/mm/dd(design-system "날짜", 리뷰 49) — 연 비용 카드 아래 줄에 기간 · 계약 n건
   await expect(page.getByRole('region', { name: '소프트웨어 연 비용' }).locator('.figure-card__line')).toHaveText(/^\d{4}\/\d\d\/01~\d{4}\/\d\d\/\d\d · 계약 \d+건$/)
+
+  await page.goto('/ko/costs')
+  const views = page.getByRole('navigation', { name: '비용 보기' })
+  await expect(views.getByRole('link', { name: '월별' })).toHaveAttribute('aria-current', 'page')
+  await views.getByRole('link', { name: '비교' }).click()
+  await expect(page).toHaveURL(/\/ko\/costs\?tab=compare$/)
+  const sw = page.getByRole('region', { name: '소프트웨어 비용' })
+  const hw = page.getByRole('region', { name: '하드웨어 비용' })
   await expect(sw.locator('.cost-card__figures dt')).toHaveText(['미사용 좌석'])
   await expect(sw).not.toContainText('지난달 대비')
   await expect(sw.locator('.cost-card__basis')).toHaveText(/^\d{4}\/\d\d 기준$/)
   await expect(hw.locator('.cost-card__basis')).toHaveText(/^\d{4}\/\d\d 기준$/)
   await expect(sw).toContainText('미사용 좌석')
   await expect(hw).toContainText('보유 자산 구매가')
-  await expect(hw).toContainText('교체 예정 금액은 기간 안에 내용연수가 끝나는 자산의 구매가 합계입니다.')
+  await expect(hw).toContainText('교체 예상가는 기간 안에 내용연수가 끝나는 자산의 구매가 합계입니다.')
 
   // 소프트웨어 카드의 "팀별" — 그 카드만 바뀌고 하드웨어 카드는 분류별 그대로
   await sw.getByRole('tab', { name: '팀별' }).click()
@@ -60,7 +75,7 @@ test('대시보드 — 오늘 할 일 넷 · 카드 줄 넷 · 비용 카드 둘
   expect(await overflowsX(page)).toBe(false)
 })
 
-test('대시보드 — 곧 만료 · 최근 변경이 오늘 할 일과 비용 카드 사이에 있고, 방금 한 할당이 최근 변경 맨 위에 "→ 이름" 으로 보인다', async ({ page }) => {
+test('대시보드 — 곧 만료 · 최근 변경이 오늘 할 일과 재무 개요 사이에 있고, 방금 한 할당이 최근 변경 맨 위에 "→ 이름" 으로 보인다', async ({ page }) => {
   const tag = uniqueTag(6)
   const name = `E2E 최근 ${tag}`
   const res = await page.request.post('/api/directory/people', {
@@ -76,10 +91,10 @@ test('대시보드 — 곧 만료 · 최근 변경이 오늘 할 일과 비용 �
   const recent = page.getByRole('region', { name: '최근 변경' })
   await expect(soon).toBeVisible()
   await expect(recent).toBeVisible()
-  // 자리 — 오늘 할 일 다음, 비용 카드 앞(step-U U-7b)
+  // 자리 — 오늘 할 일 다음, 재무 개요 앞(step-U U-7b · 리뷰 R-98)
   const top = async (l: ReturnType<Page['getByRole']>) => (await l.boundingBox())!.y
   expect(await top(page.getByRole('region', { name: '분실 자산' }))).toBeLessThan(await top(soon))
-  expect(await top(soon)).toBeLessThan(await top(page.getByRole('region', { name: '소프트웨어 비용' })))
+  expect(await top(soon)).toBeLessThan(await top(page.getByRole('region', { name: '재무 개요' })))
 
   const first = recent.getByRole('listitem').first()
   await expect(first.locator('.tag')).toHaveText('할당')

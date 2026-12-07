@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 // 아래 "대시보드 비용" 묶음은 03-flows 13 · 05-questions U7-1 ~ U7-5 · 단계 U-7 완료 조건을 본다.
 import {
-  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, idleSeatCover, idleSeatKrw, idleSeats, type IdleCoverTarget, coveredAt, coversMonth, foreignAt, lastDayOf, leaveAccountCosts, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
+  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, changePct, monthTrend, idleSeatCover, idleSeatKrw, idleSeats, type IdleCoverTarget, coveredAt, coversMonth, foreignAt, lastDayOf, leaveAccountCosts, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
 } from './rules'
 import { ko } from './locales/ko'
 import { showDate } from '@/core/ui/date'
@@ -250,9 +250,9 @@ describe('기간과 라벨 — 이번 달 1일부터 12개월', () => {
     expect(addMonths('2026-12', 1)).toBe('2027-01')
     expect(addMonths('2027-01', -1)).toBe('2026-12')
   })
-  it('화면 라벨 글자 그대로 — 연 비용 · 교체 예정 · 머리의 기준 달', () => {
+  it('화면 라벨 글자 그대로 — 연 비용 · 교체 예상가 · 머리의 기준 달', () => {
     expect(ko.dash.year(windowLabel(nextTwelve('2026-11')))).toBe('연 비용 (2026/11/01~2027/10/31 예상금액)')
-    expect(ko.dash.replacement(windowLabel(nextTwelve('2027-03')))).toBe('교체 예정 (2027/03/01~2028/02/29 예상금액)')
+    expect(ko.dash.replacement(windowLabel(nextTwelve('2027-03')))).toBe('교체 예상가 (2027/03/01~2028/02/29)')
     expect(ko.dash.basis(showDate('2026-11'))).toBe('2026/11 기준')
     expect(ko.dash.basis(showDate('2027-01'))).toBe('2027/01 기준')
     // 외화 문구의 최근 고시일도 같은 꼴(화면은 `showDate(f.date)` 로 넘긴다)
@@ -1041,5 +1041,27 @@ describe('미사용 좌석의 결제 주기(13-182 · 13-184, 리뷰 R-97)', () 
   it('화면 말 — 월 · 연이 글로도 다르다', () => {
     expect(ko.idleMonthly(3, '₩45,000')).toBe('빈 좌석 3 · 축소 가능 · 매월 ₩45,000')
     expect(ko.idleAnnual(3, '2027/03/31', '₩540,000')).toBe('빈 좌석 3 · 다음 갱신 시 축소 권고(2027/03/31) · 연 ₩540,000')
+  })
+})
+
+describe('재무 개요 — 전체 월 비용 추이의 증감률(리뷰 R-98)', () => {
+  it('changePct — 소수 첫째 자리, 0 에서 먼 쪽으로 반올림, 앞 달이 0 이면 견줄 수 없다', () => {
+    expect(changePct(1_912_000n, 1_950_000n)).toBe(2)
+    expect(changePct(1_760_000n, 1_950_000n)).toBe(10.8)
+    expect(changePct(1_790_000n, 1_785_000n)).toBe(-0.3)
+    expect(changePct(1000n, 1000n)).toBe(0)
+    expect(changePct(2000n, 2001n)).toBe(0.1) // 0.05% — 올림
+    expect(changePct(2000n, 1999n)).toBe(-0.1) // −0.05% — 0 에서 먼 쪽
+    expect(changePct(0n, 5000n)).toBeNull()
+  })
+
+  it('monthTrend — 첫 달은 기준(null), 머리 줄의 전월 대비 = 마지막 점, 첫 달 대비 = 첫 점과 마지막 점', () => {
+    const t = monthTrend([
+      { period: '2025-12', krw: 1_760_000n }, { period: '2026-01', krw: 1_790_000n }, { period: '2026-02', krw: 1_785_000n },
+    ])
+    expect(t.points.map((p) => p.pct)).toEqual([null, 1.7, -0.3])
+    expect(t.monthPct).toBe(-0.3)
+    expect(t.firstPct).toBe(1.4)
+    expect(monthTrend([{ period: '2026-01', krw: 5n }])).toMatchObject({ monthPct: null, firstPct: null })
   })
 })

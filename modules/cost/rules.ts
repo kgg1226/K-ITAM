@@ -866,6 +866,36 @@ export function percentOf(part: bigint, total: bigint): number {
   return Number((part * 1000n) / total) / 10
 }
 
+/**
+ * 앞 달 대비 증감률(%, 소수 첫째 자리) — 재무 개요의 전체 월 비용 추이(03-flows 13 "재무 개요와 상세", 리뷰 R-98).
+ * 앞 달이 0 이하면 견줄 수 없어 `null`(화면 "—"). 반올림은 0 에서 먼 쪽(+0.05 → +0.1, −0.05 → −0.1).
+ */
+export function changePct(prev: bigint, cur: bigint): number | null {
+  if (prev <= 0n) return null
+  const diff = (cur - prev) * 2000n
+  const half = diff / prev
+  const tenths = (half + (half >= 0n ? 1n : -1n)) / 2n
+  return Number(tenths) / 10
+}
+
+/**
+ * 전체 월 비용 추이(리뷰 R-98) — 달마다 금액과 앞 달 대비 %(첫 달은 `null` — 화면 "기준"). 머리 줄의 전월 대비는 마지막 점의 %,
+ * 첫 달 대비는 첫 점과 마지막 점을 견준 %. 달이 비어 있으면 둘 다 `null`.
+ */
+export function monthTrend(points: readonly { period: string; krw: bigint }[]): {
+  points: { period: string; krw: bigint; pct: number | null }[]
+  monthPct: number | null
+  firstPct: number | null
+} {
+  const out = points.map((p, i) => ({ ...p, pct: i === 0 ? null : changePct(points[i - 1]!.krw, p.krw) }))
+  const last = out[out.length - 1]
+  return {
+    points: out,
+    monthPct: last && out.length > 1 ? last.pct : null,
+    firstPct: last && out.length > 1 ? changePct(out[0]!.krw, last.krw) : null,
+  }
+}
+
 /** 1인당 평균(원 단위 내림). 사람이 없으면 null. */
 export function perHead(amount: bigint, people: number): bigint | null {
   return people > 0 ? amount / BigInt(people) : null

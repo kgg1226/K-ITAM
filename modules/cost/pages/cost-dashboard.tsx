@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { tabsOf } from '@/core/slots'
-import { Tabs } from '@/core/ui/tabs'
+import { LinkTabs, Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { StatusFilter } from '@/core/ui/status-filter'
@@ -17,13 +17,18 @@ import type { ContractCycle } from '../dto'
 import { ko } from '../locales/ko'
 import { amount, rate, won } from '@/core/domain/money-view'
 import { contractHref, softwareHref } from '@/core/ui/links'
+import { canSeeCost, canSeeField } from '@/core/domain/auth/policy'
+import { notFound } from 'next/navigation'
+import { fields } from '../visibility'
+import DashSoftware from './dash-software'
+import DashHardware from './dash-hardware'
 
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/
 /**
  * 주기 버튼(03-decisions 13-9, R-36) — 연간 · 월간 · 일회성을 여럿 고른다(`cycle=ANNUAL&cycle=MONTHLY`). 한 계약은 주기가 하나라 OR 로 잠근다.
  * 예전 주소 `onetime=off`(일회성 제외)는 연간 · 월간으로, `onetime=only` 는 일회성으로 읽는다
  */
-type Query = { from?: string; to?: string; cycle?: QueryValue; onetime?: string }
+type Query = { from?: string; to?: string; cycle?: QueryValue; onetime?: string; tab?: string }
 const CYCLES: ContractCycle[] = ['ANNUAL', 'MONTHLY', 'ONETIME']
 
 /** 'YYYY-MM' 에 n 달을 더한다. */
@@ -41,6 +46,25 @@ export default async function CostDashboardPage(props: {
   const tabs = tabsOf(ctx, '/costs')
   const { locale } = await props.params
   const q = await props.searchParams
+
+  // 탭 둘(03-decisions 13-186, 리뷰 R-98) — "월별"(기본, 아래 화면 그대로) · "비교"(예전 대시보드의 소프트웨어 · 하드웨어 비용 카드를 그대로)
+  const views = [{ key: 'monthly', label: ko.costViews.monthly }, { key: 'compare', label: ko.costViews.compare }] as const
+  const view = q.tab === 'compare' ? 'compare' : 'monthly'
+  if (view === 'compare') {
+    // 비용·계약 메뉴 자체가 `cost` 조회 권한이다(월별과 같이 없으면 404) — 카드마다 공개 설정도 다시 본다
+    if (!canSeeCost(ctx)) notFound()
+    return (
+      <section className="costs">
+        <Tabs items={tabs} current="/costs" locale={locale} />
+        <PageHead title={ko.costTitle} desc={ko.bothNote} />
+        <LinkTabs tabs={views} current={view} href={`/${locale}/costs`} label={ko.costViewsLabel} />
+        <div className="costs__compare">
+          {canSeeField(ctx, fields.dashSoftware) && <DashSoftware ctx={ctx} locale={locale} />}
+          {canSeeField(ctx, fields.dashHardware) && <DashHardware ctx={ctx} locale={locale} />}
+        </div>
+      </section>
+    )
+  }
 
   // **기간 필터는 필수다.** 상한에 닿지 않게 기본 12달로 좁혀 연다 — step-4 4-C.
   const today = monthOf(kstToday())
@@ -130,6 +154,7 @@ export default async function CostDashboardPage(props: {
     <section className="costs">
       <Tabs items={tabs} current="/costs" locale={locale} />
       <PageHead title={ko.costTitle} desc={ko.bothNote} />
+      <LinkTabs tabs={views} current={view} href={`/${locale}/costs`} label={ko.costViewsLabel} />
 
       {/* 요약 띠(13-63) — 고른 기간의 실제 지출 · 월 환산 · 일회성 몫 합(예전 숫자 상자 셋). 필터 버튼(계약 수)과 기준이 달라 띠로 둔다(13-117) */}
       <SummaryBand label={ko.costTotalsLabel}>

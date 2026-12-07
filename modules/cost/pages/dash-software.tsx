@@ -13,17 +13,23 @@ const d = ko.dash
 export const withLocale = (tabs: CostTabDto[], locale: string): CostTabDto[] =>
   tabs.map((t) => ({ ...t, lines: t.lines.map((l) => (l.href ? { ...l, href: `/${locale}${l.href}` } : l)) }))
 
+/** 외화 문구 한 줄(03-flows 13 "외화 문구") — 외화 계약이 없으면 null */
+export function fxLine(c: Pick<SoftwareCardDto, 'fx'>): string | null {
+  if (c.fx.length === 0) return null
+  const refs = c.fx.map((f) => d.fxRef(showDate(f.date), currencySymbol(f.currency), rate(f.rate))).join(' · ')
+  return `${d.fxNote} ${d.fxRefHead} ${refs}`
+}
+
 /**
- * 대시보드 — 소프트웨어 비용 카드(screens.md "대시보드", 03-flows 13). `cost.dashSoftware` 가 숨김이면 slot 이 이 조각을
- * 부르지도 않는다(05-questions X-1).
+ * 소프트웨어 비용 카드(03-flows 13 "대시보드의 비용"). 2026-12-04 대시보드에서 **비용·계약 화면의 "비교" 탭으로 옮겼다**(03-decisions 13-186,
+ * 리뷰 R-98) — 셈 · 비교 기준 · 범주색 · 회색 줄 · 외화 문구는 그대로다. 이번 달에 셀 비용 표는 대시보드에 남는다(`dash-month`).
+ * `cost.dashSoftware` 가 숨김이면 부르지 않는다(05-questions X-1).
  */
 export default async function DashSoftware({ ctx, locale }: PanelProps) {
   const c = await getSoftwareCard(ctx)
   const notes: string[] = []
-  if (c.fx.length > 0) {
-    const refs = c.fx.map((f) => d.fxRef(showDate(f.date), currencySymbol(f.currency), rate(f.rate))).join(' · ')
-    notes.push(`${d.fxNote} ${d.fxRefHead} ${refs}`)
-  }
+  const fx = fxLine(c)
+  if (fx) notes.push(fx)
   // 일회성 계약 안내는 카드 맨 아래(2026-11-25, 03-decisions ⑩ S-16)
   if (BigInt(c.oneTimeKrw) > 0n) notes.push(d.oneTimeNote(won(c.oneTimeKrw), c.oneTimeCount))
   return (
@@ -41,7 +47,6 @@ export default async function DashSoftware({ ctx, locale }: PanelProps) {
       notes={notes}
       // 이번 달에 걸친 계약이 없고 다음 달 이후에 시작하는 계약이 있으면 까닭을 말한다(03-decisions 13-77)
       empty={c.nextStartDay ? d.emptyNext(showDate(c.nextStartDay)) : undefined}
-      extra={c.thisMonth && c.thisMonth.rows.length > 0 ? <MonthShare t={c.thisMonth} locale={locale} /> : null}
     />
   )
 }
@@ -50,7 +55,7 @@ export default async function DashSoftware({ ctx, locale }: PanelProps) {
  * 이번 달에 셀 비용 표(03-decisions 13-105, 기준 그림 U3 ③). 줄은 이번 달에 걸친 소프트웨어 계약, 이달 분 큰 순 열 줄까지.
  * 아래 합 문장의 수는 모든 줄의 합 — 카드 줄의 "소프트웨어 월 환산" 과 같다.
  */
-function MonthShare({ t, locale }: { t: NonNullable<SoftwareCardDto['thisMonth']>; locale: string }) {
+export function MonthShare({ t, locale }: { t: NonNullable<SoftwareCardDto['thisMonth']>; locale: string }) {
   const cols = d.monthCols
   return (
     <div className="month-share">

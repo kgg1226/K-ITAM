@@ -46,7 +46,8 @@ test('카드 줄 넷 — 월 환산 카드 = "이번 달에 셀 비용" 합 문�
   await expect(page.getByRole('region', { name: '하드웨어 자산' }).locator('.figure-card__num')).toHaveText(/^\d+대$/)
 
   // 이번 달에 셀 비용 표 — 머리 다섯, 내 계약 줄, 합 문장의 수 = 월 환산 카드의 수(13-105)
-  const table = page.getByRole('region', { name: '소프트웨어 비용' }).locator('.month-share')
+  // 두 비용 카드를 비교 탭으로 옮긴 뒤에도 이 표는 대시보드에 남는다(03-flows 13 "대시보드의 비용", 리뷰 R-98)
+  const table = page.getByRole('region', { name: '이번 달에 셀 비용' }).locator('.month-share')
   await expect(table.getByRole('heading', { name: '이번 달에 셀 비용' })).toBeVisible()
   await expect(table.locator('thead th')).toHaveText(['소프트웨어', '계약 기간', '계약 금액', '개월 수', '이달 분'])
   const mine = table.locator('tbody tr').filter({ hasText: swName })

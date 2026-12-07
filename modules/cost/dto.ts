@@ -428,3 +428,38 @@ export type LeaveAccountCostsDto = {
   /** 금액이 붙은 줄의 합 — "해제하지 않으면 매월 ₩n" */
   totalKrw?: string
 }
+
+/**
+ * 대시보드 재무 개요(screens "대시보드" 재무 개요, 03-flows 13 "재무 개요와 상세", 03-decisions 13-185, 리뷰 R-98). `cost` 조회 권한이
+ * 있을 때만 읽는다. 줄은 그 줄의 공개 설정(갱신 예정 · 미사용 좌석 — `cost.dashSoftware`)이 숨김이면 `null`, 금액 칸은 `cost.amount` 가
+ * 숨김이면 **칸 자체가 없다**(절대 규칙 2). 아직 셀 수 없는 줄(감가액 · 잔존가 · 내년 예상 — R-99 · R-101)은 칸이 없다.
+ */
+export type FinanceOverviewDto = {
+  /** 이번 달 'YYYY-MM' */
+  period: string
+  /** 전체 월 비용 추이 — 지난 12개월(이번 달 포함). 지금은 소프트웨어 월 환산만(하드웨어 감가상각은 R-99) */
+  trend: {
+    points: { period: string; krw: string; pct: number | null }[]
+    monthPct: number | null
+    firstPct: number | null
+  } | null
+  /** 소프트웨어 라이선스 갱신 예정 금액 — 앞으로 12개월 */
+  renewals: {
+    count: number
+    totalKrw?: string
+    /** 소프트웨어별 막대 — 금액 순 앞 넷 + "그 외 n건" */
+    bars?: { label: string; krw: string; rest: boolean }[]
+    /** 가장 가까운 갱신 */
+    next: { on: string; name: string; krw?: string } | null
+  } | null
+  /** 소프트웨어 미사용 좌석 비용(누계) — 단가 플랜의 지난 12개월 */
+  idle: {
+    plans: number
+    totalKrw?: string
+    /** 이번 달 — 빈 좌석이 있는 플랜의 쓰는 좌석 · 빈 좌석 */
+    usedSeats: number
+    idleSeats: number
+    /** 결제 주기 나눔(13-182) — 빈 좌석 많은 순 */
+    rows: { label: string; seats: number; cycle: 'MONTHLY' | 'ANNUAL'; renewOn: string | null; krw?: string | null }[]
+  } | null
+}

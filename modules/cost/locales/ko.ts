@@ -252,6 +252,10 @@ export const ko = {
   searchHint: '계약 이름 · 공급자',
 
   // ── 대시보드 비용 · 구매 정보 · 조직 비용 (03-flows 13, screens.md "대시보드", 단계 U-7) ──
+  // 비용·계약 화면의 탭 둘(03-decisions 13-186, 리뷰 R-98) — 월별(기본) · 비교(예전 대시보드 카드 둘)
+  costViews: { monthly: '월별', compare: '비교' },
+  costViewsLabel: '비용 보기',
+
   dash: {
     swTitle: '소프트웨어 비용',
     hwTitle: '하드웨어 비용',
@@ -285,9 +289,9 @@ export const ko = {
     // 구매가가 있는 자산이 하나도 없을 때 원 그래프 자리(03-decisions 13-152 ③, design-system "빈 상태" — 무엇을 하면 채워지는지)
     hwNoPriced: "구매가가 적힌 자산이 없습니다. 자산 상세의 '구매 정보' 에 적거나 일회성 구매 계약에 연동하십시오.",
     lease: '월 임대·유지보수 비용',
-    replacement: (label: string) => `교체 예정 (${label} 예상금액)`,
+    replacement: (label: string) => `교체 예상가 (${label})`,
     overdue: (n: number) => `지남 ${n}대`,
-    replacementNote: '교체 예정 금액은 기간 안에 내용연수가 끝나는 자산의 구매가 합계입니다.',
+    replacementNote: '교체 예상가는 기간 안에 내용연수가 끝나는 자산의 구매가 합계입니다.',
     /** 소프트웨어 비용 카드 맨 아래(03-decisions ⑩ S-16, 시안 Ex01 문구 그대로) */
     oneTimeNote: (w: string, n: number) => `일회성 계약 ${w}(${n}건)은 월 환산에서 제외했습니다.`,
     fxNote: '외화 계약은 계약마다 기준일의 한국수출입은행 매매기준율로 원화로 환산했습니다.',
@@ -347,6 +351,37 @@ export const ko = {
     orgPeople: '인원',
     // 조직 화면에서 고른 조직 하나(U-12e, 05-questions 18절) — 범위는 U7-1 (ㄱ) 그대로
     orgOneHelp: (n: number) => `하위 조직을 포함한 ${n}명의 좌석 몫입니다. 퇴사자 · 미사용 좌석 · 공통 계약은 넣지 않습니다.`,
+  },
+
+  // 대시보드 재무 개요(screens "대시보드" 재무 개요, 03-decisions 13-185 · 13-188, 리뷰 R-98) — 좌석 단위는 "석"(13-188)
+  fin: {
+    title: '재무 개요',
+    trendTitle: '전체 월 비용 추이',
+    monthPct: '전월 대비',
+    firstPct: (month: string) => `${month} 대비`,
+    base: '기준',
+    none: '—',
+    pctLegend: '월 아래 숫자는 전월 대비 증감률입니다.',
+    /** 하드웨어 감가상각은 R-99 가 더한다 — 그때 이 문장을 "… 소프트웨어 월 환산과 하드웨어 월 감가상각(정액법)을 합한 금액" 으로 */
+    trendNote: '전체 월 비용은 소프트웨어 월 환산을 합한 금액입니다.',
+    chartLabel: (from: string, to: string, last: string) => `${from}부터 ${to}까지 달마다 전체 월 비용. ${to} ${last}`,
+    cols: { item: '항목', amount: '금액', parts: '구성 · 비교' },
+    renewTitle: '소프트웨어 라이선스 갱신 예정 금액',
+    renewSub: (n: number) => `앞으로 12개월 · ${n}건`,
+    renewNext: (day: string, name: string) => `다음 갱신 ${day} · ${name}`,
+    renewNone: '앞으로 12개월 안에 갱신할 소프트웨어 계약이 없습니다.',
+    idleTitle: '소프트웨어 미사용 좌석 비용',
+    idleSub: (n: number) => `누계 · 플랜 ${n}개`,
+    idleUsed: (n: number) => `사용 ${n}석`,
+    idleIdle: (n: number) => `미사용 ${n}석`,
+    idleMonthly: '축소 가능(월 결제)',
+    idleAnnual: '다음 갱신 시 축소 권고(연 결제)',
+    idleSeats: (label: string, n: number) => `${label} ${n}석`,
+    idleMonthlyWon: (w: string) => `매월 ${w}`,
+    idleAnnualOn: (day: string) => `${day} 갱신`,
+    idleAnnualWon: (w: string) => `연 ${w}`,
+    idleNone: '이번 달 빈 좌석이 있는 단가 플랜이 없습니다.',
+    noFx: '환율 없음',
   },
 
   // 퇴사 정리 상자의 해제할 계정(screens "임직원 상세", 03-decisions 13-179 · 리뷰 R-94) — 줄 · 단추 글은 account 의 것과 같다
