@@ -3,10 +3,11 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadClassification } from '@/core/domain/auth/policy'
 import { prisma } from '@/core/infra/db'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
-import type { AttrDefDto, ClassDto, ClassPathDto } from './dto'
+import { inheritedLifeYears } from '@/core/domain/depreciation'
+import type { AttrDefDto, ClassDto, ClassLifeDto, ClassPathDto } from './dto'
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
-export type { AttrDefDto, AttrType, ClassDto, ClassPathDto } from './dto'
+export type { AttrDefDto, AttrType, ClassDto, ClassLifeDto, ClassPathDto } from './dto'
 import { listAttrDefs, listAttrEmptyAssets } from './service'
 import { validateAttrValues } from './rules'
 
@@ -137,7 +138,7 @@ export async function listLeafClasses(ctx: Ctx): Promise<ClassDto[]> {
     .filter((r) => r._count.children === 0)
     .map((r) => ({
       id: r.id, version: r.version, parentId: r.parentId, level: r.level as 1 | 2 | 3,
-      name: r.name, code: r.code, order: r.order,
+      name: r.name, code: r.code, order: r.order, usefulLifeYears: r.usefulLifeYears,
     }))
 }
 
@@ -174,4 +175,29 @@ export async function findLeafClassByCode(ctx: Ctx, code: string): Promise<{ id:
   })
   if (!row || row._count.children > 0) return null
   return { id: row.id, code: row.code }
+}
+
+/**
+ * 모든 분류의 내용연수 — 물려받은 값까지(02-data-model `classification.usefulLifeYears`, 리뷰 R-99). 자산 등록의 "내용연수 만료"
+ * 미리 채우기(lifecycle)와 재무 감가상각(cost)이 쓴다. 한 번에 읽어 위로 이어 붙인다 — 상위 관계가 끊겨도 3단계에서 멈춘다.
+ */
+export async function listClassLives(ctx: Ctx): Promise<ClassLifeDto[]> {
+  requireRead(ctx)
+  const rows = await prisma.classification.findMany({
+    select: { id: true, parentId: true, level: true, name: true, order: true, usefulLifeYears: true },
+    orderBy: [{ level: 'asc' }, { order: 'asc' }, { name: 'asc' }],
+  })
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  return rows.map((r) => {
+    const chain: typeof rows = []
+    for (let cur: typeof r | undefined = r; cur && chain.length <= MAX_DEPTH; cur = cur.parentId ? byId.get(cur.parentId) : undefined) {
+      chain.unshift(cur)
+    }
+    const top = chain[0]!
+    return {
+      id: r.id, parentId: r.parentId, level: r.level, own: r.usefulLifeYears,
+      years: inheritedLifeYears(chain.map((c) => c.usefulLifeYears)),
+      topId: top.id, topName: top.name, topOrder: top.order, path: chain.map((c) => c.name),
+    }
+  })
 }

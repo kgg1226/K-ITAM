@@ -31,6 +31,8 @@ model Asset {
   purchasePrice  BigInt?         @map("purchase_price")
   /// 개별 구매일. 위와 같다.
   purchasedAt    DateTime?       @map("purchased_at") @db.Date
+  /// 교체 안 함(02-data-model, 03-decisions 13-187, 리뷰 R-99). 켜면 재무 "교체 예상가" 에서만 뺀다 — 감가상각 · 잔존가는 그대로.
+  noReplace      Boolean         @default(false) @map("no_replace")
   version        Int             @default(0)
   createdAt      DateTime        @default(now()) @map("created_at")
   updatedAt      DateTime        @updatedAt @map("updated_at")

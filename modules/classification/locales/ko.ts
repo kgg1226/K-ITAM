@@ -21,6 +21,11 @@ export const ko = {
   className: '분류 이름',
   classCode: '분류 코드',
   classCodeHelp: '영문 대문자 2~4자. 자산번호의 분류 자리에 들어갑니다.',
+  // 내용연수(리뷰 R-99, screens "다른 화면에 더하는 칸", 03-decisions 13-187)
+  lifeYears: '내용연수(년)',
+  lifeInherit: (years: number) => `비우면 상위 분류를 따름 · ${years}년`,
+  lifeNone: '비우면 없음',
+  lifeRange: '내용연수는 1 ~ 20 사이의 정수로 적으십시오.',
   nextNo: '다음 번호 미리보기',
   nextNoNote: '등록할 때 정해집니다 — 그사이 다른 자산이 등록되면 뒤로 밀립니다.',
   parentNone: '없음 (대분류)',
