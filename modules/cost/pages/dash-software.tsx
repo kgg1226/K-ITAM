@@ -2,6 +2,7 @@ import type { PanelProps } from '@/core/slots'
 import { currencySymbol, rate, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
 import Link from 'next/link'
+import { financeTeamCostHref } from '@/core/ui/links'
 import { getSoftwareCard } from '../service'
 import type { CostTabDto, SoftwareCardDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -25,7 +26,7 @@ export function fxLine(c: Pick<SoftwareCardDto, 'fx'>): string | null {
  * 리뷰 R-98) — 셈 · 비교 기준 · 범주색 · 회색 줄 · 외화 문구는 그대로다. 이번 달에 셀 비용 표는 대시보드에 남는다(`dash-month`).
  * `cost.dashSoftware` 가 숨김이면 부르지 않는다(05-questions X-1).
  */
-export default async function DashSoftware({ ctx, locale }: PanelProps) {
+export default async function DashSoftware({ ctx, locale, card }: PanelProps & { card?: string }) {
   const c = await getSoftwareCard(ctx)
   const notes: string[] = []
   const fx = fxLine(c)
@@ -47,6 +48,9 @@ export default async function DashSoftware({ ctx, locale }: PanelProps) {
       notes={notes}
       // 이번 달에 걸친 계약이 없고 다음 달 이후에 시작하는 계약이 있으면 까닭을 말한다(03-decisions 13-77)
       empty={c.nextStartDay ? d.emptyNext(showDate(c.nextStartDay)) : undefined}
+      initialTab={card}
+      // 팀별 머리의 "1인당 월간 비용 추이 →"(screens "재무 상세", 리뷰 R-100) — 상세는 이 카드와 같은 공개 설정(`cost.dashSoftware`)이다
+      tabLinks={{ team: { label: ko.finx.teamLink, href: financeTeamCostHref(locale) } }}
     />
   )
 }

@@ -2,7 +2,7 @@ import Link from 'next/link'
 import type { PanelProps } from '@/core/slots'
 import { changeText, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
-import { financeHardwareHref } from '@/core/ui/links'
+import { financeHardwareHref, financeIdleSeatsHref, financeRenewalsHref } from '@/core/ui/links'
 import { percentOf } from '../rules'
 import { getFinanceOverview } from '../service'
 import type { FinanceOverviewDto } from '../dto'
@@ -29,14 +29,18 @@ const PAD_BOTTOM = 10
 /**
  * 대시보드 재무 개요(screens "대시보드" 재무 개요, 03-flows 13 "재무 개요와 상세", 03-decisions 13-185 · 13-182 · 13-187, 리뷰 R-98 · R-99,
  * 기준 시안 `docs/design/mockup/finance-1204/Finance-Overview`). slot 이 `cost` 조회 권한과 `cost.dashSoftware` · `cost.dashHardware` 가운데
- * 하나를 보고 부른다. 아직 셀 수 없는 줄(내년 예상 — R-101)은 그리지 않는다. 상세가 있는 줄(하드웨어 — R-99)만 이름이 상세로 가는 링크다.
+ * 하나를 보고 부른다. 아직 셀 수 없는 줄(내년 예상 — R-101)은 그리지 않는다. 줄 이름이 상세로 가는 링크다(하드웨어 R-99, 갱신 예정 · 미사용 좌석 R-100).
  */
 export default async function DashFinance({ ctx, locale }: PanelProps) {
   const o = await getFinanceOverview(ctx)
   if (!o.trend && !o.renewals && !o.idle && !o.hardware) return null
   return (
     <section className="fin" aria-labelledby="fin-title">
-      <h2 id="fin-title" className="fin__title">{f.title}</h2>
+      {/* 그린 줄 셋 모두 상세가 있다(R-99 · R-100) — 머리 오른쪽 안내(screens 재무 개요). 내년 예상(R-101)은 아직 그리지 않는다 */}
+      <div className="fin__top">
+        <h2 id="fin-title" className="fin__title">{f.title}</h2>
+        <p className="fin__hint">{f.clickHint}</p>
+      </div>
       {o.trend && <Trend t={o.trend} />}
       <table className="fin__lines" aria-labelledby="fin-title">
         <thead>
@@ -47,8 +51,8 @@ export default async function DashFinance({ ctx, locale }: PanelProps) {
           </tr>
         </thead>
         <tbody>
-          {o.renewals && <RenewLine r={o.renewals} />}
-          {o.idle && <IdleLine x={o.idle} />}
+          {o.renewals && <RenewLine r={o.renewals} href={financeRenewalsHref(locale)} />}
+          {o.idle && <IdleLine x={o.idle} href={financeIdleSeatsHref(locale)} />}
           {o.hardware && <HardwareLine h={o.hardware} href={financeHardwareHref(locale)} />}
         </tbody>
       </table>
@@ -166,11 +170,11 @@ function share(krw: string, total: bigint): number {
   return Number((BigInt(krw) * BigInt(1000)) / total) || 1
 }
 
-function RenewLine({ r }: { r: NonNullable<FinanceOverviewDto['renewals']> }) {
+function RenewLine({ r, href }: { r: NonNullable<FinanceOverviewDto['renewals']>; href: string }) {
   const total = r.totalKrw ? BigInt(r.totalKrw) : 0n
   return (
     <tr>
-      <Item title={f.renewTitle} sub={f.renewSub(r.count)} />
+      <Item title={f.renewTitle} sub={f.renewSub(r.count)} href={href} />
       <td className="num" data-label={f.cols.amount}>{r.totalKrw !== undefined ? <b className="fin__amount">{won(r.totalKrw)}</b> : f.none}</td>
       <td data-label={f.cols.parts}>
         {r.count === 0 ? <span className="fin__empty">{f.renewNone}</span> : (
@@ -208,13 +212,13 @@ function RenewLine({ r }: { r: NonNullable<FinanceOverviewDto['renewals']> }) {
   )
 }
 
-function IdleLine({ x }: { x: NonNullable<FinanceOverviewDto['idle']> }) {
+function IdleLine({ x, href }: { x: NonNullable<FinanceOverviewDto['idle']>; href: string }) {
   const monthly = x.rows.filter((r) => r.cycle === 'MONTHLY')
   const annual = x.rows.filter((r) => r.cycle === 'ANNUAL')
   const krw = (v: string | null | undefined) => (v === undefined ? '' : v === null ? f.noFx : won(v))
   return (
     <tr>
-      <Item title={f.idleTitle} sub={f.idleSub(x.plans)} />
+      <Item title={f.idleTitle} sub={f.idleSub(x.plans)} href={href} />
       <td className="num" data-label={f.cols.amount}>{x.totalKrw !== undefined ? <b className="fin__amount">{won(x.totalKrw)}</b> : f.none}</td>
       <td data-label={f.cols.parts}>
         {x.idleSeats === 0 ? <span className="fin__empty">{f.idleNone}</span> : (

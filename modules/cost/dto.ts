@@ -517,3 +517,97 @@ export type HardwareFinanceDto = {
   loss: { count: number; krw?: string }
   excluded: number
 }
+
+/**
+ * 소프트웨어 라이선스 갱신 예정 금액 상세(`/finance/renewals`, screens "재무 상세", 03-flows 13 표 "갱신 예정 금액", 리뷰 R-100). `cost` 조회와
+ * `cost.dashSoftware` 가 있어야 한다(없으면 404). 금액은 `cost.amount` 가 보일 때만 싣는다(절대 규칙 2) — 없으면 꺾은선도 없다.
+ */
+export type RenewalsFinanceDto = {
+  /** 앞으로 몇 개월(12 · 6) */
+  range: 12 | 6
+  /** 구분 — 전체 · 원화 계약 · 외화 계약 */
+  currency: 'all' | 'krw' | 'fx'
+  totalKrw?: string
+  /** 가장 큰 달 — 그달 금액과 그달 가장 큰 소프트웨어 */
+  peak: { period: string; name: string; krw?: string } | null
+  /** 이번 달부터 기간 끝 달까지 — 그달 금액 · 누계 · 그달 갱신하는 소프트웨어 이름(금액 큰 순) */
+  months: { period: string; krw?: string; cumulative?: string; names: string[] }[]
+  rows: {
+    contractId: string
+    on: string
+    softwareId: string | null
+    name: string
+    plan: string | null
+    /** 사용 팀 — 둘까지는 이름, 셋부터 "n개 팀"(좌석 쓰는 사람의 직속 조직) */
+    teams: string | null
+    /** 좌석 쓰는 계정 수 — `software.seats` 가 보일 때만 */
+    seats?: number
+    krw?: string
+    /** 외화 계약이면 그 통화 — 꼬리표 "예상 · USD 최근 환율" */
+    currency: string | null
+  }[]
+}
+
+/**
+ * 소프트웨어 미사용 좌석 비용 상세(`/finance/idle-seats`, screens "재무 상세", 03-flows 13 표 "미사용 좌석 비용(누계)", 리뷰 R-100). `cost` 조회와
+ * `cost.dashSoftware` 가 있어야 한다. 셀 좌석(`software.seats`)이 숨김인 플랜은 넣지 않는다. 금액은 `cost.amount` 가 보일 때만.
+ */
+export type IdleSeatsFinanceDto = {
+  /** 최근 몇 개월(12 · 6 · 3) */
+  months: 12 | 6 | 3
+  /** 기록이 고른 기간보다 짧으면 기록이 있는 달 수 — "기록 시작 후 n개월분" */
+  recorded: number | null
+  totalKrw?: string
+  /** 이번 달 미사용 좌석 합 */
+  idleSeats: number
+  /** 달마다 미사용 좌석 비용 */
+  trend: { period: string; krw: string }[] | null
+  /**
+   * 그래프 아래 — 이번 달 미사용 비용과 플랜별 줄(03-decisions 13-207). 금액이 보일 때만. 줄은 지금 미사용 좌석이 있는 플랜 전부(합치지 않음),
+   * 이번 달 금액 큰 순. 금액은 아래 표 · 그래프와 같은 셈(미사용 좌석 × 이번 달 1석 단가, 환율이 없으면 null). `cleanup` 은 이어진 달 3개월 이상.
+   */
+  now?: {
+    krw: string
+    rows: { softwareId: string; planId: string; label: string; idle: number; krw: string | null; cleanup: boolean }[]
+  }
+  plans: {
+    softwareId: string
+    planId: string
+    label: string
+    teams: string | null
+    /** 이번 달 — 사용 · 미사용 · 상한 */
+    used: number
+    idle: number
+    cap: number | null
+    /** 이어진 달 — 미사용이 이번 달까지 끊기지 않은 달 수 */
+    streak: number
+    /** 이번 달 1석 월 단가(원화, 환율이 없으면 null) */
+    seatKrw?: string | null
+    /** 고른 기간 누계 */
+    krw?: string
+  }[]
+}
+
+/**
+ * 팀별 1인당 소프트웨어 월 비용 상세(`/finance/team-cost`, screens "재무 상세", 03-flows 13 표 "팀별 1인당 월 비용", 리뷰 R-100). `cost` 조회와
+ * `cost.dashSoftware` 가 있어야 한다. 금액은 `cost.amount` 가 보일 때만. 팀은 사람 몫이 있거나 지금 재직 인원이 있는 직속 조직.
+ */
+export type TeamCostFinanceDto = {
+  months: 3 | 6 | 12
+  /** 고른 팀(없으면 전체) */
+  team: string | null
+  teams: { id: string; name: string }[]
+  periods: string[]
+  rows: {
+    orgId: string
+    name: string
+    /** 지금 재직 인원(퇴사 제외) */
+    people: number
+    /** 달마다 1인당(원 단위 내림) — 인원이 0 이면 null */
+    perHead?: (string | null)[]
+    /** 이번 달 팀 몫 합 */
+    totalKrw?: string
+    /** 이번 달 1인당의 전월 대비 % — 금액과 같은 판정 */
+    pct?: number | null
+  }[]
+}

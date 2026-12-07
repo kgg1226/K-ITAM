@@ -71,7 +71,7 @@ export const assetListHref = (locale: string, q: AssetListQuery = {}) => at(loca
 // ── 소프트웨어 · 계약 · 계정 ──────────────────────────
 
 /** 소프트웨어 상세 */
-export const softwareHref = (locale: string, id: string) => at(locale, `/software/${seg(id)}`)
+export const softwareHref = (locale: string, id: string, q: { plan?: string | null } = {}) => at(locale, `/software/${seg(id)}`, q)
 /** 소프트웨어 상세의 플랜 수정 칸(오른쪽 영역) — 좌석 초과 경고 상자의 "좌석 상한 고치기" 가 여기로 간다(03-decisions 13-89) */
 export const planEditHref = (locale: string, softwareId: string, planId: string) =>
   at(locale, `/software/${seg(softwareId)}`, { do: 'plan-edit', pid: planId })
@@ -95,6 +95,14 @@ export const contractListHref = (locale: string) => at(locale, '/contracts')
 export const dashboardHref = (locale: string) => at(locale, '')
 /** 하드웨어 자산 감가액 · 잔존가와 교체 예상가 — 대분류(`category`)로 거른다. 비우면 전체 */
 export const financeHardwareHref = (locale: string, q: { category?: string | null } = {}) => at(locale, '/finance/hardware', q)
+/** 소프트웨어 라이선스 갱신 예정 금액(리뷰 R-100) — 기간 `range`(12m · 6m) · 구분 `currency`(all · krw · fx) */
+export const financeRenewalsHref = (locale: string, q: { range?: '12m' | '6m'; currency?: string } = {}) => at(locale, '/finance/renewals', q)
+/** 소프트웨어 미사용 좌석 비용(리뷰 R-100) — 기간 `months`(12 · 6 · 3) */
+export const financeIdleSeatsHref = (locale: string, q: { months?: number } = {}) => at(locale, '/finance/idle-seats', q)
+/** 팀별 1인당 소프트웨어 월 환산(리뷰 R-100) — 팀 `team`(조직 id, 비우면 전체) · 기간 `months`(3 · 6 · 12) */
+export const financeTeamCostHref = (locale: string, q: { team?: string | null; months?: number } = {}) => at(locale, '/finance/team-cost', q)
+/** 비용·계약 비교 탭 — `card` 를 주면 소프트웨어 비용 카드의 그 비교 기준(팀별 · 직무별 …)을 연 채(리뷰 R-100) */
+export const costCompareHref = (locale: string, q: { card?: string } = {}) => at(locale, '/costs', { tab: 'compare', ...q })
 
 /**
  * 계정 관리 — 소프트웨어로 거를 수 있다("이용 좌석 n / m석" 에서 온다). 기본 보기가 "확인 필요" 라 좌석 숫자와 건수를 맞추려면

@@ -24,6 +24,7 @@ import type {
   PaymentDto, RenewalDto, TargetCostDto, TargetDto, TerminateResultDto, PlanRenewalDto,
   AssetPurchaseInfoDto, CostExportRowDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto, SoftwareFiguresDto, LastContractTermDto,
   SoftwareRenewalsDto, MonthShareDto, FinanceOverviewDto, HardwareFinanceDto, ReplacementCellDto, ContractYearDto, PreviousChoiceDto, RenewDraftDto, LeaveAccountCostsDto,
+  RenewalsFinanceDto, IdleSeatsFinanceDto, TeamCostFinanceDto,
 } from './dto'
 import {
   applyTermination, contractTermKey, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
@@ -35,6 +36,7 @@ import {
   FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type FxQuote, leaveAccountCosts,
   idleSeatCover, idleSeatKrw, idleSeats, monthTrend,
   bookTotals, depreciationAt, disposalLossIn, hardwareBook, replacementEstimate, type BookTotals, type HardwareBookItem, type ReplacementCell,
+  byIdleNow, changePct, idleStreak, needsCleanup, periodsBetween, recordedMonths, renewalMonths,
 } from './rules'
 import { ko } from './locales/ko'
 import { fields } from './visibility'
@@ -2195,6 +2197,41 @@ function yearAheadLast(day: string): string {
 }
 
 /**
+ * 갱신 예정 줄(03-flows 13 표 "갱신 예정 금액") — 갱신일이 오늘부터 `until` 까지인 소프트웨어 계약(갱신 목록과 같은 창 — 일회성 · 해지 · 보관 ·
+ * 갱신한 계약 제외, 지난 갱신일은 빼고). 한 주기 금액 = 계약 금액의 소프트웨어 몫, 외화는 그 통화의 **가장 최근 고시**(없으면 계약의 환율).
+ * 재무 개요의 줄과 `/finance/renewals` 가 함께 쓴다 — 두 곳의 숫자가 같다.
+ */
+async function renewalRows(ctx: Ctx, today: string, until: string) {
+  const rows = (await prisma.contract.findMany({
+    where: { ...renewalWindow(until), targets: { some: { softwareId: { not: null } } } },
+    include: { targets: { orderBy: { id: 'asc' } } },
+    take: 500,
+  })).filter((c) => renewOn(c) >= today)
+  const swIds = [...new Set(rows.flatMap((c) => c.targets.map((t) => t.softwareId).filter((x): x is string => !!x)))]
+  const swNames = await listSoftwareNames(ctx, swIds)
+  const currencies = [...new Set(rows.map((c) => c.currency).filter((c) => c !== 'KRW'))]
+  const latest = new Map((await Promise.all(currencies.map((cur) => prisma.fxRate.findFirst({ where: { currency: cur }, orderBy: { date: 'desc' } }))))
+    .filter((r): r is NonNullable<typeof r> => r !== null).map((r) => [r.currency, r.rate.toString()]))
+  const bySw = new Map<string, bigint>()
+  const out = rows.map((c) => {
+    const rate = c.currency === 'KRW' ? null : latest.get(c.currency) ?? money(c.fxRate)
+    const whole = BigInt(toKrw(c.amount.toString(), rate))
+    let krw = 0n
+    for (const { target, amount: part } of splitAcrossTargets(whole, c.targets)) {
+      if (!target.softwareId) continue
+      krw += part
+      bySw.set(target.softwareId, (bySw.get(target.softwareId) ?? 0n) + part)
+    }
+    const names = c.targets.map((t) => (t.softwareId ? swNames.get(t.softwareId) : undefined)).filter((n): n is string => !!n)
+    return {
+      contractId: c.id, on: renewOn(c), name: names.length > 0 ? [...new Set(names)].join(' · ') : c.name, krw, currency: c.currency,
+      targets: c.targets.filter((t) => t.softwareId).map((t) => ({ softwareId: t.softwareId!, planId: t.planId })),
+    }
+  }).sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : a.name.localeCompare(b.name, 'ko')))
+  return { rows: out, bySw, swNames }
+}
+
+/**
  * 대시보드 재무 개요(screens "대시보드" 재무 개요, 03-flows 13 "재무 개요와 상세", 03-decisions 13-185 · 13-182, 리뷰 R-98).
  * `cost` 조회 권한이 없으면 404 — 조각도 부르지 않는다. 줄은 그 줄의 공개 설정이 보일 때만, 금액 칸은 `cost.amount` 가 보일 때만 싣는다.
  *
@@ -2233,29 +2270,7 @@ export async function getFinanceOverview(ctx: Ctx, today = kstToday()): Promise<
   if (!showSoftware) return out
 
   // ── 갱신 예정 ──
-  const rows = (await prisma.contract.findMany({
-    where: { ...renewalWindow(yearAheadLast(today)), targets: { some: { softwareId: { not: null } } } },
-    include: { targets: { orderBy: { id: 'asc' } } },
-    take: 500,
-  })).filter((c) => renewOn(c) >= today)
-  const swIds = [...new Set(rows.flatMap((c) => c.targets.map((t) => t.softwareId).filter((x): x is string => !!x)))]
-  const swNames = await listSoftwareNames(ctx, swIds)
-  const currencies = [...new Set(rows.map((c) => c.currency).filter((c) => c !== 'KRW'))]
-  const latest = new Map((await Promise.all(currencies.map((cur) => prisma.fxRate.findFirst({ where: { currency: cur }, orderBy: { date: 'desc' } }))))
-    .filter((r): r is NonNullable<typeof r> => r !== null).map((r) => [r.currency, r.rate.toString()]))
-  const bySw = new Map<string, bigint>()
-  const renewRows = rows.map((c) => {
-    const rate = c.currency === 'KRW' ? null : latest.get(c.currency) ?? money(c.fxRate)
-    const whole = BigInt(toKrw(c.amount.toString(), rate))
-    let krw = 0n
-    for (const { target, amount: part } of splitAcrossTargets(whole, c.targets)) {
-      if (!target.softwareId) continue
-      krw += part
-      bySw.set(target.softwareId, (bySw.get(target.softwareId) ?? 0n) + part)
-    }
-    const names = c.targets.map((t) => (t.softwareId ? swNames.get(t.softwareId) : undefined)).filter((n): n is string => !!n)
-    return { on: renewOn(c), name: names.length > 0 ? [...new Set(names)].join(' · ') : c.name, krw }
-  }).sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : a.name.localeCompare(b.name, 'ko')))
+  const { rows: renewRows, bySw, swNames } = await renewalRows(ctx, today, yearAheadLast(today))
   const total = renewRows.reduce((s, r) => s + r.krw, 0n)
   const first = renewRows[0]
   out.renewals = {
@@ -2671,4 +2686,219 @@ export async function updateAssetPurchase(ctx: Ctx, input: PurchaseWrite): Promi
     assetId: a.id, version: input.version, actorId: ctx.userId,
     purchasePrice: price === null ? null : BigInt(price).toString(), purchasedAt: day,
   })
+}
+
+// ══ 재무 상세 — 갱신 예정 · 미사용 좌석 · 팀별 1인당 (screens "재무 상세", 03-flows 13 "재무 개요와 상세", 03-decisions 13-185 · 13-182, 리뷰 R-100) ══
+
+/** 재무 상세의 소프트웨어 화면 셋은 재무 개요의 소프트웨어 줄과 같은 판정 — `cost` 조회와 `cost.dashSoftware`. 없으면 404(주소로 직접 와도) */
+function requireFinanceSoftware(ctx: Ctx) {
+  requireRead(ctx)
+  if (!canSeeField(ctx, fields.dashSoftware)) throw new NotFound()
+}
+
+/** 사용 팀 글 — 둘까지는 이름, 셋부터 "n개 팀". 없으면 null */
+function teamsText(names: readonly string[]): string | null {
+  const v = [...new Set(names)].sort((a, b) => a.localeCompare(b, 'ko'))
+  if (v.length === 0) return null
+  return v.length <= 2 ? v.join(' · ') : ko.finx.teamsMany(v.length)
+}
+
+/** 좌석(소프트웨어 · 플랜)마다 쓰는 사람의 직속 조직 이름과 좌석 수를 찾는 함수 — 갱신 예정 · 미사용 좌석 표의 "사용 팀" */
+async function seatTeams(ctx: Ctx) {
+  const [seats, people] = await Promise.all([listSeatFacts(ctx), listCostPeople(ctx)])
+  const orgOf = new Map(people.people.map((p) => [p.id, p.orgId]))
+  const orgName = new Map(people.orgs.map((o) => [o.id, o.name]))
+  const bySw = new Map(seats.software.map((s) => [s.id, s]))
+  const of = (softwareId: string, planIds: readonly string[] | null) => {
+    const list = (bySw.get(softwareId)?.seats ?? []).filter((s) => planIds === null || planIds.includes(s.planId))
+    const names = list.map((s) => (s.personId ? orgOf.get(s.personId) : null)).map((o) => (o ? orgName.get(o) : undefined))
+      .filter((n): n is string => !!n)
+    return { teams: names, seats: list.length }
+  }
+  return { of, showSeats: seats.show.seats }
+}
+
+/**
+ * 소프트웨어 라이선스 갱신 예정 금액 상세(`/finance/renewals`). 줄은 재무 개요의 "갱신 예정" 과 같은 읽기(`renewalRows`) — 기간 12개월이면
+ * 머리 합계가 개요 줄의 금액과 같다. 6개월은 오늘부터 6개월 뒤 전날까지. 구분은 계약 통화(원화 · 외화).
+ */
+export async function getRenewalsFinance(
+  ctx: Ctx, q: { range: 12 | 6; currency: 'all' | 'krw' | 'fx' }, today = kstToday(),
+): Promise<RenewalsFinanceDto> {
+  requireFinanceSoftware(ctx)
+  const showAmount = canSeeField(ctx, fields.amount)
+  const until = q.range === 12 ? yearAheadLast(today) : monthsAheadLast(today, 6)
+  const { rows: all } = await renewalRows(ctx, today, until)
+  const rows = all.filter((r) => (q.currency === 'all' ? true : q.currency === 'krw' ? r.currency === 'KRW' : r.currency !== 'KRW'))
+  const months = periodsBetween(monthOf(today), monthOf(until))
+  const byMonth = renewalMonths(rows, months)
+  const planIds = [...new Set(rows.flatMap((r) => r.targets.map((t) => t.planId).filter((x): x is string => !!x)))]
+  const [plans, teams] = await Promise.all([listPlanBriefs(ctx, planIds), seatTeams(ctx)])
+
+  // 가장 큰 달 — 그달 금액이 가장 크고(같으면 이른 달), 이름은 그달 가장 큰 소프트웨어
+  const peakMonth = byMonth.reduce<(typeof byMonth)[number] | null>((m, x) => (x.krw > 0n && (!m || x.krw > m.krw) ? x : m), null)
+  const peakRow = peakMonth ? byAmountDesc(rows.filter((r) => r.on.slice(0, 7) === peakMonth.period).map((r) => ({ label: r.name, amount: r.krw })))[0] : undefined
+
+  return {
+    range: q.range, currency: q.currency,
+    ...(showAmount ? { totalKrw: rows.reduce((s, r) => s + r.krw, 0n).toString() } : {}),
+    peak: peakMonth && peakRow ? { period: peakMonth.period, name: peakRow.label, ...(showAmount ? { krw: peakMonth.krw.toString() } : {}) } : null,
+    months: byMonth.map((m) => ({
+      period: m.period, names: m.names, ...(showAmount ? { krw: m.krw.toString(), cumulative: m.cumulative.toString() } : {}),
+    })),
+    rows: rows.map((r) => {
+      const sw = r.targets[0]?.softwareId ?? null
+      const planNames = r.targets.map((t) => (t.planId ? plans.get(t.planId)?.name : undefined)).filter((n): n is string => !!n)
+      // 대상 소프트웨어마다 그 플랜(플랜 계약) 또는 모든 좌석(소프트웨어 전체 계약)
+      const used = r.targets.map((t) => teams.of(t.softwareId, t.planId ? [t.planId] : null))
+      return {
+        contractId: r.contractId, on: r.on, softwareId: sw, name: r.name,
+        plan: planNames.length > 0 ? [...new Set(planNames)].join(' · ') : null,
+        teams: teamsText(used.flatMap((u) => u.teams)),
+        ...(teams.showSeats ? { seats: used.reduce((s, u) => s + u.seats, 0) } : {}),
+        ...(showAmount ? { krw: r.krw.toString() } : {}),
+        currency: r.currency === 'KRW' ? null : r.currency,
+      }
+    }),
+  }
+}
+
+/** `day` 부터 n 개월 뒤 같은 날의 전날(그 날이 없는 달이면 그달 말일) — 갱신 예정 "앞으로 6개월" 의 끝 */
+function monthsAheadLast(day: string, n: number): string {
+  const target = addMonths(monthOf(day), n)
+  const last = lastDayOf(target)
+  return day.slice(8) > last.slice(8) ? last : addDays(`${target}-${day.slice(8)}`, -1)
+}
+
+/** 미사용 좌석 기록을 거슬러 볼 첫 달 — "이어진 달" 은 고른 기간보다 길 수 있다 */
+const IDLE_HISTORY_FROM = '2000-01'
+
+/**
+ * 소프트웨어 미사용 좌석 비용 상세(`/finance/idle-seats`). 셈은 재무 개요 줄과 같다 — 단가 플랜의 달마다 빈 좌석(지난 달은 `plan_seat_month`,
+ * 이번 달은 지금 값) × 그달 1석 월 단가(`planCosts` 의 `seatKrw`)를 고른 기간(12 · 6 · 3개월, 이번 달 포함)만큼 더한다. 그래서 12개월 합계가
+ * 개요 줄의 누계와 같다. 줄은 기간 안에 빈 좌석이 있었던 플랜. 셀 좌석이 숨김인 플랜은 넣지 않는다(개요와 같다).
+ */
+export async function getIdleSeatsFinance(ctx: Ctx, q: { months: 12 | 6 | 3 }, today = kstToday()): Promise<IdleSeatsFinanceDto> {
+  requireFinanceSoftware(ctx)
+  const showAmount = canSeeField(ctx, fields.amount)
+  const thisMonth = monthOf(today)
+  const months = periodsBetween(addMonths(thisMonth, 1 - q.months), thisMonth)
+  const [pcs, history, teams] = await Promise.all([
+    planCosts(ctx, months[0]!, thisMonth, undefined, today),
+    listPlanCostBasis(ctx, { from: IDLE_HISTORY_FROM, to: thisMonth }),
+    seatTeams(ctx),
+  ])
+  const shown = pcs.filter((x) => x.plan.show.seats)
+  const hist = new Map(history.map((h) => [h.planId, h]))
+  const byMonth = new Map(months.map((m) => [m, 0n]))
+  let firstRecord: string | null = null
+  const plans: IdleSeatsFinanceDto['plans'] = []
+  for (const x of shown) {
+    const basisAt = (period: string) => (period < thisMonth ? x.plan.months.get(period) : x.plan.live)
+    let krw = 0n
+    let any = false
+    for (const period of months) {
+      const b = basisAt(period)
+      if (b && period < thisMonth && (firstRecord === null || period < firstRecord)) firstRecord = period
+      const empty = b ? idleSeats(b.seatCap, b.seatsUsed) : 0
+      if (empty === 0) continue
+      any = true
+      const seatKrw = x.byMonth.get(period)?.seatKrw ?? null
+      if (seatKrw !== null) {
+        krw += seatKrw * BigInt(empty)
+        byMonth.set(period, byMonth.get(period)! + seatKrw * BigInt(empty))
+      }
+    }
+    if (!any) continue
+    const h = hist.get(x.plan.planId)
+    for (const p of h?.months.keys() ?? []) if (firstRecord === null || p < firstRecord) firstRecord = p
+    const streak = idleStreak((p) => {
+      const b = p < thisMonth ? h?.months.get(p) : x.plan.live
+      return b ? idleSeats(b.seatCap, b.seatsUsed) : null
+    }, thisMonth)
+    const live = x.plan.live
+    plans.push({
+      softwareId: x.plan.softwareId, planId: x.plan.planId, label: planLabel(x.plan),
+      teams: teamsText(teams.of(x.plan.softwareId, [x.plan.planId]).teams),
+      used: Math.max(0, live.seatsUsed), idle: idleSeats(live.seatCap, live.seatsUsed), cap: live.seatCap, streak,
+      ...(showAmount ? { seatKrw: x.byMonth.get(thisMonth)?.seatKrw?.toString() ?? null, krw: krw.toString() } : {}),
+    })
+  }
+  // 누계 큰 순(금액이 숨김이면 미사용 좌석 많은 순), 같으면 이름 순
+  plans.sort((a, b) => {
+    const d = showAmount ? Number(BigInt(b.krw ?? '0') - BigInt(a.krw ?? '0')) : b.idle - a.idle
+    return d !== 0 ? Math.sign(d) : a.label.localeCompare(b.label, 'ko')
+  })
+  const total = [...byMonth.values()].reduce((s, v) => s + v, 0n)
+  // 그래프 아래 목록(13-207) — 지금 미사용 좌석이 있는 플랜 전부, 이번 달 금액은 위 달별 셈의 이번 달 몫과 같다
+  const nowRows = byIdleNow(plans.filter((p) => p.idle > 0).map((p) => ({
+    softwareId: p.softwareId, planId: p.planId, label: p.label, idle: p.idle, cleanup: needsCleanup(p.streak),
+    nowKrw: p.seatKrw ? BigInt(p.seatKrw) * BigInt(p.idle) : null,
+  })))
+  return {
+    months: q.months,
+    recorded: recordedMonths(firstRecord, months),
+    idleSeats: plans.reduce((s, p) => s + p.idle, 0),
+    ...(showAmount ? {
+      totalKrw: total.toString(),
+      now: {
+        krw: byMonth.get(thisMonth)!.toString(),
+        rows: nowRows.map(({ nowKrw, ...r }) => ({ ...r, krw: nowKrw === null ? null : nowKrw.toString() })),
+      },
+    } : {}),
+    trend: showAmount ? months.map((period) => ({ period, krw: byMonth.get(period)!.toString() })) : null,
+    plans,
+  }
+}
+
+/**
+ * 팀별 1인당 소프트웨어 월 비용 상세(`/finance/team-cost`). 03-flows 13 표 — 그달 팀의 사람 몫 합(나누기 규칙 1 ~ 5, 비교 탭 팀별과 같은
+ * `allocateSoftware` · `splitPeople`) ÷ 그 팀의 **지금** 재직 인원(퇴사 제외, 원 단위 내림). 지난달도 지금 소속 · 지금 좌석으로 센다 —
+ * 소속 · 좌석 기록을 두지 않는다(화면에 적는다). 달마다 바뀌는 것은 계약 · 플랜 단가의 그달 몫(`sharesAt`)이다. 공통 계약 · 미사용 · 퇴사자 몫은
+ * 넣지 않는다. 팀은 직속 조직(U7-1 (ㄱ)) — 조직 없음은 줄이 없다.
+ */
+export async function getTeamCostFinance(
+  ctx: Ctx, q: { team: string | null; months: 3 | 6 | 12 }, today = kstToday(),
+): Promise<TeamCostFinanceDto> {
+  requireFinanceSoftware(ctx)
+  const showAmount = canSeeField(ctx, fields.amount)
+  const thisMonth = monthOf(today)
+  const periods = periodsBetween(addMonths(thisMonth, 1 - q.months), thisMonth)
+  const [contracts, seats, people] = await Promise.all([
+    contractFacts(periods[0]!, thisMonth, {}, { ctx, today }),
+    listSeatFacts(ctx),
+    listCostPeople(ctx),
+  ])
+  const facts = new Map(people.people.map((p) => [p.id, p]))
+  const heads = headcount(people.people, (p) => p.orgId)
+  const perMonth = periods.map((period) => {
+    const shares = sharesAt(contracts, period)
+    const byPerson = new Map<string, bigint>()
+    for (const sw of seats.software) {
+      const s = shares.bySoftware.get(sw.id)
+      if (!s) continue
+      for (const [p, v] of allocateSoftware(sw.plans, sw.seats, s).byPerson) byPerson.set(p, (byPerson.get(p) ?? 0n) + v)
+    }
+    return splitPeople(byPerson, facts, (p) => p.orgId).groups
+  })
+  // 팀 — 어느 달이든 몫이 있거나 지금 재직 인원이 있는 직속 조직, 조직 화면 차례
+  const used = new Set<string>([...heads.keys(), ...perMonth.flatMap((g) => [...g.keys()])].filter((k): k is string => k !== null))
+  const teams = people.orgs.filter((o) => used.has(o.id)).map((o) => ({ id: o.id, name: o.name }))
+  const picked = q.team && teams.some((t) => t.id === q.team) ? q.team : null
+  const rows = teams.filter((t) => picked === null || t.id === picked).map((t) => {
+    const n = heads.get(t.id) ?? 0
+    const amounts = perMonth.map((g) => g.get(t.id)?.amount ?? 0n)
+    const per = amounts.map((a) => perHead(a, n))
+    const last = per[per.length - 1] ?? null
+    const prev = per.length > 1 ? per[per.length - 2] ?? null : null
+    return {
+      orgId: t.id, name: t.name, people: n,
+      ...(showAmount ? {
+        perHead: per.map((v) => (v === null ? null : v.toString())),
+        totalKrw: amounts[amounts.length - 1]!.toString(),
+        pct: last === null || prev === null ? null : changePct(prev, last),
+      } : {}),
+    }
+  })
+  return { months: q.months, team: picked, teams, periods, rows }
 }

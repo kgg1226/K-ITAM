@@ -16,7 +16,7 @@ export type CostFigure = { label: string; value: string; unit?: string; sub?: st
  * 대시보드 비용 카드(screens.md "대시보드", 시안 `Main.png` · `CostTabs.png`). 비교 기준을 누르면 카드 안만 바뀐다 —
  * 네 보기의 숫자는 처음에 함께 받는다(클라이언트 상태). 원형 그래프는 CSS 로 그린다(06-tech-choices — 차트 라이브러리 없음).
  */
-export function CostCard({ id, title, basis, figures, tabs, users, notes, locale, empty = d.empty, extra }: {
+export function CostCard({ id, title, basis, figures, tabs, users, notes, locale, empty = d.empty, extra, initialTab, tabLinks }: {
   /** 소프트웨어 이름 링크의 언어(step-U U-12k) */
   locale: string
   id: string
@@ -30,8 +30,12 @@ export function CostCard({ id, title, basis, figures, tabs, users, notes, locale
   empty?: string
   /** 비교 기준 아래 · 안내 줄 위에 그릴 것 — 소프트웨어 카드의 "이번 달에 셀 비용" 표(03-decisions 13-105, 서버가 그려 넘긴다) */
   extra?: ReactNode
+  /** 처음 연 비교 기준(주소의 `card` — 재무 상세 팀별에서 왔을 때 "팀별", 리뷰 R-100). 없는 기준이면 첫 기준 */
+  initialTab?: string
+  /** 비교 기준마다 본문 머리의 이동 — 팀별의 "1인당 월간 비용 추이 →"(screens "재무 상세", 리뷰 R-100) */
+  tabLinks?: Partial<Record<string, { label: string; href: string }>>
 }) {
-  const [key, setKey] = useState(tabs[0]?.key)
+  const [key, setKey] = useState(tabs.some((t) => t.key === initialTab) ? initialTab : tabs[0]?.key)
   const tab = tabs.find((t) => t.key === key) ?? tabs[0]
   return (
     <section className="cost-card" aria-labelledby={`${id}-title`}>
@@ -73,6 +77,9 @@ export function CostCard({ id, title, basis, figures, tabs, users, notes, locale
 
       {tab ? (
         <div className="cost-card__body" id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${tab.key}`}>
+          {tabLinks?.[tab.key] && (
+            <p className="cost-card__go"><Link href={tabLinks[tab.key]!.href}>{tabLinks[tab.key]!.label} <span aria-hidden="true">→</span></Link></p>
+          )}
           {tab.key === 'user' && users ? <UserRank users={users} empty={empty} /> : <Breakdown tab={tab} locale={locale} empty={empty} />}
         </div>
       ) : null}

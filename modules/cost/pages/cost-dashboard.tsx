@@ -28,7 +28,7 @@ const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/
  * 주기 버튼(03-decisions 13-9, R-36) — 연간 · 월간 · 일회성을 여럿 고른다(`cycle=ANNUAL&cycle=MONTHLY`). 한 계약은 주기가 하나라 OR 로 잠근다.
  * 예전 주소 `onetime=off`(일회성 제외)는 연간 · 월간으로, `onetime=only` 는 일회성으로 읽는다
  */
-type Query = { from?: string; to?: string; cycle?: QueryValue; onetime?: string; tab?: string }
+type Query = { from?: string; to?: string; cycle?: QueryValue; onetime?: string; tab?: string; card?: string }
 const CYCLES: ContractCycle[] = ['ANNUAL', 'MONTHLY', 'ONETIME']
 
 /** 'YYYY-MM' 에 n 달을 더한다. */
@@ -59,7 +59,7 @@ export default async function CostDashboardPage(props: {
         <PageHead title={ko.costTitle} desc={ko.bothNote} />
         <LinkTabs tabs={views} current={view} href={`/${locale}/costs`} label={ko.costViewsLabel} />
         <div className="costs__compare">
-          {canSeeField(ctx, fields.dashSoftware) && <DashSoftware ctx={ctx} locale={locale} />}
+          {canSeeField(ctx, fields.dashSoftware) && <DashSoftware ctx={ctx} locale={locale} card={typeof q.card === 'string' ? q.card : undefined} />}
           {canSeeField(ctx, fields.dashHardware) && <DashHardware ctx={ctx} locale={locale} />}
         </div>
       </section>

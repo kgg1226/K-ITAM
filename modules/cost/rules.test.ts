@@ -1152,3 +1152,145 @@ describe('replacementEstimate — 교체 예상가(올해 · 내년, 13-188)', (
     expect([s.replacementCount, s.replacementPrice]).toEqual([1, 1_000n])
   })
 })
+
+// ── 재무 상세 — 갱신 예정 · 미사용 좌석 · 팀별 1인당 (03-flows 13 "재무 개요와 상세", 리뷰 R-100) ─────────
+import { labelTiers as r100Tiers, labelWidth as r100Width, LABEL_GAP as R100_GAP } from './rules'
+import { byIdleNow as r100ByIdleNow, idleStreak as r100Streak, needsCleanup as r100Cleanup, periodsBetween as r100Periods, pickOne as r100Pick, recordedMonths as r100Recorded, renewalMonths as r100Months } from './rules'
+
+describe('재무 상세 거르기 · 달 — 리뷰 R-100', () => {
+  it('주소의 값이 허용 값이 아니면 첫 값(기본)', () => {
+    expect(r100Pick('6', [12, 6] as const)).toBe(6)
+    expect(r100Pick('7', [12, 6] as const)).toBe(12)
+    expect(r100Pick(undefined, ['all', 'krw', 'fx'] as const)).toBe('all')
+    expect(r100Pick(['fx', 'krw'], ['all', 'krw', 'fx'] as const)).toBe('fx')
+  })
+
+  it('달 차례는 해를 넘는다', () => {
+    expect(r100Periods('2026-11', '2027-02')).toEqual(['2026-11', '2026-12', '2027-01', '2027-02'])
+  })
+})
+
+describe('갱신 예정의 달마다 누계 — 리뷰 R-100', () => {
+  it('누계는 달마다 더하고, 점 위 이름은 그달 금액 큰 순', () => {
+    const m = r100Months([
+      { on: '2026-12-20', name: '디자인 툴', krw: 2_400_000n },
+      { on: '2027-02-28', name: '문서 협업', krw: 1_800_000n },
+      { on: '2027-02-01', name: '화상회의', krw: 2_000_000n },
+    ], ['2026-12', '2027-01', '2027-02'])
+    expect(m.map((x) => x.cumulative)).toEqual([2_400_000n, 2_400_000n, 6_200_000n])
+    expect(m.map((x) => x.krw)).toEqual([2_400_000n, 0n, 3_800_000n])
+    expect(m[2]!.names).toEqual(['화상회의', '문서 협업'])
+    expect(m[1]!.names).toEqual([])
+  })
+})
+
+describe('미사용 좌석 — 이어진 달 · 기록 시작 — 리뷰 R-100', () => {
+  const idle = (map: Record<string, number>) => (p: string) => (p in map ? map[p]! : null)
+
+  it('이번 달까지 끊기지 않은 달 수 — 끊긴 달(0)에서 다시 1', () => {
+    expect(r100Streak(idle({ '2026-09': 2, '2026-10': 0, '2026-11': 1, '2026-12': 3 }), '2026-12')).toBe(2)
+    expect(r100Streak(idle({ '2026-11': 1, '2026-12': 0 }), '2026-12')).toBe(0)
+    expect(r100Streak(idle({ '2026-10': 1, '2026-11': 2, '2026-12': 2 }), '2026-12')).toBe(3)
+  })
+
+  it('기록이 없는 달은 끊긴 것으로 본다', () => {
+    expect(r100Streak(idle({ '2026-10': 1, '2026-12': 2 }), '2026-12')).toBe(1)
+  })
+
+  it('기록이 고른 기간보다 짧으면 그 달 수, 다 차면 null', () => {
+    const twelve = r100Periods('2026-01', '2026-12')
+    expect(r100Recorded('2026-09', twelve)).toBe(4)
+    expect(r100Recorded('2025-03', twelve)).toBeNull()
+    expect(r100Recorded('2026-01', twelve)).toBeNull()
+    // 지난 달 기록이 하나도 없으면 이번 달(지금 값) 하나
+    expect(r100Recorded(null, twelve)).toBe(1)
+  })
+})
+
+describe('미사용 좌석 그래프 아래 목록 — 03-decisions 13-207', () => {
+  it('이어진 달 2 는 정리 권고가 아니고 3 부터 정리 권고', () => {
+    expect(r100Cleanup(0)).toBe(false)
+    expect(r100Cleanup(2)).toBe(false)
+    expect(r100Cleanup(3)).toBe(true)
+    expect(r100Cleanup(14)).toBe(true)
+  })
+
+  it('이번 달 금액 큰 순 · 환율 없음은 뒤 · 같으면 이름 순 — 합치지 않는다', () => {
+    const rows = [
+      { label: '나 도구', nowKrw: 30_000n },
+      { label: '외화 도구', nowKrw: null },
+      { label: '가 도구', nowKrw: 30_000n },
+      { label: '다 도구', nowKrw: 90_000n },
+      { label: '라 도구', nowKrw: 10_000n },
+      { label: '마 도구', nowKrw: 5_000n },
+      { label: '바 도구', nowKrw: 1_000n },
+      { label: '사 도구', nowKrw: 500n },
+    ]
+    expect(r100ByIdleNow(rows).map((r) => r.label)).toEqual(['다 도구', '가 도구', '나 도구', '라 도구', '마 도구', '바 도구', '사 도구', '외화 도구'])
+  })
+})
+
+describe('갱신 예정 점 위 글의 높이 차례 — 리뷰 149, 13-212', () => {
+  // 13점 · 그림 폭 960 — 갱신 예정 12개월과 같은 점 사이(약 74)
+  const n = 13
+  const x = (i: number) => ((i + 0.5) / n) * 960
+  const spanOf = (text: string, i: number) => {
+    const w = r100Width(text)
+    return i === n - 1 ? { from: x(i) + 6 - w, to: x(i) + 6 } : { from: x(i) - w / 2, to: x(i) + w / 2 }
+  }
+  const overlaps = (a: { from: number; to: number }, b: { from: number; to: number }) => a.from < b.to + R100_GAP && b.from < a.to + R100_GAP
+  /** 같은 줄에 놓인 두 글이 가로로 겹치는 쌍이 없는가 */
+  const noClash = (spans: ({ from: number; to: number } | null)[], tiers: number[]) => {
+    for (let i = 0; i < spans.length; i++) for (let j = i + 1; j < spans.length; j++) {
+      if (spans[i] && spans[j] && tiers[i] === tiers[j] && overlaps(spans[i]!, spans[j]!)) return false
+    }
+    return true
+  }
+
+  it('글 길이 — 한글 · "…" · "₩" 는 1em, 영문 · 숫자는 0.6em', () => {
+    expect(r100Width('가나')).toBe(24)
+    expect(r100Width('ab')).toBeCloseTo(14.4)
+    expect(r100Width('…₩')).toBe(24)
+  })
+
+  it('끝 점(누계) 바로 앞 달에 이름이 있으면 그 이름은 끝 점 글과 다른 줄 — 리뷰 149 ① 캡처의 겹침', () => {
+    const texts: (string | null)[] = Array(n).fill(null)
+    texts[11] = 'E2E 단가 h5d5jvo'
+    texts[12] = '누계 ₩23,160,000'
+    const spans = texts.map((t, i) => (t ? spanOf(t, i) : null))
+    const tiers = r100Tiers(spans)
+    expect(tiers[12]).toBe(0)
+    expect(tiers[11]).toBe(1)
+    expect(noClash(spans, tiers)).toBe(true)
+  })
+
+  it('이웃한 달마다 10자 이름 + 끝 점 — 같은 줄에서 가로로 겹치는 글이 없다, 글이 없는 점은 -1', () => {
+    const texts: (string | null)[] = [null, '문서협업도구프로페서… 외 7', '화상회의솔루션엔터프…', '디자인협업플랫폼팀플…', '코드저장소클라우드', '보안점검서비스구독',
+      null, null, null, null, null, 'E2E 단가 h5d5jvo', '누계 ₩23,160,000']
+    const spans = texts.map((t, i) => (t ? spanOf(t, i) : null))
+    const tiers = r100Tiers(spans)
+    expect(noClash(spans, tiers)).toBe(true)
+    expect(tiers[0]).toBe(-1)
+    expect(tiers[6]).toBe(-1)
+    expect(Math.max(...tiers)).toBeLessThanOrEqual(2)
+  })
+
+  it('글이 멀리 떨어져 있으면 모두 점 바로 위 줄', () => {
+    const texts: (string | null)[] = Array(n).fill(null)
+    texts[1] = '보안점검서비스구독'
+    texts[5] = '코드저장소클라우드'
+    texts[12] = '누계 ₩1,000'
+    const tiers = r100Tiers(texts.map((t, i) => (t ? spanOf(t, i) : null)))
+    expect([tiers[1], tiers[5], tiers[12]]).toEqual([0, 0, 0])
+  })
+})
+
+describe('팀별 1인당 — 리뷰 R-100', () => {
+  it('1인당 × 인원 ≤ 팀 몫 합 < (1인당 + 1) × 인원 — 원 단위 내림', () => {
+    for (const [sum, n] of [[1_414_000n, 14], [708_001n, 6], [230_000n, 5], [1n, 3]] as const) {
+      const per = perHead(sum, n)!
+      expect(per * BigInt(n) <= sum).toBe(true)
+      expect((per + 1n) * BigInt(n) > sum).toBe(true)
+    }
+  })
+})
