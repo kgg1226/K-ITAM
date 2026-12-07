@@ -7,6 +7,7 @@ import { percentOf } from '../rules'
 import { getFinanceOverview } from '../service'
 import type { FinanceOverviewDto } from '../dto'
 import { ko } from '../locales/ko'
+import { FinStack, type StackPart } from './fin-stack'
 
 const f = ko.fin
 
@@ -19,12 +20,6 @@ function Pct({ p }: { p: number | null }) {
   const tone = p === null || p === 0 ? '' : p > 0 ? ' fin__pct--up' : ' fin__pct--down'
   return <span className={`fin__pct${tone}`}>{pctText(p)}</span>
 }
-
-/** 꺾은선의 그림 크기(viewBox) — 글자 크기가 바뀌지 않게 좁은 폭에서는 칸 안에서 가로로 민다 */
-const W = 960
-const H = 200
-const PAD_TOP = 34
-const PAD_BOTTOM = 10
 
 /**
  * 대시보드 재무 개요(screens "대시보드" 재무 개요, 03-flows 13 "재무 개요와 상세", 03-decisions 13-185 · 13-182 · 13-187, 리뷰 R-98 · R-99,
@@ -60,22 +55,18 @@ export default async function DashFinance({ ctx, locale }: PanelProps) {
   )
 }
 
+type TrendPoint = NonNullable<FinanceOverviewDto['trend']>['points'][number]
+
 function Trend({ t }: { t: NonNullable<FinanceOverviewDto['trend']> }) {
-  const pts = t.points.map((p) => BigInt(p.krw))
-  const max = pts.reduce((m, v) => (v > m ? v : m), 0n)
-  const min = pts.reduce((m, v) => (v < m ? v : m), max)
-  // 위아래로 여유를 둔다 — 값이 모두 같으면 가운데 한 줄
-  const span = max - min
-  const y = (v: bigint) => {
-    if (span === 0n) return (PAD_TOP + H - PAD_BOTTOM) / 2
-    return PAD_TOP + (H - PAD_TOP - PAD_BOTTOM) * (1 - Number(((v - min) * 1000n) / span) / 1000)
-  }
   const n = t.points.length
-  const x = (i: number) => ((i + 0.5) / n) * W
-  const line = t.points.map((_, i) => `${x(i).toFixed(1)},${y(pts[i]!).toFixed(1)}`).join(' ')
-  const area = `${x(0).toFixed(1)},${H} ${line} ${x(n - 1).toFixed(1)},${H}`
   const last = t.points[n - 1]!
   const first = t.points[0]!
+  // 쌓인 막대(13-211) — 아래부터 소프트웨어 월 결제 · 연 결제 월분 · 하드웨어 감가상각. 공개 설정으로 숨긴 몫(null)은 칸이 없다
+  const parts: StackPart[] = []
+  const col = (pick: (p: TrendPoint) => string | null) => t.points.map((p) => pick(p) ?? '0')
+  if (first.monthly !== null) parts.push({ key: 'monthly', label: f.payMonthly, tone: 1, values: col((p) => p.monthly) })
+  if (first.annual !== null) parts.push({ key: 'annual', label: f.payAnnual, tone: 2, values: col((p) => p.annual) })
+  if (first.hardware !== null) parts.push({ key: 'hardware', label: f.partHardware, tone: 3, values: col((p) => p.hardware) })
   return (
     <div className="fin__trend">
       <div className="fin__head">
@@ -83,29 +74,12 @@ function Trend({ t }: { t: NonNullable<FinanceOverviewDto['trend']> }) {
         <span>{showDate(last.period)} <b>{won(last.krw)}</b></span>
         <span>{f.monthPct} <Pct p={t.monthPct} /></span>
       </div>
-      {/* 좁은 화면에서는 이 칸 안에서만 가로로 민다 — 키보드로도 밀 수 있게 초점을 받는다(Modern Web Guidance responsive-table) */}
-      <div className="fin__chart" role="region" aria-label={f.trendTitle} tabIndex={0}>
-        <svg viewBox={`0 0 ${W} ${H}`} className="fin__svg" role="img"
-          aria-label={f.chartLabel(showDate(first.period), showDate(last.period), won(last.krw))}>
-          <polygon points={area} className="fin__area" />
-          <polyline points={line} className="fin__line" />
-          {t.points.map((p, i) => (
-            <g key={p.period}>
-              <circle cx={x(i)} cy={y(pts[i]!)} r={i === n - 1 ? 5 : 3.5} className={i === n - 1 ? 'fin__dot fin__dot--now' : 'fin__dot'} />
-              <text x={x(i)} y={y(pts[i]!) - 10} textAnchor="middle" className={i === n - 1 ? 'fin__val fin__val--now' : 'fin__val'}>{won(p.krw)}</text>
-            </g>
-          ))}
-        </svg>
-        {/* 달과 전월 대비 — 글로 적는다(부호 · "기준"). 점과 같은 열에 둔다 */}
-        <ol className="fin__months" style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}>
-          {t.points.map((p, i) => (
-            <li key={p.period}>
-              <span className="fin__month">{showDate(p.period)}</span>
-              {i === 0 ? <span className="fin__pct">{f.base}</span> : <Pct p={p.pct} />}
-            </li>
-          ))}
-        </ol>
-      </div>
+      <FinStack
+        label={f.chartLabel(showDate(first.period), showDate(last.period), won(last.krw))}
+        periods={t.points.map((p) => p.period)}
+        parts={parts}
+        below={(i) => (i === 0 ? <span className="fin__pct">{f.base}</span> : <Pct p={t.points[i]!.pct} />)}
+      />
       <Parts period={last.period} parts={t.parts} />
       <p className="fin__note">{f.trendNote} {f.pctLegend}</p>
     </div>

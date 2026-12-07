@@ -63,6 +63,6 @@ test('계약 추가 — 대상이 채워진 채 열리고, 플랜 계약이 그 
   await page.getByRole('navigation', { name: '소프트웨어 상세' }).getByRole('link', { name: /^계약/ }).click()
   await page.waitForURL(/\?tab=contracts$/)
   await expect(page.locator('.costs__rank li')).toHaveCount(2)
-  await expect(page.locator('.software-detail__summary')).toContainText('월 환산')
-  await expect(page.locator('.costs__block')).not.toContainText('월 환산')
+  await expect(page.locator('.software-detail__summary')).toContainText('월간 비용')
+  await expect(page.locator('.costs__block')).not.toContainText('월간 비용')
 })

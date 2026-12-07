@@ -457,11 +457,13 @@ export type FinanceOverviewDto = {
   /** 이번 달 'YYYY-MM' */
   period: string
   /**
-   * 전체 월 비용 추이 — 지난 12개월(이번 달 포함). 달마다 소프트웨어 월 환산 + 하드웨어 월 감가상각(`cost.dashHardware` 가 보일 때만 —
+   * 전체 월간 비용 추이 — 지난 12개월(이번 달 포함). 달마다 소프트웨어 월간 비용 + 하드웨어 감가상각(`cost.dashHardware` 가 보일 때만 —
    * 아니면 소프트웨어만, `parts.hardware` 가 null). `parts` 는 이번 달 구성 막대(리뷰 R-99).
+   * 점마다 쌓인 막대의 세 칸(13-211) — 소프트웨어 월 결제 · 연 결제 월분(`cost.dashSoftware` 가 숨김이면 null) · 하드웨어 감가상각(숨김이면 null).
+   * 보이는 칸의 합 = `krw`.
    */
   trend: {
-    points: { period: string; krw: string; pct: number | null }[]
+    points: { period: string; krw: string; pct: number | null; monthly: string | null; annual: string | null; hardware: string | null }[]
     monthPct: number | null
     parts: { software: string | null; hardware: string | null }
   } | null
@@ -583,8 +585,8 @@ export type IdleSeatsFinanceDto = {
   totalKrw?: string
   /** 이번 달 미사용 좌석 합 */
   idleSeats: number
-  /** 달마다 미사용 좌석 비용 */
-  trend: { period: string; krw: string }[] | null
+  /** 달마다 미사용 좌석 비용 — 쌓인 막대의 두 칸(13-211): 플랜을 덮는 계약이 월 결제인 몫 · 연 결제 월분(합 = `krw`) */
+  trend: { period: string; krw: string; monthly: string; annual: string }[] | null
   /**
    * 그래프 아래 — 이번 달 미사용 비용과 플랜별 줄(03-decisions 13-207). 금액이 보일 때만. 줄은 지금 미사용 좌석이 있는 플랜 전부(합치지 않음),
    * 이번 달 금액 큰 순. 금액은 아래 표 · 그래프와 같은 셈(미사용 좌석 × 이번 달 1석 단가, 환율이 없으면 null). `cleanup` 은 이어진 달 3개월 이상.
@@ -612,7 +614,7 @@ export type IdleSeatsFinanceDto = {
 }
 
 /**
- * 팀별 1인당 소프트웨어 월 비용 상세(`/finance/team-cost`, screens "재무 상세", 03-flows 13 표 "팀별 1인당 월 비용", 리뷰 R-100). `cost` 조회와
+ * 팀별 1인당 소프트웨어 월간 비용 상세(`/finance/team-cost`, screens "재무 상세", 03-flows 13 표 "팀별 1인당 월 비용", 리뷰 R-100). `cost` 조회와
  * `cost.dashSoftware` 가 있어야 한다. 금액은 `cost.amount` 가 보일 때만. 팀은 사람 몫이 있거나 지금 재직 인원이 있는 직속 조직.
  */
 export type TeamCostFinanceDto = {
@@ -630,6 +632,9 @@ export type TeamCostFinanceDto = {
     perHead?: (string | null)[]
     /** 이번 달 팀 몫 합 */
     totalKrw?: string
+    /** 이번 달 팀 몫의 두 칸(13-211) — 월 결제 · 연 결제 월분(합 = `totalKrw`) */
+    monthlyKrw?: string
+    annualKrw?: string
     /** 이번 달 1인당의 전월 대비 % — 금액과 같은 판정 */
     pct?: number | null
   }[]

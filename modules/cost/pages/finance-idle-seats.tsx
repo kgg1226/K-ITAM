@@ -12,7 +12,7 @@ import { pickOne } from '../rules'
 import { getIdleSeatsFinance } from '../service'
 import type { IdleSeatsFinanceDto } from '../dto'
 import { ko } from '../locales/ko'
-import { FinLine } from './fin-line'
+import { FinStack } from './fin-stack'
 
 const h = ko.hw
 const x = ko.finx
@@ -99,7 +99,6 @@ function Bars({ d }: { d: IdleSeatsFinanceDto }) {
 
 function Trend({ trend, now }: { trend: NonNullable<IdleSeatsFinanceDto['trend']>; now: IdleSeatsFinanceDto['now'] }) {
   const periods = trend.map((p) => p.period)
-  const values = trend.map((p) => BigInt(p.krw))
   const last = trend[trend.length - 1]!
   return (
     <section className="fin-page__card" aria-labelledby="fin-idle-trend">
@@ -107,10 +106,14 @@ function Trend({ trend, now }: { trend: NonNullable<IdleSeatsFinanceDto['trend']
         <h2 id="fin-idle-trend">{t.trendTitle}</h2>
         <span>{showDate(last.period)} <b>{won(last.krw)}</b></span>
       </div>
-      <FinLine
+      {/* 쌓인 막대(13-211) — 미사용 좌석의 월 결제 · 연 결제 월분, 칸마다 금액을 글로 */}
+      <FinStack
         label={t.chartLabel(showDate(periods[0]), showDate(last.period), won(last.krw))}
         periods={periods}
-        series={[{ key: 'idle', label: t.trendTitle, tone: 2, values, top: (i) => won(trend[i]!.krw) }]}
+        parts={[
+          { key: 'monthly', label: ko.fin.payMonthly, tone: 1, values: trend.map((p) => p.monthly) },
+          { key: 'annual', label: ko.fin.payAnnual, tone: 2, values: trend.map((p) => p.annual) },
+        ]}
       />
       {now && <NowList now={now} />}
     </section>

@@ -191,7 +191,7 @@ export const CHANGE_ENTITY_WORDS: Readonly<Record<string, string>> = {
   change_log: '변경 이력',
   classification: '분류',
   contract: '계약',
-  cost_accrual: '월 환산',
+  cost_accrual: '월간 비용',
   export_snapshot: '월간 내보내기',
   feedback: '의견',
   hw_support: '기기 지원 종료',

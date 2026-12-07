@@ -88,8 +88,9 @@ export function PlanPriceFields({ idPrefix, value, onChange }: {
         <span>{ko.monthly}</span>
         {/* 단가 · 기준을 고치면 바로 바뀐다(13-66). 글자를 칠 때마다 읽어 주지 않게 output 은 조용히 둔다 */}
         <output htmlFor={`${id('price')} ${id('basis-MONTH')} ${id('basis-YEAR')} ${id('basis-OTHER')}`} aria-live="off">
+          {/* 단가가 없을 때의 안내 문구는 05-questions R117-1 답이 올 때까지 비워 둔다(리뷰 156) — 그때까지 "—" */}
           {monthly === null
-            ? (hasPrice ? '—' : ko.monthlyNone)
+            ? '—'
             : <><b className="num">{amount(monthly, value.currency || null)}</b> <span className="num">{ko.monthlyCalc(amount(value.unitPrice.trim(), value.currency || null), value.unitPriceMonths)}</span></>}
         </output>
       </p>

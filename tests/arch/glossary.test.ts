@@ -215,11 +215,8 @@ function leftOut(): { words: string[]; why: string }[] {
  * 표의 말을 찾는 식. 표에 든 빈칸은 있든 없든 같은 말로 본다 — 줄바꿈도 빈칸이다(JSX 글자는 줄을 넘겨도 한 칸으로 나간다).
  * 빈칸 없이 적은 말은 그 글자 그대로만 찾는다.
  */
-/**
- * 물러난 말을 품은 **새로 정한 이름** — 그 앞말이 붙은 꼴은 잡지 않는다(06-glossary "표를 읽는 법"). "전체 월 비용" 은 재무 개요의
- * 이름이다(2026-12-04, 03-decisions 13-185 · 13-188, 리뷰 R-98) — 월 환산과 하드웨어 감가상각의 합이라 결제도 월 환산도 아니다.
- */
-const NAMED: Record<string, string> = { '월 비용': '전체' }
+/** 물러난 말을 품은 **새로 정한 이름** — 그 앞말이 붙은 꼴은 잡지 않는다(06-glossary "표를 읽는 법"). 지금 쓰는 이름은 없다 */
+const NAMED: Record<string, string> = {}
 
 function finder(word: string): RegExp {
   const parts = word.split(/\s+/).map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
