@@ -20,7 +20,11 @@ import { listChangesForExport, listOwnChanges, writeChangeLog, writeSystemChange
 import { notify } from '@/core/app/notify'
 import { actorLabeler, actorNameLabeler, listAccountLabels, listAccountNames, unknownActor } from '@/core/app/account/names'
 import { maskLogin, maskName } from '@/core/domain/mask'
-import { countAssetsNow, listAssetEventsBetween, listAssetsAsOf, listAssetsNow } from '@/modules/lifecycle/reads'
+import {
+  ASSET_QUERY_KEYS, countAssetsNow, getAssetQueryBrief, listAssetEventsBetween, listAssetIdsByQuery, listAssetsAsOf, listAssetsNow,
+  type AssetQuery,
+} from '@/modules/lifecycle/reads'
+import { filterCondition } from '@/core/domain/multi-filter'
 import { getClassPath, listResolvedAttrDefs } from '@/modules/classification/reads'
 import { listPeopleBriefs } from '@/modules/directory/reads'
 import { listCostsForExport, listMonthlyCosts, listSoftwareRenewals } from '@/modules/cost/reads'
@@ -29,7 +33,7 @@ import { countAccountsForExport, countSoftwareForExport, listAccountsForExport, 
 import { getLatestAuditBrief, getLatestAuditForExport } from '@/modules/inventory-audit/reads'
 import { listLoginLogsForExport } from '@/modules/ip-guard/reads'
 import type {
-  ExportDto, ExportListDto, ExportOrigin, InstantExportDto, InstantRecordDto, InstantSummaryDto, InstantTargetDto,
+  AssetsPresetDto, ExportDto, ExportListDto, ExportOrigin, InstantExportDto, InstantRecordDto, InstantSummaryDto, InstantTargetDto,
 } from './dto'
 import {
   assetsFile, changesFile, changesFilterOf, changesFilterText, costsFile, defaultPeriod, disposedFile, FILES,
@@ -288,6 +292,8 @@ const CAN_READ_TARGET: Record<InstantTarget, (ctx: Ctx) => boolean> = {
 type GeneratedAfter = {
   targets?: string[]
   selected?: number | null
+  /** 자산 목록 화면의 거르기 값(13-183) — 있으면 자산 목록은 그 조건으로 다시 거른 것 */
+  assetQuery?: Record<string, string[]> | null
   period?: InstantPeriod | null
   masked?: boolean
   files?: { name: string; rows: number }[]
@@ -297,7 +303,13 @@ type GeneratedAfter = {
 function recordContent(after: GeneratedAfter): string {
   const parts = (after.targets ?? []).map((t) => {
     const word = ko.targetShort[t] ?? t
-    return t === 'assets' && typeof after.selected === 'number' ? `${word}(${ko.pickedAssets(after.selected)})` : word
+    if (t === 'assets' && typeof after.selected === 'number') return `${word}(${ko.pickedAssets(after.selected)})`
+    // 거른 조건으로 내보낸 자산 수는 파일의 행 수다 — 조건의 말(사람 이름이 들 수 있음)은 적지 않는다
+    if (t === 'assets' && after.assetQuery) {
+      const rows = after.files?.find((f) => f.name === INSTANT_FILES.assets)?.rows
+      return `${word}(${ko.filteredAssets(Number(rows) || 0)})`
+    }
+    return word
   })
   if (after.period?.from && after.period.to) parts.push(periodText(after.period))
   if (after.masked) parts.push(ko.recordMasked)
@@ -346,6 +358,30 @@ export async function getInstantExport(ctx: Ctx, now = new Date()): Promise<Inst
   return { canGenerate: canExport(ctx), targets, recent, period: defaultPeriod(now) }
 }
 
+/** 주소에서 자산 목록 거르기 이름만 남긴다 — 그 밖의 이름(내보내기 화면의 `target` · `start` 따위, 모르는 이름)은 버린다 */
+function assetQueryIn(q: Readonly<Record<string, unknown>>): AssetQuery {
+  const out: AssetQuery = {}
+  for (const k of ASSET_QUERY_KEYS) {
+    const v = q[k]
+    if (typeof v === 'string') out[k] = v
+    else if (Array.isArray(v)) out[k] = v.filter((x): x is string => typeof x === 'string')
+  }
+  return out
+}
+
+/**
+ * 자산 목록 화면의 "이 조건으로 내보내기 →" 로 왔을 때의 자산 목록 줄(03-decisions 13-183) — 주소의 거르기를 **자산 목록 화면과 같은 함수**로
+ * 다시 거른 말과 건수. 모르는 이름 · 받지 않는 값은 버린다. 자산 목록을 볼 권한이 없거나 거른 것이 없으면 null(자산 목록 전체로 연다).
+ */
+export async function getAssetsPreset(ctx: Ctx, q: Readonly<Record<string, unknown>>): Promise<AssetsPresetDto | null> {
+  requireRead(ctx)
+  if (!CAN_READ_TARGET.assets(ctx)) return null
+  const brief = await getAssetQueryBrief(ctx, assetQueryIn(q), ko.assetsStatusSubject)
+  const text = brief ? filterCondition(brief.rows) : null
+  // "값이 빈 자산" 을 걸 수 없으면(없는 정의 · 숨김) 말이 없어도 0건으로 걸린 거르기다 — 그 까닭은 자산 목록 화면이 보인다
+  return brief ? { query: brief.query, text: text ?? ko.assetsFilterBlocked, count: brief.total } : null
+}
+
 /**
  * 즉시 내보내기 — 절대 규칙 7 의 "내보내기" 지점(07-permissions "내려받기 지점" `/api/exports/instant`).
  * 고른 대상의 CSV 묶음(zip)을 만들어 **곧바로 돌려준다. 서버에 남기지 않는다**(03-decisions 11-2) — 파일 저장소에도,
@@ -362,6 +398,8 @@ export async function createInstantExport(
   input: {
     targets: readonly string[]
     assetIds?: readonly string[] | null
+    /** 자산 목록 화면의 거르기(03-decisions 13-183) — 고른 자산(`assetIds`)이 있으면 그것이 먼저다 */
+    assetQuery?: Readonly<Record<string, unknown>> | null
     period?: { from?: string | null; to?: string | null } | null
     changes?: { entity?: readonly string[] | null; entityId?: string | null } | null
     mask: boolean
@@ -376,6 +414,11 @@ export async function createInstantExport(
   for (const t of targets) if (!CAN_READ_TARGET[t](ctx)) throw new Forbidden()
   const ids = targets.includes('assets') && input.assetIds ? [...new Set(input.assetIds)] : null
   if (ids !== null && ids.length === 0) throw new Invalid(ko.instantNoPicked)
+  // 자산 목록 화면의 거르기(13-183) — 고른 자산이 없을 때만. 화면이 보낸 id 목록을 믿지 않고 자산 목록 화면과 같은 함수로 **다시 거른다**
+  // (내보내는 사람이 볼 수 있는 자산만, 절대 규칙 7). 거른 것이 남지 않으면(모르는 이름 · 받지 않는 값만) 자산 목록 전체와 같다
+  const byQuery = targets.includes('assets') && ids === null && input.assetQuery
+    ? await listAssetIdsByQuery(ctx, assetQueryIn(input.assetQuery), INSTANT_ROW_LIMIT + 1)
+    : null
   // 기간 — 걸리는 대상이 있으면 꼭 있어야 하고, 끝일이 앞서면 늘 막는다(화면과 같은 판정)
   const usesPeriod = targets.some((t) => PERIOD_TARGETS.includes(t))
   const problem = periodProblem(input.period)
@@ -388,7 +431,7 @@ export async function createInstantExport(
   // 상한보다 한 줄 더 읽어 넘침을 안다 — 몰래 자르지 않는다
   const over = INSTANT_ROW_LIMIT + 1
   const [assets, accounts, changes, logins, audit] = await Promise.all([
-    targets.includes('assets') ? listAssetsNow(ctx, { ids, limit: over }) : [],
+    targets.includes('assets') ? listAssetsNow(ctx, { ids: ids ?? byQuery?.ids ?? null, limit: over }) : [],
     targets.includes('accounts') ? listAccountsForExport(ctx, over) : [],
     targets.includes('changes') && period
       ? listChangesForExport(
@@ -497,6 +540,7 @@ export async function createInstantExport(
   })
   const targetsText = targets
     .map((t) => (t === 'assets' && ids ? ko.pickedAssetsLabel(ids.length)
+      : t === 'assets' && byQuery ? ko.assetsFilteredRecord(assets.length)
       : t === 'changes' && filter ? ko.changesFilteredLabel(changesFilterText(filter)) : ko.targetLabel[t]!))
     .join(' · ')
   const manifest = instantManifestText({
@@ -519,6 +563,8 @@ export async function createInstantExport(
       label: `${targetsText}${period ? ` · ${periodText(period)}` : ''}${input.mask ? ` — ${ko.recordMasked}` : ''}`, action: 'CREATE',
       after: {
         targets, selected: ids?.length ?? null, period,
+        // 자산 목록 화면의 거르기 — 받은 값만(id · 코드 · 검색어, 이름 · 이메일 없음, 13-183)
+        assetQuery: byQuery?.query ?? null,
         // 변경 이력의 거르기 — 대상 종류와 대상 id 만(이름 없음)
         changes: filter ? { entity: filter.entity, entityId: filter.target?.entityId ?? null } : null,
         masked: input.mask,
@@ -533,6 +579,7 @@ export async function createInstantExport(
     bytes: zip,
     summary: {
       filename, generatedAt: kstStamp(now), actor: actor(ctx.userId), masked: input.mask, selected: ids?.length ?? null,
+      filtered: byQuery ? assets.length : null,
       period: period ? periodText(period) : null,
       files: files.map(({ name: n, rows, columns }) => ({ name: n, rows, columns })), sha256Short: digest.slice(0, 12),
     },

@@ -213,6 +213,8 @@ export const ko = {
   // 일괄 상태 변경(03-decisions 13-10) — 폐기는 없다
   bulkStatus: '상태 변경',
   bulkExport: '선택 항목 내보내기 →',
+  // 자산 목록의 거르기를 그대로 내보내기 화면으로(03-decisions 13-183) — 거르기가 걸렸고 `export` 수정이 있을 때만
+  exportFiltered: '이 조건으로 내보내기 →',
   bulkStatusTo: '할 처리',
   bulkStatusPick: '처리를 고르십시오',
   bulkStatusRun: '바꾸기',

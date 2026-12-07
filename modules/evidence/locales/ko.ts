@@ -47,6 +47,16 @@ export const ko = {
   pickedReset: '전체로 바꾸기',
   changesFilteredLabel: (text: string) => `변경 이력 — 필터 조건(${text})`,
   changesPresetReset: '조건 풀기',
+  // 자산 목록 화면의 거르기로 왔을 때(03-decisions 13-183, screens 내보내기 "자산 목록의 조건으로 왔을 때")
+  assetsFilteredLabel: (text: string, n: number) => `자산 목록 — 거른 조건(${text}) ${countText(n)}대`,
+  /** 생성 기록 · 목록.txt 의 대상 — 거른 조건의 말에는 사람 이름이 들 수 있어 적지 않는다(조건 값은 기록의 "후" 에) */
+  assetsFilteredRecord: (n: number) => `자산 목록 — 거른 조건 ${countText(n)}대`,
+  filteredAssets: (n: number) => `거른 조건 ${countText(n)}대`,
+  assetsPresetReset: '조건 풀기',
+  /** 거른 조건의 필터 버튼 줄 앞말 — 자산 목록 필터 줄의 이름과 같다 */
+  assetsStatusSubject: '운영 상태',
+  /** "값이 빈 자산" 거르기를 걸 수 없을 때(없는 정의 · 숨김) — 0건으로 걸린다(13-95 조건 3) */
+  assetsFilterBlocked: '값이 빈 자산 — 걸 수 없음',
   periodLabel: '기간',
   periodFrom: '시작일',
   periodTo: '끝일',

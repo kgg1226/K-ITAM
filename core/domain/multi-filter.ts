@@ -91,11 +91,18 @@ const OP_WORD: Record<FilterOp, string> = { or: 'OR', and: 'AND' }
  * 고른 것이 하나도 없으면 문장이 없다(null).
  */
 export function filterSentence(rows: readonly SentenceRow[], count: number): string | null {
+  const cond = filterCondition(rows)
+  return cond === null ? null : `${cond} → ${countText(count)}건`
+}
+
+/**
+ * 결과 문장에서 건수를 뺀 **고른 조건**만 — 내보내기 화면의 "자산 목록 — 거른 조건(…)"(03-decisions 13-183)이 쓴다. 고른 것이 없으면 null.
+ */
+export function filterCondition(rows: readonly SentenceRow[]): string | null {
   const parts = rows
     .filter((r) => r.labels.length > 0)
     .map((r) => `${r.subject ? `${r.subject} ` : ''}${r.labels.join(` ${OP_WORD[r.op]} `)}`)
-  if (parts.length === 0) return null
-  return `${parts.join(` · ${OP_WORD.and} `)} → ${countText(count)}건`
+  return parts.length === 0 ? null : parts.join(` · ${OP_WORD.and} `)
 }
 
 /**

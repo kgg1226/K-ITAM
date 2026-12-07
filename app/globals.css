@@ -681,6 +681,10 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .dash__cards { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
 .assets__check { display: flex; gap: 6px; align-items: center; padding-bottom: 8px; }
 .assets__check label { margin: 0; }
+/* 결과 문장 줄 — 문장과 "이 조건으로 내보내기 →"(13-183)를 한 줄에, 좁으면 단추가 아래로 */
+.assets__result { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; margin: 0 0 10px; }
+.assets__result .filter-sentence { margin: 0; flex: 1 1 16rem; }
+.assets__export { margin-left: auto; }
 
 .assets__table, .events__table, .dash__table, .disposed__table {
   width: 100%; border-collapse: collapse; table-layout: fixed;

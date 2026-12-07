@@ -7,28 +7,24 @@ import { ListEmpty } from '@/core/ui/list-empty'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { StatusFilter } from '@/core/ui/status-filter'
 import { CheckMenu } from '@/core/ui/check-menu'
-import { filterSentence, listOf, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
+import { filterSentence, type QueryValue } from '@/core/domain/multi-filter'
 import { Pager } from '@/core/ui/pager'
 import { pageParam, sizeParam } from '@/core/domain/page-range'
-import { canExport, canRegisterAsset, canSeeField } from '@/core/domain/auth/policy'
+import { canExport, canSeeField } from '@/core/domain/auth/policy'
 import { personOptionLabel } from '@/core/domain/person-sub'
-import { listLeafClasses } from '@/modules/classification/reads'
-import { listAssignablePeople, listOrgOptions } from '@/modules/directory/reads'
+import { exportAssetsHref } from '@/core/ui/export-pick'
 import {
-  ASSET_PAGE_SIZE, ASSET_PAGE_SIZES, countAssetsByStatus, getAttrEmptyFilter, listAssetPage, type AssetButton, type AssetFilter,
-  type DateWindow,
+  ASSET_PAGE_SIZE, ASSET_PAGE_SIZES, countAssetsByStatus, getAttrEmptyFilter, listAssetPage, listAssetQueryChoices, type AssetButton,
 } from '../service'
 import { AssetTable } from './asset-table'
-import { assetListEmptyText } from '../rules'
+import { ASSET_BUTTONS, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows } from '../rules'
 import { managerText } from '@/core/locales/ko'
 import { ko } from '../locales/ko'
 import { fields } from '../visibility'
 import { assetListHref, assetNewHref } from '@/core/ui/links'
-import { uuidOrUndefined } from '@/core/http/page-guard'
 
-const WINDOWS: DateWindow[] = ['month', 'past']
-/** 필터 버튼의 값과 순서(03-decisions 13-2) — 전체(값 없음) · 사용 중 · 재고 · 초기화 필요 · 수리 중 · 분실 · 폐기 */
-const BUTTONS: readonly AssetButton[] = ['IN_USE', 'IN_STOCK', 'WIPE_REQUIRED', 'REPAIR', 'LOST', 'DISPOSED']
+/** 필터 버튼의 값과 순서(03-decisions 13-2) — 주소 풀기와 같은 목록(service) */
+const BUTTONS = ASSET_BUTTONS
 
 type Query = {
   /** 분류 · 사용자 · 조직은 여럿 고른다(R-36) — `classId=a&classId=b`. 값이 하나뿐인 줄이라 늘 OR */
@@ -55,11 +51,6 @@ type Query = {
   size?: string
 }
 
-/** 질의 값을 목록 안의 값으로만 좁힌다. 그대로 넘기면 Prisma 까지 내려가 500 이 된다. */
-function pick<T extends string>(value: string | undefined, allowed: readonly T[]): T | undefined {
-  return value && (allowed as readonly string[]).includes(value) ? (value as T) : undefined
-}
-
 export default async function AssetListPage(props: {
   params: Promise<{ locale: string }>
   searchParams: Promise<Query>
@@ -71,35 +62,19 @@ export default async function AssetListPage(props: {
 
   // 사용자가 이 사람에게 숨김이면 사용자 · 조직 필터를 그리지 않는다. 주소로 넣어도 service 가 무시한다(05-questions U4-5).
   const seeHolder = canSeeField(ctx, fields.holder)
-  // 등록 · "관리 책임자 재지정 필요" 거르기는 `asset` 수정 권한에게만(05-questions X-2)
-  const canRegister = canRegisterAsset(ctx)
 
-  // 고를 수 있는 값을 먼저 읽는다. 자산 질의는 이 목록에 있는 id 만 받는다.
-  const [classes, people, orgs] = await Promise.all([
-    listLeafClasses(ctx),
-    seeHolder ? listAssignablePeople(ctx) : Promise.resolve([]),
-    seeHolder ? listOrgOptions(ctx) : Promise.resolve([]),
-  ])
+  // 고를 수 있는 값을 먼저 읽는다. 자산 질의는 이 목록에 있는 id 만 받는다. 등록 · "관리 책임자 재지정 필요" 거르기는 `asset` 수정
+  // 권한에게만(05-questions X-2). 주소 풀기는 내보내기 화면의 "자산 목록 — 거른 조건" 과 같은 함수다(13-183)
+  const choices = await listAssetQueryChoices(ctx)
+  const { classes, people, orgs, canRegister } = choices
+  const parsed = assetFilterOf(q, choices)
 
   // 버튼 밖의 조건 — 목록과 건수가 같은 것을 쓴다(04-ui "필터 버튼": 같은 조건 · 같은 권한).
   // 여러 개 고르기(R-36) — 분류 · 사용자 · 조직은 값이 하나뿐인 줄(OR 잠금), 필터 버튼 줄은 겹칠 수 있다(OR · AND)
-  const statuses = pickMany(listOf(q.status).length > 0 ? q.status : q.opStatus, BUTTONS)
-  const statusOp = pickOp(q.statusOp, true)
-  const classIds = pickMany(q.classId, classes.map((c) => c.id))
-  const holderIds = pickMany(q.holderId, people.map((p) => p.id))
-  const orgIds = pickMany(q.orgId, orgs.map((o) => o.id))
-  const filter: AssetFilter = {
-    classIds, holderIds, orgIds,
-    warranty: pick(q.warranty, WINDOWS),
-    eol: pick(q.eol, WINDOWS),
-    auditUnchecked: q.auditUnchecked === '1' || undefined,
-    // 관리 책임자 재지정 필요 — 맡은 사람이 퇴사한 자산만(02-data-model `asset.managerId`). 고칠 수 있는 사람에게만 보인다
-    managerLeft: canRegister && q.managerLeft === '1' ? true : undefined,
-    managerId: uuidOrUndefined(q.managerId),
-    // 값이 빈 자산(R-43) — 다른 거르기와 달리 틀린 값도 버리지 않는다. service 가 0건과 까닭으로 받는다(13-95 조건 3)
-    attrEmpty: q.attrEmpty?.trim() || undefined,
-    q: q.q?.trim() || undefined,
-  }
+  const { filter, statuses, statusOp } = parsed
+  const classIds = filter.classIds ?? []
+  const holderIds = filter.holderIds ?? []
+  const orgIds = filter.orgIds ?? []
   const [list, counts, attrEmpty] = await Promise.all([
     listAssetPage(ctx, { ...filter, statuses, statusOp }, pageParam(q.page), sizeParam(q.size, ASSET_PAGE_SIZES, ASSET_PAGE_SIZE)),
     countAssetsByStatus(ctx, filter),
@@ -116,33 +91,17 @@ export default async function AssetListPage(props: {
   // 쪽 크기는 거르기를 바꿔도 들고 간다. 기본값이면 주소에서 뺀다
   const sizeKeep = size !== ASSET_PAGE_SIZE ? String(size) : undefined
   const buttonLabel = (b: AssetButton) => (b === 'LOST' ? ko.incidentStatus.LOST! : ko.opStatus[b]!)
-  const nameOf = <T extends { id: string }>(xs: T[], label: (x: T) => string) => (ids: string[]) =>
-    ids.map((id) => label(xs.find((x) => x.id === id)!))
-  // 결과 문장(13-7) — 표 위 한 줄, 고른 조건을 AND · OR 그대로
-  const windowText = (w: string | undefined): string[] => (w === 'month' ? [ko.windowMonth] : w === 'past' ? [ko.windowPast] : [])
-  const sentence = filterSentence([
-    { labels: statuses.map(buttonLabel), op: statusOp },
-    { subject: ko.sentenceClass, labels: nameOf(classes, (c) => c.name)(classIds), op: 'or' },
-    { subject: ko.sentenceHolder, labels: nameOf(people, (p) => p.name)(holderIds), op: 'or' },
-    { subject: ko.sentenceOrg, labels: nameOf(orgs, (o) => o.path)(orgIds), op: 'or' },
-    { subject: ko.sentenceWarranty, labels: windowText(filter.warranty), op: 'or' },
-    { subject: ko.sentenceEol, labels: windowText(filter.eol), op: 'or' },
-    { labels: filter.auditUnchecked ? [ko.filterAudit] : [], op: 'or' },
-    { labels: filter.managerLeft ? [managerText.left] : [], op: 'or' },
-    {
-      subject: managerText.sentence,
-      labels: filter.managerId ? [people.find((p) => p.id === filter.managerId)?.name ?? managerText.picked] : [],
-      op: 'or',
-    },
-    { labels: attrEmpty && 'label' in attrEmpty ? [ko.attrEmptyTag(attrEmpty.label)] : [], op: 'or' },
-    { subject: ko.sentenceSearch, labels: filter.q ? [`"${filter.q}"`] : [], op: 'or' },
-  ], total)
+  // 결과 문장(13-7) — 표 위 한 줄, 고른 조건을 AND · OR 그대로. 내보내기 화면의 "거른 조건(…)" 과 같은 줄(service)
+  const sentence = filterSentence(assetSentenceRows(parsed, choices, attrEmpty && 'label' in attrEmpty ? attrEmpty.label : null), total)
   // 빈 목록의 말(13-174 ⑥ · 리뷰 R-89 가) — 결과 문장이 있거나(필터 버튼 · 고르기 칸 · 검색) "값이 빈 자산" 이 걸렸으면 거른 0건이다.
   // 거르기 풀기는 쪽 크기만 들고 간다(쪽 크기는 거르기가 아니다)
   const filtered = sentence !== null || filter.attrEmpty !== undefined
   const emptyText = assetListEmptyText({ filtered, canRegister })
   // "값이 빈 자산" 꼬리표를 누르면 그 거르기만 풀린다 — 나머지 조건 · 필터 버튼 · 쪽 크기는 들고 간다
   const withoutAttrEmpty = assetListHref(locale, { ...keep, attrEmpty: undefined, ...statusKeep, size: sizeKeep })
+  // "이 조건으로 내보내기 →"(13-183) — 거르기가 하나라도 걸렸고 `export` 수정이 있을 때만. 받은 거르기 값만 넘긴다(쪽 · 쪽 크기 · 정렬 없음).
+  // 내보내기 화면과 내보낼 때 서버가 같은 함수로 다시 거른다 — 화면의 id 목록을 넘기지 않는다
+  const exportHref = filtered && canExport(ctx) ? exportAssetsHref(locale, assetQueryOf(parsed)) : null
 
   return (
     <section className="assets">
@@ -243,7 +202,12 @@ export default async function AssetListPage(props: {
         </p>
       )}
 
-      {sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}
+      {(sentence || exportHref) && (
+        <div className="assets__result">
+          {sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}
+          {exportHref && <Link className="btn btn--sm assets__export" href={exportHref}>{ko.exportFiltered}</Link>}
+        </div>
+      )}
 
       {/*
         행 선택 · 일괄 처리 막대(S-5 · 13-10 · 13-13). 열쇠는 거르기 조건만 — 거르기를 바꾸면 선택이 풀리고,
