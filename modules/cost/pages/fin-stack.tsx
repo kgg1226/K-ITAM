@@ -37,7 +37,7 @@ export function FinStack({ label, periods, parts, below }: {
         ))}
       </ul>
       <div className="fin__chart fin-stack" role="region" aria-label={label} tabIndex={0}>
-        <ol className="fin-stack__cols" style={{ gridTemplateColumns: `repeat(${periods.length}, minmax(5.25rem, 1fr))` }}>
+        <ol className="fin-stack__cols" style={{ gridTemplateColumns: `repeat(${periods.length}, minmax(4.75rem, 1fr))` }}>
           {periods.map((period, i) => (
             <li key={period} className={i === periods.length - 1 ? 'fin-stack__col fin-stack__col--now' : 'fin-stack__col'}>
               <span className="fin-stack__total">{won(totals[i]!.toString())}</span>

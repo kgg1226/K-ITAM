@@ -123,7 +123,7 @@ function Bars({ d }: { d: TeamCostFinanceDto }) {
               <span className="fin-page__label">
                 {r.name}<small>{t.barSub(r.people, per === null ? null : won(per))}</small>
                 <span className="fin-page__pay">
-                  {pay.map((p) => <span key={p.key}><span className={`fin__swatch fin-line__tone--${p.tone}`} aria-hidden="true" />{p.label} {won(p.krw)}</span>)}
+                  {pay.map((p) => <span key={p.key}><span className={`fin__swatch fin-line__tone--${p.tone}`} aria-hidden="true" />{p.label} <span className="fin-page__pay-num">{won(p.krw)}</span></span>)}
                 </span>
               </span>
               <span className="fin-page__track" aria-hidden="true">

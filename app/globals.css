@@ -1133,12 +1133,14 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .fin-stack__seg { flex-basis: 0; min-block-size: 2px; }
 .fin-stack__parts { margin: 4px 0 0; display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--tx2); text-align: start; }
 .fin-stack__parts div { display: flex; flex-direction: column; }
-.fin-stack__parts dt { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.fin-stack__parts dt { display: flex; align-items: flex-start; gap: 4px; word-break: keep-all; overflow-wrap: anywhere; min-width: 0; }
+.fin-stack__parts dt .fin__swatch { margin-top: 2px; align-self: flex-start; }
 .fin-stack__parts dd { margin: 0 0 0 12px; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--tx); }
 /* 팀 막대의 두 칸(13-211) — 칸 이름 · 금액은 막대 아래 글 */
 .fin-page__pay { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 2px 0 0; font-size: 11.5px; color: var(--tx2); }
 .fin-page__part { flex-basis: 0; }
-.fin-page__pay > span { display: inline-flex; align-items: center; gap: 4px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.fin-page__pay > span { display: inline-flex; align-items: center; gap: 4px; }
+.fin-page__pay-num { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--tx); }
 .fin-page__seg--used { background: var(--a700); }
 .fin-page__seg--idle { background: var(--amber); }
 .fin-page__sum > * { font-weight: 650; }

@@ -106,6 +106,10 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
   // 빈 3석 × 좌석 단가 ₩12,000 = ₩36,000 — 아래 표와 같은 셈
   await expect(nowItem).toContainText('3석 ₩36,000')
   await expect(nowItem.getByText('정리 권고')).toHaveCount(0)
+  // 월간 비용 쌓인 막대(13-211) — 12달, 칸마다 "월 결제" · "연 결제 월분" 과 금액을 글로
+  const idleCols = page.locator('.fin-stack__col')
+  await expect(idleCols).toHaveCount(12)
+  await expect(idleCols.last().locator('.fin-stack__parts dt')).toHaveText(['월 결제', '연 결제 월분'])
   await page.getByRole('combobox', { name: '기간' }).selectOption('3')
   await expect(page).toHaveURL(/months=3/)
   await page.reload()
@@ -127,6 +131,9 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
   await expect(teamRow).toHaveCount(1)
   await expect(teamRow.locator('th')).toHaveText(`E2E 재무팀 ${tag}`)
   await expect(teamRow.locator('td').first()).toHaveText('2명')
+  // 이번 달 팀 막대의 두 칸(13-211) — 칸 이름과 금액을 글로
+  await expect(page.locator('.fin-page__pay').first()).toContainText(/월 결제 ₩[\d,]+/)
+  await expect(page.locator('.fin-page__pay').first()).toContainText(/연 결제 월분 ₩[\d,]+/)
   // 기본 기간 3개월 — 달 칸 셋 + 전월 대비
   await expect(page.locator('.fin-page__table thead th')).toHaveCount(2 + 3 + 1)
   await expect(page.getByText('지금 소속', { exact: true })).toBeVisible()
