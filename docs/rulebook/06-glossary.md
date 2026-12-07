@@ -112,7 +112,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | 관리용 월간 비용 — 매달 내는 돈과 연 · 다년 결제를 달마다 나눈 몫의 합 (2026-12-08, 13-211 · 13-215) | `costAccrual` | 월간 비용 | monthlyCost, amortized, 월 환산 · 월 비용(13-211 · 13-215 로 물러남) |
 | 분류의 내용연수(년) (2026-12-04, 13-187) | `usefulLifeYears` (`classification` 의 칸) | 내용연수 | `lifespan`, 사용 연한 |
 | 다시 사지 않을 자산 표시 (13-187) | `noReplace` (`asset` 의 칸) | 교체 안 함 | `noRenew`(계약 갱신과 섞인다) |
-| 한 달 치 감가상각 금액 (13-187) | `monthlyDepreciation` (`core/domain/depreciation.ts`) | 월 감가상각 · 감가상각(합계 막대) | 상각비, `amortization`(월간 비용과 섞인다) |
+| 한 달 치 감가상각 금액 (13-187) | `monthlyDepreciation` (`core/domain/depreciation.ts`) | 감가상각 | 상각비, `amortization`(월간 비용과 섞인다) |
 | 지금까지 감가상각한 금액 합 (13-187) | `accumulatedDepreciation` | 감가액(누계) | 누적 감가상각액, 감가 |
 | 취득가 − 감가액(누계) (13-187) | `residualValue` | 잔존가 | 남은 가치, 장부가, `bookValue` |
 | 폐기 · 분실 확정 때 남아 있던 잔존가 (13-187) | `disposalLoss` | 처분 손실 | 폐기 비용, 손상차손 |
@@ -134,7 +134,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | 쓰는 좌석이 보유 좌석보다 많음 (34 / 33) | — (계산값) | 시트 초과 · "1시트 초과"(13-194) | 좌석 넘침 (2026-11-25 형운님 — U-12 에서 화면 · 코드를 고친다) |
 | 임직원이 보내는 라이선스 요청 | `account_request` | 할당 · 해제 요청 | 신청, 티켓 |
 | 비용으로 세는 좌석 수 — 상한이 있으면 `max(상한, 사용)`, 없으면 사용(2026-12-01, 03-decisions 13-74 · 리뷰 R-38) | `countedSeats` (`core/domain/plan-cost.ts`) | 셀 좌석 | 과금 좌석, billable |
-| 플랜 단가로 센 한 달 비용 = 월 단가 × 셀 좌석 | `planMonthlyCost` (`core/domain/plan-cost.ts`) | 플랜 단가(비용 파일 · 이달 분 표의 줄 · 플랜 요약 표의 월간 비용 칸) | 단가 비용, 좌석 비용 |
+| 플랜 단가로 센 한 달 비용 = 단가 × 셀 좌석 | `planMonthlyCost` (`core/domain/plan-cost.ts`) | 플랜 단가(비용 파일 · 이달 분 표의 줄 · 플랜 요약 표의 월간 비용 칸) | 단가 비용, 좌석 비용 |
 | 플랜을 따로 두지 않는 소프트웨어의 플랜(이름 없음) | `isDefault` (`license_plan` 의 칸) | — (이름을 숨김, 소프트웨어 등록 칸에 상한 · 단가) | 무명 플랜, 가상 플랜 |
 | 단가 플랜의 달별 좌석 · 단가 기록 | `planSeatMonth` / `plan_seat_month` | 플랜 달별 좌석 | 좌석 스냅숏, seat history |
 | 단가 플랜을 덮어 비용에 넣지 않는 계약 줄의 비고 | — | 단가로 셈 | 제외, 무시 |
