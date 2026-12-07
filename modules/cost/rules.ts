@@ -950,7 +950,7 @@ export type HardwareBookItem = {
   endedOn: string | null
   /** 구매가(계약 연동 · 개별 입력, 7-3) — 없으면 null */
   price: bigint | null
-  /** 임대 · 유지보수 계약의 대상 — 구매가가 없어도 "계산 제외" 으로 세지 않는다(하드웨어 비용 카드의 "구매가 없음" 과 같다) */
+  /** 임대 · 유지보수 계약의 대상 — 구매가가 없어도 "계산 제외" 로 세지 않는다(하드웨어 비용 카드의 "구매가 없음" 과 같다) */
   leased: boolean
   dep: DepreciationAsset | null
   /** 셈 재료 가운데 없는 것(`dep` 이 없을 때만 차 있다) — 하드웨어 상세 "계산 제외" 펼침의 "빠진 것"(03-decisions 13-199 ②) */
