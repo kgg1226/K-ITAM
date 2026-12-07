@@ -93,7 +93,7 @@ describe('셈 — 월 단가 × 셀 좌석(완료 조건 DB 시험 ① ~ ⑥)', 
     const card = await getSoftwareCard(admin, TODAY)
     expect(card.totalKrw).toBe('100000')
     const t = card.thisMonth!.rows
-    expect(t.find((r) => r.kind === 'PLAN')).toMatchObject({ label: '겹침 · 단가', shareKrw: '100000', note: '좌석 2석 × 월 ₩50,000' })
+    expect(t.find((r) => r.kind === 'PLAN')).toMatchObject({ label: '겹침 · 단가', shareKrw: '100000', note: '좌석 2석 × ₩50,000' })
     expect(t.find((r) => r.kind === 'CONTRACT')).toMatchObject({ shareKrw: null, note: '단가로 셈' })
   })
 
@@ -279,12 +279,12 @@ describe('공개 범위 — 플랜 단가 줄도 플랜 이름 · 셀 좌석 · 
     const row = (await getSoftwareCard(viewer, TODAY)).thisMonth!.rows.find((r) => r.kind === 'PLAN')!
     expect(row).toMatchObject({ label: '숨김', shareKrw: '20000', note: null })
     expect((await getSoftwareCard(admin, TODAY)).thisMonth!.rows.find((r) => r.kind === 'PLAN'))
-      .toMatchObject({ label: '숨김 · Pro', note: '좌석 2석 × 월 ₩10,000' })
+      .toMatchObject({ label: '숨김 · Pro', note: '좌석 2석 × ₩10,000' })
 
     // 내보내기는 `cost` 조회가 있어야 하고 공개 범위 밖이다 — 플랜 이름을 숨긴 비용 담당도 파일에는 이름 · 비고가 그대로
     const exporter = withVisibility(asCtx('u-r38-export', { cost: 1 }), { 'software.plan': { general: false, manager: false } })
     const file = await listCostsForExport(exporter, { from: `${THIS}-01`, to: TODAY, limit: 100 })
-    expect(file.find((r) => r.kind === 'PLAN')).toMatchObject({ targets: '숨김 · Pro', note: '좌석 2석 × 월 ₩10,000' })
+    expect(file.find((r) => r.kind === 'PLAN')).toMatchObject({ targets: '숨김 · Pro', note: '좌석 2석 × ₩10,000' })
   })
 })
 

@@ -4,7 +4,7 @@ export const ko = {
   ...common,
 
   contractTitle: '계약',
-  contractHelp: '소프트웨어와 자산에 걸린 계약입니다. 금액은 월 환산으로 비용 화면에 쌓입니다.',
+  contractHelp: '소프트웨어와 자산에 걸린 계약입니다. 금액은 월간 비용으로 비용 화면에 쌓입니다.',
   contractEmpty: '등록된 계약이 없습니다.',
   colContract: '계약',
   colCycle: '주기',
@@ -22,7 +22,7 @@ export const ko = {
     zeroed === 0 ? '이미 지난 기간이라 바뀐 달이 없습니다.' : `${zeroed}개월이 0 으로 바뀌었습니다.`,
   terminatedWithKept: (zeroed: number, kept: number) =>
     `${zeroed}개월이 0 으로 바뀌었고, 결제가 붙은 ${kept}개월은 남았습니다.`,
-  deleteHelp: '결제가 없는 계약만 지울 수 있습니다. 월 환산도 함께 사라집니다. 되돌릴 수 없습니다.',
+  deleteHelp: '결제가 없는 계약만 지울 수 있습니다. 월간 비용도 함께 사라집니다. 되돌릴 수 없습니다.',
   archive: '보관',
   // 보관 확인 칸의 문장(03-decisions 13-174 ③) — 보관 해제는 확인 없이
   archiveHelp: '보관하면 갱신 목록 · 만료 알림에서 빠집니다. 비용은 그대로 셉니다.',
@@ -45,8 +45,8 @@ export const ko = {
   refundNote: '환불은 음수 금액으로 적습니다.',
   refundMonth: '환불',
 
-  accrualTitle: '월 환산',
-  accrualEmpty: '월 환산이 없습니다.',
+  accrualTitle: '월간 비용',
+  accrualEmpty: '월간 비용이 없습니다.',
   terminatedNothing: '이미 지난 기간이라 바뀐 달이 없습니다.',
   offRule: {
     NONE: '',
@@ -70,7 +70,7 @@ export const ko = {
   softwareEmpty: '등록된 소프트웨어가 없습니다.',
   softwareSearchHint: '이름 · 공급자',
   colAccounts: '계정',
-  monthlyCost: '이번 달 월 환산',
+  monthlyCost: '이번 달 월간 비용',
   noPlan: '플랜이 없습니다.',
   seatUnit: '명',
   myAccountTitle: '내 계정',
@@ -83,10 +83,10 @@ export const ko = {
   earliestRenew: '가장 이른 갱신',
   contractSplit: (software: number, plan: number) => ` 소프트웨어 ${software} · 플랜 ${plan}`,
   colPlanShort: '플랜',
-  colMonthly: '월 환산',
+  colMonthly: '월간 비용',
   noPlanShort: '플랜 없음',
   cardsLabel: '소프트웨어 요약',
-  cardMonthly: '월 환산 (이번 달)',
+  cardMonthly: '월간 비용 (이번 달)',
   cardMonthlyDiff: (d: string) => `지난달보다 ${d}`,
   cardMonthlySame: '지난달과 같음',
   cardSeats: '좌석 사용',
@@ -120,7 +120,7 @@ export const ko = {
   planSummaryCaption: '플랜 요약 — 플랜 이름을 누르면 아래 목록이 그 플랜으로 좁혀집니다',
   planSummaryEmpty: '플랜이 없습니다. "플랜 추가" 로 만드십시오.',
   colSeatsUsed: '좌석 (사용 / 상한)',
-  colUnitMonthly: '좌석당 월 단가',
+  colUnitMonthly: '좌석당 단가',
   planFree: '무료',
   planContractYes: '계약 있음',
   planMoreCol: '플랜 수정 · 삭제',
@@ -152,10 +152,10 @@ export const ko = {
   // 일부 대상 몫만 단가 플랜에 덮인 계약(13-128) — 남은 몫(자산 · 다른 소프트웨어)을 적는다
   byPlanPricePart: '일부 단가로 셈',
   planBasisLabel: '단가 기준',
-  planSeatsNote: (seats: number, unit: string) => `좌석 ${seats}석 × 월 ${unit}`,
+  planSeatsNote: (seats: number, unit: string) => `좌석 ${seats}석 × ${unit}`,
   noFx: '환율 없음',
   // 칸 이름은 "월 환산" — "월 비용" 은 쓰지 않는 말이다(06-glossary)
-  colPlanCost: '월 환산',
+  colPlanCost: '월간 비용',
   planByContract: '계약으로 셈',
   // 플랜 요약 표의 빈 좌석 줄(03-decisions 13-182 · 13-184, screens 소프트웨어 상세) — 월 결제 · 계약 없음과 연 결제를 글로도 가른다
   idleMonthly: (seats: number, amount: string) => `빈 좌석 ${seats} · 축소 가능 · 매월 ${amount}`,
@@ -166,9 +166,9 @@ export const ko = {
   contractInfoLabel: '계약 정보',
   contractSumsLabel: '이 계약의 합계',
   paidLabel: '실제 지출',
-  accruedLabel: '관리용 월 환산',
+  accruedLabel: '관리용 월간 비용',
   onetimeLabel: '일회성 몫',
-  bothNote: '실제 지출은 회계 전표와 맞추는 숫자, 월 환산은 월평균을 보는 숫자입니다.',
+  bothNote: '실제 지출은 회계 전표와 맞추는 숫자, 월간 비용은 월평균을 보는 숫자입니다.',
   paidHelp: '그 달에 실제로 나간 돈. 환불은 음수로 빠집니다.',
   accruedHelp: '계약 금액을 기간으로 나눈 관리용 숫자.',
   onetimeHelp: '환산액 중 한 번만 나가는 몫.',
@@ -188,8 +188,8 @@ export const ko = {
   fxOn: '고시 일자',
 
   contractNewTitle: '계약 등록',
-  newHelp: '저장하면 계약 기간 전체의 월 환산이 한 번에 만들어집니다.',
-  editHelp: '금액·기간·계약 개월 수·주기·환율을 고치면 월 환산을 다시 만듭니다.',
+  newHelp: '저장하면 계약 기간 전체의 월간 비용이 한 번에 만들어집니다.',
+  editHelp: '금액·기간·계약 개월 수·주기·환율을 고치면 월간 비용을 다시 만듭니다.',
   fieldCurrency: '통화',
   fieldStart: '시작일',
   fieldEnd: '종료일',
@@ -208,7 +208,7 @@ export const ko = {
   termFromLast: (name: string) => `지난 계약의 기간(${name})을 골라 두었습니다.`,
   /** 계약 개월 수(03-decisions 13-1) — 월 환산을 나누는 달 수 */
   fieldMonths: '계약 개월 수',
-  monthsHelp: '월 환산을 나누는 달 수입니다. 날짜를 바꾸면 다시 채웁니다.',
+  monthsHelp: '월간 비용을 나누는 달 수입니다. 날짜를 바꾸면 다시 채웁니다.',
   /** 자동값(날짜로 센 값)과 다를 때 — 숫자 끝소리에 맞춰 "와 · 과" 를 고른다(12 와 · 13 과) */
   monthsDiffer: (n: number) => `날짜로 센 값 ${n} ${[2, 4, 5, 9].includes(n % 10) ? '와' : '과'} 다름`,
   monthsRange: (max: number) => `계약 개월 수는 1 ~ ${max} 사이여야 합니다.`,
@@ -262,13 +262,13 @@ export const ko = {
     /** 머리의 "2026/11 기준" — 달은 부르는 쪽이 `showDate` 로 적어 넘긴다(design-system "날짜") */
     basis: (month: string) => `${month} 기준`,
     // 아래 두 줄은 05-questions U7-6 (가) — 캔버스 9-1 이 정해지기 전에는 용어집대로 "월 환산" 이다. 9-1 이 2안이면 이 두 줄만 바꾼다.
-    month: '월 환산',
-    orgTitle: '소프트웨어 월 환산',
+    month: '월간 비용',
+    orgTitle: '소프트웨어 월간 비용',
     diff: '지난달 대비',
     year: (label: string) => `연 비용 (${label} 예상금액)`,
     unused: '미사용 좌석',
     // 카드 줄(03-decisions 13-102) — 카드 이름에 무엇을 센 것인지 적는다(13-68)
-    cardMonth: '소프트웨어 월 환산',
+    cardMonth: '소프트웨어 월간 비용',
     cardYear: '소프트웨어 연 비용',
     cardYearSub: (label: string, n: number) => `${label} · 계약 ${n}건`,
     cardRenew: (days: number) => `${days}일 안 계약 갱신`,
@@ -288,12 +288,12 @@ export const ko = {
     noPrice: (n: number) => `구매가 없음 ${n}대`,
     // 구매가가 있는 자산이 하나도 없을 때 원 그래프 자리(03-decisions 13-152 ③, design-system "빈 상태" — 무엇을 하면 채워지는지)
     hwNoPriced: "구매가가 적힌 자산이 없습니다. 자산 상세의 '구매 정보' 에 적거나 일회성 구매 계약에 연동하십시오.",
-    lease: '월 임대·유지보수 비용',
+    lease: '임대·유지보수 비용',
     replacement: (label: string) => `교체 예상가 (${label})`,
     overdue: (n: number) => `지남 ${n}대`,
     replacementNote: '교체 예상가는 기간 안에 내용연수가 끝나는 자산의 구매가 합계입니다.',
     /** 소프트웨어 비용 카드 맨 아래(03-decisions ⑩ S-16, 시안 Ex01 문구 그대로) */
-    oneTimeNote: (w: string, n: number) => `일회성 계약 ${w}(${n}건)은 월 환산에서 제외했습니다.`,
+    oneTimeNote: (w: string, n: number) => `일회성 계약 ${w}(${n}건)은 월간 비용에서 제외했습니다.`,
     fxNote: '외화 계약은 계약마다 기준일의 한국수출입은행 매매기준율로 원화로 환산했습니다.',
     fxRef: (date: string, unit: string, rate: string) => `최근 고시 ${date} · ${unit}1 = ₩${rate}`,
     fxRefHead: '참고:',
@@ -359,17 +359,17 @@ export const ko = {
   fin: {
     title: '재무 개요',
     clickHint: '항목을 누르면 상세 페이지로 이동합니다',
-    trendTitle: '전체 월 비용 추이',
+    trendTitle: '전체 월간 비용 추이',
     monthPct: '전월 대비',
     base: '기준',
     none: '—',
     pctLegend: '월 아래 숫자는 전월 대비 증감률입니다.',
-    trendNote: '전체 월 비용은 소프트웨어 월 환산과 하드웨어 월 감가상각(정액법)을 합한 금액입니다.',
+    trendNote: '전체 월간 비용은 소프트웨어 월간 비용과 하드웨어 감가상각(정액법)을 합한 금액입니다.',
     // 이번 달 구성 막대(screens "대시보드" 재무 개요, 리뷰 R-99)
     parts: (month: string) => `${month} 구성`,
     partSoftware: '소프트웨어',
     partHardware: '하드웨어 감가상각',
-    chartLabel: (from: string, to: string, last: string) => `${from}부터 ${to}까지 달마다 전체 월 비용. ${to} ${last}`,
+    chartLabel: (from: string, to: string, last: string) => `${from}부터 ${to}까지 달마다 전체 월간 비용. ${to} ${last}`,
     cols: { item: '항목', amount: '금액', parts: '구성 · 비교' },
     renewTitle: '소프트웨어 라이선스 갱신 예정 금액',
     renewSub: (n: number) => `앞으로 12개월 · ${n}건`,
@@ -434,7 +434,7 @@ export const ko = {
     ],
     lossTitle: '처분 손실',
     lossHead: (year: string, krw: string | null, n: number) => (krw === null ? `${year}년 · ${n}대` : `올해 ${krw} · ${n}대`),
-    lossBody: '파손 · 분실로 폐기한 자산에 남아 있던 잔존가입니다. 폐기한 달에 한 번 손실로 적고, 전체 월 비용과 잔존가 합계에는 넣지 않습니다.',
+    lossBody: '파손 · 분실로 폐기한 자산에 남아 있던 잔존가입니다. 폐기한 달에 한 번 손실로 적고, 전체 월간 비용과 잔존가 합계에는 넣지 않습니다.',
     // "계산 제외 n대" 펼침(13-199 ② · 13-206) — 단추 글 · 설명 · 줄의 빠진 것(screens "구매가 없음 · 취득일 없음 · 내용연수 없음")
     excludedButton: (n: number) => `계산 제외 ${n}대`,
     excludedWhy: '취득가 · 취득일 · 내용연수 가운데 하나가 없는 자산입니다(임대 자산 제외).',

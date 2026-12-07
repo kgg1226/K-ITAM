@@ -921,7 +921,7 @@ export async function rebuildStaleMonths(ctx: Ctx, id: string): Promise<boolean>
     await writeSystemChangeLog(tx, {
       entity: 'contract', entityId: id, type: 'CONTRACT_UPDATE', label: c.name, action: 'UPDATE',
       before: { accrualMonths: new Set(rows.map((r) => r.period)).size },
-      after: { accrualMonths: c.months, reason: 'R-34 계약 개월 수로 월 환산을 다시 만듦' },
+      after: { accrualMonths: c.months, reason: 'R-34 계약 개월 수로 월간 비용을 다시 만듦' },
     })
     return true
   })
@@ -1105,7 +1105,7 @@ export async function deletePayment(ctx: Ctx, id: string): Promise<void> {
 
     const held = await tx.costAccrual.count({ where: { paymentId: id } })
     if (held > 0) {
-      throw new Conflict(`월 환산 ${held}건이 이 결제를 가리키고 있어 지울 수 없습니다.`)
+      throw new Conflict(`월간 비용 ${held}건이 이 결제를 가리키고 있어 지울 수 없습니다.`)
     }
 
     await tx.payment.delete({ where: { id } })

@@ -186,7 +186,7 @@ export function disposedFile(events: AssetEventRowDto[], look: Lookup): CsvFile 
 }
 
 export function costsFile(costs: MonthlyCostDto[], look: Lookup): CsvFile {
-  const header = ['계약', '업체', '대상', '주기', '시작일', '종료일', '계약 금액', '통화', '기준 환율', '월 환산(원)', '보정 사유', '그달 결제(원)', '상태']
+  const header = ['계약', '업체', '대상', '주기', '시작일', '종료일', '계약 금액', '통화', '기준 환율', '월간 비용(원)', '보정 사유', '그달 결제(원)', '상태']
   const rows: CsvCell[][] = costs.map((r) => {
     // 플랜 단가 줄(13-124, 리뷰 R-38) — 계약 "단가 기준", 대상 "소프트웨어 · 플랜", 보정 사유 칸에 "좌석 n석 × 월 x"
     if (r.kind === 'PLAN') {
@@ -451,7 +451,7 @@ export function instantUsersFile(
  */
 export function instantCostsFile(rows: CostExportRowDto[], look: { yes: string; no: string }): CsvFile {
   // 비고(13-124, 리뷰 R-38) — 플랜 단가 줄은 "좌석 n석 × 월 x", 단가 플랜에 덮인 계약은 "단가로 셈"(월 환산 · 기간 합은 비움)
-  const header = ['계약', '대상', '계약 기간', '금액', '계약 개월 수', '월 환산', '기간 합', '일회성', '비고']
+  const header = ['계약', '대상', '계약 기간', '금액', '계약 개월 수', '월간 비용', '기간 합', '일회성', '비고']
   const out: CsvCell[][] = rows.map((r) => [
     r.name, r.targets, r.startDay && r.endDay ? `${r.startDay} ~ ${r.endDay}` : null, r.amountKrw === null ? null : Number(r.amountKrw), r.months,
     r.monthlyKrw === null ? null : Number(r.monthlyKrw), r.periodKrw === null ? null : Number(r.periodKrw),
