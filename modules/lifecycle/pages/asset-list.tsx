@@ -17,7 +17,7 @@ import {
   ASSET_PAGE_SIZE, ASSET_PAGE_SIZES, countAssetsByStatus, getAttrEmptyFilter, listAssetPage, listAssetQueryChoices, type AssetButton,
 } from '../service'
 import { AssetTable } from './asset-table'
-import { ASSET_BUTTONS, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows } from '../rules'
+import { ASSET_BUTTONS, ASSET_EOL_WINDOWS, ASSET_WINDOWS, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows } from '../rules'
 import { managerText } from '@/core/locales/ko'
 import { ko } from '../locales/ko'
 import { fields } from '../visibility'
@@ -163,16 +163,15 @@ export default async function AssetListPage(props: {
           <label htmlFor="warranty">{ko.filterWarranty}</label>
           <select id="warranty" name="warranty" defaultValue={q.warranty ?? ''}>
             <option value="">{ko.filterAll}</option>
-            <option value="month">{ko.windowMonth}</option>
-            <option value="past">{ko.windowPast}</option>
+            {ASSET_WINDOWS.map((w) => <option key={w} value={w}>{ko.window[w]}</option>)}
           </select>
         </div>
         <div>
           <label htmlFor="eol">{ko.filterEol}</label>
           <select id="eol" name="eol" defaultValue={q.eol ?? ''}>
             <option value="">{ko.filterAll}</option>
-            <option value="month">{ko.windowMonth}</option>
-            <option value="past">{ko.windowPast}</option>
+            {/* "올해" · "내년" 은 한국 시간 달력 해(13-199 ①) — 하드웨어 상세의 분류 · 내년 교체 예상가 링크가 이 값으로 온다 */}
+            {ASSET_EOL_WINDOWS.map((w) => <option key={w} value={w}>{ko.window[w]}</option>)}
           </select>
         </div>
         <div className="assets__check">

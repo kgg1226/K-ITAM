@@ -915,14 +915,23 @@ export type HardwareBookItem = {
   /** 임대 · 유지보수 계약의 대상 — 구매가가 없어도 "셈에서 빠짐" 으로 세지 않는다(하드웨어 비용 카드의 "구매가 없음" 과 같다) */
   leased: boolean
   dep: DepreciationAsset | null
+  /** 셈 재료 가운데 없는 것(`dep` 이 없을 때만 차 있다) — 하드웨어 상세 "셈에서 빠짐" 펼침의 "빠진 것"(03-decisions 13-199 ②) */
+  missing: BookMissing[]
 }
+
+/** 셈 재료 가운데 없는 것 — 구매가 · 취득일 · 내용연수(03-flows 13 "하드웨어 감가상각" 1) */
+export type BookMissing = 'price' | 'day' | 'life'
 
 /**
  * 감가상각 장부(03-flows 13 "하드웨어 감가상각" 1 ~ 3, 6). 취득가 · 취득일은 7-3 구매가 규칙(`purchaseOf` — 계약 연동이면 계약 시작일),
  * 내용연수는 자산의 `eolUntil` → 분류 연수(물려받은 값). `lifeOf` 는 말단 분류의 연수를 돌려준다.
  */
 export function hardwareBook(
-  assets: readonly { id: string; classId: string | null; eolUntil: string | null; noReplace: boolean; disposedOn: string | null; lostOn: string | null }[],
+  assets: readonly {
+    id: string; classId: string | null; eolUntil: string | null; noReplace: boolean; disposedOn: string | null; lostOn: string | null
+    /** 자산의 개별 취득일 — 구매가가 없어도 "취득일 없음" 을 가르는 데 쓴다(13-199 ②). 셈의 취득일은 구매가 규칙(7-3)을 따른다 */
+    purchasedAt?: string | null
+  }[],
   prices: ReadonlyMap<string, Purchase>,
   leased: ReadonlySet<string>,
   lifeOf: (classId: string | null) => number | null,
@@ -930,13 +939,30 @@ export function hardwareBook(
   return assets.map((a) => {
     const p = prices.get(a.id)
     const endedOn = endedOnOf(a.disposedOn, a.lostOn)
-    const months = p?.day ? lifeMonths(p.day, a.eolUntil, lifeOf(a.classId)) : null
+    const years = lifeOf(a.classId)
+    const months = p?.day ? lifeMonths(p.day, a.eolUntil, years) : null
+    const dep = p && p.day && months !== null ? { cost: p.amount, acquiredOn: p.day, months, endedOn } : null
     return {
       id: a.id, classId: a.classId, eolUntil: a.eolUntil, noReplace: a.noReplace, endedOn,
       price: p?.amount ?? null, leased: leased.has(a.id),
-      dep: p && p.day && months !== null ? { cost: p.amount, acquiredOn: p.day, months, endedOn } : null,
+      dep,
+      missing: dep ? [] : bookMissing(p ?? null, a.purchasedAt ?? null, a.eolUntil, years),
     }
   })
+}
+
+/**
+ * 셈 재료 가운데 없는 것(13-199 ② "빠진 것" — 구매가 없음 · 취득일 없음 · 내용연수 없음). 취득일은 구매가 규칙의 날(계약 연동이면 계약 시작일),
+ * 없으면 자산의 개별 취득일. 내용연수는 그 취득일로 `lifeMonths` 가 0 이하 · 없음이면 없는 것이고, 취득일이 없으면 자산 `eolUntil` · 분류 연수가 다 없을 때.
+ */
+export function bookMissing(p: Purchase | null, purchasedAt: string | null, eolUntil: string | null, years: number | null): BookMissing[] {
+  const out: BookMissing[] = []
+  if (!p) out.push('price')
+  const day = p?.day ?? purchasedAt
+  if (!day) out.push('day')
+  const life = day ? lifeMonths(day, eolUntil, years) !== null : Boolean(eolUntil) || (years !== null && years > 0)
+  if (!life) out.push('life')
+  return out
 }
 
 /** 그달 하드웨어 월 감가액 합(전체 월 비용의 하드웨어 몫). 처분한 달부터 · 내용연수 밖은 0. */
@@ -951,18 +977,23 @@ export type BookTotals = { count: number; cost: bigint; accumulatedDepreciation:
 
 /**
  * 그달 말 장부를 묶음(`keyOf`)마다 더한다(5). 처분한 자산 · 아직 취득하지 않은 자산(취득 달이 그달 뒤)은 넣지 않는다.
- * `excluded` 는 묶음마다 "셈에서 빠짐" 대수 — 지금 가진 자산 가운데 셈 재료가 없는 것(임대 대상은 뺌).
+ * `excluded` 는 묶음마다 "셈에서 빠짐" 대수 — 지금 가진 자산 가운데 셈 재료가 없는 것(임대 대상은 뺌). `excludedItems` 는 그 자산들(묶음 합 = 길이).
  */
 export function bookTotals(
   book: readonly HardwareBookItem[], period: string, keyOf: (b: HardwareBookItem) => string | null,
-): { groups: Map<string, BookTotals>; excluded: Map<string, number> } {
+): { groups: Map<string, BookTotals>; excluded: Map<string, number>; excludedItems: HardwareBookItem[] } {
   const groups = new Map<string, BookTotals>()
   const excluded = new Map<string, number>()
+  // 센 자산 그대로 — 하드웨어 상세의 펼침 줄이 이것이다(13-199 ②, 줄 수 = 숫자)
+  const excludedItems: HardwareBookItem[] = []
   for (const b of book) {
     const key = keyOf(b)
     if (key === null) continue
     if (!b.dep) {
-      if (b.endedOn === null && !(b.leased && b.price === null)) excluded.set(key, (excluded.get(key) ?? 0) + 1)
+      if (b.endedOn === null && !(b.leased && b.price === null)) {
+        excluded.set(key, (excluded.get(key) ?? 0) + 1)
+        excludedItems.push(b)
+      }
       continue
     }
     if (b.dep.acquiredOn.slice(0, 7) > period) continue
@@ -975,7 +1006,7 @@ export function bookTotals(
     g.residualValue += v.residualValue
     groups.set(key, g)
   }
-  return { groups, excluded }
+  return { groups, excluded, excludedItems }
 }
 
 /** 처분 손실(6) — `year`('YYYY')에 폐기 · 분실 확정한 자산의 그때 잔존가 합과 대수. */

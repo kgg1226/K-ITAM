@@ -5,7 +5,8 @@ import type { AssetDetailDto, IncidentStatus, OpStatus } from './dto'
 import { ko } from './locales/ko'
 import { listOf, pickMany, pickOp, type FilterOp, type QueryValue, type SentenceRow } from '@/core/domain/multi-filter'
 import { managerText } from '@/core/locales/ko'
-import type { AssetButton, AssetFilter, DateWindow } from './service'
+import type { AssetButton, AssetFilter, DateWindow, EolWindow } from './service'
+import { lifeEndOf } from '@/core/domain/depreciation'
 
 // D-day 는 core/domain/day.ts 가 정본이다. 이 모듈의 화면이 쓰던 이름을 그대로 둔다.
 export { dayClass, daysLeftText } from '@/core/domain/day'
@@ -140,6 +141,26 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /** 날짜 거르기의 값(13-2) */
 export const ASSET_WINDOWS: readonly DateWindow[] = ['month', 'past']
+/** 내용연수 만료 거르기의 값 — 위 둘에 "올해" · "내년"(한국 시간 달력 해, 03-decisions 13-199 ①). 무상 수리 만료에는 없다 */
+export const ASSET_EOL_WINDOWS: readonly EolWindow[] = ['month', 'past', 'thisYear', 'nextYear']
+
+/**
+ * "올해" · "내년" 의 날 범위(양끝 포함, 'YYYY-MM-DD') — 한국 날짜 `today` 의 해 1/1 ~ 12/31, 내년은 그다음 해(03-decisions 13-199 ①).
+ * 하드웨어 상세의 분류 링크(올해) · 내년 교체 예상가 링크(내년)가 이 거르기로 온다.
+ */
+export function yearWindow(w: 'thisYear' | 'nextYear', today: string): { from: string; to: string } {
+  const y = Number(today.slice(0, 4)) + (w === 'nextYear' ? 1 : 0)
+  return { from: `${y}-01-01`, to: `${y}-12-31` }
+}
+
+/**
+ * 자산 등록 칸의 내용연수 만료 미리 채움(03-decisions 13-198, screens "다른 화면에 더하는 칸") — 취득일 + 분류 연수. 취득일 · 연수가 없거나
+ * **사람이 칸을 고친 뒤**(`touched`)면 null — 채우지 않는다.
+ */
+export function eolPrefill(p: { acquiredOn: string; years: number | null; touched: boolean }): string | null {
+  if (p.touched || !p.acquiredOn) return null
+  return lifeEndOf(p.acquiredOn, p.years)
+}
 /** 필터 버튼의 값과 순서(03-decisions 13-2) — 전체(값 없음) · 사용 중 · 재고 · 초기화 필요 · 수리 중 · 분실 · 폐기 */
 export const ASSET_BUTTONS: readonly AssetButton[] = ['IN_USE', 'IN_STOCK', 'WIPE_REQUIRED', 'REPAIR', 'LOST', 'DISPOSED']
 
@@ -183,7 +204,7 @@ export function assetFilterOf(q: AssetQuery, c: AssetQueryChoices): AssetQueryFi
       holderIds: pickMany(q.holderId, c.people.map((x) => x.id)),
       orgIds: pickMany(q.orgId, c.orgs.map((x) => x.id)),
       warranty: oneOf(q.warranty, ASSET_WINDOWS),
-      eol: oneOf(q.eol, ASSET_WINDOWS),
+      eol: oneOf(q.eol, ASSET_EOL_WINDOWS),
       auditUnchecked: one(q.auditUnchecked) === '1' || undefined,
       // 관리 책임자 재지정 필요 — 맡은 사람이 퇴사한 자산만(02-data-model `asset.managerId`). 고칠 수 있는 사람에게만 보인다
       managerLeft: c.canRegister && one(q.managerLeft) === '1' ? true : undefined,
@@ -223,7 +244,7 @@ export function assetSentenceRows(
   const button = (b: AssetButton) => (b === 'LOST' ? ko.incidentStatus.LOST! : ko.opStatus[b]!)
   const names = <T extends { id: string }>(xs: T[], label: (v: T) => string, ids: string[] | undefined) =>
     (ids ?? []).map((id) => xs.find((v) => v.id === id)).filter((v): v is T => v !== undefined).map(label)
-  const windowText = (w: DateWindow | undefined): string[] => (w === 'month' ? [ko.windowMonth] : w === 'past' ? [ko.windowPast] : [])
+  const windowText = (w: EolWindow | undefined): string[] => (w ? [ko.window[w]] : [])
   return [
     { subject: statusSubject, labels: f.statuses.map(button), op: f.statusOp },
     { subject: ko.sentenceClass, labels: names(c.classes, (v) => v.name, x.classIds), op: 'or' },

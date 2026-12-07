@@ -4,7 +4,7 @@ import {
   accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, changePct, monthTrend, idleSeatCover, idleSeatKrw, idleSeats, type IdleCoverTarget, coveredAt, coversMonth, foreignAt, lastDayOf, leaveAccountCosts, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
 } from './rules'
 import {
-  bookTotals as hwTotals, depreciationAt as hwMonth, disposalLossIn as hwLoss, hardwareBook as hwBook,
+  bookMissing as hwMissing, bookTotals as hwTotals, depreciationAt as hwMonth, disposalLossIn as hwLoss, hardwareBook as hwBook,
   replacementEstimate as hwRepl, summarizeHardware as hwSummary, type Purchase as HwPurchase,
 } from './rules'
 import { ko } from './locales/ko'
@@ -1088,6 +1088,36 @@ describe('hardwareBook — 03-flows 13 "하드웨어 감가상각" 1 ~ 3', () =>
     expect(groups.get('all')).toEqual({ count: 1, cost: 4_800_000n, accumulatedDepreciation: 1_200_000n, residualValue: 3_600_000n })
     // b(취득일 없음) · c(구매가 없음) · d(분류 연수 없음) — e 는 임대 대상이라 빼고 셋
     expect(excluded.get('all')).toBe(3)
+  })
+
+  it('셈에서 빠짐 펼침 줄 — 센 함수가 같이 만들고(줄 수 = 숫자), 줄마다 빠진 것(13-199 ②)', () => {
+    const prices = new Map<string, HwPurchase>([['a', manual(4_800_000n, '2026-01-05')], ['b', manual(1_000n, null)], ['d', manual(1_000n, '2026-01-05')]])
+    const assets = [
+      asset('a'), asset('b'), asset('c'), asset('d', { classId: 'etc' }), asset('e'),
+      // 구매가는 없고 개별 취득일만 있다 — "구매가 없음" 하나
+      { ...asset('f'), purchasedAt: '2026-02-01' },
+      // 아무것도 없고 분류 연수도 없다 — 셋 다
+      asset('g', { classId: null }),
+      // 처분한 자산은 펼침에도 없다
+      asset('h', { disposedOn: '2026-03-01' }),
+    ]
+    const book = hwBook(assets, prices, new Set(['e']), life)
+    const { excluded, excludedItems } = hwTotals(book, '2026-12', () => 'all')
+    expect(excludedItems.length).toBe(excluded.get('all'))
+    expect(Object.fromEntries(excludedItems.map((b) => [b.id, b.missing]))).toEqual({
+      b: ['day'], c: ['price', 'day'], d: ['life'], f: ['price'], g: ['price', 'day', 'life'],
+    })
+    // 셈에 든 자산은 빠진 것이 없다
+    expect(book.find((b) => b.id === 'a')!.missing).toEqual([])
+    // 고른 묶음 밖(keyOf null)은 숫자에도 줄에도 없다
+    expect(hwTotals(book, '2026-12', (b) => (b.id === 'c' ? 'x' : null)).excludedItems.map((b) => b.id)).toEqual(['c'])
+  })
+
+  it('빠진 것 — 계약 연동이면 계약 시작일이 취득일, 자산 eolUntil 만 있어도 내용연수는 있다', () => {
+    expect(hwMissing({ source: 'CONTRACT', amount: 1n, day: '2026-05-01', contracts: [] }, null, null, null)).toEqual(['life'])
+    expect(hwMissing(null, null, '2029-01-01', null)).toEqual(['price', 'day'])
+    // 취득일 뒤가 아닌 eolUntil 은 내용연수가 없는 것(lifeMonths 0 이하)
+    expect(hwMissing(manual(1n, '2026-05-01'), null, '2026-05-01', 4)).toEqual(['life'])
   })
 
   it('자산의 eolUntil 이 분류 연수를 이긴다 · 폐기와 분실 확정은 먼저 온 날', () => {

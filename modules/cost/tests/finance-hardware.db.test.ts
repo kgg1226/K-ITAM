@@ -78,6 +78,8 @@ describe('상세 — 취득가 = 감가액 + 잔존가(분류마다), 개요 줄
     // 모니터: 600,000 · 자산 eolUntil 24개월로 다 상각 + 300,000 · eolUntil 2026/12/31 이라 11개월(2026/01 ~ 2026/11)로 다 상각 — 잔존가 0
     expect(by.get('모니터')).toMatchObject({ years: '6', count: 2, costKrw: '900000', accumulatedKrw: '900000', residualKrw: '0' })
     expect(d.excluded).toBe(1)
+    // 펼침 줄 — 숫자와 같은 함수가 만든다(13-199 ②)
+    expect(d.excludedRows).toEqual([{ id: expect.any(String), name: '노트북 구매가 없음', missing: ['price', 'day'] }])
     // 폐기 자산 — 2026/01 ~ 2026/07 일곱 달 상각(달마다 25,000) 뒤 남은 1,025,000 이 2026/08 손실
     expect(d.loss).toEqual({ count: 1, krw: '1025000' })
     // 교체 예상가 — 올해: 모니터 1(지남 포함, 600,000) · 교체 안 함은 뺀다. 내년: 구매가 없는 노트북을 같은 분류 평균가로

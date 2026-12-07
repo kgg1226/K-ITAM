@@ -1075,6 +1075,13 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .fin-page__box-sub { font-weight: 400; color: var(--tx2); font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .fin-page__box p { margin: 0; font-size: 12.5px; color: var(--tx2); line-height: 1.6; }
 .fin-page__note, .fin-page__empty { font-size: 12.5px; color: var(--tx3); margin: 0 0 12px; }
+/* 셈에서 빠짐 펼침(13-199 ②) — 브라우저 기본 펼침(details · summary). 펼친 줄은 표 아래 그 자리에 이름 · 빠진 것 */
+.fin-page__excluded > summary { cursor: pointer; }
+.fin-page__excluded-btn { color: var(--a700); text-decoration: underline; }
+.fin-page__excluded-list { list-style: none; margin: -4px 0 12px; padding: 0; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg); }
+.fin-page__excluded-list li { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; padding: 8px 14px; border-top: 1px solid var(--bd); font-size: 13px; }
+.fin-page__excluded-list li:first-child { border-top: 0; }
+.fin-page__excluded-list a { overflow-wrap: anywhere; min-inline-size: 0; }
 /* 재무 상세의 꺾은선 · 막대 색(리뷰 R-100) — 범주색 여섯, 선 이름은 범례 글(색만으로 가르지 않는다) */
 .fin-line__legend { justify-content: flex-end; margin: 0 0 4px; }
 .fin__swatch.fin-line__tone--1, .fin-line__fill--1 { background: var(--c1); }

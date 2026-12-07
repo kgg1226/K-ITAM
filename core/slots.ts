@@ -86,7 +86,7 @@ export type Slot = {
 }
 
 /** `onCreate` 를 걸 수 있는 표 — **core 가 정한 이름만**. 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
-export const CREATE_TABLES = ['job_role'] as const
+export const CREATE_TABLES = ['job_role', 'asset'] as const
 export type CreateTable = (typeof CREATE_TABLES)[number]
 
 /**
@@ -130,6 +130,9 @@ export const PANEL_PLACES = [
   'top.actions',
   // 직무 추가 칸 안(03-decisions 13-93) — 폼 안에 그려지고, 고른 값을 `extra.<모듈 id>` 이름의 숨은 칸으로 폼에 싣는다
   'job.new',
+  // 자산 등록 칸 안(03-decisions 13-198 · 리뷰 R-112) — `cost` 의 "취득일" 칸. 적은 날을 `extra.cost` 숨은 칸으로 폼에 싣고,
+  // 내용연수 만료 미리 채움에 쓰도록 `AcquiredOnBridge`(core/ui/asset-new-bridge.tsx)로 등록 칸에 알린다
+  'asset.new',
   // person.leave — 임직원 상세 "퇴사 처리" 칸 위의 퇴사 정리 상자(03-decisions 13-161 · 리뷰 R-68). 회수할 자산(lifecycle) ·
   // 해제할 계정(cost — 줄마다 월 비용, 13-179 · 리뷰 R-94) · 맡은 것(account)을 그린다. 정리할 것이 없는 조각은 아무것도 그리지 않는다 — 모두 비면 화면이 `Panels` 의 `empty` 한 줄
   'person.leave',

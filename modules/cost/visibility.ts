@@ -1,6 +1,8 @@
 // 이 모듈이 가진 정보의 공개 범위 선언(07-permissions "정보 공개 범위" 기본값 표, 단계 U-4).
 // 라벨의 "월 환산" — 07 · 시안의 "월 비용" 은 용어집의 쓰지 않는 말이라 화면에 보이는 숫자의 이름을 쓴다(06-glossary).
 // 비용 정보는 모두 기본 숨김이다 — 잠그는 정보는 없고 최고 관리자가 정보마다 고른다(03-decisions 7-6, 05-questions X-1).
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { canManageCost, canSeeField } from '@/core/domain/auth/policy'
 import type { FieldSpec } from '@/core/domain/auth/visibility'
 
 export const fields = {
@@ -28,3 +30,11 @@ export const fields = {
     defaults: { general: false, manager: false },
   },
 } as const satisfies Record<string, FieldSpec>
+
+/**
+ * 개별 구매가 · 취득일을 쓸 수 있는가 — 자산 상세 "구매 정보" 의 입력 칸과 **자산 등록 칸의 "취득일"** 이 같은 판정을 쓴다(07-permissions,
+ * 03-decisions 13-198 · 리뷰 R-112): 그 자산의 구매가(`cost.purchase`)가 보이고 `cost` 수정 권한이 있다. 새 자산은 관리 책임자가 아직 없다(`null`).
+ */
+export function canWritePurchase(ctx: Ctx, managerId: string | null): boolean {
+  return canSeeField(ctx, fields.purchase, { managerId }) && canManageCost(ctx)
+}
