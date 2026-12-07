@@ -263,6 +263,24 @@ export async function listAuditTargetIds(ctx: Ctx): Promise<string[]> {
   return rows.map((r) => r.id)
 }
 
+/**
+ * 자산번호로 자산을 찾는다 — 실사 "자산번호로 확인"(03-flows 9, 13-180). 앞뒤 공백을 떼고 대소문자는 가리지 않는다.
+ * 대소문자만 다른 번호가 둘 이상이면 똑같이 친 번호를 고르고, 그것도 없으면 찾지 못한 것으로 한다 — 어느 자산인지 정할 수 없다.
+ * 폐기 여부로 거르지 않는다 — 대상인지는 실사가 회차 항목으로 판정한다.
+ */
+export async function findAssetIdByNo(ctx: Ctx, assetNo: string): Promise<string | null> {
+  requireRead(ctx)
+  const no = assetNo.trim()
+  if (!no) return null
+  const rows = await prisma.asset.findMany({
+    where: { assetNo: { equals: no, mode: 'insensitive' } },
+    select: { id: true, assetNo: true },
+    take: 10,
+  })
+  if (rows.length === 1) return rows[0]!.id
+  return rows.find((r) => r.assetNo === no)?.id ?? null
+}
+
 export type AssetBriefDto = {
   id: string
   assetNo: string

@@ -59,3 +59,13 @@ export type AuditExportDto = {
 
 /** 내보내기 화면의 대상 줄 "자산 실사 결과 — 최근 회차" */
 export type AuditExportBriefDto = { name: string; items: number }
+
+/**
+ * "자산번호로 확인" 의 결과 한 줄(03-flows 9, 13-180). 대상이 아니면 자산번호 · 이름을 싣지 않는다 — 없는 번호와 폐기 · 회차 밖을
+ * 가르지 않아 번호가 있는지 떠보는 길이 되지 않게 한다.
+ */
+export type AuditCheckByNoDto =
+  /** `checkedAt` — KST 'YYYY-MM-DD HH:mm' */
+  | { result: 'CHECKED'; assetNo: string; name: string; checkedAt: string }
+  | { result: 'ALREADY'; assetNo: string; name: string }
+  | { result: 'NOT_TARGET' }

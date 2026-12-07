@@ -18,6 +18,12 @@ export const ko = {
   auditColNo: '자산번호',
   auditColAsset: '이름',
   auditColStatus: '확인',
+  // "자산번호로 확인"(03-flows 9, 13-180) — 결과는 칸 아래 한 줄. 대상이 아니면 없는 번호 · 폐기 · 회차 밖을 가르지 않는다
+  auditNoLabel: '자산번호',
+  auditNoHelp: '자산번호를 치거나 바코드로 읽고 Enter 를 누르면 확인합니다.',
+  auditNoChecked: (no: string, name: string, hhmm: string) => `✔ ${no} ${name} · 확인함 ${hhmm}`,
+  auditNoAlready: (no: string, name: string) => `${no} ${name} · 이미 확인함`,
+  auditNoNotTarget: (no: string) => `${no} · 이 회차의 대상이 아닙니다`,
   auditOnlyPending: '아직 확인하지 않은 것만',
   auditGraceLeft: (n: number) => (n > 0 ? `유예 ${n}일 남음` : '유예 끝 — 다음 03:00 에 조사 대상'),
   auditPast: '지난 회차',
