@@ -136,9 +136,9 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
   await page.goto(`/ko/finance/team-cost?team=${team.id}&months=7`)
   await expect(page.getByRole('combobox', { name: '기간' })).toHaveValue('3')
   if (process.env.SHOT_DIR) await page.locator('main').screenshot({ path: `${process.env.SHOT_DIR}/r100-team-light.png` })
-  // 팀을 누르면 비교 탭 — 소프트웨어 비용 카드의 "팀별" 이 열린 채
+  // 팀을 누르면 비교 탭 — 소프트웨어 비용 카드의 "팀별" 이 1인당 큰 순으로 그 팀을 실은 채(13-204 ③, 리뷰 R-114)
   await page.locator('.fin-page__table tbody th').getByRole('link').click()
-  await expect(page).toHaveURL(/\/ko\/costs\?tab=compare&card=team$/)
+  await expect(page).toHaveURL(new RegExp(`/ko/costs\\?tab=compare&card=team&sort=perHead&team=${team.id}$`))
   await expect(page.getByRole('region', { name: '소프트웨어 비용' }).getByRole('tab', { name: '팀별' })).toHaveAttribute('aria-selected', 'true')
 
   // ── 좁은 폭 — 표가 줄마다 카드로 쌓이고 문서 폭 = 화면 폭 ──

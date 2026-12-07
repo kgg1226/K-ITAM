@@ -1926,7 +1926,10 @@ function headcount(people: CostPeopleDto['people'], key: (p: CostPeopleDto['peop
   return out
 }
 
-/** 팀 · 직무 탭 — 그룹 줄(금액 순) + 없음 · 퇴사자 · 미사용 · 공통 계약. 합이 카드 합계와 같다. */
+/**
+ * 팀 · 직무 탭 — 그룹 줄(금액 순) + 없음 · 퇴사자 · 미사용 · 공통 계약. 합이 카드 합계와 같다. 팀별은 표라서(13-204) 모든 팀을 `teams` 로,
+ * `lines` 에는 끝의 회색 줄만 담는다.
+ */
 function groupTab(
   key: 'team' | 'job',
   m: Awaited<ReturnType<typeof allocateMonth>>,
@@ -1945,23 +1948,38 @@ function groupTab(
     return avg === null ? d.people(n) : `${d.people(n)} · ${d.perHead(won(avg))}`
   }
   const named = [...split.groups].filter(([k]) => k !== null).map(([k, g]) => ({ label: names.get(k!) ?? '', amount: g.amount, note: note(k), key: k }))
-  const lines = ranked(named, total, (_n, amount, items) => {
-    const people = items.reduce((s, r) => s + (heads.get(r.key) ?? 0), 0)
-    const avg = perHead(amount, people)
-    return line(key === 'team' ? d.restTeam : d.restJob, amount, total, { note: avg === null ? d.people(people) : `${d.people(people)} · ${d.perHead(won(avg))}` })
-  })
   const none = split.groups.get(null)
-  const tail = [
-    ...(none ? [line(key === 'team' ? d.noOrg : d.noJob, none.amount, total, { note: note(null) })] : []),
+  const gray = [
     line(d.left, split.left.amount, total, { note: d.people(split.left.people) }),
     line(d.unused, unused, total, { note: d.seatCount(unusedSeats) }),
     line(d.common, common, total, { note: d.commonNote(commonTop) }),
-  ].filter(nonZero)
-  return {
-    key,
-    center: { label: d.center[key], count: named.length, unit: `${d.unit.group} ${d.plusCommon}` },
-    lines: [...lines, ...tail],
+  ]
+  const center = { label: d.center[key], count: named.length, unit: `${d.unit.group} ${d.plusCommon}` }
+  if (key === 'team') {
+    // 팀별은 표다(13-204, 리뷰 R-114) — 정렬 · 앞 여섯 · 그 외는 화면이 정하므로 모든 팀을 보낸다. 인원 · 1인당은 팀별 1인당 화면과 같은 셈
+    const teams = byAmountDesc(named).map((r) => {
+      const n = heads.get(r.key) ?? 0
+      const per = perHead(r.amount, n)
+      return { orgId: r.key!, label: r.label, people: n, perHeadKrw: per === null ? null : per.toString(), amountKrw: r.amount.toString() }
+    })
+    const noneLine = (): CostLineDto[] => {
+      if (!none) return []
+      const n = heads.get(null) ?? 0
+      const per = perHead(none.amount, n)
+      return [{ ...line(d.noOrg, none.amount, total), people: n, perHeadKrw: per === null ? null : per.toString() }]
+    }
+    return { key, center, teams, lines: [...noneLine(), ...gray].filter(nonZero) }
   }
+  const lines = ranked(named, total, (_n, amount, items) => {
+    const people = items.reduce((s, r) => s + (heads.get(r.key) ?? 0), 0)
+    const avg = perHead(amount, people)
+    return line(d.restJob, amount, total, { note: avg === null ? d.people(people) : `${d.people(people)} · ${d.perHead(won(avg))}` })
+  })
+  const tail = [
+    ...(none ? [line(d.noJob, none.amount, total, { note: note(null) })] : []),
+    ...gray,
+  ].filter(nonZero)
+  return { key, center, lines: [...lines, ...tail] }
 }
 
 /**

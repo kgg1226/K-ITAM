@@ -114,14 +114,16 @@ describe('비교 탭 · 소프트웨어 비용 카드 — 사람 몫 + 미사용
     await world()
     const c = await getSoftwareCard(admin, TODAY)
     const team = c.tabs.find((t) => t.key === 'team')!
-    expect(sum(team.lines)).toBe(BigInt(c.totalKrw))
+    // 팀별은 표다(13-204, 리뷰 R-114) — 모든 팀은 `teams`, `lines` 는 끝의 회색 줄만. 둘의 합이 카드 합계
+    expect(sum(team.teams!) + sum(team.lines)).toBe(BigInt(c.totalKrw))
+    // 개발팀 세 사람 × 30,000 — 1인당의 분모는 그 조직의 재직 인원(넷), 팀별 1인당 화면과 같은 셈
+    expect(team.teams!.find((t) => t.label === '개발팀')).toMatchObject({ amountKrw: '90000', people: 4, perHeadKrw: '22500' })
+    expect(team.teams!.some((t) => t.label === '사업')).toBe(false) // 몫이 없는 조직은 줄이 없다
     const by = new Map(team.lines.map((l) => [l.label, l]))
-    // 개발팀 세 사람 × 30,000 — 1인당 평균의 분모는 그 조직의 재직 인원(넷)
-    expect(by.get('개발팀')).toMatchObject({ amountKrw: '90000', note: '4명 · 1인당 평균 ₩22,500' })
+    expect(team.lines.map((l) => l.label)).toEqual(['퇴사자 (회수 대기)', '미사용 좌석', '공통 계약'])
     expect(by.get('퇴사자 (회수 대기)')).toMatchObject({ amountKrw: '30000', note: '1명' })
     expect(by.get('미사용 좌석')).toMatchObject({ amountKrw: '30000', note: '1석' })
     expect(by.get('공통 계약')).toMatchObject({ amountKrw: '959805', note: '특정 사람에게 할당되지 않는 비용 (AWS 등)' })
-    expect(by.has('사업')).toBe(false) // 몫이 없는 조직은 줄이 없다
     const job = c.tabs.find((t) => t.key === 'job')!
     expect(sum(job.lines)).toBe(BigInt(c.totalKrw))
   })

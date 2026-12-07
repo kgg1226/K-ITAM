@@ -864,6 +864,46 @@ export function topAndRest<T extends { amount: bigint }>(
   return { top: rows.slice(0, n), rest: { amount: rest.reduce((s, r) => s + r.amount, 0n), count: rest.length } }
 }
 
+/** 팀별 표의 정렬 열(03-decisions 13-204) — 팀 · 인원 · 1인당 · 금액 */
+export const TEAM_SORTS = ['label', 'people', 'perHead', 'amount'] as const
+export type TeamSort = (typeof TEAM_SORTS)[number]
+export type SortDir = 'ascending' | 'descending'
+type TeamRow = { label: string; people: number; perHead: bigint | null; amount: bigint }
+
+const cmpBig = (a: bigint, b: bigint) => (a === b ? 0 : a < b ? -1 : 1)
+
+/**
+ * 팀별 표의 정렬(13-204 ①). 고른 열로 정렬하고 같으면 금액 큰 순 · 이름 순. 1인당이 없는 팀(인원 0)은 방향과 관계없이 끝이다.
+ * 이름은 `Intl.Collator`(숫자를 수로)로 비교한다(Modern Web Guidance sortable-table).
+ */
+export function sortTeams<T extends TeamRow>(rows: readonly T[], key: TeamSort, dir: SortDir): T[] {
+  const f = dir === 'ascending' ? 1 : -1
+  const names = new Intl.Collator('ko', { numeric: true, sensitivity: 'base' })
+  const tie = (a: T, b: T) => cmpBig(b.amount, a.amount) || names.compare(a.label, b.label)
+  return [...rows].sort((a, b) => {
+    if (key === 'perHead' && (a.perHead === null || b.perHead === null)) {
+      if (a.perHead === b.perHead) return tie(a, b)
+      return a.perHead === null ? 1 : -1
+    }
+    const c = key === 'label' ? names.compare(a.label, b.label)
+      : key === 'people' ? a.people - b.people
+      : key === 'perHead' ? cmpBig(a.perHead!, b.perHead!)
+      : cmpBig(a.amount, b.amount)
+    return f * Math.sign(c) || tie(a, b)
+  })
+}
+
+/**
+ * 정렬한 팀을 표 줄로 나눈다(13-204 ④) — 앞 n 팀, 그 밖에 든 고른 팀(따로 한 줄), 나머지("그 외"). 고른 팀이 앞 n 안이면
+ * `picked` 는 null 이다. 나머지가 없으면 빈 배열.
+ */
+export function teamTableRows<T>(sorted: readonly T[], n: number, isPicked: (row: T) => boolean): { top: T[]; picked: T | null; rest: T[] } {
+  const top = sorted.slice(0, n)
+  const after = sorted.slice(n)
+  const picked = after.find(isPicked) ?? null
+  return { top, picked, rest: picked === null ? after : after.filter((r) => r !== picked) }
+}
+
 /** 비율(%) — 소수 첫째 자리 내림. 합계가 0 이면 0. */
 export function percentOf(part: bigint, total: bigint): number {
   if (total === 0n) return 0

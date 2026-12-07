@@ -179,8 +179,10 @@ describe('팀별 1인당 상세 — 사람 몫 합 ÷ 지금 재직 인원', () 
     const card = await getSoftwareCard(admin)
     const teamTab = card.tabs.find((t) => t.key === 'team')!
     for (const r of d.rows) {
-      const line = teamTab.lines.find((l) => l.label === r.name)
+      // 비교 탭 팀별 표(13-204)의 인원 · 1인당 · 금액이 이 화면의 이번 달 줄과 같다 — 같은 셈
+      const line = teamTab.teams!.find((l) => l.orgId === r.orgId)
       expect(r.totalKrw, r.name).toBe(line?.amountKrw ?? '0')
+      if (line) expect([line.people, line.perHeadKrw], r.name).toEqual([r.people, r.perHead!.at(-1)])
       const per = BigInt(r.perHead!.at(-1)!)
       expect(per * BigInt(r.people) <= BigInt(r.totalKrw!)).toBe(true)
       expect((per + 1n) * BigInt(r.people) > BigInt(r.totalKrw!)).toBe(true)
