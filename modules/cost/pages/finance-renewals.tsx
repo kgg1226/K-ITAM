@@ -43,17 +43,18 @@ export default async function FinanceRenewalsPage(props: {
         <span aria-hidden="true"> › </span>{h.crumbFinance}<span aria-hidden="true"> › </span>{r.title}
       </p>
       <PageHead title={r.title} desc={r.desc} />
+      {/* 거르기 값은 주소가 정본이다 — 뒤로 가기로 돌아온 쪽에 브라우저가 앞서 고른 값을 되살려 칸과 주소가 어긋나지 않게 autoComplete=off */}
       <FilterBar label={r.range} search={(
         <>
           <div>
             <label htmlFor="fin-range">{r.range}</label>
-            <select id="fin-range" name="range" defaultValue={String(d.range)}>
+            <select autoComplete="off" id="fin-range" name="range" defaultValue={String(d.range)}>
               {RANGES.map((v) => <option key={v} value={v}>{r.ranges[v]}</option>)}
             </select>
           </div>
           <div>
             <label htmlFor="fin-currency">{r.currency}</label>
-            <select id="fin-currency" name="currency" defaultValue={d.currency}>
+            <select autoComplete="off" id="fin-currency" name="currency" defaultValue={d.currency}>
               {CURRENCIES.map((v) => <option key={v} value={v}>{r.currencies[v]}</option>)}
             </select>
           </div>

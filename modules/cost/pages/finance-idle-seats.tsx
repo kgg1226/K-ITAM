@@ -43,10 +43,11 @@ export default async function FinanceIdleSeatsPage(props: {
         <span aria-hidden="true"> › </span>{h.crumbFinance}<span aria-hidden="true"> › </span>{t.title}
       </p>
       <PageHead title={t.title} desc={`${t.desc} ${head}`} />
+      {/* 거르기 값은 주소가 정본이다 — 뒤로 가기로 돌아온 쪽에 브라우저가 앞서 고른 값을 되살려 칸과 주소가 어긋나지 않게 autoComplete=off */}
       <FilterBar label={t.months} search={(
         <div>
           <label htmlFor="fin-months">{t.months}</label>
-          <select id="fin-months" name="months" defaultValue={String(d.months)}>
+          <select autoComplete="off" id="fin-months" name="months" defaultValue={String(d.months)}>
             {MONTHS.map((v) => <option key={v} value={v}>{t.monthsOpt[v]}</option>)}
           </select>
         </div>

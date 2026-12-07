@@ -72,7 +72,10 @@ export function FinLine({ label, periods, series, below }: {
                   return (
                     <g key={periods[i]}>
                       <circle cx={x(i)} cy={y(v)} r={now ? 5 : 3.5} className={now ? 'fin__dot fin__dot--now fin-line__dot' : 'fin__dot fin-line__dot'} />
-                      {text && <text x={x(i)} y={y(v) - 10} textAnchor="middle" className={now ? 'fin__val fin__val--now' : 'fin__val'}>{text}</text>}
+                      {/* 끝 점의 글은 오른쪽 끝을 점에 맞춘다 — 가운데 맞춤이면 그림 밖으로 잘린다 */}
+                      {text && (
+                        <text x={now ? x(i) + 6 : x(i)} y={y(v) - 10} textAnchor={now && n > 1 ? 'end' : 'middle'} className={now ? 'fin__val fin__val--now' : 'fin__val'}>{text}</text>
+                      )}
                     </g>
                   )
                 })}

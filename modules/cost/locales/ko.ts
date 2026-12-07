@@ -498,6 +498,7 @@ export const ko = {
       barSub: (n: number, w: string | null) => (w === null ? `${n}명` : `${n}명 × ${w}`),
       barNote: '팀 인원 × 1인당 비용입니다. 1인당 금액이 낮아도 인원이 많으면 팀 전체 금액은 큽니다.',
       cols: { team: '팀', people: '인원', pct: '전월 대비' },
+      tableLabel: '팀별 1인당 월 환산 표',
       people: (n: number) => `${n}명`,
       nowOrgHead: '소속 변경 기록이 없어 지난달도 ',
       nowOrgBold: '지금 소속',

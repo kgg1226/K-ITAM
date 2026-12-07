@@ -46,18 +46,19 @@ export default async function FinanceTeamCostPage(props: {
         <span aria-hidden="true"> › </span>{h.crumbFinance}<span aria-hidden="true"> › </span>{t.title}
       </p>
       <PageHead title={t.title} desc={t.desc} />
+      {/* 거르기 값은 주소가 정본이다 — 뒤로 가기로 돌아온 쪽에 브라우저가 앞서 고른 값을 되살려 칸과 주소가 어긋나지 않게 autoComplete=off */}
       <FilterBar label={t.team} search={(
         <>
           <div>
             <label htmlFor="fin-team">{t.team}</label>
-            <select id="fin-team" name="team" defaultValue={d.team ?? 'all'}>
+            <select autoComplete="off" id="fin-team" name="team" defaultValue={d.team ?? 'all'}>
               <option value="all">{t.all}</option>
               {d.teams.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </select>
           </div>
           <div>
             <label htmlFor="fin-months">{t.months}</label>
-            <select id="fin-months" name="months" defaultValue={String(d.months)}>
+            <select autoComplete="off" id="fin-months" name="months" defaultValue={String(d.months)}>
               {MONTHS.map((v) => <option key={v} value={v}>{t.monthsOpt[v]}</option>)}
             </select>
           </div>
@@ -131,7 +132,8 @@ function Bars({ d }: { d: TeamCostFinanceDto }) {
 function Table({ d, locale, amount }: { d: TeamCostFinanceDto; locale: string; amount: boolean }) {
   const c = t.cols
   return (
-    <div className="fin-page__card fin-page__table-wrap">
+    // 달 칸이 12개까지 늘어 넓은 화면에서도 넘칠 수 있다 — 이 칸 안에서만 가로로 밀고, 키보드로도 밀 수 있게 초점을 받는다(Modern Web Guidance responsive-table)
+    <div className="fin-page__card fin-page__table-wrap fin-page__table-wrap--scroll" role="region" aria-label={t.tableLabel} tabIndex={0}>
       <table className="fin-page__table">
         <thead>
           <tr>
