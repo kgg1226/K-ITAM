@@ -250,17 +250,34 @@ describe('자산번호로 확인 (03-flows 9, 13-180)', () => {
     expect((await byNo(a.assetNo)).result).toBe('ALREADY')
   })
 
-  it('조사 대상으로 넘어간 것만 있으면 대상 아님 — 분실 처리 화면에서 판정한다', async () => {
+  it('조사 대상 항목은 그대로 두고 새 회차의 아직 항목만 확인한다', async () => {
     const a = await pcn()
     await createAuditRound(admin, { name: '첫째' })
     const first = (await findOpenAuditRound(admin))!
     await closeAuditRound(admin, { roundId: first.id, version: first.version })
     await runAuditEscalation(new Date(Date.now() + 40 * 86_400_000))
-    await disposeAsset({ ...admin, role: 'SUPERADMIN' }, (await pc('다른 것')).id) // 열린 회차를 만들 자산이 필요 없게
     await createAuditRound(admin, { name: '둘째' })
     // 둘째 회차에는 a 가 아직(PENDING)으로 들어 있다 — 그것이 확인되고 조사 대상 항목은 그대로다
     expect((await byNo(a.assetNo)).result).toBe('CHECKED')
-    expect((await prisma.auditItem.findMany({ where: { assetId: a.id }, orderBy: { status: 'asc' } })).map((r) => r.status).sort()).toEqual(['CHECKED', 'ESCALATED'])
+    expect((await prisma.auditItem.findMany({ where: { assetId: a.id } })).map((r) => r.status).sort()).toEqual(['CHECKED', 'ESCALATED'])
+    expect(await checks(a.id)).toBe(1)
+  })
+
+  it('조사 대상 항목 하나뿐이고 열린 회차에 없으면 대상 아님 — 이력을 남기지 않는다', async () => {
+    const a = await pcn()
+    await pc('둘째 회차 대상')
+    await createAuditRound(admin, { name: '첫째' })
+    const first = (await findOpenAuditRound(admin))!
+    await closeAuditRound(admin, { roundId: first.id, version: first.version })
+    await runAuditEscalation(new Date(Date.now() + 40 * 86_400_000))
+    // 회차 대상은 폐기되지 않은 자산이다(listAuditTargetIds) — 조사 대상으로 넘어간 자산도 대상에 드므로, 폐기해 둘째 회차 밖에 둔다
+    await disposeAsset({ ...admin, role: 'SUPERADMIN' }, a.id)
+    await createAuditRound(admin, { name: '둘째' })
+    expect((await prisma.auditItem.findMany({ where: { assetId: a.id } })).map((r) => r.status)).toEqual(['ESCALATED'])
+
+    expect(await byNo(a.assetNo)).toEqual({ result: 'NOT_TARGET' })
+    expect(await checks(a.id)).toBe(0)
+    expect((await prisma.auditItem.findMany({ where: { assetId: a.id } })).map((r) => r.status)).toEqual(['ESCALATED'])
   })
 
   it('열린 회차가 없으면 받지 않는다(화면도 칸을 그리지 않는다)', async () => {
