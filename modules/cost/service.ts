@@ -19,7 +19,7 @@ import { fromMinor, planMonthlyCost } from '@/core/domain/plan-cost'
 import { listCostPeople, type CostPeopleDto } from '@/modules/directory/reads'
 import { getClassPath } from '@/modules/classification/reads'
 import type {
-  MonthlyCostDto,
+  IdlePlanSeatsDto, MonthlyCostDto,
   AccrualDto, ContractCycle, ContractRowDto, CostSummaryDto, MonthCostDto,
   PaymentDto, RenewalDto, TargetCostDto, TargetDto, TerminateResultDto, PlanRenewalDto,
   AssetPurchaseInfoDto, CostExportRowDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto, SoftwareFiguresDto, LastContractTermDto,
@@ -33,6 +33,7 @@ import {
   coveredAt, fullMonthlyAt, lastDayOf, partlyCoveredAt, renews, softwarePart, targetCoveredAt, uncoveredPart, type Allocation, type ContractFacts,
   chainOf, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, yearChange, type ChainLink,
   FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type FxQuote, leaveAccountCosts,
+  idleSeatCover, idleSeatKrw, idleSeats,
 } from './rules'
 import { ko } from './locales/ko'
 import { fields } from './visibility'
@@ -1549,7 +1550,10 @@ export async function getTargetCosts(
  * - `contracts` — 단가 플랜에 덮인 계약마다 "계약 ₩a · 단가로 센 값 ₩b · 차이 ₩c"(13-122). a 는 그 계약의 이번 달 월 환산 가운데 **이 소프트웨어의 몫**
  *   (자산 · 다른 소프트웨어를 함께 덮으면 대상 배분대로 나눈 몫 — 13-128), b 는 덮인 단가 플랜의 합.
  * - `unpricedCovered` — 단가 플랜과 함께 소프트웨어 전체 계약에 덮인 **단가 없는 플랜**의 이름(경고 "단가 없는 플랜(이름)의 비용이 빠집니다").
- * `cost.amount` 가 있어야 한다(금액이다).
+ * - `plans[].idle` — 빈 좌석이 있는 단가 플랜의 좌석 칸 아래 한 줄(03-decisions 13-182 · 13-184, 리뷰 R-97). 빈 좌석은 `idleSeats`(대시보드 미사용
+ *   좌석과 같은 함수), 금액은 1석 월 단가의 원화(`seatKrw`) × 빈 좌석, 결제 주기는 그 플랜을 덮는 계약의 `cycle`(`idleSeatCover`) — 월 결제 ·
+ *   계약 없음은 한 달 몫, 연 결제는 1년 몫과 그 계약의 갱신일. 일회성만 덮거나 상한이 없거나 빈 좌석이 0 이면 없다. 좌석 칸이 보일 때만(`software.seats`).
+ * `cost.amount` 가 있어야 한다(금액이다) — 없으면 이 함수를 부르지 않고, 화면에 이 줄들이 없다(절대 규칙 2).
  */
 export async function getSoftwarePlanCosts(
   ctx: Ctx,
@@ -1557,7 +1561,7 @@ export async function getSoftwarePlanCosts(
   plans: readonly { id: string; name: string | null }[],
   today = kstToday(),
 ): Promise<{
-  plans: Record<string, { seats?: number; unitMonthly?: string; currency: string; krw: string | null }>
+  plans: Record<string, { seats?: number; unitMonthly?: string; currency: string; krw: string | null; idle?: IdlePlanSeatsDto }>
   contracts: Record<string, { contractKrw: string; planKrw: string; diffKrw: string }>
   unpricedCovered: string[]
 }> {
@@ -1566,6 +1570,8 @@ export async function getSoftwarePlanCosts(
   const pcs = await planCosts(ctx, period, period, [softwareId], today)
   const out: Awaited<ReturnType<typeof getSoftwarePlanCosts>> = { plans: {}, contracts: {}, unpricedCovered: [] }
   const priced = new Map<string, bigint | null>()
+  /** 빈 좌석이 있는 단가 플랜 — 결제 주기는 아래 계약 대상을 읽은 뒤에 고른다 */
+  const idle: { planId: string; seats: number; seatKrw: bigint | null }[] = []
   for (const x of pcs) {
     const v = x.byMonth.get(period)
     if (!v) continue
@@ -1573,6 +1579,8 @@ export async function getSoftwarePlanCosts(
     // "좌석 n석 × 월 x" 는 셀 좌석 · 단가가 둘 다 보일 때만(07-permissions) — 곱(원화)은 `cost.amount` 로 이미 판정했다
     const parts = x.plan.show.seats && x.plan.show.price ? { seats: v.seats, unitMonthly: v.unitMonthly } : {}
     out.plans[x.plan.planId] = { ...parts, currency: v.currency, krw: v.krw === null ? null : v.krw.toString() }
+    const empty = idleSeats(x.plan.live.seatCap, x.plan.live.seatsUsed)
+    if (empty > 0 && x.plan.show.seats) idle.push({ planId: x.plan.planId, seats: empty, seatKrw: v.seatKrw })
   }
   if (priced.size === 0) return out
   const targets = await prisma.contractTarget.findMany({
@@ -1581,7 +1589,9 @@ export async function getSoftwarePlanCosts(
       contractId: true, planId: true,
       contract: {
         select: {
-          accruals: { where: { period }, select: { amountKrw: true } }, terminatedAt: true, archivedAt: true,
+          // 해지 · 보관 · 결제 주기 · 갱신일 · 뒤 계약 — 플랜별 갱신일과 같은 사실(빈 좌석 줄의 결제 주기, 13-182)
+          ...RENEW_FACTS,
+          accruals: { where: { period }, select: { amountKrw: true } },
           // 계약 금액을 대상끼리 나누는 순서(`contract_target.id` 오름차순) — 비교 줄의 "계약 ₩a" 는 이 소프트웨어의 몫이다(13-128)
           targets: { orderBy: { id: 'asc' }, select: { softwareId: true } },
         },
@@ -1598,6 +1608,17 @@ export async function getSoftwarePlanCosts(
     out.contracts[t.contractId] = { contractKrw: contractKrw.toString(), planKrw: planKrw.toString(), diffKrw: (contractKrw - planKrw).toString() }
   }
   if (wholeCovered) out.unpricedCovered = plans.filter((p) => !priced.has(p.id)).map((p) => p.name ?? '—')
+  // 빈 좌석 줄(13-182 · 13-184) — 결제 주기는 플랜별 갱신일과 같은 차례로 고른 계약의 `cycle`
+  const covers = targets.map((t) => ({
+    planId: t.planId, renewOn: renewOn(t.contract), live: awaitsRenewal(t.contract), cycle: t.contract.cycle,
+    current: !t.contract.terminatedAt && !t.contract.archivedAt && t.contract._count.renewals === 0,
+  }))
+  for (const x of idle) {
+    const cover = idleSeatCover(x.planId, covers)
+    if (cover === null) continue
+    const krw = idleSeatKrw(x.seatKrw, x.seats, cover.cycle)
+    out.plans[x.planId]!.idle = { seats: x.seats, cycle: cover.cycle, renewOn: cover.renewOn, krw: krw === null ? null : krw.toString() }
+  }
   return out
 }
 

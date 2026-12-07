@@ -1535,6 +1535,10 @@ main { padding: 28px 32px 48px; min-width: 0; }
 /* 갱신일 · 근거는 꼬리표 아래 한 줄 — 좁은 칸에서 낱말마다 꺾이지 않게 */
 .plan-summary__renew { display: block; margin-top: 3px; font-size: 11.5px; color: var(--tx3); white-space: nowrap; }
 .plan-summary__renew .dday { margin-left: 6px; }
+/* 빈 좌석 줄(13-182 · 13-184) — 좌석 칸 아래. 월 결제는 경고색, 연 결제는 안내색 — 글도 다르다 */
+.plan-summary__idle { display: block; margin-top: 4px; font-size: 11.5px; overflow-wrap: anywhere; }
+.plan-summary__idle--monthly { color: var(--amber); }
+.plan-summary__idle--annual { color: var(--blue); }
 .plan-summary__more { width: 1%; text-align: right; white-space: nowrap; }
 @container (width < 34rem) {
   /* caption 도 함께 블록으로 — 표만 블록이 되면 설명 글이 글자 하나 폭으로 꺾인다 */

@@ -251,6 +251,46 @@ export function pickPlanRenewals(
   })
 }
 
+// ── 미사용 좌석의 결제 주기(03-flows 13 "미사용 좌석", 03-decisions 13-182 · 13-184, 리뷰 R-97) ──
+
+/**
+ * 빈 좌석 수 — 상한까지 남은 좌석. 상한이 없거나 넘겨 쓰면 0. `allocateSoftware` 의 미사용 좌석(분모 max(상한, 사용) − 사용)과 같은 수다
+ * — 대시보드 소프트웨어 카드와 소프트웨어 상세 플랜 요약 표가 이 함수 하나로 센다.
+ */
+export function idleSeats(seatTotal: number | null, used: number): number {
+  return seatTotal === null ? 0 : Math.max(seatTotal - Math.max(0, used), 0)
+}
+
+/** 미사용 좌석 줄을 고를 때 보는 계약 대상 한 줄 — `RenewalTarget` 에 결제 주기와 "지금 덮는가"(해지 · 보관 · 뒤 계약 없음)를 더했다 */
+export type IdleCoverTarget = RenewalTarget & { cycle: string; current: boolean }
+
+/** 빈 좌석 줄의 결제 주기 — 월 결제(또는 계약 없음)는 매월 줄일 수 있고, 연 결제는 그 계약의 갱신일에 줄이기를 권한다 */
+export type IdleCover = { cycle: 'MONTHLY'; renewOn: null } | { cycle: 'ANNUAL'; renewOn: string }
+
+/**
+ * 그 플랜을 덮는 계약의 결제 주기(13-182) — 플랜별 갱신일(`pickPlanRenewals`)과 같은 차례다. 그 플랜만 덮는 지금 계약이 있으면 그것들,
+ * 없으면 소프트웨어 전체를 덮는 지금 계약들에서 **갱신일이 가장 이른 살아 있는 계약**의 `cycle` 을 쓴다.
+ * - 덮는 계약이 없으면 월 결제와 같다("계약 없음 → 축소 가능 · 매월").
+ * - 덮는 계약이 일회성뿐이면 `null` — 줄을 두지 않는다(이미 산 좌석이다).
+ */
+export function idleSeatCover(planId: string, targets: readonly IdleCoverTarget[]): IdleCover | null {
+  const own = targets.filter((t) => t.planId === planId && t.current)
+  const group = own.length > 0 ? own : targets.filter((t) => t.planId === null && t.current)
+  if (group.length === 0) return { cycle: 'MONTHLY', renewOn: null }
+  const first = group.filter((t) => t.live).sort((a, b) => (a.renewOn < b.renewOn ? -1 : a.renewOn > b.renewOn ? 1 : 0))[0]
+  if (!first) return null
+  return first.cycle === 'ANNUAL' ? { cycle: 'ANNUAL', renewOn: first.renewOn } : { cycle: 'MONTHLY', renewOn: null }
+}
+
+/**
+ * 빈 좌석의 금액(03-flows 13 "미사용 좌석" = 1석 비용 × 빈 좌석) — 월 결제는 한 달 몫, 연 결제는 1년 몫(× 12). 1석 비용은 `planCosts` 가 센
+ * 1석 월 단가의 원화(`seatKrw`)를 받아 쓸 뿐 새로 세지 않는다. 환율이 없으면 `null`.
+ */
+export function idleSeatKrw(seatKrw: bigint | null, seats: number, cycle: IdleCover['cycle']): bigint | null {
+  if (seatKrw === null) return null
+  return seatKrw * BigInt(seats) * (cycle === 'ANNUAL' ? 12n : 1n)
+}
+
 // ══ 대시보드 비용 (03-flows 13 "대시보드의 비용", 05-questions U7-1 ~ U7-5, 단계 U-7) ══════════════════
 // 금액은 원 단위 bigint 로 센다. 외화의 원래 통화 금액은 보조 단위(센트) bigint 로 센다.
 
@@ -658,7 +698,8 @@ export function allocateSoftware(
       if (s.personId && !s.shared) byPerson.set(s.personId, (byPerson.get(s.personId) ?? 0n) + perSeat)
       else common += perSeat // 공용 계정은 팀 · 직무가 없다
     }
-    const empty = d - used(p.id)
+    // 분모는 max(상한, 사용)(상한 없는 단가 플랜은 사용)이라 d − 사용 = `idleSeats` — 소프트웨어 상세의 빈 좌석 줄과 같은 수(리뷰 R-97)
+    const empty = idleSeats(p.seatTotal, used(p.id))
     unusedSeats += empty
     unused += perSeat * BigInt(empty)
     common += money - spent - perSeat * BigInt(empty)

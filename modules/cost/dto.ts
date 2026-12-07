@@ -32,6 +32,16 @@ export type PlanRenewalDto = {
   from: 'PLAN' | 'SOFTWARE' | null
 }
 
+/** 플랜 요약 표의 빈 좌석 줄(13-182 · 13-184) — `cost.amount` 가 있을 때만 실린다 */
+export type IdlePlanSeatsDto = {
+  seats: number
+  cycle: 'MONTHLY' | 'ANNUAL'
+  /** 연 결제면 그 계약의 갱신일(한국 날짜) — 월 결제 · 계약 없음은 null */
+  renewOn: string | null
+  /** 월 결제는 한 달 몫, 연 결제는 1년 몫(원) — 환율이 없으면 null */
+  krw: string | null
+}
+
 export type ContractRowDto = {
   id: string
   version: number

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 // 아래 "대시보드 비용" 묶음은 03-flows 13 · 05-questions U7-1 ~ U7-5 · 단계 U-7 완료 조건을 본다.
 import {
-  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, coveredAt, coversMonth, foreignAt, lastDayOf, leaveAccountCosts, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
+  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, idleSeatCover, idleSeatKrw, idleSeats, type IdleCoverTarget, coveredAt, coversMonth, foreignAt, lastDayOf, leaveAccountCosts, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
 } from './rules'
 import { ko } from './locales/ko'
 import { showDate } from '@/core/ui/date'
@@ -981,5 +981,65 @@ describe('leaveAccountCosts — 퇴사 정리 상자 해제할 계정의 줄 금
   it('금액이 붙은 줄이 하나도 없으면 합계도 없다 — "매월 ₩0" 을 보이지 않는다', () => {
     expect(leaveAccountCosts([row('a', 'free'), row('b', null)], seat).totalKrw).toBeNull()
     expect(leaveAccountCosts([], seat)).toEqual({ rows: [], totalKrw: null })
+  })
+})
+
+describe('미사용 좌석의 결제 주기(13-182 · 13-184, 리뷰 R-97)', () => {
+  it('idleSeats — 상한까지 남은 좌석, 상한 없음 · 넘겨 씀은 0', () => {
+    expect(idleSeats(10, 7)).toBe(3)
+    expect(idleSeats(10, 10)).toBe(0)
+    expect(idleSeats(10, 12)).toBe(0)
+    expect(idleSeats(null, 5)).toBe(0)
+    expect(idleSeats(3, -1)).toBe(3)
+  })
+
+  it('idleSeats 는 allocateSoftware 의 미사용 좌석과 같은 수다(대시보드와 같은 함수)', () => {
+    const plans: PlanFacts[] = [{ id: 'a', seatTotal: 10 }, { id: 'b', seatTotal: 2 }, { id: 'c', seatTotal: null }]
+    const seats: SeatFacts[] = [
+      ...Array.from({ length: 7 }, (_, i) => ({ planId: 'a', personId: `p${i}`, shared: false })),
+      ...Array.from({ length: 3 }, (_, i) => ({ planId: 'b', personId: `q${i}`, shared: false })),
+      { planId: 'c', personId: 'r', shared: false },
+    ]
+    const shares: SoftwareShare[] = [
+      { planId: 'a', amount: 100_000n, priced: true }, { planId: 'b', amount: 30_000n, priced: true }, { planId: 'c', amount: 10_000n, priced: true },
+    ]
+    const a = allocateSoftware(plans, seats, shares)
+    expect(a.unusedSeats).toBe(idleSeats(10, 7) + idleSeats(2, 3) + idleSeats(null, 1))
+    expect(a.unused).toBe(10_000n * BigInt(idleSeats(10, 7)))
+  })
+
+  const t = (x: Partial<IdleCoverTarget>): IdleCoverTarget => ({ planId: null, renewOn: '2027-03-31', live: true, cycle: 'ANNUAL', current: true, ...x })
+
+  it('계약 없음 → 월 결제와 같다', () => {
+    expect(idleSeatCover('p', [])).toEqual({ cycle: 'MONTHLY', renewOn: null })
+    // 해지 · 보관 · 갱신한 계약만 있으면 덮는 계약이 없다
+    expect(idleSeatCover('p', [t({ planId: 'p', current: false, live: false })])).toEqual({ cycle: 'MONTHLY', renewOn: null })
+  })
+
+  it('월 결제 · 연 결제 — 플랜 계약이 먼저, 없으면 소프트웨어 전체 계약', () => {
+    expect(idleSeatCover('p', [t({ planId: 'p', cycle: 'MONTHLY' })])).toEqual({ cycle: 'MONTHLY', renewOn: null })
+    expect(idleSeatCover('p', [t({ planId: 'p' })])).toEqual({ cycle: 'ANNUAL', renewOn: '2027-03-31' })
+    expect(idleSeatCover('p', [t({ planId: null, renewOn: '2027-01-31' }), t({ planId: 'p', cycle: 'MONTHLY' })])).toEqual({ cycle: 'MONTHLY', renewOn: null })
+    expect(idleSeatCover('p', [t({ planId: null, renewOn: '2027-01-31' }), t({ planId: 'other', cycle: 'MONTHLY' })]))
+      .toEqual({ cycle: 'ANNUAL', renewOn: '2027-01-31' })
+    // 같은 무리 안에서는 갱신일이 가장 이른 계약
+    expect(idleSeatCover('p', [t({ planId: 'p', renewOn: '2027-05-01' }), t({ planId: 'p', cycle: 'MONTHLY', renewOn: '2027-01-01' })]))
+      .toEqual({ cycle: 'MONTHLY', renewOn: null })
+  })
+
+  it('일회성만 덮으면 줄이 없다', () => {
+    expect(idleSeatCover('p', [t({ planId: 'p', cycle: 'ONETIME', live: false })])).toBeNull()
+    expect(idleSeatCover('p', [t({ planId: null, cycle: 'ONETIME', live: false })])).toBeNull()
+  })
+
+  it('idleSeatKrw — 월은 1석 × 빈 좌석, 연은 × 12, 환율 없음은 null', () => {
+    expect(idleSeatKrw(15_000n, 3, 'MONTHLY')).toBe(45_000n)
+    expect(idleSeatKrw(15_000n, 3, 'ANNUAL')).toBe(540_000n)
+    expect(idleSeatKrw(null, 3, 'MONTHLY')).toBeNull()
+  })
+
+  it('화면 말 — 월 · 연이 글로도 다르다', () => {
+    expect(ko.idleMonthly(3, '₩45,000')).toBe('빈 좌석 3 · 축소 가능 · 매월 ₩45,000')
+    expect(ko.idleAnnual(3, '2027/03/31', '₩540,000')).toBe('빈 좌석 3 · 다음 갱신 시 축소 권고(2027/03/31) · 연 ₩540,000')
   })
 })

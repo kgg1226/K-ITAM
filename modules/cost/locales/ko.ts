@@ -157,6 +157,9 @@ export const ko = {
   // 칸 이름은 "월 환산" — "월 비용" 은 쓰지 않는 말이다(06-glossary)
   colPlanCost: '월 환산',
   planByContract: '계약으로 셈',
+  // 플랜 요약 표의 빈 좌석 줄(03-decisions 13-182 · 13-184, screens 소프트웨어 상세) — 월 결제 · 계약 없음과 연 결제를 글로도 가른다
+  idleMonthly: (seats: number, amount: string) => `빈 좌석 ${seats} · 축소 가능 · 매월 ${amount}`,
+  idleAnnual: (seats: number, day: string, amount: string) => `빈 좌석 ${seats} · 다음 갱신 시 축소 권고(${day}) · 연 ${amount}`,
   planCompare: (contract: string, plan: string, diff: string) => `계약 ${contract} · 단가로 센 값 ${plan} · 차이 ${diff}`,
   planMixedWarn: (names: string) => `단가 없는 플랜(${names})의 비용이 빠집니다 — 플랜마다 계약을 나누거나 단가를 넣으십시오.`,
   /** 계약 상세의 정보 상자 · 합계 띠 이름(13-63 원칙 ④, 리뷰 R-47) */
