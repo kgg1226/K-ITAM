@@ -80,6 +80,8 @@ export const softwareListHref = (locale: string, q: { managerId?: string } = {})
 
 /** 계약 상세 */
 export const contractHref = (locale: string, id: string) => at(locale, `/contracts/${seg(id)}`)
+/** 계약 상세의 연도별 비용 구획(03-decisions 13-166 ③) — 재무 "내년 예상" 표의 줄이 그 소프트웨어 가장 최근 계약으로 간다(리뷰 R-101) */
+export const contractYearsHref = (locale: string, id: string) => `${contractHref(locale, id)}#years-title`
 /** 계약 수정 */
 export const contractEditHref = (locale: string, id: string) => at(locale, `/contracts/${seg(id)}/edit`)
 /** 계약 등록 — 소프트웨어 상세에서 열면 그 소프트웨어(와 플랜)를 고른 채 */
@@ -98,6 +100,8 @@ export const financeHardwareHref = (locale: string, q: { category?: string | nul
 /** 소프트웨어 라이선스 갱신 예정 금액(리뷰 R-100) — 기간 `range`(12m · 6m) · 구분 `currency`(all · krw · fx) */
 export const financeRenewalsHref = (locale: string, q: { range?: '12m' | '6m'; currency?: string } = {}) => at(locale, '/finance/renewals', q)
 /** 소프트웨어 미사용 좌석 비용(리뷰 R-100) — 기간 `months`(12 · 6 · 3) */
+/** 내년 소프트웨어 라이선스 예상 비용(리뷰 R-101) */
+export const financeForecastHref = (locale: string) => at(locale, '/finance/forecast')
 export const financeIdleSeatsHref = (locale: string, q: { months?: number } = {}) => at(locale, '/finance/idle-seats', q)
 /** 팀별 1인당 소프트웨어 월 환산(리뷰 R-100) — 팀 `team`(조직 id, 비우면 전체) · 기간 `months`(3 · 6 · 12) */
 export const financeTeamCostHref = (locale: string, q: { team?: string | null; months?: number } = {}) => at(locale, '/finance/team-cost', q)

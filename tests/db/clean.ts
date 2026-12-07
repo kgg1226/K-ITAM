@@ -51,6 +51,8 @@ export async function cleanDb(): Promise<void> {
   // 설정 — 자산번호 카운터가 다음 파일에 섞이지 않게 한다
   await prisma.appSetting.deleteMany()
   await prisma.fxRate.deleteMany()
+  // 소비자물가(리뷰 R-101) — 내년 예상의 마지막 근거라 남으면 다음 파일의 인상률이 달라진다
+  await prisma.cpiRate.deleteMany()
   // 관계가 없는 기록 표. 아직 쓰는 모듈이 없어도 비워 둔다 — 단계 5·6 에서
   // 쓰기 시작할 때 다른 테스트에 행이 새는 것을 미리 막는다.
   await prisma.loginLog.deleteMany()

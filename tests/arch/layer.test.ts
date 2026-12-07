@@ -122,6 +122,8 @@ const TABLE_OWNER: Record<string, string> = {
   deviceCookie: 'ip-guard',
   // 환율 — 수집은 core/app/fx, 계약 환율을 채우는 것은 cost
   fxRate: 'cost',
+  // 소비자물가 상승률(리뷰 R-101, 03-decisions 13-189) — 수집 작업 cpi-collect 와 내년 예상이 모두 cost 다
+  cpiRate: 'cost',
 }
 
 /**

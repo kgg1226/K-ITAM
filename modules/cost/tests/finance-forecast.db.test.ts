@@ -1,0 +1,202 @@
+// 내년 소프트웨어 라이선스 예상 비용(01-structure R-101 완료 조건 · 03-decisions 13-189 · 03-flows 13 표 "내년 예상 비용") · 소비자물가 수집 ·
+// 소프트웨어의 관리자 값. DB 를 쓰는 테스트다. 테스트는 층 검사의 예외라 밑자료를 prisma 와 다른 모듈의 service 로 직접 만든다. 이름은 지어낸 것이다.
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { prisma } from '@/core/infra/db'
+import { cleanDb as clean } from '@/tests/db/clean'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { Forbidden, Invalid, NotFound } from '@/core/domain/errors'
+import { kstToday } from '@/core/domain/day'
+import { log } from '@/core/infra/log'
+import { updateSoftware } from '@/modules/account/service'
+import { createContract, findSoftwareRaise, getFinanceOverview, getForecastFinance, runCpiCollect } from '../service'
+import { ASSET_MANAGER, OLD_ADMIN, asCtx, asUser, withVisibility } from '@/tests/ctx'
+
+const admin: Ctx = asCtx('u-forecast', OLD_ADMIN)
+const base = { vendor: null, renewDate: null, currency: 'KRW', autoRenew: false }
+const TODAY = kstToday()
+
+beforeEach(clean)
+afterAll(async () => { await clean(); await prisma.$disconnect() })
+
+function day(n: number): string {
+  const d = new Date(`${TODAY}T00:00:00.000Z`)
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+
+async function software(name: string) {
+  return prisma.software.create({ data: { name, type: 'SAAS' } })
+}
+
+/** 이번 달을 덮는 12개월 연간 계약 — 달마다 금액 ÷ 12, 올해 금액 = 계약 금액 */
+async function annual(swId: string, name: string, amount: number, previousId?: string) {
+  return createContract(admin, {
+    ...base, cycle: 'ANNUAL', name, amount: String(amount), startDate: day(-20), endDate: day(340), months: 12, softwareIds: [swId],
+    ...(previousId ? { previousId } : {}),
+  } as Parameters<typeof createContract>[1])
+}
+
+/** 이번 달 밖의 지난 계약 — 갱신 사슬의 앞 고리 */
+async function past(swId: string, name: string, amount: number) {
+  return createContract(admin, {
+    ...base, cycle: 'ANNUAL', name, amount: String(amount), startDate: day(-400), endDate: day(-40), months: 12, softwareIds: [swId],
+  } as Parameters<typeof createContract>[1])
+}
+
+describe('권한 — cost 조회와 cost.dashSoftware 가 없으면 404', () => {
+  it('공개 설정만 연 일반 사용자 · 아무것도 없는 사용자는 404', async () => {
+    const opened = withVisibility(asUser('u-user'), {
+      'cost.dashSoftware': { general: true, manager: false }, 'cost.amount': { general: true, manager: false },
+    })
+    for (const ctx of [opened, asUser('u-user')]) {
+      await expect(getForecastFinance(ctx)).rejects.toBeInstanceOf(NotFound)
+    }
+    await expect(findSoftwareRaise(asUser('u-user'), (await software('가 도구')).id)).rejects.toBeInstanceOf(NotFound)
+  })
+})
+
+describe('내년 예상 — 순서마다 한 경우씩, 개요 줄과 같은 셈', () => {
+  it('관리자 값 · 이 소프트웨어 갱신 기록 · 소비자물가 · 합계 = 개요 줄', async () => {
+    const chain = await software('가 메신저')
+    const manual = await software('나 백신')
+    const cpi = await software('다 저장소')
+    const prev = await past(chain.id, '메신저 앞 계약', 2_400_000)
+    await annual(chain.id, '메신저 연간', 2_688_000, prev.id)
+    // 관리자 값이 있으면 갱신 기록이 있어도 관리자 값
+    const mp = await past(manual.id, '백신 앞 계약', 1_000_000)
+    await annual(manual.id, '백신 연간', 2_400_000, mp.id)
+    await updateSoftware(admin, { id: manual.id, version: 0, expectedRaisePct: '5' })
+    await annual(cpi.id, '저장소 연간', 2_400_000)
+    await prisma.cpiRate.createMany({ data: [
+      { period: '2026-09', rate: '2.0' as never, source: 'ecos' },
+      { period: '2026-10', rate: '3.1' as never, source: 'ecos' },
+    ] })
+
+    const d = await getForecastFinance(admin)
+    expect(d.year).toBe(Number(TODAY.slice(0, 4)) + 1)
+    expect(d.cpi).toEqual({ period: '2026-10', rate: 3.1 })
+    expect(d.rows.map((r) => [r.name, r.thisYearKrw, r.pct, r.source, r.nextYearKrw])).toEqual([
+      ['가 메신저', '2688000', 12, 'CHAIN', '3010560'],
+      ['나 백신', '2400000', 5, 'ADMIN', '2520000'],
+      ['다 저장소', '2400000', 3.1, 'CPI', '2474400'],
+    ])
+    // 줄을 누르면 가장 최근 계약의 연도별 비용
+    expect(d.rows[0]!.contractId).toBe((await prisma.contract.findFirst({ where: { name: '메신저 연간' } }))!.id)
+    expect(d.thisYearKrw).toBe(String(2_688_000 + 2_400_000 * 2))
+    expect(d.nextYearKrw).toBe(String(3_010_560 + 2_520_000 + 2_474_400))
+
+    const o = (await getFinanceOverview(admin)).forecast!
+    expect(o.count).toBe(3)
+    expect(o.nextYearKrw).toBe(d.nextYearKrw)
+    expect(o.thisYearKrw).toBe(d.thisYearKrw)
+    expect(o.pct).toBe(d.pct)
+    expect(o.top).toEqual({ name: '가 메신저', upKrw: String(3_010_560 - 2_688_000) })
+  })
+
+  it('갱신 기록이 없으면 회사 평균(갱신 기록 3건 이상) — 둘이면 건너뛰어 소비자물가, 그것도 없으면 0% 와 "없음"', async () => {
+    const lone = await software('라 화상회의')
+    await annual(lone.id, '화상회의 연간', 1_800_000)
+    // 다른 소프트웨어의 갱신 기록 둘 — 회사 평균을 쓰기에 모자란다
+    for (const [name, a, b] of [['마 일정', 1_000_000, 1_050_000], ['바 문서', 1_000_000, 1_100_000]] as const) {
+      const sw = await software(name)
+      const p = await past(sw.id, `${name} 앞`, a)
+      await annual(sw.id, `${name} 연간`, b, p.id)
+    }
+    expect((await getForecastFinance(admin)).rows.find((r) => r.name === '라 화상회의')).toMatchObject({ pct: 0, source: 'NONE', nextYearKrw: '1800000' })
+
+    // 셋째 갱신 기록 — 평균 (5 + 10 + 7.5) / 3 = 7.5
+    const third = await software('사 설계')
+    const p = await past(third.id, '설계 앞', 1_000_000)
+    await annual(third.id, '설계 연간', 1_075_000, p.id)
+    expect((await getForecastFinance(admin)).rows.find((r) => r.name === '라 화상회의')).toMatchObject({ pct: 7.5, source: 'COMPANY', nextYearKrw: '1935000' })
+  })
+
+  it('수정 칸의 자동 값은 관리자 값을 비웠을 때의 값', async () => {
+    const sw = await software('아 협업')
+    const prev = await past(sw.id, '협업 앞', 3_000_000)
+    await annual(sw.id, '협업 연간', 3_270_000, prev.id)
+    await updateSoftware(admin, { id: sw.id, version: 0, expectedRaisePct: '-2.5' })
+    expect(await findSoftwareRaise(admin, sw.id)).toEqual({ admin: -2.5, auto: { pct: 9, source: 'CHAIN' } })
+  })
+})
+
+describe('관리자 값 쓰기 — 범위 · 권한 · 변경 이력', () => {
+  it('범위 밖 · 소수 둘째 자리는 막고, 비우면 자동(null). 바꾸면 change_log 에 남는다', async () => {
+    const sw = await software('자 메모')
+    await expect(updateSoftware(admin, { id: sw.id, version: 0, expectedRaisePct: '100.5' })).rejects.toBeInstanceOf(Invalid)
+    await expect(updateSoftware(admin, { id: sw.id, version: 0, expectedRaisePct: '3.14' })).rejects.toBeInstanceOf(Invalid)
+    await updateSoftware(admin, { id: sw.id, version: 0, expectedRaisePct: '3.5' })
+    expect((await prisma.software.findUniqueOrThrow({ where: { id: sw.id } })).expectedRaisePct?.toString()).toBe('3.5')
+    await updateSoftware(admin, { id: sw.id, version: 1, expectedRaisePct: null })
+    expect((await prisma.software.findUniqueOrThrow({ where: { id: sw.id } })).expectedRaisePct).toBeNull()
+    const logs = await prisma.changeLog.findMany({ where: { entityId: sw.id, type: 'SW_UPDATE' }, orderBy: { at: 'asc' } })
+    expect(logs).toHaveLength(2)
+    expect((logs[0]!.after as { expectedRaisePct: string }).expectedRaisePct).toBe('3.5')
+  })
+
+  it('비용 조회 권한이 없으면 이 칸은 받지 않는다(다른 칸은 그대로 고칠 수 있다)', async () => {
+    const sw = await software('차 사전')
+    const swOnly = asCtx('u-sw', { software: 3 })
+    await expect(updateSoftware(swOnly, { id: sw.id, version: 0, expectedRaisePct: '5' })).rejects.toBeInstanceOf(Forbidden)
+    await updateSoftware(swOnly, { id: sw.id, version: 0, note: '메모' })
+    // 자산 담당자(비용 조회)는 쓸 수 있다
+    await updateSoftware(asCtx('u-am', ASSET_MANAGER), { id: sw.id, version: 1, expectedRaisePct: '1' })
+  })
+})
+
+describe('소비자물가 수집 — 응답을 흉내 낸다(실제 호출 없음)', () => {
+  const KEY = 'test-key-must-not-leak'
+  const ok = {
+    StatisticSearch: {
+      list_total_count: 3,
+      row: [
+        { STAT_CODE: '901Y009', TIME: '202501', DATA_VALUE: '115.71' },
+        { STAT_CODE: '901Y009', TIME: '202502', DATA_VALUE: '116.08' },
+        { STAT_CODE: '901Y009', TIME: '202601', DATA_VALUE: '118.27' },
+        { STAT_CODE: '901Y009', TIME: '202602', DATA_VALUE: '118.53' },
+      ],
+    },
+  }
+  beforeEach(() => { process.env.ECOS_API_KEY = KEY })
+  afterEach(() => { delete process.env.ECOS_API_KEY; vi.restoreAllMocks() })
+
+  it('키가 없으면 아무것도 하지 않는다', async () => {
+    delete process.env.ECOS_API_KEY
+    const fetchJson = vi.fn()
+    expect(await runCpiCollect(new Date(), fetchJson)).toEqual({ saved: 0, skipped: 'no-key' })
+    expect(fetchJson).not.toHaveBeenCalled()
+  })
+
+  it('통계표 901Y009 · 월 · 총지수를 24개월 묻고, 12개월 앞 지수가 있는 달마다 상승률 한 줄 — 다시 돌면 이미 있는 달은 둔다', async () => {
+    const fetchJson = vi.fn(async () => ok)
+    expect(await runCpiCollect(new Date('2026-03-20T02:00:00Z'), fetchJson)).toEqual({ saved: 2, skipped: null })
+    expect(fetchJson.mock.calls[0]![0]).toMatch(/\/StatisticSearch\/[^/]+\/json\/kr\/1\/36\/901Y009\/M\/202404\/202603\/0$/)
+    const rows = await prisma.cpiRate.findMany({ orderBy: { period: 'asc' } })
+    expect(rows.map((r) => [r.period, r.rate.toString(), r.source])).toEqual([['2026-01', '2.2', 'ecos'], ['2026-02', '2.1', 'ecos']])
+    await prisma.cpiRate.update({ where: { period: '2026-01' }, data: { rate: '9.9' as never } })
+    expect(await runCpiCollect(new Date('2026-03-20T02:00:00Z'), fetchJson)).toEqual({ saved: 0, skipped: null })
+    expect((await prisma.cpiRate.findUniqueOrThrow({ where: { period: '2026-01' } })).rate.toString()).toBe('9.9')
+  })
+
+  it('데이터 없음은 오류가 아니다', async () => {
+    const fetchJson = vi.fn(async () => ({ RESULT: { CODE: 'INFO-200', MESSAGE: '해당하는 데이터가 없습니다.' } }))
+    expect(await runCpiCollect(new Date(), fetchJson)).toEqual({ saved: 0, skipped: 'no-data' })
+  })
+
+  it('키 오류 · 받지 못함은 던지고 기존 줄은 그대로 — 오류 문구 · 로그에 키가 없다', async () => {
+    await prisma.cpiRate.create({ data: { period: '2026-01', rate: '2.2' as never, source: 'ecos' } })
+    const said: string[] = []
+    for (const level of ['info', 'warn', 'error'] as const) {
+      vi.spyOn(log, level).mockImplementation(((...a: unknown[]) => { said.push(JSON.stringify(a)) }) as never)
+    }
+    const bad = vi.fn(async () => ({ RESULT: { CODE: 'INFO-100', MESSAGE: '인증키가 유효하지 않습니다.' } }))
+    const e1 = await runCpiCollect(new Date(), bad).catch((e: Error) => e)
+    expect(e1).toBeInstanceOf(Error)
+    expect((e1 as Error).message).toContain('INFO-100')
+    const down = vi.fn(async (url: string) => { throw new TypeError(`fetch failed ${url}`) })
+    const e2 = await runCpiCollect(new Date(), down).catch((e: Error) => e)
+    expect(e2).toBeInstanceOf(Error)
+    for (const text of [(e1 as Error).message, (e2 as Error).message, ...said]) expect(text).not.toContain(KEY)
+    expect(await prisma.cpiRate.count()).toBe(1)
+  })
+})

@@ -33,6 +33,10 @@ export const slot: Slot = {
     // 붙이려고 금액을 가진 이 모듈이 그린다. 줄은 누구에게나(account 의 판정 그대로), 금액만 `cost.amount` 가 보일 때 — 조각 안에서 가린다
     { place: 'person.leave', order: 15, load: () => import('./pages/leave-accounts') },
   ],
+  // 소비자물가 수집(05-operations "소비자물가 수집", 03-decisions 13-189, 리뷰 R-101) — 매월 20일 11:00. 키가 없으면 아무것도 하지 않는다
+  jobs: [
+    { name: 'cpi-collect', cron: '0 11 20 * *', run: async () => (await import('./service')).runCpiCollect() },
+  ],
   // 자산을 만든 같은 트랜잭션에서 등록 칸의 취득일을 개별 취득일로 쓴다(04-architecture `onCreate`, 03-decisions 13-198). service 를 정적으로 들이지 않는다
   onCreate: { asset: async () => (await import('./hooks')).onAssetCreate },
   navs: [

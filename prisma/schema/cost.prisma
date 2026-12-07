@@ -141,6 +141,21 @@ enum ContractCycle {
   ONETIME
 }
 
+/// 소비자물가 상승률(02-data-model "cpi_rate", 03-decisions 13-189). 한국은행 경제통계시스템(ECOS) 소비자물가지수의
+/// **전년 동월 대비 상승률(%)** 을 달마다 한 줄. 재무 "내년 예상" 이 갱신 기록도 회사 평균도 없을 때 가장 최근 줄을 쓴다.
+/// 수집(`cpi-collect`)이 끊기면 마지막 줄을 그대로 쓰고 화면에 그 달을 적는다. 지우지 않는다.
+model CpiRate {
+  id          String   @id @default(uuid()) @db.Uuid
+  /// YYYY-MM
+  period      String   @unique
+  rate        Decimal  @db.Decimal(5, 1)
+  /// 예: ecos
+  source      String
+  collectedAt DateTime @default(now()) @map("collected_at")
+
+  @@map("cpi_rate")
+}
+
 /// 환율 고시. 한국수출입은행 공시 **매매기준율** 을 날마다 모아 둔다.
 /// 전신환 매도·매입과 다르다 — 회계 환산에 쓰는 값이다.
 /// 주말·공휴일에는 고시가 없다. 그 날짜 행이 없으면 직전 영업일 행을 쓴다.

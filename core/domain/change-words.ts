@@ -284,6 +284,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   enabled: '켜짐',
   endDate: '종료일',
   errorCount: '오류 건수',
+  expectedRaisePct: '내년 예상 인상률',
   filename: '파일 이름',
   files: '파일',
   fxAuto: '환율 자동',

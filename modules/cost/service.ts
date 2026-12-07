@@ -14,7 +14,9 @@ import { showDate } from '@/core/ui/date'
 import { changePurchase, changePurchaseIn } from '@/core/app/asset/purchase'
 import { reposIn, unitOfWork } from '@/core/infra/prisma/asset-repo'
 import { getAssetPurchase, listAssetLabels, listCostAssets, listDepreciationAssets } from '@/modules/lifecycle/reads'
-import { getLeaveAccounts, getSoftware, listPlanBriefs, listPlanCostBasis, listSeatFacts, listSoftwareNames, type PlanCostBasisDto } from '@/modules/account/reads'
+import { getLeaveAccounts, getSoftware, listPlanBriefs, listPlanCostBasis, listSeatFacts, listSoftwareNames, listSoftwareRaises, type PlanCostBasisDto } from '@/modules/account/reads'
+import { chainRaise, companyRaise, expectedRaise, pairRaises, raisedAmount, type ChainContract } from '@/core/domain/raise'
+import { log } from '@/core/infra/log'
 import { fromMinor, planMonthlyCost } from '@/core/domain/plan-cost'
 import { listCostPeople, type CostPeopleDto } from '@/modules/directory/reads'
 import { getClassPath, listClassLives, type ClassLifeDto } from '@/modules/classification/reads'
@@ -24,7 +26,7 @@ import type {
   PaymentDto, RenewalDto, TargetCostDto, TargetDto, TerminateResultDto, PlanRenewalDto,
   AssetPurchaseInfoDto, CostExportRowDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto, SoftwareFiguresDto, LastContractTermDto,
   SoftwareRenewalsDto, MonthShareDto, FinanceOverviewDto, HardwareFinanceDto, ReplacementCellDto, ContractYearDto, PreviousChoiceDto, RenewDraftDto, LeaveAccountCostsDto,
-  RenewalsFinanceDto, IdleSeatsFinanceDto, TeamCostFinanceDto,
+  RenewalsFinanceDto, IdleSeatsFinanceDto, TeamCostFinanceDto, ForecastFinanceDto, SoftwareRaiseDto,
 } from './dto'
 import {
   applyTermination, contractTermKey, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
@@ -37,7 +39,9 @@ import {
   idleSeatCover, idleSeatKrw, idleSeats, monthTrend, byPayPart, planPayPart, teamPayParts, type IdleCoverTarget, type PayPart,
   bookTotals, depreciationAt, disposalLossIn, hardwareBook, replacementEstimate, type BookTotals, type HardwareBookItem, type ReplacementCell,
   byIdleNow, changePct, idleStreak, needsCleanup, periodsBetween, recordedMonths, renewalMonths,
+  cpiRates,
 } from './rules'
+import { ECOS_MONTHS, fetchCpiIndex, type EcosFetch } from './ecos'
 import { ko } from './locales/ko'
 import { canWritePurchase, fields } from './visibility'
 
@@ -2289,7 +2293,7 @@ async function planPayParts(pcs: readonly PlanCosts[]): Promise<Map<string, PayP
 export async function getFinanceOverview(ctx: Ctx, today = kstToday()): Promise<FinanceOverviewDto> {
   requireRead(ctx)
   const thisMonth = monthOf(today)
-  const out: FinanceOverviewDto = { period: thisMonth, trend: null, renewals: null, idle: null, hardware: null }
+  const out: FinanceOverviewDto = { period: thisMonth, trend: null, renewals: null, idle: null, hardware: null, forecast: null }
   const showSoftware = canSeeField(ctx, fields.dashSoftware)
   const showHardware = canSeeField(ctx, fields.dashHardware)
   if (!showSoftware && !showHardware) return out
@@ -2378,6 +2382,9 @@ export async function getFinanceOverview(ctx: Ctx, today = kstToday()): Promise<
     plans: counted.size, usedSeats, idleSeats: idleNow, rows: idleRows,
     ...(showAmount ? { totalKrw: idleTotal.toString() } : {}),
   }
+
+  // ── 내년 예상(R-101) ──
+  out.forecast = await forecastLine(ctx, today, showAmount)
   return out
 }
 
@@ -2999,4 +3006,166 @@ export async function getTeamCostFinance(
     }
   })
   return { months: q.months, team: picked, teams, periods, rows }
+}
+
+// ══ 내년 소프트웨어 라이선스 예상 비용 (screens "재무 상세" `/finance/forecast`, 03-flows 13 표 "내년 예상 비용", 03-decisions 13-189, 리뷰 R-101) ══
+
+/**
+ * 예상 인상률의 재료 — 소프트웨어마다 그 소프트웨어를 대상으로 한 계약(갱신 사슬의 고리, 원화는 그 계약의 환율 — 연도별 비용과 같은 `toKrw`),
+ * 회사 평균(모든 소프트웨어 계약의 갱신 기록), 가장 최근 소비자물가, 관리자 값. 계약은 보관 · 해지한 것도 넣는다 — 지난 갱신의 기록이다.
+ * 여러 소프트웨어를 덮는 계약은 소프트웨어마다 넣는다.
+ */
+async function raiseInputs(ctx: Ctx) {
+  const [rows, admin, cpi] = await Promise.all([
+    prisma.contract.findMany({
+      where: { targets: { some: { softwareId: { not: null } } } },
+      select: {
+        id: true, previousId: true, cycle: true, amount: true, fxRate: true, startDate: true, createdAt: true,
+        targets: { select: { softwareId: true } },
+      },
+    }),
+    listSoftwareRaises(ctx),
+    prisma.cpiRate.findFirst({ orderBy: { period: 'desc' }, select: { period: true, rate: true } }),
+  ])
+  const bySw = new Map<string, ChainContract[]>()
+  const all: ChainContract[] = []
+  for (const r of rows) {
+    const c: ChainContract = {
+      id: r.id, previousId: r.previousId, cycle: r.cycle, krw: BigInt(toKrw(r.amount.toString(), money(r.fxRate))),
+      startDate: dayOf(r.startDate)!, createdAt: r.createdAt.getTime(),
+    }
+    all.push(c)
+    for (const sw of new Set(r.targets.map((t) => t.softwareId).filter((x): x is string => !!x))) {
+      bySw.set(sw, [...(bySw.get(sw) ?? []), c])
+    }
+  }
+  const company = companyRaise(pairRaises(all))
+  const cpiRow = cpi ? { period: cpi.period, rate: Number(cpi.rate.toString()) } : null
+  /** 그 소프트웨어의 예상 인상률 — `useAdmin` 이 거짓이면 관리자 값을 비웠을 때의 값(수정 칸의 "자동") */
+  const raiseOf = (softwareId: string, useAdmin = true) => expectedRaise({
+    admin: useAdmin ? admin.get(softwareId) ?? null : null,
+    chain: chainRaise(bySw.get(softwareId) ?? []),
+    company,
+    cpi: cpiRow?.rate ?? null,
+  })
+  /** 가장 최근 계약 — 표의 줄을 누르면 그 계약의 연도별 비용으로 간다 */
+  const latestOf = (softwareId: string): string | null => {
+    let best: ChainContract | null = null
+    for (const c of bySw.get(softwareId) ?? []) {
+      if (!best || c.startDate > best.startDate || (c.startDate === best.startDate && c.createdAt > best.createdAt)) best = c
+    }
+    return best?.id ?? null
+  }
+  return { raiseOf, latestOf, admin, cpi: cpiRow }
+}
+
+/**
+ * 내년 예상 줄 — 이번 달 월간 비용이 있는 소프트웨어마다 올해 금액(월간 비용 × 12, 지금 좌석) × (1 + 예상 인상률). 좌석 변화 · 환율은 넣지 않는다.
+ * 이번 달 월간 비용은 대시보드 카드 줄 "소프트웨어 월간 비용" · 비교 탭 소프트웨어별과 같은 읽기(`allocateMonth`)다. 내년 예상이 큰 순, 같으면 이름 순.
+ */
+async function forecastRows(ctx: Ctx, today: string) {
+  const thisMonth = monthOf(today)
+  const [m, inputs] = await Promise.all([allocateMonth(ctx, thisMonth), raiseInputs(ctx)])
+  // 이번 달 몫이 있는 계약 · 단가 플랜이 덮는 플랜 — 표의 "소프트웨어 · 플랜"
+  const planIdsOf = new Map<string, Set<string>>()
+  for (const c of m.contracts) {
+    const got = sharesAt([c], thisMonth).bySoftware
+    for (const t of c.targets) {
+      if (!t.softwareId || !t.planId || !got.has(t.softwareId)) continue
+      planIdsOf.set(t.softwareId, (planIdsOf.get(t.softwareId) ?? new Set()).add(t.planId))
+    }
+  }
+  const plans = await listPlanBriefs(ctx, [...planIdsOf.values()].flatMap((x) => [...x]))
+  const rows = m.perSoftware.filter((x) => x.a.total > 0n).map(({ id, name, a }) => {
+    const { pct, source } = inputs.raiseOf(id)
+    const thisYear = a.total * 12n
+    const names = [...(planIdsOf.get(id) ?? [])].map((p) => plans.get(p)?.name).filter((n): n is string => !!n)
+    return {
+      softwareId: id, name, plan: names.length > 0 ? [...new Set(names)].sort((x, y) => x.localeCompare(y, 'ko')).join(' · ') : null,
+      pct, source, contractId: inputs.latestOf(id), thisYear, nextYear: raisedAmount(thisYear, pct),
+    }
+  })
+  rows.sort((x, y) => (y.nextYear > x.nextYear ? 1 : y.nextYear < x.nextYear ? -1 : x.name.localeCompare(y.name, 'ko')))
+  return { rows, cpi: inputs.cpi }
+}
+
+/** 개요 줄 · 상세 머리의 합계 — 올해 · 내년 예상 합과 올해 대비 %, 가장 많이 오르는 소프트웨어(상승분이 같으면 앞 줄) */
+function forecastTotals(rows: readonly { name: string; thisYear: bigint; nextYear: bigint }[]) {
+  const thisYear = rows.reduce((s, r) => s + r.thisYear, 0n)
+  const nextYear = rows.reduce((s, r) => s + r.nextYear, 0n)
+  let top: { name: string; up: bigint } | null = null
+  for (const r of rows) {
+    const up = r.nextYear - r.thisYear
+    if (up > 0n && (!top || up > top.up)) top = { name: r.name, up }
+  }
+  return { thisYear, nextYear, pct: changePct(thisYear, nextYear), top }
+}
+
+/**
+ * 내년 소프트웨어 라이선스 예상 비용 상세(`/finance/forecast`). 셈은 재무 개요의 넷째 줄과 같다 — 머리 합계가 개요 줄의 금액과 같다.
+ * `cost` 조회와 `cost.dashSoftware` 가 없으면 404(주소로 직접 와도). 금액 칸은 `cost.amount` 가 보일 때만 싣는다(절대 규칙 2).
+ */
+export async function getForecastFinance(ctx: Ctx, today = kstToday()): Promise<ForecastFinanceDto> {
+  requireFinanceSoftware(ctx)
+  const showAmount = canSeeField(ctx, fields.amount)
+  const { rows, cpi } = await forecastRows(ctx, today)
+  const t = forecastTotals(rows)
+  return {
+    year: Number(today.slice(0, 4)) + 1,
+    cpi,
+    rows: rows.map((r) => ({
+      softwareId: r.softwareId, name: r.name, plan: r.plan, pct: r.pct, source: r.source, contractId: r.contractId,
+      ...(showAmount ? { thisYearKrw: r.thisYear.toString(), nextYearKrw: r.nextYear.toString() } : {}),
+    })),
+    ...(showAmount ? { thisYearKrw: t.thisYear.toString(), nextYearKrw: t.nextYear.toString(), pct: t.pct } : {}),
+  }
+}
+
+/** 재무 개요 넷째 줄(screens 재무 개요 ④) — `getFinanceOverview` 가 소프트웨어 줄이 보일 때 부른다 */
+async function forecastLine(ctx: Ctx, today: string, showAmount: boolean): Promise<NonNullable<FinanceOverviewDto['forecast']>> {
+  const { rows } = await forecastRows(ctx, today)
+  const t = forecastTotals(rows)
+  return {
+    count: rows.length, pct: t.pct,
+    ...(showAmount ? {
+      thisYearKrw: t.thisYear.toString(), nextYearKrw: t.nextYear.toString(),
+      top: t.top ? { name: t.top.name, upKrw: t.top.up.toString() } : null,
+    } : {}),
+  }
+}
+
+/**
+ * 소프트웨어 상세 · 수정의 "내년 예상 인상률(%)" 칸(screens "다른 화면에 더하는 칸", 리뷰 R-101) — `cost.amount` 가 보일 때만(없으면 404 —
+ * 화면은 보일 때만 부른다). 관리자 값과, 그 값을 비웠을 때 쓰는 자동 값 · 근거.
+ */
+export async function findSoftwareRaise(ctx: Ctx, softwareId: string): Promise<SoftwareRaiseDto> {
+  if (!canSeeField(ctx, fields.amount)) throw new NotFound()
+  const inputs = await raiseInputs(ctx)
+  return { admin: inputs.admin.get(softwareId) ?? null, auto: inputs.raiseOf(softwareId, false) }
+}
+
+// ── 소비자물가 수집(05-operations "소비자물가 수집", 03-decisions 13-189, 리뷰 R-101) ─────────
+
+/**
+ * 소비자물가 수집 작업 `cpi-collect`(매월 20일 11:00). 지난 24개월 지수를 받아(`ecos.ts`) 달마다 전년 동월 대비 상승률을 `cpi_rate` 에 넣는다 —
+ * **이미 있는 달은 둔다**(한 번 쓴 숫자를 바꾸지 않는다). 그래서 빠진 달을 다음 달 작업이 채운다. 인증키(`ECOS_API_KEY`)가 없으면 아무것도 하지
+ * 않는다. 받지 못하면 던진다 — 작업 기록이 남고 마지막 줄이 그대로 쓰인다. `fetchJson` 은 시험이 응답을 흉내 낼 때 바꾼다(실제 호출 없음).
+ * `cpi_rate` 는 그 표 자체가 수집 기록이라 `change_log` 를 남기지 않는다(03-service "이력을 따로 남기지 않는 자리").
+ */
+export async function runCpiCollect(now = new Date(), fetchJson?: EcosFetch): Promise<{ saved: number; skipped: 'no-key' | 'no-data' | null }> {
+  const key = process.env.ECOS_API_KEY
+  if (!key) {
+    log.warn({ job: 'cpi-collect' }, '소비자물가 인증키가 없어 수집을 건너뛴다')
+    return { saved: 0, skipped: 'no-key' }
+  }
+  const to = monthOf(kstToday(now))
+  const rows = await fetchCpiIndex(key, addMonths(to, -(ECOS_MONTHS - 1)), to, fetchJson)
+  const rates = cpiRates(rows ?? [])
+  if (rates.length === 0) return { saved: 0, skipped: 'no-data' }
+  const saved = await prisma.$transaction(async (tx) => (await tx.cpiRate.createMany({
+    data: rates.map((r) => ({ period: r.period, rate: new Prisma.Decimal(r.rate.toFixed(1)), source: 'ecos' })),
+    skipDuplicates: true,
+  })).count)
+  log.info({ job: 'cpi-collect', saved, got: rates.length }, '소비자물가 수집')
+  return { saved, skipped: null }
 }
