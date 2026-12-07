@@ -128,7 +128,8 @@ function Parts({ period, parts }: { period: string; parts: NonNullable<FinanceOv
       <span className="fin__parts-title">{f.parts(showDate(period))}</span>
       <div className="fin__parts-body">
         <div className="fin__bar" aria-hidden="true">
-          {items.map((it) => (
+          {/* 0 원인 몫은 막대에 칸을 두지 않는다 — 범례에는 남는다 */}
+          {items.filter((it) => BigInt(it.krw) > 0n).map((it) => (
             <span key={it.key} className={`fin__seg ${it.cls}`} style={{ flexGrow: share(it.krw, total) }}>{it.label}</span>
           ))}
         </div>
