@@ -1100,7 +1100,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .fin-page__box-sub { font-weight: 400; color: var(--tx2); font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .fin-page__box p { margin: 0; font-size: 12.5px; color: var(--tx2); line-height: 1.6; }
 .fin-page__note, .fin-page__empty { font-size: 12.5px; color: var(--tx3); margin: 0 0 12px; }
-/* 셈에서 빠짐 펼침(13-199 ②) — 브라우저 기본 펼침(details · summary). 펼친 줄은 표 아래 그 자리에 이름 · 빠진 것 */
+/* 계산 제외 펼침(13-199 ②) — 브라우저 기본 펼침(details · summary). 펼친 줄은 표 아래 그 자리에 이름 · 빠진 것 */
 .fin-page__excluded > summary { cursor: pointer; }
 .fin-page__excluded-btn { color: var(--a700); text-decoration: underline; }
 .fin-page__excluded-list { list-style: none; margin: -4px 0 12px; padding: 0; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg); }

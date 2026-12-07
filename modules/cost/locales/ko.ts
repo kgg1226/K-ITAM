@@ -394,7 +394,7 @@ export const ko = {
     residual: '잔존가',
     hwReplacement: (thisYear: string, nextYear: string) => `교체 예상가 올해 ${thisYear} · 내년 ${nextYear} (예상)`,
     hwNone: '취득가 · 취득일 · 내용연수가 모두 있는 하드웨어 자산이 없습니다.',
-    excluded: (n: number) => `셈에서 빠짐 ${n}대`,
+    excluded: (n: number) => `계산 제외 ${n}대`,
     restClass: '기타',
     goDetail: (name: string) => `${name} 상세`,
   },
@@ -435,8 +435,8 @@ export const ko = {
     lossTitle: '처분 손실',
     lossHead: (year: string, krw: string | null, n: number) => (krw === null ? `${year}년 · ${n}대` : `올해 ${krw} · ${n}대`),
     lossBody: '파손 · 분실로 폐기한 자산에 남아 있던 잔존가입니다. 폐기한 달에 한 번 손실로 적고, 전체 월 비용과 잔존가 합계에는 넣지 않습니다.',
-    // "셈에서 빠짐 n대" 펼침(13-199 ②) — 단추 글 · 설명 · 줄의 빠진 것(screens "구매가 없음 · 취득일 없음 · 내용연수 없음")
-    excludedButton: (n: number) => `셈에서 빠짐 ${n}대`,
+    // "계산 제외 n대" 펼침(13-199 ② · 13-206) — 단추 글 · 설명 · 줄의 빠진 것(screens "구매가 없음 · 취득일 없음 · 내용연수 없음")
+    excludedButton: (n: number) => `계산 제외 ${n}대`,
     excludedWhy: '취득가 · 취득일 · 내용연수 가운데 하나가 없는 자산입니다(임대 자산 제외).',
     missing: { price: '구매가 없음', day: '취득일 없음', life: '내용연수 없음' },
     estimate: '관리용 추정치입니다. 회계 장부의 감가상각(잔존가 설정 · 세법 내용연수)과 다를 수 있습니다.',

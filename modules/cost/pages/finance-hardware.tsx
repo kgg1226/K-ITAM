@@ -70,7 +70,7 @@ export default async function FinanceHardwarePage(props: {
           <Table d={d} locale={locale} />
         </>
       )}
-      {/* 셈에서 빠짐 — 누르면 그 자리에서 펼친다(13-199 ②). 줄은 숫자를 센 함수가 같이 만든다 — 자산 목록에 거르기를 더하지 않는다 */}
+      {/* 계산 제외 — 누르면 그 자리에서 펼친다(13-199 ②). 줄은 숫자를 센 함수가 같이 만든다 — 자산 목록에 거르기를 더하지 않는다 */}
       {d.excluded > 0 && (
         <ExcludedList
           button={h.excludedButton(d.excluded)} why={h.excludedWhy}

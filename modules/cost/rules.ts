@@ -940,7 +940,7 @@ export function monthTrend(points: readonly { period: string; krw: bigint }[]): 
 
 // ── 하드웨어 감가상각 · 교체 예상가 (03-flows 13 "재무 개요와 상세", 03-decisions 13-187 · 13-188, 리뷰 R-99) ─────────
 
-/** 감가상각 장부의 한 대 — 셈 재료(`dep`)가 없으면 "셈에서 빠짐"(취득가 · 취득일 · 내용연수 가운데 하나라도 없음). */
+/** 감가상각 장부의 한 대 — 셈 재료(`dep`)가 없으면 "계산 제외"(취득가 · 취득일 · 내용연수 가운데 하나라도 없음). */
 export type HardwareBookItem = {
   id: string
   classId: string | null
@@ -950,10 +950,10 @@ export type HardwareBookItem = {
   endedOn: string | null
   /** 구매가(계약 연동 · 개별 입력, 7-3) — 없으면 null */
   price: bigint | null
-  /** 임대 · 유지보수 계약의 대상 — 구매가가 없어도 "셈에서 빠짐" 으로 세지 않는다(하드웨어 비용 카드의 "구매가 없음" 과 같다) */
+  /** 임대 · 유지보수 계약의 대상 — 구매가가 없어도 "계산 제외" 로 세지 않는다(하드웨어 비용 카드의 "구매가 없음" 과 같다) */
   leased: boolean
   dep: DepreciationAsset | null
-  /** 셈 재료 가운데 없는 것(`dep` 이 없을 때만 차 있다) — 하드웨어 상세 "셈에서 빠짐" 펼침의 "빠진 것"(03-decisions 13-199 ②) */
+  /** 셈 재료 가운데 없는 것(`dep` 이 없을 때만 차 있다) — 하드웨어 상세 "계산 제외" 펼침의 "빠진 것"(03-decisions 13-199 ②) */
   missing: BookMissing[]
 }
 
@@ -1015,7 +1015,7 @@ export type BookTotals = { count: number; cost: bigint; accumulatedDepreciation:
 
 /**
  * 그달 말 장부를 묶음(`keyOf`)마다 더한다(5). 처분한 자산 · 아직 취득하지 않은 자산(취득 달이 그달 뒤)은 넣지 않는다.
- * `excluded` 는 묶음마다 "셈에서 빠짐" 대수 — 지금 가진 자산 가운데 셈 재료가 없는 것(임대 대상은 뺌). `excludedItems` 는 그 자산들(묶음 합 = 길이).
+ * `excluded` 는 묶음마다 "계산 제외" 대수 — 지금 가진 자산 가운데 셈 재료가 없는 것(임대 대상은 뺌). `excludedItems` 는 그 자산들(묶음 합 = 길이).
  */
 export function bookTotals(
   book: readonly HardwareBookItem[], period: string, keyOf: (b: HardwareBookItem) => string | null,

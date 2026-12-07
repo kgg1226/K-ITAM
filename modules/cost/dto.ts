@@ -535,7 +535,7 @@ export type HardwareFinanceDto = {
   loss: { count: number; krw?: string }
   excluded: number
   /**
-   * "셈에서 빠짐 n대" 를 펼친 줄 — 자산 이름 · 빠진 것(구매가 없음 · 취득일 없음 · 내용연수 없음), 이름 순(03-decisions 13-199 ②). 숫자를 센
+   * "계산 제외 n대" 를 펼친 줄 — 자산 이름 · 빠진 것(구매가 없음 · 취득일 없음 · 내용연수 없음), 이름 순(03-decisions 13-199 ②). 숫자를 센
    * 함수(`bookTotals`)가 같이 만든다 — 줄 수 = `excluded`. 자산 조회 범위 그대로다(자산 조회 권한이 없으면 화면이 404)
    */
   excludedRows: { id: string; name: string; missing: ('price' | 'day' | 'life')[] }[]
