@@ -819,7 +819,7 @@ export async function updateAsset(
  * 권한(`asset` 수정 또는 그 자산의 관리 책임자)이고, 바꾸면 수정 이력(`FIELD_CHANGE`) 한 건 — 상태 변경과 이력이 한 트랜잭션이다(절대 규칙 6).
  * 폐기한 자산은 막는다(수정과 같다). 같은 값이면 아무것도 바꾸지 않는다.
  */
-export async function setNoReplace(ctx: Ctx, input: { id: string; version: number; noReplace: boolean }): Promise<void> {
+export async function updateAssetNoReplace(ctx: Ctx, input: { id: string; version: number; noReplace: boolean }): Promise<void> {
   const target = await requireWriteOf(ctx, input.id)
   const byManager = asManager(ctx, target)
   const changed = await prisma.$transaction(async (tx) => {

@@ -3,6 +3,10 @@ import { describe, expect, it } from 'vitest'
 import {
   accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, changePct, monthTrend, idleSeatCover, idleSeatKrw, idleSeats, type IdleCoverTarget, coveredAt, coversMonth, foreignAt, lastDayOf, leaveAccountCosts, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
 } from './rules'
+import {
+  bookTotals as hwTotals, depreciationAt as hwMonth, disposalLossIn as hwLoss, hardwareBook as hwBook,
+  replacementEstimate as hwRepl, summarizeHardware as hwSummary, type Purchase as HwPurchase,
+} from './rules'
 import { ko } from './locales/ko'
 import { showDate } from '@/core/ui/date'
 import { CONTRACT_TERM_MONTHS, termEndDay } from '@/core/domain/contract-term'
@@ -1063,5 +1067,88 @@ describe('재무 개요 — 전체 월 비용 추이의 증감률(리뷰 R-98)',
     expect(t.monthPct).toBe(-0.3)
     expect(t.firstPct).toBe(1.4)
     expect(monthTrend([{ period: '2026-01', krw: 5n }])).toMatchObject({ monthPct: null, firstPct: null })
+  })
+})
+
+// ── 하드웨어 감가상각 · 교체 예상가(리뷰 R-99) ──
+
+describe('hardwareBook — 03-flows 13 "하드웨어 감가상각" 1 ~ 3', () => {
+  const asset = (id: string, o: Partial<{ classId: string | null; eolUntil: string | null; noReplace: boolean; disposedOn: string | null; lostOn: string | null }> = {}) => ({
+    id, classId: 'nb', eolUntil: null, noReplace: false, disposedOn: null, lostOn: null, ...o,
+  })
+  const manual = (amount: bigint, day: string | null): HwPurchase => ({ source: 'MANUAL', amount, day })
+  const life = (id: string | null) => (id === 'nb' ? 4 : null)
+
+  it('취득가 · 취득일 · 내용연수가 다 있어야 셈 재료가 생긴다 — 하나라도 없으면 셈에서 빠짐(임대 대상은 세지 않음)', () => {
+    const prices = new Map<string, HwPurchase>([['a', manual(4_800_000n, '2026-01-05')], ['b', manual(1_000n, null)], ['d', manual(1_000n, '2026-01-05')]])
+    const book = hwBook([asset('a'), asset('b'), asset('c'), asset('d', { classId: 'etc' }), asset('e')], prices, new Set(['e']), life)
+    expect(book.find((b) => b.id === 'a')!.dep).toEqual({ cost: 4_800_000n, acquiredOn: '2026-01-05', months: 48, endedOn: null })
+    expect(book.filter((b) => b.dep === null).map((b) => b.id)).toEqual(['b', 'c', 'd', 'e'])
+    const { groups, excluded } = hwTotals(book, '2026-12', () => 'all')
+    expect(groups.get('all')).toEqual({ count: 1, cost: 4_800_000n, accumulatedDepreciation: 1_200_000n, residualValue: 3_600_000n })
+    // b(취득일 없음) · c(구매가 없음) · d(분류 연수 없음) — e 는 임대 대상이라 빼고 셋
+    expect(excluded.get('all')).toBe(3)
+  })
+
+  it('자산의 eolUntil 이 분류 연수를 이긴다 · 폐기와 분실 확정은 먼저 온 날', () => {
+    const prices = new Map<string, HwPurchase>([['a', manual(3_600_000n, '2026-01-05')]])
+    const [b] = hwBook([asset('a', { eolUntil: '2029-01-05', disposedOn: '2027-05-02', lostOn: '2027-03-15' })], prices, new Set(), life)
+    expect(b!.dep).toEqual({ cost: 3_600_000n, acquiredOn: '2026-01-05', months: 36, endedOn: '2027-03-15' })
+  })
+
+  it('월 감가액 합 · 처분 손실은 그 해에 한 번, 처분한 달부터 장부에서 빠진다', () => {
+    const prices = new Map<string, HwPurchase>([['a', manual(4_800_000n, '2026-01-05')], ['b', manual(2_400_000n, '2026-01-05')]])
+    const book = hwBook([asset('a'), asset('b', { disposedOn: '2027-01-20' })], prices, new Set(), life)
+    expect(hwMonth(book, '2026-06')).toBe(150_000n)
+    expect(hwMonth(book, '2027-01')).toBe(100_000n)
+    expect(hwLoss(book, '2027')).toEqual({ krw: 1_800_000n, count: 1 })
+    expect(hwLoss(book, '2026')).toEqual({ krw: 0n, count: 0 })
+    expect(hwTotals(book, '2027-01', () => 'all').groups.get('all')!.count).toBe(1)
+    // 처분한 자산은 셈에서 빠짐에도 넣지 않는다
+    expect(hwTotals(hwBook([asset('x', { disposedOn: '2027-01-20' })], new Map(), new Set(), life), '2027-01', () => 'all').excluded.size).toBe(0)
+  })
+
+  it('아직 취득하지 않은 달에는 장부에 없다', () => {
+    const book = hwBook([asset('a')], new Map([['a', manual(1_200n, '2027-02-01')]]), new Set(), life)
+    expect(hwTotals(book, '2027-01', () => 'all').groups.size).toBe(0)
+    expect(hwTotals(book, '2027-02', () => 'all').groups.get('all')!.count).toBe(1)
+  })
+})
+
+describe('replacementEstimate — 교체 예상가(올해 · 내년, 13-188)', () => {
+  const manual = (amount: bigint, day: string | null): HwPurchase => ({ source: 'MANUAL', amount, day })
+  const a = (id: string, eolUntil: string | null, o: Partial<{ classId: string; noReplace: boolean; disposedOn: string | null }> = {}) => ({
+    id, classId: 'nb', eolUntil, noReplace: false, disposedOn: null, lostOn: null, ...o,
+  })
+
+  it('올해는 이미 지난 것도 넣고 내년은 다음 해 한 해 · 교체 안 함 · 처분한 자산은 뺀다', () => {
+    const prices = new Map<string, HwPurchase>([
+      ['past', manual(1_000n, '2020-01-01')], ['now', manual(2_000n, '2022-01-01')], ['next', manual(3_000n, '2023-01-01')],
+      ['later', manual(4_000n, '2024-01-01')], ['skip', manual(5_000n, '2022-01-01')], ['gone', manual(6_000n, '2022-01-01')],
+    ])
+    const book = hwBook([
+      a('past', '2024-06-30'), a('now', '2026-12-31'), a('next', '2027-03-01'), a('later', '2028-01-01'),
+      a('skip', '2026-05-01', { noReplace: true }), a('gone', '2026-05-01', { disposedOn: '2026-02-01' }),
+    ], prices, new Set(), () => 4)
+    const r = hwRepl(book, '2026', () => 'all').get('all')!
+    expect(r.thisYear).toEqual({ krw: 3_000n, count: 2, averaged: 0 })
+    expect(r.nextYear).toEqual({ krw: 3_000n, count: 1, averaged: 0 })
+  })
+
+  it('구매가가 없으면 같은 말단 분류의 평균 구매가로 세고 대수를 따로 센다 — 평균도 없으면 0 원으로 대수만', () => {
+    const prices = new Map<string, HwPurchase>([['p1', manual(1_000n, '2022-01-01')], ['p2', manual(2_001n, '2022-01-01')]])
+    const book = hwBook([
+      a('p1', null), a('p2', null), a('np', '2026-10-01'), a('mon', '2026-10-01', { classId: 'mon' }),
+    ], prices, new Set(), () => 4)
+    const r = hwRepl(book, '2026', () => 'all').get('all')!
+    expect(r.thisYear).toEqual({ krw: 1_500n, count: 2, averaged: 1 })
+  })
+
+  it('비교 탭 하드웨어 카드의 교체 예상가도 교체 안 함을 뺀다', () => {
+    const prices = new Map<string, HwPurchase>([['a', manual(1_000n, '2020-01-01')], ['b', manual(2_000n, '2020-01-01')]])
+    const s = hwSummary(
+      [{ id: 'a', eolUntil: '2027-01-01' }, { id: 'b', eolUntil: '2027-01-01', noReplace: true }], prices, new Set(), ['2026-12', '2027-01'],
+    )
+    expect([s.replacementCount, s.replacementPrice]).toEqual([1, 1_000n])
   })
 })

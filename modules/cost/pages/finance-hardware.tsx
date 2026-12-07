@@ -4,7 +4,7 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { canSeeCost } from '@/core/domain/auth/policy'
 import { orNotFound } from '@/core/http/page-guard'
 import { won } from '@/core/domain/money-view'
-import { AutoFilter } from '@/core/ui/auto-filter'
+import { FilterBar } from '@/core/ui/filter-bar'
 import { PageHead } from '@/core/ui/page-head'
 import { assetListHref, dashboardHref } from '@/core/ui/links'
 import { getHardwareFinance } from '../service'
@@ -51,16 +51,16 @@ export default async function FinanceHardwarePage(props: {
         <Link href={dashboardHref(locale)}>{h.crumbDashboard}</Link>
         <span aria-hidden="true"> › </span>{h.crumbFinance}<span aria-hidden="true"> › </span>{h.title}
       </p>
-      <PageHead title={h.title}>
-        <AutoFilter className="fin-page__filter" label={h.category}>
+      <PageHead title={h.title} />
+      <FilterBar label={h.category} search={(
+        <div>
           <label htmlFor="fin-category">{h.category}</label>
           <select id="fin-category" name="category" defaultValue={d.category ?? 'all'}>
             <option value="all">{h.all}</option>
             {d.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-          <noscript><button type="submit" className="btn">{h.apply}</button></noscript>
-        </AutoFilter>
-      </PageHead>
+        </div>
+      )} />
 
       {d.rows.length === 0 ? <p className="fin-page__empty">{h.empty}</p> : (
         <>

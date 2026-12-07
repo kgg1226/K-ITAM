@@ -404,7 +404,6 @@ export const ko = {
     crumbFinance: '재무',
     category: '분류',
     all: '전체',
-    apply: '보기',
     residualTitle: '자산 분류별 잔존가',
     total: '합계',
     costMinus: (cost: string, acc: string) => `취득가 ${cost} − 감가액(누계) ${acc}`,

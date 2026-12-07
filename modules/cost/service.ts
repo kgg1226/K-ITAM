@@ -2443,7 +2443,14 @@ export async function getHardwareFinance(ctx: Ctx, category: string | null, toda
     leaves.set(k, (leaves.get(k) ?? new Set()).add(b.classId))
   }
   const money = (v: bigint) => (showAmount ? v.toString() : undefined)
-  const rows = [...keys].map((key) => {
+  // 잔존가 큰 순, 같으면 이름 순
+  const residualOf = (key: string) => groups.get(key)?.residualValue ?? 0n
+  const order = [...keys].sort((a, b) => {
+    const x = residualOf(a)
+    const y = residualOf(b)
+    return x === y ? label(a).localeCompare(label(b), 'ko') : x > y ? -1 : 1
+  })
+  const rows = order.map((key) => {
     const g = groups.get(key) ?? { count: 0, cost: 0n, accumulatedDepreciation: 0n, residualValue: 0n }
     const r = repl.get(key)
     const ids = [...(leaves.get(key) ?? [])]
@@ -2452,10 +2459,8 @@ export async function getHardwareFinance(ctx: Ctx, category: string | null, toda
       ...(showAmount ? { costKrw: money(g.cost), accumulatedKrw: money(g.accumulatedDepreciation), residualKrw: money(g.residualValue) } : {}),
       ...(showReplacement ? { thisYear: cellDto(r?.thisYear, showAmount), nextYear: cellDto(r?.nextYear, showAmount) } : {}),
       classIds: ids,
-      sortKey: g.residualValue,
     }
-  }).sort((a, b) => (a.sortKey === b.sortKey ? a.label.localeCompare(b.label, 'ko') : a.sortKey > b.sortKey ? -1 : 1))
-    .map(({ sortKey: _s, ...row }) => row)
+  })
 
   const t = sumTotals(groups.values())
   const replAll = [...repl.values()]
