@@ -1154,6 +1154,7 @@ describe('replacementEstimate — 교체 예상가(올해 · 내년, 13-188)', (
 })
 
 // ── 재무 상세 — 갱신 예정 · 미사용 좌석 · 팀별 1인당 (03-flows 13 "재무 개요와 상세", 리뷰 R-100) ─────────
+import { labelTiers as r100Tiers, labelWidth as r100Width, LABEL_GAP as R100_GAP } from './rules'
 import { byIdleNow as r100ByIdleNow, idleStreak as r100Streak, needsCleanup as r100Cleanup, periodsBetween as r100Periods, pickOne as r100Pick, recordedMonths as r100Recorded, renewalMonths as r100Months } from './rules'
 
 describe('재무 상세 거르기 · 달 — 리뷰 R-100', () => {
@@ -1226,6 +1227,61 @@ describe('미사용 좌석 그래프 아래 목록 — 03-decisions 13-207', () 
       { label: '사 도구', nowKrw: 500n },
     ]
     expect(r100ByIdleNow(rows).map((r) => r.label)).toEqual(['다 도구', '가 도구', '나 도구', '라 도구', '마 도구', '바 도구', '사 도구', '외화 도구'])
+  })
+})
+
+describe('갱신 예정 점 위 글의 높이 차례 — 리뷰 149, 13-212', () => {
+  // 13점 · 그림 폭 960 — 갱신 예정 12개월과 같은 점 사이(약 74)
+  const n = 13
+  const x = (i: number) => ((i + 0.5) / n) * 960
+  const spanOf = (text: string, i: number) => {
+    const w = r100Width(text)
+    return i === n - 1 ? { from: x(i) + 6 - w, to: x(i) + 6 } : { from: x(i) - w / 2, to: x(i) + w / 2 }
+  }
+  const overlaps = (a: { from: number; to: number }, b: { from: number; to: number }) => a.from < b.to + R100_GAP && b.from < a.to + R100_GAP
+  /** 같은 줄에 놓인 두 글이 가로로 겹치는 쌍이 없는가 */
+  const noClash = (spans: ({ from: number; to: number } | null)[], tiers: number[]) => {
+    for (let i = 0; i < spans.length; i++) for (let j = i + 1; j < spans.length; j++) {
+      if (spans[i] && spans[j] && tiers[i] === tiers[j] && overlaps(spans[i]!, spans[j]!)) return false
+    }
+    return true
+  }
+
+  it('글 길이 — 한글 · "…" · "₩" 는 1em, 영문 · 숫자는 0.6em', () => {
+    expect(r100Width('가나')).toBe(24)
+    expect(r100Width('ab')).toBeCloseTo(14.4)
+    expect(r100Width('…₩')).toBe(24)
+  })
+
+  it('끝 점(누계) 바로 앞 달에 이름이 있으면 그 이름은 끝 점 글과 다른 줄 — 리뷰 149 ① 캡처의 겹침', () => {
+    const texts: (string | null)[] = Array(n).fill(null)
+    texts[11] = 'E2E 단가 h5d5jvo'
+    texts[12] = '누계 ₩23,160,000'
+    const spans = texts.map((t, i) => (t ? spanOf(t, i) : null))
+    const tiers = r100Tiers(spans)
+    expect(tiers[12]).toBe(0)
+    expect(tiers[11]).toBe(1)
+    expect(noClash(spans, tiers)).toBe(true)
+  })
+
+  it('이웃한 달마다 10자 이름 + 끝 점 — 같은 줄에서 가로로 겹치는 글이 없다, 글이 없는 점은 -1', () => {
+    const texts: (string | null)[] = [null, '문서협업도구프로페서… 외 7', '화상회의솔루션엔터프…', '디자인협업플랫폼팀플…', '코드저장소클라우드', '보안점검서비스구독',
+      null, null, null, null, null, 'E2E 단가 h5d5jvo', '누계 ₩23,160,000']
+    const spans = texts.map((t, i) => (t ? spanOf(t, i) : null))
+    const tiers = r100Tiers(spans)
+    expect(noClash(spans, tiers)).toBe(true)
+    expect(tiers[0]).toBe(-1)
+    expect(tiers[6]).toBe(-1)
+    expect(Math.max(...tiers)).toBeLessThanOrEqual(2)
+  })
+
+  it('글이 멀리 떨어져 있으면 모두 점 바로 위 줄', () => {
+    const texts: (string | null)[] = Array(n).fill(null)
+    texts[1] = '보안점검서비스구독'
+    texts[5] = '코드저장소클라우드'
+    texts[12] = '누계 ₩1,000'
+    const tiers = r100Tiers(texts.map((t, i) => (t ? spanOf(t, i) : null)))
+    expect([tiers[1], tiers[5], tiers[12]]).toEqual([0, 0, 0])
   })
 })
 

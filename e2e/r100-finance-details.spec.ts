@@ -75,6 +75,10 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
     await page.locator('main').screenshot({ path: `${process.env.SHOT_DIR}/r100-renewals-light.png` })
     await page.setViewportSize({ width: 390, height: 844 })
     await page.locator('main').screenshot({ path: `${process.env.SHOT_DIR}/r100-renewals-390.png` })
+    // 390px 에서 그래프는 칸 안에서 가로로 민다 — 오른쪽 끝(끝 점 누계와 바로 앞 달 이름, 리뷰 149)까지 밀어 한 번 더
+    const chart = page.locator('.fin__chart').first()
+    await chart.evaluate((el) => { el.scrollLeft = el.scrollWidth })
+    await chart.screenshot({ path: `${process.env.SHOT_DIR}/r100-renewals-390-end.png` })
     await page.setViewportSize({ width: 1280, height: 720 })
   }
   // 줄을 누르면 소프트웨어 상세

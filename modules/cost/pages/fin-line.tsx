@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
 import { showDate } from '@/core/ui/date'
+import { labelTiers, labelWidth } from '../rules'
 
 /** 꺾은선의 그림 크기(viewBox) — 재무 개요 추이와 같다. 좁은 폭에서는 칸 안에서 가로로 민다 */
 const W = 960
 const H = 200
 const PAD_TOP = 34
 const PAD_BOTTOM = 10
-/** 이웃 점에 모두 글이 붙으면 하나 걸러 한 줄 위로 올린다 — 점 사이(약 74)가 10자 이름(약 125)보다 좁아 겹친다(리뷰 R-100, 13-212) */
+/** 가로로 겹치는 점 위 글을 한 줄 올리는 높이 — 점 사이(약 74)가 10자 이름(약 125)보다 좁아 겹친다(리뷰 R-100 · 149, 13-212) */
 const TIER_UP = 16
 
 export type FinSeries = {
@@ -34,17 +35,20 @@ export function FinLine({ label, periods, series, below, stagger = false }: {
   /** 점 위 글이 긴 이름이면 켠다 — 이웃 점에 모두 글이 있을 때 하나 걸러 위 줄로(갱신 예정의 소프트웨어 이름, 13-212) */
   stagger?: boolean
 }) {
-  // 점 위 글의 높이 차례 — 바로 앞 점에 아래 줄 글이 있으면 이 점의 글은 위 줄. 끝 점(누계)은 오른쪽 끝에 맞추므로 늘 아래 줄
   const n = periods.length
-  const tiers = series.map((s) => {
-    const t: number[] = []
-    s.values.forEach((v, i) => {
-      const has = stagger && v !== null && !!s.top?.(i) && i !== n - 1
-      t.push(has && i > 0 && t[i - 1] === 0 ? 1 : has ? 0 : -1)
-    })
-    return t
-  })
-  const padTop = PAD_TOP + (tiers.some((t) => t.includes(1)) ? TIER_UP : 0)
+  const x = (i: number) => ((i + 0.5) / n) * W
+  // 점 위 글의 가로 범위 — 끝 점 글은 오른쪽 끝을 점(+6)에 맞추고, 나머지는 가운데 맞춤
+  const spanOf = (text: string, i: number) => {
+    const w = labelWidth(text)
+    return i === n - 1 && n > 1 ? { from: x(i) + 6 - w, to: x(i) + 6 } : { from: x(i) - w / 2, to: x(i) + w / 2 }
+  }
+  const spans = series.map((s) => s.values.map((v, i) => {
+    const text = v === null ? null : s.top?.(i)
+    return text ? spanOf(text, i) : null
+  }))
+  // 점 위 글의 높이 차례 — 끝 점(누계)부터 앞으로 오며 가로로 겹치는 글은 한 줄씩 위로(리뷰 149, 13-212). stagger 가 아니면 모두 점 바로 위
+  const tiers = spans.map((sp) => (stagger ? labelTiers(sp) : sp.map((s) => (s ? 0 : -1))))
+  const padTop = PAD_TOP + TIER_UP * Math.max(0, ...tiers.flat())
   const all = series.flatMap((s) => s.values.filter((v): v is bigint => v !== null))
   const max = all.reduce((m, v) => (v > m ? v : m), 0n)
   const min = all.reduce((m, v) => (v < m ? v : m), max)
@@ -53,10 +57,12 @@ export function FinLine({ label, periods, series, below, stagger = false }: {
     if (span === 0n) return (padTop + H - PAD_BOTTOM) / 2
     return padTop + (H - padTop - PAD_BOTTOM) * (1 - Number(((v - min) * 1000n) / span) / 1000)
   }
-  const x = (i: number) => ((i + 0.5) / n) * W
-  // 위 줄 글은 양옆 점 가운데 가장 높은 점보다 위 — 오르는 선에서 다음 점의 아래 줄 글과 겹치지 않는다
-  const upperY = (values: readonly (bigint | null)[], i: number) =>
-    Math.min(...[i - 1, i, i + 1].map((k) => values[k]).filter((v): v is bigint => v !== null && v !== undefined).map(y)) - 10 - TIER_UP
+  // 위 줄 글은 글이 걸친 가로 범위 안(반 칸 여유)의 점 가운데 가장 높은 점보다 위 — 오르는 선에서 이웃 점 · 선과 겹치지 않는다
+  const upperY = (values: readonly (bigint | null)[], i: number, span: { from: number; to: number }, tier: number) => {
+    const half = W / n / 2
+    const ys = values.flatMap((v, k) => (v !== null && x(k) >= span.from - half && x(k) <= span.to + half ? [y(v)] : []))
+    return Math.min(y(values[i]!), ...ys) - 10 - TIER_UP * tier
+  }
   const one = series.length === 1
   return (
     <>
@@ -91,7 +97,7 @@ export function FinLine({ label, periods, series, below, stagger = false }: {
                       <circle cx={x(i)} cy={y(v)} r={now ? 5 : 3.5} className={now ? 'fin__dot fin__dot--now fin-line__dot' : 'fin__dot fin-line__dot'} />
                       {/* 끝 점의 글은 오른쪽 끝을 점에 맞춘다 — 가운데 맞춤이면 그림 밖으로 잘린다 */}
                       {text && (
-                        <text x={now ? x(i) + 6 : x(i)} y={tiers[si]![i] === 1 ? upperY(s.values, i) : y(v) - 10} textAnchor={now && n > 1 ? 'end' : 'middle'} className={now ? 'fin__val fin__val--now' : 'fin__val'}>{text}</text>
+                        <text x={now ? x(i) + 6 : x(i)} y={tiers[si]![i]! > 0 ? upperY(s.values, i, spans[si]![i]!, tiers[si]![i]!) : y(v) - 10} textAnchor={now && n > 1 ? 'end' : 'middle'} className={now ? 'fin__val fin__val--now' : 'fin__val'}>{text}</text>
                       )}
                     </g>
                   )

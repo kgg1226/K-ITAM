@@ -1369,6 +1369,38 @@ export function byIdleNow<T extends { label: string; nowKrw: bigint | null }>(ro
   })
 }
 
+/** 점 위 글 사이에 비워 둘 가로 틈(그림 좌표) */
+export const LABEL_GAP = 8
+
+/**
+ * 점 위 글이 차지하는 가로 길이의 근사(그림 좌표) — 고정폭 글꼴 기준으로 영문 · 숫자 · 기호는 0.6em, 한글 · 전각 · "…" · "₩" 는 1em 으로
+ * 넉넉히 센다(실제보다 좁게 세면 겹친다). 갱신 예정 꺾은선의 겹침 피하기(리뷰 149, 13-212)에 쓴다.
+ */
+export function labelWidth(text: string, fontPx = 12): number {
+  let em = 0
+  for (const ch of text) em += ch.codePointAt(0)! < 0x2000 ? 0.6 : 1
+  return em * fontPx
+}
+
+/**
+ * 점 위 글의 높이 차례(리뷰 149, 13-212) — 0 은 점 바로 위 줄, 1 · 2 는 그 위 줄, 글이 없는 점은 -1. 끝 점(누계 — 오른쪽 끝을 점에 맞춰
+ * 왼쪽으로 뻗는다)부터 앞으로 오며, 같은 줄에 이미 놓인 글과 가로로 겹치지 않는 가장 낮은 줄을 고른다. 줄이 모자라면 맨 위 줄.
+ * `spans` 는 점마다 글의 가로 범위(그림 좌표), 글이 없으면 null.
+ */
+export function labelTiers(spans: readonly ({ from: number; to: number } | null)[], maxTier = 2): number[] {
+  const placed: { from: number; to: number }[][] = []
+  const out = spans.map(() => -1)
+  for (let i = spans.length - 1; i >= 0; i--) {
+    const s = spans[i]
+    if (!s) continue
+    let t = 0
+    while (t < maxTier && (placed[t] ?? []).some((p) => s.from < p.to + LABEL_GAP && p.from < s.to + LABEL_GAP)) t++
+    ;(placed[t] ??= []).push(s)
+    out[i] = t
+  }
+  return out
+}
+
 /**
  * 고른 기간 가운데 기록이 있는 달 수(03-flows 13 표 "기록이 고른 기간보다 짧으면 '기록 시작 후 n개월분'"). `firstRecord` 는 가장 이른
  * `plan_seat_month` 의 달(없으면 이번 달 — 지금 값만 있다). 기간보다 짧으면 그 달 수, 아니면 null.
