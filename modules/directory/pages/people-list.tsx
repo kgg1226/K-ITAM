@@ -8,17 +8,14 @@ import { peopleHref } from '@/core/ui/links'
 import { canManageDirectory, canMarkPersonLeft, canSeeField } from '@/core/domain/auth/policy'
 import { listOrgTree, listPeople } from '../service'
 import { listJobRoleNames } from '../reads'
-import type { OrgNodeDto, PersonStatus } from '../dto'
+import type { PersonStatus } from '../dto'
+import { orgOptions } from './org-rows'
 import { ko } from '../locales/ko'
 import { PeopleEditor } from './people-editor'
 import { PersonNew } from './person-new'
 import { assetHolderRef, fields } from '../visibility'
 
 const STATUSES: PersonStatus[] = ['ACTIVE', 'ON_LEAVE', 'LEFT']
-
-function flat(nodes: OrgNodeDto[], depth = 0): { id: string; name: string; depth: number }[] {
-  return nodes.flatMap((n) => [{ id: n.id, name: n.name, depth }, ...flat(n.children, depth + 1)])
-}
 
 export default async function PeopleListPage(props: {
   params: Promise<{ locale: string }>
@@ -33,7 +30,8 @@ export default async function PeopleListPage(props: {
 
   // 직무 이름만 — 직무 필터와 추가 칸의 직무 고르기는 `job_grade` 조회 없이도 쓴다(03-decisions 13-171 ①)
   const [orgTree, roles] = await Promise.all([listOrgTree(ctx), listJobRoleNames(ctx)])
-  const orgs = flat(orgTree)
+  // 같은 이름이 둘 이상인 조직만 경로를 붙인다(03-decisions 13-178)
+  const orgs = orgOptions(orgTree)
   // 조직 · 직무 필터(step-U U-12k) — 목록에 있는 값만 받는다. 조직은 하위 조직까지(13-44), 직무는 직무가 보일 때만
   const orgTreeId = orgs.some((o) => o.id === q.orgId) ? q.orgId : undefined
   const jobRoleId = showJob && roles.some((r) => r.id === q.jobRoleId) ? q.jobRoleId : undefined

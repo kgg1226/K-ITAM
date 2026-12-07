@@ -5,7 +5,9 @@ import {
   CRITERIA_MAX, DEFAULT_CRITERIA, canChangeStatus, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, isGrade, isUpgrade,
   RETAIN_MONTHS, defaultRetainUntil, earliestRetainDay, isRetainTooEarly,
   keepEditOpen, regradeOutcome, retainUntilFrom, showRegradeLine, statusDenied,
+  countSiblingDupes, findSiblingNamed, orgLabels,
 } from './rules'
+import { ko } from './locales/ko'
 
 describe('등급', () => {
   it('1~3 만 등급이다', () => {
@@ -143,5 +145,57 @@ describe('사람 등급 이어 갱신 줄(13-158)', () => {
     expect(showRegradeLine(true, null)).toBe(false)
     expect(showRegradeLine(true, undefined)).toBe(false)
     expect(showRegradeLine(false, 5)).toBe(false)
+  })
+})
+
+describe('같은 이름의 조직(03-decisions 13-178, 리뷰 R-93)', () => {
+  const rows = [
+    { id: 'hq', parentId: null, name: '본사' },
+    { id: 'lab', parentId: null, name: '연구소' },
+    { id: 'ops1', parentId: 'hq', name: '운영팀' },
+    { id: 'ops2', parentId: 'lab', name: '운영팀' },
+    { id: 'dev', parentId: 'hq', name: '개발팀' },
+  ]
+
+  it('같은 상위 · 최상위끼리 같은 이름은 겹침이고, 앞뒤 공백은 빼고 본다', () => {
+    expect(findSiblingNamed(rows, { parentId: 'hq', name: '개발팀' })?.id).toBe('dev')
+    expect(findSiblingNamed(rows, { parentId: null, name: ' 본사 ' })?.id).toBe('hq')
+  })
+
+  it('상위가 다르면 같은 이름을 허용한다 · 대소문자는 가린다', () => {
+    expect(findSiblingNamed(rows, { parentId: 'lab', name: '개발팀' })).toBeNull()
+    expect(findSiblingNamed([{ id: 'a', parentId: null, name: 'QA' }], { parentId: null, name: 'qa' })).toBeNull()
+  })
+
+  it('자기 자신은 겹침이 아니다 — 이름 그대로 저장하거나 옮겨도 자기에게 막히지 않는다', () => {
+    expect(findSiblingNamed(rows, { id: 'dev', parentId: 'hq', name: '개발팀' })).toBeNull()
+    // 다른 상위로 옮기면 그 상위의 아이들과 본다
+    expect(findSiblingNamed(rows, { id: 'ops2', parentId: 'hq', name: '운영팀' })?.id).toBe('ops1')
+  })
+
+  it('고르기 칸 글 — 원장 전체에서 이름이 둘 이상인 조직만 맨 위부터의 경로가 붙는다', () => {
+    const labels = orgLabels(rows)
+    expect(labels.get('ops1')).toBe('본사 › 운영팀')
+    expect(labels.get('ops2')).toBe('연구소 › 운영팀')
+    expect(labels.get('dev')).toBe('개발팀')
+    expect(labels.get('hq')).toBe('본사')
+  })
+
+  it('상위 관계가 돌아도 경로 글은 멈춘다', () => {
+    const loop = [
+      { id: 'a', parentId: 'b', name: '팀' }, { id: 'b', parentId: 'a', name: '본부' }, { id: 'c', parentId: null, name: '팀' },
+    ]
+    expect(orgLabels(loop).get('a')).toBe('본부 › 팀')
+    expect(orgLabels(loop).get('c')).toBe('팀')
+  })
+
+  it('같은 상위 아래 이미 겹친 조직 수 — 겹친 무리를 모두 센다, 상위가 다른 같은 이름은 세지 않는다', () => {
+    expect(countSiblingDupes(rows)).toBe(0)
+    expect(countSiblingDupes([...rows, { id: 'hq2', parentId: null, name: '본사 ' }, { id: 'dev2', parentId: 'hq', name: '개발팀' }])).toBe(4)
+  })
+
+  it('오류 문구는 이름 바로 뒤에 조사를 붙이지 않는다(13-171 ④)', () => {
+    expect(ko.orgNameTaken('개발본부')).toBe('같은 상위 조직 아래 "개발본부" 조직이 이미 있습니다.')
+    expect(ko.orgDupeNotice(2)).toBe('같은 상위 아래 이름이 겹치는 조직 2개 — 이름을 바꿔 가르십시오')
   })
 })

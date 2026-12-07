@@ -152,3 +152,62 @@ export function checkCriteria(input: CiaCriteria): string | null {
 export function isDefaultCriteria(input: CiaCriteria): boolean {
   return DIMS.every((d) => CRITERIA_ROWS.every((r) => input[d][r].trim() === DEFAULT_CRITERIA[d][r]))
 }
+
+// ── 같은 이름의 조직(03-decisions 13-178, 리뷰 R-93) ──────────────────
+
+/** 이름 겹침을 따질 때 쓰는 조직 한 줄 — 조직도 노드 · 조직 표의 행 어느 쪽이든 이 셋만 본다 */
+export type OrgNameRow = { id: string; parentId: string | null; name: string }
+
+/** 조직 이름의 비교 값 — 앞뒤 공백만 뺀다. 대소문자는 가린다(02-data-model org) */
+export function orgNameKey(name: string): string {
+  return name.trim()
+}
+
+/**
+ * 같은 상위(최상위끼리 포함) 아래 이 이름을 이미 쓴 **다른** 조직. 없으면 null. 만들기 · 이름 바꾸기 · 상위 옮기기에서 service 가
+ * 같은 트랜잭션 안에 부른다(13-178). `id` 는 고치는 조직 자신 — 자기 자신은 겹침이 아니다. 만들 때는 빼고 부른다.
+ */
+export function findSiblingNamed(
+  rows: readonly OrgNameRow[], target: { id?: string; parentId: string | null; name: string },
+): OrgNameRow | null {
+  const key = orgNameKey(target.name)
+  return rows.find((r) => r.id !== target.id && r.parentId === target.parentId && orgNameKey(r.name) === key) ?? null
+}
+
+/** 같은 상위 아래 이름이 겹친 조직의 수 — 겹친 무리의 조직을 모두 센다("개발팀" 둘이면 2). 조직도 머리의 알림 줄이 쓴다(screens 조직) */
+export function countSiblingDupes(rows: readonly OrgNameRow[]): number {
+  const groups = new Map<string, number>()
+  for (const r of rows) {
+    const k = `${r.parentId ?? ''}\u0000${orgNameKey(r.name)}`
+    groups.set(k, (groups.get(k) ?? 0) + 1)
+  }
+  return [...groups.values()].filter((n) => n > 1).reduce((sum, n) => sum + n, 0)
+}
+
+/** 경로 글의 이음표 — "본사 › 운영팀"(screens 조직 "같은 이름") */
+export const ORG_PATH_SEP = ' › '
+
+/**
+ * 조직을 고르는 칸 · 조직도 · 필터에 적을 글(screens 조직 "같은 이름", 13-178). 이름이 원장 전체에서 **둘 이상**인 조직만 맨 위부터의
+ * 경로("본사 › 운영팀")이고, 나머지는 이름 그대로다. 상위 관계가 끊겨 있거나 돌면 닿은 데까지만 적는다.
+ */
+export function orgLabels(rows: readonly OrgNameRow[]): Map<string, string> {
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  const counts = new Map<string, number>()
+  for (const r of rows) counts.set(orgNameKey(r.name), (counts.get(orgNameKey(r.name)) ?? 0) + 1)
+  const out = new Map<string, string>()
+  for (const r of rows) {
+    const name = orgNameKey(r.name)
+    if ((counts.get(name) ?? 0) < 2) { out.set(r.id, name); continue }
+    const path = [name]
+    const seen = new Set([r.id])
+    let up = r.parentId ? byId.get(r.parentId) : undefined
+    while (up && !seen.has(up.id)) {
+      seen.add(up.id)
+      path.unshift(orgNameKey(up.name))
+      up = up.parentId ? byId.get(up.parentId) : undefined
+    }
+    out.set(r.id, path.join(ORG_PATH_SEP))
+  }
+  return out
+}

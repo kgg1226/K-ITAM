@@ -13,6 +13,7 @@ import { ko } from '../locales/ko'
 import { accountHolderRef, assetHolderRef, fields } from '../visibility'
 import { OrgAdd, OrgDetail } from './org-editor'
 import { flattenOrgs } from './org-rows'
+import { countSiblingDupes } from '../rules'
 import { assetListHref, orgHref, peopleHref, personHref } from '@/core/ui/links'
 
 /**
@@ -33,6 +34,9 @@ export default async function OrgTreePage(props: {
   const tree = await listOrgTree(ctx)
   const canManage = canManageDirectory(ctx)
   const rows = flattenOrgs(tree)
+  // 같은 이름이 둘 이상인 조직만 경로 글(13-178) · 같은 상위 아래 이미 겹친 조직의 수(0이면 줄이 없다)
+  const labels = new Map(rows.map((r) => [r.node.id, r.label]))
+  const dupes = countSiblingDupes(rows.map((r) => r.node))
   const adding = canManage && q.new === '1'
   const picked = adding ? null : (rows.find((r) => r.node.id === q.org) ?? null)
   const [members, assetCount] = picked
@@ -52,11 +56,12 @@ export default async function OrgTreePage(props: {
       <div className="split-pane split-pane--tree">
         <nav className="split-pane__main class-tree" aria-labelledby="org-tree-title">
           <h2 id="org-tree-title" className="class-tree__title">{ko.orgTreeTitle}</h2>
+          {dupes > 0 && <p className="org__dupes">{ko.orgDupeNotice(dupes)}</p>}
           {tree.length === 0 ? (
             <p className="org__empty">{ko.orgEmpty}</p>
           ) : (
             <>
-              <TreeList nodes={tree} pickedId={picked?.node.id ?? null} base={base} />
+              <TreeList nodes={tree} labels={labels} pickedId={picked?.node.id ?? null} base={base} />
               <p className="class-tree__note">{ko.orgTreeNote}</p>
             </>
           )}
@@ -98,7 +103,9 @@ export default async function OrgTreePage(props: {
 }
 
 /** 조직도 — 겹친 목록. 숫자는 하위 조직을 포함한 인원, 퇴사자 제외(`peopleCount`, 03-decisions 13-44). */
-function TreeList({ nodes, pickedId, base }: { nodes: OrgNodeDto[]; pickedId: string | null; base: string }) {
+function TreeList({ nodes, labels, pickedId, base }: {
+  nodes: OrgNodeDto[]; labels: Map<string, string>; pickedId: string | null; base: string
+}) {
   return (
     <ul className="class-tree__list">
       {nodes.map((n) => (
@@ -107,10 +114,10 @@ function TreeList({ nodes, pickedId, base }: { nodes: OrgNodeDto[]; pickedId: st
             className="class-tree__item" href={n.id === pickedId ? base : `${base}?org=${n.id}`} scroll={false}
             aria-current={n.id === pickedId ? 'true' : undefined}
           >
-            <span>{n.name}</span>{' '}
+            <span>{labels.get(n.id) ?? n.name}</span>{' '}
             <span className="class-tree__count">{ko.orgMemberCount(n.peopleCount)}</span>
           </Link>
-          {n.children.length > 0 && <TreeList nodes={n.children} pickedId={pickedId} base={base} />}
+          {n.children.length > 0 && <TreeList nodes={n.children} labels={labels} pickedId={pickedId} base={base} />}
         </li>
       ))}
     </ul>

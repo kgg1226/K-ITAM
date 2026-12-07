@@ -1,10 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { MoreMenu, type MoreItem } from '@/core/ui/more-menu'
 import { ko } from '../locales/ko'
+import { orgNameKey } from '../rules'
 import { orgSubtreeIds, type OrgRow } from './org-rows'
 
 type Sent = { ok: true; data: unknown } | { ok: false; message: string }
@@ -22,6 +23,32 @@ async function call(url: string, method: string, body?: unknown): Promise<Sent> 
   return { ok: true, data: res.status === 204 ? null : await res.json().catch(() => null) }
 }
 
+/**
+ * 서버가 이름 겹침(13-178)으로 막았는가 — 그 문구를 이름 칸 아래에 둔다(screens 조직 "같은 이름"). 다른 오류는 폼 아래 그대로다.
+ * 서버 문구가 정본이라 같은 함수(`ko.orgNameTaken`)로 만든 글과 맞춰 본다.
+ */
+function isNameTaken(message: string, name: string): boolean {
+  return message === ko.orgNameTaken(orgNameKey(name))
+}
+
+/**
+ * 조직 이름 칸 — 이름 겹침 오류가 있을 때만 칸 아래 글을 두고, 그때만 `aria-invalid` · `aria-describedby` 로 잇는다(Modern Web Guidance
+ * `forms` · `accessible-error-announcement` — 숨긴 글을 describedby 로 이으면 읽히므로 보일 때만 잇는다). 고치기 시작하면 오류를 걷는다.
+ */
+function NameField({ id, value, onChange, error, inputRef }: {
+  id: string; value: string; onChange: (v: string) => void; error: string; inputRef: React.RefObject<HTMLInputElement | null>
+}) {
+  const errorId = `${id}-error`
+  return (
+    <div>
+      <label htmlFor={id}>{ko.orgName}</label>
+      <input id={id} ref={inputRef} value={value} maxLength={60} required onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error ? 'true' : 'false'} aria-describedby={error ? errorId : undefined} />
+      {error && <p id={errorId} className="field-error org__name-error">{error}</p>}
+    </div>
+  )
+}
+
 /** 상위 조직 고르기 — 맨 위(최상위)와 다른 조직. `exclude` 는 고를 수 없는 조직(자기와 하위). */
 function ParentSelect({ id, rows, value, onChange, exclude }: {
   id: string; rows: OrgRow[]; value: string; onChange: (v: string) => void; exclude?: Set<string>
@@ -31,8 +58,8 @@ function ParentSelect({ id, rows, value, onChange, exclude }: {
       <option value="">{ko.orgParentNone}</option>
       {rows
         .filter(({ node }) => !exclude?.has(node.id))
-        .map(({ node, depth }) => (
-          <option key={node.id} value={node.id}>{' '.repeat(depth * 2)}{node.name}</option>
+        .map(({ node, depth, label }) => (
+          <option key={node.id} value={node.id}>{' '.repeat(depth * 2)}{label}</option>
         ))}
     </select>
   )
@@ -62,13 +89,20 @@ export function OrgDetail({ row, rows, base, canManage, canDelete, headHref, hea
   const [headId, setHeadId] = useState(n.headId ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [nameError, setNameError] = useState('')
+  const nameRef = useRef<HTMLInputElement>(null)
   const [notice, setNotice] = useState('')
 
-  async function run(steps: () => Promise<Sent>, done?: string) {
-    setBusy(true); setError(''); setNotice('')
+  async function run(steps: () => Promise<Sent>, done?: string, sentName?: string) {
+    setBusy(true); setError(''); setNameError(''); setNotice('')
     const out = await steps()
     setBusy(false)
-    if (!out.ok) { setError(out.message); return false }
+    if (!out.ok) {
+      // 이름 겹침은 이름 칸 아래에 두고 그 칸으로 초점을 옮긴다 — 칸의 오류가 읽힌다
+      if (sentName !== undefined && isNameTaken(out.message, sentName)) { setNameError(out.message); nameRef.current?.focus() }
+      else setError(out.message)
+      return false
+    }
     if (done) setNotice(done)
     router.refresh()
     return true
@@ -83,7 +117,7 @@ export function OrgDetail({ row, rows, base, canManage, canDelete, headHref, hea
       version: n.version, name,
       ...(moved ? { parentId: parentId || null } : {}),
       ...(headChanged ? { headId: headId || null } : {}),
-    }), ko.orgSaved)
+    }), ko.orgSaved, name)
     if (ok) setEditing(false)
   }
 
@@ -115,10 +149,8 @@ export function OrgDetail({ row, rows, base, canManage, canDelete, headHref, hea
           <h2>{n.name} <span className="side-card__sub">{ko.orgEditTitle}</span></h2>
         </div>
         <div className="class-edit__grid">
-          <div>
-            <label htmlFor="org-edit-name">{ko.orgName}</label>
-            <input id="org-edit-name" value={name} maxLength={60} required onChange={(e) => setName(e.target.value)} />
-          </div>
+          <NameField id="org-edit-name" value={name} error={nameError} inputRef={nameRef}
+            onChange={(v) => { setName(v); setNameError('') }} />
           <div>
             <label htmlFor="org-edit-parent">{ko.orgParent}</label>
             <ParentSelect id="org-edit-parent" rows={rows} value={parentId} onChange={setParentId} exclude={orgSubtreeIds(n)} />
@@ -135,7 +167,7 @@ export function OrgDetail({ row, rows, base, canManage, canDelete, headHref, hea
         {error && <p className="org__error" role="alert">{error}</p>}
         <div className="side-card__actions">
           <button type="button" className="btn" disabled={busy}
-            onClick={() => { setEditing(false); setName(n.name); setParentId(n.parentId ?? ''); setHeadId(n.headId ?? ''); setError('') }}>
+            onClick={() => { setEditing(false); setName(n.name); setParentId(n.parentId ?? ''); setHeadId(n.headId ?? ''); setError(''); setNameError('') }}>
             {ko.cancel}
           </button>
           <button type="submit" className="btn btn--primary" disabled={busy}>{ko.save}</button>
@@ -187,13 +219,19 @@ export function OrgAdd({ rows, base }: { rows: OrgRow[]; base: string }) {
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [nameError, setNameError] = useState('')
+  const nameRef = useRef<HTMLInputElement>(null)
 
   async function add(e: React.FormEvent) {
     e.preventDefault()
-    setBusy(true); setError('')
+    setBusy(true); setError(''); setNameError('')
     const out = await call('/api/directory/orgs', 'POST', { parentId: parentId || null, name })
     setBusy(false)
-    if (!out.ok) { setError(out.message); return }
+    if (!out.ok) {
+      if (isNameTaken(out.message, name)) { setNameError(out.message); nameRef.current?.focus() }
+      else setError(out.message)
+      return
+    }
     router.push(`${base}?org=${(out.data as { id: string }).id}`)
     router.refresh()
   }
@@ -205,10 +243,8 @@ export function OrgAdd({ rows, base }: { rows: OrgRow[]; base: string }) {
         <Link className="side-card__close" href={base} scroll={false} aria-label={ko.cancel}>×</Link>
       </div>
       <div className="class-edit__grid">
-        <div>
-          <label htmlFor="org-new-name">{ko.orgName}</label>
-          <input id="org-new-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} />
-        </div>
+        <NameField id="org-new-name" value={name} error={nameError} inputRef={nameRef}
+          onChange={(v) => { setName(v); setNameError('') }} />
         <div>
           <label htmlFor="org-new-parent">{ko.orgParent}</label>
           <ParentSelect id="org-new-parent" rows={rows} value={parentId} onChange={setParentId} />

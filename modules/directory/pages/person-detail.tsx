@@ -8,7 +8,8 @@ import { PageHead } from '@/core/ui/page-head'
 import { Panels, PanelTabs } from '@/core/ui/panels'
 import { countLeaveBlockingAssets, getPendingHolderRegrade, getPersonDetail, listOrgTree } from '../service'
 import { listJobRoleNames } from '../reads'
-import type { OrgNodeDto, PersonDetailDto } from '../dto'
+import type { PersonDetailDto } from '../dto'
+import { orgOptions } from './org-rows'
 import { ko } from '../locales/ko'
 import { PersonAction, RegradeLine, type PersonActionKind } from './person-action'
 import { showRegradeLine } from '../rules'
@@ -19,10 +20,6 @@ import { managedByOf } from '@/core/slots'
 const MANAGED_ASSET_STATUSES = ['IN_USE', 'IN_STOCK', 'WIPE_REQUIRED', 'REPAIR'] as const
 
 const KINDS: PersonActionKind[] = ['on-leave', 'active', 'leave', 'revert', 'dispose']
-
-function flatOrgs(nodes: OrgNodeDto[], depth = 0): { id: string; name: string; depth: number }[] {
-  return nodes.flatMap((n) => [{ id: n.id, name: n.name, depth }, ...flatOrgs(n.children, depth + 1)])
-}
 
 /**
  * 머리의 더 보기(⋯) 안 — 할 수 있는 일만(03-decisions ⑩ S-2 "퇴사 처리 등은 더 보기 안"). 임직원 목록 줄과 같은 조건이다:
@@ -84,7 +81,7 @@ export default async function PersonDetailPage(props: {
   // 정보 수정 칸의 고르기 목록 — 칸을 열 때만 읽는다. 직무가 보이지 않으면 직무 목록도 싣지 않는다
   const [orgs, roles] = kind === 'edit'
     ? await Promise.all([
-      listOrgTree(ctx).then((t) => flatOrgs(t)),
+      listOrgTree(ctx).then((t) => orgOptions(t)),
       // 직무 이름만 — 직무 고르기는 `job_grade` 조회 없이도 쓴다(03-decisions 13-171 ①)
       p.job !== undefined ? listJobRoleNames(ctx) : Promise.resolve([]),
     ])
