@@ -454,6 +454,8 @@ export const ko = {
       peak: (month: string, name: string) => `가장 큰 달 ${month} · ${name}`,
       last: (w: string) => `누계 ${w}`,
       moreNames: (name: string, n: number) => `${name} 외 ${n}`,
+      plusMan: (n: string) => `+${n}만`,
+      plusWon: (w: string) => `+${w}`,
       chartLabel: (from: string, to: string, w: string) => `${from}부터 ${to}까지 갱신 금액 누계. ${to}까지 ${w}`,
       chartNote: '선은 그달까지 나갈 갱신 금액의 누계입니다. 점 위는 그달 갱신하는 소프트웨어, 월 아래 숫자는 그달 금액입니다.',
       cols: { on: '갱신일', software: '소프트웨어 · 플랜', teams: '사용 팀 · 좌석', amount: '금액', note: '비고' },

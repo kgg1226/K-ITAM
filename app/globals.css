@@ -1047,6 +1047,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .fin-page__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0 0 12px; font-size: 13px; color: var(--tx2); }
 .fin-page__head h2 { margin: 0; font-size: 14px; font-weight: 650; color: var(--tx); }
 .fin-page__head b { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--tx); }
+/* 머리 줄의 이름(가장 큰 달 · 소프트웨어)이 길어도 문서 폭을 넘지 않게 — 리뷰 R-103 의 줄바꿈 길 */
+.fin-page__head > span { min-width: 0; max-inline-size: 100%; overflow-wrap: anywhere; }
 .fin-page__muted { color: var(--tx3); font-size: 12.5px; }
 .fin-page__bars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(6rem, 14rem) 1fr auto; gap: 10px 16px; align-items: center; }
 .fin-page__bars li { display: contents; }

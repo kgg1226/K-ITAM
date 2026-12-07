@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canSeeCost } from '@/core/domain/auth/policy'
 import { orNotFound } from '@/core/http/page-guard'
-import { won } from '@/core/domain/money-view'
+import { countText, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { PageHead } from '@/core/ui/page-head'
@@ -93,7 +93,7 @@ function Chart({ d }: { d: RenewalsFinanceDto }) {
         }]}
         below={(i) => {
           const krw = d.months[i]!.krw
-          return krw && krw !== '0' ? <span className="fin__pct fin__pct--up">+{won(krw)}</span> : null
+          return krw && krw !== '0' ? <span className="fin__pct fin__pct--up" title={won(krw)}>{shortWon(BigInt(krw))}</span> : null
         }}
       />
       <p className="fin__note">{r.chartNote}</p>
@@ -101,10 +101,19 @@ function Chart({ d }: { d: RenewalsFinanceDto }) {
   )
 }
 
-/** 점 위 이름 — 하나면 그대로, 여럿이면 "이름 외 n" */
+/** 점 위 이름은 짧게 — 달 칸이 좁아 긴 이름이 이웃 점의 글과 겹친다. 전체 이름은 아래 표에 있다 */
+const NAME_CHARS = 10
+
+/** 점 위 이름 — 하나면 그대로, 여럿이면 "이름 외 n". 길면 앞 10자 + "…" */
 function namesText(names: readonly string[]): string | null {
   if (names.length === 0) return null
-  return names.length === 1 ? names[0]! : r.moreNames(names[0]!, names.length - 1)
+  const first = [...names[0]!].length > NAME_CHARS ? `${[...names[0]!].slice(0, NAME_CHARS).join('')}…` : names[0]!
+  return names.length === 1 ? first : r.moreNames(first, names.length - 1)
+}
+
+/** 월 아래 그달 금액 — 만 원 단위(시안 "+240만"), 만 원이 안 되면 원. 정확한 금액은 title 과 표에 있다 */
+function shortWon(krw: bigint): string {
+  return krw >= 10_000n ? r.plusMan(countText(Number(krw / 10_000n))) : r.plusWon(won(krw))
 }
 
 function Table({ d, locale }: { d: RenewalsFinanceDto; locale: string }) {
