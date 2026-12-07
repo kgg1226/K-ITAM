@@ -14,7 +14,7 @@ import { showDate } from '@/core/ui/date'
 import { changePurchase } from '@/core/app/asset/purchase'
 import { unitOfWork } from '@/core/infra/prisma/asset-repo'
 import { getAssetPurchase, listAssetLabels, listCostAssets } from '@/modules/lifecycle/reads'
-import { getSoftware, listPlanBriefs, listPlanCostBasis, listSeatFacts, listSoftwareNames, type PlanCostBasisDto } from '@/modules/account/reads'
+import { getLeaveAccounts, getSoftware, listPlanBriefs, listPlanCostBasis, listSeatFacts, listSoftwareNames, type PlanCostBasisDto } from '@/modules/account/reads'
 import { fromMinor, planMonthlyCost } from '@/core/domain/plan-cost'
 import { listCostPeople, type CostPeopleDto } from '@/modules/directory/reads'
 import { getClassPath } from '@/modules/classification/reads'
@@ -23,7 +23,7 @@ import type {
   AccrualDto, ContractCycle, ContractRowDto, CostSummaryDto, MonthCostDto,
   PaymentDto, RenewalDto, TargetCostDto, TargetDto, TerminateResultDto, PlanRenewalDto,
   AssetPurchaseInfoDto, CostExportRowDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto, SoftwareFiguresDto, LastContractTermDto,
-  SoftwareRenewalsDto, MonthShareDto, ContractYearDto, PreviousChoiceDto, RenewDraftDto,
+  SoftwareRenewalsDto, MonthShareDto, ContractYearDto, PreviousChoiceDto, RenewDraftDto, LeaveAccountCostsDto,
 } from './dto'
 import {
   applyTermination, contractTermKey, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
@@ -32,7 +32,7 @@ import {
   sharesAt, softwareOver, splitAcrossTargets, splitPeople, subtreeOf, summarizeHardware, textToMinor, topAndRest, windowLabel,
   coveredAt, fullMonthlyAt, lastDayOf, partlyCoveredAt, renews, softwarePart, targetCoveredAt, uncoveredPart, type Allocation, type ContractFacts,
   chainOf, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, yearChange, type ChainLink,
-  FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type FxQuote,
+  FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type FxQuote, leaveAccountCosts,
 } from './rules'
 import { ko } from './locales/ko'
 import { fields } from './visibility'
@@ -90,6 +90,15 @@ export async function findFxRate(
   today = kstToday(),
 ): Promise<(FxQuote & { ageDays: number }) | null> {
   requireRead(ctx)
+  return lookupFxRate(currency, on, today)
+}
+
+/**
+ * `findFxRate` 의 찾기만 — 권한은 부르는 쪽이 이미 봤다. 플랜 단가의 원화 환산(`planCosts`)이 쓴다: 그 금액은 `cost.amount` 공개로 보는
+ * 사람(비용 조회 권한 없이)에게도 나가므로, 환율 찾기에서 `cost` 조회를 다시 요구하면 외화 플랜 하나에 조각 · 카드가 통째로 실패한다(리뷰 R-94).
+ * 환율 자체는 화면으로 나가지 않는다 — 원화로 바꾼 값만 각자의 공개 범위로 나간다.
+ */
+async function lookupFxRate(currency: string, on: string, today = kstToday()): Promise<(FxQuote & { ageDays: number }) | null> {
   if (currency === 'KRW') return null
   const row = await prisma.fxRate.findFirst({
     where: { currency, date: { lte: dayToDate(fxLookupDay(on, today)) } },
@@ -1592,6 +1601,33 @@ export async function getSoftwarePlanCosts(
   return out
 }
 
+/**
+ * 퇴사 정리 상자의 "해제할 계정"(조각 `person.leave` order 15, screens "임직원 상세", 03-decisions 13-161 · 13-179, 리뷰 R-94).
+ * 줄 · 해제 판정은 account 의 `getLeaveAccounts` 그대로(라이선스 탭과 같은 판정) — 이 모듈은 **월 비용만** 붙인다. `cost.amount` 가 보이면
+ * 줄마다 그 플랜의 **이번 달 1석 월 단가(원화)**(`planCosts` 의 `seatKrw` — 대시보드 · 소프트웨어 상세와 같은 셈 · 같은 환율)와 합계,
+ * 보이지 않으면 금액 칸 자체를 싣지 않는다(절대 규칙 2). 해제할 계정이 없으면 `null`(묶음째 없다).
+ */
+export async function getLeaveAccountCosts(ctx: Ctx, personId: string, today = kstToday()): Promise<LeaveAccountCostsDto | null> {
+  const d = await getLeaveAccounts(ctx, personId)
+  if (d === null || d.accounts.length === 0) return null
+  // 플랜 열쇠는 금액을 찾을 때만 쓰고 화면으로 내보내지 않는다(절대 규칙 2)
+  const strip = <T extends { planId: string | null }>(a: T): Omit<T, 'planId'> => {
+    const { planId, ...rest } = a
+    void planId
+    return rest
+  }
+  if (!canSeeField(ctx, fields.amount)) return { accounts: d.accounts.map(strip) }
+  const period = monthOf(today)
+  const softwareIds = [...new Set(d.accounts.filter((a) => a.planId !== null).map((a) => a.softwareId))]
+  const pcs = softwareIds.length === 0 ? [] : await planCosts(ctx, period, period, softwareIds, today)
+  const seatKrw = new Map(pcs.map((x) => [x.plan.planId, x.byMonth.get(period)?.seatKrw ?? null]))
+  const priced = leaveAccountCosts(d.accounts, seatKrw)
+  return {
+    accounts: priced.rows.map(({ monthlyKrw, ...a }) => ({ ...strip(a), ...(monthlyKrw === null ? {} : { monthlyKrw }) })),
+    ...(priced.totalKrw === null ? {} : { totalKrw: priced.totalKrw }),
+  }
+}
+
 // ── 월간 내보내기 (단계 8) — evidence 가 reads 로 쓴다 ──
 
 /**
@@ -1694,8 +1730,11 @@ function planLabel(p: PlanCostBasisDto): string {
 /** 계약 하나 또는 플랜 단가 줄 하나(13-124) — 계약 이름 · 플랜 단가 줄이면 그 재료 */
 type CostFact = ContractFacts & { name: string; plan?: PlanCosts }
 
-/** 플랜 한 달의 비용 — 원화(환율이 없으면 `null` — "환율 없음") · 원래 통화 금액 · 셀 좌석 · 월 단가 */
-export type PlanMonthCost = { krw: bigint | null; minor: bigint; currency: string; seats: number; unitMonthly: string }
+/**
+ * 플랜 한 달의 비용 — 원화(환율이 없으면 `null` — "환율 없음") · 원래 통화 금액 · 셀 좌석 · 월 단가 · **1석 월 단가의 원화**(`seatKrw` — 같은 달
+ * 같은 환율로 바꾼 월 단가, 03-flows 13 "팀 · 직무 · 사용자로 나누기" 의 1석 비용. 퇴사 정리 상자의 줄 금액이 쓴다 — 03-decisions 13-179)
+ */
+export type PlanMonthCost = { krw: bigint | null; minor: bigint; currency: string; seats: number; unitMonthly: string; seatKrw: bigint | null }
 type PlanCosts = { plan: PlanCostBasisDto; byMonth: Map<string, PlanMonthCost>; pricedNow: boolean }
 
 /**
@@ -1711,7 +1750,7 @@ async function planCosts(ctx: Ctx, from: string, to: string, softwareIds?: reado
     const on = `${period > thisMonth ? thisMonth : period}-01`
     const key = `${currency}|${on}`
     if (!rates.has(key)) {
-      const found = await findFxRate(ctx, currency, on)
+      const found = await lookupFxRate(currency, on)
       rates.set(key, found && found.ageDays <= FX_MAX_AGE_DAYS ? found.rate : null)
     }
     return rates.get(key)!
@@ -1725,8 +1764,9 @@ async function planCosts(ctx: Ctx, from: string, to: string, softwareIds?: reado
       if (!basis || !cost) continue
       const currency = basis.currency ?? 'KRW'
       const text = fromMinor(cost.minor)
-      const krw = currency === 'KRW' ? BigInt(toKrw(text, null)) : await rateOf(currency, period).then((r) => (r ? BigInt(toKrw(text, r)) : null))
-      byMonth.set(period, { krw, minor: cost.minor, currency, seats: cost.seats, unitMonthly: cost.unitMonthly })
+      const rate = currency === 'KRW' ? null : await rateOf(currency, period)
+      const inKrw = (v: string) => (currency === 'KRW' ? BigInt(toKrw(v, null)) : rate ? BigInt(toKrw(v, rate)) : null)
+      byMonth.set(period, { krw: inKrw(text), minor: cost.minor, currency, seats: cost.seats, unitMonthly: cost.unitMonthly, seatKrw: inKrw(cost.unitMonthly) })
     }
     out.push({ plan, byMonth, pricedNow: planMonthlyCost(plan.live) !== null })
   }

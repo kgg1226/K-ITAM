@@ -20,6 +20,9 @@ export const slot: Slot = {
     { place: 'dashboard.main', order: 20, can: (ctx) => canSeeField(ctx, fields.dashHardware), load: () => import('./pages/dash-hardware') },
     { place: 'asset.detail', order: 10, load: () => import('./pages/asset-purchase') },
     { place: 'org.summary', order: 10, can: (ctx) => canSeeField(ctx, fields.dashSoftware), load: () => import('./pages/org-costs') },
+    // 퇴사 정리 상자의 해제할 계정(03-decisions 13-179 · 리뷰 R-94) — 회수할 자산(lifecycle, 10)과 맡은 것(account, 20) 사이. 줄마다 월 비용을
+    // 붙이려고 금액을 가진 이 모듈이 그린다. 줄은 누구에게나(account 의 판정 그대로), 금액만 `cost.amount` 가 보일 때 — 조각 안에서 가린다
+    { place: 'person.leave', order: 15, load: () => import('./pages/leave-accounts') },
   ],
   navs: [
     // 소프트웨어 현황은 전사 공개다 — 비용 열만 빠진다(07-permissions).

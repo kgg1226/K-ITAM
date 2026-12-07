@@ -18,3 +18,5 @@ export { AccountRows } from './pages/account-rows'
 // 관리 책임자 머리 · 이관 확인 상자 · 할당 · 해제 요청 묶음(03-flows 21, 단계 U-5) — 소프트웨어 상세(cost)가 끼운다
 export { ManagerHead, ManagerTransferBox } from './pages/manager-head'
 export { RequestBox } from './pages/request-box'
+// 계정 하나 해제 단추 — 퇴사 정리 상자의 "해제할 계정" 줄(03-decisions 13-179, 리뷰 R-94). 줄마다 월 비용을 붙여 cost 가 그 묶음을 그린다
+export { ReleaseButton } from './pages/release-button'

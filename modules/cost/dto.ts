@@ -397,3 +397,24 @@ export type OrgCostDto = { id: string; name: string; depth: number; people: numb
  * 지난 계약에서 되짚은 기간(개월 수). 그 계약이 "직접" 이었으면 `null`.
  */
 export type LastContractTermDto = { key: string; term: number | null }
+
+/**
+ * 퇴사 정리 상자의 "해제할 계정"(03-decisions 13-161 · 13-179, 리뷰 R-68 · R-94). 줄은 account 의 판정 그대로이고 cost 가 월 비용만 붙인다.
+ * **`cost.amount` 를 볼 수 없는 사람에게는 `monthlyKrw` · `totalKrw` 칸 자체가 없다**(절대 규칙 2 — 화면에서 숨기는 것이 아니다).
+ * 볼 수 있어도 무료 · 단가 없음 · 환율 없음인 줄은 `monthlyKrw` 가 없고, 금액이 붙은 줄이 없으면 `totalKrw` 도 없다
+ */
+export type LeaveAccountCostsDto = {
+  accounts: {
+    id: string
+    version: number
+    softwareId: string
+    softwareName: string
+    planName?: string | null
+    suspended: boolean
+    canRelease: boolean
+    /** 그 플랜의 1석 월 단가(원화, 정수 글) */
+    monthlyKrw?: string
+  }[]
+  /** 금액이 붙은 줄의 합 — "해제하지 않으면 매월 ₩n" */
+  totalKrw?: string
+}

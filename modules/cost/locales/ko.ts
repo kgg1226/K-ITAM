@@ -345,4 +345,12 @@ export const ko = {
     // 조직 화면에서 고른 조직 하나(U-12e, 05-questions 18절) — 범위는 U7-1 (ㄱ) 그대로
     orgOneHelp: (n: number) => `하위 조직을 포함한 ${n}명의 좌석 몫입니다. 퇴사자 · 미사용 좌석 · 공통 계약은 넣지 않습니다.`,
   },
+
+  // 퇴사 정리 상자의 해제할 계정(screens "임직원 상세", 03-decisions 13-179 · 리뷰 R-94) — 줄 · 단추 글은 account 의 것과 같다
+  leave: {
+    title: '해제할 계정',
+    release: '해제',
+    perMonth: (won: string) => `${won}/월`,
+    total: (won: string) => `해제하지 않으면 매월 ${won}`,
+  },
 } as const

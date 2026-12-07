@@ -102,7 +102,7 @@ modules/*/slot.ts  →  modules/index.ts  →  core/slots.ts  →  사이드바 
 
 **`render` 는 지연 로더로 둔다**(칸 이름은 `load`, 2026-11-24 U-2 — `slot.ts` 가 조각 · service · api · dto · reads · ui 를 정적으로 import 하면 `tests/arch/panels.test.ts` 가 막는다)(`load: () => import('./pages/x-panel')`, 스케줄 작업과 같다). `slot.ts` 가 조각을 정적으로 import 하면 DB 없는 아키텍처 검사가 깨진다. 조각 하나가 실패하면 그 자리만 "불러오지 못했습니다" 로 두고 화면은 그대로 그린다(05-questions U2-1).
 
-**`panels` 의 자리**(`place`)는 core 가 정한 이름만 쓴다 — `dashboard.today` · `dashboard.cards`(오늘 할 일 아래 카드 줄 넷 — 2026-12-01, 03-decisions 13-102) · `dashboard.soon`(U-7b) · `dashboard.main` · `person.detail` · `job.detail` · `org.summary` · `class.detail`(분류 상세의 "이 분류의 자산" — 2026-11-29, 03-decisions 13-45) · `asset.detail` · `asset.endDates`(자산 상세의 "끝나는 날" 구획 안, 무상 수리 만료와 내용연수 만료 사이 — 2026-12-01, 03-decisions 13-97 · 리뷰 R-52. `eol`(층 2)이 그 자산 OS 의 보안 지원 종료 줄을 그린다 — `lifecycle`(층 1)은 `eol` 을 읽을 수 없다. 조각은 `<div>` 안에 `dt` · `dd` 한 쌍만 그린다) · `job.new`(직무 추가 칸 안의 기본 라이선스 고르기 — 2026-11-30, 03-decisions 13-93. 이 자리의 조각은 폼 안에 그려지고, 고른 값을 `extra.<모듈 id>` 이름의 숨은 칸으로 폼에 싣는다) · `person.leave`(임직원 상세 퇴사 칸 위의 퇴사 정리 상자 — 2026-12-03, 03-decisions 13-161 · 리뷰 R-68. `lifecycle`(회수할 자산) · `account`(해제할 계정 · 맡은 것)가 그리고, 모두 비면 `Panels` 의 `empty` 한 줄) · `top.actions`(머리 오른쪽 위, 알림 종 버튼과 프로필 사이 — 2026-12-01, 리뷰 R-46. `feedback` 의 "의견 보내기" 단추와 창. 레이아웃이 그려 머리(`core/ui/top-bar.tsx`, 클라이언트)에 넘긴다 — 머리는 모듈을 import 하지 않는다). 자리를 늘릴 때 core 의 목록에 먼저 적는다. 조각은 서버 컴포넌트이고, 자기 모듈의 service 만 부른다.
+**`panels` 의 자리**(`place`)는 core 가 정한 이름만 쓴다 — `dashboard.today` · `dashboard.cards`(오늘 할 일 아래 카드 줄 넷 — 2026-12-01, 03-decisions 13-102) · `dashboard.soon`(U-7b) · `dashboard.main` · `person.detail` · `job.detail` · `org.summary` · `class.detail`(분류 상세의 "이 분류의 자산" — 2026-11-29, 03-decisions 13-45) · `asset.detail` · `asset.endDates`(자산 상세의 "끝나는 날" 구획 안, 무상 수리 만료와 내용연수 만료 사이 — 2026-12-01, 03-decisions 13-97 · 리뷰 R-52. `eol`(층 2)이 그 자산 OS 의 보안 지원 종료 줄을 그린다 — `lifecycle`(층 1)은 `eol` 을 읽을 수 없다. 조각은 `<div>` 안에 `dt` · `dd` 한 쌍만 그린다) · `job.new`(직무 추가 칸 안의 기본 라이선스 고르기 — 2026-11-30, 03-decisions 13-93. 이 자리의 조각은 폼 안에 그려지고, 고른 값을 `extra.<모듈 id>` 이름의 숨은 칸으로 폼에 싣는다) · `person.leave`(임직원 상세 퇴사 칸 위의 퇴사 정리 상자 — 2026-12-03, 03-decisions 13-161 · 리뷰 R-68. `lifecycle`(회수할 자산) · `cost`(해제할 계정 — 줄마다 그 플랜의 월 비용을 붙이려고 금액을 가진 층 2 가 그린다. 줄 · 해제 판정과 단추는 `account.reads` · `account.ui` 그대로, 2026-12-07 03-decisions 13-179 · 리뷰 R-94) · `account`(맡은 것 · 상자 아래 한 줄)가 그리고, 모두 비면 `Panels` 의 `empty` 한 줄) · `top.actions`(머리 오른쪽 위, 알림 종 버튼과 프로필 사이 — 2026-12-01, 리뷰 R-46. `feedback` 의 "의견 보내기" 단추와 창. 레이아웃이 그려 머리(`core/ui/top-bar.tsx`, 클라이언트)에 넘긴다 — 머리는 모듈을 import 하지 않는다). 자리를 늘릴 때 core 의 목록에 먼저 적는다. 조각은 서버 컴포넌트이고, 자기 모듈의 service 만 부른다.
 
 **조각을 탭으로**(2026-11-28, 03-decisions 13-22 — 임직원 상세 "보유 자산 n · 계정 · 라이선스 n", 정본 Ex06). 한 자리의 조각들을 탭으로 나눠 보일 때 조각 등록에 `tab` 을 적는다. 아래 층 화면은 탭 이름도 건수도 모르고 core 의 `PanelTabs` 만 부른다 — 층 규칙(절대 규칙 3)이 그대로다.
 
@@ -129,7 +129,7 @@ modules/*/slot.ts  →  modules/index.ts  →  core/slots.ts  →  사이드바 
 | CIA 점수 기준 문구 (7-7) | `directory` (층 0) — 값은 core 의 `app_setting.ciaCriteria`, 쓰기는 core 설정 저장소와 `change_log` 를 한 트랜잭션으로 | — | 보안 등급을 가진 모듈. 설정 표가 core 다(구매가를 `cost` 가 core 자산 저장소로 쓰는 것과 같다) |
 | IP 제한 대상 (7-8) | core (`ip_restricted_user`) · 화면은 최고 관리자 설정 › 사용자별 권한 | — | `requireCtx()` 와 로그인 훅이 읽는다. 접근 통제 표를 core 에 둔 것과 같다 |
 | 하드웨어 관리 책임자 | core (`asset.managerId`) · 화면은 `lifecycle` (층 1) | — | 자산 표가 core 다 |
-| 대시보드 비용 카드 · 자산 상세의 구매 정보 · 조직의 월 비용 | `cost` (층 2) → `panels` | `account.reads` · `lifecycle.reads` · `directory.reads` · `classification.reads` | 계약과 월 환산을 가진 모듈 |
+| 대시보드 비용 카드 · 자산 상세의 구매 정보 · 조직의 월 비용 · 퇴사 정리 상자의 해제할 계정(줄마다 월 비용, 리뷰 R-94) | `cost` (층 2) → `panels` | `account.reads` · `lifecycle.reads` · `directory.reads` · `classification.reads` | 계약과 월 환산을 가진 모듈 |
 | 자산의 개별 구매가 (`asset.purchasePrice`, 2026-11-24) | `cost` (층 2) — 쓰기는 core 의 자산 저장소와 `asset_event` 를 한 트랜잭션으로 | — | 자산 표는 core 다. 구매가는 돈이라 `cost` 권한으로 쓰고, 계약 연동과 개별 값 가운데 무엇을 쓸지도 `cost` 가 정한다 |
 | 대시보드의 오늘 할 일 카드 | 그 일을 가진 모듈 → `panels` | — | 분실은 `loss`, 실사는 `inventory-audit`, 만료는 `expiry` |
 | 대시보드의 카드 줄 (2026-12-01, 03-decisions 13-102 · 리뷰 R-49) | 하드웨어 자산은 `lifecycle` (층 1), 소프트웨어 월 환산 · 연 비용 · 90일 안 계약 갱신은 `cost` (층 2) → `panels`(`dashboard.cards`) | `classification.reads`(대분류 이름) | 그 숫자를 가진 모듈. 한 조각이 카드 여럿을 그리면 카드 줄의 조각 상자는 칸을 만들지 않는다(`display: contents`) — 카드가 한 줄에 넷으로 선다 |
@@ -149,7 +149,7 @@ modules/*/slot.ts  →  modules/index.ts  →  core/slots.ts  →  사이드바 
                                               ← expiry.slot.panels (층 3)
 임직원 상세 (directory, 층 0)
   └ PanelTabs('person.detail') ← lifecycle(tab assets) · account(tab licenses) — 고른 탭의 조각만 그림
-  └ Panels('person.leave') ← lifecycle(10) · account(20)
+  └ Panels('person.leave') ← lifecycle(10) · cost(15, 해제할 계정 + 월 비용) · account(20, 맡은 것)
 분류 관리 (classification, 층 0)
   └ panelsOf('class.detail') ← lifecycle — 이 분류의 자산 최근 10건 + 자산 목록에서 보기
 ```

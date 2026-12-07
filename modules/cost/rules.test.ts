@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 // 아래 "대시보드 비용" 묶음은 03-flows 13 · 05-questions U7-1 ~ U7-5 · 단계 U-7 완료 조건을 본다.
 import {
-  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, coveredAt, coversMonth, foreignAt, lastDayOf, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
+  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, coveredAt, coversMonth, foreignAt, lastDayOf, leaveAccountCosts, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
 } from './rules'
 import { ko } from './locales/ko'
 import { showDate } from '@/core/ui/date'
@@ -952,5 +952,27 @@ describe('갱신 사슬 · 연도별 비용(R-72)', () => {
     // 앞 줄이 없거나 앞 줄 금액이 0 이면 "—"
     expect(yearChange(null, { cycle: 'ANNUAL', krw: 2_400_000n })).toBeNull()
     expect(yearChange({ cycle: 'ANNUAL', krw: 0n }, { cycle: 'ANNUAL', krw: 2_400_000n })).toBeNull()
+  })
+})
+
+describe('leaveAccountCosts — 퇴사 정리 상자 해제할 계정의 줄 금액 · 합계(03-decisions 13-179, 리뷰 R-94)', () => {
+  const seat = new Map<string, bigint | null>([['pro', 12000n], ['team', 30000n], ['free', 0n], ['usd-no-fx', null]])
+  const row = (id: string, planId: string | null) => ({ id, planId })
+
+  it('줄마다 그 플랜의 1석 월 단가, 합계는 금액이 붙은 줄의 합', () => {
+    const got = leaveAccountCosts([row('a', 'pro'), row('b', 'team'), row('c', 'pro')], seat)
+    expect(got.rows.map((r) => r.monthlyKrw)).toEqual(['12000', '30000', '12000'])
+    expect(got.totalKrw).toBe('54000')
+  })
+
+  it('무료(0) · 단가 없음(지도에 없음) · 플랜 없음 · 환율 없음은 금액 없이 줄만, 합계에서 뺀다', () => {
+    const got = leaveAccountCosts([row('a', 'pro'), row('b', 'free'), row('c', 'no-price'), row('d', null), row('e', 'usd-no-fx')], seat)
+    expect(got.rows.map((r) => [r.id, r.monthlyKrw])).toEqual([['a', '12000'], ['b', null], ['c', null], ['d', null], ['e', null]])
+    expect(got.totalKrw).toBe('12000')
+  })
+
+  it('금액이 붙은 줄이 하나도 없으면 합계도 없다 — "매월 ₩0" 을 보이지 않는다', () => {
+    expect(leaveAccountCosts([row('a', 'free'), row('b', null)], seat).totalKrw).toBeNull()
+    expect(leaveAccountCosts([], seat)).toEqual({ rows: [], totalKrw: null })
   })
 })

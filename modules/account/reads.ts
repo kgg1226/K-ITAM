@@ -4,12 +4,12 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
 export type {
-  AccountDto, AccountExportRowDto, AccountPickDto, AccountStatus, AssignChoicesDto, JobRolePickDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PlanDto,
+  AccountDto, AccountExportRowDto, AccountPickDto, AccountStatus, AssignChoicesDto, JobRolePickDto, LeaveAccountsDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PlanDto,
   ReclaimRowDto, RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareAccountPageDto, SoftwareDto, SoftwareManagerDto, SoftwareType,
 } from './dto'
 
 import {
-  countAccountsForExport, countReclaimPending, countSoftwareForExport, getAssignChoices, getRequestBox, getSoftware, listAccounts, listAccountsForExport, listManagedShared, listManagedSoftware, listManagerCandidates,
+  countAccountsForExport, countReclaimPending, countSoftwareForExport, getAssignChoices, getLeaveAccounts, getRequestBox, getSoftware, listAccounts, listAccountsForExport, listManagedShared, listManagedSoftware, listManagerCandidates,
   listPlanBriefs, listPlanCostBasis, listReclaimPending, listRecentSeatChanges, listSeatFacts, listSeatHolders, listSoftware, listSoftwareAccountPage, listSoftwareNames,
 } from './service'
 import { canSeeField } from '@/core/domain/auth/policy'
@@ -89,6 +89,12 @@ export { listSeatFacts }
  * 기간 안의 달별 좌석 · 단가(`plan_seat_month`). 원화는 없다 — `cost` 가 그 달 1일 기준 환율로 바꾼다.
  */
 export { listPlanCostBasis }
+
+/**
+ * 퇴사 정리 상자의 해제할 계정 · 맡은 것(03-decisions 13-161 · 13-179, 리뷰 R-68 · R-94). "해제할 계정" 묶음은 줄마다 그 플랜의 월 비용을 붙여
+ * `cost`(층 2)의 조각이 그린다 — account 가 cost 를 부르면 층이 거꾸로다(절대 규칙 3). 판정은 이 모듈의 것 그대로다
+ */
+export { getLeaveAccounts }
 export type { PlanCostBasisDto, PlanMonthBasisDto } from './dto'
 
 /**

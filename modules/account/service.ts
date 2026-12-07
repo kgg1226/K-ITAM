@@ -2481,7 +2481,7 @@ export async function getLeaveAccounts(ctx: Ctx, personId: string): Promise<Leav
   if (accounts.length === 0 && handovers.length === 0) return null
   return {
     accounts: accounts.map((a) => ({
-      id: a.id, version: a.version, softwareId: a.softwareId, softwareName: a.software.name,
+      id: a.id, version: a.version, softwareId: a.softwareId, softwareName: a.software.name, planId: a.planId,
       ...(seePlan ? { planName: shownPlanName(a.plan) } : {}),
       suspended: a.status === 'SUSPENDED',
       canRelease: canManageAccountOf(ctx, a.software),
