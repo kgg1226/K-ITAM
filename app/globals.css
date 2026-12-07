@@ -2206,6 +2206,17 @@ main.login, .pw {
 .audit__bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin: 0 0 8px; }
 .audit__progress { margin-left: 10px; font-size: 12.5px; color: var(--tx2); }
 .audit__controls, .audit__check { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.audit__by-no { margin: 8px 0 4px; max-width: 28rem; }
+.audit__by-no label { display: block; font-size: 11.5px; color: var(--tx2); margin-bottom: 4px; }
+.audit__by-no-row { display: flex; gap: 6px; }
+.audit__by-no input {
+  flex: 1; min-width: 0; height: 36px; border: 1px solid var(--bd2); border-radius: var(--r);
+  background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 14px;
+}
+.audit__by-no input:focus { border-color: var(--a400); outline: 2px solid var(--a200); }
+.audit__by-no-result { margin: 6px 0 0; font-size: 12.5px; color: var(--tx2); overflow-wrap: anywhere; }
+.audit__by-no-result--checked { color: var(--green); }
+.audit__by-no-result--not_target, .audit__by-no-result--error { color: var(--red); }
 .audit__filter { display: flex; gap: 6px; margin: 8px 0 10px; }
 .audit__filter a {
   font-size: 12.5px; padding: 3px 10px; border: 1px solid var(--bd2); border-radius: 14px;

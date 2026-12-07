@@ -3,11 +3,11 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { prisma } from '@/core/infra/db'
 import { cleanDb } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { Conflict, NotFound } from '@/core/domain/errors'
+import { Conflict, Forbidden, NotFound } from '@/core/domain/errors'
 import { registerAsset, runAction } from '@/modules/lifecycle/service'
 import { confirmLoss, listIncidents, reportLoss } from '@/modules/loss/service'
 import {
-  checkAuditItem, closeAuditRound, createAuditRound, findOpenAuditRound, listAuditRounds, runAuditEscalation,
+  checkAuditByAssetNo, checkAuditItem, closeAuditRound, createAuditRound, findOpenAuditRound, listAuditRounds, runAuditEscalation,
 } from '../service'
 import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
@@ -188,5 +188,109 @@ describe('유예 만료 → 조사 대상 (매일 03:00)', () => {
     await confirmLoss(admin, { assetId: a.id, reason: '찾지 못함', version: awaiting[0]!.version })
     const asset = await assetOf(a.id)
     expect([asset.incidentStatus, asset.auditUnchecked]).toEqual(['LOST', false])
+  })
+})
+
+describe('자산번호로 확인 (03-flows 9, 13-180)', () => {
+  const byNo = (assetNo: string, ctx: Ctx = admin) => checkAuditByAssetNo(ctx, { assetNo })
+  const pcn = async (name?: string) => assetOf((await pc(name)).id)
+  const checks = (id: string) => prisma.assetEvent.count({ where: { assetId: id, type: 'AUDIT_CHECK' } })
+
+  it('번호를 치면 줄 끝 "확인" 과 같이 확인된다 — 항목 확인함 · AUDIT_CHECK 하나', async () => {
+    const a = await pcn('노트북 하나')
+    await createAuditRound(admin, { name: 'r' })
+    const r = await byNo(a.assetNo)
+    expect(r).toMatchObject({ result: 'CHECKED', assetNo: a.assetNo, name: '노트북 하나' })
+    expect(r.result === 'CHECKED' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(r.checkedAt)).toBe(true)
+    expect((await itemOf(a.id)).status).toBe('CHECKED')
+    expect(await checks(a.id)).toBe(1)
+  })
+
+  it('대소문자를 가리지 않고 앞뒤 공백을 뗀다', async () => {
+    const a = await pcn()
+    const b = await pcn()
+    await createAuditRound(admin, { name: 'r' })
+    expect((await byNo(a.assetNo.toLowerCase())).result).toBe('CHECKED')
+    expect((await byNo(`  ${b.assetNo}\t `)).result).toBe('CHECKED')
+    expect((await itemOf(b.id)).status).toBe('CHECKED')
+  })
+
+  it('이미 확인했으면 "이미 확인함" — 이력을 다시 남기지 않는다', async () => {
+    const a = await pcn('둘째')
+    await createAuditRound(admin, { name: 'r' })
+    await checkAuditItem(admin, { itemId: (await itemOf(a.id)).id })
+    expect(await byNo(a.assetNo)).toEqual({ result: 'ALREADY', assetNo: a.assetNo, name: '둘째' })
+    expect(await checks(a.id)).toBe(1)
+  })
+
+  it('없는 번호 · 폐기 · 회차 뒤 등록은 한 가지 답 — 자산번호 · 이름을 싣지 않는다', async () => {
+    await pcn()
+    const gone = await pcn('폐기')
+    await disposeAsset({ ...admin, role: 'SUPERADMIN' }, gone.id) // 폐기된 자산은 회차를 열 때 대상에 들지 않는다
+    await createAuditRound(admin, { name: 'r' })
+    const late = await pcn('회차 뒤')
+    expect(await byNo('NOPE-0000')).toEqual({ result: 'NOT_TARGET' })
+    expect(await byNo(gone.assetNo)).toEqual({ result: 'NOT_TARGET' })
+    expect(await byNo(late.assetNo)).toEqual({ result: 'NOT_TARGET' })
+    expect(await checks(late.id)).toBe(0)
+  })
+
+  it('지난 회차의 유예 중(MISSING) 항목도 확인된다 — 새 회차의 항목과 함께', async () => {
+    const a = await pcn()
+    await createAuditRound(admin, { name: '첫째' })
+    const first = (await findOpenAuditRound(admin))!
+    await closeAuditRound(admin, { roundId: first.id, version: first.version })
+    expect((await assetOf(a.id)).auditUnchecked).toBe(true)
+    await createAuditRound(admin, { name: '둘째' })
+
+    expect((await byNo(a.assetNo)).result).toBe('CHECKED')
+    const rows = await prisma.auditItem.findMany({ where: { assetId: a.id } })
+    expect(rows.map((r) => r.status)).toEqual(['CHECKED', 'CHECKED'])
+    expect((await assetOf(a.id)).auditUnchecked).toBe(false)
+    expect((await byNo(a.assetNo)).result).toBe('ALREADY')
+  })
+
+  it('조사 대상 항목은 그대로 두고 새 회차의 아직 항목만 확인한다', async () => {
+    const a = await pcn()
+    await createAuditRound(admin, { name: '첫째' })
+    const first = (await findOpenAuditRound(admin))!
+    await closeAuditRound(admin, { roundId: first.id, version: first.version })
+    await runAuditEscalation(new Date(Date.now() + 40 * 86_400_000))
+    await createAuditRound(admin, { name: '둘째' })
+    // 둘째 회차에는 a 가 아직(PENDING)으로 들어 있다 — 그것이 확인되고 조사 대상 항목은 그대로다
+    expect((await byNo(a.assetNo)).result).toBe('CHECKED')
+    expect((await prisma.auditItem.findMany({ where: { assetId: a.id } })).map((r) => r.status).sort()).toEqual(['CHECKED', 'ESCALATED'])
+    expect(await checks(a.id)).toBe(1)
+  })
+
+  it('조사 대상 항목 하나뿐이고 열린 회차에 없으면 대상 아님 — 이력을 남기지 않는다', async () => {
+    const a = await pcn()
+    await pc('둘째 회차 대상')
+    await createAuditRound(admin, { name: '첫째' })
+    const first = (await findOpenAuditRound(admin))!
+    await closeAuditRound(admin, { roundId: first.id, version: first.version })
+    await runAuditEscalation(new Date(Date.now() + 40 * 86_400_000))
+    // 회차 대상은 폐기되지 않은 자산이다(listAuditTargetIds) — 조사 대상으로 넘어간 자산도 대상에 드므로, 폐기해 둘째 회차 밖에 둔다
+    await disposeAsset({ ...admin, role: 'SUPERADMIN' }, a.id)
+    await createAuditRound(admin, { name: '둘째' })
+    expect((await prisma.auditItem.findMany({ where: { assetId: a.id } })).map((r) => r.status)).toEqual(['ESCALATED'])
+
+    expect(await byNo(a.assetNo)).toEqual({ result: 'NOT_TARGET' })
+    expect(await checks(a.id)).toBe(0)
+    expect((await prisma.auditItem.findMany({ where: { assetId: a.id } })).map((r) => r.status)).toEqual(['ESCALATED'])
+  })
+
+  it('열린 회차가 없으면 받지 않는다(화면도 칸을 그리지 않는다)', async () => {
+    const a = await pcn()
+    await expect(byNo(a.assetNo)).rejects.toThrow(Conflict)
+  })
+
+  it('일반 사용자에게는 404, 조회만 가진 사람에게는 403 — 번호를 떠볼 수 없다', async () => {
+    const a = await pcn()
+    await createAuditRound(admin, { name: 'r' })
+    await expect(byNo(a.assetNo, user)).rejects.toThrow(NotFound)
+    await expect(byNo(a.assetNo, asCtx('u-viewer', { asset: 1 }))).rejects.toThrow(Forbidden)
+    await expect(byNo('NOPE-0000', asCtx('u-viewer', { asset: 1 }))).rejects.toThrow(Forbidden)
+    expect(await checks(a.id)).toBe(0)
   })
 })

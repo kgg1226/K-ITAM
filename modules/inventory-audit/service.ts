@@ -7,6 +7,7 @@
 // (03-service "이력을 따로 남기지 않는 자리"). 회차를 열고 닫는 일은 남긴다.
 
 import { prisma } from '@/core/infra/db'
+import type { AuditItemStatus, Prisma } from '@prisma/client'
 import { reposIn } from '@/core/infra/prisma/asset-repo'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadAudit, canRunAudit } from '@/core/domain/auth/policy'
@@ -15,9 +16,9 @@ import { kstStamp, kstToday, daysBetween, kstDayOf } from '@/core/domain/day'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { escalateAuditMiss, recordAuditCheck, recordAuditMiss } from '@/core/app/asset/audit'
 import { notify } from '@/core/app/notify'
-import { listAssetBriefs, listAuditTargetIds } from '@/modules/lifecycle/reads'
+import { findAssetIdByNo, listAssetBriefs, listAuditTargetIds } from '@/modules/lifecycle/reads'
 import { sameNameSubs } from '@/modules/directory/reads'
-import type { AuditExportBriefDto, AuditExportDto, AuditItemDto, AuditRoundDto, AuditRoundSummaryDto, AuditStatus } from './dto'
+import type { AuditCheckByNoDto, AuditExportBriefDto, AuditExportDto, AuditItemDto, AuditRoundDto, AuditRoundSummaryDto, AuditStatus } from './dto'
 import { graceUntilOf } from './rules'
 
 /** 실사 회차 · 결과는 `asset` 조회(05-questions U3-9). 권한이 없으면 404 — 화면이 있다는 것도 드러내지 않는다(07-permissions). */
@@ -138,23 +139,68 @@ export async function createAuditRound(ctx: Ctx, input: { name: string }): Promi
   })
 }
 
+type ItemRow = { id: string; assetId: string; status: AuditItemStatus; round: { status: string } }
+
+/** 확인할 수 있는 항목인가 — 열린 회차의 아직(PENDING), 또는 회차와 무관하게 유예 중(MISSING). */
+const checkable = (item: ItemRow) => (item.round.status === 'OPEN' && item.status === 'PENDING') || item.status === 'MISSING'
+
+/**
+ * 항목 하나를 확인함으로 바꾸고 자산에 `AUDIT_CHECK` 를 남긴다. 줄 끝 "확인" 과 "자산번호로 확인" 이 함께 쓰는 한 길이다
+ * (13-180 "같은 함수 · 같은 이력") — 트랜잭션은 부르는 service 함수가 연다.
+ */
+async function checkItemIn(tx: Prisma.TransactionClient, ctx: Ctx, item: ItemRow, at: Date): Promise<void> {
+  const r = await tx.auditItem.updateMany({
+    where: { id: item.id, status: item.status },
+    data: { status: 'CHECKED', checkedBy: ctx.userId, checkedAt: at, graceUntil: null },
+  })
+  if (r.count === 0) throw new Conflict('그 사이 항목이 바뀌었습니다. 화면을 새로 고치십시오.')
+  await recordAuditCheck(reposIn(tx), { assetId: item.assetId, actorId: ctx.userId })
+}
+
 /** 확인. 열린 회차의 미확인 항목, 그리고 닫힌 회차의 유예 중(MISSING) 항목을 확인할 수 있다. */
 export async function checkAuditItem(ctx: Ctx, input: { itemId: string }): Promise<void> {
   requireAudit(ctx)
   await prisma.$transaction(async (tx) => {
     const item = await tx.auditItem.findUnique({ where: { id: input.itemId }, include: { round: true } })
     if (!item) throw new NotFound()
-    const open = item.round.status === 'OPEN' && item.status === 'PENDING'
-    const inGrace = item.status === 'MISSING'
-    if (!open && !inGrace) {
+    if (!checkable(item)) {
       throw new Conflict(item.status === 'CHECKED' ? '이미 확인한 자산입니다.' : '조사 대상으로 넘어간 자산은 분실 처리 화면에서 판정합니다.')
     }
-    const r = await tx.auditItem.updateMany({
-      where: { id: item.id, status: item.status },
-      data: { status: 'CHECKED', checkedBy: ctx.userId, checkedAt: new Date(), graceUntil: null },
+    await checkItemIn(tx, ctx, item, new Date())
+  })
+}
+
+/**
+ * 자산번호로 확인(03-flows 9 "자산번호로 확인", 13-180). 열린 회차가 있을 때만 받는다 — 화면도 그때만 칸을 그린다.
+ *
+ * - 그 자산의 확인할 수 있는 항목(열린 회차의 아직 · 유예 중)을 **모두** 위 `checkItemIn` 으로 확인한다. 새 회차를 연 뒤에도 지난
+ *   회차의 유예 중 항목이 남아 있을 수 있는데, 자산 앞에 선 사람이 한 번 친 번호로 둘 다 확인된다(항목마다 `AUDIT_CHECK` 하나).
+ * - 확인할 것이 없고 열린 회차에서 이미 확인했으면 "이미 확인함" — 이력을 다시 남기지 않는다.
+ * - 그 밖(없는 번호 · 폐기 · 회차 뒤 등록 · 조사 대상으로 넘어간 것)은 한 가지 답 "대상 아님" — 번호가 있는지 떠보는 길이 되지 않게
+ *   자산번호 · 이름을 돌려주지 않는다.
+ */
+export async function checkAuditByAssetNo(ctx: Ctx, input: { assetNo: string }): Promise<AuditCheckByNoDto> {
+  requireAudit(ctx)
+  const assetId = await findAssetIdByNo(ctx, input.assetNo)
+  const brief = assetId ? (await listAssetBriefs(ctx, [assetId])).get(assetId) : undefined
+  return prisma.$transaction(async (tx) => {
+    if (!(await tx.auditRound.findFirst({ where: { status: 'OPEN' }, select: { id: true } }))) {
+      throw new Conflict('열린 실사 회차가 없습니다. 회차를 연 뒤 확인하십시오.')
+    }
+    if (!assetId) return { result: 'NOT_TARGET' as const }
+    const items = await tx.auditItem.findMany({
+      where: { assetId, OR: [{ round: { status: 'OPEN' } }, { status: 'MISSING' }] },
+      include: { round: true },
     })
-    if (r.count === 0) throw new Conflict('그 사이 항목이 바뀌었습니다. 화면을 새로 고치십시오.')
-    await recordAuditCheck(reposIn(tx), { assetId: item.assetId, actorId: ctx.userId })
+    const todo = items.filter(checkable)
+    const doneInOpen = items.some((i) => i.round.status === 'OPEN' && i.status === 'CHECKED')
+    if (todo.length === 0 && !doneInOpen) return { result: 'NOT_TARGET' as const }
+
+    const shown = { assetNo: brief?.assetNo ?? input.assetNo.trim(), name: brief?.name ?? '' }
+    if (todo.length === 0) return { result: 'ALREADY' as const, ...shown }
+    const at = new Date()
+    for (const item of todo) await checkItemIn(tx, ctx, item, at)
+    return { result: 'CHECKED' as const, ...shown, checkedAt: kstStamp(at) }
   })
 }
 

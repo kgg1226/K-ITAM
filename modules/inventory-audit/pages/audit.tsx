@@ -11,7 +11,7 @@ import { PersonSub } from '@/core/ui/person-sub'
 import { findOpenAuditRound, listAuditRounds } from '../service'
 import { ko } from '../locales/ko'
 import { assetHref, personHref } from '@/core/ui/links'
-import { AuditControls, CheckButton, OpenRoundForm } from './audit-actions'
+import { AuditControls, AuditNoForm, CheckButton, OpenRoundForm } from './audit-actions'
 
 /**
  * 실사(03-flows 9). 열린 회차가 있으면 대상 목록과 확인, 없으면 "회차 열기".
@@ -55,6 +55,8 @@ export default async function AuditPage(props: {
               {ko.auditShared} — <Link href={`/${locale}${shared.href}`}>{ko.auditSharedLink}</Link>
             </p>
           )}
+          {/* 자산 앞에 서서 번호로 확인한다(03-flows 9 "자산번호로 확인", 13-180) — 표와 줄 끝 "확인" 은 그대로 */}
+          {run && <AuditNoForm />}
           {open.pending === 0 && <p className="field-done">{ko.auditDone}</p>}
           <nav className="audit__filter">
             <Link href={`/${locale}/audit`} aria-current={!onlyPending ? 'page' : undefined}>{ko.filterAll}</Link>
