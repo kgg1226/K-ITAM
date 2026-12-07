@@ -1301,3 +1301,60 @@ export function leaveAccountCosts<T extends { planId: string | null; seatCounted
   })
   return { rows: out, totalKrw: priced === 0 ? null : total.toString() }
 }
+
+// ── 재무 상세 — 갱신 예정 · 미사용 좌석 · 팀별 1인당 (03-flows 13 "재무 개요와 상세", 03-decisions 13-185 · 13-182, 리뷰 R-100) ─────────
+
+/** 기간 고르기 값 — 주소의 값이 이 가운데 없으면 첫 값(기본) */
+export function pickOne<T extends string | number>(raw: unknown, allowed: readonly T[]): T {
+  const v = Array.isArray(raw) ? raw[0] : raw
+  return allowed.find((a) => String(a) === v) ?? allowed[0]!
+}
+
+/** `from` ~ `to`('YYYY-MM') 의 달 차례 */
+export function periodsBetween(from: string, to: string): string[] {
+  const out: string[] = []
+  for (let p = from; p <= to; p = addMonths(p, 1)) out.push(p)
+  return out
+}
+
+/**
+ * 갱신 예정의 달마다 금액 · 누계(screens "재무 상세" 갱신 예정 — 누계 꺾은선, 점 위 그달 갱신 소프트웨어 이름). `months` 는 이번 달부터
+ * 기간 끝 달까지. 이름은 그달 금액 큰 순, 같으면 이름 순.
+ */
+export function renewalMonths(
+  rows: readonly { on: string; name: string; krw: bigint }[], months: readonly string[],
+): { period: string; krw: bigint; cumulative: bigint; names: string[] }[] {
+  let run = 0n
+  return months.map((period) => {
+    const inMonth = rows.filter((r) => r.on.slice(0, 7) === period)
+    const krw = inMonth.reduce((s, r) => s + r.krw, 0n)
+    run += krw
+    const names = [...new Set(byAmountDesc(inMonth.map((r) => ({ label: r.name, amount: r.krw }))).map((r) => r.label))]
+    return { period, krw, cumulative: run, names }
+  })
+}
+
+/**
+ * 미사용 좌석이 "이어진 달"(03-flows 13 표) — 미사용이 0 보다 큰 달이 이번 달까지 끊기지 않고 이어진 수. `idleOf` 가 그달의 미사용 좌석
+ * (기록이 없으면 null — 끊긴 것으로 본다). 이번 달이 0 이면 0.
+ */
+export function idleStreak(idleOf: (period: string) => number | null, thisMonth: string, limit = 600): number {
+  let n = 0
+  for (let p = thisMonth; n < limit; p = addMonths(p, -1)) {
+    const v = idleOf(p)
+    if (v === null || v <= 0) break
+    n += 1
+  }
+  return n
+}
+
+/**
+ * 고른 기간 가운데 기록이 있는 달 수(03-flows 13 표 "기록이 고른 기간보다 짧으면 '기록 시작 후 n개월분'"). `firstRecord` 는 가장 이른
+ * `plan_seat_month` 의 달(없으면 이번 달 — 지금 값만 있다). 기간보다 짧으면 그 달 수, 아니면 null.
+ */
+export function recordedMonths(firstRecord: string | null, months: readonly string[]): number | null {
+  const thisMonth = months[months.length - 1]!
+  const start = firstRecord === null || firstRecord > thisMonth ? thisMonth : firstRecord
+  const n = months.filter((m) => m >= start).length
+  return n < months.length ? n : null
+}

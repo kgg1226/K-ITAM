@@ -917,6 +917,9 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .cost-card__sub.is-down { color: var(--green); }
 .cost-card__split { display: grid; grid-template-columns: 200px 1fr; gap: 24px; align-items: center; }
 .cost-card__note, .cost-card__empty { margin: 14px 0 0; font-size: 12px; color: var(--tx3); }
+.cost-card__go { margin: 0 0 10px; font-size: 12.5px; text-align: right; }
+.cost-card__go a { color: var(--a700); text-decoration: none; }
+.cost-card__go a:hover, .cost-card__go a:focus-visible { text-decoration: underline; }
 /* 이번 달에 셀 비용 표(03-decisions 13-105, 기준 그림 U3 ③) — 좁은 화면에서는 이 칸 안에서만 가로로 민다(초점 · 이름, Modern Web Guidance) */
 .month-share { margin: 20px 0 0; padding: 16px 0 0; border-top: 1px solid var(--bd); }
 .month-share__title { margin: 0 0 10px; font-size: 14px; font-weight: 650; color: var(--tx); }
@@ -967,6 +970,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
    줄 넷은 표다 — 좁은 폭(이 구획의 폭)에서는 줄마다 카드로 쌓고 칸 이름을 앞에 붙인다(Modern Web Guidance responsive-table, @container) */
 .fin { border: 1px solid var(--bd); border-radius: 10px; padding: 20px; background: var(--bg); container-type: inline-size; container-name: fin; }
 .fin__title { margin: 0 0 14px; font-size: 16px; font-weight: 650; color: var(--tx); }
+.fin__top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.fin__hint { margin: 0 0 14px; font-size: 12.5px; color: var(--tx3); }
 .fin__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; font-size: 13px; color: var(--tx2); }
 .fin__head b { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--tx); }
 .fin__sub { margin: 0; font-size: 14px; font-weight: 650; color: var(--tx); }
@@ -1068,6 +1073,21 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .fin-page__box-sub { font-weight: 400; color: var(--tx2); font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .fin-page__box p { margin: 0; font-size: 12.5px; color: var(--tx2); line-height: 1.6; }
 .fin-page__note, .fin-page__empty { font-size: 12.5px; color: var(--tx3); margin: 0 0 12px; }
+/* 재무 상세의 꺾은선 · 막대 색(리뷰 R-100) — 범주색 여섯, 선 이름은 범례 글(색만으로 가르지 않는다) */
+.fin-line__legend { justify-content: flex-end; margin: 0 0 4px; }
+.fin-line__tone--1 { --fin-tone: var(--c1); } .fin-line__tone--2 { --fin-tone: var(--c2); } .fin-line__tone--3 { --fin-tone: var(--c3); }
+.fin-line__tone--4 { --fin-tone: var(--c4); } .fin-line__tone--5 { --fin-tone: var(--c5); } .fin-line__tone--6 { --fin-tone: var(--c6); }
+.fin__swatch[class*="fin-line__tone--"] { background: var(--fin-tone); }
+.fin-line__line { stroke: var(--fin-tone, var(--a700)); }
+.fin-line__dot { stroke: var(--fin-tone, var(--a700)); }
+.fin-line__dot.fin__dot--now { fill: var(--fin-tone, var(--a700)); }
+g[class*="fin-line__tone--"] .fin__area { fill: color-mix(in srgb, var(--fin-tone) 10%, transparent); }
+.fin-line__fill--1 { background: var(--c1); } .fin-line__fill--2 { background: var(--c2); } .fin-line__fill--3 { background: var(--c3); }
+.fin-line__fill--4 { background: var(--c4); } .fin-line__fill--5 { background: var(--c5); } .fin-line__fill--6 { background: var(--c6); }
+.fin-page__seg--used { background: var(--a700); }
+.fin-page__seg--idle { background: var(--amber); }
+.fin-page__sum > * { font-weight: 650; }
+.fin-page__note-box { margin: 0 0 12px; font-size: 12.5px; color: var(--tx2); line-height: 1.6; }
 @container finpage (width < 44rem) {
   .fin-page__bars { display: block; }
   .fin-page__bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; margin: 0 0 12px; }
