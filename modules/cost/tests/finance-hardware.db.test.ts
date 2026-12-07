@@ -32,7 +32,7 @@ async function asset(name: string, classId: string, o: { price?: bigint; on?: st
 /**
  * 대분류 둘(노트북 4년 · 모니터 — 연수는 말단 "사무용" 6년) · 자산:
  * - 노트북 › 개발용: 4,800,000(2025/12/10) · 1,000,001(2026/01/31) · 계약 연동 2,400,000(시작 2026/05/01, 대수 1) · 폐기(2026/08 손실)
- * - 노트북 › 개발용: 구매가 없음(셈에서 빠짐) · 내용연수 만료 2027/03/01 → 내년 교체(평균가)
+ * - 노트북 › 개발용: 구매가 없음(계산 제외) · 내용연수 만료 2027/03/01 → 내년 교체(평균가)
  * - 모니터 › 사무용: 600,000(2024/11/15, 자산 eolUntil 2026/11/15 이 분류 6년을 이김 — 다 상각, 올해 교체) · 교체 안 함
  */
 async function world() {
@@ -62,7 +62,7 @@ async function world() {
 }
 
 describe('상세 — 취득가 = 감가액 + 잔존가(분류마다), 개요 줄 = 상세 합계', () => {
-  it('대분류마다 한 줄 · 분류 내용연수 · 셈에서 빠짐 · 처분 손실 · 교체 예상가', async () => {
+  it('대분류마다 한 줄 · 분류 내용연수 · 계산 제외 · 처분 손실 · 교체 예상가', async () => {
     const { nb, mon } = await world()
     const d = await getHardwareFinance(admin, null, DAY)
     expect(d.categories.map((c) => c.name)).toEqual(['노트북', '모니터'])

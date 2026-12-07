@@ -39,7 +39,7 @@ test('내용연수 칸 · 교체 안 함 · 하드웨어 상세 — 취득가 = 
   await expect(page.locator('#class-edit-life-help')).toHaveText('비우면 상위 분류를 따름 · 4년')
   if (process.env.SHOT_DIR) await page.locator('.class-edit').screenshot({ path: `${process.env.SHOT_DIR}/r99-class-life.png` })
 
-  // 자산 셋 — 구매가 · 취득일이 있는 둘(하나는 내용연수 만료가 올해) · 구매가 없는 하나(셈에서 빠짐)
+  // 자산 셋 — 구매가 · 취득일이 있는 둘(하나는 내용연수 만료가 올해) · 구매가 없는 하나(계산 제외)
   const thisYearEnd = `${kstDay().slice(0, 4)}-12-31`
   const made: string[] = []
   for (const [name, eolUntil] of [[`E2E 노트북 가 ${tag}`, null], [`E2E 노트북 나 ${tag}`, thisYearEnd], [`E2E 노트북 다 ${tag}`, null]] as const) {
@@ -78,7 +78,7 @@ test('내용연수 칸 · 교체 안 함 · 하드웨어 상세 — 취득가 = 
   expect(won(cells[3]!)).toBeGreaterThan(0n)
   // 교체 안 함으로 표시한 자산은 올해 교체 예상가에서 빠진다
   expect(cells[5]).toBe('₩0')
-  await expect(page.locator('.fin-page__note').first()).toHaveText(/^셈에서 빠짐 1대/)
+  await expect(page.locator('.fin-page__note').first()).toHaveText(/^계산 제외 1대/)
   await expect(page.getByText('관리용 추정치입니다.', { exact: false })).toBeVisible()
   // 분류를 누르면 그 분류의 자산 목록
   await expect(row.getByRole('link', { name: `노트북 ${tag}` })).toHaveAttribute('href', new RegExp(`/ko/assets\\?classId=${leaf.id}`))

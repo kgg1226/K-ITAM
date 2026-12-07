@@ -1079,7 +1079,7 @@ describe('hardwareBook — 03-flows 13 "하드웨어 감가상각" 1 ~ 3', () =>
   const manual = (amount: bigint, day: string | null): HwPurchase => ({ source: 'MANUAL', amount, day })
   const life = (id: string | null) => (id === 'nb' ? 4 : null)
 
-  it('취득가 · 취득일 · 내용연수가 다 있어야 셈 재료가 생긴다 — 하나라도 없으면 셈에서 빠짐(임대 대상은 세지 않음)', () => {
+  it('취득가 · 취득일 · 내용연수가 다 있어야 셈 재료가 생긴다 — 하나라도 없으면 계산 제외(임대 대상은 세지 않음)', () => {
     const prices = new Map<string, HwPurchase>([['a', manual(4_800_000n, '2026-01-05')], ['b', manual(1_000n, null)], ['d', manual(1_000n, '2026-01-05')]])
     const book = hwBook([asset('a'), asset('b'), asset('c'), asset('d', { classId: 'etc' }), asset('e')], prices, new Set(['e']), life)
     expect(book.find((b) => b.id === 'a')!.dep).toEqual({ cost: 4_800_000n, acquiredOn: '2026-01-05', months: 48, endedOn: null })
@@ -1090,7 +1090,7 @@ describe('hardwareBook — 03-flows 13 "하드웨어 감가상각" 1 ~ 3', () =>
     expect(excluded.get('all')).toBe(3)
   })
 
-  it('셈에서 빠짐 펼침 줄 — 센 함수가 같이 만들고(줄 수 = 숫자), 줄마다 빠진 것(13-199 ②)', () => {
+  it('계산 제외 펼침 줄 — 센 함수가 같이 만들고(줄 수 = 숫자), 줄마다 빠진 것(13-199 ②)', () => {
     const prices = new Map<string, HwPurchase>([['a', manual(4_800_000n, '2026-01-05')], ['b', manual(1_000n, null)], ['d', manual(1_000n, '2026-01-05')]])
     const assets = [
       asset('a'), asset('b'), asset('c'), asset('d', { classId: 'etc' }), asset('e'),
@@ -1134,7 +1134,7 @@ describe('hardwareBook — 03-flows 13 "하드웨어 감가상각" 1 ~ 3', () =>
     expect(hwLoss(book, '2027')).toEqual({ krw: 1_800_000n, count: 1 })
     expect(hwLoss(book, '2026')).toEqual({ krw: 0n, count: 0 })
     expect(hwTotals(book, '2027-01', () => 'all').groups.get('all')!.count).toBe(1)
-    // 처분한 자산은 셈에서 빠짐에도 넣지 않는다
+    // 처분한 자산은 계산 제외에도 넣지 않는다
     expect(hwTotals(hwBook([asset('x', { disposedOn: '2027-01-20' })], new Map(), new Set(), life), '2027-01', () => 'all').excluded.size).toBe(0)
   })
 

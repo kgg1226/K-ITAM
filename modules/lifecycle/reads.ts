@@ -588,7 +588,7 @@ export type DepreciationAssetDto = {
   noReplace: boolean
   disposedOn: string | null
   lostOn: string | null
-  /** 자산 이름 — 하드웨어 상세 "셈에서 빠짐" 펼침 줄(03-decisions 13-199 ②) */
+  /** 자산 이름 — 하드웨어 상세 "계산 제외" 펼침 줄(03-decisions 13-199 ②) */
   name: string
 }
 
