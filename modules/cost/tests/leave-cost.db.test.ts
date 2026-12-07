@@ -30,13 +30,16 @@ async function plan(softwareId: string, name: string, unitPrice: string | null, 
   })).id
 }
 
-async function account(softwareId: string, planId: string | null, personId: string) {
+async function account(softwareId: string, planId: string | null, personId: string, consumesSeat = planId !== null) {
   return (await assignAccount(admin, {
-    softwareId, planId, personId, isAdmin: false, consumesSeat: planId !== null, isShared: false, sharedAccountResponsibleId: null, loginId: null,
+    softwareId, planId, personId, isAdmin: false, consumesSeat, isShared: false, sharedAccountResponsibleId: null, loginId: null,
   })).id
 }
 
-/** 떠나는 사람 하나와 계정 다섯 — 월 ₩12,000 · 연 ₩360,000(월 ₩30,000) · 무료(0) · 단가 없음 · 환율 없는 외화, 그리고 다른 사람의 같은 플랜 계정 */
+/**
+ * 떠나는 사람 하나와 계정 일곱 — 월 ₩12,000 · 연 ₩360,000(월 ₩30,000) · 무료(0) · 단가 없음 · 환율 없는 외화 · 비활성 유료 · 좌석을 쓰지 않는 유료,
+ * 그리고 다른 사람의 같은 플랜 계정
+ */
 async function world() {
   const leaver = await prisma.person.create({ data: { name: '정리 대상', email: 'r94-leaver@example.com' } })
   const other = await prisma.person.create({ data: { name: '남는 사람', email: 'r94-other@example.com' } })
@@ -52,6 +55,12 @@ async function world() {
   // 환율 고시가 하나도 없는 통화 — "환율 없음" 이라 금액을 셀 수 없다(13-125)
   const usd = await plan(foreign, 'Team', '10', 1, 'USD')
   for (const [s, p] of [[design, pro], [docs, yearly], [chat, free], [board, unpriced], [foreign, usd]] as const) await account(s, p, leaver.id)
+  // 셈에 들지 않는 유료 계정 둘(03-decisions 13-196) — 비활성(SUSPENDED) · 좌석을 쓰지 않음(consumesSeat 꺼짐). 둘 다 줄 금액이 없고 합계에서 빠진다
+  const paused = await sw('정지도구')
+  const viewer = await sw('뷰어도구')
+  const pausedId = await account(paused, await plan(paused, '월간', '20000'), leaver.id)
+  await prisma.softwareAccount.update({ where: { id: pausedId }, data: { status: 'SUSPENDED' } })
+  await account(viewer, await plan(viewer, '뷰어', '15000'), leaver.id, false)
   await account(design, pro, other.id)
   return { leaver }
 }
@@ -60,24 +69,31 @@ const amountViewer = withVisibility(asCtx('u-r94-amount', { software: 3, directo
 const noAmount = asCtx('u-r94-plain', { software: 3, directory: 3 })
 
 describe('퇴사 정리 상자 — 해제할 계정의 월 비용(리뷰 R-94)', () => {
-  it('줄마다 그 플랜의 1석 월 단가, 무료 · 단가 없음 · 환율 없음은 금액 없이 줄만, 합계는 금액이 붙은 줄의 합', async () => {
+  it('줄마다 그 플랜의 1석 월 단가, 무료 · 단가 없음 · 환율 없음 · 비활성 · 좌석 안 씀은 금액 없이 줄만, 합계는 금액이 붙은 줄의 합', async () => {
     const { leaver } = await world()
     for (const who of [admin, amountViewer]) {
       const d = (await getLeaveAccountCosts(who, leaver.id, TODAY))!
       const by = Object.fromEntries(d.accounts.map((a) => [a.softwareName, a.monthlyKrw]))
       // 다른 사람이 같은 플랜을 써도 1석 값이다(셀 좌석을 곱하지 않는다)
-      expect(by).toEqual({ 디자인도구: '12000', 문서도구: '30000', 메신저: undefined, 보드도구: undefined, 외화도구: undefined })
+      expect(by).toEqual({
+        디자인도구: '12000', 문서도구: '30000', 메신저: undefined, 보드도구: undefined, 외화도구: undefined, 정지도구: undefined, 뷰어도구: undefined,
+      })
       for (const a of d.accounts.filter((x) => x.monthlyKrw === undefined)) expect(a).not.toHaveProperty('monthlyKrw')
       expect(d.totalKrw).toBe('42000')
       // 플랜 열쇠는 화면으로 나가지 않는다
-      for (const a of d.accounts) expect(a).not.toHaveProperty('planId')
+      for (const a of d.accounts) {
+        expect(a).not.toHaveProperty('planId')
+        expect(a).not.toHaveProperty('seatCounted')
+      }
+      // 셈에 들지 않는 두 계정의 1석 값(20000 · 15000)은 어디에도 실리지 않는다
+      expect(JSON.stringify(d)).not.toMatch(/20000|15000/)
     }
   })
 
   it('`cost.amount` 를 볼 수 없는 사람 — 줄은 같고, 응답에 금액 칸(`monthlyKrw` · `totalKrw`) 자체가 없다', async () => {
     const { leaver } = await world()
     const d = (await getLeaveAccountCosts(noAmount, leaver.id, TODAY))!
-    expect(d.accounts.map((a) => a.softwareName).sort()).toEqual(['디자인도구', '메신저', '문서도구', '보드도구', '외화도구'])
+    expect(d.accounts.map((a) => a.softwareName).sort()).toEqual(['디자인도구', '메신저', '문서도구', '뷰어도구', '보드도구', '외화도구', '정지도구'].sort())
     for (const a of d.accounts) {
       expect(Object.keys(a).sort()).toEqual(['canRelease', 'id', 'planName', 'softwareId', 'softwareName', 'suspended', 'version'])
     }

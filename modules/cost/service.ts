@@ -1605,20 +1605,22 @@ export async function getSoftwarePlanCosts(
  * 퇴사 정리 상자의 "해제할 계정"(조각 `person.leave` order 15, screens "임직원 상세", 03-decisions 13-161 · 13-179, 리뷰 R-94).
  * 줄 · 해제 판정은 account 의 `getLeaveAccounts` 그대로(라이선스 탭과 같은 판정) — 이 모듈은 **월 비용만** 붙인다. `cost.amount` 가 보이면
  * 줄마다 그 플랜의 **이번 달 1석 월 단가(원화)**(`planCosts` 의 `seatKrw` — 대시보드 · 소프트웨어 상세와 같은 셈 · 같은 환율)와 합계,
+ * 셈에 드는 좌석(활성 · `consumesSeat`)이 아닌 줄은 금액 없이(03-decisions 13-196 · 리뷰 137),
  * 보이지 않으면 금액 칸 자체를 싣지 않는다(절대 규칙 2). 해제할 계정이 없으면 `null`(묶음째 없다).
  */
 export async function getLeaveAccountCosts(ctx: Ctx, personId: string, today = kstToday()): Promise<LeaveAccountCostsDto | null> {
   const d = await getLeaveAccounts(ctx, personId)
   if (d === null || d.accounts.length === 0) return null
-  // 플랜 열쇠는 금액을 찾을 때만 쓰고 화면으로 내보내지 않는다(절대 규칙 2)
-  const strip = <T extends { planId: string | null }>(a: T): Omit<T, 'planId'> => {
-    const { planId, ...rest } = a
+  // 플랜 열쇠 · 셈에 드는지는 금액을 찾을 때만 쓰고 화면으로 내보내지 않는다(절대 규칙 2)
+  const strip = <T extends { planId: string | null; seatCounted: boolean }>(a: T): Omit<T, 'planId' | 'seatCounted'> => {
+    const { planId, seatCounted, ...rest } = a
     void planId
+    void seatCounted
     return rest
   }
   if (!canSeeField(ctx, fields.amount)) return { accounts: d.accounts.map(strip) }
   const period = monthOf(today)
-  const softwareIds = [...new Set(d.accounts.filter((a) => a.planId !== null).map((a) => a.softwareId))]
+  const softwareIds = [...new Set(d.accounts.filter((a) => a.planId !== null && a.seatCounted).map((a) => a.softwareId))]
   const pcs = softwareIds.length === 0 ? [] : await planCosts(ctx, period, period, softwareIds, today)
   const seatKrw = new Map(pcs.map((x) => [x.plan.planId, x.byMonth.get(period)?.seatKrw ?? null]))
   const priced = leaveAccountCosts(d.accounts, seatKrw)

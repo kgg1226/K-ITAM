@@ -957,7 +957,7 @@ describe('갱신 사슬 · 연도별 비용(R-72)', () => {
 
 describe('leaveAccountCosts — 퇴사 정리 상자 해제할 계정의 줄 금액 · 합계(03-decisions 13-179, 리뷰 R-94)', () => {
   const seat = new Map<string, bigint | null>([['pro', 12000n], ['team', 30000n], ['free', 0n], ['usd-no-fx', null]])
-  const row = (id: string, planId: string | null) => ({ id, planId })
+  const row = (id: string, planId: string | null, seatCounted = true) => ({ id, planId, seatCounted })
 
   it('줄마다 그 플랜의 1석 월 단가, 합계는 금액이 붙은 줄의 합', () => {
     const got = leaveAccountCosts([row('a', 'pro'), row('b', 'team'), row('c', 'pro')], seat)
@@ -969,6 +969,13 @@ describe('leaveAccountCosts — 퇴사 정리 상자 해제할 계정의 줄 금
     const got = leaveAccountCosts([row('a', 'pro'), row('b', 'free'), row('c', 'no-price'), row('d', null), row('e', 'usd-no-fx')], seat)
     expect(got.rows.map((r) => [r.id, r.monthlyKrw])).toEqual([['a', '12000'], ['b', null], ['c', null], ['d', null], ['e', null]])
     expect(got.totalKrw).toBe('12000')
+  })
+
+  it('비활성 줄 · 좌석을 쓰지 않는 줄(셈에 들지 않음)은 금액 없이 줄만, 합계에서 뺀다(03-decisions 13-196)', () => {
+    const got = leaveAccountCosts([row('active', 'pro'), row('suspended', 'team', false), row('no-seat', 'pro', false)], seat)
+    expect(got.rows.map((r) => [r.id, r.monthlyKrw])).toEqual([['active', '12000'], ['suspended', null], ['no-seat', null]])
+    expect(got.totalKrw).toBe('12000')
+    expect(leaveAccountCosts([row('suspended', 'team', false)], seat).totalKrw).toBeNull()
   })
 
   it('금액이 붙은 줄이 하나도 없으면 합계도 없다 — "매월 ₩0" 을 보이지 않는다', () => {
