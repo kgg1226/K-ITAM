@@ -2,6 +2,7 @@
 // 월 환산을 나누는 규칙이 여기 있다 — DB 없이 돌려 확인할 수 있어야 한다.
 import { DAY_RE, RENEW_SOON_DAYS, daysBetween, shiftDays } from '@/core/domain/day'
 import { termEndDay, termOf } from '@/core/domain/contract-term'
+import type { IncidentStatus, OpStatus } from '@/core/domain/asset/types'
 import {
   disposalLoss, endedOnOf, lifeMonths, monthlyDepreciation, residualAt, type DepreciationAsset,
 } from '@/core/domain/depreciation'
@@ -810,12 +811,24 @@ export type HardwareSummary = {
   replacementOverdue: number
 }
 
+/** 교체 예정 · 교체 예상가에 드는 운영 상태 — 사용 중 · 수리 중(수리 중은 사용자가 그대로 있는 사용 중 자산이다, 03-decisions 13-210) */
+export const REPLACEMENT_STATUSES = ['IN_USE', 'REPAIR'] as const satisfies readonly OpStatus[]
+
 /**
- * 보유 자산 구매가 · 교체 예정(03-flows 13 "하드웨어 비용"). `held` 는 폐기하지 않은 자산이다 — 분실 자산도 폐기 전까지 센다.
- * 교체 예정은 내용연수가 **기간 끝 이전**인 자산이다. 이미 지난 것도 넣고 `replacementOverdue` 로 따로 센다.
+ * 교체할 자산인지(03-decisions 13-210, 리뷰 R-116) — 운영 상태가 사용 중 · 수리 중이고, 분실 확정이 아니고, "교체 안 함" 이 아닌 자산.
+ * 재고(교체를 마친 여분 포함) · 초기화 필요 · 분실 · 폐기는 뺀다. 교체 예정(대시보드) · 교체 예상가(재무 개요 · 하드웨어 상세)가 함께 쓴다.
+ */
+export function replaceable(a: { opStatus: OpStatus; incidentStatus?: IncidentStatus; noReplace?: boolean }): boolean {
+  return (REPLACEMENT_STATUSES as readonly OpStatus[]).includes(a.opStatus) && a.incidentStatus !== 'LOST' && !a.noReplace
+}
+
+/**
+ * 보유 자산 구매가 · 교체 예정(03-flows 13 "하드웨어 비용"). `held` 는 폐기하지 않은 자산이다 — 분실 자산도 폐기 전까지 보유로 센다.
+ * 교체 예정은 내용연수가 **기간 끝 이전**인 자산이다. 이미 지난 것도 넣고 `replacementOverdue` 로 따로 센다. 교체 예정에는 `replaceable` 인
+ * 자산만 넣는다(사용 중 · 수리 중, 13-210).
  */
 export function summarizeHardware(
-  held: readonly { id: string; eolUntil: string | null; noReplace?: boolean }[],
+  held: readonly { id: string; eolUntil: string | null; noReplace?: boolean; opStatus: OpStatus; incidentStatus: IncidentStatus }[],
   prices: ReadonlyMap<string, Purchase>,
   leased: ReadonlySet<string>,
   window: readonly string[],
@@ -834,8 +847,8 @@ export function summarizeHardware(
       heldPrice += p.amount
       pricedCount += 1
     } else if (!leased.has(a.id)) noPriceCount += 1
-    // 교체 안 함은 교체 예상가에서만 뺀다(03-decisions 13-187, 리뷰 R-99)
-    if (a.eolUntil && a.eolUntil <= end && !a.noReplace) {
+    // 교체 안 함 · 사용 중 · 수리 중이 아닌 자산은 교체 예정에서만 뺀다(03-decisions 13-187 · 13-210, 리뷰 R-99 · R-116)
+    if (a.eolUntil && a.eolUntil <= end && replaceable(a)) {
       replacementCount += 1
       replacementPrice += p?.amount ?? 0n
       if (a.eolUntil < start) replacementOverdue += 1
@@ -946,6 +959,8 @@ export type HardwareBookItem = {
   classId: string | null
   eolUntil: string | null
   noReplace: boolean
+  /** 운영 상태 — 교체 예상가에만 쓴다(`replaceable`, 13-210) */
+  opStatus: OpStatus
   /** 폐기 · 분실 확정 가운데 먼저 온 날(없으면 지금 가진 자산) */
   endedOn: string | null
   /** 구매가(계약 연동 · 개별 입력, 7-3) — 없으면 null */
@@ -966,7 +981,8 @@ export type BookMissing = 'price' | 'day' | 'life'
  */
 export function hardwareBook(
   assets: readonly {
-    id: string; classId: string | null; eolUntil: string | null; noReplace: boolean; disposedOn: string | null; lostOn: string | null
+    id: string; classId: string | null; eolUntil: string | null; noReplace: boolean; opStatus: OpStatus
+    disposedOn: string | null; lostOn: string | null
     /** 자산의 개별 취득일 — 구매가가 없어도 "취득일 없음" 을 가르는 데 쓴다(13-199 ②). 셈의 취득일은 구매가 규칙(7-3)을 따른다 */
     purchasedAt?: string | null
   }[],
@@ -981,7 +997,7 @@ export function hardwareBook(
     const months = p?.day ? lifeMonths(p.day, a.eolUntil, years) : null
     const dep = p && p.day && months !== null ? { cost: p.amount, acquiredOn: p.day, months, endedOn } : null
     return {
-      id: a.id, classId: a.classId, eolUntil: a.eolUntil, noReplace: a.noReplace, endedOn,
+      id: a.id, classId: a.classId, eolUntil: a.eolUntil, noReplace: a.noReplace, opStatus: a.opStatus, endedOn,
       price: p?.amount ?? null, leased: leased.has(a.id),
       dep,
       missing: dep ? [] : bookMissing(p ?? null, a.purchasedAt ?? null, a.eolUntil, years),
@@ -1066,7 +1082,7 @@ export type ReplacementCell = { krw: bigint; count: number; averaged: number }
 /**
  * 교체 예상가(올해 · 내년, 03-flows 13 표 · 13-188). `eolUntil` 이 그 기간 안인 지금 가진 자산의 구매가 합과 대수 — 기존 "교체 예정" 과 같은
  * 셈을 기간만 바꿔 쓴다: **올해는 이미 지난 것도 넣는다**(가장 급한 자산이 빠지지 않게, U7-5 (가)) — `eolUntil ≤ 올해 12/31`,
- * 내년은 다음 해 1/1 ~ 12/31. `noReplace` · 처분한 자산은 뺀다. 구매가가 없으면 같은 말단 분류의 평균 구매가(구매가가 있는 지금 가진 자산)로
+ * 내년은 다음 해 1/1 ~ 12/31. 처분한 자산과 `replaceable` 이 아닌 자산(재고 · 초기화 필요 · `noReplace`, 13-210)은 뺀다. 구매가가 없으면 같은 말단 분류의 평균 구매가(구매가가 있는 지금 가진 자산)로
  * 세고 `averaged` 로 센다 — 평균도 없으면 0 으로 세고 대수만 넣는다.
  */
 export function replacementEstimate(
@@ -1083,7 +1099,7 @@ export function replacementEstimate(
   const nextYear = String(Number(thisYear) + 1)
   const out = new Map<string, { thisYear: ReplacementCell; nextYear: ReplacementCell }>()
   for (const b of book) {
-    if (b.endedOn !== null || b.noReplace || !b.eolUntil) continue
+    if (b.endedOn !== null || !replaceable(b) || !b.eolUntil) continue
     const y = b.eolUntil.slice(0, 4)
     const slot = y <= thisYear ? 'thisYear' : y === nextYear ? 'nextYear' : null
     if (!slot) continue

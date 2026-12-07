@@ -10,6 +10,7 @@ import {
 import { ko } from './locales/ko'
 import { showDate } from '@/core/ui/date'
 import { CONTRACT_TERM_MONTHS, termEndDay } from '@/core/domain/contract-term'
+import type { IncidentStatus, OpStatus } from '@/core/domain/asset/types'
 
 describe('기간의 달 목록', () => {
   it('시작·종료 달을 모두 넣는다', () => {
@@ -499,7 +500,7 @@ describe('하드웨어 — 구매가 · 구매가 없음 · 교체 예정(7-3, U
       { id: 'old', eolUntil: '2026-03-31' }, // 이미 지남 — 교체 예정 + 지남
       { id: 'lease', eolUntil: null }, // 임대 — 구매가 없음에 세지 않음
       { id: 'none', eolUntil: null }, // 구매가 없음
-    ]
+    ].map((h) => ({ ...h, opStatus: 'IN_USE' as const, incidentStatus: 'NONE' as const }))
     const prices = purchaseOf(
       [...held.map((h) => ({ id: h.id, purchasePrice: null, purchasedAt: null })), { id: 'old', purchasePrice: 500_000n, purchasedAt: null }],
       [tenLaptops],
@@ -1073,8 +1074,8 @@ describe('재무 개요 — 전체 월 비용 추이의 증감률(리뷰 R-98)',
 // ── 하드웨어 감가상각 · 교체 예상가(리뷰 R-99) ──
 
 describe('hardwareBook — 03-flows 13 "하드웨어 감가상각" 1 ~ 3', () => {
-  const asset = (id: string, o: Partial<{ classId: string | null; eolUntil: string | null; noReplace: boolean; disposedOn: string | null; lostOn: string | null }> = {}) => ({
-    id, classId: 'nb', eolUntil: null, noReplace: false, disposedOn: null, lostOn: null, ...o,
+  const asset = (id: string, o: Partial<{ classId: string | null; eolUntil: string | null; noReplace: boolean; opStatus: OpStatus; disposedOn: string | null; lostOn: string | null }> = {}) => ({
+    id, classId: 'nb', eolUntil: null, noReplace: false, opStatus: 'IN_USE' as OpStatus, disposedOn: null, lostOn: null, ...o,
   })
   const manual = (amount: bigint, day: string | null): HwPurchase => ({ source: 'MANUAL', amount, day })
   const life = (id: string | null) => (id === 'nb' ? 4 : null)
@@ -1147,8 +1148,8 @@ describe('hardwareBook — 03-flows 13 "하드웨어 감가상각" 1 ~ 3', () =>
 
 describe('replacementEstimate — 교체 예상가(올해 · 내년, 13-188)', () => {
   const manual = (amount: bigint, day: string | null): HwPurchase => ({ source: 'MANUAL', amount, day })
-  const a = (id: string, eolUntil: string | null, o: Partial<{ classId: string; noReplace: boolean; disposedOn: string | null }> = {}) => ({
-    id, classId: 'nb', eolUntil, noReplace: false, disposedOn: null, lostOn: null, ...o,
+  const a = (id: string, eolUntil: string | null, o: Partial<{ classId: string; noReplace: boolean; opStatus: OpStatus; disposedOn: string | null; lostOn: string | null }> = {}) => ({
+    id, classId: 'nb', eolUntil, noReplace: false, opStatus: 'IN_USE' as OpStatus, disposedOn: null, lostOn: null, ...o,
   })
 
   it('올해는 이미 지난 것도 넣고 내년은 다음 해 한 해 · 교체 안 함 · 처분한 자산은 뺀다', () => {
@@ -1177,9 +1178,41 @@ describe('replacementEstimate — 교체 예상가(올해 · 내년, 13-188)', (
   it('비교 탭 하드웨어 카드의 교체 예상가도 교체 안 함을 뺀다', () => {
     const prices = new Map<string, HwPurchase>([['a', manual(1_000n, '2020-01-01')], ['b', manual(2_000n, '2020-01-01')]])
     const s = hwSummary(
-      [{ id: 'a', eolUntil: '2027-01-01' }, { id: 'b', eolUntil: '2027-01-01', noReplace: true }], prices, new Set(), ['2026-12', '2027-01'],
+      [
+        { id: 'a', eolUntil: '2027-01-01', opStatus: 'IN_USE', incidentStatus: 'NONE' },
+        { id: 'b', eolUntil: '2027-01-01', noReplace: true, opStatus: 'IN_USE', incidentStatus: 'NONE' },
+      ], prices, new Set(), ['2026-12', '2027-01'],
     )
     expect([s.replacementCount, s.replacementPrice]).toEqual([1, 1_000n])
+  })
+
+  // 교체 예상가는 사용 중 · 수리 중 자산만(03-decisions 13-210, 리뷰 R-116)
+  it('교체 예상가 · 교체 예정은 사용 중 · 수리 중만 센다 — 재고 · 초기화 필요 · 분실은 빼고, 감가상각 · 잔존가는 상태와 관계없다', () => {
+    const states: [string, OpStatus, IncidentStatus, string | null][] = [
+      ['use', 'IN_USE', 'NONE', null], ['repair', 'REPAIR', 'NONE', null], ['stock', 'IN_STOCK', 'NONE', null],
+      ['wipe', 'WIPE_REQUIRED', 'NONE', null], ['lost', 'IN_USE', 'LOST', '2026-03-10'],
+    ]
+    const prices = new Map<string, HwPurchase>(states.map(([id], i) => [id, manual(BigInt((i + 1) * 1_000), '2022-01-01')]))
+    const book = hwBook(
+      states.map(([id, opStatus, , lostOn]) => a(id, '2026-06-30', { opStatus, lostOn })), prices, new Set(), () => 4,
+    )
+    const r = hwRepl(book, '2026', () => 'all').get('all')!
+    expect(r.thisYear).toEqual({ krw: 1_000n + 2_000n, count: 2, averaged: 0 })
+    // 감가상각 · 잔존가는 지금 가진 자산 넷(분실 확정만 빠짐) 그대로
+    expect(hwTotals(book, '2026-12', () => 'all').groups.get('all')!.count).toBe(4)
+    // 대시보드 교체 예정도 같은 판정
+    const s = hwSummary(
+      states.map(([id, opStatus, incidentStatus]) => ({ id, eolUntil: '2026-06-30', opStatus, incidentStatus })), prices, new Set(), ['2026-12', '2027-01'],
+    )
+    expect([s.heldCount, s.replacementCount, s.replacementPrice, s.replacementOverdue]).toEqual([5, 2, 3_000n, 2])
+  })
+
+  it('수리 중이 아닌 상태의 평균가 자산도 교체 예상가에 넣지 않는다 — 평균가 재료는 지금 가진 자산 그대로', () => {
+    const prices = new Map<string, HwPurchase>([['p1', manual(1_000n, '2022-01-01')], ['p2', manual(3_000n, '2022-01-01')]])
+    const book = hwBook([
+      a('p1', null, { opStatus: 'IN_STOCK' }), a('p2', null), a('np', '2026-10-01'), a('np2', '2026-10-01', { opStatus: 'IN_STOCK' }),
+    ], prices, new Set(), () => 4)
+    expect(hwRepl(book, '2026', () => 'all').get('all')!.thisYear).toEqual({ krw: 2_000n, count: 1, averaged: 1 })
   })
 })
 

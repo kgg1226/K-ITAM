@@ -2,6 +2,7 @@
 import { prisma } from '@/core/infra/db'
 import { dayOf, dayOfJson, daysBetween, kstDayOf, kstStamp, kstToday } from '@/core/domain/day'
 import type { Ctx } from '@/core/domain/auth/ctx'
+import type { IncidentStatus, OpStatus } from '@/core/domain/asset/types'
 import { canReadAsset, canSeeField } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
 import { fields, holderOf } from './visibility'
@@ -551,6 +552,9 @@ export type CostAssetDto = {
   purchasedAt: string | null
   /** 교체 안 함 — 교체 예상가에서만 뺀다(리뷰 R-99) */
   noReplace: boolean
+  /** 운영 상태 · 분실 상태 — 교체 예정은 사용 중 · 수리 중이고 분실 확정이 아닌 자산만 센다(03-decisions 13-210, 리뷰 R-116) */
+  opStatus: OpStatus
+  incidentStatus: IncidentStatus
 }
 
 /**
@@ -562,13 +566,16 @@ export async function listCostAssets(ctx: Ctx): Promise<{ assets: CostAssetDto[]
   requireRead(ctx)
   const rows = await prisma.asset.findMany({
     where: { opStatus: { not: 'DISPOSED' } },
-    select: { id: true, classId: true, holderId: true, eolUntil: true, purchasePrice: true, purchasedAt: true, noReplace: true },
+    select: {
+      id: true, classId: true, holderId: true, eolUntil: true, purchasePrice: true, purchasedAt: true, noReplace: true,
+      opStatus: true, incidentStatus: true,
+    },
   })
   return {
     assets: rows.map((r) => ({
       id: r.id, classId: r.classId, holderId: r.holderId, eolUntil: dayOf(r.eolUntil),
       purchasePrice: r.purchasePrice === null ? null : r.purchasePrice.toString(), purchasedAt: dayOf(r.purchasedAt),
-      noReplace: r.noReplace,
+      noReplace: r.noReplace, opStatus: r.opStatus, incidentStatus: r.incidentStatus,
     })),
     show: { holder: canSeeField(ctx, fields.holder) },
   }
@@ -590,6 +597,8 @@ export type DepreciationAssetDto = {
   lostOn: string | null
   /** 자산 이름 — 하드웨어 상세 "계산 제외" 펼침 줄(03-decisions 13-199 ②) */
   name: string
+  /** 운영 상태 — 교체 예상가는 사용 중 · 수리 중 자산만 센다(03-decisions 13-210, 리뷰 R-116). 감가상각 · 잔존가 · 처분 손실은 상태와 관계없다 */
+  opStatus: OpStatus
 }
 
 /**
@@ -617,7 +626,7 @@ export async function listDepreciationAssets(ctx: Ctx): Promise<DepreciationAsse
   return rows.map((r) => ({
     id: r.id, name: r.name, classId: r.classId, eolUntil: dayOf(r.eolUntil),
     purchasePrice: r.purchasePrice === null ? null : r.purchasePrice.toString(), purchasedAt: dayOf(r.purchasedAt),
-    noReplace: r.noReplace,
+    noReplace: r.noReplace, opStatus: r.opStatus,
     disposedOn: r.opStatus === 'DISPOSED' ? on(r.id, 'DISPOSE', r.updatedAt) : null,
     lostOn: r.incidentStatus === 'LOST' ? on(r.id, 'LOST_CONFIRM', r.updatedAt) : null,
   }))

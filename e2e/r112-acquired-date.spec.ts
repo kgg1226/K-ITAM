@@ -64,6 +64,8 @@ test('등록 칸 취득일 → 내용연수 만료 미리 채움 · 개별 취�
   const missingId = (await send<{ id: string }>(page, 'post', '/api/lifecycle/assets', {
     ...blank, name: noPrice, classId: leaf.id, eolUntil: `${year + 1}-03-01`,
   }))!.id
+  // 교체 예상가는 사용 중 · 수리 중 자산만 센다(13-210) — 새 자산(재고)을 수리 중으로
+  expect((await page.request.post(`/api/lifecycle/assets/${missingId}/action`, { data: { action: 'REPAIR_IN' } })).status()).toBe(204)
 
   // ── 하드웨어 상세 — 자기 대분류로 거른다 ──
   await page.goto(`/ko/finance/hardware?category=${top.id}`)
