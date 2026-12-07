@@ -68,6 +68,19 @@ export type ChangesPresetDto = {
 }
 
 /**
+ * 자산 목록 화면의 "이 조건으로 내보내기 →" 로 들고 온 것(03-decisions 13-183) — 서버가 자산 목록 화면과 같은 함수로 다시 거른 값.
+ * 거른 것이 없으면(모르는 이름 · 받지 않는 값만) 이 값이 없다 — 자산 목록 전체로 연다.
+ */
+export type AssetsPresetDto = {
+  /** 받은 거르기 값만(아는 이름 · id · 코드 · 검색어). 만들 때 그대로 돌려보내고 서버가 다시 거른다 */
+  query: Record<string, string[]>
+  /** "운영 상태 초기화 필요 · AND 분류가 노트북" — 자산 목록 결과 문장과 같은 말(건수 없이) */
+  text: string
+  /** 지금 그 조건에 드는 자산 수 */
+  count: number
+}
+
+/**
  * 로그인 이력 화면의 "내보내기" 로 왔을 때(03-decisions 13-39) — 로그인 이력만 골라 두고 기간 칸에 담을 기간(최근 7일).
  * 거르기는 없다. 없거나 틀린 날은 null — 기본값을 쓴다.
  */
@@ -82,6 +95,8 @@ export type InstantSummaryDto = {
   masked: boolean
   /** 자산 목록에서 고른 자산 수 — 고르지 않았으면 null */
   selected: number | null
+  /** 자산 목록 화면의 거르기로 내보냈으면 그 자산 수(13-183) — 아니면 null */
+  filtered: number | null
   /** `2026/11/01 ~ 2026/11/29` — 기간이 걸리는 대상이 없으면 null */
   period: string | null
   files: { name: string; rows: number; columns: string[] }[]

@@ -37,6 +37,18 @@ export function exportLoginsHref(locale: string, period: { from: string; to: str
   return `/${locale}/exports?${q.toString()}`
 }
 
+/**
+ * 자산 목록 화면의 "이 조건으로 내보내기 →" 가 내보내기 화면으로 가는 주소(03-decisions 13-183). 그 화면의 거르기 전부(필터 버튼 · 고르기 칸 ·
+ * 검색어 — 쪽 번호 · 쪽 크기 · 정렬은 빼고)를 주소에 싣는다 — 새로 고쳐도 남는다. 내보내기 화면과 내보낼 때 서버가 같은 함수로 다시 거른다.
+ */
+export const EXPORT_ASSETS_QUERY = { target: 'assets' } as const
+
+export function exportAssetsHref(locale: string, query: Readonly<Record<string, readonly string[]>>): string {
+  const q = new URLSearchParams(EXPORT_ASSETS_QUERY)
+  for (const [k, vs] of Object.entries(query)) for (const v of vs) q.append(k, v)
+  return `/${locale}/exports?${q.toString()}`
+}
+
 export function saveExportPick(ids: readonly string[]): void {
   try {
     sessionStorage.setItem(KEY, JSON.stringify(ids))

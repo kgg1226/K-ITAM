@@ -9,6 +9,12 @@ const Body = z.object({
   targets: z.array(z.enum(INSTANT_TARGETS)).min(1).max(INSTANT_TARGETS.length),
   /** 자산 목록에서 고른 자산(03-decisions 13-12). 없으면 전체 */
   assetIds: z.array(z.string().uuid()).max(INSTANT_ROW_LIMIT).nullish(),
+  /**
+   * 자산 목록 화면의 거르기(03-decisions 13-183) — 이름 → 값들. 아는 이름 · 받는 값만 service 가 자산 목록 화면과 같은 함수로 남겨 다시 거른다.
+   * 길이만 여기서 막는다(분류 · 사람 · 조직 id 는 수백 개일 수 있다)
+   */
+  assetQuery: z.record(z.string().max(32), z.array(z.string().max(200)).max(2000))
+    .refine((v) => Object.keys(v).length <= 32).nullish(),
   /** 기간(한국 날짜 ISO) — 변경 이력 · 로그인 이력에만 걸린다. 꼴과 순서는 service 가 본다 */
   period: z.object({ from: z.string().max(10).nullish(), to: z.string().max(10).nullish() }).nullish(),
   /** 변경 이력 화면에서 들고 온 거르기(03-decisions 13-32) — 아는 대상 종류 · 대상 하나만 service 가 남긴다 */

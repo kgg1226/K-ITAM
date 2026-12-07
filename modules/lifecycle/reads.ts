@@ -13,6 +13,15 @@ export type { AssetRowDto, DashboardDto, OpStatus } from './dto'
 /** 사람들이 관리 책임자로 맡은 자산(`managedBy`, 04-architecture, 단계 U-5b). slot 이 core 에 넘긴다 */
 export { listManagedAssets } from './service'
 
+/**
+ * 자산 목록 주소의 거르기(03-decisions 13-183) — 내보내기 화면의 "자산 목록 — 거른 조건(…) n대" 와 내보낼 때 다시 거르기.
+ * 자산 목록 화면과 **같은 주소 풀기 · 같은 `visibleFilter` · `where`** 를 지난다(새 거르기를 만들지 않는다).
+ */
+export { getAssetQueryBrief, listAssetIdsByQuery } from './service'
+export { ASSET_QUERY_KEYS } from './rules'
+export type { AssetQueryBrief } from './service'
+export type { AssetQuery } from './rules'
+
 function requireRead(ctx: Ctx) {
   if (!canReadAsset(ctx)) throw new NotFound()
 }

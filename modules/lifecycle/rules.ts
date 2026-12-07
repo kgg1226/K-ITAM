@@ -3,6 +3,9 @@ import { ACTION_FROM, blocksLeave, type OpAction } from '@/core/domain/asset/rul
 import { DAY_RE, daysBetween, kstToday } from '@/core/domain/day'
 import type { AssetDetailDto, IncidentStatus, OpStatus } from './dto'
 import { ko } from './locales/ko'
+import { listOf, pickMany, pickOp, type FilterOp, type QueryValue, type SentenceRow } from '@/core/domain/multi-filter'
+import { managerText } from '@/core/locales/ko'
+import type { AssetButton, AssetFilter, DateWindow } from './service'
 
 // D-day 는 core/domain/day.ts 가 정본이다. 이 모듈의 화면이 쓰던 이름을 그대로 둔다.
 export { dayClass, daysLeftText } from '@/core/domain/day'
@@ -129,3 +132,114 @@ export function assetListEmptyText(p: { filtered: boolean; canRegister: boolean 
   if (p.filtered) return ko.listEmptyFiltered
   return p.canRegister ? ko.listEmpty : ko.listEmptyReadOnly
 }
+
+// ── 자산 목록의 주소 거르기(R-36 · 13-183) ──
+// 자산 목록 화면과 내보내기 화면의 "자산 목록 — 거른 조건" 이 **같은 함수**로 주소를 읽고, service 의 같은 `visibleFilter` · `where` 로 거른다.
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** 날짜 거르기의 값(13-2) */
+export const ASSET_WINDOWS: readonly DateWindow[] = ['month', 'past']
+/** 필터 버튼의 값과 순서(03-decisions 13-2) — 전체(값 없음) · 사용 중 · 재고 · 초기화 필요 · 수리 중 · 분실 · 폐기 */
+export const ASSET_BUTTONS: readonly AssetButton[] = ['IN_USE', 'IN_STOCK', 'WIPE_REQUIRED', 'REPAIR', 'LOST', 'DISPOSED']
+
+/** 자산 목록 주소의 거르기 이름 — 쪽 번호(`page`) · 쪽 크기(`size`)는 거르기가 아니라 없다. 이 밖의 이름은 버린다 */
+export const ASSET_QUERY_KEYS = [
+  'classId', 'status', 'statusOp', 'opStatus', 'holderId', 'orgId', 'warranty', 'eol', 'auditUnchecked', 'managerLeft', 'managerId',
+  'attrEmpty', 'q',
+] as const
+export type AssetQuery = Partial<Record<(typeof ASSET_QUERY_KEYS)[number], QueryValue>>
+
+/** 자산 목록 주소를 푼 것 — 버튼 밖의 거르기(`filter`, 필터 버튼 건수가 쓴다)와 필터 버튼 줄 */
+export type AssetQueryFilter = { filter: AssetFilter; statuses: AssetButton[]; statusOp: FilterOp }
+
+/** 고를 수 있는 값 — 화면이 고르기 칸에 그리는 목록. 주소의 id 는 이 안의 것만 받는다(그대로 넘기면 Prisma 까지 내려가 500) */
+export type AssetQueryChoices<
+  C extends { id: string; name: string } = { id: string; name: string },
+  P extends { id: string; name: string } = { id: string; name: string },
+  O extends { id: string; path: string } = { id: string; path: string },
+> = {
+  classes: C[]
+  people: P[]
+  orgs: O[]
+  /** "관리 책임자 재지정 필요" 거르기 — `asset` 수정 권한에게만(05-questions X-2) */
+  canRegister: boolean
+}
+
+const one = (v: QueryValue): string | undefined => listOf(v)[0]
+const oneOf = <T extends string>(v: QueryValue, allowed: readonly T[]): T | undefined => pickMany(one(v), allowed)[0]
+
+/**
+ * 자산 목록 주소 → 거르기. 여럿 고르기(R-36) — 분류 · 사용자 · 조직은 값이 하나뿐인 줄(OR 잠금), 필터 버튼 줄은 겹칠 수 있다(OR · AND).
+ * 대시보드 · 오늘 할 일 카드가 예전에 쓰던 `opStatus` 도 `status` 와 같은 뜻으로 받는다.
+ */
+export function assetFilterOf(q: AssetQuery, c: AssetQueryChoices): AssetQueryFilter {
+  const managerId = one(q.managerId)
+  return {
+    statuses: pickMany(listOf(q.status).length > 0 ? q.status : q.opStatus, ASSET_BUTTONS),
+    statusOp: pickOp(q.statusOp, true),
+    filter: {
+      classIds: pickMany(q.classId, c.classes.map((x) => x.id)),
+      holderIds: pickMany(q.holderId, c.people.map((x) => x.id)),
+      orgIds: pickMany(q.orgId, c.orgs.map((x) => x.id)),
+      warranty: oneOf(q.warranty, ASSET_WINDOWS),
+      eol: oneOf(q.eol, ASSET_WINDOWS),
+      auditUnchecked: one(q.auditUnchecked) === '1' || undefined,
+      // 관리 책임자 재지정 필요 — 맡은 사람이 퇴사한 자산만(02-data-model `asset.managerId`). 고칠 수 있는 사람에게만 보인다
+      managerLeft: c.canRegister && one(q.managerLeft) === '1' ? true : undefined,
+      managerId: managerId && UUID_RE.test(managerId) ? managerId : undefined,
+      // 값이 빈 자산(R-43) — 다른 거르기와 달리 틀린 값도 버리지 않는다. service 가 0건과 까닭으로 받는다(13-95 조건 3)
+      attrEmpty: one(q.attrEmpty)?.trim() || undefined,
+      q: one(q.q)?.trim() || undefined,
+    },
+  }
+}
+
+/**
+ * 푼 거르기를 다시 주소 값으로 — 받은 값만, 아는 이름만(13-183 "주소의 알 수 없는 조건 키는 버림"). 내보내기 화면으로 넘기고, 내보낸 기록에
+ * 이 값을 적는다(id · 코드 · 검색어 — 이름 · 이메일 없음).
+ */
+export function assetQueryOf(f: AssetQueryFilter): Record<string, string[]> {
+  const x = f.filter
+  const out: Record<string, string[]> = {
+    classId: x.classIds ?? [], status: f.statuses, statusOp: f.statuses.length > 0 && f.statusOp === 'and' ? ['and'] : [],
+    holderId: x.holderIds ?? [], orgId: x.orgIds ?? [],
+    warranty: x.warranty ? [x.warranty] : [], eol: x.eol ? [x.eol] : [],
+    auditUnchecked: x.auditUnchecked ? ['1'] : [], managerLeft: x.managerLeft ? ['1'] : [],
+    managerId: x.managerId ? [x.managerId] : [], attrEmpty: x.attrEmpty ? [x.attrEmpty] : [], q: x.q ? [x.q] : [],
+  }
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v.length > 0))
+}
+
+/**
+ * 결과 문장(13-7)의 줄 — 자산 목록 표 위 한 줄과 내보내기 화면의 "거른 조건(…)" 이 같은 말을 쓴다.
+ * @param attrEmptyLabel "값이 빈 자산" 거르기의 속성 라벨 — 걸 수 없으면(없는 정의 · 숨김) null
+ * @param statusSubject 필터 버튼 줄 앞에 붙일 말 — 표 위 문장에는 없다(버튼 바로 아래라), 내보내기 줄은 "운영 상태"
+ */
+export function assetSentenceRows(
+  f: AssetQueryFilter, c: AssetQueryChoices, attrEmptyLabel: string | null, statusSubject?: string,
+): SentenceRow[] {
+  const x = f.filter
+  const button = (b: AssetButton) => (b === 'LOST' ? ko.incidentStatus.LOST! : ko.opStatus[b]!)
+  const names = <T extends { id: string }>(xs: T[], label: (v: T) => string, ids: string[] | undefined) =>
+    (ids ?? []).map((id) => xs.find((v) => v.id === id)).filter((v): v is T => v !== undefined).map(label)
+  const windowText = (w: DateWindow | undefined): string[] => (w === 'month' ? [ko.windowMonth] : w === 'past' ? [ko.windowPast] : [])
+  return [
+    { subject: statusSubject, labels: f.statuses.map(button), op: f.statusOp },
+    { subject: ko.sentenceClass, labels: names(c.classes, (v) => v.name, x.classIds), op: 'or' },
+    { subject: ko.sentenceHolder, labels: names(c.people, (v) => v.name, x.holderIds), op: 'or' },
+    { subject: ko.sentenceOrg, labels: names(c.orgs, (v) => v.path, x.orgIds), op: 'or' },
+    { subject: ko.sentenceWarranty, labels: windowText(x.warranty), op: 'or' },
+    { subject: ko.sentenceEol, labels: windowText(x.eol), op: 'or' },
+    { labels: x.auditUnchecked ? [ko.filterAudit] : [], op: 'or' },
+    { labels: x.managerLeft ? [managerText.left] : [], op: 'or' },
+    {
+      subject: managerText.sentence,
+      labels: x.managerId ? [c.people.find((p) => p.id === x.managerId)?.name ?? managerText.picked] : [],
+      op: 'or',
+    },
+    { labels: attrEmptyLabel ? [ko.attrEmptyTag(attrEmptyLabel)] : [], op: 'or' },
+    { subject: ko.sentenceSearch, labels: x.q ? [`"${x.q}"`] : [], op: 'or' },
+  ]
+}
+

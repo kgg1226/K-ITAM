@@ -6,12 +6,12 @@ import { showDate } from '@/core/ui/date'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
-import { EXPORT_CHANGES_QUERY, EXPORT_LOGINS_QUERY, EXPORT_PICK_QUERY } from '@/core/ui/export-pick'
+import { EXPORT_ASSETS_QUERY, EXPORT_CHANGES_QUERY, EXPORT_LOGINS_QUERY, EXPORT_PICK_QUERY } from '@/core/ui/export-pick'
 import { isRealDay } from '@/core/domain/day'
 import type { QueryValue } from '@/core/domain/multi-filter'
 import { changesFilterOf, changesFilterText } from '../rules'
 import type { ChangesPresetDto, LoginsPresetDto } from '../dto'
-import { getInstantExport, listExports } from '../service'
+import { getAssetsPreset, getInstantExport, listExports } from '../service'
 import { ko } from '../locales/ko'
 import { ManualExport } from './export-actions'
 import { InstantExport } from './instant-export'
@@ -21,11 +21,12 @@ import { InstantExport } from './instant-export'
  * 화면은 `export` 조회로 열고, 새 내보내기 · 고른 달 묶음 생성은 `export` 수정이 있을 때만 그린다(05-questions U3-9).
  * 변경 이력 화면의 "이 조건으로 내보내기" 로 오면(`target=changes`) 그 거르기와 기간을 들고 연다(13-32) — 주소의 값은 화면의 목록과
  * 같은 판정으로 다시 거른다(모르는 대상 종류 · 모양이 틀린 id · 없는 날은 버린다). 로그인 이력 화면의 "내보내기" 로 오면(`target=logins`)
- * 로그인 이력만 골라 두고 그 기간(최근 7일)을 담는다(13-39).
+ * 로그인 이력만 골라 두고 그 기간(최근 7일)을 담는다(13-39). 자산 목록 화면의 "이 조건으로 내보내기 →" 로 오면(`target=assets`) 그 화면의
+ * 거르기를 자산 목록 화면과 같은 함수로 다시 걸러 "자산 목록 — 거른 조건(…) n대" 로 연다(13-183) — 모르는 이름 · 받지 않는 값은 버린다.
  */
 export default async function ExportsPage(props: {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ from?: string; target?: string; entity?: QueryValue; id?: QueryValue; start?: string; end?: string }>
+  searchParams: Promise<{ from?: string; target?: string; entity?: QueryValue; id?: QueryValue; start?: string; end?: string } & Record<string, QueryValue>>
 }) {
   const ctx = await requireCtx()
   const [{ rows, missing }, instant, q, { locale }] = await Promise.all([
@@ -41,6 +42,8 @@ export default async function ExportsPage(props: {
     }
     : null
   const loginsPreset: LoginsPresetDto | null = q.target === EXPORT_LOGINS_QUERY.target ? { from: day(q.start), to: day(q.end) } : null
+  // 자산 목록의 거르기(13-183) — 새 내보내기를 그릴 때만 읽는다
+  const assetsPreset = q.target === EXPORT_ASSETS_QUERY.target && instant.canGenerate ? await getAssetsPreset(ctx, q) : null
 
   return (
     <section className="exports">
@@ -51,6 +54,7 @@ export default async function ExportsPage(props: {
       {instant.canGenerate && (
         <InstantExport
           targets={instant.targets} period={instant.period} changesPreset={changesPreset} loginsPreset={loginsPreset}
+          assetsPreset={assetsPreset}
           fromPick={q.from === EXPORT_PICK_QUERY.from}
         />
       )}

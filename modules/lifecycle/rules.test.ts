@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ACTION_FROM } from '@/core/domain/asset/rules'
-import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetListEmptyText, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, isHeld, leaveAssetsOf, topGroups } from './rules'
+import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, isHeld, leaveAssetsOf, topGroups } from './rules'
 
 // 한국 시각으로 11월 5일 오후 6시. UTC 로 세면 아직 11월 5일 오전이다.
 const today = new Date('2026-11-05T09:00:00Z')
@@ -176,5 +176,30 @@ describe('자산 목록이 빈 때의 말(03-decisions 13-174 ⑥ · 리뷰 R-89
     const text = assetListEmptyText({ filtered: false, canRegister: false })
     expect(text).toBe('등록된 자산이 없습니다.')
     expect(text).not.toContain('자산 등록')
+  })
+})
+
+describe('자산 목록 주소의 거르기 — 자산 목록 화면과 내보내기가 같은 함수(03-decisions 13-183)', () => {
+  const ID = '11111111-1111-4111-8111-111111111111'
+  const choices = { classes: [{ id: 'c1', name: '노트북' }], people: [{ id: 'p1', name: '김가람' }], orgs: [], canRegister: false }
+
+  it('아는 값만 받는다 — 모르는 상태 · 고를 수 없는 id · 틀린 날짜 창 · 권한 없는 거르기는 버린다', () => {
+    const f = assetFilterOf({
+      status: ['IN_STOCK', 'NOPE'], statusOp: 'and', classId: ['c1', 'c9'], holderId: 'p9', warranty: 'soon', eol: 'past',
+      managerLeft: '1', managerId: 'not-a-uuid', q: '  노트 ',
+    }, choices)
+    expect(f.statuses).toEqual(['IN_STOCK'])
+    expect(f.statusOp).toBe('and')
+    expect(f.filter).toMatchObject({ classIds: ['c1'], holderIds: [], warranty: undefined, eol: 'past', managerLeft: undefined, managerId: undefined, q: '노트' })
+  })
+
+  it('예전 주소의 opStatus 는 status 와 같은 뜻', () => {
+    expect(assetFilterOf({ opStatus: 'WIPE_REQUIRED' }, choices).statuses).toEqual(['WIPE_REQUIRED'])
+  })
+
+  it('다시 주소 값으로 — 받은 값만 · 빈 줄은 빠진다. AND 는 고른 버튼이 있을 때만', () => {
+    expect(assetQueryOf(assetFilterOf({ status: 'IN_STOCK', statusOp: 'and', managerId: ID, auditUnchecked: '1' }, choices)))
+      .toEqual({ status: ['IN_STOCK'], statusOp: ['and'], managerId: [ID], auditUnchecked: ['1'] })
+    expect(assetQueryOf(assetFilterOf({ statusOp: 'and', holderId: 'p9' }, choices))).toEqual({})
   })
 })

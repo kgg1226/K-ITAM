@@ -9,7 +9,7 @@ import { DateInput } from '@/core/ui/date-input'
 import { common } from '@/core/locales/ko'
 import { clearExportPick, parseExportPick, readExportPickRaw } from '@/core/ui/export-pick'
 import { showDate } from '@/core/ui/date'
-import type { ChangesPresetDto, InstantSummaryDto, InstantTargetDto, InstantTargetKey, LoginsPresetDto } from '../dto'
+import type { AssetsPresetDto, ChangesPresetDto, InstantSummaryDto, InstantTargetDto, InstantTargetKey, LoginsPresetDto } from '../dto'
 import { DEFAULT_PICKED, INSTANT_SUMMARY_HEADER, PERIOD_TARGETS, QUICK_PERIODS, periodProblem, quickPeriod } from '../rules'
 import { ko } from '../locales/ko'
 
@@ -30,15 +30,18 @@ const CURRENT: Record<Phase, number> = { compose: 0, busy: 3, made: 3, saved: 5 
  * 서버가 만든 묶음을 **이 창의 메모리에만** 들고 "내려받기" 가 저장한다(03-decisions 11-2 — 서버에 남기지 않는다).
  * 자산 목록의 "선택 항목 내보내기 →" 로 오면(`fromPick`) 그 창에 둔 고른 자산을 읽는다(13-12). 변경 이력 화면에서 오면
  * (`changesPreset`) 변경 이력 줄만 골라 그 거르기를 들고, 기간 칸에 그 화면의 기간을 담는다(13-32). 로그인 이력 화면에서 오면
- * (`loginsPreset`) 로그인 이력 줄만 골라 두고 기간 칸에 그 기간(최근 7일)을 담는다(13-39).
+ * (`loginsPreset`) 로그인 이력 줄만 골라 두고 기간 칸에 그 기간(최근 7일)을 담는다(13-39). 자산 목록 화면의 "이 조건으로 내보내기 →" 로 오면
+ * (`assetsPreset`) 자산 목록 줄만 골라 "자산 목록 — 거른 조건(…) n대" 로 두고, 만들 때 그 거르기 값을 보내 서버가 다시 거른다(13-183).
+ * 고른 자산(`fromPick`)과 함께 오면 고른 자산이 먼저다.
  */
-export function InstantExport({ targets, fromPick, period, changesPreset, loginsPreset = null }: {
+export function InstantExport({ targets, fromPick, period, changesPreset, loginsPreset = null, assetsPreset = null }: {
   targets: InstantTargetDto[]
   fromPick: boolean
   /** 기간 칸의 기본값 — 이번 달 1일 ~ 오늘(서버가 한국 날짜로 정한다 — 그리는 곳마다 날짜가 달라지지 않게) */
   period: { from: string; to: string }
   changesPreset: ChangesPresetDto | null
   loginsPreset?: LoginsPresetDto | null
+  assetsPreset?: AssetsPresetDto | null
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -46,10 +49,11 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
   const [picked, setPicked] = useState<Set<InstantTargetKey>>(() => {
     const open = (keys: readonly InstantTargetKey[]) => new Set(targets.filter((t) => t.available && keys.includes(t.key)).map((t) => t.key))
     // 변경 이력에서 왔으면 그 줄만 — 다른 대상은 골라 두지 않는다(13-32). 그냥 열면 정본 Ex13 처럼 자산 목록 · 계정 목록
-    return changesPreset ? open(['changes']) : loginsPreset ? open(['logins']) : open(DEFAULT_PICKED)
+    return changesPreset ? open(['changes']) : loginsPreset ? open(['logins']) : assetsPreset ? open(['assets']) : open(DEFAULT_PICKED)
   })
   const [presetDropped, setPresetDropped] = useState(false)
   const preset = presetDropped ? null : changesPreset
+  const [assetsDropped, setAssetsDropped] = useState(false)
   const [from, setFrom] = useState(changesPreset?.from ?? loginsPreset?.from ?? period.from)
   const [to, setTo] = useState(changesPreset?.to ?? loginsPreset?.to ?? period.to)
   const [periodError, setPeriodError] = useState('')
@@ -62,6 +66,8 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
   const raw = useSyncExternalStore(noSubscribe, () => (fromPick ? readExportPickRaw() : null), () => null)
   const [dropped, setDropped] = useState(false)
   const pick = useMemo(() => (dropped ? null : parseExportPick(raw)), [raw, dropped])
+  // 자산 목록의 거르기 — 고른 자산이 있으면 그것이 먼저다(03-flows 15 "대상 선택")
+  const assetsFilter = assetsDropped || pick !== null ? null : assetsPreset
   const [mask, setMask] = useState(true)
   const [phase, setPhase] = useState<Phase>('compose')
   const [error, setError] = useState('')
@@ -88,6 +94,12 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
   function dropPick() {
     clearExportPick()
     setDropped(true)
+    router.replace(pathname)
+  }
+
+  /** "조건 풀기"(자산 목록) — 자산 목록 전체로. 주소의 거르기도 지운다(새로 고쳐도 되살아나지 않게) */
+  function dropAssetsFilter() {
+    setAssetsDropped(true)
     router.replace(pathname)
   }
 
@@ -122,6 +134,7 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
       body: JSON.stringify({
         targets: chosen,
         assetIds: chosen.includes('assets') ? pick : null,
+        assetQuery: chosen.includes('assets') && assetsFilter ? assetsFilter.query : null,
         period: { from, to },
         changes: chosen.includes('changes') && preset?.text ? { entity: preset.entity, entityId: preset.entityId } : null,
         mask,
@@ -169,6 +182,7 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
               {targets.map((t) => {
                 const isPick = t.key === 'assets' && pick !== null
                 const isPreset = t.key === 'changes' && Boolean(preset?.text)
+                const isFilter = t.key === 'assets' && assetsFilter !== null
                 return (
                   <div key={t.key} className={t.available ? 'exports__target' : 'exports__target is-locked'}>
                     <label className="inline-check">
@@ -177,13 +191,17 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
                         checked={t.available && picked.has(t.key)} disabled={!t.available || phase === 'busy'}
                         onChange={(e) => toggle(t.key, e.target.checked)}
                       />
-                      {isPick ? ko.pickedAssetsLabel(pickCount) : isPreset ? ko.changesFilteredLabel(preset!.text!) : t.label}
+                      {isPick ? ko.pickedAssetsLabel(pickCount)
+                        : isFilter ? ko.assetsFilteredLabel(assetsFilter!.text, assetsFilter!.count)
+                          : isPreset ? ko.changesFilteredLabel(preset!.text!) : t.label}
                     </label>
                     {isPick
                       ? <button type="button" className="btn btn--sm" onClick={dropPick}>{ko.pickedReset}</button>
-                      : isPreset
-                        ? <button type="button" className="btn btn--sm" onClick={dropPreset}>{ko.changesPresetReset}</button>
-                        : <span className="exports__target-note">{t.note}</span>}
+                      : isFilter
+                        ? <button type="button" className="btn btn--sm" onClick={dropAssetsFilter}>{ko.assetsPresetReset}</button>
+                        : isPreset
+                          ? <button type="button" className="btn btn--sm" onClick={dropPreset}>{ko.changesPresetReset}</button>
+                          : <span className="exports__target-note">{t.note}</span>}
                   </div>
                 )
               })}

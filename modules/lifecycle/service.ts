@@ -25,16 +25,21 @@ import {
   reportManagerAutoCancel, reportManagerReject,
 } from '@/core/app/access/manager'
 import {
-  assertLeafClass, getClassCode, getClassPath, listAttrEmptyAssetIds, listLeafClassPaths, listLeafIdsUnder, listResolvedAttrDefs, validateAttrs,
+  assertLeafClass, getClassCode, getClassPath, listAttrEmptyAssetIds, listLeafClasses, listLeafClassPaths, listLeafIdsUnder, listResolvedAttrDefs,
+  validateAttrs,
 } from '@/modules/classification/reads'
 import {
-  actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgSubtreeIds, listPersonJobs, sameNameSubs } from '@/modules/directory/reads'
+  actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgOptions, listOrgSubtreeIds, listPersonJobs, sameNameSubs,
+} from '@/modules/directory/reads'
 import type {
   AssetDetailDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
 } from './dto'
-import { actionsFor, daysUntil, disposeMismatch, leaveAssetsOf, topGroups } from './rules'
+import {
+  actionsFor, assetFilterOf, assetQueryOf, assetSentenceRows, daysUntil, disposeMismatch, leaveAssetsOf, topGroups, type AssetQuery,
+  type AssetQueryChoices, type AssetQueryFilter,
+} from './rules'
 import { pageRange, sizeParam } from '@/core/domain/page-range'
-import type { FilterOp } from '@/core/domain/multi-filter'
+import type { FilterOp, SentenceRow } from '@/core/domain/multi-filter'
 import { MANAGER_INCLUDE, fields, holderOf, managerOf, pickName } from './visibility'
 import { ko } from './locales/ko'
 import { actorPersonIds } from '@/core/app/account/names'
@@ -335,6 +340,73 @@ export async function listAssetPage(
     where: w, include: ROW_INCLUDE, orderBy: { assetNo: 'asc' }, skip: range.skip, take,
   })
   return { rows: await toRows(ctx, rows), total, range, size: take }
+}
+
+// ── 자산 목록의 주소 거르기(R-36 · 13-183) ──
+// 자산 목록 화면과 내보내기 화면의 "자산 목록 — 거른 조건" 이 **같은 함수**로 주소를 읽고, 같은 `visibleFilter` · `where` 로 거른다.
+
+/** 고를 수 있는 값을 자산 목록 화면과 같은 권한으로 읽는다 — 사용자가 이 사람에게 숨김이면 사용자 · 조직은 고를 수 없다(05-questions U4-5) */
+export async function listAssetQueryChoices(ctx: Ctx) {
+  requireRead(ctx)
+  const seeHolder = canSeeField(ctx, fields.holder)
+  const [classes, people, orgs] = await Promise.all([
+    listLeafClasses(ctx),
+    seeHolder ? listAssignablePeople(ctx) : Promise.resolve([]),
+    seeHolder ? listOrgOptions(ctx) : Promise.resolve([]),
+  ])
+  const out = { classes, people, orgs, canRegister: canRegisterAsset(ctx) }
+  return out satisfies AssetQueryChoices
+}
+
+/**
+ * 자산 목록 주소의 거르기를 **자산 목록 화면과 같은 길**로 푼다(03-decisions 13-183) — 고를 수 있는 값 · 주소 풀기 · 결과 문장 줄.
+ * 거른 것이 없으면 `rows` 에 라벨이 하나도 없다. 내보내기 화면의 "자산 목록 — 거른 조건(…) n대" 와 내보낼 때 다시 거르기가 쓴다.
+ */
+async function resolveAssetQuery(ctx: Ctx, q: AssetQuery, statusSubject: string) {
+  const choices = await listAssetQueryChoices(ctx)
+  const f = assetFilterOf(q, choices)
+  const empty = f.filter.attrEmpty !== undefined ? await getAttrEmptyFilter(ctx, f.filter.attrEmpty) : null
+  const rows = assetSentenceRows(f, choices, empty && 'label' in empty ? empty.label : null, statusSubject)
+  // "값이 빈 자산" 은 걸 수 없어도 0건으로 걸린 거르기다(13-95 조건 3) — 라벨이 없어도 거른 것으로 센다
+  const filtered = rows.some((r) => r.labels.length > 0) || f.filter.attrEmpty !== undefined
+  return { f, rows, filtered }
+}
+
+/** 자산 목록 화면과 같은 `visibleFilter` · `where` */
+async function whereOfQuery(ctx: Ctx, f: AssetQueryFilter): Promise<Prisma.AssetWhereInput> {
+  const { f: vf, serial, ids } = await visibleFilter(ctx, { ...f.filter, statuses: f.statuses, statusOp: f.statusOp })
+  return where(vf, serial, ids)
+}
+
+/** 거른 조건 — 내보내기 화면에 보일 말 · 넘길 주소 값 · 건수. 거른 것이 없으면 null(자산 목록 전체와 같다) */
+export type AssetQueryBrief = { query: Record<string, string[]>; rows: SentenceRow[]; total: number }
+
+/**
+ * 자산 목록 주소의 거르기 — 내보내기 화면의 자산 목록 줄(03-decisions 13-183). 건수는 자산 목록 화면의 결과 문장과 같은 조건 · 같은 권한이다.
+ * 거른 것이 없으면(아는 이름 · 받는 값이 하나도 없음) null.
+ */
+export async function getAssetQueryBrief(ctx: Ctx, q: AssetQuery, statusSubject: string): Promise<AssetQueryBrief | null> {
+  requireRead(ctx)
+  const r = await resolveAssetQuery(ctx, q, statusSubject)
+  if (!r.filtered) return null
+  const total = await prisma.asset.count({ where: await whereOfQuery(ctx, r.f) })
+  return { query: assetQueryOf(r.f), rows: r.rows, total }
+}
+
+/**
+ * 자산 목록 주소의 거르기로 고른 자산 id — 자산번호 순, `limit` 건까지(부르는 쪽이 넘침을 판정). 화면이 보낸 id 목록을 믿지 않고
+ * **서버가 다시 거른다**(13-183, 절대 규칙 7). 여러 쪽이어도 전부. 거른 것이 없으면 null.
+ */
+export async function listAssetIdsByQuery(
+  ctx: Ctx, q: AssetQuery, limit: number,
+): Promise<{ ids: string[]; query: Record<string, string[]> } | null> {
+  requireRead(ctx)
+  const r = await resolveAssetQuery(ctx, q, '')
+  if (!r.filtered) return null
+  const rows = await prisma.asset.findMany({
+    where: await whereOfQuery(ctx, r.f), select: { id: true }, orderBy: { assetNo: 'asc' }, take: limit,
+  })
+  return { ids: rows.map((x) => x.id), query: assetQueryOf(r.f) }
 }
 
 /** 폐기 목록의 거르기(R-35) — 폐기 일시의 한국 날짜 기간. 비면 그쪽은 열어 둔다 */

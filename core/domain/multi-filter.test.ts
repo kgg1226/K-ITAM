@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  appendKeep, decodeSelection, encodeSelection, filterSentence, nextFilterQuery, passes, pickMany, pickOp, toggled, type FilterLine,
+  appendKeep, decodeSelection, encodeSelection, filterCondition, filterSentence, nextFilterQuery, passes, pickMany, pickOp, toggled, type FilterLine,
 } from './multi-filter'
 
 // 필터 여러 개 고르기(03-decisions 13-7 · 13-9, R-36) — 줄 안 OR · AND, 잠근 줄, 줄 사이 AND, 예전 주소, 결과 문장
@@ -96,6 +96,13 @@ describe('filterSentence — 표 위 한 줄', () => {
   it('고른 것이 없는 줄은 빼고, 하나도 없으면 문장이 없다', () => {
     expect(filterSentence([{ labels: ['사용 중'], op: 'or' }, { subject: '분류가', labels: [], op: 'or' }], 1234)).toBe('사용 중 → 1,234건')
     expect(filterSentence([{ labels: [], op: 'and' }], 0)).toBeNull()
+  })
+
+  it('filterCondition — 건수 없이 고른 조건만(내보내기 "거른 조건(…)", 13-183). 문장과 같은 말이다', () => {
+    const rows = [{ subject: '운영 상태', labels: ['초기화 필요'], op: 'or' as const }, { subject: '분류가', labels: ['노트북'], op: 'or' as const }]
+    expect(filterCondition(rows)).toBe('운영 상태 초기화 필요 · AND 분류가 노트북')
+    expect(filterSentence(rows, 3)).toBe(`${filterCondition(rows)} → 3건`)
+    expect(filterCondition([{ labels: [], op: 'or' }])).toBeNull()
   })
 })
 
