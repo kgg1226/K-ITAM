@@ -60,8 +60,9 @@ async function world() {
     old: await asset('내용연수 지남', { eolUntil: '2026-03-31' }),
   }
   await prisma.asset.update({ where: { id: a.buy1.id }, data: { purchasePrice: 777n, holderId: p1.id } })
-  await prisma.asset.update({ where: { id: a.manual.id }, data: { purchasePrice: 500_000n, holderId: p5.id } })
-  await prisma.asset.update({ where: { id: a.old.id }, data: { purchasePrice: 100_000n } })
+  // 교체 예정은 사용 중 · 수리 중 자산만 센다(13-210) — 내용연수가 있는 두 대를 사용 중 · 수리 중으로
+  await prisma.asset.update({ where: { id: a.manual.id }, data: { purchasePrice: 500_000n, holderId: p5.id, opStatus: 'IN_USE' } })
+  await prisma.asset.update({ where: { id: a.old.id }, data: { purchasePrice: 100_000n, opStatus: 'REPAIR' } })
   await prisma.asset.update({ where: { id: a.none.id }, data: { holderId: p6.id } })
 
   const base = { vendor: null, renewDate: null, currency: 'KRW' }

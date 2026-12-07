@@ -50,6 +50,8 @@ test('내용연수 칸 · 교체 안 함 · 하드웨어 상세 — 취득가 = 
     const a = await (await page.request.get(`/api/lifecycle/assets/${made[i]}`)).json() as { version: number }
     await send(page, 'put', `/api/cost/assets/${made[i]}/purchase`, { version: a.version, purchasePrice: price, purchasedAt: acquired })
   }
+  // 교체 예상가는 사용 중 · 수리 중 자산만 센다(13-210) — 올해 만료 자산을 수리 중으로 두어 "교체 안 함" 만으로 빠지는지 본다
+  expect((await page.request.post(`/api/lifecycle/assets/${made[1]}/action`, { data: { action: 'REPAIR_IN' } })).status()).toBe(204)
 
   // 자산 상세 — 교체 안 함 체크는 바로 저장되고 수정 이력이 남는다
   await page.goto(`/ko/assets/${made[1]}`)

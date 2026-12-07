@@ -18,11 +18,16 @@ const DAY = '2026-11-30'
 beforeEach(clean)
 afterAll(async () => { await clean(); await prisma.$disconnect() })
 
-async function asset(name: string, classId: string, o: { price?: bigint; on?: string; eolUntil?: string | null } = {}) {
+/** 자산 한 대 — 운영 상태는 사용 중이 기본이다(교체 예상가는 사용 중 · 수리 중만 센다, 13-210) */
+async function asset(
+  name: string, classId: string,
+  o: { price?: bigint; on?: string; eolUntil?: string | null; status?: 'IN_USE' | 'WIPE_REQUIRED' | 'IN_STOCK' | 'REPAIR' } = {},
+) {
   const { id } = await registerAsset(admin, {
     name, serial: null, classId, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null,
     warrantyUntil: null, eolUntil: o.eolUntil ?? null,
   })
+  await prisma.asset.update({ where: { id }, data: { opStatus: o.status ?? 'IN_USE' } })
   if (o.price !== undefined || o.on !== undefined) {
     await prisma.asset.update({ where: { id }, data: { purchasePrice: o.price ?? null, purchasedAt: o.on ? new Date(`${o.on}T00:00:00.000Z`) : null } })
   }
@@ -122,6 +127,36 @@ describe('상세 — 취득가 = 감가액 + 잔존가(분류마다), 개요 줄
     expect(t.points[8]!.period).toBe('2026-08')
     expect(t.points[8]!.krw).toBe(String(100_000 + 20_833 + 50_000 + 25_000 + 27_272))
     expect(t.points[7]!.krw).toBe(String(100_000 + 20_833 + 50_000 + 25_000 + 25_000 + 27_272))
+  })
+})
+
+describe('교체 예상가는 사용 중 · 수리 중 자산만(03-decisions 13-210, 리뷰 R-116)', () => {
+  it('상태별 한 대씩 — 사용 중 · 수리 중만 교체 예상가에 들고, 감가상각 · 잔존가는 상태와 관계없다 · 같은 셈을 쓰는 화면의 합이 같다', async () => {
+    const nb = await createClass(admin, { parentId: null, name: '노트북', code: 'NBS', usefulLifeYears: 4 })
+    const on = '2022-01-10'
+    const eol = '2026-06-30'
+    const ids = {
+      use: await asset('사용 중', nb.id, { price: 1_000_000n, on, eolUntil: eol, status: 'IN_USE' }),
+      repair: await asset('수리 중', nb.id, { price: 2_000_000n, on, eolUntil: eol, status: 'REPAIR' }),
+      stock: await asset('재고(여분)', nb.id, { price: 4_000_000n, on, eolUntil: eol, status: 'IN_STOCK' }),
+      wipe: await asset('초기화 필요', nb.id, { price: 8_000_000n, on, eolUntil: eol, status: 'WIPE_REQUIRED' }),
+      lost: await asset('분실', nb.id, { price: 16_000_000n, on, eolUntil: eol, status: 'IN_USE' }),
+      next: await asset('재고 내년', nb.id, { price: 32_000_000n, on, eolUntil: '2027-02-28', status: 'IN_STOCK' }),
+    }
+    // 분실 확정(2026/09/01) — 지금 가진 자산에서 빠진다
+    await prisma.asset.update({ where: { id: ids.lost }, data: { incidentStatus: 'LOST' } })
+    await prisma.assetEvent.create({ data: { assetId: ids.lost, type: 'LOST_CONFIRM', occurredAt: new Date('2026-09-01T01:00:00.000Z') } })
+
+    const d = await getHardwareFinance(admin, null, DAY)
+    expect(d.replacement).toEqual({ thisYearCount: 2, nextYearCount: 0, thisYearKrw: '3000000', nextYearKrw: '0' })
+    // 감가상각 · 잔존가는 지금 가진 다섯 대(분실 확정만 빠짐) 그대로 — 재고 · 초기화 필요도 센다
+    expect(d.totals).toMatchObject({ count: 5, costKrw: String(1_000_000 + 2_000_000 + 4_000_000 + 8_000_000 + 32_000_000) })
+
+    // 같은 셈을 쓰는 곳 — 재무 개요 하드웨어 줄 · 비교 탭 하드웨어 카드(2026/11 ~ 2027/10 — 내년 2월 재고도 기간 안이지만 빠진다)
+    const o = await getFinanceOverview(admin, DAY)
+    expect(o.hardware!.replacement).toEqual({ thisYearKrw: '3000000', nextYearKrw: '0' })
+    const c = await getHardwareCard(admin, DAY)
+    expect(c.replacement).toMatchObject({ count: 2, amountKrw: '3000000', overdue: 2 })
   })
 })
 
