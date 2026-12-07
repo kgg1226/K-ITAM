@@ -7,7 +7,7 @@ const base: Asset = {
   opStatus: 'IN_USE', incidentStatus: 'NONE', auditUnchecked: false, holderId: 'p1',
   cia: { c: 2, i: 2, a: 2 }, ciaSource: 'INHERITED', inheritedFrom: null,
   warrantyUntil: null, eolUntil: null, model: null, osProduct: null, osRelease: null, osEdition: null,
-  purchasePrice: null, purchasedAt: null,
+  purchasePrice: null, purchasedAt: null, noReplace: false,
 }
 
 /** 03-flows 8 의 사고 상태 전이표를 그대로 옮긴 것. 빈 칸은 거부다. */

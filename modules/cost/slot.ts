@@ -16,9 +16,13 @@ export const slot: Slot = {
   panels: [
     // 카드 줄(03-decisions 13-102) — 하드웨어 자산(lifecycle, 10) 뒤에 비용 카드 셋. 갱신 카드는 조각 안에서 `cost` 조회를 다시 본다
     { place: 'dashboard.cards', order: 20, can: (ctx) => canSeeField(ctx, fields.dashSoftware), load: () => import('./pages/dash-cards') },
-    // 재무 개요(03-decisions 13-185 · 리뷰 R-98) — `cost` 조회 권한이 있을 때만(03-flows 13 "재무 개요와 상세" 권한), 지금 줄은 모두
-    // `cost.dashSoftware` 를 따른다. 소프트웨어 · 하드웨어 비용 카드는 비용·계약 화면의 "비교" 탭으로 옮겼다(13-186)
-    { place: 'dashboard.main', order: 10, can: (ctx) => canSeeCost(ctx) && canSeeField(ctx, fields.dashSoftware), load: () => import('./pages/dash-finance') },
+    // 재무 개요(03-decisions 13-185 · 리뷰 R-98 · R-99) — `cost` 조회 권한이 있을 때만(03-flows 13 "재무 개요와 상세" 권한). 소프트웨어 줄은
+    // `cost.dashSoftware`, 하드웨어 줄은 `cost.dashHardware` 를 따르므로 둘 다 숨김이면 부르지 않는다. 비용 카드 둘은 "비교" 탭으로 옮겼다(13-186)
+    {
+      place: 'dashboard.main', order: 10,
+      can: (ctx) => canSeeCost(ctx) && (canSeeField(ctx, fields.dashSoftware) || canSeeField(ctx, fields.dashHardware)),
+      load: () => import('./pages/dash-finance'),
+    },
     // 이번 달에 셀 비용 표 · 외화 문구 — 카드를 옮긴 뒤에도 대시보드에 남는다(03-flows 13 "대시보드의 비용")
     { place: 'dashboard.main', order: 20, can: (ctx) => canSeeField(ctx, fields.dashSoftware), load: () => import('./pages/dash-month') },
     { place: 'asset.detail', order: 10, load: () => import('./pages/asset-purchase') },

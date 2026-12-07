@@ -12,7 +12,7 @@ const base: Asset = {
   holderId: null, cia: { c: 1, i: 1, a: 1 }, ciaSource: 'INHERITED', inheritedFrom: null,
   warrantyUntil: null, eolUntil: null,
   model: null, osProduct: null, osRelease: null, osEdition: null,
-  purchasePrice: null, purchasedAt: null,
+  purchasePrice: null, purchasedAt: null, noReplace: false,
 }
 const high: Cia = { c: 3, i: 2, a: 3 }
 const grade = { cia: high, jobRoleId: 'r1' }

@@ -10,6 +10,8 @@ const UpdateInput = z.object({
   name: z.string().trim().min(1).max(60).optional(),
   code: z.string().regex(/^[A-Z]{2,4}$/, '코드는 영문 대문자 2~4자').optional(),
   order: z.number().int().min(0).optional(),
+  /** 내용연수(년) — null 이면 비움(상위를 물려받음), 빠지면 그대로(리뷰 R-99) */
+  usefulLifeYears: z.number().int().min(1).max(20).nullable().optional(),
 })
 
 type Params = { params: Promise<{ id: string }> }

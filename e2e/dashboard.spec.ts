@@ -35,13 +35,14 @@ test('대시보드 — 오늘 할 일 넷 · 카드 줄 넷 · 재무 개요, �
     // 숫자 아래 보조 설명 한 줄 + 목록 보기 — 0 일 때도 비지 않는다(03-decisions ⑩ S-16)
     await expect(page.getByRole('region', { name: label }).locator('.today-card__sub')).toHaveText(/^\S.* · 목록 보기 →$/)
   }
-  // 재무 개요(03-decisions 13-185, 리뷰 R-98) — 추이 · 줄 둘(갱신 예정 · 미사용 좌석). 두 비용 카드는 대시보드에 없다(13-186)
+  // 재무 개요(03-decisions 13-185, 리뷰 R-98 · R-99) — 추이 · 줄 셋(갱신 예정 · 미사용 좌석 · 하드웨어). 두 비용 카드는 대시보드에 없다(13-186)
   const fin = page.getByRole('region', { name: '재무 개요' })
   await expect(fin.getByRole('heading', { name: '전체 월 비용 추이' })).toBeVisible()
   await expect(fin.locator('.fin__months li').first()).toContainText('기준')
   await expect(fin.locator('.fin__months li')).toHaveCount(12)
-  await expect(fin.locator('.fin__item')).toHaveText(['소프트웨어 라이선스 갱신 예정 금액', '소프트웨어 미사용 좌석 비용'])
-  await expect(fin.getByRole('link')).toHaveCount(0) // 상세 페이지가 생기기 전에는 링크가 없다
+  await expect(fin.locator('.fin__item')).toHaveText(['소프트웨어 라이선스 갱신 예정 금액', '소프트웨어 미사용 좌석 비용', '하드웨어 자산 감가액 · 잔존가 →'])
+  // 상세가 있는 줄(하드웨어 — R-99)만 링크다
+  await expect(fin.getByRole('link')).toHaveCount(1)
   await expect(page.getByRole('region', { name: '소프트웨어 비용' })).toHaveCount(0)
   await expect(page.getByRole('region', { name: '하드웨어 비용' })).toHaveCount(0)
   // 카드 줄 넷 — 이름에 무엇을 센 것인지(03-decisions 13-102). 월 환산 · 연 비용은 카드 줄로 옮겨 소프트웨어 비용 카드에는 미사용 좌석만

@@ -39,6 +39,8 @@ export type Asset = {
    */
   purchasePrice: string | null
   purchasedAt: string | null
+  /** 교체 안 함 — 재무 "교체 예상가" 에서만 뺀다(02-data-model `asset.noReplace`, 03-decisions 13-187, 리뷰 R-99) */
+  noReplace: boolean
 }
 
 export type AssetEventInput = {

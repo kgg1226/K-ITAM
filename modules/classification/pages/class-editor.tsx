@@ -167,6 +167,7 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete }: {
   const leaf = n.children.length === 0
   const [name, setName] = useState(n.name)
   const [code, setCode] = useState(n.code)
+  const [life, setLife] = useState(n.usefulLifeYears === null ? '' : String(n.usefulLifeYears))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -184,7 +185,8 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete }: {
 
   function save(e: React.FormEvent) {
     e.preventDefault()
-    void run(() => call(`/api/classification/classes/${n.id}`, 'PATCH', { version: n.version, name, code }), ko.saved)
+    const usefulLifeYears = life.trim() === '' ? null : Number(life)
+    void run(() => call(`/api/classification/classes/${n.id}`, 'PATCH', { version: n.version, name, code, usefulLifeYears }), ko.saved)
   }
 
   /** 형제와 order 를 맞바꾼다. version 을 각각 넘기므로 남이 먼저 고쳤으면 막힌다. */
@@ -208,6 +210,8 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete }: {
     ...(canDelete ? [{ label: ko.remove, onSelect: () => void remove(), danger: true, disabled: busy }] : []),
   ]
   const parentPath = row.path.slice(0, -1)
+  // 비웠을 때 물려받을 값 — 가까운 상위부터(02-data-model, 하위가 이긴다)
+  const inherited = row.ancestors.map((a) => a.usefulLifeYears).reduce<number | null>((got, v) => v ?? got, null)
 
   return (
     <>
@@ -235,6 +239,14 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete }: {
             <input id="class-edit-code" value={code} required disabled={!canManage} pattern="[A-Za-z]{2,4}"
               aria-describedby="class-edit-code-help" onChange={(e) => setCode(e.target.value.toUpperCase())} />
             <p id="class-edit-code-help" className="class-edit__help">{ko.classCodeHelp}</p>
+          </div>
+          <div>
+            <label htmlFor="class-edit-life">{ko.lifeYears}</label>
+            <input id="class-edit-life" type="text" inputMode="numeric" pattern="[1-9]|1[0-9]|20" maxLength={2} value={life}
+              disabled={!canManage} aria-describedby="class-edit-life-help" onChange={(e) => setLife(e.target.value)} />
+            <p id="class-edit-life-help" className="class-edit__help">
+              {inherited === null ? ko.lifeNone : ko.lifeInherit(inherited)}
+            </p>
           </div>
           <div className="class-edit__wide">
             <p className="class-edit__label">{ko.parentLabel}</p>

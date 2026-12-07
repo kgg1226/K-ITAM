@@ -562,6 +562,7 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     ciaFrom,
     warrantyUntil: dayOf(r.warrantyUntil),
     eolUntil: dayOf(r.eolUntil),
+    noReplace: r.noReplace,
     model: r.model, osProduct: r.osProduct, osRelease: r.osRelease, osEdition: r.osEdition,
     allowed: [
       ...actionsFor(
@@ -604,6 +605,8 @@ export type AssetInput = {
   osEdition: string | null
   warrantyUntil: string | null
   eolUntil: string | null
+  /** 교체 안 함(02-data-model `asset.noReplace`, 리뷰 R-99) — 수정에서만 받는다. 빠지면 그대로 */
+  noReplace?: boolean
   /**
    * 등록 · 수정 칸의 "관리 책임자" 고르기(03-flows 21 "자산 등록 · 수정 칸에서 지정할 때", 03-decisions 13-98 · 리뷰 R-53).
    * **최고 관리자만** 실을 수 있다 — 다른 사람이 실으면 지정 api 와 같은 404 다. 사유는 수정에서만 받는다(등록은 "자산 등록").
@@ -775,6 +778,7 @@ export async function updateAsset(
       osEdition: input.osEdition,
       warrantyUntil: input.warrantyUntil,
         eolUntil: input.eolUntil,
+        noReplace: input.noReplace ?? before.noReplace,
       }
       await asset.save(after)
 
@@ -808,6 +812,35 @@ export async function updateAsset(
   if (sent) await notifyManagerTransfer(sent.asset, sent.personId, sent.reason)
   // 관리 책임자 자격으로 고쳤으면 최고 관리자에게 알린다 — 커밋 뒤(03-flows 21 "보고")
   if (byManager) await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, '자산 정보를 고쳤습니다', PATH_EDIT)
+}
+
+/**
+ * 자산 상세 "끝나는 날" 구획의 **교체 안 함** 체크(screens "다른 화면에 더하는 칸", 03-decisions 13-187, 리뷰 R-99). 수정과 같은
+ * 권한(`asset` 수정 또는 그 자산의 관리 책임자)이고, 바꾸면 수정 이력(`FIELD_CHANGE`) 한 건 — 상태 변경과 이력이 한 트랜잭션이다(절대 규칙 6).
+ * 폐기한 자산은 막는다(수정과 같다). 같은 값이면 아무것도 바꾸지 않는다.
+ */
+export async function updateAssetNoReplace(ctx: Ctx, input: { id: string; version: number; noReplace: boolean }): Promise<void> {
+  const target = await requireWriteOf(ctx, input.id)
+  const byManager = asManager(ctx, target)
+  const changed = await prisma.$transaction(async (tx) => {
+    const { asset, event } = reposIn(tx)
+    const before = await asset.findById(input.id)
+    if (!before) throw new NotFound(input.id)
+    if (before.opStatus === 'DISPOSED') throw new Conflict('폐기된 자산은 고칠 수 없습니다.')
+    if (before.version !== input.version) throw new Conflict(ko.stale)
+    if (before.noReplace === input.noReplace) return false
+    const after = { ...before, noReplace: input.noReplace }
+    await asset.save(after)
+    await event.append({
+      assetId: input.id, type: 'FIELD_CHANGE', before,
+      after: { ...after, version: before.version + 1, ...markOf(byManager, PATH_DETAIL) },
+      actorId: ctx.userId, source: 'ui',
+    })
+    return true
+  })
+  if (changed && byManager) {
+    await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, '자산 정보를 고쳤습니다', PATH_DETAIL)
+  }
 }
 
 // ── 상태 전이 ─────────────────────────────────────────

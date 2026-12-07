@@ -24,6 +24,8 @@ export type ClassDto = {
   name: string
   code: string
   order: number
+  /** 내용연수(년) — 이 분류에 적은 값만(물려받은 값 아님). 비었으면 null(02-data-model, 리뷰 R-99) */
+  usefulLifeYears: number | null
 }
 
 /** 다음 자산번호 미리보기의 재료. 화면이 입력 중인 코드로 채워 보인다(`core/domain/asset-no-format` fillAssetNo). */
@@ -41,6 +43,22 @@ export type ClassNodeDto = ClassDto & {
 
 /** 다른 모듈이 쓰는 경로 표시용. 대 > 중 > 소. `ids` 는 같은 순서의 분류 id — 속성이 어느 단계에서 왔는지 이름을 찾을 때 쓴다. */
 export type ClassPathDto = { id: string; ids: string[]; names: string[]; codes: string[] }
+
+/**
+ * 분류 하나의 내용연수(리뷰 R-99, 03-decisions 13-187). `years` 는 물려받은 값까지 적용한 것(하위가 이긴다), `own` 은 이 분류에 적은 값.
+ * `topId` · `topName` 은 대분류 — 재무 하드웨어 상세가 대분류로 묶고 거른다. `path` 는 대 → 이 분류까지의 이름.
+ */
+export type ClassLifeDto = {
+  id: string
+  parentId: string | null
+  level: number
+  own: number | null
+  years: number | null
+  topId: string
+  topName: string
+  topOrder: number
+  path: string[]
+}
 
 /** 옮기면 바뀌는 속성 한 줄. */
 export type MovedAttrDto = {

@@ -26,13 +26,13 @@ const MAX_DEPTH = 3
 
 type Row = {
   id: string; parentId: string | null; level: number
-  name: string; code: string; order: number; version: number
+  name: string; code: string; order: number; version: number; usefulLifeYears: number | null
 }
 
 function toDto(r: Row): ClassDto {
   return {
     id: r.id, version: r.version, parentId: r.parentId, level: r.level as 1 | 2 | 3,
-    name: r.name, code: r.code, order: r.order,
+    name: r.name, code: r.code, order: r.order, usefulLifeYears: r.usefulLifeYears,
   }
 }
 
@@ -82,6 +82,12 @@ async function chainTopDown(classId: string, tx: Prisma.TransactionClient = pris
 
 function assertCode(code: string) {
   if (!isValidCode(code)) throw new Invalid('코드는 영문 대문자 2~4자여야 합니다.')
+}
+
+/** 내용연수(년) — 1 ~ 20 정수 또는 비움(02-data-model `classification.usefulLifeYears`). DB 도 같은 범위를 막는다. */
+function assertLifeYears(v: number | null | undefined) {
+  if (v === null || v === undefined) return
+  if (!Number.isInteger(v) || v < 1 || v > 20) throw new Invalid(ko.lifeRange)
 }
 
 function assertSelectOptions(type: AttrType, options: string[] | null | undefined) {
@@ -153,10 +159,11 @@ export async function listAttrDefs(ctx: Ctx, classId: string): Promise<AttrDefDt
 
 export async function createClass(
   ctx: Ctx,
-  input: { parentId: string | null; name: string; code: string },
+  input: { parentId: string | null; name: string; code: string; usefulLifeYears?: number | null },
 ): Promise<ClassDto> {
   requireManage(ctx)
   assertCode(input.code)
+  assertLifeYears(input.usefulLifeYears)
 
   const name = input.name.trim()
   if (!name) throw new Invalid('이름을 입력해야 합니다.')
@@ -184,6 +191,7 @@ export async function createClass(
           name,
           code: input.code,
           order: (last?.order ?? -1) + 1,
+          usefulLifeYears: input.usefulLifeYears ?? null,
         },
       })
       await writeChangeLog(tx, ctx, {
@@ -202,10 +210,11 @@ export async function createClass(
 
 export async function updateClass(
   ctx: Ctx,
-  input: { id: string; version: number; name?: string; code?: string; order?: number },
+  input: { id: string; version: number; name?: string; code?: string; order?: number; usefulLifeYears?: number | null },
 ): Promise<ClassDto> {
   requireManage(ctx)
   if (input.code !== undefined) assertCode(input.code)
+  assertLifeYears(input.usefulLifeYears)
 
   const name = input.name?.trim()
   if (input.name !== undefined && !name) throw new Invalid('이름을 입력해야 합니다.')
@@ -223,6 +232,7 @@ export async function updateClass(
           ...(name !== undefined ? { name } : {}),
           ...(input.code !== undefined ? { code: input.code } : {}),
           ...(input.order !== undefined ? { order: input.order } : {}),
+          ...(input.usefulLifeYears !== undefined ? { usefulLifeYears: input.usefulLifeYears } : {}),
           version: { increment: 1 },
         },
       })

@@ -7,7 +7,7 @@ export interface AssetRepo {
   /** 시리얼은 비어 있을 수 있으므로 부분 유니크다. 겹침을 미리 보고 사람이 읽을 메시지를 준다. */
   findBySerial(serial: string): Promise<Asset | null>
   /** 구매가 · 취득일은 등록 때 받지 않는다 — `cost` 가 core 창구로 따로 적는다(02-data-model `asset.purchasePrice`). */
-  create(asset: Omit<Asset, 'id' | 'version' | 'purchasePrice' | 'purchasedAt'>): Promise<Asset>
+  create(asset: Omit<Asset, 'id' | 'version' | 'purchasePrice' | 'purchasedAt' | 'noReplace'>): Promise<Asset>
   /**
    * 그 상태인 자산 수 — **남은 일이 0이 되었는지** 본다(03-flows 17 "처리 완료와 누르면 가는 곳"). 같은 트랜잭션에서
    * 읽어야 방금 바꾼 자산까지 센다.

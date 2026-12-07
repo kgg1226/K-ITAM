@@ -133,6 +133,8 @@ export type AssetDetailDto = {
   ciaFrom: { jobName: string | null } | null
   warrantyUntil: string | null
   eolUntil: string | null
+  /** 교체 안 함(리뷰 R-99) — 재무 교체 예상가에서만 뺀다 */
+  noReplace: boolean
   model: string | null
   osProduct: string | null
   osRelease: string | null

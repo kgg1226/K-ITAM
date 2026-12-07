@@ -2,6 +2,9 @@
 // 월 환산을 나누는 규칙이 여기 있다 — DB 없이 돌려 확인할 수 있어야 한다.
 import { DAY_RE, RENEW_SOON_DAYS, daysBetween, shiftDays } from '@/core/domain/day'
 import { termEndDay, termOf } from '@/core/domain/contract-term'
+import {
+  disposalLoss, endedOnOf, lifeMonths, monthlyDepreciation, residualAt, type DepreciationAsset,
+} from '@/core/domain/depreciation'
 import { showDate } from '@/core/ui/date'
 import type { ContractCycle, PlanRenewalDto } from './dto'
 
@@ -812,7 +815,7 @@ export type HardwareSummary = {
  * 교체 예정은 내용연수가 **기간 끝 이전**인 자산이다. 이미 지난 것도 넣고 `replacementOverdue` 로 따로 센다.
  */
 export function summarizeHardware(
-  held: readonly { id: string; eolUntil: string | null }[],
+  held: readonly { id: string; eolUntil: string | null; noReplace?: boolean }[],
   prices: ReadonlyMap<string, Purchase>,
   leased: ReadonlySet<string>,
   window: readonly string[],
@@ -831,7 +834,8 @@ export function summarizeHardware(
       heldPrice += p.amount
       pricedCount += 1
     } else if (!leased.has(a.id)) noPriceCount += 1
-    if (a.eolUntil && a.eolUntil <= end) {
+    // 교체 안 함은 교체 예상가에서만 뺀다(03-decisions 13-187, 리뷰 R-99)
+    if (a.eolUntil && a.eolUntil <= end && !a.noReplace) {
       replacementCount += 1
       replacementPrice += p?.amount ?? 0n
       if (a.eolUntil < start) replacementOverdue += 1
@@ -894,6 +898,142 @@ export function monthTrend(points: readonly { period: string; krw: bigint }[]): 
     monthPct: last && out.length > 1 ? last.pct : null,
     firstPct: last && out.length > 1 ? changePct(out[0]!.krw, last.krw) : null,
   }
+}
+
+// ── 하드웨어 감가상각 · 교체 예상가 (03-flows 13 "재무 개요와 상세", 03-decisions 13-187 · 13-188, 리뷰 R-99) ─────────
+
+/** 감가상각 장부의 한 대 — 셈 재료(`dep`)가 없으면 "셈에서 빠짐"(취득가 · 취득일 · 내용연수 가운데 하나라도 없음). */
+export type HardwareBookItem = {
+  id: string
+  classId: string | null
+  eolUntil: string | null
+  noReplace: boolean
+  /** 폐기 · 분실 확정 가운데 먼저 온 날(없으면 지금 가진 자산) */
+  endedOn: string | null
+  /** 구매가(계약 연동 · 개별 입력, 7-3) — 없으면 null */
+  price: bigint | null
+  /** 임대 · 유지보수 계약의 대상 — 구매가가 없어도 "셈에서 빠짐" 으로 세지 않는다(하드웨어 비용 카드의 "구매가 없음" 과 같다) */
+  leased: boolean
+  dep: DepreciationAsset | null
+}
+
+/**
+ * 감가상각 장부(03-flows 13 "하드웨어 감가상각" 1 ~ 3, 6). 취득가 · 취득일은 7-3 구매가 규칙(`purchaseOf` — 계약 연동이면 계약 시작일),
+ * 내용연수는 자산의 `eolUntil` → 분류 연수(물려받은 값). `lifeOf` 는 말단 분류의 연수를 돌려준다.
+ */
+export function hardwareBook(
+  assets: readonly { id: string; classId: string | null; eolUntil: string | null; noReplace: boolean; disposedOn: string | null; lostOn: string | null }[],
+  prices: ReadonlyMap<string, Purchase>,
+  leased: ReadonlySet<string>,
+  lifeOf: (classId: string | null) => number | null,
+): HardwareBookItem[] {
+  return assets.map((a) => {
+    const p = prices.get(a.id)
+    const endedOn = endedOnOf(a.disposedOn, a.lostOn)
+    const months = p?.day ? lifeMonths(p.day, a.eolUntil, lifeOf(a.classId)) : null
+    return {
+      id: a.id, classId: a.classId, eolUntil: a.eolUntil, noReplace: a.noReplace, endedOn,
+      price: p?.amount ?? null, leased: leased.has(a.id),
+      dep: p && p.day && months !== null ? { cost: p.amount, acquiredOn: p.day, months, endedOn } : null,
+    }
+  })
+}
+
+/** 그달 하드웨어 월 감가액 합(전체 월 비용의 하드웨어 몫). 처분한 달부터 · 내용연수 밖은 0. */
+export function depreciationAt(book: readonly HardwareBookItem[], period: string): bigint {
+  let sum = 0n
+  for (const b of book) if (b.dep) sum += monthlyDepreciation(b.dep, period)
+  return sum
+}
+
+/** 묶음 하나의 감가상각 합계 — 취득가 = 감가액(누계) + 잔존가 */
+export type BookTotals = { count: number; cost: bigint; accumulatedDepreciation: bigint; residualValue: bigint }
+
+/**
+ * 그달 말 장부를 묶음(`keyOf`)마다 더한다(5). 처분한 자산 · 아직 취득하지 않은 자산(취득 달이 그달 뒤)은 넣지 않는다.
+ * `excluded` 는 묶음마다 "셈에서 빠짐" 대수 — 지금 가진 자산 가운데 셈 재료가 없는 것(임대 대상은 뺌).
+ */
+export function bookTotals(
+  book: readonly HardwareBookItem[], period: string, keyOf: (b: HardwareBookItem) => string | null,
+): { groups: Map<string, BookTotals>; excluded: Map<string, number> } {
+  const groups = new Map<string, BookTotals>()
+  const excluded = new Map<string, number>()
+  for (const b of book) {
+    const key = keyOf(b)
+    if (key === null) continue
+    if (!b.dep) {
+      if (b.endedOn === null && !(b.leased && b.price === null)) excluded.set(key, (excluded.get(key) ?? 0) + 1)
+      continue
+    }
+    if (b.dep.acquiredOn.slice(0, 7) > period) continue
+    const v = residualAt(b.dep, period)
+    if (!v) continue
+    const g = groups.get(key) ?? { count: 0, cost: 0n, accumulatedDepreciation: 0n, residualValue: 0n }
+    g.count += 1
+    g.cost += b.dep.cost
+    g.accumulatedDepreciation += v.accumulatedDepreciation
+    g.residualValue += v.residualValue
+    groups.set(key, g)
+  }
+  return { groups, excluded }
+}
+
+/** 처분 손실(6) — `year`('YYYY')에 폐기 · 분실 확정한 자산의 그때 잔존가 합과 대수. */
+export function disposalLossIn(book: readonly HardwareBookItem[], year: string): { krw: bigint; count: number } {
+  let krw = 0n
+  let count = 0
+  for (const b of book) {
+    const loss = b.dep ? disposalLoss(b.dep) : null
+    if (!loss || loss.period.slice(0, 4) !== year) continue
+    krw += loss.krw
+    count += 1
+  }
+  return { krw, count }
+}
+
+/** 교체 예상가 한 칸 — 금액 · 대수 · 같은 분류 평균가로 센 대수 */
+export type ReplacementCell = { krw: bigint; count: number; averaged: number }
+
+/**
+ * 교체 예상가(올해 · 내년, 03-flows 13 표 · 13-188). `eolUntil` 이 그 기간 안인 지금 가진 자산의 구매가 합과 대수 — 기존 "교체 예정" 과 같은
+ * 셈을 기간만 바꿔 쓴다: **올해는 이미 지난 것도 넣는다**(가장 급한 자산이 빠지지 않게, U7-5 (가)) — `eolUntil ≤ 올해 12/31`,
+ * 내년은 다음 해 1/1 ~ 12/31. `noReplace` · 처분한 자산은 뺀다. 구매가가 없으면 같은 말단 분류의 평균 구매가(구매가가 있는 지금 가진 자산)로
+ * 세고 `averaged` 로 센다 — 평균도 없으면 0 으로 세고 대수만 넣는다.
+ */
+export function replacementEstimate(
+  book: readonly HardwareBookItem[], thisYear: string, keyOf: (b: HardwareBookItem) => string | null,
+): Map<string, { thisYear: ReplacementCell; nextYear: ReplacementCell }> {
+  const avg = new Map<string, { sum: bigint; n: number }>()
+  for (const b of book) {
+    if (b.endedOn !== null || b.price === null || !b.classId) continue
+    const g = avg.get(b.classId) ?? { sum: 0n, n: 0 }
+    g.sum += b.price
+    g.n += 1
+    avg.set(b.classId, g)
+  }
+  const nextYear = String(Number(thisYear) + 1)
+  const out = new Map<string, { thisYear: ReplacementCell; nextYear: ReplacementCell }>()
+  for (const b of book) {
+    if (b.endedOn !== null || b.noReplace || !b.eolUntil) continue
+    const y = b.eolUntil.slice(0, 4)
+    const slot = y <= thisYear ? 'thisYear' : y === nextYear ? 'nextYear' : null
+    if (!slot) continue
+    const key = keyOf(b)
+    if (key === null) continue
+    const g = out.get(key) ?? { thisYear: { krw: 0n, count: 0, averaged: 0 }, nextYear: { krw: 0n, count: 0, averaged: 0 } }
+    const cell = g[slot]
+    cell.count += 1
+    if (b.price !== null) cell.krw += b.price
+    else {
+      const a = b.classId ? avg.get(b.classId) : undefined
+      if (a && a.n > 0) {
+        cell.krw += a.sum / BigInt(a.n)
+        cell.averaged += 1
+      }
+    }
+    out.set(key, g)
+  }
+  return out
 }
 
 /** 1인당 평균(원 단위 내림). 사람이 없으면 null. */

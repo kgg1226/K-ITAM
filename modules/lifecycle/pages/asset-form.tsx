@@ -43,6 +43,8 @@ export function AssetForm({
   const classChanged = Boolean(asset) && (classId || null) !== (asset?.classId ?? null)
   const noTyped = Boolean(asset) && assetNo.trim() !== asset?.assetNo
   // 관리 책임자 고르기 — 비우면 등록은 "나중에 지정", 수정은 "바꾸지 않음". 수정에서 사람을 고르면 사유가 필수다(상세의 "변경" 과 같다)
+  // 교체 안 함 — 수정에서만(리뷰 R-99). 등록은 늘 꺼진 채로 만든다
+  const [noReplace, setNoReplace] = useState(asset?.noReplace ?? false)
   const [managerId, setManagerId] = useState('')
   const [managerReason, setManagerReason] = useState('')
   // 지금 맡은 사람 · 대기 중인 사람은 고르기에서 뺀다 — 골라도 바뀌는 것이 없다
@@ -100,6 +102,7 @@ export function AssetForm({
       ...(asset
         ? {
             version: asset.version,
+            noReplace,
             // 바꾼 것만 보낸다. 새 번호는 분류를 바꿨고 번호를 직접 고치지 않았을 때만.
             ...(noTyped ? { assetNo: assetNo.trim() } : {}),
             ...(classChanged && reissue && !noTyped ? { reissueAssetNo: true } : {}),
@@ -191,6 +194,16 @@ export function AssetForm({
           <label htmlFor="eol">{ko.fieldEol}</label>
           <DateInput id="eol" value={f.eolUntil} onChange={(v) => setF({ ...f, eolUntil: v })} />
         </div>
+        {asset && (
+          <div>
+            <label className="inline-check">
+              <input id="noReplace" type="checkbox" checked={noReplace} aria-describedby="noReplace-help"
+                onChange={(e) => setNoReplace(e.target.checked)} />
+              {ko.noReplace}
+            </label>
+            <p className="form-help" id="noReplace-help">{ko.noReplaceHelp}</p>
+          </div>
+        )}
         {managerCandidates && (
           // 관리 책임자(03-decisions 13-98 · 리뷰 R-53) — 고른 사람이 이관을 확인해야 맡는다. 설명 글은 칸에 aria-describedby 로 잇는다.
           // 수정 칸의 지금 값은 고르기 칸 위 한 줄(screens 자산 등록 · 수정 관리 책임자 표, 리뷰 R-80 나) — 칸 아래는 도움말 한 줄
