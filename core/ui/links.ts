@@ -101,8 +101,11 @@ export const financeRenewalsHref = (locale: string, q: { range?: '12m' | '6m'; c
 export const financeIdleSeatsHref = (locale: string, q: { months?: number } = {}) => at(locale, '/finance/idle-seats', q)
 /** 팀별 1인당 소프트웨어 월 환산(리뷰 R-100) — 팀 `team`(조직 id, 비우면 전체) · 기간 `months`(3 · 6 · 12) */
 export const financeTeamCostHref = (locale: string, q: { team?: string | null; months?: number } = {}) => at(locale, '/finance/team-cost', q)
-/** 비용·계약 비교 탭 — `card` 를 주면 소프트웨어 비용 카드의 그 비교 기준(팀별 · 직무별 …)을 연 채(리뷰 R-100) */
-export const costCompareHref = (locale: string, q: { card?: string } = {}) => at(locale, '/costs', { tab: 'compare', ...q })
+/**
+ * 비용·계약 비교 탭 — `card` 를 주면 소프트웨어 비용 카드의 그 비교 기준(팀별 · 직무별 …)을 연 채(리뷰 R-100). 팀별 표는 `sort`(정렬 열) ·
+ * `team`(조직 id — "그 외" 에 들면 꺼낸다)으로 연다(03-decisions 13-204 ③, 리뷰 R-114)
+ */
+export const costCompareHref = (locale: string, q: { card?: string; sort?: string; team?: string } = {}) => at(locale, '/costs', { tab: 'compare', ...q })
 
 /**
  * 계정 관리 — 소프트웨어로 거를 수 있다("이용 좌석 n / m석" 에서 온다). 기본 보기가 "확인 필요" 라 좌석 숫자와 건수를 맞추려면

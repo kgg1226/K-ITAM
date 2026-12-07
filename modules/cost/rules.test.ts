@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 // 아래 "대시보드 비용" 묶음은 03-flows 13 · 05-questions U7-1 ~ U7-5 · 단계 U-7 완료 조건을 본다.
 import {
-  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, changePct, monthTrend, idleSeatCover, idleSeatKrw, idleSeats, type IdleCoverTarget, coveredAt, coversMonth, foreignAt, lastDayOf, leaveAccountCosts, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
+  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, changePct, monthTrend, idleSeatCover, idleSeatKrw, idleSeats, type IdleCoverTarget, coveredAt, coversMonth, foreignAt, lastDayOf, leaveAccountCosts, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, sortTeams, teamTableRows, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
 } from './rules'
 import {
   bookMissing as hwMissing, bookTotals as hwTotals, depreciationAt as hwMonth, disposalLossIn as hwLoss, hardwareBook as hwBook,
@@ -1322,5 +1322,44 @@ describe('팀별 1인당 — 리뷰 R-100', () => {
       expect(per * BigInt(n) <= sum).toBe(true)
       expect((per + 1n) * BigInt(n) > sum).toBe(true)
     }
+  })
+})
+
+describe('팀별 표 정렬 · 앞 여섯 · 꺼낸 팀(03-decisions 13-204, 리뷰 R-114)', () => {
+  const t = (label: string, people: number, amount: bigint) => ({ label, people, amount, perHead: perHead(amount, people) })
+  // 금액 큰 순 A > B > C …, 1인당은 인원이 적은 G 가 가장 크다
+  const rows = [
+    t('A', 10, 700n), t('B', 10, 600n), t('C', 10, 500n), t('D', 10, 400n), t('E', 10, 300n), t('F', 10, 200n),
+    t('G', 1, 100n), t('H', 0, 50n),
+  ]
+  const labels = (xs: { label: string }[]) => xs.map((x) => x.label)
+
+  it('열마다 오름 · 내림 — 금액 · 인원 · 1인당 · 이름', () => {
+    expect(labels(sortTeams(rows, 'amount', 'descending'))).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'])
+    expect(labels(sortTeams(rows, 'amount', 'ascending'))).toEqual(['H', 'G', 'F', 'E', 'D', 'C', 'B', 'A'])
+    // 인원이 같으면 금액 큰 순
+    expect(labels(sortTeams(rows, 'people', 'ascending'))).toEqual(['H', 'G', 'A', 'B', 'C', 'D', 'E', 'F'])
+    expect(labels(sortTeams(rows, 'people', 'descending'))).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'])
+    // 1인당이 없는 팀(인원 0)은 방향과 관계없이 끝
+    expect(labels(sortTeams(rows, 'perHead', 'descending'))).toEqual(['G', 'A', 'B', 'C', 'D', 'E', 'F', 'H'])
+    expect(labels(sortTeams(rows, 'perHead', 'ascending'))).toEqual(['F', 'E', 'D', 'C', 'B', 'A', 'G', 'H'])
+    expect(labels(sortTeams([t('팀10', 1, 1n), t('팀2', 1, 1n), t('가팀', 1, 1n)], 'label', 'ascending'))).toEqual(['가팀', '팀2', '팀10'])
+    expect(labels(sortTeams([t('팀10', 1, 1n), t('팀2', 1, 1n), t('가팀', 1, 1n)], 'label', 'descending'))).toEqual(['팀10', '팀2', '가팀'])
+  })
+
+  it('앞 여섯은 정렬한 순서로 고르고, 고른 팀이 그 밖이면 그 팀만 꺼낸다 — 합은 그대로', () => {
+    const byAmount = sortTeams(rows, 'amount', 'descending')
+    const plain = teamTableRows(byAmount, 6, () => false)
+    expect([labels(plain.top), plain.picked, labels(plain.rest)]).toEqual([['A', 'B', 'C', 'D', 'E', 'F'], null, ['G', 'H']])
+    // 금액 순으로는 G 가 "그 외" — 고르면 꺼내고 "그 외" 에서 뺀다
+    const out = teamTableRows(byAmount, 6, (r) => r.label === 'G')
+    expect([labels(out.top), out.picked?.label, labels(out.rest)]).toEqual([['A', 'B', 'C', 'D', 'E', 'F'], 'G', ['H']])
+    const total = (xs: { amount: bigint }[]) => xs.reduce((s, r) => s + r.amount, 0n)
+    expect(total(out.top) + out.picked!.amount + total(out.rest)).toBe(total(rows))
+    // 1인당 순이면 G 가 앞 여섯 안 — 꺼낼 것이 없다
+    const per = teamTableRows(sortTeams(rows, 'perHead', 'descending'), 6, (r) => r.label === 'G')
+    expect([labels(per.top), per.picked, labels(per.rest)]).toEqual([['G', 'A', 'B', 'C', 'D', 'E'], null, ['F', 'H']])
+    // 여섯 이하면 "그 외" 가 없다
+    expect(teamTableRows(rows.slice(0, 5), 6, () => false).rest).toEqual([])
   })
 })

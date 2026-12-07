@@ -310,6 +310,8 @@ export const ko = {
     commonNote: (top: string | null) => `특정 사람에게 할당되지 않는 비용${top ? ` (${top} 등)` : ''}`,
     restItems: (n: number) => `그 외 ${n}건`,
     restTeam: '그 외 팀',
+    /** 소프트웨어 카드 팀별 표의 열(03-decisions 13-204 ①) */
+    teamCols: { label: '팀', people: '인원', perHead: '1인당', amount: '금액' },
     restJob: '그 외 직무',
     restClass: '그 외',
     stock: '재고',

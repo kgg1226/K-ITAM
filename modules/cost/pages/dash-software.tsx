@@ -7,6 +7,7 @@ import { getSoftwareCard } from '../service'
 import type { CostTabDto, SoftwareCardDto } from '../dto'
 import { ko } from '../locales/ko'
 import { CostCard } from './cost-card'
+import { TEAM_SORTS, type TeamSort } from '../rules'
 
 const d = ko.dash
 
@@ -26,7 +27,7 @@ export function fxLine(c: Pick<SoftwareCardDto, 'fx'>): string | null {
  * 리뷰 R-98) — 셈 · 비교 기준 · 범주색 · 회색 줄 · 외화 문구는 그대로다. 이번 달에 셀 비용 표는 대시보드에 남는다(`dash-month`).
  * `cost.dashSoftware` 가 숨김이면 부르지 않는다(05-questions X-1).
  */
-export default async function DashSoftware({ ctx, locale, card }: PanelProps & { card?: string }) {
+export default async function DashSoftware({ ctx, locale, card, sort, team }: PanelProps & { card?: string; sort?: string; team?: string }) {
   const c = await getSoftwareCard(ctx)
   const notes: string[] = []
   const fx = fxLine(c)
@@ -51,6 +52,8 @@ export default async function DashSoftware({ ctx, locale, card }: PanelProps & {
       initialTab={card}
       // 팀별 머리의 "1인당 월간 비용 추이 →"(screens "재무 상세", 리뷰 R-100) — 상세는 이 카드와 같은 공개 설정(`cost.dashSoftware`)이다
       tabLinks={{ team: { label: ko.finx.teamLink, href: financeTeamCostHref(locale) } }}
+      // 팀별 1인당 화면에서 팀을 눌러 오면 팀별 표를 1인당 큰 순으로, 그 팀을 꺼내 연다(13-204 ③ — 주소의 sort · team). 모르는 값이면 기본
+      teamView={{ sort: (TEAM_SORTS as readonly string[]).includes(sort ?? '') ? (sort as TeamSort) : null, team: team ?? null }}
     />
   )
 }

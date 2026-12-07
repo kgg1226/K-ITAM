@@ -146,8 +146,8 @@ function Table({ d, locale, amount }: { d: TeamCostFinanceDto; locale: string; a
         <tbody>
           {d.rows.map((r) => (
             <tr key={r.orgId}>
-              {/* 비교 탭 소프트웨어 비용 카드의 "팀별" 보기를 연 채 */}
-              <th scope="row" data-label={c.team}><Link href={costCompareHref(locale, { card: 'team' })}>{r.name}</Link></th>
+              {/* 비교 탭 소프트웨어 비용 카드의 "팀별" 표를 1인당 큰 순으로, 이 팀이 "그 외" 에 들면 꺼내어(13-204 ③) */}
+              <th scope="row" data-label={c.team}><Link href={costCompareHref(locale, { card: 'team', sort: 'perHead', team: r.orgId })}>{r.name}</Link></th>
               <td className="num" data-label={c.people}>{t.people(r.people)}</td>
               {amount && d.periods.map((p, i) => {
                 const v = r.perHead?.[i] ?? null

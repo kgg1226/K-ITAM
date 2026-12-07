@@ -256,6 +256,23 @@ export type CostLineDto = {
   softwareId?: string
   /** 보조 정보가 좌석 수("좌석 n / m")로 시작하면 true — 화면이 그 글자를 계정 관리로 가는 링크로 그린다 */
   seatNote?: boolean
+  /** 소프트웨어 카드 팀별 표의 "조직 없음" 줄 — 인원 · 1인당 칸(13-204). 다른 줄은 없다 */
+  people?: number
+  perHeadKrw?: string | null
+}
+
+/**
+ * 소프트웨어 비용 카드 팀별 표의 한 팀(03-decisions 13-204, 리뷰 R-114). 화면이 열 제목으로 정렬하고 정렬한 순서의 앞 여섯 ·
+ * "그 외" 를 정하므로 모든 팀을 보낸다. 인원 · 1인당은 팀별 1인당 화면과 같은 셈(`headcount` · `perHead`).
+ */
+export type TeamCostRowDto = {
+  orgId: string
+  label: string
+  /** 지금 재직 인원(퇴사 제외) */
+  people: number
+  /** 금액 ÷ 인원(원 단위 내림) — 인원이 0 이면 null */
+  perHeadKrw: string | null
+  amountKrw: string
 }
 
 export type CostTabDto = {
@@ -263,6 +280,8 @@ export type CostTabDto = {
   /** 원형 그래프 가운데 — "소프트웨어 24 건" · "팀 4 개 + 공통 계약" */
   center: { label: string; count: number; unit: string }
   lines: CostLineDto[]
+  /** 소프트웨어 카드의 팀별만(13-204) — 모든 팀. 이때 `lines` 는 끝의 회색 줄(조직 없음 · 퇴사자 · 미사용 · 공통 계약)뿐이다 */
+  teams?: TeamCostRowDto[]
 }
 
 /** 사용자별 탭의 한 사람(금액 순위) */

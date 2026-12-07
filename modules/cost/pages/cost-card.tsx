@@ -3,8 +3,9 @@
 import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
 import { won } from '@/core/domain/money-view'
-import type { CostLineDto, CostPersonDto, CostTabDto } from '../dto'
+import type { CostLineDto, CostPersonDto, CostTabDto, TeamCostRowDto } from '../dto'
 import { ko } from '../locales/ko'
+import { percentOf, perHead, sortTeams, teamTableRows, type SortDir, type TeamSort } from '../rules'
 import { accountListHref, softwareHref } from '@/core/ui/links'
 
 const d = ko.dash
@@ -16,7 +17,7 @@ export type CostFigure = { label: string; value: string; unit?: string; sub?: st
  * 대시보드 비용 카드(screens.md "대시보드", 시안 `Main.png` · `CostTabs.png`). 비교 기준을 누르면 카드 안만 바뀐다 —
  * 네 보기의 숫자는 처음에 함께 받는다(클라이언트 상태). 원형 그래프는 CSS 로 그린다(06-tech-choices — 차트 라이브러리 없음).
  */
-export function CostCard({ id, title, basis, figures, tabs, users, notes, locale, empty = d.empty, extra, initialTab, tabLinks }: {
+export function CostCard({ id, title, basis, figures, tabs, users, notes, locale, empty = d.empty, extra, initialTab, tabLinks, teamView }: {
   /** 소프트웨어 이름 링크의 언어(step-U U-12k) */
   locale: string
   id: string
@@ -34,6 +35,8 @@ export function CostCard({ id, title, basis, figures, tabs, users, notes, locale
   initialTab?: string
   /** 비교 기준마다 본문 머리의 이동 — 팀별의 "1인당 월간 비용 추이 →"(screens "재무 상세", 리뷰 R-100) */
   tabLinks?: Partial<Record<string, { label: string; href: string }>>
+  /** 팀별 표를 처음 연 정렬 · 꺼낼 팀(주소의 `sort` · `team` — 팀별 1인당 화면에서 팀을 눌러 왔을 때, 13-204 ③) */
+  teamView?: { sort: TeamSort | null; team: string | null }
 }) {
   const [key, setKey] = useState(tabs.some((t) => t.key === initialTab) ? initialTab : tabs[0]?.key)
   const tab = tabs.find((t) => t.key === key) ?? tabs[0]
@@ -80,7 +83,9 @@ export function CostCard({ id, title, basis, figures, tabs, users, notes, locale
           {tabLinks?.[tab.key] && (
             <p className="cost-card__go"><Link href={tabLinks[tab.key]!.href}>{tabLinks[tab.key]!.label} <span aria-hidden="true">→</span></Link></p>
           )}
-          {tab.key === 'user' && users ? <UserRank users={users} empty={empty} /> : <Breakdown tab={tab} locale={locale} empty={empty} />}
+          {tab.key === 'user' && users ? <UserRank users={users} empty={empty} />
+            : tab.teams ? <TeamTable tab={tab} teams={tab.teams} id={id} empty={empty} view={teamView} />
+            : <Breakdown tab={tab} locale={locale} empty={empty} />}
         </div>
       ) : null}
 
@@ -93,31 +98,38 @@ export function CostCard({ id, title, basis, figures, tabs, users, notes, locale
 
 const color = (l: CostLineDto) => (l.tone ? `var(--c${l.tone})` : 'var(--cg)')
 
-/** 원형 그래프 + 목록 */
-function Breakdown({ tab, locale, empty }: { tab: CostTabDto; locale: string; empty: string }) {
-  const total = tab.lines.reduce((s, l) => s + Number(l.amountKrw), 0)
+/** 원형 그래프 — 줄의 금액 비율과 범주색 */
+function Donut({ tab, lines }: { tab: CostTabDto; lines: CostLineDto[] }) {
+  const total = lines.reduce((s, l) => s + Number(l.amountKrw), 0)
   let at = 0
-  const stops = tab.lines.map((l) => {
+  const stops = lines.map((l) => {
     const from = at
     at += total > 0 ? (Number(l.amountKrw) / total) * 100 : 0
     return `${color(l)} ${from}% ${at}%`
   })
-  const label = tab.lines.map((l) => `${l.label} ${l.percent}%`).join(', ')
+  const label = lines.map((l) => `${l.label} ${l.percent}%`).join(', ')
+  return (
+    <div
+      className="cost-donut"
+      role="img"
+      aria-label={`${d.donut(d.tabs[tab.key])} — ${label}`}
+      style={{ background: total > 0 ? `conic-gradient(${stops.join(', ')})` : 'var(--neutF)' }}
+    >
+      <div className="cost-donut__hole">
+        <span>{tab.center.label}</span>
+        <b>{tab.center.count}</b>
+        <span>{tab.center.unit}</span>
+      </div>
+    </div>
+  )
+}
+
+/** 원형 그래프 + 목록 */
+function Breakdown({ tab, locale, empty }: { tab: CostTabDto; locale: string; empty: string }) {
   if (tab.lines.length === 0) return <p className="cost-card__empty">{empty}</p>
   return (
     <div className="cost-card__split">
-      <div
-        className="cost-donut"
-        role="img"
-        aria-label={`${d.donut(d.tabs[tab.key])} — ${label}`}
-        style={{ background: total > 0 ? `conic-gradient(${stops.join(', ')})` : 'var(--neutF)' }}
-      >
-        <div className="cost-donut__hole">
-          <span>{tab.center.label}</span>
-          <b>{tab.center.count}</b>
-          <span>{tab.center.unit}</span>
-        </div>
-      </div>
+      <Donut tab={tab} lines={tab.lines} />
       <ul className="cost-lines">
         {tab.lines.map((l, i) => (
           <li key={`${l.label}-${i}`}>
@@ -137,6 +149,89 @@ function Breakdown({ tab, locale, empty }: { tab: CostTabDto; locale: string; em
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+/** 범주색 여섯(design-system "차트") — 정렬한 순서의 앞 여섯, 나머지는 회색 "그 외"(13-204 ④) */
+const TONES = 6
+const COLS: TeamSort[] = ['label', 'people', 'perHead', 'amount']
+type TeamLine = { key: string; label: string; people: number | null; perHead: bigint | null; amount: bigint; tone: number | null; note: string | null }
+
+/**
+ * 소프트웨어 비용 카드의 팀별 보기 — 열 팀 · 인원 · 1인당 · 금액의 표(03-decisions 13-204, 리뷰 R-114). 열 제목 버튼을 누르면 그 값으로 정렬,
+ * 다시 누르면 반대(처음 누르면 오름차순 — Modern Web Guidance sortable-table). 기본은 금액 큰 순. 순위 숫자 · 색 강조는 없다. 정렬한 순서의
+ * 앞 여섯에 범주색, 나머지는 회색 "그 외 팀" 한 줄 — 팀별 1인당 화면에서 고른 팀이 그 안에 들면 그 팀만 "그 외" 위에 꺼낸다.
+ * 끝의 회색 줄(조직 없음 · 퇴사자 · 미사용 · 공통 계약)은 정렬하지 않는다. 그 줄들의 인원 · 1인당 칸은 05-questions R114-1 답 전까지 비워 둔다
+ * (조직 없음은 팀과 같은 셈이라 적는다).
+ */
+function TeamTable({ tab, teams, id, empty, view }: {
+  tab: CostTabDto; teams: TeamCostRowDto[]; id: string; empty: string; view?: { sort: TeamSort | null; team: string | null }
+}) {
+  const [sort, setSort] = useState<{ key: TeamSort; dir: SortDir }>({ key: view?.sort ?? 'amount', dir: 'descending' })
+  const rows = teams.map((t) => ({ ...t, perHead: t.perHeadKrw === null ? null : BigInt(t.perHeadKrw), amount: BigInt(t.amountKrw) }))
+  const total = rows.reduce((s, r) => s + r.amount, 0n) + tab.lines.reduce((s, l) => s + BigInt(l.amountKrw), 0n)
+  const { top, picked, rest } = teamTableRows(sortTeams(rows, sort.key, sort.dir), TONES, (r) => r.orgId === view?.team)
+  const restPeople = rest.reduce((s, r) => s + r.people, 0)
+  const restAmount = rest.reduce((s, r) => s + r.amount, 0n)
+  const team = (r: (typeof rows)[number], tone: number | null): TeamLine => ({ key: r.orgId, label: r.label, people: r.people, perHead: r.perHead, amount: r.amount, tone, note: null })
+  const sorted: TeamLine[] = [
+    ...top.map((r, i) => team(r, i + 1)),
+    ...(picked ? [team(picked, null)] : []),
+    ...(rest.length > 0 ? [{ key: 'rest', label: d.restTeam, people: restPeople, perHead: perHead(restAmount, restPeople), amount: restAmount, tone: null, note: null }] : []),
+  ]
+  const gray: TeamLine[] = tab.lines.map((l) => ({
+    key: `gray:${l.label}`, label: l.label, people: l.people ?? null, perHead: l.perHeadKrw ? BigInt(l.perHeadKrw) : null, amount: BigInt(l.amountKrw), tone: null, note: l.note,
+  }))
+  const all = [...sorted, ...gray]
+  if (all.length === 0) return <p className="cost-card__empty">{empty}</p>
+  const donut: CostLineDto[] = all.map((l) => ({
+    label: l.label, note: null, warn: false, amountKrw: l.amount.toString(), percent: percentOf(l.amount, total), tone: l.tone, href: null,
+  }))
+  const click = (key: TeamSort) => setSort((s) => ({ key, dir: s.key === key && s.dir === 'ascending' ? 'descending' : 'ascending' }))
+  const capId = `${id}-team-cap`
+  const c = d.teamCols
+  const row = (l: TeamLine, isGray: boolean) => (
+    <tr key={l.key} className={isGray ? 'cost-team__gray' : undefined}>
+      <th scope="row">
+        <span className="cost-team__name">
+          <i className="cost-lines__dot" style={{ background: l.tone ? `var(--c${l.tone})` : 'var(--cg)' }} aria-hidden />
+          <span className="cost-team__text">
+            <b>{l.label}</b>
+            {l.note ? <span className="cost-lines__note">{l.note}</span> : null}
+          </span>
+        </span>
+      </th>
+      <td className="num">{l.people === null ? '' : d.people(l.people)}</td>
+      <td className="num">{l.people === null ? '' : l.perHead === null ? '—' : won(l.perHead.toString())}</td>
+      <td className="num">{won(l.amount.toString())}</td>
+    </tr>
+  )
+  return (
+    <div className="cost-card__split">
+      <Donut tab={tab} lines={donut} />
+      {/* 좁은 화면에서는 이 칸 안에서만 가로로 민다 — 키보드로도 밀 수 있게 초점을 받고, 표 제목으로 이름을 단다(Modern Web Guidance sortable-table · responsive-table) */}
+      <div className="cost-team" role="region" aria-labelledby={capId} tabIndex={0}>
+        <table className="cost-team__table">
+          <caption id={capId} className="sr-only">{d.tabs.team}</caption>
+          <thead>
+            <tr>
+              {COLS.map((k) => (
+                <th key={k} scope="col" className={k === 'label' ? undefined : 'num'} aria-sort={sort.key === k ? sort.dir : undefined}>
+                  <button type="button" onClick={() => click(k)}>
+                    {c[k]}
+                    <svg className="cost-team__arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10"><path className="cost-team__up" d="M2 4l3-3 3 3" fill="none" stroke="currentColor" strokeWidth="1.4" /><path className="cost-team__down" d="M2 6l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((l) => row(l, l.tone === null))}
+            {gray.map((l) => row(l, true))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }
