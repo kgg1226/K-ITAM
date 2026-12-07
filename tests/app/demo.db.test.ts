@@ -133,8 +133,11 @@ describe('⑤ 시드를 두 번 돌려도 시연 계정은 하나 — 비밀번�
     expect((await prisma.block.findUniqueOrThrow({ where: { id: block.id } })).releasedAt).not.toBeNull()
 
     const logs = await prisma.changeLog.findMany({ where: { OR: [{ entityId: u.id }, { entityId: block.id }] }, orderBy: { at: 'asc' } })
-    expect(logs.map((l) => [l.type, l.source, l.actorId])).toEqual([
-      ['USER_CREATE', 'seed', null], ['PASSWORD_RESET', 'seed', null], ['LOGIN_UNLOCK', 'seed', null], ['BLOCK_RELEASE', 'seed', null],
+    // 첫 시드의 USER_CREATE 가 먼저. 둘째 시드의 셋은 한 트랜잭션이라 `at` 이 같아 순서가 정해지지 않는다 — type 으로 정렬해 비교(리뷰 147)
+    const rows = logs.map((l) => [l.type, l.source, l.actorId])
+    expect(rows[0]).toEqual(['USER_CREATE', 'seed', null])
+    expect(rows.slice(1).sort((a, b) => String(a[0]).localeCompare(String(b[0])))).toEqual([
+      ['BLOCK_RELEASE', 'seed', null], ['LOGIN_UNLOCK', 'seed', null], ['PASSWORD_RESET', 'seed', null],
     ])
     // 이력에 이메일 · 비밀번호가 없다. 대상 글에 계정 id 조각도 없다(03-decisions 13-159 ④)
     expect(JSON.stringify(logs)).not.toContain(DEMO_EMAIL)
