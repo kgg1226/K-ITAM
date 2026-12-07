@@ -399,6 +399,45 @@ export type ContractFacts = {
   kind?: 'PLAN'
   /** 플랜 단가 줄의 달별 원래 통화 금액(보조 단위) — 좌석이 달마다 달라 `amountMinor ÷ 개월 수` 로 셀 수 없다 */
   foreignByMonth?: ReadonlyMap<string, bigint>
+  /** 플랜 단가 줄이 따르는 결제 주기 — 그 플랜을 덮는 계약의 주기(`planPayPart`, 13-182 · 13-211). 계약 줄은 `cycle` 로 가른다 */
+  payPart?: PayPart
+}
+
+/**
+ * 월간 비용의 두 몫(03-flows 13 "월간 비용 나눠 보기", 03-decisions 13-211) — **월 결제**(`MONTHLY`)와 **연 결제 월분**(`ANNUAL` 을 계약
+ * 개월 수로 나눈 몫, `ONETIME` 을 나눈 몫도 여기). 새 숫자가 아니라 지금의 월간 비용을 계약마다 가른 것이다 — 두 몫의 합은 원 단위까지 같다.
+ */
+export type PayPart = 'MONTHLY' | 'ANNUAL'
+
+/** 계약 한 줄이 어느 몫인가 — 플랜 단가 줄은 그 플랜을 덮는 계약의 주기(`payPart`), 계약은 자기 `cycle`(일회성은 연 결제 월분) */
+export function payPartOf(c: Pick<ContractFacts, 'cycle' | 'kind' | 'payPart'>): PayPart {
+  if (c.kind === 'PLAN') return c.payPart ?? 'MONTHLY'
+  return c.cycle === 'MONTHLY' ? 'MONTHLY' : 'ANNUAL'
+}
+
+/**
+ * 플랜 단가 몫의 결제 주기 — 13-182 의 빈 좌석 판정(`idleSeatCover`)과 같다. 덮는 계약이 없으면 월 결제, 일회성뿐이면(`null`) 연 결제 월분
+ * (한 번에 낸 돈을 달마다 나눈다는 성격이 같다 — 03-flows 13 "월간 비용 나눠 보기")
+ */
+export function planPayPart(cover: IdleCover | null): PayPart {
+  return cover === null ? 'ANNUAL' : cover.cycle
+}
+
+/**
+ * 팀 막대의 두 칸(13-211) — 팀 몫 `total` 가운데 월 결제 계약만 같은 나누기로 돌린 몫 `monthly`. 좌석 나누기는 플랜마다 들어온 몫으로 판정이
+ * 갈리므로(계약이 없는 플랜 · 공통 몫) 월 결제만 돌린 몫이 팀 몫을 넘을 수 있다 — 그때는 팀 몫까지만 월 결제로 본다. 연 결제 월분은 나머지라
+ * 두 칸의 합은 늘 팀 몫과 같다.
+ */
+export function teamPayParts(total: bigint, monthly: bigint): { monthlyKrw: string; annualKrw: string } {
+  const m = monthly < 0n ? 0n : monthly > total ? total : monthly
+  return { monthlyKrw: m.toString(), annualKrw: (total - m).toString() }
+}
+
+/** 계약들을 월 결제 몫 · 연 결제 월분 몫으로 가른다 — 각 묶음을 `sharesAt` 에 그대로 넣으면 두 합이 전체와 같다(계약마다 따로 세므로) */
+export function byPayPart<T extends Pick<ContractFacts, 'cycle' | 'kind' | 'payPart'>>(contracts: readonly T[]): Record<PayPart, T[]> {
+  const out: Record<PayPart, T[]> = { MONTHLY: [], ANNUAL: [] }
+  for (const c of contracts) out[payPartOf(c)].push(c)
+  return out
 }
 
 /** 그 달 계약의 **모든** 대상 몫이 단가 플랜에 덮였나 — 계약 금액 전체가 비교로만 간다(13-122, 비고 "단가로 셈") */
