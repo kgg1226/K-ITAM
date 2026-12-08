@@ -175,7 +175,7 @@ export const ko = {
   onetimeHelp: '환산액 중 한 번만 나가는 몫.',
   fieldFrom: '시작 달',
   fieldTo: '끝 달',
-  /** 비용 화면의 주기 버튼 줄(13-9, R-36) — 연간 · 월간 · 일회성 */
+  /** 비용 화면의 주기 버튼 줄(13-9, R-36) — 연 결제 · 월 결제 · 일회성(13-217) */
   cycleFilter: '주기',
   byMonth: '달별',
   fxApplied: '외화 계약의 적용 환율',
@@ -196,13 +196,14 @@ export const ko = {
   fieldEnd: '종료일',
   // 계약 기간(03-flows 12 "계약 기간과 종료일", 03-decisions 13-56 · 13-67 · 13-96, 리뷰 R-39)
   fieldTerm: '기간',
-  termMonth: '월간',
-  termYear: '연간',
+  // 기간은 계약 길이다 — 결제 주기(월 결제 · 연 결제)와 섞이지 않게 "1개월 · 1년"(13-217)
+  termMonth: '1개월',
+  termYear: '1년',
   termOther: '기타',
   termDirect: '직접',
   termOtherPick: '기타 기간',
   /** 기간의 이름 — 3 분기 · 6 반기 · 24 이상은 n년 */
-  termName: (months: number) => (months === 1 ? '월간' : months === 3 ? '분기' : months === 6 ? '반기' : months === 12 ? '연간' : `${months / 12}년`),
+  termName: (months: number) => (months === 1 ? '1개월' : months === 3 ? '분기' : months === 6 ? '반기' : months === 12 ? '1년' : `${months / 12}년`),
   termHelp: '시작일과 기간을 고르면 종료일과 계약 개월 수를 채웁니다. 종료일을 고치면 "직접" 으로 바뀝니다. 기타 — 분기 · 반기 · 2년 … 10년.',
   termAuto: '자동',
   termFilled: (end: string, months: number) => `종료일 ${end} · 계약 개월 수 ${months} — 기간으로 채웠습니다.`,
@@ -236,7 +237,7 @@ export const ko = {
   // 빈 칸 문구는 읽는 사람이 할 수 있는 일만 말한다(13-174 ⑥) — 뒷 문장은 그 계약에 "갱신" 단추가 보일 때만
   yearsEmpty: '이어진 계약이 없습니다.',
   yearsEmptyRenew: '갱신 단추로 다음 계약을 만들면 연도별로 쌓입니다.',
-  // 연도별 비용 금액의 주기 꼬리(13-174 ⑤) — 월간 금액은 한 달 치, 연간은 한 해 치. 일회성은 붙이지 않는다
+  // 연도별 비용 금액의 주기 꼬리(13-174 ⑤) — 월 결제 금액은 한 달 치, 연 결제는 한 해 치. 일회성은 붙이지 않는다
   perCycle: { ANNUAL: '/년', MONTHLY: '/월', ONETIME: '' } as Record<string, string>,
   yearThis: '이 계약',
   fxLegend: '환율',
@@ -280,7 +281,8 @@ export const ko = {
     // 이번 달에 셀 비용 표(03-decisions 13-105)
     monthTitle: '이번 달에 셀 비용',
     monthCols: { software: '소프트웨어', period: '계약 기간', amount: '계약 금액', months: '개월 수', share: '이달 분' },
-    monthMonthly: '월간',
+    /** 월 결제 계약의 개월 수 칸 — 결제 주기 이름(13-217) */
+    monthMonthly: '월 결제',
     /** 플랜 단가 줄의 계약 기간 칸(13-124) */
     monthPlanBasis: '단가 기준',
     monthSum: (w: string) => `이번 달에 걸친 계약의 (금액 ÷ 계약 개월 수) 합 = ${w}`,

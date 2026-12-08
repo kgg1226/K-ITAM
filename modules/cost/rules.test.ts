@@ -639,7 +639,7 @@ describe('이번 달에 셀 비용 — 줄의 합 = 소프트웨어 월 환산(�
     const rows = monthShareRows(all, '2026-11')
     expect(rows.map((r) => r.contractId)).toEqual(['big', 'small', 'm', 'z'])
     expect(rows.map((r) => r.share)).toEqual([400_000n, 86_333n, 50_000n, 0n])
-    // 월간 계약은 금액이 한 달 치라 개월 수가 없다(화면 "월간")
+    // 월간 계약은 금액이 한 달 치라 개월 수가 없다(화면 "월 결제" — 13-217)
     expect(rows.find((r) => r.contractId === 'm')!.months).toBeNull()
     expect(rows.find((r) => r.contractId === 'big')!.months).toBe(12)
     expect(rows.reduce((s, r) => s + r.share, 0n)).toBe(sharesAt(all, '2026-11').software)
