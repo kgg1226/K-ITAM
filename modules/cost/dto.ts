@@ -500,6 +500,17 @@ export type FinanceOverviewDto = {
     bars?: { label: string; krw: string; rest: boolean }[]
     replacement?: { thisYearKrw: string; nextYearKrw: string }
   } | null
+  /**
+   * 내년 소프트웨어 라이선스 예상 비용(리뷰 R-101, 03-decisions 13-189) — `cost.dashSoftware` 가 보일 때만. 금액은 `cost.amount` 가 보일 때만.
+   * `pct` 는 올해 대비(합계끼리), `top` 은 가장 많이 오르는 소프트웨어와 상승분. 올해 금액이 있는 소프트웨어가 없으면 `count` 0.
+   */
+  forecast: {
+    count: number
+    pct: number | null
+    thisYearKrw?: string
+    nextYearKrw?: string
+    top?: { name: string; upKrw: string } | null
+  } | null
 }
 
 /** 교체 예상가 한 칸(올해 · 내년) — 평균가로 센 대수를 함께 */
@@ -638,4 +649,45 @@ export type TeamCostFinanceDto = {
     /** 이번 달 1인당의 전월 대비 % — 금액과 같은 판정 */
     pct?: number | null
   }[]
+}
+
+/** 예상 인상률의 근거(03-flows 13, 03-decisions 13-189) — 관리자 값 · 이 소프트웨어 갱신 기록 · 회사 평균 · 소비자물가 · 없음 */
+export type RaiseSourceDto = 'ADMIN' | 'CHAIN' | 'COMPANY' | 'CPI' | 'NONE'
+
+/**
+ * 내년 소프트웨어 라이선스 예상 비용 상세(`/finance/forecast`, screens "재무 상세", 03-flows 13 표 "내년 예상 비용", 리뷰 R-101). `cost` 조회와
+ * `cost.dashSoftware` 가 있어야 한다. 금액은 `cost.amount` 가 보일 때만. 줄은 이번 달 월간 비용이 있는 소프트웨어 — 내년 예상이 큰 순.
+ */
+export type ForecastFinanceDto = {
+  /** 내년(기준 연도) */
+  year: number
+  /** 가장 최근 소비자물가 — 기준 달 "소비자물가 YYYY/MM". 받은 적이 없으면 null */
+  cpi: { period: string; rate: number } | null
+  rows: {
+    softwareId: string
+    name: string
+    /** 이번 달 몫이 있는 플랜 이름(" · " 로 잇는다). 없으면 null */
+    plan: string | null
+    /** 예상 인상률(%, 소수 한 자리) */
+    pct: number
+    source: RaiseSourceDto
+    /** 줄을 누르면 가는 곳 — 이 소프트웨어 가장 최근 계약의 연도별 비용. 계약이 없으면(단가 플랜만) null */
+    contractId: string | null
+    /** 올해 금액 = 이번 달 월간 비용 × 12 */
+    thisYearKrw?: string
+    nextYearKrw?: string
+  }[]
+  thisYearKrw?: string
+  nextYearKrw?: string
+  /** 합계끼리의 올해 대비 % — 금액과 같은 판정 */
+  pct?: number | null
+}
+
+/**
+ * 소프트웨어 상세 · 수정의 "내년 예상 인상률(%)" 칸(screens "다른 화면에 더하는 칸", 리뷰 R-101) — `cost.amount` 가 보일 때만.
+ * `admin` 은 관리자가 적은 값(없으면 null), `auto` 는 관리자 값을 비웠을 때 쓰는 값과 근거("자동 — 근거 이름 n%").
+ */
+export type SoftwareRaiseDto = {
+  admin: number | null
+  auto: { pct: number; source: RaiseSourceDto }
 }

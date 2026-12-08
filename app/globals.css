@@ -1047,6 +1047,15 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .fin__cut--monthly { color: var(--amber); }
 .fin__cut--annual { color: var(--blue); }
 .fin__empty { font-size: 12.5px; color: var(--tx3); }
+/* 내년 예상 줄(리뷰 R-101, 시안 Finance-Overview ④) — 올해 · 내년 예상 막대 둘. 이름 · 금액은 글로 적는다(색만으로 가르지 않는다) */
+.fin__compare { margin: 0; display: grid; gap: 4px; }
+.fin__compare div { display: grid; grid-template-columns: 4.5rem minmax(3rem, 1fr) auto; align-items: center; gap: 8px; font-size: 12px; }
+.fin__compare dt { color: var(--tx2); }
+.fin__compare dd { display: contents; margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; font-weight: 650; color: var(--tx); }
+.fin__compare-track { display: block; block-size: 10px; border-radius: 3px; background: var(--hover); overflow: hidden; }
+.fin__compare-fill { display: block; block-size: 100%; border-radius: 3px; }
+.fin__compare-fill--base { background: var(--tx3); }
+.fin__compare-fill--up { background: var(--amber); }
 /* 하드웨어 줄 · 이번 달 구성(리뷰 R-99) — 감가상각 몫은 소프트웨어와 다른 범주색, 금액 칸 위 줄은 작은 글 */
 .fin__seg--sw { background: var(--c1); } .fin__seg--hw { background: var(--c3); }
 .fin__amount-sub { display: block; margin-bottom: 2px; font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--tx2); }
@@ -1155,6 +1164,19 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .fin-page__now-name { color: var(--tx); overflow-wrap: anywhere; min-width: 0; }
 .fin-page__now-num { margin-inline-start: auto; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fin-page__note-box { margin: 0 0 12px; font-size: 12.5px; color: var(--tx2); line-height: 1.6; }
+/* 내년 예상 막대(리뷰 R-101, 시안 Finance-Forecast) — 회색 "올해 ₩n" 칸 + 경고색 "내년 예상 상승분" 칸. 칸 이름은 범례 글 · 칸 안 글 */
+.fin-page__seg--base { background: var(--tx3); }
+.fin-page__seg--up { background: var(--amber); padding: 0; min-width: 2px; }
+.fin-page__forecast-legend { margin: 0 0 0 auto; }
+.fin-page__table tfoot th, .fin-page__table tfoot td { font-weight: 650; border-top: 1px solid var(--bd); border-bottom: 0; }
+.fin-page__order { margin: 0 0 12px; }
+@container finpage (width < 44rem) {
+  .fin-page__table tfoot, .fin-page__table tfoot tr, .fin-page__table tfoot th, .fin-page__table tfoot td { display: block; width: auto; }
+  .fin-page__table tfoot tr { padding: 10px 14px; border-top: 1px solid var(--bd); }
+  .fin-page__table tfoot th, .fin-page__table tfoot td { padding: 3px 0; border-top: 0; }
+  .fin-page__table tfoot td:empty { display: none; }
+  .fin-page__forecast-legend { margin: 0; }
+}
 @container finpage (width < 44rem) {
   .fin-page__bars { display: block; }
   .fin-page__bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; margin: 0 0 12px; }

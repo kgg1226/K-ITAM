@@ -1535,3 +1535,40 @@ export function recordedMonths(firstRecord: string | null, months: readonly stri
   const n = months.filter((m) => m >= start).length
   return n < months.length ? n : null
 }
+
+// ── 소비자물가 수집(05-operations "소비자물가 수집", 03-decisions 13-189, 리뷰 R-101) ─────────
+
+/** ECOS `StatisticSearch` 응답의 한 줄 — 실제 응답으로 확인한 칸만(2026-12-08) */
+export type CpiIndexRow = { TIME?: string | null; DATA_VALUE?: string | null }
+
+/** 수집이 저장할 한 달 — 상승률(%, 소수 한 자리) */
+export type CpiRateRow = { period: string; rate: number }
+
+/**
+ * 지수 줄을 달마다의 **전년 동월 대비 상승률**로(05-operations — 이 표는 지수만 준다). 상승률 = (그달 지수 ÷ 12개월 앞 지수 − 1) × 100,
+ * 소수 한 자리 · 0 에서 먼 쪽 반올림. 12개월 앞 지수가 없거나, 지수가 숫자가 아니거나 0 이하면 그달은 뺀다. 달 순으로.
+ * 지수는 `"115.71"` 꼴 글자다 — 소수 둘째 자리까지 정수로 바꿔 부동소수 오차 없이 나눈다.
+ */
+export function cpiRates(rows: readonly CpiIndexRow[]): CpiRateRow[] {
+  const byMonth = new Map<string, bigint>()
+  for (const r of rows) {
+    const t = r.TIME?.trim() ?? ''
+    const v = r.DATA_VALUE?.trim() ?? ''
+    if (!/^\d{6}$/.test(t) || !/^\d+(\.\d{1,4})?$/.test(v)) continue
+    const [int, frac = ''] = v.split('.')
+    const scaled = BigInt(int! + frac.padEnd(4, '0'))
+    if (scaled <= 0n) continue
+    byMonth.set(`${t.slice(0, 4)}-${t.slice(4)}`, scaled)
+  }
+  const out: CpiRateRow[] = []
+  for (const period of [...byMonth.keys()].sort()) {
+    const ago = `${Number(period.slice(0, 4)) - 1}${period.slice(4)}`
+    const before = byMonth.get(ago)
+    if (before === undefined) continue
+    // (지금 − 앞) / 앞 × 1000 → 10분의 1 % 정수, 0 에서 먼 쪽 반올림
+    const twice = ((byMonth.get(period)! - before) * 2000n) / before
+    const tenths = (twice + (twice >= 0n ? 1n : -1n)) / 2n
+    out.push({ period, rate: Number(tenths) / 10 })
+  }
+  return out
+}

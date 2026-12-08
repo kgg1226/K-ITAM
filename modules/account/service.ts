@@ -4,8 +4,9 @@ import type { FilterOp } from '@/core/domain/multi-filter'
 import { SYSTEM_CTX, type Ctx } from '@/core/domain/auth/ctx'
 import {
   canAcceptManager, canAssignManager, canDeleteSoftware, canManageAccount, canManageAccountOf, canManageJobGrade, canReadAllAccounts,
-  canRequestAccount, canReadSoftware, canSeeField,
+  canRequestAccount, canReadSoftware, canSeeCost, canSeeField,
 } from '@/core/domain/auth/policy'
+import { parseRaise } from '@/core/domain/raise'
 import { kstDayOf, kstToday } from '@/core/domain/day'
 import { PRICE_BASIS_DEFAULT, isPriceBasisMonths } from '@/core/domain/plan-price'
 import { readJobDefaultRequestsFrom, saveJobDefaultRequests } from '@/core/app/settings/module-setting'
@@ -392,6 +393,19 @@ export async function listSoftwareNames(
 }
 
 /**
+ * 소프트웨어마다 관리자가 적은 내년 예상 인상률(02-data-model `expectedRaisePct`, 03-decisions 13-189, 리뷰 R-101) — 적은 것만.
+ * 재무 "내년 예상" 과 소프트웨어 상세 · 수정의 칸이 cost 에서 읽는다. 값은 소수 한 자리 %. 금액 공개 판정은 읽는 cost 가 한다.
+ */
+export async function listSoftwareRaises(ctx: Ctx, ids?: readonly string[]): Promise<Map<string, number>> {
+  requireRead(ctx)
+  const rows = await prisma.software.findMany({
+    where: { expectedRaisePct: { not: null }, ...(ids ? { id: { in: [...new Set(ids)] } } : {}) },
+    select: { id: true, expectedRaisePct: true },
+  })
+  return new Map(rows.map((r) => [r.id, Number(r.expectedRaisePct!.toString())]))
+}
+
+/**
  * 여러 플랜의 이름과 소프트웨어를 한 번에. 계약이 한 플랜을 덮을 때(contract_target.planId) cost 가
  * 대상 이름을 채우고, 그 플랜이 계약의 소프트웨어 것인지 미리 본다(03-flows 13 "플랜별 갱신일").
  */
@@ -471,11 +485,19 @@ export async function createSoftware(ctx: Ctx, input: SoftwareInput): Promise<{ 
 
 export async function updateSoftware(
   ctx: Ctx,
-  input: Partial<SoftwareInput> & { id: string; version: number },
+  input: Partial<SoftwareInput> & { id: string; version: number; expectedRaisePct?: string | null },
 ): Promise<void> {
   requireManage(ctx)
   const name = input.name?.trim()
   if (input.name !== undefined && !name) throw new Invalid('이름을 입력해야 합니다.')
+  // 내년 예상 인상률(02-data-model `expectedRaisePct`, 03-decisions 13-189, 리뷰 R-101) — 금액을 보는 칸이라 화면은 비용을 볼 때만 연다.
+  // 쓰기도 같은 판정: `cost` 조회 권한이 없으면 이 칸을 받지 않는다(조회를 숨긴 사람에게 칸이 있다는 것도 알리지 않는다 — 다른 칸은 그대로 고친다)
+  let raise: number | null | undefined
+  if (input.expectedRaisePct !== undefined) {
+    if (!canSeeCost(ctx)) throw new Forbidden()
+    raise = input.expectedRaisePct === null ? null : parseRaise(input.expectedRaisePct)
+    if (raise === undefined) throw new Invalid('내년 예상 인상률은 -50 ~ 100 사이의 숫자로, 소수 한 자리까지 적습니다. 비우면 자동으로 정합니다.')
+  }
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -490,6 +512,7 @@ export async function updateSoftware(
           ...(input.type !== undefined ? { type: input.type } : {}),
           ...(input.note !== undefined ? { note: input.note } : {}),
           ...(input.companyWide !== undefined ? { companyWide: input.companyWide } : {}),
+          ...(raise !== undefined ? { expectedRaisePct: raise === null ? null : new Prisma.Decimal(raise.toFixed(1)) } : {}),
           version: { increment: 1 },
         },
       })

@@ -356,6 +356,8 @@ export const ko = {
   },
 
   // 대시보드 재무 개요(screens "대시보드" 재무 개요, 03-decisions 13-185 · 13-188, 리뷰 R-98) — 좌석 단위는 "석"(13-188)
+  // 소프트웨어 수정 칸의 내년 예상 인상률을 비웠을 때(screens "다른 화면에 더하는 칸" — "자동 — 근거 이름 n%", 리뷰 R-101)
+  raiseAuto: (source: string, pct: string) => `자동 — ${source} ${pct}`,
   fin: {
     title: '재무 개요',
     clickHint: '항목을 누르면 상세 페이지로 이동합니다',
@@ -400,6 +402,12 @@ export const ko = {
     excluded: (n: number) => `계산 제외 ${n}대`,
     restClass: '기타',
     goDetail: (name: string) => `${name} 상세`,
+    // 내년 예상 줄(screens 재무 개요 ④, 리뷰 R-101) — 시안 Finance-Overview 의 말
+    forecastTitle: '내년 소프트웨어 라이선스 예상 비용',
+    forecastSub: (pct: string) => `올해 대비 ${pct} · 예상`,
+    forecastThis: '올해',
+    forecastNext: '내년 예상',
+    forecastTop: (name: string, up: string) => `가장 많이 오르는 항목 · ${name} +${up}`,
   },
 
   // 자산 등록 칸의 취득일(조각 `asset.new`, 03-decisions 13-198 · 리뷰 R-112) — 자산 상세 "구매 정보" 와 같은 말
@@ -455,6 +463,27 @@ export const ko = {
     seats: (n: number) => `${n}석`,
     none: '—',
     noFx: '환율 없음',
+    // 내년 소프트웨어 라이선스 예상 비용(screens "재무 상세" `/finance/forecast`, 리뷰 R-101) — 시안 Finance-Forecast 의 말. 시안의 "월 환산" 은
+    // 쓰지 않는 말이라 "월간 비용"(13-211), "시트" 는 용어집의 "좌석"(06-glossary — R-111 이 함께 바꾼다)
+    forecast: {
+      title: '내년 소프트웨어 라이선스 예상 비용',
+      tag: '금액 · 인상률 모두 예상',
+      desc: '올해 금액(월간 비용 × 12, 지금 좌석 수)에 예상 인상률을 곱했습니다. 좌석 수 변화와 환율은 넣지 않습니다.',
+      barsTitle: '소프트웨어별 올해 → 내년 예상',
+      thisYear: '올해',
+      nextYear: '내년 예상',
+      up: '내년 예상 상승분',
+      rowSub: (pct: string) => `${pct} 예상`,
+      thisIn: (w: string) => `올해 ${w}`,
+      barNote: '막대 끝 금액이 내년 예상 금액입니다. 주황 부분이 내년 예상 상승분입니다.',
+      cols: { software: '소프트웨어 · 플랜', thisYear: '올해', pct: '예상 인상률', source: '인상률 근거', nextYear: '내년 예상' },
+      total: '합계(예상)',
+      source: { ADMIN: '관리자 값', CHAIN: '이 소프트웨어 갱신 기록', COMPANY: '회사 평균', CPI: '소비자물가', NONE: '없음' } as Record<string, string>,
+      orderTitle: '예상 인상률을 정하는 순서',
+      orderBody: '관리자 값이 있으면 그 값을 씁니다. 없으면 ① 이 소프트웨어 갱신 기록 → ② 회사 평균(갱신 기록 3건 이상) → ③ 한국은행 경제통계시스템(ECOS) 소비자물가 상승률 순으로 찾습니다. 소비자물가는 SaaS 인상보다 낮게 나오기 쉬운 하한선입니다.',
+      cpiMonth: (month: string) => `소비자물가 ${month}`,
+      foot: '줄을 누르면 해당 소프트웨어의 갱신 기록으로 이동합니다.',
+    },
     renew: {
       title: '소프트웨어 라이선스 갱신 예정 금액',
       desc: '언제 · 어떤 소프트웨어에 · 얼마가 다시 나가는지 봅니다.',

@@ -31,7 +31,7 @@ const TX_IDIOMS = ['$transaction(', 'unitOfWork.run(']
  *
  * `os_eol` 은 여기 없다. 수집기(core/app/eol)만 쓰고 service 는 쓰지 않으므로 이 가드의 범위 밖이다.
  */
-const LOG_EXEMPT_TABLES = ['costAccrual', 'eolReview', 'auditItem', 'planSeatMonth']
+const LOG_EXEMPT_TABLES = ['costAccrual', 'eolReview', 'auditItem', 'planSeatMonth', 'cpiRate']
 
 /**
  * 결정이 나지 않아 잠시 비켜 둔 함수. **결정이 나면 이 줄을 지운다.**

@@ -18,7 +18,7 @@ import {
   getAssignChoices, getRequestBox, getSoftware, listManagerCandidates, listSeatHolders, listSoftwareAccountPage, type PlanDto,
 } from '@/modules/account/reads'
 import { AccountRows, AssignBlock, ManagerHead, ManagerTransferBox, PlanForm, RequestBox, SoftwareEdit } from '@/modules/account/ui'
-import { getSoftwarePlanCosts, getTargetCosts, listContracts, listPlanRenewals } from '../service'
+import { findSoftwareRaise, getSoftwarePlanCosts, getTargetCosts, listContracts, listPlanRenewals } from '../service'
 import { monthOf, softwareMark } from '../rules'
 import { ko } from '../locales/ko'
 import { amount, won } from '@/core/domain/money-view'
@@ -103,6 +103,8 @@ export default async function SoftwareDetailPage(props: {
 
   // 머리 아래에 여는 칸 — 더 보기(⋯)의 "소프트웨어 수정" · "삭제"(13-35). 권한이 없으면 주소에 있어도 열지 않는다
   const opening = q.edit === '1' && canEditSoftware ? 'edit' : q.do === 'delete' && canDelete ? 'delete' : null
+  // 내년 예상 인상률(리뷰 R-101) — 수정 칸을 열 때만 셈한다. 금액이 보이지 않으면 null
+  const raise = opening === 'edit' && showAmount ? await findSoftwareRaise(ctx, id) : null
   const more = [
     ...(canEditSoftware ? [{ label: ko.editSoftware, href: `${base}?edit=1` }] : []),
     ...(canDelete ? [{ label: ko.deleteSoftware, href: `${base}?do=delete`, danger: true }] : []),
@@ -179,7 +181,13 @@ export default async function SoftwareDetailPage(props: {
       {/* 메모는 머리 아래 한 줄 — 탭과 관계없이 보인다(03-decisions 13-54) */}
       {software.note && <p className="software-detail__note">{software.note}</p>}
 
-      {opening && <SoftwareEdit software={software} mode={opening} closeHref={base} listHref={softwareListHref(locale)} />}
+      {opening && (
+        <SoftwareEdit
+          software={software} mode={opening} closeHref={base} listHref={softwareListHref(locale)}
+          // 내년 예상 인상률 칸(screens "다른 화면에 더하는 칸", 리뷰 R-101) — 금액을 보고(`cost.amount`) 그 값을 쓸 수 있을 때(`cost` 조회)만
+          raise={opening === 'edit' && raise && showContracts ? { admin: raise.admin, autoText: ko.raiseAuto(ko.finx.forecast.source[raise.auto.source]!, `${raise.auto.pct}%`) } : undefined}
+        />
+      )}
 
       {/* 받는 사람에게만 — 대기 칸이 자기 사람일 때(03-decisions 8-3) */}
       <ManagerTransferBox software={software} />
