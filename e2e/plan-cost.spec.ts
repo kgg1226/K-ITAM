@@ -149,7 +149,7 @@ test('소프트웨어 등록 · 수정 칸의 기본 플랜 — 상한 · 좌석
   // 옮긴 뒤 빈 기본 플랜은 걷혔다(지난 달 기록이 없다) — 요약 표에 "팀" 한 줄, 그 칩에 계정 1
   await expect(page.locator('.plan-summary tbody tr').filter({ hasText: '기본 플랜' })).toHaveCount(0)
   await expect(page.locator('.plan-summary tbody tr').filter({ hasText: '팀' })).toHaveCount(1)
-  await expect(page.locator('.plan-summary tbody tr').filter({ hasText: '팀' }).locator('.plan-summary__seat .num')).toHaveText(/^1 \//)
+  await expect(page.locator('.plan-summary tbody tr').filter({ hasText: '팀' }).locator('.seat-use__used')).toHaveText('사용 1시트')
 })
 
 /** 플랜 이름 "기본 플랜" — 부여 칸 도움말의 "직무 기본 플랜"(규칙 설명)은 플랜 이름이 아니라 뺀다 */

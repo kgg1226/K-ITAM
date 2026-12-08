@@ -119,7 +119,8 @@ export const ko = {
   btnAddPlan: '플랜 추가',
   planSummaryCaption: '플랜 요약 — 플랜 이름을 누르면 아래 목록이 그 플랜으로 좁혀집니다',
   planSummaryEmpty: '플랜이 없습니다. "플랜 추가" 로 만드십시오.',
-  colSeatsUsed: '좌석 (사용 / 상한)',
+  /** 플랜 요약 표의 시트 칸 — 분수 대신 "사용 n시트" 와 막대(13-193 ①). 상한 숫자는 적지 않는다 */
+  colSeatsUsed: '시트',
   colUnitMonthly: '좌석당 단가',
   planFree: '무료',
   planContractYes: '계약 있음',
@@ -271,10 +272,11 @@ export const ko = {
     cardMonth: '소프트웨어 월간 비용',
     cardYear: '소프트웨어 연 비용',
     cardYearSub: (label: string, n: number) => `${label} · 계약 ${n}건`,
-    cardRenew: (days: number) => `${days}일 안 계약 갱신`,
+    /** 계약 갱신 카드(13-193 ④) — 제목은 "계약 갱신", 값은 창 안 + 지난 갱신의 합, 아래 한 줄 "90일 안 n건 · 지난 갱신 n건"(지난 것이 0 이면 그 말을 뺀다) */
+    cardRenew: '계약 갱신',
     cardRenewValue: (n: number) => `${n}건`,
-    /** 이름 뒤에 붙는 " · 갱신 31일 전" — 이름을 따로 그릴 때(갱신 링크의 이름을 잇는다, R-72) */
-    cardRenewWhen: (when: string) => ` · ${when}`,
+    cardRenewSoon: (days: number, n: number) => `${days}일 안 ${n}건`,
+    cardRenewPast: (n: number) => `지난 갱신 ${n}건`,
     // 이번 달에 셀 비용 표(03-decisions 13-105)
     monthTitle: '이번 달에 셀 비용',
     monthCols: { software: '소프트웨어', period: '계약 기간', amount: '계약 금액', months: '개월 수', share: '이달 분' },
@@ -316,8 +318,6 @@ export const ko = {
     restClass: '그 외',
     stock: '재고',
     usage: '사용량 기준',
-    seats: (used: number, cap: number) => `좌석 ${used} / ${cap}`,
-    over: (n: number) => `${n}석 초과`,
     people: (n: number) => `${n}명`,
     perHead: (w: string) => `1인당 평균 ${w}`,
     seatCount: (n: number) => `${n}석`,

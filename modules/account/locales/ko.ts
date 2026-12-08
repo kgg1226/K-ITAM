@@ -177,8 +177,11 @@ export const ko = {
   // 소프트웨어 상세 계정 표(03-decisions 13-36, 시안 SoftwareDetail)
   colJob: '직무',
   colAssignedOn: '할당일',
-  seatUse: '사용',
-  seatNotUse: '안 씀',
+  /** 시트 칸 꼬리표(13-193 ⑤) — 체크 칸이 아니라 꼬리표. 바꾸기는 줄의 ⋯ 안(지금 동작 그대로) */
+  seatUse: '시트 사용',
+  seatNotUse: '시트 미사용',
+  toSeatUse: '시트 사용으로',
+  toSeatNotUse: '시트 미사용으로',
   rowMore: (who: string) => `${who} 계정 더 보기`,
   markAdmin: '관리자로 표시',
   unmarkAdmin: '관리자 표시 해제',

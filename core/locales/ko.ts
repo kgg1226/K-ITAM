@@ -77,7 +77,13 @@ export const common = {
   planDelete: '플랜 삭제',
   /** 좌석 상태(⑩ 용어, 06-glossary) — 쓰는 좌석 > 보유 좌석이면 "좌석 초과"("1석 초과"). 같은 것은 알리지 않는다(03-decisions 13-65). */
   seatOverName: '좌석 초과',
-  seatOver: (n: number) => `${n}석 초과`,
+  /**
+   * 시트 칸(03-decisions 13-193 ① · 13-194, screens "표기 다듬기") — 분수 대신 "사용 n시트" 와 막대. **넘을 때만** "n시트 초과",
+   * **남을 때만** "미사용 n시트". 상한 숫자는 적지 않는다(rulebook 04-ui "적게 적는다"). 플랜 요약 표 · 비교 탭 범례가 같이 쓴다
+   */
+  seatUsed: (n: number) => `사용 ${n}시트`,
+  seatOver: (n: number) => `${n}시트 초과`,
+  seatIdle: (n: number) => `미사용 ${n}시트`,
 
   // ── 날짜 입력 칸(03-decisions 9-5 · S-15 — 국문 예시 문구, yyyy/mm/dd) ──
   /** 화면 머리의 더 보기(⋯, 03-decisions S-2) */

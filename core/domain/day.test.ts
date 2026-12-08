@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { RENEW_SOON_DAYS, dayOf, daysLeftText, kstDayOf, kstToday, relativeTime, shiftDays } from './day'
+import { RENEW_SOON_DAYS, SOON_NEAR_DAYS, dayOf, daysLeftText, daysRemainText, daysRemainTone, kstDayOf, kstToday, relativeTime, shiftDays } from './day'
 import { common } from '@/core/locales/ko'
 
 describe('dayOf · kstDayOf — 날짜 칸과 시각 칸을 가른다 (리뷰 01 R-8)', () => {
@@ -162,5 +162,25 @@ describe('남은 날 — 사건의 말을 앞에(03-decisions 13-68 · 13-104, �
 
   it('갱신 임박은 90일(13-103) — D-day 색 단계(60)와 다르다', () => {
     expect(RENEW_SOON_DAYS).toBe(90)
+  })
+})
+
+describe('곧 만료의 남은 날 — "n일 남음 / n일 지남" 한 꼴, 0 은 "오늘"(03-decisions 13-193 ③)', () => {
+  it('경계 — 1일 남음 · 오늘 · 1일 지남', () => {
+    expect(daysRemainText(1)).toBe('1일 남음')
+    expect(daysRemainText(0)).toBe('오늘')
+    expect(daysRemainText(-1)).toBe('1일 지남')
+    expect(daysRemainText(35)).toBe('35일 남음')
+    expect(daysRemainText(-365)).toBe('365일 지남')
+  })
+  it('사건의 말(갱신 · 만료)을 붙이지 않는다 — 종류 꼬리표가 말한다', () => {
+    for (const d of [-3, 0, 3]) expect(daysRemainText(d)).not.toMatch(/갱신|만료|전$/)
+  })
+  it('색 — 지남은 위험, 오늘부터 7일 안은 경고, 그 밖은 없음', () => {
+    expect(SOON_NEAR_DAYS).toBe(7)
+    expect(daysRemainTone(-1)).toBe('past')
+    expect(daysRemainTone(0)).toBe('near')
+    expect(daysRemainTone(7)).toBe('near')
+    expect(daysRemainTone(8)).toBe('')
   })
 })

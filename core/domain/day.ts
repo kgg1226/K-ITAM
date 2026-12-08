@@ -144,6 +144,24 @@ export function daysLeftText(event: string, days: number | null, longPast = ''):
   return `${event} ${-days}일 지남`
 }
 
+/** 곧 만료의 "가까움" — 남은 날이 이 날 수 안이면 경고색(03-decisions 13-193 ③). 지난 것은 위험색 */
+export const SOON_NEAR_DAYS = 7
+
+/**
+ * 대시보드 "곧 만료" 의 남은 날(03-decisions 13-193 ③, screens "표기 다듬기") — 종류 꼬리표("계약 갱신" · "무상 수리")가 사건을 말하므로
+ * 남은 날은 **"n일 남음" / "n일 지남" 한 꼴**이다. 0 은 "오늘". 사건의 말을 앞에 붙이는 `daysLeftText` 와 다르다 — 꼬리표가 없는 자리는 그것을 쓴다.
+ */
+export function daysRemainText(days: number): string {
+  if (days === 0) return '오늘'
+  return days > 0 ? `${days}일 남음` : `${-days}일 지남`
+}
+
+/** 곧 만료 남은 날의 색 — 지남은 위험(`past`), 오늘부터 7일 안은 경고(`near`), 그 밖은 없음(13-193 ③) */
+export function daysRemainTone(days: number): '' | 'near' | 'past' {
+  if (days < 0) return 'past'
+  return days <= SOON_NEAR_DAYS ? 'near' : ''
+}
+
 /**
  * **갱신 임박**의 날 수 — 갱신일이 오늘부터 이 날 수 안이거나 지난 계약(03-decisions 13-68 · 13-103, 03-flows 13 "갱신 임박의 창").
  * 대시보드 "90일 안 계약 갱신" · 소프트웨어 목록 "갱신 임박" · 계약 목록 "90일 안 갱신" · 만료 알림의 계약 갱신이 이 하나를 쓴다.

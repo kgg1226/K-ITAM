@@ -241,9 +241,9 @@ export type MonthlyCostDto = {
 /** 원형 그래프 · 목록의 한 줄. `tone` 이 null 이면 회색(그 외 · 공통 계약 · 미사용 · 재고 · 퇴사자) */
 export type CostLineDto = {
   label: string
-  /** 이름 옆 보조 정보 — "좌석 42 / 45" · "11명 · 1인당 평균 ₩135,000" */
+  /** 이름 옆 보조 정보 — "사용량 기준" · 외화 금액 · "11명 · 1인당 평균 ₩135,000". 시트는 `seat` 이 따로 싣는다 */
   note: string | null
-  /** 보조 정보를 경고색으로(좌석 넘침) */
+  /** 보조 정보를 경고색으로 */
   warn: boolean
   amountKrw: string
   /** 합계에 대한 비율(%), 소수 첫째 자리 */
@@ -254,8 +254,12 @@ export type CostLineDto = {
   href: string | null
   /** 소프트웨어 줄이면 그 소프트웨어 — 이름이 소프트웨어 상세로 가는 링크(step-U U-12k). 묶음 · 팀 · 사람 줄은 없다 */
   softwareId?: string
-  /** 보조 정보가 좌석 수("좌석 n / m")로 시작하면 true — 화면이 그 글자를 계정 관리로 가는 링크로 그린다 */
-  seatNote?: boolean
+  /**
+   * 소프트웨어 줄의 시트(03-decisions 13-193 ①) — 상한 있는 플랜의 쓰는 시트 합 · 보유 합 · 넘긴 시트 합 · 남은 시트 합(플랜마다 센 합이라
+   * 한 플랜의 초과가 다른 플랜의 미사용을 지우지 않는다). 화면은 "사용 n시트" 와 막대, 넘을 때만 "n시트 초과" · 남을 때만 "미사용 n시트" 를 그리고
+   * 상한 숫자는 적지 않는다. "사용 n시트" 는 계정 관리로 가는 링크. `software.seats` 가 숨김이거나 상한 있는 플랜이 없으면(사용량 기준) 필드째 없다
+   */
+  seat?: { used: number; total: number; over: number; idle: number }
   /** 소프트웨어 카드 팀별 표의 "조직 없음" 줄 — 인원 · 1인당 칸(13-204). 다른 줄은 없다 */
   people?: number
   perHeadKrw?: string | null

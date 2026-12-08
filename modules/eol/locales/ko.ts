@@ -30,10 +30,11 @@ export const ko = {
   needsRecheck: '재확인 필요',
   needsRecheckHelp: 'OS 가 바뀌어 이전 확인이 무효가 되었습니다.',
 
-  /** 표 위 요약 띠(13-63, 리뷰 R-47) — 판정 건수와 수집일 */
+  /** 표 위 요약 칸 넷(13-193 ②, screens "표기 다듬기") — 판정 건수 셋과 마지막 수집. 이름 위 · 값 아래 */
   statsLabel: '보안 지원 종료 요약',
-  fetchedLabel: '수집일',
-  notFetchedShort: '아직 수집 전',
+  fetchedLabel: '마지막 수집',
+  notFetchedShort: '아직 안 함',
+  statCount: (n: number) => `${n}대`,
   daysPast: (n: number) => (n >= 0 ? `${n}일 지남` : `${-n}일 남음`),
   limited: (shown: number, total: number) =>
     `${total}건 중 ${shown}건만 보입니다. 범위를 좁혀 다시 보십시오.`,
