@@ -592,7 +592,7 @@ function assertPlan(input: Pick<PlanInput, 'seatTotal' | 'unitPrice' | 'currency
     throw new Invalid('단가 기준은 월 · 분기 · 반기 · 연 · 2년 ~ 10년 가운데 하나여야 합니다.')
   }
   if (input.seatTotal !== null && (!Number.isInteger(input.seatTotal) || input.seatTotal < 0)) {
-    throw new Invalid('좌석 수는 0 이상의 정수이거나 비어 있어야 합니다.')
+    throw new Invalid('시트 수는 0 이상의 정수이거나 비어 있어야 합니다.')
   }
   if (input.currency !== null && !CURRENCY.test(input.currency)) {
     throw new Invalid('통화는 USD 처럼 세 자리 대문자로 적으십시오.')
@@ -760,7 +760,7 @@ export async function deletePlan(ctx: Ctx, id: string): Promise<void> {
     // 달별 비용 기록(13-121 ③ — 지우지 않는 표). 지난 달 줄이 있으면 막는다 — 이미 센 비용이 사라지지 않게. 이 달 줄만 있으면 함께 지운다
     const period = monthOfDay(kstToday())
     const past = await tx.planSeatMonth.count({ where: { planId: id, period: { lt: period } } })
-    if (past > 0) throw new Conflict('이 플랜의 달별 비용 기록이 있어 지울 수 없습니다. 단가를 지우고 좌석을 비워 두십시오.')
+    if (past > 0) throw new Conflict('이 플랜의 달별 비용 기록이 있어 지울 수 없습니다. 단가를 지우고 시트를 비워 두십시오.')
     await tx.planSeatMonth.deleteMany({ where: { planId: id, period } })
 
     // 이 플랜만 덮는 계약이 있으면 외래키(Restrict)가 막는다. 계약은 cost(층 2)의 표라 여기서 세지 않는다 —
@@ -1204,7 +1204,7 @@ function assertShape(input: {
   }
   // 플랜 없이 좌석을 쓴다고 적으면 어느 좌석 바에도 나타나지 않는 계정이 된다.
   if (input.consumesSeat && !input.planId) {
-    throw new Invalid('좌석을 소비하는 계정은 플랜을 골라야 합니다.')
+    throw new Invalid('시트를 소비하는 계정은 플랜을 골라야 합니다.')
   }
 }
 
@@ -1412,7 +1412,7 @@ export async function updateAccount(ctx: Ctx, input: AccountPatch): Promise<Assi
         input.consumesSeat !== undefined ? input.consumesSeat : before.consumesSeat
       await assertPlanOf(tx, before.softwareId, planId)
       if (consumesSeat && !planId) {
-        throw new Invalid('좌석을 소비하는 계정은 플랜을 골라야 합니다.')
+        throw new Invalid('시트를 소비하는 계정은 플랜을 골라야 합니다.')
       }
 
       const { count } = await tx.softwareAccount.updateMany({

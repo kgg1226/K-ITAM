@@ -57,13 +57,13 @@ describe('한 화면 안의 상자 — 요약 띠 · 필터 줄(리뷰 R-47)', (
     expect(page.text).toMatch(/<FilterBar\b/)
   })
 
-  it('요약 띠를 쓰는 화면 — 소프트웨어 · 로그인 이력 · 지원 종료 · 비용·계약 목록과 계약 상세의 합계', () => {
+  // 보안 지원 종료는 요약 띠 대신 칸 넷이다(03-decisions 13-193 ②, screens "표기 다듬기")
+  it('요약 띠를 쓰는 화면 — 소프트웨어 · 로그인 이력 · 비용·계약 목록과 계약 상세의 합계', () => {
     const users = sources.filter((s) => /<SummaryBand\b/.test(s.text)).map((s) => s.file).sort()
     expect(users).toEqual([
       'modules/cost/pages/contract-detail.tsx',
       'modules/cost/pages/cost-dashboard.tsx',
       'modules/cost/pages/software-list.tsx',
-      'modules/eol/pages/eol-list.tsx',
       'modules/ip-guard/pages/login-log.tsx',
     ])
   })

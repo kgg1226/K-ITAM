@@ -6,7 +6,7 @@ import type { FieldSpec } from '@/core/domain/auth/visibility'
 
 export const fields = {
   seats: {
-    key: 'software.seats', area: 'software', label: '전체 좌석 · 남은 좌석', group: '소프트웨어', order: 1,
+    key: 'software.seats', area: 'software', label: '전체 시트 · 남은 시트', group: '소프트웨어', order: 1,
     defaults: { general: true, manager: true },
   },
   plan: {
@@ -19,7 +19,7 @@ export const fields = {
   },
   holder: {
     key: 'software.holder', area: 'software', label: '라이선스 사용자 이름', group: '소프트웨어', order: 4,
-    description: '공개하면 소프트웨어 상세에 좌석 사용자 이름을 보입니다(로그인 아이디 없이)',
+    description: '공개하면 소프트웨어 상세에 시트 사용자 이름을 보입니다(로그인 아이디 없이)',
     defaults: { general: false, manager: true },
   },
   /** 금액이라 항목이 `cost` 다. 비용은 위 층(cost)의 정보라 이 모듈이 자기 열쇠로 선언한다(05-questions U4-4). */

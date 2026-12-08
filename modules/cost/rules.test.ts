@@ -372,11 +372,11 @@ describe('그달 금액 — 이어 붙이기 · 지난 갱신 · 해지(U7-5 (�
   })
 })
 
-describe('좌석으로 나누기 — 사람 몫 + 미사용 + 공통 계약 = 월 환산(U7-2 (가))', () => {
+describe('시트로 나누기 — 사람 몫 + 미사용 + 공통 계약 = 월 환산(U7-2 (가))', () => {
   const people = (planId: string, n: number, from = 0): SeatFacts[] =>
     Array.from({ length: n }, (_, i) => ({ planId, personId: `p${from + i}`, shared: false }))
 
-  it('상한 10석 · 8석 사용 — 1석 100,000원, 미사용 2석 200,000원', () => {
+  it('상한 10시트 · 8시트 사용 — 1시트 100,000원, 미사용 2시트 200,000원', () => {
     const a = allocateSoftware([{ id: 'x', seatTotal: 10 }], people('x', 8), [{ planId: null, amount: 1_000_000n }])
     expect(a.byPerson.get('p0')).toBe(100_000n)
     expect(a.unused).toBe(200_000n)
@@ -384,7 +384,7 @@ describe('좌석으로 나누기 — 사람 몫 + 미사용 + 공통 계약 = �
     expect(a.common).toBe(0n)
     expect(balanced(a)).toBe(a.total)
   })
-  it('좌석을 넘겨 쓰면(33석에 34) 사용 좌석으로 나눠 미사용이 음수가 되지 않는다', () => {
+  it('시트를 넘겨 쓰면(33석에 34) 사용 시트로 나눠 미사용이 음수가 되지 않는다', () => {
     const a = allocateSoftware([{ id: 'x', seatTotal: 33 }], people('x', 34), [{ planId: null, amount: 330_000n }])
     expect(a.unused).toBe(0n)
     expect(a.unusedSeats).toBe(0)
@@ -393,14 +393,14 @@ describe('좌석으로 나누기 — 사람 몫 + 미사용 + 공통 계약 = �
     expect(a.common).toBe(330_000n - 9_705n * 34n)
     expect(balanced(a)).toBe(a.total)
   })
-  it('상한 없는 플랜만 있으면 사람에게 나누지 않고 공통 계약 — 좌석 소비를 켠 계정이 있어도 넘치지 않는다', () => {
+  it('상한 없는 플랜만 있으면 사람에게 나누지 않고 공통 계약 — 시트 소비를 켠 계정이 있어도 넘치지 않는다', () => {
     const a = allocateSoftware([{ id: 'u', seatTotal: null }], people('u', 5), [{ planId: null, amount: 960_000n }])
     expect(a.usageBased).toBe(true)
     expect(a.byPerson.size).toBe(0)
     expect(a.common).toBe(960_000n)
     expect(balanced(a)).toBe(a.total)
   })
-  it('전체 계약은 플랜 계약이 없는 상한 있는 플랜에만, 좌석 비율로 나눈다', () => {
+  it('전체 계약은 플랜 계약이 없는 상한 있는 플랜에만, 시트 비율로 나눈다', () => {
     const plans: PlanFacts[] = [{ id: 'biz', seatTotal: 10 }, { id: 'ent', seatTotal: 5 }, { id: 'free', seatTotal: null }]
     const seats = [...people('biz', 10), ...people('ent', 5, 10), ...people('free', 3, 20)]
     const shares: SoftwareShare[] = [{ planId: 'ent', amount: 500_000n }, { planId: null, amount: 1_000_000n }]
@@ -612,10 +612,13 @@ describe('필터 버튼 — 갱신 임박 · 계약', () => {
     expect(contractButtons({ archivedAt: '2026-01-01', terminatedAt: null, renewDays: null, renewed: true })).toEqual(['archived'])
   })
 
-  it('필터 · 카드 이름의 날 수는 갱신 임박 상수와 같다 — "90일 안 갱신" · "90일 안 계약 갱신" · "90일 안에 갱신"', async () => {
+  it('필터 · 카드의 날 수는 갱신 임박 상수와 같다 — "90일 안 갱신" · 계약 갱신 카드 "90일 안 n건" · "90일 안에 갱신"', async () => {
     const { RENEW_SOON_DAYS } = await import('./rules')
     expect(ko.filterRenewWithin).toBe(`${RENEW_SOON_DAYS}일 안 갱신`)
-    expect(ko.dash.cardRenew(RENEW_SOON_DAYS)).toBe('90일 안 계약 갱신')
+    // 계약 갱신 카드(13-193 ④) — 제목에 날 수가 없고, 아래 한 줄이 "90일 안 n건 · 지난 갱신 n건"
+    expect(ko.dash.cardRenew).toBe('계약 갱신')
+    expect(ko.dash.cardRenewSoon(RENEW_SOON_DAYS, 2)).toBe('90일 안 2건')
+    expect(ko.dash.cardRenewPast(1)).toBe('지난 갱신 1건')
     expect(ko.cardRenew(RENEW_SOON_DAYS)).toBe('90일 안에 갱신')
   })
 })
@@ -1006,7 +1009,7 @@ describe('leaveAccountCosts — 퇴사 정리 상자 해제할 계정의 줄 금
   const seat = new Map<string, bigint | null>([['pro', 12000n], ['team', 30000n], ['free', 0n], ['usd-no-fx', null]])
   const row = (id: string, planId: string | null, seatCounted = true) => ({ id, planId, seatCounted })
 
-  it('줄마다 그 플랜의 1석 월 단가, 합계는 금액이 붙은 줄의 합', () => {
+  it('줄마다 그 플랜의 1시트 월 단가, 합계는 금액이 붙은 줄의 합', () => {
     const got = leaveAccountCosts([row('a', 'pro'), row('b', 'team'), row('c', 'pro')], seat)
     expect(got.rows.map((r) => r.monthlyKrw)).toEqual(['12000', '30000', '12000'])
     expect(got.totalKrw).toBe('54000')
@@ -1018,7 +1021,7 @@ describe('leaveAccountCosts — 퇴사 정리 상자 해제할 계정의 줄 금
     expect(got.totalKrw).toBe('12000')
   })
 
-  it('비활성 줄 · 좌석을 쓰지 않는 줄(셈에 들지 않음)은 금액 없이 줄만, 합계에서 뺀다(03-decisions 13-196)', () => {
+  it('비활성 줄 · 시트를 쓰지 않는 줄(셈에 들지 않음)은 금액 없이 줄만, 합계에서 뺀다(03-decisions 13-196)', () => {
     const got = leaveAccountCosts([row('active', 'pro'), row('suspended', 'team', false), row('no-seat', 'pro', false)], seat)
     expect(got.rows.map((r) => [r.id, r.monthlyKrw])).toEqual([['active', '12000'], ['suspended', null], ['no-seat', null]])
     expect(got.totalKrw).toBe('12000')
@@ -1050,7 +1053,7 @@ describe('leaveAccountCosts — 합계 두 줄(03-flows 3 "퇴사 정리 합계 
     expect(leaveAccountCosts([row('a', 'capped')], seat, seats)).toMatchObject({ reduceKrw: null, keepKrw: '30000', totalKrw: '30000' })
   })
 
-  it('상한을 1석 넘김 + 같은 플랜 퇴사자 계정 둘 → 하나(앞 줄)는 줄어드는 비용, 하나는 나가는 비용', () => {
+  it('상한을 1시트 넘김 + 같은 플랜 퇴사자 계정 둘 → 하나(앞 줄)는 줄어드는 비용, 하나는 나가는 비용', () => {
     expect(leaveAccountCosts([row('a', 'over'), row('b', 'over')], seat, seats)).toMatchObject({ reduceKrw: '9000', keepKrw: '9000', totalKrw: '18000' })
   })
 
@@ -1072,8 +1075,8 @@ describe('leaveAccountCosts — 합계 두 줄(03-flows 3 "퇴사 정리 합계 
   })
 })
 
-describe('미사용 좌석의 결제 주기(13-182 · 13-184, 리뷰 R-97)', () => {
-  it('idleSeats — 상한까지 남은 좌석, 상한 없음 · 넘겨 씀은 0', () => {
+describe('미사용 시트의 결제 주기(13-182 · 13-184, 리뷰 R-97)', () => {
+  it('idleSeats — 상한까지 남은 시트, 상한 없음 · 넘겨 씀은 0', () => {
     expect(idleSeats(10, 7)).toBe(3)
     expect(idleSeats(10, 10)).toBe(0)
     expect(idleSeats(10, 12)).toBe(0)
@@ -1081,7 +1084,7 @@ describe('미사용 좌석의 결제 주기(13-182 · 13-184, 리뷰 R-97)', () 
     expect(idleSeats(3, -1)).toBe(3)
   })
 
-  it('idleSeats 는 allocateSoftware 의 미사용 좌석과 같은 수다(대시보드와 같은 함수)', () => {
+  it('idleSeats 는 allocateSoftware 의 미사용 시트와 같은 수다(대시보드와 같은 함수)', () => {
     const plans: PlanFacts[] = [{ id: 'a', seatTotal: 10 }, { id: 'b', seatTotal: 2 }, { id: 'c', seatTotal: null }]
     const seats: SeatFacts[] = [
       ...Array.from({ length: 7 }, (_, i) => ({ planId: 'a', personId: `p${i}`, shared: false })),
@@ -1120,15 +1123,15 @@ describe('미사용 좌석의 결제 주기(13-182 · 13-184, 리뷰 R-97)', () 
     expect(idleSeatCover('p', [t({ planId: null, cycle: 'ONETIME', live: false })])).toBeNull()
   })
 
-  it('idleSeatKrw — 월은 1석 × 빈 좌석, 연은 × 12, 환율 없음은 null', () => {
+  it('idleSeatKrw — 월은 1시트 × 빈 시트, 연은 × 12, 환율 없음은 null', () => {
     expect(idleSeatKrw(15_000n, 3, 'MONTHLY')).toBe(45_000n)
     expect(idleSeatKrw(15_000n, 3, 'ANNUAL')).toBe(540_000n)
     expect(idleSeatKrw(null, 3, 'MONTHLY')).toBeNull()
   })
 
   it('화면 말 — 월 · 연이 글로도 다르다', () => {
-    expect(ko.idleMonthly(3, '₩45,000')).toBe('빈 좌석 3 · 축소 가능 · 매월 ₩45,000')
-    expect(ko.idleAnnual(3, '2027/03/31', '₩540,000')).toBe('빈 좌석 3 · 다음 갱신 시 축소 권고(2027/03/31) · 연 ₩540,000')
+    expect(ko.idleMonthly(3, '₩45,000')).toBe('빈 시트 3 · 축소 가능 · 매월 ₩45,000')
+    expect(ko.idleAnnual(3, '2027/03/31', '₩540,000')).toBe('빈 시트 3 · 다음 갱신 시 축소 권고(2027/03/31) · 연 ₩540,000')
   })
 })
 
@@ -1330,7 +1333,7 @@ describe('갱신 예정의 달마다 누계 — 리뷰 R-100', () => {
   })
 })
 
-describe('미사용 좌석 — 이어진 달 · 기록 시작 — 리뷰 R-100', () => {
+describe('미사용 시트 — 이어진 달 · 기록 시작 — 리뷰 R-100', () => {
   const idle = (map: Record<string, number>) => (p: string) => (p in map ? map[p]! : null)
 
   it('이번 달까지 끊기지 않은 달 수 — 끊긴 달(0)에서 다시 1', () => {
@@ -1353,7 +1356,7 @@ describe('미사용 좌석 — 이어진 달 · 기록 시작 — 리뷰 R-100',
   })
 })
 
-describe('미사용 좌석 그래프 아래 목록 — 03-decisions 13-207', () => {
+describe('미사용 시트 그래프 아래 목록 — 03-decisions 13-207', () => {
   it('이어진 달 2 는 정리 권고가 아니고 3 부터 정리 권고', () => {
     expect(r100Cleanup(0)).toBe(false)
     expect(r100Cleanup(2)).toBe(false)

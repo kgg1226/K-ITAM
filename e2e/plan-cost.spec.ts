@@ -44,7 +44,7 @@ async function account(page: Page, softwareId: string, planId: string | null, pe
   })
 }
 
-test('단가 플랜 — 요약 표의 월 환산 · 덮인 계약의 비교 줄 · 섞인 계약 경고 · 좌석 초과 상자의 비용 문장', async ({ page }) => {
+test('단가 플랜 — 요약 표의 월 환산 · 덮인 계약의 비교 줄 · 섞인 계약 경고 · 시트 초과 상자의 비용 문장', async ({ page }) => {
   const tag = tagOf()
   const sw = (await post<{ id: string }>(page, '/api/account/software', { name: `E2E 단가 ${tag}`, vendor: null, type: 'SAAS', note: null }))!
   // 단가 플랜 — 상한 2 · 좌석당 월 ₩10,000. 단가 없는 플랜 — 상한 없음
@@ -62,7 +62,7 @@ test('단가 플랜 — 요약 표의 월 환산 · 덮인 계약의 비교 줄 
   await expect(summary.locator('thead th')).toContainText(['월간 비용'])
   const row = (name: string) => summary.locator('tbody tr').filter({ hasText: name })
   await expect(row('단가 둘').locator('td[data-label="월간 비용"] b')).toHaveText('₩20,000')
-  await expect(row('단가 둘').locator('td[data-label="월간 비용"] .plan-summary__cost')).toHaveText('좌석 2석 × ₩10,000')
+  await expect(row('단가 둘').locator('td[data-label="월간 비용"] .plan-summary__cost')).toHaveText('시트 2시트 × ₩10,000')
   await expect(row('단가 없음').locator('td[data-label="월간 비용"]')).toHaveText('계약으로 셈')
   await expect(summary.locator('tbody tr').filter({ hasText: '기본 플랜' })).toHaveCount(0)
   // 계약이 아직 없으니 섞인 계약 경고도 없다
@@ -76,8 +76,8 @@ test('단가 플랜 — 요약 표의 월 환산 · 덮인 계약의 비교 줄 
   await form.getByLabel('플랜', { exact: true }).selectOption({ label: '단가 둘' })
   await form.getByRole('button', { name: '계정 할당' }).click()
   const box = form.getByRole('alert')
-  await expect(box).toContainText('단가 둘 좌석 2석을 모두 쓰고 있습니다. 할당하면 쓰는 좌석이 3석이 되어 1석 초과됩니다.')
-  await expect(box.locator('.seat-over__cost')).toHaveText('그래도 할당하면 비용도 3석(월 ₩30,000)으로 셉니다.')
+  await expect(box).toContainText('단가 둘 시트 2시트를 모두 쓰고 있습니다. 할당하면 쓰는 시트가 3시트가 되어 1시트 초과됩니다.')
+  await expect(box.locator('.seat-over__cost')).toHaveText('그래도 할당하면 비용도 3시트(월 ₩30,000)로 셉니다.')
   // 단가 없는 플랜은 비용 문장이 없다 — 비용이 계약이라 사실이 아니다
   await box.getByRole('button', { name: '취소' }).click()
 
@@ -95,7 +95,7 @@ test('단가 플랜 — 요약 표의 월 환산 · 덮인 계약의 비교 줄 
   await expect(page.getByRole('note').filter({ hasText: '단가 없는 플랜(단가 없음)의 비용이 빠집니다' })).toBeVisible()
 })
 
-test('소프트웨어 등록 · 수정 칸의 기본 플랜 — 상한 · 좌석당 단가로 세고, 플랜을 처음 더하면 계정을 옮길지 묻는다', async ({ page }) => {
+test('소프트웨어 등록 · 수정 칸의 기본 플랜 — 상한 · 시트당 단가로 세고, 플랜을 처음 더하면 계정을 옮길지 묻는다', async ({ page }) => {
   const tag = tagOf()
   // 이름에 "기본 플랜" 을 넣지 않는다 — 다른 시험이 화면 전체에서 그 글자가 없음을 본다(13-127)
   const name = `E2E 기본칸 ${tag}`
@@ -104,10 +104,10 @@ test('소프트웨어 등록 · 수정 칸의 기본 플랜 — 상한 · 좌석
   await page.goto('/ko/software?new=1')
   const form = page.locator('.software__new form')
   await form.getByLabel('이름', { exact: true }).fill(name)
-  const plan = form.getByRole('group', { name: '기본 플랜 — 좌석 · 단가' })
+  const plan = form.getByRole('group', { name: '기본 플랜 — 시트 · 단가' })
   await expect(plan).toBeVisible()
-  await plan.getByLabel('좌석 상한').fill('5')
-  await plan.getByLabel('좌석당 단가').fill('12000')
+  await plan.getByLabel('시트 상한').fill('5')
+  await plan.getByLabel('시트당 단가').fill('12000')
   await expect(plan.locator('.plan-form__monthly output b')).toHaveText('₩12,000')
   await form.getByRole('button', { name: '저장' }).click()
   await expect(page.locator('.software__new')).toHaveCount(0)
@@ -126,10 +126,10 @@ test('소프트웨어 등록 · 수정 칸의 기본 플랜 — 상한 · 좌석
   // ── 수정 — 칸에 지금 값이 차 있고, 상한을 3 으로 줄이면 ₩36,000 ──
   await page.goto(`/ko/software/${sw.id}?edit=1`)
   const edit = page.locator('.software-edit form')
-  const editPlan = edit.getByRole('group', { name: '기본 플랜 — 좌석 · 단가' })
-  await expect(editPlan.getByLabel('좌석 상한')).toHaveValue('5')
-  await expect(editPlan.getByLabel('좌석당 단가')).toHaveValue('12000')
-  await editPlan.getByLabel('좌석 상한').fill('3')
+  const editPlan = edit.getByRole('group', { name: '기본 플랜 — 시트 · 단가' })
+  await expect(editPlan.getByLabel('시트 상한')).toHaveValue('5')
+  await expect(editPlan.getByLabel('시트당 단가')).toHaveValue('12000')
+  await editPlan.getByLabel('시트 상한').fill('3')
   await edit.getByRole('button', { name: '저장' }).click()
   await expect(page.locator('.software-edit')).toHaveCount(0)
   await expect(monthly).toHaveText('₩36,000')
@@ -149,7 +149,7 @@ test('소프트웨어 등록 · 수정 칸의 기본 플랜 — 상한 · 좌석
   // 옮긴 뒤 빈 기본 플랜은 걷혔다(지난 달 기록이 없다) — 요약 표에 "팀" 한 줄, 그 칩에 계정 1
   await expect(page.locator('.plan-summary tbody tr').filter({ hasText: '기본 플랜' })).toHaveCount(0)
   await expect(page.locator('.plan-summary tbody tr').filter({ hasText: '팀' })).toHaveCount(1)
-  await expect(page.locator('.plan-summary tbody tr').filter({ hasText: '팀' }).locator('.plan-summary__seat .num')).toHaveText(/^1 \//)
+  await expect(page.locator('.plan-summary tbody tr').filter({ hasText: '팀' }).locator('.seat-use__used')).toHaveText('사용 1시트')
 })
 
 /** 플랜 이름 "기본 플랜" — 부여 칸 도움말의 "직무 기본 플랜"(규칙 설명)은 플랜 이름이 아니라 뺀다 */

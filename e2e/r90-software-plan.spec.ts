@@ -108,7 +108,7 @@ test('라 · 마 — 플랜 칸의 통화는 고르기 칸(KRW · USD · JPY · 
     ['1.005', '소수점은 두 자리까지입니다.'],
     ['1,000', '금액은 숫자로 적으십시오.'],
   ] as const) {
-    await form.getByLabel('좌석당 단가').fill(price)
+    await form.getByLabel('시트당 단가').fill(price)
     await currency.selectOption('USD')
     await form.getByRole('button', { name: '플랜 만들기' }).click()
     await expect(form.locator('.field-error')).toHaveText(message)

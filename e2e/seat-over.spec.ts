@@ -37,7 +37,7 @@ async function account(page: Page, softwareId: string, planId: string, personId:
   })
 }
 
-test('소프트웨어 상세 — 딱 채우는 할당은 묻지 않고, 넘게 되면 상자가 뜬다. 취소 · 좌석 상한 고치기 · 그래도 할당', async ({ page }) => {
+test('소프트웨어 상세 — 딱 채우는 할당은 묻지 않고, 넘게 되면 상자가 뜬다. 취소 · 시트 상한 고치기 · 그래도 할당', async ({ page }) => {
   const tag = tagOf()
   const role = `E2E 초과 직무 ${tag}`
   await post(page, '/api/directory/job-roles', { name: role, cia: { c: 1, i: 1, a: 1 } })
@@ -69,8 +69,8 @@ test('소프트웨어 상세 — 딱 채우는 할당은 묻지 않고, 넘게 �
   await submit.click()
   await expect(form.locator('.field-done')).toHaveText('1명에게 붙였습니다.')
   await expect(box).toHaveCount(0)
-  await expect(summary.filter({ hasText: '상한 둘' }).locator('.plan-summary__seat .num')).toHaveText('2 / 2')
-  await expect(page.getByText('좌석 한도 도달')).toHaveCount(0)
+  await expect(summary.filter({ hasText: '상한 둘' }).locator('.seat-use__used')).toHaveText('사용 2시트')
+  await expect(page.getByText('시트 한도 도달')).toHaveCount(0)
   await expect(summary.filter({ hasText: '상한 둘' }).locator('.tag--warn, .tag--quiet:has-text("한도")')).toHaveCount(0)
 
   // ── 꽉 찬 플랜에 한 명 — 보내지 않고 묻는다. 문장은 기준 그림 U1 그대로, 비용 문장은 없다(13-88) ──
@@ -78,13 +78,13 @@ test('소프트웨어 상세 — 딱 채우는 할당은 묻지 않고, 넘게 �
   await form.getByLabel('플랜', { exact: true }).selectOption({ label: '상한 둘' })
   await submit.click()
   await expect(box).toBeVisible()
-  await expect(box).toContainText('좌석 초과')
-  await expect(box).toContainText('상한 둘 좌석 2석을 모두 쓰고 있습니다. 할당하면 쓰는 좌석이 3석이 되어 1석 초과됩니다.')
-  await expect(box).toContainText('공급사에서 좌석을 늘렸다면 좌석 상한을 먼저 고치십시오.')
+  await expect(box).toContainText('시트 초과')
+  await expect(box).toContainText('상한 둘 시트 2시트를 모두 쓰고 있습니다. 할당하면 쓰는 시트가 3시트가 되어 1시트 초과됩니다.')
+  await expect(box).toContainText('공급사에서 시트를 늘렸다면 시트 상한을 먼저 고치십시오.')
   await expect(box).not.toContainText('비용')
   // 단추 셋 — 취소 · 좌석 상한 고치기(플랜 수정 칸으로 가는 링크) · 그래도 할당. 초점은 덜 위험한 취소에 있다
   await expect(box.getByRole('button', { name: '취소' })).toBeFocused()
-  await expect(box.getByRole('link', { name: '좌석 상한 고치기' })).toHaveAttribute('href', new RegExp(`/ko/software/${sw.id}\\?do=plan-edit&pid=${two.id}$`))
+  await expect(box.getByRole('link', { name: '시트 상한 고치기' })).toHaveAttribute('href', new RegExp(`/ko/software/${sw.id}\\?do=plan-edit&pid=${two.id}$`))
   await expect(box.getByRole('button', { name: '그래도 할당' })).toBeVisible()
   // 묻는 동안 "계정 할당" 단추는 없다 — 아직 붙지 않았다
   await expect(submit).toHaveCount(0)
@@ -99,33 +99,33 @@ test('소프트웨어 상세 — 딱 채우는 할당은 묻지 않고, 넘게 �
   // ── 칸을 바꾸면 상자가 닫힌다 — 좌석을 쓰지 않는 할당은 넘지 않으므로 묻지 않고 붙는다 ──
   await submit.click()
   await expect(box).toBeVisible()
-  await form.getByRole('checkbox', { name: '좌석' }).uncheck()
+  await form.getByRole('checkbox', { name: '시트' }).uncheck()
   await expect(box).toHaveCount(0)
   // 같은 고름으로 되돌려도 저절로 다시 뜨지 않는다 — "계정 할당" 을 다시 눌러야 묻는다
-  await form.getByRole('checkbox', { name: '좌석' }).check()
+  await form.getByRole('checkbox', { name: '시트' }).check()
   await expect(box).toHaveCount(0)
   await expect(submit).toBeVisible()
-  await form.getByRole('checkbox', { name: '좌석' }).uncheck()
+  await form.getByRole('checkbox', { name: '시트' }).uncheck()
   await submit.click()
   await expect(form.locator('.field-done')).toHaveText('1명에게 붙였습니다.')
-  await expect(summary.filter({ hasText: '상한 둘' }).locator('.plan-summary__seat .num')).toHaveText('2 / 2')
-  await form.getByRole('checkbox', { name: '좌석' }).check()
+  await expect(summary.filter({ hasText: '상한 둘' }).locator('.seat-use__used')).toHaveText('사용 2시트')
+  await form.getByRole('checkbox', { name: '시트' }).check()
 
   // ── 그래도 할당 — 막지 않는다. 넘긴 수를 알리고 요약 표에 "1석 초과" 가 붙는다 ──
   await pick(p4!.name)
   await form.getByLabel('플랜', { exact: true }).selectOption({ label: '상한 둘' })
   await submit.click()
   await box.getByRole('button', { name: '그래도 할당' }).click()
-  await expect(form.locator('.field-done')).toHaveText('1명에게 붙였습니다. 좌석을 1 넘겼습니다.')
+  await expect(form.locator('.field-done')).toHaveText('1명에게 붙였습니다. 시트를 1 넘겼습니다.')
   await expect(box).toHaveCount(0)
-  await expect(summary.filter({ hasText: '상한 둘' }).locator('.plan-summary__seat .num')).toHaveText('3 / 2')
-  await expect(summary.filter({ hasText: '상한 둘' }).locator('.tag--warn')).toHaveText('1석 초과')
+  await expect(summary.filter({ hasText: '상한 둘' }).locator('.seat-use__used')).toHaveText('사용 3시트')
+  await expect(summary.filter({ hasText: '상한 둘' }).locator('.tag--warn')).toHaveText('1시트 초과')
 
   // ── 이미 넘긴 플랜에 한 명 더 — 넘는 수가 는다 ──
   await pick(p5!.name)
   await form.getByLabel('플랜', { exact: true }).selectOption({ label: '상한 둘' })
   await submit.click()
-  await expect(box).toContainText('상한 둘 좌석 2석을 모두 쓰고 있습니다. 할당하면 쓰는 좌석이 4석이 되어 2석 초과됩니다.')
+  await expect(box).toContainText('상한 둘 시트 2시트를 모두 쓰고 있습니다. 할당하면 쓰는 시트가 4시트가 되어 2시트 초과됩니다.')
   await box.getByRole('button', { name: '취소' }).click()
   await form.getByRole('button', { name: '전체 해제' }).click()
 
@@ -137,16 +137,16 @@ test('소프트웨어 상세 — 딱 채우는 할당은 묻지 않고, 넘게 �
   await expect(form.getByLabel(r2.name, { exact: true })).toBeChecked()
   await form.getByLabel('플랜', { exact: true }).selectOption({ label: '상한 하나' })
   await submit.click()
-  await expect(box).toContainText('상한 하나 좌석 1석 가운데 0석을 쓰고 있습니다. 할당하면 쓰는 좌석이 2석이 되어 1석 초과됩니다.')
+  await expect(box).toContainText('상한 하나 시트 1시트 가운데 0시트를 쓰고 있습니다. 할당하면 쓰는 시트가 2시트가 되어 1시트 초과됩니다.')
   await box.getByRole('button', { name: '그래도 할당' }).click()
-  await expect(form.locator('.field-done')).toHaveText('2명에게 붙였습니다. 좌석을 1 넘겼습니다.')
-  await expect(summary.filter({ hasText: '상한 하나' }).locator('.tag--warn')).toHaveText('1석 초과')
+  await expect(form.locator('.field-done')).toHaveText('2명에게 붙였습니다. 시트를 1 넘겼습니다.')
+  await expect(summary.filter({ hasText: '상한 하나' }).locator('.tag--warn')).toHaveText('1시트 초과')
 
   // ── "좌석 상한 고치기" 는 같은 화면의 플랜 수정 칸을 연다 ──
   await pick(p5!.name)
   await form.getByLabel('플랜', { exact: true }).selectOption({ label: '상한 둘' })
   await submit.click()
-  await box.getByRole('link', { name: '좌석 상한 고치기' }).click()
+  await box.getByRole('link', { name: '시트 상한 고치기' }).click()
   await expect(page).toHaveURL(new RegExp(`do=plan-edit&pid=${two.id}`))
   await expect(page.locator('#sw-side').getByRole('heading', { name: '플랜 수정' })).toBeVisible()
   await expect(page.locator('#plan-seats')).toHaveValue('2')
@@ -163,7 +163,7 @@ test('소프트웨어 목록의 우측 할당 영역 · 계정 관리의 "계정
   const a = await person(page, tag, 1)
   const b = await person(page, tag, 2)
   await account(page, sw.id, one.id, a.id, `over-b-${tag}-1`)
-  const line = '한 석 좌석 1석을 모두 쓰고 있습니다. 할당하면 쓰는 좌석이 2석이 되어 1석 초과됩니다.'
+  const line = '한 석 시트 1시트를 모두 쓰고 있습니다. 할당하면 쓰는 시트가 2시트가 되어 1시트 초과됩니다.'
 
   // ── 소프트웨어 목록 — 행의 "할당" 으로 여는 우측 영역(S-7). 꽉 찬 소프트웨어 줄에 "좌석 한도 도달" 꼬리표가 없다 ──
   await page.goto(`/ko/software?q=${encodeURIComponent(swName)}`)
@@ -177,7 +177,7 @@ test('소프트웨어 목록의 우측 할당 영역 · 계정 관리의 "계정
   await panel.getByLabel('플랜', { exact: true }).selectOption({ label: '한 석' })
   await panel.getByRole('button', { name: '계정 할당' }).click()
   await expect(panel.getByRole('alert')).toContainText(line)
-  await expect(panel.getByRole('alert').getByRole('link', { name: '좌석 상한 고치기' })).toHaveAttribute('href', new RegExp(`do=plan-edit&pid=${one.id}$`))
+  await expect(panel.getByRole('alert').getByRole('link', { name: '시트 상한 고치기' })).toHaveAttribute('href', new RegExp(`do=plan-edit&pid=${one.id}$`))
   await panel.getByRole('alert').getByRole('button', { name: '취소' }).click()
   await expect(panel.getByRole('alert')).toHaveCount(0)
 
@@ -191,10 +191,10 @@ test('소프트웨어 목록의 우측 할당 영역 · 계정 관리의 "계정
   await area.getByRole('button', { name: '계정 할당' }).click()
   await expect(area.getByRole('alert')).toContainText(line)
   await area.getByRole('alert').getByRole('button', { name: '그래도 할당' }).click()
-  await expect(area.locator('.field-done')).toHaveText('1명에게 붙였습니다. 좌석을 1 넘겼습니다.')
+  await expect(area.locator('.field-done')).toHaveText('1명에게 붙였습니다. 시트를 1 넘겼습니다.')
 })
 
-test('임직원 상세의 라이선스 부여 — 넘는 소프트웨어마다 한 줄이고 줄마다 "좌석 상한 고치기"', async ({ page }) => {
+test('임직원 상세의 라이선스 부여 — 넘는 소프트웨어마다 한 줄이고 줄마다 "시트 상한 고치기"', async ({ page }) => {
   const tag = tagOf()
   // 소프트웨어 셋은 이름으로 찾아 다시 쓴다 — 부여 고르기는 이름 차례 500개 목록(`listSoftware`)이라, 돌릴 때마다 새로 만들면
   // 앞선 실행이 남긴 것에 밀려 빠진다(리뷰 R-104). 이름은 숫자로 시작해 맨 앞에 두고, 남은 계정은 해제해 빈 좌석에서 시작한다
@@ -220,10 +220,10 @@ test('임직원 상세의 라이선스 부여 — 넘는 소프트웨어마다 �
   const box = grant.getByRole('alert')
   const lines = box.getByRole('listitem')
   await expect(lines).toHaveCount(2)
-  await expect(lines.nth(0)).toContainText(`${names[0]} · 꽉 참 좌석 1석을 모두 쓰고 있습니다. 할당하면 쓰는 좌석이 2석이 되어 1석 초과됩니다.`)
-  await expect(lines.nth(1)).toContainText(`${names[1]} · 없음 좌석 0석을 모두 쓰고 있습니다. 할당하면 쓰는 좌석이 1석이 되어 1석 초과됩니다.`)
-  await expect(lines.nth(0).getByRole('link', { name: '좌석 상한 고치기' })).toHaveAttribute('href', new RegExp(`/ko/software/${ga.id}\\?do=plan-edit&pid=${gaPlan.id}$`))
-  await expect(lines.nth(1).getByRole('link', { name: '좌석 상한 고치기' })).toHaveAttribute('href', new RegExp(`/ko/software/${na.id}\\?do=plan-edit&pid=${naPlan.id}$`))
+  await expect(lines.nth(0)).toContainText(`${names[0]} · 꽉 참 시트 1시트를 모두 쓰고 있습니다. 할당하면 쓰는 시트가 2시트가 되어 1시트 초과됩니다.`)
+  await expect(lines.nth(1)).toContainText(`${names[1]} · 없음 시트 0시트를 모두 쓰고 있습니다. 할당하면 쓰는 시트가 1시트가 되어 1시트 초과됩니다.`)
+  await expect(lines.nth(0).getByRole('link', { name: '시트 상한 고치기' })).toHaveAttribute('href', new RegExp(`/ko/software/${ga.id}\\?do=plan-edit&pid=${gaPlan.id}$`))
+  await expect(lines.nth(1).getByRole('link', { name: '시트 상한 고치기' })).toHaveAttribute('href', new RegExp(`/ko/software/${na.id}\\?do=plan-edit&pid=${naPlan.id}$`))
   await expect(box.getByRole('button', { name: '취소' })).toBeFocused()
   // 아직 붙지 않았다
   const owned = page.getByRole('region', { name: /보유 계정/ })
@@ -243,11 +243,11 @@ test('임직원 상세의 라이선스 부여 — 넘는 소프트웨어마다 �
   await grant.getByRole('checkbox', { name: names[1]! }).check()
   await grant.getByRole('button', { name: '2개 부여' }).click()
   await box.getByRole('button', { name: '그래도 할당' }).click()
-  await expect(grant.locator('.field-done')).toContainText('좌석을 넘긴 곳')
+  await expect(grant.locator('.field-done')).toContainText('시트를 넘긴 곳')
   await expect(owned.getByRole('row', { name: /0E2E 초과 부여/ })).toHaveCount(3)
 })
 
-test('요청 상자의 "할당" — 받아들여 좌석을 넘기게 되면 먼저 묻는다(13-90)', async ({ page }) => {
+test('요청 상자의 "할당" — 받아들여 시트를 넘기게 되면 먼저 묻는다(13-90)', async ({ page }) => {
   const tag = tagOf()
   // 요청은 자기 것만 만든다 — 시험 계정을 임직원과 이어 자기 요청을 만든다(다른 계정 없이)
   await ensureAdminPerson(page)
@@ -266,8 +266,8 @@ test('요청 상자의 "할당" — 받아들여 좌석을 넘기게 되면 먼�
 
   // 보내지 않고 묻는다 — 요청은 그대로 대기 중이다
   const box = row.getByRole('alert')
-  await expect(box).toContainText('한 석 좌석 1석을 모두 쓰고 있습니다. 할당하면 쓰는 좌석이 2석이 되어 1석 초과됩니다.')
-  await expect(box.getByRole('link', { name: '좌석 상한 고치기' })).toHaveAttribute('href', new RegExp(`do=plan-edit&pid=${one.id}$`))
+  await expect(box).toContainText('한 석 시트 1시트를 모두 쓰고 있습니다. 할당하면 쓰는 시트가 2시트가 되어 1시트 초과됩니다.')
+  await expect(box.getByRole('link', { name: '시트 상한 고치기' })).toHaveAttribute('href', new RegExp(`do=plan-edit&pid=${one.id}$`))
   await expect(box.getByRole('button', { name: '취소' })).toBeFocused()
   await expect(formRow.getByRole('button', { name: '처리' })).toHaveCount(0)
   await expect(page.getByRole('navigation', { name: '소프트웨어 상세' }).getByRole('link', { name: /^계정\s*1$/ })).toBeVisible()
@@ -277,10 +277,10 @@ test('요청 상자의 "할당" — 받아들여 좌석을 넘기게 되면 먼�
   await expect(formRow.getByRole('button', { name: '처리' })).toBeFocused()
   await formRow.getByRole('button', { name: '처리' }).click()
   await expect(box).toBeVisible()
-  await formRow.getByRole('checkbox', { name: '좌석 소비' }).uncheck()
+  await formRow.getByRole('checkbox', { name: '시트 소비' }).uncheck()
   await expect(box).toHaveCount(0)
   // 같은 고름으로 되돌려도 저절로 다시 뜨지 않는다 — "처리" 를 다시 눌러야 묻는다
-  await formRow.getByRole('checkbox', { name: '좌석 소비' }).check()
+  await formRow.getByRole('checkbox', { name: '시트 소비' }).check()
   await expect(box).toHaveCount(0)
   await expect(formRow.getByRole('button', { name: '처리' })).toBeVisible()
 
@@ -288,5 +288,5 @@ test('요청 상자의 "할당" — 받아들여 좌석을 넘기게 되면 먼�
   await formRow.getByRole('button', { name: '처리' }).click()
   await box.getByRole('button', { name: '그래도 할당' }).click()
   await expect(page.getByRole('navigation', { name: '소프트웨어 상세' }).getByRole('link', { name: /^계정\s*2$/ })).toBeVisible()
-  await expect(page.locator('.plan-summary tbody tr').filter({ hasText: '한 석' }).locator('.tag--warn')).toHaveText('1석 초과')
+  await expect(page.locator('.plan-summary tbody tr').filter({ hasText: '한 석' }).locator('.tag--warn')).toHaveText('1시트 초과')
 })

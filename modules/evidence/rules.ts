@@ -358,7 +358,7 @@ export function instantAssetsFile(assets: AssetNowDto[], look: Lookup): CsvFile 
 /** 계정 목록 — 사용자는 이름 · 조직(공용 계정은 책임자), 로그인 아이디는 그 서비스의 계정 식별자 */
 export function instantAccountsFile(accounts: AccountExportRowDto[], look: InstantLookup): CsvFile {
   // 사용자 직책(03-decisions 13-134 · 리뷰 R-54) — "사용자 조직" 바로 뒤, 가림을 켜도 남는다
-  const header = ['소프트웨어', '플랜', '사용자', '사용자 조직', '사용자 직책', '로그인 아이디', '공용', '관리자 권한', '좌석 사용', '상태', '만든 날']
+  const header = ['소프트웨어', '플랜', '사용자', '사용자 조직', '사용자 직책', '로그인 아이디', '공용', '관리자 권한', '시트 사용', '상태', '만든 날']
   const yn = (b: boolean) => (b ? look.yes : look.no)
   const rows: CsvCell[][] = accounts.map((r) => {
     const p = look.person(r.personId)
@@ -417,7 +417,7 @@ export type SoftwareExportRow = {
  * 갱신일은 비용의 칸이라 `cost` 조회가 없으면 칸째 뺀다(`withRenew`). 관리 책임자 열의 머리는 "관리 책임자"(13-98).
  */
 export function instantSoftwareFile(rows: SoftwareExportRow[], withRenew: boolean, unlimited: string): CsvFile {
-  const header = ['소프트웨어', '종류', '플랜', '좌석', '이용자', ...(withRenew ? ['갱신일'] : []), '관리 책임자']
+  const header = ['소프트웨어', '종류', '플랜', '시트', '이용자', ...(withRenew ? ['갱신일'] : []), '관리 책임자']
   const out: CsvCell[][] = rows.map((r) => [
     r.software, r.type, r.plan,
     r.plan === null || r.used === null ? null : `${r.used} / ${r.cap === null ? unlimited : r.cap}`,

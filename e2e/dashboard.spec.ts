@@ -40,13 +40,13 @@ test('대시보드 — 오늘 할 일 넷 · 카드 줄 넷 · 재무 개요, �
   await expect(fin.getByRole('heading', { name: '전체 월간 비용 추이' })).toBeVisible()
   await expect(fin.locator('.fin-stack__col').first()).toContainText('기준')
   await expect(fin.locator('.fin-stack__col')).toHaveCount(12)
-  await expect(fin.locator('.fin__item')).toHaveText(['소프트웨어 라이선스 갱신 예정 금액 →', '소프트웨어 미사용 좌석 비용 →', '하드웨어 자산 감가액 · 잔존가 →'])
+  await expect(fin.locator('.fin__item')).toHaveText(['소프트웨어 라이선스 갱신 예정 금액 →', '소프트웨어 미사용 시트 비용 →', '하드웨어 자산 감가액 · 잔존가 →'])
   // 줄 이름이 상세로 가는 링크다 — 하드웨어(R-99) · 갱신 예정 · 미사용 좌석(R-100)
   await expect(fin.getByRole('link')).toHaveCount(3)
   await expect(page.getByRole('region', { name: '소프트웨어 비용' })).toHaveCount(0)
   await expect(page.getByRole('region', { name: '하드웨어 비용' })).toHaveCount(0)
   // 카드 줄 넷 — 이름에 무엇을 센 것인지(03-decisions 13-102). 월 환산 · 연 비용은 카드 줄로 옮겨 소프트웨어 비용 카드에는 미사용 좌석만
-  await expect(page.locator('.dash__figures .figure-card__label')).toHaveText(['하드웨어 자산', '소프트웨어 월간 비용', '소프트웨어 연 비용', '90일 안 계약 갱신'])
+  await expect(page.locator('.dash__figures .figure-card__label')).toHaveText(['하드웨어 자산', '소프트웨어 월간 비용', '소프트웨어 연 비용', '계약 갱신'])
   // 날짜는 yyyy/mm/dd(design-system "날짜", 리뷰 49) — 연 비용 카드 아래 줄에 기간 · 계약 n건
   await expect(page.getByRole('region', { name: '소프트웨어 연 비용' }).locator('.figure-card__line')).toHaveText(/^\d{4}\/\d\d\/01~\d{4}\/\d\d\/\d\d · 계약 \d+건$/)
 
@@ -57,11 +57,11 @@ test('대시보드 — 오늘 할 일 넷 · 카드 줄 넷 · 재무 개요, �
   await expect(page).toHaveURL(/\/ko\/costs\?tab=compare$/)
   const sw = page.getByRole('region', { name: '소프트웨어 비용' })
   const hw = page.getByRole('region', { name: '하드웨어 비용' })
-  await expect(sw.locator('.cost-card__figures dt')).toHaveText(['미사용 좌석'])
+  await expect(sw.locator('.cost-card__figures dt')).toHaveText(['미사용 시트'])
   await expect(sw).not.toContainText('지난달 대비')
   await expect(sw.locator('.cost-card__basis')).toHaveText(/^\d{4}\/\d\d 기준$/)
   await expect(hw.locator('.cost-card__basis')).toHaveText(/^\d{4}\/\d\d 기준$/)
-  await expect(sw).toContainText('미사용 좌석')
+  await expect(sw).toContainText('미사용 시트')
   await expect(hw).toContainText('보유 자산 구매가')
   await expect(hw).toContainText('교체 예상가는 기간 안에 내용연수가 끝나는 자산의 구매가 합계입니다.')
 
@@ -198,7 +198,7 @@ async function dispose(page: Page, id: string, assetNo: string): Promise<number>
   return res.status()
 }
 
-test('곧 만료 — 이름만 말줄임하고 꼬리표 · 남은 날은 390px 에서도 보인다, 이름의 전체 글은 title(리뷰 R-63 라)', async ({ page }) => {
+test('곧 만료 — 종류 꼬리표 · 남은 날 "n일 지남" 이 390px 에서도 보이고, 이름만 말줄임 · 전체 글은 title(리뷰 R-63 라 · 13-193 ③)', async ({ page }) => {
   // 앞선 실행이 남긴 이 시험의 자산 — 이름 머리와 날짜가 같고 아직 폐기하지 않은 것만 폐기한다
   const left = await page.request.get('/api/lifecycle/assets', { params: { q: SOON_NAME } })
   expect(left.status()).toBe(200)
@@ -223,18 +223,19 @@ test('곧 만료 — 이름만 말줄임하고 꼬리표 · 남은 날은 390px 
       await expect(row).toHaveCount(1)
       const link = row.locator('.soon-card__name')
       await expect(link).toHaveAttribute('title', new RegExp(`${name}$`))
-      // 꼬리표는 칸 안에 다 보인다 — 칸의 오른쪽 끝을 넘지 않는다
+      // 종류 꼬리표는 첫 칸(13-193 ③) — 칸 안에 다 보인다
       const kind = row.locator('.soon-card__kind')
-      await expect(kind).toHaveText('· 무상 수리')
+      await expect(kind).toHaveText('무상 수리')
       const cell = (await row.locator('td').first().boundingBox())!
       const kb = (await kind.boundingBox())!
       expect(kb.x + kb.width).toBeLessThanOrEqual(cell.x + cell.width + 0.5)
       expect(kb.width).toBeGreaterThan(20)
-      // 날짜(yyyy/mm/dd)도 좁은 카드에서 잘리지 않는다 — 좁은 카드는 날짜 · 남은 날 칸을 줄인다(@container soon)
-      expect(await row.locator('td').nth(1).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
-      // 남은 날은 자르지 않는다
+      // 날짜(yyyy/mm/dd)도 좁은 카드에서 잘리지 않는다 — 좁은 카드는 고정 칸을 줄인다(@container soon)
+      expect(await row.locator('td').nth(2).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      // 남은 날은 "n일 지남" 한 꼴(13-193 ③) — 사건의 말을 붙이지 않는다(꼬리표가 말한다). 지남은 위험색. 자르지 않는다
       const days = row.locator('td').last()
-      await expect(days).toHaveText(/^만료 [\d,]+일 지남$/)
+      await expect(days).toHaveText(/^\d+일 지남$/)
+      await expect(days).toHaveClass(/is-past/)
       expect(await days.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
     }
     expect(await overflowsX(page)).toBe(false)
