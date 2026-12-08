@@ -7,10 +7,10 @@ import { uniqueTag } from './helpers'
  * 갱신(새 계약 추가)은 같은 대상의 지난 계약의 기간이 골라진 채 열린다. 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다.
  */
 
-test('기간 — 연간이 기본, 기타 3년이면 종료일 2029/11/30 · 36, 종료일을 고치면 직접, 라디오는 화살표로 옮긴다', async ({ page }) => {
+test('기간 — 1년이 기본(13-217 — 예전 "연간"), 기타 3년이면 종료일 2029/11/30 · 36, 종료일을 고치면 직접, 라디오는 화살표로 옮긴다', async ({ page }) => {
   await page.goto('/ko/contracts/new')
   const term = page.getByRole('group', { name: '기간' })
-  await expect(term.getByRole('radio', { name: '연간' })).toBeChecked()
+  await expect(term.getByRole('radio', { name: '1년' })).toBeChecked()
 
   await page.getByLabel('시작일', { exact: true }).fill('2026/12/01')
   const end = page.getByLabel('종료일', { exact: true })
@@ -20,8 +20,8 @@ test('기간 — 연간이 기본, 기타 3년이면 종료일 2029/11/30 · 36,
   // "자동" 은 칸 이름이 아니라 설명이다
   await expect(end).toHaveAccessibleDescription('자동')
 
-  // 라디오 묶음 — 연간에서 → 를 누르면 기타
-  await term.getByRole('radio', { name: '연간' }).focus()
+  // 라디오 묶음 — 1년에서 → 를 누르면 기타
+  await term.getByRole('radio', { name: '1년' }).focus()
   await page.keyboard.press('ArrowRight')
   await expect(term.getByRole('radio', { name: '기타' })).toBeChecked()
   await expect(end).toHaveValue('2027/02/28')
@@ -32,14 +32,14 @@ test('기간 — 연간이 기본, 기타 3년이면 종료일 2029/11/30 · 36,
   await expect(months).toHaveValue('36')
   await expect(term.getByRole('status')).toHaveText('종료일 2029/11/30 · 계약 개월 수 36 — 기간으로 채웠습니다.')
 
-  // 월간 — 말일 시작은 말일을 지킨다(13-96)
-  await term.getByRole('radio', { name: '월간' }).check()
+  // 1개월 — 말일 시작은 말일을 지킨다(13-96)
+  await term.getByRole('radio', { name: '1개월' }).check()
   await page.getByLabel('시작일', { exact: true }).fill('2026/01/31')
   await expect(end).toHaveValue('2026/02/28')
   await expect(months).toHaveValue('1')
 
   // 종료일을 고치면 직접 — "자동" 이 빠지고 계약 개월 수는 날짜로 센 값
-  await term.getByRole('radio', { name: '연간' }).check()
+  await term.getByRole('radio', { name: '1년' }).check()
   await expect(end).toHaveValue('2027/01/30')
   await end.fill('2027/02/15')
   await expect(term.getByRole('radio', { name: '직접' })).toBeChecked()

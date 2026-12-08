@@ -164,8 +164,8 @@ export const common = {
   incidentStatus: {
     NONE: '', SUSPECT_LOST: '분실 의심', INVESTIGATING: '조사 중', LOST: '분실',
   } as Record<string, string>,
-  /** 계약 주기. 계약 화면과 월간 내보내기의 계약·비용 파일이 함께 쓴다(단계 8 에서 cost 에서 올렸다). */
-  contractCycle: { ANNUAL: '연간', MONTHLY: '월간', ONETIME: '일회성' } as Record<string, string>,
+  /** 계약 결제 주기(13-217 — "월간 비용" 과 겹치지 않게 "월 결제 · 연 결제"). 계약 화면과 월간 내보내기의 계약·비용 파일이 함께 쓴다(단계 8 에서 cost 에서 올렸다). */
+  contractCycle: { ANNUAL: '연 결제', MONTHLY: '월 결제', ONETIME: '일회성' } as Record<string, string>,
   /**
    * asset_event.type 의 이름(03-flows 6 의 목록 전부). 자산 상세의 이력과 월간 내보내기의 변동 이력이
    * 같은 말을 쓴다(단계 8 에서 lifecycle 에서 올렸다 — 07-pitfalls 52).

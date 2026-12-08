@@ -21,7 +21,7 @@ type AssetHit = { id: string; assetNo: string; name: string }
 const CYCLES: ContractCycle[] = ['ANNUAL', 'MONTHLY', 'ONETIME']
 
 /** 등록과 수정이 같은 폼을 쓴다. 환율 칸이 통화와 체크에 달려 있어 한 곳에 둔다. */
-/** 기간 단추 넷 — 월간 · 연간 · 기타 · 직접(13-67) */
+/** 기간 단추 넷 — 1개월 · 1년 · 기타 · 직접(13-67 · 13-217) */
 type TermKind = ContractTermKind | 'DIRECT'
 const TERM_KINDS: TermKind[] = ['MONTH', 'YEAR', 'OTHER', 'DIRECT']
 

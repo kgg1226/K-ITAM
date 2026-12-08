@@ -581,7 +581,7 @@ export type MonthShareRow = {
   startDay: string
   endDay: string
   amountKrw: bigint
-  /** 금액을 나누는 계약 개월 수. 월간 계약은 금액이 이미 한 달 치라 `null`(화면 "월간") */
+  /** 금액을 나누는 계약 개월 수. 월간 계약은 금액이 이미 한 달 치라 `null`(화면 "월 결제" — 13-217) */
   months: number | null
   /** 이달 분 — 그 계약의 이번 달 소프트웨어 몫 */
   share: bigint
@@ -1250,7 +1250,7 @@ export function sharesTarget(a: readonly TargetRef[], b: readonly TargetRef[]): 
 
 /**
  * 갱신 계약의 기간 — **앞 계약 종료일 다음 날부터 같은 길이**, 개월 수는 그 값(screens 계약 "갱신 · 연도별 비용").
- * 앞 계약의 기간이 고르는 기간(월간 · 연간 · 기타)이면 그 기간으로 종료일을 세고(`termEndDay` — 말일을 지킨다), "직접" 이면 같은 날 수로 둔다.
+ * 앞 계약의 기간이 고르는 기간(1개월 · 1년 · 기타)이면 그 기간으로 종료일을 세고(`termEndDay` — 말일을 지킨다), "직접" 이면 같은 날 수로 둔다.
  * 직접일 때 개월 수는 앞 계약의 값이되 새 날짜가 걸친 달 수를 넘지 않는다.
  */
 export function renewTerm(prev: { startDate: string; endDate: string; months: number }): { startDate: string; endDate: string; months: number } {
