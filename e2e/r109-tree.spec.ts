@@ -118,6 +118,11 @@ test('분류 목록 — 같은 나무 모양, 3단계 긴 이름은 한 줄 말�
     // 이음선 — 3단계 줄은 세로선 둘 · 꺾는 선 하나
     await expect(leaf.locator('.tree__guide')).toHaveCount(2)
     await expect(leaf.locator('.tree__elbow')).toHaveCount(1)
+    // ▾ · ▸ 누르는 자리 — 24 × 24px 이상(WCAG 2.2 2.5.8, 리뷰 161)
+    const twisty = tree.getByRole('treeitem', { name: new RegExp(`^E2E 나무 중 ${tag} `) }).locator('.tree__twisty')
+    const box = await twisty.boundingBox()
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(24)
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(24)
     expect(await overflowsX(page)).toBe(false)
   }
   expect(errors).toEqual([])

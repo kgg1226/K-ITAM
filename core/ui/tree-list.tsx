@@ -126,11 +126,11 @@ export function TreeList({ title, titleId, nameLabel, columns, nodes, pickedId, 
               onKeyDown={(e) => onKey(e, f)} onFocus={() => setFocusId(n.id)}
             >
               <span className="tree__name" style={{ paddingLeft: `${6 + (level - 1) * 22}px` }}>
-                {/* 이음선 — 위 단계마다 세로선 하나, 이 줄로 꺾는 가로선 하나 */}
+                {/* 이음선 — 위 단계마다 세로선 하나, 이 줄로 꺾는 가로선 하나. 세로선은 위 단계 ▾ 자리(폭 24px)의 가운데(6 + 12)를 지난다 */}
                 {Array.from({ length: level - 1 }, (_, k) => (
-                  <span key={k} aria-hidden="true" className="tree__guide" style={{ left: `${14 + k * 22}px` }} />
+                  <span key={k} aria-hidden="true" className="tree__guide" style={{ left: `${18 + k * 22}px` }} />
                 ))}
-                {level > 1 && <span aria-hidden="true" className="tree__elbow" style={{ left: `${14 + (level - 2) * 22}px` }} />}
+                {level > 1 && <span aria-hidden="true" className="tree__elbow" style={{ left: `${18 + (level - 2) * 22}px` }} />}
                 {hasKids ? (
                   <span
                     aria-hidden="true" className="tree__twisty" title={open ? common.treeCollapse(n.name) : common.treeExpand(n.name)}

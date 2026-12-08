@@ -3114,8 +3114,12 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .tree__row[aria-current='true'] { background: var(--sel); color: var(--a900); font-weight: 700; }
 .tree__name { position: relative; display: flex; align-items: center; gap: 6px; align-self: stretch; min-width: 0; }
 .tree__guide { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--bd); }
-.tree__elbow { position: absolute; top: 50%; width: 12px; border-top: 1px solid var(--bd); }
-.tree__twisty { flex: none; width: 16px; font-size: 11px; color: var(--tx3); text-align: center; cursor: pointer; }
+.tree__elbow { position: absolute; top: 50%; width: 10px; border-top: 1px solid var(--bd); }
+/* ▾ · ▸ 누르는 자리 — 폭 24px · 줄 높이(36px)만큼 늘여 WCAG 2.2 2.5.8(24 × 24px 이상)을 채운다(리뷰 161) */
+.tree__twisty {
+  flex: none; align-self: stretch; display: flex; align-items: center; justify-content: center; width: 24px; min-height: 24px;
+  font-size: 11px; color: var(--tx3); cursor: pointer;
+}
 .tree__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree__val { white-space: nowrap; font-weight: 400; font-variant-numeric: tabular-nums; text-align: right; padding-right: 8px; }
 .tree__val--mono { font-family: var(--mono); font-size: 12px; color: var(--tx3); text-align: left; padding-right: 0; }
