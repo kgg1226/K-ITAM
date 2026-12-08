@@ -186,8 +186,8 @@ export async function releaseAccountsOf(page: Page, softwareId: string): Promise
   }
 }
 
-export const SEAT_SW = 'E2E 좌석 고정'
-export const SEAT_PLAN = '상한 3석'
+export const SEAT_SW = 'E2E 시트 고정'
+export const SEAT_PLAN = '상한 3시트'
 
 /**
  * 좌석을 쓰는 계정이 상한 있는 플랜에 하나는 붙어 있게 만든다.

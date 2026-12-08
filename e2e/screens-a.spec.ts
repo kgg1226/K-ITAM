@@ -80,7 +80,7 @@ test('소프트웨어 상세의 계정 탭 — 플랜 요약 표 · 플랜 칩, 
   await expect(chips.first()).toHaveAttribute('aria-current', 'true')
   // 소프트웨어 열이 없다 — 이 화면이 그 소프트웨어다
   await expect(page.locator('.accounts thead')).not.toContainText('소프트웨어')
-  await expect(page.locator('.accounts thead th')).toHaveText(['선택', '사용자', '직무', '로그인 아이디', '플랜', '좌석', '할당일', '처리'])
+  await expect(page.locator('.accounts thead th')).toHaveText(['선택', '사용자', '직무', '로그인 아이디', '플랜', '시트', '할당일', '처리'])
   const bodyRows = page.locator('.accounts tbody tr')
   await expect(bodyRows).toHaveCount(3)
 

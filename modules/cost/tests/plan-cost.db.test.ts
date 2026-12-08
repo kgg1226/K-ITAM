@@ -33,7 +33,7 @@ async function people(count: number) {
   const out: string[] = []
   for (let i = 0; i < count; i++) {
     n += 1
-    out.push((await prisma.person.create({ data: { name: `좌석 사람 ${n}`, email: `seat-${n}@r38.test` } })).id)
+    out.push((await prisma.person.create({ data: { name: `시트 사람 ${n}`, email: `seat-${n}@r38.test` } })).id)
   }
   return out
 }
@@ -55,8 +55,8 @@ async function seat(softwareId: string, planId: string, personId: string) {
 const monthly = async (softwareId: string, period = THIS) => (await getTargetCosts(admin, [softwareId], period, TODAY)).get(softwareId)?.monthlyKrw ?? '0'
 const row = (planId: string, period = THIS) => prisma.planSeatMonth.findUnique({ where: { planId_period: { planId, period } } })
 
-describe('셈 — 월 단가 × 셀 좌석(완료 조건 DB 시험 ① ~ ⑥)', () => {
-  it('① 상한 10 · 8명이면 10석, 11명(초과)이면 11석', async () => {
+describe('셈 — 월 단가 × 셀 시트(완료 조건 DB 시험 ① ~ ⑥)', () => {
+  it('① 상한 10 · 8명이면 10시트, 11명(초과)이면 11시트', async () => {
     const s = await sw('상한 열')
     const p = await plan(s, 'Pro', 10, '30000')
     for (const who of await people(8)) await seat(s, p, who)
@@ -93,7 +93,7 @@ describe('셈 — 월 단가 × 셀 좌석(완료 조건 DB 시험 ① ~ ⑥)', 
     const card = await getSoftwareCard(admin, TODAY)
     expect(card.totalKrw).toBe('100000')
     const t = card.thisMonth!.rows
-    expect(t.find((r) => r.kind === 'PLAN')).toMatchObject({ label: '겹침 · 단가', shareKrw: '100000', note: '좌석 2석 × ₩50,000' })
+    expect(t.find((r) => r.kind === 'PLAN')).toMatchObject({ label: '겹침 · 단가', shareKrw: '100000', note: '시트 2시트 × ₩50,000' })
     expect(t.find((r) => r.kind === 'CONTRACT')).toMatchObject({ shareKrw: null, note: '단가로 셈' })
   })
 
@@ -160,7 +160,7 @@ describe('plan_seat_month — 바꾸는 함수가 같은 트랜잭션에서 이 
 })
 
 describe('지난 달은 그 달에 남긴 줄로 센다(13-121) · 작업 plan-seat-month(13-126)', () => {
-  it('오늘 좌석을 늘려도 지난 달 비용은 그 달 줄 그대로 — 줄이 없는 지난 달은 계약으로', async () => {
+  it('오늘 시트를 늘려도 지난 달 비용은 그 달 줄 그대로 — 줄이 없는 지난 달은 계약으로', async () => {
     const s = await sw('지난 달')
     const p = await plan(s, 'Pro', 2, '10000')
     await prisma.planSeatMonth.create({ data: { planId: p, softwareId: s, period: PAST, seatCap: 2, seatsUsed: 1, unitPrice: '10000', unitPriceMonths: 1, currency: 'KRW' } })
@@ -230,7 +230,7 @@ describe('세 곳의 합이 같다 — 대시보드 월 환산 = 이번 달에 �
 })
 
 describe('마이그레이션 전후 대시보드 월 환산이 같다(13-123)', () => {
-  it('플랜 없는 소프트웨어의 플랜 없는 계정이 기본 플랜으로 이어지고 좌석이 켜져도 월 환산은 그대로 · 플랜이 있는 소프트웨어의 관리 전용 계정은 그대로', async () => {
+  it('플랜 없는 소프트웨어의 플랜 없는 계정이 기본 플랜으로 이어지고 시트가 켜져도 월 환산은 그대로 · 플랜이 있는 소프트웨어의 관리 전용 계정은 그대로', async () => {
     const [p1, p2] = await people(2)
     // 마이그레이션 전의 모습 — 서비스(기본 플랜을 만드는)를 거치지 않고 만든다
     const bare = await prisma.software.create({ data: { name: '플랜 없음', type: 'SAAS' } })
@@ -253,7 +253,7 @@ describe('마이그레이션 전후 대시보드 월 환산이 같다(13-123)', 
   })
 })
 
-describe('공개 범위 — 플랜 단가 줄도 플랜 이름 · 셀 좌석 · 단가의 공개 범위를 따른다(07-permissions, 리뷰 R-38 security-audit)', () => {
+describe('공개 범위 — 플랜 단가 줄도 플랜 이름 · 셀 시트 · 단가의 공개 범위를 따른다(07-permissions, 리뷰 R-38 security-audit)', () => {
   // `cost` · `software` 조회 권한은 없고, 최고 관리자가 비용(곱 — `cost.amount`)과 좌석만 공개하고 플랜 이름 · 단가는 숨긴 사람.
   // 영역 조회 권한이 있으면 그 영역 칸은 늘 보이므로(`canSeeField`) 새는 길은 이 경우다
   const viewer = withVisibility(asCtx('u-r38-viewer', {}), {
@@ -264,7 +264,7 @@ describe('공개 범위 — 플랜 단가 줄도 플랜 이름 · 셀 좌석 · 
     'software.seats': { general: true, manager: true },
   })
 
-  it('화면 — 이름은 소프트웨어만, "좌석 n석 × 월 x" 는 빠지고 금액(곱)만. 내보내기는 공개 범위 밖이라 그대로', async () => {
+  it('화면 — 이름은 소프트웨어만, "시트 n석 × 월 x" 는 빠지고 금액(곱)만. 내보내기는 공개 범위 밖이라 그대로', async () => {
     const s = await sw('숨김')
     const p = await plan(s, 'Pro', 2, '10000')
     for (const who of await people(1)) await seat(s, p, who)
@@ -279,12 +279,12 @@ describe('공개 범위 — 플랜 단가 줄도 플랜 이름 · 셀 좌석 · 
     const row = (await getSoftwareCard(viewer, TODAY)).thisMonth!.rows.find((r) => r.kind === 'PLAN')!
     expect(row).toMatchObject({ label: '숨김', shareKrw: '20000', note: null })
     expect((await getSoftwareCard(admin, TODAY)).thisMonth!.rows.find((r) => r.kind === 'PLAN'))
-      .toMatchObject({ label: '숨김 · Pro', note: '좌석 2석 × ₩10,000' })
+      .toMatchObject({ label: '숨김 · Pro', note: '시트 2시트 × ₩10,000' })
 
     // 내보내기는 `cost` 조회가 있어야 하고 공개 범위 밖이다 — 플랜 이름을 숨긴 비용 담당도 파일에는 이름 · 비고가 그대로
     const exporter = withVisibility(asCtx('u-r38-export', { cost: 1 }), { 'software.plan': { general: false, manager: false } })
     const file = await listCostsForExport(exporter, { from: `${THIS}-01`, to: TODAY, limit: 100 })
-    expect(file.find((r) => r.kind === 'PLAN')).toMatchObject({ targets: '숨김 · Pro', note: '좌석 2석 × ₩10,000' })
+    expect(file.find((r) => r.kind === 'PLAN')).toMatchObject({ targets: '숨김 · Pro', note: '시트 2시트 × ₩10,000' })
   })
 })
 

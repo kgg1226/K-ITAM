@@ -86,7 +86,7 @@ test('더 보기 — 휴직 처리 · 재직 복귀, 퇴사 처리(파기 예정
   await expect(h1).toContainText('재직')
 })
 
-test('라이선스 부여 — 선택만: 붙을 플랜과 빈 좌석을 보이고, 플랜 · 관리자 칸이 없으며, 이미 가진 것은 고를 수 없다', async ({ page }) => {
+test('라이선스 부여 — 선택만: 붙을 플랜과 빈 시트를 보이고, 플랜 · 관리자 칸이 없으며, 이미 가진 것은 고를 수 없다', async ({ page }) => {
   const t = tag()
   // 가: 플랜 둘(첫 플랜 "기본" 은 1석이고 이미 다른 사람이 씀 → 빈 좌석 0), 나: 플랜 하나
   // 소프트웨어는 이름으로 다시 쓴다(리뷰 R-104) — 라이선스 부여 고르기는 이름 차례 500개까지라(`listSoftware`) 돌릴 때마다 새로 만들면
@@ -118,7 +118,7 @@ test('라이선스 부여 — 선택만: 붙을 플랜과 빈 좌석을 보이�
   await expect(grant.getByRole('combobox')).toHaveCount(0)
   await expect(grant.getByRole('checkbox', { name: '관리자' })).toHaveCount(0)
   const rowGa = grant.getByRole('listitem').filter({ hasText: gaName })
-  await expect(rowGa).toContainText('기본 외 1 · 빈 좌석 0')
+  await expect(rowGa).toContainText('기본 외 1 · 빈 시트 0')
   await expect(grant.getByRole('listitem').filter({ hasText: naName })).toContainText('팀')
 
   await grant.getByRole('checkbox', { name: gaName }).check()
@@ -128,7 +128,7 @@ test('라이선스 부여 — 선택만: 붙을 플랜과 빈 좌석을 보이�
   await grant.getByRole('button', { name: '2개 부여' }).click()
   // 빈 좌석이 없어도 막지 않는다(03-flows 10) — 경고 상자가 뜨고 "그래도 할당" 을 눌러야 붙는다
   const box = grant.getByRole('alert')
-  await expect(box).toContainText(`${gaName} · 기본 좌석 1석을 모두 쓰고 있습니다. 할당하면 쓰는 좌석이 2석이 되어 1석 초과됩니다.`)
+  await expect(box).toContainText(`${gaName} · 기본 시트 1시트를 모두 쓰고 있습니다. 할당하면 쓰는 시트가 2시트가 되어 1시트 초과됩니다.`)
   await expect(page.getByRole('region', { name: /보유 계정/ }).getByRole('row', { name: new RegExp(gaName) })).toHaveCount(0)
   await box.getByRole('button', { name: '그래도 할당' }).click()
 
