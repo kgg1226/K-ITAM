@@ -25,8 +25,8 @@ import DashHardware from './dash-hardware'
 
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/
 /**
- * 주기 버튼(03-decisions 13-9, R-36) — 연간 · 월간 · 일회성을 여럿 고른다(`cycle=ANNUAL&cycle=MONTHLY`). 한 계약은 주기가 하나라 OR 로 잠근다.
- * 예전 주소 `onetime=off`(일회성 제외)는 연간 · 월간으로, `onetime=only` 는 일회성으로 읽는다
+ * 주기 버튼(03-decisions 13-9, R-36 · 13-217) — 연 결제 · 월 결제 · 일회성을 여럿 고른다(`cycle=ANNUAL&cycle=MONTHLY`). 한 계약은 주기가 하나라 OR 로 잠근다.
+ * 예전 주소 `onetime=off`(일회성 제외)는 연 결제 · 월 결제로, `onetime=only` 는 일회성으로 읽는다
  */
 type Query = { from?: string; to?: string; cycle?: QueryValue; onetime?: string; tab?: string; card?: string; sort?: string; team?: string }
 const CYCLES: ContractCycle[] = ['ANNUAL', 'MONTHLY', 'ONETIME']

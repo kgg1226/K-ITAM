@@ -581,7 +581,7 @@ export type MonthShareRow = {
   startDay: string
   endDay: string
   amountKrw: bigint
-  /** 금액을 나누는 계약 개월 수. 월간 계약은 금액이 이미 한 달 치라 `null`(화면 "월간") */
+  /** 금액을 나누는 계약 개월 수. 월간 계약은 금액이 이미 한 달 치라 `null`(화면 "월 결제" — 13-217) */
   months: number | null
   /** 이달 분 — 그 계약의 이번 달 소프트웨어 몫 */
   share: bigint
