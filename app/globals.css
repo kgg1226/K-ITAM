@@ -3093,16 +3093,33 @@ a.op-toggle__btn:hover { background: var(--hover); }
 
 /* 분류 관리 — 좌측 트리 + 우측 수정 칸(U-12e, S-4, 정본 Ex08) */
 .class-tree { padding: 14px 10px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg); }
-.class-tree__title { margin: 0 8px 8px; font-size: 13px; font-weight: 700; }
-.class-tree__list { list-style: none; margin: 0; padding: 0; }
-.class-tree__list .class-tree__list { padding-left: 14px; }
-.class-tree__item {
-  display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 7px 8px; border-radius: 6px;
-  color: var(--tx2); text-decoration: none; font-size: 13px;
+/* 나무 목록(core/ui/tree-list.tsx, rulebook 04-ui "나무 목록", 03-decisions 13-192) — 분류 목록 · 조직도가 같이 쓴다.
+   줄은 이름 칸 + 값 칸(정한 폭)의 격자 — 들여쓰기는 이름 칸 안에서만 해 값 칸이 칸 머리와 세로로 맞는다. 긴 이름은 한 줄 말줄임(전체는 title) */
+.tree__head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 8px 8px; }
+.tree__title { margin: 0; font-size: 13px; font-weight: 700; }
+.tree__all { flex: none; font-size: 12px; color: var(--tx3); white-space: nowrap; }
+.tree__all-btn { padding: 0; border: 0; background: none; font: inherit; color: var(--tx2); cursor: pointer; }
+.tree__all-btn:hover { color: var(--a900); text-decoration: underline; }
+.tree__cols { display: grid; padding: 0 0 6px; border-bottom: 1px solid var(--bd); font-size: 12px; color: var(--tx3); }
+.tree__cols > span:first-child { padding-left: 6px; }
+.tree__col--num { text-align: right; padding-right: 8px; }
+.tree__list, .tree__group { list-style: none; margin: 0; padding: 0; }
+.tree__list { margin-top: 4px; }
+.tree__row {
+  display: grid; align-items: center; min-height: 36px; border-radius: 6px;
+  color: var(--tx); text-decoration: none; font-size: 13px;
 }
-.class-tree__item:hover { background: var(--hover); }
-.class-tree__item[aria-current='true'] { background: var(--sel); color: var(--a900); font-weight: 700; }
-.class-tree__code { font-family: var(--mono); font-size: 11.5px; font-weight: 400; color: var(--tx3); }
+.tree__row:hover { background: var(--hover); }
+.tree__row:focus-visible { outline: 2px solid var(--a700); outline-offset: -2px; }
+.tree__row[aria-current='true'] { background: var(--sel); color: var(--a900); font-weight: 700; }
+.tree__name { position: relative; display: flex; align-items: center; gap: 6px; align-self: stretch; min-width: 0; }
+.tree__guide { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--bd); }
+.tree__elbow { position: absolute; top: 50%; width: 12px; border-top: 1px solid var(--bd); }
+.tree__twisty { flex: none; width: 16px; font-size: 11px; color: var(--tx3); text-align: center; cursor: pointer; }
+.tree__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree__val { white-space: nowrap; font-weight: 400; font-variant-numeric: tabular-nums; text-align: right; padding-right: 8px; }
+.tree__val--mono { font-family: var(--mono); font-size: 12px; color: var(--tx3); text-align: left; padding-right: 0; }
+.tree__val--zero { color: var(--tx3); }
 .class-edit__title { min-width: 0; }
 .class-edit__path { margin: 2px 0 0; font-size: 12px; color: var(--tx3); overflow-wrap: anywhere; }
 .class-edit__tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
@@ -3140,8 +3157,6 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .side-card.classification__move { margin-top: 0; }
 
 /* 조직 관리 — 좌측 조직도 + 우측 상세(U-12e, S-4, 정본 Ex07). 트리 모양은 분류 관리와 같은 .class-tree 를 쓴다 */
-/* 트리의 수(조직 인원 · 분류 자산 수, 둘이 함께 쓴다) — 긴 이름 줄에서도 "0명" 이 꺾이지 않고 줄지 않는다. 줄바꿈은 이름이 맡는다(리뷰 R-77 사) */
-.class-tree__count { flex: none; white-space: nowrap; font-size: 11.5px; font-weight: 400; color: var(--tx3); font-variant-numeric: tabular-nums; }
 .class-tree__note { margin: 10px 8px 0; font-size: 11.5px; color: var(--tx3); }
 .org-head { border-color: var(--bd); }
 .org-head__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 12px; margin: 0; }

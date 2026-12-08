@@ -205,6 +205,11 @@ export const common = {
   },
   /** 계약 갱신 링크 · 단추(03-decisions 13-166, 리뷰 R-72) — 대시보드 곧 만료(expiry) · 갱신 카드 · 계약 목록 · 계약 상세(cost)가 같이 쓴다 */
   renew: '갱신',
+  /** 나무 목록(core/ui/tree-list.tsx, 03-decisions 13-192) — 분류 목록 · 조직도가 같이 쓴다 */
+  treeExpandAll: '모두 펼치기',
+  treeCollapseAll: '모두 접기',
+  treeExpand: (name: string) => `${name} 펼치기`,
+  treeCollapse: (name: string) => `${name} 접기`,
 } as const
 
 /** 전이가 막혔을 때 "무엇을" 의 동사 — 자산은 동작 단추(06-glossary "할당"), 임직원은 바꾸려던 상태 */

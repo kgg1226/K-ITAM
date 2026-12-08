@@ -11,6 +11,10 @@ export const ko = {
   // 좌측 트리 + 우측 수정 칸(03-decisions ⑩ S-4 · S-2, 정본 Ex08, U-12e)
   classAdd: '분류 추가',
   classTreeTitle: '분류 목록',
+  /** 분류 목록의 칸 머리(나무 목록, 13-192) */
+  classColName: '분류',
+  classColCode: '코드',
+  classColAssets: '자산',
   classSideLabel: '분류 수정 영역',
   classPickHint: '목록에서 분류를 고르면 여기서 이름 · 코드를 고치고 옮깁니다.',
   classEditTitle: '분류 수정',
