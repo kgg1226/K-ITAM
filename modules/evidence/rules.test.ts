@@ -256,14 +256,14 @@ describe('즉시 내보내기 — 소프트웨어 · 원장 사용자 · 비용(
     expect(quickPeriod('thisMonth', mar)).toEqual(defaultPeriod(mar))
   })
 
-  it('소프트웨어 — 플랜 없는 줄은 좌석 · 이용자가 빈 칸, 상한 없으면 "n / 무제한", 갱신일 칸은 볼 때만', () => {
+  it('소프트웨어 — 플랜 없는 줄은 시트 · 이용자가 빈 칸, 상한 없으면 "n / 무제한", 갱신일 칸은 볼 때만', () => {
     const rows = [
       { software: 'Slack', type: 'SaaS', plan: 'Pro', used: 2, cap: 5, users: 2, renewOn: '2026-12-31', manager: '김*원' },
       { software: 'Slack', type: 'SaaS', plan: 'Viewer', used: 0, cap: null, users: 3, renewOn: null, manager: '김*원' },
       { software: '위키', type: '내부 시스템', plan: null, used: null, cap: null, users: null, renewOn: null, manager: null },
     ]
     expect(csv(instantSoftwareFile(rows, true, '무제한').text)).toEqual([
-      ['소프트웨어', '종류', '플랜', '좌석', '이용자', '갱신일', '관리 책임자'],
+      ['소프트웨어', '종류', '플랜', '시트', '이용자', '갱신일', '관리 책임자'],
       ['Slack', 'SaaS', 'Pro', '2 / 5', '2', '2026-12-31', '김*원'],
       ['Slack', 'SaaS', 'Viewer', '0 / 무제한', '3', '', '김*원'],
       ['위키', '내부 시스템', '', '', '', '', ''],
@@ -297,11 +297,11 @@ describe('즉시 내보내기 — 소프트웨어 · 원장 사용자 · 비용(
 
   it('비용 — 플랜 단가 줄은 계약 "단가 기준" · 계약 기간 · 금액 · 개월 수가 빈 칸, 덮인 계약은 월 환산 · 기간 합이 빈 칸과 "단가로 셈"(13-124)', () => {
     const f = instantCostsFile([
-      { kind: 'PLAN', contractId: null, name: '단가 기준', targets: 'Figma · Professional', startDay: null, endDay: null, amountKrw: null, months: null, monthlyKrw: '300000', periodKrw: '300000', oneTime: false, note: '좌석 10석 × ₩30,000' },
+      { kind: 'PLAN', contractId: null, name: '단가 기준', targets: 'Figma · Professional', startDay: null, endDay: null, amountKrw: null, months: null, monthlyKrw: '300000', periodKrw: '300000', oneTime: false, note: '시트 10시트 × ₩30,000' },
       { kind: 'CONTRACT', contractId: 'c3', name: 'Figma 연간', targets: 'Figma', startDay: '2026-12-01', endDay: '2027-11-30', amountKrw: '3000000', months: 12, monthlyKrw: null, periodKrw: null, oneTime: false, note: '단가로 셈' },
     ], { yes: '예', no: '아니오' })
     expect(csv(f.text).slice(1)).toEqual([
-      ['단가 기준', 'Figma · Professional', '', '', '', '300000', '300000', '아니오', '좌석 10석 × ₩30,000'],
+      ['단가 기준', 'Figma · Professional', '', '', '', '300000', '300000', '아니오', '시트 10시트 × ₩30,000'],
       ['Figma 연간', 'Figma', '2026-12-01 ~ 2027-11-30', '3000000', '12', '', '', '아니오', '단가로 셈'],
     ])
   })

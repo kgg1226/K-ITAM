@@ -40,7 +40,7 @@ async function account(page: Page, softwareId: string, planId: string, personId:
   })
 }
 
-test('나 · 차 · 타 — 처음 플랜으로 좌석 초과 상자가 뜨고, "로그인 아이디" 하나, 검색은 Enter 로 (R-65)', async ({ page }) => {
+test('나 · 차 · 타 — 처음 플랜으로 시트 초과 상자가 뜨고, "로그인 아이디" 하나, 검색은 Enter 로 (R-65)', async ({ page }) => {
   const errors = watchErrors(page)
   const tag = randomBytes(3).toString('hex')
   const { swId, planId } = await softwareWithSeats(page, tag)
@@ -52,7 +52,7 @@ test('나 · 차 · 타 — 처음 플랜으로 좌석 초과 상자가 뜨고, 
   await page.goto(`/ko/software/${swId}?do=assign`)
   const form = page.locator('#sw-side form.assign')
   const planPick = form.getByLabel('플랜', { exact: true })
-  const seat = form.getByLabel('좌석', { exact: true })
+  const seat = form.getByLabel('시트', { exact: true })
   await expect(planPick).toHaveValue(planId)
   await expect(seat).toBeChecked()
   await expect(seat).toBeEnabled()

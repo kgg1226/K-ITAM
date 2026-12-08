@@ -35,7 +35,7 @@ describe('viewChange — 변경 내용 한 줄 · 항목별 전 · 후 표(03-de
 
   it('만든 기록은 앞의 항목 둘, 지운 기록은 이전 값 둘 — 예 · 아니오 · 날짜 · 목록 꼴', () => {
     const made = viewChange('license_plan', null, { name: 'Pro', seatTotal: 10, isAdmin: false, renewDate: '2026-12-31', items: [1, 2, 3] })
-    expect(made.summary).toEqual({ kind: 'text', text: '이름 Pro · 좌석 수 10' })
+    expect(made.summary).toEqual({ kind: 'text', text: '이름 Pro · 시트 수 10' })
     expect(made.items.find((i) => i.key === 'isAdmin')!.after).toBe('아니오')
     expect(made.items.find((i) => i.key === 'renewDate')!.after).toBe('2026/12/31')
     expect(made.items.find((i) => i.key === 'items')!.after).toBe('3개')

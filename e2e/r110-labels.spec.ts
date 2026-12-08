@@ -82,7 +82,7 @@ test('플랜 요약 표의 시트 — 초과 · 미사용 · 같음(꼬리표 �
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(`/ko/software/${sw.id}`)
   const accounts = page.locator('table.accounts')
-  await expect(accounts.locator('input[aria-label="좌석"]')).toHaveCount(0)
+  await expect(accounts.locator('input[aria-label="시트"]')).toHaveCount(0)
   const first = accounts.locator('tbody tr').filter({ hasText: `시트표기 ${tag}-2-0` })
   await expect(first.locator('.tag--seat')).toHaveText('시트 사용')
   await expect(first.locator('.accounts__sub')).toContainText(`e2e-r110-${tag}-2-0@example.com`)
