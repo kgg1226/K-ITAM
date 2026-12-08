@@ -46,6 +46,9 @@ export const ko = {
   // 좌측 조직도 + 우측 상세(03-decisions ⑩ S-4 · S-2, 정본 Ex07, U-12e)
   orgAdd: '조직 추가',
   orgTreeTitle: '조직도',
+  /** 조직도의 칸 머리(나무 목록, 13-192) */
+  orgColName: '조직',
+  orgColPeople: '인원',
   orgTreeNote: '숫자는 하위 조직을 포함한 인원입니다(퇴사자 제외).',
   // 같은 이름의 조직(screens 조직 "같은 이름", 13-178) — 바뀌는 이름 바로 뒤에 조사를 붙이지 않는다(13-171 ④): 이름을 따옴표로 묶고 "조직이" 를 뒤에 둔다
   orgNameTaken: (name: string) => `같은 상위 조직 아래 "${name}" 조직이 이미 있습니다.`,

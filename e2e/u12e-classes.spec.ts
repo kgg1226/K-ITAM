@@ -43,7 +43,7 @@ async function addClass(page: Page, name: string, code: string, parentId: string
 }
 
 const tree = (page: Page) => page.getByRole('navigation', { name: '분류 목록' })
-const pick = (page: Page, name: string) => tree(page).getByRole('link', { name: new RegExp(`^${name} `) }).click()
+const pick = (page: Page, name: string) => tree(page).getByRole('treeitem', { name: new RegExp(`^${name} `) }).click()
 
 test('분류 화면 — "분류 추가" 로 만들면 그 분류를 고른 채 돌아오고, 말단이면 다음 번호 미리보기 · 이름과 코드를 함께 고친다', async ({ page }) => {
   const t = await freshLetters(page)
@@ -68,7 +68,7 @@ test('분류 화면 — "분류 추가" 로 만들면 그 분류를 고른 채 �
   await expect(edit.locator('.tag')).toHaveText(['대분류', '말단 분류'])
   await expect(edit.locator('.class-edit__parent')).toContainText('없음 (대분류)')
   await expect(edit.locator('.class-edit__preview code')).toContainText(`${t}-`)
-  await expect(tree(page).getByRole('link', { name: new RegExp(`^E2E 분류 ${t} `) })).toHaveAttribute('aria-current', 'true')
+  await expect(tree(page).getByRole('treeitem', { name: new RegExp(`^E2E 분류 ${t} `) })).toHaveAttribute('aria-current', 'true')
 
   // 이름과 코드를 함께 고친다
   const code2 = await freshLetters(page, [''], [t])
@@ -79,7 +79,7 @@ test('분류 화면 — "분류 추가" 로 만들면 그 분류를 고른 채 �
   // 저장하면 칸의 이름(폼 이름)도 바뀐다 — 안내는 오른쪽 영역에서 찾는다
   await expect(side.getByRole('status')).toHaveText('저장했습니다.')
   // 이름 · 코드 · 자산 수(하위 포함 · 폐기 제외) — 새 분류라 0대
-  await expect(tree(page).getByRole('link', { name: new RegExp(`^E2E 분류 ${t} 고침 ${code2} 0대$`) })).toBeVisible()
+  await expect(tree(page).getByRole('treeitem', { name: new RegExp(`^E2E 분류 ${t} 고침 ${code2} 0대$`) })).toBeVisible()
 })
 
 test('분류 화면 — 하위가 있으면 말단이 아니라 미리보기가 없고, "자산 목록에서 보기" 는 아래 말단들로 거르며, ⋯ 로 순서를 바꾸고 지운다', async ({ page }) => {
@@ -101,8 +101,8 @@ test('분류 화면 — 하위가 있으면 말단이 아니라 미리보기가 
   expect(href).toContain(`classId=${b.id}`)
 
   // 트리에서 하위는 상위 아래 목록 — 가 · 나 순서
-  const children = tree(page).getByRole('listitem').filter({ has: page.getByRole('link', { name: new RegExp(`^E2E 상위 ${t} `) }) })
-    .getByRole('list').getByRole('link')
+  const children = tree(page).locator('li').filter({ has: page.getByRole('treeitem', { name: new RegExp(`^E2E 상위 ${t} `) }) })
+    .getByRole('group').getByRole('treeitem')
   await expect(children).toHaveText([new RegExp(`^E2E 가 ${t} `), new RegExp(`^E2E 나 ${t} `)])
 
   // ⋯ → 아래로 — 가 가 나 아래로 간다
@@ -120,7 +120,7 @@ test('분류 화면 — 하위가 있으면 말단이 아니라 미리보기가 
   await bCard.getByRole('button', { name: `E2E 나 ${t} 분류 더 보기` }).click()
   await bCard.getByRole('button', { name: '삭제' }).click()
   await expect(page).not.toHaveURL(/class=/)
-  await expect(tree(page).getByRole('link', { name: new RegExp(`^E2E 나 ${t} `) })).toHaveCount(0)
+  await expect(tree(page).getByRole('treeitem', { name: new RegExp(`^E2E 나 ${t} `) })).toHaveCount(0)
 })
 
 test('분류 화면 — 트리 숫자는 하위 포함 · 폐기 제외, "이 분류의 자산" 은 최근 등록 순으로 자산번호 · 이름 · 사용자 · 상태', async ({ page }) => {
@@ -143,8 +143,8 @@ test('분류 화면 — 트리 숫자는 하위 포함 · 폐기 제외, "이 �
   expect(res.ok()).toBe(true)
 
   await page.goto(`/ko/settings/classification?class=${top.id}`)
-  await expect(tree(page).getByRole('link', { name: new RegExp(`^E2E 수 ${t} \\S+ 2대$`) })).toBeVisible()
-  await expect(tree(page).getByRole('link', { name: new RegExp(`^E2E 수 말단 ${t} \\S+ 2대$`) })).toBeVisible()
+  await expect(tree(page).getByRole('treeitem', { name: new RegExp(`^E2E 수 ${t} \\S+ 2대$`) })).toBeVisible()
+  await expect(tree(page).getByRole('treeitem', { name: new RegExp(`^E2E 수 말단 ${t} \\S+ 2대$`) })).toBeVisible()
   await expect(tree(page).locator('.class-tree__note')).toContainText('폐기 제외')
 
   const side = page.getByRole('complementary', { name: '분류 수정 영역' })
