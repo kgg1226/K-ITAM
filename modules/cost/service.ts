@@ -1272,7 +1272,7 @@ export async function getCostSummary(
     }),
   ])
   // 플랜 단가로 세는 비용(03-flows 13, 리뷰 R-38) — 단가 플랜에 덮인 달의 계약 금액은 빼고(13-122), 단가 플랜의 비용을 더한다.
-  // 플랜 단가 줄은 달마다 나가는 돈이라 주기 "월간" 으로 본다 — 주기를 골랐는데 월간이 없으면 넣지 않는다
+  // 플랜 단가 줄은 달마다 나가는 돈이라 주기 "월 결제"(`MONTHLY`)로 본다 — 주기를 골랐는데 월 결제가 없으면 넣지 않는다
   const pcs = await planCosts(ctx, range.from, range.to)
   const look = coverageLook(pcs)
   const withPlans = !range.cycles?.length || range.cycles.includes('MONTHLY')
