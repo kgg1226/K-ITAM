@@ -612,10 +612,13 @@ describe('필터 버튼 — 갱신 임박 · 계약', () => {
     expect(contractButtons({ archivedAt: '2026-01-01', terminatedAt: null, renewDays: null, renewed: true })).toEqual(['archived'])
   })
 
-  it('필터 · 카드 이름의 날 수는 갱신 임박 상수와 같다 — "90일 안 갱신" · "90일 안 계약 갱신" · "90일 안에 갱신"', async () => {
+  it('필터 · 카드의 날 수는 갱신 임박 상수와 같다 — "90일 안 갱신" · 계약 갱신 카드 "90일 안 n건" · "90일 안에 갱신"', async () => {
     const { RENEW_SOON_DAYS } = await import('./rules')
     expect(ko.filterRenewWithin).toBe(`${RENEW_SOON_DAYS}일 안 갱신`)
-    expect(ko.dash.cardRenew(RENEW_SOON_DAYS)).toBe('90일 안 계약 갱신')
+    // 계약 갱신 카드(13-193 ④) — 제목에 날 수가 없고, 아래 한 줄이 "90일 안 n건 · 지난 갱신 n건"
+    expect(ko.dash.cardRenew).toBe('계약 갱신')
+    expect(ko.dash.cardRenewSoon(RENEW_SOON_DAYS, 2)).toBe('90일 안 2건')
+    expect(ko.dash.cardRenewPast(1)).toBe('지난 갱신 1건')
     expect(ko.cardRenew(RENEW_SOON_DAYS)).toBe('90일 안에 갱신')
   })
 })

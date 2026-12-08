@@ -60,7 +60,9 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   // 좌석을 비운다 — null 은 0 과 뜻이 다르다(03-flows 10)
   await page.click('.plan-form button:has-text("플랜 만들기")')
   await expect(summary).toHaveCount(2)
-  await expect(summary.filter({ hasText: '상한 없음' }).locator('.plan-summary__seat')).toContainText('무제한')
+  // 상한이 없으면 막대 없이 "사용 n시트"(13-193 ①) — 상한 숫자 · "무제한" 은 적지 않는다
+  await expect(summary.filter({ hasText: '상한 없음' }).locator('.seat-use__used')).toHaveText(/^사용 \d+시트$/)
+  await expect(summary.filter({ hasText: '상한 없음' }).locator('.seat__bar')).toHaveCount(0)
 
   // 플랜 수정 — 줄 끝 ⋯ 에서 같은 칸을 연다. 단가 기준이 저장돼 있다(분기)
   await summary.filter({ hasText: '상한 3석' }).getByRole('button', { name: '상한 3석 플랜 더 보기' }).click()
@@ -90,7 +92,7 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   // 좌석 집계에 바로 반영된다 — 계정 탭의 플랜 요약 표와 플랜 칩
   await page.goto(detail)
   const capped = summary.filter({ has: page.locator('.seat__bar') })
-  await expect(capped.locator('.plan-summary__seat .num')).toContainText(`${n} / 3`)
+  await expect(capped.locator('.seat-use__used')).toHaveText(`사용 ${n}시트`)
   await expect(page.getByRole('list', { name: '플랜 필터' }).getByRole('link', { name: /^상한 3석/ })).toContainText(String(n))
 
   // ── 공용계정: 책임자와 명단이 둘 다 있어야 저장된다 ──

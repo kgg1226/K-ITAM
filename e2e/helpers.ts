@@ -223,8 +223,8 @@ export async function ensureSeatFixture(page: Page): Promise<string> {
   }
 
   // 좌석이 0 이면 한 명 붙인다. 숫자로 보므로 두 번 붙지 않는다.
-  const count = ((await plan.locator('.plan-summary__seat .num').textContent()) ?? '').trim()
-  if (count.startsWith('0 ')) {
+  const count = ((await plan.locator('.seat-use__used').textContent()) ?? '').trim()
+  if (count === '사용 0시트') {
     await page.goto(detail)
     await page.getByRole('link', { name: '계정 할당' }).click()
     const people = page.locator('.assign fieldset input[type=checkbox]')
@@ -234,7 +234,7 @@ export async function ensureSeatFixture(page: Page): Promise<string> {
     await page.click('.assign button:has-text("계정 할당")')
     await expect(page.locator('.assign .field-done')).toBeVisible()
     await page.goto(detail)
-    await expect(plan.locator('.plan-summary__seat .num')).not.toContainText('0 / 3')
+    await expect(plan.locator('.seat-use__used')).not.toHaveText('사용 0시트')
   }
   return detail
 }

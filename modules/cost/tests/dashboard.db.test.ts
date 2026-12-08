@@ -108,7 +108,13 @@ describe('비교 탭 · 소프트웨어 비용 카드 — 사람 몫 + 미사용
     const sw = c.tabs.find((t) => t.key === 'software')!
     expect(sum(sw.lines)).toBe(1_109_805n)
     expect(sw.lines.find((l) => l.label === 'AWS')!.note).toBe('사용량 기준 · $693.00')
-    expect(sw.lines.find((l) => l.label === 'Slack')!.note).toBe('좌석 4 / 5')
+    // 시트는 글자가 아니라 따로 싣는다(13-193 ①) — 화면이 "사용 4시트" · "미사용 1시트" 를 그리고 상한 숫자는 적지 않는다
+    const slack = sw.lines.find((l) => l.label === 'Slack')!
+    expect(slack.note).toBeNull()
+    expect(slack.seat).toEqual({ used: 4, total: 5, over: 0, idle: 1 })
+    expect(slack.warn).toBe(false)
+    // 사용량 기준 줄에는 시트가 없다
+    expect(sw.lines.find((l) => l.label === 'AWS')!.seat).toBeUndefined()
   })
 
   it('팀별 — 직속 조직 · 퇴사자 (회수 대기) · 미사용 좌석 · 공통 계약 줄의 합이 카드 합계와 원 단위까지 같다', async () => {

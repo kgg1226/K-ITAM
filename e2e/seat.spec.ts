@@ -24,7 +24,7 @@ test('좌석 토글은 집계를 바꾸고 관리자 토글은 바꾸지 않는�
   const seatOf = async () => {
     await page.goto(detail)
     const plan = page.locator('.plan-summary tbody tr').filter({ hasText: SEAT_PLAN })
-    return ((await plan.locator('.plan-summary__seat .num').textContent()) ?? '').trim()
+    return ((await plan.locator('.seat-use__used').textContent()) ?? '').trim()
   }
   /** 계정 표 — 목록 하나다. 상한 있는 플랜(SEAT_PLAN)의 줄은 "플랜" 열로 가린다 */
   const group = () => page.locator('table.accounts tbody')
@@ -35,15 +35,23 @@ test('좌석 토글은 집계를 바꾸고 관리자 토글은 바꾸지 않는�
    * 좌석을 쓰는 행을 고르고 **사람으로 기억한다.** `:checked` 로 매번 다시 찾으면 좌석을 끈 뒤에는
    * 그 행이 걸리지 않아 되돌리기가 조용히 다른 행에 걸린다. 한 플랜에 같은 사람의 계정은 하나다.
    */
-  const first = group().locator('tr').filter({ hasText: SEAT_PLAN }).filter({ has: page.locator('input[aria-label="좌석"]:checked') }).first()
+  // 시트 칸은 꼬리표 "시트 사용 / 시트 미사용"(13-193 ⑤) — 바꾸기는 줄의 ⋯ 안
+  const first = group().locator('tr').filter({ hasText: SEAT_PLAN }).filter({ has: page.locator('.tag--seat') }).first()
   await expect(first, '좌석을 쓰는 행이 없다').toBeVisible()
   // 사용자 칸에는 이메일 · 꼬리표도 붙으므로 이름만 읽는다(13-36)
   const who = ((await first.locator('.accounts__name').textContent()) ?? '').trim()
   expect(who).not.toBe('')
   const row = () => group().locator('tr').filter({ hasText: who }).first()
 
-  await row().locator('input[aria-label="좌석"]').uncheck()
-  await page.waitForTimeout(1200)
+  // 체크 칸이 없다 — 고칠 수 있는 칸처럼 보이지 않는다(13-193 ⑤)
+  await expect(group().locator('input[aria-label="좌석"]')).toHaveCount(0)
+  await expect(row().locator('.tag--seat')).toHaveText('시트 사용')
+  const toggleSeat = async (to: string) => {
+    await row().getByRole('button', { name: /계정 더 보기$/ }).click()
+    await group().locator('tr.accounts__more-row').getByRole('button', { name: to }).click()
+    await page.waitForTimeout(1200)
+  }
+  await toggleSeat('시트 미사용으로')
   const afterOff = await seatOf()
   expect(afterOff, '좌석을 끄면 집계가 줄어야 한다').not.toBe(before)
 
@@ -63,7 +71,7 @@ test('좌석 토글은 집계를 바꾸고 관리자 토글은 바꾸지 않는�
   await expect(row().locator('.accounts__who .tag', { hasText: '관리자' })).toHaveCount(wasAdmin ? 0 : 1)
   await toggleAdmin()
   await page.goto(detail)
-  await row().locator('input[aria-label="좌석"]').check()
-  await page.waitForTimeout(1200)
+  await expect(row().locator('.tag--quiet', { hasText: '시트 미사용' })).toHaveCount(1)
+  await toggleSeat('시트 사용으로')
   expect(await seatOf(), '되돌리면 처음 숫자로 돌아와야 한다').toBe(before)
 })
