@@ -268,6 +268,25 @@ export const authText = {
   crossOrigin: '다른 출처에서 온 변경 요청은 받지 않습니다. 원장 화면에서 다시 시도하십시오.',
 } as const
 
+/** 로그인 화면의 글(screens "로그인" 입력 편의 · 다듬기, 03-decisions 13-191, 리뷰 R-108). 실패 · 대기 문구는 위 `authText` 그대로다. */
+export const loginText = {
+  /** 칸이 이메일을 받는다 — 이름표 "아이디" 를 "이메일" 로(13-191) */
+  email: '이메일',
+  password: '비밀번호',
+  emailBlank: '이메일을 적어 주십시오.',
+  passwordBlank: '비밀번호를 적어 주십시오.',
+  show: '보기',
+  hide: '숨기기',
+  /** 보기 단추의 이름 — 누름 상태(`aria-pressed`)가 보기 · 숨기기를 말한다 */
+  showLabel: '비밀번호 보기',
+  capsLock: 'Caps Lock 이 켜져 있습니다',
+  submit: '로그인',
+  checking: '확인 중',
+  /** 스스로 찾기는 두지 않는다 — 안내 한 줄만(13-191 ②) */
+  forgot: '비밀번호를 잊으셨으면 관리자에게 임시 비밀번호를 요청하십시오.',
+  foot: 'K-ITAM · ISMS-P IT 자산 관리',
+} as const
+
 /** 역할의 화면 말(06-glossary "사람과 조직"). 받는 계정 정하기 · 프로필 메뉴가 같은 말을 쓴다. */
 export const ROLE_LABEL: Record<Role, string> = { SUPERADMIN: '최고 관리자', USER: '일반 사용자' }
 
