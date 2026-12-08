@@ -3157,6 +3157,10 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .offboard__name { color: var(--tx2); overflow-wrap: anywhere; }
 .offboard__cost { font-variant-numeric: tabular-nums; color: var(--tx2); white-space: nowrap; }
 .offboard__total { margin: 6px 0 0; padding-top: 8px; border-top: 1px solid var(--bd); font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+/* 합계 두 줄(13-216, 리뷰 R-118) — 구분선은 묶음 끝 한 번만. 둘째 줄은 첫 줄 바로 아래 */
+.offboard__total + .offboard__total { margin-top: 2px; padding-top: 0; border-top: 0; }
+/* 390px 에서 둘째 줄("… — 다른 사람에게 배정할 시트")이 접힌다 — 낱말 가운데서 끊지 않고(`keep-all`), 끝 줄에 한 낱말만 남지 않게(Modern Web Guidance typography — `text-wrap: pretty`) */
+.offboard__total { text-wrap: pretty; word-break: keep-all; }
 .offboard__row .field-error { flex-basis: 100%; }
 /* 인수자 지정 칸 — 이름과 칸을 for/id 로 따로 두므로 감싼 꼴(.mgr-form label 의 4px)과 같은 간격으로 붙인다 */
 .offboard__form > label + select, .offboard__form > label + input { margin-top: -4px; }

@@ -1404,26 +1404,53 @@ export function changeText(pct: number | null): string {
   return `${pct > 0 ? '+' : '-'}${Math.abs(pct)}%`
 }
 
+/** 퇴사 정리 합계를 나눌 때 보는 플랜의 이번 달 시트 — 상한(없으면 `null`)과 쓰는 시트 */
+export type LeavePlanSeats = { seatCap: number | null; seatsUsed: number }
+
 /**
  * 퇴사 정리 상자 "해제할 계정" 의 줄 금액과 합계(03-decisions 13-179, screens "임직원 상세", 리뷰 R-94). 줄 금액은 그 계정 플랜의 **1석 월 단가
  * (원화)** — 03-flows 13 "플랜 단가로 세는 비용" 이 센 값(`seatKrw`)을 받아 쓸 뿐 새로 세지 않는다. 플랜이 없거나 단가가 없거나(지도에 없음)
  * 무료(0) · 환율 없음(`null`)이면 줄 금액이 없고(`null`) 합계에서 뺀다. 셈에 드는 좌석이 아닌 계정(`seatCounted` 거짓 — 비활성 · 좌석을 쓰지 않음)도
  * 금액 없이 줄만 두고 합계에서 뺀다 — 03-flows 13 좌석 집계와 같은 기준(03-decisions 13-196 · 리뷰 137). 금액이 붙은 줄이 하나도 없으면 합계도 없다(`null`).
+ *
+ * 합계는 두 줄로 나눈다(03-flows 3 "퇴사 정리 합계 나누기", 03-decisions 13-216, 리뷰 R-118) — 금액이 붙은 계정마다 그 플랜의 시트(`seats`)를 본다.
+ * 상한이 없으면(또는 지도에 없으면) **해제하면 줄어드는 비용**(`reduceKrw`). 상한이 있으면 셀 시트가 상한을 넘은 수(`max(0, 사용 − 상한)`)까지는
+ * 줄어드는 비용, 그 밖은 **해제해도 나가는 비용**(`keepKrw`) — 같은 플랜의 계정이 여럿이면 넘친 수를 줄 순서대로 앞에서부터 채운다. 새 셈은 없고
+ * 두 줄의 합은 `totalKrw` 와 원 단위까지 같다. 0 인 줄은 `null`(그리지 않는다).
  */
 export function leaveAccountCosts<T extends { planId: string | null; seatCounted: boolean }>(
   rows: readonly T[],
   seatKrw: ReadonlyMap<string, bigint | null>,
-): { rows: (T & { monthlyKrw: string | null })[]; totalKrw: string | null } {
+  seats: ReadonlyMap<string, LeavePlanSeats> = new Map(),
+): { rows: (T & { monthlyKrw: string | null })[]; totalKrw: string | null; reduceKrw: string | null; keepKrw: string | null } {
   let total = 0n
+  let reduce = 0n
+  let keep = 0n
   let priced = 0
+  /** 플랜마다 아직 "줄어드는 비용" 으로 셀 수 있는 넘친 시트 수 — 상한이 없으면 끝이 없다 */
+  const overLeft = new Map<string, number>()
   const out = rows.map((r) => {
     const v = r.planId === null || !r.seatCounted ? null : (seatKrw.get(r.planId) ?? null)
     if (v === null || v <= 0n) return { ...r, monthlyKrw: null }
     total += v
     priced += 1
+    const s = seats.get(r.planId!)
+    if (!s || s.seatCap === null) {
+      reduce += v
+    } else {
+      const left = overLeft.get(r.planId!) ?? Math.max(0, Math.max(0, s.seatsUsed) - Math.max(0, s.seatCap))
+      if (left > 0) reduce += v
+      else keep += v
+      overLeft.set(r.planId!, Math.max(0, left - 1))
+    }
     return { ...r, monthlyKrw: v.toString() }
   })
-  return { rows: out, totalKrw: priced === 0 ? null : total.toString() }
+  return {
+    rows: out,
+    totalKrw: priced === 0 ? null : total.toString(),
+    reduceKrw: reduce > 0n ? reduce.toString() : null,
+    keepKrw: keep > 0n ? keep.toString() : null,
+  }
 }
 
 // ── 재무 상세 — 갱신 예정 · 미사용 좌석 · 팀별 1인당 (03-flows 13 "재무 개요와 상세", 03-decisions 13-185 · 13-182, 리뷰 R-100) ─────────
