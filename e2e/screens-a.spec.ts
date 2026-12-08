@@ -242,7 +242,8 @@ test('로그인 화면 — 가운데 카드 하나, 이름표가 칸 위, 390px 
   await page.goto('/ko/login')
   const card = page.locator('main.login')
   // 이름표 아래 끝 ≤ 칸 위 끝 — 예전에는 한 줄에 붙어 있었다(PR #202 캡처)
-  for (const [label, id] of [['아이디', '#email'], ['비밀번호', '#password']] as const) {
+  // 이름표 "아이디" 는 R-108(13-191)에서 "이메일" 로
+  for (const [label, id] of [['이메일', '#email'], ['비밀번호', '#password']] as const) {
     const l = (await page.locator(`label[for="${id.slice(1)}"]`, { hasText: label }).boundingBox())!
     const i = (await page.locator(id).boundingBox())!
     expect(l.y + l.height, label).toBeLessThanOrEqual(i.y + 0.5)
@@ -250,7 +251,7 @@ test('로그인 화면 — 가운데 카드 하나, 이름표가 칸 위, 390px 
   // 배치만 바꿨다 — 자동완성 속성은 그대로
   await expect(page.locator('#email')).toHaveAttribute('autocomplete', 'username')
   await expect(page.locator('#password')).toHaveAttribute('autocomplete', 'current-password')
-  // 카드는 최대 폭 400px 로 가운데, 주 단추는 카드 안 폭 전체
+  // 카드는 최대 폭 400px(R-108 에서 380px) 로 가운데, 주 단추는 카드 안 폭 전체
   const box = (await card.boundingBox())!
   const vw = page.viewportSize()!.width
   expect(box.width).toBeLessThanOrEqual(400)
