@@ -1027,7 +1027,48 @@ describe('leaveAccountCosts — 퇴사 정리 상자 해제할 계정의 줄 금
 
   it('금액이 붙은 줄이 하나도 없으면 합계도 없다 — "매월 ₩0" 을 보이지 않는다', () => {
     expect(leaveAccountCosts([row('a', 'free'), row('b', null)], seat).totalKrw).toBeNull()
-    expect(leaveAccountCosts([], seat)).toEqual({ rows: [], totalKrw: null })
+    expect(leaveAccountCosts([], seat)).toEqual({ rows: [], totalKrw: null, reduceKrw: null, keepKrw: null })
+  })
+})
+
+describe('leaveAccountCosts — 합계 두 줄(03-flows 3 "퇴사 정리 합계 나누기", 03-decisions 13-216, 리뷰 R-118)', () => {
+  const seat = new Map<string, bigint | null>([['open', 12000n], ['capped', 30000n], ['over', 9000n], ['free', 0n]])
+  const row = (id: string, planId: string | null, seatCounted = true) => ({ id, planId, seatCounted })
+  const seats = new Map([
+    ['open', { seatCap: null, seatsUsed: 7 }],
+    ['capped', { seatCap: 10, seatsUsed: 6 }],
+    // 상한 5 에 6 을 씀 — 1석 넘침
+    ['over', { seatCap: 5, seatsUsed: 6 }],
+    ['free', { seatCap: 3, seatsUsed: 1 }],
+  ])
+
+  it('상한 없음 → 해제하면 줄어드는 비용', () => {
+    expect(leaveAccountCosts([row('a', 'open')], seat, seats)).toMatchObject({ reduceKrw: '12000', keepKrw: null, totalKrw: '12000' })
+  })
+
+  it('상한 안 → 해제해도 나가는 비용', () => {
+    expect(leaveAccountCosts([row('a', 'capped')], seat, seats)).toMatchObject({ reduceKrw: null, keepKrw: '30000', totalKrw: '30000' })
+  })
+
+  it('상한을 1석 넘김 + 같은 플랜 퇴사자 계정 둘 → 하나(앞 줄)는 줄어드는 비용, 하나는 나가는 비용', () => {
+    expect(leaveAccountCosts([row('a', 'over'), row('b', 'over')], seat, seats)).toMatchObject({ reduceKrw: '9000', keepKrw: '9000', totalKrw: '18000' })
+  })
+
+  it('두 줄의 합 = 지금 합계(원 단위까지) — 섞인 경우 · 금액 없는 줄은 어느 줄에도 들지 않는다', () => {
+    const got = leaveAccountCosts(
+      [row('a', 'open'), row('b', 'capped'), row('c', 'over'), row('d', 'over'), row('e', 'free'), row('f', null), row('g', 'capped', false)],
+      seat, seats,
+    )
+    expect(got).toMatchObject({ reduceKrw: '21000', keepKrw: '39000', totalKrw: '60000' })
+    expect(BigInt(got.reduceKrw!) + BigInt(got.keepKrw!)).toBe(BigInt(got.totalKrw!))
+  })
+
+  it('시트를 모르는 플랜(지도에 없음)은 상한 없음과 같이 줄어드는 비용 — 지금 동작과 같은 쪽', () => {
+    expect(leaveAccountCosts([row('a', 'open')], seat)).toMatchObject({ reduceKrw: '12000', keepKrw: null })
+  })
+
+  it('금액이 붙은 줄이 없으면 두 줄 다 없다', () => {
+    expect(leaveAccountCosts([row('a', 'free'), row('b', null)], seat, seats)).toMatchObject({ reduceKrw: null, keepKrw: null, totalKrw: null })
   })
 })
 

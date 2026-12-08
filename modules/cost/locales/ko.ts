@@ -561,6 +561,8 @@ export const ko = {
     title: '해제할 계정',
     release: '해제',
     perMonth: (won: string) => `${won}/월`,
-    total: (won: string) => `해제하지 않으면 매월 ${won}`,
+    // 합계 두 줄(screens "임직원 상세" 퇴사 정리 상자, 03-decisions 13-216, 리뷰 R-118)
+    reduce: (won: string) => `해제하면 줄어드는 비용 매월 ${won}`,
+    keep: (won: string) => `해제해도 나가는 비용 매월 ${won} — 다른 사람에게 할당할 시트`,
   },
 } as const

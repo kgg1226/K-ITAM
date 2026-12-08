@@ -444,8 +444,12 @@ export type LeaveAccountCostsDto = {
     /** 그 플랜의 1석 월 단가(원화, 정수 글) */
     monthlyKrw?: string
   }[]
-  /** 금액이 붙은 줄의 합 — "해제하지 않으면 매월 ₩n" */
-  totalKrw?: string
+  /**
+   * 금액이 붙은 줄의 합을 두 줄로(03-flows 3 "퇴사 정리 합계 나누기", 03-decisions 13-216, 리뷰 R-118) — 해제하면 줄어드는 비용 · 해제해도 나가는
+   * 비용(산 시트 안쪽). 0 인 줄은 칸이 없다. 둘의 합은 줄 금액의 합과 같다
+   */
+  reduceKrw?: string
+  keepKrw?: string
 }
 
 /**

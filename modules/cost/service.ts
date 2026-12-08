@@ -1632,8 +1632,8 @@ export async function getSoftwarePlanCosts(
 /**
  * 퇴사 정리 상자의 "해제할 계정"(조각 `person.leave` order 15, screens "임직원 상세", 03-decisions 13-161 · 13-179, 리뷰 R-94).
  * 줄 · 해제 판정은 account 의 `getLeaveAccounts` 그대로(라이선스 탭과 같은 판정) — 이 모듈은 **월 비용만** 붙인다. `cost.amount` 가 보이면
- * 줄마다 그 플랜의 **이번 달 1석 월 단가(원화)**(`planCosts` 의 `seatKrw` — 대시보드 · 소프트웨어 상세와 같은 셈 · 같은 환율)와 합계,
- * 셈에 드는 좌석(활성 · `consumesSeat`)이 아닌 줄은 금액 없이(03-decisions 13-196 · 리뷰 137),
+ * 줄마다 그 플랜의 **이번 달 1석 월 단가(원화)**(`planCosts` 의 `seatKrw` — 대시보드 · 소프트웨어 상세와 같은 셈 · 같은 환율)와
+ * 합계 두 줄(해제하면 줄어드는 비용 · 해제해도 나가는 비용 — 03-flows 3 "퇴사 정리 합계 나누기", 03-decisions 13-216, 리뷰 R-118), 셈에 드는 좌석(활성 · `consumesSeat`)이 아닌 줄은 금액 없이(03-decisions 13-196 · 리뷰 137),
  * 보이지 않으면 금액 칸 자체를 싣지 않는다(절대 규칙 2). 해제할 계정이 없으면 `null`(묶음째 없다).
  */
 export async function getLeaveAccountCosts(ctx: Ctx, personId: string, today = kstToday()): Promise<LeaveAccountCostsDto | null> {
@@ -1651,10 +1651,13 @@ export async function getLeaveAccountCosts(ctx: Ctx, personId: string, today = k
   const softwareIds = [...new Set(d.accounts.filter((a) => a.planId !== null && a.seatCounted).map((a) => a.softwareId))]
   const pcs = softwareIds.length === 0 ? [] : await planCosts(ctx, period, period, softwareIds, today)
   const seatKrw = new Map(pcs.map((x) => [x.plan.planId, x.byMonth.get(period)?.seatKrw ?? null]))
-  const priced = leaveAccountCosts(d.accounts, seatKrw)
+  // 합계 나누기(13-216) — 그 플랜의 지금 상한 · 쓰는 시트(셀 시트와 같은 재료, `planCosts` 가 이미 읽은 값)
+  const seats = new Map(pcs.map((x) => [x.plan.planId, { seatCap: x.plan.live.seatCap, seatsUsed: x.plan.live.seatsUsed }]))
+  const priced = leaveAccountCosts(d.accounts, seatKrw, seats)
   return {
     accounts: priced.rows.map(({ monthlyKrw, ...a }) => ({ ...strip(a), ...(monthlyKrw === null ? {} : { monthlyKrw }) })),
-    ...(priced.totalKrw === null ? {} : { totalKrw: priced.totalKrw }),
+    ...(priced.reduceKrw === null ? {} : { reduceKrw: priced.reduceKrw }),
+    ...(priced.keepKrw === null ? {} : { keepKrw: priced.keepKrw }),
   }
 }
 
