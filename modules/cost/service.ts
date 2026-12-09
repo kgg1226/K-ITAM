@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  canDeleteContract, canManageCost, canSeeCost, canSeeField,
+  canDeleteContract, canManageAccount, canManageCost, canSeeCost, canSeeField,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
@@ -15,7 +15,9 @@ import { changePurchase, changePurchaseIn } from '@/core/app/asset/purchase'
 import { reposIn, unitOfWork } from '@/core/infra/prisma/asset-repo'
 import { getAssetPurchase, listAssetLabels, listCostAssets, listDepreciationAssets } from '@/modules/lifecycle/reads'
 import { getLeaveAccounts, getSoftware, listPlanBriefs, listPlanCostBasis, listSeatFacts, listSoftwareNames, listSoftwareRaises, type PlanCostBasisDto } from '@/modules/account/reads'
-import { chainRaise, companyRaise, expectedRaise, pairRaises, raisedAmount, type ChainContract } from '@/core/domain/raise'
+import { chainRaise, companyRaise, expectedRaise, pairRaises, parseRaise, raisedAmount, type ChainContract } from '@/core/domain/raise'
+import { changeSoftwareRaiseIn, findSoftwareRaiseRow } from '@/core/app/software/raise'
+import { reportManagerAction } from '@/core/app/access/manager'
 import { log } from '@/core/infra/log'
 import { fromMinor, planMonthlyCost } from '@/core/domain/plan-cost'
 import { listCostPeople, type CostPeopleDto } from '@/modules/directory/reads'
@@ -43,7 +45,7 @@ import {
 } from './rules'
 import { ECOS_MONTHS, fetchCpiIndex, type EcosFetch } from './ecos'
 import { ko } from './locales/ko'
-import { canWritePurchase, fields } from './visibility'
+import { canWritePurchase, fields, raiseWriteOf } from './visibility'
 
 /**
  * 계약 · 결제 · 월 환산 · 갱신 — "비용 · 계약" 메뉴와 계약 화면의 읽기. `cost` 조회 권한이다(05-questions X-1).
@@ -3022,16 +3024,38 @@ export async function getTeamCostFinance(
  * 여러 소프트웨어를 덮는 계약은 소프트웨어마다 넣는다.
  */
 async function raiseInputs(ctx: Ctx) {
-  const [rows, admin, cpi] = await Promise.all([
-    prisma.contract.findMany({
+  const [basis, admin] = await Promise.all([raiseBasis(prisma), listSoftwareRaises(ctx)])
+  const { bySw, autoOf, cpi } = basis
+  /** 그 소프트웨어의 예상 인상률 — `useAdmin` 이 거짓이면 관리자 값을 비웠을 때의 값(수정 칸의 "자동") */
+  const raiseOf = (softwareId: string, useAdmin = true) => {
+    const a = useAdmin ? admin.get(softwareId) ?? null : null
+    return a === null ? autoOf(softwareId) : expectedRaise({ admin: a, chain: null, company: null, cpi: null })
+  }
+  /** 가장 최근 계약 — 표의 줄을 누르면 그 계약의 연도별 비용으로 간다 */
+  const latestOf = (softwareId: string): string | null => {
+    let best: ChainContract | null = null
+    for (const c of bySw.get(softwareId) ?? []) {
+      if (!best || c.startDate > best.startDate || (c.startDate === best.startDate && c.createdAt > best.createdAt)) best = c
+    }
+    return best?.id ?? null
+  }
+  return { raiseOf, latestOf, admin, cpi }
+}
+
+/**
+ * 관리자 값을 뺀 재료 — 계약의 갱신 사슬 · 회사 평균 · 가장 최근 소비자물가. `autoOf` 는 관리자 값을 비웠을 때의 인상률과 근거(수정 칸의 "자동").
+ * 관리 책임자의 입력을 받을 때(13-221)는 쓰기와 같은 트랜잭션에서 읽는다 — 그래서 트랜잭션 클라이언트를 받는다(목록 · 상세는 `prisma`).
+ */
+async function raiseBasis(tx: Prisma.TransactionClient) {
+  const [rows, cpi] = await Promise.all([
+    tx.contract.findMany({
       where: { targets: { some: { softwareId: { not: null } } } },
       select: {
         id: true, previousId: true, cycle: true, amount: true, fxRate: true, startDate: true, createdAt: true,
         targets: { select: { softwareId: true } },
       },
     }),
-    listSoftwareRaises(ctx),
-    prisma.cpiRate.findFirst({ orderBy: { period: 'desc' }, select: { period: true, rate: true } }),
+    tx.cpiRate.findFirst({ orderBy: { period: 'desc' }, select: { period: true, rate: true } }),
   ])
   const bySw = new Map<string, ChainContract[]>()
   const all: ChainContract[] = []
@@ -3047,22 +3071,10 @@ async function raiseInputs(ctx: Ctx) {
   }
   const company = companyRaise(pairRaises(all))
   const cpiRow = cpi ? { period: cpi.period, rate: Number(cpi.rate.toString()) } : null
-  /** 그 소프트웨어의 예상 인상률 — `useAdmin` 이 거짓이면 관리자 값을 비웠을 때의 값(수정 칸의 "자동") */
-  const raiseOf = (softwareId: string, useAdmin = true) => expectedRaise({
-    admin: useAdmin ? admin.get(softwareId) ?? null : null,
-    chain: chainRaise(bySw.get(softwareId) ?? []),
-    company,
-    cpi: cpiRow?.rate ?? null,
+  const autoOf = (softwareId: string) => expectedRaise({
+    admin: null, chain: chainRaise(bySw.get(softwareId) ?? []), company, cpi: cpiRow?.rate ?? null,
   })
-  /** 가장 최근 계약 — 표의 줄을 누르면 그 계약의 연도별 비용으로 간다 */
-  const latestOf = (softwareId: string): string | null => {
-    let best: ChainContract | null = null
-    for (const c of bySw.get(softwareId) ?? []) {
-      if (!best || c.startDate > best.startDate || (c.startDate === best.startDate && c.createdAt > best.createdAt)) best = c
-    }
-    return best?.id ?? null
-  }
-  return { raiseOf, latestOf, admin, cpi: cpiRow }
+  return { bySw, autoOf, cpi: cpiRow }
 }
 
 /**
@@ -3141,13 +3153,48 @@ async function forecastLine(ctx: Ctx, today: string, showAmount: boolean): Promi
 }
 
 /**
- * 소프트웨어 상세 · 수정의 "내년 예상 인상률(%)" 칸(screens "다른 화면에 더하는 칸", 리뷰 R-101) — `cost.amount` 가 보일 때만(없으면 404 —
- * 화면은 보일 때만 부른다). 관리자 값과, 그 값을 비웠을 때 쓰는 자동 값 · 근거.
+ * 소프트웨어 상세 · 수정의 "내년 예상 인상률(%)" 칸(screens "다른 화면에 더하는 칸", 리뷰 R-101 · R-122) — 그 소프트웨어의 `cost.amount` 가 보일 때만
+ * (관리 책임자는 맡은 소프트웨어의 공개 범위로, 13-221. 없으면 404 — 화면은 보일 때만 부른다). 관리자 값과, 그 값을 비웠을 때 쓰는 자동 값 · 근거,
+ * 그리고 이 사람이 지금 이 칸을 쓸 수 있는가(`editable` — 관리 책임자는 자동 값이 없을 때만).
  */
 export async function findSoftwareRaise(ctx: Ctx, softwareId: string): Promise<SoftwareRaiseDto> {
-  if (!canSeeField(ctx, fields.amount)) throw new NotFound()
+  const sw = await findSoftwareRaiseRow(prisma, softwareId)
+  if (!sw || !canSeeField(ctx, fields.amount, { managerId: sw.managerId })) throw new NotFound()
   const inputs = await raiseInputs(ctx)
-  return { admin: inputs.admin.get(softwareId) ?? null, auto: inputs.raiseOf(softwareId, false) }
+  const auto = inputs.raiseOf(softwareId, false)
+  const access = raiseWriteOf(ctx, sw.managerId)
+  return { admin: inputs.admin.get(softwareId) ?? null, auto, editable: access === 'any' || (access === 'noAuto' && auto.source === 'NONE') }
+}
+
+/** 관리 책임자가 인상률을 쓴 경로 — 변경 이력과 처리 내역 알림에 적는다(03-flows 21 "기록") */
+const PATH_RAISE = '소프트웨어 상세 › 내년 예상 인상률'
+
+/**
+ * "내년 예상 인상률(%)" 쓰기(03-decisions 13-221 · 리뷰 R-122). 판정은 `raiseWriteOf` — 금액이 보이지 않으면 404(07-pitfalls 34), 보이지만 쓸 수
+ * 없으면 403. 관리 책임자는 **자동 값이 없을 때만** 쓴다 — 자동 값은 같은 트랜잭션에서 계약을 읽어 판정하므로 화면을 거치지 않은 요청도 같다(절대 규칙 7).
+ * 쓰기는 core 창구(`changeSoftwareRaiseIn`)라 `change_log` 가 같은 경계다. 관리 책임자 자격으로 썼으면 커밋 뒤 최고 관리자에게 보고한다(03-flows 21).
+ * 값은 −50 ~ 100, 소수 한 자리(`parseRaise`), null 이면 비움(자동).
+ */
+export async function updateSoftwareRaise(
+  ctx: Ctx, input: { softwareId: string; version: number; expectedRaisePct: string | null },
+): Promise<void> {
+  const done = await prisma.$transaction(async (tx) => {
+    const sw = await findSoftwareRaiseRow(tx, input.softwareId)
+    if (!sw || !canSeeField(ctx, fields.amount, { managerId: sw.managerId })) throw new NotFound()
+    const access = raiseWriteOf(ctx, sw.managerId)
+    if (!access) throw new Forbidden()
+    const pct = input.expectedRaisePct === null ? null : parseRaise(input.expectedRaisePct)
+    if (pct === undefined) throw new Invalid('내년 예상 인상률은 -50 ~ 100 사이의 숫자로, 소수 한 자리까지 적습니다. 비우면 자동으로 정합니다.')
+    if (access === 'noAuto' && (await raiseBasis(tx)).autoOf(sw.id).source !== 'NONE') throw new Forbidden()
+    const byManager = access === 'noAuto' && !canManageAccount(ctx)
+    await changeSoftwareRaiseIn(tx, ctx, {
+      id: sw.id, version: input.version, pct, ...(byManager ? { mark: { byManager: true as const, path: PATH_RAISE } } : {}),
+    })
+    return { sw, byManager }
+  })
+  if (done.byManager) {
+    await reportManagerAction(ctx, { id: done.sw.id, label: done.sw.name, href: `/software/${done.sw.id}` }, '내년 예상 인상률을 바꿨습니다', PATH_RAISE)
+  }
 }
 
 // ── 소비자물가 수집(05-operations "소비자물가 수집", 03-decisions 13-189, 리뷰 R-101) ─────────
