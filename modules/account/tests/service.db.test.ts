@@ -894,7 +894,7 @@ describe('할당 묶음이 고를 것 — 직무를 그룹으로 쓴다(03-flows
     await expect(getAssignChoices(user)).rejects.toThrow(Forbidden)
   })
 
-  it('"좌석 상한 고치기" 는 플랜을 고칠 수 있는 사람에게만 — 관리 책임자 자격만으로는 아니다(03-decisions 13-89, 리뷰 R-48)', async () => {
+  it('[시트 추가] 는 플랜을 고칠 수 있는 사람에게만 — 관리 책임자 자격만으로는 아니다(03-decisions 13-223, 리뷰 R-48 · R-123)', async () => {
     const { sw } = await figma()
     expect((await getAssignChoices(admin)).canEditPlan).toBe(true)
     expect((await getAssignChoices(admin, sw.id)).canEditPlan).toBe(true)

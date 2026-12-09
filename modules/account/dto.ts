@@ -277,7 +277,7 @@ export type AccessRecordDto = {
   recordedBy: string
 }
 
-/** 계정을 할당한 결과. 좌석을 넘겼으면 막지 않고 알려준다. */
+/** 계정을 할당한 결과. 시트 상한을 넘게 되면 service 가 거절하므로 넘긴 수는 없다(13-223). */
 export type AssignResultDto = {
   id: string
 }
@@ -314,7 +314,7 @@ export type AssignChoicesDto = {
   /** 휴직자 수. 직무로 고르지 않는다 — 이름으로는 고를 수 있다. */
   onLeave: number
   /**
-   * 좌석 초과 경고 상자의 "좌석 상한 고치기" 를 보일지 — `software` 수정 권한(플랜을 고칠 수 있는 사람)에게만(03-decisions 13-89).
+   * 시트 상한 줄의 [시트 추가] 를 보일지 — `software` 수정 권한(플랜을 고칠 수 있는 사람)에게만(03-decisions 13-223).
    * 관리 책임자 자격으로만 할당하는 사람에게는 `false` 다
    */
   canEditPlan: boolean
@@ -424,12 +424,11 @@ export type PersonLicensesDto = {
   canEditDefaults: boolean
   /** 라이선스 부여 묶음 — `software` 수정이고 재직일 때만. 그 직무의 기본이 미리 골라져 있다 */
   grant: null | {
-    /** `used` · `seatTotal` 은 좌석이 보일 때만 — 좌석 초과 경고 상자가 "n석을 모두 쓰고 있습니다 … n+1 / n" 을 적는다(03-decisions 13-65) */
+    /** `used` · `seatTotal` 은 좌석이 보일 때만 — 할당하면 상한을 넘는 플랜에 시트 상한 줄 "{플랜} {사용}/{상한}" 을 세운다(03-decisions 13-223) */
     software: {
       id: string
       name: string
-      /** 단가(`unitPrice` · `unitPriceMonths` · `currency`)는 `software.planPrice` 가 보일 때만 — 경고 상자의 비용 문장(13-88, 리뷰 R-38) */
-      plans: { id: string; name: string; free: number | null; used?: number; seatTotal?: number | null; unitPrice?: string | null; unitPriceMonths?: number | null; currency?: string | null; isDefault: boolean }[]
+      plans: { id: string; name: string; free: number | null; used?: number; seatTotal?: number | null; isDefault: boolean }[]
     }[]
     /** 소프트웨어 id → 플랜 id(없으면 '') — 직무 기본 */
     defaults: Record<string, string>

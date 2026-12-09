@@ -359,8 +359,8 @@ export default async function SoftwareListPage(props: {
             <AssignBlock
               key={assignTo.id}
               softwareId={assignTo.id}
-              // 좌석 수는 보일 때만 온다 — 넘게 되면 할당 묶음이 보내기 전에 묻는다(13-65 · 13-91)
-              plans={assignTo.plans.map((p) => ({ id: p.id, name: p.name ?? '—', used: p.used, seatTotal: p.seatTotal, unitPrice: p.unitPrice, unitPriceMonths: p.unitPriceMonths, currency: p.currency, isDefault: p.isDefault }))}
+              // 좌석 수는 보일 때만 온다 — 넘게 되면 할당 묶음이 시트 상한 줄을 세우고 단추를 끈다(13-223)
+              plans={assignTo.plans.map((p) => ({ id: p.id, name: p.name ?? '—', used: p.used, seatTotal: p.seatTotal, isDefault: p.isDefault }))}
               choices={choices}
               closeHref={closeAssign}
             />

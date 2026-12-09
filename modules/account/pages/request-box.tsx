@@ -252,7 +252,7 @@ export function RequestBox({ softwareId, box, plans, canEditPlan = false }: {
   softwareId: string
   box: RequestBoxDto
   plans: Plan[]
-  /** 좌석 초과 경고 상자의 "좌석 상한 고치기" 를 보일지 — `software` 수정 권한(03-decisions 13-89) */
+  /** 시트 상한 줄의 [시트 추가] 를 보일지 — `software` 수정 권한(03-decisions 13-223) */
   canEditPlan?: boolean
 }) {
   const n = box.pending.length + box.reclaims.length
