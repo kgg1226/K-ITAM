@@ -6,7 +6,7 @@ import { uniqueTag } from './helpers'
  * 플랜 단가 기준 비용 화면(03-flows 13 "플랜 단가로 세는 비용", 03-decisions 13-74 · 13-121 ~ 13-126, 리뷰 R-38).
  * - 플랜 요약 표의 "월 환산" 칸 — 단가 플랜은 "좌석 n석 × 월 ₩x" 와 그 곱, 단가 없는 플랜은 "계약으로 셈"
  * - 단가 플랜을 덮는 계약 — 계약 탭에 "계약 ₩a · 단가로 센 값 ₩b · 차이 ₩c", 단가 없는 플랜이 섞이면 경고(13-122)
- * - 좌석 초과 경고 상자의 비용 문장 "그래도 할당하면 비용도 n석(월 ₩x)으로 셉니다"(13-88)
+ * - 시트 상한을 넘는 할당은 막는다 — 비용 문장 없이 붉은 숫자 줄만(13-222 ③ · 13-223. 예전 13-88 의 비용 문장은 없앰)
  * - 소프트웨어 등록 · 수정 칸의 기본 플랜(좌석 상한 · 좌석당 단가 · 단가 기준), 플랜을 처음 더할 때 기본 플랜 계정 옮기기(13-123)
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다. 사람 이름 · 메일은 지어낸 값이다.
  */
@@ -68,18 +68,16 @@ test('단가 플랜 — 요약 표의 월 환산 · 덮인 계약의 비교 줄 
   // 계약이 아직 없으니 섞인 계약 경고도 없다
   await expect(page.getByText(/단가 없는 플랜\(.*\)의 비용이 빠집니다/)).toHaveCount(0)
 
-  // ── 좌석 초과 경고 상자 — 꽉 찬 단가 플랜에 한 명 더: 3석(월 ₩30,000)으로 센다고 적는다(13-88) ──
+  // ── 시트 상한 — 꽉 찬 단가 플랜에 한 명 더: 붉은 "2/2" 줄만, 비용 문장은 없다(13-222 ③ · 13-223) ──
   await page.goto(`/ko/software/${sw.id}?do=assign`)
   const form = page.locator('#sw-side form.assign')
   await form.getByRole('searchbox').fill(p3!.name)
   await form.getByLabel(p3!.name, { exact: true }).check()
   await form.getByLabel('플랜', { exact: true }).selectOption({ label: '단가 둘' })
-  await form.getByRole('button', { name: '계정 할당' }).click()
   const box = form.getByRole('alert')
-  await expect(box).toContainText('단가 둘 시트 2시트를 모두 쓰고 있습니다. 할당하면 쓰는 시트가 3시트가 되어 1시트 초과됩니다.')
-  await expect(box.locator('.seat-over__cost')).toHaveText('그래도 할당하면 비용도 3시트(월 ₩30,000)로 셉니다.')
-  // 단가 없는 플랜은 비용 문장이 없다 — 비용이 계약이라 사실이 아니다
-  await box.getByRole('button', { name: '취소' }).click()
+  await expect(box.locator('.seat-cap__num')).toHaveText('2/2')
+  await expect(box).not.toContainText('₩')
+  await expect(form.getByRole('button', { name: '계정 할당' })).toBeDisabled()
 
   // ── 소프트웨어 전체를 덮는 계약(연 ₩1,200,000 → 이달 ₩100,000) — 단가 플랜은 비교에만, 단가 없는 플랜은 경고 ──
   const { start, end } = thisYear()
