@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { kstDay, overflowsX, softwareNamed, uniqueTag } from './helpers'
+import { kstDay, overflowsX, setPlanSeats, softwareNamed, uniqueTag } from './helpers'
 
 /**
  * 애매한 표기 다듬기(01-structure R-110 · 03-decisions 13-193, screens "표기 다듬기", 기준 그림 `mockup/display-1206/Q16-Ambiguous.png`).
@@ -26,7 +26,8 @@ test('플랜 요약 표의 시트 — 초과 · 미사용 · 같음(꼬리표 �
   const plans = [['넘침', 1, 3], ['남음', 7, 2], ['같음', 2, 2], ['상한 없음', null, 1]] as const
   let n = 0
   for (const [name, seatTotal, count] of plans) {
-    const plan = (await post<{ id: string }>(page, '/api/account/plans', { softwareId: sw.id, name, seatTotal, unitPrice: null, currency: null, order: ++n }))!
+    // 넘는 할당은 막히므로(13-223) 상한 없이 만들어 할당한 뒤 상한을 정한다 — "넘침" 은 상한을 넘겨 쓰는 기존 데이터
+    const plan = (await post<{ id: string }>(page, '/api/account/plans', { softwareId: sw.id, name, seatTotal: null, unitPrice: null, currency: null, order: ++n }))!
     for (let i = 0; i < count; i++) {
       const who = (await post<{ id: string }>(page, '/api/directory/people', {
         email: `e2e-r110-${tag}-${n}-${i}@example.com`, name: `시트표기 ${tag}-${n}-${i}`, orgId: null, jobRoleId: null,
@@ -36,6 +37,7 @@ test('플랜 요약 표의 시트 — 초과 · 미사용 · 같음(꼬리표 �
         loginId: `r110-${tag}-${n}-${i}`,
       })
     }
+    if (seatTotal !== null) await setPlanSeats(page, sw.id, plan.id, seatTotal)
   }
 
   for (const width of [1280, 390]) {

@@ -252,7 +252,7 @@ describe('임직원 상세의 라이선스 — 부여 근거와 공개 범위(05
     expect(d.grant!.hasAccountIn.sort()).toEqual([w.figma.id, w.slack.id, w.notion.id].sort())
   })
 
-  it('부여 묶음의 플랜에 쓰는 좌석 · 상한이 실린다 — 좌석 초과 경고 상자가 미리 판정한다(03-decisions 13-65 · 13-91, 리뷰 R-48)', async () => {
+  it('부여 묶음의 플랜에 쓰는 좌석 · 상한이 실린다 — 시트 상한 줄이 미리 판정한다(03-decisions 13-223, 리뷰 R-48 · R-123)', async () => {
     const w = await designerWithAccounts()
     const d = (await getPersonLicenses(admin, w.p.id))!
     for (const s of d.grant!.software) {

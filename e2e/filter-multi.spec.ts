@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ensurePeople, planNamed, releaseAccountsOf, softwareNamed, uniqueTag } from './helpers'
+import { ensurePeople, planNamed, releaseAccountsOf, setPlanSeats, softwareNamed, uniqueTag } from './helpers'
 
 /**
  * 필터 여러 개 고르기(03-decisions 13-7 · 13-9, 01-structure R-36) — 화면마다 **겹칠 수 있는 줄** 하나씩.
@@ -96,7 +96,8 @@ test('소프트웨어 — 시트 초과 OR 빈 시트 많음, AND 면 둘 다인
     const softwareId = ((await sw.json()) as { id: string }).id
     for (const [i, plan] of plans.entries()) {
       const r = await page.request.post('/api/account/plans', {
-        data: { softwareId, name: `플랜 ${i}`, seatTotal: plan.seats, unitPrice: null, currency: null },
+        // 넘는 할당은 막히므로(13-223) 상한 없이 만들어 할당한 뒤 상한을 줄인다 — 상한을 넘겨 쓰는 기존 데이터
+        data: { softwareId, name: `플랜 ${i}`, seatTotal: null, unitPrice: null, currency: null },
       })
       expect(r.status()).toBe(201)
       const planId = ((await r.json()) as { id: string }).id
@@ -109,6 +110,7 @@ test('소프트웨어 — 시트 초과 OR 빈 시트 많음, AND 면 둘 다인
         })
         expect(a.ok()).toBe(true)
       }
+      await setPlanSeats(page, softwareId, planId, plan.seats)
     }
   }
   // 가: 한 플랜은 초과(1/0 — 상한 0 에 한 명), 다른 플랜은 비어 있음(0/10) — 둘 다. 나: 초과만. 다: 꽉 참(1/1) — 어느 쪽도 아니다

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { seatOverAfter } from '@/core/domain/seat'
@@ -9,7 +9,7 @@ import { showDate } from '@/core/ui/date'
 import { PersonSub } from '@/core/ui/person-sub'
 import type { PendingRequestDto, ReclaimRowDto, RequestBoxDto } from '../dto'
 import { ko } from '../locales/ko'
-import { SeatOverBox, seatOverCost, useSeatAsk, type PlanPriceOpt } from './seat-over-box'
+import { SeatCapLines } from './seat-cap'
 
 async function send(url: string, method: string, body: unknown): Promise<string | null> {
   const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -18,8 +18,8 @@ async function send(url: string, method: string, body: unknown): Promise<string 
   return j?.message ?? ko.failed
 }
 
-/** 고를 플랜 — 좌석 수(`used` · `seatTotal`)는 이 사람에게 보일 때만 온다(`software.seats`). 단가는 `software.planPrice` 가 보일 때만(13-88) */
-type Plan = { id: string; name: string; used?: number; seatTotal?: number | null; isDefault?: boolean } & PlanPriceOpt
+/** 고를 플랜 — 좌석 수(`used` · `seatTotal`)는 이 사람에게 보일 때만 온다(`software.seats`) */
+type Plan = { id: string; name: string; used?: number; seatTotal?: number | null; isDefault?: boolean }
 
 /** 요청 한 줄의 처리 — 할당이면 플랜 · 로그인 아이디 · 좌석 소비를, 자기 요청이면 사유를 받는다(05-questions U5-5, 03-decisions 8-4). */
 /**
@@ -50,29 +50,16 @@ function PendingRow({ r, plans, softwareId, canEditPlan }: { r: PendingRequestDt
   const [error, setError] = useState('')
   const needNote = r.self
 
-  // 요청을 받아들여 할당하면 상한을 넘게 되는가 — 넘으면 보내기 전에 묻는다(03-decisions 13-65 · 13-90). 한 사람 · 한 플랜이다.
-  // 좌석 수가 숨김이면 미리 알 수 없다(13-91)
+  // 요청을 받아들여 할당하면 상한을 넘게 되는가 — 넘으면 "처리" 를 끈다(03-decisions 13-223). 한 사람 · 한 플랜이다.
+  // 좌석 수가 숨김이면 미리 알 수 없고 서버가 거절한다
   const plan = plans.find((p) => p.id === planId)
   const over = open === 'APPROVE' && r.kind === 'ASSIGN' && plan && plan.used !== undefined && plan.seatTotal !== undefined
     ? seatOverAfter(plan.used, plan.seatTotal, seat ? 1 : 0)
     : null
-  // 경고 상자는 "처리" 를 누른 그 고름에만 묶는다 — 플랜 · 좌석 칸을 바꾸면 닫힌다
-  const [asked, setAsked] = useSeatAsk(`${open}|${planId}|${seat}`)
-  const asking = over !== null && asked
-  // 취소로 상자를 닫으면 초점을 "처리" 단추로 돌려준다
-  const doBtn = useRef<HTMLButtonElement>(null)
-  const backToDo = useRef(false)
-  useEffect(() => {
-    if (!asking && backToDo.current) {
-      backToDo.current = false
-      doBtn.current?.focus()
-    }
-  }, [asking])
 
   async function run(action: 'APPROVE' | 'REJECT') {
     setBusy(true)
     setError('')
-    setAsked(false)
     const body = action === 'APPROVE' && r.kind === 'ASSIGN'
       ? { action, planId: planId || null, ...(loginId.trim() ? { loginId: loginId.trim() } : {}), consumesSeat: seat, note: note.trim() || null }
       : { action, note: note.trim() || null }
@@ -123,26 +110,20 @@ function PendingRow({ r, plans, softwareId, canEditPlan }: { r: PendingRequestDt
           <label><span>{needNote ? ko.handleNoteSelf : ko.handleNote}</span>
             <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} disabled={busy} />
           </label>
-          {!asking && (
-            <button
-              type="button" className="btn btn--primary btn--sm" ref={doBtn}
-              disabled={busy || (needNote && !note.trim())}
-              onClick={() => (open === 'APPROVE' && over ? setAsked(true) : void run(open))}
-            >
-              {open === 'REJECT' ? ko.handleReject : ko.handleDo}
-            </button>
-          )}
-          {asking && over && plan && (
-            <SeatOverBox
+          <button
+            type="button" className="btn btn--primary btn--sm"
+            disabled={busy || over !== null || (needNote && !note.trim())}
+            onClick={() => void run(open)}
+          >
+            {open === 'REJECT' ? ko.handleReject : ko.handleDo}
+          </button>
+          {/* 시트 상한 — 넘게 되면 붉은 숫자 한 줄, 고칠 수 있는 사람에게만 [시트 추가](13-223) */}
+          {over && plan && (
+            <SeatCapLines
               lines={[{
-                key: plan.id, name: plan.name, ...over, fixHref: canEditPlan ? planEditHref(locale, softwareId, plan.id) : undefined,
-                cost: plan.used !== undefined && plan.seatTotal !== undefined
-                  ? seatOverCost({ ...plan, used: plan.used, seatTotal: plan.seatTotal }, seat ? 1 : 0)
-                  : undefined,
+                key: plan.id, name: plan.name, used: over.used, total: over.total,
+                addHref: canEditPlan ? planEditHref(locale, softwareId, plan.id) : undefined,
               }]}
-              busy={busy}
-              onCancel={() => { backToDo.current = true; setAsked(false) }}
-              onGo={() => void run('APPROVE')}
             />
           )}
         </div>
@@ -271,7 +252,7 @@ export function RequestBox({ softwareId, box, plans, canEditPlan = false }: {
   softwareId: string
   box: RequestBoxDto
   plans: Plan[]
-  /** 좌석 초과 경고 상자의 "좌석 상한 고치기" 를 보일지 — `software` 수정 권한(03-decisions 13-89) */
+  /** 시트 상한 줄의 [시트 추가] 를 보일지 — `software` 수정 권한(03-decisions 13-223) */
   canEditPlan?: boolean
 }) {
   const n = box.pending.length + box.reclaims.length

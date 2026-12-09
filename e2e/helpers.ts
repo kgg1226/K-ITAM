@@ -178,6 +178,16 @@ export async function planNamed(page: Page, softwareId: string, name: string, se
   return { id: ((await made.json()) as { id: string }).id }
 }
 
+/**
+ * 플랜의 시트 상한을 바꾼다 — 상한을 넘겨 쓰는 기존 데이터(가져오기 · 상한을 줄인 경우, 03-flows 10)를 만들 때 쓴다. 넘는 할당은 막히므로
+ * (03-decisions 13-223) 상한 없이 만든 플랜에 할당을 마친 뒤 상한을 줄인다.
+ */
+export async function setPlanSeats(page: Page, softwareId: string, planId: string, seatTotal: number | null): Promise<void> {
+  const sw = (await (await page.request.get(`/api/account/software/${softwareId}`)).json()) as { plans: { id: string; version: number }[] }
+  const version = sw.plans.find((p) => p.id === planId)!.version
+  expect((await page.request.patch(`/api/account/plans/${planId}`, { data: { version, seatTotal } })).status()).toBe(204)
+}
+
 /** 앞선 실행이 그 소프트웨어에 남긴 계정을 해제한다 — 다시 쓰는 소프트웨어가 빈 좌석 · 빈 계정 목록에서 시작하게(리뷰 R-104) */
 export async function releaseAccountsOf(page: Page, softwareId: string): Promise<void> {
   const left = (await (await page.request.get(`/api/account/accounts?softwareId=${softwareId}`)).json()) as { id: string; version: number }[]

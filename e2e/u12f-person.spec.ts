@@ -123,21 +123,22 @@ test('라이선스 부여 — 선택만: 붙을 플랜과 빈 시트를 보이�
 
   await grant.getByRole('checkbox', { name: gaName }).check()
   await grant.getByRole('checkbox', { name: naName }).check()
-  // 고르는 동안에는 알리지 않는다 — 넘기게 될 때만, 부여를 누른 뒤 보내기 전에 묻는다(03-decisions 13-65, 리뷰 R-48)
-  await expect(grant.getByRole('alert')).toHaveCount(0)
-  await grant.getByRole('button', { name: '2개 부여' }).click()
-  // 빈 좌석이 없어도 막지 않는다(03-flows 10) — 경고 상자가 뜨고 "그래도 할당" 을 눌러야 붙는다
+  // 넘기게 되는 것을 고르면 곧바로 부여 칸에 붉은 숫자 한 줄이 서고 부여 단추가 꺼진다(03-decisions 13-223, 리뷰 R-123)
   const box = grant.getByRole('alert')
-  await expect(box).toContainText(`${gaName} · 기본 시트 1시트를 모두 쓰고 있습니다. 할당하면 쓰는 시트가 2시트가 되어 1시트 초과됩니다.`)
-  await expect(page.getByRole('region', { name: /보유 계정/ }).getByRole('row', { name: new RegExp(gaName) })).toHaveCount(0)
-  await box.getByRole('button', { name: '그래도 할당' }).click()
+  await expect(box).toContainText(`${gaName} · 기본`)
+  await expect(box.locator('.seat-cap__num')).toHaveText('1/1')
+  await expect(grant.getByRole('button', { name: '2개 부여' })).toBeDisabled()
+  // 넘는 것을 빼면 줄이 사라지고 부여된다
+  await grant.getByRole('checkbox', { name: gaName }).uncheck()
+  await expect(box).toHaveCount(0)
+  await grant.getByRole('button', { name: '1개 부여' }).click()
 
   const owned = page.getByRole('region', { name: /보유 계정/ })
-  await expect(owned.getByRole('row', { name: new RegExp(gaName) })).toContainText('기본')
   await expect(owned.getByRole('row', { name: new RegExp(naName) })).toContainText('팀')
+  await expect(owned.getByRole('row', { name: new RegExp(gaName) })).toHaveCount(0)
   // 이제 가진 것 — 고를 수 없다
-  await expect(grant.getByRole('checkbox', { name: new RegExp(gaName) })).toBeDisabled()
-  await expect(rowGa).toContainText('이미 보유')
+  await expect(grant.getByRole('checkbox', { name: new RegExp(naName) })).toBeDisabled()
+  await expect(grant.getByRole('listitem').filter({ hasText: naName })).toContainText('이미 보유')
 })
 
 test('390px — "정보 수정" 칸을 열어도 옆으로 밀리지 않는다', async ({ page }) => {
