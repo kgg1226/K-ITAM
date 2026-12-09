@@ -698,4 +698,6 @@ export type ForecastFinanceDto = {
 export type SoftwareRaiseDto = {
   admin: number | null
   auto: { pct: number; source: RaiseSourceDto }
+  /** 이 사람이 지금 이 칸을 쓸 수 있는가 — 관리 책임자는 자동 값이 없을 때만(03-decisions 13-221 · 리뷰 R-122). 거짓이면 "자동 — 근거 이름 n%" 를 읽기만 */
+  editable: boolean
 }
