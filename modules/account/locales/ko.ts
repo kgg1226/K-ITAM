@@ -85,6 +85,9 @@ export const ko = {
   // 같은 뜻은 숫자의 aria-label 과 서버의 거절 문구로 말한다
   seatCapLabel: (plan: string, used: number, total: number) => `${plan} 시트 ${used}/${total}, 상한 초과로 할당 불가`,
   seatAdd: '시트 추가',
+  // 서버 거절 문구 — 플랜 이름이 숨김이면 "플랜", 시트 수가 숨김이면 수 없이(07-permissions)
+  seatCapPlan: '플랜',
+  seatCapHidden: '시트 상한 초과로 할당 불가',
 
   // 직무로 고르기 — 직무를 그룹으로 쓴다(03-flows 10 "여러 건을 한 번에")
   pickByJobRole: '직무로 고르기',

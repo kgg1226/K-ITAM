@@ -149,10 +149,14 @@ describe('좌석 집계', () => {
 
     // 시트를 쓰지 않는 할당(관리 전용)은 막지 않는다
     await assignAccount(admin, personal(sw.id, full.id, b.id, { isAdmin: true, consumesSeat: false }))
-    // 시트 수가 숨김인 할당자(관리 책임자)도 서버가 같은 판정으로 막는다
+    // 시트 수가 숨김인 할당자도 서버가 같은 판정으로 막는다 — 거절 문구에 숨긴 수가 실리지 않는다. 플랜 이름이 숨김이면 이름도 없다
     const c = await person('다')
-    const hidden = withVisibility(admin, { 'software.seats': { general: false, manager: false } })
-    await expect(assignAccount(hidden, personal(sw.id, full.id, c.id))).rejects.toThrow(Conflict)
+    const m = await person('관리 책임자')
+    await prisma.software.update({ where: { id: sw.id }, data: { managerId: m.id } })
+    const hidden = withVisibility(asUser(m.id), { 'software.seats': { general: false, manager: false } })
+    await expect(assignAccount(hidden, personal(sw.id, full.id, c.id))).rejects.toThrow(new Conflict('시트 상한 초과로 할당 불가'))
+    const noName = withVisibility(asUser(m.id), { 'software.seats': { general: true, manager: true }, 'software.plan': { general: false, manager: false } })
+    await expect(assignAccount(noName, personal(sw.id, full.id, c.id))).rejects.toThrow(new Conflict('플랜 시트 1/1, 상한 초과로 할당 불가'))
 
     const plan = (await getSoftware(admin, sw.id)).plans.find((p) => p.name === '풀')!
     expect(plan.used).toBe(1)

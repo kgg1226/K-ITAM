@@ -1229,10 +1229,13 @@ async function assertPlanOf(
  * 플랜 줄을 잠근 뒤(`FOR UPDATE`) 쓰는 시트(`consumesSeat` · 활성)를 세고 `add` 를 더해 상한을 넘으면 거절한다. 같은 플랜에 두 사람이
  * 같은 때 할당해도 둘째는 첫째가 커밋한 뒤에 세므로 하나만 들어간다. 화면을 거치지 않은 요청 · 시트 수가 숨김인 할당자도 여기서 막힌다.
  * 상한이 없거나 더할 시트가 없으면 묻지 않는다 — 이미 넘긴 플랜이어도 시트를 쓰지 않는 할당 · 해제는 막지 않는다.
- * 문구는 화면의 붉은 숫자 줄과 같은 `seatCapLabel` — "{플랜} 시트 {사용}/{상한}, 상한 초과로 할당 불가".
+ * 문구는 화면의 붉은 숫자 줄과 같은 `seatCapLabel` — "{플랜} 시트 {사용}/{상한}, 상한 초과로 할당 불가". 단 시트 수(`software.seats`)가
+ * 숨김인 사람에게는 수를, 플랜 이름(`software.plan`)이 숨김인 사람에게는 이름을 싣지 않는다 — 거절 문구로 숨긴 칸이 새지 않게(07-permissions,
+ * security-audit 안내 모드).
  */
 async function assertSeatRoom(
   tx: Prisma.TransactionClient,
+  ctx: Ctx,
   planId: string | null,
   add: number,
 ): Promise<void> {
@@ -1243,7 +1246,9 @@ async function assertSeatRoom(
   const used = await tx.softwareAccount.count({
     where: { planId, consumesSeat: true, status: 'ACTIVE' },
   })
-  if (seatOverAfter(used, plan.seatTotal, add)) throw new Conflict(ko.seatCapLabel(plan.name, used, plan.seatTotal))
+  if (!seatOverAfter(used, plan.seatTotal, add)) return
+  const name = canSeeField(ctx, fields.plan) ? plan.name : null
+  throw new Conflict(canSeeField(ctx, fields.seats) ? ko.seatCapLabel(name ?? ko.seatCapPlan, used, plan.seatTotal) : ko.seatCapHidden)
 }
 
 export async function assignAccount(ctx: Ctx, input: AssignInput): Promise<AssignResultDto> {
@@ -1336,7 +1341,7 @@ async function assignAccountTx(
       }
 
       // 시트를 쓰는 할당이면 상한을 넘지 않는지 — 계정을 만들기 전에, 같은 트랜잭션에서(13-223)
-      if (input.consumesSeat) await assertSeatRoom(tx, input.planId, 1)
+      if (input.consumesSeat) await assertSeatRoom(tx, ctx, input.planId, 1)
 
       const row = await tx.softwareAccount.create({
         data: {
@@ -1431,7 +1436,7 @@ export async function updateAccount(ctx: Ctx, input: AccountPatch): Promise<Assi
       // 같은 플랜에서 이미 차지하던 시트는 더하지 않는다 — 이미 넘긴 플랜에서 관리자 여부 · 식별자만 고치는 것은 막지 않는다
       const status = input.status ?? before.status
       const holds = before.consumesSeat && before.status === 'ACTIVE' && before.planId === planId
-      if (consumesSeat && status === 'ACTIVE' && !holds) await assertSeatRoom(tx, planId, 1)
+      if (consumesSeat && status === 'ACTIVE' && !holds) await assertSeatRoom(tx, ctx, planId, 1)
 
       const { count } = await tx.softwareAccount.updateMany({
         where: { id: input.id, version: input.version },
