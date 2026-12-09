@@ -1,21 +1,21 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { seatOverAfter } from '@/core/domain/seat'
 import { planEditHref } from '@/core/ui/links'
 import { ko } from '../locales/ko'
 import { sendAssign } from './assign-send'
-import { SeatOverBox, seatOverCost, useSeatAsk, type PlanPriceOpt, type SeatOverLine } from './seat-over-box'
+import { SeatCapLines, type SeatCapLine } from './seat-cap'
 
 /**
  * `free` — 빈 좌석(좌석이 보이고 상한이 있을 때만, 단계 U-8). `used` · `seatTotal` — 좌석이 보일 때만 오는 수이고,
- * 고른 플랜이 상한을 넘게 되는지를 이것으로 미리 판정한다(03-decisions 13-65 · 13-91)
+ * 고른 플랜이 상한을 넘게 되는지를 이것으로 미리 판정한다(03-decisions 13-223)
  */
 type SoftwareOpt = {
   id: string
   name: string
-  plans: ({ id: string; name: string; free?: number | null; used?: number; seatTotal?: number | null; isDefault?: boolean } & PlanPriceOpt)[]
+  plans: { id: string; name: string; free?: number | null; used?: number; seatTotal?: number | null; isDefault?: boolean }[]
 }
 
 /** 기본 플랜 하나뿐인 소프트웨어인가 — 플랜 이름 · 고르기를 보이지 않는다(03-decisions 13-127) */
@@ -45,8 +45,8 @@ function planLabel(s: SoftwareOpt, planId: string): string {
  *
  * 한 건씩 보낸다 — 할당 묶음(`AssignBlock`)과 같은 요청(`sendAssign`)을 쓴다.
  *
- * **좌석을 넘기게 되면 보내기 전에 묻는다**(좌석 초과 경고 상자 `SeatOverBox`, 03-decisions 13-65 · 13-89) — 넘는 소프트웨어마다
- * 한 줄이고, 플랜을 고칠 수 있는 사람(`canEditPlan`)에게는 줄마다 "좌석 상한 고치기" 가 붙는다. 막지 않는다.
+ * **넘는 할당은 막는다**(`SeatCapLines`, 03-decisions 13-223) — 넘는 소프트웨어마다 "{소프트웨어} · {플랜} {사용}/{상한}" 한 줄이고
+ * 부여 · 할당 단추를 끈다. 플랜을 고칠 수 있는 사람(`canEditPlan`)에게는 줄마다 [시트 추가] 가 붙는다.
  */
 export function AssignToPersonBlock({
   person, software, hasAccountIn, defaults, embedded = false, canEditPlan = false,
@@ -59,7 +59,7 @@ export function AssignToPersonBlock({
   defaults?: Record<string, string>
   /** 임직원 상세에 늘 펼쳐 둔다 — 여닫는 단추가 없다 */
   embedded?: boolean
-  /** 좌석 초과 경고 상자의 "좌석 상한 고치기" 를 보일지 — `software` 수정 권한(03-decisions 13-89) */
+  /** 시트 상한 줄의 [시트 추가] 를 보일지 — `software` 수정 권한(03-decisions 13-223) */
   canEditPlan?: boolean
 }) {
   const router = useRouter()
@@ -110,32 +110,17 @@ export function AssignToPersonBlock({
   /** 그 소프트웨어에 붙일 계정이 좌석을 쓰는가 — 선택만이면 플랜이 있을 때만 쓴다(플랜 없이 좌석을 쓰면 service 가 막는다) */
   const usesSeat = (planId: string | null) => (pickOnly ? planId !== null : consumesSeat)
 
-  // 고른 것 가운데 할당하면 상한을 넘게 되는 플랜 — 한 사람이므로 플랜마다 한 석씩 더한다. 좌석 수가 숨김이면 미리 알 수 없다(13-91)
-  const overLines: SeatOverLine[] = software.flatMap((s) => {
+  // 고른 것 가운데 할당하면 상한을 넘게 되는 플랜 — 한 사람이므로 플랜마다 한 석씩 더한다. 좌석 수가 숨김이면 미리 알 수 없고
+  // 서버가 거절한다(13-223)
+  const overLines: SeatCapLine[] = software.flatMap((s) => {
     if (!(s.id in picked)) return []
     const plan = s.plans.find((p) => p.id === picked[s.id])
     if (!plan || plan.used === undefined || plan.seatTotal === undefined) return []
     const over = seatOverAfter(plan.used, plan.seatTotal, usesSeat(plan.id) ? 1 : 0)
     return over
-      ? [{
-        key: s.id, name: `${s.name} · ${plan.name}`, ...over, fixHref: canEditPlan ? planEditHref(locale, s.id, plan.id) : undefined,
-        // 단가 플랜이면 "그래도 할당하면 비용도 n석(월 x)으로 셉니다"(13-88)
-        cost: seatOverCost({ ...plan, used: plan.used, seatTotal: plan.seatTotal }, usesSeat(plan.id) ? 1 : 0),
-      }]
+      ? [{ key: s.id, name: `${s.name} · ${plan.name}`, used: over.used, total: over.total, addHref: canEditPlan ? planEditHref(locale, s.id, plan.id) : undefined }]
       : []
   })
-  // 경고 상자는 누른 그 고름에만 묶는다 — 소프트웨어 · 플랜 · 좌석 칸을 바꾸면 닫힌다
-  const [asked, setAsked] = useSeatAsk(`${consumesSeat}|${Object.entries(picked).map(([k, v]) => `${k}:${v}`).join(',')}`)
-  const asking = overLines.length > 0 && asked
-  // 취소로 상자를 닫으면 초점을 부여 · 할당 단추로 돌려준다
-  const submitBtn = useRef<HTMLButtonElement>(null)
-  const backToSubmit = useRef(false)
-  useEffect(() => {
-    if (!asking && backToSubmit.current) {
-      backToSubmit.current = false
-      submitBtn.current?.focus()
-    }
-  }, [asking])
 
   function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -143,13 +128,8 @@ export function AssignToPersonBlock({
       setError(ko.pickOneSoftware)
       return
     }
-    // 넘게 되면 보내지 않고 묻는다 — "그래도 할당" 만 보낸다
-    if (overLines.length > 0) {
-      setError('')
-      setDone('')
-      setAsked(true)
-      return
-    }
+    // 넘게 되면 보내지 않는다 — 단추가 꺼져 있어도 칸에서 Enter 를 누를 수 있다
+    if (overLines.length > 0) return
     void send()
   }
 
@@ -159,7 +139,6 @@ export function AssignToPersonBlock({
     setDone('')
 
     const failed: string[] = []
-    const overAt: string[] = []
     for (const s of software.filter((x) => x.id in picked)) {
       const planId = picked[s.id] || null
       // 선택만이면 관리자 아님, 좌석은 플랜이 있을 때만 쓴다
@@ -168,19 +147,14 @@ export function AssignToPersonBlock({
         isAdmin: pickOnly ? false : isAdmin, consumesSeat: usesSeat(planId), loginId: null,
       })
       const label = [s.name, s.plans.find((p) => p.id === planId)?.name].filter(Boolean).join(' · ')
-      if (!r.ok) {
-        failed.push(`${label}: ${r.message}`)
-        continue
-      }
-      if (r.over > 0) overAt.push(label)
+      if (!r.ok) failed.push(`${label}: ${r.message}`)
     }
 
     setBusy(false)
-    setAsked(false)
     if (failed.length > 0) setError(failed.join(' · '))
     const ok = pickedIds.length - failed.length
     if (ok > 0) {
-      setDone(overAt.length > 0 ? ko.assignedSoftwareOver(ok, overAt.join(', ')) : ko.assignedSoftware(ok))
+      setDone(ko.assignedSoftware(ok))
       setPicked({})
       router.refresh()
     }
@@ -271,12 +245,10 @@ export function AssignToPersonBlock({
             </label>
           </>
         )}
-        {!asking && (
-          <button type="submit" className="btn btn--primary" ref={submitBtn} disabled={busy || (pickOnly && pickedIds.length === 0)}>
-            {embedded ? ko.grantSubmit(pickedIds.length) : ko.assign}
-          </button>
-        )}
-        {!embedded && !asking && (
+        <button type="submit" className="btn btn--primary" disabled={busy || overLines.length > 0 || (pickOnly && pickedIds.length === 0)}>
+          {embedded ? ko.grantSubmit(pickedIds.length) : ko.assign}
+        </button>
+        {!embedded && (
           <button
             type="button" className="btn"
             onClick={() => {
@@ -290,15 +262,8 @@ export function AssignToPersonBlock({
         )}
       </div>
 
-      {/* 좌석 초과 경고 상자 — 넘는 소프트웨어마다 한 줄, "그래도 할당" 을 눌러야 보낸다(13-65 · 13-89) */}
-      {asking && (
-        <SeatOverBox
-          lines={overLines}
-          busy={busy}
-          onCancel={() => { backToSubmit.current = true; setAsked(false) }}
-          onGo={() => void send()}
-        />
-      )}
+      {/* 시트 상한 — 넘는 소프트웨어마다 붉은 숫자 한 줄(13-223) */}
+      <SeatCapLines lines={overLines} />
 
       <p className="form-help">{pickOnly ? ko.grantPickOnlyHelp : ko.assignManyHelp}</p>
       {done && <p className="field-done">{done}</p>}

@@ -136,18 +136,82 @@ describe('좌석 집계', () => {
     expect(plan.over).toBe(0)
   })
 
-  it('좌석을 넘겨도 막지 않고 알려준다', async () => {
+  it('시트 상한을 넘는 할당은 막는다 — 딱 채움은 되고 1 넘김은 거절, 막히면 계정 · 이력이 생기지 않는다(13-223)', async () => {
     const { sw, full } = await figma()
     await prisma.licensePlan.update({ where: { id: full.id }, data: { seatTotal: 1 } })
     const a = await person('가')
     const b = await person('나')
 
-    expect((await assignAccount(admin, personal(sw.id, full.id, a.id))).over).toBe(0)
-    // 막으면 원장을 거치지 않고 SaaS 에서만 추가한다 — 03-flows 10.
-    expect((await assignAccount(admin, personal(sw.id, full.id, b.id))).over).toBe(1)
+    await assignAccount(admin, personal(sw.id, full.id, a.id))
+    await expect(assignAccount(admin, personal(sw.id, full.id, b.id))).rejects.toThrow(new Conflict('풀 시트 1/1, 상한 초과로 할당 불가'))
+    expect(await prisma.softwareAccount.count({ where: { planId: full.id } })).toBe(1)
+    expect(await prisma.changeLog.count({ where: { type: 'ACCOUNT_ASSIGN', after: { path: ['personId'], equals: b.id } } })).toBe(0)
+
+    // 시트를 쓰지 않는 할당(관리 전용)은 막지 않는다
+    await assignAccount(admin, personal(sw.id, full.id, b.id, { isAdmin: true, consumesSeat: false }))
+    // 시트 수가 숨김인 할당자(관리 책임자)도 서버가 같은 판정으로 막는다
+    const c = await person('다')
+    const hidden = withVisibility(admin, { 'software.seats': { general: false, manager: false } })
+    await expect(assignAccount(hidden, personal(sw.id, full.id, c.id))).rejects.toThrow(Conflict)
 
     const plan = (await getSoftware(admin, sw.id)).plans.find((p) => p.name === '풀')!
-    expect(plan.over).toBe(1)
+    expect(plan.used).toBe(1)
+    expect(plan.over).toBe(0)
+  })
+
+  it('상한이 없는 플랜은 그대로 할당한다', async () => {
+    const { sw, viewer } = await figma()
+    for (const n of ['가', '나', '다']) await assignAccount(admin, personal(sw.id, viewer.id, (await person(n)).id))
+    expect(await prisma.softwareAccount.count({ where: { planId: viewer.id, consumesSeat: true } })).toBe(3)
+  })
+
+  it('이미 넘겨 쓰는 플랜 — 새 할당은 상한 아래가 될 때까지 거절, 해제는 된다(상한을 줄인 기존 데이터)', async () => {
+    const { sw, full } = await figma()
+    const ids: string[] = []
+    for (const n of ['가', '나', '다']) ids.push((await assignAccount(admin, personal(sw.id, full.id, (await person(n)).id))).id)
+    // 상한을 줄여 이미 넘긴 상태를 만든다 — 3/2
+    await prisma.licensePlan.update({ where: { id: full.id }, data: { seatTotal: 2 } })
+    const d = await person('라')
+    await expect(assignAccount(admin, personal(sw.id, full.id, d.id))).rejects.toThrow(new Conflict('풀 시트 3/2, 상한 초과로 할당 불가'))
+
+    // 해제는 막지 않는다 — 2/2 가 되어도 딱 채움이라 새 할당은 아직 넘는다
+    const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id: ids[0]! } })
+    await releaseAccount(admin, { id: row.id, version: row.version })
+    await expect(assignAccount(admin, personal(sw.id, full.id, d.id))).rejects.toThrow(Conflict)
+    const row2 = await prisma.softwareAccount.findUniqueOrThrow({ where: { id: ids[1]! } })
+    await releaseAccount(admin, { id: row2.id, version: row2.version })
+    await assignAccount(admin, personal(sw.id, full.id, d.id))
+  })
+
+  it('같은 플랜의 마지막 시트에 두 요청이 같은 때 오면 하나만 들어간다', async () => {
+    const { sw, full } = await figma()
+    await prisma.licensePlan.update({ where: { id: full.id }, data: { seatTotal: 1 } })
+    const [a, b] = [await person('가'), await person('나')]
+    const res = await Promise.allSettled([
+      assignAccount(admin, personal(sw.id, full.id, a.id)),
+      assignAccount(admin, personal(sw.id, full.id, b.id)),
+    ])
+    expect(res.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    const rejected = res.find((r) => r.status === 'rejected') as PromiseRejectedResult
+    expect(rejected.reason).toBeInstanceOf(Conflict)
+    expect(await prisma.softwareAccount.count({ where: { planId: full.id, consumesSeat: true } })).toBe(1)
+  })
+
+  it('계정을 고쳐 시트를 새로 차지하면(플랜 옮김 · 시트 소비 켬) 할당과 같이 막고, 이미 차지한 계정의 다른 칸은 고친다', async () => {
+    const { sw, full, viewer } = await figma()
+    await prisma.licensePlan.update({ where: { id: full.id }, data: { seatTotal: 1 } })
+    await assignAccount(admin, personal(sw.id, full.id, (await person('가')).id))
+    const { id } = await assignAccount(admin, personal(sw.id, viewer.id, (await person('나')).id))
+    let row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
+    await expect(updateAccount(admin, { id, version: row.version, planId: full.id })).rejects.toThrow(Conflict)
+    const free = await assignAccount(admin, personal(sw.id, full.id, (await person('다')).id, { consumesSeat: false, isAdmin: true }))
+    row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id: free.id } })
+    await expect(updateAccount(admin, { id: free.id, version: row.version, consumesSeat: true })).rejects.toThrow(Conflict)
+
+    // 상한을 줄여 이미 넘긴 플랜 — 시트를 차지한 계정의 관리자 여부는 고칠 수 있다
+    await prisma.licensePlan.update({ where: { id: full.id }, data: { seatTotal: 0 } })
+    const held = await prisma.softwareAccount.findFirstOrThrow({ where: { planId: full.id, consumesSeat: true } })
+    await updateAccount(admin, { id: held.id, version: held.version, isAdmin: true })
   })
 
   it('해제하면 좌석이 돌아온다', async () => {
@@ -511,18 +575,17 @@ describe('정지 상태', () => {
 })
 
 describe('좌석 상한 0', () => {
-  it('0 은 "좌석을 다 뺐다" 다 — null 과 다르다', async () => {
+  it('0 은 "좌석을 다 뺐다" 다 — null 과 다르다. 시트를 쓰는 할당은 모두 막는다', async () => {
     const { sw, full } = await figma()
     await prisma.licensePlan.update({ where: { id: full.id }, data: { seatTotal: 0 } })
     const a = await person('가')
-    const r = await assignAccount(admin, personal(sw.id, full.id, a.id))
-    // 상한 0 에 한 명이 들어오면 1 초과다. null 이면 0 이어야 한다.
-    expect(r.over).toBe(1)
+    await expect(assignAccount(admin, personal(sw.id, full.id, a.id))).rejects.toThrow(new Conflict('풀 시트 0/0, 상한 초과로 할당 불가'))
 
     const plan = (await getSoftware(admin, sw.id)).plans.find((p) => p.name === '풀')!
     expect(plan.seatTotal).toBe(0)
-    expect(plan.over).toBe(1)
+    expect(plan.over).toBe(0)
   })
+
 })
 
 describe('낙관적 잠금', () => {
@@ -987,6 +1050,8 @@ describe('소프트웨어 상세의 계정 목록 한 쪽 — 플랜 칩 · 검�
   /** 풀 23명 · 뷰어 1명 · 플랜 없는 관리 전용 1명 · 풀을 쓰는 공용 계정 1 · 해제된 계정 1 */
   async function crowd() {
     const { sw, full, viewer } = await figma()
+    // 상한을 넘는 할당은 막힌다(13-223) — 풀 24시트(23명 + 공용 1)가 들어가게 상한을 넉넉히
+    await prisma.licensePlan.update({ where: { id: full.id }, data: { seatTotal: 30 } })
     const people = []
     for (let i = 0; i < 23; i++) people.push(await person(`사람 ${String(i + 1).padStart(2, '0')}`))
     for (const [i, p] of people.entries()) {

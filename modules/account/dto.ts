@@ -280,8 +280,6 @@ export type AccessRecordDto = {
 /** 계정을 할당한 결과. 좌석을 넘겼으면 막지 않고 알려준다. */
 export type AssignResultDto = {
   id: string
-  /** 상한을 넘겼으면 넘긴 수. 0 이면 넘지 않았다. */
-  over: number
 }
 
 /** 플랜 하나의 좌석. cost 가 현황 화면의 막대를 그릴 때 쓴다. */

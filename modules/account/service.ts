@@ -7,6 +7,7 @@ import {
   canRequestAccount, canReadSoftware, canSeeCost, canSeeField,
 } from '@/core/domain/auth/policy'
 import { parseRaise } from '@/core/domain/raise'
+import { seatOverAfter } from '@/core/domain/seat'
 import { kstDayOf, kstToday } from '@/core/domain/day'
 import { PRICE_BASIS_DEFAULT, isPriceBasisMonths } from '@/core/domain/plan-price'
 import { readJobDefaultRequestsFrom, saveJobDefaultRequests } from '@/core/app/settings/module-setting'
@@ -35,6 +36,7 @@ import type {
   RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareAccountPageDto, SoftwareDto, SoftwareType, PlanCostBasisDto, PlanMonthBasisDto,
 } from './dto'
 import { fields, managerFilterOf } from './visibility'
+import { ko } from './locales/ko'
 
 /**
  * 플랜의 순서 하나 — 순서 값 → 먼저 만든 것 → id(03-decisions 13-176 ②, rules `PLAN_ORDER_KEYS`, 리뷰 R-90 가).
@@ -1222,18 +1224,26 @@ async function assertPlanOf(
   }
 }
 
-/** 저장 뒤 그 플랜의 좌석이 상한을 넘겼는지. 막지 않고 알려준다 — 03-flows 10. */
-async function overAfter(
+/**
+ * **넘는 할당은 막는다**(03-flows 10 "좌석을 넘겨 할당할 때", 03-decisions 13-223, 리뷰 R-123) — 서버가 지키는 불변식.
+ * 플랜 줄을 잠근 뒤(`FOR UPDATE`) 쓰는 시트(`consumesSeat` · 활성)를 세고 `add` 를 더해 상한을 넘으면 거절한다. 같은 플랜에 두 사람이
+ * 같은 때 할당해도 둘째는 첫째가 커밋한 뒤에 세므로 하나만 들어간다. 화면을 거치지 않은 요청 · 시트 수가 숨김인 할당자도 여기서 막힌다.
+ * 상한이 없거나 더할 시트가 없으면 묻지 않는다 — 이미 넘긴 플랜이어도 시트를 쓰지 않는 할당 · 해제는 막지 않는다.
+ * 문구는 화면의 붉은 숫자 줄과 같은 `seatCapLabel` — "{플랜} 시트 {사용}/{상한}, 상한 초과로 할당 불가".
+ */
+async function assertSeatRoom(
   tx: Prisma.TransactionClient,
   planId: string | null,
-): Promise<number> {
-  if (!planId) return 0
-  const plan = await tx.licensePlan.findUnique({ where: { id: planId } })
-  if (!plan || plan.seatTotal === null) return 0
+  add: number,
+): Promise<void> {
+  if (!planId || add <= 0) return
+  await tx.$queryRaw`SELECT 1 FROM license_plan WHERE id = ${planId}::uuid FOR UPDATE`
+  const plan = await tx.licensePlan.findUnique({ where: { id: planId }, select: { name: true, seatTotal: true } })
+  if (!plan || plan.seatTotal === null) return
   const used = await tx.softwareAccount.count({
     where: { planId, consumesSeat: true, status: 'ACTIVE' },
   })
-  return overOf(plan.seatTotal, used)
+  if (seatOverAfter(used, plan.seatTotal, add)) throw new Conflict(ko.seatCapLabel(plan.name, used, plan.seatTotal))
 }
 
 export async function assignAccount(ctx: Ctx, input: AssignInput): Promise<AssignResultDto> {
@@ -1325,6 +1335,9 @@ async function assignAccountTx(
         if (chosen !== maker) await assertManagerCandidate(tx, chosen)
       }
 
+      // 시트를 쓰는 할당이면 상한을 넘지 않는지 — 계정을 만들기 전에, 같은 트랜잭션에서(13-223)
+      if (input.consumesSeat) await assertSeatRoom(tx, input.planId, 1)
+
       const row = await tx.softwareAccount.create({
         data: {
           softwareId: input.softwareId, planId: input.planId, personId: input.personId,
@@ -1362,7 +1375,7 @@ async function assignAccountTx(
       if (row.personId) await cancelFulfilledRequests(tx, ctx, { personId: row.personId, softwareId: row.softwareId, planId: row.planId, accountId: row.id, label: sw.name })
       // 좌석이 늘었다 — 그 플랜의 이 달 줄을 지금 값으로(13-121 ①)
       await recordPlanMonths(tx, [input.planId])
-      return { id: row.id, over: await overAfter(tx, input.planId) }
+      return { id: row.id }
     }
   }
 }
@@ -1414,6 +1427,11 @@ export async function updateAccount(ctx: Ctx, input: AccountPatch): Promise<Assi
       if (consumesSeat && !planId) {
         throw new Invalid('시트를 소비하는 계정은 플랜을 골라야 합니다.')
       }
+      // 고친 뒤 이 계정이 시트를 새로 차지하면(다른 플랜으로 옮김 · 시트 소비를 켬 · 다시 활성) 할당과 같이 상한을 본다(13-223).
+      // 같은 플랜에서 이미 차지하던 시트는 더하지 않는다 — 이미 넘긴 플랜에서 관리자 여부 · 식별자만 고치는 것은 막지 않는다
+      const status = input.status ?? before.status
+      const holds = before.consumesSeat && before.status === 'ACTIVE' && before.planId === planId
+      if (consumesSeat && status === 'ACTIVE' && !holds) await assertSeatRoom(tx, planId, 1)
 
       const { count } = await tx.softwareAccount.updateMany({
         where: { id: input.id, version: input.version },
@@ -1436,7 +1454,7 @@ export async function updateAccount(ctx: Ctx, input: AccountPatch): Promise<Assi
         label: before.software.name, action: 'UPDATE', before,
         after: { ...after, ...markOf({ byManager, ...(byManager ? { path: PATH_ACCOUNTS } : {}) }) },
       })
-      return { id: input.id, over: await overAfter(tx, planId) }
+      return { id: input.id }
     }))
   if (byManager) await reportOn(ctx, sw, '계정을 고쳤습니다', PATH_ACCOUNTS)
   return out
