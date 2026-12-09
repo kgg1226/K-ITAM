@@ -247,7 +247,7 @@ export default async function SoftwareDetailPage(props: {
       <RequestBox
         softwareId={id} box={box}
         plans={software.plans.flatMap((p) => (p.name ? [{ id: p.id, name: p.name, used: p.used, seatTotal: p.seatTotal, isDefault: p.isDefault }] : []))}
-        // 요청을 받아들여 좌석을 넘기게 되면 먼저 묻는다(13-90). "좌석 상한 고치기" 는 플랜을 고칠 수 있는 사람에게만(13-89)
+        // 요청을 받아들여 시트 상한을 넘기게 되면 시트 상한 줄을 세우고 할당 단추를 끈다(13-223). [시트 추가] 는 플랜을 고칠 수 있는 사람에게만
         canEditPlan={canEditSoftware}
       />
 

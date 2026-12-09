@@ -1395,7 +1395,7 @@ export async function getAssignChoices(ctx: Ctx, softwareId?: string): Promise<A
   const sw = softwareId ? await prisma.software.findUnique({ where: { id: softwareId }, select: SW_BRIEF }) : null
   if (sw) requireManageOf(ctx, sw)
   else requireManage(ctx)
-  // "좌석 상한 고치기" 는 플랜을 고칠 수 있는 사람(`software` 수정)에게만 — 관리 책임자 자격만으로는 아니다(13-89)
+  // 시트 상한 줄의 [시트 추가] 는 플랜을 고칠 수 있는 사람(`software` 수정)에게만 — 관리 책임자 자격만으로는 아니다(13-223)
   return { ...assignChoicesOf(await listAssignablePeople(ctx)), canEditPlan: canManageAccount(ctx) }
 }
 
