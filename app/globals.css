@@ -1091,6 +1091,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 /* 머리 줄의 이름(가장 큰 달 · 소프트웨어)이 길어도 문서 폭을 넘지 않게 — 리뷰 R-103 의 줄바꿈 길 */
 .fin-page__head > span { min-width: 0; max-inline-size: 100%; overflow-wrap: anywhere; }
 .fin-page__muted { color: var(--tx3); font-size: 12.5px; }
+/* 내년 예상 비용의 기준 연도 — 고르는 칸 없이 글로(03-decisions 13-222 ⑦) */
+.fin-page__year { font-size: 13px; color: var(--tx2); font-weight: 600; white-space: nowrap; }
 .fin-page__bars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(6rem, 14rem) 1fr auto; gap: 10px 16px; align-items: center; }
 .fin-page__bars li { display: contents; }
 .fin-page__label { font-size: 13px; color: var(--tx); overflow-wrap: anywhere; min-width: 0; }

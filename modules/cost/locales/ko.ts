@@ -153,14 +153,16 @@ export const ko = {
   // 일부 대상 몫만 단가 플랜에 덮인 계약(13-128) — 남은 몫(자산 · 다른 소프트웨어)을 적는다
   byPlanPricePart: '일부 단가로 셈',
   planBasisLabel: '단가 기준',
-  planSeatsNote: (seats: number, unit: string) => `시트 ${seats}시트 × ${unit}`,
+  // "3시트 × ₩25,000" — 앞의 "시트" 를 뺀다(03-decisions 13-222 ④)
+  planSeatsNote: (seats: number, unit: string) => `${seats}시트 × ${unit}`,
   noFx: '환율 없음',
   // 칸 이름은 "월 환산" — "월 비용" 은 쓰지 않는 말이다(06-glossary)
   colPlanCost: '월간 비용',
   planByContract: '계약으로 셈',
-  // 플랜 요약 표의 빈 좌석 줄(03-decisions 13-182 · 13-184, screens 소프트웨어 상세) — 월 결제 · 계약 없음과 연 결제를 글로도 가른다
-  idleMonthly: (seats: number, amount: string) => `빈 시트 ${seats} · 축소 가능 · 매월 ${amount}`,
-  idleAnnual: (seats: number, day: string, amount: string) => `빈 시트 ${seats} · 다음 갱신 시 축소 권고(${day}) · 연 ${amount}`,
+  // 플랜 요약 표의 빈 좌석 줄(03-decisions 13-182 · 13-184, screens 소프트웨어 상세) — 월 결제 · 계약 없음과 연 결제를 글로도 가른다.
+  // 남는 시트 수는 좌석 칸의 "미사용 n시트" 한 곳에만 적는다 — 이 줄에는 수가 없다(13-222 ⑤)
+  idleMonthly: (amount: string) => `축소 가능 · 매월 ${amount}`,
+  idleAnnual: (day: string, amount: string) => `다음 갱신 시 축소 권고(${day}) · 연 ${amount}`,
   planCompare: (contract: string, plan: string, diff: string) => `계약 ${contract} · 단가로 센 값 ${plan} · 차이 ${diff}`,
   planMixedWarn: (names: string) => `단가 없는 플랜(${names})의 비용이 빠집니다 — 플랜마다 계약을 나누거나 단가를 넣으십시오.`,
   /** 계약 상세의 정보 상자 · 합계 띠 이름(13-63 원칙 ④, 리뷰 R-47) */
@@ -409,6 +411,8 @@ export const ko = {
     forecastSub: (pct: string) => `올해 대비 ${pct} · 예상`,
     forecastThis: '올해',
     forecastNext: '내년 예상',
+    // 셀 소프트웨어가 없을 때(03-decisions 13-222 ⑧) — 상세와 개요 줄이 같은 글
+    forecastNone: '계산할 소프트웨어가 없습니다',
     forecastTop: (name: string, up: string) => `가장 많이 오르는 항목 · ${name} +${up}`,
   },
 
@@ -470,6 +474,9 @@ export const ko = {
     forecast: {
       title: '내년 소프트웨어 라이선스 예상 비용',
       tag: '금액 · 인상률 모두 예상',
+      // 기준 연도 — 고르는 칸 없이 글로(03-decisions 13-222 ⑦). 셈이 다음 해 하나라 고를 것이 없다
+      year: (y: number) => `${y}년 예상`,
+      empty: '계산할 소프트웨어가 없습니다',
       desc: '올해 금액(월간 비용 × 12, 지금 시트 수)에 예상 인상률을 곱했습니다. 시트 수 변화와 환율은 넣지 않습니다.',
       barsTitle: '소프트웨어별 올해 → 내년 예상',
       thisYear: '올해',

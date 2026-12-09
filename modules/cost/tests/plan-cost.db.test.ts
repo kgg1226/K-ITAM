@@ -52,6 +52,18 @@ async function seat(softwareId: string, planId: string, personId: string) {
   })).id
 }
 
+/**
+ * 상한을 넘겨 쓰는 기존 데이터(가져오기 · 상한을 줄인 경우, 03-flows 10)를 만든다 — 넘는 할당은 막히므로(13-223) 상한을 잠시 풀고
+ * `fn` 으로 할당한 뒤 상한을 되돌린다. 되돌리는 것은 플랜 수정이라 이 달 줄(`plan_seat_month`)도 지금 값으로 남는다.
+ */
+async function capLifted(planId: string, fn: () => Promise<unknown>) {
+  const before = await prisma.licensePlan.findUniqueOrThrow({ where: { id: planId } })
+  if (before.seatTotal !== null) await updatePlan(admin, { id: planId, version: before.version, seatTotal: null })
+  await fn()
+  const mid = await prisma.licensePlan.findUniqueOrThrow({ where: { id: planId } })
+  if (before.seatTotal !== null) await updatePlan(admin, { id: planId, version: mid.version, seatTotal: before.seatTotal })
+}
+
 const monthly = async (softwareId: string, period = THIS) => (await getTargetCosts(admin, [softwareId], period, TODAY)).get(softwareId)?.monthlyKrw ?? '0'
 const row = (planId: string, period = THIS) => prisma.planSeatMonth.findUnique({ where: { planId_period: { planId, period } } })
 
@@ -61,7 +73,7 @@ describe('셈 — 월 단가 × 셀 시트(완료 조건 DB 시험 ① ~ ⑥)', 
     const p = await plan(s, 'Pro', 10, '30000')
     for (const who of await people(8)) await seat(s, p, who)
     expect(await monthly(s)).toBe('300000')
-    for (const who of await people(3)) await seat(s, p, who)
+    await capLifted(p, async () => { for (const who of await people(3)) await seat(s, p, who) })
     expect(await monthly(s)).toBe('330000')
   })
 
@@ -93,7 +105,7 @@ describe('셈 — 월 단가 × 셀 시트(완료 조건 DB 시험 ① ~ ⑥)', 
     const card = await getSoftwareCard(admin, TODAY)
     expect(card.totalKrw).toBe('100000')
     const t = card.thisMonth!.rows
-    expect(t.find((r) => r.kind === 'PLAN')).toMatchObject({ label: '겹침 · 단가', shareKrw: '100000', note: '시트 2시트 × ₩50,000' })
+    expect(t.find((r) => r.kind === 'PLAN')).toMatchObject({ label: '겹침 · 단가', shareKrw: '100000', note: '2시트 × ₩50,000' })
     expect(t.find((r) => r.kind === 'CONTRACT')).toMatchObject({ shareKrw: null, note: '단가로 셈' })
   })
 
@@ -164,7 +176,7 @@ describe('지난 달은 그 달에 남긴 줄로 센다(13-121) · 작업 plan-s
     const s = await sw('지난 달')
     const p = await plan(s, 'Pro', 2, '10000')
     await prisma.planSeatMonth.create({ data: { planId: p, softwareId: s, period: PAST, seatCap: 2, seatsUsed: 1, unitPrice: '10000', unitPriceMonths: 1, currency: 'KRW' } })
-    for (const who of await people(5)) await seat(s, p, who)
+    await capLifted(p, async () => { for (const who of await people(5)) await seat(s, p, who) })
     expect(await monthly(s, PAST)).toBe('20000')
     expect(await monthly(s)).toBe('50000')
     expect(await monthly(s, '2026-09')).toBe('0')
@@ -264,7 +276,7 @@ describe('공개 범위 — 플랜 단가 줄도 플랜 이름 · 셀 시트 · 
     'software.seats': { general: true, manager: true },
   })
 
-  it('화면 — 이름은 소프트웨어만, "시트 n석 × 월 x" 는 빠지고 금액(곱)만. 내보내기는 공개 범위 밖이라 그대로', async () => {
+  it('화면 — 이름은 소프트웨어만, "n시트 × 월 x" 는 빠지고 금액(곱)만. 내보내기는 공개 범위 밖이라 그대로', async () => {
     const s = await sw('숨김')
     const p = await plan(s, 'Pro', 2, '10000')
     for (const who of await people(1)) await seat(s, p, who)
@@ -279,12 +291,12 @@ describe('공개 범위 — 플랜 단가 줄도 플랜 이름 · 셀 시트 · 
     const row = (await getSoftwareCard(viewer, TODAY)).thisMonth!.rows.find((r) => r.kind === 'PLAN')!
     expect(row).toMatchObject({ label: '숨김', shareKrw: '20000', note: null })
     expect((await getSoftwareCard(admin, TODAY)).thisMonth!.rows.find((r) => r.kind === 'PLAN'))
-      .toMatchObject({ label: '숨김 · Pro', note: '시트 2시트 × ₩10,000' })
+      .toMatchObject({ label: '숨김 · Pro', note: '2시트 × ₩10,000' })
 
     // 내보내기는 `cost` 조회가 있어야 하고 공개 범위 밖이다 — 플랜 이름을 숨긴 비용 담당도 파일에는 이름 · 비고가 그대로
     const exporter = withVisibility(asCtx('u-r38-export', { cost: 1 }), { 'software.plan': { general: false, manager: false } })
     const file = await listCostsForExport(exporter, { from: `${THIS}-01`, to: TODAY, limit: 100 })
-    expect(file.find((r) => r.kind === 'PLAN')).toMatchObject({ targets: '숨김 · Pro', note: '시트 2시트 × ₩10,000' })
+    expect(file.find((r) => r.kind === 'PLAN')).toMatchObject({ targets: '숨김 · Pro', note: '2시트 × ₩10,000' })
   })
 })
 

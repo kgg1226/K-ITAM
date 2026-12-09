@@ -28,8 +28,8 @@ import { ko } from '../locales/ko'
 function IdleLine({ idle }: { idle: IdlePlanSeatsDto }) {
   const money = idle.krw === null ? ko.noFx : won(idle.krw)
   return idle.cycle === 'ANNUAL'
-    ? <small className="plan-summary__idle plan-summary__idle--annual">{ko.idleAnnual(idle.seats, showDate(idle.renewOn), money)}</small>
-    : <small className="plan-summary__idle plan-summary__idle--monthly">{ko.idleMonthly(idle.seats, money)}</small>
+    ? <small className="plan-summary__idle plan-summary__idle--annual">{ko.idleAnnual(showDate(idle.renewOn), money)}</small>
+    : <small className="plan-summary__idle plan-summary__idle--monthly">{ko.idleMonthly(money)}</small>
 }
 
 /** 플랜 줄 끝 ⋯ 단추의 id — 그 메뉴가 연 칸(플랜 수정 · 삭제)이 닫히면 초점이 이 단추로 돌아온다(`side-panel.tsx`) */

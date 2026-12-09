@@ -40,6 +40,8 @@ export const ko = {
   /** 단가 기준의 이름 — 3 분기 · 6 반기 · 24 이상은 n년 */
   basisName: (months: number) => (months === 1 ? '월' : months === 3 ? '분기' : months === 6 ? '반기' : months === 12 ? '연' : `${months / 12}년`),
   monthly: '월로 환산',
+  // 단가를 비웠을 때 줄 이름(03-decisions 13-222 ②) — 값은 "—"
+  monthlyNone: '월간 비용',
   monthlyCalc: (price: string, months: number) => `${price} ÷ ${months}개월`,
   planDeleteAsk: (name: string) => `"${name}" 플랜을 삭제합니다.`,
   planDeleteHelp: '이 플랜을 쓰는 계정 · 계약 · 직무 기본 라이선스가 있으면 삭제할 수 없습니다. 삭제하면 되돌릴 수 없습니다.',

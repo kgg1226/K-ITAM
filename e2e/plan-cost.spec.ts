@@ -62,7 +62,7 @@ test('단가 플랜 — 요약 표의 월 환산 · 덮인 계약의 비교 줄 
   await expect(summary.locator('thead th')).toContainText(['월간 비용'])
   const row = (name: string) => summary.locator('tbody tr').filter({ hasText: name })
   await expect(row('단가 둘').locator('td[data-label="월간 비용"] b')).toHaveText('₩20,000')
-  await expect(row('단가 둘').locator('td[data-label="월간 비용"] .plan-summary__cost')).toHaveText('시트 2시트 × ₩10,000')
+  await expect(row('단가 둘').locator('td[data-label="월간 비용"] .plan-summary__cost')).toHaveText('2시트 × ₩10,000')
   await expect(row('단가 없음').locator('td[data-label="월간 비용"]')).toHaveText('계약으로 셈')
   await expect(summary.locator('tbody tr').filter({ hasText: '기본 플랜' })).toHaveCount(0)
   // 계약이 아직 없으니 섞인 계약 경고도 없다
