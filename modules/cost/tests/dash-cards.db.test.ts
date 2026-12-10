@@ -11,6 +11,8 @@ import {
   adjustAccrual, countRenewals, createContract, getSoftwareCard, getSoftwareFigures, listAccruals, listRenewals,
 } from '../service'
 import { OLD_ADMIN, asCtx, asUser, withVisibility } from '@/tests/ctx'
+import { dashInfoCardsOf } from '../visibility'
+import { seatUnit } from '../pages/dash-info'
 
 const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
 // 기준 그림 U3 의 날 — 연 비용 기간이 2026/11/01~2027/10/31 이다
@@ -129,5 +131,20 @@ describe('갱신 임박 90일 — 기본 창이 RENEW_SOON_DAYS(13-103)', () => 
     const rows = await listRenewals(admin)
     expect(rows.map((r) => [r.name, r.days])).toEqual([['지남', -3], ['75일', 75], ['89일', 89]])
     expect(await countRenewals(admin)).toBe(3)
+  })
+})
+
+describe('대시보드 인포그래픽 카드 — 권한별(03-decisions 13-226 · 리뷰 R-126)', () => {
+  it('최고 관리자 넷 · 비용 조회 없이 소프트웨어 비용만 공개된 사람은 월간 비용 하나 · 일반 사용자는 없음(하드웨어 자산만)', () => {
+    expect(dashInfoCardsOf(admin)).toEqual(['month', 'seats', 'forecast', 'renew'])
+    const open = withVisibility(asUser('u-open'), { 'cost.dashSoftware': { general: true, manager: false } })
+    expect(dashInfoCardsOf(open)).toEqual(['month'])
+    const user = asUser('u-user')
+    expect(dashInfoCardsOf(user)).toEqual([])
+    expect(panelsOf(user, 'dashboard.cards').map((p) => p.order)).toEqual([10])
+  })
+
+  it('시트 격자 — 100칸 안에 드는 1 · 5 · 10 · 50 · 100 가운데 가장 작은 단위(디자인 회신)', () => {
+    expect([0, 14, 100, 101, 180, 500, 501, 1000, 4999, 9000].map(seatUnit)).toEqual([1, 1, 1, 5, 5, 5, 10, 10, 50, 100])
   })
 })
