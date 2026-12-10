@@ -10,6 +10,8 @@ import type { Area, Level, Role } from '@/core/domain/auth/ctx'
 // 이 파일은 순수 값만 둔다. 모듈도 외부 라이브러리도 import 하지 않는다.
 
 export const common = {
+  /** 내년 예상 인상률 입력 칸의 이름 — 소프트웨어 수정 칸(account, 리뷰 R-101)과 상세 요약 줄의 입력 칸(cost, 13-225 · 리뷰 R-125)이 같은 말을 쓴다 */
+  raiseLabel: '내년 예상 인상률(%)',
   /**
    * 남은 날 글자의 사건(03-decisions 13-104, `daysLeftText`) — "갱신 31일 전" · "오늘 만료" · "유예 마감 3일 지남". 사건의 말은 여기 한 곳이다 —
    * 보증 이름을 바꿀 때(R-52) 이 줄만 고친다.

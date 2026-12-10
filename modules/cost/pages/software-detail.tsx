@@ -18,7 +18,7 @@ import {
   getAssignChoices, getRequestBox, getSoftware, listManagerCandidates, listSeatHolders, listSoftwareAccountPage, type PlanDto,
 } from '@/modules/account/reads'
 import { AccountRows, AssignBlock, ManagerHead, ManagerTransferBox, PlanForm, RequestBox, SoftwareEdit } from '@/modules/account/ui'
-import { findSoftwareRaise, getSoftwarePlanCosts, getTargetCosts, listContracts, listPlanRenewals } from '../service'
+import { getSoftwarePlanCosts, findSoftwareRaiseSummary, getTargetCosts, listContracts, listPlanRenewals } from '../service'
 import { monthOf, softwareMark } from '../rules'
 import { ko } from '../locales/ko'
 import { amount, won } from '@/core/domain/money-view'
@@ -27,6 +27,7 @@ import { seatSum } from '@/core/domain/seat'
 import { accountListHref, contractHref, contractNewHref, personHref, softwareHref, softwareListHref } from '@/core/ui/links'
 import { PlanSummary, planMoreId } from './plan-summary'
 import { SidePanel } from './side-panel'
+import { RaiseSummary } from './raise-summary'
 
 /** 탭 셋(03-decisions 13-54) — 개요 탭은 계정 탭에 합쳤다. 처음 열면 계정 탭이고, 예전 주소 `?tab=overview` 도 계정 탭으로 연다 */
 type TabKey = 'accounts' | 'contracts' | 'history'
@@ -103,8 +104,11 @@ export default async function SoftwareDetailPage(props: {
 
   // 머리 아래에 여는 칸 — 더 보기(⋯)의 "소프트웨어 수정" · "삭제"(13-35). 권한이 없으면 주소에 있어도 열지 않는다
   const opening = q.edit === '1' && canEditSoftware ? 'edit' : q.do === 'delete' && canDelete ? 'delete' : null
-  // 내년 예상 인상률(리뷰 R-101) — 수정 칸을 열 때만 셈한다. 금액이 보이지 않으면 null
-  const raise = opening === 'edit' && showAmount ? await findSoftwareRaise(ctx, id) : null
+  // 내년 예상 인상률(리뷰 R-101 · R-125) — 요약 줄 칸과 수정 칸이 같은 값을 쓴다. 금액이 보이지 않으면 null(관리 책임자는 맡은
+  // 소프트웨어의 공개 범위로, 13-221 — 판정은 service 가 `managerId` 로 한다). 값 글: 관리자 값 "n%", 없으면 "자동 — 근거 이름 n%", 그것도 없으면 "—"
+  const raise = await findSoftwareRaiseSummary(ctx, id)
+  const raiseAutoText = raise ? ko.raiseAuto(ko.finx.forecast.source[raise.auto.source]!, `${raise.auto.pct}%`) : ''
+  const raiseText = !raise ? '' : raise.admin !== null ? `${raise.admin}%` : raise.auto.source !== 'NONE' ? raiseAutoText : '—'
   const more = [
     ...(canEditSoftware ? [{ label: ko.editSoftware, href: `${base}?edit=1` }] : []),
     ...(canDelete ? [{ label: ko.deleteSoftware, href: `${base}?do=delete`, danger: true }] : []),
@@ -185,7 +189,7 @@ export default async function SoftwareDetailPage(props: {
         <SoftwareEdit
           software={software} mode={opening} closeHref={base} listHref={softwareListHref(locale)}
           // 내년 예상 인상률 칸(screens "다른 화면에 더하는 칸", 리뷰 R-101) — 금액을 보고(`cost.amount`) 그 값을 쓸 수 있을 때(`cost` 조회)만
-          raise={opening === 'edit' && raise && showContracts ? { admin: raise.admin, autoText: ko.raiseAuto(ko.finx.forecast.source[raise.auto.source]!, `${raise.auto.pct}%`) } : undefined}
+          raise={opening === 'edit' && raise && showContracts ? { admin: raise.admin, autoText: raiseAutoText } : undefined}
         />
       )}
 
@@ -193,8 +197,9 @@ export default async function SoftwareDetailPage(props: {
       <ManagerTransferBox software={software} />
 
       {/* 요약 줄 — 이용자 / 좌석 · 월 환산 · 가장 이른 갱신 · 계약 n(시안 v1.6, step-U U-12j). 보는 판정은 아래 칸들과 같다:
-          좌석은 `software.seats`, 월 환산 · 갱신은 `cost.amount`, 계약은 `cost` 조회 — 숨긴 칸은 줄째 빠진다 */}
-      {(seats.kind === 'limited' || seats.kind === 'unlimited' || showAmount || showContracts) && (
+          좌석은 `software.seats`, 월 환산 · 갱신은 `cost.amount`, 계약은 `cost` 조회 — 숨긴 칸은 줄째 빠진다.
+          끝에 내년 예상 인상률(13-225) — 금액이 보이는 사람(관리 책임자는 맡은 소프트웨어의 공개 범위)에게만 */}
+      {(seats.kind === 'limited' || seats.kind === 'unlimited' || showAmount || showContracts || raise) && (
         <dl className="card software-detail__summary">
           {(seats.kind === 'limited' || seats.kind === 'unlimited') && (
             <div>
@@ -238,6 +243,15 @@ export default async function SoftwareDetailPage(props: {
                 <small className="software-detail__summary-sub">
                   {ko.contractSplit(contracts.length - planContracts, planContracts)}
                 </small>
+              </dd>
+            </div>
+          )}
+          {raise && (
+            <div>
+              <dt>{ko.raiseTitle}</dt>
+              {/* "입력" 버튼은 입력할 수 있는 관리 책임자에게만(자동 값이 없을 때). 비용 수정 권한자는 "소프트웨어 수정" 칸에서 입력한다 */}
+              <dd>
+                <RaiseSummary softwareId={id} version={software.version} text={raiseText} admin={raise.admin} canInput={raise.summaryInput} />
               </dd>
             </div>
           )}

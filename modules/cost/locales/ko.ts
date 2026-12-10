@@ -362,6 +362,11 @@ export const ko = {
   // 대시보드 재무 개요(screens "대시보드" 재무 개요, 03-decisions 13-185 · 13-188, 리뷰 R-98) — 좌석 단위는 "석"(13-188)
   // 소프트웨어 수정 칸의 내년 예상 인상률을 비웠을 때(screens "다른 화면에 더하는 칸" — "자동 — 근거 이름 n%", 리뷰 R-101)
   raiseAuto: (source: string, pct: string) => `자동 — ${source} ${pct}`,
+  // 소프트웨어 상세 요약 줄 "내년 예상 인상률" 칸(screens 소프트웨어 상세 "요약 줄", 03-decisions 13-225 · 리뷰 R-125) — 칸 이름 · 버튼(입력 칸의 이름 `raiseLabel` 은 common — 소프트웨어 수정 칸과 같은 말)
+  raiseTitle: '내년 예상 인상률',
+  raiseInput: '입력',
+  raiseSave: '저장',
+  raiseCancel: '취소',
   fin: {
     title: '재무 개요',
     clickHint: '항목을 누르면 상세 페이지로 이동합니다',
