@@ -10,6 +10,7 @@ import { PageHead } from '@/core/ui/page-head'
 import { Panels } from '@/core/ui/panels'
 import { getCiaCriteria, listJobRoles } from '../service'
 import { ko } from '../locales/ko'
+import { roleHintKeys } from '../rules'
 import { CriteriaEditor } from './criteria-editor'
 import { RoleAdd, RoleEdit } from './role-editor'
 import { jobRoleHref, peopleHref } from '@/core/ui/links'
@@ -31,6 +32,7 @@ export default async function RoleListPage(props: {
   const [roles, about] = await Promise.all([listJobRoles(ctx), getCiaCriteria(ctx)])
   const canManage = canManageJobGrade(ctx)
   const adding = canManage && q.new === '1'
+  const hints = roleHintKeys(canManage, roles.length > 0)
   const picked = adding ? null : (roles.find((r) => r.id === q.role) ?? null)
   const base = jobRoleHref(locale)
 
@@ -64,7 +66,8 @@ export default async function RoleListPage(props: {
       <div className="split-pane">
         <div className="split-pane__main">
           {roles.length === 0 ? (
-            <p className="role__empty">{ko.roleEmpty}</p>
+            // 수정 권한이 없으면 "직무 추가" 를 쓰라는 말 없이 한 줄(R-136) — 판정은 위의 서버 값 `canManage`
+            <p className="role__empty">{ko[hints.empty]}</p>
           ) : (
             <div className="role__scroll" role="region" aria-label={ko.roleTitle} tabIndex={0}>
               <table className="role__table">
@@ -117,9 +120,10 @@ export default async function RoleListPage(props: {
                 <Panels ctx={ctx} place="job.detail" locale={locale} subjectId={picked.id} />
               </div>
             </>
-          ) : (
-            <p className="split-pane__empty">{ko.rolePickHint}</p>
-          )}
+          ) : hints.side ? (
+            // 수정 권한이 없는 사람은 보기만 말하고, 직무가 없으면 오른쪽 안내를 그리지 않는다(R-136)
+            <p className="split-pane__empty">{ko[hints.side]}</p>
+          ) : null}
         </aside>
       </div>
     </section>
