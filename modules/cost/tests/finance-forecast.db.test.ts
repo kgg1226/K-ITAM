@@ -8,7 +8,7 @@ import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { kstToday } from '@/core/domain/day'
 import { log } from '@/core/infra/log'
 import { updateSoftware } from '@/modules/account/service'
-import { createContract, findSoftwareRaise, getFinanceOverview, getForecastFinance, runCpiCollect, updateSoftwareRaise } from '../service'
+import { createContract, findSoftwareRaise, getFinanceOverview, getForecastFinance, findSoftwareRaiseSummary, runCpiCollect, updateSoftwareRaise } from '../service'
 import { ASSET_MANAGER, OLD_ADMIN, asCtx, asUser, withVisibility } from '@/tests/ctx'
 
 const admin: Ctx = asCtx('u-forecast', OLD_ADMIN)
@@ -116,7 +116,7 @@ describe('내년 예상 — 순서마다 한 경우씩, 개요 줄과 같은 셈
     const prev = await past(sw.id, '협업 앞', 3_000_000)
     await annual(sw.id, '협업 연간', 3_270_000, prev.id)
     await updateSoftware(admin, { id: sw.id, version: 0, expectedRaisePct: '-2.5' })
-    expect(await findSoftwareRaise(admin, sw.id)).toEqual({ admin: -2.5, auto: { pct: 9, source: 'CHAIN' }, editable: true })
+    expect(await findSoftwareRaise(admin, sw.id)).toEqual({ admin: -2.5, auto: { pct: 9, source: 'CHAIN' }, editable: true, summaryInput: false })
   })
 })
 
@@ -156,7 +156,7 @@ describe('관리 책임자의 인상률 — 자동 값이 없을 때만(13-221 �
 
   it('자동 값이 없으면 쓴다 — 칸은 쓸 수 있고, 이력에 관리 책임자 표시와 경로가 남는다. 비우면 자동(null)', async () => {
     const { sw, mgr } = await managed('가 설계도구')
-    expect(await findSoftwareRaise(mgr, sw.id)).toEqual({ admin: null, auto: { pct: 0, source: 'NONE' }, editable: true })
+    expect(await findSoftwareRaise(mgr, sw.id)).toEqual({ admin: null, auto: { pct: 0, source: 'NONE' }, editable: true, summaryInput: true })
     await updateSoftwareRaise(mgr, { softwareId: sw.id, version: 0, expectedRaisePct: '4.5' })
     expect(await raiseOf(sw.id)).toBe('4.5')
     const [row] = await prisma.changeLog.findMany({ where: { entityId: sw.id, type: 'SW_UPDATE' } })
@@ -169,7 +169,7 @@ describe('관리 책임자의 인상률 — 자동 값이 없을 때만(13-221 �
   it('자동 값(갱신 기록 · 소비자물가)이 있으면 읽기만 — 화면을 거치지 않은 요청도 거절하고 값은 그대로', async () => {
     const { sw, mgr } = await managed('나 그림도구')
     await prisma.cpiRate.create({ data: { period: '2026-10', rate: '3.1' as never, source: 'ecos' } })
-    expect(await findSoftwareRaise(mgr, sw.id)).toEqual({ admin: null, auto: { pct: 3.1, source: 'CPI' }, editable: false })
+    expect(await findSoftwareRaise(mgr, sw.id)).toEqual({ admin: null, auto: { pct: 3.1, source: 'CPI' }, editable: false, summaryInput: false })
     await expect(updateSoftwareRaise(mgr, { softwareId: sw.id, version: 0, expectedRaisePct: '9' })).rejects.toBeInstanceOf(Forbidden)
     await expect(updateSoftwareRaise(mgr, { softwareId: sw.id, version: 0, expectedRaisePct: null })).rejects.toBeInstanceOf(Forbidden)
     expect(await raiseOf(sw.id)).toBeNull()
@@ -264,5 +264,62 @@ describe('소비자물가 수집 — 응답을 흉내 낸다(실제 호출 없�
     expect(e2).toBeInstanceOf(Error)
     for (const text of [(e1 as Error).message, (e2 as Error).message, ...said]) expect(text).not.toContain(KEY)
     expect(await prisma.cpiRate.count()).toBe(1)
+  })
+})
+
+describe('요약 줄 "내년 예상 인상률" 칸 · "입력" 버튼(13-225 · 리뷰 R-125) — 버튼이 보이는 조건과 저장 판정이 같다', () => {
+  const OPEN = { 'cost.amount': { general: false, manager: true } }
+  async function managed(name: string) {
+    const p = await prisma.person.create({ data: { name: `${name} 담당`, email: `r125-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}@example.com` } })
+    const sw = await prisma.software.create({ data: { name, type: 'SAAS', managerId: p.id } })
+    return { sw, open: withVisibility(asUser(`u-${p.id.slice(0, 8)}`, p.id), OPEN), shut: asUser(`u-${p.id.slice(0, 8)}`, p.id) }
+  }
+  /** 버튼(`summaryInput`)과 실제 저장이 같은 답인가 — 저장이 되면 값을 되돌려 다음 확인에 영향이 없게 한다 */
+  async function sameAsSave(ctx: Ctx, swId: string) {
+    const peek = await findSoftwareRaiseSummary(ctx, swId)
+    const { version } = await prisma.software.findUniqueOrThrow({ where: { id: swId } })
+    const saved = await updateSoftwareRaise(ctx, { softwareId: swId, version, expectedRaisePct: '1' }).then(() => true, (e: unknown) => e)
+    if (saved === true) await updateSoftwareRaise(ctx, { softwareId: swId, version: version + 1, expectedRaisePct: null })
+    return { peek, saved }
+  }
+
+  it('관리 책임자 × 자동 값 없음 — 금액 공개면 칸과 버튼, 저장도 된다. 비공개면 칸째 없고(null) 저장은 404', async () => {
+    const { sw, open, shut } = await managed('가 설계도구')
+    const a = await sameAsSave(open, sw.id)
+    expect(a.peek).toMatchObject({ admin: null, auto: { source: 'NONE' }, summaryInput: true })
+    expect(a.saved).toBe(true)
+    const b = await sameAsSave(shut, sw.id)
+    expect(b.peek).toBeNull()
+    expect(b.saved).toBeInstanceOf(NotFound)
+  })
+
+  it('관리 책임자 × 자동 값 있음 — 금액 공개면 칸은 있고 버튼은 없으며 저장은 403. 비공개면 칸째 없다', async () => {
+    const { sw, open, shut } = await managed('나 그림도구')
+    await prisma.cpiRate.create({ data: { period: '2026-10', rate: '3.1' as never, source: 'ecos' } })
+    const a = await sameAsSave(open, sw.id)
+    expect(a.peek).toMatchObject({ auto: { pct: 3.1, source: 'CPI' }, summaryInput: false })
+    expect(a.saved).toBeInstanceOf(Forbidden)
+    expect(await findSoftwareRaiseSummary(shut, sw.id)).toBeNull()
+  })
+
+  it('비용 수정 권한자 — 칸은 있고 요약 줄 버튼은 없다(소프트웨어 수정 칸에서 입력, editable 은 참)', async () => {
+    const { sw } = await managed('다 메신저')
+    const a = await sameAsSave(admin, sw.id)
+    expect(a.peek).toMatchObject({ editable: true, summaryInput: false })
+    expect(a.saved).toBe(true)
+  })
+
+  it('남의 소프트웨어의 관리 책임자 — 금액을 관리 책임자에게 공개했어도 칸째 없고 저장은 404', async () => {
+    const { sw } = await managed('라 백업')
+    const other = await managed('마 일정')
+    const a = await sameAsSave(other.open, sw.id)
+    expect(a.peek).toBeNull()
+    expect(a.saved).toBeInstanceOf(NotFound)
+  })
+
+  it('관리 책임자가 적은 값이 있어도 자동 값이 없으면 버튼은 그대로 — 고치거나 비울 수 있다', async () => {
+    const { sw, open } = await managed('바 문서')
+    await updateSoftwareRaise(open, { softwareId: sw.id, version: 0, expectedRaisePct: '4.5' })
+    expect(await findSoftwareRaiseSummary(open, sw.id)).toMatchObject({ admin: 4.5, summaryInput: true })
   })
 })

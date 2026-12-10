@@ -234,8 +234,6 @@ export const ko = {
   leaveNote: "남은 계정 · 맡은 공용계정은 퇴사 뒤 계정 관리 '확인 필요' 에, 맡은 소프트웨어는 소프트웨어 목록 '관리 책임자 재지정 필요' 에 올라갑니다.",
   // 직무 기본 라이선스 · 전사 공통 · 임직원 상세(단계 U-8, 03-decisions 7-9 · 05-questions U8-1 ~ U8-4)
   companyWide: '전사 공통',
-  // 내년 예상 인상률(screens "다른 화면에 더하는 칸", 03-decisions 13-189, 리뷰 R-101)
-  raiseLabel: '내년 예상 인상률(%)',
   companyWideHelp: '켜면 직무와 상관없이 모든 재직자의 기본 라이선스로 봅니다. 직무 기본 라이선스 목록에서는 빠집니다.',
   jobDefaultTag: '직무 기본 · 자동',
   jobDefaultWho: (job: string | null, on: string | null) => [job, on ? `직무 지정 ${on}` : null].filter(Boolean).join(' · '),

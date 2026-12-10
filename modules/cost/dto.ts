@@ -700,4 +700,9 @@ export type SoftwareRaiseDto = {
   auto: { pct: number; source: RaiseSourceDto }
   /** 이 사람이 지금 이 칸을 쓸 수 있는가 — 관리 책임자는 자동 값이 없을 때만(03-decisions 13-221 · 리뷰 R-122). 거짓이면 "자동 — 근거 이름 n%" 를 읽기만 */
   editable: boolean
+  /**
+   * 소프트웨어 상세 요약 줄 "내년 예상 인상률" 칸에 "입력" 버튼을 두는가(03-decisions 13-225 · 리뷰 R-125) — 입력할 수 있는 관리 책임자
+   * (`raiseWriteOf` 가 `noAuto` 이고 자동 값이 없음)에게만. 비용 수정 권한자(`any`)는 거짓 — 지금처럼 "소프트웨어 수정" 칸에서 입력한다
+   */
+  summaryInput: boolean
 }

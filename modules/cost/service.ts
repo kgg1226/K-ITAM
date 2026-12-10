@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  canDeleteContract, canManageAccount, canManageCost, canSeeCost, canSeeField,
+  canDeleteContract, canManageAccount, canManageCost, canReadSoftware, canSeeCost, canSeeField,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
@@ -3158,12 +3158,27 @@ async function forecastLine(ctx: Ctx, today: string, showAmount: boolean): Promi
  * 그리고 이 사람이 지금 이 칸을 쓸 수 있는가(`editable` — 관리 책임자는 자동 값이 없을 때만).
  */
 export async function findSoftwareRaise(ctx: Ctx, softwareId: string): Promise<SoftwareRaiseDto> {
+  const raise = await findSoftwareRaiseSummary(ctx, softwareId)
+  if (!raise) throw new NotFound()
+  return raise
+}
+
+/**
+ * `findSoftwareRaise` 와 같은 값이되, 금액이 보이지 않으면 404 대신 null — 소프트웨어 상세 요약 줄의 "내년 예상 인상률" 칸(screens 소프트웨어 상세
+ * "요약 줄", 03-decisions 13-225 · 리뷰 R-125)은 상세를 여는 사람마다 그리므로, 칸을 뺄지를 이 값으로 고른다. 관리 책임자는 맡은 소프트웨어의
+ * 공개 범위로 본다(13-221) — 화면이 따로 판정하지 않고 여기서 `managerId` 로 판정한다.
+ */
+export async function findSoftwareRaiseSummary(ctx: Ctx, softwareId: string): Promise<SoftwareRaiseDto | null> {
+  // 소프트웨어 상세를 열 수 있는 사람만(account `getSoftware` 와 같은 판정) — 금액 칸이 숨김인 것은 그다음, 없는 것이 정상이라 null
+  if (!canReadSoftware(ctx)) throw new NotFound()
   const sw = await findSoftwareRaiseRow(prisma, softwareId)
-  if (!sw || !canSeeField(ctx, fields.amount, { managerId: sw.managerId })) throw new NotFound()
+  if (!sw || !canSeeField(ctx, fields.amount, { managerId: sw.managerId })) return null
   const inputs = await raiseInputs(ctx)
   const auto = inputs.raiseOf(softwareId, false)
   const access = raiseWriteOf(ctx, sw.managerId)
-  return { admin: inputs.admin.get(softwareId) ?? null, auto, editable: access === 'any' || (access === 'noAuto' && auto.source === 'NONE') }
+  // 관리 책임자의 쓰기 판정은 `updateSoftwareRaise` 와 같다 — 자동 값이 없을 때만(13-221). 요약 줄 "입력" 버튼은 이 사람에게만(13-225)
+  const byManager = access === 'noAuto' && auto.source === 'NONE'
+  return { admin: inputs.admin.get(softwareId) ?? null, auto, editable: access === 'any' || byManager, summaryInput: byManager }
 }
 
 /** 관리 책임자가 인상률을 쓴 경로 — 변경 이력과 처리 내역 알림에 적는다(03-flows 21 "기록") */
