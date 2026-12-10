@@ -872,6 +872,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 }
 .hw-donut__num { font-size: 28px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .hw-donut__unit { font-size: 12px; color: var(--tx3); }
+.hw-donut__solo { color: var(--tx); text-decoration: none; }
 .hw-donut__legend { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
 .hw-donut__legend li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 3.5em; align-items: center; gap: 8px; }
 .hw-donut__legend a { color: var(--tx); text-decoration: none; }
@@ -887,17 +888,63 @@ main { padding: 28px 32px 48px; min-width: 0; }
   .info-card { padding: 16px; }
   .dash__figures:not(:has(.info-card--month)) .hw-donut { flex-direction: column; }
 }
-.figure-card {
-  min-width: 0; padding: 18px 20px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);
-  display: flex; flex-direction: column; gap: 6px;
+/* 인포그래픽 카드 안 — 큰 금액 28px(카드마다 대표 숫자 하나), 막대 색은 강조(--a700) · 옅은 강조(--a200) 두 가지 */
+.info-card__big { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.2; }
+.info-month__top { display: flex; align-items: flex-end; gap: 8px 24px; flex-wrap: wrap; }
+.info-month__sub { margin: 0; padding-bottom: 4px; font-size: 13px; color: var(--tx2); }
+.info-month__sub b { color: var(--tx); font-weight: 600; }
+.info-month__parts, .info-month__trend, .info-seats__plans { display: flex; flex-direction: column; gap: 6px; }
+.info-bar { display: flex; height: 16px; border-radius: 4px; overflow: hidden; gap: 2px; }
+.info-bar__seg { display: block; min-width: 2px; }
+.info-bar__seg--1 { background: var(--a700); }
+.info-bar__seg--2 { background: var(--a200); }
+.info-month__legend { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
+.info-month__legend b { font-weight: 600; }
+.info-dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.info-cols { display: grid; gap: 8px; align-items: end; height: 150px; border-bottom: 1px solid var(--bd2); }
+.info-cols__col { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.info-cols__val { font-size: 12px; color: var(--tx2); white-space: nowrap; }
+.info-cols__bar { display: block; width: 100%; background: var(--a200); border-radius: 3px 3px 0 0; }
+.info-cols__col.is-now .info-cols__val { color: var(--tx); font-weight: 700; }
+.info-cols__col.is-now .info-cols__bar { background: var(--a700); }
+.info-cols__axis, .info-line__axis { display: grid; gap: 8px; font-size: 12px; color: var(--tx3); text-align: center; }
+.info-seats__top { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+.info-grid { display: grid; grid-template-columns: repeat(10, 14px); gap: 3px; flex: none; }
+.info-grid span { width: 14px; height: 14px; border-radius: 2px; border: 1px solid var(--bd2); background: var(--bg); }
+.info-grid span.is-used { background: var(--a400); border-color: var(--a400); }
+.info-seats__nums { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--tx2); }
+.info-seats__nums p { margin: 0; }
+.info-seats__big { font-size: 22px; font-weight: 700; color: var(--tx); }
+.info-seats__big.is-idle { color: var(--amber); }
+.info-seats__cost b { color: var(--tx); }
+.info-hbars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.info-hbars li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) 4em 6.5em; align-items: center; gap: 8px; }
+.info-hbars__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.info-hbars__track { display: block; height: 8px; }
+.info-hbars__track span { display: block; height: 100%; border-radius: 4px; background: var(--u2); }
+.info-hbars__n { color: var(--tx3); text-align: right; }
+.info-hbars__krw { text-align: right; }
+.info-forecast__pct { font-size: 16px; font-weight: 650; color: var(--amber); }
+.info-forecast__bars { display: flex; flex-direction: column; gap: 6px; }
+.info-forecast__row { margin: 0; display: flex; justify-content: space-between; font-size: 13px; }
+.info-forecast__bar { display: block; height: 20px; border-radius: 3px; min-width: 2px; }
+.info-forecast__basis { margin: 0; padding-top: 12px; border-top: 1px solid var(--bd); display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.info-forecast__basis > div { display: flex; justify-content: space-between; }
+.info-forecast__basis dd { margin: 0; }
+.info-forecast__basis dd + dd { color: var(--tx3); }
+.info-renew__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 16px; font-size: 13px; }
+.info-renew__list b { font-weight: 600; }
+.info-line { position: relative; padding-top: 8px; }
+.info-line__rule { display: block; height: 2px; background: var(--a200); }
+.info-line__dot { position: absolute; top: 3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--a700); }
+.info-line__axis { margin-top: 8px; }
+@media (max-width: 720px) {
+  .info-hbars li { grid-template-columns: minmax(0, 1fr) 4em 6.5em; }
+  .info-hbars__track { display: none; }
+  .info-cols__val { display: none; }
 }
-.figure-card__label { margin: 0; font-size: 13px; font-weight: 600; color: var(--tx2); }
-.figure-card__num { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; overflow-wrap: anywhere; }
-.figure-card__num a { color: var(--tx); text-decoration: none; }
-.figure-card__num a:hover { text-decoration: underline; }
-.figure-card__line { margin: 0; font-size: 13px; color: var(--tx3); overflow-wrap: anywhere; }
-/* 계약 갱신 카드의 "지난 갱신 n건"(13-193 ④) — 위험색. 글이 뜻을 말한다 */
-.figure-card__danger { color: var(--red); font-weight: 600; }
+/* 갱신 일정 카드의 "지난 갱신 n건"(13-193 ④) — 위험색. 글이 뜻을 말한다 */
+.info-renew__past { color: var(--red); font-weight: 600; }
 
 /* 곧 만료 · 최근 변경(screens.md "대시보드", 시안 Main.png, 단계 U-7b) — 오늘 할 일과 비용 카드 사이에 두 칸 */
 .dash__soon { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 16px; margin: 0 0 20px; }
@@ -939,7 +986,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 @container soon (width < 26rem) {
   .soon-card__table th, .soon-card__table td { padding-inline: 6px; }
   .soon-card__table th:first-child { width: 72px; }
-  .soon-card__table th:nth-child(3) { width: 80px; }
+  /* 날짜는 본문 글꼴 14px(13-218) — "2026/12/10" 이 잘리지 않는 폭 */
+  .soon-card__table th:nth-child(3) { width: 90px; }
   .soon-card__table th:last-child { width: 64px; }
 }
 .recent-list { list-style: none; margin: 0; padding: 0; }

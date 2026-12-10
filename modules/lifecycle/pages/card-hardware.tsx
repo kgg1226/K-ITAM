@@ -43,6 +43,12 @@ export default async function CardHardware({ ctx, locale }: PanelProps) {
         <p className="info-card__empty">{d.total === 0 ? ko.dashEmpty : ko.cardHardwareNone}</p>
       ) : (
         <div className="hw-donut">
+          {/* 5대 미만이면 도넛 대신 숫자만(시안 InfographicEmpty) — 조각 하나뿐인 고리는 읽을 것이 없다 */}
+          {held < 5 ? (
+            <Link href={list} className="hw-donut__solo" aria-label={`${ko.cardHardware} ${ko.cardHardwareValue(held)}`}>
+              <b className="hw-donut__num">{held}</b> <small className="hw-donut__unit">{ko.cardHardwareUnit}</small>
+            </Link>
+          ) : (
           <Link
             href={list}
             className="hw-donut__ring"
@@ -54,6 +60,7 @@ export default async function CardHardware({ ctx, locale }: PanelProps) {
               <small className="hw-donut__unit">{ko.cardHardwareUnit}</small>
             </span>
           </Link>
+          )}
           <ul className="hw-donut__legend">
             {HELD.map((s) => (
               <li key={s}>

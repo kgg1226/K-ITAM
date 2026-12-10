@@ -59,3 +59,12 @@ export function raiseWriteOf(ctx: Ctx, managerId: string | null): 'any' | 'noAut
   if (canManageAccountOf(ctx, { managerId }) && canSeeSoftwareAmount(ctx, managerId)) return 'noAuto'
   return null
 }
+
+/**
+ * 대시보드 인포그래픽 카드 가운데 cost 가 그리는 것(03-decisions 13-226, 리뷰 R-126) — 예전 카드 줄과 재무 상세의 판정을 그대로 옮긴다.
+ * 월간 비용은 예전 월 환산 카드처럼 `cost.dashSoftware` 만, 시트 사용 · 내년 예상 · 갱신 일정은 재무 상세처럼 `cost` 조회까지.
+ */
+export function dashInfoCardsOf(ctx: Ctx): ('month' | 'seats' | 'forecast' | 'renew')[] {
+  if (!canSeeField(ctx, fields.dashSoftware)) return []
+  return canSeeCost(ctx) ? ['month', 'seats', 'forecast', 'renew'] : ['month']
+}
