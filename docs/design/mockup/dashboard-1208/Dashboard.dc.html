@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>대시보드 — 읽기 쉽게</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Gothic+Coding:wght@400;700&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF;color:#242424;font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Malgun Gothic','Apple SD Gothic Neo',sans-serif;font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums;word-break:keep-all}
+a{color:#0E5C55;text-decoration:none}a:hover{color:#0A3F3A;text-decoration:underline}
+h1,h2,h3,p{margin:0}
+table{border-collapse:collapse;width:100%}
+.m td,.m th{padding:7px 4px;text-align:right;font-size:12px;font-weight:400;color:#717073;border-top:1px solid #E7E6EC;white-space:nowrap}
+.m th:first-child{text-align:left;font-size:13px;color:#6A6A6A}
+.m .c td{border-top:0;padding:0 8px;vertical-align:bottom;text-align:center}
+.t th,.t td{padding:14px 10px;text-align:left;vertical-align:top;font-weight:400;border-bottom:1px solid #E7E6EC}
+.t thead th{padding:8px 10px;font-size:12px;font-weight:600;color:#717073;border-bottom-color:#9693A1}
+</style>
+</helmet>
+<div style="max-width: 1280px; margin: 0 auto; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="font-size: 22px; font-weight: 650; line-height: 1.3">대시보드</h1>
+<p style="color: #6A6A6A">오늘 처리할 업무를 우선 표시합니다. 각 숫자를 선택하면 해당 목록으로 이동합니다.</p>
+</header>
+
+<section aria-label="오늘 할 일" style="display: flex; flex-wrap: wrap; border: 1px solid #E7E6EC; border-radius: 10px">
+<div style="flex: 1 1 240px; box-sizing: border-box; display: flex; align-items: center; gap: 16px; padding: 16px 20px">
+<span style="min-width: 28px; font-size: 28px; font-weight: 700; line-height: 1; color: #717073">0</span>
+<div><h2 style="font-size: 14px; font-weight: 600">분실 자산</h2><p style="font-size: 13px; color: #6A6A6A">조사 시작 전 0 · <a href="#">목록 보기 →</a></p></div>
+</div>
+<div style="flex: 1 1 240px; box-sizing: border-box; display: flex; align-items: center; gap: 16px; padding: 16px 20px; border-left: 1px solid #E7E6EC">
+<span style="min-width: 28px; font-size: 28px; font-weight: 700; line-height: 1; color: #717073">0</span>
+<div><h2 style="font-size: 14px; font-weight: 600">초기화 필요</h2><p style="font-size: 13px; color: #6A6A6A">반납 뒤 2일 넘음 0 · <a href="#">목록 보기 →</a></p></div>
+</div>
+<div style="flex: 1 1 240px; box-sizing: border-box; display: flex; align-items: center; gap: 16px; padding: 16px 20px; border-left: 1px solid #E7E6EC">
+<span style="min-width: 28px; font-size: 28px; font-weight: 700; line-height: 1; color: #717073">0</span>
+<div><h2 style="font-size: 14px; font-weight: 600">30일 안에 만료</h2><p style="font-size: 13px; color: #6A6A6A">계약 0 · 무상 수리 0 · <a href="#">목록 보기 →</a></p></div>
+</div>
+<div style="flex: 1 1 240px; box-sizing: border-box; display: flex; align-items: center; gap: 16px; padding: 16px 20px; border-left: 1px solid #E7E6EC">
+<span style="min-width: 28px; font-size: 28px; font-weight: 700; line-height: 1; color: #717073">0</span>
+<div><h2 style="font-size: 14px; font-weight: 600">실사 미확인</h2><p style="font-size: 13px; color: #6A6A6A">유예 중인 자산 없음 · <a href="#">목록 보기 →</a></p></div>
+</div>
+</section>
+
+<section aria-label="주요 수치" style="display: flex; flex-wrap: wrap; gap: 12px">
+<div style="flex: 1 1 240px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 16px 20px; border: 1px solid #E7E6EC; border-radius: 10px">
+<h2 style="font-size: 13px; font-weight: 600; color: #6A6A6A">하드웨어 자산</h2>
+<p style="font-size: 28px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em">1<span style="margin-left: 2px; font-size: 14px; font-weight: 600; letter-spacing: 0; color: #6A6A6A">대</span></p>
+<p style="font-size: 13px; color: #6A6A6A">노트북 1</p>
+</div>
+<div style="flex: 1 1 240px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 16px 20px; border: 1px solid #E7E6EC; border-radius: 10px">
+<h2 style="font-size: 13px; font-weight: 600; color: #6A6A6A">소프트웨어 월간 비용</h2>
+<p style="font-size: 28px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em">₩15,180,000</p>
+<p style="font-size: 13px; color: #6A6A6A">2026/12 기준</p>
+</div>
+<div style="flex: 1 1 240px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 16px 20px; border: 1px solid #E7E6EC; border-radius: 10px">
+<h2 style="font-size: 13px; font-weight: 600; color: #6A6A6A">소프트웨어 연 비용</h2>
+<p style="font-size: 28px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em">₩182,160,000</p>
+<p style="font-size: 13px; color: #6A6A6A">2026/12/01~2027/11/30 · 계약 0건</p>
+</div>
+<div style="flex: 1 1 240px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 16px 20px; border: 1px solid #E7E6EC; border-radius: 10px">
+<h2 style="font-size: 13px; font-weight: 600; color: #6A6A6A">90일 안 계약 갱신</h2>
+<p style="font-size: 28px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; color: #717073">0<span style="margin-left: 2px; font-size: 14px; font-weight: 600; letter-spacing: 0; color: #6A6A6A">건</span></p>
+<p style="font-size: 13px; color: #6A6A6A">갱신할 계약 없음</p>
+</div>
+</section>
+
+<section style="display: flex; flex-wrap: wrap; gap: 12px">
+<div style="flex: 1 1 320px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 20px 24px; border: 1px solid #E7E6EC; border-radius: 10px">
+<h2 style="font-size: 16px; font-weight: 650">곧 만료</h2>
+<p style="color: #6A6A6A">30일 안에 끝나는 무상 수리 · 계약이 없습니다.</p>
+</div>
+<div style="flex: 2 1 480px; box-sizing: border-box; padding: 20px 24px 10px; border: 1px solid #E7E6EC; border-radius: 10px">
+<h2 style="font-size: 16px; font-weight: 650">최근 변경</h2>
+<ul style="list-style: none; margin: 8px 0 0; padding: 0">
+<li style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #E7E6EC">
+<span style="flex: none; min-width: 28px; padding: 0 8px; border: 1px solid #F1F3F2; border-radius: 999px; background: #F1F3F2; color: #6A6A6A; font-size: 12px; line-height: 22px; text-align: center">반납</span>
+<span style="flex: 1; min-width: 0"><span style="font-family: 'Nanum Gothic Coding', ui-monospace, Menlo, Consolas, monospace; font-size: 13px">GEN-2026-0001</span> · 예시 사용자</span>
+<span style="font-size: 13px; color: #6A6A6A; white-space: nowrap">7일 전</span>
+</li>
+<li style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #E7E6EC">
+<span style="flex: none; min-width: 28px; padding: 0 8px; border: 1px solid #A9CDB7; border-radius: 999px; background: #EDF6F0; color: #2F7D4F; font-size: 12px; line-height: 22px; text-align: center">할당</span>
+<span style="flex: 1; min-width: 0"><span style="font-family: 'Nanum Gothic Coding', ui-monospace, Menlo, Consolas, monospace; font-size: 13px">GEN-2026-0001</span> → 예시 사용자</span>
+<span style="font-size: 13px; color: #6A6A6A; white-space: nowrap">7일 전</span>
+</li>
+<li style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #E7E6EC">
+<span style="flex: none; min-width: 28px; padding: 0 8px; border: 1px solid #A9CDB7; border-radius: 999px; background: #EDF6F0; color: #2F7D4F; font-size: 12px; line-height: 22px; text-align: center">할당</span>
+<span style="flex: 1; min-width: 0">디자인 도구 · 2명</span>
+<span style="font-size: 13px; color: #6A6A6A; white-space: nowrap">2026/11/18</span>
+</li>
+<li style="display: flex; align-items: center; gap: 12px; padding: 10px 0">
+<span style="flex: none; min-width: 28px; padding: 0 8px; border: 1px solid #A9CDB7; border-radius: 999px; background: #EDF6F0; color: #2F7D4F; font-size: 12px; line-height: 22px; text-align: center">할당</span>
+<span style="flex: 1; min-width: 0">문서 편집 도구 → 예시 사용자</span>
+<span style="font-size: 13px; color: #6A6A6A; white-space: nowrap">2026/11/18</span>
+</li>
+</ul>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid #E7E6EC; border-radius: 10px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px">
+<h2 style="font-size: 16px; font-weight: 650">재무 개요</h2>
+<p style="font-size: 13px; color: #6A6A6A">항목을 누르면 상세 페이지로 이동합니다</p>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px">
+<h3 style="font-size: 14px; font-weight: 650">전체 월간 비용 추이</h3>
+<p>2026/12 <b style="font-weight: 700">₩15,180,000</b></p>
+<p style="font-size: 13px; color: #6A6A6A">전월 대비 —</p>
+<p style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: #6A6A6A">
+<span><span aria-hidden="true" style="display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: #2F6FB0"></span>월 결제</span>
+<span><span aria-hidden="true" style="display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: #E08A2E"></span>연 결제 월분</span>
+<span><span aria-hidden="true" style="display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: #2E9C8F"></span>하드웨어 감가상각</span>
+</p>
+</div>
+
+<div style="overflow-x: auto">
+<table class="m" style="min-width: 1092px; table-layout: fixed">
+<colgroup><col style="width: 132px"><col><col><col><col><col><col><col><col><col><col><col><col></colgroup>
+<tbody>
+<tr class="c" aria-hidden="true" style="height: 148px">
+<td></td>
+<td>₩0<div style="height: 2px; margin-top: 4px; background: #E7E6EC"></div></td>
+<td>₩0<div style="height: 2px; margin-top: 4px; background: #E7E6EC"></div></td>
+<td>₩0<div style="height: 2px; margin-top: 4px; background: #E7E6EC"></div></td>
+<td>₩0<div style="height: 2px; margin-top: 4px; background: #E7E6EC"></div></td>
+<td>₩0<div style="height: 2px; margin-top: 4px; background: #E7E6EC"></div></td>
+<td>₩0<div style="height: 2px; margin-top: 4px; background: #E7E6EC"></div></td>
+<td>₩0<div style="height: 2px; margin-top: 4px; background: #E7E6EC"></div></td>
+<td>₩0<div style="height: 2px; margin-top: 4px; background: #E7E6EC"></div></td>
+<td>₩0<div style="height: 2px; margin-top: 4px; background: #E7E6EC"></div></td>
+<td>₩0<div style="height: 2px; margin-top: 4px; background: #E7E6EC"></div></td>
+<td>₩0<div style="height: 2px; margin-top: 4px; background: #E7E6EC"></div></td>
+<td style="padding: 0 4px; color: #242424; font-weight: 700">₩15,180,000<div style="height: 112px; margin: 4px 4px 0; border-radius: 4px 4px 0 0; background: #E08A2E"></div></td>
+</tr>
+<tr>
+<th scope="col"></th>
+<th scope="col">2026/01</th><th scope="col">2026/02</th><th scope="col">2026/03</th><th scope="col">2026/04</th><th scope="col">2026/05</th><th scope="col">2026/06</th><th scope="col">2026/07</th><th scope="col">2026/08</th><th scope="col">2026/09</th><th scope="col">2026/10</th><th scope="col">2026/11</th><th scope="col" style="color: #242424; font-weight: 700">2026/12</th>
+</tr>
+<tr>
+<th scope="row"><span aria-hidden="true" style="display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: #2F6FB0"></span>월 결제</th>
+<td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td>
+</tr>
+<tr>
+<th scope="row"><span aria-hidden="true" style="display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: #E08A2E"></span>연 결제 월분</th>
+<td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td style="color: #242424; font-weight: 600">₩15,180,000</td>
+</tr>
+<tr>
+<th scope="row"><span aria-hidden="true" style="display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: #2E9C8F"></span>하드웨어 감가상각</th>
+<td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td><td>₩0</td>
+</tr>
+<tr>
+<th scope="row" style="color: #242424; font-weight: 700; border-top-color: #9693A1">합계</th>
+<td style="border-top-color: #9693A1">₩0</td><td style="border-top-color: #9693A1">₩0</td><td style="border-top-color: #9693A1">₩0</td><td style="border-top-color: #9693A1">₩0</td><td style="border-top-color: #9693A1">₩0</td><td style="border-top-color: #9693A1">₩0</td><td style="border-top-color: #9693A1">₩0</td><td style="border-top-color: #9693A1">₩0</td><td style="border-top-color: #9693A1">₩0</td><td style="border-top-color: #9693A1">₩0</td><td style="border-top-color: #9693A1">₩0</td><td style="border-top-color: #9693A1; color: #242424; font-weight: 700">₩15,180,000</td>
+</tr>
+<tr>
+<th scope="row">전월 대비</th>
+<td>기준</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px">
+<h3 style="font-size: 14px; font-weight: 650">2026/12 구성</h3>
+<div role="img" aria-label="소프트웨어 100%, 하드웨어 감가상각 0%" style="flex: 1 1 280px; height: 8px; border-radius: 4px; background: #C9DCDA; overflow: hidden"><div style="width: 100%; height: 100%; background: #2F6FB0"></div></div>
+<p style="display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px">
+<span><span aria-hidden="true" style="display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: #2F6FB0"></span>소프트웨어 <b style="font-weight: 600">₩15,180,000</b> · 100%</span>
+<span style="color: #6A6A6A"><span aria-hidden="true" style="display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: #2E9C8F"></span>하드웨어 감가상각 ₩0 · 0%</span>
+</p>
+</div>
+<p style="font-size: 13px; color: #6A6A6A">전체 월간 비용은 소프트웨어 월간 비용과 하드웨어 감가상각(정액법)을 합한 금액입니다. 표의 전월 대비 행은 전월 대비 증감률입니다.</p>
+
+<div style="overflow-x: auto">
+<table class="t" style="min-width: 880px; table-layout: fixed">
+<colgroup><col style="width: 30%"><col style="width: 16%"><col></colgroup>
+<thead><tr><th scope="col">항목</th><th scope="col" style="text-align: right">금액</th><th scope="col">구성 · 비교</th></tr></thead>
+<tbody>
+<tr>
+<th scope="row"><a href="#" style="font-size: 14px; font-weight: 600">소프트웨어 라이선스 갱신 예정 금액 →</a><span style="display: block; margin-top: 2px; font-size: 13px; color: #6A6A6A">앞으로 12개월 · 1건</span></th>
+<td style="text-align: right; font-size: 16px; font-weight: 700; white-space: nowrap">₩10,868,000</td>
+<td>
+<div role="img" aria-label="예시 벤더 100%" style="height: 8px; margin-top: 8px; border-radius: 4px; background: #2F6FB0"></div>
+<p style="margin-top: 8px; font-size: 13px"><span aria-hidden="true" style="display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: #2F6FB0"></span>예시 벤더 <b style="font-weight: 600">₩10,868,000</b></p>
+<p style="font-size: 13px; color: #6A6A6A">다음 갱신 2027/12/01 · 예시 벤더 ₩10,868,000</p>
+</td>
+</tr>
+<tr>
+<th scope="row"><a href="#" style="font-size: 14px; font-weight: 600">소프트웨어 미사용 좌석 비용 →</a><span style="display: block; margin-top: 2px; font-size: 13px; color: #6A6A6A">누계 · 플랜 4개</span></th>
+<td style="text-align: right; font-size: 16px; font-weight: 700; white-space: nowrap">₩12,990,000</td>
+<td>
+<div role="img" aria-label="사용 3석, 미사용 38석" style="display: flex; gap: 2px; height: 8px; margin-top: 8px"><div style="flex: 3; border-radius: 4px 0 0 4px; background: #0E5C55"></div><div style="flex: 38; border-radius: 0 4px 4px 0; background: #9D640C"></div></div>
+<p style="display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13px">
+<span><span aria-hidden="true" style="display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: #0E5C55"></span>사용 <b style="font-weight: 600">3석</b></span>
+<span><span aria-hidden="true" style="display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: #9D640C"></span>미사용 <b style="font-weight: 600">38석</b></span>
+</p>
+<div style="display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 10px; font-size: 13px">
+<b style="flex: 0 0 190px; font-weight: 600; color: #9D640C">축소 권고(월 결제)</b>
+<span style="flex: 1 1 280px">화면 설계 도구 · 전체 25석 · 매월 환율 없음<br>화면 설계 도구 · 개발 2석 · 매월 환율 없음</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 8px; font-size: 13px">
+<b style="flex: 0 0 190px; font-weight: 600; color: #375281">다음 갱신 시 축소 권고(연 결제)</b>
+<span style="flex: 1 1 280px">예시 벤더 · 디자인 도구 9석 · 2027/12/01 갱신 · 연 ₩145,800,000<br>예시 벤더 · 문서 편집 도구 2석 · 2027/12/01 갱신 · 연 ₩10,080,000</span>
+</div>
+</td>
+</tr>
+<tr>
+<th scope="row"><a href="#" style="font-size: 14px; font-weight: 600">하드웨어 자산 감가액 · 잔존가 →</a><span style="display: block; margin-top: 2px; font-size: 13px; color: #6A6A6A">0대 · 취득가 ₩0 · 정액법</span></th>
+<td style="text-align: right; white-space: nowrap"><span style="display: block; font-size: 13px; color: #6A6A6A">감가액(누계) ₩0</span><span style="font-size: 13px; color: #6A6A6A">잔존가 </span><b style="font-size: 16px; font-weight: 700">₩0</b></td>
+<td style="font-size: 13px">
+<p>취득가 · 취득일 · 내용연수가 모두 있는 하드웨어 자산이 없습니다.</p>
+<p style="color: #6A6A6A">교체 예상가 올해 ₩0 · 내년 ₩0 (예상)</p>
+<p style="color: #6A6A6A">계산 제외 1대</p>
+</td>
+</tr>
+<tr>
+<th scope="row" style="border-bottom: 0"><a href="#" style="font-size: 14px; font-weight: 600">내년 소프트웨어 라이선스 예상 비용 →</a><span style="display: block; margin-top: 2px; font-size: 13px; color: #6A6A6A">올해 대비 0% · 예상</span></th>
+<td style="border-bottom: 0; text-align: right; font-size: 16px; font-weight: 700; white-space: nowrap">₩182,160,000</td>
+<td style="border-bottom: 0; font-size: 13px">
+<div style="display: flex; align-items: center; gap: 12px; margin-top: 2px"><span style="flex: 0 0 64px; color: #6A6A6A">올해</span><div aria-hidden="true" style="flex: 1; height: 8px; border-radius: 4px; background: #717073"></div><b style="font-weight: 600">₩182,160,000</b></div>
+<div style="display: flex; align-items: center; gap: 12px; margin-top: 8px"><span style="flex: 0 0 64px; color: #6A6A6A">내년 예상</span><div aria-hidden="true" style="flex: 1; height: 8px; border-radius: 4px; background: #9D640C"></div><b style="font-weight: 600">₩182,160,000</b></div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section style="padding: 24px 24px 12px; border: 1px solid #E7E6EC; border-radius: 10px">
+<h2 style="font-size: 16px; font-weight: 650">이번 달에 셀 비용</h2>
+<div style="overflow-x: auto; margin-top: 8px">
+<table class="t" style="min-width: 720px; font-size: 13px">
+<thead><tr><th scope="col">소프트웨어</th><th scope="col">계약 기간</th><th scope="col" style="text-align: right">계약 금액</th><th scope="col" style="text-align: right">개월 수</th><th scope="col" style="text-align: right">이달 분</th></tr></thead>
+<tbody>
+<tr><th scope="row">예시 벤더 · 디자인 도구</th><td>단가 기준</td><td style="text-align: right">좌석 10석 × ₩1,350,000</td><td style="text-align: right; color: #717073">—</td><td style="text-align: right; font-weight: 600">₩13,500,000</td></tr>
+<tr><th scope="row">예시 벤더 · 문서 편집 도구</th><td>단가 기준</td><td style="text-align: right">좌석 4석 × ₩420,000</td><td style="text-align: right; color: #717073">—</td><td style="text-align: right; font-weight: 600">₩1,680,000</td></tr>
+<tr><th scope="row" style="border-bottom: 0; font-weight: 700">합계</th><td style="border-bottom: 0"></td><td style="border-bottom: 0"></td><td style="border-bottom: 0"></td><td style="border-bottom: 0; text-align: right; font-weight: 700">₩15,180,000</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1960}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
