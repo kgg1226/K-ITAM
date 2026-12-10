@@ -976,7 +976,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .soon-card__table th:nth-child(3) { width: 104px; }
 .soon-card__table th:last-child { width: 84px; text-align: right; }
 .soon-card__table td {
-  padding: 10px; border-bottom: 1px solid var(--bd); font-size: 13px;
+  padding: 10px; border-bottom: 1px solid var(--bd); font-size: 14px; /* 표 본문 14px(13-231 · R-134, 디자인 2026-12-10 "곧 만료도 데이터 표") */
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .soon-card__table a { color: var(--tx); }
@@ -993,17 +993,18 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .soon-card__days.is-past { color: var(--red); }
 .soon-card__days.is-near { color: var(--amber); }
 /* 좁은 카드(390px 화면 등) — 고정 칸과 여백을 줄여 대상 칸에 이름이 들어갈 폭을 남긴다(리뷰 R-63 라) */
-/* 칸 나누기(리뷰 R-131, 390px 카드 표 폭 316px 기준) — 여백 4px, 종류 72(꼬리표 넉 자 63) · 날짜 82("2026/12/30" 73) · 남은 날 76.
-   남은 날은 오른쪽 맞춤이라 왼쪽 여백을 0 으로 두어 글 폭 72px — "1200일 지남"(70)까지 한 줄이다. 남는 폭(약 86px)이 대상 칸이라
-   네 칸 중 가장 넓다. 예전 64px 에서는 "20일 남음"(54)이 두 줄로 접혔다. 다섯 자리(27년 넘게 지남)만 자르지 않고 접는다 */
+/* 칸 나누기(리뷰 R-131 · R-134, 390px 카드 표 폭 316px 기준, 본문 14px) — 여백 2px, 종류 68(꼬리표 넉 자 63) · 날짜 84
+   ("2026/12/30" 79) · 남은 날 76(오른쪽 맞춤이라 왼쪽 여백 0, 글 폭 74 — "365일 지남"(67)까지 한 줄). 남는 폭(약 88px)이 대상 칸이라
+   네 칸 중 가장 넓다. 네 자리(2.7년 넘게 지남) 이상만 자르지 않고 접는다 */
 @container soon (width < 26rem) {
-  .soon-card__table th, .soon-card__table td { padding-inline: 4px; }
-  .soon-card__table th:first-child { width: 72px; }
-  /* 날짜는 본문 글꼴 14px(13-218) — "2026/12/10" 이 잘리지 않는 폭 */
-  .soon-card__table th:nth-child(3) { width: 82px; }
+  .soon-card__table th, .soon-card__table td { padding-inline: 2px; }
+  .soon-card__table th:first-child { width: 68px; }
+  /* 날짜는 표 본문 14px(13-231) — "2026/12/10" 이 잘리지 않는 폭 */
+  .soon-card__table th:nth-child(3) { width: 84px; }
   .soon-card__table th:last-child { width: 76px; padding-left: 0; }
   .soon-card__table td.soon-card__days { padding-left: 0; }
 }
+
 .recent-list { list-style: none; margin: 0; padding: 0; }
 .recent-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--bd); font-size: 14px; }
 .recent-list li:last-child { border-bottom: 0; }
@@ -1040,7 +1041,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .month-share { margin: 20px 0 0; padding: 16px 0 0; border-top: 1px solid var(--bd); }
 .month-share__title { margin: 0 0 10px; font-size: 16px; font-weight: 650; color: var(--tx); }
 .month-share__scroll { overflow-x: auto; }
-.month-share__table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.month-share__table { width: 100%; border-collapse: collapse; font-size: 14px; } /* 데이터 표 본문 14px(03-decisions 13-231, 리뷰 R-134) — 머리글 12px 은 아래 thead th */
 /* 플랜 단가 줄 · 단가 플랜에 덮인 계약(13-124, 리뷰 R-38) — 덮인 계약의 이달 분은 "—" 와 비고 "단가로 셈" */
 .month-share__none { color: var(--tx3); }
 .month-share__none small { font-size: 12px; }
