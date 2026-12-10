@@ -11,6 +11,7 @@ import { getAssetNoPreview, listClassTree } from '../service'
 import { ko } from '../locales/ko'
 import { ClassAdd, ClassEdit } from './class-editor'
 import { flattenClasses } from './class-rows'
+import { classHintKeys } from '../rules'
 import { classHref } from '@/core/ui/links'
 import { TreeList, type TreeNode } from '@/core/ui/tree-list'
 
@@ -34,6 +35,7 @@ export default async function ClassTreePage(props: {
   const adding = canManage && q.new === '1'
   const picked = adding ? null : (rows.find((r) => r.node.id === q.class) ?? null)
   const base = classHref(locale)
+  const hints = classHintKeys(canManage, tree.length > 0)
 
   return (
     <section className="classification">
@@ -49,7 +51,8 @@ export default async function ClassTreePage(props: {
           {tree.length === 0 ? (
             <>
               <h2 id="class-tree-title" className="tree__title">{ko.classTreeTitle}</h2>
-              <p className="classification__empty">{ko.classEmpty}</p>
+              {/* 수정 권한이 없으면 "분류 추가" 를 쓰라는 말 없이 한 줄(13-230) — 판정은 위의 서버 값 `canManage` */}
+              <p className="classification__empty">{ko[hints.empty]}</p>
             </>
           ) : (
             <>
@@ -77,9 +80,10 @@ export default async function ClassTreePage(props: {
               {/* 이 분류의 자산 — 최근 10건 + 자산 목록에서 보기(lifecycle 조각, 03-decisions 13-45) */}
               <Panels ctx={ctx} place="class.detail" locale={locale} subjectId={picked.node.id} />
             </>
-          ) : (
-            <p className="split-pane__empty">{ko.classPickHint}</p>
-          )}
+          ) : hints.side ? (
+            // 수정 권한이 없는 사람은 보기만 말하고, 분류가 없으면 오른쪽 안내를 그리지 않는다(13-230)
+            <p className="split-pane__empty">{ko[hints.side]}</p>
+          ) : null}
         </aside>
       </div>
     </section>
