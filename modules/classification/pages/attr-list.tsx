@@ -136,13 +136,16 @@ export default async function AttrListPage(props: {
         title={ko.attrTitle} desc={ko.attrHelp}
         primary={canAdd ? <Link className="btn btn--primary" href={attrDefsHref(locale, { classId, new: '1' })} scroll={false}>{ko.attrAdd}</Link> : undefined}
       >
-        {/* 닫아 둔 안내는 머리의 "사용 안내" 단추로 다시 연다. 일반 설정의 "모두 다시 보기" 가 목록을 비운다(rulebook 04-ui). */}
-        <ScreenGuide
-          guideKey="attributes"
-          title={ko.attrGuideTitle}
-          steps={[...ko.attrGuideSteps]}
-          dismissed={dismissed.includes('attributes')}
-        />
+        {/* 닫아 둔 안내는 머리의 "사용 안내" 단추로 다시 연다. 일반 설정의 "모두 다시 보기" 가 목록을 비운다(rulebook 04-ui).
+            안내는 속성을 추가하는 순서라 수정 권한(`canManage`)이 있을 때만 그린다(R-137, 13-230 과 같은 원칙) */}
+        {canManage && (
+          <ScreenGuide
+            guideKey="attributes"
+            title={ko.attrGuideTitle}
+            steps={[...ko.attrGuideSteps]}
+            dismissed={dismissed.includes('attributes')}
+          />
+        )}
       </PageHead>
 
       {adding && classId && (
@@ -168,9 +171,8 @@ export default async function AttrListPage(props: {
 
       {gone && <p className="attr-def__error" role="alert">{ko.attrClassGone}</p>}
 
-      {!picked ? (
-        !gone && <p className="attr-def__empty">{ko.attrPickClass}</p>
-      ) : editing ? (
+      {/* 분류를 고르기 전에는 고르기 칸의 빈 선택지가 같은 말을 하므로 문단을 두지 않는다(R-138, 04-ui "적게 적는다") */}
+      {!picked ? null : editing ? (
         // 왼쪽 표 · 오른쪽 수정 칸(분류 관리와 같은 배치, 03-decisions S-4). 좁으면 칸이 표 아래로 내려간다
         <div className="split-pane">
           <div className="split-pane__main">
