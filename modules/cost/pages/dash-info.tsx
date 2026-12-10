@@ -83,6 +83,8 @@ function MonthCard({ f, trend, href }: { f: SoftwareFiguresDto; trend: FinanceOv
       )}
       {trend && (points.length < 2 ? (
         <p className="info-card__empty">{t.trendOne}</p>
+      ) : max === 0 ? (
+        <p className="info-card__empty info-card__empty--chart">{t.trendNone}</p>
       ) : (
         <div className="info-month__trend">
           <p className="info-card__note">{t.trendNote}</p>
@@ -191,7 +193,10 @@ function ForecastCard({ x, href }: { x: ForecastFinanceDto; href: string }) {
           {won(x.nextYearKrw)} {x.pct !== undefined && x.pct !== null && <span className="info-forecast__pct">{changeText(x.pct)}</span>}
         </p>
       )}
-      {x.thisYearKrw !== undefined && x.nextYearKrw !== undefined && (
+      {x.thisYearKrw !== undefined && x.nextYearKrw !== undefined && nextYear === 0 && (
+        <p className="info-card__empty info-card__empty--chart info-card__empty--short">{t.forecastNone}</p>
+      )}
+      {x.thisYearKrw !== undefined && x.nextYearKrw !== undefined && nextYear > 0 && (
         <div className="info-forecast__bars" role="img" aria-label={t.forecastLabel(x.year - 1, won(x.thisYearKrw), x.year, won(x.nextYearKrw))}>
           <p className="info-forecast__row"><span>{t.forecastYearName(x.year - 1)}</span><b className="tnum">{won(x.thisYearKrw)}</b></p>
           <span className="info-forecast__bar info-bar__seg--2" style={{ width: `${(thisYear / widest) * 100}%` }} />

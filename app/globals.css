@@ -862,6 +862,9 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .info-card__note, .info-card__foot { margin: 0; font-size: 12px; color: var(--tx3); }
 .info-card__foot { padding-top: 12px; border-top: 1px solid var(--bd); overflow-wrap: anywhere; }
 .info-card__empty { margin: 0; font-size: 14px; color: var(--tx3); }
+/* 그래프 자리를 지키는 안내 줄 — 값이 모두 ₩0 일 때(디자인 결정 2026/12/10). 막대 영역과 같은 높이에 세로 가운데 */
+.info-card__empty--chart { display: flex; align-items: center; min-height: 172px; font-size: 13px; color: var(--tx2); }
+.info-card__empty--short { min-height: 96px; }
 /* 하드웨어 자산 — 상태별 도넛(가운데 보유 대수 28px, 디자인 회신 리뷰 172). 하나만 남으면 도넛 · 범례가 가로로 */
 .hw-donut { display: flex; flex-direction: column; align-items: center; gap: 20px; }
 .hw-donut__ring { width: 168px; height: 168px; border-radius: 50%; display: grid; place-items: center; flex: none; }
