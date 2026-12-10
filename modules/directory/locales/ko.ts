@@ -55,6 +55,7 @@ export const ko = {
   orgDupeNotice: (n: number) => `같은 상위 아래 이름이 겹치는 조직 ${n}개 — 이름을 바꿔 가르십시오`,
   orgSideLabel: '조직 상세',
   orgPickHint: '조직도에서 조직을 고르면 여기서 구성원을 보고 이름 · 상위 조직을 고칩니다.',
+  orgPickHintView: '조직을 선택하면 상세가 표시됩니다.', // 수정 권한이 없는 사람(R-135, 13-230 과 같은 원칙)
   orgNewTitle: '새 조직',
   orgEditTitle: '조직 수정',
   orgMore: '조직 더 보기',
