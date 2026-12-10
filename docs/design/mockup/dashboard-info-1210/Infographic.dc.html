@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>대시보드 인포그래픽형 시안</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Pretendard Variable';font-weight:45 920;font-style:normal;font-display:swap;src:url(/_blob/88856d7d36a2d3a5731af069d19c7c4e) format('woff2-variations')}
+body{margin:0;background:#FFFFFF;color:#242424;font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Malgun Gothic','Apple SD Gothic Neo',sans-serif;font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums;word-break:keep-all}
+a{color:#0E5C55;text-decoration:none}a:hover{color:#0A3F3A;text-decoration:underline}
+h1,h2,h3,p{margin:0}
+</style>
+</helmet>
+<div style="max-width: 1280px; margin: 0 auto; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+<div style="display: flex; flex-direction: column; gap: 4px"><h1 style="font-size: 22px; font-weight: 650; line-height: 1.3">대시보드</h1>
+<p style="color: #6A6A6A">숫자와 그림으로 지금 상태를 한눈에 보여 줍니다. 각 항목을 선택하면 해당 목록으로 이동합니다.</p></div>
+<p style="font-size: 12px; color: #717073">2026/12/10 기준 · 예시 데이터</p>
+</header>
+
+<section aria-label="오늘 할 일" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+<a href="#" style="box-sizing: border-box; display: flex; align-items: center; gap: 16px; padding: 16px 20px; border: 1px solid #E7E6EC; border-radius: 10px; color: #242424; text-decoration: none"><span style="flex: none; width: 56px; height: 56px; border-radius: 50%; background: #FBEDEB; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; color: #B5392B">1</span><span style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-size: 14px; font-weight: 600">분실 자산</span><span style="font-size: 12px; color: #717073">조사 시작 전 1</span></span></a>
+<a href="#" style="box-sizing: border-box; display: flex; align-items: center; gap: 16px; padding: 16px 20px; border: 1px solid #E7E6EC; border-radius: 10px; color: #242424; text-decoration: none"><span style="flex: none; width: 56px; height: 56px; border-radius: 50%; background: #FDF4E6; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; color: #9D640C">2</span><span style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-size: 14px; font-weight: 600">초기화 필요</span><span style="font-size: 12px; color: #717073">반납 뒤 2일 넘음 2</span></span></a>
+<a href="#" style="box-sizing: border-box; display: flex; align-items: center; gap: 16px; padding: 16px 20px; border: 1px solid #E7E6EC; border-radius: 10px; color: #242424; text-decoration: none"><span style="flex: none; width: 56px; height: 56px; border-radius: 50%; background: #FDF4E6; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; color: #9D640C">3</span><span style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-size: 14px; font-weight: 600">30일 안에 만료</span><span style="font-size: 12px; color: #717073">계약 1 · 무상 수리 2</span></span></a>
+<a href="#" style="box-sizing: border-box; display: flex; align-items: center; gap: 16px; padding: 16px 20px; border: 1px solid #E7E6EC; border-radius: 10px; color: #242424; text-decoration: none"><span style="flex: none; width: 56px; height: 56px; border-radius: 50%; background: #F1F3F2; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; color: #717073">0</span><span style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-size: 14px; font-weight: 600">실사 미확인</span><span style="font-size: 12px; color: #717073">유예 중인 자산 없음</span></span></a>
+</section>
+<div style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px">
+<section aria-label="월간 비용" style="box-sizing: border-box; border: 1px solid #E7E6EC; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; min-width: 0">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap"><h2 style="font-size: 16px; font-weight: 650">월간 비용</h2><p style="font-size: 12px; color: #717073">소프트웨어 + 하드웨어 감가상각</p></div>
+<div style="display: flex; align-items: flex-end; gap: 24px; flex-wrap: wrap"><p style="font-size: 28px; font-weight: 700; line-height: 1.2">₩15,180,000</p><p style="font-size: 13px; color: #6A6A6A; padding-bottom: 4px">전월 대비 <b style="font-weight: 600; color: #242424">+₩230,000 (+1.5%)</b> · 연 환산 ₩182,160,000</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div role="img" aria-label="소프트웨어 91.6%, 하드웨어 감가상각 8.4%" style="display: flex; height: 16px; border-radius: 4px; overflow: hidden; gap: 2px"><div style="flex: 916; background: #2F6F62"></div><div style="flex: 84; background: #9FB9B2"></div></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 13px"><span><span aria-hidden="true" style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #2F6F62; margin-right: 6px"></span>소프트웨어 ₩13,900,000 · 91.6%</span><span><span aria-hidden="true" style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #9FB9B2; margin-right: 6px"></span>하드웨어 감가상각 ₩1,280,000 · 8.4%</span></div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><p style="font-size: 12px; color: #717073">최근 12개월 · 단위 만 원</p>
+<div role="img" aria-label="2026/01 ₩1,350만에서 2026/12 ₩1,518만까지 매달 늘었습니다" style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; align-items: end; height: 174px; border-bottom: 1px solid #9693A1">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="font-size: 12px; color: #6A6A6A">1,350</span><div style="width: 100%; height: 33px; background: #C9DCDA; border-radius: 3px 3px 0 0"></div></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="font-size: 12px; color: #6A6A6A">1,352</span><div style="width: 100%; height: 34px; background: #C9DCDA; border-radius: 3px 3px 0 0"></div></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="font-size: 12px; color: #6A6A6A">1,380</span><div style="width: 100%; height: 52px; background: #C9DCDA; border-radius: 3px 3px 0 0"></div></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="font-size: 12px; color: #6A6A6A">1,390</span><div style="width: 100%; height: 59px; background: #C9DCDA; border-radius: 3px 3px 0 0"></div></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="font-size: 12px; color: #6A6A6A">1,402</span><div style="width: 100%; height: 67px; background: #C9DCDA; border-radius: 3px 3px 0 0"></div></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="font-size: 12px; color: #6A6A6A">1,410</span><div style="width: 100%; height: 72px; background: #C9DCDA; border-radius: 3px 3px 0 0"></div></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="font-size: 12px; color: #6A6A6A">1,425</span><div style="width: 100%; height: 82px; background: #C9DCDA; border-radius: 3px 3px 0 0"></div></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="font-size: 12px; color: #6A6A6A">1,440</span><div style="width: 100%; height: 91px; background: #C9DCDA; border-radius: 3px 3px 0 0"></div></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="font-size: 12px; color: #6A6A6A">1,460</span><div style="width: 100%; height: 104px; background: #C9DCDA; border-radius: 3px 3px 0 0"></div></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="font-size: 12px; color: #6A6A6A">1,478</span><div style="width: 100%; height: 116px; background: #C9DCDA; border-radius: 3px 3px 0 0"></div></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="font-size: 12px; color: #6A6A6A">1,495</span><div style="width: 100%; height: 127px; background: #C9DCDA; border-radius: 3px 3px 0 0"></div></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="font-size: 12px; font-weight: 700; color: #242424">1,518</span><div style="width: 100%; height: 142px; background: #0E5C55; border-radius: 3px 3px 0 0"></div></div>
+</div><div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; font-size: 12px; color: #717073; text-align: center">
+<span>1월</span>
+<span>2월</span>
+<span>3월</span>
+<span>4월</span>
+<span>5월</span>
+<span>6월</span>
+<span>7월</span>
+<span>8월</span>
+<span>9월</span>
+<span>10월</span>
+<span>11월</span>
+<span>12월</span>
+</div><p style="font-size: 12px; color: #717073">막대 아래쪽은 ₩1,300만부터 그렸습니다.</p></div></section>
+<section aria-label="하드웨어 자산" style="box-sizing: border-box; border: 1px solid #E7E6EC; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; min-width: 0">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap"><h2 style="font-size: 16px; font-weight: 650">하드웨어 자산</h2><p style="font-size: 12px; color: #717073">상태별</p></div>
+<div style="display: flex; justify-content: center"><div style="position: relative; width: 200px; height: 200px">
+<svg role="img" aria-label="하드웨어 자산 128대 — 사용 중 96대 75%, 재고 18대 14%, 수리 6대 5%, 폐기 대기 8대 6%" width="200" height="200" viewBox="0 0 200 200"><g transform="rotate(-90 100 100)">
+<circle cx="100" cy="100" r="70" fill="none" stroke="#2F6FB0" stroke-width="28" stroke-dasharray="327.87 111.96" stroke-dashoffset="0.00"></circle>
+<circle cx="100" cy="100" r="70" fill="none" stroke="#2E9C8F" stroke-width="28" stroke-dasharray="59.85 379.97" stroke-dashoffset="-329.87"></circle>
+<circle cx="100" cy="100" r="70" fill="none" stroke="#E08A2E" stroke-width="28" stroke-dasharray="18.62 421.21" stroke-dashoffset="-391.72"></circle>
+<circle cx="100" cy="100" r="70" fill="none" stroke="#B8B6BE" stroke-width="28" stroke-dasharray="25.49 414.33" stroke-dashoffset="-412.33"></circle>
+</g></svg><div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center"><span style="font-size: 28px; font-weight: 700; line-height: 1.2">128</span><span style="font-size: 12px; color: #717073">대</span></div></div></div>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+<li style="display: flex; align-items: center; gap: 8px; font-size: 13px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #2F6FB0"></span><span style="flex: 1">사용 중</span><b style="font-weight: 600">96대</b><span style="width: 40px; text-align: right; color: #717073">75%</span></li>
+<li style="display: flex; align-items: center; gap: 8px; font-size: 13px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #2E9C8F"></span><span style="flex: 1">재고</span><b style="font-weight: 600">18대</b><span style="width: 40px; text-align: right; color: #717073">14%</span></li>
+<li style="display: flex; align-items: center; gap: 8px; font-size: 13px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #E08A2E"></span><span style="flex: 1">수리</span><b style="font-weight: 600">6대</b><span style="width: 40px; text-align: right; color: #717073">5%</span></li>
+<li style="display: flex; align-items: center; gap: 8px; font-size: 13px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #B8B6BE"></span><span style="flex: 1">폐기 대기</span><b style="font-weight: 600">8대</b><span style="width: 40px; text-align: right; color: #717073">6%</span></li>
+</ul></section></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px">
+<section aria-label="시트 사용" style="box-sizing: border-box; border: 1px solid #E7E6EC; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; min-width: 0">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap"><h2 style="font-size: 16px; font-weight: 650">시트 사용</h2><p style="font-size: 12px; color: #717073">유료 시트 180개</p></div>
+<div style="display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap">
+<div role="img" aria-label="시트 180개 중 사용 142개, 미사용 38개" style="display: grid; grid-template-columns: repeat(18, 12px); gap: 3px">
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #709D99"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+<span style="width: 12px; height: 12px; border-radius: 2px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #9693A1"></span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px"><p style="font-size: 13px; color: #6A6A6A">사용 <b style="font-size: 22px; font-weight: 700; color: #242424">142</b> · 미사용 <b style="font-size: 22px; font-weight: 700; color: #9D640C">38</b></p><p style="font-size: 13px; color: #6A6A6A">미사용 시트 비용 매월 <b style="font-weight: 600; color: #242424">₩924,000</b></p></div></div>
+<div style="display: flex; flex-direction: column; gap: 10px"><p style="font-size: 12px; color: #717073">미사용이 많은 플랜 · 매월 비용</p>
+<div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) 96px; align-items: center; gap: 12px; font-size: 13px"><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">예시 디자인 도구 · 팀</span><div style="display: flex; align-items: center; gap: 8px"><div style="height: 10px; width: 100%; background: #D99A3C; border-radius: 2px"></div><span style="font-size: 12px; color: #6A6A6A; white-space: nowrap">12시트</span></div><span style="text-align: right">₩540,000</span></div>
+<div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) 96px; align-items: center; gap: 12px; font-size: 13px"><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">예시 문서 도구 · 기본</span><div style="display: flex; align-items: center; gap: 8px"><div style="height: 10px; width: 75%; background: #D99A3C; border-radius: 2px"></div><span style="font-size: 12px; color: #6A6A6A; white-space: nowrap">9시트</span></div><span style="text-align: right">₩162,000</span></div>
+<div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) 96px; align-items: center; gap: 12px; font-size: 13px"><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">예시 메신저 · 프로</span><div style="display: flex; align-items: center; gap: 8px"><div style="height: 10px; width: 50%; background: #D99A3C; border-radius: 2px"></div><span style="font-size: 12px; color: #6A6A6A; white-space: nowrap">6시트</span></div><span style="text-align: right">₩90,000</span></div>
+<div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) 96px; align-items: center; gap: 12px; font-size: 13px"><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">그 외 플랜 4개</span><div style="display: flex; align-items: center; gap: 8px"><div style="height: 10px; width: 92%; background: #D99A3C; border-radius: 2px"></div><span style="font-size: 12px; color: #6A6A6A; white-space: nowrap">11시트</span></div><span style="text-align: right">₩132,000</span></div>
+</div></section>
+<section aria-label="내년 소프트웨어 예상 비용" style="box-sizing: border-box; border: 1px solid #E7E6EC; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; min-width: 0">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap"><h2 style="font-size: 16px; font-weight: 650">내년 소프트웨어 예상 비용</h2><p style="font-size: 12px; color: #717073">2027년 예상</p></div>
+<p style="font-size: 28px; font-weight: 700; line-height: 1.2">₩191,268,000 <span style="font-size: 16px; font-weight: 600; color: #9D640C">+5.0%</span></p>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; font-size: 13px"><span>2026년</span><b style="font-weight: 600">₩182,160,000</b></div><div style="height: 20px; width: 95.2%; background: #9FB9B2; border-radius: 3px"></div></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; font-size: 13px"><span>2027년 예상</span><b style="font-weight: 600">₩191,268,000</b></div><div style="height: 20px; width: 100%; background: #2F6F62; border-radius: 3px"></div></div>
+<div style="display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #E7E6EC; padding-top: 12px"><p style="font-size: 12px; color: #717073">인상 근거</p>
+<div style="display: flex; justify-content: space-between; font-size: 13px"><span>갱신 이력 반영</span><span style="color: #6A6A6A">소프트웨어 5개</span></div>
+<div style="display: flex; justify-content: space-between; font-size: 13px"><span>회사 평균 인상률 적용</span><span style="color: #6A6A6A">소프트웨어 3개</span></div>
+<div style="display: flex; justify-content: space-between; font-size: 13px"><span>소비자물가 적용</span><span style="color: #6A6A6A">소프트웨어 1개</span></div>
+</div></section></div>
+<section aria-label="갱신 일정" style="box-sizing: border-box; border: 1px solid #E7E6EC; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; min-width: 0">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap"><h2 style="font-size: 16px; font-weight: 650">앞으로 12개월 갱신 일정</h2><p style="font-size: 12px; color: #717073">4건 · ₩68,520,000</p></div>
+<div style="position: relative; height: 150px">
+<div style="position: absolute; left: 0; right: 0; top: 86px; height: 2px; background: #C9DCDA"></div>
+<span style="position: absolute; left: 0.000%; top: 96px; font-size: 12px; color: #717073">12월</span><span style="position: absolute; left: 0.000%; top: 82px; width: 1px; height: 10px; background: #9693A1"></span>
+<span style="position: absolute; left: 8.333%; top: 96px; font-size: 12px; color: #717073">1월</span><span style="position: absolute; left: 8.333%; top: 82px; width: 1px; height: 10px; background: #9693A1"></span>
+<span style="position: absolute; left: 16.667%; top: 96px; font-size: 12px; color: #717073">2월</span><span style="position: absolute; left: 16.667%; top: 82px; width: 1px; height: 10px; background: #9693A1"></span>
+<span style="position: absolute; left: 25.000%; top: 96px; font-size: 12px; color: #717073">3월</span><span style="position: absolute; left: 25.000%; top: 82px; width: 1px; height: 10px; background: #9693A1"></span>
+<span style="position: absolute; left: 33.333%; top: 96px; font-size: 12px; color: #717073">4월</span><span style="position: absolute; left: 33.333%; top: 82px; width: 1px; height: 10px; background: #9693A1"></span>
+<span style="position: absolute; left: 41.667%; top: 96px; font-size: 12px; color: #717073">5월</span><span style="position: absolute; left: 41.667%; top: 82px; width: 1px; height: 10px; background: #9693A1"></span>
+<span style="position: absolute; left: 50.000%; top: 96px; font-size: 12px; color: #717073">6월</span><span style="position: absolute; left: 50.000%; top: 82px; width: 1px; height: 10px; background: #9693A1"></span>
+<span style="position: absolute; left: 58.333%; top: 96px; font-size: 12px; color: #717073">7월</span><span style="position: absolute; left: 58.333%; top: 82px; width: 1px; height: 10px; background: #9693A1"></span>
+<span style="position: absolute; left: 66.667%; top: 96px; font-size: 12px; color: #717073">8월</span><span style="position: absolute; left: 66.667%; top: 82px; width: 1px; height: 10px; background: #9693A1"></span>
+<span style="position: absolute; left: 75.000%; top: 96px; font-size: 12px; color: #717073">9월</span><span style="position: absolute; left: 75.000%; top: 82px; width: 1px; height: 10px; background: #9693A1"></span>
+<span style="position: absolute; left: 83.333%; top: 96px; font-size: 12px; color: #717073">10월</span><span style="position: absolute; left: 83.333%; top: 82px; width: 1px; height: 10px; background: #9693A1"></span>
+<span style="position: absolute; left: 91.667%; top: 96px; font-size: 12px; color: #717073">11월</span><span style="position: absolute; left: 91.667%; top: 82px; width: 1px; height: 10px; background: #9693A1"></span>
+<span style="position: absolute; left: 0; top: 120px; font-size: 12px; color: #717073">2026</span><span style="position: absolute; left: 8.333%; top: 120px; font-size: 12px; color: #717073">2027</span>
+<div style="position: absolute; left: 12.33%; top: 0; transform: translateX(-12px); display: flex; flex-direction: column; gap: 0; white-space: nowrap"><span style="font-size: 13px; font-weight: 600">예시 메신저 ₩3,600,000</span><span style="font-size: 12px; color: #6A6A6A">2027/01/15 · 갱신 36일 전</span></div><span aria-hidden="true" style="position: absolute; left: 12.33%; top: 80px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #0E5C55; box-shadow: 0 0 0 3px #FFFFFF"></span><span aria-hidden="true" style="position: absolute; left: 12.33%; top: 44px; width: 1px; height: 36px; background: #C9DCDA"></span>
+<div style="position: absolute; left: 32.88%; top: 0; transform: translateX(-12px); display: flex; flex-direction: column; gap: 0; white-space: nowrap"><span style="font-size: 13px; font-weight: 600">예시 문서 도구 ₩12,000,000</span><span style="font-size: 12px; color: #717073">2027/03/31 · 갱신 111일 전</span></div><span aria-hidden="true" style="position: absolute; left: 32.88%; top: 80px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #0E5C55; box-shadow: 0 0 0 3px #FFFFFF"></span><span aria-hidden="true" style="position: absolute; left: 32.88%; top: 44px; width: 1px; height: 36px; background: #C9DCDA"></span>
+<div style="position: absolute; left: 74.79%; top: 0; transform: translateX(-100%); display: flex; flex-direction: column; gap: 0; white-space: nowrap"><span style="font-size: 13px; font-weight: 600">예시 협업 도구 ₩4,320,000</span><span style="font-size: 12px; color: #717073">2027/08/31 · 갱신 264일 전</span></div><span aria-hidden="true" style="position: absolute; left: 74.79%; top: 80px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #0E5C55; box-shadow: 0 0 0 3px #FFFFFF"></span><span aria-hidden="true" style="position: absolute; left: 74.79%; top: 44px; width: 1px; height: 36px; background: #C9DCDA"></span>
+<div style="position: absolute; left: 99.73%; top: 0; transform: translateX(-100%); display: flex; flex-direction: column; gap: 0; white-space: nowrap"><span style="font-size: 13px; font-weight: 600">예시 디자인 도구 ₩48,600,000</span><span style="font-size: 12px; color: #717073">2027/11/30 · 갱신 355일 전</span></div><span aria-hidden="true" style="position: absolute; left: 99.73%; top: 80px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #0E5C55; box-shadow: 0 0 0 3px #FFFFFF"></span><span aria-hidden="true" style="position: absolute; left: 99.73%; top: 44px; width: 1px; height: 36px; background: #C9DCDA"></span>
+</div></section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1400}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
