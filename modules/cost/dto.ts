@@ -198,7 +198,6 @@ export type RenewalDto = {
   targets: TargetDto[]
 }
 
-/** 대상 하나의 월 비용. 소프트웨어 현황의 열이 쓴다. */
 /**
  * 소프트웨어 상세 요약 줄의 "월간 비용" · "가장 이른 갱신" 두 칸(03-decisions 13-227 · 리뷰 R-128). 금액이 보이지 않으면 dto 자체가 없다(null).
  * 계약 · 단가 플랜이 없으면 monthlyKrw 가 null(화면 "—").
@@ -209,6 +208,7 @@ export type SoftwareSummaryCostDto = {
   renewDays: number | null
 }
 
+/** 대상 하나의 월 비용. 소프트웨어 현황의 열이 쓴다. */
 export type TargetCostDto = {
   targetId: string
   /** 되풀이되는 월 환산 몫. */
