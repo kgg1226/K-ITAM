@@ -409,6 +409,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .changes__table th:nth-child(4) { width: 22%; }
 .changes__table th:nth-child(5) { width: 26%; }
 .changes__summary { color: var(--tx2); overflow-wrap: anywhere; }
+/* 기간 역순 안내 — 날짜 칸 바로 아래 한 줄, 12px 붉은 글자(03-decisions 13-229). 칸 줄 아래로 내려가게 폭 전체 */
+.changes__period-error { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--red); }
 /* 변경 전 값은 긋는다(정본 Ex10 "상태 ~~사용 중~~ → 분실") — 색만이 아니라 선으로도 보인다 */
 .changes__summary s { color: var(--tx3); }
 /* 줄 끝 펼침 표시(정본 Ex10 ▸ · ▾) — 링크 하나, 이름은 "상세" · "접기" */

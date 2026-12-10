@@ -1,7 +1,7 @@
 // 월간 내보내기의 판단과 파일 모양(03-flows 15). DB 를 모른다 — 읽은 것을 받아 글자로 만든다.
 
 import { toCsv, type CsvCell } from '@/core/domain/csv/write'
-import { isRealDay, kstDayOf, kstMonthStart, kstPeriod, kstStamp, kstToday, shiftPeriod } from '@/core/domain/day'
+import { kstDayOf, kstMonthStart, kstPeriod, kstStamp, kstToday, shiftPeriod } from '@/core/domain/day'
 import { pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { CHANGE_ENTITY_WORDS, changeEntityWord } from '@/core/domain/change-words'
 import { changeTarget, type ChangeTarget } from '@/core/domain/change-target'
@@ -295,11 +295,11 @@ export function quickPeriod(kind: QuickPeriod, now: Date): InstantPeriod {
   return { from: `${py}-${mm}-01`, to: `${py}-${mm}-${String(last).padStart(2, '0')}` }
 }
 
-/** 기간이 쓸 수 있는가 — 빈 칸 · 없는 날은 `missing`, 끝일이 시작일보다 앞서면 `reversed`. 맞으면 null */
-export function periodProblem(p: { from?: string | null; to?: string | null } | null | undefined): 'missing' | 'reversed' | null {
-  if (!p?.from || !p.to || !isRealDay(p.from) || !isRealDay(p.to)) return 'missing'
-  return p.to < p.from ? 'reversed' : null
-}
+/**
+ * 기간이 쓸 수 있는가 — 규칙 본문은 `core/domain/day` 한 곳이다. 변경 이력(core 화면)도 같은 규칙으로 역순을 가린다(리뷰 R-132, 13-229).
+ * core 는 모듈을 import 하지 않으므로(절대 규칙 4) 규칙을 core 에 두고 여기서 내보낸다
+ */
+export { periodProblem } from '@/core/domain/day'
 
 /** 기간의 글자 — `2026/11/01 ~ 2026/11/29`(화면의 날짜 꼴 — 03-decisions 9-5) */
 export function periodText(p: InstantPeriod): string {

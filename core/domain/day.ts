@@ -21,6 +21,15 @@ export function isRealDay(value: string): boolean {
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
 }
 
+/**
+ * 기간이 쓸 수 있는가 — 빈 칸 · 없는 날은 `missing`, 종료일이 시작일보다 앞서면 `reversed`. 맞으면 null.
+ * 내보내기(evidence)와 변경 이력이 같은 규칙 하나를 쓴다(03-decisions 13-229, 리뷰 R-132)
+ */
+export function periodProblem(p: { from?: string | null; to?: string | null } | null | undefined): 'missing' | 'reversed' | null {
+  if (!p?.from || !p.to || !isRealDay(p.from) || !isRealDay(p.to)) return 'missing'
+  return p.to < p.from ? 'reversed' : null
+}
+
 /** 한국 시각 기준 오늘. 'YYYY-MM-DD' */
 export function kstToday(now: Date = new Date()): string {
   return new Date(now.getTime() + KST_OFFSET_MS).toISOString().slice(0, 10)
