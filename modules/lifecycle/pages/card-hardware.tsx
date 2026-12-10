@@ -24,12 +24,15 @@ export default async function CardHardware({ ctx, locale }: PanelProps) {
   const held = HELD.reduce((sum, s) => sum + countOf(s), 0)
   const disposed = countOf('DISPOSED')
   const pct = (n: number) => (held > 0 ? Math.round((n / held) * 100) : 0)
-  // conic-gradient 의 조각 — 0 인 상태는 건너뛴다
+  // conic-gradient 의 조각 — 0 인 상태는 건너뛴다. 조각이 둘 이상이면 조각 끝마다 카드 바탕색 틈(0.5%, 바깥 둘레 약 2px)을 둔다
+  // (dataviz 안내 "2px surface gap between fills" — 이웃 조각이 색만으로 붙어 보이지 않게)
+  const shown = HELD.filter((s) => countOf(s) > 0)
+  const gap = shown.length > 1 ? 0.5 : 0
   let at = 0
-  const stops = HELD.filter((s) => countOf(s) > 0).map((s) => {
+  const stops = shown.map((s) => {
     const from = at
     at += (countOf(s) / held) * 100
-    return `${TONE[s]} ${from}% ${at}%`
+    return gap > 0 ? `${TONE[s]} ${from}% ${at - gap}%, var(--bg) ${at - gap}% ${at}%` : `${TONE[s]} ${from}% ${at}%`
   })
   const groups = [...h.top.map((g) => `${g.name} ${g.count}`), ...(h.rest > 0 ? [ko.cardHardwareRest(h.rest)] : [])]
 

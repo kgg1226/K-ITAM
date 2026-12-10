@@ -95,7 +95,8 @@ function MonthCard({ f, trend, href }: { f: SoftwareFiguresDto; trend: FinanceOv
             style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}
           >
             {points.map((p, i) => (
-              <div key={p.period} className={`info-cols__col${i === points.length - 1 ? ' is-now' : ''}`}>
+              // 열 전체가 마우스를 올릴 자리 — 막대보다 넓다(dataviz 안내 "hit targets bigger than the mark"). 좁은 화면은 막대 위 숫자를 숨기므로 이 설명이 값을 준다
+              <div key={p.period} className={`info-cols__col${i === points.length - 1 ? ' is-now' : ''}`} title={`${showDate(p.period)} ${won(p.krw)}`}>
                 <span className="info-cols__val tnum" aria-hidden>{man(p.krw)}</span>
                 <span className="info-cols__bar" style={{ height: `${max > 0 ? Math.max(2, (Number(p.krw) / max) * 120) : 2}px` }} />
               </div>
@@ -253,7 +254,14 @@ function RenewCard({ x, soon, past, href, listHref }: { x: RenewalsFinanceDto; s
       {first && (
         <div className="info-line" aria-hidden>
           <span className="info-line__rule" />
-          {x.rows.map((r) => <span key={r.contractId} className="info-line__dot" style={{ left: `${at(r.on)}%` }} />)}
+          {x.rows.map((r) => (
+            <span
+              key={r.contractId}
+              className="info-line__dot"
+              style={{ left: `${at(r.on)}%` }}
+              title={[r.name, showDate(r.on), ...(r.krw !== undefined ? [won(r.krw)] : [])].join(' · ')}
+            />
+          ))}
           <div className="info-line__axis" style={{ gridTemplateColumns: `repeat(${months.length}, minmax(0, 1fr))` }}>
             {months.map((m) => <span key={m}>{t.monthName(Number(m.slice(5, 7)))}</span>)}
           </div>
