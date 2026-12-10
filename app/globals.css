@@ -880,7 +880,6 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .renew-link { flex: none; margin-left: 8px; font-size: 13px; font-weight: 600; white-space: nowrap; }
 /* 곧 만료 칸은 column-gap 이 사이를 둔다 — 다음 줄로 내려갈 때 들여 쓰이지 않게 */
 .soon-card__what > .renew-link { margin-left: 0; }
-.soon-card__mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 /* 남은 날 "n일 남음 / n일 지남"(13-193 ③) — 지남은 위험색, 7일 안은 경고색. 자르지 않는다 */
 .soon-card__table td.soon-card__days { text-align: right; font-weight: 600; white-space: normal; overflow: visible; }
 .soon-card__days.is-past { color: var(--red); }
@@ -1269,6 +1268,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
   background-attachment: local, local, scroll, scroll;
 }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
+/* 날짜 · 남은 날은 본문 글꼴에 자리 맞춤 숫자만(13-218, 리뷰 172) — 고정폭(.mono)은 식별자 전용이다 */
+.tnum { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .nowrap { white-space: nowrap; }
 
 /* 꼬리표 변종. 색은 운영·사고·만료 세 축에만 쓰므로 나머지는 회색이다. */

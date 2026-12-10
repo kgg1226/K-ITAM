@@ -52,8 +52,8 @@ export default async function SoonExpiry({ ctx, locale }: PanelProps) {
                     )}
                   </div>
                 </td>
-                <td className="soon-card__mono">{showDate(r.on)}</td>
-                <td className={`soon-card__mono soon-card__days${daysRemainTone(r.days) ? ` is-${daysRemainTone(r.days)}` : ''}`}>{daysRemainText(r.days)}</td>
+                <td className="tnum">{showDate(r.on)}</td>
+                <td className={`tnum soon-card__days${daysRemainTone(r.days) ? ` is-${daysRemainTone(r.days)}` : ''}`}>{daysRemainText(r.days)}</td>
               </tr>
             ))}
           </tbody>

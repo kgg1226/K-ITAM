@@ -31,12 +31,12 @@ export function EndDateRow({ id, label, help, children }: { id: string; label: s
  */
 export function EndDay({ day, longPast, none }: { day: string | null; longPast: string; none?: string }) {
   if (!day) {
-    return <><span className="mono">—</span>{none && <small className="end-dates__none">{none}</small>}</>
+    return <><span className="tnum">—</span>{none && <small className="end-dates__none">{none}</small>}</>
   }
   const d = daysUntil(day)
   return (
     <>
-      <span className="mono">{showDate(day)}</span>
+      <span className="tnum">{showDate(day)}</span>
       <small className={`dday ${dayClass(d)}`}><DaysLeftBare event={common.dayEvent.expire} days={d} longPast={longPast} /></small>
     </>
   )
