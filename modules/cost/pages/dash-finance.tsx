@@ -284,6 +284,7 @@ function ForecastLine({ x, href }: { x: NonNullable<FinanceOverviewDto['forecast
       <Item title={f.forecastTitle} sub={f.forecastSub(pct)} href={href} />
       <td className="num" data-label={f.cols.amount}>{x.nextYearKrw !== undefined ? <b className="fin__amount">{won(x.nextYearKrw)}</b> : f.none}</td>
       <td data-label={f.cols.parts}>
+        {x.count === 0 && <span className="fin__empty">{f.forecastNone}</span>}
         {x.count > 0 && x.thisYearKrw !== undefined && x.nextYearKrw !== undefined && max > 0n && (
           <>
             <dl className="fin__compare">

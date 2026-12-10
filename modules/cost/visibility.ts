@@ -2,7 +2,7 @@
 // 라벨의 "월 환산" — 07 · 시안의 "월 비용" 은 용어집의 쓰지 않는 말이라 화면에 보이는 숫자의 이름을 쓴다(06-glossary).
 // 비용 정보는 모두 기본 숨김이다 — 잠그는 정보는 없고 최고 관리자가 정보마다 고른다(03-decisions 7-6, 05-questions X-1).
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { canManageCost, canSeeField } from '@/core/domain/auth/policy'
+import { canManageAccount, canManageAccountOf, canManageCost, canSeeCost, canSeeField } from '@/core/domain/auth/policy'
 import type { FieldSpec } from '@/core/domain/auth/visibility'
 
 export const fields = {
@@ -37,4 +37,17 @@ export const fields = {
  */
 export function canWritePurchase(ctx: Ctx, managerId: string | null): boolean {
   return canSeeField(ctx, fields.purchase, { managerId }) && canManageCost(ctx)
+}
+
+/**
+ * 소프트웨어의 "내년 예상 인상률(%)" 을 쓸 수 있는가(screens "다른 화면에 더하는 칸", 03-decisions 13-189 · 13-221, 리뷰 R-101 · R-122).
+ * - `any` — `software` 수정과 `cost` 조회(리뷰 R-101 그대로). 자동 값이 있어도 덮어쓴다.
+ * - `noAuto` — 그 소프트웨어의 관리 책임자이고 금액(`cost.amount`)이 정보 공개 범위로 보인다. 자동 값(갱신 기록 · 회사 평균 · 소비자물가)이
+ *   없을 때만 쓴다 — 자동 값은 계약에서 나오므로 판정은 service 가 쓰기와 같은 트랜잭션에서 한다.
+ * - `null` — 쓰지 못한다.
+ */
+export function raiseWriteOf(ctx: Ctx, managerId: string | null): 'any' | 'noAuto' | null {
+  if (canManageAccount(ctx) && canSeeCost(ctx)) return 'any'
+  if (canManageAccountOf(ctx, { managerId }) && canSeeField(ctx, fields.amount, { managerId })) return 'noAuto'
+  return null
 }

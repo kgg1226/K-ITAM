@@ -3,7 +3,7 @@ import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { kstToday } from '@/core/domain/day'
-import { assignAccount, createPlan, createSoftware } from '@/modules/account/service'
+import { assignAccount, createPlan, createSoftware, updatePlan } from '@/modules/account/service'
 import { getLeaveAccountCosts } from '../service'
 import { asCtx, asSuper, withVisibility } from '@/tests/ctx'
 
@@ -28,6 +28,18 @@ async function plan(softwareId: string, name: string, unitPrice: string | null, 
   return (await createPlan(admin, {
     softwareId, name, seatTotal: null, unitPrice, unitPriceMonths: unitPrice ? unitPriceMonths : null, currency: unitPrice ? currency : null,
   })).id
+}
+
+/**
+ * 상한을 넘겨 쓰는 기존 데이터(가져오기 · 상한을 줄인 경우, 03-flows 10)를 만든다 — 넘는 할당은 막히므로(13-223) 상한을 잠시 풀고
+ * `fn` 으로 할당한 뒤 상한을 되돌린다. 되돌리는 것은 플랜 수정이라 이 달 줄(`plan_seat_month`)도 지금 값으로 남는다.
+ */
+async function capLifted(planId: string, fn: () => Promise<unknown>) {
+  const before = await prisma.licensePlan.findUniqueOrThrow({ where: { id: planId } })
+  if (before.seatTotal !== null) await updatePlan(admin, { id: planId, version: before.version, seatTotal: null })
+  await fn()
+  const mid = await prisma.licensePlan.findUniqueOrThrow({ where: { id: planId } })
+  if (before.seatTotal !== null) await updatePlan(admin, { id: planId, version: mid.version, seatTotal: before.seatTotal })
 }
 
 async function account(softwareId: string, planId: string | null, personId: string, consumesSeat = planId !== null) {
@@ -121,11 +133,13 @@ describe('퇴사 정리 상자 — 합계 두 줄(03-flows 3 "퇴사 정리 합�
   async function capped(name: string, cap: number, unitPrice: string, others: number, leavers: readonly string[]) {
     const s = await sw(name)
     const p = (await createPlan(admin, { softwareId: s, name: `${name} 플랜`, seatTotal: cap, unitPrice, unitPriceMonths: 1, currency: 'KRW' })).id
-    for (let i = 0; i < others; i++) {
-      const o = await prisma.person.create({ data: { name: `${name} 사용자 ${i}`, email: `r118-${name}-${i}@example.com` } })
-      await account(s, p, o.id)
-    }
-    for (const l of leavers) await account(s, p, l)
+    await capLifted(p, async () => {
+      for (let i = 0; i < others; i++) {
+        const o = await prisma.person.create({ data: { name: `${name} 사용자 ${i}`, email: `r118-${name}-${i}@example.com` } })
+        await account(s, p, o.id)
+      }
+      for (const l of leavers) await account(s, p, l)
+    })
   }
 
   it('상한 없음 → 줄어드는 비용 / 상한 안 → 나가는 비용 / 상한 1석 넘김 + 퇴사자 계정 둘 → 하나씩 / 두 줄의 합 = 줄 금액의 합', async () => {

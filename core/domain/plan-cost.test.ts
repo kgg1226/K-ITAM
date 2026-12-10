@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countedSeats, fromMinor, planCostAfter, planMonthlyCost, toMinor } from './plan-cost'
+import { countedSeats, fromMinor, planMonthlyCost, toMinor } from './plan-cost'
 
 /** 플랜 단가로 세는 비용(03-decisions 13-74 · 13-121, 리뷰 R-38 완료 조건 1) */
 describe('셀 좌석 — 상한이 있으면 max(상한, 사용), 없으면 사용(13-74)', () => {
@@ -45,17 +45,6 @@ describe('planMonthlyCost — 월 단가 × 셀 좌석', () => {
   it('읽을 수 없는 단가 · 기준이면 null', () => {
     expect(planMonthlyCost({ seatCap: 1, seatsUsed: 1, unitPrice: 'abc', unitPriceMonths: 1 })).toBeNull()
     expect(planMonthlyCost({ seatCap: 1, seatsUsed: 1, unitPrice: '100', unitPriceMonths: 5 })).toBeNull()
-  })
-})
-
-describe('planCostAfter — 좌석 초과 경고 상자의 비용 줄(13-88)', () => {
-  it('상한 2 · 2석 쓰는 중에 1명 더 → 3석', () => {
-    const c = planCostAfter({ seatCap: 2, seatsUsed: 2, unitPrice: '10000', unitPriceMonths: 1 }, 1)!
-    expect(c.seats).toBe(3)
-    expect(fromMinor(c.minor)).toBe('30000')
-  })
-  it('단가 없는 플랜은 null — 그 문장이 사실이 아니다', () => {
-    expect(planCostAfter({ seatCap: 2, seatsUsed: 2, unitPrice: null, unitPriceMonths: null }, 1)).toBeNull()
   })
 })
 
