@@ -28,7 +28,7 @@ import type {
   PaymentDto, RenewalDto, TargetCostDto, TargetDto, TerminateResultDto, PlanRenewalDto,
   AssetPurchaseInfoDto, CostExportRowDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto, SoftwareFiguresDto, LastContractTermDto,
   SoftwareRenewalsDto, MonthShareDto, FinanceOverviewDto, HardwareFinanceDto, ReplacementCellDto, ContractYearDto, PreviousChoiceDto, RenewDraftDto, LeaveAccountCostsDto,
-  RenewalsFinanceDto, IdleSeatsFinanceDto, TeamCostFinanceDto, ForecastFinanceDto, SoftwareRaiseDto,
+  RenewalsFinanceDto, IdleSeatsFinanceDto, TeamCostFinanceDto, ForecastFinanceDto, SoftwareRaiseDto, SoftwareSummaryCostDto,
 } from './dto'
 import {
   applyTermination, contractTermKey, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
@@ -45,7 +45,7 @@ import {
 } from './rules'
 import { ECOS_MONTHS, fetchCpiIndex, type EcosFetch } from './ecos'
 import { ko } from './locales/ko'
-import { canWritePurchase, fields, raiseWriteOf } from './visibility'
+import { canSeeSoftwareAmount, canWritePurchase, fields, raiseWriteOf } from './visibility'
 
 /**
  * 계약 · 결제 · 월 환산 · 갱신 — "비용 · 계약" 메뉴와 계약 화면의 읽기. `cost` 조회 권한이다(05-questions X-1).
@@ -1488,6 +1488,29 @@ export async function getTargetCosts(
   today = kstToday(),
 ): Promise<Map<string, TargetCostDto>> {
   requireAmount(ctx)
+  return targetCostsOf(ctx, targetIds, period, today)
+}
+
+/**
+ * 소프트웨어 상세 요약 줄의 "월간 비용" · "가장 이른 갱신"(screens 소프트웨어 상세 "요약 줄", 03-decisions 13-227 · 리뷰 R-128).
+ * "내년 예상 인상률"(`findSoftwareRaiseSummary`)과 같은 판정 하나(`canSeeSoftwareAmount`)로 보인다 — 관리 책임자는 맡은 소프트웨어의 공개 범위로.
+ * 금액이 보이지 않으면 null 이라 화면이 두 칸을 뺀다. 화면에 그리는 세 값만 싣는다(절대 규칙 2).
+ */
+export async function findSoftwareSummaryCost(
+  ctx: Ctx, softwareId: string, today = kstToday(),
+): Promise<SoftwareSummaryCostDto | null> {
+  // 소프트웨어 상세를 열 수 있는 사람만(account `getSoftware` 와 같은 판정) — 금액이 숨김인 것은 그다음, 없는 것이 정상이라 null
+  if (!canReadSoftware(ctx)) throw new NotFound()
+  const sw = await findSoftwareRaiseRow(prisma, softwareId)
+  if (!sw || !canSeeSoftwareAmount(ctx, sw.managerId)) return null
+  const c = (await targetCostsOf(ctx, [softwareId], monthOf(today), today)).get(softwareId)
+  return c ? { monthlyKrw: c.monthlyKrw, renewOn: c.renewOn, renewDays: c.renewDays } : { monthlyKrw: null, renewOn: null, renewDays: null }
+}
+
+/** `getTargetCosts` 의 셈 — 판정은 부르는 쪽이 한다(목록은 `cost.amount` 조회, 상세 요약 줄은 소프트웨어마다) */
+async function targetCostsOf(
+  ctx: Ctx, targetIds: string[], period: string, today: string,
+): Promise<Map<string, TargetCostDto>> {
   const out = new Map<string, TargetCostDto>()
   if (targetIds.length === 0) return out
 
@@ -3172,7 +3195,7 @@ export async function findSoftwareRaiseSummary(ctx: Ctx, softwareId: string): Pr
   // 소프트웨어 상세를 열 수 있는 사람만(account `getSoftware` 와 같은 판정) — 금액 칸이 숨김인 것은 그다음, 없는 것이 정상이라 null
   if (!canReadSoftware(ctx)) throw new NotFound()
   const sw = await findSoftwareRaiseRow(prisma, softwareId)
-  if (!sw || !canSeeField(ctx, fields.amount, { managerId: sw.managerId })) return null
+  if (!sw || !canSeeSoftwareAmount(ctx, sw.managerId)) return null
   const inputs = await raiseInputs(ctx)
   const auto = inputs.raiseOf(softwareId, false)
   const access = raiseWriteOf(ctx, sw.managerId)
@@ -3195,6 +3218,7 @@ export async function updateSoftwareRaise(
 ): Promise<void> {
   const done = await prisma.$transaction(async (tx) => {
     const sw = await findSoftwareRaiseRow(tx, input.softwareId)
+    // `canSeeSoftwareAmount` 와 같은 판정 — 구조 시험(authz)이 policy 의 정책을 직접 부르는지 보므로 풀어 적는다
     if (!sw || !canSeeField(ctx, fields.amount, { managerId: sw.managerId })) throw new NotFound()
     const access = raiseWriteOf(ctx, sw.managerId)
     if (!access) throw new Forbidden()

@@ -40,6 +40,14 @@ export function canWritePurchase(ctx: Ctx, managerId: string | null): boolean {
 }
 
 /**
+ * 소프트웨어 하나의 금액(`cost.amount`)이 보이는가 — 조회 공개이거나, 그 소프트웨어의 관리 책임자이면서 공개 범위의 관리 책임자 칸에서 켜짐(13-221).
+ * 소프트웨어 상세 요약 줄의 "월간 비용" · "가장 이른 갱신" · "내년 예상 인상률" 세 칸과 인상률 쓰기가 이 판정 하나를 쓴다(03-decisions 13-227, 리뷰 R-128).
+ */
+export function canSeeSoftwareAmount(ctx: Ctx, managerId: string | null): boolean {
+  return canSeeField(ctx, fields.amount, { managerId })
+}
+
+/**
  * 소프트웨어의 "내년 예상 인상률(%)" 을 쓸 수 있는가(screens "다른 화면에 더하는 칸", 03-decisions 13-189 · 13-221, 리뷰 R-101 · R-122).
  * - `any` — `software` 수정과 `cost` 조회(리뷰 R-101 그대로). 자동 값이 있어도 덮어쓴다.
  * - `noAuto` — 그 소프트웨어의 관리 책임자이고 금액(`cost.amount`)이 정보 공개 범위로 보인다. 자동 값(갱신 기록 · 회사 평균 · 소비자물가)이
@@ -48,6 +56,6 @@ export function canWritePurchase(ctx: Ctx, managerId: string | null): boolean {
  */
 export function raiseWriteOf(ctx: Ctx, managerId: string | null): 'any' | 'noAuto' | null {
   if (canManageAccount(ctx) && canSeeCost(ctx)) return 'any'
-  if (canManageAccountOf(ctx, { managerId }) && canSeeField(ctx, fields.amount, { managerId })) return 'noAuto'
+  if (canManageAccountOf(ctx, { managerId }) && canSeeSoftwareAmount(ctx, managerId)) return 'noAuto'
   return null
 }
