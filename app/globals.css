@@ -401,7 +401,9 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .changes__table tbody tr.is-open { background: var(--greenF); }
 /* 시각 · 수행자 · 작업 · 대상 · 변경 내용 · 펼치기(step-U U-12g, 정본 Ex10) */
 .changes__table { min-width: 980px; }
-.changes__table th:nth-child(1) { width: 13%; }
+/* 시각 칸은 비율이 아닌 글자 폭 — "yyyy/mm/dd HH:mm" 16자가 본문 14px 로 한 줄에 다 보이게(리뷰 R-130).
+   머리 칸은 12px 라 ch 를 14/12 배로 키우고, 좌우 여백 20px 을 더한다. 숫자는 tabular-nums 라 0 의 폭(1ch)을 넘지 않는다 */
+.changes__table th:nth-child(1) { width: calc(16ch * 14 / 12 + 20px); }
 .changes__table th:nth-child(2) { width: 21%; }
 .changes__table th:nth-child(3) { width: 10%; }
 .changes__table th:nth-child(4) { width: 22%; }
