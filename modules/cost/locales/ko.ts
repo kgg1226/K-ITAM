@@ -393,7 +393,7 @@ export const ko = {
     idleSub: (n: number) => `누계 · 플랜 ${n}개`,
     idleUsed: (n: number) => `사용 ${n}시트`,
     idleIdle: (n: number) => `미사용 ${n}시트`,
-    idleMonthly: '축소 가능(월 결제)',
+    idleMonthly: '축소 권고(월 결제)',
     idleAnnual: '다음 갱신 시 축소 권고(연 결제)',
     idleSeats: (label: string, n: number) => `${label} ${n}시트`,
     idleMonthlyWon: (w: string) => `매월 ${w}`,
