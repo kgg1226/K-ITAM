@@ -2908,8 +2908,10 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 
 /* ── 최고 관리자 설정 (단계 U-3, 시안 SuperAdminUsers · SuperAdminGroups) ── */
 .admin { max-width: 1200px; }
-.admin__grid { display: grid; grid-template-columns: minmax(240px, 300px) 1fr; gap: 16px; align-items: start; margin-top: 16px; }
-@media (max-width: 900px) { .admin__grid { grid-template-columns: 1fr; } }
+/* 오른쪽 칸은 minmax(0, 1fr) — `1fr` 의 최솟값은 내용 폭이라 항목별 권한 표가 칸을 밀어 390px 문서가 가로로 넘쳤다(리뷰 R-129).
+   표는 `.table-scroll` 래퍼 안에서만 민다 */
+.admin__grid { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 16px; }
+@media (max-width: 900px) { .admin__grid { grid-template-columns: minmax(0, 1fr); } }
 .admin__list ul { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 2px; }
 .admin__list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .admin__list-head h2 { margin: 0; }
@@ -2923,7 +2925,7 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .admin__person small { display: block; color: var(--tx3); font-size: 13px; }
 .admin__tags { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 .admin__tags .tag + .tag { margin-left: 0; }
-.admin__editor { display: grid; gap: 16px; min-width: 0; }
+.admin__editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; } /* 열을 적지 않으면 auto 라 표 폭이 칸을 민다(R-129) */
 .admin__name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: 14px; color: var(--tx); }
 .admin__sub { font-size: 13px; font-weight: 400; color: var(--tx3); }
 .admin__sub .mono, .admin__diff .mono, .admin__temp code { font-family: var(--mono); }
