@@ -9,6 +9,7 @@ import { overflowsX, softwareNamed, uniqueTag, watchErrors } from './helpers'
  * - 그 소프트웨어의 관리 책임자(권한 그룹 없음) — 금액을 관리 책임자에게 공개하면 칸과 "입력" 버튼이 보인다. 누르면 한 칸 · 저장 · 취소,
  *   저장하면 값이 "n%" 로 바뀌고 초점이 "입력" 버튼으로 돌아온다. Esc 는 취소. 범위 밖 값은 칸 아래 오류.
  * - 금액 공개를 닫으면 칸째 없다.
+ * - 리뷰 R-128(13-227) — 요약 줄의 "월간 비용" · "가장 이른 갱신" 도 인상률과 같은 판정이다. 관리 책임자에게 세 칸이 함께 보이고, 공개를 닫으면 세 칸이 함께 빠진다.
  * 자동 값이 있을 때 버튼이 없는 경우 · 남의 소프트웨어는 DB 시험(finance-forecast.db.test)이 본다 — 자동 값은 다른 시험의 계약에 따라 달라진다.
  *
  * 사용자는 이 시험이 만든다 — 임시 비밀번호는 api 응답에서 받아 메모리에만 두고 찍지 않는다(r72-renew 와 같은 길). 출처 IP 는 문서용 예약 대역
@@ -76,6 +77,10 @@ async function clearRaise(page: Page, id: string) {
   expect.soft(res.status(), '인상률 비우기').toBe(204)
 }
 
+/** 요약 줄 금액 세 칸의 이름(리뷰 R-128) — 같은 판정이라 함께 보이고 함께 빠진다 */
+const AMOUNT_CELLS = ['월간 비용', '가장 이른 갱신', '내년 예상 인상률']
+const summaryTerms = (p: Page) => p.locator('.software-detail__summary dt')
+
 const raiseItem = (p: Page) => p.locator('.software-detail__summary > div').filter({ has: p.locator('dt', { hasText: '내년 예상 인상률' }) })
 
 test('요약 줄 "내년 예상 인상률" — 비용 수정 권한자는 값만, 관리 책임자는 "입력" → 한 칸 · 저장 · 취소, 공개를 닫으면 칸째 없다(R-125)', async ({ page, browser }) => {
@@ -111,7 +116,10 @@ test('요약 줄 "내년 예상 인상률" — 비용 수정 권한자는 값만
       await expect(item.locator('dd')).toContainText('—')
       const open = item.getByRole('button', { name: '입력' })
       await expect(open).toBeVisible()
+      // 금액 세 칸이 함께 보인다(R-128)
+      for (const name of AMOUNT_CELLS) await expect(summaryTerms(user).filter({ hasText: name }), name).toHaveCount(1)
       await shot(user, `r125-summary-light-${width}`)
+      if (width === 1280) await shot(user, 'r128-summary-manager-light-1280')
       await open.click()
       const input = item.getByRole('textbox', { name: '내년 예상 인상률(%)' })
       await expect(input).toBeFocused()
@@ -147,7 +155,7 @@ test('요약 줄 "내년 예상 인상률" — 비용 수정 권한자는 값만
       await vis.save(false, `e2e R-125 공개 범위 되돌림 ${tag}`)
       opened = false
       await user.reload()
-      await expect(user.locator('.software-detail__summary dt', { hasText: '내년 예상 인상률' })).toHaveCount(0)
+      for (const name of AMOUNT_CELLS) await expect(summaryTerms(user).filter({ hasText: name }), name).toHaveCount(0)
     }
     // 범위 밖 값(100.5)을 일부러 보낸 400 하나만 — 그 밖의 콘솔 오류는 없다
     expect(userErrors.filter((e) => !e.includes('status of 400'))).toEqual([])

@@ -8,7 +8,7 @@ import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { kstToday } from '@/core/domain/day'
 import { log } from '@/core/infra/log'
 import { updateSoftware } from '@/modules/account/service'
-import { createContract, findSoftwareRaise, getFinanceOverview, getForecastFinance, findSoftwareRaiseSummary, runCpiCollect, updateSoftwareRaise } from '../service'
+import { createContract, findSoftwareRaise, getFinanceOverview, getForecastFinance, findSoftwareRaiseSummary, findSoftwareSummaryCost, runCpiCollect, updateSoftwareRaise } from '../service'
 import { ASSET_MANAGER, OLD_ADMIN, asCtx, asUser, withVisibility } from '@/tests/ctx'
 
 const admin: Ctx = asCtx('u-forecast', OLD_ADMIN)
@@ -321,5 +321,45 @@ describe('요약 줄 "내년 예상 인상률" 칸 · "입력" 버튼(13-225 · 
     const { sw, open } = await managed('바 문서')
     await updateSoftwareRaise(open, { softwareId: sw.id, version: 0, expectedRaisePct: '4.5' })
     expect(await findSoftwareRaiseSummary(open, sw.id)).toMatchObject({ admin: 4.5, summaryInput: true })
+  })
+})
+
+describe('요약 줄 세 칸(월간 비용 · 가장 이른 갱신 · 내년 예상 인상률)은 같은 판정 하나(13-227 · 리뷰 R-128)', () => {
+  async function managed(name: string) {
+    const p = await prisma.person.create({ data: { name: `${name} 담당`, email: `r128-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}@example.com` } })
+    const sw = await prisma.software.create({ data: { name, type: 'SAAS', managerId: p.id } })
+    await annual(sw.id, `${name} 연간`, 1_200_000)
+    return { sw, me: asUser(`u-${p.id.slice(0, 8)}`, p.id) }
+  }
+  /** 세 칸이 보이는가 — 둘 다 null 이면 칸째 없음, 둘 다 값이면 세 칸 모두 */
+  async function cells(ctx: Ctx, swId: string) {
+    const [cost, raise] = await Promise.all([findSoftwareSummaryCost(ctx, swId), findSoftwareRaiseSummary(ctx, swId)])
+    expect(cost === null).toBe(raise === null)
+    return cost
+  }
+
+  it('(가) 금액을 관리 책임자에게만 공개 — 맡은 관리 책임자에게 세 칸 모두, 맡지 않은 사람에게 세 칸 모두 없음', async () => {
+    const OPEN = { 'cost.amount': { general: false, manager: true } }
+    const { sw, me } = await managed('가 협업도구')
+    const other = await managed('나 회의도구')
+    const mine = await cells(withVisibility(me, OPEN), sw.id)
+    expect(mine).toEqual({ monthlyKrw: '100000', renewOn: day(340), renewDays: 340 })
+    expect(await cells(withVisibility(other.me, OPEN), sw.id)).toBeNull()
+  })
+
+  it('(나) 금액 비공개 — 관리 책임자에게도 세 칸 모두 없음', async () => {
+    const { sw, me } = await managed('다 그림도구')
+    expect(await cells(me, sw.id)).toBeNull()
+  })
+
+  it('(다) `cost.amount` 조회 권한자 — 맡지 않아도 세 칸 모두', async () => {
+    const { sw } = await managed('라 설계도구')
+    const viewer = withVisibility(asCtx('u-r128-viewer', ASSET_MANAGER), { 'cost.amount': { general: true, manager: false } })
+    expect(await cells(viewer, sw.id)).toMatchObject({ monthlyKrw: '100000', renewOn: day(340) })
+    expect(await cells(admin, sw.id)).toMatchObject({ monthlyKrw: '100000' })
+  })
+
+  it('없는 소프트웨어 — 칸째 없음(null)', async () => {
+    expect(await findSoftwareSummaryCost(admin, '00000000-0000-4000-8000-000000000000')).toBeNull()
   })
 })
