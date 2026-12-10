@@ -153,7 +153,7 @@ describe('즉시 내보내기 — 기간 칸(03-flows 15 "기간 · 파일 형�
     expect(defaultPeriod(new Date('2026-11-30T23:30:00Z'))).toEqual({ from: '2026-12-01', to: '2026-12-01' })
     expect(defaultPeriod(new Date('2026-11-29T03:00:00Z'))).toEqual({ from: '2026-11-01', to: '2026-11-29' })
   })
-  it('끝일이 시작일보다 앞서면 reversed, 빈 칸 · 없는 날은 missing, 같은 날은 된다', () => {
+  it('종료일이 시작일보다 앞서면 reversed, 빈 칸 · 없는 날은 missing, 같은 날은 된다', () => {
     expect(periodProblem({ from: '2026-11-10', to: '2026-11-09' })).toBe('reversed')
     expect(periodProblem({ from: '2026-11-10', to: '2026-11-10' })).toBeNull()
     expect(periodProblem({ from: '2026-11-01', to: '2026-11-29' })).toBeNull()

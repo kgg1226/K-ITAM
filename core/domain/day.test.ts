@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { RENEW_SOON_DAYS, SOON_NEAR_DAYS, dayOf, daysLeftText, daysRemainText, daysRemainTone, kstDayOf, kstToday, relativeTime, shiftDays } from './day'
+import { RENEW_SOON_DAYS, SOON_NEAR_DAYS, dayOf, daysLeftText, daysRemainText, daysRemainTone, kstDayOf, kstToday, periodProblem, relativeTime, shiftDays } from './day'
 import { common } from '@/core/locales/ko'
 
 describe('dayOf · kstDayOf — 날짜 칸과 시각 칸을 가른다 (리뷰 01 R-8)', () => {
@@ -203,5 +203,15 @@ describe('곧 만료의 남은 날 — "n일 남음 / n일 지남" 한 꼴, 0 �
     expect(daysRemainTone(0)).toBe('near')
     expect(daysRemainTone(7)).toBe('near')
     expect(daysRemainTone(8)).toBe('')
+  })
+})
+
+describe('periodProblem — 내보내기 · 변경 이력이 같이 쓰는 기간 규칙(13-229, 리뷰 R-132)', () => {
+  it('종료일이 시작일보다 앞서면 reversed, 같은 날 · 맞는 기간은 null, 빈 칸 · 없는 날은 missing', () => {
+    expect(periodProblem({ from: '2026-12-31', to: '2026-01-01' })).toBe('reversed')
+    expect(periodProblem({ from: '2026-12-10', to: '2026-12-10' })).toBeNull()
+    expect(periodProblem({ from: '2026-01-01', to: '2026-12-31' })).toBeNull()
+    expect(periodProblem({ from: '2026-12-01' })).toBe('missing')
+    expect(periodProblem({ from: '2026-02-30', to: '2026-03-01' })).toBe('missing')
   })
 })
