@@ -146,7 +146,8 @@ test('분류 · 속성 정의 · 조직도 — 긴 이름의 자산 표, 빈 분
     await expect(page.locator('.attr-def__empty')).not.toContainText('아래에서')
 
     await user.goto(`/ko/settings/attributes?classId=${empty.id}`)
-    await expect(user.getByRole('region', { name: '속성 정의 사용 안내' })).toContainText('아래 분류 목록에서 속성을 추가할 분류를 선택합니다.')
+    // 사용 안내(속성 추가 순서)는 수정 권한이 있을 때만(R-137)
+    await expect(user.getByRole('region', { name: '속성 정의 사용 안내' })).toHaveCount(0)
     await expect(user.locator('.attr-def__empty > p')).toHaveText('이 분류에는 속성이 없습니다.')
     expect(userErrors).toEqual([])
   } finally {
