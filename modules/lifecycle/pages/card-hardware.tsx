@@ -7,8 +7,10 @@ import { ko } from '../locales/ko'
 
 /** 도넛에 그리는 보유 상태 — 가운데 숫자(보유 대수, 폐기 제외)와 합이 같다. 폐기는 범례 아래 한 줄로 따로 */
 const HELD: OpStatus[] = ['IN_USE', 'IN_STOCK', 'WIPE_REQUIRED', 'REPAIR']
+// 상태별 도넛은 범주형 차트라 범주색 토큰을 쓴다(design-system "차트", U-15 — 청록 명도 단계로는 구분되지 않고, 의미색 amber 는 "주의" 로
+// 읽힌다). 사용 중 c1 · 수리 중 c2 · 초기화 필요 c3 · 재고 cg(디자인 회신 2026/12/10, dataviz 검사기 결과에 따름). 폐기는 도넛 밖 범례 줄
 const TONE: Record<OpStatus, string> = {
-  IN_USE: 'var(--a700)', IN_STOCK: 'var(--a400)', WIPE_REQUIRED: 'var(--amber)', REPAIR: 'var(--a200)', DISPOSED: 'var(--bd2)',
+  IN_USE: 'var(--c1)', IN_STOCK: 'var(--cg)', WIPE_REQUIRED: 'var(--c3)', REPAIR: 'var(--c2)', DISPOSED: 'var(--bd2)',
 }
 
 /**
