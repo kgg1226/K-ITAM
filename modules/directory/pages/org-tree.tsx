@@ -102,7 +102,8 @@ export default async function OrgTreePage(props: {
               />
             </>
           ) : (
-            <p className="split-pane__empty">{ko.orgPickHint}</p>
+            // 수정 권한이 없으면 고친다는 말 없이 보기만 안내한다(R-135, 13-230 과 같은 원칙) — 판정은 위의 서버 값 `canManage`
+            <p className="split-pane__empty">{canManage ? ko.orgPickHint : ko.orgPickHintView}</p>
           )}
         </section>
       </div>
