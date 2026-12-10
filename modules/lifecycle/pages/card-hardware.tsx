@@ -1,22 +1,80 @@
+import Link from 'next/link'
 import type { PanelProps } from '@/core/slots'
-import { FigureCard } from '@/core/ui/figure-card'
 import { assetListHref } from '@/core/ui/links'
-import { getHardwareCount } from '../service'
+import { getDashboard, getHardwareCount } from '../service'
+import type { OpStatus } from '../dto'
 import { ko } from '../locales/ko'
 
+/** 도넛에 그리는 보유 상태 — 가운데 숫자(보유 대수, 폐기 제외)와 합이 같다. 폐기는 범례 아래 한 줄로 따로 */
+const HELD: OpStatus[] = ['IN_USE', 'IN_STOCK', 'WIPE_REQUIRED', 'REPAIR']
+const TONE: Record<OpStatus, string> = {
+  IN_USE: 'var(--a700)', IN_STOCK: 'var(--a400)', WIPE_REQUIRED: 'var(--amber)', REPAIR: 'var(--a200)', DISPOSED: 'var(--bd2)',
+}
+
 /**
- * 대시보드 카드 줄 — "하드웨어 자산 n대"(03-decisions 13-102, screens.md "대시보드" 카드 줄, 기준 그림 U3).
- * 아래 줄은 대분류별 대수 앞 셋 + 기타. 숫자는 자산 목록으로 간다.
+ * 대시보드 "하드웨어 자산" 카드 — 인포그래픽형(03-decisions 13-226, 기준 그림 `mockup/dashboard-info-1210/`). 예전 카드 줄의 "하드웨어 자산 n대"
+ * (13-102)와 맨 아래 "자산 상태" 막대를 한 카드로 옮겼다 — 값은 그대로이고 형태만 바뀐다. 상태별 도넛(가운데 보유 대수), 범례마다 대수 · 비율과
+ * 상태로 거른 자산 목록 링크, 범례 아래 구분선 한 줄에 대분류별 대수 상위 3 + 기타(디자인 회신 2026/12/10).
+ * 도넛은 그림이라 같은 값을 `aria-label` 로 준다. 자산이 없으면 빈 도넛을 그리지 않고 안내 한 줄(시안 InfographicEmpty).
  */
 export default async function CardHardware({ ctx, locale }: PanelProps) {
-  const h = await getHardwareCount(ctx)
-  const parts = [...h.top.map((g) => `${g.name} ${g.count}`), ...(h.rest > 0 ? [ko.cardHardwareRest(h.rest)] : [])]
+  const [d, h] = await Promise.all([getDashboard(ctx), getHardwareCount(ctx)])
+  const list = assetListHref(locale)
+  const countOf = (s: OpStatus) => d.byStatus.find((x) => x.status === s)?.count ?? 0
+  const held = HELD.reduce((sum, s) => sum + countOf(s), 0)
+  const disposed = countOf('DISPOSED')
+  const pct = (n: number) => (held > 0 ? Math.round((n / held) * 100) : 0)
+  // conic-gradient 의 조각 — 0 인 상태는 건너뛴다
+  let at = 0
+  const stops = HELD.filter((s) => countOf(s) > 0).map((s) => {
+    const from = at
+    at += (countOf(s) / held) * 100
+    return `${TONE[s]} ${from}% ${at}%`
+  })
+  const groups = [...h.top.map((g) => `${g.name} ${g.count}`), ...(h.rest > 0 ? [ko.cardHardwareRest(h.rest)] : [])]
+
   return (
-    <FigureCard
-      label={ko.cardHardware}
-      value={ko.cardHardwareValue(h.total)}
-      href={assetListHref(locale)}
-      lines={[parts.length > 0 ? parts.join(' · ') : ko.cardHardwareNone]}
-    />
+    <section className="info-card info-card--hardware" aria-labelledby="info-hardware">
+      <header className="info-card__head">
+        <h2 id="info-hardware" className="info-card__title">{ko.cardHardware}</h2>
+        <p className="info-card__note">{ko.cardHardwareByStatus}</p>
+      </header>
+      {held === 0 ? (
+        <p className="info-card__empty">{d.total === 0 ? ko.dashEmpty : ko.cardHardwareNone}</p>
+      ) : (
+        <div className="hw-donut">
+          <Link
+            href={list}
+            className="hw-donut__ring"
+            style={{ background: `conic-gradient(${stops.join(', ')})` }}
+            aria-label={`${ko.cardHardware} ${ko.cardHardwareValue(held)} — ${HELD.map((s) => `${ko.opStatus[s]} ${countOf(s)}`).join(', ')}`}
+          >
+            <span className="hw-donut__hole" aria-hidden>
+              <b className="hw-donut__num">{held}</b>
+              <small className="hw-donut__unit">{ko.cardHardwareUnit}</small>
+            </span>
+          </Link>
+          <ul className="hw-donut__legend">
+            {HELD.map((s) => (
+              <li key={s}>
+                <i className="hw-donut__dot" style={{ background: TONE[s] }} aria-hidden />
+                <Link href={`${list}?status=${s}`}>{ko.opStatus[s]}</Link>
+                <b className="tnum">{ko.cardHardwareValue(countOf(s))}</b>
+                <span className="hw-donut__pct tnum">{pct(countOf(s))}%</span>
+              </li>
+            ))}
+            {disposed > 0 && (
+              <li className="hw-donut__disposed">
+                <i className="hw-donut__dot" style={{ background: TONE.DISPOSED }} aria-hidden />
+                <Link href={`${list}?status=DISPOSED`}>{ko.opStatus.DISPOSED}</Link>
+                <b className="tnum">{ko.cardHardwareValue(disposed)}</b>
+                <span className="hw-donut__pct" />
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
+      {groups.length > 0 && <p className="info-card__foot">{ko.cardHardwareGroups(groups.join(' · '))}</p>}
+    </section>
   )
 }
