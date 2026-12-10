@@ -29,7 +29,7 @@ export default async function PersonAssets({ ctx, locale, subjectId }: PanelProp
                 <tr key={r.id}>
                   <td className="person-card__mono"><Link href={assetHref(locale, r.id)}>{r.assetNo}</Link></td>
                   <td>{r.name}</td>
-                  <td className="person-card__mono">{showDate(r.assignedOn)}</td>
+                  <td className="tnum">{showDate(r.assignedOn)}</td>
                 </tr>
               ))}
             </tbody>

@@ -99,7 +99,7 @@ export function PersonAccountRows({ rows, locale }: { rows: PersonAccountRow[]; 
                     : r.planName === '' ? null
                       : <Link className="person-card__plan" href={softwareHref(locale, r.softwareId)}>{r.planName}</Link>}
                 </td>
-                <td className="person-card__mono">{showDate(r.assignedOn)}</td>
+                <td className="tnum">{showDate(r.assignedOn)}</td>
                 <td>
                   <span className={r.basis === 'INDIVIDUAL' ? 'tag' : 'tag tag--pending'}>
                     {r.basisHref ? <Link href={r.basisHref}>{r.basisLabel}</Link> : r.basisLabel}

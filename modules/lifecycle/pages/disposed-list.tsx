@@ -75,7 +75,7 @@ export default async function DisposedListPage(props: {
             <tbody>
               {rows.map((r) => (
                 <tr key={`${r.assetId}-${r.at}`}>
-                  <td className="mono">{showDate(r.at)}</td>
+                  <td className="tnum">{showDate(r.at)}</td>
                   <td className="assets__no"><Link href={assetHref(locale, r.assetId)}>{r.assetNo}</Link></td>
                   {/* 말줄임하는 칸은 전체 글을 title 로(리뷰 R-63 라) — 글은 잘리지 않고 DOM 에 그대로라 화면 읽기 · 찾기 · 복사는 전체를 본다 */}
                   <td title={r.name}>{r.name}</td>
