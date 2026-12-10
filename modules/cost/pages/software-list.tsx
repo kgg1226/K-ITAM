@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canManageAccount, canSeeField } from '@/core/domain/auth/policy'
 import { dayClass, daysLeftText } from '@/core/domain/day'
+import { DaysLeftBare } from '@/core/ui/days-left'
 import { canSeePlanPrice, getAssignChoices, listSoftware, managerFilterOf, type SoftwareType } from '@/modules/account/reads'
 import { uuidOrUndefined } from '@/core/http/page-guard'
 import { AssignBlock, SoftwareNew } from '@/modules/account/ui'
@@ -52,7 +53,7 @@ function pick<T extends string>(value: string | undefined, allowed: readonly T[]
   return value && (allowed as readonly string[]).includes(value) ? (value as T) : undefined
 }
 
-/** 갱신일까지 남은 날 — "갱신 31일 전 · 오늘 갱신 · 갱신 31일 지남"(목록 · 카드가 같은 말, 03-decisions 13-104) */
+/** 갱신일까지 남은 날 — "갱신 31일 전 · 오늘 갱신 · 갱신 31일 지남"(요약 카드, 03-decisions 13-104). 표의 갱신일 열은 사건의 말을 뺀 `DaysLeftBare`(13-224) */
 function renewText(days: number): string {
   return daysLeftText(ko.dayEvent.renew, days)
 }
@@ -324,8 +325,9 @@ export default async function SoftwareListPage(props: {
                       {showCost && (
                         <td className="nowrap">
                           <span className="num">{showDate(c?.renewOn)}</span>
+                          {/* 열 이름이 "갱신일" 이라 사건의 말은 뺀다 — "31일 전"(03-decisions 13-224). 위 카드의 줄은 그대로 "갱신 31일 전" */}
                           {c?.renewDays !== null && c?.renewDays !== undefined && (
-                            <span className={`dday ${dayClass(c.renewDays)}`}>{renewText(c.renewDays)}</span>
+                            <span className={`dday ${dayClass(c.renewDays)}`}><DaysLeftBare event={ko.dayEvent.renew} days={c.renewDays} /></span>
                           )}
                         </td>
                       )}
