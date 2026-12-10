@@ -945,6 +945,9 @@ main { padding: 28px 32px 48px; min-width: 0; }
   .info-hbars li { grid-template-columns: minmax(0, 1fr) 4em 6.5em; }
   .info-hbars__track { display: none; }
   .info-cols__val { display: none; }
+  /* 390px 에서 열두 달 이름이 "10 / 월" 로 꺾이지 않게 — 사이를 좁히고 줄바꿈하지 않는다 */
+  .info-cols, .info-cols__axis, .info-line__axis { gap: 4px; }
+  .info-cols__axis span, .info-line__axis span { white-space: nowrap; }
 }
 /* 갱신 일정 카드의 "지난 갱신 n건"(13-193 ④) — 위험색. 글이 뜻을 말한다 */
 .info-renew__past { color: var(--red); font-weight: 600; }

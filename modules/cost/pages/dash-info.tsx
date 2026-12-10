@@ -226,6 +226,7 @@ function RenewCard({ x, soon, past, href, listHref }: { x: RenewalsFinanceDto; s
     const day = Number(on.slice(8, 10))
     return ((Math.max(0, i) + (day - 1) / 31) / Math.max(1, months.length)) * 100
   }
+  // 목록은 여섯 건까지, 타임라인 점은 앞으로 12개월의 갱신 전부(리뷰 176 확인 중 찾음)
   const items = x.rows.slice(0, 6)
   return (
     <section className="info-card info-card--renew" aria-labelledby="info-renew">
@@ -252,7 +253,7 @@ function RenewCard({ x, soon, past, href, listHref }: { x: RenewalsFinanceDto; s
       {first && (
         <div className="info-line" aria-hidden>
           <span className="info-line__rule" />
-          {items.map((r) => <span key={r.contractId} className="info-line__dot" style={{ left: `${at(r.on)}%` }} />)}
+          {x.rows.map((r) => <span key={r.contractId} className="info-line__dot" style={{ left: `${at(r.on)}%` }} />)}
           <div className="info-line__axis" style={{ gridTemplateColumns: `repeat(${months.length}, minmax(0, 1fr))` }}>
             {months.map((m) => <span key={m}>{t.monthName(Number(m.slice(5, 7)))}</span>)}
           </div>
