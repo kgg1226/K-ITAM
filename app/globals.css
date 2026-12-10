@@ -819,18 +819,23 @@ main { padding: 28px 32px 48px; min-width: 0; }
 /* 대시보드 — 오늘 할 일 · 비용 카드 · 자산 상태(screens.md "대시보드", 시안 Main.png, 단계 U-7) */
 .dash__today { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 0 0 20px; }
 .dash__today > .panel { margin: 0; }
+/* 오늘 할 일 — 인포그래픽형(13-226): 원 안의 큰 숫자 + 이름 · 보조 줄. 의미색은 원에만, 0 은 회색 원 */
 .today-card {
-  height: 100%; padding: 18px 20px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);
-  display: flex; flex-direction: column; gap: 8px;
+  height: 100%; padding: 16px 20px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);
+  display: flex; align-items: center; gap: 16px;
 }
-.today-card__label { margin: 0; font-size: 13px; font-weight: 600; color: var(--tx2); }
-.today-card__num { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.today-card__sub { margin: 0; font-size: 13px; color: var(--tx3); }
-.today-card__sub a { color: inherit; }
-.today-card--danger { background: var(--redF); border-color: var(--redB); }
-.today-card--danger .today-card__label, .today-card--danger .today-card__num, .today-card--danger .today-card__sub { color: var(--red); }
-.today-card--warn { background: var(--amberF); border-color: var(--amberB); }
-.today-card--warn .today-card__label, .today-card--warn .today-card__num, .today-card--warn .today-card__sub { color: var(--amber); }
+.today-card__num {
+  flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--neutF); color: var(--tx);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1;
+}
+.today-card__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.today-card__label { margin: 0; font-size: 14px; font-weight: 600; color: var(--tx); }
+.today-card__sub { margin: 0; font-size: 12px; color: var(--tx3); }
+.today-card__sub a { color: inherit; white-space: nowrap; }
+.today-card--danger .today-card__num { background: var(--redF); color: var(--red); }
+.today-card--warn .today-card__num { background: var(--amberF); color: var(--amber); }
+.today-card--zero .today-card__num { color: var(--tx3); }
 
 /* 카드 줄(screens.md "대시보드" 카드 줄, 03-decisions 13-102, 기준 그림 U3) — 오늘 할 일 아래 카드 넷. 한 조각이 카드 여럿을 그리므로
    조각 상자는 칸을 만들지 않는다(display: contents — 카드가 곧 격자의 칸). 넓으면 넷, 좁으면 둘 · 하나 */

@@ -14,13 +14,18 @@ export function TodayCard({ tone, label, count, sub, href }: {
   sub: string
   href: string
 }) {
+  // 인포그래픽형(03-decisions 13-226, 기준 그림 `mockup/dashboard-info-1210/`) — 원 안의 큰 숫자와 오른쪽의 이름 · 보조 줄. 0 은 회색 원.
+  // 색은 지금처럼 급한 둘만(screens "대시보드" — 의미색은 분실 자산 · 초기화 필요), "목록 보기 →" 는 보조 줄 끝에 그대로 둔다(S-16)
+  const look = count === 0 ? 'zero' : tone
   return (
-    <section className={`today-card${tone ? ` today-card--${tone}` : ''}`} aria-label={label}>
-      <h2 className="today-card__label">{label}</h2>
+    <section className={`today-card${look ? ` today-card--${look}` : ''}`} aria-label={label}>
       <strong className="today-card__num">{count}</strong>
-      <p className="today-card__sub">
-        {sub} · <Link href={href}>{common.todayMore} →</Link>
-      </p>
+      <div className="today-card__text">
+        <h2 className="today-card__label">{label}</h2>
+        <p className="today-card__sub">
+          {sub} · <Link href={href}>{common.todayMore} →</Link>
+        </p>
+      </div>
     </section>
   )
 }
