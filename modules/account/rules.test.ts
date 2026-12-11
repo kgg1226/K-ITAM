@@ -288,7 +288,7 @@ describe('직무 추가 칸이 보낸 기본 라이선스의 모양(03-decisions
   })
 
   it('모양이 틀리면 null — 목록이 아님 · 다른 열쇠 · uuid 아님 · 줄이 객체가 아님', () => {
-    for (const v of ['Figma', { softwareId: A }, [{ softwareId: A, planId: null, isAdmin: true }], [{ softwareId: 'figma' }],
+    for (const v of ['Sketchline', { softwareId: A }, [{ softwareId: A, planId: null, isAdmin: true }], [{ softwareId: 'sketchline' }],
       [{ softwareId: A, planId: 'pro' }], [{ softwareId: A, planId: 3 }], [A], [null], [[A]]]) {
       expect(parseJobDefaultItems(v), JSON.stringify(v)).toBeNull()
     }

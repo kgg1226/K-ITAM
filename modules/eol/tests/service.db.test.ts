@@ -54,7 +54,7 @@ async function pc(over: {
   return registerAsset(admin, {
     name: over.name ?? '노트북',
     serial: null, classId: null, attrs: {},
-    model: over.model ?? 'ThinkPad T14',
+    model: over.model ?? 'Nova T14',
     osProduct: over.osProduct ?? 'windows',
     osRelease: over.osRelease ?? '10-22h2',
     osEdition: over.osEdition ?? '',
@@ -106,7 +106,7 @@ describe('판정 네 갈래', () => {
     await pc()
     await eolRow({ eolDate: PAST })
     await eolRow({ release: '11-24h2', edition: 'w', label: '11 24H2 (W)', eolDate: FUTURE })
-    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+    await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-24h2' })
 
     const { rows, summary } = await listEolAssets(admin)
     expect(rows[0]!.verdict).toBe('UPGRADE')
@@ -118,7 +118,7 @@ describe('판정 네 갈래', () => {
     await pc()
     await eolRow({ eolDate: PAST })
     await eolRow({ release: '11-21h2', edition: 'w', eolDate: addDays(T, -1) })
-    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-21h2' })
+    await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-21h2' })
 
     const { rows, summary } = await listEolAssets(admin)
     expect(rows[0]!.verdict).toBe('REPLACE')
@@ -128,7 +128,7 @@ describe('판정 네 갈래', () => {
   it('상위 OS 가 미수집이면 업그레이드로 본다 — 수집 공백으로 예산을 잡지 않는다', async () => {
     await pc()
     await eolRow({ eolDate: PAST })
-    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-26h2' })
+    await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-26h2' })
     expect((await listEolAssets(admin)).rows[0]!.verdict).toBe('UPGRADE')
   })
 
@@ -179,7 +179,7 @@ describe('확인 기록', () => {
     const a = await pc()
     await eolRow({ eolDate: PAST })
     await eolRow({ release: '11-24h2', edition: 'w', eolDate: FUTURE })
-    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+    await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-24h2' })
 
     await confirmEol(admin, { assetId: a.id, note: '벤더 문서 확인' })
     const { rows } = await listEolAssets(admin)
@@ -197,7 +197,7 @@ describe('확인 기록', () => {
     const a = await pc()
     await eolRow({ eolDate: PAST })
     await eolRow({ release: '11-24h2', edition: 'w', eolDate: FUTURE })
-    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+    await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-24h2' })
     const logsBefore = await prisma.changeLog.count()
 
     await confirmEol(admin, { assetId: a.id })
@@ -209,7 +209,7 @@ describe('확인 기록', () => {
     const a = await pc()
     await eolRow({ eolDate: PAST })
     await eolRow({ release: '11-24h2', edition: 'w', eolDate: FUTURE })
-    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+    await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-24h2' })
     await confirmEol(admin, { assetId: a.id })
 
     // 같은 제품의 다른 릴리스로 올렸고 그것도 종료된 상태
@@ -241,8 +241,8 @@ describe('확인 기록', () => {
 
 describe('하드웨어 상위 OS 지원', () => {
   it('등록하고 같은 모델이면 덮어쓴다', async () => {
-    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
-    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-26h2' })
+    await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-24h2' })
+    await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-26h2' })
     const rows = await listHwSupport(admin)
     expect(rows).toHaveLength(1)
     expect(rows[0]!.maxOs).toBe('windows 11-26h2')
@@ -262,7 +262,7 @@ describe('하드웨어 상위 OS 지원', () => {
     await pc()
     await eolRow({ eolDate: PAST })
     await eolRow({ release: '11-24h2', edition: 'w', eolDate: FUTURE })
-    const hw = await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+    const hw = await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-24h2' })
     expect((await listEolAssets(admin)).rows[0]!.verdict).toBe('UPGRADE')
 
     await deleteHwSupport(admin, hw.id)
@@ -283,8 +283,8 @@ describe('하드웨어 상위 OS 지원 — 변경 이력 (절대 규칙 6)', ()
     prisma.changeLog.findMany({ where: { entity: 'hw_support' }, orderBy: { at: 'asc' } })
 
   it('상위 OS 지원 등록·수정·삭제가 change_log 에 남는다', async () => {
-    const hw = await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
-    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-26h2' })
+    const hw = await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-24h2' })
+    await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-26h2' })
     await deleteHwSupport(admin, hw.id)
 
     const rows = await logs()
@@ -294,7 +294,7 @@ describe('하드웨어 상위 OS 지원 — 변경 이력 (절대 규칙 6)', ()
       ['HW_SUPPORT_DELETE', 'DELETE'],
     ])
     expect(rows.every((r) => r.entityId === hw.id)).toBe(true)
-    expect(rows[1]!.label).toBe('ThinkPad T14 → windows 11-26h2')
+    expect(rows[1]!.label).toBe('Nova T14 → windows 11-26h2')
     expect((rows[1]!.before as { maxOs: string }).maxOs).toBe('windows 11-24h2')
     expect((rows[1]!.after as { maxOs: string }).maxOs).toBe('windows 11-26h2')
   })
@@ -302,34 +302,34 @@ describe('하드웨어 상위 OS 지원 — 변경 이력 (절대 규칙 6)', ()
   it('삭제 뒤에도 옛 maxOs 와 지운 사람을 읽을 수 있다 (R-2)', async () => {
     // 행이 사라지면 그 안의 updatedBy 도 사라진다. 이력이 유일한 근거다.
     const other: Ctx = asCtx('u-other-admin', OLD_ADMIN)
-    const hw = await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+    const hw = await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-24h2' })
     await deleteHwSupport(other, hw.id)
 
     expect(await prisma.hwSupport.count()).toBe(0)
     const del = (await logs()).find((r) => r.type === 'HW_SUPPORT_DELETE')!
     expect(del.actorId).toBe('u-other-admin')
-    expect(del.before).toMatchObject({ model: 'ThinkPad T14', maxOs: 'windows 11-24h2', updatedBy: 'u-admin' })
+    expect(del.before).toMatchObject({ model: 'Nova T14', maxOs: 'windows 11-24h2', updatedBy: 'u-admin' })
     expect(del.after).toBeNull()
   })
 
   it('기록이 실패하면 등록도 되돌아간다', async () => {
     logFault.on = true
-    await expect(upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' }))
+    await expect(upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-24h2' }))
       .rejects.toThrow('이력 기록 실패')
     expect(await prisma.hwSupport.count()).toBe(0)
     expect(await logs()).toEqual([])
   })
 
   it('기록이 실패하면 수정도 되돌아간다', async () => {
-    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+    await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-24h2' })
     logFault.on = true
-    await expect(upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-26h2' }))
+    await expect(upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-26h2' }))
       .rejects.toThrow('이력 기록 실패')
     expect((await listHwSupport(admin))[0]!.maxOs).toBe('windows 11-24h2')
   })
 
   it('기록이 실패하면 삭제도 되돌아간다 — 판정이 흔적 없이 보류로 떨어지지 않는다', async () => {
-    const hw = await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+    const hw = await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-24h2' })
     logFault.on = true
     await expect(deleteHwSupport(admin, hw.id)).rejects.toThrow('이력 기록 실패')
     expect(await prisma.hwSupport.count()).toBe(1)
@@ -345,10 +345,10 @@ describe('하드웨어 상위 OS 지원 — 변경 이력 (절대 규칙 6)', ()
 describe('reads — 만료 알림이 보는 창구', () => {
   it('업그레이드·교체만 올리고 보류는 뺀다', async () => {
     const a = await pc({ name: '보류될 것', model: '모르는 모델' })
-    const b = await pc({ name: '업그레이드될 것', model: 'ThinkPad T14' })
+    const b = await pc({ name: '업그레이드될 것', model: 'Nova T14' })
     await eolRow({ eolDate: PAST })
     await eolRow({ release: '11-24h2', edition: 'w', eolDate: FUTURE })
-    await upsertHwSupport(admin, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+    await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-24h2' })
 
     const due = await listEolDue(admin)
     expect(due.map((d) => d.assetId)).toEqual([b.id])

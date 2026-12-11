@@ -54,7 +54,7 @@ describe('등록', () => {
 
   it('자산번호가 양식대로 붙는다', async () => {
     const { cls } = await fixture()
-    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+    const { id } = await registerAsset(admin, { name: '노바북', classId: cls.id, ...blank })
     const a = await getAsset(admin, id)
     // 연도는 한국 달력 기준이다 — UTC 로 세면 1월 1일 오전에 작년이 붙는다.
     expect(a.assetNo).toBe(`NB-${kstYear()}-0001`)
@@ -71,18 +71,18 @@ describe('등록', () => {
 
   it('하위 분류가 있는 분류에는 붙일 수 없다', async () => {
     const parent = await createClass(admin, { parentId: null, name: '노트북', code: 'NBP' })
-    await createClass(admin, { parentId: parent.id, name: '맥북', code: 'MB' })
+    await createClass(admin, { parentId: parent.id, name: '노바북', code: 'MB' })
     // 말단이 아닌 분류를 받으면 자산번호의 분류 코드가 어느 분류인지 모호해진다.
-    await expect(registerAsset(admin, { name: '맥북', classId: parent.id, ...blank }))
+    await expect(registerAsset(admin, { name: '노바북', classId: parent.id, ...blank }))
       .rejects.toThrow(Invalid)
     // 조사는 분류 이름이 아니라 고정된 말 "분류" 에(13-171 ④ · 리뷰 R-82 나)
-    await expect(registerAsset(admin, { name: '맥북', classId: parent.id, ...blank }))
+    await expect(registerAsset(admin, { name: '노바북', classId: parent.id, ...blank }))
       .rejects.toThrow('분류(노트북)는 하위 분류가 있어 자산에 붙일 수 없습니다. 말단 분류를 고르십시오.')
   })
 
   it('등록하면 REGISTER 이력이 남는다', async () => {
     const { cls } = await fixture()
-    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+    const { id } = await registerAsset(admin, { name: '노바북', classId: cls.id, ...blank })
     const events = await prisma.assetEvent.findMany({ where: { assetId: id } })
     expect(events.map((e) => e.type)).toEqual(['REGISTER'])
   })
@@ -125,10 +125,10 @@ describe('등록', () => {
     await createAttrDef(admin, {
       classId: cls.id, key: 'ram', label: '램', type: 'number', required: true, options: null,
     })
-    await expect(registerAsset(admin, { name: '맥북', classId: cls.id, ...blank }))
+    await expect(registerAsset(admin, { name: '노바북', classId: cls.id, ...blank }))
       .rejects.toThrow(Invalid)
     const ok = await registerAsset(admin, {
-      name: '맥북', classId: cls.id, ...blank, attrs: { ram: 16 },
+      name: '노바북', classId: cls.id, ...blank, attrs: { ram: 16 },
     })
     expect((await getAsset(admin, ok.id)).attrs).toEqual({ ram: 16 })
   })
@@ -137,7 +137,7 @@ describe('등록', () => {
 describe('배정 · 회수 · 초기화', () => {
   async function registered() {
     const f = await fixture()
-    const { id } = await registerAsset(admin, { name: '맥북', classId: f.cls.id, ...blank })
+    const { id } = await registerAsset(admin, { name: '노바북', classId: f.cls.id, ...blank })
     return { ...f, id }
   }
 
@@ -246,7 +246,7 @@ describe('배정 · 회수 · 초기화', () => {
 describe('등급 출처 문구 (리뷰 R-33)', () => {
   it('새 자산 · 배정 뒤 · 회수 뒤 · 초기화 뒤 — 물려준 직무가 없으면 재고 기본 등급', async () => {
     const { cls, person } = await fixture()
-    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+    const { id } = await registerAsset(admin, { name: '노바북', classId: cls.id, ...blank })
     const text = async (ctx: Ctx = admin) => ciaSourceText(await getAsset(ctx, id))
 
     // 새 자산 — 등록 기본값은 INHERITED 지만 물려준 직무가 없다
@@ -274,7 +274,7 @@ describe('등급 출처 문구 (리뷰 R-33)', () => {
 
   it('직접 지정 — 사용자의 직무를 비우면 등급은 그대로 두고 출처가 직접 지정이 된다', async () => {
     const { cls, person } = await fixture()
-    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+    const { id } = await registerAsset(admin, { name: '노바북', classId: cls.id, ...blank })
     await runAction(admin, { id, action: 'ASSIGN', holderId: person.id })
     const version = (await prisma.person.findUniqueOrThrow({ where: { id: person.id } })).version
     await updatePerson(admin, { id: person.id, version, jobRoleId: null })
@@ -318,15 +318,15 @@ describe('수정', () => {
     await createAttrDef(admin, {
       classId: f.cls.id, key: 'ram', label: '램', type: 'number', required: false, options: null,
     })
-    const { id } = await registerAsset(admin, { name: '맥북', classId: f.cls.id, ...blank })
+    const { id } = await registerAsset(admin, { name: '노바북', classId: f.cls.id, ...blank })
     const a = await getAsset(admin, id)
 
     await updateAsset(admin, {
-      id, version: a.version, name: '맥북 프로', classId: f.cls.id, ...blank,
+      id, version: a.version, name: '노바북 프로', classId: f.cls.id, ...blank,
     })
     const b = await getAsset(admin, id)
     await updateAsset(admin, {
-      id, version: b.version, name: '맥북 프로', classId: f.cls.id, ...blank, attrs: { ram: 32 },
+      id, version: b.version, name: '노바북 프로', classId: f.cls.id, ...blank, attrs: { ram: 32 },
     })
 
     const types = (await prisma.assetEvent.findMany({ orderBy: { occurredAt: 'asc' } }))
@@ -336,7 +336,7 @@ describe('수정', () => {
 
   it('폐기된 자산은 고칠 수 없다', async () => {
     const f = await fixture()
-    const { id } = await registerAsset(admin, { name: '맥북', classId: f.cls.id, ...blank })
+    const { id } = await registerAsset(admin, { name: '노바북', classId: f.cls.id, ...blank })
     await disposeAsset(su, id)
     const a = await getAsset(admin, id)
     await expect(updateAsset(admin, { id, version: a.version, name: 'x', classId: null, ...blank }))
@@ -345,7 +345,7 @@ describe('수정', () => {
 
   it('낙관적 잠금이 걸린다', async () => {
     const f = await fixture()
-    const { id } = await registerAsset(admin, { name: '맥북', classId: f.cls.id, ...blank })
+    const { id } = await registerAsset(admin, { name: '노바북', classId: f.cls.id, ...blank })
     await updateAsset(admin, { id, version: 0, name: '먼저', classId: f.cls.id, ...blank })
     await expect(updateAsset(admin, { id, version: 0, name: '나중', classId: f.cls.id, ...blank }))
       .rejects.toThrow(Conflict)
@@ -356,7 +356,7 @@ describe('자산번호를 바꿀 때 (03-flows, 03-decisions 6-1)', () => {
   /** 분류 없이 먼저 등록해 GEN 번호를 받은 자산 — 2026-11-18 에 실제로 겪은 모양. */
   async function genAsset() {
     const f = await fixture()
-    const { id } = await registerAsset(admin, { name: '맥북', classId: null, ...blank })
+    const { id } = await registerAsset(admin, { name: '노바북', classId: null, ...blank })
     return { f, id, a: await getAsset(admin, id) }
   }
   const lastEvent = async (assetId: string) =>
@@ -366,14 +366,14 @@ describe('자산번호를 바꿀 때 (03-flows, 03-decisions 6-1)', () => {
   it('분류를 바꿔도 기본은 번호를 받지 않는다 — 라벨과 어긋나지 않게', async () => {
     const { f, id, a } = await genAsset()
     expect(a.assetNo).toMatch(/^GEN-/)
-    await updateAsset(admin, { id, version: a.version, name: '맥북', classId: f.cls.id, ...blank })
+    await updateAsset(admin, { id, version: a.version, name: '노바북', classId: f.cls.id, ...blank })
     expect((await getAsset(admin, id)).assetNo).toBe(a.assetNo)
     expect((await lastEvent(id)).type).toBe('FIELD_CHANGE')
   })
 
   it('분류를 바꾸며 새 번호를 받으면 새 분류의 코드로 발급하고, 바뀌기 전·후 번호가 이력에 남는다', async () => {
     const { f, id, a } = await genAsset()
-    await updateAsset(admin, { id, version: a.version, name: '맥북', classId: f.cls.id, ...blank, reissueAssetNo: true })
+    await updateAsset(admin, { id, version: a.version, name: '노바북', classId: f.cls.id, ...blank, reissueAssetNo: true })
     const b = await getAsset(admin, id)
     expect(b.assetNo).toMatch(new RegExp(`^NB-${kstYear()}-\\d{4}$`))
     expect(b.assetNo).not.toBe(a.assetNo)
@@ -394,7 +394,7 @@ describe('자산번호를 바꿀 때 (03-flows, 03-decisions 6-1)', () => {
 
   it('자산 담당자는 번호를 직접 고친다 — 앞뒤 빈칸은 뗀다', async () => {
     const { id, a } = await genAsset()
-    await updateAsset(admin, { id, version: a.version, name: '맥북', classId: null, ...blank, assetNo: '  OLD-LABEL-0007 ' })
+    await updateAsset(admin, { id, version: a.version, name: '노바북', classId: null, ...blank, assetNo: '  OLD-LABEL-0007 ' })
     expect((await getAsset(admin, id)).assetNo).toBe('OLD-LABEL-0007')
     const e = await lastEvent(id)
     expect([e.type, noOf(e.before), noOf(e.after)]).toEqual(['ASSET_NO_CHANGE', a.assetNo, 'OLD-LABEL-0007'])
@@ -405,7 +405,7 @@ describe('자산번호를 바꿀 때 (03-flows, 03-decisions 6-1)', () => {
     const other = await registerAsset(admin, { name: '버린 것', classId: f.cls.id, ...blank })
     const otherNo = (await getAsset(admin, other.id)).assetNo
     await disposeAsset(su, other.id)
-    await expect(updateAsset(admin, { id, version: a.version, name: '맥북', classId: null, ...blank, assetNo: otherNo }))
+    await expect(updateAsset(admin, { id, version: a.version, name: '노바북', classId: null, ...blank, assetNo: otherNo }))
       .rejects.toThrow(Conflict)
     expect((await getAsset(admin, id)).assetNo).toBe(a.assetNo)
     expect((await lastEvent(id)).type).toBe('REGISTER')
@@ -414,25 +414,25 @@ describe('자산번호를 바꿀 때 (03-flows, 03-decisions 6-1)', () => {
   it('번호를 직접 고치면서 새 번호를 함께 받을 수 없다', async () => {
     const { f, id, a } = await genAsset()
     await expect(updateAsset(admin, {
-      id, version: a.version, name: '맥북', classId: f.cls.id, ...blank, assetNo: 'X-1', reissueAssetNo: true,
+      id, version: a.version, name: '노바북', classId: f.cls.id, ...blank, assetNo: 'X-1', reissueAssetNo: true,
     })).rejects.toThrow(Invalid)
     expect((await getAsset(admin, id)).assetNo).toBe(a.assetNo)
   })
 
   it('비우거나 60자를 넘기면 막는다. 같은 번호를 보내면 바뀐 것이 아니다', async () => {
     const { id, a } = await genAsset()
-    await expect(updateAsset(admin, { id, version: a.version, name: '맥북', classId: null, ...blank, assetNo: '   ' }))
+    await expect(updateAsset(admin, { id, version: a.version, name: '노바북', classId: null, ...blank, assetNo: '   ' }))
       .rejects.toThrow(Invalid)
-    await expect(updateAsset(admin, { id, version: a.version, name: '맥북', classId: null, ...blank, assetNo: 'A'.repeat(61) }))
+    await expect(updateAsset(admin, { id, version: a.version, name: '노바북', classId: null, ...blank, assetNo: 'A'.repeat(61) }))
       .rejects.toThrow(Invalid)
-    await updateAsset(admin, { id, version: a.version, name: '맥북 새 이름', classId: null, ...blank, assetNo: a.assetNo })
+    await updateAsset(admin, { id, version: a.version, name: '노바북 새 이름', classId: null, ...blank, assetNo: a.assetNo })
     expect((await lastEvent(id)).type).toBe('FIELD_CHANGE')
   })
 
   it('일반 임직원은 번호를 고칠 수 없다', async () => {
     const { id, a } = await genAsset()
     // 맡지 않은 자산을 고치면 없는 것과 같다 — 404(step-U U-5b)
-    await expect(updateAsset(user, { id, version: a.version, name: '맥북', classId: null, ...blank, assetNo: 'X-2' }))
+    await expect(updateAsset(user, { id, version: a.version, name: '노바북', classId: null, ...blank, assetNo: 'X-2' }))
       .rejects.toThrow(NotFound)
   })
 })
@@ -450,7 +450,7 @@ describe('목록과 대시보드', () => {
 
   it('분류 경로와 사용자 이름이 목록에 들어온다', async () => {
     const f = await fixture()
-    const { id } = await registerAsset(admin, { name: '맥북', classId: f.cls.id, ...blank })
+    const { id } = await registerAsset(admin, { name: '노바북', classId: f.cls.id, ...blank })
     await runAction(admin, { id, action: 'ASSIGN', holderId: f.person.id })
     const row = (await listAssets(admin))[0]
     expect(row.classPath).toBe('노트북')
@@ -480,7 +480,7 @@ describe('목록과 대시보드', () => {
 describe('배정 대상', () => {
   it('퇴사자에게는 배정하지 않는다', async () => {
     const { cls, person } = await fixture()
-    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+    const { id } = await registerAsset(admin, { name: '노바북', classId: cls.id, ...blank })
 
     const before = await prisma.person.findUniqueOrThrow({ where: { id: person.id } })
     await changePersonStatus(su, { id: person.id, version: before.version, status: 'LEFT' })
@@ -494,7 +494,7 @@ describe('배정 대상', () => {
 describe('수리 전이', () => {
   it('재고 자산을 수리 입고해도 꺼낼 길이 있다', async () => {
     const { cls } = await fixture()
-    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+    const { id } = await registerAsset(admin, { name: '노바북', classId: cls.id, ...blank })
     await runAction(admin, { id, action: 'REPAIR_IN' })
 
     const a = await getAsset(admin, id)
@@ -508,7 +508,7 @@ describe('수리 전이', () => {
 
   it('사용자 없는 수리 건을 사용 중으로 돌리지 않는다', async () => {
     const { cls } = await fixture()
-    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+    const { id } = await registerAsset(admin, { name: '노바북', classId: cls.id, ...blank })
     await runAction(admin, { id, action: 'REPAIR_IN' })
     await expect(runAction(admin, { id, action: 'REPAIR_OUT', repairTo: 'IN_USE' }))
       .rejects.toThrow(Conflict)
@@ -518,22 +518,22 @@ describe('수리 전이', () => {
 describe('목록 필터', () => {
   it('점검 표시와 사용자로 좁힌다', async () => {
     const { cls, person } = await fixture()
-    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+    const { id } = await registerAsset(admin, { name: '노바북', classId: cls.id, ...blank })
     await registerAsset(admin, { name: '델', classId: cls.id, ...blank })
     await runAction(admin, { id, action: 'ASSIGN', holderId: person.id })
 
-    expect((await listAssets(admin, { holderId: person.id })).map((r) => r.name)).toEqual(['맥북'])
+    expect((await listAssets(admin, { holderId: person.id })).map((r) => r.name)).toEqual(['노바북'])
     expect(await listAssets(admin, { auditUnchecked: true })).toEqual([])
 
     await prisma.asset.update({ where: { id }, data: { auditUnchecked: true } })
-    expect((await listAssets(admin, { auditUnchecked: true })).map((r) => r.name)).toEqual(['맥북'])
+    expect((await listAssets(admin, { auditUnchecked: true })).map((r) => r.name)).toEqual(['노바북'])
   })
 })
 
 describe('직무 삭제와 물려받은 등급', () => {
   it('등급을 물려받은 자산이 남아 있으면 직무를 지울 수 없다', async () => {
     const { cls, role, person } = await fixture()
-    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+    const { id } = await registerAsset(admin, { name: '노바북', classId: cls.id, ...blank })
     await runAction(admin, { id, action: 'ASSIGN', holderId: person.id })
 
     // "임직원이 있어 못 지운다" 검사를 비껴가되 자산은 그대로 직무를 가리키게 둔다.
@@ -554,7 +554,7 @@ describe('임직원의 직무가 바뀔 때', () => {
   /** 개발(3/2/3) 자산을 하나 들고 있는 사람을 만든다. */
   async function assigned() {
     const { cls, role, person } = await fixture()
-    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+    const { id } = await registerAsset(admin, { name: '노바북', classId: cls.id, ...blank })
     await runAction(admin, { id, action: 'ASSIGN', holderId: person.id })
     expect((await getAsset(admin, id)).cia).toEqual({ c: 3, i: 2, a: 3 })
     return { id, role, person }
@@ -605,7 +605,7 @@ describe('임직원의 직무가 바뀔 때', () => {
     const noRole = await createPerson(admin, {
       email: 'none@example.com', name: '문무직', orgId: null, jobRoleId: null,
     })
-    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+    const { id } = await registerAsset(admin, { name: '노바북', classId: cls.id, ...blank })
     await runAction(admin, { id, action: 'ASSIGN', holderId: noRole.id })
     // 배정 규칙은 그대로 — 재고 등급 · INHERITED · 물려준 직무 없음
     const held = await prisma.asset.findUniqueOrThrow({ where: { id } })
@@ -680,7 +680,7 @@ describe('임직원의 직무가 바뀔 때', () => {
 
   it('배정은 손수 지정한 등급도 덮는다', async () => {
     const { cls, person } = await fixture()
-    const { id } = await registerAsset(admin, { name: '맥북', classId: cls.id, ...blank })
+    const { id } = await registerAsset(admin, { name: '노바북', classId: cls.id, ...blank })
     // 임원용으로 3/3/3 을 지정해 둔 자산.
     await prisma.asset.update({
       where: { id }, data: { ciaC: 3, ciaI: 3, ciaA: 3, ciaSource: 'MANUAL' },

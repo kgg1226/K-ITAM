@@ -62,10 +62,10 @@ describe('기본 속성 템플릿 (03-flows 23)', () => {
 
   it('패널은 지금 분류에 맞는 템플릿으로 열린다 — 이름 · 상위 이름 · 없으면 첫 템플릿(13-177 · R-92)', async () => {
     const { hw, nb } = await laptop()
-    const mac = await createClass(admin, { parentId: nb.id, name: '맥북', code: 'MB' })
+    const mac = await createClass(admin, { parentId: nb.id, name: '노바북', code: 'MB' })
     const at = async (id: string) => { const p = await getAttrTemplatePanel(admin, id); return p.templates[p.initial]!.name }
     expect(await at(nb.id)).toBe(TPL)
-    // 하위 분류 "맥북" 은 맞는 템플릿이 없어 상위 "노트북" 으로 올라가 찾는다
+    // 하위 분류 "노바북" 은 맞는 템플릿이 없어 상위 "노트북" 으로 올라가 찾는다
     expect(await at(mac.id)).toBe(TPL)
     // "하드웨어" 는 맞는 것이 없고 상위도 없다 — 첫 템플릿
     expect(await at(hw.id)).toBe('문서')
