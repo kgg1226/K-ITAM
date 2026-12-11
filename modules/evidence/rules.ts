@@ -275,25 +275,12 @@ export function defaultPeriod(now: Date): InstantPeriod {
   return { from: `${today.slice(0, 8)}01`, to: today }
 }
 
-/** "이번 달 · 지난달 · 올해" 단추(03-decisions 13-107, 그림 U7 ②) */
-export const QUICK_PERIODS = ['thisMonth', 'lastMonth', 'thisYear'] as const
-export type QuickPeriod = (typeof QUICK_PERIODS)[number]
-
 /**
- * 단추 하나가 채우는 기간(한국 날짜) — 이번 달 1일 ~ 오늘, 지난달 1일 ~ 말일, 올해 1월 1일 ~ 오늘(03-decisions 13-107).
- * 기본값(`defaultPeriod`)은 "이번 달" 과 같다.
+ * "이번 달 · 지난달 · 올해" 단추(03-decisions 13-107, 그림 U7 ②) — 이번 달 1일 ~ 오늘, 지난달 1일 ~ 말일, 올해 1월 1일 ~ 오늘.
+ * 기본값(`defaultPeriod`)은 "이번 달" 과 같다. 계산 본문은 `core/domain/day` 한 곳이다 — 변경 이력(core 화면)의 기간 버튼도
+ * 같은 함수를 쓴다(13-232, R-139). core 는 모듈을 import 하지 않으므로(절대 규칙 4) 본문을 core 에 두고 여기서 내보낸다
  */
-export function quickPeriod(kind: QuickPeriod, now: Date): InstantPeriod {
-  const today = kstToday(now)
-  if (kind === 'thisYear') return { from: `${today.slice(0, 4)}-01-01`, to: today }
-  if (kind === 'thisMonth') return { from: `${today.slice(0, 8)}01`, to: today }
-  const y = Number(today.slice(0, 4))
-  const m = Number(today.slice(5, 7))
-  const [py, pm] = m === 1 ? [y - 1, 12] : [y, m - 1]
-  const last = new Date(Date.UTC(py, pm, 0)).getUTCDate()
-  const mm = String(pm).padStart(2, '0')
-  return { from: `${py}-${mm}-01`, to: `${py}-${mm}-${String(last).padStart(2, '0')}` }
-}
+export { QUICK_PERIODS, quickPeriod, type QuickPeriod } from '@/core/domain/day'
 
 /**
  * 기간이 쓸 수 있는가 — 규칙 본문은 `core/domain/day` 한 곳이다. 변경 이력(core 화면)도 같은 규칙으로 역순을 가린다(리뷰 R-132, 13-229).

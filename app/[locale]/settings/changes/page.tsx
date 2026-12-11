@@ -22,7 +22,8 @@ import { WorkLegend, WorkTag } from '@/core/ui/work-tag'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
-import { periodProblem } from '@/core/domain/day'
+import { CHANGE_PERIODS, changePeriod, periodProblem, pressedChangePeriods } from '@/core/domain/day'
+import { PeriodButtons } from '@/core/ui/period-buttons'
 import { Icon } from '@/core/ui/nav-icon'
 import type { ChangeSummary } from '@/core/domain/change-diff'
 import { ListEmpty } from '@/core/ui/list-empty'
@@ -116,6 +117,12 @@ export default async function ChangesPage(props: {
     { subject: '대상 종류가', labels: entities.map(changeEntityWord), op: 'or' },
   ], entities.reduce((n, e) => n + (counts.byEntity[e] ?? 0), 0))
   const base = `/${locale}/settings/changes`
+  // 기간 버튼 넷(03-decisions 13-232, R-139) — 내보내기와 같은 계산(`quickPeriod`). 지금 두 날짜 칸과 같은 버튼이 선택 상태다
+  const now = new Date()
+  const pressed = pressedChangePeriods({ from: q.from, to: q.to }, now)
+  const periodButtons = CHANGE_PERIODS.map((k) => ({
+    key: k, label: common.changePeriods[k], ...changePeriod(k, now), pressed: pressed.includes(k),
+  }))
 
   return (
     <section className="changes">
@@ -170,6 +177,8 @@ export default async function ChangesPage(props: {
         </div>
         {/* 기간 역순 안내 — 날짜 칸 바로 아래 한 줄(13-229). 조회 버튼은 잠그지 않는다 */}
         {reversed && <p className="changes__period-error" id="period-err" role="alert">{common.periodReversed}</p>}
+        {/* 기간 버튼 — 날짜 칸 아래, 내보내기와 같은 순서(13-232). 누르면 두 날짜 칸을 채우고(전체 기간은 비움) 곧바로 거른다 */}
+        <PeriodButtons path={base} label={common.changePeriodsLabel} items={periodButtons} />
       </FilterBar>
 
       {!target && !reversed && sentence && <p className="filter-sentence" aria-label={common.filterOp.sentenceLabel}>{sentence}</p>}
