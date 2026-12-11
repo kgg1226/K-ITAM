@@ -4325,3 +4325,21 @@ R-140 은 `e2e/` · `tests/` · `scripts/` 만 고쳤다. `modules/*/tests` 의 
 - 시험 · 가드(`tests/arch`)가 통과한다.
 
 > **닫음(2026-12-12)** — 디자인: 시안 HTML 18개 · v2 그림 16장(PR #357). 기획: 02-data-model · 03-flows · 06-glossary · 05-test · verify · step-1 의 예시를 R-140 과 같은 지어낸 이름(Pixelwave · Sketchline · Talkbase 등)과 "그룹웨어 최고 관리자" 로 바꿈. 다시 찾아 남은 이름은 모두 "바꾸지 않는 것"(기록 문서 · Slack 알림 · SSO 공급자 · OS · 브라우저 · 글꼴)이다.
+
+## R-151 · core 시험과 코드 주석에 실제 제품 이름 · `@example.test` 가 남아 있다
+
+**상태**: 열림 · **중요도**: 하 · 03-decisions 13-150 · 근거 PR #359(R-149) 본문 — 지적 범위 밖에 남은 것 · **순서**: R-149 머지 뒤. 개발 도구: 해당 없음(시험 데이터 · 주석).
+
+### 무엇
+
+R-140(e2e · tests · scripts) · R-149(modules 시험) 뒤에도 다음이 남아 있다(2026-12-12 main 기준).
+
+- core 시험 7 파일 — `core/domain/change-diff.test.ts`(Figma) · `core/domain/multi-filter` 시험(Adobe) · `core/domain/search.test.ts`(맥북) · `core/domain/asset/rules.test.ts`(MacBook) · `core/slots.test.ts`(Figma) · `core/domain/access/password.test.ts` · `core/infra/demo.test.ts`(`@example.test`).
+- 코드 주석 셋 — `core/app/access/admin.ts` 732행("소프트웨어 · Figma"), `modules/classification/reads.ts` 61행("노트북 > 맥북 > 14인치"), `prisma/schema/account.prisma` 39행(`///` 플랜 예시 — R-150 이 고친 02-data-model 394행과 같은 문장).
+
+### 완료 조건
+
+- 위 시험 데이터의 실제 이름을 R-140 · R-150 과 같은 지어낸 이름(Pixelwave · Sketchline · Talkbase · Docuworks 등)으로, 사람 주소는 `example.com` 으로 바꾼다. 시험의 뜻은 그대로이고 통과한다.
+- 주석 셋의 예시도 같은 이름으로 바꾼다. `account.prisma` 는 `///` 주석만 바뀌므로 마이그레이션이 생기지 않아야 한다(`prisma migrate diff` 가 비어 있음을 PR 에 적는다).
+- 저장소 전체(`docs/` 의 기록 문서 제외)에서 같은 이름을 다시 찾아, 남은 곳이 모두 R-150 의 "바꾸지 않는 것"(Slack 알림 · SSO 공급자 · OS · 브라우저 · 글꼴 등 기능 이름)에 드는지 PR 에 적는다. 이 지적으로 13-150 정리를 끝낸다.
+- 캡처 — 없음.
