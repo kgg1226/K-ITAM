@@ -6,7 +6,7 @@ describe('전체 검색어 다듬기 (step-U U-10)', () => {
     expect(normalizeSearch('  NB-2026  ')).toBe('NB-2026')
     expect(normalizeSearch('노트북·개발')).toBe('노트북 개발')
     expect(normalizeSearch('노트북 · 개발')).toBe('노트북 개발')
-    expect(normalizeSearch('맥북   프로')).toBe('맥북 프로')
+    expect(normalizeSearch('노바북   프로')).toBe('노바북 프로')
   })
 
   it('두 글자부터 — 한 글자 · 빈 값 · · 만 있는 값은 찾지 않는다', () => {
