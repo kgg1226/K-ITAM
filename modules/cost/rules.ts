@@ -1563,6 +1563,33 @@ export function labelTiers(spans: readonly ({ from: number; to: number } | null)
 }
 
 /**
+ * 점 위 글의 세로 자리(SVG 글 기준선 y, 리뷰 R-143). `base` 는 글마다 제 자리(점 바로 위, 또는 위 줄이면 걸친 점 가운데 가장 높은 점 위)이고
+ * 글이 없으면 null. 위 줄(`tiers` 가 큰) 글은 가로로 겹치는 아래 줄 글보다 적어도 `up` 만큼 위에 둔다 — 글마다 제 자리의 기준 점이 달라
+ * 줄 차례만으로는 같은 높이에 겹칠 수 있다(첫 점 글을 안쪽으로 붙이면서 드러남).
+ */
+export function stackLabelYs(
+  base: readonly (number | null)[],
+  spans: readonly ({ from: number; to: number } | null)[],
+  tiers: readonly number[],
+  up: number,
+): (number | null)[] {
+  const out: (number | null)[] = base.map(() => null)
+  const order = base.flatMap((b, i) => (b !== null && spans[i] ? [i] : [])).sort((a, b) => tiers[a]! - tiers[b]! || b - a)
+  for (const i of order) {
+    const s = spans[i]!
+    let at = base[i]!
+    for (const k of order) {
+      const o = out[k]
+      const sk = spans[k]!
+      if (o === null || o === undefined || k === i || tiers[k]! >= tiers[i]!) continue
+      if (s.from < sk.to + LABEL_GAP && sk.from < s.to + LABEL_GAP) at = Math.min(at, o - up)
+    }
+    out[i] = at
+  }
+  return out
+}
+
+/**
  * 고른 기간 가운데 기록이 있는 달 수(03-flows 13 표 "기록이 고른 기간보다 짧으면 '기록 시작 후 n개월분'"). `firstRecord` 는 가장 이른
  * `plan_seat_month` 의 달(없으면 이번 달 — 지금 값만 있다). 기간보다 짧으면 그 달 수, 아니면 null.
  */

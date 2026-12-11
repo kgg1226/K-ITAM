@@ -1311,7 +1311,7 @@ describe('replacementEstimate — 교체 예상가(올해 · 내년, 13-188)', (
 })
 
 // ── 재무 상세 — 갱신 예정 · 미사용 좌석 · 팀별 1인당 (03-flows 13 "재무 개요와 상세", 리뷰 R-100) ─────────
-import { labelTiers as r100Tiers, labelWidth as r100Width, LABEL_GAP as R100_GAP } from './rules'
+import { labelTiers as r100Tiers, labelWidth as r100Width, LABEL_GAP as R100_GAP, stackLabelYs } from './rules'
 import { byIdleNow as r100ByIdleNow, idleStreak as r100Streak, needsCleanup as r100Cleanup, periodsBetween as r100Periods, pickOne as r100Pick, recordedMonths as r100Recorded, renewalMonths as r100Months } from './rules'
 
 describe('재무 상세 거르기 · 달 — 리뷰 R-100', () => {
@@ -1488,5 +1488,20 @@ describe('팀별 표 정렬 · 앞 여섯 · 꺼낸 팀(03-decisions 13-204, 리
     expect([labels(per.top), per.picked, labels(per.rest)]).toEqual([['G', 'A', 'B', 'C', 'D', 'E'], null, ['F', 'H']])
     // 여섯 이하면 "그 외" 가 없다
     expect(teamTableRows(rows.slice(0, 5), 6, () => false).rest).toEqual([])
+  })
+})
+
+describe('점 위 글의 세로 자리 — 위 줄 글은 겹치는 아래 줄 글보다 한 줄 위(리뷰 R-143)', () => {
+  it('제 자리의 기준 점이 달라 같은 높이가 되면 한 줄(16) 위로 올린다', () => {
+    // 첫 점 글(0, 위 줄 2)과 둘째 점 글(1, 위 줄 1)이 가로로 겹치고, 제 자리는 각각 160 · 162 — 그대로 두면 겹친다
+    const spans = [{ from: 34, to: 147 }, { from: 63, to: 177 }, { from: 150, to: 260 }]
+    const ys = stackLabelYs([160, 162, 178], spans, [2, 1, 0], 16)
+    expect(ys[2]).toBe(178)
+    expect(ys[1]).toBe(162)
+    expect(ys[0]).toBe(146) // 162 − 16
+  })
+  it('가로로 겹치지 않거나 이미 충분히 위면 제 자리 그대로, 글이 없으면 null', () => {
+    expect(stackLabelYs([100, null, 120], [{ from: 0, to: 50 }, null, { from: 200, to: 250 }], [1, -1, 0], 16)).toEqual([100, null, 120])
+    expect(stackLabelYs([90, 120], [{ from: 0, to: 100 }, { from: 50, to: 150 }], [1, 0], 16)).toEqual([90, 120])
   })
 })
