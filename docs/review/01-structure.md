@@ -4334,7 +4334,7 @@ R-140 은 `e2e/` · `tests/` · `scripts/` 만 고쳤다. `modules/*/tests` 의 
 
 R-140(e2e · tests · scripts) · R-149(modules 시험) 뒤에도 다음이 남아 있다(2026-12-12 main 기준).
 
-- core 시험 7 파일 — `core/domain/change-diff.test.ts`(Figma) · `core/domain/multi-filter` 시험(Adobe) · `core/domain/search.test.ts`(맥북) · `core/domain/asset/rules.test.ts`(MacBook) · `core/slots.test.ts`(Figma) · `core/domain/access/password.test.ts` · `core/infra/demo.test.ts`(`@example.test`).
+- core 시험 7 파일 — `core/domain/change-diff.test.ts`(Figma) · `core/domain/multi-filter.test.ts`(검색어 `adobe`) · `core/domain/search.test.ts`(맥북) · `core/domain/asset/rules.test.ts`(MacBook) · `core/slots.test.ts`(Figma) · `core/domain/access/password.test.ts` · `core/infra/demo.test.ts`(`@example.test`).
 - 코드 주석 셋 — `core/app/access/admin.ts` 732행("소프트웨어 · Figma"), `modules/classification/reads.ts` 61행("노트북 > 맥북 > 14인치"), `prisma/schema/account.prisma` 39행(`///` 플랜 예시 — R-150 이 고친 02-data-model 394행과 같은 문장).
 
 ### 완료 조건
