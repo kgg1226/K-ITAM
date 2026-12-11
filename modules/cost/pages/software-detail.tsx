@@ -173,7 +173,7 @@ export default async function SoftwareDetailPage(props: {
             <span className="tag tag--quiet">{ko.softwareType[software.type]}</span>
           </>
         }
-        desc={software.vendor ?? '—'}
+        desc={software.vendor ?? undefined}
         // 주 버튼은 "계약 추가" 하나 — "계약 수정" 은 두지 않는다(계약이 여럿일 수 있어 계약 탭에서 계약마다, 03-decisions 13-35)
         primary={showContracts && canAddContract
           ? <Link className="btn btn--primary" href={contractNewHref(locale, { software: id })}>{ko.addContractPrimary}</Link>
