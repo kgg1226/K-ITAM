@@ -23,7 +23,8 @@ export function TodayCard({ tone, label, count, sub, href }: {
       <div className="today-card__text">
         <h2 className="today-card__label">{label}</h2>
         <p className="today-card__sub">
-          {sub} · <Link href={href}>{common.todayMore} →</Link>
+          {/* 줄이 바뀌면 구분점이 "목록 보기 →" 와 함께 다음 줄로 넘어간다 — 줄 끝에 "·" 가 홀로 남지 않게(리뷰 R-145) */}
+          {sub}{' '}<span className="today-card__more">· <Link href={href}>{common.todayMore} →</Link></span>
         </p>
       </div>
     </section>

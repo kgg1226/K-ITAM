@@ -839,7 +839,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .today-card__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .today-card__label { margin: 0; font-size: 14px; font-weight: 600; color: var(--tx); }
 .today-card__sub { margin: 0; font-size: 12px; color: var(--tx3); }
-.today-card__sub a { color: inherit; white-space: nowrap; }
+.today-card__sub a { color: inherit; }
+.today-card__more { white-space: nowrap; }
 .today-card--danger .today-card__num { background: var(--redF); color: var(--red); }
 .today-card--warn .today-card__num { background: var(--amberF); color: var(--amber); }
 .today-card--zero .today-card__num { color: var(--tx3); }
