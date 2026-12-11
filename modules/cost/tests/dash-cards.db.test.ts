@@ -28,7 +28,7 @@ async function software(name: string) {
 
 /** 그림 U3 의 계약 셋 + 일회성 하나(월 환산에 들지 않음) */
 async function u3() {
-  for (const [name, amount] of [['Adobe Creative Cloud', '4800000'], ['Notion', '3360000'], ['1Password', '1036000']] as const) {
+  for (const [name, amount] of [['Pixelwave Studio', '4800000'], ['Notewell', '3360000'], ['1Password', '1036000']] as const) {
     const sw = await software(name)
     await createContract(admin, { ...base, name: `${name} 연간`, amount, startDate: '2026-11-01', endDate: '2027-10-31', softwareIds: [sw.id] })
   }
@@ -61,8 +61,8 @@ describe('이번 달에 셀 비용 표 — 줄의 합 = 소프트웨어 월 환�
     const c = await getSoftwareCard(admin, DAY)
     const t = c.thisMonth!
     expect(t.rows.map((r) => [r.label, r.startDay, r.endDay, r.amountKrw, r.months, r.shareKrw])).toEqual([
-      ['Adobe Creative Cloud', '2026-11-01', '2027-10-31', '4800000', 12, '400000'],
-      ['Notion', '2026-11-01', '2027-10-31', '3360000', 12, '280000'],
+      ['Pixelwave Studio', '2026-11-01', '2027-10-31', '4800000', 12, '400000'],
+      ['Notewell', '2026-11-01', '2027-10-31', '3360000', 12, '280000'],
       ['1Password', '2026-11-01', '2027-10-31', '1036000', 12, '86333'],
     ])
     expect(t.more).toBe(0)
@@ -72,12 +72,12 @@ describe('이번 달에 셀 비용 표 — 줄의 합 = 소프트웨어 월 환�
 
   it('손 보정한 달은 보정값 — ₩0 으로 고친 계약도 걸친 계약이라 줄에 남고, 합은 그래도 월 환산과 같다', async () => {
     await u3()
-    const id = (await prisma.contract.findFirstOrThrow({ where: { name: 'Notion 연간' } })).id
+    const id = (await prisma.contract.findFirstOrThrow({ where: { name: 'Notewell 연간' } })).id
     const row = (await listAccruals(admin, { contractId: id })).find((a) => a.period === '2026-11')!
     await adjustAccrual(admin, { id: row.id, amountKrw: '0', note: '이번 달 무상' })
     const c = await getSoftwareCard(admin, DAY)
     expect(c.thisMonth!.rows.map((r) => [r.label, r.shareKrw])).toEqual([
-      ['Adobe Creative Cloud', '400000'], ['1Password', '86333'], ['Notion', '0'],
+      ['Pixelwave Studio', '400000'], ['1Password', '86333'], ['Notewell', '0'],
     ])
     expect(c.thisMonth!.sumKrw).toBe('486333')
     expect(c.thisMonth!.sumKrw).toBe(c.totalKrw)

@@ -34,18 +34,18 @@ async function software(name: string, plans: string[], companyWide = false) {
   return { id, plans: made }
 }
 
-/** 디자이너(Figma 첫 플랜 · Adobe CC) · 개발자(GitHub) · 전사 공통 Slack · 직무와 상관없는 Notion */
+/** 디자이너(Sketchline 첫 플랜 · Pixelwave Studio) · 개발자(Repoforge) · 전사 공통 Talkbase · 직무와 상관없는 Notewell */
 async function world() {
   const designer = await prisma.jobRole.create({ data: { name: '디자이너' } })
   const dev = await prisma.jobRole.create({ data: { name: '개발자' } })
-  const figma = await software('Figma', ['Professional', '보기 전용'])
-  const adobe = await software('Adobe CC', ['Pro'])
-  const github = await software('GitHub', ['Team'])
-  const slack = await software('Slack', ['Business+'], true)
-  const notion = await software('Notion', ['Plus'])
-  await updateJobDefaults(admin, { jobRoleId: designer.id, items: [{ softwareId: figma.id, planId: null }, { softwareId: adobe.id, planId: adobe.plans[0]!.id }] })
-  await updateJobDefaults(admin, { jobRoleId: dev.id, items: [{ softwareId: github.id, planId: null }] })
-  return { designer, dev, figma, adobe, github, slack, notion }
+  const sketchline = await software('Sketchline', ['Professional', '보기 전용'])
+  const pixelwave = await software('Pixelwave Studio', ['Pro'])
+  const repoforge = await software('Repoforge', ['Team'])
+  const talkbase = await software('Talkbase', ['Business+'], true)
+  const notewell = await software('Notewell', ['Plus'])
+  await updateJobDefaults(admin, { jobRoleId: designer.id, items: [{ softwareId: sketchline.id, planId: null }, { softwareId: pixelwave.id, planId: pixelwave.plans[0]!.id }] })
+  await updateJobDefaults(admin, { jobRoleId: dev.id, items: [{ softwareId: repoforge.id, planId: null }] })
+  return { designer, dev, sketchline, pixelwave, repoforge, talkbase, notewell }
 }
 
 async function hire(name: string, jobRoleId: string | null) {
@@ -63,10 +63,10 @@ describe('직무 기본 라이선스 자동 요청 — 완료 조건(step-U U-8)
     const p = await hire('김지원', w.designer.id)
     expect((await runJobDefaultRequests()).created).toBe(2)
     const rows = await jobRequests(p.id)
-    expect(rows.map((r) => [r.software.name, r.status, r.kind]).sort()).toEqual([['Adobe CC', 'PENDING', 'ASSIGN'], ['Figma', 'PENDING', 'ASSIGN']])
-    // 플랜을 비워 둔 Figma 는 첫 플랜, 요청한 사람은 비어 있고 그때의 직무가 남는다
-    const fig = rows.find((r) => r.software.name === 'Figma')!
-    expect(fig.planId).toBe(w.figma.plans[0]!.id)
+    expect(rows.map((r) => [r.software.name, r.status, r.kind]).sort()).toEqual([['Pixelwave Studio', 'PENDING', 'ASSIGN'], ['Sketchline', 'PENDING', 'ASSIGN']])
+    // 플랜을 비워 둔 Sketchline 은 첫 플랜, 요청한 사람은 비어 있고 그때의 직무가 남는다
+    const fig = rows.find((r) => r.software.name === 'Sketchline')!
+    expect(fig.planId).toBe(w.sketchline.plans[0]!.id)
     expect(fig.requestedBy).toBeNull()
     expect(fig.jobRoleId).toBe(w.designer.id)
     const log = await prisma.changeLog.findFirstOrThrow({ where: { entityId: fig.id, type: 'ACCOUNT_REQUEST_CREATE' } })
@@ -81,12 +81,12 @@ describe('직무 기본 라이선스 자동 요청 — 완료 조건(step-U U-8)
     await switchOn(new Date(Date.now() - DAY))
     const p = await hire('이서연', w.designer.id)
     await assignAccount(admin, {
-      softwareId: w.adobe.id, planId: w.adobe.plans[0]!.id, personId: p.id, isAdmin: false, consumesSeat: true,
+      softwareId: w.pixelwave.id, planId: w.pixelwave.plans[0]!.id, personId: p.id, isAdmin: false, consumesSeat: true,
       isShared: false, sharedAccountResponsibleId: null, loginId: null,
     })
     await runJobDefaultRequests()
     const rows = await jobRequests(p.id)
-    expect(rows.map((r) => r.software.name)).toEqual(['Figma'])
+    expect(rows.map((r) => r.software.name)).toEqual(['Sketchline'])
     await handleAccountRequest(admin, { id: rows[0]!.id, action: 'REJECT', note: '보기 전용으로 충분' })
     expect((await runJobDefaultRequests()).created).toBe(0)
     expect((await jobRequests(p.id)).map((r) => r.status)).toEqual(['REJECTED'])
@@ -136,26 +136,26 @@ describe('직무 기본 라이선스 자동 요청 — 완료 조건(step-U U-8)
     await updatePerson(admin, { id: p.id, version: person.version, jobRoleId: w.dev.id })
     const r1 = await runJobDefaultRequests()
     expect(r1).toMatchObject({ cancelled: 2, created: 1 })
-    expect((await jobRequests(p.id)).filter((r) => r.status === 'PENDING').map((r) => r.software.name)).toEqual(['GitHub'])
+    expect((await jobRequests(p.id)).filter((r) => r.status === 'PENDING').map((r) => r.software.name)).toEqual(['Repoforge'])
 
     person = await prisma.person.findUniqueOrThrow({ where: { id: p.id } })
     await updatePerson(admin, { id: p.id, version: person.version, jobRoleId: w.designer.id })
     await runJobDefaultRequests()
     const pending = (await jobRequests(p.id)).filter((r) => r.status === 'PENDING').map((r) => r.software.name).sort()
-    expect(pending).toEqual(['Adobe CC', 'Figma'])
+    expect(pending).toEqual(['Pixelwave Studio', 'Sketchline'])
   })
 
   it('두 직무가 같은 소프트웨어를 기본으로 가지면 정리가 먼저라 새 직무의 요청이 만들어진다', async () => {
     const w = await world()
-    await updateJobDefaults(admin, { jobRoleId: w.dev.id, items: [{ softwareId: w.figma.id, planId: w.figma.plans[1]!.id }] })
+    await updateJobDefaults(admin, { jobRoleId: w.dev.id, items: [{ softwareId: w.sketchline.id, planId: w.sketchline.plans[1]!.id }] })
     await switchOn(new Date(Date.now() - DAY))
     const p = await hire('유다은', w.designer.id)
     await runJobDefaultRequests()
     const person = await prisma.person.findUniqueOrThrow({ where: { id: p.id } })
     await updatePerson(admin, { id: p.id, version: person.version, jobRoleId: w.dev.id })
     await runJobDefaultRequests()
-    const figma = (await jobRequests(p.id)).filter((r) => r.software.name === 'Figma')
-    expect(figma.map((r) => [r.jobRoleId === w.dev.id ? 'dev' : 'designer', r.status])).toEqual([['designer', 'CANCELLED'], ['dev', 'PENDING']])
+    const sketchline = (await jobRequests(p.id)).filter((r) => r.software.name === 'Sketchline')
+    expect(sketchline.map((r) => [r.jobRoleId === w.dev.id ? 'dev' : 'designer', r.status])).toEqual([['designer', 'CANCELLED'], ['dev', 'PENDING']])
   })
 })
 
@@ -165,23 +165,23 @@ describe('다른 길로 계정이 생기면 대기 할당 요청을 거둔다(05
     await switchOn(new Date(Date.now() - DAY))
     const p = await hire('서지우', w.designer.id)
     await runJobDefaultRequests()
-    // Figma 직무 기본 요청은 거절하고, 본인이 다른 플랜(보기 전용)을 요청한다
-    const fig = (await jobRequests(p.id)).find((r) => r.software.name === 'Figma')!
+    // Sketchline 직무 기본 요청은 거절하고, 본인이 다른 플랜(보기 전용)을 요청한다
+    const fig = (await jobRequests(p.id)).find((r) => r.software.name === 'Sketchline')!
     await handleAccountRequest(admin, { id: fig.id, action: 'REJECT', note: null })
     const me = asUser('u-seo', p.id)
-    await createAccountRequest(me, { softwareId: w.figma.id, kind: 'ASSIGN', planId: w.figma.plans[1]!.id, reason: null })
+    await createAccountRequest(me, { softwareId: w.sketchline.id, kind: 'ASSIGN', planId: w.sketchline.plans[1]!.id, reason: null })
 
-    // 부여 묶음으로 Adobe · Figma Professional 을 바로 준다
-    for (const [sw, plan] of [[w.adobe.id, w.adobe.plans[0]!.id], [w.figma.id, w.figma.plans[0]!.id]] as const) {
+    // 부여 묶음으로 Pixelwave · Sketchline Professional 을 바로 준다
+    for (const [sw, plan] of [[w.pixelwave.id, w.pixelwave.plans[0]!.id], [w.sketchline.id, w.sketchline.plans[0]!.id]] as const) {
       await assignAccount(admin, {
         softwareId: sw, planId: plan, personId: p.id, isAdmin: false, consumesSeat: true, isShared: false, sharedAccountResponsibleId: null, loginId: null,
       })
     }
     const all = await prisma.accountRequest.findMany({ where: { personId: p.id }, include: { software: { select: { name: true } } } })
-    expect(all.find((r) => r.software.name === 'Adobe CC')!.status).toBe('CANCELLED')
+    expect(all.find((r) => r.software.name === 'Pixelwave Studio')!.status).toBe('CANCELLED')
     expect(all.find((r) => r.source === 'SELF')!.status).toBe('PENDING')
     const log = await prisma.changeLog.findFirstOrThrow({
-      where: { type: 'ACCOUNT_REQUEST_CANCEL', entityId: all.find((r) => r.software.name === 'Adobe CC')!.id },
+      where: { type: 'ACCOUNT_REQUEST_CANCEL', entityId: all.find((r) => r.software.name === 'Pixelwave Studio')!.id },
     })
     expect((log.after as { reason: string }).reason).toBe('계정 생김')
   })
@@ -201,21 +201,21 @@ describe('직무 기본 라이선스 편집 · 관리자 설정 › 라이선스
   it('편집은 job_grade 수정 — 전사 공통 · 다른 소프트웨어의 플랜은 막고, 이력은 JOB_DEFAULT_UPDATE, 같으면 남기지 않는다', async () => {
     const w = await world()
     await expect(updateJobDefaults(asUser('u-user'), { jobRoleId: w.dev.id, items: [] })).rejects.toBeInstanceOf(Forbidden)
-    await expect(updateJobDefaults(admin, { jobRoleId: w.dev.id, items: [{ softwareId: w.slack.id, planId: null }] }))
+    await expect(updateJobDefaults(admin, { jobRoleId: w.dev.id, items: [{ softwareId: w.talkbase.id, planId: null }] }))
       .rejects.toBeInstanceOf(Invalid)
-    await expect(updateJobDefaults(admin, { jobRoleId: w.dev.id, items: [{ softwareId: w.github.id, planId: w.figma.plans[0]!.id }] }))
+    await expect(updateJobDefaults(admin, { jobRoleId: w.dev.id, items: [{ softwareId: w.repoforge.id, planId: w.sketchline.plans[0]!.id }] }))
       .rejects.toThrow()
-    expect(await updateJobDefaults(admin, { jobRoleId: w.dev.id, items: [{ softwareId: w.github.id, planId: null }] })).toEqual({ changed: false })
+    expect(await updateJobDefaults(admin, { jobRoleId: w.dev.id, items: [{ softwareId: w.repoforge.id, planId: null }] })).toEqual({ changed: false })
     expect(await prisma.changeLog.count({ where: { type: 'JOB_DEFAULT_UPDATE', entityId: w.dev.id } })).toBe(1)
 
     const d = await getJobDefaults(asUser('u-user'), w.designer.id)
     expect(d.canEdit).toBe(false)
     expect(d.choices).toEqual([])
-    expect(d.lines.map((l) => l.softwareName).sort()).toEqual(['Adobe CC', 'Figma'])
+    expect(d.lines.map((l) => l.softwareName).sort()).toEqual(['Pixelwave Studio', 'Sketchline'])
     // 전사 공통도 목록에 있되 고를 수 없게 알린다(03-decisions 13-92 — 예전에는 목록에서 빠졌다). 저장은 위에서 막혔다
     const e = await getJobDefaults(admin, w.designer.id)
-    expect(e.choices.find((c) => c.name === 'Slack')).toMatchObject({ companyWide: true })
-    expect(e.choices.filter((c) => c.companyWide).map((c) => c.name)).toEqual(['Slack'])
+    expect(e.choices.find((c) => c.name === 'Talkbase')).toMatchObject({ companyWide: true })
+    expect(e.choices.filter((c) => c.companyWide).map((c) => c.name)).toEqual(['Talkbase'])
   })
 
   it('자동 요청 켜기 · 끄기는 software 수정 — 켠 시각을 다시 밀지 않고, 바꾼 것만 SETTING_UPDATE', async () => {
@@ -233,7 +233,7 @@ describe('임직원 상세의 라이선스 — 부여 근거와 공개 범위(05
   async function designerWithAccounts() {
     const w = await world()
     const p = await hire('김지원', w.designer.id)
-    for (const s of [w.figma, w.slack, w.notion]) {
+    for (const s of [w.sketchline, w.talkbase, w.notewell]) {
       await assignAccount(admin, {
         softwareId: s.id, planId: s.plans[0]!.id, personId: p.id, isAdmin: false, consumesSeat: true, isShared: false,
         sharedAccountResponsibleId: null, loginId: null,
@@ -245,11 +245,11 @@ describe('임직원 상세의 라이선스 — 부여 근거와 공개 범위(05
   it('부여 근거는 지금 직무의 기본 → 전사 공통 → 개별 부여, 부여 묶음은 직무 기본을 미리 고른다', async () => {
     const w = await designerWithAccounts()
     const d = (await getPersonLicenses(admin, w.p.id))!
-    expect(Object.fromEntries(d.rows.map((r) => [r.softwareName, r.basis]))).toEqual({ Figma: 'JOB', Slack: 'COMPANY', Notion: 'INDIVIDUAL' })
+    expect(Object.fromEntries(d.rows.map((r) => [r.softwareName, r.basis]))).toEqual({ Sketchline: 'JOB', Talkbase: 'COMPANY', Notewell: 'INDIVIDUAL' })
     expect(d.job).toEqual({ id: w.designer.id, name: '디자이너' })
     expect(d.jobHasDefaults).toBe(true)
-    expect(d.grant!.defaults).toEqual({ [w.figma.id]: w.figma.plans[0]!.id, [w.adobe.id]: w.adobe.plans[0]!.id })
-    expect(d.grant!.hasAccountIn.sort()).toEqual([w.figma.id, w.slack.id, w.notion.id].sort())
+    expect(d.grant!.defaults).toEqual({ [w.sketchline.id]: w.sketchline.plans[0]!.id, [w.pixelwave.id]: w.pixelwave.plans[0]!.id })
+    expect(d.grant!.hasAccountIn.sort()).toEqual([w.sketchline.id, w.talkbase.id, w.notewell.id].sort())
   })
 
   it('부여 묶음의 플랜에 쓰는 좌석 · 상한이 실린다 — 시트 상한 줄이 미리 판정한다(03-decisions 13-223, 리뷰 R-48 · R-123)', async () => {
@@ -274,9 +274,9 @@ describe('임직원 상세의 라이선스 — 부여 근거와 공개 범위(05
     expect(own.rows).toHaveLength(3)
     expect(own.grant).toBeNull()
     const mgr = await hire('관리자', null)
-    await prisma.software.update({ where: { id: w.notion.id }, data: { managerId: mgr.id } })
+    await prisma.software.update({ where: { id: w.notewell.id }, data: { managerId: mgr.id } })
     const m = (await getPersonLicenses(asUser('u-mgr', mgr.id), w.p.id))!
-    expect(m.rows.map((r) => [r.softwareName, r.canRelease])).toEqual([['Notion', true]])
+    expect(m.rows.map((r) => [r.softwareName, r.canRelease])).toEqual([['Notewell', true]])
     // 탭 "계정 · 라이선스 n" 의 건수는 조각과 같은 판정 — 보유 계정 줄 수, 조각이 없을 사람에게는 null(03-decisions 13-22)
     expect(await countPersonLicenses(admin, w.p.id)).toBe(3)
     expect(await countPersonLicenses(asUser('u-user'), w.p.id)).toBeNull()
@@ -297,13 +297,13 @@ describe('임직원 상세의 라이선스 — 부여 근거와 공개 범위(05
     await switchOn(new Date(Date.now() - DAY))
     const p = await hire('류나래', w.dev.id)
     await runJobDefaultRequests()
-    const box = await getRequestBox(admin, w.github.id)
+    const box = await getRequestBox(admin, w.repoforge.id)
     expect(box.pending).toHaveLength(1)
     expect(box.pending[0]).toMatchObject({ source: 'JOB_DEFAULT', job: { name: '개발자' } })
     expect(box.pending[0]!.job!.assignedOn).toMatch(/^\d{4}-\d\d-\d\d$/)
     const mgr = await hire('깃관리', null)
-    await prisma.software.update({ where: { id: w.github.id }, data: { managerId: mgr.id } })
-    const mbox = await getRequestBox(asUser('u-git', mgr.id), w.github.id)
+    await prisma.software.update({ where: { id: w.repoforge.id }, data: { managerId: mgr.id } })
+    const mbox = await getRequestBox(asUser('u-git', mgr.id), w.repoforge.id)
     expect(mbox.pending[0]!.source).toBe('JOB_DEFAULT')
     expect('job' in mbox.pending[0]!).toBe(false)
     void p
@@ -311,20 +311,20 @@ describe('임직원 상세의 라이선스 — 부여 근거와 공개 범위(05
 })
 
 describe('기본 라이선스 고를 거리 — 등록된 소프트웨어 전부(03-decisions 13-59 · 13-92, 리뷰 R-42)', () => {
-  it('계약이 없는 Figma 도 플랜까지 오고, 계약이 있는 Adobe 와 같다 — 전사 공통은 표시를 달고 온다', async () => {
-    const figma = await software('Figma', ['Professional', '보기 전용'])
-    const adobe = await software('Adobe CC', ['All Apps'])
-    await software('Slack', ['Business+'], true)
+  it('계약이 없는 Sketchline 도 플랜까지 오고, 계약이 있는 Pixelwave 와 같다 — 전사 공통은 표시를 달고 온다', async () => {
+    const sketchline = await software('Sketchline', ['Professional', '보기 전용'])
+    const pixelwave = await software('Pixelwave Studio', ['All Apps'])
+    await software('Talkbase', ['Business+'], true)
     await createContract(admin, {
-      name: 'Adobe 연간', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW', startDate: '2026-01-01', endDate: '2026-12-31',
-      renewDate: null, autoRenew: false, softwareIds: [adobe.id],
+      name: 'Pixelwave 연간', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW', startDate: '2026-01-01', endDate: '2026-12-31',
+      renewDate: null, autoRenew: false, softwareIds: [pixelwave.id],
     })
-    expect(await prisma.contractTarget.count({ where: { softwareId: figma.id } })).toBe(0)
+    expect(await prisma.contractTarget.count({ where: { softwareId: sketchline.id } })).toBe(0)
     const choices = await listJobDefaultChoices(admin)
     expect(choices.map((c) => [c.name, c.companyWide, c.plans.map((p) => p.name)])).toEqual([
-      ['Adobe CC', false, ['All Apps']],
-      ['Figma', false, ['Professional', '보기 전용']],
-      ['Slack', true, ['Business+']],
+      ['Pixelwave Studio', false, ['All Apps']],
+      ['Sketchline', false, ['Professional', '보기 전용']],
+      ['Talkbase', true, ['Business+']],
     ])
   })
 
@@ -339,21 +339,21 @@ describe('직무 추가와 기본 라이선스를 한 트랜잭션으로 — cor
   const logs = (type: string) => prisma.changeLog.findMany({ where: { type }, orderBy: { at: 'asc' } })
 
   it('고른 기본 라이선스가 직무와 함께 만들어지고, ROLE_CREATE · JOB_DEFAULT_UPDATE 두 이력이 남는다', async () => {
-    const figma = await software('Figma', ['Professional', '보기 전용'])
-    const adobe = await software('Adobe CC', ['All Apps'])
+    const sketchline = await software('Sketchline', ['Professional', '보기 전용'])
+    const pixelwave = await software('Pixelwave Studio', ['All Apps'])
     await createJobRole(admin, {
       name: '프로덕트 디자이너', cia: { c: 2, i: 2, a: 2 },
-      extra: { account: [{ softwareId: figma.id, planId: figma.plans[1]!.id }, { softwareId: adobe.id, planId: null }] },
+      extra: { account: [{ softwareId: sketchline.id, planId: sketchline.plans[1]!.id }, { softwareId: pixelwave.id, planId: null }] },
     })
     const r = (await role('프로덕트 디자이너'))!
     const rows = await prisma.jobDefaultPlan.findMany({ where: { jobRoleId: r.id }, orderBy: { softwareId: 'asc' } })
-    expect(rows.map((x) => [x.softwareId, x.planId]).sort()).toEqual([[adobe.id, null], [figma.id, figma.plans[1]!.id]].sort())
+    expect(rows.map((x) => [x.softwareId, x.planId]).sort()).toEqual([[pixelwave.id, null], [sketchline.id, sketchline.plans[1]!.id]].sort())
     expect((await logs('ROLE_CREATE')).map((l) => l.entityId)).toEqual([r.id])
     const d = await logs('JOB_DEFAULT_UPDATE')
     expect(d.map((l) => [l.entityId, l.label])).toEqual([[r.id, '프로덕트 디자이너']])
     expect((d[0]!.before as { items: unknown[] }).items).toEqual([])
     // 직무 화면의 기본 라이선스 칸이 같은 것을 보인다
-    expect((await getJobDefaults(admin, r.id)).lines.map((l) => l.softwareName).sort()).toEqual(['Adobe CC', 'Figma'])
+    expect((await getJobDefaults(admin, r.id)).lines.map((l) => l.softwareName).sort()).toEqual(['Pixelwave Studio', 'Sketchline'])
   })
 
   it('고른 것이 없으면(빈 목록 · 값 없음) 직무만 만들고 기본 라이선스 이력은 없다', async () => {
@@ -366,14 +366,14 @@ describe('직무 추가와 기본 라이선스를 한 트랜잭션으로 — cor
   })
 
   it('하나라도 막히면 직무도 이력도 남지 않는다 — 전사 공통 · 다른 소프트웨어의 플랜 · 없는 소프트웨어 · 같은 소프트웨어 두 번', async () => {
-    const figma = await software('Figma', ['Professional'])
-    const slack = await software('Slack', ['Business+'], true)
-    const adobe = await software('Adobe CC', ['All Apps'])
+    const sketchline = await software('Sketchline', ['Professional'])
+    const talkbase = await software('Talkbase', ['Business+'], true)
+    const pixelwave = await software('Pixelwave Studio', ['All Apps'])
     const cases: [string, unknown][] = [
-      ['전사 공통', [{ softwareId: figma.id, planId: null }, { softwareId: slack.id, planId: null }]],
-      ['남의 플랜', [{ softwareId: figma.id, planId: adobe.plans[0]!.id }]],
+      ['전사 공통', [{ softwareId: sketchline.id, planId: null }, { softwareId: talkbase.id, planId: null }]],
+      ['남의 플랜', [{ softwareId: sketchline.id, planId: pixelwave.plans[0]!.id }]],
       ['없는 것', [{ softwareId: '00000000-0000-4000-8000-000000000000', planId: null }]],
-      ['두 번', [{ softwareId: figma.id, planId: null }, { softwareId: figma.id, planId: null }]],
+      ['두 번', [{ softwareId: sketchline.id, planId: null }, { softwareId: sketchline.id, planId: null }]],
     ]
     for (const [name, items] of cases) {
       await expect(createJobRole(admin, { name, cia: { c: 1, i: 1, a: 1 }, extra: { account: items } }), name).rejects.toThrow()
@@ -385,14 +385,14 @@ describe('직무 추가와 기본 라이선스를 한 트랜잭션으로 — cor
   })
 
   it('모양이 틀린 값 · 받을 곳이 없는 모듈 몫 · 등록된 소프트웨어보다 많은 줄은 막는다(Invalid) — 직무가 남지 않는다', async () => {
-    const figma = await software('Figma', ['Professional'])
+    const sketchline = await software('Sketchline', ['Professional'])
     const bad: [string, unknown][] = [
-      ['문자열', { account: 'Figma' }],
-      ['열쇠가 더 있음', { account: [{ softwareId: figma.id, planId: null, isAdmin: true }] }],
-      ['uuid 아님', { account: [{ softwareId: 'figma', planId: null }] }],
-      ['모르는 모듈', { cost: [{ softwareId: figma.id }] }],
+      ['문자열', { account: 'Sketchline' }],
+      ['열쇠가 더 있음', { account: [{ softwareId: sketchline.id, planId: null, isAdmin: true }] }],
+      ['uuid 아님', { account: [{ softwareId: 'sketchline', planId: null }] }],
+      ['모르는 모듈', { cost: [{ softwareId: sketchline.id }] }],
       ['목록이 아님', ['account']],
-      ['등록보다 많음', { account: [{ softwareId: figma.id, planId: null }, { softwareId: '00000000-0000-4000-8000-000000000001', planId: null }] }],
+      ['등록보다 많음', { account: [{ softwareId: sketchline.id, planId: null }, { softwareId: '00000000-0000-4000-8000-000000000001', planId: null }] }],
     ]
     for (const [name, extra] of bad) {
       await expect(createJobRole(admin, { name, cia: { c: 1, i: 1, a: 1 }, extra }), name).rejects.toBeInstanceOf(Invalid)
@@ -401,19 +401,19 @@ describe('직무 추가와 기본 라이선스를 한 트랜잭션으로 — cor
   })
 
   it('extra 는 쓰기 통로가 아니다 — 직무를 만들 권한(job_grade 수정)이 없으면 extra 를 실어도 아무것도 만들어지지 않는다', async () => {
-    const figma = await software('Figma', ['Professional'])
+    const sketchline = await software('Sketchline', ['Professional'])
     await expect(createJobRole(asCtx('u-sw', { software: 3, directory: 3 }), {
-      name: '권한 없음', cia: { c: 1, i: 1, a: 1 }, extra: { account: [{ softwareId: figma.id, planId: null }] },
+      name: '권한 없음', cia: { c: 1, i: 1, a: 1 }, extra: { account: [{ softwareId: sketchline.id, planId: null }] },
     })).rejects.toBeInstanceOf(Forbidden)
     expect(await role('권한 없음')).toBeNull()
     expect(await prisma.jobDefaultPlan.count()).toBe(0)
   })
 
   it('갈고리도 권한을 다시 본다 — 만드는 쪽의 검사를 지나지 않고 불려도 job_grade 수정이 없으면 Forbidden', async () => {
-    const figma = await software('Figma', ['Professional'])
+    const sketchline = await software('Sketchline', ['Professional'])
     const r = await prisma.jobRole.create({ data: { name: '직접 부름' } })
     const { onJobRoleCreate } = await import('../hooks')
-    await expect(prisma.$transaction((tx) => onJobRoleCreate(tx, asCtx('u-sw', { software: 3, directory: 3 }), r.id, [{ softwareId: figma.id, planId: null }])))
+    await expect(prisma.$transaction((tx) => onJobRoleCreate(tx, asCtx('u-sw', { software: 3, directory: 3 }), r.id, [{ softwareId: sketchline.id, planId: null }])))
       .rejects.toBeInstanceOf(Forbidden)
     expect(await prisma.jobDefaultPlan.count()).toBe(0)
     // 빈 목록이어도 권한부터 본다 — 고른 것이 없다고 권한 없는 부름이 조용히 지나가지 않는다

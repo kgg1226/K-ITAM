@@ -451,32 +451,32 @@ describe('시트로 나누기 — 사람 몫 + 미사용 + 공통 계약 = 월 �
 })
 
 describe('여러 소프트웨어 · 외화 계약 — 카드 전체의 합도 원 단위까지 맞는다', () => {
-  // AWS 사용량 기준(USD) · Slack 플랜 계약 · 섞인 계약
+  // Skyvault 사용량 기준(USD) · Talkbase 플랜 계약 · 섞인 계약
   const usd = contract({
-    id: 'aws', cycle: 'MONTHLY', currency: 'USD', amountMinor: 69_300n,
-    amountKrw: BigInt(toKrw('693.00', '1385.000000')), startDay: '2026-11-01', endDay: '2027-10-31', targets: [sw('aws')],
+    id: 'skyvault', cycle: 'MONTHLY', currency: 'USD', amountMinor: 69_300n,
+    amountKrw: BigInt(toKrw('693.00', '1385.000000')), startDay: '2026-11-01', endDay: '2027-10-31', targets: [sw('skyvault')],
   })
-  const slack = contract({ id: 'sl', amountKrw: 5_940_000n, startDay: '2026-04-01', endDay: '2027-03-31', targets: [sw('slack', 'pro')] })
-  const mixed = contract({ id: 'mx', cycle: 'MONTHLY', amountKrw: 100_000n, startDay: '2026-11-01', endDay: '2026-11-30', targets: [sw('slack'), sw('aws'), hw('a1')] })
-  const plans: Record<string, PlanFacts[]> = { aws: [{ id: 'aws-u', seatTotal: null }], slack: [{ id: 'pro', seatTotal: 33 }] }
+  const talkbase = contract({ id: 'sl', amountKrw: 5_940_000n, startDay: '2026-04-01', endDay: '2027-03-31', targets: [sw('talkbase', 'pro')] })
+  const mixed = contract({ id: 'mx', cycle: 'MONTHLY', amountKrw: 100_000n, startDay: '2026-11-01', endDay: '2026-11-30', targets: [sw('talkbase'), sw('skyvault'), hw('a1')] })
+  const plans: Record<string, PlanFacts[]> = { skyvault: [{ id: 'skyvault-u', seatTotal: null }], talkbase: [{ id: 'pro', seatTotal: 33 }] }
   const seats: Record<string, SeatFacts[]> = {
-    aws: [], slack: Array.from({ length: 31 }, (_, i) => ({ planId: 'pro', personId: `p${i}`, shared: false })),
+    skyvault: [], talkbase: Array.from({ length: 31 }, (_, i) => ({ planId: 'pro', personId: `p${i}`, shared: false })),
   }
 
   it('외화 계약은 계약의 환율로 원화가 되고, 사람 몫 + 미사용 + 공통 계약 = 월 환산', () => {
-    const m = sharesAt([usd, slack, mixed], '2026-11')
+    const m = sharesAt([usd, talkbase, mixed], '2026-11')
     expect(m.software).toBe(959_805n + 495_000n + 33_334n + 33_333n)
     let sum = 0n
     for (const [id, shares] of m.bySoftware) sum += balanced(allocateSoftware(plans[id]!, seats[id]!, shares))
     expect(sum).toBe(m.software)
   })
   it('소프트웨어 줄의 외화 금액은 그달 월 환산의 원래 통화 금액(U7-4 (ㄴ)) — $693.00', () => {
-    const m = sharesAt([usd, slack, mixed], '2026-11')
-    expect(m.foreign.get('aws')).toEqual(new Map([['USD', 69_300n]]))
-    expect(m.foreign.has('slack')).toBe(false)
-    expect(minorToText(m.foreign.get('aws')!.get('USD')!)).toBe('693.00')
+    const m = sharesAt([usd, talkbase, mixed], '2026-11')
+    expect(m.foreign.get('skyvault')).toEqual(new Map([['USD', 69_300n]]))
+    expect(m.foreign.has('talkbase')).toBe(false)
+    expect(minorToText(m.foreign.get('skyvault')!.get('USD')!)).toBe('693.00')
     // 연간 외화 계약은 금액 ÷ 기간 달 수
-    const yearly = contract({ id: 'f', currency: 'USD', amountMinor: 270_000n, amountKrw: 3_739_500n, targets: [sw('figma')] })
+    const yearly = contract({ id: 'f', currency: 'USD', amountMinor: 270_000n, amountKrw: 3_739_500n, targets: [sw('sketchline')] })
     expect(foreignAt(yearly, '2026-05')).toBe(22_500n)
     expect(foreignAt(yearly, '2027-05')).toBe(0n) // 그달 세는 금액이 없으면 적지 않는다
   })
@@ -628,13 +628,13 @@ describe('필터 버튼 — 갱신 임박 · 계약', () => {
 describe('이번 달에 셀 비용 — 줄의 합 = 소프트웨어 월 환산(같은 읽기)', () => {
   const named = (c: ContractFacts, name: string) => ({ ...c, name })
   it('걸친 소프트웨어 계약만, 이달 분 큰 순 — 일회성 · 자산만 덮는 계약은 빠지고, 손 보정 ₩0 은 남는다', () => {
-    const big = named(contract({ id: 'big', amountKrw: 4_800_000n, targets: [sw('adobe')] }), 'Adobe')
+    const big = named(contract({ id: 'big', amountKrw: 4_800_000n, targets: [sw('pixelwave')] }), 'Pixelwave')
     const small = named(contract({ id: 'small', amountKrw: 1_036_000n, targets: [sw('1pw')] }), '1Password')
-    const monthly = named(contract({ id: 'm', cycle: 'MONTHLY', amountKrw: 50_000n, startDay: '2026-01-01', endDay: '2026-12-31', targets: [sw('slack')] }), 'Slack')
-    const zeroed = named(contract({ id: 'z', amountKrw: 600_000n, targets: [sw('zoom')], accruals: new Map([['2026-11', 0n]]) }), 'Zoom')
-    const onetime = named(contract({ id: 'o', cycle: 'ONETIME', amountKrw: 900_000n, targets: [sw('adobe')] }), '설치비')
+    const monthly = named(contract({ id: 'm', cycle: 'MONTHLY', amountKrw: 50_000n, startDay: '2026-01-01', endDay: '2026-12-31', targets: [sw('talkbase')] }), 'Talkbase')
+    const zeroed = named(contract({ id: 'z', amountKrw: 600_000n, targets: [sw('meetly')], accruals: new Map([['2026-11', 0n]]) }), 'Meetly')
+    const onetime = named(contract({ id: 'o', cycle: 'ONETIME', amountKrw: 900_000n, targets: [sw('pixelwave')] }), '설치비')
     const leased = named(contract({ id: 'l', amountKrw: 2_400_000n, targets: [hw('a1')] }), '복합기 임대')
-    const later = named(contract({ id: 'later', amountKrw: 1_200_000n, startDay: '2027-01-01', endDay: '2027-12-31', targets: [sw('notion')] }), 'Notion')
+    const later = named(contract({ id: 'later', amountKrw: 1_200_000n, startDay: '2027-01-01', endDay: '2027-12-31', targets: [sw('notewell')] }), 'Notewell')
     const all = [big, small, monthly, zeroed, onetime, leased, later]
     const rows = monthShareRows(all, '2026-11')
     expect(rows.map((r) => r.contractId)).toEqual(['big', 'small', 'm', 'z'])
@@ -646,12 +646,12 @@ describe('이번 달에 셀 비용 — 줄의 합 = 소프트웨어 월 환산(�
   })
 
   it('소프트웨어 · 자산을 함께 덮는 계약은 소프트웨어 몫만 — 합은 그래도 월 환산과 같다', () => {
-    const mixed = named(contract({ id: 'mix', amountKrw: 1_200_000n, targets: [sw('adobe'), hw('a1')] }), '묶음')
+    const mixed = named(contract({ id: 'mix', amountKrw: 1_200_000n, targets: [sw('pixelwave'), hw('a1')] }), '묶음')
     const rows = monthShareRows([mixed], '2026-06')
     expect(rows).toHaveLength(1)
     expect(rows[0]!.share).toBe(sharesAt([mixed], '2026-06').software)
     expect(rows[0]!.share).toBeLessThan(100_000n)
-    expect(rows[0]!.softwareIds).toEqual(['adobe'])
+    expect(rows[0]!.softwareIds).toEqual(['pixelwave'])
   })
 })
 
@@ -695,7 +695,7 @@ describe('계약 개월 수 — 자동값은 시작일부터 종료일 다음 �
   })
 })
 
-describe('계약 개월 수로 월 환산 — Adobe ₩10,868,000 · 2026/12/01 ~ 2027/12/01', () => {
+describe('계약 개월 수로 월 환산 — Pixelwave ₩10,868,000 · 2026/12/01 ~ 2027/12/01', () => {
   const months = accrualMonths('2026-12-01', autoContractMonths('2026-12-01', '2027-12-01'))
 
   it('행은 시작 달부터 12개 — 2027/12 가 붙지 않는다', () => {
@@ -717,7 +717,7 @@ describe('계약 개월 수로 월 환산 — Adobe ₩10,868,000 · 2026/12/01 
 
   it('기본 월액 · 외화 원래 금액도 계약 개월 수로 나누고, 자동 갱신은 마지막 월 환산 다음 달부터 이어 붙는다', () => {
     const c = contract({
-      id: 'adobe', amountKrw: 10_868_000n, amountMinor: 10_868_000n, startDay: '2026-12-01', endDay: '2027-12-01',
+      id: 'pixelwave', amountKrw: 10_868_000n, amountMinor: 10_868_000n, startDay: '2026-12-01', endDay: '2027-12-01',
       autoRenew: true, targets: [sw('s1')],
     })
     expect(c.months).toBe(12)
