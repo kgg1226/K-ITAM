@@ -124,10 +124,10 @@ describe('받을 알림 목록(screens.md "일반 설정")', () => {
   it('수신 계정 지정 · 관리 책임자 · 최고 관리자 꼬리표, 끌 수 있는 것은 수신 계정 줄뿐', async () => {
     await setReceivers(su, { kind: 'LOST_REPORTED', userIds: [A, SU] })
     await setNotificationMute(a, { kind: 'LOST_REPORTED', muted: true })
-    const mine = await listMyNotifications(a, ['Slack', 'Figma'])
+    const mine = await listMyNotifications(a, ['Talkbase', 'Sketchline'])
     const lostRow = mine.find((r) => r.kind === 'LOST_REPORTED')!
     expect(lostRow).toMatchObject({ reasons: ['RECEIVER'], canMute: true, muted: true })
-    expect(mine.find((r) => r.kind === 'ACCOUNT_REQUEST')).toMatchObject({ reasons: ['MANAGER'], managerOf: 'Slack 외 1건', canMute: false })
+    expect(mine.find((r) => r.kind === 'ACCOUNT_REQUEST')).toMatchObject({ reasons: ['MANAGER'], managerOf: 'Talkbase 외 1건', canMute: false })
     // 지정되지 않은 종류는 보이지 않는다
     expect(mine.map((r) => r.kind)).toEqual(['LOST_REPORTED', 'ACCOUNT_REQUEST'])
 

@@ -100,7 +100,7 @@ describe('변경 이력 — 화면의 목록·상세와 CSV 가 같은 말을 �
 
 describe('자산 상세의 이력', () => {
   it('수행자 칸이 "이름 (이메일)" 이다', async () => {
-    const { id } = await registerAsset(named, { name: '맥북', classId: null, ...blank })
+    const { id } = await registerAsset(named, { name: '노바북', classId: null, ...blank })
     const a = await getAsset(named, id)
     expect(a.events.map((e) => e.actor)).toEqual(['홍길동 (hong@example.com)'])
     expect(Object.keys(a.events[0]!)).not.toContain('actorId')
