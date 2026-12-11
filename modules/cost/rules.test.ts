@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 // 아래 "대시보드 비용" 묶음은 03-flows 13 · 05-questions U7-1 ~ U7-5 · 단계 U-7 완료 조건을 본다.
 import {
-  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, changePct, monthTrend, idleSeatCover, idleSeatKrw, idleSeats, type IdleCoverTarget, coveredAt, coversMonth, foreignAt, lastDayOf, leaveAccountCosts, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, sortTeams, teamTableRows, byPayPart, payPartOf, planPayPart, teamPayParts, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
+  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, changePct, monthTrend, idleSeatCover, idleSeatKrw, idleSeats, type IdleCoverTarget, coveredAt, coversMonth, foreignAt, lastDayOf, leaveAccountCosts, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, partPercents, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, sortTeams, teamTableRows, byPayPart, payPartOf, planPayPart, teamPayParts, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
 } from './rules'
 import {
   bookMissing as hwMissing, bookTotals as hwTotals, depreciationAt as hwMonth, disposalLossIn as hwLoss, hardwareBook as hwBook,
@@ -574,6 +574,13 @@ describe('나눠 보기의 작은 규칙', () => {
   it('비율은 소수 첫째 자리, 합계 0 이면 0', () => {
     expect(percentOf(1_180_000n, 4_812_000n)).toBe(24.5)
     expect(percentOf(1n, 0n)).toBe(0)
+  })
+  it('이번 달 구성 비율 — 대시보드 카드와 재무 개요가 같은 계산(내림, 리뷰 R-142)', () => {
+    // 하드웨어 ₩100,000 / 합 ₩15,000,000 = 0.666…% — 반올림이면 0.7, 내림이면 0.6. 두 화면 모두 0.6
+    expect(partPercents('14900000', '100000')).toEqual({ software: 99.3, hardware: 0.6 })
+    expect(partPercents('14900000', '100000').hardware).toBe(percentOf(100_000n, 15_000_000n))
+    expect(partPercents('0', '0')).toEqual({ software: 0, hardware: 0 })
+    expect(partPercents('0', '100000')).toEqual({ software: 0, hardware: 100 })
   })
   it('보조 단위 ↔ 소수 문자열', () => {
     expect(textToMinor('693')).toBe(69_300n)

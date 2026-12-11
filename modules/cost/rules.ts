@@ -963,6 +963,16 @@ export function percentOf(part: bigint, total: bigint): number {
 }
 
 /**
+ * 이번 달 구성의 두 몫 비율(%) — 소프트웨어 월 환산 · 하드웨어 월 감가상각(원화 정수 글). 대시보드 월간 비용 카드와 재무 개요 "이번 달 구성" 이
+ * 같은 계산을 쓴다(03-flows 13 "같은 숫자는 같은 계산", 리뷰 R-142) — 둘 다 `percentOf`(소수 첫째 자리 내림). 합이 0 이면 둘 다 0.
+ */
+export function partPercents(software: string, hardware: string): { software: number; hardware: number } {
+  const sw = BigInt(software)
+  const hw = BigInt(hardware)
+  return { software: percentOf(sw, sw + hw), hardware: percentOf(hw, sw + hw) }
+}
+
+/**
  * 앞 달 대비 증감률(%, 소수 첫째 자리) — 재무 개요의 전체 월 비용 추이(03-flows 13 "재무 개요와 상세", 리뷰 R-98).
  * 앞 달이 0 이하면 견줄 수 없어 `null`(화면 "—"). 반올림은 0 에서 먼 쪽(+0.05 → +0.1, −0.05 → −0.1).
  */
