@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
+import { StackScrollNow } from './stack-scroll-now'
 
 export type StackPart = {
   key: string
@@ -16,7 +17,8 @@ export type StackPart = {
  * 재무의 달별 쌓인 막대(03-flows 13 "월간 비용 나눠 보기", 03-decisions 13-211). 달마다 칸을 아래부터 `parts` 차례로 쌓고, 막대 위에 합계,
  * 막대 아래에 달 · 부르는 쪽 칸(`below` — 전월 대비 따위) · **칸마다 이름과 금액**을 글로 적는다. 칸 안에 금액을 넣으면 낮은 칸에서 글이 잘리므로
  * 막대는 그림(`aria-hidden`)으로만 두고 글은 막대 아래 목록에 둔다 — 화면 읽기 프로그램은 그 글을 읽는다.
- * 좁은 폭에서는 이 칸 안에서만 가로로 민다(Modern Web Guidance responsive-table — 초점을 받는 `role="region"`).
+ * 좁은 폭에서는 이 칸 안에서만 가로로 민다(Modern Web Guidance responsive-table — 초점을 받는 `role="region"`). 칸 하나의 최소 폭은 4.5rem 이라
+ * 사이드바를 편 1280px(차트 폭 942px)에서 12칸이 넘치지 않고, 그보다 좁으면 처음 보일 때 이번 달 칸에서 시작한다(리뷰 R-141, `StackScrollNow`).
  */
 export function FinStack({ label, periods, parts, below }: {
   /** 그림 칸의 이름 */
@@ -37,7 +39,7 @@ export function FinStack({ label, periods, parts, below }: {
         ))}
       </ul>
       <div className="fin__chart fin-stack" role="region" aria-label={label} tabIndex={0}>
-        <ol className="fin-stack__cols" style={{ gridTemplateColumns: `repeat(${periods.length}, minmax(4.75rem, 1fr))` }}>
+        <ol className="fin-stack__cols" style={{ gridTemplateColumns: `repeat(${periods.length}, minmax(4.5rem, 1fr))` }}>
           {periods.map((period, i) => (
             <li key={period} className={i === periods.length - 1 ? 'fin-stack__col fin-stack__col--now' : 'fin-stack__col'}>
               <span className="fin-stack__total">{won(totals[i]!.toString())}</span>
@@ -61,6 +63,7 @@ export function FinStack({ label, periods, parts, below }: {
             </li>
           ))}
         </ol>
+        <StackScrollNow />
       </div>
     </>
   )

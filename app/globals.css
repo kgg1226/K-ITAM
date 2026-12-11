@@ -1264,6 +1264,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .fin-stack__cols { display: grid; gap: 0 6px; list-style: none; margin: 0; padding: 0; }
 .fin-stack__col { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; text-align: center; }
 .fin-stack__total { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--tx2); white-space: nowrap; }
+.fin-stack__col--now { scroll-initial-target: nearest; } /* 좁아 가로로 밀 때 이번 달 칸에서 시작(R-141) — 지원하지 않으면 StackScrollNow */
 .fin-stack__col--now .fin-stack__total { font-weight: 700; color: var(--tx); }
 .fin-stack__area { display: flex; align-items: flex-end; justify-content: center; block-size: 140px; border-bottom: 1px solid var(--bd); }
 .fin-stack__bar { display: flex; flex-direction: column-reverse; inline-size: 60%; min-block-size: 0; gap: 1px; border-radius: 3px 3px 0 0; overflow: hidden; }
