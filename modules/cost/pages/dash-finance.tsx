@@ -3,7 +3,7 @@ import type { PanelProps } from '@/core/slots'
 import { changeText, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
 import { financeForecastHref, financeHardwareHref, financeIdleSeatsHref, financeRenewalsHref } from '@/core/ui/links'
-import { percentOf } from '../rules'
+import { partPercents } from '../rules'
 import { getFinanceOverview } from '../service'
 import type { FinanceOverviewDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -98,9 +98,10 @@ function Parts({ period, parts }: { period: string; parts: NonNullable<FinanceOv
   const hw = BigInt(parts.hardware)
   const total = sw + hw
   if (total === 0n) return null
+  const pct = partPercents(parts.software, parts.hardware)
   const items = [
-    { key: 'sw', label: f.partSoftware, krw: parts.software, pct: percentOf(sw, total), cls: 'fin__seg--sw' },
-    { key: 'hw', label: f.partHardware, krw: parts.hardware, pct: percentOf(hw, total), cls: 'fin__seg--hw' },
+    { key: 'sw', label: f.partSoftware, krw: parts.software, pct: pct.software, cls: 'fin__seg--sw' },
+    { key: 'hw', label: f.partHardware, krw: parts.hardware, pct: pct.hardware, cls: 'fin__seg--hw' },
   ]
   return (
     <div className="fin__parts">

@@ -6,6 +6,7 @@ import { showDate } from '@/core/ui/date'
 import { contractListHref, financeForecastHref, financeIdleSeatsHref, financeRenewalsHref } from '@/core/ui/links'
 import { getFinanceOverview, getForecastFinance, getIdleSeatsFinance, getRenewalsFinance, getSoftwareFigures, listRenewals } from '../service'
 import type { FinanceOverviewDto, ForecastFinanceDto, IdleSeatsFinanceDto, RenewalsFinanceDto, SoftwareFiguresDto } from '../dto'
+import { partPercents } from '../rules'
 import { dashInfoCardsOf } from '../visibility'
 import { ko } from '../locales/ko'
 
@@ -54,7 +55,8 @@ function MonthCard({ f, trend, href }: { f: SoftwareFiguresDto; trend: FinanceOv
   const sw = trend?.parts.software ?? null
   const hw = trend?.parts.hardware ?? null
   const sum = Number(sw ?? 0) + Number(hw ?? 0)
-  const share = (v: string) => (sum > 0 ? `${Math.round((Number(v) / sum) * 1000) / 10}%` : '0%')
+  // 비율은 재무 개요 "이번 달 구성" 과 같은 계산(partPercents — 소수 첫째 자리 내림, 리뷰 R-142)
+  const pct = sw !== null && hw !== null ? partPercents(sw, hw) : null
   const max = Math.max(...points.map((p) => Number(p.krw)), 0)
   return (
     <section className="info-card info-card--month" aria-labelledby="info-month">
@@ -69,15 +71,15 @@ function MonthCard({ f, trend, href }: { f: SoftwareFiguresDto; trend: FinanceOv
           {t.yearLine} <b className="tnum">{won(f.yearKrw)}</b>
         </p>
       </div>
-      {sw !== null && hw !== null && sum > 0 && (
+      {sw !== null && hw !== null && pct && sum > 0 && (
         <div className="info-month__parts">
-          <div className="info-bar" role="img" aria-label={t.partsLabel(share(sw), share(hw))}>
+          <div className="info-bar" role="img" aria-label={t.partsLabel(`${pct.software}%`, `${pct.hardware}%`)}>
             <span className="info-bar__seg info-bar__seg--1" style={{ flexGrow: Number(sw) }} />
             <span className="info-bar__seg info-bar__seg--2" style={{ flexGrow: Number(hw) }} />
           </div>
           <div className="info-month__legend">
-            <span><i className="info-dot info-bar__seg--1" aria-hidden />{t.partSoftware} <b className="tnum">{won(sw)}</b> · {share(sw)}</span>
-            <span><i className="info-dot info-bar__seg--2" aria-hidden />{t.partHardware} <b className="tnum">{won(hw)}</b> · {share(hw)}</span>
+            <span><i className="info-dot info-bar__seg--1" aria-hidden />{t.partSoftware} <b className="tnum">{won(sw)}</b> · {pct.software}%</span>
+            <span><i className="info-dot info-bar__seg--2" aria-hidden />{t.partHardware} <b className="tnum">{won(hw)}</b> · {pct.hardware}%</span>
           </div>
         </div>
       )}
