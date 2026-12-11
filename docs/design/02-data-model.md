@@ -391,7 +391,7 @@ id, name, vendor, type(saas / internal / package), note?, **managerId?**, **mana
 
 id, softwareId, name, seatTotal, unitPrice, unitPriceMonths, currency, order, **isDefault**, version
 
-Figma 의 뷰어·데브·풀, MS 365 의 E3·E5 처럼 한 소프트웨어 아래 플랜이 여럿일 때 쓴다.
+Sketchline 의 보기 전용·개발·Professional, Docuworks 의 Standard·Premium 처럼 한 소프트웨어 아래 플랜이 여럿일 때 쓴다.
 
 **"등급" 이라 부르지 않는다.** 이 시스템에는 이미 CIA 등급이 있어 섞인다 — 룰북 06 의 용어를 따라 화면·문서·테이블 모두 "플랜" 이다.
 
@@ -429,7 +429,7 @@ id, planId, softwareId, period(YYYY-MM), seatCap?, seatsUsed, unitPrice?, unitPr
 
 `status` 는 **계정 자체의 상태**다. "회수 대기" 는 여기에 넣지 않는다 — `personId` 가 가리키는 사람이 `LEFT` 인데 계정이 `ACTIVE` 면 그것이 회수 대기이므로, 칸을 따로 두면 두 값이 어긋날 자리가 생긴다. 상태는 **파생**으로 본다.
 
-`isAdmin` 과 `consumesSeat` 는 별개 축이다. 관리자이면서 좌석을 쓰지 않는 계정이 실제로 있다(라이선스 없는 GWS 수퍼관리자). 좌석 집계는 `consumesSeat` 만 센다.
+`isAdmin` 과 `consumesSeat` 는 별개 축이다. 관리자이면서 좌석을 쓰지 않는 계정이 실제로 있다(라이선스 없는 그룹웨어 최고 관리자 계정). 좌석 집계는 `consumesSeat` 만 센다.
 
 DB 가 막는 것 넷. 전부 service 규율에 맡기면 한 곳만 빠뜨려도 조용히 어긋난다.
 
