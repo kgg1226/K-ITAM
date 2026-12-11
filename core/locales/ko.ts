@@ -132,6 +132,9 @@ export const common = {
   dateInvalid: '날짜는 2026/11/25 꼴로 적으십시오.',
   // 기간 역순 — 변경 이력 · 내보내기가 같은 글(03-decisions 13-229, 06-glossary endDate = 종료일)
   periodReversed: '종료일이 시작일보다 앞섭니다.',
+  // 변경 이력의 기간 버튼(03-decisions 13-232) — 앞의 셋은 내보내기의 기간 버튼(13-107)과 같은 말
+  changePeriods: { thisMonth: '이번 달', lastMonth: '지난달', thisYear: '올해', all: '전체 기간' },
+  changePeriodsLabel: '기간 빠르게 고르기',
   dateMonthInvalid: '달은 2026/11 꼴로 적으십시오.',
   // 금액 칸의 틀림 — 무엇이 틀렸는지 가른다(03-decisions 13-176 ④, 리뷰 R-90 마). 까닭은 core/domain/money-input `moneyProblem`, 문장을 고르는 것은 core/http/zod `zMoney`
   moneyNegative: '금액은 0 이상으로 적으십시오.',

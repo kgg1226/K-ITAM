@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { RENEW_SOON_DAYS, SOON_NEAR_DAYS, dayOf, daysLeftText, daysRemainText, daysRemainTone, kstDayOf, kstToday, periodProblem, relativeTime, shiftDays } from './day'
+import { CHANGE_PERIODS, RENEW_SOON_DAYS, changePeriod, pressedChangePeriods, quickPeriod, SOON_NEAR_DAYS, dayOf, daysLeftText, daysRemainText, daysRemainTone, kstDayOf, kstToday, periodProblem, relativeTime, shiftDays } from './day'
 import { common } from '@/core/locales/ko'
 
 describe('dayOf · kstDayOf — 날짜 칸과 시각 칸을 가른다 (리뷰 01 R-8)', () => {
@@ -213,5 +213,45 @@ describe('periodProblem — 내보내기 · 변경 이력이 같이 쓰는 기�
     expect(periodProblem({ from: '2026-01-01', to: '2026-12-31' })).toBeNull()
     expect(periodProblem({ from: '2026-12-01' })).toBe('missing')
     expect(periodProblem({ from: '2026-02-30', to: '2026-03-01' })).toBe('missing')
+  })
+})
+
+describe('변경 이력의 기간 버튼 넷 — 내보내기와 같은 계산(03-decisions 13-232, R-139)', () => {
+  // 한국 날짜 2026-12-11 오후
+  const dec = new Date('2026-12-11T05:00:00Z')
+  // 한국 날짜 2027-01-01 오전 8시 — UTC 로는 아직 2026-12-31
+  const jan1 = new Date('2026-12-31T23:00:00Z')
+  // 한국 날짜 2028-03-31 — 지난달은 윤년 2월
+  const mar = new Date('2028-03-31T03:00:00Z')
+
+  it('순서는 이번 달 · 지난달 · 올해 · 전체 기간', () => {
+    expect(CHANGE_PERIODS).toEqual(['thisMonth', 'lastMonth', 'thisYear', 'all'])
+  })
+
+  it('앞의 셋은 내보내기의 quickPeriod 와 같은 값, 전체 기간은 두 칸을 비운다', () => {
+    for (const now of [dec, jan1, mar]) {
+      for (const k of ['thisMonth', 'lastMonth', 'thisYear'] as const) expect(changePeriod(k, now)).toEqual(quickPeriod(k, now))
+      expect(changePeriod('all', now)).toEqual({ from: '', to: '' })
+    }
+  })
+
+  it('월말 · 연초 · 윤년 경계', () => {
+    expect(changePeriod('thisMonth', dec)).toEqual({ from: '2026-12-01', to: '2026-12-11' })
+    expect(changePeriod('lastMonth', dec)).toEqual({ from: '2026-11-01', to: '2026-11-30' })
+    expect(changePeriod('thisYear', dec)).toEqual({ from: '2026-01-01', to: '2026-12-11' })
+    expect(changePeriod('lastMonth', jan1)).toEqual({ from: '2026-12-01', to: '2026-12-31' })
+    expect(changePeriod('thisYear', jan1)).toEqual({ from: '2027-01-01', to: '2027-01-01' })
+    expect(changePeriod('lastMonth', mar)).toEqual({ from: '2028-02-01', to: '2028-02-29' })
+  })
+
+  it('선택 상태 — 두 날짜 칸과 같은 버튼, 처음(두 칸 없음)은 전체 기간, 직접 고친 기간은 없음', () => {
+    expect(pressedChangePeriods({}, dec)).toEqual(['all'])
+    expect(pressedChangePeriods({ from: '', to: '' }, dec)).toEqual(['all'])
+    expect(pressedChangePeriods({ from: '2026-11-01', to: '2026-11-30' }, dec)).toEqual(['lastMonth'])
+    expect(pressedChangePeriods({ from: '2026-12-01', to: '2026-12-11' }, dec)).toEqual(['thisMonth'])
+    expect(pressedChangePeriods({ from: '2026-11-01', to: '2026-11-29' }, dec)).toEqual([])
+    expect(pressedChangePeriods({ from: '2026-11-01' }, dec)).toEqual([])
+    // 1월 1일에는 이번 달과 올해가 같은 기간 — 둘 다 선택(내보내기와 같은 비교)
+    expect(pressedChangePeriods({ from: '2027-01-01', to: '2027-01-01' }, jan1)).toEqual(['thisMonth', 'thisYear'])
   })
 })
