@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { showDate } from '@/core/ui/date'
-import { labelTiers, labelWidth } from '../rules'
+import { labelTiers, labelWidth, stackLabelYs } from '../rules'
 
 /** 꺾은선의 그림 크기(viewBox) — 재무 개요 추이와 같다. 좁은 폭에서는 칸 안에서 가로로 민다 */
 const W = 960
@@ -9,6 +9,8 @@ const PAD_TOP = 34
 const PAD_BOTTOM = 10
 /** 가로로 겹치는 점 위 글을 한 줄 올리는 높이 — 점 사이(약 74)가 10자 이름(약 125)보다 좁아 겹친다(리뷰 R-100 · 149, 13-212) */
 const TIER_UP = 16
+/** 점 위 글 기준선의 가장 높은 자리 — 12px 글의 윗부분이 그림 안에 든다 */
+const LABEL_TOP = 12
 
 export type FinSeries = {
   key: string
@@ -37,10 +39,15 @@ export function FinLine({ label, periods, series, below, stagger = false }: {
 }) {
   const n = periods.length
   const x = (i: number) => ((i + 0.5) / n) * W
-  // 점 위 글의 가로 범위 — 끝 점 글은 오른쪽 끝을 점(+6)에 맞추고, 나머지는 가운데 맞춤
+  // 점 위 글의 자리 — 끝 점 글은 오른쪽 끝을 점(+6)에, 첫 점 글은 왼쪽 끝을 점(−6)에 맞추고(가운데 맞춤이면 그림 밖으로 잘린다, 리뷰 R-143),
+  // 나머지는 가운데 맞춤
+  const placeOf = (i: number): { x: number; anchor: 'start' | 'middle' | 'end' } =>
+    n > 1 && i === n - 1 ? { x: x(i) + 6, anchor: 'end' } : n > 1 && i === 0 ? { x: x(i) - 6, anchor: 'start' } : { x: x(i), anchor: 'middle' }
+  // 점 위 글의 가로 범위 — 자리(placeOf)와 같은 맞춤
   const spanOf = (text: string, i: number) => {
     const w = labelWidth(text)
-    return i === n - 1 && n > 1 ? { from: x(i) + 6 - w, to: x(i) + 6 } : { from: x(i) - w / 2, to: x(i) + w / 2 }
+    const { x: at, anchor } = placeOf(i)
+    return anchor === 'end' ? { from: at - w, to: at } : anchor === 'start' ? { from: at, to: at + w } : { from: at - w / 2, to: at + w / 2 }
   }
   const spans = series.map((s) => s.values.map((v, i) => {
     const text = v === null ? null : s.top?.(i)
@@ -48,20 +55,36 @@ export function FinLine({ label, periods, series, below, stagger = false }: {
   }))
   // 점 위 글의 높이 차례 — 끝 점(누계)부터 앞으로 오며 가로로 겹치는 글은 한 줄씩 위로(리뷰 149, 13-212). stagger 가 아니면 모두 점 바로 위
   const tiers = spans.map((sp) => (stagger ? labelTiers(sp) : sp.map((s) => (s ? 0 : -1))))
-  const padTop = PAD_TOP + TIER_UP * Math.max(0, ...tiers.flat())
   const all = series.flatMap((s) => s.values.filter((v): v is bigint => v !== null))
   const max = all.reduce((m, v) => (v > m ? v : m), 0n)
   const min = all.reduce((m, v) => (v < m ? v : m), max)
   const span = max - min
-  const y = (v: bigint) => {
-    if (span === 0n) return (padTop + H - PAD_BOTTOM) / 2
-    return padTop + (H - padTop - PAD_BOTTOM) * (1 - Number(((v - min) * 1000n) / span) / 1000)
+  const layout = (padTop: number) => {
+    const y = (v: bigint) => {
+      if (span === 0n) return (padTop + H - PAD_BOTTOM) / 2
+      return padTop + (H - padTop - PAD_BOTTOM) * (1 - Number(((v - min) * 1000n) / span) / 1000)
+    }
+    // 위 줄 글은 글이 걸친 가로 범위 안(반 칸 여유)의 점 가운데 가장 높은 점보다 위 — 오르는 선에서 이웃 점 · 선과 겹치지 않는다
+    const upperY = (values: readonly (bigint | null)[], i: number, span: { from: number; to: number }, tier: number) => {
+      const half = W / n / 2
+      const ys = values.flatMap((v, k) => (v !== null && x(k) >= span.from - half && x(k) <= span.to + half ? [y(v)] : []))
+      return Math.min(y(values[i]!), ...ys) - 10 - TIER_UP * tier
+    }
+    // 글마다 세로 자리 — 위 줄 글은 가로로 겹치는 아래 줄 글보다 한 줄 위(stackLabelYs, 리뷰 R-143)
+    const labelYs = series.map((s, si) => stackLabelYs(
+      s.values.map((v, i) => (v === null || !spans[si]![i] ? null : tiers[si]![i]! > 0 ? upperY(s.values, i, spans[si]![i]!, tiers[si]![i]!) : y(v) - 10)),
+      spans[si]!, tiers[si]!, TIER_UP,
+    ))
+    return { y, labelYs }
   }
-  // 위 줄 글은 글이 걸친 가로 범위 안(반 칸 여유)의 점 가운데 가장 높은 점보다 위 — 오르는 선에서 이웃 점 · 선과 겹치지 않는다
-  const upperY = (values: readonly (bigint | null)[], i: number, span: { from: number; to: number }, tier: number) => {
-    const half = W / n / 2
-    const ys = values.flatMap((v, k) => (v !== null && x(k) >= span.from - half && x(k) <= span.to + half ? [y(v)] : []))
-    return Math.min(y(values[i]!), ...ys) - 10 - TIER_UP * tier
+  // 위 여백 — 줄 차례만큼 올린 글이 그림 위로 나가면(글 윗부분 = 기준선 −10) 그만큼 더 늘려 다시 잡는다(많아야 세 번)
+  let padTop = PAD_TOP + TIER_UP * Math.max(0, ...tiers.flat())
+  let { y, labelYs } = layout(padTop)
+  for (let k = 0; k < 3; k++) {
+    const top = Math.min(LABEL_TOP, ...labelYs.flat().filter((v): v is number => v !== null))
+    if (top >= LABEL_TOP) break
+    padTop += LABEL_TOP - top
+    ;({ y, labelYs } = layout(padTop))
   }
   const one = series.length === 1
   return (
@@ -95,9 +118,9 @@ export function FinLine({ label, periods, series, below, stagger = false }: {
                   return (
                     <g key={periods[i]}>
                       <circle cx={x(i)} cy={y(v)} r={now ? 5 : 3.5} className={now ? 'fin__dot fin__dot--now fin-line__dot' : 'fin__dot fin-line__dot'} />
-                      {/* 끝 점의 글은 오른쪽 끝을 점에 맞춘다 — 가운데 맞춤이면 그림 밖으로 잘린다 */}
+                      {/* 끝 점 · 첫 점의 글은 그림 안쪽으로 붙인다(placeOf) — 가운데 맞춤이면 그림 밖으로 잘린다 */}
                       {text && (
-                        <text x={now ? x(i) + 6 : x(i)} y={tiers[si]![i]! > 0 ? upperY(s.values, i, spans[si]![i]!, tiers[si]![i]!) : y(v) - 10} textAnchor={now && n > 1 ? 'end' : 'middle'} className={now ? 'fin__val fin__val--now' : 'fin__val'}>{text}</text>
+                        <text x={placeOf(i).x} y={labelYs[si]![i] ?? y(v) - 10} textAnchor={placeOf(i).anchor} className={now ? 'fin__val fin__val--now' : 'fin__val'}>{text}</text>
                       )}
                     </g>
                   )
