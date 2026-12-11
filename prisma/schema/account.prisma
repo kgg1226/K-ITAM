@@ -36,7 +36,7 @@ model Software {
   @@map("software")
 }
 
-/// Figma 의 뷰어·데브·풀, MS 365 의 E3·E5 처럼 한 소프트웨어 아래 플랜이 여럿일 때 쓴다.
+/// Sketchline 의 보기 전용·개발·Professional, Docuworks 의 Standard·Premium 처럼 한 소프트웨어 아래 플랜이 여럿일 때 쓴다.
 /// "등급" 이라 부르지 않는다 — CIA 등급과 섞인다 (docs/rulebook/06-glossary.md).
 model LicensePlan {
   id              String   @id @default(uuid()) @db.Uuid

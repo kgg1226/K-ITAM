@@ -111,8 +111,8 @@ describe('nextFilterQuery — 누를 때의 주소에서 다음 주소(리뷰 R-
   const q = (s: string) => new URLSearchParams(s)
 
   it('이 줄의 값만 바꾸고 다른 조건은 지금 주소 그대로, 쪽 번호는 버린다', () => {
-    expect(nextFilterQuery(q('q=adobe&state=live&page=3&cycle=ANNUAL'), STATE, { kind: 'toggle', value: 'renew' }).toString())
-      .toBe('q=adobe&cycle=ANNUAL&state=live&state=renew')
+    expect(nextFilterQuery(q('q=pixelwave&state=live&page=3&cycle=ANNUAL'), STATE, { kind: 'toggle', value: 'renew' }).toString())
+      .toBe('q=pixelwave&cycle=ANNUAL&state=live&state=renew')
   })
 
   it('경합 — 화면이 "진행 중" 을 고른 채 그려져 있어도, 주소에서 이미 뺐으면 되살리지 않는다', () => {

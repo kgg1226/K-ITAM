@@ -58,7 +58,7 @@ export async function assertLeafClass(ctx: Ctx, classId: string): Promise<void> 
   }
 }
 
-/** 목록·상세에서 "노트북 > 맥북 > 14인치" 처럼 보여줄 때 쓴다. */
+/** 목록·상세에서 "노트북 > 노바북 > 14인치" 처럼 보여줄 때 쓴다. */
 export async function getClassPath(ctx: Ctx, classId: string): Promise<ClassPathDto> {
   requireRead(ctx)
   const ids: string[] = []
