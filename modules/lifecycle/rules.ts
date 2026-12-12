@@ -264,3 +264,50 @@ export function assetSentenceRows(
   ]
 }
 
+
+// ── 자산 목록 인포그래픽형 카드(03-decisions 13-234 · 리뷰 R-152, 기준 그림 `mockup/pages-info-1212/AssetsInfo.png`) ──
+
+/** 타임라인이 그리는 범위 — 오늘 앞뒤 1년. 밖의 자산은 양 끝 "1년 넘음 n대" 로 모은다(시안 README 자산 목록) */
+export const WARRANTY_SPAN_DAYS = 365
+
+export type WarrantyPoint = { date: string; days: number; assets: { id: string; assetNo: string }[] }
+export type WarrantyTimeline = { points: WarrantyPoint[]; beforeSpan: number; afterSpan: number }
+
+/**
+ * 무상 수리 만료 타임라인의 점 — 같은 날짜는 점 하나로 합치고(그 날의 대수), 오늘 앞뒤 `WARRANTY_SPAN_DAYS` 밖은 양 끝 수로 센다.
+ * 날짜 순. 만료일이 없는 자산은 받지 않는다(머리의 "만료일 없는 자산 n대" 가 따로 센다).
+ */
+export function warrantyTimeline(rows: readonly { id: string; assetNo: string; date: string }[], now: Date = new Date()): WarrantyTimeline {
+  const byDate = new Map<string, WarrantyPoint>()
+  let beforeSpan = 0
+  let afterSpan = 0
+  for (const r of rows) {
+    const days = daysUntil(r.date, now)
+    if (days === null) continue
+    if (days < -WARRANTY_SPAN_DAYS) { beforeSpan++; continue }
+    if (days > WARRANTY_SPAN_DAYS) { afterSpan++; continue }
+    const p = byDate.get(r.date) ?? { date: r.date, days, assets: [] }
+    p.assets.push({ id: r.id, assetNo: r.assetNo })
+    byDate.set(r.date, p)
+  }
+  const points = [...byDate.values()].sort((a, b) => a.days - b.days)
+  for (const p of points) p.assets.sort((a, b) => a.assetNo.localeCompare(b.assetNo))
+  return { points, beforeSpan, afterSpan }
+}
+
+/** 타임라인에서 글자를 붙이는 점의 수 — 넘으면 오늘에 가까운 점부터 붙이고 나머지는 점과 `title` 만(글자가 겹치지 않게) */
+export const WARRANTY_LABELS = 6
+
+/** 글자를 붙일 점 — 오늘에 가까운 순 앞 `n` 개. 같은 거리면 지난 쪽이 먼저(이미 만료된 것이 급하다) */
+export function labeledPoints(points: readonly WarrantyPoint[], n = WARRANTY_LABELS): Set<string> {
+  return new Set([...points].sort((a, b) => Math.abs(a.days) - Math.abs(b.days) || a.days - b.days).slice(0, n).map((p) => p.date))
+}
+
+/** 분류 막대 — 대수 순 앞 `n` 개는 범주색, 나머지는 "그 외 n개" 한 줄(design-system "차트" · 시안 README 공통 4) */
+export function classBars(
+  rows: readonly { classId: string | null; name: string; count: number }[], n = 6,
+): { top: { classId: string | null; name: string; count: number }[]; rest: { kinds: number; count: number } } {
+  const sorted = rows.filter((r) => r.count > 0).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ko'))
+  const tail = sorted.slice(n)
+  return { top: sorted.slice(0, n), rest: { kinds: tail.length, count: tail.reduce((s, r) => s + r.count, 0) } }
+}

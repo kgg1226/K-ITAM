@@ -35,7 +35,7 @@ import type {
   AssetDetailDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
 } from './dto'
 import {
-  actionsFor, assetFilterOf, assetQueryOf, assetSentenceRows, daysUntil, disposeMismatch, leaveAssetsOf, topGroups, yearWindow, type AssetQuery,
+  actionsFor, assetFilterOf, assetQueryOf, assetSentenceRows, classBars, daysUntil, warrantyTimeline, type WarrantyTimeline, disposeMismatch, leaveAssetsOf, topGroups, yearWindow, type AssetQuery,
   type AssetQueryChoices, type AssetQueryFilter,
 } from './rules'
 import { pageRange, sizeParam } from '@/core/domain/page-range'
@@ -482,6 +482,45 @@ export async function countAssetsByStatus(ctx: Ctx, filter: AssetFilter = {}): P
     out.total += r._count._all
   }
   return out
+}
+
+/** 자산 목록 위 세 카드의 값(03-decisions 13-234 · 리뷰 R-152) — 운영 상태 도넛은 `countAssetsByStatus` 를 그대로 쓴다 */
+export type AssetListFigures = {
+  /** 분류별 보유 대수(폐기 제외) — 대수 순 앞 여섯과 "그 외" */
+  classes: { top: { classId: string | null; name: string; count: number }[]; rest: { kinds: number; count: number } }
+  /** 무상 수리 만료 타임라인(오늘 앞뒤 1년) */
+  warranty: WarrantyTimeline
+  /** 보유 자산 가운데 무상 수리 만료일이 없는 대수 */
+  warrantyNone: number
+}
+
+/**
+ * 자산 목록 위 카드의 분류 막대 · 무상 수리 만료 타임라인(03-decisions 13-234 · 리뷰 R-152). 필터 버튼 건수(`countAssetsByStatus`)와
+ * 같은 조건 · 같은 공개 범위로 세고(필터 버튼 줄은 빼고), **보유 자산만**(폐기 제외 — 대시보드 "하드웨어 자산" 과 같은 기준) 센다.
+ * 분류 이름은 경로의 끝 이름이다.
+ */
+export async function getAssetListFigures(ctx: Ctx, filter: AssetFilter = {}): Promise<AssetListFigures> {
+  requireRead(ctx)
+  const { f, serial, ids } = await visibleFilter(ctx, {
+    ...filter, opStatus: undefined, incidentStatus: undefined, lost: undefined, statuses: undefined, statusOp: undefined,
+  })
+  const held = { AND: [where(f, serial, ids), { opStatus: { not: 'DISPOSED' as const } }] }
+  const [byClass, dated, warrantyNone] = await Promise.all([
+    prisma.asset.groupBy({ by: ['classId'], where: held, _count: { _all: true } }),
+    prisma.asset.findMany({ where: { AND: [held, { warrantyUntil: { not: null } }] }, select: { id: true, assetNo: true, warrantyUntil: true } }),
+    prisma.asset.count({ where: { AND: [held, { warrantyUntil: null }] } }),
+  ])
+  const paths = await classPaths(ctx, byClass.map((r) => r.classId))
+  const names = byClass.map((r) => ({
+    classId: r.classId,
+    name: (r.classId ? paths.get(r.classId)?.split(' > ').at(-1) : undefined) || ko.classNone,
+    count: r._count._all,
+  }))
+  return {
+    classes: classBars(names),
+    warranty: warrantyTimeline(dated.map((r) => ({ id: r.id, assetNo: r.assetNo, date: dayOf(r.warrantyUntil)! }))),
+    warrantyNone,
+  }
 }
 
 /**
