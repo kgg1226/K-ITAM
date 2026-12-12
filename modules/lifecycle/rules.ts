@@ -311,3 +311,41 @@ export function classBars(
   const tail = sorted.slice(n)
   return { top: sorted.slice(0, n), rest: { kinds: tail.length, count: tail.reduce((s, r) => s + r.count, 0) } }
 }
+
+/** 자산 상세 "끝나는 날" 타임라인의 점 하나(리뷰 R-153) — 위치는 0~100(%) */
+export type EndPoint = { key: string; day: string; days: number; pos: number }
+export type EndTimeline = {
+  /** 오늘(KST) 날짜와 그 위치 */
+  today: string
+  todayPos: number
+  points: EndPoint[]
+  /** 구간 안에 드는 해의 첫날 — 눈금 */
+  ticks: { year: number; pos: number }[]
+  fromYear: number
+  toYear: number
+}
+
+/**
+ * 끝나는 날들을 오늘과 함께 한 줄 위에 놓는다(시안 `AssetDetailInfo` "끝나는 날"). 구간은 오늘과 날짜들 가운데 가장 이른 날 ~ 가장 늦은 날.
+ * 날짜가 하나도 없으면 null — 타임라인을 빼고 세 칸만 남긴다(시안 README "자산 상세"). 오늘과 날짜가 모두 같은 날이면 길이 1일로 본다.
+ */
+export function endTimeline(rows: readonly { key: string; day: string | null }[], now: Date = new Date()): EndTimeline | null {
+  const today = kstToday(now)
+  const dated = rows.flatMap((r) => {
+    const days = daysUntil(r.day, now)
+    return days === null || !r.day ? [] : [{ key: r.key, day: r.day, days }]
+  })
+  if (dated.length === 0) return null
+  const lo = Math.min(0, ...dated.map((d) => d.days))
+  const hi = Math.max(0, ...dated.map((d) => d.days))
+  const span = Math.max(1, hi - lo)
+  const at = (days: number) => Math.round(((days - lo) / span) * 1000) / 10
+  const fromYear = Number((lo === 0 ? today : dated.find((d) => d.days === lo)!.day).slice(0, 4))
+  const toYear = Number((hi === 0 ? today : dated.find((d) => d.days === hi)!.day).slice(0, 4))
+  const ticks: { year: number; pos: number }[] = []
+  for (let y = fromYear + 1; y <= toYear; y++) ticks.push({ year: y, pos: at(daysBetween(today, `${y}-01-01`)) })
+  return {
+    today, todayPos: at(0), fromYear, toYear, ticks,
+    points: dated.sort((a, b) => a.days - b.days).map((d) => ({ ...d, pos: at(d.days) })),
+  }
+}

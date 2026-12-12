@@ -76,5 +76,5 @@ test('자산 상세 이력 — 같은 꼬리표(등록 → 생성, 할당 보라
   await expect(items.nth(0).locator('.tag--work-move')).toHaveText('할당')
   await expect(items.nth(1).locator('.tag--work-make')).toHaveText('생성')
   // 출처는 코드(ui)가 아니라 화면의 말(06-glossary "문자열 칸의 값")
-  await expect(items.nth(0).locator('.asset-history__source')).toHaveText(/^화면/)
+  await expect(items.nth(0).locator('.asset-history__source')).toHaveText(/^\d{4}\/\d{2}\/\d{2}.* · 화면/)
 })

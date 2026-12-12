@@ -540,6 +540,8 @@ export const managerText = {
   label: '관리 책임자',
   none: '없음',
   change: '변경',
+  /** 관리 책임자가 없을 때 카드의 지정 버튼(자산 상세 인포그래픽형, 리뷰 R-153) */
+  assignFirst: '관리 책임자 지정',
   left: '관리 책임자 재지정 필요',
   /** 관리 책임자로 거른 결과 문장 — 자산 목록 · 소프트웨어 현황(step-U U-12k) */
   sentence: '관리 책임자가',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ACTION_FROM } from '@/core/domain/asset/rules'
-import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars } from './rules'
+import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, endTimeline } from './rules'
 import { kstToday } from '@/core/domain/day'
 
 // 한국 시각으로 11월 5일 오후 6시. UTC 로 세면 아직 11월 5일 오전이다.
@@ -265,5 +265,31 @@ describe('자산 목록 인포그래픽형 카드(13-234 · R-152)', () => {
     const b = classBars(rows)
     expect(b.top.map((r) => r.count)).toEqual([7, 6, 5, 4, 3, 2])
     expect(b.rest).toEqual({ kinds: 1, count: 1 })
+  })
+})
+
+describe('endTimeline — 자산 상세 끝나는 날 타임라인(리뷰 R-153)', () => {
+  const now = new Date('2026-12-10T03:00:00Z') // KST 2026-12-10 12:00
+
+  it('날짜가 하나도 없으면 null — 타임라인을 빼고 세 칸만 남긴다', () => {
+    expect(endTimeline([{ key: 'warranty', day: null }, { key: 'eol', day: null }], now)).toBeNull()
+  })
+
+  it('오늘이 왼쪽 끝, 가장 늦은 날이 오른쪽 끝이고 해마다 눈금을 둔다', () => {
+    const t = endTimeline([{ key: 'warranty', day: '2028-01-07' }, { key: 'eol', day: null }], now)!
+    expect(t.today).toBe('2026-12-10')
+    expect(t.todayPos).toBe(0)
+    expect(t.points).toEqual([{ key: 'warranty', day: '2028-01-07', days: 393, pos: 100 }])
+    expect(t.ticks.map((k) => k.year)).toEqual([2027, 2028])
+    expect(t.fromYear).toBe(2026)
+    expect(t.toYear).toBe(2028)
+  })
+
+  it('지난 날짜가 있으면 오늘이 가운데로 오고 점은 이른 순이다', () => {
+    const t = endTimeline([{ key: 'eol', day: '2027-12-10' }, { key: 'warranty', day: '2025-12-10' }], now)!
+    expect(t.points.map((p) => p.key)).toEqual(['warranty', 'eol'])
+    expect(t.points[0]!.pos).toBe(0)
+    expect(t.todayPos).toBe(50)
+    expect(t.fromYear).toBe(2025)
   })
 })

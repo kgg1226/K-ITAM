@@ -34,10 +34,10 @@ test('등록 칸에서 관리 책임자를 고르면 이관 대기 — 상세에
   await expect(page).toHaveURL(/\/ko\/assets\/[0-9a-f-]{36}$/)
   const detailUrl = page.url()
 
-  // 상세 — 아직 맡지 않았다. 머리 줄에 "사용자 없음 · 관리 책임자 없음 · 이관 대기 — {나}"
-  const head = page.locator('.mgr-head')
-  await expect(head).toContainText('사용자 없음')
-  await expect(head).toContainText('관리 책임자 없음')
+  // 상세 — 아직 맡지 않았다. 요약 카드에 사용자 "—" · 관리 책임자 "없음" · "이관 대기 — {나}"(인포그래픽형, 리뷰 R-153)
+  const head = page.getByRole('region', { name: '관리 책임자', exact: true }).locator('.mgr-head')
+  await expect(page.getByRole('region', { name: '사용자', exact: true })).toContainText('—')
+  await expect(head.locator('.mgr-head__big')).toHaveText('없음')
   await expect(head.locator('.tag--pending')).toHaveText(`이관 대기 — ${me}`)
 
   // 목록 열 — 없음과 이관 대기
@@ -99,7 +99,7 @@ test('수정 칸 — 지금 값 한 줄, 사람을 고르면 사유 칸이 나�
   // 390px — 상세 머리 줄 · 목록이 가로로 밀리지 않는다
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`/ko/assets/${id}`)
-  await expect(page.locator('.mgr-head')).toContainText('사용자 없음')
+  await expect(page.getByRole('region', { name: '사용자', exact: true })).toContainText('—')
   expect(await overflowsX(page)).toBe(false)
   await page.goto('/ko/assets')
   expect(await overflowsX(page)).toBe(false)
