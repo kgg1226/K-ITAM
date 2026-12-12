@@ -111,8 +111,8 @@ function Trend({ trend, now }: { trend: NonNullable<IdleSeatsFinanceDto['trend']
         label={t.chartLabel(showDate(periods[0]), showDate(last.period), won(last.krw))}
         periods={periods}
         parts={[
-          { key: 'monthly', label: ko.fin.payMonthly, tone: 1, values: trend.map((p) => p.monthly) },
-          { key: 'annual', label: ko.fin.payAnnual, tone: 2, values: trend.map((p) => p.annual) },
+          { key: 'monthly', label: ko.fin.payMonthly, tone: 'paid', values: trend.map((p) => p.monthly) },
+          { key: 'annual', label: ko.fin.payAnnual, tone: 'accrued', values: trend.map((p) => p.annual) },
         ]}
       />
       {now && <NowList now={now} />}

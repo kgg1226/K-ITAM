@@ -7,8 +7,11 @@ export type StackPart = {
   key: string
   /** 범례와 칸 금액 앞에 적는 이름 — 색만으로 가르지 않는다 */
   label: string
-  /** 칸 색 차례(1 ~ 6, design-system 범주색 — `fin-line__fill--n`) */
-  tone: number
+  /**
+   * 칸 색 — 결제 주기는 비용 막대 색 `'paid'`(월 결제) · `'accrued'`(연 결제 월분), 그 밖의 몫은 범주색 차례 1 ~ 6(`fin-line__fill--n`).
+   * 결제 주기에 범주색을 쓰면 같은 화면의 팀 선(범주색)과 색이 두 뜻이 된다(design-system "차트", 리뷰 R-146)
+   */
+  tone: number | 'paid' | 'accrued'
   /** 달마다 원화 금액(정수 글) */
   values: readonly string[]
 }
