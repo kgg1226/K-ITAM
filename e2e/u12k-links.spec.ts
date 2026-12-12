@@ -65,14 +65,14 @@ test('보유 자산 수 → 자산번호 — 임직원 목록의 보유 자산 �
   await expect(page.locator('.filter-sentence')).toContainText(w.name)
   await page.getByRole('link', { name: w.assetNo, exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`/ko/assets/${w.asset.id}$`))
-  // 자산 상세의 사용자 이름도 임직원 상세로 간다
-  await page.locator('.card').getByRole('link', { name: w.name }).click()
+  // 자산 상세의 사용자 이름도 임직원 상세로 간다 — 요약 카드 "사용자"(인포그래픽형, 리뷰 R-153)
+  await page.getByRole('region', { name: '사용자', exact: true }).getByRole('link', { name: w.name }).click()
   await expect(page).toHaveURL(new RegExp(`/ko/people/${w.person.id}$`))
 })
 
 test('시트 — 소프트웨어 현황의 이용 시트를 누르면 그 소프트웨어로 거른 계정 관리, 계정 줄의 이름은 임직원 상세', async ({ page }) => {
   const w = await world(page)
-  await page.goto(`/ko/software?q=${encodeURIComponent(w.swName)}`)
+  await page.goto(`/ko/software?view=table&q=${encodeURIComponent(w.swName)}`)
   const row = page.getByRole('row', { name: new RegExp(w.swName) })
   await row.getByRole('link', { name: '1 / 5' }).click()
   await expect(page).toHaveURL(new RegExp(`/ko/accounts\\?softwareId=${w.sw.id}&view=all$`))

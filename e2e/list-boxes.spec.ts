@@ -42,7 +42,7 @@ test('넓은 화면 — 요약 띠 · 필터 줄, 접는 단추 없음, 할당 �
   const name = 'E2E 상자 고정'
   await softwareNamed(page, name)
 
-  await page.goto(`/ko/software?q=${encodeURIComponent(name)}`)
+  await page.goto(`/ko/software?view=table&q=${encodeURIComponent(name)}`)
   // 요약 띠 — 테두리 없는 한 줄(--hover 바탕)
   const band = page.getByRole('region', { name: '소프트웨어 요약' })
   await expect(band).toBeVisible()

@@ -14,7 +14,7 @@ import { PageHead } from '@/core/ui/page-head'
 import { PersonSub } from '@/core/ui/person-sub'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { StatusFilter } from '@/core/ui/status-filter'
-import { SummaryBand, SummaryItem } from '@/core/ui/summary-band'
+import { SoftwareCards, SoftwareFigures } from './software-info'
 import { appendKeep, filterSentence, passes, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
 import { showDate } from '@/core/ui/date'
 import { seatClass, seatFlags, seatSum, seatWidth } from '@/core/domain/seat'
@@ -22,7 +22,7 @@ import { ko } from '../locales/ko'
 import { common, managerText } from '@/core/locales/ko'
 import { won } from '@/core/domain/money-view'
 import { fields } from '../visibility'
-import { accountListHref, personHref, softwareHref, softwareListHref } from '@/core/ui/links'
+import { accountListHref, personHref, planEditHref, softwareHref, softwareListHref } from '@/core/ui/links'
 
 const TYPES: SoftwareType[] = ['SAAS', 'INTERNAL', 'PACKAGE']
 /**
@@ -36,12 +36,14 @@ type State = 'renew' | 'over' | 'idle'
  */
 type Query = {
   type?: string; q?: string; managerLeft?: string; managerId?: string; state?: QueryValue; stateOp?: QueryValue; new?: string; assign?: string
+  /** 보기 — 없으면 카드(인포그래픽형 기본, 리뷰 R-154), `table` 이면 예전 표(디자인 확인 2026/12/13) */
+  view?: string
 }
 
 /** 거르기 조건을 그대로 든 검색 문자열 — 등록 폼 · 할당 영역을 열고 닫아도 거른 목록이 그대로다. */
 function keepQuery(q: Query): string {
-  const { type, q: search, managerLeft, managerId, state, stateOp, new: open, assign } = q
-  return appendKeep(new URLSearchParams(), { type, q: search, managerLeft, managerId, state, stateOp, new: open, assign }).toString()
+  const { type, q: search, managerLeft, managerId, state, stateOp, new: open, assign, view } = q
+  return appendKeep(new URLSearchParams(), { type, q: search, managerLeft, managerId, state, stateOp, new: open, assign, view }).toString()
 }
 
 function withQuery(path: string, q: Query): string {
@@ -137,7 +139,8 @@ export default async function SoftwareListPage(props: {
   ], rows.length)
 
   // ── 요약 띠(S-3 → 13-117) — 필터 버튼과 같은 줄(`all`)을 센다. 누르면 그 버튼만 고른 목록. 합계 · 금액이라 필터 버튼과 기준이 달라 띠로 남는다 ──
-  const base: Query = { type: q.type, q: q.q, managerLeft: q.managerLeft, managerId, assign: q.assign }
+  const view = q.view === 'table' ? 'table' : undefined
+  const base: Query = { type: q.type, q: q.q, managerLeft: q.managerLeft, managerId, assign: q.assign, view }
   const onlyState = (v: State) => withQuery(listPath, { ...base, state: v })
   const sums = all.map((s) => seatSum(s.plans))
   const seatTotals = sums.reduce(
@@ -168,29 +171,16 @@ export default async function SoftwareListPage(props: {
       {/* 등록은 별도 화면을 만들지 않고 머리 아래에서 연다 — screens.md 의 화면 수. 주 버튼이 `?new=1` 로 연다(S-2) */}
       {canWrite && q.new === '1' && <SoftwareNew closeHref={withQuery(listPath, { ...q, new: undefined })} showPrice={canSeePlanPrice(ctx)} />}
 
+      {/*
+        위 세 카드(인포그래픽형, 리뷰 R-154 · 시안 SoftwareInfo) — 예전 요약 띠와 같은 값 · 같은 줄(`all`) · 같은 숨김. 제목을 누르면 예전 띠와 같은 곳
+      */}
       {(showCost || seeSeats) && all.length > 0 && (
-        <SummaryBand label={ko.cardsLabel}>
-          {showCost && (
-            <SummaryItem
-              label={ko.cardMonthly} value={won(monthly)} href={`/${locale}/costs`}
-              sub={diff === 0n ? ko.cardMonthlySame : ko.cardMonthlyDiff(`${diff > 0n ? '+' : ''}${won(diff)}`)}
-            />
-          )}
-          {seeSeats && (
-            <SummaryItem
-              label={ko.cardSeats} value={seatTotals.used} unit={ko.cardSeatsUnit(seatTotals.total)}
-              sub={ko.cardSeatsSub(seatTotals.free, countOf('over'), seatTotals.over)}
-              href={onlyState('over')} current={isOnly('over')}
-            />
-          )}
-          {showCost && (
-            <SummaryItem
-              label={ko.cardRenew(RENEW_SOON_DAYS)} value={renewing.length} tone={renewing.length > 0 ? 'warn' : null}
-              sub={renewing[0] ? ko.cardRenewSub(renewText(renewing[0].days), renewing[0].name) : ko.cardRenewNone}
-              href={onlyState('renew')} current={isOnly('renew')}
-            />
-          )}
-        </SummaryBand>
+        <SoftwareFigures
+          rows={all.map((s) => ({ id: s.id, name: s.name, seat: seatSum(s.plans), over: flags.get(s.id)!.over }))}
+          costs={costs} showCost={showCost} seeSeats={seeSeats} monthly={monthly}
+          diffText={lastCosts.size === 0 ? null : diff === 0n ? ko.cardMonthlySame : ko.cardMonthlyDiff(`${diff > 0n ? '+' : ''}${won(diff)}`)}
+          costsHref={`/${locale}/costs`} overHref={onlyState('over')} renewHref={onlyState('renew')} overCount={countOf('over')} overCurrent={isOnly('over')} renewCurrent={isOnly('renew')}
+        />
       )}
 
       {/*
@@ -202,14 +192,15 @@ export default async function SoftwareListPage(props: {
         buttons={offered.length > 0 && (
           <StatusFilter
             path={listPath} param="state" selected={states} op={stateOp} overlappable label={ko.softwareTitle}
-            keep={{ type: q.type, q: q.q, managerLeft: q.managerLeft, managerId, assign: q.assign }}
+            keep={{ type: q.type, q: q.q, managerLeft: q.managerLeft, managerId, assign: q.assign, view }}
+            disableEmpty
             items={[
               { value: null, label: ko.filterAll, count: all.length },
               ...offered.map((v) => ({ value: v, label: stateLabel[v], count: countOf(v) })),
             ]}
           />
         )}
-        keep={{ state: states, stateOp: states.length > 0 && stateOp === 'and' ? 'and' : undefined, managerId, assign: q.assign }}
+        keep={{ state: states, stateOp: states.length > 0 && stateOp === 'and' ? 'and' : undefined, managerId, assign: q.assign, view }}
         picked={[Boolean(q.type), canWrite && q.managerLeft === '1'].filter(Boolean).length}
         search={(
           <div>
@@ -237,12 +228,39 @@ export default async function SoftwareListPage(props: {
         )}
       </FilterBar>
 
-      {sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}
+      <div className="sw-viewbar">
+        {sentence ? <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p> : <span />}
+        {/* 카드 · 목록 보기(디자인 확인 2026/12/13) — 필터는 그대로 들고 간다 */}
+        {rows.length > 0 && (
+          <nav className="sw-view" aria-label={ko.viewLabel}>
+            <Link className={`sw-view__btn${view ? '' : ' is-on'}`} aria-current={view ? undefined : 'page'} href={withQuery(listPath, { ...q, view: undefined })} scroll={false}>{ko.viewCards}</Link>
+            <Link className={`sw-view__btn${view ? ' is-on' : ''}`} aria-current={view ? 'page' : undefined} href={withQuery(listPath, { ...q, view: 'table' })} scroll={false}>{ko.viewTable}</Link>
+          </nav>
+        )}
+      </div>
 
       {/* 우측 할당 영역은 소프트웨어를 고른 뒤에만(13-63 원칙 ③) — 고르기 전에는 표가 줄 전체를 쓴다 */}
       <div className={`software__layout${assignTo ? ' software__layout--assign' : ''}`}>
         {rows.length === 0 ? (
           <p className="empty">{ko.softwareEmpty}</p>
+        ) : !view ? (
+          <SoftwareCards
+            locale={locale} costs={costs} showCost={showCost}
+            rows={rows.map((s) => {
+              const named = s.plans.filter((p) => !p.isDefault)
+              const sum = seatSum(s.plans)
+              // 시트 추가 — 소프트웨어 상세 "시트 추가" 와 같은 곳(넘긴 첫 플랜의 수정), 플랜 수정 권한이 있을 때만(디자인 확인 2026/12/13)
+              const overPlan = s.plans.find((p) => p.used !== undefined && typeof p.seatTotal === 'number' && p.used > p.seatTotal)
+              const open = assignTo?.id === s.id
+              return {
+                id: s.id, name: s.name, typeText: ko.softwareType[s.type], seat: sum,
+                planText: named.length === 0 ? ko.noPlanShort : named.length === 1 ? (named[0]!.name ?? '—') : ko.planMore(named[0]!.name ?? '—', named.length - 1),
+                assignHref: canWrite ? (open ? closeAssign : `${withQuery(listPath, { ...q, assign: s.id })}#assign-panel`) : undefined,
+                assignOpen: open,
+                addHref: overPlan && choices?.canEditPlan ? planEditHref(locale, s.id, overPlan.id) : undefined,
+              }
+            })}
+          />
         ) : (
           // 좁은 화면에서 옆으로 넘기는 표 — 키보드로도 넘길 수 있게 이름 붙은 영역에 초점을 준다(Modern Web Guidance "responsive-table")
           <div className="table-scroll" role="region" aria-label={ko.softwareTitle} tabIndex={0}>

@@ -61,7 +61,7 @@ test('퇴사 정리 상자 — 세 묶음, 자산을 회수 접수해야 "퇴사
   })
   expect(signIn.status()).toBe(200)
   const next = `${randomBytes(12).toString('base64url')}Aa1!`
-  await them.goto('/ko/software')
+  await them.goto('/ko/software?view=table')
   await them.waitForURL(/\/password$/)
   await them.fill('#cur', granted.tempPassword!)
   await them.fill('#new', next)
@@ -133,7 +133,7 @@ test('퇴사 정리 상자 — 세 묶음, 자산을 회수 접수해야 "퇴사
   await page.goto(`/ko/accounts?softwareId=${used.id}`)
   const accountRow = page.locator('table.accounts tbody tr').filter({ hasText: person.name })
   await expect(accountRow.locator('.accounts__status')).toContainText('회수 필요')
-  await page.goto('/ko/software?managerLeft=1')
+  await page.goto('/ko/software?view=table&managerLeft=1')
   await expect(page.locator('.software__table tbody tr').filter({ hasText: swManaged })).toHaveCount(1)
   await expect(page.locator('.software__table tbody tr').filter({ hasText: swUsed })).toHaveCount(0)
 

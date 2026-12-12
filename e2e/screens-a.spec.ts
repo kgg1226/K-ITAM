@@ -12,7 +12,7 @@ test('소프트웨어 상세의 계정 탭 — 플랜 요약 표 · 플랜 칩, 
   const tag = uniqueTag(6)
   const sw = `E2E 계정 표 ${tag}`
 
-  await page.goto('/ko/software')
+  await page.goto('/ko/software?view=table')
   await page.click('.page-head a:has-text("소프트웨어 등록")')
   await page.fill('#sw-name', sw)
   await page.click('.inline-form button:has-text("저장")')
@@ -124,7 +124,7 @@ test('사이드바 — 여덟 줄(머리는 자산 관리 하나)과 지금 위�
   const here = page.locator('aside nav a[aria-current="page"]')
   const crumb = page.locator('.top__crumb')
 
-  await page.goto('/ko/software')
+  await page.goto('/ko/software?view=table')
   // 제품 이름 K-ITAM(03-decisions 13-132 · 리뷰 R-56) — 왼쪽 위 이름과 탭 제목
   await expect(page.locator('.side__brand strong')).toHaveText('K-ITAM')
   // 로고 칸 글자는 K(13-142) — 예전 "자산" 은 "자산관리 시스템" 의 줄임이었다

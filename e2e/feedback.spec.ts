@@ -35,7 +35,7 @@ async function sendOne(page: Page, input: { kind: string; title: string; happene
 
 test('머리의 의견 보내기 — 보던 화면 위의 창, 화면 경로가 미리 들고, Esc 로 닫아도 적던 글이 남고 초점은 단추로 돌아온다', async ({ page }) => {
   const errors = watchErrors(page)
-  await page.goto('/ko/software?q=x#top')
+  await page.goto('/ko/software?view=table&q=x#top')
   // 단추는 프로필 바로 왼쪽(13-71)
   const send = page.getByRole('button', { name: '의견 보내기' })
   const order = await page.locator('.top__tools').evaluate((el) => [...el.querySelectorAll('button')].map((b) => b.textContent?.trim() ?? ''))
