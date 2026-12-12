@@ -68,7 +68,7 @@ function Trend({ t }: { t: NonNullable<FinanceOverviewDto['trend']> }) {
   const col = (pick: (p: TrendPoint) => string | null) => t.points.map((p) => pick(p) ?? '0')
   if (first.monthly !== null) parts.push({ key: 'monthly', label: f.payMonthly, tone: 'paid', values: col((p) => p.monthly) })
   if (first.annual !== null) parts.push({ key: 'annual', label: f.payAnnual, tone: 'accrued', values: col((p) => p.annual) })
-  if (first.hardware !== null) parts.push({ key: 'hardware', label: f.partHardware, tone: 3, values: col((p) => p.hardware) })
+  if (first.hardware !== null) parts.push({ key: 'hardware', label: f.partHardware, tone: 'g', values: col((p) => p.hardware) })
   return (
     <div className="fin__trend">
       <div className="fin__head">

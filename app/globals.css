@@ -1183,8 +1183,9 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .fin__compare-fill { display: block; block-size: 100%; border-radius: 3px; }
 .fin__compare-fill--base { background: var(--tx3); }
 .fin__compare-fill--up { background: var(--amber); }
-/* 하드웨어 줄 · 이번 달 구성(리뷰 R-99) — 감가상각 몫은 소프트웨어와 다른 범주색, 금액 칸 위 줄은 작은 글 */
-.fin__seg--sw { background: var(--c1); } .fin__seg--hw { background: var(--c3); }
+/* 하드웨어 줄 · 이번 달 구성(리뷰 R-99) — 감가상각 몫은 --cg(13-233 ③, 리뷰 R-148 — 범주색 --c3 은 --paid 와 붙어 보인다).
+   --cg 바탕의 칸 안 글은 "그 외" 칸(.fin__seg--rest)과 같이 본문 글자색, 금액 칸 위 줄은 작은 글 */
+.fin__seg--sw { background: var(--c1); } .fin__seg--hw { background: var(--cg); color: var(--tx); }
 .fin__amount-sub { display: block; margin-bottom: 2px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--tx2); }
 .fin__item--link { color: var(--a700); text-decoration: none; }
 .fin__item--link:hover, .fin__item--link:focus-visible { text-decoration: underline; }
@@ -1252,6 +1253,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 /* 월간 비용 쌓인 막대의 결제 주기(리뷰 R-146, design-system "차트") — 월 결제 · 연 결제 월분은 비용 막대 색. 범주색과 섞지 않는다 */
 .fin__swatch.fin-line__tone--paid, .fin-line__fill--paid { background: var(--paid); }
 .fin__swatch.fin-line__tone--accrued, .fin-line__fill--accrued { background: var(--accrued); }
+/* 재무 개요 추이의 하드웨어 감가상각 칸(13-233 ③, 리뷰 R-148) — 범주색 --c3 대신 --cg */
+.fin__swatch.fin-line__tone--g, .fin-line__fill--g { background: var(--cg); }
 .fin-line__tone--1 .fin-line__line, .fin-line__tone--1 .fin-line__dot { stroke: var(--c1); } .fin-line__tone--1 .fin__dot--now { fill: var(--c1); }
 .fin__swatch.fin-line__tone--2, .fin-line__fill--2 { background: var(--c2); }
 .fin-line__tone--2 .fin-line__line, .fin-line__tone--2 .fin-line__dot { stroke: var(--c2); } .fin-line__tone--2 .fin__dot--now { fill: var(--c2); }
