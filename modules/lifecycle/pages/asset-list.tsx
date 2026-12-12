@@ -14,14 +14,15 @@ import { canExport, canSeeField } from '@/core/domain/auth/policy'
 import { personOptionLabel } from '@/core/domain/person-sub'
 import { exportAssetsHref } from '@/core/ui/export-pick'
 import {
-  ASSET_PAGE_SIZE, ASSET_PAGE_SIZES, countAssetsByStatus, getAttrEmptyFilter, listAssetPage, listAssetQueryChoices, type AssetButton,
+  ASSET_PAGE_SIZE, ASSET_PAGE_SIZES, countAssetsByStatus, getAssetListFigures, getAttrEmptyFilter, listAssetPage, listAssetQueryChoices, type AssetButton,
 } from '../service'
 import { AssetTable } from './asset-table'
+import { AssetInfoCards } from './asset-info-cards'
 import { ASSET_BUTTONS, ASSET_EOL_WINDOWS, ASSET_WINDOWS, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows } from '../rules'
 import { managerText } from '@/core/locales/ko'
 import { ko } from '../locales/ko'
 import { fields } from '../visibility'
-import { assetListHref, assetNewHref } from '@/core/ui/links'
+import { assetHref, assetListHref, assetNewHref } from '@/core/ui/links'
 
 /** 필터 버튼의 값과 순서(03-decisions 13-2) — 주소 풀기와 같은 목록(service) */
 const BUTTONS = ASSET_BUTTONS
@@ -75,9 +76,11 @@ export default async function AssetListPage(props: {
   const classIds = filter.classIds ?? []
   const holderIds = filter.holderIds ?? []
   const orgIds = filter.orgIds ?? []
-  const [list, counts, attrEmpty] = await Promise.all([
+  const [list, counts, figures, attrEmpty] = await Promise.all([
     listAssetPage(ctx, { ...filter, statuses, statusOp }, pageParam(q.page), sizeParam(q.size, ASSET_PAGE_SIZES, ASSET_PAGE_SIZE)),
     countAssetsByStatus(ctx, filter),
+    // 위 세 카드(13-234 · R-152) — 필터 버튼 건수와 같은 조건
+    getAssetListFigures(ctx, filter),
     filter.attrEmpty ? getAttrEmptyFilter(ctx, filter.attrEmpty) : Promise.resolve(null),
   ])
   const { rows, total, range, size } = list
@@ -110,6 +113,17 @@ export default async function AssetListPage(props: {
         title={ko.listTitle}
         desc={ko.listHelp}
         primary={canRegister ? <Link className="btn btn--primary" href={assetNewHref(locale)}>{ko.addAsset}</Link> : undefined}
+      />
+
+      {/*
+        인포그래픽형 세 카드(03-decisions 13-234 · 리뷰 R-152, 시안 AssetsInfo) — 운영 상태 · 분류 · 무상 수리 만료. 항목을 누르면 그 값으로
+        거른다 — 지금 거르기 · 쪽 크기는 들고 가고, 필터 버튼 줄은 누른 값 하나로 바꾼다(분류는 고른 분류 하나로)
+      */}
+      <AssetInfoCards
+        counts={counts} figures={figures}
+        statusHref={(b) => assetListHref(locale, { ...keep, status: [b], size: sizeKeep })}
+        classHref={(id) => assetListHref(locale, { ...keep, classId: [id], ...statusKeep, size: sizeKeep })}
+        warrantyHref={(id) => assetHref(locale, id)}
       />
 
       {/*
@@ -212,6 +226,10 @@ export default async function AssetListPage(props: {
         행 선택 · 일괄 처리 막대(S-5 · 13-10 · 13-13). 열쇠는 거르기 조건만 — 거르기를 바꾸면 선택이 풀리고,
         쪽 · 쪽 크기를 바꾸면 같은 표가 다시 그려져 고른 행이 남는다. 처리 뒤 그 쪽이 비어도 결과를 보이도록 표는 늘 둔다
       */}
+      <section className="info-card assets__list" aria-labelledby="assets-info-table">
+      <header className="info-card__head">
+        <h2 id="assets-info-table" className="info-card__title">{ko.infoTable}</h2>
+      </header>
       <AssetTable
         key={JSON.stringify({ ...keep, ...statusKeep })}
         rows={rows} locale={locale}
@@ -230,6 +248,7 @@ export default async function AssetListPage(props: {
         keep={{ ...keep, ...statusKeep, size: sizeKeep }}
         sizes={ASSET_PAGE_SIZES} size={size} defaultSize={ASSET_PAGE_SIZE}
       />
+      </section>
     </section>
   )
 }

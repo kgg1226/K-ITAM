@@ -3649,3 +3649,55 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .fb-bundles__row a { flex: none; font-size: 13px; }
 /* 묶음 현황(13-131 ②) — 이슈 주소 아래 한 줄 링크 */
 .fb-detail__bundle { margin: 0; font-size: 13px; }
+
+/* 자산 목록 인포그래픽형(03-decisions 13-234 · 리뷰 R-152, 기준 그림 mockup/pages-info-1212/AssetsInfo.png) — 위 세 카드
+   운영 상태(도넛) · 분류(막대) · 무상 수리 만료(타임라인), 그 아래 목록을 한 카드로. 1280px 에서 4 : 3 : 5, 좁으면 한 줄에 하나 */
+.assets__figures { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 3fr) minmax(0, 5fr); gap: 20px; margin: 0 0 20px; }
+.assets__card { grid-column: auto; }
+.assets__card .info-card__empty--chart { min-height: 136px; }
+.assets__donut { flex-direction: row; align-items: center; gap: 28px; }
+.assets__donut .hw-donut__ring { width: 136px; height: 136px; }
+.assets__donut .hw-donut__legend { width: auto; flex: 1; min-width: 0; }
+.assets__donut .hw-donut__legend li { grid-template-columns: 10px minmax(0, 1fr) auto; }
+.assets__dot--lost { background: var(--red); }
+.hw-donut__legend .is-warn { color: var(--amber); }
+.hw-donut__legend .is-bad { color: var(--red); }
+.assets__bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; font-size: 13px; }
+.assets__bars li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 2.5em; align-items: center; gap: 12px; }
+.assets__bars-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assets__bars-name a { color: var(--tx); text-decoration: none; }
+.assets__bars-name a:hover { text-decoration: underline; }
+.assets__bars-track { display: block; height: 14px; }
+.assets__bars-track span { display: block; height: 100%; border-radius: 0 4px 4px 0; }
+.assets__bars b { font-weight: 600; text-align: right; }
+.assets__tl { position: relative; padding: 52px 0 76px; }
+.assets__tl-line { position: relative; height: 2px; }
+.assets__tl-rule { position: absolute; inset: 0; background: var(--bd2); }
+.assets__tl-today { position: absolute; top: -10px; width: 2px; height: 22px; margin-left: -1px; background: var(--tx); }
+.assets__tl-today span { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.assets__tl-points { list-style: none; margin: 0; padding: 0; position: absolute; left: 0; right: 0; top: 52px; height: 2px; }
+.assets__tl-point { position: absolute; top: 0; }
+.assets__tl-dot {
+  position: absolute; top: -6px; left: -7px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--tx3); border: 2px solid var(--bg);
+}
+.assets__tl-dot--d2 { background: var(--amber); }
+.assets__tl-dot--d3 { background: var(--red); }
+.assets__tl-dot:focus-visible { outline: 2px solid var(--a400); outline-offset: 2px; }
+.assets__tl-label { position: absolute; left: -7px; display: flex; flex-direction: column; gap: 2px; white-space: nowrap; font-size: 12px; }
+.assets__tl-point.is-up .assets__tl-label { bottom: 14px; }
+/* 아래 글자는 "오늘" 표시 밑으로 — 겹치지 않게 */
+.assets__tl-point.is-down .assets__tl-label { top: 34px; }
+.assets__tl-point.is-end .assets__tl-label { left: auto; right: -7px; align-items: flex-end; }
+.assets__tl-no { font-family: var(--mono); color: var(--tx2); }
+.assets__tl-label .dday { line-height: 1.3; }
+.assets__tl-ends { margin: 0; display: flex; justify-content: space-between; font-size: 12px; color: var(--tx3); position: absolute; left: 0; right: 0; bottom: 8px; }
+.assets__list { margin: 20px 0 0; }
+@media (max-width: 1080px) {
+  .assets__figures { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .assets__card--warranty { grid-column: 1 / -1; }
+}
+@media (max-width: 720px) {
+  .assets__figures { grid-template-columns: minmax(0, 1fr); }
+  .assets__donut { flex-direction: column; }
+}

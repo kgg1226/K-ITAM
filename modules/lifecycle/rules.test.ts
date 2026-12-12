@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ACTION_FROM } from '@/core/domain/asset/rules'
-import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow } from './rules'
+import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars } from './rules'
 import { kstToday } from '@/core/domain/day'
 
 // 한국 시각으로 11월 5일 오후 6시. UTC 로 세면 아직 11월 5일 오전이다.
@@ -236,5 +236,34 @@ describe('자산 등록 칸의 내용연수 만료 미리 채움(03-decisions 13
   it('취득일이 없거나(칸이 없는 사람 포함) 분류 연수가 없으면 채우지 않는다', () => {
     expect(eolPrefill({ acquiredOn: '', years: 4, touched: false })).toBeNull()
     expect(eolPrefill({ acquiredOn: '2026-03-10', years: null, touched: false })).toBeNull()
+  })
+})
+
+describe('자산 목록 인포그래픽형 카드(13-234 · R-152)', () => {
+  const now = new Date('2026-12-12T03:00:00Z') // 한국 시간 2026-12-12 정오
+  it('무상 수리 만료 — 같은 날짜는 점 하나로 합치고, 1년 밖은 양 끝 수로 센다', () => {
+    const t = warrantyTimeline([
+      { id: 'a', assetNo: 'NB-2', date: '2026-12-29' },
+      { id: 'b', assetNo: 'NB-1', date: '2026-12-29' },
+      { id: 'c', assetNo: 'MO-1', date: '2026-11-24' },
+      { id: 'd', assetNo: 'NB-9', date: '2028-01-01' },
+      { id: 'e', assetNo: 'NB-0', date: '2025-06-01' },
+    ], now)
+    expect(t.points.map((p) => [p.date, p.days, p.assets.map((a) => a.assetNo)])).toEqual([
+      ['2026-11-24', -18, ['MO-1']],
+      ['2026-12-29', 17, ['NB-1', 'NB-2']],
+    ])
+    expect([t.beforeSpan, t.afterSpan]).toEqual([1, 1])
+  })
+  it('글자를 붙일 점 — 오늘에 가까운 순 앞 n 개, 같은 거리면 지난 쪽', () => {
+    const pts = [-10, 10, 3, 200, -400].map((days, i) => ({ date: `d${i}`, days, assets: [] }))
+    expect([...labeledPoints(pts, 3)].sort()).toEqual(['d0', 'd1', 'd2'])
+    expect([...labeledPoints(pts.slice(0, 2), 1)]).toEqual(['d0'])
+  })
+  it('분류 막대 — 대수 순 앞 여섯, 나머지는 "그 외" 의 종류 수 · 대수, 0 대는 뺀다', () => {
+    const rows = Array.from({ length: 8 }, (_, i) => ({ classId: `c${i}`, name: `분류${i}`, count: i }))
+    const b = classBars(rows)
+    expect(b.top.map((r) => r.count)).toEqual([7, 6, 5, 4, 3, 2])
+    expect(b.rest).toEqual({ kinds: 1, count: 1 })
   })
 })
