@@ -2,6 +2,7 @@
 // 월 환산을 나누는 규칙이 여기 있다 — DB 없이 돌려 확인할 수 있어야 한다.
 import { DAY_RE, RENEW_SOON_DAYS, daysBetween, shiftDays } from '@/core/domain/day'
 import { termEndDay, termOf } from '@/core/domain/contract-term'
+import type { IncidentStatus, OpStatus } from '@/core/domain/asset/types'
 import {
   disposalLoss, endedOnOf, lifeMonths, monthlyDepreciation, residualAt, type DepreciationAsset,
 } from '@/core/domain/depreciation'
@@ -398,6 +399,45 @@ export type ContractFacts = {
   kind?: 'PLAN'
   /** 플랜 단가 줄의 달별 원래 통화 금액(보조 단위) — 좌석이 달마다 달라 `amountMinor ÷ 개월 수` 로 셀 수 없다 */
   foreignByMonth?: ReadonlyMap<string, bigint>
+  /** 플랜 단가 줄이 따르는 결제 주기 — 그 플랜을 덮는 계약의 주기(`planPayPart`, 13-182 · 13-211). 계약 줄은 `cycle` 로 가른다 */
+  payPart?: PayPart
+}
+
+/**
+ * 월간 비용의 두 몫(03-flows 13 "월간 비용 나눠 보기", 03-decisions 13-211) — **월 결제**(`MONTHLY`)와 **연 결제 월분**(`ANNUAL` 을 계약
+ * 개월 수로 나눈 몫, `ONETIME` 을 나눈 몫도 여기). 새 숫자가 아니라 지금의 월간 비용을 계약마다 가른 것이다 — 두 몫의 합은 원 단위까지 같다.
+ */
+export type PayPart = 'MONTHLY' | 'ANNUAL'
+
+/** 계약 한 줄이 어느 몫인가 — 플랜 단가 줄은 그 플랜을 덮는 계약의 주기(`payPart`), 계약은 자기 `cycle`(일회성은 연 결제 월분) */
+export function payPartOf(c: Pick<ContractFacts, 'cycle' | 'kind' | 'payPart'>): PayPart {
+  if (c.kind === 'PLAN') return c.payPart ?? 'MONTHLY'
+  return c.cycle === 'MONTHLY' ? 'MONTHLY' : 'ANNUAL'
+}
+
+/**
+ * 플랜 단가 몫의 결제 주기 — 13-182 의 빈 좌석 판정(`idleSeatCover`)과 같다. 덮는 계약이 없으면 월 결제, 일회성뿐이면(`null`) 연 결제 월분
+ * (한 번에 낸 돈을 달마다 나눈다는 성격이 같다 — 03-flows 13 "월간 비용 나눠 보기")
+ */
+export function planPayPart(cover: IdleCover | null): PayPart {
+  return cover === null ? 'ANNUAL' : cover.cycle
+}
+
+/**
+ * 팀 막대의 두 칸(13-211) — 팀 몫 `total` 가운데 월 결제 계약만 같은 나누기로 돌린 몫 `monthly`. 좌석 나누기는 플랜마다 들어온 몫으로 판정이
+ * 갈리므로(계약이 없는 플랜 · 공통 몫) 월 결제만 돌린 몫이 팀 몫을 넘을 수 있다 — 그때는 팀 몫까지만 월 결제로 본다. 연 결제 월분은 나머지라
+ * 두 칸의 합은 늘 팀 몫과 같다.
+ */
+export function teamPayParts(total: bigint, monthly: bigint): { monthlyKrw: string; annualKrw: string } {
+  const m = monthly < 0n ? 0n : monthly > total ? total : monthly
+  return { monthlyKrw: m.toString(), annualKrw: (total - m).toString() }
+}
+
+/** 계약들을 월 결제 몫 · 연 결제 월분 몫으로 가른다 — 각 묶음을 `sharesAt` 에 그대로 넣으면 두 합이 전체와 같다(계약마다 따로 세므로) */
+export function byPayPart<T extends Pick<ContractFacts, 'cycle' | 'kind' | 'payPart'>>(contracts: readonly T[]): Record<PayPart, T[]> {
+  const out: Record<PayPart, T[]> = { MONTHLY: [], ANNUAL: [] }
+  for (const c of contracts) out[payPartOf(c)].push(c)
+  return out
 }
 
 /** 그 달 계약의 **모든** 대상 몫이 단가 플랜에 덮였나 — 계약 금액 전체가 비교로만 간다(13-122, 비고 "단가로 셈") */
@@ -541,7 +581,7 @@ export type MonthShareRow = {
   startDay: string
   endDay: string
   amountKrw: bigint
-  /** 금액을 나누는 계약 개월 수. 월간 계약은 금액이 이미 한 달 치라 `null`(화면 "월간") */
+  /** 금액을 나누는 계약 개월 수. 월간 계약은 금액이 이미 한 달 치라 `null`(화면 "월 결제" — 13-217) */
   months: number | null
   /** 이달 분 — 그 계약의 이번 달 소프트웨어 몫 */
   share: bigint
@@ -810,12 +850,24 @@ export type HardwareSummary = {
   replacementOverdue: number
 }
 
+/** 교체 예정 · 교체 예상가에 드는 운영 상태 — 사용 중 · 수리 중(수리 중은 사용자가 그대로 있는 사용 중 자산이다, 03-decisions 13-210) */
+export const REPLACEMENT_STATUSES = ['IN_USE', 'REPAIR'] as const satisfies readonly OpStatus[]
+
 /**
- * 보유 자산 구매가 · 교체 예정(03-flows 13 "하드웨어 비용"). `held` 는 폐기하지 않은 자산이다 — 분실 자산도 폐기 전까지 센다.
- * 교체 예정은 내용연수가 **기간 끝 이전**인 자산이다. 이미 지난 것도 넣고 `replacementOverdue` 로 따로 센다.
+ * 교체할 자산인지(03-decisions 13-210, 리뷰 R-116) — 운영 상태가 사용 중 · 수리 중이고, 분실 확정이 아니고, "교체 안 함" 이 아닌 자산.
+ * 재고(교체를 마친 여분 포함) · 초기화 필요 · 분실 · 폐기는 뺀다. 교체 예정(대시보드) · 교체 예상가(재무 개요 · 하드웨어 상세)가 함께 쓴다.
+ */
+export function replaceable(a: { opStatus: OpStatus; incidentStatus?: IncidentStatus; noReplace?: boolean }): boolean {
+  return (REPLACEMENT_STATUSES as readonly OpStatus[]).includes(a.opStatus) && a.incidentStatus !== 'LOST' && !a.noReplace
+}
+
+/**
+ * 보유 자산 구매가 · 교체 예정(03-flows 13 "하드웨어 비용"). `held` 는 폐기하지 않은 자산이다 — 분실 자산도 폐기 전까지 보유로 센다.
+ * 교체 예정은 내용연수가 **기간 끝 이전**인 자산이다. 이미 지난 것도 넣고 `replacementOverdue` 로 따로 센다. 교체 예정에는 `replaceable` 인
+ * 자산만 넣는다(사용 중 · 수리 중, 13-210).
  */
 export function summarizeHardware(
-  held: readonly { id: string; eolUntil: string | null; noReplace?: boolean }[],
+  held: readonly { id: string; eolUntil: string | null; noReplace?: boolean; opStatus: OpStatus; incidentStatus: IncidentStatus }[],
   prices: ReadonlyMap<string, Purchase>,
   leased: ReadonlySet<string>,
   window: readonly string[],
@@ -834,8 +886,8 @@ export function summarizeHardware(
       heldPrice += p.amount
       pricedCount += 1
     } else if (!leased.has(a.id)) noPriceCount += 1
-    // 교체 안 함은 교체 예상가에서만 뺀다(03-decisions 13-187, 리뷰 R-99)
-    if (a.eolUntil && a.eolUntil <= end && !a.noReplace) {
+    // 교체 안 함 · 사용 중 · 수리 중이 아닌 자산은 교체 예정에서만 뺀다(03-decisions 13-187 · 13-210, 리뷰 R-99 · R-116)
+    if (a.eolUntil && a.eolUntil <= end && replaceable(a)) {
       replacementCount += 1
       replacementPrice += p?.amount ?? 0n
       if (a.eolUntil < start) replacementOverdue += 1
@@ -864,10 +916,60 @@ export function topAndRest<T extends { amount: bigint }>(
   return { top: rows.slice(0, n), rest: { amount: rest.reduce((s, r) => s + r.amount, 0n), count: rest.length } }
 }
 
+/** 팀별 표의 정렬 열(03-decisions 13-204) — 팀 · 인원 · 1인당 · 금액 */
+export const TEAM_SORTS = ['label', 'people', 'perHead', 'amount'] as const
+export type TeamSort = (typeof TEAM_SORTS)[number]
+export type SortDir = 'ascending' | 'descending'
+type TeamRow = { label: string; people: number; perHead: bigint | null; amount: bigint }
+
+const cmpBig = (a: bigint, b: bigint) => (a === b ? 0 : a < b ? -1 : 1)
+
+/**
+ * 팀별 표의 정렬(13-204 ①). 고른 열로 정렬하고 같으면 금액 큰 순 · 이름 순. 1인당이 없는 팀(인원 0)은 방향과 관계없이 끝이다.
+ * 이름은 `Intl.Collator`(숫자를 수로)로 비교한다(Modern Web Guidance sortable-table).
+ */
+export function sortTeams<T extends TeamRow>(rows: readonly T[], key: TeamSort, dir: SortDir): T[] {
+  const f = dir === 'ascending' ? 1 : -1
+  const names = new Intl.Collator('ko', { numeric: true, sensitivity: 'base' })
+  const tie = (a: T, b: T) => cmpBig(b.amount, a.amount) || names.compare(a.label, b.label)
+  return [...rows].sort((a, b) => {
+    if (key === 'perHead' && (a.perHead === null || b.perHead === null)) {
+      if (a.perHead === b.perHead) return tie(a, b)
+      return a.perHead === null ? 1 : -1
+    }
+    const c = key === 'label' ? names.compare(a.label, b.label)
+      : key === 'people' ? a.people - b.people
+      : key === 'perHead' ? cmpBig(a.perHead!, b.perHead!)
+      : cmpBig(a.amount, b.amount)
+    return f * Math.sign(c) || tie(a, b)
+  })
+}
+
+/**
+ * 정렬한 팀을 표 줄로 나눈다(13-204 ④) — 앞 n 팀, 그 밖에 든 고른 팀(따로 한 줄), 나머지("그 외"). 고른 팀이 앞 n 안이면
+ * `picked` 는 null 이다. 나머지가 없으면 빈 배열.
+ */
+export function teamTableRows<T>(sorted: readonly T[], n: number, isPicked: (row: T) => boolean): { top: T[]; picked: T | null; rest: T[] } {
+  const top = sorted.slice(0, n)
+  const after = sorted.slice(n)
+  const picked = after.find(isPicked) ?? null
+  return { top, picked, rest: picked === null ? after : after.filter((r) => r !== picked) }
+}
+
 /** 비율(%) — 소수 첫째 자리 내림. 합계가 0 이면 0. */
 export function percentOf(part: bigint, total: bigint): number {
   if (total === 0n) return 0
   return Number((part * 1000n) / total) / 10
+}
+
+/**
+ * 이번 달 구성의 두 몫 비율(%) — 소프트웨어 월 환산 · 하드웨어 월 감가상각(원화 정수 글). 대시보드 월간 비용 카드와 재무 개요 "이번 달 구성" 이
+ * 같은 계산을 쓴다(03-flows 13 "같은 숫자는 같은 계산", 리뷰 R-142) — 둘 다 `percentOf`(소수 첫째 자리 내림). 합이 0 이면 둘 다 0.
+ */
+export function partPercents(software: string, hardware: string): { software: number; hardware: number } {
+  const sw = BigInt(software)
+  const hw = BigInt(hardware)
+  return { software: percentOf(sw, sw + hw), hardware: percentOf(hw, sw + hw) }
 }
 
 /**
@@ -900,20 +1002,22 @@ export function monthTrend(points: readonly { period: string; krw: bigint }[]): 
 
 // ── 하드웨어 감가상각 · 교체 예상가 (03-flows 13 "재무 개요와 상세", 03-decisions 13-187 · 13-188, 리뷰 R-99) ─────────
 
-/** 감가상각 장부의 한 대 — 셈 재료(`dep`)가 없으면 "셈에서 빠짐"(취득가 · 취득일 · 내용연수 가운데 하나라도 없음). */
+/** 감가상각 장부의 한 대 — 셈 재료(`dep`)가 없으면 "계산 제외"(취득가 · 취득일 · 내용연수 가운데 하나라도 없음). */
 export type HardwareBookItem = {
   id: string
   classId: string | null
   eolUntil: string | null
   noReplace: boolean
+  /** 운영 상태 — 교체 예상가에만 쓴다(`replaceable`, 13-210) */
+  opStatus: OpStatus
   /** 폐기 · 분실 확정 가운데 먼저 온 날(없으면 지금 가진 자산) */
   endedOn: string | null
   /** 구매가(계약 연동 · 개별 입력, 7-3) — 없으면 null */
   price: bigint | null
-  /** 임대 · 유지보수 계약의 대상 — 구매가가 없어도 "셈에서 빠짐" 으로 세지 않는다(하드웨어 비용 카드의 "구매가 없음" 과 같다) */
+  /** 임대 · 유지보수 계약의 대상 — 구매가가 없어도 "계산 제외" 로 세지 않는다(하드웨어 비용 카드의 "구매가 없음" 과 같다) */
   leased: boolean
   dep: DepreciationAsset | null
-  /** 셈 재료 가운데 없는 것(`dep` 이 없을 때만 차 있다) — 하드웨어 상세 "셈에서 빠짐" 펼침의 "빠진 것"(03-decisions 13-199 ②) */
+  /** 셈 재료 가운데 없는 것(`dep` 이 없을 때만 차 있다) — 하드웨어 상세 "계산 제외" 펼침의 "빠진 것"(03-decisions 13-199 ②) */
   missing: BookMissing[]
 }
 
@@ -926,7 +1030,8 @@ export type BookMissing = 'price' | 'day' | 'life'
  */
 export function hardwareBook(
   assets: readonly {
-    id: string; classId: string | null; eolUntil: string | null; noReplace: boolean; disposedOn: string | null; lostOn: string | null
+    id: string; classId: string | null; eolUntil: string | null; noReplace: boolean; opStatus: OpStatus
+    disposedOn: string | null; lostOn: string | null
     /** 자산의 개별 취득일 — 구매가가 없어도 "취득일 없음" 을 가르는 데 쓴다(13-199 ②). 셈의 취득일은 구매가 규칙(7-3)을 따른다 */
     purchasedAt?: string | null
   }[],
@@ -941,7 +1046,7 @@ export function hardwareBook(
     const months = p?.day ? lifeMonths(p.day, a.eolUntil, years) : null
     const dep = p && p.day && months !== null ? { cost: p.amount, acquiredOn: p.day, months, endedOn } : null
     return {
-      id: a.id, classId: a.classId, eolUntil: a.eolUntil, noReplace: a.noReplace, endedOn,
+      id: a.id, classId: a.classId, eolUntil: a.eolUntil, noReplace: a.noReplace, opStatus: a.opStatus, endedOn,
       price: p?.amount ?? null, leased: leased.has(a.id),
       dep,
       missing: dep ? [] : bookMissing(p ?? null, a.purchasedAt ?? null, a.eolUntil, years),
@@ -975,7 +1080,7 @@ export type BookTotals = { count: number; cost: bigint; accumulatedDepreciation:
 
 /**
  * 그달 말 장부를 묶음(`keyOf`)마다 더한다(5). 처분한 자산 · 아직 취득하지 않은 자산(취득 달이 그달 뒤)은 넣지 않는다.
- * `excluded` 는 묶음마다 "셈에서 빠짐" 대수 — 지금 가진 자산 가운데 셈 재료가 없는 것(임대 대상은 뺌). `excludedItems` 는 그 자산들(묶음 합 = 길이).
+ * `excluded` 는 묶음마다 "계산 제외" 대수 — 지금 가진 자산 가운데 셈 재료가 없는 것(임대 대상은 뺌). `excludedItems` 는 그 자산들(묶음 합 = 길이).
  */
 export function bookTotals(
   book: readonly HardwareBookItem[], period: string, keyOf: (b: HardwareBookItem) => string | null,
@@ -1026,7 +1131,7 @@ export type ReplacementCell = { krw: bigint; count: number; averaged: number }
 /**
  * 교체 예상가(올해 · 내년, 03-flows 13 표 · 13-188). `eolUntil` 이 그 기간 안인 지금 가진 자산의 구매가 합과 대수 — 기존 "교체 예정" 과 같은
  * 셈을 기간만 바꿔 쓴다: **올해는 이미 지난 것도 넣는다**(가장 급한 자산이 빠지지 않게, U7-5 (가)) — `eolUntil ≤ 올해 12/31`,
- * 내년은 다음 해 1/1 ~ 12/31. `noReplace` · 처분한 자산은 뺀다. 구매가가 없으면 같은 말단 분류의 평균 구매가(구매가가 있는 지금 가진 자산)로
+ * 내년은 다음 해 1/1 ~ 12/31. 처분한 자산과 `replaceable` 이 아닌 자산(재고 · 초기화 필요 · `noReplace`, 13-210)은 뺀다. 구매가가 없으면 같은 말단 분류의 평균 구매가(구매가가 있는 지금 가진 자산)로
  * 세고 `averaged` 로 센다 — 평균도 없으면 0 으로 세고 대수만 넣는다.
  */
 export function replacementEstimate(
@@ -1043,7 +1148,7 @@ export function replacementEstimate(
   const nextYear = String(Number(thisYear) + 1)
   const out = new Map<string, { thisYear: ReplacementCell; nextYear: ReplacementCell }>()
   for (const b of book) {
-    if (b.endedOn !== null || b.noReplace || !b.eolUntil) continue
+    if (b.endedOn !== null || !replaceable(b) || !b.eolUntil) continue
     const y = b.eolUntil.slice(0, 4)
     const slot = y <= thisYear ? 'thisYear' : y === nextYear ? 'nextYear' : null
     if (!slot) continue
@@ -1155,7 +1260,7 @@ export function sharesTarget(a: readonly TargetRef[], b: readonly TargetRef[]): 
 
 /**
  * 갱신 계약의 기간 — **앞 계약 종료일 다음 날부터 같은 길이**, 개월 수는 그 값(screens 계약 "갱신 · 연도별 비용").
- * 앞 계약의 기간이 고르는 기간(월간 · 연간 · 기타)이면 그 기간으로 종료일을 세고(`termEndDay` — 말일을 지킨다), "직접" 이면 같은 날 수로 둔다.
+ * 앞 계약의 기간이 고르는 기간(1개월 · 1년 · 기타)이면 그 기간으로 종료일을 세고(`termEndDay` — 말일을 지킨다), "직접" 이면 같은 날 수로 둔다.
  * 직접일 때 개월 수는 앞 계약의 값이되 새 날짜가 걸친 달 수를 넘지 않는다.
  */
 export function renewTerm(prev: { startDate: string; endDate: string; months: number }): { startDate: string; endDate: string; months: number } {
@@ -1309,26 +1414,53 @@ export function changeText(pct: number | null): string {
   return `${pct > 0 ? '+' : '-'}${Math.abs(pct)}%`
 }
 
+/** 퇴사 정리 합계를 나눌 때 보는 플랜의 이번 달 시트 — 상한(없으면 `null`)과 쓰는 시트 */
+export type LeavePlanSeats = { seatCap: number | null; seatsUsed: number }
+
 /**
  * 퇴사 정리 상자 "해제할 계정" 의 줄 금액과 합계(03-decisions 13-179, screens "임직원 상세", 리뷰 R-94). 줄 금액은 그 계정 플랜의 **1석 월 단가
  * (원화)** — 03-flows 13 "플랜 단가로 세는 비용" 이 센 값(`seatKrw`)을 받아 쓸 뿐 새로 세지 않는다. 플랜이 없거나 단가가 없거나(지도에 없음)
  * 무료(0) · 환율 없음(`null`)이면 줄 금액이 없고(`null`) 합계에서 뺀다. 셈에 드는 좌석이 아닌 계정(`seatCounted` 거짓 — 비활성 · 좌석을 쓰지 않음)도
  * 금액 없이 줄만 두고 합계에서 뺀다 — 03-flows 13 좌석 집계와 같은 기준(03-decisions 13-196 · 리뷰 137). 금액이 붙은 줄이 하나도 없으면 합계도 없다(`null`).
+ *
+ * 합계는 두 줄로 나눈다(03-flows 3 "퇴사 정리 합계 나누기", 03-decisions 13-216, 리뷰 R-118) — 금액이 붙은 계정마다 그 플랜의 시트(`seats`)를 본다.
+ * 상한이 없으면(또는 지도에 없으면) **해제하면 줄어드는 비용**(`reduceKrw`). 상한이 있으면 셀 시트가 상한을 넘은 수(`max(0, 사용 − 상한)`)까지는
+ * 줄어드는 비용, 그 밖은 **해제해도 나가는 비용**(`keepKrw`) — 같은 플랜의 계정이 여럿이면 넘친 수를 줄 순서대로 앞에서부터 채운다. 새 셈은 없고
+ * 두 줄의 합은 `totalKrw` 와 원 단위까지 같다. 0 인 줄은 `null`(그리지 않는다).
  */
 export function leaveAccountCosts<T extends { planId: string | null; seatCounted: boolean }>(
   rows: readonly T[],
   seatKrw: ReadonlyMap<string, bigint | null>,
-): { rows: (T & { monthlyKrw: string | null })[]; totalKrw: string | null } {
+  seats: ReadonlyMap<string, LeavePlanSeats> = new Map(),
+): { rows: (T & { monthlyKrw: string | null })[]; totalKrw: string | null; reduceKrw: string | null; keepKrw: string | null } {
   let total = 0n
+  let reduce = 0n
+  let keep = 0n
   let priced = 0
+  /** 플랜마다 아직 "줄어드는 비용" 으로 셀 수 있는 넘친 시트 수 — 상한이 없으면 끝이 없다 */
+  const overLeft = new Map<string, number>()
   const out = rows.map((r) => {
     const v = r.planId === null || !r.seatCounted ? null : (seatKrw.get(r.planId) ?? null)
     if (v === null || v <= 0n) return { ...r, monthlyKrw: null }
     total += v
     priced += 1
+    const s = seats.get(r.planId!)
+    if (!s || s.seatCap === null) {
+      reduce += v
+    } else {
+      const left = overLeft.get(r.planId!) ?? Math.max(0, Math.max(0, s.seatsUsed) - Math.max(0, s.seatCap))
+      if (left > 0) reduce += v
+      else keep += v
+      overLeft.set(r.planId!, Math.max(0, left - 1))
+    }
     return { ...r, monthlyKrw: v.toString() }
   })
-  return { rows: out, totalKrw: priced === 0 ? null : total.toString() }
+  return {
+    rows: out,
+    totalKrw: priced === 0 ? null : total.toString(),
+    reduceKrw: reduce > 0n ? reduce.toString() : null,
+    keepKrw: keep > 0n ? keep.toString() : null,
+  }
 }
 
 // ── 재무 상세 — 갱신 예정 · 미사용 좌석 · 팀별 1인당 (03-flows 13 "재무 개요와 상세", 03-decisions 13-185 · 13-182, 리뷰 R-100) ─────────
@@ -1431,12 +1563,93 @@ export function labelTiers(spans: readonly ({ from: number; to: number } | null)
 }
 
 /**
+ * 점 위 글의 세로 자리(SVG 글 기준선 y, 리뷰 R-143). `base` 는 글마다 제 자리(점 바로 위, 또는 위 줄이면 걸친 점 가운데 가장 높은 점 위)이고
+ * 글이 없으면 null. 위 줄(`tiers` 가 큰) 글은 가로로 겹치는 아래 줄 글보다 적어도 `up` 만큼 위에 둔다 — 글마다 제 자리의 기준 점이 달라
+ * 줄 차례만으로는 같은 높이에 겹칠 수 있다(첫 점 글을 안쪽으로 붙이면서 드러남).
+ */
+export function stackLabelYs(
+  base: readonly (number | null)[],
+  spans: readonly ({ from: number; to: number } | null)[],
+  tiers: readonly number[],
+  up: number,
+): (number | null)[] {
+  const out: (number | null)[] = base.map(() => null)
+  const order = base.flatMap((b, i) => (b !== null && spans[i] ? [i] : [])).sort((a, b) => tiers[a]! - tiers[b]! || b - a)
+  for (const i of order) {
+    const s = spans[i]!
+    let at = base[i]!
+    for (const k of order) {
+      const o = out[k]
+      const sk = spans[k]!
+      if (o === null || o === undefined || k === i || tiers[k]! >= tiers[i]!) continue
+      if (s.from < sk.to + LABEL_GAP && sk.from < s.to + LABEL_GAP) at = Math.min(at, o - up)
+    }
+    out[i] = at
+  }
+  return out
+}
+
+/**
  * 고른 기간 가운데 기록이 있는 달 수(03-flows 13 표 "기록이 고른 기간보다 짧으면 '기록 시작 후 n개월분'"). `firstRecord` 는 가장 이른
  * `plan_seat_month` 의 달(없으면 이번 달 — 지금 값만 있다). 기간보다 짧으면 그 달 수, 아니면 null.
  */
 export function recordedMonths(firstRecord: string | null, months: readonly string[]): number | null {
-  const thisMonth = months[months.length - 1]!
-  const start = firstRecord === null || firstRecord > thisMonth ? thisMonth : firstRecord
+  const start = recordStart(firstRecord, months)
   const n = months.filter((m) => m >= start).length
   return n < months.length ? n : null
+}
+
+/**
+ * 기록이 시작된 달 — `recordedMonths` 와 같은 기준(가장 이른 기록 달, 없거나 이번 달보다 뒤면 이번 달). 머리 "기록 시작 후 n개월분" 과
+ * 막대의 "기록 없음" 칸이 다른 달을 기록 시작으로 보지 않게 둘 다 이 값을 쓴다(03-decisions 13-233 ①, 리뷰 R-147).
+ */
+export function recordStart(firstRecord: string | null, months: readonly string[]): string {
+  const thisMonth = months[months.length - 1]!
+  return firstRecord === null || firstRecord > thisMonth ? thisMonth : firstRecord
+}
+
+/**
+ * 미사용 시트 월간 비용 막대의 한 달 칸(03-decisions 13-233 ①) — 기록 시작 전 달은 `none`("기록 없음", 막대 · 금액 없음), 기록이 있고
+ * 금액이 0 이면 `zero`("₩0"), 그 밖은 `amount`. 기록이 없는 것과 0 인 것을 같은 모양으로 그리지 않는다.
+ */
+export function idleMonthKind(period: string, start: string, krw: string): 'none' | 'zero' | 'amount' {
+  if (period < start) return 'none'
+  return BigInt(krw) === 0n ? 'zero' : 'amount'
+}
+
+// ── 소비자물가 수집(05-operations "소비자물가 수집", 03-decisions 13-189, 리뷰 R-101) ─────────
+
+/** ECOS `StatisticSearch` 응답의 한 줄 — 실제 응답으로 확인한 칸만(2026-12-08) */
+export type CpiIndexRow = { TIME?: string | null; DATA_VALUE?: string | null }
+
+/** 수집이 저장할 한 달 — 상승률(%, 소수 한 자리) */
+export type CpiRateRow = { period: string; rate: number }
+
+/**
+ * 지수 줄을 달마다의 **전년 동월 대비 상승률**로(05-operations — 이 표는 지수만 준다). 상승률 = (그달 지수 ÷ 12개월 앞 지수 − 1) × 100,
+ * 소수 한 자리 · 0 에서 먼 쪽 반올림. 12개월 앞 지수가 없거나, 지수가 숫자가 아니거나 0 이하면 그달은 뺀다. 달 순으로.
+ * 지수는 `"115.71"` 꼴 글자다 — 소수 둘째 자리까지 정수로 바꿔 부동소수 오차 없이 나눈다.
+ */
+export function cpiRates(rows: readonly CpiIndexRow[]): CpiRateRow[] {
+  const byMonth = new Map<string, bigint>()
+  for (const r of rows) {
+    const t = r.TIME?.trim() ?? ''
+    const v = r.DATA_VALUE?.trim() ?? ''
+    if (!/^\d{6}$/.test(t) || !/^\d+(\.\d{1,4})?$/.test(v)) continue
+    const [int, frac = ''] = v.split('.')
+    const scaled = BigInt(int! + frac.padEnd(4, '0'))
+    if (scaled <= 0n) continue
+    byMonth.set(`${t.slice(0, 4)}-${t.slice(4)}`, scaled)
+  }
+  const out: CpiRateRow[] = []
+  for (const period of [...byMonth.keys()].sort()) {
+    const ago = `${Number(period.slice(0, 4)) - 1}${period.slice(4)}`
+    const before = byMonth.get(ago)
+    if (before === undefined) continue
+    // (지금 − 앞) / 앞 × 1000 → 10분의 1 % 정수, 0 에서 먼 쪽 반올림
+    const twice = ((byMonth.get(period)! - before) * 2000n) / before
+    const tenths = (twice + (twice >= 0n ? 1n : -1n)) / 2n
+    out.push({ period, rate: Number(tenths) / 10 })
+  }
+  return out
 }

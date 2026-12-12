@@ -39,7 +39,7 @@ async function lastChangeAt(type: string, at: Date) {
   await prisma.changeLog.update({ where: { id: c.id }, data: { at } })
 }
 
-/** 자산 할당 둘 · 반납 · 분실 신고, Figma 할당 셋(같은 수행자, 1분 안) — 시각은 2시간 전부터 9분 전까지 */
+/** 자산 할당 둘 · 반납 · 분실 신고, Sketchline 할당 셋(같은 수행자, 1분 안) — 시각은 2시간 전부터 9분 전까지 */
 async function world() {
   const [kim, lee, park, choi] = await Promise.all(
     ['김지원', '이서연', '박민수', '최유나'].map((name, i) => prisma.person.create({ data: { name, email: `r${i}@recent.test` } })),
@@ -55,7 +55,7 @@ async function world() {
   await reportLoss(admin, { assetId: ph.id, reason: '택시에 두고 내림' })
   await lastEventAt('LOST_REPORT', ago(30))
 
-  const sw = await createSoftware(admin, { name: 'Figma', vendor: null, type: 'SAAS', note: null })
+  const sw = await createSoftware(admin, { name: 'Sketchline', vendor: null, type: 'SAAS', note: null })
   const plan = await prisma.licensePlan.create({ data: { softwareId: sw.id, name: 'Professional', seatTotal: null } })
   const seats: string[] = []
   for (const [p, min] of [[kim!, 9.9], [lee!, 9.6], [park!, 9.2]] as const) {
@@ -67,11 +67,11 @@ async function world() {
 }
 
 describe('최근 변경 — 자산 이력과 소프트웨어 할당을 섞는다', () => {
-  it('시각 순 다섯 줄 — 같은 수행자의 1분 안 Figma 할당 셋은 "· 3명" 한 줄, 사용자 이름은 묶은 줄에 없다', async () => {
+  it('시각 순 다섯 줄 — 같은 수행자의 1분 안 Sketchline 할당 셋은 "· 3명" 한 줄, 사용자 이름은 묶은 줄에 없다', async () => {
     const w = await world()
     const rows = await listRecentChanges(admin, NOW)
     expect(rows.map((r) => [r.kind, r.target, r.count, r.when])).toEqual([
-      ['SEAT_ASSIGN', 'Figma Professional', 3, '9분 전'],
+      ['SEAT_ASSIGN', 'Sketchline Professional', 3, '9분 전'],
       ['LOST_REPORT', w.phNo, 1, '30분 전'],
       ['RETURN', w.nbNo, 1, '1시간 전'],
       ['ASSIGN', w.phNo, 1, '1시간 전'],
@@ -92,7 +92,7 @@ describe('최근 변경 — 자산 이력과 소프트웨어 할당을 섞는다
     await lastChangeAt('ACCOUNT_RELEASE', ago(1))
     const rows = await listRecentChanges(admin, NOW)
     expect(rows).toHaveLength(5)
-    expect(rows[0]).toMatchObject({ kind: 'SEAT_RELEASE', target: 'Figma Professional', user: '박민수', count: 1, when: '1분 전' })
+    expect(rows[0]).toMatchObject({ kind: 'SEAT_RELEASE', target: 'Sketchline Professional', user: '박민수', count: 1, when: '1분 전' })
     expect(rows.at(-1)).toMatchObject({ kind: 'ASSIGN', target: w.phNo })
   })
 
@@ -115,7 +115,7 @@ describe('최근 변경 — 사용자 이름은 이력을 가진 모듈이 거�
   it('일반 사용자에게는 자산 · 소프트웨어 사용자 이름이 모두 숨김이다 — 줄은 그대로', async () => {
     const w = await world()
     const rows = await listRecentChanges(asUser('u-user'), NOW)
-    expect(rows.map((r) => r.target)).toEqual(['Figma Professional', w.phNo, w.nbNo, w.phNo, w.nbNo])
+    expect(rows.map((r) => r.target)).toEqual(['Sketchline Professional', w.phNo, w.nbNo, w.phNo, w.nbNo])
     for (const r of rows) expect('user' in r).toBe(false)
   })
 

@@ -19,13 +19,13 @@ describe('viewChange — 변경 내용 한 줄 · 항목별 전 · 후 표(03-de
   it('사람 · 객체 칸은 id 대신 "바뀜" — 같은 기록에 이름이 있으면 이름, 로그인 아이디는 그대로', () => {
     const v = viewChange(
       'software_account',
-      { orgId: 'o1', planId: 'p1', software: { name: 'Figma' }, softwareId: 's1', closedBy: null, loginId: 'kim' },
-      { orgId: 'o2', planId: 'p1', software: { name: 'Miro' }, softwareId: 's2', closedBy: 'u1', loginId: 'kim2' },
+      { orgId: 'o1', planId: 'p1', software: { name: 'Sketchline' }, softwareId: 's1', closedBy: null, loginId: 'kim' },
+      { orgId: 'o2', planId: 'p1', software: { name: 'Boardly' }, softwareId: 's2', closedBy: 'u1', loginId: 'kim2' },
     )
     expect(v.items).toEqual([
       { key: 'orgId', label: '조직', before: '이전 값', after: '바뀜' },
-      { key: 'software', label: '소프트웨어', before: 'Figma', after: 'Miro' },
-      { key: 'softwareId', label: '소프트웨어', before: 'Figma', after: 'Miro' },
+      { key: 'software', label: '소프트웨어', before: 'Sketchline', after: 'Boardly' },
+      { key: 'softwareId', label: '소프트웨어', before: 'Sketchline', after: 'Boardly' },
       { key: 'closedBy', label: '마감한 사람', before: '—', after: '지정됨' },
       { key: 'loginId', label: '로그인 아이디', before: 'kim', after: 'kim2' },
     ])
@@ -35,7 +35,7 @@ describe('viewChange — 변경 내용 한 줄 · 항목별 전 · 후 표(03-de
 
   it('만든 기록은 앞의 항목 둘, 지운 기록은 이전 값 둘 — 예 · 아니오 · 날짜 · 목록 꼴', () => {
     const made = viewChange('license_plan', null, { name: 'Pro', seatTotal: 10, isAdmin: false, renewDate: '2026-12-31', items: [1, 2, 3] })
-    expect(made.summary).toEqual({ kind: 'text', text: '이름 Pro · 좌석 수 10' })
+    expect(made.summary).toEqual({ kind: 'text', text: '이름 Pro · 시트 수 10' })
     expect(made.items.find((i) => i.key === 'isAdmin')!.after).toBe('아니오')
     expect(made.items.find((i) => i.key === 'renewDate')!.after).toBe('2026/12/31')
     expect(made.items.find((i) => i.key === 'items')!.after).toBe('3개')
@@ -60,7 +60,7 @@ describe('viewChange — 변경 내용 한 줄 · 항목별 전 · 후 표(03-de
     // 같은 status 라도 계정은 다른 축
     expect(viewChange('software_account', { status: 'ACTIVE' }, { status: 'RELEASED' }).items[0]).toMatchObject({ before: '활성', after: '해제됨' })
     // 만든 기록의 한 줄 · 사용자 종류
-    expect(viewChange('software', null, { name: 'Figma', type: 'SAAS' }).summary).toEqual({ kind: 'text', text: '이름 Figma · 종류 SaaS' })
+    expect(viewChange('software', null, { name: 'Sketchline', type: 'SAAS' }).summary).toEqual({ kind: 'text', text: '이름 Sketchline · 종류 SaaS' })
     expect(viewChange('user', null, { role: 'SUPERADMIN' }).items[0]).toMatchObject({ label: '사용자 종류', after: '최고 관리자' })
     // 모르는 값 · 물려받은 속성 이름은 값 그대로
     expect(viewChange('person', null, { status: 'MYSTERY' }).items[0]!.after).toBe('MYSTERY')

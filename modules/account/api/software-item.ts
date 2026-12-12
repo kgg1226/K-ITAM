@@ -14,11 +14,13 @@ const UpdateInput = z
     type: SwType.optional(),
     note: z.string().trim().max(2000).nullable().optional(),
     companyWide: z.boolean().optional(),
+    // 내년 예상 인상률(%) — 글자로 받아 service 가 범위 · 자리수를 본다(−50 ~ 100, 소수 한 자리). null 이면 비움(자동)
+    expectedRaisePct: z.string().trim().max(8, '내년 예상 인상률은 -50 ~ 100 사이의 숫자로 적습니다.').nullable().optional(),
   })
   // 아무 칸도 없는 요청은 version 만 올리고 빈 이력을 남긴다.
   .refine(
     (v) => v.name !== undefined || v.vendor !== undefined || v.type !== undefined || v.note !== undefined ||
-      v.companyWide !== undefined,
+      v.companyWide !== undefined || v.expectedRaisePct !== undefined,
     '고칠 내용이 없습니다.',
   )
 

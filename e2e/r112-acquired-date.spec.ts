@@ -16,7 +16,7 @@ async function send<T>(page: Page, method: 'post' | 'put' | 'patch', url: string
 
 const blank = { serial: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null }
 
-test('등록 칸 취득일 → 내용연수 만료 미리 채움 · 개별 취득일 저장, 하드웨어 상세 분류 · 내년 링크와 셈에서 빠짐 펼침 (R-112)', async ({ page }) => {
+test('등록 칸 취득일 → 내용연수 만료 미리 채움 · 개별 취득일 저장, 하드웨어 상세 분류 · 내년 링크와 계산 제외 펼침 (R-112)', async ({ page }) => {
   const errors = watchErrors(page)
   const tag = uniqueTag(5)
   const top = (await send<{ id: string }>(page, 'post', '/api/classification/classes', {
@@ -57,13 +57,15 @@ test('등록 칸 취득일 → 내용연수 만료 미리 채움 · 개별 취�
   const purchase = page.getByRole('region', { name: '구매 정보' })
   await expect(purchase.getByRole('textbox', { name: '취득일' })).toHaveValue(shownDay(acquired))
 
-  // 구매가를 넣어 셈에 들게 하고, 구매가 없는 자산 하나(내년 만료)를 더한다 — 셈에서 빠짐 1대 · 내년 교체 1대
+  // 구매가를 넣어 셈에 들게 하고, 구매가 없는 자산 하나(내년 만료)를 더한다 — 계산 제외 1대 · 내년 교체 1대
   const a = await (await page.request.get(`/api/lifecycle/assets/${madeId}`)).json() as { version: number }
   await send(page, 'put', `/api/cost/assets/${madeId}/purchase`, { version: a.version, purchasePrice: '2400000', purchasedAt: acquired })
   const noPrice = `E2E 구매가 없음 ${tag}`
   const missingId = (await send<{ id: string }>(page, 'post', '/api/lifecycle/assets', {
     ...blank, name: noPrice, classId: leaf.id, eolUntil: `${year + 1}-03-01`,
   }))!.id
+  // 교체 예상가는 사용 중 · 수리 중 자산만 센다(13-210) — 새 자산(재고)을 수리 중으로
+  expect((await page.request.post(`/api/lifecycle/assets/${missingId}/action`, { data: { action: 'REPAIR_IN' } })).status()).toBe(204)
 
   // ── 하드웨어 상세 — 자기 대분류로 거른다 ──
   await page.goto(`/ko/finance/hardware?category=${top.id}`)
@@ -74,9 +76,9 @@ test('등록 칸 취득일 → 내용연수 만료 미리 채움 · 개별 취�
   await expect(row.getByRole('link', { name: /^₩[\d,]+ · 1대 \(평균가 1대\)$/ })).toHaveAttribute('href', `/ko/assets?classId=${leaf.id}&eol=nextYear`)
   await expect(page.locator('.fin-page__note').last()).toContainText('분류를 누르면 그 분류에서 올해 내용연수가 끝나는 자산 목록으로')
 
-  // 셈에서 빠짐 — 누르면 표 아래 그 자리에서 펼친다(브라우저 기본 펼침 — 펼친 상태를 보조 기술이 읽는다). 줄 수 = 숫자
+  // 계산 제외 — 누르면 표 아래 그 자리에서 펼친다(브라우저 기본 펼침 — 펼친 상태를 보조 기술이 읽는다). 줄 수 = 숫자
   const toggle = page.locator('.fin-page__excluded > summary')
-  await expect(toggle).toHaveText(/^셈에서 빠짐 1대 — /)
+  await expect(toggle).toHaveText(/^계산 제외 1대 — /)
   const list = page.locator('.fin-page__excluded-list')
   await expect(list).toBeHidden()
   await toggle.click()

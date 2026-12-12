@@ -146,7 +146,8 @@ test('분류 · 속성 정의 · 조직도 — 긴 이름의 자산 표, 빈 분
     await expect(page.locator('.attr-def__empty')).not.toContainText('아래에서')
 
     await user.goto(`/ko/settings/attributes?classId=${empty.id}`)
-    await expect(user.getByRole('region', { name: '속성 정의 사용 안내' })).toContainText('아래 분류 목록에서 속성을 추가할 분류를 선택합니다.')
+    // 사용 안내(속성 추가 순서)는 수정 권한이 있을 때만(R-137)
+    await expect(user.getByRole('region', { name: '속성 정의 사용 안내' })).toHaveCount(0)
     await expect(user.locator('.attr-def__empty > p')).toHaveText('이 분류에는 속성이 없습니다.')
     expect(userErrors).toEqual([])
   } finally {
@@ -174,16 +175,17 @@ test('분류 · 속성 정의 · 조직도 — 긴 이름의 자산 표, 빈 분
   }
 
   // ── 사 — 조직도 트리의 인원이 긴 이름 줄에서도 한 줄 ──
+  // 나무 목록(13-192, 리뷰 R-109)부터 긴 이름은 꺾지 않고 한 줄 말줄임(전체는 title) — 인원 칸은 칸 머리 아래 제자리에 한 줄
   const orgName = `E2E 이름이 아주 긴 조직 ${tag} 플랫폼 운영 지원 본부 인프라 파트`
   await post(page, '/api/directory/orgs', { parentId: null, name: orgName })
   await page.goto('/ko/settings/org')
-  const item = page.locator('.class-tree__item').filter({ hasText: orgName })
-  const count = item.locator('.class-tree__count')
+  const item = page.getByRole('treeitem', { name: new RegExp(`^${orgName} 0명$`) })
+  const count = item.locator('.tree__val')
   await expect(count).toHaveText('0명')
-  // 전제 — 이름은 트리 칸에서 꺾인다(두 줄 이상). 줄바꿈은 이름이 맡고 인원은 한 줄
-  const nameH = (await item.locator('span').first().boundingBox())!.height
-  const countH = (await count.boundingBox())!.height
-  expect(nameH).toBeGreaterThan(countH * 1.5)
+  const label = item.locator('.tree__label')
+  await expect(label).toHaveAttribute('title', orgName)
+  expect(await label.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+  expect(await label.evaluate((el) => el.getClientRects().length)).toBe(1)
   expect(await count.evaluate((el) => el.getClientRects().length)).toBe(1)
   expect(errors).toEqual([])
 })

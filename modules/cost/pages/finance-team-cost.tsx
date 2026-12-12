@@ -108,16 +108,37 @@ function Bars({ d }: { d: TeamCostFinanceDto }) {
     <section className="fin-page__card" aria-labelledby="fin-team-bars">
       <div className="fin-page__head">
         <h2 id="fin-team-bars">{t.barsTitle(showDate(d.periods[lastI]))}</h2>
+        {/* 범례는 머리 오른쪽 한 곳(design-system "차트" — 칸마다 견본을 되풀이하지 않는다, 13-233 ②). 글은 줄마다 금액 앞 이름이 읽힌다 */}
+        <ul className="fin__legend fin-page__bars-legend" aria-hidden="true">
+          <li><span className="fin__swatch fin-line__tone--paid" /><span className="fin__legend-name">{ko.fin.payMonthly}</span></li>
+          <li><span className="fin__swatch fin-line__tone--accrued" /><span className="fin__legend-name">{ko.fin.payAnnual}</span></li>
+        </ul>
       </div>
       <ul className="fin-page__bars">
-        {d.rows.map((r, i) => {
+        {d.rows.map((r) => {
           const per = r.perHead?.[lastI] ?? null
           const total = BigInt(r.totalKrw ?? '0')
+          // 두 칸(13-211) — 월 결제 · 연 결제 월분. 칸 이름과 금액은 이름 아래 글로 적는다(색만으로 가르지 않는다).
+          // 색은 비용 막대 색 --paid · --accrued — 위 팀 선 그래프의 범주색과 섞지 않는다(design-system "차트", 리뷰 R-146)
+          const pay = [
+            { key: 'monthly', label: ko.fin.payMonthly, tone: 'paid', krw: r.monthlyKrw ?? '0' },
+            { key: 'annual', label: ko.fin.payAnnual, tone: 'accrued', krw: r.annualKrw ?? '0' },
+          ]
           return (
             <li key={r.orgId}>
-              <span className="fin-page__label">{r.name}<small>{t.barSub(r.people, per === null ? null : won(per))}</small></span>
+              <span className="fin-page__label">
+                {r.name}<small>{t.barSub(r.people, per === null ? null : won(per))}</small>
+                <span className="fin-page__pay">
+                  {/* 금액 앞 색 견본은 두지 않는다 — 막대 범례가 같은 뜻(13-233 ②) */}
+                  {pay.map((p) => <span key={p.key}>{p.label} <span className="fin-page__pay-num">{won(p.krw)}</span></span>)}
+                </span>
+              </span>
               <span className="fin-page__track" aria-hidden="true">
-                <span className={`fin-page__fill fin-line__fill--${tone(i)}`} style={{ inlineSize: `${max > 0n ? Number((total * 1000n) / max) / 10 : 0}%` }} />
+                <span className="fin-page__stack" style={{ inlineSize: `${max > 0n ? Number((total * 1000n) / max) / 10 : 0}%` }}>
+                  {pay.filter((p) => BigInt(p.krw) > 0n).map((p) => (
+                    <span key={p.key} className={`fin-page__part fin-line__fill--${p.tone}`} style={{ flexGrow: Number(p.krw) }} />
+                  ))}
+                </span>
               </span>
               <span className="fin-page__value">{won(total.toString())}</span>
             </li>
@@ -146,8 +167,8 @@ function Table({ d, locale, amount }: { d: TeamCostFinanceDto; locale: string; a
         <tbody>
           {d.rows.map((r) => (
             <tr key={r.orgId}>
-              {/* 비교 탭 소프트웨어 비용 카드의 "팀별" 보기를 연 채 */}
-              <th scope="row" data-label={c.team}><Link href={costCompareHref(locale, { card: 'team' })}>{r.name}</Link></th>
+              {/* 비교 탭 소프트웨어 비용 카드의 "팀별" 표를 1인당 큰 순으로, 이 팀이 "그 외" 에 들면 꺼내어(13-204 ③) */}
+              <th scope="row" data-label={c.team}><Link href={costCompareHref(locale, { card: 'team', sort: 'perHead', team: r.orgId })}>{r.name}</Link></th>
               <td className="num" data-label={c.people}>{t.people(r.people)}</td>
               {amount && d.periods.map((p, i) => {
                 const v = r.perHead?.[i] ?? null

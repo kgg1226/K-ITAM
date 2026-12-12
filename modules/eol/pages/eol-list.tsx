@@ -4,7 +4,6 @@ import { Tabs } from '@/core/ui/tabs'
 import { showDate } from '@/core/ui/date'
 import { PageHead } from '@/core/ui/page-head'
 import { PersonSub } from '@/core/ui/person-sub'
-import { SummaryBand, SummaryItem } from '@/core/ui/summary-band'
 import { canManageEol } from '@/core/domain/auth/policy'
 import { listEolAssets, listHwSupport } from '../service'
 import Link from 'next/link'
@@ -29,13 +28,18 @@ export default async function EolListPage(props: { params: Promise<{ locale: str
       <Tabs items={tabs} current="/eol" locale={locale} />
       <PageHead title={ko.title} desc={ko.help} />
 
-      {/* 요약 띠(13-63) — 교체 · 업그레이드 · 보류 건수와 수집일(예전 숫자 상자). 수집일은 숫자가 아니라 단서다 — 오래되면 사람이 알아차려야 한다(05-operations) */}
-      <SummaryBand label={ko.statsLabel}>
-        <SummaryItem label={ko.eolVerdict.REPLACE} value={summary.replace} />
-        <SummaryItem label={ko.eolVerdict.UPGRADE} value={summary.upgrade} />
-        <SummaryItem label={ko.eolVerdict.HOLD} value={summary.hold} />
-        <SummaryItem label={ko.fetchedLabel} value={summary.fetchedOn ? showDate(summary.fetchedOn) : ko.notFetchedShort} />
-      </SummaryBand>
+      {/* 요약 칸 넷(13-193 ②) — 교체 · 업그레이드 · 보류 건수와 마지막 수집. 한 줄에 숫자를 섞지 않는다. 이름 위 · 값 아래.
+          판정 보류가 1 이상이면 그 칸만 노란 바탕(이름이 뜻을 말한다 — 색만이 아니다). 수집일은 숫자가 아니라 단서다 — 오래되면 사람이 알아차려야 한다(05-operations) */}
+      <section aria-label={ko.statsLabel}>
+      <dl className="eol-stats">
+        <div className="eol-stats__cell"><dt>{ko.eolVerdict.REPLACE}</dt><dd>{ko.statCount(summary.replace)}</dd></div>
+        <div className="eol-stats__cell"><dt>{ko.eolVerdict.UPGRADE}</dt><dd>{ko.statCount(summary.upgrade)}</dd></div>
+        <div className={summary.hold > 0 ? 'eol-stats__cell eol-stats__cell--hold' : 'eol-stats__cell'}>
+          <dt>{ko.eolVerdict.HOLD}</dt><dd>{ko.statCount(summary.hold)}</dd>
+        </div>
+        <div className="eol-stats__cell"><dt>{ko.fetchedLabel}</dt><dd>{summary.fetchedOn ? showDate(summary.fetchedOn) : ko.notFetchedShort}</dd></div>
+      </dl>
+      </section>
 
       {summary.shown < summary.total && (
         <p className="eol__warn">{ko.limited(summary.shown, summary.total)}</p>

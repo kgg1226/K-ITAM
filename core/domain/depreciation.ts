@@ -36,7 +36,7 @@ export function lifeEndOf(acquiredOn: string, years: number | null): string | nu
 
 /**
  * 내용연수 개월 수(03-flows 13 "하드웨어 감가상각" 3). 자산의 `eolUntil` 이 있으면 취득일 ~ `eolUntil` 의 달 수(날이 취득일의 날보다
- * 앞이면 한 달 덜 — 다 채운 달만), 없으면 분류 연수 × 12. 셋째 칸까지 없거나 0 이하면 null — "셈에서 빠짐".
+ * 앞이면 한 달 덜 — 다 채운 달만), 없으면 분류 연수 × 12. 셋째 칸까지 없거나 0 이하면 null — "계산 제외".
  */
 export function lifeMonths(acquiredOn: string, eolUntil: string | null, classYears: number | null): number | null {
   if (eolUntil) {

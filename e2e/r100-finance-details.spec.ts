@@ -50,7 +50,7 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
   const row = page.locator('.fin-page__table tbody tr').filter({ hasText: `E2E 상세 ${tag}` })
   await expect(row).toHaveCount(1)
   await expect(row.locator('td').first()).toHaveText(renew.replaceAll('-', '/'))
-  await expect(row).toContainText(`E2E 재무팀 ${tag} · 2석`)
+  await expect(row).toContainText(`E2E 재무팀 ${tag} · 2시트`)
   await expect(row).toContainText('₩1,440,000')
   // 누계 꺾은선 — 이번 달부터 12개월 뒤 전날이 든 달까지(12 · 13 달)
   expect([12, 13]).toContain(await page.locator('.fin__months li').count())
@@ -87,15 +87,15 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
 
   // ── 미사용 좌석 — 개요 줄 이름에서 들어간다 ──
   await page.goto('/ko')
-  await page.getByRole('region', { name: '재무 개요' }).getByRole('link', { name: '소프트웨어 미사용 좌석 비용' }).click()
+  await page.getByRole('region', { name: '재무 개요' }).getByRole('link', { name: '소프트웨어 미사용 시트 비용' }).click()
   await expect(page).toHaveURL(/\/ko\/finance\/idle-seats$/)
   const bar = page.locator('.fin-page__bars li').filter({ hasText: `E2E 상세 ${tag} · 팀` })
   // 칸 안 글 — 색만으로 가르지 않는다
-  await expect(bar.locator('.fin-page__seg--used')).toHaveText('사용 2석')
-  await expect(bar.locator('.fin-page__seg--idle')).toHaveText('미사용 3석')
-  await expect(bar.locator('small')).toContainText(`E2E 재무팀 ${tag} · 상한 5석 · `)
+  await expect(bar.locator('.fin-page__seg--used')).toHaveText('사용 2시트')
+  await expect(bar.locator('.fin-page__seg--idle')).toHaveText('미사용 3시트')
+  await expect(bar.locator('small')).toContainText(`E2E 재무팀 ${tag} · 상한 5시트 · `)
   const idleRow = page.locator('.fin-page__table tbody tr').filter({ hasText: `E2E 상세 ${tag} · 팀` })
-  await expect(idleRow.locator('td').first()).toHaveText('3석')
+  await expect(idleRow.locator('td').first()).toHaveText('3시트')
   await expect(idleRow).toContainText('₩12,000')
   // 상단 요약은 누계 금액만 — 시트 수 없음(13-208)
   await expect(page.locator('main')).toContainText('최근 12개월 미사용 비용 누계 ₩')
@@ -104,8 +104,12 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
   await expect(page.locator('.fin-page__now-head')).toContainText('이번 달 미사용 비용 ₩')
   const nowItem = page.getByRole('list', { name: '이번 달 플랜별 미사용 비용' }).getByRole('listitem').filter({ hasText: `E2E 상세 ${tag} · 팀` })
   // 빈 3석 × 좌석 단가 ₩12,000 = ₩36,000 — 아래 표와 같은 셈
-  await expect(nowItem).toContainText('3석 ₩36,000')
+  await expect(nowItem).toContainText('3시트 ₩36,000')
   await expect(nowItem.getByText('정리 권고')).toHaveCount(0)
+  // 월간 비용 쌓인 막대(13-211) — 12달, 칸마다 "월 결제" · "연 결제 월분" 과 금액을 글로
+  const idleCols = page.locator('.fin-stack__col')
+  await expect(idleCols).toHaveCount(12)
+  await expect(idleCols.last().locator('.fin-stack__parts dt')).toHaveText(['월 결제', '연 결제 월분'])
   await page.getByRole('combobox', { name: '기간' }).selectOption('3')
   await expect(page).toHaveURL(/months=3/)
   await page.reload()
@@ -127,6 +131,9 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
   await expect(teamRow).toHaveCount(1)
   await expect(teamRow.locator('th')).toHaveText(`E2E 재무팀 ${tag}`)
   await expect(teamRow.locator('td').first()).toHaveText('2명')
+  // 이번 달 팀 막대의 두 칸(13-211) — 칸 이름과 금액을 글로
+  await expect(page.locator('.fin-page__pay').first()).toContainText(/월 결제 ₩[\d,]+/)
+  await expect(page.locator('.fin-page__pay').first()).toContainText(/연 결제 월분 ₩[\d,]+/)
   // 기본 기간 3개월 — 달 칸 셋 + 전월 대비
   await expect(page.locator('.fin-page__table thead th')).toHaveCount(2 + 3 + 1)
   await expect(page.getByText('지금 소속', { exact: true })).toBeVisible()
@@ -136,9 +143,9 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
   await page.goto(`/ko/finance/team-cost?team=${team.id}&months=7`)
   await expect(page.getByRole('combobox', { name: '기간' })).toHaveValue('3')
   if (process.env.SHOT_DIR) await page.locator('main').screenshot({ path: `${process.env.SHOT_DIR}/r100-team-light.png` })
-  // 팀을 누르면 비교 탭 — 소프트웨어 비용 카드의 "팀별" 이 열린 채
+  // 팀을 누르면 비교 탭 — 소프트웨어 비용 카드의 "팀별" 이 1인당 큰 순으로 그 팀을 실은 채(13-204 ③, 리뷰 R-114)
   await page.locator('.fin-page__table tbody th').getByRole('link').click()
-  await expect(page).toHaveURL(/\/ko\/costs\?tab=compare&card=team$/)
+  await expect(page).toHaveURL(new RegExp(`/ko/costs\\?tab=compare&card=team&sort=perHead&team=${team.id}$`))
   await expect(page.getByRole('region', { name: '소프트웨어 비용' }).getByRole('tab', { name: '팀별' })).toHaveAttribute('aria-selected', 'true')
 
   // ── 좁은 폭 — 표가 줄마다 카드로 쌓이고 문서 폭 = 화면 폭 ──

@@ -1,7 +1,7 @@
 // 월간 내보내기의 판단과 파일 모양(03-flows 15). DB 를 모른다 — 읽은 것을 받아 글자로 만든다.
 
 import { toCsv, type CsvCell } from '@/core/domain/csv/write'
-import { isRealDay, kstDayOf, kstMonthStart, kstPeriod, kstStamp, kstToday, shiftPeriod } from '@/core/domain/day'
+import { kstDayOf, kstMonthStart, kstPeriod, kstStamp, kstToday, shiftPeriod } from '@/core/domain/day'
 import { pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { CHANGE_ENTITY_WORDS, changeEntityWord } from '@/core/domain/change-words'
 import { changeTarget, type ChangeTarget } from '@/core/domain/change-target'
@@ -186,7 +186,7 @@ export function disposedFile(events: AssetEventRowDto[], look: Lookup): CsvFile 
 }
 
 export function costsFile(costs: MonthlyCostDto[], look: Lookup): CsvFile {
-  const header = ['계약', '업체', '대상', '주기', '시작일', '종료일', '계약 금액', '통화', '기준 환율', '월 환산(원)', '보정 사유', '그달 결제(원)', '상태']
+  const header = ['계약', '업체', '대상', '주기', '시작일', '종료일', '계약 금액', '통화', '기준 환율', '월간 비용(원)', '보정 사유', '그달 결제(원)', '상태']
   const rows: CsvCell[][] = costs.map((r) => {
     // 플랜 단가 줄(13-124, 리뷰 R-38) — 계약 "단가 기준", 대상 "소프트웨어 · 플랜", 보정 사유 칸에 "좌석 n석 × 월 x"
     if (r.kind === 'PLAN') {
@@ -275,31 +275,18 @@ export function defaultPeriod(now: Date): InstantPeriod {
   return { from: `${today.slice(0, 8)}01`, to: today }
 }
 
-/** "이번 달 · 지난달 · 올해" 단추(03-decisions 13-107, 그림 U7 ②) */
-export const QUICK_PERIODS = ['thisMonth', 'lastMonth', 'thisYear'] as const
-export type QuickPeriod = (typeof QUICK_PERIODS)[number]
+/**
+ * "이번 달 · 지난달 · 올해" 단추(03-decisions 13-107, 그림 U7 ②) — 이번 달 1일 ~ 오늘, 지난달 1일 ~ 말일, 올해 1월 1일 ~ 오늘.
+ * 기본값(`defaultPeriod`)은 "이번 달" 과 같다. 계산 본문은 `core/domain/day` 한 곳이다 — 변경 이력(core 화면)의 기간 버튼도
+ * 같은 함수를 쓴다(13-232, R-139). core 는 모듈을 import 하지 않으므로(절대 규칙 4) 본문을 core 에 두고 여기서 내보낸다
+ */
+export { QUICK_PERIODS, quickPeriod, type QuickPeriod } from '@/core/domain/day'
 
 /**
- * 단추 하나가 채우는 기간(한국 날짜) — 이번 달 1일 ~ 오늘, 지난달 1일 ~ 말일, 올해 1월 1일 ~ 오늘(03-decisions 13-107).
- * 기본값(`defaultPeriod`)은 "이번 달" 과 같다.
+ * 기간이 쓸 수 있는가 — 규칙 본문은 `core/domain/day` 한 곳이다. 변경 이력(core 화면)도 같은 규칙으로 역순을 가린다(리뷰 R-132, 13-229).
+ * core 는 모듈을 import 하지 않으므로(절대 규칙 4) 규칙을 core 에 두고 여기서 내보낸다
  */
-export function quickPeriod(kind: QuickPeriod, now: Date): InstantPeriod {
-  const today = kstToday(now)
-  if (kind === 'thisYear') return { from: `${today.slice(0, 4)}-01-01`, to: today }
-  if (kind === 'thisMonth') return { from: `${today.slice(0, 8)}01`, to: today }
-  const y = Number(today.slice(0, 4))
-  const m = Number(today.slice(5, 7))
-  const [py, pm] = m === 1 ? [y - 1, 12] : [y, m - 1]
-  const last = new Date(Date.UTC(py, pm, 0)).getUTCDate()
-  const mm = String(pm).padStart(2, '0')
-  return { from: `${py}-${mm}-01`, to: `${py}-${mm}-${String(last).padStart(2, '0')}` }
-}
-
-/** 기간이 쓸 수 있는가 — 빈 칸 · 없는 날은 `missing`, 끝일이 시작일보다 앞서면 `reversed`. 맞으면 null */
-export function periodProblem(p: { from?: string | null; to?: string | null } | null | undefined): 'missing' | 'reversed' | null {
-  if (!p?.from || !p.to || !isRealDay(p.from) || !isRealDay(p.to)) return 'missing'
-  return p.to < p.from ? 'reversed' : null
-}
+export { periodProblem } from '@/core/domain/day'
 
 /** 기간의 글자 — `2026/11/01 ~ 2026/11/29`(화면의 날짜 꼴 — 03-decisions 9-5) */
 export function periodText(p: InstantPeriod): string {
@@ -358,7 +345,7 @@ export function instantAssetsFile(assets: AssetNowDto[], look: Lookup): CsvFile 
 /** 계정 목록 — 사용자는 이름 · 조직(공용 계정은 책임자), 로그인 아이디는 그 서비스의 계정 식별자 */
 export function instantAccountsFile(accounts: AccountExportRowDto[], look: InstantLookup): CsvFile {
   // 사용자 직책(03-decisions 13-134 · 리뷰 R-54) — "사용자 조직" 바로 뒤, 가림을 켜도 남는다
-  const header = ['소프트웨어', '플랜', '사용자', '사용자 조직', '사용자 직책', '로그인 아이디', '공용', '관리자 권한', '좌석 사용', '상태', '만든 날']
+  const header = ['소프트웨어', '플랜', '사용자', '사용자 조직', '사용자 직책', '로그인 아이디', '공용', '관리자 권한', '시트 사용', '상태', '만든 날']
   const yn = (b: boolean) => (b ? look.yes : look.no)
   const rows: CsvCell[][] = accounts.map((r) => {
     const p = look.person(r.personId)
@@ -417,7 +404,7 @@ export type SoftwareExportRow = {
  * 갱신일은 비용의 칸이라 `cost` 조회가 없으면 칸째 뺀다(`withRenew`). 관리 책임자 열의 머리는 "관리 책임자"(13-98).
  */
 export function instantSoftwareFile(rows: SoftwareExportRow[], withRenew: boolean, unlimited: string): CsvFile {
-  const header = ['소프트웨어', '종류', '플랜', '좌석', '이용자', ...(withRenew ? ['갱신일'] : []), '관리 책임자']
+  const header = ['소프트웨어', '종류', '플랜', '시트', '이용자', ...(withRenew ? ['갱신일'] : []), '관리 책임자']
   const out: CsvCell[][] = rows.map((r) => [
     r.software, r.type, r.plan,
     r.plan === null || r.used === null ? null : `${r.used} / ${r.cap === null ? unlimited : r.cap}`,
@@ -451,7 +438,7 @@ export function instantUsersFile(
  */
 export function instantCostsFile(rows: CostExportRowDto[], look: { yes: string; no: string }): CsvFile {
   // 비고(13-124, 리뷰 R-38) — 플랜 단가 줄은 "좌석 n석 × 월 x", 단가 플랜에 덮인 계약은 "단가로 셈"(월 환산 · 기간 합은 비움)
-  const header = ['계약', '대상', '계약 기간', '금액', '계약 개월 수', '월 환산', '기간 합', '일회성', '비고']
+  const header = ['계약', '대상', '계약 기간', '금액', '계약 개월 수', '월간 비용', '기간 합', '일회성', '비고']
   const out: CsvCell[][] = rows.map((r) => [
     r.name, r.targets, r.startDay && r.endDay ? `${r.startDay} ~ ${r.endDay}` : null, r.amountKrw === null ? null : Number(r.amountKrw), r.months,
     r.monthlyKrw === null ? null : Number(r.monthlyKrw), r.periodKrw === null ? null : Number(r.periodKrw),

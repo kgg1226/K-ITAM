@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  assetNoTail, attrScopeIds, childLevel, cleanOptions, countByValue, countValued, diffAttrDefs, emptyLiveRows, isEmptyAttrValue,
+  assetNoTail, attrScopeIds, childLevel, classHintKeys, cleanOptions, countByValue, countValued, diffAttrDefs, emptyLiveRows, isEmptyAttrValue,
   isValidCode, isValidKey, matchTemplate, mergeAttrDefs, planClassMove, removedOptionInUse, requiredBlockGroups, reservedAttrError,
   subtreeOf, validateAttrValues, type ClassLink,
 } from './rules'
@@ -326,8 +326,8 @@ describe('템플릿 패널이 처음 보일 템플릿(03-flows 23 "패널을 열
     expect(name('도메인')).toBe('도메인')
   })
   it('맞는 것이 없으면 가까운 상위부터 올라가며 찾는다', () => {
-    expect(name('맥북', ['노트북'])).toBe('노트북 · 데스크톱')
-    expect(name('맥북 프로', ['맥북', '노트북', '하드웨어'])).toBe('노트북 · 데스크톱')
+    expect(name('노바북', ['노트북'])).toBe('노트북 · 데스크톱')
+    expect(name('노바북 프로', ['노바북', '노트북', '하드웨어'])).toBe('노트북 · 데스크톱')
     // 가까운 상위가 먼저 — 더 위의 "문서" 보다 "모니터"
     expect(name('27인치', ['모니터', '문서'])).toBe('모니터')
   })
@@ -342,5 +342,19 @@ describe('템플릿 패널이 처음 보일 템플릿(03-flows 23 "패널을 열
   })
   it('템플릿이 없으면 null', () => {
     expect(matchTemplate('노트북', [], [])).toBeNull()
+  })
+})
+
+describe('classHintKeys — 분류 관리 빈 목록 · 오른쪽 안내(03-decisions 13-230, 리뷰 R-133)', () => {
+  it('수정 권한이 있으면 지금 그대로 — 분류가 있든 없든', () => {
+    expect(classHintKeys(true, false)).toEqual({ empty: 'classEmpty', side: 'classPickHint' })
+    expect(classHintKeys(true, true)).toEqual({ empty: 'classEmpty', side: 'classPickHint' })
+  })
+  it('조회만이면 빈 목록은 한 줄, 분류가 없을 때 오른쪽 안내는 없고 있을 때는 "분류를 선택하면 상세가 표시됩니다."', () => {
+    expect(classHintKeys(false, false)).toEqual({ empty: 'classEmptyView', side: null })
+    expect(classHintKeys(false, true)).toEqual({ empty: 'classEmptyView', side: 'classPickHintView' })
+    expect(ko.classEmptyView).toBe('등록된 분류가 없습니다.')
+    expect(ko.classPickHintView).toBe('분류를 선택하면 상세가 표시됩니다.')
+    expect(ko.classEmptyView).not.toContain('분류 추가')
   })
 })

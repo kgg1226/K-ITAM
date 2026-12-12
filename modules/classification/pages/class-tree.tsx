@@ -11,7 +11,9 @@ import { getAssetNoPreview, listClassTree } from '../service'
 import { ko } from '../locales/ko'
 import { ClassAdd, ClassEdit } from './class-editor'
 import { flattenClasses } from './class-rows'
+import { classHintKeys } from '../rules'
 import { classHref } from '@/core/ui/links'
+import { TreeList, type TreeNode } from '@/core/ui/tree-list'
 
 /**
  * 분류 관리(screens.md, 정본 `mockup/u12/Ex08-Classes.png`) — **좌측 분류 트리 + 우측 수정 칸**(03-decisions ⑩ S-4, U-12e).
@@ -33,6 +35,7 @@ export default async function ClassTreePage(props: {
   const adding = canManage && q.new === '1'
   const picked = adding ? null : (rows.find((r) => r.node.id === q.class) ?? null)
   const base = classHref(locale)
+  const hints = classHintKeys(canManage, tree.length > 0)
 
   return (
     <section className="classification">
@@ -45,12 +48,20 @@ export default async function ClassTreePage(props: {
 
       <div className="split-pane split-pane--tree">
         <nav className="split-pane__main class-tree" aria-labelledby="class-tree-title">
-          <h2 id="class-tree-title" className="class-tree__title">{ko.classTreeTitle}</h2>
           {tree.length === 0 ? (
-            <p className="classification__empty">{ko.classEmpty}</p>
+            <>
+              <h2 id="class-tree-title" className="tree__title">{ko.classTreeTitle}</h2>
+              {/* 수정 권한이 없으면 "분류 추가" 를 쓰라는 말 없이 한 줄(13-230) — 판정은 위의 서버 값 `canManage` */}
+              <p className="classification__empty">{ko[hints.empty]}</p>
+            </>
           ) : (
             <>
-              <TreeList nodes={tree} pickedId={picked?.node.id ?? null} base={base} />
+              {/* 나무 목록 한 모양(13-192) — 조직도와 같은 조각. 값 칸은 코드 · 자산 */}
+              <TreeList
+                title={ko.classTreeTitle} titleId="class-tree-title" nameLabel={ko.classColName}
+                columns={[{ label: ko.classColCode, width: '52px', mono: true }, { label: ko.classColAssets, width: '52px' }]}
+                nodes={toTree(tree, base)} pickedId={picked?.node.id ?? null} baseHref={base}
+              />
               <p className="class-tree__note">{ko.classTreeNote}</p>
             </>
           )}
@@ -69,33 +80,21 @@ export default async function ClassTreePage(props: {
               {/* 이 분류의 자산 — 최근 10건 + 자산 목록에서 보기(lifecycle 조각, 03-decisions 13-45) */}
               <Panels ctx={ctx} place="class.detail" locale={locale} subjectId={picked.node.id} />
             </>
-          ) : (
-            <p className="split-pane__empty">{ko.classPickHint}</p>
-          )}
+          ) : hints.side ? (
+            // 수정 권한이 없는 사람은 보기만 말하고, 분류가 없으면 오른쪽 안내를 그리지 않는다(13-230)
+            <p className="split-pane__empty">{ko[hints.side]}</p>
+          ) : null}
         </aside>
       </div>
     </section>
   )
 }
 
-/** 대 > 중 > 소 를 겹친 목록으로 — 화면 읽기 프로그램이 단계를 목록의 깊이로 읽는다. 고른 분류를 다시 누르면 닫는다. */
-function TreeList({ nodes, pickedId, base }: { nodes: ClassNodeDto[]; pickedId: string | null; base: string }) {
-  return (
-    <ul className="class-tree__list">
-      {nodes.map((n) => (
-        <li key={n.id}>
-          <Link
-            className="class-tree__item" href={n.id === pickedId ? base : `${base}?class=${n.id}`} scroll={false}
-            aria-current={n.id === pickedId ? 'true' : undefined}
-          >
-            <span>{n.name}</span>{' '}
-            <span className="class-tree__code">{n.code}</span>{' '}
-            {/* 하위 분류를 포함한 자산 수, 폐기 제외(03-decisions 13-45) */}
-            <span className="class-tree__count">{ko.classAssetCount(n.assetCount)}</span>
-          </Link>
-          {n.children.length > 0 && <TreeList nodes={n.children} pickedId={pickedId} base={base} />}
-        </li>
-      ))}
-    </ul>
-  )
+/** 나무 목록의 줄로 — 숫자는 하위 분류를 포함한 자산 수, 폐기 제외(03-decisions 13-45). 0 은 흐리게(13-192) */
+function toTree(nodes: ClassNodeDto[], base: string): TreeNode[] {
+  return nodes.map((n) => ({
+    id: n.id, name: n.name, href: `${base}?class=${n.id}`,
+    values: [{ text: n.code }, { text: ko.classAssetCount(n.assetCount), zero: n.assetCount === 0 }],
+    children: toTree(n.children, base),
+  }))
 }

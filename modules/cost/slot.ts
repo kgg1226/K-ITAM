@@ -15,7 +15,7 @@ export const slot: Slot = {
   // 구매 정보는 그 자산의 관리 책임자 열을 따르므로(07-permissions) 조각 안에서 자산을 읽은 뒤 판정한다.
   panels: [
     // 카드 줄(03-decisions 13-102) — 하드웨어 자산(lifecycle, 10) 뒤에 비용 카드 셋. 갱신 카드는 조각 안에서 `cost` 조회를 다시 본다
-    { place: 'dashboard.cards', order: 20, can: (ctx) => canSeeField(ctx, fields.dashSoftware), load: () => import('./pages/dash-cards') },
+    { place: 'dashboard.cards', order: 20, can: (ctx) => canSeeField(ctx, fields.dashSoftware), load: () => import('./pages/dash-info') },
     // 재무 개요(03-decisions 13-185 · 리뷰 R-98 · R-99) — `cost` 조회 권한이 있을 때만(03-flows 13 "재무 개요와 상세" 권한). 소프트웨어 줄은
     // `cost.dashSoftware`, 하드웨어 줄은 `cost.dashHardware` 를 따르므로 둘 다 숨김이면 부르지 않는다. 비용 카드 둘은 "비교" 탭으로 옮겼다(13-186)
     {
@@ -32,6 +32,10 @@ export const slot: Slot = {
     // 퇴사 정리 상자의 해제할 계정(03-decisions 13-179 · 리뷰 R-94) — 회수할 자산(lifecycle, 10)과 맡은 것(account, 20) 사이. 줄마다 월 비용을
     // 붙이려고 금액을 가진 이 모듈이 그린다. 줄은 누구에게나(account 의 판정 그대로), 금액만 `cost.amount` 가 보일 때 — 조각 안에서 가린다
     { place: 'person.leave', order: 15, load: () => import('./pages/leave-accounts') },
+  ],
+  // 소비자물가 수집(05-operations "소비자물가 수집", 03-decisions 13-189, 리뷰 R-101) — 매월 20일 11:00. 키가 없으면 아무것도 하지 않는다
+  jobs: [
+    { name: 'cpi-collect', cron: '0 11 20 * *', run: async () => (await import('./service')).runCpiCollect() },
   ],
   // 자산을 만든 같은 트랜잭션에서 등록 칸의 취득일을 개별 취득일로 쓴다(04-architecture `onCreate`, 03-decisions 13-198). service 를 정적으로 들이지 않는다
   onCreate: { asset: async () => (await import('./hooks')).onAssetCreate },

@@ -39,7 +39,7 @@ test('내용연수 칸 · 교체 안 함 · 하드웨어 상세 — 취득가 = 
   await expect(page.locator('#class-edit-life-help')).toHaveText('비우면 상위 분류를 따름 · 4년')
   if (process.env.SHOT_DIR) await page.locator('.class-edit').screenshot({ path: `${process.env.SHOT_DIR}/r99-class-life.png` })
 
-  // 자산 셋 — 구매가 · 취득일이 있는 둘(하나는 내용연수 만료가 올해) · 구매가 없는 하나(셈에서 빠짐)
+  // 자산 셋 — 구매가 · 취득일이 있는 둘(하나는 내용연수 만료가 올해) · 구매가 없는 하나(계산 제외)
   const thisYearEnd = `${kstDay().slice(0, 4)}-12-31`
   const made: string[] = []
   for (const [name, eolUntil] of [[`E2E 노트북 가 ${tag}`, null], [`E2E 노트북 나 ${tag}`, thisYearEnd], [`E2E 노트북 다 ${tag}`, null]] as const) {
@@ -50,6 +50,8 @@ test('내용연수 칸 · 교체 안 함 · 하드웨어 상세 — 취득가 = 
     const a = await (await page.request.get(`/api/lifecycle/assets/${made[i]}`)).json() as { version: number }
     await send(page, 'put', `/api/cost/assets/${made[i]}/purchase`, { version: a.version, purchasePrice: price, purchasedAt: acquired })
   }
+  // 교체 예상가는 사용 중 · 수리 중 자산만 센다(13-210) — 올해 만료 자산을 수리 중으로 두어 "교체 안 함" 만으로 빠지는지 본다
+  expect((await page.request.post(`/api/lifecycle/assets/${made[1]}/action`, { data: { action: 'REPAIR_IN' } })).status()).toBe(204)
 
   // 자산 상세 — 교체 안 함 체크는 바로 저장되고 수정 이력이 남는다
   await page.goto(`/ko/assets/${made[1]}`)
@@ -78,7 +80,7 @@ test('내용연수 칸 · 교체 안 함 · 하드웨어 상세 — 취득가 = 
   expect(won(cells[3]!)).toBeGreaterThan(0n)
   // 교체 안 함으로 표시한 자산은 올해 교체 예상가에서 빠진다
   expect(cells[5]).toBe('₩0')
-  await expect(page.locator('.fin-page__note').first()).toHaveText(/^셈에서 빠짐 1대/)
+  await expect(page.locator('.fin-page__note').first()).toHaveText(/^계산 제외 1대/)
   await expect(page.getByText('관리용 추정치입니다.', { exact: false })).toBeVisible()
   // 분류를 누르면 그 분류의 자산 목록
   await expect(row.getByRole('link', { name: `노트북 ${tag}` })).toHaveAttribute('href', new RegExp(`/ko/assets\\?classId=${leaf.id}`))
@@ -98,7 +100,7 @@ test('내용연수 칸 · 교체 안 함 · 하드웨어 상세 — 취득가 = 
   const hw = fin.locator('tbody tr').filter({ hasText: '하드웨어 자산 감가액 · 잔존가' })
   await expect(hw.locator('td.num')).toHaveText(/^감가액\(누계\) ₩[\d,]+잔존가 ₩[\d,]+$/)
   await expect(hw.locator('.fin__itemsub')).toHaveText(/^\d+대 · 취득가 ₩[\d,]+ · 정액법$/)
-  await expect(fin.locator('.fin__note')).toContainText('전체 월 비용은 소프트웨어 월 환산과 하드웨어 월 감가상각(정액법)을 합한 금액입니다.')
+  await expect(fin.locator('.fin__note')).toContainText('전체 월간 비용은 소프트웨어 월간 비용과 하드웨어 감가상각(정액법)을 합한 금액입니다.')
   const parts = fin.getByRole('list', { name: /구성$/ }).getByRole('listitem')
   await expect(parts).toHaveCount(2)
   await expect(parts.nth(1)).toHaveText(/^하드웨어 감가상각 ₩[\d,]+ · [\d.]+%$/)

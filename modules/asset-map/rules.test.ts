@@ -6,7 +6,7 @@ const ev = (id: string, sec: number, p: Partial<RecentEvent> = {}): RecentEvent 
   id, at: new Date(t0 + sec * 1000), kind: 'ASSIGN', targetId: `a-${id}`, target: `NB-${id}`, actorId: 'u1', ...p,
 })
 const seat = (id: string, sec: number, p: Partial<RecentEvent> = {}) =>
-  ev(id, sec, { kind: 'SEAT_ASSIGN', targetId: 'figma', target: 'Figma', ...p })
+  ev(id, sec, { kind: 'SEAT_ASSIGN', targetId: 'sketchline', target: 'Sketchline', ...p })
 
 describe('최근 변경 — 섞고 묶기(단계 U-7b)', () => {
   it('자산 이력과 소프트웨어 할당이 시각 순으로 섞여 앞의 다섯 줄', () => {
@@ -19,7 +19,7 @@ describe('최근 변경 — 섞고 묶기(단계 U-7b)', () => {
   })
   it('1분을 넘거나 · 다른 수행자 · 다른 소프트웨어 · 수행자 없음은 묶지 않는다', () => {
     const lines = mergeRecent([
-      seat('1', 0), seat('2', 61), seat('3', 70, { actorId: 'u2' }), seat('4', 75, { targetId: 'slack' }),
+      seat('1', 0), seat('2', 61), seat('3', 70, { actorId: 'u2' }), seat('4', 75, { targetId: 'talkbase' }),
       seat('5', 80, { actorId: null }), seat('6', 81, { actorId: null }),
     ], 10)
     expect(lines.map((l) => l.count)).toEqual([1, 1, 1, 1, 1, 1])

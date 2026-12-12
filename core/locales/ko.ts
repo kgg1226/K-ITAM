@@ -10,6 +10,8 @@ import type { Area, Level, Role } from '@/core/domain/auth/ctx'
 // 이 파일은 순수 값만 둔다. 모듈도 외부 라이브러리도 import 하지 않는다.
 
 export const common = {
+  /** 내년 예상 인상률 입력 칸의 이름 — 소프트웨어 수정 칸(account, 리뷰 R-101)과 상세 요약 줄의 입력 칸(cost, 13-225 · 리뷰 R-125)이 같은 말을 쓴다 */
+  raiseLabel: '내년 예상 인상률(%)',
   /**
    * 남은 날 글자의 사건(03-decisions 13-104, `daysLeftText`) — "갱신 31일 전" · "오늘 만료" · "유예 마감 3일 지남". 사건의 말은 여기 한 곳이다 —
    * 보증 이름을 바꿀 때(R-52) 이 줄만 고친다.
@@ -48,7 +50,7 @@ export const common = {
   colClass: '분류',
   colVendor: '공급자',
   colPlan: '플랜',
-  colSeat: '좌석',
+  colSeat: '시트',
   /** 그 서비스에 들어가는 이름 — 화면의 말은 "로그인 아이디" 하나다(06-glossary, 리뷰 R-65 차). "계정 식별자" 는 쓰지 않는다 */
   colLoginId: '로그인 아이디',
 
@@ -76,8 +78,14 @@ export const common = {
   planEdit: '플랜 수정',
   planDelete: '플랜 삭제',
   /** 좌석 상태(⑩ 용어, 06-glossary) — 쓰는 좌석 > 보유 좌석이면 "좌석 초과"("1석 초과"). 같은 것은 알리지 않는다(03-decisions 13-65). */
-  seatOverName: '좌석 초과',
-  seatOver: (n: number) => `${n}석 초과`,
+  seatOverName: '시트 초과',
+  /**
+   * 시트 칸(03-decisions 13-193 ① · 13-194, screens "표기 다듬기") — 분수 대신 "사용 n시트" 와 막대. **넘을 때만** "n시트 초과",
+   * **남을 때만** "미사용 n시트". 상한 숫자는 적지 않는다(rulebook 04-ui "적게 적는다"). 플랜 요약 표 · 비교 탭 범례가 같이 쓴다
+   */
+  seatUsed: (n: number) => `사용 ${n}시트`,
+  seatOver: (n: number) => `${n}시트 초과`,
+  seatIdle: (n: number) => `미사용 ${n}시트`,
 
   // ── 날짜 입력 칸(03-decisions 9-5 · S-15 — 국문 예시 문구, yyyy/mm/dd) ──
   /** 화면 머리의 더 보기(⋯, 03-decisions S-2) */
@@ -122,6 +130,11 @@ export const common = {
   datePlaceholder: '예: 2026/11/25',
   dateMonthPlaceholder: '예: 2026/11',
   dateInvalid: '날짜는 2026/11/25 꼴로 적으십시오.',
+  // 기간 역순 — 변경 이력 · 내보내기가 같은 글(03-decisions 13-229, 06-glossary endDate = 종료일)
+  periodReversed: '종료일이 시작일보다 앞섭니다.',
+  // 변경 이력의 기간 버튼(03-decisions 13-232) — 앞의 셋은 내보내기의 기간 버튼(13-107)과 같은 말
+  changePeriods: { thisMonth: '이번 달', lastMonth: '지난달', thisYear: '올해', all: '전체 기간' },
+  changePeriodsLabel: '기간 빠르게 고르기',
   dateMonthInvalid: '달은 2026/11 꼴로 적으십시오.',
   // 금액 칸의 틀림 — 무엇이 틀렸는지 가른다(03-decisions 13-176 ④, 리뷰 R-90 마). 까닭은 core/domain/money-input `moneyProblem`, 문장을 고르는 것은 core/http/zod `zMoney`
   moneyNegative: '금액은 0 이상으로 적으십시오.',
@@ -158,8 +171,8 @@ export const common = {
   incidentStatus: {
     NONE: '', SUSPECT_LOST: '분실 의심', INVESTIGATING: '조사 중', LOST: '분실',
   } as Record<string, string>,
-  /** 계약 주기. 계약 화면과 월간 내보내기의 계약·비용 파일이 함께 쓴다(단계 8 에서 cost 에서 올렸다). */
-  contractCycle: { ANNUAL: '연간', MONTHLY: '월간', ONETIME: '일회성' } as Record<string, string>,
+  /** 계약 결제 주기(13-217 — "월간 비용" 과 겹치지 않게 "월 결제 · 연 결제"). 계약 화면과 월간 내보내기의 계약·비용 파일이 함께 쓴다(단계 8 에서 cost 에서 올렸다). */
+  contractCycle: { ANNUAL: '연 결제', MONTHLY: '월 결제', ONETIME: '일회성' } as Record<string, string>,
   /**
    * asset_event.type 의 이름(03-flows 6 의 목록 전부). 자산 상세의 이력과 월간 내보내기의 변동 이력이
    * 같은 말을 쓴다(단계 8 에서 lifecycle 에서 올렸다 — 07-pitfalls 52).
@@ -205,6 +218,11 @@ export const common = {
   },
   /** 계약 갱신 링크 · 단추(03-decisions 13-166, 리뷰 R-72) — 대시보드 곧 만료(expiry) · 갱신 카드 · 계약 목록 · 계약 상세(cost)가 같이 쓴다 */
   renew: '갱신',
+  /** 나무 목록(core/ui/tree-list.tsx, 03-decisions 13-192) — 분류 목록 · 조직도가 같이 쓴다 */
+  treeExpandAll: '모두 펼치기',
+  treeCollapseAll: '모두 접기',
+  treeExpand: (name: string) => `${name} 펼치기`,
+  treeCollapse: (name: string) => `${name} 접기`,
 } as const
 
 /** 전이가 막혔을 때 "무엇을" 의 동사 — 자산은 동작 단추(06-glossary "할당"), 임직원은 바꾸려던 상태 */
@@ -266,6 +284,25 @@ export const authText = {
   signInRequired: '로그인이 필요합니다. 세션이 끝났으면 다시 로그인하십시오.',
   /** 403 · `CROSS_ORIGIN` — 다른 출처에서 온 변경 요청(07-permissions "변경 api 는 같은 출처만", 03-decisions 13-46). api 응답 본문에 실린다. */
   crossOrigin: '다른 출처에서 온 변경 요청은 받지 않습니다. 원장 화면에서 다시 시도하십시오.',
+} as const
+
+/** 로그인 화면의 글(screens "로그인" 입력 편의 · 다듬기, 03-decisions 13-191, 리뷰 R-108). 실패 · 대기 문구는 위 `authText` 그대로다. */
+export const loginText = {
+  /** 칸이 이메일을 받는다 — 이름표 "아이디" 를 "이메일" 로(13-191) */
+  email: '이메일',
+  password: '비밀번호',
+  emailBlank: '이메일을 적어 주십시오.',
+  passwordBlank: '비밀번호를 적어 주십시오.',
+  show: '보기',
+  hide: '숨기기',
+  /** 보기 단추의 이름 — 누름 상태(`aria-pressed`)가 보기 · 숨기기를 말한다 */
+  showLabel: '비밀번호 보기',
+  capsLock: 'Caps Lock 이 켜져 있습니다',
+  submit: '로그인',
+  checking: '확인 중',
+  /** 스스로 찾기는 두지 않는다 — 안내 한 줄만(13-191 ②) */
+  forgot: '비밀번호를 잊으셨으면 관리자에게 임시 비밀번호를 요청하십시오.',
+  foot: 'K-ITAM · ISMS-P IT 자산 관리',
 } as const
 
 /** 역할의 화면 말(06-glossary "사람과 조직"). 받는 계정 정하기 · 프로필 메뉴가 같은 말을 쓴다. */
@@ -532,7 +569,7 @@ export const adminText = {
   holders: '관리 권한이 있는 사람',
   grant: '권한 부여',
   holdersHelp:
-    '관리 권한이 없는 임직원은 일반 사용자로 로그인합니다. 일반 사용자는 본인에게 할당된 자산과 계정, 그리고 소프트웨어의 전체 좌석·남은 좌석 같은 기본 정보를 볼 수 있으며, 누가 사용하는지는 볼 수 없습니다. 특정 자산의 관리 책임자는 권한 그룹과 별개로 그 자산에 대해서만 관리 권한을 가집니다.',
+    '관리 권한이 없는 임직원은 일반 사용자로 로그인합니다. 일반 사용자는 본인에게 할당된 자산과 계정, 그리고 소프트웨어의 전체 시트·남은 시트 같은 기본 정보를 볼 수 있으며, 누가 사용하는지는 볼 수 없습니다. 특정 자산의 관리 책임자는 권한 그룹과 별개로 그 자산에 대해서만 관리 권한을 가집니다.',
   superadmin: '최고 관리자',
   noGroup: '권한 그룹 없음',
   locked: '퇴사 · 로그인 막음',
@@ -652,7 +689,7 @@ export const adminText = {
   noManager: '관리 책임자가 없는 정보입니다.',
   visFoot: '관리 권한이 있는 사람은 권한 그룹에서 해당 항목의 조회 이상 권한을 받은 사람이며 항상 볼 수 있습니다. 개인정보로 표시된 정보를 공개로 바꾸면 저장 전에 한 번 더 확인합니다. 비용 정보는 모두 기본 숨김이며, 공개 여부는 최고 관리자가 정보마다 고릅니다.',
   visDirty: (n: number) => `저장하지 않은 변경 ${n}건 — 노란색 행입니다.`,
-  reasonVisPlaceholder: '예: 임직원 요청에 따라 좌석 현황 공개',
+  reasonVisPlaceholder: '예: 임직원 요청에 따라 시트 현황 공개',
   visReasonHelp: '공개 범위를 변경하면 변경자, 일시, 변경 내용, 사유를 권한 변경 기록에 남기며 5년간 보관합니다.',
   piiConfirm: (labels: string) => `개인정보(${labels})를 공개로 바꿉니다. 저장하면 다음 요청부터 해당 사용자에게 보입니다. 계속하시겠습니까?`,
 } as const

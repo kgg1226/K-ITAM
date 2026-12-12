@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { toResponse } from '@/core/http/respond'
 import type { PersonStatus } from './dto'
 import {
+  roleHintKeys,
   CRITERIA_MAX, DEFAULT_CRITERIA, canChangeStatus, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, isGrade, isUpgrade,
   RETAIN_MONTHS, defaultRetainUntil, earliestRetainDay, isRetainTooEarly,
   keepEditOpen, regradeOutcome, retainUntilFrom, showRegradeLine, statusDenied,
@@ -197,5 +198,18 @@ describe('같은 이름의 조직(03-decisions 13-178, 리뷰 R-93)', () => {
   it('오류 문구는 이름 바로 뒤에 조사를 붙이지 않는다(13-171 ④)', () => {
     expect(ko.orgNameTaken('개발본부')).toBe('같은 상위 조직 아래 "개발본부" 조직이 이미 있습니다.')
     expect(ko.orgDupeNotice(2)).toBe('같은 상위 아래 이름이 겹치는 조직 2개 — 이름을 바꿔 가르십시오')
+  })
+})
+
+describe('roleHintKeys — 직무 및 보안 등급 빈 목록 · 오른쪽 안내(리뷰 R-136)', () => {
+  it('수정 권한이 있으면 지금 안내 그대로', () => {
+    expect(roleHintKeys(true, false)).toEqual({ empty: 'roleEmpty', side: 'rolePickHint' })
+    expect(roleHintKeys(true, true)).toEqual({ empty: 'roleEmpty', side: 'rolePickHint' })
+  })
+  it('수정 권한이 없으면 직무가 없을 때 한 줄만, 있을 때 보기 안내', () => {
+    expect(roleHintKeys(false, false)).toEqual({ empty: 'roleEmptyView', side: null })
+    expect(roleHintKeys(false, true)).toEqual({ empty: 'roleEmptyView', side: 'rolePickHintView' })
+    expect(ko.roleEmptyView).toBe('등록된 직무가 없습니다.')
+    expect(ko.rolePickHintView).toBe('직무를 선택하면 상세가 표시됩니다.')
   })
 })

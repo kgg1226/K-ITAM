@@ -10,7 +10,7 @@ import { overflowsX, uniqueTag } from './helpers'
  */
 
 const tree = (page: Page) => page.getByRole('navigation', { name: '조직도' })
-const pick = (page: Page, name: string) => tree(page).getByRole('link', { name: new RegExp(`^${name} \\d+명$`) }).click()
+const pick = (page: Page, name: string) => tree(page).getByRole('treeitem', { name: new RegExp(`^${name} \\d+명$`) }).click()
 
 async function org(page: Page, name: string, parentId: string | null) {
   const res = await page.request.post('/api/directory/orgs', { data: { parentId, name } })
@@ -65,14 +65,14 @@ test('조직 화면 — "조직 추가" 로 만들면 그 조직을 고른 채 �
   // 이름을 누르면 임직원 상세로 간다
   await expect(first.getByRole('link', { name: `E2E 구성원 ${tag} 1` })).toHaveAttribute('href', /\/ko\/people\//)
   // 소프트웨어 월 환산 — cost 조각이 고른 조직 하나만 그린다(하위 포함 · 퇴사 제외 — "재직" 이라 적지 않는다, R-77 바)
-  await expect(side.getByRole('region', { name: '소프트웨어 월 환산' })).toContainText('하위 조직을 포함한 2명의 좌석 몫입니다.')
+  await expect(side.getByRole('region', { name: '소프트웨어 월간 비용' })).toContainText('하위 조직을 포함한 2명의 시트 몫입니다.')
   // 상위 조직의 숫자는 하위 조직을 더한다(구성원 표는 바로 속한 사람만 — 비어 있다)
   await pick(page, `E2E 본부 ${tag}`)
   await expect(side.getByRole('region', { name: `E2E 본부 ${tag}` })).toContainText('2명')
   // 바로 속한 사람이 없으면 구성원 카드 대신 한 줄(13-63 원칙 ③, 리뷰 R-47 — 같은 글을 카드 없이)
   await expect(side.getByRole('region', { name: '구성원' })).toHaveCount(0)
   await expect(side.locator('.org-members__none')).toHaveText('이 조직에 바로 속한 임직원이 없습니다.')
-  await expect(tree(page).getByRole('link', { name: new RegExp(`^E2E 본부 ${tag} 2명$`) })).toBeVisible()
+  await expect(tree(page).getByRole('treeitem', { name: new RegExp(`^E2E 본부 ${tag} 2명$`) })).toBeVisible()
   // 보유 자산 n대 — 하위 조직까지 거른 자산 목록으로 간다
   await expect(side.getByRole('region', { name: `E2E 본부 ${tag}` }).getByRole('link', { name: '0대' }))
     .toHaveAttribute('href', `/ko/assets?orgId=${top.id}`)
@@ -140,9 +140,9 @@ test('조직 화면 — ⋯ 로 순서를 바꾸고, 구성원이 없는 조직�
 
   await page.goto(`/ko/settings/org?org=${top.id}`)
   const side = page.getByRole('region', { name: '조직 상세' })
-  const children = tree(page).getByRole('listitem')
-    .filter({ has: page.getByRole('link', { name: new RegExp(`^E2E 상위 조직 ${tag} `) }) })
-    .getByRole('list').getByRole('link')
+  const children = tree(page).locator('li')
+    .filter({ has: page.getByRole('treeitem', { name: new RegExp(`^E2E 상위 조직 ${tag} `) }) })
+    .getByRole('group').getByRole('treeitem')
   await expect(children).toHaveText([new RegExp(`^E2E 가 ${tag} `), new RegExp(`^E2E 나 ${tag} `)])
 
   await pick(page, `E2E 가 ${tag}`)
@@ -156,7 +156,7 @@ test('조직 화면 — ⋯ 로 순서를 바꾸고, 구성원이 없는 조직�
   await b.getByRole('button', { name: `E2E 나 ${tag} 조직 더 보기` }).click()
   await b.getByRole('button', { name: '삭제' }).click()
   await expect(page).not.toHaveURL(/org=/)
-  await expect(tree(page).getByRole('link', { name: new RegExp(`^E2E 나 ${tag} `) })).toHaveCount(0)
+  await expect(tree(page).getByRole('treeitem', { name: new RegExp(`^E2E 나 ${tag} `) })).toHaveCount(0)
 })
 
 test('390px — 조직 화면이 옆으로 밀리지 않고, 상세가 조직도 아래로 내려온다', async ({ page }) => {

@@ -54,9 +54,9 @@ test('최상위 "개발팀" 을 하나 더 만들면 칸 아래 오류이고, �
   // 조직도 — 이름이 둘 이상인 것만 경로(개발팀은 하나라 이름 그대로)
   await page.goto('/ko/settings/org')
   const tree = page.getByRole('navigation', { name: '조직도' })
-  await expect(tree.getByRole('link', { name: new RegExp(`^${opsHq} \\d+명$`) })).toBeVisible()
-  await expect(tree.getByRole('link', { name: new RegExp(`^${opsLab} \\d+명$`) })).toBeVisible()
-  await expect(tree.getByRole('link', { name: new RegExp(`^${dev} \\d+명$`) })).toBeVisible()
+  await expect(tree.getByRole('treeitem', { name: new RegExp(`^${opsHq} \\d+명$`) })).toBeVisible()
+  await expect(tree.getByRole('treeitem', { name: new RegExp(`^${opsLab} \\d+명$`) })).toBeVisible()
+  await expect(tree.getByRole('treeitem', { name: new RegExp(`^${dev} \\d+명$`) })).toBeVisible()
 
   // 상위 조직 고르기 — 경로가 붙은 글
   await page.goto('/ko/settings/org?new=1')

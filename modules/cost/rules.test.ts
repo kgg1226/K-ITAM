@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 // 아래 "대시보드 비용" 묶음은 03-flows 13 · 05-questions U7-1 ~ U7-5 · 단계 U-7 완료 조건을 본다.
 import {
-  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, changePct, monthTrend, idleSeatCover, idleSeatKrw, idleSeats, type IdleCoverTarget, coveredAt, coversMonth, foreignAt, lastDayOf, leaveAccountCosts, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
+  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, changePct, monthTrend, idleSeatCover, idleSeatKrw, idleSeats, type IdleCoverTarget, coveredAt, coversMonth, foreignAt, lastDayOf, leaveAccountCosts, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, partPercents, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, sortTeams, teamTableRows, byPayPart, payPartOf, planPayPart, teamPayParts, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
 } from './rules'
 import {
   bookMissing as hwMissing, bookTotals as hwTotals, depreciationAt as hwMonth, disposalLossIn as hwLoss, hardwareBook as hwBook,
@@ -10,6 +10,7 @@ import {
 import { ko } from './locales/ko'
 import { showDate } from '@/core/ui/date'
 import { CONTRACT_TERM_MONTHS, termEndDay } from '@/core/domain/contract-term'
+import type { IncidentStatus, OpStatus } from '@/core/domain/asset/types'
 
 describe('기간의 달 목록', () => {
   it('시작·종료 달을 모두 넣는다', () => {
@@ -295,6 +296,48 @@ describe('여러 대상을 덮는 계약 — 대상 수로 똑같이, 나머지�
   })
 })
 
+// 월간 비용 나눠 보기(03-flows 13, 03-decisions 13-211 · 13-215, 리뷰 R-117)
+describe('월간 비용 나눠 보기 — 월 결제 + 연 결제 월분 = 지금의 월간 비용', () => {
+  it('주기로 가른다 — 월간은 월 결제, 연간 · 일회성은 연 결제 월분, 플랜 단가 줄은 덮는 계약의 주기(없으면 월 결제)', () => {
+    expect(payPartOf({ cycle: 'MONTHLY' })).toBe('MONTHLY')
+    expect(payPartOf({ cycle: 'ANNUAL' })).toBe('ANNUAL')
+    expect(payPartOf({ cycle: 'ONETIME' })).toBe('ANNUAL')
+    expect(payPartOf({ cycle: 'MONTHLY', kind: 'PLAN', payPart: 'ANNUAL' })).toBe('ANNUAL')
+    expect(payPartOf({ cycle: 'MONTHLY', kind: 'PLAN' })).toBe('MONTHLY')
+    // 13-182 판정 그대로 — 덮는 계약 없음 · 월 결제는 월 결제, 연 결제는 연 결제 월분, 일회성뿐(null)도 연 결제 월분
+    expect(planPayPart({ cycle: 'MONTHLY', renewOn: null })).toBe('MONTHLY')
+    expect(planPayPart({ cycle: 'ANNUAL', renewOn: '2027-01-01' })).toBe('ANNUAL')
+    expect(planPayPart(null)).toBe('ANNUAL')
+  })
+
+  it('달마다 두 묶음의 소프트웨어 몫 합 = 전체 소프트웨어 몫(원 단위까지) — 나머지 달 · 해지 · 플랜 단가 줄 · 자산 몫이 섞여도', () => {
+    const contracts: ContractFacts[] = [
+      contract({ id: 'y', cycle: 'ANNUAL', amountKrw: 1_000_001n, startDay: '2026-01-01', endDay: '2026-12-31', targets: [sw('s1'), hw('a1')] }),
+      contract({ id: 'm', cycle: 'MONTHLY', amountKrw: 33_333n, startDay: '2026-03-01', endDay: '2027-02-28', targets: [sw('s2')] }),
+      contract({ id: 'o', cycle: 'ONETIME', amountKrw: 600_000n, startDay: '2026-01-01', endDay: '2026-12-31', targets: [sw('s1')] }),
+      { ...contract({ id: 'p', cycle: 'MONTHLY', amountKrw: 0n, targets: [sw('s3', 'pl')] }), kind: 'PLAN', payPart: 'ANNUAL', accruals: new Map([['2026-11', 70_000n]]) },
+      { ...contract({ id: 'q', cycle: 'MONTHLY', amountKrw: 0n, targets: [sw('s4', 'pq')] }), kind: 'PLAN', accruals: new Map([['2026-11', 9_999n]]) },
+    ]
+    const pay = byPayPart(contracts)
+    expect(pay.MONTHLY.map((c) => c.id)).toEqual(['m', 'q'])
+    expect(pay.ANNUAL.map((c) => c.id)).toEqual(['y', 'o', 'p'])
+    for (const period of ['2026-01', '2026-06', '2026-11', '2026-12']) {
+      const all = sharesAt(contracts, period).software
+      expect(sharesAt(pay.MONTHLY, period).software + sharesAt(pay.ANNUAL, period).software, period).toBe(all)
+    }
+    // 2026-11 — 월 결제 33,333 + 9,999 · 연 결제 월분 83,333(자산 몫과 나눈 소프트웨어 몫) + 70,000. 일회성은 지금처럼 월간 비용 밖
+    expect(sharesAt(pay.MONTHLY, '2026-11').software).toBe(33_333n + 9_999n)
+    expect(sharesAt(pay.ANNUAL, '2026-11').software).toBe(sharesAt([contracts[0]!], '2026-11').software + 70_000n)
+    expect(sharesAt(pay.ANNUAL, '2026-11').softwareOneTime).toBe(50_000n)
+  })
+
+  it('팀 막대의 두 칸 — 월 결제 몫이 팀 몫을 넘으면 팀 몫까지, 두 칸의 합은 늘 팀 몫', () => {
+    expect(teamPayParts(100_000n, 30_000n)).toEqual({ monthlyKrw: '30000', annualKrw: '70000' })
+    expect(teamPayParts(100_000n, 120_000n)).toEqual({ monthlyKrw: '100000', annualKrw: '0' })
+    expect(teamPayParts(0n, 0n)).toEqual({ monthlyKrw: '0', annualKrw: '0' })
+  })
+})
+
 describe('그달 금액 — 이어 붙이기 · 지난 갱신 · 해지(U7-5 (가))', () => {
   // 1,000,000원 · 12개월 → 83,333 × 11 + 마지막 달 83,337(나머지)
   const annual = (p: Partial<ContractFacts> = {}) =>
@@ -329,11 +372,11 @@ describe('그달 금액 — 이어 붙이기 · 지난 갱신 · 해지(U7-5 (�
   })
 })
 
-describe('좌석으로 나누기 — 사람 몫 + 미사용 + 공통 계약 = 월 환산(U7-2 (가))', () => {
+describe('시트로 나누기 — 사람 몫 + 미사용 + 공통 계약 = 월 환산(U7-2 (가))', () => {
   const people = (planId: string, n: number, from = 0): SeatFacts[] =>
     Array.from({ length: n }, (_, i) => ({ planId, personId: `p${from + i}`, shared: false }))
 
-  it('상한 10석 · 8석 사용 — 1석 100,000원, 미사용 2석 200,000원', () => {
+  it('상한 10시트 · 8시트 사용 — 1시트 100,000원, 미사용 2시트 200,000원', () => {
     const a = allocateSoftware([{ id: 'x', seatTotal: 10 }], people('x', 8), [{ planId: null, amount: 1_000_000n }])
     expect(a.byPerson.get('p0')).toBe(100_000n)
     expect(a.unused).toBe(200_000n)
@@ -341,7 +384,7 @@ describe('좌석으로 나누기 — 사람 몫 + 미사용 + 공통 계약 = �
     expect(a.common).toBe(0n)
     expect(balanced(a)).toBe(a.total)
   })
-  it('좌석을 넘겨 쓰면(33석에 34) 사용 좌석으로 나눠 미사용이 음수가 되지 않는다', () => {
+  it('시트를 넘겨 쓰면(33석에 34) 사용 시트로 나눠 미사용이 음수가 되지 않는다', () => {
     const a = allocateSoftware([{ id: 'x', seatTotal: 33 }], people('x', 34), [{ planId: null, amount: 330_000n }])
     expect(a.unused).toBe(0n)
     expect(a.unusedSeats).toBe(0)
@@ -350,14 +393,14 @@ describe('좌석으로 나누기 — 사람 몫 + 미사용 + 공통 계약 = �
     expect(a.common).toBe(330_000n - 9_705n * 34n)
     expect(balanced(a)).toBe(a.total)
   })
-  it('상한 없는 플랜만 있으면 사람에게 나누지 않고 공통 계약 — 좌석 소비를 켠 계정이 있어도 넘치지 않는다', () => {
+  it('상한 없는 플랜만 있으면 사람에게 나누지 않고 공통 계약 — 시트 소비를 켠 계정이 있어도 넘치지 않는다', () => {
     const a = allocateSoftware([{ id: 'u', seatTotal: null }], people('u', 5), [{ planId: null, amount: 960_000n }])
     expect(a.usageBased).toBe(true)
     expect(a.byPerson.size).toBe(0)
     expect(a.common).toBe(960_000n)
     expect(balanced(a)).toBe(a.total)
   })
-  it('전체 계약은 플랜 계약이 없는 상한 있는 플랜에만, 좌석 비율로 나눈다', () => {
+  it('전체 계약은 플랜 계약이 없는 상한 있는 플랜에만, 시트 비율로 나눈다', () => {
     const plans: PlanFacts[] = [{ id: 'biz', seatTotal: 10 }, { id: 'ent', seatTotal: 5 }, { id: 'free', seatTotal: null }]
     const seats = [...people('biz', 10), ...people('ent', 5, 10), ...people('free', 3, 20)]
     const shares: SoftwareShare[] = [{ planId: 'ent', amount: 500_000n }, { planId: null, amount: 1_000_000n }]
@@ -408,32 +451,32 @@ describe('좌석으로 나누기 — 사람 몫 + 미사용 + 공통 계약 = �
 })
 
 describe('여러 소프트웨어 · 외화 계약 — 카드 전체의 합도 원 단위까지 맞는다', () => {
-  // AWS 사용량 기준(USD) · Slack 플랜 계약 · 섞인 계약
+  // Skyvault 사용량 기준(USD) · Talkbase 플랜 계약 · 섞인 계약
   const usd = contract({
-    id: 'aws', cycle: 'MONTHLY', currency: 'USD', amountMinor: 69_300n,
-    amountKrw: BigInt(toKrw('693.00', '1385.000000')), startDay: '2026-11-01', endDay: '2027-10-31', targets: [sw('aws')],
+    id: 'skyvault', cycle: 'MONTHLY', currency: 'USD', amountMinor: 69_300n,
+    amountKrw: BigInt(toKrw('693.00', '1385.000000')), startDay: '2026-11-01', endDay: '2027-10-31', targets: [sw('skyvault')],
   })
-  const slack = contract({ id: 'sl', amountKrw: 5_940_000n, startDay: '2026-04-01', endDay: '2027-03-31', targets: [sw('slack', 'pro')] })
-  const mixed = contract({ id: 'mx', cycle: 'MONTHLY', amountKrw: 100_000n, startDay: '2026-11-01', endDay: '2026-11-30', targets: [sw('slack'), sw('aws'), hw('a1')] })
-  const plans: Record<string, PlanFacts[]> = { aws: [{ id: 'aws-u', seatTotal: null }], slack: [{ id: 'pro', seatTotal: 33 }] }
+  const talkbase = contract({ id: 'sl', amountKrw: 5_940_000n, startDay: '2026-04-01', endDay: '2027-03-31', targets: [sw('talkbase', 'pro')] })
+  const mixed = contract({ id: 'mx', cycle: 'MONTHLY', amountKrw: 100_000n, startDay: '2026-11-01', endDay: '2026-11-30', targets: [sw('talkbase'), sw('skyvault'), hw('a1')] })
+  const plans: Record<string, PlanFacts[]> = { skyvault: [{ id: 'skyvault-u', seatTotal: null }], talkbase: [{ id: 'pro', seatTotal: 33 }] }
   const seats: Record<string, SeatFacts[]> = {
-    aws: [], slack: Array.from({ length: 31 }, (_, i) => ({ planId: 'pro', personId: `p${i}`, shared: false })),
+    skyvault: [], talkbase: Array.from({ length: 31 }, (_, i) => ({ planId: 'pro', personId: `p${i}`, shared: false })),
   }
 
   it('외화 계약은 계약의 환율로 원화가 되고, 사람 몫 + 미사용 + 공통 계약 = 월 환산', () => {
-    const m = sharesAt([usd, slack, mixed], '2026-11')
+    const m = sharesAt([usd, talkbase, mixed], '2026-11')
     expect(m.software).toBe(959_805n + 495_000n + 33_334n + 33_333n)
     let sum = 0n
     for (const [id, shares] of m.bySoftware) sum += balanced(allocateSoftware(plans[id]!, seats[id]!, shares))
     expect(sum).toBe(m.software)
   })
   it('소프트웨어 줄의 외화 금액은 그달 월 환산의 원래 통화 금액(U7-4 (ㄴ)) — $693.00', () => {
-    const m = sharesAt([usd, slack, mixed], '2026-11')
-    expect(m.foreign.get('aws')).toEqual(new Map([['USD', 69_300n]]))
-    expect(m.foreign.has('slack')).toBe(false)
-    expect(minorToText(m.foreign.get('aws')!.get('USD')!)).toBe('693.00')
+    const m = sharesAt([usd, talkbase, mixed], '2026-11')
+    expect(m.foreign.get('skyvault')).toEqual(new Map([['USD', 69_300n]]))
+    expect(m.foreign.has('talkbase')).toBe(false)
+    expect(minorToText(m.foreign.get('skyvault')!.get('USD')!)).toBe('693.00')
     // 연간 외화 계약은 금액 ÷ 기간 달 수
-    const yearly = contract({ id: 'f', currency: 'USD', amountMinor: 270_000n, amountKrw: 3_739_500n, targets: [sw('figma')] })
+    const yearly = contract({ id: 'f', currency: 'USD', amountMinor: 270_000n, amountKrw: 3_739_500n, targets: [sw('sketchline')] })
     expect(foreignAt(yearly, '2026-05')).toBe(22_500n)
     expect(foreignAt(yearly, '2027-05')).toBe(0n) // 그달 세는 금액이 없으면 적지 않는다
   })
@@ -499,7 +542,7 @@ describe('하드웨어 — 구매가 · 구매가 없음 · 교체 예정(7-3, U
       { id: 'old', eolUntil: '2026-03-31' }, // 이미 지남 — 교체 예정 + 지남
       { id: 'lease', eolUntil: null }, // 임대 — 구매가 없음에 세지 않음
       { id: 'none', eolUntil: null }, // 구매가 없음
-    ]
+    ].map((h) => ({ ...h, opStatus: 'IN_USE' as const, incidentStatus: 'NONE' as const }))
     const prices = purchaseOf(
       [...held.map((h) => ({ id: h.id, purchasePrice: null, purchasedAt: null })), { id: 'old', purchasePrice: 500_000n, purchasedAt: null }],
       [tenLaptops],
@@ -531,6 +574,13 @@ describe('나눠 보기의 작은 규칙', () => {
   it('비율은 소수 첫째 자리, 합계 0 이면 0', () => {
     expect(percentOf(1_180_000n, 4_812_000n)).toBe(24.5)
     expect(percentOf(1n, 0n)).toBe(0)
+  })
+  it('이번 달 구성 비율 — 대시보드 카드와 재무 개요가 같은 계산(내림, 리뷰 R-142)', () => {
+    // 하드웨어 ₩100,000 / 합 ₩15,000,000 = 0.666…% — 반올림이면 0.7, 내림이면 0.6. 두 화면 모두 0.6
+    expect(partPercents('14900000', '100000')).toEqual({ software: 99.3, hardware: 0.6 })
+    expect(partPercents('14900000', '100000').hardware).toBe(percentOf(100_000n, 15_000_000n))
+    expect(partPercents('0', '0')).toEqual({ software: 0, hardware: 0 })
+    expect(partPercents('0', '100000')).toEqual({ software: 0, hardware: 100 })
   })
   it('보조 단위 ↔ 소수 문자열', () => {
     expect(textToMinor('693')).toBe(69_300n)
@@ -569,10 +619,13 @@ describe('필터 버튼 — 갱신 임박 · 계약', () => {
     expect(contractButtons({ archivedAt: '2026-01-01', terminatedAt: null, renewDays: null, renewed: true })).toEqual(['archived'])
   })
 
-  it('필터 · 카드 이름의 날 수는 갱신 임박 상수와 같다 — "90일 안 갱신" · "90일 안 계약 갱신" · "90일 안에 갱신"', async () => {
+  it('필터 · 카드의 날 수는 갱신 임박 상수와 같다 — "90일 안 갱신" · 계약 갱신 카드 "90일 안 n건" · "90일 안에 갱신"', async () => {
     const { RENEW_SOON_DAYS } = await import('./rules')
     expect(ko.filterRenewWithin).toBe(`${RENEW_SOON_DAYS}일 안 갱신`)
-    expect(ko.dash.cardRenew(RENEW_SOON_DAYS)).toBe('90일 안 계약 갱신')
+    // 계약 갱신 카드(13-193 ④) — 제목에 날 수가 없고, 아래 한 줄이 "90일 안 n건 · 지난 갱신 n건"
+    expect(ko.dash.cardRenew).toBe('계약 갱신')
+    expect(ko.dash.cardRenewSoon(RENEW_SOON_DAYS, 2)).toBe('90일 안 2건')
+    expect(ko.dash.cardRenewPast(1)).toBe('지난 갱신 1건')
     expect(ko.cardRenew(RENEW_SOON_DAYS)).toBe('90일 안에 갱신')
   })
 })
@@ -582,30 +635,30 @@ describe('필터 버튼 — 갱신 임박 · 계약', () => {
 describe('이번 달에 셀 비용 — 줄의 합 = 소프트웨어 월 환산(같은 읽기)', () => {
   const named = (c: ContractFacts, name: string) => ({ ...c, name })
   it('걸친 소프트웨어 계약만, 이달 분 큰 순 — 일회성 · 자산만 덮는 계약은 빠지고, 손 보정 ₩0 은 남는다', () => {
-    const big = named(contract({ id: 'big', amountKrw: 4_800_000n, targets: [sw('adobe')] }), 'Adobe')
+    const big = named(contract({ id: 'big', amountKrw: 4_800_000n, targets: [sw('pixelwave')] }), 'Pixelwave')
     const small = named(contract({ id: 'small', amountKrw: 1_036_000n, targets: [sw('1pw')] }), '1Password')
-    const monthly = named(contract({ id: 'm', cycle: 'MONTHLY', amountKrw: 50_000n, startDay: '2026-01-01', endDay: '2026-12-31', targets: [sw('slack')] }), 'Slack')
-    const zeroed = named(contract({ id: 'z', amountKrw: 600_000n, targets: [sw('zoom')], accruals: new Map([['2026-11', 0n]]) }), 'Zoom')
-    const onetime = named(contract({ id: 'o', cycle: 'ONETIME', amountKrw: 900_000n, targets: [sw('adobe')] }), '설치비')
+    const monthly = named(contract({ id: 'm', cycle: 'MONTHLY', amountKrw: 50_000n, startDay: '2026-01-01', endDay: '2026-12-31', targets: [sw('talkbase')] }), 'Talkbase')
+    const zeroed = named(contract({ id: 'z', amountKrw: 600_000n, targets: [sw('meetly')], accruals: new Map([['2026-11', 0n]]) }), 'Meetly')
+    const onetime = named(contract({ id: 'o', cycle: 'ONETIME', amountKrw: 900_000n, targets: [sw('pixelwave')] }), '설치비')
     const leased = named(contract({ id: 'l', amountKrw: 2_400_000n, targets: [hw('a1')] }), '복합기 임대')
-    const later = named(contract({ id: 'later', amountKrw: 1_200_000n, startDay: '2027-01-01', endDay: '2027-12-31', targets: [sw('notion')] }), 'Notion')
+    const later = named(contract({ id: 'later', amountKrw: 1_200_000n, startDay: '2027-01-01', endDay: '2027-12-31', targets: [sw('notewell')] }), 'Notewell')
     const all = [big, small, monthly, zeroed, onetime, leased, later]
     const rows = monthShareRows(all, '2026-11')
     expect(rows.map((r) => r.contractId)).toEqual(['big', 'small', 'm', 'z'])
     expect(rows.map((r) => r.share)).toEqual([400_000n, 86_333n, 50_000n, 0n])
-    // 월간 계약은 금액이 한 달 치라 개월 수가 없다(화면 "월간")
+    // 월간 계약은 금액이 한 달 치라 개월 수가 없다(화면 "월 결제" — 13-217)
     expect(rows.find((r) => r.contractId === 'm')!.months).toBeNull()
     expect(rows.find((r) => r.contractId === 'big')!.months).toBe(12)
     expect(rows.reduce((s, r) => s + r.share, 0n)).toBe(sharesAt(all, '2026-11').software)
   })
 
   it('소프트웨어 · 자산을 함께 덮는 계약은 소프트웨어 몫만 — 합은 그래도 월 환산과 같다', () => {
-    const mixed = named(contract({ id: 'mix', amountKrw: 1_200_000n, targets: [sw('adobe'), hw('a1')] }), '묶음')
+    const mixed = named(contract({ id: 'mix', amountKrw: 1_200_000n, targets: [sw('pixelwave'), hw('a1')] }), '묶음')
     const rows = monthShareRows([mixed], '2026-06')
     expect(rows).toHaveLength(1)
     expect(rows[0]!.share).toBe(sharesAt([mixed], '2026-06').software)
     expect(rows[0]!.share).toBeLessThan(100_000n)
-    expect(rows[0]!.softwareIds).toEqual(['adobe'])
+    expect(rows[0]!.softwareIds).toEqual(['pixelwave'])
   })
 })
 
@@ -649,7 +702,7 @@ describe('계약 개월 수 — 자동값은 시작일부터 종료일 다음 �
   })
 })
 
-describe('계약 개월 수로 월 환산 — Adobe ₩10,868,000 · 2026/12/01 ~ 2027/12/01', () => {
+describe('계약 개월 수로 월 환산 — Pixelwave ₩10,868,000 · 2026/12/01 ~ 2027/12/01', () => {
   const months = accrualMonths('2026-12-01', autoContractMonths('2026-12-01', '2027-12-01'))
 
   it('행은 시작 달부터 12개 — 2027/12 가 붙지 않는다', () => {
@@ -671,7 +724,7 @@ describe('계약 개월 수로 월 환산 — Adobe ₩10,868,000 · 2026/12/01 
 
   it('기본 월액 · 외화 원래 금액도 계약 개월 수로 나누고, 자동 갱신은 마지막 월 환산 다음 달부터 이어 붙는다', () => {
     const c = contract({
-      id: 'adobe', amountKrw: 10_868_000n, amountMinor: 10_868_000n, startDay: '2026-12-01', endDay: '2027-12-01',
+      id: 'pixelwave', amountKrw: 10_868_000n, amountMinor: 10_868_000n, startDay: '2026-12-01', endDay: '2027-12-01',
       autoRenew: true, targets: [sw('s1')],
     })
     expect(c.months).toBe(12)
@@ -963,7 +1016,7 @@ describe('leaveAccountCosts — 퇴사 정리 상자 해제할 계정의 줄 금
   const seat = new Map<string, bigint | null>([['pro', 12000n], ['team', 30000n], ['free', 0n], ['usd-no-fx', null]])
   const row = (id: string, planId: string | null, seatCounted = true) => ({ id, planId, seatCounted })
 
-  it('줄마다 그 플랜의 1석 월 단가, 합계는 금액이 붙은 줄의 합', () => {
+  it('줄마다 그 플랜의 1시트 월 단가, 합계는 금액이 붙은 줄의 합', () => {
     const got = leaveAccountCosts([row('a', 'pro'), row('b', 'team'), row('c', 'pro')], seat)
     expect(got.rows.map((r) => r.monthlyKrw)).toEqual(['12000', '30000', '12000'])
     expect(got.totalKrw).toBe('54000')
@@ -975,7 +1028,7 @@ describe('leaveAccountCosts — 퇴사 정리 상자 해제할 계정의 줄 금
     expect(got.totalKrw).toBe('12000')
   })
 
-  it('비활성 줄 · 좌석을 쓰지 않는 줄(셈에 들지 않음)은 금액 없이 줄만, 합계에서 뺀다(03-decisions 13-196)', () => {
+  it('비활성 줄 · 시트를 쓰지 않는 줄(셈에 들지 않음)은 금액 없이 줄만, 합계에서 뺀다(03-decisions 13-196)', () => {
     const got = leaveAccountCosts([row('active', 'pro'), row('suspended', 'team', false), row('no-seat', 'pro', false)], seat)
     expect(got.rows.map((r) => [r.id, r.monthlyKrw])).toEqual([['active', '12000'], ['suspended', null], ['no-seat', null]])
     expect(got.totalKrw).toBe('12000')
@@ -984,12 +1037,53 @@ describe('leaveAccountCosts — 퇴사 정리 상자 해제할 계정의 줄 금
 
   it('금액이 붙은 줄이 하나도 없으면 합계도 없다 — "매월 ₩0" 을 보이지 않는다', () => {
     expect(leaveAccountCosts([row('a', 'free'), row('b', null)], seat).totalKrw).toBeNull()
-    expect(leaveAccountCosts([], seat)).toEqual({ rows: [], totalKrw: null })
+    expect(leaveAccountCosts([], seat)).toEqual({ rows: [], totalKrw: null, reduceKrw: null, keepKrw: null })
   })
 })
 
-describe('미사용 좌석의 결제 주기(13-182 · 13-184, 리뷰 R-97)', () => {
-  it('idleSeats — 상한까지 남은 좌석, 상한 없음 · 넘겨 씀은 0', () => {
+describe('leaveAccountCosts — 합계 두 줄(03-flows 3 "퇴사 정리 합계 나누기", 03-decisions 13-216, 리뷰 R-118)', () => {
+  const seat = new Map<string, bigint | null>([['open', 12000n], ['capped', 30000n], ['over', 9000n], ['free', 0n]])
+  const row = (id: string, planId: string | null, seatCounted = true) => ({ id, planId, seatCounted })
+  const seats = new Map([
+    ['open', { seatCap: null, seatsUsed: 7 }],
+    ['capped', { seatCap: 10, seatsUsed: 6 }],
+    // 상한 5 에 6 을 씀 — 1석 넘침
+    ['over', { seatCap: 5, seatsUsed: 6 }],
+    ['free', { seatCap: 3, seatsUsed: 1 }],
+  ])
+
+  it('상한 없음 → 해제하면 줄어드는 비용', () => {
+    expect(leaveAccountCosts([row('a', 'open')], seat, seats)).toMatchObject({ reduceKrw: '12000', keepKrw: null, totalKrw: '12000' })
+  })
+
+  it('상한 안 → 해제해도 나가는 비용', () => {
+    expect(leaveAccountCosts([row('a', 'capped')], seat, seats)).toMatchObject({ reduceKrw: null, keepKrw: '30000', totalKrw: '30000' })
+  })
+
+  it('상한을 1시트 넘김 + 같은 플랜 퇴사자 계정 둘 → 하나(앞 줄)는 줄어드는 비용, 하나는 나가는 비용', () => {
+    expect(leaveAccountCosts([row('a', 'over'), row('b', 'over')], seat, seats)).toMatchObject({ reduceKrw: '9000', keepKrw: '9000', totalKrw: '18000' })
+  })
+
+  it('두 줄의 합 = 지금 합계(원 단위까지) — 섞인 경우 · 금액 없는 줄은 어느 줄에도 들지 않는다', () => {
+    const got = leaveAccountCosts(
+      [row('a', 'open'), row('b', 'capped'), row('c', 'over'), row('d', 'over'), row('e', 'free'), row('f', null), row('g', 'capped', false)],
+      seat, seats,
+    )
+    expect(got).toMatchObject({ reduceKrw: '21000', keepKrw: '39000', totalKrw: '60000' })
+    expect(BigInt(got.reduceKrw!) + BigInt(got.keepKrw!)).toBe(BigInt(got.totalKrw!))
+  })
+
+  it('시트를 모르는 플랜(지도에 없음)은 상한 없음과 같이 줄어드는 비용 — 지금 동작과 같은 쪽', () => {
+    expect(leaveAccountCosts([row('a', 'open')], seat)).toMatchObject({ reduceKrw: '12000', keepKrw: null })
+  })
+
+  it('금액이 붙은 줄이 없으면 두 줄 다 없다', () => {
+    expect(leaveAccountCosts([row('a', 'free'), row('b', null)], seat, seats)).toMatchObject({ reduceKrw: null, keepKrw: null, totalKrw: null })
+  })
+})
+
+describe('미사용 시트의 결제 주기(13-182 · 13-184, 리뷰 R-97)', () => {
+  it('idleSeats — 상한까지 남은 시트, 상한 없음 · 넘겨 씀은 0', () => {
     expect(idleSeats(10, 7)).toBe(3)
     expect(idleSeats(10, 10)).toBe(0)
     expect(idleSeats(10, 12)).toBe(0)
@@ -997,7 +1091,7 @@ describe('미사용 좌석의 결제 주기(13-182 · 13-184, 리뷰 R-97)', () 
     expect(idleSeats(3, -1)).toBe(3)
   })
 
-  it('idleSeats 는 allocateSoftware 의 미사용 좌석과 같은 수다(대시보드와 같은 함수)', () => {
+  it('idleSeats 는 allocateSoftware 의 미사용 시트와 같은 수다(대시보드와 같은 함수)', () => {
     const plans: PlanFacts[] = [{ id: 'a', seatTotal: 10 }, { id: 'b', seatTotal: 2 }, { id: 'c', seatTotal: null }]
     const seats: SeatFacts[] = [
       ...Array.from({ length: 7 }, (_, i) => ({ planId: 'a', personId: `p${i}`, shared: false })),
@@ -1036,15 +1130,16 @@ describe('미사용 좌석의 결제 주기(13-182 · 13-184, 리뷰 R-97)', () 
     expect(idleSeatCover('p', [t({ planId: null, cycle: 'ONETIME', live: false })])).toBeNull()
   })
 
-  it('idleSeatKrw — 월은 1석 × 빈 좌석, 연은 × 12, 환율 없음은 null', () => {
+  it('idleSeatKrw — 월은 1시트 × 빈 시트, 연은 × 12, 환율 없음은 null', () => {
     expect(idleSeatKrw(15_000n, 3, 'MONTHLY')).toBe(45_000n)
     expect(idleSeatKrw(15_000n, 3, 'ANNUAL')).toBe(540_000n)
     expect(idleSeatKrw(null, 3, 'MONTHLY')).toBeNull()
   })
 
-  it('화면 말 — 월 · 연이 글로도 다르다', () => {
-    expect(ko.idleMonthly(3, '₩45,000')).toBe('빈 좌석 3 · 축소 가능 · 매월 ₩45,000')
-    expect(ko.idleAnnual(3, '2027/03/31', '₩540,000')).toBe('빈 좌석 3 · 다음 갱신 시 축소 권고(2027/03/31) · 연 ₩540,000')
+  it('화면 말 — 월 · 연이 글로도 다르고, 남는 시트 수는 좌석 칸에만 있어 이 줄에는 없다(13-222 ⑤)', () => {
+    expect(ko.idleMonthly('₩45,000')).toBe('축소 가능 · 매월 ₩45,000')
+    expect(ko.idleAnnual('2027/03/31', '₩540,000')).toBe('다음 갱신 시 축소 권고(2027/03/31) · 연 ₩540,000')
+    expect(ko.planSeatsNote(3, '₩25,000')).toBe('3시트 × ₩25,000')
   })
 })
 
@@ -1073,13 +1168,13 @@ describe('재무 개요 — 전체 월 비용 추이의 증감률(리뷰 R-98)',
 // ── 하드웨어 감가상각 · 교체 예상가(리뷰 R-99) ──
 
 describe('hardwareBook — 03-flows 13 "하드웨어 감가상각" 1 ~ 3', () => {
-  const asset = (id: string, o: Partial<{ classId: string | null; eolUntil: string | null; noReplace: boolean; disposedOn: string | null; lostOn: string | null }> = {}) => ({
-    id, classId: 'nb', eolUntil: null, noReplace: false, disposedOn: null, lostOn: null, ...o,
+  const asset = (id: string, o: Partial<{ classId: string | null; eolUntil: string | null; noReplace: boolean; opStatus: OpStatus; disposedOn: string | null; lostOn: string | null }> = {}) => ({
+    id, classId: 'nb', eolUntil: null, noReplace: false, opStatus: 'IN_USE' as OpStatus, disposedOn: null, lostOn: null, ...o,
   })
   const manual = (amount: bigint, day: string | null): HwPurchase => ({ source: 'MANUAL', amount, day })
   const life = (id: string | null) => (id === 'nb' ? 4 : null)
 
-  it('취득가 · 취득일 · 내용연수가 다 있어야 셈 재료가 생긴다 — 하나라도 없으면 셈에서 빠짐(임대 대상은 세지 않음)', () => {
+  it('취득가 · 취득일 · 내용연수가 다 있어야 셈 재료가 생긴다 — 하나라도 없으면 계산 제외(임대 대상은 세지 않음)', () => {
     const prices = new Map<string, HwPurchase>([['a', manual(4_800_000n, '2026-01-05')], ['b', manual(1_000n, null)], ['d', manual(1_000n, '2026-01-05')]])
     const book = hwBook([asset('a'), asset('b'), asset('c'), asset('d', { classId: 'etc' }), asset('e')], prices, new Set(['e']), life)
     expect(book.find((b) => b.id === 'a')!.dep).toEqual({ cost: 4_800_000n, acquiredOn: '2026-01-05', months: 48, endedOn: null })
@@ -1090,7 +1185,7 @@ describe('hardwareBook — 03-flows 13 "하드웨어 감가상각" 1 ~ 3', () =>
     expect(excluded.get('all')).toBe(3)
   })
 
-  it('셈에서 빠짐 펼침 줄 — 센 함수가 같이 만들고(줄 수 = 숫자), 줄마다 빠진 것(13-199 ②)', () => {
+  it('계산 제외 펼침 줄 — 센 함수가 같이 만들고(줄 수 = 숫자), 줄마다 빠진 것(13-199 ②)', () => {
     const prices = new Map<string, HwPurchase>([['a', manual(4_800_000n, '2026-01-05')], ['b', manual(1_000n, null)], ['d', manual(1_000n, '2026-01-05')]])
     const assets = [
       asset('a'), asset('b'), asset('c'), asset('d', { classId: 'etc' }), asset('e'),
@@ -1134,7 +1229,7 @@ describe('hardwareBook — 03-flows 13 "하드웨어 감가상각" 1 ~ 3', () =>
     expect(hwLoss(book, '2027')).toEqual({ krw: 1_800_000n, count: 1 })
     expect(hwLoss(book, '2026')).toEqual({ krw: 0n, count: 0 })
     expect(hwTotals(book, '2027-01', () => 'all').groups.get('all')!.count).toBe(1)
-    // 처분한 자산은 셈에서 빠짐에도 넣지 않는다
+    // 처분한 자산은 계산 제외에도 넣지 않는다
     expect(hwTotals(hwBook([asset('x', { disposedOn: '2027-01-20' })], new Map(), new Set(), life), '2027-01', () => 'all').excluded.size).toBe(0)
   })
 
@@ -1147,8 +1242,8 @@ describe('hardwareBook — 03-flows 13 "하드웨어 감가상각" 1 ~ 3', () =>
 
 describe('replacementEstimate — 교체 예상가(올해 · 내년, 13-188)', () => {
   const manual = (amount: bigint, day: string | null): HwPurchase => ({ source: 'MANUAL', amount, day })
-  const a = (id: string, eolUntil: string | null, o: Partial<{ classId: string; noReplace: boolean; disposedOn: string | null }> = {}) => ({
-    id, classId: 'nb', eolUntil, noReplace: false, disposedOn: null, lostOn: null, ...o,
+  const a = (id: string, eolUntil: string | null, o: Partial<{ classId: string; noReplace: boolean; opStatus: OpStatus; disposedOn: string | null; lostOn: string | null }> = {}) => ({
+    id, classId: 'nb', eolUntil, noReplace: false, opStatus: 'IN_USE' as OpStatus, disposedOn: null, lostOn: null, ...o,
   })
 
   it('올해는 이미 지난 것도 넣고 내년은 다음 해 한 해 · 교체 안 함 · 처분한 자산은 뺀다', () => {
@@ -1177,14 +1272,47 @@ describe('replacementEstimate — 교체 예상가(올해 · 내년, 13-188)', (
   it('비교 탭 하드웨어 카드의 교체 예상가도 교체 안 함을 뺀다', () => {
     const prices = new Map<string, HwPurchase>([['a', manual(1_000n, '2020-01-01')], ['b', manual(2_000n, '2020-01-01')]])
     const s = hwSummary(
-      [{ id: 'a', eolUntil: '2027-01-01' }, { id: 'b', eolUntil: '2027-01-01', noReplace: true }], prices, new Set(), ['2026-12', '2027-01'],
+      [
+        { id: 'a', eolUntil: '2027-01-01', opStatus: 'IN_USE', incidentStatus: 'NONE' },
+        { id: 'b', eolUntil: '2027-01-01', noReplace: true, opStatus: 'IN_USE', incidentStatus: 'NONE' },
+      ], prices, new Set(), ['2026-12', '2027-01'],
     )
     expect([s.replacementCount, s.replacementPrice]).toEqual([1, 1_000n])
+  })
+
+  // 교체 예상가는 사용 중 · 수리 중 자산만(03-decisions 13-210, 리뷰 R-116)
+  it('교체 예상가 · 교체 예정은 사용 중 · 수리 중만 센다 — 재고 · 초기화 필요 · 분실은 빼고, 감가상각 · 잔존가는 상태와 관계없다', () => {
+    const states: [string, OpStatus, IncidentStatus, string | null][] = [
+      ['use', 'IN_USE', 'NONE', null], ['repair', 'REPAIR', 'NONE', null], ['stock', 'IN_STOCK', 'NONE', null],
+      ['wipe', 'WIPE_REQUIRED', 'NONE', null], ['lost', 'IN_USE', 'LOST', '2026-03-10'],
+    ]
+    const prices = new Map<string, HwPurchase>(states.map(([id], i) => [id, manual(BigInt((i + 1) * 1_000), '2022-01-01')]))
+    const book = hwBook(
+      states.map(([id, opStatus, , lostOn]) => a(id, '2026-06-30', { opStatus, lostOn })), prices, new Set(), () => 4,
+    )
+    const r = hwRepl(book, '2026', () => 'all').get('all')!
+    expect(r.thisYear).toEqual({ krw: 1_000n + 2_000n, count: 2, averaged: 0 })
+    // 감가상각 · 잔존가는 지금 가진 자산 넷(분실 확정만 빠짐) 그대로
+    expect(hwTotals(book, '2026-12', () => 'all').groups.get('all')!.count).toBe(4)
+    // 대시보드 교체 예정도 같은 판정
+    const s = hwSummary(
+      states.map(([id, opStatus, incidentStatus]) => ({ id, eolUntil: '2026-06-30', opStatus, incidentStatus })), prices, new Set(), ['2026-12', '2027-01'],
+    )
+    expect([s.heldCount, s.replacementCount, s.replacementPrice, s.replacementOverdue]).toEqual([5, 2, 3_000n, 2])
+  })
+
+  it('수리 중이 아닌 상태의 평균가 자산도 교체 예상가에 넣지 않는다 — 평균가 재료는 지금 가진 자산 그대로', () => {
+    const prices = new Map<string, HwPurchase>([['p1', manual(1_000n, '2022-01-01')], ['p2', manual(3_000n, '2022-01-01')]])
+    const book = hwBook([
+      a('p1', null, { opStatus: 'IN_STOCK' }), a('p2', null), a('np', '2026-10-01'), a('np2', '2026-10-01', { opStatus: 'IN_STOCK' }),
+    ], prices, new Set(), () => 4)
+    expect(hwRepl(book, '2026', () => 'all').get('all')!.thisYear).toEqual({ krw: 2_000n, count: 1, averaged: 1 })
   })
 })
 
 // ── 재무 상세 — 갱신 예정 · 미사용 좌석 · 팀별 1인당 (03-flows 13 "재무 개요와 상세", 리뷰 R-100) ─────────
-import { labelTiers as r100Tiers, labelWidth as r100Width, LABEL_GAP as R100_GAP } from './rules'
+import { labelTiers as r100Tiers, labelWidth as r100Width, LABEL_GAP as R100_GAP, stackLabelYs } from './rules'
+import { idleMonthKind, recordStart } from './rules'
 import { byIdleNow as r100ByIdleNow, idleStreak as r100Streak, needsCleanup as r100Cleanup, periodsBetween as r100Periods, pickOne as r100Pick, recordedMonths as r100Recorded, renewalMonths as r100Months } from './rules'
 
 describe('재무 상세 거르기 · 달 — 리뷰 R-100', () => {
@@ -1214,7 +1342,7 @@ describe('갱신 예정의 달마다 누계 — 리뷰 R-100', () => {
   })
 })
 
-describe('미사용 좌석 — 이어진 달 · 기록 시작 — 리뷰 R-100', () => {
+describe('미사용 시트 — 이어진 달 · 기록 시작 — 리뷰 R-100', () => {
   const idle = (map: Record<string, number>) => (p: string) => (p in map ? map[p]! : null)
 
   it('이번 달까지 끊기지 않은 달 수 — 끊긴 달(0)에서 다시 1', () => {
@@ -1237,7 +1365,7 @@ describe('미사용 좌석 — 이어진 달 · 기록 시작 — 리뷰 R-100',
   })
 })
 
-describe('미사용 좌석 그래프 아래 목록 — 03-decisions 13-207', () => {
+describe('미사용 시트 그래프 아래 목록 — 03-decisions 13-207', () => {
   it('이어진 달 2 는 정리 권고가 아니고 3 부터 정리 권고', () => {
     expect(r100Cleanup(0)).toBe(false)
     expect(r100Cleanup(2)).toBe(false)
@@ -1322,5 +1450,77 @@ describe('팀별 1인당 — 리뷰 R-100', () => {
       expect(per * BigInt(n) <= sum).toBe(true)
       expect((per + 1n) * BigInt(n) > sum).toBe(true)
     }
+  })
+})
+
+describe('팀별 표 정렬 · 앞 여섯 · 꺼낸 팀(03-decisions 13-204, 리뷰 R-114)', () => {
+  const t = (label: string, people: number, amount: bigint) => ({ label, people, amount, perHead: perHead(amount, people) })
+  // 금액 큰 순 A > B > C …, 1인당은 인원이 적은 G 가 가장 크다
+  const rows = [
+    t('A', 10, 700n), t('B', 10, 600n), t('C', 10, 500n), t('D', 10, 400n), t('E', 10, 300n), t('F', 10, 200n),
+    t('G', 1, 100n), t('H', 0, 50n),
+  ]
+  const labels = (xs: { label: string }[]) => xs.map((x) => x.label)
+
+  it('열마다 오름 · 내림 — 금액 · 인원 · 1인당 · 이름', () => {
+    expect(labels(sortTeams(rows, 'amount', 'descending'))).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'])
+    expect(labels(sortTeams(rows, 'amount', 'ascending'))).toEqual(['H', 'G', 'F', 'E', 'D', 'C', 'B', 'A'])
+    // 인원이 같으면 금액 큰 순
+    expect(labels(sortTeams(rows, 'people', 'ascending'))).toEqual(['H', 'G', 'A', 'B', 'C', 'D', 'E', 'F'])
+    expect(labels(sortTeams(rows, 'people', 'descending'))).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'])
+    // 1인당이 없는 팀(인원 0)은 방향과 관계없이 끝
+    expect(labels(sortTeams(rows, 'perHead', 'descending'))).toEqual(['G', 'A', 'B', 'C', 'D', 'E', 'F', 'H'])
+    expect(labels(sortTeams(rows, 'perHead', 'ascending'))).toEqual(['F', 'E', 'D', 'C', 'B', 'A', 'G', 'H'])
+    expect(labels(sortTeams([t('팀10', 1, 1n), t('팀2', 1, 1n), t('가팀', 1, 1n)], 'label', 'ascending'))).toEqual(['가팀', '팀2', '팀10'])
+    expect(labels(sortTeams([t('팀10', 1, 1n), t('팀2', 1, 1n), t('가팀', 1, 1n)], 'label', 'descending'))).toEqual(['팀10', '팀2', '가팀'])
+  })
+
+  it('앞 여섯은 정렬한 순서로 고르고, 고른 팀이 그 밖이면 그 팀만 꺼낸다 — 합은 그대로', () => {
+    const byAmount = sortTeams(rows, 'amount', 'descending')
+    const plain = teamTableRows(byAmount, 6, () => false)
+    expect([labels(plain.top), plain.picked, labels(plain.rest)]).toEqual([['A', 'B', 'C', 'D', 'E', 'F'], null, ['G', 'H']])
+    // 금액 순으로는 G 가 "그 외" — 고르면 꺼내고 "그 외" 에서 뺀다
+    const out = teamTableRows(byAmount, 6, (r) => r.label === 'G')
+    expect([labels(out.top), out.picked?.label, labels(out.rest)]).toEqual([['A', 'B', 'C', 'D', 'E', 'F'], 'G', ['H']])
+    const total = (xs: { amount: bigint }[]) => xs.reduce((s, r) => s + r.amount, 0n)
+    expect(total(out.top) + out.picked!.amount + total(out.rest)).toBe(total(rows))
+    // 1인당 순이면 G 가 앞 여섯 안 — 꺼낼 것이 없다
+    const per = teamTableRows(sortTeams(rows, 'perHead', 'descending'), 6, (r) => r.label === 'G')
+    expect([labels(per.top), per.picked, labels(per.rest)]).toEqual([['G', 'A', 'B', 'C', 'D', 'E'], null, ['F', 'H']])
+    // 여섯 이하면 "그 외" 가 없다
+    expect(teamTableRows(rows.slice(0, 5), 6, () => false).rest).toEqual([])
+  })
+})
+
+describe('점 위 글의 세로 자리 — 위 줄 글은 겹치는 아래 줄 글보다 한 줄 위(리뷰 R-143)', () => {
+  it('제 자리의 기준 점이 달라 같은 높이가 되면 한 줄(16) 위로 올린다', () => {
+    // 첫 점 글(0, 위 줄 2)과 둘째 점 글(1, 위 줄 1)이 가로로 겹치고, 제 자리는 각각 160 · 162 — 그대로 두면 겹친다
+    const spans = [{ from: 34, to: 147 }, { from: 63, to: 177 }, { from: 150, to: 260 }]
+    const ys = stackLabelYs([160, 162, 178], spans, [2, 1, 0], 16)
+    expect(ys[2]).toBe(178)
+    expect(ys[1]).toBe(162)
+    expect(ys[0]).toBe(146) // 162 − 16
+  })
+  it('가로로 겹치지 않거나 이미 충분히 위면 제 자리 그대로, 글이 없으면 null', () => {
+    expect(stackLabelYs([100, null, 120], [{ from: 0, to: 50 }, null, { from: 200, to: 250 }], [1, -1, 0], 16)).toEqual([100, null, 120])
+    expect(stackLabelYs([90, 120], [{ from: 0, to: 100 }, { from: 50, to: 150 }], [1, 0], 16)).toEqual([90, 120])
+  })
+})
+
+describe('미사용 시트 월간 비용 막대의 기록 전 달(03-decisions 13-233 ①, 리뷰 R-147)', () => {
+  const twelve = r100Periods('2026-01', '2026-12')
+  it('기록 시작 달은 "기록 시작 후 n개월분" 과 같은 기준 — 없거나 이번 달보다 뒤면 이번 달', () => {
+    expect(recordStart('2026-09', twelve)).toBe('2026-09')
+    expect(recordStart(null, twelve)).toBe('2026-12')
+    expect(recordStart('2027-02', twelve)).toBe('2026-12')
+    expect(recordStart('2025-03', twelve)).toBe('2025-03')
+    // 기록 없음 칸 수 + 머리 n개월 = 칸 수
+    expect(twelve.filter((m) => idleMonthKind(m, recordStart('2026-09', twelve), '0') === 'none')).toHaveLength(12 - r100Recorded('2026-09', twelve)!)
+  })
+  it('기록 시작 전 달은 기록 없음, 시작 달부터 0 이면 ₩0, 그 밖은 금액', () => {
+    expect(idleMonthKind('2026-08', '2026-09', '0')).toBe('none')
+    expect(idleMonthKind('2026-08', '2026-09', '12000')).toBe('none')
+    expect(idleMonthKind('2026-09', '2026-09', '0')).toBe('zero')
+    expect(idleMonthKind('2026-10', '2026-09', '36000')).toBe('amount')
   })
 })

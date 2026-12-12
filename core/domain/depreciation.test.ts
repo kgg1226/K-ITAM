@@ -60,7 +60,7 @@ describe('내용연수 — 3', () => {
     expect(lifeMonths('2026-03-10', '2029-03-31', null)).toBe(36)
   })
 
-  it('연수가 어디에도 없거나 만료일이 취득일보다 앞이면 null — 셈에서 빠짐', () => {
+  it('연수가 어디에도 없거나 만료일이 취득일보다 앞이면 null — 계산 제외', () => {
     expect(lifeMonths('2026-03-10', null, null)).toBeNull()
     expect(lifeMonths('2026-03-10', '2026-03-01', 4)).toBeNull()
     expect(lifeMonths('2026-03-10', '2026-03-31', 4)).toBeNull()

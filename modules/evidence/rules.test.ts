@@ -114,16 +114,16 @@ describe('자산 변동 이력 — 바뀐 칸', () => {
 describe('계약·비용', () => {
   it('금액은 숫자 칸, 상태는 해지·보관·진행', () => {
     const base = {
-      id: 'k', version: 0, name: 'Figma', vendor: 'Figma Inc.', cycle: 'ANNUAL' as const, amount: '1200000.00', currency: 'KRW',
+      id: 'k', version: 0, name: 'Sketchline', vendor: 'Sketchline Inc.', cycle: 'ANNUAL' as const, amount: '1200000.00', currency: 'KRW',
       fxAuto: false, fxRate: null, fxSource: null, startDate: '2026-01-01', endDate: '2026-12-31', months: 12, renewDate: null, autoRenew: false,
-      terminatedAt: null, archivedAt: null, targets: [{ kind: 'SOFTWARE' as const, targetId: 's', name: 'Figma', planId: null, planName: null, label: 'Figma' }], paymentCount: 0, renewDays: null, previousId: null, renewed: false,
+      terminatedAt: null, archivedAt: null, targets: [{ kind: 'SOFTWARE' as const, targetId: 's', name: 'Sketchline', planId: null, planName: null, label: 'Sketchline' }], paymentCount: 0, renewDays: null, previousId: null, renewed: false,
     }
     const f = costsFile([
       { kind: "CONTRACT" as const, contract: base, accrualKrw: '100000', accrualNote: null, paidKrw: '0' },
       { kind: "CONTRACT" as const, contract: { ...base, name: '끝난 계약', terminatedAt: '2026-06-30' }, accrualKrw: '0', accrualNote: '해지', paidKrw: '-5000' },
     ], look)
     const rows = csv(f.text)
-    expect(rows[1]).toEqual(['Figma', 'Figma Inc.', 'Figma', '연간', '2026-01-01', '2026-12-31', '1200000', 'KRW', '', '100000', '', '0', '진행'])
+    expect(rows[1]).toEqual(['Sketchline', 'Sketchline Inc.', 'Sketchline', '연간', '2026-01-01', '2026-12-31', '1200000', 'KRW', '', '100000', '', '0', '진행'])
     expect(rows[2]!.at(-2)).toBe('-5000') // 음수 금액에 ' 가 붙지 않는다
     expect(rows[2]!.at(-1)).toBe('해지')
   })
@@ -153,7 +153,7 @@ describe('즉시 내보내기 — 기간 칸(03-flows 15 "기간 · 파일 형�
     expect(defaultPeriod(new Date('2026-11-30T23:30:00Z'))).toEqual({ from: '2026-12-01', to: '2026-12-01' })
     expect(defaultPeriod(new Date('2026-11-29T03:00:00Z'))).toEqual({ from: '2026-11-01', to: '2026-11-29' })
   })
-  it('끝일이 시작일보다 앞서면 reversed, 빈 칸 · 없는 날은 missing, 같은 날은 된다', () => {
+  it('종료일이 시작일보다 앞서면 reversed, 빈 칸 · 없는 날은 missing, 같은 날은 된다', () => {
     expect(periodProblem({ from: '2026-11-10', to: '2026-11-09' })).toBe('reversed')
     expect(periodProblem({ from: '2026-11-10', to: '2026-11-10' })).toBeNull()
     expect(periodProblem({ from: '2026-11-01', to: '2026-11-29' })).toBeNull()
@@ -256,16 +256,16 @@ describe('즉시 내보내기 — 소프트웨어 · 원장 사용자 · 비용(
     expect(quickPeriod('thisMonth', mar)).toEqual(defaultPeriod(mar))
   })
 
-  it('소프트웨어 — 플랜 없는 줄은 좌석 · 이용자가 빈 칸, 상한 없으면 "n / 무제한", 갱신일 칸은 볼 때만', () => {
+  it('소프트웨어 — 플랜 없는 줄은 시트 · 이용자가 빈 칸, 상한 없으면 "n / 무제한", 갱신일 칸은 볼 때만', () => {
     const rows = [
-      { software: 'Slack', type: 'SaaS', plan: 'Pro', used: 2, cap: 5, users: 2, renewOn: '2026-12-31', manager: '김*원' },
-      { software: 'Slack', type: 'SaaS', plan: 'Viewer', used: 0, cap: null, users: 3, renewOn: null, manager: '김*원' },
+      { software: 'Talkbase', type: 'SaaS', plan: 'Pro', used: 2, cap: 5, users: 2, renewOn: '2026-12-31', manager: '김*원' },
+      { software: 'Talkbase', type: 'SaaS', plan: 'Viewer', used: 0, cap: null, users: 3, renewOn: null, manager: '김*원' },
       { software: '위키', type: '내부 시스템', plan: null, used: null, cap: null, users: null, renewOn: null, manager: null },
     ]
     expect(csv(instantSoftwareFile(rows, true, '무제한').text)).toEqual([
-      ['소프트웨어', '종류', '플랜', '좌석', '이용자', '갱신일', '관리 책임자'],
-      ['Slack', 'SaaS', 'Pro', '2 / 5', '2', '2026-12-31', '김*원'],
-      ['Slack', 'SaaS', 'Viewer', '0 / 무제한', '3', '', '김*원'],
+      ['소프트웨어', '종류', '플랜', '시트', '이용자', '갱신일', '관리 책임자'],
+      ['Talkbase', 'SaaS', 'Pro', '2 / 5', '2', '2026-12-31', '김*원'],
+      ['Talkbase', 'SaaS', 'Viewer', '0 / 무제한', '3', '', '김*원'],
       ['위키', '내부 시스템', '', '', '', '', ''],
     ])
     expect(csv(instantSoftwareFile(rows, false, '무제한').text)[0]).not.toContain('갱신일')
@@ -283,26 +283,26 @@ describe('즉시 내보내기 — 소프트웨어 · 원장 사용자 · 비용(
 
   it('비용 — 금액은 숫자 칸, 일회성은 월 환산 · 기간 합이 빈 칸 · 수식처럼 보이는 계약 이름은 따옴표 앞에 \' · 비고 칸(13-124)', () => {
     const f = instantCostsFile([
-      { kind: 'CONTRACT', contractId: 'c1', name: '=HYPERLINK("x")', targets: 'Notion', startDay: '2026-12-01', endDay: '2027-11-30', amountKrw: '3360000', months: 12, monthlyKrw: '280000', periodKrw: '280000', oneTime: false, note: null },
-      { kind: 'CONTRACT', contractId: 'c2', name: '설치비', targets: 'Notion', startDay: '2026-12-01', endDay: '2026-12-01', amountKrw: '900000', months: 1, monthlyKrw: null, periodKrw: null, oneTime: true, note: null },
+      { kind: 'CONTRACT', contractId: 'c1', name: '=HYPERLINK("x")', targets: 'Notewell', startDay: '2026-12-01', endDay: '2027-11-30', amountKrw: '3360000', months: 12, monthlyKrw: '280000', periodKrw: '280000', oneTime: false, note: null },
+      { kind: 'CONTRACT', contractId: 'c2', name: '설치비', targets: 'Notewell', startDay: '2026-12-01', endDay: '2026-12-01', amountKrw: '900000', months: 1, monthlyKrw: null, periodKrw: null, oneTime: true, note: null },
     ], { yes: '예', no: '아니오' })
     expect(f.text).toContain(`"'=HYPERLINK(""x"")"`)
     // 비고 칸이 하나 늘었다(13-124 — 플랜 단가 줄 · "단가로 셈"). 앞 여덟 칸은 그대로다
-    expect(csv(f.text)[0]).toEqual(['계약', '대상', '계약 기간', '금액', '계약 개월 수', '월 환산', '기간 합', '일회성', '비고'])
+    expect(csv(f.text)[0]).toEqual(['계약', '대상', '계약 기간', '금액', '계약 개월 수', '월간 비용', '기간 합', '일회성', '비고'])
     expect(csv(f.text).slice(1)).toEqual([
-      ["'=HYPERLINK(\"x\")", 'Notion', '2026-12-01 ~ 2027-11-30', '3360000', '12', '280000', '280000', '아니오', ''],
-      ['설치비', 'Notion', '2026-12-01 ~ 2026-12-01', '900000', '1', '', '', '예', ''],
+      ["'=HYPERLINK(\"x\")", 'Notewell', '2026-12-01 ~ 2027-11-30', '3360000', '12', '280000', '280000', '아니오', ''],
+      ['설치비', 'Notewell', '2026-12-01 ~ 2026-12-01', '900000', '1', '', '', '예', ''],
     ])
   })
 
   it('비용 — 플랜 단가 줄은 계약 "단가 기준" · 계약 기간 · 금액 · 개월 수가 빈 칸, 덮인 계약은 월 환산 · 기간 합이 빈 칸과 "단가로 셈"(13-124)', () => {
     const f = instantCostsFile([
-      { kind: 'PLAN', contractId: null, name: '단가 기준', targets: 'Figma · Professional', startDay: null, endDay: null, amountKrw: null, months: null, monthlyKrw: '300000', periodKrw: '300000', oneTime: false, note: '좌석 10석 × 월 ₩30,000' },
-      { kind: 'CONTRACT', contractId: 'c3', name: 'Figma 연간', targets: 'Figma', startDay: '2026-12-01', endDay: '2027-11-30', amountKrw: '3000000', months: 12, monthlyKrw: null, periodKrw: null, oneTime: false, note: '단가로 셈' },
+      { kind: 'PLAN', contractId: null, name: '단가 기준', targets: 'Sketchline · Professional', startDay: null, endDay: null, amountKrw: null, months: null, monthlyKrw: '300000', periodKrw: '300000', oneTime: false, note: '시트 10시트 × ₩30,000' },
+      { kind: 'CONTRACT', contractId: 'c3', name: 'Sketchline 연간', targets: 'Sketchline', startDay: '2026-12-01', endDay: '2027-11-30', amountKrw: '3000000', months: 12, monthlyKrw: null, periodKrw: null, oneTime: false, note: '단가로 셈' },
     ], { yes: '예', no: '아니오' })
     expect(csv(f.text).slice(1)).toEqual([
-      ['단가 기준', 'Figma · Professional', '', '', '', '300000', '300000', '아니오', '좌석 10석 × 월 ₩30,000'],
-      ['Figma 연간', 'Figma', '2026-12-01 ~ 2027-11-30', '3000000', '12', '', '', '아니오', '단가로 셈'],
+      ['단가 기준', 'Sketchline · Professional', '', '', '', '300000', '300000', '아니오', '시트 10시트 × ₩30,000'],
+      ['Sketchline 연간', 'Sketchline', '2026-12-01 ~ 2027-11-30', '3000000', '12', '', '', '아니오', '단가로 셈'],
     ])
   })
 })

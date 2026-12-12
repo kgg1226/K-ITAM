@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { PanelProps } from '@/core/slots'
-import { dayClass, daysLeftText } from '@/core/domain/day'
+import { daysRemainText, daysRemainTone } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { listDueSoon } from '../service'
 import { ko } from '../locales/ko'
@@ -11,6 +11,9 @@ import { canManageCost } from '@/core/domain/auth/policy'
  * 대시보드 — 곧 만료(screens.md "대시보드", 단계 U-7b). 30일 안에 끝나는 보증 · 계약, 가까운 순 5건. 계약 줄은 `cost`
  * 조회 권한이 있을 때만 있다. 줄을 누르면 자산 상세 · 계약으로 간다. 계약 줄에는 비용 수정 권한이면 **"갱신"**(03-decisions 13-166, 리뷰 R-72) —
  * 앞 계약 값을 채운 등록 화면으로. 이 창의 계약은 갱신 목록(`cost` reads)에서 오므로 일회성 · 해지는 이미 빠졌다.
+ *
+ * 칸 넷(03-decisions 13-193 ③, screens "표기 다듬기") — **종류 꼬리표**("계약 갱신" · "무상 수리") · 대상 · 날짜 · 남은 날.
+ * 남은 날은 "n일 남음" / "n일 지남" 한 꼴(0 은 "오늘") — 지남은 위험색, 7일 안은 경고색. 색만으로 뜻을 전하지 않는다 — 글이 말한다.
  */
 export default async function SoonExpiry({ ctx, locale }: PanelProps) {
   const rows = await listDueSoon(ctx)
@@ -23,18 +26,21 @@ export default async function SoonExpiry({ ctx, locale }: PanelProps) {
       ) : (
         <table className="soon-card__table">
           <thead>
-            <tr><th scope="col">{ko.soonCols.target}</th><th scope="col">{ko.soonCols.on}</th><th scope="col">{ko.soonCols.days}</th></tr>
+            <tr>
+              <th scope="col">{ko.soonCols.kind}</th><th scope="col">{ko.soonCols.target}</th>
+              <th scope="col">{ko.soonCols.on}</th><th scope="col">{ko.soonCols.days}</th>
+            </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={`${r.kind}-${r.id}`}>
-                {/* 이름만 말줄임하고 꼬리표는 그 밖 — 좁으면 꼬리표가 다음 줄로(리뷰 R-63 라). 이름의 전체 글은 title */}
+                <td><span className={`tag soon-card__kind${r.kind === 'CONTRACT' ? ' tag--info' : ' tag--quiet'}`}>{ko.soonKind[r.kind]}</span></td>
+                {/* 이름만 말줄임하고 갱신 링크는 그 밖 — 좁으면 다음 줄로(리뷰 R-63 라). 이름의 전체 글은 title */}
                 <td>
                   <div className="soon-card__what">
                     <Link id={`due-${r.kind}-${r.id}-name`} className="soon-card__name" href={r.kind === 'CONTRACT' ? contractHref(locale, r.id) : assetHref(locale, r.id)} title={r.label}>
                       {r.label}
                     </Link>
-                    <span className="soon-card__kind">· {ko.soonKind[r.kind]}</span>
                     {/* 이름에 계약 이름을 잇는다 — 줄마다 같은 글자 "갱신" 이 주소만 다르다 */}
                     {r.kind === 'CONTRACT' && canRenew && (
                       <Link
@@ -46,8 +52,8 @@ export default async function SoonExpiry({ ctx, locale }: PanelProps) {
                     )}
                   </div>
                 </td>
-                <td className="soon-card__mono">{showDate(r.on)}</td>
-                <td className={`soon-card__mono dday ${dayClass(r.days)}`}>{daysLeftText(r.kind === 'CONTRACT' ? ko.dayEvent.renew : ko.dayEvent.expire, r.days)}</td>
+                <td className="tnum">{showDate(r.on)}</td>
+                <td className={`tnum soon-card__days${daysRemainTone(r.days) ? ` is-${daysRemainTone(r.days)}` : ''}`}>{daysRemainText(r.days)}</td>
               </tr>
             ))}
           </tbody>

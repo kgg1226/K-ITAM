@@ -12,7 +12,7 @@ export const CONTRACT_TERM_MONTHS: readonly number[] = PRICE_BASIS_MONTHS
 /** 지난 계약이 없을 때 새 계약의 기간 — 연간(05-questions §30) */
 export const CONTRACT_TERM_DEFAULT = 12
 
-/** 기간의 세 갈래 — 월간 · 연간 · 기타(분기 · 반기 · 2년 ~ 10년). "직접" 은 기간이 없는 것(`null`)이다 */
+/** 기간의 세 갈래 — 1개월 · 1년 · 기타(분기 · 반기 · 2년 ~ 10년). "직접" 은 기간이 없는 것(`null`)이다 */
 export type ContractTermKind = 'MONTH' | 'YEAR' | 'OTHER'
 
 export function contractTermKind(months: number): ContractTermKind {

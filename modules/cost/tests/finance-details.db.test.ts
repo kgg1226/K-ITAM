@@ -144,10 +144,40 @@ describe('미사용 좌석 상세 — 누계 = 달별 (셀 − 사용) × 월 �
     // 상단 누계(13-208) = 표 합계 줄 누계 — 둘 다 같은 totalKrw 이고, 표 줄 누계의 합과 같다(위)
     // 기록은 3달 전부터 — 12개월 가운데 4개월분
     expect(d.recorded).toBe(4)
+    // 막대의 기록 전 달(13-233 ①, 리뷰 R-147) — 머리 "4개월분" 과 같은 기준: 앞 8달은 기록 없음, 기록 달부터는 금액이 0 이어도 기록 있음
+    expect(d.trend!.map((p) => p.recorded)).toEqual([...Array(8).fill(false), true, true, true, true])
+    expect(d.trend!.filter((p) => !p.recorded).every((p) => p.krw === '0')).toBe(true)
     // 3개월 — 기간이 기록 안이라 표시 없음, 그 기간 누계만
     const three = await getIdleSeatsFinance(admin, { months: 3 })
     expect(three.recorded).toBeNull()
+    expect(three.trend!.every((p) => p.recorded)).toBe(true)
     expect(three.totalKrw).toBe(String(50_000 + 20_000 + 60_000 + 2 * 20_000))
+  })
+})
+
+describe('미사용 좌석 월간 비용 — 쌓인 막대의 두 칸(13-211, 리뷰 R-117)', () => {
+  it('플랜을 덮는 계약의 주기로 가른다 — 연간은 연 결제 월분, 계약 없음은 월 결제, 일회성뿐이면 연 결제 월분 · 달마다 두 칸 합 = 그달 금액', async () => {
+    const make = async (name: string, cap: number, price: string, used: number) => {
+      const s = (await createSoftware(admin, { name, vendor: null, type: 'SAAS', note: null })).id
+      const p = (await createPlan(admin, { softwareId: s, name: '기본', seatTotal: cap, unitPrice: price, unitPriceMonths: 1, currency: 'KRW' })).id
+      for (let i = 0; i < used; i++) {
+        const who = (await prisma.person.create({ data: { name: `${name} ${i}`, email: `pay-${encodeURIComponent(name)}-${i}@example.com` } })).id
+        await assignAccount(admin, {
+          softwareId: s, planId: p, personId: who, isAdmin: false, consumesSeat: true, isShared: false, sharedAccountResponsibleId: null, loginId: null,
+        })
+      }
+      return s
+    }
+    const yearly = await make('연 결제 도구', 4, '10000', 1) // 빈 3석 × 10,000
+    await make('월 결제 도구', 2, '20000', 1) // 빈 1석 × 20,000, 덮는 계약 없음
+    const once = await make('한 번 산 도구', 3, '5000', 1) // 빈 2석 × 5,000, 일회성뿐
+    await createContract(admin, { ...base, cycle: 'ANNUAL', name: '연 결제 계약', amount: '480000', startDate: day(-30), endDate: day(300), softwareIds: [yearly] })
+    await createContract(admin, { ...base, cycle: 'ONETIME', name: '한 번 산 계약', amount: '90000', startDate: day(-30), endDate: day(300), softwareIds: [once] })
+
+    const d = await getIdleSeatsFinance(admin, { months: 3 })
+    for (const p of d.trend!) expect(BigInt(p.monthly) + BigInt(p.annual), p.period).toBe(BigInt(p.krw))
+    const now = d.trend!.at(-1)!
+    expect([now.monthly, now.annual, now.krw]).toEqual(['20000', String(30_000 + 10_000), '60000'])
   })
 })
 
@@ -179,8 +209,10 @@ describe('팀별 1인당 상세 — 사람 몫 합 ÷ 지금 재직 인원', () 
     const card = await getSoftwareCard(admin)
     const teamTab = card.tabs.find((t) => t.key === 'team')!
     for (const r of d.rows) {
-      const line = teamTab.lines.find((l) => l.label === r.name)
+      // 비교 탭 팀별 표(13-204)의 인원 · 1인당 · 금액이 이 화면의 이번 달 줄과 같다 — 같은 셈
+      const line = teamTab.teams!.find((l) => l.orgId === r.orgId)
       expect(r.totalKrw, r.name).toBe(line?.amountKrw ?? '0')
+      if (line) expect([line.people, line.perHeadKrw], r.name).toEqual([r.people, r.perHead!.at(-1)])
       const per = BigInt(r.perHead!.at(-1)!)
       expect(per * BigInt(r.people) <= BigInt(r.totalKrw!)).toBe(true)
       expect((per + 1n) * BigInt(r.people) > BigInt(r.totalKrw!)).toBe(true)
@@ -192,6 +224,8 @@ describe('팀별 1인당 상세 — 사람 몫 합 ÷ 지금 재직 인원', () 
     expect(devRow.perHead![0]).toBe('0')
     expect(devRow.perHead![1]).toBe(devRow.perHead![2])
     expect(devRow.pct).toBe(0)
+    // 이번 달 팀 막대의 두 칸(13-211) — 월간 계약뿐이라 모두 월 결제, 두 칸 합 = 팀 몫
+    for (const r of d.rows) expect([r.monthlyKrw, r.annualKrw], r.name).toEqual([r.totalKrw, '0'])
 
     const one = await getTeamCostFinance(admin, { team: ops.id, months: 6 })
     expect(one.team).toBe(ops.id)
@@ -199,5 +233,30 @@ describe('팀별 1인당 상세 — 사람 몫 합 ÷ 지금 재직 인원', () 
     expect(one.periods).toHaveLength(6)
     // 모르는 팀이면 전체
     expect((await getTeamCostFinance(admin, { team: 'nope', months: 3 })).team).toBeNull()
+  })
+})
+
+describe('팀별 1인당 — 이번 달 팀 막대의 두 칸(13-211, 리뷰 R-117)', () => {
+  it('월간 계약 몫은 월 결제, 연간 계약 몫은 연 결제 월분 — 팀마다 두 칸 합 = 팀 몫', async () => {
+    const dev = await prisma.org.create({ data: { name: '개발팀' } })
+    const ops = await prisma.org.create({ data: { name: '운영팀' } })
+    const sw = (await createSoftware(admin, { name: '코드 저장소', vendor: null, type: 'SAAS', note: null })).id
+    const p = (await createPlan(admin, { softwareId: sw, name: '기본', seatTotal: 3, unitPrice: null, currency: null })).id
+    const orgs = [dev.id, dev.id, ops.id]
+    for (const [i, orgId] of orgs.entries()) {
+      const who = await prisma.person.create({ data: { name: `두 칸 ${i}`, email: `pay-team-${i}@example.com`, orgId } })
+      await assignAccount(admin, {
+        softwareId: sw, planId: p, personId: who.id, isAdmin: false, consumesSeat: true, isShared: false, sharedAccountResponsibleId: null, loginId: null,
+      })
+    }
+    await createContract(admin, { ...base, cycle: 'MONTHLY', name: '저장소 월간', amount: '30000', startDate: `${addMonths(THIS, -1)}-01`, endDate: '2099-12-31', softwareIds: [sw] })
+    await createContract(admin, { ...base, cycle: 'ANNUAL', name: '저장소 연간', amount: '1200000', startDate: `${addMonths(THIS, -1)}-01`, endDate: `${addMonths(THIS, 10)}-28`, softwareIds: [sw] })
+
+    const d = await getTeamCostFinance(admin, { team: null, months: 3 })
+    for (const r of d.rows) expect(BigInt(r.monthlyKrw!) + BigInt(r.annualKrw!), r.name).toBe(BigInt(r.totalKrw!))
+    const devRow = d.rows.find((r) => r.orgId === dev.id)!
+    const opsRow = d.rows.find((r) => r.orgId === ops.id)!
+    expect([devRow.monthlyKrw, opsRow.monthlyKrw]).toEqual(['20000', '10000'])
+    expect(BigInt(devRow.annualKrw!) > 0n && BigInt(opsRow.annualKrw!) > 0n).toBe(true)
   })
 })

@@ -35,7 +35,7 @@ async function hire(name: string, jobRoleId: string | null) {
 
 describe('플랜의 순서 — 순서 값 → 먼저 만든 것 → id(03-decisions 13-176 ②, 리뷰 R-90 가)', () => {
   it('플랜이 둘인 소프트웨어에 이름이 가나다로 앞서는 플랜을 더해도 "첫 플랜" 은 처음 만든 플랜 그대로 — 목록 · 부여 · 직무 기본', async () => {
-    const sw = await createSoftware(admin, { name: 'R-90 Figma', vendor: null, type: 'SAAS', note: null })
+    const sw = await createSoftware(admin, { name: 'R-90 Sketchline', vendor: null, type: 'SAAS', note: null })
     // 처음 만든 플랜이 이름으로는 뒤다 — 예전 정렬(순서 값 → 이름)이면 처음부터 Organization 이 첫 플랜이었다
     const professional = await addPlan(sw.id, 'Professional')
     const organization = await addPlan(sw.id, 'Organization')
@@ -71,7 +71,7 @@ describe('플랜의 순서 — 순서 값 → 먼저 만든 것 → id(03-decisi
   })
 
   it('순서 값을 준 플랜은 만든 차례보다 앞선다 — 순서 값이 먼저다', async () => {
-    const sw = await createSoftware(admin, { name: 'R-90 Notion', vendor: null, type: 'SAAS', note: null })
+    const sw = await createSoftware(admin, { name: 'R-90 Notewell', vendor: null, type: 'SAAS', note: null })
     await addPlan(sw.id, 'Plus')
     await tick()
     await createPlan(admin, { softwareId: sw.id, name: 'Business', seatTotal: 10, unitPrice: null, currency: null, order: 0 })
@@ -85,7 +85,7 @@ describe('플랜의 순서 — 순서 값 → 먼저 만든 것 → id(03-decisi
 
 describe('소프트웨어 삭제가 막히는 까닭 — 걸린 것을 다 센 뒤 한 문장(03-decisions 13-176 ⑦, 리뷰 R-90 다)', () => {
   it('계정 셋 · 플랜 하나인 소프트웨어는 둘 다 적힌 한 문장으로 막히고, 아무것도 지워지지 않는다', async () => {
-    const sw = await createSoftware(admin, { name: 'R-90 Slack', vendor: null, type: 'SAAS', note: null })
+    const sw = await createSoftware(admin, { name: 'R-90 Talkbase', vendor: null, type: 'SAAS', note: null })
     const plan = await addPlan(sw.id, 'Pro')
     for (const name of ['R90 가', 'R90 나', 'R90 다']) {
       const p = await hire(name, null)

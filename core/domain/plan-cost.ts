@@ -1,7 +1,7 @@
 // 플랜 단가로 세는 비용(03-flows 13 "플랜 단가로 세는 비용", 03-decisions 13-74 · 13-121 ~ 13-126, 리뷰 R-38). 순수 함수만 — 외부 라이브러리를 쓰지 않는다.
 //
 // 단가가 있는 플랜의 한 달 비용 = 월 단가(13-66, `plan-price.ts`) × 셀 좌석. 셀 좌석은 상한이 있으면 `max(상한, 사용)`, 없으면 사용(13-74 —
-// 좌석 초과면 실제 수). 대시보드 · 소프트웨어 목록 · 소프트웨어 상세 · 비용 화면 · 내보내기 · 좌석 초과 경고 상자가 모두 이 파일을 쓴다.
+// 좌석 초과면 실제 수). 대시보드 · 소프트웨어 목록 · 소프트웨어 상세 · 비용 화면 · 내보내기가 모두 이 파일을 쓴다.
 // 원화로 바꾸는 것은 여기서 하지 않는다 — 환율은 cost 가 그 달 1일 기준으로 찾아 계약과 같은 함수로 바꾼다(13-125).
 
 import { monthlyUnitPrice } from './plan-price'
@@ -55,10 +55,3 @@ export function fromMinor(minor: bigint): string {
   return rest === 0n ? whole.toString() : `${whole}.${rest.toString().padStart(2, '0')}`
 }
 
-/**
- * 좌석을 더 쓰게 될 때의 한 달 비용 — 좌석 초과 경고 상자의 "그래도 할당하면 비용도 n석(월 x)으로 셉니다"(13-88).
- * 단가 없는 플랜은 `null` — 비용이 계약이라 그 문장이 사실이 아니다.
- */
-export function planCostAfter(b: PlanCostBasis, adding: number): PlanMonthlyCost | null {
-  return planMonthlyCost({ ...b, seatsUsed: b.seatsUsed + Math.max(0, adding) })
-}

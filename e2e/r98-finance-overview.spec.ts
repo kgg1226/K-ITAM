@@ -14,7 +14,7 @@ async function post<T>(page: Page, url: string, data: unknown): Promise<T | null
   return text ? (JSON.parse(text) as T) : null
 }
 
-test('재무 개요 — 추이 12개월 · 갱신 예정 · 미사용 좌석 결제 주기 나눔, 390px 에서 줄이 카드로 쌓이고 문서 폭 = 화면 폭 (R-98)', async ({ page }) => {
+test('재무 개요 — 추이 12개월 · 갱신 예정 · 미사용 시트 결제 주기 나눔, 390px 에서 줄이 카드로 쌓이고 문서 폭 = 화면 폭 (R-98)', async ({ page }) => {
   const tag = uniqueTag(7)
   const sw = (await post<{ id: string }>(page, '/api/account/software', { name: `E2E 재무 ${tag}`, vendor: null, type: 'SAAS', note: null }))!
   // 월 결제(계약 없음) 단가 플랜 — 상한 4 · 1명 → 빈 3석
@@ -39,8 +39,12 @@ test('재무 개요 — 추이 12개월 · 갱신 예정 · 미사용 좌석 결
   await page.setViewportSize({ width: 1280, height: 1000 })
   await page.goto('/ko')
   const fin = page.getByRole('region', { name: '재무 개요' })
-  await expect(fin.locator('.fin__months li')).toHaveCount(12)
-  await expect(fin.locator('.fin__months li').first()).toContainText('기준')
+  // 쌓인 막대 12달(13-211) — 칸마다 이름과 금액을 글로(월 결제 · 연 결제 월분 · 하드웨어 감가상각), 첫 달은 "기준"
+  const cols = fin.locator('.fin-stack__col')
+  await expect(cols).toHaveCount(12)
+  await expect(cols.first()).toContainText('기준')
+  await expect(cols.last().locator('.fin-stack__parts dt')).toHaveText(['월 결제', '연 결제 월분', '하드웨어 감가상각'])
+  await expect(cols.last().locator('.fin-stack__parts dd').first()).toHaveText(/^₩[\d,]+$/)
   await expect(fin.locator('.fin__head')).toContainText('전월 대비')
   // 머리 줄의 비교는 전월 대비 하나뿐(03-decisions 13-200, 리뷰 R-113)
   expect(((await fin.locator('.fin__head').innerText()).match(/대비/g) ?? []).length).toBe(1)
@@ -52,15 +56,15 @@ test('재무 개요 — 추이 12개월 · 갱신 예정 · 미사용 좌석 결
   const legend = renewRow.getByRole('list', { name: '소프트웨어 라이선스 갱신 예정 금액' }).getByRole('listitem')
   await expect(legend).toHaveCount(await segs.count())
   for (const text of await legend.allInnerTexts()) expect(text).toMatch(/\S[\s\S]*\s₩[\d,]+$/)
-  const idleRow = fin.locator('tbody tr').filter({ hasText: '소프트웨어 미사용 좌석 비용' })
+  const idleRow = fin.locator('tbody tr').filter({ hasText: '소프트웨어 미사용 시트 비용' })
   // 사용 · 미사용 두 칸은 글이 잘리지 않는다(리뷰 143)
   for (const seg of await idleRow.locator('.fin__seg').all()) {
     expect(await seg.evaluate((el) => el.scrollWidth <= el.clientWidth), await seg.innerText()).toBe(true)
   }
   await expect(idleRow.locator('.fin__itemsub')).toHaveText(/^누계 · 플랜 \d+개$/)
   // 결제 주기 나눔(13-182) — 계약 없는 단가 플랜은 월 결제 줄에 "이름 n석 · 매월 ₩x"
-  await expect(idleRow.locator('.fin__cut--monthly')).toHaveText('축소 가능(월 결제)')
-  await expect(idleRow).toContainText(`E2E 재무 ${tag} · 팀 3석 · 매월 ₩45,000`)
+  await expect(idleRow.locator('.fin__cut--monthly')).toHaveText('축소 권고(월 결제)')
+  await expect(idleRow).toContainText(`E2E 재무 ${tag} · 팀 3시트 · 매월 ₩45,000`)
   // 줄 이름이 상세로 가는 링크다 — 하드웨어(R-99) · 갱신 예정 · 미사용 좌석(R-100). 아직 없는 줄(내년 예상)은 그리지 않는다
   await expect(fin.getByRole('link')).toHaveCount(3)
   await expect(fin.locator('tbody tr')).toHaveCount(3)
