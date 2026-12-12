@@ -144,9 +144,13 @@ describe('미사용 좌석 상세 — 누계 = 달별 (셀 − 사용) × 월 �
     // 상단 누계(13-208) = 표 합계 줄 누계 — 둘 다 같은 totalKrw 이고, 표 줄 누계의 합과 같다(위)
     // 기록은 3달 전부터 — 12개월 가운데 4개월분
     expect(d.recorded).toBe(4)
+    // 막대의 기록 전 달(13-233 ①, 리뷰 R-147) — 머리 "4개월분" 과 같은 기준: 앞 8달은 기록 없음, 기록 달부터는 금액이 0 이어도 기록 있음
+    expect(d.trend!.map((p) => p.recorded)).toEqual([...Array(8).fill(false), true, true, true, true])
+    expect(d.trend!.filter((p) => !p.recorded).every((p) => p.krw === '0')).toBe(true)
     // 3개월 — 기간이 기록 안이라 표시 없음, 그 기간 누계만
     const three = await getIdleSeatsFinance(admin, { months: 3 })
     expect(three.recorded).toBeNull()
+    expect(three.trend!.every((p) => p.recorded)).toBe(true)
     expect(three.totalKrw).toBe(String(50_000 + 20_000 + 60_000 + 2 * 20_000))
   })
 })

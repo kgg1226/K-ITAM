@@ -23,12 +23,18 @@ export type StackPart = {
  * 좁은 폭에서는 이 칸 안에서만 가로로 민다(Modern Web Guidance responsive-table — 초점을 받는 `role="region"`). 칸 하나의 최소 폭은 4.5rem 이라
  * 사이드바를 편 1280px(차트 폭 942px)에서 12칸이 넘치지 않고, 그보다 좁으면 처음 보일 때 이번 달 칸에서 시작한다(리뷰 R-141, `StackScrollNow`).
  */
-export function FinStack({ label, periods, parts, below }: {
+export function FinStack({ label, periods, parts, below, missing, missingText }: {
   /** 그림 칸의 이름 */
   label: string
   periods: readonly string[]
   parts: readonly StackPart[]
   below?: (i: number) => ReactNode
+  /**
+   * 기록이 시작되기 전 달(03-decisions 13-233 ①) — 칸 수는 그대로 두고, 그 달은 합계 · 막대 · 금액을 그리지 않고 칸 아래에 `missingText`
+   * ("기록 없음")만 적는다. 기록이 있고 0 인 달은 지금처럼 "₩0"
+   */
+  missing?: (i: number) => boolean
+  missingText?: string
 }) {
   const totals = periods.map((_, i) => parts.reduce((s, p) => s + BigInt(p.values[i] ?? '0'), 0n))
   const max = totals.reduce((m, v) => (v > m ? v : m), 0n)
@@ -43,7 +49,16 @@ export function FinStack({ label, periods, parts, below }: {
       </ul>
       <div className="fin__chart fin-stack" role="region" aria-label={label} tabIndex={0}>
         <ol className="fin-stack__cols" style={{ gridTemplateColumns: `repeat(${periods.length}, minmax(4.5rem, 1fr))` }}>
-          {periods.map((period, i) => (
+          {periods.map((period, i) => missing?.(i) ? (
+            // 기록 없는 달 — 칸 자리만 지키고(달 이름 줄이 옆 칸과 같은 높이), 글은 "YYYY/MM 기록 없음" 으로 읽힌다. 이름은 보이는 글이
+            // 정하고(listitem 에 aria-label 을 달지 않는다 — Modern Web Guidance accessibility), 마우스를 올리면 같은 글을 title 로
+            <li key={period} className="fin-stack__col fin-stack__col--none" title={`${showDate(period)} ${missingText ?? ''}`}>
+              <span className="fin-stack__total" aria-hidden="true">{'\u00a0'}</span>
+              <span className="fin-stack__area" aria-hidden="true" />
+              <span className="fin__month">{showDate(period)}</span>
+              <span className="fin-stack__none">{missingText}</span>
+            </li>
+          ) : (
             <li key={period} className={i === periods.length - 1 ? 'fin-stack__col fin-stack__col--now' : 'fin-stack__col'}>
               <span className="fin-stack__total">{won(totals[i]!.toString())}</span>
               <span className="fin-stack__area" aria-hidden="true">
@@ -58,7 +73,8 @@ export function FinStack({ label, periods, parts, below }: {
               <dl className="fin-stack__parts">
                 {parts.map((p) => (
                   <div key={p.key}>
-                    <dt><span className={`fin__swatch fin-line__tone--${p.tone}`} aria-hidden="true" />{p.label}</dt>
+                    {/* 칸마다 색 견본은 두지 않는다 — 머리 범례가 같은 뜻을 말한다(13-233 ②). 금액은 범례 순서대로 */}
+                    <dt>{p.label}</dt>
                     <dd>{won(p.values[i] ?? '0')}</dd>
                   </div>
                 ))}

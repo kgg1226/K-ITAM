@@ -568,6 +568,8 @@ export const ko = {
       months: '기간',
       monthsOpt: { 12: '최근 12개월', 6: '최근 6개월', 3: '최근 3개월' } as Record<string, string>,
       recorded: (n: number) => `기록 시작 후 ${n}개월분`,
+      // 막대의 기록 시작 전 달(13-233 ①) — 막대 · 금액 없이 이 글만
+      noRecord: '기록 없음',
       barsTitle: '플랜별 시트 사용 현황',
       used: (n: number) => `사용 ${n}시트`,
       idle: (n: number) => `미사용 ${n}시트`,

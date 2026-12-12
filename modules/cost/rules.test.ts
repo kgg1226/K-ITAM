@@ -1312,6 +1312,7 @@ describe('replacementEstimate — 교체 예상가(올해 · 내년, 13-188)', (
 
 // ── 재무 상세 — 갱신 예정 · 미사용 좌석 · 팀별 1인당 (03-flows 13 "재무 개요와 상세", 리뷰 R-100) ─────────
 import { labelTiers as r100Tiers, labelWidth as r100Width, LABEL_GAP as R100_GAP, stackLabelYs } from './rules'
+import { idleMonthKind, recordStart } from './rules'
 import { byIdleNow as r100ByIdleNow, idleStreak as r100Streak, needsCleanup as r100Cleanup, periodsBetween as r100Periods, pickOne as r100Pick, recordedMonths as r100Recorded, renewalMonths as r100Months } from './rules'
 
 describe('재무 상세 거르기 · 달 — 리뷰 R-100', () => {
@@ -1503,5 +1504,23 @@ describe('점 위 글의 세로 자리 — 위 줄 글은 겹치는 아래 줄 �
   it('가로로 겹치지 않거나 이미 충분히 위면 제 자리 그대로, 글이 없으면 null', () => {
     expect(stackLabelYs([100, null, 120], [{ from: 0, to: 50 }, null, { from: 200, to: 250 }], [1, -1, 0], 16)).toEqual([100, null, 120])
     expect(stackLabelYs([90, 120], [{ from: 0, to: 100 }, { from: 50, to: 150 }], [1, 0], 16)).toEqual([90, 120])
+  })
+})
+
+describe('미사용 시트 월간 비용 막대의 기록 전 달(03-decisions 13-233 ①, 리뷰 R-147)', () => {
+  const twelve = r100Periods('2026-01', '2026-12')
+  it('기록 시작 달은 "기록 시작 후 n개월분" 과 같은 기준 — 없거나 이번 달보다 뒤면 이번 달', () => {
+    expect(recordStart('2026-09', twelve)).toBe('2026-09')
+    expect(recordStart(null, twelve)).toBe('2026-12')
+    expect(recordStart('2027-02', twelve)).toBe('2026-12')
+    expect(recordStart('2025-03', twelve)).toBe('2025-03')
+    // 기록 없음 칸 수 + 머리 n개월 = 칸 수
+    expect(twelve.filter((m) => idleMonthKind(m, recordStart('2026-09', twelve), '0') === 'none')).toHaveLength(12 - r100Recorded('2026-09', twelve)!)
+  })
+  it('기록 시작 전 달은 기록 없음, 시작 달부터 0 이면 ₩0, 그 밖은 금액', () => {
+    expect(idleMonthKind('2026-08', '2026-09', '0')).toBe('none')
+    expect(idleMonthKind('2026-08', '2026-09', '12000')).toBe('none')
+    expect(idleMonthKind('2026-09', '2026-09', '0')).toBe('zero')
+    expect(idleMonthKind('2026-10', '2026-09', '36000')).toBe('amount')
   })
 })
