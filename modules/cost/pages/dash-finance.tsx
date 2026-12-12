@@ -66,8 +66,8 @@ function Trend({ t }: { t: NonNullable<FinanceOverviewDto['trend']> }) {
   // 쌓인 막대(13-211) — 아래부터 소프트웨어 월 결제 · 연 결제 월분 · 하드웨어 감가상각. 공개 설정으로 숨긴 몫(null)은 칸이 없다
   const parts: StackPart[] = []
   const col = (pick: (p: TrendPoint) => string | null) => t.points.map((p) => pick(p) ?? '0')
-  if (first.monthly !== null) parts.push({ key: 'monthly', label: f.payMonthly, tone: 1, values: col((p) => p.monthly) })
-  if (first.annual !== null) parts.push({ key: 'annual', label: f.payAnnual, tone: 2, values: col((p) => p.annual) })
+  if (first.monthly !== null) parts.push({ key: 'monthly', label: f.payMonthly, tone: 'paid', values: col((p) => p.monthly) })
+  if (first.annual !== null) parts.push({ key: 'annual', label: f.payAnnual, tone: 'accrued', values: col((p) => p.annual) })
   if (first.hardware !== null) parts.push({ key: 'hardware', label: f.partHardware, tone: 3, values: col((p) => p.hardware) })
   return (
     <div className="fin__trend">

@@ -113,10 +113,11 @@ function Bars({ d }: { d: TeamCostFinanceDto }) {
         {d.rows.map((r) => {
           const per = r.perHead?.[lastI] ?? null
           const total = BigInt(r.totalKrw ?? '0')
-          // 두 칸(13-211) — 월 결제 · 연 결제 월분. 칸 이름과 금액은 이름 아래 글로 적는다(색만으로 가르지 않는다)
+          // 두 칸(13-211) — 월 결제 · 연 결제 월분. 칸 이름과 금액은 이름 아래 글로 적는다(색만으로 가르지 않는다).
+          // 색은 비용 막대 색 --paid · --accrued — 위 팀 선 그래프의 범주색과 섞지 않는다(design-system "차트", 리뷰 R-146)
           const pay = [
-            { key: 'monthly', label: ko.fin.payMonthly, tone: 1, krw: r.monthlyKrw ?? '0' },
-            { key: 'annual', label: ko.fin.payAnnual, tone: 2, krw: r.annualKrw ?? '0' },
+            { key: 'monthly', label: ko.fin.payMonthly, tone: 'paid', krw: r.monthlyKrw ?? '0' },
+            { key: 'annual', label: ko.fin.payAnnual, tone: 'accrued', krw: r.annualKrw ?? '0' },
           ]
           return (
             <li key={r.orgId}>

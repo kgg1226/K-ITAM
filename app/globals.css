@@ -1248,6 +1248,9 @@ main { padding: 28px 32px 48px; min-width: 0; }
 /* 재무 상세의 꺾은선 · 막대 색(리뷰 R-100) — 범주색 여섯, 선 이름은 범례 글(색만으로 가르지 않는다) */
 .fin-line__legend { justify-content: flex-end; margin: 0 0 4px; }
 .fin__swatch.fin-line__tone--1, .fin-line__fill--1 { background: var(--c1); }
+/* 월간 비용 쌓인 막대의 결제 주기(리뷰 R-146, design-system "차트") — 월 결제 · 연 결제 월분은 비용 막대 색. 범주색과 섞지 않는다 */
+.fin__swatch.fin-line__tone--paid, .fin-line__fill--paid { background: var(--paid); }
+.fin__swatch.fin-line__tone--accrued, .fin-line__fill--accrued { background: var(--accrued); }
 .fin-line__tone--1 .fin-line__line, .fin-line__tone--1 .fin-line__dot { stroke: var(--c1); } .fin-line__tone--1 .fin__dot--now { fill: var(--c1); }
 .fin__swatch.fin-line__tone--2, .fin-line__fill--2 { background: var(--c2); }
 .fin-line__tone--2 .fin-line__line, .fin-line__tone--2 .fin-line__dot { stroke: var(--c2); } .fin-line__tone--2 .fin__dot--now { fill: var(--c2); }
