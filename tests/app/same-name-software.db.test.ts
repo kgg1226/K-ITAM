@@ -32,7 +32,7 @@ async function setup() {
   const a = await createPerson(admin, { email: 'a@example.com', name: '김지원', orgId: dev.id, jobRoleId: null, title: '선임' })
   const b = await createPerson(admin, { email: 'b@example.com', name: '김지원', orgId: ops.id, jobRoleId: null, title: null })
   const c = await createPerson(admin, { email: 'c@example.com', name: '박서연', orgId: dev.id, jobRoleId: null, title: '팀장' })
-  const sw = await prisma.software.create({ data: { name: 'Figma', type: 'SAAS' } })
+  const sw = await prisma.software.create({ data: { name: 'Sketchline', type: 'SAAS' } })
   const subA = { orgId: dev.id, orgName: '개발팀', title: '선임' }
   const subB = { orgId: ops.id, orgName: '운영팀', title: null }
   return { dev, ops, a, b, c, sw, subA, subB }
@@ -44,7 +44,7 @@ const personal = (softwareId: string, personId: string, loginId: string) =>
 describe('관리 책임자 — 소프트웨어 현황 · 상세 머리(리뷰 R-57)', () => {
   it('같은 이름인 관리 책임자 · 이관 대기에게만, 이름이 숨김이면 칸째 없다', async () => {
     const { a, b, c, sw, subA, subB } = await setup()
-    const other = await prisma.software.create({ data: { name: 'Slack', type: 'SAAS', managerId: c.id } })
+    const other = await prisma.software.create({ data: { name: 'Talkbase', type: 'SAAS', managerId: c.id } })
     await prisma.software.update({ where: { id: sw.id }, data: { managerId: a.id, managerPendingId: b.id } })
 
     const list = new Map((await listSoftware(admin)).map((s) => [s.id, s]))
@@ -64,8 +64,8 @@ describe('관리 책임자 — 소프트웨어 현황 · 상세 머리(리뷰 R-
 describe('소프트웨어 상세 — 계정 줄 · 좌석 사용자(리뷰 R-57)', () => {
   it('계정 줄 — 같은 이름인 사용자에게만', async () => {
     const { a, c, sw, subA } = await setup()
-    await personal(sw.id, a.id, 'a-figma')
-    await personal(sw.id, c.id, 'c-figma')
+    await personal(sw.id, a.id, 'a-sketchline')
+    await personal(sw.id, c.id, 'c-sketchline')
     const rows = new Map((await listSoftwareAccountPage(admin, sw.id)).rows.map((r) => [r.personId, r]))
     expect(rows.get(a.id)!.personSub).toEqual(subA)
     expect(rows.get(c.id)).not.toHaveProperty('personSub')
@@ -73,8 +73,8 @@ describe('소프트웨어 상세 — 계정 줄 · 좌석 사용자(리뷰 R-57)
 
   it('좌석 사용자 — `software.holder` 를 공개했을 때 같은 이름인 사람에게만, 숨김이면 목록째 없다', async () => {
     const { a, c, sw, subA } = await setup()
-    await personal(sw.id, a.id, 'a-figma')
-    await personal(sw.id, c.id, 'c-figma')
+    await personal(sw.id, a.id, 'a-sketchline')
+    await personal(sw.id, c.id, 'c-sketchline')
     const open = await listSeatHolders(withVisibility(asUser(`${tag}-u`), show('software.holder')), sw.id)
     const rows = new Map(open.map((r) => [r.personId, r]))
     expect(rows.get(a.id)!.personSub).toEqual(subA)
@@ -91,7 +91,7 @@ describe('소프트웨어 상세 — 요청 상자(리뷰 R-57)', () => {
     await prisma.accountRequest.create({ data: { softwareId: sw.id, personId: c.id, kind: 'ASSIGN', requestedBy: `${tag}-pc` } })
     // 퇴사자 김지원(b)의 활성 계정 — 회수 줄
     await prisma.person.update({ where: { id: b.id }, data: { status: 'LEFT' } })
-    await personal(sw.id, b.id, 'b-figma')
+    await personal(sw.id, b.id, 'b-sketchline')
 
     const box = await getRequestBox(admin, sw.id)
     const pending = new Map(box.pending.map((r) => [r.personId, r]))

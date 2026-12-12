@@ -115,7 +115,7 @@ export default async function ExportsPage(props: {
                         {ko.monthlyFiles(r.files.map((f) => fileWord(f.name)))}
                       </span>
                     </td>
-                    <td className="mono">{r.sha256Short} · {fileSize(r.size)}</td>
+                    <td><span className="mono">{r.sha256Short}</span> · <span className="tnum">{fileSize(r.size)}</span></td>
                     <td>
                       {r.canDownload && (
                         // 늘 파일로 저장된다 — 응답이 attachment 다(core/http/download.ts)

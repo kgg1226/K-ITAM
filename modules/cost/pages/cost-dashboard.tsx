@@ -25,8 +25,8 @@ import DashHardware from './dash-hardware'
 
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/
 /**
- * 주기 버튼(03-decisions 13-9, R-36) — 연간 · 월간 · 일회성을 여럿 고른다(`cycle=ANNUAL&cycle=MONTHLY`). 한 계약은 주기가 하나라 OR 로 잠근다.
- * 예전 주소 `onetime=off`(일회성 제외)는 연간 · 월간으로, `onetime=only` 는 일회성으로 읽는다
+ * 주기 버튼(03-decisions 13-9, R-36 · 13-217) — 연 결제 · 월 결제 · 일회성을 여럿 고른다(`cycle=ANNUAL&cycle=MONTHLY`). 한 계약은 주기가 하나라 OR 로 잠근다.
+ * 예전 주소 `onetime=off`(일회성 제외)는 연 결제 · 월 결제로, `onetime=only` 는 일회성으로 읽는다
  */
 type Query = { from?: string; to?: string; cycle?: QueryValue; onetime?: string; tab?: string; card?: string; sort?: string; team?: string }
 const CYCLES: ContractCycle[] = ['ANNUAL', 'MONTHLY', 'ONETIME']
@@ -164,7 +164,7 @@ export default async function CostDashboardPage(props: {
       </SummaryBand>
 
       {/*
-        필터 줄(13-118) — 주기 버튼(13-9) 연간 · 월간 · 일회성과 기간 칸. "전체" 버튼이 없어 아무것도 고르지 않은 것이 전체이고, 고른 버튼을 다시 누르면 풀린다.
+        필터 줄(13-118) — 주기 버튼(13-9 · 13-217) 연 결제 · 월 결제 · 일회성과 기간 칸. "전체" 버튼이 없어 아무것도 고르지 않은 것이 전체이고, 고른 버튼을 다시 누르면 풀린다.
         한 계약은 주기가 하나라 OR 로 잠근다 — 연간 OR 월간 = 예전 "일회성 제외". 기간은 고르면 곧바로(S-1), 달 칸은 2026/11 꼴(9-5), 다 적고 Enter.
         720px 아래에서는 기간을 "거르기 n" 으로 접는다 — 기본 기간이 아니면 펼친 채
       */}

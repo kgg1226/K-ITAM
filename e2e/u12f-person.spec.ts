@@ -86,7 +86,7 @@ test('더 보기 — 휴직 처리 · 재직 복귀, 퇴사 처리(파기 예정
   await expect(h1).toContainText('재직')
 })
 
-test('라이선스 부여 — 선택만: 붙을 플랜과 빈 좌석을 보이고, 플랜 · 관리자 칸이 없으며, 이미 가진 것은 고를 수 없다', async ({ page }) => {
+test('라이선스 부여 — 선택만: 붙을 플랜과 빈 시트를 보이고, 플랜 · 관리자 칸이 없으며, 이미 가진 것은 고를 수 없다', async ({ page }) => {
   const t = tag()
   // 가: 플랜 둘(첫 플랜 "기본" 은 1석이고 이미 다른 사람이 씀 → 빈 좌석 0), 나: 플랜 하나
   // 소프트웨어는 이름으로 다시 쓴다(리뷰 R-104) — 라이선스 부여 고르기는 이름 차례 500개까지라(`listSoftware`) 돌릴 때마다 새로 만들면
@@ -118,26 +118,27 @@ test('라이선스 부여 — 선택만: 붙을 플랜과 빈 좌석을 보이�
   await expect(grant.getByRole('combobox')).toHaveCount(0)
   await expect(grant.getByRole('checkbox', { name: '관리자' })).toHaveCount(0)
   const rowGa = grant.getByRole('listitem').filter({ hasText: gaName })
-  await expect(rowGa).toContainText('기본 외 1 · 빈 좌석 0')
+  await expect(rowGa).toContainText('기본 외 1 · 빈 시트 0')
   await expect(grant.getByRole('listitem').filter({ hasText: naName })).toContainText('팀')
 
   await grant.getByRole('checkbox', { name: gaName }).check()
   await grant.getByRole('checkbox', { name: naName }).check()
-  // 고르는 동안에는 알리지 않는다 — 넘기게 될 때만, 부여를 누른 뒤 보내기 전에 묻는다(03-decisions 13-65, 리뷰 R-48)
-  await expect(grant.getByRole('alert')).toHaveCount(0)
-  await grant.getByRole('button', { name: '2개 부여' }).click()
-  // 빈 좌석이 없어도 막지 않는다(03-flows 10) — 경고 상자가 뜨고 "그래도 할당" 을 눌러야 붙는다
+  // 넘기게 되는 것을 고르면 곧바로 부여 칸에 붉은 숫자 한 줄이 서고 부여 단추가 꺼진다(03-decisions 13-223, 리뷰 R-123)
   const box = grant.getByRole('alert')
-  await expect(box).toContainText(`${gaName} · 기본 좌석 1석을 모두 쓰고 있습니다. 할당하면 쓰는 좌석이 2석이 되어 1석 초과됩니다.`)
-  await expect(page.getByRole('region', { name: /보유 계정/ }).getByRole('row', { name: new RegExp(gaName) })).toHaveCount(0)
-  await box.getByRole('button', { name: '그래도 할당' }).click()
+  await expect(box).toContainText(`${gaName} · 기본`)
+  await expect(box.locator('.seat-cap__num')).toHaveText('1/1')
+  await expect(grant.getByRole('button', { name: '2개 부여' })).toBeDisabled()
+  // 넘는 것을 빼면 줄이 사라지고 부여된다
+  await grant.getByRole('checkbox', { name: gaName }).uncheck()
+  await expect(box).toHaveCount(0)
+  await grant.getByRole('button', { name: '1개 부여' }).click()
 
   const owned = page.getByRole('region', { name: /보유 계정/ })
-  await expect(owned.getByRole('row', { name: new RegExp(gaName) })).toContainText('기본')
   await expect(owned.getByRole('row', { name: new RegExp(naName) })).toContainText('팀')
+  await expect(owned.getByRole('row', { name: new RegExp(gaName) })).toHaveCount(0)
   // 이제 가진 것 — 고를 수 없다
-  await expect(grant.getByRole('checkbox', { name: new RegExp(gaName) })).toBeDisabled()
-  await expect(rowGa).toContainText('이미 보유')
+  await expect(grant.getByRole('checkbox', { name: new RegExp(naName) })).toBeDisabled()
+  await expect(grant.getByRole('listitem').filter({ hasText: naName })).toContainText('이미 보유')
 })
 
 test('390px — "정보 수정" 칸을 열어도 옆으로 밀리지 않는다', async ({ page }) => {

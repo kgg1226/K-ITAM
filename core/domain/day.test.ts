@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { RENEW_SOON_DAYS, dayOf, daysLeftText, kstDayOf, kstToday, relativeTime, shiftDays } from './day'
+import { CHANGE_PERIODS, RENEW_SOON_DAYS, changePeriod, pressedChangePeriods, quickPeriod, SOON_NEAR_DAYS, dayOf, daysLeftText, daysRemainText, daysRemainTone, kstDayOf, kstToday, periodProblem, relativeTime, shiftDays } from './day'
 import { common } from '@/core/locales/ko'
 
 describe('dayOf · kstDayOf — 날짜 칸과 시각 칸을 가른다 (리뷰 01 R-8)', () => {
@@ -160,7 +160,98 @@ describe('남은 날 — 사건의 말을 앞에(03-decisions 13-68 · 13-104, �
     expect(daysLeftText(expire, 400, '보증 종료')).toBe('만료 400일 전')
   })
 
+  it('사건의 말을 뺀 꼴(13-224) — 열 이름 · 줄 이름이 사건을 말하는 곳. 1 · 0 · −1 · 큰 수', () => {
+    for (const e of [renew, expire, grace]) {
+      expect(daysLeftText(e, 1, '', 'bare')).toBe('1일 전')
+      expect(daysLeftText(e, 0, '', 'bare')).toBe('오늘')
+      expect(daysLeftText(e, -1, '', 'bare')).toBe('1일 지남')
+      expect(daysLeftText(e, 400, '', 'bare')).toBe('400일 전')
+      expect(daysLeftText(e, -400, '', 'bare')).toBe('400일 지남')
+      expect(daysLeftText(e, null, '', 'bare')).toBe('')
+    }
+    expect(daysLeftText(renew, 31, '', 'bare')).toBe('31일 전')
+    // 1년 넘게 지난 것은 넘긴 말 그대로 — 그 말이 이미 무엇이 끝났는지 말한다
+    expect(daysLeftText(expire, -366, '보증 종료', 'bare')).toBe('보증 종료')
+    expect(daysLeftText(expire, -365, '보증 종료', 'bare')).toBe('365일 지남')
+  })
+
+  it('기본 꼴은 사건의 말이 있는 그대로 — 넷째 인자를 주지 않으면 13-104 꼴', () => {
+    expect(daysLeftText(renew, 31)).toBe('갱신 31일 전')
+    expect(daysLeftText(renew, 31, '', 'full')).toBe('갱신 31일 전')
+    expect(daysLeftText(renew, 0, '', 'full')).toBe('오늘 갱신')
+  })
+
   it('갱신 임박은 90일(13-103) — D-day 색 단계(60)와 다르다', () => {
     expect(RENEW_SOON_DAYS).toBe(90)
+  })
+})
+
+describe('곧 만료의 남은 날 — "n일 남음 / n일 지남" 한 꼴, 0 은 "오늘"(03-decisions 13-193 ③)', () => {
+  it('경계 — 1일 남음 · 오늘 · 1일 지남', () => {
+    expect(daysRemainText(1)).toBe('1일 남음')
+    expect(daysRemainText(0)).toBe('오늘')
+    expect(daysRemainText(-1)).toBe('1일 지남')
+    expect(daysRemainText(35)).toBe('35일 남음')
+    expect(daysRemainText(-365)).toBe('365일 지남')
+  })
+  it('사건의 말(갱신 · 만료)을 붙이지 않는다 — 종류 꼬리표가 말한다', () => {
+    for (const d of [-3, 0, 3]) expect(daysRemainText(d)).not.toMatch(/갱신|만료|전$/)
+  })
+  it('색 — 지남은 위험, 오늘부터 7일 안은 경고, 그 밖은 없음', () => {
+    expect(SOON_NEAR_DAYS).toBe(7)
+    expect(daysRemainTone(-1)).toBe('past')
+    expect(daysRemainTone(0)).toBe('near')
+    expect(daysRemainTone(7)).toBe('near')
+    expect(daysRemainTone(8)).toBe('')
+  })
+})
+
+describe('periodProblem — 내보내기 · 변경 이력이 같이 쓰는 기간 규칙(13-229, 리뷰 R-132)', () => {
+  it('종료일이 시작일보다 앞서면 reversed, 같은 날 · 맞는 기간은 null, 빈 칸 · 없는 날은 missing', () => {
+    expect(periodProblem({ from: '2026-12-31', to: '2026-01-01' })).toBe('reversed')
+    expect(periodProblem({ from: '2026-12-10', to: '2026-12-10' })).toBeNull()
+    expect(periodProblem({ from: '2026-01-01', to: '2026-12-31' })).toBeNull()
+    expect(periodProblem({ from: '2026-12-01' })).toBe('missing')
+    expect(periodProblem({ from: '2026-02-30', to: '2026-03-01' })).toBe('missing')
+  })
+})
+
+describe('변경 이력의 기간 버튼 넷 — 내보내기와 같은 계산(03-decisions 13-232, R-139)', () => {
+  // 한국 날짜 2026-12-11 오후
+  const dec = new Date('2026-12-11T05:00:00Z')
+  // 한국 날짜 2027-01-01 오전 8시 — UTC 로는 아직 2026-12-31
+  const jan1 = new Date('2026-12-31T23:00:00Z')
+  // 한국 날짜 2028-03-31 — 지난달은 윤년 2월
+  const mar = new Date('2028-03-31T03:00:00Z')
+
+  it('순서는 이번 달 · 지난달 · 올해 · 전체 기간', () => {
+    expect(CHANGE_PERIODS).toEqual(['thisMonth', 'lastMonth', 'thisYear', 'all'])
+  })
+
+  it('앞의 셋은 내보내기의 quickPeriod 와 같은 값, 전체 기간은 두 칸을 비운다', () => {
+    for (const now of [dec, jan1, mar]) {
+      for (const k of ['thisMonth', 'lastMonth', 'thisYear'] as const) expect(changePeriod(k, now)).toEqual(quickPeriod(k, now))
+      expect(changePeriod('all', now)).toEqual({ from: '', to: '' })
+    }
+  })
+
+  it('월말 · 연초 · 윤년 경계', () => {
+    expect(changePeriod('thisMonth', dec)).toEqual({ from: '2026-12-01', to: '2026-12-11' })
+    expect(changePeriod('lastMonth', dec)).toEqual({ from: '2026-11-01', to: '2026-11-30' })
+    expect(changePeriod('thisYear', dec)).toEqual({ from: '2026-01-01', to: '2026-12-11' })
+    expect(changePeriod('lastMonth', jan1)).toEqual({ from: '2026-12-01', to: '2026-12-31' })
+    expect(changePeriod('thisYear', jan1)).toEqual({ from: '2027-01-01', to: '2027-01-01' })
+    expect(changePeriod('lastMonth', mar)).toEqual({ from: '2028-02-01', to: '2028-02-29' })
+  })
+
+  it('선택 상태 — 두 날짜 칸과 같은 버튼, 처음(두 칸 없음)은 전체 기간, 직접 고친 기간은 없음', () => {
+    expect(pressedChangePeriods({}, dec)).toEqual(['all'])
+    expect(pressedChangePeriods({ from: '', to: '' }, dec)).toEqual(['all'])
+    expect(pressedChangePeriods({ from: '2026-11-01', to: '2026-11-30' }, dec)).toEqual(['lastMonth'])
+    expect(pressedChangePeriods({ from: '2026-12-01', to: '2026-12-11' }, dec)).toEqual(['thisMonth'])
+    expect(pressedChangePeriods({ from: '2026-11-01', to: '2026-11-29' }, dec)).toEqual([])
+    expect(pressedChangePeriods({ from: '2026-11-01' }, dec)).toEqual([])
+    // 1월 1일에는 이번 달과 올해가 같은 기간 — 둘 다 선택(내보내기와 같은 비교)
+    expect(pressedChangePeriods({ from: '2027-01-01', to: '2027-01-01' }, jan1)).toEqual(['thisMonth', 'thisYear'])
   })
 })

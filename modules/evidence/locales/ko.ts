@@ -70,7 +70,6 @@ export const ko = {
   userActive: '사용 중',
   userLocked: '퇴사 · 로그인 막음',
   periodMissing: '기간의 시작일과 끝일을 모두 적으십시오.',
-  periodReversed: '끝일이 시작일보다 앞섭니다.',
   formatLabel: '파일 형식',
   formatValue: 'CSV 묶음 (.zip)',
   maskTitle: '개인정보 가리기',

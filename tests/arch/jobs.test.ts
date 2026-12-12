@@ -61,7 +61,7 @@ function named(cell: string): Named {
 }
 
 /**
- * 시각 칸을 cron 으로. 표에 쓰는 모양 다섯만 안다. 모르는 모양은 `null` — 위반으로 센다.
+ * 시각 칸을 cron 으로. 표에 쓰는 모양 다섯만 안다("매월 n일" 의 날은 1 ~ 28). 모르는 모양은 `null` — 위반으로 센다.
  * "N분마다" 는 분 칸에 N 간격을 둔 cron 이다(05-questions U8-3 (가), 단계 U-8).
  * "이틀에 한 번" 은 매일 깨어나 날짜로 가른다(05-operations "초기화 필요 알림의 48시간마다").
  */
@@ -69,11 +69,12 @@ function cronOf(when: string): string | null {
   if (when === '1분마다') return '* * * * *'
   const everyMin = /^(\d+)분마다$/.exec(when)
   if (everyMin && Number(everyMin[1]) > 1 && 60 % Number(everyMin[1]) === 0) return `*/${Number(everyMin[1])} * * * *`
-  const monthly = /^매월 1일 (\d\d:\d\d(?: · \d\d:\d\d)*)$/.exec(when)
+  // 날짜는 1 ~ 28 일만 — 29일 이후는 없는 달이 있어 그달에 돌지 않는다. 소비자물가 수집은 매월 20일(리뷰 R-101)
+  const monthly = /^매월 ([1-9]|1\d|2[0-8])일 (\d\d:\d\d(?: · \d\d:\d\d)*)$/.exec(when)
   if (monthly) {
-    const times = monthly[1]!.split(' · ').map((t) => t.split(':').map(Number) as [number, number])
+    const times = monthly[2]!.split(' · ').map((t) => t.split(':').map(Number) as [number, number])
     if (new Set(times.map(([h]) => h)).size !== 1) return null
-    return `${times.map(([, m]) => m).join(',')} ${times[0]![0]} 1 * *`
+    return `${times.map(([, m]) => m).join(',')} ${times[0]![0]} ${Number(monthly[1])} * *`
   }
   const daily = /^매일 (\d\d):(\d\d)$/.exec(when) ?? /^48시간마다 — 이틀에 한 번 (\d\d):(\d\d)$/.exec(when)
   if (daily) return `${Number(daily[2])} ${Number(daily[1])} * * *`

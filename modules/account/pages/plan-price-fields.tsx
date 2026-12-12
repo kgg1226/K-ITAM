@@ -85,11 +85,12 @@ export function PlanPriceFields({ idPrefix, value, onChange }: {
         <small>{ko.basisOtherHelp}</small>
       </fieldset>
       <p className="plan-form__monthly">
-        <span>{ko.monthly}</span>
+        {/* 단가를 비우면 줄이 "월간 비용 —"(03-decisions 13-222 ②), 적으면 지금대로 "월로 환산 ₩n" */}
+        <span>{monthly === null ? ko.monthlyNone : ko.monthly}</span>
         {/* 단가 · 기준을 고치면 바로 바뀐다(13-66). 글자를 칠 때마다 읽어 주지 않게 output 은 조용히 둔다 */}
         <output htmlFor={`${id('price')} ${id('basis-MONTH')} ${id('basis-YEAR')} ${id('basis-OTHER')}`} aria-live="off">
           {monthly === null
-            ? (hasPrice ? '—' : ko.monthlyNone)
+            ? '—'
             : <><b className="num">{amount(monthly, value.currency || null)}</b> <span className="num">{ko.monthlyCalc(amount(value.unitPrice.trim(), value.currency || null), value.unitPriceMonths)}</span></>}
         </output>
       </p>

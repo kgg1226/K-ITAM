@@ -2,16 +2,15 @@ import Link from 'next/link'
 import { dayClass, daysLeftText } from '@/core/domain/day'
 import { amount, won } from '@/core/domain/money-view'
 import { PRICE_BASIS_DEFAULT, monthlyUnitPrice } from '@/core/domain/plan-price'
-import { seatClass, seatWidth } from '@/core/domain/seat'
 import { showDate } from '@/core/ui/date'
 import { MoreMenu, type MoreItem } from '@/core/ui/more-menu'
-import { SeatTag } from '@/core/ui/seat-tag'
+import { SeatUse } from '@/core/ui/seat-tag'
 import { CHIP_NO_PLAN, CHIP_SHARED, type PlanDto } from '@/modules/account/reads'
 import type { IdlePlanSeatsDto, PlanRenewalDto } from '../dto'
 import { ko } from '../locales/ko'
 
 /**
- * 플랜 요약 표(screens.md "소프트웨어 상세 — 계정 탭", 03-decisions 13-64, 리뷰 R-37). **플랜마다 한 줄** — 플랜 · 좌석(사용 / 상한) ·
+ * 플랜 요약 표(screens.md "소프트웨어 상세 — 계정 탭", 03-decisions 13-64, 리뷰 R-37). **플랜마다 한 줄** — 플랜 · 시트("사용 n시트" 와 막대, 13-193 ①) ·
  * 좌석당 월 단가 · 계약 · ⋯. 계정이 없는 플랜도 한 줄이고, 플랜 없는 계정(관리 전용) · 공용 계정이 있으면 끝에 한 줄씩 붙는다.
  * 예전 계정 표의 플랜 묶음 머리(좌석 · 갱신 · 근거 · "이 플랜의 계약 추가")를 이 표가 이어받았다.
  *
@@ -29,8 +28,8 @@ import { ko } from '../locales/ko'
 function IdleLine({ idle }: { idle: IdlePlanSeatsDto }) {
   const money = idle.krw === null ? ko.noFx : won(idle.krw)
   return idle.cycle === 'ANNUAL'
-    ? <small className="plan-summary__idle plan-summary__idle--annual">{ko.idleAnnual(idle.seats, showDate(idle.renewOn), money)}</small>
-    : <small className="plan-summary__idle plan-summary__idle--monthly">{ko.idleMonthly(idle.seats, money)}</small>
+    ? <small className="plan-summary__idle plan-summary__idle--annual">{ko.idleAnnual(showDate(idle.renewOn), money)}</small>
+    : <small className="plan-summary__idle plan-summary__idle--monthly">{ko.idleMonthly(money)}</small>
 }
 
 /** 플랜 줄 끝 ⋯ 단추의 id — 그 메뉴가 연 칸(플랜 수정 · 삭제)이 닫히면 초점이 이 단추로 돌아온다(`side-panel.tsx`) */
@@ -100,22 +99,13 @@ export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref
               <tr key={p.id} className={chip === p.id ? 'is-on' : undefined}>
                 <th scope="row">
                   <Link href={chipHref(p.id)} scroll={false} aria-current={chip === p.id ? 'true' : undefined}>{p.name ?? '—'}</Link>
-                  {p.used !== undefined && p.seatTotal !== undefined && <SeatTag used={p.used} total={p.seatTotal} />}
                 </th>
                 {showSeats && (
                   <td data-label={ko.colSeatsUsed}>
                     {p.used !== undefined && p.seatTotal !== undefined ? (
-                      <span className="plan-summary__seat">
-                        {/* 상한이 없으면 `12 / 무제한` 으로 적고 막대를 그리지 않는다(03-flows 10) */}
-                        <span className="num">
-                          {p.seatTotal === null ? `${p.members} / ${ko.seatUnlimited}` : `${p.used} / ${p.seatTotal}`}
-                        </span>
-                        {p.seatTotal !== null && (
-                          <span className="seat__bar" aria-hidden="true">
-                            <span className={seatClass(p.used, p.seatTotal)} style={{ width: `${seatWidth(p.used, p.seatTotal)}%` }} />
-                          </span>
-                        )}
-                      </span>
+                      // "사용 n시트" 와 막대, 넘을 때만 "n시트 초과" · 남을 때만 "미사용 n시트" — 상한 숫자는 적지 않는다(13-193 ①).
+                      // 상한이 없으면 막대 없이 이용자 수(03-flows 10 "상한 없는 플랜")
+                      <SeatUse used={p.seatTotal === null ? (p.members ?? p.used) : p.used} total={p.seatTotal} className="plan-summary__seat" />
                     ) : '—'}
                     {costs?.[p.id]?.idle && <IdleLine idle={costs[p.id]!.idle!} />}
                   </td>

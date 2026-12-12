@@ -1,24 +1,48 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { signIn } from '@/lib/auth-client'
-import { authText } from '@/core/locales/ko'
+import { authText, loginText } from '@/core/locales/ko'
 import { retryAfterOf, useRetryWait } from '@/core/ui/use-retry-wait'
 import { signInErrorKind } from '@/core/domain/access/sign-in-error'
 
+/** 빈 칸 알림이 붙는 칸(screens "로그인" 입력 편의 · 다듬기 "빈 칸") */
+type Field = 'email' | 'password'
+
 /**
- * 로그인 입력(screens.md "로그인"). 제목 아래 회사명은 서버 화면이 읽어 넘긴다(05-questions U6-3) — 로그인 전이라
- * 회사명 말고는 아무것도 받지 않는다.
+ * 로그인 입력(screens.md "로그인", 03-decisions 13-143 · 13-191, 리뷰 R-58 · R-108). 제목 아래 회사명은 서버 화면이 읽어 넘긴다
+ * (05-questions U6-3) — 로그인 전이라 회사명 말고는 아무것도 받지 않는다.
+ *
+ * 입력 편의(13-191) — 비밀번호 보기 · Caps Lock 알림 · 빈 칸이면 보내지 않고 그 칸 아래 알림 · 실패하면 비밀번호 칸을 비우고 그 칸으로 초점.
+ * 문구 · 동작 규칙(없는 계정 = 틀린 비밀번호 같은 문구 · 속도 제한 남은 초 · 403 코드 표)과 자동완성 속성은 그대로다.
+ * 보기 단추는 `type` 만 바꾼다 — 값은 이 칸의 상태에만 있고 주소 · 로그 · 저장소 어디에도 남기지 않는다.
  */
 export function LoginForm({ companyName }: { companyName: string }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [shown, setShown] = useState(false)
+  const [caps, setCaps] = useState(false)
+  const [blank, setBlank] = useState<Partial<Record<Field, true>>>({})
+  const emailRef = useRef<HTMLInputElement>(null)
+  const passwordRef = useRef<HTMLInputElement>(null)
   const wait = useRetryWait()
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
+    // 빈 칸이 있으면 서버로 보내지 않는다 — 그 칸 아래 알림, 첫 빈 칸으로 초점(13-191)
+    const empty: Partial<Record<Field, true>> = {}
+    if (email.trim() === '') empty.email = true
+    if (password === '') empty.password = true
+    setBlank(empty)
+    if (empty.email || empty.password) {
+      setError('')
+      ;(empty.email ? emailRef : passwordRef).current?.focus()
+      return
+    }
+    // 보낼 때는 다시 가린다 — 보이는 채(type=text)로 두면 브라우저가 입력 기록으로 남길 수 있다(security-audit 안내 모드)
+    setShown(false)
     setBusy(true)
     setError('')
     // 429 의 남은 초는 헤더에만 있다. 오류 객체에 담기지 않으므로 응답을 직접 본다.
@@ -33,33 +57,82 @@ export function LoginForm({ companyName }: { companyName: string }) {
       // 403 은 상태가 아니라 본문의 코드로 가른다(R-21). IP 이유만 "허용되지 않은 네트워크" —
       // 비밀번호를 아는 사람에게만 보이는 문구다. 오리진 불일치는 설정 문제, 가를 수 없으면 일반 문구.
       setError(authText[signInErrorKind(res.error.status, res.error.code)])
+      // 실패한 뒤 — 비밀번호 칸을 비우고 그 칸으로 초점, 이메일은 남긴다(13-191)
+      setPassword('')
+      passwordRef.current?.focus()
       return
     }
     // 세션 쿠키가 막 생겼으므로 라우터 캐시를 믿지 않고 통째로 다시 불러온다.
     window.location.assign('/ko')
   }
 
+  /** 보기 · 숨기기 — `type` 만 바꾸고 커서는 칸에 남긴다(13-191) */
+  function toggleShown() {
+    const el = passwordRef.current
+    const at = el ? [el.selectionStart, el.selectionEnd] as const : null
+    setShown((v) => !v)
+    if (!el) return
+    el.focus()
+    // type 이 바뀌면 선택 범위가 처음으로 돌아가는 브라우저가 있어 다음 그리기 뒤에 되돌린다
+    requestAnimationFrame(() => { if (at && at[0] !== null && at[1] !== null) el.setSelectionRange(at[0], at[1]) })
+  }
+
+  /** Caps Lock — 키를 누르고 뗄 때마다 다시 본다(`getModifierState`). 칸을 떠나면 지운다 */
+  function readCaps(e: React.KeyboardEvent<HTMLInputElement>) {
+    setCaps(e.getModifierState('CapsLock'))
+  }
+
   const waiting = wait.left > 0
+  const notice = waiting ? authText.tooMany(wait.left) : error
 
   return (
     <main className="login">
-      <h1>K-ITAM</h1>
-      {companyName && <p className="login__company">{companyName}</p>}
-      <form onSubmit={submit}>
-        <label htmlFor="email">아이디</label>
-        <input id="email" type="email" value={email} autoComplete="username"
-          onChange={(e) => setEmail(e.target.value)} required />
+      <div className="login__card">
+        <div className="login__head">
+          <span className="login__mark" aria-hidden="true">K</span>
+          <div>
+            <h1>K-ITAM</h1>
+            {companyName && <p className="login__company">{companyName}</p>}
+          </div>
+        </div>
+        {/* 오류 · 대기 문구는 머리 바로 아래 한 곳(13-191) */}
+        {notice && <p role="alert" className={waiting ? 'login__notice login__notice--wait' : 'login__notice'}>{notice}</p>}
+        {/* 빈 칸 알림은 이 화면의 문구로 한다 — 브라우저 말풍선 대신(noValidate). required 는 의미로 남긴다 */}
+        <form onSubmit={submit} noValidate>
+          <div className="login__field">
+            <label htmlFor="email">{loginText.email}</label>
+            <input id="email" ref={emailRef} type="email" value={email} autoComplete="username" spellCheck={false} required
+              aria-invalid={blank.email ? true : false} aria-describedby={blank.email ? 'email-blank' : undefined}
+              onChange={(e) => { setEmail(e.target.value); if (blank.email) setBlank((b) => ({ ...b, email: undefined })) }} />
+            {blank.email && <p id="email-blank" className="login__blank">{loginText.emailBlank}</p>}
+          </div>
 
-        <label htmlFor="password">비밀번호</label>
-        <input id="password" type="password" value={password} autoComplete="current-password"
-          onChange={(e) => setPassword(e.target.value)} required />
+          <div className="login__field">
+            <label htmlFor="password">{loginText.password}</label>
+            <div className="login__pw">
+              <input id="password" ref={passwordRef} type={shown ? 'text' : 'password'} value={password} autoComplete="current-password"
+                spellCheck={false} required
+                aria-invalid={blank.password ? true : false}
+                aria-describedby={[blank.password ? 'password-blank' : '', caps ? 'password-caps' : ''].filter(Boolean).join(' ') || undefined}
+                onKeyDown={readCaps} onKeyUp={readCaps} onBlur={() => setCaps(false)}
+                onChange={(e) => { setPassword(e.target.value); if (blank.password) setBlank((b) => ({ ...b, password: undefined })) }} />
+              <button type="button" className="login__show" aria-pressed={shown} aria-label={loginText.showLabel}
+                aria-controls="password" onClick={toggleShown}>
+                {shown ? loginText.hide : loginText.show}
+              </button>
+            </div>
+            {blank.password && <p id="password-blank" className="login__blank">{loginText.passwordBlank}</p>}
+            {/* 켜졌다는 사실만 조용히 — 소리 내어 끊지 않는다(aria-live polite) */}
+            <p id="password-caps" className="login__caps" aria-live="polite">{caps ? loginText.capsLock : ''}</p>
+          </div>
 
-        {waiting ? <p role="alert">{authText.tooMany(wait.left)}</p>
-          : error && <p role="alert">{error}</p>}
-        <button type="submit" className="btn btn--primary" disabled={busy || waiting}>
-          {busy ? '확인 중' : waiting ? authText.waitButton(wait.left) : '로그인'}
-        </button>
-      </form>
+          <button type="submit" className="btn btn--primary" disabled={busy || waiting}>
+            {busy ? loginText.checking : waiting ? authText.waitButton(wait.left) : loginText.submit}
+          </button>
+        </form>
+        <p className="login__forgot">{loginText.forgot}</p>
+      </div>
+      <p className="login__foot">{loginText.foot}</p>
     </main>
   )
 }

@@ -29,7 +29,7 @@ const user: Ctx = asUser('u-user')
 beforeEach(clean)
 afterAll(async () => { await clean(); await prisma.$disconnect() })
 
-async function software(name = 'Figma') {
+async function software(name = 'Sketchline') {
   return createSoftware(admin, { name, vendor: null, type: 'SAAS', note: null })
 }
 
@@ -45,7 +45,7 @@ async function asset(name = '노트북 1') {
 async function annual(over: Partial<Parameters<typeof createContract>[1]> = {}) {
   const sw = await software(`SW ${Math.random().toString(36).slice(2, 8)}`)
   return createContract(admin, {
-    name: 'Figma 연간', vendor: 'Figma Inc.', cycle: 'ANNUAL',
+    name: 'Sketchline 연간', vendor: 'Sketchline Inc.', cycle: 'ANNUAL',
     amount: '3960000', currency: 'KRW',
     startDate: '2026-01-01', endDate: '2026-12-31',
     renewDate: null, autoRenew: true,
@@ -85,7 +85,7 @@ describe('계약과 월 환산', () => {
   })
 
   it('대상 이름이 자산과 소프트웨어 양쪽에서 나온다', async () => {
-    const sw = await software('MS 365')
+    const sw = await software('Docuplex')
     const a = await asset('노트북 A')
     const c = await createContract(admin, {
       name: '혼합 계약', vendor: null, cycle: 'ANNUAL',
@@ -97,7 +97,7 @@ describe('계약과 월 환산', () => {
     const got = await getContract(admin, c.id)
     const labels = got.targets.map((t) => t.name).sort()
     expect(labels).toHaveLength(2)
-    expect(labels.some((l) => l.includes('MS 365'))).toBe(true)
+    expect(labels.some((l) => l.includes('Docuplex'))).toBe(true)
     expect(labels.some((l) => l.includes('노트북 A'))).toBe(true)
   })
 
@@ -384,9 +384,9 @@ describe('결제', () => {
 describe('외화 계약과 고시 환율', () => {
   it('환율을 비우면 기준일 고시를 찾아 채운다', async () => {
     await fxRow('2026-01-02', 'USD', '1466.666667')
-    const sw = await software('Notion')
+    const sw = await software('Notewell')
     const c = await createContract(admin, {
-      name: 'Notion 연간', vendor: null, cycle: 'ANNUAL',
+      name: 'Notewell 연간', vendor: null, cycle: 'ANNUAL',
       amount: '2700', currency: 'USD',
       startDate: '2026-01-05', endDate: '2026-12-31',
       renewDate: null, autoRenew: true,
@@ -623,21 +623,21 @@ describe('보정과 갱신과 대상별 비용', () => {
   it('갱신 목록에서 해지·보관된 계약은 빠지고 살아 있는 것만 남는다', async () => {
     const soon = addDays(kstToday(), 10)
     const live = await createContract(admin, {
-      name: 'Slack', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
+      name: 'Talkbase', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
       startDate: '2026-01-01', endDate: soon, renewDate: null, autoRenew: false,
-      softwareIds: [(await software('Slack')).id],
+      softwareIds: [(await software('Talkbase')).id],
     })
     const archived = await createContract(admin, {
-      name: 'Zoom', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
+      name: 'Meetly', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
       startDate: '2026-01-01', endDate: soon, renewDate: null, autoRenew: false,
-      softwareIds: [(await software('Zoom')).id],
+      softwareIds: [(await software('Meetly')).id],
     })
     await archiveContract(admin, { id: archived.id, version: 0, archived: true })
 
     const terminated = await createContract(admin, {
-      name: 'Notion', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
+      name: 'Notewell', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
       startDate: '2026-01-01', endDate: soon, renewDate: null, autoRenew: false,
-      softwareIds: [(await software('Notion')).id],
+      softwareIds: [(await software('Notewell')).id],
     })
     await terminateContract(admin, { id: terminated.id, version: 0, on: kstToday() })
 
@@ -673,20 +673,20 @@ describe('보정과 갱신과 대상별 비용', () => {
   })
 
   it('대상별 비용은 되풀이와 일회성을 갈라 세고 가장 이른 갱신일을 고른다 — 일회성의 갱신일은 세지 않는다(13-151)', async () => {
-    const sw = await software('Adobe')
+    const sw = await software('Pixelwave')
     await createContract(admin, {
-      name: 'Adobe 연간', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
+      name: 'Pixelwave 연간', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
       startDate: '2026-01-01', endDate: '2026-12-31', renewDate: null, autoRenew: true,
       softwareIds: [sw.id],
     })
     // 되풀이 계약 둘 — 갱신일이 더 이른 쪽(09-01)을 고르는지 본다
     await createContract(admin, {
-      name: 'Adobe 추가 연간', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
+      name: 'Pixelwave 추가 연간', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
       startDate: '2026-01-01', endDate: '2026-12-31', renewDate: '2026-09-01', autoRenew: false,
       softwareIds: [sw.id],
     })
     await createContract(admin, {
-      name: 'Adobe 플러그인', vendor: null, cycle: 'ONETIME', amount: '120000', currency: 'KRW',
+      name: 'Pixelwave 플러그인', vendor: null, cycle: 'ONETIME', amount: '120000', currency: 'KRW',
       // 일회성의 갱신일을 일부러 가장 이르게 둔다 — 일회성은 갱신이 없으니(03-decisions 13-151) 고르지 않는다.
       // 13-151 전에는 이 07-01 을 골랐다(리뷰 R-63 나)
       startDate: '2026-01-01', endDate: '2026-12-31', renewDate: '2026-07-01', autoRenew: false,
@@ -710,10 +710,10 @@ describe('인가', () => {
   })
 
   it('USER 는 계약을 만들 수도 없다', async () => {
-    const sw = await software('Jira')
+    const sw = await software('Tasklane')
     await expect(
       createContract(user, {
-        name: 'Jira', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
+        name: 'Tasklane', vendor: null, cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
         startDate: '2026-01-01', endDate: '2026-12-31', renewDate: null, autoRenew: false,
         softwareIds: [sw.id],
       }),
@@ -803,13 +803,13 @@ describe('플랜만 덮는 계약 — contract_target.planId (03-flows 13 "플�
 
 
 describe('계약 개월 수 (03-decisions 13-1, 리뷰 R-34)', () => {
-  /** Adobe 2026/12/01 ~ 2027/12/01 · ₩10,868,000 — 날짜로만 세면 13개월이 되던 계약 */
-  async function adobe(over: Partial<Parameters<typeof createContract>[1]> = {}) {
-    return annual({ name: 'Adobe', amount: '10868000', startDate: '2026-12-01', endDate: '2027-12-01', autoRenew: false, ...over })
+  /** Pixelwave 2026/12/01 ~ 2027/12/01 · ₩10,868,000 — 날짜로만 세면 13개월이 되던 계약 */
+  async function pixelwave(over: Partial<Parameters<typeof createContract>[1]> = {}) {
+    return annual({ name: 'Pixelwave', amount: '10868000', startDate: '2026-12-01', endDate: '2027-12-01', autoRenew: false, ...over })
   }
 
   it('비우고 저장하면 날짜로 센 자동값 12 — 월 환산은 12행 · ₩905,666 · 합계는 계약 금액', async () => {
-    const c = await adobe()
+    const c = await pixelwave()
     expect((await getContract(admin, c.id)).months).toBe(12)
     const rows = await listAccruals(admin, { contractId: c.id })
     expect(rows.map((r) => r.period)).toEqual([
@@ -822,16 +822,16 @@ describe('계약 개월 수 (03-decisions 13-1, 리뷰 R-34)', () => {
   })
 
   it('적은 값을 쓰고, 날짜가 걸친 달 수를 넘거나 1 보다 작으면 막는다', async () => {
-    const c = await adobe({ months: 13 })
+    const c = await pixelwave({ months: 13 })
     expect((await listAccruals(admin, { contractId: c.id }))).toHaveLength(13)
-    await expect(adobe({ months: 14 })).rejects.toThrow('계약 개월 수는 1 ~ 13 사이여야 합니다.')
-    await expect(adobe({ months: 0 })).rejects.toBeInstanceOf(Invalid)
+    await expect(pixelwave({ months: 14 })).rejects.toThrow('계약 개월 수는 1 ~ 13 사이여야 합니다.')
+    await expect(pixelwave({ months: 0 })).rejects.toBeInstanceOf(Invalid)
     // DB 도 1 보다 작은 값을 막는다(CHECK contract_months_positive)
     await expect(prisma.contract.update({ where: { id: c.id }, data: { months: 0 } })).rejects.toThrow()
   })
 
   it('계약 개월 수를 고치면 월 환산을 다시 만든다 — 결제가 붙은 달은 남고 잔액에서 빠진다', async () => {
-    const c = await adobe({ months: 13 })
+    const c = await pixelwave({ months: 13 })
     await createPayment(admin, {
       contractId: c.id, paidAt: '2026-12-05',
       amountForeign: null, currency: null, fxRate: null, fxSource: null,
@@ -847,8 +847,8 @@ describe('계약 개월 수 (03-decisions 13-1, 리뷰 R-34)', () => {
   })
 
   it('날짜만 고치면 자동값으로 다시 채우고, 이름만 고치면 그대로 둔다', async () => {
-    const c = await adobe({ months: 13 })
-    await updateContract(admin, { id: c.id, version: 0, name: 'Adobe CC' })
+    const c = await pixelwave({ months: 13 })
+    await updateContract(admin, { id: c.id, version: 0, name: 'Pixelwave Studio' })
     expect((await getContract(admin, c.id)).months).toBe(13)
     await updateContract(admin, { id: c.id, version: 1, endDate: '2027-12-15' })
     expect((await getContract(admin, c.id)).months).toBe(12)
@@ -856,7 +856,7 @@ describe('계약 개월 수 (03-decisions 13-1, 리뷰 R-34)', () => {
   })
 
   it('예전 규칙으로 남은 월 환산을 다시 만든다 — 결제 붙은 달은 남고, 두 번 돌려도 다시 걸리지 않는다', async () => {
-    const c = await adobe()
+    const c = await pixelwave()
     // 마이그레이션 전처럼 13행(÷ 13)으로 되돌려 놓는다 — 예전 규칙이 만들던 그대로
     const old = ['2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06',
       '2027-07', '2027-08', '2027-09', '2027-10', '2027-11', '2027-12']
@@ -873,7 +873,7 @@ describe('계약 개월 수 (03-decisions 13-1, 리뷰 R-34)', () => {
       })
     }
 
-    expect(await listStaleMonthContracts(admin)).toEqual([{ id: c.id, name: 'Adobe', from: 13, to: 12 }])
+    expect(await listStaleMonthContracts(admin)).toEqual([{ id: c.id, name: 'Pixelwave', from: 13, to: 12 }])
     expect(await rebuildStaleMonths(admin, c.id)).toBe(true)
 
     const rows = await listAccruals(admin, { contractId: c.id })

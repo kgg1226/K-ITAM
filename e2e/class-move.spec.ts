@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 /** 좌측 트리에서 분류를 고르고 오른쪽 수정 칸의 "옮기기" 를 누른다. */
 async function openMove(page: Page, name: string) {
-  await page.getByRole('navigation', { name: '분류 목록' }).getByRole('link', { name: new RegExp(`^${name} `) }).click()
+  await page.getByRole('navigation', { name: '분류 목록' }).getByRole('treeitem', { name: new RegExp(`^${name} `) }).click()
   await page.getByRole('form', { name: `${name} 분류 수정` }).getByRole('button', { name: '옮기기' }).click()
 }
 
@@ -89,7 +89,7 @@ test('분류를 옮기면 미리보기를 보고 확인한 뒤 하위와 함께 
   const midCard = page.getByRole('form', { name: `E2E 중 ${t} 분류 수정` })
   await expect(midCard.locator('.tag').first()).toHaveText('대분류')
   await expect(midCard.locator('.class-edit__path')).toHaveText(`E2E 중 ${t}`)
-  await page.getByRole('navigation', { name: '분류 목록' }).getByRole('link', { name: new RegExp(`^E2E 소 ${t} `) }).click()
+  await page.getByRole('navigation', { name: '분류 목록' }).getByRole('treeitem', { name: new RegExp(`^E2E 소 ${t} `) }).click()
   const leafCard = page.getByRole('form', { name: `E2E 소 ${t} 분류 수정` })
   await expect(leafCard.locator('.tag').first()).toHaveText('중분류')
   await expect(leafCard.locator('.class-edit__path')).toHaveText(`E2E 중 ${t} › E2E 소 ${t}`)

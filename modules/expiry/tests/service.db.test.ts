@@ -29,7 +29,7 @@ function day(n: number): string {
 async function eolAsset(name: string) {
   const a = await registerAsset(SYSTEM_CTX, {
     name, serial: null, classId: null, attrs: {},
-    model: 'ThinkPad T14', osProduct: 'windows', osRelease: '10-22h2', osEdition: '',
+    model: 'Nova T14', osProduct: 'windows', osRelease: '10-22h2', osEdition: '',
     warrantyUntil: null, eolUntil: null,
   })
   await prisma.osEol.createMany({
@@ -41,7 +41,7 @@ async function eolAsset(name: string) {
     ],
     skipDuplicates: true,
   })
-  await upsertHwSupport(SYSTEM_CTX, { model: 'ThinkPad T14', maxOs: 'windows 11-24h2' })
+  await upsertHwSupport(SYSTEM_CTX, { model: 'Nova T14', maxOs: 'windows 11-24h2' })
   return a
 }
 

@@ -349,3 +349,16 @@ export function matchTemplate<T extends { name: string }>(className: string, anc
   }
   return templates[0]!
 }
+
+/**
+ * 분류 관리의 빈 목록 · 오른쪽 안내가 어느 글인가(03-decisions 13-230, 리뷰 R-133). 화면이 서버에서 이미 구한 수정 권한 값을 넘긴다.
+ * - 수정 권한이 있으면 지금 그대로 — 빈 목록은 "분류 추가" 로 만들라는 글, 오른쪽은 고치고 옮긴다는 글.
+ * - 없으면 빈 목록은 "등록된 분류가 없습니다." 한 줄, 오른쪽은 분류가 있을 때만 "분류를 선택하면 상세가 표시됩니다.", 없으면 그리지 않는다.
+ */
+export function classHintKeys(canManage: boolean, hasClasses: boolean): {
+  empty: 'classEmpty' | 'classEmptyView'
+  side: 'classPickHint' | 'classPickHintView' | null
+} {
+  if (canManage) return { empty: 'classEmpty', side: 'classPickHint' }
+  return { empty: 'classEmptyView', side: hasClasses ? 'classPickHintView' : null }
+}

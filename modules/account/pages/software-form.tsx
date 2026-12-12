@@ -10,6 +10,9 @@ import { PlanPriceFields, type PlanPriceValues } from './plan-price-fields'
 
 const TYPES: SoftwareType[] = ['SAAS', 'INTERNAL', 'PACKAGE']
 
+/** 내년 예상 인상률 칸의 재료 — cost 가 만든다(금액 판정 · 자동 값 셈은 cost 의 일) */
+export type SoftwareRaiseField = { admin: number | null; autoText: string }
+
 /**
  * 소프트웨어 등록·수정. **별도 화면을 만들지 않는다** — 화면 수를 27개로 묶은
  * 설계를 따른다(screens.md). 목록과 상세 안에서 접었다 편다.
@@ -20,7 +23,7 @@ const TYPES: SoftwareType[] = ['SAAS', 'INTERNAL', 'PACKAGE']
  * 등록은 한 요청(`defaultPlan`)이고, 수정은 소프트웨어를 고친 뒤 바뀐 것이 있을 때만 그 플랜을 고친다(플랜 수정과 같은 요청).
  */
 export function SoftwareForm({
-  software, onDone, showPrice, defaultPlan,
+  software, onDone, showPrice, defaultPlan, raise,
 }: {
   /** 수정일 때만 들어온다. */
   software?: SoftwareDto
@@ -29,6 +32,11 @@ export function SoftwareForm({
   showPrice: boolean
   /** 수정일 때 남아 있는 기본 플랜 — 없으면 기본 플랜 칸을 그리지 않는다 */
   defaultPlan?: PlanDto
+  /**
+   * 내년 예상 인상률(%) 칸(02-data-model `expectedRaisePct`, screens "다른 화면에 더하는 칸", 리뷰 R-101) — 수정이고 금액을 볼 때만 cost 가 넘긴다.
+   * `admin` 은 관리자가 적은 값, `autoText` 는 비웠을 때 쓰는 값의 안내("자동 — 근거 이름 n%", 셈은 cost)
+   */
+  raise?: SoftwareRaiseField
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -39,6 +47,7 @@ export function SoftwareForm({
     type: (software?.type ?? 'SAAS') as SoftwareType,
     note: software?.note ?? '',
     companyWide: software?.companyWide ?? false,
+    raise: raise?.admin == null ? '' : String(raise.admin),
   })
   // 기본 플랜 칸 — 등록이면 늘, 수정이면 기본 플랜이 있을 때만
   const planShown = !software || defaultPlan !== undefined
@@ -75,6 +84,8 @@ export function SoftwareForm({
       type: f.type,
       note: f.note.trim() || null,
       companyWide: f.companyWide,
+      // 칸을 보인 때만 보낸다 — 보내지 않으면 서버가 그대로 둔다. 비우면 null(자동)
+      ...(raise ? { expectedRaisePct: f.raise.trim() === '' ? null : f.raise.trim() } : {}),
       ...(software ? { version: software.version } : { defaultPlan: { seatTotal: null, unitPrice: null, currency: null, ...planValues() } }),
     }
     const res = await fetch(
@@ -108,7 +119,7 @@ export function SoftwareForm({
     }
     setBusy(false)
     if (!software) {
-      setF({ name: '', vendor: '', type: 'SAAS', note: '', companyWide: false })
+      setF({ name: '', vendor: '', type: 'SAAS', note: '', companyWide: false, raise: '' })
       setDp(plan0)
     }
     onDone?.()
@@ -156,6 +167,16 @@ export function SoftwareForm({
         <input type="checkbox" checked={f.companyWide} onChange={(e) => setF({ ...f, companyWide: e.target.checked })} />
         {ko.companyWide}
       </label>
+      {/* 내년 예상 인상률(%) — 금액을 볼 때만(screens "다른 화면에 더하는 칸", 03-decisions 13-189). 비우면 자동 — 안내에 근거와 값 */}
+      {raise && (
+        <div>
+          <label htmlFor="sw-raise">{ko.raiseLabel}</label>
+          <input
+            id="sw-raise" inputMode="decimal" autoComplete="off" maxLength={6} value={f.raise} placeholder={raise.autoText}
+            onChange={(e) => setF({ ...f, raise: e.target.value })}
+          />
+        </div>
+      )}
       {/* 기본 플랜 — 플랜을 따로 두지 않아도 좌석 상한 · 단가로 센다(13-123). 플랜을 더하면 이 칸은 플랜 요약 표의 "기본 플랜" 줄로 간다 */}
       {planShown && (seatShown || showPrice) && (
         <fieldset className="plan-form software-form__plan" aria-describedby="sw-plan-help">

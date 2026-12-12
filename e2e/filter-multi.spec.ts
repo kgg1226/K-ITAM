@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ensurePeople, planNamed, releaseAccountsOf, softwareNamed, uniqueTag } from './helpers'
+import { ensurePeople, planNamed, releaseAccountsOf, setPlanSeats, softwareNamed, uniqueTag } from './helpers'
 
 /**
  * 필터 여러 개 고르기(03-decisions 13-7 · 13-9, 01-structure R-36) — 화면마다 **겹칠 수 있는 줄** 하나씩.
@@ -87,7 +87,7 @@ test('자산 — 사용 중 OR 분실, AND 로 바꾸면 둘 다 맞는 자산�
   await expect(rows).toHaveCount(3)
 })
 
-test('소프트웨어 — 좌석 초과 OR 빈 좌석 많음, AND 면 둘 다인 소프트웨어만. "좌석 한도 도달" 버튼은 없다(13-65)', async ({ page }) => {
+test('소프트웨어 — 시트 초과 OR 빈 시트 많음, AND 면 둘 다인 소프트웨어만. "시트 한도 도달" 버튼은 없다(13-65)', async ({ page }) => {
   const tag = uniqueTag(6)
   const p = await person(page, tag, 1)
   const make = async (name: string, plans: { seats: number; used: number }[]) => {
@@ -96,7 +96,8 @@ test('소프트웨어 — 좌석 초과 OR 빈 좌석 많음, AND 면 둘 다인
     const softwareId = ((await sw.json()) as { id: string }).id
     for (const [i, plan] of plans.entries()) {
       const r = await page.request.post('/api/account/plans', {
-        data: { softwareId, name: `플랜 ${i}`, seatTotal: plan.seats, unitPrice: null, currency: null },
+        // 넘는 할당은 막히므로(13-223) 상한 없이 만들어 할당한 뒤 상한을 줄인다 — 상한을 넘겨 쓰는 기존 데이터
+        data: { softwareId, name: `플랜 ${i}`, seatTotal: null, unitPrice: null, currency: null },
       })
       expect(r.status()).toBe(201)
       const planId = ((await r.json()) as { id: string }).id
@@ -109,6 +110,7 @@ test('소프트웨어 — 좌석 초과 OR 빈 좌석 많음, AND 면 둘 다인
         })
         expect(a.ok()).toBe(true)
       }
+      await setPlanSeats(page, softwareId, planId, plan.seats)
     }
   }
   // 가: 한 플랜은 초과(1/0 — 상한 0 에 한 명), 다른 플랜은 비어 있음(0/10) — 둘 다. 나: 초과만. 다: 꽉 참(1/1) — 어느 쪽도 아니다
@@ -120,26 +122,26 @@ test('소프트웨어 — 좌석 초과 OR 빈 좌석 많음, AND 면 둘 다인
   await page.goto(`/ko/software?q=${encodeURIComponent(`E2E 여럿 SW ${tag}`)}`)
   await expect(cards).toHaveCount(3)
   // "좌석 한도 도달" 은 버튼도 꼬리표도 없다(13-65, 리뷰 R-48) — 꽉 찬 "다" 는 꼬리표 없이 1 / 1 만 보인다
-  await expect(page.getByText('좌석 한도 도달')).toHaveCount(0)
+  await expect(page.getByText('시트 한도 도달')).toHaveCount(0)
   await expect(cards.filter({ hasText: `E2E 여럿 SW ${tag} 다` }).locator('.seat .tag')).toHaveCount(0)
-  await expect(cards.filter({ hasText: `E2E 여럿 SW ${tag} 나` }).locator('.seat .tag')).toHaveText('좌석 초과')
+  await expect(cards.filter({ hasText: `E2E 여럿 SW ${tag} 나` }).locator('.seat .tag')).toHaveText('시트 초과')
   // 예전 주소의 값(state=full)은 무시하고 연다
   await page.goto(`/ko/software?state=full&q=${encodeURIComponent(`E2E 여럿 SW ${tag}`)}`)
   await expect(cards).toHaveCount(3)
   const SQ: [string, string] = ['q', `E2E 여럿 SW ${tag}`]
-  await button(page, '소프트웨어', /^좌석 초과/).click()
+  await button(page, '소프트웨어', /^시트 초과/).click()
   // 예전 값(state=full)은 따라오지 않는다
   await expectQuery(page, [SQ, ['state', 'over']])
   await expect(cards).toHaveCount(2)
-  await button(page, '소프트웨어', /^빈 좌석 많음/).click()
+  await button(page, '소프트웨어', /^빈 시트 많음/).click()
   await expectQuery(page, [SQ, ['state', 'over'], ['state', 'idle']])
   await expect(cards).toHaveCount(2)
-  await expect(sentence(page)).toContainText('좌석 초과 OR 빈 좌석 많음')
+  await expect(sentence(page)).toContainText('시트 초과 OR 빈 시트 많음')
   await andOf(page, '소프트웨어').click()
   await expectQuery(page, [SQ, ['state', 'over'], ['state', 'idle'], ['stateOp', 'and']])
   await expect(cards).toHaveCount(1)
   await expect(cards.first()).toContainText(`E2E 여럿 SW ${tag} 가`)
-  await expect(sentence(page)).toContainText('좌석 초과 AND 빈 좌석 많음')
+  await expect(sentence(page)).toContainText('시트 초과 AND 빈 시트 많음')
 })
 
 test('계정 — 확인 필요 AND 관리 전용(퇴사자가 쓰던 관리 전용 계정), 결과 문장에 상태 OR · 소프트웨어', async ({ page }) => {
@@ -235,11 +237,11 @@ test('계약 — 진행 중 AND 90일 안 갱신, 90일 안 갱신 OR 해지, �
   await expect(rows).toHaveCount(3)
   const menu = page.getByRole('group', { name: '주기', exact: true })
   await menu.locator('summary').click()
-  await menu.getByLabel('월간', { exact: true }).check()
-  await menu.getByLabel('연간', { exact: true }).check()
+  await menu.getByLabel('월 결제', { exact: true }).check()
+  await menu.getByLabel('연 결제', { exact: true }).check()
   await expect(page).not.toHaveURL(/cycle=/)
   await page.keyboard.press('Escape')
   await expectQuery(page, [['cycle', 'ANNUAL'], ['cycle', 'MONTHLY'], CQ])
   await expect(rows).toHaveCount(2)
-  await expect(sentence(page)).toContainText('주기가 연간 OR 월간')
+  await expect(sentence(page)).toContainText('주기가 연 결제 OR 월 결제')
 })

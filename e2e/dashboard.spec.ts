@@ -19,7 +19,7 @@ async function newAsset(page: Page, name: string): Promise<string> {
   return (await res.json()).id as string
 }
 
-test('대시보드 — 오늘 할 일 넷 · 카드 줄 넷 · 재무 개요, 비용 카드 둘은 비용·계약 비교 탭에서 비교 기준을 누르면 그 카드 안만 바뀐다(리뷰 R-98)', async ({ page }) => {
+test('대시보드 — 오늘 할 일 넷 · 인포그래픽 카드 · 재무 개요, 비용 카드 둘은 비용·계약 비교 탭에서 비교 기준을 누르면 그 카드 안만 바뀐다(리뷰 R-98)', async ({ page }) => {
   // 하드웨어 카드의 비교 기준(분류별 …)은 구매가가 적힌 자산이 하나라도 있어야 나온다(13-152 ③, 리뷰 R-63 사) — 앞 시험에 기대지 않고
   // 여기서 하나 만든다. 하나도 없을 때의 안내 문구는 DB 시험(dashboard.db.test.ts)이 본다
   const priced = await newAsset(page, `E2E 구매가 ${uniqueTag(6)}`)
@@ -35,20 +35,28 @@ test('대시보드 — 오늘 할 일 넷 · 카드 줄 넷 · 재무 개요, �
     // 숫자 아래 보조 설명 한 줄 + 목록 보기 — 0 일 때도 비지 않는다(03-decisions ⑩ S-16)
     await expect(page.getByRole('region', { name: label }).locator('.today-card__sub')).toHaveText(/^\S.* · 목록 보기 →$/)
   }
-  // 재무 개요(03-decisions 13-185, 리뷰 R-98 · R-99) — 추이 · 줄 셋(갱신 예정 · 미사용 좌석 · 하드웨어). 두 비용 카드는 대시보드에 없다(13-186)
+  // 재무 개요(03-decisions 13-185, 리뷰 R-98 · R-99 · R-101) — 추이 · 줄 넷(갱신 예정 · 미사용 좌석 · 하드웨어 · 내년 예상). 두 비용 카드는 대시보드에 없다(13-186)
   const fin = page.getByRole('region', { name: '재무 개요' })
-  await expect(fin.getByRole('heading', { name: '전체 월 비용 추이' })).toBeVisible()
-  await expect(fin.locator('.fin__months li').first()).toContainText('기준')
-  await expect(fin.locator('.fin__months li')).toHaveCount(12)
-  await expect(fin.locator('.fin__item')).toHaveText(['소프트웨어 라이선스 갱신 예정 금액 →', '소프트웨어 미사용 좌석 비용 →', '하드웨어 자산 감가액 · 잔존가 →'])
-  // 줄 이름이 상세로 가는 링크다 — 하드웨어(R-99) · 갱신 예정 · 미사용 좌석(R-100)
-  await expect(fin.getByRole('link')).toHaveCount(3)
+  await expect(fin.getByRole('heading', { name: '전체 월간 비용 추이' })).toBeVisible()
+  await expect(fin.locator('.fin-stack__col').first()).toContainText('기준')
+  await expect(fin.locator('.fin-stack__col')).toHaveCount(12)
+  await expect(fin.locator('.fin__item')).toHaveText(['소프트웨어 라이선스 갱신 예정 금액 →', '소프트웨어 미사용 시트 비용 →', '하드웨어 자산 감가액 · 잔존가 →', '내년 소프트웨어 라이선스 예상 비용 →'])
+  // 줄 이름이 상세로 가는 링크다 — 하드웨어(R-99) · 갱신 예정 · 미사용 좌석(R-100) · 내년 예상(R-101)
+  await expect(fin.getByRole('link')).toHaveCount(4)
   await expect(page.getByRole('region', { name: '소프트웨어 비용' })).toHaveCount(0)
   await expect(page.getByRole('region', { name: '하드웨어 비용' })).toHaveCount(0)
-  // 카드 줄 넷 — 이름에 무엇을 센 것인지(03-decisions 13-102). 월 환산 · 연 비용은 카드 줄로 옮겨 소프트웨어 비용 카드에는 미사용 좌석만
-  await expect(page.locator('.dash__figures .figure-card__label')).toHaveText(['하드웨어 자산', '소프트웨어 월 환산', '소프트웨어 연 비용', '90일 안 계약 갱신'])
-  // 날짜는 yyyy/mm/dd(design-system "날짜", 리뷰 49) — 연 비용 카드 아래 줄에 기간 · 계약 n건
-  await expect(page.getByRole('region', { name: '소프트웨어 연 비용' }).locator('.figure-card__line')).toHaveText(/^\d{4}\/\d\d\/01~\d{4}\/\d\d\/\d\d · 계약 \d+건$/)
+  // 인포그래픽 카드(03-decisions 13-226, 리뷰 R-126) — 예전 카드 줄 넷(13-102)을 대신한다. 하드웨어 자산(상태별 도넛) · 월간 비용 · 시트 사용 ·
+  // 내년 예상 · 갱신 일정. 소프트웨어 연 비용은 월간 비용 카드의 보조 줄로, 계약 갱신 n건은 갱신 일정 카드 머리로 옮겼다
+  await expect(page.locator('.dash__figures .info-card__title')).toHaveText(['하드웨어 자산', '월간 비용', '시트 사용', '내년 소프트웨어 예상 비용', '앞으로 12개월 갱신 일정'])
+  await expect(page.getByRole('region', { name: '월간 비용', exact: true })).toContainText(/소프트웨어 연 비용 ₩[\d,]+/)
+  await expect(page.getByRole('region', { name: '앞으로 12개월 갱신 일정' })).toContainText(/90일 안 \d+건/)
+  // 그래프는 같은 값을 글로도 준다 — 도넛 · 12개월 막대 · 시트 격자. 공용 시험 DB 는 다른 시험이 값을 바꾸므로,
+  // 값이 적을 때의 안내 한 줄(시안 InfographicEmpty)도 함께 받아 준다
+  await expect(page.getByRole('region', { name: '하드웨어 자산' }).getByRole('link', { name: /^하드웨어 자산 \d+대/ })).toHaveCount(1)
+  const month = page.getByRole('region', { name: '월간 비용', exact: true })
+  await expect(month.getByRole('img', { name: /\d{4}\/\d\d ₩/ }).or(month.locator('.info-card__empty'))).toHaveCount(1)
+  const seats = page.getByRole('region', { name: '시트 사용' })
+  await expect(seats.getByRole('img', { name: /^사용 \d+시트, 미사용 \d+시트$/ }).or(seats.getByText('상한이 있는 유료 플랜이 없습니다.'))).toHaveCount(1)
 
   await page.goto('/ko/costs')
   const views = page.getByRole('navigation', { name: '비용 보기' })
@@ -57,11 +65,11 @@ test('대시보드 — 오늘 할 일 넷 · 카드 줄 넷 · 재무 개요, �
   await expect(page).toHaveURL(/\/ko\/costs\?tab=compare$/)
   const sw = page.getByRole('region', { name: '소프트웨어 비용' })
   const hw = page.getByRole('region', { name: '하드웨어 비용' })
-  await expect(sw.locator('.cost-card__figures dt')).toHaveText(['미사용 좌석'])
+  await expect(sw.locator('.cost-card__figures dt')).toHaveText(['미사용 시트'])
   await expect(sw).not.toContainText('지난달 대비')
   await expect(sw.locator('.cost-card__basis')).toHaveText(/^\d{4}\/\d\d 기준$/)
   await expect(hw.locator('.cost-card__basis')).toHaveText(/^\d{4}\/\d\d 기준$/)
-  await expect(sw).toContainText('미사용 좌석')
+  await expect(sw).toContainText('미사용 시트')
   await expect(hw).toContainText('보유 자산 구매가')
   await expect(hw).toContainText('교체 예상가는 기간 안에 내용연수가 끝나는 자산의 구매가 합계입니다.')
 
@@ -198,7 +206,7 @@ async function dispose(page: Page, id: string, assetNo: string): Promise<number>
   return res.status()
 }
 
-test('곧 만료 — 이름만 말줄임하고 꼬리표 · 남은 날은 390px 에서도 보인다, 이름의 전체 글은 title(리뷰 R-63 라)', async ({ page }) => {
+test('곧 만료 — 종류 꼬리표 · 남은 날 "n일 지남" 이 390px 에서도 보이고, 이름만 말줄임 · 전체 글은 title(리뷰 R-63 라 · 13-193 ③)', async ({ page }) => {
   // 앞선 실행이 남긴 이 시험의 자산 — 이름 머리와 날짜가 같고 아직 폐기하지 않은 것만 폐기한다
   const left = await page.request.get('/api/lifecycle/assets', { params: { q: SOON_NAME } })
   expect(left.status()).toBe(200)
@@ -223,18 +231,19 @@ test('곧 만료 — 이름만 말줄임하고 꼬리표 · 남은 날은 390px 
       await expect(row).toHaveCount(1)
       const link = row.locator('.soon-card__name')
       await expect(link).toHaveAttribute('title', new RegExp(`${name}$`))
-      // 꼬리표는 칸 안에 다 보인다 — 칸의 오른쪽 끝을 넘지 않는다
+      // 종류 꼬리표는 첫 칸(13-193 ③) — 칸 안에 다 보인다
       const kind = row.locator('.soon-card__kind')
-      await expect(kind).toHaveText('· 무상 수리')
+      await expect(kind).toHaveText('무상 수리')
       const cell = (await row.locator('td').first().boundingBox())!
       const kb = (await kind.boundingBox())!
       expect(kb.x + kb.width).toBeLessThanOrEqual(cell.x + cell.width + 0.5)
       expect(kb.width).toBeGreaterThan(20)
-      // 날짜(yyyy/mm/dd)도 좁은 카드에서 잘리지 않는다 — 좁은 카드는 날짜 · 남은 날 칸을 줄인다(@container soon)
-      expect(await row.locator('td').nth(1).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
-      // 남은 날은 자르지 않는다
+      // 날짜(yyyy/mm/dd)도 좁은 카드에서 잘리지 않는다 — 좁은 카드는 고정 칸을 줄인다(@container soon)
+      expect(await row.locator('td').nth(2).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      // 남은 날은 "n일 지남" 한 꼴(13-193 ③) — 사건의 말을 붙이지 않는다(꼬리표가 말한다). 지남은 위험색. 자르지 않는다
       const days = row.locator('td').last()
-      await expect(days).toHaveText(/^만료 [\d,]+일 지남$/)
+      await expect(days).toHaveText(/^\d+일 지남$/)
+      await expect(days).toHaveClass(/is-past/)
       expect(await days.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
     }
     expect(await overflowsX(page)).toBe(false)

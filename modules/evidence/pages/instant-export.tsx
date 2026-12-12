@@ -123,7 +123,7 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
     const problem = unreadable ? 'unreadable' : periodProblem({ from, to })
     const needsPeriod = chosen.some((k) => PERIOD_TARGETS.includes(k))
     if (problem === 'reversed' || (problem !== null && needsPeriod)) {
-      setPeriodError(problem === 'reversed' ? ko.periodReversed : problem === 'unreadable' ? common.dateInvalid : ko.periodMissing)
+      setPeriodError(problem === 'reversed' ? common.periodReversed : problem === 'unreadable' ? common.dateInvalid : ko.periodMissing)
       document.getElementById(problem === 'reversed' ? `${ids}-to` : unreadable ?? `${ids}-from`)?.focus()
       return
     }
