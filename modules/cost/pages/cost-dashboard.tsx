@@ -5,7 +5,6 @@ import { LinkTabs, Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { StatusFilter } from '@/core/ui/status-filter'
-import { SummaryBand, SummaryItem } from '@/core/ui/summary-band'
 import { filterSentence, passes, pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate, showDatesIn } from '@/core/ui/date'
@@ -22,6 +21,7 @@ import { notFound } from 'next/navigation'
 import { fields } from '../visibility'
 import DashSoftware from './dash-software'
 import DashHardware from './dash-hardware'
+import { CostFigures, CostGantt, type GanttRow } from './cost-info'
 
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/
 /**
@@ -145,9 +145,25 @@ export default async function CostDashboardPage(props: {
     .sort((a, b) => (b.total > a.total ? 1 : b.total < a.total ? -1 : 0))
     .slice(0, 15)
   const rankedTotal = ranked.reduce((a, r) => a + r.total, 0n)
+  // 계약별 기간 막대의 줄 — 계약 기간 · 거래처 · 주기는 계약 목록에서(같은 권한). 플랜 단가 줄(13-124)은 기간이 없다
+  const contractOf = new Map(contracts.map((c) => [c.id, c]))
+  const gantt: GanttRow[] = ranked.map((r) => {
+    const c = contractOf.get(r.id)
+    return {
+      id: r.id, name: r.name, href: r.href, onetime: r.onetime, total: r.total,
+      sub: c ? [c.vendor, ko.contractCycle[c.cycle]].filter(Boolean).join(' · ') : null,
+      term: c ? { start: c.startDate, end: c.endDate } : null,
+    }
+  })
 
   // 주기 버튼(13-9)의 건수 — 그 주기 하나만 골랐을 때 고른 기간에 월 환산이 있는 계약 수. 같은 기간 · 같은 권한의 `accruals` 에서 센다
   const contractsIn = (cycle: ContractCycle) => new Set(accruals.filter((a) => !a.plan && a.cycle === cycle).map((a) => a.contractId)).size
+  // 관리용 월간 비용의 주기별 구성(리뷰 R-156) — 계약별 순위와 같은 읽기(덮인 달 빼고 남은 몫, 고른 주기만). 플랜 단가 줄은 주기 밖이라 따로(카드가 나머지로 셈)
+  const byCycle = CYCLES.filter((c) => passes(cycles, 'or', (x) => x === c)).map((cycle) => ({
+    cycle,
+    krw: accruals.filter((a) => !a.covered && !a.plan && a.cycle === cycle).reduce((t, a) => t + BigInt(a.countedKrw ?? a.amountKrw), 0n),
+    n: contractsIn(cycle),
+  })).filter((c) => c.krw > 0n)
   const sentence = filterSentence([{ subject: ko.sentenceCycle, labels: cycles.map((c) => ko.contractCycle[c]), op: 'or' }], byContract.size)
 
   return (
@@ -156,12 +172,9 @@ export default async function CostDashboardPage(props: {
       <PageHead title={ko.costTitle} desc={ko.bothNote} />
       <LinkTabs tabs={views} current={view} href={`/${locale}/costs`} label={ko.costViewsLabel} />
 
-      {/* 요약 띠(13-63) — 고른 기간의 실제 지출 · 월 환산 · 일회성 몫 합(예전 숫자 상자 셋). 필터 버튼(계약 수)과 기준이 달라 띠로 둔다(13-117) */}
-      <SummaryBand label={ko.costTotalsLabel}>
-        <SummaryItem label={ko.paidLabel} value={won(totalPaid)} sub={ko.paidHelp} />
-        <SummaryItem label={ko.accruedLabel} value={won(totalAccrued)} sub={ko.accruedHelp} />
-        <SummaryItem label={ko.onetimeLabel} value={won(totalOnetime)} sub={ko.onetimeHelp} />
-      </SummaryBand>
+      {/* 위 세 카드(인포그래픽형, 리뷰 R-156 · 시안 CostsInfo — 예전 요약 띠 13-63) — 고른 기간의 실제 지출 · 관리용 월간 비용 · 일회성 몫 합.
+          관리용 월간 비용은 주기별 범주 막대, 일회성 몫은 관리용 월간 비용 가운데 비율. 필터 버튼(계약 수)과 기준이 달라 따로 둔다(13-117) */}
+      <CostFigures paid={totalPaid} accrued={totalAccrued} onetime={totalOnetime} byCycle={byCycle} label={ko.costTotalsLabel} />
 
       {/*
         필터 줄(13-118) — 주기 버튼(13-9 · 13-217) 연 결제 · 월 결제 · 일회성과 기간 칸. "전체" 버튼이 없어 아무것도 고르지 않은 것이 전체이고, 고른 버튼을 다시 누르면 풀린다.
@@ -193,7 +206,7 @@ export default async function CostDashboardPage(props: {
       {/* 결과 문장(13-7) — 고른 주기와 그 기간에 월 환산이 있는 계약 수 */}
       {sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}
 
-      <section className="costs__block">
+      <section className="costs__block costs__block--card">
         <h2>{ko.byMonth}</h2>
         {months.length === 0 ? (
           <p className="empty">{ko.noCost}</p>
@@ -203,6 +216,8 @@ export default async function CostDashboardPage(props: {
             <ul className="bars" role="list">
               {filled.map((m) => (
                 <li key={m.period} className={m.period === today ? 'is-now' : undefined}>
+                  {/* 기록이 없는 달은 막대 없이 "기록 없음"(README 화면별 판단) — 기록이 있는 0원 달과 가른다 */}
+                  {!byPeriod.has(m.period) ? <span className="bars__none">{ko.cfNoRecord}</span> : (
                   <div className="bars__pair">
                     {/* 실제 지출과 월 환산을 나란히 세운다. 같은 색으로 쌓지 않는다. */}
                     <span
@@ -225,7 +240,10 @@ export default async function CostDashboardPage(props: {
                       )}
                     </span>
                   </div>
+                  )}
                   <span className="bars__label">{showDate(m.period)}</span>
+                  {/* 막대는 그림이다 — 같은 값을 글자로(읽기 도구) */}
+                  {byPeriod.has(m.period) && <span className="sr-only">{ko.cfMonthText(won(m.paidKrw), won(m.accruedKrw))}</span>}
                   {/* 환불이 커서 그 달 실지출이 음수면 0 인 달과 똑같이 보인다. */}
                   {BigInt(m.paidKrw) < 0n && (
                     <span className="bars__minus">{ko.refundMonth}</span>
@@ -245,7 +263,7 @@ export default async function CostDashboardPage(props: {
         </p>
       </section>
 
-      <section className="costs__block">
+      <section className="costs__block costs__block--card">
         <h2>
           {ko.byContract}
           <span className="count">{ranked.length}</span>
@@ -253,25 +271,8 @@ export default async function CostDashboardPage(props: {
         {ranked.length === 0 ? (
           <p className="empty">{ko.noCost}</p>
         ) : (
-          <ul className="costs__rank">
-            {ranked.map((r) => (
-              <li key={r.id}>
-                <Link href={r.href}>{r.name}</Link>
-                {/* 태그가 없는 행도 자리를 차지해야 한다. 비우면 격자 열이 밀려 막대가 사라진다. */}
-                <span className="costs__rank-tag">
-                  {r.onetime && <span className="tag tag--onetime">{ko.contractCycle.ONETIME}</span>}
-                </span>
-                <span className="costs__rank-bar">
-                  <span
-                    style={{
-                      width: `${rankedTotal > 0n ? Number((r.total * 100n) / rankedTotal) : 0}%`,
-                    }}
-                  />
-                </span>
-                <b className="num">{won(r.total)}</b>
-              </li>
-            ))}
-          </ul>
+          // 계약별 기간 막대(시안 "계약별 월간 비용과 기간") — 금액 · 순서 · 링크는 예전 순위 그대로
+          <CostGantt rows={gantt} from={from} to={to} label={ko.byContract} />
         )}
       </section>
 
