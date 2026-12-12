@@ -100,6 +100,14 @@ export default async function CostDashboardPage(props: {
    * 중간에 비용이 0 인 달이 있으면 축이 건너뛰어 그림과 기간이 어긋난다.
    */
   const byPeriod = new Map(months.map((m) => [m.period, m]))
+  /**
+   * 기록 시작 = 고른 기간에서 값이 처음 잡힌 달. 그 앞 달은 "기록 없음", 그 뒤로 값이 0 인 달은 "₩0"
+   * (README pages-info-1212 "비용(월별 비용 탭)" · 13-233 — 기록이 없는 것과 0 인 것을 같은 모양으로 그리지 않는다).
+   */
+  const firstRecord = months.reduce<string | null>((min, m) => (min === null || m.period < min ? m.period : min), null)
+  const monthState = (m: { period: string; paidKrw: string; accruedKrw: string }) =>
+    firstRecord === null || m.period < firstRecord ? 'none'
+      : BigInt(m.paidKrw) === 0n && BigInt(m.accruedKrw) === 0n ? 'zero' : 'bars'
   const filled: typeof months = []
   for (let cur = from; cur <= to; cur = addMonths(cur, 1)) {
     filled.push(
@@ -216,8 +224,9 @@ export default async function CostDashboardPage(props: {
             <ul className="bars" role="list">
               {filled.map((m) => (
                 <li key={m.period} className={m.period === today ? 'is-now' : undefined}>
-                  {/* 기록이 없는 달은 막대 없이 "기록 없음"(README 화면별 판단) — 기록이 있는 0원 달과 가른다 */}
-                  {!byPeriod.has(m.period) ? <span className="bars__none">{ko.cfNoRecord}</span> : (
+                  {/* 기록 시작 전 달은 "기록 없음", 기록이 있는 0원 달은 "₩0"(README 화면별 판단) — 둘을 가른다 */}
+                  {monthState(m) === 'none' ? <span className="bars__none">{ko.cfNoRecord}</span>
+                    : monthState(m) === 'zero' ? <span className="bars__none bars__none--zero">{won('0')}</span> : (
                   <div className="bars__pair">
                     {/* 실제 지출과 월 환산을 나란히 세운다. 같은 색으로 쌓지 않는다. */}
                     <span
@@ -243,7 +252,7 @@ export default async function CostDashboardPage(props: {
                   )}
                   <span className="bars__label">{showDate(m.period)}</span>
                   {/* 막대는 그림이다 — 같은 값을 글자로(읽기 도구) */}
-                  {byPeriod.has(m.period) && <span className="sr-only">{ko.cfMonthText(won(m.paidKrw), won(m.accruedKrw))}</span>}
+                  {monthState(m) === 'bars' && <span className="sr-only">{ko.cfMonthText(won(m.paidKrw), won(m.accruedKrw))}</span>}
                   {/* 환불이 커서 그 달 실지출이 음수면 0 인 달과 똑같이 보인다. */}
                   {BigInt(m.paidKrw) < 0n && (
                     <span className="bars__minus">{ko.refundMonth}</span>

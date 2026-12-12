@@ -1,14 +1,13 @@
 import { randomBytes, randomInt } from 'node:crypto'
 import { expect, test, type Browser, type Page } from '@playwright/test'
-import { kstDay, overflowsX, uniqueTag, watchErrors } from './helpers'
+import { overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-156 — 비용 · 계약 월별 탭 인포그래픽형(03-decisions 13-234, 기준 그림 `mockup/pages-info-1212/CostsInfo.png`).
- * - 최고 관리자 — 이 시험이 만든 계약 셋(연 결제 · 월 결제 · 일회성, 공용 시험 DB 의 다른 계약보다 큰 금액이라 계약별 앞 15줄에 든다)으로
- *   위 세 카드(관리용 월간 비용의 주기별 막대 · 일회성 몫 비율), 달별 막대의 글자 값, 계약별 기간 막대를 본다. 밝은 · 어두운 × 1280 · 390px.
+ * - 최고 관리자 — 다른 시험이 쓰지 않는 해에 이 시험이 만든 계약 넷(연 결제 둘 · 월 결제 · 일회성)과 결제 기록으로
+ *   위 세 카드(관리용 월간 비용의 주기별 막대 · 일회성 몫 비율), 달별 막대(기록 없음 · ₩0 · 글자 값), 계약별 기간 막대를 본다. 밝은 · 어두운 × 1280 · 390px.
  * - 값이 적을 때 — 기록이 없는 기간(2000년)은 세 카드가 ₩0 이고 그래프 없이 안내 줄만.
  * - 권한 그룹 없는 사용자 — 비용 · 계약 메뉴 자체가 `cost` 조회 권한이라 404(월별 · 비교 탭 같음).
- * 공용 시험 DB 의 다른 계약도 함께 보이므로 합계 숫자는 단언하지 않고, 이 시험의 계약 줄 · 막대 글을 본다.
  * 출처 IP 는 문서용 예약 대역 198.51.100.200 ~ 249(다른 시험과 겹치지 않음). 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만.
  */
 const BASE = 'http://localhost:3000'
@@ -24,21 +23,32 @@ const shot = async (page: Page, name: string) => {
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png`, fullPage: true })
 }
 
-async function seed(page: Page, tag: string) {
+/**
+ * 공용 시험 DB 의 다른 계약이 섞이지 않게 **아무 시험도 쓰지 않는 해**(1970 ~ 1999 중 하나, 실행마다 다름)에 계약 넷을 만든다(리뷰 207 ②).
+ * 1 · 2월은 값이 없어 "기록 없음", 3 ~ 5월은 월 결제, 6 · 7월은 기록이 있는 0원 달 "₩0", 8월부터 연 결제 둘 · 일회성.
+ * 금액은 시안 규모(수십만 ~ 수백만 원), 결제 기록(실제 지출)도 함께 둔다. 연 · 월 결제는 끝나는 날로 해지해 갱신 목록에 남기지 않는다.
+ */
+async function seed(page: Page, tag: string, y: number) {
   const sw = await post<{ id: string }>(page, '/api/account/software', { name: `예시 비용 도구 ${tag}`, vendor: null, type: 'SAAS', note: null })
-  const base = { vendor: '예시 벤더', currency: 'KRW', autoRenew: false, softwareIds: [sw.id] }
-  const annual = await post<{ id: string }>(page, '/api/cost/contracts', {
-    ...base, name: `예시 연 계약 ${tag}`, cycle: 'ANNUAL', amount: '9000000000',
-    startDate: kstDay({ months: -3 }), endDate: kstDay({ months: 9, days: -1 }), renewDate: kstDay({ months: 9, days: -1 }),
+  const base = { vendor: '예시 벤더', currency: 'KRW', autoRenew: false, softwareIds: [sw.id], renewDate: null }
+  const make = (name: string, cycle: string, amount: string, startDate: string, endDate: string) =>
+    post<{ id: string }>(page, '/api/cost/contracts', { ...base, name: `${name} ${tag}`, cycle, amount, startDate, endDate })
+  const monthly = await make('예시 월 계약', 'MONTHLY', '350000', `${y}-03-01`, `${y}-05-31`)
+  const annual = await make('예시 연 계약', 'ANNUAL', '6000000', `${y}-08-01`, `${y + 1}-07-31`)
+  const annual2 = await make('예시 연 계약 둘', 'ANNUAL', '2400000', `${y}-10-01`, `${y + 1}-09-30`)
+  const onetime = await make('예시 일회성', 'ONETIME', '1200000', `${y}-09-01`, `${y + 1}-08-31`)
+  const pay = (contractId: string, paidAt: string, amountKrw: string) => post(page, '/api/cost/payments', {
+    contractId, paidAt, amountForeign: null, currency: null, fxRate: null, fxSource: null, amountKrw, note: null, period: paidAt.slice(0, 7),
   })
-  await post(page, '/api/cost/contracts', {
-    ...base, name: `예시 월 계약 ${tag}`, cycle: 'MONTHLY', amount: '400000000',
-    startDate: kstDay({ months: -8 }), endDate: kstDay({ months: 16 }), renewDate: null,
-  })
-  await post(page, '/api/cost/contracts', {
-    ...base, name: `예시 일회성 ${tag}`, cycle: 'ONETIME', amount: '3000000000',
-    startDate: kstDay({ months: -1 }), endDate: kstDay({ months: 23 }), renewDate: null,
-  })
+  for (const m of ['03', '04', '05']) await pay(monthly.id, `${y}-${m}-25`, '350000')
+  await pay(annual.id, `${y}-08-05`, '6000000')
+  await pay(onetime.id, `${y}-09-05`, '1200000')
+  await pay(annual2.id, `${y}-10-05`, '2400000')
+  // 끝난 지 오래된 계약이 공용 시험 DB 의 "갱신이 다가온 계약" 에 영영 남지 않게, 끝나는 날로 해지해 둔다(월간 비용은 그대로)
+  for (const [c, end] of [[monthly, `${y}-05-31`], [annual, `${y + 1}-07-31`], [annual2, `${y + 1}-09-30`]] as const) {
+    const now = (await (await page.request.get(`/api/cost/contracts/${c.id}`)).json()) as { version: number }
+    await post(page, `/api/cost/contracts/${c.id}/state`, { version: now.version, action: 'TERMINATE', on: end })
+  }
   return { annual: annual.id }
 }
 
@@ -66,51 +76,61 @@ async function plainUser(browser: Browser, page: Page, tag: string) {
 }
 
 const card = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
-const showDay = (d: string) => d.replaceAll('-', '/')
 
-test('비용 월별 — 위 세 카드 · 달별 막대 · 계약별 기간 막대, 밝은 · 어두운 × 1280 · 390px (R-156)', async ({ page }) => {
+test('비용 월별 — 위 세 카드 · 달별 막대(기록 없음 · ₩0) · 계약별 기간 막대, 밝은 · 어두운 × 1280 · 390px (R-156)', async ({ page }) => {
   test.setTimeout(180_000)
   const errors = watchErrors(page)
   const tag = uniqueTag(5)
-  const ids = await seed(page, tag)
+  const y = 1970 + randomInt(30)
+  const ids = await seed(page, tag, y)
+  const url = `/ko/costs?from=${y}-01&to=${y}-12`
 
   await page.setViewportSize({ width: 1280, height: 1000 })
-  await page.goto('/ko/costs')
-  await expect(card(page, '실제 지출').locator('.info-card__big')).toHaveText(/^-?₩[\d,]+$/)
-  // 관리용 월간 비용 — 주기별 범주 막대(연 결제 · 월 결제 · 일회성), 막대 글과 범례가 같은 값
+  await page.goto(url)
+  // 이 해에는 이 시험의 계약만 있으므로 합계를 단언한다.
+  // 실제 지출 = 35만 × 3 + 600만 + 120만 + 240만 = 1,065만
+  await expect(card(page, '실제 지출').locator('.info-card__big')).toHaveText('₩10,650,000')
+  // 관리용 = 월 35만 × 3 + 연 50만 × 5(8 ~ 12월) + 연 둘 20만 × 3(10 ~ 12월) + 일회성 10만 × 4(9 ~ 12월) = 455만
   const accrued = card(page, '관리용 월간 비용')
-  await expect(accrued.locator('.info-card__big')).toHaveText(/^₩[1-9][\d,]*$/)
-  const bar = accrued.getByRole('img')
-  await expect(bar).toHaveAttribute('aria-label', /^관리용 월간 비용 구성 — 연 결제 \d+ ₩[\d,]+, .*월 결제 \d+ ₩[\d,]+.*일회성 \d+ ₩[\d,]+/)
-  await expect(accrued.locator('.sw-legend li').first()).toContainText('연 결제')
-  // 일회성 몫 — 관리용 월간 비용 가운데 비율
+  await expect(accrued.locator('.info-card__big')).toHaveText('₩4,550,000')
+  await expect(accrued.getByRole('img')).toHaveAttribute('aria-label', '관리용 월간 비용 구성 — 연 결제 2 ₩3,100,000, 월 결제 1 ₩1,050,000, 일회성 1 ₩400,000')
+  await expect(accrued.locator('.sw-legend li')).toHaveText(['연 결제 2 ₩3,100,000', '월 결제 1 ₩1,050,000', '일회성 1 ₩400,000'])
   const onetime = card(page, '일회성 몫')
-  await expect(onetime.getByRole('img')).toHaveAttribute('aria-label', /^일회성 몫 — 관리용 월간 비용의 \d+%$/)
-  await expect(onetime).toContainText(/관리용 월간 비용의 \d+%/)
+  await expect(onetime.locator('.info-card__big')).toHaveText('₩400,000')
+  await expect(onetime.getByRole('img')).toHaveAttribute('aria-label', '일회성 몫 — 관리용 월간 비용의 9%')
 
-  // 달별 — 고른 기간(12달)을 그대로 펼치고, 막대마다 같은 값을 글자로
+  // 달별 — 1 · 2월은 기록 시작 전 "기록 없음", 6 · 7월은 기록이 있는 0원 달 "₩0"(리뷰 207 ①), 나머지는 막대와 숨은 글
   const months = page.locator('.bars li')
   await expect(months).toHaveCount(12)
-  await expect(months.first().locator('.sr-only')).toHaveText(/^실제 지출 -?₩[\d,]+ · 관리용 월간 비용 ₩[\d,]+$/)
+  for (const i of [0, 1]) {
+    await expect(months.nth(i).locator('.bars__none')).toHaveText('기록 없음')
+    await expect(months.nth(i).locator('.bars__bar')).toHaveCount(0)
+  }
+  for (const i of [5, 6]) {
+    await expect(months.nth(i).locator('.bars__none')).toHaveText('₩0')
+    await expect(months.nth(i).locator('.bars__bar')).toHaveCount(0)
+  }
+  await expect(months.nth(2).locator('.sr-only')).toHaveText('실제 지출 ₩350,000 · 관리용 월간 비용 ₩350,000')
+  await expect(months.nth(7).locator('.sr-only')).toHaveText('실제 지출 ₩6,000,000 · 관리용 월간 비용 ₩500,000')
   // 관리용 월간 비용 막대는 테두리, 실제 지출은 채움(design-system v3.8)
   const outline = await page.locator('.bars__bar--accrued').first().evaluate((el) => getComputedStyle(el).backgroundColor)
   expect(outline).toBe('rgba(0, 0, 0, 0)')
 
-  // 계약별 기간 막대 — 이 시험의 연 계약 줄: 거래처 · 주기, 막대 안 기간 글, 기간 합계와 비중
-  const rows = page.getByRole('list', { name: '계약별' }).locator('li')
+  // 계약별 기간 막대 — 이 시험의 넷만, 연 계약 줄: 거래처 · 주기, 막대 안 기간 글, 기간 합계와 비중
+  const rows = page.getByRole('list', { name: '계약별' }).locator(':scope > li')
+  await expect(rows).toHaveCount(4)
   const row = rows.filter({ has: page.locator(`a[href$="/contracts/${ids.annual}"]`) })
-  await expect(row).toHaveCount(1)
   await expect(row.locator('.cost-gantt__name p')).toHaveText('예시 벤더 · 연 결제')
-  await expect(row.locator('.cost-gantt__bar')).toHaveText(`${showDay(kstDay({ months: -3 }))} ~ ${showDay(kstDay({ months: 9, days: -1 }))}`)
-  await expect(row.locator('.cost-gantt__sum b')).toHaveText(/^₩[1-9][\d,]*$/)
-  await expect(row.locator('.cost-gantt__share')).toHaveText(/^\d+%$/)
+  await expect(row.locator('.cost-gantt__bar')).toHaveText(`${y}/08/01 ~ ${y + 1}/07/31`)
+  await expect(row.locator('.cost-gantt__sum b')).toHaveText('₩2,500,000')
+  await expect(row.locator('.cost-gantt__share')).toHaveText('55%')
   await expect(rows.filter({ hasText: `예시 일회성 ${tag}` }).locator('.tag--onetime')).toHaveText('일회성')
   await shot(page, 'r156-costs-light-1280')
 
   for (const theme of ['light', 'dark'] as const) {
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 1000 })
-      await page.goto('/ko/costs')
+      await page.goto(url)
       if (theme === 'dark') {
         await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
         await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(23, 24, 28)')
