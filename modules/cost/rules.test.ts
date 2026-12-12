@@ -7,7 +7,7 @@ import {
   bookMissing as hwMissing, bookTotals as hwTotals, depreciationAt as hwMonth, disposalLossIn as hwLoss, hardwareBook as hwBook,
   replacementEstimate as hwRepl, summarizeHardware as hwSummary, type Purchase as HwPurchase,
 } from './rules'
-import { seatCells, topShares } from './rules'
+import { jobShares, seatCells, termProgress, topShares } from './rules'
 import { ko } from './locales/ko'
 import { showDate } from '@/core/ui/date'
 import { CONTRACT_TERM_MONTHS, termEndDay } from '@/core/domain/contract-term'
@@ -1540,5 +1540,24 @@ describe('소프트웨어 카드 시트 격자 · 금액 앞 여섯(리뷰 R-154
     const r = topShares(rows)
     expect(r.top.map((x) => x.krw)).toEqual([9n, 7n, 5n, 4n, 3n, 2n])
     expect(r.rest).toEqual({ count: 1, krw: 1n })
+  })
+})
+
+describe('termProgress — 계약 기간 진행률(리뷰 R-155)', () => {
+  it('시작일부터 끝까지 오늘이 지난 비율, 0 ~ 100 으로 자른다', () => {
+    expect(termProgress('2026-01-01', '2026-01-11', '2026-01-06')).toBe(50)
+    expect(termProgress('2026-01-01', '2026-01-11', '2025-12-01')).toBe(0)
+    expect(termProgress('2026-01-01', '2026-01-11', '2026-02-01')).toBe(100)
+  })
+  it('끝이 시작보다 늦지 않으면 막대가 없다', () => {
+    expect(termProgress('2026-01-11', '2026-01-11', '2026-01-11')).toBeNull()
+  })
+})
+
+describe('jobShares — 직무별 계정 수(리뷰 R-155)', () => {
+  it('재직자인 직무로 세고, 직무로 고를 수 없는 계정은 outside, 많은 순', () => {
+    const roles = [{ name: '운영', activePersonIds: ['b'] }, { name: '개발자', activePersonIds: ['a', 'c'] }, { name: '재무', activePersonIds: ['z'] }]
+    const pool = [{ personId: 'a' }, { personId: 'b' }, { personId: 'c' }, { personId: 'c' }, { personId: 'x' }]
+    expect(jobShares(pool, roles)).toEqual({ roles: [{ name: '개발자', n: 3 }, { name: '운영', n: 1 }], outside: 1 })
   })
 })

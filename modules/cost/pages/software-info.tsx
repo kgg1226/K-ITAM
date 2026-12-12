@@ -198,16 +198,48 @@ export function SoftwareCards({ rows, costs, showCost, locale }: { rows: CardRow
   )
 }
 
-function SeatGrid({ used, total }: { used: number; total: number }) {
-  const g = seatCells(used, total)
+/**
+ * 시트 격자(README 공통 판단 5). `over` 를 주면 플랜 여럿을 더한 격자다(소프트웨어 상세 요약 카드, 리뷰 R-155) — 플랜마다 센 넘긴 시트를
+ * 붉은 칸으로 따로 잇는다(더한 사용 수가 더한 상한보다 작아도 넘긴 플랜이 있으면 보인다).
+ */
+export function SeatGrid({ used, total, over }: { used: number; total: number; over?: number }) {
+  const extra = over ?? Math.max(0, used - total)
+  const base = seatCells(over === undefined ? used : Math.min(total, used - over), total)
+  const g = over === undefined ? base : { ...base, over: over > 0 ? Math.max(1, Math.round(over / base.unit)) : 0 }
   return (
     <>
-      <div className="sw-grid" role="img" aria-label={ko.cardGridLabel(used, total, Math.max(0, used - total))}>
+      <div className="sw-grid" role="img" aria-label={ko.cardGridLabel(used, total, extra)}>
         {Array.from({ length: g.used }, (_, i) => <span key={`u${i}`} className="is-used" />)}
         {Array.from({ length: g.free }, (_, i) => <span key={`f${i}`} />)}
         {Array.from({ length: g.over }, (_, i) => <span key={`o${i}`} className="is-over" />)}
       </div>
       {g.unit > 1 && <p className="info-card__note">{ko.cardCellUnit(g.unit)}</p>}
+    </>
+  )
+}
+
+/**
+ * 범주 막대 하나와 범례(리뷰 R-155) — 소프트웨어 상세의 월간 비용(플랜별) · 직무별 계정 수가 쓴다. 앞 여섯은 범주색(--c1 ~ --c6),
+ * `gray` 인 범주(계약 · 직무 없음 · 그 외 n개)는 --cg 로 맨 끝이다(README 공통 판단 4). 막대는 `label` 로 같은 값을 글자로 주고,
+ * 범례는 같은 값이 있으니 읽기 도구에서 감춘다.
+ */
+export function ShareBar({ parts, label, unit = (v) => String(v) }: {
+  parts: { name: string; v: bigint | number; gray?: boolean }[]
+  label: (text: string) => string
+  unit?: (v: bigint | number) => string
+}) {
+  let tone = 0
+  const shown = parts.map((p) => ({ ...p, tone: p.gray ? 'cg' : TONES[tone++] ?? 'cg' }))
+  return (
+    <>
+      <div className="info-bar sw-bar" role="img" aria-label={label(shown.map((p) => `${p.name} ${unit(p.v)}`).join(', '))}>
+        {shown.map((p, i) => <span key={p.name + i} className={`info-bar__seg sw-tone--${p.tone}`} style={{ flexGrow: Number(p.v) }} />)}
+      </div>
+      <ul className="sw-legend" aria-hidden="true">
+        {shown.map((p, i) => (
+          <li key={p.name + i} title={p.name}><i className={`info-dot sw-tone--${p.tone}`} /><span className="sw-legend__name">{p.name}</span> <b className="tnum">{unit(p.v)}</b></li>
+        ))}
+      </ul>
     </>
   )
 }

@@ -7,6 +7,7 @@ import { MoreMenu, type MoreItem } from '@/core/ui/more-menu'
 import { SeatUse } from '@/core/ui/seat-tag'
 import { CHIP_NO_PLAN, CHIP_SHARED, type PlanDto } from '@/modules/account/reads'
 import type { IdlePlanSeatsDto, PlanRenewalDto } from '../dto'
+import { SeatGrid } from './software-info'
 import { ko } from '../locales/ko'
 
 /**
@@ -21,7 +22,9 @@ import { ko } from '../locales/ko'
  *   **"월 환산" 칸**(플랜 단가로 센 이번 달 비용 — 05-questions R37-1, 리뷰 R-38)은 `costs` 가 있을 때만. "월 비용" 은 쓰지 않는 말이다(06-glossary).
  * - 빈 좌석이 있는 단가 플랜은 **좌석 칸 아래 한 줄**(03-decisions 13-182 · 13-184, 리뷰 R-97) — 월 결제 · 계약 없음 "축소 가능 · 매월 ₩x"(경고색),
  *   연 결제 "다음 갱신 시 축소 권고(날짜) · 연 ₩x"(안내색). 색만으로 가르지 않는다 — 글이 다르다. `costs` 에 `idle` 이 있을 때만(`cost.amount`).
- * - 좁으면(표 너비 34rem 아래) 줄마다 카드로 쌓는다 — 머리 줄을 숨기고 칸마다 `data-label` 을 이름으로 붙인다
+ * - 인포그래픽형(리뷰 R-155, 시안 `SoftwareDetailInfo` "플랜 요약") — 표의 짜임(줄 · 칸 · 머리)은 그대로 두고 **줄마다 카드**로 그린다. 넓으면 두 칸 격자,
+ *   좁으면 한 칸. 시트 칸에 시트 격자를 더하고 막대는 감춘다. 칸 이름은 머리 줄 대신 `data-label` 로 붙는다.
+ * - (예전) 좁으면(표 너비 34rem 아래) 줄마다 카드로 쌓는다 — 머리 줄을 숨기고 칸마다 `data-label` 을 이름으로 붙인다
  *   (Modern Web Guidance "responsive-table"). 가로로 밀지 않으므로 ⋯ 메뉴가 잘리지 않는다.
  */
 /** 빈 좌석 줄(13-182 · 13-184) — 월 결제는 경고색, 연 결제는 안내색. 환율이 없으면 금액 자리에 "환율 없음" */
@@ -77,7 +80,7 @@ export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref
   )
 
   return (
-    <div className="plan-summary">
+    <div className="plan-summary plan-summary--cards">
       <table>
         <caption>{ko.planSummaryCaption}</caption>
         <thead>
@@ -105,7 +108,11 @@ export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref
                     {p.used !== undefined && p.seatTotal !== undefined ? (
                       // "사용 n시트" 와 막대, 넘을 때만 "n시트 초과" · 남을 때만 "미사용 n시트" — 상한 숫자는 적지 않는다(13-193 ①).
                       // 상한이 없으면 막대 없이 이용자 수(03-flows 10 "상한 없는 플랜")
-                      <SeatUse used={p.seatTotal === null ? (p.members ?? p.used) : p.used} total={p.seatTotal} className="plan-summary__seat" />
+                      <>
+                        {/* 시트 격자(인포그래픽형, 리뷰 R-155 · README 공통 판단 5) — 글자 "사용 n시트" · 꼬리표가 같은 뜻을 말한다(상한 숫자는 적지 않는다, 13-193 ①) */}
+                        {p.seatTotal !== null && <SeatGrid used={p.used} total={p.seatTotal} />}
+                        <SeatUse used={p.seatTotal === null ? (p.members ?? p.used) : p.used} total={p.seatTotal} className="plan-summary__seat" />
+                      </>
                     ) : '—'}
                     {costs?.[p.id]?.idle && <IdleLine idle={costs[p.id]!.idle!} />}
                   </td>
