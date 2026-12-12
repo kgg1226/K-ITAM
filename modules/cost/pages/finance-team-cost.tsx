@@ -108,6 +108,11 @@ function Bars({ d }: { d: TeamCostFinanceDto }) {
     <section className="fin-page__card" aria-labelledby="fin-team-bars">
       <div className="fin-page__head">
         <h2 id="fin-team-bars">{t.barsTitle(showDate(d.periods[lastI]))}</h2>
+        {/* 범례는 머리 오른쪽 한 곳(design-system "차트" — 칸마다 견본을 되풀이하지 않는다, 13-233 ②). 글은 줄마다 금액 앞 이름이 읽힌다 */}
+        <ul className="fin__legend fin-page__bars-legend" aria-hidden="true">
+          <li><span className="fin__swatch fin-line__tone--paid" /><span className="fin__legend-name">{ko.fin.payMonthly}</span></li>
+          <li><span className="fin__swatch fin-line__tone--accrued" /><span className="fin__legend-name">{ko.fin.payAnnual}</span></li>
+        </ul>
       </div>
       <ul className="fin-page__bars">
         {d.rows.map((r) => {
@@ -124,7 +129,8 @@ function Bars({ d }: { d: TeamCostFinanceDto }) {
               <span className="fin-page__label">
                 {r.name}<small>{t.barSub(r.people, per === null ? null : won(per))}</small>
                 <span className="fin-page__pay">
-                  {pay.map((p) => <span key={p.key}><span className={`fin__swatch fin-line__tone--${p.tone}`} aria-hidden="true" />{p.label} <span className="fin-page__pay-num">{won(p.krw)}</span></span>)}
+                  {/* 금액 앞 색 견본은 두지 않는다 — 막대 범례가 같은 뜻(13-233 ②) */}
+                  {pay.map((p) => <span key={p.key}>{p.label} <span className="fin-page__pay-num">{won(p.krw)}</span></span>)}
                 </span>
               </span>
               <span className="fin-page__track" aria-hidden="true">

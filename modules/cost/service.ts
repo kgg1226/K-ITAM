@@ -40,7 +40,7 @@ import {
   FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type FxQuote, leaveAccountCosts,
   idleSeatCover, idleSeatKrw, idleSeats, monthTrend, byPayPart, planPayPart, teamPayParts, type IdleCoverTarget, type PayPart,
   bookTotals, depreciationAt, disposalLossIn, hardwareBook, replacementEstimate, type BookTotals, type HardwareBookItem, type ReplacementCell,
-  byIdleNow, changePct, idleStreak, needsCleanup, periodsBetween, recordedMonths, renewalMonths,
+  byIdleNow, changePct, idleStreak, needsCleanup, periodsBetween, idleMonthKind, recordStart, recordedMonths, renewalMonths,
   cpiRates,
 } from './rules'
 import { ECOS_MONTHS, fetchCpiIndex, type EcosFetch } from './ecos'
@@ -2955,6 +2955,7 @@ export async function getIdleSeatsFinance(ctx: Ctx, q: { months: 12 | 6 | 3 }, t
     softwareId: p.softwareId, planId: p.planId, label: p.label, idle: p.idle, cleanup: needsCleanup(p.streak),
     nowKrw: p.seatKrw ? BigInt(p.seatKrw) * BigInt(p.idle) : null,
   })))
+  const start = recordStart(firstRecord, months)
   return {
     months: q.months,
     recorded: recordedMonths(firstRecord, months),
@@ -2969,7 +2970,7 @@ export async function getIdleSeatsFinance(ctx: Ctx, q: { months: 12 | 6 | 3 }, t
     trend: showAmount ? months.map((period) => {
       const all = byMonth.get(period)!
       const monthly = monthlyBy.get(period)!
-      return { period, krw: all.toString(), monthly: monthly.toString(), annual: (all - monthly).toString() }
+      return { period, krw: all.toString(), monthly: monthly.toString(), annual: (all - monthly).toString(), recorded: idleMonthKind(period, start, all.toString()) !== 'none' }
     }) : null,
     plans,
   }

@@ -110,6 +110,8 @@ function Trend({ trend, now }: { trend: NonNullable<IdleSeatsFinanceDto['trend']
       <FinStack
         label={t.chartLabel(showDate(periods[0]), showDate(last.period), won(last.krw))}
         periods={periods}
+        missing={(i) => !trend[i]!.recorded}
+        missingText={t.noRecord}
         parts={[
           { key: 'monthly', label: ko.fin.payMonthly, tone: 'paid', values: trend.map((p) => p.monthly) },
           { key: 'annual', label: ko.fin.payAnnual, tone: 'accrued', values: trend.map((p) => p.annual) },

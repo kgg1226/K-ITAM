@@ -1209,6 +1209,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .fin-page__head h2 { margin: 0; font-size: 16px; font-weight: 650; color: var(--tx); }
 .fin-page__head b { font-variant-numeric: tabular-nums; color: var(--tx); }
 /* 머리 줄의 이름(가장 큰 달 · 소프트웨어)이 길어도 문서 폭을 넘지 않게 — 리뷰 R-103 의 줄바꿈 길 */
+.fin-page__bars-legend { margin: 0 0 0 auto; }
 .fin-page__head > span { min-width: 0; max-inline-size: 100%; overflow-wrap: anywhere; }
 .fin-page__muted { color: var(--tx3); font-size: 13px; }
 /* 내년 예상 비용의 기준 연도 — 고르는 칸 없이 글로(03-decisions 13-222 ⑦) */
@@ -1273,11 +1274,12 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .fin-stack__area { display: flex; align-items: flex-end; justify-content: center; block-size: 140px; border-bottom: 1px solid var(--bd); }
 .fin-stack__bar { display: flex; flex-direction: column-reverse; inline-size: 60%; min-block-size: 0; gap: 1px; border-radius: 3px 3px 0 0; overflow: hidden; }
 .fin-stack__seg { flex-basis: 0; min-block-size: 2px; }
+/* 기록 시작 전 달(13-233 ①) — 막대 · 금액 없이 칸 아래 "기록 없음" 12px 보조 글자색 */
+.fin-stack__none { margin: 4px 0 0; font-size: 12px; color: var(--tx3); }
 .fin-stack__parts { margin: 4px 0 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--tx2); text-align: start; }
 .fin-stack__parts div { display: flex; flex-direction: column; }
 .fin-stack__parts dt { display: flex; align-items: flex-start; gap: 4px; word-break: keep-all; overflow-wrap: anywhere; min-width: 0; }
-.fin-stack__parts dt .fin__swatch { margin-top: 2px; align-self: flex-start; }
-.fin-stack__parts dd { margin: 0 0 0 12px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--tx); }
+.fin-stack__parts dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--tx); }
 /* 팀 막대의 두 칸(13-211) — 칸 이름 · 금액은 막대 아래 글 */
 .fin-page__pay { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 2px 0 0; font-size: 12px; color: var(--tx2); }
 .fin-page__part { flex-basis: 0; }
