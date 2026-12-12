@@ -1007,7 +1007,7 @@ export async function validateAttrs(
   return validateAttrValues(defs, attrs)
 }
 
-/** 목록·상세에서 "노트북 > 맥북 > 14인치" 처럼 보여줄 때 쓴다. */
+/** 목록·상세에서 "노트북 > 업무용 > 14인치" 처럼 보여줄 때 쓴다. */
 export async function getClassPath(ctx: Ctx, classId: string): Promise<ClassPathDto> {
   requireRead(ctx)
   const names: string[] = []

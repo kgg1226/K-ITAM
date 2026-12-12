@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { planNamed, releaseAccountsOf, softwareNamed, uniqueTag } from './helpers'
+import { planNamed, releaseAccountsOf, setPlanSeats, softwareNamed, uniqueTag } from './helpers'
 
 /**
  * U-12d(03-decisions ⑩ S-3 · S-6 · S-7, 정본 Ex03 · Ex04) — 소프트웨어 목록은 표 + 우측 할당 영역 + 요약 카드,
@@ -44,9 +44,11 @@ test('소프트웨어 목록 — 표의 이용자/시트는 상한 있는 플랜
   const c = await person(page, tag, 3)
   // 가: 상한 2석에 3명(1석 초과) + 상한 없는 플랜 → 3 / 2. 나: 상한 5석에 1명 → 1 / 5
   const ga = await software(page, `E2E 목록 SW ${tag} 가`)
-  const gaFull = await plan(page, ga, '기본', 2)
+  // 넘는 할당은 막히므로(13-223) 상한 없이 할당한 뒤 2석으로 줄인다 — 상한을 넘겨 쓰는 기존 데이터
+  const gaFull = await plan(page, ga, '기본', null)
   await plan(page, ga, '뷰어', null)
   for (const [i, p] of [a, b, c].entries()) await account(page, ga, gaFull, p.id, `u12d-${tag}-ga-${i}`)
+  await setPlanSeats(page, ga, gaFull, 2)
   const na = await software(page, `E2E 목록 SW ${tag} 나`)
   await account(page, na, await plan(page, na, '팀', 5), a.id, `u12d-${tag}-na`)
 

@@ -81,7 +81,7 @@ async function seed() {
   const g = await prisma.asset.findUniqueOrThrow({ where: { id: gone.id } })
   await runAction(su, { id: gone.id, action: 'DISPOSE', confirmAssetNo: g.assetNo, confirmSerial: g.serial, reason: '노후' })
   await prisma.asset.update({ where: { id: a.id }, data: { purchasedAt: new Date('2026-03-02T00:00:00Z') } })
-  const sw = await createSoftware(admin, { name: 'Figma', vendor: null, type: 'SAAS', note: null })
+  const sw = await createSoftware(admin, { name: 'Sketchline', vendor: null, type: 'SAAS', note: null })
   await prisma.softwareAccount.create({
     data: { softwareId: sw.id, personId: p2.id, loginId: 'san@example.com', consumesSeat: false },
   })
@@ -104,7 +104,7 @@ describe('즉시 내보내기 — 세 대상의 칸 · 범위', () => {
     expect([held['사용자'], held['취득일'], held['운영 상태']]).toEqual(['김지원', '2026-03-02', '사용 중'])
     expect(Object.keys(held).at(-1)).toBe('취득일')
     const accounts = rowsOf(files.get('계정 목록.csv')!)
-    expect(accounts.map((x) => [x['소프트웨어'], x['사용자'], x['로그인 아이디'], x['상태']])).toEqual([['Figma', '이산', 'san@example.com', '활성']])
+    expect(accounts.map((x) => [x['소프트웨어'], x['사용자'], x['로그인 아이디'], x['상태']])).toEqual([['Sketchline', '이산', 'san@example.com', '활성']])
     // 이메일 칸은 없다 — 사용자는 이름 · 조직만
     expect(files.get('자산 목록.csv')).not.toContain('jiwon@example.com')
     expect(r.summary.files.map((f) => [f.name, f.rows])).toEqual([['자산 목록.csv', 2], ['계정 목록.csv', 1]])
@@ -119,7 +119,7 @@ describe('즉시 내보내기 — 세 대상의 칸 · 범위', () => {
     const all = [...files.values()].join('\n')
     for (const raw of ['김지원', '이산', 'san@example.com']) expect(all).not.toContain(raw)
     expect(rowsOf(files.get('자산 목록.csv')!).find((x) => x['이름'] === '업무 노트북')!['사용자']).toBe('김*원')
-    expect(rowsOf(files.get('계정 목록.csv')!)[0]).toMatchObject({ 소프트웨어: 'Figma', 사용자: '이*', '로그인 아이디': 'san***@example.com' })
+    expect(rowsOf(files.get('계정 목록.csv')!)[0]).toMatchObject({ 소프트웨어: 'Sketchline', 사용자: '이*', '로그인 아이디': 'san***@example.com' })
     // 빈 값은 빈 값 — 사용자가 없는 자산의 사용자 칸
     expect(rowsOf(files.get('자산 목록.csv')!).find((x) => x['이름'] === '예비 노트북')!['사용자']).toBe('')
     expect(files.get('목록.txt')).toContain('개인정보 가림: 켬')

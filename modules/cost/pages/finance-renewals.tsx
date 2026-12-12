@@ -140,7 +140,7 @@ function Table({ d, locale }: { d: RenewalsFinanceDto; locale: string }) {
             const used = [row.teams, row.seats === undefined ? null : x.seats(row.seats)].filter(Boolean).join(' · ')
             return (
               <tr key={row.contractId}>
-                <td className="mono" data-label={c.on}>{showDate(row.on)}</td>
+                <td className="tnum" data-label={c.on}>{showDate(row.on)}</td>
                 <th scope="row" data-label={c.software}>
                   {row.softwareId ? <Link href={softwareHref(locale, row.softwareId)}>{label}</Link> : label}
                 </th>

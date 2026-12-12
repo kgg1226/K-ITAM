@@ -56,21 +56,21 @@ const file = async (ctx: Ctx, target: string, name: string, extra: Record<string
 describe('소프트웨어 — 플랜마다 한 줄(13-109)', () => {
   async function world() {
     const manager = await createPerson(admin, { email: 'jiwon@example.com', name: '김지원', orgId: null, jobRoleId: null })
-    const slack = await prisma.software.create({ data: { name: 'Slack', type: 'SAAS', managerId: manager.id } })
-    const pro = await prisma.licensePlan.create({ data: { softwareId: slack.id, name: 'Pro', seatTotal: 5, order: 0 } })
-    const viewer = await prisma.licensePlan.create({ data: { softwareId: slack.id, name: 'Viewer', seatTotal: null, order: 1 } })
+    const talkbase = await prisma.software.create({ data: { name: 'Talkbase', type: 'SAAS', managerId: manager.id } })
+    const pro = await prisma.licensePlan.create({ data: { softwareId: talkbase.id, name: 'Pro', seatTotal: 5, order: 0 } })
+    const viewer = await prisma.licensePlan.create({ data: { softwareId: talkbase.id, name: 'Viewer', seatTotal: null, order: 1 } })
     const people = await Promise.all(['a', 'b', 'c'].map((x) =>
       createPerson(admin, { email: `user-${x}@example.com`, name: `사람 ${x}`, orgId: null, jobRoleId: null })))
     for (const [i, [planId, seat]] of ([[pro.id, true], [pro.id, true], [viewer.id, false]] as const).entries()) {
-      await prisma.softwareAccount.create({ data: { softwareId: slack.id, planId, personId: people[i]!.id, consumesSeat: seat } })
+      await prisma.softwareAccount.create({ data: { softwareId: talkbase.id, planId, personId: people[i]!.id, consumesSeat: seat } })
     }
     await prisma.software.create({ data: { name: '사내 위키', type: 'INTERNAL' } })
     // Pro 플랜만 덮는 계약 — 플랜별 갱신일(03-flows 13). 소프트웨어 전체 계약이 없으니 Viewer 는 비어 있다
     await createContract(admin, {
-      ...base, name: 'Slack Pro 연간', amount: '1200000', startDate: '2026-01-01', endDate: '2026-12-31', softwareIds: [slack.id],
-      planIds: { [slack.id]: pro.id },
+      ...base, name: 'Talkbase Pro 연간', amount: '1200000', startDate: '2026-01-01', endDate: '2026-12-31', softwareIds: [talkbase.id],
+      planIds: { [talkbase.id]: pro.id },
     } as Parameters<typeof createContract>[1])
-    return { slack, pro, viewer }
+    return { talkbase, pro, viewer }
   }
 
   it('플랜마다 한 줄 · 플랜 없는 소프트웨어는 플랜 칸이 빈 한 줄 · 시트 "사용 / 상한"(상한 없으면 무제한) · 관리 책임자', async () => {
@@ -78,8 +78,8 @@ describe('소프트웨어 — 플랜마다 한 줄(13-109)', () => {
     const { head, rows } = await file(admin, 'software', '소프트웨어.csv')
     expect(head).toEqual(['소프트웨어', '종류', '플랜', '시트', '이용자', '갱신일', '관리 책임자'])
     expect(rows.map((r) => [r['소프트웨어'], r['종류'], r['플랜'], r['시트'], r['이용자'], r['관리 책임자']])).toEqual([
-      ['Slack', 'SaaS', 'Pro', '2 / 5', '2', '김지원'],
-      ['Slack', 'SaaS', 'Viewer', '0 / 무제한', '1', '김지원'],
+      ['Talkbase', 'SaaS', 'Pro', '2 / 5', '2', '김지원'],
+      ['Talkbase', 'SaaS', 'Viewer', '0 / 무제한', '1', '김지원'],
       ['사내 위키', '내부 시스템', '', '', '', ''],
     ])
   })
@@ -177,8 +177,8 @@ describe('원장 사용자 — 최고 관리자만(13-110)', () => {
 describe('비용 — 계약마다 한 줄 · 기간 합(13-108)', () => {
   it('기간이 이번 달 하나면 기간 합의 합계 = 소프트웨어 월 환산 + 월 임대 · 유지보수 · 일회성은 월 환산 · 기간 합이 빈 칸', async () => {
     const start = `${kstToday().slice(0, 8)}01`
-    const sw = await prisma.software.create({ data: { name: 'Notion', type: 'SAAS' } })
-    await createContract(admin, { ...base, name: 'Notion 연간', amount: '3360000', startDate: start, endDate: '2099-12-31', months: 12, softwareIds: [sw.id] } as Parameters<typeof createContract>[1])
+    const sw = await prisma.software.create({ data: { name: 'Notewell', type: 'SAAS' } })
+    await createContract(admin, { ...base, name: 'Notewell 연간', amount: '3360000', startDate: start, endDate: '2099-12-31', months: 12, softwareIds: [sw.id] } as Parameters<typeof createContract>[1])
     const a = await registerAsset(admin, {
       name: '복합기', serial: null, classId: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
     })
@@ -189,7 +189,7 @@ describe('비용 — 계약마다 한 줄 · 기간 합(13-108)', () => {
     // 비고 칸 하나 더(13-124, 리뷰 R-38 — 플랜 단가 줄 · "단가로 셈"). 앞 여덟 칸은 그대로다
     expect(head).toEqual(['계약', '대상', '계약 기간', '금액', '계약 개월 수', '월간 비용', '기간 합', '일회성', '비고'])
     expect(rows.map((r) => [r['계약'], r['월간 비용'], r['기간 합'], r['일회성']])).toEqual([
-      ['Notion 연간', '280000', '280000', '아니오'],
+      ['Notewell 연간', '280000', '280000', '아니오'],
       ['복합기 임대', '50000', '50000', '아니오'],
       ['설치비', '', '', '예'],
     ])
@@ -200,14 +200,14 @@ describe('비용 — 계약마다 한 줄 · 기간 합(13-108)', () => {
   })
 
   it('손 보정한 달은 보정값 · 여러 달이면 기간 합은 달마다의 합 · 기간 밖에만 걸친 계약은 없다', async () => {
-    const sw = await prisma.software.create({ data: { name: 'Zoom', type: 'SAAS' } })
-    const { id } = await createContract(admin, { ...base, name: 'Zoom 연간', amount: '1200000', startDate: '2026-01-01', endDate: '2026-12-31', softwareIds: [sw.id] })
+    const sw = await prisma.software.create({ data: { name: 'Meetly', type: 'SAAS' } })
+    const { id } = await createContract(admin, { ...base, name: 'Meetly 연간', amount: '1200000', startDate: '2026-01-01', endDate: '2026-12-31', softwareIds: [sw.id] })
     const row = (await listAccruals(admin, { contractId: id })).find((x) => x.period === '2026-03')!
     await adjustAccrual(admin, { id: row.id, amountKrw: '0', note: '무상 달' })
     const old = await prisma.software.create({ data: { name: '옛 도구', type: 'SAAS' } })
     await createContract(admin, { ...base, name: '지난해 계약', amount: '1200000', startDate: '2025-01-01', endDate: '2025-12-31', softwareIds: [old.id] })
     const { rows } = await file(admin, 'costs', '비용.csv', { period: { from: '2026-02-01', to: '2026-04-30' } })
-    expect(rows.map((r) => [r['계약'], r['기간 합']])).toEqual([['Zoom 연간', '200000']])
+    expect(rows.map((r) => [r['계약'], r['기간 합']])).toEqual([['Meetly 연간', '200000']])
   })
 
   it('cost 조회가 없으면 잠기고 api 로도 막힌다 · 기간이 없으면 만들지 않는다', async () => {

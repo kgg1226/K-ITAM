@@ -3,7 +3,7 @@ import type { PanelProps } from '@/core/slots'
 import { changeText, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
 import { financeForecastHref, financeHardwareHref, financeIdleSeatsHref, financeRenewalsHref } from '@/core/ui/links'
-import { percentOf } from '../rules'
+import { partPercents } from '../rules'
 import { getFinanceOverview } from '../service'
 import type { FinanceOverviewDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -66,9 +66,9 @@ function Trend({ t }: { t: NonNullable<FinanceOverviewDto['trend']> }) {
   // 쌓인 막대(13-211) — 아래부터 소프트웨어 월 결제 · 연 결제 월분 · 하드웨어 감가상각. 공개 설정으로 숨긴 몫(null)은 칸이 없다
   const parts: StackPart[] = []
   const col = (pick: (p: TrendPoint) => string | null) => t.points.map((p) => pick(p) ?? '0')
-  if (first.monthly !== null) parts.push({ key: 'monthly', label: f.payMonthly, tone: 1, values: col((p) => p.monthly) })
-  if (first.annual !== null) parts.push({ key: 'annual', label: f.payAnnual, tone: 2, values: col((p) => p.annual) })
-  if (first.hardware !== null) parts.push({ key: 'hardware', label: f.partHardware, tone: 3, values: col((p) => p.hardware) })
+  if (first.monthly !== null) parts.push({ key: 'monthly', label: f.payMonthly, tone: 'paid', values: col((p) => p.monthly) })
+  if (first.annual !== null) parts.push({ key: 'annual', label: f.payAnnual, tone: 'accrued', values: col((p) => p.annual) })
+  if (first.hardware !== null) parts.push({ key: 'hardware', label: f.partHardware, tone: 'g', values: col((p) => p.hardware) })
   return (
     <div className="fin__trend">
       <div className="fin__head">
@@ -98,9 +98,10 @@ function Parts({ period, parts }: { period: string; parts: NonNullable<FinanceOv
   const hw = BigInt(parts.hardware)
   const total = sw + hw
   if (total === 0n) return null
+  const pct = partPercents(parts.software, parts.hardware)
   const items = [
-    { key: 'sw', label: f.partSoftware, krw: parts.software, pct: percentOf(sw, total), cls: 'fin__seg--sw' },
-    { key: 'hw', label: f.partHardware, krw: parts.hardware, pct: percentOf(hw, total), cls: 'fin__seg--hw' },
+    { key: 'sw', label: f.partSoftware, krw: parts.software, pct: pct.software, cls: 'fin__seg--sw' },
+    { key: 'hw', label: f.partHardware, krw: parts.hardware, pct: pct.hardware, cls: 'fin__seg--hw' },
   ]
   return (
     <div className="fin__parts">
@@ -284,6 +285,7 @@ function ForecastLine({ x, href }: { x: NonNullable<FinanceOverviewDto['forecast
       <Item title={f.forecastTitle} sub={f.forecastSub(pct)} href={href} />
       <td className="num" data-label={f.cols.amount}>{x.nextYearKrw !== undefined ? <b className="fin__amount">{won(x.nextYearKrw)}</b> : f.none}</td>
       <td data-label={f.cols.parts}>
+        {x.count === 0 && <span className="fin__empty">{f.forecastNone}</span>}
         {x.count > 0 && x.thisYearKrw !== undefined && x.nextYearKrw !== undefined && max > 0n && (
           <>
             <dl className="fin__compare">

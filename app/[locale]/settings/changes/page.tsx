@@ -22,6 +22,8 @@ import { WorkLegend, WorkTag } from '@/core/ui/work-tag'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
+import { CHANGE_PERIODS, changePeriod, periodProblem, pressedChangePeriods } from '@/core/domain/day'
+import { PeriodButtons } from '@/core/ui/period-buttons'
 import { Icon } from '@/core/ui/nav-icon'
 import type { ChangeSummary } from '@/core/domain/change-diff'
 import { ListEmpty } from '@/core/ui/list-empty'
@@ -94,10 +96,14 @@ export default async function ChangesPage(props: {
   const target = changeTarget(q.entity, q.id)
   // 버튼이 된 대상 종류만 받는다 — 모르는 값은 무시한다(R-36)
   const entities = target ? [target.entity] : pickMany(q.entity, ENTITY_KINDS)
+  // 기간이 거꾸로면 목록을 조회하지 않고 날짜 칸 아래에 알린다(03-decisions 13-229, 리뷰 R-132) — 내보내기와 같은 규칙 하나.
+  // 대상 종류 버튼의 건수는 그 기간을 빼고 센다 — 거꾸로인 기간으로 세면 "전체 0" 으로 줄어 버튼이 사라진다
+  const reversed = periodProblem({ from: q.from, to: q.to }) === 'reversed'
+  const period = reversed ? {} : { from: q.from, to: q.to }
   // `change_log` 조회 권한이 없으면 404 — service 의 `Forbidden` 을 그대로 두면 500 이다(리뷰 R-65 가)
   const [rows, counts] = await orNotFound(Promise.all([
-    listChanges(ctx, { entity: entities, entityId: target?.entityId, from: q.from, to: q.to }),
-    countChangesByEntity(ctx, { from: q.from, to: q.to }),
+    reversed ? Promise.resolve([] as ChangeRowDto[]) : listChanges(ctx, { entity: entities, entityId: target?.entityId, ...period }),
+    countChangesByEntity(ctx, period),
   ]))
   // 펼칠 한 건 — uuid 가 아니면 없는 것으로 본다(Prisma 까지 내려가면 500)
   const detailId = uuidOrUndefined(q.detail)
@@ -111,6 +117,12 @@ export default async function ChangesPage(props: {
     { subject: '대상 종류가', labels: entities.map(changeEntityWord), op: 'or' },
   ], entities.reduce((n, e) => n + (counts.byEntity[e] ?? 0), 0))
   const base = `/${locale}/settings/changes`
+  // 기간 버튼 넷(03-decisions 13-232, R-139) — 내보내기와 같은 계산(`quickPeriod`). 지금 두 날짜 칸과 같은 버튼이 선택 상태다
+  const now = new Date()
+  const pressed = pressedChangePeriods({ from: q.from, to: q.to }, now)
+  const periodButtons = CHANGE_PERIODS.map((k) => ({
+    key: k, label: common.changePeriods[k], ...changePeriod(k, now), pressed: pressed.includes(k),
+  }))
 
   return (
     <section className="changes">
@@ -157,15 +169,19 @@ export default async function ChangesPage(props: {
         */}
         <div>
           <label htmlFor="from">시작일</label>
-          <DateInput key={`from-${q.from ?? ''}`} id="from" name="from" defaultValue={q.from ?? ''} />
+          <DateInput key={`from-${q.from ?? ''}`} id="from" name="from" defaultValue={q.from ?? ''} aria-describedby={reversed ? 'period-err' : undefined} />
         </div>
         <div>
           <label htmlFor="to">종료일</label>
-          <DateInput key={`to-${q.to ?? ''}`} id="to" name="to" defaultValue={q.to ?? ''} />
+          <DateInput key={`to-${q.to ?? ''}`} id="to" name="to" defaultValue={q.to ?? ''} aria-describedby={reversed ? 'period-err' : undefined} />
         </div>
+        {/* 기간 역순 안내 — 날짜 칸 바로 아래 한 줄(13-229). 조회 버튼은 잠그지 않는다 */}
+        {reversed && <p className="changes__period-error" id="period-err" role="alert">{common.periodReversed}</p>}
+        {/* 기간 버튼 — 날짜 칸 아래, 내보내기와 같은 순서(13-232). 누르면 두 날짜 칸을 채우고(전체 기간은 비움) 곧바로 거른다 */}
+        <PeriodButtons path={base} label={common.changePeriodsLabel} items={periodButtons} />
       </FilterBar>
 
-      {!target && sentence && <p className="filter-sentence" aria-label={common.filterOp.sentenceLabel}>{sentence}</p>}
+      {!target && !reversed && sentence && <p className="filter-sentence" aria-label={common.filterOp.sentenceLabel}>{sentence}</p>}
 
       {/* 작업 색 범례 — 묶음 다섯, 목록과 같은 꼬리표(그림 U6, 13-70) */}
       <WorkLegend />
@@ -174,7 +190,8 @@ export default async function ChangesPage(props: {
         거른 0건(대상 종류 · 대상 하나 · 기간)은 "조건에 맞는 기록이 없습니다" 와 거르기 풀기(리뷰 R-66 다).
         기간 없이 센 전체가 0 일 때만 기록이 없다는 말 — 건수(counts)는 기간만 걸고 센다
       */}
-      {rows.length === 0 ? (
+      {/* 기간이 거꾸로면 표도 빈 목록 안내도 그리지 않는다 — 날짜 칸 아래 한 줄이 이유를 말한다(13-229) */}
+      {reversed ? null : rows.length === 0 ? (
         <ListEmpty
           className="changes__empty" resetHref={base}
           filtered={!(counts.total === 0 && !q.from && !q.to)}

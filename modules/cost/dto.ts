@@ -198,6 +198,16 @@ export type RenewalDto = {
   targets: TargetDto[]
 }
 
+/**
+ * 소프트웨어 상세 요약 줄의 "월간 비용" · "가장 이른 갱신" 두 칸(03-decisions 13-227 · 리뷰 R-128). 금액이 보이지 않으면 dto 자체가 없다(null).
+ * 계약 · 단가 플랜이 없으면 monthlyKrw 가 null(화면 "—").
+ */
+export type SoftwareSummaryCostDto = {
+  monthlyKrw: string | null
+  renewOn: string | null
+  renewDays: number | null
+}
+
 /** 대상 하나의 월 비용. 소프트웨어 현황의 열이 쓴다. */
 export type TargetCostDto = {
   targetId: string
@@ -605,7 +615,8 @@ export type IdleSeatsFinanceDto = {
   /** 이번 달 미사용 좌석 합 */
   idleSeats: number
   /** 달마다 미사용 좌석 비용 — 쌓인 막대의 두 칸(13-211): 플랜을 덮는 계약이 월 결제인 몫 · 연 결제 월분(합 = `krw`) */
-  trend: { period: string; krw: string; monthly: string; annual: string }[] | null
+  /** `recorded` 가 false 면 미사용 기록이 시작되기 전 달 — 막대 · 금액 없이 "기록 없음"(13-233 ①, 머리 "기록 시작 후 n개월분" 과 같은 기준) */
+  trend: { period: string; krw: string; monthly: string; annual: string; recorded: boolean }[] | null
   /**
    * 그래프 아래 — 이번 달 미사용 비용과 플랜별 줄(03-decisions 13-207). 금액이 보일 때만. 줄은 지금 미사용 좌석이 있는 플랜 전부(합치지 않음),
    * 이번 달 금액 큰 순. 금액은 아래 표 · 그래프와 같은 셈(미사용 좌석 × 이번 달 1석 단가, 환율이 없으면 null). `cleanup` 은 이어진 달 3개월 이상.
@@ -698,4 +709,11 @@ export type ForecastFinanceDto = {
 export type SoftwareRaiseDto = {
   admin: number | null
   auto: { pct: number; source: RaiseSourceDto }
+  /** 이 사람이 지금 이 칸을 쓸 수 있는가 — 관리 책임자는 자동 값이 없을 때만(03-decisions 13-221 · 리뷰 R-122). 거짓이면 "자동 — 근거 이름 n%" 를 읽기만 */
+  editable: boolean
+  /**
+   * 소프트웨어 상세 요약 줄 "내년 예상 인상률" 칸에 "입력" 버튼을 두는가(03-decisions 13-225 · 리뷰 R-125) — 입력할 수 있는 관리 책임자
+   * (`raiseWriteOf` 가 `noAuto` 이고 자동 값이 없음)에게만. 비용 수정 권한자(`any`)는 거짓 — 지금처럼 "소프트웨어 수정" 칸에서 입력한다
+   */
+  summaryInput: boolean
 }

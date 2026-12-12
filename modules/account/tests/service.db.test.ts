@@ -27,10 +27,10 @@ const dropMakers = () => prisma.user.deleteMany({ where: { id: { startsWith: MAK
 beforeEach(async () => { await clean(); await dropMakers() })
 afterAll(async () => { await clean(); await dropMakers(); await prisma.$disconnect() })
 
-/** Figma 를 예로 쓴다 — 풀 10석, 뷰어는 상한 없음. */
-async function figma() {
+/** Sketchline 을 예로 쓴다 — 풀 10석, 뷰어는 상한 없음. */
+async function sketchline() {
   const sw = await createSoftware(admin, {
-    name: 'Figma', vendor: 'Figma Inc.', type: 'SAAS', note: null,
+    name: 'Sketchline', vendor: 'Sketchline Inc.', type: 'SAAS', note: null,
   })
   const full = await createPlan(admin, {
     softwareId: sw.id, name: '풀', seatTotal: 10, unitPrice: '20000', currency: 'KRW',
@@ -85,12 +85,12 @@ describe('인가', () => {
   })
 
   it('USER 도 조회는 한다 — 소프트웨어·좌석은 전사 공개', async () => {
-    await figma()
-    expect((await listSoftware(user)).map((s) => s.name)).toEqual(['Figma'])
+    await sketchline()
+    expect((await listSoftware(user)).map((s) => s.name)).toEqual(['Sketchline'])
   })
 
   it('USER 에게는 금액이 오지 않는다', async () => {
-    const { sw } = await figma()
+    const { sw } = await sketchline()
     const byName = (s: Awaited<ReturnType<typeof getSoftware>>) =>
       s.plans.find((p) => p.name === '풀')!
     expect(byName(await getSoftware(admin, sw.id)).unitPrice).toBe('20000')
@@ -101,7 +101,7 @@ describe('인가', () => {
 
 describe('좌석 집계', () => {
   it('consumesSeat 가 켜진 활성 계정만 센다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     const b = await person('나')
     await assignAccount(admin, personal(sw.id, full.id, a.id))
@@ -113,7 +113,7 @@ describe('좌석 집계', () => {
   })
 
   it('관리자 토글은 좌석 수를 바꾸지 않는다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     const { id } = await assignAccount(admin, personal(sw.id, full.id, a.id))
 
@@ -125,7 +125,7 @@ describe('좌석 집계', () => {
   })
 
   it('상한이 없는 플랜은 넘길 수가 없다', async () => {
-    const { sw, viewer } = await figma()
+    const { sw, viewer } = await sketchline()
     for (const n of ['가', '나', '다']) {
       const p = await person(n)
       await assignAccount(admin, personal(sw.id, viewer.id, p.id))
@@ -136,22 +136,90 @@ describe('좌석 집계', () => {
     expect(plan.over).toBe(0)
   })
 
-  it('좌석을 넘겨도 막지 않고 알려준다', async () => {
-    const { sw, full } = await figma()
+  it('시트 상한을 넘는 할당은 막는다 — 딱 채움은 되고 1 넘김은 거절, 막히면 계정 · 이력이 생기지 않는다(13-223)', async () => {
+    const { sw, full } = await sketchline()
     await prisma.licensePlan.update({ where: { id: full.id }, data: { seatTotal: 1 } })
     const a = await person('가')
     const b = await person('나')
 
-    expect((await assignAccount(admin, personal(sw.id, full.id, a.id))).over).toBe(0)
-    // 막으면 원장을 거치지 않고 SaaS 에서만 추가한다 — 03-flows 10.
-    expect((await assignAccount(admin, personal(sw.id, full.id, b.id))).over).toBe(1)
+    await assignAccount(admin, personal(sw.id, full.id, a.id))
+    await expect(assignAccount(admin, personal(sw.id, full.id, b.id))).rejects.toThrow(new Conflict('풀 시트 1/1, 상한 초과로 할당 불가'))
+    expect(await prisma.softwareAccount.count({ where: { planId: full.id } })).toBe(1)
+    expect(await prisma.changeLog.count({ where: { type: 'ACCOUNT_ASSIGN', after: { path: ['personId'], equals: b.id } } })).toBe(0)
+
+    // 시트를 쓰지 않는 할당(관리 전용)은 막지 않는다
+    await assignAccount(admin, personal(sw.id, full.id, b.id, { isAdmin: true, consumesSeat: false }))
+    // 시트 수가 숨김인 할당자도 서버가 같은 판정으로 막는다 — 거절 문구에 숨긴 수가 실리지 않는다. 플랜 이름이 숨김이면 이름도 없다
+    const c = await person('다')
+    const m = await person('관리 책임자')
+    await prisma.software.update({ where: { id: sw.id }, data: { managerId: m.id } })
+    const hidden = withVisibility(asUser(m.id), { 'software.seats': { general: false, manager: false } })
+    await expect(assignAccount(hidden, personal(sw.id, full.id, c.id))).rejects.toThrow(new Conflict('시트 상한 초과로 할당 불가'))
+    const noName = withVisibility(asUser(m.id), { 'software.seats': { general: true, manager: true }, 'software.plan': { general: false, manager: false } })
+    await expect(assignAccount(noName, personal(sw.id, full.id, c.id))).rejects.toThrow(new Conflict('플랜 시트 1/1, 상한 초과로 할당 불가'))
 
     const plan = (await getSoftware(admin, sw.id)).plans.find((p) => p.name === '풀')!
-    expect(plan.over).toBe(1)
+    expect(plan.used).toBe(1)
+    expect(plan.over).toBe(0)
+  })
+
+  it('상한이 없는 플랜은 그대로 할당한다', async () => {
+    const { sw, viewer } = await sketchline()
+    for (const n of ['가', '나', '다']) await assignAccount(admin, personal(sw.id, viewer.id, (await person(n)).id))
+    expect(await prisma.softwareAccount.count({ where: { planId: viewer.id, consumesSeat: true } })).toBe(3)
+  })
+
+  it('이미 넘겨 쓰는 플랜 — 새 할당은 상한 아래가 될 때까지 거절, 해제는 된다(상한을 줄인 기존 데이터)', async () => {
+    const { sw, full } = await sketchline()
+    const ids: string[] = []
+    for (const n of ['가', '나', '다']) ids.push((await assignAccount(admin, personal(sw.id, full.id, (await person(n)).id))).id)
+    // 상한을 줄여 이미 넘긴 상태를 만든다 — 3/2
+    await prisma.licensePlan.update({ where: { id: full.id }, data: { seatTotal: 2 } })
+    const d = await person('라')
+    await expect(assignAccount(admin, personal(sw.id, full.id, d.id))).rejects.toThrow(new Conflict('풀 시트 3/2, 상한 초과로 할당 불가'))
+
+    // 해제는 막지 않는다 — 2/2 가 되어도 딱 채움이라 새 할당은 아직 넘는다
+    const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id: ids[0]! } })
+    await releaseAccount(admin, { id: row.id, version: row.version })
+    await expect(assignAccount(admin, personal(sw.id, full.id, d.id))).rejects.toThrow(Conflict)
+    const row2 = await prisma.softwareAccount.findUniqueOrThrow({ where: { id: ids[1]! } })
+    await releaseAccount(admin, { id: row2.id, version: row2.version })
+    await assignAccount(admin, personal(sw.id, full.id, d.id))
+  })
+
+  it('같은 플랜의 마지막 시트에 두 요청이 같은 때 오면 하나만 들어간다', async () => {
+    const { sw, full } = await sketchline()
+    await prisma.licensePlan.update({ where: { id: full.id }, data: { seatTotal: 1 } })
+    const [a, b] = [await person('가'), await person('나')]
+    const res = await Promise.allSettled([
+      assignAccount(admin, personal(sw.id, full.id, a.id)),
+      assignAccount(admin, personal(sw.id, full.id, b.id)),
+    ])
+    expect(res.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    const rejected = res.find((r) => r.status === 'rejected') as PromiseRejectedResult
+    expect(rejected.reason).toBeInstanceOf(Conflict)
+    expect(await prisma.softwareAccount.count({ where: { planId: full.id, consumesSeat: true } })).toBe(1)
+  })
+
+  it('계정을 고쳐 시트를 새로 차지하면(플랜 옮김 · 시트 소비 켬) 할당과 같이 막고, 이미 차지한 계정의 다른 칸은 고친다', async () => {
+    const { sw, full, viewer } = await sketchline()
+    await prisma.licensePlan.update({ where: { id: full.id }, data: { seatTotal: 1 } })
+    await assignAccount(admin, personal(sw.id, full.id, (await person('가')).id))
+    const { id } = await assignAccount(admin, personal(sw.id, viewer.id, (await person('나')).id))
+    let row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
+    await expect(updateAccount(admin, { id, version: row.version, planId: full.id })).rejects.toThrow(Conflict)
+    const free = await assignAccount(admin, personal(sw.id, full.id, (await person('다')).id, { consumesSeat: false, isAdmin: true }))
+    row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id: free.id } })
+    await expect(updateAccount(admin, { id: free.id, version: row.version, consumesSeat: true })).rejects.toThrow(Conflict)
+
+    // 상한을 줄여 이미 넘긴 플랜 — 시트를 차지한 계정의 관리자 여부는 고칠 수 있다
+    await prisma.licensePlan.update({ where: { id: full.id }, data: { seatTotal: 0 } })
+    const held = await prisma.softwareAccount.findFirstOrThrow({ where: { planId: full.id, consumesSeat: true } })
+    await updateAccount(admin, { id: held.id, version: held.version, isAdmin: true })
   })
 
   it('해제하면 좌석이 돌아온다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     const { id } = await assignAccount(admin, personal(sw.id, full.id, a.id))
     const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
@@ -164,14 +232,14 @@ describe('좌석 집계', () => {
 
 describe('계정의 모양', () => {
   it('플랜 없이 좌석을 쓴다고 적을 수 없다', async () => {
-    const { sw } = await figma()
+    const { sw } = await sketchline()
     const a = await person('가')
     // 묶을 플랜이 없으면 어느 좌석 막대에도 나타나지 않는 계정이 된다.
     await expect(assignAccount(admin, personal(sw.id, null, a.id))).rejects.toThrow(Invalid)
   })
 
   it('플랜이 없어도 좌석을 쓰지 않으면 받는다 — 관리 전용 계정', async () => {
-    const { sw } = await figma()
+    const { sw } = await sketchline()
     const a = await person('가')
     const { id } = await assignAccount(
       admin,
@@ -181,9 +249,9 @@ describe('계정의 모양', () => {
   })
 
   it('다른 소프트웨어의 플랜을 고를 수 없다', async () => {
-    const { full } = await figma()
+    const { full } = await sketchline()
     const other = await createSoftware(admin, {
-      name: 'Slack', vendor: null, type: 'SAAS', note: null,
+      name: 'Talkbase', vendor: null, type: 'SAAS', note: null,
     })
     const a = await person('가')
     await expect(assignAccount(admin, personal(other.id, full.id, a.id)))
@@ -191,7 +259,7 @@ describe('계정의 모양', () => {
   })
 
   it('개인 계정에는 사용자가 있어야 하고 책임자는 없어야 한다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     await expect(assignAccount(admin, {
       ...personal(sw.id, full.id, a.id), personId: null,
@@ -202,7 +270,7 @@ describe('계정의 모양', () => {
   })
 
   it('퇴사자에게 계정을 새로 주지 않는다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     await markLeft(a.id)
     // 퇴사 처리 자체는 막지 않지만(계정 해제는 SaaS 쪽 일이다) 새로 주는 것은 막는다.
@@ -212,7 +280,7 @@ describe('계정의 모양', () => {
 
 describe('중복 보유', () => {
   it('같은 사람이 같은 플랜을 두 번 갖지 못한다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     await assignAccount(admin, personal(sw.id, full.id, a.id))
     // 라이선스 수량을 한 사람이 둘 차지하는 일을 막는다.
@@ -220,7 +288,7 @@ describe('중복 보유', () => {
   })
 
   it('다른 플랜 둘은 가질 수 있다 — 풀 + 뷰어', async () => {
-    const { sw, full, viewer } = await figma()
+    const { sw, full, viewer } = await sketchline()
     const a = await person('가')
     await assignAccount(admin, personal(sw.id, full.id, a.id))
     await assignAccount(admin, personal(sw.id, viewer.id, a.id))
@@ -228,7 +296,7 @@ describe('중복 보유', () => {
   })
 
   it('해제한 뒤에는 같은 플랜을 다시 받을 수 있다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     const { id } = await assignAccount(admin, personal(sw.id, full.id, a.id))
     const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
@@ -242,7 +310,7 @@ describe('중복 보유', () => {
 
 describe('공용계정', () => {
   async function shared() {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const responsible = await maker('책임자')
     const member = await person('구성원')
     const { id } = await assignAccount(responsible.ctx, {
@@ -255,7 +323,7 @@ describe('공용계정', () => {
   }
 
   it('책임자 없이 만들 수 없다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     await expect(assignAccount(admin, {
       softwareId: sw.id, planId: full.id, personId: null,
       isAdmin: true, consumesSeat: true, isShared: true,
@@ -264,7 +332,7 @@ describe('공용계정', () => {
   })
 
   it('명단 없이 만들 수 없다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const responsible = await person('책임자')
     await expect(assignAccount(admin, {
       softwareId: sw.id, planId: full.id, personId: null,
@@ -301,7 +369,7 @@ describe('공용계정', () => {
 
 describe('계정 목록의 회수 필요 표시 — reclaim(U-12d, S-6)', () => {
   it('회수 대기와 같은 기준 — 사용자 퇴사는 HOLDER_LEFT, 공용 계정 책임자 퇴사는 RESPONSIBLE_LEFT, 해제하면 null', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     const b = await person('나')
     const { id } = await assignAccount(admin, personal(sw.id, full.id, a.id))
@@ -329,7 +397,7 @@ describe('계정 목록의 회수 필요 표시 — reclaim(U-12d, S-6)', () => 
   })
 
   it('관리 책임자는 맡은 소프트웨어의 계정 표를 보지만 퇴사 여부(reclaim)는 받지 않는다 — 회수 대기와 같은 범위', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     const mgr = await person('책임')
     await assignAccount(admin, personal(sw.id, full.id, a.id))
@@ -344,7 +412,7 @@ describe('계정 목록의 회수 필요 표시 — reclaim(U-12d, S-6)', () => 
 
 describe('회수 대기', () => {
   it('사용자가 퇴사하면 올라온다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     await assignAccount(admin, personal(sw.id, full.id, a.id))
     expect(await listReclaimPending(admin)).toEqual([])
@@ -357,7 +425,7 @@ describe('회수 대기', () => {
   })
 
   it('공용계정 책임자가 퇴사해도 올라온다 — 이유가 다르다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const responsible = await maker('책임자')
     await assignAccount(responsible.ctx, {
       softwareId: sw.id, planId: full.id, personId: null,
@@ -372,7 +440,7 @@ describe('회수 대기', () => {
   })
 
   it('해제하면 목록에서 빠진다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     const { id } = await assignAccount(admin, personal(sw.id, full.id, a.id))
     await markLeft(a.id)
@@ -386,19 +454,19 @@ describe('회수 대기', () => {
 
 describe('삭제', () => {
   it('플랜이 있는 소프트웨어는 지울 수 없다', async () => {
-    const { sw } = await figma()
+    const { sw } = await sketchline()
     await expect(deleteSoftware(admin, sw.id)).rejects.toThrow(Conflict)
   })
 
   it('계정이 있는 플랜은 지울 수 없다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     await assignAccount(admin, personal(sw.id, full.id, a.id))
     await expect(deletePlan(admin, full.id)).rejects.toThrow(Conflict)
   })
 
   it('비우면 지울 수 있다', async () => {
-    const { sw, full, viewer } = await figma()
+    const { sw, full, viewer } = await sketchline()
     await deletePlan(admin, full.id)
     await deletePlan(admin, viewer.id)
     await expect(deleteSoftware(admin, sw.id)).resolves.toBeUndefined()
@@ -407,7 +475,7 @@ describe('삭제', () => {
 
 describe('변경 이력', () => {
   it('소프트웨어·플랜·계정 변경이 change_log 에 남는다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     const { id } = await assignAccount(admin, personal(sw.id, full.id, a.id))
     const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
@@ -424,7 +492,7 @@ describe('변경 이력', () => {
 
 describe('계정 조회 범위', () => {
   it('USER 는 자기 계정만 본다', async () => {
-    const { sw, full, viewer } = await figma()
+    const { sw, full, viewer } = await sketchline()
     const me = await person('나')
     const other = await person('남')
     await assignAccount(admin, personal(sw.id, full.id, me.id))
@@ -437,7 +505,7 @@ describe('계정 조회 범위', () => {
   })
 
   it('USER 가 남의 id 로 질의해도 자기 것만 온다', async () => {
-    const { sw, full, viewer } = await figma()
+    const { sw, full, viewer } = await sketchline()
     const me = await person('나')
     const other = await person('남')
     await assignAccount(admin, personal(sw.id, full.id, me.id))
@@ -448,14 +516,14 @@ describe('계정 조회 범위', () => {
   })
 
   it('임직원과 연결되지 않은 USER 에게는 빈 목록이 간다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     await assignAccount(admin, personal(sw.id, full.id, a.id))
     expect(await listAccounts(user)).toEqual([])
   })
 
   it('USER 에게는 남의 계정 식별자가 가지 않는다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const me = await person('나')
     await assignAccount(admin, personal(sw.id, full.id, me.id, { loginId: 'me@corp' }))
     // 자기 계정의 식별자는 본인이 아는 값이므로 보낸다.
@@ -463,7 +531,7 @@ describe('계정 조회 범위', () => {
   })
 
   it('접근자 명단과 회수 대기는 담당자만 본다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const responsible = await maker('책임자')
     const { id } = await assignAccount(responsible.ctx, {
       softwareId: sw.id, planId: full.id, personId: null,
@@ -479,7 +547,7 @@ describe('계정 조회 범위', () => {
 
 describe('정지 상태', () => {
   it('정지하면 좌석에서 빠진다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     const { id } = await assignAccount(admin, personal(sw.id, full.id, a.id))
     const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
@@ -489,7 +557,7 @@ describe('정지 상태', () => {
   })
 
   it('정지된 계정도 퇴사하면 회수 대기에 올라온다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     const { id } = await assignAccount(admin, personal(sw.id, full.id, a.id))
     const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
@@ -500,7 +568,7 @@ describe('정지 상태', () => {
   })
 
   it('해제된 계정은 회수 대기에서 빠진다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     const { id } = await assignAccount(admin, personal(sw.id, full.id, a.id))
     await markLeft(a.id)
@@ -511,23 +579,22 @@ describe('정지 상태', () => {
 })
 
 describe('좌석 상한 0', () => {
-  it('0 은 "좌석을 다 뺐다" 다 — null 과 다르다', async () => {
-    const { sw, full } = await figma()
+  it('0 은 "좌석을 다 뺐다" 다 — null 과 다르다. 시트를 쓰는 할당은 모두 막는다', async () => {
+    const { sw, full } = await sketchline()
     await prisma.licensePlan.update({ where: { id: full.id }, data: { seatTotal: 0 } })
     const a = await person('가')
-    const r = await assignAccount(admin, personal(sw.id, full.id, a.id))
-    // 상한 0 에 한 명이 들어오면 1 초과다. null 이면 0 이어야 한다.
-    expect(r.over).toBe(1)
+    await expect(assignAccount(admin, personal(sw.id, full.id, a.id))).rejects.toThrow(new Conflict('풀 시트 0/0, 상한 초과로 할당 불가'))
 
     const plan = (await getSoftware(admin, sw.id)).plans.find((p) => p.name === '풀')!
     expect(plan.seatTotal).toBe(0)
-    expect(plan.over).toBe(1)
+    expect(plan.over).toBe(0)
   })
+
 })
 
 describe('낙관적 잠금', () => {
   it('낡은 version 으로 저장하면 거부된다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     const { id } = await assignAccount(admin, personal(sw.id, full.id, a.id))
 
@@ -542,7 +609,7 @@ describe('낙관적 잠금', () => {
 
 describe('끝난 계정', () => {
   it('해제된 계정은 고칠 수도, 책임자를 바꿀 수도, 명단을 쌓을 수도 없다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const responsible = await maker('책임자')
     const next = await person('다음')
     const { id } = await assignAccount(responsible.ctx, {
@@ -564,7 +631,7 @@ describe('끝난 계정', () => {
 
 describe('명단의 주인', () => {
   it('개인 계정에는 명단을 적지 않는다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     const b = await person('나')
     // 접근자 표는 공용계정 전용이다. 개인 계정 행이 섞이면 증적에 주인 없는 줄이 생긴다.
@@ -574,7 +641,7 @@ describe('명단의 주인', () => {
   })
 
   it('명단에 없는 임직원이 섞이면 거부한다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const responsible = await maker('책임자')
     await expect(assignAccount(responsible.ctx, {
       softwareId: sw.id, planId: full.id, personId: null,
@@ -589,7 +656,7 @@ describe('명단의 주인', () => {
 
 describe('플랜 없는 계정', () => {
   it('한 사람에게 하나만 둔다', async () => {
-    const { sw } = await figma()
+    const { sw } = await sketchline()
     const a = await person('가')
     const mk = () => assignAccount(
       admin, personal(sw.id, null, a.id, { isAdmin: true, consumesSeat: false }),
@@ -602,7 +669,7 @@ describe('플랜 없는 계정', () => {
 
 describe('금액 자리', () => {
   it('단가가 Decimal 자리를 넘으면 400 쪽 오류로 막는다', async () => {
-    const { sw } = await figma()
+    const { sw } = await sketchline()
     // 상한을 보지 않으면 DB 까지 내려가 500 이 나간다.
     await expect(createPlan(admin, {
       softwareId: sw.id, name: '큰돈', seatTotal: null,
@@ -615,7 +682,7 @@ describe('플랜 단가 기준 — 단가와 짝, 비우면 월(03-flows 10 "플
   const planOf = async (softwareId: string, id: string) => (await getSoftware(admin, softwareId)).plans.find((p) => p.id === id)!
 
   it('단가를 적고 기준을 보내지 않으면 월(1)이고, 단가가 없으면 기준도 없다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     expect(await planOf(sw.id, full.id)).toMatchObject({ unitPrice: '20000', unitPriceMonths: 1 })
     const free = await createPlan(admin, { softwareId: sw.id, name: '단가 없음', seatTotal: 3, unitPrice: null, unitPriceMonths: 12, currency: null })
     // 단가 없이 보낸 기준은 버린다 — 짝이 없다
@@ -623,7 +690,7 @@ describe('플랜 단가 기준 — 단가와 짝, 비우면 월(03-flows 10 "플
   })
 
   it('분기 단가로 만들고, 연으로 고치고, 단가를 지우면 기준도 지워진다 — 이력에 기준이 남는다', async () => {
-    const { sw } = await figma()
+    const { sw } = await sketchline()
     const q = await createPlan(admin, { softwareId: sw.id, name: '분기', seatTotal: 5, unitPrice: '270000', unitPriceMonths: 3, currency: 'KRW' })
     let p = await planOf(sw.id, q.id)
     expect(p).toMatchObject({ unitPrice: '270000', unitPriceMonths: 3 })
@@ -645,7 +712,7 @@ describe('플랜 단가 기준 — 단가와 짝, 비우면 월(03-flows 10 "플
   })
 
   it('고를 수 없는 기준(2개월 · 18개월)은 400 쪽 오류로 막는다 — DB 까지 내려가지 않는다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     await expect(createPlan(admin, { softwareId: sw.id, name: '두 달', seatTotal: 1, unitPrice: '1000', unitPriceMonths: 2, currency: 'KRW' }))
       .rejects.toThrow(Invalid)
     const p = await planOf(sw.id, full.id)
@@ -653,7 +720,7 @@ describe('플랜 단가 기준 — 단가와 짝, 비우면 월(03-flows 10 "플
   })
 
   it('단가가 숨김인 사람에게는 단가 기준도 오지 않는다(software.planPrice)', async () => {
-    const { sw } = await figma()
+    const { sw } = await sketchline()
     const plan = (await getSoftware(user, sw.id)).plans[0]!
     expect('unitPrice' in plan).toBe(false)
     expect('unitPriceMonths' in plan).toBe(false)
@@ -664,14 +731,14 @@ describe('숨긴 칸은 쓰지도 못한다 — 플랜 단가(07-permissions, 03
   const editor: Ctx = asCtx('u-editor', { software: 2 })
   const row = (id: string) => prisma.licensePlan.findUniqueOrThrow({ where: { id } })
   const priced = async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const p = await row(full.id)
     await updatePlan(admin, { id: full.id, version: p.version, unitPrice: '15000', unitPriceMonths: 12, currency: 'KRW' })
     return { sw, full, before: await row(full.id) }
   }
 
   it('전제 — 이 사람은 플랜을 고칠 수 있고 단가는 보이지 않는다', async () => {
-    const { sw } = await figma()
+    const { sw } = await sketchline()
     const dto = await getSoftware(editor, sw.id)
     expect(dto.can.seePlanPrice).toBe(false)
     expect(dto.plans.every((p) => !('unitPrice' in p))).toBe(true)
@@ -718,7 +785,7 @@ describe('숨긴 칸은 쓰지도 못한다 — 플랜 단가(07-permissions, 03
   })
 
   it('④ 숨김인 사람이 단가를 실어 만들면 거절한다 — 플랜이 생기지 않는다', async () => {
-    const { sw } = await figma()
+    const { sw } = await sketchline()
     const n = await prisma.licensePlan.count({ where: { softwareId: sw.id } })
     await expect(createPlan(editor, { softwareId: sw.id, name: '값 있음', seatTotal: 1, unitPrice: '1000', currency: 'KRW' })).rejects.toThrow(Forbidden)
     await expect(createPlan(editor, { softwareId: sw.id, name: '기준만', seatTotal: 1, unitPrice: null, unitPriceMonths: 12, currency: null })).rejects.toThrow(Forbidden)
@@ -727,7 +794,7 @@ describe('숨긴 칸은 쓰지도 못한다 — 플랜 단가(07-permissions, 03
   })
 
   it('숨김인 사람도 단가 없는 플랜은 만든다 — 화면의 플랜 추가 칸이 보내는 모양(빈 단가 · 빈 통화)', async () => {
-    const { sw } = await figma()
+    const { sw } = await sketchline()
     const made = await createPlan(editor, { softwareId: sw.id, name: '단가 없음', seatTotal: null, unitPrice: null, currency: null })
     expect(await row(made.id)).toMatchObject({ name: '단가 없음', unitPrice: null, unitPriceMonths: null, currency: null })
   })
@@ -735,7 +802,7 @@ describe('숨긴 칸은 쓰지도 못한다 — 플랜 단가(07-permissions, 03
 
 describe('계정 수', () => {
   it('해제된 계정은 세지 않는다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     const { id } = await assignAccount(admin, personal(sw.id, full.id, a.id))
     expect((await getSoftware(admin, sw.id)).accountCount).toBe(1)
@@ -750,20 +817,20 @@ describe('계정 수', () => {
 
 describe('이름 bulk 조회', () => {
   it('여러 소프트웨어의 이름을 한 번에 돌려준다', async () => {
-    const { sw } = await figma()
+    const { sw } = await sketchline()
     const other = await createSoftware(admin, {
-      name: 'Slack', vendor: null, type: 'SAAS', note: null,
+      name: 'Talkbase', vendor: null, type: 'SAAS', note: null,
     })
     const names = await listSoftwareNames(admin, [sw.id, other.id, sw.id])
-    expect(names.get(sw.id)).toBe('Figma')
-    expect(names.get(other.id)).toBe('Slack')
+    expect(names.get(sw.id)).toBe('Sketchline')
+    expect(names.get(other.id)).toBe('Talkbase')
     expect(names.size).toBe(2)
   })
 })
 
 describe('USER 의 쓰기는 전부 막힌다', () => {
   it('할당·해제·책임자 변경·명단 기록', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     const { id } = await assignAccount(admin, personal(sw.id, full.id, a.id))
     const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
@@ -827,8 +894,8 @@ describe('할당 묶음이 고를 것 — 직무를 그룹으로 쓴다(03-flows
     await expect(getAssignChoices(user)).rejects.toThrow(Forbidden)
   })
 
-  it('"좌석 상한 고치기" 는 플랜을 고칠 수 있는 사람에게만 — 관리 책임자 자격만으로는 아니다(03-decisions 13-89, 리뷰 R-48)', async () => {
-    const { sw } = await figma()
+  it('[시트 추가] 는 플랜을 고칠 수 있는 사람에게만 — 관리 책임자 자격만으로는 아니다(03-decisions 13-223, 리뷰 R-48 · R-123)', async () => {
+    const { sw } = await sketchline()
     expect((await getAssignChoices(admin)).canEditPlan).toBe(true)
     expect((await getAssignChoices(admin, sw.id)).canEditPlan).toBe(true)
     // 그 소프트웨어의 관리 책임자인 일반 임직원 — 할당은 하지만 플랜은 고치지 못한다
@@ -842,7 +909,7 @@ describe('할당 묶음이 고를 것 — 직무를 그룹으로 쓴다(03-flows
   })
 
   it('직무로 고른 사람에게 한 건씩 할당한다 — 한 건이 막혀도 나머지는 들어간다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const dev = await role('개발')
     const a = await personIn('가', dev)
     const b = await personIn('나', dev)
@@ -864,7 +931,7 @@ describe('할당 묶음이 고를 것 — 직무를 그룹으로 쓴다(03-flows
 
 describe('계정 목록 필터 버튼 (03-decisions 13-4)', () => {
   it('확인 필요 · 전체 · 관리 전용을 목록과 같은 조건으로 세고, 상태 고르기의 기본은 해제됨을 뺀다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const a = await person('가')
     const b = await person('나')
     const c = await person('다')
@@ -894,8 +961,8 @@ describe('계정 목록 필터 버튼 (03-decisions 13-4)', () => {
 
 describe('계정 목록 여러 개 고르기 (03-decisions 13-7, R-36)', () => {
   it('할 일 줄은 OR · AND, 상태 · 소프트웨어는 여럿 고르면 OR, 줄과 줄 사이는 AND', async () => {
-    const { sw, full } = await figma()
-    const notion = await createSoftware(admin, { name: 'Notion', vendor: null, type: 'SAAS', note: null })
+    const { sw, full } = await sketchline()
+    const notewell = await createSoftware(admin, { name: 'Notewell', vendor: null, type: 'SAAS', note: null })
     const a = await person('가')
     const b = await person('나')
     const c = await person('다')
@@ -904,10 +971,10 @@ describe('계정 목록 여러 개 고르기 (03-decisions 13-7, R-36)', () => {
     // 퇴사자가 쓰던 계정 — 확인 필요
     const left = await assignAccount(admin, personal(sw.id, full.id, b.id))
     // 퇴사자가 쓰던 관리 전용 계정 — 확인 필요이면서 관리 전용(두 값이 겹친다)
-    const leftAdmin = await assignAccount(admin, personal(notion.id, null, b.id, { consumesSeat: false, isAdmin: true }))
+    const leftAdmin = await assignAccount(admin, personal(notewell.id, null, b.id, { consumesSeat: false, isAdmin: true }))
     // 관리 전용
     const adminOnly = await assignAccount(admin, personal(sw.id, null, c.id, { consumesSeat: false, isAdmin: true }))
-    const released = await assignAccount(admin, personal(notion.id, null, d.id, { consumesSeat: false }))
+    const released = await assignAccount(admin, personal(notewell.id, null, d.id, { consumesSeat: false }))
     const r = await prisma.softwareAccount.findUniqueOrThrow({ where: { id: released.id } })
     await releaseAccount(admin, { id: released.id, version: r.version })
     await markLeft(b.id)
@@ -925,19 +992,19 @@ describe('계정 목록 여러 개 고르기 (03-decisions 13-7, R-36)', () => {
     expect(await ids({ statuses: ['ACTIVE', 'SUSPENDED', 'RELEASED'] })).toHaveLength(5)
     expect(await ids({ statuses: ['RELEASED'] })).toEqual([released.id])
 
-    // 소프트웨어 여럿 — OR. 줄 사이 AND — 관리 전용 · AND 소프트웨어가 Notion
-    expect(await ids({ softwareIds: [sw.id, notion.id] })).toHaveLength(4)
-    expect(await ids({ adminOnly: true, softwareIds: [notion.id] })).toEqual([leftAdmin.id])
+    // 소프트웨어 여럿 — OR. 줄 사이 AND — 관리 전용 · AND 소프트웨어가 Notewell
+    expect(await ids({ softwareIds: [sw.id, notewell.id] })).toHaveLength(4)
+    expect(await ids({ adminOnly: true, softwareIds: [notewell.id] })).toEqual([leftAdmin.id])
 
     // 건수 — 버튼마다 그 버튼 하나만 골랐을 때, 다른 줄(소프트웨어)은 걸린 채
-    expect(await countAccountsByView(admin, { softwareIds: [notion.id] })).toEqual({ check: 1, all: 1, admin: 1 })
+    expect(await countAccountsByView(admin, { softwareIds: [notewell.id] })).toEqual({ check: 1, all: 1, admin: 1 })
     expect(await countAccountsByView(admin, { softwareIds: [sw.id], statuses: ['ACTIVE', 'SUSPENDED'] })).toEqual({ check: 1, all: 3, admin: 1 })
   })
 })
 
 describe('소프트웨어 상세 계정 표 — 사용자 이메일 · 직무 · 할당일(03-decisions 13-36)', () => {
   it('withPerson 이면 directory 가 공개 범위로 거른 이메일 · 직무를 싣고, 할당일은 늘 싣는다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     await createJobRole(admin, { name: '디자이너', cia: { c: 1, i: 1, a: 1 } })
     const roleId = (await prisma.jobRole.findUniqueOrThrow({ where: { name: '디자이너' } })).id
     const p = await createPerson(admin, { email: 'designer@example.com', name: '김디자', orgId: null, jobRoleId: roleId })
@@ -974,7 +1041,7 @@ describe('소프트웨어 상세 계정 표 — 사용자 이메일 · 직무 ·
   })
 
   it('자기 계정만 보는 사람에게는 싣지 않는다 — 사용자 칸이 없는 표다', async () => {
-    const { sw, full } = await figma()
+    const { sw, full } = await sketchline()
     const p = await person('본인')
     await assignAccount(admin, personal(sw.id, full.id, p.id))
     const mine = await listAccounts(asUser(p.id), { softwareId: sw.id }, { withPerson: true })
@@ -986,7 +1053,9 @@ describe('소프트웨어 상세 계정 표 — 사용자 이메일 · 직무 ·
 describe('소프트웨어 상세의 계정 목록 한 쪽 — 플랜 칩 · 검색 · 20명씩(03-decisions 13-64, 리뷰 R-37)', () => {
   /** 풀 23명 · 뷰어 1명 · 플랜 없는 관리 전용 1명 · 풀을 쓰는 공용 계정 1 · 해제된 계정 1 */
   async function crowd() {
-    const { sw, full, viewer } = await figma()
+    const { sw, full, viewer } = await sketchline()
+    // 상한을 넘는 할당은 막힌다(13-223) — 풀 24시트(23명 + 공용 1)가 들어가게 상한을 넉넉히
+    await prisma.licensePlan.update({ where: { id: full.id }, data: { seatTotal: 30 } })
     const people = []
     for (let i = 0; i < 23; i++) people.push(await person(`사람 ${String(i + 1).padStart(2, '0')}`))
     for (const [i, p] of people.entries()) {

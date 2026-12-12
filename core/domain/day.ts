@@ -21,6 +21,57 @@ export function isRealDay(value: string): boolean {
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
 }
 
+/**
+ * 기간이 쓸 수 있는가 — 빈 칸 · 없는 날은 `missing`, 종료일이 시작일보다 앞서면 `reversed`. 맞으면 null.
+ * 내보내기(evidence)와 변경 이력이 같은 규칙 하나를 쓴다(03-decisions 13-229, 리뷰 R-132)
+ */
+export function periodProblem(p: { from?: string | null; to?: string | null } | null | undefined): 'missing' | 'reversed' | null {
+  if (!p?.from || !p.to || !isRealDay(p.from) || !isRealDay(p.to)) return 'missing'
+  return p.to < p.from ? 'reversed' : null
+}
+
+/** "이번 달 · 지난달 · 올해" 기간 버튼(03-decisions 13-107 내보내기 · 13-232 변경 이력) — 두 화면이 같은 순서 · 같은 계산을 쓴다 */
+export const QUICK_PERIODS = ['thisMonth', 'lastMonth', 'thisYear'] as const
+export type QuickPeriod = (typeof QUICK_PERIODS)[number]
+
+/**
+ * 버튼 하나가 채우는 기간(한국 날짜) — 이번 달 1일 ~ 오늘, 지난달 1일 ~ 말일, 올해 1월 1일 ~ 오늘(03-decisions 13-107).
+ * 내보내기(evidence)와 변경 이력(core 화면)이 이 함수 하나를 쓴다 — core 는 모듈을 import 하지 않으므로(절대 규칙 4) 여기에 둔다(R-139)
+ */
+export function quickPeriod(kind: QuickPeriod, now: Date): { from: string; to: string } {
+  const today = kstToday(now)
+  if (kind === 'thisYear') return { from: `${today.slice(0, 4)}-01-01`, to: today }
+  if (kind === 'thisMonth') return { from: `${today.slice(0, 8)}01`, to: today }
+  const y = Number(today.slice(0, 4))
+  const m = Number(today.slice(5, 7))
+  const [py, pm] = m === 1 ? [y - 1, 12] : [y, m - 1]
+  const last = new Date(Date.UTC(py, pm, 0)).getUTCDate()
+  const mm = String(pm).padStart(2, '0')
+  return { from: `${py}-${mm}-01`, to: `${py}-${mm}-${String(last).padStart(2, '0')}` }
+}
+
+/** 변경 이력의 기간 버튼 넷(03-decisions 13-232) — 내보내기의 셋 뒤에 "전체 기간"(두 날짜 칸을 비움) */
+export const CHANGE_PERIODS = [...QUICK_PERIODS, 'all'] as const
+export type ChangePeriod = (typeof CHANGE_PERIODS)[number]
+
+/** 버튼 하나가 채우는 두 날짜 칸 — "전체 기간" 은 둘 다 비운다(기간 없음 = 모두) */
+export function changePeriod(kind: ChangePeriod, now: Date): { from: string; to: string } {
+  return kind === 'all' ? { from: '', to: '' } : quickPeriod(kind, now)
+}
+
+/**
+ * 지금 두 날짜 칸과 같은 버튼들(13-232) — 같은 버튼이 선택 상태다. 날짜 칸을 직접 고쳐 어느 버튼과도 같지 않으면 빈 목록.
+ * 두 칸이 모두 비었으면(처음 열 때) "전체 기간". 1월에는 "이번 달" 과 "올해" 가 같은 기간이라 둘 다 선택이다(내보내기와 같은 비교)
+ */
+export function pressedChangePeriods(p: { from?: string | null; to?: string | null }, now: Date): ChangePeriod[] {
+  const from = p.from ?? ''
+  const to = p.to ?? ''
+  return CHANGE_PERIODS.filter((k) => {
+    const v = changePeriod(k, now)
+    return v.from === from && v.to === to
+  })
+}
+
 /** 한국 시각 기준 오늘. 'YYYY-MM-DD' */
 export function kstToday(now: Date = new Date()): string {
   return new Date(now.getTime() + KST_OFFSET_MS).toISOString().slice(0, 10)
@@ -135,13 +186,18 @@ export function dayClass(days: number | null): '' | 'd0' | 'd1' | 'd2' | 'd3' {
  * "갱신 31일 전" · "오늘 갱신" · "갱신 31일 지남". `event` 는 `core/locales` 의 `common.dayEvent`(갱신 · 만료 · 유예 마감) 가운데 하나다 —
  * 말은 그곳 한 곳에 둔다(R-52 가 보증 이름을 바꿀 때 그곳만 고친다). "D-31" · "D+3" 은 쓰지 않는다(`tests/arch/days-left.test.ts`).
  * 1년 넘게 지난 건은 날수가 의미 없으므로 화면이 넘긴 말(`longPast`)로 바꿔 쓴다.
+ *
+ * `form` 이 `'bare'` 면 **사건의 말을 뺀다** — "31일 전" · "오늘" · "31일 지남"(03-decisions 13-224). 열 이름 · 줄 이름이 이미 무엇이
+ * 끝나는지 말하는 곳(소프트웨어 목록 갱신일 열 · 자산 상세 끝나는 날 줄)만 쓴다. 여러 사건이 섞이는 곳(대시보드 곧 만료 · 오늘 할 일)은
+ * 사건의 말이 있는 꼴 그대로다. 화면 읽기 프로그램에는 사건의 말이 있는 꼴을 함께 준다(`core/ui/days-left.tsx`).
  */
-export function daysLeftText(event: string, days: number | null, longPast = ''): string {
+export function daysLeftText(event: string, days: number | null, longPast = '', form: 'full' | 'bare' = 'full'): string {
   if (days === null) return ''
-  if (days > 0) return `${event} ${days}일 전`
-  if (days === 0) return `오늘 ${event}`
+  const bare = form === 'bare'
+  if (days > 0) return bare ? `${days}일 전` : `${event} ${days}일 전`
+  if (days === 0) return bare ? '오늘' : `오늘 ${event}`
   if (-days > 365 && longPast) return longPast
-  return `${event} ${-days}일 지남`
+  return bare ? `${-days}일 지남` : `${event} ${-days}일 지남`
 }
 
 /** 곧 만료의 "가까움" — 남은 날이 이 날 수 안이면 경고색(03-decisions 13-193 ③). 지난 것은 위험색 */

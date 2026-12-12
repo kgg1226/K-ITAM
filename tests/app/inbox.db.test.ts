@@ -59,7 +59,7 @@ afterAll(async () => {
   await prisma.$disconnect()
 })
 
-const lost = { kind: 'LOST_REPORTED', title: '분실 신고 — A-0007 맥북 프로', body: '사유: 택시. 203.0.113.7 에서 신고', href: '/incidents' } as const
+const lost = { kind: 'LOST_REPORTED', title: '분실 신고 — A-0007 노바북 프로', body: '사유: 택시. 203.0.113.7 에서 신고', href: '/incidents' } as const
 const expiry = { kind: 'EXPIRY_DAILY', title: '만료 알림 3건', body: '홍길동 — 노트북 보증 만료', href: '/' } as const
 
 describe('누가 받나(03-flows 17)', () => {
@@ -272,7 +272,7 @@ describe('Slack — 종류 · 건수 · 알림함 주소만(5-2)', () => {
     expect(r.sent).toBe(3)
     expect(sent).toEqual([`[K-ITAM] 분실 신고 2건 — 알림함에서 확인하십시오: ${inboxUrl()}`])
     // 자산 이름 · IP · 사람 이름이 하나도 가지 않는다
-    for (const secret of ['맥북', 'A-0007', '203.0.113.7', '택시', '홍길동']) {
+    for (const secret of ['노바북', 'A-0007', '203.0.113.7', '택시', '홍길동']) {
       expect(sent.join('\n'), secret).not.toContain(secret)
     }
     expect(await prisma.notificationLog.count({ where: { result: 'SENT' } })).toBe(3)

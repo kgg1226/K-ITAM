@@ -205,8 +205,9 @@ function TeamTable({ tab, teams, id, empty, view }: {
           </span>
         </span>
       </th>
-      <td className="num">{l.people === null ? '' : d.people(l.people)}</td>
-      <td className="num">{l.people === null ? '' : l.perHead === null ? '—' : won(l.perHead.toString())}</td>
+      {/* 끝 회색 줄(퇴사자 · 미사용 시트 · 공통 계약)은 인원 · 1인당이 없다 — "—"(03-decisions 13-222 ①) */}
+      <td className="num">{l.people === null ? '—' : d.people(l.people)}</td>
+      <td className="num">{l.people === null || l.perHead === null ? '—' : won(l.perHead.toString())}</td>
       <td className="num">{won(l.amount.toString())}</td>
     </tr>
   )

@@ -3,7 +3,7 @@ import { kstDay, shownDay, uniqueTag } from './helpers'
 
 /**
  * 소프트웨어 상세 플랜 요약 표의 빈 좌석 줄(01-structure R-97 · 03-decisions 13-182 · 13-184, screens "플랜 요약 표").
- * 월 결제 플랜은 "빈 좌석 n · 축소 가능 · 매월 ₩x", 연 결제 플랜은 "빈 좌석 n · 다음 갱신 시 축소 권고(YYYY/MM/DD) · 연 ₩x".
+ * 월 결제 플랜은 "축소 가능 · 매월 ₩x", 연 결제 플랜은 "다음 갱신 시 축소 권고(YYYY/MM/DD) · 연 ₩x"(남는 시트 수는 좌석 칸에만, 13-222 ⑤).
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다. 사람 이름 · 메일은 지어낸 값이다.
  */
 
@@ -46,9 +46,9 @@ test('빈 시트 줄 — 월 결제는 축소 가능 · 매월, 연 결제는 �
   await page.goto(`/ko/software/${sw.id}`)
   const summary = page.locator('.plan-summary')
   const row = (name: string) => summary.locator('tbody tr').filter({ has: page.getByRole('link', { name, exact: true }) })
-  await expect(row('월 결제').locator('.plan-summary__idle')).toHaveText('빈 시트 3 · 축소 가능 · 매월 ₩36,000')
+  await expect(row('월 결제').locator('.plan-summary__idle')).toHaveText('축소 가능 · 매월 ₩36,000')
   await expect(row('월 결제').locator('.plan-summary__idle')).toHaveClass(/plan-summary__idle--monthly/)
-  await expect(row('연 결제').locator('.plan-summary__idle')).toHaveText(`빈 시트 1 · 다음 갱신 시 축소 권고(${shownDay(renew)}) · 연 ₩240,000`)
+  await expect(row('연 결제').locator('.plan-summary__idle')).toHaveText(`다음 갱신 시 축소 권고(${shownDay(renew)}) · 연 ₩240,000`)
   await expect(row('연 결제').locator('.plan-summary__idle')).toHaveClass(/plan-summary__idle--annual/)
   if (process.env.SHOT_DIR) await summary.screenshot({ path: `${process.env.SHOT_DIR}/r97-plan-summary.png` })
 })

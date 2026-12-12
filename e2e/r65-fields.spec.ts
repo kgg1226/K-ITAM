@@ -6,7 +6,7 @@ import { watchErrors } from './helpers'
  * 리뷰 R-65 ② — 소프트웨어 · 임직원 칸(QA 순회 2026-12-03 #2 · #10 · #12 · #13).
  *
  * - 나: 할당 묶음의 플랜 칸 처음 값은 유일한 플랜 → 여럿이면 첫 플랜, 좌석 칸은 플랜이 있으면 켜고 "플랜 없음" 이면 끄고 잠근다(13-157).
- *   그래서 사람만 고르고 "계정 할당" 을 누르면 꽉 찬 플랜의 좌석 초과 경고 상자가 뜬다(예전에는 "플랜 없음 + 좌석" 으로 막혔다).
+ *   그래서 사람만 고르면 꽉 찬 플랜의 시트 상한 줄이 선다(13-223 — 예전에는 "플랜 없음 + 좌석" 으로 막혔다).
  * - 차: 화면 글자는 "로그인 아이디" 하나다("계정 식별자" 없음).
  * - 타: 소프트웨어 상세 계정 검색은 "검색" 단추 없이 Enter 로 거른다 — 고른 플랜 칩은 그대로 든다.
  * - 파: 임직원 목록은 보는 곳이다(13-156) — `directory` 수정 권한이 있어도 줄에 고르기 칸이 없고, 조직 칸은 조직 화면 링크, 직무 칸은 글자다.
@@ -57,15 +57,15 @@ test('나 · 차 · 타 — 처음 플랜으로 시트 초과 상자가 뜨고, 
   await expect(seat).toBeChecked()
   await expect(seat).toBeEnabled()
 
-  // 사람만 고르고 "계정 할당" — 보내지 않고 좌석 초과 경고 상자가 뜬다(R-48)
+  // 사람만 고르면 — 꽉 찬 플랜의 시트 상한 줄이 서고 할당 단추가 꺼진다(13-223)
   await form.getByRole('searchbox').fill(p3!.name)
   await form.getByLabel(p3!.name, { exact: true }).check()
-  await form.getByRole('button', { name: '계정 할당' }).click()
   const box = form.getByRole('alert')
   await expect(box).toBeVisible()
   await expect(box).toContainText('상한 둘')
+  await expect(form.getByRole('button', { name: '계정 할당' })).toBeDisabled()
 
-  // "플랜 없음" 을 고르면 좌석 칸이 꺼지고 잠긴다 — 상자도 닫힌다(고름이 바뀌었다)
+  // "플랜 없음" 을 고르면 좌석 칸이 꺼지고 잠긴다 — 시트를 쓰지 않으니 줄도 사라진다
   await planPick.selectOption({ label: '플랜 없음' })
   await expect(seat).not.toBeChecked()
   await expect(seat).toBeDisabled()

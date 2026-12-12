@@ -153,14 +153,16 @@ export const ko = {
   // 일부 대상 몫만 단가 플랜에 덮인 계약(13-128) — 남은 몫(자산 · 다른 소프트웨어)을 적는다
   byPlanPricePart: '일부 단가로 셈',
   planBasisLabel: '단가 기준',
-  planSeatsNote: (seats: number, unit: string) => `시트 ${seats}시트 × ${unit}`,
+  // "3시트 × ₩25,000" — 앞의 "시트" 를 뺀다(03-decisions 13-222 ④)
+  planSeatsNote: (seats: number, unit: string) => `${seats}시트 × ${unit}`,
   noFx: '환율 없음',
   // 칸 이름은 "월 환산" — "월 비용" 은 쓰지 않는 말이다(06-glossary)
   colPlanCost: '월간 비용',
   planByContract: '계약으로 셈',
-  // 플랜 요약 표의 빈 좌석 줄(03-decisions 13-182 · 13-184, screens 소프트웨어 상세) — 월 결제 · 계약 없음과 연 결제를 글로도 가른다
-  idleMonthly: (seats: number, amount: string) => `빈 시트 ${seats} · 축소 가능 · 매월 ${amount}`,
-  idleAnnual: (seats: number, day: string, amount: string) => `빈 시트 ${seats} · 다음 갱신 시 축소 권고(${day}) · 연 ${amount}`,
+  // 플랜 요약 표의 빈 좌석 줄(03-decisions 13-182 · 13-184, screens 소프트웨어 상세) — 월 결제 · 계약 없음과 연 결제를 글로도 가른다.
+  // 남는 시트 수는 좌석 칸의 "미사용 n시트" 한 곳에만 적는다 — 이 줄에는 수가 없다(13-222 ⑤)
+  idleMonthly: (amount: string) => `축소 가능 · 매월 ${amount}`,
+  idleAnnual: (day: string, amount: string) => `다음 갱신 시 축소 권고(${day}) · 연 ${amount}`,
   planCompare: (contract: string, plan: string, diff: string) => `계약 ${contract} · 단가로 센 값 ${plan} · 차이 ${diff}`,
   planMixedWarn: (names: string) => `단가 없는 플랜(${names})의 비용이 빠집니다 — 플랜마다 계약을 나누거나 단가를 넣으십시오.`,
   /** 계약 상세의 정보 상자 · 합계 띠 이름(13-63 원칙 ④, 리뷰 R-47) */
@@ -258,6 +260,47 @@ export const ko = {
   costViews: { monthly: '월별', compare: '비교' },
   costViewsLabel: '비용 보기',
 
+  // 대시보드 인포그래픽 카드(03-decisions 13-226, 기준 그림 mockup/dashboard-info-1210) — 시안 글을 그대로 쓴다
+  info: {
+    monthTitle: '월간 비용',
+    monthNoteBoth: '소프트웨어 + 하드웨어 감가상각',
+    monthNoteSoftware: '소프트웨어',
+    monthDiff: '전월 대비',
+    yearLine: '소프트웨어 연 비용',
+    partSoftware: '소프트웨어',
+    partHardware: '하드웨어 감가상각',
+    partsLabel: (sw: string, hw: string) => `소프트웨어 ${sw}, 하드웨어 감가상각 ${hw}`,
+    trendNote: '최근 12개월 · 단위 만 원',
+    trendOne: '기록이 한 달뿐이라 추이를 그리지 않습니다.',
+    trendNone: '아직 집계된 비용이 없습니다.',
+    monthName: (m: number) => `${m}월`,
+    seatTitle: '시트 사용',
+    seatPaid: (n: number) => `유료 시트 ${n}개`,
+    seatNone: '상한이 있는 유료 플랜이 없습니다.',
+    seatGridLabel: (used: number, idle: number) => `사용 ${used}시트, 미사용 ${idle}시트`,
+    seatUsed: '사용',
+    seatIdle: '미사용',
+    seatIdleCost: '미사용 시트 비용 매월',
+    seatUnit: (n: number) => `칸 하나 = ${n}시트`,
+    seatOpen: (plans: number, used: number) => `상한 없는 플랜 ${plans}개 · 사용 ${used}시트`,
+    seatNoIdle: '미사용 시트가 없어 플랜 막대를 그리지 않습니다.',
+    seatPlansNote: '미사용이 많은 플랜 · 월간 비용',
+    seatRest: (n: number) => `그 외 플랜 ${n}개`,
+    seats: (n: number) => `${n}시트`,
+    forecastTitle: '내년 소프트웨어 예상 비용',
+    forecastYear: (y: number) => `${y}년 예상`,
+    forecastYearName: (y: number) => `${y}년`,
+    forecastYearNext: (y: number) => `${y}년 예상`,
+    forecastLabel: (y1: number, a: string, y2: number, b: string) => `${y1}년 ${a}, ${y2}년 예상 ${b}`,
+    forecastBasis: '인상 근거',
+    forecastSource: { CHAIN: '갱신 이력 반영', COMPANY: '회사 평균 인상률 적용', CPI: '소비자물가 적용' } as Record<string, string>,
+    forecastNone: '예상할 비용이 없습니다.',
+    forecastNoBasis: '인상 근거(갱신 이력 · 회사 평균 · 소비자물가)가 없어 올해 금액을 그대로 씁니다.',
+    softwareCount: (n: number) => `소프트웨어 ${n}개`,
+    renewTitle: '앞으로 12개월 갱신 일정',
+    renewCount: (n: number) => `${n}건`,
+    renewNone: '갱신할 계약이 없습니다.',
+  },
   dash: {
     swTitle: '소프트웨어 비용',
     hwTitle: '하드웨어 비용',
@@ -360,6 +403,11 @@ export const ko = {
   // 대시보드 재무 개요(screens "대시보드" 재무 개요, 03-decisions 13-185 · 13-188, 리뷰 R-98) — 좌석 단위는 "석"(13-188)
   // 소프트웨어 수정 칸의 내년 예상 인상률을 비웠을 때(screens "다른 화면에 더하는 칸" — "자동 — 근거 이름 n%", 리뷰 R-101)
   raiseAuto: (source: string, pct: string) => `자동 — ${source} ${pct}`,
+  // 소프트웨어 상세 요약 줄 "내년 예상 인상률" 칸(screens 소프트웨어 상세 "요약 줄", 03-decisions 13-225 · 리뷰 R-125) — 칸 이름 · 버튼(입력 칸의 이름 `raiseLabel` 은 common — 소프트웨어 수정 칸과 같은 말)
+  raiseTitle: '내년 예상 인상률',
+  raiseInput: '입력',
+  raiseSave: '저장',
+  raiseCancel: '취소',
   fin: {
     title: '재무 개요',
     clickHint: '항목을 누르면 상세 페이지로 이동합니다',
@@ -386,7 +434,7 @@ export const ko = {
     idleSub: (n: number) => `누계 · 플랜 ${n}개`,
     idleUsed: (n: number) => `사용 ${n}시트`,
     idleIdle: (n: number) => `미사용 ${n}시트`,
-    idleMonthly: '축소 가능(월 결제)',
+    idleMonthly: '축소 권고(월 결제)',
     idleAnnual: '다음 갱신 시 축소 권고(연 결제)',
     idleSeats: (label: string, n: number) => `${label} ${n}시트`,
     idleMonthlyWon: (w: string) => `매월 ${w}`,
@@ -409,6 +457,8 @@ export const ko = {
     forecastSub: (pct: string) => `올해 대비 ${pct} · 예상`,
     forecastThis: '올해',
     forecastNext: '내년 예상',
+    // 셀 소프트웨어가 없을 때(03-decisions 13-222 ⑧) — 상세와 개요 줄이 같은 글
+    forecastNone: '계산할 소프트웨어가 없습니다',
     forecastTop: (name: string, up: string) => `가장 많이 오르는 항목 · ${name} +${up}`,
   },
 
@@ -470,6 +520,9 @@ export const ko = {
     forecast: {
       title: '내년 소프트웨어 라이선스 예상 비용',
       tag: '금액 · 인상률 모두 예상',
+      // 기준 연도 — 고르는 칸 없이 글로(03-decisions 13-222 ⑦). 셈이 다음 해 하나라 고를 것이 없다
+      year: (y: number) => `${y}년 예상`,
+      empty: '계산할 소프트웨어가 없습니다',
       desc: '올해 금액(월간 비용 × 12, 지금 시트 수)에 예상 인상률을 곱했습니다. 시트 수 변화와 환율은 넣지 않습니다.',
       barsTitle: '소프트웨어별 올해 → 내년 예상',
       thisYear: '올해',
@@ -515,6 +568,8 @@ export const ko = {
       months: '기간',
       monthsOpt: { 12: '최근 12개월', 6: '최근 6개월', 3: '최근 3개월' } as Record<string, string>,
       recorded: (n: number) => `기록 시작 후 ${n}개월분`,
+      // 막대의 기록 시작 전 달(13-233 ①) — 막대 · 금액 없이 이 글만
+      noRecord: '기록 없음',
       barsTitle: '플랜별 시트 사용 현황',
       used: (n: number) => `사용 ${n}시트`,
       idle: (n: number) => `미사용 ${n}시트`,

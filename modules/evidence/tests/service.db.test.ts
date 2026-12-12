@@ -106,9 +106,9 @@ describe('월간 묶음 — 내보내기 한 번으로 증적 세 건 (완료 �
     const gone = await pc('낡은 모니터')
     await disposeAsset(su, gone.id, '노후로 수리 불가')
     const year = P0.slice(0, 4)
-    const sw = await createSoftware(admin, { name: 'Figma', vendor: null, type: 'SAAS', note: null })
+    const sw = await createSoftware(admin, { name: 'Sketchline', vendor: null, type: 'SAAS', note: null })
     await createContract(admin, {
-      name: 'Figma 연간', vendor: 'Figma Inc.', cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
+      name: 'Sketchline 연간', vendor: 'Sketchline Inc.', cycle: 'ANNUAL', amount: '1200000', currency: 'KRW',
       startDate: `${year}-01-01`, endDate: `${year}-12-31`, renewDate: null, autoRenew: false, softwareIds: [sw.id],
     })
 
@@ -127,7 +127,7 @@ describe('월간 묶음 — 내보내기 한 번으로 증적 세 건 (완료 �
     const disposed = table(files.get('폐기 자산.csv')!)
     expect(disposed[1]![disposed[0]!.indexOf('사유')]).toBe('노후로 수리 불가')
     const costs = table(files.get('계약·비용.csv')!)
-    expect(costs.slice(1).map((r) => [r[0], r[9]])).toEqual([['Figma 연간', '100000']])
+    expect(costs.slice(1).map((r) => [r[0], r[9]])).toEqual([['Sketchline 연간', '100000']])
     expect(row.hasCost).toBe(true)
 
     // 이메일은 어디에도 없다 — 5년 보관하는 파일이다(2026-11-08)

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { DemoModeRefused, assertDemoPlace, demoAccount, demoEmail, demoOn, onVercel } from './demo'
 
-const FAKE = { DEMO_ADMIN_EMAIL: 'Demo@Example.TEST', DEMO_ADMIN_PASSWORD: 'fake' }
+const FAKE = { DEMO_ADMIN_EMAIL: 'Demo@Example.COM', DEMO_ADMIN_PASSWORD: 'fake' }
 
 describe('어디서 켤 수 있나 — Vercel(VERCEL=1)에서만', () => {
   it('꺼짐(없음 · 빈 값 · 0)이면 어디서든 그대로 지나간다', () => {
@@ -38,11 +38,11 @@ describe('어디서 켤 수 있나 — Vercel(VERCEL=1)에서만', () => {
 describe('시연 계정 — 켜져 있고 두 값이 다 있을 때만', () => {
   const on = { DEMO_MODE: '1', VERCEL: '1' }
   it('이메일은 소문자로 · 비밀번호는 그대로 돌려준다', () => {
-    expect(demoAccount({ ...on, ...FAKE })).toEqual({ email: 'demo@example.test', password: 'fake' })
-    expect(demoEmail({ ...on, ...FAKE })).toBe('demo@example.test')
+    expect(demoAccount({ ...on, ...FAKE })).toEqual({ email: 'demo@example.com', password: 'fake' })
+    expect(demoEmail({ ...on, ...FAKE })).toBe('demo@example.com')
   })
   it('하나라도 비면 null — 시드는 시연 계정 단계만 건너뛴다', () => {
-    expect(demoAccount({ ...on, DEMO_ADMIN_EMAIL: 'demo@example.test' })).toBeNull()
+    expect(demoAccount({ ...on, DEMO_ADMIN_EMAIL: 'demo@example.com' })).toBeNull()
     expect(demoAccount({ ...on, DEMO_ADMIN_PASSWORD: 'fake' })).toBeNull()
     expect(demoAccount({ ...on, DEMO_ADMIN_EMAIL: ' ', DEMO_ADMIN_PASSWORD: 'fake' })).toBeNull()
   })

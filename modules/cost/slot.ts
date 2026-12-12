@@ -15,7 +15,7 @@ export const slot: Slot = {
   // 구매 정보는 그 자산의 관리 책임자 열을 따르므로(07-permissions) 조각 안에서 자산을 읽은 뒤 판정한다.
   panels: [
     // 카드 줄(03-decisions 13-102) — 하드웨어 자산(lifecycle, 10) 뒤에 비용 카드 셋. 갱신 카드는 조각 안에서 `cost` 조회를 다시 본다
-    { place: 'dashboard.cards', order: 20, can: (ctx) => canSeeField(ctx, fields.dashSoftware), load: () => import('./pages/dash-cards') },
+    { place: 'dashboard.cards', order: 20, can: (ctx) => canSeeField(ctx, fields.dashSoftware), load: () => import('./pages/dash-info') },
     // 재무 개요(03-decisions 13-185 · 리뷰 R-98 · R-99) — `cost` 조회 권한이 있을 때만(03-flows 13 "재무 개요와 상세" 권한). 소프트웨어 줄은
     // `cost.dashSoftware`, 하드웨어 줄은 `cost.dashHardware` 를 따르므로 둘 다 숨김이면 부르지 않는다. 비용 카드 둘은 "비교" 탭으로 옮겼다(13-186)
     {

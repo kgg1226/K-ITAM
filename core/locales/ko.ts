@@ -10,6 +10,8 @@ import type { Area, Level, Role } from '@/core/domain/auth/ctx'
 // 이 파일은 순수 값만 둔다. 모듈도 외부 라이브러리도 import 하지 않는다.
 
 export const common = {
+  /** 내년 예상 인상률 입력 칸의 이름 — 소프트웨어 수정 칸(account, 리뷰 R-101)과 상세 요약 줄의 입력 칸(cost, 13-225 · 리뷰 R-125)이 같은 말을 쓴다 */
+  raiseLabel: '내년 예상 인상률(%)',
   /**
    * 남은 날 글자의 사건(03-decisions 13-104, `daysLeftText`) — "갱신 31일 전" · "오늘 만료" · "유예 마감 3일 지남". 사건의 말은 여기 한 곳이다 —
    * 보증 이름을 바꿀 때(R-52) 이 줄만 고친다.
@@ -128,6 +130,11 @@ export const common = {
   datePlaceholder: '예: 2026/11/25',
   dateMonthPlaceholder: '예: 2026/11',
   dateInvalid: '날짜는 2026/11/25 꼴로 적으십시오.',
+  // 기간 역순 — 변경 이력 · 내보내기가 같은 글(03-decisions 13-229, 06-glossary endDate = 종료일)
+  periodReversed: '종료일이 시작일보다 앞섭니다.',
+  // 변경 이력의 기간 버튼(03-decisions 13-232) — 앞의 셋은 내보내기의 기간 버튼(13-107)과 같은 말
+  changePeriods: { thisMonth: '이번 달', lastMonth: '지난달', thisYear: '올해', all: '전체 기간' },
+  changePeriodsLabel: '기간 빠르게 고르기',
   dateMonthInvalid: '달은 2026/11 꼴로 적으십시오.',
   // 금액 칸의 틀림 — 무엇이 틀렸는지 가른다(03-decisions 13-176 ④, 리뷰 R-90 마). 까닭은 core/domain/money-input `moneyProblem`, 문장을 고르는 것은 core/http/zod `zMoney`
   moneyNegative: '금액은 0 이상으로 적으십시오.',

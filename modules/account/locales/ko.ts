@@ -40,6 +40,8 @@ export const ko = {
   /** 단가 기준의 이름 — 3 분기 · 6 반기 · 24 이상은 n년 */
   basisName: (months: number) => (months === 1 ? '월' : months === 3 ? '분기' : months === 6 ? '반기' : months === 12 ? '연' : `${months / 12}년`),
   monthly: '월로 환산',
+  // 단가를 비웠을 때 줄 이름(03-decisions 13-222 ②) — 값은 "—"
+  monthlyNone: '월간 비용',
   monthlyCalc: (price: string, months: number) => `${price} ÷ ${months}개월`,
   planDeleteAsk: (name: string) => `"${name}" 플랜을 삭제합니다.`,
   planDeleteHelp: '이 플랜을 쓰는 계정 · 계약 · 직무 기본 라이선스가 있으면 삭제할 수 없습니다. 삭제하면 되돌릴 수 없습니다.',
@@ -77,20 +79,15 @@ export const ko = {
   noSearchHit: '이름이 맞는 사람이 없습니다.',
   pickPerson: '한 명 이상 골라야 합니다.',
   noPeople: '등록된 임직원이 없습니다.',
-  assignHelp: '여러 명을 한 번에 붙일 수 있습니다. 관리자 여부와 시트 소비는 별개로 켭니다. 시트를 넘겨도 막지 않고 알려줍니다.',
+  assignHelp: '여러 명을 한 번에 붙일 수 있습니다. 관리자 여부와 시트 소비는 별개로 켭니다.',
   assigned: (n: number) => `${n}명에게 붙였습니다.`,
-  assignedOver: (n: number, over: number) => `${n}명에게 붙였습니다. 시트를 ${over} 넘겼습니다.`,
-  // 좌석 초과 경고 상자(03-decisions 13-65 · 13-88 · 13-89, 리뷰 R-48) — 할당하면 상한을 넘게 될 때만 보내기 전에 묻는다.
-  // 숫자 바로 뒤에 "로" · "으로" 를 붙이지 않는다 — 끝자리에 따라 갈린다(13-173 · 13-171 ④, 리뷰 R-83). 조사는 고정된 말 "좌석이" · "석이" 에 붙는다
-  seatOverLine: (plan: string, o: { used: number; total: number; after: number; over: number }) =>
-    o.used >= o.total
-      ? `${plan} 시트 ${o.total}시트를 모두 쓰고 있습니다. 할당하면 쓰는 시트가 ${o.after}시트가 되어 ${o.over}시트 초과됩니다.`
-      : `${plan} 시트 ${o.total}시트 가운데 ${o.used}시트를 쓰고 있습니다. 할당하면 쓰는 시트가 ${o.after}시트가 되어 ${o.over}시트 초과됩니다.`,
-  seatOverHelp: '공급사에서 시트를 늘렸다면 시트 상한을 먼저 고치십시오.',
-  seatOverFix: '시트 상한 고치기',
-  seatOverGo: '그래도 할당',
-  // 단가 플랜일 때만(13-88, 리뷰 R-38) — 금액은 그 플랜의 통화. 단가 없는 플랜은 비용이 계약이라 이 문장이 없다
-  seatOverCost: (seats: number, monthly: string) => `그래도 할당하면 비용도 ${seats}시트(월 ${monthly})로 셉니다.`,
+  // 시트 상한 — 넘는 할당은 막는다(03-decisions 13-222 ⑩ · 13-223, 리뷰 R-123). 화면은 글 없이 "{플랜} {사용}/{상한}" 을 붉게 보이고,
+  // 같은 뜻은 숫자의 aria-label 과 서버의 거절 문구로 말한다
+  seatCapLabel: (plan: string, used: number, total: number) => `${plan} 시트 ${used}/${total}, 상한 초과로 할당 불가`,
+  seatAdd: '시트 추가',
+  // 서버 거절 문구 — 플랜 이름이 숨김이면 "플랜", 시트 수가 숨김이면 수 없이(07-permissions)
+  seatCapPlan: '플랜',
+  seatCapHidden: '시트 상한 초과로 할당 불가',
 
   // 직무로 고르기 — 직무를 그룹으로 쓴다(03-flows 10 "여러 건을 한 번에")
   pickByJobRole: '직무로 고르기',
@@ -119,8 +116,6 @@ export const ko = {
   hasAccount: '계정 있음',
   pickOneSoftware: '소프트웨어를 하나 이상 골라야 합니다.',
   assignedSoftware: (n: number) => `소프트웨어 ${n}개에 계정을 할당했습니다.`,
-  assignedSoftwareOver: (n: number, where: string) =>
-    `소프트웨어 ${n}개에 계정을 할당했습니다. 시트를 넘긴 곳: ${where}`,
   assignManyHelp:
     '소프트웨어마다 플랜을 고릅니다. 관리자 여부와 시트 소비는 한 번에 정합니다. 이미 계정이 있는 소프트웨어도 다른 플랜이면 할당됩니다.',
   // 삭제 칸 설명과 막힐 때의 문장(03-decisions 13-176 ⑦, 리뷰 R-90 다) — 막힐 때는 걸린 것만 한 문장에. 고르는 것은 rules `softwareDeleteBlocked`
@@ -239,8 +234,6 @@ export const ko = {
   leaveNote: "남은 계정 · 맡은 공용계정은 퇴사 뒤 계정 관리 '확인 필요' 에, 맡은 소프트웨어는 소프트웨어 목록 '관리 책임자 재지정 필요' 에 올라갑니다.",
   // 직무 기본 라이선스 · 전사 공통 · 임직원 상세(단계 U-8, 03-decisions 7-9 · 05-questions U8-1 ~ U8-4)
   companyWide: '전사 공통',
-  // 내년 예상 인상률(screens "다른 화면에 더하는 칸", 03-decisions 13-189, 리뷰 R-101)
-  raiseLabel: '내년 예상 인상률(%)',
   companyWideHelp: '켜면 직무와 상관없이 모든 재직자의 기본 라이선스로 봅니다. 직무 기본 라이선스 목록에서는 빠집니다.',
   jobDefaultTag: '직무 기본 · 자동',
   jobDefaultWho: (job: string | null, on: string | null) => [job, on ? `직무 지정 ${on}` : null].filter(Boolean).join(' · '),

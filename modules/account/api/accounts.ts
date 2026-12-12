@@ -38,7 +38,7 @@ export const GET = handler(async (req: Request) => {
 
 export const POST = handler(async (req: Request) => {
   const ctx = await requireCtx()
-  // 좌석을 넘겼으면 막지 않고 over 를 돌려준다. 화면이 경고를 띄운다 — 03-flows 10.
+  // 시트 상한을 넘게 되면 service 가 409 로 거절한다(03-flows 10 "넘는 할당은 막는다", 13-223)
   return Response.json(await assignAccount(ctx, AssignInput.parse(await req.json())), {
     status: 201,
   })

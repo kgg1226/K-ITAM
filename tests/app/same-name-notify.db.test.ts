@@ -75,9 +75,9 @@ describe('할당 · 해제 요청의 사람 — 관리 책임자가 처리했을
     const { a, c } = await people()
     const m = await createPerson(admin, { email: 'm@example.com', name: '한소윤', orgId: null, jobRoleId: null })
     await prisma.user.create({ data: { id: `${tag}-m`, name: '한소윤', email: `${tag}-m@example.com`, role: 'USER', personId: m.id } })
-    const sw = await prisma.software.create({ data: { name: 'Figma', type: 'SAAS', managerId: m.id } })
+    const sw = await prisma.software.create({ data: { name: 'Sketchline', type: 'SAAS', managerId: m.id } })
     const ra = await prisma.accountRequest.create({ data: { softwareId: sw.id, personId: a.id, kind: 'ASSIGN', requestedBy: `${tag}-ja` } })
-    const acc = await prisma.softwareAccount.create({ data: { softwareId: sw.id, personId: c.id, loginId: 'c-figma', consumesSeat: false } })
+    const acc = await prisma.softwareAccount.create({ data: { softwareId: sw.id, personId: c.id, loginId: 'c-sketchline', consumesSeat: false } })
     const rc = await prisma.accountRequest.create({
       data: { softwareId: sw.id, personId: c.id, kind: 'RELEASE', accountId: acc.id, requestedBy: `${tag}-pc` },
     })
@@ -95,16 +95,16 @@ describe('만료 묶음의 회수 대기 사람 — 매일 작업(리뷰 R-57)',
     const { a, c } = await people()
     // 퇴사한 김지원(개발팀) · 박서연이 아직 계정을 들고 있다 — 다른 김지원(운영팀)은 재직 중
     await prisma.person.updateMany({ where: { id: { in: [a.id, c.id] } }, data: { status: 'LEFT' } })
-    const sw = await prisma.software.create({ data: { name: 'Figma', type: 'SAAS' } })
+    const sw = await prisma.software.create({ data: { name: 'Sketchline', type: 'SAAS' } })
     await prisma.softwareAccount.createMany({
       data: [a.id, c.id].map((personId, i) => ({ softwareId: sw.id, personId, loginId: `left-${i}`, consumesSeat: false })),
     })
     const labels = (await getExpiryDigest(SYSTEM_CTX)).reclaim.map((r) => r.label).sort()
-    expect(labels).toEqual(['김지원 (개발팀 · 선임) · Figma', '박서연 · Figma'])
+    expect(labels).toEqual(['김지원 (개발팀 · 선임) · Sketchline', '박서연 · Sketchline'])
 
     await runDailyExpiry(SYSTEM_CTX)
     const [body] = await bodies('EXPIRY_DAILY')
-    expect(body).toContain('· 김지원 (개발팀 · 선임) · Figma')
-    expect(body).toContain('· 박서연 · Figma')
+    expect(body).toContain('· 김지원 (개발팀 · 선임) · Sketchline')
+    expect(body).toContain('· 박서연 · Sketchline')
   })
 })

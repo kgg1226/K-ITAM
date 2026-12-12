@@ -4,11 +4,11 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { Forbidden, Invalid, NotFound } from '@/core/domain/errors'
+import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { kstToday } from '@/core/domain/day'
 import { log } from '@/core/infra/log'
 import { updateSoftware } from '@/modules/account/service'
-import { createContract, findSoftwareRaise, getFinanceOverview, getForecastFinance, runCpiCollect } from '../service'
+import { createContract, findSoftwareRaise, getFinanceOverview, getForecastFinance, findSoftwareRaiseSummary, findSoftwareSummaryCost, runCpiCollect, updateSoftwareRaise } from '../service'
 import { ASSET_MANAGER, OLD_ADMIN, asCtx, asUser, withVisibility } from '@/tests/ctx'
 
 const admin: Ctx = asCtx('u-forecast', OLD_ADMIN)
@@ -116,7 +116,7 @@ describe('내년 예상 — 순서마다 한 경우씩, 개요 줄과 같은 셈
     const prev = await past(sw.id, '협업 앞', 3_000_000)
     await annual(sw.id, '협업 연간', 3_270_000, prev.id)
     await updateSoftware(admin, { id: sw.id, version: 0, expectedRaisePct: '-2.5' })
-    expect(await findSoftwareRaise(admin, sw.id)).toEqual({ admin: -2.5, auto: { pct: 9, source: 'CHAIN' } })
+    expect(await findSoftwareRaise(admin, sw.id)).toEqual({ admin: -2.5, auto: { pct: 9, source: 'CHAIN' }, editable: true, summaryInput: false })
   })
 })
 
@@ -141,6 +141,72 @@ describe('관리자 값 쓰기 — 범위 · 권한 · 변경 이력', () => {
     await updateSoftware(swOnly, { id: sw.id, version: 0, note: '메모' })
     // 자산 담당자(비용 조회)는 쓸 수 있다
     await updateSoftware(asCtx('u-am', ASSET_MANAGER), { id: sw.id, version: 1, expectedRaisePct: '1' })
+  })
+})
+
+describe('관리 책임자의 인상률 — 자동 값이 없을 때만(13-221 · 리뷰 R-122)', () => {
+  const OPEN = { 'cost.amount': { general: false, manager: true } }
+  /** 소프트웨어 하나와 그 관리 책임자. ctx 는 금액을 관리 책임자에게 공개한 설정 */
+  async function managed(name: string) {
+    const p = await prisma.person.create({ data: { name: `${name} 담당`, email: `r122-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}@example.com` } })
+    const sw = await prisma.software.create({ data: { name, type: 'SAAS', managerId: p.id } })
+    return { sw, mgr: withVisibility(asUser(`u-${p.id.slice(0, 8)}`, p.id), OPEN), hidden: asUser(`u-${p.id.slice(0, 8)}`, p.id) }
+  }
+  const raiseOf = async (id: string) => (await prisma.software.findUniqueOrThrow({ where: { id } })).expectedRaisePct?.toString() ?? null
+
+  it('자동 값이 없으면 쓴다 — 칸은 쓸 수 있고, 이력에 관리 책임자 표시와 경로가 남는다. 비우면 자동(null)', async () => {
+    const { sw, mgr } = await managed('가 설계도구')
+    expect(await findSoftwareRaise(mgr, sw.id)).toEqual({ admin: null, auto: { pct: 0, source: 'NONE' }, editable: true, summaryInput: true })
+    await updateSoftwareRaise(mgr, { softwareId: sw.id, version: 0, expectedRaisePct: '4.5' })
+    expect(await raiseOf(sw.id)).toBe('4.5')
+    const [row] = await prisma.changeLog.findMany({ where: { entityId: sw.id, type: 'SW_UPDATE' } })
+    expect(row!.after).toMatchObject({ expectedRaisePct: '4.5', byManager: true, path: '소프트웨어 상세 › 내년 예상 인상률' })
+    expect(await findSoftwareRaise(mgr, sw.id)).toMatchObject({ admin: 4.5, editable: true })
+    await updateSoftwareRaise(mgr, { softwareId: sw.id, version: 1, expectedRaisePct: null })
+    expect(await raiseOf(sw.id)).toBeNull()
+  })
+
+  it('자동 값(갱신 기록 · 소비자물가)이 있으면 읽기만 — 화면을 거치지 않은 요청도 거절하고 값은 그대로', async () => {
+    const { sw, mgr } = await managed('나 그림도구')
+    await prisma.cpiRate.create({ data: { period: '2026-10', rate: '3.1' as never, source: 'ecos' } })
+    expect(await findSoftwareRaise(mgr, sw.id)).toEqual({ admin: null, auto: { pct: 3.1, source: 'CPI' }, editable: false, summaryInput: false })
+    await expect(updateSoftwareRaise(mgr, { softwareId: sw.id, version: 0, expectedRaisePct: '9' })).rejects.toBeInstanceOf(Forbidden)
+    await expect(updateSoftwareRaise(mgr, { softwareId: sw.id, version: 0, expectedRaisePct: null })).rejects.toBeInstanceOf(Forbidden)
+    expect(await raiseOf(sw.id)).toBeNull()
+
+    const chained = await managed('다 메신저')
+    const prev = await past(chained.sw.id, '메신저 앞', 1_000_000)
+    await annual(chained.sw.id, '메신저 연간', 1_100_000, prev.id)
+    expect(await findSoftwareRaise(chained.mgr, chained.sw.id)).toMatchObject({ auto: { pct: 10, source: 'CHAIN' }, editable: false })
+    await expect(updateSoftwareRaise(chained.mgr, { softwareId: chained.sw.id, version: 0, expectedRaisePct: '1' })).rejects.toBeInstanceOf(Forbidden)
+  })
+
+  it('금액을 공개하지 않은 기본 설정 · 남의 소프트웨어는 칸이 없다(404)', async () => {
+    const { sw, hidden } = await managed('라 백업')
+    await expect(findSoftwareRaise(hidden, sw.id)).rejects.toBeInstanceOf(NotFound)
+    await expect(updateSoftwareRaise(hidden, { softwareId: sw.id, version: 0, expectedRaisePct: '1' })).rejects.toBeInstanceOf(NotFound)
+    const other = await managed('마 일정')
+    await expect(findSoftwareRaise(other.mgr, sw.id)).rejects.toBeInstanceOf(NotFound)
+    await expect(updateSoftwareRaise(other.mgr, { softwareId: sw.id, version: 0, expectedRaisePct: '1' })).rejects.toBeInstanceOf(NotFound)
+    expect(await raiseOf(sw.id)).toBeNull()
+  })
+
+  it('비용 수정 권한자는 자동 값이 있어도 덮어쓴다 — 관리 책임자 표시 없이', async () => {
+    const { sw } = await managed('바 문서')
+    await prisma.cpiRate.create({ data: { period: '2026-10', rate: '3.1' as never, source: 'ecos' } })
+    expect(await findSoftwareRaise(admin, sw.id)).toMatchObject({ auto: { source: 'CPI' }, editable: true })
+    await updateSoftwareRaise(admin, { softwareId: sw.id, version: 0, expectedRaisePct: '-1.5' })
+    expect(await raiseOf(sw.id)).toBe('-1.5')
+    const [row] = await prisma.changeLog.findMany({ where: { entityId: sw.id, type: 'SW_UPDATE' } })
+    expect(row!.after).not.toHaveProperty('byManager')
+  })
+
+  it('범위 밖은 막고, 화면이 본 판이 낡았으면 거절한다', async () => {
+    const { sw, mgr } = await managed('사 메모')
+    await expect(updateSoftwareRaise(mgr, { softwareId: sw.id, version: 0, expectedRaisePct: '100.5' })).rejects.toBeInstanceOf(Invalid)
+    await updateSoftwareRaise(mgr, { softwareId: sw.id, version: 0, expectedRaisePct: '2' })
+    await expect(updateSoftwareRaise(mgr, { softwareId: sw.id, version: 0, expectedRaisePct: '3' })).rejects.toBeInstanceOf(Conflict)
+    expect(await raiseOf(sw.id)).toBe('2')
   })
 })
 
@@ -198,5 +264,102 @@ describe('소비자물가 수집 — 응답을 흉내 낸다(실제 호출 없�
     expect(e2).toBeInstanceOf(Error)
     for (const text of [(e1 as Error).message, (e2 as Error).message, ...said]) expect(text).not.toContain(KEY)
     expect(await prisma.cpiRate.count()).toBe(1)
+  })
+})
+
+describe('요약 줄 "내년 예상 인상률" 칸 · "입력" 버튼(13-225 · 리뷰 R-125) — 버튼이 보이는 조건과 저장 판정이 같다', () => {
+  const OPEN = { 'cost.amount': { general: false, manager: true } }
+  async function managed(name: string) {
+    const p = await prisma.person.create({ data: { name: `${name} 담당`, email: `r125-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}@example.com` } })
+    const sw = await prisma.software.create({ data: { name, type: 'SAAS', managerId: p.id } })
+    return { sw, open: withVisibility(asUser(`u-${p.id.slice(0, 8)}`, p.id), OPEN), shut: asUser(`u-${p.id.slice(0, 8)}`, p.id) }
+  }
+  /** 버튼(`summaryInput`)과 실제 저장이 같은 답인가 — 저장이 되면 값을 되돌려 다음 확인에 영향이 없게 한다 */
+  async function sameAsSave(ctx: Ctx, swId: string) {
+    const peek = await findSoftwareRaiseSummary(ctx, swId)
+    const { version } = await prisma.software.findUniqueOrThrow({ where: { id: swId } })
+    const saved = await updateSoftwareRaise(ctx, { softwareId: swId, version, expectedRaisePct: '1' }).then(() => true, (e: unknown) => e)
+    if (saved === true) await updateSoftwareRaise(ctx, { softwareId: swId, version: version + 1, expectedRaisePct: null })
+    return { peek, saved }
+  }
+
+  it('관리 책임자 × 자동 값 없음 — 금액 공개면 칸과 버튼, 저장도 된다. 비공개면 칸째 없고(null) 저장은 404', async () => {
+    const { sw, open, shut } = await managed('가 설계도구')
+    const a = await sameAsSave(open, sw.id)
+    expect(a.peek).toMatchObject({ admin: null, auto: { source: 'NONE' }, summaryInput: true })
+    expect(a.saved).toBe(true)
+    const b = await sameAsSave(shut, sw.id)
+    expect(b.peek).toBeNull()
+    expect(b.saved).toBeInstanceOf(NotFound)
+  })
+
+  it('관리 책임자 × 자동 값 있음 — 금액 공개면 칸은 있고 버튼은 없으며 저장은 403. 비공개면 칸째 없다', async () => {
+    const { sw, open, shut } = await managed('나 그림도구')
+    await prisma.cpiRate.create({ data: { period: '2026-10', rate: '3.1' as never, source: 'ecos' } })
+    const a = await sameAsSave(open, sw.id)
+    expect(a.peek).toMatchObject({ auto: { pct: 3.1, source: 'CPI' }, summaryInput: false })
+    expect(a.saved).toBeInstanceOf(Forbidden)
+    expect(await findSoftwareRaiseSummary(shut, sw.id)).toBeNull()
+  })
+
+  it('비용 수정 권한자 — 칸은 있고 요약 줄 버튼은 없다(소프트웨어 수정 칸에서 입력, editable 은 참)', async () => {
+    const { sw } = await managed('다 메신저')
+    const a = await sameAsSave(admin, sw.id)
+    expect(a.peek).toMatchObject({ editable: true, summaryInput: false })
+    expect(a.saved).toBe(true)
+  })
+
+  it('남의 소프트웨어의 관리 책임자 — 금액을 관리 책임자에게 공개했어도 칸째 없고 저장은 404', async () => {
+    const { sw } = await managed('라 백업')
+    const other = await managed('마 일정')
+    const a = await sameAsSave(other.open, sw.id)
+    expect(a.peek).toBeNull()
+    expect(a.saved).toBeInstanceOf(NotFound)
+  })
+
+  it('관리 책임자가 적은 값이 있어도 자동 값이 없으면 버튼은 그대로 — 고치거나 비울 수 있다', async () => {
+    const { sw, open } = await managed('바 문서')
+    await updateSoftwareRaise(open, { softwareId: sw.id, version: 0, expectedRaisePct: '4.5' })
+    expect(await findSoftwareRaiseSummary(open, sw.id)).toMatchObject({ admin: 4.5, summaryInput: true })
+  })
+})
+
+describe('요약 줄 세 칸(월간 비용 · 가장 이른 갱신 · 내년 예상 인상률)은 같은 판정 하나(13-227 · 리뷰 R-128)', () => {
+  async function managed(name: string) {
+    const p = await prisma.person.create({ data: { name: `${name} 담당`, email: `r128-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}@example.com` } })
+    const sw = await prisma.software.create({ data: { name, type: 'SAAS', managerId: p.id } })
+    await annual(sw.id, `${name} 연간`, 1_200_000)
+    return { sw, me: asUser(`u-${p.id.slice(0, 8)}`, p.id) }
+  }
+  /** 세 칸이 보이는가 — 둘 다 null 이면 칸째 없음, 둘 다 값이면 세 칸 모두 */
+  async function cells(ctx: Ctx, swId: string) {
+    const [cost, raise] = await Promise.all([findSoftwareSummaryCost(ctx, swId), findSoftwareRaiseSummary(ctx, swId)])
+    expect(cost === null).toBe(raise === null)
+    return cost
+  }
+
+  it('(가) 금액을 관리 책임자에게만 공개 — 맡은 관리 책임자에게 세 칸 모두, 맡지 않은 사람에게 세 칸 모두 없음', async () => {
+    const OPEN = { 'cost.amount': { general: false, manager: true } }
+    const { sw, me } = await managed('가 협업도구')
+    const other = await managed('나 회의도구')
+    const mine = await cells(withVisibility(me, OPEN), sw.id)
+    expect(mine).toEqual({ monthlyKrw: '100000', renewOn: day(340), renewDays: 340 })
+    expect(await cells(withVisibility(other.me, OPEN), sw.id)).toBeNull()
+  })
+
+  it('(나) 금액 비공개 — 관리 책임자에게도 세 칸 모두 없음', async () => {
+    const { sw, me } = await managed('다 그림도구')
+    expect(await cells(me, sw.id)).toBeNull()
+  })
+
+  it('(다) `cost.amount` 조회 권한자 — 맡지 않아도 세 칸 모두', async () => {
+    const { sw } = await managed('라 설계도구')
+    const viewer = withVisibility(asCtx('u-r128-viewer', ASSET_MANAGER), { 'cost.amount': { general: true, manager: false } })
+    expect(await cells(viewer, sw.id)).toMatchObject({ monthlyKrw: '100000', renewOn: day(340) })
+    expect(await cells(admin, sw.id)).toMatchObject({ monthlyKrw: '100000' })
+  })
+
+  it('없는 소프트웨어 — 칸째 없음(null)', async () => {
+    expect(await findSoftwareSummaryCost(admin, '00000000-0000-4000-8000-000000000000')).toBeNull()
   })
 })

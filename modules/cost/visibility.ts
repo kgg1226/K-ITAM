@@ -2,7 +2,7 @@
 // 라벨의 "월 환산" — 07 · 시안의 "월 비용" 은 용어집의 쓰지 않는 말이라 화면에 보이는 숫자의 이름을 쓴다(06-glossary).
 // 비용 정보는 모두 기본 숨김이다 — 잠그는 정보는 없고 최고 관리자가 정보마다 고른다(03-decisions 7-6, 05-questions X-1).
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { canManageCost, canSeeField } from '@/core/domain/auth/policy'
+import { canManageAccount, canManageAccountOf, canManageCost, canSeeCost, canSeeField } from '@/core/domain/auth/policy'
 import type { FieldSpec } from '@/core/domain/auth/visibility'
 
 export const fields = {
@@ -37,4 +37,34 @@ export const fields = {
  */
 export function canWritePurchase(ctx: Ctx, managerId: string | null): boolean {
   return canSeeField(ctx, fields.purchase, { managerId }) && canManageCost(ctx)
+}
+
+/**
+ * 소프트웨어 하나의 금액(`cost.amount`)이 보이는가 — 조회 공개이거나, 그 소프트웨어의 관리 책임자이면서 공개 범위의 관리 책임자 칸에서 켜짐(13-221).
+ * 소프트웨어 상세 요약 줄의 "월간 비용" · "가장 이른 갱신" · "내년 예상 인상률" 세 칸과 인상률 쓰기가 이 판정 하나를 쓴다(03-decisions 13-227, 리뷰 R-128).
+ */
+export function canSeeSoftwareAmount(ctx: Ctx, managerId: string | null): boolean {
+  return canSeeField(ctx, fields.amount, { managerId })
+}
+
+/**
+ * 소프트웨어의 "내년 예상 인상률(%)" 을 쓸 수 있는가(screens "다른 화면에 더하는 칸", 03-decisions 13-189 · 13-221, 리뷰 R-101 · R-122).
+ * - `any` — `software` 수정과 `cost` 조회(리뷰 R-101 그대로). 자동 값이 있어도 덮어쓴다.
+ * - `noAuto` — 그 소프트웨어의 관리 책임자이고 금액(`cost.amount`)이 정보 공개 범위로 보인다. 자동 값(갱신 기록 · 회사 평균 · 소비자물가)이
+ *   없을 때만 쓴다 — 자동 값은 계약에서 나오므로 판정은 service 가 쓰기와 같은 트랜잭션에서 한다.
+ * - `null` — 쓰지 못한다.
+ */
+export function raiseWriteOf(ctx: Ctx, managerId: string | null): 'any' | 'noAuto' | null {
+  if (canManageAccount(ctx) && canSeeCost(ctx)) return 'any'
+  if (canManageAccountOf(ctx, { managerId }) && canSeeSoftwareAmount(ctx, managerId)) return 'noAuto'
+  return null
+}
+
+/**
+ * 대시보드 인포그래픽 카드 가운데 cost 가 그리는 것(03-decisions 13-226, 리뷰 R-126) — 예전 카드 줄과 재무 상세의 판정을 그대로 옮긴다.
+ * 월간 비용은 예전 월 환산 카드처럼 `cost.dashSoftware` 만, 시트 사용 · 내년 예상 · 갱신 일정은 재무 상세처럼 `cost` 조회까지.
+ */
+export function dashInfoCardsOf(ctx: Ctx): ('month' | 'seats' | 'forecast' | 'renew')[] {
+  if (!canSeeField(ctx, fields.dashSoftware)) return []
+  return canSeeCost(ctx) ? ['month', 'seats', 'forecast', 'renew'] : ['month']
 }

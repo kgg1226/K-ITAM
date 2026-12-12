@@ -108,22 +108,29 @@ function Bars({ d }: { d: TeamCostFinanceDto }) {
     <section className="fin-page__card" aria-labelledby="fin-team-bars">
       <div className="fin-page__head">
         <h2 id="fin-team-bars">{t.barsTitle(showDate(d.periods[lastI]))}</h2>
+        {/* 범례는 머리 오른쪽 한 곳(design-system "차트" — 칸마다 견본을 되풀이하지 않는다, 13-233 ②). 글은 줄마다 금액 앞 이름이 읽힌다 */}
+        <ul className="fin__legend fin-page__bars-legend" aria-hidden="true">
+          <li><span className="fin__swatch fin-line__tone--paid" /><span className="fin__legend-name">{ko.fin.payMonthly}</span></li>
+          <li><span className="fin__swatch fin-line__tone--accrued" /><span className="fin__legend-name">{ko.fin.payAnnual}</span></li>
+        </ul>
       </div>
       <ul className="fin-page__bars">
         {d.rows.map((r) => {
           const per = r.perHead?.[lastI] ?? null
           const total = BigInt(r.totalKrw ?? '0')
-          // 두 칸(13-211) — 월 결제 · 연 결제 월분. 칸 이름과 금액은 이름 아래 글로 적는다(색만으로 가르지 않는다)
+          // 두 칸(13-211) — 월 결제 · 연 결제 월분. 칸 이름과 금액은 이름 아래 글로 적는다(색만으로 가르지 않는다).
+          // 색은 비용 막대 색 --paid · --accrued — 위 팀 선 그래프의 범주색과 섞지 않는다(design-system "차트", 리뷰 R-146)
           const pay = [
-            { key: 'monthly', label: ko.fin.payMonthly, tone: 1, krw: r.monthlyKrw ?? '0' },
-            { key: 'annual', label: ko.fin.payAnnual, tone: 2, krw: r.annualKrw ?? '0' },
+            { key: 'monthly', label: ko.fin.payMonthly, tone: 'paid', krw: r.monthlyKrw ?? '0' },
+            { key: 'annual', label: ko.fin.payAnnual, tone: 'accrued', krw: r.annualKrw ?? '0' },
           ]
           return (
             <li key={r.orgId}>
               <span className="fin-page__label">
                 {r.name}<small>{t.barSub(r.people, per === null ? null : won(per))}</small>
                 <span className="fin-page__pay">
-                  {pay.map((p) => <span key={p.key}><span className={`fin__swatch fin-line__tone--${p.tone}`} aria-hidden="true" />{p.label} <span className="fin-page__pay-num">{won(p.krw)}</span></span>)}
+                  {/* 금액 앞 색 견본은 두지 않는다 — 막대 범례가 같은 뜻(13-233 ②) */}
+                  {pay.map((p) => <span key={p.key}>{p.label} <span className="fin-page__pay-num">{won(p.krw)}</span></span>)}
                 </span>
               </span>
               <span className="fin-page__track" aria-hidden="true">

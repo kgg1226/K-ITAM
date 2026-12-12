@@ -255,34 +255,19 @@ describe('소프트웨어 삭제가 막히는 까닭 — 걸린 것만 한 문�
   })
 })
 
-describe('시트 초과 경고 상자의 문장(03-decisions 13-65 · 13-88, 리뷰 R-48)', () => {
-  const line = (plan: string, used: number, total: number, add: number) => ko.seatOverLine(plan, seatOverAfter(used, total, add)!)
-
-  it('꽉 찬 플랜에 한 명 — 기준 그림 U1 의 문장 그대로', () => {
-    expect(line('Organization', 2, 2, 1)).toBe('Organization 시트 2시트를 모두 쓰고 있습니다. 할당하면 쓰는 시트가 3시트가 되어 1시트 초과됩니다.')
+describe('시트 상한 줄의 뜻(03-decisions 13-222 ⑩ · 13-223, 리뷰 R-123)', () => {
+  it('화면은 "{플랜} {사용}/{상한}" 숫자만 붉게 — 같은 뜻을 aria-label · 서버 거절 문구가 한 문구로 말한다', () => {
+    expect(ko.seatCapLabel('Organization', 3, 3)).toBe('Organization 시트 3/3, 상한 초과로 할당 불가')
+    expect(ko.seatAdd).toBe('시트 추가')
   })
 
-  it('빈 시트가 남았는데 여럿을 골라 넘으면 쓰는 수를 적는다 — "모두 쓰고 있습니다" 는 사실이 아니다', () => {
-    expect(line('Professional', 8, 10, 5)).toBe('Professional 시트 10시트 가운데 8시트를 쓰고 있습니다. 할당하면 쓰는 시트가 13시트가 되어 3시트 초과됩니다.')
-  })
-
-  it('이미 넘긴 플랜에 한 명을 더하면 넘는 수가 는다', () => {
-    expect(line('Professional', 11, 10, 1)).toBe('Professional 시트 10시트를 모두 쓰고 있습니다. 할당하면 쓰는 시트가 12시트가 되어 2시트 초과됩니다.')
-  })
-
-  it('숫자 바로 뒤에 "로" · "으로" 가 없다 — 쓰는 시트가 받침으로 끝나는 수(10 · 13 · 16)여도 문장이 맞다(13-173, 리뷰 R-83)', () => {
-    expect(line('Team', 9, 9, 1)).toBe('Team 시트 9시트를 모두 쓰고 있습니다. 할당하면 쓰는 시트가 10시트가 되어 1시트 초과됩니다.')
-    expect(line('Team', 12, 12, 1)).toBe('Team 시트 12시트를 모두 쓰고 있습니다. 할당하면 쓰는 시트가 13시트가 되어 1시트 초과됩니다.')
-    for (const [used, total, add] of [[2, 2, 1], [8, 10, 5], [9, 9, 1], [12, 12, 1], [15, 15, 1], [0, 0, 1]] as const) {
-      const s = line('Team', used, total, add)
-      expect(s, s).not.toMatch(/\d\s?(로|으로)\s/)
-      expect(s, s).not.toContain(' / ')
-    }
-  })
-
-  it('비용 문장은 없다 — R-38 이 넣는다(13-88)', () => {
-    expect(`${line('A', 2, 2, 1)} ${ko.seatOverHelp}`).not.toMatch(/비용|₩/)
-    expect(ko.seatOverHelp).toBe('공급사에서 시트를 늘렸다면 시트 상한을 먼저 고치십시오.')
+  it('넘는지는 seatOverAfter 하나 — 딱 채움은 넘지 않음, 1 넘김 · 이미 넘긴 플랜은 넘음, 상한 없음 · 시트를 쓰지 않는 할당은 넘지 않음', () => {
+    expect(seatOverAfter(2, 3, 1)).toBeNull()
+    expect(seatOverAfter(3, 3, 1)).toMatchObject({ used: 3, total: 3 })
+    expect(seatOverAfter(8, 10, 3)).toMatchObject({ used: 8, total: 10, over: 1 })
+    expect(seatOverAfter(11, 10, 1)).toMatchObject({ used: 11, total: 10 })
+    expect(seatOverAfter(50, null, 1)).toBeNull()
+    expect(seatOverAfter(11, 10, 0)).toBeNull()
   })
 })
 
@@ -303,7 +288,7 @@ describe('직무 추가 칸이 보낸 기본 라이선스의 모양(03-decisions
   })
 
   it('모양이 틀리면 null — 목록이 아님 · 다른 열쇠 · uuid 아님 · 줄이 객체가 아님', () => {
-    for (const v of ['Figma', { softwareId: A }, [{ softwareId: A, planId: null, isAdmin: true }], [{ softwareId: 'figma' }],
+    for (const v of ['Sketchline', { softwareId: A }, [{ softwareId: A, planId: null, isAdmin: true }], [{ softwareId: 'sketchline' }],
       [{ softwareId: A, planId: 'pro' }], [{ softwareId: A, planId: 3 }], [A], [null], [[A]]]) {
       expect(parseJobDefaultItems(v), JSON.stringify(v)).toBeNull()
     }
