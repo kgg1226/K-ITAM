@@ -129,9 +129,13 @@ test('값이 적을 때 — 날짜가 없으면 타임라인 없이 세 칸, 무
   const errors = watchErrors(page)
   const tag = uniqueTag(6)
   const a = await post<{ id: string }>(page, '/api/lifecycle/assets', { ...blank, name: `E2E 빈 상세 ${tag}`, classId: null })
-  for (const width of [1280, 390]) {
+  for (const [theme, width] of [['light', 1280], ['light', 390], ['dark', 1280], ['dark', 390]] as const) {
     await page.setViewportSize({ width, height: 1000 })
     await page.goto(`/ko/assets/${a.id}`)
+    if (theme === 'dark') {
+      await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
+      await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(23, 24, 28)')
+    }
     const ends = region(page, '끝나는 날')
     await expect(ends.locator('.ends-tl')).toHaveCount(0)
     await expect(ends.locator('.info-card__note')).toHaveCount(0)
@@ -140,7 +144,7 @@ test('값이 적을 때 — 날짜가 없으면 타임라인 없이 세 칸, 무
     await expect(region(page, '사용자').locator('.asset-kpi__big')).toHaveText('—')
     await expect(region(page, '변경 이력').locator('.asset-history li')).toHaveCount(1)
     expect(await overflowsX(page)).toBe(false)
-    await shot(page, `r153-detail-sparse-light-${width}`)
+    await shot(page, `r153-detail-sparse-${theme}-${width}`)
   }
   expect(errors).toEqual([])
 })
