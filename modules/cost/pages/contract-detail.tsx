@@ -57,7 +57,7 @@ export default async function ContractDetailPage(props: {
             {contract.archivedAt && <span className="tag tag--quiet">{ko.archived}</span>}
           </>
         }
-        desc={contract.vendor ?? '—'}
+        desc={contract.vendor ?? undefined}
         primary={canWrite ? (
           // 해지 · 보관 · 삭제는 확인 칸을 여는 단추라 더 보기(링크)에 넣지 못한다 — 수정 옆 제자리에 둔다
           <div className="contract__tools">

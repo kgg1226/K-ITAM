@@ -8,6 +8,8 @@ export const ko = {
   classTitle: '분류 관리',
   classHelp: '자산 분류 체계와 분류별 자산번호 규칙을 관리합니다.',
   classEmpty: '등록된 분류가 없습니다. 머리의 "분류 추가" 로 대분류를 먼저 만듭니다.',
+  // 수정 권한이 없는 사람 — "분류 추가" 를 쓰라는 말을 하지 않는다(03-decisions 13-230, 리뷰 R-133)
+  classEmptyView: '등록된 분류가 없습니다.',
   // 좌측 트리 + 우측 수정 칸(03-decisions ⑩ S-4 · S-2, 정본 Ex08, U-12e)
   classAdd: '분류 추가',
   classTreeTitle: '분류 목록',
@@ -17,6 +19,7 @@ export const ko = {
   classColAssets: '자산',
   classSideLabel: '분류 수정 영역',
   classPickHint: '목록에서 분류를 고르면 여기서 이름 · 코드를 고치고 옮깁니다.',
+  classPickHintView: '분류를 선택하면 상세가 표시됩니다.', // 수정 권한이 없는 사람(13-230)
   classEditTitle: '분류 수정',
   classNewTitle: '새 분류',
   classMore: '분류 더 보기',

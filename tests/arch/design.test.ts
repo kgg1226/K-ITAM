@@ -40,3 +40,20 @@ describe('디자인 토큰', () => {
     expect(onlyCss, `문서에 없는 토큰: ${onlyCss.join(', ')}`).toEqual([])
   })
 })
+
+describe('글자 크기 여섯 단계(design-system "타이포" v3.5, 03-decisions 13-218 · 리뷰 R-120)', () => {
+  const STEPS = new Set(['12', '13', '14', '16', '22', '28'])
+  /** `font-size: Npx` 와 줄임 속성 `font: … Npx …` 의 크기 — 줄 번호와 함께 */
+  const sizes = css.split('\n').flatMap((line, i) =>
+    [...line.matchAll(/font-size:\s*([^;}]+)|font:\s*(?:[a-z0-9-]+\s+)*?([0-9.]+(?:px|rem|em|%))/g)]
+      .map((m) => ({ line: i + 1, value: (m[1] ?? m[2] ?? '').trim() })))
+
+  it('글자 크기를 셀 수 있다 — 읽는 식이 깨지면 아래 검사가 빈손으로 통과한다', () => {
+    expect(sizes.length).toBeGreaterThan(500)
+  })
+
+  it('여섯 단계 밖의 크기가 없다 — px 로만 적고, 소수점 크기 · rem · em · calc 를 쓰지 않는다(inherit 은 된다)', () => {
+    const bad = sizes.filter(({ value }) => value !== 'inherit' && !STEPS.has(/^(\d+)px$/.exec(value)?.[1] ?? ''))
+    expect(bad.map(({ line, value }) => `globals.css:${line} ${value}`)).toEqual([])
+  })
+})

@@ -729,7 +729,7 @@ export async function deleteGroup(ctx: Ctx, input: { id: string; reason: string 
 
 // ── 권한 변경 기록 · 실제 권한 내보내기 ─────────────────────
 
-/** `permission_change(MANAGER)` 의 객체 이름 — "소프트웨어 · Figma" 처럼(core/app/access/manager.ts 가 적는 모양) */
+/** `permission_change(MANAGER)` 의 객체 이름 — "소프트웨어 · Sketchline" 처럼(core/app/access/manager.ts 가 적는 모양) */
 function objectLabelOf(after: unknown): string | null {
   const a = typeof after === 'object' && after !== null ? (after as Record<string, unknown>) : {}
   if (typeof a.label !== 'string') return null

@@ -7,8 +7,6 @@ import { overflowsX, softwareNamed, uniqueTag } from './helpers'
  */
 
 const won = (s: string) => Number(s.replace(/[^\d]/g, ''))
-/** 남은 날은 사건의 말을 앞에(13-104) */
-const RENEW_LEFT = /(갱신 \d+일 전|오늘 갱신|갱신 \d+일 지남)/
 
 /** 한국 날짜 기준 이번 달 1일 · 그다음 해 같은 달 말일(12개월 계약) */
 function thisYear(): { start: string; end: string } {
@@ -21,7 +19,7 @@ function thisYear(): { start: string; end: string } {
   return { start: `${y}-${pad(m + 1)}-01`, end: `${endM.getUTCFullYear()}-${pad(endM.getUTCMonth() + 1)}-${pad(last)}` }
 }
 
-test('카드 줄 넷 — 월 환산 카드 = "이번 달에 셀 비용" 합 문장, 내 계약 줄의 이달 분, 갱신 카드의 "이름 · 갱신 n일 전"', async ({ page }) => {
+test('카드 줄 넷 — 월 환산 카드 = "이번 달에 셀 비용" 합 문장, 내 계약 줄의 이달 분, 계약 갱신 카드의 "90일 안 n건 · 지난 갱신 n건"', async ({ page }) => {
   const tag = uniqueTag(6)
   // 소프트웨어는 이름으로 다시 쓴다(리뷰 R-104). 표는 이달 분 큰 순 열 줄이고 같은 금액이면 계약 이름 순이라, 돌릴 때마다 같은 금액의
   // 계약을 더하면 앞선 실행의 계약에 밀려 이 실행의 줄이 열 줄 밖으로 간다. 그 소프트웨어에 걸린 앞선 실행의 계약은 지우고(결제 · 첨부가
@@ -42,7 +40,7 @@ test('카드 줄 넷 — 월 환산 카드 = "이번 달에 셀 비용" 합 문�
 
   await page.goto('/ko')
   const cards = page.locator('.dash__figures')
-  await expect(cards.locator('.figure-card__label')).toHaveText(['하드웨어 자산', '소프트웨어 월간 비용', '소프트웨어 연 비용', '90일 안 계약 갱신'])
+  await expect(cards.locator('.figure-card__label')).toHaveText(['하드웨어 자산', '소프트웨어 월간 비용', '소프트웨어 연 비용', '계약 갱신'])
   await expect(page.getByRole('region', { name: '하드웨어 자산' }).locator('.figure-card__num')).toHaveText(/^\d+대$/)
 
   // 이번 달에 셀 비용 표 — 머리 다섯, 내 계약 줄, 합 문장의 수 = 월 환산 카드의 수(13-105)
@@ -60,21 +58,18 @@ test('카드 줄 넷 — 월 환산 카드 = "이번 달에 셀 비용" 합 문�
   expect(won(sum)).toBe(won(month))
   expect(won(month)).toBeGreaterThanOrEqual(10_000_000)
 
-  // 90일 안 계약 갱신 — 건수와 가까운 순 두 줄까지, 줄은 "이름 · 갱신 n일 전"(13-104)
-  const renew = page.getByRole('region', { name: '90일 안 계약 갱신' })
+  // 계약 갱신(13-193 ④) — 값은 90일 안 + 지난 갱신의 합, 아래 한 줄 "90일 안 n건 · 지난 갱신 n건". 지난 갱신이 0 이면 그 말을 뺀다
+  const renew = page.getByRole('region', { name: '계약 갱신' })
   await expect(renew.locator('.figure-card__num')).toHaveText(/^\d+건$/)
   const lines = renew.locator('.figure-card__line')
-  expect(await lines.count()).toBeLessThanOrEqual(2)
-  // 줄 끝의 "갱신"(13-166, 리뷰 R-72)은 링크라 줄 글자에서 빼고 본다 — 비용 수정 권한(최고 관리자)이면 계약 줄마다 하나
-  for (const line of await lines.all()) {
-    const t = await line.evaluate((el) => {
-      const c = el.cloneNode(true) as HTMLElement
-      c.querySelector('.renew-link')?.remove()
-      return c.textContent ?? ''
-    })
-    expect(t).toMatch(new RegExp(`^(.+ · ${RENEW_LEFT.source}|갱신할 계약 없음)$`))
-    if (t !== '갱신할 계약 없음') await expect(line.getByRole('link', { name: /^갱신 .+/ })).toHaveCount(1)
-  }
+  await expect(lines).toHaveCount(1)
+  const line = await lines.innerText()
+  expect(line).toMatch(/^90일 안 \d+건( · 지난 갱신 [1-9]\d*건)?$/)
+  const total = Number((await renew.locator('.figure-card__num').innerText()).replace('건', ''))
+  const parts = [...line.matchAll(/(\d+)건/g)].map((m) => Number(m[1]))
+  expect(parts.reduce((a, b) => a + b, 0)).toBe(total)
+  // 지난 갱신은 위험색 — 있을 때만
+  if (parts.length === 2) await expect(lines.locator('.figure-card__danger')).toHaveText(/^지난 갱신 \d+건$/)
   await expect(renew.locator('.figure-card__num').getByRole('link')).toHaveAttribute('href', '/ko/contracts?state=renew')
 
   // 화면 어디에도 "D-31" · "D+3" 이 없다

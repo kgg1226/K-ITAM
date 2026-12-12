@@ -18,8 +18,8 @@ test('지원 종료 화면이 열리고 하드웨어 상위 OS 를 등록할 수
   await page.goto('/ko/eol')
   // 조회는 전사 공개다. 막다른 길이 아니어야 한다.
   await expect(page.getByRole('heading', { level: 1 })).toContainText('보안 지원 종료')
-  // 수집일은 숫자가 아니라 단서다 — 비어 있어도 그 사실을 적는다. 표 위 요약 띠의 한 항목(13-63, 리뷰 R-47 — 예전 숫자 상자)
-  await expect(page.getByRole('region', { name: '보안 지원 종료 요약' })).toContainText('수집일')
+  // 수집일은 숫자가 아니라 단서다 — 비어 있어도 그 사실을 적는다. 표 위 요약 칸 넷의 하나 "마지막 수집"(13-193 ②)
+  await expect(page.getByRole('region', { name: '보안 지원 종료 요약' })).toContainText('마지막 수집')
 
   // ── 하드웨어 상위 OS 등록 ──
   await page.click('.eol__hw button:has-text("등록")')

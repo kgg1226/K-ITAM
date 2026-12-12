@@ -19,29 +19,29 @@ async function world() {
   await prisma.user.create({ data: { id: SU, name: SU, email: `${SU}@example.com`, role: 'SUPERADMIN' } })
   const person = (n: string) => prisma.person.create({ data: { name: n, email: `${tag}-${n}@example.com` } })
   const [mgr, rcv, onLeave] = await Promise.all([person('맡은사람'), person('받는사람'), person('휴직자')])
-  const figma = await prisma.software.create({ data: { name: `${tag} Figma`, type: 'SAAS', managerId: mgr.id, managerPendingId: rcv.id } })
-  const slack = await prisma.software.create({ data: { name: `${tag} Slack`, type: 'SAAS', managerId: mgr.id, managerPendingId: onLeave.id } })
+  const sketchline = await prisma.software.create({ data: { name: `${tag} Sketchline`, type: 'SAAS', managerId: mgr.id, managerPendingId: rcv.id } })
+  const talkbase = await prisma.software.create({ data: { name: `${tag} Talkbase`, type: 'SAAS', managerId: mgr.id, managerPendingId: onLeave.id } })
   const shared = await prisma.softwareAccount.create({
     data: {
-      softwareId: figma.id, isShared: true, consumesSeat: false, personId: null,
+      softwareId: sketchline.id, isShared: true, consumesSeat: false, personId: null,
       sharedAccountResponsibleId: mgr.id, sharedAccountResponsiblePendingId: rcv.id,
     },
   })
   await prisma.person.update({ where: { id: rcv.id }, data: { status: 'LEFT' } })
   await prisma.person.update({ where: { id: onLeave.id }, data: { status: 'ON_LEAVE' } })
-  return { mgr, rcv, onLeave, figma, slack, shared }
+  return { mgr, rcv, onLeave, sketchline, talkbase, shared }
 }
 
 describe('받는 사람이 퇴사하면 이관 대기를 거둔다 — 소프트웨어 · 공용 계정(완료 조건, step-U U-8b)', () => {
   it('대기 칸이 비고, 지금 관리 책임자 · 책임자는 그대로, 휴직은 그대로', async () => {
     const w = await world()
     expect(await runAccountManagerPendingCleanup()).toEqual({ cancelled: 2 })
-    const figma = await prisma.software.findUniqueOrThrow({ where: { id: w.figma.id } })
-    expect([figma.managerId, figma.managerPendingId]).toEqual([w.mgr.id, null])
+    const sketchline = await prisma.software.findUniqueOrThrow({ where: { id: w.sketchline.id } })
+    expect([sketchline.managerId, sketchline.managerPendingId]).toEqual([w.mgr.id, null])
     const shared = await prisma.softwareAccount.findUniqueOrThrow({ where: { id: w.shared.id } })
     expect([shared.sharedAccountResponsibleId, shared.sharedAccountResponsiblePendingId]).toEqual([w.mgr.id, null])
-    const slack = await prisma.software.findUniqueOrThrow({ where: { id: w.slack.id } })
-    expect(slack.managerPendingId).toBe(w.onLeave.id)
+    const talkbase = await prisma.software.findUniqueOrThrow({ where: { id: w.talkbase.id } })
+    expect(talkbase.managerPendingId).toBe(w.onLeave.id)
   })
 
   it('권한 변경 기록에 "취소 · 시스템"(수행자 없음 · 사유 받는 사람 퇴사)이 남고, 최고 관리자에게 알림이 간다', async () => {

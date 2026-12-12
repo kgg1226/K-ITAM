@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { showDate } from '@/core/ui/date'
 import { common } from '@/core/locales/ko'
-import { dayClass, daysLeftText, daysUntil } from '../rules'
+import { DaysLeftBare } from '@/core/ui/days-left'
+import { dayClass, daysUntil } from '../rules'
 
 /**
  * 자산 상세 "끝나는 날" 한 줄(screens.md "끝나는 날", 03-decisions 13-97 · 리뷰 R-52) — 이름(`dt`) · 날짜와 남은 날(`dd`) · 한 줄 설명(`dd`).
@@ -24,18 +25,19 @@ export function EndDateRow({ id, label, help, children }: { id: string; label: s
 }
 
 /**
- * 날짜와 남은 날 — 날짜 아래 작게 "만료 31일 전" · "오늘 만료" · "만료 3일 지남"(design-system "D-day", 03-decisions 13-104).
+ * 날짜와 남은 날 — 날짜 아래 작게 "31일 전" · "오늘" · "3일 지남"(design-system "D-day"). 줄 이름이 무엇이 끝나는지 말하므로
+ * 사건의 말은 보이는 글에서 뺀다 — 화면 읽기 프로그램은 "만료 31일 전" 을 읽는다(03-decisions 13-224).
  * 1년 넘게 지난 날은 날수 대신 `longPast` 를 적는다. 날짜가 없으면 "—" 와, 있으면 그 까닭(`none`)을 함께 둔다.
  */
 export function EndDay({ day, longPast, none }: { day: string | null; longPast: string; none?: string }) {
   if (!day) {
-    return <><span className="mono">—</span>{none && <small className="end-dates__none">{none}</small>}</>
+    return <><span className="tnum">—</span>{none && <small className="end-dates__none">{none}</small>}</>
   }
   const d = daysUntil(day)
   return (
     <>
-      <span className="mono">{showDate(day)}</span>
-      <small className={`dday ${dayClass(d)}`}>{daysLeftText(common.dayEvent.expire, d, longPast)}</small>
+      <span className="tnum">{showDate(day)}</span>
+      <small className={`dday ${dayClass(d)}`}><DaysLeftBare event={common.dayEvent.expire} days={d} longPast={longPast} /></small>
     </>
   )
 }

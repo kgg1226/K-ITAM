@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  canDeleteContract, canManageCost, canSeeCost, canSeeField,
+  canDeleteContract, canManageAccount, canManageCost, canReadSoftware, canSeeCost, canSeeField,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
@@ -15,7 +15,9 @@ import { changePurchase, changePurchaseIn } from '@/core/app/asset/purchase'
 import { reposIn, unitOfWork } from '@/core/infra/prisma/asset-repo'
 import { getAssetPurchase, listAssetLabels, listCostAssets, listDepreciationAssets } from '@/modules/lifecycle/reads'
 import { getLeaveAccounts, getSoftware, listPlanBriefs, listPlanCostBasis, listSeatFacts, listSoftwareNames, listSoftwareRaises, type PlanCostBasisDto } from '@/modules/account/reads'
-import { chainRaise, companyRaise, expectedRaise, pairRaises, raisedAmount, type ChainContract } from '@/core/domain/raise'
+import { chainRaise, companyRaise, expectedRaise, pairRaises, parseRaise, raisedAmount, type ChainContract } from '@/core/domain/raise'
+import { changeSoftwareRaiseIn, findSoftwareRaiseRow } from '@/core/app/software/raise'
+import { reportManagerAction } from '@/core/app/access/manager'
 import { log } from '@/core/infra/log'
 import { fromMinor, planMonthlyCost } from '@/core/domain/plan-cost'
 import { listCostPeople, type CostPeopleDto } from '@/modules/directory/reads'
@@ -26,7 +28,7 @@ import type {
   PaymentDto, RenewalDto, TargetCostDto, TargetDto, TerminateResultDto, PlanRenewalDto,
   AssetPurchaseInfoDto, CostExportRowDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto, SoftwareFiguresDto, LastContractTermDto,
   SoftwareRenewalsDto, MonthShareDto, FinanceOverviewDto, HardwareFinanceDto, ReplacementCellDto, ContractYearDto, PreviousChoiceDto, RenewDraftDto, LeaveAccountCostsDto,
-  RenewalsFinanceDto, IdleSeatsFinanceDto, TeamCostFinanceDto, ForecastFinanceDto, SoftwareRaiseDto,
+  RenewalsFinanceDto, IdleSeatsFinanceDto, TeamCostFinanceDto, ForecastFinanceDto, SoftwareRaiseDto, SoftwareSummaryCostDto,
 } from './dto'
 import {
   applyTermination, contractTermKey, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
@@ -38,12 +40,12 @@ import {
   FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type FxQuote, leaveAccountCosts,
   idleSeatCover, idleSeatKrw, idleSeats, monthTrend, byPayPart, planPayPart, teamPayParts, type IdleCoverTarget, type PayPart,
   bookTotals, depreciationAt, disposalLossIn, hardwareBook, replacementEstimate, type BookTotals, type HardwareBookItem, type ReplacementCell,
-  byIdleNow, changePct, idleStreak, needsCleanup, periodsBetween, recordedMonths, renewalMonths,
+  byIdleNow, changePct, idleStreak, needsCleanup, periodsBetween, idleMonthKind, recordStart, recordedMonths, renewalMonths,
   cpiRates,
 } from './rules'
 import { ECOS_MONTHS, fetchCpiIndex, type EcosFetch } from './ecos'
 import { ko } from './locales/ko'
-import { canWritePurchase, fields } from './visibility'
+import { canSeeSoftwareAmount, canWritePurchase, fields, raiseWriteOf } from './visibility'
 
 /**
  * 계약 · 결제 · 월 환산 · 갱신 — "비용 · 계약" 메뉴와 계약 화면의 읽기. `cost` 조회 권한이다(05-questions X-1).
@@ -1272,7 +1274,7 @@ export async function getCostSummary(
     }),
   ])
   // 플랜 단가로 세는 비용(03-flows 13, 리뷰 R-38) — 단가 플랜에 덮인 달의 계약 금액은 빼고(13-122), 단가 플랜의 비용을 더한다.
-  // 플랜 단가 줄은 달마다 나가는 돈이라 주기 "월간" 으로 본다 — 주기를 골랐는데 월간이 없으면 넣지 않는다
+  // 플랜 단가 줄은 달마다 나가는 돈이라 주기 "월 결제"(`MONTHLY`)로 본다 — 주기를 골랐는데 월 결제가 없으면 넣지 않는다
   const pcs = await planCosts(ctx, range.from, range.to)
   const look = coverageLook(pcs)
   const withPlans = !range.cycles?.length || range.cycles.includes('MONTHLY')
@@ -1486,6 +1488,29 @@ export async function getTargetCosts(
   today = kstToday(),
 ): Promise<Map<string, TargetCostDto>> {
   requireAmount(ctx)
+  return targetCostsOf(ctx, targetIds, period, today)
+}
+
+/**
+ * 소프트웨어 상세 요약 줄의 "월간 비용" · "가장 이른 갱신"(screens 소프트웨어 상세 "요약 줄", 03-decisions 13-227 · 리뷰 R-128).
+ * "내년 예상 인상률"(`findSoftwareRaiseSummary`)과 같은 판정 하나(`canSeeSoftwareAmount`)로 보인다 — 관리 책임자는 맡은 소프트웨어의 공개 범위로.
+ * 금액이 보이지 않으면 null 이라 화면이 두 칸을 뺀다. 화면에 그리는 세 값만 싣는다(절대 규칙 2).
+ */
+export async function findSoftwareSummaryCost(
+  ctx: Ctx, softwareId: string, today = kstToday(),
+): Promise<SoftwareSummaryCostDto | null> {
+  // 소프트웨어 상세를 열 수 있는 사람만(account `getSoftware` 와 같은 판정) — 금액이 숨김인 것은 그다음, 없는 것이 정상이라 null
+  if (!canReadSoftware(ctx)) throw new NotFound()
+  const sw = await findSoftwareRaiseRow(prisma, softwareId)
+  if (!sw || !canSeeSoftwareAmount(ctx, sw.managerId)) return null
+  const c = (await targetCostsOf(ctx, [softwareId], monthOf(today), today)).get(softwareId)
+  return c ? { monthlyKrw: c.monthlyKrw, renewOn: c.renewOn, renewDays: c.renewDays } : { monthlyKrw: null, renewOn: null, renewDays: null }
+}
+
+/** `getTargetCosts` 의 셈 — 판정은 부르는 쪽이 한다(목록은 `cost.amount` 조회, 상세 요약 줄은 소프트웨어마다) */
+async function targetCostsOf(
+  ctx: Ctx, targetIds: string[], period: string, today: string,
+): Promise<Map<string, TargetCostDto>> {
   const out = new Map<string, TargetCostDto>()
   if (targetIds.length === 0) return out
 
@@ -1886,7 +1911,7 @@ function line(label: string, amount: bigint, total: bigint, o: { note?: string |
 }
 
 /** 금액 순으로 앞 여섯에 범주색, 나머지는 회색 "그 외" 한 줄. */
-function ranked<T extends { label: string; amount: bigint; note: string | null; warn?: boolean; softwareId?: string; seatNote?: boolean }>(
+function ranked<T extends { label: string; amount: bigint; note: string | null; warn?: boolean; softwareId?: string; seat?: CostLineDto['seat'] }>(
   rows: T[],
   total: bigint,
   rest: (n: number, amount: bigint, items: T[]) => CostLineDto,
@@ -1896,7 +1921,7 @@ function ranked<T extends { label: string; amount: bigint; note: string | null; 
   const out = top.map((r, i) => ({
     ...line(r.label, r.amount, total, { note: r.note, warn: r.warn, tone: i + 1 }),
     ...(r.softwareId ? { softwareId: r.softwareId } : {}),
-    ...(r.seatNote ? { seatNote: true } : {}),
+    ...(r.seat ? { seat: r.seat } : {}),
   }))
   if (sorted.length > TONES) {
     const others = sorted.slice(TONES)
@@ -2010,7 +2035,7 @@ export async function getSoftwareCard(ctx: Ctx, today = kstToday()): Promise<Sof
   let unusedSeats = 0
   let common = 0n
   let commonTop: { name: string; amount: bigint } | null = null
-  const swRows: { label: string; amount: bigint; note: string | null; warn: boolean; softwareId: string; seatNote: boolean }[] = []
+  const swRows: { label: string; amount: bigint; note: string | null; warn: boolean; softwareId: string; seat?: CostLineDto['seat'] }[] = []
   for (const { id, name, a } of m.perSoftware) {
     unused += a.unused
     unusedSeats += a.unusedSeats
@@ -2019,10 +2044,13 @@ export async function getSoftwareCard(ctx: Ctx, today = kstToday()): Promise<Sof
     if (a.total === 0n) continue
     const notes: string[] = []
     if (a.usageBased) notes.push(d.usage)
-    else if (m.seats.show.seats) notes.push(d.seats(a.seatUsed, a.seatCap) + (a.seatOver > 0 ? ` · ${d.over(a.seatOver)}` : ''))
     for (const [cur, minor] of m.now.foreign.get(id) ?? []) notes.push(amount(minorToText(minor), cur))
-    const seatNote = !a.usageBased && m.seats.show.seats
-    swRows.push({ label: name, amount: a.total, note: notes.join(' · ') || null, warn: m.seats.show.seats && a.seatOver > 0, softwareId: id, seatNote })
+    // 시트는 글자로 잇지 않고 따로 싣는다 — 화면이 "사용 n시트" 와 막대 · 넘거나 남을 때만 꼬리표로 그린다(13-193 ①). 상한 숫자는 화면에 없다.
+    // 남은 시트 = 보유 − 사용 + 넘긴 시트(플랜마다 센 합 — `allocate` 의 seatOver 와 같은 기준)
+    const seat = !a.usageBased && m.seats.show.seats
+      ? { used: a.seatUsed, total: a.seatCap, over: a.seatOver, idle: a.seatCap - a.seatUsed + a.seatOver }
+      : undefined
+    swRows.push({ label: name, amount: a.total, note: notes.join(' · ') || null, warn: false, softwareId: id, ...(seat ? { seat } : {}) })
   }
 
   const tabs: CostTabDto[] = [{
@@ -2927,6 +2955,7 @@ export async function getIdleSeatsFinance(ctx: Ctx, q: { months: 12 | 6 | 3 }, t
     softwareId: p.softwareId, planId: p.planId, label: p.label, idle: p.idle, cleanup: needsCleanup(p.streak),
     nowKrw: p.seatKrw ? BigInt(p.seatKrw) * BigInt(p.idle) : null,
   })))
+  const start = recordStart(firstRecord, months)
   return {
     months: q.months,
     recorded: recordedMonths(firstRecord, months),
@@ -2941,7 +2970,7 @@ export async function getIdleSeatsFinance(ctx: Ctx, q: { months: 12 | 6 | 3 }, t
     trend: showAmount ? months.map((period) => {
       const all = byMonth.get(period)!
       const monthly = monthlyBy.get(period)!
-      return { period, krw: all.toString(), monthly: monthly.toString(), annual: (all - monthly).toString() }
+      return { period, krw: all.toString(), monthly: monthly.toString(), annual: (all - monthly).toString(), recorded: idleMonthKind(period, start, all.toString()) !== 'none' }
     }) : null,
     plans,
   }
@@ -3019,16 +3048,38 @@ export async function getTeamCostFinance(
  * 여러 소프트웨어를 덮는 계약은 소프트웨어마다 넣는다.
  */
 async function raiseInputs(ctx: Ctx) {
-  const [rows, admin, cpi] = await Promise.all([
-    prisma.contract.findMany({
+  const [basis, admin] = await Promise.all([raiseBasis(prisma), listSoftwareRaises(ctx)])
+  const { bySw, autoOf, cpi } = basis
+  /** 그 소프트웨어의 예상 인상률 — `useAdmin` 이 거짓이면 관리자 값을 비웠을 때의 값(수정 칸의 "자동") */
+  const raiseOf = (softwareId: string, useAdmin = true) => {
+    const a = useAdmin ? admin.get(softwareId) ?? null : null
+    return a === null ? autoOf(softwareId) : expectedRaise({ admin: a, chain: null, company: null, cpi: null })
+  }
+  /** 가장 최근 계약 — 표의 줄을 누르면 그 계약의 연도별 비용으로 간다 */
+  const latestOf = (softwareId: string): string | null => {
+    let best: ChainContract | null = null
+    for (const c of bySw.get(softwareId) ?? []) {
+      if (!best || c.startDate > best.startDate || (c.startDate === best.startDate && c.createdAt > best.createdAt)) best = c
+    }
+    return best?.id ?? null
+  }
+  return { raiseOf, latestOf, admin, cpi }
+}
+
+/**
+ * 관리자 값을 뺀 재료 — 계약의 갱신 사슬 · 회사 평균 · 가장 최근 소비자물가. `autoOf` 는 관리자 값을 비웠을 때의 인상률과 근거(수정 칸의 "자동").
+ * 관리 책임자의 입력을 받을 때(13-221)는 쓰기와 같은 트랜잭션에서 읽는다 — 그래서 트랜잭션 클라이언트를 받는다(목록 · 상세는 `prisma`).
+ */
+async function raiseBasis(tx: Prisma.TransactionClient) {
+  const [rows, cpi] = await Promise.all([
+    tx.contract.findMany({
       where: { targets: { some: { softwareId: { not: null } } } },
       select: {
         id: true, previousId: true, cycle: true, amount: true, fxRate: true, startDate: true, createdAt: true,
         targets: { select: { softwareId: true } },
       },
     }),
-    listSoftwareRaises(ctx),
-    prisma.cpiRate.findFirst({ orderBy: { period: 'desc' }, select: { period: true, rate: true } }),
+    tx.cpiRate.findFirst({ orderBy: { period: 'desc' }, select: { period: true, rate: true } }),
   ])
   const bySw = new Map<string, ChainContract[]>()
   const all: ChainContract[] = []
@@ -3044,22 +3095,10 @@ async function raiseInputs(ctx: Ctx) {
   }
   const company = companyRaise(pairRaises(all))
   const cpiRow = cpi ? { period: cpi.period, rate: Number(cpi.rate.toString()) } : null
-  /** 그 소프트웨어의 예상 인상률 — `useAdmin` 이 거짓이면 관리자 값을 비웠을 때의 값(수정 칸의 "자동") */
-  const raiseOf = (softwareId: string, useAdmin = true) => expectedRaise({
-    admin: useAdmin ? admin.get(softwareId) ?? null : null,
-    chain: chainRaise(bySw.get(softwareId) ?? []),
-    company,
-    cpi: cpiRow?.rate ?? null,
+  const autoOf = (softwareId: string) => expectedRaise({
+    admin: null, chain: chainRaise(bySw.get(softwareId) ?? []), company, cpi: cpiRow?.rate ?? null,
   })
-  /** 가장 최근 계약 — 표의 줄을 누르면 그 계약의 연도별 비용으로 간다 */
-  const latestOf = (softwareId: string): string | null => {
-    let best: ChainContract | null = null
-    for (const c of bySw.get(softwareId) ?? []) {
-      if (!best || c.startDate > best.startDate || (c.startDate === best.startDate && c.createdAt > best.createdAt)) best = c
-    }
-    return best?.id ?? null
-  }
-  return { raiseOf, latestOf, admin, cpi: cpiRow }
+  return { bySw, autoOf, cpi: cpiRow }
 }
 
 /**
@@ -3138,13 +3177,64 @@ async function forecastLine(ctx: Ctx, today: string, showAmount: boolean): Promi
 }
 
 /**
- * 소프트웨어 상세 · 수정의 "내년 예상 인상률(%)" 칸(screens "다른 화면에 더하는 칸", 리뷰 R-101) — `cost.amount` 가 보일 때만(없으면 404 —
- * 화면은 보일 때만 부른다). 관리자 값과, 그 값을 비웠을 때 쓰는 자동 값 · 근거.
+ * 소프트웨어 상세 · 수정의 "내년 예상 인상률(%)" 칸(screens "다른 화면에 더하는 칸", 리뷰 R-101 · R-122) — 그 소프트웨어의 `cost.amount` 가 보일 때만
+ * (관리 책임자는 맡은 소프트웨어의 공개 범위로, 13-221. 없으면 404 — 화면은 보일 때만 부른다). 관리자 값과, 그 값을 비웠을 때 쓰는 자동 값 · 근거,
+ * 그리고 이 사람이 지금 이 칸을 쓸 수 있는가(`editable` — 관리 책임자는 자동 값이 없을 때만).
  */
 export async function findSoftwareRaise(ctx: Ctx, softwareId: string): Promise<SoftwareRaiseDto> {
-  if (!canSeeField(ctx, fields.amount)) throw new NotFound()
+  const raise = await findSoftwareRaiseSummary(ctx, softwareId)
+  if (!raise) throw new NotFound()
+  return raise
+}
+
+/**
+ * `findSoftwareRaise` 와 같은 값이되, 금액이 보이지 않으면 404 대신 null — 소프트웨어 상세 요약 줄의 "내년 예상 인상률" 칸(screens 소프트웨어 상세
+ * "요약 줄", 03-decisions 13-225 · 리뷰 R-125)은 상세를 여는 사람마다 그리므로, 칸을 뺄지를 이 값으로 고른다. 관리 책임자는 맡은 소프트웨어의
+ * 공개 범위로 본다(13-221) — 화면이 따로 판정하지 않고 여기서 `managerId` 로 판정한다.
+ */
+export async function findSoftwareRaiseSummary(ctx: Ctx, softwareId: string): Promise<SoftwareRaiseDto | null> {
+  // 소프트웨어 상세를 열 수 있는 사람만(account `getSoftware` 와 같은 판정) — 금액 칸이 숨김인 것은 그다음, 없는 것이 정상이라 null
+  if (!canReadSoftware(ctx)) throw new NotFound()
+  const sw = await findSoftwareRaiseRow(prisma, softwareId)
+  if (!sw || !canSeeSoftwareAmount(ctx, sw.managerId)) return null
   const inputs = await raiseInputs(ctx)
-  return { admin: inputs.admin.get(softwareId) ?? null, auto: inputs.raiseOf(softwareId, false) }
+  const auto = inputs.raiseOf(softwareId, false)
+  const access = raiseWriteOf(ctx, sw.managerId)
+  // 관리 책임자의 쓰기 판정은 `updateSoftwareRaise` 와 같다 — 자동 값이 없을 때만(13-221). 요약 줄 "입력" 버튼은 이 사람에게만(13-225)
+  const byManager = access === 'noAuto' && auto.source === 'NONE'
+  return { admin: inputs.admin.get(softwareId) ?? null, auto, editable: access === 'any' || byManager, summaryInput: byManager }
+}
+
+/** 관리 책임자가 인상률을 쓴 경로 — 변경 이력과 처리 내역 알림에 적는다(03-flows 21 "기록") */
+const PATH_RAISE = '소프트웨어 상세 › 내년 예상 인상률'
+
+/**
+ * "내년 예상 인상률(%)" 쓰기(03-decisions 13-221 · 리뷰 R-122). 판정은 `raiseWriteOf` — 금액이 보이지 않으면 404(07-pitfalls 34), 보이지만 쓸 수
+ * 없으면 403. 관리 책임자는 **자동 값이 없을 때만** 쓴다 — 자동 값은 같은 트랜잭션에서 계약을 읽어 판정하므로 화면을 거치지 않은 요청도 같다(절대 규칙 7).
+ * 쓰기는 core 창구(`changeSoftwareRaiseIn`)라 `change_log` 가 같은 경계다. 관리 책임자 자격으로 썼으면 커밋 뒤 최고 관리자에게 보고한다(03-flows 21).
+ * 값은 −50 ~ 100, 소수 한 자리(`parseRaise`), null 이면 비움(자동).
+ */
+export async function updateSoftwareRaise(
+  ctx: Ctx, input: { softwareId: string; version: number; expectedRaisePct: string | null },
+): Promise<void> {
+  const done = await prisma.$transaction(async (tx) => {
+    const sw = await findSoftwareRaiseRow(tx, input.softwareId)
+    // `canSeeSoftwareAmount` 와 같은 판정 — 구조 시험(authz)이 policy 의 정책을 직접 부르는지 보므로 풀어 적는다
+    if (!sw || !canSeeField(ctx, fields.amount, { managerId: sw.managerId })) throw new NotFound()
+    const access = raiseWriteOf(ctx, sw.managerId)
+    if (!access) throw new Forbidden()
+    const pct = input.expectedRaisePct === null ? null : parseRaise(input.expectedRaisePct)
+    if (pct === undefined) throw new Invalid('내년 예상 인상률은 -50 ~ 100 사이의 숫자로, 소수 한 자리까지 적습니다. 비우면 자동으로 정합니다.')
+    if (access === 'noAuto' && (await raiseBasis(tx)).autoOf(sw.id).source !== 'NONE') throw new Forbidden()
+    const byManager = access === 'noAuto' && !canManageAccount(ctx)
+    await changeSoftwareRaiseIn(tx, ctx, {
+      id: sw.id, version: input.version, pct, ...(byManager ? { mark: { byManager: true as const, path: PATH_RAISE } } : {}),
+    })
+    return { sw, byManager }
+  })
+  if (done.byManager) {
+    await reportManagerAction(ctx, { id: done.sw.id, label: done.sw.name, href: `/software/${done.sw.id}` }, '내년 예상 인상률을 바꿨습니다', PATH_RAISE)
+  }
 }
 
 // ── 소비자물가 수집(05-operations "소비자물가 수집", 03-decisions 13-189, 리뷰 R-101) ─────────

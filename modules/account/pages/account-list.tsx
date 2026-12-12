@@ -140,7 +140,7 @@ export default async function AccountListPage(props: {
 
       {assigning && choices && (
         <AssignNew
-          software={software.map((s) => ({ id: s.id, name: s.name, plans: s.plans.map((p) => ({ id: p.id, name: p.name ?? '—', used: p.used, seatTotal: p.seatTotal, unitPrice: p.unitPrice, unitPriceMonths: p.unitPriceMonths, currency: p.currency, isDefault: p.isDefault })) }))}
+          software={software.map((s) => ({ id: s.id, name: s.name, plans: s.plans.map((p) => ({ id: p.id, name: p.name ?? '—', used: p.used, seatTotal: p.seatTotal, isDefault: p.isDefault })) }))}
           choices={choices}
           closeHref={closeAssign}
         />

@@ -211,3 +211,12 @@ export function orgLabels(rows: readonly OrgNameRow[]): Map<string, string> {
   }
   return out
 }
+
+/**
+ * 직무 및 보안 등급의 빈 목록 · 오른쪽 안내(리뷰 R-136, 03-decisions 13-230 과 같은 원칙).
+ * `job_grade` 수정 권한이 없으면 "직무 추가" · "고칩니다" 를 말하지 않는다 — 직무가 없으면 왼쪽 한 줄만, 있으면 보기 안내.
+ */
+export function roleHintKeys(canManage: boolean, hasRoles: boolean): { empty: 'roleEmpty' | 'roleEmptyView'; side: 'rolePickHint' | 'rolePickHintView' | null } {
+  if (canManage) return { empty: 'roleEmpty', side: 'rolePickHint' }
+  return { empty: 'roleEmptyView', side: hasRoles ? 'rolePickHintView' : null }
+}

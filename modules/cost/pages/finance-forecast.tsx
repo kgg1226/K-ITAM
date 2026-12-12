@@ -36,8 +36,8 @@ function share(part: bigint, max: bigint): number {
  * 기준 시안 `docs/design/mockup/finance-1204/Finance-Forecast`). `cost` 조회와 `cost.dashSoftware` 가 없으면 404 — 주소로 직접 와도 같다.
  * 금액은 `cost.amount` 가 보일 때만 dto 에 있다 — 없으면 막대를 그리지 않고 표에서 금액 칸을 뺀다.
  *
- * 셈은 지금 좌석 · 지금 월간 비용으로만 한다 — 내년(기준 연도)은 이번 해의 다음 해 하나다. 기준 연도 고르기 칸 · 줄이 없을 때의 문구는
- * 설계가 정하지 않아 질문(05-questions §43 R101-1 · R101-2)의 답이 올 때까지 두지 않는다.
+ * 셈은 지금 좌석 · 지금 월간 비용으로만 한다 — 내년(기준 연도)은 이번 해의 다음 해 하나다. 기준 연도는 고르는 칸 없이 머리에 "2027년 예상"
+ * 으로 적고, 셀 소프트웨어가 없으면 "계산할 소프트웨어가 없습니다"(03-decisions 13-222 ⑦ · ⑧, 05-questions §43).
  */
 export default async function FinanceForecastPage(props: { params: Promise<{ locale: string }> }) {
   const ctx = await requireCtx()
@@ -51,9 +51,9 @@ export default async function FinanceForecastPage(props: { params: Promise<{ loc
         <Link href={dashboardHref(locale)}>{h.crumbDashboard}</Link>
         <span aria-hidden="true"> › </span>{h.crumbFinance}<span aria-hidden="true"> › </span>{f.title}
       </p>
-      <PageHead title={<>{f.title} <span className="tag tag--warn">{f.tag}</span></>} desc={f.desc} />
+      <PageHead title={<>{f.title} <span className="tag tag--warn">{f.tag}</span></>} desc={f.desc} primary={<span className="fin-page__year">{f.year(d.year)}</span>} />
 
-      {d.rows.length > 0 && (
+      {d.rows.length === 0 ? <p className="fin-page__empty">{f.empty}</p> : (
         <>
           {d.thisYearKrw !== undefined && d.nextYearKrw !== undefined && <Bars d={d} />}
           <Table d={d} locale={locale} />

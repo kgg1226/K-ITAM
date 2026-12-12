@@ -87,7 +87,7 @@ describe('자산 상세 — 머리 줄 사용자 · 관리 책임자 · 이관 �
 describe('보안 지원 종료 목록 — 사용자(리뷰 R-57)', () => {
   it('같은 이름인 사용자에게만, 이름이 가려진 사람에게는 없다', async () => {
     const { a, c, subA } = await people()
-    const os = { osProduct: 'windows', osRelease: '10-22h2', osEdition: '', model: 'ThinkPad T14' }
+    const os = { osProduct: 'windows', osRelease: '10-22h2', osEdition: '', model: 'Nova T14' }
     const x = await asset('노트북 1', os)
     const y = await asset('노트북 2', os)
     await runAction(admin, { id: x.id, action: 'ASSIGN', holderId: a.id })
@@ -162,10 +162,10 @@ describe('대시보드 최근 변경 — 사람 이름이 하나인 줄만(리�
     await runAction(admin, { id: x.id, action: 'ASSIGN', holderId: a.id })
     await runAction(admin, { id: y.id, action: 'ASSIGN', holderId: c.id })
     // 같은 수행자가 같은 소프트웨어를 둘에게 — "2명" 한 줄로 묶인다
-    const sw = await prisma.software.create({ data: { name: 'Figma', type: 'SAAS' } })
+    const sw = await prisma.software.create({ data: { name: 'Sketchline', type: 'SAAS' } })
     const seat = { softwareId: sw.id, planId: null, isAdmin: false, consumesSeat: false, isShared: false, sharedAccountResponsibleId: null }
-    await assignAccount(admin, { ...seat, personId: a.id, loginId: 'a-figma' })
-    await assignAccount(admin, { ...seat, personId: c.id, loginId: 'c-figma' })
+    await assignAccount(admin, { ...seat, personId: a.id, loginId: 'a-sketchline' })
+    await assignAccount(admin, { ...seat, personId: c.id, loginId: 'c-sketchline' })
 
     const lines = await listRecentChanges(admin)
     const byTarget = (t: string) => lines.find((l) => l.target.includes(t))!
@@ -173,7 +173,7 @@ describe('대시보드 최근 변경 — 사람 이름이 하나인 줄만(리�
     expect(byTarget(await assetNo(x.id))).toMatchObject({ user: '김지원', userSub: subA })
     expect(byTarget(await assetNo(y.id)).user).toBe('박서연')
     expect(byTarget(await assetNo(y.id))).not.toHaveProperty('userSub')
-    const grouped = byTarget('Figma')
+    const grouped = byTarget('Sketchline')
     expect(grouped.count).toBe(2)
     expect(grouped).not.toHaveProperty('userSub')
 

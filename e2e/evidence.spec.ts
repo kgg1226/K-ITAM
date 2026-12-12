@@ -275,7 +275,7 @@ test('변경 이력의 "이 조건으로 내보내기" — 거른 조건을 들�
   // 끝일이 시작일보다 앞서면 만들지 않는다 — 글을 보이고 끝일로 초점
   await to.fill('2020/01/01')
   await form.getByRole('button', { name: '파일 생성' }).click()
-  await expect(form.getByRole('alert')).toHaveText('끝일이 시작일보다 앞섭니다.')
+  await expect(form.getByRole('alert')).toHaveText('종료일이 시작일보다 앞섭니다.')
   await expect(to).toBeFocused()
   // 생성 결과 카드는 만든 뒤에만 있다(13-63 원칙 ③, 리뷰 R-47)
   await expect(page.locator('.exports__result')).toHaveCount(0)

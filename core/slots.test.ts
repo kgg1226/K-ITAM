@@ -22,7 +22,7 @@ vi.mock('@/modules', () => {
         settings: [{ label: '접속 보안', path: '관리자 설정 › 접속 보안', description: '허용 IP', href: '/settings/ip', keywords: ['IP'], can: (c: Ctx) => c.role === 'SUPERADMIN' }],
         visibility: [field('person.email', '임직원', 2), field('software.holder', '소프트웨어', 4)],
         managedBy: async (_c: Ctx, ids: string[]) =>
-          new Map(ids.filter((i) => i === 'p1').map((i) => [i, [{ kind: 'software', id: 's1', label: 'Figma', href: '/software/s1' }]])),
+          new Map(ids.filter((i) => i === 'p1').map((i) => [i, [{ kind: 'software', id: 's1', label: 'Sketchline', href: '/software/s1' }]])),
       },
       {
         id: 'm2',

@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { SeatUse } from '@/core/ui/seat-tag'
 import { useState, type ReactNode } from 'react'
 import { won } from '@/core/domain/money-view'
 import type { CostLineDto, CostPersonDto, CostTabDto, TeamCostRowDto } from '../dto'
@@ -136,12 +137,14 @@ function Breakdown({ tab, locale, empty }: { tab: CostTabDto; locale: string; em
             <i className="cost-lines__dot" style={{ background: color(l) }} aria-hidden />
             <span className="cost-lines__name">
               <b>{l.softwareId ? <Link href={softwareHref(locale, l.softwareId)}>{l.label}</Link> : l.label}</b>
-              {l.note ? (
-                <span className={l.warn ? 'cost-lines__note is-warn' : 'cost-lines__note'}>
-                  {/* 이용 좌석 → 그 소프트웨어로 거른 계정 관리(step-U 연결 이동 표 "대시보드") */}
-                  {l.softwareId && l.seatNote ? <Link href={accountListHref(locale, { softwareId: l.softwareId, view: 'all' })}>{l.note}</Link> : l.note}
-                </span>
-              ) : null}
+              {/* 시트(13-193 ①) — "사용 n시트" 와 막대, 넘을 때만 "n시트 초과" · 남을 때만 "미사용 n시트". 상한 숫자는 없다.
+                  "사용 n시트" → 그 소프트웨어로 거른 계정 관리(step-U 연결 이동 표 "대시보드") */}
+              {l.seat && (
+                <Link className="cost-lines__seat" href={accountListHref(locale, { softwareId: l.softwareId!, view: 'all' })}>
+                  <SeatUse used={l.seat.used} total={l.seat.total} over={l.seat.over} idle={l.seat.idle} />
+                </Link>
+              )}
+              {l.note ? <span className={l.warn ? 'cost-lines__note is-warn' : 'cost-lines__note'}>{l.note}</span> : null}
               {l.href ? <Link href={l.href} className="cost-lines__more">{d.seeAll}</Link> : null}
             </span>
             <span className="cost-lines__amount">{won(l.amountKrw)}</span>
@@ -202,8 +205,9 @@ function TeamTable({ tab, teams, id, empty, view }: {
           </span>
         </span>
       </th>
-      <td className="num">{l.people === null ? '' : d.people(l.people)}</td>
-      <td className="num">{l.people === null ? '' : l.perHead === null ? '—' : won(l.perHead.toString())}</td>
+      {/* 끝 회색 줄(퇴사자 · 미사용 시트 · 공통 계약)은 인원 · 1인당이 없다 — "—"(03-decisions 13-222 ①) */}
+      <td className="num">{l.people === null ? '—' : d.people(l.people)}</td>
+      <td className="num">{l.people === null || l.perHead === null ? '—' : won(l.perHead.toString())}</td>
       <td className="num">{won(l.amount.toString())}</td>
     </tr>
   )
