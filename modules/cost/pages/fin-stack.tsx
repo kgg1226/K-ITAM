@@ -8,10 +8,11 @@ export type StackPart = {
   /** 범례와 칸 금액 앞에 적는 이름 — 색만으로 가르지 않는다 */
   label: string
   /**
-   * 칸 색 — 결제 주기는 비용 막대 색 `'paid'`(월 결제) · `'accrued'`(연 결제 월분), 그 밖의 몫은 범주색 차례 1 ~ 6(`fin-line__fill--n`).
-   * 결제 주기에 범주색을 쓰면 같은 화면의 팀 선(범주색)과 색이 두 뜻이 된다(design-system "차트", 리뷰 R-146)
+   * 칸 색 — 결제 주기는 비용 막대 색 `'paid'`(월 결제) · `'accrued'`(연 결제 월분), 하드웨어 감가상각은 `'g'`(`--cg`), 그 밖의 몫은
+   * 범주색 차례 1 ~ 6(`fin-line__fill--n`). 비용 막대에 범주색을 섞으면 같은 화면의 팀 선(범주색)과 색이 두 뜻이 되고, `--c3` 은 `--paid` 와
+   * 같은 청록 계열이라 붙어 보인다(design-system "차트", 03-decisions 13-233 ③, 리뷰 R-146 · R-148)
    */
-  tone: number | 'paid' | 'accrued'
+  tone: number | 'paid' | 'accrued' | 'g'
   /** 달마다 원화 금액(정수 글) */
   values: readonly string[]
 }
