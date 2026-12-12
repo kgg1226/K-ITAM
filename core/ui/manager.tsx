@@ -39,7 +39,7 @@ export type ManagerCandidate = { id: string; name: string; orgName: string | nul
  * 머리의 "관리 책임자 {이름} ({조직}) · 변경"(screens.md). "변경" 은 최고 관리자에게만 — 사람과 사유를 받아 **이관 대기**에
  * 넣는다. 받는 사람이 확인하기 전까지 "이관 대기 — {이름}" 을 함께 보이고, 최고 관리자는 그 지정을 거둘 수 있다.
  */
-export function ManagerHead({ base, view, candidates, locale, lead }: {
+export function ManagerHead({ base, view, candidates, locale, lead, card }: {
   base: string
   view: ManagerView
   candidates: ManagerCandidate[] | null
@@ -47,6 +47,11 @@ export function ManagerHead({ base, view, candidates, locale, lead }: {
   locale?: string
   /** 같은 줄 앞에 둘 것 — 자산 상세의 "사용자 {이름}"(03-decisions 13-98 · 리뷰 R-53). 뒤에 " · " 로 잇는다 */
   lead?: ReactNode
+  /**
+   * 요약 카드 안에 그린다(자산 상세 인포그래픽형, 리뷰 R-153 · 시안 `AssetDetailInfo`). 이름을 큰 숫자 자리(28px)에, 조직 · 꼬리표 · 변경을
+   * 그 아래 작은 줄에 둔다. 관리 책임자가 없으면 "없음"(주황, 지정 필요 — 시안 README 공통 판단 6)과 지정 버튼 "관리 책임자 지정"
+   */
+  card?: boolean
 }) {
   const router = useRouter()
   const [open, setOpen] = useState<'assign' | 'cancel' | null>(null)
@@ -67,13 +72,11 @@ export function ManagerHead({ base, view, candidates, locale, lead }: {
   }
 
   const m = view.manager
-  return (
-    <div className="mgr-head">
-      {lead && <>{lead}<span className="mgr-head__sep" aria-hidden="true">·</span></>}
-      <span className="mgr-head__label">{t.label}</span>{' '}
-      {m?.id && locale ? <Link href={personHref(locale, m.id)}><b>{m.name}</b></Link> : <b>{m ? m.name : t.none}</b>}
-      {/* 같은 이름이면 "(조직)" 자리에 "조직 · 직책"(screens "사람 이름 옆 보조 글", 리뷰 R-57) — 조직을 두 번 쓰지 않는다 */}
-      {m?.sub ? <PersonSub {...m.sub} locale={locale} /> : m?.orgName && <span className="mgr-head__org"> ({m.orgName})</span>}
+  const name = m?.id && locale ? <Link href={personHref(locale, m.id)}><b>{m.name}</b></Link> : <b>{m ? m.name : t.none}</b>
+  // 같은 이름이면 "(조직)" 자리에 "조직 · 직책"(screens "사람 이름 옆 보조 글", 리뷰 R-57) — 조직을 두 번 쓰지 않는다
+  const org = m?.sub ? <PersonSub {...m.sub} locale={locale} /> : m?.orgName && <span className="mgr-head__org">{card ? m.orgName : ` (${m.orgName})`}</span>
+  const tags = (
+    <>
       {m?.left && <span className="tag tag--warn">{t.left}</span>}
       {view.managerPending && (
         <span className="tag tag--pending">
@@ -81,16 +84,37 @@ export function ManagerHead({ base, view, candidates, locale, lead }: {
           {view.managerPending.sub && <PersonSub {...view.managerPending.sub} locale={locale} />}
         </span>
       )}
-      {view.can.assignManager && (
+    </>
+  )
+  const buttons = view.can.assignManager && (
+    <>
+      {' '}
+      <button type="button" className="btn-link" aria-expanded={open === 'assign'} onClick={() => setOpen(open === 'assign' ? null : 'assign')}>
+        {card && !m ? t.assignFirst : t.change}
+      </button>
+      {view.managerPending && (
         <>
-          {' '}
-          <button type="button" className="btn-link" onClick={() => setOpen(open === 'assign' ? null : 'assign')}>{t.change}</button>
-          {view.managerPending && (
-            <>
-              {' · '}
-              <button type="button" className="btn-link" onClick={() => setOpen(open === 'cancel' ? null : 'cancel')}>{t.cancel}</button>
-            </>
-          )}
+          {' · '}
+          <button type="button" className="btn-link" aria-expanded={open === 'cancel'} onClick={() => setOpen(open === 'cancel' ? null : 'cancel')}>{t.cancel}</button>
+        </>
+      )}
+    </>
+  )
+  return (
+    <div className={card ? 'mgr-head mgr-head--card' : 'mgr-head'}>
+      {card ? (
+        <>
+          <p className="mgr-head__big">{m ? name : <span className="is-warn">{t.none}</span>}</p>
+          <p className="mgr-head__line">{org}{tags}{buttons}</p>
+        </>
+      ) : (
+        <>
+          {lead && <>{lead}<span className="mgr-head__sep" aria-hidden="true">·</span></>}
+          <span className="mgr-head__label">{t.label}</span>{' '}
+          {name}
+          {org}
+          {tags}
+          {buttons}
         </>
       )}
       {open === 'assign' && candidates && (

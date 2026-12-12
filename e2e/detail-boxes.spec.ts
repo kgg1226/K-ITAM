@@ -29,9 +29,9 @@ test('자산 · 계약 상세 — 정보 상자 하나, 첨부 0건은 한 줄, 
   await page.goto(`/ko/assets/${asset.id}`)
   const box = page.getByRole('region', { name: '자산 정보' })
   await expect(box).toHaveClass(/info-box/)
-  // 구획 — 기본 정보 · 첨부(구매 정보는 비용 권한이 있을 때 조각으로 붙는다). 상자는 하나다
-  await expect(box.getByRole('heading', { name: '기본 정보' })).toBeVisible()
-  await expect(page.locator('.card.info-box')).toHaveCount(1)
+  // 구획 — 상세 정보 · 첨부(구매 정보는 비용 권한이 있을 때 조각으로 붙는다). 상자는 하나다. 기본 정보는 따로 된 카드(인포그래픽형, R-153)
+  await expect(page.getByRole('region', { name: '기본 정보' })).toBeVisible()
+  await expect(page.locator('.info-box')).toHaveCount(1)
   // 안의 구획은 테두리 상자가 아니다 — 윗줄 하나로만 나뉜다
   const part = box.locator('.attachments')
   expect(await part.evaluate((el) => getComputedStyle(el).borderLeftWidth)).toBe('0px')
@@ -43,8 +43,8 @@ test('자산 · 계약 상세 — 정보 상자 하나, 첨부 0건은 한 줄, 
   const head = (await part.getByRole('heading').boundingBox())!
   const upload = (await part.getByRole('button', { name: '올리기' }).boundingBox())!
   expect(Math.abs(head.y + head.height / 2 - (upload.y + upload.height / 2))).toBeLessThan(20)
-  // 오른쪽 변경 이력은 따로 된 카드 하나
-  await expect(page.getByRole('complementary', { name: '변경 이력' })).toBeVisible()
+  // 변경 이력은 따로 된 카드 하나(아래 가로 타임라인, R-153)
+  await expect(page.getByRole('region', { name: '변경 이력' })).toBeVisible()
 
   // 계약 상세
   const year = new Date().getFullYear()

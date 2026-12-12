@@ -111,6 +111,13 @@ export const ko = {
   /** 정보 상자 하나의 이름(13-63 원칙 ④, 리뷰 R-47) — 기본 정보 · 상세 정보 · 구매 정보 · 첨부를 묶는다 */
   detailInfoLabel: '자산 정보',
   detailCia: '보안 등급',
+  /** 자산 상세 인포그래픽형 요약 카드 줄(리뷰 R-153) */
+  kpiLabel: '자산 요약',
+  /** 보안 등급 칸 막대의 글자 — 1등급이 가장 높다(03-decisions 7-2) */
+  gradeBar: (g: number) => `보안 등급 ${g}등급, 3단계 가운데 1등급이 가장 높음`,
+  /** 끝나는 날 타임라인 머리 오른쪽 — 오늘과 가장 먼 날짜의 해 */
+  endsRange: (from: number, to: number) => (from === to ? `${from}년` : `${from}년부터 ${to}년까지`),
+  endsToday: (d: string) => `오늘 ${d}`,
   detailEvents: '변경 이력',
   ciaSource: { INHERITED: '직무에서 물려받음', MANUAL: '직접 지정' } as Record<string, string>,
   /** 자산 이력의 출처(asset_event.source) — 06-glossary "문자열 칸의 값"(리뷰 R-44). 모르는 값은 그대로 */

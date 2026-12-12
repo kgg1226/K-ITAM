@@ -106,21 +106,18 @@ test('자산 상세 — 같은 이름인 사용자에게만 머리 줄 · 기본
     expect(res.ok(), await res.text()).toBe(true)
   }
 
-  // 같은 이름 — 머리 줄 "사용자 {이름} {조직 · 직책}", 조직 이름은 조직 화면 링크. 읽는 순서는 이름 다음
+  // 같은 이름 — 사용자 카드 "{이름}" 아래 "{조직 · 직책}"(인포그래픽형, R-153), 조직 이름은 조직 화면 링크. 읽는 순서는 이름 다음
   await page.goto(`/ko/assets/${twin.id}`)
-  const head = page.locator('.mgr-head__holder')
+  const head = page.getByRole('region', { name: '사용자', exact: true })
   await expect(head).toContainText(name)
   const sub = head.locator('.person-sub')
   await expect(sub).toHaveText(`E2E 개발팀 ${tag} · 선임`)
   await expect(sub.getByRole('link', { name: `E2E 개발팀 ${tag}` })).toHaveAttribute('href', new RegExp(`org=${dev.id}`))
   expect(await head.evaluate((el) => el.textContent!.indexOf(el.querySelector('.person-sub')!.textContent!) > el.textContent!.indexOf('김하늘'))).toBe(true)
-  // 기본 정보의 사용자 줄도 같다
-  await expect(page.locator('.info-box dd .person-sub')).toHaveText(`E2E 개발팀 ${tag} · 선임`)
 
   // 한 명뿐인 이름 — 붙지 않는다
   await page.goto(`/ko/assets/${single.id}`)
-  await expect(page.locator('.mgr-head__holder')).toContainText(`E2E 한 명 ${tag}`)
-  await expect(page.locator('.mgr-head__holder .person-sub')).toHaveCount(0)
-  await expect(page.locator('.info-box dd .person-sub')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: '사용자', exact: true })).toContainText(`E2E 한 명 ${tag}`)
+  await expect(page.getByRole('region', { name: '사용자', exact: true }).locator('.person-sub')).toHaveCount(0)
   expect(errors).toEqual([])
 })

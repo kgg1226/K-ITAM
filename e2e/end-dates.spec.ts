@@ -38,7 +38,8 @@ test('자산 상세 — 끝나는 날 세 줄, 줄마다 설명이 보이고 날
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(`/ko/assets/${id}`)
 
-  const box = page.getByRole('region', { name: '자산 정보' })
+  // 끝나는 날은 따로 된 카드 — 위 타임라인, 아래 세 칸(인포그래픽형, 리뷰 R-153)
+  const box = page.getByRole('region', { name: '끝나는 날' })
   await expect(box.getByRole('heading', { name: '끝나는 날' })).toBeVisible()
   const list = box.locator('dl.end-dates')
   await expect(list.locator('dt')).toHaveText(LABELS)
@@ -61,16 +62,15 @@ test('자산 상세 — 끝나는 날 세 줄, 줄마다 설명이 보이고 날
   // 가운데 줄은 eol 의 조각 — 조각 상자가 그 줄의 묶음이다
   await expect(list.locator(':scope > .panel[data-place="asset.endDates"] > dt')).toHaveText('보안 지원 종료(EOS)')
   // 기본 정보에는 끝나는 날이 없다 — 한 곳에만
-  const basic = box.locator('.card').filter({ has: page.getByRole('heading', { name: '기본 정보' }) })
-  await expect(basic).not.toContainText('만료')
+  await expect(page.getByRole('region', { name: '기본 정보' })).not.toContainText('만료')
 
-  // 세 줄의 이름 칸 · 날짜 칸이 같은 세로줄에 선다
-  const xs = async (sel: string) => Promise.all((await list.locator(sel).all()).map(async (el) => Math.round((await el.boundingBox())!.x)))
-  const dtX = await xs('dt')
-  const ddX = await xs('dd.end-dates__day')
-  expect(new Set(dtX).size, `이름 칸 ${dtX}`).toBe(1)
-  expect(new Set(ddX).size, `날짜 칸 ${ddX}`).toBe(1)
-  expect(ddX[0]!).toBeGreaterThan(dtX[0]!)
+  // 세 칸이 한 줄에 나란히 선다 — 이름 · 날짜가 칸마다 같은 높이(시안 AssetDetailInfo)
+  const ys = async (sel: string) => Promise.all((await list.locator(sel).all()).map(async (el) => Math.round((await el.boundingBox())!.y)))
+  const dtY = await ys('dt')
+  const ddY = await ys('dd.end-dates__day')
+  expect(new Set(dtY).size, `이름 칸 ${dtY}`).toBe(1)
+  expect(new Set(ddY).size, `날짜 칸 ${ddY}`).toBe(1)
+  expect(ddY[0]!).toBeGreaterThan(dtY[0]!)
 
   // OS 를 적지 않은 자산 — 까닭이 다르다
   const noOs = await post(page, { name: `E2E 끝나는 날 OS 없음 ${tag}` })
@@ -88,7 +88,8 @@ test('자산 상세 — 끝나는 날 세 줄, 줄마다 설명이 보이고 날
 test('자산 목록 · 탭 · 등록 칸 — 무엇이 끝나는지 붙인 이름 (R-52)', async ({ page }) => {
   await page.goto('/ko/assets')
   await expect(page.getByRole('columnheader', { name: '무상 수리 만료' })).toBeVisible()
-  await expect(page.getByLabel('무상 수리 만료', { exact: true })).toBeVisible()
+  // 거르기 칸 — 같은 이름의 무상 수리 만료 카드(R-152)와 가른다
+  await expect(page.getByRole('combobox', { name: '무상 수리 만료', exact: true })).toBeVisible()
   // 둘째 필터는 예전부터 내용연수(`eolUntil`)를 거른다 — 이름만 뜻에 맞췄다
   await expect(page.getByLabel('내용연수 만료', { exact: true })).toBeVisible()
   await expect(page.getByRole('navigation', { name: '화면 묶음' }).getByRole('link', { name: '보안 지원 종료', exact: true })).toBeVisible()
