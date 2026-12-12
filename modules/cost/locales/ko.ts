@@ -633,6 +633,18 @@ export const ko = {
       recordNote: '매달 말 플랜별 시트 수를 남기는 기록으로 셉니다. 기록은 시작한 달부터 쌓이므로 고른 기간이 차기 전에는 "기록 시작 후 n개월분" 으로 표시합니다.',
       foot: '줄을 누르면 그 플랜의 계정 목록으로 이동합니다.',
       empty: '고른 기간에 미사용 시트가 있었던 단가 플랜이 없습니다.',
+      // 인포그래픽형(리뷰 R-157, 시안 pages-info-1212/IdleSeatsInfo) — 위 두 카드 · 플랜 카드
+      figsLabel: '미사용 시트 비용 요약',
+      figTotal: '미사용 비용 누계',
+      figTotalSub: (months: number, plans: number) => `최근 ${months}개월 · 플랜 ${plans}개`,
+      figTotalBar: (text: string) => `미사용 비용 누계 구성 — ${text}`,
+      figOther: (n: number) => `그 외 ${n}개`,
+      figPrev: (period: string, w: string) => `${period} · 지난달 ${w}`,
+      cardsNote: '색 칸은 사용 · 빈칸은 미사용',
+      seatLine: (used: number, idle: number, cap: number | null) =>
+        [`사용 ${used}`, `미사용 ${idle}`, cap === null ? '상한 없음' : `상한 ${cap}`].join(' · '),
+      cardTotal: '누계',
+      noIdle: '미사용 시트가 없습니다.',
     },
     teamLink: '1인당 월간 비용 추이',
     team: {

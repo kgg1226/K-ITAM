@@ -89,16 +89,16 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
   await page.goto('/ko')
   await page.getByRole('region', { name: '재무 개요' }).getByRole('link', { name: '소프트웨어 미사용 시트 비용' }).click()
   await expect(page).toHaveURL(/\/ko\/finance\/idle-seats$/)
-  const bar = page.locator('.fin-page__bars li').filter({ hasText: `E2E 상세 ${tag} · 팀` })
-  // 칸 안 글 — 색만으로 가르지 않는다
-  await expect(bar.locator('.fin-page__seg--used')).toHaveText('사용 2시트')
-  await expect(bar.locator('.fin-page__seg--idle')).toHaveText('미사용 3시트')
-  await expect(bar.locator('small')).toContainText(`E2E 재무팀 ${tag} · 상한 5시트 · `)
+  // 플랜 카드(R-157 인포그래픽형) — 시트 격자는 같은 값을 글로도 준다, 색만으로 가르지 않는다
+  const bar = page.locator('.idle-plan').filter({ hasText: `E2E 상세 ${tag} · 팀` })
+  await expect(bar.getByRole('img')).toHaveAttribute('aria-label', '시트 5개 가운데 2개 사용')
+  await expect(bar.locator('.idle-plan__line')).toHaveText('사용 2 · 미사용 3 · 상한 5')
+  await expect(bar.locator('.idle-plan__sub')).toContainText(`E2E 재무팀 ${tag} · `)
   const idleRow = page.locator('.fin-page__table tbody tr').filter({ hasText: `E2E 상세 ${tag} · 팀` })
   await expect(idleRow.locator('td').first()).toHaveText('3시트')
   await expect(idleRow).toContainText('₩12,000')
-  // 상단 요약은 누계 금액만 — 시트 수 없음(13-208)
-  await expect(page.locator('main')).toContainText('최근 12개월 미사용 비용 누계 ₩')
+  // 상단 요약은 누계 금액만 — 시트 수 없음(13-208). R-157 부터는 위 "미사용 비용 누계" 카드가 그 요약이다
+  await expect(page.getByRole('region', { name: '미사용 비용 누계', exact: true }).locator('.info-card__big')).toHaveText(/^₩[\d,]+$/)
   await expect(page.locator('main')).not.toContainText(/지금 \d+석/)
   // 그래프 아래 목록(13-207) — 이번 달 미사용 비용과 플랜별 "n석 ₩n", 이어진 달 1개월이면 정리 권고 태그 없음
   await expect(page.locator('.fin-page__now-head')).toContainText('이번 달 미사용 비용 ₩')
