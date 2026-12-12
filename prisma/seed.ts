@@ -17,6 +17,7 @@ import { assertDemoPlace, demoAccount, demoOn, onVercel } from '../core/infra/de
 import { SYSTEM_CTX } from '../core/domain/auth/ctx'
 import { listStaleMonthContracts, rebuildStaleMonths } from '../modules/cost/service'
 import { hashPassword, verifyPassword } from '../lib/password'
+import { seedDemoData } from '../scripts/demo-data'
 
 // **비밀번호를 코드에 적지 않는다.** `.env` 의 값을 읽고, 없으면 멈춘다 —
 // 기본값을 두면 그 값이 운영까지 따라간다.
@@ -54,6 +55,7 @@ async function main() {
   await seedDefaultAccount()
   await seedDemoAccount()
   await rebuildContractMonthsOnVercel()
+  await seedDemoDataOnVercel()
 }
 
 async function seedDefaultAccount() {
@@ -143,6 +145,20 @@ async function rebuildContractMonthsOnVercel() {
   let done = 0
   for (const c of stale) if (await rebuildStaleMonths(SYSTEM_CTX, c.id)) done += 1
   console.log(`월 환산의 달이 계약 개월 수와 어긋난 계약 ${stale.length}건 가운데 ${done}건을 다시 만들었습니다(검증 환경).`)
+}
+
+/**
+ * 검증 환경(`VERCEL=1`)이고 `DEMO_DATA=1` 일 때만 — 화면 확인용 예시 데이터를 넣는다(05-operations "검증 환경 — 예시 데이터").
+ * 가짜 이름 · `example.com` 뿐이고, 이미 있는 것은 건너뛰어 배포마다 돌아도 된다. EC2 · 로컬은 값이 있어도 건너뛴다 — 운영 DB 에 가짜가 섞이지 않게.
+ * 실패해도 배포는 막지 않는다 — 예시 데이터가 없을 뿐 앱은 돈다. 이유는 빌드 로그에 남긴다.
+ */
+async function seedDemoDataOnVercel() {
+  if (!onVercel() || (process.env.DEMO_DATA ?? '').trim() !== '1') return
+  try {
+    await seedDemoData()
+  } catch (e) {
+    console.error('예시 데이터를 넣다가 멈췄습니다. 앞에서 넣은 것은 남고 배포는 이어집니다.', e)
+  }
 }
 
 main()

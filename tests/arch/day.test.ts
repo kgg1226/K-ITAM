@@ -87,7 +87,7 @@ type Kind = 'DATE' | 'TIMESTAMP'
 const UNRESOLVED_OK: Record<string, { arg: string; why: string }> = {
   'modules/cost/service.ts#addDays': { arg: 'd', why: 'dayToDate(day) 로 그 자리에서 만든 UTC 자정 값이다. 칸이 아니다' },
   'modules/directory/rules.ts#retainUntilFrom': { arg: 'd', why: 'Date.UTC(...) 로 그 자리에서 만든 UTC 자정 값이다. 칸이 아니다' },
-  'scripts/seed-demo-cost.ts#day': { arg: 'd', why: '`${kstToday()}T00:00:00.000Z` 로 그 자리에서 만든 UTC 자정 값이다. 칸이 아니다' },
+  'scripts/demo-data.ts#day': { arg: 'd', why: '`${kstToday()}T00:00:00.000Z` 로 그 자리에서 만든 UTC 자정 값이다. 칸이 아니다' },
 }
 
 /**
