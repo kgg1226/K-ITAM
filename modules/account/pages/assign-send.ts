@@ -12,7 +12,7 @@ export type AssignRequest = {
   loginId: string | null
 }
 
-export type AssignOutcome = { ok: true; over: number } | { ok: false; message: string }
+export type AssignOutcome = { ok: true } | { ok: false; message: string }
 
 /**
  * 한 건을 보낸다. 한 건이 트랜잭션 하나다 — 묶어 보내지 않는다. 열 건을 한 번에 묶으면
@@ -28,6 +28,5 @@ export async function sendAssign(req: AssignRequest): Promise<AssignOutcome> {
     const j = await res.json().catch(() => ({ message: ko.failed }))
     return { ok: false, message: j.message ?? ko.failed }
   }
-  const r = await res.json().catch(() => null)
-  return { ok: true, over: typeof r?.over === 'number' ? r.over : 0 }
+  return { ok: true }
 }

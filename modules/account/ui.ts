@@ -10,6 +10,8 @@
 
 export { SoftwareNew } from './pages/software-new'
 export { SoftwareEdit } from './pages/software-edit'
+// 소프트웨어 수정 칸의 내년 예상 인상률 재료(리뷰 R-101) — 셈과 금액 판정은 cost 가 하고 칸만 account 가 그린다
+export type { SoftwareRaiseField } from './pages/software-form'
 // 플랜 추가 · 수정 · 삭제 칸 — 소프트웨어 상세의 오른쪽 영역에 열린다(03-decisions 13-66, 리뷰 R-37)
 export { PlanForm } from './pages/plan-form'
 export { AssignBlock } from './pages/assign-block'

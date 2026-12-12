@@ -15,18 +15,18 @@ export const ko = {
   planEmpty: '플랜이 없습니다.',
   planName: '플랜 이름',
   // 플랜 단가는 R-38 까지 참고값 — 비용은 계약 금액만 센다(03-decisions 9-3 → 13-74, screens "소프트웨어 상세")
-  unitPrice: '좌석당 단가',
+  unitPrice: '시트당 단가',
   // 단가가 비용의 기준이다(03-decisions 13-74 · 13-121, 리뷰 R-38) — 예전 "참고" 를 바꿈
-  unitPriceHelp: '단가를 넣으면 비용을 좌석 × 단가로 셉니다 — 이 플랜을 덮는 계약은 비교에만 씁니다',
+  unitPriceHelp: '단가를 넣으면 비용을 시트 × 단가로 셉니다 — 이 플랜을 덮는 계약은 비교에만 씁니다',
   planMoveDefault: (n: number) => `기본 플랜의 계정 ${n}개를 이 플랜으로 옮기기`,
   // 소프트웨어 등록 · 수정 칸의 기본 플랜(03-decisions 13-123, 리뷰 R-38)
-  defaultPlanLegend: '기본 플랜 — 좌석 · 단가',
+  defaultPlanLegend: '기본 플랜 — 시트 · 단가',
   defaultPlanHelp: '플랜을 따로 두지 않는 소프트웨어도 이 상한 · 단가로 셉니다. 플랜을 더하면 플랜 요약 표의 "기본 플랜" 줄이 됩니다.',
   defaultPlanFailed: (why: string) => `소프트웨어는 고쳤지만 기본 플랜은 고치지 못했습니다 — ${why}`,
   currency: '통화',
   // 예전에 받은, 고시 환율이 없는 통화가 저장된 플랜(03-decisions 13-176 ③ — 바꾸지 않는다, 리뷰 R-90 라)
   currencyNoFx: '환율 없음 — 비용에 넣지 않습니다',
-  seatCap: '좌석 상한',
+  seatCap: '시트 상한',
   seatEmptyHelp: '비우면 무제한입니다. 0 과 뜻이 다릅니다.',
   // 플랜 추가 · 수정 · 삭제 칸(03-decisions 13-66, 리뷰 R-37)
   planAdd: '플랜 추가',
@@ -40,6 +40,8 @@ export const ko = {
   /** 단가 기준의 이름 — 3 분기 · 6 반기 · 24 이상은 n년 */
   basisName: (months: number) => (months === 1 ? '월' : months === 3 ? '분기' : months === 6 ? '반기' : months === 12 ? '연' : `${months / 12}년`),
   monthly: '월로 환산',
+  // 단가를 비웠을 때 줄 이름(03-decisions 13-222 ②) — 값은 "—"
+  monthlyNone: '월간 비용',
   monthlyCalc: (price: string, months: number) => `${price} ÷ ${months}개월`,
   planDeleteAsk: (name: string) => `"${name}" 플랜을 삭제합니다.`,
   planDeleteHelp: '이 플랜을 쓰는 계정 · 계약 · 직무 기본 라이선스가 있으면 삭제할 수 없습니다. 삭제하면 되돌릴 수 없습니다.',
@@ -77,20 +79,15 @@ export const ko = {
   noSearchHit: '이름이 맞는 사람이 없습니다.',
   pickPerson: '한 명 이상 골라야 합니다.',
   noPeople: '등록된 임직원이 없습니다.',
-  assignHelp: '여러 명을 한 번에 붙일 수 있습니다. 관리자 여부와 좌석 소비는 별개로 켭니다. 좌석을 넘겨도 막지 않고 알려줍니다.',
+  assignHelp: '여러 명을 한 번에 붙일 수 있습니다. 관리자 여부와 시트 소비는 별개로 켭니다.',
   assigned: (n: number) => `${n}명에게 붙였습니다.`,
-  assignedOver: (n: number, over: number) => `${n}명에게 붙였습니다. 좌석을 ${over} 넘겼습니다.`,
-  // 좌석 초과 경고 상자(03-decisions 13-65 · 13-88 · 13-89, 리뷰 R-48) — 할당하면 상한을 넘게 될 때만 보내기 전에 묻는다.
-  // 숫자 바로 뒤에 "로" · "으로" 를 붙이지 않는다 — 끝자리에 따라 갈린다(13-173 · 13-171 ④, 리뷰 R-83). 조사는 고정된 말 "좌석이" · "석이" 에 붙는다
-  seatOverLine: (plan: string, o: { used: number; total: number; after: number; over: number }) =>
-    o.used >= o.total
-      ? `${plan} 좌석 ${o.total}석을 모두 쓰고 있습니다. 할당하면 쓰는 좌석이 ${o.after}석이 되어 ${o.over}석 초과됩니다.`
-      : `${plan} 좌석 ${o.total}석 가운데 ${o.used}석을 쓰고 있습니다. 할당하면 쓰는 좌석이 ${o.after}석이 되어 ${o.over}석 초과됩니다.`,
-  seatOverHelp: '공급사에서 좌석을 늘렸다면 좌석 상한을 먼저 고치십시오.',
-  seatOverFix: '좌석 상한 고치기',
-  seatOverGo: '그래도 할당',
-  // 단가 플랜일 때만(13-88, 리뷰 R-38) — 금액은 그 플랜의 통화. 단가 없는 플랜은 비용이 계약이라 이 문장이 없다
-  seatOverCost: (seats: number, monthly: string) => `그래도 할당하면 비용도 ${seats}석(월 ${monthly})으로 셉니다.`,
+  // 시트 상한 — 넘는 할당은 막는다(03-decisions 13-222 ⑩ · 13-223, 리뷰 R-123). 화면은 글 없이 "{플랜} {사용}/{상한}" 을 붉게 보이고,
+  // 같은 뜻은 숫자의 aria-label 과 서버의 거절 문구로 말한다
+  seatCapLabel: (plan: string, used: number, total: number) => `${plan} 시트 ${used}/${total}, 상한 초과로 할당 불가`,
+  seatAdd: '시트 추가',
+  // 서버 거절 문구 — 플랜 이름이 숨김이면 "플랜", 시트 수가 숨김이면 수 없이(07-permissions)
+  seatCapPlan: '플랜',
+  seatCapHidden: '시트 상한 초과로 할당 불가',
 
   // 직무로 고르기 — 직무를 그룹으로 쓴다(03-flows 10 "여러 건을 한 번에")
   pickByJobRole: '직무로 고르기',
@@ -119,10 +116,8 @@ export const ko = {
   hasAccount: '계정 있음',
   pickOneSoftware: '소프트웨어를 하나 이상 골라야 합니다.',
   assignedSoftware: (n: number) => `소프트웨어 ${n}개에 계정을 할당했습니다.`,
-  assignedSoftwareOver: (n: number, where: string) =>
-    `소프트웨어 ${n}개에 계정을 할당했습니다. 좌석을 넘긴 곳: ${where}`,
   assignManyHelp:
-    '소프트웨어마다 플랜을 고릅니다. 관리자 여부와 좌석 소비는 한 번에 정합니다. 이미 계정이 있는 소프트웨어도 다른 플랜이면 할당됩니다.',
+    '소프트웨어마다 플랜을 고릅니다. 관리자 여부와 시트 소비는 한 번에 정합니다. 이미 계정이 있는 소프트웨어도 다른 플랜이면 할당됩니다.',
   // 삭제 칸 설명과 막힐 때의 문장(03-decisions 13-176 ⑦, 리뷰 R-90 다) — 막힐 때는 걸린 것만 한 문장에. 고르는 것은 rules `softwareDeleteBlocked`
   deleteSoftwareHelp: '플랜 · 계정 · 계약 대상 · 지난 달 비용 기록이 없는 소프트웨어만 지울 수 있습니다. 되돌릴 수 없습니다.',
   deleteSoftwareBlocked: (parts: string[]) => `지울 수 없습니다 — ${parts.join(' · ')}`,
@@ -131,9 +126,9 @@ export const ko = {
   deleteBlockTarget: '계약 대상',
   deleteBlockPastCost: '지난 달 비용 기록',
   yes: '예',
-  seatNote: '좌석 집계는 "좌석" 이 켜진 계정만 셉니다. 관리자 여부와는 별개입니다.',
+  seatNote: '시트 집계는 "시트" 가 켜진 계정만 셉니다. 관리자 여부와는 별개입니다.',
   colAdmin: '관리자',
-  colSeatUse: '좌석 소비',
+  colSeatUse: '시트 소비',
 
   // 공용계정
   colResponsible: '책임자',
@@ -177,8 +172,11 @@ export const ko = {
   // 소프트웨어 상세 계정 표(03-decisions 13-36, 시안 SoftwareDetail)
   colJob: '직무',
   colAssignedOn: '할당일',
-  seatUse: '사용',
-  seatNotUse: '안 씀',
+  /** 시트 칸 꼬리표(13-193 ⑤) — 체크 칸이 아니라 꼬리표. 바꾸기는 줄의 ⋯ 안(지금 동작 그대로) */
+  seatUse: '시트 사용',
+  seatNotUse: '시트 미사용',
+  toSeatUse: '시트 사용으로',
+  toSeatNotUse: '시트 미사용으로',
   rowMore: (who: string) => `${who} 계정 더 보기`,
   markAdmin: '관리자로 표시',
   unmarkAdmin: '관리자 표시 해제',
@@ -187,7 +185,7 @@ export const ko = {
   changePlan: '플랜 바꾸기',
   closeRowMore: '접기',
   adminOnlyCount: (n: number) => `관리 전용 계정 ${n}`,
-  readOnlyNote: '이 목록은 조회 전용입니다. 플랜 · 관리자 · 좌석 · 상태는 소프트웨어 상세에서 바꿉니다. 관리 전용은 플랜 없이 좌석을 쓰지 않는 관리용 계정입니다. 퇴사한 사람의 계정은 "회수 필요" 로 보이고, 해제하면 목록에서 빠집니다.',
+  readOnlyNote: '이 목록은 조회 전용입니다. 플랜 · 관리자 · 시트 · 상태는 소프트웨어 상세에서 바꿉니다. 관리 전용은 플랜 없이 시트를 쓰지 않는 관리용 계정입니다. 퇴사한 사람의 계정은 "회수 필요" 로 보이고, 해제하면 목록에서 빠집니다.',
 
   // 이관 확인 상자의 본문 — 소프트웨어를 맡으면 하는 일(나머지 말은 core 의 managerText, 단계 U-5b)
   transferBody: '최고 관리자가 회원님을 이 소프트웨어의 관리 책임자로 지정했습니다. 확인하면 할당 · 해제와 요청 처리를 맡습니다.',
@@ -209,7 +207,7 @@ export const ko = {
   handleNote: '처리 사유',
   handleNoteSelf: '처리 사유 (자기 요청 — 필수)',
   handleLoginHint: '비우면 그 사람의 이메일',
-  handleSeat: '좌석 소비',
+  handleSeat: '시트 소비',
   handleDo: '처리',
   requestUse: '사용 요청',
   requestReturn: '반납 요청',
@@ -276,7 +274,7 @@ export const ko = {
   grantNoDefaults: (job: string) => `직무 ${job}에는 기본 라이선스가 없습니다.`,
   grantNoJob: '직무가 정해지지 않아 미리 고른 라이선스가 없습니다.',
   grantDefaultTag: '기본',
-  grantFree: (n: number) => `빈 좌석 ${n}`,
+  grantFree: (n: number) => `빈 시트 ${n}`,
   // 선택만으로 부여(03-decisions ⑩ S-8, U-12f)
   alreadyHeld: '이미 보유',
   grantPickOnlyHelp: '플랜은 직무 기본 플랜, 없으면 유일한 플랜, 여럿이면 첫 플랜으로 붙습니다. 다른 플랜은 부여 뒤 소프트웨어 상세에서 바꿉니다.',

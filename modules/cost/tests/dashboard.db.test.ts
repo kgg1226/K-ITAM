@@ -42,13 +42,13 @@ async function world() {
     person(1, dev.id), person(2, dev.id), person(3, dev.id), person(4, dev.id), person(5, biz.id), person(6, biz.id, 'LEFT'), person(7, biz.id),
   ])
 
-  // Slack — 상한 5석 플랜에 넷(퇴사자 하나 포함), 소프트웨어 전체 연간 계약 120만원(자동 갱신)
-  const slack = await prisma.software.create({ data: { name: 'Slack', type: 'SAAS' } })
-  const pro = await prisma.licensePlan.create({ data: { softwareId: slack.id, name: 'Pro', seatTotal: 5 } })
-  // AWS — 상한 없는 플랜(사용량 기준), 좌석 소비 계정 하나
-  const aws = await prisma.software.create({ data: { name: 'AWS', type: 'SAAS' } })
-  const usage = await prisma.licensePlan.create({ data: { softwareId: aws.id, name: '사용량', seatTotal: null } })
-  for (const [sw, plan, p] of [[slack, pro, p1], [slack, pro, p2], [slack, pro, p3], [slack, pro, p6], [aws, usage, p4]] as const) {
+  // Talkbase — 상한 5석 플랜에 넷(퇴사자 하나 포함), 소프트웨어 전체 연간 계약 120만원(자동 갱신)
+  const talkbase = await prisma.software.create({ data: { name: 'Talkbase', type: 'SAAS' } })
+  const pro = await prisma.licensePlan.create({ data: { softwareId: talkbase.id, name: 'Pro', seatTotal: 5 } })
+  // Skyvault — 상한 없는 플랜(사용량 기준), 좌석 소비 계정 하나
+  const skyvault = await prisma.software.create({ data: { name: 'Skyvault', type: 'SAAS' } })
+  const usage = await prisma.licensePlan.create({ data: { softwareId: skyvault.id, name: '사용량', seatTotal: null } })
+  for (const [sw, plan, p] of [[talkbase, pro, p1], [talkbase, pro, p2], [talkbase, pro, p3], [talkbase, pro, p6], [skyvault, usage, p4]] as const) {
     await prisma.softwareAccount.create({ data: { softwareId: sw.id, planId: plan.id, personId: p.id, consumesSeat: true } })
   }
 
@@ -67,17 +67,17 @@ async function world() {
 
   const base = { vendor: null, renewDate: null, currency: 'KRW' }
   await createContract(admin, {
-    ...base, name: 'Slack 연간', cycle: 'ANNUAL', amount: '1200000', startDate: '2026-01-01', endDate: '2026-12-31',
-    autoRenew: true, softwareIds: [slack.id],
+    ...base, name: 'Talkbase 연간', cycle: 'ANNUAL', amount: '1200000', startDate: '2026-01-01', endDate: '2026-12-31',
+    autoRenew: true, softwareIds: [talkbase.id],
   })
   await createContract(admin, {
-    ...base, name: 'AWS', cycle: 'MONTHLY', amount: '693', currency: 'USD', fxAuto: false, fxRate: '1385', fxSource: '시험',
-    startDate: '2026-11-01', endDate: '2027-10-31', autoRenew: false, softwareIds: [aws.id],
+    ...base, name: 'Skyvault', cycle: 'MONTHLY', amount: '693', currency: 'USD', fxAuto: false, fxRate: '1385', fxSource: '시험',
+    startDate: '2026-11-01', endDate: '2027-10-31', autoRenew: false, softwareIds: [skyvault.id],
   })
   // 소프트웨어와 자산을 함께 덮는 이번 달만의 월간 계약 — 둘로 똑같이 나뉜다(U7-3 (가))
   await createContract(admin, {
     ...base, name: '묶음', cycle: 'MONTHLY', amount: '100000', startDate: '2026-11-01', endDate: '2026-11-30',
-    autoRenew: false, softwareIds: [slack.id], assetIds: [a.leased.id],
+    autoRenew: false, softwareIds: [talkbase.id], assetIds: [a.leased.id],
   })
   // 세 대를 덮는 일회성 구매 계약 — 3,000,001원, 나머지 1원은 첫 대상에
   await createContract(admin, {
@@ -90,28 +90,34 @@ async function world() {
 
 // 두 카드는 2026-12-04 대시보드에서 비용·계약 화면의 "비교" 탭으로 옮겼다(03-decisions 13-186, 리뷰 R-98) — 셈 · 이 시험은 그대로다
 describe('비교 탭 · 소프트웨어 비용 카드 — 사람 몫 + 미사용 + 공통 계약 = 월 환산(네 보기의 합 = 카드 합계)', () => {
-  it('합계 · 지난달 대비 · 연 비용(자동 갱신을 기본 월액으로 이어 붙임) · 미사용 좌석 · 외화', async () => {
+  it('합계 · 지난달 대비 · 연 비용(자동 갱신을 기본 월액으로 이어 붙임) · 미사용 시트 · 외화', async () => {
     await world()
     const c = await getSoftwareCard(admin, TODAY)
-    // Slack 100,000 + 묶음의 절반 50,000 + AWS $693 × 1,385 = 959,805
+    // Talkbase 100,000 + 묶음의 절반 50,000 + Skyvault $693 × 1,385 = 959,805
     expect(c.totalKrw).toBe('1109805')
-    // 지난달은 Slack 연간 100,000 뿐
+    // 지난달은 Talkbase 연간 100,000 뿐
     expect(c.diffKrw).toBe('1009805')
-    // 26.11 ~ 27.10 — Slack 11 · 12월 200,000 + 27.01 ~ 27.10 이어 붙임 1,000,000 + 묶음 50,000 + AWS 12달
+    // 26.11 ~ 27.10 — Talkbase 11 · 12월 200,000 + 27.01 ~ 27.10 이어 붙임 1,000,000 + 묶음 50,000 + Skyvault 12달
     expect(c.yearLabel).toBe('2026/11/01~2027/10/31')
     expect(c.yearKrw).toBe(String(200_000 + 1_000_000 + 50_000 + 959_805 * 12))
-    // Slack 150,000 ÷ 5석 = 30,000 — 빈 1석
+    // Talkbase 150,000 ÷ 5석 = 30,000 — 빈 1석
     expect(c.unusedKrw).toBe('30000')
     expect(c.unusedSeats).toBe(1)
     expect(c.fx).toEqual([{ currency: 'USD', date: '2026-11-23', rate: '1385' }])
 
     const sw = c.tabs.find((t) => t.key === 'software')!
     expect(sum(sw.lines)).toBe(1_109_805n)
-    expect(sw.lines.find((l) => l.label === 'AWS')!.note).toBe('사용량 기준 · $693.00')
-    expect(sw.lines.find((l) => l.label === 'Slack')!.note).toBe('좌석 4 / 5')
+    expect(sw.lines.find((l) => l.label === 'Skyvault')!.note).toBe('사용량 기준 · $693.00')
+    // 시트는 글자가 아니라 따로 싣는다(13-193 ①) — 화면이 "사용 4시트" · "미사용 1시트" 를 그리고 상한 숫자는 적지 않는다
+    const talkbase = sw.lines.find((l) => l.label === 'Talkbase')!
+    expect(talkbase.note).toBeNull()
+    expect(talkbase.seat).toEqual({ used: 4, total: 5, over: 0, idle: 1 })
+    expect(talkbase.warn).toBe(false)
+    // 사용량 기준 줄에는 시트가 없다
+    expect(sw.lines.find((l) => l.label === 'Skyvault')!.seat).toBeUndefined()
   })
 
-  it('팀별 — 직속 조직 · 퇴사자 (회수 대기) · 미사용 좌석 · 공통 계약 줄의 합이 카드 합계와 원 단위까지 같다', async () => {
+  it('팀별 — 직속 조직 · 퇴사자 (회수 대기) · 미사용 시트 · 공통 계약 줄의 합이 카드 합계와 원 단위까지 같다', async () => {
     await world()
     const c = await getSoftwareCard(admin, TODAY)
     const team = c.tabs.find((t) => t.key === 'team')!
@@ -121,10 +127,10 @@ describe('비교 탭 · 소프트웨어 비용 카드 — 사람 몫 + 미사용
     expect(team.teams!.find((t) => t.label === '개발팀')).toMatchObject({ amountKrw: '90000', people: 4, perHeadKrw: '22500' })
     expect(team.teams!.some((t) => t.label === '사업')).toBe(false) // 몫이 없는 조직은 줄이 없다
     const by = new Map(team.lines.map((l) => [l.label, l]))
-    expect(team.lines.map((l) => l.label)).toEqual(['퇴사자 (회수 대기)', '미사용 좌석', '공통 계약'])
+    expect(team.lines.map((l) => l.label)).toEqual(['퇴사자 (회수 대기)', '미사용 시트', '공통 계약'])
     expect(by.get('퇴사자 (회수 대기)')).toMatchObject({ amountKrw: '30000', note: '1명' })
-    expect(by.get('미사용 좌석')).toMatchObject({ amountKrw: '30000', note: '1석' })
-    expect(by.get('공통 계약')).toMatchObject({ amountKrw: '959805', note: '특정 사람에게 할당되지 않는 비용 (AWS 등)' })
+    expect(by.get('미사용 시트')).toMatchObject({ amountKrw: '30000', note: '1시트' })
+    expect(by.get('공통 계약')).toMatchObject({ amountKrw: '959805', note: '특정 사람에게 할당되지 않는 비용 (Skyvault 등)' })
     const job = c.tabs.find((t) => t.key === 'job')!
     expect(sum(job.lines)).toBe(BigInt(c.totalKrw))
   })
@@ -277,8 +283,8 @@ describe('오늘 할 일 — 초기화 필요(반납 뒤 48시간)', () => {
   })
 })
 
-describe('단가 플랜은 단가로 센다 — 월 단가 × 셀 좌석(03-decisions 13-74 · 13-121, 리뷰 R-38 — 예전 9-3 "단가는 참고값" 을 바꿈)', () => {
-  it('단가만 있고 계약이 없는 소프트웨어 — 상한 3 · 1명이면 3석 × ₩420,000. 대시보드 · 소프트웨어 현황 · 조직이 같은 숫자', async () => {
+describe('단가 플랜은 단가로 센다 — 월 단가 × 셀 시트(03-decisions 13-74 · 13-121, 리뷰 R-38 — 예전 9-3 "단가는 참고값" 을 바꿈)', () => {
+  it('단가만 있고 계약이 없는 소프트웨어 — 상한 3 · 1명이면 3시트 × ₩420,000. 대시보드 · 소프트웨어 현황 · 조직이 같은 숫자', async () => {
     const org = await prisma.org.create({ data: { name: '단가 팀' } })
     const p = await prisma.person.create({ data: { name: '단가 사람', email: 'price@dash.test', orgId: org.id } })
     const sw = await prisma.software.create({ data: { name: '단가만', type: 'SAAS' } })
@@ -307,7 +313,7 @@ describe('R-41 — 이번 달에 걸친 계약(이번 달에 행이 있는 계�
   const base = { vendor: null, renewDate: null, currency: 'KRW', cycle: 'ANNUAL' as const, autoRenew: false }
 
   it('기준 그림 U3 의 계약 셋(2026/11/01~2027/10/31) — 월 환산 ₩766,333 · 연 비용 ₩9,196,000, 소프트웨어별 셋 줄', async () => {
-    for (const [name, amount] of [['Adobe Creative Cloud', '4800000'], ['Notion', '3360000'], ['1Password', '1036000']] as const) {
+    for (const [name, amount] of [['Pixelwave Studio', '4800000'], ['Notewell', '3360000'], ['1Password', '1036000']] as const) {
       const sw = await prisma.software.create({ data: { name, type: 'SAAS' } })
       await createContract(admin, { ...base, name: `${name} 연간`, amount, startDate: '2026-11-01', endDate: '2027-10-31', softwareIds: [sw.id] })
     }
@@ -320,7 +326,7 @@ describe('R-41 — 이번 달에 걸친 계약(이번 달에 행이 있는 계�
     const sw = c.tabs.find((t) => t.key === 'software')!
     // "이번 달에 셀 비용이 없습니다" 가 아니라 계약마다 이달 몫이 보인다
     expect(sw.lines.map((l) => [l.label, l.amountKrw])).toEqual([
-      ['Adobe Creative Cloud', '400000'], ['Notion', '280000'], ['1Password', '86333'],
+      ['Pixelwave Studio', '400000'], ['Notewell', '280000'], ['1Password', '86333'],
     ])
     expect(c.nextStartDay).toBeNull()
   })

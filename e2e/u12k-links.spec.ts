@@ -70,7 +70,7 @@ test('보유 자산 수 → 자산번호 — 임직원 목록의 보유 자산 �
   await expect(page).toHaveURL(new RegExp(`/ko/people/${w.person.id}$`))
 })
 
-test('좌석 — 소프트웨어 현황의 이용 좌석을 누르면 그 소프트웨어로 거른 계정 관리, 계정 줄의 이름은 임직원 상세', async ({ page }) => {
+test('시트 — 소프트웨어 현황의 이용 시트를 누르면 그 소프트웨어로 거른 계정 관리, 계정 줄의 이름은 임직원 상세', async ({ page }) => {
   const w = await world(page)
   await page.goto(`/ko/software?q=${encodeURIComponent(w.swName)}`)
   const row = page.getByRole('row', { name: new RegExp(w.swName) })

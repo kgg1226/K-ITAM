@@ -77,14 +77,14 @@ test('기본 속성 템플릿 — 노트북 분류에서 열면 노트북 템플
   // 분류 이름이 정확히 "노트북" 이어야 템플릿과 맞는다 — 겹치지 않게 자기만의 상위 아래에 둔다
   const top = await addClass(page, `E2E R92 ${t}`, await unusedClassCode(page, 'N'), null)
   const nb = await addClass(page, '노트북', await unusedClassCode(page, 'O'), top.id)
-  const mac = await addClass(page, `맥북 ${t}`, await unusedClassCode(page, 'P'), nb.id)
+  const mac = await addClass(page, `노바북 ${t}`, await unusedClassCode(page, 'P'), nb.id)
   const panel = page.locator('.attr-tpl')
 
   for (const id of [nb.id, mac.id]) {
     await page.goto(`/ko/settings/attributes?classId=${id}`)
     await page.locator('.attr-def__empty--box button').click()
     await expect(panel).toBeVisible()
-    // 하위 "맥북" 은 상위 "노트북" 으로 올라가 찾는다
+    // 하위 "노바북" 은 상위 "노트북" 으로 올라가 찾는다
     await expect(panel.locator('.attr-tpl__chip[aria-pressed="true"]')).toHaveText('노트북 · 데스크톱')
     await expect(panel.locator('.attr-tpl__sum strong')).toHaveText('노트북 · 데스크톱')
     await expect(panel.locator('.attr-tpl__row input:checked')).toHaveCount(0)

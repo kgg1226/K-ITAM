@@ -10,8 +10,8 @@ import { createContract } from '@/modules/cost/service'
 import { OLD_ADMIN, asCtx } from '@/tests/ctx'
 
 const tag = `demo-${Date.now().toString(36)}`
-const DEMO_EMAIL = `${tag}-demo@example.test`
-const OTHER_EMAIL = `${tag}-other@example.test`
+const DEMO_EMAIL = `${tag}-demo@example.com`
+const OTHER_EMAIL = `${tag}-other@example.com`
 const SHORT = 'abcd'
 const OTHER_ID = `${tag}-other`
 
@@ -42,7 +42,7 @@ function runSeed(extra: Record<string, string>): { code: number; out: string } {
     DATABASE_URL: process.env.DATABASE_URL ?? '',
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? 'test-placeholder-000000000000000000',
     BETTER_AUTH_URL: 'http://localhost:3000',
-    SEED_ADMIN_EMAIL: `${tag}-seed@example.test`,
+    SEED_ADMIN_EMAIL: `${tag}-seed@example.com`,
     SEED_ADMIN_PASSWORD: 'fake-seed-password-123',
     ...extra,
   }
@@ -147,7 +147,7 @@ describe('⑤ 시드를 두 번 돌려도 시연 계정은 하나 — 비밀번�
   })
 
   it('두 값 중 하나가 없으면 시연 계정 단계만 건너뛰고 시드는 성공한다', () => {
-    const r = runSeed({ DEMO_MODE: '1', VERCEL: '1', DEMO_ADMIN_EMAIL: `${tag}-none@example.test` })
+    const r = runSeed({ DEMO_MODE: '1', VERCEL: '1', DEMO_ADMIN_EMAIL: `${tag}-none@example.com` })
     expect(r.code).toBe(0)
     expect(r.out).toContain('시연 계정 단계를 건너뜁니다')
   })

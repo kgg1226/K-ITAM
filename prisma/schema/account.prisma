@@ -15,6 +15,9 @@ model Software {
   /// 전사 공통(02-data-model, 단계 U-8). 켜면 직무와 상관없이 모든 재직자의 기본 라이선스로 본다 — 부여 근거 표시에만 쓰고
   /// 자동 요청은 만들지 않는다(05-questions U8-1 (가)). 직무 기본 라이선스 목록에서는 빠진다.
   companyWide      Boolean      @default(false) @map("company_wide")
+  /// 관리자가 적은 내년 예상 인상률(%)(02-data-model, 03-decisions 13-189). 소수 한 자리, −50 ~ 100. 있으면 재무 "내년 예상" 이
+  /// 갱신 기록 · 회사 평균 · 소비자물가 대신 이 값을 쓴다. 바꾸면 change_log(SW_UPDATE). 화면은 `cost.amount` 가 보일 때만
+  expectedRaisePct Decimal?     @map("expected_raise_pct") @db.Decimal(4, 1)
   version          Int          @default(0)
   createdAt        DateTime     @default(now()) @map("created_at")
   updatedAt        DateTime     @updatedAt @map("updated_at")
@@ -33,7 +36,7 @@ model Software {
   @@map("software")
 }
 
-/// Figma 의 뷰어·데브·풀, MS 365 의 E3·E5 처럼 한 소프트웨어 아래 플랜이 여럿일 때 쓴다.
+/// Sketchline 의 보기 전용·개발·Professional, Docuworks 의 Standard·Premium 처럼 한 소프트웨어 아래 플랜이 여럿일 때 쓴다.
 /// "등급" 이라 부르지 않는다 — CIA 등급과 섞인다 (docs/rulebook/06-glossary.md).
 model LicensePlan {
   id              String   @id @default(uuid()) @db.Uuid

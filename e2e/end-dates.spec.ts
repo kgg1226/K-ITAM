@@ -52,7 +52,9 @@ test('자산 상세 — 끝나는 날 세 줄, 줄마다 설명이 보이고 날
     await expect(page.locator(`[id="${helpId}"]`)).toHaveText(HELPS[i]!)
   }
   // 날짜와 남은 날 — 무상 수리는 30일 뒤, 보안 지원 종료는 모으기 전, 내용연수는 1년 넘게 지남
-  await expect(days.nth(0)).toContainText('만료 30일 전')
+  // 줄 이름이 무엇이 끝나는지 말하므로 보이는 글은 사건의 말이 없다 — 화면 읽기 프로그램은 "만료 30일 전" 을 읽는다(13-224, R-124)
+  await expect(days.nth(0).locator('.dday [aria-hidden="true"]')).toHaveText('30일 전')
+  await expect(days.nth(0).locator('.dday .sr-only')).toHaveText('만료 30일 전')
   await expect(days.nth(1)).toContainText('—')
   await expect(days.nth(1)).toContainText('종료일 미수집')
   await expect(days.nth(2)).toContainText('내용연수 끝남')

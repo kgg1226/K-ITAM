@@ -10,7 +10,7 @@ export type {
 
 import {
   countAccountsForExport, countReclaimPending, countSoftwareForExport, getAssignChoices, getLeaveAccounts, getRequestBox, getSoftware, listAccounts, listAccountsForExport, listManagedShared, listManagedSoftware, listManagerCandidates,
-  listPlanBriefs, listPlanCostBasis, listReclaimPending, listRecentSeatChanges, listSeatFacts, listSeatHolders, listSoftware, listSoftwareAccountPage, listSoftwareNames,
+  listPlanBriefs, listPlanCostBasis, listReclaimPending, listRecentSeatChanges, listSeatFacts, listSeatHolders, listSoftware, listSoftwareAccountPage, listSoftwareNames, listSoftwareRaises,
 } from './service'
 import { canSeeField } from '@/core/domain/auth/policy'
 import { fields, managerFilterOf } from './visibility'
@@ -50,6 +50,12 @@ export { listReclaimPending, countReclaimPending }
  * 건마다 getSoftware 를 부르면 계약 50건에 질의가 150번 돈다.
  */
 export { listSoftwareNames }
+
+/**
+ * 소프트웨어마다 관리자가 적은 내년 예상 인상률(03-decisions 13-189, 리뷰 R-101) — 적은 것만. 재무 "내년 예상" 과 소프트웨어 상세 · 수정의
+ * "내년 예상 인상률(%)" 칸을 그리는 cost 가 읽는다. 금액 칸이라 `cost.amount` 판정은 cost 가 한다.
+ */
+export { listSoftwareRaises }
 
 /**
  * 할당 묶음이 고를 사람과 직무별 재직자. 소프트웨어 현황·상세가 할당 묶음(`ui.ts`)에 넘긴다 —

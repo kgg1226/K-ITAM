@@ -88,7 +88,7 @@ test('계약 등록 — 틀린 종료일을 친 뒤 기간 단추로 다른 날�
   await end.press('Tab')
   expect(await invalid(end)).toEqual({ valid: false, aria: 'true' })
 
-  await term.getByRole('radio', { name: '월간' }).check()
+  await term.getByRole('radio', { name: '1개월' }).check()
   await expect(end).toHaveValue('2026/12/31')
   expect(await invalid(end)).toEqual({ valid: true, aria: null })
 })

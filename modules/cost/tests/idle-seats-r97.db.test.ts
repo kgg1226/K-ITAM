@@ -4,7 +4,7 @@ import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { NotFound } from '@/core/domain/errors'
 import { kstToday } from '@/core/domain/day'
-import { assignAccount, createPlan, createSoftware } from '@/modules/account/service'
+import { assignAccount, createPlan, createSoftware, updatePlan } from '@/modules/account/service'
 import { createContract, getSoftwareCard, getSoftwarePlanCosts, terminateContract } from '../service'
 import { asCtx, asSuper, withVisibility } from '@/tests/ctx'
 
@@ -27,18 +27,32 @@ function day(n: number): string {
 
 let n = 0
 /** 소프트웨어 하나 · 플랜 하나(상한 · 단가) · 좌석 `used` 개 */
+/**
+ * 상한을 넘겨 쓰는 기존 데이터(가져오기 · 상한을 줄인 경우, 03-flows 10)를 만든다 — 넘는 할당은 막히므로(13-223) 상한을 잠시 풀고
+ * `fn` 으로 할당한 뒤 상한을 되돌린다. 되돌리는 것은 플랜 수정이라 이 달 줄(`plan_seat_month`)도 지금 값으로 남는다.
+ */
+async function capLifted(planId: string, fn: () => Promise<unknown>) {
+  const before = await prisma.licensePlan.findUniqueOrThrow({ where: { id: planId } })
+  if (before.seatTotal !== null) await updatePlan(admin, { id: planId, version: before.version, seatTotal: null })
+  await fn()
+  const mid = await prisma.licensePlan.findUniqueOrThrow({ where: { id: planId } })
+  if (before.seatTotal !== null) await updatePlan(admin, { id: planId, version: mid.version, seatTotal: before.seatTotal })
+}
+
 async function setup(seatTotal: number | null, unitPrice: string | null, used: number) {
   n += 1
   const s = (await createSoftware(admin, { name: `빈 좌석 ${n}`, vendor: null, type: 'SAAS', note: null })).id
   const p = (await createPlan(admin, {
     softwareId: s, name: `플랜 ${n}`, seatTotal, unitPrice, unitPriceMonths: unitPrice ? 1 : null, currency: unitPrice ? 'KRW' : null,
   })).id
-  for (let i = 0; i < used; i++) {
-    const who = (await prisma.person.create({ data: { name: `좌석 사람 ${n}-${i}`, email: `seat-${n}-${i}@example.com` } })).id
-    await assignAccount(admin, {
-      softwareId: s, planId: p, personId: who, isAdmin: false, consumesSeat: true, isShared: false, sharedAccountResponsibleId: null, loginId: null,
-    })
-  }
+  await capLifted(p, async () => {
+    for (let i = 0; i < used; i++) {
+      const who = (await prisma.person.create({ data: { name: `좌석 사람 ${n}-${i}`, email: `seat-${n}-${i}@example.com` } })).id
+      await assignAccount(admin, {
+        softwareId: s, planId: p, personId: who, isAdmin: false, consumesSeat: true, isShared: false, sharedAccountResponsibleId: null, loginId: null,
+      })
+    }
+  })
   return { s, p }
 }
 

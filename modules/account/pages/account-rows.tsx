@@ -340,13 +340,19 @@ export function AccountRows({
             ) : (
               <>
                 <span className="accounts__name">{nameLink(locale, a.personId, a.personName)}</span>
-                {/* 이메일은 `person.email` 이 보일 때만 온다 — 없으면 이름만(07-permissions) */}
-                {a.personEmail && <span className="accounts__email"> · {a.personEmail}</span>}
-                {/* 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 서버가 판정해 실었다. 표 칸이라 "이름 · 메일" 아래 둘째 줄 */}
-                {a.personSub && <PersonSub {...a.personSub} locale={locale} />}
+                {rowTags(a)}
+                {/* 사용자 칸 두 줄(13-193 ⑤) — 이름 / 조직 · 직책 · 메일. 조직 · 직책은 같은 이름일 때만 서버가 싣고(리뷰 R-57),
+                    이메일은 `person.email` 이 보일 때만 온다(07-permissions). 둘 다 없으면 둘째 줄이 없다 */}
+                {(a.personSub || a.personEmail) && (
+                  <span className="accounts__sub">
+                    {a.personSub && <PersonSub {...a.personSub} locale={locale} />}
+                    {a.personSub && a.personEmail && ' · '}
+                    {a.personEmail && <span className="accounts__email">{a.personEmail}</span>}
+                  </span>
+                )}
               </>
             )}
-            {rowTags(a)}
+            {a.isShared && rowTags(a)}
           </td>
         )}
         {showPerson && <td>{a.isShared ? '—' : (a.personJob ?? '—')}</td>}
@@ -357,21 +363,9 @@ export function AccountRows({
           {!showPerson && rowTags(a)}
         </td>
         {showPlan && <td>{a.planName ?? (a.planId === null ? ko.noPlanOption : '—')}</td>}
+        {/* 시트 칸(13-193 ⑤) — 바로 고칠 수 있는 칸처럼 보이던 체크 칸 대신 꼬리표. 바꾸기는 줄의 ⋯ 안 "시트 사용으로 · 시트 미사용으로" */}
         <td>
-          {canWrite && !released && !a.isShared ? (
-            <label className="accounts__seat">
-              <input
-                type="checkbox" aria-label={ko.colSeat}
-                checked={a.consumesSeat} disabled={busy === a.id}
-                onChange={(e) => patch(a, { consumesSeat: e.target.checked })}
-              />
-              <span aria-hidden="true">{a.consumesSeat ? ko.seatUse : ko.seatNotUse}</span>
-            </label>
-          ) : a.consumesSeat ? (
-            ko.seatUse
-          ) : (
-            ko.seatNotUse
-          )}
+          <span className={a.consumesSeat ? 'tag tag--seat' : 'tag tag--quiet'}>{a.consumesSeat ? ko.seatUse : ko.seatNotUse}</span>
         </td>
         <td className="num nowrap">{a.assignedOn ? showDate(a.assignedOn) : '—'}</td>
         {canWrite && (
@@ -405,6 +399,10 @@ export function AccountRows({
         <tr key={`${a.id}:more`} id={`acct-more-${a.id}`} className="accounts__more-row">
           <td colSpan={cols}>
             <div className="accounts__more-body">
+              {/* 시트 사용 바꾸기(13-193 ⑤) — 예전 표 칸의 체크와 같은 요청(`consumesSeat`). 새 api 없음 */}
+              <button type="button" className="btn btn--sm" disabled={busy === a.id} onClick={() => patch(a, { consumesSeat: !a.consumesSeat })}>
+                {a.consumesSeat ? ko.toSeatNotUse : ko.toSeatUse}
+              </button>
               <button type="button" className="btn btn--sm" disabled={busy === a.id} onClick={() => patch(a, { isAdmin: !a.isAdmin })}>
                 {a.isAdmin ? ko.unmarkAdmin : ko.markAdmin}
               </button>

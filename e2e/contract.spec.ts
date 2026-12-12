@@ -76,7 +76,7 @@ test('계약 개월 수 — 같은 날까지 적은 1년 계약은 12, 고치면
   await expect(page.locator(`text=${swName}`)).toBeVisible()
 
   await page.goto('/ko/contracts/new')
-  await page.fill('#name', `E2E Adobe ${Date.now()}`)
+  await page.fill('#name', `E2E Pixelwave ${Date.now()}`)
   await page.fill('#amount', '10868000')
   await page.fill('#startDate', '2026/12/01')
   await page.fill('#endDate', '2027/12/01')

@@ -11,6 +11,8 @@ import {
   adjustAccrual, countRenewals, createContract, getSoftwareCard, getSoftwareFigures, listAccruals, listRenewals,
 } from '../service'
 import { OLD_ADMIN, asCtx, asUser, withVisibility } from '@/tests/ctx'
+import { dashInfoCardsOf } from '../visibility'
+import { seatUnit } from '../pages/dash-info'
 
 const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
 // 기준 그림 U3 의 날 — 연 비용 기간이 2026/11/01~2027/10/31 이다
@@ -26,7 +28,7 @@ async function software(name: string) {
 
 /** 그림 U3 의 계약 셋 + 일회성 하나(월 환산에 들지 않음) */
 async function u3() {
-  for (const [name, amount] of [['Adobe Creative Cloud', '4800000'], ['Notion', '3360000'], ['1Password', '1036000']] as const) {
+  for (const [name, amount] of [['Pixelwave Studio', '4800000'], ['Notewell', '3360000'], ['1Password', '1036000']] as const) {
     const sw = await software(name)
     await createContract(admin, { ...base, name: `${name} 연간`, amount, startDate: '2026-11-01', endDate: '2027-10-31', softwareIds: [sw.id] })
   }
@@ -59,8 +61,8 @@ describe('이번 달에 셀 비용 표 — 줄의 합 = 소프트웨어 월 환�
     const c = await getSoftwareCard(admin, DAY)
     const t = c.thisMonth!
     expect(t.rows.map((r) => [r.label, r.startDay, r.endDay, r.amountKrw, r.months, r.shareKrw])).toEqual([
-      ['Adobe Creative Cloud', '2026-11-01', '2027-10-31', '4800000', 12, '400000'],
-      ['Notion', '2026-11-01', '2027-10-31', '3360000', 12, '280000'],
+      ['Pixelwave Studio', '2026-11-01', '2027-10-31', '4800000', 12, '400000'],
+      ['Notewell', '2026-11-01', '2027-10-31', '3360000', 12, '280000'],
       ['1Password', '2026-11-01', '2027-10-31', '1036000', 12, '86333'],
     ])
     expect(t.more).toBe(0)
@@ -70,12 +72,12 @@ describe('이번 달에 셀 비용 표 — 줄의 합 = 소프트웨어 월 환�
 
   it('손 보정한 달은 보정값 — ₩0 으로 고친 계약도 걸친 계약이라 줄에 남고, 합은 그래도 월 환산과 같다', async () => {
     await u3()
-    const id = (await prisma.contract.findFirstOrThrow({ where: { name: 'Notion 연간' } })).id
+    const id = (await prisma.contract.findFirstOrThrow({ where: { name: 'Notewell 연간' } })).id
     const row = (await listAccruals(admin, { contractId: id })).find((a) => a.period === '2026-11')!
     await adjustAccrual(admin, { id: row.id, amountKrw: '0', note: '이번 달 무상' })
     const c = await getSoftwareCard(admin, DAY)
     expect(c.thisMonth!.rows.map((r) => [r.label, r.shareKrw])).toEqual([
-      ['Adobe Creative Cloud', '400000'], ['1Password', '86333'], ['Notion', '0'],
+      ['Pixelwave Studio', '400000'], ['1Password', '86333'], ['Notewell', '0'],
     ])
     expect(c.thisMonth!.sumKrw).toBe('486333')
     expect(c.thisMonth!.sumKrw).toBe(c.totalKrw)
@@ -129,5 +131,20 @@ describe('갱신 임박 90일 — 기본 창이 RENEW_SOON_DAYS(13-103)', () => 
     const rows = await listRenewals(admin)
     expect(rows.map((r) => [r.name, r.days])).toEqual([['지남', -3], ['75일', 75], ['89일', 89]])
     expect(await countRenewals(admin)).toBe(3)
+  })
+})
+
+describe('대시보드 인포그래픽 카드 — 권한별(03-decisions 13-226 · 리뷰 R-126)', () => {
+  it('최고 관리자 넷 · 비용 조회 없이 소프트웨어 비용만 공개된 사람은 월간 비용 하나 · 일반 사용자는 없음(하드웨어 자산만)', () => {
+    expect(dashInfoCardsOf(admin)).toEqual(['month', 'seats', 'forecast', 'renew'])
+    const open = withVisibility(asUser('u-open'), { 'cost.dashSoftware': { general: true, manager: false } })
+    expect(dashInfoCardsOf(open)).toEqual(['month'])
+    const user = asUser('u-user')
+    expect(dashInfoCardsOf(user)).toEqual([])
+    expect(panelsOf(user, 'dashboard.cards').map((p) => p.order)).toEqual([10])
+  })
+
+  it('시트 격자 — 100칸 안에 드는 1 · 5 · 10 · 50 · 100 가운데 가장 작은 단위(디자인 회신)', () => {
+    expect([0, 14, 100, 101, 180, 500, 501, 1000, 4999, 9000].map(seatUnit)).toEqual([1, 1, 1, 5, 5, 5, 10, 10, 50, 100])
   })
 })

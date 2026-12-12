@@ -238,6 +238,9 @@ test('로그인 화면은 속도 제한에 걸리면 남은 초를 세고 그동
   const alert = page.locator('main.login p[role=alert]')
   await expect(alert).toHaveText('아이디 또는 비밀번호가 올바르지 않습니다.')
 
+  // 실패하면 비밀번호 칸이 빈다(13-191, 리뷰 R-108) — 다시 적고 곧바로 누른다
+  await expect(page.locator('#password')).toHaveValue('')
+  await page.fill('#password', 'wrong-password-for-e2e')
   await button.click()
   await expect(alert).toContainText('초 뒤에 다시 시도할 수 있습니다')
   await expect(button).toBeDisabled()

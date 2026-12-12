@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { SoftwareDto } from '../dto'
 import { ko } from '../locales/ko'
-import { SoftwareForm } from './software-form'
+import { SoftwareForm, type SoftwareRaiseField } from './software-form'
 
 /**
  * 상세 머리 아래에 열리는 소프트웨어 수정 · 삭제 칸(03-decisions 13-35). 머리의 더 보기(⋯)가 주소를 `?edit=1` · `?do=delete` 로
@@ -13,8 +13,10 @@ import { SoftwareForm } from './software-form'
  * 고치기는 `software` 수정, 지우기는 `software` 삭제다(05-questions U3-9) — 권한이 없으면 화면이 이 칸을 열지 않는다.
  * 지우는 것은 계정과 계약이 없을 때만 된다(서버가 막는다).
  */
-export function SoftwareEdit({ software, mode, closeHref, listHref }: {
+export function SoftwareEdit({ software, mode, closeHref, listHref, raise }: {
   software: SoftwareDto
+  /** 내년 예상 인상률 칸 — 금액을 볼 때만 cost 가 넘긴다(리뷰 R-101) */
+  raise?: SoftwareRaiseField
   mode: 'edit' | 'delete'
   closeHref: string
   /** 지운 뒤 갈 곳 — 소프트웨어 목록 */
@@ -45,7 +47,7 @@ export function SoftwareEdit({ software, mode, closeHref, listHref }: {
           <h2>{ko.editSoftware}</h2>
           {/* 기본 플랜이 남아 있으면 그 상한 · 단가도 이 칸에서 고친다(03-decisions 13-123, 리뷰 R-38) */}
           <SoftwareForm
-            software={software} showPrice={software.can.seePlanPrice} defaultPlan={software.plans.find((p) => p.isDefault)}
+            software={software} showPrice={software.can.seePlanPrice} defaultPlan={software.plans.find((p) => p.isDefault)} raise={raise}
             onDone={() => router.push(closeHref, { scroll: false })}
           />
         </>

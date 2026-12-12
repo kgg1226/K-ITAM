@@ -581,7 +581,7 @@ export type MonthShareRow = {
   startDay: string
   endDay: string
   amountKrw: bigint
-  /** 금액을 나누는 계약 개월 수. 월간 계약은 금액이 이미 한 달 치라 `null`(화면 "월간") */
+  /** 금액을 나누는 계약 개월 수. 월간 계약은 금액이 이미 한 달 치라 `null`(화면 "월 결제" — 13-217) */
   months: number | null
   /** 이달 분 — 그 계약의 이번 달 소프트웨어 몫 */
   share: bigint
@@ -963,6 +963,16 @@ export function percentOf(part: bigint, total: bigint): number {
 }
 
 /**
+ * 이번 달 구성의 두 몫 비율(%) — 소프트웨어 월 환산 · 하드웨어 월 감가상각(원화 정수 글). 대시보드 월간 비용 카드와 재무 개요 "이번 달 구성" 이
+ * 같은 계산을 쓴다(03-flows 13 "같은 숫자는 같은 계산", 리뷰 R-142) — 둘 다 `percentOf`(소수 첫째 자리 내림). 합이 0 이면 둘 다 0.
+ */
+export function partPercents(software: string, hardware: string): { software: number; hardware: number } {
+  const sw = BigInt(software)
+  const hw = BigInt(hardware)
+  return { software: percentOf(sw, sw + hw), hardware: percentOf(hw, sw + hw) }
+}
+
+/**
  * 앞 달 대비 증감률(%, 소수 첫째 자리) — 재무 개요의 전체 월 비용 추이(03-flows 13 "재무 개요와 상세", 리뷰 R-98).
  * 앞 달이 0 이하면 견줄 수 없어 `null`(화면 "—"). 반올림은 0 에서 먼 쪽(+0.05 → +0.1, −0.05 → −0.1).
  */
@@ -1250,7 +1260,7 @@ export function sharesTarget(a: readonly TargetRef[], b: readonly TargetRef[]): 
 
 /**
  * 갱신 계약의 기간 — **앞 계약 종료일 다음 날부터 같은 길이**, 개월 수는 그 값(screens 계약 "갱신 · 연도별 비용").
- * 앞 계약의 기간이 고르는 기간(월간 · 연간 · 기타)이면 그 기간으로 종료일을 세고(`termEndDay` — 말일을 지킨다), "직접" 이면 같은 날 수로 둔다.
+ * 앞 계약의 기간이 고르는 기간(1개월 · 1년 · 기타)이면 그 기간으로 종료일을 세고(`termEndDay` — 말일을 지킨다), "직접" 이면 같은 날 수로 둔다.
  * 직접일 때 개월 수는 앞 계약의 값이되 새 날짜가 걸친 달 수를 넘지 않는다.
  */
 export function renewTerm(prev: { startDate: string; endDate: string; months: number }): { startDate: string; endDate: string; months: number } {
@@ -1404,26 +1414,53 @@ export function changeText(pct: number | null): string {
   return `${pct > 0 ? '+' : '-'}${Math.abs(pct)}%`
 }
 
+/** 퇴사 정리 합계를 나눌 때 보는 플랜의 이번 달 시트 — 상한(없으면 `null`)과 쓰는 시트 */
+export type LeavePlanSeats = { seatCap: number | null; seatsUsed: number }
+
 /**
  * 퇴사 정리 상자 "해제할 계정" 의 줄 금액과 합계(03-decisions 13-179, screens "임직원 상세", 리뷰 R-94). 줄 금액은 그 계정 플랜의 **1석 월 단가
  * (원화)** — 03-flows 13 "플랜 단가로 세는 비용" 이 센 값(`seatKrw`)을 받아 쓸 뿐 새로 세지 않는다. 플랜이 없거나 단가가 없거나(지도에 없음)
  * 무료(0) · 환율 없음(`null`)이면 줄 금액이 없고(`null`) 합계에서 뺀다. 셈에 드는 좌석이 아닌 계정(`seatCounted` 거짓 — 비활성 · 좌석을 쓰지 않음)도
  * 금액 없이 줄만 두고 합계에서 뺀다 — 03-flows 13 좌석 집계와 같은 기준(03-decisions 13-196 · 리뷰 137). 금액이 붙은 줄이 하나도 없으면 합계도 없다(`null`).
+ *
+ * 합계는 두 줄로 나눈다(03-flows 3 "퇴사 정리 합계 나누기", 03-decisions 13-216, 리뷰 R-118) — 금액이 붙은 계정마다 그 플랜의 시트(`seats`)를 본다.
+ * 상한이 없으면(또는 지도에 없으면) **해제하면 줄어드는 비용**(`reduceKrw`). 상한이 있으면 셀 시트가 상한을 넘은 수(`max(0, 사용 − 상한)`)까지는
+ * 줄어드는 비용, 그 밖은 **해제해도 나가는 비용**(`keepKrw`) — 같은 플랜의 계정이 여럿이면 넘친 수를 줄 순서대로 앞에서부터 채운다. 새 셈은 없고
+ * 두 줄의 합은 `totalKrw` 와 원 단위까지 같다. 0 인 줄은 `null`(그리지 않는다).
  */
 export function leaveAccountCosts<T extends { planId: string | null; seatCounted: boolean }>(
   rows: readonly T[],
   seatKrw: ReadonlyMap<string, bigint | null>,
-): { rows: (T & { monthlyKrw: string | null })[]; totalKrw: string | null } {
+  seats: ReadonlyMap<string, LeavePlanSeats> = new Map(),
+): { rows: (T & { monthlyKrw: string | null })[]; totalKrw: string | null; reduceKrw: string | null; keepKrw: string | null } {
   let total = 0n
+  let reduce = 0n
+  let keep = 0n
   let priced = 0
+  /** 플랜마다 아직 "줄어드는 비용" 으로 셀 수 있는 넘친 시트 수 — 상한이 없으면 끝이 없다 */
+  const overLeft = new Map<string, number>()
   const out = rows.map((r) => {
     const v = r.planId === null || !r.seatCounted ? null : (seatKrw.get(r.planId) ?? null)
     if (v === null || v <= 0n) return { ...r, monthlyKrw: null }
     total += v
     priced += 1
+    const s = seats.get(r.planId!)
+    if (!s || s.seatCap === null) {
+      reduce += v
+    } else {
+      const left = overLeft.get(r.planId!) ?? Math.max(0, Math.max(0, s.seatsUsed) - Math.max(0, s.seatCap))
+      if (left > 0) reduce += v
+      else keep += v
+      overLeft.set(r.planId!, Math.max(0, left - 1))
+    }
     return { ...r, monthlyKrw: v.toString() }
   })
-  return { rows: out, totalKrw: priced === 0 ? null : total.toString() }
+  return {
+    rows: out,
+    totalKrw: priced === 0 ? null : total.toString(),
+    reduceKrw: reduce > 0n ? reduce.toString() : null,
+    keepKrw: keep > 0n ? keep.toString() : null,
+  }
 }
 
 // ── 재무 상세 — 갱신 예정 · 미사용 좌석 · 팀별 1인당 (03-flows 13 "재무 개요와 상세", 03-decisions 13-185 · 13-182, 리뷰 R-100) ─────────
@@ -1526,12 +1563,93 @@ export function labelTiers(spans: readonly ({ from: number; to: number } | null)
 }
 
 /**
+ * 점 위 글의 세로 자리(SVG 글 기준선 y, 리뷰 R-143). `base` 는 글마다 제 자리(점 바로 위, 또는 위 줄이면 걸친 점 가운데 가장 높은 점 위)이고
+ * 글이 없으면 null. 위 줄(`tiers` 가 큰) 글은 가로로 겹치는 아래 줄 글보다 적어도 `up` 만큼 위에 둔다 — 글마다 제 자리의 기준 점이 달라
+ * 줄 차례만으로는 같은 높이에 겹칠 수 있다(첫 점 글을 안쪽으로 붙이면서 드러남).
+ */
+export function stackLabelYs(
+  base: readonly (number | null)[],
+  spans: readonly ({ from: number; to: number } | null)[],
+  tiers: readonly number[],
+  up: number,
+): (number | null)[] {
+  const out: (number | null)[] = base.map(() => null)
+  const order = base.flatMap((b, i) => (b !== null && spans[i] ? [i] : [])).sort((a, b) => tiers[a]! - tiers[b]! || b - a)
+  for (const i of order) {
+    const s = spans[i]!
+    let at = base[i]!
+    for (const k of order) {
+      const o = out[k]
+      const sk = spans[k]!
+      if (o === null || o === undefined || k === i || tiers[k]! >= tiers[i]!) continue
+      if (s.from < sk.to + LABEL_GAP && sk.from < s.to + LABEL_GAP) at = Math.min(at, o - up)
+    }
+    out[i] = at
+  }
+  return out
+}
+
+/**
  * 고른 기간 가운데 기록이 있는 달 수(03-flows 13 표 "기록이 고른 기간보다 짧으면 '기록 시작 후 n개월분'"). `firstRecord` 는 가장 이른
  * `plan_seat_month` 의 달(없으면 이번 달 — 지금 값만 있다). 기간보다 짧으면 그 달 수, 아니면 null.
  */
 export function recordedMonths(firstRecord: string | null, months: readonly string[]): number | null {
-  const thisMonth = months[months.length - 1]!
-  const start = firstRecord === null || firstRecord > thisMonth ? thisMonth : firstRecord
+  const start = recordStart(firstRecord, months)
   const n = months.filter((m) => m >= start).length
   return n < months.length ? n : null
+}
+
+/**
+ * 기록이 시작된 달 — `recordedMonths` 와 같은 기준(가장 이른 기록 달, 없거나 이번 달보다 뒤면 이번 달). 머리 "기록 시작 후 n개월분" 과
+ * 막대의 "기록 없음" 칸이 다른 달을 기록 시작으로 보지 않게 둘 다 이 값을 쓴다(03-decisions 13-233 ①, 리뷰 R-147).
+ */
+export function recordStart(firstRecord: string | null, months: readonly string[]): string {
+  const thisMonth = months[months.length - 1]!
+  return firstRecord === null || firstRecord > thisMonth ? thisMonth : firstRecord
+}
+
+/**
+ * 미사용 시트 월간 비용 막대의 한 달 칸(03-decisions 13-233 ①) — 기록 시작 전 달은 `none`("기록 없음", 막대 · 금액 없음), 기록이 있고
+ * 금액이 0 이면 `zero`("₩0"), 그 밖은 `amount`. 기록이 없는 것과 0 인 것을 같은 모양으로 그리지 않는다.
+ */
+export function idleMonthKind(period: string, start: string, krw: string): 'none' | 'zero' | 'amount' {
+  if (period < start) return 'none'
+  return BigInt(krw) === 0n ? 'zero' : 'amount'
+}
+
+// ── 소비자물가 수집(05-operations "소비자물가 수집", 03-decisions 13-189, 리뷰 R-101) ─────────
+
+/** ECOS `StatisticSearch` 응답의 한 줄 — 실제 응답으로 확인한 칸만(2026-12-08) */
+export type CpiIndexRow = { TIME?: string | null; DATA_VALUE?: string | null }
+
+/** 수집이 저장할 한 달 — 상승률(%, 소수 한 자리) */
+export type CpiRateRow = { period: string; rate: number }
+
+/**
+ * 지수 줄을 달마다의 **전년 동월 대비 상승률**로(05-operations — 이 표는 지수만 준다). 상승률 = (그달 지수 ÷ 12개월 앞 지수 − 1) × 100,
+ * 소수 한 자리 · 0 에서 먼 쪽 반올림. 12개월 앞 지수가 없거나, 지수가 숫자가 아니거나 0 이하면 그달은 뺀다. 달 순으로.
+ * 지수는 `"115.71"` 꼴 글자다 — 소수 둘째 자리까지 정수로 바꿔 부동소수 오차 없이 나눈다.
+ */
+export function cpiRates(rows: readonly CpiIndexRow[]): CpiRateRow[] {
+  const byMonth = new Map<string, bigint>()
+  for (const r of rows) {
+    const t = r.TIME?.trim() ?? ''
+    const v = r.DATA_VALUE?.trim() ?? ''
+    if (!/^\d{6}$/.test(t) || !/^\d+(\.\d{1,4})?$/.test(v)) continue
+    const [int, frac = ''] = v.split('.')
+    const scaled = BigInt(int! + frac.padEnd(4, '0'))
+    if (scaled <= 0n) continue
+    byMonth.set(`${t.slice(0, 4)}-${t.slice(4)}`, scaled)
+  }
+  const out: CpiRateRow[] = []
+  for (const period of [...byMonth.keys()].sort()) {
+    const ago = `${Number(period.slice(0, 4)) - 1}${period.slice(4)}`
+    const before = byMonth.get(ago)
+    if (before === undefined) continue
+    // (지금 − 앞) / 앞 × 1000 → 10분의 1 % 정수, 0 에서 먼 쪽 반올림
+    const twice = ((byMonth.get(period)! - before) * 2000n) / before
+    const tenths = (twice + (twice >= 0n ? 1n : -1n)) / 2n
+    out.push({ period, rate: Number(tenths) / 10 })
+  }
+  return out
 }

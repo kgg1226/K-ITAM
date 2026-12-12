@@ -37,7 +37,7 @@ const hitsOf = (g: SearchGroup[], kind: string) => g.find((x) => x.kind === kind
 async function world() {
   const p = await createPerson(admin, { email: 'gilsoon.search@example.com', name: '홍길순', orgId: null, jobRoleId: null })
   const { id } = await registerAsset(admin, {
-    name: '맥북 개발용', serial: 'C02SEARCH77', classId: null, attrs: {}, model: 'MacBook Pro 14',
+    name: '노바북 개발용', serial: 'C02SEARCH77', classId: null, attrs: {}, model: 'Novabook Pro 14',
     osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
   })
   const asset = await prisma.asset.update({ where: { id }, data: { holderId: p.id, opStatus: 'IN_USE' } })
@@ -54,7 +54,7 @@ describe('전체 검색 (step-U U-10)', () => {
     expect(byNo.map((h) => h.id)).toEqual([asset.id])
     expect(byNo[0]!.sub).not.toContain('홍길순')
     expect(byNo[0]!.href).toBe(`/assets/${asset.id}`)
-    expect(hitsOf(await searchOf(user, 'macbook pro'), 'asset').map((h) => h.id)).toEqual([asset.id])
+    expect(hitsOf(await searchOf(user, 'novabook pro'), 'asset').map((h) => h.id)).toEqual([asset.id])
   })
 
   it('공개 범위가 보이는 사람(관리 권한) — 일련번호 · 사용자 이름으로도 찾고 보조 줄에 사용자', async () => {
@@ -80,7 +80,7 @@ describe('전체 검색 (step-U U-10)', () => {
     await world()
     expect(await searchOf(admin, '맥')).toEqual([])
     expect(await searchOf(admin, ' · ')).toEqual([])
-    expect(hitsOf(await searchOf(admin, '맥북·개발용'), 'asset')).toHaveLength(1)
+    expect(hitsOf(await searchOf(admin, '노바북·개발용'), 'asset')).toHaveLength(1)
   })
 
   it('묶음 순서는 자산 · 사람 · 소프트웨어, 묶음마다 5건까지', async () => {

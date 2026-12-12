@@ -198,6 +198,16 @@ export type RenewalDto = {
   targets: TargetDto[]
 }
 
+/**
+ * 소프트웨어 상세 요약 줄의 "월간 비용" · "가장 이른 갱신" 두 칸(03-decisions 13-227 · 리뷰 R-128). 금액이 보이지 않으면 dto 자체가 없다(null).
+ * 계약 · 단가 플랜이 없으면 monthlyKrw 가 null(화면 "—").
+ */
+export type SoftwareSummaryCostDto = {
+  monthlyKrw: string | null
+  renewOn: string | null
+  renewDays: number | null
+}
+
 /** 대상 하나의 월 비용. 소프트웨어 현황의 열이 쓴다. */
 export type TargetCostDto = {
   targetId: string
@@ -241,9 +251,9 @@ export type MonthlyCostDto = {
 /** 원형 그래프 · 목록의 한 줄. `tone` 이 null 이면 회색(그 외 · 공통 계약 · 미사용 · 재고 · 퇴사자) */
 export type CostLineDto = {
   label: string
-  /** 이름 옆 보조 정보 — "좌석 42 / 45" · "11명 · 1인당 평균 ₩135,000" */
+  /** 이름 옆 보조 정보 — "사용량 기준" · 외화 금액 · "11명 · 1인당 평균 ₩135,000". 시트는 `seat` 이 따로 싣는다 */
   note: string | null
-  /** 보조 정보를 경고색으로(좌석 넘침) */
+  /** 보조 정보를 경고색으로 */
   warn: boolean
   amountKrw: string
   /** 합계에 대한 비율(%), 소수 첫째 자리 */
@@ -254,8 +264,12 @@ export type CostLineDto = {
   href: string | null
   /** 소프트웨어 줄이면 그 소프트웨어 — 이름이 소프트웨어 상세로 가는 링크(step-U U-12k). 묶음 · 팀 · 사람 줄은 없다 */
   softwareId?: string
-  /** 보조 정보가 좌석 수("좌석 n / m")로 시작하면 true — 화면이 그 글자를 계정 관리로 가는 링크로 그린다 */
-  seatNote?: boolean
+  /**
+   * 소프트웨어 줄의 시트(03-decisions 13-193 ①) — 상한 있는 플랜의 쓰는 시트 합 · 보유 합 · 넘긴 시트 합 · 남은 시트 합(플랜마다 센 합이라
+   * 한 플랜의 초과가 다른 플랜의 미사용을 지우지 않는다). 화면은 "사용 n시트" 와 막대, 넘을 때만 "n시트 초과" · 남을 때만 "미사용 n시트" 를 그리고
+   * 상한 숫자는 적지 않는다. "사용 n시트" 는 계정 관리로 가는 링크. `software.seats` 가 숨김이거나 상한 있는 플랜이 없으면(사용량 기준) 필드째 없다
+   */
+  seat?: { used: number; total: number; over: number; idle: number }
   /** 소프트웨어 카드 팀별 표의 "조직 없음" 줄 — 인원 · 1인당 칸(13-204). 다른 줄은 없다 */
   people?: number
   perHeadKrw?: string | null
@@ -444,8 +458,12 @@ export type LeaveAccountCostsDto = {
     /** 그 플랜의 1석 월 단가(원화, 정수 글) */
     monthlyKrw?: string
   }[]
-  /** 금액이 붙은 줄의 합 — "해제하지 않으면 매월 ₩n" */
-  totalKrw?: string
+  /**
+   * 금액이 붙은 줄의 합을 두 줄로(03-flows 3 "퇴사 정리 합계 나누기", 03-decisions 13-216, 리뷰 R-118) — 해제하면 줄어드는 비용 · 해제해도 나가는
+   * 비용(산 시트 안쪽). 0 인 줄은 칸이 없다. 둘의 합은 줄 금액의 합과 같다
+   */
+  reduceKrw?: string
+  keepKrw?: string
 }
 
 /**
@@ -499,6 +517,17 @@ export type FinanceOverviewDto = {
     /** 대분류별 잔존가 막대 — 금액 순 앞 셋 + "그 외" */
     bars?: { label: string; krw: string; rest: boolean }[]
     replacement?: { thisYearKrw: string; nextYearKrw: string }
+  } | null
+  /**
+   * 내년 소프트웨어 라이선스 예상 비용(리뷰 R-101, 03-decisions 13-189) — `cost.dashSoftware` 가 보일 때만. 금액은 `cost.amount` 가 보일 때만.
+   * `pct` 는 올해 대비(합계끼리), `top` 은 가장 많이 오르는 소프트웨어와 상승분. 올해 금액이 있는 소프트웨어가 없으면 `count` 0.
+   */
+  forecast: {
+    count: number
+    pct: number | null
+    thisYearKrw?: string
+    nextYearKrw?: string
+    top?: { name: string; upKrw: string } | null
   } | null
 }
 
@@ -586,7 +615,8 @@ export type IdleSeatsFinanceDto = {
   /** 이번 달 미사용 좌석 합 */
   idleSeats: number
   /** 달마다 미사용 좌석 비용 — 쌓인 막대의 두 칸(13-211): 플랜을 덮는 계약이 월 결제인 몫 · 연 결제 월분(합 = `krw`) */
-  trend: { period: string; krw: string; monthly: string; annual: string }[] | null
+  /** `recorded` 가 false 면 미사용 기록이 시작되기 전 달 — 막대 · 금액 없이 "기록 없음"(13-233 ①, 머리 "기록 시작 후 n개월분" 과 같은 기준) */
+  trend: { period: string; krw: string; monthly: string; annual: string; recorded: boolean }[] | null
   /**
    * 그래프 아래 — 이번 달 미사용 비용과 플랜별 줄(03-decisions 13-207). 금액이 보일 때만. 줄은 지금 미사용 좌석이 있는 플랜 전부(합치지 않음),
    * 이번 달 금액 큰 순. 금액은 아래 표 · 그래프와 같은 셈(미사용 좌석 × 이번 달 1석 단가, 환율이 없으면 null). `cleanup` 은 이어진 달 3개월 이상.
@@ -638,4 +668,52 @@ export type TeamCostFinanceDto = {
     /** 이번 달 1인당의 전월 대비 % — 금액과 같은 판정 */
     pct?: number | null
   }[]
+}
+
+/** 예상 인상률의 근거(03-flows 13, 03-decisions 13-189) — 관리자 값 · 이 소프트웨어 갱신 기록 · 회사 평균 · 소비자물가 · 없음 */
+export type RaiseSourceDto = 'ADMIN' | 'CHAIN' | 'COMPANY' | 'CPI' | 'NONE'
+
+/**
+ * 내년 소프트웨어 라이선스 예상 비용 상세(`/finance/forecast`, screens "재무 상세", 03-flows 13 표 "내년 예상 비용", 리뷰 R-101). `cost` 조회와
+ * `cost.dashSoftware` 가 있어야 한다. 금액은 `cost.amount` 가 보일 때만. 줄은 이번 달 월간 비용이 있는 소프트웨어 — 내년 예상이 큰 순.
+ */
+export type ForecastFinanceDto = {
+  /** 내년(기준 연도) */
+  year: number
+  /** 가장 최근 소비자물가 — 기준 달 "소비자물가 YYYY/MM". 받은 적이 없으면 null */
+  cpi: { period: string; rate: number } | null
+  rows: {
+    softwareId: string
+    name: string
+    /** 이번 달 몫이 있는 플랜 이름(" · " 로 잇는다). 없으면 null */
+    plan: string | null
+    /** 예상 인상률(%, 소수 한 자리) */
+    pct: number
+    source: RaiseSourceDto
+    /** 줄을 누르면 가는 곳 — 이 소프트웨어 가장 최근 계약의 연도별 비용. 계약이 없으면(단가 플랜만) null */
+    contractId: string | null
+    /** 올해 금액 = 이번 달 월간 비용 × 12 */
+    thisYearKrw?: string
+    nextYearKrw?: string
+  }[]
+  thisYearKrw?: string
+  nextYearKrw?: string
+  /** 합계끼리의 올해 대비 % — 금액과 같은 판정 */
+  pct?: number | null
+}
+
+/**
+ * 소프트웨어 상세 · 수정의 "내년 예상 인상률(%)" 칸(screens "다른 화면에 더하는 칸", 리뷰 R-101) — `cost.amount` 가 보일 때만.
+ * `admin` 은 관리자가 적은 값(없으면 null), `auto` 는 관리자 값을 비웠을 때 쓰는 값과 근거("자동 — 근거 이름 n%").
+ */
+export type SoftwareRaiseDto = {
+  admin: number | null
+  auto: { pct: number; source: RaiseSourceDto }
+  /** 이 사람이 지금 이 칸을 쓸 수 있는가 — 관리 책임자는 자동 값이 없을 때만(03-decisions 13-221 · 리뷰 R-122). 거짓이면 "자동 — 근거 이름 n%" 를 읽기만 */
+  editable: boolean
+  /**
+   * 소프트웨어 상세 요약 줄 "내년 예상 인상률" 칸에 "입력" 버튼을 두는가(03-decisions 13-225 · 리뷰 R-125) — 입력할 수 있는 관리 책임자
+   * (`raiseWriteOf` 가 `noAuto` 이고 자동 값이 없음)에게만. 비용 수정 권한자(`any`)는 거짓 — 지금처럼 "소프트웨어 수정" 칸에서 입력한다
+   */
+  summaryInput: boolean
 }

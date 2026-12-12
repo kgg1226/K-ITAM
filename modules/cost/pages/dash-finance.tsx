@@ -2,8 +2,8 @@ import Link from 'next/link'
 import type { PanelProps } from '@/core/slots'
 import { changeText, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
-import { financeHardwareHref, financeIdleSeatsHref, financeRenewalsHref } from '@/core/ui/links'
-import { percentOf } from '../rules'
+import { financeForecastHref, financeHardwareHref, financeIdleSeatsHref, financeRenewalsHref } from '@/core/ui/links'
+import { partPercents } from '../rules'
 import { getFinanceOverview } from '../service'
 import type { FinanceOverviewDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -24,14 +24,15 @@ function Pct({ p }: { p: number | null }) {
 /**
  * 대시보드 재무 개요(screens "대시보드" 재무 개요, 03-flows 13 "재무 개요와 상세", 03-decisions 13-185 · 13-182 · 13-187, 리뷰 R-98 · R-99,
  * 기준 시안 `docs/design/mockup/finance-1204/Finance-Overview`). slot 이 `cost` 조회 권한과 `cost.dashSoftware` · `cost.dashHardware` 가운데
- * 하나를 보고 부른다. 아직 셀 수 없는 줄(내년 예상 — R-101)은 그리지 않는다. 줄 이름이 상세로 가는 링크다(하드웨어 R-99, 갱신 예정 · 미사용 좌석 R-100).
+ * 하나를 보고 부른다. 줄 넷 — 갱신 예정 · 미사용 좌석 · 하드웨어 · 내년 예상(R-101). 줄 이름이 상세로 가는 링크다(하드웨어 R-99, 갱신 예정 · 미사용 좌석 R-100,
+ * 내년 예상 R-101).
  */
 export default async function DashFinance({ ctx, locale }: PanelProps) {
   const o = await getFinanceOverview(ctx)
-  if (!o.trend && !o.renewals && !o.idle && !o.hardware) return null
+  if (!o.trend && !o.renewals && !o.idle && !o.hardware && !o.forecast) return null
   return (
     <section className="fin" aria-labelledby="fin-title">
-      {/* 그린 줄 셋 모두 상세가 있다(R-99 · R-100) — 머리 오른쪽 안내(screens 재무 개요). 내년 예상(R-101)은 아직 그리지 않는다 */}
+      {/* 그린 줄 넷 모두 상세가 있다(R-99 · R-100 · R-101) — 머리 오른쪽 안내(screens 재무 개요) */}
       <div className="fin__top">
         <h2 id="fin-title" className="fin__title">{f.title}</h2>
         <p className="fin__hint">{f.clickHint}</p>
@@ -49,6 +50,7 @@ export default async function DashFinance({ ctx, locale }: PanelProps) {
           {o.renewals && <RenewLine r={o.renewals} href={financeRenewalsHref(locale)} />}
           {o.idle && <IdleLine x={o.idle} href={financeIdleSeatsHref(locale)} />}
           {o.hardware && <HardwareLine h={o.hardware} href={financeHardwareHref(locale)} />}
+          {o.forecast && <ForecastLine x={o.forecast} href={financeForecastHref(locale)} />}
         </tbody>
       </table>
     </section>
@@ -64,9 +66,9 @@ function Trend({ t }: { t: NonNullable<FinanceOverviewDto['trend']> }) {
   // 쌓인 막대(13-211) — 아래부터 소프트웨어 월 결제 · 연 결제 월분 · 하드웨어 감가상각. 공개 설정으로 숨긴 몫(null)은 칸이 없다
   const parts: StackPart[] = []
   const col = (pick: (p: TrendPoint) => string | null) => t.points.map((p) => pick(p) ?? '0')
-  if (first.monthly !== null) parts.push({ key: 'monthly', label: f.payMonthly, tone: 1, values: col((p) => p.monthly) })
-  if (first.annual !== null) parts.push({ key: 'annual', label: f.payAnnual, tone: 2, values: col((p) => p.annual) })
-  if (first.hardware !== null) parts.push({ key: 'hardware', label: f.partHardware, tone: 3, values: col((p) => p.hardware) })
+  if (first.monthly !== null) parts.push({ key: 'monthly', label: f.payMonthly, tone: 'paid', values: col((p) => p.monthly) })
+  if (first.annual !== null) parts.push({ key: 'annual', label: f.payAnnual, tone: 'accrued', values: col((p) => p.annual) })
+  if (first.hardware !== null) parts.push({ key: 'hardware', label: f.partHardware, tone: 'g', values: col((p) => p.hardware) })
   return (
     <div className="fin__trend">
       <div className="fin__head">
@@ -96,9 +98,10 @@ function Parts({ period, parts }: { period: string; parts: NonNullable<FinanceOv
   const hw = BigInt(parts.hardware)
   const total = sw + hw
   if (total === 0n) return null
+  const pct = partPercents(parts.software, parts.hardware)
   const items = [
-    { key: 'sw', label: f.partSoftware, krw: parts.software, pct: percentOf(sw, total), cls: 'fin__seg--sw' },
-    { key: 'hw', label: f.partHardware, krw: parts.hardware, pct: percentOf(hw, total), cls: 'fin__seg--hw' },
+    { key: 'sw', label: f.partSoftware, krw: parts.software, pct: pct.software, cls: 'fin__seg--sw' },
+    { key: 'hw', label: f.partHardware, krw: parts.hardware, pct: pct.hardware, cls: 'fin__seg--hw' },
   ]
   return (
     <div className="fin__parts">
@@ -263,6 +266,41 @@ function HardwareLine({ h, href }: { h: NonNullable<FinanceOverviewDto['hardware
         )}
         {h.replacement && <span className="fin__foot">{f.hwReplacement(won(h.replacement.thisYearKrw), won(h.replacement.nextYearKrw))}</span>}
         {h.excluded > 0 && <span className="fin__foot">{f.excluded(h.excluded)}</span>}
+      </td>
+    </tr>
+  )
+}
+
+/**
+ * 내년 소프트웨어 라이선스 예상 비용(screens 재무 개요 ④, 03-flows 13 표 "내년 예상 비용", 03-decisions 13-189, 리뷰 R-101) — 보조 "올해 대비 +n% · 예상",
+ * 금액 칸은 내년 예상 합계, 올해 · 내년 예상 막대 둘(이름 · 금액을 글로), "가장 많이 오르는 항목 · 이름 +₩n". 금액은 `cost.amount` 가 보일 때만.
+ */
+function ForecastLine({ x, href }: { x: NonNullable<FinanceOverviewDto['forecast']>; href: string }) {
+  const now = x.thisYearKrw ? BigInt(x.thisYearKrw) : 0n
+  const next = x.nextYearKrw ? BigInt(x.nextYearKrw) : 0n
+  const max = now > next ? now : next
+  const pct = x.pct === null ? f.none : `${x.pct > 0 ? '+' : ''}${x.pct}%`
+  return (
+    <tr>
+      <Item title={f.forecastTitle} sub={f.forecastSub(pct)} href={href} />
+      <td className="num" data-label={f.cols.amount}>{x.nextYearKrw !== undefined ? <b className="fin__amount">{won(x.nextYearKrw)}</b> : f.none}</td>
+      <td data-label={f.cols.parts}>
+        {x.count === 0 && <span className="fin__empty">{f.forecastNone}</span>}
+        {x.count > 0 && x.thisYearKrw !== undefined && x.nextYearKrw !== undefined && max > 0n && (
+          <>
+            <dl className="fin__compare">
+              <div>
+                <dt>{f.forecastThis}</dt>
+                <dd><span className="fin__compare-track" aria-hidden="true"><span className="fin__compare-fill fin__compare-fill--base" style={{ inlineSize: `${Number((now * 1000n) / max) / 10}%` }} /></span>{won(x.thisYearKrw)}</dd>
+              </div>
+              <div>
+                <dt>{f.forecastNext}</dt>
+                <dd><span className="fin__compare-track" aria-hidden="true"><span className="fin__compare-fill fin__compare-fill--up" style={{ inlineSize: `${Number((next * 1000n) / max) / 10}%` }} /></span>{won(x.nextYearKrw)}</dd>
+              </div>
+            </dl>
+            {x.top && <span className="fin__foot">{f.forecastTop(x.top.name, won(x.top.upKrw))}</span>}
+          </>
+        )}
       </td>
     </tr>
   )
