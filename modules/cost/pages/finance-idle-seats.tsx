@@ -13,6 +13,7 @@ import { getIdleSeatsFinance } from '../service'
 import type { IdleSeatsFinanceDto } from '../dto'
 import { ko } from '../locales/ko'
 import { FinStack } from './fin-stack'
+import { IdleFigures, IdlePlanCards } from './idle-info'
 
 const h = ko.hw
 const x = ko.finx
@@ -34,8 +35,8 @@ export default async function FinanceIdleSeatsPage(props: {
   const { locale } = await props.params
   const q = await props.searchParams
   const d = await orNotFound(getIdleSeatsFinance(ctx, { months: pickOne(q.months, MONTHS) }))
-  // 상단 요약은 누계 금액만(13-208) — 금액이 숨김이면 설명만
-  const desc = d.totalKrw === undefined ? t.desc : `${t.desc} ${t.head(d.months, won(d.totalKrw))}`
+  // 상단 요약은 누계 금액만(13-208) — 인포그래픽형(R-157)에서는 위 "미사용 비용 누계" 카드가 그 요약이다. 카드가 없을 때(단가 플랜 없음)만 설명 뒤에 둔다
+  const desc = d.totalKrw === undefined || d.plans.length > 0 ? t.desc : `${t.desc} ${t.head(d.months, won(d.totalKrw))}`
 
   return (
     <section className="fin-page">
@@ -57,42 +58,13 @@ export default async function FinanceIdleSeatsPage(props: {
 
       {d.plans.length === 0 ? <p className="fin-page__empty">{t.empty}</p> : (
         <>
-          <Bars d={d} />
+          <IdleFigures d={d} />
+          <IdlePlanCards d={d} locale={locale} />
           {d.trend && <Trend trend={d.trend} now={d.now} />}
           <Table d={d} locale={locale} />
         </>
       )}
       <p className="fin-page__note">{t.recordNote} {t.foot}</p>
-    </section>
-  )
-}
-
-function Bars({ d }: { d: IdleSeatsFinanceDto }) {
-  // 막대 길이는 플랜마다 max(상한, 사용) 가운데 가장 큰 것에 맞춘다 — 사용 · 미사용 칸이 같은 자로 잰 길이
-  const max = d.plans.reduce((m, p) => Math.max(m, p.used + p.idle), 0)
-  return (
-    <section className="fin-page__card" aria-labelledby="fin-idle-bars">
-      <div className="fin-page__head">
-        <h2 id="fin-idle-bars">{t.barsTitle}</h2>
-      </div>
-      <ul className="fin-page__bars">
-        {d.plans.map((p) => {
-          const whole = max > 0 ? ((p.used + p.idle) / max) * 100 : 0
-          return (
-            <li key={p.planId}>
-              <span className="fin-page__label">{p.label}<small>{t.barSub(p.teams, p.cap, p.streak)}</small></span>
-              <span className="fin-page__track">
-                <span className="fin-page__stack" style={{ inlineSize: `${whole}%` }}>
-                  {p.used > 0 && <span className="fin-page__seg fin-page__seg--used" style={{ flexGrow: p.used }}>{t.used(p.used)}</span>}
-                  {p.idle > 0 && <span className="fin-page__seg fin-page__seg--idle" style={{ flexGrow: p.idle }}>{t.idle(p.idle)}</span>}
-                </span>
-              </span>
-              <span className="fin-page__value">{p.krw === undefined ? t.idle(p.idle) : won(p.krw)}</span>
-            </li>
-          )
-        })}
-      </ul>
-      {d.totalKrw !== undefined && <p className="fin__note">{t.barNote}</p>}
     </section>
   )
 }
