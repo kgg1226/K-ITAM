@@ -1672,3 +1672,36 @@ export function topShares<T extends { krw: bigint }>(rows: readonly T[], n = 6):
   const rest = sorted.slice(n)
   return { top: sorted.slice(0, n), rest: { count: rest.length, krw: rest.reduce((s, r) => s + r.krw, 0n) } }
 }
+
+/**
+ * 계약 기간 진행률(리뷰 R-155, 시안 `SoftwareDetailInfo` "가장 이른 갱신") — 시작일부터 끝(갱신일)까지 오늘이 몇 % 지났는지. 0 ~ 100 으로 자르고
+ * 시작일이 끝보다 늦거나 같으면 null(그릴 막대가 없다). 날짜는 `yyyy-mm-dd`.
+ */
+export function termProgress(start: string, end: string, today: string): number | null {
+  const total = daysBetween(start, end)
+  if (total <= 0) return null
+  return Math.max(0, Math.min(100, Math.round((daysBetween(start, today) / total) * 100)))
+}
+
+/**
+ * 직무별 계정 수(리뷰 R-155, 시안 `SoftwareDetailInfo` "계정 n개 · 직무별") — 고를 수 있는 계정(`accountPool`)을 그 사용자가 재직자인 직무로 센다.
+ * 직무로 고를 수 없는 계정(직무 없음 · 재직 중이 아님)은 `outside` 로 따로 센다 — 계정 표의 "직무로 고를 수 없는 계정 n건" 과 같은 셈이다.
+ * 0 인 직무는 빼고 수가 많은 순(같으면 이름 순)이다.
+ */
+export function jobShares(
+  pool: readonly { personId: string }[], roles: readonly { name: string; activePersonIds: readonly string[] }[],
+): { roles: { name: string; n: number }[]; outside: number } {
+  const roleOf = new Map<string, string>()
+  for (const r of roles) for (const p of r.activePersonIds) if (!roleOf.has(p)) roleOf.set(p, r.name)
+  const n = new Map<string, number>()
+  let outside = 0
+  for (const a of pool) {
+    const name = roleOf.get(a.personId)
+    if (name === undefined) outside += 1
+    else n.set(name, (n.get(name) ?? 0) + 1)
+  }
+  return {
+    roles: [...n].map(([name, k]) => ({ name, n: k })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'ko')),
+    outside,
+  }
+}

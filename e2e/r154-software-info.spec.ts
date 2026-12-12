@@ -56,7 +56,7 @@ async function seed(page: Page, tag: string) {
 
 async function plainUser(browser: Browser, page: Page, tag: string) {
   const email = `e2e-r154-user-${tag}@example.com`
-  const { id } = await post<{ id: string }>(page, '/api/directory/people', { email, name: `E2E 소프트웨어 보기 ${tag}`, orgId: null, jobRoleId: null })
+  const { id } = await post<{ id: string }>(page, '/api/directory/people', { email, name: `E2E 목록 열람 ${tag}`, orgId: null, jobRoleId: null })
   const { tempPassword } = await post<{ tempPassword: string | null }>(page, '/api/admin/accounts', { personId: id })
   expect(tempPassword).toBeTruthy()
   const ip = `192.0.2.${150 + randomInt(50)}`

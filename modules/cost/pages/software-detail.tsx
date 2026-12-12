@@ -19,7 +19,7 @@ import {
 } from '@/modules/account/reads'
 import { AccountRows, AssignBlock, ManagerHead, ManagerTransferBox, PlanForm, RequestBox, SoftwareEdit } from '@/modules/account/ui'
 import { getSoftwarePlanCosts, findSoftwareRaiseSummary, findSoftwareSummaryCost, getTargetCosts, listContracts, listPlanRenewals } from '../service'
-import { monthOf, softwareMark } from '../rules'
+import { jobShares, monthOf, softwareMark, termProgress, topShares } from '../rules'
 import { ko } from '../locales/ko'
 import { amount, won } from '@/core/domain/money-view'
 import { fields } from '../visibility'
@@ -28,6 +28,7 @@ import { accountListHref, contractHref, contractNewHref, personHref, softwareHre
 import { PlanSummary, planMoreId } from './plan-summary'
 import { SidePanel } from './side-panel'
 import { RaiseSummary } from './raise-summary'
+import { SeatGrid, ShareBar } from './software-info'
 
 /** 탭 셋(03-decisions 13-54) — 개요 탭은 계정 탭에 합쳤다. 처음 열면 계정 탭이고, 예전 주소 `?tab=overview` 도 계정 탭으로 연다 */
 type TabKey = 'accounts' | 'contracts' | 'history'
@@ -109,6 +110,40 @@ export default async function SoftwareDetailPage(props: {
   const raise = await findSoftwareRaiseSummary(ctx, id)
   // 요약 줄 "월간 비용" · "가장 이른 갱신" — 인상률과 같은 판정 하나(13-227, 리뷰 R-128). 금액이 보이지 않으면 null 이라 두 칸이 빠진다
   const summaryCost = await findSoftwareSummaryCost(ctx, id)
+  // 월간 비용 막대(리뷰 R-155) — 플랜 단가로 센 플랜별 금액, 나머지(계약으로 센 몫)는 회색 "계약". 둘 이상으로 나뉠 때만 그린다 —
+  // 한 덩어리 막대는 큰 숫자와 같은 말이다(기본 플랜 하나 · 계약만 있는 소프트웨어는 숫자만)
+  const monthParts = (() => {
+    if (!summaryCost?.monthlyKrw || !planCost) return null
+    const total = BigInt(summaryCost.monthlyKrw)
+    const byPlan = topShares(software.plans.map((p) => ({ name: p.name ?? '—', krw: BigInt(planCost.plans[p.id]?.krw ?? '0') })))
+    const planSum = byPlan.top.reduce((s, x) => s + x.krw, 0n) + byPlan.rest.krw
+    const parts: { name: string; v: bigint; gray?: boolean }[] = [
+      ...byPlan.top.map((x) => ({ name: x.name, v: x.krw })),
+      ...(byPlan.rest.count > 0 ? [{ name: ko.infoRest(byPlan.rest.count), v: byPlan.rest.krw, gray: true }] : []),
+      ...(total > planSum ? [{ name: ko.sdByContract, v: total - planSum, gray: true }] : []),
+    ]
+    return byPlan.top.length > 0 && parts.length >= 2 ? parts : null
+  })()
+  // 직무별 계정 막대(리뷰 R-155) — 계정을 관리할 수 있는 사람의 화면에만 오는 직무 목록 · 고를 계정(pool)으로 센다. 직무로 센 계정이 없으면 그리지 않는다
+  const jobs = (() => {
+    if (!canWrite || !choices) return null
+    const j = jobShares(accountPage.pool, choices.jobRoles)
+    if (j.roles.length === 0) return null
+    const top = j.roles.slice(0, 6)
+    const rest = j.roles.slice(6)
+    const parts: { name: string; v: number; gray?: boolean }[] = [
+      ...top.map((r) => ({ name: r.name, v: r.n })),
+      ...(rest.length > 0 ? [{ name: ko.infoRest(rest.length), v: rest.reduce((s, r) => s + r.n, 0), gray: true }] : []),
+      ...(j.outside > 0 ? [{ name: ko.sdNoJob, v: j.outside, gray: true }] : []),
+    ]
+    return { parts, outside: j.outside, total: accountPage.pool.length }
+  })()
+  // 가장 이른 갱신의 계약 기간 진행 막대 — 그 갱신일을 가진 계약(해지되지 않은 것)의 시작일부터. 계약 목록이 보일 때만
+  const renewContract = summaryCost?.renewOn
+    ? contracts.find((c) => !c.terminatedAt && (c.renewDate ?? c.endDate) === summaryCost.renewOn)
+    : undefined
+  const termPct = renewContract && summaryCost?.renewOn ? termProgress(renewContract.startDate, summaryCost.renewOn, kstToday()) : null
+  const term = renewContract && termPct !== null ? { start: renewContract.startDate, pct: termPct } : null
   const raiseAutoText = raise ? ko.raiseAuto(ko.finx.forecast.source[raise.auto.source]!, `${raise.auto.pct}%`) : ''
   const raiseText = !raise ? '' : raise.admin !== null ? `${raise.admin}%` : raise.auto.source !== 'NONE' ? raiseAutoText : '—'
   const more = [
@@ -198,54 +233,69 @@ export default async function SoftwareDetailPage(props: {
       {/* 받는 사람에게만 — 대기 칸이 자기 사람일 때(03-decisions 8-3) */}
       <ManagerTransferBox software={software} />
 
-      {/* 요약 줄 — 이용자 / 좌석 · 월 환산 · 가장 이른 갱신 · 계약 n(시안 v1.6, step-U U-12j). 보는 판정은 아래 칸들과 같다:
-          좌석은 `software.seats`, 계약은 `cost` 조회 — 숨긴 칸은 줄째 빠진다.
-          월 환산 · 갱신 · 끝의 내년 예상 인상률(13-225)은 같은 판정 하나 — 금액이 보이는 사람(관리 책임자는 맡은 소프트웨어의 공개 범위, 13-227) */}
+      {/* 요약 카드 — 이용자 / 시트 · 월간 비용 · 가장 이른 갱신 · 계약 n · 내년 예상 인상률(인포그래픽형, 리뷰 R-155 · 13-234, 시안 SoftwareDetailInfo).
+          값과 보는 판정은 예전 요약 줄 그대로다(13-193 ⑥ "상세 머리는 지금 그대로"): 좌석은 `software.seats`, 계약은 `cost` 조회 — 숨긴 칸은 카드째 빠진다.
+          월간 비용 · 갱신 · 인상률(13-225)은 같은 판정 하나 — 금액이 보이는 사람(관리 책임자는 맡은 소프트웨어의 공개 범위, 13-227).
+          그래프는 같은 값을 글자로도 준다(`aria-label`) — 범례 · 진행 막대의 글은 따로 읽힌다 */}
       {(seats.kind === 'limited' || seats.kind === 'unlimited' || summaryCost || showContracts || raise) && (
-        <dl className="card software-detail__summary">
+        <dl className="software-detail__summary">
           {(seats.kind === 'limited' || seats.kind === 'unlimited') && (
             <div>
               <dt>{ko.colUsersSeats}</dt>
-              <dd className="num">
-                {/* 이용 좌석 → 이 소프트웨어로 거른 계정 관리(step-U 연결 이동 표) */}
-                <Link href={accountListHref(locale, { softwareId: software.id, view: 'all' })}>
+              <dd className="num sd-kpi__big">
+                {/* 이용 좌석 → 이 소프트웨어로 거른 계정 관리(step-U 연결 이동 표). 넘겼으면 붉은 글자(README 공통 판단 6) */}
+                <Link className={seats.kind === 'limited' && seats.over > 0 ? 'is-bad' : undefined} href={accountListHref(locale, { softwareId: software.id, view: 'all' })}>
                   {seats.kind === 'limited' ? `${seats.used} / ${seats.total}` : `${seats.members} / ${ko.seatUnlimited}`}
                 </Link>
               </dd>
+              {seats.kind === 'limited' ? (
+                <>
+                  <dd className="sd-kpi__chart"><SeatGrid used={seats.used} total={seats.total} over={seats.over} /></dd>
+                  {/* "적게 적는다"(13-193 ⑦) — 넘겼거나 남을 때만 */}
+                  {seats.over > 0 ? <dd className="sd-kpi__sub is-bad">{ko.cardOver(seats.over)}</dd>
+                    : seats.free > 0 ? <dd className="sd-kpi__sub">{ko.cardIdle(seats.free)}</dd> : null}
+                </>
+              ) : <dd className="sd-kpi__sub">{ko.cardNoCap}</dd>}
             </div>
           )}
           {summaryCost && (
             <div>
               <dt>{ko.colMonthly}</dt>
-              <dd className="num">{summaryCost.monthlyKrw !== null ? won(summaryCost.monthlyKrw) : '—'}</dd>
+              <dd className="num sd-kpi__big">{summaryCost.monthlyKrw !== null ? won(summaryCost.monthlyKrw) : '—'}</dd>
+              {monthParts && <dd className="sd-kpi__chart"><ShareBar parts={monthParts} label={ko.infoMonthBar} unit={(v) => won(BigInt(v))} /></dd>}
+              {summaryCost.monthlyKrw !== null && BigInt(summaryCost.monthlyKrw) === 0n && <dd className="sd-kpi__sub">{ko.infoMonthEmpty}</dd>}
+              {!onlyDefault && software.plans.length > 1 && <dd className="sd-kpi__sub">{ko.sdPlanCount(software.plans.length)}</dd>}
             </div>
           )}
           {summaryCost && (
             <div>
               <dt>{ko.earliestRenew}</dt>
-              <dd className="nowrap">
-                {summaryCost.renewOn ? (
-                  <>
-                    <span className="num">{showDate(summaryCost.renewOn)}</span>
-                    {summaryCost.renewDays !== null && (
-                      <span className={`dday ${dayClass(summaryCost.renewDays)}`}>
-                        {daysLeftText(ko.dayEvent.renew, summaryCost.renewDays)}
-                      </span>
-                    )}
-                  </>
-                ) : '—'}
-              </dd>
+              <dd className="num sd-kpi__big">{summaryCost.renewOn ? showDate(summaryCost.renewOn) : '—'}</dd>
+              {term && (
+                <>
+                  <dd className="sd-kpi__chart">
+                    <span className="sd-term" role="img" aria-label={ko.sdTermBar(showDate(term.start), showDate(summaryCost.renewOn!), term.pct)}>
+                      <span style={{ width: `${term.pct}%` }} />
+                    </span>
+                  </dd>
+                  <dd className="sd-kpi__sub" aria-hidden="true">{ko.sdTerm(showDate(term.start), term.pct)}</dd>
+                </>
+              )}
+              {summaryCost.renewOn && summaryCost.renewDays !== null && (
+                <dd className="sd-kpi__sub">
+                  <span className={`dday ${dayClass(summaryCost.renewDays)}`}>{daysLeftText(ko.dayEvent.renew, summaryCost.renewDays)}</span>
+                </dd>
+              )}
             </div>
           )}
           {showContracts && (
             <div>
               <dt>{ko.contractTitle}</dt>
-              <dd>
+              <dd className="sd-kpi__big">
                 <span className="num">{contracts.length}</span>
-                <small className="software-detail__summary-sub">
-                  {ko.contractSplit(contracts.length - planContracts, planContracts)}
-                </small>
+                <span className="sw-figures__unit"> {ko.infoRenewUnit}</span>
               </dd>
+              <dd className="sd-kpi__sub">{ko.contractSplit(contracts.length - planContracts, planContracts).trim()}</dd>
             </div>
           )}
           {raise && (
@@ -306,6 +356,18 @@ export default async function SoftwareDetailPage(props: {
               costs={planCost ? planCost.plans : null}
               unpricedCovered={planCost?.unpricedCovered ?? []}
             />}
+
+            {/* 직무별 계정 수(인포그래픽형, 리뷰 R-155 · 시안 "계정 n개 · 직무별") — 계정을 관리할 수 있는 사람에게만(직무 목록 · 고를 계정이 그때만 온다).
+                아래 표와 같은 칩 · 검색으로 거른 계정을 센다. 직무로 고를 수 없는 계정은 회색 "직무 없음"으로 끝에(README 화면별 판단) */}
+            {jobs && (
+              <section className="sd-jobs" aria-labelledby="sd-jobs-title">
+                <div className="sd-jobs__head">
+                  <h3 id="sd-jobs-title" className="sd-jobs__title">{ko.sdJobTitle(jobs.total)}</h3>
+                  {jobs.outside > 0 && <p className="sd-jobs__note">{ko.sdJobOutside(jobs.outside)}</p>}
+                </div>
+                <ShareBar parts={jobs.parts} label={ko.sdJobBar} />
+              </section>
+            )}
 
             {/* USER 에게는 자기 계정만 온다. 숫자에 이름을 붙이지 않으면 목록의 전사 숫자와 달라 보여 틀린 것처럼 읽힌다 — 07-permissions */}
             {!canReadAll && software.accountCount !== undefined && (

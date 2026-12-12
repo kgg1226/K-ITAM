@@ -3485,13 +3485,29 @@ a.op-toggle__btn:hover { background: var(--hover); }
   display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-right: 12px;
   border-radius: 10px; background: var(--a700); color: var(--on-a); font-size: 14px; font-weight: 700; vertical-align: middle;
 }
+/* 요약 카드 다섯(인포그래픽형, 리뷰 R-155 · 시안 SoftwareDetailInfo) — 카드마다 이름 · 큰 숫자 · 그래프 · 보조 줄 */
 .software-detail__summary {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 12px 24px; margin: 0 0 16px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 12px; margin: 0 0 16px;
 }
-.software-detail__summary dt { font-size: 12px; color: var(--tx2); margin: 0 0 6px; }
-.software-detail__summary dd { margin: 0; font-size: 16px; font-weight: 600; text-align: left; }
+.software-detail__summary > div {
+  display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 18px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);
+}
+.software-detail__summary dt { font-size: 13px; font-weight: 600; color: var(--tx2); margin: 0; }
+.software-detail__summary dd { margin: 0; font-size: 16px; font-weight: 600; text-align: left; min-width: 0; }
 .software-detail__summary dd.num, .software-detail__summary dd .num { text-align: left; }
-.software-detail__summary .dday { margin-left: 6px; font-size: 12px; font-weight: 400; }
+.software-detail__summary dd.sd-kpi__big { font-size: 28px; font-weight: 700; line-height: 1.2; }
+/* 카드가 좁으면(날짜 "yyyy/mm/dd" 가 넘칠 폭) 큰 숫자를 한 단계 줄인다 — 글자 크기 여섯 단계 안에서(13-218) */
+.software-detail__summary > div { container-type: inline-size; }
+@container (width < 12rem) { .software-detail__summary dd.sd-kpi__big { font-size: 22px; } }
+.software-detail__summary .sd-kpi__big a { color: var(--tx); text-decoration: none; }
+.software-detail__summary .sd-kpi__big a:hover { text-decoration: underline; }
+.software-detail__summary .sd-kpi__big a.is-bad { color: var(--red); }
+.software-detail__summary dd.sd-kpi__sub { font-size: 12px; font-weight: 400; color: var(--tx3); overflow-wrap: anywhere; }
+.software-detail__summary dd.sd-kpi__sub.is-bad { color: var(--red); }
+.software-detail__summary dd.sd-kpi__chart { font-size: 13px; font-weight: 400; display: flex; flex-direction: column; gap: 8px; }
+.software-detail__summary .dday { font-size: 12px; font-weight: 400; }
+.sd-term { display: block; height: 8px; border-radius: 4px; overflow: hidden; background: var(--a50); box-shadow: inset 0 0 0 1px var(--bd2); }
+.sd-term span { display: block; height: 100%; border-radius: 4px; background: var(--a400); }
 .software-detail__summary-sub { font-size: 13px; font-weight: 400; color: var(--tx2); }
 /* 내년 예상 인상률 칸(03-decisions 13-225 · 리뷰 R-125) — 값 옆 "입력" 버튼, 누르면 그 자리에 한 칸 · 저장 · 취소. 칸은 값 글자 크기를 따르지 않는다 */
 .raise-summary__open { margin-left: 8px; vertical-align: middle; font-weight: 400; }
@@ -3870,3 +3886,34 @@ a.op-toggle__btn:hover { background: var(--hover); }
   .sw-figures { gap: 12px; }
   .sw-card { padding: 16px; }
 }
+
+/* 플랜 요약 — 줄마다 카드(인포그래픽형, 리뷰 R-155 · 시안 SoftwareDetailInfo "플랜 요약"). 표의 짜임은 그대로, 넓으면 두 칸 격자 · 좁으면 한 칸.
+   머리 줄은 화면에서만 감추고(읽기 도구는 그대로 읽는다) 칸 이름은 data-label 로 붙인다 */
+.plan-summary.plan-summary--cards { padding: 20px 24px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg); margin: 0 0 16px; }
+.plan-summary.plan-summary--cards table, .plan-summary.plan-summary--cards caption, .plan-summary.plan-summary--cards tbody,
+.plan-summary.plan-summary--cards tr, .plan-summary.plan-summary--cards tbody th, .plan-summary.plan-summary--cards tbody td { display: block; }
+.plan-summary.plan-summary--cards caption { padding: 0 0 12px; font-size: 12px; color: var(--tx3); }
+.plan-summary.plan-summary--cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.plan-summary.plan-summary--cards tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 12px; }
+.plan-summary.plan-summary--cards tbody tr {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: 8px 12px; margin: 0;
+  padding: 14px 16px; border: 1px solid var(--bd); border-radius: 10px;
+}
+.plan-summary.plan-summary--cards tbody tr.is-on { border-color: var(--a400); background: var(--a50); }
+.plan-summary.plan-summary--cards tbody tr.is-on > * { background: none; }
+.plan-summary.plan-summary--cards tbody th { grid-column: 1; grid-row: 1; min-width: 0; padding: 0; border: 0; font-size: 16px; overflow-wrap: anywhere; }
+.plan-summary.plan-summary--cards tbody th a { color: var(--a700); }
+.plan-summary.plan-summary--cards .plan-summary__more { grid-column: 2; grid-row: 1; width: auto; padding: 0; border: 0; }
+.plan-summary.plan-summary--cards .plan-summary__more:empty { display: none; }
+.plan-summary.plan-summary--cards tbody td { grid-column: 1 / -1; min-width: 0; padding: 0; border: 0; text-align: left; }
+.plan-summary.plan-summary--cards tbody td.num { text-align: left; }
+.plan-summary.plan-summary--cards tbody td[data-label]::before { content: attr(data-label) " "; margin-right: 4px; font-size: 12px; font-weight: 400; color: var(--tx3); }
+.plan-summary.plan-summary--cards .sw-grid { margin: 0 0 6px; }
+.plan-summary.plan-summary--cards .info-card__note { margin: 0 0 6px; }
+.plan-summary.plan-summary--cards .seat-use__bar { display: none; }
+.plan-summary.plan-summary--cards .plan-summary__seat { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: auto; }
+/* 직무별 계정 막대(리뷰 R-155 · 시안 "계정 n개 · 직무별") — 계정 표 위 */
+.sd-jobs { display: grid; gap: 10px; margin: 0 0 16px; }
+.sd-jobs__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.sd-jobs__title { margin: 0; font-size: 16px; font-weight: 650; }
+.sd-jobs__note { margin: 0; font-size: 12px; color: var(--tx3); }
