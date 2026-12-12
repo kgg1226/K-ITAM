@@ -129,7 +129,7 @@ test('소프트웨어 목록의 우측 할당 영역 · 계정 관리의 "계정
   await account(page, sw.id, one.id, a.id, `over-b-${tag}-1`)
 
   // ── 소프트웨어 목록 — 행의 "할당" 으로 여는 우측 영역(S-7). 꽉 찬 소프트웨어 줄에 "좌석 한도 도달" 꼬리표가 없다 ──
-  await page.goto(`/ko/software?q=${encodeURIComponent(swName)}`)
+  await page.goto(`/ko/software?view=table&q=${encodeURIComponent(swName)}`)
   const row = page.locator('.software__table tbody tr').filter({ hasText: swName })
   await expect(row.locator('.seat .tag')).toHaveCount(0)
   await row.getByRole('link', { name: '할당' }).click()

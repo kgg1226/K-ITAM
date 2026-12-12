@@ -27,7 +27,8 @@ const sentence = (page: Page) => page.locator('.filter-sentence')
  * 지나가 필터 버튼의 경합 — 앞 상태가 섞인 주소 — 를 못 잡았다.
  */
 const expectQuery = (page: Page, pairs: [string, string][]) =>
-  expect.poll(() => [...new URL(page.url()).searchParams]).toEqual(pairs)
+  // 소프트웨어 현황의 목록 보기(`view=table`)는 필터가 아니라 빼고 본다 — 계정 관리의 `view` 는 필터다(소프트웨어 현황 카드 · 목록, 리뷰 R-154)
+  expect.poll(() => [...new URL(page.url()).searchParams].filter(([k, v]) => !(k === 'view' && v === 'table'))).toEqual(pairs)
 
 async function person(page: Page, tag: string, n: number) {
   const res = await page.request.post('/api/directory/people', {
@@ -119,14 +120,14 @@ test('소프트웨어 — 시트 초과 OR 빈 시트 많음, AND 면 둘 다인
   await make('다', [{ seats: 1, used: 1 }])
   const cards = page.locator('.software__table tbody tr')
 
-  await page.goto(`/ko/software?q=${encodeURIComponent(`E2E 여럿 SW ${tag}`)}`)
+  await page.goto(`/ko/software?view=table&q=${encodeURIComponent(`E2E 여럿 SW ${tag}`)}`)
   await expect(cards).toHaveCount(3)
   // "좌석 한도 도달" 은 버튼도 꼬리표도 없다(13-65, 리뷰 R-48) — 꽉 찬 "다" 는 꼬리표 없이 1 / 1 만 보인다
   await expect(page.getByText('시트 한도 도달')).toHaveCount(0)
   await expect(cards.filter({ hasText: `E2E 여럿 SW ${tag} 다` }).locator('.seat .tag')).toHaveCount(0)
   await expect(cards.filter({ hasText: `E2E 여럿 SW ${tag} 나` }).locator('.seat .tag')).toHaveText('시트 초과')
   // 예전 주소의 값(state=full)은 무시하고 연다
-  await page.goto(`/ko/software?state=full&q=${encodeURIComponent(`E2E 여럿 SW ${tag}`)}`)
+  await page.goto(`/ko/software?view=table&state=full&q=${encodeURIComponent(`E2E 여럿 SW ${tag}`)}`)
   await expect(cards).toHaveCount(3)
   const SQ: [string, string] = ['q', `E2E 여럿 SW ${tag}`]
   await button(page, '소프트웨어', /^시트 초과/).click()

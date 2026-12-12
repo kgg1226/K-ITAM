@@ -52,7 +52,7 @@ test('소프트웨어 목록 — 표의 이용자/시트는 상한 있는 플랜
   const na = await software(page, `E2E 목록 SW ${tag} 나`)
   await account(page, na, await plan(page, na, '팀', 5), a.id, `u12d-${tag}-na`)
 
-  await page.goto(`/ko/software?q=${encodeURIComponent(`E2E 목록 SW ${tag}`)}`)
+  await page.goto(`/ko/software?view=table&q=${encodeURIComponent(`E2E 목록 SW ${tag}`)}`)
   const rows = page.locator('.software__table tbody tr')
   await expect(rows).toHaveCount(2)
   const rowGa = rows.filter({ hasText: `${tag} 가` })
@@ -62,22 +62,21 @@ test('소프트웨어 목록 — 표의 이용자/시트는 상한 있는 플랜
   await expect(rowGa).toContainText('기본 외 1')
   await expect(rows.filter({ hasText: `${tag} 나` }).locator('.seat__count')).toContainText('1 / 5')
 
-  // 요약 띠(S-3 → 13-117, 리뷰 R-47 — 예전 카드 셋) — 필터 버튼과 같은 줄을 센다. "넘친 곳" 이 아니라 "좌석 초과"(⑩ 용어).
-  // 합계 · 금액이라 필터 버튼과 기준이 달라 띠로 남는다 — 이름 · 링크 · 건수는 예전 카드와 같다
+  // 위 세 카드(인포그래픽형, 리뷰 R-154 — 예전 요약 띠) — 필터 버튼과 같은 줄을 센다. 카드 제목이 예전 띠와 같은 곳으로 간다
   const cards = page.getByRole('region', { name: '소프트웨어 요약' })
-  const seatCard = cards.getByRole('link', { name: /시트 사용/ })
-  await expect(seatCard).toContainText('4')
-  await expect(seatCard).toContainText('/ 7시트')
+  const seatBox = cards.getByRole('region', { name: '시트 사용' })
+  const seatCard = seatBox.getByRole('link', { name: '시트 사용' })
+  await expect(seatBox.locator('.info-card__big')).toHaveText('4 / 7')
   // 빈 좌석은 플랜마다 남은 좌석의 합 — 가의 초과가 나의 빈 4석을 지우지 않는다. 넘긴 좌석 수를 함께 적어
-  // 7 − 4 = 3 이 아니라 빈 4 · 초과 1석으로 셈이 맞는다(리뷰 55)
-  await expect(seatCard).toContainText('빈 시트 4 · 시트 초과 1곳(1시트)')
+  // 7 − 4 = 3 이 아니라 미사용 4 · 초과 1석으로 셈이 맞는다(리뷰 55)
+  await expect(seatBox.locator('.sw-figures__sub')).toHaveText('미사용 4 · 초과 1곳 1시트')
   await expect(cards.getByRole('link', { name: /월간 비용/ })).toBeVisible()
   await expect(cards.getByRole('link', { name: /90일 안에 갱신/ })).toBeVisible()
   await seatCard.click()
   await expect(page).toHaveURL(/state=over/)
   await expect(rows).toHaveCount(1)
   await expect(rows.first()).toContainText(`${tag} 가`)
-  await expect(page.getByRole('region', { name: '소프트웨어 요약' }).getByRole('link', { name: /시트 사용/ })).toHaveAttribute('aria-current', 'true')
+  await expect(page.getByRole('region', { name: '소프트웨어 요약' }).getByRole('link', { name: '시트 사용' })).toHaveAttribute('aria-current', 'true')
 })
 
 test('계정 목록 — 조회 전용, 퇴사자 계정은 "회수 필요" 와 행 끝 "회수 완료", 관리 전용 꼬리표, 필터 버튼 건수', async ({ page }) => {

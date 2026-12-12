@@ -23,7 +23,7 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   }
 
   // ── 소프트웨어 등록 ──
-  await page.goto('/ko/software')
+  await page.goto('/ko/software?view=table')
   await page.click('.page-head a:has-text("소프트웨어 등록")')
   await page.fill('#sw-name', sw)
   await page.click('.inline-form button:has-text("저장")')

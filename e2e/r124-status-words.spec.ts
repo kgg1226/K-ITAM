@@ -58,7 +58,7 @@ test('소프트웨어 목록 갱신일 열 — 보이는 글은 "31일 지남 ·
   try {
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 })
-    await page.goto(`/ko/software?q=${encodeURIComponent('E2E 남은 날')}`)
+    await page.goto(`/ko/software?view=table&q=${encodeURIComponent('E2E 남은 날')}`)
     for (const [name, , visible, spoken, tone] of cases) {
       const row = page.locator('tbody tr').filter({ has: page.getByRole('link', { name, exact: true }) })
       const dday = row.locator('.dday')
@@ -132,7 +132,7 @@ test('숫자가 없는 상태는 글을 남긴다 — 해지한 계약의 "해�
   const list = (await (await page.request.get(`/api/cost/contracts?targetId=${sw.id}`)).json()) as { id: string; version: number }[]
   const res = await page.request.post(`/api/cost/contracts/${list[0]!.id}/state`, { data: { version: list[0]!.version, action: 'TERMINATE', on: kstDay({ days: -1 }) } })
   expect(res.ok(), await res.text()).toBe(true)
-  await page.goto(`/ko/software?q=${encodeURIComponent('E2E 남은 날 해지')}`)
+  await page.goto(`/ko/software?view=table&q=${encodeURIComponent('E2E 남은 날 해지')}`)
   const row = page.locator('tbody tr').filter({ has: page.getByRole('link', { name: 'E2E 남은 날 해지', exact: true }) })
   await expect(row.locator('.tag--warn')).toContainText('해지')
   await dropContracts(page, sw.id)

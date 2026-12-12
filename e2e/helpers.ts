@@ -208,7 +208,7 @@ export async function ensureSeatFixture(page: Page): Promise<string> {
 
   // 검색으로 찾는다 — 소프트웨어 목록은 이름 차례 500개까지라(`listSoftware`) 앞선 실행이 남긴 것이 쌓이면 이 이름이 목록에서
   // 빠지고, 없는 줄 알고 다시 등록하다 같은 이름으로 막힌다(리뷰 R-104). 검색은 상한 앞에서 거른다
-  await page.goto(`/ko/software?q=${encodeURIComponent(SEAT_SW)}`)
+  await page.goto(`/ko/software?view=table&q=${encodeURIComponent(SEAT_SW)}`)
   const card = page.locator('.software__table tbody tr').filter({ hasText: SEAT_SW })
   if ((await card.count()) === 0) {
     await page.click('.page-head a:has-text("소프트웨어 등록")')

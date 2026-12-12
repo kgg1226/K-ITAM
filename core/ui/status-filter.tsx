@@ -26,7 +26,7 @@ export type { StatusItem } from './filter-items'
  */
 export function StatusFilter({
   path, param, selected, items, keep, label, op = 'or', overlappable = false,
-  defaults, emptyToken, collapseEmpty = false,
+  defaults, emptyToken, collapseEmpty = false, disableEmpty = false,
 }: {
   /** 화면 주소(`/ko/assets` 처럼 언어 포함) */
   path: string
@@ -46,6 +46,11 @@ export function StatusFilter({
   defaults?: readonly string[]
   emptyToken?: string
   collapseEmpty?: boolean
+  /**
+   * 0건인 버튼을 숨기지 않고 비활성으로 둔다(소프트웨어 현황 인포그래픽형, 리뷰 R-154 · 시안 README "소프트웨어 목록") — 건수가 바뀌어도
+   * 버튼 자리가 흔들리지 않게. 고른 버튼과 "전체" 는 0건이어도 누를 수 있다(고른 것을 풀어야 하므로)
+   */
+  disableEmpty?: boolean
 }) {
   const order = items.flatMap((it) => (it.value === null ? [] : [it.value]))
   const href = (next: readonly string[], nextOp: FilterOp) => {
@@ -68,6 +73,14 @@ export function StatusFilter({
     <nav className="status-filter" aria-label={label}>
       {shown.map((it) => {
         const on = isOn(it)
+        if (disableEmpty && it.value !== null && it.count === 0 && !on) {
+          return (
+            <span key={it.value} className="status-btn status-btn--off" aria-disabled="true">
+              {it.label}
+              <span className="status-btn__count num">{countText(it.count)}</span>
+            </span>
+          )
+        }
         return (
           <FilterLink key={it.value ?? '*'} href={target(it)} fresh={fresh(moveOf(it))} className={on ? 'status-btn status-btn--on' : 'status-btn'} current={on}>
             {it.label}

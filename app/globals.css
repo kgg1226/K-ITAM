@@ -3798,3 +3798,75 @@ a.op-toggle__btn:hover { background: var(--hover); }
   .ends-tl__label.is-down { top: 92px; }
 }
 .ends-tl__label { word-break: keep-all; }
+
+/* ── 소프트웨어 현황 인포그래픽형(리뷰 R-154, 시안 docs/design/mockup/pages-info-1212/SoftwareInfo) ──
+   위 세 카드(월간 비용 · 시트 사용 · 90일 안에 갱신) → 필터 칩 · 카드/목록 보기 → 소프트웨어 카드 격자. 큰 숫자 28px, 카드 제목 13px, 보조 12 · 13px */
+.sw-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 20px; margin: 0 0 20px; }
+.sw-figures .info-card { grid-column: auto; gap: 10px; }
+.sw-figures__title { margin: 0; font-size: 13px; font-weight: 600; color: var(--tx2); }
+.sw-figures__title a { color: inherit; text-decoration: none; }
+.sw-figures__title a:hover { text-decoration: underline; }
+.sw-figures__unit { font-size: 16px; font-weight: 400; color: var(--tx3); }
+.sw-figures__sub { margin: 0; font-size: 13px; color: var(--tx2); }
+.sw-figures .is-bad, .sw-card .is-bad { color: var(--red); }
+.sw-bar { height: 12px; }
+.sw-tone--c1 { background: var(--c1); } .sw-tone--c2 { background: var(--c2); } .sw-tone--c3 { background: var(--c3); }
+.sw-tone--c4 { background: var(--c4); } .sw-tone--c5 { background: var(--c5); } .sw-tone--c6 { background: var(--c6); }
+.sw-tone--cg { background: var(--cg); }
+.sw-legend { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 4px 12px; font-size: 13px; }
+.sw-legend .info-dot { flex: none; }
+.sw-legend li { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
+.sw-legend__name { overflow: hidden; text-overflow: ellipsis; margin-right: 6px; }
+.sw-legend b { font-weight: 600; }
+.sw-seatbar { display: flex; height: 12px; gap: 2px; border-radius: 4px; overflow: hidden; }
+.sw-seatbar span { display: block; min-width: 2px; }
+.sw-seatbar__used { background: var(--a400); }
+.sw-seatbar__free { background: var(--a50); box-shadow: inset 0 0 0 1px var(--bd2); }
+.sw-seatbar__over { background: var(--red); }
+.sw-renewline { position: relative; height: 40px; margin: 4px 7px 0; }
+.sw-renewline__rule { position: absolute; left: 0; right: 0; top: 7px; height: 2px; background: var(--a200); }
+.sw-renewline__dot { position: absolute; top: 1px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--a700); }
+.sw-renewline__end { position: absolute; top: 20px; font-size: 12px; color: var(--tx3); }
+.sw-renewline__end--from { left: -7px; }
+.sw-renewline__end--to { right: -7px; }
+/* 필터 칩 0건 — 숨기지 않고 비활성(README "소프트웨어 목록") */
+.status-btn--off { color: var(--tx3); opacity: .6; cursor: default; }
+.status-btn--off:hover { background: transparent; }
+/* 보기 전환 — 결과 문장 줄 오른쪽 */
+.sw-viewbar { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin: 0 0 12px; }
+.sw-viewbar .filter-sentence { margin: 0; }
+.sw-view { display: inline-flex; border: 1px solid var(--bd2); border-radius: 6px; overflow: hidden; }
+.sw-view__btn { padding: 4px 12px; font-size: 13px; color: var(--tx2); text-decoration: none; }
+.sw-view__btn + .sw-view__btn { border-left: 1px solid var(--bd2); }
+.sw-view__btn.is-on { background: var(--a50); color: var(--a900); font-weight: 600; }
+/* 소프트웨어 카드 격자 */
+.sw-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 16px; min-width: 0; }
+.sw-card { min-width: 0; padding: 20px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg); display: flex; flex-direction: column; gap: 12px; }
+.sw-card.is-current { border-color: var(--a700); }
+.sw-card__head { display: flex; align-items: flex-start; gap: 10px; }
+.sw-card__head .software__mark { flex: none; }
+.sw-card__name { min-width: 0; flex: 1; }
+.sw-card__name a { display: block; font-size: 14px; font-weight: 600; color: var(--tx); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sw-card__name a:hover { text-decoration: underline; }
+.sw-card__name p { margin: 0; font-size: 12px; color: var(--tx3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sw-card__act { flex: none; font-size: 13px; font-weight: 600; color: var(--a700); text-decoration: none; padding: 2px 4px; }
+.sw-card__act.is-on { text-decoration: underline; }
+.sw-card__seats { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.sw-card__big { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.2; }
+.sw-card__big a { color: var(--tx); text-decoration: none; }
+.sw-card__big a.is-bad { color: var(--red); }
+.sw-card__note { margin: 0; font-size: 12px; color: var(--tx3); }
+.sw-grid { display: flex; flex-wrap: wrap; gap: 3px; max-width: calc(10 * 14px + 9 * 3px); }
+.sw-grid span { width: 14px; height: 14px; border-radius: 2px; border: 1px solid var(--bd2); background: var(--bg); box-sizing: border-box; }
+.sw-grid span.is-used { background: var(--a400); border-color: var(--a400); }
+.sw-grid span.is-over { background: var(--red); border-color: var(--red); }
+.sw-card__foot { margin: 0; padding-top: 12px; border-top: 1px solid var(--bd); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sw-card__foot div { min-width: 0; }
+.sw-card__foot dt { font-size: 12px; color: var(--tx3); }
+.sw-card__foot dd { margin: 0; font-size: 14px; font-weight: 600; }
+.sw-card__foot .dday { font-size: 12px; font-weight: 400; }
+.software__layout--assign .sw-cards { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+@media (max-width: 720px) {
+  .sw-figures { gap: 12px; }
+  .sw-card { padding: 16px; }
+}

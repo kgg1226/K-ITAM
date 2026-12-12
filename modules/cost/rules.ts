@@ -1653,3 +1653,22 @@ export function cpiRates(rows: readonly CpiIndexRow[]): CpiRateRow[] {
   }
   return out
 }
+
+/**
+ * 소프트웨어 카드의 시트 격자(리뷰 R-154, 시안 README 공통 판단 5) — 칸 하나 = `unit` 시트, 사용 칸 · 빈 칸, 상한을 넘긴 시트는 칸 뒤에
+ * 붉은 칸으로 잇는다. 칸 단위는 대시보드와 같다(보유와 사용 가운데 큰 쪽이 100칸 안에 드는 1 · 5 · 10 · 50 · 100 가운데 가장 작은 값).
+ */
+export function seatCells(used: number, total: number): { unit: number; used: number; free: number; over: number } {
+  const unit = [1, 5, 10, 50, 100].find((u) => Math.ceil(Math.max(used, total) / u) <= 100) ?? Math.ceil(Math.max(used, total) / 100)
+  const cells = Math.ceil(total / unit)
+  const usedCells = Math.min(cells, Math.round(Math.min(used, total) / unit))
+  const overCells = used > total ? Math.max(1, Math.round((used - total) / unit)) : 0
+  return { unit, used: usedCells, free: cells - usedCells, over: overCells }
+}
+
+/** 금액 순 앞 `n` 개와 나머지 합(시안 README 공통 판단 4 — 앞 여섯 범주색, 나머지 회색 "그 외 n개"). 0원은 뺀다 */
+export function topShares<T extends { krw: bigint }>(rows: readonly T[], n = 6): { top: T[]; rest: { count: number; krw: bigint } } {
+  const sorted = rows.filter((r) => r.krw > 0n).sort((a, b) => (a.krw === b.krw ? 0 : a.krw > b.krw ? -1 : 1))
+  const rest = sorted.slice(n)
+  return { top: sorted.slice(0, n), rest: { count: rest.length, krw: rest.reduce((s, r) => s + r.krw, 0n) } }
+}

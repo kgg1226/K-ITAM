@@ -39,7 +39,7 @@ async function roleWithPeople(page: Page) {
  * 맨 앞에 둔다. 없을 때만 화면으로 등록 · 플랜 추가하고, 앞선 실행이 남긴 계정은 해제해 빈 소프트웨어에서 시작한다.
  */
 async function softwareWithPlan(page: Page, name: string, plan: string) {
-  await page.goto(`/ko/software?q=${encodeURIComponent(name)}`)
+  await page.goto(`/ko/software?view=table&q=${encodeURIComponent(name)}`)
   const row = page.locator('.software__table tbody tr').filter({ hasText: name })
   if ((await row.count()) === 0) {
     await page.click('.page-head a:has-text("소프트웨어 등록")')
@@ -68,7 +68,7 @@ test('목록에서 직무로 할당하고(14 · 17), 상세에서 직무로 해�
   const detail = await softwareWithPlan(page, sw, '플랜 가')
 
   // ── 목록의 우측 할당 영역(S-7) — 행의 "할당" 으로 열고, 상세와 같은 묶음이다 ──
-  await page.goto('/ko/software')
+  await page.goto('/ko/software?view=table')
   const row = page.locator('.software__table tbody tr').filter({ hasText: sw })
   const panel = page.locator('#assign-panel')
   // 소프트웨어를 고르기 전에는 할당 영역을 그리지 않는다(13-63 원칙 ③, 리뷰 R-47 — 예전에는 빈 안내 상자가 있었다)
