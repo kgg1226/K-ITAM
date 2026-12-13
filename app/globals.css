@@ -1642,11 +1642,14 @@ main { padding: 28px 32px 48px; min-width: 0; }
 /* 달별 막대. 실제 지출과 월 환산을 나란히 세운다 — 쌓으면 두 숫자가 섞여 보인다. */
 .bars {
   list-style: none; margin: 0; padding: 0;
-  display: flex; gap: 10px; align-items: flex-end; min-width: 32rem; height: 180px;
+  display: flex; gap: 10px; align-items: flex-end; height: 180px;
+  /* 칸이 달 이름보다 좁아지지 않게 — 줄은 내용 폭까지 늘고(가로 스크롤), 넓은 화면에서는 칸을 채운다(리뷰 R-165) */
+  width: max-content; min-width: max(32rem, 100%);
   /* 기준을 잘못 잡아 막대가 칸을 넘으면 잘려 보이게 둔다 — 조용히 같은 높이가 되지 않는다. */
   overflow: hidden;
 }
-.bars li { flex: 1 1 0; display: flex; flex-direction: column; gap: 6px; height: 100%; min-width: 2.5rem; }
+/* 칸 최소 폭은 내용(달 이름 한 줄) — 2.5rem 고정이면 "2026/07" 이 칸을 넘어 이웃과 붙는다(리뷰 R-165) */
+.bars li { flex: 1 1 0; display: flex; flex-direction: column; gap: 6px; height: 100%; min-width: max-content; }
 .bars__pair { flex: 1 1 auto; display: flex; gap: 3px; align-items: flex-end; }
 .bars__bar { flex: 1 1 0; border-radius: 3px 3px 0 0; min-height: 2px; position: relative; }
 .bars__bar--paid { background: var(--paid); }
@@ -1659,7 +1662,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
   border-top: 1px dashed var(--tx3);
 }
 .bars__label {
-  font-size: 12px; color: var(--tx3); text-align: center;
+  font-size: 12px; color: var(--tx3); text-align: center; white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .bars li.is-now .bars__label { color: var(--tx); font-weight: 600; }
