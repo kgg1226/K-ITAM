@@ -1,11 +1,11 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { MoreMenu, type MoreItem } from '@/core/ui/more-menu'
 import { ko } from '../locales/ko'
-import { orgNameKey } from '../rules'
+import { orgNameKey, sharePct } from '../rules'
 import { orgSubtreeIds, type OrgRow } from './org-rows'
 
 type Sent = { ok: true; data: unknown } | { ok: false; message: string }
@@ -75,11 +75,24 @@ function ParentSelect({ id, rows, value, onChange, exclude }: {
  * 같은 집합, 03-decisions 13-53). `asset.holder` 가 숨김이면 `null` 이고 칸째 없다.
  * `headOptions` — 조직장 후보(이 조직에 바로 속한 재직자 — 03-flows 6). 고르는 것을 막는 것은 service 다.
  */
-export function OrgDetail({ row, rows, base, canManage, canDelete, headHref, headOptions, assetCount, assetsHref, membersHref }: {
+export function OrgDetail({
+  row, rows, base, canManage, canDelete, headHref, headOptions, assetCount, assetsHref, membersHref,
+  allPeople, allAssets, direct, cost, split,
+}: {
   row: OrgRow; rows: OrgRow[]; base: string; canManage: boolean; canDelete: boolean
   headHref: string | null; headOptions: { id: string; name: string }[]; assetCount: number | null; assetsHref: string
   /** 구성원 n명 → 그 조직(하위 포함)의 퇴사 제외 임직원 목록(03-decisions 13-53) */
   membersHref: string
+  /** 회사 전체 인원(최상위 조직들의 하위 포함 인원 합, 퇴사자 제외) — "회사의 n%" 의 분모(리뷰 R-159) */
+  allPeople: number
+  /** 회사 전체 보유 자산(최상위 조직들의 보유 자산 합). `asset.holder` 가 숨김이면 null */
+  allAssets: number | null
+  /** 이 조직에 바로 속한 사람(퇴사자 제외) */
+  direct: number
+  /** 셋째 카드 — 위 층 모듈의 소프트웨어 월간 비용 조각(볼 수 없으면 비어 두 카드가 줄을 나눈다, 시안 README 조직도) */
+  cost?: ReactNode
+  /** 카드 아래 "구성원 n명의 소속" */
+  split?: ReactNode
 }) {
   const router = useRouter()
   const n = row.node
@@ -193,22 +206,56 @@ export function OrgDetail({ row, rows, base, canManage, canDelete, headHref, hea
           <Link className="side-card__close" href={base} scroll={false} aria-label={ko.cancel}>×</Link>
         </div>
       </div>
-      <dl className="org-head__stats">
-        <div>
-          <dt>{ko.orgHead}</dt>
-          <dd>{n.headName && headHref ? <Link href={headHref}>{n.headName}</Link> : '—'}</dd>
-        </div>
-        <div>
-          <dt>{ko.orgMembers}</dt>
-          <dd>{n.peopleCount > 0 ? <Link href={membersHref}>{ko.orgMemberCount(n.peopleCount)}</Link> : ko.orgMemberCount(0)}</dd>
-        </div>
-        {assetCount !== null && (
-          <div><dt>{ko.orgAssets}</dt><dd><Link href={assetsHref}>{ko.orgAssetCount(assetCount)}</Link></dd></div>
-        )}
-      </dl>
+      {/* 조직장 — 이름 · 링크(13-43). 없으면 "—" */}
+      <p className="org-head__lead">
+        {n.headName && <span className="org-head__avatar" aria-hidden>{n.headName.slice(0, 1)}</span>}
+        <span className="org-head__lead-label">{ko.orgHead}</span>
+        {n.headName && headHref ? <Link href={headHref}>{n.headName}</Link> : <span>—</span>}
+      </p>
+      {/* 숫자 카드 — 구성원 · 보유 자산(이 모듈) · 소프트웨어 월간 비용(위 층 조각). 막대는 회사 전체에서 차지하는 비율 */}
+      <div className="org-figs">
+        <dl className="org-head__stats">
+          <FigCard
+            label={ko.orgMembers} value={n.peopleCount} unit={ko.orgPeopleUnit} all={allPeople}
+            href={n.peopleCount > 0 ? membersHref : null}
+            text={ko.orgMemberCount} sub={ko.orgDirectPeople(direct)}
+          />
+          {assetCount !== null && (
+            <FigCard
+              label={ko.orgAssets} value={assetCount} unit={ko.orgAssetUnit} all={allAssets ?? 0}
+              href={assetsHref} text={ko.orgAssetCount} sub={ko.orgAssetsScope}
+            />
+          )}
+        </dl>
+        {cost}
+      </div>
+      {split}
       {notice && <p className="org__notice" role="status">{notice}</p>}
       {error && <p className="org__error" role="alert">{error}</p>}
     </section>
+  )
+}
+
+/**
+ * 숫자 카드 하나 — 큰 숫자(28px, 누르면 거른 목록) · 회사 전체 대비 막대 · 보조 줄 "회사의 n% · …". 회사 전체가 0 이면 막대 · 비율을 빼고
+ * 보조 줄만(시안 README 공통 2 — 빈 막대를 그리지 않는다). 막대는 같은 값을 `aria-label` 로 준다.
+ */
+function FigCard({ label, value, unit, all, href, text, sub }: {
+  label: string; value: number; unit: string; all: number; href: string | null; text: (n: number) => string; sub: string
+}) {
+  const pct = sharePct(value, all)
+  const big = <><b className="org-fig__num">{value}</b><small className="org-fig__unit">{unit}</small></>
+  return (
+    <div className="org-fig">
+      <dt>{label}</dt>
+      <dd className="org-fig__big">{href ? <Link href={href} aria-label={text(value)}>{big}</Link> : <span aria-label={text(value)}>{big}</span>}</dd>
+      {pct !== null && (
+        <dd className="org-fig__bar" role="img" aria-label={ko.orgShareLabel(label, text(value), text(all))}>
+          <i style={{ width: `${Math.min(100, (value / all) * 100)}%` }} />
+        </dd>
+      )}
+      <dd className="org-fig__sub">{pct !== null ? `${ko.orgShareOfAll(pct)} · ${sub}` : sub}</dd>
+    </div>
   )
 }
 

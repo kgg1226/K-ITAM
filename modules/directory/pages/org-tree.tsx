@@ -13,7 +13,7 @@ import { ko } from '../locales/ko'
 import { accountHolderRef, assetHolderRef, fields } from '../visibility'
 import { OrgAdd, OrgDetail } from './org-editor'
 import { flattenOrgs } from './org-rows'
-import { countSiblingDupes } from '../rules'
+import { countSiblingDupes, orgSplit, sharePct } from '../rules'
 import { assetListHref, orgHref, peopleHref, personHref } from '@/core/ui/links'
 import { TreeList, type TreeNode } from '@/core/ui/tree-list'
 
@@ -39,10 +39,19 @@ export default async function OrgTreePage(props: {
   const labels = new Map(rows.map((r) => [r.node.id, r.label]))
   const dupes = countSiblingDupes(rows.map((r) => r.node))
   const adding = canManage && q.new === '1'
-  const picked = adding ? null : (rows.find((r) => r.node.id === q.org) ?? null)
-  const [members, assetCount] = picked
-    ? await Promise.all([listOrgMembers(ctx, picked.node.id), countOrgAssets(ctx, picked.node.id)])
-    : [[], null]
+  // 조직이 하나뿐이면 왼쪽 조직도를 빼고 그 조직을 전체 너비로 보인다(시안 README 조직도)
+  const solo = rows.length === 1 && !adding
+  const picked = adding ? null : solo ? rows[0] : (rows.find((r) => r.node.id === q.org) ?? null)
+  // 회사 전체 = 최상위 조직들의 합(하위 포함 · 퇴사자 제외, 13-44) — 상세 카드의 "회사의 n%" 분모
+  const allPeople = tree.reduce((sum, n) => sum + n.peopleCount, 0)
+  const [members, assetCount, rootAssets] = picked
+    ? await Promise.all([
+        listOrgMembers(ctx, picked.node.id), countOrgAssets(ctx, picked.node.id),
+        Promise.all(tree.map((n) => countOrgAssets(ctx, n.id))),
+      ])
+    : [[], null, []]
+  const allAssets = assetCount === null ? null : rootAssets.reduce<number>((sum, v) => sum + (v ?? 0), 0)
+  const maxPeople = Math.max(0, ...rows.map((r) => r.node.peopleCount))
   const base = orgHref(locale)
 
   return (
@@ -54,8 +63,8 @@ export default async function OrgTreePage(props: {
         primary={canManage ? <Link className="btn btn--primary" href={`${base}?new=1`}>{ko.orgAdd}</Link> : undefined}
       />
 
-      <div className="split-pane split-pane--tree">
-        <nav className="split-pane__main class-tree" aria-labelledby="org-tree-title">
+      <div className={`split-pane split-pane--tree split-pane--org${solo ? ' split-pane--solo' : ''}`}>
+        {!solo && <nav className="split-pane__main class-tree" aria-labelledby="org-tree-title">
           {dupes > 0 && <p className="org__dupes">{ko.orgDupeNotice(dupes)}</p>}
           {tree.length === 0 ? (
             <>
@@ -68,12 +77,14 @@ export default async function OrgTreePage(props: {
               <TreeList
                 title={ko.orgTreeTitle} titleId="org-tree-title" nameLabel={ko.orgColName}
                 columns={[{ label: ko.orgColPeople, width: '56px' }]}
-                nodes={toTree(tree, labels, base)} pickedId={picked?.node.id ?? null} baseHref={base}
+                // 인원 막대 — 가장 많은 조직을 끝까지(시안 OrgInfo). 글자 값과 같은 수라 읽기 도구에는 숨긴다
+                barWidth="minmax(0, 0.9fr)" note={maxPeople > 0 ? ko.orgBarNote : undefined}
+                nodes={toTree(tree, labels, base, maxPeople)} pickedId={picked?.node.id ?? null} baseHref={base}
               />
               <p className="class-tree__note">{ko.orgTreeNote}</p>
             </>
           )}
-        </nav>
+        </nav>}
 
         <section className="split-pane__side" aria-label={ko.orgSideLabel}>
           {adding ? (
@@ -92,9 +103,12 @@ export default async function OrgTreePage(props: {
                 // 하위 조직까지 거른 자산 목록(03-decisions 13-44) — 숫자와 건수가 같다
                 assetsHref={assetListHref(locale, { orgId: picked.node.id })}
                 // 하위 조직까지 · 퇴사 제외로 거른 임직원 목록(13-44 · 13-53) — 구성원 숫자와 건수가 같다
-                membersHref={peopleHref(locale, { orgId: picked.node.id, status: 'CURRENT' })} />
-              {/* 위 층 모듈의 요약(소프트웨어 월 환산)은 조각으로 받는다 — 이 화면(층 0)은 그 모듈을 모른다 */}
-              <Panels ctx={ctx} place="org.summary" locale={locale} subjectId={picked.node.id} />
+                membersHref={peopleHref(locale, { orgId: picked.node.id, status: 'CURRENT' })}
+                allPeople={allPeople} allAssets={allAssets}
+                direct={members.filter((m) => m.status !== 'LEFT').length}
+                // 위 층 모듈의 요약(소프트웨어 월간 비용)은 조각으로 받아 셋째 카드 자리에 둔다 — 이 화면(층 0)은 그 모듈을 모른다
+                cost={<Panels ctx={ctx} place="org.summary" locale={locale} subjectId={picked.node.id} />}
+                split={<OrgSplit node={picked.node} />} />
               <Members
                 people={members} locale={locale}
                 showEmail={canSeeField(ctx, fields.email)} showJob={canSeeField(ctx, fields.job)}
@@ -112,12 +126,55 @@ export default async function OrgTreePage(props: {
 }
 
 /** 조직도의 줄로 — 숫자는 하위 조직을 포함한 인원, 퇴사자 제외(`peopleCount`, 03-decisions 13-44). 같은 이름이면 경로 글(13-178) */
-function toTree(nodes: OrgNodeDto[], labels: Map<string, string>, base: string): TreeNode[] {
+function toTree(nodes: OrgNodeDto[], labels: Map<string, string>, base: string, max: number): TreeNode[] {
   return nodes.map((n) => ({
     id: n.id, name: labels.get(n.id) ?? n.name, href: `${base}?org=${n.id}`,
     values: [{ text: ko.orgMemberCount(n.peopleCount), zero: n.peopleCount === 0 }],
-    children: toTree(n.children, labels, base),
+    bar: max > 0 ? n.peopleCount / max : 0,
+    children: toTree(n.children, labels, base, max),
   }))
+}
+
+/** 소속 막대 범주색 — 인원 순 앞 여섯(design-system "차트"), 그 외 · 직속은 회색 */
+const SPLIT_TONE = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)']
+
+/**
+ * "구성원 n명의 소속"(시안 OrgInfo) — 바로 아래 하위 조직마다 하위 포함 인원과 이 조직에 바로 속한 사람. 하위 조직이 없으면 막대 대신
+ * "하위 조직이 없습니다", 인원이 0 이면 "아직 기록이 없습니다"(시안 README 조직도 · 공통 2). 막대는 같은 값을 `aria-label` 로 준다.
+ */
+function OrgSplit({ node }: { node: OrgNodeDto }) {
+  const total = node.peopleCount
+  const parts = orgSplit(node)
+  const name = (p: (typeof parts)[number]) =>
+    p.kind === 'org' ? (p.name ?? '') : p.kind === 'other' ? ko.orgSplitOther(p.folded ?? 0) : ko.orgSplitDirect
+  let rank = 0
+  const tones = parts.map((p) => (p.kind === 'org' ? SPLIT_TONE[rank++] : 'var(--cg)'))
+  const pct = (n: number) => `${sharePct(n, total) ?? 0}%`
+  return (
+    <div className="org-split">
+      <h3 id="org-split-title" className="org-split__title">{ko.orgSplitTitle(total)}</h3>
+      {node.children.length === 0 ? (
+        <p className="org-split__empty">{ko.orgSplitNoChild}</p>
+      ) : total === 0 ? (
+        <p className="org-split__empty">{ko.orgFigEmpty}</p>
+      ) : (
+        <>
+          <div className="org-split__bar" role="img"
+            aria-label={ko.orgSplitLabel(parts.map((p) => `${name(p)} ${ko.orgMemberCount(p.n)} ${pct(p.n)}`).join(', '))}>
+            {parts.map((p, i) => p.n > 0 && <span key={p.id ?? p.kind} style={{ flexGrow: p.n, background: tones[i] }} />)}
+          </div>
+          <ul className="org-split__legend">
+            {parts.map((p, i) => (
+              <li key={p.id ?? p.kind}>
+                <i style={{ background: tones[i] }} aria-hidden />
+                <span className="org-split__name" title={name(p)}>{name(p)}</span> <b>{ko.orgMemberCount(p.n)}</b> <small>{pct(p.n)}</small>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  )
 }
 
 /**

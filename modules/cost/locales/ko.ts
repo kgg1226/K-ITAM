@@ -442,7 +442,11 @@ export const ko = {
     orgName: '조직',
     orgPeople: '인원',
     // 조직 화면에서 고른 조직 하나(U-12e, 05-questions 18절) — 범위는 U7-1 (ㄱ) 그대로
-    orgOneHelp: (n: number) => `하위 조직을 포함한 ${n}명의 시트 몫입니다. 퇴사자 · 미사용 시트 · 공통 계약은 넣지 않습니다.`,
+    // 조직도 상세의 셋째 숫자 카드(리뷰 R-159, 시안 OrgInfo)
+    orgShareLabel: (part: string, all: string) => `소프트웨어 월간 비용 — 회사 전체 ${all} 가운데 ${part}`,
+    orgShareLine: (pct: number, n: number) => `회사의 ${pct}% · 하위 조직 포함 ${n}명의 시트 몫`,
+    orgPeopleLine: (n: number) => `하위 조직 포함 ${n}명의 시트 몫`,
+    orgOneNote: '퇴사자 · 미사용 시트 · 공통 계약은 넣지 않습니다.',
   },
 
   // 대시보드 재무 개요(screens "대시보드" 재무 개요, 03-decisions 13-185 · 13-188, 리뷰 R-98) — 좌석 단위는 "석"(13-188)
