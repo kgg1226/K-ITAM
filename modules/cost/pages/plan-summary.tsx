@@ -142,12 +142,15 @@ export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref
                     {r?.renewOn && (
                       <small className="plan-summary__renew">
                         {ko.planHeadRenew} <span className="num">{showDate(r.renewOn)}</span>
-                        {r.renewDays !== null && (
-                          <span className={`dday ${dayClass(r.renewDays)}`}>
-                            {daysLeftText(ko.dayEvent.renew, r.renewDays)}
+                        {/* 남은 날과 출처는 한 줄로 묶는다 — 남은 날이 줄을 바꿔도 구분점이 줄 머리에 오지 않게(리뷰 R-164, R-145 와 같은 방법) */}
+                        {r.renewDays !== null ? (
+                          <span className="plan-summary__renew-tail">
+                            <span className={`dday ${dayClass(r.renewDays)}`}>
+                              {daysLeftText(ko.dayEvent.renew, r.renewDays)}
+                            </span>
+                            {r.from && <> · {ko.planHeadFrom[r.from]}</>}
                           </span>
-                        )}
-                        {r.from && <> · {ko.planHeadFrom[r.from]}</>}
+                        ) : r.from && <> · {ko.planHeadFrom[r.from]}</>}
                       </small>
                     )}
                   </td>
