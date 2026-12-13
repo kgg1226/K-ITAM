@@ -3666,10 +3666,12 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .assets__figures { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 3fr) minmax(0, 5fr); gap: 20px; margin: 0 0 20px; }
 .assets__card { grid-column: auto; }
 .assets__card .info-card__empty--chart { min-height: 136px; }
-.assets__donut { flex-direction: row; align-items: center; gap: 28px; }
+/* 범례 이름은 한 줄(리뷰 R-163) — 옆에 다 들어가지 않으면 범례째 도넛 아래로 내린다(flex-wrap, 폭에 따라 저절로) */
+.assets__donut { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 20px 28px; }
 .assets__donut .hw-donut__ring { width: 136px; height: 136px; }
-.assets__donut .hw-donut__legend { width: auto; flex: 1; min-width: 0; }
-.assets__donut .hw-donut__legend li { grid-template-columns: 10px minmax(0, 1fr) auto; }
+.assets__donut .hw-donut__legend { width: auto; flex: 1 1 auto; min-width: max-content; }
+.assets__donut .hw-donut__legend li { grid-template-columns: 10px minmax(max-content, 1fr) auto; }
+.assets__donut .hw-donut__legend a { white-space: nowrap; }
 .assets__dot--lost { background: var(--red); }
 .hw-donut__legend .is-warn { color: var(--amber); }
 .hw-donut__legend .is-bad { color: var(--red); }
