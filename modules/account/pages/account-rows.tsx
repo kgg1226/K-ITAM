@@ -459,7 +459,7 @@ export function AccountRows({
       )}
       {bulkDone && <p className="field-done">{bulkDone}</p>}
       {error && <p className="field-error">{error}</p>}
-      <div className="table-scroll" {...(readOnly ? { role: 'region', 'aria-label': ko.accountTitle, tabIndex: 0 } : {})}>
+      <div className={readOnly ? 'table-scroll accounts__scroll' : 'table-scroll'} {...(readOnly ? { role: 'region', 'aria-label': ko.accountTitle, tabIndex: 0 } : {})}>
         {readOnly ? (
           <table className="accounts accounts--read">
             <thead>
@@ -470,7 +470,7 @@ export function AccountRows({
                 <th>{ko.colLoginId}</th>
                 <th>{ko.colPlan}</th>
                 <th>{ko.colStatus}</th>
-                {canWrite && <th><span className="sr-only">{ko.rowActionCol}</span></th>}
+                {canWrite && <th className="accounts__end-col"><span className="sr-only">{ko.rowActionCol}</span></th>}
               </tr>
             </thead>
             <tbody>{rows.map(renderReadOnly)}</tbody>

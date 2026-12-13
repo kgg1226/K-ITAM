@@ -1967,6 +1967,13 @@ main { padding: 28px 32px 48px; min-width: 0; }
 /* 조회 전용 계정 표(U-12d, S-6) — 고치는 칸이 없어 열이 적다. 처리할 줄은 상태 꼬리표 · 행 끝 버튼으로 드러낸다(행 전체를 칠하면 어두운 화면에서 표가 붉게 덮인다). */
 .accounts--read { min-width: 40rem; }
 .accounts--read td.num { white-space: nowrap; }
+/* 행 끝 버튼 칸(리뷰 R-167) — 고정 배치 표는 열을 고르게 나눠, 표가 최소 폭(40rem)으로 줄어드는 좁은 화면에서는 행 끝 칸(약 99px)이
+   "회수 완료" · "책임자 지정" 버튼보다 좁아 말줄임 점이 붙었다. 표를 담은 래퍼가 좁을 때만 그 칸을 가장 긴 버튼 폭으로 잡는다 —
+   글자 14px 6자 + 버튼 좌우 여백 24px · 테두리 2px + 칸 좌우 여백 20px 안쪽. 넓은 화면(래퍼 46rem 이상)은 고르게 나눈 지금 폭 그대로 */
+.accounts__scroll { container-type: inline-size; }
+@container (width < 46rem) {
+  .accounts--read th.accounts__end-col { width: 8.5rem; }
+}
 .accounts__login { font-family: var(--mono); font-size: 13px; }
 .accounts__status .tag + .tag { margin-left: 4px; }
 .accounts__left { color: var(--tx3); font-size: 13px; }
