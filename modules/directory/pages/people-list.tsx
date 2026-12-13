@@ -14,7 +14,7 @@ import { ko } from '../locales/ko'
 import { PeopleEditor } from './people-editor'
 import { PersonNew } from './person-new'
 import { assetHolderRef, fields } from '../visibility'
-import { peopleFigures } from '../rules'
+import { orgPeopleCounts, peopleFigures } from '../rules'
 import { PeopleInfoCards } from './people-info'
 
 const STATUSES: PersonStatus[] = ['ACTIVE', 'ON_LEAVE', 'LEFT']
@@ -44,7 +44,10 @@ export default async function PeopleListPage(props: {
     filtered ? listPeople(ctx) : null,
   ])
   const showAssets = canSeeField(ctx, assetHolderRef)
-  const figures = peopleFigures(everyone ?? people, { job: showJob, assets: showAssets })
+  // 조직 칩 숫자는 조직도와 같은 하위 조직 포함 인원(13-235) — 이름은 필터와 같은 표기(같은 이름이면 경로)
+  const orgCount = orgPeopleCounts(orgTree)
+  const figures = peopleFigures(everyone ?? people, { job: showJob, assets: showAssets },
+    orgs.map((o) => ({ id: o.id, name: o.name, n: orgCount.get(o.id) ?? 0 })))
   // 임직원 추가(13-119) — 머리 주 단추와 추가 칸을 같은 판정으로 그린다. 권한 없이 `?new=1` 이면 칸을 그리지 않는다
   const canManage = canManageDirectory(ctx)
   const filterNow = { status: current ? ('CURRENT' as const) : status, orgId: orgTreeId, jobRoleId }

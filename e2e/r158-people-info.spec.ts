@@ -88,7 +88,7 @@ async function statusMatchesTable(page: Page) {
     await expect(status.locator('.people-fig__ratio span')).toHaveCount(counts.filter((n) => n > 0).length)
   }
   await expect(status.locator('.people-fig__legend')).toHaveText(`재직 ${counts[0]}명휴직 ${counts[1]}명퇴사 ${counts[2]}명`)
-  return { total, active: counts[0] }
+  return { total, active: counts[0], left: counts[2] }
 }
 
 test('임직원 목록 — 세 카드와 목록 카드, 거르기와 무관한 카드 값, 조직 칩으로 거르기 · 1280 · 390px (R-158)', async ({ page }) => {
@@ -99,7 +99,7 @@ test('임직원 목록 — 세 카드와 목록 카드, 거르기와 무관한 �
 
   await page.setViewportSize({ width: 1280, height: 1000 })
   await page.goto('/ko/people')
-  const { total, active } = await statusMatchesTable(page)
+  const { total, active, left } = await statusMatchesTable(page)
 
   const job = card(page, '직무')
   await expect(job.locator('.info-card__note')).toHaveText(`재직자 ${active}명 기준`)
@@ -109,12 +109,11 @@ test('임직원 목록 — 세 카드와 목록 카드, 거르기와 무관한 �
   expect(await job.locator('.people-fig__jobs > li').count()).toBeLessThanOrEqual(8)
 
   const org = card(page, '조직별 재직자')
-  await expect(org.locator('.info-card__note')).toHaveText('조직을 누르면 목록이 좁혀집니다')
+  await expect(org.locator('.info-card__note')).toHaveText('하위 조직 포함 · 누르면 목록이 좁혀집니다')
   expect(await org.locator('.people-fig__chip').count()).toBeLessThanOrEqual(10)
   await expect(org.locator('.info-card__foot')).toHaveText(/^보유 자산 \d+대 · 자산 없는 재직자 \d+명$/)
-  // 칩 숫자의 합 = 재직자 수(그 외 · 조직 없음 칩 포함)
-  const chipSum = (await org.locator('.people-fig__chip b').allTextContents()).reduce((s, t) => s + Number(t), 0)
-  expect(chipSum).toBe(active)
+  // 칩 숫자는 하위 조직 포함(13-235) — 상위 · 하위 조직이 함께 나오므로 합은 재직자 수와 같지 않다. 숫자 하나하나는 퇴사 제외 인원 이하
+  for (const t of await org.locator('.people-fig__chip b').allTextContents()) expect(Number(t)).toBeLessThanOrEqual(total - left)
 
   // 목록 카드 — 제목 · 건수, 상태 꼬리표, 보유 자산 작은 칸
   const list = card(page, '임직원 목록')
@@ -132,16 +131,18 @@ test('임직원 목록 — 세 카드와 목록 카드, 거르기와 무관한 �
   await expect(card(page, '재직 상태').locator('.info-card__note')).toHaveText(`${total}명`)
   await expect(card(page, '임직원 목록').locator('.info-card__note')).toHaveText('2건')
 
-  // 칩을 누르면 그 조직의 재직자로 거른다 — 지금 거른 조직 칩은 aria-current
+  // 칩을 누르면 그 조직(하위 포함)의 퇴사 제외 인원으로 거른다 — 칩 숫자 = 거른 목록 인원(13-235). 지금 거른 조직 칩은 aria-current
   await page.goto('/ko/people')
   const first = org.locator('a.people-fig__chip').first()
   const href = await first.getAttribute('href')
   expect(href).toMatch(/^\/ko\/people\?.*orgId=[^&]+/)
-  expect(href).toContain('status=ACTIVE')
+  expect(href).toContain('status=CURRENT')
+  const n = Number(await first.locator('b').textContent())
   await first.click()
   await page.waitForURL(/orgId=/)
   await expect(card(page, '조직별 재직자').locator('a.people-fig__chip[aria-current="true"]')).toHaveCount(1)
-  await expect(page.locator('#status')).toHaveValue('ACTIVE')
+  await expect(page.locator('#status')).toHaveValue('CURRENT')
+  await expect(card(page, '임직원 목록').locator('.info-card__note')).toHaveText(`${n}건`)
 
   await page.setViewportSize({ width: 390, height: 900 })
   await page.goto('/ko/people')

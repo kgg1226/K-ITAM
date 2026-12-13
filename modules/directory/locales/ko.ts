@@ -186,7 +186,7 @@ export const ko = {
   infoJobOther: (n: number) => `그 외 ${n}개`,
   infoJobLabel: (parts: string) => `재직자 직무 — ${parts}`,
   infoOrg: '조직별 재직자',
-  infoOrgNote: '조직을 누르면 목록이 좁혀집니다',
+  infoOrgNote: '하위 조직 포함 · 누르면 목록이 좁혀집니다',
   infoOrgOther: (n: number) => `그 외 ${n}곳`,
   infoHeld: '보유 자산',
   infoHeldValue: (n: number) => `${n}대`,

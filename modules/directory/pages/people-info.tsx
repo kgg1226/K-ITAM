@@ -113,12 +113,12 @@ function OrgCard({ locale, f, orgNow }: { locale: string; f: PeopleFigures; orgN
         <ul className="people-fig__orgs">
           {f.orgs.map((o) => {
             const label = o.folded ? ko.infoOrgOther(o.folded) : (o.name ?? ko.personNoOrg)
-            const body = <><span className="people-fig__org" title={label}>{label}</span> <b>{o.n}</b></>
+            const body = <><span className="people-fig__org" title={label}>{label}</span>{o.n !== null && <> <b>{o.n}</b></>}</>
             return (
               <li key={o.id ?? (o.folded ? 'other' : 'none')}>
-                {/* 조직 칩은 그 조직(하위 조직 포함)의 재직자로 목록을 거른다 — 조직 없음 · 그 외는 거를 값이 없어 링크 없음 */}
+                {/* 조직 칩은 그 조직(하위 조직 포함)의 퇴사 제외 인원으로 목록을 거른다 — 칩 숫자와 같은 기준(13-235). 조직 없음 · 그 외는 링크 없음 */}
                 {o.id ? (
-                  <Link className="people-fig__chip" href={peopleHref(locale, { orgId: o.id, status: 'ACTIVE' })}
+                  <Link className="people-fig__chip" href={peopleHref(locale, { orgId: o.id, status: 'CURRENT' })}
                     aria-current={orgNow === o.id ? 'true' : undefined}>{body}</Link>
                 ) : (
                   <span className="people-fig__chip people-fig__chip--plain">{body}</span>
