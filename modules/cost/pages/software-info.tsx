@@ -5,13 +5,13 @@ import { showDate } from '@/core/ui/date'
 import { won } from '@/core/domain/money-view'
 import type { SeatSum } from '@/core/domain/seat'
 import { accountListHref, softwareHref } from '@/core/ui/links'
-import { RENEW_SOON_DAYS, seatCells, softwareMark, topShares } from '../rules'
+import { RENEW_SOON_DAYS, renewSoon, seatCells, softwareMark, topShares } from '../rules'
 import type { TargetCostDto } from '../dto'
 import { ko } from '../locales/ko'
 
 /**
  * 소프트웨어 현황 인포그래픽형(리뷰 R-154, 03-decisions 13-234, 시안 `pages-info-1212/SoftwareInfo`).
- * 위 세 카드(월간 비용 · 시트 사용 · 90일 안에 갱신)와 소프트웨어별 카드. 값은 예전 요약 띠 · 표와 같은 줄(`all` · `rows`)과 같은 숨김이다 —
+ * 위 세 카드(월간 비용 · 시트 사용 · 갱신 임박)와 소프트웨어별 카드. 값은 예전 요약 띠 · 표와 같은 줄(`all` · `rows`)과 같은 숨김이다 —
  * 월간 비용이 숨김이면 금액 카드 · 갱신 카드 · 카드 아래 금액 줄을 통째로 뺀다(README 공통 판단 3).
  */
 
@@ -37,10 +37,12 @@ export function SoftwareFigures({ rows, costs, showCost, seeSeats, monthly, diff
   const shares = topShares(rows.map((r) => ({ name: r.name, krw: BigInt(costs.get(r.id)?.monthlyKrw ?? '0') })))
   const limited = rows.flatMap((r) => (r.seat.kind === 'limited' ? [r.seat] : []))
   const seats = limited.reduce((a, x) => ({ used: a.used + x.used, total: a.total + x.total, free: a.free + x.free, over: a.over + x.over }), { used: 0, total: 0, free: 0, over: 0 })
-  const renewing = rows
+  // 갱신 임박(13-236) — 큰 숫자는 필터 "갱신 임박" 과 같은 기준(90일 안이거나 이미 지난 갱신, 13-103). 점 · 이름은 90일 안의 것만
+  const soon = rows
     .map((r) => ({ id: r.id, name: r.name, on: costs.get(r.id)?.renewOn ?? null, days: costs.get(r.id)?.renewDays ?? null }))
-    .filter((r): r is { id: string; name: string; on: string; days: number } => r.on !== null && r.days !== null && r.days >= 0 && r.days <= RENEW_SOON_DAYS)
-    .sort((a, b) => a.days - b.days)
+    .filter((r): r is { id: string; name: string; on: string; days: number } => r.on !== null && r.days !== null && renewSoon(r.days))
+  const past = soon.filter((r) => r.days < 0).length
+  const renewing = soon.filter((r) => r.days >= 0).sort((a, b) => a.days - b.days)
   const first = renewing[0]
   return (
     <section className="sw-figures" aria-label={ko.cardsLabel}>
@@ -95,8 +97,18 @@ export function SoftwareFigures({ rows, costs, showCost, seeSeats, monthly, diff
       )}
       {showCost && (
         <section className="info-card sw-card-renew" aria-labelledby="sw-renew">
-          <h2 id="sw-renew" className="sw-figures__title"><Link href={renewHref} aria-current={renewCurrent || undefined}>{ko.cardRenew(RENEW_SOON_DAYS)}</Link></h2>
-          <p className="info-card__big tnum">{renewing.length} <span className="sw-figures__unit">{ko.infoRenewUnit}</span></p>
+          <h2 id="sw-renew" className="sw-figures__title"><Link href={renewHref} aria-current={renewCurrent || undefined}>{ko.filterRenewSoon}</Link></h2>
+          {soon.length > 0 && (
+            <>
+              <p className="info-card__big tnum">{soon.length} <span className="sw-figures__unit">{ko.infoRenewUnit}</span></p>
+              {/* "90일 안 n건 · 지난 갱신 n건" — 0건인 쪽은 뺀다, 지난 갱신은 위험색(13-236, 대시보드 계약 갱신 13-193 ④ 와 같은 꼴) */}
+              <p className="sw-figures__sub sw-renew__split">
+                {renewing.length > 0 && ko.infoRenewSoon(RENEW_SOON_DAYS, renewing.length)}
+                {renewing.length > 0 && past > 0 && ' · '}
+                {past > 0 && <span className="is-bad">{ko.infoRenewPast(past)}</span>}
+              </p>
+            </>
+          )}
           {first ? (
             <>
               <div className="sw-renewline" aria-hidden="true">
@@ -110,7 +122,7 @@ export function SoftwareFigures({ rows, costs, showCost, seeSeats, monthly, diff
               <p className="sw-figures__sub"><span className="tnum">{showDate(first.on)}</span> · {daysLeftText(ko.dayEvent.renew, first.days)}</p>
               <p className="info-card__note">{ko.infoRenewFirst(first.name)}</p>
             </>
-          ) : (
+          ) : soon.length === 0 && (
             <p className="info-card__empty">{ko.infoRenewNone(RENEW_SOON_DAYS)}</p>
           )}
         </section>
