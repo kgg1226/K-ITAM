@@ -235,8 +235,11 @@ export type PeopleFigures = {
   dots: PersonStatus[] | null
   /** 재직자 직무 막대 — `person.job` 이 숨김이면 null(카드째 뺀다). 회색 줄(그 외 · 직무 없음)은 끝에 */
   jobs: { id: string | null; name: string | null; n: number; kind: 'job' | 'other' | 'none'; folded?: number }[] | null
-  /** 조직별 재직자 칩 — 사람 수 순. `orgId` 가 null 이면 조직 없음, `folded` 가 있으면 "그 외 n곳" */
-  orgs: { id: string | null; name: string | null; n: number; folded?: number }[]
+  /**
+   * 조직별 재직자 칩 — 하위 조직을 포함한 인원(퇴사자만 뺌, 13-44 · 13-235) 순. 조직도 막대와 같은 `peopleCount` 를 쓴다.
+   * `id` 가 null 이면 조직 없음, `folded` 가 있으면 "그 외 n곳". 상위 · 하위 조직이 함께 나오므로 칩의 합은 재직자 수보다 클 수 있다
+   */
+  orgs: { id: string | null; name: string | null; n: number | null; folded?: number }[]
   /** 보유 자산 합 · 자산 없는 재직자 — `asset.holder` 가 숨김이면 null */
   assets: { held: number; none: number } | null
 }
@@ -248,7 +251,11 @@ const byCount = <T extends { n: number; name: string | null }>(a: T, b: T) =>
  * 임직원 목록 위 세 카드의 값(리뷰 R-158). 서버가 준 줄(dto)만으로 센다 — 새 값을 만들지 않는다.
  * 직무 · 조직 카드는 재직자 기준(시안 "재직자 n명 기준"), 보유 자산은 줄마다 온 보유 자산 수의 합이다.
  */
-export function peopleFigures(people: readonly PersonDto[], show: { job: boolean; assets: boolean }): PeopleFigures {
+export function peopleFigures(
+  people: readonly PersonDto[],
+  show: { job: boolean; assets: boolean },
+  orgRows: readonly { id: string; name: string; n: number }[] = [],
+): PeopleFigures {
   const counts: Record<PersonStatus, number> = { ACTIVE: 0, ON_LEAVE: 0, LEFT: 0 }
   for (const p of people) counts[p.status] += 1
   const total = people.length
@@ -277,18 +284,16 @@ export function peopleFigures(people: readonly PersonDto[], show: { job: boolean
     ]
   }
 
-  const om = new Map<string | null, { id: string | null; name: string | null; n: number }>()
-  for (const p of active) {
-    const row = om.get(p.orgId) ?? { id: p.orgId, name: p.orgName, n: 0 }
-    row.n += 1
-    om.set(p.orgId, row)
-  }
+  // 조직 칩 — 숫자는 조직도와 같은 하위 조직 포함 인원(`listOrgTree` 의 `peopleCount`, R-160). 0명 조직은 칩이 없다
+  const om: { id: string | null; name: string | null; n: number }[] = orgRows.filter((r) => r.n > 0).map((r) => ({ ...r }))
+  // 조직 없음도 같은 사람 기준(퇴사자만 뺌)
+  const noOrg = people.filter((p) => p.status !== 'LEFT' && !p.orgId).length
+  if (noOrg) om.push({ id: null, name: null, n: noOrg })
   // 조직 없음은 끝에(직무 없음과 같은 자리)
-  const orgSorted = [...om.values()].sort((a, b) => Number(a.id === null) - Number(b.id === null) || byCount(a, b))
+  const orgSorted = [...om].sort((a, b) => Number(a.id === null) - Number(b.id === null) || byCount(a, b))
   const orgs: PeopleFigures['orgs'] = orgSorted.length > ORG_CHIPS_MAX
-    ? [...orgSorted.slice(0, ORG_CHIPS_MAX - 1), {
-        id: null, name: null, n: orgSorted.slice(ORG_CHIPS_MAX - 1).reduce((s, r) => s + r.n, 0), folded: orgSorted.length - (ORG_CHIPS_MAX - 1),
-      }]
+    // "그 외 n곳" 은 숫자 없이 — 상위 · 하위 조직 인원이 겹쳐 더한 값이 사람 수가 아니다(R-160)
+    ? [...orgSorted.slice(0, ORG_CHIPS_MAX - 1), { id: null, name: null, n: null, folded: orgSorted.length - (ORG_CHIPS_MAX - 1) }]
     : orgSorted
 
   const assets = show.assets
@@ -310,6 +315,16 @@ export type OrgSplitPart = { id: string | null; name: string | null; n: number; 
  * 그리고 이 조직에 바로 속한 사람(전체에서 하위 조직 인원을 뺀 값). 하위 조직은 인원 순 앞 여섯까지(범주색), 나머지는 "그 외 n곳",
  * 바로 속한 사람은 맨 끝. 인원이 0 인 하위 조직도 남긴다(범례에 0).
  */
+/** 조직도 나무의 조직마다 하위 조직 포함 인원(`peopleCount`). 임직원 화면 조직 칩이 조직도와 같은 숫자를 쓰게 한다(R-160) */
+export function orgPeopleCounts(nodes: readonly { id: string; peopleCount: number; children: readonly unknown[] }[]): Map<string, number> {
+  const out = new Map<string, number>()
+  const walk = (ns: readonly { id: string; peopleCount: number; children: readonly unknown[] }[]) => {
+    for (const n of ns) { out.set(n.id, n.peopleCount); walk(n.children as typeof ns) }
+  }
+  walk(nodes)
+  return out
+}
+
 export function orgSplit(node: { peopleCount: number; children: readonly { id: string; name: string; peopleCount: number }[] }): OrgSplitPart[] {
   const kids = [...node.children]
     .map((c) => ({ id: c.id, name: c.name, n: c.peopleCount }))

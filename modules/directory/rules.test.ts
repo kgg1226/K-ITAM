@@ -6,7 +6,7 @@ import {
   CRITERIA_MAX, DEFAULT_CRITERIA, canChangeStatus, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, isGrade, isUpgrade,
   RETAIN_MONTHS, defaultRetainUntil, earliestRetainDay, isRetainTooEarly,
   keepEditOpen, regradeOutcome, retainUntilFrom, showRegradeLine, statusDenied,
-  countSiblingDupes, findSiblingNamed, orgLabels, peopleFigures, PEOPLE_DOTS_MAX, orgSplit, sharePct,
+  countSiblingDupes, findSiblingNamed, orgLabels, orgPeopleCounts, peopleFigures, PEOPLE_DOTS_MAX, orgSplit, sharePct,
 } from './rules'
 import { ko } from './locales/ko'
 
@@ -246,14 +246,23 @@ describe('임직원 목록 카드 값 (R-158)', () => {
     expect(peopleFigures(rows, { job: false, assets: false }).jobs).toBeNull()
   })
 
-  it('조직 칩 — 재직자 수 순, 열 개를 넘으면 앞 아홉 + 그 외 n곳, 조직 없음도 센다', () => {
-    const rows = Array.from({ length: 11 }, (_, i) => Array.from({ length: 11 - i }, () => person({ orgId: `o${i}`, orgName: `조직${i}` }))).flat()
-    const orgs = peopleFigures(rows, { job: false, assets: false }).orgs
+  it('조직 칩 — 하위 조직 포함 인원(조직도 peopleCount) 순, 열 개를 넘으면 앞 아홉 + 숫자 없는 그 외 n곳, 조직 없음은 퇴사자만 빼고 끝에', () => {
+    const rows11 = Array.from({ length: 11 }, (_, i) => ({ id: `o${i}`, name: `조직${i}`, n: 11 - i }))
+    const orgs = peopleFigures([person({})], { job: false, assets: false }, rows11).orgs
     expect(orgs).toHaveLength(10)
     expect(orgs[0]).toMatchObject({ id: 'o0', n: 11 })
-    expect(orgs[9]).toMatchObject({ id: null, n: 2 + 1, folded: 2 })
-    const few = peopleFigures([person({}), person({ orgId: 'a', orgName: '가' }), person({ status: 'LEFT', orgId: 'b', orgName: '나' })], { job: false, assets: false }).orgs
-    expect(few).toEqual([{ id: 'a', name: '가', n: 1 }, { id: null, name: null, n: 1 }])
+    expect(orgs[9]).toEqual({ id: null, name: null, n: null, folded: 3 })
+    const few = peopleFigures(
+      [person({}), person({ status: 'ON_LEAVE' }), person({ status: 'LEFT' }), person({ orgId: 'a', orgName: '가' })],
+      { job: false, assets: false },
+      [{ id: 'up', name: '상위', n: 3 }, { id: 'a', name: '가', n: 2 }, { id: 'empty', name: '빈', n: 0 }],
+    ).orgs
+    expect(few).toEqual([{ id: 'up', name: '상위', n: 3 }, { id: 'a', name: '가', n: 2 }, { id: null, name: null, n: 2 }])
+  })
+
+  it('orgPeopleCounts — 조직도 나무의 하위 포함 인원을 조직마다 그대로 옮긴다', () => {
+    const tree = [{ id: 'r', peopleCount: 5, children: [{ id: 'c', peopleCount: 2, children: [{ id: 'g', peopleCount: 1, children: [] }] }] }]
+    expect([...orgPeopleCounts(tree)]).toEqual([['r', 5], ['c', 2], ['g', 1]])
   })
 
   it('보유 자산 합 · 자산 없는 재직자 — 보유 자산이 숨김이면 없음', () => {

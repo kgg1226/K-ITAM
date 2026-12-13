@@ -103,7 +103,8 @@ test('값이 적을 때 · 예시 데이터 · 많을 때 — 안내 줄, 사람
     await expect(job.locator('.info-card__note')).toHaveText('재직자 7명 기준')
     await expect(job.getByRole('img')).toHaveAttribute('aria-label', '재직자 직무 — 개발자 4명, 디자이너 1명, 운영 1명, 재무 1명')
     const org = card(page, '조직별 재직자')
-    await expect(org.locator('.people-fig__chip')).toHaveText(['운영팀 2', '개발본부 1', '개발팀 1', '앱팀 1', '재무팀 1', '플랫폼팀 1'])
+    // 하위 조직 포함 · 퇴사자만 뺌(13-235) — 개발본부 = 본부 1 + 개발팀 2(휴직 포함) + 플랫폼 1 + 앱 1
+    await expect(org.locator('.people-fig__chip')).toHaveText(['개발본부 5', '개발팀 2', '운영팀 2', '앱팀 1', '재무팀 1', '플랫폼팀 1'])
     await expect(org.locator('.info-card__foot')).toHaveText('보유 자산 7대 · 자산 없는 재직자 1명')
     await expect(org.locator('.info-card__foot b.is-warn')).toHaveText('1명')
     await expect(card(page, '임직원 목록').locator('.info-card__note')).toHaveText('9건')
@@ -127,7 +128,8 @@ test('값이 적을 때 · 예시 데이터 · 많을 때 — 안내 줄, 사람
     await expect(job.locator('.people-fig__job').last()).toHaveText('그 외 2개')
     const chips = card(page, '조직별 재직자').locator('.people-fig__chip')
     await expect(chips).toHaveCount(10)
-    await expect(chips.last()).toHaveText(/^그 외 \d+곳 \d+$/)
+    // 상위 · 하위 인원이 겹쳐 더한 값이 사람 수가 아니므로 "그 외 n곳" 은 숫자 없이(R-160)
+    await expect(chips.last()).toHaveText(/^그 외 \d+곳$/)
   }, [['light', 1280], ['dark', 390]])
 
   expect(errors).toEqual([])
