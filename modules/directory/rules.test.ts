@@ -6,7 +6,7 @@ import {
   CRITERIA_MAX, DEFAULT_CRITERIA, canChangeStatus, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, isGrade, isUpgrade,
   RETAIN_MONTHS, defaultRetainUntil, earliestRetainDay, isRetainTooEarly,
   keepEditOpen, regradeOutcome, retainUntilFrom, showRegradeLine, statusDenied,
-  countSiblingDupes, findSiblingNamed, orgLabels,
+  countSiblingDupes, findSiblingNamed, orgLabels, peopleFigures, PEOPLE_DOTS_MAX,
 } from './rules'
 import { ko } from './locales/ko'
 
@@ -211,5 +211,54 @@ describe('roleHintKeys — 직무 및 보안 등급 빈 목록 · 오른쪽 안�
     expect(roleHintKeys(false, true)).toEqual({ empty: 'roleEmptyView', side: 'rolePickHintView' })
     expect(ko.roleEmptyView).toBe('등록된 직무가 없습니다.')
     expect(ko.rolePickHintView).toBe('직무를 선택하면 상세가 표시됩니다.')
+  })
+})
+
+describe('임직원 목록 카드 값 (R-158)', () => {
+  let seq = 0
+  const person = (o: Partial<import('./dto').PersonDto>): import('./dto').PersonDto => ({
+    id: `p${++seq}`, version: 1, name: `사람 ${seq}`, orgId: null, orgName: null, title: null, status: 'ACTIVE',
+    retainUntil: null, disposed: false, disposable: false, ...o,
+  })
+
+  it('상태별 수와 점 — 재직 · 휴직 · 퇴사 순, 상한을 넘으면 점 없이', () => {
+    const rows = [person({ status: 'LEFT' }), person({}), person({ status: 'ON_LEAVE' }), person({})]
+    const f = peopleFigures(rows, { job: true, assets: true })
+    expect(f.total).toBe(4)
+    expect(f.counts).toEqual({ ACTIVE: 2, ON_LEAVE: 1, LEFT: 1 })
+    expect(f.dots).toEqual(['ACTIVE', 'ACTIVE', 'ON_LEAVE', 'LEFT'])
+    const many = Array.from({ length: PEOPLE_DOTS_MAX + 1 }, () => person({}))
+    expect(peopleFigures(many, { job: true, assets: true }).dots).toBeNull()
+    expect(peopleFigures(many.slice(1), { job: true, assets: true }).dots).toHaveLength(PEOPLE_DOTS_MAX)
+  })
+
+  it('직무 막대는 재직자만, 사람 수 순 앞 여섯 + 그 외 · 직무 없음은 끝', () => {
+    const rows = [
+      ...Array.from({ length: 7 }, (_, i) => Array.from({ length: 7 - i }, () => person({ jobRoleId: `j${i}`, jobRoleName: `직무${i}` }))).flat(),
+      person({ jobRoleId: null }), person({ jobRoleId: null }),
+      person({ status: 'ON_LEAVE', jobRoleId: 'j6', jobRoleName: '직무6' }),
+    ]
+    const jobs = peopleFigures(rows, { job: true, assets: false }).jobs!
+    expect(jobs.map((j) => j.kind)).toEqual(['job', 'job', 'job', 'job', 'job', 'job', 'other', 'none'])
+    expect(jobs[0]).toMatchObject({ name: '직무0', n: 7 })
+    expect(jobs[6]).toMatchObject({ n: 1, folded: 1 })
+    expect(jobs[7]).toMatchObject({ n: 2 })
+    expect(peopleFigures(rows, { job: false, assets: false }).jobs).toBeNull()
+  })
+
+  it('조직 칩 — 재직자 수 순, 열 개를 넘으면 앞 아홉 + 그 외 n곳, 조직 없음도 센다', () => {
+    const rows = Array.from({ length: 11 }, (_, i) => Array.from({ length: 11 - i }, () => person({ orgId: `o${i}`, orgName: `조직${i}` }))).flat()
+    const orgs = peopleFigures(rows, { job: false, assets: false }).orgs
+    expect(orgs).toHaveLength(10)
+    expect(orgs[0]).toMatchObject({ id: 'o0', n: 11 })
+    expect(orgs[9]).toMatchObject({ id: null, n: 2 + 1, folded: 2 })
+    const few = peopleFigures([person({}), person({ orgId: 'a', orgName: '가' }), person({ status: 'LEFT', orgId: 'b', orgName: '나' })], { job: false, assets: false }).orgs
+    expect(few).toEqual([{ id: 'a', name: '가', n: 1 }, { id: null, name: null, n: 1 }])
+  })
+
+  it('보유 자산 합 · 자산 없는 재직자 — 보유 자산이 숨김이면 없음', () => {
+    const rows = [person({ assetCount: 2 }), person({ assetCount: 0 }), person({ status: 'ON_LEAVE', assetCount: 0 }), person({ status: 'LEFT', assetCount: 1 })]
+    expect(peopleFigures(rows, { job: false, assets: true }).assets).toEqual({ held: 3, none: 1 })
+    expect(peopleFigures(rows, { job: false, assets: false }).assets).toBeNull()
   })
 })

@@ -174,4 +174,25 @@ export const ko = {
   retentionTitle: (n: number) => `보유기간이 지난 퇴사자 ${n}명을 확인하십시오`,
   retentionBody: (on: string, n: number) =>
     `${on} 기준으로 보유기간이 지난 퇴사자가 ${n}명 있습니다. 자동으로 지우지 않습니다 — 임직원 화면에서 진행 중인 사안이 없는지 확인한 뒤 파기하고 파기 이력을 남기십시오.`,
+
+  // 인포그래픽형 세 카드 · 목록 카드(03-decisions 13-234 · 리뷰 R-158, 기준 그림 mockup/pages-info-1212/PeopleInfo.png)
+  infoFigures: '임직원 요약',
+  peopleInfoStatus: '재직 상태',
+  infoTotal: (n: number) => `${n}명`,
+  infoActiveUnit: '명 재직',
+  peopleInfoStatusLabel: (parts: string) => `재직 상태 — ${parts}`,
+  infoJob: '직무',
+  infoJobNote: (n: number) => `재직자 ${n}명 기준`,
+  infoJobOther: (n: number) => `그 외 ${n}개`,
+  infoJobLabel: (parts: string) => `재직자 직무 — ${parts}`,
+  infoOrg: '조직별 재직자',
+  infoOrgNote: '조직을 누르면 목록이 좁혀집니다',
+  infoOrgOther: (n: number) => `그 외 ${n}곳`,
+  infoHeld: '보유 자산',
+  infoHeldValue: (n: number) => `${n}대`,
+  infoNoAsset: '자산 없는 재직자',
+  infoPeople: (n: number) => `${n}명`,
+  peopleInfoEmpty: '아직 기록이 없습니다',
+  peopleListTitle: '임직원 목록',
+  listCount: (n: number) => `${n}건`,
 } as const

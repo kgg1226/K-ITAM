@@ -1,7 +1,7 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
 import { dayOf, dayToDate, shiftDays } from '@/core/domain/day'
 import { TransitionDenied } from '@/core/domain/errors'
-import type { Cia, CiaCriteria, CriteriaRow, Grade, PersonStatus } from './dto'
+import type { Cia, CiaCriteria, CriteriaRow, Grade, PersonDto, PersonStatus } from './dto'
 import { ko } from './locales/ko'
 
 export const GRADES: Grade[] = [1, 2, 3]
@@ -219,4 +219,81 @@ export function orgLabels(rows: readonly OrgNameRow[]): Map<string, string> {
 export function roleHintKeys(canManage: boolean, hasRoles: boolean): { empty: 'roleEmpty' | 'roleEmptyView'; side: 'rolePickHint' | 'rolePickHintView' | null } {
   if (canManage) return { empty: 'roleEmpty', side: 'rolePickHint' }
   return { empty: 'roleEmptyView', side: hasRoles ? 'rolePickHintView' : null }
+}
+
+/** 재직 상태 사람 점의 상한 — 넘으면 점 대신 비율 막대 한 줄(시안 README 임직원, 03-decisions 13-234) */
+export const PEOPLE_DOTS_MAX = 20
+/** 직무 막대의 범주색 개수 — 사람 수 순 앞 여섯, 나머지는 회색 "그 외 n개"(design-system "차트", 시안 README 공통 4) */
+export const JOB_BARS_MAX = 6
+/** 조직별 재직자 칩 — 열 개를 넘으면 앞 아홉 개와 "그 외 n곳"(시안 README 임직원) */
+export const ORG_CHIPS_MAX = 10
+
+export type PeopleFigures = {
+  total: number
+  counts: Record<PersonStatus, number>
+  /** 사람 점 — 재직 · 휴직 · 퇴사 순. 상한을 넘으면 null(비율 막대로) */
+  dots: PersonStatus[] | null
+  /** 재직자 직무 막대 — `person.job` 이 숨김이면 null(카드째 뺀다). 회색 줄(그 외 · 직무 없음)은 끝에 */
+  jobs: { id: string | null; name: string | null; n: number; kind: 'job' | 'other' | 'none'; folded?: number }[] | null
+  /** 조직별 재직자 칩 — 사람 수 순. `orgId` 가 null 이면 조직 없음, `folded` 가 있으면 "그 외 n곳" */
+  orgs: { id: string | null; name: string | null; n: number; folded?: number }[]
+  /** 보유 자산 합 · 자산 없는 재직자 — `asset.holder` 가 숨김이면 null */
+  assets: { held: number; none: number } | null
+}
+
+const byCount = <T extends { n: number; name: string | null }>(a: T, b: T) =>
+  b.n - a.n || (a.name ?? '').localeCompare(b.name ?? '', 'ko')
+
+/**
+ * 임직원 목록 위 세 카드의 값(리뷰 R-158). 서버가 준 줄(dto)만으로 센다 — 새 값을 만들지 않는다.
+ * 직무 · 조직 카드는 재직자 기준(시안 "재직자 n명 기준"), 보유 자산은 줄마다 온 보유 자산 수의 합이다.
+ */
+export function peopleFigures(people: readonly PersonDto[], show: { job: boolean; assets: boolean }): PeopleFigures {
+  const counts: Record<PersonStatus, number> = { ACTIVE: 0, ON_LEAVE: 0, LEFT: 0 }
+  for (const p of people) counts[p.status] += 1
+  const total = people.length
+  const order: PersonStatus[] = ['ACTIVE', 'ON_LEAVE', 'LEFT']
+  const dots = total <= PEOPLE_DOTS_MAX ? order.flatMap((s) => Array<PersonStatus>(counts[s]).fill(s)) : null
+  const active = people.filter((p) => p.status === 'ACTIVE')
+
+  let jobs: PeopleFigures['jobs'] = null
+  if (show.job) {
+    const m = new Map<string, { id: string; name: string; n: number }>()
+    let none = 0
+    for (const p of active) {
+      if (!p.jobRoleId) { none += 1; continue }
+      const row = m.get(p.jobRoleId) ?? { id: p.jobRoleId, name: p.jobRoleName ?? '', n: 0 }
+      row.n += 1
+      m.set(p.jobRoleId, row)
+    }
+    const sorted = [...m.values()].sort(byCount)
+    // 일곱 개 이상이면 앞 여섯 + 회색 한 줄 — 딱 일곱이어도 묶는다(공통 4 "일곱 개 이상")
+    const head = sorted.length > JOB_BARS_MAX ? sorted.slice(0, JOB_BARS_MAX) : sorted
+    const rest = sorted.slice(head.length)
+    jobs = [
+      ...head.map((r) => ({ ...r, kind: 'job' as const })),
+      ...(rest.length ? [{ id: null, name: null, n: rest.reduce((s, r) => s + r.n, 0), kind: 'other' as const, folded: rest.length }] : []),
+      ...(none ? [{ id: null, name: null, n: none, kind: 'none' as const }] : []),
+    ]
+  }
+
+  const om = new Map<string | null, { id: string | null; name: string | null; n: number }>()
+  for (const p of active) {
+    const row = om.get(p.orgId) ?? { id: p.orgId, name: p.orgName, n: 0 }
+    row.n += 1
+    om.set(p.orgId, row)
+  }
+  // 조직 없음은 끝에(직무 없음과 같은 자리)
+  const orgSorted = [...om.values()].sort((a, b) => Number(a.id === null) - Number(b.id === null) || byCount(a, b))
+  const orgs: PeopleFigures['orgs'] = orgSorted.length > ORG_CHIPS_MAX
+    ? [...orgSorted.slice(0, ORG_CHIPS_MAX - 1), {
+        id: null, name: null, n: orgSorted.slice(ORG_CHIPS_MAX - 1).reduce((s, r) => s + r.n, 0), folded: orgSorted.length - (ORG_CHIPS_MAX - 1),
+      }]
+    : orgSorted
+
+  const assets = show.assets
+    ? { held: people.reduce((s, p) => s + (p.assetCount ?? 0), 0), none: active.filter((p) => (p.assetCount ?? 0) === 0).length }
+    : null
+
+  return { total, counts, dots, jobs, orgs, assets }
 }

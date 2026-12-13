@@ -92,7 +92,8 @@ export function PeopleEditor({
                   {showJob && <td title={p.jobRoleName ?? undefined}>{p.jobRoleName ?? ''}</td>}
                   {/* 퇴사의 파기됨 · 파기 예정일 꼬리표는 상태 아래 둘째 줄 — 말줄임 밖이라 날짜가 잘리지 않는다(R-65 마) */}
                   <td className="people__status" title={statusTitle(p)}>
-                    {ko.personStatus[p.status]}
+                    {/* 상태는 한 단어 꼬리표(13-224) — 무채색, 퇴사는 옅게(시안 README 공통 6) */}
+                    <span className={`people__state${p.status === 'LEFT' ? ' people__state--left' : ''}`}>{ko.personStatus[p.status]}</span>
                     {p.disposed ? (
                       <span className="tag tag--quiet">{ko.disposed}</span>
                     ) : (
@@ -102,7 +103,15 @@ export function PeopleEditor({
                   {/* 보유 자산 n대 → 그 사람으로 거른 자산 목록(step-U 연결 이동 표). 0 이면 숫자만 */}
                   {showAssets && (
                     <td className="people__num">
-                      {p.assetCount ? <Link href={assetListHref(locale, { holderId: p.id })}>{p.assetCount}</Link> : (p.assetCount ?? '')}
+                      {/* 작은 칸은 보유 대수만큼(다섯 칸까지) — 같은 수를 글자로 옆에 둔다(시안 PeopleInfo) */}
+                      {p.assetCount ? (
+                        <Link href={assetListHref(locale, { holderId: p.id })} className="people__held">
+                          <span className="people__held-marks" aria-hidden>
+                            {Array.from({ length: Math.min(p.assetCount, 5) }, (_, i) => <i key={i} />)}
+                          </span>
+                          {p.assetCount}
+                        </Link>
+                      ) : (p.assetCount ?? '')}
                     </td>
                   )}
                   {canManage && (
