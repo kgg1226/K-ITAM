@@ -3672,6 +3672,14 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .assets__donut .hw-donut__legend { width: auto; flex: 1 1 auto; min-width: max-content; }
 .assets__donut .hw-donut__legend li { grid-template-columns: 10px minmax(max-content, 1fr) auto; }
 .assets__donut .hw-donut__legend a { white-space: nowrap; }
+/* 카드 안 폭 300px 미만(사이드바를 편 1280px 등)이면 도넛 112px · 간격 20px — 세 자리 숫자까지 범례가 옆에 놓인다(리뷰 217, 디자인 합의).
+   고리 두께(12px) · 가운데 숫자 28px 은 그대로. 그래도 넘치면 위 flex-wrap 이 범례째 아래로 내린다 */
+.assets__card--status { container-type: inline-size; }
+@container (width < 300px) {
+  .assets__donut { column-gap: 20px; }
+  .assets__donut .hw-donut__ring { width: 112px; height: 112px; }
+  .assets__donut .hw-donut__hole { width: 88px; height: 88px; }
+}
 .assets__dot--lost { background: var(--red); }
 .hw-donut__legend .is-warn { color: var(--amber); }
 .hw-donut__legend .is-bad { color: var(--red); }
