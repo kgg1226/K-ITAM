@@ -295,12 +295,32 @@ export function warrantyTimeline(rows: readonly { id: string; assetNo: string; d
   return { points, beforeSpan, afterSpan }
 }
 
-/** 타임라인에서 글자를 붙이는 점의 수 — 넘으면 오늘에 가까운 점부터 붙이고 나머지는 점과 `title` 만(글자가 겹치지 않게) */
+/** 타임라인에서 글자를 붙이는 점의 수 상한 — 넘으면 오늘에 가까운 점부터 붙이고 나머지는 점과 `title` 만 */
 export const WARRANTY_LABELS = 6
 
-/** 글자를 붙일 점 — 오늘에 가까운 순 앞 `n` 개. 같은 거리면 지난 쪽이 먼저(이미 만료된 것이 급하다) */
-export function labeledPoints(points: readonly WarrantyPoint[], n = WARRANTY_LABELS): Set<string> {
-  return new Set([...points].sort((a, b) => Math.abs(a.days) - Math.abs(b.days) || a.days - b.days).slice(0, n).map((p) => p.date))
+/** 글자 상자의 가로 범위 — 같은 단위(화면은 px)면 무엇이든 */
+export type LabelSpan = { from: number; to: number }
+export type LabelSide = 'up' | 'down'
+
+/**
+ * 글자를 붙일 점과 그 줄(위 · 아래) — 오늘에 가까운 순(같은 거리면 지난 쪽이 먼저, 이미 만료된 것이 급하다)으로 `n` 개까지 고르되,
+ * 붙였을 때 같은 줄의 다른 글자와 가로로 겹치는 점은 건너뛴다(그 점은 점 · `title` 만, 리뷰 R-162).
+ * 줄은 고른 점을 날짜 순으로 놓고 위 · 아래를 번갈아 쓴다. `span` 을 주지 않으면 글자 폭을 보지 않는다.
+ */
+export function labeledPoints(
+  points: readonly WarrantyPoint[], span: (p: WarrantyPoint) => LabelSpan = () => ({ from: 0, to: 0 }), n = WARRANTY_LABELS,
+): Map<string, LabelSide> {
+  const byNear = [...points].sort((a, b) => Math.abs(a.days) - Math.abs(b.days) || a.days - b.days)
+  let chosen: WarrantyPoint[] = []
+  for (const p of byNear) {
+    if (chosen.length >= n) break
+    const trial = [...chosen, p].sort((a, b) => a.days - b.days)
+    const rows: LabelSpan[][] = [[], []]
+    trial.forEach((q, i) => rows[i % 2]!.push(span(q)))
+    const clash = rows.some((row) => row.some((a, i) => row.slice(i + 1).some((b) => a.from < b.to && b.from < a.to)))
+    if (!clash) chosen = trial
+  }
+  return new Map(chosen.map((q, i) => [q.date, i % 2 === 0 ? 'up' : 'down']))
 }
 
 /** 분류 막대 — 대수 순 앞 `n` 개는 범주색, 나머지는 "그 외 n개" 한 줄(design-system "차트" · 시안 README 공통 4) */

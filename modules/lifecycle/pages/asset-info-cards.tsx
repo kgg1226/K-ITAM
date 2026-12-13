@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { showDate } from '@/core/ui/date'
 import type { OpStatus } from '../dto'
-import { dayClass, daysLeftText, labeledPoints, WARRANTY_SPAN_DAYS } from '../rules'
+import { dayClass, daysLeftText, labeledPoints, WARRANTY_SPAN_DAYS, type LabelSpan, type WarrantyPoint } from '../rules'
 import type { AssetButton, AssetListFigures, AssetStatusCounts } from '../service'
 import { ko } from '../locales/ko'
 
@@ -133,6 +133,17 @@ function ClassCard({ figures, classHref }: { figures: AssetListFigures; classHre
   )
 }
 
+/**
+ * 타임라인 글자를 고를 때 가정하는 그림 폭(px) — 좁은 칸(1280px 의 세 카드 줄 · 390px 한 줄, 실제 324 ~ 410px)과
+ * 넓은 칸(1080px 이하 두 카드 줄에서 카드가 한 줄을 다 쓸 때, 600px 이상). 넓은 쪽 글자는 컨테이너 질의로 바꿔 보인다(globals.css).
+ */
+const TL_NARROW_PX = 320
+const TL_WIDE_PX = 600
+/** 글자 폭 어림(12px) — 자산번호는 고정폭 글꼴, 한글은 한 자 12px. 실제보다 조금 넉넉하게 잡는다 */
+const textPx = (s: string, mono: boolean) => [...s].reduce((w, c) => w + (c.charCodeAt(0) > 0x7f ? 12 : c === ' ' ? 4 : mono ? 7.3 : 7.5), 0)
+/** 글자와 글자 사이에 둘 틈(px) */
+const TL_GAP_PX = 8
+
 function WarrantyCard({ figures, warrantyHref }: { figures: AssetListFigures; warrantyHref: (assetId: string) => string }) {
   const { points, beforeSpan, afterSpan } = figures.warranty
   // 보이는 범위 — 점과 오늘을 모두 담는 가장 좁은 구간, 1년 밖에 모은 자산이 있으면 그쪽 끝을 1년으로 편다. 양 끝에 4% 여백
@@ -141,8 +152,24 @@ function WarrantyCard({ figures, warrantyHref }: { figures: AssetListFigures; wa
   const span = Math.max(1, hi - lo)
   const pos = (days: number) => 4 + ((days - lo) / span) * 92
   const x = (days: number) => `${pos(days)}%`
-  const labeled = labeledPoints(points)
-  let n = 0
+  const end = (days: number) => pos(days) > 72
+  const text = (p: WarrantyPoint) => {
+    const first = p.assets[0]!
+    return {
+      label: p.assets.length > 1 ? ko.infoPointMany(first.assetNo, p.assets.length - 1) : first.assetNo,
+      // 보이는 글은 사건의 말 없이(카드 이름이 무엇이 끝나는지 말한다, 13-224), 읽는 글은 "만료 n일 전"
+      left: daysLeftText(ko.dayEvent.expire, p.days, '', 'bare'),
+    }
+  }
+  // 글자 상자의 가로 범위 — 점에서 오른쪽으로(left -7px), 오른쪽 끝 점(is-end)은 왼쪽으로 편다. 틈은 오른쪽 끝에 더한다
+  const spanAt = (width: number) => (p: WarrantyPoint): LabelSpan => {
+    const t = text(p)
+    const w = Math.max(textPx(t.label, true), textPx(t.left, false)) + TL_GAP_PX
+    const at = (pos(p.days) / 100) * width
+    return end(p.days) ? { from: at + 7 - w, to: at + 7 } : { from: at - 7, to: at - 7 + w }
+  }
+  const narrow = labeledPoints(points, spanAt(TL_NARROW_PX))
+  const wide = labeledPoints(points, spanAt(TL_WIDE_PX))
   return (
     <section className="info-card assets__card assets__card--warranty" aria-labelledby="assets-info-warranty">
       <header className="info-card__head">
@@ -160,16 +187,16 @@ function WarrantyCard({ figures, warrantyHref }: { figures: AssetListFigures; wa
           <ol className="assets__tl-points">
             {points.map((p) => {
               const first = p.assets[0]!
-              const label = p.assets.length > 1 ? ko.infoPointMany(first.assetNo, p.assets.length - 1) : first.assetNo
-              // 보이는 글은 사건의 말 없이(카드 이름이 무엇이 끝나는지 말한다, 13-224), 읽는 글은 "만료 n일 전"
-              const left = daysLeftText(ko.dayEvent.expire, p.days, '', 'bare')
+              const { label, left } = text(p)
               const full = daysLeftText(ko.dayEvent.expire, p.days)
               const tone = p.days < 0 ? 'd3' : dayClass(p.days)
-              const show = labeled.has(p.date)
-              const side = show ? (n++ % 2 === 0 ? 'up' : 'down') : 'none'
+              // 좁은 칸 · 넓은 칸 각각의 줄 — 글자가 겹칠 점은 그 칸에서 글자 없이 점 · title 만(R-162)
+              const side = narrow.get(p.date) ?? 'none'
+              const sideWide = wide.get(p.date) ?? 'none'
+              const show = side !== 'none' || sideWide !== 'none'
               return (
                 // 오른쪽 끝의 글자는 점 왼쪽으로 펼친다 — 카드 밖으로 넘치지 않게
-                <li key={p.date} className={`assets__tl-point is-${side}${pos(p.days) > 72 ? ' is-end' : ''}`} style={{ left: x(p.days) }}>
+                <li key={p.date} className={`assets__tl-point is-${side} is-w-${sideWide}${end(p.days) ? ' is-end' : ''}`} style={{ left: x(p.days) }}>
                   <Link href={warrantyHref(first.id)} className={`assets__tl-dot assets__tl-dot--${tone}`}
                     title={`${label} · ${showDate(p.date)} · ${left}`} aria-label={`${label} ${showDate(p.date)} ${full}`} />
                   {show && (
