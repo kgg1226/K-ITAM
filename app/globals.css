@@ -1891,6 +1891,9 @@ main { padding: 28px 32px 48px; min-width: 0; }
 /* 갱신일 · 근거는 꼬리표 아래 한 줄 — 좁은 칸에서 낱말마다 꺾이지 않게 */
 .plan-summary__renew { display: block; margin-top: 3px; font-size: 12px; color: var(--tx3); white-space: nowrap; }
 .plan-summary__renew .dday { margin-left: 6px; }
+/* 남은 날 · 출처 묶음(리뷰 R-164) — 묶음이 한 줄, 그 안의 남은 날은 글 흐름대로 */
+.plan-summary__renew-tail { display: block; white-space: nowrap; }
+.plan-summary__renew-tail .dday { display: inline; margin-left: 0; }
 /* 빈 좌석 줄(13-182 · 13-184) — 좌석 칸 아래. 월 결제는 경고색, 연 결제는 안내색 — 글도 다르다 */
 .plan-summary__idle { display: block; margin-top: 4px; font-size: 12px; overflow-wrap: anywhere; }
 .plan-summary__idle--monthly { color: var(--amber); }
