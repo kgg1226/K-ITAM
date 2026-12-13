@@ -257,8 +257,26 @@ describe('자산 목록 인포그래픽형 카드(13-234 · R-152)', () => {
   })
   it('글자를 붙일 점 — 오늘에 가까운 순 앞 n 개, 같은 거리면 지난 쪽', () => {
     const pts = [-10, 10, 3, 200, -400].map((days, i) => ({ date: `d${i}`, days, assets: [] }))
-    expect([...labeledPoints(pts, 3)].sort()).toEqual(['d0', 'd1', 'd2'])
-    expect([...labeledPoints(pts.slice(0, 2), 1)]).toEqual(['d0'])
+    expect([...labeledPoints(pts, undefined, 3).keys()].sort()).toEqual(['d0', 'd1', 'd2'])
+    expect([...labeledPoints(pts.slice(0, 2), undefined, 1).keys()]).toEqual(['d0'])
+    // 줄은 고른 점의 날짜 순으로 위 · 아래 번갈아
+    expect([...labeledPoints(pts, undefined, 3)].sort()).toEqual([['d0', 'up'], ['d1', 'up'], ['d2', 'down']])
+  })
+  it('글자를 붙일 점 — 같은 줄의 글자와 가로로 겹치는 점은 건너뜀 (R-162)', () => {
+    const pts = [1, 2, 3].map((days) => ({ date: `d${days}`, days, assets: [] }))
+    // 점 하나 = 1, 글자 폭 10 — 셋 모두 서로 겹친다
+    const span = (p: { days: number }) => ({ from: p.days, to: p.days + 10 })
+    // 줄이 다르면 둘(위 · 아래), 셋째는 어느 줄에 가도 겹쳐 건너뛴다
+    expect([...labeledPoints(pts, span)]).toEqual([['d1', 'up'], ['d2', 'down']])
+    // 줄이 하나뿐인 셈(상한 1)이면 가장 가까운 하나만
+    expect([...labeledPoints(pts, span, 1)]).toEqual([['d1', 'up']])
+    // 넷째가 멀리 있으면 그 점은 붙는다 — 건너뛴 점 다음도 계속 본다
+    const far = [...pts, { date: 'd40', days: 40, assets: [] }]
+    expect([...labeledPoints(far, span)]).toEqual([['d1', 'up'], ['d2', 'down'], ['d40', 'up']])
+    // 지난 점이 같은 거리면 먼저 — 겹치면 앞으로 남은 쪽이 빠진다
+    const both = [{ date: 'm2', days: -2, assets: [] }, { date: 'p2', days: 2, assets: [] }, { date: 'p3', days: 3, assets: [] }]
+    const wide = (p: { days: number }) => ({ from: p.days, to: p.days + 10 })
+    expect([...labeledPoints(both, wide).keys()]).toEqual(['m2', 'p2'])
   })
   it('분류 막대 — 대수 순 앞 여섯, 나머지는 "그 외" 의 종류 수 · 대수, 0 대는 뺀다', () => {
     const rows = Array.from({ length: 8 }, (_, i) => ({ classId: `c${i}`, name: `분류${i}`, count: i }))
