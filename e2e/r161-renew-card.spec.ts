@@ -77,5 +77,13 @@ test('갱신 임박 카드 — 큰 숫자 = 필터 건수(지난 갱신 포함),
   await page.goto(`/ko/software?q=${encodeURIComponent(`예시 다가올 도구 ${tag}`)}`)
   await expect(region(page, '갱신 임박').locator('.sw-renew__split')).toHaveText('90일 안 1건')
 
+  // 0건 — 큰 숫자 "0 건" 과 안내 줄은 그대로, 보조 줄 없음(리뷰 214). 200일 뒤 것만 걸러 본다
+  await page.goto(`/ko/software?q=${encodeURIComponent(`예시 먼 도구 ${tag}`)}`)
+  const none = region(page, '갱신 임박')
+  await expect(none.locator('.info-card__big')).toHaveText('0 건')
+  await expect(none.locator('.sw-renew__split')).toHaveCount(0)
+  await expect(none.locator('.info-card__empty')).toHaveText('90일 안에 갱신할 소프트웨어가 없습니다')
+  if (process.env.SHOT_DIR) await none.screenshot({ path: `${process.env.SHOT_DIR}/r161-renew-card-empty-light-1280.png` })
+
   expect(errors).toEqual([])
 })

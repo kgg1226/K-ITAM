@@ -98,16 +98,14 @@ export function SoftwareFigures({ rows, costs, showCost, seeSeats, monthly, diff
       {showCost && (
         <section className="info-card sw-card-renew" aria-labelledby="sw-renew">
           <h2 id="sw-renew" className="sw-figures__title"><Link href={renewHref} aria-current={renewCurrent || undefined}>{ko.filterRenewSoon}</Link></h2>
+          <p className="info-card__big tnum">{soon.length} <span className="sw-figures__unit">{ko.infoRenewUnit}</span></p>
+          {/* "90일 안 n건 · 지난 갱신 n건" — 0건인 쪽은 뺀다(둘 다 0 이면 줄째 없음), 지난 갱신은 위험색(13-236, 대시보드 13-193 ④ 와 같은 꼴) */}
           {soon.length > 0 && (
-            <>
-              <p className="info-card__big tnum">{soon.length} <span className="sw-figures__unit">{ko.infoRenewUnit}</span></p>
-              {/* "90일 안 n건 · 지난 갱신 n건" — 0건인 쪽은 뺀다, 지난 갱신은 위험색(13-236, 대시보드 계약 갱신 13-193 ④ 와 같은 꼴) */}
-              <p className="sw-figures__sub sw-renew__split">
-                {renewing.length > 0 && ko.infoRenewSoon(RENEW_SOON_DAYS, renewing.length)}
-                {renewing.length > 0 && past > 0 && ' · '}
-                {past > 0 && <span className="is-bad">{ko.infoRenewPast(past)}</span>}
-              </p>
-            </>
+            <p className="sw-figures__sub sw-renew__split">
+              {renewing.length > 0 && ko.infoRenewSoon(RENEW_SOON_DAYS, renewing.length)}
+              {renewing.length > 0 && past > 0 && ' · '}
+              {past > 0 && <span className="is-bad">{ko.infoRenewPast(past)}</span>}
+            </p>
           )}
           {first ? (
             <>
