@@ -1647,8 +1647,10 @@ main { padding: 28px 32px 48px; min-width: 0; }
   display: flex; gap: 10px; align-items: flex-end; height: 180px;
   /* 칸이 달 이름보다 좁아지지 않게 — 줄은 내용 폭까지 늘고(가로 스크롤), 넓은 화면에서는 칸을 채운다(리뷰 R-165) */
   width: max-content; min-width: max(32rem, 100%);
-  /* 기준을 잘못 잡아 막대가 칸을 넘으면 잘려 보이게 둔다 — 조용히 같은 높이가 되지 않는다. */
-  overflow: hidden;
+  /* 기준을 잘못 잡아 막대가 칸을 넘으면 잘려 보이게 둔다 — 조용히 같은 높이가 되지 않는다.
+     `hidden` 이 아니라 `clip` — `hidden` 은 이 줄을 스크롤 상자로 만들어, 이번 달 칸의 `scroll-initial-target` 이 바깥 `.scroll-x` 가 아닌
+     이 줄(넘치지 않음)을 기준으로 잡아 아무 데도 밀지 않았다(리뷰 R-168). 자르는 모습은 같다 */
+  overflow: clip;
 }
 /* 칸 최소 폭은 내용(달 이름 한 줄) — 2.5rem 고정이면 "2026/07" 이 칸을 넘어 이웃과 붙는다(리뷰 R-165) */
 .bars li { flex: 1 1 0; display: flex; flex-direction: column; gap: 6px; height: 100%; min-width: max-content; }
@@ -1668,6 +1670,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
   font-variant-numeric: tabular-nums;
 }
 .bars li.is-now .bars__label { color: var(--tx); font-weight: 600; }
+/* 좁아 가로로 밀 때 이번 달 칸에서 시작(리뷰 R-168 — R-141 과 같은 방법). 지원하지 않으면 ScrollToNow. 이번 달이 기간 밖이면 첫 달에서 시작 */
+.bars li.is-now { scroll-initial-target: nearest; }
 /* 환불로 그 달 실지출이 음수가 되면 0 인 달과 똑같이 보인다. 라벨로 가른다. */
 .bars__minus { font-size: 12px; color: var(--red); text-align: center; }
 

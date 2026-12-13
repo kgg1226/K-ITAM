@@ -22,6 +22,7 @@ import { fields } from '../visibility'
 import DashSoftware from './dash-software'
 import DashHardware from './dash-hardware'
 import { CostFigures, CostGantt, type GanttRow } from './cost-info'
+import { ScrollToNow } from './stack-scroll-now'
 
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/
 /**
@@ -260,6 +261,8 @@ export default async function CostDashboardPage(props: {
                 </li>
               ))}
             </ul>
+            {/* 좁아 가로로 밀 때 이번 달 칸에서 시작(리뷰 R-168, R-141 과 같은 방법) — 지원하지 않는 브라우저 대비 */}
+            <ScrollToNow box=".scroll-x" now=".bars > li.is-now" />
           </div>
         )}
         <p className="costs__legend">
