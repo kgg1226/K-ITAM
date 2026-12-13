@@ -14,6 +14,8 @@ import { ko } from '../locales/ko'
 import { PeopleEditor } from './people-editor'
 import { PersonNew } from './person-new'
 import { assetHolderRef, fields } from '../visibility'
+import { peopleFigures } from '../rules'
+import { PeopleInfoCards } from './people-info'
 
 const STATUSES: PersonStatus[] = ['ACTIVE', 'ON_LEAVE', 'LEFT']
 
@@ -35,7 +37,14 @@ export default async function PeopleListPage(props: {
   // 조직 · 직무 필터(step-U U-12k) — 목록에 있는 값만 받는다. 조직은 하위 조직까지(13-44), 직무는 직무가 보일 때만
   const orgTreeId = orgs.some((o) => o.id === q.orgId) ? q.orgId : undefined
   const jobRoleId = showJob && roles.some((r) => r.id === q.jobRoleId) ? q.jobRoleId : undefined
-  const people = await listPeople(ctx, { status, current, orgTreeId, jobRoleId })
+  const filtered = Boolean(status || current || orgTreeId || jobRoleId)
+  // 위 세 카드는 거르기와 무관하게 전체 임직원으로 센다(R-158) — 거르기가 없으면 같은 줄을 다시 읽지 않는다
+  const [people, everyone] = await Promise.all([
+    listPeople(ctx, { status, current, orgTreeId, jobRoleId }),
+    filtered ? listPeople(ctx) : null,
+  ])
+  const showAssets = canSeeField(ctx, assetHolderRef)
+  const figures = peopleFigures(everyone ?? people, { job: showJob, assets: showAssets })
   // 임직원 추가(13-119) — 머리 주 단추와 추가 칸을 같은 판정으로 그린다. 권한 없이 `?new=1` 이면 칸을 그리지 않는다
   const canManage = canManageDirectory(ctx)
   const filterNow = { status: current ? ('CURRENT' as const) : status, orgId: orgTreeId, jobRoleId }
@@ -57,9 +66,12 @@ export default async function PeopleListPage(props: {
         />
       )}
 
+      <PeopleInfoCards locale={locale} f={figures} orgNow={orgTreeId} />
+
       {/* 필터 줄(13-118) — 상태 · 조직 · 직무를 고르면 곧바로 거른다("조회" 단추 없음, S-1). 720px 아래에서는 "거르기 n" 으로 접는다 */}
 
-      <FilterBar label={ko.peopleTitle} picked={[current || status, orgTreeId, jobRoleId].filter(Boolean).length}>
+      {/* 칩 · 링크로 거르기가 바뀌면 고르기 칸을 새로 그린다 — defaultValue 는 처음 그릴 때만 읽힌다 */}
+      <FilterBar key={`${filterNow.status ?? ''}|${orgTreeId ?? ''}|${jobRoleId ?? ''}`} label={ko.peopleTitle} picked={[current || status, orgTreeId, jobRoleId].filter(Boolean).length}>
         <div>
           <label htmlFor="status">{ko.colStatus}</label>
           <select id="status" name="status" defaultValue={current ? 'CURRENT' : (status ?? '')}>
@@ -90,16 +102,23 @@ export default async function PeopleListPage(props: {
         )}
       </FilterBar>
 
-      <PeopleEditor
-        locale={locale}
-        people={people}
-        canManage={canManage}
-        canMarkLeft={canMarkPersonLeft(ctx)}
-        // 숨긴 열은 머리째 그리지 않는다 — 값은 service 가 이미 뺐다(07-permissions, 단계 U-4)
-        showEmail={canSeeField(ctx, fields.email)}
-        showJob={showJob}
-        showAssets={canSeeField(ctx, assetHolderRef)}
-      />
+      {/* 목록은 카드 하나에(시안 PeopleInfo) — 열 · 줄 단추는 screens 그대로 */}
+      <section className="info-card people__list" aria-labelledby="people-list-title">
+        <header className="info-card__head">
+          <h2 id="people-list-title" className="info-card__title">{ko.peopleListTitle}</h2>
+        </header>
+        <PeopleEditor
+          locale={locale}
+          people={people}
+          canManage={canManage}
+          canMarkLeft={canMarkPersonLeft(ctx)}
+          // 숨긴 열은 머리째 그리지 않는다 — 값은 service 가 이미 뺐다(07-permissions, 단계 U-4)
+          showEmail={canSeeField(ctx, fields.email)}
+          showJob={showJob}
+          showAssets={showAssets}
+        />
+        {people.length > 0 && <p className="info-card__note">{ko.listCount(people.length)}</p>}
+      </section>
     </section>
   )
 }
