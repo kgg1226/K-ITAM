@@ -6,7 +6,7 @@ import {
   CRITERIA_MAX, DEFAULT_CRITERIA, canChangeStatus, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, isGrade, isUpgrade,
   RETAIN_MONTHS, defaultRetainUntil, earliestRetainDay, isRetainTooEarly,
   keepEditOpen, regradeOutcome, retainUntilFrom, showRegradeLine, statusDenied,
-  countSiblingDupes, findSiblingNamed, orgLabels, peopleFigures, PEOPLE_DOTS_MAX,
+  countSiblingDupes, findSiblingNamed, orgLabels, peopleFigures, PEOPLE_DOTS_MAX, orgSplit, sharePct,
 } from './rules'
 import { ko } from './locales/ko'
 
@@ -260,5 +260,23 @@ describe('임직원 목록 카드 값 (R-158)', () => {
     const rows = [person({ assetCount: 2 }), person({ assetCount: 0 }), person({ status: 'ON_LEAVE', assetCount: 0 }), person({ status: 'LEFT', assetCount: 1 })]
     expect(peopleFigures(rows, { job: false, assets: true }).assets).toEqual({ held: 3, none: 1 })
     expect(peopleFigures(rows, { job: false, assets: false }).assets).toBeNull()
+  })
+})
+
+describe('조직도 상세 비율 · 소속 (R-159)', () => {
+  it('비율은 반올림, 전체가 0 이면 없음', () => {
+    expect(sharePct(22, 38)).toBe(58)
+    expect(sharePct(0, 0)).toBeNull()
+  })
+  it('하위 조직 인원 순 · 앞 여섯 + 그 외 · 바로 속한 사람은 끝', () => {
+    const kids = Array.from({ length: 8 }, (_, i) => ({ id: `o${i}`, name: `조직${i}`, peopleCount: 8 - i }))
+    const parts = orgSplit({ peopleCount: 40, children: kids })
+    expect(parts.map((p) => p.kind)).toEqual(['org', 'org', 'org', 'org', 'org', 'org', 'other', 'direct'])
+    expect(parts[0]).toMatchObject({ id: 'o0', n: 8 })
+    expect(parts[6]).toMatchObject({ n: 2 + 1, folded: 2 })
+    expect(parts[7]).toMatchObject({ n: 40 - 36 })
+    expect(orgSplit({ peopleCount: 3, children: [{ id: 'a', name: '가', peopleCount: 0 }] })).toEqual([
+      { id: 'a', name: '가', n: 0, kind: 'org' }, { id: null, name: null, n: 3, kind: 'direct' },
+    ])
   })
 })

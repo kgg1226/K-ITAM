@@ -1340,11 +1340,6 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .purchase__form label { display: grid; gap: 4px; color: var(--tx2); }
 .purchase__field { display: grid; gap: 4px; color: var(--tx2); }
 .purchase__form input { height: 32px; padding: 0 10px; border: 1px solid var(--bd2); border-radius: 6px; font: inherit; font-variant-numeric: tabular-nums; }
-/* 조직 상세 안의 소프트웨어 월 환산 한 칸(cost 조각, U-12e) */
-.side-card.org-cost { gap: 4px; border-color: var(--bd); }
-.org-cost__title { margin: 0; font-size: 13px; font-weight: 600; color: var(--tx3); }
-.org-cost__amount { margin: 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.org-cost__help { margin: 0; font-size: 13px; color: var(--tx3); }
 
 @media (max-width: 720px) {
   .cost-card__split { grid-template-columns: 1fr; justify-items: center; }
@@ -4039,3 +4034,58 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 @media (max-width: 720px) {
   .people__figures { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ── 조직도 인포그래픽형(리뷰 R-159, 시안 docs/design/mockup/pages-info-1212/OrgInfo) ──
+   왼쪽 조직도를 넓히고 줄마다 인원 막대(고른 줄 --a700, 최상위 --a400, 그 밖 --a200), 오른쪽 상세는 조직장 줄 · 숫자 카드 셋 · 소속 막대 */
+.split-pane--org { grid-template-columns: minmax(18rem, 5fr) minmax(0, 7fr); }
+.split-pane--solo { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 64rem) { .split-pane--org { grid-template-columns: minmax(0, 1fr); } }
+.tree__head:has(.tree__note) { flex-wrap: wrap; }
+.tree__note { order: 3; flex: 1 0 100%; font-size: 12px; color: var(--tx3); }
+.tree__bar { display: flex; align-items: center; height: 100%; padding: 0 8px; }
+.tree__bar i { display: block; height: 10px; min-width: 4px; border-radius: 0 4px 4px 0; background: var(--a200); }
+.tree__row[data-level='1'] .tree__bar i { background: var(--a400); }
+.tree__row[aria-current='true'] .tree__bar i { background: var(--a700); }
+.org-head__lead { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; }
+.org-head__lead a { color: var(--tx); font-weight: 600; text-decoration: none; }
+.org-head__lead a:hover { color: var(--a900); text-decoration: underline; }
+.org-head__lead-label { font-size: 13px; color: var(--tx3); }
+.org-head__avatar {
+  display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; flex: none;
+  background: var(--a50); color: var(--a700); font-size: 14px; font-weight: 700;
+}
+.org-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 12px; }
+.org-figs > .org-head__stats { display: contents; }
+.org-fig { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 14px 16px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg); }
+.org-fig dt, .org-fig__label { margin: 0; font-size: 13px; font-weight: 600; color: var(--tx2); }
+.org-fig dd { margin: 0; }
+.org-fig__big { margin: 0; display: flex; align-items: baseline; gap: 4px; }
+.org-fig__big a, .org-fig__big span { display: inline-flex; align-items: baseline; gap: 4px; color: var(--tx); text-decoration: none; }
+.org-fig__big a:hover .org-fig__num { text-decoration: underline; }
+.org-fig__num { font-size: 28px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.org-fig__unit { font-size: 13px; color: var(--tx3); }
+.org-fig__bar { display: block; height: 8px; border-radius: 4px; background: var(--a200); overflow: hidden; }
+.org-fig__bar i { display: block; height: 100%; min-width: 4px; background: var(--a700); border-radius: 4px 0 0 4px; }
+.org-fig__sub, .org-fig__note { margin: 0; font-size: 12px; color: var(--tx3); overflow-wrap: anywhere; }
+.org-split { display: flex; flex-direction: column; gap: 8px; }
+.org-split__title { margin: 0; font-size: 13px; font-weight: 600; color: var(--tx2); }
+.org-split__empty { margin: 0; font-size: 13px; color: var(--tx2); }
+.org-split__bar { display: flex; gap: 2px; height: 16px; }
+.org-split__bar span { display: block; min-width: 4px; }
+.org-split__bar span:first-child { border-radius: 4px 0 0 4px; }
+.org-split__bar span:last-child { border-radius: 0 4px 4px 0; }
+.org-split__bar span:only-child { border-radius: 4px; }
+.org-split__legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--tx2); }
+.org-split__legend li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.org-split__legend i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.org-split__legend b { color: var(--tx); font-weight: 600; }
+.org-split__legend small { font-size: 12px; color: var(--tx3); }
+.org-split__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 12em; }
+/* 숫자 카드 안은 예전 조직 머리 칸 글자 규칙(.org-head__stats dd 14px 굵게)을 받지 않는다. 조각 상자는 칸을 만들지 않는다 */
+.org-figs > .panel { display: contents; }
+.org-head__stats .org-fig dd { margin: 0; font-size: 12px; font-weight: 400; }
+.org-fig { container-type: inline-size; }
+.org-fig .org-fig__num { white-space: nowrap; overflow-wrap: normal; }
+/* 좁은 카드에서 금액이 줄을 넘기지 않게 대표 숫자를 22px 로(글자 크기 여섯 단계 안, 13-218) */
+@container (max-width: 11rem) { .org-fig .org-fig__num { font-size: 22px; } }
+.org-fig .org-fig__sub, .org-fig .org-fig__note { word-break: keep-all; }

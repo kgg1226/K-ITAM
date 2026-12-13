@@ -297,3 +297,29 @@ export function peopleFigures(people: readonly PersonDto[], show: { job: boolean
 
   return { total, counts, dots, jobs, orgs, assets }
 }
+
+/** 전체에서 차지하는 비율(%) — 반올림, 전체가 0 이면 null(비율을 적지 않는다) */
+export function sharePct(part: number, total: number): number | null {
+  return total > 0 ? Math.round((part / total) * 100) : null
+}
+
+export type OrgSplitPart = { id: string | null; name: string | null; n: number; kind: 'org' | 'other' | 'direct'; folded?: number }
+
+/**
+ * 조직도 상세의 "구성원 n명의 소속"(리뷰 R-159, 시안 OrgInfo) — 바로 아래 하위 조직마다 하위 포함 인원(퇴사자 제외, 13-44),
+ * 그리고 이 조직에 바로 속한 사람(전체에서 하위 조직 인원을 뺀 값). 하위 조직은 인원 순 앞 여섯까지(범주색), 나머지는 "그 외 n곳",
+ * 바로 속한 사람은 맨 끝. 인원이 0 인 하위 조직도 남긴다(범례에 0).
+ */
+export function orgSplit(node: { peopleCount: number; children: readonly { id: string; name: string; peopleCount: number }[] }): OrgSplitPart[] {
+  const kids = [...node.children]
+    .map((c) => ({ id: c.id, name: c.name, n: c.peopleCount }))
+    .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'ko'))
+  const head = kids.length > JOB_BARS_MAX ? kids.slice(0, JOB_BARS_MAX) : kids
+  const rest = kids.slice(head.length)
+  const direct = Math.max(0, node.peopleCount - kids.reduce((s, k) => s + k.n, 0))
+  return [
+    ...head.map((k) => ({ ...k, kind: 'org' as const })),
+    ...(rest.length ? [{ id: null, name: null, n: rest.reduce((s, k) => s + k.n, 0), kind: 'other' as const, folded: rest.length }] : []),
+    { id: null, name: null, n: direct, kind: 'direct' as const },
+  ]
+}

@@ -10,6 +10,8 @@ export type TreeNode = {
   name: string
   href: string
   values: { text: string; zero?: boolean }[]
+  /** 값 막대의 길이(0 ~ 1) — `barWidth` 를 준 목록에서만 그린다(조직도 인원 막대, 리뷰 R-159). 글자 값이 같은 수를 말하므로 읽기 도구에는 숨긴다 */
+  bar?: number
   children: TreeNode[]
 }
 
@@ -32,7 +34,7 @@ function flatten(nodes: TreeNode[], level = 1, parentId: string | null = null, p
  * 위 · 아래 이동, 오른쪽 펼침(펼쳐 있으면 첫 하위로), 왼쪽 접힘(접혀 있거나 하위가 없으면 상위로), Home · End. Enter 는 링크 그대로.
  * ▾ · ▸ 는 마우스로 누르는 자리이고 이름("{이름} 펼치기")은 `title` 로 보인다 — 줄 안의 단추는 링크 안에 단추를 겹치게 되어 두지 않는다.
  */
-export function TreeList({ title, titleId, nameLabel, columns, nodes, pickedId, baseHref }: {
+export function TreeList({ title, titleId, nameLabel, columns, nodes, pickedId, baseHref, barWidth, note }: {
   title: string
   titleId: string
   /** 이름 칸 머리("분류" · "조직") */
@@ -42,6 +44,10 @@ export function TreeList({ title, titleId, nameLabel, columns, nodes, pickedId, 
   pickedId: string | null
   /** 고른 줄을 다시 누르면 가는 곳(고르기 풀기) */
   baseHref: string
+  /** 이름 칸과 값 칸 사이 막대 칸의 폭 — 주면 줄마다 `bar` 막대를 그린다 */
+  barWidth?: string
+  /** 머리 오른쪽 짧은 안내(예: 막대가 무엇을 뜻하는지) */
+  note?: string
 }) {
   const flat = useMemo(() => flatten(nodes), [nodes])
   const parents = useMemo(() => flat.filter((f) => f.node.children.length > 0).map((f) => f.node.id), [flat])
@@ -54,7 +60,7 @@ export function TreeList({ title, titleId, nameLabel, columns, nodes, pickedId, 
   // 탭 정류장 — 마지막으로 옮긴 줄, 없으면 고른 줄, 그것도 안 보이면 첫 줄
   const stop = [focusId, pickedId].find((id) => id && visible.some((f) => f.node.id === id)) ?? visible[0]?.node.id
 
-  const cols = `minmax(0, 1fr) ${columns.map((c) => c.width).join(' ')}`
+  const cols = `minmax(0, 1fr) ${barWidth ? `${barWidth} ` : ''}${columns.map((c) => c.width).join(' ')}`
 
   const move = (id: string | undefined) => {
     if (!id) return
@@ -118,7 +124,7 @@ export function TreeList({ title, titleId, nameLabel, columns, nodes, pickedId, 
           <li key={n.id} role="none">
             <Link
               ref={(el) => { if (el) refs.current.set(n.id, el); else refs.current.delete(n.id) }}
-              role="treeitem" className="tree__row" style={{ gridTemplateColumns: cols }}
+              role="treeitem" className="tree__row" style={{ gridTemplateColumns: cols }} data-level={level}
               href={picked ? baseHref : n.href} scroll={false} prefetch={false}
               aria-level={level} aria-expanded={hasKids ? open : undefined} aria-owns={hasKids && open ? sub : undefined}
               aria-current={picked ? 'true' : undefined}
@@ -139,6 +145,11 @@ export function TreeList({ title, titleId, nameLabel, columns, nodes, pickedId, 
                 ) : <span aria-hidden="true" className="tree__twisty" />}
                 <span className="tree__label" title={n.name}>{n.name}</span>
               </span>
+              {barWidth && (
+                <span className="tree__bar" aria-hidden="true">
+                  {(n.bar ?? 0) > 0 && <i style={{ width: `${Math.min(1, n.bar ?? 0) * 100}%` }} />}
+                </span>
+              )}
               {n.values.map((v, k) => (
                 <span key={k} className={`tree__val${columns[k]?.mono ? ' tree__val--mono' : ''}${v.zero ? ' tree__val--zero' : ''}`}>{' '}{v.text}</span>
               ))}
@@ -154,6 +165,7 @@ export function TreeList({ title, titleId, nameLabel, columns, nodes, pickedId, 
     <div className="tree">
       <div className="tree__head">
         <h2 id={titleId} className="tree__title">{title}</h2>
+        {note && <span className="tree__note">{note}</span>}
         {parents.length > 0 && (
           <span className="tree__all">
             <button type="button" className="tree__all-btn" onClick={() => setClosed(new Set())}>{common.treeExpandAll}</button>
@@ -167,6 +179,7 @@ export function TreeList({ title, titleId, nameLabel, columns, nodes, pickedId, 
       </div>
       <div className="tree__cols" aria-hidden="true" style={{ gridTemplateColumns: cols }}>
         <span>{nameLabel}</span>
+        {barWidth && <span />}
         {columns.map((c) => <span key={c.label} className={c.mono ? undefined : 'tree__col--num'}>{c.label}</span>)}
       </div>
       {renderLevel(nodes, 1)}

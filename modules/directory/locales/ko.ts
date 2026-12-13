@@ -195,4 +195,19 @@ export const ko = {
   peopleInfoEmpty: '아직 기록이 없습니다',
   peopleListTitle: '임직원 목록',
   listCount: (n: number) => `${n}건`,
+
+  // 조직도 인포그래픽형(03-decisions 13-234 · 리뷰 R-159, 기준 그림 mockup/pages-info-1212/OrgInfo.png)
+  orgBarNote: '막대 길이 = 하위 조직 포함 인원 · 퇴사자 제외',
+  orgPeopleUnit: '명',
+  orgAssetUnit: '대',
+  orgShareOfAll: (pct: number) => `회사의 ${pct}%`,
+  orgShareLabel: (what: string, part: string, all: string) => `${what} — 회사 전체 ${all} 가운데 ${part}`,
+  orgDirectPeople: (n: number) => `바로 속한 사람 ${n}명`,
+  orgAssetsScope: '하위 조직 포함',
+  orgSplitTitle: (n: number) => `구성원 ${n}명의 소속`,
+  orgSplitDirect: '직속',
+  orgSplitOther: (n: number) => `그 외 ${n}곳`,
+  orgSplitLabel: (parts: string) => `구성원의 소속 — ${parts}`,
+  orgSplitNoChild: '하위 조직이 없습니다',
+  orgFigEmpty: '아직 기록이 없습니다',
 } as const
