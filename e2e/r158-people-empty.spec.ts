@@ -20,7 +20,10 @@ async function post<T = { id: string }>(page: Page, url: string, data: unknown):
 
 const card = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
 
-async function eachView(page: Page, name: string, check: () => Promise<void>, views = [['light', 1280], ['light', 390], ['dark', 1280], ['dark', 390]] as const) {
+type View = readonly ['light' | 'dark', number]
+const ALL: readonly View[] = [['light', 1280], ['light', 390], ['dark', 1280], ['dark', 390]]
+
+async function eachView(page: Page, name: string, check: () => Promise<void>, views: readonly View[] = ALL) {
   for (const [theme, width] of views) {
     await page.setViewportSize({ width, height: 1000 })
     await page.goto('/ko/people')
@@ -125,7 +128,7 @@ test('값이 적을 때 · 예시 데이터 · 많을 때 — 안내 줄, 사람
     const chips = card(page, '조직별 재직자').locator('.people-fig__chip')
     await expect(chips).toHaveCount(10)
     await expect(chips.last()).toHaveText(/^그 외 \d+곳 \d+$/)
-  }, [['light', 1280], ['dark', 390]] as const)
+  }, [['light', 1280], ['dark', 390]])
 
   expect(errors).toEqual([])
 })
