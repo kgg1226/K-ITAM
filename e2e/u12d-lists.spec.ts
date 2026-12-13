@@ -71,7 +71,7 @@ test('소프트웨어 목록 — 표의 이용자/시트는 상한 있는 플랜
   // 7 − 4 = 3 이 아니라 미사용 4 · 초과 1석으로 셈이 맞는다(리뷰 55)
   await expect(seatBox.locator('.sw-figures__sub')).toHaveText('미사용 4 · 초과 1곳 1시트')
   await expect(cards.getByRole('link', { name: /월간 비용/ })).toBeVisible()
-  await expect(cards.getByRole('link', { name: /90일 안에 갱신/ })).toBeVisible()
+  await expect(cards.getByRole('link', { name: '갱신 임박', exact: true })).toBeVisible()
   await seatCard.click()
   await expect(page).toHaveURL(/state=over/)
   await expect(rows).toHaveCount(1)
