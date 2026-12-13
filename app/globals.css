@@ -2090,6 +2090,9 @@ main { padding: 28px 32px 48px; min-width: 0; }
 }
 .shared-card__facts dd { margin: 0; font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px; }
 .shared-card__none { color: var(--tx3); font-size: 13px; }
+/* 명단 시점 · 지난 명단의 날짜 — 이름과 붙지 않게 띄운다(R-169). 머리 줄에서는 굵기만 보조 글자로 되돌리고, 지난 명단 줄은 같은 카드의 보조 글자(13px · --tx3)를 따른다 */
+.shared-card__facts dt .shared-card__at { margin-inline-start: 6px; font-weight: 400; }
+.shared-card__history li .shared-card__at { margin-inline-end: 6px; font-size: 13px; color: var(--tx3); }
 .shared-card__form {
   display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--bd);
 }
