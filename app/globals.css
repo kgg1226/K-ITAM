@@ -701,8 +701,10 @@ main { padding: 28px 32px 48px; min-width: 0; }
 /* 폐기 목록(R-35) — 사유 열을 넓게, 나머지는 자산 목록과 같은 줄 꼴. 1280px 화면(본문 약 950px)에서 "확인서" 까지 가로 스크롤 없이
    보이게 최소 폭을 본문 안으로 둔다 — 좁은 화면만 스크롤 래퍼(리뷰 R-63 다). 날짜 · 자산번호 · 확인서는 글자에 맞춘 폭, 나머지가 나눈다 */
 .disposed__table { min-width: 880px; }
-/* 폐기 일시는 시각까지("2026/12/03 11:00") — 1280px 에서 잘리지 않게(리뷰 R-63 다 · 라) */
-.disposed__table th:nth-child(1) { width: 128px; }
+/* 폐기 일시는 시각까지("2026/12/03 11:00") — 1280px 에서 잘리지 않게(리뷰 R-63 다 · 라). 고정 px(128px)는 실제 글자 폭(약 120px + 좌우 여백 20px)보다
+   좁아 시각이 잘렸다(리뷰 R-166). 폭은 글자 기준으로 — 16자 × 숫자 폭(ch). 머리 칸 글자는 12px · 본문 칸은 14px 이라 머리 칸의 ch 를
+   14/12 로 늘려 본문 글자의 16자 폭에 맞춘다. 숫자(tabular-nums)가 가장 넓은 글자라 "/ : 빈칸" 이 섞인 날짜는 이 폭 안에 든다 */
+.disposed__table th:nth-child(1) { width: calc(16ch * 14 / 12 + 20px); }
 .disposed__table th:nth-child(2) { width: 132px; }
 .disposed__table th:last-child { width: 64px; }
 .disposed__table td:nth-last-child(3) { white-space: normal; }

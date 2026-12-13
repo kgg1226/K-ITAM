@@ -106,6 +106,10 @@ test('폐기 목록 — 탭 줄 · 제목 자리가 보안 지원 종료와 같�
   await page.goto('/ko/disposed')
   expect(await page.getByRole('region', { name: '폐기한 자산' }).evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  // 스크롤 래퍼 안에서도 폐기 일시는 시각까지 잘리지 않는다(리뷰 R-166)
+  const at = page.getByRole('region', { name: '폐기한 자산' }).locator('tbody tr').first().locator('td').first()
+  await expect(at).toHaveText(/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/)
+  expect(await at.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
 })
 
 test('폐기 기간 — 날짜를 적고 칸을 벗어나면(Tab) 거르고, 시작일이 끝일보다 늦으면 거르지 않고 안내한다(리뷰 R-63 마, 13-152 ②)', async ({ page }) => {
