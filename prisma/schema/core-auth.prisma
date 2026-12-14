@@ -132,15 +132,14 @@ model IpAllowlist {
 }
 
 model IpSetting {
-  id            Int       @id @default(1)
-  enabled       Boolean   @default(false)
-  scope         String    @default("SUPERADMIN")
-  pendingUntil  DateTime? @map("pending_until")
-  confirmedAt   DateTime? @map("confirmed_at")
-  noticeMutedAt DateTime? @map("notice_muted_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
+  id           Int       @id @default(1)
+  enabled      Boolean   @default(false)
+  scope        String    @default("SUPERADMIN")
+  pendingUntil DateTime? @map("pending_until")
+  confirmedAt  DateTime? @map("confirmed_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
   /// 사람이 고치고 자동 원복도 고친다. 엇갈려도 뒤에 쓴 쪽이 조용히 이기지 않게.
-  version       Int       @default(0)
+  version      Int       @default(0)
 
   @@map("ip_setting")
 }

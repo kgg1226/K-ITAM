@@ -321,6 +321,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   newlyRequired: '새로 필수',
   note: '메모',
   notifyChannels: 'Slack 발송 종류',
+  // 칸은 지웠지만(리뷰 R-170) 지난 변경 이력에 이 열쇠가 남아 있을 수 있어 이름표는 둔다.
   noticeMutedAt: '안내 끈 시각',
   // 자산의 교체 안 함 · 분류의 내용연수(02-data-model, 리뷰 R-99)
   noReplace: '교체 안 함',

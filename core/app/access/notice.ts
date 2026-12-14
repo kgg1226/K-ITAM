@@ -1,6 +1,6 @@
 // IP 제한 설정 권유(03-flows 2 "설정 권유", 03-decisions ⑩ S-14). 제한이 꺼져 있으면 제한을 맡는 사람에게 **대시보드에서만** 띠로
 // 권한다. "표시하지 않기" 는 그 사람의 화면 안내(`user_pref.dismissedGuides`)에 `IP_GUIDE` 를 넣고, 일반 설정 › 화면 안내의
-// "IP 제한 안내" 스위치로 다시 켠다. 예전의 "30일 동안 보지 않기"(`ip_setting.noticeMutedAt`, 모두가 함께 쓰는 칸)는 더 쓰지 않는다.
+// "IP 제한 안내" 스위치로 다시 켠다. 끈 기록은 사람마다 그 화면 안내에만 남고, `ip_setting` 에는 칸이 없다(리뷰 R-170 에서 옛 공용 칸을 지움).
 
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
