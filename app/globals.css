@@ -1604,8 +1604,14 @@ main { padding: 28px 32px 48px; min-width: 0; }
   display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--tx);
   margin: 0; min-height: 32px;
 }
-/* 격자 안의 체크박스는 라벨 높이만큼 내려 입력칸과 바닥을 맞춘다. */
-.contract-form__grid > .contract-form__check { margin-top: 21px; }
+/* 격자 안의 체크박스는 이웃 칸의 이름표 줄(13px 글자 + 아래 4px)만큼 내려 입력 칸과 같은 높이에 둔다(리뷰 R-171).
+   `.contract-form label` 의 block 보다 앞서도록 label 을 붙여 쓴다. 글자는 예전처럼 이름표 글자(13px · 보조 글자색) 그대로.
+   한 칸씩 쌓이는 좁은 폭(두 칸(11rem × 2 + 틈 16px = 23rem)이 들어가지 않는 폭)에서는 내리지 않고 예전 모양 그대로 둔다. */
+.contract-form__grid { container-type: inline-size; }
+.contract-form__grid > label.contract-form__check { display: flex; margin: 0; }
+@container (width >= 23rem) {
+  .contract-form__grid > label.contract-form__check { margin-top: 21px; }
+}
 .contract-form__check input { width: auto; height: auto; }
 
 .contract-form__fx, .contract-form__targets {
