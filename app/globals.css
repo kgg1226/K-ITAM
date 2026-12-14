@@ -1485,6 +1485,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 /* 실제 지출과 월 환산 — 요약 띠 한 줄과 뜻 한 줄(13-63, 리뷰 R-47 — 예전 숫자 상자). 어느 쪽인지 이름을 붙인다 — 03-flows 13 */
 .contract__sums { display: grid; gap: 6px; }
 .contract__sums .form-help { margin: 0; }
+/* "관리용 월간 비용 ₩… · 12개월 합" 의 꼬리 — 요약 띠 단위 글자(12px)보다 한 단계 큰 13px · 보조 글자색(03-decisions 13-238 ①, 리뷰 R-172) */
+.contract__sums .summary-band__unit { font-size: 13px; }
 
 .contract__block { margin-bottom: 28px; }
 /* 연도별 비용(리뷰 R-72) — 표 머리 아래 설명은 표 위 caption, 이 계약 줄은 옅은 바탕 */
