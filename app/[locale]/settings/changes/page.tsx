@@ -130,7 +130,8 @@ export default async function ChangesPage(props: {
       <Tabs items={tabsOf(ctx, '/settings/changes')} current="/settings/changes" locale={locale} />
       <PageHead
         title="변경 이력"
-        desc="자산과 설정의 변경 내역(수행자, 시각, 변경 내용)을 기록합니다. 기록은 수정하거나 삭제할 수 없습니다."
+        // 이 화면은 자산 밖의 변경만 보인다 — 자산 이력은 자산 상세에 남는다(03-decisions 13-238 ②, R-173)
+        desc="설정의 변경 내역(수행자, 시각, 변경 내용)을 기록합니다. 기록은 수정하거나 삭제할 수 없습니다. 자산의 변경은 자산 상세의 변경 이력에서 봅니다."
         // 정본 Ex10 의 "이 조건으로 내보내기" — 같은 거르기를 들고 내보내기 화면으로 간다(03-decisions 13-32). 바로 받는 길은 없다 —
         // 내려받기 · 가림 · 생성 기록은 그 화면 한 곳이다. 만들 권한(`export` 수정)이 없으면 그리지 않는다
         primary={canExport(ctx)
