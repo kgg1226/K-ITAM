@@ -373,7 +373,8 @@ export function ContractForm({
           <DateInput id="renewDate" value={f.renewDate} onChange={(v) => setF({ ...f, renewDate: v })} />
           <small>{ko.renewHelp}</small>
         </div>
-        <label className="inline-check">
+        {/* 같은 줄 이웃 칸은 이름표 · 입력 칸 · 도움말 세 줄이다 — 체크 칸을 입력 칸 높이에 맞춘다(리뷰 R-171) */}
+        <label className="contract-form__check">
           <input
             type="checkbox" checked={f.autoRenew}
             onChange={(e) => setF({ ...f, autoRenew: e.target.checked })}
