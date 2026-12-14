@@ -162,7 +162,11 @@ export default async function ContractDetailPage(props: {
       <div className="contract__sums">
         <SummaryBand label={ko.contractSumsLabel}>
           <SummaryItem label={ko.paidLabel} value={won(paidTotal)} />
-          <SummaryItem label={ko.accruedLabel} value={won(accruedTotal)} />
+          {/* 금액 옆 "· n개월 합" — 이 값이 한 달 금액이 아니라 계약 기간 달마다 몫의 합임을 적는다. 일회성은 나눌 달이 없어 붙이지 않는다(13-238 ①) */}
+          <SummaryItem
+            label={ko.accruedLabel} value={won(accruedTotal)}
+            unit={contract.cycle === 'ONETIME' ? undefined : ko.accruedMonths(contract.months)}
+          />
         </SummaryBand>
         <p className="form-help">{ko.bothNote}</p>
       </div>
