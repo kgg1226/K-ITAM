@@ -49,6 +49,11 @@ export type ImportPreviewDto = {
   examples: number
   /** 미리보기(READY)일 때만 있다. */
   rows: PreviewRowDto[]
+  /**
+   * 적용한(APPLIED) · 되돌린(REVERTED) 묶음의 결과 줄(13-239). 그 밖의 상태는 null.
+   * `appliedBy` 는 적용한 사람의 이름, `reverted` 는 되돌린 묶음에서 실제로 되돌린 자산 수(적용한 묶음은 null).
+   */
+  result: { appliedBy: string; reverted: number | null } | null
   /** 적용한 뒤 남은 충돌 기록. */
   conflicts: { rowNo: number; matchType: string; field: string; oldValue: string | null; newValue: string | null }[]
 }
