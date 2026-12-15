@@ -2976,7 +2976,8 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .admin__name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: 14px; color: var(--tx); }
 .admin__sub { font-size: 13px; font-weight: 400; color: var(--tx3); }
 .admin__sub .mono, .admin__diff .mono, .admin__temp code { font-family: var(--mono); }
-.admin__line { display: grid; grid-template-columns: 96px 1fr; gap: 8px 12px; align-items: start; margin-top: 10px; font-size: 14px; }
+/* 값 칸은 minmax(0, 1fr) — 1fr 의 최소 폭이 auto 라 "인원 추가" 고르기 칸(가장 긴 이름 폭)이 390px 에서 카드 밖으로 밀었다(R-174) */
+.admin__line { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px 12px; align-items: start; margin-top: 10px; font-size: 14px; }
 .admin__key { color: var(--tx3); padding-top: 4px; }
 .admin__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .admin__chips .tag + .tag { margin-left: 0; }
@@ -3030,7 +3031,7 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
   height: 32px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 14px;
 }
 .admin__field input, .admin__field select { width: 100%; }
-.admin__add { width: auto; border-radius: 999px; }
+.admin__add { width: auto; max-width: 100%; min-width: 0; border-radius: 999px; } /* flex 줄 안에서 칸 폭을 넘지 않게 — 긴 이름은 고르기 칸 안에서 잘리고 펼친 목록은 그대로(R-174) */
 .admin a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 
 /* ── 정보 공개 범위(시안 SuperAdminVisibility, 단계 U-4) ── */
