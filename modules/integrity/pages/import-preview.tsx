@@ -4,6 +4,7 @@ import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
+import { showDate } from '@/core/ui/date'
 import { getImportPreview } from '../service'
 import { columnOf } from '../rules'
 import { ko } from '../locales/ko'
@@ -29,6 +30,23 @@ export default async function ImportPreviewPage(props: { params: Promise<{ local
         desc={<Link href={`/${locale}/import`}>{ko.importBack}</Link>}
       />
       <ImportSteps current={p.batch.status === 'APPLIED' || p.batch.status === 'REVERTED' ? 4 : 3} />
+
+      {/* 적용한 · 되돌린 묶음의 결과 줄 — 미리보기 건수 줄과 같은 자리 · 항목 · 순서, 충돌 · 오류는 1 이상일 때만 주의색(13-239, 13-222) */}
+      {p.result && (
+        <>
+          <p className="import__counts num">
+            {resultCounts(p.batch).map(([label, n, warn], i) => (
+              <span key={label}>
+                {i > 0 && ' · '}{label} {warn ? <span className="is-warn">{n}</span> : n}
+              </span>
+            ))}
+            {' '}<span className="import__when">{ko.importResultWhen(showDate(p.batch.appliedAt), p.result.appliedBy)}</span>
+          </p>
+          {p.result.reverted !== null && (
+            <p className="import__note">{ko.importRevertedNote(p.result.reverted, p.batch.created ?? 0)}</p>
+          )}
+        </>
+      )}
 
       {ready && (
         <>
@@ -95,4 +113,10 @@ export default async function ImportPreviewPage(props: { params: Promise<{ local
       )}
     </section>
   )
+}
+
+/** 결과 줄의 다섯 항목 — [이름, 건수, 주의색]. 충돌 · 오류만 1 이상일 때 주의색(13-239 ①). */
+function resultCounts(b: { created: number | null; updated: number | null; unchanged: number | null; conflict: number | null; error: number | null }) {
+  const values = [b.created, b.updated, b.unchanged, b.conflict, b.error].map((v) => v ?? 0)
+  return ko.importCountLabels.map((label, i) => [label, values[i], i >= 3 && values[i] > 0] as const)
 }

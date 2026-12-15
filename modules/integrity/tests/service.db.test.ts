@@ -489,6 +489,26 @@ describe('되돌리기 — 시스템 운영자, 칸만, 뒤에 또 바뀐 자산
     expect((await assetOf(b.id)).name).toBe('손으로 고친 둘')
   })
 
+  it('결과 줄 — 적용한 묶음은 되돌린 수가 없고, 되돌린 묶음은 실제로 되돌린 자산 수만 센다. 미리보기 · 버린 묶음은 결과가 없다(13-239)', async () => {
+    const a = await pc('하나', 'S-A')
+    const b = await pc('둘', 'S-B')
+    const id = await upload(['자산번호,이름', `${a.assetNo},바뀐 하나`, `${b.assetNo},바뀐 둘`, ',새것'])
+    expect((await getImportPreview(admin, id)).result).toBeNull()
+    await apply(id)
+    const applied = await getImportPreview(admin, id)
+    expect(applied.result).toMatchObject({ reverted: null })
+    expect(typeof applied.result!.appliedBy).toBe('string')
+    expect([applied.batch.created, applied.batch.updated]).toEqual([1, 2])
+    const now = await assetOf(b.id)
+    await updateAsset(admin, { id: b.id, version: now.version, name: '손으로 고친 둘', serial: 'S-B', classId: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null })
+    await revertImport(su, { batchId: id, version: (await batchOf(id)).version })
+    expect((await getImportPreview(admin, id)).result).toMatchObject({ reverted: 1 })
+
+    const dropped = await upload(['자산번호,이름', `${a.assetNo},또 바뀐 하나`])
+    await discardImport(admin, { batchId: dropped, version: (await batchOf(dropped)).version })
+    expect((await getImportPreview(admin, dropped)).result).toBeNull()
+  })
+
   it('관리자는 되돌리지 못하고, 적용 뒤 3개월이 지나면 되돌리지 않는다', async () => {
     const a = await pc('하나', 'S-A')
     const id = await upload(['자산번호,이름', `${a.assetNo},바뀐 하나`])

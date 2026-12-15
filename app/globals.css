@@ -2702,6 +2702,9 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .import__form label span { display: block; font-size: 12px; color: var(--tx2); margin-bottom: 4px; }
 .import__sub { font-size: 14px; margin: 24px 0 8px; }
 .import__counts { margin: 0 0 6px; font-size: 14px; }
+.import__counts .is-warn { color: var(--amber); } /* 결과 줄 충돌 · 오류 1 이상 — 주의는 주황(design-system, 13-239) */
+.import__when { font-size: 13px; color: var(--tx3); }
+.import__note { margin: 0 0 6px; font-size: 13px; }
 .import__table { width: 100%; min-width: 40rem; border-collapse: collapse; font-size: 14px; }
 .import__table th {
   text-align: left; font-size: 12px; font-weight: 600; color: var(--tx3);

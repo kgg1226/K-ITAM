@@ -56,6 +56,10 @@ export const ko = {
   importCounts: (c: { created: number; updated: number; unchanged: number; conflict: number; error: number }) =>
     `신규 ${c.created} · 변경 ${c.updated} · 그대로 ${c.unchanged} · 충돌 ${c.conflict} · 오류 ${c.error}`,
   importExamples: (n: number) => `예시 행 ${n}건 건너뜀`,
+  /** 결과 줄의 항목 — 미리보기 건수 줄과 같은 순서(13-239 ①). */
+  importCountLabels: ['신규', '변경', '그대로', '충돌', '오류'] as const,
+  importResultWhen: (at: string, who: string) => `· ${at} 적용 · ${who}`,
+  importRevertedNote: (n: number, m: number) => `변경 ${n}건을 되돌렸습니다. 신규 등록 ${m}건은 그대로입니다.`,
   importIgnored: '가져오지 않는 칸',
   importUnknown: (cols: string) => `모르는 열은 무시합니다: ${cols}`,
   importColRow: '행',

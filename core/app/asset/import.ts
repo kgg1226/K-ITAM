@@ -147,6 +147,11 @@ export async function planImportRevert(
   return out
 }
 
+/** 묶음을 되돌릴 때 실제로 되돌린 자산 수 — 그 묶음의 `REVERT` 이벤트 수(13-239 ③ "변경 n건을 되돌렸습니다"). */
+export async function countImportReverts(db: Prisma.TransactionClient, batchId: string): Promise<number> {
+  return db.assetEvent.count({ where: { batchId, type: 'REVERT' } })
+}
+
 /** 칸만 되돌린다. 등록과 상태 전이는 되돌리지 않는다 — 그 길이 원장에 없다. */
 export async function revertImported(
   tx: Prisma.TransactionClient,

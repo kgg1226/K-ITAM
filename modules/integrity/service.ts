@@ -15,8 +15,9 @@ import { CsvError, parseCsv } from '@/core/domain/csv/parse'
 import { kstStamp, kstToday } from '@/core/domain/day'
 import { toCsv } from '@/core/domain/csv/write'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
+import { actorNameLabeler } from '@/core/app/account/names'
 import {
-  planImportRevert, registerImported, revertDeadline, revertImported, transitionImported, updateImported,
+  countImportReverts, planImportRevert, registerImported, revertDeadline, revertImported, transitionImported, updateImported,
   type ImportTransition,
 } from '@/core/app/asset/import'
 import { listAssetBriefs, listAssetsByKeys, type ImportAssetDto } from '@/modules/lifecycle/reads'
@@ -296,9 +297,17 @@ export async function getImportPreview(ctx: Ctx, batchId: string): Promise<Impor
   // 적용한 묶음은 원본이 정리된 뒤에도 충돌 기록을 보여 준다(03-flows 14 "원본과 묶음의 보관")
   const csv = b.status === 'READY' || b.fileKey ? await loadCsv(b.fileKey) : null
   const { planned, examples } = b.status === 'READY' && csv ? await planRows(ctx, csv.rows) : { planned: [], examples: 0 }
-  const conflicts = b.status === 'APPLIED' || b.status === 'REVERTED'
+  const done = b.status === 'APPLIED' || b.status === 'REVERTED'
+  const conflicts = done
     ? await prisma.importConflict.findMany({ where: { batchId }, orderBy: { rowNo: 'asc' } })
     : []
+  // 결과 줄(13-239) — 적용한 사람은 이름만 적는다(이메일은 정보 공개 범위가 거른다)
+  const result = done
+    ? {
+        appliedBy: (await actorNameLabeler([b.appliedBy]))(b.appliedBy),
+        reverted: b.status === 'REVERTED' ? await countImportReverts(prisma, batchId) : null,
+      }
+    : null
   return {
     batch: toBatchDto(ctx, b),
     ignored: (csv?.header.ignored ?? []).map((c) => ({ column: c, reason: ko.ignoredReason(c) })),
@@ -306,6 +315,7 @@ export async function getImportPreview(ctx: Ctx, batchId: string): Promise<Impor
     counts: countOf(planned),
     examples,
     rows: planned.map(({ apply: _apply, ...dto }) => dto),
+    result,
     conflicts: conflicts.map((c) => ({
       rowNo: c.rowNo, matchType: c.matchType, field: c.field, oldValue: c.oldValue, newValue: c.newValue,
     })),
