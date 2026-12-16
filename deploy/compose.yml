@@ -1,4 +1,4 @@
-# 운영 Compose(step-9). 정본은 05-operations "서버 구성" — 컨테이너 넷(nginx·app·postgres·backup),
+# 운영 Compose(step-9). 정본은 05-operations "서버 구성" — 컨테이너 넷(nginx·app·postgres·backup)에 인증서 갱신(acme, 리뷰 R-178),
 # 볼륨 넷(pgdata·uploads·imports·exports). app 은 두 벌 번갈아 띄우기로 두 서비스(app-blue·app-green)를 두고
 # **한 번에 하나만 띄운다**(step-9 Q2). 어느 벌을 띄울지는 deploy.sh 가 정한다.
 #
@@ -36,10 +36,44 @@ services:
       - "443:443"
     environment:
       LEDGER_HOST: ${LEDGER_HOST}
+    # 첫 인증서가 놓인 뒤에 뜬다 — 인증서 없이 뜨면 nginx 가 시작하지 못한다
+    depends_on:
+      acme:
+        condition: service_healthy
     volumes:
       - ./nginx/templates:/etc/nginx/templates:ro
+      # 인증서가 바뀌면 스스로 다시 읽는다(리뷰 R-178) — 공식 이미지가 기동 전에 실행하는 자리
+      - ./nginx/reload-on-cert.sh:/docker-entrypoint.d/90-reload-on-cert.sh:ro
       - ./certs:/etc/nginx/certs:ro
       - ./run/nginx:/etc/nginx/run:ro
+
+  acme:
+    # 공인 인증서 발급 · 갱신(DNS-01, 03-decisions 13-243 · 13-244 · 06-tech-choices "인증서 발급 도구").
+    # 포트를 열지 않는다(DNS-01 은 80번이 필요 없다). Docker 소켓을 붙이지 않는다 — nginx 는 파일을 보고 스스로 다시 읽는다.
+    image: goacme/lego:v5.10.3
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/acme-scripts/renew.sh"]
+    environment:
+      LEDGER_HOST: ${LEDGER_HOST}
+      ACME_DNS_PROVIDER: ${ACME_DNS_PROVIDER:-}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+      # 업체 키 — 업체가 요구하는 변수 이름 그대로(13-244). 지원 업체의 것만 넘긴다(renew.sh PROVIDERS)
+      # route53: 키를 비우면 인스턴스 역할(08-cloud). 백업의 S3 자격 증명과 같은 이름이다 — deploy/README "DNS 설정"
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_HOSTED_ZONE_ID: ${AWS_HOSTED_ZONE_ID:-}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      CF_DNS_API_TOKEN: ${CF_DNS_API_TOKEN:-}
+    volumes:
+      - ./acme/renew.sh:/acme-scripts/renew.sh:ro
+      - ./run/acme:/acme
+      - ./certs:/certs
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /certs/server.crt && test -s /certs/server.key"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10m
 
   app-blue:
     <<: *app

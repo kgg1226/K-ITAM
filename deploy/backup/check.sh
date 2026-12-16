@@ -17,7 +17,7 @@ if [ -f "$cert" ]; then
   end=$(openssl x509 -in "$cert" -noout -enddate | cut -d= -f2)
   left=$(( ( $(date -u -d "$(echo "$end" | sed 's/ GMT$//')" +%s 2>/dev/null || echo 0) - $(date -u +%s) ) / 86400 ))
   if [ "$left" -lt "${CERT_WARN_DAYS:-30}" ]; then
-    alert "서버 인증서 만료까지 ${left}일 — 사내 CA 로 다시 발급한다(deploy/ca/issue-server-cert.sh)"
+    alert "서버 인증서 만료까지 ${left}일 — 자동 갱신이 멈췄다. acme 컨테이너 로그를 본다(deploy/README \"인증서 갱신\")"
   fi
   echo "점검 — 디스크 ${used}%, 인증서 남은 날 ${left}"
 else

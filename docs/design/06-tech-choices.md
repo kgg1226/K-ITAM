@@ -20,6 +20,7 @@
 | i18n | **라이브러리 없음** | — | 낮음 |
 | pretendard (글꼴) | **1.3.9 고정** | OFL-1.1 | 낮음 |
 | @fontsource/nanum-gothic-coding (글꼴) | **5.3.0 고정** | OFL-1.1 | 낮음 |
+| lego (공인 인증서 발급 · 갱신, 운영 컨테이너 `goacme/lego`) | **5.10.3 고정** | MIT | 낮음 |
 
 > `npm i prisma` 는 현재 `8.0.0-rc.30` 을 당겨온다. 반드시 `prisma@7.10.1` 로 고정한다.
 
@@ -68,6 +69,21 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 **기준이 성능이 아니라 수탁자 수다.** Vercel + Neon 을 쓰면 업체가 둘로 늘고 ISMS-P 에서 계약·점검·증적이 그만큼 는다. 1인 운영에서 그게 실제 비용이다.
 
 **탈락**: Kubernetes(과함), Vercel+Neon(수탁자 증가), RDS(비용 — 담당자 추가 시 재검토).
+
+### 인증서 발급 도구 — lego (2026-12-16, 03-decisions 13-243 · 13-244 · 리뷰 R-178)
+
+운영 접속의 공인 인증서를 DNS 기록으로 확인해(DNS-01) 받고 스스로 갱신한다. 앱에 들지 않는 **운영 컨테이너 하나**(`acme`, 이미지 `goacme/lego`)이고 npm 의존성이 아니다. 판은 고정하고(위 "스택"), 바꿀 때 이 절을 먼저 고친다.
+
+**왜 lego 인가.** 바이너리 하나로 DNS 업체 연동을 내장해 업체마다 도구를 더하지 않는다. 업체 키를 그 업체 문서의 변수 이름 그대로 받는다(13-244 ②). 이미지가 alpine 이라 갱신 스크립트(`deploy/acme/renew.sh`)를 셸로 돌린다. Docker 소켓 없이 인증서 파일만 놓고, nginx 가 파일이 바뀐 것을 보고 다시 읽는다. **탈락**: certbot(업체마다 플러그인 이미지가 따로), acme.sh(업체 연동이 셸 스크립트 묶음이라 점검 범위가 넓음), Caddy(nginx 를 바꿔야 하고 05-operations 의 nginx 세 줄이 정본).
+
+**지원 업체** — `.env` 의 `ACME_DNS_PROVIDER` 는 이 표의 값만 받는다. 목록 밖이거나 비면 acme 컨테이너가 시작 전에 이유를 말하고 멈춘다. `deploy/acme/renew.sh` 의 `PROVIDERS` 와 이 표가 같아야 한다(`tests/arch/deploy.test.ts`). 업체를 더하려면 이 표에 줄을 먼저 더한다 — 라이브러리 추가와 같다(아래 "쓰지 않는 것" 끝 줄).
+
+| 값 | 업체 | `.env` 에 넣는 키(업체 문서의 이름 그대로) | 키 만드는 곳 · 좁히는 범위 |
+|---|---|---|---|
+| `route53` | AWS Route 53 | `AWS_HOSTED_ZONE_ID`(필수), `AWS_ACCESS_KEY_ID` · `AWS_SECRET_ACCESS_KEY`(비우면 인스턴스 역할) | IAM 정책 — `route53:ListHostedZonesByName` · `route53:GetChange`, 그 영역의 `ListResourceRecordSets`, `ChangeResourceRecordSets` 는 이름 `_acme-challenge.<이름>` 의 TXT 로만 |
+| `cloudflare` | Cloudflare DNS | `CF_DNS_API_TOKEN` | My Profile › API Tokens — 권한 Zone · DNS · Edit 와 Zone · Zone · Read, 범위는 그 도메인 한 영역 |
+
+근거: lego 문서 "DNS Providers" 의 route53 · cloudflare 쪽(https://go-acme.github.io/lego/dns/), 명령 · 플래그(`lego run --dns · --domains · --path · --accept-tos · --key-type · --deploy-hook`)는 "Commands & Flags"(2026-12-16 확인). 실제 발급은 EC2 확인(step-9-ec2 6-3)에서 본다.
 
 ## 쓰지 않는 것
 

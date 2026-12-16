@@ -6,33 +6,49 @@ EC2 한 대 + Docker Compose(05-operations "서버 구성"). 설계와 실측은
 
 ## 처음 설치
 
-1. **사내 CA** — 운영자의 오프라인 자리에서 한 번. 루트 키는 서버에 올리지 않는다.
-   ```bash
-   sh deploy/ca/new-ca.sh <CA 폴더>
-   sh deploy/ca/issue-server-cert.sh <CA 폴더> <내부 이름> <출력 폴더>
-   ```
-   내부 이름은 `asset.internal`, 유효기간은 기본 365일이다(step-9 "9-A 에서 정한 것").
-2. **접속 기기마다** — 사내 DNS 를 두지 않는다.
-   - `root.crt` 를 신뢰할 루트로 설치한다.
-   - hosts 에 `<EC2 탄력적 IP> asset.internal` 한 줄을 적는다.
-   - **K-ITAM 에서 그 기기의 `사내 접속 설정일` 속성에 오늘 날짜를 적는다.** 이것이 설치한 기기 목록이다. 속성은 단말 대분류에 한 번 정의한다(날짜, 열쇠 `internal_access_setup_on`).
-3. **서버** — Docker·Compose 플러그인·SSM 에이전트·**AWS CLI**(자동 배포가 서버에서 `aws ecr get-login-password` 를 부른다). `bash`·`flock`·`curl`·`openssl`·`tar`·`sha256sum` 도 있어야 한다 — `deploy.sh` 와 `restore.sh` 가 쓴다. 탄력적 IP·보안그룹·IAM 은 08-cloud 대로.
-4. **배포 폴더**
+1. **DNS 설정** — 아래 "DNS 설정" 절. 이름 · DNS 업체는 설치하는 조직이 고른다(03-decisions 13-244). 접속 기기에는 아무것도 설치하지 않는다 — 공인 인증서라 브라우저가 그대로 믿는다.
+2. **서버** — Docker·Compose 플러그인·SSM 에이전트·**AWS CLI**(자동 배포가 서버에서 `aws ecr get-login-password` 를 부른다). `bash`·`flock`·`curl`·`openssl`·`tar`·`sha256sum` 도 있어야 한다 — `deploy.sh` 와 `restore.sh` 가 쓴다. 탄력적 IP·보안그룹·IAM 은 08-cloud 대로.
+3. **배포 폴더**
    ```bash
    sudo install -d -m 750 /srv/ledger && cd /srv/ledger
    # deploy/ 의 내용을 여기에 놓는다(첫 번은 손으로, 그다음부터는 배포가 이미지에서 꺼낸다)
-   cp env.example .env && chmod 600 .env    # 칸을 채운다 — LEDGER_HOST 는 인증서의 이름과 같게
-   install -d -m 700 certs                  # server.crt · server.key(600) · root.crt
+   cp env.example .env && chmod 600 .env    # 칸을 채운다 — LEDGER_HOST · ACME_DNS_PROVIDER · 업체 키("DNS 설정")
+   install -d -m 700 certs run/acme         # acme 컨테이너가 server.crt · server.key(600)를 놓는다
    ```
-   **`.env` 와 서버 인증서의 사본을 오프라인에 둔다** — 루트 CA 키를 두는 자리. 디스크를 통째로 복사해 두지 않으므로(05-operations "백업") 이 사본이 없으면 서버를 새로 세울 수 없다. 바꿀 때마다 사본도 바꾼다.
-5. **첫 배포** — 이미지를 받은 뒤 `bash deploy.sh <이미지>`. 마이그레이션까지 한다.
-6. **시스템 운영자** — 한 번만. 비밀번호는 명령줄 기록에 남지 않게 변수로 넘긴다.
+   **`.env` 의 사본을 오프라인에 둔다.** 디스크를 통째로 복사해 두지 않으므로(05-operations "백업") 이 사본이 없으면 서버를 새로 세울 수 없다. 바꿀 때마다 사본도 바꾼다. 인증서는 사본이 없어도 된다 — 새 서버에서 다시 받는다.
+4. **첫 배포** — 이미지를 받은 뒤 `bash deploy.sh <이미지>`. 마이그레이션까지 한다. nginx 는 acme 가 첫 인증서를 놓은 뒤에 뜬다(보통 1 ~ 3분) — "DNS 설정" 5 의 첫 발급을 먼저 확인한다.
+5. **시스템 운영자** — 한 번만. 비밀번호는 명령줄 기록에 남지 않게 변수로 넘긴다.
    ```bash
    read -rs SEED_ADMIN_PASSWORD && export SEED_ADMIN_PASSWORD
    docker compose --env-file .env --env-file run/images.env -f compose.yml run --rm --no-deps \
      -e SEED_ADMIN_PASSWORD app-blue npm run db:seed
    ```
    첫 로그인 뒤 비밀번호 변경이 강제된다.
+
+## DNS 설정 (03-decisions 13-243 · 13-244)
+
+접속 주소는 회사 도메인 아래 이름 하나(예 `asset.example.com`)이고, 인증서는 DNS 기록으로 이름의 소유를 확인하는 공인 인증서(DNS-01)다. acme 컨테이너가 받고 스스로 갱신한다. **80번은 열지 않는다** — DNS-01 은 80번이 필요 없다. 보안그룹 443 은 회사 IP 만, 앱 허용 IP 목록 · 로그인은 그대로다.
+
+1. **이름 정하기** — 회사 도메인 아래 이름 하나. `.env` 의 `LEDGER_HOST` 에 적는다. 로그인 주소 · nginx `server_name` · 인증서 이름이 모두 이 값이다.
+2. **A 기록** — DNS 업체에서 그 이름을 서버의 탄력적 IP 에 A 기록으로 연결한다.
+3. **갱신용 키** — 업체에서 `_acme-challenge.<이름>` 의 TXT 만 고칠 수 있는 키를 만든다. 지원 업체와 키 만드는 곳은 아래 표(정본은 06-tech-choices "인증서 발급 도구"). 목록 밖 업체면 acme 컨테이너가 멈춘다 — 06-tech-choices 에 먼저 더한다.
+
+   | `ACME_DNS_PROVIDER` | 키 만드는 곳 | `.env` 에 넣는 키 |
+   |---|---|---|
+   | `route53` | IAM › 정책 — Route 53 의 그 호스팅 영역, `_acme-challenge.<이름>` TXT 만 바꾸게(06-tech-choices 표). EC2 면 인스턴스 역할에 붙이고 키는 비운다 | `AWS_HOSTED_ZONE_ID`, (EC2 밖이면) `AWS_ACCESS_KEY_ID` · `AWS_SECRET_ACCESS_KEY` |
+   | `cloudflare` | My Profile › API Tokens › Create Token — Zone · DNS · Edit + Zone · Zone · Read, 범위는 그 영역 하나 | `CF_DNS_API_TOKEN` |
+
+   `route53` 의 키는 백업의 S3 자격 증명과 같은 변수 이름이다. EC2 밖에서 S3 호환 저장소 키를 이미 쓰면 같은 키에 두 권한을 붙이거나 `cloudflare` 를 쓴다.
+4. **`.env` 세 값** — `LEDGER_HOST`, `ACME_DNS_PROVIDER`, 업체 키. 값은 `.env`(권한 600)에만 둔다 — 저장소 · 문서 · 로그에 적지 않는다. 값을 검사만 하려면:
+   ```bash
+   docker compose --env-file .env --env-file run/images.env -f compose.yml run --rm --no-deps acme check
+   ```
+   비었거나 목록 밖이면 무엇이 빠졌는지(변수 이름만) 말하고 멈춘다.
+5. **첫 발급 확인** — `docker compose … up -d acme` 뒤 `docker compose … logs acme` 에 "새 인증서를 놓았다" 가 보이면 된다. `certs/server.crt` 의 이름 · 만료를 본다:
+   ```bash
+   openssl x509 -in certs/server.crt -noout -subject -enddate
+   ```
+6. **갱신 확인** — acme 는 12시간마다 갱신할 때가 됐는지 보고(만료 약 3분의 1 남았을 때) 새 인증서를 놓는다. nginx 는 5분마다 파일이 바뀌었는지 보고 다시 읽는다. 실패하면 1시간 뒤 다시 하고, 만료 30일 전부터 backup 컨테이너가 Slack 으로 알린다.
 
 ## 배포
 
@@ -85,8 +101,17 @@ bash restore.sh live      <덤프 파일 또는 backup:daily/…> --yes # 운영
 
 ## 인증서 갱신
 
-backup 컨테이너가 매일 남은 날을 보고 30일 아래면 Slack 으로 알린다. 오프라인 자리에서 `issue-server-cert.sh` 로 다시 발급해 `certs/` 에 놓고 nginx 를 다시 읽힌다.
+acme 컨테이너가 스스로 한다("DNS 설정" 6). backup 컨테이너가 매일 남은 날을 보고 30일 아래면 Slack 으로 알린다 — 자동 갱신이 멈췄다는 뜻이다. 로그를 보고(키 값은 찍히지 않는다), 키를 고친 뒤 한 번 돌린다.
+
+```bash
+docker compose --env-file .env --env-file run/images.env -f compose.yml logs --tail 50 acme
+docker compose --env-file .env --env-file run/images.env -f compose.yml run --rm --no-deps acme once
+```
+
+nginx 는 파일이 바뀐 것을 5분 안에 보고 다시 읽는다. 바로 읽히려면:
 
 ```bash
 docker compose --env-file .env --env-file run/images.env -f compose.yml exec nginx nginx -s reload
 ```
+
+예전의 사내 CA(`deploy/ca/`)는 2026-12-16 13-243 으로 쓰지 않아 지웠다 — 기록은 git 이력과 step-9 "인증서 — 사내 CA" 에 있다.
