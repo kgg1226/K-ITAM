@@ -2789,10 +2789,12 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .people-import__errors li:last-child { border-bottom: 0; }
 .people-import__row { color: var(--red); font-weight: 600; text-align: left; }
 .people-import__why { display: block; overflow-wrap: anywhere; }
-.people-import__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.people-import__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
+.people-import__none { font-size: 13px; color: var(--tx3); }
 @media (max-width: 720px) {
   .people-import__errors li { grid-template-columns: 1fr; gap: 2px; }
   .people-import__actions .btn { flex: 1 1 auto; }
+  .people-import__none { flex-basis: 100%; text-align: right; }
 }
 
 /* ── 첨부 (03-flows 16, 단계 8) ── */
