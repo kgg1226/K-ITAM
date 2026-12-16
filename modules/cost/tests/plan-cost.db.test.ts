@@ -233,7 +233,7 @@ describe('세 곳의 합이 같다 — 대시보드 월 환산 = 이번 달에 �
     const card = await getSoftwareCard(admin, TODAY)
     expect(card.totalKrw).toBe((60000 + 50000).toString())
     expect(card.thisMonth!.sumKrw).toBe(card.totalKrw)
-    const rows = await listCostsForExport(admin, { from: `${THIS}-01`, to: TODAY, limit: 100 })
+    const rows = (await listCostsForExport(admin, { from: `${THIS}-01`, to: TODAY, limit: 100 })).rows
     const sum = rows.reduce((s, r) => s + BigInt(r.periodKrw ?? 0), 0n)
     expect(sum.toString()).toBe(card.totalKrw)
     expect(rows.find((r) => r.kind === 'PLAN')).toMatchObject({ name: '단가 기준', targets: '단가 쪽 · Pro', periodKrw: '60000' })
@@ -295,7 +295,7 @@ describe('공개 범위 — 플랜 단가 줄도 플랜 이름 · 셀 시트 · 
 
     // 내보내기는 `cost` 조회가 있어야 하고 공개 범위 밖이다 — 플랜 이름을 숨긴 비용 담당도 파일에는 이름 · 비고가 그대로
     const exporter = withVisibility(asCtx('u-r38-export', { cost: 1 }), { 'software.plan': { general: false, manager: false } })
-    const file = await listCostsForExport(exporter, { from: `${THIS}-01`, to: TODAY, limit: 100 })
+    const file = (await listCostsForExport(exporter, { from: `${THIS}-01`, to: TODAY, limit: 100 })).rows
     expect(file.find((r) => r.kind === 'PLAN')).toMatchObject({ targets: '숨김 · Pro', note: '2시트 × ₩10,000' })
   })
 })
@@ -334,7 +334,7 @@ describe('자산이나 다른 소프트웨어를 함께 덮는 계약 — 대상
     const tableSum = table.reduce((t, r) => t + BigInt(r.accrualKrw ?? 0), 0n)
 
     // 비용 파일 — 계약 줄의 월 환산 · 기간 합이 남은 몫, 비고 "일부 단가로 셈"
-    const file = await listCostsForExport(admin, { from: `${THIS}-01`, to: TODAY, limit: 100 })
+    const file = (await listCostsForExport(admin, { from: `${THIS}-01`, to: TODAY, limit: 100 })).rows
     expect(file.find((r) => r.name === '혼합 연간')).toMatchObject({ monthlyKrw: '100000', periodKrw: '100000', note: '일부 단가로 셈' })
     const fileSum = file.reduce((t, r) => t + BigInt(r.periodKrw ?? 0), 0n)
 

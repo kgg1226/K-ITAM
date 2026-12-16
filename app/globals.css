@@ -2838,6 +2838,7 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .exports__target .inline-check { font-size: 14px; overflow-wrap: anywhere; }
 .exports__target.is-locked { color: var(--tx3); }
 .exports__target-note { font-size: 13px; color: var(--tx3); text-align: right; font-variant-numeric: tabular-nums; }
+.exports__target-part { white-space: nowrap; }
 .exports__field { display: grid; align-content: start; }
 /* 기간 · 파일 형식 — 정본 Ex13 처럼 두 칸, 좁으면 한 줄씩 */
 .exports__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 12px; }

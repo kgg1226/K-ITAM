@@ -394,7 +394,16 @@ export type CostExportRowDto = {
   /** 기간 안 달의 월 환산 합 — 소프트웨어 몫 + 자산 몫(`sharesAt`, 손 보정 포함) */
   periodKrw: string | null
   oneTime: boolean
+  /** 계약 통화(13-165 · 13-242) — 플랜 단가 줄은 그 플랜 단가의 통화 */
+  currency: string
+  /** 계약 금액(계약 통화, 소수 둘째 자리까지의 글자) — 플랜 단가 줄은 `null` */
+  amountOriginal: string | null
+  /** 기간 안의 달마다 그 달의 월간 비용(원화, `CostExportDto.months` 와 같은 순서). 걸치지 않은 달 · 일회성 · 단가로만 센 계약은 `null` */
+  byMonth: (string | null)[]
 }
+
+/** 즉시 내보내기 "비용" — 기간 안의 달(`yyyy-mm`, 오래된 순)과 계약마다 한 줄(03-decisions 13-108 · 13-165) */
+export type CostExportDto = { months: string[]; rows: CostExportRowDto[] }
 
 /** 소프트웨어 · 플랜의 갱신일(03-flows 13 "플랜별 갱신일") — 즉시 내보내기 "소프트웨어" 의 갱신일 칸 */
 export type SoftwareRenewalsDto = {

@@ -35,6 +35,8 @@ export const ko = {
     assets: '자산', accounts: '계정', changes: '변경 이력', logins: '로그인 이력', audit: '실사', software: '소프트웨어', users: '원장 사용자', costs: '비용',
   } as Record<string, string>,
   targetPeriod: '기간 적용',
+  /** 비용 줄 — 파일에 기간 안의 달마다 한 칸이 붙는다(R-71, 13-165 · 13-242) */
+  targetPeriodCosts: '기간 적용 · 달마다 한 칸',
   targetCount: (n: number) => `${countText(n)}건`,
   targetPeople: (n: number) => `${countText(n)}명`,
   /** 원장 사용자는 최고 관리자만(13-110) — 잠긴 줄의 까닭 */

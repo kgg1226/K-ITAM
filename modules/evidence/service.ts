@@ -345,7 +345,7 @@ export async function getInstantExport(ctx: Ctx, now = new Date()): Promise<Inst
     // 소프트웨어 · 원장 사용자 · 비용(13-107 ~ 13-110). 원장 사용자는 최고 관리자가 아니면 잠긴 줄 — 까닭은 "최고 관리자만"
     { key: 'software', label: ko.targetLabel.software!, available: software !== null, note: software === null ? ko.targetNoAccess : ko.targetCount(software) },
     { key: 'users', label: ko.targetLabel.users!, available: users !== null, note: users === null ? ko.targetSuperadminOnly : ko.targetPeople(users) },
-    { key: 'costs', label: ko.targetLabel.costs!, available: can('costs'), note: can('costs') ? ko.targetPeriod : ko.targetNoAccess },
+    { key: 'costs', label: ko.targetLabel.costs!, available: can('costs'), note: can('costs') ? ko.targetPeriodCosts : ko.targetNoAccess },
   ]
   // 수행자는 화면의 "수행자 표시" 규칙(이름 (이메일)) — 변경 이력 화면과 같은 말
   const actor = await actorLabeler(rows.map((r) => r.actorId))
@@ -448,7 +448,7 @@ export async function createInstantExport(
   const [software, users, costs] = await Promise.all([
     targets.includes('software') ? listSoftware(ctx, { limit: over }) : [],
     targets.includes('users') ? listLedgerUsersForExport(ctx, over) : [],
-    targets.includes('costs') && period ? listCostsForExport(ctx, { from: period.from, to: period.to, limit: over }) : [],
+    targets.includes('costs') && period ? listCostsForExport(ctx, { from: period.from, to: period.to, limit: over }) : { months: [], rows: [] },
   ])
   // 갱신일은 비용의 칸 — `cost` 조회가 있을 때만 읽고 칸을 둔다(13-109, 03-flows 15)
   // 칸이 있는지는 권한만 보고 정한다 — 소프트웨어가 없어도 머리는 같다
@@ -466,7 +466,7 @@ export async function createInstantExport(
   tooMany('logins', logins.length)
   tooMany('audit', audit?.items.length ?? 0)
   tooMany('users', users.length)
-  tooMany('costs', costs.length)
+  tooMany('costs', costs.rows.length)
 
   // 실사 결과의 자산은 지금 모습(폐기한 자산도) — 자산번호 · 이름 · 분류 · 사용자
   const auditAssets = audit ? await listAssetsNow(ctx, { ids: audit.items.map((i) => i.assetId), limit: over }) : []

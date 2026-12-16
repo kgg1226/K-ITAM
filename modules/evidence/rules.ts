@@ -6,7 +6,7 @@ import { pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { CHANGE_ENTITY_WORDS, changeEntityWord } from '@/core/domain/change-words'
 import { changeTarget, type ChangeTarget } from '@/core/domain/change-target'
 import type { AssetEventRowDto, AssetNowDto, AssetShapeDto } from '@/modules/lifecycle/reads'
-import type { CostExportRowDto, MonthlyCostDto } from '@/modules/cost/reads'
+import type { CostExportDto, MonthlyCostDto } from '@/modules/cost/reads'
 import type { AccountExportRowDto } from '@/modules/account/reads'
 import type { AuditExportDto } from '@/modules/inventory-audit/reads'
 import type { LoginLogExportDto } from '@/modules/ip-guard/reads'
@@ -433,16 +433,21 @@ export function instantUsersFile(
 }
 
 /**
- * 비용 — 계약마다 한 줄(03-decisions 13-108). 금액 · 월 환산 · 기간 합은 원 단위 숫자. 일회성 계약은 월 환산 · 기간 합이 빈 칸이고
- * 일회성 "예" 다. 기간 합의 합계는 대시보드 · 비용 화면과 같은 읽기라 맞는다(cost 의 `listCostsForExport`).
+ * 비용 — 계약마다 한 줄(03-decisions 13-108). 금액 · 월 환산 · 기간 합계는 원 단위 숫자. 일회성 계약은 월 환산 · 기간 합계 · 달 칸이 빈 칸이고
+ * 일회성 "예" 다. 기간 합계의 합계는 대시보드 · 비용 화면과 같은 읽기라 맞는다(cost 의 `listCostsForExport`).
+ * 지금 칸 뒤에 계약 통화 · 계약 금액(계약 통화), 그 뒤에 기간 안의 달마다 한 칸(머리 `yyyy/mm`, 원화) — 13-165 · 13-242. 칸 이름은 13-242 로 맞췄다.
  */
-export function instantCostsFile(rows: CostExportRowDto[], look: { yes: string; no: string }): CsvFile {
-  // 비고(13-124, 리뷰 R-38) — 플랜 단가 줄은 "좌석 n석 × 월 x", 단가 플랜에 덮인 계약은 "단가로 셈"(월 환산 · 기간 합은 비움)
-  const header = ['계약', '대상', '계약 기간', '금액', '계약 개월 수', '월간 비용', '기간 합', '일회성', '비고']
-  const out: CsvCell[][] = rows.map((r) => [
-    r.name, r.targets, r.startDay && r.endDay ? `${r.startDay} ~ ${r.endDay}` : null, r.amountKrw === null ? null : Number(r.amountKrw), r.months,
-    r.monthlyKrw === null ? null : Number(r.monthlyKrw), r.periodKrw === null ? null : Number(r.periodKrw),
-    r.oneTime ? look.yes : look.no, r.note,
+export function instantCostsFile(file: CostExportDto, look: { yes: string; no: string }): CsvFile {
+  // 비고(13-124, 리뷰 R-38) — 플랜 단가 줄은 "좌석 n석 × 월 x", 단가 플랜에 덮인 계약은 "단가로 셈"(월 환산 · 기간 합계 · 달 칸은 비움)
+  const header = [
+    '계약', '대상', '계약 기간', '계약 금액(원화)', '계약 개월 수', '월간 비용', '기간 합계', '일회성', '비고', '계약 통화', '계약 금액(계약 통화)',
+    ...file.months.map((m) => m.replace('-', '/')),
+  ]
+  const num = (v: string | null) => (v === null ? null : Number(v))
+  const out: CsvCell[][] = file.rows.map((r) => [
+    r.name, r.targets, r.startDay && r.endDay ? `${r.startDay} ~ ${r.endDay}` : null, num(r.amountKrw), r.months,
+    num(r.monthlyKrw), num(r.periodKrw), r.oneTime ? look.yes : look.no, r.note,
+    r.currency, num(r.amountOriginal), ...r.byMonth.map(num),
   ])
   return { name: INSTANT_FILES.costs, text: toCsv(header, out), rows: out.length, columns: header }
 }
