@@ -184,3 +184,24 @@ enum LoginResult {
   FAIL
   BLOCKED
 }
+
+/// 로그 점검 기록(02-data-model `log_review`, 03-flows 25, 03-decisions 13-241 · 리뷰 R-177 — ISMS-P 2.9.5).
+/// 로그인 이력 · 변경 이력을 매달 한 번 점검한 기록이다. 대상 달(`month`, 한국 달 `YYYY-MM`)마다 한 줄 — 고치거나 지우지 않는다.
+/// reviewedBy 는 외래 키 없이 user.id 를 적는다 — 계정을 지워도 기록은 남는다(feedback.writerUserId 와 같은 까닭).
+model LogReview {
+  id         String          @id @default(uuid()) @db.Uuid
+  month      String          @unique
+  result     LogReviewResult
+  /// 500자까지. ISSUE 이면 비울 수 없다(service 가 막는다)
+  memo       String?         @db.VarChar(500)
+  reviewedBy String          @map("reviewed_by")
+  reviewedAt DateTime        @default(now()) @map("reviewed_at")
+
+  @@map("log_review")
+}
+
+/// 로그 점검 결과 — 이상 없음 · 이상 있음
+enum LogReviewResult {
+  OK
+  ISSUE
+}

@@ -119,6 +119,8 @@ const TABLE_OWNER: Record<string, string> = {
   ipSetting: 'ip-guard',
   block: 'ip-guard',
   loginLog: 'ip-guard',
+  // 로그 점검 기록(리뷰 R-177, 03-flows 25) — 로그인 이력 화면과 같은 자리
+  logReview: 'ip-guard',
   deviceCookie: 'ip-guard',
   // 환율 — 수집은 core/app/fx, 계약 환율을 채우는 것은 cost
   fxRate: 'cost',
