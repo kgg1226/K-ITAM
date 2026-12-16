@@ -98,6 +98,9 @@ echo "지금 요청을 받는 벌: $ACTIVE → 새 벌: $NEXT ($IMAGE)"
 # 0 · DB 가 떠 있어야 덤프와 마이그레이션을 한다. backup 도 같은 판으로 맞춘다(바뀐 것이 없으면 그대로).
 compose up -d --wait postgres
 compose up -d --build --no-deps backup || alert "backup 컨테이너를 올리지 못했다 — 배포는 계속한다. 백업이 돌지 않을 수 있다"
+# 인증서 갱신(리뷰 R-178). nginx 는 --no-deps 로 띄우므로 여기서 먼저 올린다. 이미 인증서가 있으면 바로 healthy 다.
+# 첫 설치에서 인증서를 받지 못하면 nginx 가 뜨지 못해 4 의 헬스체크가 실패하고 경보가 간다 — 이유는 acme 로그(deploy/README "DNS 설정")
+compose up -d --no-deps --wait --wait-timeout 600 acme || alert "acme 컨테이너가 인증서를 놓지 못했다 — 값(.env)과 로그를 본다(deploy/README \"DNS 설정\")"
 
 # 1 · 배포 전 덤프 — 롤백 지점. 이미지 이름은 파일명에 넣지 않고 옆 파일에 적는다.
 stamp=$(date -u +%Y%m%dT%H%M%SZ)

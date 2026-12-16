@@ -43,8 +43,8 @@ describe('운영 Compose', () => {
   const yml = read('deploy/compose.yml')
   const ports = servicePorts(yml)
 
-  it('서비스를 읽었다 — 다섯(nginx·app-blue·app-green·postgres·backup)', () => {
-    expect([...ports.keys()].sort()).toEqual(['app-blue', 'app-green', 'backup', 'nginx', 'postgres'])
+  it('서비스를 읽었다 — 여섯(nginx·acme·app-blue·app-green·postgres·backup)', () => {
+    expect([...ports.keys()].sort()).toEqual(['acme', 'app-blue', 'app-green', 'backup', 'nginx', 'postgres'])
   })
 
   it('호스트 포트는 nginx 만 연다', () => {
@@ -403,5 +403,115 @@ describe('백업 위치 창구 — BACKUP_TARGET(s3 · local)', () => {
     expect(run(env, 'store_prune daily 30 && store_list daily').stdout.trim()).toBe('4 ledger-daily-20261126T190000Z.dump')
     // local 인데 S3 주소를 받으면 거절한다
     expect(run(env, 'store_get s3://b/x -').status).not.toBe(0)
+  })
+})
+
+describe('공인 인증서 — 이름 하나 · DNS 업체는 설정값(13-243 · 13-244, 리뷰 R-178)', () => {
+  const yml = read('deploy/compose.yml')
+  const conf = read('deploy/nginx/templates/default.conf.template')
+  const script = 'deploy/acme/renew.sh'
+  const acme = yml.slice(yml.indexOf('\n  acme:'), yml.indexOf('\n  app-blue:'))
+  /** renew.sh 의 값 검사만 돌린다. 바깥 환경은 넘기지 않는다 — 넘긴 값만 본다 */
+  const check = (env: Record<string, string>) =>
+    spawnSync('sh', [join(ROOT, script), 'check'], { env: { PATH: process.env.PATH ?? '', ...env } as unknown as NodeJS.ProcessEnv, encoding: 'utf8' })
+  const OK = { LEDGER_HOST: 'asset.example.com', ACME_DNS_PROVIDER: 'cloudflare', CF_DNS_API_TOKEN: 'x' }
+
+  it('acme 블록을 읽었다', () => {
+    expect(acme).toContain('image: goacme/lego:v')
+  })
+
+  it('이름은 LEDGER_HOST 하나 — 로그인 주소 · nginx server_name · 인증서 이름이 모두 이 값', () => {
+    expect(yml).toContain('BETTER_AUTH_URL: https://${LEDGER_HOST}')
+    expect(conf).toMatch(/server_name \$\{LEDGER_HOST\};/)
+    expect(read(script)).toMatch(/--domains "\$LEDGER_HOST"/)
+    // 템플릿 기능과 같은 치환 — 이름을 바꾸면 server_name 이 함께 바뀐다
+    const out = (h: string) => /server_name ([^;]+);/.exec(conf.replaceAll('${LEDGER_HOST}', h))?.[1]
+    expect(out('asset.example.com')).toBe('asset.example.com')
+    expect(out('itam.example.org')).toBe('itam.example.org')
+  })
+
+  it('다른 이름(SNI) · IP 로 온 손잡기는 거절한다 — 기본 서버가 ssl_reject_handshake', () => {
+    expect(conf).toMatch(/listen 443 ssl default_server;\s*ssl_reject_handshake on;/)
+  })
+
+  it('acme 는 포트를 열지 않고 Docker 소켓을 붙이지 않는다', () => {
+    expect(acme).not.toMatch(/^\s{4}ports:/m)
+    expect(acme).not.toContain('docker.sock')
+  })
+
+  it('저장소에 실제 이름을 적지 않는다 — .env 예시는 asset.example.com, 업체 · 키는 빈 값', () => {
+    const env = read('deploy/env.example')
+    expect(env).toMatch(/^LEDGER_HOST=asset\.example\.com$/m)
+    for (const k of ['ACME_DNS_PROVIDER', 'ACME_EMAIL', 'CF_DNS_API_TOKEN', 'AWS_HOSTED_ZONE_ID']) expect(env).toMatch(new RegExp(`^${k}=$`, 'm'))
+  })
+
+  it('지원 업체 목록이 06-tech-choices "인증서 발급 도구" 표와 같다', () => {
+    const inScript = /^PROVIDERS="([^"]+)"/m.exec(read(script))?.[1]?.split(' ') ?? []
+    const doc = read('docs/design/06-tech-choices.md')
+    const sec = doc.slice(doc.indexOf('### 인증서 발급 도구'))
+    const table = [...sec.slice(0, sec.indexOf('\n## ')).matchAll(/^\| `([a-z0-9]+)` \|/gm)].map((m) => m[1])
+    expect(inScript.length).toBeGreaterThan(0)
+    expect(table.sort()).toEqual([...inScript].sort())
+  })
+
+  it('값이 맞으면 통과한다', () => {
+    const r = check(OK)
+    expect(r.status, r.stdout + r.stderr).toBe(0)
+  })
+
+  it('업체가 비었거나 목록 밖이면 시작 전에 이유를 말하고 멈춘다', () => {
+    const empty = check({ ...OK, ACME_DNS_PROVIDER: '' })
+    expect(empty.status).toBe(2)
+    expect(empty.stdout).toContain('ACME_DNS_PROVIDER 가 비어 있다')
+    const other = check({ ...OK, ACME_DNS_PROVIDER: 'nodns' })
+    expect(other.status).toBe(2)
+    expect(other.stdout).toContain('지원하지 않는 DNS 업체다')
+  })
+
+  it('이름이 비었거나 공인 도메인이 아니면 멈춘다', () => {
+    for (const h of ['', 'asset', 'asset.internal', 'Asset.Example.com', 'a..example.com']) {
+      const r = check({ ...OK, LEDGER_HOST: h })
+      expect(r.status, h).toBe(2)
+    }
+  })
+
+  it('업체 키가 비면 변수 이름만 말하고 멈춘다 — 값은 출력하지 않는다', () => {
+    const cf = check({ ...OK, CF_DNS_API_TOKEN: '' })
+    expect(cf.status).toBe(2)
+    expect(cf.stdout).toContain('CF_DNS_API_TOKEN')
+    const r53 = check({ LEDGER_HOST: 'asset.example.com', ACME_DNS_PROVIDER: 'route53', AWS_HOSTED_ZONE_ID: '' })
+    expect(r53.status).toBe(2)
+    const half = check({ LEDGER_HOST: 'asset.example.com', ACME_DNS_PROVIDER: 'route53', AWS_HOSTED_ZONE_ID: 'Z0', AWS_ACCESS_KEY_ID: 'only-one' })
+    expect(half.status).toBe(2)
+    expect(half.stdout).not.toContain('only-one')
+    const role = check({ LEDGER_HOST: 'asset.example.com', ACME_DNS_PROVIDER: 'route53', AWS_HOSTED_ZONE_ID: 'Z0' })
+    expect(role.status, role.stdout).toBe(0)
+    const secret = check({ ...OK, CF_DNS_API_TOKEN: 'tok-secret-value' })
+    expect(secret.stdout + secret.stderr).not.toContain('tok-secret-value')
+  })
+
+  it('새 인증서는 바뀐 때만, 이름 바꾸기로 놓는다 — 키는 600', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'acme-'))
+    const data = join(dir, 'data'); const certs = join(dir, 'certs')
+    for (const d of [data, certs]) spawnSync('mkdir', ['-p', d])
+    writeFileSync(join(data, 'a.crt'), 'CERT-1'); writeFileSync(join(data, 'a.key'), 'KEY-1')
+    // 가짜 lego — 받은 인자를 적고 hook 을 부른다(실제 발급은 EC2 확인 step-9-ec2 6-3)
+    const fake = join(dir, 'lego')
+    writeFileSync(fake, `#!/bin/sh\necho "$@" > ${dir}/args\nLEGO_HOOK_CERT_PATH=${data}/a.crt LEGO_HOOK_CERT_KEY_PATH=${data}/a.key sh ${join(ROOT, script)} hook\n`, { mode: 0o755 })
+    const env = { PATH: process.env.PATH ?? '', ...OK, CERT_DIR: certs, LEGO_DATA: data, LEGO_BIN: fake } as unknown as NodeJS.ProcessEnv
+    const r = spawnSync('sh', [join(ROOT, script), 'once'], { env, encoding: 'utf8' })
+    expect(r.status, r.stdout + r.stderr).toBe(0)
+    expect(readFileSync(join(certs, 'server.crt'), 'utf8')).toBe('CERT-1')
+    expect(readFileSync(join(certs, 'server.key'), 'utf8')).toBe('KEY-1')
+    expect(spawnSync('stat', ['-c', '%a', join(certs, 'server.key')], { encoding: 'utf8' }).stdout.trim()).toBe('600')
+    const args = readFileSync(join(dir, 'args'), 'utf8')
+    expect(args).toContain('--dns cloudflare')
+    expect(args).toContain('--domains asset.example.com')
+    expect(args).not.toContain('--http')
+    // 같은 인증서면 다시 놓지 않는다(바뀐 시각이 그대로 — nginx 가 다시 읽지 않는다)
+    utimesSync(join(certs, 'server.crt'), 1, 1)
+    spawnSync('sh', [join(ROOT, script), 'once'], { env, encoding: 'utf8' })
+    expect(existsSync(join(certs, 'server.crt'))).toBe(true)
+    expect(Number(spawnSync('stat', ['-c', '%Y', join(certs, 'server.crt')], { encoding: 'utf8' }).stdout.trim())).toBe(1)
   })
 })
