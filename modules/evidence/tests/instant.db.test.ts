@@ -189,7 +189,7 @@ describe('생성 기록 · 서버에 남지 않음 · 권한', () => {
     expect(form.targets.map((t) => [t.key, t.available, t.note])).toEqual([
       ['assets', true, '2건'], ['accounts', true, '1건'], ['changes', true, '기간 적용'], ['audit', false, '회차 없음'],
       // 2026-12-01(13-107 ~ 13-110) — 원장 사용자는 최고 관리자만이라 잠긴다
-      ['software', true, '1건'], ['users', false, '최고 관리자만'], ['costs', true, '기간 적용'],
+      ['software', true, '1건'], ['users', false, '최고 관리자만'], ['costs', true, '기간 적용 · 달마다 한 칸'],
     ])
     expect((await getInstantExport(auditor)).targets.map((t) => t.key)).toEqual(['assets', 'accounts', 'changes', 'logins', 'audit', 'software', 'users', 'costs'])
     // 기간 칸의 기본값 — 이번 달 1일 ~ 오늘(한국 날짜)
