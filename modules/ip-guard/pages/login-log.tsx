@@ -15,7 +15,10 @@ import { StatusFilter } from '@/core/ui/status-filter'
 import { SummaryBand, SummaryItem } from '@/core/ui/summary-band'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { ListEmpty } from '@/core/ui/list-empty'
-import { countLoginFilters, countLoginWeek, listLoginLogs, LOG_LIMIT, LOGIN_FILTERS } from '../service'
+import { countLoginFilters, countLoginWeek, getLogReview, listLoginLogs, LOG_LIMIT, LOGIN_FILTERS } from '../service'
+import { myAccount } from '@/core/app/account/names'
+import { kstToday } from '@/core/domain/day'
+import { LogReviewLine } from './log-review'
 import type { LoginFilterDto, LoginTagDto } from '../dto'
 import { ko } from '../locales/ko'
 
@@ -51,6 +54,8 @@ export default async function LoginLogPage(props: {
     orNotFound(countLoginWeek(ctx, { ip })),
     orNotFound(countLoginFilters(ctx, { ip })),
   ])
+  // 점검 한 줄(03-flows 25, 리뷰 R-177) — 같은 로그인 이력 조회 권한. 점검자는 저장하는 본인(자동)
+  const [review, me] = await Promise.all([getLogReview(ctx), myAccount(ctx.userId)])
   const base = `/${locale}/settings/login-log`
   const href = (picked: readonly string[], withIp: boolean) => {
     const sp = new URLSearchParams()
@@ -78,6 +83,9 @@ export default async function LoginLogPage(props: {
       {/*
         요약 띠 — 최근 7일(13-41). 누르면 그 버튼 하나만 고른 목록. 필터 버튼(남은 기록 전부)과 기준이 달라 띠로 남는다(13-117)
       */}
+      {/* 요약 띠 위 한 줄 — 지난달분 점검(screens "로그인 이력" 점검 한 줄, 13-241) */}
+      <LogReviewLine data={review} today={kstToday()} me={me?.name || '—'} />
+
       <SummaryBand label={ko.logCardsLabel}>
         {LOGIN_FILTERS.map((f) => (
           <SummaryItem

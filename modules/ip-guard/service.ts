@@ -6,7 +6,7 @@
 
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
-import { findAccountsByLogin, listAccountLabels, listAccountParts, normalLogin } from '@/core/app/account/names'
+import { actorNameLabeler, findAccountsByLogin, listAccountLabels, listAccountParts, normalLogin } from '@/core/app/account/names'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canAddIpAllow, canManageIpGuard, canReadIpGuard, canReleaseBlock, canSeeLoginLog } from '@/core/domain/auth/policy'
 import { countIpRestricted } from '@/core/app/access/perms'
@@ -18,9 +18,10 @@ import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-l
 import { invalidateBlocks, invalidateGuard, loadGuard } from '@/core/app/access/guard'
 import type {
   LoginFilterCountsDto, LoginFilterDto, LoginLogExportDto, LoginLogRowDto, LoginTagDto, LoginWeekCountsDto,
-  BlockDto, IpAllowDto, IpGuardDto, IpGuardState,
+  BlockDto, IpAllowDto, IpGuardDto, IpGuardState, LogReviewDto,
 } from './dto'
 import { ko } from './locales/ko'
+import { monthNumber, reviewMemoError, reviewMonthOf, type LogReviewResult } from './rules'
 
 /** 확인을 기다리는 시간. 지나면 `loadGuard()` 가 끈다(03-flows 2). */
 export const GRACE_MS = 15 * 60_000
@@ -492,4 +493,45 @@ export async function runLoginLogCleanup(now = new Date()): Promise<{ deleted: n
     return r.count
   })
   return { deleted, before }
+}
+
+// ── 로그 점검 기록(03-flows 25, 03-decisions 13-241, 리뷰 R-177 — ISMS-P 2.9.5) ──────────────
+// 권한은 로그인 이력 조회(없으면 없는 것과 같다 — 404). 대상은 지난달분 하나뿐이고, 저장한 기록은 고치거나 지우지 않는다.
+
+/** 로그인 이력 상단 한 줄 · 대시보드 오늘 할 일이 읽는다 — 지난달분 기록과 점검자 이름 */
+export async function getLogReview(ctx: Ctx, now: Date = new Date()): Promise<LogReviewDto> {
+  requireLog(ctx)
+  const month = reviewMonthOf(now)
+  const row = await prisma.logReview.findUnique({ where: { month } })
+  if (!row) return { month, review: null }
+  const name = await actorNameLabeler([row.reviewedBy])
+  return { month, review: { result: row.result, reviewedAt: kstToday(row.reviewedAt), reviewer: name(row.reviewedBy) } }
+}
+
+/**
+ * 점검 기록 남기기 — 대상 달은 서버가 정한다(지난달분). 같은 달 두 번째 저장은 거절한다(`month` 유일).
+ * 저장과 같은 트랜잭션에 `LOG_REVIEW` 한 줄(after = 대상 달 · 결과 · 메모).
+ */
+export async function createLogReview(
+  ctx: Ctx, input: { result: LogReviewResult; memo: string }, now: Date = new Date(),
+): Promise<void> {
+  requireLog(ctx)
+  const bad = reviewMemoError(input.result, input.memo)
+  if (bad === 'required') throw new Invalid(ko.reviewMemoRequired)
+  if (bad === 'tooLong') throw new Invalid(ko.reviewMemoTooLong)
+  const month = reviewMonthOf(now)
+  const memo = input.memo.trim() || null
+  try {
+    await prisma.$transaction(async (tx) => {
+      const row = await tx.logReview.create({ data: { month, result: input.result, memo, reviewedBy: ctx.userId, reviewedAt: now } })
+      await writeChangeLog(tx, ctx, {
+        entity: 'log_review', entityId: row.id, type: 'LOG_REVIEW',
+        label: ko.reviewMonth(monthNumber(month)), action: 'CREATE',
+        after: { month, result: input.result, memo },
+      })
+    })
+  } catch (e) {
+    if (typeof e === 'object' && e !== null && (e as { code?: string }).code === 'P2002') throw new Conflict(ko.reviewDone)
+    throw e
+  }
 }

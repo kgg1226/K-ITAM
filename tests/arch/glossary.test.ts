@@ -88,6 +88,7 @@ const SCREEN: Record<string, Record<string, string>> = {
   ChangeAction: common.changeAction,
   PersonStatus: common.personStatus,
   LoginResult: ipGuard.logResult,
+  LogReviewResult: ipGuard.logReviewResult,
   ImportStatus: integrity.importStatus,
   ConflictMatch: integrity.importMatch,
   AuditItemStatus: inventoryAudit.auditStatus,

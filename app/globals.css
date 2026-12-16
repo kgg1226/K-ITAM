@@ -4165,3 +4165,37 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 /* 좁은 카드에서 금액이 줄을 넘기지 않게 대표 숫자를 22px 로(글자 크기 여섯 단계 안, 13-218) */
 @container (max-width: 11rem) { .org-fig .org-fig__num { font-size: 22px; } }
 .org-fig .org-fig__sub, .org-fig .org-fig__note { word-break: keep-all; }
+
+/* ── 로그 점검 한 줄 (R-177, 03-flows 25 · 13-241, 그림 log-review-1215) ─────────── */
+/* 로그인 이력 머리 아래 요약 띠 한 줄. 이상 있음만 주황 글자(색만으로 알리지 않는다 — 글자로도 "이상 있음") */
+.log-review { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--bd); border-radius: 8px; background: var(--bg); }
+.log-review__line { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; font-size: 14px; color: var(--tx2); }
+.log-review__title { font-weight: 600; color: var(--tx); }
+.log-review__state { color: var(--tx2); }
+.log-review__issue { color: var(--amber); font-weight: 600; }
+.log-review__open { margin-left: auto; }
+
+/* 창 — 네이티브 <dialog> 를 showModal() 로 연다(의견 보내기 창과 같은 틀) */
+.log-review__dialog {
+  width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 20px 22px;
+  border: 1px solid var(--bd); border-radius: 12px; background: var(--bg); color: var(--tx); box-shadow: 0 12px 32px var(--shadow);
+}
+.log-review__dialog:modal { overscroll-behavior: contain; }
+.log-review__dialog::backdrop { background: color-mix(in srgb, var(--bg) 72%, transparent); overflow: hidden; overscroll-behavior: contain; }
+.log-review__dialog-title { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
+.log-review__auto { margin: 0 0 14px; font-size: 13px; color: var(--tx3); }
+.log-review__form { display: grid; gap: 14px; }
+.log-review__seg-box { margin: 0; padding: 0; border: 0; min-width: 0; }
+.log-review__seg-box legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--tx2); }
+.log-review__seg { display: flex; border: 1px solid var(--bd2); border-radius: 8px; overflow: hidden; width: fit-content; max-width: 100%; }
+.log-review__opt { position: relative; display: inline-flex; align-items: center; padding: 0 14px; height: 34px; font-size: 14px; color: var(--tx2); cursor: pointer; border-right: 1px solid var(--bd2); }
+.log-review__opt:last-child { border-right: 0; }
+.log-review__opt input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.log-review__opt.is-on { background: var(--a700); color: var(--on-a); font-weight: 600; }
+.log-review__opt:has(input:focus-visible) { outline: 2px solid var(--a700); outline-offset: 2px; z-index: 1; }
+.log-review__field { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--tx2); }
+.log-review__field textarea {
+  width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--bd2); border-radius: 6px;
+  background: var(--bg); color: var(--tx); font: inherit; font-size: 14px; font-weight: 400; resize: vertical; line-height: 1.6;
+}
+.log-review__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 4px; }

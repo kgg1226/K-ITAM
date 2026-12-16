@@ -100,3 +100,12 @@ export type BlockDto = {
   releasedAt: string | null
   version: number
 }
+
+/**
+ * 로그 점검 한 줄(03-flows 25, 리뷰 R-177) — 대상 달(지난달, `YYYY-MM`)과 그 달의 점검 기록. 기록이 없으면 `review` 가 null(미완료).
+ * 점검자는 이름만(이메일은 싣지 않는다). 메모는 화면에 보이지 않는다 — 변경 이력 · 내보내기에 남는다.
+ */
+export type LogReviewDto = {
+  month: string
+  review: { result: 'OK' | 'ISSUE'; reviewedAt: string; reviewer: string } | null
+}

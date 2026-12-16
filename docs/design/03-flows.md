@@ -314,6 +314,7 @@ flowchart TD
 | 로그인 계정 | `LOGIN_LOCK` — 퇴사로, 또는 사람의 최고 관리자가 생겨 설치 때의 기본 계정을 로그인을 막았다(18 · 22) · `LOGIN_MASK` — 파기로 계정의 이름 · 이메일을 가렸다 · `PASSWORD_RESET` — 서버 명령으로 임시 비밀번호를 냈다 · `LOGIN_UNLOCK` — 퇴사를 되돌려 막음을 풀었다(18 · 19) · `USER_CREATE` — 권한 부여로 로그인 계정을 만들었다. 최초 설치 때 시드가 기본 계정을 만들 때도 한 줄 남긴다(`source = seed`, 수행자 없음 — 2026-11-28, 03-decisions 13-26) · `USER_PASSWORD_REISSUE` — 최고 관리자가 임시 비밀번호를 다시 발급했다(22, 2026-11-24 05-questions U3-3). 비밀번호는 적지 않는다. 대상 글의 계정은 그 사람 이름(이어진 사람이 없으면 로그인 아이디)이고, 파기 가림(`LOGIN_MASK`)만 계정 id 앞 여덟 자리다(2026-12-03, 03-decisions 13-159 ④ · 13-160 ②) |
 | IP 제한 | `IP_GUARD_UPDATE` `IP_GUARD_CONFIRM` `IP_ALLOW_ADD` `IP_ALLOW_REMOVE` |
 | 자동 차단 | `BLOCK_RELEASE` `BLOCK_PERMANENT` |
+| 로그 점검 | `LOG_REVIEW` — 지난달분 로그인 이력 · 변경 이력을 점검했다(대상 달 · 결과 · 메모, 25 — 2026-12-16 13-241) |
 | 실사 회차 | `AUDIT_ROUND_OPEN` `AUDIT_ROUND_CLOSE` |
 | CSV 가져오기 | `IMPORT_UPLOAD` `IMPORT_APPLY` `IMPORT_DISCARD` `IMPORT_REVERT` `IMPORT_PURGE` |
 | 월간 내보내기 | `EXPORT_CREATE` `EXPORT_PURGE` |

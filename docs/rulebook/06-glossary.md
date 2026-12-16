@@ -298,6 +298,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `ASSET_EVENT_PURGE` | 시스템 | 보관 기간 정리 |
 | `CHANGE_LOG_PURGE` | 시스템 | 보관 기간 정리 |
 | `LOGIN_LOG_PURGE` | 시스템 | 보관 기간 정리 |
+| `LOG_REVIEW` | 생성 | 로그 점검 |
 | `NOTIFICATION_PURGE` | 시스템 | 보관 기간 정리 |
 | `IMPORT_PURGE` | 시스템 | 보관 기간 정리 |
 | `EXPORT_PURGE` | 시스템 | 보관 기간 정리 |
@@ -423,6 +424,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `job_role` | 직무 |
 | `license_plan` | 플랜 |
 | `login_log` | 로그인 이력 |
+| `log_review` | 로그 점검 |
 | `notification_log` | 알림 이력 |
 | `notification_receiver` | 알림 받는 계정 |
 | `org` | 조직 |
@@ -511,10 +513,12 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `managerId` | 관리 책임자 |
 | `managerPendingId` | 이관 대기 관리 책임자 |
 | `masked` | 가림 |
+| `memo` | 메모 |
 | `maxOs` | 최대 OS |
 | `method` | 방식 |
 | `model` | 모델 |
 | `months` | 개월 수 |
+| `month` | 대상 달 |
 | `mustChangePassword` | 비밀번호 변경 필요 |
 | `name` | 이름 |
 | `newlyRequired` | 새로 필수 |
@@ -545,6 +549,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `requestedAt` | 요청 시각 |
 | `requestedBy` | 요청한 사람 |
 | `required` | 필수 |
+| `result` | 결과 |
 | `retainUntil` | 파기 예정일 |
 | `revertedAt` | 되돌린 시각 |
 | `revertedBy` | 되돌린 사람 |
@@ -619,6 +624,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `feedback` | `kind` | `FeedbackKind` |
 | `feedback` | `status` | `FeedbackStatus` |
 | `import_batch` | `status` | `ImportStatus` |
+| `log_review` | `result` | `LogReviewResult` |
 | `person` | `status` | `PersonStatus` |
 | `software` | `type` | `SoftwareType` |
 | `software_account` | `status` | `AccountStatus` |
@@ -714,6 +720,8 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `FeedbackStatus` | `GIT_REGISTERED` | Git 작업 등록 | GitHub 이슈로 올렸다 — 개발이 진행 중이다(파랑) |
 | `FeedbackStatus` | `DONE` | 완료 | 반영을 확인했다(초록 — 초록은 완료에만, 13-71) |
 | `FeedbackStatus` | `REJECTED` | 반려 | 하지 않기로 했다. 사유가 있다(회색, 13-113) |
+| `LogReviewResult` | `OK` | 이상 없음 | 지난달 로그인 이력 · 변경 이력을 점검했고 이상이 없었다(03-flows 25) |
+| `LogReviewResult` | `ISSUE` | 이상 있음 | 점검에서 이상을 찾았다. 메모에 내용과 조치를 적는다(주황, 13-241) |
 | `AuditItemStatus` | `PENDING` | 아직 | 이 회차에서 아직 확인하지 않았다 |
 | `AuditItemStatus` | `CHECKED` | 확인함 | 눈으로 확인했다 |
 | `AuditItemStatus` | `MISSING` | 미확인 · 유예 중 | 마감 때까지 확인하지 못했다. 1개월 유예가 돈다 |
