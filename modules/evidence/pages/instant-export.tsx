@@ -16,6 +16,13 @@ import { ko } from '../locales/ko'
 /** 생성 결과의 "포함 항목" 에 보일 칸 수 — 나머지는 "외 n" */
 const COLUMNS_SHOWN = 6
 
+/** 이메일을 `@` 앞에서만 줄을 바꿀 수 있게 한다(R-180 — 좁은 카드에서 주소 중간을 끊지 않는다). */
+function atBreak(v: string | null) {
+  if (!v) return v
+  const at = v.indexOf('@')
+  return at <= 0 ? v : <>{v.slice(0, at)}<wbr />{v.slice(at)}</>
+}
+
 type Phase = 'compose' | 'busy' | 'made' | 'saved'
 type Result = { summary: InstantSummaryDto; url: string }
 
@@ -330,7 +337,7 @@ function ResultBody({ r, saved, onSave }: { r: Result; saved: boolean; onSave: (
               </thead>
               <tbody>
                 <tr><td>{ko.maskExampleName}</td><td>{ko.maskSampleName}</td><td>{maskName(ko.maskSampleName)}</td></tr>
-                <tr><td>{ko.maskExampleEmail}</td><td className="mono">{ko.maskSampleEmail}</td><td className="mono">{maskLogin(ko.maskSampleEmail)}</td></tr>
+                <tr><td>{ko.maskExampleEmail}</td><td className="mono exports__mask-val">{atBreak(ko.maskSampleEmail)}</td><td className="mono exports__mask-val">{atBreak(maskLogin(ko.maskSampleEmail))}</td></tr>
               </tbody>
             </table>
           </div>
