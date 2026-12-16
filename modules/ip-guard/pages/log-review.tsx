@@ -71,7 +71,8 @@ export function LogReviewLine({ data, today, me }: { data: LogReviewDto; today: 
       <dialog ref={ref} className="log-review__dialog" aria-labelledby={`${id}-dlg`}>
         <h2 id={`${id}-dlg`} className="log-review__dialog-title">{ko.reviewDialogTitle(n)}</h2>
         <p className="log-review__auto">{ko.reviewAuto(showDate(today), me)}</p>
-        <form onSubmit={save} className="log-review__form">
+        {/* 빈 메모 알림은 이 화면의 문구로 한다 — 브라우저 말풍선 대신(noValidate, 로그인 폼과 같음). required 는 의미로 남긴다(R-181) */}
+        <form onSubmit={save} className="log-review__form" noValidate>
           <fieldset className="log-review__seg-box">
             <legend>{ko.reviewResultLabel}</legend>
             <div className="log-review__seg">
