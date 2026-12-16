@@ -2819,9 +2819,14 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 }
 .exports__table td { padding: 10px; border-bottom: 1px solid var(--bd); vertical-align: top; }
 .exports__table .num { text-align: left; }
-/* 생성 결과 카드 안의 표 — 카드 너비에 맞춰 줄을 바꾼다(옆으로 밀지 않는다) */
+/* 생성 결과 카드 안의 표 — 카드 너비에 맞춰 줄을 바꾼다. 파일 이름 · 행 수 · 머리 · 가림 예 값은 한 줄로 두고(낱말 중간에서 끊지 않는다, R-180),
+   열 목록 칸만 " · " 사이에서 바뀐다. 그래도 넘치면 감싼 .table-scroll 안에서 가로로 민다 */
 .exports__result .exports__table { min-width: 0; }
-.exports__result .exports__table td { overflow-wrap: anywhere; }
+.exports__result .exports__table th,
+.exports__result .exports__table td { white-space: nowrap; }
+.exports__result .exports__table td.exports__columns { white-space: normal; min-width: 8rem; }
+/* 가림 예 값 칸 — 이메일은 @ 앞(<wbr>)에서만 바뀐다 */
+.exports__result .exports__table td.exports__mask-val { white-space: normal; }
 .exports__form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .exports .card > .form-help { margin-top: 10px; }
 
