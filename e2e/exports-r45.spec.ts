@@ -56,6 +56,9 @@ test('대상 셋이 있고, 기간이 걸리는 대상을 고르면 "이번 달 
   await expect(form.getByRole('checkbox', { name: '비용', exact: true })).toBeEnabled()
   await expect(form.locator('.exports__target').filter({ hasText: '원장 사용자' })).toContainText(/\d+명/)
   await expect(form.locator('.exports__target').filter({ hasText: /^비용/ })).toContainText('기간 적용')
+  // 비용 파일에 달마다 한 칸이 붙는다는 보조 글(R-71, 디자인 합의 — 13px · --tx3, 좁으면 구분자 뒤에서만 줄 바꿈)
+  await expect(form.locator('.exports__target').filter({ hasText: /^비용/ }).locator('.exports__target-note')).toHaveText('기간 적용 · 달마다 한 칸')
+  if (process.env.SHOT_DIR) await form.locator('.exports__targets').screenshot({ path: `${process.env.SHOT_DIR}/r71-exports-light-1280.png` })
 
   // 처음은 자산 목록 · 계정 목록 — 기간이 걸리지 않으니 단추가 없다
   const quick = form.getByRole('group', { name: '기간 빠르게 고르기' })
@@ -111,6 +114,10 @@ test('390px — 대상 여덟과 기간 단추가 옆으로 밀리지 않는다'
   await page.locator('.exports__new').getByRole('checkbox', { name: '비용', exact: true }).check()
   await expect(page.getByRole('group', { name: '기간 빠르게 고르기' })).toBeVisible()
   expect(await overflowsX(page)).toBe(false)
+  // 보조 글은 말줄임 없이, 줄이 바뀌면 구분자 뒤에서만(R-71)
+  const note = page.locator('.exports__target').filter({ hasText: /^비용/ }).locator('.exports__target-part')
+  await expect(note).toHaveText(['기간 적용', ' · 달마다 한 칸'])
+  if (process.env.SHOT_DIR) await page.locator('.exports__new').screenshot({ path: `${process.env.SHOT_DIR}/r71-exports-light-390.png` })
 })
 
 // 리뷰 83(PR #184) — 기간 날짜 칸이 "2026/12/" 에서 잘렸다. 넓은 화면 · 390px 둘 다 날짜 글자를 다 보인다

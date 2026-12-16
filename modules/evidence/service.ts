@@ -345,7 +345,7 @@ export async function getInstantExport(ctx: Ctx, now = new Date()): Promise<Inst
     // 소프트웨어 · 원장 사용자 · 비용(13-107 ~ 13-110). 원장 사용자는 최고 관리자가 아니면 잠긴 줄 — 까닭은 "최고 관리자만"
     { key: 'software', label: ko.targetLabel.software!, available: software !== null, note: software === null ? ko.targetNoAccess : ko.targetCount(software) },
     { key: 'users', label: ko.targetLabel.users!, available: users !== null, note: users === null ? ko.targetSuperadminOnly : ko.targetPeople(users) },
-    { key: 'costs', label: ko.targetLabel.costs!, available: can('costs'), note: can('costs') ? ko.targetPeriod : ko.targetNoAccess },
+    { key: 'costs', label: ko.targetLabel.costs!, available: can('costs'), note: can('costs') ? ko.targetPeriodCosts : ko.targetNoAccess },
   ]
   // 수행자는 화면의 "수행자 표시" 규칙(이름 (이메일)) — 변경 이력 화면과 같은 말
   const actor = await actorLabeler(rows.map((r) => r.actorId))
