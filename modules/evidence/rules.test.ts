@@ -281,28 +281,44 @@ describe('즉시 내보내기 — 소프트웨어 · 원장 사용자 · 비용(
     expect(csv(f.text)[1]).toEqual(['par***', '박*', '선임', '일반 사용자', '비용 · 자산 담당', '사용 중', '2026-12-01 01:30', '2026-01-02'])
   })
 
-  it('비용 — 금액은 숫자 칸, 일회성은 월 환산 · 기간 합이 빈 칸 · 수식처럼 보이는 계약 이름은 따옴표 앞에 \' · 비고 칸(13-124)', () => {
-    const f = instantCostsFile([
-      { kind: 'CONTRACT', contractId: 'c1', name: '=HYPERLINK("x")', targets: 'Notewell', startDay: '2026-12-01', endDay: '2027-11-30', amountKrw: '3360000', months: 12, monthlyKrw: '280000', periodKrw: '280000', oneTime: false, note: null },
-      { kind: 'CONTRACT', contractId: 'c2', name: '설치비', targets: 'Notewell', startDay: '2026-12-01', endDay: '2026-12-01', amountKrw: '900000', months: 1, monthlyKrw: null, periodKrw: null, oneTime: true, note: null },
-    ], { yes: '예', no: '아니오' })
+  it('비용 — 금액은 숫자 칸, 일회성은 월 환산 · 기간 합계 · 달 칸이 빈 칸 · 수식처럼 보이는 계약 이름은 따옴표 앞에 \' · 비고 칸(13-124)', () => {
+    const f = instantCostsFile({ months: ['2026-12'], rows: [
+      { kind: 'CONTRACT', contractId: 'c1', name: '=HYPERLINK("x")', targets: 'Notewell', startDay: '2026-12-01', endDay: '2027-11-30', amountKrw: '3360000', months: 12, monthlyKrw: '280000', periodKrw: '280000', oneTime: false, note: null, currency: 'KRW', amountOriginal: '3360000.00', byMonth: ['280000'] },
+      { kind: 'CONTRACT', contractId: 'c2', name: '설치비', targets: 'Notewell', startDay: '2026-12-01', endDay: '2026-12-01', amountKrw: '900000', months: 1, monthlyKrw: null, periodKrw: null, oneTime: true, note: null, currency: 'KRW', amountOriginal: '900000.00', byMonth: [null] },
+    ] }, { yes: '예', no: '아니오' })
     expect(f.text).toContain(`"'=HYPERLINK(""x"")"`)
-    // 비고 칸이 하나 늘었다(13-124 — 플랜 단가 줄 · "단가로 셈"). 앞 여덟 칸은 그대로다
-    expect(csv(f.text)[0]).toEqual(['계약', '대상', '계약 기간', '금액', '계약 개월 수', '월간 비용', '기간 합', '일회성', '비고'])
+    // 칸 이름은 13-242 로 맞췄고 순서는 그대로 — 뒤에 계약 통화 · 계약 금액(계약 통화) · 달 칸(13-165)
+    expect(csv(f.text)[0]).toEqual([
+      '계약', '대상', '계약 기간', '계약 금액(원화)', '계약 개월 수', '월간 비용', '기간 합계', '일회성', '비고', '계약 통화', '계약 금액(계약 통화)', '2026/12',
+    ])
     expect(csv(f.text).slice(1)).toEqual([
-      ["'=HYPERLINK(\"x\")", 'Notewell', '2026-12-01 ~ 2027-11-30', '3360000', '12', '280000', '280000', '아니오', ''],
-      ['설치비', 'Notewell', '2026-12-01 ~ 2026-12-01', '900000', '1', '', '', '예', ''],
+      ["'=HYPERLINK(\"x\")", 'Notewell', '2026-12-01 ~ 2027-11-30', '3360000', '12', '280000', '280000', '아니오', '', 'KRW', '3360000', '280000'],
+      ['설치비', 'Notewell', '2026-12-01 ~ 2026-12-01', '900000', '1', '', '', '예', '', 'KRW', '900000', ''],
     ])
   })
 
-  it('비용 — 플랜 단가 줄은 계약 "단가 기준" · 계약 기간 · 금액 · 개월 수가 빈 칸, 덮인 계약은 월 환산 · 기간 합이 빈 칸과 "단가로 셈"(13-124)', () => {
-    const f = instantCostsFile([
-      { kind: 'PLAN', contractId: null, name: '단가 기준', targets: 'Sketchline · Professional', startDay: null, endDay: null, amountKrw: null, months: null, monthlyKrw: '300000', periodKrw: '300000', oneTime: false, note: '시트 10시트 × ₩30,000' },
-      { kind: 'CONTRACT', contractId: 'c3', name: 'Sketchline 연간', targets: 'Sketchline', startDay: '2026-12-01', endDay: '2027-11-30', amountKrw: '3000000', months: 12, monthlyKrw: null, periodKrw: null, oneTime: false, note: '단가로 셈' },
-    ], { yes: '예', no: '아니오' })
+  it('비용 — 달 칸은 기간의 달마다 하나(머리 yyyy/mm), 걸치지 않은 달은 빈 칸 · 외화 계약은 계약 통화와 원래 금액(13-165)', () => {
+    const f = instantCostsFile({ months: ['2026-11', '2026-12', '2027-01'], rows: [
+      { kind: 'CONTRACT', contractId: 'c4', name: 'Talkbase 월간', targets: 'Talkbase', startDay: '2026-12-01', endDay: '2027-11-30', amountKrw: '144000', months: 1, monthlyKrw: '144000', periodKrw: '288000', oneTime: false, note: null, currency: 'USD', amountOriginal: '100.50', byMonth: [null, '144000', '144000'] },
+    ] }, { yes: '예', no: '아니오' })
+    expect(csv(f.text)[0]!.slice(9)).toEqual(['계약 통화', '계약 금액(계약 통화)', '2026/11', '2026/12', '2027/01'])
+    expect(csv(f.text)[1]!.slice(9)).toEqual(['USD', '100.5', '', '144000', '144000'])
+  })
+
+  it('비용 — 기간에 걸친 계약이 없어도 달 칸 머리는 그대로', () => {
+    const f = instantCostsFile({ months: ['2026-12'], rows: [] }, { yes: '예', no: '아니오' })
+    expect(csv(f.text)[0]!.at(-1)).toBe('2026/12')
+    expect(f.rows).toBe(0)
+  })
+
+  it('비용 — 플랜 단가 줄은 계약 "단가 기준" · 계약 기간 · 금액 · 개월 수가 빈 칸, 덮인 계약은 월 환산 · 기간 합계 · 달 칸이 빈 칸과 "단가로 셈"(13-124)', () => {
+    const f = instantCostsFile({ months: ['2026-12'], rows: [
+      { kind: 'PLAN', contractId: null, name: '단가 기준', targets: 'Sketchline · Professional', startDay: null, endDay: null, amountKrw: null, months: null, monthlyKrw: '300000', periodKrw: '300000', oneTime: false, note: '시트 10시트 × ₩30,000', currency: 'KRW', amountOriginal: null, byMonth: ['300000'] },
+      { kind: 'CONTRACT', contractId: 'c3', name: 'Sketchline 연간', targets: 'Sketchline', startDay: '2026-12-01', endDay: '2027-11-30', amountKrw: '3000000', months: 12, monthlyKrw: null, periodKrw: null, oneTime: false, note: '단가로 셈', currency: 'KRW', amountOriginal: '3000000.00', byMonth: [null] },
+    ] }, { yes: '예', no: '아니오' })
     expect(csv(f.text).slice(1)).toEqual([
-      ['단가 기준', 'Sketchline · Professional', '', '', '', '300000', '300000', '아니오', '시트 10시트 × ₩30,000'],
-      ['Sketchline 연간', 'Sketchline', '2026-12-01 ~ 2027-11-30', '3000000', '12', '', '', '아니오', '단가로 셈'],
+      ['단가 기준', 'Sketchline · Professional', '', '', '', '300000', '300000', '아니오', '시트 10시트 × ₩30,000', 'KRW', '', '300000'],
+      ['Sketchline 연간', 'Sketchline', '2026-12-01 ~ 2027-11-30', '3000000', '12', '', '', '아니오', '단가로 셈', 'KRW', '3000000', ''],
     ])
   })
 })

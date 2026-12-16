@@ -26,7 +26,7 @@ import type {
   IdlePlanSeatsDto, MonthlyCostDto,
   AccrualDto, ContractCycle, ContractRowDto, CostSummaryDto, MonthCostDto,
   PaymentDto, RenewalDto, TargetCostDto, TargetDto, TerminateResultDto, PlanRenewalDto,
-  AssetPurchaseInfoDto, CostExportRowDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto, SoftwareFiguresDto, LastContractTermDto,
+  AssetPurchaseInfoDto, CostExportDto, CostExportRowDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto, SoftwareFiguresDto, LastContractTermDto,
   SoftwareRenewalsDto, MonthShareDto, FinanceOverviewDto, HardwareFinanceDto, ReplacementCellDto, ContractYearDto, PreviousChoiceDto, RenewDraftDto, LeaveAccountCostsDto,
   RenewalsFinanceDto, IdleSeatsFinanceDto, TeamCostFinanceDto, ForecastFinanceDto, SoftwareRaiseDto, SoftwareSummaryCostDto,
 } from './dto'
@@ -2146,10 +2146,10 @@ export async function getSoftwareCard(ctx: Ctx, today = kstToday()): Promise<Sof
  * (`sharesAt` 의 소프트웨어 몫 + 자산 몫, 손 보정 포함)라 기간이 이번 달 하나면 합계가 소프트웨어 월 환산 + 월 임대 · 유지보수와 같다.
  * 일회성 계약은 월 환산 · 기간 합이 없다(월 환산에 들지 않는다). `cost` 조회가 없으면 404 다.
  */
-export async function listCostsForExport(ctx: Ctx, f: { from: string; to: string; limit: number }): Promise<CostExportRowDto[]> {
+export async function listCostsForExport(ctx: Ctx, f: { from: string; to: string; limit: number }): Promise<CostExportDto> {
   requireRead(ctx)
   const months = monthsBetween(f.from, f.to)
-  if (months.length === 0) return []
+  if (months.length === 0) return { months, rows: [] }
   // 플랜 단가 줄 · 덮인 달을 함께(13-124) — 기간 합 = 대시보드 · 이달 분 표와 같은 읽기
   const facts = (await contractFacts(months[0]!, months[months.length - 1]!, {}, { ctx }))
     .filter((c) => months.some((m) => coversMonth(c, m)))
@@ -2159,11 +2159,13 @@ export async function listCostsForExport(ctx: Ctx, f: { from: string; to: string
   const names = await targetNames(ctx, rows)
   const rowOf = new Map(rows.map((r) => [r.id, r]))
   const last = months[months.length - 1]!
-  const periodOf = (c: ContractFacts) => months.reduce((s, m) => {
+  // 달 칸(13-165 · 13-242) — 기간 합계와 같은 `sharesAt` 읽기. 계약이 걸치지 않은 달은 빈 칸이라 달 칸의 합 = 기간 합계
+  const monthOfShare = (c: ContractFacts, m: string) => {
     const x = sharesAt([c], m)
-    return s + x.software + x.assetLease
-  }, 0n)
-  return facts.map((c): CostExportRowDto => {
+    return x.software + x.assetLease
+  }
+  const periodOf = (c: ContractFacts) => months.reduce((s, m) => s + monthOfShare(c, m), 0n)
+  const out = facts.map((c): CostExportRowDto => {
     // 플랜 단가 줄(13-124) — 계약 "단가 기준", 대상 "소프트웨어 · 플랜", 월 환산 = 기간 마지막 달의 월 단가 × 셀 좌석
     if (c.kind === 'PLAN' && c.plan) {
       const at = c.plan.byMonth.get(last) ?? [...c.plan.byMonth.values()].pop()
@@ -2171,6 +2173,8 @@ export async function listCostsForExport(ctx: Ctx, f: { from: string; to: string
         kind: 'PLAN', contractId: null, name: ko.planBasisLabel, targets: c.name, startDay: null, endDay: null, amountKrw: null, months: null,
         monthlyKrw: at?.krw == null ? null : at.krw.toString(), periodKrw: periodOf(c).toString(), oneTime: false,
         note: at ? planNote(at) : null,
+        currency: c.currency, amountOriginal: null,
+        byMonth: months.map((m) => (c.plan!.byMonth.has(m) ? monthOfShare(c, m).toString() : null)),
       }
     }
     const oneTime = c.cycle === 'ONETIME'
@@ -2187,8 +2191,11 @@ export async function listCostsForExport(ctx: Ctx, f: { from: string; to: string
       periodKrw: oneTime || coveredAll ? null : periodOf(c).toString(),
       oneTime,
       note: touched ? (coveredAll ? ko.byPlanPrice : ko.byPlanPricePart) : null,
+      currency: c.currency, amountOriginal: minorToText(c.amountMinor),
+      byMonth: months.map((m) => (oneTime || coveredAll || !coversMonth(c, m) ? null : monthOfShare(c, m).toString())),
     }
   })
+  return { months, rows: out }
 }
 
 /**

@@ -448,7 +448,7 @@ export async function createInstantExport(
   const [software, users, costs] = await Promise.all([
     targets.includes('software') ? listSoftware(ctx, { limit: over }) : [],
     targets.includes('users') ? listLedgerUsersForExport(ctx, over) : [],
-    targets.includes('costs') && period ? listCostsForExport(ctx, { from: period.from, to: period.to, limit: over }) : [],
+    targets.includes('costs') && period ? listCostsForExport(ctx, { from: period.from, to: period.to, limit: over }) : { months: [], rows: [] },
   ])
   // 갱신일은 비용의 칸 — `cost` 조회가 있을 때만 읽고 칸을 둔다(13-109, 03-flows 15)
   // 칸이 있는지는 권한만 보고 정한다 — 소프트웨어가 없어도 머리는 같다
@@ -466,7 +466,7 @@ export async function createInstantExport(
   tooMany('logins', logins.length)
   tooMany('audit', audit?.items.length ?? 0)
   tooMany('users', users.length)
-  tooMany('costs', costs.length)
+  tooMany('costs', costs.rows.length)
 
   // 실사 결과의 자산은 지금 모습(폐기한 자산도) — 자산번호 · 이름 · 분류 · 사용자
   const auditAssets = audit ? await listAssetsNow(ctx, { ids: audit.items.map((i) => i.assetId), limit: over }) : []

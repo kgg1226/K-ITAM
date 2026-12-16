@@ -186,14 +186,19 @@ describe('비용 — 계약마다 한 줄 · 기간 합(13-108)', () => {
     await createContract(admin, { ...base, cycle: 'ONETIME', name: '설치비', amount: '900000', startDate: start, endDate: kstToday(), softwareIds: [sw.id] } as Parameters<typeof createContract>[1])
 
     const { head, rows } = await file(admin, 'costs', '비용.csv', { period: thisMonth() })
-    // 비고 칸 하나 더(13-124, 리뷰 R-38 — 플랜 단가 줄 · "단가로 셈"). 앞 여덟 칸은 그대로다
-    expect(head).toEqual(['계약', '대상', '계약 기간', '금액', '계약 개월 수', '월간 비용', '기간 합', '일회성', '비고'])
-    expect(rows.map((r) => [r['계약'], r['월간 비용'], r['기간 합'], r['일회성']])).toEqual([
-      ['Notewell 연간', '280000', '280000', '아니오'],
-      ['복합기 임대', '50000', '50000', '아니오'],
-      ['설치비', '', '', '예'],
+    // 비고 칸(13-124) · 칸 이름 맞춤(13-242) · 계약 통화 · 계약 금액(계약 통화) · 달 칸(13-165). 칸 순서는 그대로다
+    const month = start.slice(0, 7).replace('-', '/')
+    expect(head).toEqual([
+      '계약', '대상', '계약 기간', '계약 금액(원화)', '계약 개월 수', '월간 비용', '기간 합계', '일회성', '비고', '계약 통화', '계약 금액(계약 통화)', month,
     ])
-    const sum = rows.reduce((s, r) => s + Number(r['기간 합'] || 0), 0)
+    expect(rows.map((r) => [r['계약'], r['월간 비용'], r['기간 합계'], r['일회성'], r[month]])).toEqual([
+      ['Notewell 연간', '280000', '280000', '아니오', '280000'],
+      ['복합기 임대', '50000', '50000', '아니오', '50000'],
+      ['설치비', '', '', '예', ''],
+    ])
+    // 기간이 이번 달 하나면 달 칸 하나 = 대시보드 월 환산(13-165)
+    const sum = rows.reduce((s, r) => s + Number(r['기간 합계'] || 0), 0)
+    expect(rows.reduce((s, r) => s + Number(r[month] || 0), 0)).toBe(sum)
     const card = await getSoftwareCard(admin, kstToday())
     const hw = await getHardwareCard(admin, kstToday())
     expect(sum).toBe(Number(card.totalKrw) + Number(hw.leaseKrw))
@@ -207,7 +212,33 @@ describe('비용 — 계약마다 한 줄 · 기간 합(13-108)', () => {
     const old = await prisma.software.create({ data: { name: '옛 도구', type: 'SAAS' } })
     await createContract(admin, { ...base, name: '지난해 계약', amount: '1200000', startDate: '2025-01-01', endDate: '2025-12-31', softwareIds: [old.id] })
     const { rows } = await file(admin, 'costs', '비용.csv', { period: { from: '2026-02-01', to: '2026-04-30' } })
-    expect(rows.map((r) => [r['계약'], r['기간 합']])).toEqual([['Meetly 연간', '200000']])
+    expect(rows.map((r) => [r['계약'], r['기간 합계']])).toEqual([['Meetly 연간', '200000']])
+    // 손 보정한 달은 달 칸에도 보정값(같은 읽기)
+    expect(rows.map((r) => [r['2026/02'], r['2026/03'], r['2026/04']])).toEqual([['100000', '0', '100000']])
+  })
+
+  it('달 칸 — 기간 3달에 걸친 계약 · 중간에 시작한 계약 · 일회성 · 외화 계약. 걸치지 않은 달은 빈 칸, 달 칸의 합 = 기간 합계(13-165)', async () => {
+    const sw = await prisma.software.create({ data: { name: 'Docuworks', type: 'SAAS' } })
+    await createContract(admin, { ...base, name: '가 연간', amount: '1200000', startDate: '2026-01-01', endDate: '2026-12-31', softwareIds: [sw.id] } as Parameters<typeof createContract>[1])
+    await createContract(admin, { ...base, name: '나 중간 시작', amount: '600000', startDate: '2026-03-01', endDate: '2027-02-28', softwareIds: [sw.id] } as Parameters<typeof createContract>[1])
+    await createContract(admin, { ...base, cycle: 'ONETIME', name: '다 설치비', amount: '300000', startDate: '2026-03-10', endDate: '2026-03-10', softwareIds: [sw.id] } as Parameters<typeof createContract>[1])
+    await createContract(admin, {
+      ...base, cycle: 'MONTHLY', name: '라 외화', amount: '100.50', currency: 'USD', fxAuto: false, fxRate: '1400', fxSource: '시험',
+      startDate: '2026-02-01', endDate: '2026-12-31', softwareIds: [sw.id],
+    } as Parameters<typeof createContract>[1])
+    const { head, rows } = await file(admin, 'costs', '비용.csv', { period: { from: '2026-02-01', to: '2026-04-30' } })
+    expect(head.slice(9)).toEqual(['계약 통화', '계약 금액(계약 통화)', '2026/02', '2026/03', '2026/04'])
+    const pick = (r: Record<string, string>) => [r['계약'], r['계약 통화'], r['계약 금액(계약 통화)'], r['2026/02'], r['2026/03'], r['2026/04'], r['기간 합계']]
+    expect(rows.map(pick)).toEqual([
+      ['가 연간', 'KRW', '1200000', '100000', '100000', '100000', '300000'],
+      ['나 중간 시작', 'KRW', '600000', '', '50000', '50000', '100000'],
+      ['다 설치비', 'KRW', '300000', '', '', '', ''],
+      ['라 외화', 'USD', '100.5', '140700', '140700', '140700', '422100'],
+    ])
+    for (const r of rows) {
+      const months = ['2026/02', '2026/03', '2026/04'].reduce((s, m) => s + Number(r[m] || 0), 0)
+      expect(months).toBe(Number(r['기간 합계'] || 0))
+    }
   })
 
   it('cost 조회가 없으면 잠기고 api 로도 막힌다 · 기간이 없으면 만들지 않는다', async () => {
