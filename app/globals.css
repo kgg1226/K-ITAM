@@ -2771,6 +2771,30 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 }
 .import__revert ul { margin: 4px 0 8px; padding-left: 18px; font-size: 13px; }
 
+/* ── 임직원 가져오기(03-flows 14-1, 리뷰 R-176, 기준 그림 people-import-1214) — 단계 · 칩 · 올리기는 자산 가져오기 조각을 그대로 쓴다 */
+.people-import { max-width: 1100px; }
+.people-import__card { display: flex; flex-direction: column; gap: 14px; margin: 0 0 18px; }
+.people-import__card h2 { font-size: 16px; margin: 0; }
+.people-import__card h2:focus { outline: none; }
+.people-import__card h2:focus-visible { outline: 2px solid var(--a400); outline-offset: 2px; }
+.people-import__opt { font-family: var(--font); font-size: 12px; color: var(--tx3); }
+.people-import__card > .band { margin: 0; }
+/* 건수 줄 — 이름은 보조 글, 숫자는 굵게. 오류가 1 이상이면 이름 · 숫자 모두 주의색(13-239 과 같은 색) */
+.people-import__counts { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 12px 16px; border: 1px solid var(--bd); border-radius: 8px; }
+.people-import__counts span { color: var(--tx2); }
+.people-import__counts b { font-size: 16px; color: var(--tx); margin-left: 4px; }
+.people-import__counts .is-warn, .people-import__counts .is-warn b { color: var(--amber); }
+.people-import__errors { margin: 0; padding: 0; list-style: none; border: 1px solid var(--bd); border-radius: 8px; font-size: 14px; }
+.people-import__errors li { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 12px; padding: 9px 16px; border-bottom: 1px solid var(--bd); }
+.people-import__errors li:last-child { border-bottom: 0; }
+.people-import__row { color: var(--red); font-weight: 600; text-align: left; }
+.people-import__why { display: block; overflow-wrap: anywhere; }
+.people-import__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+@media (max-width: 720px) {
+  .people-import__errors li { grid-template-columns: 1fr; gap: 2px; }
+  .people-import__actions .btn { flex: 1 1 auto; }
+}
+
 /* ── 첨부 (03-flows 16, 단계 8) ── */
 .attachments { margin: 16px 0; }
 .attachments__list { list-style: none; margin: 0 0 10px; padding: 0; }

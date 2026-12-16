@@ -390,7 +390,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
 }
 
 /** 기술 칸 — 표에도 한 줄에도 나오지 않는다(06-glossary "보이지 않는 칸"). 내보내기에는 그대로 들어간다 */
-export const CHANGE_HIDDEN_FIELDS: ReadonlySet<string> = new Set(['_count', 'byManager', 'createdAt', 'createdBy', 'fileKey', 'id', 'path', 'requestId', 'updatedAt', 'updatedBy', 'version'])
+export const CHANGE_HIDDEN_FIELDS: ReadonlySet<string> = new Set(['_count', 'byManager', 'createdAt', 'createdBy', 'fileKey', 'id', 'path', 'requestId', 'updatedAt', 'updatedBy', 'version', 'via'])
 
 /**
  * 대상마다 다른 항목 이름(06-glossary "항목 이름" 아래 줄, "화면 표기 단어집") — 속성 정의의 값 형식은 **타입**이다(13-61, 리뷰 R-44).

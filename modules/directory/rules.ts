@@ -338,3 +338,150 @@ export function orgSplit(node: { peopleCount: number; children: readonly { id: s
     { id: null, name: null, n: direct, kind: 'direct' as const },
   ]
 }
+
+// ── 임직원 가져오기(03-flows 14-1, 03-decisions 13-240, 리뷰 R-176) ──────────────
+
+/** 가져오기 열 — 이 순서로 예시 파일을 만든다. 파일의 열 순서는 달라도 된다 */
+export const PEOPLE_IMPORT_COLUMNS = ['이름', '이메일', '조직', '직책', '직무'] as const
+export type PeopleImportColumn = (typeof PEOPLE_IMPORT_COLUMNS)[number]
+
+/** 칸 길이 상한 — 임직원 추가 칸 · api 와 같다(이름 60 · 이메일 120 · 직책 40) */
+export const PEOPLE_IMPORT_MAX = { name: 60, email: 120, title: 40 } as const
+
+/** 이메일 모양 — 공백 없이 `무엇@무엇.무엇`. 실제 수신 여부는 보지 않는다 */
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** 예시 파일 이름 — `임직원 가져오기 예시_<YYYY-MM-DD>.csv`(03-flows 14-1) */
+export function peopleTemplateFilename(today: string): string {
+  return `임직원 가져오기 예시_${today}.csv`
+}
+
+/** 예시 두 줄 — `example.com` 과 지어낸 이름만(13-150). 조직 · 직무는 예시 이름이다 */
+export const PEOPLE_TEMPLATE_ROWS: readonly (readonly string[])[] = [
+  ['이서윤', 'seoyun.lee@example.com', '인사팀', '매니저', '인사 담당'],
+  ['박도현', 'dohyun.park@example.com', '본사 › 개발1팀', '', '개발자'],
+]
+
+/** 머리글을 열 위치로. 빠진 열이 있으면 그 이름들. 모르는 열은 무시한다 */
+export function readPeopleHeader(cells: readonly string[]): { at: Record<PeopleImportColumn, number> } | { missing: PeopleImportColumn[] } {
+  const names = cells.map((c) => c.trim())
+  const at = {} as Record<PeopleImportColumn, number>
+  const missing: PeopleImportColumn[] = []
+  for (const col of PEOPLE_IMPORT_COLUMNS) {
+    const i = names.indexOf(col)
+    if (i < 0) missing.push(col)
+    else at[col] = i
+  }
+  return missing.length > 0 ? { missing } : { at }
+}
+
+/** 조직 칸의 비교 값 — 경로 구분(›) 앞뒤 공백을 맞춘다 */
+export function orgCellKey(v: string): string {
+  return v.split('›').map((p) => p.trim()).filter(Boolean).join(ORG_PATH_SEP)
+}
+
+/**
+ * 조직 칸에서 조직 id 를 찾는 표. 칸에 적을 수 있는 것 — 화면의 조직 글(`orgLabels`: 이름이 하나면 이름, 여럿이면 경로)과
+ * 맨 위부터의 전체 경로. 이름이 여럿인 조직을 이름만 적으면 `ambiguous`(03-flows 14-1).
+ */
+export function orgLookup(rows: readonly OrgNameRow[]): { byKey: Map<string, string>; ambiguous: Set<string> } {
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  const labels = orgLabels(rows)
+  const byKey = new Map<string, string>()
+  const names = new Map<string, number>()
+  for (const r of rows) names.set(orgNameKey(r.name), (names.get(orgNameKey(r.name)) ?? 0) + 1)
+  for (const r of rows) {
+    byKey.set(labels.get(r.id)!, r.id)
+    const path = [orgNameKey(r.name)]
+    const seen = new Set([r.id])
+    let up = r.parentId ? byId.get(r.parentId) : undefined
+    while (up && !seen.has(up.id)) { seen.add(up.id); path.unshift(orgNameKey(up.name)); up = up.parentId ? byId.get(up.parentId) : undefined }
+    byKey.set(path.join(ORG_PATH_SEP), r.id)
+  }
+  const ambiguous = new Set([...names].filter(([, n]) => n > 1).map(([k]) => k))
+  return { byKey, ambiguous }
+}
+
+export type ImportPerson = {
+  id: string; email: string; name: string; orgId: string | null; jobRoleId: string | null; title: string | null
+  status: PersonStatus; version: number
+}
+
+export type PeopleImportSet = { name?: string; orgId?: string; jobRoleId?: string; title?: string }
+
+export type JudgedPersonRow =
+  | { rowNo: number; kind: 'ERROR'; reasons: string[] }
+  | { rowNo: number; kind: 'NEW'; email: string; set: Required<Pick<PeopleImportSet, 'name' | 'orgId' | 'jobRoleId'>> & { title: string | null } }
+  | { rowNo: number; kind: 'UPDATE'; personId: string; version: number; set: PeopleImportSet }
+  | { rowNo: number; kind: 'UNCHANGED'; personId: string; version: number }
+
+/**
+ * 줄마다 판정(03-flows 14-1 표). `rows` 는 머리글 다음 줄부터, 행 번호는 엑셀과 같이 머리글이 1행이다. 칸이 모두 빈 줄은 건너뛴다.
+ * 오류 이유는 한 줄에 여럿일 수 있다. 열 이름 뒤에 조사를 붙이지 않는다(13-171 ④) — 값은 쌍점 뒤 따옴표 안.
+ */
+export function judgePeopleRows(
+  at: Record<PeopleImportColumn, number>,
+  rows: readonly (readonly string[])[],
+  look: {
+    people: readonly ImportPerson[]
+    orgs: { byKey: Map<string, string>; ambiguous: Set<string> }
+    roles: Map<string, string>
+  },
+): JudgedPersonRow[] {
+  const cell = (r: readonly string[], c: PeopleImportColumn) => (r[at[c]] ?? '').trim()
+  const lines = rows
+    .map((r, i) => ({ r, rowNo: i + 2 }))
+    .filter(({ r }) => PEOPLE_IMPORT_COLUMNS.some((c) => cell(r, c) !== ''))
+  const seen = new Map<string, number>()
+  for (const { r } of lines) {
+    const e = cell(r, '이메일').toLowerCase()
+    if (e) seen.set(e, (seen.get(e) ?? 0) + 1)
+  }
+  const byEmail = new Map(look.people.map((p) => [p.email.toLowerCase(), p]))
+
+  return lines.map(({ r, rowNo }): JudgedPersonRow => {
+    const name = cell(r, '이름')
+    const email = cell(r, '이메일').toLowerCase()
+    const orgRaw = cell(r, '조직')
+    const title = cell(r, '직책')
+    const roleRaw = cell(r, '직무')
+    const reasons: string[] = []
+    for (const [c, v] of [['이름', name], ['이메일', email], ['조직', orgRaw], ['직무', roleRaw]] as const) {
+      if (!v) reasons.push(ko.importBlank(c))
+    }
+    if (name.length > PEOPLE_IMPORT_MAX.name) reasons.push(ko.importTooLong('이름', PEOPLE_IMPORT_MAX.name))
+    if (title.length > PEOPLE_IMPORT_MAX.title) reasons.push(ko.importTooLong('직책', PEOPLE_IMPORT_MAX.title))
+    if (email && (email.length > PEOPLE_IMPORT_MAX.email || !EMAIL_SHAPE.test(email))) reasons.push(ko.importEmailShape)
+    else if (email && (seen.get(email) ?? 0) > 1) reasons.push(ko.importEmailTwice)
+
+    let orgId: string | undefined
+    if (orgRaw) {
+      const key = orgCellKey(orgRaw)
+      orgId = look.orgs.byKey.get(key)
+      if (!orgId) reasons.push(look.orgs.ambiguous.has(orgNameKey(orgRaw)) ? ko.importOrgAmbiguous(orgRaw) : ko.importOrgMissing(orgRaw))
+    }
+    const jobRoleId = roleRaw ? look.roles.get(roleRaw) : undefined
+    if (roleRaw && !jobRoleId) reasons.push(ko.importRoleMissing(roleRaw))
+
+    const found = email ? byEmail.get(email) : undefined
+    if (found?.status === 'LEFT') reasons.push(ko.importLeft)
+    if (reasons.length > 0) return { rowNo, kind: 'ERROR', reasons }
+
+    if (!found) return { rowNo, kind: 'NEW', email, set: { name, orgId: orgId!, jobRoleId: jobRoleId!, title: title || null } }
+    const set: PeopleImportSet = {}
+    if (found.name !== name) set.name = name
+    if (found.orgId !== orgId) set.orgId = orgId
+    if (found.jobRoleId !== jobRoleId) set.jobRoleId = jobRoleId
+    // 빈 직책 칸은 지우지 않는다(03-flows 14-1)
+    if (title && found.title !== title) set.title = title
+    return Object.keys(set).length > 0
+      ? { rowNo, kind: 'UPDATE', personId: found.id, version: found.version, set }
+      : { rowNo, kind: 'UNCHANGED', personId: found.id, version: found.version }
+  })
+}
+
+/** 미리보기 건수 줄의 네 값 */
+export function countJudged(rows: readonly JudgedPersonRow[]): { created: number; updated: number; unchanged: number; error: number } {
+  const n = (k: JudgedPersonRow['kind']) => rows.filter((r) => r.kind === k).length
+  return { created: n('NEW'), updated: n('UPDATE'), unchanged: n('UNCHANGED'), error: n('ERROR') }
+}

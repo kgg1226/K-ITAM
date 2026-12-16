@@ -7,6 +7,7 @@ import {
   RETAIN_MONTHS, defaultRetainUntil, earliestRetainDay, isRetainTooEarly,
   keepEditOpen, regradeOutcome, retainUntilFrom, showRegradeLine, statusDenied,
   countSiblingDupes, findSiblingNamed, orgLabels, orgPeopleCounts, peopleFigures, PEOPLE_DOTS_MAX, orgSplit, sharePct,
+  PEOPLE_IMPORT_COLUMNS, PEOPLE_TEMPLATE_ROWS, countJudged, judgePeopleRows, orgLookup, peopleTemplateFilename, readPeopleHeader,
 } from './rules'
 import { ko } from './locales/ko'
 
@@ -287,5 +288,112 @@ describe('조직도 상세 비율 · 소속 (R-159)', () => {
     expect(orgSplit({ peopleCount: 3, children: [{ id: 'a', name: '가', peopleCount: 0 }] })).toEqual([
       { id: 'a', name: '가', n: 0, kind: 'org' }, { id: null, name: null, n: 3, kind: 'direct' },
     ])
+  })
+})
+
+// ── 임직원 가져오기 판정(03-flows 14-1 표, 리뷰 R-176) ──────────────
+describe('임직원 가져오기 — 판정 규칙', () => {
+  const orgRows = [
+    { id: 'o-hq', parentId: null, name: '본사' },
+    { id: 'o-hr', parentId: 'o-hq', name: '인사팀' },
+    { id: 'o-dev1', parentId: 'o-hq', name: '개발팀' },
+    { id: 'o-lab', parentId: null, name: '연구소' },
+    { id: 'o-dev2', parentId: 'o-lab', name: '개발팀' },
+  ]
+  const look = {
+    people: [
+      { id: 'p1', email: 'mina.kang@example.com', name: '강미나', orgId: 'o-hr', jobRoleId: 'r-hr', title: '매니저', status: 'ACTIVE' as const, version: 3 },
+      { id: 'p2', email: 'old.hand@example.com', name: '오래된', orgId: 'o-hr', jobRoleId: 'r-hr', title: null, status: 'LEFT' as const, version: 1 },
+      { id: 'p3', email: 'rest.time@example.com', name: '휴직자', orgId: 'o-hr', jobRoleId: 'r-hr', title: '선임', status: 'ON_LEAVE' as const, version: 0 },
+    ],
+    orgs: orgLookup(orgRows),
+    roles: new Map([['인사 담당', 'r-hr'], ['개발자', 'r-dev']]),
+  }
+  const head = readPeopleHeader(['이름', '이메일', '조직', '직책', '직무'])
+  if (!('at' in head)) throw new Error('머리글')
+  const judge = (...rows: string[][]) => judgePeopleRows(head.at, rows, look)
+
+  it('머리글 — 순서는 달라도 되고, 빠진 열은 이름으로 알린다', () => {
+    const swapped = readPeopleHeader(['직무', '이메일', '이름', '조직', '직책', '비고'])
+    expect('at' in swapped && swapped.at['이름']).toBe(2)
+    expect(readPeopleHeader(['이름', '이메일', '조직'])).toEqual({ missing: ['직책', '직무'] })
+  })
+
+  it('같은 이메일 없음 → 신규, 이메일은 소문자로', () => {
+    const [r] = judge(['정하준', 'Hajun.Jung@Example.com', '인사팀', '', '인사 담당'])
+    expect(r).toEqual({ rowNo: 2, kind: 'NEW', email: 'hajun.jung@example.com', set: { name: '정하준', orgId: 'o-hr', jobRoleId: 'r-hr', title: null } })
+  })
+
+  it('같은 이메일(대소문자 무시) · 바뀐 칸 있음 → 변경, 바뀐 칸만', () => {
+    const [r] = judge(['강미나', 'MINA.KANG@example.com', '본사 › 개발팀', '매니저', '개발자'])
+    expect(r).toEqual({ rowNo: 2, kind: 'UPDATE', personId: 'p1', version: 3, set: { orgId: 'o-dev1', jobRoleId: 'r-dev' } })
+  })
+
+  it('빈 직책 칸은 지우지 않는다 — 나머지가 같으면 그대로', () => {
+    expect(judge(['강미나', 'mina.kang@example.com', '인사팀', '', '인사 담당'])[0]!.kind).toBe('UNCHANGED')
+    expect(judge(['강미나', 'mina.kang@example.com', '인사팀', '팀장', '인사 담당'])[0]).toMatchObject({ kind: 'UPDATE', set: { title: '팀장' } })
+  })
+
+  it('휴직자도 대조한다 — 상태는 바꾸지 않는다', () => {
+    expect(judge(['휴직자', 'rest.time@example.com', '인사팀', '', '인사 담당'])[0]!.kind).toBe('UNCHANGED')
+  })
+
+  it('빈 칸 — 이름 · 이메일 · 조직 · 직무는 오류, 직책은 괜찮다', () => {
+    const [r] = judge(['', '', '', '', ''], ['이름만', '', '', '', ''])
+    expect(r).toEqual({ rowNo: 3, kind: 'ERROR', reasons: ['이메일 칸이 비어 있습니다.', '조직 칸이 비어 있습니다.', '직무 칸이 비어 있습니다.'] })
+  })
+
+  it('칸이 모두 빈 줄은 건너뛰되 행 번호는 엑셀과 같다', () => {
+    const rows = judge(['', '', '', '', ''], ['정하준', 'hajun@example.com', '인사팀', '', '인사 담당'])
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.rowNo).toBe(3)
+  })
+
+  it('이메일 형식 · 파일 안 중복 → 오류(중복은 두 줄 모두)', () => {
+    expect(judge(['정하준', 'hajun.example.com', '인사팀', '', '인사 담당'])[0]).toMatchObject({ kind: 'ERROR', reasons: ['이메일 형식이 맞지 않습니다.'] })
+    const twice = judge(['가', 'same@example.com', '인사팀', '', '인사 담당'], ['나', 'SAME@example.com', '인사팀', '', '인사 담당'])
+    expect(twice.map((r) => r.kind)).toEqual(['ERROR', 'ERROR'])
+  })
+
+  it('조직 · 직무를 못 찾음 → 오류, 같은 이름 조직을 이름만 적으면 경로로 적으라고', () => {
+    const [a, b, c] = judge(
+      ['가', 'a@example.com', '영업3팀', '', '인사 담당'],
+      ['나', 'b@example.com', '개발팀', '', '개발자'],
+      ['다', 'c@example.com', '연구소 › 개발팀', '', '디자이너'],
+    )
+    expect(a).toMatchObject({ kind: 'ERROR', reasons: ['조직을 찾을 수 없습니다: "영업3팀"'] })
+    expect(b).toMatchObject({ kind: 'ERROR', reasons: [expect.stringContaining('같은 이름의 조직이 여럿입니다')] })
+    expect(c).toMatchObject({ kind: 'ERROR', reasons: ['직무를 찾을 수 없습니다: "디자이너"'] })
+  })
+
+  it('경로 — 이름이 하나인 조직도 전체 경로로 적을 수 있고, › 앞뒤 공백은 맞춘다', () => {
+    expect(judge(['가', 'a@example.com', '연구소›개발팀', '', '개발자'])[0]).toMatchObject({ kind: 'NEW', set: { orgId: 'o-dev2' } })
+    expect(judge(['가', 'a@example.com', '본사 › 인사팀', '', '개발자'])[0]).toMatchObject({ kind: 'NEW', set: { orgId: 'o-hr' } })
+  })
+
+  it('퇴사한 임직원의 이메일 → 오류', () => {
+    expect(judge(['오래된', 'old.hand@example.com', '인사팀', '', '인사 담당'])[0]).toMatchObject({ kind: 'ERROR', reasons: [expect.stringContaining('퇴사한 임직원')] })
+  })
+
+  it('길이 상한 — 이름 60자 · 직책 40자', () => {
+    expect(judge(['가'.repeat(61), 'a@example.com', '인사팀', '나'.repeat(41), '개발자'])[0]).toMatchObject({
+      kind: 'ERROR', reasons: ['이름 칸은 60자까지입니다.', '직책 칸은 40자까지입니다.'],
+    })
+  })
+
+  it('건수 — 신규 · 변경 · 그대로 · 오류', () => {
+    const rows = judge(
+      ['정하준', 'hajun@example.com', '인사팀', '', '인사 담당'],
+      ['강미나', 'mina.kang@example.com', '인사팀', '팀장', '인사 담당'],
+      ['휴직자', 'rest.time@example.com', '인사팀', '', '인사 담당'],
+      ['', 'x@example.com', '인사팀', '', '인사 담당'],
+    )
+    expect(countJudged(rows)).toEqual({ created: 1, updated: 1, unchanged: 1, error: 1 })
+  })
+
+  it('예시 파일 — 이름은 날짜를 붙이고, 예시 줄은 example.com 만', () => {
+    expect(peopleTemplateFilename('2026-12-16')).toBe('임직원 가져오기 예시_2026-12-16.csv')
+    expect(PEOPLE_TEMPLATE_ROWS).toHaveLength(2)
+    expect(PEOPLE_TEMPLATE_ROWS.every((r) => r.length === PEOPLE_IMPORT_COLUMNS.length && r[1]!.endsWith('@example.com'))).toBe(true)
   })
 })

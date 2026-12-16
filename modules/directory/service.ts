@@ -1,4 +1,7 @@
+import { createHash } from 'node:crypto'
 import { prisma } from '@/core/infra/db'
+import { CsvError, parseCsv } from '@/core/domain/csv/parse'
+import { toCsv } from '@/core/domain/csv/write'
 import { personSubText } from '@/core/domain/person-sub'
 import type { Prisma } from '@prisma/client'
 import type { Ctx } from '@/core/domain/auth/ctx'
@@ -25,11 +28,14 @@ import { securityGrade } from '@/core/domain/security-grade'
 import { countActiveAccountsOf } from '@/core/app/software/held'
 import { sameNameSubs } from '@/core/app/person/same-name'
 import type {
-  Cia, CiaCriteria, CriteriaDto, Grade, GradeImpactDto, JobRoleDto, OrgMemberDto, OrgNodeDto, PersonDetailDto, PersonDto, PersonStatus,
+  Cia, CiaCriteria, CriteriaDto, Grade, GradeImpactDto, JobRoleDto, OrgMemberDto, OrgNodeDto, PeopleImportApplyDto, PeopleImportPreviewDto,
+  PersonDetailDto, PersonDto, PersonStatus,
 } from './dto'
 import {
   REVERT_REASON_MAX, canChangeStatus, statusDenied, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, defaultRetainUntil, isRetainTooEarly,
   findSiblingNamed, orgNameKey,
+  PEOPLE_IMPORT_COLUMNS, PEOPLE_TEMPLATE_ROWS, countJudged, judgePeopleRows, orgLookup, peopleTemplateFilename, readPeopleHeader,
+  type JudgedPersonRow, type PeopleImportColumn,
 } from './rules'
 import { runCreateHooks, type SearchHit } from '@/core/slots'
 import { ko } from './locales/ko'
@@ -929,6 +935,142 @@ export async function deleteJobRole(ctx: Ctx, id: string): Promise<void> {
       label: row.name, action: 'DELETE', before: row,
     })
   })
+}
+
+// ── 임직원 가져오기(03-flows 14-1, 03-decisions 13-240, 리뷰 R-176) ──────────────
+// 14 의 묶음 표 · 이력 · 되돌리기를 쓰지 않는다. 미리보기는 저장하지 않고, 적용 때 같은 파일로 다시 판정한다.
+
+/** 파일 크기와 행 수 상한 — 자산 가져오기(03-flows 14)와 같다. api 도 크기를 먼저 본다 */
+export const PEOPLE_IMPORT_MAX_BYTES = 1_000_000
+export const PEOPLE_IMPORT_MAX_ROWS = 2_000
+
+/** 가져오기는 `directory` 수정. 권한이 없으면 화면 · api 모두 없는 것과 같다(R-176 "권한 없이 주소로 열면 404") */
+function requireImportPeople(ctx: Ctx) {
+  if (!canManageDirectory(ctx)) throw new NotFound()
+}
+
+function readPeopleCsv(bytes: Uint8Array): { at: Record<PeopleImportColumn, number>; rows: string[][] } {
+  if (bytes.byteLength > PEOPLE_IMPORT_MAX_BYTES) throw new Invalid(ko.importTooBig)
+  let text: string
+  try {
+    // BOM 은 TextDecoder 가 걷는다
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    throw new Invalid(ko.importNotUtf8)
+  }
+  let table: string[][]
+  try {
+    table = parseCsv(text)
+  } catch (e) {
+    if (e instanceof CsvError) throw new Invalid(e.message)
+    throw e
+  }
+  if (table.length < 2) throw new Invalid(ko.importNeedRows)
+  if (table.length - 1 > PEOPLE_IMPORT_MAX_ROWS) throw new Invalid(ko.importTooManyRows)
+  const head = readPeopleHeader(table[0]!)
+  if ('missing' in head) throw new Invalid(ko.importMissingCols(head.missing.join(', ')))
+  return { at: head.at, rows: table.slice(1) }
+}
+
+/** 지금 원장으로 줄마다 판정한다. 적용은 트랜잭션 안에서 같은 함수를 부른다 */
+async function judgePeopleFile(tx: Prisma.TransactionClient, file: ReturnType<typeof readPeopleCsv>): Promise<JudgedPersonRow[]> {
+  const [people, orgs, roles] = await Promise.all([
+    tx.person.findMany({ select: { id: true, email: true, name: true, orgId: true, jobRoleId: true, title: true, status: true, version: true } }),
+    tx.org.findMany({ select: { id: true, parentId: true, name: true } }),
+    tx.jobRole.findMany({ select: { id: true, name: true } }),
+  ])
+  return judgePeopleRows(file.at, file.rows, {
+    people, orgs: orgLookup(orgs), roles: new Map(roles.map((r) => [r.name.trim(), r.id])),
+  })
+}
+
+/**
+ * 판정의 지문 — 적용할 줄(신규 · 변경)과 그대로 · 오류 줄의 행 번호 · 대상 · 버전 · 바꿀 값. 미리보기와 적용의 지문이 다르면
+ * 그 사이 원장이 바뀐 것이다(03-flows 14-1 "미리보기와 달라졌으면 적용하지 않고 새 미리보기").
+ */
+function fingerprintOf(rows: readonly JudgedPersonRow[]): string {
+  return createHash('sha256').update(JSON.stringify(rows)).digest('hex')
+}
+
+function previewOf(rows: readonly JudgedPersonRow[]): PeopleImportPreviewDto {
+  return {
+    counts: countJudged(rows),
+    errors: rows.flatMap((r) => (r.kind === 'ERROR' ? [{ rowNo: r.rowNo, reasons: r.reasons }] : [])),
+    fingerprint: fingerprintOf(rows),
+  }
+}
+
+/** 미리보기 — 저장하지 않는다. 파일 원문도 남기지 않는다 */
+export async function getPeopleImportPreview(ctx: Ctx, bytes: Uint8Array): Promise<PeopleImportPreviewDto> {
+  requireImportPeople(ctx)
+  return previewOf(await judgePeopleFile(prisma, readPeopleCsv(bytes)))
+}
+
+/**
+ * 적용 — 트랜잭션 하나(03-flows 14-1 "기록"). 같은 파일을 다시 판정해 지문이 미리보기와 다르면 아무것도 바꾸지 않고 새 미리보기를
+ * 돌려준다. 오류 줄은 뺀다. 줄마다 `PERSON_CREATE` · `PERSON_UPDATE`, `after.via = "import"`. 조직이 바뀐 사람이 조직장이면
+ * 임직원 수정과 같이 그 조직의 조직장을 비운다. 직무가 바뀐 사람의 보유 자산 등급은 임직원 수정과 같이 트랜잭션 뒤에 따라간다.
+ */
+export async function applyPeopleImport(ctx: Ctx, input: { bytes: Uint8Array; fingerprint: string }): Promise<PeopleImportApplyDto> {
+  requireImportPeople(ctx)
+  const file = readPeopleCsv(input.bytes)
+  const roleMoved: { id: string; jobRoleId: string }[] = []
+
+  try {
+    const out = await prisma.$transaction(async (tx): Promise<PeopleImportApplyDto> => {
+      const rows = await judgePeopleFile(tx, file)
+      if (fingerprintOf(rows) !== input.fingerprint) return { applied: false, preview: previewOf(rows) }
+      const now = new Date()
+      for (const r of rows) {
+        if (r.kind === 'NEW') {
+          const row = await tx.person.create({
+            data: {
+              email: r.email, name: r.set.name, orgId: r.set.orgId, jobRoleId: r.set.jobRoleId, title: r.set.title,
+              jobAssignedAt: now,
+            },
+          })
+          await writeChangeLog(tx, ctx, {
+            entity: 'person', entityId: row.id,
+            type: 'PERSON_CREATE', label: `${row.name} <${row.email}>`,
+            action: 'CREATE', after: { ...row, via: 'import' },
+          })
+        } else if (r.kind === 'UPDATE') {
+          const before = await tx.person.findUniqueOrThrow({ where: { id: r.personId } })
+          const { count } = await tx.person.updateMany({
+            where: { id: r.personId, version: r.version },
+            data: { ...r.set, ...(r.set.jobRoleId ? { jobAssignedAt: now } : {}), version: { increment: 1 } },
+          })
+          if (count === 0) throw new Conflict(ko.stale)
+          const after = await tx.person.findUniqueOrThrow({ where: { id: r.personId } })
+          await writeChangeLog(tx, ctx, {
+            entity: 'person', entityId: r.personId,
+            type: 'PERSON_UPDATE', label: `${after.name} <${after.email}>`,
+            action: 'UPDATE', before, after: { ...after, via: 'import' },
+          })
+          if (r.set.orgId) await clearHeadOf(tx, ctx, r.personId, 'PERSON_MOVED', r.set.orgId)
+          if (r.set.jobRoleId) roleMoved.push({ id: r.personId, jobRoleId: r.set.jobRoleId })
+        }
+      }
+      return { applied: true, counts: countJudged(rows) }
+    }, { timeout: 120_000, maxWait: 10_000 })
+
+    // 직무를 옮긴 사람의 보유 자산 등급 — 임직원 수정(updatePerson)과 같이 사람 저장 뒤 따로 돌린다
+    for (const m of roleMoved) await regradeHolderAssets(ctx, m.id, await gradeOf(m.jobRoleId))
+    return out
+  } catch (e) {
+    // 그 사이 같은 이메일을 다른 사람이 등록했다 — 메시지에 이메일을 넣지 않는다(룰북 03)
+    if (isUnique(e)) throw new Conflict(ko.stale)
+    throw e
+  }
+}
+
+/** 예시 CSV(07-permissions "내려받기 지점") — 열 다섯 개 · 예시 두 줄. 원장 값은 담지 않는다 */
+export async function getPeopleImportTemplate(ctx: Ctx): Promise<{ filename: string; body: string }> {
+  if (!canManageDirectory(ctx)) throw new NotFound()
+  return {
+    filename: peopleTemplateFilename(kstToday()),
+    body: toCsv([...PEOPLE_IMPORT_COLUMNS], PEOPLE_TEMPLATE_ROWS.map((r) => [...r])),
+  }
 }
 
 function isUnique(e: unknown): boolean {

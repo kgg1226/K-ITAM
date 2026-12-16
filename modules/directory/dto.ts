@@ -111,3 +111,18 @@ export type PersonDetailDto = {
   /** 지금 파기할 수 있나 — 임직원 목록과 같은 판단(`isDisposable`). ⋯ 의 "파기" 를 보일지 정한다 */
   disposable: boolean
 }
+
+/**
+ * 임직원 가져오기 미리보기(03-flows 14-1, 리뷰 R-176). 저장하지 않는다 — 적용 때 같은 파일로 다시 판정하고 `fingerprint` 가 다르면
+ * 적용하지 않는다. 오류 줄은 행 번호와 이유만 싣는다(이름 · 이메일은 싣지 않는다 — 올린 사람의 파일에 이미 있다).
+ */
+export type PeopleImportPreviewDto = {
+  counts: { created: number; updated: number; unchanged: number; error: number }
+  errors: { rowNo: number; reasons: string[] }[]
+  fingerprint: string
+}
+
+/** 적용 결과 — 판정이 미리보기와 달라졌으면 적용하지 않고 새 미리보기를 돌려준다. */
+export type PeopleImportApplyDto =
+  | { applied: true; counts: PeopleImportPreviewDto['counts'] }
+  | { applied: false; preview: PeopleImportPreviewDto }
