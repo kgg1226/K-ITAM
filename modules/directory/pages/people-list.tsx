@@ -60,6 +60,8 @@ export default async function PeopleListPage(props: {
       <PageHead
         title={ko.peopleTitle} desc={ko.peopleHelp}
         primary={canManage ? <Link className="btn btn--primary" href={peopleHref(locale, { ...filterNow, new: '1' })} scroll={false}>{ko.personAdd}</Link> : undefined}
+        // 임직원 CSV 가져오기(03-flows 14-1, 리뷰 R-176) — 추가와 같은 `directory` 수정 판정. 없으면 ⋯ 자체를 그리지 않는다
+        more={canManage ? [{ label: ko.peopleImport, href: `/${locale}/people/import` }] : undefined}
       />
 
       {adding && (
