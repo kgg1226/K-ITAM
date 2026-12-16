@@ -94,7 +94,7 @@ test('관리자 — ⋯ 에서 열어 미리보기(오류 2줄) 뒤 적용하면
   await page.setInputFiles('#people-import-file', { name: `people-${tag}.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv(rows)) })
   await page.getByRole('button', { name: '미리보기', exact: true }).click()
   await expect(preview.locator('.people-import__counts')).toHaveText(/신규\s*0\s*변경\s*0\s*그대로\s*6\s*오류\s*2/)
-  await expect(preview.getByRole('button', { name: '적용할 줄이 없습니다' })).toBeDisabled()
+  await expect(preview.getByRole('button', { name: '적용', exact: true })).toBeDisabled()
 
   // 적용 뒤 목록 — 이 시험의 조직으로 거른다
   await page.goto(`/ko/people?orgId=${org.id}`)

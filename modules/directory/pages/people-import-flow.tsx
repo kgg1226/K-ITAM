@@ -109,7 +109,8 @@ export function PeopleImportFlow({ locale, columns, optional, filename }: {
       {preview && (
         <section className="card people-import__card people-import__preview" aria-labelledby="people-preview-title">
           <h2 id="people-preview-title" ref={head} tabIndex={-1}>{ko.peoplePreviewTitle}</h2>
-          {stale && <p className="band band--info" role="status">{ko.peoplePreviewStale}</p>}
+          {/* 재판정은 사용자 잘못이 아니므로 주의 안내 띠(주황) — 건수 줄 바로 위(13-246 ③) */}
+          {stale && <p className="band band--wait" role="status">{ko.peoplePreviewStale}</p>}
           <p className="import__counts num people-import__counts">
             {ko.peoplePreviewLabels.map((label, i) => {
               const warn = i === 3 && values[i]! > 0
@@ -129,9 +130,12 @@ export function PeopleImportFlow({ locale, columns, optional, filename }: {
             </ul>
           )}
           <div className="people-import__actions">
+            {/* 적용할 줄이 없으면 버튼 이름은 그대로 "적용" 이고 꺼진다. 까닭은 보조 글로 잇는다(13-246 ②) */}
+            {ready === 0 && <span id="people-apply-none" className="people-import__none">{ko.peopleApplyNothing}</span>}
             <button type="button" className="btn" disabled={busy} onClick={cancel}>{ko.peopleApplyCancel}</button>
-            <button type="button" className="btn btn--primary" disabled={busy || ready === 0} onClick={apply}>
-              {ready === 0 ? ko.peopleApplyNothing : ko.peopleApply(preview.counts.error, ready)}
+            <button type="button" className="btn btn--primary" disabled={busy || ready === 0} onClick={apply}
+              aria-describedby={ready === 0 ? 'people-apply-none' : undefined}>
+              {ready === 0 ? ko.peopleApplyOff : ko.peopleApply(preview.counts.error, ready)}
             </button>
           </div>
         </section>
