@@ -119,6 +119,27 @@ export async function listLoanDue(ctx: Ctx, withinDays = 30): Promise<WarrantyDu
   })
 }
 
+/**
+ * 반입 예정일이 `withinDays` 안이거나 지난 반출 자산(03-flows 29 "표시", 03-decisions 13-256, 리뷰 R-194) — 대시보드 "곧 만료" 의 "반입"
+ * 줄(expiry)이 읽는다. 운영 상태와 무관하다. 반입 기록으로 `carryOut*` 이 비면 저절로 빠진다.
+ */
+export async function listCarryDue(ctx: Ctx, withinDays = 30): Promise<WarrantyDueDto[]> {
+  requireRead(ctx)
+  const today = kstToday()
+  const until = new Date(`${today}T00:00:00.000Z`)
+  until.setUTCDate(until.getUTCDate() + withinDays)
+  const rows = await prisma.asset.findMany({
+    where: { carryInDueAt: { not: null, lte: until } },
+    select: { id: true, assetNo: true, name: true, carryInDueAt: true },
+    orderBy: { carryInDueAt: 'asc' },
+    take: 500,
+  })
+  return rows.map((r) => {
+    const on = dayOf(r.carryInDueAt)!
+    return { assetId: r.id, assetNo: r.assetNo, name: r.name, on, days: daysBetween(today, on) }
+  })
+}
+
 /** OS 가 적힌 자산. 보안 지원 종료 판정(eol, 층 2)이 읽는다. */
 export type OsAssetDto = {
   assetId: string

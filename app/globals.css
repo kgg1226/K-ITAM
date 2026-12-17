@@ -3626,7 +3626,14 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .loan-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: -4px 0 12px; font-size: 14px; color: var(--tx2); }
 .loan-meta > span + span::before { content: "·"; margin: 0 6px; color: var(--tx3); }
 .loan-meta__past { color: var(--amber); }
-.loan-meta__btn { margin-left: 12px; }
+.loan-meta__btn { margin-left: auto; }
+/* 반출 태그 "반입 지연" — 주황(13-256 ②, 13-222 의미색) */
+.tag--late { background: var(--amberF); color: var(--amber); }
+/* 반출 기록 창의 고르기 · 글 칸 — 창 칸(log-review__field)의 글자 크기 · 테두리와 같게 */
+.carry-dialog select, .carry-dialog input:not([type]) {
+  width: 100%; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--bd2); border-radius: 6px;
+  background: var(--bg); color: var(--tx); font: inherit; font-size: 14px; font-weight: 400;
+}
 .loan-extend__now { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: 14px; color: var(--tx2); }
 .loan-extend__now strong { color: var(--tx); font-weight: 600; }
 

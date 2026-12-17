@@ -97,6 +97,7 @@ const SCREEN: Record<string, Record<string, string>> = {
   AuditItemStatus: inventoryAudit.auditStatus,
   ExportOrigin: evidence.exportOrigin,
   CiaSource: lifecycle.ciaSource,
+  CarryOutReason: lifecycle.carryReason,
   Role: ROLE_LABEL,
   FeedbackKind: feedback.kind,
   FeedbackStatus: feedback.status,

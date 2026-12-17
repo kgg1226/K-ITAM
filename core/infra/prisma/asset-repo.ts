@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client'
 import type { Asset, Grade } from '@/core/domain/asset/types'
+import type { CarryKeys } from '@/core/domain/asset/repo'
 import type {
   AssetEventRepo, AssetNoIssuer, AssetRepo, NoticeRepo, UnitOfWork,
 } from '@/core/domain/asset/repo'
@@ -42,6 +43,11 @@ function toDomain(r: Row): Asset {
     loanApproverId: r.loanApproverId,
     loanReason: r.loanReason,
     loanDueAt: day(r.loanDueAt),
+    carryOutAt: day(r.carryOutAt),
+    carryOutReason: r.carryOutReason,
+    carryOutMemo: r.carryOutMemo,
+    carryOutApproverId: r.carryOutApproverId,
+    carryInDueAt: day(r.carryInDueAt),
   }
 }
 
@@ -70,7 +76,7 @@ class PrismaAssetRepo implements AssetRepo {
     return this.tx.asset.count({ where })
   }
 
-  async create(a: Omit<Asset, 'id' | 'version' | 'purchasePrice' | 'purchasedAt' | 'noReplace' | 'loanApproverId' | 'loanReason' | 'loanDueAt'>) {
+  async create(a: Omit<Asset, 'id' | 'version' | 'purchasePrice' | 'purchasedAt' | 'noReplace' | 'loanApproverId' | 'loanReason' | 'loanDueAt' | CarryKeys>) {
     const r = await this.tx.asset.create({
       data: {
         assetNo: a.assetNo, serial: a.serial, name: a.name,
@@ -111,6 +117,9 @@ class PrismaAssetRepo implements AssetRepo {
         noReplace: a.noReplace,
         loanApproverId: a.loanApproverId, loanReason: a.loanReason,
         loanDueAt: a.loanDueAt ? dayToDate(a.loanDueAt) : null,
+        carryOutAt: a.carryOutAt ? dayToDate(a.carryOutAt) : null,
+        carryOutReason: a.carryOutReason, carryOutMemo: a.carryOutMemo, carryOutApproverId: a.carryOutApproverId,
+        carryInDueAt: a.carryInDueAt ? dayToDate(a.carryInDueAt) : null,
       },
     })
     if (n.count === 0) {

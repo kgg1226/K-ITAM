@@ -10,9 +10,10 @@ import { Conflict, DuplicateAsset, Forbidden, Invalid, NotFound } from '@/core/d
 import {
   acceptReturn as ruleAcceptReturn, assign as ruleAssign, completeWipe as ruleCompleteWipe,
   dispose as ruleDispose, extendLoan as ruleExtendLoan, loanExtendCount, repairIn as ruleRepairIn, repairOut as ruleRepairOut,
+  carryExtendCount, carryIn as ruleCarryIn, carryOut as ruleCarryOut, extendCarry as ruleExtendCarry,
   STOCK_CIA,
 } from '@/core/domain/asset/rules'
-import type { AssetLoan } from '@/core/domain/asset/types'
+import type { AssetLoan, CarryOutReason } from '@/core/domain/asset/types'
 import { dayIndex, dayOf, dayOfJson, dayToDate, kstDayOf, kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
@@ -36,7 +37,7 @@ import type {
   AssetDetailDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
 } from './dto'
 import {
-  actionsFor, assetFilterOf, assetQueryOf, assetSentenceRows, classBars, daysUntil, warrantyTimeline, type WarrantyTimeline, disposeMismatch, leaveAssetsOf, loanProblem, topGroups, yearWindow, type AssetQuery,
+  actionsFor, assetFilterOf, assetQueryOf, assetSentenceRows, classBars, daysUntil, warrantyTimeline, type WarrantyTimeline, disposeMismatch, leaveAssetsOf, loanProblem, carryProblem, carryInProblem, carryTag, topGroups, yearWindow, type AssetQuery,
   type AssetQueryChoices, type AssetQueryFilter, type LifeChange, type LifeState,
 } from './rules'
 import { pageRange, sizeParam } from '@/core/domain/page-range'
@@ -134,6 +135,8 @@ export type AssetFilter = {
   media?: boolean
   /** `media` 를 푼 분류 id — service 가 채운다(`visibleFilter`) */
   mediaClassIds?: string[]
+  /** 반출 중(반입 지연 포함)인 자산만 — 정기 점검 "반출입 이력 점검" 줄 끝 링크(03-flows 29 · 26, 13-256 · 리뷰 R-194) */
+  carry?: boolean
 }
 
 /** 자산 목록의 필터 버튼 값(03-decisions 13-2) — 운영 상태 다섯과 분실 */
@@ -243,6 +246,7 @@ function multiWhere(f: AssetFilter): Prisma.AssetWhereInput[] {
   if (f.holderIds?.length) out.push({ holderId: { in: f.holderIds } })
   if (f.orgIds?.length) out.push({ holder: { orgId: { in: f.orgIds } } })
   if (f.mediaClassIds) out.push({ classId: { in: f.mediaClassIds } })
+  if (f.carry) out.push({ carryInDueAt: { not: null } })
   return out
 }
 
@@ -316,6 +320,8 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
       opStatus: r.opStatus as OpStatus,
       incidentStatus: r.incidentStatus as IncidentStatus,
       auditUnchecked: r.auditUnchecked,
+      // 반출 태그(03-flows 29 "표시", 리뷰 R-194) — "반출 중" · 반입 예정일이 지나면 "반입 지연"
+      carry: carryTag(dayOf(r.carryInDueAt), kstToday()),
       warrantyUntil,
       warrantyDays: daysUntil(warrantyUntil),
       // 동작 api(`runAction`)가 받는 사람과 같은 판정 — `asset` 수정 또는 그 자산의 관리 책임자(07-permissions)
@@ -610,6 +616,21 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
         })).map((e) => e.type)),
       }
     : null
+  // 기기 반출입(03-flows 29) — 반출 중이면 메타 줄 · 태그. 연장 횟수는 지금 반출 뒤의 CARRY_EXTEND 수
+  const carryDue = dayOf(r.carryInDueAt)
+  const carry = carryDue
+    ? {
+        outAt: dayOf(r.carryOutAt)!,
+        dueAt: carryDue,
+        tag: carryTag(carryDue, kstToday())!,
+        extendCount: carryExtendCount((await prisma.assetEvent.findMany({
+          where: { assetId: r.id, type: { in: ['CARRY_OUT', 'CARRY_EXTEND'] } }, select: { type: true },
+          orderBy: [{ occurredAt: 'asc' }, { seq: 'asc' }],
+        })).map((e) => e.type)),
+      }
+    : null
+  // 반출 이력 줄의 승인자 이름(screens "반출 · 수리 맡김 · 승인 이름 · 반입 예정 날짜") — 관리 책임자처럼 공개 범위 밖이다
+  const approverNames = await listPersonNames(ctx, r.events.filter((e) => e.type === 'CARRY_OUT').map((e) => carryOutOf(e.after).approverId).filter((v): v is string => Boolean(v)))
 
   return {
     id: r.id, version: r.version, assetNo: r.assetNo,
@@ -650,17 +671,47 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
         ...(pid && subs.has(pid) ? { actorSub: subs.get(pid)! } : {}),
         ...eventMark(e.after),
         ...(e.type === 'LOAN_EXTEND' ? { loanExtend: loanExtendOf(e.before, e.after, e.note) } : {}),
+        ...(e.type === 'CARRY_EXTEND' ? { carryExtend: dueExtendOf(e.before, e.after, e.note, 'carryInDueAt') } : {}),
+        ...(e.type === 'CARRY_OUT' ? { carryOut: carryOutLine(e.after, approverNames) } : {}),
+        ...(e.type === 'CARRY_IN' ? { carryIn: { inAt: dayOfJson(objOf(e.after).carryInAt) } } : {}),
       }
     }),
     loan,
     removable,
+    carry,
   }
 }
 
 /** 대여 연장 이력 한 줄의 재료 — before/after 의 반납 예정일과 사유(03-flows 28) */
 function loanExtendOf(before: unknown, after: unknown, note: string | null): { from: string | null; to: string | null; reason: string | null } {
-  const due = (v: unknown) => (typeof v === 'object' && v !== null ? dayOfJson((v as { loanDueAt?: unknown }).loanDueAt) : null)
-  return { from: due(before), to: due(after), reason: note }
+  return dueExtendOf(before, after, note, 'loanDueAt')
+}
+
+const objOf = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {})
+
+/** 연장 이력 한 줄의 재료 — before/after 의 예정일과 사유(대여 연장 · 반입 연장 같은 꼴, 03-flows 28 · 29) */
+function dueExtendOf(
+  before: unknown, after: unknown, note: string | null, key: 'loanDueAt' | 'carryInDueAt',
+): { from: string | null; to: string | null; reason: string | null } {
+  return { from: dayOfJson(objOf(before)[key]), to: dayOfJson(objOf(after)[key]), reason: note }
+}
+
+/** 반출 이력의 after — 반출 칸(03-flows 29 "after 에 넷") */
+function carryOutOf(after: unknown): { approverId: string | null } {
+  const v = objOf(after).carryOutApproverId
+  return { approverId: typeof v === 'string' ? v : null }
+}
+
+/** 반출 이력 한 줄 "반출 · 수리 맡김 · 승인 이름 · 반입 예정 날짜"(screens "자산 상세" 2026-12-17) — 기타면 메모를 사유 뒤에 */
+function carryOutLine(after: unknown, names: Map<string, string>): { reason: string | null; memo: string | null; approver: string | null; dueAt: string | null } {
+  const a = objOf(after)
+  const approverId = carryOutOf(after).approverId
+  return {
+    reason: typeof a.carryOutReason === 'string' ? a.carryOutReason : null,
+    memo: typeof a.carryOutMemo === 'string' ? a.carryOutMemo : null,
+    approver: approverId ? (names.get(approverId) ?? null) : null,
+    dueAt: dayOfJson(a.carryInDueAt),
+  }
 }
 
 /**
@@ -1107,6 +1158,101 @@ export async function extendAssetLoan(ctx: Ctx, input: { id: string; dueAt: stri
   })
   if (byManager) {
     await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, ko.loanExtendReport, PATH_DETAIL)
+  }
+}
+
+/** 반출 기록에서 받는 칸(03-flows 29) — 화면 · api 가 넘긴다 */
+export type CarryOutInput = {
+  id: string; outAt: string; reason: string; memo?: string | null; approverId: string; dueAt: string
+}
+
+/**
+ * 반출 기록(03-flows 29, 03-decisions 13-256, 리뷰 R-194) — 반출일(오늘 또는 앞) · 사유(기타면 메모 필수) · 승인자 · 반입 예정일(반출일 뒤).
+ * 운영 상태는 바꾸지 않는다. 분실 · 폐기 자산이나 이미 반출 중이면 거절한다. `asset.carryOut*` 를 채우고 같은 트랜잭션에
+ * `asset_event` `CARRY_OUT`(after = 반출 칸). 권한은 자산 수정(`asset` 수정 또는 그 자산의 관리 책임자) — 화면 · api 두 지점.
+ */
+export async function recordCarryOut(ctx: Ctx, input: CarryOutInput, now: Date = new Date()): Promise<void> {
+  const target = await requireWriteOf(ctx, input.id)
+  const byManager = asManager(ctx, target)
+  const bad = carryProblem(input, kstToday(now))
+  if (bad) throw new Invalid(bad.message)
+  // 승인자는 퇴사자가 아닌 임직원(대여 승인자와 같은 확인, 03-flows 28)
+  const approver = await getAssignTarget(ctx, input.approverId)
+  if (approver.status === 'LEFT') throw new Invalid(ko.loanApproverLeft)
+  const memo = (input.memo ?? '').trim() || null
+  await unitOfWork.run(async ({ asset, event }) => {
+    const before = await asset.findById(input.id)
+    if (!before) throw new NotFound(input.id)
+    const after = ruleCarryOut(before, {
+      outAt: input.outAt, reason: input.reason as CarryOutReason, memo, approverId: input.approverId, dueAt: input.dueAt,
+    })
+    await asset.save(after)
+    await event.append({
+      assetId: after.id, type: 'CARRY_OUT', before: null,
+      after: {
+        carryOutAt: after.carryOutAt, carryOutReason: after.carryOutReason, carryOutMemo: after.carryOutMemo,
+        carryOutApproverId: after.carryOutApproverId, carryInDueAt: after.carryInDueAt, ...markOf(byManager, PATH_DETAIL),
+      },
+      actorId: ctx.userId, source: 'ui', note: memo,
+    })
+  })
+  if (byManager) {
+    await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, ko.carryOutReport, PATH_DETAIL)
+  }
+}
+
+/**
+ * 반입 기록(03-flows 29) — 반입일(반출일 뒤, 오늘 또는 앞). 반출 칸을 모두 비우고 같은 트랜잭션에 `CARRY_IN`(before = 반출 칸,
+ * after = 반입일). 반출 중이 아니면 거절한다. 권한은 반출 기록과 같다.
+ */
+export async function recordCarryIn(ctx: Ctx, input: { id: string; inAt: string }, now: Date = new Date()): Promise<void> {
+  const target = await requireWriteOf(ctx, input.id)
+  const byManager = asManager(ctx, target)
+  await unitOfWork.run(async ({ asset, event }) => {
+    const before = await asset.findById(input.id)
+    if (!before) throw new NotFound(input.id)
+    // 상태가 먼저다 — 반출 중이 아닌 자산이면 날짜보다 그 까닭이 쓸모 있다
+    const after = ruleCarryIn(before)
+    const bad = carryInProblem(input.inAt, before.carryOutAt ?? '', kstToday(now))
+    if (bad) throw new Invalid(bad)
+    await asset.save(after)
+    await event.append({
+      assetId: after.id, type: 'CARRY_IN',
+      before: {
+        carryOutAt: before.carryOutAt, carryOutReason: before.carryOutReason, carryOutMemo: before.carryOutMemo,
+        carryOutApproverId: before.carryOutApproverId, carryInDueAt: before.carryInDueAt,
+      },
+      after: { carryInAt: input.inAt, ...markOf(byManager, PATH_DETAIL) },
+      actorId: ctx.userId, source: 'ui', note: null,
+    })
+  })
+  if (byManager) {
+    await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, ko.carryInReport, PATH_DETAIL)
+  }
+}
+
+/**
+ * 반입 연장(03-flows 29, 28 의 대여 연장과 같은 꼴) — 반출 중일 때만. 새 반입 예정일은 지금 값 · 오늘보다 뒤, 연장 사유 필수(200자).
+ * 승인자 그대로, `carryInDueAt` 만 바꾸고 같은 트랜잭션에 `CARRY_EXTEND`(before/after = 반입 예정일, note = 사유).
+ */
+export async function extendAssetCarry(ctx: Ctx, input: { id: string; dueAt: string; reason: string }, now: Date = new Date()): Promise<void> {
+  const target = await requireWriteOf(ctx, input.id)
+  const byManager = asManager(ctx, target)
+  await unitOfWork.run(async ({ asset, event }) => {
+    const before = await asset.findById(input.id)
+    if (!before) throw new NotFound(input.id)
+    const after = ruleExtendCarry(before, input.dueAt)
+    const bad = loanProblem({ reason: input.reason, dueAt: input.dueAt }, kstToday(now), before.carryInDueAt, false, ko.carryDueMissing)
+    if (bad) throw new Invalid(bad.message)
+    await asset.save(after)
+    await event.append({
+      assetId: after.id, type: 'CARRY_EXTEND',
+      before: { carryInDueAt: before.carryInDueAt }, after: { carryInDueAt: after.carryInDueAt, ...markOf(byManager, PATH_DETAIL) },
+      actorId: ctx.userId, source: 'ui', note: input.reason.trim(),
+    })
+  })
+  if (byManager) {
+    await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, ko.carryExtendReport, PATH_DETAIL)
   }
 }
 

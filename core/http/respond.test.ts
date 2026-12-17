@@ -19,6 +19,7 @@ const base: Asset = {
   model: null, osProduct: null, osRelease: null, osEdition: null,
   purchasePrice: null, purchasedAt: null, noReplace: false,
   loanApproverId: null, loanReason: null, loanDueAt: null,
+  carryOutAt: null, carryOutReason: null, carryOutMemo: null, carryOutApproverId: null, carryInDueAt: null,
 }
 const STATUSES: OpStatus[] = ['IN_STOCK', 'IN_USE', 'WIPE_REQUIRED', 'REPAIR', 'DISPOSED']
 const INCIDENTS: IncidentStatus[] = ['NONE', 'SUSPECT_LOST', 'INVESTIGATING', 'LOST']

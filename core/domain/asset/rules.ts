@@ -1,7 +1,7 @@
 // 상태 전이 규칙. 순수 함수이며 DB 를 모른다.
 // 전이표는 docs/design/03-flows.md 의 "운영 상태 전이표" 가 정본이다.
 import { Conflict, TransitionDenied } from '@/core/domain/errors'
-import type { Asset, AssetLoan, Cia, OpStatus } from './types'
+import type { Asset, AssetCarry, AssetLoan, CarryOutReason, Cia, OpStatus } from './types'
 
 /** 재고 등급. 사용자가 없는 자산은 이 등급이다 — 등록 직후와 초기화 완료 뒤. */
 export const STOCK_CIA: Cia = { c: 1, i: 1, a: 1 }
@@ -124,6 +124,68 @@ export function loanExtendCount(types: readonly string[]): number {
   for (const t of types) {
     if (t === 'ASSIGN') n = 0
     else if (t === 'LOAN_EXTEND') n++
+  }
+  return n
+}
+
+/** 반출 사유(03-flows 29) — 고르기 칸의 순서 */
+export const CARRY_REASONS: readonly CarryOutReason[] = ['REPAIR', 'INSTALL', 'TRIP', 'OTHER']
+
+/** 반출 중인가 — 반입 예정일이 있으면 반출 중이다(02-data-model `asset.carryOut*`) */
+export function isCarriedOut(asset: Pick<Asset, 'carryInDueAt'>): boolean {
+  return asset.carryInDueAt !== null
+}
+
+/** 반출 기록을 받을 수 있는지 — 반출 중이 아니고, 분실 · 폐기 자산이 아닌 것(03-flows 29 "운영 상태") */
+export function canCarryOut(asset: Pick<Asset, 'opStatus' | 'incidentStatus' | 'carryInDueAt'>): boolean {
+  return !isCarriedOut(asset) && asset.opStatus !== 'DISPOSED' && asset.incidentStatus !== 'LOST'
+}
+
+/**
+ * 반출일 · 반입 예정일이 맞는지(03-flows 29) — 반출일은 오늘 또는 앞, 반입 예정일은 반출일 뒤. 날짜는 YYYY-MM-DD 라 글자 비교가 날짜 비교다.
+ * 반입일도 같은 꼴이다 — 반출일 뒤, 오늘 또는 앞(`carryInDateOk`).
+ */
+export function carryOutDatesOk(outAt: string, dueAt: string, today: string): boolean {
+  return outAt <= today && dueAt > outAt
+}
+
+export function carryInDateOk(inAt: string, outAt: string, today: string): boolean {
+  return inAt > outAt && inAt <= today
+}
+
+/**
+ * 반출 기록 — 운영 상태는 바꾸지 않는다(03-flows 29). 분실 · 폐기 자산이나 이미 반출 중이면 TransitionDenied.
+ * 날짜 · 칸 검사는 부르는 쪽이 먼저 한다 — 화면 문구가 칸 아래에 붙는다.
+ */
+export function carryOut(asset: Asset, c: AssetCarry): Asset {
+  if (!canCarryOut(asset)) {
+    throw new TransitionDenied('asset', 'CARRY_OUT', asset.opStatus, ['IN_USE', 'WIPE_REQUIRED', 'IN_STOCK', 'REPAIR'],
+      asset.incidentStatus === 'LOST' ? asset.incidentStatus : null)
+  }
+  return {
+    ...asset,
+    carryOutAt: c.outAt, carryOutReason: c.reason, carryOutMemo: c.memo, carryOutApproverId: c.approverId, carryInDueAt: c.dueAt,
+  }
+}
+
+/** 반입 기록 — 반출 칸을 모두 비운다(03-flows 29). 반출 중이 아니면 TransitionDenied */
+export function carryIn(asset: Asset): Asset {
+  if (!isCarriedOut(asset)) throw new TransitionDenied('asset', 'CARRY_IN', asset.opStatus, [])
+  return { ...asset, carryOutAt: null, carryOutReason: null, carryOutMemo: null, carryOutApproverId: null, carryInDueAt: null }
+}
+
+/** 반입 연장 — 반입 예정일만 바꾼다(승인자 · 사유 그대로, 03-flows 29). 날짜 검사는 대여 연장과 같은 `loanDueOk` 를 부르는 쪽이 한다 */
+export function extendCarry(asset: Asset, dueAt: string): Asset {
+  if (!isCarriedOut(asset)) throw new TransitionDenied('asset', 'CARRY_EXTEND', asset.opStatus, [])
+  return { ...asset, carryInDueAt: dueAt }
+}
+
+/** 반입 연장 횟수 — 지금 반출 뒤의 CARRY_EXTEND 수. 이벤트는 오래된 것부터 온다 */
+export function carryExtendCount(types: readonly string[]): number {
+  let n = 0
+  for (const t of types) {
+    if (t === 'CARRY_OUT') n = 0
+    else if (t === 'CARRY_EXTEND') n++
   }
   return n
 }

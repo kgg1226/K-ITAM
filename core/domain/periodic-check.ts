@@ -6,7 +6,7 @@ export const CHECK_TASKS = [
   'LOG_REVIEW', 'MONTHLY_EXPORT',
   'RESTORE_REHEARSAL', 'CLOUD_REVIEW',
   'ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW',
-  'REMOVABLE_MEDIA_REVIEW',
+  'REMOVABLE_MEDIA_REVIEW', 'CARRY_REVIEW',
 ] as const
 export type CheckTask = (typeof CHECK_TASKS)[number]
 
@@ -41,6 +41,8 @@ export const CHECK_CYCLE_OF: Readonly<Record<FixedCycleTask, CheckCycle>> = {
   SECRET_ROTATION: 'YEARLY',
   // 구성도 현행화(03-decisions 13-253, 리뷰 R-191) — 새 판을 올려도 저절로 완료되지 않는다
   NETWORK_MAP_REVIEW: 'YEARLY',
+  // 반출입 이력 점검(03-decisions 13-256, 리뷰 R-194)
+  CARRY_REVIEW: 'QUARTERLY',
 }
 
 /**

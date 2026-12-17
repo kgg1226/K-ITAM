@@ -13,7 +13,7 @@ import { sameNameSubsAll } from '@/modules/directory/reads'
 import { withPersonSub } from '@/core/domain/person-sub'
 import { listRenewals } from '@/modules/cost/reads'
 import { listEolDue } from '@/modules/eol/reads'
-import { listLoanDue, listWarrantyDue } from '@/modules/lifecycle/reads'
+import { listCarryDue, listLoanDue, listWarrantyDue } from '@/modules/lifecycle/reads'
 import type { DueSoonDto, ExpiryDigestDto, ExpiryItemDto } from './dto'
 import { ko } from './locales/ko'
 
@@ -95,20 +95,23 @@ export async function countDueSoon(ctx: Ctx): Promise<{ contracts: number | null
 const SOON_ROWS = 5
 
 /**
- * 대시보드 "곧 만료"(screens.md "대시보드", 단계 U-7b) — 30일 안에 끝나는 보증 · 계약 · 보조저장매체 반납(R-193)을 가까운 순 5건. 지난 것이 맨 위다
+ * 대시보드 "곧 만료"(screens.md "대시보드", 단계 U-7b) — 30일 안에 끝나는 보증 · 계약 · 보조저장매체 반납(R-193) · 반출 기기 반입(R-194)을 가까운 순 5건. 지난 것이 맨 위다
  * (03-flows 13 "갱신이 지난 계약"). **계약은 `cost` 조회 권한이 있을 때만 읽는다** — 권한이 없으면 계약 창구를 부르지도
  * 않는다(요청에 담기지 않음).
  */
 export async function listDueSoon(ctx: Ctx): Promise<DueSoonDto[]> {
-  const [warranty, contracts, loans] = await Promise.all([
+  const [warranty, contracts, loans, carries] = await Promise.all([
     listWarrantyDue(ctx, TODAY_DAYS),
     canSeeCost(ctx) ? listRenewals(ctx, TODAY_DAYS) : Promise.resolve([]),
     listLoanDue(ctx, TODAY_DAYS),
+    listCarryDue(ctx, TODAY_DAYS),
   ])
   const rows: DueSoonDto[] = [
     ...warranty.map((w) => ({ kind: 'WARRANTY' as const, id: w.assetId, label: `${w.assetNo} ${w.name}`, on: w.on, days: w.days })),
     // 보조저장매체 반납 예정일이 30일 안이거나 지난 것(03-flows 28, 13-255)
     ...loans.map((l) => ({ kind: 'LOAN' as const, id: l.assetId, label: `${l.assetNo} ${l.name}`, on: l.on, days: l.days })),
+    // 반출 기기 반입 예정일이 30일 안이거나 지난 것(03-flows 29, 13-256)
+    ...carries.map((c) => ({ kind: 'CARRY' as const, id: c.assetId, label: `${c.assetNo} ${c.name}`, on: c.on, days: c.days })),
     ...contracts.map((c) => ({ kind: 'CONTRACT' as const, id: c.contractId, label: c.name, on: c.on, days: c.days })),
   ]
   return rows.sort((a, b) => a.days - b.days || a.label.localeCompare(b.label, 'ko')).slice(0, SOON_ROWS)

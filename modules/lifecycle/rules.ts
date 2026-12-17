@@ -1,5 +1,5 @@
 // 순수 함수만 둔다. 상태 전이 자체는 core/domain/asset/rules.ts 가 정본이다.
-import { ACTION_FROM, LOAN_REASON_MAX, blocksLeave, loanDueOk, type OpAction } from '@/core/domain/asset/rules'
+import { ACTION_FROM, CARRY_REASONS, LOAN_REASON_MAX, blocksLeave, loanDueOk, type OpAction } from '@/core/domain/asset/rules'
 import { DAY_RE, daysBetween, isRealDay, kstDayOf, kstToday } from '@/core/domain/day'
 import type { AssetDetailDto, IncidentStatus, OpStatus } from './dto'
 import { ko } from './locales/ko'
@@ -99,20 +99,73 @@ export function loanProblem(
   today: string,
   current: string | null = null,
   needApprover = current === null,
+  dueMissing: string = ko.loanDueMissing,
 ): { field: 'approverId' | 'reason' | 'dueAt'; message: string } | null {
   if (needApprover && !l.approverId) return { field: 'approverId', message: ko.loanApproverMissing }
   const reason = (l.reason ?? '').trim()
   if (!reason) return { field: 'reason', message: ko.loanReasonMissing }
   if (reason.length > LOAN_REASON_MAX) return { field: 'reason', message: ko.loanReasonTooLong(LOAN_REASON_MAX) }
-  const due = loanDueProblem(l.dueAt ?? '', today, current)
+  const due = loanDueProblem(l.dueAt ?? '', today, current, dueMissing)
   return due ? { field: 'dueAt', message: due } : null
 }
 
 /** 반납 예정일 칸 하나의 판정 — 다른 칸이 비어 있어도 날짜 칸 아래 글자를 따로 보인다 */
-export function loanDueProblem(due: string, today: string, current: string | null = null): string | null {
-  if (!DAY_RE.test(due) || !isRealDay(due)) return ko.loanDueMissing
+export function loanDueProblem(
+  due: string, today: string, current: string | null = null, missing: string = ko.loanDueMissing,
+): string | null {
+  if (!DAY_RE.test(due) || !isRealDay(due)) return missing
   if (!loanDueOk(due, today, current)) return current === null ? ko.loanDueAfterToday : ko.loanDueAfter
   return null
+}
+
+/** 반출 기록 칸(03-flows 29) — 화면과 service 가 같은 판정을 쓴다 */
+export type CarryInput = {
+  outAt?: string | null; reason?: string | null; memo?: string | null; approverId?: string | null; dueAt?: string | null
+}
+
+const okDay = (v: string | null | undefined): v is string => typeof v === 'string' && DAY_RE.test(v) && isRealDay(v)
+
+/** 반출일 칸 하나 — 오늘 또는 앞 */
+export function carryOutAtProblem(outAt: string, today: string): string | null {
+  if (!okDay(outAt)) return ko.carryOutMissing
+  return outAt <= today ? null : ko.carryNotFuture
+}
+
+/** 반입 예정일 칸 하나 — 반출일 뒤(반출일이 아직 맞지 않으면 날짜만 본다) */
+export function carryDueProblem(dueAt: string, outAt: string): string | null {
+  if (!okDay(dueAt)) return ko.carryDueMissing
+  return okDay(outAt) && !(dueAt > outAt) ? ko.carryAfterOut : null
+}
+
+/**
+ * 반출 기록 칸 판정(03-flows 29) — 반출일(오늘 또는 앞) → 사유 → 메모(기타면 필수, 200자) → 승인자 → 반입 예정일(반출일 뒤) 순.
+ * 판정은 `carryOutDatesOk`(core)와 같다. 맞으면 null.
+ */
+export function carryProblem(
+  c: CarryInput, today: string,
+): { field: 'outAt' | 'reason' | 'memo' | 'approverId' | 'dueAt'; message: string } | null {
+  const out = carryOutAtProblem(c.outAt ?? '', today)
+  if (out) return { field: 'outAt', message: out }
+  if (!c.reason || !(CARRY_REASONS as readonly string[]).includes(c.reason)) return { field: 'reason', message: ko.carryReasonMissing }
+  const memo = (c.memo ?? '').trim()
+  if (c.reason === 'OTHER' && !memo) return { field: 'memo', message: ko.carryMemoMissing }
+  if (memo.length > LOAN_REASON_MAX) return { field: 'memo', message: ko.carryMemoTooLong(LOAN_REASON_MAX) }
+  if (!c.approverId) return { field: 'approverId', message: ko.loanApproverMissing }
+  const due = carryDueProblem(c.dueAt ?? '', c.outAt!)
+  return due ? { field: 'dueAt', message: due } : null
+}
+
+/** 반입일 칸(03-flows 29) — 반출일 뒤, 오늘 또는 앞 */
+export function carryInProblem(inAt: string, outAt: string, today: string): string | null {
+  if (!okDay(inAt)) return ko.carryInMissing
+  if (!(inAt > outAt)) return ko.carryAfterOut
+  return inAt <= today ? null : ko.carryNotFuture
+}
+
+/** 자산 목록 행 · 상세 머리의 반출 태그(03-flows 29 "표시") — 반출 중이면 "반출 중", 반입 예정일이 지났으면 "반입 지연" */
+export function carryTag(carryInDueAt: string | null, today: string): 'OUT' | 'LATE' | null {
+  if (carryInDueAt === null) return null
+  return carryInDueAt < today ? 'LATE' : 'OUT'
 }
 
 /**
@@ -203,7 +256,7 @@ export const ASSET_BUTTONS: readonly AssetButton[] = ['IN_USE', 'IN_STOCK', 'WIP
 /** 자산 목록 주소의 거르기 이름 — 쪽 번호(`page`) · 쪽 크기(`size`)는 거르기가 아니라 없다. 이 밖의 이름은 버린다 */
 export const ASSET_QUERY_KEYS = [
   'classId', 'status', 'statusOp', 'opStatus', 'holderId', 'orgId', 'warranty', 'eol', 'auditUnchecked', 'managerLeft', 'managerId',
-  'attrEmpty', 'q', 'media',
+  'attrEmpty', 'q', 'media', 'carry',
 ] as const
 export type AssetQuery = Partial<Record<(typeof ASSET_QUERY_KEYS)[number], QueryValue>>
 
@@ -250,6 +303,8 @@ export function assetFilterOf(q: AssetQuery, c: AssetQueryChoices): AssetQueryFi
       q: one(q.q)?.trim() || undefined,
       // 보조저장매체 관리대장(13-255) — 표시 분류는 service 가 푼다
       media: one(q.media) === '1' || undefined,
+      // 반출 중 · 반입 지연(13-256) — 정기 점검 "반출입 이력 점검" 줄 끝 링크에서 온다
+      carry: one(q.carry) === '1' || undefined,
     },
   }
 }
@@ -267,6 +322,7 @@ export function assetQueryOf(f: AssetQueryFilter): Record<string, string[]> {
     auditUnchecked: x.auditUnchecked ? ['1'] : [], managerLeft: x.managerLeft ? ['1'] : [],
     managerId: x.managerId ? [x.managerId] : [], attrEmpty: x.attrEmpty ? [x.attrEmpty] : [], q: x.q ? [x.q] : [],
     media: x.media ? ['1'] : [],
+    carry: x.carry ? ['1'] : [],
   }
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v.length > 0))
 }
@@ -293,6 +349,7 @@ export function assetSentenceRows(
     { subject: ko.sentenceEol, labels: windowText(x.eol), op: 'or' },
     { labels: x.auditUnchecked ? [ko.filterAudit] : [], op: 'or' },
     { labels: x.media ? [ko.filterMedia] : [], op: 'or' },
+    { labels: x.carry ? [ko.filterCarry] : [], op: 'or' },
     { labels: x.managerLeft ? [managerText.left] : [], op: 'or' },
     {
       subject: managerText.sentence,

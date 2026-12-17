@@ -311,6 +311,23 @@ export async function moveLoanDue(assetId: string, day: string) {
 }
 
 /**
+ * 시험이 만든 반출 자산 하나의 반입 예정일을 **원하는 날로 옮긴다** — 기기 반출입(리뷰 R-194)의 "30일 안" · "반입 지연" 모습은 날이 흘러야만
+ * 생긴다(화면 · api 는 반출일 뒤만 받는다, 03-flows 29). 반출은 화면과 같은 api 로 만들고 그 자산의 그 칸 하나만 바꾼다(`moveLoanDue` 와 같은 꼴).
+ */
+export async function moveCarryDue(assetId: string, day: string) {
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: must('DATABASE_URL') }) })
+  try {
+    const { count } = await db.asset.updateMany({
+      where: { id: assetId, carryInDueAt: { not: null } },
+      data: { carryInDueAt: new Date(`${day}T00:00:00Z`) },
+    })
+    expect(count, '반입 예정일을 옮길 반출 자산 한 대').toBe(1)
+  } finally {
+    await db.$disconnect()
+  }
+}
+
+/**
  * 오늘(한국 날짜)에서 `months` 개월 · `days` 일 뒤를 ISO(`2026-12-03`)로 — 서버 · 화면 코드와 **따로** 셈한 시험의 기댓값.
  * 달을 더한 날이 그 달에 없으면 그 달의 마지막 날이다(1월 31일 + 1개월 = 2월 28일).
  */

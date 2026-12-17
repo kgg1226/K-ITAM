@@ -40,6 +40,17 @@ model Asset {
   loanReason     String?         @map("loan_reason")
   /// 반납 예정일. 연장은 이 값만 바꾸고 asset_event LOAN_EXTEND 에 남긴다
   loanDueAt      DateTime?       @map("loan_due_at") @db.Date
+  /// 지금 반출(02-data-model, 03-decisions 13-256, 리뷰 R-194). 반출 기록 때 채우고 반입 기록 때 비운다. 운영 상태와 무관
+  /// 반출일
+  carryOutAt         DateTime?       @map("carry_out_at") @db.Date
+  /// 반출 사유
+  carryOutReason     CarryOutReason? @map("carry_out_reason")
+  /// 기타 사유 메모(200자, 사유가 기타면 필수)
+  carryOutMemo       String?         @map("carry_out_memo")
+  /// 승인자(임직원). 퇴사해도 비우지 않는다
+  carryOutApproverId String?         @map("carry_out_approver_id") @db.Uuid
+  /// 반입 예정일. 연장은 이 값만 바꾸고 asset_event CARRY_EXTEND 에 남긴다
+  carryInDueAt       DateTime?       @map("carry_in_due_at") @db.Date
   version        Int             @default(0)
   createdAt      DateTime        @default(now()) @map("created_at")
   updatedAt      DateTime        @updatedAt @map("updated_at")
@@ -47,6 +58,7 @@ model Asset {
   holder          Person?          @relation(fields: [holderId], references: [id])
   manager         Person?          @relation("AssetManager", fields: [managerId], references: [id], onDelete: Restrict)
   loanApprover    Person?          @relation("AssetLoanApprover", fields: [loanApproverId], references: [id], onDelete: Restrict)
+  carryOutApprover Person?         @relation("AssetCarryApprover", fields: [carryOutApproverId], references: [id], onDelete: Restrict)
   managerPending  Person?          @relation("AssetManagerPending", fields: [managerPendingId], references: [id], onDelete: Restrict)
   events          AssetEvent[]
   attachments     Attachment[]
@@ -61,10 +73,19 @@ model Asset {
   @@index([managerId])
   @@index([managerPendingId])
   @@index([loanDueAt])
+  @@index([carryInDueAt])
   @@index([osProduct, osRelease, osEdition])
   // 분류별 속성 조회용. Prisma 가 GIN 을 직접 지원하므로 스키마에 둔다.
   @@index([attrs(ops: JsonbOps)], type: Gin, map: "asset_attrs_gin")
   @@map("asset")
+}
+
+/// 반출 사유(03-flows 29) — 수리 맡김 · 외부 설치 · 출장/행사 · 기타
+enum CarryOutReason {
+  REPAIR
+  INSTALL
+  TRIP
+  OTHER
 }
 
 model AssetEvent {
