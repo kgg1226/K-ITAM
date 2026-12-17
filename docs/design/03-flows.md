@@ -1524,7 +1524,7 @@ flowchart TD
 
 | 무엇 | 규칙 |
 |---|---|
-| 업무 | 코드에 고정된 일곱 — `LOG_REVIEW`(매월, 25 의 `log_review`) · `MONTHLY_EXPORT`(매월) · `RESTORE_REHEARSAL`(분기) · `CLOUD_REVIEW`(분기) · `ASSET_AUDIT`(연 1회) · `PERMISSION_REVIEW`(연 1회) · `SECRET_ROTATION`(연 1회). 운영자가 늘리거나 지우지 않는다 |
+| 업무 | 코드에 고정된 여덟 — `LOG_REVIEW`(매월, 25 의 `log_review`) · `MONTHLY_EXPORT`(매월) · `RESTORE_REHEARSAL`(분기) · `CLOUD_REVIEW`(분기) · `ASSET_AUDIT`(연 1회) · `PERMISSION_REVIEW`(연 1회) · `SECRET_ROTATION`(연 1회) · `NETWORK_MAP_REVIEW`(연 1회 "구성도 현행화", 13-253 — 누르면 네트워크 구성도 화면). 운영자가 늘리거나 지우지 않는다 |
 | 대상 기간 · 기한 | 매월 — 지난달(`YYYY-MM`), 기한 이번 달 10일. 분기 — 이번 분기(`YYYY-Qn`), 기한 분기 마지막 날. 연 1회 — 올해(`YYYY`), 기한 12월 31일. 모두 한국 날짜 |
 | 기한 지남 | 바로 앞 기간이 기한까지 미완료면 그 기간을 "기한 지남" 으로 보인다. 그 기간을 완료하면 지금 기간으로 넘어간다. 두 기간 앞은 묻지 않는다 — 빠진 기간은 기록이 없는 채로 남는다 |
 | 누가 | `LOG_REVIEW` 는 로그인 이력 조회 권한, `MONTHLY_EXPORT` 는 `export` 조회, 나머지는 최고 관리자. 점검자는 저장한 로그인 계정(자동) |
@@ -1534,3 +1534,18 @@ flowchart TD
 | 기록 | `LOG_REVIEW` 는 25 그대로(`log_review` · `change_log` `LOG_REVIEW`). 나머지는 `periodic_check` 한 줄 + 같은 트랜잭션에 `change_log` `PERIODIC_CHECK`(entity `periodic_check`, after = 업무 · 대상 기간 · 결과 · 메모) |
 | 대시보드 | 오늘 할 일 "정기 점검 n건" — n 은 그 사람이 볼 수 있는 줄 가운데 미완료 수. 기한 지남이 있으면 숫자만 주황. 0 이면 그리지 않는다(25 의 "로그 점검" 원을 대신한다) |
 | 보관 | 지우지 않는다(한 해 약 25줄) |
+
+## 27 네트워크 구성도 (2026-12-17, 03-decisions 13-253 — ISMS-P 2.6.1)
+
+외부 도구로 그린 구성도 파일을 판으로 올린다. 앱은 그림을 그리거나 고치지 않는다.
+
+| 무엇 | 규칙 |
+|---|---|
+| 누가 | 조회 · 올리기 모두 최고 관리자. 아니면 사이드바 줄 없음, 주소 직접 열면 404 |
+| 파일 | PNG · PDF · draw.io(`.drawio`). 크기 한도 · 저장소는 첨부(16)와 같다. PNG · PDF 는 미리보기, draw.io 는 내려받기만 |
+| 새 판 | 파일 + 바뀐 점(200자까지, 필수). 판 번호 = 지금 가장 큰 번호 + 1, 올린 사람 · 시각은 자동 |
+| 고침 · 지움 | 하지 않는다. 잘못 올렸으면 새 판을 올리고 바뀐 점에 적는다 |
+| 기록 | `network_map_version` 한 줄 + 같은 트랜잭션에 `change_log` `NETWORK_MAP_UPLOAD`(entity `network_map_version`, after = 판 번호 · 파일 이름 · 바뀐 점) |
+| 정기 점검 | 연 1회 `NETWORK_MAP_REVIEW` 는 사람이 기록한다(26). 새 판을 올려도 저절로 완료되지 않는다 |
+| 판이 없을 때 | 빈 상태 한 줄과 [새 판 올리기] |
+| 보관 | 지우지 않는다 |
