@@ -101,12 +101,9 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
   // 상단 요약은 누계 금액만 — 시트 수 없음(13-208). R-157 부터는 위 "미사용 비용 누계" 카드가 그 요약이다
   await expect(page.getByRole('region', { name: '미사용 비용 누계', exact: true }).locator('.info-card__big')).toHaveText(/^₩[\d,]+$/)
   await expect(page.locator('main')).not.toContainText(/지금 \d+석/)
-  // 그래프 아래 목록(13-207) — 이번 달 미사용 비용과 플랜별 "n석 ₩n", 이어진 달 1개월이면 정리 권고 태그 없음
-  await expect(page.locator('.fin-page__now-head')).toContainText('이번 달 미사용 비용 ₩')
-  const nowItem = page.getByRole('list', { name: '이번 달 플랜별 미사용 비용' }).getByRole('listitem').filter({ hasText: `E2E 상세 ${tag} · 팀` })
-  // 빈 3석 × 좌석 단가 ₩12,000 = ₩36,000 — 아래 표와 같은 셈
-  await expect(nowItem).toContainText('3시트 ₩36,000')
-  await expect(nowItem.getByText('정리 권고')).toHaveCount(0)
+  // 그래프 아래 목록은 뺐다 — 위 카드 · 아래 표와 같은 값(13-247, R-185). 이어진 달 1개월이면 표 줄에 정리 권고 태그 없음
+  await expect(page.locator('.fin-page__now-head')).toHaveCount(0)
+  await expect(idleRow.getByText('정리 권고')).toHaveCount(0)
   // 월간 비용 쌓인 막대(13-211) — 12달. 칸마다 이름 · 금액은 없고 범례는 머리 한 번(13-247 ③, R-182)
   const idleCols = page.locator('.fin-stack__col')
   await expect(idleCols).toHaveCount(12)

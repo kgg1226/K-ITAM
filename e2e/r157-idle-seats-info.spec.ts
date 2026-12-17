@@ -128,8 +128,9 @@ test('미사용 시트 비용 — 위 카드 둘 · 플랜 카드(시트 격자 
   await page.setViewportSize({ width: 1280, height: 1000 })
   await page.goto('/ko/finance/idle-seats')
   await checkCards(page, a, b)
-  // 표 · 이번 달 목록(13-207)은 그대로
-  await expect(page.getByRole('list', { name: '이번 달 플랜별 미사용 비용' }).getByRole('listitem').filter({ hasText: a.label })).toContainText('3시트 ₩36,000')
+  // 그래프 아래 이번 달 목록은 뺐다(13-247, R-185) — 표 줄과 정리 권고 태그는 표에
+  const rowA = page.locator('.fin-page__table tbody tr').filter({ hasText: a.label })
+  await expect(rowA.locator('th .tag--warn')).toHaveText('정리 권고')
   await planCard(page, a.label).click()
   await expect(page).toHaveURL(new RegExp(`/ko/software/${a.sw}\\?plan=${a.plan}$`))
 

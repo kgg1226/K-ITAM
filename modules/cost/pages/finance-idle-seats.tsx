@@ -8,7 +8,7 @@ import { showDate } from '@/core/ui/date'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { PageHead } from '@/core/ui/page-head'
 import { dashboardHref, softwareHref } from '@/core/ui/links'
-import { pickOne } from '../rules'
+import { needsCleanup, pickOne } from '../rules'
 import { getIdleSeatsFinance } from '../service'
 import type { IdleSeatsFinanceDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -35,8 +35,9 @@ export default async function FinanceIdleSeatsPage(props: {
   const { locale } = await props.params
   const q = await props.searchParams
   const d = await orNotFound(getIdleSeatsFinance(ctx, { months: pickOne(q.months, MONTHS) }))
-  // 상단 요약은 누계 금액만(13-208) — 인포그래픽형(R-157)에서는 위 "미사용 비용 누계" 카드가 그 요약이다. 카드가 없을 때(단가 플랜 없음)만 설명 뒤에 둔다
-  const desc = d.totalKrw === undefined || d.plans.length > 0 ? t.desc : `${t.desc} ${t.head(d.months, won(d.totalKrw))}`
+  // 머리 설명 문장은 없다(13-247, 리뷰 R-185). 상단 요약은 누계 금액만(13-208) — 인포그래픽형(R-157)에서는 위 "미사용 비용 누계" 카드가
+  // 그 요약이다. 카드가 없을 때(단가 플랜 없음)만 머리 아래에 둔다
+  const desc = d.totalKrw === undefined || d.plans.length > 0 ? undefined : t.head(d.months, won(d.totalKrw))
 
   return (
     <section className="fin-page">
@@ -60,16 +61,15 @@ export default async function FinanceIdleSeatsPage(props: {
         <>
           <IdleFigures d={d} />
           <IdlePlanCards d={d} locale={locale} />
-          {d.trend && <Trend trend={d.trend} now={d.now} />}
+          {d.trend && <Trend trend={d.trend} />}
           <Table d={d} locale={locale} />
         </>
       )}
-      <p className="fin-page__note">{t.recordNote} {t.foot}</p>
     </section>
   )
 }
 
-function Trend({ trend, now }: { trend: NonNullable<IdleSeatsFinanceDto['trend']>; now: IdleSeatsFinanceDto['now'] }) {
+function Trend({ trend }: { trend: NonNullable<IdleSeatsFinanceDto['trend']> }) {
   const periods = trend.map((p) => p.period)
   const last = trend[trend.length - 1]!
   return (
@@ -78,7 +78,8 @@ function Trend({ trend, now }: { trend: NonNullable<IdleSeatsFinanceDto['trend']
         <h2 id="fin-idle-trend">{t.trendTitle}</h2>
         <span>{showDate(last.period)} <b>{won(last.krw)}</b></span>
       </div>
-      {/* 쌓인 막대(13-211) — 미사용 좌석의 월 결제 · 연 결제 월분, 칸마다 금액을 글로 */}
+      {/* 쌓인 막대(13-211) — 미사용 좌석의 월 결제 · 연 결제 월분. 막대 위 합계와 머리 범례 한 번(13-247, 리뷰 R-185). 이번 달 금액 ·
+          플랜 줄은 위 "이번 달 미사용 비용" 카드와 아래 표가 말한다 */}
       <FinStack
         label={t.chartLabel(showDate(periods[0]), showDate(last.period), won(last.krw))}
         periods={periods}
@@ -89,31 +90,7 @@ function Trend({ trend, now }: { trend: NonNullable<IdleSeatsFinanceDto['trend']
           { key: 'annual', label: ko.fin.payAnnual, tone: 'accrued', values: trend.map((p) => p.annual) },
         ]}
       />
-      {now && <NowList now={now} />}
     </section>
-  )
-}
-
-/**
- * 그래프 아래 목록(03-decisions 13-207) — 이번 달 미사용 비용과 플랜별 "이름 n석 ₩n" 을 금액이 큰 순서로 모두("그 외" 없음). 이어진 달이
- * 3개월 이상인 줄에 태그 "정리 권고". 숫자는 표 · 그래프와 같은 셈이다.
- */
-function NowList({ now }: { now: NonNullable<IdleSeatsFinanceDto['now']> }) {
-  return (
-    <div className="fin-page__now">
-      <p className="fin-page__now-head">{t.nowTitle} <b>{won(now.krw)}</b></p>
-      {now.rows.length > 0 && (
-        <ul className="fin-page__now-list" aria-label={t.nowLabel}>
-          {now.rows.map((r) => (
-            <li key={r.planId}>
-              <span className="fin-page__now-name">{r.label}</span>
-              {r.cleanup && <span className="tag tag--warn">{t.cleanup}</span>}
-              <span className="fin-page__now-num">{x.seats(r.idle)} <b>{r.krw === null ? x.noFx : won(r.krw)}</b></span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   )
 }
 
@@ -138,6 +115,8 @@ function Table({ d, locale }: { d: IdleSeatsFinanceDto; locale: string }) {
               <th scope="row" data-label={c.plan}>
                 {/* 소프트웨어 상세의 그 플랜 칩 — 계정 목록이 그 플랜으로 걸린다 */}
                 <Link href={softwareHref(locale, p.softwareId, { plan: p.planId })}>{p.label}</Link>
+                {/* 정리 권고(13-207) — 그래프 아래 목록이 빠져 이름 바로 뒤로 옮겼다(13-247, 리뷰 R-185 · 디자인 확인 2026/12/17) */}
+                {needsCleanup(p.streak) && <>{' '}<span className="tag tag--warn">{t.cleanup}</span></>}
               </th>
               <td className="num" data-label={c.idle}>{x.seats(p.idle)}</td>
               {amount && <td className="num" data-label={c.unit}>{p.seatKrw ? won(p.seatKrw) : x.noFx}</td>}

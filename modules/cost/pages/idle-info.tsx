@@ -63,7 +63,6 @@ export function IdlePlanCards({ d, locale }: { d: IdleSeatsFinanceDto; locale: s
     <section className="fin-page__card" aria-labelledby="fin-idle-bars">
       <div className="fin-page__head">
         <h2 id="fin-idle-bars">{t.barsTitle}</h2>
-        {plans.length > 0 && <span>{t.cardsNote}</span>}
       </div>
       {plans.length === 0 ? <p className="info-card__empty">{t.noIdle}</p> : (
         <ul className="idle-plans">

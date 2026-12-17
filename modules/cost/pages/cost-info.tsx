@@ -32,19 +32,18 @@ export function CostFigures({ paid, accrued, onetime, byCycle, label }: {
   return (
     <section className="cost-figs" aria-label={label}>
       <section className="info-card" aria-labelledby="cf-paid">
-        <h2 id="cf-paid" className="sw-figures__title">{ko.paidLabel}</h2>
+        {/* 정의는 화면 글이 아니라 카드 제목의 title(13-247, 리뷰 R-185) */}
+        <h2 id="cf-paid" className="sw-figures__title" title={ko.paidHelp}>{ko.paidLabel}</h2>
         <p className="info-card__big tnum">{won(paid)}</p>
-        <p className="sw-figures__sub">{ko.paidHelp}</p>
       </section>
       <section className="info-card" aria-labelledby="cf-accrued">
-        <h2 id="cf-accrued" className="sw-figures__title">{ko.accruedLabel}</h2>
+        <h2 id="cf-accrued" className="sw-figures__title" title={ko.accruedHelp}>{ko.accruedLabel}</h2>
         <p className="info-card__big tnum">{won(accrued)}</p>
         {/* 한 덩어리 막대는 큰 숫자와 같은 말이다 — 둘 이상으로 나뉠 때만 */}
         {parts.length >= 2 && <ShareBar parts={parts} label={ko.cfCycleBar} unit={(v) => won(BigInt(v))} />}
-        <p className="sw-figures__sub">{ko.accruedHelp}</p>
       </section>
       <section className="info-card" aria-labelledby="cf-onetime">
-        <h2 id="cf-onetime" className="sw-figures__title">{ko.onetimeLabel}</h2>
+        <h2 id="cf-onetime" className="sw-figures__title" title={ko.onetimeHelp}>{ko.onetimeLabel}</h2>
         <p className="info-card__big tnum">{won(onetime)}</p>
         {onetimePct > 0 && (
           <>
@@ -54,7 +53,6 @@ export function CostFigures({ paid, accrued, onetime, byCycle, label }: {
             <p className="cost-figs__share" aria-hidden="true">{ko.cfOnetimeShare(onetimePct)}</p>
           </>
         )}
-        <p className="sw-figures__sub">{ko.onetimeHelp}</p>
       </section>
     </section>
   )
