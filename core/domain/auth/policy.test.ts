@@ -92,6 +92,8 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
     'canReadIpGuard', 'canAddIpAllow', 'canAssignManager',
     // 의견함(리뷰 R-46, 07-permissions "최고 관리자 전용")
     'canManageFeedback',
+    // 네트워크 구성도(리뷰 R-191, 03-decisions 13-253)
+    'canManageNetworkMap',
   ]
 
   /**

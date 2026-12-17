@@ -17,3 +17,19 @@ export type RecentChangeDto = {
   /** "10분 전" · "어제" */
   when: string
 }
+
+/** 네트워크 구성도 판 한 줄(screens "네트워크 구성도") — 올린 사람은 계정 이름만, 계정 id 는 보내지 않는다 */
+export type NetworkMapVersionDto = {
+  id: string
+  version: number
+  /** 한국 날짜 `YYYY-MM-DD` */
+  day: string
+  uploader: string
+  note: string
+  filename: string
+  kind: 'png' | 'pdf' | 'drawio'
+  size: number
+}
+
+/** 네트워크 구성도 화면 — 최신이 위. 첫 줄이 현재 판이다 */
+export type NetworkMapDto = { versions: NetworkMapVersionDto[] }

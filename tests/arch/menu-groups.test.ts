@@ -10,24 +10,24 @@ import { screenSources, type Source } from './source-text'
  * **사이드바 한 줄 + 탭 줄**로 그린다(rulebook 04-ui "묶음 메뉴"). 번호대와 묶음 메뉴 이름이 04-ui 표와 같은지는
  * `layer.test.ts` 가 본다. 여기서는 —
  *
- * - 사이드바가 최고 관리자에게도 여덟 줄 이하다.
+ * - 사이드바가 최고 관리자에게도 아홉 줄 이하다(13-253 으로 네트워크 구성도 한 줄을 더함, 리뷰 R-191).
  * - 탭은 기존 화면 주소로 가는 링크이고, 권한이 없는 탭은 없다. 사이드바 줄은 볼 수 있는 첫 탭으로 간다.
  * - **탭 줄은 core 가 만든다** — 화면은 `tabsOf` 가 준 목록만 `Tabs` 에 넘긴다. 모듈이 다른 모듈의 주소를 손으로 적어 탭 줄을
  *   만들면 모듈끼리 서로를 아는 것과 같다(절대 규칙 3 · 4).
  */
 
 const ROOT = join(__dirname, '..', '..')
-const SIDEBAR_MAX = 8
+const SIDEBAR_MAX = 9
 
 const labels = (xs: readonly { label: string }[]) => xs.map((x) => x.label)
 const hrefs = (xs: readonly { href: string }[]) => xs.map((x) => x.href)
 const side = (ctx: Parameters<typeof navSections>[0]) => navSections(ctx).flatMap((s) => s.items)
 
-describe('사이드바 여덟 줄 · 묶음 메뉴의 탭(리뷰 R-50)', () => {
-  it(`최고 관리자에게도 사이드바는 ${SIDEBAR_MAX}줄 이하이고, 13-73 의 여덟 줄과 같다`, () => {
+describe('사이드바 아홉 줄 · 묶음 메뉴의 탭(리뷰 R-50)', () => {
+  it(`최고 관리자에게도 사이드바는 ${SIDEBAR_MAX}줄 이하이고, 13-73 · 13-253 의 아홉 줄과 같다`, () => {
     const items = side(asSuper('arch-test'))
     expect(items.length).toBeLessThanOrEqual(SIDEBAR_MAX)
-    expect(labels(items)).toEqual(['대시보드', '자산', '소프트웨어', '계정', '비용·계약', '조직', '분류', '기록'])
+    expect(labels(items)).toEqual(['대시보드', '자산', '네트워크 구성도', '소프트웨어', '계정', '비용·계약', '조직', '분류', '기록'])
     // 머리는 "자산 관리" 하나 — 조직 설정 · 기록 머리는 없앴다
     expect(navSections(asSuper('arch-test')).map((s) => s.label)).toEqual([null, '자산 관리', null])
   })

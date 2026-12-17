@@ -23,6 +23,7 @@ const LINK: Partial<Record<CheckTask, string>> = {
   MONTHLY_EXPORT: '/exports',
   ASSET_AUDIT: '/audit',
   PERMISSION_REVIEW: '/admin/log',
+  NETWORK_MAP_REVIEW: '/network-map',
 }
 
 function State({ r }: { r: PeriodicCheckRowDto }) {

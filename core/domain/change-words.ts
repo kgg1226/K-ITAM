@@ -37,6 +37,7 @@ export const CHANGE_TYPE_WORDS: Readonly<Record<string, ChangeWork>> = {
   LOGIN_LOG_PURGE: '시스템',
   LOG_REVIEW: '생성',
   PERIODIC_CHECK: '생성',
+  NETWORK_MAP_UPLOAD: '생성',
   NOTIFICATION_PURGE: '시스템',
   IMPORT_PURGE: '시스템',
   EXPORT_PURGE: '시스템',
@@ -125,6 +126,7 @@ export const CHANGE_TYPE_DETAILS: Readonly<Record<string, string>> = {
   LOGIN_LOG_PURGE: '보관 기간 정리',
   LOG_REVIEW: '로그 점검',
   PERIODIC_CHECK: '정기 점검',
+  NETWORK_MAP_UPLOAD: '네트워크 구성도 새 판',
   NOTIFICATION_PURGE: '보관 기간 정리',
   IMPORT_PURGE: '보관 기간 정리',
   EXPORT_PURGE: '보관 기간 정리',
@@ -209,6 +211,7 @@ export const CHANGE_ENTITY_WORDS: Readonly<Record<string, string>> = {
   login_log: '로그인 이력',
   log_review: '로그 점검',
   periodic_check: '정기 점검',
+  network_map_version: '네트워크 구성도',
   notification_log: '알림 이력',
   notification_receiver: '알림 받는 계정',
   org: '조직',
@@ -381,6 +384,8 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   targets: '대상',
   // 정기 점검의 업무(03-flows 26, 리뷰 R-188)
   task: '업무',
+  // 네트워크 구성도의 판 번호(03-flows 27, 리뷰 R-191) — `version` 은 낙관적 잠금 칸이라 숨기므로 이름을 달리한다
+  versionNo: '판 번호',
   template: '양식',
   terminatedAt: '해지일',
   // 사람의 직책(02-data-model person.title, 리뷰 R-54)
@@ -454,6 +459,7 @@ export const CHANGE_ENUM_WORDS: Readonly<Record<string, Readonly<Record<string, 
   PeriodicCheckTask: {
     MONTHLY_EXPORT: '월간 내보내기 확인', RESTORE_REHEARSAL: '복구 리허설', CLOUD_REVIEW: '클라우드 보안 설정 점검',
     ASSET_AUDIT: '자산 실사', PERMISSION_REVIEW: '권한 검토', SECRET_ROTATION: '비밀 값 교체',
+    NETWORK_MAP_REVIEW: '구성도 현행화',
   },
   PersonStatus: { ACTIVE: '재직', ON_LEAVE: '휴직', LEFT: '퇴사' },
   SoftwareType: { SAAS: 'SaaS', INTERNAL: '내부 시스템', PACKAGE: '패키지' },

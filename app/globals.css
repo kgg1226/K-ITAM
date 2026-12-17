@@ -4206,3 +4206,35 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
   .checks__act:empty { display: none; }
   .checks__act > a + button { margin-left: 0; }
 }
+
+/* ── 네트워크 구성도 (R-191, 03-flows 27 · 13-253, 그림 network-map-1217) ─────────── */
+/* 현재 판은 폭에 맞춰 크게(390px 에서도 그림이 칸 밖으로 나가지 않는다), 판 목록은 최신이 위 */
+.netmap { max-width: 1100px; display: grid; gap: 16px; container-type: inline-size; }
+.netmap__meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.netmap__meta p { margin: 0; font-size: 14px; font-weight: 600; color: var(--tx); }
+.netmap__view { border: 1px solid var(--bd); border-radius: 8px; background: var(--neutF); padding: 12px; overflow: hidden; }
+.netmap__view img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.netmap__pdf { display: block; width: 100%; height: min(70dvh, 720px); border: 1px solid var(--bd); border-radius: 8px; background: var(--neutF); }
+.netmap__drawio {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 14px; border: 1px solid var(--bd); border-radius: 8px; font-size: 14px; overflow-wrap: anywhere;
+}
+.netmap__list h2 { margin: 0 0 8px; font-size: 16px; }
+.netmap__table { width: 100%; border-collapse: collapse; }
+.netmap__table thead th { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--bd); font-size: 12px; font-weight: 600; color: var(--tx3); }
+.netmap__table tbody > tr > * { padding: 8px 10px; border-bottom: 1px solid var(--bd); font-size: 14px; text-align: left; vertical-align: top; }
+.netmap__ver { font-weight: 600; white-space: nowrap; }
+.netmap__table tr.is-current .netmap__ver { color: var(--a700); }
+.netmap__day { white-space: nowrap; color: var(--tx2); }
+.netmap__note { overflow-wrap: anywhere; }
+.netmap__table .netmap__act { text-align: right; white-space: nowrap; }
+.netmap__act a { font-size: 13px; color: var(--a700); text-decoration: none; }
+.netmap__act a:hover { text-decoration: underline; }
+.netmap__file { font: inherit; font-size: 14px; font-weight: 400; color: var(--tx); max-width: 100%; }
+@container (width < 560px) {
+  .netmap__table thead { display: none; }
+  .netmap__table tbody > tr { display: grid; grid-template-columns: auto auto 1fr auto; column-gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--bd); }
+  .netmap__table tbody > tr > * { padding: 0; border: 0; }
+  .netmap__table .netmap__note { grid-column: 1 / -1; grid-row: 2; margin-top: 4px; color: var(--tx2); }
+  .netmap__table .netmap__act { grid-column: 4; grid-row: 1; }
+}

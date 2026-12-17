@@ -823,7 +823,9 @@ id, **key**(유일), contentType, size, bytes, createdAt
 |---|---|
 | id | uuid |
 | version | 1 부터 하나씩 늘어나는 정수. **유일** — 가장 큰 값이 현재 판 |
-| fileId | `stored_file.id`(PNG · PDF · draw.io 원본) |
+| fileKey | `FileStore` 의 열쇠(PNG · PDF · draw.io 원본) — 지금은 `stored_file`, 나중에 S3. 첨부(`attachment.fileKey`)와 같은 꼴(2026-12-17 리뷰 R-191 — `FileStore` 창구가 열쇠만 알아 `stored_file.id` 대신 열쇠를 적는다) |
+| filename | 올린 파일 이름(경로를 뗀 것, 200자). 확장자로 형식을 가르고 화면 · 내려받기 이름에 쓴다 |
+| size | 바이트 수 |
 | note | 바뀐 점 한 줄. 200자까지, 비울 수 없다 |
 | uploadedBy | 올린 로그인 계정(`user.id`). 외래 키 없음 — `log_review.reviewedBy` 와 같은 까닭 |
 | uploadedAt | 저장 시각 |

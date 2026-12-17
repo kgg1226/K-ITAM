@@ -1,0 +1,55 @@
+// 네트워크 구성도(03-flows 27, 03-decisions 13-253, 리뷰 R-191). DB 를 쓰는 테스트다.
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { prisma } from '@/core/infra/db'
+import { cleanDb as clean } from '@/tests/db/clean'
+import { Invalid, NotFound } from '@/core/domain/errors'
+import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
+import { createNetworkMapVersion, getNetworkMapFile, listNetworkMap } from '../service'
+
+const sup = asSuper('u-super')
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
+const DRAWIO = new TextEncoder().encode('<mxfile host="example.com"><diagram name="망"/></mxfile>')
+
+beforeEach(clean)
+afterAll(async () => { await clean(); await prisma.$disconnect() })
+
+describe('네트워크 구성도 — 새 판 저장과 변경 이력', () => {
+  it('판 번호를 1 부터 매기고, 저장과 NETWORK_MAP_UPLOAD 가 함께 남는다. 목록은 최신이 위', async () => {
+    const a = await createNetworkMapVersion(sup, { filename: '망 구성.png', bytes: PNG, note: ' 처음 올림 ' })
+    const b = await createNetworkMapVersion(sup, { filename: '망 구성.drawio', bytes: DRAWIO, note: 'DB 서버 추가' })
+    expect([a.version, b.version]).toEqual([1, 2])
+    const logs = await prisma.changeLog.findMany({ where: { entity: 'network_map_version' }, orderBy: { at: 'asc' } })
+    expect(logs.map((l) => [l.type, l.entityId, l.label])).toEqual([
+      ['NETWORK_MAP_UPLOAD', a.id, '판 1'], ['NETWORK_MAP_UPLOAD', b.id, '판 2'],
+    ])
+    expect(logs[0]!.after).toEqual({ versionNo: 1, filename: '망 구성.png', note: '처음 올림' })
+    const { versions } = await listNetworkMap(sup)
+    expect(versions.map((v) => [v.version, v.kind, v.note])).toEqual([[2, 'drawio', 'DB 서버 추가'], [1, 'png', '처음 올림']])
+    const f = await getNetworkMapFile(sup, a.id)
+    expect([f.kind, f.filename, [...f.bytes]]).toEqual(['png', '망 구성.png', [...PNG]])
+  })
+
+  it('동시에 올려도 판 번호가 겹치지 않는다', async () => {
+    const out = await Promise.all([1, 2, 3].map((i) => createNetworkMapVersion(sup, { filename: `망 ${i}.png`, bytes: PNG, note: `판 ${i}` })))
+    expect(out.map((o) => o.version).sort()).toEqual([1, 2, 3])
+    expect(await prisma.networkMapVersion.count()).toBe(3)
+  })
+
+  it('바뀐 점이 없거나 형식이 다르면 거절하고, 파일도 행도 남기지 않는다', async () => {
+    await expect(createNetworkMapVersion(sup, { filename: '망.png', bytes: PNG, note: '  ' })).rejects.toBeInstanceOf(Invalid)
+    await expect(createNetworkMapVersion(sup, { filename: '망.png', bytes: DRAWIO, note: '형식 다름' })).rejects.toBeInstanceOf(Invalid)
+    await expect(createNetworkMapVersion(sup, { filename: '망.svg', bytes: DRAWIO, note: '형식 다름' })).rejects.toBeInstanceOf(Invalid)
+    expect(await prisma.networkMapVersion.count()).toBe(0)
+    expect(await prisma.storedFile.count({ where: { key: { startsWith: 'network-map/' } } })).toBe(0)
+  })
+
+  it('최고 관리자가 아니면 조회 · 올리기 · 내려받기 모두 없는 것과 같다(404)', async () => {
+    const a = await createNetworkMapVersion(sup, { filename: '망 구성.png', bytes: PNG, note: '처음 올림' })
+    for (const ctx of [asCtx('u-admin', OLD_ADMIN), asUser('u-user')]) {
+      await expect(listNetworkMap(ctx)).rejects.toBeInstanceOf(NotFound)
+      await expect(createNetworkMapVersion(ctx, { filename: '망.png', bytes: PNG, note: '남의 판' })).rejects.toBeInstanceOf(NotFound)
+      await expect(getNetworkMapFile(ctx, a.id)).rejects.toBeInstanceOf(NotFound)
+    }
+    expect(await prisma.networkMapVersion.count()).toBe(1)
+  })
+})
