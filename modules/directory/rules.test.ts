@@ -6,7 +6,7 @@ import {
   CRITERIA_MAX, DEFAULT_CRITERIA, canChangeStatus, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, isGrade, isUpgrade,
   RETAIN_MONTHS, defaultRetainUntil, earliestRetainDay, isRetainTooEarly,
   keepEditOpen, regradeOutcome, retainUntilFrom, showRegradeLine, statusDenied,
-  countSiblingDupes, findSiblingNamed, orgLabels, orgPeopleCounts, peopleFigures, PEOPLE_DOTS_MAX, orgSplit, sharePct,
+  countSiblingDupes, findSiblingNamed, orgLabels, orgPeopleCounts, peopleFigures, orgSplit, sharePct,
   PEOPLE_IMPORT_COLUMNS, PEOPLE_TEMPLATE_ROWS, countJudged, judgePeopleRows, orgLookup, peopleTemplateFilename, readPeopleHeader,
 } from './rules'
 import { ko } from './locales/ko'
@@ -222,15 +222,11 @@ describe('임직원 목록 카드 값 (R-158)', () => {
     retainUntil: null, disposed: false, disposable: false, ...o,
   })
 
-  it('상태별 수와 점 — 재직 · 휴직 · 퇴사 순, 상한을 넘으면 점 없이', () => {
+  it('상태별 수 — 재직 · 휴직 · 퇴사(점 그림은 없앴다, 13-251)', () => {
     const rows = [person({ status: 'LEFT' }), person({}), person({ status: 'ON_LEAVE' }), person({})]
     const f = peopleFigures(rows, { job: true, assets: true })
     expect(f.total).toBe(4)
     expect(f.counts).toEqual({ ACTIVE: 2, ON_LEAVE: 1, LEFT: 1 })
-    expect(f.dots).toEqual(['ACTIVE', 'ACTIVE', 'ON_LEAVE', 'LEFT'])
-    const many = Array.from({ length: PEOPLE_DOTS_MAX + 1 }, () => person({}))
-    expect(peopleFigures(many, { job: true, assets: true }).dots).toBeNull()
-    expect(peopleFigures(many.slice(1), { job: true, assets: true }).dots).toHaveLength(PEOPLE_DOTS_MAX)
   })
 
   it('직무 막대는 재직자만, 사람 수 순 앞 여섯 + 그 외 · 직무 없음은 끝', () => {

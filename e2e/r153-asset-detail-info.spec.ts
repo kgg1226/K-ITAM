@@ -85,7 +85,9 @@ test('자산 상세 — 요약 카드 넷 · 끝나는 날 타임라인 · 가�
   await expect(grade.locator('.asset-kpi__big')).toHaveText(/^[123]등급$/)
   const g = Number((await grade.locator('.asset-kpi__big').textContent())!.slice(0, 1))
   await expect(grade.getByRole('img')).toHaveAttribute('aria-label', `보안 등급 ${g}등급, 3단계 가운데 1등급이 가장 높음`)
-  await expect(grade.locator('.asset-kpi__grade .is-on')).toHaveCount(4 - g)
+  // 게이지 8px(13-251) — 채움 = (4 − 등급) ÷ 3
+  const fill = await grade.locator('.asset-kpi__grade > span').evaluate((el) => (el as HTMLElement).style.width)
+  expect(Number.parseFloat(fill)).toBeCloseTo(((4 - g) / 3) * 100, 1)
   // 무상 수리 만료 — 날짜와 남은 날
   const warranty = region(page, '무상 수리(보증) 만료')
   await expect(warranty.locator('.asset-kpi__big')).toHaveText(kstDay({ days: 390 }).replaceAll('-', '/'))

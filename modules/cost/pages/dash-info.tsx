@@ -1,3 +1,4 @@
+import { SeatGauge } from '@/core/ui/seat-gauge'
 import Link from 'next/link'
 import { RENEW_SOON_DAYS } from '@/core/domain/day'
 import { changeText, countText, won } from '@/core/domain/money-view'
@@ -113,20 +114,12 @@ function MonthCard({ f, trend, href }: { f: SoftwareFiguresDto; trend: FinanceOv
   )
 }
 
-/** 시트 격자 — 칸 하나가 나타내는 시트 수(디자인 회신 2026/12/10): 100칸 안에 드는 1 · 5 · 10 · 50 · 100 가운데 가장 작은 값 */
-export function seatUnit(paid: number): number {
-  return [1, 5, 10, 50, 100].find((u) => Math.ceil(paid / u) <= 100) ?? Math.ceil(paid / 100)
-}
-
 function SeatCard({ x, href }: { x: IdleSeatsFinanceDto; href: string }) {
   const capped = x.plans.filter((p) => p.cap !== null)
   const open = x.plans.filter((p) => p.cap === null)
   const paid = capped.reduce((s, p) => s + p.cap!, 0)
   const used = capped.reduce((s, p) => s + Math.min(p.used, p.cap!), 0)
   const idle = capped.reduce((s, p) => s + p.idle, 0)
-  const unit = seatUnit(paid)
-  const cells = Math.ceil(paid / unit)
-  const usedCells = Math.min(cells, Math.round(used / unit))
   const rows = (x.now?.rows ?? []).slice(0, 3)
   const rest = (x.now?.rows ?? []).slice(3)
   const widest = Math.max(...(x.now?.rows ?? []).map((r) => r.idle), 1)
@@ -139,16 +132,12 @@ function SeatCard({ x, href }: { x: IdleSeatsFinanceDto; href: string }) {
       {paid === 0 ? (
         <p className="info-card__empty">{t.seatNone}</p>
       ) : (
+        // 게이지 하나(03-decisions 13-251 보충 — 카드 폭 전체 · 8px, 사용률 구간 색). 위 숫자 · 아래 미사용 비용은 그대로
         <div className="info-seats__top">
-          <div className="info-grid" role="img" aria-label={t.seatGridLabel(used, idle)}>
-            {Array.from({ length: cells }, (_, i) => <span key={i} className={i < usedCells ? 'is-used' : undefined} />)}
-          </div>
-          <div className="info-seats__nums">
-            <p>{t.seatUsed} <b className="info-seats__big tnum">{used}</b> · {t.seatIdle} <b className={`info-seats__big tnum${idle > 0 ? ' is-idle' : ''}`}>{idle}</b></p>
-            {x.now && <p className="info-seats__cost">{t.seatIdleCost} <b className="tnum">{won(x.now.krw)}</b></p>}
-            {unit > 1 && <p className="info-card__note">{t.seatUnit(unit)}</p>}
-            {open.length > 0 && <p className="info-card__note">{t.seatOpen(open.length, open.reduce((s, p) => s + p.used, 0))}</p>}
-          </div>
+          <p className="info-seats__nums">{t.seatUsed} <b className="info-seats__big tnum">{used}</b> · {t.seatIdle} <b className={`info-seats__big tnum${idle > 0 ? ' is-idle' : ''}`}>{idle}</b></p>
+          <SeatGauge used={used} total={paid} thick label={t.seatGridLabel(used, idle)} />
+          {x.now && <p className="info-seats__cost">{t.seatIdleCost} <b className="tnum">{won(x.now.krw)}</b></p>}
+          {open.length > 0 && <p className="info-card__note">{t.seatOpen(open.length, open.reduce((s, p) => s + p.used, 0))}</p>}
         </div>
       )}
       {paid > 0 && (rows.length === 0 ? (

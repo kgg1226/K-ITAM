@@ -46,7 +46,9 @@ async function softwareWithPlan(page: Page, name: string, plan: string) {
     await page.fill('#sw-name', name)
     await page.click('.inline-form button:has-text("저장")')
   }
-  await row.locator('.software__name a').click()
+  await row.locator('.software__open').click()
+  // 이름은 할당 영역을 여닫는 버튼 — 상세는 영역 머리의 "상세 보기 →"(13-251, 리뷰 R-189)
+  await page.locator('#assign-panel .software__panel-detail').click()
   await page.waitForURL(/\/ko\/software\/[0-9a-f-]{36}$/)
   const detail = page.url()
   // 플랜 추가는 계정 탭(처음 탭)의 단추 줄 — 오른쪽 영역에 칸이 열린다(03-decisions 13-54 · 13-64)
@@ -73,7 +75,7 @@ test('목록에서 직무로 할당하고(14 · 17), 상세에서 직무로 해�
   const panel = page.locator('#assign-panel')
   // 소프트웨어를 고르기 전에는 할당 영역을 그리지 않는다(13-63 원칙 ③, 리뷰 R-47 — 예전에는 빈 안내 상자가 있었다)
   await expect(panel).toHaveCount(0)
-  await row.getByRole('link', { name: '할당' }).click()
+  await row.locator('.software__open').click()
   await page.waitForURL(/assign=/)
   await expect(panel.locator('h2')).toHaveText(`${sw} — 할당`)
   await expect(row).toHaveClass(/is-current/)
@@ -91,7 +93,7 @@ test('목록에서 직무로 할당하고(14 · 17), 상세에서 직무로 해�
   await form.getByRole('button', { name: '계정 할당' }).click()
   await expect(form.locator('.field-done')).toHaveText('2명에게 붙였습니다.')
   // 다시 누르면 닫힌다(04-ui "펼침 · 팝업") — 영역은 남고 안내 한 줄로 돌아간다
-  await row.getByRole('link', { name: '할당' }).click()
+  await row.locator('.software__open').click()
   await page.waitForURL((u) => !u.search.includes('assign='))
   await expect(panel.locator('form.assign')).toHaveCount(0)
 

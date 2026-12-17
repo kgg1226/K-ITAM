@@ -97,14 +97,14 @@ async function checkCards(page: Page, a: Awaited<ReturnType<typeof plan>>, b: Aw
   // 지난달은 예시 회의 도구의 기록이 있어 늘 있다
   await expect(card(page, '이번 달 미사용 비용').locator('.sw-figures__sub')).toHaveText(/^\d{4}\/\d{2} · 지난달 ₩[\d,]+$/)
   // 위 카드에 시트 수 · 시트 격자는 두지 않는다(13-208) — 플랜 이름에 "n시트" 가 든 다른 시험 데이터가 있어 격자 · 보조 줄로 본다
-  await expect(page.locator('.idle-figs .sw-grid')).toHaveCount(0)
+  await expect(page.locator('.idle-figs .seat__bar')).toHaveCount(0)
 
   const ca = planCard(page, a.label)
   await expect(ca).toHaveCount(1)
   await expect(ca).toHaveAttribute('href', `/ko/software/${a.sw}?plan=${a.plan}`)
   await expect(ca.getByRole('img')).toHaveAttribute('aria-label', '시트 4개 가운데 1개 사용')
-  await expect(ca.locator('.sw-grid span.is-used')).toHaveCount(1)
-  await expect(ca.locator('.sw-grid span:not(.is-used)')).toHaveCount(3)
+  // 게이지(13-251 — 칸 격자를 없앰) 1/4 = 25%
+  await expect(ca.locator('.seat__bar > span')).toHaveAttribute('style', /width: ?25%/)
   await expect(ca.locator('.idle-plan__line')).toHaveText('사용 1 · 미사용 3 · 상한 4')
   await expect(ca.locator('.idle-plan__sub')).toContainText('4개월째')
   await expect(ca.locator('.idle-plan__sub .tag--warn')).toHaveText('정리 권고')

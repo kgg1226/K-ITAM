@@ -7,7 +7,7 @@ import {
   bookMissing as hwMissing, bookTotals as hwTotals, depreciationAt as hwMonth, disposalLossIn as hwLoss, hardwareBook as hwBook,
   replacementEstimate as hwRepl, summarizeHardware as hwSummary, type Purchase as HwPurchase,
 } from './rules'
-import { jobShares, seatCells, termProgress, topShares } from './rules'
+import { jobShares, termProgress, topShares } from './rules'
 import { ko } from './locales/ko'
 import { showDate } from '@/core/ui/date'
 import { CONTRACT_TERM_MONTHS, termEndDay } from '@/core/domain/contract-term'
@@ -1528,15 +1528,7 @@ describe('미사용 시트 월간 비용 막대의 기록 전 달(03-decisions 1
   })
 })
 
-describe('소프트웨어 카드 시트 격자 · 금액 앞 여섯(리뷰 R-154)', () => {
-  it('칸 하나 = 1시트, 넘긴 시트는 붉은 칸으로 잇는다', () => {
-    expect(seatCells(18, 20)).toEqual({ unit: 1, used: 18, free: 2, over: 0 })
-    expect(seatCells(12, 10)).toEqual({ unit: 1, used: 10, free: 0, over: 2 })
-  })
-  it('100칸을 넘으면 5 · 10 · 50 · 100 단위로 묶는다', () => {
-    expect(seatCells(150, 300)).toEqual({ unit: 5, used: 30, free: 30, over: 0 })
-    expect(seatCells(0, 1000).unit).toBe(10)
-  })
+describe('금액 앞 여섯(리뷰 R-154)', () => {
   it('금액 순 앞 여섯과 나머지 합 — 0원은 뺀다', () => {
     const rows = [7n, 0n, 3n, 9n, 1n, 2n, 5n, 4n].map((krw, i) => ({ name: `s${i}`, krw }))
     const r = topShares(rows)

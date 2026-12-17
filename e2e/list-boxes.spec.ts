@@ -62,7 +62,7 @@ test('넓은 화면 — 요약 띠 · 필터 줄, 접는 단추 없음, 할당 �
   // 할당 칸은 소프트웨어를 고른 뒤에만(13-63 원칙 ③) — 고르기 전에는 표가 줄 전체를 쓴다
   await expect(page.locator('#assign-panel')).toHaveCount(0)
   const row = page.locator('.software__table tbody tr').filter({ hasText: name })
-  await row.getByRole('link', { name: '할당' }).click()
+  await row.locator('.software__open').click()
   await page.waitForURL(/assign=/)
   await expect(page.locator('#assign-panel')).toBeVisible()
 

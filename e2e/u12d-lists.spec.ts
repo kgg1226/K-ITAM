@@ -58,7 +58,7 @@ test('소프트웨어 목록 — 표의 이용자/시트는 상한 있는 플랜
   const rowGa = rows.filter({ hasText: `${tag} 가` })
   await expect(rowGa.locator('.seat__count')).toContainText('3 / 2')
   // 막대 색만으로 알리지 않는다 — 초과는 글자로
-  await expect(rowGa.locator('.seat__count .tag')).toHaveText('시트 초과')
+  await expect(rowGa.locator('.seat__over')).toHaveText('1시트 초과')
   await expect(rowGa).toContainText('기본 외 1')
   await expect(rows.filter({ hasText: `${tag} 나` }).locator('.seat__count')).toContainText('1 / 5')
 

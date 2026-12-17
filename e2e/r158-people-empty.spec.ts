@@ -97,7 +97,7 @@ test('값이 적을 때 · 예시 데이터 · 많을 때 — 안내 줄, 사람
     const st = card(page, '재직 상태')
     await expect(st.locator('.info-card__note')).toHaveText('9명')
     await expect(st.locator('.info-card__big')).toHaveText('7')
-    await expect(st.locator('.people-fig__dot')).toHaveCount(9)
+    await expect(st.locator('.people-fig__ratio span')).toHaveCount(3)
     await expect(st.getByRole('img')).toHaveAttribute('aria-label', '재직 상태 — 재직 7, 휴직 1, 퇴사 1')
     const job = card(page, '직무')
     await expect(job.locator('.info-card__note')).toHaveText('재직자 7명 기준')
@@ -120,7 +120,6 @@ test('값이 적을 때 · 예시 데이터 · 많을 때 — 안내 줄, 사람
   await eachView(page, 'many', async () => {
     const st = card(page, '재직 상태')
     await expect(st.locator('.info-card__note')).toHaveText('23명')
-    await expect(st.locator('.people-fig__dot')).toHaveCount(0)
     await expect(st.locator('.people-fig__ratio span')).toHaveCount(3)
     await expect(st.getByRole('img')).toHaveAttribute('aria-label', '재직 상태 — 재직 21, 휴직 1, 퇴사 1')
     const job = card(page, '직무')

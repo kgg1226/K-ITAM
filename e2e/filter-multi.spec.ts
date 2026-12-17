@@ -124,8 +124,8 @@ test('소프트웨어 — 시트 초과 OR 빈 시트 많음, AND 면 둘 다인
   await expect(cards).toHaveCount(3)
   // "좌석 한도 도달" 은 버튼도 꼬리표도 없다(13-65, 리뷰 R-48) — 꽉 찬 "다" 는 꼬리표 없이 1 / 1 만 보인다
   await expect(page.getByText('시트 한도 도달')).toHaveCount(0)
-  await expect(cards.filter({ hasText: `E2E 여럿 SW ${tag} 다` }).locator('.seat .tag')).toHaveCount(0)
-  await expect(cards.filter({ hasText: `E2E 여럿 SW ${tag} 나` }).locator('.seat .tag')).toHaveText('시트 초과')
+  await expect(cards.filter({ hasText: `E2E 여럿 SW ${tag} 다` }).locator('.seat__over')).toHaveCount(0)
+  await expect(cards.filter({ hasText: `E2E 여럿 SW ${tag} 나` }).locator('.seat__over')).toHaveText('1시트 초과')
   // 예전 주소의 값(state=full)은 무시하고 연다
   await page.goto(`/ko/software?view=table&state=full&q=${encodeURIComponent(`E2E 여럿 SW ${tag}`)}`)
   await expect(cards).toHaveCount(3)

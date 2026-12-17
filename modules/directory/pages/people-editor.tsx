@@ -103,14 +103,9 @@ export function PeopleEditor({
                   {/* 보유 자산 n대 → 그 사람으로 거른 자산 목록(step-U 연결 이동 표). 0 이면 숫자만 */}
                   {showAssets && (
                     <td className="people__num">
-                      {/* 작은 칸은 보유 대수만큼(다섯 칸까지) — 같은 수를 글자로 옆에 둔다(시안 PeopleInfo) */}
+                      {/* 숫자만 — 상한이 없는 수라 칸 · 게이지를 두지 않는다(03-decisions 13-251 보충) */}
                       {p.assetCount ? (
-                        <Link href={assetListHref(locale, { holderId: p.id })} className="people__held">
-                          <span className="people__held-marks" aria-hidden>
-                            {Array.from({ length: Math.min(p.assetCount, 5) }, (_, i) => <i key={i} />)}
-                          </span>
-                          {p.assetCount}
-                        </Link>
+                        <Link href={assetListHref(locale, { holderId: p.id })} className="people__held">{p.assetCount}</Link>
                       ) : (p.assetCount ?? '')}
                     </td>
                   )}

@@ -31,7 +31,9 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   await expect(card).toHaveCount(1)
 
   // ── 플랜 둘: 상한 있는 것과 없는 것 ──
-  await card.locator('.software__name a').click()
+  await card.locator('.software__open').click()
+  // 이름은 할당 영역을 여닫는 버튼 — 상세는 영역 머리의 "상세 보기 →"(13-251, 리뷰 R-189)
+  await page.locator('#assign-panel .software__panel-detail').click()
   await page.waitForURL(/\/ko\/software\/[0-9a-f-]{36}$/)
   const detail = page.url()
 

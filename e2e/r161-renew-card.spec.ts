@@ -63,7 +63,7 @@ test('갱신 임박 카드 — 큰 숫자 = 필터 건수(지난 갱신 포함),
   // 카드 제목을 누르면 갱신 임박 필터 — 목록이 카드 숫자와 같은 2건
   await card.getByRole('link', { name: '갱신 임박' }).click()
   await expect(page).toHaveURL(/state=renew/)
-  await expect(page.getByRole('list', { name: '소프트웨어 카드' }).locator('.sw-card')).toHaveCount(2)
+  await expect(page.locator('.software__table tbody tr')).toHaveCount(2)
 
   // 지난 갱신만 있으면 — 큰 숫자 1, 보조 줄은 "지난 갱신 1건" 만, 점 · 빈 안내 없음
   await page.goto(`/ko/software?q=${encodeURIComponent(`예시 지난 도구 ${tag}`)}`)
