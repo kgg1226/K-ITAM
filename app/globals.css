@@ -3341,6 +3341,8 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .class-edit__label { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--tx2); }
 .class-edit__parent { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 14px; }
 .class-edit__help { margin: 4px 0 0; font-size: 12px; color: var(--tx3); }
+.class-edit__check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--tx); cursor: pointer; }
+.class-edit__check input { margin: 0; }
 .class-edit__preview { padding: 10px 12px; border-radius: 8px; background: var(--hover); font-size: 13px; color: var(--tx2); }
 .class-edit__preview p { margin: 0; }
 .class-edit__preview code { margin-left: 8px; font-family: var(--mono); font-weight: 700; color: var(--a900); overflow-wrap: anywhere; }
@@ -3618,6 +3620,15 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .work-legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
 .changes__what { font-weight: 600; color: var(--tx); }
 .asset-history__what { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.asset-history__loan { display: inline-flex; flex-wrap: wrap; gap: 0 6px; font-size: 13px; color: var(--tx2); }
+.asset-history__loan > span + span::before { content: "·"; margin-right: 6px; color: var(--tx3); }
+/* 보조저장매체 대여 메타 줄(screens "자산 상세" 2026-12-17, 리뷰 R-193) — 14px · --tx2, 지남 조각만 주황(붉은색 안 씀) */
+.loan-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: -4px 0 12px; font-size: 14px; color: var(--tx2); }
+.loan-meta > span + span::before { content: "·"; margin: 0 6px; color: var(--tx3); }
+.loan-meta__past { color: var(--amber); }
+.loan-meta__btn { margin-left: 12px; }
+.loan-extend__now { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: 14px; color: var(--tx2); }
+.loan-extend__now strong { color: var(--tx); font-weight: 600; }
 
 /* ── 의견 보내기 · 의견함 (리뷰 R-46, screens "의견", 그림 U8) ─────────────── */
 /* 머리 자리(top.actions)의 조각 상자는 칸을 만들지 않는다 — 단추가 종 버튼과 프로필 사이에 바로 선다 */

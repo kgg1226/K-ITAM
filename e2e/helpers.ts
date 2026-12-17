@@ -293,6 +293,24 @@ export async function backdateAssetEvents(assetId: string, days: string[]) {
 }
 
 /**
+ * 시험이 만든 대여 자산 하나의 반납 예정일을 **원하는 날로 옮긴다** — 보조저장매체 대여(리뷰 R-193)의 "30일 안" · "지남" 모습은 날이 흘러야만
+ * 생긴다(화면 · api 는 오늘보다 뒤만 받는다, 03-flows 28). 대여는 화면과 같은 api 로 만들고 그 자산의 그 칸 하나만 바꾼다.
+ * 사용 중이고 대여 중인 그 자산 한 줄이 아니면 멈춘다.
+ */
+export async function moveLoanDue(assetId: string, day: string) {
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: must('DATABASE_URL') }) })
+  try {
+    const { count } = await db.asset.updateMany({
+      where: { id: assetId, opStatus: 'IN_USE', loanDueAt: { not: null } },
+      data: { loanDueAt: new Date(`${day}T00:00:00Z`) },
+    })
+    expect(count, '반납 예정일을 옮길 대여 자산 한 대').toBe(1)
+  } finally {
+    await db.$disconnect()
+  }
+}
+
+/**
  * 오늘(한국 날짜)에서 `months` 개월 · `days` 일 뒤를 ISO(`2026-12-03`)로 — 서버 · 화면 코드와 **따로** 셈한 시험의 기댓값.
  * 달을 더한 날이 그 달에 없으면 그 달의 마지막 날이다(1월 31일 + 1개월 = 2월 28일).
  */

@@ -1,7 +1,7 @@
 // 상태 전이 규칙. 순수 함수이며 DB 를 모른다.
 // 전이표는 docs/design/03-flows.md 의 "운영 상태 전이표" 가 정본이다.
 import { Conflict, TransitionDenied } from '@/core/domain/errors'
-import type { Asset, Cia, OpStatus } from './types'
+import type { Asset, AssetLoan, Cia, OpStatus } from './types'
 
 /** 재고 등급. 사용자가 없는 자산은 이 등급이다 — 등록 직후와 초기화 완료 뒤. */
 export const STOCK_CIA: Cia = { c: 1, i: 1, a: 1 }
@@ -66,6 +66,7 @@ export function assign(
   asset: Asset,
   holderId: string,
   grade: { cia: Cia; jobRoleId: string } | null,
+  loan: AssetLoan | null = null,
 ): Asset {
   assertAction(asset, 'ASSIGN', 'IN_USE')
   if (asset.incidentStatus !== 'NONE') {
@@ -79,13 +80,52 @@ export function assign(
     cia: grade ? grade.cia : asset.cia,
     ciaSource: grade ? 'INHERITED' : asset.ciaSource,
     inheritedFrom: grade ? grade.jobRoleId : null,
+    // 대여(보조저장매체, 03-flows 28) — 그 분류가 아니면 비운다
+    loanApproverId: loan ? loan.approverId : null,
+    loanReason: loan ? loan.reason : null,
+    loanDueAt: loan ? loan.dueAt : null,
   }
 }
 
 export function acceptReturn(asset: Asset): Asset {
   assertAction(asset, 'RETURN', 'WIPE_REQUIRED')
-  // 등급을 낮추지 않는다. 초기화 전까지 기기에 데이터가 남아 있다.
-  return { ...asset, opStatus: 'WIPE_REQUIRED' }
+  // 등급을 낮추지 않는다. 초기화 전까지 기기에 데이터가 남아 있다. 대여는 회수로 끝난다(03-flows 28).
+  return { ...asset, opStatus: 'WIPE_REQUIRED', loanApproverId: null, loanReason: null, loanDueAt: null }
+}
+
+/** 대여 사유 · 연장 사유의 길이(03-flows 28) */
+export const LOAN_REASON_MAX = 200
+
+/**
+ * 새 반납 예정일이 맞는지(03-flows 28). 배정 때는 오늘보다 뒤, 연장 때는 지금 예정일과 오늘보다 모두 뒤여야 한다.
+ * 날짜는 YYYY-MM-DD 라 글자 비교가 날짜 비교다.
+ */
+export function loanDueOk(due: string, today: string, current: string | null = null): boolean {
+  return due > today && (current === null || due > current)
+}
+
+/** 연장할 수 있는지 — 사용 중이고 대여 중인 자산만(03-flows 28) */
+export function canExtendLoan(asset: Pick<Asset, 'opStatus' | 'loanDueAt'>): boolean {
+  return asset.opStatus === 'IN_USE' && asset.loanDueAt !== null
+}
+
+/**
+ * 대여 연장 — 반납 예정일만 바꾼다(승인자 · 사유는 그대로). 상태가 맞지 않으면 TransitionDenied.
+ * 날짜 검사(`loanDueOk`)는 부르는 쪽이 먼저 한다 — 화면 문구가 칸 아래에 붙는다.
+ */
+export function extendLoan(asset: Asset, dueAt: string): Asset {
+  if (!canExtendLoan(asset)) throw new TransitionDenied('asset', 'LOAN_EXTEND', asset.opStatus, ['IN_USE'])
+  return { ...asset, loanDueAt: dueAt }
+}
+
+/** 연장 횟수 — 지금 배정 뒤의 LOAN_EXTEND 수(02-data-model `asset.loan*`). 이벤트는 오래된 것부터 온다. */
+export function loanExtendCount(types: readonly string[]): number {
+  let n = 0
+  for (const t of types) {
+    if (t === 'ASSIGN') n = 0
+    else if (t === 'LOAN_EXTEND') n++
+  }
+  return n
 }
 
 export function completeWipe(asset: Asset): Asset {

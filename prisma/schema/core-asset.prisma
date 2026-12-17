@@ -33,12 +33,20 @@ model Asset {
   purchasedAt    DateTime?       @map("purchased_at") @db.Date
   /// 교체 안 함(02-data-model, 03-decisions 13-187, 리뷰 R-99). 켜면 재무 "교체 예상가" 에서만 뺀다 — 감가상각 · 잔존가는 그대로.
   noReplace      Boolean         @default(false) @map("no_replace")
+  /// 지금 대여(02-data-model, 03-decisions 13-255, 리뷰 R-193). 보조저장매체 표시 분류의 자산을 배정할 때 채우고 회수할 때 비운다.
+  /// 승인자(임직원). 퇴사해도 비우지 않는다
+  loanApproverId String?         @map("loan_approver_id") @db.Uuid
+  /// 대여 사유(200자)
+  loanReason     String?         @map("loan_reason")
+  /// 반납 예정일. 연장은 이 값만 바꾸고 asset_event LOAN_EXTEND 에 남긴다
+  loanDueAt      DateTime?       @map("loan_due_at") @db.Date
   version        Int             @default(0)
   createdAt      DateTime        @default(now()) @map("created_at")
   updatedAt      DateTime        @updatedAt @map("updated_at")
 
   holder          Person?          @relation(fields: [holderId], references: [id])
   manager         Person?          @relation("AssetManager", fields: [managerId], references: [id], onDelete: Restrict)
+  loanApprover    Person?          @relation("AssetLoanApprover", fields: [loanApproverId], references: [id], onDelete: Restrict)
   managerPending  Person?          @relation("AssetManagerPending", fields: [managerPendingId], references: [id], onDelete: Restrict)
   events          AssetEvent[]
   attachments     Attachment[]
@@ -52,6 +60,7 @@ model Asset {
   @@index([holderId])
   @@index([managerId])
   @@index([managerPendingId])
+  @@index([loanDueAt])
   @@index([osProduct, osRelease, osEdition])
   // 분류별 속성 조회용. Prisma 가 GIN 을 직접 지원하므로 스키마에 둔다.
   @@index([attrs(ops: JsonbOps)], type: Gin, map: "asset_attrs_gin")

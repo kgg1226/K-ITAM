@@ -32,6 +32,9 @@ export const ko = {
   lifeYears: '내용연수(년)',
   lifeInherit: (years: number) => `비우면 상위 분류를 따름 · ${years}년`,
   lifeNone: '비우면 없음',
+  /** 보조저장매체 표시(screens "분류 관리", 13-255). 위에서 켜면 하위는 켜진 채 바꿀 수 없다 */
+  removableMedia: '보조저장매체',
+  removableInherited: '상위 분류를 따름',
   lifeRange: '내용연수는 1 ~ 20 사이의 정수로 적으십시오.',
   nextNo: '다음 번호 미리보기',
   nextNoNote: '등록할 때 정해집니다 — 그사이 다른 자산이 등록되면 뒤로 밀립니다.',

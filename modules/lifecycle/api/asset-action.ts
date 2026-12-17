@@ -3,12 +3,22 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
 import { runAction } from '../service'
 import { DISPOSE_REASON_MAX } from '../rules'
+import { LOAN_REASON_MAX } from '@/core/domain/asset/rules'
 
 const Id = z.string().uuid()
 
 // 동작마다 필요한 값이 다르므로 갈라 받는다.
 const ActionInput = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('ASSIGN'), holderId: z.string().uuid() }),
+  // 보조저장매체 대여(03-flows 28, 리뷰 R-193) — 그 분류의 자산일 때만 service 가 읽고 확인한다(필수 · 날짜 · 승인자)
+  z.object({
+    action: z.literal('ASSIGN'), holderId: z.string().uuid(),
+    loan: z.object({
+      approverId: z.string().uuid().nullable().optional(),
+      // 본문 크기만 막는다 — 길이 판정과 한국어 까닭은 service 의 loanProblem 이 낸다
+      reason: z.string().max(LOAN_REASON_MAX * 5).nullable().optional(),
+      dueAt: z.string().max(10).nullable().optional(),
+    }).optional(),
+  }),
   z.object({ action: z.literal('RETURN') }),
   z.object({ action: z.literal('WIPE_DONE') }),
   z.object({ action: z.literal('REPAIR_IN') }),

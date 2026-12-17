@@ -39,6 +39,9 @@ function toDomain(r: Row): Asset {
     purchasePrice: r.purchasePrice === null ? null : r.purchasePrice.toString(),
     purchasedAt: day(r.purchasedAt),
     noReplace: r.noReplace,
+    loanApproverId: r.loanApproverId,
+    loanReason: r.loanReason,
+    loanDueAt: day(r.loanDueAt),
   }
 }
 
@@ -67,7 +70,7 @@ class PrismaAssetRepo implements AssetRepo {
     return this.tx.asset.count({ where })
   }
 
-  async create(a: Omit<Asset, 'id' | 'version' | 'purchasePrice' | 'purchasedAt' | 'noReplace'>) {
+  async create(a: Omit<Asset, 'id' | 'version' | 'purchasePrice' | 'purchasedAt' | 'noReplace' | 'loanApproverId' | 'loanReason' | 'loanDueAt'>) {
     const r = await this.tx.asset.create({
       data: {
         assetNo: a.assetNo, serial: a.serial, name: a.name,
@@ -106,6 +109,8 @@ class PrismaAssetRepo implements AssetRepo {
         purchasePrice: a.purchasePrice === null ? null : BigInt(a.purchasePrice),
         purchasedAt: a.purchasedAt ? dayToDate(a.purchasedAt) : null,
         noReplace: a.noReplace,
+        loanApproverId: a.loanApproverId, loanReason: a.loanReason,
+        loanDueAt: a.loanDueAt ? dayToDate(a.loanDueAt) : null,
       },
     })
     if (n.count === 0) {

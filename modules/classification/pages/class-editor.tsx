@@ -168,6 +168,7 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete }: {
   const [name, setName] = useState(n.name)
   const [code, setCode] = useState(n.code)
   const [life, setLife] = useState(n.usefulLifeYears === null ? '' : String(n.usefulLifeYears))
+  const [media, setMedia] = useState(n.removableMedia)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -186,7 +187,7 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete }: {
   function save(e: React.FormEvent) {
     e.preventDefault()
     const usefulLifeYears = life.trim() === '' ? null : Number(life)
-    void run(() => call(`/api/classification/classes/${n.id}`, 'PATCH', { version: n.version, name, code, usefulLifeYears }), ko.saved)
+    void run(() => call(`/api/classification/classes/${n.id}`, 'PATCH', { version: n.version, name, code, usefulLifeYears, removableMedia: media }), ko.saved)
   }
 
   /** 형제와 order 를 맞바꾼다. version 을 각각 넘기므로 남이 먼저 고쳤으면 막힌다. */
@@ -212,6 +213,8 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete }: {
   const parentPath = row.path.slice(0, -1)
   // 비웠을 때 물려받을 값 — 가까운 상위부터(02-data-model, 하위가 이긴다)
   const inherited = row.ancestors.map((a) => a.usefulLifeYears).reduce<number | null>((got, v) => v ?? got, null)
+  // 보조저장매체 표시는 위에서 켜면 하위가 물려받는다(13-255) — 그때 이 칸은 켜진 채 잠긴다
+  const mediaInherited = row.ancestors.some((a) => a.removableMedia)
 
   return (
     <>
@@ -247,6 +250,14 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete }: {
             <p id="class-edit-life-help" className="class-edit__help">
               {inherited === null ? ko.lifeNone : ko.lifeInherit(inherited)}
             </p>
+          </div>
+          <div className="class-edit__wide">
+            <label className="class-edit__check">
+              <input type="checkbox" checked={media || mediaInherited} disabled={!canManage || mediaInherited}
+                aria-describedby={mediaInherited ? 'class-edit-media-help' : undefined} onChange={(e) => setMedia(e.target.checked)} />
+              {ko.removableMedia}
+            </label>
+            {mediaInherited && <p id="class-edit-media-help" className="class-edit__help">{ko.removableInherited}</p>}
           </div>
           <div className="class-edit__wide">
             <p className="class-edit__label">{ko.parentLabel}</p>

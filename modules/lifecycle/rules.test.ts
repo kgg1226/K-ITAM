@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ACTION_FROM } from '@/core/domain/asset/rules'
-import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeSpanText, lifeElapsedPct, type LifeChange, type LifeState } from './rules'
+import { ko } from './locales/ko'
+import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeSpanText, lifeElapsedPct, loanDueState, loanProblem, type LifeChange, type LifeState } from './rules'
 import { kstToday } from '@/core/domain/day'
 
 // 한국 시각으로 11월 5일 오후 6시. UTC 로 세면 아직 11월 5일 오전이다.
@@ -426,5 +427,35 @@ describe('lifeSpanText · lifeElapsedPct — 범례 글 · 경과 %', () => {
     expect(lifeElapsedPct('2024-03-04', 4, now)).toBe(70)
     expect(lifeElapsedPct(null, 4, now)).toBeNull()
     expect(lifeElapsedPct('2024-03-04', null, now)).toBeNull()
+  })
+})
+
+// 보조저장매체 대여 칸(03-flows 28, 리뷰 R-193) — 화면과 service 가 같은 판정
+describe('대여 칸 확인 · 메타 줄', () => {
+  const ok = { approverId: 'p9', reason: '외부 교육', dueAt: '2026-12-31' }
+  it('배정 — 승인자 · 사유 · 반납 예정일(오늘 뒤) 셋 다 필수', () => {
+    expect(loanProblem(ok, '2026-12-17')).toBeNull()
+    expect(loanProblem({ ...ok, approverId: '' }, '2026-12-17')?.field).toBe('approverId')
+    expect(loanProblem({ ...ok, reason: '  ' }, '2026-12-17')?.field).toBe('reason')
+    expect(loanProblem({ ...ok, reason: 'x'.repeat(201) }, '2026-12-17')?.message).toBe(ko.loanReasonTooLong(200))
+    expect(loanProblem({ ...ok, dueAt: '' }, '2026-12-17')?.message).toBe(ko.loanDueMissing)
+    expect(loanProblem({ ...ok, dueAt: '2026-02-30' }, '2026-12-17')?.message).toBe(ko.loanDueMissing)
+    expect(loanProblem({ ...ok, dueAt: '2026-12-17' }, '2026-12-17')?.message).toBe(ko.loanDueAfterToday)
+  })
+  it('연장 — 승인자 없이, 새 날짜가 지금 예정일 · 오늘보다 뒤가 아니면 "지금 예정일보다 뒤여야 합니다"', () => {
+    expect(loanProblem({ reason: '연장', dueAt: '2027-01-31' }, '2026-12-17', '2026-12-31')).toBeNull()
+    expect(loanProblem({ reason: '연장', dueAt: '2026-12-31' }, '2026-12-17', '2026-12-31')?.message).toBe('지금 예정일보다 뒤여야 합니다')
+    expect(loanProblem({ reason: '', dueAt: '2027-01-31' }, '2026-12-17', '2026-12-31')?.field).toBe('reason')
+  })
+  it('메타 줄 — 30일 안이면 남음, 지났으면 지남(주황), 그 밖은 날짜만', () => {
+    expect(loanDueState('2027-03-31', '2026-12-17')).toEqual({ days: 104, tone: '' })
+    expect(loanDueState('2027-01-16', '2026-12-17')).toEqual({ days: 30, tone: 'soon' })
+    expect(loanDueState('2026-12-17', '2026-12-17')).toEqual({ days: 0, tone: 'soon' })
+    expect(loanDueState('2026-12-10', '2026-12-17')).toEqual({ days: -7, tone: 'past' })
+  })
+  it('관리대장 거르기 — ?media=1 을 받고 그대로 돌려준다', () => {
+    const f = assetFilterOf({ media: '1' }, { classes: [], people: [], orgs: [], canRegister: false })
+    expect(f.filter.media).toBe(true)
+    expect(assetQueryOf(f)).toEqual({ media: ['1'] })
   })
 })

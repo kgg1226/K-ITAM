@@ -41,7 +41,17 @@ export type Asset = {
   purchasedAt: string | null
   /** 교체 안 함 — 재무 "교체 예상가" 에서만 뺀다(02-data-model `asset.noReplace`, 03-decisions 13-187, 리뷰 R-99) */
   noReplace: boolean
+  /**
+   * 지금 대여(02-data-model `asset.loan*`, 03-decisions 13-255, 리뷰 R-193) — 보조저장매체 표시 분류의 자산을 배정할 때
+   * 채우고 회수할 때 비운다. 승인자는 임직원 id, 반납 예정일은 YYYY-MM-DD.
+   */
+  loanApproverId: string | null
+  loanReason: string | null
+  loanDueAt: string | null
 }
+
+/** 대여 배정 때 받는 세 칸(03-flows 28) */
+export type AssetLoan = { approverId: string; reason: string; dueAt: string }
 
 export type AssetEventInput = {
   assetId: string

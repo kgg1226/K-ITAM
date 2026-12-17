@@ -9,10 +9,11 @@ import {
 import { Conflict, DuplicateAsset, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import {
   acceptReturn as ruleAcceptReturn, assign as ruleAssign, completeWipe as ruleCompleteWipe,
-  dispose as ruleDispose, repairIn as ruleRepairIn, repairOut as ruleRepairOut,
+  dispose as ruleDispose, extendLoan as ruleExtendLoan, loanExtendCount, repairIn as ruleRepairIn, repairOut as ruleRepairOut,
   STOCK_CIA,
 } from '@/core/domain/asset/rules'
-import { dayIndex, dayOf, dayToDate, kstDayOf, kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
+import type { AssetLoan } from '@/core/domain/asset/types'
+import { dayIndex, dayOf, dayOfJson, dayToDate, kstDayOf, kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
 import { runCreateHooks, type SearchHit } from '@/core/slots'
@@ -25,7 +26,7 @@ import {
   reportManagerAutoCancel, reportManagerReject,
 } from '@/core/app/access/manager'
 import {
-  assertLeafClass, getClassCode, getClassPath, listAttrEmptyAssetIds, listClassLives, listLeafClasses, listLeafClassPaths, listLeafIdsUnder, listResolvedAttrDefs,
+  assertLeafClass, getClassCode, getClassPath, listAttrEmptyAssetIds, listClassLives, listRemovableClassIds, listLeafClasses, listLeafClassPaths, listLeafIdsUnder, listResolvedAttrDefs,
   validateAttrs,
 } from '@/modules/classification/reads'
 import {
@@ -35,7 +36,7 @@ import type {
   AssetDetailDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
 } from './dto'
 import {
-  actionsFor, assetFilterOf, assetQueryOf, assetSentenceRows, classBars, daysUntil, warrantyTimeline, type WarrantyTimeline, disposeMismatch, leaveAssetsOf, topGroups, yearWindow, type AssetQuery,
+  actionsFor, assetFilterOf, assetQueryOf, assetSentenceRows, classBars, daysUntil, warrantyTimeline, type WarrantyTimeline, disposeMismatch, leaveAssetsOf, loanProblem, topGroups, yearWindow, type AssetQuery,
   type AssetQueryChoices, type AssetQueryFilter, type LifeChange, type LifeState,
 } from './rules'
 import { pageRange, sizeParam } from '@/core/domain/page-range'
@@ -129,6 +130,10 @@ export type AssetFilter = {
    * 다른 거르기와 달리 **무시하지 않는다** — 정의가 없거나 상세 정보(`asset.attrs`)를 볼 수 없으면 0건이다(`attrEmptyOf`).
    */
   attrEmpty?: string
+  /** 보조저장매체 표시 분류(물려받은 것까지)의 자산만 — 관리대장(03-flows 28, 13-255 · 리뷰 R-193). 정기 점검 줄 끝 링크에서 온다 */
+  media?: boolean
+  /** `media` 를 푼 분류 id — service 가 채운다(`visibleFilter`) */
+  mediaClassIds?: string[]
 }
 
 /** 자산 목록의 필터 버튼 값(03-decisions 13-2) — 운영 상태 다섯과 분실 */
@@ -167,8 +172,11 @@ function dateFilter(w: EolWindow | undefined): Prisma.DateTimeNullableFilter | u
 async function visibleFilter(ctx: Ctx, f: AssetFilter): Promise<{ f: AssetFilter; serial: boolean; ids?: string[] }> {
   const holder = canSeeField(ctx, fields.holder)
   const empty = f.attrEmpty !== undefined ? await attrEmptyOf(ctx, f.attrEmpty) : null
+  const media = f.media ? { mediaClassIds: await listRemovableClassIds(ctx) } : {}
   return {
-    f: holder ? await orgSubtrees(ctx, f) : { ...f, holderId: undefined, orgId: undefined, holderIds: undefined, orgIds: undefined },
+    f: holder
+      ? { ...(await orgSubtrees(ctx, f)), ...media }
+      : { ...f, ...media, holderId: undefined, orgId: undefined, holderIds: undefined, orgIds: undefined },
     serial: canSeeField(ctx, fields.serial),
     ...(empty ? { ids: 'ids' in empty ? empty.ids : [] } : {}),
   }
@@ -234,6 +242,7 @@ function multiWhere(f: AssetFilter): Prisma.AssetWhereInput[] {
   if (f.classIds?.length) out.push({ classId: { in: f.classIds } })
   if (f.holderIds?.length) out.push({ holderId: { in: f.holderIds } })
   if (f.orgIds?.length) out.push({ holder: { orgId: { in: f.orgIds } } })
+  if (f.mediaClassIds) out.push({ classId: { in: f.mediaClassIds } })
   return out
 }
 
@@ -589,6 +598,18 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
   const ciaFrom = r.ciaSource === 'INHERITED' && r.inheritedFrom
     ? { jobName: await getInheritedJobName(ctx, r.inheritedFrom, r.holderId) }
     : null
+  // 보조저장매체 대여(03-flows 28) — 연장 횟수는 지금 배정 뒤의 LOAN_EXTEND 수(02-data-model `asset.loan*`)
+  const removable = r.classId ? (await listRemovableClassIds(ctx)).includes(r.classId) : false
+  const loanDue = r.opStatus === 'IN_USE' ? dayOf(r.loanDueAt) : null
+  const loan = loanDue
+    ? {
+        dueAt: loanDue,
+        extendCount: loanExtendCount((await prisma.assetEvent.findMany({
+          where: { assetId: r.id, type: { in: ['ASSIGN', 'LOAN_EXTEND'] } }, select: { type: true },
+          orderBy: [{ occurredAt: 'asc' }, { seq: 'asc' }],
+        })).map((e) => e.type)),
+      }
+    : null
 
   return {
     id: r.id, version: r.version, assetNo: r.assetNo,
@@ -628,9 +649,18 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
         ...(pid ? { actorPersonId: pid } : {}),
         ...(pid && subs.has(pid) ? { actorSub: subs.get(pid)! } : {}),
         ...eventMark(e.after),
+        ...(e.type === 'LOAN_EXTEND' ? { loanExtend: loanExtendOf(e.before, e.after, e.note) } : {}),
       }
     }),
+    loan,
+    removable,
   }
+}
+
+/** 대여 연장 이력 한 줄의 재료 — before/after 의 반납 예정일과 사유(03-flows 28) */
+function loanExtendOf(before: unknown, after: unknown, note: string | null): { from: string | null; to: string | null; reason: string | null } {
+  const due = (v: unknown) => (typeof v === 'object' && v !== null ? dayOfJson((v as { loanDueAt?: unknown }).loanDueAt) : null)
+  return { from: due(before), to: due(after), reason: note }
 }
 
 /**
@@ -959,7 +989,10 @@ export async function runAction(
     confirmAssetNo?: string
     confirmSerial?: string | null
     reason?: string
+    /** 보조저장매체 대여(03-flows 28, 리뷰 R-193) — 그 분류의 자산을 배정할 때만 읽는다. 다른 자산이면 무시한다 */
+    loan?: { approverId?: string | null; reason?: string | null; dueAt?: string | null }
   },
+  now: Date = new Date(),
 ): Promise<void> {
   let target: AssetBrief | null = null
   if (input.action === 'DISPOSE') {
@@ -980,6 +1013,8 @@ export async function runAction(
     }
     grade = target.grade
   }
+  // 보조저장매체 표시 분류(물려받은 것까지) — 그 분류의 자산이면 배정이 대여다(03-flows 28)
+  const removable = input.action === 'ASSIGN' ? new Set(await listRemovableClassIds(ctx)) : new Set<string>()
 
   await unitOfWork.run(async ({ asset, event, notice }) => {
     const before = await asset.findById(input.id)
@@ -988,10 +1023,12 @@ export async function runAction(
     let after
     let note: string | null = null
     switch (input.action) {
-      case 'ASSIGN':
+      case 'ASSIGN': {
         if (!input.holderId) throw new Invalid('사용자를 골라야 합니다.')
-        after = ruleAssign(before, input.holderId, grade)
+        const loan = before.classId && removable.has(before.classId) ? await loanOf(ctx, input.loan ?? {}, kstToday(now)) : null
+        after = ruleAssign(before, input.holderId, grade, loan)
         break
+      }
       case 'RETURN':
         after = ruleAcceptReturn(before)
         break
@@ -1029,6 +1066,47 @@ export async function runAction(
   })
   if (byManager && target) {
     await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, ACTION_REPORT[input.action], PATH_DETAIL)
+  }
+}
+
+/**
+ * 대여 세 칸을 확인해 도메인 값으로(03-flows 28) — 화면과 같은 판정(`loanProblem`). 승인자는 퇴사자가 아닌 임직원이어야 한다
+ * (배정 받는 사람과 같은 확인 — 화면 목록이 걸러도 api 를 바로 부르면 통과한다).
+ */
+async function loanOf(
+  ctx: Ctx, l: { approverId?: string | null; reason?: string | null; dueAt?: string | null }, today: string,
+): Promise<AssetLoan> {
+  const bad = loanProblem(l, today)
+  if (bad) throw new Invalid(bad.message)
+  const approver = await getAssignTarget(ctx, l.approverId!)
+  if (approver.status === 'LEFT') throw new Invalid(ko.loanApproverLeft)
+  return { approverId: l.approverId!, reason: l.reason!.trim(), dueAt: l.dueAt! }
+}
+
+/**
+ * 대여 연장(03-flows 28, 03-decisions 13-255, 리뷰 R-193) — 사용 중인 대여 자산만. 새 반납 예정일은 지금 예정일 · 오늘보다 뒤, 연장 사유 필수.
+ * 승인자 · 대여 사유는 그대로 두고 `loanDueAt` 만 바꾼다. 같은 트랜잭션에 `asset_event` `LOAN_EXTEND`(before/after = 반납 예정일,
+ * note = 연장 사유). 권한은 배정과 같다(`asset` 수정 또는 그 자산의 관리 책임자).
+ */
+export async function extendAssetLoan(ctx: Ctx, input: { id: string; dueAt: string; reason: string }, now: Date = new Date()): Promise<void> {
+  const target = await requireWriteOf(ctx, input.id)
+  const byManager = asManager(ctx, target)
+  await unitOfWork.run(async ({ asset, event }) => {
+    const before = await asset.findById(input.id)
+    if (!before) throw new NotFound(input.id)
+    // 상태가 먼저다 — 대여 중이 아닌 자산이면 날짜보다 그 까닭이 쓸모 있다
+    const after = ruleExtendLoan(before, input.dueAt)
+    const bad = loanProblem({ reason: input.reason, dueAt: input.dueAt }, kstToday(now), before.loanDueAt)
+    if (bad) throw new Invalid(bad.message)
+    await asset.save(after)
+    await event.append({
+      assetId: after.id, type: 'LOAN_EXTEND',
+      before: { loanDueAt: before.loanDueAt }, after: { loanDueAt: after.loanDueAt, ...markOf(byManager, PATH_DETAIL) },
+      actorId: ctx.userId, source: 'ui', note: input.reason.trim(),
+    })
+  })
+  if (byManager) {
+    await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, ko.loanExtendReport, PATH_DETAIL)
   }
 }
 

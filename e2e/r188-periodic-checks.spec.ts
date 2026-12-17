@@ -4,7 +4,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-188 — 정기 점검 탭(screens "정기 점검", 03-flows 26 · 03-decisions 13-249, 기준 그림 periodic-checks-1216).
- * ① 최고 관리자 — 대시보드 "정기 점검 n건"(무채색, 기한 지남이면 숫자만 주황) → 탭 세 구획 · 여덟 줄(구성도 현행화 R-191) → 분기 업무 완료 기록(창 · 메모 안내) →
+ * ① 최고 관리자 — 대시보드 "정기 점검 n건"(무채색, 기한 지남이면 숫자만 주황) → 탭 네 구획 · 아홉 줄(구성도 현행화 R-191 · 보조저장매체 실태 점검 R-193) → 분기 업무 완료 기록(창 · 메모 안내) →
  *    다음 분기로 넘어감 → 다시 기록하면 "완료 · 날짜 · 점검자", 오늘 할 일 n 이 준다. 업무 · 기간 기록은 한 번뿐이라 **빈 시험 DB 에서만 돈다**(`E2E_EMPTY_DB=1`).
  * ② 로그인 이력 조회만 있는 사용자 — 로그 점검 줄만 보이고, 남의 업무 기록은 api 404. 권한이 없으면 탭이 404(공용 시험 DB 에서도 돈다).
  * 출처 IP 는 문서용 예약 대역 203.0.113.60 ~ 68(다른 시험과 겹치지 않음). 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만.
@@ -27,7 +27,7 @@ async function view(page: Page, url: string, theme: 'light' | 'dark', width: num
 const todayCard = (page: Page) => page.getByRole('link', { name: /^정기 점검 \d+$/ })
 const row = (page: Page, task: string) => page.locator(`tr.checks__row[data-task="${task}"]`)
 
-test('최고 관리자 — 세 구획 여덟 줄, 분기 업무 완료 기록, 오늘 할 일이 준다 (R-188)', async ({ page }) => {
+test('최고 관리자 — 네 구획 아홉 줄, 분기 업무 완료 기록, 오늘 할 일이 준다 (R-188)', async ({ page }) => {
   test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 시험 DB 에서만 — E2E_EMPTY_DB=1')
   test.setTimeout(180_000)
   const errors = watchErrors(page)
@@ -35,20 +35,21 @@ test('최고 관리자 — 세 구획 여덟 줄, 분기 업무 완료 기록, �
   // 대시보드 — "정기 점검 n건", 무채색 카드(기한 지남이 있으면 숫자만 주황)
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/ko')
-  await expect(todayCard(page)).toHaveAccessibleName('정기 점검 8')
+  await expect(todayCard(page)).toHaveAccessibleName('정기 점검 9')
   await expect(todayCard(page)).not.toHaveClass(/today-card--/)
   await expect(todayCard(page).locator('.today-card__num')).toHaveClass(/is-warn/)
   await expect(todayCard(page)).toContainText(/기한 지남 \d+/)
   await expect(page.getByRole('link', { name: /^로그 점검 \d+$/ })).toHaveCount(0)
   const before = await page.locator('.today-card__sub', { hasText: /기한 지남/ }).textContent()
 
-  // 탭 — 기록 묶음의 넷째 탭, 구획 셋 · 여덟 줄, 머리 설명 없음(13-247)
+  // 탭 — 기록 묶음의 넷째 탭, 구획 넷 · 아홉 줄, 머리 설명 없음(13-247)
   await page.goto('/ko/settings/checks')
   await expect(page.getByRole('heading', { level: 1, name: '정기 점검' })).toBeVisible()
   await expect(page.locator('.tabs').getByRole('link')).toHaveText(['변경 이력', '로그인 이력', '내보내기', '정기 점검'])
-  await expect(page.locator('.checks__group th')).toHaveText(['매월', '분기', '연 1회'])
+  await expect(page.locator('.checks__group th')).toHaveText(['매월', '분기', '반기', '연 1회'])
   await expect(page.locator('.checks__task')).toHaveText([
-    '로그 점검', '월간 내보내기 확인', '복구 리허설', '클라우드 보안 설정 점검', '자산 실사', '권한 검토', '비밀 값 교체', '구성도 현행화',
+    '로그 점검', '월간 내보내기 확인', '복구 리허설', '클라우드 보안 설정 점검', '보조저장매체 실태 점검',
+    '자산 실사', '권한 검토', '비밀 값 교체', '구성도 현행화',
   ])
   await expect(page.locator('.page-head__text p')).toHaveCount(0)
   // 앱 안 업무는 줄 끝 링크
@@ -105,9 +106,9 @@ test('최고 관리자 — 세 구획 여덟 줄, 분기 업무 완료 기록, �
     await shot(page, `r188-checks-${theme}-${width}`)
   }
 
-  // 대시보드 — 두 줄(클라우드 · 로그 점검)이 끝나 n 이 6(여덟에서 둘)
+  // 대시보드 — 두 줄(클라우드 · 로그 점검)이 끝나 n 이 7(아홉에서 둘, 보조저장매체 실태 점검 R-193 포함)
   await view(page, '/ko', 'light', 1280)
-  await expect(todayCard(page)).toHaveAccessibleName('정기 점검 6')
+  await expect(todayCard(page)).toHaveAccessibleName('정기 점검 7')
   expect(await page.locator('.today-card__sub', { hasText: /기한 지남/ }).textContent()).not.toBe(before)
   await shot(page, 'r188-dashboard-light-1280')
 
