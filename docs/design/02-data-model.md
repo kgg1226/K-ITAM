@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **53개**(2026-12-16 13-241 의 `log_review` 를 리뷰 R-177 에서 만들었다). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **54개**(2026-12-17 13-249 의 `periodic_check` 를 리뷰 R-188 에서 만든다. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 형운님, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
 
@@ -797,6 +797,20 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 `core` 의 표다 — `login_log` 와 같은 자리(로그인 이력 화면 · 권한). 고치거나 지우지 않는다. 저장은 `change_log` `LOG_REVIEW` 와 같은 트랜잭션(03-flows 25).
 
+### periodic_check — 정기 점검 기록 · ISMS-P 2.9.3 · 2.10.2 · 2.5.5 · 2.1.3 (2026-12-17, 03-decisions 13-249 · 리뷰 R-188)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| task | `MONTHLY_EXPORT` · `RESTORE_REHEARSAL` · `CLOUD_REVIEW` · `ASSET_AUDIT` · `PERMISSION_REVIEW` · `SECRET_ROTATION`(로그 점검은 `log_review`) |
+| period | `YYYY-MM` · `YYYY-Qn` · `YYYY`(업무 주기에 맞는 꼴). **(task, period) 유일** |
+| result | `OK` · `ISSUE` |
+| memo? | 500자까지. `ISSUE` 이면 비울 수 없다 |
+| checkedBy | 저장한 로그인 계정(`user.id`). 외래 키 없음 — `log_review.reviewedBy` 와 같은 까닭 |
+| checkedAt | 저장 시각 |
+
+`core` 의 표다 — `log_review` 옆. 고치거나 지우지 않는다. 저장은 `change_log` `PERIODIC_CHECK` 와 같은 트랜잭션(03-flows 26).
+
 ---
 
 ## 보관 기간 정리
@@ -835,7 +849,8 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 리뷰 R-38 플랜 단가 기준 비용 | plan_seat_month (1) | 50 |
 | 13-189 물가 상승률 | cpi_rate (1) | 51 |
 | 13-241 로그 점검 (리뷰 R-177) | log_review (1) | 52 |
+| 13-249 정기 점검 (리뷰 R-188) | periodic_check (1) | 53 |
 
-Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 53개는 이 표의 누적 52개에 `user` 를 더한 것이다(2026-12-14 `cpi_rate` 누락을 바로잡음 — `docs/review/model-survey.md`). `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
+Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 54개는 이 표의 누적 53개에 `user` 를 더한 것이다(2026-12-14 `cpi_rate` 누락을 바로잡음 — `docs/review/model-survey.md`). `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
 
 단계 1 에 `ip_allowlist` 와 `ip_setting` 이 들어가는 이유는 `proxy.ts` 가 그것을 읽기 때문이다. 화면은 단계 6 에서 만든다.
