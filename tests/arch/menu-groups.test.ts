@@ -37,14 +37,14 @@ describe('사이드바 여덟 줄 · 묶음 메뉴의 탭(리뷰 R-50)', () => {
     const want: Record<string, string[]> = {
       '/people': ['임직원', '조직도', '직무 및 보안 등급'],
       '/settings/classification': ['분류', '속성 정의'],
-      '/settings/changes': ['변경 이력', '로그인 이력', '내보내기'],
+      '/settings/changes': ['변경 이력', '로그인 이력', '내보내기', '정기 점검'],
     }
     for (const [head, names] of Object.entries(want)) {
       const tabs = tabsOf(ctx, head)
       expect(labels(tabs), head).toEqual(names)
       for (const t of tabs) expect(labels(tabsOf(ctx, t.href)), `${t.href} 에서 부른 탭`).toEqual(names)
     }
-    expect(hrefs(tabsOf(ctx, '/exports'))).toEqual(['/settings/changes', '/settings/login-log', '/exports'])
+    expect(hrefs(tabsOf(ctx, '/exports'))).toEqual(['/settings/changes', '/settings/login-log', '/exports', '/settings/checks'])
     expect(hrefs(tabsOf(ctx, '/settings/org'))).toEqual(['/people', '/settings/org', '/settings/job-roles'])
   })
 
@@ -56,7 +56,8 @@ describe('사이드바 여덟 줄 · 묶음 메뉴의 탭(리뷰 R-50)', () => {
     // 하나만 남으면 그 화면만 — 탭 줄은 `Tabs` 가 둘 미만이면 그리지 않는다
     const one = asCtx('u', { export: 1 })
     expect(recordOf(one)?.href).toBe('/exports')
-    expect(hrefs(tabsOf(one, '/exports'))).toEqual(['/exports'])
+    // export 조회만 있으면 내보내기와 정기 점검(월간 내보내기 확인 줄, 13-249 ⑦)
+    expect(hrefs(tabsOf(one, '/exports'))).toEqual(['/exports', '/settings/checks'])
     // 기록을 하나도 못 보면 사이드바 줄이 없다
     expect(recordOf(asUser('u'))).toBeUndefined()
     expect(tabsOf(asUser('u'), '/exports')).toEqual([])
@@ -136,7 +137,7 @@ describe('탭 줄은 core 가 만든다 — 화면은 tabsOf 의 목록만 그�
 
   it('묶음 메뉴의 화면은 모두 자기 주소로 탭 줄을 부른다', () => {
     const members = allNavs().filter((n) => !n.group && navGroupOf(n.order))
-    expect(members.length).toBe(8)
+    expect(members.length).toBe(9)
     const bad: string[] = []
     for (const n of members) {
       const file = pageFileOf(n.href)

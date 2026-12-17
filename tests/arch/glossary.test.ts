@@ -89,6 +89,8 @@ const SCREEN: Record<string, Record<string, string>> = {
   PersonStatus: common.personStatus,
   LoginResult: ipGuard.logResult,
   LogReviewResult: ipGuard.logReviewResult,
+  // 정기 점검 탭의 업무 이름(리뷰 R-188) — 로그 점검은 log_review 라 이 축에 없다
+  PeriodicCheckTask: Object.fromEntries(Object.entries(common.checks.task).filter(([k]) => k !== 'LOG_REVIEW')),
   ImportStatus: integrity.importStatus,
   ConflictMatch: integrity.importMatch,
   AuditItemStatus: inventoryAudit.auditStatus,

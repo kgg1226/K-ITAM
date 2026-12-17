@@ -1,0 +1,98 @@
+'use client'
+
+import { useId, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { showDate } from '@/core/ui/date'
+import { CHECK_MEMO_MAX, checkMemoError, type CheckResult } from '@/core/domain/periodic-check'
+import { common } from '@/core/locales/ko'
+
+const RESULTS: CheckResult[] = ['OK', 'ISSUE']
+
+/**
+ * 점검 기록 버튼과 작은 창 — 로그인 이력 점검 한 줄(03-flows 25, ip-guard)과 정기 점검 탭(03-flows 26, core)이 같은 창을 쓴다
+ * (03-decisions 13-249 ④ "로그 점검과 같은 형태"). 결과 두 값 + 메모(이상 있음이면 필수), 점검일 · 점검자는 자동이라 글로만 보인다.
+ * 네이티브 `<dialog>` 를 `showModal()` 로 연다 — 바탕 막기 · 초점 가두기 · Esc · 닫은 뒤 초점 돌려주기는 브라우저가 한다
+ * (Modern Web Guidance `dialog`). 빈 메모 알림은 이 화면의 문구로 한다(`noValidate` — R-181).
+ */
+export function CheckRecord({ label, buttonClass, title, today, me, url, body }: {
+  /** 창을 여는 버튼의 글 */
+  label: string
+  buttonClass: string
+  /** 창 제목 */
+  title: string
+  /** 한국 날짜 `YYYY-MM-DD` — 점검일(자동) */
+  today: string
+  me: string
+  /** 저장할 곳과 결과 · 메모 밖에 함께 보낼 값 */
+  url: string
+  body?: Record<string, string>
+}) {
+  const router = useRouter()
+  const ref = useRef<HTMLDialogElement>(null)
+  const id = useId()
+  const [result, setResult] = useState<CheckResult>('OK')
+  const [memo, setMemo] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  function open() {
+    setResult('OK'); setMemo(''); setError('')
+    ref.current?.showModal()
+  }
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault()
+    const bad = checkMemoError(result, memo)
+    if (bad) { setError(bad === 'required' ? common.reviewMemoRequired : common.reviewMemoTooLong); return }
+    setBusy(true); setError('')
+    const res = await fetch(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, result, memo }),
+    })
+    setBusy(false)
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({ message: common.failed }))
+      setError((j.message as string | undefined) ?? common.failed)
+      return
+    }
+    ref.current?.close()
+    router.refresh()
+  }
+
+  return (
+    <>
+      <button type="button" className={buttonClass} aria-haspopup="dialog" onClick={open}>{label}</button>
+      <dialog ref={ref} className="log-review__dialog" aria-labelledby={`${id}-dlg`}>
+        <h2 id={`${id}-dlg`} className="log-review__dialog-title">{title}</h2>
+        <p className="log-review__auto">{common.reviewAuto(showDate(today), me)}</p>
+        <form onSubmit={save} className="log-review__form" noValidate>
+          <fieldset className="log-review__seg-box">
+            <legend>{common.reviewResultLabel}</legend>
+            <div className="log-review__seg">
+              {RESULTS.map((v) => (
+                <label key={v} className={result === v ? 'log-review__opt is-on' : 'log-review__opt'}>
+                  <input type="radio" name="result" value={v} checked={result === v} onChange={() => setResult(v)} autoFocus={v === 'OK'} />
+                  <span>{common.logReviewResult[v]}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <label className="log-review__field" htmlFor={`${id}-memo`}>
+            {common.reviewMemoLabel}
+            <textarea
+              id={`${id}-memo`} name="memo" rows={3} maxLength={CHECK_MEMO_MAX} value={memo}
+              placeholder={common.reviewMemoPlaceholder} required={result === 'ISSUE'}
+              aria-invalid={error === common.reviewMemoRequired || undefined}
+              aria-describedby={error ? `${id}-err` : undefined}
+              onChange={(e) => { setMemo(e.target.value); if (error) setError('') }}
+            />
+          </label>
+          {error && <p id={`${id}-err`} role="alert" className="field-error">{error}</p>}
+          <div className="log-review__actions">
+            <button type="button" className="btn" onClick={() => ref.current?.close()}>{common.reviewCancel}</button>
+            <button type="submit" className="btn btn--primary" disabled={busy}>{common.reviewSave}</button>
+          </div>
+        </form>
+      </dialog>
+    </>
+  )
+}

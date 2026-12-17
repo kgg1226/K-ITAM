@@ -19,10 +19,5 @@ export function monthNumber(month: string): number {
   return Number(month.slice(5, 7))
 }
 
-/** 메모 확인 — 이상 있음이면 비울 수 없고, 500자까지. 맞으면 null(앞뒤 공백을 뺀 값으로 본다) */
-export function reviewMemoError(result: LogReviewResult, memo: string): 'required' | 'tooLong' | null {
-  const v = memo.trim()
-  if (v.length > LOG_REVIEW_MEMO_MAX) return 'tooLong'
-  if (result === 'ISSUE' && v === '') return 'required'
-  return null
-}
+/** 메모 확인 — 정기 점검(03-flows 26)과 같은 규칙이라 core 의 것을 쓴다. 이상 있음이면 비울 수 없고, 500자까지 */
+export { checkMemoError as reviewMemoError } from '@/core/domain/periodic-check'

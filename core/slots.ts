@@ -5,7 +5,7 @@ import { slots } from '@/modules'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { sortFields, type FieldSpec } from '@/core/domain/auth/visibility'
 import {
-  canAssignNotification, canEditCompany, canManagePermissions, canOpenAdminSettings, canReadChangeLog, canReadCompany,
+  canAssignNotification, canEditCompany, canManagePermissions, canOpenAdminSettings, canReadChangeLog, canReadCompany, canSeePeriodicChecks,
   canReadNotifySettings,
 } from '@/core/domain/auth/policy'
 import type { NavIcon, NavMatch } from '@/core/domain/nav'
@@ -236,6 +236,8 @@ export type AssetAction = {
  */
 const coreNavs: NavItem[] = [
   { label: '변경 이력', href: '/settings/changes', order: 95, can: canReadChangeLog, icon: 'history' },
+  // 정기 점검(screens "정기 점검", 03-decisions 13-249 · 리뷰 R-188) — 기록 묶음의 넷째 탭. 볼 줄이 하나도 없으면 탭이 없다
+  { label: '정기 점검', href: '/settings/checks', order: 98, can: canSeePeriodicChecks, icon: 'history' },
   // 100 이상은 사이드바가 아니라 프로필 메뉴에 든다. 화면 테마는 개인 설정이라 누구나 연다.
   { label: '일반 설정', href: '/settings', order: 100, icon: 'settings' },
   // 관리자 설정(screens.md, 단계 U-6) — 탭이 하나라도 열릴 때만 프로필 메뉴에 오른다. 머리(/settings/admin)는 볼 수 있는 첫 탭으로
@@ -537,9 +539,16 @@ export async function runHooksOf(
   for (const h of hooks) await (await h.load())(tx, ctx, id, (given as Record<string, unknown>)[h.id])
 }
 
+/**
+ * 모듈에 속하지 않는 화면 조각. 정기 점검(03-flows 26)은 업무가 여러 모듈(로그인 이력 · 내보내기 · 실사)에 걸쳐 core 가 모은다 —
+ * 대시보드 오늘 할 일 "정기 점검 n건"(13-249 ⑥, 예전 ip-guard 의 "로그 점검" 원을 대신한다).
+ */
+const corePanels: Panel[] = [
+  { place: 'dashboard.today', order: 50, can: canSeePeriodicChecks, load: () => import('@/core/ui/today-checks') },
+]
+
 export function panelsOf(ctx: Ctx, place: PanelPlace): Panel[] {
-  return slots
-    .flatMap((s) => s.panels ?? [])
+  return [...slots.flatMap((s) => s.panels ?? []), ...corePanels]
     .filter((p) => p.place === place && (!p.can || p.can(ctx)))
     .sort((a, b) => a.order - b.order)
 }

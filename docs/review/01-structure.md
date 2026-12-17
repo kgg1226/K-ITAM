@@ -5031,7 +5031,7 @@ README "임직원"(2곳) · "조직도"(4곳) — 머리 설명 둘 · 조직별
 
 ## R-188 · 정기 점검 탭 — 매월 · 분기 · 연 1회 업무의 완료 기록
 
-**상태**: 열림 · **중요도**: 중 · 근거 03-decisions 13-249(2026/12/17 형운님 — 결정 보드 Q35 "1안") · screens "정기 점검" · "대시보드" 오늘 할 일 · 03-flows 26 · 02-data-model `periodic_check` · 06-glossary `PERIODIC_CHECK` · 기준 그림 `docs/design/mockup/periodic-checks-1216/` · 앞선 지적 R-177(로그 점검) · **순서**: R-182 ~ R-186 뒤. 개발 도구: security-audit 안내 모드(권한 · 기록), Modern Web Guidance(대화 상자).
+**상태**: 닫힘(2026-12-17, PR #475) · **중요도**: 중 · 근거 03-decisions 13-249(2026/12/17 형운님 — 결정 보드 Q35 "1안") · screens "정기 점검" · "대시보드" 오늘 할 일 · 03-flows 26 · 02-data-model `periodic_check` · 06-glossary `PERIODIC_CHECK` · 기준 그림 `docs/design/mockup/periodic-checks-1216/` · 앞선 지적 R-177(로그 점검) · **순서**: R-182 ~ R-186 뒤. 개발 도구: security-audit 안내 모드(권한 · 기록), Modern Web Guidance(대화 상자).
 
 ### 무엇
 
@@ -5047,6 +5047,8 @@ README "임직원"(2곳) · "조직도"(4곳) — 머리 설명 둘 · 조직별
 - 06-glossary 작업명 표에 `PERIODIC_CHECK` · 생성 · "정기 점검", 대상 종류 표에 `periodic_check` · "정기 점검" 을 `core/domain/change-words.ts` 와 같은 PR 에서 더한다(`tests/arch/change-words.test.ts` 가 둘을 맞춰 보므로 기획 PR 에서 먼저 넣지 않았다).
 - 시험 — 단위: 주기별 대상 기간 · 기한 · 기한 지남 판정(월말 · 분기 경계 · 12월 31일 · 한국 날짜). DB: 유일 제약 · 이력 한 줄 · 권한별 거절. e2e: 최고 관리자로 분기 업무 완료 기록 → 줄 "완료", 로그인 이력 권한만 있는 사용자는 로그 점검 줄만 보임, 오늘 할 일 n 변화.
 - 캡처 — 탭 1280px 밝은(기한 지남 줄 하나 포함) · 390px 밝은, 완료 기록 창 한 장, 대시보드 오늘 할 일 한 장. 예시 데이터는 지어낸 이름과 `example.com` 만.
+
+> **리뷰 246 확인(2026-12-17)** — 정기 점검 탭 · 완료 기록 창 · 대시보드 "정기 점검 n건" 이 13-249 대로임. 조회 · 저장은 줄마다 `canCheckTask` 로 판정함. 로그 점검 줄은 `log_review` 를 함께 씀. 매월 업무 기한 지남 규칙(지난달 하나)은 13-249 ③ 과 같음.
 
 ## R-189 · 소프트웨어 현황 목록형 · 행으로 할당 열기 · 칸 · 점 그림을 앱 전체에서 게이지로
 

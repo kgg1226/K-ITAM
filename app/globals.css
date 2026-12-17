@@ -847,6 +847,8 @@ a.today-card:hover { background: var(--hover); }
 .today-card--danger .today-card__num { background: var(--redF); color: var(--red); }
 .today-card--warn .today-card__num { background: var(--amberF); color: var(--amber); }
 .today-card--zero .today-card__num { color: var(--tx3); }
+/* 정기 점검 — 무채색 카드에서 기한 지남이 있으면 숫자만 주황(13-249 ⑥) */
+.today-card__num.is-warn { color: var(--amber); }
 
 /* 인포그래픽 카드(03-decisions 13-226, 기준 그림 mockup/dashboard-info-1210) — 예전 카드 줄(13-102)을 대신한다. 여섯 칸 격자에
    월간 비용(4) · 하드웨어 자산(2) / 시트 사용(3) · 내년 예상 비용(3) / 갱신 일정(6). 조각 상자는 칸을 만들지 않는다(display: contents).
@@ -4167,3 +4169,40 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
   background: var(--bg); color: var(--tx); font: inherit; font-size: 14px; font-weight: 400; resize: vertical; line-height: 1.6;
 }
 .log-review__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+/* ── 정기 점검 (R-188, 03-flows 26 · 13-249, 그림 periodic-checks-1216) ─────────── */
+/* 구획 셋(매월 · 분기 · 연 1회)마다 업무 줄. 기한 지남만 주황(13-222). 좁으면 줄이 두 줄로 접힌다 — 업무 이름 위, 기간 · 상태 아래 */
+.checks { max-width: 1100px; container-type: inline-size; }
+.checks__table { width: 100%; border-collapse: collapse; }
+.checks__table thead th {
+  text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--bd);
+  font-size: 12px; font-weight: 600; color: var(--tx3);
+}
+.checks__table thead th:nth-child(2) { width: 9rem; }
+.checks__table thead th:nth-child(3) { width: 34%; }
+.checks__group th {
+  text-align: left; padding: 8px 10px; background: var(--neutF); border-bottom: 1px solid var(--bd);
+  font-size: 13px; font-weight: 600; color: var(--tx2);
+}
+.checks__row > * { padding: 8px 10px; border-bottom: 1px solid var(--bd); font-size: 14px; vertical-align: middle; }
+.checks__task { text-align: left; font-weight: 400; color: var(--tx); }
+.checks__table .checks__period { text-align: left; white-space: nowrap; }
+.checks__state { color: var(--tx2); }
+.checks__overdue { color: var(--amber); font-weight: 600; }
+.checks__act { text-align: right; white-space: nowrap; }
+.checks__act > a + button { margin-left: 12px; }
+/* 창은 줄 끝 칸 안에 있다 — 칸의 오른쪽 정렬 · 줄바꿈 없음을 물려받지 않는다 */
+.checks__act > dialog { text-align: left; white-space: normal; }
+.checks__link { font-size: 13px; color: var(--a700); text-decoration: none; }
+.checks__link:hover { text-decoration: underline; }
+@container (width < 560px) {
+  .checks__table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .checks__row { display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'task task' 'period state' 'act act'; border-bottom: 1px solid var(--bd); padding: 8px 10px; gap: 2px 12px; }
+  .checks__row > * { padding: 0; border: 0; }
+  .checks__task { grid-area: task; }
+  .checks__period { grid-area: period; font-size: 13px; color: var(--tx2); }
+  .checks__state { grid-area: state; font-size: 13px; }
+  .checks__act { grid-area: act; text-align: left; white-space: normal; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 4px; }
+  .checks__act:empty { display: none; }
+  .checks__act > a + button { margin-left: 0; }
+}

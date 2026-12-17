@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest'
+import {
+  CHECK_CYCLE_OF, CHECK_TASKS, checkMemoError, checkTarget, currentPeriod, isStoredCheckTask, periodDeadline, periodLabel, previousPeriod,
+} from './periodic-check'
+import { CHANGE_ENUM_WORDS } from './change-words'
+import { common } from '@/core/locales/ko'
+
+// 03-flows 26 "대상 기간 · 기한" · "기한 지남" — 한국 날짜(부르는 쪽이 kstToday 로 넘긴다)
+describe('정기 점검 — 대상 기간 · 기한(03-flows 26)', () => {
+  it('업무 일곱과 주기 — 매월 둘 · 분기 둘 · 연 1회 셋, 로그 점검만 log_review', () => {
+    expect(CHECK_TASKS).toHaveLength(7)
+    const by = (c: string) => CHECK_TASKS.filter((t) => CHECK_CYCLE_OF[t] === c)
+    expect(by('MONTHLY')).toEqual(['LOG_REVIEW', 'MONTHLY_EXPORT'])
+    expect(by('QUARTERLY')).toEqual(['RESTORE_REHEARSAL', 'CLOUD_REVIEW'])
+    expect(by('YEARLY')).toEqual(['ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION'])
+    expect(isStoredCheckTask('LOG_REVIEW')).toBe(false)
+    expect(isStoredCheckTask('CLOUD_REVIEW')).toBe(true)
+    expect(isStoredCheckTask('NOPE')).toBe(false)
+    // 탭의 업무 이름 = 변경 이력의 말(06-glossary "상태값" PeriodicCheckTask) — 로그 점검은 대상 종류 log_review 의 말
+    const { LOG_REVIEW, ...stored } = common.checks.task
+    expect(stored).toEqual(CHANGE_ENUM_WORDS.PeriodicCheckTask)
+    expect(LOG_REVIEW).toBe('로그 점검')
+  })
+
+  it('매월 — 지난달분, 1월이면 지난해 12월. 기한은 다음 달 10일(12월분은 이듬해 1월 10일)', () => {
+    expect(currentPeriod('MONTHLY', '2026-12-17')).toBe('2026-11')
+    expect(currentPeriod('MONTHLY', '2027-01-01')).toBe('2026-12')
+    expect(periodDeadline('MONTHLY', '2026-11')).toBe('2026-12-10')
+    expect(periodDeadline('MONTHLY', '2026-12')).toBe('2027-01-10')
+    expect(previousPeriod('MONTHLY', '2026-01')).toBe('2025-12')
+  })
+
+  it('분기 · 반기 · 연 1회 — 이번 기간, 기한은 마지막 날(월말 · 분기 경계 · 12월 31일)', () => {
+    expect(currentPeriod('QUARTERLY', '2026-03-31')).toBe('2026-Q1')
+    expect(currentPeriod('QUARTERLY', '2026-04-01')).toBe('2026-Q2')
+    expect(currentPeriod('QUARTERLY', '2026-12-31')).toBe('2026-Q4')
+    expect(periodDeadline('QUARTERLY', '2026-Q1')).toBe('2026-03-31')
+    expect(periodDeadline('QUARTERLY', '2026-Q2')).toBe('2026-06-30')
+    expect(periodDeadline('QUARTERLY', '2026-Q3')).toBe('2026-09-30')
+    expect(periodDeadline('QUARTERLY', '2026-Q4')).toBe('2026-12-31')
+    expect(previousPeriod('QUARTERLY', '2026-Q1')).toBe('2025-Q4')
+    expect(currentPeriod('HALF', '2026-06-30')).toBe('2026-H1')
+    expect(currentPeriod('HALF', '2026-07-01')).toBe('2026-H2')
+    expect(periodDeadline('HALF', '2026-H1')).toBe('2026-06-30')
+    expect(previousPeriod('HALF', '2026-H1')).toBe('2025-H2')
+    expect(currentPeriod('YEARLY', '2026-12-31')).toBe('2026')
+    expect(periodDeadline('YEARLY', '2026')).toBe('2026-12-31')
+    expect(previousPeriod('YEARLY', '2027')).toBe('2026')
+  })
+
+  it('기한 지남 — 분기는 바로 앞 기간이 미완료면 그 기간, 마치면 이번 기간으로 넘어간다', () => {
+    const today = '2026-12-17'
+    expect(checkTarget('QUARTERLY', today, new Set())).toEqual({ period: '2026-Q3', deadline: '2026-09-30', overdue: true })
+    expect(checkTarget('QUARTERLY', today, new Set(['2026-Q3']))).toEqual({ period: '2026-Q4', deadline: '2026-12-31', overdue: false })
+    // 두 기간 앞은 묻지 않는다 — 앞 기간이 끝났으면 그 앞이 비어 있어도 이번 기간
+    expect(checkTarget('QUARTERLY', today, new Set(['2026-Q3'])).period).toBe('2026-Q4')
+    // 연 1회 — 12월 31일까지는 올해, 이듬해 1월 1일부터 지난해가 미완료면 기한 지남
+    expect(checkTarget('YEARLY', '2026-12-31', new Set(['2025']))).toEqual({ period: '2026', deadline: '2026-12-31', overdue: false })
+    expect(checkTarget('YEARLY', '2027-01-01', new Set(['2025']))).toEqual({ period: '2026', deadline: '2026-12-31', overdue: true })
+    expect(checkTarget('YEARLY', '2027-01-01', new Set(['2026'])).overdue).toBe(false)
+  })
+
+  it('기한 지남 — 매월은 지난달 하나, 10일까지는 미완료 · 11일부터 기한 지남, 그 앞 달은 묻지 않는다', () => {
+    expect(checkTarget('MONTHLY', '2026-12-10', new Set())).toEqual({ period: '2026-11', deadline: '2026-12-10', overdue: false })
+    expect(checkTarget('MONTHLY', '2026-12-11', new Set())).toEqual({ period: '2026-11', deadline: '2026-12-10', overdue: true })
+    expect(checkTarget('MONTHLY', '2026-12-11', new Set(['2026-11'])).overdue).toBe(false)
+    expect(checkTarget('MONTHLY', '2027-01-11', new Set()).period).toBe('2026-12')
+  })
+
+  it('화면의 대상 기간 — 2026/11 · 2026 4분기 · 2026 하반기 · 2026', () => {
+    expect(periodLabel('2026-11')).toBe('2026/11')
+    expect(periodLabel('2026-Q4')).toBe('2026 4분기')
+    expect(periodLabel('2026-H2')).toBe('2026 하반기')
+    expect(periodLabel('2026')).toBe('2026')
+  })
+
+  it('메모 — 이상 있음이면 필수, 500자까지(공백만은 빈 값)', () => {
+    expect(checkMemoError('OK', '')).toBeNull()
+    expect(checkMemoError('ISSUE', '   ')).toBe('required')
+    expect(checkMemoError('ISSUE', '조치함')).toBeNull()
+    expect(checkMemoError('OK', 'a'.repeat(501))).toBe('tooLong')
+  })
+})

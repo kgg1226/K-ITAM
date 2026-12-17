@@ -299,6 +299,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `CHANGE_LOG_PURGE` | 시스템 | 보관 기간 정리 |
 | `LOGIN_LOG_PURGE` | 시스템 | 보관 기간 정리 |
 | `LOG_REVIEW` | 생성 | 로그 점검 |
+| `PERIODIC_CHECK` | 생성 | 정기 점검 |
 | `NOTIFICATION_PURGE` | 시스템 | 보관 기간 정리 |
 | `IMPORT_PURGE` | 시스템 | 보관 기간 정리 |
 | `EXPORT_PURGE` | 시스템 | 보관 기간 정리 |
@@ -425,6 +426,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `license_plan` | 플랜 |
 | `login_log` | 로그인 이력 |
 | `log_review` | 로그 점검 |
+| `periodic_check` | 정기 점검 |
 | `notification_log` | 알림 이력 |
 | `notification_receiver` | 알림 받는 계정 |
 | `org` | 조직 |
@@ -572,6 +574,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `rejectReason` | 반려 사유 |
 | `status` | 상태 |
 | `targets` | 대상 |
+| `task` | 업무 |
 | `template` | 양식 |
 | `terminatedAt` | 해지일 |
 | `title` | 직책 |
@@ -625,6 +628,8 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `feedback` | `status` | `FeedbackStatus` |
 | `import_batch` | `status` | `ImportStatus` |
 | `log_review` | `result` | `LogReviewResult` |
+| `periodic_check` | `result` | `LogReviewResult` |
+| `periodic_check` | `task` | `PeriodicCheckTask` |
 | `person` | `status` | `PersonStatus` |
 | `software` | `type` | `SoftwareType` |
 | `software_account` | `status` | `AccountStatus` |
@@ -722,6 +727,12 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `FeedbackStatus` | `REJECTED` | 반려 | 하지 않기로 했다. 사유가 있다(회색, 13-113) |
 | `LogReviewResult` | `OK` | 이상 없음 | 지난달 로그인 이력 · 변경 이력을 점검했고 이상이 없었다(03-flows 25) |
 | `LogReviewResult` | `ISSUE` | 이상 있음 | 점검에서 이상을 찾았다. 메모에 내용과 조치를 적는다(주황, 13-241) |
+| `PeriodicCheckTask` | `MONTHLY_EXPORT` | 월간 내보내기 확인 | 매월 — 지난달 월별 묶음이 만들어졌는지 확인했다(03-flows 26). 정기 점검 기록의 결과는 `LogReviewResult` 두 값을 함께 쓴다 |
+| `PeriodicCheckTask` | `RESTORE_REHEARSAL` | 복구 리허설 | 분기 — 백업에서 복구해 보았다(2.9.3) |
+| `PeriodicCheckTask` | `CLOUD_REVIEW` | 클라우드 보안 설정 점검 | 분기 — 보안 그룹 · IAM · S3 설정을 점검했다(2.10.2) |
+| `PeriodicCheckTask` | `ASSET_AUDIT` | 자산 실사 | 연 1회 — 자산 실사를 했다(2.1.3). 실사 회차를 닫아도 저절로 완료되지 않는다 |
+| `PeriodicCheckTask` | `PERMISSION_REVIEW` | 권한 검토 | 연 1회 — 실제 권한 내보내기로 권한을 검토했다(2.5.5) |
+| `PeriodicCheckTask` | `SECRET_ROTATION` | 비밀 값 교체 | 연 1회 — 서버의 비밀 값을 바꾸었다 |
 | `AuditItemStatus` | `PENDING` | 아직 | 이 회차에서 아직 확인하지 않았다 |
 | `AuditItemStatus` | `CHECKED` | 확인함 | 눈으로 확인했다 |
 | `AuditItemStatus` | `MISSING` | 미확인 · 유예 중 | 마감 때까지 확인하지 못했다. 1개월 유예가 돈다 |

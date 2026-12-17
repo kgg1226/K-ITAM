@@ -40,14 +40,7 @@ test('점검 전 → 기록 → 점검 뒤, 오늘 할 일이 사라진다 (R-17
   const n = lastMonth()
   const line = page.getByRole('region', { name: '로그인 이력 · 변경 이력 점검' })
 
-  // 대시보드 — 무채색 카드 하나
-  await page.setViewportSize({ width: 1280, height: 900 })
-  await page.goto('/ko')
-  const today = page.getByRole('link', { name: /^로그 점검 \d+$/ })
-  await expect(today).toBeVisible()
-  await expect(today).toContainText(`${n}월분 미완료`)
-  await expect(today).not.toHaveClass(/today-card--/)
-  await shot(page, 'r177-dashboard-today-light-1280')
+  // 대시보드 오늘 할 일의 "로그 점검" 원은 "정기 점검 n건" 으로 합쳤다(13-249 ⑥) — r188-periodic-checks 가 본다
 
   // 점검 전
   for (const [theme, width] of VIEWS) {
@@ -89,11 +82,10 @@ test('점검 전 → 기록 → 점검 뒤, 오늘 할 일이 사라진다 (R-17
   const again = await page.request.post('/api/ip-guard/log-review', { data: { result: 'OK', memo: '' } })
   expect(again.status()).toBe(409)
 
-  // 대시보드 — 카드가 사라진다
+  // 대시보드 — "로그 점검" 원은 없다(정기 점검 n건으로 합침)
   await page.goto('/ko')
   await expect(page.locator('.today-card')).not.toHaveCount(0)
   await expect(page.getByRole('link', { name: /^로그 점검 \d+$/ })).toHaveCount(0)
-  await shot(page, 'r177-dashboard-done-light-1280')
   expect(errors).toEqual([])
 })
 

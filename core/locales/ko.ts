@@ -10,6 +10,45 @@ import type { Area, Level, Role } from '@/core/domain/auth/ctx'
 // 이 파일은 순수 값만 둔다. 모듈도 외부 라이브러리도 import 하지 않는다.
 
 export const common = {
+  // ── 점검 기록 창(03-flows 25 · 26, 03-decisions 13-241 · 13-249) — 로그인 이력 점검 한 줄(ip-guard)과 정기 점검 탭(core)이 같은 창을 쓴다
+  reviewPending: '미완료',
+  reviewAuto: (day: string, who: string) => `점검일 ${day} · 점검자 ${who} (자동 입력)`,
+  reviewResultLabel: '결과',
+  logReviewResult: { OK: '이상 없음', ISSUE: '이상 있음' },
+  reviewMemoLabel: '메모 (이상 있음일 때 필수)',
+  reviewMemoPlaceholder: '확인한 내용과 조치',
+  reviewMemoRequired: '이상 있음이면 메모를 적어야 합니다.',
+  reviewMemoTooLong: '메모는 500자까지입니다.',
+  reviewCancel: '취소',
+  reviewSave: '저장',
+  reviewDone: '이미 점검 기록이 있습니다.',
+  /** 정기 점검 탭 · 오늘 할 일(screens "정기 점검", 03-flows 26 · 13-249). 업무 이름은 06-glossary "상태값" `PeriodicCheckTask` 와 같다 */
+  checks: {
+    title: '정기 점검',
+    cycle: { MONTHLY: '매월', QUARTERLY: '분기', HALF: '반기', YEARLY: '연 1회' },
+    task: {
+      LOG_REVIEW: '로그 점검',
+      MONTHLY_EXPORT: '월간 내보내기 확인',
+      RESTORE_REHEARSAL: '복구 리허설',
+      CLOUD_REVIEW: '클라우드 보안 설정 점검',
+      ASSET_AUDIT: '자산 실사',
+      PERMISSION_REVIEW: '권한 검토',
+      SECRET_ROTATION: '비밀 값 교체',
+    },
+    colTask: '업무',
+    colPeriod: '대상 기간',
+    colState: '상태',
+    colAction: '동작',
+    overdue: (deadline: string) => `기한 지남 · ${deadline}`,
+    done: (day: string, who: string) => `완료 · ${day} · ${who}`,
+    open: '완료 기록',
+    dialogTitle: (task: string, period: string) => `${task} · ${period} 완료 기록`,
+    /** 앱 안 업무의 줄 끝 링크 — 가는 화면 이름(screens "정기 점검" 업무(고정)) */
+    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기' },
+    todayLabel: '정기 점검',
+    todayOverdue: (n: number) => `기한 지남 ${n}`,
+    todayOpen: '미완료',
+  },
   /** 내년 예상 인상률 입력 칸의 이름 — 소프트웨어 수정 칸(account, 리뷰 R-101)과 상세 요약 줄의 입력 칸(cost, 13-225 · 리뷰 R-125)이 같은 말을 쓴다 */
   raiseLabel: '내년 예상 인상률(%)',
   /**
