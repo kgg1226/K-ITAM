@@ -31,16 +31,13 @@ export function IpNotice({ href, guideKey }: { href: string; guideKey: string })
   return (
     <div className="ip-notice">
       <div className="band band--info" role="note">
-        <div>
-          <b>{t.title}</b>
-          <p>{t.body}</p>
-        </div>
+        {/* 띠는 첫 문장 + 버튼 둘(03-decisions 13-247, R-182) — 설명 줄 · 띠 아래 다시 켜는 곳 안내는 두지 않는다 */}
+        <b>{t.title}</b>
         <div className="band__actions">
           <a className="btn btn--primary" href={href}>{t.go}</a>
           <button type="button" className="btn" disabled={busy} onClick={hide}>{t.hide}</button>
         </div>
       </div>
-      <p className="ip-notice__again">{t.again}</p>
       {error && <p className="field-error" role="alert">{error}</p>}
     </div>
   )

@@ -53,9 +53,9 @@ test('카드 줄 넷 — 월 환산 카드 = "이번 달에 셀 비용" 합 문�
   await expect(mine.locator('td')).toHaveText([/~/, '₩120,000,000', '12', '₩10,000,000'])
   expect(await table.locator('tbody tr').count()).toBeLessThanOrEqual(10)
   const month = await page.getByRole('region', { name: '소프트웨어 월간 비용' }).locator('.figure-card__num').innerText()
-  const sum = await table.locator('.month-share__sum').innerText()
-  expect(sum).toMatch(/^이번 달에 걸친 계약의 \(금액 ÷ 계약 개월 수\) 합 = ₩[\d,]+$/)
-  expect(won(sum)).toBe(won(month))
+  // 표 아래 식 한 줄은 없다(03-decisions 13-247, R-182) — 합은 위 카드의 월간 비용이 말한다
+  await expect(table.locator('.month-share__sum')).toHaveCount(0)
+  await expect(page.getByText(/이번 달에 걸친 계약의/)).toHaveCount(0)
   expect(won(month)).toBeGreaterThanOrEqual(10_000_000)
 
   // 계약 갱신(13-193 ④) — 값은 90일 안 + 지난 갱신의 합, 아래 한 줄 "90일 안 n건 · 지난 갱신 n건". 지난 갱신이 0 이면 그 말을 뺀다

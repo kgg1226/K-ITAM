@@ -19,8 +19,8 @@ export type StackPart = {
 
 /**
  * 재무의 달별 쌓인 막대(03-flows 13 "월간 비용 나눠 보기", 03-decisions 13-211). 달마다 칸을 아래부터 `parts` 차례로 쌓고, 막대 위에 합계,
- * 막대 아래에 달 · 부르는 쪽 칸(`below` — 전월 대비 따위) · **칸마다 이름과 금액**을 글로 적는다. 칸 안에 금액을 넣으면 낮은 칸에서 글이 잘리므로
- * 막대는 그림(`aria-hidden`)으로만 두고 글은 막대 아래 목록에 둔다 — 화면 읽기 프로그램은 그 글을 읽는다.
+ * 막대 아래에 달 · 부르는 쪽 칸(`below` — 전월 대비 따위)만 적는다. 칸마다 이름 · 금액은 적지 않는다 — 범례는 머리에 한 번(03-decisions 13-247 ③,
+ * 리뷰 R-182). 막대는 그림(`aria-hidden`)이고, 칸 나눔은 그림 칸 이름(`label`)과 상세 화면이 말한다.
  * 좁은 폭에서는 이 칸 안에서만 가로로 민다(Modern Web Guidance responsive-table — 초점을 받는 `role="region"`). 칸 하나의 최소 폭은 4.5rem 이라
  * 사이드바를 편 1280px(차트 폭 942px)에서 12칸이 넘치지 않고, 그보다 좁으면 처음 보일 때 이번 달 칸에서 시작한다(리뷰 R-141, `StackScrollNow`).
  */
@@ -71,15 +71,6 @@ export function FinStack({ label, periods, parts, below, missing, missingText }:
               </span>
               <span className="fin__month">{showDate(period)}</span>
               {below?.(i)}
-              <dl className="fin-stack__parts">
-                {parts.map((p) => (
-                  <div key={p.key}>
-                    {/* 칸마다 색 견본은 두지 않는다 — 머리 범례가 같은 뜻을 말한다(13-233 ②). 금액은 범례 순서대로 */}
-                    <dt>{p.label}</dt>
-                    <dd>{won(p.values[i] ?? '0')}</dd>
-                  </div>
-                ))}
-              </dl>
             </li>
           ))}
         </ol>

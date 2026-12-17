@@ -1705,3 +1705,15 @@ export function jobShares(
     outside,
   }
 }
+
+/**
+ * 대시보드 재무 개요 미사용 시트 줄에 적을 플랜(03-decisions 13-247, 리뷰 R-182) — 한 달 값(연 결제는 ÷12)이 큰 순 셋. 금액을 볼 수 없거나 환율이 없으면 빈 시트 수로
+ */
+export function idleTop<T extends { seats: number; cycle: 'MONTHLY' | 'ANNUAL'; krw?: string | null }>(rows: readonly T[], n = 3): T[] {
+  const perMonth = (r: T) => (r.krw ? BigInt(r.krw) / (r.cycle === 'ANNUAL' ? 12n : 1n) : -1n)
+  return [...rows]
+    .map((r, i) => ({ r, i, k: perMonth(r) }))
+    .sort((a, b) => (a.k === b.k ? b.r.seats - a.r.seats || a.i - b.i : a.k > b.k ? -1 : 1))
+    .slice(0, n)
+    .map((x) => x.r)
+}

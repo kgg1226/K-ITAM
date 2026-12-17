@@ -31,9 +31,11 @@ test('대시보드 — 오늘 할 일 넷 · 인포그래픽 카드 · 재무 �
   await expect(page.getByRole('heading', { level: 1, name: '대시보드' })).toBeVisible()
   await expect(page.locator('.dash').getByRole('link', { name: '자산 등록' })).toHaveCount(0)
   for (const label of ['분실 자산', '초기화 필요', '30일 안에 만료', '실사 미확인']) {
-    await expect(page.getByRole('region', { name: label })).toBeVisible()
-    // 숫자 아래 보조 설명 한 줄 + 목록 보기 — 0 일 때도 비지 않는다(03-decisions ⑩ S-16)
-    await expect(page.getByRole('region', { name: label }).locator('.today-card__sub')).toHaveText(/^\S.* · 목록 보기 →$/)
+    // 카드 전체가 목록으로 가는 링크 — "목록 보기 →" 글은 없다(03-decisions 13-247, R-182). 숫자 아래 보조 설명 한 줄은 0 일 때도 비지 않는다(⑩ S-16)
+    const card = page.getByRole('link', { name: new RegExp(`^${label} \\d+$`) })
+    await expect(card).toBeVisible()
+    await expect(card.locator('.today-card__sub')).toHaveText(/^\S/)
+    await expect(card).not.toContainText('목록 보기')
   }
   // 재무 개요(03-decisions 13-185, 리뷰 R-98 · R-99 · R-101) — 추이 · 줄 넷(갱신 예정 · 미사용 좌석 · 하드웨어 · 내년 예상). 두 비용 카드는 대시보드에 없다(13-186)
   const fin = page.getByRole('region', { name: '재무 개요' })
@@ -102,7 +104,7 @@ test('대시보드 — 곧 만료 · 최근 변경이 오늘 할 일과 재무 �
   await expect(recent).toBeVisible()
   // 자리 — 오늘 할 일 다음, 재무 개요 앞(step-U U-7b · 리뷰 R-98)
   const top = async (l: ReturnType<Page['getByRole']>) => (await l.boundingBox())!.y
-  expect(await top(page.getByRole('region', { name: '분실 자산' }))).toBeLessThan(await top(soon))
+  expect(await top(page.getByRole('link', { name: /^분실 자산 \d+$/ }))).toBeLessThan(await top(soon))
   expect(await top(soon)).toBeLessThan(await top(page.getByRole('region', { name: '재무 개요' })))
 
   const first = recent.getByRole('listitem').first()

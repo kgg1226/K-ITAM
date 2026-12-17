@@ -96,7 +96,6 @@ export function MonthShare({ t, locale }: { t: NonNullable<SoftwareCardDto['this
         </table>
       </div>
       {t.more > 0 && <p className="month-share__more"><Link href={`/${locale}/costs`}>{d.monthMore(t.more)}</Link></p>}
-      <p className="month-share__sum">{d.monthSum(won(t.sumKrw))}</p>
     </div>
   )
 }

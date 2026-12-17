@@ -11,7 +11,7 @@ import { ko } from '../locales/ko'
  * 대시보드(screens.md "대시보드", 인포그래픽형 시안 13-226). 오늘 할 일 · 인포그래픽 카드(하드웨어 자산 · 월간 비용 · 시트 사용 · 내년 예상 비용 ·
  * 갱신 일정) · 곧 만료 · 최근 변경 · 재무 개요는 그 일을 가진 모듈의 조각이다(04-architecture, 단계 U-7 · U-7b) — 이 화면은 자리만 둔다.
  * 예전 맨 아래 "자산 상태" 막대는 하드웨어 자산 카드의 상태별 도넛으로 옮겼다(lifecycle `card-hardware`). 등록이 없으면 그 자리를 그리지 않는다.
- * 머리 아래에 IP 제한 안내 띠(단계 U-12b) — 다른 화면에는 없다. 머리에 주 버튼은 없다 — 자산 등록은 자산 화면에서 한다(03-decisions 13-58, 리뷰 R-41).
+ * 머리 설명 문장은 두지 않는다(03-decisions 13-247, R-182). 머리 아래에 IP 제한 안내 띠(단계 U-12b) — 다른 화면에는 없다. 머리에 주 버튼은 없다 — 자산 등록은 자산 화면에서 한다(03-decisions 13-58, 리뷰 R-41).
  */
 export default async function DashboardPage(props: { params: Promise<{ locale: string }> }) {
   const ctx = await requireCtx()
@@ -22,7 +22,7 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
 
   return (
     <section className="dash">
-      <PageHead title={ko.dashTitle} desc={ko.dashHelp} />
+      <PageHead title={ko.dashTitle} />
 
       {suggestIp && ipHref && <IpNotice href={`/${locale}${ipHref}`} guideKey={IP_GUIDE} />}
 

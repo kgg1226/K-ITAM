@@ -19,8 +19,6 @@ export const common = {
   dayEvent: { renew: '갱신', expire: '만료', grace: '유예 마감' },
   /** 화면 조각 하나를 불러오지 못했을 때 그 자리에 둔다(05-questions U2-1). 나머지 화면은 그대로다. */
   panelFailed: '불러오지 못했습니다.',
-  /** 대시보드 "오늘 할 일" 카드의 이동(core/ui/today-card.tsx, 단계 U-7) */
-  todayMore: '목록 보기',
   /** 보안 등급의 화면 말(03-decisions 7-2). 점수와 합계는 보이지 않는다. */
   securityGrade: (g: 1 | 2 | 3) => `${g}등급`,
   // ── 동작 ──────────────────────────────────────────
@@ -399,10 +397,8 @@ export const inboxText = {
 /** 대시보드의 IP 제한 안내 띠(03-flows 2 "설정 권유", 03-decisions ⑩ S-14, 시안 Ex01) */
 export const ipNoticeText = {
   title: '최고 관리자 계정에 IP 제한이 해제되어 있습니다.',
-  body: '지정한 장소(예: 사무실)에서만 최고 관리자로 로그인하도록 제한할 수 있습니다. 이 안내는 대시보드에만 표시합니다.',
   go: 'IP 제한 설정',
   hide: '표시하지 않기',
-  again: '"표시하지 않기"를 누른 뒤에는 일반 설정 › 화면 안내의 "IP 제한 안내"에서 다시 켤 수 있습니다.',
   failed: '저장하지 못했습니다. 다시 시도해 주십시오.',
 }
 

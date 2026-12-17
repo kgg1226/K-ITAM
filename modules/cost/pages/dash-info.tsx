@@ -208,7 +208,8 @@ function ForecastCard({ x, href }: { x: ForecastFinanceDto; href: string }) {
         </div>
       )}
       {counts.every((c) => c.n === 0) ? (
-        <p className="info-card__empty">{t.forecastNoBasis}</p>
+        // 근거가 없을 때는 짧은 명사구(13-247, R-182) — 13px --tx3
+        <p className="info-card__empty info-card__empty--short-note">{t.forecastNoBasis}</p>
       ) : (
         <dl className="info-forecast__basis">
           <dt className="info-card__note">{t.forecastBasis}</dt>
