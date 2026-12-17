@@ -35,6 +35,7 @@
 | warrantyUntil | date? | **무상 수리(보증) 만료** — 제조사 무상 A/S 가 끝나는 날(화면 이름, 2026-12-01 13-97). 상태가 아님. 지나도 사용 중 |
 | eolUntil | date? | **내용연수 만료** — 회계상 쓰는 기간이 끝나는 날(13-97). 상태가 아님. 이름의 `eol` 은 보안 지원 종료(`eol` 모듈)와 다르다 — 코드 이름은 바꾸지 않는다 |
 | holderId | uuid? | person |
+| loanApproverId? · loanReason? · loanDueAt? | **지금 대여**(2026-12-17, 03-decisions 13-255 — 리뷰 R-193). 보조저장매체 표시 분류의 자산을 배정할 때 채우고(승인자 = `person.id`, 사유 200자, 반납 예정일 date) 회수할 때 비운다. 연장은 `loanDueAt` 만 바꾸고 `asset_event` `LOAN_EXTEND` 에 남긴다. 연장 횟수는 지금 배정 뒤의 `LOAN_EXTEND` 수로 센다 |
 | purchasePrice | bigint? | **개별 구매가**(원, 2026-11-24, 03-decisions 7-3). 이 자산을 가리키는 일회성 구매 계약이 **없을 때만** 쓴다. 계약을 연동하면 값은 그대로 두되 쓰지 않는다 — 연동을 풀면 다시 쓰인다. 쓰고 고치는 것은 `cost` 의 "구매 정보" 조각이며 `cost` 수정 권한이 있어야 한다(07-permissions). 바꾸면 `asset_event`(`FIELD_CHANGE` — 03-flows 의 이력 종류 목록, 전 · 후에 자산 전체)에 남는다. 쓰기는 core 창구 `core/app/asset/purchase.ts` 다(단계 U-7) |
 | purchasedAt | date? | 개별 취득일(화면 · CSV 이름 "취득일", 2026-11-25). 위와 같다 |
 | noReplace | boolean | **교체 안 함**(2026-12-04, 03-decisions 13-187). 켜면 내용연수가 끝나도 다시 사지 않을 자산 — 재무 "교체 예상가" 에서만 뺀다. 감가상각 · 잔존가는 그대로 센다. 기본 `false`. 바꾸면 `asset_event`(수정) |
@@ -59,7 +60,7 @@ OS 세 칸과 `model` 을 `attrs` 에 넣지 않고 고정 칸으로 둔 이유�
 |---|---|---|
 | id | uuid | PK |
 | assetId | uuid | asset.id |
-| type | string | ASSIGN / RETURN / WIPE_DONE / DISPOSE / LOST_REPORT 등 |
+| type | string | ASSIGN / RETURN / WIPE_DONE / DISPOSE / LOST_REPORT / LOAN_EXTEND(13-255) 등 |
 | before / after | jsonb | 변경 전후 전체 |
 | actorId | string? | 수행자 |
 | occurredAt | datetime | 트랜잭션 시작 시각이다(`CURRENT_TIMESTAMP`). 한 트랜잭션의 이벤트는 같은 값을 갖는다 |
@@ -206,6 +207,7 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | slackWebhookUrl | text, 빈 값 허용. 관리자 설정 › 알림 · Slack 의 "Slack 주소" 칸에 넣은 Incoming Webhook 주소(2026-12-02 형운님, 03-decisions 13-147). `https://hooks.slack.com/services/` 로 시작하는 것만 받는다. **서버 설정 `SLACK_WEBHOOK_URL` 이 있으면 그것이 먼저다.** 화면 · dto · 로그 · 변경 이력에 값을 싣지 않는다(끝 네 자리만 화면에) |
 | visibility | jsonb. **정보 공개 범위**(2026-11-23, U-11). `{ "software.holder": { "general": false, "manager": true }, … }`(키 이름 2026-11-24 — 05-questions U4-6). 키가 없으면 그 정보를 가진 모듈이 선언한 기본값을 쓴다. 바꾸면 `permission_change`(`VISIBILITY`)에 남는다 |
 | jobDefaultRequestsFrom | timestamptz? (2026-11-25, 05-questions U8-2 (나)). 직무 기본 라이선스 자동 요청을 켠 시각. **비면 꺼짐**(기본). `jobAssignedAt` 이 이 시각 이후인 사람만 대상이다(03-flows 21). `account` 가 `software` 수정 권한으로 관리자 설정 › 라이선스에서 켜고 끄며, `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다 |
+| mediaReviewCycle | `QUARTER` · `HALF` · `YEAR`, 기본 `HALF`(2026-12-17, 03-decisions 13-255). 정기 점검 "보조저장매체 실태 점검" 주기. 최고 관리자 설정에서 바꾸고 `change_log` `SETTING_UPDATE` 에 남는다 |
 | ciaCriteria | jsonb? (2026-11-24, 03-decisions 7-7). CIA 점수 기준 문구. `{ "c": { "meaning": …, "3": …, "2": …, "1": … }, "i": …, "a": … }`. 비어 있거나 칸이 없으면 `directory` 의 기본 문구(`screens.md` 직무 및 보안 등급의 표)를 쓴다. `directory` 가 `job_grade` 수정 권한으로 쓰고, `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다. 직무의 점수는 건드리지 않는다 |
 | updatedAt | |
 
@@ -295,6 +297,7 @@ userId, kind, createdAt. 기본 키 (userId, kind). 일반 설정의 "받을 알
 | name | 화면 표시 이름 |
 | code | 자산번호 양식의 `{분류}` 자리에 들어감. 영문 대문자 2~4자 |
 | order | 같은 부모 안에서의 표시 순서. `docs/screens.md` 의 순서 변경에 쓰임 |
+| removableMedia | boolean, 기본 false. **보조저장매체 표시**(2026-12-17, 03-decisions 13-255). 켜면 이 분류와 하위 분류의 자산을 배정할 때 승인자 · 사유 · 반납 예정일을 받는다(03-flows 6). 하위는 위의 값을 물려받는다 |
 | usefulLifeYears? | **내용연수(년)**(2026-12-04, 03-decisions 13-187). 1 ~ 20 정수. 비우면 상위의 값을 물려받고, 하위에 값이 있으면 하위가 이긴다(속성 상속과 같은 방향). 자산 등록 때 `eolUntil` 을 취득일 + 연수로 미리 채우고, 재무의 감가상각이 쓴다. 바꿔도 이미 있는 자산의 `eolUntil` 은 고치지 않는다 — 감가상각은 자산의 `eolUntil` 을 먼저 본다 |
 | version | 낙관적 잠금 |
 | createdAt / updatedAt | |
@@ -802,8 +805,8 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 칸 | 비고 |
 |---|---|
 | id | uuid |
-| task | `MONTHLY_EXPORT` · `RESTORE_REHEARSAL` · `CLOUD_REVIEW` · `ASSET_AUDIT` · `PERMISSION_REVIEW` · `SECRET_ROTATION` · `NETWORK_MAP_REVIEW`(13-253)(로그 점검은 `log_review`) |
-| period | `YYYY-MM` · `YYYY-Qn` · `YYYY`(업무 주기에 맞는 꼴). **(task, period) 유일** |
+| task | `MONTHLY_EXPORT` · `RESTORE_REHEARSAL` · `CLOUD_REVIEW` · `ASSET_AUDIT` · `PERMISSION_REVIEW` · `SECRET_ROTATION` · `NETWORK_MAP_REVIEW`(13-253) · `REMOVABLE_MEDIA_REVIEW`(13-255)(로그 점검은 `log_review`) |
+| period | `YYYY-MM` · `YYYY-Qn` · `YYYY-Hn`(반기, 13-255) · `YYYY`(업무 주기에 맞는 꼴). **(task, period) 유일** |
 | result | `OK` · `ISSUE` |
 | memo? | 500자까지. `ISSUE` 이면 비울 수 없다 |
 | checkedBy | 저장한 로그인 계정(`user.id`). 외래 키 없음 — `log_review.reviewedBy` 와 같은 까닭 |
