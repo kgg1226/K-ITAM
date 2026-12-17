@@ -57,6 +57,7 @@ export async function cleanDb(): Promise<void> {
   // 쓰기 시작할 때 다른 테스트에 행이 새는 것을 미리 막는다.
   await prisma.loginLog.deleteMany()
   await prisma.logReview.deleteMany()
+  await prisma.periodicCheck.deleteMany()
   // 접근 통제 (단계 6) — login_log 가 기기를 물고 있으므로 그 뒤에 지운다
   await prisma.deviceCookie.deleteMany()
   await prisma.block.deleteMany()

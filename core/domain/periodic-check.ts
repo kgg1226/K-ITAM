@@ -1,0 +1,134 @@
+// 정기 점검의 업무 · 주기 · 대상 기간 · 기한(03-flows 26, 03-decisions 13-249, 리뷰 R-188). 순수 함수만 둔다 — 외부 라이브러리 없음.
+// 날짜는 모두 한국 날짜 `YYYY-MM-DD` 문자열로 받는다(오늘은 부르는 쪽이 `kstToday()` 로 만든다).
+
+/** 업무 — 코드에 고정된 열(03-flows 26). `LOG_REVIEW` 는 `log_review`(03-flows 25), 나머지는 `periodic_check` 에 남는다 */
+export const CHECK_TASKS = [
+  'LOG_REVIEW', 'MONTHLY_EXPORT',
+  'RESTORE_REHEARSAL', 'CLOUD_REVIEW',
+  'ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION',
+] as const
+export type CheckTask = (typeof CHECK_TASKS)[number]
+
+/** `periodic_check` 에 남는 업무 — 로그 점검을 뺀 나머지 */
+export type StoredCheckTask = Exclude<CheckTask, 'LOG_REVIEW'>
+
+export function isStoredCheckTask(v: string): v is StoredCheckTask {
+  return v !== 'LOG_REVIEW' && (CHECK_TASKS as readonly string[]).includes(v)
+}
+
+export type CheckCycle = 'MONTHLY' | 'QUARTERLY' | 'HALF' | 'YEARLY'
+
+/** 화면 구획 순서 — 반기는 반기 업무가 생길 때(13-255) 그린다 */
+export const CHECK_CYCLES: readonly CheckCycle[] = ['MONTHLY', 'QUARTERLY', 'HALF', 'YEARLY']
+
+export const CHECK_CYCLE_OF: Readonly<Record<CheckTask, CheckCycle>> = {
+  LOG_REVIEW: 'MONTHLY',
+  MONTHLY_EXPORT: 'MONTHLY',
+  RESTORE_REHEARSAL: 'QUARTERLY',
+  CLOUD_REVIEW: 'QUARTERLY',
+  ASSET_AUDIT: 'YEARLY',
+  PERMISSION_REVIEW: 'YEARLY',
+  SECRET_ROTATION: 'YEARLY',
+}
+
+/** 메모 길이 상한(02-data-model `log_review.memo` · `periodic_check.memo`) */
+export const CHECK_MEMO_MAX = 500
+
+export type CheckResult = 'OK' | 'ISSUE'
+
+/** 메모 확인 — 이상 있음이면 비울 수 없고, 500자까지. 맞으면 null(앞뒤 공백을 뺀 값으로 본다) */
+export function checkMemoError(result: CheckResult, memo: string): 'required' | 'tooLong' | null {
+  const v = memo.trim()
+  if (v.length > CHECK_MEMO_MAX) return 'tooLong'
+  if (result === 'ISSUE' && v === '') return 'required'
+  return null
+}
+
+const pad = (n: number) => String(n).padStart(2, '0')
+
+function ymd(day: string): [number, number, number] {
+  return day.split('-').map(Number) as [number, number, number]
+}
+
+/** 그 달의 마지막 날 */
+function lastDay(y: number, m: number): string {
+  const d = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  return `${y}-${pad(m)}-${pad(d)}`
+}
+
+/**
+ * 오늘의 대상 기간(03-flows 26 "대상 기간 · 기한"). 매월 — **지난달**, 분기 — 이번 분기, 반기 — 이번 반기, 연 1회 — 올해.
+ * 꼴은 `YYYY-MM` · `YYYY-Qn` · `YYYY-Hn` · `YYYY`.
+ */
+export function currentPeriod(cycle: CheckCycle, today: string): string {
+  const [y, m] = ymd(today)
+  switch (cycle) {
+    case 'MONTHLY': return m === 1 ? `${y - 1}-12` : `${y}-${pad(m - 1)}`
+    case 'QUARTERLY': return `${y}-Q${Math.ceil(m / 3)}`
+    case 'HALF': return `${y}-H${m <= 6 ? 1 : 2}`
+    case 'YEARLY': return `${y}`
+  }
+}
+
+/** 바로 앞 기간 */
+export function previousPeriod(cycle: CheckCycle, period: string): string {
+  const y = Number(period.slice(0, 4))
+  switch (cycle) {
+    case 'MONTHLY': {
+      const m = Number(period.slice(5, 7))
+      return m === 1 ? `${y - 1}-12` : `${y}-${pad(m - 1)}`
+    }
+    case 'QUARTERLY': {
+      const q = Number(period.slice(6))
+      return q === 1 ? `${y - 1}-Q4` : `${y}-Q${q - 1}`
+    }
+    case 'HALF': return period.endsWith('H1') ? `${y - 1}-H2` : `${y}-H1`
+    case 'YEARLY': return `${y - 1}`
+  }
+}
+
+/** 기한(한국 날짜) — 매월은 **다음 달 10일**(점검하는 달의 10일), 분기 · 반기는 마지막 날, 연 1회는 12월 31일 */
+export function periodDeadline(cycle: CheckCycle, period: string): string {
+  const y = Number(period.slice(0, 4))
+  switch (cycle) {
+    case 'MONTHLY': {
+      const m = Number(period.slice(5, 7))
+      return m === 12 ? `${y + 1}-01-10` : `${y}-${pad(m + 1)}-10`
+    }
+    case 'QUARTERLY': return lastDay(y, Number(period.slice(6)) * 3)
+    case 'HALF': return period.endsWith('H1') ? `${y}-06-30` : `${y}-12-31`
+    case 'YEARLY': return `${y}-12-31`
+  }
+}
+
+export type CheckTarget = { period: string; deadline: string; overdue: boolean }
+
+/**
+ * 오늘 보일 줄의 기간과 기한 지남(03-flows 26 "기한 지남").
+ *
+ * - 분기 · 반기 · 연 1회 — 바로 앞 기간이 미완료면 그 기간을 "기한 지남" 으로 보인다(기한이 이미 지났다). 그 기간을 마치면 이번 기간으로 넘어간다.
+ * - 매월 — 대상은 지난달 하나뿐이다. 이번 달 10일이 지나도록 미완료면 그 달이 "기한 지남" 이다. 그 앞 달은 묻지 않는다 —
+ *   로그 점검(03-flows 25 · 13-241)이 지난달분만 받으므로 같은 줄의 두 업무를 같은 규칙으로 둔다.
+ * - 두 기간 앞은 묻지 않는다 — 빠진 기간은 기록이 없는 채로 남는다.
+ *
+ * `done` 은 이 업무의 기록이 있는 기간.
+ */
+export function checkTarget(cycle: CheckCycle, today: string, done: ReadonlySet<string>): CheckTarget {
+  const now = currentPeriod(cycle, today)
+  if (cycle !== 'MONTHLY') {
+    const prev = previousPeriod(cycle, now)
+    const prevDeadline = periodDeadline(cycle, prev)
+    if (!done.has(prev) && prevDeadline < today) return { period: prev, deadline: prevDeadline, overdue: true }
+  }
+  const deadline = periodDeadline(cycle, now)
+  return { period: now, deadline, overdue: !done.has(now) && deadline < today }
+}
+
+/** 화면의 대상 기간 — "2026/11" · "2026 4분기" · "2026 하반기" · "2026"(screens "정기 점검") */
+export function periodLabel(period: string): string {
+  const y = period.slice(0, 4)
+  if (/^\d{4}-\d{2}$/.test(period)) return `${y}/${period.slice(5, 7)}`
+  if (/^\d{4}-Q[1-4]$/.test(period)) return `${y} ${period.slice(6)}분기`
+  if (/^\d{4}-H[12]$/.test(period)) return `${y} ${period.endsWith('H1') ? '상반기' : '하반기'}`
+  return y
+}

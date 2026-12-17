@@ -150,6 +150,7 @@ const CORE_TABLE: Record<string, string> = {
   notificationMute: '끈 알림. 본인이 core/app/settings 의 받을 알림 창구로 끄고, notify() 가 받는 사람을 고를 때 읽는다(03-flows 17)',
   userPref: '개인 설정(닫아 둔 화면 안내). 본인이 core/app/settings 의 창구로만 고친다',
   changeLog: '변경 이력. core/app/record/change-log 의 writeChangeLog() 로만 쓴다',
+  periodicCheck: '정기 점검 기록(03-flows 26 · 리뷰 R-188). 업무가 로그인 이력 · 내보내기 · 실사에 걸쳐 core/app/record/periodic-check 만 읽고 쓴다(02-data-model — log_review 옆)',
   appSetting: '앱 설정(자산번호 양식 등). core/app 만 읽고 쓴다',
 }
 

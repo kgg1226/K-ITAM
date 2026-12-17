@@ -5,10 +5,7 @@ import { canAddIpAllow, canReadIpGuard, canSeeLoginLog } from '@/core/domain/aut
 export const slot: Slot = {
   id: 'ip-guard',
   layer: 2,
-  // 오늘 할 일 — 지난달분 로그 점검(03-flows 25 · 13-241). 로그인 이력을 볼 수 있는 사람에게만
-  panels: [
-    { place: 'dashboard.today', order: 50, can: canSeeLoginLog, load: () => import('./pages/today-log-review') },
-  ],
+  // 오늘 할 일의 로그 점검은 core 의 "정기 점검 n건" 하나로 합쳤다(03-flows 26 · 13-249 ⑥, 리뷰 R-188)
   navs: [
     { label: '로그인 이력', href: '/settings/login-log', order: 96, can: canSeeLoginLog, icon: 'login' },
     // 관리자 설정의 접속 보안 탭이다(2026-11-23 — 로그인 이력의 탭에서 옮겼다, rulebook 04-ui · screens.md). URL 은 그대로 둔다.

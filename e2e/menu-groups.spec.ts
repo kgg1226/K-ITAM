@@ -10,7 +10,7 @@ import { overflowsX, watchErrors } from './helpers'
 const GROUPS = [
   { menu: '조직', tabs: [['임직원', '/ko/people'], ['조직도', '/ko/settings/org'], ['직무 및 보안 등급', '/ko/settings/job-roles']] },
   { menu: '분류', tabs: [['분류', '/ko/settings/classification'], ['속성 정의', '/ko/settings/attributes']] },
-  { menu: '기록', tabs: [['변경 이력', '/ko/settings/changes'], ['로그인 이력', '/ko/settings/login-log'], ['내보내기', '/ko/exports']] },
+  { menu: '기록', tabs: [['변경 이력', '/ko/settings/changes'], ['로그인 이력', '/ko/settings/login-log'], ['내보내기', '/ko/exports'], ['정기 점검', '/ko/settings/checks']] },
 ] as const
 
 const side = (page: Page) => page.getByRole('navigation', { name: '주 메뉴' })

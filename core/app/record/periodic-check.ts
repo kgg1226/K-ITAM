@@ -1,0 +1,132 @@
+// 정기 점검(03-flows 26, 03-decisions 13-249, 리뷰 R-188 — ISMS-P 2.9.3 · 2.10.2 · 2.5.5 · 2.1.3 · 2.9.5).
+//
+// 표 `periodic_check` 는 core 의 것이다(02-data-model — `log_review` 옆). 로그 점검 줄은 ip-guard 의 `log_review` 를 **읽기만** 한다 —
+// 기록은 로그인 이력 화면과 같은 창구(`/api/ip-guard/log-review`)로 남겨 두 화면이 같은 한 줄을 본다(13-249 ⑤).
+// 조회 · 저장 모두 줄마다 서버가 판정한다(`canCheckTask`, 절대 규칙 7). 볼 줄이 없으면 탭이 없다(404).
+
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { canCheckTask, canSeePeriodicChecks } from '@/core/domain/auth/policy'
+import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
+import { kstToday } from '@/core/domain/day'
+import {
+  CHECK_CYCLE_OF, CHECK_TASKS, checkMemoError, checkTarget, isStoredCheckTask, periodLabel, previousPeriod, currentPeriod,
+  type CheckCycle, type CheckResult, type CheckTask, type StoredCheckTask,
+} from '@/core/domain/periodic-check'
+import { common } from '@/core/locales/ko'
+import { prisma } from '@/core/infra/db'
+import { actorNameLabeler } from '@/core/app/account/names'
+import { writeChangeLog } from '@/core/app/record/change-log'
+
+/** 정기 점검 줄 하나 — 화면으로 보내는 값(절대 규칙 2). 메모는 싣지 않는다 — 변경 이력 · 내보내기에 남는다 */
+export type PeriodicCheckRowDto = {
+  task: CheckTask
+  cycle: CheckCycle
+  /** `YYYY-MM` · `YYYY-Qn` · `YYYY` — 기록할 때 그대로 돌려보낸다 */
+  period: string
+  periodLabel: string
+  /** 한국 날짜 `YYYY-MM-DD` */
+  deadline: string
+  overdue: boolean
+  done: { day: string; checker: string; result: CheckResult } | null
+}
+
+export type PeriodicChecksDto = { rows: PeriodicCheckRowDto[] }
+
+/** 이 사람이 볼 수 있는 업무 — 없으면 탭이 없다 */
+function visibleTasks(ctx: Ctx): CheckTask[] {
+  if (!canSeePeriodicChecks(ctx)) throw new NotFound()
+  return CHECK_TASKS.filter((t) => canCheckTask(ctx, t))
+}
+
+/** 오늘 볼 수 있는 기간 둘(바로 앞 · 지금) — 그 밖의 기록은 읽지 않는다 */
+function periodsToRead(cycle: CheckCycle, today: string): string[] {
+  const now = currentPeriod(cycle, today)
+  return [previousPeriod(cycle, now), now]
+}
+
+type DoneRow = { period: string; at: Date; by: string; result: CheckResult }
+
+async function doneOf(tasks: readonly CheckTask[], today: string): Promise<Map<CheckTask, DoneRow[]>> {
+  const out = new Map<CheckTask, DoneRow[]>(tasks.map((t) => [t, []]))
+  const stored = tasks.filter(isStoredCheckTask)
+  const wanted = [...new Set(stored.flatMap((t) => periodsToRead(CHECK_CYCLE_OF[t], today)))]
+  const [checks, reviews] = await Promise.all([
+    stored.length === 0 ? [] : prisma.periodicCheck.findMany({
+      where: { task: { in: stored }, period: { in: wanted } },
+      select: { task: true, period: true, checkedAt: true, checkedBy: true, result: true },
+    }),
+    tasks.includes('LOG_REVIEW')
+      ? prisma.logReview.findMany({
+        where: { month: { in: periodsToRead('MONTHLY', today) } },
+        select: { month: true, reviewedAt: true, reviewedBy: true, result: true },
+      })
+      : [],
+  ])
+  for (const c of checks) out.get(c.task)?.push({ period: c.period, at: c.checkedAt, by: c.checkedBy, result: c.result })
+  for (const r of reviews) out.get('LOG_REVIEW')?.push({ period: r.month, at: r.reviewedAt, by: r.reviewedBy, result: r.result })
+  return out
+}
+
+/** 정기 점검 탭(screens "정기 점검") — 볼 수 있는 업무마다 오늘의 줄 하나 */
+export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Promise<PeriodicChecksDto> {
+  const tasks = visibleTasks(ctx)
+  const today = kstToday(now)
+  const done = await doneOf(tasks, today)
+  const name = await actorNameLabeler([...done.values()].flat().map((d) => d.by))
+  const rows = tasks.map((task): PeriodicCheckRowDto => {
+    const cycle = CHECK_CYCLE_OF[task]
+    const mine = done.get(task) ?? []
+    const target = checkTarget(cycle, today, new Set(mine.map((d) => d.period)))
+    const hit = mine.find((d) => d.period === target.period)
+    return {
+      task, cycle, period: target.period, periodLabel: periodLabel(target.period), deadline: target.deadline, overdue: target.overdue,
+      done: hit ? { day: kstToday(hit.at), checker: name(hit.by), result: hit.result } : null,
+    }
+  })
+  return { rows }
+}
+
+/** 대시보드 오늘 할 일 "정기 점검 n건"(03-flows 26 "대시보드") — 볼 수 있는 줄 가운데 미완료 수와 그중 기한 지남 수 */
+export async function countOpenPeriodicChecks(ctx: Ctx, now: Date = new Date()): Promise<{ open: number; overdue: number }> {
+  const { rows } = await listPeriodicChecks(ctx, now)
+  const open = rows.filter((r) => !r.done)
+  return { open: open.length, overdue: open.filter((r) => r.overdue).length }
+}
+
+/**
+ * 완료 기록(03-flows 26 "입력" · "고침 · 지움" · "기록"). 기간은 서버가 오늘로 다시 정한 대상과 같아야 한다 — 화면을 연 뒤 다른 사람이
+ * 그 기간을 마쳤으면 "이미 점검 기록이 있습니다" 로 거절한다. 같은 업무 · 기간 두 번째 저장도 같다(`(task, period)` 유일).
+ * 저장과 같은 트랜잭션에 `PERIODIC_CHECK` 한 줄(after = 업무 · 대상 기간 · 결과 · 메모). 로그 점검은 여기로 오지 않는다(ip-guard 창구).
+ */
+export async function createPeriodicCheck(
+  ctx: Ctx, input: { task: string; period: string; result: CheckResult; memo: string }, now: Date = new Date(),
+): Promise<void> {
+  if (!isStoredCheckTask(input.task) || !canCheckTask(ctx, input.task)) throw new NotFound()
+  const task: StoredCheckTask = input.task
+  const bad = checkMemoError(input.result, input.memo)
+  if (bad === 'required') throw new Invalid(common.reviewMemoRequired)
+  if (bad === 'tooLong') throw new Invalid(common.reviewMemoTooLong)
+  const today = kstToday(now)
+  const cycle = CHECK_CYCLE_OF[task]
+  const memo = input.memo.trim() || null
+  try {
+    await prisma.$transaction(async (tx) => {
+      const done = await tx.periodicCheck.findMany({
+        where: { task, period: { in: periodsToRead(cycle, today) } }, select: { period: true },
+      })
+      const target = checkTarget(cycle, today, new Set(done.map((d) => d.period)))
+      if (target.period !== input.period || done.some((d) => d.period === target.period)) throw new Conflict(common.reviewDone)
+      const row = await tx.periodicCheck.create({
+        data: { task, period: target.period, result: input.result, memo, checkedBy: ctx.userId, checkedAt: now },
+      })
+      await writeChangeLog(tx, ctx, {
+        entity: 'periodic_check', entityId: row.id, type: 'PERIODIC_CHECK',
+        label: `${common.checks.task[task]} · ${periodLabel(target.period)}`, action: 'CREATE',
+        after: { task, period: target.period, result: input.result, memo },
+      })
+    })
+  } catch (e) {
+    if (typeof e === 'object' && e !== null && (e as { code?: string }).code === 'P2002') throw new Conflict(common.reviewDone)
+    throw e
+  }
+}

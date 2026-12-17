@@ -1,6 +1,7 @@
 import { MAX_LEVEL, type Area, type Ctx, type Level } from './ctx'
 import type { NotifyKind } from '../notify/kinds'
 import type { FieldSpec } from './visibility'
+import { CHECK_TASKS, type CheckTask } from '../periodic-check'
 
 // 권한 기준은 docs/design/07-permissions.md 의 "권한 항목과 단계" · "동작이 어느 항목을 따르나" 표다.
 // **역할(role) · 실제 권한(perms) · 공개 범위(visibility) · IP 제한 대상(ipRestricted) 은 이 파일에서만 읽는다**
@@ -195,6 +196,18 @@ export const canReadExport = (ctx: Ctx, snapshot: { hasCost: boolean }) =>
 
 /** 로그인 이력 조회 — `login_log` 조회. */
 export const canSeeLoginLog = (ctx: Ctx) => canRead(ctx, 'login_log')
+
+// ── 정기 점검(03-flows 26 "누가", 03-decisions 13-249 ⑦) ──
+
+/**
+ * 정기 점검 줄 하나를 보고 기록할 수 있는가 — 조회와 저장이 같은 판정이다. 로그 점검은 로그인 이력 조회, 월간 내보내기 확인은
+ * `export` 조회, 나머지 다섯은 최고 관리자.
+ */
+export const canCheckTask = (ctx: Ctx, task: CheckTask) =>
+  task === 'LOG_REVIEW' ? canSeeLoginLog(ctx) : task === 'MONTHLY_EXPORT' ? canReadExports(ctx) : isSuperadmin(ctx)
+
+/** 정기 점검 탭 · 오늘 할 일 — 볼 줄이 하나라도 있을 때만(묶음 메뉴 규칙) */
+export const canSeePeriodicChecks = (ctx: Ctx) => CHECK_TASKS.some((t) => canCheckTask(ctx, t))
 
 /**
  * IP 제한이 이 사용자에게 걸리는가. **최고 관리자는 늘, 그 밖에는 최고 관리자가 지정한 사람**(03-flows 2 · 03-decisions 7-8).

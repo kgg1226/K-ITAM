@@ -79,7 +79,7 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
     'canRegisterAsset', 'canWriteAsset', 'canManageAccount', 'canReadAllAccounts', 'canSeeCost', 'canManageEol',
     'canWriteAttachment', 'canExport', 'canReadExport', 'canReportLost', 'canJudgeLoss', 'canRunAudit', 'canImportAssets',
     // 조회 · 삭제 단계의 판정(05-questions U3-9) — 옛 ADMIN 은 한 판정으로 함께 하던 일이다
-    'canDeleteSoftware', 'canDeleteOrg', 'canDeleteJobRole', 'canDeleteClassification', 'canReadLoss', 'canReadAudit', 'canReadExports',
+    'canDeleteSoftware', 'canDeleteOrg', 'canDeleteJobRole', 'canDeleteClassification', 'canReadLoss', 'canReadAudit', 'canReadExports', 'canSeePeriodicChecks',
     // 단계 U-5 — 그 소프트웨어의 할당 · 해제(관리 책임자도), 첨부 지우기를 올리기와 가름
     'canManageAccountOf', 'canDeleteAttachment',
   ]
@@ -141,7 +141,7 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
 
   it('목록이 policy.ts 의 판정을 빠짐없이 덮는다 — 새 판정이 생기면 여기에 줄을 더한다', () => {
     const always = ['canReadClassification', 'canReadDirectory', 'canReadAsset', 'canReadSoftware', 'canReadEol', 'canReadAttachment', 'canReadInbox', 'canSendFeedback']
-    const special = ['isSuperadmin', 'isIpRestricted', 'canReceive', 'canSeeField', 'canAcceptManager', 'canRequestAccount', 'isAssignableKind']
+    const special = ['isSuperadmin', 'isIpRestricted', 'canReceive', 'canSeeField', 'canAcceptManager', 'canRequestAccount', 'isAssignableKind', 'canCheckTask']
     const exported = Object.entries(policy).filter(([, v]) => typeof v === 'function').map(([k]) => k).sort()
     expect(exported).toEqual([...WAS_ADMIN, ...COST_EDIT, ...SUPER_ONLY, ...Object.keys(ADMIN_SETTINGS), ...JOB_GRADE_READ, ...always, ...special].sort())
   })
