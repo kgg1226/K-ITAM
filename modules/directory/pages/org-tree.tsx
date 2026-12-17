@@ -59,7 +59,7 @@ export default async function OrgTreePage(props: {
       {/* 묶음 메뉴의 탭 줄 — 목록은 core 가 번호대로 모은다(rulebook 04-ui "묶음 메뉴", 리뷰 R-50) */}
       <Tabs items={tabsOf(ctx, '/settings/org')} current="/settings/org" locale={locale} />
       <PageHead
-        title={ko.orgTitle} desc={ko.orgHelp}
+        title={ko.orgTitle}
         primary={canManage ? <Link className="btn btn--primary" href={`${base}?new=1`}>{ko.orgAdd}</Link> : undefined}
       />
 
@@ -81,7 +81,6 @@ export default async function OrgTreePage(props: {
                 barWidth="minmax(0, 0.9fr)" note={maxPeople > 0 ? ko.orgBarNote : undefined}
                 nodes={toTree(tree, labels, base, maxPeople)} pickedId={picked?.node.id ?? null} baseHref={base}
               />
-              <p className="class-tree__note">{ko.orgTreeNote}</p>
             </>
           )}
         </nav>}
@@ -189,7 +188,7 @@ function Members({ people, locale, showEmail, showJob, showAssets, showAccounts 
   if (people.length === 0) return <p className="org-members__none">{ko.orgMembersEmpty}</p>
   return (
     <section className="card org-members" aria-labelledby="org-members-title">
-      <h2 id="org-members-title">{ko.orgMembers}</h2>
+      <h2 id="org-members-title">{ko.orgMembersTitle(people.length)}</h2>
       {(
         <div className="org-members__scroll" role="region" aria-labelledby="org-members-title" tabIndex={0}>
           <table className="org-members__table">
@@ -224,7 +223,6 @@ function Members({ people, locale, showEmail, showJob, showAssets, showAccounts 
           </table>
         </div>
       )}
-      <p className="org-members__note">{ko.orgMembersNote}</p>
     </section>
   )
 }

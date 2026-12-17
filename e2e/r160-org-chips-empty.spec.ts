@@ -52,7 +52,7 @@ test('조직 칩 숫자 = 누른 뒤 목록 인원 = 조직도 막대 숫자 —
       await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(23, 24, 28)')
     }
     const org = card(page, '조직별 재직자')
-    await expect(org.locator('.info-card__note')).toHaveText('하위 조직 포함 · 누르면 목록이 좁혀집니다')
+    await expect(org.locator('.info-card__note')).toHaveText('하위 조직 포함')
     // 개발본부 = 본부 1 + 개발팀 2(휴직 포함) + 플랫폼팀 1(퇴사 뺌) — 칩의 합(9)은 재직 · 휴직 인원(6)보다 크다
     await expect(org.locator('.people-fig__chip')).toHaveText(['개발본부 4', '개발팀 2', '운영팀 2', '플랫폼팀 1'])
     expect(await overflowsX(page)).toBe(false)

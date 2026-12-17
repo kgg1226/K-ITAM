@@ -86,7 +86,7 @@ test('조직도 — 줄마다 인원 막대, 상세의 조직장 줄 · 숫자 �
   await page.setViewportSize({ width: 1280, height: 1000 })
   await page.goto(`/ko/settings/org?org=${f.top}`)
   // 조직도 — 막대 안내, 줄마다 막대(값 글자와 같은 수라 읽기 도구에는 숨김), 고른 줄
-  await expect(page.locator('.tree__note')).toHaveText('막대 길이 = 하위 조직 포함 인원 · 퇴사자 제외')
+  await expect(page.locator('.tree__note')).toHaveText('하위 포함 · 퇴사자 제외')
   const row = page.getByRole('treeitem', { name: new RegExp(`^${f.name} 4명$`) })
   await expect(row).toHaveAttribute('aria-current', 'true')
   await expect(row.locator('.tree__bar i')).toHaveCount(1)

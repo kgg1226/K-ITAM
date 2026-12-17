@@ -3379,9 +3379,7 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .org-members__table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .org-members__email { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
 .org-members__status { margin-left: 6px; }
-.org-members__note { margin: 0; font-size: 13px; color: var(--tx3); }
 .org-members__none { margin: 12px 0 0; font-size: 13px; color: var(--tx3); }
-.org-members__note { margin-top: 10px; font-size: 13px; }
 
 /* 임직원 상세 — 머리의 "정보 수정" · 더 보기가 여는 칸(U-12f, S-2, 정본 Ex06) */
 .person-action { margin: 0 0 20px; max-width: 40rem; }
@@ -4137,7 +4135,7 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .org-fig__unit { font-size: 13px; color: var(--tx3); }
 .org-fig__bar { display: block; height: 8px; border-radius: 4px; background: var(--a200); overflow: hidden; }
 .org-fig__bar i { display: block; height: 100%; min-width: 4px; background: var(--a700); border-radius: 4px 0 0 4px; }
-.org-fig__sub, .org-fig__note { margin: 0; font-size: 12px; color: var(--tx3); overflow-wrap: anywhere; }
+.org-fig__sub { margin: 0; font-size: 12px; color: var(--tx3); overflow-wrap: anywhere; }
 .org-split { display: flex; flex-direction: column; gap: 8px; }
 .org-split__title { margin: 0; font-size: 13px; font-weight: 600; color: var(--tx2); }
 .org-split__empty { margin: 0; font-size: 13px; color: var(--tx2); }
@@ -4159,7 +4157,7 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .org-fig .org-fig__num { white-space: nowrap; overflow-wrap: normal; }
 /* 좁은 카드에서 금액이 줄을 넘기지 않게 대표 숫자를 22px 로(글자 크기 여섯 단계 안, 13-218) */
 @container (max-width: 11rem) { .org-fig .org-fig__num { font-size: 22px; } }
-.org-fig .org-fig__sub, .org-fig .org-fig__note { word-break: keep-all; }
+.org-fig .org-fig__sub { word-break: keep-all; }
 
 /* ── 로그 점검 한 줄 (R-177, 03-flows 25 · 13-241, 그림 log-review-1215) ─────────── */
 /* 로그인 이력 머리 아래 요약 띠 한 줄. 이상 있음만 주황 글자(색만으로 알리지 않는다 — 글자로도 "이상 있음") */

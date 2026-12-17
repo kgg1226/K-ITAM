@@ -22,7 +22,7 @@ export default async function OrgCosts({ ctx, subjectId }: PanelProps) {
   const pct = all > 0n ? Number((amt * 1000n) / all) / 10 : null
   return (
     <section className="org-fig org-cost" aria-labelledby="org-cost-title">
-      <h2 id="org-cost-title" className="org-fig__label">{d.orgTitle}</h2>
+      <h2 id="org-cost-title" className="org-fig__label" title={d.orgOneNote}>{d.orgTitle}</h2>
       <p className="org-fig__big"><b className="org-fig__num">{won(row.amountKrw)}</b></p>
       {pct !== null && (
         <div className="org-fig__bar" role="img" aria-label={d.orgShareLabel(won(row.amountKrw), won(all.toString()))}>
@@ -30,7 +30,6 @@ export default async function OrgCosts({ ctx, subjectId }: PanelProps) {
         </div>
       )}
       <p className="org-fig__sub">{pct !== null ? d.orgShareLine(Math.round(pct), row.people) : d.orgPeopleLine(row.people)}</p>
-      <p className="org-fig__note">{d.orgOneNote}</p>
     </section>
   )
 }
