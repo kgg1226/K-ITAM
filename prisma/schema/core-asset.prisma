@@ -1,45 +1,45 @@
 model Asset {
-  id             String          @id @default(uuid()) @db.Uuid
-  assetNo        String          @unique @map("asset_no")
-  serial         String?
-  name           String
-  classId        String?         @map("class_id") @db.Uuid
+  id                 String          @id @default(uuid()) @db.Uuid
+  assetNo            String          @unique @map("asset_no")
+  serial             String?
+  name               String
+  classId            String?         @map("class_id") @db.Uuid
   // 분류를 쓰는 자산이 있으면 DB 가 삭제를 막는다. 선택 관계의 기본값 SetNull 을 쓰지 않는다.
-  class          Classification? @relation(fields: [classId], references: [id], onDelete: Restrict)
-  attrs          Json            @default("{}")
-  opStatus       OpStatus        @default(IN_STOCK) @map("op_status")
-  incidentStatus IncidentStatus  @default(NONE) @map("incident_status")
-  auditUnchecked Boolean         @default(false) @map("audit_unchecked")
-  warrantyUntil  DateTime?       @map("warranty_until") @db.Date
-  eolUntil       DateTime?       @map("eol_until") @db.Date
-  holderId       String?         @map("holder_id") @db.Uuid
+  class              Classification? @relation(fields: [classId], references: [id], onDelete: Restrict)
+  attrs              Json            @default("{}")
+  opStatus           OpStatus        @default(IN_STOCK) @map("op_status")
+  incidentStatus     IncidentStatus  @default(NONE) @map("incident_status")
+  auditUnchecked     Boolean         @default(false) @map("audit_unchecked")
+  warrantyUntil      DateTime?       @map("warranty_until") @db.Date
+  eolUntil           DateTime?       @map("eol_until") @db.Date
+  holderId           String?         @map("holder_id") @db.Uuid
   /// 관리 책임자(02-data-model, 03-decisions U-9). 맡은 자산을 수정 · 할당 · 회수한다(단계 U-5b). 퇴사해도 비우지 않는다.
-  managerId        String?       @map("manager_id") @db.Uuid
+  managerId          String?         @map("manager_id") @db.Uuid
   /// 이관을 기다리는 관리 책임자(03-decisions 8-3). 받는 사람이 확인하면 managerId 로 옮기고 비운다.
-  managerPendingId String?       @map("manager_pending_id") @db.Uuid
-  ciaC           Int             @default(1) @map("cia_c")
-  ciaI           Int             @default(1) @map("cia_i")
-  ciaA           Int             @default(1) @map("cia_a")
-  ciaSource      CiaSource       @default(INHERITED) @map("cia_source")
-  inheritedFrom  String?         @map("inherited_from") @db.Uuid
-  model          String?
-  osProduct      String?         @map("os_product")
-  osRelease      String?         @map("os_release")
-  osEdition      String?         @map("os_edition")
+  managerPendingId   String?         @map("manager_pending_id") @db.Uuid
+  ciaC               Int             @default(1) @map("cia_c")
+  ciaI               Int             @default(1) @map("cia_i")
+  ciaA               Int             @default(1) @map("cia_a")
+  ciaSource          CiaSource       @default(INHERITED) @map("cia_source")
+  inheritedFrom      String?         @map("inherited_from") @db.Uuid
+  model              String?
+  osProduct          String?         @map("os_product")
+  osRelease          String?         @map("os_release")
+  osEdition          String?         @map("os_edition")
   /// 개별 구매가(원, 02-data-model, 03-decisions 7-3, 단계 U-7). 이 자산을 가리키는 일회성 계약이 없을 때만 쓴다 — 둘 다 있으면
   /// 계약이 이긴다. 쓰고 고치는 것은 cost 의 "구매 정보" 조각이며 asset_event(UPDATE)에 전·후가 남는다.
-  purchasePrice  BigInt?         @map("purchase_price")
+  purchasePrice      BigInt?         @map("purchase_price")
   /// 개별 구매일. 위와 같다.
-  purchasedAt    DateTime?       @map("purchased_at") @db.Date
+  purchasedAt        DateTime?       @map("purchased_at") @db.Date
   /// 교체 안 함(02-data-model, 03-decisions 13-187, 리뷰 R-99). 켜면 재무 "교체 예상가" 에서만 뺀다 — 감가상각 · 잔존가는 그대로.
-  noReplace      Boolean         @default(false) @map("no_replace")
+  noReplace          Boolean         @default(false) @map("no_replace")
   /// 지금 대여(02-data-model, 03-decisions 13-255, 리뷰 R-193). 보조저장매체 표시 분류의 자산을 배정할 때 채우고 회수할 때 비운다.
   /// 승인자(임직원). 퇴사해도 비우지 않는다
-  loanApproverId String?         @map("loan_approver_id") @db.Uuid
+  loanApproverId     String?         @map("loan_approver_id") @db.Uuid
   /// 대여 사유(200자)
-  loanReason     String?         @map("loan_reason")
+  loanReason         String?         @map("loan_reason")
   /// 반납 예정일. 연장은 이 값만 바꾸고 asset_event LOAN_EXTEND 에 남긴다
-  loanDueAt      DateTime?       @map("loan_due_at") @db.Date
+  loanDueAt          DateTime?       @map("loan_due_at") @db.Date
   /// 지금 반출(02-data-model, 03-decisions 13-256, 리뷰 R-194). 반출 기록 때 채우고 반입 기록 때 비운다. 운영 상태와 무관
   /// 반출일
   carryOutAt         DateTime?       @map("carry_out_at") @db.Date
@@ -51,22 +51,24 @@ model Asset {
   carryOutApproverId String?         @map("carry_out_approver_id") @db.Uuid
   /// 반입 예정일. 연장은 이 값만 바꾸고 asset_event CARRY_EXTEND 에 남긴다
   carryInDueAt       DateTime?       @map("carry_in_due_at") @db.Date
-  version        Int             @default(0)
-  createdAt      DateTime        @default(now()) @map("created_at")
-  updatedAt      DateTime        @updatedAt @map("updated_at")
+  version            Int             @default(0)
+  createdAt          DateTime        @default(now()) @map("created_at")
+  updatedAt          DateTime        @updatedAt @map("updated_at")
 
-  holder          Person?          @relation(fields: [holderId], references: [id])
-  manager         Person?          @relation("AssetManager", fields: [managerId], references: [id], onDelete: Restrict)
-  loanApprover    Person?          @relation("AssetLoanApprover", fields: [loanApproverId], references: [id], onDelete: Restrict)
-  carryOutApprover Person?         @relation("AssetCarryApprover", fields: [carryOutApproverId], references: [id], onDelete: Restrict)
-  managerPending  Person?          @relation("AssetManagerPending", fields: [managerPendingId], references: [id], onDelete: Restrict)
-  events          AssetEvent[]
-  attachments     Attachment[]
+  holder           Person?          @relation(fields: [holderId], references: [id])
+  manager          Person?          @relation("AssetManager", fields: [managerId], references: [id], onDelete: Restrict)
+  loanApprover     Person?          @relation("AssetLoanApprover", fields: [loanApproverId], references: [id], onDelete: Restrict)
+  carryOutApprover Person?          @relation("AssetCarryApprover", fields: [carryOutApproverId], references: [id], onDelete: Restrict)
+  managerPending   Person?          @relation("AssetManagerPending", fields: [managerPendingId], references: [id], onDelete: Restrict)
+  events           AssetEvent[]
+  attachments      Attachment[]
   // 계약 대상. 자산을 지울 때 계약이 걸려 있으면 DB 가 막는다.
-  contractTargets ContractTarget[]
+  contractTargets  ContractTarget[]
   // 교체 판정 확인 기록. 자산을 지우면 함께 지운다.
-  eolReviews      EolReview[]
-  auditItems      AuditItem[]
+  eolReviews       EolReview[]
+  auditItems       AuditItem[]
+
+  accessLocations AccessLocation[]
 
   @@index([opStatus])
   @@index([holderId])

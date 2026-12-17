@@ -315,6 +315,7 @@ flowchart TD
 | IP 제한 | `IP_GUARD_UPDATE` `IP_GUARD_CONFIRM` `IP_ALLOW_ADD` `IP_ALLOW_REMOVE` |
 | 자동 차단 | `BLOCK_RELEASE` `BLOCK_PERMANENT` |
 | 로그 점검 | `LOG_REVIEW` — 지난달분 로그인 이력 · 변경 이력을 점검했다(대상 달 · 결과 · 메모, 25 — 2026-12-16 13-241) |
+| 접속 위치 | `ACCESS_LOCATION_IMPORT` — VPN 접속 기록 CSV 를 넣었다(건수만, 이메일 · IP 는 싣지 않는다) · `ACCESS_LOCATION_REVIEW` — 미확인 줄을 확인했다(결과 · 메모) · `ACCESS_LOCATION_PURGE` — 보관 기간(1년)이 지나 지웠다. 지운 건수와 기준일만(30 — 2026-12-17 13-257, 리뷰 R-195). 켜기 · 끄기 · 공지문 · 근무지는 `SETTING_UPDATE`(대상 `app_setting` · `work_location`) |
 | 실사 회차 | `AUDIT_ROUND_OPEN` `AUDIT_ROUND_CLOSE` |
 | CSV 가져오기 | `IMPORT_UPLOAD` `IMPORT_APPLY` `IMPORT_DISCARD` `IMPORT_REVERT` `IMPORT_PURGE` |
 | 월간 내보내기 | `EXPORT_CREATE` `EXPORT_PURGE` |

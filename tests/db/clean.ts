@@ -32,6 +32,8 @@ export async function cleanDb(): Promise<void> {
   // 의견(리뷰 R-46) — 다른 표를 물지 않는다
   await prisma.feedback.deleteMany()
   await prisma.storedFile.deleteMany()
+  // 접속 위치 기록(리뷰 R-195) — 사람 · 자산을 물고 있어 둘보다 먼저
+  await prisma.accessLocation.deleteMany()
   // 지원 종료 (층 2) — eolReview 가 자산을 물고 있으므로 자산보다 먼저 지운다
   await prisma.eolReview.deleteMany()
   await prisma.osEol.deleteMany()
@@ -43,6 +45,8 @@ export async function cleanDb(): Promise<void> {
   await prisma.changeLog.deleteMany()
   await prisma.personDisposal.deleteMany()
   await prisma.person.deleteMany()
+  // 근무지(리뷰 R-195) — 사람이 물고 있어 사람 뒤에
+  await prisma.workLocation.deleteMany()
   await prisma.org.deleteMany()
   await prisma.jobRole.deleteMany()
   // 분류 (층 0)

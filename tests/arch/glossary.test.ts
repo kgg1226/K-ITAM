@@ -92,6 +92,10 @@ const SCREEN: Record<string, Record<string, string>> = {
   // 정기 점검 탭의 업무 이름(리뷰 R-188) — 로그 점검은 log_review 라 이 축에 없다
   PeriodicCheckTask: Object.fromEntries(Object.entries(common.checks.task).filter(([k]) => k !== 'LOG_REVIEW')),
   MediaReviewCycle: common.mediaCycle,
+  // 접속 위치 기록(리뷰 R-195)
+  AccessLocationStatus: ipGuard.access.status,
+  AccessReviewResult: ipGuard.access.reviewed,
+  AccessNoticeMethod: ipGuard.access.method,
   ImportStatus: integrity.importStatus,
   ConflictMatch: integrity.importMatch,
   AuditItemStatus: inventoryAudit.auditStatus,

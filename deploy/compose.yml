@@ -20,6 +20,8 @@ x-app: &app
     BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
     BETTER_AUTH_URL: https://${LEDGER_HOST}
     KOREAEXIM_API_KEY: ${KOREAEXIM_API_KEY:-}
+    # 접속 위치 기록의 IP 위치 DB(06-tech-choices "IP 위치 DB", 리뷰 R-195). 운영자가 ./geo 에 받아 두고 파일 이름을 적는다. 비면 판정하지 않는다.
+    ACCESS_GEO_CSV: ${ACCESS_GEO_CSV:-}
     # 중요 알림 5종을 Slack 으로도 알린다(03-flows 17). 비어 있으면 보내지 못하고 알림함에만 남는다.
     SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
     SCHEDULER: "on"
@@ -27,6 +29,7 @@ x-app: &app
     - uploads:/var/lib/ledger/uploads
     - imports:/var/lib/ledger/imports
     - exports:/var/lib/ledger/exports
+    - ./geo:/var/lib/ledger/geo:ro
 
 services:
   nginx:

@@ -4,11 +4,18 @@
 // 훅이 읽기 때문이다(02-data-model "접근 통제 표는 core 에 둔다"). 이 모듈은 설정을 바꾸고 보여 준다.
 // 집행(차단·검사·기록)은 core/app/access 가 한다.
 
+import { createHash } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
+import { CsvError, parseCsv } from '@/core/domain/csv/parse'
+import { ipKey, isPrivateIp } from '@/core/domain/ip/addr'
+import { geoSourcePath, lookupGeo } from '@/core/infra/ip-geo'
+import { accessLocationMode } from '@/core/app/settings/access-location'
+import { findPeopleForAccess, listPersonNames, listWorkLocationBriefs } from '@/modules/directory/reads'
+import { findAssetsForAccess, listAssetBriefs } from '@/modules/lifecycle/reads'
 import { actorNameLabeler, findAccountsByLogin, listAccountLabels, listAccountParts, normalLogin } from '@/core/app/account/names'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { canAddIpAllow, canManageIpGuard, canReadIpGuard, canReleaseBlock, canSeeLoginLog } from '@/core/domain/auth/policy'
+import { canAddIpAllow, canManageIpGuard, canReadIpGuard, canReleaseBlock, canSeeAccessLocation, canSeeLoginLog } from '@/core/domain/auth/policy'
 import { countIpRestricted } from '@/core/app/access/perms'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { exactIpv4, isAllowed, normalizeCidr, MIN_PREFIX } from '@/core/domain/ip/cidr'
@@ -19,9 +26,13 @@ import { invalidateBlocks, invalidateGuard, loadGuard } from '@/core/app/access/
 import type {
   LoginFilterCountsDto, LoginFilterDto, LoginLogExportDto, LoginLogRowDto, LoginTagDto, LoginWeekCountsDto,
   BlockDto, IpAllowDto, IpGuardDto, IpGuardState, LogReviewDto,
+  AccessImportApplyDto, AccessImportPreviewDto, AccessListDto,
 } from './dto'
 import { ko } from './locales/ko'
-import { monthNumber, reviewMemoError, reviewMonthOf, type LogReviewResult } from './rules'
+import {
+  ACCESS_IMPORT_MAX_BYTES, ACCESS_IMPORT_MAX_ROWS, accessMemoError, isAbroad, judgeAccess, monthNumber, parseAccessAt, readAccessHeader,
+  reviewMemoError, reviewMonthOf, type AccessColumn, type LogReviewResult,
+} from './rules'
 
 /** 확인을 기다리는 시간. 지나면 `loadGuard()` 가 끈다(03-flows 2). */
 export const GRACE_MS = 15 * 60_000
@@ -534,4 +545,292 @@ export async function createLogReview(
     if (typeof e === 'object' && e !== null && (e as { code?: string }).code === 'P2002') throw new Conflict(ko.reviewDone)
     throw e
   }
+}
+
+// ── 접속 위치 기록(03-flows 30, 03-decisions 13-257, 리뷰 R-195) ──────────────
+// 표 `access_location` 은 이 모듈의 것(로그인 이력과 같은 권한 · 같은 1년 보관). 사람 · 근무지는 directory, 자산은 lifecycle 의 창구로
+// 읽는다(층 2 → 0 · 1). 켜고 끄는 설정은 core(`app_setting`)에 있다. **IP · 이메일 · 이름을 애플리케이션 로그에 남기지 않는다**(절대 규칙 9).
+
+/** 조회 · 확인 · 가져오기 — 로그인 이력 조회 권한. 없으면 없는 것과 같다(404) */
+function requireAccess(ctx: Ctx) {
+  if (!canSeeAccessLocation(ctx)) throw new NotFound()
+}
+
+/** 가져오기 · 확인은 켜져 있을 때만(03-flows 30 "끄기" — 가져오기 · 판정이 멈춘다) */
+async function requireOn(): Promise<{ cityCheck: boolean }> {
+  const mode = await accessLocationMode()
+  if (!mode.on) throw new Invalid(ko.access.off)
+  return { cityCheck: mode.cityCheck }
+}
+
+const regionNames = new Intl.DisplayNames(['ko'], { type: 'region' })
+
+/** "일본 · 도쿄" — 나라 이름은 한국어, 도시는 DB 의 표기 그대로 */
+function regionText(country: string | null, city: string | null): string | null {
+  if (!country) return null
+  let name = country
+  try { name = regionNames.of(country) ?? country } catch { /* 모르는 코드는 그대로 */ }
+  return city ? `${name}${ko.access.regionSep}${city}` : name
+}
+
+type AccessFileRow = { rowNo: number; at: string; email: string; ip: string; device: string }
+
+function readAccessCsv(bytes: Uint8Array): AccessFileRow[] {
+  if (bytes.byteLength > ACCESS_IMPORT_MAX_BYTES) throw new Invalid(ko.access.importTooBig)
+  let text: string
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    throw new Invalid('UTF-8 로 저장한 CSV 만 받습니다. 엑셀이면 "CSV UTF-8" 로 저장하십시오.')
+  }
+  let table: string[][]
+  try {
+    table = parseCsv(text)
+  } catch (e) {
+    if (e instanceof CsvError) throw new Invalid(e.message)
+    throw e
+  }
+  if (table.length < 2) throw new Invalid(ko.access.importEmpty)
+  if (table.length - 1 > ACCESS_IMPORT_MAX_ROWS) throw new Invalid(ko.access.importTooBig)
+  const head = readAccessHeader(table[0]!)
+  if (head.missing.length > 0) {
+    const names = { at: '일시', email: '계정', ip: '출발지 IP', device: '기기' }
+    throw new Invalid(ko.access.importMissing(head.missing.map((c) => names[c]).join(' · ')))
+  }
+  const cell = (r: string[], c: AccessColumn) => (head.at[c] === undefined ? '' : (r[head.at[c]!] ?? '').trim())
+  return table.slice(1)
+    .map((r, i) => ({ rowNo: i + 2, at: cell(r, 'at'), email: cell(r, 'email'), ip: cell(r, 'ip'), device: cell(r, 'device') }))
+    .filter((r) => r.at || r.email || r.ip || r.device)
+}
+
+type JudgedAccess =
+  | { rowNo: number; kind: 'ERROR' | 'UNREGISTERED'; reason: string }
+  | {
+    rowNo: number; kind: 'ROW'; at: Date; personId: string; assetId: string | null; ip: string
+    country: string | null; city: string | null; workLocationId: string | null; status: 'OK' | 'UNCONFIRMED' | 'UNKNOWN'; abroad: boolean
+  }
+
+/**
+ * 줄마다 판정한다(03-flows 30 "가져오기" · "판정"). 같은 (사람, 일시, IP) 줄은 파일 안에서도 · 이미 받은 기록과도 한 번만 — 겹친 줄은 건수에
+ * 넣지 않고 조용히 뺀다. 판정은 **지금 근무지**로 하고 그 근무지를 줄에 복사한다.
+ */
+async function judgeAccessFile(ctx: Ctx, rows: AccessFileRow[], cityCheck: boolean, now: Date): Promise<JudgedAccess[]> {
+  const people = await findPeopleForAccess(ctx, rows.map((r) => r.email))
+  const assets = await findAssetsForAccess(ctx, rows.map((r) => r.device))
+  const places = await listWorkLocationBriefs(ctx)
+  const keys = rows.map((r) => ipKey(r.ip))
+  const geo = await lookupGeo(keys.flatMap((k) => (k && !isPrivateIp(k) ? [k.text] : [])))
+  const seen = new Set<string>()
+  const draft: JudgedAccess[] = []
+  for (const [i, r] of rows.entries()) {
+    const at = parseAccessAt(r.at)
+    const k = keys[i]
+    if (!at) { draft.push({ rowNo: r.rowNo, kind: 'ERROR', reason: ko.access.why.at }); continue }
+    if (at.getTime() > now.getTime()) { draft.push({ rowNo: r.rowNo, kind: 'ERROR', reason: ko.access.why.future }); continue }
+    if (!k) { draft.push({ rowNo: r.rowNo, kind: 'ERROR', reason: ko.access.why.ip }); continue }
+    if (!r.email) { draft.push({ rowNo: r.rowNo, kind: 'ERROR', reason: ko.access.why.email }); continue }
+    const who = people.get(r.email.toLowerCase())
+    if (!who) { draft.push({ rowNo: r.rowNo, kind: 'UNREGISTERED', reason: ko.access.why.unregistered }); continue }
+    const dup = `${who.id}|${at.toISOString()}|${k.text}`
+    if (seen.has(dup)) continue
+    seen.add(dup)
+    const g = isPrivateIp(k) ? null : (geo.get(k.text) ?? null)
+    const place = who.workLocationId ? (places.get(who.workLocationId) ?? null) : null
+    draft.push({
+      rowNo: r.rowNo, kind: 'ROW', at, personId: who.id, assetId: r.device ? (assets.get(r.device) ?? null) : null, ip: k.text,
+      country: g?.country ?? null, city: g?.city ?? null, workLocationId: place ? who.workLocationId : null,
+      status: judgeAccess(place, g, cityCheck), abroad: isAbroad(place, g),
+    })
+  }
+  // 이미 받은 줄 — (사람, 일시, IP) 가 같은 것을 뺀다
+  const fresh = draft.filter((d): d is Extract<JudgedAccess, { kind: 'ROW' }> => d.kind === 'ROW')
+  const have = new Set<string>()
+  for (let i = 0; i < fresh.length; i += 1000) {
+    const part = fresh.slice(i, i + 1000)
+    const found = await prisma.accessLocation.findMany({
+      where: { OR: part.map((d) => ({ personId: d.personId, at: d.at, ip: d.ip })) },
+      select: { personId: true, at: true, ip: true },
+    })
+    for (const f of found) have.add(`${f.personId}|${f.at.toISOString()}|${f.ip}`)
+  }
+  return draft.filter((d) => d.kind !== 'ROW' || !have.has(`${d.personId}|${d.at.toISOString()}|${d.ip}`))
+}
+
+function accessPreviewOf(rows: readonly JudgedAccess[], geo: boolean): AccessImportPreviewDto {
+  const counts = { domestic: 0, abroad: 0, unregistered: 0, error: 0 }
+  for (const r of rows) {
+    if (r.kind === 'ERROR') counts.error++
+    else if (r.kind === 'UNREGISTERED') counts.unregistered++
+    else if (r.kind === 'ROW' && r.abroad) counts.abroad++
+    else counts.domestic++
+  }
+  return {
+    counts,
+    problems: rows.flatMap((r) => (r.kind === 'ROW' ? [] : [{ rowNo: r.rowNo, reason: r.reason }])),
+    geo,
+    fingerprint: createHash('sha256').update(JSON.stringify(rows, (_k, v) => (typeof v === 'bigint' ? String(v) : v))).digest('hex'),
+  }
+}
+
+/** 미리보기 — 저장하지 않는다. 파일 원문도 남기지 않는다(임직원 가져오기 13-240 과 같다) */
+export async function getAccessImportPreview(ctx: Ctx, bytes: Uint8Array, now = new Date()): Promise<AccessImportPreviewDto> {
+  requireAccess(ctx)
+  const { cityCheck } = await requireOn()
+  return accessPreviewOf(await judgeAccessFile(ctx, readAccessCsv(bytes), cityCheck, now), geoSourcePath() !== null)
+}
+
+/**
+ * 적용 — 같은 파일을 다시 판정해 지문이 미리보기와 다르면 아무것도 넣지 않고 새 미리보기를 돌려준다. 미등록 · 오류 줄은 넣지 않는다.
+ * 줄 넣기와 `ACCESS_LOCATION_IMPORT` 한 줄(건수만 — 이메일 · IP 는 싣지 않는다)이 한 트랜잭션.
+ */
+export async function applyAccessImport(
+  ctx: Ctx, input: { bytes: Uint8Array; fingerprint: string }, now = new Date(),
+): Promise<AccessImportApplyDto> {
+  requireAccess(ctx)
+  const { cityCheck } = await requireOn()
+  const rows = await judgeAccessFile(ctx, readAccessCsv(input.bytes), cityCheck, now)
+  const preview = accessPreviewOf(rows, geoSourcePath() !== null)
+  if (preview.fingerprint !== input.fingerprint) return { applied: false, preview }
+  const take = rows.filter((r): r is Extract<JudgedAccess, { kind: 'ROW' }> => r.kind === 'ROW')
+  const batchId = crypto.randomUUID()
+  const unconfirmed = take.filter((r) => r.status === 'UNCONFIRMED').length
+  const added = await prisma.$transaction(async (tx) => {
+    const r = await tx.accessLocation.createMany({
+      data: take.map((d) => ({
+        at: d.at, personId: d.personId, assetId: d.assetId, ip: d.ip, country: d.country, city: d.city,
+        workLocationId: d.workLocationId, status: d.status, abroad: d.abroad, importBatchId: batchId,
+      })),
+      skipDuplicates: true,
+    })
+    await writeChangeLog(tx, ctx, {
+      entity: 'access_location', entityId: batchId, type: 'ACCESS_LOCATION_IMPORT', label: ko.access.importTitle, action: 'CREATE',
+      after: { added: r.count, ...preview.counts, unconfirmed },
+    })
+    return r.count
+  }, { timeout: 120_000, maxWait: 10_000 })
+  return { applied: true, added, unconfirmed }
+}
+
+export type AccessFilter = 'unconfirmed' | 'abroad'
+export const ACCESS_FILTERS: readonly AccessFilter[] = ['unconfirmed', 'abroad']
+export type AccessListQuery = { personId?: string; assetId?: string; filters?: readonly AccessFilter[]; take?: number }
+
+/** 필터 하나의 조건. "해외" 는 가져올 때 적은 `abroad`(근무지 나라와 다름, 근무지가 없으면 KR 밖) — 가져오기 건수 줄과 같은 기준 */
+function accessFilterWhere(f: AccessFilter): Prisma.AccessLocationWhereInput {
+  if (f === 'unconfirmed') return { status: 'UNCONFIRMED' }
+  return { abroad: true }
+}
+
+function accessWhere(q: AccessListQuery, filters: readonly AccessFilter[]): Prisma.AccessLocationWhereInput {
+  return {
+    ...(q.personId ? { personId: q.personId } : {}),
+    ...(q.assetId ? { assetId: q.assetId } : {}),
+    ...(filters.length > 0 ? { OR: filters.map(accessFilterWhere) } : {}),
+  }
+}
+
+/** 필터 버튼의 건수 — 그 버튼 하나만 골랐을 때(사람 · 자산 조건은 걸린 채) */
+export async function countAccessFilters(ctx: Ctx, q: AccessListQuery = {}): Promise<Record<AccessFilter | 'all', number>> {
+  requireAccess(ctx)
+  const [all, unconfirmed, abroad] = await Promise.all([
+    prisma.accessLocation.count({ where: accessWhere(q, []) }),
+    prisma.accessLocation.count({ where: accessWhere(q, ['unconfirmed']) }),
+    prisma.accessLocation.count({ where: accessWhere(q, ['abroad']) }),
+  ])
+  return { all, unconfirmed, abroad }
+}
+
+/**
+ * 접속 위치 목록 — 기록 탭(필터 · 최근 순)과 임직원 · 자산 상세 구획(최근 5줄)이 같이 쓴다. 꺼져 있어도 받은 기록은 보인다(1년 보관).
+ */
+export async function listAccessLocations(ctx: Ctx, q: AccessListQuery = {}): Promise<AccessListDto> {
+  requireAccess(ctx)
+  const where = accessWhere(q, q.filters ?? [])
+  const [rows, total, mode] = await Promise.all([
+    prisma.accessLocation.findMany({
+      where, orderBy: [{ at: 'desc' }, { id: 'asc' }], take: Math.min(q.take ?? 200, 500),
+      include: { workLocation: { select: { name: true, country: true } } },
+    }),
+    prisma.accessLocation.count({ where }),
+    accessLocationMode(),
+  ])
+  const [names, assets, actor] = await Promise.all([
+    listPersonNames(ctx, rows.map((r) => r.personId)),
+    listAssetBriefs(ctx, rows.flatMap((r) => (r.assetId ? [r.assetId] : []))),
+    actorNameLabeler(rows.map((r) => r.reviewedBy)),
+  ])
+  return {
+    on: mode.on,
+    total,
+    rows: rows.map((r) => {
+      const a = r.assetId ? assets.get(r.assetId) : undefined
+      return {
+        id: r.id, at: kstStamp(r.at), person: { id: r.personId, name: names.get(r.personId) ?? '' },
+        asset: a ? { id: a.id, assetNo: a.assetNo } : null,
+        region: regionText(r.country, r.city), place: r.workLocation?.name ?? null, status: r.status,
+        review: r.reviewResult && r.reviewedAt ? { result: r.reviewResult, at: kstToday(r.reviewedAt), by: actor(r.reviewedBy) } : null,
+      }
+    }),
+  }
+}
+
+/** 미확인 수 — 대시보드 오늘 할 일 "해외 접속 n건". 꺼져 있으면 0(03-flows 30 "끄기" — 오늘 할 일이 멈춘다) */
+export async function countUnconfirmedAccess(ctx: Ctx): Promise<number> {
+  requireAccess(ctx)
+  if (!(await accessLocationMode()).on) return 0
+  return prisma.accessLocation.count({ where: { status: 'UNCONFIRMED' } })
+}
+
+/**
+ * 미확인 줄 확인(03-flows 30 "확인") — 결과(업무 승인됨 · 이상 있음) + 메모(이상 있음이면 필수, 500자). 로그 점검과 같은 창이 결과를
+ * `OK` · `ISSUE` 로 보내고 여기서 `APPROVED` · `ISSUE` 로 적는다. 줄 고치기와 `ACCESS_LOCATION_REVIEW` 가 한 트랜잭션. 미확인 줄만.
+ */
+export async function confirmAccessLocation(
+  ctx: Ctx, input: { id: string; result: 'OK' | 'ISSUE'; memo: string }, now = new Date(),
+): Promise<void> {
+  requireAccess(ctx)
+  await requireOn()
+  const bad = accessMemoError(input.result, input.memo)
+  if (bad === 'required') throw new Invalid(ko.reviewMemoRequired)
+  if (bad === 'tooLong') throw new Invalid(ko.reviewMemoTooLong)
+  const result = input.result === 'OK' ? 'APPROVED' : 'ISSUE'
+  const memo = input.memo.trim() || null
+  await prisma.$transaction(async (tx) => {
+    const row = await tx.accessLocation.findUnique({ where: { id: input.id } })
+    if (!row) throw new NotFound(input.id)
+    if (row.status !== 'UNCONFIRMED') throw new Conflict(row.status === 'REVIEWED' ? ko.access.reviewDone : ko.access.reviewNotNeeded)
+    const { count } = await tx.accessLocation.updateMany({
+      where: { id: input.id, status: 'UNCONFIRMED' },
+      data: { status: 'REVIEWED', reviewResult: result, reviewMemo: memo, reviewedBy: ctx.userId, reviewedAt: now },
+    })
+    if (count === 0) throw new Conflict(ko.access.reviewDone)
+    await writeChangeLog(tx, ctx, {
+      entity: 'access_location', entityId: row.id, type: 'ACCESS_LOCATION_REVIEW', label: `${ko.access.reviewTitle} · ${kstStamp(row.at)}`,
+      action: 'UPDATE',
+      before: { status: 'UNCONFIRMED' },
+      after: { status: 'REVIEWED', reviewResult: result, reviewMemo: memo, region: regionText(row.country, row.city) },
+    })
+  })
+}
+
+/** 접속 위치 기록의 보관 기간(13-257 ⑥) — 로그인 이력과 같다 */
+const ACCESS_RETAIN_YEARS = 1
+
+/**
+ * 보관 기간 정리 — `access_location` 1년(05-operations "보관 기간 정리 작업"). 로그인 이력 정리와 같은 기준(한국 날짜 1년 전 00:00 보다
+ * 이른 줄)으로 한 번에 지우고, 지운 건수만 `change_log` `ACCESS_LOCATION_PURGE` 에 남긴다. 꺼져 있어도 돈다.
+ */
+export async function runAccessLocationCleanup(now = new Date()): Promise<{ deleted: number; before: string }> {
+  const before = shiftDayYears(kstToday(now), -ACCESS_RETAIN_YEARS)
+  const deleted = await prisma.$transaction(async (tx) => {
+    const r = await tx.accessLocation.deleteMany({ where: { at: { lt: kstDayStart(before) } } })
+    if (r.count === 0) return 0
+    await writeSystemChangeLog(tx, {
+      entity: 'access_location', entityId: before, type: 'ACCESS_LOCATION_PURGE',
+      label: `접속 위치 기록 ${r.count}건 삭제 — ${before} 이전(보관 ${ACCESS_RETAIN_YEARS}년)`,
+      action: 'DELETE', before: { count: r.count, before },
+    })
+    return r.count
+  })
+  return { deleted, before }
 }

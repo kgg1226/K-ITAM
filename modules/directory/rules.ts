@@ -480,3 +480,18 @@ export function countJudged(rows: readonly JudgedPersonRow[]): { created: number
   const n = (k: JudgedPersonRow['kind']) => rows.filter((r) => r.kind === k).length
   return { created: n('NEW'), updated: n('UPDATE'), unchanged: n('UNCHANGED'), error: n('ERROR') }
 }
+
+// ── 근무지(02-data-model `work_location`, 03-flows 30 · 리뷰 R-195) ──
+
+export const WORK_LOCATION_NAME_MAX = 40
+export const WORK_LOCATION_CITY_MAX = 60
+
+/** 근무지 칸 검사 — 이름(40자) · 국가(ISO 3166-1 alpha-2 두 글자) · 도시(60자, 비워도 됨) */
+export function workLocationError(input: { name: string; country: string; city: string | null }): 'name' | 'nameLong' | 'country' | 'city' | null {
+  const name = input.name.trim()
+  if (!name) return 'name'
+  if (name.length > WORK_LOCATION_NAME_MAX) return 'nameLong'
+  if (!/^[A-Za-z]{2}$/.test(input.country.trim())) return 'country'
+  if ((input.city?.trim().length ?? 0) > WORK_LOCATION_CITY_MAX) return 'city'
+  return null
+}

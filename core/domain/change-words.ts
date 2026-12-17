@@ -37,6 +37,9 @@ export const CHANGE_TYPE_WORDS: Readonly<Record<string, ChangeWork>> = {
   LOGIN_LOG_PURGE: '시스템',
   LOG_REVIEW: '생성',
   PERIODIC_CHECK: '생성',
+  ACCESS_LOCATION_IMPORT: '생성',
+  ACCESS_LOCATION_REVIEW: '수정',
+  ACCESS_LOCATION_PURGE: '시스템',
   NETWORK_MAP_UPLOAD: '생성',
   NOTIFICATION_PURGE: '시스템',
   IMPORT_PURGE: '시스템',
@@ -126,6 +129,9 @@ export const CHANGE_TYPE_DETAILS: Readonly<Record<string, string>> = {
   LOGIN_LOG_PURGE: '보관 기간 정리',
   LOG_REVIEW: '로그 점검',
   PERIODIC_CHECK: '정기 점검',
+  ACCESS_LOCATION_IMPORT: '접속 위치 가져오기',
+  ACCESS_LOCATION_REVIEW: '접속 위치 확인',
+  ACCESS_LOCATION_PURGE: '보관 기간 정리',
   NETWORK_MAP_UPLOAD: '네트워크 구성도 새 판',
   NOTIFICATION_PURGE: '보관 기간 정리',
   IMPORT_PURGE: '보관 기간 정리',
@@ -217,6 +223,8 @@ export const CHANGE_ENTITY_WORDS: Readonly<Record<string, string>> = {
   login_log: '로그인 이력',
   log_review: '로그 점검',
   periodic_check: '정기 점검',
+  access_location: '접속 위치',
+  work_location: '근무지',
   network_map_version: '네트워크 구성도',
   notification_log: '알림 이력',
   notification_receiver: '알림 받는 계정',
@@ -419,10 +427,28 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   userIds: '로그인 계정',
   vendor: '공급사',
   zeroed: '0으로 만든 것',
+  // 접속 위치 기록 · 근무지(03-flows 30, 리뷰 R-195)
+  accessLocationOn: '접속 위치 기록',
+  noticeDate: '공지일',
+  noticeMethod: '공지 방법',
+  noticeFile: '공지문 파일',
+  cityCheck: '도시도 판정',
+  reviewResult: '확인 결과',
+  reviewMemo: '확인 메모',
+  region: '지역',
+  added: '넣은 건수',
+  domestic: '국내',
+  abroad: '해외',
+  unregistered: '미등록',
+  error: '오류',
+  unconfirmed: '미확인',
+  country: '국가',
+  city: '도시',
+  workLocationId: '근무지',
 }
 
 /** 기술 칸 — 표에도 한 줄에도 나오지 않는다(06-glossary "보이지 않는 칸"). 내보내기에는 그대로 들어간다 */
-export const CHANGE_HIDDEN_FIELDS: ReadonlySet<string> = new Set(['_count', 'byManager', 'createdAt', 'createdBy', 'fileKey', 'id', 'path', 'requestId', 'updatedAt', 'updatedBy', 'version', 'via'])
+export const CHANGE_HIDDEN_FIELDS: ReadonlySet<string> = new Set(['_count', 'byManager', 'createdAt', 'createdBy', 'fileKey', 'id', 'noticeFileKey', 'path', 'requestId', 'updatedAt', 'updatedBy', 'version', 'via'])
 
 /**
  * 대상마다 다른 항목 이름(06-glossary "항목 이름" 아래 줄, "화면 표기 단어집") — 속성 정의의 값 형식은 **타입**이다(13-61, 리뷰 R-44).
@@ -454,6 +480,9 @@ export const CHANGE_ENUM_AXES: Readonly<Record<string, string>> = {
   'log_review.result': 'LogReviewResult',
   'periodic_check.result': 'LogReviewResult',
   'periodic_check.task': 'PeriodicCheckTask',
+  'access_location.status': 'AccessLocationStatus',
+  'access_location.reviewResult': 'AccessReviewResult',
+  'app_setting.noticeMethod': 'AccessNoticeMethod',
   'app_setting.mediaReviewCycle': 'MediaReviewCycle',
   'import_batch.status': 'ImportStatus',
   'person.status': 'PersonStatus',
@@ -473,6 +502,9 @@ export const CHANGE_ENUM_WORDS: Readonly<Record<string, Readonly<Record<string, 
   FeedbackStatus: { RECEIVED: '접수', REVIEWING: '검토 중', GIT_REGISTERED: 'Git 작업 등록', DONE: '완료', REJECTED: '반려' },
   ImportStatus: { READY: '미리보기', APPLIED: '적용함', DISCARDED: '버림', REVERTED: '되돌림' },
   LogReviewResult: { OK: '이상 없음', ISSUE: '이상 있음' },
+  AccessLocationStatus: { OK: '정상', UNCONFIRMED: '미확인', UNKNOWN: '알 수 없음', REVIEWED: '확인함' },
+  AccessReviewResult: { APPROVED: '업무 승인됨', ISSUE: '이상 있음' },
+  AccessNoticeMethod: { NOTICE: '사내 공지', MAIL: '메일', SIGNED: '서명 동의', OTHER: '기타' },
   PeriodicCheckTask: {
     MONTHLY_EXPORT: '월간 내보내기 확인', RESTORE_REHEARSAL: '복구 리허설', CLOUD_REVIEW: '클라우드 보안 설정 점검',
     ASSET_AUDIT: '자산 실사', PERMISSION_REVIEW: '권한 검토', SECRET_ROTATION: '비밀 값 교체',

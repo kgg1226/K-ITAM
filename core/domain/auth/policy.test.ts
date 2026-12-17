@@ -94,6 +94,8 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
     'canManageFeedback',
     // 네트워크 구성도(리뷰 R-191, 03-decisions 13-253)
     'canManageNetworkMap',
+    // 접속 위치 기록(리뷰 R-195, 03-decisions 13-257 ⑤) — 보기는 로그인 이력 조회와 같고, 설정은 최고 관리자만
+    'canManageAccessLocation', 'canSeeAccessLocation', 'canReadAccessNotice',
   ]
 
   /**

@@ -300,6 +300,9 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `LOGIN_LOG_PURGE` | 시스템 | 보관 기간 정리 |
 | `LOG_REVIEW` | 생성 | 로그 점검 |
 | `PERIODIC_CHECK` | 생성 | 정기 점검 |
+| `ACCESS_LOCATION_IMPORT` | 생성 | 접속 위치 가져오기 |
+| `ACCESS_LOCATION_REVIEW` | 수정 | 접속 위치 확인 |
+| `ACCESS_LOCATION_PURGE` | 시스템 | 보관 기간 정리 |
 | `NETWORK_MAP_UPLOAD` | 생성 | 네트워크 구성도 새 판 |
 | `NOTIFICATION_PURGE` | 시스템 | 보관 기간 정리 |
 | `IMPORT_PURGE` | 시스템 | 보관 기간 정리 |
@@ -432,6 +435,8 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `login_log` | 로그인 이력 |
 | `log_review` | 로그 점검 |
 | `periodic_check` | 정기 점검 |
+| `access_location` | 접속 위치 |
+| `work_location` | 근무지 |
 | `network_map_version` | 네트워크 구성도 |
 | `notification_log` | 알림 이력 |
 | `notification_receiver` | 알림 받는 계정 |
@@ -608,6 +613,23 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `userIds` | 로그인 계정 |
 | `vendor` | 공급사 |
 | `zeroed` | 0으로 만든 것 |
+| `accessLocationOn` | 접속 위치 기록 |
+| `noticeDate` | 공지일 |
+| `noticeMethod` | 공지 방법 |
+| `noticeFile` | 공지문 파일 |
+| `cityCheck` | 도시도 판정 |
+| `reviewResult` | 확인 결과 |
+| `reviewMemo` | 확인 메모 |
+| `region` | 지역 |
+| `added` | 넣은 건수 |
+| `domestic` | 국내 |
+| `abroad` | 해외 |
+| `unregistered` | 미등록 |
+| `error` | 오류 |
+| `unconfirmed` | 미확인 |
+| `country` | 국가 |
+| `city` | 도시 |
+| `workLocationId` | 근무지 |
 
 **대상마다 다른 이름**(2026-12-01, 리뷰 R-44 — "화면 표기 단어집") — 속성 정의(`attr_def`)의 `type` 은 **타입**이다. 다른 대상의 `type`(소프트웨어 종류 · 알림 종류 …)은 위 표의 "종류" 그대로다. 코드는 `CHANGE_FIELD_WORDS_BY_ENTITY` 이고 이 줄과 가드가 맞댄다.
 
@@ -623,6 +645,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `createdBy` |
 | `fileKey` |
 | `id` |
+| `noticeFileKey` |
 | `path` |
 | `requestId` |
 | `updatedAt` |
@@ -647,6 +670,9 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `log_review` | `result` | `LogReviewResult` |
 | `periodic_check` | `result` | `LogReviewResult` |
 | `periodic_check` | `task` | `PeriodicCheckTask` |
+| `access_location` | `status` | `AccessLocationStatus` |
+| `access_location` | `reviewResult` | `AccessReviewResult` |
+| `app_setting` | `noticeMethod` | `AccessNoticeMethod` |
 | `app_setting` | `mediaReviewCycle` | `MediaReviewCycle` |
 | `person` | `status` | `PersonStatus` |
 | `software` | `type` | `SoftwareType` |
@@ -757,6 +783,16 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `MediaReviewCycle` | `HALF` | 반기 | 반기마다 한다 — 기본값 |
 | `MediaReviewCycle` | `YEAR` | 연 1회 | 해마다 한다 |
 | `PeriodicCheckTask` | `CARRY_REVIEW` | 반출입 이력 점검 | 분기 — 반출 · 반입 · 반입 연장 기록과 반출 중 · 반입 지연 자산을 점검했다(2.4.6, 13-256) |
+| `AccessLocationStatus` | `OK` | 정상 | 접속 지역이 그 사람의 근무지와 맞는다(03-flows 30, 13-257) |
+| `AccessLocationStatus` | `UNCONFIRMED` | 미확인 | 근무지와 다른 나라(도시 판정을 켰으면 다른 도시)에서 접속했고 아직 확인하지 않았다(주황) |
+| `AccessLocationStatus` | `UNKNOWN` | 알 수 없음 | 판정하지 않았다 — IP 위치를 찾지 못했거나(사설 대역 · IP 위치 DB 없음) 그 사람의 근무지가 비어 있다 |
+| `AccessLocationStatus` | `REVIEWED` | 확인함 | 미확인 줄을 확인했다. 결과는 `AccessReviewResult` |
+| `AccessReviewResult` | `APPROVED` | 업무 승인됨 | 출장 · 재택 등 업무로 확인했다 |
+| `AccessReviewResult` | `ISSUE` | 이상 있음 | 이상을 찾았다. 메모에 내용과 조치를 적는다 |
+| `AccessNoticeMethod` | `NOTICE` | 사내 공지 | 접속 위치 기록을 사내 공지로 알렸다(13-257) |
+| `AccessNoticeMethod` | `MAIL` | 메일 | 메일로 알렸다 |
+| `AccessNoticeMethod` | `SIGNED` | 서명 동의 | 서명으로 동의를 받았다 |
+| `AccessNoticeMethod` | `OTHER` | 기타 | 그 밖의 방법으로 알렸다 |
 | `CarryOutReason` | `REPAIR` | 수리 맡김 | 수리를 위해 제조사 · 수리 업체에 맡겼다(03-flows 29) |
 | `CarryOutReason` | `INSTALL` | 외부 설치 | 회사 밖 장소에 설치했다 |
 | `CarryOutReason` | `TRIP` | 출장/행사 | 출장 · 행사에 가져갔다 |

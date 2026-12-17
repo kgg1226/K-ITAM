@@ -12,6 +12,9 @@ import type { Cia, PersonDto, PersonStatus as PersonStatusValue } from './dto'
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
 export type { Cia, Grade, PersonDto, PersonStatus } from './dto'
 import { listOrgTree, listPeople, listSubtreeOrgIds } from './service'
+// 최고 관리자 설정 "접속 위치" 의 근무지 목록(ip-guard 화면이 그린다, 리뷰 R-195) — 권한은 service 가 본다
+export { listWorkLocations } from './service'
+export type { WorkLocationDto } from './dto'
 
 function requireRead(ctx: Ctx) {
   if (!canReadDirectory(ctx)) throw new NotFound()
@@ -332,3 +335,39 @@ export async function listJobRoleNames(ctx: Ctx): Promise<{ id: string; name: st
 // 판정은 core 의 한 함수다 — 변경 이력(core)도 같은 함수를 써야 해서 core 에 두고 여기서 다시 연다(모듈 화면은 이 창구로)
 // `sameNameSubsAll` 은 보는 사람이 없는 자리(매일 작업의 알림)가 원장 전체에서 셀 때만 쓴다(03-flows 17, 리뷰 R-57)
 export { sameNameSubs, sameNameSubsAll, type PersonSubParts } from '@/core/app/person/same-name'
+
+// ── 접속 위치 기록(03-flows 30, 리뷰 R-195) — ip-guard 가 쓴다 ──
+
+/**
+ * 이메일로 사람과 그 사람의 지금 근무지를 한 번에 찾는다(접속 위치 가져오기 — 03-flows 30 "사람은 이메일로"). 대소문자는 가리지 않는다.
+ * 돌려주는 열쇠는 소문자 이메일. **값은 부르는 쪽이 로그에 남기지 않는다**(절대 규칙 9).
+ */
+export async function findPeopleForAccess(
+  ctx: Ctx, emails: string[],
+): Promise<Map<string, { id: string; workLocationId: string | null }>> {
+  requireRead(ctx)
+  const keys = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean))]
+  if (keys.length === 0) return new Map()
+  const out = new Map<string, { id: string; workLocationId: string | null }>()
+  for (let i = 0; i < keys.length; i += 1000) {
+    const rows = await prisma.person.findMany({
+      where: { OR: keys.slice(i, i + 1000).map((k) => ({ email: { equals: k, mode: 'insensitive' as const } })) },
+      select: { id: true, email: true, workLocationId: true },
+    })
+    for (const r of rows) out.set(r.email.toLowerCase(), { id: r.id, workLocationId: r.workLocationId })
+  }
+  return out
+}
+
+/** 근무지 이름 · 국가 · 도시 — 접속 위치 판정과 표의 "근무지" 칸 */
+export async function listWorkLocationBriefs(
+  ctx: Ctx, ids?: string[],
+): Promise<Map<string, { name: string; country: string; city: string | null }>> {
+  requireRead(ctx)
+  if (ids && ids.length === 0) return new Map()
+  const rows = await prisma.workLocation.findMany({
+    where: ids ? { id: { in: [...new Set(ids)] } } : undefined,
+    select: { id: true, name: true, country: true, city: true },
+  })
+  return new Map(rows.map((r) => [r.id, { name: r.name, country: r.country, city: r.city }]))
+}

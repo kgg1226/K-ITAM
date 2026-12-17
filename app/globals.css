@@ -4259,3 +4259,55 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
   .netmap__table .netmap__note { grid-column: 1 / -1; grid-row: 2; margin-top: 4px; color: var(--tx2); }
   .netmap__table .netmap__act { grid-column: 4; grid-row: 1; }
 }
+
+/* ── 접속 위치 기록 (R-195, 03-flows 30 · 13-257, 그림 external-access-1217) ─────────── */
+/* 표 — 로그인 이력 표와 같은 줄 꼴. 일시 · 사람(또는 자산) · 지역 · 근무지 · 확인 */
+.access-table { width: 100%; min-width: 44rem; border-collapse: collapse; font-size: 14px; }
+.access-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--tx3); padding: 0 10px 8px; border-bottom: 1px solid var(--bd); }
+.access-table td { padding: 7px 10px; border-bottom: 1px solid var(--bd); vertical-align: middle; }
+.access-table td.num { text-align: left; }
+.access-table__unknown { color: var(--tx3); }
+.access-table__review { white-space: nowrap; }
+.access-table__review .tag { margin-right: 8px; }
+.access-table__issue { color: var(--amber); font-weight: 600; }
+/* 임직원 · 자산 상세의 구획 — 최근 5줄과 "전체 n건 →" */
+.access-section { margin: 0; }
+.access-section__more { margin: 0; font-size: 13px; text-align: right; }
+/* 기록 › 접속 위치 탭 — 출처 표시(CC BY 4.0)는 표 아래 작은 회색 링크 한 줄 */
+.access-credit { margin: 12px 0 0; font-size: 12px; color: var(--tx3); }
+.access-credit a { color: var(--tx3); }
+/* 가져오기 건수 줄 — 해외는 주황(임직원 가져오기의 is-warn), 오류만 붉은색 */
+.access-import__counts .is-error, .access-import__counts .is-error b { color: var(--red); }
+/* 임직원 상세 머리의 근무지 */
+.person__place.tag { font-size: 12px; }
+/* 최고 관리자 설정 › 접속 위치 */
+.access-setting { display: flex; flex-direction: column; gap: 20px; max-width: 900px; }
+.access-setting__card { display: flex; flex-direction: column; gap: 14px; margin: 0; }
+.access-setting__title { margin: 0; font-size: 16px; font-weight: 700; }
+.access-setting__state { margin: 0; font-size: 14px; color: var(--tx2); }
+.access-setting__on { color: var(--a700); font-weight: 600; }
+.access-setting__notice { margin: 0; font-size: 14px; }
+.access-setting__notice:empty { display: none; }
+.access-setting__form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; align-items: start; }
+.access-setting__field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--tx2); }
+.access-setting__field .field-error { margin: 0; }
+.access-setting__form > .field-error { grid-column: 1 / -1; margin: 0; }
+.access-setting__actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
+.access-setting__off { align-self: flex-start; color: var(--red); border-color: var(--red); }
+.access-setting__places { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.access-setting__place-list { width: 100%; margin: 0; padding: 0; list-style: none; border: 1px solid var(--bd); border-radius: 8px; }
+.access-setting__place-list:empty { display: none; }
+.access-setting__place { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 9px 14px; border-bottom: 1px solid var(--bd); font-size: 14px; }
+.access-setting__place:last-child { border-bottom: 0; }
+.access-setting__place-name { font-weight: 600; }
+.access-setting__place-where, .access-setting__place-people { color: var(--tx2); }
+.access-setting__place-actions { display: inline-flex; gap: 6px; margin-left: auto; }
+.access-setting__place-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+.access-setting__place-form input, .access-setting__place-form select { min-width: 0; flex: 1 1 9rem; }
+.access-setting__city { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 14px; }
+@media (max-width: 720px) {
+  .access-setting__form { grid-template-columns: 1fr; }
+  .access-setting__place-actions { margin-left: 0; }
+}
+/* 카드 안 단추는 글자 폭 — 세로 flex 가 늘이지 않게 */
+.access-setting__card > .btn { align-self: flex-start; }

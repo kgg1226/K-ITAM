@@ -200,6 +200,55 @@ model LogReview {
   @@map("log_review")
 }
 
+/// 접속 위치 기록(02-data-model `access_location`, 03-flows 30, 03-decisions 13-257 · 리뷰 R-195). ip-guard 의 표 — 로그인 이력과 같은 권한 · 같은 1년 보관.
+/// VPN 접속 기록 CSV 를 가져와 한 줄씩 남긴다. (사람, 일시, IP) 가 같은 줄은 한 번만. reviewedBy 는 외래 키 없이 user.id 를 적는다(log_review 와 같은 까닭).
+/// importBatchId 는 한 번의 적용을 묶는 값이다 — 자산 가져오기 표(import_batch, integrity)와 잇지 않는다(임직원 가져오기 13-240 과 같이 파일을 남기지 않음).
+model AccessLocation {
+  id             String               @id @default(uuid()) @db.Uuid
+  at             DateTime
+  personId       String               @map("person_id") @db.Uuid
+  assetId        String?              @map("asset_id") @db.Uuid
+  ip             String               @db.VarChar(45)
+  country        String?              @db.Char(2)
+  city           String?              @db.VarChar(80)
+  /// 그 일시의 근무지 — 가져올 때 복사해 둔다(나중에 근무지를 바꿔도 판정이 흔들리지 않게)
+  workLocationId String?              @map("work_location_id") @db.Uuid
+  status         AccessLocationStatus
+  /// 해외 — 그 일시 근무지의 나라와 다른가(근무지가 없으면 KR 기준). 가져올 때 판정과 함께 적는다 — 기록 탭 "해외" 필터 · 건수 줄의 기준
+  abroad         Boolean              @default(false)
+  reviewResult   AccessReviewResult?  @map("review_result")
+  /// 500자까지. ISSUE 이면 비울 수 없다(service 가 막는다)
+  reviewMemo     String?              @map("review_memo") @db.VarChar(500)
+  reviewedBy     String?              @map("reviewed_by")
+  reviewedAt     DateTime?            @map("reviewed_at")
+  importBatchId  String               @map("import_batch_id") @db.Uuid
+  createdAt      DateTime             @default(now()) @map("created_at")
+
+  person       Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
+  asset        Asset?        @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  workLocation WorkLocation? @relation(fields: [workLocationId], references: [id], onDelete: SetNull)
+
+  @@unique([personId, at, ip])
+  @@index([at])
+  @@index([assetId])
+  @@index([status])
+  @@map("access_location")
+}
+
+/// 접속 위치 판정 — 정상 · 미확인(근무지와 다른 나라) · 알 수 없음(사설 · 판정 불가 · 근무지 없음) · 확인함
+enum AccessLocationStatus {
+  OK
+  UNCONFIRMED
+  UNKNOWN
+  REVIEWED
+}
+
+/// 접속 위치 확인 결과 — 업무 승인됨 · 이상 있음
+enum AccessReviewResult {
+  APPROVED
+  ISSUE
+}
+
 /// 로그 점검 결과 — 이상 없음 · 이상 있음
 enum LogReviewResult {
   OK

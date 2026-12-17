@@ -6,7 +6,7 @@ import { personSubText } from '@/core/domain/person-sub'
 import type { Prisma } from '@prisma/client'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  canDeleteJobRole, canDeleteOrg, canManageDirectory, canManageJobGrade, canMarkPersonLeft, canReadDirectory, canReadJobGrade, canSeeField,
+  canDeleteJobRole, canDeleteOrg, canManageAccessLocation, canManageDirectory, canSeeAccessLocation, canManageJobGrade, canMarkPersonLeft, canReadDirectory, canReadJobGrade, canSeeField,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { LEAVE_BLOCKING_STATUSES } from '@/core/domain/asset/rules'
@@ -24,18 +24,19 @@ import {
   type GradeSource,
 } from '@/core/app/asset/regrade'
 import { readCiaCriteria, saveCiaCriteria } from '@/core/app/settings/module-setting'
+import { accessLocationMode } from '@/core/app/settings/access-location'
 import { securityGrade } from '@/core/domain/security-grade'
 import { countActiveAccountsOf } from '@/core/app/software/held'
 import { sameNameSubs } from '@/core/app/person/same-name'
 import type {
   Cia, CiaCriteria, CriteriaDto, Grade, GradeImpactDto, JobRoleDto, OrgMemberDto, OrgNodeDto, PeopleImportApplyDto, PeopleImportPreviewDto,
-  PersonDetailDto, PersonDto, PersonStatus,
+  PersonDetailDto, PersonDto, PersonStatus, WorkLocationDto,
 } from './dto'
 import {
   REVERT_REASON_MAX, canChangeStatus, statusDenied, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, defaultRetainUntil, isRetainTooEarly,
   findSiblingNamed, orgNameKey,
   PEOPLE_IMPORT_COLUMNS, PEOPLE_TEMPLATE_ROWS, countJudged, judgePeopleRows, orgLookup, peopleTemplateFilename, readPeopleHeader,
-  type JudgedPersonRow, type PeopleImportColumn,
+  type JudgedPersonRow, type PeopleImportColumn, workLocationError,
 } from './rules'
 import { runCreateHooks, type SearchHit } from '@/core/slots'
 import { ko } from './locales/ko'
@@ -227,9 +228,14 @@ export async function updatePerson(
   input: {
     id: string; version: number
     name?: string; orgId?: string | null; jobRoleId?: string | null; title?: string | null
+    /** 근무지(13-257) — 접속 위치를 볼 수 있고 켜져 있을 때만 받는다 */
+    workLocationId?: string | null
   },
 ): Promise<{ regraded: number; skipped: number }> {
   requireManage(ctx)
+  if (input.workLocationId !== undefined) {
+    if (!canSeeAccessLocation(ctx) || !(await accessLocationMode()).on) throw new Forbidden()
+  }
   const name = input.name?.trim()
   if (input.name !== undefined && !name) throw new Invalid('이름을 입력해야 합니다.')
   const title = titleOf(input.title)
@@ -241,6 +247,11 @@ export async function updatePerson(
     if (!before) throw new NotFound(input.id)
 
     roleChanged = input.jobRoleId !== undefined && before.jobRoleId !== input.jobRoleId
+    // 숨긴 근무지는 새로 고를 수 없다(03-flows 30) — 이미 고른 값을 그대로 보내는 것은 된다
+    if (input.workLocationId && input.workLocationId !== before.workLocationId) {
+      const place = await tx.workLocation.findUnique({ where: { id: input.workLocationId }, select: { archivedAt: true } })
+      if (!place || place.archivedAt) throw new Invalid(ko.workLocationErrors.gone)
+    }
 
     const { count } = await tx.person.updateMany({
       where: { id: input.id, version: input.version },
@@ -249,6 +260,7 @@ export async function updatePerson(
         ...(input.orgId !== undefined ? { orgId: input.orgId } : {}),
         ...(input.jobRoleId !== undefined ? { jobRoleId: input.jobRoleId } : {}),
         ...(title !== undefined ? { title } : {}),
+        ...(input.workLocationId !== undefined ? { workLocationId: input.workLocationId } : {}),
         // 직무를 바꾼 시각 — 같은 트랜잭션에서 적는다. 직무를 비우면 함께 비운다(02-data-model person.jobAssignedAt)
         ...(roleChanged ? { jobAssignedAt: input.jobRoleId ? new Date() : null } : {}),
         version: { increment: 1 },
@@ -448,7 +460,7 @@ export async function disposePerson(ctx: Ctx, input: { id: string; version: numb
 
     const { count } = await tx.person.updateMany({
       where: { id: p.id, version: input.version },
-      data: { name: DISPOSED_NAME, email: disposedEmail(p.id), title: null, version: { increment: 1 } },
+      data: { name: DISPOSED_NAME, email: disposedEmail(p.id), title: null, workLocationId: null, version: { increment: 1 } },
     })
     if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 하십시오.')
     // 가리기 **전의** 이메일로 계정을 찾는다.
@@ -1128,10 +1140,13 @@ export async function getPersonDetail(ctx: Ctx, personId: string): Promise<Perso
     include: {
       org: { select: { name: true } },
       jobRole: { select: { id: true, name: true, ciaC: true, ciaI: true, ciaA: true } },
+      workLocation: { select: { id: true, name: true } },
       _count: { select: { disposals: true } },
     },
   })
   if (!p) throw new NotFound(personId)
+  // 근무지 — 접속 위치를 볼 수 있고 켜져 있을 때만 칸이 있다(13-257 ④ ⑤)
+  const place = canSeeAccessLocation(ctx) && (await accessLocationMode()).on
   const own = { holderId: p.id }
   const job = p.jobRole
   const disposed = p._count.disposals > 0
@@ -1144,6 +1159,7 @@ export async function getPersonDetail(ctx: Ctx, personId: string): Promise<Perso
       : {}),
     disposed,
     disposable: isDisposable(p.status as PersonStatus, p.retainUntil, disposed, dayToDate(kstToday())),
+    ...(place ? { workLocation: p.workLocation } : {}),
   }
 }
 
@@ -1164,4 +1180,102 @@ export async function updateCiaCriteria(ctx: Ctx, input: CiaCriteria): Promise<{
   if (bad) throw new Invalid(bad)
   const clean = criteriaOf(input)
   return { changed: await saveCiaCriteria(ctx, isDefaultCriteria(clean) ? null : clean) }
+}
+
+// ── 근무지 목록(02-data-model `work_location`, 03-flows 30, 03-decisions 13-257 · 리뷰 R-195) ─────────
+// 최고 관리자 설정 "접속 위치" 아래 목록. 바꿀 때마다 `SETTING_UPDATE`(entity `work_location`) 한 줄을 같은 트랜잭션에.
+
+function requireManageWorkLocation(ctx: Ctx) {
+  if (!canManageAccessLocation(ctx)) throw new NotFound()
+}
+
+/** 최고 관리자 목록 — 숨긴 것도 꼬리표와 함께. 쓰는 사람 수(재직 · 휴직 · 퇴사 모두)를 함께 센다 */
+export async function listWorkLocations(ctx: Ctx): Promise<WorkLocationDto[]> {
+  requireManageWorkLocation(ctx)
+  const rows = await prisma.workLocation.findMany({
+    orderBy: [{ archivedAt: { sort: 'asc', nulls: 'first' } }, { name: 'asc' }],
+    include: { _count: { select: { people: true } } },
+  })
+  return rows.map((r) => ({
+    id: r.id, name: r.name, country: r.country, city: r.city, archived: r.archivedAt !== null, people: r._count.people,
+  }))
+}
+
+function workLocationInput(input: { name: string; country: string; city?: string | null }) {
+  const name = input.name.trim()
+  const bad = workLocationError({ name, country: input.country, city: input.city ?? null })
+  if (bad) throw new Invalid(ko.workLocationErrors[bad])
+  const city = input.city?.trim() || null
+  return { name, country: input.country.trim().toUpperCase(), city }
+}
+
+export async function createWorkLocation(ctx: Ctx, input: { name: string; country: string; city?: string | null }): Promise<{ id: string }> {
+  requireManageWorkLocation(ctx)
+  const data = workLocationInput(input)
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const row = await tx.workLocation.create({ data })
+      await writeChangeLog(tx, ctx, {
+        entity: 'work_location', entityId: row.id, type: 'SETTING_UPDATE', label: row.name, action: 'CREATE', after: data,
+      })
+      return { id: row.id }
+    })
+  } catch (e) {
+    if (isUnique(e)) throw new Conflict(ko.workLocationErrors.duplicate)
+    throw e
+  }
+}
+
+export async function updateWorkLocation(
+  ctx: Ctx, input: { id: string; name: string; country: string; city?: string | null },
+): Promise<void> {
+  requireManageWorkLocation(ctx)
+  const data = workLocationInput(input)
+  try {
+    await prisma.$transaction(async (tx) => {
+      const before = await tx.workLocation.findUnique({ where: { id: input.id } })
+      if (!before) throw new NotFound(input.id)
+      await tx.workLocation.update({ where: { id: input.id }, data })
+      await writeChangeLog(tx, ctx, {
+        entity: 'work_location', entityId: input.id, type: 'SETTING_UPDATE', label: data.name, action: 'UPDATE',
+        before: { name: before.name, country: before.country, city: before.city }, after: data,
+      })
+    })
+  } catch (e) {
+    if (isUnique(e)) throw new Conflict(ko.workLocationErrors.duplicate)
+    throw e
+  }
+}
+
+/**
+ * 지우기 — **쓰는 사람이 있으면 지우지 않고 숨긴다**(03-flows 30 "근무지"). 숨긴 근무지는 새로 고를 수 없고, 이미 고른 사람은 그대로 둔다.
+ * 돌려주는 값으로 화면이 무엇을 했는지 안다.
+ */
+export async function deleteWorkLocation(ctx: Ctx, id: string): Promise<{ archived: boolean }> {
+  requireManageWorkLocation(ctx)
+  return prisma.$transaction(async (tx) => {
+    const row = await tx.workLocation.findUnique({ where: { id }, include: { _count: { select: { people: true } } } })
+    if (!row) throw new NotFound(id)
+    const before = { name: row.name, country: row.country, city: row.city }
+    if (row._count.people > 0) {
+      if (row.archivedAt) return { archived: true }
+      await tx.workLocation.update({ where: { id }, data: { archivedAt: new Date() } })
+      await writeChangeLog(tx, ctx, {
+        entity: 'work_location', entityId: id, type: 'SETTING_UPDATE', label: row.name, action: 'UPDATE',
+        before: { ...before, archived: false }, after: { ...before, archived: true },
+      })
+      return { archived: true }
+    }
+    await tx.workLocation.delete({ where: { id } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'work_location', entityId: id, type: 'SETTING_UPDATE', label: row.name, action: 'DELETE', before,
+    })
+    return { archived: false }
+  })
+}
+
+/** 임직원 "정보 수정" 의 근무지 고르기 — 숨기지 않은 것만. 접속 위치를 볼 수 있을 때만 */
+export async function listWorkLocationOptions(ctx: Ctx): Promise<{ id: string; name: string }[]> {
+  if (!canSeeAccessLocation(ctx)) throw new NotFound()
+  return prisma.workLocation.findMany({ where: { archivedAt: null }, orderBy: { name: 'asc' }, select: { id: true, name: true } })
 }

@@ -6,7 +6,7 @@ import { GradeTag } from '@/core/ui/grade-tag'
 import type { MoreItem } from '@/core/ui/more-menu'
 import { PageHead } from '@/core/ui/page-head'
 import { Panels, PanelTabs } from '@/core/ui/panels'
-import { countLeaveBlockingAssets, getPendingHolderRegrade, getPersonDetail, listOrgTree } from '../service'
+import { countLeaveBlockingAssets, getPendingHolderRegrade, getPersonDetail, listOrgTree, listWorkLocationOptions } from '../service'
 import { listJobRoleNames } from '../reads'
 import type { PersonDetailDto } from '../dto'
 import { orgOptions } from './org-rows'
@@ -79,13 +79,15 @@ export default async function PersonDetailPage(props: {
   // 퇴사 칸의 "퇴사 확정" 을 켤지 — 퇴사를 막는 자산 수(13-155 · 13-161). 칸을 열 때만 센다(`leave` 는 퇴사 처리 권한이 있을 때만 열린다)
   const blocking = kind === 'leave' ? await countLeaveBlockingAssets(ctx, p.id) : 0
   // 정보 수정 칸의 고르기 목록 — 칸을 열 때만 읽는다. 직무가 보이지 않으면 직무 목록도 싣지 않는다
-  const [orgs, roles] = kind === 'edit'
+  const [orgs, roles, places] = kind === 'edit'
     ? await Promise.all([
       listOrgTree(ctx).then((t) => orgOptions(t)),
       // 직무 이름만 — 직무 고르기는 `job_grade` 조회 없이도 쓴다(03-decisions 13-171 ①)
       p.job !== undefined ? listJobRoleNames(ctx) : Promise.resolve([]),
+      // 근무지(13-257) — 칸이 있을 때만(켜져 있고 로그인 이력 조회 권한)
+      p.workLocation !== undefined ? listWorkLocationOptions(ctx) : Promise.resolve([]),
     ])
-    : [[], []]
+    : [[], [], []]
 
   return (
     <section className="person">
@@ -117,6 +119,12 @@ export default async function PersonDetailPage(props: {
                 ) : <span>{ko.personNoJob}</span>
               )}
               {p.email !== undefined && <span className="person__email">{p.email}</span>}
+              {/* 근무지(screens "접속 위치", 13-257 ④) — 비면 "근무지 없음" 꼬리표. 칸이 없으면(꺼짐 · 권한 없음) 그리지 않는다 */}
+              {p.workLocation !== undefined && (
+                p.workLocation
+                  ? <span className="person__place">{ko.colWorkLocation} {p.workLocation.name}</span>
+                  : <span className="tag person__place">{ko.noWorkLocation}</span>
+              )}
               <span className="person__managed">
                 {ko.managedLabel}{' '}
                 {managedAssets > 0
@@ -151,7 +159,7 @@ export default async function PersonDetailPage(props: {
         </section>
       )}
       {kind && (
-        <PersonAction key={kind} kind={kind} person={p} orgs={orgs} roles={roles} base={base}
+        <PersonAction key={kind} kind={kind} person={p} orgs={orgs} roles={roles} places={places} base={base}
           pending={kind === 'edit' ? pending : 0} blocking={blocking} />
       )}
 

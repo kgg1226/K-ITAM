@@ -55,6 +55,17 @@ export const common = {
   /** 보조저장매체 실태 점검 주기(06-glossary "상태값" `MediaReviewCycle`, 13-255) — 관리자 설정 › 회사 정보의 고르기 칸 */
   mediaCycle: { QUARTER: '분기', HALF: '반기', YEAR: '연 1회' } as Record<string, string>,
   mediaCycleLabel: '보조저장매체 실태 점검 주기',
+  /** 접속 위치 기록(03-flows 30, 03-decisions 13-257 · 리뷰 R-195) — 변경 이력의 대상 이름 · 켜기 오류 */
+  accessLocation: {
+    label: '접속 위치 기록',
+    noticeMissing: '공지문 파일 · 공지일 · 공지 방법이 모두 있어야 켤 수 있습니다.',
+    noticeDateFuture: '공지일은 오늘 또는 앞이어야 합니다.',
+    noticeKind: 'PDF · PNG · JPG 파일만 올릴 수 있습니다.',
+    noticeTooBig: '공지문은 10MB까지입니다.',
+    offReasonMissing: '끄는 사유를 적어야 합니다.',
+    offReasonTooLong: '사유는 200자까지입니다.',
+    alreadyOff: '이미 꺼져 있습니다.',
+  },
   /** 내년 예상 인상률 입력 칸의 이름 — 소프트웨어 수정 칸(account, 리뷰 R-101)과 상세 요약 줄의 입력 칸(cost, 13-225 · 리뷰 R-125)이 같은 말을 쓴다 */
   raiseLabel: '내년 예상 인상률(%)',
   /**

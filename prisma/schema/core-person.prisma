@@ -17,29 +17,33 @@ model Org {
   head     Person?  @relation("OrgHead", fields: [headId], references: [id], onDelete: SetNull)
 
   @@index([headId])
-
   @@map("org")
 }
 
 model Person {
-  id            String       @id @default(uuid()) @db.Uuid
-  email         String       @unique
-  name          String
-  orgId         String?      @map("org_id") @db.Uuid
-  jobRoleId     String?      @map("job_role_id") @db.Uuid
+  id             String       @id @default(uuid()) @db.Uuid
+  email          String       @unique
+  name           String
+  orgId          String?      @map("org_id") @db.Uuid
+  jobRoleId      String?      @map("job_role_id") @db.Uuid
   /// 직책(02-data-model, 03-decisions 13-99 · 리뷰 R-54) — 자유 입력, 40자까지. 이름 옆 보조 글 "조직 · 직책" 으로 같은 이름을 가른다.
   /// 직무(jobRoleId)와 다르다 — 공개 범위를 두지 않는다. 애플리케이션 로그에 남기지 않는다.
-  title         String?      @db.VarChar(40)
+  title          String?      @db.VarChar(40)
   /// jobRoleId 를 정하거나 바꾼 시각(02-data-model, 03-decisions 7-9). directory 가 등록 · 수정과 같은 트랜잭션에서 적는다.
   /// 직무 기본 라이선스 요청(03-flows 21)이 읽는다. 직무를 비우면 함께 비운다.
-  jobAssignedAt DateTime?    @map("job_assigned_at")
-  status        PersonStatus @default(ACTIVE)
-  retainUntil   DateTime?    @map("retain_until") @db.Date
-  version       Int          @default(0)
-  createdAt     DateTime     @default(now()) @map("created_at")
-  updatedAt     DateTime     @updatedAt @map("updated_at")
+  jobAssignedAt  DateTime?    @map("job_assigned_at")
+  status         PersonStatus @default(ACTIVE)
+  /// 근무지(02-data-model, 03-decisions 13-257 · 리뷰 R-195). 접속 위치 판정의 기준 — 비면 판정하지 않는다. 파기 때 비운다
+  workLocationId String?      @map("work_location_id") @db.Uuid
+  retainUntil    DateTime?    @map("retain_until") @db.Date
+  version        Int          @default(0)
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
 
   org                       Org?                  @relation("OrgMembers", fields: [orgId], references: [id])
+  // 쓰는 사람이 있는 근무지는 지우지 않고 숨긴다(03-flows 30) — DB 도 막는다
+  workLocation              WorkLocation?         @relation(fields: [workLocationId], references: [id], onDelete: Restrict)
+  accessLocations           AccessLocation[]
   /// 이 사람이 조직장인 조직(03-decisions 13-43)
   headOf                    Org[]                 @relation("OrgHead")
   // 직무를 지울 때 소속 임직원이 있으면 DB 가 막는다. 선택 관계의 기본값 SetNull 을 쓰지 않는다.
@@ -71,4 +75,21 @@ enum PersonStatus {
   ACTIVE
   ON_LEAVE
   LEFT
+}
+
+/// 근무지 목록(02-data-model `work_location`, 03-flows 30, 03-decisions 13-257 · 리뷰 R-195). directory 의 표.
+/// 최고 관리자 설정 "접속 위치" 에서 관리하고 change_log SETTING_UPDATE 에 남긴다. 쓰는 사람이 있으면 지우지 않고 숨긴다.
+model WorkLocation {
+  id         String    @id @default(uuid()) @db.Uuid
+  name       String    @unique @db.VarChar(40)
+  /// ISO 3166-1 alpha-2(예 KR)
+  country    String    @db.Char(2)
+  city       String?   @db.VarChar(60)
+  archivedAt DateTime? @map("archived_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  people          Person[]
+  accessLocations AccessLocation[]
+
+  @@map("work_location")
 }

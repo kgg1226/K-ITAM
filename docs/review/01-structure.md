@@ -5169,7 +5169,7 @@ README "임직원"(2곳) · "조직도"(4곳) — 머리 설명 둘 · 조직별
 
 ## R-195 · 접속 위치 기록 — 공지 첨부 뒤 켬 · 근무지 · VPN 출발지 IP 가져오기
 
-**상태**: 열림 · **중요도**: 중 · 근거 03-decisions 13-257(2026/12/17 형운님 Q40 댓글) · 03-flows 30 · 02-data-model(`person.workLocationId` · `app_setting.accessLocation*` · `work_location` · `access_location`) · screens "접속 위치" · 기준 그림 `docs/design/mockup/external-access-1217/` · 관리자 안내 `docs/review/access-location-guide.md` · **순서**: R-194 뒤. 개발 도구: security-audit 안내 모드(첨부 · 가져오기 · 권한), Modern Web Guidance(파일 입력 · 창).
+**상태**: 닫힘(2026-12-18, PR #489) · **중요도**: 중 · 근거 03-decisions 13-257(2026/12/17 형운님 Q40 댓글) · 03-flows 30 · 02-data-model(`person.workLocationId` · `app_setting.accessLocation*` · `work_location` · `access_location`) · screens "접속 위치" · 기준 그림 `docs/design/mockup/external-access-1217/` · 관리자 안내 `docs/review/access-location-guide.md` · **순서**: R-194 뒤. 개발 도구: security-audit 안내 모드(첨부 · 가져오기 · 권한), Modern Web Guidance(파일 입력 · 창).
 
 ### 무엇
 
@@ -5190,6 +5190,8 @@ README "임직원"(2곳) · "조직도"(4곳) — 머리 설명 둘 · 조직별
 - 보관 — 1년 지난 줄을 지우는 일 단위 작업과 `change_log` 건수. 작업 이름(예 `access-location-cleanup`)과 처리 줄을 05-operations "보관 기간 정리 작업" 표에 같은 PR 에서 더한다(P-21 — 시험 `jobs.test.ts` 가 표와 `allJobs()` 를 맞춰 봄).
 - 시험 — DB: 공지 없이 켜기 거절, 가져오기 → 판정 → 확인 한 트랜잭션, 권한 없는 사용자 404. e2e: 공지 첨부 → 켜기 → 근무지 "재택 · 서울" → CSV(해외 1줄) → 임직원 상세 미확인 → 확인 → 오늘 할 일 원 사라짐.
 - 캡처 — 설정 탭(꺼짐 · 켜짐), 임직원 상세 구획, 자산 상세 구획, 가져오기 미리보기, 390px 한 장. 예시 데이터는 지어낸 이름 · `example.com` · 문서용 IP(203.0.113.0/24 등)만.
+
+> **리뷰 253 확인(2026-12-18)** — 리뷰 252 의 세 가지(02-data-model 맞춤 · 가져오기 머리 ⋯ · 출처 표시 네 화면, 라이선스 원문 인용)를 확인했다. 모듈 자리(ip-guard 층 2 · work_location 은 directory), 공지문 내려받기 인가 지점, 권한 404, 1년 정리 작업, 판정 단위 시험 · DB 시험 · e2e 를 받아들인다.
 
 ## R-196 · 속성 템플릿 "소프트웨어 (설치형)" 빼기
 
