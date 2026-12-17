@@ -435,8 +435,6 @@ export const ko = {
     manual: '개별 입력',
     linkedSplit: (name: string, n: number) => `"${name}" ÷ ${n}대`,
     seeContract: '계약 보기',
-    purchaseHelp: '연동한 계약이 없으면 이 자리에 직접 입력합니다. 계약을 연동하면 계약 금액을 우선합니다.',
-    purchaseNone: '구매가가 없습니다.',
     purchasePrice: '구매가(원)',
     purchaseDay: '취득일',
     save: '저장',

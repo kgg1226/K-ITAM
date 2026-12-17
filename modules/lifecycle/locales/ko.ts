@@ -6,7 +6,6 @@ export const ko = {
   searchDisposed: '폐기',
 
   listTitle: '자산',
-  listHelp: '하드웨어와 정보 자산의 목록을 조회하고 관리합니다.',
   // 목록이 빈 때의 말 셋(03-decisions 13-174 ⑥ · 리뷰 R-89 가) — 고르는 것은 `assetListEmptyText`(rules)
   listEmpty: '등록된 자산이 없습니다. [자산 등록] 으로 시작하십시오.',
   listEmptyReadOnly: '등록된 자산이 없습니다.',
@@ -17,11 +16,11 @@ export const ko = {
   colWarranty: '무상 수리 만료',
   // 자산 목록 위 세 카드(03-decisions 13-234 · 리뷰 R-152, 시안 AssetsInfo) — 글은 시안 그대로
   infoStatus: '운영 상태',
-  infoStatusNote: (n: number) => `${n}대 · 항목을 누르면 목록이 좁혀집니다`,
+  infoStatusNote: (n: number) => `${n}대`,
   infoClass: '분류',
   infoClassNote: (n: number) => `${n}종`,
   infoClassRest: (kinds: number) => `그 외 ${kinds}개`,
-  infoWarrantyNote: (none: number) => (none > 0 ? `오늘 기준 · 만료일 없는 자산 ${none}대` : '오늘 기준'),
+  infoWarrantyNote: (none: number) => `만료일 없음 ${none}대`,
   infoToday: '오늘',
   infoBeyond: (n: number) => `1년 넘음 ${n}대`,
   infoPointMany: (assetNo: string, more: number) => `${assetNo} 외 ${more}대`,
@@ -188,7 +187,7 @@ export const ko = {
   attachContractTitle: '계약서 첨부자료',
   /** 첨부 0건의 한 줄(13-119, 리뷰 R-47) — "첨부자료 0건" */
   attachNone: (title: string) => `${title} 0건`,
-  attachHelp: '한 파일 10MB 까지. 누르면 파일로 저장됩니다 — 브라우저에서 열지 않습니다.',
+  attachHelp: '10MB 까지',
   attachUpload: '올리기',
   attachFile: '파일',
   attachDelete: '지우기',

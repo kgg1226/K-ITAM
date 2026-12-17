@@ -111,7 +111,6 @@ export default async function AssetListPage(props: {
       <Tabs items={tabs} current="/assets" locale={locale} />
       <PageHead
         title={ko.listTitle}
-        desc={ko.listHelp}
         primary={canRegister ? <Link className="btn btn--primary" href={assetNewHref(locale)}>{ko.addAsset}</Link> : undefined}
       />
 
