@@ -300,6 +300,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `LOGIN_LOG_PURGE` | 시스템 | 보관 기간 정리 |
 | `LOG_REVIEW` | 생성 | 로그 점검 |
 | `PERIODIC_CHECK` | 생성 | 정기 점검 |
+| `NETWORK_MAP_UPLOAD` | 생성 | 네트워크 구성도 새 판 |
 | `NOTIFICATION_PURGE` | 시스템 | 보관 기간 정리 |
 | `IMPORT_PURGE` | 시스템 | 보관 기간 정리 |
 | `EXPORT_PURGE` | 시스템 | 보관 기간 정리 |
@@ -427,6 +428,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `login_log` | 로그인 이력 |
 | `log_review` | 로그 점검 |
 | `periodic_check` | 정기 점검 |
+| `network_map_version` | 네트워크 구성도 |
 | `notification_log` | 알림 이력 |
 | `notification_receiver` | 알림 받는 계정 |
 | `org` | 조직 |
@@ -575,6 +577,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `status` | 상태 |
 | `targets` | 대상 |
 | `task` | 업무 |
+| `versionNo` | 판 번호 |
 | `template` | 양식 |
 | `terminatedAt` | 해지일 |
 | `title` | 직책 |
@@ -733,6 +736,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `PeriodicCheckTask` | `ASSET_AUDIT` | 자산 실사 | 연 1회 — 자산 실사를 했다(2.1.3). 실사 회차를 닫아도 저절로 완료되지 않는다 |
 | `PeriodicCheckTask` | `PERMISSION_REVIEW` | 권한 검토 | 연 1회 — 실제 권한 내보내기로 권한을 검토했다(2.5.5) |
 | `PeriodicCheckTask` | `SECRET_ROTATION` | 비밀 값 교체 | 연 1회 — 서버의 비밀 값을 바꾸었다 |
+| `PeriodicCheckTask` | `NETWORK_MAP_REVIEW` | 구성도 현행화 | 연 1회 — 네트워크 구성도가 지금 망과 맞는지 확인했다(2.6.1, 13-253). 새 판을 올려도 저절로 완료되지 않는다 |
 | `AuditItemStatus` | `PENDING` | 아직 | 이 회차에서 아직 확인하지 않았다 |
 | `AuditItemStatus` | `CHECKED` | 확인함 | 눈으로 확인했다 |
 | `AuditItemStatus` | `MISSING` | 미확인 · 유예 중 | 마감 때까지 확인하지 못했다. 1개월 유예가 돈다 |

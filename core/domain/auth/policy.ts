@@ -206,6 +206,11 @@ export const canSeeLoginLog = (ctx: Ctx) => canRead(ctx, 'login_log')
 export const canCheckTask = (ctx: Ctx, task: CheckTask) =>
   task === 'LOG_REVIEW' ? canSeeLoginLog(ctx) : task === 'MONTHLY_EXPORT' ? canReadExports(ctx) : isSuperadmin(ctx)
 
+// ── 네트워크 구성도(03-flows 27, 03-decisions 13-253, 리뷰 R-191) ──
+
+/** 네트워크 구성도 조회 · 새 판 올리기 · 내려받기 — 최고 관리자만. 아니면 사이드바 줄이 없고 주소는 404 */
+export const canManageNetworkMap = (ctx: Ctx) => isSuperadmin(ctx)
+
 /** 정기 점검 탭 · 오늘 할 일 — 볼 줄이 하나라도 있을 때만(묶음 메뉴 규칙) */
 export const canSeePeriodicChecks = (ctx: Ctx) => CHECK_TASKS.some((t) => canCheckTask(ctx, t))
 

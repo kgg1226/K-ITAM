@@ -34,6 +34,7 @@ export const common = {
       ASSET_AUDIT: '자산 실사',
       PERMISSION_REVIEW: '권한 검토',
       SECRET_ROTATION: '비밀 값 교체',
+      NETWORK_MAP_REVIEW: '구성도 현행화',
     },
     colTask: '업무',
     colPeriod: '대상 기간',
@@ -44,7 +45,7 @@ export const common = {
     open: '완료 기록',
     dialogTitle: (task: string, period: string) => `${task} · ${period} 완료 기록`,
     /** 앱 안 업무의 줄 끝 링크 — 가는 화면 이름(screens "정기 점검" 업무(고정)) */
-    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기' },
+    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도' },
     todayLabel: '정기 점검',
     todayOverdue: (n: number) => `기한 지남 ${n}`,
     todayOpen: '미완료',

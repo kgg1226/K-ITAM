@@ -58,6 +58,7 @@ export async function cleanDb(): Promise<void> {
   await prisma.loginLog.deleteMany()
   await prisma.logReview.deleteMany()
   await prisma.periodicCheck.deleteMany()
+  await prisma.networkMapVersion.deleteMany()
   // 접근 통제 (단계 6) — login_log 가 기기를 물고 있으므로 그 뒤에 지운다
   await prisma.deviceCookie.deleteMany()
   await prisma.block.deleteMany()

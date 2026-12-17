@@ -92,6 +92,7 @@ const TABLE_OWNER: Record<string, string> = {
   asset: 'lifecycle',
   assetEvent: 'lifecycle',
   attachment: 'lifecycle',
+  networkMapVersion: 'asset-map',
   software: 'account',
   licensePlan: 'account',
   softwareAccount: 'account',

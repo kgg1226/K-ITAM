@@ -225,7 +225,7 @@ model PeriodicCheck {
 }
 
 /// 정기 점검 업무(03-flows 26) — 코드에 고정된 열이다. 로그 점검(`LOG_REVIEW`)은 `log_review` 라 여기 없다.
-/// 구성도 현행화 · 보조저장매체 실태 점검 · 반출입 이력 점검은 그 화면을 만드는 지적(R-191 · R-193 · R-194)이 더한다.
+/// 보조저장매체 실태 점검 · 반출입 이력 점검은 그 화면을 만드는 지적(R-193 · R-194)이 더한다. 구성도 현행화는 R-191 이 더했다.
 enum PeriodicCheckTask {
   MONTHLY_EXPORT
   RESTORE_REHEARSAL
@@ -233,4 +233,5 @@ enum PeriodicCheckTask {
   ASSET_AUDIT
   PERMISSION_REVIEW
   SECRET_ROTATION
+  NETWORK_MAP_REVIEW
 }

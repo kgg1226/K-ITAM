@@ -7,12 +7,12 @@ import { common } from '@/core/locales/ko'
 
 // 03-flows 26 "대상 기간 · 기한" · "기한 지남" — 한국 날짜(부르는 쪽이 kstToday 로 넘긴다)
 describe('정기 점검 — 대상 기간 · 기한(03-flows 26)', () => {
-  it('업무 일곱과 주기 — 매월 둘 · 분기 둘 · 연 1회 셋, 로그 점검만 log_review', () => {
-    expect(CHECK_TASKS).toHaveLength(7)
+  it('업무 여덟과 주기 — 매월 둘 · 분기 둘 · 연 1회 넷(구성도 현행화 R-191), 로그 점검만 log_review', () => {
+    expect(CHECK_TASKS).toHaveLength(8)
     const by = (c: string) => CHECK_TASKS.filter((t) => CHECK_CYCLE_OF[t] === c)
     expect(by('MONTHLY')).toEqual(['LOG_REVIEW', 'MONTHLY_EXPORT'])
     expect(by('QUARTERLY')).toEqual(['RESTORE_REHEARSAL', 'CLOUD_REVIEW'])
-    expect(by('YEARLY')).toEqual(['ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION'])
+    expect(by('YEARLY')).toEqual(['ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW'])
     expect(isStoredCheckTask('LOG_REVIEW')).toBe(false)
     expect(isStoredCheckTask('CLOUD_REVIEW')).toBe(true)
     expect(isStoredCheckTask('NOPE')).toBe(false)

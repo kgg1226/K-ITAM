@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { overflowsX, watchErrors } from './helpers'
 
 /**
- * 묶음 메뉴(03-decisions 13-73, 리뷰 R-50) — 사이드바 여덟 줄, 조직 · 분류 · 기록은 사이드바 한 줄 + 탭 줄.
+ * 묶음 메뉴(03-decisions 13-73, 리뷰 R-50) — 사이드바 아홉 줄(13-253 네트워크 구성도), 조직 · 분류 · 기록은 사이드바 한 줄 + 탭 줄.
  * **탭은 기존 화면 주소로 가는 링크다** — 탭을 오가도 주소가 지금(R-50 전)과 같은지 화면으로 본다.
  * 시험 계정은 최고 관리자라 탭이 다 보인다(권한마다 줄어드는 모습은 `tests/arch/menu-groups.test.ts` 가 본다).
  */
@@ -52,11 +52,11 @@ test('상세 화면 — 탭 줄 없이 사이드바는 묶음 줄, 상단 경로
   await expect(tabLine(page)).toHaveCount(0)
 })
 
-test('390px — 위로 접힌 사이드바 여덟 줄과 탭 줄이 옆으로 밀리지 않는다', async ({ page }) => {
+test('390px — 위로 접힌 사이드바 아홉 줄과 탭 줄이 옆으로 밀리지 않는다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   for (const path of ['/ko/people', '/ko/settings/attributes', '/ko/settings/changes']) {
     await page.goto(path)
-    await expect(side(page).getByRole('link')).toHaveCount(8)
+    await expect(side(page).getByRole('link')).toHaveCount(9)
     await expect(tabLine(page)).toBeVisible()
     expect(await overflowsX(page), path).toBe(false)
   }

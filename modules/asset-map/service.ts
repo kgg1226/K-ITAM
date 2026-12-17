@@ -2,12 +2,22 @@
 // 자산 이력은 lifecycle.reads, 소프트웨어 할당 · 해제는 account.reads 로 받는다 — 두 모듈은 같은 층 1 이라 서로 읽지 못하므로
 // 위 층이 모은다. 사용자 이름은 그 이력을 가진 모듈이 공개 범위로 거른 값을 그대로 쓴다. 자기 표가 없다.
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { relativeTime } from '@/core/domain/day'
+import { canManageNetworkMap } from '@/core/domain/auth/policy'
+import { Invalid, NotFound } from '@/core/domain/errors'
+import { kstToday, relativeTime } from '@/core/domain/day'
+import { prisma } from '@/core/infra/db'
+import { fileStore } from '@/core/infra/file-store'
+import { actorNameLabeler } from '@/core/app/account/names'
+import { writeChangeLog } from '@/core/app/record/change-log'
 import { listRecentAssetChanges } from '@/modules/lifecycle/reads'
 import { listRecentSeatChanges } from '@/modules/account/reads'
 import { sameNameSubs } from '@/modules/directory/reads'
-import { mergeRecent, type RecentEvent } from './rules'
-import type { RecentChangeDto } from './dto'
+import {
+  MAP_FILE_MAX_BYTES, cleanMapName, mapFileKind, mapNoteError, mergeRecent, nextMapVersion, storedKind,
+  type MapFileKind, type RecentEvent,
+} from './rules'
+import type { NetworkMapDto, RecentChangeDto } from './dto'
+import { ko } from './locales/ko'
 
 /** 화면에 보이는 줄 수(screens.md "대시보드") */
 const ROWS = 5
@@ -45,4 +55,88 @@ export async function listRecentChanges(ctx: Ctx, now = new Date()): Promise<Rec
       when: relativeTime(l.at, now),
     }
   })
+}
+
+// ── 네트워크 구성도(03-flows 27, 03-decisions 13-253, 리뷰 R-191 — ISMS-P 2.6.1) ─────────
+//
+// 표 `network_map_version` 은 이 모듈의 것이다. 조회 · 올리기 · 내려받기 세 지점 모두 최고 관리자만(`canManageNetworkMap`) —
+// 아니면 없는 것과 같다(404). 고치기 · 지우기는 없다(판 이력이 증적).
+
+/** 판 목록 — 최신이 위, 첫 줄이 현재 판 */
+export async function listNetworkMap(ctx: Ctx): Promise<NetworkMapDto> {
+  if (!canManageNetworkMap(ctx)) throw new NotFound()
+  const rows = await prisma.networkMapVersion.findMany({ orderBy: { version: 'desc' } })
+  const name = await actorNameLabeler(rows.map((r) => r.uploadedBy))
+  return {
+    versions: rows.map((r) => ({
+      id: r.id, version: r.version, day: kstToday(r.uploadedAt), uploader: name(r.uploadedBy), note: r.note,
+      filename: r.filename, kind: storedKind(r.filename), size: r.size,
+    })),
+  }
+}
+
+/** 판 번호가 겹쳤을 때 다시 세는 횟수 — 동시에 올린 두 사람이 같은 번호를 잡으면 뒤의 것이 유일 제약에 걸린다 */
+const VERSION_RETRY = 3
+
+const isUniqueHit = (e: unknown) => typeof e === 'object' && e !== null && (e as { code?: string }).code === 'P2002'
+
+/**
+ * 새 판 올리기(03-flows 27 "새 판" · "기록"). 형식(PNG · PDF · .drawio — 이름과 내용이 같아야 함) · 크기 · 바뀐 점을 본 뒤 파일을 먼저 두고,
+ * 판 한 줄과 `NETWORK_MAP_UPLOAD` 를 한 트랜잭션에 쓴다 — 저장소(S3)는 DB 트랜잭션에 들어오지 않는다(첨부와 같은 꼴). 판 번호는
+ * 트랜잭션 안에서 가장 큰 번호 + 1 로 정하고, 겹치면 다시 센다. 끝내 못 쓰면 둔 파일을 지운다.
+ */
+export async function createNetworkMapVersion(
+  ctx: Ctx, input: { filename: string; bytes: Uint8Array; note: string },
+): Promise<{ id: string; version: number }> {
+  if (!canManageNetworkMap(ctx)) throw new NotFound()
+  const bad = mapNoteError(input.note)
+  if (bad === 'required') throw new Invalid(ko.mapNoteRequired)
+  if (bad === 'tooLong') throw new Invalid(ko.mapNoteTooLong)
+  if (input.bytes.byteLength === 0) throw new Invalid(ko.mapFileEmpty)
+  if (input.bytes.byteLength > MAP_FILE_MAX_BYTES) throw new Invalid(ko.mapFileTooBig)
+  const filename = cleanMapName(input.filename)
+  if (!mapFileKind(filename, input.bytes)) throw new Invalid(ko.mapFileKind)
+  const note = input.note.trim()
+  const id = crypto.randomUUID()
+  const fileKey = `network-map/${id}`
+  await fileStore().put(fileKey, input.bytes, 'application/octet-stream')
+  try {
+    for (let i = 0; ; i++) {
+      try {
+        return await prisma.$transaction(async (tx) => {
+          const top = await tx.networkMapVersion.aggregate({ _max: { version: true } })
+          const version = nextMapVersion(top._max.version)
+          const row = await tx.networkMapVersion.create({
+            data: { id, version, fileKey, filename, size: input.bytes.byteLength, note, uploadedBy: ctx.userId },
+          })
+          await writeChangeLog(tx, ctx, {
+            entity: 'network_map_version', entityId: row.id, type: 'NETWORK_MAP_UPLOAD',
+            label: ko.mapVersionLabel(version), action: 'CREATE', after: { versionNo: version, filename, note },
+          })
+          return { id, version }
+        })
+      } catch (e) {
+        if (isUniqueHit(e) && i + 1 < VERSION_RETRY) continue
+        throw e
+      }
+    }
+  } catch (e) {
+    await fileStore().delete(fileKey).catch(() => {})
+    throw e
+  }
+}
+
+/**
+ * 내려받기 · 미리보기 — 절대 규칙 7 의 "첨부 다운로드" 지점(07-permissions "내려받기 지점"). **정책을 먼저 묻고, 그다음에 판 행과
+ * 파일을 읽는다.** 미리보기는 PNG · PDF 만 — draw.io 는 늘 내려받기다.
+ */
+export async function getNetworkMapFile(
+  ctx: Ctx, id: string,
+): Promise<{ filename: string; kind: MapFileKind; bytes: Uint8Array }> {
+  if (!canManageNetworkMap(ctx)) throw new NotFound()
+  const row = await prisma.networkMapVersion.findUnique({ where: { id } })
+  if (!row) throw new NotFound()
+  const bytes = await fileStore().get(row.fileKey)
+  if (!bytes) throw new NotFound()
+  return { filename: row.filename, kind: storedKind(row.filename), bytes }
 }

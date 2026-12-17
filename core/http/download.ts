@@ -31,3 +31,22 @@ export function fileResponse(
     },
   })
 }
+
+/**
+ * 화면 안 미리보기로 준다(`inline`) — **PNG · PDF 만**(네트워크 구성도, 03-flows 27). 부르는 쪽이 파일 머리(매직 바이트)로
+ * 형식을 확인한 파일만 넘긴다 — 형식을 이 함수가 정하므로 올린 사람이 HTML · SVG 를 우리 도메인에서 열게 할 수 없다.
+ * `nosniff` 로 브라우저가 형식을 짐작하지 않게 하고, 그림은 스크립트 · 외부 자원을 막는 CSP 를 단다.
+ */
+export function previewResponse(body: Uint8Array, kind: 'png' | 'pdf'): Response {
+  const bytes = new Uint8Array(body)
+  return new Response(bytes, {
+    headers: {
+      'content-type': kind === 'png' ? 'image/png' : 'application/pdf',
+      'content-length': String(bytes.byteLength),
+      'content-disposition': 'inline',
+      'x-content-type-options': 'nosniff',
+      ...(kind === 'png' ? { 'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'" } : {}),
+      'cache-control': 'private, no-store',
+    },
+  })
+}

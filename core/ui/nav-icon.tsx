@@ -26,6 +26,17 @@ const PATHS: Record<NavIcon | 'password' | 'logout' | 'bell' | 'chevron' | 'sear
       <path d="M8 20h8M12 16v4" />
     </>
   ),
+  // 네트워크 구성도(리뷰 R-191) — 가운데 한 점에서 네 점으로 이어진 망. 조직(위 한 칸 · 아래 두 칸)과 모양을 가른다
+  network: (
+    <>
+      <circle cx="12" cy="12" r="2.5" />
+      <circle cx="5" cy="5" r="2" />
+      <circle cx="19" cy="5" r="2" />
+      <circle cx="5" cy="19" r="2" />
+      <circle cx="19" cy="19" r="2" />
+      <path d="M10.2 10.2L6.4 6.4M13.8 10.2l3.8-3.8M10.2 13.8l-3.8 3.8M13.8 13.8l3.8 3.8" />
+    </>
+  ),
   software: <path d="M4 6h16M4 12h16M4 18h10" />,
   account: (
     <>
