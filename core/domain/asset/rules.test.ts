@@ -3,6 +3,7 @@ import { TransitionDenied } from '@/core/domain/errors'
 import {
   ACTION_FROM, LEAVE_BLOCKING_STATUSES, acceptReturn, assign, blocksLeave, canAssign, canExtendLoan, canTransition, completeWipe, dispose,
   extendLoan, loanDueOk, loanExtendCount, repairIn, repairOut,
+  canCarryOut, carryExtendCount, carryIn, carryInDateOk, carryOut, carryOutDatesOk, extendCarry,
   type OpAction,
 } from './rules'
 import type { Asset, Cia, OpStatus } from './types'
@@ -15,6 +16,7 @@ const base: Asset = {
   model: null, osProduct: null, osRelease: null, osEdition: null,
   purchasePrice: null, purchasedAt: null, noReplace: false,
   loanApproverId: null, loanReason: null, loanDueAt: null,
+  carryOutAt: null, carryOutReason: null, carryOutMemo: null, carryOutApproverId: null, carryInDueAt: null,
 }
 const high: Cia = { c: 3, i: 2, a: 3 }
 const grade = { cia: high, jobRoleId: 'r1' }
@@ -209,5 +211,42 @@ describe('보조저장매체 대여 · 연장', () => {
     expect(loanExtendCount(['ASSIGN', 'LOAN_EXTEND', 'LOAN_EXTEND'])).toBe(2)
     expect(loanExtendCount(['ASSIGN', 'LOAN_EXTEND', 'RETURN', 'ASSIGN'])).toBe(0)
     expect(loanExtendCount(['ASSIGN', 'LOAN_EXTEND', 'RETURN', 'ASSIGN', 'LOAN_EXTEND'])).toBe(1)
+  })
+})
+
+describe('기기 반출입(03-flows 29, 리뷰 R-194)', () => {
+  const c = { outAt: '2026-12-17', reason: 'REPAIR' as const, memo: null, approverId: 'p9', dueAt: '2026-12-31' }
+
+  it('반출은 운영 상태를 바꾸지 않고 칸 다섯을 채운다 — 반입은 모두 비운다', () => {
+    const r = carryOut({ ...base, opStatus: 'IN_USE' }, c)
+    expect(r.opStatus).toBe('IN_USE')
+    expect([r.carryOutAt, r.carryOutReason, r.carryOutApproverId, r.carryInDueAt]).toEqual(['2026-12-17', 'REPAIR', 'p9', '2026-12-31'])
+    const back = carryIn(r)
+    expect([back.carryOutAt, back.carryOutReason, back.carryOutMemo, back.carryOutApproverId, back.carryInDueAt]).toEqual([null, null, null, null, null])
+  })
+
+  it('분실 · 폐기 자산, 이미 반출 중인 자산은 반출 기록을 받지 않는다 — 반출 중이 아니면 반입 · 연장도 없다', () => {
+    expect(canCarryOut({ ...base, opStatus: 'REPAIR' })).toBe(true)
+    expect(() => carryOut({ ...base, opStatus: 'DISPOSED' }, c)).toThrow(TransitionDenied)
+    expect(() => carryOut({ ...base, incidentStatus: 'LOST' }, c)).toThrow(TransitionDenied)
+    expect(() => carryOut(carryOut(base, c), c)).toThrow(TransitionDenied)
+    expect(() => carryIn(base)).toThrow(TransitionDenied)
+    expect(() => extendCarry(base, '2027-01-31')).toThrow(TransitionDenied)
+    expect(extendCarry(carryOut(base, c), '2027-01-31').carryInDueAt).toBe('2027-01-31')
+  })
+
+  it('날짜 — 반출일은 오늘 또는 앞, 반입 예정일은 반출일 뒤, 반입일은 반출일 뒤 · 오늘 또는 앞', () => {
+    expect(carryOutDatesOk('2026-12-17', '2026-12-18', '2026-12-17')).toBe(true)
+    expect(carryOutDatesOk('2026-12-18', '2026-12-20', '2026-12-17')).toBe(false)
+    expect(carryOutDatesOk('2026-12-10', '2026-12-10', '2026-12-17')).toBe(false)
+    expect(carryInDateOk('2026-12-17', '2026-12-10', '2026-12-17')).toBe(true)
+    expect(carryInDateOk('2026-12-10', '2026-12-10', '2026-12-17')).toBe(false)
+    expect(carryInDateOk('2026-12-18', '2026-12-10', '2026-12-17')).toBe(false)
+  })
+
+  it('연장 횟수 — 지금 반출 뒤의 CARRY_EXTEND 만 센다', () => {
+    expect(carryExtendCount(['CARRY_OUT', 'CARRY_EXTEND', 'CARRY_EXTEND'])).toBe(2)
+    expect(carryExtendCount(['CARRY_OUT', 'CARRY_EXTEND', 'CARRY_IN', 'CARRY_OUT'])).toBe(0)
+    expect(carryExtendCount(['CARRY_OUT', 'CARRY_EXTEND', 'LOAN_EXTEND'])).toBe(1)
   })
 })

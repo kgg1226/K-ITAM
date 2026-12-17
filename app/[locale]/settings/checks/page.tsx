@@ -29,7 +29,9 @@ const LINK: Partial<Record<CheckTask, string>> = {
 
 /** 보조저장매체 실태 점검(13-255) — 보조저장매체 표시 분류로 거른 자산 목록(관리대장) */
 const hrefOf = (locale: string, task: CheckTask): string | null =>
-  task === 'REMOVABLE_MEDIA_REVIEW' ? assetListHref(locale, { media: '1' }) : LINK[task] ? `/${locale}${LINK[task]}` : null
+  task === 'REMOVABLE_MEDIA_REVIEW' ? assetListHref(locale, { media: '1' })
+    : task === 'CARRY_REVIEW' ? assetListHref(locale, { carry: '1' })
+    : LINK[task] ? `/${locale}${LINK[task]}` : null
 
 function State({ r }: { r: PeriodicCheckRowDto }) {
   if (r.done) return <>{t.done(showDate(r.done.day), r.done.checker)}</>

@@ -36,6 +36,7 @@ export const common = {
       SECRET_ROTATION: '비밀 값 교체',
       NETWORK_MAP_REVIEW: '구성도 현행화',
       REMOVABLE_MEDIA_REVIEW: '보조저장매체 실태 점검',
+      CARRY_REVIEW: '반출입 이력 점검',
     },
     colTask: '업무',
     colPeriod: '대상 기간',
@@ -46,7 +47,7 @@ export const common = {
     open: '완료 기록',
     dialogTitle: (task: string, period: string) => `${task} · ${period} 완료 기록`,
     /** 앱 안 업무의 줄 끝 링크 — 가는 화면 이름(screens "정기 점검" 업무(고정)) */
-    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록' },
+    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록' },
     todayLabel: '정기 점검',
     todayOverdue: (n: number) => `기한 지남 ${n}`,
     todayOpen: '미완료',
@@ -226,6 +227,7 @@ export const common = {
     AUDIT_CHECK: '실사 확인', AUDIT_MISS: '실사 미확인', AUDIT_ESCALATE: '실사 조사 대상',
     GRADE_CHANGE: '등급 변경', ATTR_CHANGE: '속성 변경', FIELD_CHANGE: '정보 수정', ASSET_NO_CHANGE: '자산번호 변경', MANAGER_CHANGE: '관리 책임자 변경',
     IMPORT_UPDATE: 'CSV 가져오기 수정', REVERT: '되돌리기', LOAN_EXTEND: '대여 연장',
+    CARRY_OUT: '반출', CARRY_IN: '반입', CARRY_EXTEND: '반입 연장',
   } as Record<string, string>,
   /** 변경 이력의 동작. 화면의 말은 06-glossary 의 "상태값" 표와 같다(생성 · 수정 · 삭제). */
   changeAction: { CREATE: '생성', UPDATE: '수정', DELETE: '삭제' } as Record<string, string>,
@@ -272,6 +274,7 @@ const TRANSITION_DO: Record<'asset' | 'person', Record<string, string>> = {
   asset: {
     ASSIGN: '할당할', RETURN: '회수 접수할', WIPE_DONE: '초기화 완료로 적을',
     REPAIR_IN: '수리 입고할', REPAIR_OUT: '수리 완료로 적을', DISPOSE: '폐기할', LOAN_EXTEND: '대여 연장할',
+    CARRY_OUT: '반출 기록할', CARRY_IN: '반입 기록할', CARRY_EXTEND: '반입 연장할',
   },
   person: { ACTIVE: '재직으로 돌릴', ON_LEAVE: '휴직으로 바꿀', LEFT: '퇴사 처리할' },
 }

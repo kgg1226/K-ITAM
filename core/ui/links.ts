@@ -66,6 +66,8 @@ export type AssetListQuery = {
   attrEmpty?: string
   /** 보조저장매체 표시 분류의 자산만(관리대장, 13-255 · 리뷰 R-193) — 정기 점검 "보조저장매체 실태 점검" 줄 끝 링크 */
   media?: string
+  /** 반출 중 · 반입 지연 자산(13-256) */
+  carry?: string
 }
 /** 자산 목록 — 조건이 없으면 거르지 않은 목록 */
 export const assetListHref = (locale: string, q: AssetListQuery = {}) => at(locale, '/assets', q)

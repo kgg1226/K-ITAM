@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ACTION_FROM } from '@/core/domain/asset/rules'
 import { ko } from './locales/ko'
-import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeSpanText, lifeElapsedPct, loanDueState, loanProblem, type LifeChange, type LifeState } from './rules'
+import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeSpanText, lifeElapsedPct, loanDueState, loanProblem, carryProblem, carryInProblem, carryTag, type LifeChange, type LifeState } from './rules'
 import { kstToday } from '@/core/domain/day'
 
 // 한국 시각으로 11월 5일 오후 6시. UTC 로 세면 아직 11월 5일 오전이다.
@@ -457,5 +457,44 @@ describe('대여 칸 확인 · 메타 줄', () => {
     const f = assetFilterOf({ media: '1' }, { classes: [], people: [], orgs: [], canRegister: false })
     expect(f.filter.media).toBe(true)
     expect(assetQueryOf(f)).toEqual({ media: ['1'] })
+  })
+})
+
+describe('기기 반출입 칸 판정(03-flows 29, 리뷰 R-194) — 화면과 service 가 같은 판정', () => {
+  const today = '2026-12-17'
+  const ok = { outAt: '2026-12-17', reason: 'REPAIR', memo: '', approverId: 'p9', dueAt: '2026-12-31' }
+
+  it('반출일 → 사유 → 메모(기타면 필수) → 승인자 → 반입 예정일 순으로 첫 문제를 알린다', () => {
+    expect(carryProblem(ok, today)).toBeNull()
+    expect(carryProblem({ ...ok, outAt: '' }, today)).toEqual({ field: 'outAt', message: ko.carryOutMissing })
+    expect(carryProblem({ ...ok, outAt: '2026-12-18' }, today)).toEqual({ field: 'outAt', message: ko.carryNotFuture })
+    expect(carryProblem({ ...ok, reason: 'LOST' }, today)?.field).toBe('reason')
+    expect(carryProblem({ ...ok, reason: 'OTHER' }, today)).toEqual({ field: 'memo', message: ko.carryMemoMissing })
+    expect(carryProblem({ ...ok, reason: 'OTHER', memo: '전시회 대여' }, today)).toBeNull()
+    expect(carryProblem({ ...ok, memo: 'ㄱ'.repeat(201) }, today)?.field).toBe('memo')
+    expect(carryProblem({ ...ok, approverId: '' }, today)?.field).toBe('approverId')
+    expect(carryProblem({ ...ok, dueAt: '2026-12-17' }, today)).toEqual({ field: 'dueAt', message: ko.carryAfterOut })
+    expect(carryProblem({ ...ok, dueAt: '' }, today)).toEqual({ field: 'dueAt', message: ko.carryDueMissing })
+  })
+
+  it('반입일 — 반출일 뒤, 오늘 또는 앞', () => {
+    expect(carryInProblem('2026-12-17', '2026-12-10', today)).toBeNull()
+    expect(carryInProblem('2026-12-10', '2026-12-10', today)).toBe(ko.carryAfterOut)
+    expect(carryInProblem('2026-12-18', '2026-12-10', today)).toBe(ko.carryNotFuture)
+    expect(carryInProblem('', '2026-12-10', today)).toBe(ko.carryInMissing)
+  })
+
+  it('태그 — 반입 예정일이 오늘이면 "반출 중", 지났으면 "반입 지연"', () => {
+    expect(carryTag(null, today)).toBeNull()
+    expect(carryTag('2026-12-17', today)).toBe('OUT')
+    expect(carryTag('2026-12-16', today)).toBe('LATE')
+  })
+
+  it('반출 거르기 — ?carry=1 을 받고 그대로 돌려주며 결과 문장에 "반출 중"', () => {
+    const c = { classes: [], people: [], orgs: [], canRegister: false }
+    const f = assetFilterOf({ carry: '1' }, c)
+    expect(f.filter.carry).toBe(true)
+    expect(assetQueryOf(f)).toEqual({ carry: ['1'] })
+    expect(assetSentenceRows(f, c, null).flatMap((r) => r.labels)).toContain(ko.filterCarry)
   })
 })
