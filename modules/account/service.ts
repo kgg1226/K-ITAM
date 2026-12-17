@@ -1646,6 +1646,21 @@ export async function countAccountsByView(
 }
 
 /**
+ * 정기 점검 "계정 검토" 완료 때 남길 건수(03-decisions 13-259 ②, 리뷰 R-197) — 계정(활성 · 정지, 해제 제외) · 관리 전용 · 확인 필요.
+ * 확인 필요 · 관리 전용은 계정 화면 필터 버튼과 **같은 조건**(`RECLAIM_WHERE` · `ADMIN_ONLY_WHERE`)이다 — 두 벌 만들지 않는다.
+ * 정기 점검(core)이 저장 트랜잭션 안에서 부른다(`checkCounts`). 권한은 부르는 쪽이 먼저 본다(최고 관리자 — 모든 계정).
+ */
+export async function countAccountReviewTx(tx: Prisma.TransactionClient): Promise<{ accounts: number; adminOnly: number; needsCheck: number }> {
+  const live = { status: { not: 'RELEASED' as const } }
+  const [accounts, adminOnly, needsCheck] = await Promise.all([
+    tx.softwareAccount.count({ where: live }),
+    tx.softwareAccount.count({ where: { AND: [live, ADMIN_ONLY_WHERE] } }),
+    tx.softwareAccount.count({ where: RECLAIM_WHERE }),
+  ])
+  return { accounts, adminOnly, needsCheck }
+}
+
+/**
  * 회수 대기 건수. 목록이 상한에 걸려 잘려도 이 숫자는 맞는다 —
  * 만료 알림이 틀린 수를 말하지 않게 따로 센다.
  */

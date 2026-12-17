@@ -37,6 +37,7 @@ export const common = {
       NETWORK_MAP_REVIEW: '구성도 현행화',
       REMOVABLE_MEDIA_REVIEW: '보조저장매체 실태 점검',
       CARRY_REVIEW: '반출입 이력 점검',
+      ACCOUNT_REVIEW: '계정 검토',
     },
     colTask: '업무',
     colPeriod: '대상 기간',
@@ -45,9 +46,11 @@ export const common = {
     overdue: (deadline: string) => `기한 지남 · ${deadline}`,
     done: (day: string, who: string) => `완료 · ${day} · ${who}`,
     open: '완료 기록',
+    /** 계정 검토 완료 상태 뒤 한 줄(13-259 ②) */
+    accountCounts: { accounts: '계정', adminOnly: '관리 전용', needsCheck: '확인 필요' },
     dialogTitle: (task: string, period: string) => `${task} · ${period} 완료 기록`,
     /** 앱 안 업무의 줄 끝 링크 — 가는 화면 이름(screens "정기 점검" 업무(고정)) */
-    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록' },
+    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록', ACCOUNT_REVIEW: '계정' },
     todayLabel: '정기 점검',
     todayOverdue: (n: number) => `기한 지남 ${n}`,
     todayOpen: '미완료',

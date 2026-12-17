@@ -14,7 +14,7 @@ import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { CheckRecord } from '@/core/ui/check-dialog'
 import { showDate } from '@/core/ui/date'
-import { assetListHref } from '@/core/ui/links'
+import { accountListHref, assetListHref } from '@/core/ui/links'
 
 const t = common.checks
 
@@ -31,10 +31,23 @@ const LINK: Partial<Record<CheckTask, string>> = {
 const hrefOf = (locale: string, task: CheckTask): string | null =>
   task === 'REMOVABLE_MEDIA_REVIEW' ? assetListHref(locale, { media: '1' })
     : task === 'CARRY_REVIEW' ? assetListHref(locale, { carry: '1' })
+    // 계정 검토(13-259 ①) — 개인 계정 탭에 "관리 전용 + 확인 필요" 두 필터를 건 주소(필터 버튼으로 보이므로 안내 문구 없음)
+    : task === 'ACCOUNT_REVIEW' ? accountListHref(locale, { view: ['check', 'admin'] })
     : LINK[task] ? `/${locale}${LINK[task]}` : null
 
+/** 계정 검토 완료 상태 뒤 한 줄(13-259 ②) — 무채색 13px, 확인 필요가 0 이 아니면 그 숫자만 주황(13-222) */
+function Counts({ c }: { c: NonNullable<PeriodicCheckRowDto['counts']> }) {
+  const w = t.accountCounts
+  return (
+    <span className="checks__counts num">
+      {w.accounts} {c.accounts} · {w.adminOnly} {c.adminOnly} · {w.needsCheck}{' '}
+      <span className={c.needsCheck > 0 ? 'checks__counts-warn' : undefined}>{c.needsCheck}</span>
+    </span>
+  )
+}
+
 function State({ r }: { r: PeriodicCheckRowDto }) {
-  if (r.done) return <>{t.done(showDate(r.done.day), r.done.checker)}</>
+  if (r.done) return <>{t.done(showDate(r.done.day), r.done.checker)}{r.counts && <Counts c={r.counts} />}</>
   if (r.overdue) return <span className="checks__overdue">{t.overdue(showDate(r.deadline))}</span>
   return <>{common.reviewPending}</>
 }

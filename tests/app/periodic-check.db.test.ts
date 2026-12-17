@@ -19,18 +19,19 @@ afterAll(async () => { await cleanDb(); await prisma.$disconnect() })
 const row = async (ctx = sup, task: string) => (await listPeriodicChecks(ctx, now)).rows.find((r) => r.task === task)!
 
 describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는다', () => {
-  it('최고 관리자는 열 줄(구성도 현행화 R-191 · 보조저장매체 실태 점검 R-193 · 반출입 이력 점검 R-194) — 기록이 없으면 앞 기간이 기한 지남으로 남는다', async () => {
+  it('최고 관리자는 열한 줄(구성도 현행화 R-191 · 보조저장매체 실태 점검 R-193 · 반출입 이력 점검 R-194 · 계정 검토 R-197) — 기록이 없으면 앞 기간이 기한 지남으로 남는다', async () => {
     const { rows } = await listPeriodicChecks(sup, now)
     expect(rows.map((r) => r.task)).toEqual([
       'LOG_REVIEW', 'MONTHLY_EXPORT', 'RESTORE_REHEARSAL', 'CLOUD_REVIEW', 'ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW',
-      'REMOVABLE_MEDIA_REVIEW', 'CARRY_REVIEW',
+      'REMOVABLE_MEDIA_REVIEW', 'CARRY_REVIEW', 'ACCOUNT_REVIEW',
     ])
     // 설정 주기 기본 반기 — 앞 반기(상반기)가 미완료면 그 반기가 기한 지남
     expect(rows.find((r) => r.task === 'REMOVABLE_MEDIA_REVIEW')).toMatchObject({ cycle: 'HALF', period: '2026-H1', deadline: '2026-06-30', overdue: true })
     expect(rows.find((r) => r.task === 'MONTHLY_EXPORT')).toMatchObject({ period: '2026-11', periodLabel: '2026/11', overdue: true, done: null })
     expect(rows.find((r) => r.task === 'CLOUD_REVIEW')).toMatchObject({ period: '2026-Q3', deadline: '2026-09-30', overdue: true })
     expect(rows.find((r) => r.task === 'SECRET_ROTATION')).toMatchObject({ period: '2025', overdue: true })
-    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 10, overdue: 10 })
+    expect(rows.find((r) => r.task === 'ACCOUNT_REVIEW')).toMatchObject({ cycle: 'HALF', period: '2026-H1', overdue: true, done: null })
+    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 11, overdue: 11 })
   })
 
   it('완료 기록 — 그 기간이 완료로 보이고, 다음 기간으로 넘어가며, change_log 에 PERIODIC_CHECK 한 줄', async () => {
@@ -62,7 +63,7 @@ describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는�
   it('로그 점검 줄은 log_review 와 같은 기록 — 로그인 이력 화면에서 남겨도 완료로 보인다', async () => {
     await createLogReview(sup, { result: 'OK', memo: '' }, now)
     expect(await row(sup, 'LOG_REVIEW')).toMatchObject({ period: '2026-11', overdue: false, done: { day: '2026-12-17', result: 'OK' } })
-    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 9, overdue: 9 })
+    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 10, overdue: 10 })
   })
 
   it('권한 — 로그인 이력 조회는 로그 점검 줄만, export 조회는 월간 내보내기 확인만, 남의 줄은 저장도 거절(404)', async () => {
@@ -89,5 +90,33 @@ describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는�
     expect(log.map((l) => [l.before, l.after])).toEqual([[{ mediaReviewCycle: 'HALF' }, { mediaReviewCycle: 'QUARTER' }]])
     // 최고 관리자가 아니면 없는 화면처럼 404
     await expect(updateMediaReviewCycle(asUser('u-none'), 'YEAR')).rejects.toBeInstanceOf(NotFound)
+  })
+  it('계정 검토(R-197) — 완료 저장 때 그 시점 건수(계정 · 관리 전용 · 확인 필요)를 함께 남기고, 다른 업무는 건수가 없다', async () => {
+    const sw = await prisma.software.create({ data: { name: 'Pixelwave R197', type: 'SAAS' } })
+    const here = await prisma.person.create({ data: { email: 'r197-here@example.com', name: '한가람' } })
+    const left = await prisma.person.create({ data: { email: 'r197-left@example.com', name: '도윤서', status: 'LEFT' } })
+    const third = await prisma.person.create({ data: { email: 'r197-third@example.com', name: '서하늘' } })
+    const gone = await prisma.person.create({ data: { email: 'r197-gone@example.com', name: '윤바다', status: 'LEFT' } })
+    const plan = await prisma.licensePlan.create({ data: { softwareId: sw.id, name: 'Team' } })
+    await prisma.softwareAccount.createMany({ data: [
+      { softwareId: sw.id, planId: plan.id, personId: here.id }, // 계정
+      { softwareId: sw.id, planId: plan.id, personId: left.id }, // 계정 · 확인 필요(퇴사자)
+      { softwareId: sw.id, planId: null, consumesSeat: false, isShared: true, sharedAccountResponsibleId: here.id }, // 계정 · 관리 전용(공용)
+      { softwareId: sw.id, planId: plan.id, personId: third.id, status: 'SUSPENDED' }, // 계정(정지도 센다)
+      { softwareId: sw.id, planId: plan.id, personId: gone.id, status: 'RELEASED' }, // 해제 — 어디에도 세지 않는다
+    ] })
+    await createPeriodicCheck(sup, { task: 'ACCOUNT_REVIEW', period: '2026-H1', result: 'OK', memo: '' }, now)
+    await createPeriodicCheck(sup, { task: 'CLOUD_REVIEW', period: '2026-Q3', result: 'OK', memo: '' }, now)
+    const saved = await prisma.periodicCheck.findMany({ select: { task: true, counts: true } })
+    expect(saved.find((r) => r.task === 'ACCOUNT_REVIEW')!.counts).toEqual({ accounts: 4, adminOnly: 1, needsCheck: 1 })
+    expect(saved.find((r) => r.task === 'CLOUD_REVIEW')!.counts).toBeNull()
+    expect(await row(sup, 'ACCOUNT_REVIEW')).toMatchObject({ period: '2026-H2', done: null })
+    // 지난 기간 완료 기록은 이력과 같은 숫자를 남긴다
+    const log = await prisma.changeLog.findFirst({ where: { type: 'PERIODIC_CHECK', label: { startsWith: '계정 검토' } } })
+    expect(log!.after).toEqual({ task: 'ACCOUNT_REVIEW', period: '2026-H1', result: 'OK', memo: null, accounts: 4, adminOnly: 1, needsCheck: 1 })
+    // 최고 관리자가 아니면 줄도 저장도 없다(404) — 소프트웨어 관리 권한이 있어도
+    const acc = asCtx('u-acc', { software: 2 })
+    await expect(createPeriodicCheck(acc, { task: 'ACCOUNT_REVIEW', period: '2026-H2', result: 'OK', memo: '' }, now)).rejects.toBeInstanceOf(NotFound)
+    expect(await prisma.periodicCheck.count({ where: { task: 'ACCOUNT_REVIEW' } })).toBe(1)
   })
 })

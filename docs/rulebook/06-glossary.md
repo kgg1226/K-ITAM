@@ -460,6 +460,8 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 |---|---|
 | `access` | 접근자 |
 | `accountId` | 계정 |
+| `accounts` | 계정 수 |
+| `adminOnly` | 관리 전용 수 |
 | `amount` | 금액 |
 | `amountForeign` | 외화 금액 |
 | `amountKrw` | 원화 금액 |
@@ -542,6 +544,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `month` | 대상 달 |
 | `mustChangePassword` | 비밀번호 변경 필요 |
 | `name` | 이름 |
+| `needsCheck` | 확인 필요 수 |
 | `newlyRequired` | 새로 필수 |
 | `note` | 메모 |
 | `notifyChannels` | Slack 발송 종류 |
@@ -783,6 +786,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `MediaReviewCycle` | `HALF` | 반기 | 반기마다 한다 — 기본값 |
 | `MediaReviewCycle` | `YEAR` | 연 1회 | 해마다 한다 |
 | `PeriodicCheckTask` | `CARRY_REVIEW` | 반출입 이력 점검 | 분기 — 반출 · 반입 · 반입 연장 기록과 반출 중 · 반입 지연 자산을 점검했다(2.4.6, 13-256) |
+| `PeriodicCheckTask` | `ACCOUNT_REVIEW` | 계정 검토 | 반기 — 소프트웨어 계정(관리 전용 · 확인 필요)을 검토했다(2.5.6, 13-259). 완료 때 계정 수 · 관리 전용 수 · 확인 필요 수를 함께 남긴다 |
 | `AccessLocationStatus` | `OK` | 정상 | 접속 지역이 그 사람의 근무지와 맞는다(03-flows 30, 13-257) |
 | `AccessLocationStatus` | `UNCONFIRMED` | 미확인 | 근무지와 다른 나라(도시 판정을 켰으면 다른 도시)에서 접속했고 아직 확인하지 않았다(주황) |
 | `AccessLocationStatus` | `UNKNOWN` | 알 수 없음 | 판정하지 않았다 — IP 위치를 찾지 못했거나(사설 대역 · IP 위치 DB 없음) 그 사람의 근무지가 비어 있다 |

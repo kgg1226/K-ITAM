@@ -119,7 +119,7 @@ export const costCompareHref = (locale: string, q: { card?: string; sort?: strin
  * 계정 관리 — 소프트웨어로 거를 수 있다("이용 좌석 n / m석" 에서 온다). 기본 보기가 "확인 필요" 라 좌석 숫자와 건수를 맞추려면
  * `view: 'all'`(전체)을 함께 싣는다(screens "계정 확인 필요")
  */
-export const accountListHref = (locale: string, q: { softwareId?: string; view?: 'all' } = {}) => at(locale, '/accounts', q)
+export const accountListHref = (locale: string, q: { softwareId?: string; view?: 'all' | ('check' | 'admin')[] } = {}) => at(locale, '/accounts', q)
 /** 공용 계정 */
 export const sharedAccountsHref = (locale: string) => at(locale, '/accounts/shared')
 

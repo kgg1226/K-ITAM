@@ -266,6 +266,8 @@ model PeriodicCheck {
   result    LogReviewResult
   /// 500자까지. ISSUE 이면 비울 수 없다(core/app/record/periodic-check.ts 가 막는다)
   memo      String?           @db.VarChar(500)
+  /// 완료 때 함께 남긴 건수 — `ACCOUNT_REVIEW`(13-259)만 `{accounts, adminOnly, needsCheck}`. 다른 업무는 비운다
+  counts    Json?
   checkedBy String            @map("checked_by")
   checkedAt DateTime          @default(now()) @map("checked_at")
 
@@ -274,7 +276,7 @@ model PeriodicCheck {
 }
 
 /// 정기 점검 업무(03-flows 26) — 코드에 고정된 열이다. 로그 점검(`LOG_REVIEW`)은 `log_review` 라 여기 없다.
-/// 구성도 현행화는 R-191, 보조저장매체 실태 점검은 R-193, 반출입 이력 점검은 R-194 가 더했다.
+/// 구성도 현행화는 R-191, 보조저장매체 실태 점검은 R-193, 반출입 이력 점검은 R-194, 계정 검토는 R-197 이 더했다.
 enum PeriodicCheckTask {
   MONTHLY_EXPORT
   RESTORE_REHEARSAL
@@ -285,4 +287,5 @@ enum PeriodicCheckTask {
   NETWORK_MAP_REVIEW
   REMOVABLE_MEDIA_REVIEW
   CARRY_REVIEW
+  ACCOUNT_REVIEW
 }
