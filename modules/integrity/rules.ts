@@ -291,6 +291,21 @@ export type Action = 'ASSIGN' | 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' | 'REPAIR_O
 
 /** 운영 상태 "폐기" 행의 오류 — 동작 api 의 확인 · 사유를 건너는 길을 남기지 않는다(R-35, 리뷰 51) */
 export const DISPOSE_NOT_IMPORTED = '폐기는 자산 상세에서 한 대씩 합니다(자산번호 · 시리얼 확인 · 사유).'
+/**
+ * 보조저장매체 표시 분류(물려받은 것까지)의 자산에 지금과 다른 사용자를 적은 행(신규 행 포함)은 오류(03-decisions 13-260 · 03-flows 14, 리뷰 R-198).
+ * 대여는 승인자 · 사유 · 반납 예정일이 필요해(13-255) 자산 상세의 배정 창에서만 한다 — 폐기(13-10)와 같은 꼴.
+ */
+export const MEDIA_NOT_IMPORTED = '보조저장매체는 자산 상세에서 할당합니다.'
+
+/** 이 행이 보조저장매체 배정인가 — 사용자를 적었고 지금 사용자와 다르며, 행이 갈 분류가 보조저장매체 표시 분류다 */
+export function isMediaAssignRow(
+  row: { holderId: string | undefined; classId: string | null },
+  existing: { holderId: string | null } | null,
+  removable: ReadonlySet<string>,
+): boolean {
+  if (!row.holderId || !row.classId || !removable.has(row.classId)) return false
+  return !existing || existing.holderId !== row.holderId
+}
 
 export type TransitionPlan =
   | { kind: 'NONE' }

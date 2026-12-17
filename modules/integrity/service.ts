@@ -22,14 +22,14 @@ import {
 } from '@/core/app/asset/import'
 import { listAssetBriefs, listAssetsByKeys, type ImportAssetDto } from '@/modules/lifecycle/reads'
 import {
-  findLeafClassByCode, getClassCode, listLeafClassPaths, listResolvedAttrDefs, validateAttrs, type AttrDefDto, type ClassPathDto,
+  findLeafClassByCode, getClassCode, listLeafClassPaths, listRemovableClassIds, listResolvedAttrDefs, validateAttrs, type AttrDefDto, type ClassPathDto,
 } from '@/modules/classification/reads'
 import { findPersonByEmail, getAssignTarget } from '@/modules/directory/reads'
 import type {
   ImportBatchDto, ImportPreviewDto, ImportTemplateClassDto, ImportTemplateDto, PreviewRowDto, RevertPlanDto,
 } from './dto'
 import {
-  COLUMNS, DISPOSE_NOT_IMPORTED, applyValues, attrFormatLabel, buildTemplate, changeLines, columnOf, dayError, isExampleRow, matchRow, planTransition, readAttrValue, readHeader,
+  COLUMNS, DISPOSE_NOT_IMPORTED, MEDIA_NOT_IMPORTED, applyValues, attrFormatLabel, buildTemplate, changeLines, columnOf, dayError, isExampleRow, isMediaAssignRow, matchRow, planTransition, readAttrValue, readHeader,
   readOpStatus, readRow, templateFilename, type Descriptive, type Header, type RowValues,
 } from './rules'
 import { ko } from './locales/ko'
@@ -123,6 +123,9 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
   const people = new Map<string, { id: string; status: string } | null>()
   const seenNo = new Map<string, number>()
   const seenSerial = new Map<string, number>()
+  // 보조저장매체 표시 분류(물려받은 것까지, 13-255) — 미리보기와 적용 때 **각각** 다시 읽는다. 적용은 이 함수를 다시 부르므로
+  // 그 사이 분류 표시가 켜졌으면 적용 때 오류로 바뀐다(03-decisions 13-260, 리뷰 R-198)
+  const removable = new Set(await listRemovableClassIds(ctx))
   const out: Planned[] = []
 
   for (const { row, rowNo } of rows) {
@@ -188,6 +191,10 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
       attrs = Object.fromEntries(Object.entries(row.attrs).map(([k, raw]) => [k, types.has(k) ? readAttrValue(types.get(k)!, raw) : raw]))
     }
     const { next, changed } = applyValues(cur, v, attrs, classId)
+    // 보조저장매체 배정은 가져오기로 하지 않는다(13-260) — 지금과 같은 사용자는 바뀜이 없으므로 오류가 아니다
+    if (isMediaAssignRow({ holderId, classId: target ?? null }, existing ? { holderId: existing.holderId ?? null } : null, removable)) {
+      errors.push(MEDIA_NOT_IMPORTED)
+    }
     // 이미 폐기한 자산(03-decisions 13-49 · 03-flows 14) — 바뀌는 칸이 있으면 고칠 수 없다. 바뀌는 칸이 없고 상태가 비었거나
     // "폐기" 면 아래 전이 계획이 "바뀜 없음" 이라 그대로(UNCHANGED)가 된다 — 내보낸 파일을 다시 넣어도 폐기 줄이 오류가 되지 않게.
     // 다른 상태(또는 사용자)는 전이 계획이 "상태를 바꿀 수 없습니다" 로 막는다. 쓰지 않을 행이므로 속성 값은 다시 검사하지 않는다

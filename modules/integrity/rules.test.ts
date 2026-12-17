@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  isMediaAssignRow,
   COLUMNS, DISPOSE_NOT_IMPORTED, applyValues, attrFormatLabel, buildTemplate, changeLines, columnOf, dayError, exampleAttrValue, isExampleRow, matchRow,
   planTransition, readAttrValue, NO_CLASS, OLD_COLUMNS, readHeader, readOpStatus, readRow, showValue, templateFilename, type Header,
 } from './rules'
@@ -277,5 +278,18 @@ describe('예시 파일 (03-flows 14 "예시 파일", 05-questions U9-2 (가))',
     expect(attrFormatLabel(mdm)).toBe('예 / 아니요')
     expect(attrFormatLabel(hw)).toBe('텍스트')
     expect(templateFilename(['NBD', 'MON'], '2026-11-25')).toBe('자산 가져오기 예시_NBD-MON_2026-11-25.csv')
+  })
+})
+
+describe('isMediaAssignRow — 보조저장매체 배정 행(03-decisions 13-260 · 리뷰 R-198)', () => {
+  const media = new Set(['usb'])
+  it('매체 분류에 다른 사용자 · 신규 행에 사용자면 참, 같은 사용자 · 사용자 없음 · 다른 분류면 거짓', () => {
+    expect(isMediaAssignRow({ holderId: 'p1', classId: 'usb' }, { holderId: null }, media)).toBe(true)
+    expect(isMediaAssignRow({ holderId: 'p1', classId: 'usb' }, { holderId: 'p2' }, media)).toBe(true)
+    expect(isMediaAssignRow({ holderId: 'p1', classId: 'usb' }, null, media)).toBe(true)
+    expect(isMediaAssignRow({ holderId: 'p1', classId: 'usb' }, { holderId: 'p1' }, media)).toBe(false)
+    expect(isMediaAssignRow({ holderId: undefined, classId: 'usb' }, { holderId: 'p1' }, media)).toBe(false)
+    expect(isMediaAssignRow({ holderId: 'p1', classId: 'nb' }, null, media)).toBe(false)
+    expect(isMediaAssignRow({ holderId: 'p1', classId: null }, null, media)).toBe(false)
   })
 })

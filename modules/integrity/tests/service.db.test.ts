@@ -5,10 +5,11 @@ import { cleanDb } from '@/tests/db/clean'
 import { dayOf } from '@/core/domain/day'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
-import { DISPOSE_NOT_IMPORTED } from '../rules'
+import { DISPOSE_NOT_IMPORTED, MEDIA_NOT_IMPORTED } from '../rules'
 import { registerAsset, runAction, updateAsset } from '@/modules/lifecycle/service'
 import { createPerson } from '@/modules/directory/service'
-import { createAttrDef, createClass } from '@/modules/classification/service'
+import { createAttrDef, createClass, updateClass } from '@/modules/classification/service'
+import { kstToday, shiftDays } from '@/core/domain/day'
 import {
   applyImport, createImport, discardImport, getImportPreview, getRevertPlan, listImports, revertImport, runImportCleanup,
 } from '../service'
@@ -579,5 +580,90 @@ describe('보관 기간 정리 (매일 02:00) — 03-flows 14 "원본과 묶음�
     // 자산 이력은 3년 — 묶음을 지워도 남는다
     expect(await prisma.assetEvent.count({ where: { batchId: id } })).toBe(1)
     expect(await prisma.changeLog.count({ where: { type: 'IMPORT_PURGE', entityId: id, action: 'DELETE' } })).toBe(1)
+  })
+})
+
+describe('보조저장매체 배정은 가져오기로 하지 않는다(03-decisions 13-260 · 리뷰 R-198)', () => {
+  /** 대분류 "저장매체"(표시) 아래 "USB 메모리" — 하위가 물려받는다. 따로 "노트북"(표시 없음) */
+  async function setup() {
+    const top = await createClass(admin, { parentId: null, name: '저장매체', code: 'SM' })
+    await updateClass(admin, { id: top.id, version: top.version, removableMedia: true })
+    const usb = await createClass(admin, { parentId: top.id, name: 'USB 메모리', code: 'USB' })
+    const nb = await createClass(admin, { parentId: null, name: '노트북', code: 'NB' })
+    const { id } = await registerAsset(admin, {
+      name: '보안 USB 32GB', serial: 'S-USB', classId: usb.id, attrs: {}, model: null,
+      osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
+    })
+    return { top, usb, nb, media: await assetOf(id), holder: await person('한지우'), other: await person('서도윤') }
+  }
+  const lend = (assetId: string, holderId: string, approverId: string) =>
+    runAction(admin, { id: assetId, action: 'ASSIGN', holderId, loan: { approverId, reason: '외부 교육 자료 옮김', dueAt: shiftDays(kstToday(), 40) } })
+
+  it('매체 자산에 사용자를 적은 행은 오류 — 원장 · 이력 그대로', async () => {
+    const s = await setup()
+    const id = await upload(['자산번호,운영 상태,사용자', `${s.media.assetNo},사용 중,${s.holder.email}`])
+    const row = (await getImportPreview(admin, id)).rows[0]!
+    expect(row.kind).toBe('ERROR')
+    expect(row.errors).toEqual([MEDIA_NOT_IMPORTED])
+    expect(await apply(id)).toMatchObject({ error: 1, updated: 0 })
+    const after = await assetOf(s.media.id)
+    expect([after.opStatus, after.holderId, after.loanDueAt]).toEqual(['IN_STOCK', null, null])
+    expect((await eventsOf(s.media.id)).map((e) => e.type)).toEqual(['REGISTER'])
+  })
+
+  it('신규 행도 매체 분류에 사용자를 적으면 오류 — 재고로도 등록하지 않는다. 표시 없는 분류는 그대로 배정된다', async () => {
+    const s = await setup()
+    const id = await upload([
+      '이름,시리얼,분류,사용자',
+      `새 USB,S-NEW-USB,USB,${s.holder.email}`,
+      `새 노트북,S-NEW-NB,NB,${s.holder.email}`,
+    ])
+    const rows = (await getImportPreview(admin, id)).rows
+    expect(rows.map((r) => r.kind)).toEqual(['ERROR', 'NEW'])
+    expect(rows[0]!.errors).toEqual([MEDIA_NOT_IMPORTED])
+    await apply(id)
+    expect(await prisma.asset.count({ where: { serial: 'S-NEW-USB' } })).toBe(0)
+    expect((await prisma.asset.findFirstOrThrow({ where: { serial: 'S-NEW-NB' } })).holderId).toBe(s.holder.id)
+  })
+
+  it('지금 사용자와 같은 사람을 적은 행은 그대로(UNCHANGED) — 대여 칸도 그대로', async () => {
+    const s = await setup()
+    await lend(s.media.id, s.holder.id, s.other.id)
+    const before = await assetOf(s.media.id)
+    const id = await upload(['자산번호,운영 상태,사용자', `${s.media.assetNo},사용 중,${s.holder.email}`])
+    expect((await getImportPreview(admin, id)).rows[0]!.kind).toBe('UNCHANGED')
+    await apply(id)
+    const after = await assetOf(s.media.id)
+    expect([after.version, after.loanDueAt, after.loanApproverId]).toEqual([before.version, before.loanDueAt, s.other.id])
+  })
+
+  it('회수 행(초기화 필요)은 가져오기로 되고, 화면 회수와 같은 동작으로 대여 칸을 지운다 — 이력 RETURN(csv)', async () => {
+    const s = await setup()
+    await lend(s.media.id, s.holder.id, s.other.id)
+    expect((await assetOf(s.media.id)).loanDueAt).not.toBeNull()
+    const id = await upload(['자산번호,운영 상태', `${s.media.assetNo},초기화 필요`])
+    const row = (await getImportPreview(admin, id)).rows[0]!
+    expect([row.kind, row.errors]).toEqual(['UPDATE', []])
+    await apply(id)
+    const after = await assetOf(s.media.id)
+    expect([after.opStatus, after.loanApproverId, after.loanReason, after.loanDueAt]).toEqual(['WIPE_REQUIRED', null, null, null])
+    const last = (await eventsOf(s.media.id)).at(-1)!
+    expect([last.type, last.source]).toEqual(['RETURN', 'csv'])
+  })
+
+  it('미리보기 뒤 분류에 보조저장매체 표시를 켜면 적용 때 다시 판정해 오류로 바뀐다', async () => {
+    const s = await setup()
+    const { id: laptopId } = await registerAsset(admin, {
+      name: 'Novabook 14', serial: 'S-NB', classId: s.nb.id, attrs: {}, model: null,
+      osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
+    })
+    const laptop = await assetOf(laptopId)
+    const id = await upload(['자산번호,운영 상태,사용자', `${laptop.assetNo},사용 중,${s.holder.email}`])
+    const p = await getImportPreview(admin, id)
+    expect(p.rows[0]!.kind).toBe('UPDATE')
+    const nb = await prisma.classification.findUniqueOrThrow({ where: { id: s.nb.id } })
+    await updateClass(admin, { id: nb.id, version: nb.version, removableMedia: true })
+    expect(await applyImport(admin, { batchId: id, version: p.batch.version })).toMatchObject({ error: 1, updated: 0 })
+    expect((await assetOf(laptopId)).holderId).toBeNull()
   })
 })
