@@ -18,6 +18,9 @@ export function MapUpload() {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // 틀린 칸에 aria-invalid 를 단다(Modern Web Guidance `forms`) — 바뀐 점 문구면 바뀐 점 칸, 나머지는 파일 칸
+  const noteBad = error === ko.mapNoteRequired || error === ko.mapNoteTooLong
+  const fileBad = error !== '' && !noteBad
 
   function open() {
     setFile(null); setNote(''); setError('')
@@ -54,7 +57,8 @@ export function MapUpload() {
           <label className="log-review__field" htmlFor={`${id}-file`}>
             {ko.mapFieldFile}
             <input
-              id={`${id}-file`} name="file" type="file" accept=".png,.pdf,.drawio,image/png,application/pdf" className="netmap__file"
+              id={`${id}-file`} name="file" type="file" accept=".png,.pdf,.drawio,image/png,application/pdf" className="netmap__file" required
+              aria-invalid={fileBad || undefined} aria-describedby={fileBad ? `${id}-err` : undefined}
               onChange={(e) => { setFile(e.target.files?.[0] ?? null); if (error) setError('') }}
             />
           </label>
@@ -62,7 +66,7 @@ export function MapUpload() {
             {ko.mapFieldNote}
             <textarea
               id={`${id}-note`} name="note" rows={2} maxLength={MAP_NOTE_MAX} value={note} required
-              aria-describedby={error ? `${id}-err` : undefined}
+              aria-invalid={noteBad || undefined} aria-describedby={noteBad ? `${id}-err` : undefined}
               onChange={(e) => { setNote(e.target.value); if (error) setError('') }}
             />
           </label>
