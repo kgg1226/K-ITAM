@@ -36,7 +36,9 @@ test('기본 속성 템플릿 — 이미 있는 키는 고를 수 없고, 고른
   const panel = page.locator('.attr-tpl')
   await expect(panel).toBeVisible()
   await expect(panel.locator('.attr-tpl__head .tag')).toHaveText(`E2E 템플릿 노트북 ${t}에 추가`)
-  await expect(panel.locator('.attr-tpl__chip')).toHaveCount(8)
+  await expect(panel.locator('.attr-tpl__chip')).toHaveCount(7)
+  await expect(panel.locator('.attr-tpl__chip').filter({ hasText: '소프트웨어' })).toHaveCount(0)
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/r196-template-panel-light-1280.png` })
   await panel.locator('.attr-tpl__chip', { hasText: '노트북 · 데스크톱' }).click()
   await expect(panel.locator('.attr-tpl__sum')).toContainText('8개 · 새로 추가할 수 있는 것 6개')
 
