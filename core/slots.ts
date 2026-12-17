@@ -65,6 +65,11 @@ export type Slot = {
    */
   assetActions?: AssetAction[]
   /**
+   * 자산 상세 "라이프사이클" 축에 올릴 이 모듈의 날(04-architecture `assetDays`, 03-decisions 13-252). 자산 화면(lifecycle, 층 1)은
+   * core 의 `assetDaysOf` 만 부르고 이 모듈을 모른다 — 동작(`assetActions`)과 같은 방식
+   */
+  assetDays?: AssetDaysLoader
+  /**
    * 다른 모듈 화면에 끼울 **화면 조각**(04-architecture "모듈이 core 에 맡기는 것"). 아래 층 화면이 위 층 모듈을
    * import 하지 않고 core 의 `panelsOf` 로 받는다 — 탭 · 자산 동작과 같은 방식이다.
    */
@@ -123,9 +128,6 @@ export type SearchGroup = { kind: SearchKind; label: string; hits: SearchHit[] }
 export const PANEL_PLACES = [
   // dashboard.cards — 오늘 할 일 아래 카드 줄 넷(03-decisions 13-102). 한 조각이 카드 여럿을 그려도 된다 — 상자가 칸을 만들지 않는다
   'dashboard.today', 'dashboard.cards', 'dashboard.soon', 'dashboard.main', 'person.detail', 'job.detail', 'org.summary', 'class.detail', 'asset.detail',
-  // asset.endDates — 자산 상세 "끝나는 날" 의 `dl` 안, 무상 수리 만료와 내용연수 만료 사이(03-decisions 13-97 · 리뷰 R-52). 조각은 `dt` · `dd` 만
-  // 그리고, 조각 상자(`div`)가 그 줄의 묶음이 된다 — `PANEL_ROW_PLACES`
-  'asset.endDates',
   // top.actions — 머리 오른쪽 위, 알림 종 버튼과 프로필 사이(리뷰 R-46 — 의견 보내기). 레이아웃이 그려 머리(클라이언트)에 넘긴다
   'top.actions',
   // 직무 추가 칸 안(03-decisions 13-93) — 폼 안에 그려지고, 고른 값을 `extra.<모듈 id>` 이름의 숨은 칸으로 폼에 싣는다
@@ -141,9 +143,10 @@ export type PanelPlace = (typeof PANEL_PLACES)[number]
 
 /**
  * `dl` 안의 자리 — 조각 하나가 한 줄(`dt` · `dd`)이고 조각 상자 `div` 가 그 줄의 묶음이다(HTML 의 `dl` 은 `div` 묶음 안에 `dt` · `dd` 만 둔다).
- * 그래서 조각을 불러오지 못했을 때도 상자가 `dt` · `dd` 로 그린다(`core/ui/panels.tsx`).
+ * 그래서 조각을 불러오지 못했을 때도 상자가 `dt` · `dd` 로 그린다(`core/ui/panels.tsx`). 지금은 없다 — 자산 상세 "끝나는 날" 의
+ * `asset.endDates` 는 라이프사이클 축(`assetDays`)으로 바뀌었다(03-decisions 13-252 · 리뷰 R-190)
  */
-export const PANEL_ROW_PLACES: readonly PanelPlace[] = ['asset.endDates']
+export const PANEL_ROW_PLACES: readonly PanelPlace[] = []
 
 /** 조각이 받는 값. 대상이 있는 자리(임직원 상세 · 자산 상세 …)는 그 id 를 함께 받는다. */
 /** `locale` 은 조각 안의 링크(`/${locale}/assets` …)를 만들 때 쓴다 — 조각은 화면의 params 를 모른다(단계 U-7). */
@@ -205,6 +208,18 @@ export type AssetBrief = {
   opStatus: string
   incidentStatus: string
 }
+
+/**
+ * 자산 상세 "라이프사이클" 축에 올릴 위 층 모듈의 날(04-architecture `assetDays`, 03-decisions 13-252 · 리뷰 R-190).
+ * 자산 원장(lifecycle, 층 1)은 취득일(cost, 층 2) · 보안 지원 종료(eol, 층 2)를 읽을 수 없다 — 그 모듈이 자기 권한 · 공개 범위로 골라 돌려준다.
+ * - `role`: `start` 는 축의 왼쪽 끝(취득일), `end` 는 축 위 ◆ 표시(끝나는 날)
+ * - `help`: 이름의 정의 한 줄 — 화면 글이 아니라 이름의 `title`(13-247)
+ * - `day`: 'YYYY-MM-DD'. **보이지만 비어 있으면 null**(머리의 "미입력"), 이 사람에게 숨김이면 그 날을 아예 돌려주지 않는다 — 없는 것과 숨긴 것을 가른다
+ */
+export type AssetDay = { key: string; role: 'start' | 'end'; label: string; day: string | null; help?: string }
+
+/** 자산 하나의 위 층 날 — `slot.ts` 가 service 를 정적으로 들이지 않게 안에서 `import()` 한다(`managedBy` 와 같은 방식) */
+export type AssetDaysLoader = (ctx: Ctx, assetId: string) => Promise<AssetDay[]>
 
 export type AssetAction = {
   label: string
@@ -586,6 +601,28 @@ export async function managedByOf(ctx: Ctx, personIds: string[]): Promise<Map<st
     for (const [pid, items] of part) out.set(pid, [...(out.get(pid) ?? []), ...items])
   }
   return out
+}
+
+/**
+ * 자산 상세 "라이프사이클" 축의 위 층 날(03-decisions 13-252 · 리뷰 R-190). 한 모듈이 실패하면 그 모듈의 날만 빼고 화면은 그린다 —
+ * 조각 하나의 실패가 화면을 깨지 않는다(05-questions U2-1 과 같은 규칙)
+ */
+export async function assetDaysOf(ctx: Ctx, assetId: string): Promise<AssetDay[]> {
+  return assetDaysFrom(slots, ctx, assetId)
+}
+
+/** `assetDaysOf` 의 몸통 — 등록을 받아 시험이 가짜 등록으로도 돌린다 */
+export async function assetDaysFrom(all: readonly Pick<Slot, 'id' | 'assetDays'>[], ctx: Ctx, assetId: string): Promise<AssetDay[]> {
+  const parts = await Promise.all(all.map(async (s) => {
+    if (!s.assetDays) return []
+    try {
+      return await s.assetDays(ctx, assetId)
+    } catch (err) {
+      log.warn({ module: s.id, ...errFields(err) }, '자산 라이프사이클 날을 읽지 못했다')
+      return []
+    }
+  }))
+  return parts.flat()
 }
 
 /** 이 자산 상세에 보일 동작. 화면은 core 만 부르고 상대 모듈을 모른다. */

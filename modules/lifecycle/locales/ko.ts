@@ -57,7 +57,6 @@ export const ko = {
   window: { month: '이번 달', past: '지남', thisYear: '올해', nextYear: '내년' },
   // 1년 넘게 지난 끝나는 날 — 날수 대신 쓴다(`daysLeftText`)
   warrantyEnded: '무상 수리 끝남',
-  eolEnded: '내용연수 끝남',
   searchAsset: '자산번호 · 이름 · 시리얼',
   find: '조회',
 
@@ -93,8 +92,7 @@ export const ko = {
   changeClass: '분류 바꾸기',
 
   detailBasic: '기본 정보',
-  // 자산 상세 "끝나는 날" 구획(screens.md "끝나는 날", 03-decisions 13-97 · 리뷰 R-52) — 줄마다 무엇이 끝나는지 한 줄 설명
-  endDatesTitle: '끝나는 날',
+  // 끝나는 날의 정의 — 라이프사이클 ◆ 이름의 `title`(03-decisions 13-252 · 13-247)
   endWarrantyHelp: '제조사 무상 A/S 가 끝나는 날',
   endEolHelp: '회계상 쓰는 기간이 끝나는 날',
   // 교체 안 함(screens "다른 화면에 더하는 칸", 03-decisions 13-187 · 리뷰 R-99)
@@ -114,9 +112,31 @@ export const ko = {
   kpiLabel: '자산 요약',
   /** 보안 등급 칸 막대의 글자 — 1등급이 가장 높다(03-decisions 7-2) */
   gradeBar: (g: number) => `보안 등급 ${g}등급, 3단계 가운데 1등급이 가장 높음`,
-  /** 끝나는 날 타임라인 머리 오른쪽 — 오늘과 가장 먼 날짜의 해 */
-  endsRange: (from: number, to: number) => (from === to ? `${from}년` : `${from}년부터 ${to}년까지`),
-  endsToday: (d: string) => `오늘 ${d}`,
+  /** 자산 상세 "라이프사이클" 구획(03-decisions 13-252 · 리뷰 R-190, lifecycle-1217 README) — 예전 "끝나는 날" 자리 */
+  lifeTitle: '라이프사이클',
+  lifeAcquired: (d: string) => `취득 ${d}`,
+  lifeRegistered: (d: string) => `등록 ${d}`,
+  lifeYearsOf: (n: number) => `내용연수 ${n}년`,
+  lifeElapsed: (n: number) => `경과 ${n}%`,
+  /** 비어 있는 값 — "등록 2026/11/20 · 취득일 · 내용연수 미입력" */
+  lifeAcquiredWord: '취득일',
+  lifeNoYears: '내용연수',
+  lifeMissing: '미입력',
+  lifeToday: '오늘',
+  lifeWarranty: '무상 수리 만료',
+  lifeEol: '내용연수 만료',
+  lifeYearsMonths: (y: number, m: number) => `${y}년 ${m}개월`,
+  lifeYearCount: (y: number) => `${y}년`,
+  lifeMonths: (m: number) => `${m}개월`,
+  lifeDays: (d: number) => `${d}일`,
+  /** ◆ 아래 — 남은 기간 "2개월 전", 지난 기간 "4개월 지남", 오늘 */
+  lifeBefore: (t: string) => `${t} 전`,
+  lifePast: (t: string) => `${t} 지남`,
+  lifeOnDay: '오늘',
+  /** 띠 구간 `title` — "사용 중 · 2024/03/10 ~ 2026/10/01" */
+  lifeSpanTitle: (status: string, from: string, to: string) => `${status} · ${from} ~ ${to}`,
+  lifeBandLabel: '상태 구간',
+  lifeLegendLabel: '상태별 머문 기간',
   detailEvents: '변경 이력',
   ciaSource: { INHERITED: '직무에서 물려받음', MANUAL: '직접 지정' } as Record<string, string>,
   /** 자산 이력의 출처(asset_event.source) — 06-glossary "문자열 칸의 값"(리뷰 R-44). 모르는 값은 그대로 */

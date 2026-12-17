@@ -1,7 +1,9 @@
 // 다른 모듈에 공개하는 읽기 전용 창구. 쓰기는 공개하지 않는다.
 // 만료 알림(expiry, 층 3)이 이것만 본다.
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { listEolAssets } from './service'
+import type { AssetDay } from '@/core/slots'
+import { getAssetEos, listEolAssets } from './service'
+import { ko } from './locales/ko'
 
 export type { EolRowDto, EolSummaryDto } from './dto'
 
@@ -32,4 +34,10 @@ export async function listEolDue(ctx: Ctx): Promise<EolDueDto[]> {
       on: r.eolDate,
       verdict: r.verdict as 'UPGRADE' | 'REPLACE',
     }))
+}
+
+/** 자산 상세 "라이프사이클" 축의 보안 지원 종료 ◆(core `assetDays`, 03-decisions 13-252 · 리뷰 R-190). 값이 없으면 null(그리지 않는다) */
+export async function assetEosDays(ctx: Ctx, assetId: string): Promise<AssetDay[]> {
+  const e = await getAssetEos(ctx, assetId)
+  return [{ key: 'eos', role: 'end', label: ko.lifeEosLabel, day: e.eolDate, help: ko.lifeEosHelp }]
 }

@@ -217,7 +217,9 @@ export async function ensureSeatFixture(page: Page): Promise<string> {
     await expect(card).toHaveCount(1)
   }
 
-  await card.first().locator('.software__name a').click()
+  // 이름은 할당 영역을 여닫는 버튼 — 상세는 영역 머리의 "상세 보기 →"(13-251, 리뷰 R-189)
+  await card.first().locator('.software__open').click()
+  await page.locator('#assign-panel .software__panel-detail').click()
   await page.waitForURL(/\/ko\/software\/[0-9a-f-]{36}$/)
   const detail = page.url()
 
@@ -263,6 +265,28 @@ export async function backdateRetain(personId: string, day = '2020-01-01') {
       data: { retainUntil: new Date(`${day}T00:00:00Z`) },
     })
     expect(count, '보유기간을 당길 퇴사자 한 사람').toBe(1)
+  } finally {
+    await db.$disconnect()
+  }
+}
+
+/**
+ * 시험이 만든 자산 하나의 이력 시각을 **지난 날로 당긴다** — 라이프사이클 띠(03-decisions 13-252 · 리뷰 R-190)의 구간은 이력 시각으로 만들어지는데,
+ * 앱은 이력을 지금 시각으로만 적는다. 이력은 화면과 같은 api 로 남기고(상태 변경 · 이력이 한 트랜잭션), 그 자산의 이력 시각만 바꾼다.
+ * 이력을 시각 순으로(같은 시각이면 묶어) `days`(KST 'YYYY-MM-DD', 정오)를 하나씩 준다. 묶음 수와 날 수가 다르면 이력 목록을 보이고 멈춘다.
+ */
+export async function backdateAssetEvents(assetId: string, days: string[]) {
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: must('DATABASE_URL') }) })
+  try {
+    const rows = await db.assetEvent.findMany({ where: { assetId }, select: { type: true, occurredAt: true }, orderBy: [{ occurredAt: 'asc' }, { seq: 'asc' }] })
+    const groups = [...new Set(rows.map((r) => r.occurredAt.getTime()))]
+    expect(groups.length, `이력 묶음 수 = 당길 날 수 — ${rows.map((r) => `${r.occurredAt.toISOString()} ${r.type}`).join(', ')}`).toBe(days.length)
+    for (const [i, t] of groups.entries()) {
+      await db.assetEvent.updateMany({
+        where: { assetId, occurredAt: new Date(t) },
+        data: { occurredAt: new Date(`${days[i]}T03:00:00Z`) },
+      })
+    }
   } finally {
     await db.$disconnect()
   }

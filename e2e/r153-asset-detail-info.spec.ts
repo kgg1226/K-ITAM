@@ -5,7 +5,7 @@ import { kstDay, overflowsX, uniqueTag, unusedClassCode, watchErrors } from './h
 /**
  * 리뷰 R-153 — 자산 상세 인포그래픽형(03-decisions 13-234, 기준 그림 `mockup/pages-info-1212/AssetDetailInfo.png`).
  * - 시험 계정(최고 관리자) — 예시 자산 하나(분류 · 모델 · 시리얼 · OS · 무상 수리 390일 뒤 · 내용연수 4년 뒤 · 사용자 할당)를 만들어
- *   요약 카드 넷 · 끝나는 날 타임라인과 세 칸 · 기본 정보 · 가로 변경 이력을 본다. 밝은 · 어두운 × 1280 · 390px 에서 가로 넘침 없음.
+ *   요약 카드 넷 · 라이프사이클 시간축(R-190 — 예전 끝나는 날 타임라인과 세 칸) · 기본 정보 · 가로 변경 이력을 본다. 밝은 · 어두운 × 1280 · 390px 에서 가로 넘침 없음.
  * - 값이 적을 때 — 날짜가 없는 새 자산은 타임라인을 빼고 세 칸만, 무상 수리 카드는 "—", 이력은 한 건.
  * - 권한 그룹 없는 사용자 — 같은 자산을 보되 수정 · 관리 책임자 지정 버튼이 없다(07-permissions).
  * 사용자는 이 시험이 만든다 — 임시 비밀번호는 api 응답에서 받아 메모리에만 둔다(r152 와 같은 길). 출처 IP 는 문서용 예약 대역
@@ -63,7 +63,7 @@ async function plainUser(browser: Browser, page: Page, tag: string) {
 
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
 
-test('자산 상세 — 요약 카드 넷 · 끝나는 날 타임라인 · 가로 변경 이력, 밝은 · 어두운 × 1280 · 390px (R-153)', async ({ page }) => {
+test('자산 상세 — 요약 카드 넷 · 라이프사이클 · 가로 변경 이력, 밝은 · 어두운 × 1280 · 390px (R-153)', async ({ page }) => {
   test.setTimeout(180_000)
   const errors = watchErrors(page)
   const tag = uniqueTag(5)
@@ -93,13 +93,13 @@ test('자산 상세 — 요약 카드 넷 · 끝나는 날 타임라인 · 가�
   await expect(warranty.locator('.asset-kpi__big')).toHaveText(kstDay({ days: 390 }).replaceAll('-', '/'))
   await expect(warranty.locator('.dday [aria-hidden="true"]')).toHaveText('390일 전')
 
-  // 끝나는 날 — 타임라인(오늘 + 점 둘)과 세 칸
-  const ends = region(page, '끝나는 날')
+  // 라이프사이클(13-252 · 리뷰 R-190 — 예전 "끝나는 날" 타임라인과 세 칸) — 오늘 선, 무상 수리 · 내용연수 ◆, 해마다 눈금
+  const ends = region(page, '라이프사이클')
   const y = Number(kstDay().slice(0, 4))
-  await expect(ends.locator('.info-card__note')).toHaveText(`${y}년부터 ${y + 4}년까지`)
-  await expect(ends.locator('.ends-tl__dot')).toHaveCount(3)
-  await expect(ends.locator('.ends-tl__tick')).toHaveCount(4)
-  await expect(ends.locator('dl.end-dates > *')).toHaveCount(3)
+  await expect(ends.locator('.asset-life__today')).toHaveCount(1)
+  await expect(ends.locator('.asset-life__mark-name').filter({ hasText: /^(무상 수리 만료|내용연수 만료)$/ })).toHaveText(['무상 수리 만료', '내용연수 만료'])
+  await expect(ends.locator('.asset-life__tick span').first()).toHaveText(String(y + 1))
+  await expect(ends.locator('.asset-life__tick span').last()).toHaveText(String(y + 4))
   // 기본 정보 — 분류 · 모델명 · 시리얼 · OS
   const basic = region(page, '기본 정보')
   await expect(basic.locator('dt')).toHaveText(['분류', '모델명', '시리얼', 'OS'])
@@ -127,7 +127,7 @@ test('자산 상세 — 요약 카드 넷 · 끝나는 날 타임라인 · 가�
   expect(errors).toEqual([])
 })
 
-test('값이 적을 때 — 날짜가 없으면 타임라인 없이 세 칸, 무상 수리 카드는 "—"(R-153)', async ({ page }) => {
+test('값이 적을 때 — 날짜가 없으면 ◆ 없는 라이프사이클 띠, 무상 수리 카드는 "—"(R-153)', async ({ page }) => {
   const errors = watchErrors(page)
   const tag = uniqueTag(6)
   const a = await post<{ id: string }>(page, '/api/lifecycle/assets', { ...blank, name: `E2E 빈 상세 ${tag}`, classId: null })
@@ -138,10 +138,12 @@ test('값이 적을 때 — 날짜가 없으면 타임라인 없이 세 칸, 무
       await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
       await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(23, 24, 28)')
     }
-    const ends = region(page, '끝나는 날')
-    await expect(ends.locator('.ends-tl')).toHaveCount(0)
-    await expect(ends.locator('.info-card__note')).toHaveCount(0)
-    await expect(ends.locator('dl.end-dates > *')).toHaveCount(3)
+    // 라이프사이클 — 끝나는 날이 없으면 ◆ 가 없고 띠(재고)와 오늘 선만, 머리는 등록일과 "미입력"(13-252 · 리뷰 R-190)
+    const ends = region(page, '라이프사이클')
+    await expect(ends.locator('.asset-life__diamond')).toHaveCount(0)
+    await expect(ends.locator('.asset-life__span')).toHaveCount(1)
+    await expect(ends.locator('.asset-life__meta')).toContainText('등록 ')
+    await expect(ends.locator('.asset-life__missing')).toHaveText('미입력')
     await expect(region(page, '무상 수리(보증) 만료').locator('.asset-kpi__big')).toHaveText('—')
     await expect(region(page, '사용자').locator('.asset-kpi__big')).toHaveText('—')
     await expect(region(page, '변경 이력').locator('.asset-history li')).toHaveCount(1)
@@ -159,7 +161,7 @@ test('권한 그룹 없는 사용자 — 같은 카드, 수정 · 관리 책임�
   try {
     await user.goto(`/ko/assets/${id}`)
     await expect(user.locator('.page-head h1')).toBeVisible()
-    await expect(region(user, '끝나는 날')).toBeVisible()
+    await expect(region(user, '라이프사이클')).toBeVisible()
     await expect(region(user, '보안 등급')).toBeVisible()
     await expect(user.getByRole('button', { name: '관리 책임자 지정' })).toHaveCount(0)
     await expect(user.getByRole('link', { name: '수정', exact: true })).toHaveCount(0)

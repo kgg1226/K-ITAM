@@ -5,6 +5,3 @@
 
 export { AttachmentPanel } from './pages/attachment-panel'
 
-// 자산 상세 "끝나는 날" 의 한 줄(03-decisions 13-97 · 리뷰 R-52). 보안 지원 종료 줄은 eol(층 2)이 조각 자리 `asset.endDates` 에
-// 그린다 — 세 줄이 같은 모양이 되도록 이 조각을 쓴다.
-export { EndDateRow, EndDay } from './pages/end-date-row'
