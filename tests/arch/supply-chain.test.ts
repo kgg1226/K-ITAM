@@ -71,6 +71,19 @@ function forbiddenIn(code: string): string[] {
   return FORBIDDEN.filter(([, re]) => re.test(code)).map(([name]) => name)
 }
 
+/**
+ * 주석을 지우기 전에 거르는 낱말(리뷰 R-200 · 03-decisions 13-262) — 금지 구문을 실제로 쓰는 코드는 이 낱말을 **이어진 글자로** 담는다
+ * (토큰은 주석으로 쪼개지지 않는다. `new/* *\/Function(` 도 `Function` 은 이어져 있다). 이 낱말이 하나도 없는 파일은 주석을 지워도
+ * 금지 구문이 생기지 않으므로 파서를 돌리지 않는다 — 보는 파일은 그대로이고 느린 파서만 건너뛴다.
+ */
+const FORBIDDEN_WORDS = ['child_process', 'eval', 'Function', '$queryRawUnsafe', '$executeRawUnsafe']
+const mayHaveForbidden = (text: string) => FORBIDDEN_WORDS.some((w) => text.includes(w))
+/** 파일의 금지 구문 — 낱말이 없으면 파서 없이 빈 목록 */
+const forbiddenInFile = (f: string) => {
+  const text = readFileSync(f, 'utf8')
+  return mayHaveForbidden(text) ? forbiddenIn(stripComments(f, text)) : []
+}
+
 describe('공급망 가드 — 금지 구문(13-130 ④)', () => {
   const allowed = new Set(tableRows('금지 구문').flatMap((r) => ticks(r[0] ?? '')))
   const files = walk(ROOT)
@@ -94,6 +107,11 @@ describe('공급망 가드 — 금지 구문(13-130 ④)', () => {
       ].join('\n'))
       expect(walk(dir)).toEqual([fake])
       expect(forbiddenIn(codeOf(fake))).toEqual(['child_process', 'eval(', 'new Function(', '$queryRawUnsafe', '$executeRawUnsafe'])
+      expect(forbiddenInFile(fake)).toEqual(['child_process', 'eval(', 'new Function(', '$queryRawUnsafe', '$executeRawUnsafe'])
+      // 주석이 토큰 사이에 끼어도 거르는 낱말은 이어져 있어 건너뛰지 않는다
+      const split = join(dir, 'split.ts')
+      writeFileSync(split, "const f = new/* 끼운 주석 */Function('return 1')")
+      expect(forbiddenInFile(split)).toEqual(['new Function('])
       // 주석 속 이름 · 다른 낱말 안의 eval 은 쓰는 것이 아니다
       expect(forbiddenIn(stripComments('x.ts', '// child_process 는 쓰지 않는다\npage.evaluate(() => 1); obj.eval(1); $eval(1)'))).toEqual([])
     } finally {
@@ -106,7 +124,7 @@ describe('공급망 가드 — 금지 구문(13-130 ④)', () => {
     for (const f of files) {
       const r = rel(f)
       if (allowed.has(r)) continue
-      const hit = forbiddenIn(codeOf(f))
+      const hit = forbiddenInFile(f)
       if (hit.length > 0) bad.push(`${r} — ${hit.join(' · ')}`)
     }
     expect(bad).toEqual([])
@@ -164,6 +182,8 @@ describe('공급망 가드 — 바깥 주소 허용 목록(13-130 ④)', () => {
     for (const f of server) {
       const text = readFileSync(f, 'utf8')
       if (/^\s*['"]use client['"]/.test(text)) continue
+      // fetch 를 부르는 코드는 이어진 `fetch` 를 담는다 — 없으면 파서를 건너뛴다(리뷰 R-200, 보는 파일은 그대로)
+      if (!text.includes('fetch')) continue
       const code = stripComments(f, text)
       for (const m of code.matchAll(/(?<![\w$.])fetch\s*\(\s*([^\s,)]+)/g)) {
         const arg = m[1]!
@@ -181,7 +201,10 @@ describe('공급망 가드 — 바깥 주소 허용 목록(13-130 ④)', () => {
   it('코드의 http(s)://호스트 는 표의 호스트만 — 시험 파일은 빼고', () => {
     const bad: string[] = []
     for (const f of scanned) {
-      for (const m of codeOf(f).matchAll(/\bhttps?:\/\/([a-z0-9.-]+)/gi)) {
+      const text = readFileSync(f, 'utf8')
+      // 주소 글자는 이어진 `http` 를 담는다 — 없으면 파서를 건너뛴다(리뷰 R-200, 보는 파일은 그대로)
+      if (!/https?:/i.test(text)) continue
+      for (const m of stripComments(f, text).matchAll(/\bhttps?:\/\/([a-z0-9.-]+)/gi)) {
         const host = m[1]!.toLowerCase()
         if (!hosts.has(host)) bad.push(`${rel(f)} — ${host}`)
       }
