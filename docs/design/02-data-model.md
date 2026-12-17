@@ -210,7 +210,7 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | visibility | jsonb. **정보 공개 범위**(2026-11-23, U-11). `{ "software.holder": { "general": false, "manager": true }, … }`(키 이름 2026-11-24 — 05-questions U4-6). 키가 없으면 그 정보를 가진 모듈이 선언한 기본값을 쓴다. 바꾸면 `permission_change`(`VISIBILITY`)에 남는다 |
 | jobDefaultRequestsFrom | timestamptz? (2026-11-25, 05-questions U8-2 (나)). 직무 기본 라이선스 자동 요청을 켠 시각. **비면 꺼짐**(기본). `jobAssignedAt` 이 이 시각 이후인 사람만 대상이다(03-flows 21). `account` 가 `software` 수정 권한으로 관리자 설정 › 라이선스에서 켜고 끄며, `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다 |
 | mediaReviewCycle | `QUARTER` · `HALF` · `YEAR`, 기본 `HALF`(2026-12-17, 03-decisions 13-255). 정기 점검 "보조저장매체 실태 점검" 주기. 최고 관리자 설정에서 바꾸고 `change_log` `SETTING_UPDATE` 에 남는다 |
-| accessLocationEnabledAt? · accessLocationNoticeFileId? · accessLocationNoticeDate? · accessLocationNoticeMethod? · accessLocationCityCheck | **접속 위치 기록**(2026-12-17, 03-decisions 13-257 — 리뷰 R-195). `accessLocationEnabledAt` 이 비면 꺼짐(기본). 켜려면 공지문(`stored_file.id`) · 공지일 · 공지 방법(`NOTICE` · `MAIL` · `SIGNED` · `OTHER`)이 모두 있어야 한다. `accessLocationCityCheck` 기본 false. 최고 관리자가 바꾸고 `change_log` `SETTING_UPDATE` 에 전후를 같은 트랜잭션으로 남긴다(03-flows 30) |
+| accessLocationEnabledAt? · accessLocationNoticeFileKey? · accessLocationNoticeFilename? · accessLocationNoticeDate? · accessLocationNoticeMethod? · accessLocationCityCheck | **접속 위치 기록**(2026-12-17, 03-decisions 13-257 — 리뷰 R-195). `accessLocationEnabledAt` 이 비면 꺼짐(기본). 켜려면 공지문(FileStore 열쇠 `accessLocationNoticeFileKey` + 올린 파일 이름 `accessLocationNoticeFilename` — `stored_file` 과 잇지 않음) · 공지일 · 공지 방법(`NOTICE` · `MAIL` · `SIGNED` · `OTHER`)이 모두 있어야 한다. `accessLocationCityCheck` 기본 false. 최고 관리자가 바꾸고 `change_log` `SETTING_UPDATE` 에 전후를 같은 트랜잭션으로 남긴다(03-flows 30) |
 | ciaCriteria | jsonb? (2026-11-24, 03-decisions 7-7). CIA 점수 기준 문구. `{ "c": { "meaning": …, "3": …, "2": …, "1": … }, "i": …, "a": … }`. 비어 있거나 칸이 없으면 `directory` 의 기본 문구(`screens.md` 직무 및 보안 등급의 표)를 쓴다. `directory` 가 `job_grade` 수정 권한으로 쓰고, `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다. 직무의 점수는 건드리지 않는다 |
 | updatedAt | |
 
@@ -857,11 +857,12 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | ip | 출발지 공인 IP(문자열). 1년 뒤 줄째 지운다 |
 | country? · city? | IP 위치 DB 로 바꾼 값. 판정 불가면 비움 |
 | workLocationId? | 그 일시의 근무지(가져올 때 복사 — 나중에 근무지를 바꿔도 판정이 흔들리지 않게) |
+| abroad | 해외 여부(기본 false). 가져올 때 `country` 를 그 일시 근무지의 나라와 비교해 정한다 — 근무지가 없으면 `KR` 기준. 기록 탭 "해외" 필터와 가져오기 건수 줄의 기준 |
 | status | `OK` · `UNCONFIRMED` · `UNKNOWN`(판정 불가) · `REVIEWED` |
 | reviewResult? · reviewMemo? · reviewedBy? · reviewedAt? | 확인. 결과 `APPROVED` · `ISSUE`, `ISSUE` 면 메모 필수(500자). `reviewedBy` 는 `user.id`, 외래 키 없음 |
-| importBatchId | `import_batch.id` |
+| importBatchId | 적용마다 만든 묶음 값(uuid). `import_batch` 와 잇지 않는다 — 13-240 임직원 가져오기와 같이 파일을 남기지 않는다 |
 
-(personId, at, ip) 유일. 모듈은 층 2 이상(자산 · 임직원을 함께 읽음) — R-195 착수 때 01-structure 규칙으로 정한다. 화면 조각은 임직원 상세(`person.detail`) · 자산 상세에 끼운다.
+(personId, at, ip) 유일. `ip-guard` 모듈(층 2 — 자산 · 임직원을 함께 읽음)의 표다. `work_location` 은 `directory`(층 0). 화면 조각은 임직원 상세(`person.detail`) · 자산 상세에 끼운다.
 
 ---
 

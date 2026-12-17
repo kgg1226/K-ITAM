@@ -5,7 +5,7 @@ import { myAccount } from '@/core/app/account/names'
 import { accessLocationHref } from '@/core/ui/links'
 import { listAccessLocations } from '../service'
 import { ko } from '../locales/ko'
-import { AccessRows } from './access-rows'
+import { AccessCredit, AccessRows } from './access-rows'
 
 const t = ko.access
 
@@ -31,6 +31,7 @@ export async function AccessSection({ ctx, locale, subjectId, side }: PanelProps
           <Link href={accessLocationHref(locale, side === 'person' ? { person: subjectId } : { asset: subjectId })}>{t.more(list.total)}</Link>
         </p>
       )}
+      <AccessCredit />
     </section>
   )
 }

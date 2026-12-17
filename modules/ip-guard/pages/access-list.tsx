@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { orNotFound } from '@/core/http/page-guard'
@@ -13,14 +12,14 @@ import { ListEmpty } from '@/core/ui/list-empty'
 import { accessImportHref, accessLocationHref } from '@/core/ui/links'
 import { ACCESS_FILTERS, countAccessFilters, listAccessLocations } from '../service'
 import { ko } from '../locales/ko'
-import { AccessRows } from './access-rows'
+import { AccessCredit, AccessRows } from './access-rows'
 
 const t = ko.access
 const one = (v: QueryValue) => (typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v) ? v : undefined)
 
 /**
  * 기록 › "접속 위치" 탭(screens "접속 위치", 03-flows 30). 표(일시 · 사람 · 지역 · 자산 · 근무지 · 확인) + 필터 "미확인" · "해외" + 머리의
- * "가져오기"(켜져 있을 때만). 임직원 · 자산 상세 구획의 "전체 n건 →" 이 사람 · 자산을 건 채 온다. 로그인 이력 조회 권한이 없으면 404.
+ * 머리 ⋯ "가져오기"(켜져 있을 때만, screens "접속 위치"). 임직원 · 자산 상세 구획의 "전체 n건 →" 이 사람 · 자산을 건 채 온다. 로그인 이력 조회 권한이 없으면 404.
  * 표 아래 한 줄은 IP 위치 DB 의 표시 의무(CC BY 4.0, 06-tech-choices)다.
  */
 export default async function AccessListPage(props: {
@@ -45,7 +44,7 @@ export default async function AccessListPage(props: {
       <Tabs items={tabsOf(ctx, '/settings/access-location')} current="/settings/access-location" locale={locale} />
       <PageHead
         title={t.title} count={list.total}
-        primary={list.on ? <Link className="btn" href={accessImportHref(locale)}>{t.importOpen}</Link> : undefined}
+        more={list.on ? [{ label: t.importOpen, href: accessImportHref(locale) }] : undefined}
       />
       <FilterBar label={t.title} buttons={(
         <StatusFilter
@@ -62,7 +61,7 @@ export default async function AccessListPage(props: {
       ) : (
         <AccessRows rows={list.rows} who="all" locale={locale} on={list.on} today={kstToday()} me={me} />
       )}
-      <p className="access-list__credit"><a href="https://db-ip.com" rel="noopener noreferrer">{t.attribution}</a></p>
+      <AccessCredit />
     </section>
   )
 }

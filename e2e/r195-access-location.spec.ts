@@ -116,9 +116,11 @@ test('접속 위치 기록 — 공지 첨부로 켜고, 가져온 해외 접속�
   await expect(sec.locator('tbody tr')).toHaveCount(2)
   await expect(sec.locator('tbody tr').first()).toContainText('일본 · Tokyo')
   await expect(sec.locator('tbody tr').first().locator('.tag--late')).toHaveText('미확인')
+  await expect(sec.locator('.access-credit a')).toHaveAttribute('href', 'https://db-ip.com')
   await shot(page, 'r195-person-section')
   await page.goto(`/ko/assets/${assetId}`)
   await expect(page.locator('.access-section tbody tr')).toHaveCount(2)
+  await expect(page.locator('.access-section .access-credit a')).toHaveAttribute('href', 'https://db-ip.com')
   await shot(page, 'r195-asset-section')
 
   // ⑦ 오늘 할 일 "해외 접속" → 기록 탭(미확인 필터)
@@ -135,7 +137,12 @@ test('접속 위치 기록 — 공지 첨부로 켜고, 가져온 해외 접속�
   await expect(page).toHaveURL(/\/ko\/settings\/access-location\?filter=unconfirmed$/)
   const row = page.locator('.access-table tbody tr').filter({ hasText: `한지우 ${tag}` })
   await expect(row).toHaveCount(1)
-  await expect(page.locator('.access-list__credit a')).toHaveText('IP Geolocation by DB-IP')
+  await expect(page.locator('.access-credit a')).toHaveText('IP Geolocation by DB-IP')
+  // 가져오기는 머리 ⋯ 안(screens "접속 위치" — 다른 가져오기와 같은 꼴). 보이는 버튼으로 두지 않는다
+  await expect(page.locator('.page-head').getByRole('link', { name: '가져오기' })).toBeHidden()
+  await page.locator('.more__btn').first().click()
+  await expect(page.getByRole('menuitem', { name: '가져오기' }).or(page.getByRole('link', { name: '가져오기' }))).toBeVisible()
+  await page.keyboard.press('Escape')
 
   // ⑧ 확인 — 업무 승인됨
   await row.getByRole('button', { name: '확인' }).click()

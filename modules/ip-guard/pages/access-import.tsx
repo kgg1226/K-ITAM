@@ -9,6 +9,7 @@ import { PageHead } from '@/core/ui/page-head'
 import { accessLocationHref } from '@/core/ui/links'
 import { ko } from '../locales/ko'
 import { AccessImportFlow } from './access-import-flow'
+import { AccessCredit } from './access-rows'
 
 /**
  * 접속 위치 가져오기(03-flows 30 "가져오기", screens "접속 위치"). 네 단계 · 건수 줄 "국내 · 해외 · 미등록 · 오류" — 임직원 가져오기(13-240)처럼
@@ -23,6 +24,7 @@ export default async function AccessImportPage(props: { params: Promise<{ locale
       <Tabs items={tabsOf(ctx, '/settings/access-location')} current="/settings/access-location" locale={locale} />
       <PageHead title={ko.access.importTitle} desc={<Link href={accessLocationHref(locale)}>{ko.access.importBack}</Link>} />
       <AccessImportFlow locale={locale} />
+      <AccessCredit />
     </section>
   )
 }

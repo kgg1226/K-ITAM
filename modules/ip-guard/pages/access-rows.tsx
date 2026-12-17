@@ -64,3 +64,12 @@ export function AccessRows({ rows, who, locale, on, today, me }: {
     </div>
   )
 }
+
+/**
+ * IP 위치 DB 출처 표시 한 줄(12px · 무채색 · 링크). DB-IP Lite 는 CC BY 4.0 이고, 웹 앱은 "위치 DB 결과를 보이거나 쓰는 화면" 에
+ * DB-IP.com 링크를 두어야 한다(db-ip.com/db/lite.php). 그래서 기록 탭 · 임직원 · 자산 상세 구획 · 가져오기 화면에 같은 줄을 둔다.
+ * 라이선스 의무 표시라 화면 글 줄이기(design-system v3.9)의 예외다.
+ */
+export function AccessCredit() {
+  return <p className="access-credit"><a href="https://db-ip.com" rel="noopener noreferrer">{t.attribution}</a></p>
+}

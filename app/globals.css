@@ -4274,8 +4274,8 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .access-section { margin: 0; }
 .access-section__more { margin: 0; font-size: 13px; text-align: right; }
 /* 기록 › 접속 위치 탭 — 출처 표시(CC BY 4.0)는 표 아래 작은 회색 링크 한 줄 */
-.access-list__credit { margin: 12px 0 0; font-size: 12px; color: var(--tx3); }
-.access-list__credit a { color: var(--tx3); }
+.access-credit { margin: 12px 0 0; font-size: 12px; color: var(--tx3); }
+.access-credit a { color: var(--tx3); }
 /* 가져오기 건수 줄 — 해외는 주황(임직원 가져오기의 is-warn), 오류만 붉은색 */
 .access-import__counts .is-error, .access-import__counts .is-error b { color: var(--red); }
 /* 임직원 상세 머리의 근무지 */
