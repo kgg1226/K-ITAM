@@ -63,16 +63,6 @@ export const ATTR_TEMPLATES: readonly AttrTemplateDto[] = [
     ],
   },
   {
-    name: '소프트웨어 (설치형)',
-    attrs: [
-      text('vendor', '공급사'),
-      pick('license_type', '라이선스 형태', ['영구', '구독', '오픈소스']),
-      text('sw_version', '버전'),
-      num('install_count', '설치 수'),
-      text('license_key_location', '라이선스 키 보관 위치'),
-    ],
-  },
-  {
     name: '클라우드',
     attrs: [
       pick('provider', '제공자', ['AWS', 'GCP', 'Azure', '기타']),

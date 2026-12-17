@@ -1468,7 +1468,7 @@ flowchart LR
 | 추가 | 고른 줄을 `attr_def` 로 만든다. 순서는 지금 분류의 마지막 뒤로, 템플릿의 순서대로 붙인다. **한 트랜잭션**이고 줄마다 `change_log`(`ATTR_CREATE`, `source = ui`)를 남기며, `after` 에 `template: "{템플릿 이름}"` 을 함께 적는다 |
 | 가져온 뒤 | 직접 추가한 칸과 똑같다 — 고치고 지울 수 있다. 템플릿과의 연결은 남기지 않는다(템플릿을 고쳐도 이미 가져온 칸은 바뀌지 않는다) |
 
-**템플릿 여덟**(리뷰 초안 — 형운님이 캔버스에서 고치실 수 있다). 형식은 `text` · `number` · `select` · `date` · `boolean` 다섯뿐이다.
+**템플릿 일곱**(리뷰 초안 — 형운님이 캔버스에서 고치실 수 있다. 2026-12-17 13-258 로 "소프트웨어 (설치형)" 을 빼 일곱 — 설치형은 소프트웨어 원장 한 곳에만 적는다). 형식은 `text` · `number` · `select` · `date` · `boolean` 다섯뿐이다.
 
 | 템플릿 | 속성 (키 · 라벨 · 형식) |
 |---|---|
@@ -1477,11 +1477,9 @@ flowchart LR
 | 모니터 | `maker` 제조사 · text(필수) / `screen_inch` 화면 크기(인치) · number / `resolution` 해상도 · select(FHD · QHD · 4K · 5K) / `ports` 입력 단자 · text |
 | 모바일 | `maker` 제조사 · text(필수) / `storage` 저장 공간 · select(128 GB · 256 GB · 512 GB) / `mdm` MDM 등록 · boolean / `imei` 단말 식별번호(IMEI) · text |
 | 서버 · 네트워크 | `maker` 제조사 · text(필수) / `install_location` 설치 위치 · text / `rack` 랙 위치 · text / `mgmt_ip` 관리 IP · text / `firmware` 펌웨어 버전 · text |
-| 소프트웨어 (설치형) | `vendor` 공급사 · text / `license_type` 라이선스 형태 · select(영구 · 구독 · 오픈소스) / `sw_version` 버전 · text / `install_count` 설치 수 · number / `license_key_location` 라이선스 키 보관 위치 · text |
 | 클라우드 | `provider` 제공자 · select(AWS · GCP · Azure · 기타) / `cloud_account` 계정 ID · text / `region` 리전 · text / `resource_type` 자원 종류 · text / `environment` 환경 · select(운영 · 검증 · 개발) / `stores_pii` 개인정보 저장 · boolean / `backup` 백업 · boolean |
 | 도메인 | `registrar` 등록 기관 · text / `domain_expires` 만료일 · date / `auto_renew` 자동 갱신 · boolean / `dns_provider` DNS 관리처 · text / `ssl_expires` SSL 인증서 만료일 · date |
 
-- **"소프트웨어 (설치형)" 은 뺀다**(2026-12-17, 03-decisions 13-258) — 설치형은 소프트웨어 원장 한 곳에만 적는다. 표 줄과 `templates.ts` 상수는 시험이 맞춰 보므로 리뷰 R-196 이 함께 지운다. 그 뒤 템플릿은 일곱이다.
 - **비밀 값은 템플릿에 넣지 않는다.** 라이선스 키 · 계정 비밀번호 대신 "보관 위치" 를 적는다(절대 규칙 9 의 취지).
 - 키는 `modules/classification/rules.ts` 의 키 규칙(`/^[a-z][a-z0-9_]{0,29}$/`)을 지킨다. 아키텍처 검사가 템플릿의 키 · 형식 · 예약 키를 확인한다.
 
