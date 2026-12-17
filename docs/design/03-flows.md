@@ -1546,7 +1546,7 @@ flowchart TD
 
 | 무엇 | 규칙 |
 |---|---|
-| 업무 | 코드에 고정된 열 — `LOG_REVIEW`(매월, 25 의 `log_review`) · `MONTHLY_EXPORT`(매월) · `RESTORE_REHEARSAL`(분기) · `CLOUD_REVIEW`(분기) · `ASSET_AUDIT`(연 1회) · `PERMISSION_REVIEW`(연 1회) · `SECRET_ROTATION`(연 1회) · `NETWORK_MAP_REVIEW`(연 1회 "구성도 현행화", 13-253 — 누르면 네트워크 구성도 화면) · `REMOVABLE_MEDIA_REVIEW`("보조저장매체 실태 점검", 13-255 — 주기는 `app_setting.mediaReviewCycle` 분기 · 반기 · 연 1회, 기본 반기. 누르면 보조저장매체 표시 분류로 거른 자산 목록) · `CARRY_REVIEW`(분기 "반출입 이력 점검", 13-256 — 누르면 반출 중 · 반입 지연 자산 목록). 운영자가 늘리거나 지우지 않는다 |
+| 업무 | 코드에 고정된 열 — `LOG_REVIEW`(매월, 25 의 `log_review`) · `MONTHLY_EXPORT`(매월) · `RESTORE_REHEARSAL`(분기) · `CLOUD_REVIEW`(분기) · `ASSET_AUDIT`(연 1회) · `PERMISSION_REVIEW`(연 1회) · `SECRET_ROTATION`(연 1회) · `NETWORK_MAP_REVIEW`(연 1회 "구성도 현행화", 13-253 — 누르면 네트워크 구성도 화면) · `REMOVABLE_MEDIA_REVIEW`("보조저장매체 실태 점검", 13-255 — 주기는 `app_setting.mediaReviewCycle` 분기 · 반기 · 연 1회, 기본 반기. 누르면 보조저장매체 표시 분류로 거른 자산 목록) · `CARRY_REVIEW`(분기 "반출입 이력 점검", 13-256 — 누르면 반출 중 · 반입 지연 자산 목록) · `ACCOUNT_REVIEW`(반기 "계정 검토", 13-259 — 누르면 계정 화면 개인 계정 탭 "관리 전용 + 확인 필요". 완료 때 건수 세 개를 `counts` 에 남긴다 — 활성 · 정지 계정 수, 관리 전용 수, 확인 필요 수. 이 업무만의 예외). 운영자가 늘리거나 지우지 않는다 |
 | 대상 기간 · 기한 | 매월 — 지난달(`YYYY-MM`), 기한 이번 달 10일. 분기 — 이번 분기(`YYYY-Qn`), 기한 분기 마지막 날. 반기 — 이번 반기(`YYYY-Hn`), 기한 반기 마지막 날(13-255). 연 1회 — 올해(`YYYY`), 기한 12월 31일. 모두 한국 날짜 |
 | 기한 지남 | 바로 앞 기간이 기한까지 미완료면 그 기간을 "기한 지남" 으로 보인다. 그 기간을 완료하면 지금 기간으로 넘어간다. 두 기간 앞은 묻지 않는다 — 빠진 기간은 기록이 없는 채로 남는다 |
 | 누가 | `LOG_REVIEW` 는 로그인 이력 조회 권한, `MONTHLY_EXPORT` 는 `export` 조회, 나머지는 최고 관리자. 점검자는 저장한 로그인 계정(자동) |
