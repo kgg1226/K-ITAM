@@ -62,9 +62,10 @@ export function parseAccessAt(raw: string): Date | null {
   const s = raw.trim()
   const local = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?$/.exec(s)
   if (local) {
-    const [, y, mo, d, h, mi, se] = local.map(Number) as number[]
-    if (mo! < 1 || mo! > 12 || d! < 1 || d! > 31 || h! > 23 || mi! > 59 || (se ?? 0) > 59) return null
-    const t = Date.UTC(y!, mo! - 1, d!, h! - 9, mi!, se ?? 0)
+    const [y, mo, d, h, mi] = local.slice(1, 6).map(Number) as [number, number, number, number, number]
+    const se = local[6] === undefined ? 0 : Number(local[6])
+    if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || se > 59) return null
+    const t = Date.UTC(y, mo - 1, d, h - 9, mi, se)
     const back = new Date(t + 9 * 3600_000)
     if (back.getUTCDate() !== d) return null
     return new Date(t)

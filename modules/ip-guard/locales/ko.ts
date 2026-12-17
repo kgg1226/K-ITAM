@@ -44,7 +44,8 @@ export const ko = {
     colRegion: '지역',
     colPlace: '근무지',
     colReview: '확인',
-    unknown: '알 수 없음',
+    // 06-glossary "상태값" AccessLocationStatus — 화면에는 미확인 · 알 수 없음만 글자로 나온다
+    status: { OK: '정상', UNCONFIRMED: '미확인', UNKNOWN: '알 수 없음', REVIEWED: '확인함' } as Record<'OK' | 'UNCONFIRMED' | 'UNKNOWN' | 'REVIEWED', string>,
     unconfirmed: '미확인',
     reviewOpen: '확인',
     reviewTitle: '접속 위치 확인',
@@ -63,7 +64,7 @@ export const ko = {
     importSteps: ['파일 올리기', '미리보기', '적용', '결과'] as readonly string[],
     importStepsLabel: '가져오기 단계',
     importCols: '열 — 일시 · 계정(이메일) · 출발지 IP · 기기 이름 또는 자산번호(선택)',
-    importFile: 'VPN 접속 기록 CSV',
+    importFile: 'VPN 연결 기록 CSV',
     importLimit: 'CSV, 5MB · 20,000줄까지',
     importRun: '미리보기',
     importNoFile: '파일을 골라야 합니다.',

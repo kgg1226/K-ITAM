@@ -85,6 +85,21 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 
 근거: lego 문서 "DNS Providers" 의 route53 · cloudflare 쪽(https://go-acme.github.io/lego/dns/), 명령 · 플래그(`lego run --dns · --domains · --path · --accept-tos · --key-type · --deploy-hook`)는 "Commands & Flags"(2026-12-16 확인). 실제 발급은 EC2 확인(step-9-ec2 6-3)에서 본다.
 
+### IP 위치 DB — DB-IP Lite (2026-12-17, 03-decisions 13-257 ⑥ · 리뷰 R-195)
+
+접속 위치 기록의 출발지 IP → 국가 · 도시 변환에 쓰는 **오프라인 파일**이다. npm 의존성이 아니고 서버가 바깥을 부르지 않는다 — 운영자가 받아 서버에 두고, 앱은 그 파일을 가져오기 때 한 번 훑어 찾는다(`core/infra/ip-geo.ts`).
+
+| 항목 | 값 |
+|---|---|
+| 파일 | DB-IP "IP to City Lite"(CSV, 열 `ip_start,ip_end,continent,country,stateprov,city,lat,lon`). 도시 판정을 쓰지 않으면 "IP to Country Lite"(`ip_start,ip_end,country`)도 된다. `.gz` 그대로 둬도 읽는다 |
+| 라이선스 | CC BY 4.0 — 상업 이용 가능, **출처 표시 의무**. 기록 › "접속 위치" 탭 아래에 "IP Geolocation by DB-IP" 링크(https://db-ip.com)를 둔다 |
+| 갱신 | 매월 새 판. 운영 정기 업무로 받아 바꾼다(앱 재시작 불필요 — 가져올 때마다 파일을 다시 읽는다) |
+| 위치 | 저장소에 넣지 않는다(도시판 약 600MB). 서버 설정 `ACCESS_GEO_CSV` 에 경로를 적는다. 비거나 파일이 없으면 모든 줄이 "알 수 없음" 으로 들어가고 미리보기에 띠 한 줄 |
+
+**왜 DB-IP Lite 인가.** 받는 데 계정 · 키가 필요 없고 CSV 라 읽는 코드가 짧다(의존성 0). **탈락**: MaxMind GeoLite2(계정 · 라이선스 키 · 사용 약관 동의가 필요하고 MMDB 읽기 라이브러리를 더해야 함), 온라인 조회 API(사람의 IP 를 바깥에 보냄 — 개인정보를 밖으로 내지 않는다).
+
+근거: https://db-ip.com/db/download/ip-to-city-lite · https://db-ip.com/db/download/ip-to-country · 형식 https://db-ip.com/db/format/ip-to-city-lite/csv.html (2026-12-17 확인). 정확도는 국가 수준이 높고 도시는 낮다 — 도시 판정을 기본 꺼짐으로 둔 까닭이다(13-257 ④).
+
 ## 쓰지 않는 것
 
 | 범주 | 이유 |
@@ -151,6 +166,7 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 | `github.com` | — | 새 이슈 · 비공개 신고 화면 링크. 서버가 부르지 않는다 — 브라우저가 새 창으로 연다 | 13-71 · 13-129 |
 | `hooks.slack.com` | `core/app/notify/index.ts` | 중요 알림 · 시험 발송. 주소는 비밀이라 코드에는 받는 꼴의 앞부분(`https://hooks.slack.com/services/`)만 있다 — 서버 설정 `SLACK_WEBHOOK_URL` 이 먼저, 없으면 관리자 설정의 "Slack 주소"(13-147). 그 앞부분으로 시작하지 않는 주소는 저장하지 않아 서버가 다른 곳으로 보내지 않는다 | 05-operations "외부 연동" · 13-147 |
 | `docs.slack.dev` | — | "Slack 주소" 칸 아래 만드는 법 안내 링크(Incoming Webhook 문서). 서버가 부르지 않는다 — 브라우저가 새 창으로 연다 | 13-147 |
+| `db-ip.com` | — | 기록 › "접속 위치" 탭 아래 IP 위치 DB 출처 표시 링크(CC BY 4.0 의무). 서버가 부르지 않는다 — DB 파일은 운영자가 받아 둔다 | 13-257 · 위 "IP 위치 DB" |
 
 ### 금지 구문
 

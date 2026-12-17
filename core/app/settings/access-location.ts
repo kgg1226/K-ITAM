@@ -10,7 +10,7 @@ import { Invalid, NotFound } from '@/core/domain/errors'
 import {
   NOTICE_MAX_BYTES, cleanNoticeName, noticeDateOk, noticeFileKind, noticeMissing, type NoticeKind, type NoticeMethod,
 } from '@/core/domain/access-location'
-import { kstToday } from '@/core/domain/day'
+import { dayOf, kstToday } from '@/core/domain/day'
 import { common } from '@/core/locales/ko'
 import { writeChangeLog } from '@/core/app/record/change-log'
 
@@ -39,7 +39,7 @@ type Row = {
 function settingOf(r: Row | null): AccessLocationSetting {
   return {
     enabledAt: r?.accessLocationEnabledAt ?? null,
-    noticeDate: r?.accessLocationNoticeDate ? r.accessLocationNoticeDate.toISOString().slice(0, 10) : null,
+    noticeDate: r ? dayOf(r.accessLocationNoticeDate) : null,
     noticeMethod: r?.accessLocationNoticeMethod ?? null,
     noticeFilename: r?.accessLocationNoticeFilename ?? null,
     cityCheck: r?.accessLocationCityCheck ?? false,

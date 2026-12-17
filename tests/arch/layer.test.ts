@@ -89,6 +89,8 @@ const TABLE_OWNER: Record<string, string> = {
   org: 'directory',
   jobRole: 'directory',
   personDisposal: 'directory',
+  // 근무지(리뷰 R-195) — 사람 머리의 칸이 고르는 목록
+  workLocation: 'directory',
   asset: 'lifecycle',
   assetEvent: 'lifecycle',
   attachment: 'lifecycle',
@@ -122,6 +124,8 @@ const TABLE_OWNER: Record<string, string> = {
   loginLog: 'ip-guard',
   // 로그 점검 기록(리뷰 R-177, 03-flows 25) — 로그인 이력 화면과 같은 자리
   logReview: 'ip-guard',
+  // 접속 위치 기록(리뷰 R-195, 03-flows 30) — 로그인 이력과 같은 권한 · 보관 기간
+  accessLocation: 'ip-guard',
   deviceCookie: 'ip-guard',
   // 환율 — 수집은 core/app/fx, 계약 환율을 채우는 것은 cost
   fxRate: 'cost',

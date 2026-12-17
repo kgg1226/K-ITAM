@@ -222,6 +222,7 @@
 | `/api/cost/purchase-import/template` | `getPurchaseImportTemplate` | `canManageCost` | — (구매 정보 가져오기 예시 CSV. 구매가와 취득일이 둘 다 빈 자산의 자산번호 · 이름만 담는다. 자산마다 `canWritePurchase`(관리 책임자)로 걸러 쓸 수 없는 자산과 계약 연동 자산은 넣지 않는다 — 2026-12-17 리뷰 R-192, 03-flows 14-2) |
 | `/api/directory/people/import/template` | `getPeopleImportTemplate` | `canManageDirectory` | — (임직원 가져오기 예시 CSV. 열 다섯 개와 지어낸 예시 두 줄만, 원장 값은 없다 — 2026-12-16 리뷰 R-176, 03-flows 14-1) |
 | `/api/network-map/[id]` | `getNetworkMapFile` | `canManageNetworkMap` | — (네트워크 구성도 판 파일. 판마다 다른 판정이 없어 최고 관리자 여부만 보고, 판 행 · 파일보다 먼저 묻는다. `?view=1` 은 PNG · PDF 미리보기 — 2026-12-17 리뷰 R-191, 03-flows 27) |
+| `/api/ip-guard/access-location/notice` | `getAccessNoticeFile` | `canReadAccessNotice` | — (접속 위치 기록을 켤 때 첨부한 임직원 공지문 한 장. 최고 관리자 또는 로그인 이력 조회 권한 — 기록을 보는 사람이 그 근거도 본다. 설정 행 · 파일보다 먼저 묻는다 — 2026-12-17 리뷰 R-195, 03-flows 30) |
 | `/api/exports/instant` | `createInstantExport` | `canExport` | — (즉시 내보내기 — 고른 대상의 CSV 묶음을 만들어 곧바로 내려준다. 서버에 남기지 않고 생성 기록만 남긴다 — 2026-11-29 단계 U-12i, 03-flows 15 "즉시 내보내기". 변경 이력 화면의 바로 받기(`/api/change-log/export`)는 이리로 합쳐 지웠다 — 13-32) |
 
 **이 표에 없는 내려받기를 만들면 가드가 빨개진다.** 새 내려받기는 여기 먼저 적는다.

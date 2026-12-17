@@ -39,7 +39,7 @@ export function AccessRows({ rows, who, locale, on, today, me }: {
             <tr key={r.id}>
               <td className="num nowrap">{showDate(r.at, { time: true })}</td>
               {who === 'all' && <td><Link href={personHref(locale, r.person.id)}>{r.person.name}</Link></td>}
-              <td>{r.region ?? <span className="access-table__unknown">{t.unknown}</span>}</td>
+              <td>{r.region ?? <span className="access-table__unknown">{t.status.UNKNOWN}</span>}</td>
               {who !== 'person' && (
                 <td className="mono">{r.asset ? <Link href={assetHref(locale, r.asset.id)}>{r.asset.assetNo}</Link> : '—'}</td>
               )}
@@ -48,7 +48,7 @@ export function AccessRows({ rows, who, locale, on, today, me }: {
               <td className="access-table__review">
                 {r.status === 'UNCONFIRMED' ? (
                   <>
-                    <span className="tag tag--late">{t.unconfirmed}</span>
+                    <span className="tag tag--late">{t.status.UNCONFIRMED}</span>
                     {on && <AccessReview id={r.id} at={r.at} today={today} me={me} />}
                   </>
                 ) : r.review ? (

@@ -566,7 +566,7 @@ async function requireOn(): Promise<{ cityCheck: boolean }> {
 const regionNames = new Intl.DisplayNames(['ko'], { type: 'region' })
 
 /** "일본 · 도쿄" — 나라 이름은 한국어, 도시는 DB 의 표기 그대로 */
-export function regionText(country: string | null, city: string | null): string | null {
+function regionText(country: string | null, city: string | null): string | null {
   if (!country) return null
   let name = country
   try { name = regionNames.of(country) ?? country } catch { /* 모르는 코드는 그대로 */ }

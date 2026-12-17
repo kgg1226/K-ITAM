@@ -36,11 +36,11 @@ export async function 동사명사(ctx: Ctx, input: Input): Promise<Dto> {
 | `terminate` · `archive` · `adjust` | 계약 해지·보관, 월 환산 보정 |
 | `rebuild` | 예전 규칙으로 남은 월 환산을 계약 개월 수로 다시 만듦(`rebuildStaleMonths`, 리뷰 R-34 — `scripts/contract-months-rebuild.ts` 가 한 번 부른다). 계약을 저장할 때의 다시 만들기는 `create` · `update` 안에서 돈다 |
 | `change` | 임직원 상태 전이(`PERSON_STATUS`) |
-| `confirm` | 지원 종료 판정 확인, IP 제한 확인(`IP_GUARD_CONFIRM`) |
+| `confirm` | 지원 종료 판정 확인, IP 제한 확인(`IP_GUARD_CONFIRM`), 접속 위치 미확인 줄 확인(`ACCESS_LOCATION_REVIEW`, 03-flows 30 · 리뷰 R-195) |
 | `escalate` | 자동 차단을 영구 차단으로 올림(`BLOCK_PERMANENT`) |
 | `report` · `dismiss` | 분실 신고(`LOST_REPORT`) · 분실 종결(`LOST_DISMISS`). 확정은 `confirm`(`LOST_CONFIRM`) |
 | `check` · `close` | 실사 항목 확인(`AUDIT_CHECK`) · 실사 회차 마감(`AUDIT_ROUND_CLOSE`). 회차 열기는 `create` |
-| `apply` · `discard` · `revert` | CSV 가져오기 적용(`IMPORT_APPLY`) · 버리기(`IMPORT_DISCARD`) · 되돌리기(`IMPORT_REVERT`). 올리기는 `create`(`IMPORT_UPLOAD`). 퇴사 되돌리기(`revertPersonLeft`, `PERSON_STATUS`, R-23)도 `revert` 다 |
+| `apply` · `discard` · `revert` | CSV 가져오기 적용(`IMPORT_APPLY`) · 버리기(`IMPORT_DISCARD`) · 되돌리기(`IMPORT_REVERT`). 올리기는 `create`(`IMPORT_UPLOAD`). 퇴사 되돌리기(`revertPersonLeft`, `PERSON_STATUS`, R-23)도 `revert` 다. 접속 위치 가져오기의 적용(`applyAccessImport`, `ACCESS_LOCATION_IMPORT`)도 `apply` 다 — 미리보기는 `get` |
 | `regrade` | 등급 재산정 |
 | `extend` | 보조저장매체 대여 연장(`LOAN_EXTEND`, 03-flows 28 · 리뷰 R-193) · 반입 연장(`CARRY_EXTEND`, 03-flows 29 · 리뷰 R-194). 예정일만 바꾼다 — 칸 고치기(`update`)와 나눈다 |
 | `move` | 분류를 다른 상위 아래로 옮김(`CLASS_MOVE`, 03-flows 20) — 상위와 하위 전체의 단계를 바꾼다. 이름 · 코드 수정(`update`)과 나눈다. 옮기기 전 미리보기는 `get`(`getClassMoveImpact`) |
