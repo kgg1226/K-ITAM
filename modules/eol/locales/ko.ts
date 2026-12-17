@@ -58,9 +58,8 @@ export const ko = {
   empty: '보안 지원이 끝난 자산이 없습니다.',
 
   // 자산 상세 "끝나는 날" 의 보안 지원 종료 줄(screens.md "끝나는 날", 03-decisions 13-97 · 리뷰 R-52)
-  endLabel: '보안 지원 종료(EOS)',
-  endHelp: 'OS · 기기의 보안 업데이트가 끝나는 날',
-  endLongPast: '보안 지원 끝남',
-  endNoOs: 'OS 가 적혀 있지 않습니다',
+  /** 자산 상세 "라이프사이클" 축의 ◆ 이름(lifecycle-1217 README) */
+  lifeEosLabel: '보안 지원 종료',
+  lifeEosHelp: 'OS · 기기의 보안 업데이트가 끝나는 날',
   noOs: 'OS 가 적힌 자산이 없습니다. 자산 등록 화면에서 OS 제품과 릴리스를 적으면 판정이 시작됩니다.',
 } as const

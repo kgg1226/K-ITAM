@@ -4,7 +4,10 @@
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
 export type { ContractCycle, ContractYearDto, CostExportDto, CostExportRowDto, MonthlyCostDto, RenewalDto, SoftwareRenewalsDto, TargetCostDto } from './dto'
 
-import { countRenewals, getTargetCosts, listContractYears, listCostsForExport, listMonthlyCosts, listRenewals, listSoftwareRenewals } from './service'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import type { AssetDay } from '@/core/slots'
+import { ko } from './locales/ko'
+import { countRenewals, getAssetPurchaseInfo, getTargetCosts, listContractYears, listCostsForExport, listMonthlyCosts, listRenewals, listSoftwareRenewals } from './service'
 
 /** 갱신이 다가온 계약. 해지·보관된 계약은 들어가지 않는다. */
 export { listRenewals }
@@ -29,3 +32,14 @@ export { listSoftwareRenewals }
  * 쓰고, 재무 숫자 "마"(내년 예상 금액)를 고르면 같은 함수를 쓴다. 비용 조회 권한 — 없으면 404.
  */
 export { listContractYears }
+
+/**
+ * 자산 상세 "라이프사이클" 축의 취득일(core `assetDays`, 03-decisions 13-252 · 리뷰 R-190) — "구매 정보" 조각과 같은 값 · 같은 판정
+ * (계약 연동 → 개별 입력). 이 사람에게 구매 정보가 숨김이면 날을 돌려주지 않고, 보이지만 비어 있으면 null(머리의 "미입력")
+ */
+export async function assetAcquiredDays(ctx: Ctx, assetId: string): Promise<AssetDay[]> {
+  const p = await getAssetPurchaseInfo(ctx, assetId)
+  if (!p) return []
+  // 구매가 없이 취득일만 적은 자산도 취득일이 있다 — 계약 연동이면 계약의 날, 아니면 개별 입력 칸의 날
+  return [{ key: 'acquired', role: 'start', label: ko.lifeAcquiredLabel, day: p.day ?? p.manual?.day ?? null }]
+}

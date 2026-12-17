@@ -5,7 +5,7 @@ import { kstDay, overflowsX, softwareNamed, uniqueTag, watchErrors } from './hel
  * 남은 날의 사건의 말(01-structure R-124 · 03-decisions 13-224, 기준 그림 `mockup/status-words-1210/Q29-StatusWords.png`).
  *
  * - 소프트웨어 목록 갱신일 열 — 열 이름이 "갱신일" 이라 보이는 글은 "31일 전 · 오늘 · 31일 지남". 화면 읽기 프로그램은 "갱신 31일 지남" 을 읽는다.
- * - 자산 상세 끝나는 날 — 줄 이름이 무엇이 끝나는지 말하므로 보이는 글은 "31일 전". 숨은 글은 "만료 31일 전".
+ * - 자산 상세 라이프사이클 ◆ — 이름이 무엇이 끝나는지 말하므로 아래 글은 "1개월 전 · 오늘 · 1개월 지남"(R-190 — 예전 끝나는 날 줄).
  * - 숫자가 없는 상태(해지 꼬리표)는 글을 지우지 않는다.
  * - 여러 사건이 섞이는 곳(소프트웨어 목록 위 요약 카드 · 대시보드 곧 만료)은 지금대로 — 곧 만료는 dashboard · r110-labels 시험이 본다.
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다. 이름은 지어낸 값이다.
@@ -83,7 +83,7 @@ test('소프트웨어 목록 갱신일 열 — 보이는 글은 "31일 지남 ·
   expect(errors).toEqual([])
 })
 
-test('자산 상세 끝나는 날 — 보이는 글은 "31일 전 · 오늘 · 31일 지남", 숨은 글은 "만료 …", 1년 넘게 지난 날은 넘긴 말 그대로(13-224)', async ({ page }) => {
+test('자산 상세 라이프사이클 ◆ — "1개월 전 · 오늘 · 1개월 지남", 지난 날은 붉은색(13-224 · 13-252, 리뷰 R-190)', async ({ page }) => {
   const errors = watchErrors(page)
   const tag = uniqueTag(6)
   const blank = { classId: null, attrs: {}, serial: null, model: null, osProduct: null, osRelease: null, osEdition: null }
@@ -92,31 +92,29 @@ test('자산 상세 끝나는 날 — 보이는 글은 "31일 전 · 오늘 · 3
     expect(res.status(), await res.text()).toBe(201)
     return ((await res.json()) as { id: string }).id
   }
-  const cases = [
-    [31, '31일 전', '만료 31일 전'],
-    [0, '오늘', '오늘 만료'],
-    [-31, '31일 지남', '만료 31일 지남'],
-  ] as const
+  // ◆ 이름이 무엇이 끝나는지 말하므로 아래 글은 남은 · 지난 기간만(lifecycle-1217 README)
+  const cases = [[31, '1개월 전', false], [0, '오늘', false], [-31, '1개월 지남', true]] as const
   // 멈춘 앞선 실행이 남긴 자산부터 폐기한다
   const left = (await (await page.request.get(`/api/lifecycle/assets?q=${encodeURIComponent('E2E 남은 날')}`)).json()) as { id: string; opStatus: string }[]
   for (const a of left) if (a.opStatus !== 'DISPOSED') await dispose(page, a.id)
-  for (const [days, visible, spoken] of cases) {
+  for (const [days, visible, past] of cases) {
     const id = await make(kstDay({ days }), kstDay({ days: -400 }))
     try {
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto(`/ko/assets/${id}`)
-    const rows = page.locator('dl.end-dates dd.end-dates__day')
-    // 첫 줄 — 무상 수리(보증) 만료
-    await expect(rows.nth(0).locator('.dday [aria-hidden="true"]')).toHaveText(visible)
-    await expect(rows.nth(0).locator('.dday .sr-only')).toHaveText(spoken)
-    // 셋째 줄 — 1년 넘게 지난 내용연수는 "내용연수 끝남" 그대로(보이는 글 · 숨은 글 같음)
-    await expect(rows.nth(2).locator('.dday [aria-hidden="true"]')).toHaveText('내용연수 끝남')
-    await expect(rows.nth(2).locator('.dday .sr-only')).toHaveText('내용연수 끝남')
+    const marks = page.getByRole('region', { name: '라이프사이클' }).locator('.asset-life__mark')
+    const warranty = marks.filter({ hasText: '무상 수리 만료' })
+    await expect(warranty.locator('small')).toHaveText(visible)
+    await expect(warranty).toHaveClass(past ? /\bis-past\b/ : /^(?!.*\bis-past\b)/)
+    // 1년 넘게 지난 내용연수 — 기간 그대로, 붉은색
+    const eol = marks.filter({ hasText: '내용연수 만료' })
+    await expect(eol.locator('small')).toHaveText('1년 1개월 지남')
+    await expect(eol.locator('b')).toHaveCSS('color', 'rgb(181, 57, 43)')
     if (days === 31) {
       await shot(page, 'r124-asset-detail-light-1280')
       await page.setViewportSize({ width: 390, height: 844 })
       await page.goto(`/ko/assets/${id}`)
-      await expect(page.locator('dl.end-dates dt').first()).toBeVisible()
+      await expect(marks.first()).toBeVisible()
       expect(await overflowsX(page)).toBe(false)
       await shot(page, 'r124-asset-detail-light-390')
     }

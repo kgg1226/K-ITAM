@@ -86,3 +86,19 @@ describe('managedByOf — 여러 사람을 한 번에, 모듈의 것을 사람�
     expect((await managedByOf(su, [])).size).toBe(0)
   })
 })
+
+describe('assetDaysFrom — 자산 상세 라이프사이클 축의 위 층 날(04-architecture assetDays, 리뷰 R-190)', () => {
+  it('모듈마다 받은 날을 모으고, 실패한 모듈의 날만 뺀다 — 화면은 그린다', async () => {
+    const { assetDaysFrom } = await import('./slots')
+    const got = await assetDaysFrom([
+      { id: 'a', assetDays: async () => [{ key: 'acquired', role: 'start', label: '취득', day: '2024-03-04' }] },
+      { id: 'b', assetDays: async () => { throw new Error('boom') } },
+      { id: 'c' },
+      { id: 'd', assetDays: async (_ctx, id) => [{ key: 'eos', role: 'end', label: '보안 지원 종료', day: id === 'x' ? null : '2028-10-14' }] },
+    ], su, 'x')
+    expect(got).toEqual([
+      { key: 'acquired', role: 'start', label: '취득', day: '2024-03-04' },
+      { key: 'eos', role: 'end', label: '보안 지원 종료', day: null },
+    ])
+  })
+})

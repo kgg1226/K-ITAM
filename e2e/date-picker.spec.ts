@@ -50,7 +50,8 @@ test('자산 수정 — 달력 단추가 지금 값에서 달력을 열고, 다�
   await expect(text).toHaveValue('2024/03/15')
   await page.getByRole('button', { name: '저장' }).click()
   await expect(page).toHaveURL(new RegExp(`/ko/assets/${id}$`))
-  await expect(page.locator('dd').filter({ hasText: '2024/03/15' })).toBeVisible()
+  // 라이프사이클 ◆ 아래 날짜(13-252 · 리뷰 R-190 — 예전 끝나는 날 칸)
+  await expect(page.locator('.asset-life__mark').filter({ hasText: '2024/03/15' })).toBeVisible()
   const saved = (await (await page.request.get(`/api/lifecycle/assets/${id}`)).json()) as { warrantyUntil: string }
   expect(saved.warrantyUntil).toBe('2024-03-15')
 
@@ -58,7 +59,7 @@ test('자산 수정 — 달력 단추가 지금 값에서 달력을 열고, 다�
   await page.goto(`/ko/assets/${id}/edit`)
   await page.getByLabel('무상 수리(보증) 만료', { exact: true }).fill('2025/07/01')
   await page.getByRole('button', { name: '저장' }).click()
-  await expect(page.locator('dd').filter({ hasText: '2025/07/01' })).toBeVisible()
+  await expect(page.locator('.asset-life__mark').filter({ hasText: '2025/07/01' })).toBeVisible()
 })
 
 test('거르기 폼 — 달력에서 고르면 곧바로 거르고(S-1), 달 칸은 달력도 달 단위다', async ({ page }) => {

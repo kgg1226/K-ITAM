@@ -61,9 +61,9 @@ async function checkDetail(page: Page) {
   const main = page.locator('main')
   for (const text of DETAIL_GONE) await expect(main.getByText(text, { exact: false }), text).toHaveCount(0)
   // 정의는 줄 이름 · 이름표의 title 로만
-  const ends = page.getByRole('region', { name: '끝나는 날' })
-  await expect(ends.locator('dl.end-dates dt').first()).toHaveAttribute('title', '제조사 무상 A/S 가 끝나는 날')
-  await expect(ends.locator('dd.end-dates__help')).toHaveCount(0)
+  // 라이프사이클 ◆ 이름(13-252 · 리뷰 R-190 — 예전 끝나는 날 줄 이름)
+  const ends = page.getByRole('region', { name: '라이프사이클' })
+  await expect(ends.locator('.asset-life__mark-name', { hasText: '무상 수리 만료' })).toHaveAttribute('title', '제조사 무상 A/S 가 끝나는 날')
   // 첨부 — 안내는 "10MB 까지" 한 마디
   await expect(page.locator('.attachments .form-help').filter({ hasText: /^10MB 까지$/ })).toHaveCount(1)
 }
@@ -91,9 +91,8 @@ for (const width of [1280, 390]) {
     await page.goto(`/ko/assets/${ids[0]}`)
     await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
     await checkDetail(page)
-    const ends = page.getByRole('region', { name: '끝나는 날' })
-    await expect(ends.locator('dl.end-dates dt')).toHaveText(['무상 수리(보증) 만료', '보안 지원 종료(EOS)', '내용연수 만료'])
-    await expect(ends.locator('dd.end-dates__day').first()).toContainText('40일 전')
+    const ends = page.getByRole('region', { name: '라이프사이클' })
+    await expect(ends.locator('.asset-life__mark', { hasText: '무상 수리 만료' }).locator('small')).toHaveText('1개월 전')
     await expect(page.locator('label.inline-check', { has: page.getByRole('checkbox', { name: '교체 안 함' }) }))
       .toHaveAttribute('title', '내용연수가 끝나도 다시 사지 않습니다 — 교체 예상가에서 뺍니다')
     const buy = page.getByRole('region', { name: '구매 정보' })

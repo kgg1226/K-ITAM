@@ -12,7 +12,7 @@ import {
   dispose as ruleDispose, repairIn as ruleRepairIn, repairOut as ruleRepairOut,
   STOCK_CIA,
 } from '@/core/domain/asset/rules'
-import { dayIndex, dayOf, dayToDate, kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
+import { dayIndex, dayOf, dayToDate, kstDayOf, kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
 import { runCreateHooks, type SearchHit } from '@/core/slots'
@@ -25,18 +25,18 @@ import {
   reportManagerAutoCancel, reportManagerReject,
 } from '@/core/app/access/manager'
 import {
-  assertLeafClass, getClassCode, getClassPath, listAttrEmptyAssetIds, listLeafClasses, listLeafClassPaths, listLeafIdsUnder, listResolvedAttrDefs,
+  assertLeafClass, getClassCode, getClassPath, listAttrEmptyAssetIds, listClassLives, listLeafClasses, listLeafClassPaths, listLeafIdsUnder, listResolvedAttrDefs,
   validateAttrs,
 } from '@/modules/classification/reads'
 import {
-  actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgOptions, listOrgSubtreeIds, listPersonJobs, sameNameSubs,
+  actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgOptions, listOrgSubtreeIds, listPersonJobs, listPersonNames, sameNameSubs,
 } from '@/modules/directory/reads'
 import type {
-  AssetDetailDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
+  AssetDetailDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
 } from './dto'
 import {
   actionsFor, assetFilterOf, assetQueryOf, assetSentenceRows, classBars, daysUntil, warrantyTimeline, type WarrantyTimeline, disposeMismatch, leaveAssetsOf, topGroups, yearWindow, type AssetQuery,
-  type AssetQueryChoices, type AssetQueryFilter,
+  type AssetQueryChoices, type AssetQueryFilter, type LifeChange, type LifeState,
 } from './rules'
 import { pageRange, sizeParam } from '@/core/domain/page-range'
 import type { FilterOp, SentenceRow } from '@/core/domain/multi-filter'
@@ -630,6 +630,50 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
         ...eventMark(e.after),
       }
     }),
+  }
+}
+
+/**
+ * 자산 상세 "라이프사이클" 띠의 재료(03-decisions 13-252 · 리뷰 R-190) — 그 자산의 이력(`asset_event`) 가운데 운영 상태 · 사용자 · 사고 상태가
+ * 적힌 것만, 시각 · seq 순. 구간은 화면이 `lifeBand`(rules)로 만든다 — 새 데이터는 없다.
+ *
+ * - 사람은 dto 에 id 를 싣지 않는다(절대 규칙 2). 같은 사람인지 가르는 열쇠(`h1` …)만 싣고, 이름은 그 사람이 그 자산의 사용자였을 때
+ *   이 사람에게 사용자 이름이 보이는 경우에만 싣는다(07-permissions `asset.holder` — 상세 머리의 사용자 칸과 같은 판정). 가린 사람은 색만 남는다.
+ * - 조회 권한은 자산 상세와 같다(`getAsset`). 이력 목록의 "최근 5건"(07-permissions dto 표)은 이력 글이 대상이고, 띠는 상태 · 기간만 보인다.
+ */
+export async function getAssetLife(ctx: Ctx, id: string): Promise<AssetLifeDto> {
+  requireRead(ctx)
+  const r = await prisma.asset.findUnique({
+    where: { id },
+    select: {
+      createdAt: true, classId: true, opStatus: true, incidentStatus: true, holderId: true, managerId: true,
+      events: { select: { occurredAt: true, seq: true, before: true, after: true }, orderBy: [{ occurredAt: 'asc' }, { seq: 'asc' }] },
+    },
+  })
+  if (!r) throw new NotFound(id)
+  const keys = new Map<string, string>()
+  const keyOf = (pid: string | null) => {
+    if (!pid) return null
+    if (!keys.has(pid)) keys.set(pid, `h${keys.size + 1}`)
+    return keys.get(pid)!
+  }
+  const stateOf = (v: unknown): LifeState | null => {
+    const o = typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : null
+    if (!o || typeof o.opStatus !== 'string') return null
+    return { status: o.opStatus as OpStatus, lost: o.incidentStatus === 'LOST', holder: keyOf(typeof o.holderId === 'string' ? o.holderId : null) }
+  }
+  const changes: LifeChange[] = r.events.flatMap((e) => {
+    const after = stateOf(e.after)
+    return after ? [{ at: e.occurredAt.toISOString(), seq: e.seq.toString(), before: stateOf(e.before), after }] : []
+  })
+  const current: LifeState = { status: r.opStatus as OpStatus, lost: r.incidentStatus === 'LOST', holder: keyOf(r.holderId) }
+  const ids = [...keys.keys()].filter((pid) => canSeeField(ctx, fields.holder, { holderId: pid, managerId: r.managerId }))
+  const [names, lives] = await Promise.all([listPersonNames(ctx, ids), r.classId ? listClassLives(ctx) : Promise.resolve([])])
+  return {
+    registeredOn: kstDayOf(r.createdAt)!,
+    usefulLifeYears: lives.find((l) => l.id === r.classId)?.years ?? null,
+    current, changes,
+    names: Object.fromEntries(ids.flatMap((pid) => (names.has(pid) ? [[keys.get(pid)!, names.get(pid)!]] : []))),
   }
 }
 

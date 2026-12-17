@@ -14,8 +14,11 @@ export const slot: Slot = {
     // 이름은 무엇이 끝나는지 붙인다 — "보안 지원 종료"(03-decisions 13-97 · 리뷰 R-52)
     { label: '보안 지원 종료', href: '/eol', order: 10.1, group: '/assets' },
   ],
-  panels: [
-    // 자산 상세 "끝나는 날" 의 가운데 줄(03-decisions 13-97 · 리뷰 R-52). 조회는 전사 공개(`canReadEol`)이고, 자산은 lifecycle 의 판정으로 읽는다
-    { place: 'asset.endDates', order: 10, can: canReadEol, load: () => import('./pages/asset-eos') },
-  ],
+  // 자산 상세 "라이프사이클" 축의 ◆ 보안 지원 종료(03-decisions 13-252 · 리뷰 R-190 — 예전 "끝나는 날" 가운데 줄, 13-97). 조회는 전사 공개
+  // (`canReadEol`)이고 자산은 lifecycle 의 판정으로 읽는다. OS 가 없거나 종료일을 모으기 전이면 값이 없는 것 — ◆ 를 그리지 않는다
+  assetDays: async (ctx, assetId) => {
+    if (!canReadEol(ctx)) return []
+    const { assetEosDays } = await import('./reads')
+    return assetEosDays(ctx, assetId)
+  },
 }

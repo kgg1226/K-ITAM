@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
-import { assetActionsOf } from '@/core/slots'
+import { assetActionsOf, assetDaysOf } from '@/core/slots'
 import { Panels } from '@/core/ui/panels'
 import { PageHead } from '@/core/ui/page-head'
 import { showDate } from '@/core/ui/date'
@@ -16,12 +16,12 @@ import { securityGrade } from '@/core/domain/security-grade'
 import { DaysLeftBare } from '@/core/ui/days-left'
 import { common } from '@/core/locales/ko'
 import { listAssignablePeople } from '@/modules/directory/reads'
-import { getAsset, listAssetManagerCandidates } from '../service'
-import { ciaSourceText, dayClass, daysUntil, endTimeline, type EndTimeline } from '../rules'
+import { getAsset, getAssetLife, listAssetManagerCandidates } from '../service'
+import { ciaSourceText, dayClass, daysUntil } from '../rules'
 import { ko } from '../locales/ko'
 import { AssetActions } from './asset-actions'
 import { AttachmentPanel } from './attachment-panel'
-import { EndDateRow, EndDay } from './end-date-row'
+import { AssetLife } from './asset-life'
 import { NoReplaceCheck } from './no-replace-check'
 import { assetEditHref, assetHref, assetListHref, classHref, personHref } from '@/core/ui/links'
 
@@ -40,9 +40,11 @@ export default async function AssetDetailPage(props: {
   const a = await orNotFound(getAsset(ctx, id))
   // `asset` 수정 또는 그 자산의 관리 책임자 — 서버가 그 자산으로 판정했다(07-permissions, 단계 U-5b)
   const canWrite = a.can.write
-  const [people, candidates] = await Promise.all([
+  const [people, candidates, life, days] = await Promise.all([
     canWrite ? listAssignablePeople(ctx) : Promise.resolve([]),
     a.can.assignManager ? listAssetManagerCandidates(ctx) : Promise.resolve(null),
+    getAssetLife(ctx, id),
+    assetDaysOf(ctx, id),
   ])
   const managerApi = `/api/lifecycle/assets/${a.id}/manager`
   const base = assetHref(locale, a.id)
@@ -60,8 +62,6 @@ export default async function AssetDetailPage(props: {
   const extra = assetActionsOf(ctx, { id: a.id, holderId: a.holderId ?? null, opStatus: a.opStatus, incidentStatus: a.incidentStatus })
   const grade = securityGrade(a.cia.c, a.cia.i, a.cia.a)
   const warrantyDays = daysUntil(a.warrantyUntil)
-  // 끝나는 날 타임라인 — 날짜가 하나도 없으면 null(타임라인을 빼고 세 칸만, 시안 README "자산 상세")
-  const ends = endTimeline([{ key: 'warranty', day: a.warrantyUntil }, { key: 'eol', day: a.eolUntil }])
 
   return (
     <section className="asset-page">
@@ -151,30 +151,15 @@ export default async function AssetDetailPage(props: {
 
       <div className="asset-page__layout">
         {/*
-          끝나는 날(screens.md "끝나는 날", 03-decisions 13-97 · 리뷰 R-52) — 위에 오늘부터의 타임라인(lifecycle 이 가진 두 날짜), 아래 세 칸.
-          가운데 보안 지원 종료 칸은 eol(층 2)의 조각이라 이 화면이 날짜를 모른다 — 타임라인에는 그리지 않고 칸에만 둔다
+          라이프사이클(03-decisions 13-252 · 리뷰 R-190) — 예전 "끝나는 날"(13-97) 자리 · 폭. 지난 기간은 상태 구간 띠, 오늘 뒤는 남은 기간 선과
+          끝나는 날 ◆. 취득일 · 보안 지원 종료는 위 층 모듈이 core 창구로 준다(`assetDaysOf`)
         */}
-        <section className="info-card asset-ends" aria-labelledby="asset-ends-title">
-          <div className="info-card__head">
-            <h2 className="info-card__title" id="asset-ends-title">{ko.endDatesTitle}</h2>
-            {ends && <p className="info-card__note">{ko.endsRange(ends.fromYear, ends.toYear)}</p>}
-          </div>
-          {ends && <EndsTimeline t={ends} labels={{ warranty: ko.fieldWarranty, eol: ko.fieldEol }} />}
-          <dl className="end-dates asset-ends__boxes">
-            <div>
-              <EndDateRow id="end-warranty" label={ko.fieldWarranty} help={ko.endWarrantyHelp}>
-                <EndDay day={a.warrantyUntil} longPast={ko.warrantyEnded} />
-              </EndDateRow>
-            </div>
-            <Panels ctx={ctx} place="asset.endDates" locale={locale} subjectId={a.id} />
-            <div>
-              <EndDateRow id="end-eol" label={ko.fieldEol} help={ko.endEolHelp}>
-                <EndDay day={a.eolUntil} longPast={ko.eolEnded} />
-              </EndDateRow>
-            </div>
-          </dl>
+        <AssetLife
+          life={life} days={days} warrantyUntil={a.warrantyUntil} eolUntil={a.eolUntil}
+          lostLabel={ko.incidentStatus.LOST!} disposedLabel={ko.opStatus.DISPOSED!}
+        >
           <NoReplaceCheck assetId={a.id} version={a.version} checked={a.noReplace} canEdit={canWrite && a.opStatus !== 'DISPOSED'} />
-        </section>
+        </AssetLife>
 
         <section className="info-card asset-basic" aria-labelledby="asset-basic-title">
           <h2 className="info-card__title" id="asset-basic-title">{ko.detailBasic}</h2>
@@ -285,36 +270,3 @@ function formatAttr(v: unknown): string {
   return String(v)
 }
 
-/**
- * 끝나는 날 타임라인(시안 `AssetDetailInfo`) — 오늘(검은 점)과 끝나는 날(강조색 점)을 한 줄에. 같은 날짜 · 남은 날은 아래 세 칸이 글자로
- * 주므로 이 그림은 화면 읽기 프로그램에 숨긴다(R-153 완료 조건 "같은 값을 글자로도"). 점 글자는 번갈아 아래 · 위(오늘 글자가 위), 오른쪽 끝 가까이는 오른쪽 맞춤
- */
-function EndsTimeline({ t, labels }: { t: EndTimeline; labels: Record<string, string> }) {
-  return (
-    <div className="ends-tl" aria-hidden="true">
-      <div className="ends-tl__line" />
-      {t.ticks.map((k) => (
-        <span key={k.year} className="ends-tl__tick" style={{ left: `${k.pos}%` }}><span>{k.year}</span></span>
-      ))}
-      <span className="ends-tl__dot ends-tl__dot--today" style={{ left: `${t.todayPos}%` }} />
-      <span className={`ends-tl__label ends-tl__label--today${t.todayPos > 72 ? ' is-end' : ''}`} style={{ left: `${t.todayPos}%` }}>
-        {ko.endsToday(showDate(t.today))}
-      </span>
-      {t.points.map((p, i) => {
-        const down = i % 2 === 0
-        return (
-          <Fragment key={p.key}>
-            <span className="ends-tl__dot" style={{ left: `${p.pos}%` }} />
-            <span
-              className={`ends-tl__label${down ? ' is-down' : ' is-up'}${p.pos > 72 ? ' is-end' : ''}`}
-              style={{ left: `${p.pos}%` }}
-            >
-              <b>{labels[p.key]} {showDate(p.day)}</b>
-              <small className={`dday ${dayClass(p.days)}`}><DaysLeftBare event={common.dayEvent.expire} days={p.days} longPast="" /></small>
-            </span>
-          </Fragment>
-        )
-      })}
-    </div>
-  )
-}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ACTION_FROM } from '@/core/domain/asset/rules'
-import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, endTimeline } from './rules'
+import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeSpanText, lifeElapsedPct, type LifeChange, type LifeState } from './rules'
 import { kstToday } from '@/core/domain/day'
 
 // 한국 시각으로 11월 5일 오후 6시. UTC 로 세면 아직 11월 5일 오전이다.
@@ -286,28 +286,145 @@ describe('자산 목록 인포그래픽형 카드(13-234 · R-152)', () => {
   })
 })
 
-describe('endTimeline — 자산 상세 끝나는 날 타임라인(리뷰 R-153)', () => {
-  const now = new Date('2026-12-10T03:00:00Z') // KST 2026-12-10 12:00
+describe('lifeBand — 자산 상세 라이프사이클 상태 구간(13-252 · 리뷰 R-190)', () => {
+  const now = new Date('2026-12-17T03:00:00Z') // KST 2026-12-17 12:00
+  const st = (status: LifeState['status'], holder: string | null = null, lost = false): LifeState => ({ status, holder, lost })
+  let n = 0
+  const ch = (at: string, before: LifeState | null, after: LifeState, seq?: number): LifeChange => ({ at, seq: String(seq ?? ++n), before, after })
 
-  it('날짜가 하나도 없으면 null — 타임라인을 빼고 세 칸만 남긴다', () => {
-    expect(endTimeline([{ key: 'warranty', day: null }, { key: 'eol', day: null }], now)).toBeNull()
+  it('이력이 없으면 지금 모양 하나로 시작일부터 오늘까지', () => {
+    const b = lifeBand('2026-01-01', st('IN_STOCK'), [], now)
+    expect(b.spans).toEqual([{ status: 'IN_STOCK', holder: null, from: '2026-01-01', to: '2026-12-17' }])
+    expect(b.end).toBeNull()
+    expect(b.totals).toEqual([{ status: 'IN_STOCK', days: 350 }])
   })
 
-  it('오늘이 왼쪽 끝, 가장 늦은 날이 오른쪽 끝이고 해마다 눈금을 둔다', () => {
-    const t = endTimeline([{ key: 'warranty', day: '2028-01-07' }, { key: 'eol', day: null }], now)!
-    expect(t.today).toBe('2026-12-10')
-    expect(t.todayPos).toBe(0)
-    expect(t.points).toEqual([{ key: 'warranty', day: '2028-01-07', days: 393, pos: 100 }])
-    expect(t.ticks.map((k) => k.year)).toEqual([2027, 2028])
-    expect(t.fromYear).toBe(2026)
-    expect(t.toYear).toBe(2028)
+  it('배정 → 회수(초기화 필요) → 초기화 → 재고 — 사용 중에만 사용자, 범례는 긴 순', () => {
+    const b = lifeBand('2024-03-04', st('IN_STOCK'), [
+      ch('2024-03-10T01:00:00Z', st('IN_STOCK'), st('IN_USE', 'p1')),
+      ch('2026-10-01T01:00:00Z', st('IN_USE', 'p1'), st('WIPE_REQUIRED')),
+      ch('2026-10-11T01:00:00Z', st('WIPE_REQUIRED'), st('IN_STOCK')),
+    ], now)
+    expect(b.spans.map((p) => [p.status, p.holder, p.from, p.to])).toEqual([
+      ['IN_STOCK', null, '2024-03-04', '2024-03-10'],
+      ['IN_USE', 'p1', '2024-03-10', '2026-10-01'],
+      ['WIPE_REQUIRED', null, '2026-10-01', '2026-10-11'],
+      ['IN_STOCK', null, '2026-10-11', '2026-12-17'],
+    ])
+    expect(b.totals.map((t) => t.status)).toEqual(['IN_USE', 'IN_STOCK', 'WIPE_REQUIRED'])
+    expect(b.totals.find((t) => t.status === 'IN_STOCK')!.days).toBe(6 + 67)
   })
 
-  it('지난 날짜가 있으면 오늘이 가운데로 오고 점은 이른 순이다', () => {
-    const t = endTimeline([{ key: 'eol', day: '2027-12-10' }, { key: 'warranty', day: '2025-12-10' }], now)!
-    expect(t.points.map((p) => p.key)).toEqual(['warranty', 'eol'])
-    expect(t.points[0]!.pos).toBe(0)
-    expect(t.todayPos).toBe(50)
-    expect(t.fromYear).toBe(2025)
+  it('수리 중 · 사용자가 바뀌면 구간을 나누고, 상태가 그대로인 이력(수정 · 첨부)은 나누지 않는다', () => {
+    const b = lifeBand('2025-01-01', st('IN_USE', 'p2'), [
+      ch('2025-01-02T00:00:00Z', st('IN_STOCK'), st('IN_USE', 'p1')),
+      ch('2025-03-01T00:00:00Z', st('IN_USE', 'p1'), st('IN_USE', 'p1')),
+      ch('2025-05-01T00:00:00Z', st('IN_USE', 'p1'), st('REPAIR')),
+      ch('2025-06-01T00:00:00Z', st('REPAIR'), st('IN_USE', 'p1')),
+      ch('2025-09-01T00:00:00Z', st('IN_USE', 'p1'), st('IN_USE', 'p2')),
+    ], now)
+    expect(b.spans.map((p) => `${p.status}:${p.holder ?? '-'}`)).toEqual(['IN_STOCK:-', 'IN_USE:p1', 'REPAIR:-', 'IN_USE:p1', 'IN_USE:p2'])
+  })
+
+  it('같은 시각의 여러 이력은 seq 순 — 늦게 적힌 것이 이긴다', () => {
+    const b = lifeBand('2026-01-01', st('IN_STOCK'), [
+      ch('2026-06-01T00:00:00Z', st('IN_USE', 'p1'), st('IN_STOCK'), 21),
+      ch('2026-06-01T00:00:00Z', st('IN_STOCK'), st('IN_USE', 'p1'), 20),
+    ], now)
+    expect(b.spans.map((p) => p.status)).toEqual(['IN_STOCK', 'IN_USE', 'IN_STOCK'])
+    expect(b.spans[1]!.from).toBe(b.spans[1]!.to)
+  })
+
+  it('앞 이력이 지워졌으면 첫 구간은 시작일부터 남은 가장 이른 이력의 before — 빈 곳이 없다', () => {
+    const b = lifeBand('2021-09-01', st('IN_STOCK'), [ch('2025-01-05T00:00:00Z', st('IN_USE', 'p9'), st('IN_STOCK'))], now)
+    expect(b.spans[0]).toEqual({ status: 'IN_USE', holder: 'p9', from: '2021-09-01', to: '2025-01-05' })
+  })
+
+  it('등록 이력(before 없음)은 after 로 시작하고, 시작일보다 이른 이력은 시작일에 붙인다(취득일 없음 → 등록일)', () => {
+    const b = lifeBand('2026-11-20', st('IN_USE', 'p1'), [
+      ch('2026-11-20T00:00:00Z', null, st('IN_STOCK')),
+      ch('2026-11-24T00:00:00Z', st('IN_STOCK'), st('IN_USE', 'p1')),
+    ], now)
+    expect(b.spans.map((p) => [p.status, p.from, p.to])).toEqual([['IN_STOCK', '2026-11-20', '2026-11-24'], ['IN_USE', '2026-11-24', '2026-12-17']])
+    const early = lifeBand('2026-05-01', st('IN_STOCK'), [ch('2026-03-01T00:00:00Z', st('IN_STOCK'), st('IN_USE', 'p1'))], now)
+    expect(early.spans[0]).toMatchObject({ status: 'IN_USE', from: '2026-05-01' })
+  })
+
+  it('폐기 · 분실 확정은 띠 끝 — 그 날 뒤 구간이 없다. 분실을 되돌리면 끝이 아니다', () => {
+    const d = lifeBand('2024-01-01', st('DISPOSED'), [
+      ch('2024-01-02T00:00:00Z', st('IN_STOCK'), st('IN_USE', 'p1')),
+      ch('2025-06-01T00:00:00Z', st('IN_USE', 'p1'), st('IN_STOCK')),
+      ch('2025-07-01T00:00:00Z', st('IN_STOCK'), st('DISPOSED')),
+    ], now)
+    expect(d.end).toEqual({ kind: 'DISPOSED', day: '2025-07-01' })
+    expect(d.spans.at(-1)!.to).toBe('2025-07-01')
+    const lost = lifeBand('2024-01-01', st('IN_USE', 'p1'), [
+      ch('2024-01-02T00:00:00Z', st('IN_STOCK'), st('IN_USE', 'p1')),
+      ch('2025-06-01T00:00:00Z', st('IN_USE', 'p1'), st('IN_USE', 'p1', true)),
+      ch('2025-08-01T00:00:00Z', st('IN_USE', 'p1', true), st('IN_USE', 'p1')),
+    ], now)
+    expect(lost.end).toBeNull()
+    expect(lost.spans.map((p) => [p.from, p.to])).toEqual([['2024-01-01', '2024-01-02'], ['2024-01-02', '2025-06-01'], ['2025-08-01', '2026-12-17']])
+  })
+})
+
+describe('lifeAxis — 라이프사이클 축(13-252 ② · 리뷰 R-190)', () => {
+  const now = new Date('2026-12-17T03:00:00Z')
+  const band = lifeBand('2024-03-04', { status: 'IN_USE', holder: 'p1', lost: false }, [], now)
+
+  it('오른쪽 끝은 끝나는 날 가운데 가장 늦은 날, 값이 없는 날은 놓지 않고 이른 순', () => {
+    const a = lifeAxis('2024-03-04', band, [
+      { key: 'eol', label: '내용연수 만료', day: '2028-03-03' },
+      { key: 'warranty', label: '무상 수리 만료', day: '2027-03-03' },
+      { key: 'eos', label: '보안 지원 종료', day: null },
+    ], now)
+    expect(a.to).toBe('2028-03-03')
+    expect(a.marks.map((m) => m.key)).toEqual(['warranty', 'eol'])
+    expect(a.marks.at(-1)!.pos).toBe(100)
+    expect(a.spans[0]!.left).toBe(0)
+    expect(a.ticks.map((t) => t.year)).toEqual([2025, 2026, 2027, 2028])
+    expect(a.todayPos).toBeGreaterThan(60)
+  })
+
+  it('모두 지났으면 축 끝은 오늘이고 지난 날은 남은 날수가 음수다', () => {
+    const a = lifeAxis('2021-09-01', band, [{ key: 'warranty', label: 'w', day: '2024-09-01' }], now)
+    expect(a.to).toBe('2026-12-17')
+    expect(a.todayPos).toBe(100)
+    expect(a.marks[0]!.days).toBeLessThan(0)
+  })
+
+  it('가까운 ◆ 글자는 아래 줄로 — 좁은 화면이 더 많이 내린다', () => {
+    const a = lifeAxis('2024-01-01', band, [
+      { key: 'a', label: 'a', day: '2027-01-01' }, { key: 'b', label: 'b', day: '2027-04-01' }, { key: 'c', label: 'c', day: '2028-12-31' },
+    ], now)
+    expect(a.marks.map((m) => m.row.wide)).toEqual([0, 1, 0])
+    expect(a.marks.map((m) => m.row.narrow)).toEqual([0, 1, 0])
+  })
+
+  it('폐기 · 분실이면 ◆ · 오늘 선 없이 띠 끝 날까지', () => {
+    const d = lifeBand('2024-01-01', { status: 'DISPOSED', holder: null, lost: false }, [
+      { at: '2025-07-01T00:00:00Z', seq: '1', before: { status: 'IN_STOCK', holder: null, lost: false }, after: { status: 'DISPOSED', holder: null, lost: false } },
+    ], now)
+    const a = lifeAxis('2024-01-01', d, [{ key: 'warranty', label: 'w', day: '2027-01-01' }], now)
+    expect(a.marks).toEqual([])
+    expect(a.todayPos).toBeNull()
+    expect(a.to).toBe('2025-07-01')
+    expect(a.bandEnd).toBe(100)
+  })
+})
+
+describe('lifeSpanText · lifeElapsedPct — 범례 글 · 경과 %', () => {
+  it('년 · 개월 · 일', () => {
+    expect(lifeSpanText(365 * 2 + 30 * 7)).toBe('2년 7개월')
+    expect(lifeSpanText(365)).toBe('1년')
+    expect(lifeSpanText(31)).toBe('1개월')
+    expect(lifeSpanText(10)).toBe('10일')
+    expect(lifeSpanText(0)).toBe('0일')
+  })
+  it('취득일 · 내용연수가 있어야 계산한다', () => {
+    const now = new Date('2026-12-17T03:00:00Z')
+    expect(lifeElapsedPct('2024-03-04', 4, now)).toBe(70)
+    expect(lifeElapsedPct(null, 4, now)).toBeNull()
+    expect(lifeElapsedPct('2024-03-04', null, now)).toBeNull()
   })
 })

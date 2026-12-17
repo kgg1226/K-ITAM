@@ -9,6 +9,11 @@ export const slot: Slot = {
   layer: 2,
   // 이 모듈이 가진 정보의 공개 범위(07-permissions, 단계 U-4)
   visibility: Object.values(fields),
+  // 자산 상세 "라이프사이클" 축의 왼쪽 끝 = 취득일(03-decisions 13-252 · 리뷰 R-190). "구매 정보" 조각과 같은 판정 — 숨김이면 날을 돌려주지 않는다
+  assetDays: async (ctx, assetId) => {
+    const { assetAcquiredDays } = await import('./reads')
+    return assetAcquiredDays(ctx, assetId)
+  },
   // 화면을 만든 것만 켠다. 없는 화면의 메뉴를 먼저 넣으면 깨진 링크가 된다.
   // 대시보드 재무 개요 · 자산 상세 구매 정보 · 조직 비용(04-architecture "화면 조각", 단계 U-7). 대시보드 조각은 `cost` 조회 권한도
   // 그 카드의 공개 설정도 없으면 조각을 부르지 않는다 — 요청 자체가 나가지 않는다(05-questions X-1).

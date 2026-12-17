@@ -350,7 +350,8 @@ describe('끝나는 날 이름 — 무엇이 끝나는지 이름에 붙인다(13
     [...s.text.matchAll(re)].map((m) => ({ file: s.file, line: s.text.slice(0, m.index).split('\n').length, word: m[0] })))
 
   it('가드가 빈 것을 보고 있지 않다 — 지금 이름 셋이 화면 글자에 있고, 예전 머리는 두 곳에 있다', () => {
-    for (const now of ['무상 수리(보증) 만료', '무상 수리 만료', '보안 지원 종료(EOS)', '보안 지원 종료', '내용연수 만료', '끝나는 날']) {
+    // "보안 지원 종료(EOS)" 는 자산 상세 "끝나는 날" 줄의 이름이었다 — 라이프사이클 축(13-252 · 리뷰 R-190)의 ◆ 는 "보안 지원 종료" 다
+    for (const now of ['무상 수리(보증) 만료', '무상 수리 만료', '보안 지원 종료', '내용연수 만료', '끝나는 날']) {
       expect(hits(finder(now)).length, `"${now}" 가 화면 글자에 없다`).toBeGreaterThan(0)
     }
     const old = hits(/보증\s*만료일|내용연수\s*만료일/g).map((h) => h.file)

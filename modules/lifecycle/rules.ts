@@ -1,6 +1,6 @@
 // 순수 함수만 둔다. 상태 전이 자체는 core/domain/asset/rules.ts 가 정본이다.
 import { ACTION_FROM, blocksLeave, type OpAction } from '@/core/domain/asset/rules'
-import { DAY_RE, daysBetween, kstToday } from '@/core/domain/day'
+import { DAY_RE, daysBetween, kstDayOf, kstToday } from '@/core/domain/day'
 import type { AssetDetailDto, IncidentStatus, OpStatus } from './dto'
 import { ko } from './locales/ko'
 import { listOf, pickMany, pickOp, type FilterOp, type QueryValue, type SentenceRow } from '@/core/domain/multi-filter'
@@ -332,40 +332,154 @@ export function classBars(
   return { top: sorted.slice(0, n), rest: { kinds: tail.length, count: tail.reduce((s, r) => s + r.count, 0) } }
 }
 
-/** 자산 상세 "끝나는 날" 타임라인의 점 하나(리뷰 R-153) — 위치는 0~100(%) */
-export type EndPoint = { key: string; day: string; days: number; pos: number }
-export type EndTimeline = {
-  /** 오늘(KST) 날짜와 그 위치 */
+// ── 자산 상세 "라이프사이클" 시간축 띠(03-decisions 13-252 · 리뷰 R-190, lifecycle-1217 README) ──────────────
+
+/** 띠에 색으로 그리는 상태 — 분실 · 폐기는 띠 끝 태그 하나라 구간이 아니다 */
+export type LifeStatus = 'IN_USE' | 'REPAIR' | 'WIPE_REQUIRED' | 'IN_STOCK'
+/** 띠 끝 태그 — 폐기 · 분실 확정 */
+export type LifeEndKind = 'DISPOSED' | 'LOST'
+
+/**
+ * 한 시점의 자산 모양 — 이력(`asset_event`)의 before · after 에서 읽은 것. `holder` 는 같은 사람인지 가르는 열쇠일 뿐이다(이름은
+ * 화면이 따로 받는다 — 숨긴 사람은 열쇠만 있고 이름이 없다)
+ */
+export type LifeState = { status: OpStatus; lost: boolean; holder: string | null }
+/** 이력 한 건 — `at` 은 ISO 시각, `seq` 는 같은 시각 안의 순서(02-data-model `asset_event.seq`) */
+export type LifeChange = { at: string; seq: string; before: LifeState | null; after: LifeState }
+/** 띠의 구간 하나 — `from` · `to` 는 KST 날짜. 사용 중일 때만 `holder` 가 있다 */
+export type LifeSpan = { status: LifeStatus; holder: string | null; from: string; to: string }
+export type LifeBand = {
+  spans: LifeSpan[]
+  /** 폐기 · 분실 확정이면 그 날과 종류 — 띠가 거기서 끝나고 남은 기간 · ◆ 를 그리지 않는다 */
+  end: { kind: LifeEndKind; day: string } | null
+  /** 상태별 머문 날수 합, 긴 순(같으면 상태 순) — 범례 */
+  totals: { status: LifeStatus; days: number }[]
+}
+
+const LIFE_ORDER: readonly LifeStatus[] = ['IN_USE', 'REPAIR', 'WIPE_REQUIRED', 'IN_STOCK']
+const endKindOf = (s: LifeState): LifeEndKind | null => (s.status === 'DISPOSED' ? 'DISPOSED' : s.lost ? 'LOST' : null)
+/** 같은 구간인가 — 상태가 같고, 사용 중이면 사용자도 같다(사용 중이 아니면 사용자 칸이 남아 있어도 보지 않는다) */
+const sameSpan = (a: LifeState, b: LifeState) =>
+  a.status === b.status && endKindOf(a) === endKindOf(b) && (a.status !== 'IN_USE' || a.holder === b.holder)
+
+/** 이력의 시각 순 — 같은 시각이면 seq 순(한 트랜잭션의 이벤트는 같은 시각이다, 02-data-model) */
+function byTime(a: LifeChange, b: LifeChange): number {
+  if (a.at !== b.at) return a.at < b.at ? -1 : 1
+  const x = BigInt(a.seq), y = BigInt(b.seq)
+  return x < y ? -1 : x > y ? 1 : 0
+}
+
+/** ISO 시각 → KST 날짜 */
+const kstDayOfIso = (at: string): string => kstDayOf(new Date(at))!
+
+/**
+ * 상태 구간을 만든다(13-252 ③). 첫 구간은 `start`(취득일, 없으면 등록일)부터 남은 가장 이른 이력까지이고 그 상태는 그 이력의 `before`
+ * (등록 이력처럼 before 가 없으면 after) — 보관 3년이 지나 앞 이력이 지워져도 빈 곳이 없다. 이력이 하나도 없으면 지금 모양 하나로 오늘까지.
+ * 상태도 사용자도 바뀌지 않은 이력(수정 · 첨부 …)은 구간을 나누지 않는다. `start` 보다 이른 이력은 `start` 에 붙인다.
+ */
+export function lifeBand(start: string, current: LifeState, changes: readonly LifeChange[], now: Date = new Date()): LifeBand {
+  const today = kstToday(now)
+  const sorted = [...changes].sort(byTime)
+  let cur: LifeState = sorted.length > 0 ? (sorted[0]!.before ?? sorted[0]!.after) : current
+  let from = start
+  let end: LifeBand['end'] = endKindOf(cur) ? { kind: endKindOf(cur)!, day: start } : null
+  const spans: LifeSpan[] = []
+  const close = (to: string) => {
+    if (endKindOf(cur) || to < from) return
+    spans.push({ status: cur.status as LifeStatus, holder: cur.status === 'IN_USE' ? cur.holder : null, from, to })
+  }
+  for (const c of sorted) {
+    if (sameSpan(cur, c.after)) continue
+    const early = kstDayOfIso(c.at) < start
+    const day = early ? start : kstDayOfIso(c.at)
+    // 시작일보다 이른 이력은 시작 모양만 바꾼다 — 길이 없는 구간을 남기지 않는다
+    if (!early) close(day)
+    const kind = endKindOf(c.after)
+    // 끝 상태로 들어간 날이 띠의 끝이다. 분실 신고를 되돌려 끝 상태에서 나오면 끝이 아니다
+    end = kind ? (end && endKindOf(cur) ? end : { kind, day }) : null
+    cur = c.after
+    from = day
+  }
+  close(today < from ? from : today)
+  const sum = new Map<LifeStatus, number>()
+  for (const p of spans) sum.set(p.status, (sum.get(p.status) ?? 0) + daysBetween(p.from, p.to))
+  const totals = [...sum].map(([status, days]) => ({ status, days }))
+    .sort((a, b) => b.days - a.days || LIFE_ORDER.indexOf(a.status) - LIFE_ORDER.indexOf(b.status))
+  return { spans, end, totals }
+}
+
+/** 머문 기간 · 남은 기간 글 — "2년 7개월" · "1개월" · "10일"(lifecycle-1217 README 범례 · ◆ 아래 글). 30일 = 1개월로 센다 */
+export function lifeSpanText(days: number): string {
+  const d = Math.max(0, Math.round(days))
+  const y = Math.floor(d / 365)
+  const m = Math.floor((d % 365) / 30)
+  if (y > 0) return m > 0 ? ko.lifeYearsMonths(y, m) : ko.lifeYearCount(y)
+  if (m > 0) return ko.lifeMonths(m)
+  return ko.lifeDays(d)
+}
+
+/** 축 위의 끝나는 날 ◆ 하나 — `pos` 는 0~100(%), `row` 는 겹칠 때 아래로 내린 줄(넓은 · 좁은 화면 둘) */
+export type LifeMark = { key: string; label: string; day: string; days: number; pos: number; row: { wide: number; narrow: number } }
+export type LifeAxis = {
+  from: string
+  to: string
   today: string
-  todayPos: number
-  points: EndPoint[]
-  /** 구간 안에 드는 해의 첫날 — 눈금 */
+  /** 오늘 세로선 위치 — 폐기 · 분실이면 null(오늘 선 · 남은 기간 선이 없다) */
+  todayPos: number | null
+  /** 띠 구간 — 왼쪽 · 폭(%) */
+  spans: (LifeSpan & { left: number; width: number })[]
+  /** 띠 끝(폐기 · 분실 태그 자리) */
+  bandEnd: number
+  marks: LifeMark[]
+  /** 1월 1일마다 눈금 */
   ticks: { year: number; pos: number }[]
-  fromYear: number
-  toYear: number
+}
+
+/** ◆ 글자 묶음이 차지하는 폭(%) — 넓은 카드(약 760px)와 좁은 카드(약 300px)에서 글 묶음 약 100px */
+const MARK_GAP = { wide: 14, narrow: 34 } as const
+
+/** 겹치는 ◆ 글자는 아래로 한 줄씩 내린다 — 왼쪽부터 놓으며 같은 줄의 앞 글자와 `gap` 보다 가까우면 다음 줄 */
+function markRows(pos: readonly number[], gap: number): number[] {
+  const last: number[] = []
+  return pos.map((p) => {
+    let r = 0
+    while (last[r] !== undefined && p - last[r]! < gap) r++
+    last[r] = p
+    return r
+  })
 }
 
 /**
- * 끝나는 날들을 오늘과 함께 한 줄 위에 놓는다(시안 `AssetDetailInfo` "끝나는 날"). 구간은 오늘과 날짜들 가운데 가장 이른 날 ~ 가장 늦은 날.
- * 날짜가 하나도 없으면 null — 타임라인을 빼고 세 칸만 남긴다(시안 README "자산 상세"). 오늘과 날짜가 모두 같은 날이면 길이 1일로 본다.
+ * 축을 놓는다(13-252 ②). 왼쪽 끝 = `start`(취득일 · 없으면 등록일), 오른쪽 끝 = 끝나는 날 가운데 가장 늦은 날 — 모두 오늘보다 앞이면 오늘.
+ * 폐기 · 분실이면 띠 끝 날이 오른쪽 끝이고 ◆ 를 놓지 않는다. 값이 없는 끝나는 날은 놓지 않는다.
  */
-export function endTimeline(rows: readonly { key: string; day: string | null }[], now: Date = new Date()): EndTimeline | null {
+export function lifeAxis(
+  start: string, band: LifeBand, ends: readonly { key: string; label: string; day: string | null }[], now: Date = new Date(),
+): LifeAxis {
   const today = kstToday(now)
-  const dated = rows.flatMap((r) => {
-    const days = daysUntil(r.day, now)
-    return days === null || !r.day ? [] : [{ key: r.key, day: r.day, days }]
-  })
-  if (dated.length === 0) return null
-  const lo = Math.min(0, ...dated.map((d) => d.days))
-  const hi = Math.max(0, ...dated.map((d) => d.days))
-  const span = Math.max(1, hi - lo)
-  const at = (days: number) => Math.round(((days - lo) / span) * 1000) / 10
-  const fromYear = Number((lo === 0 ? today : dated.find((d) => d.days === lo)!.day).slice(0, 4))
-  const toYear = Number((hi === 0 ? today : dated.find((d) => d.days === hi)!.day).slice(0, 4))
+  const dated = band.end ? [] : ends.flatMap((e) => (e.day ? [{ key: e.key, label: e.label, day: e.day }] : []))
+  const from = start < today ? start : today
+  const last = band.end ? band.end.day : [today, ...dated.map((d) => d.day)].sort().at(-1)!
+  const to = last > from ? last : from
+  const span = Math.max(1, daysBetween(from, to))
+  const at = (day: string) => Math.round((Math.min(span, Math.max(0, daysBetween(from, day))) / span) * 1000) / 10
+  const marks = dated.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)).map((d) => ({ ...d, days: daysBetween(today, d.day), pos: at(d.day) }))
+  const wide = markRows(marks.map((m) => m.pos), MARK_GAP.wide)
+  const narrow = markRows(marks.map((m) => m.pos), MARK_GAP.narrow)
   const ticks: { year: number; pos: number }[] = []
-  for (let y = fromYear + 1; y <= toYear; y++) ticks.push({ year: y, pos: at(daysBetween(today, `${y}-01-01`)) })
+  for (let y = Number(from.slice(0, 4)) + 1; `${y}-01-01` <= to; y++) ticks.push({ year: y, pos: at(`${y}-01-01`) })
   return {
-    today, todayPos: at(0), fromYear, toYear, ticks,
-    points: dated.sort((a, b) => a.days - b.days).map((d) => ({ ...d, pos: at(d.days) })),
+    from, to, today,
+    todayPos: band.end ? null : at(today),
+    spans: band.spans.map((p) => ({ ...p, left: at(p.from), width: Math.max(0, at(p.to) - at(p.from)) })),
+    bandEnd: band.end ? at(band.end.day) : at(today),
+    marks: marks.map((m, i) => ({ ...m, row: { wide: wide[i]!, narrow: narrow[i]! } })),
+    ticks,
   }
+}
+
+/** 경과 % = (오늘 − 취득일) ÷ 내용연수(13-252 ③). 둘 중 하나가 없으면 null */
+export function lifeElapsedPct(acquired: string | null, years: number | null, now: Date = new Date()): number | null {
+  if (!acquired || !years || years <= 0) return null
+  return Math.round((daysBetween(acquired, kstToday(now)) / (years * 365.25)) * 100)
 }

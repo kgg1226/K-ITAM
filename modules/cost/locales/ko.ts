@@ -1,6 +1,8 @@
 import { common } from '@/core/locales/ko'
 
 export const ko = {
+  /** 자산 상세 "라이프사이클" 머리의 취득일 이름(lifecycle-1217 README) */
+  lifeAcquiredLabel: '취득',
   ...common,
 
   contractTitle: '계약',
