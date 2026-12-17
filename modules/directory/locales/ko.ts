@@ -5,8 +5,6 @@ export const ko = {
   ...common,
 
   peopleTitle: '임직원',
-  // 목록은 보는 곳이다 — 이름 · 조직 · 직무는 상세의 "정보 수정" 한 곳에서 고친다(03-decisions 13-156, 리뷰 R-65 파)
-  peopleHelp: '이름 · 조직 · 직무는 임직원 상세의 "정보 수정" 에서 고칩니다. 자산을 할당하면 그 사람 직무의 보안 등급이 자산에 적용됩니다.',
   peopleEmpty: '등록된 임직원이 없습니다. 머리의 "임직원 추가" 로 한 명 추가하십시오.',
   /** 머리 주 단추 · 추가 칸(13-119, 리뷰 R-47) — 예전에는 목록 아래에 늘 펼쳐진 폼이었다 */
   personAdd: '임직원 추가',
@@ -41,7 +39,6 @@ export const ko = {
   revertWarn: '파기 전이라 되돌릴 수 있습니다. 상태는 재직이 되고 파기 예정일은 비며, 같은 이메일의 로그인 계정 막음도 풀립니다. 사유를 적으십시오.',
 
   orgTitle: '조직도',
-  orgHelp: '조직 구조와 구성원을 관리합니다. 자산과 계정은 구성원의 소속 조직을 기준으로 집계됩니다.',
   orgEmpty: '등록된 조직이 없습니다. 머리의 "조직 추가" 로 최상위 조직을 먼저 만듭니다.',
   // 좌측 조직도 + 우측 상세(03-decisions ⑩ S-4 · S-2, 정본 Ex07, U-12e)
   orgAdd: '조직 추가',
@@ -49,7 +46,6 @@ export const ko = {
   /** 조직도의 칸 머리(나무 목록, 13-192) */
   orgColName: '조직',
   orgColPeople: '인원',
-  orgTreeNote: '숫자는 하위 조직을 포함한 인원입니다(퇴사자 제외).',
   // 같은 이름의 조직(screens 조직 "같은 이름", 13-178) — 바뀌는 이름 바로 뒤에 조사를 붙이지 않는다(13-171 ④): 이름을 따옴표로 묶고 "조직이" 를 뒤에 둔다
   orgNameTaken: (name: string) => `같은 상위 조직 아래 "${name}" 조직이 이미 있습니다.`,
   orgDupeNotice: (n: number) => `같은 상위 아래 이름이 겹치는 조직 ${n}개 — 이름을 바꿔 가르십시오`,
@@ -71,7 +67,8 @@ export const ko = {
   orgMemberAccounts: '계정',
   orgMemberCount: (n: number) => `${n}명`,
   orgMembersEmpty: '이 조직에 바로 속한 임직원이 없습니다.',
-  orgMembersNote: '이 조직에 바로 속한 임직원입니다. 하위 조직의 구성원은 조직도에서 그 조직을 고르면 보입니다.',
+  // 구성원 표 제목 — 바로 속한 사람만이라는 뜻을 제목에 담는다(13-247, 리뷰 R-186)
+  orgMembersTitle: (n: number) => `구성원 · 바로 속한 ${n}명`,
   orgSaved: '저장했습니다.',
   orgParent: '상위 조직',
   orgRoot: '(최상위로 추가)',
@@ -186,7 +183,7 @@ export const ko = {
   infoJobOther: (n: number) => `그 외 ${n}개`,
   infoJobLabel: (parts: string) => `재직자 직무 — ${parts}`,
   infoOrg: '조직별 재직자',
-  infoOrgNote: '하위 조직 포함 · 누르면 목록이 좁혀집니다',
+  infoOrgNote: '하위 조직 포함',
   infoOrgOther: (n: number) => `그 외 ${n}곳`,
   infoHeld: '보유 자산',
   infoHeldValue: (n: number) => `${n}대`,
@@ -197,7 +194,7 @@ export const ko = {
   listCount: (n: number) => `${n}건`,
 
   // 조직도 인포그래픽형(03-decisions 13-234 · 리뷰 R-159, 기준 그림 mockup/pages-info-1212/OrgInfo.png)
-  orgBarNote: '막대 길이 = 하위 조직 포함 인원 · 퇴사자 제외',
+  orgBarNote: '하위 포함 · 퇴사자 제외',
   orgPeopleUnit: '명',
   orgAssetUnit: '대',
   orgShareOfAll: (pct: number) => `회사의 ${pct}%`,

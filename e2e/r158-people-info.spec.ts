@@ -109,7 +109,7 @@ test('임직원 목록 — 세 카드와 목록 카드, 거르기와 무관한 �
   expect(await job.locator('.people-fig__jobs > li').count()).toBeLessThanOrEqual(8)
 
   const org = card(page, '조직별 재직자')
-  await expect(org.locator('.info-card__note')).toHaveText('하위 조직 포함 · 누르면 목록이 좁혀집니다')
+  await expect(org.locator('.info-card__note')).toHaveText('하위 조직 포함')
   expect(await org.locator('.people-fig__chip').count()).toBeLessThanOrEqual(10)
   await expect(org.locator('.info-card__foot')).toHaveText(/^보유 자산 \d+대 · 자산 없는 재직자 \d+명$/)
   // 칩 숫자는 하위 조직 포함(13-235) — 상위 · 하위 조직이 함께 나오므로 합은 재직자 수와 같지 않다. 숫자 하나하나는 퇴사 제외 인원 이하
