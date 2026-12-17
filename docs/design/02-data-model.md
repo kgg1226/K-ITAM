@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **55개**(2026-12-17 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **57개**(2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 형운님, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
 
@@ -82,6 +82,7 @@ append-only. 수정·삭제하지 않는다. 보관 3년.
 | orgId | uuid? | org |
 | jobRoleId | uuid? | job_role. 페이즈 0 에서 관계 추가 |
 | title | string? | **직책**(2026-12-01, 03-decisions 13-99 · 리뷰 R-54) — 회사 안의 직위 · 맡은 자리, 자유 입력, 비워도 됨, **40자까지**(앞뒤 공백을 빼고 비면 null). 이름 옆 보조 글 "조직 · 직책" 으로 같은 이름의 사람을 가른다. **직무(`jobRoleId`)와 다르다** — 직무는 보안 등급과 이어지고 공개 범위로 가려지지만 직책은 공개 범위를 두지 않는다. 애플리케이션 로그에 남기지 않는다. 파기 때 비운다(13-136) |
+| workLocationId | uuid? | **근무지**(2026-12-17, 03-decisions 13-257 — 리뷰 R-195). `work_location`. 접속 위치 판정의 기준. 접속 위치 기록이 꺼져 있으면 화면에 그리지 않는다. 바꾸면 `change_log` 에 전후. 파기 때 비운다 |
 | jobAssignedAt | timestamptz? | `jobRoleId` 를 정하거나 바꾼 시각(2026-11-24, 03-decisions 7-9). `directory` 가 등록 · 수정과 같은 트랜잭션에서 적는다. 마이그레이션은 직무가 있는 사람에게 `createdAt` 을 넣는다. 직무 기본 라이선스 요청(03-flows 21)이 읽는다 |
 | status | enum | ACTIVE / ON_LEAVE / LEFT |
 | retainUntil | date? | 파기 예정일 |
@@ -209,6 +210,7 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | visibility | jsonb. **정보 공개 범위**(2026-11-23, U-11). `{ "software.holder": { "general": false, "manager": true }, … }`(키 이름 2026-11-24 — 05-questions U4-6). 키가 없으면 그 정보를 가진 모듈이 선언한 기본값을 쓴다. 바꾸면 `permission_change`(`VISIBILITY`)에 남는다 |
 | jobDefaultRequestsFrom | timestamptz? (2026-11-25, 05-questions U8-2 (나)). 직무 기본 라이선스 자동 요청을 켠 시각. **비면 꺼짐**(기본). `jobAssignedAt` 이 이 시각 이후인 사람만 대상이다(03-flows 21). `account` 가 `software` 수정 권한으로 관리자 설정 › 라이선스에서 켜고 끄며, `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다 |
 | mediaReviewCycle | `QUARTER` · `HALF` · `YEAR`, 기본 `HALF`(2026-12-17, 03-decisions 13-255). 정기 점검 "보조저장매체 실태 점검" 주기. 최고 관리자 설정에서 바꾸고 `change_log` `SETTING_UPDATE` 에 남는다 |
+| accessLocationEnabledAt? · accessLocationNoticeFileId? · accessLocationNoticeDate? · accessLocationNoticeMethod? · accessLocationCityCheck | **접속 위치 기록**(2026-12-17, 03-decisions 13-257 — 리뷰 R-195). `accessLocationEnabledAt` 이 비면 꺼짐(기본). 켜려면 공지문(`stored_file.id`) · 공지일 · 공지 방법(`NOTICE` · `MAIL` · `SIGNED` · `OTHER`)이 모두 있어야 한다. `accessLocationCityCheck` 기본 false. 최고 관리자가 바꾸고 `change_log` `SETTING_UPDATE` 에 전후를 같은 트랜잭션으로 남긴다(03-flows 30) |
 | ciaCriteria | jsonb? (2026-11-24, 03-decisions 7-7). CIA 점수 기준 문구. `{ "c": { "meaning": …, "3": …, "2": …, "1": … }, "i": …, "a": … }`. 비어 있거나 칸이 없으면 `directory` 의 기본 문구(`screens.md` 직무 및 보안 등급의 표)를 쓴다. `directory` 가 `job_grade` 수정 권한으로 쓰고, `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다. 직무의 점수는 건드리지 않는다 |
 | updatedAt | |
 
@@ -786,7 +788,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 ---
 
-## 2026-12 결정 뒤 (1)
+## 2026-12 결정 뒤 (5)
 
 ### log_review — 로그 점검 기록 · ISMS-P 2.9.5 (2026-12-16, 03-decisions 13-241 · 리뷰 R-177)
 
@@ -828,6 +830,36 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 `asset-map` 모듈의 표다. 고치거나 지우지 않는다(판 이력이 증적). 저장은 `change_log` `NETWORK_MAP_UPLOAD` 와 같은 트랜잭션(03-flows 27).
 
+
+### work_location — 근무지 목록 (2026-12-17, 03-decisions 13-257 · 리뷰 R-195)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| name | 화면 이름(예 "사무실" · "재택 · 서울"). 40자까지, **유일** |
+| country | ISO 3166-1 alpha-2(예 `KR`) |
+| city? | 도시 이름. 도시 판정을 켰을 때만 쓴다 |
+| archivedAt? | 숨김. 쓰는 사람이 있으면 지우지 않고 숨긴다 |
+
+`directory` 모듈의 표다(`person.workLocationId` 가 가리킴). 최고 관리자 설정 "접속 위치" 에서 관리하고 `change_log` `SETTING_UPDATE` 에 남긴다.
+
+### access_location — 접속 위치 기록 (2026-12-17, 03-decisions 13-257 · 리뷰 R-195)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| at | 접속 일시(CSV 의 값, 한국 시각으로 저장) |
+| personId | `person.id` |
+| assetId? | `asset.id` — CSV 에 자산번호 · 기기 이름이 있고 찾았을 때만 |
+| ip | 출발지 공인 IP(문자열). 1년 뒤 줄째 지운다 |
+| country? · city? | IP 위치 DB 로 바꾼 값. 판정 불가면 비움 |
+| workLocationId? | 그 일시의 근무지(가져올 때 복사 — 나중에 근무지를 바꿔도 판정이 흔들리지 않게) |
+| status | `OK` · `UNCONFIRMED` · `UNKNOWN`(판정 불가) · `REVIEWED` |
+| reviewResult? · reviewMemo? · reviewedBy? · reviewedAt? | 확인. 결과 `APPROVED` · `ISSUE`, `ISSUE` 면 메모 필수(500자). `reviewedBy` 는 `user.id`, 외래 키 없음 |
+| importBatchId | `import_batch.id` |
+
+(personId, at, ip) 유일. 모듈은 층 2 이상(자산 · 임직원을 함께 읽음) — R-195 착수 때 01-structure 규칙으로 정한다. 화면 조각은 임직원 상세(`person.detail`) · 자산 상세에 끼운다.
+
 ---
 
 ## 보관 기간 정리
@@ -839,6 +871,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 할당·해제 요청 | 3년 |
 | 의견(닫힌 것 — 완료 · 반려, 마지막으로 바뀐 날부터) | 3년 |
 | 로그인 이력 | 1년 |
+| 접속 위치 기록(`access_location`) | 1년 (13-257) |
 | 월간 내보내기 | 5년 |
 | 원본 CSV | 1개월 (지금은 DB `stored_file`, 나중에 S3) |
 | 가져오기 묶음·충돌 기록 | 적용 뒤 3개월 — 되돌리기 기간과 같다. 적용하지 않은 묶음은 올린 뒤 3개월 |
@@ -867,7 +900,9 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 13-189 물가 상승률 | cpi_rate (1) | 51 |
 | 13-241 로그 점검 (리뷰 R-177) | log_review (1) | 52 |
 | 13-249 정기 점검 (리뷰 R-188) | periodic_check (1) | 53 |
+| 13-253 네트워크 구성도 (리뷰 R-191) | network_map_version (1) | 54 |
+| 13-257 접속 위치 기록 (리뷰 R-195) | work_location, access_location (2) | 56 |
 
-Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 54개는 이 표의 누적 53개에 `user` 를 더한 것이다(2026-12-14 `cpi_rate` 누락을 바로잡음 — `docs/review/model-survey.md`). `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
+Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 57개는 이 표의 누적 56개에 `user` 를 더한 것이다(2026-12-17 13-253 줄 누락을 함께 바로잡음)(2026-12-14 `cpi_rate` 누락을 바로잡음 — `docs/review/model-survey.md`). `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
 
 단계 1 에 `ip_allowlist` 와 `ip_setting` 이 들어가는 이유는 `proxy.ts` 가 그것을 읽기 때문이다. 화면은 단계 6 에서 만든다.
