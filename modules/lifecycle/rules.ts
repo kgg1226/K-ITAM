@@ -131,14 +131,14 @@ export function carryOutAtProblem(outAt: string, today: string): string | null {
   return outAt <= today ? null : ko.carryNotFuture
 }
 
-/** 반입 예정일 칸 하나 — 반출일 뒤(반출일이 아직 맞지 않으면 날짜만 본다) */
+/** 반입 예정일 칸 하나 — 반출일과 같거나 뒤(13-261, 반출일이 아직 맞지 않으면 날짜만 본다) */
 export function carryDueProblem(dueAt: string, outAt: string): string | null {
   if (!okDay(dueAt)) return ko.carryDueMissing
-  return okDay(outAt) && !(dueAt > outAt) ? ko.carryAfterOut : null
+  return okDay(outAt) && dueAt < outAt ? ko.carryBeforeOut : null
 }
 
 /**
- * 반출 기록 칸 판정(03-flows 29) — 반출일(오늘 또는 앞) → 사유 → 메모(기타면 필수, 200자) → 승인자 → 반입 예정일(반출일 뒤) 순.
+ * 반출 기록 칸 판정(03-flows 29) — 반출일(오늘 또는 앞) → 사유 → 메모(기타면 필수, 200자) → 승인자 → 반입 예정일(반출일과 같거나 뒤) 순.
  * 판정은 `carryOutDatesOk`(core)와 같다. 맞으면 null.
  */
 export function carryProblem(
@@ -155,10 +155,10 @@ export function carryProblem(
   return due ? { field: 'dueAt', message: due } : null
 }
 
-/** 반입일 칸(03-flows 29) — 반출일 뒤, 오늘 또는 앞 */
+/** 반입일 칸(03-flows 29) — 반출일과 같거나 뒤(13-261), 오늘 또는 앞 */
 export function carryInProblem(inAt: string, outAt: string, today: string): string | null {
   if (!okDay(inAt)) return ko.carryInMissing
-  if (!(inAt > outAt)) return ko.carryAfterOut
+  if (inAt < outAt) return ko.carryBeforeOut
   return inAt <= today ? null : ko.carryNotFuture
 }
 

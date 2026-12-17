@@ -142,15 +142,15 @@ export function canCarryOut(asset: Pick<Asset, 'opStatus' | 'incidentStatus' | '
 }
 
 /**
- * 반출일 · 반입 예정일이 맞는지(03-flows 29) — 반출일은 오늘 또는 앞, 반입 예정일은 반출일 뒤. 날짜는 YYYY-MM-DD 라 글자 비교가 날짜 비교다.
- * 반입일도 같은 꼴이다 — 반출일 뒤, 오늘 또는 앞(`carryInDateOk`).
+ * 반출일 · 반입 예정일이 맞는지(03-flows 29) — 반출일은 오늘 또는 앞, 반입 예정일은 반출일과 같거나 뒤(같은 날 반입 허용, 13-261).
+ * 날짜는 YYYY-MM-DD 라 글자 비교가 날짜 비교다. 반입일도 같은 꼴이다 — 반출일과 같거나 뒤, 오늘 또는 앞(`carryInDateOk`).
  */
 export function carryOutDatesOk(outAt: string, dueAt: string, today: string): boolean {
-  return outAt <= today && dueAt > outAt
+  return outAt <= today && dueAt >= outAt
 }
 
 export function carryInDateOk(inAt: string, outAt: string, today: string): boolean {
-  return inAt > outAt && inAt <= today
+  return inAt >= outAt && inAt <= today
 }
 
 /**

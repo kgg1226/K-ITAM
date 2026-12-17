@@ -473,13 +473,16 @@ describe('기기 반출입 칸 판정(03-flows 29, 리뷰 R-194) — 화면과 s
     expect(carryProblem({ ...ok, reason: 'OTHER', memo: '전시회 대여' }, today)).toBeNull()
     expect(carryProblem({ ...ok, memo: 'ㄱ'.repeat(201) }, today)?.field).toBe('memo')
     expect(carryProblem({ ...ok, approverId: '' }, today)?.field).toBe('approverId')
-    expect(carryProblem({ ...ok, dueAt: '2026-12-17' }, today)).toEqual({ field: 'dueAt', message: ko.carryAfterOut })
+    // 반입 예정일 = 반출일은 받는다(같은 날 반입, 13-261), 앞서면 거절
+    expect(carryProblem({ ...ok, dueAt: '2026-12-17' }, today)).toBeNull()
+    expect(carryProblem({ ...ok, dueAt: '2026-12-16' }, today)).toEqual({ field: 'dueAt', message: ko.carryBeforeOut })
     expect(carryProblem({ ...ok, dueAt: '' }, today)).toEqual({ field: 'dueAt', message: ko.carryDueMissing })
   })
 
-  it('반입일 — 반출일 뒤, 오늘 또는 앞', () => {
+  it('반입일 — 반출일과 같거나 뒤(13-261), 오늘 또는 앞', () => {
     expect(carryInProblem('2026-12-17', '2026-12-10', today)).toBeNull()
-    expect(carryInProblem('2026-12-10', '2026-12-10', today)).toBe(ko.carryAfterOut)
+    expect(carryInProblem('2026-12-10', '2026-12-10', today)).toBeNull()
+    expect(carryInProblem('2026-12-09', '2026-12-10', today)).toBe(ko.carryBeforeOut)
     expect(carryInProblem('2026-12-18', '2026-12-10', today)).toBe(ko.carryNotFuture)
     expect(carryInProblem('', '2026-12-10', today)).toBe(ko.carryInMissing)
   })
