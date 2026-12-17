@@ -16,7 +16,7 @@ import type { ContractCycle } from '../dto'
 import { ko } from '../locales/ko'
 import { amount, rate, won } from '@/core/domain/money-view'
 import { contractHref, softwareHref } from '@/core/ui/links'
-import { canSeeCost, canSeeField } from '@/core/domain/auth/policy'
+import { canManageCost, canSeeCost, canSeeField } from '@/core/domain/auth/policy'
 import { notFound } from 'next/navigation'
 import { fields } from '../visibility'
 import DashSoftware from './dash-software'
@@ -46,6 +46,8 @@ export default async function CostDashboardPage(props: {
   const ctx = await requireCtx()
   const tabs = tabsOf(ctx, '/costs')
   const { locale } = await props.params
+  // 더 보기(⋯) — 구매 정보 가져오기(`cost` 수정, 03-flows 14-2 · 리뷰 R-192). 두 탭 머리에 같게 둔다
+  const more = canManageCost(ctx) ? [{ label: ko.purchaseImport.menu, href: `/${locale}/costs/purchase-import` }] : undefined
   const q = await props.searchParams
 
   // 탭 둘(03-decisions 13-186, 리뷰 R-98) — "월별"(기본, 아래 화면 그대로) · "비교"(예전 대시보드의 소프트웨어 · 하드웨어 비용 카드를 그대로)
@@ -57,7 +59,7 @@ export default async function CostDashboardPage(props: {
     return (
       <section className="costs">
         <Tabs items={tabs} current="/costs" locale={locale} />
-        <PageHead title={ko.costTitle} />
+        <PageHead title={ko.costTitle} more={more} />
         <LinkTabs tabs={views} current={view} href={`/${locale}/costs`} label={ko.costViewsLabel} />
         <div className="costs__compare">
           {canSeeField(ctx, fields.dashSoftware) && <DashSoftware ctx={ctx} locale={locale} card={typeof q.card === 'string' ? q.card : undefined} sort={typeof q.sort === 'string' ? q.sort : undefined} team={typeof q.team === 'string' ? q.team : undefined} />}
@@ -178,7 +180,7 @@ export default async function CostDashboardPage(props: {
   return (
     <section className="costs">
       <Tabs items={tabs} current="/costs" locale={locale} />
-      <PageHead title={ko.costTitle} />
+      <PageHead title={ko.costTitle} more={more} />
       <LinkTabs tabs={views} current={view} href={`/${locale}/costs`} label={ko.costViewsLabel} />
 
       {/* 위 세 카드(인포그래픽형, 리뷰 R-156 · 시안 CostsInfo — 예전 요약 띠 13-63) — 고른 기간의 실제 지출 · 관리용 월간 비용 · 일회성 몫 합.

@@ -1,6 +1,6 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
 // 월 환산을 나누는 규칙이 여기 있다 — DB 없이 돌려 확인할 수 있어야 한다.
-import { DAY_RE, RENEW_SOON_DAYS, daysBetween, shiftDays } from '@/core/domain/day'
+import { DAY_RE, RENEW_SOON_DAYS, daysBetween, isRealDay, shiftDays } from '@/core/domain/day'
 import { termEndDay, termOf } from '@/core/domain/contract-term'
 import type { IncidentStatus, OpStatus } from '@/core/domain/asset/types'
 import {
@@ -8,6 +8,7 @@ import {
 } from '@/core/domain/depreciation'
 import { showDate } from '@/core/ui/date'
 import type { ContractCycle, PlanRenewalDto } from './dto'
+import { ko } from './locales/ko'
 
 /** 'YYYY-MM-DD' → 'YYYY-MM' */
 export function monthOf(day: string): string {
@@ -1704,4 +1705,105 @@ export function idleTop<T extends { seats: number; cycle: 'MONTHLY' | 'ANNUAL'; 
     .sort((a, b) => (a.k === b.k ? b.r.seats - a.r.seats || a.i - b.i : a.k > b.k ? -1 : 1))
     .slice(0, n)
     .map((x) => x.r)
+}
+
+// ── 구매 정보 가져오기(03-flows 14-2, 03-decisions 13-254, 리뷰 R-192) ──
+
+/** 읽는 열 — 대조 열쇠는 자산번호. 예시 파일의 `이름` 열은 읽지 않는다 */
+export const PURCHASE_IMPORT_COLUMNS = ['자산번호', '구매가', '취득일'] as const
+export type PurchaseImportColumn = (typeof PURCHASE_IMPORT_COLUMNS)[number]
+/** 예시 파일의 열 — 읽는 열 셋 사이에 `이름`(읽지 않음) */
+export const PURCHASE_TEMPLATE_COLUMNS = ['자산번호', '이름', '구매가', '취득일'] as const
+/** 구매가 상한 — 자산 상세 구매 정보 쓰기와 같다(13자리) */
+export const PURCHASE_IMPORT_MAX_PRICE = 10n ** 12n
+
+export function purchaseTemplateFilename(today: string): string {
+  return `구매 정보 가져오기 예시_${today}.csv`
+}
+
+export function readPurchaseHeader(cells: readonly string[]): { at: Record<PurchaseImportColumn, number> } | { missing: PurchaseImportColumn[] } {
+  const names = cells.map((c) => c.trim())
+  const at = {} as Record<PurchaseImportColumn, number>
+  const missing: PurchaseImportColumn[] = []
+  for (const col of PURCHASE_IMPORT_COLUMNS) {
+    const i = names.indexOf(col)
+    if (i < 0) missing.push(col)
+    else at[col] = i
+  }
+  return missing.length > 0 ? { missing } : { at }
+}
+
+/** 구매가 칸 — 쉼표를 걷은 0 이상 원 단위 정수. 틀리면 null */
+export function parsePurchasePrice(v: string): string | null {
+  const t = v.replaceAll(',', '').trim()
+  if (!/^\d+$/.test(t)) return null
+  const n = BigInt(t)
+  return n < PURCHASE_IMPORT_MAX_PRICE ? n.toString() : null
+}
+
+/** 대조할 자산 한 대 — `writable` 은 `cost` 가 관리 책임자로 판정한 그 자산의 구매 정보 쓰기 */
+export type PurchaseLookAsset = {
+  id: string
+  version: number
+  assetNo: string
+  purchasePrice: string | null
+  purchasedAt: string | null
+  writable: boolean
+}
+
+export type JudgedPurchaseRow =
+  | { rowNo: number; kind: 'ERROR'; reasons: string[] }
+  | { rowNo: number; kind: 'CONTRACT'; assetId: string }
+  | { rowNo: number; kind: 'UNCHANGED'; assetId: string; version: number }
+  | { rowNo: number; kind: 'UPDATE'; assetId: string; version: number; set: { purchasePrice: string | null; purchasedAt: string | null } }
+
+/**
+ * 줄마다 판정(03-flows 14-2 표). `rows` 는 머리글 다음 줄부터, 행 번호는 머리글이 1행. 읽는 칸이 모두 빈 줄은 건너뛴다.
+ * 형식 오류 · 파일 안 중복 · 없는 자산번호가 먼저 오류이고, 그다음 계약 연동(계약이 이긴다, 03-decisions 7-3), 그다음 변경 · 그대로다.
+ * 빈칸은 그 칸을 그대로 둔다 — 지우지 않는다. 쓸 권한이 없는 자산은 없는 자산번호와 같게 다룬다.
+ */
+export function judgePurchaseRows(
+  at: Record<PurchaseImportColumn, number>,
+  rows: readonly (readonly string[])[],
+  look: { assets: readonly PurchaseLookAsset[]; contractLinked: ReadonlySet<string>; today: string },
+): JudgedPurchaseRow[] {
+  const cell = (r: readonly string[], c: PurchaseImportColumn) => (r[at[c]] ?? '').trim()
+  const lines = rows
+    .map((r, i) => ({ r, rowNo: i + 2 }))
+    .filter(({ r }) => PURCHASE_IMPORT_COLUMNS.some((c) => cell(r, c) !== ''))
+  const seen = new Map<string, number>()
+  for (const { r } of lines) {
+    const no = cell(r, '자산번호')
+    if (no) seen.set(no, (seen.get(no) ?? 0) + 1)
+  }
+  const byNo = new Map(look.assets.filter((a) => a.writable).map((a) => [a.assetNo, a]))
+
+  return lines.map(({ r, rowNo }): JudgedPurchaseRow => {
+    const no = cell(r, '자산번호')
+    const priceRaw = cell(r, '구매가')
+    const dayRaw = cell(r, '취득일')
+    const reasons: string[] = []
+    if (!no) reasons.push(ko.purchaseImport.blank('자산번호'))
+    const price = priceRaw === '' ? null : parsePurchasePrice(priceRaw)
+    if (priceRaw !== '' && price === null) reasons.push(ko.purchaseImport.price)
+    if (dayRaw !== '' && !isRealDay(dayRaw)) reasons.push(ko.purchaseImport.day)
+    else if (dayRaw !== '' && dayRaw > look.today) reasons.push(ko.purchaseImport.future)
+    if (no && (seen.get(no) ?? 0) > 1) reasons.push(ko.purchaseImport.twice)
+    const a = no ? byNo.get(no) : undefined
+    if (no && !a) reasons.push(ko.purchaseImport.noAsset(no))
+    if (reasons.length > 0 || !a) return { rowNo, kind: 'ERROR', reasons }
+    if (look.contractLinked.has(a.id)) return { rowNo, kind: 'CONTRACT', assetId: a.id }
+
+    const next = { purchasePrice: price ?? a.purchasePrice, purchasedAt: dayRaw === '' ? a.purchasedAt : dayRaw }
+    if (next.purchasePrice === a.purchasePrice && next.purchasedAt === a.purchasedAt) {
+      return { rowNo, kind: 'UNCHANGED', assetId: a.id, version: a.version }
+    }
+    return { rowNo, kind: 'UPDATE', assetId: a.id, version: a.version, set: next }
+  })
+}
+
+/** 건수 줄 · 결과 줄 — 변경 · 그대로 · 계약 연동 · 오류(13-239) */
+export function countPurchaseJudged(rows: readonly JudgedPurchaseRow[]): { updated: number; unchanged: number; contract: number; error: number } {
+  const n = (k: JudgedPurchaseRow['kind']) => rows.filter((r) => r.kind === k).length
+  return { updated: n('UPDATE'), unchanged: n('UNCHANGED'), contract: n('CONTRACT'), error: n('ERROR') }
 }

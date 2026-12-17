@@ -655,6 +655,49 @@ export async function getAssetPurchase(ctx: Ctx, id: string): Promise<AssetPurch
   }
 }
 
+// ── 구매 정보 가져오기(03-flows 14-2, 리뷰 R-192) — cost 가 쓴다 ──
+
+/** 구매 정보 가져오기의 대조 한 대. 권한 판정(`cost.purchase` · `cost` 수정)은 `cost` 가 관리 책임자로 한다. */
+export type PurchaseImportAssetDto = {
+  id: string
+  version: number
+  assetNo: string
+  name: string
+  managerId: string | null
+  purchasePrice: string | null
+  purchasedAt: string | null
+}
+
+function purchaseImportRow(r: {
+  id: string; version: number; assetNo: string; name: string; managerId: string | null; purchasePrice: { toString(): string } | null; purchasedAt: Date | null
+}): PurchaseImportAssetDto {
+  return {
+    id: r.id, version: r.version, assetNo: r.assetNo, name: r.name, managerId: r.managerId,
+    purchasePrice: r.purchasePrice === null ? null : r.purchasePrice.toString(), purchasedAt: dayOf(r.purchasedAt),
+  }
+}
+
+const PURCHASE_IMPORT_SELECT = {
+  id: true, version: true, assetNo: true, name: true, managerId: true, purchasePrice: true, purchasedAt: true,
+} as const
+
+/** 자산번호로 한 번에 찾는다 — 분실 · 폐기 자산도 돌려준다(03-flows 14-2 "분실 · 폐기 자산도 받는다") */
+export async function listPurchaseImportAssets(ctx: Ctx, assetNos: string[]): Promise<PurchaseImportAssetDto[]> {
+  requireRead(ctx)
+  if (assetNos.length === 0) return []
+  const rows = await prisma.asset.findMany({ where: { assetNo: { in: [...new Set(assetNos)] } }, select: PURCHASE_IMPORT_SELECT })
+  return rows.map(purchaseImportRow)
+}
+
+/** 구매가와 취득일이 둘 다 빈 자산 — 예시 파일이 자산번호 · 이름을 미리 채운다(03-flows 14-2). 자산번호 순 */
+export async function listPurchaseBlankAssets(ctx: Ctx): Promise<PurchaseImportAssetDto[]> {
+  requireRead(ctx)
+  const rows = await prisma.asset.findMany({
+    where: { purchasePrice: null, purchasedAt: null }, select: PURCHASE_IMPORT_SELECT, orderBy: { assetNo: 'asc' },
+  })
+  return rows.map(purchaseImportRow)
+}
+
 // ── 대시보드 최근 변경 (단계 U-7b) ──────────────────────────
 
 /** 대시보드 "최근 변경" 의 자산 한 줄 — 할당 · 반납 · 분실 신고. 사용자 이름은 `asset.holder` 가 보일 때만 있다. */

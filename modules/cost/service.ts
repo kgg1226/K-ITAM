@@ -1,4 +1,7 @@
+import { createHash } from 'node:crypto'
 import { Prisma } from '@prisma/client'
+import { CsvError, parseCsv } from '@/core/domain/csv/parse'
+import { toCsv } from '@/core/domain/csv/write'
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
@@ -13,7 +16,7 @@ import { amount, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
 import { changePurchase, changePurchaseIn } from '@/core/app/asset/purchase'
 import { reposIn, unitOfWork } from '@/core/infra/prisma/asset-repo'
-import { getAssetPurchase, listAssetLabels, listCostAssets, listDepreciationAssets } from '@/modules/lifecycle/reads'
+import { getAssetPurchase, listAssetLabels, listCostAssets, listDepreciationAssets, listPurchaseBlankAssets, listPurchaseImportAssets } from '@/modules/lifecycle/reads'
 import { getLeaveAccounts, getSoftware, listPlanBriefs, listPlanCostBasis, listSeatFacts, listSoftwareNames, listSoftwareRaises, type PlanCostBasisDto } from '@/modules/account/reads'
 import { chainRaise, companyRaise, expectedRaise, pairRaises, parseRaise, raisedAmount, type ChainContract } from '@/core/domain/raise'
 import { changeSoftwareRaiseIn, findSoftwareRaiseRow } from '@/core/app/software/raise'
@@ -29,6 +32,7 @@ import type {
   AssetPurchaseInfoDto, CostExportDto, CostExportRowDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto, SoftwareFiguresDto, LastContractTermDto,
   SoftwareRenewalsDto, MonthShareDto, FinanceOverviewDto, HardwareFinanceDto, ReplacementCellDto, ContractYearDto, PreviousChoiceDto, RenewDraftDto, LeaveAccountCostsDto,
   RenewalsFinanceDto, IdleSeatsFinanceDto, TeamCostFinanceDto, ForecastFinanceDto, SoftwareRaiseDto, SoftwareSummaryCostDto,
+  PurchaseImportApplyDto, PurchaseImportPreviewDto,
 } from './dto'
 import {
   applyTermination, contractTermKey, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
@@ -42,6 +46,8 @@ import {
   bookTotals, depreciationAt, disposalLossIn, hardwareBook, replacementEstimate, type BookTotals, type HardwareBookItem, type ReplacementCell,
   byIdleNow, changePct, idleStreak, needsCleanup, periodsBetween, idleMonthKind, recordStart, recordedMonths, renewalMonths,
   cpiRates,
+  PURCHASE_IMPORT_COLUMNS, PURCHASE_TEMPLATE_COLUMNS, countPurchaseJudged, judgePurchaseRows, purchaseTemplateFilename, readPurchaseHeader,
+  type JudgedPurchaseRow, type PurchaseImportColumn,
 } from './rules'
 import { ECOS_MONTHS, fetchCpiIndex, type EcosFetch } from './ecos'
 import { ko } from './locales/ko'
@@ -2809,6 +2815,134 @@ export async function updateAssetPurchase(ctx: Ctx, input: PurchaseWrite): Promi
     assetId: a.id, version: input.version, actorId: ctx.userId,
     purchasePrice: price === null ? null : BigInt(price).toString(), purchasedAt: day,
   })
+}
+
+// ── 구매 정보 가져오기(03-flows 14-2, 03-decisions 13-254, 리뷰 R-192) ──────────────
+// 자산 CSV(14)의 묶음 표 · 이력 · 되돌리기를 쓰지 않는다. 미리보기는 저장하지 않고, 적용 때 같은 파일로 다시 판정한다(14-1 과 같다).
+
+/** 파일 크기와 행 수 상한 — 자산 · 임직원 가져오기와 같다. api 도 크기를 먼저 본다 */
+export const PURCHASE_IMPORT_MAX_BYTES = 1_000_000
+export const PURCHASE_IMPORT_MAX_ROWS = 2_000
+
+/** 가져오기는 `cost` 수정. 권한이 없으면 화면 · api 모두 없는 것과 같다(404). 자산마다의 쓰기는 판정이 관리 책임자로 다시 본다 */
+function requireImportPurchase(ctx: Ctx) {
+  if (!canManageCost(ctx)) throw new NotFound()
+}
+
+type PurchaseFile = { at: Record<PurchaseImportColumn, number>; rows: string[][] }
+
+function readPurchaseCsv(bytes: Uint8Array): PurchaseFile {
+  const m = ko.purchaseImport
+  if (bytes.byteLength > PURCHASE_IMPORT_MAX_BYTES) throw new Invalid(m.tooBig)
+  let text: string
+  try {
+    // BOM 은 TextDecoder 가 걷는다
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    throw new Invalid(m.notUtf8)
+  }
+  let table: string[][]
+  try {
+    table = parseCsv(text)
+  } catch (e) {
+    if (e instanceof CsvError) throw new Invalid(e.message)
+    throw e
+  }
+  if (table.length < 2) throw new Invalid(m.needRows)
+  if (table.length - 1 > PURCHASE_IMPORT_MAX_ROWS) throw new Invalid(m.tooManyRows)
+  const head = readPurchaseHeader(table[0]!)
+  if ('missing' in head) throw new Invalid(m.missingCols(head.missing.join(', ')))
+  return { at: head.at, rows: table.slice(1) }
+}
+
+/** 일회성 구매 계약이 대상으로 가리키는 자산 — 계약 연동(계약이 이긴다, 03-decisions 7-3). 자산 상세 `oneTimeFor` 와 같은 조건 */
+async function contractLinkedAssets(tx: Prisma.TransactionClient, assetIds: readonly string[]): Promise<Set<string>> {
+  if (assetIds.length === 0) return new Set()
+  const rows = await tx.contractTarget.findMany({
+    where: { assetId: { in: [...assetIds] }, contract: { cycle: 'ONETIME' } },
+    select: { assetId: true },
+  })
+  return new Set(rows.flatMap((r) => (r.assetId ? [r.assetId] : [])))
+}
+
+/** 지금 원장으로 줄마다 판정한다. 자산은 lifecycle 창구로 읽고, 자산마다 쓰기 판정(`canWritePurchase`)을 관리 책임자로 한다 */
+async function judgePurchaseFile(ctx: Ctx, file: PurchaseFile): Promise<JudgedPurchaseRow[]> {
+  const col = file.at['자산번호']
+  const nos = file.rows.map((r) => (r[col] ?? '').trim()).filter(Boolean)
+  const found = await listPurchaseImportAssets(ctx, nos)
+  const assets = found.map((a) => ({ ...a, writable: canWritePurchase(ctx, a.managerId) }))
+  const contractLinked = await contractLinkedAssets(prisma, assets.filter((a) => a.writable).map((a) => a.id))
+  return judgePurchaseRows(file.at, file.rows, { assets, contractLinked, today: kstToday() })
+}
+
+/** 판정의 지문 — 미리보기와 적용의 지문이 다르면 그 사이 원장이 바뀐 것이다(14-1 과 같다) */
+function purchaseFingerprint(rows: readonly JudgedPurchaseRow[]): string {
+  return createHash('sha256').update(JSON.stringify(rows)).digest('hex')
+}
+
+function purchasePreviewOf(rows: readonly JudgedPurchaseRow[]): PurchaseImportPreviewDto {
+  return {
+    counts: countPurchaseJudged(rows),
+    errors: rows.flatMap((r) => (r.kind === 'ERROR' ? [{ rowNo: r.rowNo, reasons: r.reasons }] : [])),
+    fingerprint: purchaseFingerprint(rows),
+  }
+}
+
+/** 미리보기 — 저장하지 않는다. 파일 원문도 남기지 않는다 */
+export async function getPurchaseImportPreview(ctx: Ctx, bytes: Uint8Array): Promise<PurchaseImportPreviewDto> {
+  requireImportPurchase(ctx)
+  return purchasePreviewOf(await judgePurchaseFile(ctx, readPurchaseCsv(bytes)))
+}
+
+/**
+ * 적용 — 트랜잭션 하나(03-flows 14-2 "기록"). 같은 파일을 다시 판정해 지문이 미리보기와 다르면 아무것도 바꾸지 않고 새 미리보기를
+ * 돌려준다. 오류 · 계약 연동 · 그대로 줄은 건너뛴다. 바뀐 자산마다 core 창구(`changePurchaseIn`)로 써서 `asset_event` `FIELD_CHANGE`
+ * (source `csv`, `after.via = "import"`)가 같은 경계에 남는다. 판정 뒤 다른 사람이 자산을 고쳤으면 version 이 어긋나(`Conflict`) 전부 되돌린다.
+ */
+export async function applyPurchaseImport(ctx: Ctx, input: { bytes: Uint8Array; fingerprint: string }): Promise<PurchaseImportApplyDto> {
+  requireImportPurchase(ctx)
+  const file = readPurchaseCsv(input.bytes)
+  const rows = await judgePurchaseFile(ctx, file)
+  if (purchaseFingerprint(rows) !== input.fingerprint) return { applied: false, preview: purchasePreviewOf(rows) }
+  await prisma.$transaction(async (tx) => {
+    // 계약 연동은 쓰는 트랜잭션 안에서 한 번 더 본다 — 판정 뒤 계약이 걸렸으면 아무것도 쓰지 않는다(다시 미리보기)
+    const linked = await contractLinkedAssets(tx, rows.flatMap((r) => (r.kind === 'UPDATE' ? [r.assetId] : [])))
+    if (linked.size > 0) throw new Conflict(ko.purchaseImport.stale)
+    const repos = reposIn(tx)
+    for (const r of rows) {
+      if (r.kind !== 'UPDATE') continue
+      await changePurchaseIn(repos, {
+        assetId: r.assetId, version: r.version, actorId: ctx.userId,
+        purchasePrice: r.set.purchasePrice, purchasedAt: r.set.purchasedAt, via: 'import',
+      })
+    }
+  }, { timeout: 120_000, maxWait: 10_000 })
+  return { applied: true, counts: countPurchaseJudged(rows) }
+}
+
+/**
+ * 예시 CSV(07-permissions "내려받기 지점") — 구매가와 취득일이 둘 다 빈 자산의 자산번호 · 이름을 미리 채운다(03-flows 14-2). 계약 연동 자산과
+ * 이 사람이 구매 정보를 쓸 수 없는 자산은 뺀다 — 넣어도 적용되지 않는 줄이다.
+ */
+export async function getPurchaseImportTemplate(ctx: Ctx): Promise<{ filename: string; body: string }> {
+  if (!canManageCost(ctx)) throw new NotFound()
+  const rows = await purchaseBlankRows(ctx)
+  return {
+    filename: purchaseTemplateFilename(kstToday()),
+    body: toCsv([...PURCHASE_TEMPLATE_COLUMNS], rows.map((a) => [a.assetNo, a.name, '', ''])),
+  }
+}
+
+/** 예시 파일에 들어갈 자산 수 — 화면의 "구매 정보가 빈 자산 n대" */
+export async function countPurchaseBlank(ctx: Ctx): Promise<number> {
+  requireImportPurchase(ctx)
+  return (await purchaseBlankRows(ctx)).length
+}
+
+async function purchaseBlankRows(ctx: Ctx) {
+  const blank = (await listPurchaseBlankAssets(ctx)).filter((a) => canWritePurchase(ctx, a.managerId))
+  const linked = await contractLinkedAssets(prisma, blank.map((a) => a.id))
+  return blank.filter((a) => !linked.has(a.id))
 }
 
 // ══ 재무 상세 — 갱신 예정 · 미사용 좌석 · 팀별 1인당 (screens "재무 상세", 03-flows 13 "재무 개요와 상세", 03-decisions 13-185 · 13-182, 리뷰 R-100) ══
