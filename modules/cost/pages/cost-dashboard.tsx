@@ -57,7 +57,7 @@ export default async function CostDashboardPage(props: {
     return (
       <section className="costs">
         <Tabs items={tabs} current="/costs" locale={locale} />
-        <PageHead title={ko.costTitle} desc={ko.bothNote} />
+        <PageHead title={ko.costTitle} />
         <LinkTabs tabs={views} current={view} href={`/${locale}/costs`} label={ko.costViewsLabel} />
         <div className="costs__compare">
           {canSeeField(ctx, fields.dashSoftware) && <DashSoftware ctx={ctx} locale={locale} card={typeof q.card === 'string' ? q.card : undefined} sort={typeof q.sort === 'string' ? q.sort : undefined} team={typeof q.team === 'string' ? q.team : undefined} />}
@@ -178,7 +178,7 @@ export default async function CostDashboardPage(props: {
   return (
     <section className="costs">
       <Tabs items={tabs} current="/costs" locale={locale} />
-      <PageHead title={ko.costTitle} desc={ko.bothNote} />
+      <PageHead title={ko.costTitle} />
       <LinkTabs tabs={views} current={view} href={`/${locale}/costs`} label={ko.costViewsLabel} />
 
       {/* 위 세 카드(인포그래픽형, 리뷰 R-156 · 시안 CostsInfo — 예전 요약 띠 13-63) — 고른 기간의 실제 지출 · 관리용 월간 비용 · 일회성 몫 합.
