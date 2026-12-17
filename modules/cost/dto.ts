@@ -726,3 +726,15 @@ export type SoftwareRaiseDto = {
    */
   summaryInput: boolean
 }
+
+/** 구매 정보 가져오기 미리보기(03-flows 14-2, 리뷰 R-192) — 건수 줄 · 오류 줄 · 판정 지문. 저장하지 않는다 */
+export type PurchaseImportPreviewDto = {
+  counts: { updated: number; unchanged: number; contract: number; error: number }
+  errors: { rowNo: number; reasons: string[] }[]
+  fingerprint: string
+}
+
+/** 적용 결과 — 판정이 미리보기와 달라졌으면 적용하지 않고 새 미리보기를 돌려준다 */
+export type PurchaseImportApplyDto =
+  | { applied: true; counts: PurchaseImportPreviewDto['counts'] }
+  | { applied: false; preview: PurchaseImportPreviewDto }

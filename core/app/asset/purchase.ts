@@ -14,6 +14,8 @@ export type PurchaseInput = {
   actorId: string
   /** 화면이 본 자산의 version — 그 사이 바뀌었으면 거부한다. */
   version: number
+  /** 구매 정보 가져오기(03-flows 14-2)는 `csv` 로 적고 `after.via = "import"` 를 단다. 없으면 화면 쓰기(`ui`). */
+  via?: 'import'
 }
 
 export async function changePurchase(uow: UnitOfWork, input: PurchaseInput): Promise<{ before: Asset; after: Asset }> {
@@ -38,9 +40,9 @@ export async function changePurchaseIn(
     assetId: after.id,
     type: 'FIELD_CHANGE',
     before,
-    after: { ...after, version: input.version + 1 },
+    after: input.via === 'import' ? { ...after, version: input.version + 1, via: 'import' } : { ...after, version: input.version + 1 },
     actorId: input.actorId,
-    source: 'ui',
+    source: input.via === 'import' ? 'csv' : 'ui',
   })
   return { before, after }
 }
