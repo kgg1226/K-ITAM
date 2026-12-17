@@ -4,7 +4,7 @@ import { JOB_DEFAULT_MAX_ITEMS, parseJobDefaultItems } from './rules'
 import { ko } from './locales/ko'
 import {
   CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, accountPool, assignChoicesOf, filterSoftwareAccounts,
-  PLAN_ORDER_KEYS, leaveAccountsOf, leaveSharedOf, livePicks, outsideJobRoles, pickAccountChip, pickByJobRole, planBody,
+  PLAN_ORDER_KEYS, leaveAccountsOf, leaveSharedOf, livePicks, pickAccountChip, pickByJobRole, planBody,
   softwareDeleteBlocked,
 } from './rules'
 
@@ -159,12 +159,6 @@ describe('쪽을 넘는 선택 · 직무로 고르기 — 가벼운 목록(03-de
     expect(pickByJobRole(pool, ['p1', 'p3'])).toEqual(['a1', 'a3', 'a4'])
     expect(pickByJobRole(pool, ['p4'])).toEqual([]) // 해제된 계정뿐인 사람
     expect(pickByJobRole(pool, [])).toEqual([])
-  })
-
-  it('직무로 고를 수 없는 계정 수 — 어느 직무의 재직자도 아닌 사람의 계정', () => {
-    const pool = accountPool(rows)
-    expect(outsideJobRoles(pool, [{ activePersonIds: ['p1'] }, { activePersonIds: ['p2', 'p1'] }])).toBe(2) // a4(p3) · a7(p5)
-    expect(outsideJobRoles(pool, [])).toBe(5)
   })
 
   it('고른 것 가운데 지금 목록에 있는 것만 — 다른 쪽의 것은 따로 세고, 목록에서 빠진 계정은 떨어진다', () => {

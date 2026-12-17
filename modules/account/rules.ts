@@ -148,12 +148,6 @@ export function pickByJobRole(pool: readonly AccountPickDto[], activePersonIds: 
   return pool.filter((a) => members.has(a.personId)).map((a) => a.id)
 }
 
-/** 직무로 고를 수 없는 계정 수 — 어느 직무의 재직자도 아닌 사람(직무 없음 · 휴직 · 퇴사)의 계정 */
-export function outsideJobRoles(pool: readonly AccountPickDto[], jobRoles: readonly { activePersonIds: readonly string[] }[]): number {
-  const inRole = new Set(jobRoles.flatMap((r) => r.activePersonIds))
-  return pool.filter((a) => !inRole.has(a.personId)).length
-}
-
 /**
  * 고른 것 가운데 **지금도 고를 수 있는 것**과 그중 **다른 쪽의 것** 수. 다시 그려진 뒤(해제 · 다른 사람의 변경) 목록에서 빠진 계정은
  * 선택에서 떨어진다 — 없는 계정을 풀라고 보내지 않게. 순서는 고른 순서다.

@@ -9,7 +9,7 @@ import { BulkBar } from '@/core/ui/bulk-bar'
 import { showDate } from '@/core/ui/date'
 import type { AccountDto, AccountPickDto, JobRolePickDto } from '../dto'
 import { ko } from '../locales/ko'
-import { accountPool, livePicks, outsideJobRoles, pickByJobRole } from '../rules'
+import { accountPool, livePicks, pickByJobRole } from '../rules'
 import { JobRolePick } from './job-role-pick'
 import { personHref, sharedAccountsHref, softwareHref } from '@/core/ui/links'
 
@@ -132,7 +132,6 @@ export function AccountRows({
   // 직무로 고를 수 있는 계정 — 해제되지 않은 개인 계정이고, 사용자가 어느 직무의 재직자다. 가벼운 목록을 받았으면
   // 쪽과 관계없이 그 목록 전체에서, 아니면 지금 표의 줄에서 고른다(13-82)
   const open = pool ?? accountPool(rows)
-  const outsideCount = outsideJobRoles(open, jobRoles ?? [])
 
   // 고른 것 가운데 지금도 목록에 있는 것만 센다 — 해제됐거나 다른 사람이 바꿔 빠진 계정은 떨어진다. 다른 쪽의 것은 막대에 적는다
   const { ids: picks, elsewhere } = livePicks(checked, pool ?? rows, rows.map((r) => r.id))
@@ -436,11 +435,8 @@ export function AccountRows({
   return (
     <>
       {canWrite && jobRoles && open.length > 0 && (
-        <JobRolePick
-          jobRoles={jobRoles}
-          onPick={pickJobRole}
-          outside={outsideCount > 0 ? ko.jobRoleAccountsOutside(outsideCount) : ''}
-        />
+        // 직무로 고를 수 없는 계정 수는 이 조각 아래가 아니라 위 직무별 막대 머리 한 곳에만 적는다(13-247, 리뷰 R-184)
+        <JobRolePick jobRoles={jobRoles} onPick={pickJobRole} outside="" />
       )}
       {/* 일괄 처리 막대 하나(03-decisions ⑩ S-5) — 고른 수 · 플랜별 수 · "선택한 n개 해제" */}
       {canWrite && picks.length > 0 && (
@@ -498,7 +494,7 @@ export function AccountRows({
         </table>
         )}
       </div>
-      <p className="accounts__note">{readOnly ? ko.readOnlyNote : ko.seatNote}</p>
+      {readOnly && <p className="accounts__note">{ko.readOnlyNote}</p>}
     </>
   )
 }

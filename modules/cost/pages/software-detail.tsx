@@ -348,6 +348,7 @@ export default async function SoftwareDetailPage(props: {
             {!onlyDefault && <PlanSummary
               plans={software.plans}
               renewals={showContracts ? planRenewals : null}
+              earliestRenewOn={summaryCost?.renewOn ?? null}
               showPrice={showPrice}
               counts={counts}
               chip={chip}

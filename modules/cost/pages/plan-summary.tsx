@@ -38,10 +38,15 @@ function IdleLine({ idle }: { idle: IdlePlanSeatsDto }) {
 /** 플랜 줄 끝 ⋯ 단추의 id — 그 메뉴가 연 칸(플랜 수정 · 삭제)이 닫히면 초점이 이 단추로 돌아온다(`side-panel.tsx`) */
 export const planMoreId = (planId: string) => `plan-more-${planId}`
 
-export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref, moreOf, costs = null, unpricedCovered = [] }: {
+export function PlanSummary({ plans, renewals, earliestRenewOn = null, showPrice, counts, chip, chipHref, moreOf, costs = null, unpricedCovered = [] }: {
   plans: PlanDto[]
   /** 플랜별 갱신일 — `cost` 조회가 없으면 `null`(계약 칸을 그리지 않는다) */
   renewals: PlanRenewalDto[] | null
+  /**
+   * 위 요약 카드 "가장 이른 갱신" 의 날짜 — 플랜 갱신일이 이와 같으면 계약 칸은 "계약 있음" 꼬리표만 두고 날짜를 다시 적지 않는다.
+   * 다를 때만 날짜 한 줄(03-decisions 13-247, 리뷰 R-184). 요약 카드가 없으면 `null`
+   */
+  earliestRenewOn?: string | null
   showPrice: boolean
   /** 플랜 없는 계정 · 공용 계정의 수 — 0 이면 그 줄을 그리지 않는다 */
   counts: { noPlan: number; shared: number }
@@ -139,18 +144,18 @@ export function PlanSummary({ plans, renewals, showPrice, counts, chip, chipHref
                 {renewals && (
                   <td data-label={ko.contractTitle}>
                     <span className={`tag${r?.from ? ' tag--ok' : ' tag--quiet'}`}>{r?.from ? ko.planContractYes : ko.planRenewNone}</span>
-                    {r?.renewOn && (
+                    {/* 날짜는 위 "가장 이른 갱신" 과 다를 때만 한 줄 — 같으면 꼬리표만. 출처("소프트웨어 계약을 따름")는 적지 않는다(13-247, 리뷰 R-184) */}
+                    {r?.renewOn && r.renewOn !== earliestRenewOn && (
                       <small className="plan-summary__renew">
                         {ko.planHeadRenew} <span className="num">{showDate(r.renewOn)}</span>
-                        {/* 남은 날과 출처는 한 줄로 묶는다 — 남은 날이 줄을 바꿔도 구분점이 줄 머리에 오지 않게(리뷰 R-164, R-145 와 같은 방법) */}
-                        {r.renewDays !== null ? (
+                        {/* 남은 날은 날짜 뒤 한 덩어리 — 줄을 바꿔도 구분점이 줄 머리에 오지 않게(리뷰 R-164, R-145 와 같은 방법) */}
+                        {r.renewDays !== null && (
                           <span className="plan-summary__renew-tail">
-                            <span className={`dday ${dayClass(r.renewDays)}`}>
+                            {' '}<span className={`dday ${dayClass(r.renewDays)}`}>
                               {daysLeftText(ko.dayEvent.renew, r.renewDays)}
                             </span>
-                            {r.from && <> · {ko.planHeadFrom[r.from]}</>}
                           </span>
-                        ) : r.from && <> · {ko.planHeadFrom[r.from]}</>}
+                        )}
                       </small>
                     )}
                   </td>

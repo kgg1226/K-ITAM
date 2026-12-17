@@ -90,7 +90,6 @@ export function SoftwareFigures({ rows, costs, showCost, seeSeats, monthly, diff
                   ? <>{ko.cardIdle(seats.free)} · <span className="is-bad">{ko.infoSeatsOver(overCount, seats.over)}</span></>
                   : ko.cardIdle(seats.free)}
               </p>
-              <p className="info-card__note">{ko.infoSeatsBasis(limited.length)}</p>
             </>
           )}
         </section>

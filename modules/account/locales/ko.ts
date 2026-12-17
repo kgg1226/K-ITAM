@@ -104,8 +104,6 @@ export const ko = {
   pickedElsewhere: (m: number) => `다른 쪽에서 고른 ${m}개 포함`,
   /** 여러 명 해제가 막힌 계정이 한 번도 화면에 보인 적이 없을 때 — 가벼운 목록에는 이름이 없다(13-82) */
   elsewhereAccount: '다른 쪽의 계정',
-  jobRoleAccountsOutside: (n: number) =>
-    `직무로 고를 수 없는 계정 ${n}건 — 직무가 없거나 재직 중이 아닌 사람의 계정입니다.`,
 
   // 한 사람에게 소프트웨어 여러 개(04-usage-feedback 16)
   assignManySoftware: '소프트웨어 여러 개 할당',
@@ -126,7 +124,6 @@ export const ko = {
   deleteBlockTarget: '계약 대상',
   deleteBlockPastCost: '지난 달 비용 기록',
   yes: '예',
-  seatNote: '시트 집계는 "시트" 가 켜진 계정만 셉니다. 관리자 여부와는 별개입니다.',
   colAdmin: '관리자',
   colSeatUse: '시트 소비',
 

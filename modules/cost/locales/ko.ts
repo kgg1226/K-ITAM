@@ -65,8 +65,6 @@ export const ko = {
   filterRenewWithin: '90일 안 갱신',
 
   softwareTitle: '소프트웨어',
-  softwareHelp: '사용 중인 소프트웨어의 시트 현황과 갱신일을 관리합니다. 각 행의 "할당" 버튼으로 사용자를 바로 지정할 수 있습니다.',
-  softwareHelpNoCost: '플랜별 시트 현황입니다.',
   softwareEmpty: '등록된 소프트웨어가 없습니다.',
   softwareSearchHint: '이름 · 공급자',
   colAccounts: '계정',
@@ -100,7 +98,6 @@ export const ko = {
   infoMonthEmpty: '이번 달에 셀 비용이 없습니다',
   infoRest: (n: number) => `그 외 ${n}개`,
   infoMonthBar: (parts: string) => `이번 달 월간 비용 구성 — ${parts}`,
-  infoSeatsBasis: (n: number) => `상한 있는 플랜 ${n}개 기준`,
   infoSeatsNone: '상한 있는 플랜이 없습니다',
   infoSeatsBar: (used: number, total: number, over: number) => `시트 ${total}개 가운데 ${Math.min(used, total)}개 사용${over > 0 ? `, ${over}시트 초과` : ''}`,
   infoSeatsOver: (places: number, seats: number) => `초과 ${places}곳 ${seats}시트`,
@@ -164,7 +161,7 @@ export const ko = {
   // 계정 탭 — 단추 줄 · 플랜 요약 표 · 플랜 칩 · 검색 · 오른쪽 영역(03-decisions 13-54 · 13-64, 리뷰 R-37)
   btnAssign: '계정 할당',
   btnAddPlan: '플랜 추가',
-  planSummaryCaption: '플랜 요약 — 플랜 이름을 누르면 아래 목록이 그 플랜으로 좁혀집니다',
+  planSummaryCaption: '플랜 요약',
   planSummaryEmpty: '플랜이 없습니다. "플랜 추가" 로 만드십시오.',
   /** 플랜 요약 표의 시트 칸 — 분수 대신 "사용 n시트" 와 막대(13-193 ①). 상한 숫자는 적지 않는다 */
   colSeatsUsed: '시트',
@@ -184,7 +181,6 @@ export const ko = {
   sidePanelClose: '닫기',
   // 플랜 요약 표의 계약 칸 — 갱신일 · 근거(13-34 의 묶음 머리에서 옮김)
   planHeadRenew: '갱신',
-  planHeadFrom: { PLAN: '이 플랜의 계약', SOFTWARE: '소프트웨어 계약을 따름' } as Record<string, string>,
   addPlanContract: '이 플랜의 계약 추가',
   planRenewTitle: '플랜별 갱신일',
   planRenewFrom: { PLAN: '플랜 계약', SOFTWARE: '소프트웨어 계약' } as Record<string, string>,
