@@ -17,6 +17,7 @@ import { common } from '@/core/locales/ko'
 import { prisma } from '@/core/infra/db'
 import { actorNameLabeler } from '@/core/app/account/names'
 import { writeChangeLog } from '@/core/app/record/change-log'
+import { runCheckCounts, type CheckCounts } from '@/core/slots'
 
 /** 정기 점검 줄 하나 — 화면으로 보내는 값(절대 규칙 2). 메모는 싣지 않는다 — 변경 이력 · 내보내기에 남는다 */
 export type PeriodicCheckRowDto = {
@@ -29,6 +30,8 @@ export type PeriodicCheckRowDto = {
   deadline: string
   overdue: boolean
   done: { day: string; checker: string; result: CheckResult } | null
+  /** 완료 때 함께 남긴 건수 — 계정 검토(13-259)만. 그 밖의 업무 · 미완료는 null */
+  counts: CheckCounts['ACCOUNT_REVIEW'] | null
 }
 
 export type PeriodicChecksDto = { rows: PeriodicCheckRowDto[] }
@@ -51,7 +54,7 @@ async function mediaCycle(tx: Pick<Prisma.TransactionClient, 'appSetting'> = pri
   return s?.mediaReviewCycle ?? 'HALF'
 }
 
-type DoneRow = { period: string; at: Date; by: string; result: CheckResult }
+type DoneRow = { period: string; at: Date; by: string; result: CheckResult; counts?: unknown }
 
 async function doneOf(tasks: readonly CheckTask[], today: string, media: MediaReviewCycle): Promise<Map<CheckTask, DoneRow[]>> {
   const out = new Map<CheckTask, DoneRow[]>(tasks.map((t) => [t, []]))
@@ -60,7 +63,7 @@ async function doneOf(tasks: readonly CheckTask[], today: string, media: MediaRe
   const [checks, reviews] = await Promise.all([
     stored.length === 0 ? [] : prisma.periodicCheck.findMany({
       where: { task: { in: stored }, period: { in: wanted } },
-      select: { task: true, period: true, checkedAt: true, checkedBy: true, result: true },
+      select: { task: true, period: true, checkedAt: true, checkedBy: true, result: true, counts: true },
     }),
     tasks.includes('LOG_REVIEW')
       ? prisma.logReview.findMany({
@@ -69,9 +72,18 @@ async function doneOf(tasks: readonly CheckTask[], today: string, media: MediaRe
       })
       : [],
   ])
-  for (const c of checks) out.get(c.task)?.push({ period: c.period, at: c.checkedAt, by: c.checkedBy, result: c.result })
+  for (const c of checks) out.get(c.task)?.push({ period: c.period, at: c.checkedAt, by: c.checkedBy, result: c.result, counts: c.counts })
   for (const r of reviews) out.get('LOG_REVIEW')?.push({ period: r.month, at: r.reviewedAt, by: r.reviewedBy, result: r.result })
   return out
+}
+
+/** 저장된 건수(json)를 계정 검토의 모양으로 — 모양이 아니면 null(그리지 않는다) */
+function accountCounts(v: unknown): CheckCounts['ACCOUNT_REVIEW'] | null {
+  if (typeof v !== 'object' || v === null) return null
+  const o = v as Record<string, unknown>
+  const n = (k: string) => (typeof o[k] === 'number' ? o[k] : null)
+  const [accounts, adminOnly, needsCheck] = [n('accounts'), n('adminOnly'), n('needsCheck')]
+  return accounts === null || adminOnly === null || needsCheck === null ? null : { accounts, adminOnly, needsCheck }
 }
 
 /** 정기 점검 탭(screens "정기 점검") — 볼 수 있는 업무마다 오늘의 줄 하나 */
@@ -89,6 +101,7 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
     return {
       task, cycle, period: target.period, periodLabel: periodLabel(target.period), deadline: target.deadline, overdue: target.overdue,
       done: hit ? { day: kstToday(hit.at), checker: name(hit.by), result: hit.result } : null,
+      counts: hit ? accountCounts(hit.counts) : null,
     }
   })
   return { rows }
@@ -105,6 +118,7 @@ export async function countOpenPeriodicChecks(ctx: Ctx, now: Date = new Date()):
  * 완료 기록(03-flows 26 "입력" · "고침 · 지움" · "기록"). 기간은 서버가 오늘로 다시 정한 대상과 같아야 한다 — 화면을 연 뒤 다른 사람이
  * 그 기간을 마쳤으면 "이미 점검 기록이 있습니다" 로 거절한다. 같은 업무 · 기간 두 번째 저장도 같다(`(task, period)` 유일).
  * 저장과 같은 트랜잭션에 `PERIODIC_CHECK` 한 줄(after = 업무 · 대상 기간 · 결과 · 메모). 로그 점검은 여기로 오지 않는다(ip-guard 창구).
+ * 계정 검토(13-259 ②)는 같은 트랜잭션 안에서 그 시점의 계정 건수를 세어 `counts` 에 함께 남긴다(계정 모듈의 `checkCounts` — core 는 모듈을 모른다).
  */
 export async function createPeriodicCheck(
   ctx: Ctx, input: { task: string; period: string; result: CheckResult; memo: string }, now: Date = new Date(),
@@ -124,13 +138,17 @@ export async function createPeriodicCheck(
       })
       const target = checkTarget(cycle, today, new Set(done.map((d) => d.period)))
       if (target.period !== input.period || done.some((d) => d.period === target.period)) throw new Conflict(common.reviewDone)
+      const counts = await runCheckCounts(task, tx)
       const row = await tx.periodicCheck.create({
-        data: { task, period: target.period, result: input.result, memo, checkedBy: ctx.userId, checkedAt: now },
+        data: {
+          task, period: target.period, result: input.result, memo, checkedBy: ctx.userId, checkedAt: now,
+          ...(counts ? { counts } : {}),
+        },
       })
       await writeChangeLog(tx, ctx, {
         entity: 'periodic_check', entityId: row.id, type: 'PERIODIC_CHECK',
         label: `${common.checks.task[task]} · ${periodLabel(target.period)}`, action: 'CREATE',
-        after: { task, period: target.period, result: input.result, memo },
+        after: { task, period: target.period, result: input.result, memo, ...(counts ?? {}) },
       })
     })
   } catch (e) {

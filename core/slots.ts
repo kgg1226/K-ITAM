@@ -88,7 +88,22 @@ export type Slot = {
    * (`onCreate: { job_role: async () => (await import('./hooks')).onJobRoleCreate }`).
    */
   onCreate?: Partial<Record<CreateTable, () => Promise<CreateHook>>>
+  /**
+   * **정기 점검 완료 때 함께 남길 건수**(04-architecture `checkCounts`, 03-flows 26, 03-decisions 13-259). 정기 점검(core)이 저장
+   * 트랜잭션 안에서 부른다 — 건수와 완료 기록이 한 경계다. 값은 **지연 로더**(`onCreate` 와 같은 방식). 한 업무에 한 모듈만 건다.
+   */
+  checkCounts?: Partial<Record<CountedCheck, () => Promise<CheckCounter>>>
 }
+
+/** 완료 때 건수를 남기는 정기 점검 업무 — **core 가 정한 이름만**(13-259 "이 줄만"). 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
+export const COUNTED_CHECKS = ['ACCOUNT_REVIEW'] as const
+export type CountedCheck = (typeof COUNTED_CHECKS)[number]
+
+/** 업무마다 남기는 건수의 모양(02-data-model `periodic_check.counts`) */
+export type CheckCounts = { ACCOUNT_REVIEW: { accounts: number; adminOnly: number; needsCheck: number } }
+
+/** 건수 세기 — **받은 `tx` 로만 읽는다**(`tests/arch/hooks.test.ts`). 권한 판정은 정기 점검이 먼저 한다(최고 관리자) */
+export type CheckCounter = (tx: Prisma.TransactionClient) => Promise<CheckCounts[CountedCheck]>
 
 /** `onCreate` 를 걸 수 있는 표 — **core 가 정한 이름만**. 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
 export const CREATE_TABLES = ['job_role', 'asset'] as const
@@ -537,6 +552,27 @@ export async function runHooksOf(
   const known = new Set(hooks.map((h) => h.id))
   if (Object.keys(given).some((k) => !known.has(k))) throw new Invalid('함께 보낸 값을 받을 곳이 없습니다.')
   for (const h of hooks) await (await h.load())(tx, ctx, id, (given as Record<string, unknown>)[h.id])
+}
+
+/**
+ * 정기 점검 완료 때 함께 남길 건수(04-architecture `checkCounts`, 13-259). 건수를 남기는 업무가 아니면 null. 그 업무에 건 모듈이
+ * 하나가 아니면 막는다 — 건수가 비거나 두 벌이 되지 않게.
+ */
+export async function runCheckCounts(task: string, tx: Prisma.TransactionClient): Promise<CheckCounts[CountedCheck] | null> {
+  return runCheckCountsOf(slots, task, tx)
+}
+
+/** `runCheckCounts` 의 몸통 — 등록을 받아 시험이 가짜 등록으로도 돌린다 */
+export async function runCheckCountsOf(
+  all: readonly Pick<Slot, 'id' | 'checkCounts'>[], task: string, tx: Prisma.TransactionClient,
+): Promise<CheckCounts[CountedCheck] | null> {
+  if (!(COUNTED_CHECKS as readonly string[]).includes(task)) return null
+  const loaders = all.flatMap((s) => {
+    const load = s.checkCounts?.[task as CountedCheck]
+    return load ? [load] : []
+  })
+  if (loaders.length !== 1) throw new Error(`정기 점검 ${task} 의 건수를 세는 모듈이 ${loaders.length}개다 — 하나여야 한다`)
+  return (await loaders[0]!())(tx)
 }
 
 /**
