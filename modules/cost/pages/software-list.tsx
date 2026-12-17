@@ -164,7 +164,6 @@ export default async function SoftwareListPage(props: {
     <section className="software">
       <PageHead
         title={ko.softwareTitle}
-        desc={showCost ? ko.softwareHelp : ko.softwareHelpNoCost}
         primary={canWrite ? <Link className="btn btn--primary" href={withQuery(listPath, { ...q, new: '1' })}>{ko.addSoftware}</Link> : undefined}
       />
 

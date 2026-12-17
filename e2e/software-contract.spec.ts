@@ -52,12 +52,16 @@ test('계약 추가 — 대상이 채워진 채 열리고, 플랜 계약이 그 
   await expect(page.locator('.contract')).toContainText(`${swName} · 풀`)
 
   // ── 플랜별 갱신일 — 풀은 플랜 계약(6/30), 뷰어는 소프트웨어 계약(12/31) ──
+  // 날짜가 위 "가장 이른 갱신" 과 같은 줄은 꼬리표만, 다른 줄만 날짜 한 줄. 출처는 적지 않는다(13-247, R-184)
   await page.goto(`/ko/software/${swId}`)
-  await expect(renew.filter({ hasText: '풀' })).toContainText('2026/06/30')
-  await expect(renew.filter({ hasText: '풀' }).locator('.plan-summary__renew')).toContainText('이 플랜의 계약')
-  await expect(renew.filter({ hasText: '풀' }).locator('.tag', { hasText: '계약 있음' })).toHaveCount(1)
-  await expect(renew.filter({ hasText: '뷰어' })).toContainText('2026/12/31')
-  await expect(renew.filter({ hasText: '뷰어' }).locator('.plan-summary__renew')).toContainText('소프트웨어 계약을 따름')
+  const earliest = (await page.locator('.software-detail__summary > div').filter({ has: page.locator('dt', { hasText: '가장 이른 갱신' }) }).locator('dd').first().innerText()).trim()
+  for (const [plan, day] of [['풀', '2026/06/30'], ['뷰어', '2026/12/31']] as const) {
+    const row = renew.filter({ hasText: plan })
+    await expect(row.locator('.tag', { hasText: '계약 있음' })).toHaveCount(1)
+    if (day === earliest) await expect(row.locator('.plan-summary__renew')).toHaveCount(0)
+    else await expect(row.locator('.plan-summary__renew')).toContainText(day)
+  }
+  await expect(page.locator('.plan-summary')).not.toContainText('소프트웨어 계약을 따름')
 
   // ── 계약 탭 — 계약 목록 · 일회성(13-34). 월 환산은 탭 위 요약 줄에만 — 같은 숫자를 두 번 보이지 않는다(리뷰 65) ──
   await page.getByRole('navigation', { name: '소프트웨어 상세' }).getByRole('link', { name: /^계약/ }).click()

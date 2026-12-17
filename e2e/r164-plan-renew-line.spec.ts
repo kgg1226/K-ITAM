@@ -62,12 +62,14 @@ test('플랜 요약 계약 칸 — 줄이 구분점으로 시작 · 끝나지 �
       await page.goto(`/ko/software/${swId}`)
       if (theme === 'dark') await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
       await expect(rows).toHaveCount(2)
-      // 문구는 그대로 — 남은 날 꼬리표와 출처
-      await expect(rows.filter({ hasText: '풀' }).locator('.plan-summary__renew')).toContainText('이 플랜의 계약')
-      await expect(rows.filter({ hasText: '풀' }).locator('.plan-summary__renew .dday')).toHaveText('갱신 18일 전')
-      await expect(rows.filter({ hasText: '뷰어' }).locator('.plan-summary__renew')).toContainText('소프트웨어 계약을 따름')
+      // 풀의 갱신일(18일 뒤)은 위 "가장 이른 갱신" 과 같아 꼬리표만, 뷰어(200일 뒤)는 날짜 · 남은 날 한 줄. 출처는 적지 않는다(13-247, R-184)
+      await expect(rows.filter({ hasText: '풀' }).locator('.plan-summary__renew')).toHaveCount(0)
+      await expect(rows.filter({ hasText: '풀' }).locator('.tag', { hasText: '계약 있음' })).toHaveCount(1)
+      await expect(rows.filter({ hasText: '뷰어' }).locator('.plan-summary__renew .dday')).toHaveText('갱신 200일 전')
+      await expect(page.locator('.plan-summary')).not.toContainText('소프트웨어 계약을 따름')
+      await expect(page.locator('.plan-summary')).not.toContainText('이 플랜의 계약 ·')
       const all = await linesOf(page, '.plan-summary__renew')
-      expect(all).toHaveLength(2)
+      expect(all).toHaveLength(1)
       for (const lines of all) {
         for (const line of lines) {
           expect(line.startsWith('·'), `${theme} ${width}px 줄 머리 "·" — ${JSON.stringify(lines)}`).toBe(false)
