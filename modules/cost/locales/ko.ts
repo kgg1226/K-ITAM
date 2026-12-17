@@ -345,7 +345,7 @@ export const ko = {
     forecastBasis: '인상 근거',
     forecastSource: { CHAIN: '갱신 이력 반영', COMPANY: '회사 평균 인상률 적용', CPI: '소비자물가 적용' } as Record<string, string>,
     forecastNone: '예상할 비용이 없습니다.',
-    forecastNoBasis: '인상 근거(갱신 이력 · 회사 평균 · 소비자물가)가 없어 올해 금액을 그대로 씁니다.',
+    forecastNoBasis: '인상률 미입력',
     softwareCount: (n: number) => `소프트웨어 ${n}개`,
     renewTitle: '앞으로 12개월 갱신 일정',
     renewCount: (n: number) => `${n}건`,
@@ -378,7 +378,6 @@ export const ko = {
     monthMonthly: '월 결제',
     /** 플랜 단가 줄의 계약 기간 칸(13-124) */
     monthPlanBasis: '단가 기준',
-    monthSum: (w: string) => `이번 달에 걸친 계약의 (금액 ÷ 계약 개월 수) 합 = ${w}`,
     monthMore: (n: number) => `외 ${n}건 — 비용 화면에서`,
     perMonth: '/월',
     held: '보유 자산 구매가',
@@ -464,13 +463,10 @@ export const ko = {
   raiseCancel: '취소',
   fin: {
     title: '재무 개요',
-    clickHint: '항목을 누르면 상세 페이지로 이동합니다',
     trendTitle: '전체 월간 비용 추이',
     monthPct: '전월 대비',
     base: '기준',
     none: '—',
-    pctLegend: '월 아래 숫자는 전월 대비 증감률입니다.',
-    trendNote: '전체 월간 비용은 소프트웨어 월간 비용과 하드웨어 감가상각(정액법)을 합한 금액입니다.',
     // 이번 달 구성 막대(screens "대시보드" 재무 개요, 리뷰 R-99)
     parts: (month: string) => `${month} 구성`,
     partSoftware: '소프트웨어',
@@ -494,6 +490,7 @@ export const ko = {
     idleMonthlyWon: (w: string) => `매월 ${w}`,
     idleAnnualOn: (day: string) => `${day} 갱신`,
     idleAnnualWon: (w: string) => `연 ${w}`,
+    idleRest: (n: number) => `그 외 ${n}개`,
     idleNone: '이번 달 빈 시트가 있는 단가 플랜이 없습니다.',
     noFx: '환율 없음',
     // 하드웨어 자산 감가액 · 잔존가 줄(리뷰 R-99)
@@ -502,7 +499,7 @@ export const ko = {
     accumulated: '감가액(누계)',
     residual: '잔존가',
     hwReplacement: (thisYear: string, nextYear: string) => `교체 예상가 올해 ${thisYear} · 내년 ${nextYear} (예상)`,
-    hwNone: '취득가 · 취득일 · 내용연수가 모두 있는 하드웨어 자산이 없습니다.',
+    hwNone: (excluded: number) => `계산 대상 0대 · 제외 ${excluded}대`,
     excluded: (n: number) => `계산 제외 ${n}대`,
     restClass: '기타',
     goDetail: (name: string) => `${name} 상세`,

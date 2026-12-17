@@ -162,7 +162,6 @@ export const ko = {
   certificateNo: '없음',
 
   dashTitle: '대시보드',
-  dashHelp: '오늘 처리할 업무를 우선 표시합니다. 각 숫자를 선택하면 해당 목록으로 이동합니다.',
   dashWipe: '초기화 필요',
   dashWipeOverdue: (n: number) => `반납 뒤 2일 넘음 ${n}`,
   // 카드 줄(03-decisions 13-102) — 카드 이름에 무엇을 센 것인지 적는다(13-68)

@@ -3,7 +3,7 @@ import type { PanelProps } from '@/core/slots'
 import { changeText, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
 import { financeForecastHref, financeHardwareHref, financeIdleSeatsHref, financeRenewalsHref } from '@/core/ui/links'
-import { partPercents } from '../rules'
+import { idleTop, partPercents } from '../rules'
 import { getFinanceOverview } from '../service'
 import type { FinanceOverviewDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -32,10 +32,9 @@ export default async function DashFinance({ ctx, locale }: PanelProps) {
   if (!o.trend && !o.renewals && !o.idle && !o.hardware && !o.forecast) return null
   return (
     <section className="fin" aria-labelledby="fin-title">
-      {/* 그린 줄 넷 모두 상세가 있다(R-99 · R-100 · R-101) — 머리 오른쪽 안내(screens 재무 개요) */}
+      {/* 그린 줄 넷 모두 상세가 있다(R-99 · R-100 · R-101) — 줄 이름이 링크 모양이라 따로 안내하지 않는다(13-247, R-182) */}
       <div className="fin__top">
         <h2 id="fin-title" className="fin__title">{f.title}</h2>
-        <p className="fin__hint">{f.clickHint}</p>
       </div>
       {o.trend && <Trend t={o.trend} />}
       <table className="fin__lines" aria-labelledby="fin-title">
@@ -83,7 +82,6 @@ function Trend({ t }: { t: NonNullable<FinanceOverviewDto['trend']> }) {
         below={(i) => (i === 0 ? <span className="fin__pct">{f.base}</span> : <Pct p={t.points[i]!.pct} />)}
       />
       <Parts period={last.period} parts={t.parts} />
-      <p className="fin__note">{f.trendNote} {f.pctLegend}</p>
     </div>
   )
 }
@@ -189,8 +187,11 @@ function RenewLine({ r, href }: { r: NonNullable<FinanceOverviewDto['renewals']>
 }
 
 function IdleLine({ x, href }: { x: NonNullable<FinanceOverviewDto['idle']>; href: string }) {
-  const monthly = x.rows.filter((r) => r.cycle === 'MONTHLY')
-  const annual = x.rows.filter((r) => r.cycle === 'ANNUAL')
+  // 플랜은 금액 큰 순 셋만 적고 나머지는 "그 외 n개"(13-247, R-182). 결제 주기 나눔(13-182)은 그 셋 안에서 그대로
+  const top = idleTop(x.rows)
+  const monthly = top.filter((r) => r.cycle === 'MONTHLY')
+  const annual = top.filter((r) => r.cycle === 'ANNUAL')
+  const rest = x.rows.length - top.length
   const krw = (v: string | null | undefined) => (v === undefined ? '' : v === null ? f.noFx : won(v))
   return (
     <tr>
@@ -220,6 +221,7 @@ function IdleLine({ x, href }: { x: NonNullable<FinanceOverviewDto['idle']>; hre
                 ].filter(Boolean).join(' · ')).join(' · ')}
               </p>
             )}
+            {rest > 0 && <p className="fin__foot">{f.idleRest(rest)}</p>}
           </>
         )}
       </td>
@@ -245,7 +247,8 @@ function HardwareLine({ h, href }: { h: NonNullable<FinanceOverviewDto['hardware
         )}
       </td>
       <td data-label={f.cols.parts}>
-        {h.count === 0 ? <span className="fin__empty">{f.hwNone}</span> : (
+        {/* 계산 대상이 없으면 짧은 한 줄만 — 교체 예상 ₩0 · 제외 대수 줄을 따로 적지 않는다(13-247, R-182) */}
+        {h.count === 0 ? <span className="fin__empty">{f.hwNone(h.excluded)}</span> : (
           h.bars && total > 0n && (
             <>
               <div className="fin__bar" aria-hidden="true">
@@ -264,8 +267,8 @@ function HardwareLine({ h, href }: { h: NonNullable<FinanceOverviewDto['hardware
             </>
           )
         )}
-        {h.replacement && <span className="fin__foot">{f.hwReplacement(won(h.replacement.thisYearKrw), won(h.replacement.nextYearKrw))}</span>}
-        {h.excluded > 0 && <span className="fin__foot">{f.excluded(h.excluded)}</span>}
+        {h.count > 0 && h.replacement && <span className="fin__foot">{f.hwReplacement(won(h.replacement.thisYearKrw), won(h.replacement.nextYearKrw))}</span>}
+        {h.count > 0 && h.excluded > 0 && <span className="fin__foot">{f.excluded(h.excluded)}</span>}
       </td>
     </tr>
   )

@@ -43,7 +43,8 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
   await page.setViewportSize({ width: 1280, height: 1000 })
   await page.goto('/ko')
   const fin = page.getByRole('region', { name: '재무 개요' })
-  await expect(fin.getByText('항목을 누르면 상세 페이지로 이동합니다')).toBeVisible()
+  // 머리 안내 "항목을 누르면 …" 은 없다 — 줄 이름이 링크 모양(13-247, R-182)
+  await expect(fin.getByText('항목을 누르면 상세 페이지로 이동합니다')).toHaveCount(0)
   await fin.getByRole('link', { name: '소프트웨어 라이선스 갱신 예정 금액' }).click()
   await expect(page).toHaveURL(/\/ko\/finance\/renewals$/)
   await expect(page.getByRole('heading', { level: 1, name: '소프트웨어 라이선스 갱신 예정 금액' })).toBeVisible()
@@ -106,10 +107,10 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
   // 빈 3석 × 좌석 단가 ₩12,000 = ₩36,000 — 아래 표와 같은 셈
   await expect(nowItem).toContainText('3시트 ₩36,000')
   await expect(nowItem.getByText('정리 권고')).toHaveCount(0)
-  // 월간 비용 쌓인 막대(13-211) — 12달, 칸마다 "월 결제" · "연 결제 월분" 과 금액을 글로
+  // 월간 비용 쌓인 막대(13-211) — 12달. 칸마다 이름 · 금액은 없고 범례는 머리 한 번(13-247 ③, R-182)
   const idleCols = page.locator('.fin-stack__col')
   await expect(idleCols).toHaveCount(12)
-  await expect(idleCols.last().locator('.fin-stack__parts dt')).toHaveText(['월 결제', '연 결제 월분'])
+  await expect(page.locator('.fin-stack__legend li')).toHaveText(['월 결제', '연 결제 월분'])
   await page.getByRole('combobox', { name: '기간' }).selectOption('3')
   await expect(page).toHaveURL(/months=3/)
   await page.reload()

@@ -833,6 +833,9 @@ main { padding: 28px 32px 48px; min-width: 0; }
   height: 100%; padding: 16px 20px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);
   display: flex; align-items: center; gap: 16px;
 }
+/* 카드 전체가 그 목록으로 가는 링크(13-247, R-182) — 글자색은 그대로, 누를 수 있음은 손가락 · 배경으로 */
+a.today-card { color: inherit; text-decoration: none; }
+a.today-card:hover { background: var(--hover); }
 .today-card__num {
   flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--neutF); color: var(--tx);
   display: flex; align-items: center; justify-content: center;
@@ -841,8 +844,6 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .today-card__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .today-card__label { margin: 0; font-size: 14px; font-weight: 600; color: var(--tx); }
 .today-card__sub { margin: 0; font-size: 12px; color: var(--tx3); }
-.today-card__sub a { color: inherit; }
-.today-card__more { white-space: nowrap; }
 .today-card--danger .today-card__num { background: var(--redF); color: var(--red); }
 .today-card--warn .today-card__num { background: var(--amberF); color: var(--amber); }
 .today-card--zero .today-card__num { color: var(--tx3); }
@@ -872,6 +873,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .info-card__note, .info-card__foot { margin: 0; font-size: 12px; color: var(--tx3); }
 .info-card__foot { padding-top: 12px; border-top: 1px solid var(--bd); overflow-wrap: anywhere; }
 .info-card__empty { margin: 0; font-size: 14px; color: var(--tx3); }
+.info-card__empty--short-note { font-size: 13px; }
 /* 그래프 자리를 지키는 안내 줄 — 값이 모두 ₩0 일 때(디자인 결정 2026/12/10). 막대 영역과 같은 높이에 세로 가운데 */
 .info-card__empty--chart { display: flex; align-items: center; min-height: 172px; font-size: 13px; color: var(--tx2); }
 .info-card__empty--short { min-height: 96px; }
@@ -986,14 +988,15 @@ main { padding: 28px 32px 48px; min-width: 0; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .soon-card__table a { color: var(--tx); }
-/* 대상 칸(리뷰 R-63 라) — 이름만 말줄임하고 갱신 링크는 그 밖에 둔다. 둘이 한 줄에 들지 않으면 링크가 다음 줄로. 이름의 전체 글은 title */
+/* 대상 칸(리뷰 R-63 라) — 이름만 말줄임한다. 갱신 링크는 종류 꼬리표가 맡는다(13-247). 이름의 전체 글은 title */
 .soon-card__what { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; min-width: 0; }
 .soon-card__name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .soon-card__kind { margin: 0; white-space: nowrap; }
+/* 계약 줄 꼬리표가 곧 갱신 링크(13-247, R-182) — 꼬리표 모양 그대로, 올리면 밑줄 */
+a.soon-card__kind--link { text-decoration: none; }
+a.soon-card__kind--link:hover { text-decoration: underline; }
 /* 갱신 링크(03-decisions 13-166, 리뷰 R-72) — 곧 만료 · 갱신 카드 · 계약 목록 줄 끝의 작은 링크. 줄이 좁으면 통째로 다음 줄로 */
 .renew-link { flex: none; margin-left: 8px; font-size: 13px; font-weight: 600; white-space: nowrap; }
-/* 곧 만료 칸은 column-gap 이 사이를 둔다 — 다음 줄로 내려갈 때 들여 쓰이지 않게 */
-.soon-card__what > .renew-link { margin-left: 0; }
 /* 남은 날 "n일 남음 / n일 지남"(13-193 ③) — 지남은 위험색, 7일 안은 경고색. 자르지 않는다 */
 .soon-card__table td.soon-card__days { text-align: right; font-weight: 600; white-space: normal; overflow: visible; }
 .soon-card__days.is-past { color: var(--red); }
@@ -1056,7 +1059,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .month-share__table tbody th { font-weight: 500; color: var(--tx); }
 .month-share__table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .month-share__table .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.month-share__more, .month-share__sum { margin: 10px 0 0; font-size: 13px; color: var(--tx3); }
+.month-share__more { margin: 10px 0 0; font-size: 13px; color: var(--tx3); }
 .cost-donut { width: 200px; height: 200px; border-radius: 50%; display: grid; place-items: center; }
 .cost-donut__hole {
   width: 128px; height: 128px; border-radius: 50%; background: var(--bg);
@@ -1125,7 +1128,6 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .fin { border: 1px solid var(--bd); border-radius: 10px; padding: 20px; background: var(--bg); container-type: inline-size; container-name: fin; }
 .fin__title { margin: 0 0 14px; font-size: 16px; font-weight: 650; color: var(--tx); }
 .fin__top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
-.fin__hint { margin: 0 0 14px; font-size: 13px; color: var(--tx3); }
 .fin__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; font-size: 14px; color: var(--tx2); }
 .fin__head b { font-variant-numeric: tabular-nums; color: var(--tx); }
 .fin__sub { margin: 0; font-size: 14px; font-weight: 650; color: var(--tx); }
@@ -1281,10 +1283,6 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .fin-stack__seg { flex-basis: 0; min-block-size: 2px; }
 /* 기록 시작 전 달(13-233 ①) — 막대 · 금액 없이 칸 아래 "기록 없음" 12px 보조 글자색 */
 .fin-stack__none { margin: 4px 0 0; font-size: 12px; color: var(--tx3); }
-.fin-stack__parts { margin: 4px 0 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--tx2); text-align: start; }
-.fin-stack__parts div { display: flex; flex-direction: column; }
-.fin-stack__parts dt { display: flex; align-items: flex-start; gap: 4px; word-break: keep-all; overflow-wrap: anywhere; min-width: 0; }
-.fin-stack__parts dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--tx); }
 /* 팀 막대의 두 칸(13-211) — 칸 이름 · 금액은 막대 아래 글 */
 .fin-page__pay { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 2px 0 0; font-size: 12px; color: var(--tx2); }
 .fin-page__part { flex-basis: 0; }
@@ -2544,7 +2542,6 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 /* 대시보드 IP 제한 안내(시안 Ex01, 03-decisions ⑩ S-14) — 강조색 띠, 아래에 다시 켜는 곳 한 줄 */
 .ip-notice { margin: 0 0 16px; }
 .ip-notice .band { margin: 0; background: var(--a50); border-color: var(--a200); }
-.ip-notice__again { margin: 8px 0 0; font-size: 13px; color: var(--tx2); }
 
 /* ── 접근 통제 — IP 제한 (단계 6) ─────────────────────────── */
 /* 접속 보안 탭(.ip-guard.settings)은 관리자 설정의 다른 탭과 같은 900px 을 쓴다 — 탭을 오가도 머리가 움직이지 않는다(리뷰 R-66 사) */

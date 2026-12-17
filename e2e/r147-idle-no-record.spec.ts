@@ -34,8 +34,8 @@ async function checkColumns(page: Page, months: number) {
     await expect(c.locator('.fin-stack__bar')).toHaveCount(0)
     await expect(c).not.toContainText('₩')
   }
-  // 기록이 있는 칸은 0 이어도 금액(₩0)을 적는다
-  for (const c of await page.locator('.fin-stack__col:not(.fin-stack__col--none)').all()) await expect(c.locator('.fin-stack__parts dd')).toHaveCount(2)
+  // 기록이 있는 칸은 0 이어도 막대 위 합계(₩0)를 적는다. 칸마다 이름 · 금액은 없다(13-247 ③, R-182)
+  for (const c of await page.locator('.fin-stack__col:not(.fin-stack__col--none)').all()) await expect(c.locator('.fin-stack__total')).toHaveText(/^₩[\d,]+$/)
   return n
 }
 
@@ -57,7 +57,7 @@ test('미사용 시트 막대 — 기록 전 달은 기록 없음, 칸마다 색
   await page.goto('/ko/finance/idle-seats')
   const before = await checkColumns(page, 12)
   // 칸마다 색 견본 없음 — 범례는 머리 한 곳
-  await expect(page.locator('.fin-stack__parts .fin__swatch')).toHaveCount(0)
+  await expect(page.locator('.fin-stack__col .fin__swatch')).toHaveCount(0)
   await expect(page.locator('.fin-stack__legend li')).toHaveText(['월 결제', '연 결제 월분'])
   if (process.env.SHOT_DIR) await trend().screenshot({ path: `${process.env.SHOT_DIR}/r147-idle-recorded-${before}.png` })
   await page.getByRole('combobox', { name: '기간' }).selectOption('3')
@@ -72,8 +72,8 @@ test('미사용 시트 막대 — 기록 전 달은 기록 없음, 칸마다 색
   // 재무 개요 추이 · 팀별 1인당 팀 막대 — 칸마다 색 견본 없음, 범례는 머리
   await page.goto('/ko')
   const fin = page.getByRole('region', { name: '재무 개요' })
-  await expect(fin.locator('.fin-stack__parts .fin__swatch')).toHaveCount(0)
-  await expect(fin.locator('.fin-stack__parts dt').first()).toHaveText('월 결제')
+  await expect(fin.locator('.fin-stack__col .fin__swatch')).toHaveCount(0)
+  await expect(fin.locator('.fin-stack__legend li').first()).toHaveText('월 결제')
   await expect(fin.locator('.fin-stack__col--none')).toHaveCount(0)
   if (process.env.SHOT_DIR) await fin.locator('.fin__trend').screenshot({ path: `${process.env.SHOT_DIR}/r147-dash-trend.png` })
   await page.goto(`/ko/finance/team-cost?team=${team.id}`)
