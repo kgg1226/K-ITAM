@@ -136,6 +136,17 @@ export const ko = {
   personBack: '임직원 목록',
   // 머리의 주 버튼 + 더 보기(03-decisions ⑩ S-2, 정본 Ex06, U-12f)
   personEdit: '정보 수정',
+  // ── 근무지(03-flows 30 · 13-257 · 리뷰 R-195) ──
+  colWorkLocation: '근무지',
+  noWorkLocation: '근무지 없음',
+  workLocationErrors: {
+    name: '이름을 입력해야 합니다.',
+    nameLong: '이름은 40자까지입니다.',
+    country: '국가를 골라야 합니다.',
+    city: '도시는 60자까지입니다.',
+    duplicate: '같은 이름의 근무지가 있습니다.',
+    gone: '숨긴 근무지는 고를 수 없습니다.',
+  },
   personEditTitle: '정보 수정',
   personSaved: '저장했습니다.',
   personToLeave: '휴직 처리',

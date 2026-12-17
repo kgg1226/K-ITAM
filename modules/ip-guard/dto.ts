@@ -109,3 +109,48 @@ export type LogReviewDto = {
   month: string
   review: { result: 'OK' | 'ISSUE'; reviewedAt: string; reviewer: string } | null
 }
+
+// ── 접속 위치 기록(03-flows 30, 03-decisions 13-257 · 리뷰 R-195) ─────────
+
+/** 접속 위치 한 줄의 상태 — 정상 · 미확인 · 알 수 없음 · 확인함 */
+export type AccessStatusDto = 'OK' | 'UNCONFIRMED' | 'UNKNOWN' | 'REVIEWED'
+
+/**
+ * 접속 위치 표 · 구획의 한 줄. 출발지 IP 는 싣지 않는다 — 화면은 지역만 보이고, IP 는 DB 에만 둔다(1년 뒤 지움). 사람 이름 · 자산번호는
+ * 이 기록을 볼 수 있는 사람(로그인 이력 조회)에게만 오는 값이다.
+ */
+export type AccessRowDto = {
+  id: string
+  /** KST 'YYYY-MM-DD HH:mm' */
+  at: string
+  person: { id: string; name: string }
+  asset: { id: string; assetNo: string } | null
+  /** "일본 · 도쿄" — 모르면 null(알 수 없음) */
+  region: string | null
+  /** 그 일시의 근무지 이름. 없으면 null */
+  place: string | null
+  status: AccessStatusDto
+  /** 확인한 줄 — 결과 · 확인일 · 확인자 이름 */
+  review: { result: 'APPROVED' | 'ISSUE'; at: string; by: string } | null
+}
+
+export type AccessListDto = {
+  rows: AccessRowDto[]
+  total: number
+  /** 켜져 있는가 — 꺼져 있으면 가져오기 · 확인 버튼이 없다 */
+  on: boolean
+}
+
+/** 가져오기 미리보기(03-flows 30 "가져오기") — 건수 줄 "국내 · 해외 · 미등록 · 오류". 저장하지 않는다 */
+export type AccessImportPreviewDto = {
+  counts: { domestic: number; abroad: number; unregistered: number; error: number }
+  /** 오류 · 미등록 줄 — 행 번호와 까닭만(이메일 · IP 는 싣지 않는다 — 올린 사람의 파일에 이미 있다) */
+  problems: { rowNo: number; reason: string }[]
+  /** 판정에 쓸 IP 위치 DB 가 있는가. 없으면 모든 줄이 "알 수 없음" 으로 들어간다 */
+  geo: boolean
+  fingerprint: string
+}
+
+export type AccessImportApplyDto =
+  | { applied: true; added: number; unconfirmed: number }
+  | { applied: false; preview: AccessImportPreviewDto }

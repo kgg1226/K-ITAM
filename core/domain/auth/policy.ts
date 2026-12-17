@@ -197,6 +197,20 @@ export const canReadExport = (ctx: Ctx, snapshot: { hasCost: boolean }) =>
 /** 로그인 이력 조회 — `login_log` 조회. */
 export const canSeeLoginLog = (ctx: Ctx) => canRead(ctx, 'login_log')
 
+// ── 접속 위치 기록(03-flows 30, 03-decisions 13-257 ⑤, 리뷰 R-195) ──
+
+/** 켜기 · 끄기 · 공지 교체 · 근무지 목록 · 도시 판정 — 최고 관리자만(최고 관리자 설정 "접속 위치") */
+export const canManageAccessLocation = (ctx: Ctx) => isSuperadmin(ctx)
+
+/**
+ * 접속 위치 조회 · 확인 · 가져오기 · 근무지 칸 · 구획 · 오늘 할 일 — 로그인 이력 조회 권한일 때만(13-257 ⑤). 본인에게도 따로 열지 않는다.
+ * 켜져 있는지는 이 판정이 아니라 부르는 쪽이 본다.
+ */
+export const canSeeAccessLocation = (ctx: Ctx) => canSeeLoginLog(ctx)
+
+/** 공지문 내려받기 — 최고 관리자 · 로그인 이력 조회 권한(R-195 완료 조건). 최고 관리자는 늘 로그인 이력을 본다 */
+export const canReadAccessNotice = (ctx: Ctx) => isSuperadmin(ctx) || canSeeLoginLog(ctx)
+
 // ── 정기 점검(03-flows 26 "누가", 03-decisions 13-249 ⑦) ──
 
 /**

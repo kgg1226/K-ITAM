@@ -44,6 +44,18 @@ export type PersonDto = {
   disposable: boolean
 }
 
+/** 최고 관리자 설정 "접속 위치" 의 근무지 목록 한 줄(02-data-model `work_location`) */
+export type WorkLocationDto = {
+  id: string
+  name: string
+  /** ISO 3166-1 alpha-2 */
+  country: string
+  city: string | null
+  /** 쓰는 사람이 있어 지우지 않고 숨긴 것 */
+  archived: boolean
+  people: number
+}
+
 export type OrgDto = {
   id: string
   version: number
@@ -110,6 +122,11 @@ export type PersonDetailDto = {
   disposed: boolean
   /** 지금 파기할 수 있나 — 임직원 목록과 같은 판단(`isDisposable`). ⋯ 의 "파기" 를 보일지 정한다 */
   disposable: boolean
+  /**
+   * 근무지(03-decisions 13-257 · 리뷰 R-195). 접속 위치 기록이 켜져 있고 로그인 이력 조회 권한이 있을 때만 칸이 있다 — 칸이 없으면 머리 · 정보 수정에
+   * 그리지 않는다. null 이면 "근무지 없음"
+   */
+  workLocation?: { id: string; name: string } | null
 }
 
 /**

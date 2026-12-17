@@ -1,5 +1,5 @@
 import type { Slot } from '@/core/slots'
-import { canAddIpAllow, canReadIpGuard, canSeeLoginLog } from '@/core/domain/auth/policy'
+import { canAddIpAllow, canManageAccessLocation, canReadIpGuard, canSeeAccessLocation, canSeeLoginLog } from '@/core/domain/auth/policy'
 
 // 층 2 — CLAUDE.md 의 표. 다른 모듈을 읽지 않는다. 표와 집행은 core 에 있다(02-data-model).
 export const slot: Slot = {
@@ -10,11 +10,21 @@ export const slot: Slot = {
     { label: '로그인 이력', href: '/settings/login-log', order: 96, can: canSeeLoginLog, icon: 'login' },
     // 관리자 설정의 접속 보안 탭이다(2026-11-23 — 로그인 이력의 탭에서 옮겼다, rulebook 04-ui · screens.md). URL 은 그대로 둔다.
     { label: '접속 보안', href: '/settings/ip', order: 110.3, group: '/settings/admin', can: canReadIpGuard, edit: canAddIpAllow },
+    // 접속 위치 기록(screens "접속 위치", 03-flows 30 · 리뷰 R-195) — 기록 묶음의 탭(로그인 이력 뒤) · 최고 관리자 설정의 탭(권한 변경 기록 뒤)
+    { label: '접속 위치', href: '/settings/access-location', order: 96.5, can: canSeeAccessLocation, icon: 'login' },
+    { label: '접속 위치', href: '/admin/access-location', order: 120.4, group: '/admin/users', can: canManageAccessLocation },
+  ],
+  panels: [
+    // 임직원 · 자산 상세 "접속 위치" 구획(최근 5줄, 0건이면 없음)과 오늘 할 일 "해외 접속 n건" — 로그인 이력 조회 권한일 때만(13-257 ⑤)
+    { place: 'person.detail', order: 40, can: canSeeAccessLocation, load: () => import('./pages/access-panel') },
+    { place: 'asset.detail', order: 40, can: canSeeAccessLocation, load: () => import('./pages/asset-access') },
+    { place: 'dashboard.today', order: 45, can: canSeeAccessLocation, load: () => import('./pages/today-access') },
   ],
   // 설정 검색에 오를 항목(screens.md "설정 검색", 단계 U-6). 접속 보안 조회 권한이 없으면 결과에도 없다.
   settings: [
     { label: '허용 IP', path: '관리자 설정 › 접속 보안', description: '접속을 허용할 IP 목록과 IP 제한 켜기 · 끄기', href: '/settings/ip#allow', keywords: ['ip', 'ip 제한', '접속', '허용 목록', 'allowlist'], can: canReadIpGuard },
     { label: '자동 차단', path: '관리자 설정 › 접속 보안', description: '로그인 실패로 막힌 IP 의 해제 · 영구 전환', href: '/settings/ip#blocks', keywords: ['차단', 'block', 'ip'], can: canReadIpGuard },
+    { label: '접속 위치 기록', path: '최고 관리자 설정 › 접속 위치', description: '공지 첨부 뒤 켜기 · 근무지 목록 · 도시 판정', href: '/admin/access-location', keywords: ['접속 위치', '근무지', 'vpn', '해외', '재택'], can: canManageAccessLocation },
     { label: '세션 정책', path: '관리자 설정 › 접속 보안', description: '세션 만료 8시간 · 유휴 30분(고정, 표시만)', href: '/settings/ip#session', keywords: ['session', '로그인 유지', '자동 로그아웃', '타임아웃', 'timeout'], can: canReadIpGuard },
   ],
   jobs: [
@@ -23,6 +33,12 @@ export const slot: Slot = {
       name: 'login-log-cleanup',
       cron: '0 2 * * *',
       run: async () => (await import('./service')).runLoginLogCleanup(),
+    },
+    {
+      // access_location 1년(05-operations "보관 기간 정리 작업", 13-257 ⑥) — 로그인 이력과 같은 기준 · 같은 시각
+      name: 'access-location-cleanup',
+      cron: '0 2 * * *',
+      run: async () => (await import('./service')).runAccessLocationCleanup(),
     },
   ],
 }

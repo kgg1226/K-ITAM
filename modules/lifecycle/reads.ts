@@ -788,3 +788,35 @@ export async function listRecentAssetChanges(ctx: Ctx, limit: number): Promise<R
     }
   })
 }
+
+// ── 접속 위치 기록(03-flows 30, 리뷰 R-195) — ip-guard 가 쓴다 ──
+
+/**
+ * 자산번호 → 기기 이름 순으로 자산을 찾는다(03-flows 30 "자산은 자산번호 → 기기 이름 순"). 자산번호는 대소문자를 가리지 않고, 기기 이름은 정확히
+ * 같고 **한 대만** 맞을 때만 찾은 것으로 본다(같은 이름이 둘이면 잇지 않는다). 키는 받은 값 그대로.
+ */
+export async function findAssetsForAccess(ctx: Ctx, keys: string[]): Promise<Map<string, string>> {
+  requireRead(ctx)
+  const want = [...new Set(keys.map((k) => k.trim()).filter(Boolean))]
+  const out = new Map<string, string>()
+  for (let i = 0; i < want.length; i += 1000) {
+    const part = want.slice(i, i + 1000)
+    const [byNo, byName] = await Promise.all([
+      prisma.asset.findMany({
+        where: { OR: part.map((k) => ({ assetNo: { equals: k, mode: 'insensitive' as const } })) },
+        select: { id: true, assetNo: true },
+      }),
+      prisma.asset.findMany({ where: { name: { in: part } }, select: { id: true, name: true } }),
+    ])
+    const names = new Map<string, string[]>()
+    for (const r of byName) names.set(r.name, [...(names.get(r.name) ?? []), r.id])
+    for (const k of part) {
+      const no = byNo.filter((r) => r.assetNo.toLowerCase() === k.toLowerCase())
+      const hit = no.length === 1 ? no[0]!.id : (no.find((r) => r.assetNo === k)?.id ?? null)
+      if (hit) { out.set(k, hit); continue }
+      const n = names.get(k)
+      if (n?.length === 1) out.set(k, n[0]!)
+    }
+  }
+  return out
+}

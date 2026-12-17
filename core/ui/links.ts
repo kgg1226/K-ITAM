@@ -138,6 +138,19 @@ export const attrDefsHref = (locale: string, q: { classId?: string | null; edit?
 
 // ── 변경 이력의 대상 ──────────────────────────────────
 
+// ── 접속 위치 기록(screens "접속 위치", 03-flows 30 · 리뷰 R-195) ──
+
+/** 기록 › 접속 위치 탭 — 사람 · 자산 · 필터(미확인 · 해외)로 걸러진 목록 */
+export const accessLocationHref = (
+  locale: string, q: { person?: string | null; asset?: string | null; filter?: 'unconfirmed' | 'abroad' | null } = {},
+) => at(locale, '/settings/access-location', q)
+
+/** 접속 위치 가져오기 */
+export const accessImportHref = (locale: string) => at(locale, '/settings/access-location/import')
+
+/** 최고 관리자 설정 › 접속 위치(켜기 · 근무지) */
+export const accessSettingHref = (locale: string) => at(locale, '/admin/access-location')
+
 /**
  * 변경 이력 행의 대상으로 가는 주소(step-U 연결 이동 표 "변경 이력의 대상"). 상세 화면이 있는 대상 종류만 주소를 주고,
  * 그 밖(플랜 · 계정 · 설정 …)은 `null` — 화면이 글자로 둔다. 지워진 대상인지는 부르는 쪽이 가린다.

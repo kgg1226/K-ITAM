@@ -14,7 +14,7 @@ const RESULTS: CheckResult[] = ['OK', 'ISSUE']
  * 네이티브 `<dialog>` 를 `showModal()` 로 연다 — 바탕 막기 · 초점 가두기 · Esc · 닫은 뒤 초점 돌려주기는 브라우저가 한다
  * (Modern Web Guidance `dialog`). 빈 메모 알림은 이 화면의 문구로 한다(`noValidate` — R-181).
  */
-export function CheckRecord({ label, buttonClass, title, today, me, url, body }: {
+export function CheckRecord({ label, buttonClass, title, today, me, url, body, resultWords, autoWords }: {
   /** 창을 여는 버튼의 글 */
   label: string
   buttonClass: string
@@ -26,6 +26,10 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body }:
   /** 저장할 곳과 결과 · 메모 밖에 함께 보낼 값 */
   url: string
   body?: Record<string, string>
+  /** 결과 두 값의 말 — 비우면 "이상 없음 · 이상 있음". 접속 위치 확인(03-flows 30)은 "업무 승인됨 · 이상 있음" */
+  resultWords?: Record<CheckResult, string>
+  /** 자동 입력 줄의 말 — 비우면 "점검일 · 점검자". 접속 위치 확인은 "확인일 · 확인자" */
+  autoWords?: (day: string, who: string) => string
 }) {
   const router = useRouter()
   const ref = useRef<HTMLDialogElement>(null)
@@ -63,7 +67,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body }:
       <button type="button" className={buttonClass} aria-haspopup="dialog" onClick={open}>{label}</button>
       <dialog ref={ref} className="log-review__dialog" aria-labelledby={`${id}-dlg`}>
         <h2 id={`${id}-dlg`} className="log-review__dialog-title">{title}</h2>
-        <p className="log-review__auto">{common.reviewAuto(showDate(today), me)}</p>
+        <p className="log-review__auto">{(autoWords ?? common.reviewAuto)(showDate(today), me)}</p>
         <form onSubmit={save} className="log-review__form" noValidate>
           <fieldset className="log-review__seg-box">
             <legend>{common.reviewResultLabel}</legend>
@@ -71,7 +75,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body }:
               {RESULTS.map((v) => (
                 <label key={v} className={result === v ? 'log-review__opt is-on' : 'log-review__opt'}>
                   <input type="radio" name="result" value={v} checked={result === v} onChange={() => setResult(v)} autoFocus={v === 'OK'} />
-                  <span>{common.logReviewResult[v]}</span>
+                  <span>{(resultWords ?? common.logReviewResult)[v]}</span>
                 </label>
               ))}
             </div>
