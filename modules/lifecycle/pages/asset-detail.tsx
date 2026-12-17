@@ -132,9 +132,9 @@ export default async function AssetDetailPage(props: {
         <section className="asset-kpi" aria-labelledby="kpi-grade">
           <h2 className="asset-kpi__title" id="kpi-grade">{ko.detailCia}</h2>
           <p className="asset-kpi__big">{common.securityGrade(grade)}</p>
-          {/* 3단계 막대 — 1등급(가장 높음)이 세 칸. 같은 값을 글자로도 준다 */}
+          {/* 게이지 8px(03-decisions 13-251 보충 — 칸을 없앰). 1등급(가장 높음)이 가득, 채움 = (4 − 등급) ÷ 3. 같은 값을 글자로도 준다 */}
           <div className="asset-kpi__grade" role="img" aria-label={ko.gradeBar(grade)}>
-            {[1, 2, 3].map((n) => <span key={n} className={n <= 4 - grade ? 'is-on' : undefined} />)}
+            <span style={{ width: `${((4 - grade) / 3) * 100}%` }} />
           </div>
           <p className="asset-kpi__sub">{ciaSourceText(a)}</p>
         </section>

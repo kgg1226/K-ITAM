@@ -12,7 +12,7 @@ const JOB_TONE = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)
 
 /**
  * 임직원 목록 위 세 카드 — 인포그래픽형(03-decisions 13-234 · 리뷰 R-158, 기준 그림 `mockup/pages-info-1212/PeopleInfo.png`).
- * 재직 상태(사람 점 · 20명 넘으면 비율 막대) · 재직자 직무 막대 · 조직별 재직자 칩. 값은 필터와 무관하게 전체 임직원으로 센다.
+ * 재직 상태(쌓인 게이지, 13-251) · 재직자 직무 막대 · 조직별 재직자 칩. 값은 필터와 무관하게 전체 임직원으로 센다.
  * 직무가 숨김이면 직무 카드를, 보유 자산이 숨김이면 아래 줄을 뺀다(07-permissions, 시안 README 공통 3 과 같은 처리).
  * 그림마다 같은 값을 `aria-label` 로 준다. 값이 없으면 빈 그림 대신 "아직 기록이 없습니다"(공통 2).
  */
@@ -41,20 +41,12 @@ function StatusCard({ f }: { f: PeopleFigures }) {
           <p className="people-fig__big">
             <b className="info-card__big">{f.counts.ACTIVE}</b> <span>{ko.infoActiveUnit}</span>
           </p>
-          {f.dots ? (
-            <ul className="people-fig__dots" role="img" aria-label={ko.peopleInfoStatusLabel(parts)}>
-              {f.dots.map((s, i) => (
-                <li key={i} className="people-fig__dot" style={{ background: STATUS_TONE[s] }} />
-              ))}
-            </ul>
-          ) : (
-            // 20명이 넘으면 점 대신 비율 막대 한 줄(시안 README 임직원). 조각 사이 2px 틈(dataviz)
-            <div className="people-fig__ratio" role="img" aria-label={ko.peopleInfoStatusLabel(parts)}>
-              {ORDER.filter((s) => f.counts[s] > 0).map((s) => (
-                <span key={s} style={{ flexGrow: f.counts[s], background: STATUS_TONE[s] }} />
-              ))}
-            </div>
-          )}
+          {/* 재직 · 휴직 · 퇴사 쌓인 게이지 8px(03-decisions 13-251 보충 — 사람마다 점을 없앰). 조각 사이 2px 틈(dataviz) */}
+          <div className="people-fig__ratio" role="img" aria-label={ko.peopleInfoStatusLabel(parts)}>
+            {ORDER.filter((s) => f.counts[s] > 0).map((s) => (
+              <span key={s} style={{ flexGrow: f.counts[s], background: STATUS_TONE[s] }} />
+            ))}
+          </div>
           <ul className="people-fig__legend">
             {ORDER.map((s) => (
               <li key={s}>

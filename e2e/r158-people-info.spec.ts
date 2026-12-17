@@ -81,12 +81,8 @@ async function statusMatchesTable(page: Page) {
   const counts = await Promise.all(['재직', '휴직', '퇴사'].map((s) => page.locator('.people__state', { hasText: new RegExp(`^${s}$`) }).count()))
   await expect(status.locator('.info-card__big')).toHaveText(String(counts[0]))
   await expect(status.getByRole('img')).toHaveAttribute('aria-label', `재직 상태 — 재직 ${counts[0]}, 휴직 ${counts[1]}, 퇴사 ${counts[2]}`)
-  // 20명까지는 사람 점, 넘으면 비율 막대 한 줄(시안 README 임직원)
-  if (total <= 20) await expect(status.locator('.people-fig__dot')).toHaveCount(total)
-  else {
-    await expect(status.locator('.people-fig__dot')).toHaveCount(0)
-    await expect(status.locator('.people-fig__ratio span')).toHaveCount(counts.filter((n) => n > 0).length)
-  }
+  // 사람 수와 관계없이 쌓인 게이지 하나(13-251 — 점을 없앰)
+  await expect(status.locator('.people-fig__ratio span')).toHaveCount(counts.filter((n) => n > 0).length)
   await expect(status.locator('.people-fig__legend')).toHaveText(`재직 ${counts[0]}명휴직 ${counts[1]}명퇴사 ${counts[2]}명`)
   return { total, active: counts[0], left: counts[2] }
 }
@@ -121,7 +117,8 @@ test('임직원 목록 — 세 카드와 목록 카드, 거르기와 무관한 �
   await expect(list.locator('.info-card__note')).toHaveText(`${total}건`)
   const rowA = rows(page).filter({ hasText: f.a })
   await expect(rowA.locator('.people__state')).toHaveText('재직')
-  await expect(rowA.locator('.people__held-marks i')).toHaveCount(1)
+  // 보유 자산은 숫자만(13-251 — 작은 칸을 없앰)
+  await expect(rowA.locator('.people__held i')).toHaveCount(0)
   await expect(rowA.locator('.people__held')).toHaveText('1')
   expect(await overflowsX(page)).toBe(false)
 
@@ -164,7 +161,7 @@ test('권한 — 임직원 조회만이면 직무 카드 · 보유 자산 줄 �
     await expect(card(only.user, '직무')).toHaveCount(0)
     await expect(card(only.user, '조직별 재직자')).toBeVisible()
     await expect(card(only.user, '조직별 재직자').locator('.info-card__foot')).toHaveCount(0)
-    await expect(only.user.locator('.people__held-marks')).toHaveCount(0)
+    await expect(only.user.locator('.people__held')).toHaveCount(0)
     await expect(only.user.locator('.people__table th', { hasText: '메일' })).toHaveCount(1)
     expect(await overflowsX(only.user)).toBe(false)
   } finally {

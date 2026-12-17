@@ -12,7 +12,6 @@ import {
 } from '../service'
 import { OLD_ADMIN, asCtx, asUser, withVisibility } from '@/tests/ctx'
 import { dashInfoCardsOf } from '../visibility'
-import { seatUnit } from '../pages/dash-info'
 
 const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
 // 기준 그림 U3 의 날 — 연 비용 기간이 2026/11/01~2027/10/31 이다
@@ -142,9 +141,5 @@ describe('대시보드 인포그래픽 카드 — 권한별(03-decisions 13-226 
     const user = asUser('u-user')
     expect(dashInfoCardsOf(user)).toEqual([])
     expect(panelsOf(user, 'dashboard.cards').map((p) => p.order)).toEqual([10])
-  })
-
-  it('시트 격자 — 100칸 안에 드는 1 · 5 · 10 · 50 · 100 가운데 가장 작은 단위(디자인 회신)', () => {
-    expect([0, 14, 100, 101, 180, 500, 501, 1000, 4999, 9000].map(seatUnit)).toEqual([1, 1, 1, 5, 5, 5, 10, 10, 50, 100])
   })
 })

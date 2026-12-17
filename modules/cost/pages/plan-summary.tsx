@@ -7,7 +7,6 @@ import { MoreMenu, type MoreItem } from '@/core/ui/more-menu'
 import { SeatUse } from '@/core/ui/seat-tag'
 import { CHIP_NO_PLAN, CHIP_SHARED, type PlanDto } from '@/modules/account/reads'
 import type { IdlePlanSeatsDto, PlanRenewalDto } from '../dto'
-import { SeatGrid } from './software-info'
 import { ko } from '../locales/ko'
 
 /**
@@ -114,8 +113,7 @@ export function PlanSummary({ plans, renewals, earliestRenewOn = null, showPrice
                       // "사용 n시트" 와 막대, 넘을 때만 "n시트 초과" · 남을 때만 "미사용 n시트" — 상한 숫자는 적지 않는다(13-193 ①).
                       // 상한이 없으면 막대 없이 이용자 수(03-flows 10 "상한 없는 플랜")
                       <>
-                        {/* 시트 격자(인포그래픽형, 리뷰 R-155 · README 공통 판단 5) — 글자 "사용 n시트" · 꼬리표가 같은 뜻을 말한다(상한 숫자는 적지 않는다, 13-193 ①) */}
-                        {p.seatTotal !== null && <SeatGrid used={p.used} total={p.seatTotal} />}
+                        {/* 게이지는 SeatUse 의 막대 하나(13-251 — 칸 격자를 없앰). 글자 "사용 n시트" · 꼬리표가 같은 뜻을 말한다 */}
                         <SeatUse used={p.seatTotal === null ? (p.members ?? p.used) : p.used} total={p.seatTotal} className="plan-summary__seat" />
                       </>
                     ) : '—'}

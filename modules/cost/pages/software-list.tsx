@@ -14,15 +14,17 @@ import { PageHead } from '@/core/ui/page-head'
 import { PersonSub } from '@/core/ui/person-sub'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { StatusFilter } from '@/core/ui/status-filter'
-import { SoftwareCards, SoftwareFigures } from './software-info'
+import { SoftwareFigures } from './software-info'
+import { AssignName, ClickRow } from './software-rows'
+import { SeatGauge } from '@/core/ui/seat-gauge'
 import { appendKeep, filterSentence, passes, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
 import { showDate } from '@/core/ui/date'
-import { seatClass, seatFlags, seatSum, seatWidth } from '@/core/domain/seat'
+import { seatFlags, seatSum } from '@/core/domain/seat'
 import { ko } from '../locales/ko'
 import { common, managerText } from '@/core/locales/ko'
 import { won } from '@/core/domain/money-view'
 import { fields } from '../visibility'
-import { accountListHref, personHref, planEditHref, softwareHref, softwareListHref } from '@/core/ui/links'
+import { accountListHref, personHref, softwareHref, softwareListHref } from '@/core/ui/links'
 
 const TYPES: SoftwareType[] = ['SAAS', 'INTERNAL', 'PACKAGE']
 /**
@@ -36,14 +38,13 @@ type State = 'renew' | 'over' | 'idle'
  */
 type Query = {
   type?: string; q?: string; managerLeft?: string; managerId?: string; state?: QueryValue; stateOp?: QueryValue; new?: string; assign?: string
-  /** 보기 — 없으면 카드(인포그래픽형 기본, 리뷰 R-154), `table` 이면 예전 표(디자인 확인 2026/12/13) */
-  view?: string
+  // 예전 카드 · 목록 보기의 `view` 는 받아도 버린다 — 목록 하나만 둔다(03-decisions 13-251, 리뷰 R-189)
 }
 
 /** 거르기 조건을 그대로 든 검색 문자열 — 등록 폼 · 할당 영역을 열고 닫아도 거른 목록이 그대로다. */
 function keepQuery(q: Query): string {
-  const { type, q: search, managerLeft, managerId, state, stateOp, new: open, assign, view } = q
-  return appendKeep(new URLSearchParams(), { type, q: search, managerLeft, managerId, state, stateOp, new: open, assign, view }).toString()
+  const { type, q: search, managerLeft, managerId, state, stateOp, new: open, assign } = q
+  return appendKeep(new URLSearchParams(), { type, q: search, managerLeft, managerId, state, stateOp, new: open, assign }).toString()
 }
 
 function withQuery(path: string, q: Query): string {
@@ -68,8 +69,9 @@ function renewText(days: number): string {
  * 칸은 `cost` 조회 권한이 아니라 정보 공개 범위 `cost.amount` 로 판정한다 — 권한이 있으면 늘 보이고, 없어도
  * 최고 관리자가 공개하면 보인다(07-permissions, 05-questions X-1).
  *
- * 할당 영역은 상세와 **같은 묶음**을 `account/ui.ts` 로 가져온다(04-usage-feedback 14). 행의 "할당" 으로 열고 다시 누르면 닫는다
- * (04-ui "펼침 · 팝업") — 여닫기는 주소 `?assign=` 가 맡는다. 해제는 상세에서 한다 — 목록에 계정 표를 펼치지 않는다(screens.md).
+ * 할당 영역은 상세와 **같은 묶음**을 `account/ui.ts` 로 가져온다(04-usage-feedback 14). 행(이름 버튼 포함)을 누르면 열고 다시 누르면 닫는다
+ * (04-ui "펼침 · 팝업", 03-decisions 13-251) — 여닫기는 주소 `?assign=` 가 맡는다. 쓰기 권한이 없으면 행이 상세로 간다.
+ * 해제는 상세에서 한다 — 목록에 계정 표를 펼치지 않는다(screens.md). 카드 보기는 없앴다(13-251).
  */
 export default async function SoftwareListPage(props: {
   params: Promise<{ locale: string }>
@@ -139,8 +141,7 @@ export default async function SoftwareListPage(props: {
   ], rows.length)
 
   // ── 요약 띠(S-3 → 13-117) — 필터 버튼과 같은 줄(`all`)을 센다. 누르면 그 버튼만 고른 목록. 합계 · 금액이라 필터 버튼과 기준이 달라 띠로 남는다 ──
-  const view = q.view === 'table' ? 'table' : undefined
-  const base: Query = { type: q.type, q: q.q, managerLeft: q.managerLeft, managerId, assign: q.assign, view }
+  const base: Query = { type: q.type, q: q.q, managerLeft: q.managerLeft, managerId, assign: q.assign }
   const onlyState = (v: State) => withQuery(listPath, { ...base, state: v })
   const sums = all.map((s) => seatSum(s.plans))
   const seatTotals = sums.reduce(
@@ -191,7 +192,7 @@ export default async function SoftwareListPage(props: {
         buttons={offered.length > 0 && (
           <StatusFilter
             path={listPath} param="state" selected={states} op={stateOp} overlappable label={ko.softwareTitle}
-            keep={{ type: q.type, q: q.q, managerLeft: q.managerLeft, managerId, assign: q.assign, view }}
+            keep={{ type: q.type, q: q.q, managerLeft: q.managerLeft, managerId, assign: q.assign }}
             disableEmpty
             items={[
               { value: null, label: ko.filterAll, count: all.length },
@@ -199,7 +200,7 @@ export default async function SoftwareListPage(props: {
             ]}
           />
         )}
-        keep={{ state: states, stateOp: states.length > 0 && stateOp === 'and' ? 'and' : undefined, managerId, assign: q.assign, view }}
+        keep={{ state: states, stateOp: states.length > 0 && stateOp === 'and' ? 'and' : undefined, managerId, assign: q.assign }}
         picked={[Boolean(q.type), canWrite && q.managerLeft === '1'].filter(Boolean).length}
         search={(
           <div>
@@ -227,39 +228,12 @@ export default async function SoftwareListPage(props: {
         )}
       </FilterBar>
 
-      <div className="sw-viewbar">
-        {sentence ? <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p> : <span />}
-        {/* 카드 · 목록 보기(디자인 확인 2026/12/13) — 필터는 그대로 들고 간다 */}
-        {rows.length > 0 && (
-          <nav className="sw-view" aria-label={ko.viewLabel}>
-            <Link className={`sw-view__btn${view ? '' : ' is-on'}`} aria-current={view ? undefined : 'page'} href={withQuery(listPath, { ...q, view: undefined })} scroll={false}>{ko.viewCards}</Link>
-            <Link className={`sw-view__btn${view ? ' is-on' : ''}`} aria-current={view ? 'page' : undefined} href={withQuery(listPath, { ...q, view: 'table' })} scroll={false}>{ko.viewTable}</Link>
-          </nav>
-        )}
-      </div>
+      {sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}
 
       {/* 우측 할당 영역은 소프트웨어를 고른 뒤에만(13-63 원칙 ③) — 고르기 전에는 표가 줄 전체를 쓴다 */}
       <div className={`software__layout${assignTo ? ' software__layout--assign' : ''}`}>
         {rows.length === 0 ? (
           <p className="empty">{ko.softwareEmpty}</p>
-        ) : !view ? (
-          <SoftwareCards
-            locale={locale} costs={costs} showCost={showCost}
-            rows={rows.map((s) => {
-              const named = s.plans.filter((p) => !p.isDefault)
-              const sum = seatSum(s.plans)
-              // 시트 추가 — 소프트웨어 상세 "시트 추가" 와 같은 곳(넘긴 첫 플랜의 수정), 플랜 수정 권한이 있을 때만(디자인 확인 2026/12/13)
-              const overPlan = s.plans.find((p) => p.used !== undefined && typeof p.seatTotal === 'number' && p.used > p.seatTotal)
-              const open = assignTo?.id === s.id
-              return {
-                id: s.id, name: s.name, typeText: ko.softwareType[s.type], seat: sum,
-                planText: named.length === 0 ? ko.noPlanShort : named.length === 1 ? (named[0]!.name ?? '—') : ko.planMore(named[0]!.name ?? '—', named.length - 1),
-                assignHref: canWrite ? (open ? closeAssign : `${withQuery(listPath, { ...q, assign: s.id })}#assign-panel`) : undefined,
-                assignOpen: open,
-                addHref: overPlan && choices?.canEditPlan ? planEditHref(locale, s.id, overPlan.id) : undefined,
-              }
-            })}
-          />
         ) : (
           // 좁은 화면에서 옆으로 넘기는 표 — 키보드로도 넘길 수 있게 이름 붙은 영역에 초점을 준다(Modern Web Guidance "responsive-table")
           <div className="table-scroll" role="region" aria-label={ko.softwareTitle} tabIndex={0}>
@@ -271,7 +245,6 @@ export default async function SoftwareListPage(props: {
                   <th scope="col">{ko.colPlanShort}</th>
                   {showCost && <th scope="col" className="num">{ko.colMonthly}</th>}
                   {showCost && <th scope="col">{ko.colRenew}</th>}
-                  {canWrite && <th scope="col"><span className="sr-only">{ko.assignOpen}</span></th>}
                 </tr>
               </thead>
               <tbody>
@@ -280,14 +253,18 @@ export default async function SoftwareListPage(props: {
                   const sum = seatSum(s.plans)
                   const f = flags.get(s.id)!
                   const open = assignTo?.id === s.id
+                  // 행을 누르면 — 쓰기 권한이 있으면 할당 영역 여닫기, 없으면 상세(03-decisions 13-251, 리뷰 R-189). 판정은 서버가 한다(canWrite)
+                  const toggle = open ? closeAssign : `${withQuery(listPath, { ...q, assign: s.id })}#assign-panel`
                   return (
-                    <tr key={s.id} className={open ? 'is-current' : undefined}>
+                    <ClickRow key={s.id} href={canWrite ? toggle : softwareHref(locale, s.id)} current={open}>
                       {/* 행 머리 — 다른 칸이 어느 소프트웨어의 값인지 읽기 프로그램이 함께 읽는다 */}
                       <th scope="row">
                         <div className="software__name">
                           <span className="software__mark" aria-hidden="true">{softwareMark(s.name)}</span>
                           <div>
-                            <Link href={softwareHref(locale, s.id)}>{s.name}</Link>
+                            {canWrite
+                              ? <AssignName href={toggle} open={open}>{s.name}</AssignName>
+                              : <Link href={softwareHref(locale, s.id)}>{s.name}</Link>}
                             {/* 종류 · "책임자 {이름}" — 정보 공개 범위 software.manager(screens.md "소프트웨어 현황", 단계 U-5) */}
                             <p className="software__sub">
                               {ko.softwareType[s.type]}
@@ -307,11 +284,10 @@ export default async function SoftwareListPage(props: {
                               {/* 이용 좌석 → 그 소프트웨어로 거른 계정 관리(step-U 연결 이동 표) */}
                               <Link href={accountListHref(locale, { softwareId: s.id, view: 'all' })}>{sum.used} / {sum.total}</Link>
                               {/* 한 플랜이라도 넘기면 글자로 알린다 — 막대 색만으로는 알 수 없다. 꽉 찬 것은 알리지 않는다(13-65) */}
-                              {f.over && <span className="tag tag--warn">{common.seatOverName}</span>}
+                              {f.over && <span className="seat__over">{ko.cardOver(sum.over)}</span>}
                             </span>
-                            <span className="seat__bar">
-                              <span className={seatClass(sum.used, sum.total)} style={{ width: `${seatWidth(sum.used, sum.total)}%` }} />
-                            </span>
+                            {/* 게이지(13-251) — 같은 뜻을 숫자 · "n시트 초과" 가 말한다 */}
+                            <SeatGauge used={sum.used} total={sum.total} />
                           </div>
                         ) : sum.kind === 'unlimited' ? (
                           // 상한이 없으면 `12 / 무제한` 으로 적고 막대를 그리지 않는다(screens.md) — 좌석이 아니라 이용자 수를 센다
@@ -348,19 +324,7 @@ export default async function SoftwareListPage(props: {
                           )}
                         </td>
                       )}
-                      {canWrite && (
-                        <td className="num">
-                          {/* 누르면 열리고 다시 누르면 닫힌다(04-ui "펼침 · 팝업") */}
-                          <Link
-                            className={`btn${open ? ' is-on' : ''}`} scroll={false}
-                            href={open ? closeAssign : `${withQuery(listPath, { ...q, assign: s.id })}#assign-panel`}
-                            aria-expanded={open} aria-controls={open ? 'assign-panel' : undefined}
-                          >
-                            {ko.assignOpen}
-                          </Link>
-                        </td>
-                      )}
-                    </tr>
+                    </ClickRow>
                   )
                 })}
               </tbody>
@@ -372,6 +336,8 @@ export default async function SoftwareListPage(props: {
           <aside id="assign-panel" className="software__panel" aria-label={ko.assignPanelLabel}>
             <div className="software__panel-head">
               <h2>{ko.assignPanelTitle(assignTo.name)}</h2>
+              {/* 상세로 가는 길 — 이름이 할당 영역을 여는 버튼이 되어 여기로 옮긴다(13-251) */}
+              <Link className="software__panel-detail" href={softwareHref(locale, assignTo.id)}>{ko.assignDetail}</Link>
               <Link className="icon-btn" href={closeAssign} scroll={false} aria-label={ko.assignClose}>×</Link>
             </div>
             {/* 소프트웨어를 바꾸면 고른 사람 · 플랜을 비운다 — 다른 소프트웨어에 그대로 붙지 않게 */}

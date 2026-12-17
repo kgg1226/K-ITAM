@@ -5,13 +5,13 @@ import { showDate } from '@/core/ui/date'
 import { won } from '@/core/domain/money-view'
 import type { SeatSum } from '@/core/domain/seat'
 import { accountListHref, softwareHref } from '@/core/ui/links'
-import { RENEW_SOON_DAYS, renewSoon, seatCells, softwareMark, topShares } from '../rules'
+import { RENEW_SOON_DAYS, renewSoon, softwareMark, topShares } from '../rules'
 import type { TargetCostDto } from '../dto'
 import { ko } from '../locales/ko'
 
 /**
  * 소프트웨어 현황 인포그래픽형(리뷰 R-154, 03-decisions 13-234, 시안 `pages-info-1212/SoftwareInfo`).
- * 위 세 카드(월간 비용 · 시트 사용 · 갱신 임박)와 소프트웨어별 카드. 값은 예전 요약 띠 · 표와 같은 줄(`all` · `rows`)과 같은 숨김이다 —
+ * 위 세 카드(월간 비용 · 시트 사용 · 갱신 임박). 소프트웨어별 카드는 없앴다 — 목록 하나(13-251). 값은 예전 요약 띠 · 표와 같은 줄(`all` · `rows`)과 같은 숨김이다 —
  * 월간 비용이 숨김이면 금액 카드 · 갱신 카드 · 카드 아래 금액 줄을 통째로 뺀다(README 공통 판단 3).
  */
 
@@ -125,105 +125,6 @@ export function SoftwareFigures({ rows, costs, showCost, seeSeats, monthly, diff
         </section>
       )}
     </section>
-  )
-}
-
-export type CardRow = {
-  id: string
-  name: string
-  typeText: string
-  planText: string
-  seat: SeatSum
-  assignHref?: string
-  assignOpen?: boolean
-  addHref?: string
-}
-
-/** 소프트웨어 카드 — 이름 · 종류 · 플랜, 시트 격자(칸 하나 = 시트 하나, 넘긴 시트는 붉은 칸), 월간 비용 · 갱신일 */
-export function SoftwareCards({ rows, costs, showCost, locale }: { rows: CardRow[]; costs: Map<string, TargetCostDto>; showCost: boolean; locale: string }) {
-  return (
-    <ul className="sw-cards" aria-label={ko.cardsListLabel}>
-      {rows.map((s) => {
-        const c = costs.get(s.id)
-        const sum = s.seat
-        const over = sum.kind === 'limited' && sum.over > 0
-        return (
-          <li key={s.id} className={`sw-card${s.assignOpen ? ' is-current' : ''}`}>
-            <div className="sw-card__head">
-              <span className="software__mark" aria-hidden="true">{softwareMark(s.name)}</span>
-              <div className="sw-card__name">
-                <Link href={softwareHref(locale, s.id)} title={s.name}>{s.name}</Link>
-                <p>{s.typeText} · {s.planText}</p>
-              </div>
-              {over && s.addHref ? (
-                <Link className="sw-card__act" href={s.addHref}>{ko.cardSeatAdd}</Link>
-              ) : s.assignHref ? (
-                <Link className={`sw-card__act${s.assignOpen ? ' is-on' : ''}`} href={s.assignHref} scroll={false} aria-expanded={s.assignOpen}>{ko.assignOpen}</Link>
-              ) : null}
-            </div>
-            <div className="sw-card__seats">
-              {sum.kind === 'limited' ? (
-                <>
-                  <p className="sw-card__big tnum">
-                    <Link className={over ? 'is-bad' : undefined} href={accountListHref(locale, { softwareId: s.id, view: 'all' })}>{sum.used}</Link>
-                    <span className="sw-figures__unit"> / {sum.total}</span>
-                  </p>
-                  <SeatGrid used={sum.used} total={sum.total} />
-                  <p className={`sw-card__note${over ? ' is-bad' : ''}`}>{over ? ko.cardOver(sum.over) : ko.cardIdle(sum.free)}</p>
-                </>
-              ) : sum.kind === 'unlimited' ? (
-                <>
-                  <p className="sw-card__big tnum">
-                    <Link href={accountListHref(locale, { softwareId: s.id, view: 'all' })}>{sum.members}</Link>
-                    <span className="sw-figures__unit"> / {ko.seatUnlimited}</span>
-                  </p>
-                  <p className="sw-card__note">{ko.cardNoCap}</p>
-                </>
-              ) : (
-                <p className="sw-card__big">—</p>
-              )}
-            </div>
-            {showCost && (
-              <dl className="sw-card__foot">
-                <div>
-                  <dt>{ko.colMonthly}</dt>
-                  <dd className="tnum">{c?.monthlyKrw ? won(c.monthlyKrw) : '—'}{c?.terminatedOn && <span className="tag tag--warn">{ko.terminated} {showDate(c.terminatedOn)}</span>}</dd>
-                </div>
-                <div>
-                  <dt>{ko.colRenew}</dt>
-                  <dd>
-                    <span className="tnum">{showDate(c?.renewOn)}</span>
-                    {c?.renewDays !== null && c?.renewDays !== undefined && (
-                      <span className={`dday ${dayClass(c.renewDays)}`}> <DaysLeftBare event={ko.dayEvent.renew} days={c.renewDays} /></span>
-                    )}
-                  </dd>
-                </div>
-              </dl>
-            )}
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
-/**
- * 시트 격자(README 공통 판단 5). `over` 를 주면 플랜 여럿을 더한 격자다(소프트웨어 상세 요약 카드, 리뷰 R-155) — 플랜마다 센 넘긴 시트를
- * 붉은 칸으로 따로 잇는다(더한 사용 수가 더한 상한보다 작아도 넘긴 플랜이 있으면 보인다).
- */
-export function SeatGrid({ used, total, over }: { used: number; total: number; over?: number }) {
-  const extra = over ?? Math.max(0, used - total)
-  const base = seatCells(over === undefined ? used : Math.min(total, used - over), total)
-  const g = over === undefined ? base : { ...base, over: over > 0 ? Math.max(1, Math.round(over / base.unit)) : 0 }
-  return (
-    <>
-      <div className="sw-grid" role="img" aria-label={ko.cardGridLabel(used, total, extra)}>
-        {Array.from({ length: g.used }, (_, i) => <span key={`u${i}`} className="is-used" />)}
-        {Array.from({ length: g.free }, (_, i) => <span key={`f${i}`} />)}
-        {Array.from({ length: g.over }, (_, i) => <span key={`o${i}`} className="is-over" />)}
-      </div>
-      {g.unit > 1 && <p className="info-card__note">{ko.cardCellUnit(g.unit)}</p>}
-    </>
   )
 }
 

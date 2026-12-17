@@ -132,7 +132,7 @@ test('소프트웨어 목록의 우측 할당 영역 · 계정 관리의 "계정
   await page.goto(`/ko/software?view=table&q=${encodeURIComponent(swName)}`)
   const row = page.locator('.software__table tbody tr').filter({ hasText: swName })
   await expect(row.locator('.seat .tag')).toHaveCount(0)
-  await row.getByRole('link', { name: '할당' }).click()
+  await row.locator('.software__open').click()
   await page.waitForURL(/assign=/)
   const panel = page.locator('#assign-panel form.assign')
   await panel.getByRole('searchbox').fill(b.name)

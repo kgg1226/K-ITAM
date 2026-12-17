@@ -28,7 +28,8 @@ import { accountListHref, contractHref, contractNewHref, personHref, softwareHre
 import { PlanSummary, planMoreId } from './plan-summary'
 import { SidePanel } from './side-panel'
 import { RaiseSummary } from './raise-summary'
-import { SeatGrid, ShareBar } from './software-info'
+import { ShareBar } from './software-info'
+import { SeatGauge } from '@/core/ui/seat-gauge'
 
 /** 탭 셋(03-decisions 13-54) — 개요 탭은 계정 탭에 합쳤다. 처음 열면 계정 탭이고, 예전 주소 `?tab=overview` 도 계정 탭으로 연다 */
 type TabKey = 'accounts' | 'contracts' | 'history'
@@ -250,7 +251,7 @@ export default async function SoftwareDetailPage(props: {
               </dd>
               {seats.kind === 'limited' ? (
                 <>
-                  <dd className="sd-kpi__chart"><SeatGrid used={seats.used} total={seats.total} over={seats.over} /></dd>
+                  <dd className="sd-kpi__chart"><SeatGauge used={seats.used} total={seats.total} label={ko.infoSeatsBar(seats.used, seats.total, seats.over)} /></dd>
                   {/* "적게 적는다"(13-193 ⑦) — 넘겼거나 남을 때만 */}
                   {seats.over > 0 ? <dd className="sd-kpi__sub is-bad">{ko.cardOver(seats.over)}</dd>
                     : seats.free > 0 ? <dd className="sd-kpi__sub">{ko.cardIdle(seats.free)}</dd> : null}

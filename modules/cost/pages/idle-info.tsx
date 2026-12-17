@@ -4,7 +4,8 @@ import { showDate } from '@/core/ui/date'
 import { softwareHref } from '@/core/ui/links'
 import type { IdleSeatsFinanceDto } from '../dto'
 import { ko } from '../locales/ko'
-import { SeatGrid, ShareBar } from './software-info'
+import { ShareBar } from './software-info'
+import { SeatGauge } from '@/core/ui/seat-gauge'
 
 const t = ko.finx.idle
 
@@ -81,7 +82,7 @@ export function IdlePlanCards({ d, locale }: { d: IdleSeatsFinanceDto; locale: s
                   </span>
                 )}
                 <span className="idle-plan__seats">
-                  {p.cap !== null && <SeatGrid used={p.used} total={p.cap} />}
+                  {p.cap !== null && <SeatGauge used={p.used} total={p.cap} label={ko.infoSeatsBar(p.used, p.cap, Math.max(0, p.used - p.cap))} />}
                   <span className="idle-plan__line">{t.seatLine(p.used, p.idle, p.cap)}</span>
                 </span>
               </Link>

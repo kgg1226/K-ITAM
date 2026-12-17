@@ -6,11 +6,11 @@ import { kstDay, overflowsX, setPlanSeats, uniqueTag, watchErrors } from './help
  * 리뷰 R-154 — 소프트웨어 현황 인포그래픽형(03-decisions 13-234, 기준 그림 `mockup/pages-info-1212/SoftwareInfo.png`).
  * - 최고 관리자 — 이 시험이 만든 소프트웨어 셋(상한 5시트에 3명 · 상한 2시트에 3명(1시트 초과) · 상한 없는 플랜에 1명,
  *   연 ₩1,200,000 계약 40일 뒤 갱신 · 연 ₩2,400,000 계약 70일 뒤 갱신)을 검색어로 걸러 위 세 카드(월간 비용 · 시트 사용 ·
- *   갱신 임박 — 13-236)와 소프트웨어 카드를 본다. 시트를 넘긴 카드는 붉은 격자 칸 · "n시트 초과" · "시트 추가"(플랜 수정)를 보인다(리뷰 204).
- *   카드 · 목록 보기를 바꿔도 필터가 남는다.
+ *   갱신 임박 — 13-236)와 목록을 본다. 시트를 넘긴 줄은 끝까지 채운 게이지(--u4) · 붉은 "n시트 초과"(13-251, 리뷰 R-189).
+ *   카드 보기 · 전환은 없앴고 예전 주소의 view=table 은 무시한다.
  *   0건인 필터 칩은 숨기지 않고 비활성이다. 밝은 · 어두운 × 1280 · 390px 에서 가로 넘침 없음.
  * - 값이 적을 때 — 계약이 없는 소프트웨어 하나로 거르면 월간 비용 ₩0 과 안내 줄, 갱신 0건 안내 줄.
- * - 권한 그룹 없는 사용자 — 금액이 공개 범위 밖이면 금액 카드 · 갱신 카드 · 카드 아래 금액 줄이 통째로 빠지고 "할당" 이 없다.
+ * - 권한 그룹 없는 사용자 — 금액이 공개 범위 밖이면 금액 카드 · 갱신 카드 · 표의 금액 열이 통째로 빠지고 이름은 상세 링크다.
  * 사용자는 이 시험이 만든다 — 임시 비밀번호는 api 응답에서 받아 메모리에만 둔다. 출처 IP 는 문서용 예약 대역 192.0.2.150 ~ 199
  * (다른 시험과 겹치지 않음). 이름은 지어낸 값, 메일은 example.com 이다. 캡처는 `SHOT_DIR` 이 있을 때만.
  */
@@ -79,7 +79,7 @@ async function plainUser(browser: Browser, page: Page, tag: string) {
 
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
 
-test('소프트웨어 현황 — 세 카드 · 소프트웨어 카드 · 카드/목록 보기, 밝은 · 어두운 × 1280 · 390px (R-154)', async ({ page }) => {
+test('소프트웨어 현황 — 세 카드 · 목록(게이지), 밝은 · 어두운 × 1280 · 390px (R-154)', async ({ page }) => {
   test.setTimeout(180_000)
   const errors = watchErrors(page)
   const tag = uniqueTag(5)
@@ -110,57 +110,37 @@ test('소프트웨어 현황 — 세 카드 · 소프트웨어 카드 · 카드/
   await expect(renew.locator('.sw-renew__split')).toHaveText('90일 안 2건')
   await expect(renew).toContainText(`가장 이른 것 · 예시 디자인 도구 ${tag}`)
 
-  // 소프트웨어 카드 — 셋. 상한 있는 카드는 격자 5칸(사용 3), 상한 없는 카드는 "/ 무제한 · 상한 없음"
-  const cards = page.getByRole('list', { name: '소프트웨어 카드' }).locator('.sw-card')
-  await expect(cards).toHaveCount(3)
-  const design = cards.filter({ hasText: `예시 디자인 도구 ${tag}` })
-  await expect(design.locator('.sw-grid span')).toHaveCount(5)
-  await expect(design.locator('.sw-grid span.is-used')).toHaveCount(3)
-  await expect(design.locator('.sw-grid span.is-over')).toHaveCount(0)
-  await expect(design.locator('.sw-card__note')).toHaveText('미사용 2')
-  await expect(design.locator('.sw-card__foot')).toContainText(krw)
-  await expect(design.getByRole('link', { name: '할당' })).toBeVisible()
-  // 시트를 넘긴 카드 — 보유 2칸 + 붉은 초과 1칸, 붉은 큰 숫자와 "1시트 초과", 할당 대신 "시트 추가"(플랜 수정)
-  const chat = cards.filter({ hasText: `예시 협업 도구 ${tag}` })
-  await expect(chat.locator('.sw-grid span')).toHaveCount(3)
-  await expect(chat.locator('.sw-grid span.is-used')).toHaveCount(2)
-  await expect(chat.locator('.sw-grid span.is-over')).toHaveCount(1)
-  await expect(chat.locator('.sw-card__big')).toHaveText('3 / 2')
-  const red = await chat.locator('.sw-grid span.is-over').evaluate((el) => getComputedStyle(el).backgroundColor)
-  await expect(chat.locator('.sw-card__big a')).toHaveCSS('color', red)
-  await expect(chat.locator('.sw-card__note')).toHaveText('1시트 초과')
-  await expect(chat.locator('.sw-card__note')).toHaveCSS('color', red)
-  await expect(chat.locator('.sw-card__foot')).toContainText(chatKrw)
-  await expect(chat.getByRole('link', { name: '할당' })).toHaveCount(0)
-  const add = chat.getByRole('link', { name: '시트 추가' })
-  await expect(add).toHaveAttribute('href', `/ko/software/${ids.chat}?do=plan-edit&pid=${ids.small}`)
-  const wiki = cards.filter({ hasText: `예시 사내 위키 ${tag}` })
-  await expect(wiki.locator('.sw-card__big')).toHaveText('1 / 무제한')
-  await expect(wiki.locator('.sw-grid')).toHaveCount(0)
-  await expect(wiki.locator('.sw-card__note')).toHaveText('상한 없음')
+  // 소프트웨어 목록(카드 보기는 없앴다 — 13-251, R-189). 상한 있는 줄은 게이지, 넘긴 줄은 끝까지 채운 --u4 와 붉은 "n시트 초과",
+  // 상한 없는 줄은 막대 없이 "n / 무제한". 카드 · 목록 전환은 없다
+  await expect(page.getByRole('navigation', { name: '보기' })).toHaveCount(0)
+  const rows = page.locator('.software__table tbody tr')
+  await expect(rows).toHaveCount(3)
+  const design = rows.filter({ hasText: `예시 디자인 도구 ${tag}` })
+  await expect(design.locator('.seat__count a')).toHaveText('3 / 5')
+  await expect(design.locator('.seat__bar > span')).toHaveAttribute('style', /width: ?60%/)
+  await expect(design).toContainText(krw)
+  const chat = rows.filter({ hasText: `예시 협업 도구 ${tag}` })
+  await expect(chat.locator('.seat__count a')).toHaveText('3 / 2')
+  await expect(chat.locator('.seat__bar > span')).toHaveClass('u4')
+  await expect(chat.locator('.seat__bar > span')).toHaveAttribute('style', /width: ?100%/)
+  await expect(chat.locator('.seat__over')).toHaveText('1시트 초과')
+  await expect(chat).toContainText(chatKrw)
+  const wiki = rows.filter({ hasText: `예시 사내 위키 ${tag}` })
+  await expect(wiki).toContainText('1 / 무제한')
+  await expect(wiki.locator('.seat__bar')).toHaveCount(0)
   // 시트 초과 칩은 1건이라 누를 수 있다
   await expect(page.locator('.status-btn--off').filter({ hasText: '시트 초과' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: /시트 초과/ })).toBeVisible()
   await shot(page, 'r154-software-light-1280')
-
-  // 목록 보기 — 필터(검색어)를 들고 간다, 다시 카드로
-  await page.getByRole('navigation', { name: '보기' }).getByRole('link', { name: '목록' }).click()
-  await expect(page).toHaveURL(/view=table/)
-  await expect(page).toHaveURL(new RegExp(`q=${tag}`))
-  await expect(page.locator('.software__table tbody tr')).toHaveCount(3)
+  // 예전 주소의 view=table 은 받아도 무시한다 — 같은 목록
+  await page.goto(`${url}&view=table`)
+  await expect(rows).toHaveCount(3)
   // 필터 칩(카드 제목도 "갱신 임박" 이라 건수가 붙은 칩 이름으로 고른다)
   await page.locator('a.status-btn', { hasText: '갱신 임박' }).click()
-  await expect(page).toHaveURL(/view=table/)
-  await expect(page.locator('.software__table tbody tr')).toHaveCount(2)
-  await page.getByRole('navigation', { name: '보기' }).getByRole('link', { name: '카드' }).click()
-  await expect(page).not.toHaveURL(/view=table/)
   await expect(page).toHaveURL(/state=renew/)
-  await expect(cards).toHaveCount(2)
-  // 시트 추가 링크가 플랜 수정 창을 연다
-  await page.goto(url)
-  await add.click()
-  await expect(page).toHaveURL(new RegExp(`do=plan-edit&pid=${ids.small}`))
-  await expect(page.locator('form').filter({ has: page.getByLabel(/시트/) }).first()).toBeVisible()
+  await expect(page).not.toHaveURL(/view=table/)
+  await expect(rows).toHaveCount(2)
+  void ids
 
   for (const theme of ['light', 'dark'] as const) {
     for (const width of [1280, 390]) {
@@ -201,7 +181,7 @@ test('값이 적을 때 — 월간 비용 ₩0 과 안내 줄, 90일 안 갱신 
   expect(errors).toEqual([])
 })
 
-test('권한 그룹 없는 사용자 — 금액이 공개 범위 밖이면 금액 · 갱신 카드와 금액 줄이 없고 "할당" 도 없다(R-154)', async ({ page, browser }) => {
+test('권한 그룹 없는 사용자 — 금액이 공개 범위 밖이면 금액 · 갱신 카드와 금액 열이 없고 이름은 상세 링크(R-154 · R-189)', async ({ page, browser }) => {
   test.setTimeout(120_000)
   const tag = uniqueTag(5)
   await seed(page, tag)
@@ -209,14 +189,13 @@ test('권한 그룹 없는 사용자 — 금액이 공개 범위 밖이면 금�
   const { ctx, user } = await plainUser(browser, page, tag)
   try {
     await user.goto(`/ko/software?q=${encodeURIComponent(tag)}`)
-    const cards = user.getByRole('list', { name: '소프트웨어 카드' }).locator('.sw-card')
-    await expect(cards).toHaveCount(3)
-    await expect(user.getByRole('link', { name: '할당' })).toHaveCount(0)
-    await expect(user.getByRole('link', { name: '시트 추가' })).toHaveCount(0)
+    await expect(user.locator('.software__table tbody tr')).toHaveCount(3)
+    // 쓰기 권한이 없으면 이름은 상세 링크(할당 영역을 여는 버튼이 아니다)
+    await expect(user.locator('.software__open')).toHaveCount(0)
     const money = await region(user, '월간 비용 (이번 달)').count()
-    // 금액 카드가 없으면 갱신 카드 · 카드 아래 금액 줄도 없다 — 같은 공개 범위 하나로 판정한다
+    // 금액 카드가 없으면 갱신 카드 · 표의 금액 열도 없다 — 같은 공개 범위 하나로 판정한다
     expect(await region(user, '갱신 임박').count()).toBe(money)
-    expect(await cards.first().locator('.sw-card__foot').count()).toBe(money)
+    expect(await user.locator('.software__table thead th', { hasText: '월간 비용' }).count()).toBe(money)
     await shot(user, 'r154-software-plain-user')
   } finally {
     await ctx.close()

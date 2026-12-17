@@ -221,8 +221,6 @@ export function roleHintKeys(canManage: boolean, hasRoles: boolean): { empty: 'r
   return { empty: 'roleEmptyView', side: hasRoles ? 'rolePickHintView' : null }
 }
 
-/** 재직 상태 사람 점의 상한 — 넘으면 점 대신 비율 막대 한 줄(시안 README 임직원, 03-decisions 13-234) */
-export const PEOPLE_DOTS_MAX = 20
 /** 직무 막대의 범주색 개수 — 사람 수 순 앞 여섯, 나머지는 회색 "그 외 n개"(design-system "차트", 시안 README 공통 4) */
 export const JOB_BARS_MAX = 6
 /** 조직별 재직자 칩 — 열 개를 넘으면 앞 아홉 개와 "그 외 n곳"(시안 README 임직원) */
@@ -231,8 +229,6 @@ export const ORG_CHIPS_MAX = 10
 export type PeopleFigures = {
   total: number
   counts: Record<PersonStatus, number>
-  /** 사람 점 — 재직 · 휴직 · 퇴사 순. 상한을 넘으면 null(비율 막대로) */
-  dots: PersonStatus[] | null
   /** 재직자 직무 막대 — `person.job` 이 숨김이면 null(카드째 뺀다). 회색 줄(그 외 · 직무 없음)은 끝에 */
   jobs: { id: string | null; name: string | null; n: number; kind: 'job' | 'other' | 'none'; folded?: number }[] | null
   /**
@@ -260,7 +256,6 @@ export function peopleFigures(
   for (const p of people) counts[p.status] += 1
   const total = people.length
   const order: PersonStatus[] = ['ACTIVE', 'ON_LEAVE', 'LEFT']
-  const dots = total <= PEOPLE_DOTS_MAX ? order.flatMap((s) => Array<PersonStatus>(counts[s]).fill(s)) : null
   const active = people.filter((p) => p.status === 'ACTIVE')
 
   let jobs: PeopleFigures['jobs'] = null
@@ -300,7 +295,7 @@ export function peopleFigures(
     ? { held: people.reduce((s, p) => s + (p.assetCount ?? 0), 0), none: active.filter((p) => (p.assetCount ?? 0) === 0).length }
     : null
 
-  return { total, counts, dots, jobs, orgs, assets }
+  return { total, counts, jobs, orgs, assets }
 }
 
 /** 전체에서 차지하는 비율(%) — 반올림, 전체가 0 이면 null(비율을 적지 않는다) */
