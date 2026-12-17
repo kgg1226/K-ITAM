@@ -16,6 +16,7 @@ import { changePersonStatus, createJobRole, createOrg, createPerson } from '../m
 import { createAttrDefsFromTemplate, createClass } from '../modules/classification/service'
 import { registerAsset, runAction } from '../modules/lifecycle/service'
 import { createContract, createPayment, terminateContract, updateAssetPurchase } from '../modules/cost/service'
+import { fillFxRates } from '../core/app/fx/koreaexim'
 
 // 예시 데이터를 넣는 사람 — 최고 관리자로 넣는다. 이력에는 수행자 'seed' 로 남는다.
 const ctx = roleCtx('seed', 'SUPERADMIN')
@@ -173,6 +174,38 @@ async function software(name: string, type: 'SAAS' | 'PACKAGE', vendor: string) 
 const hasContract = async (name: string) => (await prisma.contract.count({ where: { name } })) > 0
 const hasPlan = async (softwareId: string, name: string) => (await prisma.licensePlan.count({ where: { softwareId, name } })) > 0
 
+/**
+ * 앞서 시드가 넣던 **가짜 고시 줄**의 값 — 실제 기관 이름(한국수출입은행 매매기준율)을 달고 배포마다 "어제" 자로 쌓였다(리뷰 R-187).
+ * 실제 고시는 소수 둘째 자리까지라(`1,466.67`) 이 값(여섯째 자리)과 출처가 함께 맞는 줄은 그 시드가 넣은 것뿐이다.
+ */
+const FAKE_FX_RATE = '1466.666667'
+
+/**
+ * 예시 데이터의 환율 — **실제 고시만** 쓴다(03-decisions 13-248).
+ * ① 예전 시드가 넣은 가짜 고시 줄을 지운다 — 남겨 두면 그 날짜에 실제 고시가 들어갈 수 없고(있는 날짜는 덮지 않는다) 화면이 가짜 환율을 실제 출처로 보인다.
+ *    그 줄로 이미 환산해 저장한 계약 · 결제의 환율은 그대로다(적용한 환율은 계약에 따로 남는다).
+ * ② `KOREAEXIM_API_KEY` 가 있으면 지난 7일의 빈 날을 실제로 받는다(`fillFxRates` — 운영의 매일 작업과 같은 함수). 검증 환경은 스케줄러가
+ *    돌지 않으므로 배포가 그 자리를 대신한다. 못 받아도 예시 데이터의 나머지는 이어진다.
+ * 돌려주는 값 — 7일 안에 USD 고시가 있는가(자동 적용 예시 계약을 만들 수 있는가).
+ */
+async function seedFx(): Promise<boolean> {
+  const removed = await prisma.fxRate.deleteMany({ where: { rate: FAKE_FX_RATE as unknown as never, source: '한국수출입은행 매매기준율' } })
+  if (removed.count > 0) console.log(`예전 시드가 넣은 가짜 고시 줄 ${removed.count}건을 지웠습니다.`)
+  if (process.env.KOREAEXIM_API_KEY) {
+    try {
+      const r = await fillFxRates()
+      console.log(`실제 고시 환율 ${r.saved}건을 받았습니다${r.filled.length ? `(${r.filled.join(', ')})` : ''}.`)
+    } catch (e) {
+      // 인증키가 들어갈 수 있는 요청 주소는 오류 문구에 없다(collectFxRates 가 새로 만든 문구)
+      console.error('실제 고시 환율을 받지 못했습니다. 예시 데이터의 나머지는 이어집니다.', e instanceof Error ? e.message : e)
+    }
+  } else {
+    console.log('KOREAEXIM_API_KEY 가 없어 실제 고시 환율을 받지 않았습니다.')
+  }
+  const recent = await prisma.fxRate.count({ where: { currency: 'USD', date: { gte: new Date(`${day(-7)}T00:00:00.000Z`) } } })
+  return recent > 0
+}
+
 async function seedCost(p: People) {
   const sketchline = await software('Sketchline', 'SAAS', 'Sketchline Inc.')
   const docu = await software('Docuworks', 'SAAS', 'Docuworks Corp.')
@@ -181,15 +214,8 @@ async function seedCost(p: People) {
   const gm = await software('글마루 2024', 'PACKAGE', '글마루소프트')
   const notewell = await software('Notewell', 'SAAS', 'Notewell Labs')
 
-  // 어제 자 고시. 자동 적용이 7일 안의 고시만 쓰므로 오늘에서 센다.
-  await prisma.fxRate.upsert({
-    where: { date_currency: { date: new Date(`${day(-1)}T00:00:00.000Z`), currency: 'USD' } },
-    update: {},
-    create: {
-      date: new Date(`${day(-1)}T00:00:00.000Z`), currency: 'USD',
-      rate: '1466.666667' as unknown as never, source: '한국수출입은행 매매기준율',
-    },
-  })
+  // 환율은 지어내지 않는다 — 실제 고시를 받거나, 못 받으면 자동 적용 예시를 건너뛴다(03-decisions 13-248, 리뷰 R-187)
+  const fxReady = await seedFx()
 
   if (!(await hasContract('Sketchline 조직 연간'))) {
     const soon = await createContract(ctx, {
@@ -226,15 +252,15 @@ async function seedCost(p: People) {
     const tb = await createContract(ctx, {
       name: 'Talkbase 비즈니스 월간', vendor: 'Talkbase Labs', cycle: 'MONTHLY',
       amount: '96', currency: 'USD',
-      fxAuto: false, fxRate: '1466.666667', fxSource: '카드 청구 환율',
+      fxAuto: false, fxRate: '1345.20', fxSource: '카드 청구 환율',
       startDate: day(-150), endDate: day(215),
       renewDate: null, autoRenew: true, softwareIds: [talkbase],
     })
     for (const back of [0, 1]) {
       await createPayment(ctx, {
         contractId: tb.id, paidAt: day(-back * 30 - 5),
-        amountForeign: '96', currency: 'USD', fxRate: '1466.666667', fxSource: '카드 청구 환율',
-        amountKrw: '140800', note: null, period: null,
+        amountForeign: '96', currency: 'USD', fxRate: '1345.20', fxSource: '카드 청구 환율',
+        amountKrw: '129139', note: null, period: null,
       })
     }
   }
@@ -250,8 +276,10 @@ async function seedCost(p: People) {
     })
   }
 
-  // 외화 + 자동 적용. 기준일이 오늘이라 어제 자 고시를 가져온다.
-  if (!(await hasContract('Notewell 팀 연간'))) {
+  // 외화 + 자동 적용. 기준일이 오늘이라 7일 안의 가장 최근 실제 고시를 가져온다. 고시가 없으면 저장이 막히므로 건너뛴다.
+  if (!fxReady) {
+    console.log('7일 안의 USD 고시가 없어 자동 적용 예시 계약(Notewell 팀 연간)을 건너뜁니다.')
+  } else if (!(await hasContract('Notewell 팀 연간'))) {
     await createContract(ctx, {
       name: 'Notewell 팀 연간', vendor: 'Notewell Labs', cycle: 'ANNUAL',
       amount: '1200', currency: 'USD',

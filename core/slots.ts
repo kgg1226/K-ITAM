@@ -425,9 +425,9 @@ export function adminSettingsTabs(ctx: Ctx): { href: string; label: string; read
 const coreJobs: Job[] = [
   {
     name: 'fx-collect',
-    // 매일 11:00 — 고시가 오전에 갱신되므로 그 뒤에 긁는다(05-operations)
+    // 매일 11:00 — 고시가 오전에 갱신되므로 그 뒤에 긁는다. 오늘만이 아니라 지난 7일의 빈 날을 함께 채운다(05-operations, 13-248)
     cron: '0 11 * * *',
-    run: async () => (await import('@/core/app/fx/koreaexim')).collectFxRates(),
+    run: async () => (await import('@/core/app/fx/koreaexim')).fillFxRates(),
   },
   {
     name: 'os-eol-collect',
