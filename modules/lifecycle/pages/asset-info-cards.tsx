@@ -174,7 +174,7 @@ function WarrantyCard({ figures, warrantyHref }: { figures: AssetListFigures; wa
     <section className="info-card assets__card assets__card--warranty" aria-labelledby="assets-info-warranty">
       <header className="info-card__head">
         <h2 id="assets-info-warranty" className="info-card__title">{ko.colWarranty}</h2>
-        <p className="info-card__note">{ko.infoWarrantyNote(figures.warrantyNone)}</p>
+        {figures.warrantyNone > 0 && <p className="info-card__note">{ko.infoWarrantyNote(figures.warrantyNone)}</p>}
       </header>
       {points.length === 0 && beforeSpan === 0 && afterSpan === 0 ? (
         <p className="info-card__empty info-card__empty--chart">{ko.infoEmpty}</p>

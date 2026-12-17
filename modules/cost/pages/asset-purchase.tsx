@@ -24,7 +24,7 @@ export default async function AssetPurchase({ ctx, locale, subjectId }: PanelPro
         <dt>{d.purchaseDayPrice}</dt>
         <dd>
           {p.source === 'NONE' ? (
-            <span className="purchase__none">{d.purchaseNone}</span>
+            <span className="purchase__none tnum">—</span>
           ) : (
             <>
               <span className="purchase__value">{[p.day ? showDate(p.day) : null, p.amountKrw ? won(p.amountKrw) : null].filter(Boolean).join(' · ')}</span>{' '}
@@ -36,7 +36,6 @@ export default async function AssetPurchase({ ctx, locale, subjectId }: PanelPro
               ))}
             </>
           )}
-          <p className="purchase__help">{d.purchaseHelp}</p>
         </dd>
       </dl>
       {p.canEdit && p.manual ? (

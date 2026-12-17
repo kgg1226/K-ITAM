@@ -28,7 +28,7 @@ function kstDay(n: number): string {
 const LABELS = ['무상 수리(보증) 만료', '보안 지원 종료(EOS)', '내용연수 만료']
 const HELPS = ['제조사 무상 A/S 가 끝나는 날', 'OS · 기기의 보안 업데이트가 끝나는 날', '회계상 쓰는 기간이 끝나는 날']
 
-test('자산 상세 — 끝나는 날 세 줄, 줄마다 설명이 보이고 날짜 칸에 이어진다 (R-52)', async ({ page }) => {
+test('자산 상세 — 끝나는 날 세 줄, 줄 이름에 정의가 title 로 있고 화면 글로는 없다 (R-52 · R-183)', async ({ page }) => {
   const errors = watchErrors(page)
   const tag = uniqueTag(6)
   // 수집 범위 밖 릴리스 — 보안 지원 종료 줄은 "—" 와 "종료일 미수집"
@@ -43,15 +43,11 @@ test('자산 상세 — 끝나는 날 세 줄, 줄마다 설명이 보이고 날
   await expect(box.getByRole('heading', { name: '끝나는 날' })).toBeVisible()
   const list = box.locator('dl.end-dates')
   await expect(list.locator('dt')).toHaveText(LABELS)
-  await expect(list.locator('dd.end-dates__help')).toHaveText(HELPS)
-  // 날짜 칸마다 설명을 가리킨다 — 그 설명이 바로 아래 보이는 글자다
+  // 정의 문장은 화면 글이 아니다 — 줄 이름의 title 로만(13-247, R-183)
+  for (let i = 0; i < 3; i++) await expect(list.locator('dt').nth(i)).toHaveAttribute('title', HELPS[i]!)
+  for (const h of HELPS) await expect(box.getByText(h)).toHaveCount(0)
   const days = list.locator('dd.end-dates__day')
   await expect(days).toHaveCount(3)
-  for (let i = 0; i < 3; i++) {
-    const helpId = await days.nth(i).getAttribute('aria-describedby')
-    expect(helpId, LABELS[i]).toBeTruthy()
-    await expect(page.locator(`[id="${helpId}"]`)).toHaveText(HELPS[i]!)
-  }
   // 날짜와 남은 날 — 무상 수리는 30일 뒤, 보안 지원 종료는 모으기 전, 내용연수는 1년 넘게 지남
   // 줄 이름이 무엇이 끝나는지 말하므로 보이는 글은 사건의 말이 없다 — 화면 읽기 프로그램은 "만료 30일 전" 을 읽는다(13-224, R-124)
   await expect(days.nth(0).locator('.dday [aria-hidden="true"]')).toHaveText('30일 전')

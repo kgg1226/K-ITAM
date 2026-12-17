@@ -84,7 +84,7 @@ test('자산 목록 세 카드 — 거른 목록과 같은 값, 누르면 거름
   await page.goto(url)
   const status = card(page, '운영 상태')
   await expect(status.getByRole('img')).toHaveAttribute('aria-label', '운영 상태 6대 — 사용 중 3, 재고 1, 수리 중 1, 초기화 필요 1')
-  await expect(status.locator('.info-card__note')).toHaveText('6대 · 항목을 누르면 목록이 좁혀집니다')
+  await expect(status.locator('.info-card__note')).toHaveText('6대')
   // 초기화 필요만 주의색(주황), 분실 0 은 무채색
   await expect(status.getByRole('link', { name: '초기화 필요' })).toHaveClass(/is-warn/)
   await expect(status.getByRole('link', { name: '분실' })).not.toHaveClass(/is-bad/)
@@ -96,7 +96,7 @@ test('자산 목록 세 카드 — 거른 목록과 같은 값, 누르면 거름
   await expect(cls.locator('.assets__bars li').first().locator('b')).toHaveText('4')
 
   const tl = card(page, '무상 수리 만료')
-  await expect(tl.locator('.info-card__note')).toHaveText('오늘 기준 · 만료일 없는 자산 1대')
+  await expect(tl.locator('.info-card__note')).toHaveText('만료일 없음 1대')
   // 1년 안의 점 넷(−18 · 17 · 110 · 200일), 390일은 오른쪽 끝 "1년 넘음 1대"
   await expect(tl.locator('.assets__tl-dot')).toHaveCount(4)
   await expect(tl.locator('.assets__tl-ends')).toContainText('1년 넘음 1대')
