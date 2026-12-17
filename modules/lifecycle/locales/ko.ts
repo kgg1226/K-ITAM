@@ -217,7 +217,7 @@ export const ko = {
   carryMemoMissing: '메모를 적어야 합니다.',
   carryMemoTooLong: (max: number) => `메모는 ${max}자까지입니다.`,
   carryDueMissing: '반입 예정일을 골라야 합니다.',
-  carryAfterOut: '반출일보다 뒤여야 합니다',
+  carryBeforeOut: '반출일보다 앞설 수 없습니다',
   carryInMissing: '반입일을 골라야 합니다.',
   carryExtendReport: '반입을 연장했습니다',
   carryOutReport: '반출을 기록했습니다',

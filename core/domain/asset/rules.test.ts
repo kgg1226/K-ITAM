@@ -238,9 +238,11 @@ describe('기기 반출입(03-flows 29, 리뷰 R-194)', () => {
   it('날짜 — 반출일은 오늘 또는 앞, 반입 예정일은 반출일 뒤, 반입일은 반출일 뒤 · 오늘 또는 앞', () => {
     expect(carryOutDatesOk('2026-12-17', '2026-12-18', '2026-12-17')).toBe(true)
     expect(carryOutDatesOk('2026-12-18', '2026-12-20', '2026-12-17')).toBe(false)
-    expect(carryOutDatesOk('2026-12-10', '2026-12-10', '2026-12-17')).toBe(false)
+    expect(carryOutDatesOk('2026-12-10', '2026-12-10', '2026-12-17')).toBe(true) // 같은 날 반입 예정(13-261)
+    expect(carryOutDatesOk('2026-12-10', '2026-12-09', '2026-12-17')).toBe(false)
     expect(carryInDateOk('2026-12-17', '2026-12-10', '2026-12-17')).toBe(true)
-    expect(carryInDateOk('2026-12-10', '2026-12-10', '2026-12-17')).toBe(false)
+    expect(carryInDateOk('2026-12-10', '2026-12-10', '2026-12-17')).toBe(true) // 같은 날 반입(13-261)
+    expect(carryInDateOk('2026-12-09', '2026-12-10', '2026-12-17')).toBe(false)
     expect(carryInDateOk('2026-12-18', '2026-12-10', '2026-12-17')).toBe(false)
   })
 

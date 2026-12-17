@@ -44,7 +44,7 @@ test('기기 반출입 — 반출 기록 · 태그 · 30일 안 · 반입 지연
   const dlg = page.getByRole('dialog', { name: '반출 기록' })
   await expect(dlg).toBeVisible()
   await expect(dlg.getByLabel('반출일')).toHaveValue(shownDay(kstDay()))
-  // 반출일은 오늘 또는 앞 — 내일이면 칸 아래 붉은 글자. 반입일은 반출일 뒤여야 하므로 닷새 전에 반출한 것으로 적는다
+  // 반출일은 오늘 또는 앞 — 내일이면 칸 아래 붉은 글자. 반입 예정일은 반출일보다 앞설 수 없으므로 닷새 전에 반출한 것으로 적는다
   await dlg.getByLabel('반출일').fill(shownDay(kstDay({ days: 1 })))
   await dlg.getByLabel('반출일').blur()
   await expect(dlg.getByText('오늘 또는 앞이어야 합니다')).toBeVisible()
@@ -58,9 +58,9 @@ test('기기 반출입 — 반출 기록 · 태그 · 30일 안 · 반입 지연
   await dlg.getByLabel('사유').selectOption('REPAIR')
   await expect(dlg.getByLabel('메모')).toHaveCount(0)
   await dlg.getByLabel('승인자').selectOption(approver.id)
-  await dlg.getByLabel('반입 예정일').fill(shownDay(outAt))
+  await dlg.getByLabel('반입 예정일').fill(shownDay(kstDay({ days: -6 })))
   await dlg.getByLabel('반입 예정일').blur()
-  await expect(dlg.getByText('반출일보다 뒤여야 합니다')).toBeVisible()
+  await expect(dlg.getByText('반출일보다 앞설 수 없습니다')).toBeVisible()
   await expect(save).toBeDisabled()
   const due1 = kstDay({ days: 60 })
   await dlg.getByLabel('반입 예정일').fill(shownDay(due1))

@@ -44,11 +44,11 @@ describe('반출 기록 — 운영 상태는 그대로, 반출 칸과 CARRY_OUT 
     expect(d.events[0]!.carryOut).toEqual({ reason: 'REPAIR', memo: null, approver: '서도윤', dueAt: shiftDays(today, 40) })
   })
 
-  it('칸이 틀리면 막고 아무것도 남지 않는다 — 기타 메모 · 반출일 미래 · 예정일 ≤ 반출일 · 퇴사 승인자', async () => {
+  it('칸이 틀리면 막고 아무것도 남지 않는다 — 기타 메모 · 반출일 미래 · 예정일 < 반출일 · 퇴사 승인자', async () => {
     const s = await setup()
     await expect(recordCarryOut(admin, outOf(s.server.id, s.approver.id, { reason: 'OTHER' }))).rejects.toBeInstanceOf(Invalid)
     await expect(recordCarryOut(admin, outOf(s.server.id, s.approver.id, { outAt: shiftDays(today, 1) }))).rejects.toBeInstanceOf(Invalid)
-    await expect(recordCarryOut(admin, outOf(s.server.id, s.approver.id, { dueAt: today }))).rejects.toBeInstanceOf(Invalid)
+    await expect(recordCarryOut(admin, outOf(s.server.id, s.approver.id, { dueAt: shiftDays(today, -1) }))).rejects.toBeInstanceOf(Invalid)
     await prisma.person.update({ where: { id: s.approver.id }, data: { status: 'LEFT' } })
     await expect(recordCarryOut(admin, outOf(s.server.id, s.approver.id))).rejects.toBeInstanceOf(Invalid)
     expect(await prisma.assetEvent.count({ where: { type: 'CARRY_OUT' } })).toBe(0)
@@ -85,11 +85,11 @@ describe('반입 연장 · 반입', () => {
     expect(a.carryOutApproverId).toBe(s.approver.id)
   })
 
-  it('반입 — 칸을 모두 비우고 CARRY_IN(반입일), 반입일이 반출일 이하 · 미래면 막는다. 반출 중이 아니면 반입 · 연장 거절', async () => {
+  it('반입 — 칸을 모두 비우고 CARRY_IN(반입일), 반입일이 반출일보다 앞서거나 미래면 막는다. 반출 중이 아니면 반입 · 연장 거절', async () => {
     const s = await setup()
     const outAt = shiftDays(today, -3)
     await recordCarryOut(admin, outOf(s.server.id, s.approver.id, { outAt }))
-    await expect(recordCarryIn(admin, { id: s.server.id, inAt: outAt })).rejects.toBeInstanceOf(Invalid)
+    await expect(recordCarryIn(admin, { id: s.server.id, inAt: shiftDays(outAt, -1) })).rejects.toBeInstanceOf(Invalid)
     await expect(recordCarryIn(admin, { id: s.server.id, inAt: shiftDays(today, 1) })).rejects.toBeInstanceOf(Invalid)
     await recordCarryIn(admin, { id: s.server.id, inAt: today })
     const a = await prisma.asset.findUniqueOrThrow({ where: { id: s.server.id } })
@@ -100,6 +100,15 @@ describe('반입 연장 · 반입', () => {
     expect((await getAsset(admin, s.server.id)).carry).toBeNull()
     await expect(recordCarryIn(admin, { id: s.server.id, inAt: today })).rejects.toBeInstanceOf(TransitionDenied)
     await expect(extendAssetCarry(admin, { id: s.server.id, dueAt: shiftDays(today, 10), reason: 'x' })).rejects.toBeInstanceOf(TransitionDenied)
+  })
+  it('반출한 날 반입 — 예정일 · 반입일이 반출일과 같아도 된다(13-261), CARRY_OUT · CARRY_IN 둘', async () => {
+    const s = await setup()
+    await recordCarryOut(admin, outOf(s.server.id, s.approver.id, { outAt: today, dueAt: today }))
+    await recordCarryIn(admin, { id: s.server.id, inAt: today })
+    const ev = await prisma.assetEvent.findMany({ where: { assetId: s.server.id, type: { in: ['CARRY_OUT', 'CARRY_IN'] } }, orderBy: { occurredAt: 'asc' } })
+    expect(ev.map((e) => e.type)).toEqual(['CARRY_OUT', 'CARRY_IN'])
+    const a = await prisma.asset.findUniqueOrThrow({ where: { id: s.server.id } })
+    expect([a.carryOutAt, a.carryOutReason, a.carryOutMemo, a.carryOutApproverId, a.carryInDueAt]).toEqual([null, null, null, null, null])
   })
 })
 
