@@ -7,11 +7,11 @@ import { common } from '@/core/locales/ko'
 
 // 03-flows 26 "대상 기간 · 기한" · "기한 지남" — 한국 날짜(부르는 쪽이 kstToday 로 넘긴다)
 describe('정기 점검 — 대상 기간 · 기한(03-flows 26)', () => {
-  it('업무 아홉과 주기 — 매월 둘 · 분기 둘 · 연 1회 넷(구성도 현행화 R-191) · 보조저장매체 실태 점검은 설정(기본 반기, R-193), 로그 점검만 log_review', () => {
-    expect(CHECK_TASKS).toHaveLength(9)
+  it('업무 열과 주기 — 매월 둘 · 분기 셋(반출입 이력 점검 R-194) · 연 1회 넷(구성도 현행화 R-191) · 보조저장매체 실태 점검은 설정(기본 반기, R-193), 로그 점검만 log_review', () => {
+    expect(CHECK_TASKS).toHaveLength(10)
     const by = (c: string) => CHECK_TASKS.filter((t) => checkCycleOf(t) === c)
     expect(by('MONTHLY')).toEqual(['LOG_REVIEW', 'MONTHLY_EXPORT'])
-    expect(by('QUARTERLY')).toEqual(['RESTORE_REHEARSAL', 'CLOUD_REVIEW'])
+    expect(by('QUARTERLY')).toEqual(['RESTORE_REHEARSAL', 'CLOUD_REVIEW', 'CARRY_REVIEW'])
     expect(by('HALF')).toEqual(['REMOVABLE_MEDIA_REVIEW'])
     expect(by('YEARLY')).toEqual(['ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW'])
     // 설정 주기(13-255) — 분기 · 반기 · 연 1회. 다른 업무는 설정과 무관하다

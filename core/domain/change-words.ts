@@ -185,6 +185,10 @@ export const ASSET_EVENT_WORKS: Readonly<Record<string, { work: ChangeWork; deta
   REVERT: { work: '수정', detail: '되돌리기' },
   // 보조저장매체 대여 연장(03-flows 28, 03-decisions 13-255)
   LOAN_EXTEND: { work: '수정', detail: '대여 연장' },
+  // 기기 반출입(03-flows 29, 03-decisions 13-256)
+  CARRY_OUT: { work: '수정', detail: '반출' },
+  CARRY_IN: { work: '수정', detail: '반입' },
+  CARRY_EXTEND: { work: '수정', detail: '반입 연장' },
 }
 
 /** 기록의 대상(`change_log.entity`) → 대상 종류의 말 */
@@ -271,6 +275,11 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   attrDefs: '속성 정의',
   autoRenew: '자동 갱신',
   blockedAt: '차단 시각',
+  carryInDueAt: '반입 예정일',
+  carryOutApproverId: '반출 승인자',
+  carryOutAt: '반출일',
+  carryOutMemo: '반출 메모',
+  carryOutReason: '반출 사유',
   changes: '변경 이력 필터',
   children: '하위 분류',
   ciaA: '가용성 점수',
@@ -468,6 +477,7 @@ export const CHANGE_ENUM_WORDS: Readonly<Record<string, Readonly<Record<string, 
     MONTHLY_EXPORT: '월간 내보내기 확인', RESTORE_REHEARSAL: '복구 리허설', CLOUD_REVIEW: '클라우드 보안 설정 점검',
     ASSET_AUDIT: '자산 실사', PERMISSION_REVIEW: '권한 검토', SECRET_ROTATION: '비밀 값 교체',
     NETWORK_MAP_REVIEW: '구성도 현행화', REMOVABLE_MEDIA_REVIEW: '보조저장매체 실태 점검',
+    CARRY_REVIEW: '반출입 이력 점검',
   },
   MediaReviewCycle: { QUARTER: '분기', HALF: '반기', YEAR: '연 1회' },
   PersonStatus: { ACTIVE: '재직', ON_LEAVE: '휴직', LEFT: '퇴사' },

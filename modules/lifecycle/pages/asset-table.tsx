@@ -22,8 +22,11 @@ type Outcome = { id: string; assetNo: string; elsewhere: boolean; ok: boolean; m
 type Result = { label: string | null; outcomes: Outcome[] }
 
 /** 꼬리표 칸의 전체 글(사고 상태 · 실사 미확인) — 둘 다 없으면 title 을 달지 않는다(리뷰 R-89 다) */
-function tagsTitle(r: Pick<AssetRowDto, 'incidentStatus' | 'auditUnchecked'>): string | undefined {
-  const words = [r.incidentStatus !== 'NONE' ? ko.incidentStatus[r.incidentStatus] : undefined, r.auditUnchecked ? ko.auditTag : undefined]
+function tagsTitle(r: Pick<AssetRowDto, 'incidentStatus' | 'auditUnchecked' | 'carry'>): string | undefined {
+  const words = [
+    r.incidentStatus !== 'NONE' ? ko.incidentStatus[r.incidentStatus] : undefined, r.auditUnchecked ? ko.auditTag : undefined,
+    r.carry === 'LATE' ? ko.carry.tagLate : r.carry === 'OUT' ? ko.carry.tagOut : undefined,
+  ]
   return words.filter(Boolean).join(' · ') || undefined
 }
 
@@ -260,6 +263,8 @@ export function AssetTable({ rows, locale, people, canExport = false, empty }: {
                         <span className={`chip chip--${r.incidentStatus.toLowerCase()}`}>{ko.incidentStatus[r.incidentStatus]}</span>
                       )}
                       {r.auditUnchecked && <span className="tag">{ko.auditTag}</span>}
+                      {/* 반출 태그(13-256 ②) — 자산 상세 머리와 같은 말 · 색 */}
+                      {r.carry && <span className={`tag${r.carry === 'LATE' ? ' tag--late' : ''}`}>{r.carry === 'LATE' ? ko.carry.tagLate : ko.carry.tagOut}</span>}
                     </td>
                     <td className="assets__num">
                       {r.warrantyUntil ? (

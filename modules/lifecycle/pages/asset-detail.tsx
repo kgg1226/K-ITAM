@@ -20,6 +20,7 @@ import { getAsset, getAssetLife, listAssetManagerCandidates } from '../service'
 import { ciaSourceText, dayClass, daysUntil, loanDueState } from '../rules'
 import { kstToday } from '@/core/domain/day'
 import { LoanExtend } from './loan-parts'
+import { CarryInDialog, CarryOutDialog } from './carry-parts'
 import { ko } from '../locales/ko'
 import { AssetActions } from './asset-actions'
 import { AttachmentPanel } from './attachment-panel'
@@ -32,7 +33,7 @@ const HISTORY_FIRST = 5
 
 export default async function AssetDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
-  searchParams: Promise<{ history?: string | string[]; extend?: string | string[] }>
+  searchParams: Promise<{ history?: string | string[]; extend?: string | string[]; carry?: string | string[] }>
 }) {
   const ctx = await requireCtx()
   const { locale } = await props.params
@@ -67,8 +68,17 @@ export default async function AssetDetailPage(props: {
   const today = kstToday()
   const loanState = a.loan ? loanDueState(a.loan.dueAt, today) : null
   const canExtend = canWrite && a.loan !== null
+  // 기기 반출입(screens "자산 상세" 2026-12-17, 03-flows 29) — 반출 중이 아니면 ⋯ "반출 기록"(분실 · 폐기 자산은 없음), 반출 중이면 같은 자리가
+  // "반입 기록" 이 되고 "반입 연장" 이 더해진다. 창은 주소 `?carry=out|in|extend` 로 열린다
+  const carry = a.carry
+  const carryState = carry ? loanDueState(carry.dueAt, today) : null
+  const canCarryOut = canWrite && !carry && a.opStatus !== 'DISPOSED' && a.incidentStatus !== 'LOST'
+  const canCarryIn = canWrite && carry !== null
+  const carryQ = typeof q.carry === 'string' ? q.carry : ''
   const more = [
     ...(canExtend ? [{ label: ko.loan.extend, href: `${base}?extend=1` }] : []),
+    ...(canCarryOut ? [{ label: ko.carry.out, href: `${base}?carry=out` }] : []),
+    ...(canCarryIn ? [{ label: ko.carry.in, href: `${base}?carry=in` }, { label: ko.carry.extend, href: `${base}?carry=extend` }] : []),
     ...extra.map((x) => ({ label: x.label, href: `/${locale}${x.href}` })),
   ]
   const warrantyDays = daysUntil(a.warrantyUntil)
@@ -94,6 +104,8 @@ export default async function AssetDetailPage(props: {
               </span>
             )}
             {a.auditUnchecked && <span className="tag">{ko.auditTag}</span>}
+            {/* 반출 태그(13-256 ②) — "반출 중" 무채색, 반입 예정일이 지나면 "반입 지연" 주황 */}
+            {carry && <span className={`tag${carry.tag === 'LATE' ? ' tag--late' : ''}`}>{carry.tag === 'LATE' ? ko.carry.tagLate : ko.carry.tagOut}</span>}
             {/* 시안의 "번호 수정" — 제목은 자산번호 글자 그대로 두고(읽기 · 찾기) 아래 줄 끝에 둔다 */}
             {canWrite && <Link className="btn btn--sm asset-page__head-link" href={`${editHref}#assetNo`}>{ko.editAssetNo}</Link>}
           </>
@@ -118,6 +130,25 @@ export default async function AssetDetailPage(props: {
           )}
         </div>
       )}
+
+      {carry && carryState && (
+        // 반입 예정 메타 줄 — 대여 메타 줄과 같은 꼴(screens "자산 상세" 2026-12-17 기기 반출입)
+        <div className="loan-meta">
+          <span className="num">{ko.carry.metaDue(showDate(carry.dueAt))}</span>
+          {carry.extendCount > 0 && <span>{ko.loan.metaCount(carry.extendCount)}</span>}
+          {carryState.tone === 'soon' && <span className="num">{ko.loan.metaLeft(carryState.days)}</span>}
+          {carryState.tone === 'past' && <span className="num loan-meta__past">{ko.loan.metaPast(-carryState.days)}</span>}
+          {canCarryIn && (
+            <LoanExtend
+              url={`/api/lifecycle/assets/${a.id}/carry-extend`} dueAt={carry.dueAt} today={today} title={ko.carry.extend}
+              button={carryState.tone ? ko.carry.extendShort : undefined} openAtStart={carryQ === 'extend'}
+              words={{ nowDue: ko.carry.nowDue, newDue: ko.carry.newDue, dueMissing: ko.carryDueMissing }}
+            />
+          )}
+        </div>
+      )}
+      {canCarryOut && carryQ === 'out' && <CarryOutDialog assetId={a.id} people={people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))} today={today} openAtStart />}
+      {canCarryIn && carry && carryQ === 'in' && <CarryInDialog assetId={a.id} outAt={carry.outAt} today={today} openAtStart />}
 
       <ManagerTransferBox base={managerApi} view={a} body={ko.assetTransferBody} />
 
@@ -272,6 +303,25 @@ export default async function AssetDetailPage(props: {
                         <span className="num">{ko.loan.history(showDate(e.loanExtend.from ?? ''), showDate(e.loanExtend.to ?? ''))}</span>
                         {e.loanExtend.reason && <span>{e.loanExtend.reason}</span>}
                       </span>
+                    )}
+                    {/* 반입 연장 — 대여 연장과 같은 꼴 */}
+                    {e.carryExtend && (
+                      <span className="asset-history__loan">
+                        <span className="num">{ko.loan.history(showDate(e.carryExtend.from ?? ''), showDate(e.carryExtend.to ?? ''))}</span>
+                        {e.carryExtend.reason && <span>{e.carryExtend.reason}</span>}
+                      </span>
+                    )}
+                    {/* 반출 — "수리 맡김 · 승인 이름 · 반입 예정 날짜"(기타면 메모를 사유 뒤에) */}
+                    {e.carryOut && (
+                      <span className="asset-history__loan">
+                        {e.carryOut.reason && <span>{ko.carryReason[e.carryOut.reason] ?? e.carryOut.reason}</span>}
+                        {e.carryOut.memo && <span>{e.carryOut.memo}</span>}
+                        {e.carryOut.approver && <span>{ko.carry.historyApprover(e.carryOut.approver)}</span>}
+                        {e.carryOut.dueAt && <span className="num">{ko.carry.historyDue(showDate(e.carryOut.dueAt))}</span>}
+                      </span>
+                    )}
+                    {e.carryIn?.inAt && (
+                      <span className="asset-history__loan"><span className="num">{showDate(e.carryIn.inAt)}</span></span>
                     )}
                   </span>
                 </p>

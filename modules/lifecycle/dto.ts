@@ -37,6 +37,8 @@ export type AssetRowDto = {
   opStatus: OpStatus
   incidentStatus: IncidentStatus
   auditUnchecked: boolean
+  /** 반출 태그(03-flows 29) — "반출 중"(OUT) · "반입 지연"(LATE) · 반출 아님(null) */
+  carry: 'OUT' | 'LATE' | null
   warrantyUntil: string | null
   /** 무상 수리 만료까지 남은 날. 지난 건은 음수. 없으면 null. */
   warrantyDays: number | null
@@ -95,6 +97,12 @@ export type AssetEventDto = {
   path: string | null
   /** 대여 연장(`LOAN_EXTEND`, 03-flows 28) — 이력 줄 "대여 연장 · 앞 날짜 → 새 날짜 · 사유" */
   loanExtend?: { from: string | null; to: string | null; reason: string | null }
+  /** 반입 연장(`CARRY_EXTEND`, 03-flows 29) — 대여 연장과 같은 꼴 */
+  carryExtend?: { from: string | null; to: string | null; reason: string | null }
+  /** 반출(`CARRY_OUT`) — 이력 줄 "반출 · 수리 맡김 · 승인 이름 · 반입 예정 날짜". 사유는 코드, 화면이 말로 바꾼다 */
+  carryOut?: { reason: string | null; memo: string | null; approver: string | null; dueAt: string | null }
+  /** 반입(`CARRY_IN`) — 반입일 */
+  carryIn?: { inAt: string | null }
 }
 
 /**
@@ -175,6 +183,11 @@ export type AssetDetailDto = {
   loan: { dueAt: string; extendCount: number } | null
   /** 보조저장매체 표시 분류(물려받은 것까지)인가 — 배정 칸에 승인자 · 사유 · 반납 예정일을 그린다 */
   removable: boolean
+  /**
+   * 지금 반출(03-flows 29, 03-decisions 13-256, 리뷰 R-194) — 반출 중일 때만. tag 는 "반출 중"(OUT) · 반입 예정일이 지나면 "반입 지연"(LATE).
+   * 사유 · 승인자는 싣지 않는다(메타 줄에 없음 — 반출 이력 줄에 남는다)
+   */
+  carry: { outAt: string; dueAt: string; tag: 'OUT' | 'LATE'; extendCount: number } | null
 }
 
 /** 대시보드의 자산 상태 막대 — 오늘 할 일 카드는 각 모듈의 조각이다(단계 U-7) */

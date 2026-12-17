@@ -48,7 +48,22 @@ export type Asset = {
   loanApproverId: string | null
   loanReason: string | null
   loanDueAt: string | null
+  /**
+   * 지금 반출(02-data-model `asset.carryOut*`, 03-decisions 13-256, 리뷰 R-194) — 반출 기록 때 채우고 반입 기록 때 비운다. 운영 상태와 무관.
+   * 날짜는 YYYY-MM-DD, 승인자는 임직원 id. 메모는 사유가 기타일 때 필수(다른 사유면 비어 있어도 된다).
+   */
+  carryOutAt: string | null
+  carryOutReason: CarryOutReason | null
+  carryOutMemo: string | null
+  carryOutApproverId: string | null
+  carryInDueAt: string | null
 }
+
+/** 반출 사유(03-flows 29) — 수리 맡김 · 외부 설치 · 출장/행사 · 기타 */
+export type CarryOutReason = 'REPAIR' | 'INSTALL' | 'TRIP' | 'OTHER'
+
+/** 반출 기록 때 받는 칸(03-flows 29) */
+export type AssetCarry = { outAt: string; reason: CarryOutReason; memo: string | null; approverId: string; dueAt: string }
 
 /** 대여 배정 때 받는 세 칸(03-flows 28) */
 export type AssetLoan = { approverId: string; reason: string; dueAt: string }

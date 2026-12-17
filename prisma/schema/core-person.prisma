@@ -58,6 +58,7 @@ model Person {
   managedAssets             Asset[]               @relation("AssetManager")
   pendingAssets             Asset[]               @relation("AssetManagerPending")
   loanApprovedAssets        Asset[]               @relation("AssetLoanApprover")
+  carryApprovedAssets       Asset[]               @relation("AssetCarryApprover")
   accountRequests           AccountRequest[]
 
   @@index([orgId])

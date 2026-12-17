@@ -400,6 +400,9 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `IMPORT_UPDATE` | 수정 | CSV 가져오기 |
 | `REVERT` | 수정 | 되돌리기 |
 | `LOAN_EXTEND` | 수정 | 대여 연장 |
+| `CARRY_OUT` | 수정 | 반출 |
+| `CARRY_IN` | 수정 | 반입 |
+| `CARRY_EXTEND` | 수정 | 반입 연장 |
 
 ### 대상 종류
 
@@ -466,6 +469,11 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `attrDefs` | 속성 정의 |
 | `autoRenew` | 자동 갱신 |
 | `blockedAt` | 차단 시각 |
+| `carryInDueAt` | 반입 예정일 |
+| `carryOutApproverId` | 반출 승인자 |
+| `carryOutAt` | 반출일 |
+| `carryOutMemo` | 반출 메모 |
+| `carryOutReason` | 반출 사유 |
 | `changes` | 변경 이력 필터 |
 | `children` | 하위 분류 |
 | `ciaA` | 가용성 점수 |
@@ -748,6 +756,11 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `MediaReviewCycle` | `QUARTER` | 분기 | 보조저장매체 실태 점검을 분기마다 한다(13-255) |
 | `MediaReviewCycle` | `HALF` | 반기 | 반기마다 한다 — 기본값 |
 | `MediaReviewCycle` | `YEAR` | 연 1회 | 해마다 한다 |
+| `PeriodicCheckTask` | `CARRY_REVIEW` | 반출입 이력 점검 | 분기 — 반출 · 반입 · 반입 연장 기록과 반출 중 · 반입 지연 자산을 점검했다(2.4.6, 13-256) |
+| `CarryOutReason` | `REPAIR` | 수리 맡김 | 수리를 위해 제조사 · 수리 업체에 맡겼다(03-flows 29) |
+| `CarryOutReason` | `INSTALL` | 외부 설치 | 회사 밖 장소에 설치했다 |
+| `CarryOutReason` | `TRIP` | 출장/행사 | 출장 · 행사에 가져갔다 |
+| `CarryOutReason` | `OTHER` | 기타 | 그 밖의 사유 — 메모가 필수다 |
 | `AuditItemStatus` | `PENDING` | 아직 | 이 회차에서 아직 확인하지 않았다 |
 | `AuditItemStatus` | `CHECKED` | 확인함 | 눈으로 확인했다 |
 | `AuditItemStatus` | `MISSING` | 미확인 · 유예 중 | 마감 때까지 확인하지 못했다. 1개월 유예가 돈다 |

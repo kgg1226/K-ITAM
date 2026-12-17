@@ -9,6 +9,7 @@ const base: Asset = {
   warrantyUntil: null, eolUntil: null, model: null, osProduct: null, osRelease: null, osEdition: null,
   purchasePrice: null, purchasedAt: null, noReplace: false,
   loanApproverId: null, loanReason: null, loanDueAt: null,
+  carryOutAt: null, carryOutReason: null, carryOutMemo: null, carryOutApproverId: null, carryInDueAt: null,
 }
 
 /** 03-flows 8 의 사고 상태 전이표를 그대로 옮긴 것. 빈 칸은 거부다. */
