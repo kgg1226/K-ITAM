@@ -3,7 +3,8 @@
 import { ko } from '../locales/ko'
 
 export type ActionBody =
-  | { action: 'ASSIGN'; holderId: string }
+  /** 보조저장매체 표시 분류면 대여 세 칸(03-flows 28, 리뷰 R-193) */
+  | { action: 'ASSIGN'; holderId: string; loan?: { approverId: string; reason: string; dueAt: string } }
   | { action: 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' }
   /** 폐기 확인(R-35) — 자산번호 · 시리얼을 다시 적고 사유를 받는다 */
   | { action: 'DISPOSE'; confirmAssetNo: string; confirmSerial: string | null; reason: string }

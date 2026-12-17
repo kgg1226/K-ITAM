@@ -14,6 +14,7 @@ import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { CheckRecord } from '@/core/ui/check-dialog'
 import { showDate } from '@/core/ui/date'
+import { assetListHref } from '@/core/ui/links'
 
 const t = common.checks
 
@@ -25,6 +26,10 @@ const LINK: Partial<Record<CheckTask, string>> = {
   PERMISSION_REVIEW: '/admin/log',
   NETWORK_MAP_REVIEW: '/network-map',
 }
+
+/** 보조저장매체 실태 점검(13-255) — 보조저장매체 표시 분류로 거른 자산 목록(관리대장) */
+const hrefOf = (locale: string, task: CheckTask): string | null =>
+  task === 'REMOVABLE_MEDIA_REVIEW' ? assetListHref(locale, { media: '1' }) : LINK[task] ? `/${locale}${LINK[task]}` : null
 
 function State({ r }: { r: PeriodicCheckRowDto }) {
   if (r.done) return <>{t.done(showDate(r.done.day), r.done.checker)}</>
@@ -58,7 +63,7 @@ export default async function PeriodicChecksPage(props: { params: Promise<{ loca
             <tr className="checks__group"><th scope="colgroup" colSpan={4}>{t.cycle[g.cycle]}</th></tr>
             {g.rows.map((r) => {
               const name = t.task[r.task]
-              const link = LINK[r.task]
+              const link = hrefOf(locale, r.task)
               return (
                 <tr key={r.task} className="checks__row" data-task={r.task}>
                   <th scope="row" className="checks__task">{name}</th>
@@ -66,7 +71,7 @@ export default async function PeriodicChecksPage(props: { params: Promise<{ loca
                   <td className="checks__state"><State r={r} /></td>
                   <td className="checks__act">
                     {link && (
-                      <Link href={`/${locale}${link}`} className="checks__link">{t.link[r.task as keyof typeof t.link]} →</Link>
+                      <Link href={link} className="checks__link">{t.link[r.task as keyof typeof t.link]} →</Link>
                     )}
                     {!r.done && (
                       <CheckRecord

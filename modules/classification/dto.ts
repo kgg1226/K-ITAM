@@ -26,6 +26,8 @@ export type ClassDto = {
   order: number
   /** 내용연수(년) — 이 분류에 적은 값만(물려받은 값 아님). 비었으면 null(02-data-model, 리뷰 R-99) */
   usefulLifeYears: number | null
+  /** 보조저장매체 표시 — 이 분류에 켠 값만(물려받은 값 아님, 13-255) */
+  removableMedia: boolean
 }
 
 /** 다음 자산번호 미리보기의 재료. 화면이 입력 중인 코드로 채워 보인다(`core/domain/asset-no-format` fillAssetNo). */
@@ -54,6 +56,8 @@ export type ClassLifeDto = {
   level: number
   own: number | null
   years: number | null
+  /** 보조저장매체 표시 — 물려받은 것까지(13-255) */
+  removable: boolean
   topId: string
   topName: string
   topOrder: number

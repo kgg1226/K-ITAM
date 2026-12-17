@@ -24,7 +24,8 @@ export type ExpiryItemDto = {
 
 /** 대시보드 "곧 만료" 한 줄 — 보증이나 계약(screens.md "대시보드", 단계 U-7b) */
 export type DueSoonDto = {
-  kind: 'WARRANTY' | 'CONTRACT'
+  /** LOAN — 보조저장매체 반납 예정(03-flows 28, 리뷰 R-193) */
+  kind: 'WARRANTY' | 'CONTRACT' | 'LOAN'
   /** 자산 id 또는 계약 id — 누르면 그 상세로 */
   id: string
   label: string

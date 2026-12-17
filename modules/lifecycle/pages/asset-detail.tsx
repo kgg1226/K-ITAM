@@ -17,7 +17,9 @@ import { DaysLeftBare } from '@/core/ui/days-left'
 import { common } from '@/core/locales/ko'
 import { listAssignablePeople } from '@/modules/directory/reads'
 import { getAsset, getAssetLife, listAssetManagerCandidates } from '../service'
-import { ciaSourceText, dayClass, daysUntil } from '../rules'
+import { ciaSourceText, dayClass, daysUntil, loanDueState } from '../rules'
+import { kstToday } from '@/core/domain/day'
+import { LoanExtend } from './loan-parts'
 import { ko } from '../locales/ko'
 import { AssetActions } from './asset-actions'
 import { AttachmentPanel } from './attachment-panel'
@@ -30,7 +32,7 @@ const HISTORY_FIRST = 5
 
 export default async function AssetDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
-  searchParams: Promise<{ history?: string | string[] }>
+  searchParams: Promise<{ history?: string | string[]; extend?: string | string[] }>
 }) {
   const ctx = await requireCtx()
   const { locale } = await props.params
@@ -61,6 +63,14 @@ export default async function AssetDetailPage(props: {
   // 사용자가 이 사람에게 숨김이면 id 도 오지 않는다(05-questions U4-3) — 그때는 남의 자산이므로 비어 있는 것으로 넘긴다.
   const extra = assetActionsOf(ctx, { id: a.id, holderId: a.holderId ?? null, opStatus: a.opStatus, incidentStatus: a.incidentStatus })
   const grade = securityGrade(a.cia.c, a.cia.i, a.cia.a)
+  // 보조저장매체 대여(screens "자산 상세" 2026-12-17, 03-flows 28) — 메타 줄 · ⋯ "대여 연장" · 30일 안 · 지남이면 메타 줄 끝 "연장"
+  const today = kstToday()
+  const loanState = a.loan ? loanDueState(a.loan.dueAt, today) : null
+  const canExtend = canWrite && a.loan !== null
+  const more = [
+    ...(canExtend ? [{ label: ko.loan.extend, href: `${base}?extend=1` }] : []),
+    ...extra.map((x) => ({ label: x.label, href: `/${locale}${x.href}` })),
+  ]
   const warrantyDays = daysUntil(a.warrantyUntil)
 
   return (
@@ -90,8 +100,24 @@ export default async function AssetDetailPage(props: {
         }
         primary={canWrite ? <Link className="btn btn--primary" href={assetEditHref(locale, a.id)}>{ko.edit}</Link> : undefined}
         // 위 층 모듈의 동작(분실 신고 등)은 더 보기에 — 주 버튼은 수정 하나다(03-decisions S-2)
-        more={extra.map((x) => ({ label: x.label, href: `/${locale}${x.href}` }))}
+        more={more}
       />
+
+      {a.loan && loanState && (
+        // 창(dialog)을 품으므로 <p> 가 아니라 <div> — 문단 안에 제목 · 폼을 둘 수 없다
+        <div className="loan-meta">
+          <span className="num">{ko.loan.metaDue(showDate(a.loan.dueAt))}</span>
+          {a.loan.extendCount > 0 && <span>{ko.loan.metaCount(a.loan.extendCount)}</span>}
+          {loanState.tone === 'soon' && <span className="num">{ko.loan.metaLeft(loanState.days)}</span>}
+          {loanState.tone === 'past' && <span className="num loan-meta__past">{ko.loan.metaPast(-loanState.days)}</span>}
+          {canExtend && (
+            <LoanExtend
+              url={`/api/lifecycle/assets/${a.id}/loan-extend`} dueAt={a.loan.dueAt} today={today} title={ko.loan.extend}
+              button={loanState.tone ? ko.loan.extendShort : undefined} openAtStart={q.extend === '1'}
+            />
+          )}
+        </div>
+      )}
 
       <ManagerTransferBox base={managerApi} view={a} body={ko.assetTransferBody} />
 
@@ -103,6 +129,8 @@ export default async function AssetDetailPage(props: {
           allowed={allowed}
           people={people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))}
           hasHolder={Boolean(a.holderId)}
+          removable={a.removable}
+          today={today}
         />
       )}
 
@@ -238,6 +266,13 @@ export default async function AssetDetailPage(props: {
                   <span className="asset-history__what">
                     <WorkTag work={assetEventWork(e.type).work} />
                     {assetEventWork(e.type).detail && <strong>{assetEventWork(e.type).detail}</strong>}
+                    {/* 대여 연장 — "앞 날짜 → 새 날짜 · 사유"(screens "자산 상세" 2026-12-17) */}
+                    {e.loanExtend && (
+                      <span className="asset-history__loan">
+                        <span className="num">{ko.loan.history(showDate(e.loanExtend.from ?? ''), showDate(e.loanExtend.to ?? ''))}</span>
+                        {e.loanExtend.reason && <span>{e.loanExtend.reason}</span>}
+                      </span>
+                    )}
                   </span>
                 </p>
                 <p className="asset-history__actor">

@@ -18,6 +18,7 @@ const base: Asset = {
   warrantyUntil: null, eolUntil: null,
   model: null, osProduct: null, osRelease: null, osEdition: null,
   purchasePrice: null, purchasedAt: null, noReplace: false,
+  loanApproverId: null, loanReason: null, loanDueAt: null,
 }
 const STATUSES: OpStatus[] = ['IN_STOCK', 'IN_USE', 'WIPE_REQUIRED', 'REPAIR', 'DISPOSED']
 const INCIDENTS: IncidentStatus[] = ['NONE', 'SUSPECT_LOST', 'INVESTIGATING', 'LOST']

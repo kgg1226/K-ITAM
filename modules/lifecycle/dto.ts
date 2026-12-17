@@ -93,6 +93,8 @@ export type AssetEventDto = {
   byManager: boolean
   /** 어느 화면에서 했나 — `after.path`. 없으면 null */
   path: string | null
+  /** 대여 연장(`LOAN_EXTEND`, 03-flows 28) — 이력 줄 "대여 연장 · 앞 날짜 → 새 날짜 · 사유" */
+  loanExtend?: { from: string | null; to: string | null; reason: string | null }
 }
 
 /**
@@ -166,6 +168,13 @@ export type AssetDetailDto = {
    */
   can: { write: boolean; assignManager: boolean; acceptManager: boolean }
   events: AssetEventDto[]
+  /**
+   * 보조저장매체 대여(03-flows 28, 03-decisions 13-255, 리뷰 R-193) — 사용 중이고 반납 예정일이 있을 때만. 연장 횟수는 지금 배정 뒤의
+   * `LOAN_EXTEND` 수. 승인자 · 사유는 싣지 않는다(화면 메타 줄에 없음 — 배정 이력에 남는다)
+   */
+  loan: { dueAt: string; extendCount: number } | null
+  /** 보조저장매체 표시 분류(물려받은 것까지)인가 — 배정 칸에 승인자 · 사유 · 반납 예정일을 그린다 */
+  removable: boolean
 }
 
 /** 대시보드의 자산 상태 막대 — 오늘 할 일 카드는 각 모듈의 조각이다(단계 U-7) */

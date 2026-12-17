@@ -399,6 +399,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `MANAGER_CHANGE` | 이동 | 관리 책임자 변경 |
 | `IMPORT_UPDATE` | 수정 | CSV 가져오기 |
 | `REVERT` | 수정 | 되돌리기 |
+| `LOAN_EXTEND` | 수정 | 대여 연장 |
 
 ### 대상 종류
 
@@ -513,6 +514,9 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `kind` | 종류 |
 | `label` | 라벨 |
 | `level` | 단계 |
+| `loanApproverId` | 대여 승인자 |
+| `loanDueAt` | 반납 예정일 |
+| `loanReason` | 대여 사유 |
 | `loginId` | 로그인 아이디 |
 | `managerId` | 관리 책임자 |
 | `managerPendingId` | 이관 대기 관리 책임자 |
@@ -590,6 +594,8 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `uploadedAt` | 올린 시각 |
 | `uploadedBy` | 올린 사람 |
 | `usefulLifeYears` | 내용연수(년) |
+| `removableMedia` | 보조저장매체 |
+| `mediaReviewCycle` | 보조저장매체 실태 점검 주기 |
 | `userId` | 로그인 계정 |
 | `userIds` | 로그인 계정 |
 | `vendor` | 공급사 |
@@ -633,6 +639,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `log_review` | `result` | `LogReviewResult` |
 | `periodic_check` | `result` | `LogReviewResult` |
 | `periodic_check` | `task` | `PeriodicCheckTask` |
+| `app_setting` | `mediaReviewCycle` | `MediaReviewCycle` |
 | `person` | `status` | `PersonStatus` |
 | `software` | `type` | `SoftwareType` |
 | `software_account` | `status` | `AccountStatus` |
@@ -737,6 +744,10 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `PeriodicCheckTask` | `PERMISSION_REVIEW` | 권한 검토 | 연 1회 — 실제 권한 내보내기로 권한을 검토했다(2.5.5) |
 | `PeriodicCheckTask` | `SECRET_ROTATION` | 비밀 값 교체 | 연 1회 — 서버의 비밀 값을 바꾸었다 |
 | `PeriodicCheckTask` | `NETWORK_MAP_REVIEW` | 구성도 현행화 | 연 1회 — 네트워크 구성도가 지금 망과 맞는지 확인했다(2.6.1, 13-253). 새 판을 올려도 저절로 완료되지 않는다 |
+| `PeriodicCheckTask` | `REMOVABLE_MEDIA_REVIEW` | 보조저장매체 실태 점검 | 설정 주기(기본 반기) — 보조저장매체 관리대장과 실물을 맞춰 보았다(2.10.7, 13-255) |
+| `MediaReviewCycle` | `QUARTER` | 분기 | 보조저장매체 실태 점검을 분기마다 한다(13-255) |
+| `MediaReviewCycle` | `HALF` | 반기 | 반기마다 한다 — 기본값 |
+| `MediaReviewCycle` | `YEAR` | 연 1회 | 해마다 한다 |
 | `AuditItemStatus` | `PENDING` | 아직 | 이 회차에서 아직 확인하지 않았다 |
 | `AuditItemStatus` | `CHECKED` | 확인함 | 눈으로 확인했다 |
 | `AuditItemStatus` | `MISSING` | 미확인 · 유예 중 | 마감 때까지 확인하지 못했다. 1개월 유예가 돈다 |

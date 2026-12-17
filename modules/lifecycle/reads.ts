@@ -98,6 +98,27 @@ export async function listWarrantyDue(
   })
 }
 
+/**
+ * 보조저장매체 반납 예정일이 `withinDays` 안이거나 지난 대여 자산(03-flows 28 "반납 알림", 03-decisions 13-255, 리뷰 R-193) — 사용 중이고
+ * 반납 예정일이 있는 것만. 대시보드 "곧 만료" 의 "반납" 줄(expiry)이 읽는다. 회수하면 `loan*` 이 비므로 저절로 빠진다.
+ */
+export async function listLoanDue(ctx: Ctx, withinDays = 30): Promise<WarrantyDueDto[]> {
+  requireRead(ctx)
+  const today = kstToday()
+  const until = new Date(`${today}T00:00:00.000Z`)
+  until.setUTCDate(until.getUTCDate() + withinDays)
+  const rows = await prisma.asset.findMany({
+    where: { opStatus: 'IN_USE', loanDueAt: { not: null, lte: until } },
+    select: { id: true, assetNo: true, name: true, loanDueAt: true },
+    orderBy: { loanDueAt: 'asc' },
+    take: 500,
+  })
+  return rows.map((r) => {
+    const on = dayOf(r.loanDueAt)!
+    return { assetId: r.id, assetNo: r.assetNo, name: r.name, on, days: daysBetween(today, on) }
+  })
+}
+
 /** OS 가 적힌 자산. 보안 지원 종료 판정(eol, 층 2)이 읽는다. */
 export type OsAssetDto = {
   assetId: string

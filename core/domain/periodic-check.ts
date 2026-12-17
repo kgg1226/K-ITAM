@@ -6,6 +6,7 @@ export const CHECK_TASKS = [
   'LOG_REVIEW', 'MONTHLY_EXPORT',
   'RESTORE_REHEARSAL', 'CLOUD_REVIEW',
   'ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW',
+  'REMOVABLE_MEDIA_REVIEW',
 ] as const
 export type CheckTask = (typeof CHECK_TASKS)[number]
 
@@ -21,7 +22,16 @@ export type CheckCycle = 'MONTHLY' | 'QUARTERLY' | 'HALF' | 'YEARLY'
 /** 화면 구획 순서 — 반기는 반기 업무가 생길 때(13-255) 그린다 */
 export const CHECK_CYCLES: readonly CheckCycle[] = ['MONTHLY', 'QUARTERLY', 'HALF', 'YEARLY']
 
-export const CHECK_CYCLE_OF: Readonly<Record<CheckTask, CheckCycle>> = {
+/** 보조저장매체 실태 점검 주기(02-data-model `app_setting.mediaReviewCycle`, 03-decisions 13-255) — 기본 반기 */
+export const MEDIA_REVIEW_CYCLES = ['QUARTER', 'HALF', 'YEAR'] as const
+export type MediaReviewCycle = (typeof MEDIA_REVIEW_CYCLES)[number]
+
+const MEDIA_CHECK_CYCLE: Readonly<Record<MediaReviewCycle, CheckCycle>> = { QUARTER: 'QUARTERLY', HALF: 'HALF', YEAR: 'YEARLY' }
+
+/** 주기가 코드에 고정된 업무 — 보조저장매체 실태 점검만 설정을 따른다 */
+type FixedCycleTask = Exclude<CheckTask, 'REMOVABLE_MEDIA_REVIEW'>
+
+export const CHECK_CYCLE_OF: Readonly<Record<FixedCycleTask, CheckCycle>> = {
   LOG_REVIEW: 'MONTHLY',
   MONTHLY_EXPORT: 'MONTHLY',
   RESTORE_REHEARSAL: 'QUARTERLY',
@@ -31,6 +41,14 @@ export const CHECK_CYCLE_OF: Readonly<Record<CheckTask, CheckCycle>> = {
   SECRET_ROTATION: 'YEARLY',
   // 구성도 현행화(03-decisions 13-253, 리뷰 R-191) — 새 판을 올려도 저절로 완료되지 않는다
   NETWORK_MAP_REVIEW: 'YEARLY',
+}
+
+/**
+ * 업무의 주기. 보조저장매체 실태 점검(13-255)은 설정값(`app_setting.mediaReviewCycle`)을 따르고 나머지는 고정이다.
+ * 주기를 바꾸면 그 업무의 대상 기간 꼴(`YYYY-Qn` · `YYYY-Hn` · `YYYY`)이 바뀐다 — 지난 꼴의 기록은 지우지 않고 그대로 남는다.
+ */
+export function checkCycleOf(task: CheckTask, mediaCycle: MediaReviewCycle = 'HALF'): CheckCycle {
+  return task === 'REMOVABLE_MEDIA_REVIEW' ? MEDIA_CHECK_CYCLE[mediaCycle] : CHECK_CYCLE_OF[task]
 }
 
 /** 메모 길이 상한(02-data-model `log_review.memo` · `periodic_check.memo`) */

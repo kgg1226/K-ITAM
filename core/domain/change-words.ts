@@ -183,6 +183,8 @@ export const ASSET_EVENT_WORKS: Readonly<Record<string, { work: ChangeWork; deta
   MANAGER_CHANGE: { work: '이동', detail: '관리 책임자 변경' },
   IMPORT_UPDATE: { work: '수정', detail: 'CSV 가져오기' },
   REVERT: { work: '수정', detail: '되돌리기' },
+  // 보조저장매체 대여 연장(03-flows 28, 03-decisions 13-255)
+  LOAN_EXTEND: { work: '수정', detail: '대여 연장' },
 }
 
 /** 기록의 대상(`change_log.entity`) → 대상 종류의 말 */
@@ -317,6 +319,9 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   kind: '종류',
   label: '라벨',
   level: '단계',
+  loanApproverId: '대여 승인자',
+  loanDueAt: '반납 예정일',
+  loanReason: '대여 사유',
   loginId: '로그인 아이디',
   managerId: '관리 책임자',
   managerPendingId: '이관 대기 관리 책임자',
@@ -399,6 +404,8 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   uploadedAt: '올린 시각',
   uploadedBy: '올린 사람',
   usefulLifeYears: '내용연수(년)',
+  removableMedia: '보조저장매체',
+  mediaReviewCycle: '보조저장매체 실태 점검 주기',
   userId: '로그인 계정',
   userIds: '로그인 계정',
   vendor: '공급사',
@@ -438,6 +445,7 @@ export const CHANGE_ENUM_AXES: Readonly<Record<string, string>> = {
   'log_review.result': 'LogReviewResult',
   'periodic_check.result': 'LogReviewResult',
   'periodic_check.task': 'PeriodicCheckTask',
+  'app_setting.mediaReviewCycle': 'MediaReviewCycle',
   'import_batch.status': 'ImportStatus',
   'person.status': 'PersonStatus',
   'software.type': 'SoftwareType',
@@ -459,8 +467,9 @@ export const CHANGE_ENUM_WORDS: Readonly<Record<string, Readonly<Record<string, 
   PeriodicCheckTask: {
     MONTHLY_EXPORT: '월간 내보내기 확인', RESTORE_REHEARSAL: '복구 리허설', CLOUD_REVIEW: '클라우드 보안 설정 점검',
     ASSET_AUDIT: '자산 실사', PERMISSION_REVIEW: '권한 검토', SECRET_ROTATION: '비밀 값 교체',
-    NETWORK_MAP_REVIEW: '구성도 현행화',
+    NETWORK_MAP_REVIEW: '구성도 현행화', REMOVABLE_MEDIA_REVIEW: '보조저장매체 실태 점검',
   },
+  MediaReviewCycle: { QUARTER: '분기', HALF: '반기', YEAR: '연 1회' },
   PersonStatus: { ACTIVE: '재직', ON_LEAVE: '휴직', LEFT: '퇴사' },
   SoftwareType: { SAAS: 'SaaS', INTERNAL: '내부 시스템', PACKAGE: '패키지' },
   AccountStatus: { ACTIVE: '활성', SUSPENDED: '비활성', RELEASED: '해제됨' },

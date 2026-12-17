@@ -6,25 +6,33 @@ import { useRouter } from 'next/navigation'
 import { ko } from '../locales/ko'
 import { DISPOSE_REASON_MAX, disposeMismatch } from '../rules'
 import { sendAction, type ActionBody } from './action-send'
+import { EMPTY_LOAN, LoanFields, type LoanValue } from './loan-parts'
+import { loanProblem } from '../rules'
 
 type Action = 'ASSIGN' | 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' | 'REPAIR_OUT' | 'DISPOSE'
 type Person = { id: string; name: string; orgName: string | null; title: string | null }
 
 /** 전이표에서 허용된 동작만 버튼으로 받는다. 화면이 규칙을 다시 판단하지 않는다. */
 export function AssetActions({
-  assetId, assetNo, serial, allowed, people, hasHolder,
+  assetId, assetNo, serial, allowed, people, hasHolder, removable = false, today = '',
 }: {
   assetId: string
   /** 폐기 확인에서 다시 적을 값(R-35). 시리얼이 없으면(또는 이 사람에게 숨김이면) 자산번호만 묻는다 */
   assetNo: string
   serial: string | null
   allowed: Action[]; people: Person[]; hasHolder: boolean
+  /** 보조저장매체 표시 분류 — 배정 칸 아래 승인자 · 사유 · 반납 예정일(03-flows 28, 리뷰 R-193) */
+  removable?: boolean
+  /** 한국 날짜 — 반납 예정일은 이보다 뒤 */
+  today?: string
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [open, setOpen] = useState<Action | null>(null)
   const [holderId, setHolderId] = useState('')
+  const [loan, setLoan] = useState<LoanValue>(EMPTY_LOAN)
+  const loanBad = removable && loanProblem(loan, today) !== null
   // 폐기 확인 — 사람이 다시 적는 값과 사유(03-decisions 13-10 · R-35)
   const [typedNo, setTypedNo] = useState('')
   const [typedSerial, setTypedSerial] = useState('')
@@ -80,8 +88,9 @@ export function AssetActions({
               </option>
             ))}
           </select>
-          <button type="button" className="btn btn--primary" disabled={busy || !holderId}
-            onClick={() => run({ action: 'ASSIGN', holderId })}>{ko.action.ASSIGN}</button>
+          {removable && <LoanFields people={people} value={loan} onChange={setLoan} today={today} />}
+          <button type="button" className="btn btn--primary" disabled={busy || !holderId || loanBad}
+            onClick={() => run(removable ? { action: 'ASSIGN', holderId, loan } : { action: 'ASSIGN', holderId })}>{ko.action.ASSIGN}</button>
           <button type="button" className="btn" disabled={busy}
             onClick={() => setOpen(null)}>{ko.cancel}</button>
         </div>

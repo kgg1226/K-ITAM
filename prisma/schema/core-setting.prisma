@@ -17,7 +17,16 @@ model AppSetting {
   /// 관리자 설정 › 알림 · Slack 의 "Slack 주소"(03-decisions 13-147, 리뷰 R-62). `https://hooks.slack.com/services/` 로 시작하는 것만 받는다.
   /// 서버 설정 `SLACK_WEBHOOK_URL` 이 있으면 그것이 먼저다. **비밀값** — 화면 · dto · 로그 · 변경 이력에 싣지 않는다(끝 네 자리만 화면에)
   slackWebhookUrl        String?   @map("slack_webhook_url")
+  /// 정기 점검 "보조저장매체 실태 점검" 주기(02-data-model, 03-decisions 13-255, 리뷰 R-193). 최고 관리자 설정에서 바꾼다(SETTING_UPDATE)
+  mediaReviewCycle       MediaReviewCycle @default(HALF) @map("media_review_cycle")
   updatedAt              DateTime  @updatedAt @map("updated_at")
 
   @@map("app_setting")
+}
+
+/// 보조저장매체 실태 점검 주기(03-decisions 13-255)
+enum MediaReviewCycle {
+  QUARTER
+  HALF
+  YEAR
 }

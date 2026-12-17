@@ -138,7 +138,7 @@ export async function listLeafClasses(ctx: Ctx): Promise<ClassDto[]> {
     .filter((r) => r._count.children === 0)
     .map((r) => ({
       id: r.id, version: r.version, parentId: r.parentId, level: r.level as 1 | 2 | 3,
-      name: r.name, code: r.code, order: r.order, usefulLifeYears: r.usefulLifeYears,
+      name: r.name, code: r.code, order: r.order, usefulLifeYears: r.usefulLifeYears, removableMedia: r.removableMedia,
     }))
 }
 
@@ -184,7 +184,7 @@ export async function findLeafClassByCode(ctx: Ctx, code: string): Promise<{ id:
 export async function listClassLives(ctx: Ctx): Promise<ClassLifeDto[]> {
   requireRead(ctx)
   const rows = await prisma.classification.findMany({
-    select: { id: true, parentId: true, level: true, name: true, order: true, usefulLifeYears: true },
+    select: { id: true, parentId: true, level: true, name: true, order: true, usefulLifeYears: true, removableMedia: true },
     orderBy: [{ level: 'asc' }, { order: 'asc' }, { name: 'asc' }],
   })
   const byId = new Map(rows.map((r) => [r.id, r]))
@@ -197,7 +197,17 @@ export async function listClassLives(ctx: Ctx): Promise<ClassLifeDto[]> {
     return {
       id: r.id, parentId: r.parentId, level: r.level, own: r.usefulLifeYears,
       years: inheritedLifeYears(chain.map((c) => c.usefulLifeYears)),
+      // 보조저장매체 표시 — 위에서 하나라도 켜면 켜짐(02-data-model `classification.removableMedia`, 13-255)
+      removable: chain.some((c) => c.removableMedia),
       topId: top.id, topName: top.name, topOrder: top.order, path: chain.map((c) => c.name),
     }
   })
+}
+
+/**
+ * 보조저장매체 표시가 켜진 분류 — 물려받은 것까지(02-data-model `classification.removableMedia`, 03-decisions 13-255, 리뷰 R-193).
+ * 자산 배정의 대여 칸 · 관리대장 거르기(lifecycle)가 쓴다.
+ */
+export async function listRemovableClassIds(ctx: Ctx): Promise<string[]> {
+  return (await listClassLives(ctx)).filter((c) => c.removable).map((c) => c.id)
 }

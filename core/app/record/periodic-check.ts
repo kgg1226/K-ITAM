@@ -4,13 +4,14 @@
 // 기록은 로그인 이력 화면과 같은 창구(`/api/ip-guard/log-review`)로 남겨 두 화면이 같은 한 줄을 본다(13-249 ⑤).
 // 조회 · 저장 모두 줄마다 서버가 판정한다(`canCheckTask`, 절대 규칙 7). 볼 줄이 없으면 탭이 없다(404).
 
+import type { Prisma } from '@prisma/client'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canCheckTask, canSeePeriodicChecks } from '@/core/domain/auth/policy'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { kstToday } from '@/core/domain/day'
 import {
-  CHECK_CYCLE_OF, CHECK_TASKS, checkMemoError, checkTarget, isStoredCheckTask, periodLabel, previousPeriod, currentPeriod,
-  type CheckCycle, type CheckResult, type CheckTask, type StoredCheckTask,
+  CHECK_TASKS, checkCycleOf, checkMemoError, checkTarget, isStoredCheckTask, periodLabel, previousPeriod, currentPeriod,
+  type CheckCycle, type CheckResult, type CheckTask, type MediaReviewCycle, type StoredCheckTask,
 } from '@/core/domain/periodic-check'
 import { common } from '@/core/locales/ko'
 import { prisma } from '@/core/infra/db'
@@ -44,12 +45,18 @@ function periodsToRead(cycle: CheckCycle, today: string): string[] {
   return [previousPeriod(cycle, now), now]
 }
 
+/** 보조저장매체 실태 점검 주기 — 설정 한 줄(13-255). 설정 줄이 없으면 기본 반기 */
+async function mediaCycle(tx: Pick<Prisma.TransactionClient, 'appSetting'> = prisma): Promise<MediaReviewCycle> {
+  const s = await tx.appSetting.findUnique({ where: { id: 1 }, select: { mediaReviewCycle: true } })
+  return s?.mediaReviewCycle ?? 'HALF'
+}
+
 type DoneRow = { period: string; at: Date; by: string; result: CheckResult }
 
-async function doneOf(tasks: readonly CheckTask[], today: string): Promise<Map<CheckTask, DoneRow[]>> {
+async function doneOf(tasks: readonly CheckTask[], today: string, media: MediaReviewCycle): Promise<Map<CheckTask, DoneRow[]>> {
   const out = new Map<CheckTask, DoneRow[]>(tasks.map((t) => [t, []]))
   const stored = tasks.filter(isStoredCheckTask)
-  const wanted = [...new Set(stored.flatMap((t) => periodsToRead(CHECK_CYCLE_OF[t], today)))]
+  const wanted = [...new Set(stored.flatMap((t) => periodsToRead(checkCycleOf(t, media), today)))]
   const [checks, reviews] = await Promise.all([
     stored.length === 0 ? [] : prisma.periodicCheck.findMany({
       where: { task: { in: stored }, period: { in: wanted } },
@@ -71,10 +78,11 @@ async function doneOf(tasks: readonly CheckTask[], today: string): Promise<Map<C
 export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Promise<PeriodicChecksDto> {
   const tasks = visibleTasks(ctx)
   const today = kstToday(now)
-  const done = await doneOf(tasks, today)
+  const media = await mediaCycle()
+  const done = await doneOf(tasks, today, media)
   const name = await actorNameLabeler([...done.values()].flat().map((d) => d.by))
   const rows = tasks.map((task): PeriodicCheckRowDto => {
-    const cycle = CHECK_CYCLE_OF[task]
+    const cycle = checkCycleOf(task, media)
     const mine = done.get(task) ?? []
     const target = checkTarget(cycle, today, new Set(mine.map((d) => d.period)))
     const hit = mine.find((d) => d.period === target.period)
@@ -107,10 +115,10 @@ export async function createPeriodicCheck(
   if (bad === 'required') throw new Invalid(common.reviewMemoRequired)
   if (bad === 'tooLong') throw new Invalid(common.reviewMemoTooLong)
   const today = kstToday(now)
-  const cycle = CHECK_CYCLE_OF[task]
   const memo = input.memo.trim() || null
   try {
     await prisma.$transaction(async (tx) => {
+      const cycle = checkCycleOf(task, await mediaCycle(tx))
       const done = await tx.periodicCheck.findMany({
         where: { task, period: { in: periodsToRead(cycle, today) } }, select: { period: true },
       })

@@ -16,7 +16,7 @@ export const ko = {
   soonTitle: '곧 만료',
   /** 곧 만료 칸 넷(13-193 ③) — 종류 꼬리표 · 대상 · 날짜 · 남은 날("n일 남음 / n일 지남") */
   soonCols: { kind: '종류', target: '대상', on: '날짜', days: '남은 날' },
-  soonKind: { WARRANTY: '무상 수리', CONTRACT: '계약 갱신' },
+  soonKind: { WARRANTY: '무상 수리', CONTRACT: '계약 갱신', LOAN: '반납' },
   soonEmpty: '30일 안에 끝나는 무상 수리 · 계약이 없습니다.',
   expiryTodayParts: (contracts: number, warranty: number) => `계약 ${contracts} · 무상 수리 ${warranty}`,
   // 비용 조회 권한이 없을 때 — 계약 수를 보이지 않는다(리뷰 R-63 가)

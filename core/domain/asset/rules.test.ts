@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { TransitionDenied } from '@/core/domain/errors'
 import {
-  ACTION_FROM, LEAVE_BLOCKING_STATUSES, acceptReturn, assign, blocksLeave, canAssign, canTransition, completeWipe, dispose, repairIn, repairOut,
+  ACTION_FROM, LEAVE_BLOCKING_STATUSES, acceptReturn, assign, blocksLeave, canAssign, canExtendLoan, canTransition, completeWipe, dispose,
+  extendLoan, loanDueOk, loanExtendCount, repairIn, repairOut,
   type OpAction,
 } from './rules'
 import type { Asset, Cia, OpStatus } from './types'
@@ -13,6 +14,7 @@ const base: Asset = {
   warrantyUntil: null, eolUntil: null,
   model: null, osProduct: null, osRelease: null, osEdition: null,
   purchasePrice: null, purchasedAt: null, noReplace: false,
+  loanApproverId: null, loanReason: null, loanDueAt: null,
 }
 const high: Cia = { c: 3, i: 2, a: 3 }
 const grade = { cia: high, jobRoleId: 'r1' }
@@ -163,5 +165,49 @@ describe('퇴사를 막는 상태(03-decisions 13-155 · 리뷰 R-68)', () => {
     expect(blocksLeave('WIPE_REQUIRED')).toBe(false)
     expect(blocksLeave('IN_STOCK')).toBe(false)
     expect(blocksLeave('DISPOSED')).toBe(false)
+  })
+})
+
+// 보조저장매체 대여(03-flows 28, 03-decisions 13-255, 리뷰 R-193)
+describe('보조저장매체 대여 · 연장', () => {
+  const loan = { approverId: 'p9', reason: '외부 교육 자료 옮김', dueAt: '2026-12-31' }
+
+  it('배정하면 대여 세 칸을 채우고, 대여가 아니면 비운다', () => {
+    const r = assign(base, 'p1', grade, loan)
+    expect([r.loanApproverId, r.loanReason, r.loanDueAt]).toEqual(['p9', '외부 교육 자료 옮김', '2026-12-31'])
+    const plain = assign({ ...base, loanApproverId: 'old', loanReason: 'x', loanDueAt: '2020-01-01' }, 'p1', grade)
+    expect([plain.loanApproverId, plain.loanReason, plain.loanDueAt]).toEqual([null, null, null])
+  })
+
+  it('회수하면 대여가 끝난다 — 세 칸을 비운다', () => {
+    const r = acceptReturn(assign(base, 'p1', grade, loan))
+    expect([r.opStatus, r.loanApproverId, r.loanReason, r.loanDueAt]).toEqual(['WIPE_REQUIRED', null, null, null])
+  })
+
+  it('새 반납 예정일 — 오늘보다 뒤, 연장이면 지금 예정일보다도 뒤', () => {
+    expect(loanDueOk('2026-12-18', '2026-12-17')).toBe(true)
+    expect(loanDueOk('2026-12-17', '2026-12-17')).toBe(false)
+    expect(loanDueOk('2027-01-01', '2026-12-17', '2026-12-31')).toBe(true)
+    expect(loanDueOk('2026-12-31', '2026-12-17', '2026-12-31')).toBe(false)
+    expect(loanDueOk('2026-12-20', '2026-12-17', '2026-12-31')).toBe(false)
+    // 예정일이 이미 지났으면 오늘이 기준이다
+    expect(loanDueOk('2026-12-17', '2026-12-17', '2026-12-10')).toBe(false)
+    expect(loanDueOk('2026-12-18', '2026-12-17', '2026-12-10')).toBe(true)
+  })
+
+  it('연장은 사용 중인 대여 자산만 — 반납 예정일만 바꾸고 승인자 · 사유는 그대로', () => {
+    const lent = assign(base, 'p1', grade, loan)
+    expect(canExtendLoan(lent)).toBe(true)
+    const r = extendLoan(lent, '2027-03-31')
+    expect([r.loanDueAt, r.loanApproverId, r.loanReason]).toEqual(['2027-03-31', 'p9', '외부 교육 자료 옮김'])
+    expect(canExtendLoan(assign(base, 'p1', grade))).toBe(false)
+    expect(() => extendLoan(acceptReturn(lent), '2027-03-31')).toThrow(TransitionDenied)
+  })
+
+  it('연장 횟수 — 지금 배정 뒤의 LOAN_EXTEND 만 센다', () => {
+    expect(loanExtendCount([])).toBe(0)
+    expect(loanExtendCount(['ASSIGN', 'LOAN_EXTEND', 'LOAN_EXTEND'])).toBe(2)
+    expect(loanExtendCount(['ASSIGN', 'LOAN_EXTEND', 'RETURN', 'ASSIGN'])).toBe(0)
+    expect(loanExtendCount(['ASSIGN', 'LOAN_EXTEND', 'RETURN', 'ASSIGN', 'LOAN_EXTEND'])).toBe(1)
   })
 })

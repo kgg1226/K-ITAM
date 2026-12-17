@@ -26,13 +26,13 @@ const MAX_DEPTH = 3
 
 type Row = {
   id: string; parentId: string | null; level: number
-  name: string; code: string; order: number; version: number; usefulLifeYears: number | null
+  name: string; code: string; order: number; version: number; usefulLifeYears: number | null; removableMedia: boolean
 }
 
 function toDto(r: Row): ClassDto {
   return {
     id: r.id, version: r.version, parentId: r.parentId, level: r.level as 1 | 2 | 3,
-    name: r.name, code: r.code, order: r.order, usefulLifeYears: r.usefulLifeYears,
+    name: r.name, code: r.code, order: r.order, usefulLifeYears: r.usefulLifeYears, removableMedia: r.removableMedia,
   }
 }
 
@@ -210,7 +210,11 @@ export async function createClass(
 
 export async function updateClass(
   ctx: Ctx,
-  input: { id: string; version: number; name?: string; code?: string; order?: number; usefulLifeYears?: number | null },
+  input: {
+    id: string; version: number; name?: string; code?: string; order?: number; usefulLifeYears?: number | null
+    /** 보조저장매체 표시(13-255) — 빠지면 그대로 */
+    removableMedia?: boolean
+  },
 ): Promise<ClassDto> {
   requireManage(ctx)
   if (input.code !== undefined) assertCode(input.code)
@@ -233,6 +237,7 @@ export async function updateClass(
           ...(input.code !== undefined ? { code: input.code } : {}),
           ...(input.order !== undefined ? { order: input.order } : {}),
           ...(input.usefulLifeYears !== undefined ? { usefulLifeYears: input.usefulLifeYears } : {}),
+          ...(input.removableMedia !== undefined ? { removableMedia: input.removableMedia } : {}),
           version: { increment: 1 },
         },
       })

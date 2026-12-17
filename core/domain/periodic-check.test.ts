@@ -1,18 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import {
-  CHECK_CYCLE_OF, CHECK_TASKS, checkMemoError, checkTarget, currentPeriod, isStoredCheckTask, periodDeadline, periodLabel, previousPeriod,
+  CHECK_TASKS, checkCycleOf, checkMemoError, checkTarget, currentPeriod, isStoredCheckTask, periodDeadline, periodLabel, previousPeriod,
 } from './periodic-check'
 import { CHANGE_ENUM_WORDS } from './change-words'
 import { common } from '@/core/locales/ko'
 
 // 03-flows 26 "대상 기간 · 기한" · "기한 지남" — 한국 날짜(부르는 쪽이 kstToday 로 넘긴다)
 describe('정기 점검 — 대상 기간 · 기한(03-flows 26)', () => {
-  it('업무 여덟과 주기 — 매월 둘 · 분기 둘 · 연 1회 넷(구성도 현행화 R-191), 로그 점검만 log_review', () => {
-    expect(CHECK_TASKS).toHaveLength(8)
-    const by = (c: string) => CHECK_TASKS.filter((t) => CHECK_CYCLE_OF[t] === c)
+  it('업무 아홉과 주기 — 매월 둘 · 분기 둘 · 연 1회 넷(구성도 현행화 R-191) · 보조저장매체 실태 점검은 설정(기본 반기, R-193), 로그 점검만 log_review', () => {
+    expect(CHECK_TASKS).toHaveLength(9)
+    const by = (c: string) => CHECK_TASKS.filter((t) => checkCycleOf(t) === c)
     expect(by('MONTHLY')).toEqual(['LOG_REVIEW', 'MONTHLY_EXPORT'])
     expect(by('QUARTERLY')).toEqual(['RESTORE_REHEARSAL', 'CLOUD_REVIEW'])
+    expect(by('HALF')).toEqual(['REMOVABLE_MEDIA_REVIEW'])
     expect(by('YEARLY')).toEqual(['ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW'])
+    // 설정 주기(13-255) — 분기 · 반기 · 연 1회. 다른 업무는 설정과 무관하다
+    expect(checkCycleOf('REMOVABLE_MEDIA_REVIEW', 'QUARTER')).toBe('QUARTERLY')
+    expect(checkCycleOf('REMOVABLE_MEDIA_REVIEW', 'HALF')).toBe('HALF')
+    expect(checkCycleOf('REMOVABLE_MEDIA_REVIEW', 'YEAR')).toBe('YEARLY')
+    expect(checkCycleOf('CLOUD_REVIEW', 'YEAR')).toBe('QUARTERLY')
     expect(isStoredCheckTask('LOG_REVIEW')).toBe(false)
     expect(isStoredCheckTask('CLOUD_REVIEW')).toBe(true)
     expect(isStoredCheckTask('NOPE')).toBe(false)
@@ -43,6 +49,10 @@ describe('정기 점검 — 대상 기간 · 기한(03-flows 26)', () => {
     expect(currentPeriod('HALF', '2026-07-01')).toBe('2026-H2')
     expect(periodDeadline('HALF', '2026-H1')).toBe('2026-06-30')
     expect(previousPeriod('HALF', '2026-H1')).toBe('2025-H2')
+    // 보조저장매체 실태 점검(R-193) — 반기 기한은 반기 마지막 날, 앞 반기가 미완료면 그 반기가 기한 지남
+    expect(periodDeadline('HALF', '2026-H2')).toBe('2026-12-31')
+    expect(checkTarget('HALF', '2026-12-17', new Set())).toEqual({ period: '2026-H1', deadline: '2026-06-30', overdue: true })
+    expect(checkTarget('HALF', '2026-12-17', new Set(['2026-H1']))).toEqual({ period: '2026-H2', deadline: '2026-12-31', overdue: false })
     expect(currentPeriod('YEARLY', '2026-12-31')).toBe('2026')
     expect(periodDeadline('YEARLY', '2026')).toBe('2026-12-31')
     expect(previousPeriod('YEARLY', '2027')).toBe('2026')

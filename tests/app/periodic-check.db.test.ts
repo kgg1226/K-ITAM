@@ -7,6 +7,7 @@ import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { asCtx, asSuper, asUser } from '@/tests/ctx'
 import { countOpenPeriodicChecks, createPeriodicCheck, listPeriodicChecks } from '@/core/app/record/periodic-check'
 import { createLogReview } from '@/modules/ip-guard/service'
+import { getMediaReviewCycle, updateMediaReviewCycle } from '@/core/app/settings/media-cycle'
 
 const sup = asSuper('u-super')
 // 한국 2026-12-17 10:00 — 매월은 11월분(기한 12/10 지남), 분기는 앞 분기 3분기가 기한 지남, 연 1회는 지난해 2025 가 기한 지남
@@ -18,15 +19,18 @@ afterAll(async () => { await cleanDb(); await prisma.$disconnect() })
 const row = async (ctx = sup, task: string) => (await listPeriodicChecks(ctx, now)).rows.find((r) => r.task === task)!
 
 describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는다', () => {
-  it('최고 관리자는 여덟 줄(구성도 현행화 R-191) — 기록이 없으면 앞 기간이 기한 지남으로 남는다', async () => {
+  it('최고 관리자는 아홉 줄(구성도 현행화 R-191 · 보조저장매체 실태 점검 R-193) — 기록이 없으면 앞 기간이 기한 지남으로 남는다', async () => {
     const { rows } = await listPeriodicChecks(sup, now)
     expect(rows.map((r) => r.task)).toEqual([
       'LOG_REVIEW', 'MONTHLY_EXPORT', 'RESTORE_REHEARSAL', 'CLOUD_REVIEW', 'ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW',
+      'REMOVABLE_MEDIA_REVIEW',
     ])
+    // 설정 주기 기본 반기 — 앞 반기(상반기)가 미완료면 그 반기가 기한 지남
+    expect(rows.find((r) => r.task === 'REMOVABLE_MEDIA_REVIEW')).toMatchObject({ cycle: 'HALF', period: '2026-H1', deadline: '2026-06-30', overdue: true })
     expect(rows.find((r) => r.task === 'MONTHLY_EXPORT')).toMatchObject({ period: '2026-11', periodLabel: '2026/11', overdue: true, done: null })
     expect(rows.find((r) => r.task === 'CLOUD_REVIEW')).toMatchObject({ period: '2026-Q3', deadline: '2026-09-30', overdue: true })
     expect(rows.find((r) => r.task === 'SECRET_ROTATION')).toMatchObject({ period: '2025', overdue: true })
-    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 8, overdue: 8 })
+    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 9, overdue: 9 })
   })
 
   it('완료 기록 — 그 기간이 완료로 보이고, 다음 기간으로 넘어가며, change_log 에 PERIODIC_CHECK 한 줄', async () => {
@@ -58,7 +62,7 @@ describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는�
   it('로그 점검 줄은 log_review 와 같은 기록 — 로그인 이력 화면에서 남겨도 완료로 보인다', async () => {
     await createLogReview(sup, { result: 'OK', memo: '' }, now)
     expect(await row(sup, 'LOG_REVIEW')).toMatchObject({ period: '2026-11', overdue: false, done: { day: '2026-12-17', result: 'OK' } })
-    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 7, overdue: 7 })
+    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 8, overdue: 8 })
   })
 
   it('권한 — 로그인 이력 조회는 로그 점검 줄만, export 조회는 월간 내보내기 확인만, 남의 줄은 저장도 거절(404)', async () => {
@@ -72,5 +76,18 @@ describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는�
     // 볼 줄이 없으면 탭이 없다
     await expect(listPeriodicChecks(asUser('u-none'), now)).rejects.toBeInstanceOf(NotFound)
     expect(await prisma.periodicCheck.count()).toBe(1)
+  })
+
+  it('보조저장매체 실태 점검 주기(R-193) — 최고 관리자가 바꾸면 SETTING_UPDATE 한 줄, 그 주기의 구획 · 기간으로 바뀐다', async () => {
+    expect(await getMediaReviewCycle(sup)).toBe('HALF')
+    expect(await updateMediaReviewCycle(sup, 'HALF')).toEqual({ changed: 0 })
+    expect(await updateMediaReviewCycle(sup, 'QUARTER')).toEqual({ changed: 1 })
+    expect(await row(sup, 'REMOVABLE_MEDIA_REVIEW')).toMatchObject({ cycle: 'QUARTERLY', period: '2026-Q3', overdue: true })
+    await createPeriodicCheck(sup, { task: 'REMOVABLE_MEDIA_REVIEW', period: '2026-Q3', result: 'OK', memo: '' }, now)
+    expect(await row(sup, 'REMOVABLE_MEDIA_REVIEW')).toMatchObject({ period: '2026-Q4', overdue: false, done: null })
+    const log = await prisma.changeLog.findMany({ where: { type: 'SETTING_UPDATE', entityId: 'mediaReviewCycle' } })
+    expect(log.map((l) => [l.before, l.after])).toEqual([[{ mediaReviewCycle: 'HALF' }, { mediaReviewCycle: 'QUARTER' }]])
+    // 최고 관리자가 아니면 없는 화면처럼 404
+    await expect(updateMediaReviewCycle(asUser('u-none'), 'YEAR')).rejects.toBeInstanceOf(NotFound)
   })
 })

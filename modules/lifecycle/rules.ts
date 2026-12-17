@@ -1,6 +1,6 @@
 // 순수 함수만 둔다. 상태 전이 자체는 core/domain/asset/rules.ts 가 정본이다.
-import { ACTION_FROM, blocksLeave, type OpAction } from '@/core/domain/asset/rules'
-import { DAY_RE, daysBetween, kstDayOf, kstToday } from '@/core/domain/day'
+import { ACTION_FROM, LOAN_REASON_MAX, blocksLeave, loanDueOk, type OpAction } from '@/core/domain/asset/rules'
+import { DAY_RE, daysBetween, isRealDay, kstDayOf, kstToday } from '@/core/domain/day'
 import type { AssetDetailDto, IncidentStatus, OpStatus } from './dto'
 import { ko } from './locales/ko'
 import { listOf, pickMany, pickOp, type FilterOp, type QueryValue, type SentenceRow } from '@/core/domain/multi-filter'
@@ -90,6 +90,42 @@ export function disposeMismatch(
 }
 
 /**
+ * 보조저장매체 대여 칸(03-flows 28, 03-decisions 13-255, 리뷰 R-193) — 배정 창의 승인자 · 사유 · 반납 예정일, 연장 창의 새 날짜 · 사유.
+ * 맞으면 null, 아니면 칸 아래 붙일 말. 화면과 service 가 같은 판정을 쓴다. 날짜는 YYYY-MM-DD(한국 날짜).
+ * @param current 연장일 때 지금 반납 예정일 — 새 날짜는 이보다도 뒤여야 한다
+ */
+export function loanProblem(
+  l: { approverId?: string | null; reason?: string | null; dueAt?: string | null },
+  today: string,
+  current: string | null = null,
+  needApprover = current === null,
+): { field: 'approverId' | 'reason' | 'dueAt'; message: string } | null {
+  if (needApprover && !l.approverId) return { field: 'approverId', message: ko.loanApproverMissing }
+  const reason = (l.reason ?? '').trim()
+  if (!reason) return { field: 'reason', message: ko.loanReasonMissing }
+  if (reason.length > LOAN_REASON_MAX) return { field: 'reason', message: ko.loanReasonTooLong(LOAN_REASON_MAX) }
+  const due = loanDueProblem(l.dueAt ?? '', today, current)
+  return due ? { field: 'dueAt', message: due } : null
+}
+
+/** 반납 예정일 칸 하나의 판정 — 다른 칸이 비어 있어도 날짜 칸 아래 글자를 따로 보인다 */
+export function loanDueProblem(due: string, today: string, current: string | null = null): string | null {
+  if (!DAY_RE.test(due) || !isRealDay(due)) return ko.loanDueMissing
+  if (!loanDueOk(due, today, current)) return current === null ? ko.loanDueAfterToday : ko.loanDueAfter
+  return null
+}
+
+/**
+ * 자산 상세 메타 줄(screens "자산 상세" 2026-12-17) — 반납 예정일까지 남은 날. 30일 안이면 "n일 남음", 지났으면 "n일 지남"(주황),
+ * 그 밖이면 보이지 않는다. 30일 안이거나 지났을 때만 메타 줄 끝 "연장" 단추를 그린다.
+ */
+export const LOAN_SOON_DAYS = 30
+export function loanDueState(dueAt: string, today: string): { days: number; tone: '' | 'soon' | 'past' } {
+  const days = daysBetween(today, dueAt)
+  return { days, tone: days < 0 ? 'past' : days <= LOAN_SOON_DAYS ? 'soon' : '' }
+}
+
+/**
  * 자산 상세의 등급 출처 문구(리뷰 R-33). `ciaSource` 만 보면 등록 때 기본값(`INHERITED`)인 재고 자산도 "직무에서 물려받음" 이 된다.
  *
  * | 출처 | 물려준 직무 | 문구 |
@@ -167,7 +203,7 @@ export const ASSET_BUTTONS: readonly AssetButton[] = ['IN_USE', 'IN_STOCK', 'WIP
 /** 자산 목록 주소의 거르기 이름 — 쪽 번호(`page`) · 쪽 크기(`size`)는 거르기가 아니라 없다. 이 밖의 이름은 버린다 */
 export const ASSET_QUERY_KEYS = [
   'classId', 'status', 'statusOp', 'opStatus', 'holderId', 'orgId', 'warranty', 'eol', 'auditUnchecked', 'managerLeft', 'managerId',
-  'attrEmpty', 'q',
+  'attrEmpty', 'q', 'media',
 ] as const
 export type AssetQuery = Partial<Record<(typeof ASSET_QUERY_KEYS)[number], QueryValue>>
 
@@ -212,6 +248,8 @@ export function assetFilterOf(q: AssetQuery, c: AssetQueryChoices): AssetQueryFi
       // 값이 빈 자산(R-43) — 다른 거르기와 달리 틀린 값도 버리지 않는다. service 가 0건과 까닭으로 받는다(13-95 조건 3)
       attrEmpty: one(q.attrEmpty)?.trim() || undefined,
       q: one(q.q)?.trim() || undefined,
+      // 보조저장매체 관리대장(13-255) — 표시 분류는 service 가 푼다
+      media: one(q.media) === '1' || undefined,
     },
   }
 }
@@ -228,6 +266,7 @@ export function assetQueryOf(f: AssetQueryFilter): Record<string, string[]> {
     warranty: x.warranty ? [x.warranty] : [], eol: x.eol ? [x.eol] : [],
     auditUnchecked: x.auditUnchecked ? ['1'] : [], managerLeft: x.managerLeft ? ['1'] : [],
     managerId: x.managerId ? [x.managerId] : [], attrEmpty: x.attrEmpty ? [x.attrEmpty] : [], q: x.q ? [x.q] : [],
+    media: x.media ? ['1'] : [],
   }
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v.length > 0))
 }
@@ -253,6 +292,7 @@ export function assetSentenceRows(
     { subject: ko.sentenceWarranty, labels: windowText(x.warranty), op: 'or' },
     { subject: ko.sentenceEol, labels: windowText(x.eol), op: 'or' },
     { labels: x.auditUnchecked ? [ko.filterAudit] : [], op: 'or' },
+    { labels: x.media ? [ko.filterMedia] : [], op: 'or' },
     { labels: x.managerLeft ? [managerText.left] : [], op: 'or' },
     {
       subject: managerText.sentence,
