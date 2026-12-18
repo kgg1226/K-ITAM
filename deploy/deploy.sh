@@ -6,7 +6,7 @@
 #
 # 순서(05-operations "배포", step-9 "두 벌 번갈아 띄우기"):
 #   1. 배포 전 DB 덤프 — 사람이 판단해 쓰는 롤백 지점. 자동 복귀는 이것을 쓰지 않는다
-#   2. 마이그레이션 — 이미지 교체보다 먼저. 스키마는 앞으로만 간다
+#   2. 마이그레이션 — 이미지 교체보다 먼저. 스키마는 앞으로만 간다. 소유 역할로 돌고, 이어 앱 · 백업 역할 권한을 맞춘다(13-268)
 #   3. 꺼져 있는 벌을 새 이미지로 띄운다 → 컨테이너 헬스체크 통과를 기다린다(상한 HEALTH_WAIT)
 #   4. nginx upstream 을 새 벌로 바꾸고 reload → nginx 를 거쳐 헬스체크(상한 HEALTH_WAIT)
 #   5. 통과하면 이전 벌을 내린다. 실패하면 upstream 을 이전 벌로 되돌리고 새 벌을 내린다
@@ -26,6 +26,8 @@ OK_IN_A_ROW=${OK_IN_A_ROW:-3}       # nginx 를 거친 헬스체크가 연달아
 DUMP_KEEP_DAYS=${DUMP_KEEP_DAYS:-30}
 
 [ -f .env ] || { echo ".env 가 없다 — env.example 을 보고 만든다" >&2; exit 2; }
+# 앱 · 백업 DB 역할 이름 · 비밀번호가 비었으면 채운다(13-268). 있는 값은 그대로 둔다
+sh ./ops/db-roles.sh env .env
 mkdir -p run/nginx run/dumps
 STATE=run/images.env
 touch "$STATE"
@@ -34,6 +36,11 @@ touch "$STATE"
 compose() { docker compose --env-file .env --env-file "$STATE" -f compose.yml ${COMPOSE_OVERRIDE:+-f "$COMPOSE_OVERRIDE"} "$@"; }
 alert() { sh ./ops/alert.sh "$1" || true; }
 envval() { sed -n "s/^$1=//p" "$2" | tail -1; }
+db_roles() { # 앱 · 백업 역할과 권한을 맞춘다(ops/db-roles.sh). 값은 환경변수로 넘기고 SQL 은 표준 입력으로 — 명령줄에 비밀번호가 없다
+  local k
+  for k in POSTGRES_USER POSTGRES_DB DB_APP_USER DB_APP_PASSWORD DB_BACKUP_USER DB_BACKUP_PASSWORD; do export "$k=$(envval "$k" .env)"; done
+  sh ./ops/db-roles.sh sql | compose exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" > /dev/null
+}
 setstate() { # 키=값 을 상태 파일에 쓴다. 다른 줄은 그대로 둔다
   local tmp; tmp=$(mktemp "$STATE.XXXX")
   grep -v "^$1=" "$STATE" > "$tmp" || true
@@ -97,6 +104,8 @@ echo "지금 요청을 받는 벌: $ACTIVE → 새 벌: $NEXT ($IMAGE)"
 
 # 0 · DB 가 떠 있어야 덤프와 마이그레이션을 한다. backup 도 같은 판으로 맞춘다(바뀐 것이 없으면 그대로).
 compose up -d --wait postgres
+# 역할을 먼저 맞춘다 — backup 이 백업 역할로 접속한다. 빈 DB(첫 설치)면 표 권한은 마이그레이션 뒤(2)에 붙는다
+db_roles || { alert "배포 실패 — DB 역할을 맞추지 못했다(ops/db-roles.sh). 요청을 받는 벌($ACTIVE)은 그대로다"; exit 1; }
 compose up -d --build --no-deps backup || alert "backup 컨테이너를 올리지 못했다 — 배포는 계속한다. 백업이 돌지 않을 수 있다"
 # 인증서 갱신(리뷰 R-178). nginx 는 --no-deps 로 띄우므로 여기서 먼저 올린다. 이미 인증서가 있으면 바로 healthy 다.
 # 첫 설치에서 인증서를 받지 못하면 nginx 가 뜨지 못해 4 의 헬스체크가 실패하고 경보가 간다 — 이유는 acme 로그(deploy/README "DNS 설정")
@@ -115,11 +124,19 @@ if [ -n "$(compose ps -q --status running backup 2>/dev/null)" ]; then
 fi
 find run/dumps -name 'predeploy-*' -mtime +"$DUMP_KEEP_DAYS" -delete
 
-# 2 · 마이그레이션 — 새 이미지로, 이미지 교체보다 먼저.
+# 2 · 마이그레이션 — 새 이미지로, 이미지 교체보다 먼저. 소유 역할로 돈다(앱 역할은 표를 만들 수 없다, 13-268).
+# 접속 문자열은 환경변수로만 넘긴다(-e DATABASE_URL 에 값을 적지 않는다) — 명령줄 · ps 에 비밀번호가 보이지 않게.
 setstate "$(echo "$NEXT" | tr a-z A-Z)_IMAGE" "$IMAGE"
-if ! compose run --rm --no-deps "app-$NEXT" npm run --silent db:deploy; then
+if ! DATABASE_URL="postgresql://$PGU:$(envval POSTGRES_PASSWORD .env)@postgres:5432/$PGD" \
+     compose run --rm --no-deps -e DATABASE_URL "app-$NEXT" npm run --silent db:deploy; then
   setstate "$(echo "$NEXT" | tr a-z A-Z)_IMAGE" "$OLD_IMAGE_OF_NEXT"
   alert "배포 실패 — 마이그레이션이 실패했다. 요청을 받는 벌($ACTIVE)은 그대로다. 덤프: $dump"
+  exit 1
+fi
+# 새 표 · 함수에 앱 역할 권한을 붙인다. 새 벌을 띄우기 전에 — 권한이 없으면 새 벌이 새 표를 읽지 못한다
+if ! db_roles; then
+  setstate "$(echo "$NEXT" | tr a-z A-Z)_IMAGE" "$OLD_IMAGE_OF_NEXT"
+  alert "배포 실패 — 마이그레이션 뒤 DB 권한을 맞추지 못했다(ops/db-roles.sh). 요청을 받는 벌($ACTIVE)은 그대로다. 덤프: $dump"
   exit 1
 fi
 

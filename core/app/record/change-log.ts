@@ -359,10 +359,25 @@ export async function listChangesForExport(
   }
 }
 
+/** 보관 기간 정리 함수가 받는 기록 표 — 마이그레이션 `log_purge_function` 의 허용 목록과 같다. */
+export type PurgeLogTable = 'asset_event' | 'change_log' | 'login_log'
+
+/**
+ * 기록 표에서 `before` 보다 이른 줄을 지우고 지운 건수를 돌려준다(03-decisions 13-268, 리뷰 R-218).
+ * 앱 역할은 기록 표 셋을 UPDATE · DELETE 할 수 없다 — 소유 역할이 만든 `ledger_purge_log`(SECURITY DEFINER)만 지운다.
+ * change_log 의 정리 기록(`*_PURGE`)은 함수가 남긴다. 시각 칸은 UTC 의 timestamp 라 ISO 문자열을 UTC 로 풀어 넘긴다 —
+ * Date 를 그대로 넘기면 세션 시간대에 따라 어긋날 수 있다.
+ */
+export async function purgeLogBefore(tx: Prisma.TransactionClient, table: PurgeLogTable, before: Date): Promise<number> {
+  const [row] = await tx.$queryRaw<{ n: bigint }[]>`
+    SELECT ledger_purge_log(${table}, (${before.toISOString()}::timestamptz AT TIME ZONE 'UTC')::timestamp(3)) AS n`
+  return Number(row?.n ?? 0)
+}
+
 /** `change_log` 의 보관 기간(02-data-model "보관 3년", 05-operations "보관 기간 정리 작업"). */
 const CHANGE_LOG_RETAIN_YEARS = 3
-/** 지우지 않는 줄 — 보관 기간 정리 기록. "언제 무엇을 지웠는가" 를 남긴다(03-decisions 5-4 (다)). */
-const PURGE_SUFFIX = '_PURGE'
+// 지우지 않는 줄 — 보관 기간 정리 기록(type 이 `_PURGE` 로 끝남). "언제 무엇을 지웠는가" 를 남긴다(03-decisions 5-4 (다)).
+// 이 규칙은 정리 함수 `ledger_purge_log` 안에 있다(마이그레이션 log_purge_function, 리뷰 R-218).
 
 /**
  * 보관 기간 정리 — 만든 지 3년이 지난 변경 이력을 한 번에 지운다. **정리 기록(`*_PURGE`)은 남긴다.**
@@ -374,9 +389,8 @@ const PURGE_SUFFIX = '_PURGE'
 export async function purgeChangeLog(now = new Date()): Promise<{ deleted: number; before: string }> {
   const before = shiftDayYears(kstToday(now), -CHANGE_LOG_RETAIN_YEARS)
   const deleted = await prisma.$transaction(async (tx) => {
-    const r = await tx.changeLog.deleteMany({
-      where: { at: { lt: kstDayStart(before) }, NOT: { type: { endsWith: PURGE_SUFFIX } } },
-    })
+    // 정리 기록(type 이 `_PURGE` 로 끝나는 줄)은 함수가 남긴다
+    const r = { count: await purgeLogBefore(tx, 'change_log', kstDayStart(before)) }
     if (r.count === 0) return 0
     await writeSystemChangeLog(tx, {
       entity: 'change_log', entityId: before, type: 'CHANGE_LOG_PURGE',

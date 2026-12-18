@@ -38,6 +38,9 @@ sha=$(sha256sum "$dump" | cut -d' ' -f1)
 size=$(wc -c < "$dump")
 echo "덤프: $SRC ($size bytes, sha256 ${sha:0:16}…)"
 
+# 덤프의 권한(GRANT)은 되살리지 않는다(--no-acl) — 역할 이름은 설치마다 다르고, 리허설 컨테이너에는 그 역할이 없다.
+# 운영 복구는 되살린 뒤 ops/db-roles.sh 로 앱 · 백업 역할 권한을 다시 붙이고 확인한다(13-268).
+
 # 확인값 — 되살린 DB 가 "어느 시점까지 돌아왔는지" 를 말해 준다. 행 수는 추정치가 아니라 실제로 센다.
 CHECK_SQL="
 SELECT 'migrations', count(*)::text FROM _prisma_migrations WHERE finished_at IS NOT NULL
@@ -59,7 +62,7 @@ if [ "$MODE" = rehearsal ]; then
   for _ in $(seq 1 30); do docker exec "$name" pg_isready -U ledger -d ledger -q && break; sleep 1; done
 
   # 3 · 되살린다. 오류가 하나라도 나면 실패다.
-  if ! docker exec -i "$name" pg_restore --no-owner --exit-on-error -U ledger -d ledger < "$dump"; then
+  if ! docker exec -i "$name" pg_restore --no-owner --no-acl --exit-on-error -U ledger -d ledger < "$dump"; then
     result=실패
   else
     checks=$(docker exec "$name" psql -U ledger -d ledger -At -F ' | ' -c "$CHECK_SQL")
@@ -102,24 +105,44 @@ if [ "$MODE" = live ]; then
   before="run/dumps/before-restore-$stamp.dump"
   # 되살리기 직전의 모습을 하나 더 남긴다 — 되살리기가 잘못되면 여기로 돌아간다.
   compose exec -T postgres pg_dump -Fc -U "$PGU" -d "$PGD" > "$before"
+  db_roles() { # 앱 · 백업 역할 권한을 다시 붙인다(deploy.sh 와 같다). 값은 환경변수, SQL 은 표준 입력
+    local k
+    for k in POSTGRES_USER POSTGRES_DB DB_APP_USER DB_APP_PASSWORD DB_BACKUP_USER DB_BACKUP_PASSWORD; do export "$k=$(envval "$k")"; done
+    sh ./ops/db-roles.sh sql | compose exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U "$PGU" -d "$PGD" > /dev/null
+  }
+  APPU=$(envval DB_APP_USER)
+  # 앱 역할: 기록 표 셋은 INSERT · SELECT 만, 일반 표(app_setting)는 쓰기 가능, 정리 함수 실행 가능 — 하나라도 어긋나면 'bad'
+  ROLE_CHECK_SQL="
+SELECT CASE WHEN
+  NOT bool_or(has_table_privilege('$APPU', 'public.' || t, 'UPDATE') OR has_table_privilege('$APPU', 'public.' || t, 'DELETE'))
+  AND bool_and(has_table_privilege('$APPU', 'public.' || t, 'INSERT'))
+  AND has_table_privilege('$APPU', 'public.app_setting', 'UPDATE')
+  AND has_function_privilege('$APPU', 'public.ledger_purge_log(text, timestamp)', 'EXECUTE')
+  THEN 'ok' ELSE 'bad' END
+  FROM unnest(ARRAY['asset_event', 'change_log', 'login_log']) AS t"
   load() { # 덤프 하나를 운영 DB 에 통째로 넣는다
     compose exec -T postgres psql -U "$PGU" -d postgres -v ON_ERROR_STOP=1 -q \
       -c "DROP DATABASE \"$PGD\" WITH (FORCE)" -c "CREATE DATABASE \"$PGD\" OWNER \"$PGU\"" &&
-    compose exec -T postgres pg_restore --no-owner --exit-on-error -U "$PGU" -d "$PGD" < "$1"
+    compose exec -T postgres pg_restore --no-owner --no-acl --exit-on-error -U "$PGU" -d "$PGD" < "$1"
   }
   # 쓰기가 들어오지 않게 앱을 멈춘다. 두 벌 모두. **이후 무슨 일이 있어도 요청을 받는 벌을 다시 띄운다.**
   compose stop app-blue app-green || true
   trap '[ -n "$active" ] && compose up -d --no-deps "app-$active" > /dev/null 2>&1; rm -rf "$work"' EXIT
 
   # 되살린 DB 가 앱의 DB 인지 확인한다 — 마이그레이션 표가 없으면 빈 덤프였거나 다른 DB 다.
-  if load "$dump" && checks=$(compose exec -T postgres psql -U "$PGU" -d "$PGD" -v ON_ERROR_STOP=1 -At -F ' | ' -c "$CHECK_SQL"); then
+  # 확인 — 되살린 DB 가 앱의 DB 인지(마이그레이션 표가 없으면 빈 덤프였거나 다른 DB 다), 역할 권한이 다시 붙었는지
+  if load "$dump" && db_roles &&
+     checks=$(compose exec -T postgres psql -U "$PGU" -d "$PGD" -v ON_ERROR_STOP=1 -At -F ' | ' -c "$CHECK_SQL") &&
+     role=$(compose exec -T postgres psql -U "$PGU" -d "$PGD" -v ON_ERROR_STOP=1 -At -c "$ROLE_CHECK_SQL") &&
+     [ "$role" = ok ]; then
     echo "$checks"
+    echo "역할 권한 확인: $role"
     alert "운영 DB 를 덤프($SRC)로 되살렸다($(( $(date -u +%s) - started ))초). 되살리기 직전 모습은 $before"
     echo "되살림 끝 — $(( $(date -u +%s) - started ))초"
     exit 0
   fi
   echo "되살린 DB 가 확인을 통과하지 못했다 — 직전 모습($before)으로 돌아간다" >&2
-  if load "$before"; then
+  if load "$before" && db_roles; then
     alert "운영 DB 복구 실패 — $SRC 를 되살렸으나 확인을 통과하지 못해 직전 모습으로 돌아갔다"
   else
     alert "운영 DB 복구 실패 — 직전 모습으로도 돌아가지 못했다. 수동 복구가 필요하다($before)"

@@ -5586,7 +5586,7 @@ e2e 24개 파일이 `@k-itam.local` 메일을 쓴다(`e2e/helpers.ts` `e2e-perso
 
 ## R-218 · DB 접속 역할 분리 — 앱 · 백업을 superuser 에서 떼고 기록 표를 DB 가 지킨다
 
-**상태**: 열림 · **중요도**: 중 · 근거 13-268(기획 판단, 2026/12/19 — `db-role-survey.md` 2절 ①, 화면 변경 없음) · ISMS-P 2.6.4 · 2.9.4 [불확실: 번호는 2차 자료 기준] · **순서**: 열린 지적 뒤(운영 배포 전에 닫는다). **개발 도구**: security-audit 안내 모드(06-tech-choices — DB 권한 · 운영 스크립트).
+**상태**: 닫힘(2026-12-19, PR #555) · **중요도**: 중 · 근거 13-268(기획 판단, 2026/12/19 — `db-role-survey.md` 2절 ①, 화면 변경 없음) · ISMS-P 2.6.4 · 2.9.4 [불확실: 번호는 2차 자료 기준] · **순서**: 열린 지적 뒤(운영 배포 전에 닫는다). **개발 도구**: security-audit 안내 모드(06-tech-choices — DB 권한 · 운영 스크립트).
 
 ### 무엇
 
@@ -5604,6 +5604,8 @@ e2e 24개 파일이 `@k-itam.local` 메일을 쓴다(`e2e/helpers.ts` `e2e-perso
 - 빈 DB 에서 `deploy.sh` 흐름(마이그레이션 → 앱 기동 → 정리 작업 한 번)이 도는 것을 로컬 Compose 로 확인한다.
 - 검증 환경(Vercel · Supabase)의 `DATABASE_URL` · 배포 시드는 바꾸지 않는다.
 - `npm run test:arch` · DB 시험 통과, 화면 변경 없음.
+
+> **리뷰 275 확인(2026-12-19)** — 소유 · 앱 · 백업 역할 셋(`ops/db-roles.sh` — 이름 · 48자 비밀번호는 `.env`, 역할 SQL 은 배포마다 마이그레이션 앞뒤 멱등), 앱 역할은 기록 표 셋 INSERT · SELECT 만, 보관 기간 정리는 `ledger_purge_log`(SECURITY DEFINER · search_path 고정 · 허용 목록 · `_PURGE` 남김 · 보관 기간 하한)로만. compose app · backup 역할 교체, 마이그레이션 · 복구는 소유 역할, 복구는 `--no-acl` 뒤 권한 재부착 확인, 비밀값 교체 대상 둘 추가. DB 시험 10건. 로컬 Compose · 백업 역할 `pg_dump` 는 Docker · 18 판 도구가 없어 로컬 Postgres 대체 흐름으로 확인 — 본 확인은 step-9-ec2 6-16.
 
 ## R-219 · 암호화 적용 현황 — HSTS · 해시 알고리즘 시험 · 문서 정리
 

@@ -12,7 +12,7 @@ EC2 한 대 + Docker Compose(05-operations "서버 구성"). 설계와 실측은
    ```bash
    sudo install -d -m 750 /srv/ledger && cd /srv/ledger
    # deploy/ 의 내용을 여기에 놓는다(첫 번은 손으로, 그다음부터는 배포가 이미지에서 꺼낸다)
-   cp env.example .env && chmod 600 .env    # 칸을 채운다 — LEDGER_HOST · ACME_DNS_PROVIDER · 업체 키("DNS 설정")
+   cp env.example .env && chmod 600 .env    # 칸을 채운다 — LEDGER_HOST · ACME_DNS_PROVIDER · 업체 키("DNS 설정"). DB_APP_* · DB_BACKUP_* 는 비워 둔다(첫 배포가 채운다)
    install -d -m 700 certs run/acme         # acme 컨테이너가 server.crt · server.key(600)를 놓는다
    ```
    서버 시계 매일 점검(05:40 KST, 오차 · 동기화 끊김이면 Slack 경보)을 켠다 — 한 번만. 배포가 `ops/time-check.sh` 를 바꿔도 다시 할 일은 없다.
@@ -21,7 +21,7 @@ EC2 한 대 + Docker Compose(05-operations "서버 구성"). 설계와 실측은
    sudo systemctl daemon-reload && sudo systemctl enable --now time-check.timer
    ```
    **`.env` 의 사본을 오프라인에 둔다.** 디스크를 통째로 복사해 두지 않으므로(05-operations "백업") 이 사본이 없으면 서버를 새로 세울 수 없다. 바꿀 때마다 사본도 바꾼다. 인증서는 사본이 없어도 된다 — 새 서버에서 다시 받는다.
-4. **첫 배포** — 이미지를 받은 뒤 `bash deploy.sh <이미지>`. 마이그레이션까지 한다. nginx 는 acme 가 첫 인증서를 놓은 뒤에 뜬다(보통 1 ~ 3분) — "DNS 설정" 5 의 첫 발급을 먼저 확인한다.
+4. **첫 배포** — 이미지를 받은 뒤 `bash deploy.sh <이미지>`. 마이그레이션까지 한다. 앱 · 백업 DB 역할(05-operations "DB 접속 역할")을 만들고 그 이름 · 비밀번호를 `.env` 에 채우므로 **첫 배포 뒤 `.env` 오프라인 사본을 다시 만든다.** nginx 는 acme 가 첫 인증서를 놓은 뒤에 뜬다(보통 1 ~ 3분) — "DNS 설정" 5 의 첫 발급을 먼저 확인한다.
 5. **시스템 운영자** — 한 번만. 비밀번호는 명령줄 기록에 남지 않게 변수로 넘긴다.
    ```bash
    read -rs SEED_ADMIN_PASSWORD && export SEED_ADMIN_PASSWORD
@@ -109,8 +109,10 @@ bash restore.sh live      <덤프 파일 또는 backup:daily/…> --yes # 운영
 연 1회 또는 담당자가 바뀔 때. 업무 시간 밖에 한다.
 
 ```
-bash ops/rotate-secret.sh db   <수행자>   # DB 비밀번호 — DB 역할과 .env 를 함께 바꾼다
-bash ops/rotate-secret.sh auth <수행자>   # 로그인 서명 비밀 — 모든 사용자가 다시 로그인한다
+bash ops/rotate-secret.sh db        <수행자>   # DB 소유 역할 비밀번호 — DB 역할과 .env 를 함께 바꾼다
+bash ops/rotate-secret.sh app-db    <수행자>   # DB 앱 역할 비밀번호 — 요청을 받는 벌을 다시 띄운다
+bash ops/rotate-secret.sh backup-db <수행자>   # DB 백업 역할 비밀번호 — backup 을 다시 띄운다
+bash ops/rotate-secret.sh auth      <수행자>   # 로그인 서명 비밀 — 모든 사용자가 다시 로그인한다
 ```
 
 새 값은 화면에 나오지 않고 `.env` 에만 들어간다. 실패하면 원래 값으로 되돌리고 경보를 보낸다. 기록은 `run/rotations/rotations.log`(값 없음). 끝나면 `.env` 오프라인 사본을 새로 만든다. Slack 웹훅 · DNS 토큰 · 키는 발급처에서 새로 받아 `.env` 를 고치고 해당 컨테이너를 다시 만든 뒤 예전 것을 폐기한다.
