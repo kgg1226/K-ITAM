@@ -61,6 +61,7 @@
 
 | # | 할 일 | 근거 |
 |---|---|---|
+| 3-0 | 운영 리전의 EC2 설정에서 **EBS 기본 암호화**(EBS encryption by default)를 켠다(기본 키 `aws/ebs`) — 이후 그 리전에서 만드는 디스크가 빠짐없이 암호화된다 | 08-cloud "EC2", 13-269 |
 | 3-1 | 운영 리전에 인스턴스를 띄운다 — x86_64, **가장 작은 크기**, 디스크는 암호화(기본 키) | 08-cloud "EC2 — 가장 작은 크기에서 시작해 재서 정한다" |
 | 3-2 | 인스턴스 역할(2-1)을 붙인다. 인스턴스 메타데이터는 IMDSv2, **홉 제한 2** | 결정 1-1 |
 | 3-3 | 탄력적 IP 를 붙인다 | 08-cloud "네트워크 주소" |
@@ -113,6 +114,7 @@ step-9 "EC2 에서만 볼 수 있는 것" 표의 줄마다다. **형운님이 �
 | 6-14 | 문서만 바뀐 푸시가 실제로 배포를 건너뛰는가 | 에이전트 | 문서만 바꾼 병합 한 번, 코드를 바꾼 병합 한 번의 Actions 실행을 읽는다 — 앞은 `gate` 가 "문서만 바뀌어 배포하지 않음" 을 남기고 `release` 가 건너뛰어야 하고, 뒤는 배포해야 한다. 여기서 처음으로 `release` 의 조건식이 GitHub 에서 풀린다(`01-structure.md` R-17) | — |
 | 6-15 | 서버 시계가 Amazon Time Sync 에 맞춰져 있고 매일 점검이 도는가 — ISMS-P 2.9.6 증적 | 형운님 | `chronyc tracking` 의 `Reference ID` · `Leap status` · `System time` 세 줄을 본다. `systemctl list-timers time-check.timer` 로 다음 실행 시각, `sudo systemctl start time-check.service && journalctl -u time-check.service -n 1` 로 "점검 — 서버 시계 동기화 정상" 한 줄을 본다 | 기준(169.254.169.123 인지) · Normal 인지 · 오차(초) · 점검 한 줄이 나왔는지 |
 | 6-16 | DB 역할 셋(소유 · 앱 · 백업)이 실제 Compose 배포에서 맞춰졌는가 — R-218 대체 확인의 본 확인, ISMS-P 2.6.4 증적 | 형운님 | 첫 배포 뒤 `/srv/ledger` 에서 `docker compose exec postgres psql -U <소유 역할> -d <DB> -c '\du'` 와 `-c '\dp asset_event|change_log|login_log'`, 다음 날 backup 컨테이너의 정기 덤프가 성공했는지(Slack 운영 경보가 없었는지) | 출력 두 개와 덤프 성공 여부. 비밀번호 · 접속 문자열 원문은 넘기지 않는다 |
+| 6-17 | 운영 nginx 가 HSTS 를 붙이는가 — R-219 대체 확인의 본 확인, ISMS-P 2.7.1 증적 | 에이전트 | 첫 배포 뒤 `curl -sI https://<운영 이름>/` 의 응답 머리 | `Strict-Transport-Security: max-age=31536000` 한 줄(이름은 example.com 으로 가림) |
 
 **6-4 의 명령** (서버 `/srv/ledger` 에서)
 

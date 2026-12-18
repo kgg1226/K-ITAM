@@ -15,7 +15,7 @@
 |---|---|---|---|
 | 전송 — 브라우저 ↔ nginx | TLS 1.2 · 1.3 만(`ssl_protocols TLSv1.2 TLSv1.3`), 이름이 다른 요청은 핸드셰이크 거절(`ssl_reject_handshake on`), 공인 인증서(DNS-01, 13-243) | `deploy/nginx/templates/default.conf.template` 12 ~ 26행 | 파일로 확인 |
 | 전송 — 80번 | 열지 않음(보안그룹 인바운드 80 없음) | `docs/design/08-cloud.md` 48행 | 문서로 확인 |
-| 비밀번호 저장 | 해시 — Better Auth 기본 scrypt(Node `node:crypto`) | `password.mjs` 6행 주석 | 소스로 확인. 설계 문서에는 "해시" 라고만 적혀 있고 알고리즘 이름이 없다 |
+| 비밀번호 저장 | 해시 — Better Auth 기본 scrypt(Node `node:crypto`) | `password.mjs` 6행 주석 | 소스로 확인. 설계 문서에는 "해시" 라고만 적혀 있고 알고리즘 이름이 없다. **바로잡음(2026-12-19, R-219)**: 앱은 Better Auth 기본 함수가 아니라 `lib/password.ts` 의 scrypt(Node 기본 매개변수 N=16384 · r=8 · p=1)를 `emailAndPassword.password` 로 넘겨 쓴다 — 알고리즘은 같고 매개변수 r 이 다르다(Better Auth 기본 r=16) |
 | 서버 디스크 | EBS 암호화, AWS 관리 키 `aws/ebs` | `08-cloud.md` 36행 | 문서로 확인(운영 배포 전) |
 | 백업 저장소 | S3 SSE-S3(기본), TLS 가 아닌 요청 거부 | `08-cloud.md` 99 · 102행 | 문서로 확인(운영 배포 전) |
 | 로그인 쿠키 | `BETTER_AUTH_SECRET` 서명, 이 값으로 암호화해 저장하는 데이터 없음 | `05-operations.md` "비밀값 교체" 표 | 문서로 확인 |
