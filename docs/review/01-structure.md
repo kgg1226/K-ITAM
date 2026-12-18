@@ -5448,3 +5448,22 @@ README "임직원"(2곳) · "조직도"(4곳) — 머리 설명 둘 · 조직별
 - `npm run test:arch` 통과, 앱 코드 · 화면 변경 없음.
 
 > **리뷰 268 확인(2026-12-18)** — `deploy/ops/rotate-secret.sh db|auth` 한 명령(역할 → `.env` → 다시 만듦 → 헬스체크 · backup 접속, 실패 시 원래 값 · 경보, 기록은 값 없이 `run/rotations/rotations.log`), 05-operations "비밀값 교체" 표 일곱 값, 증적 대응표 2.7.2 줄. 로컬 Compose 로 db · auth 성공 · 실패 경로 둘 · 로그 원문 0줄 확인. 자산 목록은 시드 계정 비밀번호 변경 강제로 307 — 헬스체크 DB 질의 · 세션 200 으로 갈음. CI 통과 · 충돌 없음.
+
+## R-210 · 서버 · 컨테이너 로그 보관 — 크기 상한 · 서버 접속 기록 1년
+
+**상태**: 열림 · **중요도**: 중 · 근거 13-266(기획 판단, 2026/12/18 — `server-log-survey.md` 3절 ①, 화면 변경 없음) · ISMS-P 2.9.4 [불확실: 서버 접속 기록 보관 기간 요구는 원문 대조 전] · **순서**: 열린 지적 뒤(운영 배포 전에 닫는다). **개발 도구**: security-audit 안내 모드(06-tech-choices — 로그 · 운영 설정).
+
+### 무엇
+
+1. `deploy/compose.yml` 의 모든 서비스에 `logging: { driver: json-file, options: { max-size, max-file } }` 를 둔다(YAML 앵커 하나로 같은 값을 씀, 예 10MB × 5개). 값은 05-operations 에 적은 것과 같게.
+2. `tests/arch/deploy.test.ts` 에 "compose 의 모든 서비스에 로그 크기 상한이 있다" 검사를 더한다(서비스를 새로 더할 때 빠뜨리지 않게).
+3. `docs/design/05-operations.md` 에 "로그 보관" 절 — 앱 밖 로그 표(서버 접속 · SSM 세션 · 컨테이너 표준 출력 · `run/` 기록), 서버 접속 기록 1년, OS 설정 예(journald `SystemMaxUse` · `MaxRetentionSec=1year` 또는 logrotate `rotate 52 weekly`), 컨테이너를 다시 만들면 그 로그가 사라진다는 점. 분기 "클라우드 보안 설정 점검" 확인 항목에 "서버 접속 기록 확인" 한 줄.
+4. `docs/implementation/step-9-ec2.md` 4단계에 OS 로그 보관 설정 한 줄(05-operations 를 가리킴).
+5. `docs/review/isms-evidence-map.md` 1절 2.9.4 줄에 "서버 접속 기록(OS 시스템 로그, 1년)" 을 더한다.
+
+### 완료 조건
+
+- 로컬 Compose 에서 `docker compose config` 로 모든 서비스에 상한이 들어간 것을 PR 에 적는다(가능하면 한 서비스의 로그 파일이 상한에서 넘어가는 것도).
+- 새 배포 시험이 상한을 지운 서비스에서 실패하고, 지금 파일에서 통과한다.
+- 05-operations 의 상한 값 · 보관 기간이 compose.yml · step-9-ec2 와 같다.
+- `npm run test:arch` 통과, 앱 코드 · 화면 변경 없음.
