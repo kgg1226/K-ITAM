@@ -472,7 +472,7 @@ Vercel 은 이 작업 환경의 DB 에 닿을 수 없으므로 관리형 DB 가 
 | 앱 | `DB_APP_USER` · `DB_APP_PASSWORD` | app-blue · app-green | 일반 표 조회 · 쓰기 · 지우기. **기록 표 `asset_event` · `change_log` · `login_log` 는 INSERT · SELECT 만** — 보관 기간 정리는 정리 함수 `ledger_purge_log` 실행 권한으로만. `_prisma_migrations` 는 없음. superuser · DB 생성 · 역할 생성 없음 |
 | 백업 | `DB_BACKUP_USER` · `DB_BACKUP_PASSWORD` | backup(매일 덤프) | 읽기만(`pg_read_all_data` — 뒤에 생기는 표도 따로 권한 없이 읽는다) |
 
-정리 함수 `ledger_purge_log(표, 기준일)` 는 소유 역할이 만든 `SECURITY DEFINER` 함수다(마이그레이션 `20261219070000_log_purge_function`). 표 이름은 허용 목록 셋만 받고, 기준일보다 이른 줄만 지우며 `change_log` 의 `_PURGE` 줄은 남긴다. `search_path` 를 함수 안에서 고정한다. 복구는 덤프의 권한을 되살리지 않고(`--no-acl`) 되살린 뒤 역할 권한을 다시 붙여 확인한다. 개발 · 시험 DB 는 소유 역할로 돌고, 역할 구성은 DB 시험 `tests/app/db-roles.db.test.ts` 가 같은 스크립트로 만들어 확인한다(ISMS-P 2.6.4 증적 — 역할별 권한 목록과 거절 시험).
+정리 함수 `ledger_purge_log(표, 기준일)` 는 소유 역할이 만든 `SECURITY DEFINER` 함수다(마이그레이션 `20261219070000_log_purge_function`). 표 이름은 허용 목록 셋만 받고, 기준일보다 이른 줄만 지우며 `change_log` 의 `_PURGE` 줄은 남긴다. 기준일이 표의 보관 기간(로그인 이력 1년 · 자산 이력 · 변경 이력 3년)보다 최근이면 거절한다 — 앱 역할이 새어도 보관 기간 안의 기록은 지울 수 없다(보관 기간을 바꾸면 앱 상수와 함수를 함께 바꾸고, DB 시험이 둘을 맞댄다). `search_path` 를 함수 안에서 고정한다. 복구는 덤프의 권한을 되살리지 않고(`--no-acl`) 되살린 뒤 역할 권한을 다시 붙여 확인한다. 개발 · 시험 DB 는 소유 역할로 돌고, 역할 구성은 DB 시험 `tests/app/db-roles.db.test.ts` 가 같은 스크립트로 만들어 확인한다(ISMS-P 2.6.4 증적 — 역할별 권한 목록과 거절 시험).
 
 비밀 관리 서비스를 쓰지 않는다. 운영자 한 명, 서버 한 대이므로 파일 권한과 디스크 암호화로 같은 수준이 나오고 장애 시 의존 대상이 하나 줄어든다. 교체 주기는 연 1회 또는 담당자 변경 시.
 
