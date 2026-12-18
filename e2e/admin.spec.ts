@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { ensurePeople, uniqueTag } from './helpers'
+import { tabsOf } from '@/core/slots'
+import { asSuper } from '@/tests/ctx'
 
 /**
  * 최고 관리자 설정 — 권한 그룹 · 사용자별 권한 · 권한 부여 · 권한 변경 기록 · 실제 권한 내보내기(단계 U-3, 03-flows 22),
@@ -9,19 +11,22 @@ import { ensurePeople, uniqueTag } from './helpers'
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다.
  */
 
-test('프로필 메뉴의 최고 관리자 설정 — 탭 셋이 열리고, 마이그레이션이 만든 "자산 담당자" 그룹이 있다', async ({ page }) => {
+test('프로필 메뉴의 최고 관리자 설정 — 등록된 탭이 그대로 열리고 권한 그룹 탭으로 간다', async ({ page }) => {
   await page.goto('/ko')
   await page.click('.top__me')
   await page.click('.pop--me a:has-text("최고 관리자 설정")')
   await page.waitForURL(/\/ko\/admin\/users/)
   await expect(page.locator('h1')).toHaveText('최고 관리자 설정')
   const tabs = page.locator('.tabs a')
-  await expect(tabs).toHaveText(['사용자별 권한', '권한 그룹', '정보 공개 범위', '권한 변경 기록'])
+  // 기대값은 화면과 같은 출처(core/slots 메뉴 등록)에서 최고 관리자 권한으로 가져온다 — 탭이 늘어도 이 단언은 고치지 않는다(R-207).
+  // 등록 자체의 순서 · 권한 거르기는 단위 시험(core/app/settings/admin-tabs.test.ts)이 본다. 첫 탭은 screens 대로 "사용자별 권한" 이다
+  const registered = tabsOf(asSuper('e2e'), '/admin/users').map((n) => n.tab ?? n.label)
+  expect(registered[0]).toBe('사용자별 권한')
+  await expect(tabs).toHaveText(registered)
 
   await page.click('.tabs a:has-text("권한 그룹")')
   await page.waitForURL(/\/ko\/admin\/groups/)
-  await expect(page.locator('.admin__person').filter({ hasText: '자산 담당자' })).toHaveCount(1)
-  await expect(page.locator('.admin__person').filter({ hasText: '자산 담당자' })).toContainText('기본 제공')
+  // 마이그레이션이 만든 "자산 담당자" 그룹은 공용 시험 DB 에서 DB 시험이 지울 수 있어 빈 DB 전용 시험이 본다(r207-builtin-group-empty, R-207)
 })
 
 test('권한 그룹을 만들고, 권한 부여로 계정을 만들어 그 그룹에 넣으면 실제 권한과 기록이 남는다', async ({ page }) => {
