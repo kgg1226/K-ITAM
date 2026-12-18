@@ -79,7 +79,6 @@ export const ko = {
   noSearchHit: '이름이 맞는 사람이 없습니다.',
   pickPerson: '한 명 이상 골라야 합니다.',
   noPeople: '등록된 임직원이 없습니다.',
-  assignHelp: '여러 명을 한 번에 붙일 수 있습니다. 관리자 여부와 시트 소비는 별개로 켭니다.',
   assigned: (n: number) => `${n}명에게 붙였습니다.`,
   // 시트 상한 — 넘는 할당은 막는다(03-decisions 13-222 ⑩ · 13-223, 리뷰 R-123). 화면은 글 없이 "{플랜} {사용}/{상한}" 을 붉게 보이고,
   // 같은 뜻은 숫자의 aria-label 과 서버의 거절 문구로 말한다
@@ -97,7 +96,7 @@ export const ko = {
   noJobRole: '재직자가 있는 직무가 없습니다.',
   jobRolePeoplePicked: (name: string, n: number) => `${name} 재직자 ${n}명을 골랐습니다.`,
   jobRolePeopleOutside: (noRole: number, onLeave: number) =>
-    `직무로 들어오지 않는 사람 — 직무 없는 재직자 ${noRole}명 · 휴직 ${onLeave}명. 이름으로 찾아 더할 수 있습니다.`,
+    `직무로 들어오지 않는 사람 — 직무 없는 재직자 ${noRole}명 · 휴직 ${onLeave}명`,
   jobRoleAccountsPicked: (name: string, n: number) =>
     n > 0 ? `${name} 재직자의 계정 ${n}건을 골랐습니다.` : `${name} 재직자가 든 계정이 없습니다.`,
   /** 일괄 처리 막대의 덧붙임 — 지금 쪽에 없는 계정을 함께 골랐다(03-decisions 13-82). 세는 말은 막대의 "개" 하나다(13-86) */

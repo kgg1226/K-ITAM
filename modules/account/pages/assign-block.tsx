@@ -265,7 +265,6 @@ export function AssignBlock({
         />
       )}
 
-      <p className="form-help">{ko.assignHelp}</p>
       {done && <p className="field-done">{done}</p>}
       {error && <p className="field-error">{error}</p>}
     </form>
