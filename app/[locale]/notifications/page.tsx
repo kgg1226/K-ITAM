@@ -14,6 +14,7 @@ import { InboxList, ReadAllButton } from '@/core/ui/inbox-list'
 import { PageHead } from '@/core/ui/page-head'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { CheckMenu } from '@/core/ui/check-menu'
+import { ScrollToNow } from '@/core/ui/scroll-to-now'
 
 export default async function NotificationsPage(props: {
   params: Promise<{ locale: string }>
@@ -63,6 +64,7 @@ export default async function NotificationsPage(props: {
             <span className="tag tag--quiet tabs__mark">{tabCount[x]}</span>
           </Link>
         ))}
+        <ScrollToNow box=".tabs" now=".tabs__on" />
       </nav>
 
       {/* 필터 줄(13-118) — 고르면 곧바로 거른다, "적용" 버튼 없음(S-1). 종류 고르기는 13-5 그대로. 720px 아래에서는 "거르기 n" 으로 접는다 */}

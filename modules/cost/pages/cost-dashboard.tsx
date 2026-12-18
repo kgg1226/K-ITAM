@@ -22,7 +22,7 @@ import { fields } from '../visibility'
 import DashSoftware from './dash-software'
 import DashHardware from './dash-hardware'
 import { CostFigures, CostGantt, type GanttRow } from './cost-info'
-import { ScrollToNow } from './stack-scroll-now'
+import { ScrollToNow } from '@/core/ui/scroll-to-now'
 
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/
 /**
