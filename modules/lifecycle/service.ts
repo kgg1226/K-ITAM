@@ -20,7 +20,7 @@ import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-n
 import { runCreateHooks, type SearchHit } from '@/core/slots'
 import { fileStore } from '@/core/infra/file-store'
 import { errFields, log } from '@/core/infra/log'
-import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
+import { purgeLogBefore, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { notify, resolveNotices } from '@/core/app/notify'
 import {
   REASON_RECEIVER_LEFT, assertManagerCandidate, listManagerCandidateIds, managerReasonOf, recordManagerChange, reportManagerAction,
@@ -1665,7 +1665,8 @@ const EVENT_RETAIN_YEARS = 3
 export async function runAssetEventCleanup(now = new Date()): Promise<{ deleted: number; before: string }> {
   const before = shiftDayYears(kstToday(now), -EVENT_RETAIN_YEARS)
   const deleted = await prisma.$transaction(async (tx) => {
-    const r = await tx.assetEvent.deleteMany({ where: { occurredAt: { lt: kstDayStart(before) } } })
+    // 앱 역할은 기록 표를 지울 수 없다 — 소유 역할의 정리 함수로만(13-268, 리뷰 R-218)
+    const r = { count: await purgeLogBefore(tx, 'asset_event', kstDayStart(before)) }
     if (r.count === 0) return 0
     await writeSystemChangeLog(tx, {
       entity: 'asset_event', entityId: before, type: 'ASSET_EVENT_PURGE',

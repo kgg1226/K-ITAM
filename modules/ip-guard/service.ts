@@ -21,7 +21,7 @@ import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { exactIpv4, isAllowed, normalizeCidr, MIN_PREFIX } from '@/core/domain/ip/cidr'
 import { kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
 import { maskLogin } from '@/core/domain/mask'
-import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
+import { purgeLogBefore, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { invalidateBlocks, invalidateGuard, loadGuard } from '@/core/app/access/guard'
 import type {
   LoginFilterCountsDto, LoginFilterDto, LoginLogExportDto, LoginLogRowDto, LoginTagDto, LoginWeekCountsDto,
@@ -494,7 +494,8 @@ const LOGIN_LOG_RETAIN_YEARS = 1
 export async function runLoginLogCleanup(now = new Date()): Promise<{ deleted: number; before: string }> {
   const before = shiftDayYears(kstToday(now), -LOGIN_LOG_RETAIN_YEARS)
   const deleted = await prisma.$transaction(async (tx) => {
-    const r = await tx.loginLog.deleteMany({ where: { at: { lt: kstDayStart(before) } } })
+    // 앱 역할은 기록 표를 지울 수 없다 — 소유 역할의 정리 함수로만(13-268, 리뷰 R-218)
+    const r = { count: await purgeLogBefore(tx, 'login_log', kstDayStart(before)) }
     if (r.count === 0) return 0
     await writeSystemChangeLog(tx, {
       entity: 'login_log', entityId: before, type: 'LOGIN_LOG_PURGE',
