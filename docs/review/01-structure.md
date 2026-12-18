@@ -5575,3 +5575,24 @@ e2e 24개 파일이 `@k-itam.local` 메일을 쓴다(`e2e/helpers.ts` `e2e-perso
 
 - e2e · 시드 · 단위 시험의 사람 메일을 `example.com` 으로 바꾼다(로그인 아이디 규칙이 도메인을 가리지 않는지 확인).
 - `grep -r "k-itam.local"` 이 코드 · 시험에서 0건(기록 문서의 과거 인용은 제외). 바꾼 뒤 e2e 전체를 한 번 돌린 결과를 PR 에 적는다.
+
+## R-218 · DB 접속 역할 분리 — 앱 · 백업을 superuser 에서 떼고 기록 표를 DB 가 지킨다
+
+**상태**: 열림 · **중요도**: 중 · 근거 13-268(기획 판단, 2026/12/19 — `db-role-survey.md` 2절 ①, 화면 변경 없음) · ISMS-P 2.6.4 · 2.9.4 [불확실: 번호는 2차 자료 기준] · **순서**: 열린 지적 뒤(운영 배포 전에 닫는다). **개발 도구**: security-audit 안내 모드(06-tech-choices — DB 권한 · 운영 스크립트).
+
+### 무엇
+
+1. **역할 셋.** 소유 역할(지금의 `POSTGRES_USER`, 마이그레이션 · 배포 전 덤프 · 복구), 앱 역할(`LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`), 백업 역할(읽기 전용 — `pg_read_all_data` 또는 표별 SELECT, PR 에 이유). 역할 이름 · 비밀번호는 `.env` 값으로 두고(`env.example` 에 이름만, 값은 영숫자 48자를 설치 스크립트가 만든다), 앱 · 백업 역할을 만드는 일은 Prisma 마이그레이션 밖의 설치 · 배포 단계(예: postgres 초기화 스크립트 + `deploy.sh` 의 멱등 확인)에 둔다 — 비밀번호가 마이그레이션 파일에 남지 않게.
+2. **권한.** 마이그레이션은 표 권한을 역할 이름 대신 기본 권한(`ALTER DEFAULT PRIVILEGES`)이나 배포 단계의 GRANT 로 준다. 기록 표 `asset_event` · `change_log` · `login_log` 는 앱 역할에 INSERT · SELECT 만 준다. **먼저 코드에서 이 세 표의 UPDATE · DELETE 경로를 모두 찾아 PR 에 적는다** — 보관 기간 정리 말고 다른 수정 경로가 있으면 코드를 바꾸지 말고 기획 스레드에 묻는다.
+3. **정리 함수.** 보관 기간 정리(`change-log-cleanup` · 로그인 이력 1년 등)는 소유 역할이 만든 `SECURITY DEFINER` 함수 하나로만 지운다 — 인자는 표 이름(허용 목록 셋) · 기준일, 기준일보다 이른 줄만 지우고 `_PURGE` 기록은 지우지 않으며, 함수 안에서 `search_path` 를 고정한다. 앱 역할에는 이 함수 EXECUTE 만 준다.
+4. **배포 · 복구 · 백업.** `deploy/compose.yml` 의 app `DATABASE_URL` 은 앱 역할, backup 은 백업 역할로 바꾼다. `deploy.sh` 의 마이그레이션 단계(지금 120행 `npm run db:deploy`)와 배포 전 덤프 · `restore.sh` 는 소유 역할 접속 문자열을 넘긴다. 복구 뒤 앱 · 백업 역할 권한이 그대로인지 확인하는 줄을 `restore.sh` 에 더한다.
+5. **비밀값 교체.** `ops/rotate-secret.sh` 에 앱 · 백업 역할 비밀번호 교체 대상을 더하고, 05-operations "비밀값 교체" 표에 줄을 더한다.
+6. **시험.** 로컬 · CI 시험 DB 도 같은 역할 구성으로 돌린다. DB 시험에 ① 앱 역할로 기록 표 UPDATE · DELETE 가 거절됨 ② 정리 함수가 기준일보다 이른 줄만 지우고 `_PURGE` 를 남김 ③ 허용 목록 밖 표 이름이 거절됨 ④ 백업 역할 쓰기 거절을 넣는다.
+7. **문서.** `docs/design/05-operations.md` "환경과 비밀" 에 역할 표(역할 · 쓰는 곳 · 권한), `docs/design/02-data-model.md` 세 표의 "수정 · 삭제하지 않는다" 뒤에 "DB 권한으로 막는다(13-268)", `docs/review/isms-evidence-map.md` 1절에 2.6.4 줄(증적 = 역할별 권한 목록 `\dp` 출력 · 거절 시험)을 더하고 3절의 같은 줄을 지운다.
+
+### 완료 조건
+
+- 앱 역할 · 백업 역할로 접속해 기록 표 UPDATE · DELETE 가 거절되는 출력과 `\du` · `\dp`(세 표) 출력을 PR 에 적는다. 비밀번호 · 접속 문자열 원문은 적지 않는다.
+- 빈 DB 에서 `deploy.sh` 흐름(마이그레이션 → 앱 기동 → 정리 작업 한 번)이 도는 것을 로컬 Compose 로 확인한다.
+- 검증 환경(Vercel · Supabase)의 `DATABASE_URL` · 배포 시드는 바꾸지 않는다.
+- `npm run test:arch` · DB 시험 통과, 화면 변경 없음.
