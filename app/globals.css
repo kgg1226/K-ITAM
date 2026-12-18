@@ -1145,7 +1145,6 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .fin__months { display: grid; list-style: none; margin: 4px 0 0; padding: 0; text-align: center; }
 .fin__months li { display: flex; flex-direction: column; gap: 2px; }
 .fin__month { font-size: 12px; color: var(--tx3); font-variant-numeric: tabular-nums; }
-.fin__note { margin: 10px 0 0; font-size: 13px; color: var(--tx3); }
 .fin__lines { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 18px 0 0; font-size: 14px; }
 /* 칸 폭은 머리 줄이 정한다 — 막대 칸의 글자(nowrap)가 표를 넓히지 않게 */
 .fin__lines thead th:nth-child(1) { width: 32%; } .fin__lines thead th:nth-child(2) { width: 18%; }
@@ -1236,12 +1235,10 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .fin-page__table tbody th { font-weight: 400; overflow-wrap: anywhere; }
 .fin-page__table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fin-page__table thead .num { font-family: var(--font); }
-.fin-page__boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 12px; margin: 0 0 12px; }
-.fin-page__box { border: 1px solid var(--bd); border-radius: 10px; padding: 14px 16px; background: var(--bg); }
-.fin-page__box h2 { margin: 0 0 6px; font-size: 14px; font-weight: 650; color: var(--tx); }
-.fin-page__box-sub { font-weight: 400; color: var(--tx2); font-variant-numeric: tabular-nums; }
-.fin-page__box p { margin: 0; font-size: 13px; color: var(--tx2); line-height: 1.6; }
 .fin-page__note, .fin-page__empty { font-size: 13px; color: var(--tx3); margin: 0 0 12px; }
+/* 하드웨어 처분 손실 한 줄(리뷰 R-212 — 정의 상자 대신 값 조각, 정의는 이름 title) */
+.fin-page__loss { margin: 0 0 12px; font-size: 13px; color: var(--tx2); font-variant-numeric: tabular-nums; }
+.fin-page__loss b { font-weight: 600; color: var(--tx); }
 /* 계산 제외 펼침(13-199 ②) — 브라우저 기본 펼침(details · summary). 펼친 줄은 표 아래 그 자리에 이름 · 빠진 것 */
 .fin-page__excluded > summary { cursor: pointer; }
 .fin-page__excluded-btn { color: var(--a700); text-decoration: underline; }
@@ -1292,13 +1289,11 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .fin-page__table-wrap--scroll { overflow-x: auto; }
 .fin-page__table-wrap--scroll:focus-visible { outline: 2px solid var(--a700); outline-offset: 2px; }
 /* 미사용 좌석 그래프 아래 목록(13-207) — 이름 · 태그 · "n석 ₩n", 좁은 폭에서는 이름 아래로 숫자가 내려간다 */
-.fin-page__note-box { margin: 0 0 12px; font-size: 13px; color: var(--tx2); line-height: 1.6; }
 /* 내년 예상 막대(리뷰 R-101, 시안 Finance-Forecast) — 회색 "올해 ₩n" 칸 + 경고색 "내년 예상 상승분" 칸. 칸 이름은 범례 글 · 칸 안 글 */
 .fin-page__seg--base { background: var(--tx3); }
 .fin-page__seg--up { background: var(--amber); padding: 0; min-width: 2px; }
 .fin-page__forecast-legend { margin: 0 0 0 auto; }
 .fin-page__table tfoot th, .fin-page__table tfoot td { font-weight: 650; border-top: 1px solid var(--bd); border-bottom: 0; }
-.fin-page__order { margin: 0 0 12px; }
 @container finpage (width < 44rem) {
   .fin-page__table tfoot, .fin-page__table tfoot tr, .fin-page__table tfoot th, .fin-page__table tfoot td { display: block; width: auto; }
   .fin-page__table tfoot tr { padding: 10px 14px; border-top: 1px solid var(--bd); }

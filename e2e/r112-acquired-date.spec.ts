@@ -74,7 +74,8 @@ test('등록 칸 취득일 → 내용연수 만료 미리 채움 · 개별 취�
   // 분류 → 그 분류 + 내용연수 만료 "올해", 내년 칸 금액 → "내년"
   await expect(row.getByRole('link', { name: leafName })).toHaveAttribute('href', `/ko/assets?classId=${leaf.id}&eol=thisYear`)
   await expect(row.getByRole('link', { name: /^₩[\d,]+ · 1대 \(평균가 1대\)$/ })).toHaveAttribute('href', `/ko/assets?classId=${leaf.id}&eol=nextYear`)
-  await expect(page.locator('.fin-page__note').last()).toContainText('분류를 누르면 그 분류에서 올해 내용연수가 끝나는 자산 목록으로')
+  // 조작 안내 "분류를 누르면 …" 은 두지 않는다 — 분류 · 금액이 링크 모양(13-247, 리뷰 R-212)
+  await expect(page.getByText('분류를 누르면', { exact: false })).toHaveCount(0)
 
   // 계산 제외 — 누르면 표 아래 그 자리에서 펼친다(브라우저 기본 펼침 — 펼친 상태를 보조 기술이 읽는다). 줄 수 = 숫자
   const toggle = page.locator('.fin-page__excluded > summary')

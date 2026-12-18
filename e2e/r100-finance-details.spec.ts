@@ -134,7 +134,8 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
   await expect(page.locator('.fin-page__pay').first()).toContainText(/연 결제 월분 ₩[\d,]+/)
   // 기본 기간 3개월 — 달 칸 셋 + 전월 대비
   await expect(page.locator('.fin-page__table thead th')).toHaveCount(2 + 3 + 1)
-  await expect(page.getByText('지금 소속', { exact: true })).toBeVisible()
+  // "지금 소속으로 셉니다" 는 화면 글이 아니라 추이 제목의 title(13-247, 리뷰 R-212)
+  await expect(page.locator('#fin-team-chart')).toHaveAttribute('title', /지금 소속으로 셉니다/)
   await page.getByRole('combobox', { name: '기간' }).selectOption('6')
   await expect(page).toHaveURL(/months=6/)
   await expect(page.locator('.fin-page__table thead th')).toHaveCount(2 + 6 + 1)

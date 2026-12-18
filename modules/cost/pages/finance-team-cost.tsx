@@ -45,7 +45,7 @@ export default async function FinanceTeamCostPage(props: {
         <Link href={dashboardHref(locale)}>{h.crumbDashboard}</Link>
         <span aria-hidden="true"> › </span>{h.crumbFinance}<span aria-hidden="true"> › </span>{t.title}
       </p>
-      <PageHead title={t.title} desc={t.desc} />
+      <PageHead title={t.title} />
       {/* 거르기 값은 주소가 정본이다 — 뒤로 가기로 돌아온 쪽에 브라우저가 앞서 고른 값을 되살려 칸과 주소가 어긋나지 않게 autoComplete=off */}
       <FilterBar label={t.team} search={(
         <>
@@ -72,8 +72,6 @@ export default async function FinanceTeamCostPage(props: {
           <Table d={d} locale={locale} amount={amount} />
         </>
       )}
-      <p className="fin-page__box fin-page__note-box">{t.nowOrgHead}<b>{t.nowOrgBold}</b>{t.nowOrgTail}</p>
-      <p className="fin-page__note">{t.foot}</p>
     </section>
   )
 }
@@ -85,7 +83,8 @@ function Chart({ d }: { d: TeamCostFinanceDto }) {
   return (
     <section className="fin-page__card" aria-labelledby="fin-team-chart">
       <div className="fin-page__head">
-        <h2 id="fin-team-chart">{t.chartTitle}</h2>
+        {/* 정의 · 셈 방식은 제목 title 로만(13-247 ① — 머리 설명 · 상자 주석을 화면에 두지 않는다, 리뷰 R-212) */}
+        <h2 id="fin-team-chart" title={t.chartHelp}>{t.chartTitle}</h2>
       </div>
       <FinLine
         label={t.chartLabel(showDate(d.periods[0]), showDate(d.periods[lastI]))}
@@ -107,7 +106,7 @@ function Bars({ d }: { d: TeamCostFinanceDto }) {
   return (
     <section className="fin-page__card" aria-labelledby="fin-team-bars">
       <div className="fin-page__head">
-        <h2 id="fin-team-bars">{t.barsTitle(showDate(d.periods[lastI]))}</h2>
+        <h2 id="fin-team-bars" title={t.barsHelp}>{t.barsTitle(showDate(d.periods[lastI]))}</h2>
         {/* 범례는 머리 오른쪽 한 곳(design-system "차트" — 칸마다 견본을 되풀이하지 않는다, 13-233 ②). 글은 줄마다 금액 앞 이름이 읽힌다 */}
         <ul className="fin__legend fin-page__bars-legend" aria-hidden="true">
           <li><span className="fin__swatch fin-line__tone--paid" /><span className="fin__legend-name">{ko.fin.payMonthly}</span></li>
@@ -145,7 +144,6 @@ function Bars({ d }: { d: TeamCostFinanceDto }) {
           )
         })}
       </ul>
-      <p className="fin__note">{t.barNote}</p>
     </section>
   )
 }

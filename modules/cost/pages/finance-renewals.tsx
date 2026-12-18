@@ -44,7 +44,7 @@ export default async function FinanceRenewalsPage(props: {
         <Link href={dashboardHref(locale)}>{h.crumbDashboard}</Link>
         <span aria-hidden="true"> › </span>{h.crumbFinance}<span aria-hidden="true"> › </span>{r.title}
       </p>
-      <PageHead title={r.title} desc={r.desc} />
+      <PageHead title={r.title} />
       {/* 거르기 값은 주소가 정본이다 — 뒤로 가기로 돌아온 쪽에 브라우저가 앞서 고른 값을 되살려 칸과 주소가 어긋나지 않게 autoComplete=off */}
       <FilterBar label={r.range} search={(
         <>
@@ -69,7 +69,6 @@ export default async function FinanceRenewalsPage(props: {
           <Table d={d} locale={locale} />
         </>
       )}
-      <p className="fin-page__note">{r.foot}</p>
     </section>
   )
 }
@@ -81,7 +80,8 @@ function Chart({ d }: { d: RenewalsFinanceDto }) {
   return (
     <section className="fin-page__card" aria-labelledby="fin-renew-chart">
       <div className="fin-page__head">
-        <h2 id="fin-renew-chart">{r.chartTitle(d.range)}</h2>
+        {/* 선 · 점 · 월 아래 숫자의 뜻은 제목 title 로만(13-247 ① · 리뷰 R-212) */}
+        <h2 id="fin-renew-chart" title={r.chartHelp}>{r.chartTitle(d.range)}</h2>
         <span>{r.total} <b>{won(d.totalKrw!)}</b></span>
         {d.peak && <span>{r.peak(showDate(d.peak.period), d.peak.name)} {d.peak.krw !== undefined && <b>{won(d.peak.krw)}</b>}</span>}
       </div>
@@ -100,7 +100,6 @@ function Chart({ d }: { d: RenewalsFinanceDto }) {
           return krw && krw !== '0' ? <span className="fin__pct fin__pct--up" title={won(krw)}>{shortWon(BigInt(krw))}</span> : null
         }}
       />
-      <p className="fin__note">{r.chartNote}</p>
     </section>
   )
 }
