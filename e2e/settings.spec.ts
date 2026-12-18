@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import { ADMIN, uniqueTag } from './helpers'
+import { adminSettingsTabs, tabsOf } from '@/core/slots'
+import { asSuper } from '@/tests/ctx'
+
+/** 화면과 같은 출처(core/slots 메뉴 등록)의 탭 이름 — 시험 계정은 최고 관리자다. 탭이 늘어도 단언을 고치지 않는다(R-207) */
+const SU = asSuper('e2e')
 
 /**
  * 설정 재편과 설정 검색(단계 U-6, screens.md "설정"). 시험 계정은 최고 관리자라 세 탭이 모두 보인다 — 탭 · 검색이 권한으로
@@ -30,13 +35,15 @@ test('설정 검색 — "슬랙" 과 "Slack" 이 같은 결과를 내고, 누르
   await expect(page.locator('.sset__none')).toHaveText('찾는 설정이 없습니다. 다른 말로 찾아 보십시오.')
 })
 
-test('관리자 설정 — 첫 탭으로 보내고, 권한 그룹 줄 · 탭 셋이 보이며, 알림함에서 받는 계정 정하기가 옮겨 왔다', async ({ page }) => {
+test('관리자 설정 — 첫 탭으로 보내고, 권한 그룹 줄 · 등록된 탭이 보이며, 알림함에서 받는 계정 정하기가 옮겨 왔다', async ({ page }) => {
   await page.goto('/ko/settings/admin')
   await page.waitForURL(/\/ko\/settings\/admin\/company$/)
   await expect(page.locator('h1')).toHaveText('관리자 설정')
   await expect(page.locator('.settings__strip')).toContainText('최고 관리자')
-  // 라이선스 탭(직무 기본 라이선스 자동 요청, 단계 U-8 · R-27)은 시안에 없어 맨 뒤다
-  await expect(page.locator('.tabs a')).toHaveText(['회사 정보', '알림 · Slack', '접속 보안', '라이선스'])
+  // 라이선스 탭(직무 기본 라이선스 자동 요청, 단계 U-8 · R-27)은 시안에 없어 맨 뒤다 — 순서는 단위 시험(admin-tabs.test.ts)이 본다
+  const adminTabs = adminSettingsTabs(SU).map((t) => t.label)
+  expect(adminTabs[0]).toBe('회사 정보')
+  await expect(page.locator('.tabs a')).toHaveText(adminTabs)
   // 상단 경로는 설정 이름 › 탭
   await expect(page.locator('.top__crumb')).toHaveText(/관리자 설정\s*›\s*회사 정보/)
 
@@ -52,7 +59,10 @@ test('관리자 설정 — 첫 탭으로 보내고, 권한 그룹 줄 · 탭 셋
 
   // 로그인 이력에는 접속 보안 탭도 차단 목록도 없다. 2026-12-01 리뷰 R-50 으로 탭 줄은 묶음 메뉴 "기록" 의 것 하나다
   await page.goto('/ko/settings/login-log')
-  await expect(page.locator('.tabs a')).toHaveText(['변경 이력', '로그인 이력', '내보내기'])
+  const recordTabs = tabsOf(SU, '/settings/login-log').map((n) => n.tab ?? n.label)
+  expect(recordTabs).toContain('로그인 이력')
+  expect(recordTabs).not.toContain('접속 보안')
+  await expect(page.locator('.tabs a')).toHaveText(recordTabs)
   await expect(page.locator('.login-log__blocks')).toHaveCount(0)
 })
 
@@ -61,13 +71,15 @@ test('회사 정보 — {seq:N} 이 없으면 저장이 막히고, 회사명은 
   const name = page.locator('#company-name')
   const format = page.locator('#asset-no')
   const before = { name: await name.inputValue(), format: await format.inputValue() }
-  const save = page.getByRole('button', { name: '저장' })
+  // 같은 탭에 보조저장매체 점검 주기 카드(13-255)도 "저장" 을 가져, 회사 정보 카드 안으로 좁힌다(R-207)
+  const card = page.locator('.settings__card', { has: name })
+  const save = card.getByRole('button', { name: '저장' })
 
   // 미리보기 — 서버와 같은 함수로 다음 번호를 보인다
   await expect(page.locator('.settings__preview')).toContainText('다음 번호 예시(분류 코드 NB)')
   // 일련번호 자리가 없으면 고칠 방법을 적고 저장 단추를 막는다
   await format.fill('{분류}-{YYYY}')
-  await expect(page.locator('.settings__card .field-error')).toContainText('일련번호 자리')
+  await expect(card.locator('.field-error')).toContainText('일련번호 자리')
   await expect(save).toBeDisabled()
   await format.fill(before.format)
   await expect(save).toBeEnabled()
@@ -76,7 +88,7 @@ test('회사 정보 — {seq:N} 이 없으면 저장이 막히고, 회사명은 
   const tag = `E2E 회사 ${uniqueTag(6)}`
   await name.fill(tag)
   await save.click()
-  await expect(page.locator('.field-done')).toHaveText('저장했습니다.')
+  await expect(card.locator('.field-done')).toHaveText('저장했습니다.')
 
   // 로그인 화면(로그인 전) 제목 아래
   const anon = await browser.newContext({ storageState: { cookies: [], origins: [] } })
@@ -93,9 +105,10 @@ test('회사 정보 — {seq:N} 이 없으면 저장이 막히고, 회사명은 
 
   // 되돌린다
   await page.goto('/ko/settings/admin/company')
+  const back = page.locator('.settings__card', { has: page.locator('#company-name') })
   await page.locator('#company-name').fill(before.name || '회사명')
-  await page.getByRole('button', { name: '저장' }).click()
-  await expect(page.locator('.field-done')).toBeVisible()
+  await back.getByRole('button', { name: '저장' }).click()
+  await expect(back.locator('.field-done')).toBeVisible()
 })
 
 /** 관리자 설정 › 알림 · Slack 의 "저장" 한 번(S-13) — 저장 결과 글이 막대에 나올 때까지 기다린다 */
