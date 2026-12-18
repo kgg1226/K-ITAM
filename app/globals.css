@@ -27,6 +27,8 @@
   /* 범주형 차트 전용(design-system "차트"). 점 · 조각에만 쓰고 글자 · 버튼 · 꼬리표에 쓰지 않는다. */
   --c1: #2F6FB0; --c2: #E08A2E; --c3: #2E9C8F; --c4: #8E5BB5; --c5: #D4567A; --c6: #8C9A3B;
   --cg: #B8B6BE;
+  /* 범주색 칸 안의 글자(design-system "차트") — --c2 · --c3 위 --on-c, --cg 위 --on-cg. 값은 기존 --tx · --on-a 에서 가져왔다 */
+  --on-c: #242424; --on-cg: #242424;
   /* 표 가로 스크롤 가장자리 신호. */
   --shadow: rgba(0, 0, 0, .12);
 
@@ -58,6 +60,7 @@
   --paid: #5FBFA6; --accrued: #4A6A63;
   --c1: #6FA3DC; --c2: #EDA65E; --c3: #5FC0B0; --c4: #B48ADB; --c5: #E68AA4; --c6: #B4C26A;
   --cg: #6B6E78;
+  --on-c: #0C1412; --on-cg: #FFFFFF;
   /* 다크에서 검정 그림자는 바탕에 묻히므로 밝은 쪽으로 뒤집는다. */
   --shadow: rgba(255, 255, 255, .10);
 
@@ -85,6 +88,7 @@
     --paid: #5FBFA6; --accrued: #4A6A63;
     --c1: #6FA3DC; --c2: #EDA65E; --c3: #5FC0B0; --c4: #B48ADB; --c5: #E68AA4; --c6: #B4C26A;
     --cg: #6B6E78;
+    --on-c: #0C1412; --on-cg: #FFFFFF;
     --shadow: rgba(255, 255, 255, .10);
 
     color-scheme: dark;
@@ -98,7 +102,7 @@ body {
   background: var(--bg);
   color: var(--tx);
   font-family: var(--font);
-  /* 본문 13px(design-system "타이포", 화면 시안 v1.6) */
+  /* 본문 14px(design-system "타이포" v3.5, 03-decisions 13-218) */
   font-size: 14px;
   line-height: 1.5;
 }
@@ -980,7 +984,8 @@ a.today-card:hover { background: var(--hover); }
 /* 종류 꼬리표 · 날짜(10자) · 남은 날 칸은 폭을 고정하고, 남는 폭은 대상 이름이 쓴다 — 좁은 화면에서 날짜가 잘리지 않게(13-193 ③) */
 .soon-card__table th:first-child { width: 84px; }
 .soon-card__table th:nth-child(3) { width: 104px; }
-.soon-card__table th:last-child { width: 84px; text-align: right; }
+/* 남은 날 96px — 글 폭 76px 로 "500일 지남"(약 75px)까지 한 줄. 84px(글 폭 64px)에서는 넓은 카드에서만 두 줄로 접혔다(좁은 카드는 아래 76px · 왼쪽 여백 0) */
+.soon-card__table th:last-child { width: 96px; text-align: right; }
 .soon-card__table td {
   padding: 10px; border-bottom: 1px solid var(--bd); font-size: 14px; /* 표 본문 14px(13-231 · R-134, 디자인 2026-12-10 "곧 만료도 데이터 표") */
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -1161,9 +1166,10 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
   flex-basis: 0; min-width: 0; padding: 3px 8px; font-size: 12px; color: var(--on-a);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.fin__seg--1 { background: var(--c1); } .fin__seg--2 { background: var(--c2); }
-.fin__seg--3 { background: var(--c3); } .fin__seg--4 { background: var(--c4); }
-.fin__seg--rest { background: var(--cg); color: var(--tx); }
+/* 밝은 범주색(--c2 · --c3) · 회색(--cg) 칸 안의 글은 --on-c · --on-cg — 흰 글자는 밝은 테마에서 2.68 · 3.35:1 이었다(design-system "차트" 칸 안 글자) */
+.fin__seg--1 { background: var(--c1); } .fin__seg--2 { background: var(--c2); color: var(--on-c); }
+.fin__seg--3 { background: var(--c3); color: var(--on-c); } .fin__seg--4 { background: var(--c4); }
+.fin__seg--rest { background: var(--cg); color: var(--on-cg); }
 .fin__bar--fit .fin__seg { min-width: max-content; }
 .fin__legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; margin: 8px 0 0; padding: 0; font-size: 12px; color: var(--tx2); }
 .fin__legend li { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; font-variant-numeric: tabular-nums; }
@@ -1187,7 +1193,7 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .fin__compare-fill--up { background: var(--amber); }
 /* 하드웨어 줄 · 이번 달 구성(리뷰 R-99) — 감가상각 몫은 --cg(13-233 ③, 리뷰 R-148 — 범주색 --c3 은 --paid 와 붙어 보인다).
    --cg 바탕의 칸 안 글은 "그 외" 칸(.fin__seg--rest)과 같이 본문 글자색, 금액 칸 위 줄은 작은 글 */
-.fin__seg--sw { background: var(--c1); } .fin__seg--hw { background: var(--cg); color: var(--tx); }
+.fin__seg--sw { background: var(--c1); } .fin__seg--hw { background: var(--cg); color: var(--on-cg); }
 .fin__amount-sub { display: block; margin-bottom: 2px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--tx2); }
 .fin__item--link { color: var(--a700); text-decoration: none; }
 .fin__item--link:hover, .fin__item--link:focus-visible { text-decoration: underline; }
@@ -1226,7 +1232,7 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .fin-page__stack { display: flex; height: 100%; gap: 2px; }
 .fin-page__seg { flex-basis: 0; min-width: max-content; padding: 3px 8px; font-size: 12px; color: var(--on-a); white-space: nowrap; }
 .fin-page__seg--this { background: var(--red); }
-.fin-page__seg--next { background: var(--c2); }
+.fin-page__seg--next { background: var(--c2); color: var(--on-c); }
 .fin-page__value { font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--tx); text-align: right; white-space: nowrap; }
 .fin-page__table-wrap { padding: 0; overflow: hidden; }
 .fin-page__table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -2391,7 +2397,7 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .sset__box { width: 100%; } /* 높이 · 테두리 · 둥글기는 .input(리뷰 R-66 마) */
 .sset__res {
   position: absolute; right: 0; top: 42px; width: 380px; max-width: calc(100vw - 32px); z-index: 30;
-  background: var(--bg); border: 1px solid var(--bd2); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .08); overflow: hidden;
+  background: var(--bg); border: 1px solid var(--bd2); border-radius: 10px; box-shadow: 0 8px 24px var(--shadow); overflow: hidden;
 }
 .sset__res a {
   display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-bottom: 1px solid var(--bd);
@@ -2447,7 +2453,7 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .guide__toggle { margin-bottom: 8px; }
 .guide__panel { border: 1px solid var(--a400); background: var(--a50); border-radius: 8px; padding: 12px 16px; }
 .guide__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.guide__head .form-help { flex: 1 1 16rem; margin: 0; }
+.guide__head .form-help { flex: 1 1 16rem; margin: 0; color: var(--tx2); }
 .guide__steps { margin: 10px 0 0; padding-left: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; }
 .guide__steps li { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .guide__steps b { min-width: 7rem; }
@@ -2950,6 +2956,7 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .inbox__title { min-width: 0; overflow-wrap: anywhere; }
 .inbox__line { font-size: 13px; color: var(--tx2); overflow-wrap: anywhere; }
 .inbox__time { flex: none; font-size: 12px; color: var(--tx3); font-variant-numeric: tabular-nums; }
+.inbox__item--unread .inbox__time { color: var(--tx2); }
 .inbox__read { flex: none; font-size: 12px; color: var(--tx3); }
 .inbox__body {
   margin: 0 16px 12px 34px; padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere;
@@ -3009,6 +3016,8 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .admin__person.on { background: var(--sel); border-left-color: var(--a700); }
 .admin__person b { display: block; font-weight: 600; }
 .admin__person small { display: block; color: var(--tx3); font-size: 13px; }
+/* 옅은 채움(--sel · --a50 · --neutF · --greenF) 위의 흐린 글은 --tx3 대신 --tx2 — --tx3 은 흰 바탕에서만 4.5:1 을 넘는다(design-system "시안에서 보정한 것") */
+.admin__person.on small { color: var(--tx2); }
 .admin__tags { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 .admin__tags .tag + .tag { margin-left: 0; }
 .admin__editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; } /* 열을 적지 않으면 auto 라 표 폭이 칸을 민다(R-129) */
@@ -3078,8 +3087,9 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .vis-info { background: var(--neutF); }
 .vis-info h2 { font-size: 16px; font-weight: 600; margin: 0 0 6px; }
 .vis-info p { margin: 0 0 4px; font-size: 14px; }
+.vis-info .form-help { color: var(--tx2); }
 .vis-table thead th small { display: block; font-weight: 400; color: var(--tx3); }
-.vis-table .vis-group th { background: var(--neutF); font-size: 12px; font-weight: 500; color: var(--tx3); }
+.vis-table .vis-group th { background: var(--neutF); font-size: 12px; font-weight: 500; color: var(--tx2); }
 .vis-table tbody th .tag { margin-left: 6px; }
 .vis-desc { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--tx3); }
 .vis-always { color: var(--tx2); }
@@ -3497,7 +3507,9 @@ a.op-toggle__btn:hover { background: var(--hover); }
 /* 정보 상자 하나(2026-12-01, 03-decisions 13-63 원칙 ④ · 13-120, 리뷰 R-47 — design-system "정보 상자"). 상세의 카드 여럿(조각이 그리는 .card ·
    첨부 · 계약의 사실 · 결제 · 월 환산 · 합계 띠)을 한 카드의 구획으로 — 구획은 테두리 · 바탕 없이 윗줄 하나로 나눈다.
    조각 상자(Panels)는 칸을 만들지 않으므로(display: contents) 구획은 자식 관계가 아니라 클래스로 고른다. */
-.info-box { display: grid; gap: 16px; }
+/* 칸 하나를 minmax(0, 1fr) 로 둔다 — 암묵 칸(auto)은 안의 가장 넓은 최소 폭(월간 비용 격자 · 결제 표)만큼 늘어나 390px 에서 계약 상세가
+   문서 가로 스크롤을 만들었다(2026-12-18 화면 점검, design-system "폰 너비"). 넓은 화면의 모양은 같다 */
+.info-box { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .info-box :is(.card, .attachments, .contract__facts, .contract__sums, .contract__block) {
   margin: 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--bd); border-radius: 0; background: transparent;
 }
@@ -3779,6 +3791,8 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .assets__tl-dot--d2 { background: var(--amber); }
 .assets__tl-dot--d3 { background: var(--red); }
 .assets__tl-dot:focus-visible { outline: 2px solid var(--a400); outline-offset: 2px; }
+/* 누르는 자리만 24px 로 넓힌다(WCAG 2.5.8) — 보이는 점은 14px 그대로 */
+.assets__tl-dot::before { content: ''; position: absolute; inset: -7px; border-radius: 50%; }
 .assets__tl-label { position: absolute; left: -7px; display: flex; flex-direction: column; gap: 2px; white-space: nowrap; font-size: 12px; }
 .assets__tl-point.is-up .assets__tl-label { bottom: 14px; }
 /* 아래 글자는 "오늘" 표시 밑으로 — 겹치지 않게 */

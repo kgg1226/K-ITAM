@@ -133,7 +133,7 @@ export function HwEditor({
               <tr>
                 <th>{ko.hwModel}</th>
                 <th>{ko.hwMaxOs}</th>
-                {canManage && <th className="hw__act-col" aria-label={ko.hwRemove} />}
+                {canManage && <th className="hw__act-col"><span className="sr-only">{ko.hwRemove}</span></th>}
               </tr>
             </thead>
             <tbody>
