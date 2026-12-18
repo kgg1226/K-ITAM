@@ -70,7 +70,7 @@ OS 세 칸과 `model` 을 `attrs` 에 넣지 않고 고정 칸으로 둔 이유�
 | batchId | uuid? | CSV 가져오기 묶음(`import_batch.id`). 가져오기가 남긴 `REGISTER`·`IMPORT_UPDATE`·전이 이벤트와 그 묶음을 되돌린 `REVERT` 에만 있다. 단계 7 에서 더했다 — 03-flows 14 가 "batchId 로 묶어 한 번에 되돌린다" 고 적었는데 칸이 없었다. **외래키를 걸지 않는다** — 묶음은 3개월 뒤 지우고 이력은 3년 남는다 |
 | note | string? | 사람이 적은 사유. 분실 신고·판정에 쓴다(03-flows 8). 단계 7 에서 더했다 — before/after 는 자산의 모양이라 사유를 담을 자리가 없었다 |
 
-append-only. 수정·삭제하지 않는다. 보관 3년.
+append-only. 수정·삭제하지 않는다. **DB 권한으로 막는다(13-268)** — 앱 역할은 이 표에 INSERT · SELECT 만 있고, 보관 기간 정리는 소유 역할의 정리 함수 `ledger_purge_log`(허용 목록 셋 · 기준일보다 이른 줄만)로만 지운다(05-operations "DB 접속 역할"). 보관 3년.
 
 ### person — 임직원
 
@@ -115,7 +115,7 @@ Better Auth 가 만들고 `additionalFields` 로 아래를 더한다.
 
 id, userId?, attemptedId?, ip, userAgent?, **sessionHash?**, result(SUCCESS/FAIL/BLOCKED), failReason?, **deviceId?**, **newDevice**, at
 
-토큰 원문을 남기지 않는다. 해상도·언어·지문도 수집하지 않는다. 보관 1년.
+토큰 원문을 남기지 않는다. 해상도·언어·지문도 수집하지 않는다. 수정·삭제하지 않는다. **DB 권한으로 막는다(13-268)** — 앱 역할은 이 표에 INSERT · SELECT 만 있고, 보관 기간 정리는 소유 역할의 정리 함수 `ledger_purge_log`(허용 목록 셋 · 기준일보다 이른 줄만)로만 지운다(05-operations "DB 접속 역할"). 보관 1년.
 
 `deviceId`·`newDevice` 는 단계 6 에서 더했다. 성공한 로그인이 어느 기기(`device_cookie`)에서 왔는지, 그 로그인으로 처음 등록된 기기인지를 적는다. 실패·거부는 기기를 등록하지 않으므로 비어 있다. `failReason` 은 Better Auth 의 오류 코드(`INVALID_EMAIL_OR_PASSWORD` 등)나 거부 사유(`IP_BLOCKED` · `IP_NOT_ALLOWED`)다.
 
@@ -233,7 +233,7 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | at | |
 | source | ui / csv / api / system / **seed** — `seed` 는 시드(`prisma/seed.ts`)가 남긴 줄이다(2026-11-28, 03-decisions 13-26). 수행자가 없고 화면은 "시스템(초기 자료)" 로 보인다. 문자열 칸이라 값을 더해도 마이그레이션은 없다 |
 
-append-only. 수정·삭제하지 않는다. 보관 3년 — `asset_event` 와 같다. **3년이 지나면 지우되 보관 기간 정리 기록(`type` 이 `_PURGE` 로 끝나는 줄)은 남긴다**(2026-11-19, 03-decisions 5-4 (다)) — "언제 무엇을 지웠는가" 를 보이기 위해서다. 지우는 작업은 `change-log-cleanup`(05-operations)이다. 퇴사자의 이름 · 이메일이 라벨과 전 · 후 값에 남아도 늦어도 3년 안에 사라진다(5-3 (가)).
+append-only. 수정·삭제하지 않는다. **DB 권한으로 막는다(13-268)** — 앱 역할은 이 표에 INSERT · SELECT 만 있고, 보관 기간 정리는 소유 역할의 정리 함수 `ledger_purge_log`(허용 목록 셋 · 기준일보다 이른 줄만)로만 지운다(05-operations "DB 접속 역할"). 보관 3년 — `asset_event` 와 같다. 정리 함수가 `_PURGE` 줄을 남긴다. **3년이 지나면 지우되 보관 기간 정리 기록(`type` 이 `_PURGE` 로 끝나는 줄)은 남긴다**(2026-11-19, 03-decisions 5-4 (다)) — "언제 무엇을 지웠는가" 를 보이기 위해서다. 지우는 작업은 `change-log-cleanup`(05-operations)이다. 퇴사자의 이름 · 이메일이 라벨과 전 · 후 값에 남아도 늦어도 3년 안에 사라진다(5-3 (가)).
 
 **`label` 이 있는 이유.** 목록에서 `before`·`after` 를 펼쳐 읽게 하면 한 건을 확인할 때마다 jsonb 를 눈으로 비교해야 한다. 목록은 "무엇이 언제 바뀌었는지" 까지만 보여주고, 상세와 내보내기에서 전후 값을 준다.
 

@@ -462,6 +462,18 @@ Vercel 은 이 작업 환경의 DB 에 닿을 수 없으므로 관리형 DB 가 
 
 **제보 저장소 `FEEDBACK_REPO`**(2026-12-01, 03-decisions 13-129 · 리뷰 R-55) — 비밀이 아닌 환경 변수, `owner/name` 꼴. 설치본이 자기 저장소로 바꿀 수 있고, **`off` 면 의견함의 Git 작업 · 비공개 신고 단추를 잠근다**(의견 보내기 · 의견함은 그대로). **비면 기본값 `kgg1226/K-ITAM-feedback`**(13-137 — 형운님이 만든 공개 제보 저장소). 바깥으로 나가는 주소는 06-tech-choices "바깥 주소 허용 목록" 만이다(13-130 ④).
 
+### DB 접속 역할 (2026-12-19, 03-decisions 13-268 · 리뷰 R-218)
+
+앱과 백업이 DB 초기 관리자(superuser)로 접속하지 않는다. 역할 셋을 두고, 앱 · 백업 역할은 `deploy.sh` 가 처음 돌 때 만든다(`ops/db-roles.sh` — 이름 · 영숫자 48자 비밀번호를 `.env` 에 채우고, 배포마다 마이그레이션 앞 · 뒤로 권한을 다시 맞춘다). 역할 이름 · 비밀번호는 설치마다 달라 마이그레이션에 적지 않는다.
+
+| 역할 | `.env` 칸 | 쓰는 곳 | 권한 |
+|---|---|---|---|
+| 소유 | `POSTGRES_USER` · `POSTGRES_PASSWORD` | 마이그레이션(`deploy.sh` 2) · 배포 전 덤프 · 복구(`restore.sh`) · 역할 관리 | postgres 이미지의 초기 관리자. 늘 떠 있는 컨테이너는 쓰지 않는다 |
+| 앱 | `DB_APP_USER` · `DB_APP_PASSWORD` | app-blue · app-green | 일반 표 조회 · 쓰기 · 지우기. **기록 표 `asset_event` · `change_log` · `login_log` 는 INSERT · SELECT 만** — 보관 기간 정리는 정리 함수 `ledger_purge_log` 실행 권한으로만. `_prisma_migrations` 는 없음. superuser · DB 생성 · 역할 생성 없음 |
+| 백업 | `DB_BACKUP_USER` · `DB_BACKUP_PASSWORD` | backup(매일 덤프) | 읽기만(`pg_read_all_data` — 뒤에 생기는 표도 따로 권한 없이 읽는다) |
+
+정리 함수 `ledger_purge_log(표, 기준일)` 는 소유 역할이 만든 `SECURITY DEFINER` 함수다(마이그레이션 `20261219070000_log_purge_function`). 표 이름은 허용 목록 셋만 받고, 기준일보다 이른 줄만 지우며 `change_log` 의 `_PURGE` 줄은 남긴다. `search_path` 를 함수 안에서 고정한다. 복구는 덤프의 권한을 되살리지 않고(`--no-acl`) 되살린 뒤 역할 권한을 다시 붙여 확인한다. 개발 · 시험 DB 는 소유 역할로 돌고, 역할 구성은 DB 시험 `tests/app/db-roles.db.test.ts` 가 같은 스크립트로 만들어 확인한다(ISMS-P 2.6.4 증적 — 역할별 권한 목록과 거절 시험).
+
 비밀 관리 서비스를 쓰지 않는다. 운영자 한 명, 서버 한 대이므로 파일 권한과 디스크 암호화로 같은 수준이 나오고 장애 시 의존 대상이 하나 줄어든다. 교체 주기는 연 1회 또는 담당자 변경 시.
 
 ### 비밀값 교체 (2026-12-18, 03-decisions 13-265 · 리뷰 R-209)
@@ -469,13 +481,17 @@ Vercel 은 이 작업 환경의 DB 에 닿을 수 없으므로 관리형 DB 가 
 정기 점검 탭(13-249)이 연 1회 "비밀 값 교체" 를 알린다. 1년에 한 번 하는 일이라 매번 처음 하는 일이 되므로, 순서를 사람이 기억하지 않게 **DB · 인증 비밀은 한 명령**으로 둔다(restore.sh 와 같은 이유).
 
 ```
-bash ops/rotate-secret.sh db   [수행자]    # POSTGRES_PASSWORD
-bash ops/rotate-secret.sh auth [수행자]    # BETTER_AUTH_SECRET
+bash ops/rotate-secret.sh db        [수행자]    # POSTGRES_PASSWORD(소유 역할)
+bash ops/rotate-secret.sh app-db    [수행자]    # DB_APP_PASSWORD(앱 역할)
+bash ops/rotate-secret.sh backup-db [수행자]    # DB_BACKUP_PASSWORD(백업 역할)
+bash ops/rotate-secret.sh auth      [수행자]    # BETTER_AUTH_SECRET
 ```
 
 | 값 | 쓰는 곳 | 바꾸면 생기는 일 | 바꾸는 법 |
 |---|---|---|---|
-| `POSTGRES_PASSWORD` | app · backup 의 DB 연결 | **`.env` 만 바꾸면 접속이 끊긴다** — postgres 이미지는 데이터 폴더를 처음 만들 때만 이 값을 읽는다 | `rotate-secret.sh db` — 새 값(영숫자 48자) → DB 역할 비밀번호 → `.env` → app · backup 다시 만듦 → 앱 헬스체크 · backup 접속 확인. 역할 변경과 재시작 사이 몇 초는 새 연결이 실패하므로 업무 시간 밖에 한다 |
+| `POSTGRES_PASSWORD` | 소유 역할 — 마이그레이션 · 복구(13-268) | **`.env` 만 바꾸면 다음 배포의 마이그레이션이 실패한다** — postgres 이미지는 데이터 폴더를 처음 만들 때만 이 값을 읽는다 | `rotate-secret.sh db` — 새 값(영숫자 48자) → DB 역할 비밀번호 → `.env` → 배포의 마이그레이션과 같은 길(네트워크 · 비밀번호)로 접속 확인. 늘 떠 있는 컨테이너는 다시 만들지 않는다 |
+| `DB_APP_PASSWORD` | 앱 역할 — app 의 DB 연결 | `.env` 만 바꾸면 접속이 끊긴다 | `rotate-secret.sh app-db` — 새 값 → 앱 역할 비밀번호 → `.env` → 요청을 받는 벌 다시 만듦 → 앱 헬스체크. 역할 변경과 재시작 사이 몇 초는 새 연결이 실패하므로 업무 시간 밖에 한다 |
+| `DB_BACKUP_PASSWORD` | 백업 역할 — backup 의 덤프 | `.env` 만 바꾸면 다음 백업이 실패한다 | `rotate-secret.sh backup-db` — 새 값 → 백업 역할 비밀번호 → `.env` → backup 다시 만듦 → backup 접속 확인 |
 | `BETTER_AUTH_SECRET` | 로그인 쿠키 서명 | **모든 사용자가 다시 로그인한다.** 이 값으로 암호화해 저장하는 데이터는 없다(2단계 인증 · OAuth 토큰 플러그인을 쓰지 않음) — 데이터는 그대로다(R-209 로컬 확인: 교체 전 쿠키의 세션이 없음으로 바뀜) | `rotate-secret.sh auth` — 새 값(base64 32바이트) → `.env` → app 다시 만듦 → 앱 헬스체크 |
 | `SLACK_WEBHOOK_URL` | 운영 경보 · 중요 알림 5종 | 예전 주소는 Slack 에서 폐기하기 전까지 살아 있다 | Slack 앱 설정에서 새 웹훅 → `.env` → app · backup 다시 만듦 → 예전 웹훅 폐기 |
 | `CF_DNS_API_TOKEN`(cloudflare 설치처) | 인증서 갱신(DNS-01) | 틀리면 다음 갱신(만료 30일 전)이 실패하고 경보 | 새 토큰(그 영역 DNS 편집만) → `.env` → acme 다시 만듦 → 예전 토큰 폐기 |
