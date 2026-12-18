@@ -10,7 +10,8 @@
 set -eu
 
 msg=${1:?보낼 글을 적는다}
-host=$(hostname 2>/dev/null || echo '?')
+# ALERT_HOST — 경보 머리에 붙일 이름. 호스트에서 부를 때(서버 시계 점검)는 EC2 기본 이름(내부 IP 가 들어 있다) 대신 이것을 쓴다.
+host=${ALERT_HOST:-$(hostname 2>/dev/null || echo '?')}
 url=${SLACK_WEBHOOK_URL:-}
 if [ -z "$url" ] && [ -f "$(dirname "$0")/../.env" ]; then
   url=$(sed -n 's/^SLACK_WEBHOOK_URL=//p' "$(dirname "$0")/../.env" | tail -1)

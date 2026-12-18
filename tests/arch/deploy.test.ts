@@ -569,3 +569,76 @@ describe('공인 인증서 — 이름 하나 · DNS 업체는 설정값(13-243 �
     expect(Number(spawnSync('stat', ['-c', '%Y', join(certs, 'server.crt')], { encoding: 'utf8' }).stdout.trim())).toBe(1)
   })
 })
+
+/**
+ * 서버 시계 점검(05-operations "시각과 날짜", review R-211). 호스트에서 `chronyc -n tracking` 을 읽는다 — 시험은 흉내 낸 출력을 넣는다.
+ * 이 작업 환경에는 chrony 가 없으므로 출력 모양은 chrony 의 `tracking` 보고 형식을 옮겨 적은 것이다.
+ */
+describe('서버 시계 점검 — ops/time-check.sh', () => {
+  const SCRIPT = 'deploy/ops/time-check.sh'
+  const TRACKING = [
+    'Reference ID    : A9FEA97B (169.254.169.123)',
+    'Stratum         : 4',
+    'Ref time (UTC)  : Fri Dec 18 21:00:01 2026',
+    'System time     : 0.000012345 seconds fast of NTP time',
+    'Last offset     : +0.000003210 seconds',
+    'Frequency       : 12.345 ppm slow',
+    'Leap status     : Normal',
+  ].join('\n')
+  const UNSYNC = [
+    'Reference ID    : 00000000 ()',
+    'Stratum         : 0',
+    'System time     : 0.000000000 seconds fast of NTP time',
+    'Leap status     : Not synchronised',
+  ].join('\n')
+  const DRIFT = TRACKING.replace(/^System time.*$/m, 'System time     : 2.503211000 seconds slow of NTP time')
+
+  const run = (tracking: string | null, extra: Record<string, string> = {}) => {
+    const dir = mkdtempSync(join(tmpdir(), 'time-check-'))
+    const file = join(dir, 'tracking.txt')
+    if (tracking !== null) writeFileSync(file, `${tracking}\n`)
+    const out = spawnSync('sh', [SCRIPT], {
+      cwd: ROOT, encoding: 'utf8',
+      // 바깥 환경을 물려받지 않는다 — 돌리는 사람의 SLACK_WEBHOOK_URL 로 경보가 나가지 않게(alert.sh 는 표준 오류에만 남기고 실패한다)
+      env: { PATH: '/usr/bin:/bin', ...(tracking === null ? {} : { CHRONYC: `cat ${file}` }), ...extra } as unknown as NodeJS.ProcessEnv,
+    })
+    return { status: out.status, stdout: String(out.stdout), stderr: String(out.stderr) }
+  }
+
+  it('정상 — 경보 없이 오차를 한 줄로 남긴다', () => {
+    const r = run(TRACKING)
+    expect(r.status).toBe(0)
+    expect(r.stdout.trim()).toBe('점검 — 서버 시계 동기화 정상, 오차 0.000012345초')
+    expect(r.stderr).not.toContain('[경보]')
+  })
+
+  it('동기화가 끊기면 경보 — 기준 서버 주소 · 호스트 이름을 글에 넣지 않는다', () => {
+    const r = run(UNSYNC)
+    expect(r.status).toBe(1)
+    expect(r.stderr).toContain('[경보] 서버 시계 동기화가 끊겼다(Leap status: Not synchronised)')
+    expect(r.stderr).not.toMatch(/169\.254|ip-\d/)
+  })
+
+  it('오차가 기준(1초)을 넘으면 경보 — 느린 쪽도 크기로 센다', () => {
+    const r = run(DRIFT)
+    expect(r.status).toBe(1)
+    expect(r.stderr).toContain('[경보] 서버 시계 오차 2.503211000초 — 기준 1초를 넘었다')
+    expect(run(DRIFT, { TIME_WARN_SECONDS: '5' }).status).toBe(0)
+  })
+
+  it('chronyd 에 닿지 못하면 경보, chronyc 가 없는 곳(로컬 · CI)은 "확인 불가" 한 줄', () => {
+    const down = spawnSync('sh', [SCRIPT], { cwd: ROOT, encoding: 'utf8', env: { PATH: '/usr/bin:/bin', CHRONYC: 'false' } as unknown as NodeJS.ProcessEnv })
+    expect(down.status).toBe(1)
+    expect(String(down.stderr)).toContain('chronyd 에 닿지 못했다')
+    // 이 시험이 도는 곳에 chronyc 가 깔려 있으면 이 줄은 뜻이 없다 — 그때는 건너뛴다
+    if (spawnSync('sh', ['-c', 'command -v chronyc'], { env: { PATH: '/usr/bin:/bin' } as unknown as NodeJS.ProcessEnv }).status === 0) return
+    const none = run(null)
+    expect(none.status).toBe(0)
+    expect(none.stdout.trim()).toBe('점검 — 서버 시계: 확인 불가(chronyc 없음)')
+  })
+
+  it('타이머는 매일 05:40 KST, 서비스는 배포 폴더의 스크립트를 부른다', () => {
+    expect(read('deploy/ops/time-check.timer')).toMatch(/^OnCalendar=\*-\*-\* 05:40:00 Asia\/Seoul$/m)
+    expect(read('deploy/ops/time-check.service')).toMatch(/^ExecStart=\/bin\/sh \/srv\/ledger\/ops\/time-check\.sh$/m)
+  })
+})
