@@ -22,7 +22,7 @@ export default async function ReportPage(props: {
 
   return (
     <section className="incidents incidents--report">
-      <PageHead title={ko.reportTitle} desc={ko.reportHelp} />
+      <PageHead title={ko.reportTitle} />
       <div className="card">
         <dl>
           <dt>{ko.lossColAsset}</dt><dd><Link className="mono" href={assetHref(locale, a.assetId)}>{a.assetNo}</Link> {a.name}</dd>

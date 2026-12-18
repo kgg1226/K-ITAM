@@ -38,7 +38,6 @@ export const ko = {
   ],
 
   reportTitle: '분실 신고',
-  reportHelp: '이 자산을 잃어버렸는지 한 번 더 확인합니다. 신고하면 관리자에게 알림이 가고, 관리자가 확인한 뒤 판정합니다.',
   reportReason: '언제, 어디서 마지막으로 봤는지',
   reportSubmit: '분실 신고',
   reportCancel: '돌아가기',

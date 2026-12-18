@@ -39,7 +39,7 @@ export const ko = {
   revertWarn: '파기 전이라 되돌릴 수 있습니다. 상태는 재직이 되고 파기 예정일은 비며, 같은 이메일의 로그인 계정 막음도 풀립니다. 사유를 적으십시오.',
 
   orgTitle: '조직도',
-  orgEmpty: '등록된 조직이 없습니다. 머리의 "조직 추가" 로 최상위 조직을 먼저 만듭니다.',
+  orgEmpty: '등록된 조직이 없습니다.', // 빈 상태는 첫 줄만(13-222 ⑧, R-213)
   // 좌측 조직도 + 우측 상세(03-decisions ⑩ S-4 · S-2, 정본 Ex07, U-12e)
   orgAdd: '조직 추가',
   orgTreeTitle: '조직도',
@@ -50,8 +50,6 @@ export const ko = {
   orgNameTaken: (name: string) => `같은 상위 조직 아래 "${name}" 조직이 이미 있습니다.`,
   orgDupeNotice: (n: number) => `같은 상위 아래 이름이 겹치는 조직 ${n}개 — 이름을 바꿔 가르십시오`,
   orgSideLabel: '조직 상세',
-  orgPickHint: '조직도에서 조직을 고르면 여기서 구성원을 보고 이름 · 상위 조직을 고칩니다.',
-  orgPickHintView: '조직을 선택하면 상세가 표시됩니다.', // 수정 권한이 없는 사람(R-135, 13-230 과 같은 원칙)
   orgNewTitle: '새 조직',
   orgEditTitle: '조직 수정',
   orgMore: '조직 더 보기',

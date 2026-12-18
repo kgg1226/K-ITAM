@@ -4,7 +4,7 @@ import { overflowsX, watchErrors } from './helpers'
 /**
  * 리뷰 R-159 — 조직도의 값이 적을 때 · 예시 데이터. **빈 시험 DB(마이그레이션 · 시드만)에서만 돈다** — `E2E_EMPTY_DB=1` 일 때.
  * 이 화면은 회사 전체(최상위 조직들)를 세므로 공용 시험 DB 에서는 다른 시험의 조직이 늘 보인다(리뷰 207 캡처 원칙).
- * ① 조직이 없으면 — 왼쪽 "등록된 조직이 없습니다", 오른쪽 안내 한 줄.
+ * ① 조직이 없으면 — 왼쪽 "등록된 조직이 없습니다." 한 줄, 오른쪽은 비어 있다(R-213).
  * ② 조직이 하나뿐이고 사람이 없으면 — 왼쪽 조직도 없이 그 조직을 전체 너비로, 숫자 카드는 막대 · 비율 없이, 소속은 "하위 조직이 없습니다".
  * ③ 시안과 같은 짜임(회사 > 본부 둘 > 팀 넷, 재직 38명 · 자산 · 소프트웨어 비용) — 개발본부를 고른 화면.
  * 밝은 · 어두운 × 1280 · 390px 캡처는 `SHOT_DIR` 이 있을 때만. 이름은 지어낸 값, 메일은 example.com.
@@ -48,7 +48,8 @@ test('값이 적을 때 · 예시 데이터 — 안내 줄, 조직 하나는 전
   // ① 조직 없음
   await eachView(page, '/ko/settings/org', 'empty', async () => {
     await expect(page.locator('.org__empty')).toBeVisible()
-    await expect(side(page).locator('.split-pane__empty')).toBeVisible()
+    await expect(page.locator('.org__empty')).toHaveText('등록된 조직이 없습니다.')
+    await expect(side(page)).toHaveText('')
   })
 
   // ② 조직 하나 · 사람 없음

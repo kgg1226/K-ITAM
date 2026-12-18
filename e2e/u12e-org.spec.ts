@@ -22,7 +22,8 @@ test('조직 화면 — "조직 추가" 로 만들면 그 조직을 고른 채 �
   const tag = uniqueTag(6)
   await page.goto('/ko/settings/org')
   const side = page.getByRole('region', { name: '조직 상세' })
-  await expect(side).toContainText('조직도에서 조직을 고르면')
+  // 고르기 전 오른쪽은 비어 있다(R-213, 13-247 — 조작 안내 없음)
+  await expect(side).toHaveText('')
 
   // 머리의 주 버튼 — 오른쪽에 새 조직 칸(S-2)
   await page.getByRole('link', { name: '조직 추가' }).click()
