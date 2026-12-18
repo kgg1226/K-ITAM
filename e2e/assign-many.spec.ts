@@ -89,6 +89,10 @@ test('목록에서 직무로 할당하고(14 · 17), 상세에서 직무로 해�
   await expect(form.getByLabel(away.name, { exact: true })).not.toBeChecked()
   // 직무로 들어오지 않는 사람 수를 적는다
   await expect(form.locator('.role-pick__outside')).toContainText('휴직')
+  // 조작 안내 문장은 두지 않는다(R-201, design-system v3.9 "화면 글") — 수만 남긴다
+  await expect(form.locator('.role-pick__outside')).not.toContainText('이름으로 찾아')
+  await expect(form.getByText('여러 명을 한 번에', { exact: false })).toHaveCount(0)
+  if (process.env.SHOT_DIR) await form.screenshot({ path: `${process.env.SHOT_DIR}/r201-assign-1280.png` })
   await form.getByLabel('플랜', { exact: true }).selectOption({ label: '플랜 가' })
   await form.getByRole('button', { name: '계정 할당' }).click()
   await expect(form.locator('.field-done')).toHaveText('2명에게 붙였습니다.')
