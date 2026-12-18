@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process'
  * 배포 파일의 규칙(step-9 "새 규칙과 그 가드"). 사람이 고치다 한 줄 빠뜨리면 운영에서야 드러나는 것들이다.
  *
  * - 운영 Compose 는 nginx 만 호스트 포트를 연다 — Docker 가 연 포트는 호스트 방화벽을 우회한다(08-cloud).
+ * - 운영 Compose 의 모든 서비스에 로그 크기 상한이 있다 — 없으면 컨테이너 로그가 디스크를 채운다(05-operations "로그 보관", review R-210).
  * - nginx 설정에 05-operations "nginx 설정에서 중요한 줄" 세 줄이 그대로 있다 — 절대 규칙 8 의 전제다.
  * - 80번을 듣지 않는다(step-9 Q1).
  * - 워크플로가 앱 비밀을 쓰지 않는다 — 비밀은 EC2 의 .env 에만 있다.
@@ -38,6 +39,59 @@ function servicePorts(yml: string): Map<string, boolean> {
   }
   return out
 }
+
+/**
+ * 서비스마다 로그 크기 상한(`logging: *logging`)을 가졌는지, 그리고 그 앵커가 상한을 실제로 거는지.
+ * 앵커 값이 바뀌면 05-operations "로그 보관" 표도 함께 고친다.
+ */
+function serviceLogging(yml: string): { perService: Map<string, boolean>; anchor: { driver?: string; size?: string; files?: string } } {
+  const perService = new Map<string, boolean>()
+  let inServices = false
+  let current: string | null = null
+  for (const raw of yml.split('\n')) {
+    const line = raw.replace(/#.*$/, '').replace(/\s+$/, '')
+    if (!line) continue
+    if (/^\S/.test(line)) { inServices = line === 'services:'; current = null; continue }
+    if (!inServices) continue
+    const svc = /^ {2}([\w-]+):$/.exec(line)
+    if (svc) { current = svc[1]!; perService.set(current, false); continue }
+    if (current && /^ {4}logging: \*logging$/.test(line)) perService.set(current, true)
+  }
+  const start = yml.indexOf('x-logging: &logging')
+  const block = start < 0 ? '' : yml.slice(start, yml.indexOf('\n\n', start) < 0 ? undefined : yml.indexOf('\n\n', start))
+  const pick = (re: RegExp) => re.exec(block)?.[1]
+  return {
+    perService,
+    anchor: { driver: pick(/driver:\s*(\S+)/), size: pick(/max-size:\s*"?([^"\s]+)"?/), files: pick(/max-file:\s*"?([^"\s]+)"?/) },
+  }
+}
+
+describe('운영 Compose — 로그 크기 상한(review R-210)', () => {
+  const yml = read('deploy/compose.yml')
+
+  it('앵커가 json-file 에 크기 · 개수 상한을 건다 — 10m × 5(05-operations "로그 보관")', () => {
+    expect(serviceLogging(yml).anchor).toEqual({ driver: 'json-file', size: '10m', files: '5' })
+  })
+
+  it('모든 서비스에 상한이 있다 — 새 서비스를 더할 때 빠뜨리지 않게', () => {
+    const { perService } = serviceLogging(yml)
+    expect(perService.size, '서비스를 하나도 읽지 못했다').toBeGreaterThan(0)
+    const missing = [...perService].filter(([, has]) => !has).map(([s]) => s)
+    expect(missing, '`logging: *logging` 이 없는 서비스 — 적는다').toEqual([])
+  })
+
+  it('한 서비스에서 상한을 지우면 이 검사가 잡는다', () => {
+    const broken = yml.replace(/(\n {2}nginx:\n(?: {4}.*\n)*?) {4}logging: \*logging\n/, '$1')
+    expect(broken).not.toEqual(yml)
+    const missing = [...serviceLogging(broken).perService].filter(([, has]) => !has).map(([s]) => s)
+    expect(missing).toEqual(['nginx'])
+  })
+
+  it('앵커에서 상한을 지우면 이 검사가 잡는다', () => {
+    const broken = yml.replace(/\n {4}max-size:.*/, '')
+    expect(serviceLogging(broken).anchor.size).toBeUndefined()
+  })
+})
 
 describe('운영 Compose', () => {
   const yml = read('deploy/compose.yml')

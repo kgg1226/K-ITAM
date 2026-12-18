@@ -82,12 +82,34 @@ client_max_body_size 11m;                        # 첨부 10MB(03-flows 16) + �
 
 복원이 실제로 되는지는 분기 1회 리허설로 확인한다. ISMS-P 2.9.3 이 복구 테스트를 요구하므로 그 기록이 그대로 증적이 된다.
 
+## 로그 보관 (2026-12-18, 03-decisions 13-266 · 리뷰 R-210)
+
+앱 안의 기록(로그인 이력 · 변경 이력 · 접속 위치 등)은 아래 "보관 기간 정리 작업" 이 정한다. 이 절은 **앱 밖의 로그**다.
+
+| 로그 | 어디에 | 크기 · 보관 | 설정하는 곳 |
+|---|---|---|---|
+| 서버 접속(22번 SSH — 시각 · 계정 · 출처 IP · 성공/실패) | 서버 OS 의 시스템 로그(journald, 또는 `/var/log/auth.log` · `secure`) | **1년** — 로그인 이력(`login_log`) 1년과 같다. 회사 내부 관리계획에 다른 기간이 있으면 그 값을 따른다(설치처마다 다른 값) | 서버 OS — 아래 "OS 설정 예" (step-9-ec2 4-1) |
+| SSM 세션 · 배포 명령 | AWS 콘솔(Run Command 기록) · CloudTrail 기본 이벤트 기록 | 90일(AWS 기본값 — CloudTrail 추적은 만들지 않는다, 08-cloud 결정 1-3) | 없음 |
+| 컨테이너 표준 출력(nginx 접근 로그 · app · backup · acme · postgres) | Docker `json-file` | **컨테이너당 10MB × 5개(50MB)**. 넘으면 오래된 파일부터 지워진다 | `deploy/compose.yml` 의 `x-logging` — 모든 서비스에 `logging: *logging`(tests/arch/deploy.test.ts 가 본다) |
+| 배포 · 복구 · 교체 기록 | 서버 `run/`(dumps · rehearsals · rotations) | dumps 30일, 나머지는 지우지 않는다 | `deploy.sh` · `restore.sh` · `ops/rotate-secret.sh` |
+
+- **컨테이너를 다시 만들면 그 컨테이너의 로그는 사라진다**(배포의 두 벌 번갈아 띄우기 · 비밀값 교체). 장애 원인을 볼 로그가 필요하면 다시 만들기 전에 `docker compose logs <서비스> > run/<이름>.log` 로 꺼내 둔다. 컨테이너 로그는 장애 조사용이고 증적이 아니다 — 증적은 앱 안의 기록과 서버 접속 기록이다.
+- 상한이 없으면 nginx 접근 로그가 요청마다 쌓여 디스크를 채우고, 디스크가 차면 postgres 가 쓰기를 멈춘다(아래 "장애별 복구 — 디스크 가득"). backup `check.sh` 의 80% 경보는 원인이 로그인지 알려 주지 않는다.
+
+**OS 설정 예 — 서버 접속 기록 1년.** 서버 OS 는 설치하는 사람이 고르므로 둘 중 그 OS 에 맞는 것을 쓴다.
+
+- journald(시스템 로그를 journald 가 들고 있는 OS): `/etc/systemd/journald.conf` 에 `Storage=persistent` · `MaxRetentionSec=1year` · `SystemMaxUse=1G`(디스크 상한 — 1년 치가 이보다 크면 오래된 것부터 지워지므로 분기 점검에서 가장 오래된 날짜를 본다). 바꾼 뒤 `systemctl restart systemd-journald`.
+- logrotate(`/var/log/auth.log` · `/var/log/secure` 를 파일로 쓰는 OS): 그 파일의 설정에 `weekly` · `rotate 53` · `compress`.
+- 확인: journald 는 `journalctl --list-boots | head -1` 또는 `journalctl _COMM=sshd --since "-1y" | head -1` 로 가장 오래된 줄의 날짜, logrotate 는 가장 오래된 압축 파일의 날짜.
+
+분기 정기 점검 "클라우드 보안 설정 점검"(13-249)에서 **서버 접속 기록이 1년 치 남아 있는지**(가장 오래된 날짜)를 함께 본다 — 08-cloud "증적" 표.
+
 ## 장애별 복구
 
 | 유형 | 복구 | 목표 | 손실 |
 |---|---|---|---|
 | 앱·DB 프로세스 중단 | 자동 재시작 | 수초 | 없음 |
-| 디스크 가득 | 로그·만료 파일 정리 | 10분 | 없음 |
+| 디스크 가득 | 로그·만료 파일 정리(컨테이너 로그는 상한이 있다 — 위 "로그 보관") | 10분 | 없음 |
 | EC2 중단 | 인스턴스 재시작 | 10분 | 없음 |
 | 디스크 손상 | 새 서버를 세우고 최신 덤프로 되살린다. 환경 파일은 오프라인 사본에서, 인증서는 acme 가 다시 받는다(DNS 기록을 새 IP 로 바꾼 뒤) | **4시간(잠정)** | 최대 24시간 |
 | 리전 장애 | 다른 리전 재구축 | 4시간 | 최대 24시간 |
