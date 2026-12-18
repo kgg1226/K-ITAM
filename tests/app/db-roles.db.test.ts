@@ -3,6 +3,7 @@
 // 운영과 같은 구성을 시험 DB 에도 만든다(몇 번 돌려도 같다). 비밀번호는 이 시험이 매번 새로 만든다(시험 DB 전용, 어디에도 남기지 않는다).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { PrismaClient } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
@@ -49,6 +50,15 @@ let app: PrismaClient
 let bak: PrismaClient
 const OLD = new Date('1941-03-01T00:00:00Z') // 다른 시험의 줄은 모두 이보다 늦다 — 정리 함수가 이 시험의 줄만 지운다
 const CUT = '1950-01-01T00:00:00Z'
+// 정리 함수(마이그레이션 20261219070000_log_purge_function)가 지키는 표별 보관 기간(년)
+const KEEP_YEARS = (() => {
+  const sql = readFileSync('prisma/migrations/20261219070000_log_purge_function/migration.sql', 'utf8')
+  const years = (t: string) => {
+    const m = sql.match(new RegExp(`WHEN '${t}' THEN INTERVAL '(\\d+) years?'`))
+    return Number(m?.[1])
+  }
+  return { asset_event: years('asset_event'), change_log: years('change_log'), login_log: years('login_log') }
+})()
 const tag = `roles-${Date.now().toString(36)}`
 
 beforeAll(async () => {
@@ -125,6 +135,24 @@ describe('정리 함수 ledger_purge_log — 앱 역할이 지우는 유일한 �
   it('허용 목록 밖의 표 이름은 거절된다', async () => {
     expect(await codeOf(app.$queryRaw`SELECT ledger_purge_log('person', (${CUT}::timestamptz AT TIME ZONE 'UTC')::timestamp(3))`)).toBe('42501')
     expect(await codeOf(app.$queryRaw`SELECT ledger_purge_log('change_log; DROP TABLE person', (${CUT}::timestamptz AT TIME ZONE 'UTC')::timestamp(3))`)).toBe('42501')
+  })
+
+  it('보관 기간 안의 기록은 지우지 못한다 — 앱 역할이 새어도(22023)', async () => {
+    const day = 86_400_000
+    for (const [table, years] of Object.entries(KEEP_YEARS)) {
+      const inside = new Date(Date.now() - years * 365 * day + 3 * day).toISOString()
+      expect(await codeOf(app.$queryRaw`SELECT ledger_purge_log(${table}, (${inside}::timestamptz AT TIME ZONE 'UTC')::timestamp(3))`)).toBe('22023')
+      expect(await codeOf(app.$queryRaw`SELECT ledger_purge_log(${table}, (now() AT TIME ZONE 'UTC')::timestamp(3))`)).toBe('22023')
+    }
+  })
+
+  it('함수의 보관 기간이 정리 작업의 앱 상수와 같다', () => {
+    const constant = (file: string, name: string) => Number(readFileSync(file, 'utf8').match(new RegExp(`const ${name} = (\\d+)`))?.[1])
+    expect({
+      asset_event: constant('modules/lifecycle/service.ts', 'EVENT_RETAIN_YEARS'),
+      change_log: constant('core/app/record/change-log.ts', 'CHANGE_LOG_RETAIN_YEARS'),
+      login_log: constant('modules/ip-guard/service.ts', 'LOGIN_LOG_RETAIN_YEARS'),
+    }).toEqual(KEEP_YEARS)
   })
 
   it('PUBLIC 은 함수를 부를 수 없다 — 백업 역할도 거절된다', async () => {
