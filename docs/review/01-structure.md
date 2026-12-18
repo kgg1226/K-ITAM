@@ -5598,3 +5598,21 @@ e2e 24개 파일이 `@k-itam.local` 메일을 쓴다(`e2e/helpers.ts` `e2e-perso
 - 빈 DB 에서 `deploy.sh` 흐름(마이그레이션 → 앱 기동 → 정리 작업 한 번)이 도는 것을 로컬 Compose 로 확인한다.
 - 검증 환경(Vercel · Supabase)의 `DATABASE_URL` · 배포 시드는 바꾸지 않는다.
 - `npm run test:arch` · DB 시험 통과, 화면 변경 없음.
+
+## R-219 · 암호화 적용 현황 — HSTS · 해시 알고리즘 시험 · 문서 정리
+
+**상태**: 열림 · **중요도**: 하 · 근거 13-269(기획 판단, 2026/12/19 — `crypto-survey.md` 4절 ②, 화면 변경 없음) · ISMS-P 2.7.1 [불확실: 번호는 2차 자료 기준] · **순서**: 열린 지적 뒤(운영 배포 전에 닫는다). **개발 도구**: security-audit 안내 모드(06-tech-choices — TLS · 세션 · 비밀번호).
+
+### 무엇
+
+1. **HSTS.** `deploy/nginx/templates/default.conf.template` 의 443 서버에 `add_header Strict-Transport-Security "max-age=31536000" always;` 를 더한다(`includeSubDomains` · `preload` 없음 — 같은 도메인의 다른 사내 서비스에 걸리지 않게). 다른 `add_header` 가 있는 location 이 있으면 상속이 끊기므로 PR 에 확인 결과를 적는다.
+2. **해시 알고리즘 시험.** Better Auth 의 비밀번호 해시가 scrypt 인지 보는 시험 하나(저장된 해시 형식 또는 라이브러리 설정을 읽는 방식 — PR 에 이유). 판을 올려 알고리즘이 바뀌면 실패해야 한다.
+3. **05-operations "환경과 비밀".** "컬럼 암호화는 하지 않는다" 문단에 비밀번호 해시 알고리즘(Better Auth 기본 scrypt, 시험이 지킴)과 HSTS 한 줄을 더하고, 72행 "운영자의 오프라인 사본" 에 "암호화된 저장소(비밀번호 관리자 · 암호화 저장 장치 등, 제품은 설치처가 정함)에 둔다" 를 더한다.
+4. **08-cloud.** EBS 리전 기본 암호화(`EBS encryption by default`)를 켜는 줄을 서버 만들기 절에, 분기 점검 표에 "EBS 기본 암호화 · 볼륨 암호화" 줄을 더한다.
+5. **증적 대응표.** `docs/review/isms-evidence-map.md` 1절에 2.7.1 줄(보이는 것 = 전송 · 해시 · 디스크 · 백업 · 쿠키 서명 · 컬럼 암호화 안 함 판단, 꺼내는 곳 = 05-operations · nginx 설정 · AWS 콘솔 EBS · S3 암호화 화면 캡처 · `crypto-survey.md`)을 더하고 3절의 같은 줄을 지운다.
+
+### 완료 조건
+
+- 로컬 Compose 로 `curl -sI https://…` 응답에 `Strict-Transport-Security: max-age=31536000` 이 있는 출력을 PR 에 적는다(호스트 이름은 example.com 으로 가림).
+- 해시 시험이 지금 판에서 통과하고, 알고리즘을 다르게 흉내 낸 입력에서 실패하는 것을 PR 에 적는다.
+- `npm run test:arch` 통과, 화면 변경 없음.
