@@ -28,19 +28,16 @@ export default async function IpSettingsPage(props: { params: Promise<{ locale: 
     <section className="ip-guard settings">
       <AdminSettingsHead head={head} current="/settings/ip" locale={locale} />
       <header className="ip-guard__head" id="allow">
-        <h2>{ko.ipTitle}</h2>
+        {/* 본문 안내 문단 대신 제목 `title`(03-decisions 13-264 ② · 리뷰 R-206) */}
+        <h2 title={[ko.ipScopeHelp, ko.ipHelp, manage ? null : ko.ipReadOnly, ko.ipRecover].filter(Boolean).join(' ')}>{ko.ipTitle}</h2>
         <p className="ip-guard__scope">{ko.ipScope(dto.restricted.superadmins, dto.restricted.listed)}</p>
-        <p>{ko.ipScopeHelp} {ko.ipHelp}</p>
-        {!manage && <p className="form-help">{ko.ipReadOnly}</p>}
       </header>
       <IpGuardEditor dto={dto} canManage={manage} canAdd={canAddIpAllow(ctx)} />
-      <p className="form-help">{ko.ipRecover}</p>
       <BlockList blocks={blocks} release={canReleaseBlock(ctx)} logBase={canSeeLoginLog(ctx) ? `/${locale}/settings/login-log` : null} />
       {/* 세션 정책은 표시만 한다 — 값은 코드에 고정(lib/auth.ts · proxy.ts, 07-permissions "세션 정책", 단계 U-6a) */}
       <section className="ip-guard__session" id="session" aria-label={ko.sessionTitle}>
-        <h2>{ko.sessionTitle}</h2>
+        <h2 title={ko.sessionHelp}>{ko.sessionTitle}</h2>
         <p className="ip-guard__session-value">{sessionPolicyText()}</p>
-        <p className="form-help">{ko.sessionHelp}</p>
       </section>
     </section>
   )

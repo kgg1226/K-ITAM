@@ -14,7 +14,7 @@ export function AdminSettingsHead({ head, current, locale }: { head: AdminHeadDt
   const readOnly = head.tabs.filter((x) => x.readOnly).map((x) => x.label)
   return (
     <>
-      <PageHead title={t.adminTitle} desc={t.adminHelp} primary={<SettingsSearch items={head.search} locale={locale} />} />
+      <PageHead title={t.adminTitle} primary={<SettingsSearch items={head.search} locale={locale} />} />
       <dl className="settings__strip">
         <div>
           <dt>{t.myGroups}</dt>

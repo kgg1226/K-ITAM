@@ -36,7 +36,7 @@ export default async function AdminUsersPage(props: {
       <div className="admin__grid">
         <aside className="card admin__list">
           <div className="admin__list-head">
-            <h2>{t.holders}</h2>
+            <h2 title={t.holdersTitle}>{t.holders}</h2>
             <GrantAccount locale={locale} candidates={candidates} />
           </div>
           <ul>
@@ -61,7 +61,6 @@ export default async function AdminUsersPage(props: {
               </li>
             ))}
           </ul>
-          <p className="form-help">{t.holdersHelp}</p>
         </aside>
         {dto ? <UserPermEditor key={dto.userId} dto={dto} managed={(dto.personId && managed.get(dto.personId)) || []} /> : <p className="empty">{t.pick}</p>}
       </div>

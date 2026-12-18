@@ -3047,6 +3047,8 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .admin__dirty { background: var(--amberF); }
 .admin__field { display: grid; gap: 6px; font-size: 14px; margin-top: 12px; }
 .admin__field span { font-weight: 600; }
+/* 칸 이름 끝 값 조각 — "변경 사유 · 5년 보관"(03-decisions 13-264 · 리뷰 R-206) */
+.admin__field .admin__field-tail { font-size: 12px; font-weight: 400; color: var(--tx3); }
 .admin__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 @media (max-width: 700px) { .admin__pair { grid-template-columns: 1fr; } }
 .admin__pair .admin__field { margin-top: 0; }
@@ -3078,9 +3080,6 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 
 /* ── 정보 공개 범위(시안 SuperAdminVisibility, 단계 U-4) ── */
 .vis { margin-top: 16px; }
-.vis-info { background: var(--neutF); }
-.vis-info h2 { font-size: 16px; font-weight: 600; margin: 0 0 6px; }
-.vis-info p { margin: 0 0 4px; font-size: 14px; }
 .vis-table thead th small { display: block; font-weight: 400; color: var(--tx3); }
 .vis-table .vis-group th { background: var(--neutF); font-size: 12px; font-weight: 500; color: var(--tx3); }
 .vis-table tbody th .tag { margin-left: 6px; }
