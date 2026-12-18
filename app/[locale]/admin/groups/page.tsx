@@ -33,7 +33,7 @@ export default async function AdminGroupsPage(props: {
       <div className="admin__grid">
         <aside className="card admin__list">
           <div className="admin__list-head">
-            <h2>{t.groupList}</h2>
+            <h2 title={t.groupsHelp}>{t.groupList}</h2>
             <Link className="btn btn--sm" href={`${base}?group=new`}>{t.newGroup}</Link>
           </div>
           <ul>
@@ -52,7 +52,6 @@ export default async function AdminGroupsPage(props: {
               </li>
             ))}
           </ul>
-          <p className="form-help">{t.groupsHelp}</p>
         </aside>
         {group || isNew || groups.length === 0 ? (
           <GroupEditor key={group?.id ?? 'new'} locale={locale} group={group} accounts={accounts} />

@@ -216,22 +216,20 @@ export function UserPermEditor({ dto, managed }: { dto: UserPermDto; managed: Ma
           </div>
         </div>
         <div className="admin__line">
-          <span className="admin__key">{t.managerLabel}</span>
+          <span className="admin__key" title={t.managerHelp}>{t.managerLabel}</span>
           <div>
             <div className="admin__chips">
               {managed.length === 0 ? <span className="empty">{t.managerNone}</span> : managed.map((m) => (
                 <span key={`${m.kind}-${m.id}`} className="tag tag--quiet">{t.managerKind[m.kind]} · {m.label}</span>
               ))}
             </div>
-            <p className="form-help">{t.managerHelp}</p>
           </div>
         </div>
-        <div className="admin__counts">
+        <div className="admin__counts" title={t.countsHelp}>
           <div><span>{t.counts.delete}</span><b>{counts.delete}</b></div>
           <div><span>{t.counts.edit}</span><b>{counts.edit}</b></div>
           <div><span>{t.counts.read}</span><b>{counts.read}</b></div>
           <div><span>{t.counts.none}</span><b>{counts.none}</b></div>
-          <p>{t.countsHelp}</p>
         </div>
         {!dto.superadmin && (
           <div className="admin__actions admin__actions--start">
@@ -242,8 +240,8 @@ export function UserPermEditor({ dto, managed }: { dto: UserPermDto; managed: Ma
       </section>
 
       <section className="card admin__areas">
-        <h2>{t.areaTitle}</h2>
-        {superadmin && <p className="form-help">{t.superAll}</p>}
+        {/* 본문 안내 문단 대신 제목 `title`(03-decisions 13-264 · 리뷰 R-206) */}
+        <h2 title={superadmin ? `${t.superAll} ${t.levelsTitle}` : t.levelsTitle}>{t.areaTitle}</h2>
         <div className="table-scroll">
           <table className="admin__table">
             <thead>
@@ -310,15 +308,13 @@ export function UserPermEditor({ dto, managed }: { dto: UserPermDto; managed: Ma
             </tbody>
           </table>
         </div>
-        <p className="form-help">{t.levelsHelp}</p>
       </section>
 
       <section className="card admin__save">
         <label className="admin__field">
-          <span>{t.reason}</span>
-          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t.reasonUserPlaceholder} maxLength={200} />
+          <span>{t.reason} <small className="admin__field-tail">{t.reasonKeep}</small></span>
+          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t.reasonUserPlaceholder} maxLength={200} aria-required="true" />
         </label>
-        <p className="form-help">{t.reasonHelp}</p>
         {error && <p className="field-error" role="alert">{error}</p>}
         {done && <p className="field-done">{done}</p>}
         <div className="admin__actions">

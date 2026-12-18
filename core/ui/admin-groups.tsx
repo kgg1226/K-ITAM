@@ -190,10 +190,9 @@ export function GroupEditor({
           )
         )}
         <label className="admin__field">
-          <span>{t.reason}</span>
-          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t.reasonGroupPlaceholder} maxLength={200} />
+          <span>{t.reason} <small className="admin__field-tail">{t.reasonKeep}</small></span>
+          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t.reasonGroupPlaceholder} maxLength={200} aria-required="true" />
         </label>
-        <p className="form-help">{t.reasonHelp}</p>
         {error && <p className="field-error" role="alert">{error}</p>}
         <div className="admin__actions admin__actions--split">
           <div>

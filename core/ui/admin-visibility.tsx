@@ -71,21 +71,16 @@ export function VisibilityEditor({ rows }: { rows: VisibilityRowDto[] }) {
 
   return (
     <div className="admin__editor vis">
-      <section className="card vis-info">
-        <h2>{t.visInfoTitle}</h2>
-        <p>{t.visInfo}</p>
-        <p className="form-help">{t.visInfoNote}</p>
-      </section>
-
       <section className="card">
         <div className="table-scroll">
           <table className="admin__table vis-table">
             <thead>
               <tr>
-                <th scope="col">{t.colInfo}</th>
+                {/* 정의 · 안내 문단 대신 열 머리 `title`(03-decisions 13-264 · 리뷰 R-206) */}
+                <th scope="col" title={`${t.visInfo} ${t.visInfoNote}`}>{t.colInfo}</th>
                 <th scope="col">{t.colGeneral}</th>
                 <th scope="col">{t.colManager}<small>{t.colManagerHelp}</small></th>
-                <th scope="col">{t.holders}<small>{t.colHoldersHelp}</small></th>
+                <th scope="col" title={t.visFoot}>{t.holders}<small>{t.colHoldersHelp}</small></th>
               </tr>
             </thead>
             <tbody>
@@ -127,16 +122,14 @@ export function VisibilityEditor({ rows }: { rows: VisibilityRowDto[] }) {
             </tbody>
           </table>
         </div>
-        <p className="form-help">{t.visFoot}</p>
       </section>
 
       <section className="card admin__save">
         {dirty.length > 0 && <p className="form-help">{t.visDirty(dirty.length)}</p>}
         <label className="admin__field">
-          <span>{t.reason}</span>
-          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t.reasonVisPlaceholder} maxLength={200} />
+          <span>{t.reason} <small className="admin__field-tail">{t.reasonKeep}</small></span>
+          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t.reasonVisPlaceholder} maxLength={200} aria-required="true" />
         </label>
-        <p className="form-help">{t.visReasonHelp}</p>
         {error && <p className="field-error" role="alert">{error}</p>}
         {done && <p className="field-done" role="status">{t.saved}</p>}
         <div className="admin__actions">

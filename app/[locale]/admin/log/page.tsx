@@ -23,10 +23,9 @@ export default async function AdminLogPage(props: { params: Promise<{ locale: st
 
       <section className="card admin__log">
         <div className="admin__list-head">
-          <h2>{t.logTitle} <span className="count">{rows.length}</span></h2>
-          <a className="btn btn--sm" href="/api/admin/permissions/export" download>{t.exportCsv}</a>
+          <h2 title={t.logHelp}>{t.logTitle} <span className="count">{rows.length}</span></h2>
+          <a className="btn btn--sm" href="/api/admin/permissions/export" download title={t.exportHelp}>{t.exportCsv}</a>
         </div>
-        <p className="form-help">{t.logHelp} {t.exportHelp}</p>
         {rows.length === 0 ? (
           <p className="empty">{t.logEmpty}</p>
         ) : (

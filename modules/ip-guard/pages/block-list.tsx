@@ -33,8 +33,7 @@ export function BlockList({ blocks, release, logBase }: {
   return (
     <section className="ip-guard__blocks" id="blocks" aria-label={ko.blockTitle}>
       <header className="login-log__head">
-        <h2>{ko.blockTitle}</h2>
-        <p>{ko.blockHelp}</p>
+        <h2 title={`${ko.blockHelp} ${ko.blockNat}`}>{ko.blockTitle}</h2>
       </header>
       {blocks.active.length === 0 ? (
         <p className="empty">{ko.blockEmpty}</p>
@@ -72,7 +71,6 @@ export function BlockList({ blocks, release, logBase }: {
           </table>
         </div>
       )}
-      <p className="form-help">{ko.blockNat}</p>
 
       {blocks.released.length > 0 && (
         <details className="login-log__released">
