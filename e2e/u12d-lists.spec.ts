@@ -9,7 +9,7 @@ import { planNamed, releaseAccountsOf, setPlanSeats, softwareNamed, uniqueTag } 
 
 async function person(page: Page, tag: string, n: number) {
   const res = await page.request.post('/api/directory/people', {
-    data: { email: `e2e-u12d-${tag}-${n}@k-itam.local`, name: `목록 ${tag} ${n}`, orgId: null, jobRoleId: null },
+    data: { email: `e2e-u12d-${tag}-${n}@example.com`, name: `목록 ${tag} ${n}`, orgId: null, jobRoleId: null },
   })
   expect(res.status()).toBe(201)
   return (await res.json()) as { id: string; version: number }

@@ -10,7 +10,7 @@ test('보유기간이 지난 퇴사자를 파기하면 이름 · 이메일이 �
   const tag = uniqueTag(7)
   const name = `파기 시험 ${tag}`
   const res = await page.request.post('/api/directory/people', {
-    data: { email: `e2e-dispose-${tag}@k-itam.local`, name, orgId: null, jobRoleId: null },
+    data: { email: `e2e-dispose-${tag}@example.com`, name, orgId: null, jobRoleId: null },
   })
   expect(res.status()).toBe(201)
   const p = (await res.json()) as { id: string; version: number }
@@ -21,7 +21,7 @@ test('보유기간이 지난 퇴사자를 파기하면 이름 · 이메일이 �
   await backdateRetain(p.id)
   // 보유기간이 남은 퇴사자에게는 "파기" 가 없다
   const keep = await page.request.post('/api/directory/people', {
-    data: { email: `e2e-keep-${tag}@k-itam.local`, name: `보유 중 ${tag}`, orgId: null, jobRoleId: null },
+    data: { email: `e2e-keep-${tag}@example.com`, name: `보유 중 ${tag}`, orgId: null, jobRoleId: null },
   })
   const k = (await keep.json()) as { id: string; version: number }
   await page.request.patch(`/api/directory/people/${k.id}`, { data: { version: k.version, status: 'LEFT', retainUntil: '2999-01-01' } })
@@ -60,7 +60,7 @@ test('파기 전의 퇴사자는 사유를 적어야 재직으로 되돌릴 수 
   const tag = uniqueTag(7)
   const name = `되돌리기 시험 ${tag}`
   const res = await page.request.post('/api/directory/people', {
-    data: { email: `e2e-revert-${tag}@k-itam.local`, name, orgId: null, jobRoleId: null },
+    data: { email: `e2e-revert-${tag}@example.com`, name, orgId: null, jobRoleId: null },
   })
   expect(res.status()).toBe(201)
   const p = (await res.json()) as { id: string; version: number }

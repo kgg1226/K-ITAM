@@ -90,7 +90,7 @@ test('대시보드 — 곧 만료 · 최근 변경이 오늘 할 일과 재무 �
   const tag = uniqueTag(6)
   const name = `E2E 최근 ${tag}`
   const res = await page.request.post('/api/directory/people', {
-    data: { email: `e2e-recent-${tag}@k-itam.local`, name, orgId: null, jobRoleId: null },
+    data: { email: `e2e-recent-${tag}@example.com`, name, orgId: null, jobRoleId: null },
   })
   expect(res.status()).toBe(201)
   const person = (await res.json()) as { id: string }

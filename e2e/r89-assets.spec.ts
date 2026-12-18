@@ -27,7 +27,7 @@ async function post<T = { id: string }>(page: Page, url: string, data: unknown):
 /** 첫 시험 대상(점검 대상 1)의 id — 공용 도움 함수가 고정 이메일로 만들어 둔다 */
 async function holderId(page: Page): Promise<string> {
   await ensurePeople(page, 1)
-  const href = await page.locator('.people__table tbody tr').filter({ hasText: 'e2e-person-1@k-itam.local' }).locator('a').first().getAttribute('href')
+  const href = await page.locator('.people__table tbody tr').filter({ hasText: 'e2e-person-1@example.com' }).locator('a').first().getAttribute('href')
   return href!.split('/').pop()!
 }
 

@@ -32,7 +32,7 @@ const expectQuery = (page: Page, pairs: [string, string][]) =>
 
 async function person(page: Page, tag: string, n: number) {
   const res = await page.request.post('/api/directory/people', {
-    data: { email: `e2e-multi-${tag}-${n}@k-itam.local`, name: `여럿 ${tag} ${n}`, orgId: null, jobRoleId: null },
+    data: { email: `e2e-multi-${tag}-${n}@example.com`, name: `여럿 ${tag} ${n}`, orgId: null, jobRoleId: null },
   })
   expect(res.status()).toBe(201)
   return (await res.json()) as { id: string; version: number; name?: string }
@@ -42,7 +42,7 @@ test('자산 — 사용 중 OR 분실, AND 로 바꾸면 둘 다 맞는 자산�
   const tag = uniqueTag(6)
   await ensurePeople(page, 1)
   const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; email?: string }[]
-  const holder = people.find((p) => p.email === 'e2e-person-1@k-itam.local')!
+  const holder = people.find((p) => p.email === 'e2e-person-1@example.com')!
   const make = async (name: string, use: boolean, lost: boolean) => {
     const r = await page.request.post('/api/lifecycle/assets', { data: { name: `E2E 여럿 ${tag} ${name}`, classId: null, ...blank } })
     expect(r.status()).toBe(201)

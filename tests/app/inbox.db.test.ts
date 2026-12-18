@@ -34,7 +34,7 @@ async function makeUsers() {
   for (const [userId, name, role] of rows) {
     await prisma.user.upsert({
       where: { id: userId },
-      create: { id: userId, name, email: `${userId}@k-itam.local`, role },
+      create: { id: userId, name, email: `${userId}@example.com`, role },
       update: { role },
     })
   }
@@ -157,7 +157,7 @@ describe('받는 계정 정하기 — 시스템 운영자만, 볼 권한이 있�
     expect(ipRow.need).toBe('접속 보안 수정')
     expect(ipRow.candidates.map((c) => c.userId)).not.toContain(AD)
     // 계정은 "이름 (이메일)" 로 보인다 — 수행자 표시와 같다
-    expect(lostRow.candidates.find((c) => c.userId === AD)!.label).toBe(`담당 시험 하나 (${AD}@k-itam.local)`)
+    expect(lostRow.candidates.find((c) => c.userId === AD)!.label).toBe(`담당 시험 하나 (${AD}@example.com)`)
   })
 })
 
