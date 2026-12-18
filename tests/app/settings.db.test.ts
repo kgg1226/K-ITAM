@@ -40,7 +40,7 @@ async function makeUsers() {
   for (const [userId, name, role] of rows) {
     await prisma.user.upsert({
       where: { id: userId },
-      create: { id: userId, name, email: `${userId}@k-itam.local`, role },
+      create: { id: userId, name, email: `${userId}@example.com`, role },
       update: { role },
     })
   }

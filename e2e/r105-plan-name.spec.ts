@@ -14,7 +14,7 @@ const SW = '0E2E R-105 긴 플랜'
 const PLAN = `0E2ER105${'P'.repeat(52)}`
 const CONTRACT = 'E2E R-105 긴 플랜 계약'
 const ROLE = 'E2E R-105 긴 플랜 직무'
-const PERSON_EMAIL = 'e2e-person-1@k-itam.local'
+const PERSON_EMAIL = 'e2e-person-1@example.com'
 const WIDTHS = [390, 1280] as const
 
 async function ok<T>(page: Page, method: 'get' | 'post' | 'put', url: string, data?: unknown): Promise<T> {

@@ -37,7 +37,7 @@ async function r90Software(page: Page): Promise<{ id: string; planId: string }> 
   if (accounts.length === 0) {
     await ensurePeople(page, 1)
     const people = await ok<{ id: string; email?: string }[]>(page, 'get', '/api/directory/people')
-    const person = people.find((p) => p.email === 'e2e-person-1@k-itam.local')!
+    const person = people.find((p) => p.email === 'e2e-person-1@example.com')!
     await ok(page, 'post', '/api/account/accounts', {
       softwareId: id, planId: plan.id, personId: person.id, isAdmin: false, consumesSeat: true,
       isShared: false, sharedAccountResponsibleId: null, loginId: null,
