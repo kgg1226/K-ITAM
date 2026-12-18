@@ -18,7 +18,7 @@ export default async function AdminLogPage(props: { params: Promise<{ locale: st
 
   return (
     <section className="admin">
-      <PageHead title={t.title} desc={t.help} />
+      <PageHead title={t.title} />
       <Tabs items={tabsOf(ctx, '/admin/users')} current="/admin/log" locale={locale} />
 
       <section className="card admin__log">

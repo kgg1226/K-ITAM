@@ -30,7 +30,7 @@ export default async function AdminUsersPage(props: {
 
   return (
     <section className="admin">
-      <PageHead title={t.title} desc={t.help} />
+      <PageHead title={t.title} />
       <Tabs items={tabsOf(ctx, '/admin/users')} current="/admin/users" locale={locale} />
 
       <div className="admin__grid">
