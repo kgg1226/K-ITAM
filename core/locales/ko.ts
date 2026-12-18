@@ -624,7 +624,6 @@ export const managerText = {
 
 export const adminText = {
   title: '최고 관리자 설정',
-  help: '사용자별 관리 권한과 권한 그룹, 정보 공개 범위를 관리합니다. 이 화면은 최고 관리자만 볼 수 있습니다.',
   holders: '관리 권한이 있는 사람',
   grant: '권한 부여',
   holdersHelp:

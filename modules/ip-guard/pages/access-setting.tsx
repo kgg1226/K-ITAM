@@ -29,7 +29,7 @@ export default async function AccessSettingPage(props: { params: Promise<{ local
 
   return (
     <section className="admin access-setting">
-      <PageHead title={adminText.title} desc={adminText.help} />
+      <PageHead title={adminText.title} />
       <Tabs items={tabsOf(ctx, '/admin/users')} current="/admin/access-location" locale={locale} />
 
       <section className="card access-setting__card" aria-labelledby="access-state-title">

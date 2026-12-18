@@ -18,7 +18,7 @@ export default async function AdminVisibilityPage(props: { params: Promise<{ loc
 
   return (
     <section className="admin">
-      <PageHead title={t.title} desc={t.help} />
+      <PageHead title={t.title} />
       <Tabs items={tabsOf(ctx, '/admin/users')} current="/admin/visibility" locale={locale} />
       <VisibilityEditor rows={rows} />
     </section>
