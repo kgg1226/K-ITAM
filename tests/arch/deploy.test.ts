@@ -128,6 +128,13 @@ describe('nginx 설정', () => {
     expect(code.filter((l) => /^listen\b/.test(l) && !/\b443\b/.test(l))).toEqual([])
   })
 
+  it('HSTS 1년 — includeSubDomains · preload 없음, location 에 add_header 가 없어 상속이 끊기지 않는다(13-269)', () => {
+    expect(code.filter((l) => /Strict-Transport-Security/i.test(l))).toEqual(['add_header Strict-Transport-Security "max-age=31536000" always;'])
+    const locations = conf.split(/\n\s*location\b/).slice(1).map((b) => b.slice(0, b.indexOf('\n    }')))
+    expect(locations.length).toBeGreaterThan(0)
+    expect(locations.filter((b) => /^\s*add_header\b/m.test(b.replace(/#.*$/gm, '')))).toEqual([])
+  })
+
   it('X-Real-IP 를 다른 값으로 다시 정하는 줄이 없다', () => {
     expect(code.filter((l) => /X-Real-IP/i.test(l) && !/\$remote_addr;$/.test(l))).toEqual([])
   })
