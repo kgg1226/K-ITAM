@@ -33,6 +33,7 @@
 - **AWS CLI** — Actions 가 보내는 배포 명령이 서버에서 `aws ecr get-login-password` 를 부른다(`.github/workflows/ci.yml`)
 - SSM 에이전트
 - `bash` · `flock` · `curl` · `openssl` · `tar` · `sha256sum` — `deploy.sh` 와 `restore.sh` 가 쓴다
+- **chrony** — 서버 시계를 Amazon Time Sync Service(`169.254.169.123`)에 맞춘다(05-operations "시각과 날짜", R-211). Amazon Linux 2023 · 최신 Amazon Linux 2 는 기본 구성이라 확인만 한다. 그 밖의 OS(Ubuntu 등)는 chrony 설정 파일에 `server 169.254.169.123 prefer iburst minpoll 4 maxpoll 4` 한 줄을 넣고 `systemctl restart chronyd`(`docs/review/time-sync-survey.md` 2절)
 
 ## 순서
 
@@ -73,7 +74,7 @@
 
 | # | 할 일 |
 |---|---|
-| 4-1 | 위 "서버 OS 가 갖춰야 하는 것" 을 깐다. 비밀번호 로그인을 끈다. 서버 접속 기록을 1년 남기게 OS 로그 보관을 설정한다(05-operations "로그 보관" — OS 설정 예) |
+| 4-1 | 위 "서버 OS 가 갖춰야 하는 것" 을 깐다. 비밀번호 로그인을 끈다. 서버 접속 기록을 1년 남기게 OS 로그 보관을 설정한다(05-operations "로그 보관" — OS 설정 예). 서버 시계 매일 점검을 켠다 — 4-3 뒤에 `sudo cp /srv/ledger/ops/time-check.service /srv/ledger/ops/time-check.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now time-check.timer`(R-211) |
 | 4-2 | ~~사내 CA 와 서버 인증서를 오프라인 자리에서 만든다~~ → **2026-12-16(13-243)**: 회사 도메인 아래 이름의 DNS 기록을 서버 IP 로 걸고, 갱신용 DNS 접근 키(그 이름의 확인 기록만)를 `.env` 에 둔다. 서버가 공인 인증서를 받는다(R-178) |
 | 4-3 | `/srv/ledger` 를 만들고 `.env`(권한 600)를 채운다. `certs/` 에 `server.crt`·`server.key`·`root.crt` 를 놓는다 |
 | 4-4 | Slack 웹훅을 발급해 `.env` 에 적는다 |
@@ -110,6 +111,7 @@ step-9 "EC2 에서만 볼 수 있는 것" 표의 줄마다다. **형운님이 �
 | 6-12 | 서버를 처음 세우는 데 걸린 시간 | 형운님 | 3-6 에 적어 둔 시각부터 5단계 첫 배포가 끝날 때까지 | 걸린 시간(분). 에이전트가 05-operations "장애별 복구" 의 디스크 손상 4시간(잠정)을 이 값으로 고친다 |
 | 6-13 | 배포 뒤 서버에 app 이미지가 둘만 남는가 | 형운님 | 배포를 세 번쯤 한 뒤 `docker image ls` | app 이미지 개수 |
 | 6-14 | 문서만 바뀐 푸시가 실제로 배포를 건너뛰는가 | 에이전트 | 문서만 바꾼 병합 한 번, 코드를 바꾼 병합 한 번의 Actions 실행을 읽는다 — 앞은 `gate` 가 "문서만 바뀌어 배포하지 않음" 을 남기고 `release` 가 건너뛰어야 하고, 뒤는 배포해야 한다. 여기서 처음으로 `release` 의 조건식이 GitHub 에서 풀린다(`01-structure.md` R-17) | — |
+| 6-15 | 서버 시계가 Amazon Time Sync 에 맞춰져 있고 매일 점검이 도는가 — ISMS-P 2.9.6 증적 | 형운님 | `chronyc tracking` 의 `Reference ID` · `Leap status` · `System time` 세 줄을 본다. `systemctl list-timers time-check.timer` 로 다음 실행 시각, `sudo systemctl start time-check.service && journalctl -u time-check.service -n 1` 로 "점검 — 서버 시계 동기화 정상" 한 줄을 본다 | 기준(169.254.169.123 인지) · Normal 인지 · 오차(초) · 점검 한 줄이 나왔는지 |
 
 **6-4 의 명령** (서버 `/srv/ledger` 에서)
 

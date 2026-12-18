@@ -1,0 +1,11 @@
+# 매일 05:40(KST) — backup 컨테이너의 디스크 · 인증서 점검(05:30) 뒤. 서버 TZ 는 UTC 라 시간대를 적는다.
+# Persistent — 서버가 꺼져 있어 지나친 점검은 켜진 뒤 한 번 돈다.
+[Unit]
+Description=K-ITAM server clock check, daily
+
+[Timer]
+OnCalendar=*-*-* 05:40:00 Asia/Seoul
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -7,13 +7,18 @@ EC2 한 대 + Docker Compose(05-operations "서버 구성"). 설계와 실측은
 ## 처음 설치
 
 1. **DNS 설정** — 아래 "DNS 설정" 절. 이름 · DNS 업체는 설치하는 조직이 고른다(03-decisions 13-244). 접속 기기에는 아무것도 설치하지 않는다 — 공인 인증서라 브라우저가 그대로 믿는다.
-2. **서버** — Docker·Compose 플러그인·SSM 에이전트·**AWS CLI**(자동 배포가 서버에서 `aws ecr get-login-password` 를 부른다). `bash`·`flock`·`curl`·`openssl`·`tar`·`sha256sum` 도 있어야 한다 — `deploy.sh` 와 `restore.sh` 가 쓴다. 탄력적 IP·보안그룹·IAM 은 08-cloud 대로.
+2. **서버** — Docker·Compose 플러그인·SSM 에이전트·**AWS CLI**(자동 배포가 서버에서 `aws ecr get-login-password` 를 부른다). `bash`·`flock`·`curl`·`openssl`·`tar`·`sha256sum` 도 있어야 한다 — `deploy.sh` 와 `restore.sh` 가 쓴다. 탄력적 IP·보안그룹·IAM 은 08-cloud 대로. **chrony** 로 서버 시계를 Amazon Time Sync Service 에 맞춘다(Amazon Linux 2023 은 기본 — 확인만, 05-operations "시각과 날짜").
 3. **배포 폴더**
    ```bash
    sudo install -d -m 750 /srv/ledger && cd /srv/ledger
    # deploy/ 의 내용을 여기에 놓는다(첫 번은 손으로, 그다음부터는 배포가 이미지에서 꺼낸다)
    cp env.example .env && chmod 600 .env    # 칸을 채운다 — LEDGER_HOST · ACME_DNS_PROVIDER · 업체 키("DNS 설정")
    install -d -m 700 certs run/acme         # acme 컨테이너가 server.crt · server.key(600)를 놓는다
+   ```
+   서버 시계 매일 점검(05:40 KST, 오차 · 동기화 끊김이면 Slack 경보)을 켠다 — 한 번만. 배포가 `ops/time-check.sh` 를 바꿔도 다시 할 일은 없다.
+   ```bash
+   sudo cp ops/time-check.service ops/time-check.timer /etc/systemd/system/
+   sudo systemctl daemon-reload && sudo systemctl enable --now time-check.timer
    ```
    **`.env` 의 사본을 오프라인에 둔다.** 디스크를 통째로 복사해 두지 않으므로(05-operations "백업") 이 사본이 없으면 서버를 새로 세울 수 없다. 바꿀 때마다 사본도 바꾼다. 인증서는 사본이 없어도 된다 — 새 서버에서 다시 받는다.
 4. **첫 배포** — 이미지를 받은 뒤 `bash deploy.sh <이미지>`. 마이그레이션까지 한다. nginx 는 acme 가 첫 인증서를 놓은 뒤에 뜬다(보통 1 ~ 3분) — "DNS 설정" 5 의 첫 발급을 먼저 확인한다.
