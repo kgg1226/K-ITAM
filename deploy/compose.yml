@@ -26,7 +26,8 @@ x-app: &app
     postgres:
       condition: service_healthy
   environment:
-    DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    # 앱 역할(13-268 · ops/db-roles.sh) — superuser 가 아니고, 기록 표 셋은 INSERT · SELECT 만. 마이그레이션은 deploy.sh 가 소유 역할로 돌린다
+    DATABASE_URL: postgresql://${DB_APP_USER}:${DB_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
     BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
     BETTER_AUTH_URL: https://${LEDGER_HOST}
     KOREAEXIM_API_KEY: ${KOREAEXIM_API_KEY:-}
@@ -131,9 +132,10 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
+      # 백업 역할(13-268 · ops/db-roles.sh) — 읽기만(pg_read_all_data). pg_dump 는 이 역할로 돈다
+      POSTGRES_USER: ${DB_BACKUP_USER}
       POSTGRES_DB: ${POSTGRES_DB}
-      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGPASSWORD: ${DB_BACKUP_PASSWORD}
       # 백업 위치(03-decisions ⑫, 01-structure R-31) — s3(기본) · local. 값의 뜻은 backup/env.sh
       BACKUP_TARGET: ${BACKUP_TARGET:-s3}
       BACKUP_S3_URI: ${BACKUP_S3_URI:-}

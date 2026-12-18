@@ -11,7 +11,7 @@
 #   sh ops/db-roles.sh sql                역할을 만들고(있으면 그대로) 비밀번호 · 권한을 맞추는 SQL 을 표준 출력으로.
 #                                         소유 역할로 psql 에 표준 입력으로 넘긴다 — 비밀번호가 명령줄 · ps 에 보이지 않게
 #
-# 몇 번 돌려도 같다(배포마다 마이그레이션 뒤에 돈다 — 새 표에도 같은 권한이 붙는다). 역할 이름 · 비밀번호는 설치마다
+# 몇 번 돌려도 같다(배포마다 마이그레이션 앞 · 뒤에 돈다 — 앞은 backup 이 접속할 역할을, 뒤는 새 표의 권한을 맞춘다). 역할 이름 · 비밀번호는 설치마다
 # 달라서 마이그레이션에 적지 않는다 — 마이그레이션 파일에 비밀번호가 남지 않게.
 set -eu
 
@@ -57,12 +57,24 @@ GRANT USAGE ON SCHEMA public TO "$app", "$bak";
 -- 앱: 일반 표 조회 · 쓰기 · 지우기, 일련번호
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "$app";
 GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO "$app";
--- 기록 표 셋은 INSERT · SELECT 만(02-data-model "수정 · 삭제하지 않는다" 를 DB 가 막는다)
-REVOKE UPDATE, DELETE, TRUNCATE ON public.asset_event, public.change_log, public.login_log FROM "$app";
--- 마이그레이션 기록은 소유 역할만
-REVOKE ALL ON public._prisma_migrations FROM "$app";
--- 보관 기간 정리는 이 함수로만
-GRANT EXECUTE ON FUNCTION public.ledger_purge_log(text, timestamp) TO "$app";
+-- 기록 표 셋은 INSERT · SELECT 만(02-data-model "수정 · 삭제하지 않는다" 를 DB 가 막는다), 마이그레이션 기록은 소유 역할만,
+-- 보관 기간 정리는 정리 함수로만. 첫 설치(빈 DB — 마이그레이션 전)에는 표 · 함수가 아직 없어 건너뛰고,
+-- 마이그레이션 뒤 다시 돌 때 붙는다(deploy.sh 0 · 2)
+DO \$\$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['asset_event', 'change_log', 'login_log'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      EXECUTE format('REVOKE UPDATE, DELETE, TRUNCATE ON public.%I FROM %I', t, '$app');
+    END IF;
+  END LOOP;
+  IF to_regclass('public._prisma_migrations') IS NOT NULL THEN
+    EXECUTE format('REVOKE ALL ON public._prisma_migrations FROM %I', '$app');
+  END IF;
+  IF to_regprocedure('public.ledger_purge_log(text, timestamp)') IS NOT NULL THEN
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.ledger_purge_log(text, timestamp) TO %I', '$app');
+  END IF;
+END \$\$;
 -- 백업: 읽기만
 GRANT pg_read_all_data TO "$bak";
 SQL
