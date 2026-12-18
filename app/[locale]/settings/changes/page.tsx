@@ -205,7 +205,7 @@ export default async function ChangesPage(props: {
             <thead>
               <tr>
                 <th>시각</th><th>수행자</th><th>작업</th><th>대상</th><th>변경 내용</th>
-                <th className="changes__actions" aria-label="상세" />
+                <th className="changes__actions"><span className="sr-only">상세</span></th>
               </tr>
             </thead>
             <tbody>
