@@ -27,7 +27,6 @@ export default async function SettingsPage(props: { params: Promise<{ locale: st
       {/* 머리 오른쪽의 설정 검색이 주 버튼 자리다(S-2) — 이 화면에는 그 밖의 일이 없다 */}
       <PageHead
         title={t.generalTitle}
-        desc={t.generalHelp}
         primary={<SettingsSearch items={settingsOf(ctx)} locale={locale} />}
       />
       <div className="settings__card">
@@ -39,11 +38,9 @@ export default async function SettingsPage(props: { params: Promise<{ locale: st
           <ThemeToggle current={theme} />
         </div>
         <div className="settings__row settings__row--top" id="notify">
-          <span className="settings__label">{t.notify}</span>
+          {/* 정의는 제목 title 로만(13-247, R-213) — 최고 관리자에게는 Slack 스위치 설명을 덧붙인다(S-12) */}
+          <span className="settings__label" title={isSuperadmin(ctx) ? `${t.notifyHelp} ${t.notifySlackHelp}` : t.notifyHelp}>{t.notify}</span>
           <div className="settings__body">
-            <p className="form-help">{t.notifyHelp}</p>
-            {/* 최고 관리자에게만 줄마다 Slack 발송 스위치(S-12) — 관리자 설정 › 알림 · Slack 과 같은 값 */}
-            {isSuperadmin(ctx) && <p className="form-help">{t.notifySlackHelp}</p>}
             <MuteList rows={rows} slackSwitch={isSuperadmin(ctx)} />
           </div>
         </div>

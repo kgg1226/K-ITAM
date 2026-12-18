@@ -470,7 +470,6 @@ export const settingsText = {
   searchHelp: '내 권한으로 볼 수 있는 설정만 검색합니다. 한글 · 영문 표기(슬랙 · Slack)를 함께 찾습니다.',
   // 일반 설정
   generalTitle: '일반 설정',
-  generalHelp: '본인 화면에만 적용되는 개인 설정을 관리합니다. 시스템 전체에 적용되는 설정은 관리자 설정에서 변경합니다.',
   mine: '내 설정',
   mineScope: '나에게만 적용',
   theme: '화면 테마',
