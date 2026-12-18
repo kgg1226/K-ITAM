@@ -5609,7 +5609,7 @@ e2e 24개 파일이 `@k-itam.local` 메일을 쓴다(`e2e/helpers.ts` `e2e-perso
 
 ## R-219 · 암호화 적용 현황 — HSTS · 해시 알고리즘 시험 · 문서 정리
 
-**상태**: 열림 · **중요도**: 하 · 근거 13-269(기획 판단, 2026/12/19 — `crypto-survey.md` 4절 ②, 화면 변경 없음) · ISMS-P 2.7.1 [불확실: 번호는 2차 자료 기준] · **순서**: 열린 지적 뒤(운영 배포 전에 닫는다). **개발 도구**: security-audit 안내 모드(06-tech-choices — TLS · 세션 · 비밀번호).
+**상태**: 닫힘(2026-12-19, PR #556) · **중요도**: 하 · 근거 13-269(기획 판단, 2026/12/19 — `crypto-survey.md` 4절 ②, 화면 변경 없음) · ISMS-P 2.7.1 [불확실: 번호는 2차 자료 기준] · **순서**: 열린 지적 뒤(운영 배포 전에 닫는다). **개발 도구**: security-audit 안내 모드(06-tech-choices — TLS · 세션 · 비밀번호).
 
 ### 무엇
 
@@ -5624,3 +5624,5 @@ e2e 24개 파일이 `@k-itam.local` 메일을 쓴다(`e2e/helpers.ts` `e2e-perso
 - 로컬 Compose 로 `curl -sI https://…` 응답에 `Strict-Transport-Security: max-age=31536000` 이 있는 출력을 PR 에 적는다(호스트 이름은 example.com 으로 가림).
 - 해시 시험이 지금 판에서 통과하고, 알고리즘을 다르게 흉내 낸 입력에서 실패하는 것을 PR 에 적는다.
 - `npm run test:arch` 통과, 화면 변경 없음.
+
+> **리뷰 276 확인(2026-12-19)** — nginx 443 에 HSTS 1년(`includeSubDomains` · `preload` 없음, location `add_header` 금지 구조 시험), 비밀번호 해시는 `lib/password.ts` scrypt(N=16384 · r=8 · p=1)를 결과 재계산으로 지키는 시험, 05-operations 해시 · HSTS · `.env` 사본 암호화 저장소, 08-cloud v1.4 · step-9-ec2 3-0 EBS 기본 암호화와 분기 점검, 증적 대응표 2.7.1 1절 이동. "Better Auth 기본 scrypt" 는 실제 구현대로 바로잡음. HSTS 는 로컬 nginx 로 대체 확인 — 운영 확인은 step-9-ec2 6-17. scrypt 매개변수 상향은 기획 후보.
