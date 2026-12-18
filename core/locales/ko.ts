@@ -668,7 +668,7 @@ export const adminText = {
   /** "항목별 권한" 제목의 `title` — 단계 포함 관계(13-264 ①). 단계 이름은 선택 칸에 보인다 */
   levelsTitle: '위 단계는 아래 단계를 모두 포함합니다. 실제 권한은 소속 그룹 권한과 개별 추가 권한 중 높은 쪽을 따릅니다.',
   superAll: '최고 관리자는 모든 항목의 최고 단계를 갖습니다. 그룹과 개별 권한은 바꾸지 않습니다.',
-  reason: '변경 사유',
+  reason: '변경 사유 (필수)',
   /** 변경 사유 칸 이름 끝 조각(13-264 ① — "권한을 변경하면 … 5년간 보관합니다." 문단 대신, 07-permissions permission_change 보관 기간) */
   reasonKeep: '· 5년 보관',
   reasonUserPlaceholder: '예: 2026년 비용 정산 업무 지원',

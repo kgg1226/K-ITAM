@@ -48,14 +48,14 @@ test('설정 화면 — 본문 안내 문단 없음, 제목 title · "변경 사
   await expect(page.locator('.admin__list h2')).toHaveAttribute('title', '관리 권한이 없는 임직원은 일반 사용자입니다')
   await expect(page.locator('.admin__areas h2')).toHaveAttribute('title', /위 단계는 아래 단계를 모두 포함합니다/)
   const reasonLabel = page.locator('.admin__save .admin__field > span')
-  await expect(reasonLabel).toHaveText('변경 사유 · 5년 보관')
+  await expect(reasonLabel).toHaveText('변경 사유 (필수) · 5년 보관')
   await expect(reasonLabel.locator('.admin__field-tail')).toHaveCSS('font-size', '12px')
   await shot(page, 'r206-users-1280')
 
   // 권한 그룹
   await page.goto('/ko/admin/groups')
   await page.locator('.admin__list li a').first().click()
-  await expect(page.locator('.admin__save .admin__field > span')).toHaveText('변경 사유 · 5년 보관')
+  await expect(page.locator('.admin__save .admin__field > span')).toHaveText('변경 사유 (필수) · 5년 보관')
   await expect(page.locator('.admin__list h2')).toHaveAttribute('title', /자주 쓰는 권한 묶음/)
   await noParagraphs(page)
   await shot(page, 'r206-groups-1280')
@@ -63,7 +63,7 @@ test('설정 화면 — 본문 안내 문단 없음, 제목 title · "변경 사
   // 정보 공개 범위
   await page.goto('/ko/admin/visibility')
   await expect(page.locator('.vis-table thead th').first()).toHaveAttribute('title', /서버가 해당 사용자에게 보내는 값에서 제외/)
-  await expect(page.locator('.admin__save .admin__field > span')).toHaveText('변경 사유 · 5년 보관')
+  await expect(page.locator('.admin__save .admin__field > span')).toHaveText('변경 사유 (필수) · 5년 보관')
   await noParagraphs(page)
   await shot(page, 'r206-visibility-1280')
 
