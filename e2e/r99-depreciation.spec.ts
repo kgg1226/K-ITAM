@@ -83,7 +83,8 @@ test('내용연수 칸 · 교체 안 함 · 하드웨어 상세 — 취득가 = 
   // 교체 안 함으로 표시한 자산은 올해 교체 예상가에서 빠진다
   expect(cells[5]).toBe('₩0')
   await expect(page.locator('.fin-page__note').first()).toHaveText(/^계산 제외 1대/)
-  await expect(page.getByText('관리용 추정치입니다.', { exact: false })).toBeVisible()
+  // 관리용 추정치 안내는 잔존가 제목의 title 로만(13-247, 리뷰 R-212)
+  await expect(page.locator('#fin-residual')).toHaveAttribute('title', /관리용 추정치이며/)
   // 분류를 누르면 그 분류의 자산 목록
   await expect(row.getByRole('link', { name: `노트북 ${tag}` })).toHaveAttribute('href', new RegExp(`/ko/assets\\?classId=${leaf.id}`))
   expect(await overflowsX(page)).toBe(false)

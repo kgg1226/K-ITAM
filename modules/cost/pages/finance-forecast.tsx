@@ -60,11 +60,6 @@ export default async function FinanceForecastPage(props: { params: Promise<{ loc
         </>
       )}
 
-      <section className="fin-page__box fin-page__order">
-        <h2>{f.orderTitle}</h2>
-        <p>{f.orderBody}{d.cpi && <> <span className="fin-page__muted">{f.cpiMonth(showDate(d.cpi.period))}</span></>}</p>
-      </section>
-      <p className="fin-page__note">{f.foot}</p>
     </section>
   )
 }
@@ -81,7 +76,7 @@ function Bars({ d }: { d: ForecastFinanceDto }) {
   return (
     <section className="fin-page__card" aria-labelledby="fin-forecast-bars">
       <div className="fin-page__head">
-        <h2 id="fin-forecast-bars">{f.barsTitle}</h2>
+        <h2 id="fin-forecast-bars" title={f.barsHelp}>{f.barsTitle}</h2>
         <span>{f.thisYear} <b>{won(d.thisYearKrw!)}</b></span>
         <span>{f.nextYear} <b>{won(d.nextYearKrw!)}</b>{d.pct != null && <> <span className="fin__pct fin__pct--up">{signedPct(d.pct)}</span></>}</span>
         <ul className="fin__legend fin-page__forecast-legend" aria-label={f.barsTitle}>
@@ -109,7 +104,6 @@ function Bars({ d }: { d: ForecastFinanceDto }) {
           )
         })}
       </ul>
-      <p className="fin__note">{f.barNote}</p>
     </section>
   )
 }
@@ -125,7 +119,8 @@ function Table({ d, locale }: { d: ForecastFinanceDto; locale: string }) {
             <th scope="col">{c.software}</th>
             {showAmount && <th scope="col" className="num">{c.thisYear}</th>}
             <th scope="col" className="num">{c.pct}</th>
-            <th scope="col">{c.source}</th>
+            {/* 인상률을 찾는 순서는 열 제목 title 로만(13-247 ① — 상자를 화면에 두지 않는다, 리뷰 R-212) */}
+            <th scope="col" title={f.orderHelp}>{c.source}</th>
             {showAmount && <th scope="col" className="num">{c.nextYear}</th>}
           </tr>
         </thead>
@@ -139,7 +134,8 @@ function Table({ d, locale }: { d: ForecastFinanceDto; locale: string }) {
                 </th>
                 {showAmount && <td className="num" data-label={c.thisYear}>{r.thisYearKrw === undefined ? x.none : won(r.thisYearKrw)}</td>}
                 <td className="num" data-label={c.pct}>{pctText(r.pct)}</td>
-                <td data-label={c.source}>{f.source[r.source]}</td>
+                {/* 소비자물가를 쓴 줄에는 그 달을 값으로 붙인다 — 예전 순서 상자 끝의 "소비자물가 YYYY/MM" 을 줄의 값 조각으로 옮김(R-212) */}
+                <td data-label={c.source}>{r.source === 'CPI' && d.cpi ? f.cpiMonth(showDate(d.cpi.period)) : f.source[r.source]}</td>
                 {showAmount && <td className="num" data-label={c.nextYear}>{r.nextYearKrw === undefined ? x.none : won(r.nextYearKrw)}</td>}
               </tr>
             )
