@@ -5405,3 +5405,22 @@ README "임직원"(2곳) · "조직도"(4곳) — 머리 설명 둘 · 조직별
 - PR 에 고치기 전 실패 출력과 고친 뒤 통과 출력을 적는다.
 
 > **리뷰 266 확인(2026-12-18)** — 탭 목록 단언의 기대값을 메뉴 등록(`core/slots`)에서 가져와 탭이 늘어도 깨지지 않게 했고(순서는 단위 시험이 봄), 회사 정보 시험은 저장 버튼 중복이 원인이라 카드 안으로 좁히고 값을 되돌린다. 기본 제공 그룹 단언은 빈 DB 전용 시험으로 옮김. 앱 코드 변경 없음, CI 통과 · 충돌 없음.
+
+## R-208 · 운영 의존 라이브러리 치명 취약점 두 건 판 올림
+
+**상태**: 열림 · **중요도**: 중 · 근거 기획 판단(2026/12/18, 화면 변경 없음 — `dependency-patch-survey.md` 2절 · 4절 1) · ISMS-P 2.10.8 · **순서**: 열린 지적 뒤 바로(운영 배포 전에 닫는다). **개발 도구**: security-audit 안내 모드(06-tech-choices — 의존성 · 공급망).
+
+### 무엇
+
+1. `npm audit --omit=dev` 가 치명으로 보고하는 두 건을 주 판을 바꾸지 않고 올린다.
+   - vite 8.3.5 → 8.3.7 이상(GHSA-p4f5-76q4-ffq7, better-auth → vitest → vite 경로)
+   - cross-spawn 7.0.6 → 7.1.1 이상(GHSA-ghv9-86vm-4v8m 외, prisma → @prisma/dev → foreground-child 경로)
+2. 직접 의존이 아니면 `overrides` 로 올릴지, 상위 라이브러리 판 올림으로 풀지 고르고 PR 에 이유를 적는다. 공급망 가드(tests/arch supply-chain)가 허용하는 방식만 쓴다.
+3. 높음 3건(prisma · @prisma/config · effect — npm 이 권하는 고침이 prisma 주 판 내림)은 이 지적에서 고치지 않는다. PR 본문에 "그대로 둠 · 이유"를 한 줄로 적는다.
+
+### 완료 조건
+
+- `npm audit --omit=dev --audit-level=critical` 이 0건으로 끝난다(PR 에 고치기 전 · 뒤 출력).
+- `npm run test:arch` · 단위 · DB 시험 · e2e 가 main 과 같은 결과로 통과한다(무관 실패는 PR 에 적음).
+- `package-lock.json` 변경이 위 두 경로와 그 의존에 한정된다(다른 판 올림을 섞지 않는다).
+- 앱 코드 · 화면 변경 없음.
