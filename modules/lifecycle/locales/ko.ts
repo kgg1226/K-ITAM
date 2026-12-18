@@ -118,10 +118,10 @@ export const ko = {
   lifeRegistered: (d: string) => `등록 ${d}`,
   lifeYearsOf: (n: number) => `내용연수 ${n}년`,
   lifeElapsed: (n: number) => `경과 ${n}%`,
-  /** 비어 있는 값 — "등록 2026/11/20 · 취득일 · 내용연수 미입력" */
+  /** 비어 있는 값 — "등록 2026/11/20 · 취득일 없음 · 내용연수 없음"(03-decisions 13-263 ② — 13-199 계산 제외 줄과 같은 말) */
   lifeAcquiredWord: '취득일',
   lifeNoYears: '내용연수',
-  lifeMissing: '미입력',
+  lifeMissing: '없음',
   lifeToday: '오늘',
   lifeWarranty: '무상 수리 만료',
   lifeEol: '내용연수 만료',
@@ -129,7 +129,7 @@ export const ko = {
   lifeYearCount: (y: number) => `${y}년`,
   lifeMonths: (m: number) => `${m}개월`,
   lifeDays: (d: number) => `${d}일`,
-  /** ◆ 아래 — 남은 기간 "2개월 전", 지난 기간 "4개월 지남", 오늘 */
+  /** ◆ 아래 — 일 단위만: 남은 기간 "45일 전", 지난 기간 "30일 지남", 오늘(03-decisions 13-263 ①) */
   lifeBefore: (t: string) => `${t} 전`,
   lifePast: (t: string) => `${t} 지남`,
   lifeOnDay: '오늘',
@@ -205,6 +205,7 @@ export const ko = {
     save: '기록',
     tagOut: '반출 중',
     tagLate: '반입 지연',
+    metaOut: (date: string) => `반출 ${date}`,
     metaDue: (date: string) => `반입 예정 ${date}`,
     historyApprover: (name: string) => `승인 ${name}`,
     historyDue: (date: string) => `반입 예정 ${date}`,

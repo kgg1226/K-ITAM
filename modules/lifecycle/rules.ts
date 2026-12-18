@@ -515,6 +515,28 @@ export function lifeSpanText(days: number): string {
   return ko.lifeDays(d)
 }
 
+/**
+ * ◆ 아래 남은 · 지난 기간 — **일 단위만**(03-decisions 13-263 ① · 리뷰 R-205). 위 카드의 "n일 지남" 과 같은 숫자로 맞대 볼 수 있게
+ * 개월 · 년으로 바꾸지 않는다(큰 수 "912일 전" 도 그대로). 범례의 머문 기간(`lifeSpanText`)은 그대로다.
+ */
+export function lifeMarkText(days: number): string {
+  const d = Math.round(days)
+  if (d === 0) return ko.lifeOnDay
+  return d > 0 ? ko.lifeBefore(ko.lifeDays(d)) : ko.lifePast(ko.lifeDays(-d))
+}
+
+/**
+ * 라이프사이클 머리 오른쪽의 빠진 값(03-decisions 13-263 ② · 리뷰 R-205).
+ * - 취득일: 구매 정보가 보이는 사람에게만(숨김이면 날이 오지 않는다 — `acquiredShown` false) 빠졌다고 적는다.
+ * - 내용연수: 띠 끝을 정할 근거가 없을 때만 — 분류 년수도 자산의 내용연수 만료일도 없을 때. 만료일이 있으면 적지 않는다.
+ */
+export function lifeMissingWords(v: { acquiredShown: boolean; acquired: string | null; usefulLifeYears: number | null; eolUntil: string | null }): string[] {
+  const out: string[] = []
+  if (v.acquiredShown && !v.acquired) out.push(ko.lifeAcquiredWord)
+  if (!v.usefulLifeYears && !v.eolUntil) out.push(ko.lifeNoYears)
+  return out
+}
+
 /** 축 위의 끝나는 날 ◆ 하나 — `pos` 는 0~100(%), `row` 는 겹칠 때 아래로 내린 줄(넓은 · 좁은 화면 둘) */
 export type LifeMark = { key: string; label: string; day: string; days: number; pos: number; row: { wide: number; narrow: number } }
 export type LifeAxis = {

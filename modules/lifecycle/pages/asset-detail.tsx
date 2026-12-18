@@ -133,7 +133,9 @@ export default async function AssetDetailPage(props: {
 
       {carry && carryState && (
         // 반입 예정 메타 줄 — 대여 메타 줄과 같은 꼴(screens "자산 상세" 2026-12-17 기기 반출입)
+        // 앞에 반출일(03-decisions 13-263 ③ · 리뷰 R-205) — 기록한 반출일을 화면에서 확인한다(반출입 대장 증적)
         <div className="loan-meta">
+          <span className="num">{ko.carry.metaOut(showDate(carry.outAt))}</span>
           <span className="num">{ko.carry.metaDue(showDate(carry.dueAt))}</span>
           {carry.extendCount > 0 && <span>{ko.loan.metaCount(carry.extendCount)}</span>}
           {carryState.tone === 'soon' && <span className="num">{ko.loan.metaLeft(carryState.days)}</span>}
