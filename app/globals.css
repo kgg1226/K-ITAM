@@ -2324,14 +2324,17 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 }
 
 /* 묶음 안의 화면. 메뉴를 늘리는 대신 여기로 묶는다. */
+/* 탭은 한 줄을 지킨다 — 좁으면 줄을 가로로 밀고 지금 탭에서 시작한다(리뷰 R-204, 화면 안 탭 .tabs--panels 와 같은 꼴).
+   밀리는 상자는 아래 테두리를 잘라 내므로 밑선은 안쪽 그림자로, 지금 탭 밑줄은 그 위에 겹친다. */
 .tabs {
-  display: flex; flex-wrap: wrap; gap: 2px 18px;
-  margin: 0 0 18px; border-bottom: 1px solid var(--bd);
+  display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 2px 18px;
+  margin: 0 0 18px; box-shadow: inset 0 -1px 0 var(--bd);
 }
 .tabs a {
-  padding: 7px 2px 9px; font-size: 14px; color: var(--tx3); text-decoration: none;
-  border-bottom: 2px solid transparent; margin-bottom: -1px;
+  flex: none; padding: 7px 2px 9px; font-size: 14px; color: var(--tx3); text-decoration: none;
+  border-bottom: 2px solid transparent;
 }
+.tabs a.tabs__on { scroll-initial-target: nearest; }
 .tabs a:hover { color: var(--tx2); }
 /* 지금 화면을 밑줄로 드러낸다. 색만으로 구분하면 어디 있는지 모른다. */
 .tabs a.tabs__on { color: var(--tx); font-weight: 600; border-bottom-color: var(--a700); }
