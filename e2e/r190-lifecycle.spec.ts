@@ -7,7 +7,7 @@ import { backdateAssetEvents, kstDay, overflowsX, unusedClassCode, uniqueTag, wa
  * - 상태를 여러 번 바꾼 자산 — 띠 구간 수 · 사용 중 구간의 사용자 이름 · 범례(상태별 머문 기간 합, 긴 순)
  * - 지난 무상 수리 만료 ◆ 는 붉은색, 머리는 "취득 · 내용연수 · 경과 %"
  * - 폐기 자산은 띠 끝 태그 하나 — ◆ · 오늘 선 · 남은 기간 선이 없다
- * - 취득일이 없으면 등록일부터, 머리에 "미입력"
+ * - 취득일이 없으면 등록일부터, 머리에 "취득일 없음"(내용연수 만료일이 있으면 "내용연수" 는 적지 않음 — 13-263 ②)
  * - 밝은 · 어두운 × 1280 · 390px 가로 넘침 없음
  *
  * 구간은 이력 시각으로 만들어지므로 이력은 api 로 남긴 뒤 그 자산의 이력 시각만 지난 날로 당긴다(`backdateAssetEvents`).
@@ -87,11 +87,11 @@ test('상태를 여러 번 바꾼 자산 — 구간 일곱 · 사용자 이름 �
   const marks = life.locator('.asset-life__mark')
   await expect(marks.locator('.asset-life__mark-name')).toHaveText(['무상 수리 만료', '내용연수 만료'])
   await expect(marks.nth(0)).toHaveClass(/\bis-past\b/)
-  await expect(marks.nth(0).locator('small')).toHaveText('2개월 지남')
+  await expect(marks.nth(0).locator('small')).toHaveText(/^\d+일 지남$/) // 일 단위만(13-263 ① · 리뷰 R-205)
   await expect(marks.nth(0).locator('b')).toHaveCSS('color', 'rgb(181, 57, 43)')
   await expect(life.locator('.asset-life__diamond.is-past')).toHaveCSS('background-color', 'rgb(181, 57, 43)')
   await expect(marks.nth(1)).not.toHaveClass(/\bis-past\b/)
-  await expect(marks.nth(1).locator('small')).toHaveText(/^1년 \d개월 전$/)
+  await expect(marks.nth(1).locator('small')).toHaveText(/^\d{3}일 전$/)
   // 오늘 선 · 남은 기간 선
   await expect(life.locator('.asset-life__today')).toHaveText('오늘')
   await expect(life.locator('.asset-life__rest')).toHaveCount(1)
@@ -121,7 +121,7 @@ test('상태를 여러 번 바꾼 자산 — 구간 일곱 · 사용자 이름 �
   expect(errors).toEqual([])
 })
 
-test('폐기 자산은 띠 끝 태그 하나 — ◆ · 오늘 선 · 남은 기간 선이 없다, 취득일이 없으면 등록일부터 "미입력"(R-190)', async ({ page }) => {
+test('폐기 자산은 띠 끝 태그 하나 — ◆ · 오늘 선 · 남은 기간 선이 없다, 취득일이 없으면 등록일부터 "취득일 없음"(R-190 · R-205)', async ({ page }) => {
   const errors = watchErrors(page)
   const tag = uniqueTag(5)
   const a = await post<{ id: string; assetNo?: string }>(page, '/api/lifecycle/assets', {
@@ -132,7 +132,7 @@ test('폐기 자산은 띠 끝 태그 하나 — ◆ · 오늘 선 · 남은 기
   await page.goto(`/ko/assets/${a.id}`)
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
   const life = page.getByRole('region', { name: '라이프사이클', exact: true })
-  await expect(life.locator('.asset-life__meta')).toHaveText(`등록 ${slash(kstDay())} · 취득일 · 내용연수 미입력`)
+  await expect(life.locator('.asset-life__meta')).toHaveText(`등록 ${slash(kstDay())} · 취득일 없음`) // 내용연수 만료일이 있어 "내용연수" 는 없음(13-263 ② · 리뷰 R-205)
   await expect(life.locator('.asset-life__missing')).toHaveCSS('color', 'rgb(157, 100, 12)')
   await expect(life.locator('.asset-life__diamond')).toHaveCount(2)
   await shot(page, 'r190-life-no-acquired')

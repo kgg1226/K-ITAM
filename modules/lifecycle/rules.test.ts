@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ACTION_FROM } from '@/core/domain/asset/rules'
 import { ko } from './locales/ko'
-import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeSpanText, lifeElapsedPct, loanDueState, loanProblem, carryProblem, carryInProblem, carryTag, type LifeChange, type LifeState } from './rules'
+import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeSpanText, lifeElapsedPct, lifeMarkText, lifeMissingWords, loanDueState, loanProblem, carryProblem, carryInProblem, carryTag, type LifeChange, type LifeState } from './rules'
 import { kstToday } from '@/core/domain/day'
 
 // 한국 시각으로 11월 5일 오후 6시. UTC 로 세면 아직 11월 5일 오전이다.
@@ -411,6 +411,29 @@ describe('lifeAxis — 라이프사이클 축(13-252 ② · 리뷰 R-190)', () =
     expect(a.todayPos).toBeNull()
     expect(a.to).toBe('2025-07-01')
     expect(a.bandEnd).toBe(100)
+  })
+})
+
+describe('lifeMarkText — ◆ 아래 기간은 일 단위만 (R-205, 13-263 ①)', () => {
+  it('지남 · 전 · 오늘 — 개월 · 년으로 바꾸지 않는다', () => {
+    expect(lifeMarkText(-30)).toBe('30일 지남')
+    expect(lifeMarkText(45)).toBe('45일 전')
+    expect(lifeMarkText(912)).toBe('912일 전')
+    expect(lifeMarkText(0)).toBe('오늘')
+  })
+})
+
+describe('lifeMissingWords — 머리 오른쪽 빠진 값 (R-205, 13-263 ②)', () => {
+  it('분류 년수가 없어도 자산 내용연수 만료일이 있으면 "내용연수" 를 적지 않는다', () => {
+    expect(lifeMissingWords({ acquiredShown: true, acquired: '2024-03-10', usefulLifeYears: null, eolUntil: '2029-03-10' })).toEqual([])
+  })
+  it('년수도 만료일도 없으면 "내용연수" — 말은 "없음"', () => {
+    expect(lifeMissingWords({ acquiredShown: true, acquired: '2024-03-10', usefulLifeYears: null, eolUntil: null })).toEqual(['내용연수'])
+    expect(ko.lifeMissing).toBe('없음')
+  })
+  it('취득일은 보이는 사람에게만 — 숨김이면 적지 않는다', () => {
+    expect(lifeMissingWords({ acquiredShown: true, acquired: null, usefulLifeYears: 5, eolUntil: null })).toEqual(['취득일'])
+    expect(lifeMissingWords({ acquiredShown: false, acquired: null, usefulLifeYears: 5, eolUntil: null })).toEqual([])
   })
 })
 

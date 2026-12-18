@@ -138,12 +138,12 @@ test('값이 적을 때 — 날짜가 없으면 ◆ 없는 라이프사이클 �
       await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
       await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(23, 24, 28)')
     }
-    // 라이프사이클 — 끝나는 날이 없으면 ◆ 가 없고 띠(재고)와 오늘 선만, 머리는 등록일과 "미입력"(13-252 · 리뷰 R-190)
+    // 라이프사이클 — 끝나는 날이 없으면 ◆ 가 없고 띠(재고)와 오늘 선만, 머리는 등록일과 "… 없음"(13-252 · 리뷰 R-190)
     const ends = region(page, '라이프사이클')
     await expect(ends.locator('.asset-life__diamond')).toHaveCount(0)
     await expect(ends.locator('.asset-life__span')).toHaveCount(1)
     await expect(ends.locator('.asset-life__meta')).toContainText('등록 ')
-    await expect(ends.locator('.asset-life__missing')).toHaveText('미입력')
+    await expect(ends.locator('.asset-life__missing').first()).toHaveText('없음') // 13-263 ② · 리뷰 R-205
     await expect(region(page, '무상 수리(보증) 만료').locator('.asset-kpi__big')).toHaveText('—')
     await expect(region(page, '사용자').locator('.asset-kpi__big')).toHaveText('—')
     await expect(region(page, '변경 이력').locator('.asset-history li')).toHaveCount(1)

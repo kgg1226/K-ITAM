@@ -92,7 +92,7 @@ for (const width of [1280, 390]) {
     await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
     await checkDetail(page)
     const ends = page.getByRole('region', { name: '라이프사이클' })
-    await expect(ends.locator('.asset-life__mark', { hasText: '무상 수리 만료' }).locator('small')).toHaveText('1개월 전')
+    await expect(ends.locator('.asset-life__mark', { hasText: '무상 수리 만료' }).locator('small')).toHaveText(/^\d+일 전$/) // 일 단위만(리뷰 R-205)
     await expect(page.locator('label.inline-check', { has: page.getByRole('checkbox', { name: '교체 안 함' }) }))
       .toHaveAttribute('title', '내용연수가 끝나도 다시 사지 않습니다 — 교체 예상가에서 뺍니다')
     const buy = page.getByRole('region', { name: '구매 정보' })
