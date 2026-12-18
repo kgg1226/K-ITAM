@@ -5426,3 +5426,23 @@ README "임직원"(2곳) · "조직도"(4곳) — 머리 설명 둘 · 조직별
 - 앱 코드 · 화면 변경 없음.
 
 > **리뷰 267 확인(2026-12-18)** — cross-spawn 7.1.2 · vite 8.3.8 로 잠금만 올려(`overrides` 남기지 않음) 운영 의존 치명 0건. 잠금 변경은 vite 가 끌어온 rolldown 1.2.19 · 선택 wasm 바인딩(dev · optional)으로 한정, 주소는 모두 registry.npmjs.org. 높음 3건은 prisma 주 판 내림이 권고라 그대로 둠. CI 통과 · 충돌 없음.
+
+## R-209 · 운영 비밀값 교체 절차 · 교체 스크립트
+
+**상태**: 열림 · **중요도**: 중 · 근거 13-265(기획 판단, 2026/12/18 — `secret-rotation-survey.md` 3절 ①, 화면 변경 없음) · ISMS-P 2.7.2 [불확실: 번호는 2차 자료 기준] · **순서**: 열린 지적 뒤(운영 배포 전에 닫는다). **개발 도구**: security-audit 안내 모드(06-tech-choices — 비밀값 · 운영 스크립트).
+
+### 무엇
+
+1. `docs/design/05-operations.md` "환경과 비밀" 에 `secret-rotation-survey.md` 1절 표(비밀값 · 쓰는 곳 · 바꾸면 생기는 일 · 바꾸는 곳)와 2절 DB 비밀번호 순서를 옮긴다. 조사 문서의 [불확실](인증 비밀 교체 때 데이터 손실 없음)은 아래 확인으로 지우거나 고친다.
+2. `deploy/ops/rotate-secret.sh <db|auth>` 를 더한다. restore.sh · deploy.sh 와 같은 꼴(설정값은 `.env` 에서 읽음, 값은 화면 · 로그에 찍지 않음).
+   - `db`: 새 값 생성(영숫자, env.example 규칙) → postgres 역할 비밀번호 변경 → `.env` 고침 → app · backup 다시 시작 → DB 연결 확인. 중간에 실패하면 `.env` 를 원래 값으로 되돌리고 멈춘다.
+   - `auth`: 새 `BETTER_AUTH_SECRET` → `.env` → app 다시 시작 → 상태 확인(모든 사용자 다시 로그인).
+   - 실행 기록 한 줄을 `run/rotations/`(또는 05-operations 에 정한 자리)에 남긴다 — 날짜 · 수행자 · 바꾼 이름만, 값은 남기지 않는다.
+3. `docs/review/isms-evidence-map.md` 2절 표에 2.7.2 줄(증적 = 정기 점검 "비밀 값 교체" 완료 기록 + 교체 실행 기록)을 더한다.
+
+### 완료 조건
+
+- 로컬 Compose 에서 `rotate-secret.sh db` · `auth` 를 한 번씩 돌려, 교체 뒤 로그인 · 자산 목록 조회 · 백업 한 번이 성공하는 출력을 PR 에 적는다(값은 가림).
+- `db` 실패 경로(역할 변경 실패)를 한 번 일으켜 `.env` 가 원래 값으로 남는 것을 PR 에 적는다.
+- 스크립트 · 실행 기록 · 로그 어디에도 비밀값 원문이 남지 않는다(절대 규칙 9 · PR 에 확인 방법).
+- `npm run test:arch` 통과, 앱 코드 · 화면 변경 없음.
