@@ -160,6 +160,7 @@ client_max_body_size 11m;                        # 첨부 10MB(03-flows 16) + �
 | OS 종료일 수집 | `os-eol-collect` | 매월 1일 03:00 | 이전 수집분 유지 · 화면에 수집일 표시 |
 | 환율 수집 | `fx-collect` | 매일 11:00 | 이전 수집분 유지 · 화면에 수집일 표시 · 지난 7일의 빈 날을 다음 실행이 다시 받음(13-248) |
 | 소비자물가 수집 | `cpi-collect` | 매월 20일 11:00 | 이전 수집분 유지 · 재무 "내년 예상" 에 기준 달 표시. 다음 달 같은 작업이 빠진 달을 채운다. 인증키(`ECOS_API_KEY`)가 없으면 아무것도 하지 않는다(2026-12-04, 03-decisions 13-189 · 리뷰 R-101) |
+| PC 보안 상태 수집 | `endpoint-collect` | 매일 06:00 | 이전 수집분 유지. 실패는 `endpoint_collect_run` 에 까닭 코드로 남기고 운영 경보(알림 발송 Slack, 종류 · 날짜만 — 개인정보 없음). 설정 › 외부 연동 줄이 "수집 실패 · n일", 2일 넘으면 주황 · 오늘 할 일 원. 공급자(`ENDPOINT_PROVIDER`)가 없으면 아무것도 하지 않는다(2026-12-20, 03-decisions 13-278 · 리뷰 R-231) |
 | DB 덤프와 업로드 | backup 컨테이너 `backup.sh` | 매일 04:00 | **즉시 알림. 재시도 없음** |
 | 백업 검증 | backup 컨테이너 `verify.sh` | 매일 05:00 | 즉시 알림 |
 | 디스크·인증서 검사 | backup 컨테이너 `check.sh` | 매일 05:30 | 즉시 알림 — 디스크 80%, 인증서 만료 30일 전(아래 "외부 연동") |
@@ -189,6 +190,7 @@ IP 유예 만료는 이 표에 없다. 아래 "어디서 도나"를 본다.
 | `asset_event` 3년 경과 | `asset-event-cleanup` | 삭제. `change_log` 에 `ASSET_EVENT_PURGE` — 지운 건수와 기준일 |
 | `login_log` 1년 경과 | `login-log-cleanup` | 삭제. `change_log` 에 `LOGIN_LOG_PURGE` — 지운 건수와 기준일 |
 | `access_location` 1년 경과 | `access-location-cleanup` | 삭제. 기능이 꺼져 있어도 돈다. `change_log` 에 `ACCESS_LOCATION_PURGE` — 지운 건수와 기준일(03-decisions 13-257 ⑥, 리뷰 R-195) |
+| `endpoint_collect_run` 1년 경과 | `endpoint-run-cleanup` | 삭제. 하루 한 줄의 실행 기록이라 지운 사실은 남기지 않는다(개인정보가 없다 — 건수 · 까닭 코드뿐, 13-278) |
 | CSV 원본 1개월 경과 | `import-cleanup` | 원본만 삭제(`import_batch.fileKey` 를 비움). 적용하지 않은 묶음은 버린 것으로 바꿈. `change_log` 에 `IMPORT_PURGE` |
 | `import_batch`·`import_conflict` 적용 뒤 3개월 경과 | `import-cleanup` | 삭제 — 되돌리기 기간(3개월)이 끝난 뒤. 적용하지 않은 묶음은 올린 뒤 3개월. `change_log` 에 `IMPORT_PURGE` |
 | 월간 내보내기 만든 뒤 5년 경과 | `export-cleanup` | 묶음 삭제. `change_log` 에 `EXPORT_PURGE` |
@@ -270,6 +272,7 @@ SELECT pg_try_advisory_xact_lock(hashtext('job:<작업 이름>'));
 | S3 백업 버킷(`BACKUP_TARGET=s3`) | DB 전체 덤프 · 배포 전 덤프 | 있음 — 같은 회사 AWS 계정 안, 다른 리전, TLS 전용 · 서버 쪽 암호화 · 공개 차단(08-cloud) | 즉시 경보. 서버의 덤프는 남는다(위 "백업") |
 | GitHub 제보 저장소(`api.github.com`, 토큰 없음 — 2026-12-01, 13-131 · 리뷰 R-55) | 저장소 이름(이슈 목록 조회). 이슈 등록 · 비공개 신고는 사용자 브라우저가 GitHub 화면으로 넘어가 사용자가 직접 쓴다 | 없음 | 의견함 미리보기의 "비슷한 묶음" 과 의견 상세의 "묶음 현황" 이 보이지 않을 뿐이다. Git 작업 등록 · 비공개 신고는 브라우저가 GitHub 화면을 여는 것이라 그대로다. 3초를 넘기면 기다리지 않는다 |
 | 서버 인증서 발급(DNS-01) | 도메인 이름 · DNS 업체 키 | 없음 | 서버가 DNS-01 로 스스로 갱신한다(2026-12-16, 03-decisions 13-243 — 그 전에는 사내 CA). 갱신이 실패해도 알려 주는 곳이 없으므로 **만료 30일 전부터 Slack 알림은 그대로 우리가 한다** |
+| PC 관리 프로그램(Microsoft Intune — Graph `deviceManagement/managedDevices` · Jamf Pro — `computers-inventory`, 공급자는 설치처 설정 `ENDPOINT_PROVIDER`, 2026-12-20 13-278 · 리뷰 R-231) | 읽기 전용 앱 자격(토큰 요청) · 조회 조건(받을 칸 이름 · 쪽 번호). 받는 것은 기기 목록(일련번호 · OS · 암호화 · 준수 · 마지막 보고 시각) | 없음 — 보내는 값에 사람 정보가 없다. 받은 응답의 사용자 이름 · 이메일 칸은 읽지 않는다 | 이전 수집분 유지. 외부 연동 줄 "수집 실패 · n일"(2일 넘으면 주황) · 운영 경보. 자격은 `.env` 로만 읽고 로그 · 화면 · 오류 메시지에 남기지 않는다(절대 규칙 9). 공급자가 없으면 보안 상태 줄을 그리지 않는다 |
 
 > **2026-11-23 — 관리자 설정 › 알림 · Slack 에 "시험 발송" 을 둔다**(03-decisions U-22). 같은 웹훅으로 `[K-ITAM] 시험 발송 — YYYY-MM-DD HH:mm`(제품 이름 13-132) 한 줄만 보낸다. 이름 · 이메일 · IP 를 넣지 않는다. 결과(성공 · 실패와 응답 코드)를 화면에 보이고 `change_log`(`SLACK_TEST`)에 남긴다. 채널은 웹훅을 만들 때 Slack 에서 정하므로 화면에서 바꾸지 않는다.
 
@@ -569,6 +572,7 @@ bash ops/rotate-secret.sh auth      [수행자]    # BETTER_AUTH_SECRET
 | `CF_DNS_API_TOKEN`(cloudflare 설치처) | 인증서 갱신(DNS-01) | 틀리면 다음 갱신(만료 30일 전)이 실패하고 경보 | 새 토큰(그 영역 DNS 편집만) → `.env` → acme 다시 만듦 → 예전 토큰 폐기 |
 | `AWS_ACCESS_KEY_ID` · `AWS_SECRET_ACCESS_KEY` | AWS 밖 S3 호환 저장소 · 키를 쓰는 route53 설치처만 | AWS 에서는 비어 있다(08-cloud "장기 액세스 키를 만들지 않는다") | 저장소 콘솔에서 새 키 → `.env` → backup · acme 다시 만듦 → 예전 키 폐기 |
 | `KOREAEXIM_API_KEY` | 환율 수집 | 넣은 뒤부터 대상(2026-12-17 지금은 넣지 않음) | 발급처에서 재발급 → `.env` → app 다시 만듦 |
+| `INTUNE_CLIENT_SECRET` · `JAMF_CLIENT_SECRET` | PC 보안 상태 수집(13-278, 설치처가 쓰는 공급자 하나) | 예전 값은 관리 프로그램에서 폐기하기 전까지 살아 있다. 틀리면 다음 수집이 `AUTH` 로 실패하고 경보 | 관리 프로그램에서 새 비밀값(읽기 전용 권한 그대로) → `.env` → app 다시 만듦 → 다음 날 외부 연동 줄 확인 → 예전 값 폐기 |
 | `SEED_ADMIN_PASSWORD` | 처음 설치 때 한 번 | 첫 로그인 때 변경이 강제되므로 교체 대상이 아니다 | — |
 
 - **값은 화면 · 로그 · 기록에 찍지 않는다.** 스크립트는 새 값을 표준 입력으로만 넘기고(명령줄 · `ps` 에 보이지 않음), DB 역할 변경 세션은 문장 기록을 끈다(postgres 는 오류 난 문장을 기본으로 로그에 적는다). `.env` 는 같은 권한(600)의 새 파일로 통째로 바꿔 끼운다.

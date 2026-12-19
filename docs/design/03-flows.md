@@ -290,6 +290,7 @@ flowchart TD
 | 실사 | `AUDIT_CHECK` `AUDIT_MISS` `AUDIT_ESCALATE` |
 | 변경 | `GRADE_CHANGE` `ATTR_CHANGE` `FIELD_CHANGE` `ASSET_NO_CHANGE` `MANAGER_CHANGE` — 이관 확인으로 관리 책임자가 바뀌었다. 지정 요청 · 거절 · 취소는 `permission_change`(`MANAGER`)에만 남는다(21, 02-data-model `asset.managerId`) |
 | 일괄 | `IMPORT_UPDATE` `REVERT` |
+| 수집 | `ENDPOINT_SYNC` — PC 관리 프로그램 매일 수집이 OS · 디스크 암호화를 바꿨다(13-278 · R-231). before/after = 자산 전체에 `encrypted`(디스크 암호화)를 더한 것, `source = system`, 수행자 없음 |
 
 `change_log.type` 은 자산 밖의 변경에 쓴다. 아래 값만 쓴다.
 

@@ -4311,3 +4311,9 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 }
 /* 카드 안 단추는 글자 폭 — 세로 flex 가 늘이지 않게 */
 .access-setting__card > .btn { align-self: flex-start; }
+
+/* PC 보안 상태 한 줄(03-decisions 13-278 ④ · 리뷰 R-231) — "준수" 만 청록, 어긴 항목 · 90일 지남은 주황. 붉은색은 쓰지 않는다 */
+.endpoint-line__ok { color: var(--a700); font-weight: 600; }
+.endpoint-line__warn { color: var(--amber); font-weight: 600; }
+/* 일반 설정 › 외부 연동 줄 — 상태 태그 + 마지막 수집 시각(13-278 ④, Slack 연결 줄과 같은 꼴) */
+.integration-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

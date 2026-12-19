@@ -162,6 +162,9 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 | `endoflife.date` | `core/app/eol/index.ts` | OS 종료일 수집 | 05-operations "OS 종료일 수집" |
 | `oapi.koreaexim.go.kr` | `core/app/fx/koreaexim.ts` | 환율 수집 | 05-operations "환율 수집" |
 | `ecos.bok.or.kr` | `modules/cost/ecos.ts` | 소비자물가 수집(인증키는 주소의 한 칸 — 로그 · 오류에 주소를 남기지 않는다) | 05-operations "소비자물가 수집" · 03-decisions 13-189 |
+| `login.microsoftonline.com` | `core/app/endpoint/index.ts` | PC 보안 상태 수집 — Microsoft Intune 앱 자격 토큰(읽기 전용 `DeviceManagementManagedDevices.Read.All`). `ENDPOINT_PROVIDER=intune` 일 때만. 자격은 `.env`, 로그 · 오류에 남기지 않는다 | 05-operations "PC 보안 상태 수집" · 03-decisions 13-278 |
+| `graph.microsoft.com` | `core/app/endpoint/index.ts` | PC 보안 상태 수집 — Graph `deviceManagement/managedDevices` 조회. 다음 쪽 주소도 이 호스트만 따른다 | 05-operations "PC 보안 상태 수집" · 03-decisions 13-278 |
+| (설치처 Jamf Pro 주소 `JAMF_URL`) | `core/app/endpoint/index.ts` | PC 보안 상태 수집 — Jamf Pro API 토큰 · computers-inventory 조회. 호스트는 설치처 설정이라 코드에 글자가 없다. `https://` 만 받는다 | 05-operations "PC 보안 상태 수집" · 03-decisions 13-278 |
 | `api.github.com` | `modules/feedback/github.ts` | 의견함의 비슷한 묶음 · 묶음 현황(토큰 없음, 3초) | 03-decisions 13-131 |
 | `github.com` | — | 새 이슈 · 비공개 신고 화면 링크. 서버가 부르지 않는다 — 브라우저가 새 창으로 연다 | 13-71 · 13-129 |
 | `hooks.slack.com` | `core/app/notify/index.ts` | 중요 알림 · 시험 발송. 주소는 비밀이라 코드에는 받는 꼴의 앞부분(`https://hooks.slack.com/services/`)만 있다 — 서버 설정 `SLACK_WEBHOOK_URL` 이 먼저, 없으면 관리자 설정의 "Slack 주소"(13-147). 그 앞부분으로 시작하지 않는 주소는 저장하지 않아 서버가 다른 곳으로 보내지 않는다 | 05-operations "외부 연동" · 13-147 |

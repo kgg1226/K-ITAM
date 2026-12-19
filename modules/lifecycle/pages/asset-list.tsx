@@ -41,6 +41,8 @@ type Query = {
   eol?: string
   auditUnchecked?: string
   managerLeft?: string
+  /** 보안 미준수(13-278) — 오늘 할 일에서 온다. 필터 줄 조작은 없다 */
+  security?: string
   /** 관리 책임자(임직원 상세 "관리하는 자산 n개" 에서 옴, step-U U-12k) */
   managerId?: string
   /** 속성 정의 id — 그 속성 값이 빈 자산만(속성 수정 칸의 "빈 자산 n대 보기 →", 03-decisions 13-69 · 13-95, 리뷰 R-43) */
@@ -88,6 +90,7 @@ export default async function AssetListPage(props: {
   const keep = {
     classId: classIds, holderId: holderIds, orgId: orgIds, warranty: q.warranty, eol: q.eol,
     auditUnchecked: q.auditUnchecked, managerLeft: q.managerLeft, managerId: filter.managerId, attrEmpty: filter.attrEmpty, q: q.q,
+    security: filter.security ? 'fail' : undefined,
   }
   // 필터 버튼 줄의 고른 값 — 고르기 칸 · 쪽 이동이 들고 간다. 묶음은 고른 값이 있을 때만
   const statusKeep = { status: statuses, statusOp: statuses.length > 0 && statusOp === 'and' ? 'and' : undefined }

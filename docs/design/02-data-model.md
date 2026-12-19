@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **57개**(2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **59개**(2026-12-20 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 형운님, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
 
@@ -51,7 +51,7 @@
 | osRelease | string? | 26 / 11-25h2 |
 | osEdition | string? | home / pro / enterprise |
 
-OS 세 칸과 `model` 을 `attrs` 에 넣지 않고 고정 칸으로 둔 이유는 **`os_eol` · `hw_support` 와 조인해야 하기 때문**이다. `attrs` 의 키는 분류마다 사용자가 자유롭게 정하므로 고정 조인 키가 될 수 없다. MDM 수집기가 붙기 전에는 자산 등록 시 수동으로 적는다.
+OS 세 칸과 `model` 을 `attrs` 에 넣지 않고 고정 칸으로 둔 이유는 **`os_eol` · `hw_support` 와 조인해야 하기 때문**이다. `attrs` 의 키는 분류마다 사용자가 자유롭게 정하므로 고정 조인 키가 될 수 없다. PC 관리 프로그램 연동(13-278, `endpoint_status`)을 켠 설치처는 매일 수집이 OS 두 칸(`osProduct` · `osRelease`)을 덮어쓰고 자산 이력에 이전 → 새를 남긴다. 연동하지 않은 설치처와 수집 대상이 아닌 자산은 등록 때 직접 적는다.
 
 `EXPIRED` 상태는 없다. 보증·내용연수는 날짜일 뿐이다.
 
@@ -788,7 +788,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 ---
 
-## 2026-12 결정 뒤 (5)
+## 2026-12 결정 뒤 (7)
 
 ### log_review — 로그 점검 기록 · ISMS-P 2.9.5 (2026-12-16, 03-decisions 13-241 · 리뷰 R-177)
 
@@ -864,6 +864,33 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 (personId, at, ip) 유일. `ip-guard` 모듈(층 2 — 자산 · 임직원을 함께 읽음)의 표다. `work_location` 은 `directory`(층 0). 화면 조각은 임직원 상세(`person.detail`) · 자산 상세에 끼운다.
 
+### endpoint_status — PC 보안 상태 · ISMS-P 2.10.6 (2026-12-20, 03-decisions 13-278 · 리뷰 R-231)
+
+| 칸 | 비고 |
+|---|---|
+| assetId | `asset.id`, **PK** — 자산당 최신 값 한 줄. 자산이 지워지면 함께 지운다(자산은 지우지 않으므로 사실상 남는다) |
+| provider | 받은 곳 `INTUNE` · `JAMF` |
+| osName? · osVersion? | 관리 프로그램이 준 그대로(예 `Windows` · `10.0.26100.2605`, `macOS` · `15.2`). 원장 OS 칸은 이 값을 바꿔 적는다(03-flows 7) |
+| encrypted? | 디스크 암호화. 모르면 비움 |
+| compliant? | 관리 프로그램의 준수 판정. Jamf Pro 처럼 판정이 없으면 비움 |
+| lastSeenAt? | 기기가 관리 프로그램에 마지막으로 보고한 시각. 90일 지나면 화면이 "확인 90일 지남" |
+| collectedAt | K-ITAM 이 이 값을 받은 시각 |
+
+일련번호(`asset.serial`)로 짝을 맞춘다. 매일 수집이 덮어쓴다 — 지난 값은 남기지 않고, OS · 암호화가 바뀌면 자산 이력(`asset_event` `ENDPOINT_SYNC`, `source = system`)에 이전 → 새를 남긴다. `core` 의 표다 — 자산과 같은 자리.
+
+### endpoint_collect_run — PC 보안 상태 수집 실행 (2026-12-20, 03-decisions 13-278 · 리뷰 R-231)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| provider | `INTUNE` · `JAMF` |
+| startedAt | 실행 시각 |
+| ok | 성공 여부 |
+| devices · matched · changed · noncompliant · unmatched | 받은 기기 수 · 원장과 맞춘 수 · OS 나 암호화가 바뀐 수 · 미준수 수 · 원장에 없는 기기 수. 원장에 없는 기기는 **건수만** 남긴다(일련번호 · 이름을 적지 않는다) |
+| failReason? | 실패 까닭 코드 `CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE` — 응답 본문 · 주소 · 자격은 적지 않는다(절대 규칙 9) |
+
+`core` 의 표다. 외부 연동 줄의 "마지막 수집 시각 · 수집 실패 · n일" 이 읽는다. 1년 뒤 지운다(하루 한 줄).
+
 ---
 
 ## 보관 기간 정리
@@ -880,6 +907,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 로그인 이력 | 1년 |
 | 알림 기록(`notification_log`) | 1년 |
 | 접속 위치 기록(`access_location`) | 1년 (13-257) |
+| PC 보안 상태 수집 실행(`endpoint_collect_run`) | 1년 (13-278). `endpoint_status` 는 자산당 한 줄이라 지우지 않는다 |
 | 월간 내보내기 | 5년 |
 | 원본 CSV | 1개월 (지금은 DB `stored_file`, 나중에 S3) |
 | 가져오기 묶음·충돌 기록 | 적용 뒤 3개월 — 되돌리기 기간과 같다. 적용하지 않은 묶음은 올린 뒤 3개월 |
@@ -912,7 +940,8 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 13-249 정기 점검 (리뷰 R-188) | periodic_check (1) | 53 |
 | 13-253 네트워크 구성도 (리뷰 R-191) | network_map_version (1) | 54 |
 | 13-257 접속 위치 기록 (리뷰 R-195) | work_location, access_location (2) | 56 |
+| 13-278 PC 보안 상태 (리뷰 R-231) | endpoint_status, endpoint_collect_run (2) | 58 |
 
-Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 57개는 이 표의 누적 56개에 `user` 를 더한 것이다(2026-12-17 13-253 줄 누락을 함께 바로잡음)(2026-12-14 `cpi_rate` 누락을 바로잡음 — `docs/review/model-survey.md`). `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
+Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 59개는 이 표의 누적 58개에 `user` 를 더한 것이다(2026-12-17 13-253 줄 누락을 함께 바로잡음)(2026-12-14 `cpi_rate` 누락을 바로잡음 — `docs/review/model-survey.md`). `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
 
 단계 1 에 `ip_allowlist` 와 `ip_setting` 이 들어가는 이유는 `proxy.ts` 가 그것을 읽기 때문이다. 화면은 단계 6 에서 만든다.

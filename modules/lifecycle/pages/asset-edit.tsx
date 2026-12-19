@@ -6,6 +6,7 @@ import { listLeafClasses } from '@/modules/classification/reads'
 import { getAsset, listAssetManagerCandidates } from '../service'
 import { ko } from '../locales/ko'
 import { AssetForm } from './asset-form'
+import { endpointHiddenAttrKeys } from '@/core/app/endpoint/read'
 
 export default async function AssetEditPage(props: {
   params: Promise<{ locale: string; id: string }>
@@ -29,6 +30,7 @@ export default async function AssetEditPage(props: {
         asset={asset}
         defs={asset.attrDefs}
         managerCandidates={managerCandidates}
+        hiddenAttrKeys={endpointHiddenAttrKeys()}
       />
     </section>
   )
