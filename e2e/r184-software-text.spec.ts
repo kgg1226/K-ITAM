@@ -6,7 +6,7 @@ import { kstDay, overflowsX, setPlanSeats, uniqueTag, watchErrors } from './help
  * `docs/design/mockup/text-min-1217/README.md` "소프트웨어 현황" · "소프트웨어 상세").
  * - 현황: 머리 설명이 없고, 시트 사용 카드에 "상한 있는 플랜 n개 기준" 이 없다. 값 줄("미사용 n" · 초과)은 그대로.
  * - 상세: 플랜 요약 표 이름은 "플랜 요약" 만. 플랜 카드 계약 칸은 갱신일이 위 "가장 이른 갱신" 과 같으면 "계약 있음" 꼬리표만,
- *   다를 때만 날짜 한 줄 — 출처("소프트웨어 계약을 따름" · "이 플랜의 계약")는 적지 않는다. "직무로 고를 수 없는 계정 n건" 은
+ *   다를 때만 날짜 한 줄 — 출처("소프트웨어 계약을 따름" · "이 플랜의 계약")는 적지 않는다. "직무로 선택할 수 없는 계정 n건" 은
  *   직무별 막대 머리 한 곳만. 표 아래 시트 집계 주석이 없다.
  * 이 시험이 만든 소프트웨어만 본다(이름은 지어낸 값, 메일은 example.com). 값이 적을 때는 **빈 시험 DB 에서만** — `E2E_EMPTY_DB=1`.
  * 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r184/).
@@ -111,8 +111,8 @@ for (const width of [1280, 390]) {
     await expect(basic.locator('.plan-summary__renew .dday')).toHaveText('갱신 120일 전')
     // 시트 초과 꼬리표 · 값 줄은 그대로
     await expect(team).toContainText('1시트 초과')
-    // 직무로 고를 수 없는 계정 수는 직무별 막대 머리 한 곳만
-    await expect(page.locator('.sd-jobs__note')).toHaveText('직무로 고를 수 없는 계정 1건')
+    // 직무로 선택할 수 없는 계정 수는 직무별 막대 머리 한 곳만
+    await expect(page.locator('.sd-jobs__note')).toHaveText('직무로 선택할 수 없는 계정 1건')
     await expect(page.locator('.role-pick__outside')).toHaveCount(0)
     await expect(page.locator('.accounts__note')).toHaveCount(0)
     expect(await overflowsX(page)).toBe(false)

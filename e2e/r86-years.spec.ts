@@ -32,7 +32,7 @@ test('가 — 한 계약뿐인 연도별 비용: 갱신 단추가 있으면 두 
   const years = page.getByRole('region', { name: '연도별 비용' })
   await page.goto(`/ko/contracts/${c.id}`)
   await expect(page.locator('.contract__tools').getByRole('link', { name: '갱신' })).toBeVisible()
-  await expect(years.locator('.empty')).toHaveText('이어진 계약이 없습니다. 갱신 단추로 다음 계약을 만들면 연도별로 쌓입니다.')
+  await expect(years.locator('.empty')).toHaveText('이어진 계약이 없습니다. 갱신 버튼으로 다음 계약을 만들면 연도별로 쌓입니다.')
 
   // 해지하면 갱신 단추가 없다 — 누를 단추가 없는 자리의 "단추로 …" 도 없다
   const row = (await (await page.request.get(`/api/cost/contracts/${c.id}`)).json()) as { version: number }

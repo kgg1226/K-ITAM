@@ -104,7 +104,7 @@ test('조직도 — 줄마다 인원 막대, 상세의 조직장 줄 · 숫자 �
   await expect(assets.locator('.org-fig__sub')).toHaveText(/^회사의 \d+% · 하위 조직 포함$/)
   const cost = side(page).getByRole('region', { name: '소프트웨어 월간 비용' })
   await expect(cost.locator('.org-fig__num')).toHaveText(/^₩[\d,]+$/)
-  await expect(cost.locator('.org-fig__sub')).toHaveText(/하위 조직 포함 4명의 시트 몫$/)
+  await expect(cost.locator('.org-fig__sub')).toHaveText(/하위 조직 포함 4명의 시트 비중$/)
   await expect(side(page).locator('.org-fig')).toHaveCount(3)
 
   // 소속 — 하위 조직마다 하위 포함 인원(인원 순) · 직속은 끝

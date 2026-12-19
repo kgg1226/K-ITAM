@@ -61,7 +61,7 @@ test('수정 권한이 없어도 고르기 전 오른쪽은 비어 있고 고친
     await user.goto(PAGE)
     await expect(user.getByRole('link', { name: '조직 추가' })).toHaveCount(0)
     await expect(user.locator('.split-pane__side')).toHaveText('')
-    await expect(user.locator('main')).not.toContainText('고칩니다')
+    await expect(user.locator('main')).not.toContainText('수정합니다')
     await shot(user, 'r135-org-view-light-1280')
   } finally {
     await ctx.close()

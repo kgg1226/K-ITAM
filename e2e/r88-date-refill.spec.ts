@@ -36,7 +36,7 @@ test('내보내기 — 2026/02/30 을 친 시작일을 "지난달" 로 채우면
   await from.press('Tab')
   expect(await invalid(from)).toEqual({ valid: false, aria: 'true' })
 
-  await form.getByRole('group', { name: '기간 빠르게 고르기' }).getByRole('button', { name: '지난달' }).click()
+  await form.getByRole('group', { name: '기간 빠르게 선택' }).getByRole('button', { name: '지난달' }).click()
   const want = days()
   await expect(from).toHaveValue(want.lastFrom)
   await expect(form.getByRole('textbox', { name: '끝일' })).toHaveValue(want.lastTo)
@@ -52,7 +52,7 @@ test('내보내기 — 지금 기간과 같은 "이번 달" 로 다시 채워도
   await page.goto('/ko/exports')
   const form = page.locator('.exports__new')
   await form.getByRole('checkbox', { name: '비용', exact: true }).check()
-  const quick = form.getByRole('group', { name: '기간 빠르게 고르기' })
+  const quick = form.getByRole('group', { name: '기간 빠르게 선택' })
   // 기본 기간이 이번 달이다 — 누르면 값이 바뀌지 않는 채우기
   await expect(quick.getByRole('button', { name: '이번 달' })).toHaveAttribute('aria-pressed', 'true')
 

@@ -150,7 +150,7 @@ describe('퇴사 처리 때 같은 이메일의 로그인 계정을 막는다(F-
   })
 })
 
-describe('퇴사 되돌리기 — 파기 전에만, 시스템 운영자만(R-23)', () => {
+describe('퇴사 취소 — 파기 전에만, 시스템 운영자만(R-23)', () => {
   const revert = async (id: string, reason = '퇴사 처리를 잘못 눌렀다', ctx = op) =>
     revertPersonLeft(ctx, { id, version: await version(id), reason })
 
@@ -171,12 +171,12 @@ describe('퇴사 되돌리기 — 파기 전에만, 시스템 운영자만(R-23)
 
     const st = await prisma.changeLog.findMany({ where: { entityId: p.id, type: 'PERSON_STATUS' } })
     expect(st).toHaveLength(1)
-    expect(st[0]!.label).toBe('나복귀 → 재직 (퇴사 되돌리기)')
+    expect(st[0]!.label).toBe('나복귀 → 재직 (퇴사 취소)')
     expect((st[0]!.after as { reason?: string; status?: string })).toMatchObject({ reason: '다시 입사했다', status: 'ACTIVE' })
     const un = await prisma.changeLog.findMany({ where: { type: 'LOGIN_UNLOCK' } })
     expect(un.map((l) => [l.entityId, l.actorId])).toEqual([[uid('back'), OP]])
     expect(JSON.stringify(un[0]).toLowerCase()).not.toContain(`${tag}-back@`)
-    expect(un[0]!.label).toBe('로그인 막음 풀림 — 퇴사 되돌리기(나복귀)')
+    expect(un[0]!.label).toBe('로그인 막음 풀림 — 퇴사 취소(나복귀)')
 
     // 실제 로그인 요청(lib/auth)으로 들어간다
     const { auth } = await import('@/lib/auth')

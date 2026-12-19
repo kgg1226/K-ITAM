@@ -33,7 +33,7 @@ test('예시 파일 — 분류 둘의 속성 열이 한 번씩, 받은 파일을
 
   await page.goto('/ko/import')
   await expect(page.locator('.import__steps li[aria-current="step"]')).toHaveText('1예시 파일 받기')
-  await expect(page.locator('.import__template')).toContainText('분류를 고르십시오')
+  await expect(page.locator('.import__template')).toContainText('분류를 선택하십시오')
   // 상위 분류(대)는 고를 수 없다 — 말단만 경로로 보인다
   await expect(page.locator('.import__chip', { hasText: `E2E 예시 대 ${t} › E2E 예시 하나 ${t}` })).toHaveCount(1)
   await expect(page.locator('.import__chip', { hasText: new RegExp(`^E2E 예시 대 ${t}$`) })).toHaveCount(0)

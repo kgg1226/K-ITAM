@@ -13,7 +13,7 @@ export const POST = handler(async (req: Request) => {
   const ctx = await requireCtx()
   const form = await req.formData().catch(() => null)
   const file = form?.get('file')
-  if (!(file instanceof File)) throw new Invalid('CSV 파일을 골라야 합니다.')
+  if (!(file instanceof File)) throw new Invalid('CSV 파일을 선택해야 합니다.')
   if (file.size > MAX_BYTES) throw new Invalid('1MB 까지 받습니다. 파일을 나눠 올리십시오.')
   const bytes = new Uint8Array(await file.arrayBuffer())
   return Response.json(await createImport(ctx, { filename: file.name, bytes }), { status: 201 })

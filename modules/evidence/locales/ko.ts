@@ -21,9 +21,9 @@ export const ko = {
   exportFailBody: (period: string) => `${period} 묶음을 만들지 못했습니다. 매일 10:00 보정이 다시 시도합니다. 계속 실패하면 서버 기록을 확인하십시오.`,
 
   // ── 즉시 내보내기 (단계 U-12i, 정본 Ex13) ──
-  exportPageHelp: '필요한 기록을 즉시 파일로 내려받거나, 매월 자동 생성되는 심사 제출용 묶음을 내려받습니다.',
+  exportPageHelp: '필요한 기록을 즉시 파일로 다운로드하거나, 매월 자동 생성되는 심사 제출용 묶음을 다운로드합니다.',
   processTitle: '내보내기 과정',
-  processSteps: ['대상 선택', '기간 · 파일 형식', '개인정보 가림', '파일 생성', '내려받기', '생성 기록 보존'],
+  processSteps: ['대상 선택', '기간 · 파일 형식', '개인정보 마스킹', '파일 생성', '다운로드', '생성 기록 보존'],
   newTitle: '새 내보내기',
   whatLabel: '무엇을',
   // 소프트웨어 · 원장 사용자 · 비용은 2026-12-01(03-decisions 13-107 ~ 13-110, 리뷰 R-45)
@@ -44,17 +44,17 @@ export const ko = {
   targetAudit: (name: string, n: number) => `${name} · ${countText(n)}건`,
   targetNoRound: '회차 없음',
   targetNoAccess: '볼 권한 없음',
-  pickedAssets: (n: number) => `고른 ${countText(n)}대`,
-  pickedAssetsLabel: (n: number) => `자산 목록 — 고른 ${countText(n)}대`,
-  pickedReset: '전체로 바꾸기',
+  pickedAssets: (n: number) => `선택한 ${countText(n)}대`,
+  pickedAssetsLabel: (n: number) => `자산 목록 — 선택한 ${countText(n)}대`,
+  pickedReset: '전체로 변경',
   changesFilteredLabel: (text: string) => `변경 이력 — 필터 조건(${text})`,
-  changesPresetReset: '조건 풀기',
+  changesPresetReset: '조건 해제',
   // 자산 목록 화면의 거르기로 왔을 때(03-decisions 13-183, screens 내보내기 "자산 목록의 조건으로 왔을 때")
   assetsFilteredLabel: (text: string, n: number) => `자산 목록 — 거른 조건(${text}) ${countText(n)}대`,
   /** 생성 기록 · 목록.txt 의 대상 — 거른 조건의 말에는 사람 이름이 들 수 있어 적지 않는다(조건 값은 기록의 "후" 에) */
   assetsFilteredRecord: (n: number) => `자산 목록 — 거른 조건 ${countText(n)}대`,
   filteredAssets: (n: number) => `거른 조건 ${countText(n)}대`,
-  assetsPresetReset: '조건 풀기',
+  assetsPresetReset: '조건 해제',
   /** 거른 조건의 필터 버튼 줄 앞말 — 자산 목록 필터 줄의 이름과 같다 */
   assetsStatusSubject: '운영 상태',
   /** "값이 빈 자산" 거르기를 걸 수 없을 때(없는 정의 · 숨김) — 0건으로 걸린다(13-95 조건 3) */
@@ -65,7 +65,7 @@ export const ko = {
   periodHelp: '변경 이력 · 로그인 이력 · 비용에만 적용됩니다.',
   // "이번 달 · 지난달 · 올해" 단추(03-decisions 13-107)
   quickPeriod: { thisMonth: '이번 달', lastMonth: '지난달', thisYear: '올해' } as Record<string, string>,
-  quickPeriodLabel: '기간 빠르게 고르기',
+  quickPeriodLabel: '기간 빠르게 선택',
   // 소프트웨어 · 원장 사용자 파일의 말
   userSuperadmin: '최고 관리자',
   userGeneral: '일반 사용자',
@@ -79,7 +79,7 @@ export const ko = {
   maskHelpMore: '변경 이력은 대상 · 변경 전 · 변경 후 칸을 뺍니다. 로그인 이력의 등록되지 않은 아이디는 끄더라도 가립니다.',
   generate: '파일 생성',
   generating: '만드는 중…',
-  pickOne: '내보낼 대상을 하나 이상 고르십시오.',
+  pickOne: '내보낼 대상을 하나 이상 선택하십시오.',
   resultTitle: '생성 결과',
   resultDone: '생성 완료',
   resultFilename: '파일명',
@@ -90,7 +90,7 @@ export const ko = {
   resultRows: '행 수',
   resultColumns: '포함 항목',
   columnsMore: (n: number) => `외 ${n}`,
-  maskExampleTitle: '개인정보 가림 적용 예',
+  maskExampleTitle: '개인정보 마스킹 적용 예',
   maskExampleItem: '항목',
   maskExampleBefore: '원래 값',
   maskExampleAfter: '파일에 기록되는 값',
@@ -99,9 +99,9 @@ export const ko = {
   /** 지어낸 예시 값 — 실제 사람이 아니다 */
   maskSampleName: '김지원',
   maskSampleEmail: 'jiwon@example.com',
-  download: '내려받기',
-  downloaded: '내려받았습니다',
-  resultHelp: '파일은 서버에 보관하지 않으므로 지금 내려받습니다. 다시 필요하면 새로 생성합니다. 수행자 · 일시 · 대상 · 가림 여부 · 행 수는 변경 이력에 남습니다. 엑셀에서 열면 한글이 깨지지 않도록 UTF-8(BOM)으로 저장합니다.',
+  download: '다운로드',
+  downloaded: '다운로드했습니다',
+  resultHelp: '파일은 서버에 보관하지 않으므로 지금 다운로드합니다. 다시 필요하면 새로 생성합니다. 수행자 · 일시 · 대상 · 마스킹 여부 · 행 수는 변경 이력에 남습니다. 엑셀에서 열면 한글이 깨지지 않도록 UTF-8(BOM)으로 저장합니다.',
   recordsTitle: '최근 내보낸 기록',
   recordsAt: '시각',
   recordsActor: '수행자',
@@ -110,10 +110,10 @@ export const ko = {
   recordsRowsValue: (n: number) => `${countText(n)}행`,
   recordsEmpty: '아직 내보낸 기록이 없습니다.',
   recordsHelp: '생성 기록은 변경 이력에서 읽어 보입니다. 파일은 보관하지 않으며, 보존용 자료는 아래 월별 묶음이 맡습니다.',
-  recordMasked: '가림',
+  recordMasked: '마스킹',
   monthlyTitle: '월별 묶음',
   monthlyHelp: '심사 제출용 · 매월 1일 09:00 자동 생성',
-  monthlyMake: '고른 달 묶음 생성',
+  monthlyMake: '선택한 달 묶음 생성',
   monthlyNoneMissing: '지난 12개월은 모두 묶음이 있습니다.',
   monthlyColMade: '생성',
   monthlyColFiles: '포함 파일',
@@ -122,5 +122,5 @@ export const ko = {
   monthlyRetention: '월별 묶음은 5년간 보관한 뒤 삭제하며, 보관 중에는 수정하거나 다시 생성하지 않습니다.',
   instantTooMany: (label: string, limit: number) => `${label}의 행이 ${countText(limit)}행을 넘어 만들지 않았습니다. 대상을 줄이십시오.`,
   instantNoRound: '실사 회차가 없어 자산 실사 결과를 만들 수 없습니다.',
-  instantNoPicked: '고른 자산이 없습니다. 자산 목록에서 다시 고르십시오.',
+  instantNoPicked: '선택한 자산이 없습니다. 자산 목록에서 다시 선택하십시오.',
 } as const

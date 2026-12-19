@@ -453,7 +453,7 @@ describe('공용 계정을 만들 때의 책임자(03-flows 21 "공용 계정을
   it('막는 것 — 임직원과 이어지지 않은 계정은 만들지 못하고, 지정할 수 없는 사람을 고르면 계정도 남지 않는다', async () => {
     // 설치 때의 기본 계정처럼 personId 가 없으면 임시 책임자가 될 수 없다
     await expect(assignAccount(asCtx(SU, { software: 3 }), sharedInput(mgr.id)))
-      .rejects.toThrow('임직원과 이어진 계정만 공용 계정을 만들 수 있습니다.')
+      .rejects.toThrow('임직원과 연결된 계정만 공용 계정을 만들 수 있습니다.')
     // 로그인 계정이 없는 사람은 고를 수 없다(03-flows 21 "받을 수 없는 사람") — 만들기와 같은 트랜잭션이라 함께 되돌아간다
     await expect(assignAccount(makerCtx(), sharedInput(nobody.id))).rejects.toBeInstanceOf(Conflict)
     // 만든 사람도 지정할 수 있는 사람이어야 한다 — 이어진 임직원이 로그인 계정이 없는 경우

@@ -90,7 +90,7 @@ test('차단 줄의 "로그인 이력 보기" → 그 IP 줄만 · 꼬리표의 
 
   // 결과 버튼을 함께 걸면 ip 는 남는다 — 요약 띠도 같은 ip
   const filter = page.getByRole('navigation', { name: '결과 필터' })
-  await filter.getByRole('link', { name: /^비밀번호 틀림/ }).click()
+  await filter.getByRole('link', { name: /^비밀번호 오류/ }).click()
   await page.waitForURL(/result=FAIL/)
   expect(new URL(page.url()).searchParams.get('ip')).toBe(ip)
   for (const href of await page.locator('.summary-band a').evaluateAll((els) => els.map((e) => e.getAttribute('href') ?? ''))) {

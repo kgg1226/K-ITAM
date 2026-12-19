@@ -34,7 +34,7 @@ test('직무 화면 — "직무 추가" 로 만들고, 표에서 고르면 오�
 
   // 아무것도 고르지 않으면 오른쪽은 안내만
   const side = page.getByRole('complementary', { name: '직무 수정 영역' })
-  await expect(side).toContainText('표에서 직무를 고르면')
+  await expect(side).toContainText('표에서 직무를 선택하면')
 
   // 머리의 주 버튼 — 오른쪽에 새 직무 칸(S-2)
   await page.getByRole('link', { name: '직무 추가' }).click()

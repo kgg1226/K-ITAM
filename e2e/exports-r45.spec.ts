@@ -61,7 +61,7 @@ test('대상 셋이 있고, 기간이 걸리는 대상을 고르면 "이번 달 
   if (process.env.SHOT_DIR) await form.locator('.exports__targets').screenshot({ path: `${process.env.SHOT_DIR}/r71-exports-light-1280.png` })
 
   // 처음은 자산 목록 · 계정 목록 — 기간이 걸리지 않으니 단추가 없다
-  const quick = form.getByRole('group', { name: '기간 빠르게 고르기' })
+  const quick = form.getByRole('group', { name: '기간 빠르게 선택' })
   await expect(quick).toHaveCount(0)
   await form.getByRole('checkbox', { name: '비용', exact: true }).check()
   await expect(quick.getByRole('button')).toHaveText(['이번 달', '지난달', '올해'])
@@ -85,13 +85,13 @@ test('소프트웨어 · 원장 사용자 · 비용을 한 묶음으로 — 파�
   await form.getByRole('checkbox', { name: '자산 목록', exact: true }).uncheck()
   await form.getByRole('checkbox', { name: '계정 목록', exact: true }).uncheck()
   for (const n of ['소프트웨어', '원장 사용자', '비용']) await form.getByRole('checkbox', { name: n, exact: true }).check()
-  await form.getByRole('group', { name: '기간 빠르게 고르기' }).getByRole('button', { name: '올해' }).click()
+  await form.getByRole('group', { name: '기간 빠르게 선택' }).getByRole('button', { name: '올해' }).click()
   await form.getByRole('button', { name: '파일 생성' }).click()
   const result = page.locator('.exports__result')
   await expect(result).toContainText('생성 완료', { timeout: 30_000 })
   for (const n of ['소프트웨어.csv', '원장 사용자.csv', '비용.csv']) await expect(result.locator('tbody tr').filter({ hasText: n })).toHaveCount(1)
 
-  const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '내려받기' }).click()])
+  const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '다운로드' }).click()])
   const zip = await readFile((await download.path())!)
   expect(zipNames(zip)).toEqual(['소프트웨어.csv', '원장 사용자.csv', '비용.csv', '목록.txt'])
   const head = (name: string) => zipText(zip, name).replace(/^﻿/, '').split('\r\n')[0]
@@ -112,7 +112,7 @@ test('390px — 대상 여덟과 기간 단추가 옆으로 밀리지 않는다'
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/ko/exports')
   await page.locator('.exports__new').getByRole('checkbox', { name: '비용', exact: true }).check()
-  await expect(page.getByRole('group', { name: '기간 빠르게 고르기' })).toBeVisible()
+  await expect(page.getByRole('group', { name: '기간 빠르게 선택' })).toBeVisible()
   expect(await overflowsX(page)).toBe(false)
   // 보조 글은 말줄임 없이, 줄이 바뀌면 구분자 뒤에서만(R-71)
   const note = page.locator('.exports__target').filter({ hasText: /^비용/ }).locator('.exports__target-part')

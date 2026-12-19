@@ -308,7 +308,7 @@ export type CheckedReceivers = { kind: NotifyKind; ids: string[] }
 export async function checkReceivers(input: { kind: string; userIds: string[] }): Promise<CheckedReceivers> {
   if (!isNotifyKind(input.kind)) throw new Invalid('모르는 알림 종류입니다.')
   const kind = input.kind
-  if (!isAssignableKind(kind)) throw new Invalid(`"${common.notifyKind[kind]}" 알림은 받는 사람이 정해져 있어 고를 수 없습니다.`)
+  if (!isAssignableKind(kind)) throw new Invalid(`"${common.notifyKind[kind]}" 알림은 받는 사람이 정해져 있어 선택할 수 없습니다.`)
   const ids = [...new Set(input.userIds)]
 
   const ctxs = await permsOf(prisma, ids)

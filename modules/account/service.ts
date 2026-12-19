@@ -1185,7 +1185,7 @@ async function assertNotLeft(ctx: Ctx, personId: string, role: '사용자' | '�
 
 /** 끝난 계정은 더 고치지 않는다. 세 곳이 같은 검사를 쓴다. */
 function assertOpen(status: string) {
-  if (status === 'RELEASED') throw new Conflict('해제된 계정은 고칠 수 없습니다.')
+  if (status === 'RELEASED') throw new Conflict('해제된 계정은 수정할 수 없습니다.')
 }
 
 /** 공용계정과 개인 계정의 칸을 가린다. DB CHECK 도 막지만 메시지를 준다. */
@@ -1197,7 +1197,7 @@ function assertShape(input: {
     if (input.personId) throw new Invalid('공용 계정에는 사용자를 지정하지 않습니다.')
     if (!input.sharedAccountResponsibleId) throw new Invalid('공용 계정에는 책임자가 있어야 합니다.')
   } else {
-    if (!input.personId) throw new Invalid('사용자를 골라야 합니다.')
+    if (!input.personId) throw new Invalid('사용자를 선택해야 합니다.')
     if (input.sharedAccountResponsibleId) throw new Invalid('개인 계정에는 책임자를 지정하지 않습니다.')
     // 접근자 명단은 공용계정 전용 표다. 개인 계정 행이 섞이면 증적에 주인 없는 줄이 생긴다.
     if ((input.access ?? []).length > 0) {
@@ -1206,7 +1206,7 @@ function assertShape(input: {
   }
   // 플랜 없이 좌석을 쓴다고 적으면 어느 좌석 바에도 나타나지 않는 계정이 된다.
   if (input.consumesSeat && !input.planId) {
-    throw new Invalid('시트를 소비하는 계정은 플랜을 골라야 합니다.')
+    throw new Invalid('시트를 소비하는 계정은 플랜을 선택해야 합니다.')
   }
 }
 
@@ -1220,7 +1220,7 @@ async function assertPlanOf(
   const plan = await tx.licensePlan.findUnique({ where: { id: planId } })
   if (!plan) throw new NotFound(planId)
   if (plan.softwareId !== softwareId) {
-    throw new Invalid('다른 소프트웨어의 플랜을 고를 수 없습니다.')
+    throw new Invalid('다른 소프트웨어의 플랜을 선택할 수 없습니다.')
   }
 }
 
@@ -1262,7 +1262,7 @@ export async function assignAccount(ctx: Ctx, input: AssignInput): Promise<Assig
   // 공용계정을 만드는 일은 소프트웨어 관리 책임자의 몫이 아니다 — 공용 계정 책임은 따로다(단계 U-5b)
   if (input.isShared) requireManage(ctx)
   // 공용 계정은 만든 사람이 임시 책임자다 — 임직원과 이어지지 않은 계정(설치 때의 기본 계정)은 맡을 수 없다(03-flows 21, R-30)
-  if (input.isShared && !ctx.personId) throw new Invalid('임직원과 이어진 계정만 공용 계정을 만들 수 있습니다.')
+  if (input.isShared && !ctx.personId) throw new Invalid('임직원과 연결된 계정만 공용 계정을 만들 수 있습니다.')
   const byManager = asManager(ctx, sw)
   const out = await withUniqueMessage(() =>
     prisma.$transaction((tx) => assignAccountTx(tx, ctx, input, sw, { byManager, ...(byManager ? { path: PATH_ACCOUNTS } : {}) })),
@@ -1430,7 +1430,7 @@ export async function updateAccount(ctx: Ctx, input: AccountPatch): Promise<Assi
         input.consumesSeat !== undefined ? input.consumesSeat : before.consumesSeat
       await assertPlanOf(tx, before.softwareId, planId)
       if (consumesSeat && !planId) {
-        throw new Invalid('시트를 소비하는 계정은 플랜을 골라야 합니다.')
+        throw new Invalid('시트를 소비하는 계정은 플랜을 선택해야 합니다.')
       }
       // 고친 뒤 이 계정이 시트를 새로 차지하면(다른 플랜으로 옮김 · 시트 소비를 켬 · 다시 활성) 할당과 같이 상한을 본다(13-223).
       // 같은 플랜에서 이미 차지하던 시트는 더하지 않는다 — 이미 넘긴 플랜에서 관리자 여부 · 식별자만 고치는 것은 막지 않는다
@@ -1461,7 +1461,7 @@ export async function updateAccount(ctx: Ctx, input: AccountPatch): Promise<Assi
       })
       return { id: input.id }
     }))
-  if (byManager) await reportOn(ctx, sw, '계정을 고쳤습니다', PATH_ACCOUNTS)
+  if (byManager) await reportOn(ctx, sw, '계정을 수정했습니다', PATH_ACCOUNTS)
   return out
 }
 
@@ -2077,7 +2077,7 @@ export async function createAccountRequest(ctx: Ctx, input: RequestInput): Promi
   requireRead(ctx)
   // 요청은 늘 자기 것이다 — 임직원과 이어지지 않은 계정은 자기 것이 없어 보낼 수 없다(05-questions U5-8)
   const personId = ctx.personId
-  if (!personId || !canRequestAccount(ctx, { personId })) throw new Conflict('임직원과 이어진 계정만 요청할 수 있습니다.')
+  if (!personId || !canRequestAccount(ctx, { personId })) throw new Conflict('임직원과 연결된 계정만 요청할 수 있습니다.')
   const reason = noteOf(input.reason)
   if ((await getPersonStatus(ctx, personId)) === 'LEFT') throw new Conflict('퇴사한 임직원은 요청할 수 없습니다.')
 
@@ -2429,8 +2429,8 @@ export async function updateJobDefaultsTx(
 ): Promise<{ changed: boolean }> {
   requireJobGrade(ctx)
   const ids = input.items.map((i) => i.softwareId)
-  if (new Set(ids).size !== ids.length) throw new Invalid('같은 소프트웨어를 두 번 고를 수 없습니다.')
-  if (ids.length > 0 && ids.length > (await tx.software.count())) throw new Invalid('등록된 소프트웨어보다 많이 고를 수 없습니다.')
+  if (new Set(ids).size !== ids.length) throw new Invalid('같은 소프트웨어를 두 번 선택할 수 없습니다.')
+  if (ids.length > 0 && ids.length > (await tx.software.count())) throw new Invalid('등록된 소프트웨어보다 많이 선택할 수 없습니다.')
   const sws = await tx.software.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, companyWide: true } })
   if (sws.length !== ids.length) throw new NotFound()
   const wide = sws.find((s) => s.companyWide)

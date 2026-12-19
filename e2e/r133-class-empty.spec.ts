@@ -66,7 +66,7 @@ test('수정 권한이 없고 분류가 없으면 왼쪽 한 줄만, 오른쪽 �
     await expect(user.locator('.classification__empty')).toHaveText('등록된 분류가 없습니다.')
     await expect(user.locator('.split-pane__side .split-pane__empty')).toHaveCount(0)
     await expect(user.locator('main')).not.toContainText('분류 추가')
-    await expect(user.locator('main')).not.toContainText('고치고 옮깁니다')
+    await expect(user.locator('main')).not.toContainText('수정하고 옮깁니다')
     await shot(user, 'r133-class-view-empty-light-1280')
   } finally {
     await ctx.close()

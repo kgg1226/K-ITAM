@@ -51,7 +51,7 @@ test('첨부 — 자산에 올리고, 늘 파일로 받고, 지운다', async ({
   await panel.locator('input[type=file]').setInputFiles({
     name: `구매 영수증 ${t}.html`, mimeType: 'text/html', buffer: Buffer.from('<script>alert(1)</script>', 'utf8'),
   })
-  await panel.locator('button:has-text("올리기")').click()
+  await panel.locator('button:has-text("업로드")').click()
   const link = panel.locator('.attachments__list a').filter({ hasText: `구매 영수증 ${t}.html` })
   await expect(link).toHaveCount(1, { timeout: 15_000 })
 
@@ -129,7 +129,7 @@ test('계약서 첨부 — 계약 상세에 붙는다', async ({ page }) => {
   const panel = page.locator('.attachments')
   await expect(panel.locator('h2')).toContainText('계약서 첨부')
   await panel.locator('input[type=file]').setInputFiles({ name: `계약서 ${t}.pdf`, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })
-  await panel.locator('button:has-text("올리기")').click()
+  await panel.locator('button:has-text("업로드")').click()
   await expect(panel.locator('.attachments__list a').filter({ hasText: `계약서 ${t}.pdf` })).toHaveCount(1, { timeout: 15_000 })
 })
 
@@ -149,7 +149,7 @@ test('내보내기 — 한 번 받으면 증적 세 건과 계약·비용, 목�
   if (await select.count()) {
     const period = await select.inputValue()
     // 단추는 고른 달을 만든다는 말(리뷰 62) — 기본값은 묶음이 없는 가장 최근 달
-    await expect(page.locator('.exports__form button[type=submit]')).toHaveText('고른 달 묶음 생성')
+    await expect(page.locator('.exports__form button[type=submit]')).toHaveText('선택한 달 묶음 생성')
     await page.click('.exports__form button[type=submit]')
     // 고르는 값은 ISO(`2026-10`), 표는 화면 표기(`2026/10`)다(03-decisions 9-5)
     const row = page.locator('.exports__monthly .exports__table tbody tr').filter({ hasText: period.replace('-', '/') })
@@ -206,12 +206,12 @@ test('즉시 내보내기 — 자산 목록에서 고른 자산을 들고 와 �
   // ── 자산 목록에서 둘을 고르고 "선택 항목 내보내기 →"(13-12) ──
   await page.goto(`/ko/assets?q=${encodeURIComponent(`E2E 즉시 ${t}`)}`)
   await expect(page.locator('.assets__table tbody tr')).toHaveCount(2)
-  await page.getByRole('checkbox', { name: '이 쪽의 자산 모두 고르기' }).check()
-  await page.getByRole('region', { name: '고른 항목 일괄 처리' }).getByRole('button', { name: '선택 항목 내보내기 →' }).click()
+  await page.getByRole('checkbox', { name: '이 쪽의 자산 모두 선택' }).check()
+  await page.getByRole('region', { name: '선택한 항목 일괄 처리' }).getByRole('button', { name: '선택 항목 내보내기 →' }).click()
   await expect(page).toHaveURL(/\/ko\/exports\?from=assets$/)
 
   const form = page.locator('.exports__new')
-  await expect(form.getByRole('checkbox', { name: '자산 목록 — 고른 2대' })).toBeChecked()
+  await expect(form.getByRole('checkbox', { name: '자산 목록 — 선택한 2대' })).toBeChecked()
   // 계정 목록은 기본으로 골라져 있다 — 이번에는 자산만
   await form.getByRole('checkbox', { name: '계정 목록' }).uncheck()
   await expect(form.getByRole('switch', { name: '개인정보 가리기' })).toHaveAttribute('aria-checked', 'true')
@@ -226,19 +226,19 @@ test('즉시 내보내기 — 자산 목록에서 고른 자산을 들고 와 �
   await expect(page.locator('.exports__steps [aria-current="step"]')).toContainText('파일 생성')
 
   // ── 내려받기는 이 창의 메모리에서 — 서버에 다시 묻지 않는다 ──
-  const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '내려받기' }).click()])
+  const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '다운로드' }).click()])
   expect(download.suggestedFilename()).toMatch(/^K-ITAM_내보내기_\d{8}\.zip$/)
   const zip = await readFile((await download.path())!)
   expect(zipNames(zip)).toEqual(['자산 목록.csv', '목록.txt'])
   const csv = zipText(zip, '자산 목록.csv')
   expect(csv).toContain(`E2E 즉시 ${t} 가`)
   expect(csv).toContain('취득일')
-  expect(zipText(zip, '목록.txt')).toContain('자산 목록 — 고른 2대')
+  expect(zipText(zip, '목록.txt')).toContain('자산 목록 — 선택한 2대')
   await expect(page.locator('.exports__steps [aria-current="step"]')).toContainText('생성 기록 보존')
 
   // ── 생성 기록 — 최근 내보낸 기록에 올라오고 받기 단추는 없다 ──
   const record = page.locator('.exports__recent tbody tr').first()
-  await expect(record).toContainText('자산(고른 2대) · 가림')
+  await expect(record).toContainText('자산(선택한 2대) · 마스킹')
   await expect(record.getByRole('link')).toHaveCount(0)
 
   // 대상 없이 부르면 400 — 파일도 기록도 없다
@@ -286,7 +286,7 @@ test('변경 이력의 "이 조건으로 내보내기" — 거른 조건을 들�
   const result = page.locator('.exports__result')
   await expect(result).toContainText('생성 완료', { timeout: 30_000 })
   await expect(result).toContainText(`${today.slice(0, 8)}01 ~ ${today}`)
-  const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '내려받기' }).click()])
+  const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '다운로드' }).click()])
   const zip = await readFile((await download.path())!)
   expect(zipNames(zip)).toEqual(['변경 이력.csv', '목록.txt'])
   // 가림이 켜져 있다 — 대상 · 변경 전 · 변경 후 칸이 없다(13-31)
@@ -300,7 +300,7 @@ test('변경 이력의 "이 조건으로 내보내기" — 거른 조건을 들�
   expect(zipText(zip, '목록.txt')).toContain('변경 이력 필터: 대상 종류 분류')
 
   // "조건 풀기" — 변경 이력 전부로, 주소의 조건도 지운다
-  await form.getByRole('button', { name: '조건 풀기' }).click()
+  await form.getByRole('button', { name: '조건 해제' }).click()
   await expect(page).toHaveURL(/\/ko\/exports$/)
   await expect(form.getByRole('checkbox', { name: '변경 이력', exact: true })).toBeChecked()
 

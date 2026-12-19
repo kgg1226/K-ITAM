@@ -5,7 +5,7 @@ import { uniqueTag, watchErrors } from './helpers'
 /**
  * 리뷰 R-137 · R-138(03-decisions 13-230 과 같은 원칙 · rulebook 04-ui "적게 적는다") — 속성 정의.
  * R-137: "속성 정의 사용 안내"(속성 추가 순서)는 `classification` 수정 권한이 있을 때만 그린다. 머리의 "사용 안내" 버튼도 같다.
- * R-138: 분류를 고르기 전에는 "분류를 먼저 고르십시오." 를 고르기 칸의 빈 선택지 한 곳에만 둔다.
+ * R-138: 분류를 선택하기 전에는 "분류를 먼저 선택하십시오." 를 선택 칸의 빈 선택지 한 곳에만 둔다.
  * 일반 사용자 로그인 출처 주소는 192.0.2.71 ~ 99(다른 시험과 겹치지 않음). 이름 · 주소는 지어낸 값이다.
  */
 const BASE = 'http://localhost:3000'
@@ -42,7 +42,7 @@ async function plainUser(browser: Browser, page: Page, tag: string) {
   return { ctx, user }
 }
 
-const PICK = '분류를 먼저 고르십시오.'
+const PICK = '분류를 먼저 선택하십시오.'
 
 test('수정 권한이 있으면 사용 안내 버튼이 있고, 분류 고르기 전 안내는 한 곳만(R-137 · R-138)', async ({ page }) => {
   const errors = watchErrors(page)

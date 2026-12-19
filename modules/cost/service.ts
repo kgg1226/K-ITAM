@@ -566,11 +566,11 @@ async function targetRows(
   const assets = [...new Set(input.assetIds ?? [])]
   const software = [...new Set(input.softwareIds ?? [])]
   if (assets.length + software.length === 0) {
-    throw new Invalid('계약 대상을 하나 이상 골라야 합니다.')
+    throw new Invalid('계약 대상을 하나 이상 선택해야 합니다.')
   }
   const planOf = input.planBySoftware ?? {}
   for (const sw of Object.keys(planOf)) {
-    if (!software.includes(sw)) throw new Invalid('플랜은 대상으로 고른 소프트웨어에만 적을 수 있습니다.')
+    if (!software.includes(sw)) throw new Invalid('플랜은 대상으로 선택한 소프트웨어에만 적을 수 있습니다.')
   }
   const plans = await listPlanBriefs(ctx, Object.values(planOf))
   for (const [sw, planId] of Object.entries(planOf)) {
@@ -660,7 +660,7 @@ export async function updateContract(
     // 이력에 넣는 before 에는 조인 결과를 섞지 않는다. 대상은 따로 읽는다.
     const before = await tx.contract.findUnique({ where: { id: input.id } })
     if (!before) throw new NotFound(input.id)
-    if (before.archivedAt) throw new Conflict('보관된 계약은 고칠 수 없습니다. 보관을 해제하십시오.')
+    if (before.archivedAt) throw new Conflict('보관된 계약은 수정할 수 없습니다. 보관을 해제하십시오.')
 
     /**
      * 원화 계약은 `fxAuto` 가 늘 꺼져 있다(DB CHECK). 그래서 원화에서 외화로 바꿀 때
@@ -1030,7 +1030,7 @@ export async function createPayment(ctx: Ctx, input: PaymentInput): Promise<{ id
       // 조사는 고정된 말 "묶을 달"(화면 칸 이름)에 붙인다 — 날짜 끝자리에 따라 은/는이 갈리지 않게(리뷰 R-82 나)
       if (!hit) throw new Invalid(`묶을 달(${showDate(input.period)})은 이 계약의 기간이 아닙니다.`)
       if (hit.paymentId !== null) {
-        throw new Conflict(`${showDate(input.period)} 에는 이미 결제가 매여 있습니다. 그 결제를 고치십시오.`)
+        throw new Conflict(`${showDate(input.period)} 에는 이미 결제가 매여 있습니다. 그 결제를 수정하십시오.`)
       }
       await tx.costAccrual.update({
         where: { id: hit.id },
@@ -2809,7 +2809,7 @@ export async function updateAssetPurchase(ctx: Ctx, input: PurchaseWrite): Promi
   const day = input.purchasedAt?.trim() || null
   if (day !== null && !isRealDay(day)) throw new Invalid('취득일은 YYYY-MM-DD 로 적으십시오.')
   if ((await oneTimeFor(a.id)).length > 0) {
-    throw new Conflict('구매 계약이 연동된 자산입니다. 구매가는 계약에서 고치십시오.')
+    throw new Conflict('구매 계약이 연동된 자산입니다. 구매가는 계약에서 수정하십시오.')
   }
   await changePurchase(unitOfWork, {
     assetId: a.id, version: input.version, actorId: ctx.userId,

@@ -199,12 +199,12 @@ describe('즉시 내보내기 — 로그인 이력 파일(03-decisions 13-30)', 
   it('칸은 시각 · 결과 · 실패 까닭 · 계정 · IP · 기기 · 새 기기 — 등록되지 않은 아이디는 받은 가린 값 그대로, IP 는 가리지 않는다', () => {
     const f = instantLoginsFile([
       { at: '2026-11-29 09:00', result: '성공', failReason: null, userId: 'u1', maskedId: 'hon***@example.com', ip: '10.0.0.5', device: 'Chrome · macOS', newDevice: true },
-      { at: '2026-11-29 08:59', result: '실패', failReason: '이메일 또는 비밀번호 틀림', userId: null, maskedId: 'adm***', ip: '203.0.113.9', device: null, newDevice: false },
+      { at: '2026-11-29 08:59', result: '실패', failReason: '이메일 또는 비밀번호 오류', userId: null, maskedId: 'adm***', ip: '203.0.113.9', device: null, newDevice: false },
     ], ilook)
     const rows = csv(f.text)
-    expect(rows[0]).toEqual(['시각', '결과', '실패 까닭', '계정', 'IP', '기기', '새 기기'])
+    expect(rows[0]).toEqual(['시각', '결과', '실패 사유', '계정', 'IP', '기기', '새 기기'])
     expect(rows[1]).toEqual(['2026-11-29 09:00', '성공', '', '홍*동 (hon***@example.com)', '10.0.0.5', 'Chrome · macOS', '예'])
-    expect(rows[2]).toEqual(['2026-11-29 08:59', '실패', '이메일 또는 비밀번호 틀림', 'adm***', '203.0.113.9', '', '아니오'])
+    expect(rows[2]).toEqual(['2026-11-29 08:59', '실패', '이메일 또는 비밀번호 오류', 'adm***', '203.0.113.9', '', '아니오'])
     expect(f.name).toBe('로그인 이력.csv')
   })
 })
@@ -215,11 +215,11 @@ describe('즉시 내보내기 — 목록.txt', () => {
     masked: true, dropped: ['대상', '변경 전', '변경 후'], hasLogins: true, withEmail: true,
     files: [{ name: '변경 이력.csv', rows: 2, sha256: 'cd'.repeat(32) }],
   }
-  it('기간 · 뺀 칸 · 로그인 이력의 가림 · 이메일이 드는 파일을 적는다', () => {
+  it('기간 · 뺀 칸 · 로그인 이력의 마스킹 · 이메일이 드는 파일을 적는다', () => {
     const t = instantManifestText({ ...base, period: { from: '2026-11-01', to: '2026-11-29' } })
     expect(t).toContain('기간: 2026/11/01 ~ 2026/11/29 (한국 날짜, 변경 이력 · 로그인 이력 · 비용에 적용)')
-    expect(t).toContain('가림으로 대상 · 변경 전 · 변경 후 칸을 뺐다')
-    expect(t).toContain('등록되지 않은 아이디는 가림과 상관없이 늘 가렸다')
+    expect(t).toContain('마스킹으로 대상 · 변경 전 · 변경 후 칸을 뺐다')
+    expect(t).toContain('등록되지 않은 아이디는 마스킹 설정과 상관없이 항상 마스킹했다')
     expect(t).toContain('"이름 (이메일)"')
     expect(t).toContain('사용자는 이름 · 조직 · 직책만 적는다. 변경 이력의 수행자와 로그인 이력의 계정은 "이름 (이메일)" 로 적는다.')
   })
@@ -314,11 +314,11 @@ describe('즉시 내보내기 — 소프트웨어 · 원장 사용자 · 비용(
   it('비용 — 플랜 단가 줄은 계약 "단가 기준" · 계약 기간 · 금액 · 개월 수가 빈 칸, 덮인 계약은 월 환산 · 기간 합계 · 달 칸이 빈 칸과 "단가로 셈"(13-124)', () => {
     const f = instantCostsFile({ months: ['2026-12'], rows: [
       { kind: 'PLAN', contractId: null, name: '단가 기준', targets: 'Sketchline · Professional', startDay: null, endDay: null, amountKrw: null, months: null, monthlyKrw: '300000', periodKrw: '300000', oneTime: false, note: '시트 10시트 × ₩30,000', currency: 'KRW', amountOriginal: null, byMonth: ['300000'] },
-      { kind: 'CONTRACT', contractId: 'c3', name: 'Sketchline 연간', targets: 'Sketchline', startDay: '2026-12-01', endDay: '2027-11-30', amountKrw: '3000000', months: 12, monthlyKrw: null, periodKrw: null, oneTime: false, note: '단가로 셈', currency: 'KRW', amountOriginal: '3000000.00', byMonth: [null] },
+      { kind: 'CONTRACT', contractId: 'c3', name: 'Sketchline 연간', targets: 'Sketchline', startDay: '2026-12-01', endDay: '2027-11-30', amountKrw: '3000000', months: 12, monthlyKrw: null, periodKrw: null, oneTime: false, note: '단가 기준', currency: 'KRW', amountOriginal: '3000000.00', byMonth: [null] },
     ] }, { yes: '예', no: '아니오' })
     expect(csv(f.text).slice(1)).toEqual([
       ['단가 기준', 'Sketchline · Professional', '', '', '', '300000', '300000', '아니오', '시트 10시트 × ₩30,000', 'KRW', '', '300000'],
-      ['Sketchline 연간', 'Sketchline', '2026-12-01 ~ 2027-11-30', '3000000', '12', '', '', '아니오', '단가로 셈', 'KRW', '3000000', ''],
+      ['Sketchline 연간', 'Sketchline', '2026-12-01 ~ 2027-11-30', '3000000', '12', '', '', '아니오', '단가 기준', 'KRW', '3000000', ''],
     ])
   })
 })

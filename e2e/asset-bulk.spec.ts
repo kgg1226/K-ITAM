@@ -47,13 +47,13 @@ test('자산 목록 — 행을 골라 사용자를 한꺼번에 지정하면 건
   const table = page.locator('.assets__table')
   await expect(table.locator('tbody tr')).toHaveCount(4)
   // 고르기 전에는 막대가 없다. 쪽이 하나뿐이라 번호 줄 없이 건수만
-  await expect(page.getByRole('region', { name: '고른 항목 일괄 처리' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: '선택한 항목 일괄 처리' })).toHaveCount(0)
   await expect(page.locator('.pager__sum')).toHaveText('4건 중 1–4')
   await expect(page.locator('.pager__nav')).toHaveCount(0)
 
   // ── 머리 체크칸으로 이 쪽 모두 → 막대 "4개 선택" ──
-  await page.getByRole('checkbox', { name: '이 쪽의 자산 모두 고르기' }).check()
-  const bar = page.getByRole('region', { name: '고른 항목 일괄 처리' })
+  await page.getByRole('checkbox', { name: '이 쪽의 자산 모두 선택' }).check()
+  const bar = page.getByRole('region', { name: '선택한 항목 일괄 처리' })
   await expect(bar).toContainText('4개 선택')
 
   // ── 사용자 지정 — 사람을 고르기 전에는 "지정" 이 막혀 있다 ──
@@ -76,8 +76,8 @@ test('자산 목록 — 행을 골라 사용자를 한꺼번에 지정하면 건
   await expect(whyD).toContainText('재고인 자산만 할당할 수 있습니다. 지금 상태는 수리 중입니다.')
   for (const li of [whyC, whyD]) expect(await reasonOf(li)).not.toMatch(/[A-Z_]{3,}/)
   await expect(bar).toContainText('2개 선택')
-  await expect(page.getByRole('checkbox', { name: `${c.assetNo} 고르기` })).toBeChecked()
-  await expect(page.getByRole('checkbox', { name: `${d.assetNo} 고르기` })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: `${c.assetNo} 선택` })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: `${d.assetNo} 선택` })).toBeChecked()
 
   // 목록이 새로 그려져 둘은 그 사람 · 사용 중, 하나는 원래 사람 그대로
   const row = (no: string) => table.locator('tbody tr').filter({ hasText: no })
@@ -90,7 +90,7 @@ test('자산 목록 — 행을 골라 사용자를 한꺼번에 지정하면 건
 
   // ── 선택 해제 → 막대가 사라진다 ──
   await bar.getByRole('button', { name: '선택 해제' }).click()
-  await expect(page.getByRole('region', { name: '고른 항목 일괄 처리' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: '선택한 항목 일괄 처리' })).toHaveCount(0)
 
   // ── 넘친 쪽 번호는 마지막 쪽으로 — 빈 쪽을 보이지 않는다 ──
   await page.goto(listOf(tag, '&page=9'))
@@ -110,28 +110,28 @@ test('상태 변경 — 섞인 상태에서 그 처리를 할 수 있는 자산�
   for (const x of [used1, used2]) expect((await act(page, x.id, { action: 'ASSIGN', holderId: holder.id })).status()).toBe(204)
 
   await page.goto(listOf(tag))
-  await page.getByRole('checkbox', { name: '이 쪽의 자산 모두 고르기' }).check()
-  const bar = page.getByRole('region', { name: '고른 항목 일괄 처리' })
+  await page.getByRole('checkbox', { name: '이 쪽의 자산 모두 선택' }).check()
+  const bar = page.getByRole('region', { name: '선택한 항목 일괄 처리' })
   await bar.getByRole('button', { name: '상태 변경' }).click()
 
   // ── 메뉴: 회수 접수 · 초기화 완료 · 수리 입고 · 수리 완료 — 폐기 없음(13-10) ──
   const menu = bar.getByLabel('할 처리')
-  await expect(menu.locator('option')).toHaveText(['처리를 고르십시오', '회수 접수', '초기화 완료', '수리 입고', '수리 완료'])
+  await expect(menu.locator('option')).toHaveText(['처리를 선택하십시오', '회수 접수', '초기화 완료', '수리 입고', '수리 완료'])
   await expect(menu.locator('option', { hasText: '폐기' })).toHaveCount(0)
-  await expect(bar.getByRole('button', { name: '바꾸기' })).toBeDisabled()
+  await expect(bar.getByRole('button', { name: '변경' })).toBeDisabled()
   // 수리 완료를 고르면 어디로 돌려보낼지를 더 고른다
   await menu.selectOption({ label: '수리 완료' })
   await expect(bar.getByLabel('어디로 돌려보낼지')).toBeVisible()
   await menu.selectOption({ label: '회수 접수' })
   await expect(bar.getByLabel('어디로 돌려보낼지')).toHaveCount(0)
-  await bar.getByRole('button', { name: '바꾸기' }).click()
+  await bar.getByRole('button', { name: '변경' }).click()
 
   // ── 사용 중 둘만 초기화 필요로, 재고 하나는 까닭과 함께 남는다 ──
   const doneBox = page.locator('.bulk-result .field-done')
   await expect(doneBox.locator('p')).toHaveText('회수 접수 — 2대를 처리했습니다.')
   await expect(doneBox.locator('li')).toHaveText([used1.assetNo, used2.assetNo])
   const failed = page.locator('.bulk-result .field-error')
-  await expect(failed.locator('p')).toHaveText('1대는 처리하지 못했습니다 — 고른 채로 남겨 두었습니다.')
+  await expect(failed.locator('p')).toHaveText('1대는 처리하지 못했습니다 — 선택한 채로 남겨 두었습니다.')
   const why = failed.locator('li')
   await expect(why).toHaveCount(1)
   await expect(why).toContainText(stock.assetNo)
@@ -167,35 +167,35 @@ test('쪽 크기 · 쪽을 넘긴 선택 — 여섯 값, 없는 값은 50, 고�
   await expect(page.locator('.pager__sum')).toHaveText('12건 중 1–10')
 
   // ── 1쪽에서 둘을 고르고 2쪽으로 — 고른 행이 남는다 ──
-  const pick = (no: string) => page.getByRole('checkbox', { name: `${no} 고르기` })
+  const pick = (no: string) => page.getByRole('checkbox', { name: `${no} 선택` })
   await pick(made[0]!.assetNo).check()
   await pick(made[1]!.assetNo).check()
-  const bar = page.getByRole('region', { name: '고른 항목 일괄 처리' })
+  const bar = page.getByRole('region', { name: '선택한 항목 일괄 처리' })
   await expect(bar).toContainText('2개 선택')
   await expect(bar).not.toContainText('다른 쪽')
   await page.getByRole('navigation', { name: '쪽 이동' }).getByRole('link', { name: '2쪽' }).click()
   await expect(page).toHaveURL(/page=2/)
   await expect(table).toHaveCount(2)
-  await expect(bar).toContainText('2개 선택 · 다른 쪽에서 고른 2대 포함')
+  await expect(bar).toContainText('2개 선택 · 다른 쪽에서 선택한 2대 포함')
   await pick(made[11]!.assetNo).check()
-  await expect(bar).toContainText('3개 선택 · 다른 쪽에서 고른 2대 포함')
+  await expect(bar).toContainText('3개 선택 · 다른 쪽에서 선택한 2대 포함')
   // 머리 체크칸은 지금 쪽만 — 2쪽의 둘을 모두 골라도 1쪽의 둘은 그대로
-  await page.getByRole('checkbox', { name: '이 쪽의 자산 모두 고르기' }).check()
-  await expect(bar).toContainText('4개 선택 · 다른 쪽에서 고른 2대 포함')
-  await page.getByRole('checkbox', { name: '이 쪽의 자산 모두 고르기' }).uncheck()
-  await expect(bar).toContainText('2개 선택 · 다른 쪽에서 고른 2대 포함')
+  await page.getByRole('checkbox', { name: '이 쪽의 자산 모두 선택' }).check()
+  await expect(bar).toContainText('4개 선택 · 다른 쪽에서 선택한 2대 포함')
+  await page.getByRole('checkbox', { name: '이 쪽의 자산 모두 선택' }).uncheck()
+  await expect(bar).toContainText('2개 선택 · 다른 쪽에서 선택한 2대 포함')
   await pick(made[11]!.assetNo).check()
 
   // ── 1쪽으로 돌아가면 둘이 여전히 골라져 있다 ──
   await page.getByRole('navigation', { name: '쪽 이동' }).getByRole('link', { name: '1쪽' }).click()
   await expect(pick(made[0]!.assetNo)).toBeChecked()
   await expect(pick(made[1]!.assetNo)).toBeChecked()
-  await expect(bar).toContainText('3개 선택 · 다른 쪽에서 고른 1대 포함')
+  await expect(bar).toContainText('3개 선택 · 다른 쪽에서 선택한 1대 포함')
 
   // ── 상태 변경(수리 입고) — 다른 쪽 자산도 결과에 자산번호로 보인다 ──
   await bar.getByRole('button', { name: '상태 변경' }).click()
   await bar.getByLabel('할 처리').selectOption({ label: '수리 입고' })
-  await bar.getByRole('button', { name: '바꾸기' }).click()
+  await bar.getByRole('button', { name: '변경' }).click()
   const doneBox = page.locator('.bulk-result .field-done')
   await expect(doneBox.locator('p')).toHaveText('수리 입고 — 3대를 처리했습니다.')
   await expect(doneBox.locator('li')).toHaveText([made[0]!.assetNo, made[1]!.assetNo, `${made[11]!.assetNo} · 다른 쪽`])
@@ -208,6 +208,6 @@ test('쪽 크기 · 쪽을 넘긴 선택 — 여섯 값, 없는 값은 50, 고�
   await expect(page).toHaveURL(/status=IN_STOCK/)
   await expect(page).toHaveURL(/size=10/)
   await expect(table).toHaveCount(9)
-  await expect(page.getByRole('region', { name: '고른 항목 일괄 처리' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: '선택한 항목 일괄 처리' })).toHaveCount(0)
   await expect(pick(made[2]!.assetNo)).not.toBeChecked()
 })

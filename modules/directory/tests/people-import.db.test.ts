@@ -65,7 +65,7 @@ describe('임직원 가져오기', () => {
     expect(p.counts).toEqual({ created: 1, updated: 1, unchanged: 1, error: 2 })
     expect(p.errors).toEqual([
       { rowNo: 5, reasons: ['조직을 찾을 수 없습니다: "영업3팀"'] },
-      { rowNo: 6, reasons: ['퇴사한 임직원입니다. 퇴사 되돌리기는 임직원 상세에서 합니다.'] },
+      { rowNo: 6, reasons: ['퇴사한 임직원입니다. 퇴사 취소는 임직원 상세에서 합니다.'] },
     ])
     expect(await prisma.person.count()).toBe(3)
     expect(await prisma.changeLog.count()).toBe(before)

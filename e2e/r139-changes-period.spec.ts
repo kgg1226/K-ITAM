@@ -23,7 +23,7 @@ function expected(now = new Date()) {
 }
 
 const slash = (d: string) => d.replaceAll('-', '/')
-const group = (page: Page) => page.getByRole('group', { name: '기간 빠르게 고르기' })
+const group = (page: Page) => page.getByRole('group', { name: '기간 빠르게 선택' })
 const btn = (page: Page, name: string) => group(page).getByRole('button', { name, exact: true })
 
 async function pressedNames(page: Page): Promise<string[]> {

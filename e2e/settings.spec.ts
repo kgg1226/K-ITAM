@@ -146,7 +146,7 @@ test('알림 · Slack — Slack 주소 칸: 넣으면 끝 네 자리만 보이�
   // 비밀 칸 — 가린 입력 · 자동완성 끔, 칸 아래 만드는 법 한 줄과 Slack 안내 문서(새 창)
   await expect(field).toHaveAttribute('type', 'password')
   await expect(field).toHaveAttribute('autocomplete', 'off')
-  await expect(field).toHaveAccessibleDescription(/Slack 에서 앱 만들기 → Incoming Webhooks 켜기 → 채널을 골라 주소 복사/)
+  await expect(field).toHaveAccessibleDescription(/Slack 에서 앱 만들기 → Incoming Webhooks 켜기 → 채널을 선택해 주소 복사/)
   const doc = box.getByRole('link', { name: /Slack 안내 문서/ })
   await expect(doc).toHaveAttribute('href', /^https:\/\/docs\.slack\.dev\//)
   await expect(doc).toHaveAttribute('target', '_blank')

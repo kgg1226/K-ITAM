@@ -55,11 +55,11 @@ test('더 보기 — 휴직 처리 · 재직 복귀, 퇴사 처리(파기 예정
 
   await more(page).click()
   await page.getByRole('link', { name: '휴직 처리' }).click()
-  await page.getByRole('region', { name: '휴직 처리' }).getByRole('button', { name: '바꾸기' }).click()
+  await page.getByRole('region', { name: '휴직 처리' }).getByRole('button', { name: '변경' }).click()
   await expect(h1).toContainText('휴직')
   await more(page).click()
   await page.getByRole('link', { name: '재직 복귀' }).click()
-  await page.getByRole('region', { name: '재직 복귀' }).getByRole('button', { name: '바꾸기' }).click()
+  await page.getByRole('region', { name: '재직 복귀' }).getByRole('button', { name: '변경' }).click()
   await expect(h1).toContainText('재직')
 
   // 퇴사 처리 — 칸 위에 퇴사 정리 상자(13-161, 리뷰 R-68). 정리할 것이 없는 사람이면 한 줄. 위험 색 줄. 파기 예정일은 12개월 뒤로
@@ -78,11 +78,11 @@ test('더 보기 — 휴직 처리 · 재직 복귀, 퇴사 처리(파기 예정
   // 퇴사하면 "정보 수정" 은 없고, ⋯ 에 되돌리기
   await expect(page.getByRole('link', { name: '정보 수정' })).toHaveCount(0)
   await more(page).click()
-  await page.getByRole('link', { name: '퇴사 되돌리기' }).click()
-  const revert = page.getByRole('region', { name: '퇴사 되돌리기' })
-  await expect(revert.getByRole('button', { name: '되돌리기 확정' })).toBeDisabled()
-  await revert.getByLabel('되돌리는 사유').fill('e2e 되돌리기')
-  await revert.getByRole('button', { name: '되돌리기 확정' }).click()
+  await page.getByRole('link', { name: '퇴사 취소' }).click()
+  const revert = page.getByRole('region', { name: '퇴사 취소' })
+  await expect(revert.getByRole('button', { name: '취소 확정' })).toBeDisabled()
+  await revert.getByLabel('취소 사유').fill('e2e 취소')
+  await revert.getByRole('button', { name: '취소 확정' }).click()
   await expect(h1).toContainText('재직')
 })
 

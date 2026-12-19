@@ -15,7 +15,7 @@ export const ko = {
   expiryTodayLabel: '30일 안에 만료',
   soonTitle: '곧 만료',
   /** 곧 만료 칸 넷(13-193 ③) — 종류 꼬리표 · 대상 · 날짜 · 남은 날("n일 남음 / n일 지남") */
-  soonCols: { kind: '종류', target: '대상', on: '날짜', days: '남은 날' },
+  soonCols: { kind: '종류', target: '대상', on: '날짜', days: '잔여일' },
   soonKind: { WARRANTY: '무상 수리', CONTRACT: '계약 갱신', LOAN: '반납', CARRY: '반입' },
   soonEmpty: '30일 안에 끝나는 무상 수리 · 계약이 없습니다.',
   expiryTodayParts: (contracts: number, warranty: number) => `계약 ${contracts} · 무상 수리 ${warranty}`,

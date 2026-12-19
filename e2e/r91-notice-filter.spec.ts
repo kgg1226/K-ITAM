@@ -21,7 +21,7 @@ async function post<T = { id: string }>(page: Page, url: string, data: unknown):
 const ORG = 'E2E R-91 조직'
 const SHORT = { name: 'E2E R-91 한결', email: 'e2e-r91-short@example.com', title: '선임' }
 // 고르기 칸 하나를 혼자 넓히던 긴 이름(QA 순회 2026-12-04(둘째) #12) — 끊을 곳이 있어도 고르기 칸은 줄을 바꾸지 않는다
-const LONG = { name: 'E2E R-91 이름이 아주 아주 길어서 고르기 칸을 혼자 넓히던 점검 대상', email: 'e2e-r91-long@example.com', title: '수석 연구원' }
+const LONG = { name: 'E2E R-91 이름이 아주 아주 길어서 선택 칸을 혼자 넓히던 점검 대상', email: 'e2e-r91-long@example.com', title: '수석 연구원' }
 
 type Org = { id: string; name: string; children: Org[] }
 const flat = (nodes: Org[]): Org[] => nodes.flatMap((n) => [n, ...flat(n.children ?? [])])

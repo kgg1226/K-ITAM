@@ -192,10 +192,10 @@ describe('제보 저장소 · 묶음(03-decisions 13-129 ~ 13-131 · 리뷰 R-55
     expect(compareVersions('v1.4.0', '1.4.0')).toBeNull()
   })
 
-  it('묶음 현황 글 — 고쳐졌으면 "판 vX.Y.Z 에서 고쳐짐", 이 설치본이 낮으면 "— 업데이트하십시오"', () => {
+  it('묶음 현황 글 — 고쳐졌으면 "판 vX.Y.Z 에서 수정됨", 이 설치본이 낮으면 "— 업데이트하십시오"', () => {
     const base = { number: 12, closed: true }
-    expect(ko.bundleStatus({ ...base, stage: '고침 v1.4.0', fixedIn: '1.4.0', updateNeeded: true })).toBe('묶음 #12 · 판 v1.4.0 에서 고쳐짐 — 업데이트하십시오')
-    expect(ko.bundleStatus({ ...base, stage: '고침 v1.4.0', fixedIn: '1.4.0', updateNeeded: false })).toBe('묶음 #12 · 판 v1.4.0 에서 고쳐짐')
+    expect(ko.bundleStatus({ ...base, stage: '고침 v1.4.0', fixedIn: '1.4.0', updateNeeded: true })).toBe('묶음 #12 · 판 v1.4.0 에서 수정됨 — 업데이트하십시오')
+    expect(ko.bundleStatus({ ...base, stage: '고침 v1.4.0', fixedIn: '1.4.0', updateNeeded: false })).toBe('묶음 #12 · 판 v1.4.0 에서 수정됨')
     expect(ko.bundleStatus({ number: 12, closed: false, stage: '개발 중', fixedIn: null, updateNeeded: false })).toBe('묶음 #12 · 지금 단계: 개발 중')
   })
 })

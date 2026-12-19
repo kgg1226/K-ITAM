@@ -143,7 +143,7 @@ test('Git 작업 — 서버가 거른 미리보기("n곳을 가렸습니다"), �
   await detail.getByRole('button', { name: 'Git 작업으로 등록' }).click()
 
   const preview = page.locator('.fb-preview')
-  await expect(preview.getByRole('heading')).toHaveText('공개 저장소에 그대로 올라갑니다 — 올리기 전에 여기서 고치십시오')
+  await expect(preview.getByRole('heading')).toHaveText('공개 저장소에 그대로 등록됩니다 — 등록 전에 여기서 수정하십시오')
   // 갈 곳 · 로그인 안내 한 줄 — 노란 상자 머리 바로 아래, 확인 단추가 그 줄을 설명으로 가리킨다(13-146, 리뷰 R-61)
   const guide = preview.locator('.fb-preview__guide')
   await expect(guide).toHaveText(GUIDE)
@@ -159,7 +159,7 @@ test('Git 작업 — 서버가 거른 미리보기("n곳을 가렸습니다"), �
   await expect(body).toHaveValue(/^## 구분\n버그\n\n## 발생 화면\n\/costs\n\n## 현상\n연락은 \[이메일\] 로 주십시오\.\n\n## 기대 결과\n월 환산이 나와야 합니다\.\n\n— K-ITAM 판 /)
   await expect(body).toHaveValue(/\n\n— K-ITAM 판 v\d+\.\d+\.\d+$/)
   await expect(body).not.toHaveValue(/직무|의견 #/)
-  await expect(preview).toContainText('2곳을 가렸습니다.')
+  await expect(preview).toContainText('2곳을 마스킹했습니다.')
   await expect(preview.locator('.tag')).toHaveText(['의견함', 'bug'])
 
   // 미리보기에서 이메일을 되살려도 확인 때 서버가 다시 가린다

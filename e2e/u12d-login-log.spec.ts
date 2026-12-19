@@ -42,14 +42,14 @@ test('로그인 이력 — 카드 넷 · 버튼 다섯, 없는 아이디는 가�
   // 요약 띠 — 최근 7일(13-41). 예전 요약 카드 넷이 표 위 한 줄로(13-117, 리뷰 R-47) — 이름 넷은 그대로
   const cards = page.getByRole('region', { name: '최근 7일 로그인 시도' })
   await expect(cards.locator('.summary-band__label')).toHaveText([
-    '성공 · 최근 7일', '비밀번호 틀림 · 최근 7일', '허용되지 않은 IP · 최근 7일', '잠긴 계정 · 최근 7일',
+    '성공 · 최근 7일', '비밀번호 오류 · 최근 7일', '허용되지 않은 IP · 최근 7일', '잠긴 계정 · 최근 7일',
   ])
 
   // 결과 버튼 다섯(13-42) — "없는 아이디" 는 버튼이 없다
   const filter = page.getByRole('navigation', { name: '결과 필터' })
   // 버튼 글자는 건수 앞의 글 마디다
   const names = await filter.locator('.status-btn').evaluateAll((els) => els.map((e) => e.firstChild?.textContent ?? ''))
-  expect(names).toEqual(['전체', '성공', '비밀번호 틀림', '허용되지 않은 IP', '잠김'])
+  expect(names).toEqual(['전체', '성공', '비밀번호 오류', '허용되지 않은 IP', '잠김'])
 
   // 등록되지 않은 아이디 — 가린 값과 "없는 아이디" 꼬리표. 원문은 쪽 어디에도 없다
   const masked = `${local.slice(0, 3)}***@${domain}`
@@ -65,9 +65,9 @@ test('로그인 이력 — 카드 넷 · 버튼 다섯, 없는 아이디는 가�
   await expect(ok.locator('.login-log__name')).not.toBeEmpty()
 
   // "비밀번호 틀림" 버튼 — 없는 아이디도 든다
-  await filter.getByRole('link', { name: /^비밀번호 틀림/ }).click()
+  await filter.getByRole('link', { name: /^비밀번호 오류/ }).click()
   await expect(page).toHaveURL(/\/ko\/settings\/login-log\?result=FAIL$/)
-  await expect(filter.getByRole('link', { name: /^비밀번호 틀림/ })).toHaveAttribute('aria-current', 'true')
+  await expect(filter.getByRole('link', { name: /^비밀번호 오류/ })).toHaveAttribute('aria-current', 'true')
   await expect(row).toHaveCount(1)
 
   // 카드 "성공" — 그 버튼 하나만 고른 목록. 없는 아이디 줄은 빠진다

@@ -29,7 +29,7 @@ test('폐기 확인 — 자산번호 · 시리얼을 다시 적고 사유를 적
   await page.locator('.actions__row').getByRole('button', { name: '폐기' }).click()
   const box = page.getByRole('group', { name: '폐기' })
   const go = box.getByRole('button', { name: '폐기' })
-  await expect(box).toContainText('되돌릴 수 없습니다')
+  await expect(box).toContainText('복원할 수 없습니다')
   await expect(go).toBeDisabled()
   await box.getByLabel('자산번호 다시 적기').fill('NB-0000-0000')
   await expect(box).toContainText('자산번호가 맞지 않습니다.')

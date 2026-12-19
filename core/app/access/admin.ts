@@ -353,7 +353,7 @@ async function saveGrantsTx(
 ): Promise<boolean> {
   const fromGroups = (await groupLevelsOf(tx, groupIds)).perms
   const { grants, lowered, overMax } = grantsFor(levels, fromGroups)
-  if (overMax.length) throw new Invalid(`고를 수 없는 단계입니다 — ${overMax.map((a) => AREA_LABEL[a]).join(', ')}.`)
+  if (overMax.length) throw new Invalid(`선택할 수 없는 단계입니다 — ${overMax.map((a) => AREA_LABEL[a]).join(', ')}.`)
   if (lowered.length) {
     throw new Invalid(
       `그룹에서 받은 권한은 개인별로 낮출 수 없습니다 — ${lowered.map((a) => AREA_LABEL[a]).join(', ')}. 낮추려면 그룹을 바꾸십시오.`,
@@ -411,7 +411,7 @@ async function setSuperadminTx(
           where: { email: { equals: u.email.trim(), mode: 'insensitive' }, status: { in: [...LINKABLE_STATUS] } },
           select: { id: true },
         })
-    if (!person) throw new Conflict('임직원과 이어진 계정만 최고 관리자로 지정할 수 있습니다. 먼저 "권한 부여" 로 임직원의 계정을 만드십시오.')
+    if (!person) throw new Conflict('임직원과 연결된 계정만 최고 관리자로 지정할 수 있습니다. 먼저 "권한 부여" 로 임직원의 계정을 만드십시오.')
     await tx.user.update({ where: { id: u.id }, data: { role: 'SUPERADMIN', personId: person.id } })
   } else {
     const humans = await tx.user.count({
@@ -595,7 +595,7 @@ async function impactOf(
   db: Tx | typeof prisma, groupId: string | null, levels: Partial<Record<Area, number>>, memberIds: string[],
 ): Promise<GroupImpactDto[]> {
   const { rows, overMax } = groupRows(levels)
-  if (overMax.length) throw new Invalid(`고를 수 없는 단계입니다 — ${overMax.map((a) => AREA_LABEL[a]).join(', ')}.`)
+  if (overMax.length) throw new Invalid(`선택할 수 없는 단계입니다 — ${overMax.map((a) => AREA_LABEL[a]).join(', ')}.`)
   const current = groupId ? await db.permGroup.findUnique({ where: { id: groupId }, select: { members: { select: { userId: true } } } }) : null
   const ids = [...new Set([...(current?.members.map((m) => m.userId) ?? []), ...memberIds])]
   if (ids.length === 0) return []
@@ -647,7 +647,7 @@ export async function saveGroup(ctx: Ctx, input: SaveGroupInput): Promise<{ id: 
   const description = input.description?.trim() || null
   const memberIds = [...new Set(input.memberIds)]
   const { rows, overMax } = groupRows(input.levels)
-  if (overMax.length) throw new Invalid(`고를 수 없는 단계입니다 — ${overMax.map((a) => AREA_LABEL[a]).join(', ')}.`)
+  if (overMax.length) throw new Invalid(`선택할 수 없는 단계입니다 — ${overMax.map((a) => AREA_LABEL[a]).join(', ')}.`)
 
   return prisma.$transaction(async (tx) => {
     const dup = await tx.permGroup.findFirst({ where: { name, ...(input.id ? { id: { not: input.id } } : {}) }, select: { id: true } })
@@ -666,7 +666,7 @@ export async function saveGroup(ctx: Ctx, input: SaveGroupInput): Promise<{ id: 
         where: { id }, select: { name: true, description: true, version: true, grants: true, members: { select: { userId: true } } },
       })
       if (!g) throw new NotFound()
-      if (input.version !== undefined && input.version !== g.version) throw new Conflict('다른 사람이 먼저 고쳤습니다. 화면을 새로 고치십시오.')
+      if (input.version !== undefined && input.version !== g.version) throw new Conflict('다른 사람이 먼저 수정했습니다. 화면을 새로고침하십시오.')
       before = { name: g.name, description: g.description, levels: levelsOf(g.grants), members: g.members.map((m) => m.userId).sort() }
       await tx.permGroup.update({ where: { id }, data: { name, description, version: { increment: 1 } } })
       await tx.permGroupGrant.deleteMany({ where: { groupId: id } })

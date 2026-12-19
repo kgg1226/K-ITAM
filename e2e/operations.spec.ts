@@ -69,11 +69,11 @@ test('CSV — 신규는 등록하고, 한쪽만 맞는 행은 충돌로 잡아 �
   // ── 3. 되돌리기 — 확인 팝업이 되돌릴 자산을 보여 주고, 칸만 돌아온다 ──
   await page.goto('/ko/import')
   const row = page.locator('tr').filter({ hasText: `e2e-${t}-2.csv` })
-  await row.locator('button:has-text("되돌리기")').click()
+  await row.locator('button:has-text("취소")').click()
   const dialog = page.locator('.import__revert')
   await expect(dialog).toContainText(B)
   await dialog.locator('.btn--danger').click()
-  await expect(row).toContainText('되돌림', { timeout: 30_000 })
+  await expect(row).toContainText('취소됨', { timeout: 30_000 })
   await openAsset(page, B)
   await expect(page.locator('.page-head__text > p')).toContainText('E2E 가져오기 B')
   await expect(page.locator('.page-head__text > p')).not.toContainText('바꿈')

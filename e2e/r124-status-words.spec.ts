@@ -25,7 +25,7 @@ async function dispose(page: Page, id: string) {
   const { assetNo, opStatus } = (await (await page.request.get(`/api/lifecycle/assets/${id}`)).json()) as { assetNo: string; opStatus: string }
   if (opStatus === 'DISPOSED') return
   const d = await page.request.post(`/api/lifecycle/assets/${id}/action`, {
-    data: { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: null, reason: 'e2e 정리 — 남은 날 표기 시험' },
+    data: { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: null, reason: 'e2e 정리 — 잔여일 표기 시험' },
   })
   expect.soft(d.status(), `${assetNo} 정리 — 폐기`).toBe(204)
 }
@@ -47,10 +47,10 @@ async function contractFor(page: Page, name: string, renewIn: number): Promise<{
 test('소프트웨어 목록 갱신일 열 — 보이는 글은 "31일 지남 · 오늘 · 3일 전 · 120일 전", 숨은 글은 "갱신 …"(13-224)', async ({ page }) => {
   const errors = watchErrors(page)
   const cases = [
-    ['E2E 남은 날 지남', -31, '31일 지남', '갱신 31일 지남', 'd3'],
-    ['E2E 남은 날 오늘', 0, '오늘', '오늘 갱신', 'd3'],
-    ['E2E 남은 날 임박', 3, '3일 전', '갱신 3일 전', 'd3'],
-    ['E2E 남은 날 여유', 120, '120일 전', '갱신 120일 전', 'd0'],
+    ['E2E 잔여일 지남', -31, '31일 지남', '갱신 31일 지남', 'd3'],
+    ['E2E 잔여일 오늘', 0, '오늘', '오늘 갱신', 'd3'],
+    ['E2E 잔여일 임박', 3, '3일 전', '갱신 3일 전', 'd3'],
+    ['E2E 잔여일 여유', 120, '120일 전', '갱신 120일 전', 'd0'],
   ] as const
   const made: { id: string }[] = []
   for (const [name, days] of cases) made.push(await contractFor(page, name, days))
@@ -58,7 +58,7 @@ test('소프트웨어 목록 갱신일 열 — 보이는 글은 "31일 지남 ·
   try {
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 })
-    await page.goto(`/ko/software?view=table&q=${encodeURIComponent('E2E 남은 날')}`)
+    await page.goto(`/ko/software?view=table&q=${encodeURIComponent('E2E 잔여일')}`)
     for (const [name, , visible, spoken, tone] of cases) {
       const row = page.locator('tbody tr').filter({ has: page.locator('.software__name').getByText(name, { exact: true }) })
       const dday = row.locator('.dday')
@@ -88,14 +88,14 @@ test('자산 상세 라이프사이클 ◆ — "1개월 전 · 오늘 · 1개월
   const tag = uniqueTag(6)
   const blank = { classId: null, attrs: {}, serial: null, model: null, osProduct: null, osRelease: null, osEdition: null }
   const make = async (warrantyUntil: string, eolUntil: string | null) => {
-    const res = await page.request.post('/api/lifecycle/assets', { data: { ...blank, name: `E2E 남은 날 ${tag}`, warrantyUntil, eolUntil } })
+    const res = await page.request.post('/api/lifecycle/assets', { data: { ...blank, name: `E2E 잔여일 ${tag}`, warrantyUntil, eolUntil } })
     expect(res.status(), await res.text()).toBe(201)
     return ((await res.json()) as { id: string }).id
   }
   // ◆ 이름이 무엇이 끝나는지 말하므로 아래 글은 남은 · 지난 기간만(lifecycle-1217 README)
   const cases = [[31, '1개월 전', false], [0, '오늘', false], [-31, '1개월 지남', true]] as const
   // 멈춘 앞선 실행이 남긴 자산부터 폐기한다
-  const left = (await (await page.request.get(`/api/lifecycle/assets?q=${encodeURIComponent('E2E 남은 날')}`)).json()) as { id: string; opStatus: string }[]
+  const left = (await (await page.request.get(`/api/lifecycle/assets?q=${encodeURIComponent('E2E 잔여일')}`)).json()) as { id: string; opStatus: string }[]
   for (const a of left) if (a.opStatus !== 'DISPOSED') await dispose(page, a.id)
   for (const [days, visible, past] of cases) {
     const id = await make(kstDay({ days }), kstDay({ days: -400 }))
@@ -126,12 +126,12 @@ test('자산 상세 라이프사이클 ◆ — "1개월 전 · 오늘 · 1개월
 })
 
 test('숫자가 없는 상태는 글을 남긴다 — 해지한 계약의 "해지" 꼬리표(13-224)', async ({ page }) => {
-  const sw = await contractFor(page, 'E2E 남은 날 해지', 60)
+  const sw = await contractFor(page, 'E2E 잔여일 해지', 60)
   const list = (await (await page.request.get(`/api/cost/contracts?targetId=${sw.id}`)).json()) as { id: string; version: number }[]
   const res = await page.request.post(`/api/cost/contracts/${list[0]!.id}/state`, { data: { version: list[0]!.version, action: 'TERMINATE', on: kstDay({ days: -1 }) } })
   expect(res.ok(), await res.text()).toBe(true)
-  await page.goto(`/ko/software?view=table&q=${encodeURIComponent('E2E 남은 날 해지')}`)
-  const row = page.locator('tbody tr').filter({ has: page.locator('.software__name').getByText('E2E 남은 날 해지', { exact: true }) })
+  await page.goto(`/ko/software?view=table&q=${encodeURIComponent('E2E 잔여일 해지')}`)
+  const row = page.locator('tbody tr').filter({ has: page.locator('.software__name').getByText('E2E 잔여일 해지', { exact: true }) })
   await expect(row.locator('.tag--warn')).toContainText('해지')
   await dropContracts(page, sw.id)
 })
