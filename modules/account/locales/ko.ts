@@ -48,8 +48,6 @@ export const ko = {
   planSaved: '저장했습니다.',
 
   // 계정
-  accountHelp: '소프트웨어별 사용자 계정을 관리합니다. 퇴사자 계정을 우선 표시합니다.',
-  accountHelpUser: '내게 할당된 계정입니다.',
   accountEmpty: '해당하는 계정이 없습니다.',
   /** 거르기가 걸려 0건일 때(리뷰 R-66 다) — 소프트웨어 상세의 계정 목록과 같은 말 */
   accountFilterEmpty: '조건에 맞는 계정이 없습니다.',
@@ -181,7 +179,6 @@ export const ko = {
   changePlan: '플랜 바꾸기',
   closeRowMore: '접기',
   adminOnlyCount: (n: number) => `관리 전용 계정 ${n}`,
-  readOnlyNote: '이 목록은 조회 전용입니다. 플랜 · 관리자 · 시트 · 상태는 소프트웨어 상세에서 바꿉니다. 관리 전용은 플랜 없이 시트를 쓰지 않는 관리용 계정입니다. 퇴사한 사람의 계정은 "회수 필요" 로 보이고, 해제하면 목록에서 빠집니다.',
 
   // 이관 확인 상자의 본문 — 소프트웨어를 맡으면 하는 일(나머지 말은 core 의 managerText, 단계 U-5b)
   transferBody: '최고 관리자가 회원님을 이 소프트웨어의 관리 책임자로 지정했습니다. 확인하면 할당 · 해제와 요청 처리를 맡습니다.',

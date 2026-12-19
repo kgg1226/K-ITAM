@@ -494,7 +494,6 @@ export function AccountRows({
         </table>
         )}
       </div>
-      {readOnly && <p className="accounts__note">{ko.readOnlyNote}</p>}
     </>
   )
 }

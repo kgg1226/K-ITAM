@@ -229,7 +229,6 @@ export const ko = {
   filterMedia: '보조저장매체',
   // 폐기 목록(03-flows "폐기 확인과 폐기 목록" · R-35)
   disposedTitle: '폐기',
-  disposedHelp: '폐기한 자산만 최근 순으로 모았습니다. 열은 월별 내보내기의 폐기 자산 파일과 같습니다. 폐기 확인서는 자산 상세의 첨부에서 올립니다.',
   disposedEmpty: '폐기한 자산이 없습니다.',
   disposedFrom: '폐기일 시작',
   disposedTo: '폐기일 끝',

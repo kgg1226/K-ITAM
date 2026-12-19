@@ -4,7 +4,6 @@ export const ko = {
   ...common,
 
   title: '보안 지원 종료',
-  help: '설치된 OS 의 보안 지원이 끝난 자산입니다. 업그레이드로 해결되는 것과 기기를 바꿔야 하는 것을 나눠 보여줍니다.',
 
   colAsset: '자산',
   colOs: 'OS',
@@ -44,7 +43,8 @@ export const ko = {
   policyDoc: '벤더 문서',
 
   hwTitle: '하드웨어 상위 OS 지원',
-  hwHelp: '이 모델이 올라갈 수 있는 가장 높은 OS 를 적습니다. 공개 API 가 없어 신규 OS 발표 시 직접 갱신합니다.',
+  // 구획 정의는 제목의 title 로만(13-247 ①, 리뷰 R-228)
+  hwHelp: '이 모델이 올라갈 수 있는 가장 높은 OS 입니다. 신규 OS 발표 시 직접 갱신합니다.',
   hwModel: '모델',
   hwMaxOs: '상위 OS',
   hwMaxOsHint: '제품과 릴리스를 함께 적습니다. 예: windows 11-24h2',
@@ -53,7 +53,6 @@ export const ko = {
   hwRemove: '삭제',
   // 빈 칸 문구는 읽는 사람이 할 수 있는 일만 말한다(03-decisions 13-174 ⑥) — 뒷 문장은 등록할 수 있는 사람에게만
   hwEmpty: '등록된 모델이 없습니다.',
-  hwEmptyAdd: '등록하면 판정 보류가 풀립니다.',
 
   empty: '보안 지원이 끝난 자산이 없습니다.',
 
@@ -61,5 +60,6 @@ export const ko = {
   /** 자산 상세 "라이프사이클" 축의 ◆ 이름(lifecycle-1217 README) */
   lifeEosLabel: '보안 지원 종료',
   lifeEosHelp: 'OS · 기기의 보안 업데이트가 끝나는 날',
-  noOs: 'OS 가 적힌 자산이 없습니다. 자산 등록 화면에서 OS 제품과 릴리스를 적으면 판정이 시작됩니다.',
+  // 빈 상태는 첫 줄만(13-222 ⑧ · 13-247, 리뷰 R-228)
+  noOs: 'OS 가 적힌 자산이 없습니다.',
 } as const

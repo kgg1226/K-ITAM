@@ -26,7 +26,7 @@ export default async function EolListPage(props: { params: Promise<{ locale: str
   return (
     <section className="eol-page">
       <Tabs items={tabs} current="/eol" locale={locale} />
-      <PageHead title={ko.title} desc={ko.help} />
+      <PageHead title={ko.title} />
 
       {/* 요약 칸 넷(13-193 ②) — 교체 · 업그레이드 · 보류 건수와 마지막 수집. 한 줄에 숫자를 섞지 않는다. 이름 위 · 값 아래.
           판정 보류가 1 이상이면 그 칸만 노란 바탕(이름이 뜻을 말한다 — 색만이 아니다). 수집일은 숫자가 아니라 단서다 — 오래되면 사람이 알아차려야 한다(05-operations) */}
@@ -140,8 +140,7 @@ export default async function EolListPage(props: { params: Promise<{ locale: str
 
       <section className="eol__hw">
         <header>
-          <h2>{ko.hwTitle}</h2>
-          <p>{ko.hwHelp}</p>
+          <h2 title={ko.hwHelp}>{ko.hwTitle}</h2>
         </header>
         <HwEditor rows={hw} canManage={canManage} />
       </section>

@@ -134,7 +134,7 @@ export default async function AccountListPage(props: {
       <Tabs items={tabs} current="/accounts" locale={locale} />
       {/* 주 버튼 "계정 할당" — 머리 아래에 할당 칸을 연다(13-47, `?new=1`). 할당 권한이 있을 때만 */}
       <PageHead
-        title={ko.accountTitle} desc={all ? ko.accountHelp : ko.accountHelpUser}
+        title={ko.accountTitle}
         primary={canWrite ? <Link className="btn btn--primary" href={openAssign} scroll={false}>{ko.assign}</Link> : undefined}
       />
 
