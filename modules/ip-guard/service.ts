@@ -507,6 +507,50 @@ export async function runLoginLogCleanup(now = new Date()): Promise<{ deleted: n
   return { deleted, before }
 }
 
+/** 신뢰된 기기 · 해제된 자동 차단의 보관 기간(03-decisions 13-275 ② ③, 리뷰 R-225) — 로그인 이력과 같은 1년 */
+const DEVICE_RETAIN_YEARS = 1
+const BLOCK_RETAIN_YEARS = 1
+
+/**
+ * 보관 기간 정리 — 마지막 사용이 1년 + 하루 지난 신뢰된 기기(`device_cookie`). 기준을 로그인 이력 정리보다 하루 늦게 잡는다.
+ * 로그인마다 `lastSeenAt` 을 미므로 그 기기를 가리키는 로그인 이력은 모두 `lastSeenAt` 이전이고, 그만큼 먼저 지워져 있다.
+ * 그래도 아직 가리키는 이력이 있으면 그 기기는 건너뛴다 — 앱 역할은 `login_log` 를 고칠 수 없어(13-268) `ON DELETE SET NULL` 이
+ * 거절되기 때문이다. 다음 날 다시 본다.
+ */
+export async function runDeviceCookieCleanup(now = new Date()): Promise<{ deleted: number; before: string }> {
+  const before = shiftDays(shiftDayYears(kstToday(now), -DEVICE_RETAIN_YEARS), -1)
+  const deleted = await prisma.$transaction(async (tx) => {
+    const r = await tx.deviceCookie.deleteMany({ where: { lastSeenAt: { lt: kstDayStart(before) }, logins: { none: {} } } })
+    if (r.count === 0) return 0
+    await writeSystemChangeLog(tx, {
+      entity: 'device_cookie', entityId: before, type: 'DEVICE_COOKIE_PURGE',
+      label: `신뢰된 기기 ${r.count}건 삭제 — 마지막 사용 ${before} 이전(보관 ${DEVICE_RETAIN_YEARS}년)`,
+      action: 'DELETE', before: { count: r.count, before },
+    })
+    return r.count
+  })
+  return { deleted, before }
+}
+
+/**
+ * 보관 기간 정리 — 해제된 뒤 1년 지난 자동 차단(`block`). 해제되지 않은 차단 · 영구 차단은 지금 효력이 있어 남긴다.
+ * 해제 · 영구 전환은 `change_log`(`BLOCK_RELEASE` · `BLOCK_PERMANENT`, 3년)에 따로 남아 있다.
+ */
+export async function runBlockCleanup(now = new Date()): Promise<{ deleted: number; before: string }> {
+  const before = shiftDayYears(kstToday(now), -BLOCK_RETAIN_YEARS)
+  const deleted = await prisma.$transaction(async (tx) => {
+    const r = await tx.block.deleteMany({ where: { releasedAt: { not: null, lt: kstDayStart(before) } } })
+    if (r.count === 0) return 0
+    await writeSystemChangeLog(tx, {
+      entity: 'block', entityId: before, type: 'BLOCK_PURGE',
+      label: `해제된 자동 차단 ${r.count}건 삭제 — 해제 ${before} 이전(보관 ${BLOCK_RETAIN_YEARS}년)`,
+      action: 'DELETE', before: { count: r.count, before },
+    })
+    return r.count
+  })
+  return { deleted, before }
+}
+
 // ── 로그 점검 기록(03-flows 25, 03-decisions 13-241, 리뷰 R-177 — ISMS-P 2.9.5) ──────────────
 // 권한은 로그인 이력 조회(없으면 없는 것과 같다 — 404). 대상은 지난달분 하나뿐이고, 저장한 기록은 고치거나 지우지 않는다.
 

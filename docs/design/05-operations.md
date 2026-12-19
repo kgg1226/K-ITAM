@@ -191,9 +191,12 @@ IP 유예 만료는 이 표에 없다. 아래 "어디서 도나"를 본다.
 | `notification_log` 1년 경과 | `notification-cleanup` | 삭제. `change_log` 에 `NOTIFICATION_PURGE` — 지운 건수와 기준일 |
 | 닫힌 의견(완료 · 반려) 마지막으로 바뀐 날부터 3년 경과 | `feedback-cleanup` | 삭제. 접수 · 검토 중 · Git 작업 등록은 지우지 않는다. `change_log` 에 `FEEDBACK_PURGE` — 지운 건수와 기준일(03-decisions 13-116) |
 | `change_log` 3년 경과 | `change-log-cleanup` | 삭제. **`*_PURGE` 줄은 남긴다**(03-decisions 5-4 (다)). `change_log` 에 `CHANGE_LOG_PURGE` — 지운 건수와 기준일 |
+| 만료가 지난 `session` | `session-cleanup` | 삭제. 세션은 상태라 보관 기간이 없다 — Better Auth 는 만료된 쿠키로 다시 온 요청에서만 지우므로 돌아오지 않은 세션의 IP · User-Agent 가 남던 것을 정리한다. `change_log` 에 `SESSION_PURGE` — 지운 건수와 기준일(03-decisions 13-275 ①, 리뷰 R-225) |
+| `device_cookie` 마지막 사용(`lastSeenAt`) 1년 + 하루 경과 | `device-cookie-cleanup` | 삭제. 로그인 이력 정리보다 하루 늦은 기준 — 그 기기를 가리키는 로그인 이력이 아직 있으면 건너뛰고 다음 날 다시 본다(앱 역할은 `login_log` 를 고칠 수 없다, 13-268). 지운 기기를 다시 쓰면 새 기기 알림이 한 번 간다. `change_log` 에 `DEVICE_COOKIE_PURGE`(13-275 ②) |
+| 해제된 `block` 해제 뒤 1년 경과 | `block-cleanup` | 삭제. 해제되지 않은 차단 · 영구 차단은 남긴다. 해제 · 영구 전환 기록은 `change_log`(`BLOCK_RELEASE` · `BLOCK_PERMANENT`, 3년)에 따로 있다. `change_log` 에 `BLOCK_PURGE`(13-275 ③) |
 | `person.retainUntil` 경과 | `person-retention-remind` | **삭제하지 않고 담당자에게 알림.** 확인 후 수동 파기하며 `person_disposal` 에 기록. 파기는 이름 · 이메일을 가리고 행은 남긴다(03-flows 18) |
 
-**작업은 표의 주인이 가진다.** 한 작업에 모으지 않는다 — `asset_event` 는 lifecycle, `login_log` · `access_location` 은 ip-guard, `import_*` 는 integrity, 월간 내보내기는 evidence, 의견은 feedback, `person` 은 directory 가 자기 `service.ts` 에 두고 자기 `slot.ts` 에 등록한다. `notification_log` 는 core 의 표라(모듈은 `notify()` 로만 쓴다) `core/app/notify` 가 지우고 `coreJobs` 에 등록한다. `change_log` 도 core 의 표라 `core/app/record` 가 지운다. 한 곳에 모으면 그 한 곳이 모든 모듈의 표를 직접 만지게 되어 층 규칙이 깨진다.
+**작업은 표의 주인이 가진다.** 한 작업에 모으지 않는다 — `asset_event` 는 lifecycle, `login_log` · `access_location` · `device_cookie` · `block` 은 ip-guard, `import_*` 는 integrity, 월간 내보내기는 evidence, 의견은 feedback, `person` 은 directory 가 자기 `service.ts` 에 두고 자기 `slot.ts` 에 등록한다. `notification_log` 는 core 의 표라(모듈은 `notify()` 로만 쓴다) `core/app/notify` 가 지우고 `coreJobs` 에 등록한다. `session` 은 Better Auth(core)의 표라 `core/app/access/session.ts` 가 지우고 `coreJobs` 에 등록한다(R-225). `change_log` 도 core 의 표라 `core/app/record` 가 지운다. 한 곳에 모으면 그 한 곳이 모든 모듈의 표를 직접 만지게 되어 층 규칙이 깨진다.
 
 **"N년 경과" 의 기준은 한국 날짜다.** 오늘(한국 날짜)에서 N년 전 같은 날의 00:00(KST)보다 이른 행을 지운다. 그날 몇 번을 돌려도 기준이 같아 두 번째 실행은 지울 것이 없다. 2월 29일의 N년 전은 2월 28일로 당긴다 — 덜 지우는 쪽이다. 계산은 `core/domain/day.ts` 의 `shiftDayYears` · `kstDayStart` 한 곳에서 한다.
 
@@ -225,6 +228,28 @@ SELECT pg_try_advisory_xact_lock(hashtext('job:<작업 이름>'));
 **두 벌이 함께 떠 있는 동안의 실측(2026-11-09, step-9 실측 5).** 두 색을 8분 함께 띄우자 1분 작업이 동시에 돈 적은 없고, 한 번은 같은 분에 이어서 두 번 돌았다. 잠금은 동시 실행을 막고, 같은 분의 재실행은 작업의 멱등성이 받는다. 반대로 그 시각에 컨테이너가 하나도 없어 실행을 놓치는 경우가 있으므로, 월간 내보내기는 다음 날 **놓친 실행 보정** 작업이 전월분 유무를 확인해 채운다. 증적이 한 달 비는 것은 되돌릴 수 없다.
 
 **IP 유예 만료만 예외다.** 이것은 스케줄 작업이 아니라 `proxy.ts` 가 요청마다 부르는 `loadGuard()` 안에서 확인한다. 유예가 지났는데 확인되지 않았으면 그 자리에서 설정을 끈다. 스케줄러가 멈춰도 잠기지 않는다.
+
+## K-ITAM 이 다루는 개인정보 (2026-12-19, 03-decisions 13-275 · 리뷰 R-225)
+
+이 시스템이 스스로 들고 있는 개인정보와 그 보관 · 파기를 한 장으로 둔다(ISMS-P 3.1.1 · 3.2.x · 3.4.1 [불확실: 번호는 2차 자료 기준]). 누가 보는지는 07-permissions 의 화면별 권한을 따른다. 조사 원본은 `docs/review/pii-inventory-survey.md`.
+
+| 표 · 칸 | 무엇 | 들어오는 길 | 왜 | 보관 | 지우는 방법 |
+|---|---|---|---|---|---|
+| `person` email · name · title · 조직 · 직무 · 근무지 | 임직원 기본 정보 | 담당자 입력 · 임직원 CSV | 자산 · 라이선스 배정, 보안 등급 | 퇴사 처리 때 `retainUntil` | 기한이 지나면 매일 알림 → 사람이 파기(이름 · 이메일 가림, `person_disposal` 기록) |
+| `user` name · email | 로그인 계정 | 관리자 생성 | 로그인 · 권한 | 지우지 않음(퇴사자 로그인 이력이 남아야 함) | 로그인 막음 · 세션 끊기, 사람 파기 때 가림 |
+| `session` ipAddress · userAgent | 로그인 세션 | 로그인 때 자동 | 유휴 30분 · 최대 8시간 세션 | 만료까지 | 로그아웃 · 잠금 · 회수 때, 만료 뒤 `session-cleanup` |
+| `login_log` attemptedId · ip · userAgent | 로그인 이력 | 로그인 시도마다 | 접속 기록 | 1년 | `login-log-cleanup` |
+| `access_location` ip · 나라 · 도시 | 접속 위치 | 로그인 성공마다(켰을 때) | 근무지 밖 접속 확인 | 1년 | `access-location-cleanup` |
+| `device_cookie` label · lastSeenAt | 신뢰된 기기(브라우저 · OS 이름) | 로그인 성공 때 | 새 기기 알림 | 마지막 사용 1년 + 하루 | `device-cookie-cleanup` |
+| `block` ip · userId | 자동 차단 | 실패 누적 때 | 무차별 대입 방어 | 해제 뒤 1년(해제 전 · 영구는 남김) | `block-cleanup` |
+| `notification_log` 본문 | 알림 기록(이름 · 이메일이 들 수 있음) | 알림마다 | 발송 증적 | 1년 | `notification-cleanup` |
+| `change_log` · `asset_event` 전후 값 | 변경 이력(이름이 들 수 있음) | 변경마다 | 변경 기록 | 3년 | `change-log-cleanup` · `asset-event-cleanup` |
+| `feedback` 본문 · 작성자 | 의견 | 사용자 입력 | 개선 요청 | 닫힌 뒤 3년 | `feedback-cleanup` |
+| CSV 원본(`import_batch.fileKey`) | 올린 파일(임직원 CSV 는 이름 · 이메일) | 담당자 업로드 | 미리보기 · 되돌리기 | 1개월 | `import-cleanup` |
+| 월간 내보내기 묶음 | 위 기록의 사본 | 매월 자동 | 심사 증적 | 5년 | `export-cleanup` |
+| 백업 덤프 | DB 전체 사본 | 매일 자동 | 복구 | 30일(서버) · S3 수명 규칙 | 자동 만료 |
+
+**백업 안의 파기 대상.** 사람을 파기하거나 위 정리 작업이 지운 값은 그날 이전 백업에 남아 있다가, 백업 보관 기간(위 "백업" 표 — 30일, `s3` 는 이전 버전 7일 더)이 지나면 백업에서도 사라진다. 백업을 복구했다면 복구한 날 이후 정리 작업이 다시 지운다.
 
 ## 외부 연동
 
