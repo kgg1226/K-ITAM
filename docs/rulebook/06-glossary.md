@@ -110,8 +110,8 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | 좌석 | `seat` | 시트(2026-12-06, 13-194) | license (좌석 의미로), slot |
 | 계정 | `account` | 계정 | credential, login |
 | 그 계정을 쓰는 임직원 | `personId` | 사용자 | 한국어 "보유자" |
-| 공용계정 | `sharedAccount` | 공용계정 | commonAccount, groupAccount |
-| 공용계정 책임자 | `sharedAccountResponsibleId` / `shared_account_responsible_id` | 책임자 | `ownerId`(소유자로 읽힌다) |
+| 공용 계정 | `sharedAccount` | 공용 계정 | commonAccount, groupAccount |
+| 공용 계정 책임자 | `sharedAccountResponsibleId` / `shared_account_responsible_id` | 책임자 | `ownerId`(소유자로 읽힌다) |
 | 그 소프트웨어의 관리자 계정인가 | `isAdmin` (`software_account` 의 칸) | 관리자 | — |
 | 계약 | `contract` | 계약 | subscription, agreement |
 | 실제 결제 | `payment` | 결제 | billing, charge, invoice |

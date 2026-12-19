@@ -128,7 +128,7 @@ export const common = {
   /** 소프트웨어 현황 머리의 주 버튼(S-2) — 폼은 account 의 SoftwareNew 가 그린다. 두 모듈이 함께 쓴다 */
   addSoftware: '소프트웨어 등록',
   planTitle: '플랜',
-  sharedTitle: '공용계정',
+  sharedTitle: '공용 계정',
   // 소프트웨어 상세 머리의 더 보기(⋯) — 메뉴(cost 의 화면)와 열리는 칸(account 의 조각)이 같은 말을 쓴다(03-decisions 13-35)
   editSoftware: '소프트웨어 수정',
   deleteSoftware: '소프트웨어 삭제',

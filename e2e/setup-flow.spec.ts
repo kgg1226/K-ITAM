@@ -99,7 +99,7 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
 
   // ── 공용계정: 책임자와 명단이 둘 다 있어야 저장된다 ──
   await page.goto('/ko/accounts/shared')
-  await page.click('button:has-text("공용계정 등록")')
+  await page.click('button:has-text("공용 계정 등록")')
   await page.locator('#shared-sw').selectOption({ label: sw })
   await page.click('.assign button:has-text("저장")')
   await expect(page.locator('.assign .field-error')).toContainText('책임자')

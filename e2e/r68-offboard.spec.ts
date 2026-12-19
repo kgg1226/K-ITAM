@@ -95,7 +95,7 @@ test('퇴사 정리 상자 — 세 묶음, 자산을 회수 접수해야 "퇴사
   await expect(handovers.locator('.offboard__count')).toHaveText('1')
   await expect(handovers.getByRole('link', { name: swManaged })).toHaveAttribute('href', `/ko/software/${managed.id}`)
   await expect(handovers.getByRole('listitem')).toContainText('관리 책임자')
-  await expect(box).toContainText("남은 계정 · 맡은 공용계정은 퇴사 뒤 계정 관리 '확인 필요' 에, 맡은 소프트웨어는 소프트웨어 목록 '관리 책임자 재지정 필요' 에 올라갑니다.")
+  await expect(box).toContainText("남은 계정 · 맡은 공용 계정은 퇴사 뒤 계정 관리 '확인 필요' 에, 맡은 소프트웨어는 소프트웨어 목록 '관리 책임자 재지정 필요' 에 올라갑니다.")
 
   // ── 자산이 남아 있으면 "퇴사 확정" 이 꺼져 있고, 까닭이 단추에 이어져 있다(초점은 받는다) ──
   const leave = page.getByRole('region', { name: '퇴사 처리' })

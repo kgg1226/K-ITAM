@@ -127,7 +127,7 @@ test('공용계정 — 이관 요청 상자의 체크 칸 · 지정한 사람의
   // ── 라 — 등록 폼의 접근 가능자 목록: 같은 이름 둘이 "조직 · 직책" 으로 갈린다(이름표 — 화면 낭독기도 같다) ──
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/ko/accounts/shared')
-  await page.getByRole('button', { name: '공용계정 등록' }).click()
+  await page.getByRole('button', { name: '공용 계정 등록' }).click()
   const pick = page.locator('.assign fieldset')
   const twins = pick.locator('.inline-check').filter({ hasText: name })
   await expect(twins).toHaveCount(2)

@@ -7,7 +7,7 @@ export const ko = {
   swTitle: '소프트웨어',
   swEmpty: '등록된 소프트웨어가 없습니다.',
 
-  addShared: '공용계정 등록',
+  addShared: '공용 계정 등록',
   pickSoftware: '소프트웨어를 골라야 합니다.',
   colNote: '메모',
 
@@ -128,7 +128,7 @@ export const ko = {
   colResponsible: '책임자',
   accessList: '접근 가능자',
   accessNeeded: '책임자가 바뀔 때는 맡는 사람이 이관 확인에서 접근 가능자 명단을 함께 적어야 합니다.',
-  sharedEmpty: '등록된 공용계정이 없습니다.',
+  sharedEmpty: '등록된 공용 계정이 없습니다.',
   // 담당자가 아니고 맡거나 이관을 기다리는 공용 계정도 없는 사람(01-structure R-25)
   sharedNoneMine: '맡은 공용 계정이 없습니다.',
   // 공용계정 책임자를 바꾸는 길은 최고 관리자 지정 → 받는 사람의 이관 확인 하나다(03-decisions 8-3, 단계 U-5b)
@@ -220,11 +220,11 @@ export const ko = {
   leaveAccountsTitle: '해제할 계정',
   leaveHandoversTitle: '맡은 것',
   leaveAsManager: '관리 책임자',
-  leaveAsResponsible: '공용계정 책임자',
+  leaveAsResponsible: '공용 계정 책임자',
   // 그 일을 넘겨받을 사람을 고른다 — 누구에게 넘기는지가 드러나는 말(13-161)
   handover: '인수자 지정',
   handoverDefaultReason: '퇴사 정리',
-  leaveNote: "남은 계정 · 맡은 공용계정은 퇴사 뒤 계정 관리 '확인 필요' 에, 맡은 소프트웨어는 소프트웨어 목록 '관리 책임자 재지정 필요' 에 올라갑니다.",
+  leaveNote: "남은 계정 · 맡은 공용 계정은 퇴사 뒤 계정 관리 '확인 필요' 에, 맡은 소프트웨어는 소프트웨어 목록 '관리 책임자 재지정 필요' 에 올라갑니다.",
   // 직무 기본 라이선스 · 전사 공통 · 임직원 상세(단계 U-8, 03-decisions 7-9 · 05-questions U8-1 ~ U8-4)
   companyWide: '전사 공통',
   companyWideHelp: '켜면 직무와 상관없이 모든 재직자의 기본 라이선스로 봅니다. 직무 기본 라이선스 목록에서는 빠집니다.',

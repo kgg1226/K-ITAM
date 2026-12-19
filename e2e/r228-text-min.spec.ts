@@ -96,7 +96,7 @@ test('네 화면 — 머리 설명 · 안내 문장이 없고 정의는 제목 t
   await shot(page, 'r228-accounts-light-1280')
 
   await light(page, '/ko/accounts/shared')
-  await noHelp(page, '공용계정')
+  await noHelp(page, '공용 계정')
   await expect(page.locator('main').getByText(ACCESS_NEEDED)).toHaveCount(0)
   expect(await overflowsX(page)).toBe(false)
   await shot(page, 'r228-shared-light-1280')
