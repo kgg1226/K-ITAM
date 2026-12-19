@@ -43,7 +43,7 @@ export default async function DisposedListPage(props: {
     // 자산 묶음의 다른 탭 화면과 같은 바깥 틀(`.assets` — 여백 · 최대 폭) — 탭 줄 · 제목 자리가 탭마다 같다(리뷰 R-63 다)
     <section className="assets disposed">
       <Tabs items={tabsOf(ctx, '/disposed')} current="/disposed" locale={locale} />
-      <PageHead title={ko.disposedTitle} desc={ko.disposedHelp} />
+      <PageHead title={ko.disposedTitle} />
 
       {/* 필터 줄(13-118) — 고르면 곧바로 거른다, "적용" 없음(S-1). 날짜 칸은 2026/11/25 꼴, Enter 없이 칸을 벗어나면 거른다(screens 폐기 목록,
           리뷰 R-63 마). 720px 아래에서는 "거르기 n" 으로 접는다 */}

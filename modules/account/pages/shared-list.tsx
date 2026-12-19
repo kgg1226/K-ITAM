@@ -43,7 +43,7 @@ export default async function SharedListPage(props: {
   return (
     <section className="shared-page">
       <Tabs items={tabs} current="/accounts/shared" locale={locale} />
-      <PageHead title={ko.sharedTitle} desc={ko.accessNeeded} />
+      <PageHead title={ko.sharedTitle} />
 
       {/* 공용 계정 만들기는 담당자만 — 만든 사람이 임시 책임자, 고른 사람이 다르면 이관 확인까지 대기(03-flows 21, R-30).
           임직원과 이어지지 않은 계정(설치 때의 기본 계정)은 맡을 수 없어 단추 대신 한 줄 — 폼을 다 채운 뒤 막지 않는다(13-171 ③) */}

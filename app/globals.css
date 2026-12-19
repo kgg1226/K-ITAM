@@ -2076,7 +2076,6 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
   background: var(--bg); color: var(--tx); padding: 0 6px; font-size: 13px;
 }
 .accounts__responsible { font-size: 13px; color: var(--tx2); margin-left: 6px; }
-.accounts__note { font-size: 12px; color: var(--tx3); margin: 10px 0 0; }
 
 /* ── 공용계정 ─────────────────────────────────────────── */
 
@@ -2283,8 +2282,8 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .eol__done { font-size: 13px; color: var(--tx3); white-space: nowrap; }
 
 .eol__hw { margin: 28px 0 0; padding: 16px; border: 1px solid var(--bd); border-radius: 8px; background: var(--bg); }
-.eol__hw h2 { font-size: 16px; margin: 0 0 4px; }
-.eol__hw > header p { margin: 0 0 12px; font-size: 13px; color: var(--tx2); }
+/* 구획 설명 줄을 뺐다(13-247, 리뷰 R-228) — 제목과 등록 단추 사이를 제목이 맡는다 */
+.eol__hw h2 { font-size: 16px; margin: 0 0 12px; }
 
 .hw { width: 100%; min-width: 28rem; border-collapse: collapse; font-size: 14px; }
 .hw th {
