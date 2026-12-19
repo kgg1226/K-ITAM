@@ -5752,3 +5752,19 @@ e2e 24개 파일이 `@k-itam.local` 메일을 쓴다(`e2e/helpers.ts` `e2e-perso
 - `npm run test:arch` 통과(작업 표 가드 포함).
 - 화면 변경 없음 — 캡처 없음.
 
+## R-226 · 운영 덤프 반출 금지 문장 · 복구 직전 덤프 보관 기간 · 2.8.3/2.8.4 증적 줄
+
+**상태**: 열림 · **중요도**: 하 · 근거 13-276(기획 판단, 2026/12/19 — `test-env-survey.md` 4절 1 · 2 · 5) · ISMS-P 2.8.3 · 2.8.4 [불확실: 번호는 2차 자료 기준] · **순서**: 열린 지적 뒤. **개발 도구**: 해당 없음(배포 스크립트 한 줄 · 문서).
+
+### 무엇
+
+1. **`deploy/deploy.sh`.** 배포 전 덤프를 지우는 줄(`find run/dumps -name 'predeploy-*' -mtime +"$DUMP_KEEP_DAYS" -delete`)과 같은 규칙으로 `before-restore-*` 도 지운다.
+2. **05-operations.** 덤프를 다루는 절(백업 · 배포 · 복구 중 덤프 문장이 모인 곳)에 두 줄 — "운영 덤프는 운영 서버와 백업 위치 밖으로 꺼내지 않는다. 장애 조사도 서버 안 버리는 컨테이너에서 한다(13-276)" · "복구 직전 덤프는 배포 전 덤프와 같이 `DUMP_KEEP_DAYS` 지나면 지운다".
+3. **증적 대응표.** `docs/review/isms-evidence-map.md` 1절에 2.8.3 시험과 운영 환경 분리 · 2.8.4 시험 데이터 보안 줄(보이는 것 = 환경별 데이터 규칙, 꺼내는 곳 = 05-operations "검증 환경 (한시적)" · 13-150 · 13-276 · `.github/workflows` 의 일회용 DB, 주기 = 상시). 3절 빈 곳 표에 같은 번호 줄이 있으면 뺀다.
+
+### 완료 조건
+
+- `tests/arch/deploy.test.ts` 에 `deploy.sh` 가 `before-restore-*` 도 `DUMP_KEEP_DAYS` 로 지운다는 단언(배포 전 덤프 단언이 있으면 그 옆).
+- `npm run test:arch` 통과.
+- 화면 변경 없음 — 캡처 없음.
+
