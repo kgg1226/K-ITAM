@@ -482,6 +482,24 @@ it('비용 정보는 저장값이 없으면 숨긴다', ...)
 it('숨긴 정보로 거르는 질의는 필터가 무시된다', ...)
 ```
 
+## 로그인 · 비밀번호 규칙 (2026-12-19, 03-decisions 13-272 · review R-222)
+
+로그인 · 비밀번호 규칙을 한눈에 보는 자리다. **값은 오른쪽 "정한 곳" 에만 적는다** — 여기서는 가리키기만 해서 두 곳의 값이 어긋나지 않게 한다. 숫자를 적는 줄은 최소 길이 하나이며, 시험(`tests/arch/auth-policy.test.ts`)이 코드의 값과 맞댄다. "지키는 곳" 열의 파일이 옮겨지거나 사라지면 같은 시험이 실패한다.
+
+| 항목 | 지금 값 | 지키는 곳(파일) | 시험 |
+|---|---|---|---|
+| 최소 길이 | 12자 — 로그인 · 변경 모두. 미만이면 맞춰 보지도 않고 틀린 비밀번호와 같은 답(03-flows 1 "비밀번호 길이") | `core/domain/access/password.ts` · `lib/auth.ts` | `core/domain/access/password.test.ts` |
+| 조합(대소문자 · 숫자 · 특수문자) | 요구하지 않음 — 아래 "강제하지 않는 근거" | — | — |
+| 흔한 · 유출된 비밀번호 거절 | 없음 — 결정 보드 대기(P-43) | — | — |
+| 주기적 변경 | 강제하지 않음 — 아래 "강제하지 않는 근거" | — | — |
+| 임시 비밀번호 | 무작위 값을 화면 · 터미널에 한 번만 보이고 저장하지 않음, 첫 로그인 때 변경 강제(`mustChangePassword`) — 03-flows 22 권한 부여 · 19 서버 명령 | `core/app/access/admin.ts` · `core/app/access/recover.ts` | `tests/app/permissions.db.test.ts` · `tests/app/disposal.db.test.ts` |
+| 해시 | scrypt, 매개변수를 해시에 적는 형식 · 로그인 성공 때 목표 값으로 다시 저장 · 동시 계산 상한 — 05-operations "환경과 비밀" 의 "비밀번호 해시" | `lib/password.ts` · `core/app/access/rehash.ts` | `tests/app/password-hash.test.ts` · `tests/app/password-rehash.db.test.ts` |
+| 로그인 시도 제한 | IP 당 시도 간격 · 같은 IP 연속 시도면 자동 차단 — 03-flows 1 "로그인 속도" · 3 | `core/domain/access/limits.ts` · `lib/auth.ts` · `proxy.ts` · `core/app/access/burst.ts` | `tests/arch/rate-limit.test.ts` |
+| 세션 | 유휴 · 최대 시간 · 비밀번호 변경 때 다른 세션 종료 — 아래 "세션 정책" | `core/domain/auth/session.ts` · `lib/auth.ts` · `proxy.ts` | `core/domain/auth/session.test.ts` · `tests/app/session.db.test.ts` |
+| 최고 관리자 제한 | 허용 IP 밖이면 비밀번호가 맞아도 거부, 새 기기면 알림 — 03-flows 1 · 2 | `core/app/access/guard.ts` · `core/app/access/sign-in.ts` · `proxy.ts` | `modules/ip-guard/tests/service.db.test.ts` · `e2e/access.spec.ts` |
+
+**강제하지 않는 근거.** 조합 규칙 · 주기적 변경을 강제하지 않는다 — NIST SP 800-63B Rev.4 가 둘 다 하지 말 것을 권고하고, 길이 12자 · 로그인 시도 제한 · 해시로 대신한다. 흔한 · 유출된 비밀번호 거절과 최소 길이 15자는 결정 보드 대기(P-43, `docs/review/auth-policy-survey.md`)다 — 정해지면 이 표의 그 줄과 정한 곳을 함께 고친다.
+
 ## 세션 정책
 
 | 항목 | 값 | 근거 |
