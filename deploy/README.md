@@ -102,7 +102,7 @@ bash restore.sh live      <덤프 파일 또는 backup:daily/…> --yes # 운영
 
 `backup:` 은 백업 위치(S3 · 붙인 폴더)에서 꺼낸다. 덤프 이름은 `docker compose exec backup sh -c '. /backup/env.sh; store_list daily'` 로 본다. 예전처럼 `s3://…` 주소를 적어도 된다(`BACKUP_TARGET=s3` 일 때).
 
-`live` 는 앱을 멈추고 되살린 뒤 다시 띄운다. 되살린 DB 가 확인을 통과하지 못하면 되살리기 직전 모습으로 돌아간다. 리허설 기록은 `run/rehearsals/` 에 남는다 — 행 수와 시각만, 개인정보 없음.
+`live` 는 앱을 멈추고 되살린 뒤 다시 띄운다. 되살린 DB 가 확인을 통과하지 못하면 되살리기 직전 모습으로 돌아간다. 되살리기 직전 모습은 `run/dumps/before-restore-*.dump` 로 남고, 배포 전 덤프와 같이 `DUMP_KEEP_DAYS`(30일)가 지나면 다음 배포가 지운다(13-276). 리허설 기록은 `run/rehearsals/` 에 남는다 — 행 수와 시각만, 개인정보 없음.
 
 ## 비밀값 교체 (05-operations "비밀값 교체")
 
