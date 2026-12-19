@@ -823,6 +823,38 @@ describe('경보 기록 · 용량 기록 — ops/alert.sh · backup/check.sh', (
     expect(r.stderr).not.toContain('hooks.slack.com')
   })
 
+  it('Slack 으로 보내는 글에도 IPv4 · 내부 IP 꼴 호스트 이름이 없다 — 기록 줄과 같은 가림(13-277 · review R-227)', () => {
+    // 가짜 curl 이 받은 인자를 파일로 남긴다 — 회사 밖으로 나가는 본문(--data)을 그대로 본다
+    const sent = (env: Record<string, string>, msg: string) => {
+      const out = join(mkdtempSync(join(tmpdir(), 'r227-sent-')), 'args')
+      const bin = fakeBin({
+        curl: `for a in "$@"; do printf '%s\\n' "$a"; done > "${out}"; exit 0`,
+        ...(env.HOSTNAME_OUT ? { hostname: `echo ${env.HOSTNAME_OUT}` } : {}),
+      })
+      const r = alert(msg, { SLACK_WEBHOOK_URL: WEBHOOK, BIN: bin, ...(env.ALERT_HOST ? { ALERT_HOST: env.ALERT_HOST } : {}) })
+      const args = existsSync(out) ? readFileSync(out, 'utf8').split('\n') : []
+      const data = args[args.indexOf('--data') + 1] ?? ''
+      return { r, data }
+    }
+
+    // ① 글에 IPv4 가 든 경보
+    const a = sent({ ALERT_HOST: 'ledger-host' }, '복구 실패 10.0.1.23 에서 · 대상 172.31.5.9')
+    expect(a.r.status).toBe(0)
+    expect(a.data).toMatch(/^\{"text":".+"\}$/)
+    expect(a.data).toContain('[K-ITAM · ledger-host] 복구 실패 [IP] 에서 · 대상 [IP]')
+    expect(a.data).not.toMatch(/\d{1,3}(\.\d{1,3}){3}/)
+
+    // ② ALERT_HOST 없이 EC2 기본 이름(내부 IP 꼴)인 호스트
+    const b = sent({ HOSTNAME_OUT: 'ip-10-0-1-23.ap-northeast-2.compute.internal' }, '디스크 85% — 정리한다')
+    expect(b.r.status).toBe(0)
+    expect(b.data).not.toMatch(/ip-\d|10[.-]0[.-]1[.-]23/)
+    expect(b.data).toContain('[K-ITAM · [IP].ap-northeast-2.compute.internal] 디스크 85% — 정리한다')
+    expect(b.data).not.toContain('hooks.slack.com')
+
+    // 기록 줄도 그대로 가린다
+    expect(a.r.log).toContain('복구 실패 [IP] 에서 · 대상 [IP]')
+  })
+
   it('ALERT_LOG 가 없고 배포 폴더에 run/ 이 없으면(저장소) 파일을 만들지 않는다', () => {
     const out = spawnSync('sh', [join(ROOT, 'deploy/ops/alert.sh'), '시험'], {
       cwd: ROOT, encoding: 'utf8', env: { PATH: '/usr/bin:/bin' } as unknown as NodeJS.ProcessEnv,
