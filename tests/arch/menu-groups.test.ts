@@ -79,6 +79,15 @@ describe('사이드바 아홉 줄 · 묶음 메뉴의 탭(리뷰 R-50)', () => {
     }
   })
 
+  it('분실 신고 화면은 상단 경로 끝이 화면 제목 — 분실 처리 목록을 못 보는 사람도 같다(R-215)', () => {
+    for (const ctx of [asSuper('arch-test'), asUser('arch-test')]) {
+      const m = navMatches(ctx).find((x) => x.href === '/incidents/report')
+      expect(m?.root).toBe('/assets')
+      expect(m?.trail?.at(-1)).toBe('분실 신고')
+      expect(m?.trail?.slice(0, -1)).toEqual(navMatches(asSuper('arch-test')).find((x) => x.href === '/incidents')?.trail?.slice(0, -1))
+    }
+  })
+
   it('묶음 메뉴의 번호대 메뉴는 group 탭이 아니고, 그 안에 다시 group 탭을 두지 않는다(탭 줄 두 겹)', () => {
     const all = allNavs()
     const bad = [

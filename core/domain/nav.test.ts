@@ -4,7 +4,8 @@ import { currentMatch, currentRoot, stripLocale } from './nav'
 const M = [
   { href: '/', root: '/' },
   { href: '/assets', root: '/assets' },
-  { href: '/incidents', root: '/assets' },
+  { href: '/incidents', root: '/assets', trail: ['자산', '분실 처리'] },
+  { href: '/incidents/report', root: '/assets', trail: ['자산', '분실 신고'] },
   { href: '/software', root: '/software' },
   { href: '/costs', root: '/costs' },
   { href: '/contracts', root: '/costs' },
@@ -50,6 +51,18 @@ describe('지금 위치 — 경로의 앞이 가장 길게 맞는 메뉴의 root
 
   it('볼 수 없는 메뉴는 표에 없으므로 고르지 않는다', () => {
     expect(currentRoot('/contracts', M.filter((m) => m.root !== '/costs'))).toBeNull()
+  })
+})
+
+describe('상단 경로 — 메뉴 아래 이름이 다른 화면', () => {
+  it('분실 신고 화면은 경로 끝이 화면 제목과 같다(R-215)', () => {
+    expect(currentMatch('/incidents/report', M)?.trail?.at(-1)).toBe('분실 신고')
+    expect(currentMatch('/incidents/8f0c', M)?.trail?.at(-1)).toBe('분실 처리')
+  })
+
+  it('목록을 볼 수 없어도 신고 화면의 경로는 남는다', () => {
+    const noList = M.filter((m) => m.href !== '/incidents')
+    expect(currentMatch('/incidents/report', noList)?.trail).toEqual(['자산', '분실 신고'])
   })
 })
 
