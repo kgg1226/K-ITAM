@@ -100,7 +100,7 @@ describe('막는 경우 — 막히면 아무것도 바뀌지 않는다', () => {
   it('다른 사람이 먼저 고쳤으면 막는다(낙관적 잠금)', async () => {
     const a = await cls('가', 'GA')
     const b = await cls('나', 'NA')
-    await expect(moveClass(admin, { id: b.id, version: 99, parentId: a.id })).rejects.toThrow(/먼저 고쳤/)
+    await expect(moveClass(admin, { id: b.id, version: 99, parentId: a.id })).rejects.toThrow(/먼저 수정했/)
     expect((await row(b.id)).parentId).toBeNull()
   })
 

@@ -304,7 +304,7 @@ describe('운영 상태·사용자 — 전이표로 한 단계만', () => {
     await disposeAsset(a)
     const row = (await getImportPreview(admin, await upload(['자산번호,이름', `${a.assetNo},새 노트북`]))).rows[0]!
     expect(row.kind).toBe('ERROR')
-    expect(row.errors).toContain('폐기된 자산은 고칠 수 없습니다.')
+    expect(row.errors).toContain('폐기된 자산은 수정할 수 없습니다.')
     expect(await prisma.asset.count({ where: { assetNo: a.assetNo } })).toBe(1)
   })
 
@@ -367,7 +367,7 @@ describe('운영 상태·사용자 — 전이표로 한 단계만', () => {
     for (const status of ['폐기', '']) {
       const row = (await getImportPreview(su, await upload(['자산번호,이름,운영 상태', `${a.assetNo},새 이름,${status}`], su))).rows[0]!
       expect(row.kind).toBe('ERROR')
-      expect(row.errors).toEqual(['폐기된 자산은 고칠 수 없습니다.'])
+      expect(row.errors).toEqual(['폐기된 자산은 수정할 수 없습니다.'])
     }
     expect((await assetOf(a.id)).name).toBe('노트북')
   })
