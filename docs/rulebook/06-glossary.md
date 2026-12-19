@@ -303,6 +303,9 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `ACCESS_LOCATION_IMPORT` | 생성 | 접속 위치 가져오기 |
 | `ACCESS_LOCATION_REVIEW` | 수정 | 접속 위치 확인 |
 | `ACCESS_LOCATION_PURGE` | 시스템 | 보관 기간 정리 |
+| `SESSION_PURGE` | 시스템 | 보관 기간 정리 |
+| `DEVICE_COOKIE_PURGE` | 시스템 | 보관 기간 정리 |
+| `BLOCK_PURGE` | 시스템 | 보관 기간 정리 |
 | `NETWORK_MAP_UPLOAD` | 생성 | 네트워크 구성도 새 판 |
 | `NOTIFICATION_PURGE` | 시스템 | 보관 기간 정리 |
 | `IMPORT_PURGE` | 시스템 | 보관 기간 정리 |
@@ -418,6 +421,8 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `attr_def` | 속성 정의 |
 | `audit_round` | 실사 회차 |
 | `block` | 자동 차단 |
+| `device_cookie` | 신뢰된 기기 |
+| `session` | 로그인 세션 |
 | `change_log` | 변경 이력 |
 | `classification` | 분류 |
 | `contract` | 계약 |

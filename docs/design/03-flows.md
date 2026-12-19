@@ -323,7 +323,7 @@ flowchart TD
 | 첨부 | `ATTACHMENT_ADD` `ATTACHMENT_DELETE` |
 | 의견 | `FEEDBACK_SUBMITTED` — 의견 보내기로 한 줄을 만들었다(라벨 `의견 #n`, 제목은 싣지 않는다) · `FEEDBACK_STATUS_CHANGED` — 상태를 바꿨다(반려면 사유를 함께) · `FEEDBACK_ISSUE_LINKED` — 이슈 주소를 붙이거나 고쳤다(24) · `FEEDBACK_PURGE` — 보관 기간(닫힌 뒤 3년)이 지나 지웠다. 지운 건수와 기준일만(13-116) |
 | 알림 받는 계정 | `NOTIFICATION_RECEIVER_CHANGE` — 최고 관리자가 한 종류의 받는 계정을 바꿨다. 바꾸기 전과 뒤의 계정 목록(17) |
-| 보관 기간 정리 | `ASSET_EVENT_PURGE` `LOGIN_LOG_PURGE` `NOTIFICATION_PURGE` `CHANGE_LOG_PURGE` — 로그 표를 기간이 지나 지웠다는 기록. **`*_PURGE` 는 `change_log` 3년 정리에서도 남는다**(5-4). 한 번에 한 줄, 지운 건수와 기준일(05-operations "보관 기간 정리 작업") |
+| 보관 기간 정리 | `ASSET_EVENT_PURGE` `LOGIN_LOG_PURGE` `NOTIFICATION_PURGE` `CHANGE_LOG_PURGE` — 로그 표를 기간이 지나 지웠다는 기록. `SESSION_PURGE` `DEVICE_COOKIE_PURGE` `BLOCK_PURGE` — 만료된 세션 · 마지막 사용 1년 지난 신뢰된 기기 · 해제 1년 지난 자동 차단을 지웠다는 기록(13-275). **`*_PURGE` 는 `change_log` 3년 정리에서도 남는다**(5-4). 한 번에 한 줄, 지운 건수와 기준일(05-operations "보관 기간 정리 작업") |
 
 ## 7 보안 지원 종료 판정
 

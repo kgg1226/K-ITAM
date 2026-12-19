@@ -501,6 +501,12 @@ const coreJobs: Job[] = [
     cron: '0 2 * * *',
     run: async () => (await import('@/core/app/record/change-log')).purgeChangeLog(),
   },
+  {
+    name: 'session-cleanup',
+    // 매일 02:00 — 만료가 지난 세션 줄(03-decisions 13-275 ①, 리뷰 R-225). 세션 표는 Better Auth(core)의 것이다.
+    cron: '0 2 * * *',
+    run: async () => (await import('@/core/app/access/session')).runSessionCleanup(),
+  },
 ]
 
 /**
