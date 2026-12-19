@@ -11,7 +11,15 @@ export const slot: Slot = {
   ],
   navs: [
     // 자산 화면의 탭. 같은 asset 표의 사고 상태 축이다(rulebook 04-ui).
-    { label: '분실 처리', href: '/incidents', order: 10.2, group: '/assets', can: canReadLoss },
+    // 신고 화면은 목록을 못 보는 사람(자기 자산 신고)도 들어오므로 경로 끝을 화면 제목으로(R-215).
+    {
+      label: '분실 처리',
+      href: '/incidents',
+      order: 10.2,
+      group: '/assets',
+      can: canReadLoss,
+      pages: [{ href: '/incidents/report', label: '분실 신고' }],
+    },
   ],
   assetActions: [
     {

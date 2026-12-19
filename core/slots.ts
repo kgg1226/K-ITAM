@@ -38,6 +38,12 @@ export type NavItem = {
    * 단계 U-6). 비우면 꼬리표를 달지 않는다. `policy.ts` 의 `can*` 을 꽂는다.
    */
   edit?: (ctx: Ctx) => boolean
+  /**
+   * 이 메뉴 아래에 있으나 **화면 제목이 메뉴 이름과 다른 화면**(분실 처리 아래 분실 신고). 상단 경로의 끝을 이 이름으로
+   * 바꾼다(rulebook 04-ui "지금 위치"). 사이드바 · 탭에는 올라가지 않는다. 볼 수 있는지는 메뉴의 `can` 이 아니라
+   * 그 화면이 정한다 — 메뉴를 못 봐도 화면에 들어올 수 있으면(자기 자산 신고) 경로는 보여야 한다.
+   */
+  pages?: readonly { href: string; label: string }[]
 }
 
 /**
@@ -398,10 +404,10 @@ export function navMatches(ctx: Ctx): NavMatch[] {
   const visible = all.filter((n) => !n.can || n.can(ctx))
   const byHref = new Map(all.filter((n) => !n.group).map((n) => [n.href, n]))
   const top = navItems(ctx)
-  const fromNavs = visible.map((n) => {
+  const matchOf = (n: NavItem): NavMatch => {
     // 묶음 메뉴의 화면 — 사이드바는 묶음 줄(주소는 볼 수 있는 첫 탭), 경로는 "묶음 메뉴 › 탭"(rulebook 04-ui "지금 위치")
     const band = n.group ? null : navGroupOf(n.order)
-    if (band) return { href: n.href, root: groupMembers(top, band)[0]!.href, trail: [band.label, n.label] }
+    if (band) return { href: n.href, root: groupMembers(top, band)[0]?.href ?? n.href, trail: [band.label, n.label] }
     const root = n.group ?? n.href
     const head = byHref.get(root)
     const section = head ? sectionOf(head.order) : undefined
@@ -411,10 +417,18 @@ export function navMatches(ctx: Ctx): NavMatch[] {
       ...(n.group ? [n.tab ?? n.label] : []),
     ]
     return { href: n.href, root, trail }
+  }
+  const fromNavs = visible.map(matchOf)
+  // 메뉴 아래 이름이 다른 화면 — 경로 끝만 그 화면 제목으로 바꾼다. 더 긴 주소라 메뉴보다 먼저 맞는다.
+  const fromSubPages = all.flatMap((n) => {
+    if (!n.pages?.length) return []
+    const m = matchOf(n)
+    const head = (m.trail ?? []).slice(0, -1)
+    return n.pages.map((p) => ({ href: p.href, root: m.root, trail: [...head, p.label] }))
   })
   // 메뉴에 없는 코어 화면은 사이드바 항목을 표시하지 않는다(root 가 사이드바에 없다).
   const fromPages = corePages.map((p) => ({ href: p.href, root: p.href, trail: [p.label] }))
-  return [...fromNavs, ...fromPages]
+  return [...fromNavs, ...fromSubPages, ...fromPages]
 }
 
 /**
