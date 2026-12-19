@@ -1,14 +1,15 @@
-// 알림함 · 받는 계정 · Slack 글(03-flows 17, 2026-11-19 03-decisions E-1~E-7). DB 를 쓰는 테스트다.
+// 알림함 · 받는 계정 · 메신저 글(03-flows 17, 2026-11-19 03-decisions E-1~E-7). DB 를 쓰는 테스트다.
 import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { log } from '@/core/infra/log'
 import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { ASSET_MANAGER, asCtx, asSuper, asUser } from '@/tests/ctx'
 import { dropGroups, giveGroup } from '@/tests/db/perm'
 import { Forbidden, Invalid } from '@/core/domain/errors'
-import { flushNotifications, inboxUrl, notify, postSlack, purgeNotifications } from '@/core/app/notify'
+import { flushNotifications, inboxUrl, notify, postMessenger, purgeNotifications } from '@/core/app/notify'
 import { BELL_TAKE, bellOf, countInbox, listInbox, listReceiverRows, markInboxRead, setReceivers } from '@/core/app/notify/inbox'
 
 // 이 파일이 만드는 계정. user 는 cleanDb 가 지우지 않으므로(시드 계정을 남긴다) 끝에서 직접 지운다.
@@ -326,7 +327,7 @@ describe('웹훅으로 실제로 보낸다 — 본문은 {"text": …} 하나', 
 
   it('JSON 의 text 하나로 보낸다', async () => {
     process.env.SLACK_WEBHOOK_URL = url
-    await postSlack('[K-ITAM] 분실 신고 1건')
+    await postMessenger('[K-ITAM] 분실 신고 1건')
     expect(got.at(-1)).toEqual({ body: JSON.stringify({ text: '[K-ITAM] 분실 신고 1건' }), type: 'application/json' })
   })
 
@@ -335,13 +336,13 @@ describe('웹훅으로 실제로 보낸다 — 본문은 {"text": …} 하나', 
     status = 500
     // 실패가 **반드시** 나야 한다 — 성공하면 아래 비교가 null 과 만나 빨개진다.
     const failure = (p: Promise<void>) => p.then(() => null, (e: Error) => e.message)
-    const on500 = await failure(postSlack('x'))
+    const on500 = await failure(postMessenger('x'))
     expect(on500).toBe('Slack 웹훅이 500 로 답했다')
     expect(on500).not.toContain('secret-path')
     status = 200
 
     process.env.SLACK_WEBHOOK_URL = 'http://127.0.0.1:1/services/secret-path'
-    const unreachable = await failure(postSlack('x'))
+    const unreachable = await failure(postMessenger('x'))
     expect(unreachable).toBe('Slack 웹훅에 닿지 못했다')
     expect(unreachable).not.toContain('secret-path')
   })
@@ -349,7 +350,39 @@ describe('웹훅으로 실제로 보낸다 — 본문은 {"text": …} 하나', 
   it('웹훅 주소가 없으면 보내지 못한 것으로 다룬다 — 다시 보낸다', async () => {
     delete process.env.SLACK_WEBHOOK_URL
     // 서버 설정도 화면에서 넣은 주소도 없다(리뷰 R-62 — 예전 문구 "SLACK_WEBHOOK_URL 이 없어")
-    await expect(postSlack('x')).rejects.toThrow('Slack 주소가 없어')
+    await expect(postMessenger('x')).rejects.toThrow('메신저 웹훅 주소가 없어')
+  })
+
+  it('Teams 는 적응형 카드 한 장으로 보낸다(서버 설정 MESSENGER=teams, 13-281)', async () => {
+    process.env.MESSENGER = 'teams'
+    process.env.MESSENGER_WEBHOOK_URL = url
+    try {
+      await postMessenger('[K-ITAM] 분실 신고 1건')
+    } finally {
+      delete process.env.MESSENGER
+      delete process.env.MESSENGER_WEBHOOK_URL
+    }
+    const body = JSON.parse(got.at(-1)!.body) as { type: string; attachments: { content: { body: { text: string }[] } }[] }
+    expect(body.type).toBe('message')
+    expect(body.attachments[0]!.content.body[0]!.text).toBe('[K-ITAM] 분실 신고 1건')
+  })
+
+  it('발송이 실패해도 로그에 웹훅 주소가 없다(절대 규칙 9 · 리뷰 R-234)', async () => {
+    process.env.MESSENGER = 'google-chat'
+    process.env.MESSENGER_WEBHOOK_URL = 'http://127.0.0.1:1/v1/spaces/secret-space/messages?key=k&token=secret-token'
+    const lines: string[] = []
+    const spy = vi.spyOn(log, 'warn').mockImplementation(((...args: unknown[]) => { lines.push(JSON.stringify(args)) }) as never)
+    try {
+      await notify(lost)
+      await flushNotifications(new Date())
+    } finally {
+      spy.mockRestore()
+      delete process.env.MESSENGER
+      delete process.env.MESSENGER_WEBHOOK_URL
+    }
+    expect(lines.length).toBeGreaterThan(0)
+    expect(lines.join('\n')).toContain('알림 발송 실패')
+    expect(lines.join('\n')).not.toMatch(/secret-space|secret-token|127\.0\.0\.1/)
   })
 })
 

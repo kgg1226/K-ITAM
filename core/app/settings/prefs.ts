@@ -23,7 +23,7 @@ export type ReceiveReason = 'RECEIVER' | 'MANAGER' | 'SUPERADMIN'
 export type MyNotifyRowDto = {
   kind: NotifyKind
   label: string
-  /** Slack 으로도 가는 종류인가. */
+  /** 메신저로도 가는 종류인가(13-281). */
   slack: boolean
   reasons: ReceiveReason[]
   /** 관리 책임자로 받으면 맡은 소프트웨어 요약 — "Slack 외 1건". 아니면 null. */

@@ -11,6 +11,8 @@ export type SearchableSetting = { label: string; path: string; description: stri
  */
 export const SEARCH_ALIASES: Readonly<Record<string, string>> = {
   슬랙: 'slack',
+  팀즈: 'teams',
+  구글챗: 'googlechat',
   아이피: 'ip',
   웹훅: 'webhook',
   세션: 'session',

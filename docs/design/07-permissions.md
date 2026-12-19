@@ -50,7 +50,7 @@
 | 변경 이력 `change_log` | 변경 이력 조회, 즉시 내보내기의 변경 이력 대상 | — | — | 조회 | 조회 |
 | 로그인 이력 `login_log` | 로그인 이력, 즉시 내보내기의 로그인 이력 대상 | — | — | 조회 | 없음 |
 | 회사 정보 `company` | 관리자 설정의 회사 정보 | 회사명 · 아이콘 · 자산번호 양식 | — | 수정 | 조회 |
-| 알림 · Slack `notify` | 알림 수신 계정 리스트 | 수신 계정 지정, Slack 발송 종류, 시험 발송 | — | 수정 | 조회 |
+| 알림 · 메신저 `notify` | 알림 수신 계정 리스트 | 수신 계정 지정, 메신저 선택 · 웹훅 주소, 메신저 발송 종류, 시험 발송 | — | 수정 | 조회 |
 | 접속 보안 `access_security` | 허용 IP · 차단 목록 | 허용 IP **추가**, 차단 해제 · 영구 전환 | — | 수정 | 없음 |
 
 자산 담당자의 기본값은 "그 자리에 `ADMIN` 이 하던 일" 과 같다(05-questions U3-1 — 직무는 지금처럼 편집 · 지우기, 알림 수신 계정 지정은 지금처럼 못 함). 다른 곳은 비용(조회)과 회사 정보(조회, 새 화면) 둘뿐이다. 비용 · 계약을 조회로 둔 것은 기존에 비용 조회와 관리가 같은 역할이었던 것을 **둘로 가른 첫 자리**이므로, 마이그레이션 뒤 최고 관리자가 그룹에서 삭제로 올리면 지금과 똑같아진다.
@@ -132,8 +132,8 @@
 | 알림함 조회 · 읽음 표시 | — | **자기에게 온 것만.** 받을 알림이 하나라도 있는 사람에게 메뉴가 보인다 |
 | 의견 보내기(머리의 단추 — 03-flows 24) | **모두** — 로그인한 누구나. 적은 뒤에는 자기 의견도 열어 보지 못하고 상태가 바뀌면 알림함으로 받는다(13-113) | — |
 | 의견함(보기 · 상태 · Git 작업 · 이슈 주소) | — | 최고 관리자. 다른 사람에게 의견함 주소 · api 는 404 |
-| 알림 · Slack 탭 조회(받는 계정 · Slack 발송 · 연결 상태) | — | `notify` 조회 |
-| 알림 수신 계정 지정 · Slack 발송 종류 · 시험 발송 | — | `notify` 수정 |
+| 알림 · 메신저 탭 조회(받는 계정 · 메신저 발송 · 연결 상태) | — | `notify` 조회 |
+| 알림 수신 계정 지정 · 메신저 선택 · 웹훅 주소 · 메신저 발송 종류 · 시험 발송 | — | `notify` 수정 |
 | 일반 설정(화면 테마 · 받을 알림 끄기 · 화면 안내 다시 보기) | **모두** — 자기 설정만. 받을 알림은 수신 계정으로 받는 종류만 끈다 | — |
 | 회사 정보 탭 조회 | — | `company` 조회 |
 | 회사명·자산번호 양식 (아이콘은 단계 U 밖 — 05-questions U6-3) | — | `company` 수정 |
@@ -298,7 +298,7 @@ export const canAcceptManager = (ctx: Ctx, o: { managerPendingId: string | null 
 export const canReleaseBlock = (ctx: Ctx) => canEdit(ctx, 'access_security')
 export const canReadCompany = (ctx: Ctx) => canRead(ctx, 'company') // 관리자 설정 › 회사 정보 탭(조회 꼬리표)
 export const canEditCompany = (ctx: Ctx) => canEdit(ctx, 'company') // 회사명 · 자산번호 양식 저장
-export const canReadNotifySettings = (ctx: Ctx) => canRead(ctx, 'notify') // 알림 · Slack 탭. 수신 계정 지정 · Slack 발송 · 시험 발송은 canAssignNotification(notify 수정)
+export const canReadNotifySettings = (ctx: Ctx) => canRead(ctx, 'notify') // 알림 · 메신저 탭. 수신 계정 지정 · 메신저 선택 · 메신저 발송 · 시험 발송은 canAssignNotification(notify 수정)
 /** 프로필 메뉴의 "관리자 설정" — 탭이 하나라도 열릴 때만(열 수 없는 메뉴는 올리지 않는다) */
 export const canOpenAdminSettings = (ctx: Ctx) =>
   canReadCompany(ctx) || canReadNotifySettings(ctx) || canReadIpGuard(ctx) || canManageAccount(ctx) // 라이선스 탭(U-8, 리뷰 34)

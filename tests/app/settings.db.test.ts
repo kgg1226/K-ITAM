@@ -9,8 +9,8 @@ import { giveGroup } from '@/tests/db/perm'
 import { Forbidden, Invalid } from '@/core/domain/errors'
 import { notify, readSlackKinds } from '@/core/app/notify'
 import { listInbox, listReceiverRows, setReceivers } from '@/core/app/notify/inbox'
-import { getSlackStatus, saveNotifySettings, saveSlackUrl, sendSlackTest, setSlackKind } from '@/core/app/notify/settings'
-import { postSlack } from '@/core/app/notify'
+import { getMessengerStatus, saveMessenger, saveNotifySettings, saveWebhookUrl, sendMessengerTest, setSlackKind } from '@/core/app/notify/settings'
+import { flushNotifications, postMessenger } from '@/core/app/notify'
 import { getCompany, readCompanyName, updateCompany } from '@/core/app/settings/company'
 import { IP_GUIDE, boxGuides, dismissGuide, dismissedGuidesOf, listMyNotifications, resetGuides, restoreGuide, setNotificationMute } from '@/core/app/settings/prefs'
 import { issueAssetNo } from '@/core/app/asset/asset-no'
@@ -59,6 +59,8 @@ beforeEach(async () => {
   await clean()
   await makeUsers()
   delete process.env.SLACK_WEBHOOK_URL
+  delete process.env.MESSENGER_WEBHOOK_URL
+  delete process.env.MESSENGER
   delete process.env.DEMO_MODE
   delete process.env.VERCEL
 })
@@ -145,7 +147,7 @@ describe('받을 알림 목록(screens.md "일반 설정")', () => {
   })
 })
 
-describe('관리자 설정 › 알림 · Slack(03-flows 17, U6-2 · U6-3)', () => {
+describe('관리자 설정 › 알림 · 메신저(03-flows 17, U6-2 · U6-3)', () => {
   it('조회만 가능하면 표는 보이되 고를 거리(candidates)가 없다 · 받는 계정은 이름으로 보인다', async () => {
     await setReceivers(su, { kind: 'LOST_REPORTED', userIds: [A] })
     const rows = await listReceiverRows(a) // 자산 담당자는 notify 조회
@@ -195,7 +197,7 @@ describe('관리자 설정 › 알림 · Slack(03-flows 17, U6-2 · U6-3)', () =
     expect(recv.map((r) => r.entityId)).toEqual(['LOST_REPORTED'])
     const set = await prisma.changeLog.findMany({ where: { type: 'SETTING_UPDATE', entityId: 'notifyChannels' } })
     expect(set).toHaveLength(1)
-    expect(set[0]!.label).toBe('Slack 발송 — 분실 신고 끔 · 만료 알림 켬')
+    expect(set[0]!.label).toBe('메신저 발송 — 분실 신고 끔 · 만료 알림 켬')
     // 한 번의 저장에서 나온 이력은 같은 시각 · 같은 수행자다
     expect(new Set([...recv, ...set].map((r) => r.actorId))).toEqual(new Set([editor.userId]))
   })
@@ -223,119 +225,219 @@ describe('관리자 설정 › 알림 · Slack(03-flows 17, U6-2 · U6-3)', () =
     expect(await prisma.changeLog.count()).toBe(0)
   })
 
-  it('연결 상태 — 웹훅 없음 · 기록 없음 · 연결됨 · 발송 실패', async () => {
-    expect((await getSlackStatus(a)).state).toBe('NOT_SET')
+  it('연결 상태 — 웹훅 없음 · 기록 없음 · 연결됨 · 발송 실패(n일 · 2일 넘으면 주황)', async () => {
+    expect((await getMessengerStatus(a)).state).toBe('NOT_SET')
     process.env.SLACK_WEBHOOK_URL = 'https://hooks.example.invalid/test'
-    expect((await getSlackStatus(a)).state).toBe('NO_HISTORY')
+    expect((await getMessengerStatus(a)).state).toBe('NO_HISTORY')
     const sentAt = new Date('2026-11-23T00:12:00Z')
     await prisma.notificationLog.create({
       data: { kind: 'LOST_REPORTED', title: 't', body: 'b', channel: 'SLACK', result: 'SENT', sentAt, createdAt: new Date('2026-11-23T00:11:00Z') },
     })
-    // 서버 설정 주소 — 어디서 왔는지만, 끝 네 자리도 싣지 않는다(리뷰 R-62)
-    expect(await getSlackStatus(a)).toEqual({ state: 'CONNECTED', lastSentAt: '2026-11-23 09:12', source: 'ENV', tail: null })
-    await prisma.notificationLog.create({
-      data: { kind: 'LOST_REPORTED', title: 't', body: 'b', channel: 'SLACK', result: 'PENDING', retryCount: 1, nextTryAt: new Date() },
+    // 서버 설정 주소 — 어디서 왔는지만, 끝 네 자리도 싣지 않는다(리뷰 R-62). 예전 이름 SLACK_WEBHOOK_URL 은 Slack
+    expect(await getMessengerStatus(a)).toEqual({
+      messenger: 'SLACK', state: 'CONNECTED', lastSentAt: '2026-11-23 09:12', failDays: 0, warn: false, source: 'ENV', tail: null,
     })
-    expect((await getSlackStatus(a)).state).toBe('FAILING')
-    await expect(getSlackStatus(us)).rejects.toBeInstanceOf(Forbidden)
+    await prisma.notificationLog.create({
+      data: {
+        kind: 'LOST_REPORTED', title: 't', body: 'b', channel: 'SLACK', result: 'PENDING', retryCount: 1, nextTryAt: new Date(),
+        createdAt: new Date('2026-12-17T01:00:00Z'),
+      },
+    })
+    expect(await getMessengerStatus(a, new Date('2026-12-19T03:00:00Z'))).toMatchObject({ state: 'FAILING', failDays: 2, warn: false })
+    expect(await getMessengerStatus(a, new Date('2026-12-20T03:00:00Z'))).toMatchObject({ state: 'FAILING', failDays: 3, warn: true })
+    await expect(getMessengerStatus(us)).rejects.toBeInstanceOf(Forbidden)
   })
 
   it('시험 발송 글에 이름 · 이메일 · IP 가 없다 — 고정 문구만 그 자리에서 보내고 기록하지 않는다(완료 조건)', async () => {
     process.env.SLACK_WEBHOOK_URL = 'https://hooks.example.invalid/test'
     const sent: string[] = []
-    await sendSlackTest(su, async (text) => { sent.push(text) })
+    await sendMessengerTest(su, async (text) => { sent.push(text) })
     expect(sent).toHaveLength(1)
     const user = await prisma.user.findUniqueOrThrow({ where: { id: SU }, select: { name: true, email: true } })
     expect(sent[0]).not.toContain(user.name)
     expect(sent[0]).not.toContain(user.email)
     expect(sent[0]).not.toMatch(/@/)
-    expect(sent[0]).toMatch(/^\[K-ITAM\] Slack 연결 시험 — 알림함에서 확인하십시오: /)
+    expect(sent[0]).toMatch(/^\[K-ITAM\] 메신저 연결 시험 — 알림함에서 확인하십시오: /)
     expect(await prisma.notificationLog.count()).toBe(0)
     // 실패하면 고칠 방법을 적어 알린다 · 수정 권한이 없으면 막는다 · 웹훅이 없으면 보내지 않는다
-    await expect(sendSlackTest(su, async () => { throw new Error('boom') })).rejects.toBeInstanceOf(Invalid)
-    await expect(sendSlackTest(a, async () => {})).rejects.toBeInstanceOf(Forbidden)
+    await expect(sendMessengerTest(su, async () => { throw new Error('boom') })).rejects.toThrow('Slack 으로 보내지 못했습니다')
+    await expect(sendMessengerTest(a, async () => {})).rejects.toBeInstanceOf(Forbidden)
     delete process.env.SLACK_WEBHOOK_URL
-    await expect(sendSlackTest(su, async () => { sent.push('x') })).rejects.toBeInstanceOf(Invalid)
+    await expect(sendMessengerTest(su, async () => { sent.push('x') })).rejects.toBeInstanceOf(Invalid)
     expect(sent).toHaveLength(1)
   })
 })
 
-// "Slack 주소" 칸(03-decisions 13-147, 03-flows 17, 리뷰 R-62). 예시 주소는 지어낸 값이고 실제 Slack 으로 보내지 않는다(가짜 fetch).
+// "웹훅 주소" 칸(03-decisions 13-147 · 13-281, 03-flows 17, 리뷰 R-62 · R-234). 예시 주소는 지어낸 값이고 실제 메신저로 보내지 않는다(가짜 fetch).
 const HOOK = 'https://hooks.slack.com/services/T0000EXAMPLE/B0000EXAMPLE/secretEXAMPLEwxyz'
+const TEAMS = 'https://prod-00.example-region.logic.azure.com:443/workflows/0000example/triggers/manual/paths/invoke?api-version=2016-06-01&sig=secretEXAMPLEteam'
+const GCHAT = 'https://chat.googleapis.com/v1/spaces/AAAAexample/messages?key=EXAMPLEkey&token=secretEXAMPLEchat'
 
-describe('관리자 설정 › 알림 · Slack — Slack 주소 칸(13-147, 리뷰 R-62)', () => {
+describe('관리자 설정 › 알림 · 메신저 — 웹훅 주소 칸(13-147, 리뷰 R-62)', () => {
   it('넣으면 화면에서 넣은 주소로 연결 — dto 에는 어디서 왔는지와 끝 네 자리만, 이력에는 값이 없다', async () => {
-    expect(await getSlackStatus(a)).toMatchObject({ state: 'NOT_SET', source: 'NONE', tail: null })
-    const dto = await saveSlackUrl(editor, `  ${HOOK}  `)
-    expect(dto).toEqual({ state: 'NO_HISTORY', lastSentAt: null, source: 'SETTING', tail: 'wxyz' })
+    expect(await getMessengerStatus(a)).toMatchObject({ messenger: 'SLACK', state: 'NOT_SET', source: 'NONE', tail: null })
+    const dto = await saveWebhookUrl(editor, `  ${HOOK}  `)
+    expect(dto).toEqual({ messenger: 'SLACK', state: 'NO_HISTORY', lastSentAt: null, failDays: 0, warn: false, source: 'SETTING', tail: 'wxyz' })
     expect(JSON.stringify(dto)).not.toContain('secretEXAMPLE')
-    expect(JSON.stringify(await getSlackStatus(a))).not.toContain('hooks.slack.com')
-    expect((await prisma.appSetting.findUniqueOrThrow({ where: { id: 1 }, select: { slackWebhookUrl: true } })).slackWebhookUrl).toBe(HOOK)
+    expect(JSON.stringify(await getMessengerStatus(a))).not.toContain('hooks.slack.com')
+    expect((await prisma.appSetting.findUniqueOrThrow({ where: { id: 1 }, select: { messengerWebhookUrl: true } })).messengerWebhookUrl).toBe(HOOK)
     // 이력 — "바꿨다" 한 줄, 전 · 후 값 없음
-    const log = await prisma.changeLog.findMany({ where: { type: 'SETTING_UPDATE', entityId: 'slackWebhookUrl' } })
+    const log = await prisma.changeLog.findMany({ where: { type: 'SETTING_UPDATE', entityId: 'messengerWebhookUrl' } })
     expect(log).toHaveLength(1)
-    expect(log[0]).toMatchObject({ label: 'Slack 주소를 바꿨다', before: null, after: null, actorId: editor.userId })
+    expect(log[0]).toMatchObject({ label: 'Slack 웹훅 주소를 바꿨다', before: null, after: null, actorId: editor.userId })
     expect(JSON.stringify(log)).not.toContain('hooks.slack.com')
     // 같은 값이면 아무것도 바꾸지 않는다
-    await saveSlackUrl(editor, HOOK)
-    expect(await prisma.changeLog.count({ where: { entityId: 'slackWebhookUrl' } })).toBe(1)
+    await saveWebhookUrl(editor, HOOK)
+    expect(await prisma.changeLog.count({ where: { entityId: 'messengerWebhookUrl' } })).toBe(1)
     // 빈 값은 지우기 — "지웠다", 다시 연결 안 됨
-    expect(await saveSlackUrl(editor, '   ')).toMatchObject({ state: 'NOT_SET', source: 'NONE', tail: null })
-    expect((await prisma.appSetting.findUniqueOrThrow({ where: { id: 1 }, select: { slackWebhookUrl: true } })).slackWebhookUrl).toBeNull()
-    const labels = (await prisma.changeLog.findMany({ where: { entityId: 'slackWebhookUrl' }, orderBy: { at: 'asc' } })).map((l) => l.label)
-    expect(labels).toEqual(['Slack 주소를 바꿨다', 'Slack 주소를 지웠다'])
+    expect(await saveWebhookUrl(editor, '   ')).toMatchObject({ state: 'NOT_SET', source: 'NONE', tail: null })
+    expect((await prisma.appSetting.findUniqueOrThrow({ where: { id: 1 }, select: { messengerWebhookUrl: true } })).messengerWebhookUrl).toBeNull()
+    const labels = (await prisma.changeLog.findMany({ where: { entityId: 'messengerWebhookUrl' }, orderBy: { at: 'asc' } })).map((l) => l.label)
+    expect(labels).toEqual(['Slack 웹훅 주소를 바꿨다', 'Slack 웹훅 주소를 지웠다'])
   })
 
-  it('받지 않는 주소 · 권한 없음은 막고, 거절 글에 넣은 값이 없다', async () => {
+  it('받지 않는 주소 · 다른 메신저의 주소 · 권한 없음은 막고, 거절 글에 넣은 값이 없다', async () => {
     const bad = 'https://evil.example/services/leak-me'
-    const err = await saveSlackUrl(editor, bad).catch((e: unknown) => e)
+    const err = await saveWebhookUrl(editor, bad).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(Invalid)
-    expect((err as Error).message).toBe('Slack 에서 만든 Incoming Webhook 주소만 넣을 수 있습니다.')
+    expect((err as Error).message).toBe('Slack 에서 만든 웹훅 주소만 넣을 수 있습니다.')
     expect((err as Error).message).not.toContain('leak-me')
-    await expect(saveSlackUrl(editor, 'http://hooks.slack.com/services/T0/B0/x')).rejects.toBeInstanceOf(Invalid)
+    await expect(saveWebhookUrl(editor, 'http://hooks.slack.com/services/T0/B0/x')).rejects.toBeInstanceOf(Invalid)
+    await expect(saveWebhookUrl(editor, TEAMS)).rejects.toThrow('Slack 에서 만든 웹훅 주소만')
     // notify 조회만 가능한 자산 담당자 · 일반 사용자는 못 바꾼다
-    await expect(saveSlackUrl(a, HOOK)).rejects.toBeInstanceOf(Forbidden)
-    await expect(saveSlackUrl(us, HOOK)).rejects.toBeInstanceOf(Forbidden)
-    expect(await prisma.changeLog.count({ where: { entityId: 'slackWebhookUrl' } })).toBe(0)
+    await expect(saveWebhookUrl(a, HOOK)).rejects.toBeInstanceOf(Forbidden)
+    await expect(saveWebhookUrl(us, HOOK)).rejects.toBeInstanceOf(Forbidden)
+    await expect(saveMessenger(a, 'TEAMS')).rejects.toBeInstanceOf(Forbidden)
+    await expect(saveMessenger(editor, 'MAIL')).rejects.toThrow('모르는 메신저입니다.')
+    expect(await prisma.changeLog.count({ where: { entityId: { in: ['messengerWebhookUrl', 'messenger'] } } })).toBe(0)
   })
 
-  it('서버 설정이 먼저 — 있으면 칸을 잠그고(저장 막음) 그 주소로 보낸다', async () => {
-    await saveSlackUrl(editor, HOOK)
+  it('서버 설정이 먼저 — 있으면 두 칸을 잠그고(저장 막음) 그 메신저 · 주소로 보낸다', async () => {
+    await saveWebhookUrl(editor, HOOK)
     process.env.SLACK_WEBHOOK_URL = 'https://hooks.slack.com/services/ENV0EXAMPLE/B0/envEXAMPLE'
-    expect(await getSlackStatus(a)).toMatchObject({ state: 'NO_HISTORY', source: 'ENV', tail: null })
-    await expect(saveSlackUrl(editor, '')).rejects.toThrow('서버 설정으로 연결되어 있어 바꿀 수 없습니다')
-    const fetched: string[] = []
+    expect(await getMessengerStatus(a)).toMatchObject({ messenger: 'SLACK', state: 'NO_HISTORY', source: 'ENV', tail: null })
+    await expect(saveWebhookUrl(editor, '')).rejects.toThrow('서버 설정으로 연결되어 있어 바꿀 수 없습니다')
+    await expect(saveMessenger(editor, 'TEAMS')).rejects.toThrow('서버 설정으로 연결되어 있어 바꿀 수 없습니다')
+    const fetched: { url: string; body: unknown }[] = []
     const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      fetched.push(String(input))
+      fetched.push({ url: String(input), body: JSON.parse(String(init?.body)) })
       // 리디렉션을 따르지 않는다 — 받은 주소에서 다른 곳으로 넘어가지 않게
       expect(init?.redirect).toBe('error')
       return new Response('ok', { status: 200 })
     })
     try {
-      await postSlack('시험')
+      await postMessenger('시험')
+      // 새 이름 MESSENGER_WEBHOOK_URL 이 예전 이름보다 먼저, 메신저는 MESSENGER
+      process.env.MESSENGER = 'google-chat'
+      process.env.MESSENGER_WEBHOOK_URL = GCHAT
+      expect(await getMessengerStatus(a)).toMatchObject({ messenger: 'GOOGLE_CHAT', source: 'ENV' })
+      await postMessenger('시험')
       delete process.env.SLACK_WEBHOOK_URL
-      await postSlack('시험')
+      delete process.env.MESSENGER_WEBHOOK_URL
+      delete process.env.MESSENGER
+      await postMessenger('시험')
     } finally {
       spy.mockRestore()
     }
     // 서버 설정이 있을 때는 그것, 지우면 화면에서 넣은 주소
-    expect(fetched).toEqual(['https://hooks.slack.com/services/ENV0EXAMPLE/B0/envEXAMPLE', HOOK])
+    expect(fetched.map((f) => f.url)).toEqual(['https://hooks.slack.com/services/ENV0EXAMPLE/B0/envEXAMPLE', GCHAT, HOOK])
+    expect(fetched[1]!.body).toEqual({ text: '시험' })
   })
 
   it('시연 환경에서는 바꿀 수 없다 — 시연 계정이 남의 채널로 돌려 놓지 않게', async () => {
     process.env.DEMO_MODE = '1'
     process.env.VERCEL = '1'
-    await expect(saveSlackUrl(editor, HOOK)).rejects.toThrow('시연 환경에서는 바꿀 수 없습니다.')
-    await expect(saveSlackUrl(su, '')).rejects.toThrow('시연 환경에서는 바꿀 수 없습니다.')
-    expect(await prisma.changeLog.count({ where: { entityId: 'slackWebhookUrl' } })).toBe(0)
+    await expect(saveWebhookUrl(editor, HOOK)).rejects.toThrow('시연 환경에서는 바꿀 수 없습니다.')
+    await expect(saveWebhookUrl(su, '')).rejects.toThrow('시연 환경에서는 바꿀 수 없습니다.')
+    await expect(saveMessenger(su, 'TEAMS')).rejects.toThrow('시연 환경에서는 바꿀 수 없습니다.')
+    expect(await prisma.changeLog.count({ where: { entityId: { in: ['messengerWebhookUrl', 'messenger'] } } })).toBe(0)
   })
 
   it('화면에서 넣은 주소로도 시험 발송 — 주소가 없으면 칸에 넣으라고 알린다', async () => {
-    await expect(sendSlackTest(su, async () => {})).rejects.toThrow('"Slack 주소" 칸')
-    await saveSlackUrl(su, HOOK)
+    await expect(sendMessengerTest(su, async () => {})).rejects.toThrow('"웹훅 주소" 칸')
+    await saveWebhookUrl(su, HOOK)
     const sent: string[] = []
-    await sendSlackTest(su, async (text) => { sent.push(text) })
+    await sendMessengerTest(su, async (text) => { sent.push(text) })
     expect(sent).toHaveLength(1)
+  })
+})
+
+describe('관리자 설정 › 알림 · 메신저 — 메신저 선택(13-281, 리뷰 R-234)', () => {
+  it('바꾸면 넣어 둔 주소를 지우고 이력 한 줄(주소 값 없음), 새 메신저의 꼴만 받는다', async () => {
+    await saveWebhookUrl(editor, HOOK)
+    const dto = await saveMessenger(editor, 'TEAMS')
+    expect(dto).toMatchObject({ messenger: 'TEAMS', state: 'NOT_SET', source: 'NONE', tail: null })
+    const row = await prisma.appSetting.findUniqueOrThrow({ where: { id: 1 }, select: { messenger: true, messengerWebhookUrl: true } })
+    expect(row).toEqual({ messenger: 'TEAMS', messengerWebhookUrl: null })
+    const log = await prisma.changeLog.findMany({ where: { entityId: 'messenger' } })
+    expect(log).toHaveLength(1)
+    expect(log[0]).toMatchObject({ label: '메신저 Slack → Microsoft Teams · 웹훅 주소 지움', before: { messenger: 'SLACK' }, after: { messenger: 'TEAMS' } })
+    expect(JSON.stringify(log)).not.toContain('secretEXAMPLE')
+    // 같은 값이면 아무것도 바꾸지 않는다
+    await saveMessenger(editor, 'TEAMS')
+    expect(await prisma.changeLog.count({ where: { entityId: 'messenger' } })).toBe(1)
+    // Teams 꼴만 받는다
+    await expect(saveWebhookUrl(editor, HOOK)).rejects.toThrow('Microsoft Teams 에서 만든 웹훅 주소만')
+    expect(await saveWebhookUrl(editor, TEAMS)).toMatchObject({ messenger: 'TEAMS', source: 'SETTING', tail: 'team' })
+  })
+
+  it('Teams 는 적응형 카드, Google Chat 은 text 로 같은 한 줄을 보낸다', async () => {
+    await saveMessenger(editor, 'TEAMS')
+    await saveWebhookUrl(editor, TEAMS)
+    const bodies: unknown[] = []
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      bodies.push(JSON.parse(String(init?.body)))
+      // Teams Workflows 는 202 로 답한다
+      return new Response(null, { status: 202 })
+    })
+    try {
+      await postMessenger('[K-ITAM] 분실 신고 1건')
+      await saveMessenger(editor, 'GOOGLE_CHAT')
+      await saveWebhookUrl(editor, GCHAT)
+      await postMessenger('[K-ITAM] 분실 신고 1건')
+    } finally {
+      spy.mockRestore()
+    }
+    expect(bodies[0]).toMatchObject({
+      type: 'message',
+      attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive', content: { type: 'AdaptiveCard', body: [{ type: 'TextBlock', text: '[K-ITAM] 분실 신고 1건', wrap: true }] } }],
+    })
+    expect(bodies[1]).toEqual({ text: '[K-ITAM] 분실 신고 1건' })
+  })
+
+  it('메신저를 바꿔도 기다리는 알림은 그대로 새 메신저로 간다 · 사용 안 함이면 새 알림은 알림함으로만', async () => {
+    await saveWebhookUrl(editor, HOOK)
+    // Slack 으로 보내려다 실패해 다시 보낼 줄 하나
+    await notify({ kind: 'LOST_REPORTED', title: '분실 신고', body: 'b', href: null })
+    const failed = await flushNotifications(new Date(), async () => { throw new Error('boom') })
+    expect(failed.sent).toBe(0)
+    const pending = await prisma.notificationLog.findFirstOrThrow({ select: { id: true, channel: true, result: true, retryCount: true } })
+    expect(pending).toMatchObject({ channel: 'SLACK', result: 'PENDING', retryCount: 1 })
+    // Teams 로 바꾼다 — 기다리는 줄은 지워지지도 끝나지도 않는다
+    await saveMessenger(editor, 'TEAMS')
+    await saveWebhookUrl(editor, TEAMS)
+    expect(await prisma.notificationLog.findUniqueOrThrow({ where: { id: pending.id }, select: { result: true } })).toEqual({ result: 'PENDING' })
+    const urls: string[] = []
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      urls.push(String(input))
+      return new Response(null, { status: 202 })
+    })
+    try {
+      const r = await flushNotifications(new Date(Date.now() + 2 * 60_000))
+      expect(r.sent).toBe(1)
+    } finally {
+      spy.mockRestore()
+    }
+    expect(urls).toEqual([TEAMS])
+    expect(await prisma.notificationLog.findUniqueOrThrow({ where: { id: pending.id }, select: { result: true } })).toEqual({ result: 'SENT' })
+    // 사용 안 함 — 메신저로 보낼 종류라도 알림함으로만(SYSTEM)
+    await saveMessenger(editor, 'NONE')
+    expect(await getMessengerStatus(a)).toMatchObject({ messenger: 'NONE', state: 'OFF' })
+    await notify({ kind: 'LOST_REPORTED', title: '분실 신고 2', body: 'b', href: null })
+    const last = await prisma.notificationLog.findFirstOrThrow({ where: { title: '분실 신고 2' }, select: { channel: true } })
+    expect(last.channel).toBe('SYSTEM')
+    await expect(saveWebhookUrl(editor, HOOK)).rejects.toThrow('메신저를 먼저 선택하십시오.')
+    await expect(sendMessengerTest(su, async () => {})).rejects.toThrow('메신저를 사용하지 않도록')
   })
 })
 

@@ -170,8 +170,12 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 | (설치처 Jamf Pro 주소 `JAMF_URL`) | `core/app/endpoint/index.ts` | PC 보안 상태 수집 — Jamf Pro API 토큰 · computers-inventory 조회. 호스트는 설치처 설정이라 코드에 글자가 없다. `https://` 만 받는다 | 05-operations "PC 보안 상태 수집" · 03-decisions 13-278 |
 | `api.github.com` | `modules/feedback/github.ts` | 의견함의 비슷한 묶음 · 묶음 현황(토큰 없음, 3초) | 03-decisions 13-131 |
 | `github.com` | — | 새 이슈 · 비공개 신고 화면 링크. 서버가 부르지 않는다 — 브라우저가 새 창으로 연다 | 13-71 · 13-129 |
-| `hooks.slack.com` | `core/app/notify/index.ts` | 중요 알림 · 시험 발송. 주소는 비밀이라 코드에는 받는 꼴의 앞부분(`https://hooks.slack.com/services/`)만 있다 — 서버 설정 `SLACK_WEBHOOK_URL` 이 먼저, 없으면 관리자 설정의 "Slack 주소"(13-147). 그 앞부분으로 시작하지 않는 주소는 저장하지 않아 서버가 다른 곳으로 보내지 않는다 | 05-operations "외부 연동" · 13-147 |
-| `docs.slack.dev` | — | "Slack 주소" 칸 아래 만드는 법 안내 링크(Incoming Webhook 문서). 서버가 부르지 않는다 — 브라우저가 새 창으로 연다 | 13-147 |
+| `hooks.slack.com` | `core/app/notify/index.ts` | 중요 알림 · 시험 발송(메신저 Slack). 주소는 비밀이라 코드에는 받는 꼴의 앞부분(`https://hooks.slack.com/services/`)만 있다 — 서버 설정 `MESSENGER_WEBHOOK_URL`(옛 이름 `SLACK_WEBHOOK_URL`)이 먼저, 없으면 관리자 설정의 "웹훅 주소"(13-147 · 13-281). 선택한 메신저의 꼴로 시작하지 않는 주소는 저장하지 않아 서버가 다른 곳으로 보내지 않는다 | 05-operations "외부 연동" · 13-147 · 리뷰 R-234 |
+| `chat.googleapis.com` | `core/app/notify/index.ts` | 메신저 Google Chat 의 수신 웹훅(`https://chat.googleapis.com/v1/spaces/…/messages?key=…&token=…`). 받는 꼴 · 주소 규칙은 위 줄과 같다 | 05-operations "외부 연동" · 리뷰 R-234 |
+| (Teams 워크플로 웹훅 `<이름>.logic.azure.com` · `<이름>.environment.api.powerplatform.com`) | `core/app/notify/index.ts` | 메신저 Microsoft Teams. 주소는 Teams 워크플로가 만들어 앞부분이 설치처마다 달라 코드에는 끝 도메인 꼴만 있다. Office 365 커넥터는 2026년 5월에 없어져 워크플로 주소만 받는다. 규칙은 위 줄과 같다 | 05-operations "외부 연동" · 리뷰 R-234 |
+| `docs.slack.dev` | — | 메신저 Slack 을 선택하면 "웹훅 주소" 칸 옆에 보이는 만드는 법 링크(Incoming Webhook 문서). 서버가 부르지 않는다 — 브라우저가 새 창으로 연다 | 13-147 · 리뷰 R-234 |
+| `support.microsoft.com` | — | 같은 자리, 메신저 Microsoft Teams 의 만드는 법 링크(워크플로로 웹훅 만들기). 서버가 부르지 않는다 | 리뷰 R-234 |
+| `developers.google.com` | — | 같은 자리, 메신저 Google Chat 의 만드는 법 링크(수신 웹훅 만들기). 서버가 부르지 않는다 | 리뷰 R-234 |
 | `db-ip.com` | — | 기록 › "접속 위치" 탭 아래 IP 위치 DB 출처 표시 링크(CC BY 4.0 의무). 서버가 부르지 않는다 — DB 파일은 운영자가 받아 둔다 | 13-257 · 위 "IP 위치 DB" |
 
 ### 금지 구문

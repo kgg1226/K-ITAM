@@ -16,7 +16,7 @@ async function shot(page: Page, name: string) {
 const blank = { serial: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null }
 
 const GONE = {
-  settings: ['본인 화면에만 적용되는', '시스템 전체에 적용되는 설정은', '수신 계정으로 지정되었거나', 'Slack 발송만 알림 종류별로'],
+  settings: ['본인 화면에만 적용되는', '시스템 전체에 적용되는 설정은', '수신 계정으로 지정되었거나', '메신저 발송만 알림 종류별로'],
   report: ['잃어버렸는지 한 번 더 확인합니다', '신고하면 관리자에게 알림이 가고'],
   org: ['조직도에서 조직을 선택하면', '조직을 선택하면 상세가', '최상위 조직을 먼저 만듭니다'],
 }
@@ -33,8 +33,8 @@ test('일반 설정 — 머리 설명 · 받을 알림 설명이 없고 정의�
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('일반 설정')
     await expect(page.locator('.page-head__text > p')).toHaveCount(0)
     await expect(page.locator('#notify .form-help')).toHaveCount(0)
-    // 시험 계정은 최고 관리자 — Slack 스위치 설명까지 이름표 title 에 붙는다
-    await expect(page.locator('#notify .settings__label')).toHaveAttribute('title', /받는 사람이 모두 끄면 최고 관리자가 대신 받습니다\..*Slack 발송만/)
+    // 시험 계정은 최고 관리자 — 메신저 스위치 설명까지 이름표 title 에 붙는다
+    await expect(page.locator('#notify .settings__label')).toHaveAttribute('title', /받는 사람이 모두 끄면 최고 관리자가 대신 받습니다\..*메신저 발송만/)
     await noneOf(page, GONE.settings)
     expect(await overflowsX(page)).toBe(false)
     await shot(page, `r213-settings-light-${width}`)

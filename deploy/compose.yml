@@ -46,7 +46,10 @@ x-app: &app
     CLOUD_AWS_ROLE_ARN: ${CLOUD_AWS_ROLE_ARN:-}
     # 접속 위치 기록의 IP 위치 DB(06-tech-choices "IP 위치 DB", 리뷰 R-195). 운영자가 ./geo 에 받아 두고 파일 이름을 적는다. 비면 판정하지 않는다.
     ACCESS_GEO_CSV: ${ACCESS_GEO_CSV:-}
-    # 중요 알림 5종을 Slack 으로도 알린다(03-flows 17). 비어 있으면 보내지 못하고 알림함에만 남는다.
+    # 중요 알림 5종을 선택한 메신저로도 알린다(03-flows 17, 03-decisions 13-281). 비어 있으면 관리자 설정 › 알림 · 메신저 의 값을 쓰고,
+    # 그것도 없으면 보내지 못하고 알림함에만 남는다. SLACK_WEBHOOK_URL 은 메신저 선택 이전의 이름 — 그대로 Slack 으로 쓴다.
+    MESSENGER: ${MESSENGER:-}
+    MESSENGER_WEBHOOK_URL: ${MESSENGER_WEBHOOK_URL:-}
     SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
     SCHEDULER: "on"
   volumes:
@@ -159,7 +162,9 @@ services:
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       BACKUP_LOCAL_DIR: /backups
-      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL}
+      MESSENGER: ${MESSENGER:-}
+      MESSENGER_WEBHOOK_URL: ${MESSENGER_WEBHOOK_URL:-}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
       # 경보 기록 · 용량 기록(05-operations "장애 기록", review R-223) — 호스트 스크립트와 같은 run/ops 폴더에 남긴다
       ALERT_LOG: /ops-log/alerts.log
       CAPACITY_LOG: /ops-log/capacity.log

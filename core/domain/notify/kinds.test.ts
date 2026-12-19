@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NOTIFY_KINDS, isNotifyKind, pickReceivers, slackKindsOf, slackTestText, slackText } from './kinds'
+import { NOTIFY_KINDS, isNotifyKind, pickReceivers, slackKindsOf, messengerTestText, messengerText } from './kinds'
 import { canReceive } from '../auth/policy'
 import { ASSET_MANAGER, asCtx, asSuper, asUser } from '@/tests/ctx'
 
@@ -24,7 +24,7 @@ describe('알림 종류(03-flows 17)', () => {
   })
 })
 
-describe('Slack 으로도 보낼 종류 — 설정 값에서 읽는다(5-2)', () => {
+describe('메신저로도 보낼 종류 — 설정 값에서 읽는다(5-2)', () => {
   it('slack 목록을 읽고, 모르는 종류는 뺀다', () => {
     expect(slackKindsOf({ slack: ['LOST_REPORTED', 'NOPE', 'NEW_DEVICE'] })).toEqual(['LOST_REPORTED', 'NEW_DEVICE'])
   })
@@ -36,16 +36,16 @@ describe('Slack 으로도 보낼 종류 — 설정 값에서 읽는다(5-2)', ()
   })
 })
 
-describe('Slack 으로 가는 글 — 종류 · 건수 · 알림함 주소만(5-2)', () => {
+describe('메신저로 가는 글 — 종류 · 건수 · 알림함 주소만(5-2)', () => {
   it('세 가지만 담는다', () => {
-    expect(slackText('분실 신고', 2, 'https://ledger.example/ko/notifications')).toBe(
+    expect(messengerText('분실 신고', 2, 'https://ledger.example/ko/notifications')).toBe(
       '[K-ITAM] 분실 신고 2건 — 알림함에서 확인하십시오: https://ledger.example/ko/notifications',
     )
   })
 
   it('제목과 본문을 받는 자리가 아예 없다', () => {
     // 인자가 셋뿐이다 — 알림의 제목(자산 이름)·본문(IP·이름)을 넘길 길이 없다.
-    expect(slackText.length).toBe(3)
+    expect(messengerText.length).toBe(3)
   })
 })
 
@@ -81,13 +81,13 @@ describe('대신 받음(03-flows 17, 05-questions U6-1)', () => {
   })
 })
 
-describe('Slack 시험 글(03-flows 17, 단계 U-6 완료 조건)', () => {
+describe('메신저 시험 글(03-flows 17, 단계 U-6 완료 조건)', () => {
   it('이름 · 이메일 · IP 가 없다 — 고정 문구와 알림함 주소만', () => {
-    const text = slackTestText('https://ledger.example/ko/notifications')
-    expect(text).toBe('[K-ITAM] Slack 연결 시험 — 알림함에서 확인하십시오: https://ledger.example/ko/notifications')
+    const text = messengerTestText('https://ledger.example/ko/notifications')
+    expect(text).toBe('[K-ITAM] 메신저 연결 시험 — 알림함에서 확인하십시오: https://ledger.example/ko/notifications')
     expect(text).not.toMatch(/@/)
     expect(text.replace('https://ledger.example/ko/notifications', '')).not.toMatch(/\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}/)
     // 받는 자리가 주소 하나뿐이다 — 누른 사람의 정보를 넘길 길이 없다
-    expect(slackTestText.length).toBe(1)
+    expect(messengerTestText.length).toBe(1)
   })
 })

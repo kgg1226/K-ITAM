@@ -1,4 +1,4 @@
-// 알림 종류와 Slack 으로 가는 글. 순수 함수만 둔다 — 외부 라이브러리를 import 하지 않는다(절대 규칙 5).
+// 알림 종류와 메신저로 가는 글. 순수 함수만 둔다 — 외부 라이브러리를 import 하지 않는다(절대 규칙 5).
 // 정본은 docs/design/03-flows.md 17 "알림" 의 표다.
 
 /** 앱이 만드는 알림 16종(03-flows 17 — 의견 셋은 2026-12-01 리뷰 R-46). `notify()` 는 이 가운데 하나만 받는다 — 목록 밖의 종류는 타입 검사가 막는다. */
@@ -49,11 +49,14 @@ export function isTaskKind(kind: string): kind is NotifyTaskKind {
 /** 알리기만 하는 종류(지금 10종) — 읽으면 처리 완료다. */
 export const NOTIFY_INFO_KINDS: readonly NotifyKind[] = NOTIFY_KINDS.filter((k) => !isTaskKind(k))
 
-/** 알림의 발송 경로. `SYSTEM` 은 알림함으로 끝나고, `SLACK` 은 Slack 으로도 알린다(02-data-model notification_log). */
+/**
+ * 알림의 발송 경로. `SYSTEM` 은 알림함으로 끝나고, `SLACK` 은 선택한 메신저로도 알린다(02-data-model notification_log).
+ * 값 이름 `SLACK` 은 메신저 선택 이전(13-281)의 이름 그대로다 — 뜻은 "메신저 발송". 기존 알림 기록이 이어진다.
+ */
 export type NotifyChannel = 'SYSTEM' | 'SLACK'
 
 /**
- * `app_setting.notifyChannels` 에서 Slack 으로도 보낼 종류를 읽는다. **목록은 그 설정 값 한 곳에 있다**(5-2) —
+ * `app_setting.notifyChannels` 에서 메신저로도 보낼 종류를 읽는다(열쇠 이름은 `slack` 그대로). **목록은 그 설정 값 한 곳에 있다**(5-2) —
  * 여기에 기본값을 다시 적지 않는다. 모양이 틀리거나 모르는 종류가 섞여 있으면 그것만 뺀다.
  */
 export function slackKindsOf(notifyChannels: unknown): NotifyKind[] {
@@ -63,21 +66,21 @@ export function slackKindsOf(notifyChannels: unknown): NotifyKind[] {
 }
 
 /**
- * Slack 으로 가는 글 한 통. **종류 · 건수 · 알림함 주소만** 담는다(03-decisions 5-2).
+ * 메신저로 가는 글 한 통(메신저와 관계없이 같은 한 줄 — 모양은 `messengerPayload`). **종류 · 건수 · 알림함 주소만** 담는다(03-decisions 5-2).
  *
  * 알림의 제목과 본문을 받는 자리가 아예 없다 — 분실 신고의 제목에는 자산 이름이, 새 기기 알림의 본문에는
- * IP 가 들어 있다. 받아서 거르지 않고 처음부터 받지 않는다. 보내면 Slack 이 개인정보 수탁자가 된다(step-9 Q5).
+ * IP 가 들어 있다. 받아서 거르지 않고 처음부터 받지 않는다. 보내면 메신저 회사가 개인정보 수탁자가 된다(step-9 Q5).
  */
-export function slackText(kindLabel: string, count: number, inboxUrl: string): string {
+export function messengerText(kindLabel: string, count: number, inboxUrl: string): string {
   return `[K-ITAM] ${kindLabel} ${count}건 — 알림함에서 확인하십시오: ${inboxUrl}`
 }
 
 /**
- * Slack 연결 시험 글(03-flows 17 "Slack 연결 상태와 시험 발송", 05-questions U6-3). **고정 문구와 알림함 주소만** 담는다 —
- * 누른 사람의 이름 · 이메일 · IP 를 받는 자리가 없다. 머리는 알림 글(`slackText`)과 같다.
+ * 메신저 연결 시험 글(03-flows 17 "메신저 연결 상태와 시험 발송", 05-questions U6-3). **고정 문구와 알림함 주소만** 담는다 —
+ * 누른 사람의 이름 · 이메일 · IP 를 받는 자리가 없다. 머리는 알림 글(`messengerText`)과 같다.
  */
-export function slackTestText(inboxUrl: string): string {
-  return `[K-ITAM] Slack 연결 시험 — 알림함에서 확인하십시오: ${inboxUrl}`
+export function messengerTestText(inboxUrl: string): string {
+  return `[K-ITAM] 메신저 연결 시험 — 알림함에서 확인하십시오: ${inboxUrl}`
 }
 
 /**

@@ -384,7 +384,7 @@ export const AREA_LABEL: Record<Area, string> = {
   change_log: '변경 이력',
   login_log: '로그인 이력',
   company: '회사 정보',
-  notify: '알림 · Slack',
+  notify: '알림 · 메신저',
   access_security: '접속 보안',
 }
 
@@ -420,7 +420,7 @@ export const searchText = {
  */
 export const inboxText = {
   title: '알림함',
-  help: '처리가 필요한 알림을 모아 표시합니다. 긴급 알림은 Slack으로도 발송됩니다.',
+  help: '처리가 필요한 알림을 모아 표시합니다. 긴급 알림은 메신저로도 발송됩니다.',
   unread: (n: number) => `안 읽음 ${n}`,
   filterKind: '종류',
   /** 결과 문장의 줄 이름(R-36) */
@@ -440,13 +440,13 @@ export const inboxText = {
   resolvedTag: '처리 완료',
   /** 누르면 해당 화면으로 가는 줄의 › (화면 읽기 프로그램용 — 링크 이름 뒤에 붙는다) */
   goTo: '해당 화면으로 이동',
-  /** Slack 으로도 가는 종류의 꼬리표(정본 Ex12). Slack 에는 종류 · 건수 · 이 화면 주소만 간다(5-2) */
-  slack: 'Slack 발송',
+  /** 메신저로도 가는 종류의 태그(정본 Ex12, 13-281). 어느 메신저인지는 title 로. 메신저에는 종류 · 건수 · 이 화면 주소만 간다(5-2) */
+  slack: '메신저 발송',
   /** 관리 책임자 처리 내역 — 최고 관리자 전원에게 가는 알림(03-flows 17) */
   superTag: '최고 관리자 알림',
-  foot: '빨간 점은 Slack으로도 알리는 알림입니다. Slack에는 종류 · 건수 · 이 화면 주소만 갑니다. 받을 알림은 일반 설정에서 선택합니다.',
+  foot: '빨간 점은 메신저로도 알리는 알림입니다. 메신저에는 종류 · 건수 · 이 화면 주소만 갑니다. 받을 알림은 일반 설정에서 선택합니다.',
   failed: '처리하지 못했습니다.',
-  // 관리자 설정 › 알림 · Slack 의 받는 계정 줄(core/ui/receiver-table.tsx)
+  // 관리자 설정 › 알림 · 메신저 의 받는 계정 줄(core/ui/receiver-table.tsx)
   fallback: '아무도 선택하지 않으면 최고 관리자가 받습니다.',
   fallbackNow: '지금은 최고 관리자가 받습니다.',
   noCandidate: '받을 수 있는 계정이 없습니다.',
@@ -533,7 +533,7 @@ export const cloudText = {
 }
 
 export const settingsText = {
-  searchPlaceholder: '설정 검색 (예: Slack, IP, 세션)',
+  searchPlaceholder: '설정 검색 (예: 메신저, IP, 세션)',
   searchLabel: '설정 검색',
   searchNone: '찾는 설정이 없습니다. 다른 말로 찾아 보십시오.',
   searchHelp: '내 권한으로 볼 수 있는 설정만 검색합니다. 한글 · 영문 표기(슬랙 · Slack)를 함께 찾습니다.',
@@ -548,11 +548,11 @@ export const settingsText = {
   notifyNone: '받는 알림이 없습니다. 관리자가 수신 계정으로 지정하거나 관리 책임자로 지정하면 여기에 표시됩니다.',
   reason: { RECEIVER: '수신 계정 지정', MANAGER: '관리 책임자', SUPERADMIN: '최고 관리자' },
   locked: '끌 수 없음',
-  /** 받을 알림의 Slack 스위치 — 최고 관리자에게만(03-decisions ⑩ S-12, 정본 Ex14) */
-  slackSend: 'Slack 발송',
-  slackSendOf: (kind: string) => `${kind} Slack 발송`,
+  /** 받을 알림의 메신저 발송 스위치 — 최고 관리자에게만(03-decisions ⑩ S-12, 정본 Ex14, 13-281) */
+  slackSend: '메신저 발송',
+  slackSendOf: (kind: string) => `${kind} 메신저 발송`,
   notifySlackHelp:
-    'Slack 발송만 알림 종류별로 끌 수 있습니다. Slack 은 알림 종류별로 하나의 채널에 보내므로, 이 스위치는 관리자 설정 › 알림 · Slack 의 "Slack 발송"과 같은 설정이며 최고 관리자에게만 보입니다.',
+    '메신저 발송만 알림 종류별로 끌 수 있습니다. 메신저는 알림 종류별로 하나의 채널에 보내므로, 이 스위치는 관리자 설정 › 알림 · 메신저 의 "메신저 발송"과 같은 설정이며 최고 관리자에게만 보입니다.',
   guides: '화면 안내',
   /** 대시보드의 IP 제한 안내 띠를 켜고 끈다(03-decisions ⑩ S-14, 시안 Ex14) */
   ipGuide: 'IP 제한 안내 (대시보드)',
@@ -586,15 +586,15 @@ export const settingsText = {
   save: '저장',
   saved: '저장했습니다.',
   noChange: '바뀐 내용이 없습니다.',
-  // 알림 · Slack
+  // 알림 · 메신저(13-281)
   receiversTitle: '알림 수신 계정',
   receiversHelp:
     '받는 계정은 해당 알림의 내용을 볼 권한이 있는 사람 중에서만 선택할 수 있습니다. 변경 내용은 다음 알림부터 적용되며 변경 이력에 기록됩니다.',
   colKind: '알림 종류',
   colReceivers: '알림 수신 계정 리스트',
-  colSlack: 'Slack 발송',
-  slackOn: (kind: string) => `${kind} Slack 발송`,
-  /** 조회만 가능한 사람에게 보이는 Slack 발송 칸의 값 — 끈 것도 "끔" 이다. "—" 는 이 묶음에서 "값 없음"(03-decisions 13-159 ③) */
+  colSlack: '메신저 발송',
+  slackOn: (kind: string) => `${kind} 메신저 발송`,
+  /** 조회만 가능한 사람에게 보이는 메신저 발송 칸의 값 — 끈 것도 "끔" 이다. "—" 는 이 묶음에서 "값 없음"(03-decisions 13-159 ③) */
   slackSendOn: '켬',
   slackSendOff: '끔',
   // 여러 줄 고친 뒤 한 번 저장(03-decisions ⑩ S-13, 정본 Ex15)
@@ -608,27 +608,38 @@ export const settingsText = {
   leaveBody: (n: number) => `다른 화면으로 이동하면 변경한 ${n}건이 반영되지 않습니다. 저장하지 않고 이동하시겠습니까?`,
   leaveStay: '계속 수정',
   leaveGo: '저장하지 않고 이동',
-  slackTitle: 'Slack 연결',
-  slackState: { NOT_SET: '연결 안 됨', NO_HISTORY: '발송 기록 없음', CONNECTED: '연결됨', FAILING: '발송 실패' },
-  slackLast: (at: string) => `마지막 발송 ${at}`,
-  slackHelp:
-    'Slack 수신 웹훅(Incoming Webhook)으로 연결합니다. 채널은 Slack에서 웹훅을 만들 때 정해집니다. Slack에는 알림 종류·건수·알림함 주소만 보냅니다.',
-  // "Slack 주소" 칸(03-decisions 13-147, 03-flows 17, 리뷰 R-62) — 저장 뒤에는 끝 네 자리만
-  slackUrl: 'Slack 주소',
-  slackUrlEnv: '서버 설정으로 연결됨',
-  slackUrlNone: '넣은 주소가 없습니다.',
-  slackUrlTail: (tail: string) => `…${tail}`,
-  // 받는 계정 표의 "저장" 과 갈리게 — 같은 화면에 저장 단추가 둘이다
-  slackUrlSave: '주소 저장',
-  slackUrlChange: '변경',
-  slackUrlClear: '지우기',
-  slackUrlSaved: '저장했습니다.',
-  slackUrlCleared: 'Slack 주소를 지웠습니다.',
-  slackUrlHow: 'Slack 에서 앱 만들기 → Incoming Webhooks 켜기 → 채널을 선택해 주소 복사',
-  slackUrlDoc: 'Slack 안내 문서',
+  // 메신저 연결(13-281, 리뷰 R-234) — 메신저 칸 · 웹훅 주소 칸 · 연결 상태 줄(13-278 외부 연동 줄 꼴) · 시험 발송
+  messengerTitle: '메신저 연결',
+  messenger: '메신저',
+  messengerNone: '사용 안 함',
+  messengerSave: '변경',
+  messengerSaved: '메신저를 변경했습니다.',
+  messengerSavedCleared: '메신저를 변경했습니다. 웹훅 주소를 다시 넣으십시오.',
+  /** 연결 상태 태그 — 연결됨은 태그 없이 제품 이름 · 마지막 발송만(13-278 꼴) */
+  messengerState: { OFF: '연결 안 됨', NOT_SET: '연결 안 됨', NO_HISTORY: '발송 기록 없음', FAILING: '발송 실패' },
+  messengerFailing: (days: number) => `발송 실패 · ${days}일`,
+  messengerLast: (at: string) => `마지막 발송 ${at}`,
+  // "웹훅 주소" 칸(03-decisions 13-147, 03-flows 17, 리뷰 R-62) — 저장 뒤에는 끝 네 자리만
+  webhookUrl: '웹훅 주소',
+  webhookUrlEnv: '서버 설정으로 연결됨',
+  webhookUrlNone: '넣은 주소가 없습니다.',
+  webhookUrlTail: (tail: string) => `…${tail}`,
+  // 받는 계정 표의 "저장" 과 갈리게 — 같은 화면에 저장 버튼이 여럿이다
+  webhookUrlSave: '주소 저장',
+  webhookUrlChange: '변경',
+  webhookUrlClear: '지우기',
+  webhookUrlSaved: '저장했습니다.',
+  webhookUrlCleared: '웹훅 주소를 지웠습니다.',
+  /** 메신저마다 주소 만드는 순서 한 줄 · 안내 문서 링크 이름 */
+  webhookHow: {
+    SLACK: 'Slack 에서 앱 만들기 → Incoming Webhooks 켜기 → 채널을 선택해 주소 복사',
+    TEAMS: 'Teams 채널의 Workflows 에서 웹훅 요청을 받아 게시하는 흐름 만들기 → 주소 복사',
+    GOOGLE_CHAT: 'Google Chat 스페이스의 앱 및 통합에서 웹훅 추가 → 주소 복사',
+  },
+  webhookDoc: (product: string) => `${product} 안내 문서`,
   newWindow: '(새 창)',
-  slackTest: '시험 발송',
-  slackTestDone: '시험 글을 보냈습니다. Slack 채널에서 확인하십시오.',
+  messengerTest: '시험 발송',
+  messengerTestDone: (product: string) => `시험 글을 보냈습니다. ${product} 에서 확인하십시오.`,
 } as const
 
 
@@ -642,7 +653,7 @@ export const AREA_HELP: Partial<Record<Area, string>> = {
   classification: '자산번호 규칙 포함',
   login_log: '접속 IP · 기기 정보 포함',
   company: '회사명 · 아이콘',
-  notify: '알림 수신 계정 · Slack 발송',
+  notify: '알림 수신 계정 · 메신저 발송',
   access_security: '접속 허용 IP · 세션 유지 시간',
 }
 
