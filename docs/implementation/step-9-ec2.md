@@ -152,6 +152,8 @@ docker compose --env-file .env --env-file run/images.env -f compose.yml exec app
 
 **판정** — 메모리가 모자랐던 흔적(스왑 사용, 죽인 기록)이 있거나 healthy 까지 60초에 가까우면 한 단계 올린다. 없으면 그 크기로 둔다. 잰 숫자는 08-cloud 의 표에 "EC2 실측" 줄로 더한다.
 
+에이전트가 이 값으로 해시 목표 N 을 정한다(13-271) — 남은 메모리가 로그인 동시 계산 상한(2) × 128·N·8 바이트를 넉넉히 덮는 N 을 고른다(기준은 OWASP 최소 권고 2^17). `lib/password.ts` 의 `HASH_TARGET` 과 05-operations "비밀번호 해시" 의 기록 표를 함께 고친다.
+
 ### 7단계 — 닫는다 (에이전트)
 
 | # | 할 일 |
