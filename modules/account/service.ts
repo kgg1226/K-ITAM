@@ -1194,8 +1194,8 @@ function assertShape(input: {
   consumesSeat: boolean; planId: string | null; access?: string[]
 }) {
   if (input.isShared) {
-    if (input.personId) throw new Invalid('공용계정에는 사용자를 지정하지 않습니다.')
-    if (!input.sharedAccountResponsibleId) throw new Invalid('공용계정에는 책임자가 있어야 합니다.')
+    if (input.personId) throw new Invalid('공용 계정에는 사용자를 지정하지 않습니다.')
+    if (!input.sharedAccountResponsibleId) throw new Invalid('공용 계정에는 책임자가 있어야 합니다.')
   } else {
     if (!input.personId) throw new Invalid('사용자를 골라야 합니다.')
     if (input.sharedAccountResponsibleId) throw new Invalid('개인 계정에는 책임자를 지정하지 않습니다.')
@@ -1254,7 +1254,7 @@ async function assertSeatRoom(
 export async function assignAccount(ctx: Ctx, input: AssignInput): Promise<AssignResultDto> {
   assertShape(input)
   if (input.isShared && (input.access ?? []).length === 0) {
-    throw new Invalid('공용계정은 접근 가능자 명단을 함께 적어야 합니다.')
+    throw new Invalid('공용 계정은 접근 가능자 명단을 함께 적어야 합니다.')
   }
   const sw = await prisma.software.findUnique({ where: { id: input.softwareId }, select: SW_BRIEF })
   if (!sw) throw new NotFound(input.softwareId)
@@ -1555,7 +1555,7 @@ export async function recordAccess(
       include: { software: { select: { name: true } } },
     })
     if (!account || !canManageAccountOf(ctx, sharedOf(account))) throw new NotFound(input.accountId)
-    if (!account.isShared) throw new Invalid('공용계정이 아닙니다.')
+    if (!account.isShared) throw new Invalid('공용 계정이 아닙니다.')
     assertOpen(account.status)
     const byManager = !canManageAccount(ctx)
 

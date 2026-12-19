@@ -69,7 +69,7 @@ test('해제할 계정 줄마다 그 플랜의 월 비용, 무료 · 플랜 없�
     '해제해도 나가는 비용 매월 ₩20,000 — 다른 사람에게 할당할 시트',
   ])
   // 맡은 것 · 아래 한 줄은 그대로 account 의 조각이 그린다 — 해제할 계정 뒤
-  await expect(box).toContainText("남은 계정 · 맡은 공용계정은 퇴사 뒤 계정 관리 '확인 필요' 에")
+  await expect(box).toContainText("남은 계정 · 맡은 공용 계정은 퇴사 뒤 계정 관리 '확인 필요' 에")
   await page.screenshot({ path: 'test-results/r94-box.png', fullPage: true })
 
   // 한 줄을 해제하면 그 줄과 합계가 함께 준다

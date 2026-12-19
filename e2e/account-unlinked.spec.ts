@@ -3,7 +3,7 @@ import { ADMIN, watchErrors, uniqueTag } from './helpers'
 
 /**
  * 리뷰 R-76 마(QA 순회 2026-12-03 셋째 #8, 03-decisions 13-171 ③) — 임직원과 이어지지 않은 계정(설치 때의 기본 계정)에게는
- * "공용계정 등록" 단추 대신 "임직원과 이어진 계정만 공용 계정을 만들 수 있습니다." 한 줄. 폼을 다 채운 뒤 막지 않는다.
+ * "공용 계정 등록" 단추 대신 "임직원과 이어진 계정만 공용 계정을 만들 수 있습니다." 한 줄. 폼을 다 채운 뒤 막지 않는다.
  * 서버의 막음(400)은 그대로다.
  *
  * **이 파일은 시드 최고 관리자를 임직원과 잇는 시험(`ensureAdminPerson` — 첫째가 `asset-manager-form.spec.ts`)보다 앞서 돈다.**
@@ -19,7 +19,7 @@ test('임직원과 이어지지 않은 시드 최고 관리자 — 공용계정 
   test.info().annotations.push({ type: 'linked', description: String(linked) })
 
   await page.goto('/ko/accounts/shared')
-  const create = page.getByRole('button', { name: '공용계정 등록' })
+  const create = page.getByRole('button', { name: '공용 계정 등록' })
   const line = page.getByText('임직원과 이어진 계정만 공용 계정을 만들 수 있습니다.', { exact: true })
   if (linked) {
     await expect(create).toHaveCount(1)
