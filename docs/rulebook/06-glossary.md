@@ -171,7 +171,9 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | 최고 관리자가 정한, 그 종류를 받는 계정 | `receiver` (`notification_receiver`) | 받는 계정 | subscriber, assignee(계정 "할당" 과 섞인다) |
 | 그 종류를 받을 수 있는 역할인가 | `canReceiveNotification` | 받을 수 있는 역할 | — |
 | 읽은 시각 | `readAt` | 읽음 · 안 읽음 | seen, checked |
-| Slack 으로도 보낼 종류 | `notifyChannels.slack` | Slack | critical(무엇이 중요한지는 이 목록이 정한다) |
+| 메신저로도 보낼 종류 | `notifyChannels.slack`(열쇠 이름은 지난 기록과 맞추려 그대로 둔다, 리뷰 R-234) | 메신저 발송 | critical(무엇이 중요한지는 이 목록이 정한다) |
+| 알림을 보낼 메신저 | `messenger` (`Messenger`) | 메신저 | chat, channel(알림 경로 `NotifyChannel` 과 섞인다) |
+| 메신저가 받는 주소 | `messengerWebhookUrl` | 웹훅 주소 | hook, endpoint |
 
 받는 계정을 정하는 일의 화면의 말은 "받는 계정 정하기" 다. 소프트웨어 계정의 할당(`ACCOUNT_ASSIGN`)과 섞이지 않도록 다른 말을 쓴다. 이 말은 물러난 말이 아니라 쓰는 자리가 다른 말이다 — 계정 화면에서는 그대로 "할당" 이다.
 
@@ -553,6 +555,8 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `managerPendingId` | 이관 대기 관리 책임자 |
 | `masked` | 마스킹 |
 | `memo` | 메모 |
+| `messenger` | 메신저 |
+| `messengerWebhookUrl` | 웹훅 주소 |
 | `maxOs` | 최대 OS |
 | `method` | 방식 |
 | `model` | 모델 |
@@ -563,7 +567,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `needsCheck` | 확인 필요 수 |
 | `newlyRequired` | 새로 필수 |
 | `note` | 메모 |
-| `notifyChannels` | Slack 발송 종류 |
+| `notifyChannels` | 메신저 발송 종류 |
 | `noticeMutedAt` | 안내 끈 시각 |
 | `noReplace` | 교체 안 함 |
 | `openedAt` | 연 시각 |
@@ -603,7 +607,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `sharedAccountResponsibleId` | 관리 책임자 |
 | `sharedAccountResponsiblePendingId` | 이관 대기 관리 책임자 |
 | `size` | 크기 |
-| `slack` | Slack |
+| `slack` | 메신저 |
 | `software` | 소프트웨어 |
 | `softwareId` | 소프트웨어 |
 | `sortOrder` | 순서 |
@@ -790,6 +794,10 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `FeedbackStatus` | `REJECTED` | 반려 | 하지 않기로 했다. 사유가 있다(회색, 13-113) |
 | `LogReviewResult` | `OK` | 이상 없음 | 지난달 로그인 이력 · 변경 이력을 점검했고 이상이 없었다(03-flows 25) |
 | `LogReviewResult` | `ISSUE` | 이상 있음 | 점검에서 이상을 찾았다. 메모에 내용과 조치를 적는다(주황, 13-241) |
+| `Messenger` | `NONE` | 사용 안 함 | 알림을 메신저로 보내지 않는다. 알림함에만 남는다(03-flows 17, 13-281) |
+| `Messenger` | `SLACK` | Slack | Slack 수신 웹훅으로 보낸다. 기존 설치처의 기본값이다 |
+| `Messenger` | `TEAMS` | Microsoft Teams | Teams 워크플로가 만든 웹훅으로 보낸다(적응형 카드 한 장) |
+| `Messenger` | `GOOGLE_CHAT` | Google Chat | Google Chat 스페이스의 수신 웹훅으로 보낸다 |
 | `PeriodicCheckTask` | `MONTHLY_EXPORT` | 월간 내보내기 확인 | 매월 — 지난달 월별 묶음이 만들어졌는지 확인했다(03-flows 26). 정기 점검 기록의 결과는 `LogReviewResult` 두 값을 함께 쓴다 |
 | `PeriodicCheckTask` | `RESTORE_REHEARSAL` | 복구 리허설 | 분기 — 백업에서 복구해 보았다(2.9.3) |
 | `PeriodicCheckTask` | `CLOUD_REVIEW` | 클라우드 보안 설정 점검 | 분기 — 보안 그룹 · IAM · S3 설정을 점검했다(2.10.2) |

@@ -10,11 +10,11 @@ import { kstDayStart, kstToday, shiftDayYears } from '@/core/domain/day'
 import { RECEIVE_AREA, canReceive } from '@/core/domain/auth/policy'
 import { linkedUsersByPerson, permsOf } from '@/core/app/access/perms'
 import {
-  pickReceivers, slackKindsOf, slackText, type NotifyChannel, type NotifyFallback, type NotifyKind, type NotifyTaskKind,
+  pickReceivers, slackKindsOf, messengerText, type NotifyChannel, type NotifyFallback, type NotifyKind, type NotifyTaskKind,
 } from '@/core/domain/notify/kinds'
 import { writeSystemChangeLog } from '@/core/app/record/change-log'
 import { isAppPath } from '@/core/domain/notify/href'
-import { pickSlackUrl, type SlackSource } from '@/core/domain/notify/slack-url'
+import { MESSENGER_LABEL, messengerPayload, pickMessenger, type MessengerTarget } from '@/core/domain/notify/messenger'
 import { common } from '@/core/locales/ko'
 
 export type NotifyInput = {
@@ -69,8 +69,9 @@ export async function notify(input: NotifyInput): Promise<string | null> {
   if (href === null && input.href !== null) log.error({ kind: input.kind }, '알림 주소가 앱 안 경로가 아니라 버렸다')
   try {
     return await prisma.$transaction(async (tx) => {
-      // Slack 으로도 보낼 종류인가 — 목록은 설정 값 한 곳에 있다(5-2).
-      const channel: NotifyChannel = (await readSlackKinds(tx)).includes(input.kind) ? 'SLACK' : 'SYSTEM'
+      // 메신저로도 보낼 종류인가 — 목록은 설정 값 한 곳에 있다(5-2). 메신저를 "사용 안 함" 으로 두면 알림함으로만 간다(13-281).
+      const toMessenger = (await readSlackKinds(tx)).includes(input.kind) && (await messengerTarget(tx)).kind !== null
+      const channel: NotifyChannel = toMessenger ? 'SLACK' : 'SYSTEM'
       // 받는 사람을 먼저 고른다 — 대신 받았는지가 알림 줄에 함께 들어간다.
       const to = await recipientsOf(tx, input)
       const row = await tx.notificationLog.create({
@@ -131,7 +132,7 @@ function isDuplicate(e: unknown): boolean {
 type Db = Prisma.TransactionClient | typeof prisma
 
 /**
- * Slack 으로도 보낼 종류. `app_setting.notifyChannels.slack` 한 곳에서 읽는다(5-2) — 기본 5종은
+ * 메신저로도 보낼 종류. `app_setting.notifyChannels.slack` 한 곳에서 읽는다(5-2, 열쇠 이름은 메신저 선택 이전 그대로) — 기본 5종은
  * 마이그레이션이 그 칸의 기본값으로 넣었다. 설정 줄이 아직 없으면 기본값으로 만든다.
  */
 export async function readSlackKinds(db: Db = prisma): Promise<NotifyKind[]> {
@@ -203,21 +204,21 @@ export const MAX_TRIES = BACKOFF_MIN.length + 1
 /** 집은 행을 다른 실행이 다시 집지 못하는 시간. 발송 하나가 이보다 오래 걸리지 않는다. */
 const CLAIM_MS = 5 * 60_000
 
-/** Slack 으로 글 한 통을 보낸다. 시험은 이 자리에 받은 글을 모으는 함수를 끼운다. */
-export type SlackSend = (text: string) => Promise<void>
+/** 메신저로 글 한 통을 보낸다. 시험은 이 자리에 받은 글을 모으는 함수를 끼운다. */
+export type MessengerSend = (text: string) => Promise<void>
 
 /**
  * 보낼 것을 집어 내보낸다. 스케줄러가 1분마다 부른다.
  *
  * - `SYSTEM` — 보낼 곳이 없다. 알림함에는 만들 때 이미 들어갔으므로 기록으로 끝난다.
- * - `SLACK` — **종류별로 묶어 한 통씩** 보낸다. 글에는 종류 · 건수 · 알림함 주소만 들어간다(03-decisions 5-2).
+ * - `SLACK`(메신저 발송) — **종류별로 묶어 한 통씩** 선택한 메신저로 보낸다. 메신저를 바꿔도 기다리는 줄은 그대로 새 메신저로 간다. 글에는 종류 · 건수 · 알림함 주소만 들어간다(03-decisions 5-2).
  *   그래서 이 함수는 알림의 제목과 본문을 **읽지도 않는다**(아래 `select`). 메일은 보내지 않는다(05-operations "외부 연동").
  *
  * 실패하면 묶음의 행마다 1분 → 5분 → 30분 뒤 다시 보내고, 네 번째 실패는 `FAILED` 로 둔다(05-operations "알림 재시도").
  */
 export async function flushNotifications(
   now = new Date(),
-  send: SlackSend = postSlack,
+  send: MessengerSend = postMessenger,
 ): Promise<{ sent: number; failed: number }> {
   const rows = await prisma.notificationLog.findMany({
     where: { result: 'PENDING', OR: [{ nextTryAt: null }, { nextTryAt: { lte: now } }] },
@@ -235,7 +236,7 @@ export async function flushNotifications(
       data: { nextTryAt: new Date(now.getTime() + CLAIM_MS) },
     })
     if (claimed.count === 0) continue
-    // Slack 은 종류마다 한 통. 그 밖의 채널은 행마다 따로 다룬다.
+    // 메신저는 종류마다 한 통. 그 밖의 채널은 행마다 따로 다룬다.
     const key = r.channel === 'SLACK' ? `SLACK:${r.kind}` : `${r.channel}:${r.id}`
     groups.set(key, [...(groups.get(key) ?? []), r])
   }
@@ -276,12 +277,12 @@ export async function flushNotifications(
 }
 
 /**
- * 채널별 발송. `SYSTEM` 은 알림함이 읽는 것으로 끝난다. `SLACK` 은 종류 · 건수 · 알림함 주소만 보낸다 —
- * 제목과 본문을 넘겨받는 자리가 없다(`slackText`).
+ * 채널별 발송. `SYSTEM` 은 알림함이 읽는 것으로 끝난다. `SLACK`(메신저) 은 종류 · 건수 · 알림함 주소만 보낸다 —
+ * 제목과 본문을 넘겨받는 자리가 없다(`messengerText`).
  */
-async function deliver(channel: string, kind: string, count: number, send: SlackSend): Promise<void> {
+async function deliver(channel: string, kind: string, count: number, send: MessengerSend): Promise<void> {
   if (channel === 'SYSTEM') return
-  if (channel === 'SLACK') return send(slackText(kindLabel(kind), count, inboxUrl()))
+  if (channel === 'SLACK') return send(messengerText(kindLabel(kind), count, inboxUrl()))
   throw new Error(`아직 붙이지 않은 발송 경로: ${channel}`)
 }
 
@@ -296,45 +297,53 @@ export function inboxUrl(): string {
   return `${base}/ko/notifications`
 }
 
-/** Slack 이 답을 주지 않을 때 기다리는 시간. 1분 작업이 다음 실행과 겹치지 않게 짧게 둔다. */
-const SLACK_TIMEOUT_MS = 10_000
+/** 메신저가 답을 주지 않을 때 기다리는 시간. 1분 작업이 다음 실행과 겹치지 않게 짧게 둔다. */
+const MESSENGER_TIMEOUT_MS = 10_000
 
 /**
- * 지금 쓸 Slack 주소 — **주소 고르기는 이 한 곳**(03-decisions 13-147, 리뷰 R-62). 서버 설정 `SLACK_WEBHOOK_URL` 이 있으면 그것,
- * 없으면 관리자 설정의 "Slack 주소"(`app_setting.slackWebhookUrl`). 발송(`postSlack`) · 시험 발송 · 연결 상태가 모두 이것을 부른다.
+ * 지금 쓸 메신저와 웹훅 주소 — **선택은 이 한 곳**(03-decisions 13-147 · 13-281, 리뷰 R-62 · R-234). 서버 설정
+ * `MESSENGER_WEBHOOK_URL`(없으면 예전 이름 `SLACK_WEBHOOK_URL`)이 있으면 그것과 `MESSENGER`, 없으면 관리자 설정의 메신저 칸과 웹훅 주소
+ * (`app_setting.messenger` · `messengerWebhookUrl`). 알림 만들기 · 발송(`postMessenger`) · 시험 발송 · 연결 상태가 모두 이것을 부른다.
  * **주소는 비밀이다** — 부르는 쪽은 보내는 데만 쓰고 화면 · 로그 · 오류 글 · 이력에 싣지 않는다(끝 네 자리만 화면에).
  * 운영 경보(`deploy/ops/alert.sh`)는 앱이 멈춰도 가야 하므로 서버 설정만 쓴다 — 여기를 거치지 않는다.
  */
-export async function slackTarget(): Promise<{ url: string | null; source: SlackSource }> {
-  const env = process.env.SLACK_WEBHOOK_URL
-  if (env?.trim()) return pickSlackUrl(env, null)
-  const row = await prisma.appSetting.findUnique({ where: { id: 1 }, select: { slackWebhookUrl: true } })
-  return pickSlackUrl(null, row?.slackWebhookUrl)
+export async function messengerTarget(db: Db = prisma): Promise<MessengerTarget> {
+  const env = { messenger: process.env.MESSENGER, url: process.env.MESSENGER_WEBHOOK_URL, legacyUrl: process.env.SLACK_WEBHOOK_URL }
+  if (env.url?.trim() || env.legacyUrl?.trim()) return pickMessenger(env, null)
+  const row = await db.appSetting.findUnique({ where: { id: 1 }, select: { messenger: true, messengerWebhookUrl: true } })
+  return pickMessenger(env, row ? { messenger: row.messenger, url: row.messengerWebhookUrl } : null)
+}
+
+/** 지금 선택한 메신저의 제품 이름 — 알림함 "메신저 발송" 태그의 title(13-281). 사용 안 함이면 null. 주소는 읽기만 하고 내보내지 않는다 */
+export async function messengerLabel(): Promise<string | null> {
+  const { kind } = await messengerTarget()
+  return kind ? MESSENGER_LABEL[kind] : null
 }
 
 /**
- * 웹훅으로 한 통 보낸다. **웹훅 주소는 비밀이다** — `slackTarget` 이 고른 주소로만 보내고(서버 설정이 먼저, backup 과 같은 값
- * 03-decisions E-7 · 13-147), 오류 글에도 담지 않는다(step-9 Q5 · 규칙 9). 주소가 없으면 실패로 다루어 다시 보낸다.
+ * 선택한 메신저의 웹훅으로 한 통 보낸다. 글 모양만 메신저마다 다르다(`messengerPayload`). **웹훅 주소는 비밀이다** — `messengerTarget` 이
+ * 정한 주소로만 보내고(서버 설정이 먼저, backup 과 같은 값 03-decisions E-7 · 13-147), 오류 글에도 담지 않는다(step-9 Q5 · 규칙 9).
+ * 주소가 없거나 사용 안 함이면 실패로 다루어 다시 보낸다.
  */
-export async function postSlack(text: string): Promise<void> {
-  const { url } = await slackTarget()
-  if (!url) throw new Error('Slack 주소가 없어 Slack 으로 보내지 못했다')
+export async function postMessenger(text: string): Promise<void> {
+  const { kind, url } = await messengerTarget()
+  if (!kind || !url) throw new Error('메신저 웹훅 주소가 없어 보내지 못했다')
   let res: Response
   try {
     res = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text }),
-      signal: AbortSignal.timeout(SLACK_TIMEOUT_MS),
-      // 리디렉션을 따르지 않는다 — 화면에서 넣은 주소(13-147)는 hooks.slack.com 만 받지만, 거기서 다른 곳으로 돌려보내도
-      // 서버가 따라가 요청을 보내지 않게(리뷰 R-62 security-audit). Incoming Webhook 은 리디렉션 없이 바로 답한다
+      body: JSON.stringify(messengerPayload(kind, text)),
+      signal: AbortSignal.timeout(MESSENGER_TIMEOUT_MS),
+      // 리디렉션을 따르지 않는다 — 화면에서 넣은 주소는 그 메신저의 호스트만 받지만, 거기서 다른 곳으로 돌려보내도
+      // 서버가 따라가 요청을 보내지 않게(리뷰 R-62 security-audit). 세 메신저의 웹훅은 리디렉션 없이 바로 답한다(Teams 는 202)
       redirect: 'error',
     })
   } catch {
     // fetch 의 오류에는 주소가 섞일 수 있다. 원인을 그대로 올리지 않는다.
-    throw new Error('Slack 웹훅에 닿지 못했다')
+    throw new Error(`${MESSENGER_LABEL[kind]} 웹훅에 닿지 못했다`)
   }
-  if (!res.ok) throw new Error(`Slack 웹훅이 ${res.status} 로 답했다`)
+  if (!res.ok) throw new Error(`${MESSENGER_LABEL[kind]} 웹훅이 ${res.status} 로 답했다`)
 }
 
 /** `notification_log` 의 보관 기간(05-operations "보관 기간 정리 작업"). */

@@ -3,7 +3,8 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { screenSources, stripComments } from './source-text'
 // 화면 라벨은 런타임 값으로 읽는다 — 공유 라벨과 모듈 라벨에 흩어져 있다.
-import { ROLE_LABEL, common } from '@/core/locales/ko'
+import { ROLE_LABEL, common, settingsText } from '@/core/locales/ko'
+import { MESSENGER_LABEL } from '@/core/domain/notify/messenger'
 import { ko as ipGuard } from '@/modules/ip-guard/locales/ko'
 import { ko as integrity } from '@/modules/integrity/locales/ko'
 import { ko as inventoryAudit } from '@/modules/inventory-audit/locales/ko'
@@ -89,6 +90,8 @@ const SCREEN: Record<string, Record<string, string>> = {
   PersonStatus: common.personStatus,
   LoginResult: ipGuard.logResult,
   LogReviewResult: ipGuard.logReviewResult,
+  // 메신저 선택 칸(리뷰 R-234) — 제품 이름은 그대로, 사용 안 함만 말
+  Messenger: { ...MESSENGER_LABEL, NONE: settingsText.messengerNone },
   // 정기 점검 탭의 업무 이름(리뷰 R-188) — 로그 점검은 log_review 라 이 축에 없다
   PeriodicCheckTask: Object.fromEntries(Object.entries(common.checks.task).filter(([k]) => k !== 'LOG_REVIEW')),
   MediaReviewCycle: common.mediaCycle,

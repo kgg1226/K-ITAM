@@ -366,7 +366,10 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   needsCheck: '확인 필요 수',
   newlyRequired: '새로 필수',
   note: '메모',
-  notifyChannels: 'Slack 발송 종류',
+  notifyChannels: '메신저 발송 종류',
+  // 메신저 칸(13-281, 리뷰 R-234). 웹훅 주소 값은 이력에 남기지 않는다 — 칸 이름만
+  messenger: '메신저',
+  messengerWebhookUrl: '웹훅 주소',
   // 칸은 지웠지만(리뷰 R-170) 지난 변경 이력에 이 열쇠가 남아 있을 수 있어 이름표는 둔다.
   noticeMutedAt: '안내 끈 시각',
   // 자산의 교체 안 함 · 분류의 내용연수(02-data-model, 리뷰 R-99)
@@ -408,7 +411,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   sharedAccountResponsibleId: '관리 책임자',
   sharedAccountResponsiblePendingId: '이관 대기 관리 책임자',
   size: '크기',
-  slack: 'Slack',
+  slack: '메신저',
   software: '소프트웨어',
   softwareId: '소프트웨어',
   sortOrder: '순서',

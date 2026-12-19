@@ -12,7 +12,7 @@ const SU = asSuper('e2e')
  * 끝에서 되돌린다.
  */
 
-test('설정 검색 — "슬랙" 과 "Slack" 이 같은 결과를 내고, 누르면 그 자리로 간다', async ({ page }) => {
+test('설정 검색 — "슬랙" 과 "Slack" 이 같은 결과를 내고(메신저 셋 모두 찾힌다), 누르면 그 자리로 간다', async ({ page }) => {
   await page.goto('/ko/settings')
   await expect(page.locator('h1')).toHaveText('일반 설정')
   const box = page.getByRole('combobox', { name: '설정 검색' })
@@ -24,12 +24,18 @@ test('설정 검색 — "슬랙" 과 "Slack" 이 같은 결과를 내고, 누르
   await expect(res).toHaveCount(ko.length)
   expect(await res.allTextContents()).toEqual(ko)
   // 결과는 "탭 › 항목" 과 "설정 이름 · 설명"
-  const conn = res.filter({ hasText: 'Slack 연결' })
-  await expect(conn.locator('b')).toHaveText('알림 · Slack › Slack 연결')
-  await expect(conn.locator('span')).toHaveText('관리자 설정 · 연결 상태와 시험 발송')
-  await conn.click()
-  await page.waitForURL(/\/ko\/settings\/admin\/notify#slack$/)
-  await expect(page.locator('#slack')).toBeVisible()
+  const conn = res.filter({ hasText: '메신저 연결' })
+  await expect(conn.locator('b')).toHaveText('알림 · 메신저 › 메신저 연결')
+  await expect(conn.locator('span')).toHaveText('관리자 설정 · 메신저 선택 · 웹훅 주소 · 연결 상태와 시험 발송')
+  // Teams · Google Chat 으로 찾아도 같은 자리가 나온다(리뷰 R-234)
+  for (const word of ['Teams', '구글챗', 'Google Chat']) {
+    await box.fill(word)
+    await expect(res.filter({ hasText: '메신저 연결' })).toHaveCount(1)
+  }
+  await box.fill('Slack')
+  await res.filter({ hasText: '메신저 연결' }).click()
+  await page.waitForURL(/\/ko\/settings\/admin\/notify#messenger$/)
+  await expect(page.locator('#messenger')).toBeVisible()
   // 없는 말은 안내를 보인다
   await page.getByRole('combobox', { name: '설정 검색' }).fill('없는설정말')
   await expect(page.locator('.sset__none')).toHaveText('찾는 설정이 없습니다. 다른 말로 찾아 보십시오.')
@@ -111,18 +117,20 @@ test('회사 정보 — {seq:N} 이 없으면 저장이 막히고, 회사명은 
   await expect(back.locator('.field-done')).toBeVisible()
 })
 
-/** 관리자 설정 › 알림 · Slack 의 "저장" 한 번(S-13) — 저장 결과 글이 막대에 나올 때까지 기다린다 */
+/** 관리자 설정 › 알림 · 메신저의 "저장" 한 번(S-13) — 저장 결과 글이 막대에 나올 때까지 기다린다 */
 async function saveNotify(page: Page) {
   await page.getByRole('button', { name: '저장', exact: true }).click()
   await expect(page.locator('.receivers__dirty')).toHaveText('저장했습니다. 다음 알림부터 적용됩니다.')
 }
 
-test('알림 · Slack — 종류마다 Slack 발송을 켜고 끄며(아래 저장 한 번), 연결 상태가 보인다', async ({ page }) => {
+test('알림 · 메신저 — 종류마다 메신저 발송을 켜고 끄며(아래 저장 한 번), 연결 상태가 보인다', async ({ page }) => {
   await page.goto('/ko/settings/admin/notify')
-  await expect(page.locator('#slack')).toContainText('Slack 연결')
-  await expect(page.locator('#slack .tag').first()).toHaveText(/연결 안 됨|발송 기록 없음|연결됨|발송 실패/)
+  await expect(page.locator('#messenger')).toContainText('메신저 연결')
+  // 연결됨은 태그 없이 마지막 발송만(13-278 꼴) — 태그가 있으면 이 셋 중 하나
+  const tags = page.locator('#messenger .messenger-box__line .tag')
+  if (await tags.count()) await expect(tags.first()).toHaveText(/연결 안 됨|발송 기록 없음|발송 실패/)
 
-  const sw = page.locator('.receivers__table tbody tr').filter({ hasText: '만료 알림' }).getByRole('switch', { name: '만료 알림 Slack 발송' })
+  const sw = page.locator('.receivers__table tbody tr').filter({ hasText: '만료 알림' }).getByRole('switch', { name: '만료 알림 메신저 발송' })
   const was = (await sw.getAttribute('aria-checked')) === 'true'
   await sw.click()
   await expect(page.locator('.receivers__dirty')).toHaveText('저장하지 않은 변경 1건')
@@ -136,13 +144,14 @@ test('알림 · Slack — 종류마다 Slack 발송을 켜고 끄며(아래 저�
 })
 
 /**
- * "Slack 주소" 칸(03-decisions 13-147, 리뷰 R-62). 시험 서버는 서버 설정 `SLACK_WEBHOOK_URL` 이 없어 칸이 열려 있다.
- * 예시 주소는 지어낸 값이다 — 시험 발송은 누르지 않고(실제 Slack 으로 가지 않게), 끝에서 바로 지운다.
+ * "웹훅 주소" 칸(03-decisions 13-147 · 13-281, 리뷰 R-62 · R-234). 시험 서버는 서버 설정 `MESSENGER_WEBHOOK_URL` · `SLACK_WEBHOOK_URL` 이
+ * 없어 칸이 열려 있다. 메신저는 기본 Slack 이다. 예시 주소는 지어낸 값이다 — 시험 발송은 누르지 않고(실제로 가지 않게), 끝에서 바로 지운다.
  */
-test('알림 · Slack — Slack 주소 칸: 넣으면 끝 네 자리만 보이고 시험 발송이 켜지며, 지우면 다시 연결 안 됨(R-62)', async ({ page }) => {
+test('알림 · 메신저 — 웹훅 주소 칸(Slack): 넣으면 끝 네 자리만 보이고 시험 발송이 켜지며, 지우면 다시 연결 안 됨(R-62)', async ({ page }) => {
   await page.goto('/ko/settings/admin/notify')
-  const box = page.locator('#slack')
-  const field = box.getByLabel('Slack 주소')
+  const box = page.locator('#messenger')
+  await expect(box.getByLabel('메신저', { exact: true })).toHaveValue('SLACK')
+  const field = box.getByLabel('웹훅 주소')
   // 비밀 칸 — 가린 입력 · 자동완성 끔, 칸 아래 만드는 법 한 줄과 Slack 안내 문서(새 창)
   await expect(field).toHaveAttribute('type', 'password')
   await expect(field).toHaveAttribute('autocomplete', 'off')
@@ -152,38 +161,38 @@ test('알림 · Slack — Slack 주소 칸: 넣으면 끝 네 자리만 보이�
   await expect(doc).toHaveAttribute('target', '_blank')
   await expect(doc).toHaveAttribute('rel', 'noopener noreferrer')
   const testSend = box.getByRole('button', { name: '시험 발송' })
-  await expect(box.locator('.slack-box__line .tag')).toHaveText('연결 안 됨')
+  await expect(box.locator('.messenger-box__line .tag')).toHaveText('연결 안 됨')
   await expect(testSend).toBeDisabled()
 
   // 다른 주소는 받지 않는다 — 넣은 값을 되풀이하지 않는 문구
   await field.fill('https://evil.example/services/leak-me')
   await box.getByRole('button', { name: '주소 저장' }).click()
-  await expect(box.getByRole('alert')).toHaveText('Slack 에서 만든 Incoming Webhook 주소만 넣을 수 있습니다.')
+  await expect(box.getByRole('alert')).toHaveText('Slack 에서 만든 웹훅 주소만 넣을 수 있습니다.')
 
   // 넣는다 — 응답에도 화면에도 주소 전체가 없다
   const hook = 'https://hooks.slack.com/services/T0000EXAMPLE/B0000EXAMPLE/e2eEXAMPLEwxyz'
   await field.fill(hook)
   const [res] = await Promise.all([
-    page.waitForResponse((r) => r.url().endsWith('/api/notifications/slack/url') && r.request().method() === 'PUT'),
+    page.waitForResponse((r) => r.url().endsWith('/api/notifications/messenger/url') && r.request().method() === 'PUT'),
     box.getByRole('button', { name: '주소 저장' }).click(),
   ])
   expect(res.status()).toBe(200)
   expect(await res.text()).not.toContain('hooks.slack.com')
   await expect(box.getByRole('status')).toHaveText('저장했습니다.')
-  await expect(box.locator('.slack-box__url-line')).toContainText('…wxyz')
-  await expect(box.getByLabel('Slack 주소')).toHaveCount(0)
-  await expect(box.locator('.slack-box__line .tag')).toHaveText('발송 기록 없음')
+  await expect(box.locator('.messenger-box__url-line')).toContainText('…wxyz')
+  await expect(box.getByLabel('웹훅 주소')).toHaveCount(0)
+  await expect(box.locator('.messenger-box__line .tag')).toHaveText('발송 기록 없음')
   await expect(testSend).toBeEnabled()
   // 다시 불러와도 끝 네 자리만 — 페이지 어디에도 주소가 없다
   await page.reload()
-  await expect(box.locator('.slack-box__url-line')).toContainText('…wxyz')
+  await expect(box.locator('.messenger-box__url-line')).toContainText('…wxyz')
   expect(await page.content()).not.toContain('e2eEXAMPLE')
 
   // 지운다 — 다시 칸이 열리고 연결 안 됨
   await box.getByRole('button', { name: '지우기' }).click()
-  await expect(box.getByRole('status')).toHaveText('Slack 주소를 지웠습니다.')
-  await expect(box.getByLabel('Slack 주소')).toBeVisible()
-  await expect(box.locator('.slack-box__line .tag')).toHaveText('연결 안 됨')
+  await expect(box.getByRole('status')).toHaveText('웹훅 주소를 지웠습니다.')
+  await expect(box.getByLabel('웹훅 주소')).toBeVisible()
+  await expect(box.locator('.messenger-box__line .tag')).toHaveText('연결 안 됨')
   await expect(testSend).toBeDisabled()
 })
 
@@ -222,15 +231,15 @@ test('받을 알림 — 수신 계정으로 지정된 종류는 끌 수 있고, 
   await expect(action).toContainText('끌 수 없음')
   await expect(action.getByRole('checkbox')).toBeDisabled()
 
-  // ── 최고 관리자에게는 줄마다 "Slack 발송" 스위치(S-12) — 관리자 설정 › 알림 · Slack 과 같은 값이고 누르면 곧바로 저장된다 ──
-  const lostSlack = page.locator('.mute-list__row').filter({ hasText: '분실 신고' }).getByRole('switch', { name: '분실 신고 Slack 발송' })
-  await expect(action.getByRole('switch', { name: '관리 책임자 처리 내역 Slack 발송' })).toBeVisible()
+  // ── 최고 관리자에게는 줄마다 "메신저 발송" 스위치(S-12) — 관리자 설정 › 알림 · 메신저와 같은 값이고 누르면 곧바로 저장된다 ──
+  const lostSlack = page.locator('.mute-list__row').filter({ hasText: '분실 신고' }).getByRole('switch', { name: '분실 신고 메신저 발송' })
+  await expect(action.getByRole('switch', { name: '관리 책임자 처리 내역 메신저 발송' })).toBeVisible()
   const slackWas = (await lostSlack.getAttribute('aria-checked')) === 'true'
   const put = page.waitForResponse((r) => r.url().endsWith('/api/notifications/slack') && r.request().method() === 'PUT')
   await lostSlack.click()
   expect((await put).status()).toBe(204)
   await page.goto('/ko/settings/admin/notify')
-  await expect(lostRow.getByRole('switch', { name: '분실 신고 Slack 발송' })).toHaveAttribute('aria-checked', String(!slackWas))
+  await expect(lostRow.getByRole('switch', { name: '분실 신고 메신저 발송' })).toHaveAttribute('aria-checked', String(!slackWas))
   await page.goto('/ko/settings')
   const back1 = page.waitForResponse((r) => r.url().endsWith('/api/notifications/slack') && r.request().method() === 'PUT')
   await lostSlack.click()

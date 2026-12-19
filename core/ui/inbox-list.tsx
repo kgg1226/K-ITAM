@@ -78,7 +78,10 @@ export function ReadAllButton({ unread }: { unread: number }) {
  * **누르면 그 알림이 읽음이 되고 해당 화면으로 간다**(S-10, 03-decisions 13-29 — 갈 곳은 알림을 만든 곳이 적었다). 갈 곳이
  * 없는 예전 알림은 줄을 펼쳐 본문 전체를 읽고, 펼치면 읽음이 된다(E-2). 이동한 화면이 볼 권한을 다시 따진다(절대 규칙 7).
  */
-export function InboxList({ groups, empty, locale }: { groups: DayGroup<InboxItemDto>[]; empty: string; locale: string }) {
+/** `messenger` — 지금 선택한 메신저의 제품 이름. "메신저 발송" 태그의 title 로 어느 메신저인지 보인다(13-281). 사용 안 함이면 null */
+export function InboxList({ groups, empty, locale, messenger = null }: {
+  groups: DayGroup<InboxItemDto>[]; empty: string; locale: string; messenger?: string | null
+}) {
   const router = useRouter()
   // 누른 줄을 바로 읽음으로 그린다. 서버 왕복을 기다리면 굵은 글씨가 잠깐 남는다.
   // 떠났다 돌아온 줄은 처음부터 읽음으로 그린다 — 다시 읽기를 기다리는 사이에 굵은 글씨가 보이지 않게
@@ -133,13 +136,13 @@ export function InboxList({ groups, empty, locale }: { groups: DayGroup<InboxIte
                 <li key={item.id} className={read ? 'inbox__item' : 'inbox__item inbox__item--unread'}>
                   {go ? (
                     <Link href={go} className="inbox__link" onClick={() => leave(item)}>
-                      <Line item={item} read={read} />
+                      <Line item={item} read={read} messenger={messenger} />
                       <span className="inbox__go" aria-hidden="true"><Icon name="chevron" size={16} /></span>
                     </Link>
                   ) : (
                     <details onToggle={(e) => (e.currentTarget.open ? open(item) : undefined)}>
                       <summary>
-                        <Line item={item} read={read} />
+                        <Line item={item} read={read} messenger={messenger} />
                       </summary>
                       <pre className="inbox__body">{item.body}</pre>
                     </details>
@@ -155,7 +158,7 @@ export function InboxList({ groups, empty, locale }: { groups: DayGroup<InboxIte
 }
 
 /** 줄 한 개의 글 — 링크 줄 · 펼치는 줄이 같은 모양을 쓴다 */
-function Line({ item, read }: { item: InboxItemDto; read: boolean }) {
+function Line({ item, read, messenger }: { item: InboxItemDto; read: boolean; messenger: string | null }) {
   const dot = read ? 'inbox__dot' : item.slack ? 'inbox__dot inbox__dot--urgent' : 'inbox__dot inbox__dot--on'
   return (
     <>
@@ -166,7 +169,7 @@ function Line({ item, read }: { item: InboxItemDto; read: boolean }) {
           <b className="inbox__kind">{KIND[item.kind] ?? item.kind}</b>
           <span className="inbox__title">{item.title}</span>
           {item.resolved && <span className="tag tag--ok">{t.resolvedTag}</span>}
-          {item.slack && <span className="tag tag--warn">{t.slack}</span>}
+          {item.slack && <span className="tag tag--warn" title={messenger ?? undefined}>{t.slack}</span>}
           {item.kind === 'MANAGER_ACTION' && <span className="tag tag--info">{t.superTag}</span>}
           {item.fallback !== 'NONE' && <span className="tag tag--pending">{t.fallbackTag[item.fallback]}</span>}
         </span>

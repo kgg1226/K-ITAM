@@ -122,8 +122,8 @@ export async function syncCloud(
 }
 
 async function defaultAlert(text: string): Promise<void> {
-  const { postSlack } = await import('@/core/app/notify')
-  await postSlack(text)
+  const { postMessenger } = await import('@/core/app/notify')
+  await postMessenger(text)
 }
 
 /** 대조 실행 기록의 보관 기간(05-operations "보관 기간 정리 작업") */

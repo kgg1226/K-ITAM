@@ -47,7 +47,7 @@ export default async function SettingsPage(props: { params: Promise<{ locale: st
           <ThemeToggle current={theme} />
         </div>
         <div className="settings__row settings__row--top" id="notify">
-          {/* 정의는 제목 title 로만(13-247, R-213) — 최고 관리자에게는 Slack 스위치 설명을 덧붙인다(S-12) */}
+          {/* 정의는 제목 title 로만(13-247, R-213) — 최고 관리자에게는 메신저 발송 스위치 설명을 덧붙인다(S-12) */}
           <span className="settings__label" title={isSuperadmin(ctx) ? `${t.notifyHelp} ${t.notifySlackHelp}` : t.notifyHelp}>{t.notify}</span>
           <div className="settings__body">
             <MuteList rows={rows} slackSwitch={isSuperadmin(ctx)} />

@@ -2427,21 +2427,23 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .switch input:focus-visible + .switch__track { outline: 2px solid var(--a700); outline-offset: 2px; }
 .switch input:disabled + .switch__track { opacity: .5; }
 @media (prefers-reduced-motion: reduce) { .switch__track, .switch__track::after { transition: none; } }
-.slack-box { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--bd); }
-.slack-box__label { font-size: 14px; color: var(--tx2); min-width: 160px; }
-.slack-box__body { flex: 1 1 24rem; min-width: 0; }
-.slack-box__line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.slack-box__test { margin-left: auto; }
-.slack-box .form-help { margin: 8px 0 0; }
-/* "Slack 주소" 칸(13-147, 리뷰 R-62) — 이름표 · 칸 · 단추를 한 줄에, 좁으면 칸이 줄을 바꾼다. 저장 뒤에는 끝 네 자리 · 바꾸기 · 지우기 */
-.slack-box__url { margin-bottom: 12px; }
-.slack-box__url-form, .slack-box__url-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.slack-box__url-form label, .slack-box__url-name { font-size: 14px; color: var(--tx2); }
-.slack-box__url-form input {
+.messenger-box { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--bd); }
+.messenger-box__label { font-size: 14px; color: var(--tx2); min-width: 160px; }
+.messenger-box__body { flex: 1 1 24rem; min-width: 0; }
+.messenger-box__line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.messenger-box__test { margin-left: auto; }
+.messenger-box .form-help { margin: 8px 0 0; }
+/* 메신저 칸 · "웹훅 주소" 칸(13-147 · 13-281, 리뷰 R-62 · R-234) — 이름표 · 칸 · 버튼을 한 줄에, 좁으면 칸이 줄을 바꾼다. 저장 뒤에는 끝 네 자리 · 바꾸기 · 지우기 */
+.messenger-box__url { margin-bottom: 12px; }
+.messenger-box__url-form, .messenger-box__url-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.messenger-box__url-form label, .messenger-box__url-name { font-size: 14px; color: var(--tx2); }
+.messenger-box__url-form input, .messenger-box__url-form select {
   flex: 1 1 16rem; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid var(--bd2); border-radius: var(--r);
   background: var(--bg); color: var(--tx); font: inherit; font-size: 14px;
 }
-.slack-box__url-form input:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
+.messenger-box__url-form input:focus, .messenger-box__url-form select:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
+.messenger-box__url-form select { flex: 0 1 14rem; }
+.messenger-box__pick { margin-bottom: 12px; }
 
 /* 화면 안내(core/ui/screen-guide.tsx) — 머리의 "사용 안내" 단추로 다시 연다 */
 .guide { margin: 0 0 16px; }

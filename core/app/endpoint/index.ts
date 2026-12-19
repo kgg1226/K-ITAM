@@ -28,7 +28,7 @@ export class EndpointHttpError extends Error {
 const realFetch: EndpointFetch = async (req) => {
   let res: Response
   try {
-    // 리디렉션을 따르지 않는다 — 토큰을 든 요청이 다른 곳으로 가지 않게(Slack 발송과 같은 판단)
+    // 리디렉션을 따르지 않는다 — 토큰을 든 요청이 다른 곳으로 가지 않게(메신저 발송과 같은 판단)
     res = await fetch(req.url, { method: req.method, headers: req.headers, body: req.body, redirect: 'error', signal: AbortSignal.timeout(30_000) })
   } catch {
     // fetch 의 오류에는 주소가 섞일 수 있다 — 원인을 넘기지 않는다
@@ -211,8 +211,8 @@ export async function collectEndpoints(
 }
 
 async function defaultAlert(text: string): Promise<void> {
-  const { postSlack } = await import('@/core/app/notify')
-  await postSlack(text)
+  const { postMessenger } = await import('@/core/app/notify')
+  await postMessenger(text)
 }
 
 /** 수집 실행 기록의 보관 기간(05-operations "보관 기간 정리 작업") */

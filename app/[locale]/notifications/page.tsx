@@ -1,5 +1,5 @@
 // 알림함(screens.md "알림함", 03-flows 17, 03-decisions ⑩ S-10, step-U U-12h, 정본 Ex12). 나에게 온 알림만 보인다.
-// 받는 계정 정하기는 관리자 설정 › 알림 · Slack 으로 옮겼다(2026-11-23 — E-6 대체, 단계 U-6).
+// 받는 계정 정하기는 관리자 설정 › 알림 · 메신저 으로 옮겼다(2026-11-23 — E-6 대체, 단계 U-6).
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { requireCtx } from '@/core/auth/require-ctx'
@@ -9,6 +9,7 @@ import { INBOX_TABS, groupByDay, pickInboxTab, type InboxTab } from '@/core/doma
 import { kstToday } from '@/core/domain/day'
 import { appendKeep, filterSentence, pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { countInbox, listInbox } from '@/core/app/notify/inbox'
+import { messengerLabel } from '@/core/app/notify'
 import { common, inboxText as t } from '@/core/locales/ko'
 import { InboxList, ReadAllButton } from '@/core/ui/inbox-list'
 import { PageHead } from '@/core/ui/page-head'
@@ -29,9 +30,10 @@ export default async function NotificationsPage(props: {
   const tab = pickInboxTab(q.tab)
 
   const { locale } = await props.params
-  const [inbox, counts] = await Promise.all([
+  const [inbox, counts, messenger] = await Promise.all([
     listInbox(ctx, { unreadOnly: tab === 'unread', doneOnly: tab === 'done', kinds }),
     countInbox(ctx, { kinds }),
+    messengerLabel(),
   ])
   // 결과 문장(13-7) — 종류만(탭은 하나만 고른다). 건수는 목록과 같은 조건으로 센 수(목록이 그리는 상한과 관계없이)
   const sentence = filterSentence([
@@ -79,6 +81,7 @@ export default async function NotificationsPage(props: {
         groups={groupByDay(inbox.items, kstToday())}
         empty={tab === 'unread' ? t.emptyUnread : tab === 'done' ? t.emptyDone : t.empty}
         locale={locale}
+        messenger={messenger}
       />
       <p className="form-help inbox__foot">{t.foot}</p>
     </section>

@@ -7,12 +7,12 @@ import { common, inboxText as it, settingsText as t } from '@/core/locales/ko'
 import { Switch } from './switch'
 
 /**
- * 관리자 설정 › 알림 · Slack 의 "알림 수신 계정"(screens.md, 정본 Ex15, 03-flows 17).
- * 줄마다 받는 계정(칩 + "변경" 체크 목록) · Slack 발송 스위치를 고친 뒤 **아래 "저장" 한 번**에 모두 저장한다
- * (03-decisions ⑩ S-13 — 한 트랜잭션). `slackBox`(Slack 연결)는 표와 저장 막대 사이에 선다(정본 Ex15 의 순서).
- * `notify` 조회만 가능하면(`editable` 거짓) 정해진 계정 · Slack 발송을 글로만 보인다.
+ * 관리자 설정 › 알림 · 메신저 의 "알림 수신 계정"(screens.md, 정본 Ex15, 03-flows 17).
+ * 줄마다 받는 계정(칩 + "변경" 체크 목록) · 메신저 발송 스위치를 고친 뒤 **아래 "저장" 한 번**에 모두 저장한다
+ * (03-decisions ⑩ S-13 — 한 트랜잭션). `messengerBox`(메신저 연결)는 표와 저장 막대 사이에 선다(정본 Ex15 의 순서).
+ * `notify` 조회만 가능하면(`editable` 거짓) 정해진 계정 · 메신저 발송을 글로만 보인다.
  */
-export function ReceiverTable({ rows, editable, slackBox }: { rows: ReceiverRowDto[]; editable: boolean; slackBox: ReactNode }) {
+export function ReceiverTable({ rows, editable, messengerBox }: { rows: ReceiverRowDto[]; editable: boolean; messengerBox: ReactNode }) {
   // 저장 결과 글은 여기 둔다 — 저장 뒤 고치던 상태(EditForm)는 새 값으로 다시 시작하지만 "저장했습니다" 는 남아야 한다
   const [done, setDone] = useState('')
   if (!editable) {
@@ -40,14 +40,14 @@ export function ReceiverTable({ rows, editable, slackBox }: { rows: ReceiverRowD
             </tbody>
           </table>
         </div>
-        {slackBox}
+        {messengerBox}
         <p className="form-help">{t.receiversHelp}</p>
       </section>
     )
   }
   // 저장 뒤 서버가 새 줄을 내려주면 고치던 상태를 새 값으로 다시 시작한다
   const stamp = rows.map((r) => `${r.kind}:${r.slack ? 1 : 0}:${[...r.receiverIds].sort().join(',')}`).join('|')
-  return <EditForm key={stamp} rows={rows} slackBox={slackBox} done={done} setDone={setDone} />
+  return <EditForm key={stamp} rows={rows} messengerBox={messengerBox} done={done} setDone={setDone} />
 }
 
 function Head() {
@@ -64,9 +64,9 @@ function Head() {
 
 const sameIds = (a: readonly string[], b: readonly string[]) => [...a].sort().join() === [...b].sort().join()
 
-function EditForm({ rows, slackBox, done, setDone }: {
+function EditForm({ rows, messengerBox, done, setDone }: {
   rows: ReceiverRowDto[]
-  slackBox: ReactNode
+  messengerBox: ReactNode
   done: string
   setDone: (s: string) => void
 }) {
@@ -146,7 +146,7 @@ function EditForm({ rows, slackBox, done, setDone }: {
           </tbody>
         </table>
       </div>
-      {slackBox}
+      {messengerBox}
       <p className="form-help">{t.receiversHelp}</p>
 
       {/* 저장 막대(정본 Ex15) — 건수는 늘 같은 자리의 상태 영역에 적어 화면 읽기 프로그램이 바뀔 때마다 읽는다 */}
@@ -227,7 +227,7 @@ function Row({ row, picked, slack, open, disabled, onOpen, onPick, onSlack }: {
 }
 
 /**
- * 저장하지 않고 떠나려 하면 묻는다(screens "관리자 설정 › 알림 · Slack", S-13, 정본 Ex15).
+ * 저장하지 않고 떠나려 하면 묻는다(screens "관리자 설정 › 알림 · 메신저", S-13, 정본 Ex15).
  * - 이 앱 안의 링크를 누르면 — 이동을 멈추고 확인 창("계속 수정" · "저장하지 않고 이동")을 연다. 고른 링크로는 확인 뒤에 간다
  * - 새로 고침 · 창 닫기 · 바깥 주소 — 브라우저가 묻는다(`beforeunload`, 글은 브라우저가 정한다)
  * 확인 창은 네이티브 `<dialog>` 를 `showModal()` 로 연다 — 포커스 가두기 · Esc · 배경 막기를 브라우저가 한다(Modern Web Guidance `dialog`).

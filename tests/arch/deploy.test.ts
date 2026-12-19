@@ -814,6 +814,37 @@ describe('경보 기록 · 용량 기록 — ops/alert.sh · backup/check.sh', (
     expect(ok.log).toContain('| ledger-host | 보냄 | 배포 복귀')
   })
 
+  it('메신저를 선택한다(13-281 · 리뷰 R-234) — MESSENGER_WEBHOOK_URL 이 먼저, Teams 는 적응형 카드, 모르는 메신저는 보내지 않는다', () => {
+    const sent = (env: Record<string, string>) => {
+      const out = join(mkdtempSync(join(tmpdir(), 'r234-sent-')), 'args')
+      const r = alert('백업 실패', { BIN: fakeBin({ curl: `for a in "$@"; do printf '%s\\n' "$a"; done > "${out}"; exit 0` }), ALERT_HOST: 'ledger-host', ...env })
+      const args = existsSync(out) ? readFileSync(out, 'utf8').split('\n') : []
+      return { r, data: args[args.indexOf('--data') + 1] ?? '', url: args.find((x) => x.startsWith('https://')) ?? '' }
+    }
+    const teams = 'https://prod-00.example-region.logic.azure.com:443/workflows/0000example/triggers/manual/paths/invoke?sig=secretEXAMPLE'
+    const t = sent({ MESSENGER: 'teams', MESSENGER_WEBHOOK_URL: teams, SLACK_WEBHOOK_URL: WEBHOOK })
+    expect(t.r.status).toBe(0)
+    expect(t.url).toBe(teams)
+    const card = JSON.parse(t.data) as { type: string; attachments: { contentType: string; content: { body: { text: string }[] } }[] }
+    expect(card.type).toBe('message')
+    expect(card.attachments[0]!.contentType).toBe('application/vnd.microsoft.card.adaptive')
+    expect(card.attachments[0]!.content.body[0]!.text).toBe('[K-ITAM · ledger-host] 백업 실패')
+
+    const g = sent({ MESSENGER: 'google-chat', MESSENGER_WEBHOOK_URL: 'https://chat.googleapis.com/v1/spaces/AAAAexample/messages?key=k&token=t' })
+    expect(JSON.parse(g.data)).toEqual({ text: '[K-ITAM · ledger-host] 백업 실패' })
+
+    // 예전 설치 — MESSENGER 없이 SLACK_WEBHOOK_URL 만 있으면 Slack
+    const old = sent({ SLACK_WEBHOOK_URL: WEBHOOK })
+    expect(old.url).toBe(WEBHOOK)
+    expect(JSON.parse(old.data)).toEqual({ text: '[K-ITAM · ledger-host] 백업 실패' })
+
+    const bad = sent({ MESSENGER: 'mail', MESSENGER_WEBHOOK_URL: teams })
+    expect(bad.r.status).toBe(1)
+    expect(bad.data).toBe('')
+    expect(bad.r.stderr).toContain('MESSENGER 값이')
+    expect(bad.r.stderr).not.toContain('secretEXAMPLE')
+  })
+
   it('기록에 웹훅 주소 · 내부 IP 가 남지 않고, 호스트는 ALERT_HOST 만 쓴다', () => {
     const r = alert('복구 실패 10.0.1.23 에서', { SLACK_WEBHOOK_URL: WEBHOOK, BIN: fakeBin({ curl: `echo "${WEBHOOK}" >&2; exit 22` }) })
     expect(r.log).not.toContain('hooks.slack.com')

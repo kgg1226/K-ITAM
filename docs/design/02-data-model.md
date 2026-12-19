@@ -168,13 +168,13 @@ id, kind, targetId?, channel, **title, body**, **dedupeKey?**, **nextTryAt?**, s
 
 `result` 는 `PENDING` / `SENT` / `FAILED` 셋이다. 네 번 실패하면 `FAILED` 로 두고 더 보내지 않는다. 화면에는 그대로 남아, 메일이 못 갔어도 **로그인하면 보인다**(05-operations).
 
-`channel` 은 `SYSTEM` 과 `SLACK` 둘이다(2026-11-19, 03-flows 17). 만들 때 그 종류가 `app_setting.notifyChannels.slack` 에 있으면 `SLACK`, 아니면 `SYSTEM` 이다. `SYSTEM` 은 보낼 곳이 없어 기록으로 끝나고, `SLACK` 은 1분 작업이 종류별로 묶어 Slack 에 **종류·건수·알림함 주소만** 보낸다. `title` · `body` 는 Slack 으로 가지 않는다.
+`channel` 은 `SYSTEM` 과 `SLACK` 둘이다(2026-11-19, 03-flows 17). `SLACK` 은 "메신저 발송" 을 뜻한다 — 값 이름은 메신저 선택 이전 그대로 둔다(13-281 · 리뷰 R-234). 만들 때 그 종류가 `app_setting.notifyChannels.slack` 에 있고 메신저가 사용 안 함이 아니면 `SLACK`, 아니면 `SYSTEM` 이다. `SYSTEM` 은 보낼 곳이 없어 기록으로 끝나고, `SLACK` 은 1분 작업이 종류별로 묶어 Slack 에 **종류·건수·알림함 주소만** 보낸다. `title` · `body` 는 Slack 으로 가지 않는다.
 
 ### notification_receiver — 알림 받는 계정 (2026-11-19, 03-decisions E-3 · E-4 · E-6)
 
 kind, userId, assignedBy?, createdAt. **기본 키는 (kind, userId)** — 같은 계정을 한 종류에 두 번 넣지 않는다.
 
-`notify` 관리 권한이 있는 사람이 알림 종류마다 정한 받는 계정이다(2026-11-23 — 화면이 관리자 설정 › 알림 · Slack 으로 옮겼다). 그 종류를 **볼 권한이 있는** 계정만 넣을 수 있다(03-flows 17 의 표). 한 종류에 한 줄도 없으면 최고 관리자 전원이 받는다. 바꾸면 그 종류의 줄을 지우고 새로 넣고, 바꾸기 전과 뒤를 `change_log`(`NOTIFICATION_RECEIVER_CHANGE`)에 남긴다.
+`notify` 관리 권한이 있는 사람이 알림 종류마다 정한 받는 계정이다(2026-11-23 — 화면이 관리자 설정 › 알림 · Slack(지금 "알림 · 메신저")으로 옮겼다). 그 종류를 **볼 권한이 있는** 계정만 넣을 수 있다(03-flows 17 의 표). 한 종류에 한 줄도 없으면 최고 관리자 전원이 받는다. 바꾸면 그 종류의 줄을 지우고 새로 넣고, 바꾸기 전과 뒤를 `change_log`(`NOTIFICATION_RECEIVER_CHANGE`)에 남긴다.
 
 | 칸 | 뜻 |
 |---|---|
@@ -205,8 +205,9 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | logoS3Key? | 아이콘. **단계 U 밖이다** — 올리고 내려주는 길을 만들지 않았다(05-questions U6-3) |
 | assetNoFormat | 예: `{분류}-{YYYY}-{seq:4}`. `{YYYY}` 는 **한국 달력 연도**다 (05-operations 시각 규정). 쓸 수 있는 자리는 `{분류}` · `{YYYY}` · `{seq:N}`(N 은 1~9) 뿐이고 **`{seq:N}` 은 정확히 하나**다 — 없으면 두 번째 등록부터 번호가 겹친다. 저장 전에 다음 번호를 미리 보이고, 바꿔도 일련번호는 처음부터 세지 않고 이어진다(2026-11-24, 05-questions U6-3). `company` 수정 권한으로 바꾸고 `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다 |
 | assetNoSeq | 일련번호 카운터 |
-| notifyChannels | jsonb. 채널별로 보낼 알림 종류. 지금은 `{"slack": [...]}` 하나다 — **Slack 으로도 보낼 종류의 목록이 여기 한 곳에 있다**(5-2). 기본값은 5-2 의 기본 5종이고 마이그레이션이 넣는다. 코드는 이 값을 읽고, 목록을 따로 적지 않는다. 고치는 화면은 관리자 설정 › 알림 · Slack 이다(2026-11-23, U-22) |
-| slackWebhookUrl | text, 빈 값 허용. 관리자 설정 › 알림 · Slack 의 "Slack 주소" 칸에 넣은 Incoming Webhook 주소(2026-12-02 형운님, 03-decisions 13-147). `https://hooks.slack.com/services/` 로 시작하는 것만 받는다. **서버 설정 `SLACK_WEBHOOK_URL` 이 있으면 그것이 먼저다.** 화면 · dto · 로그 · 변경 이력에 값을 싣지 않는다(끝 네 자리만 화면에) |
+| notifyChannels | jsonb. 채널별로 보낼 알림 종류. 지금은 `{"slack": [...]}` 하나다 — **메신저로도 보낼 종류의 목록이 여기 한 곳에 있다**(5-2, 열쇠 이름 `slack` 은 메신저 선택 이전 그대로 — 리뷰 R-234). 기본값은 5-2 의 기본 5종이고 마이그레이션이 넣는다. 코드는 이 값을 읽고, 목록을 따로 적지 않는다. 고치는 화면은 관리자 설정 › 알림 · 메신저다(2026-11-23, U-22) |
+| messenger | `Messenger` enum(`NONE` · `SLACK` · `TEAMS` · `GOOGLE_CHAT`), 기본 `SLACK`. 알림을 보낼 메신저(2026-12-20, 03-decisions 13-281 · 리뷰 R-234). `NONE` 이면 새 알림은 `SYSTEM` 으로만 만든다. 바꾸면 웹훅 주소를 함께 지운다(03-flows 17) |
+| messengerWebhookUrl | text, 빈 값 허용. 열 이름은 `slack_webhook_url` 그대로(이름 바꾸기 마이그레이션은 두 판으로 나눠야 해 운영 전에는 하지 않는다 — tests/arch/migration). 관리자 설정 › 알림 · 메신저의 "웹훅 주소" 칸에 넣은 주소(2026-12-02 형운님, 03-decisions 13-147 · 13-281). 선택한 메신저가 만드는 꼴만 받는다(03-flows 17). **서버 설정 `MESSENGER_WEBHOOK_URL`(옛 이름 `SLACK_WEBHOOK_URL`)이 있으면 그것이 먼저다.** 화면 · dto · 로그 · 변경 이력에 값을 싣지 않는다(끝 네 자리만 화면에) |
 | visibility | jsonb. **정보 공개 범위**(2026-11-23, U-11). `{ "software.holder": { "general": false, "manager": true }, … }`(키 이름 2026-11-24 — 05-questions U4-6). 키가 없으면 그 정보를 가진 모듈이 선언한 기본값을 쓴다. 바꾸면 `permission_change`(`VISIBILITY`)에 남는다 |
 | jobDefaultRequestsFrom | timestamptz? (2026-11-25, 05-questions U8-2 (나)). 직무 기본 라이선스 자동 요청을 켠 시각. **비면 꺼짐**(기본). `jobAssignedAt` 이 이 시각 이후인 사람만 대상이다(03-flows 21). `account` 가 `software` 수정 권한으로 관리자 설정 › 라이선스에서 켜고 끄며, `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다 |
 | mediaReviewCycle | `QUARTER` · `HALF` · `YEAR`, 기본 `HALF`(2026-12-17, 03-decisions 13-255). 정기 점검 "보조저장매체 실태 점검" 주기. 최고 관리자 설정에서 바꾸고 `change_log` `SETTING_UPDATE` 에 남는다 |

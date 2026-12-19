@@ -9,7 +9,7 @@ import { Switch } from './switch'
 /**
  * 일반 설정 › 받을 알림(screens.md, 시안 Settings, 03-decisions 7-4). 체크가 켜진 것이 "받음" 이다.
  * 수신 계정으로 받는 줄만 끌 수 있고, 체크를 풀면 바로 저장된다. 관리 책임자 · 최고 관리자로 받는 줄은 "끌 수 없음".
- * `slackSwitch` 는 최고 관리자에게만 참이다 — 줄마다 "Slack 발송" 스위치(03-decisions ⑩ S-12, 정본 Ex14). 관리자 설정 › 알림 · Slack 의
+ * `slackSwitch` 는 최고 관리자에게만 참이다 — 줄마다 "메신저 발송" 스위치(03-decisions ⑩ S-12, 정본 Ex14, 13-281). 관리자 설정 › 알림 · 메신저 의
  * 같은 값(`app_setting.notifyChannels.slack`)을 같은 api 로 고친다 — 판정 · 이력도 그 service 가 한다.
  */
 export function MuteList({ rows, slackSwitch = false }: { rows: MyNotifyRowDto[]; slackSwitch?: boolean }) {

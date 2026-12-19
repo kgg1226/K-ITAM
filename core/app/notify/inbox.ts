@@ -30,7 +30,7 @@ export type InboxItemDto = {
   /** 받은 시각. 한국 시각 'YYYY-MM-DD HH:mm'. */
   receivedAt: string
   read: boolean
-  /** Slack 으로도 알린 종류인가. 화면에 "Slack" 표시를 단다. */
+  /** 메신저로도 알린 종류인가. 화면에 "메신저 발송" 태그를 단다(13-281). */
   slack: boolean
   /** 최고 관리자가 대신 받았는지(03-flows 17, 05-questions U6-1). `NONE` 이 아니면 화면이 "대신 받음" 꼬리표를 단다. */
   fallback: NotifyFallback
@@ -199,7 +199,7 @@ export async function markInboxRead(
   return { marked: r.count }
 }
 
-// ── 받는 계정 정하기 — 관리자 설정 › 알림 · Slack(`notify`, 단계 U-6) ─────────────────
+// ── 받는 계정 정하기 — 관리자 설정 › 알림 · 메신저(`notify`, 단계 U-6) ─────────────────
 
 /** 받는 계정 정하기 표의 한 줄 — 알림 종류 하나. */
 export type ReceiverRowDto = {
