@@ -19,13 +19,15 @@ type ClassOpt = { id: string; name: string; code: string; lifeYears?: number | n
 
 /** 등록과 수정이 같은 폼을 쓴다. 입력칸 구성이 분류에 달려 있어 한 곳에 둔다. */
 export function AssetForm({
-  locale, classes, asset, defs, managerCandidates = null, children,
+  locale, classes, asset, defs, managerCandidates = null, hiddenAttrKeys = [], children,
 }: {
   locale: string
   classes: ClassOpt[]
   /** 수정일 때만 들어온다. */
   asset?: AssetDetailDto
   defs: AttrDefDto[]
+  /** 화면에서 내린 속성 — PC 관리 프로그램을 연동하면 `disk_enc`(13-278). 값은 그대로 들고 간다(attrs 를 통째로 보낸다) */
+  hiddenAttrKeys?: readonly string[]
   /**
    * 관리 책임자로 고를 수 있는 사람 — **최고 관리자에게만** 온다(03-flows 21 "자산 등록 · 수정 칸에서 지정할 때", 리뷰 R-53). 없으면
    * 고르기 칸을 그리지 않는다. 서버도 최고 관리자가 아니면 그 값을 거절한다 — 칸을 숨긴 것만으로 막지 않는다.
@@ -44,6 +46,7 @@ export function AssetForm({
   const [dup, setDup] = useState<DuplicateAssetDto | null>(null)
   const [classId, setClassId] = useState(asset?.classId ?? '')
   const [attrDefs, setAttrDefs] = useState<AttrDefDto[]>(defs)
+  const shownDefs = attrDefs.filter((d) => !hiddenAttrKeys.includes(d.key))
   const [attrs, setAttrs] = useState<Record<string, unknown>>(asset?.attrs ?? {})
   // 수정에서만 — 자산번호를 직접 고치거나, 분류를 바꿨을 때 새 번호를 받는다(03-flows "자산번호를 바꿀 때").
   const [assetNo, setAssetNo] = useState(asset?.assetNo ?? '')
@@ -261,11 +264,11 @@ export function AssetForm({
         )}
       </div>
 
-      {attrDefs.length > 0 && (
+      {shownDefs.length > 0 && (
         <>
           <h2 className="asset-form__sub">{ko.attrsTitle}</h2>
           <div className="asset-form__grid">
-            {attrDefs.map((d) => {
+            {shownDefs.map((d) => {
               const id = `attr-${d.key}`
               const v = attrs[d.key]
               return (

@@ -5,7 +5,7 @@ import { slots } from '@/modules'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { sortFields, type FieldSpec } from '@/core/domain/auth/visibility'
 import {
-  canAssignNotification, canEditCompany, canManagePermissions, canOpenAdminSettings, canReadChangeLog, canReadCompany, canSeePeriodicChecks,
+  canAssignNotification, canEditCompany, canManagePermissions, canOpenAdminSettings, canReadChangeLog, canReadCompany, canSeePeriodicChecks, isSuperadmin,
   canReadNotifySettings,
 } from '@/core/domain/auth/policy'
 import type { NavIcon, NavMatch } from '@/core/domain/nav'
@@ -482,6 +482,18 @@ const coreJobs: Job[] = [
     run: async () => (await import('@/core/app/eol')).collectOsEol(),
   },
   {
+    name: 'endpoint-collect',
+    // 매일 06:00 — PC 관리 프로그램에서 보안 상태를 받는다(13-278 · R-231). 공급자가 없으면 아무것도 하지 않는다
+    cron: '0 6 * * *',
+    run: async () => (await import('@/core/app/endpoint')).collectEndpoints(),
+  },
+  {
+    name: 'endpoint-run-cleanup',
+    // 매일 02:00 — 수집 실행 기록 1년(05-operations "보관 기간 정리 작업"). core 의 표라 core 가 지운다
+    cron: '0 2 * * *',
+    run: async () => (await import('@/core/app/endpoint')).purgeEndpointRuns(),
+  },
+  {
     name: 'notify-flush',
     // 1분마다 보낼 것을 집는다
     cron: '* * * * *',
@@ -601,6 +613,8 @@ export async function runCheckCountsOf(
  */
 const corePanels: Panel[] = [
   { place: 'dashboard.today', order: 50, can: canSeePeriodicChecks, load: () => import('@/core/ui/today-checks') },
+  // PC 보안 상태(13-278 ④ · R-231) — 연동하지 않은 설치처는 조각이 아무것도 그리지 않는다
+  { place: 'dashboard.today', order: 55, load: () => import('@/core/ui/today-endpoint') },
 ]
 
 export function panelsOf(ctx: Ctx, place: PanelPlace): Panel[] {
@@ -616,6 +630,7 @@ export function panelsOf(ctx: Ctx, place: PanelPlace): Panel[] {
 const coreSettings: SettingItem[] = [
   { label: '화면 테마', path: '일반 설정', description: '라이트 · 다크 · 기기 설정 따름 가운데 선택합니다', href: '/settings#theme', keywords: ['theme', 'dark', 'light', '화면 색'] },
   { label: '받을 알림', path: '일반 설정', description: '본인이 받는 알림을 켜고 끕니다', href: '/settings#notify', keywords: ['알림 끄기', 'mute', 'notification', 'slack'] },
+  { label: '외부 연동', path: '일반 설정', description: 'PC 관리 프로그램 연동 상태와 마지막 수집 시각', href: '/settings#integrations', keywords: ['intune', 'jamf', 'mdm', '보안 상태', '연동', 'integration'], can: isSuperadmin },
   { label: '화면 안내', path: '일반 설정', description: '닫아 둔 화면 안내를 다시 봅니다', href: '/settings#guides', keywords: ['사용 안내', '도움말', 'guide'] },
   { label: '회사명', path: '관리자 설정 › 회사 정보', description: '로그인 화면 제목 아래에 보이는 회사 이름', href: '/settings/admin/company#company-name', keywords: ['회사', 'company'], can: canReadCompany },
   { label: '자산번호 양식', path: '관리자 설정 › 회사 정보', description: '새 자산에 붙는 번호의 모양과 일련번호', href: '/settings/admin/company#asset-no', keywords: ['자산번호', '번호', 'asset number', 'seq'], can: canReadCompany },

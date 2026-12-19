@@ -11,7 +11,8 @@ import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { canDisposeAsset } from '@/core/domain/auth/policy'
 import { ManagerHead, ManagerTransferBox } from '@/core/ui/manager'
 import { PersonSub } from '@/core/ui/person-sub'
-import { managerText } from '@/core/locales/ko'
+import { endpointText, managerText } from '@/core/locales/ko'
+import { EndpointLine } from '@/core/ui/endpoint-line'
 import { securityGrade } from '@/core/domain/security-grade'
 import { DaysLeftBare } from '@/core/ui/days-left'
 import { common } from '@/core/locales/ko'
@@ -235,6 +236,8 @@ export default async function AssetDetailPage(props: {
             {'serial' in a && <><dt>{ko.fieldSerial}</dt><dd className="mono">{a.serial ?? '—'}</dd></>}
             <dt>{ko.fieldOsProduct}</dt>
             <dd>{[a.osProduct, a.osRelease, a.osEdition].filter(Boolean).join(' ') || '—'}</dd>
+            {/* PC 보안 상태(13-278 ④) — 연동했고 수집 기록이 있을 때만. 연동 안 한 설치처 · 대상이 아닌 자산은 줄이 없다 */}
+            {a.security && <><dt>{endpointText.label}</dt><dd><EndpointLine s={a.security} /></dd></>}
           </dl>
         </section>
       </div>
@@ -320,6 +323,13 @@ export default async function AssetDetailPage(props: {
                         {e.carryOut.memo && <span>{e.carryOut.memo}</span>}
                         {e.carryOut.approver && <span>{ko.carry.historyApprover(e.carryOut.approver)}</span>}
                         {e.carryOut.dueAt && <span className="num">{ko.carry.historyDue(showDate(e.carryOut.dueAt))}</span>}
+                      </span>
+                    )}
+                    {/* 보안 상태 수집 — "OS 이전 → 새 · 암호화 이전 → 새"(03-flows 6 `ENDPOINT_SYNC`) */}
+                    {e.endpointSync && (
+                      <span className="asset-history__loan">
+                        {e.endpointSync.os && <span className="num">{endpointText.historyOs(e.endpointSync.os.from, e.endpointSync.os.to)}</span>}
+                        {e.endpointSync.enc && <span>{endpointText.historyEnc(endpointText.enc[String(e.endpointSync.enc.from)]!, endpointText.enc[String(e.endpointSync.enc.to)]!)}</span>}
                       </span>
                     )}
                     {e.carryIn?.inAt && (

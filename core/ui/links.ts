@@ -68,6 +68,8 @@ export type AssetListQuery = {
   media?: string
   /** 반출 중 · 반입 지연 자산(13-256) */
   carry?: string
+  /** 보안 미준수(13-278) — `fail` */
+  security?: string
 }
 /** 자산 목록 — 조건이 없으면 거르지 않은 목록 */
 export const assetListHref = (locale: string, q: AssetListQuery = {}) => at(locale, '/assets', q)

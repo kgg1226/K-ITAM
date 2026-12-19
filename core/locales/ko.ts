@@ -245,6 +245,7 @@ export const common = {
     GRADE_CHANGE: '등급 변경', ATTR_CHANGE: '속성 변경', FIELD_CHANGE: '정보 수정', ASSET_NO_CHANGE: '자산번호 변경', MANAGER_CHANGE: '관리 책임자 변경',
     IMPORT_UPDATE: 'CSV 가져오기 수정', REVERT: '가져오기 취소', LOAN_EXTEND: '대여 연장',
     CARRY_OUT: '반출', CARRY_IN: '반입', CARRY_EXTEND: '반입 연장',
+    ENDPOINT_SYNC: '보안 상태 수집',
   } as Record<string, string>,
   /** 변경 이력의 동작. 화면의 말은 06-glossary 의 "상태값" 표와 같다(생성 · 수정 · 삭제). */
   changeAction: { CREATE: '생성', UPDATE: '수정', DELETE: '삭제' } as Record<string, string>,
@@ -464,6 +465,37 @@ export const ipNoticeText = {
   go: 'IP 제한 설정',
   hide: '표시하지 않기',
   failed: '저장하지 못했습니다. 다시 시도해 주십시오.',
+}
+
+/**
+ * PC 보안 상태(03-decisions 13-278 ④ · 리뷰 R-231, 06-glossary 화면 표기 단어집). 자산 상세 "보안 상태" 줄 · 목록 태그 · 오늘 할 일 ·
+ * 일반 설정 › 외부 연동 줄이 같은 말을 쓴다.
+ */
+export const endpointText = {
+  label: '보안 상태',
+  ok: '준수',
+  checked: (day: string) => `${day} 확인`,
+  breach: { encryption: '암호화 안 됨', compliance: '정책 미준수' } as Record<'encryption' | 'compliance', string>,
+  stale: '확인 90일 지남',
+  neverSeen: '확인 기록 없음',
+  collectedTitle: (at: string) => `마지막 수집 ${at}`,
+  tagFail: '보안 미준수',
+  todayLabel: '보안 미준수',
+  todaySub: 'PC 관리 프로그램 기준',
+  failTodayLabel: 'PC 보안 상태 수집 실패',
+  failTodaySub: (days: number) => `${days}일째 실패`,
+  integrationTitle: '외부 연동',
+  integrationScope: '최고 관리자',
+  rowLabel: 'PC 관리 프로그램',
+  provider: { INTUNE: 'Microsoft Intune', JAMF: 'Jamf Pro' } as Record<string, string>,
+  lastCollected: (at: string) => `마지막 수집 ${at}`,
+  failing: (days: number) => `수집 실패 · ${days}일`,
+  none: '연동 안 됨',
+  noRun: '수집 기록 없음',
+  /** 자산 이력 "보안 상태 수집" 줄 — OS 이전 → 새 · 암호화 이전 → 새 */
+  historyOs: (from: string, to: string) => `OS ${from} → ${to}`,
+  historyEnc: (from: string, to: string) => `암호화 ${from} → ${to}`,
+  enc: { true: '됨', false: '안 됨', null: '모름' } as Record<string, string>,
 }
 
 export const settingsText = {

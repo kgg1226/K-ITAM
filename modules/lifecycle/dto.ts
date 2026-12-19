@@ -2,6 +2,7 @@ import type { LifeChange, LifeState } from './rules'
 import type { PageRange } from '@/core/domain/page-range'
 import type { PersonSubParts } from '@/modules/directory/reads'
 import type { AttrDefDto } from '@/modules/classification/reads'
+import type { EndpointStatusDto } from '@/core/app/endpoint/read'
 
 export type OpStatus = 'IN_USE' | 'WIPE_REQUIRED' | 'IN_STOCK' | 'REPAIR' | 'DISPOSED'
 export type IncidentStatus = 'NONE' | 'SUSPECT_LOST' | 'INVESTIGATING' | 'LOST'
@@ -39,6 +40,8 @@ export type AssetRowDto = {
   auditUnchecked: boolean
   /** 반출 태그(03-flows 29) — "반출 중"(OUT) · "반입 지연"(LATE) · 반출 아님(null) */
   carry: 'OUT' | 'LATE' | null
+  /** 태그 "보안 미준수"(13-278 ④) — 연동했고 암호화 안 됨 또는 정책 미준수. 연동 안 한 설치처는 늘 false */
+  securityFail: boolean
   warrantyUntil: string | null
   /** 무상 수리 만료까지 남은 날. 지난 건은 음수. 없으면 null. */
   warrantyDays: number | null
@@ -103,6 +106,8 @@ export type AssetEventDto = {
   carryOut?: { reason: string | null; memo: string | null; approver: string | null; dueAt: string | null }
   /** 반입(`CARRY_IN`) — 반입일 */
   carryIn?: { inAt: string | null }
+  /** 보안 상태 수집(`ENDPOINT_SYNC`, 03-flows 6) — OS 이전 → 새 · 암호화 이전 → 새. 바뀐 쪽만 */
+  endpointSync?: { os: { from: string; to: string } | null; enc: { from: boolean | null; to: boolean | null } | null }
 }
 
 /**
@@ -188,6 +193,8 @@ export type AssetDetailDto = {
    * 사유 · 승인자는 싣지 않는다(메타 줄에 없음 — 반출 이력 줄에 남는다)
    */
   carry: { outAt: string; dueAt: string; tag: 'OUT' | 'LATE'; extendCount: number } | null
+  /** PC 보안 상태(13-278 · R-231) — 연동했고 수집 기록이 있을 때만. 없으면 null(줄을 그리지 않는다) */
+  security: EndpointStatusDto | null
 }
 
 /** 대시보드의 자산 상태 막대 — 오늘 할 일 카드는 각 모듈의 조각이다(단계 U-7) */

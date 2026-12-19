@@ -201,6 +201,8 @@ export const ASSET_EVENT_WORKS: Readonly<Record<string, { work: ChangeWork; deta
   CARRY_OUT: { work: '수정', detail: '반출' },
   CARRY_IN: { work: '수정', detail: '반입' },
   CARRY_EXTEND: { work: '수정', detail: '반입 연장' },
+  // PC 보안 상태 수집(03-flows 6, 03-decisions 13-278)
+  ENDPOINT_SYNC: { work: '수정', detail: '보안 상태 수집' },
 }
 
 /** 기록의 대상(`change_log.entity`) → 대상 종류의 말 */

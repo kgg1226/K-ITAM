@@ -1,0 +1,88 @@
+// PC 보안 상태 읽기 — 자산 상세 "보안 상태" 줄 · 오늘 할 일 · 설정 › 외부 연동 줄(03-decisions 13-278 ④ · 리뷰 R-231).
+// 연동하지 않은 설치처(공급자 없음)는 모두 null · 0 — 화면이 그리지 않는다.
+import type { Prisma } from '@prisma/client'
+import { prisma } from '@/core/infra/db'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { isSuperadmin } from '@/core/domain/auth/policy'
+import { daysBetween, kstToday } from '@/core/domain/day'
+import { ENDPOINT_FAIL_WARN_DAYS, ENDPOINT_STALE_DAYS, isNoncompliant, providerOf, type EndpointProvider } from '@/core/domain/endpoint/parse'
+
+const provider = (): EndpointProvider | null => providerOf(process.env.ENDPOINT_PROVIDER)
+
+/** 연동했는가 — 자산 목록 태그 · `security=fail` 거르기 · `disk_enc` 칸 내림이 본다 */
+export const endpointConfigured = (): boolean => provider() !== null
+
+/**
+ * 화면에서 내리는 속성(13-278 ④) — 연동하면 보안 상태 줄이 `disk_enc`(디스크 암호화 체크 칸)를 대신한다. 값은 남긴다(지우지 않는다).
+ * 같은 정보를 두 곳에 보이지 않는다는 디자인 조건
+ */
+export const endpointHiddenAttrKeys = (): readonly string[] => (provider() ? ['disk_enc'] : [])
+
+/** 보안 미준수 자산의 조건 — 목록 거르기와 오늘 할 일 건수가 같은 것을 쓴다(04-ui "같은 조건") */
+export const ENDPOINT_FAIL_WHERE: Prisma.AssetWhereInput = { endpoint: { OR: [{ encrypted: false }, { compliant: false }] } }
+
+/** 자산 상세 "보안 상태" 한 줄의 값 */
+export type EndpointStatusDto = {
+  encrypted: boolean | null
+  compliant: boolean | null
+  /** 마지막 확인(기기 보고) 한국 날짜 — 없으면 null */
+  lastSeenDay: string | null
+  /** 마지막 확인이 90일 넘음(또는 보고한 적 없음) */
+  stale: boolean
+  /** 마지막 수집 시각(ISO) — 화면은 title 로만 */
+  collectedAt: string
+}
+
+/** 자산 하나의 보안 상태 — 연동 안 함이거나 기록이 없으면 null(줄을 그리지 않는다) */
+export async function endpointStatusOf(assetId: string, now = new Date()): Promise<EndpointStatusDto | null> {
+  if (!provider()) return null
+  const r = await prisma.endpointStatus.findUnique({ where: { assetId } })
+  if (!r) return null
+  const lastSeenDay = r.lastSeenAt ? kstToday(r.lastSeenAt) : null
+  return {
+    encrypted: r.encrypted, compliant: r.compliant, lastSeenDay,
+    stale: lastSeenDay === null || daysBetween(lastSeenDay, kstToday(now)) > ENDPOINT_STALE_DAYS,
+    collectedAt: r.collectedAt.toISOString(),
+  }
+}
+
+/** 어긴 항목 — 화면이 주황으로 적는다. 모름은 넣지 않는다 */
+export const endpointBreaches = (s: Pick<EndpointStatusDto, 'encrypted' | 'compliant'>): ('encryption' | 'compliance')[] => [
+  ...(s.encrypted === false ? ['encryption' as const] : []),
+  ...(s.compliant === false ? ['compliance' as const] : []),
+]
+export { isNoncompliant }
+
+/** 오늘 할 일 "보안 미준수 n대" — 폐기하지 않은 자산만 */
+export async function countNoncompliant(): Promise<number> {
+  if (!provider()) return 0
+  return prisma.asset.count({ where: { ...ENDPOINT_FAIL_WHERE, opStatus: { not: 'DISPOSED' } } })
+}
+
+/** 설정 › 외부 연동 줄 "PC 관리 프로그램" */
+export type EndpointIntegrationDto =
+  | { state: 'NONE' }
+  | { state: 'NO_RUN'; provider: EndpointProvider }
+  | { state: 'OK'; provider: EndpointProvider; lastOkAt: string }
+  /** 마지막 성공 뒤 실패가 이어짐 — `days` 는 첫 실패부터 오늘까지(한국 날짜), 2일 넘으면 주황 */
+  | { state: 'FAILING'; provider: EndpointProvider; lastOkAt: string | null; days: number; warn: boolean }
+
+/** 최고 관리자만(연동 설정 권한 — `.env` 를 넣는 사람) */
+export const canSeeEndpointIntegration = (ctx: Ctx): boolean => isSuperadmin(ctx)
+
+export async function endpointIntegration(now = new Date()): Promise<EndpointIntegrationDto> {
+  const p = provider()
+  if (!p) return { state: 'NONE' }
+  const [lastOk, last] = await Promise.all([
+    prisma.endpointCollectRun.findFirst({ where: { provider: p, ok: true }, orderBy: { startedAt: 'desc' }, select: { startedAt: true } }),
+    prisma.endpointCollectRun.findFirst({ where: { provider: p }, orderBy: { startedAt: 'desc' }, select: { ok: true, startedAt: true } }),
+  ])
+  if (!last) return { state: 'NO_RUN', provider: p }
+  if (last.ok) return { state: 'OK', provider: p, lastOkAt: last.startedAt.toISOString() }
+  const firstFail = await prisma.endpointCollectRun.findFirst({
+    where: { provider: p, ok: false, ...(lastOk ? { startedAt: { gt: lastOk.startedAt } } : {}) },
+    orderBy: { startedAt: 'asc' }, select: { startedAt: true },
+  })
+  const days = daysBetween(kstToday(firstFail?.startedAt ?? last.startedAt), kstToday(now))
+  return { state: 'FAILING', provider: p, lastOkAt: lastOk?.startedAt.toISOString() ?? null, days, warn: days > ENDPOINT_FAIL_WARN_DAYS }
+}

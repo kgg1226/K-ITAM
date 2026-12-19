@@ -7,6 +7,7 @@ import { Panels } from '@/core/ui/panels'
 import { ko } from '../locales/ko'
 import { listAssetManagerCandidates } from '../service'
 import { AssetForm } from './asset-form'
+import { endpointHiddenAttrKeys } from '@/core/app/endpoint/read'
 
 export default async function AssetNewPage(props: { params: Promise<{ locale: string }> }) {
   const ctx = await requireCtx()
@@ -30,6 +31,7 @@ export default async function AssetNewPage(props: { params: Promise<{ locale: st
         classes={classes.map((c) => ({ id: c.id, name: c.name, code: c.code, lifeYears: years.get(c.id) ?? null }))}
         defs={[]}
         managerCandidates={managerCandidates}
+        hiddenAttrKeys={endpointHiddenAttrKeys()}
       >
         {/* 등록 칸 안의 조각 — cost 의 "취득일"(구매 정보와 같은 판정일 때만, 03-decisions 13-198 · 리뷰 R-112) */}
         <Panels ctx={ctx} place="asset.new" locale={locale} />

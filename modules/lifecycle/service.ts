@@ -34,7 +34,7 @@ import {
   actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgOptions, listOrgSubtreeIds, listPersonJobs, listPersonNames, sameNameSubs,
 } from '@/modules/directory/reads'
 import type {
-  AssetDetailDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
+  AssetDetailDto, AssetEventDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
 } from './dto'
 import {
   actionsFor, assetFilterOf, assetQueryOf, assetSentenceRows, classBars, daysUntil, warrantyTimeline, type WarrantyTimeline, disposeMismatch, leaveAssetsOf, loanProblem, carryProblem, carryInProblem, carryTag, topGroups, yearWindow, type AssetQuery,
@@ -45,6 +45,7 @@ import type { FilterOp, SentenceRow } from '@/core/domain/multi-filter'
 import { MANAGER_INCLUDE, fields, holderOf, managerOf, pickName } from './visibility'
 import { ko } from './locales/ko'
 import { actorPersonIds } from '@/core/app/account/names'
+import { ENDPOINT_FAIL_WHERE, endpointConfigured, endpointHiddenAttrKeys, endpointStatusOf, isNoncompliant } from '@/core/app/endpoint/read'
 
 function requireRead(ctx: Ctx) {
   if (!canReadAsset(ctx)) throw new NotFound()
@@ -137,6 +138,8 @@ export type AssetFilter = {
   mediaClassIds?: string[]
   /** 반출 중(반입 지연 포함)인 자산만 — 정기 점검 "반출입 이력 점검" 줄 끝 링크(03-flows 29 · 26, 13-256 · 리뷰 R-194) */
   carry?: boolean
+  /** 보안 미준수만(13-278 ④) — 오늘 할 일 "보안 미준수 n대" 에서 온다. 필터 줄 조작은 없다 */
+  security?: boolean
 }
 
 /** 자산 목록의 필터 버튼 값(03-decisions 13-2) — 운영 상태 다섯과 분실 */
@@ -247,6 +250,8 @@ function multiWhere(f: AssetFilter): Prisma.AssetWhereInput[] {
   if (f.orgIds?.length) out.push({ holder: { orgId: { in: f.orgIds } } })
   if (f.mediaClassIds) out.push({ classId: { in: f.mediaClassIds } })
   if (f.carry) out.push({ carryInDueAt: { not: null } })
+  // 보안 미준수(13-278 ④) — 오늘 할 일 "보안 미준수 n대" 와 같은 조건. 연동 안 한 설치처는 거르지 않는다
+  if (f.security && endpointConfigured()) out.push(ENDPOINT_FAIL_WHERE)
   return out
 }
 
@@ -296,7 +301,7 @@ async function classPaths(ctx: Ctx, ids: (string | null)[]): Promise<Map<string,
   return out
 }
 
-const ROW_INCLUDE = { holder: { select: { name: true } }, ...MANAGER_INCLUDE } as const
+const ROW_INCLUDE = { holder: { select: { name: true } }, ...MANAGER_INCLUDE, endpoint: { select: { encrypted: true, compliant: true } } } as const
 type RowSource = Prisma.AssetGetPayload<{ include: typeof ROW_INCLUDE }>
 
 /** 목록 한 줄 — 목록 api 와 자산 목록 화면(쪽 구분)이 같은 모양을 쓴다. */
@@ -304,6 +309,7 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
   // 같은 이름일 때만 "조직 · 직책"(03-decisions 13-135 · 리뷰 R-54) — 이름이 보이는 사용자 · 관리 책임자만 넘긴다(가린 이름에는 없다)
   const shown = rows.flatMap((r) => [('holderName' in holderOf(ctx, r) ? r.holderId : null), r.managerId])
   const [paths, subs] = await Promise.all([classPaths(ctx, rows.map((r) => r.classId)), sameNameSubs(ctx, shown)])
+  const secured = endpointConfigured()
   return rows.map((r) => {
     const warrantyUntil = dayOf(r.warrantyUntil)
     const holder = holderOf(ctx, r)
@@ -322,6 +328,8 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
       auditUnchecked: r.auditUnchecked,
       // 반출 태그(03-flows 29 "표시", 리뷰 R-194) — "반출 중" · 반입 예정일이 지나면 "반입 지연"
       carry: carryTag(dayOf(r.carryInDueAt), kstToday()),
+      // 보안 미준수 태그(13-278 ④) — 연동하지 않았으면 남은 기록이 있어도 그리지 않는다
+      securityFail: secured && r.endpoint !== null && isNoncompliant(r.endpoint),
       warrantyUntil,
       warrantyDays: daysUntil(warrantyUntil),
       // 동작 api(`runAction`)가 받는 사람과 같은 판정 — `asset` 수정 또는 그 자산의 관리 책임자(07-permissions)
@@ -586,7 +594,9 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
   const write = canWriteAsset(ctx, own)
 
   const path = r.classId ? await classPaths(ctx, [r.classId]) : new Map<string, string>()
-  const attrDefs = r.classId ? await listResolvedAttrDefs(ctx, r.classId).catch(() => []) : []
+  // 연동하면 `disk_enc` 칸은 보안 상태 줄이 대신한다 — 화면에서 내리고 값은 남긴다(13-278 ④)
+  const hidden = endpointHiddenAttrKeys()
+  const attrDefs = (r.classId ? await listResolvedAttrDefs(ctx, r.classId).catch(() => []) : []).filter((d) => !hidden.includes(d.key))
   // 수행자는 기록에 ID 만 있다. 이름은 여기서 한 번에 붙인다 — 화면이 찾지 않는다(screens.md "수행자 표시").
   // 이메일이 이 사람에게 숨김이면 이름만 적는다 — 이메일을 가진 directory 가 고른다(07-permissions, 단계 U-4).
   const actor = await actorLabelerFor(ctx, r.events.map((e) => e.actorId))
@@ -674,11 +684,25 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
         ...(e.type === 'CARRY_EXTEND' ? { carryExtend: dueExtendOf(e.before, e.after, e.note, 'carryInDueAt') } : {}),
         ...(e.type === 'CARRY_OUT' ? { carryOut: carryOutLine(e.after, approverNames) } : {}),
         ...(e.type === 'CARRY_IN' ? { carryIn: { inAt: dayOfJson(objOf(e.after).carryInAt) } } : {}),
+        ...(e.type === 'ENDPOINT_SYNC' ? { endpointSync: endpointSyncOf(e.before, e.after) } : {}),
       }
     }),
     loan,
     removable,
     carry,
+    security: await endpointStatusOf(r.id),
+  }
+}
+
+/** 보안 상태 수집 이력 한 줄의 재료(03-flows 6 `ENDPOINT_SYNC`) — before/after 의 OS 두 칸과 `encrypted`. 바뀐 쪽만 */
+function endpointSyncOf(before: unknown, after: unknown): NonNullable<AssetEventDto['endpointSync']> {
+  const b = objOf(before)
+  const a = objOf(after)
+  const os = (o: Record<string, unknown>) => [o.osProduct, o.osRelease].filter((v) => typeof v === 'string' && v).join(' ') || '—'
+  const enc = (v: unknown) => (typeof v === 'boolean' ? v : null)
+  return {
+    os: os(b) !== os(a) ? { from: os(b), to: os(a) } : null,
+    enc: enc(b.encrypted) !== enc(a.encrypted) ? { from: enc(b.encrypted), to: enc(a.encrypted) } : null,
   }
 }
 

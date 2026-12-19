@@ -61,6 +61,7 @@ model Asset {
   carryOutApprover Person?          @relation("AssetCarryApprover", fields: [carryOutApproverId], references: [id], onDelete: Restrict)
   managerPending   Person?          @relation("AssetManagerPending", fields: [managerPendingId], references: [id], onDelete: Restrict)
   events           AssetEvent[]
+  endpoint         EndpointStatus?
   attachments      Attachment[]
   // 계약 대상. 자산을 지울 때 계약이 걸려 있으면 DB 가 막는다.
   contractTargets  ContractTarget[]
@@ -132,4 +133,41 @@ enum IncidentStatus {
 enum CiaSource {
   INHERITED
   MANUAL
+}
+
+/// PC 보안 상태 — 단말 관리 프로그램이 준 자산당 최신 값(02-data-model, 03-decisions 13-278 · 리뷰 R-231). 매일 수집이 덮어쓴다
+model EndpointStatus {
+  assetId     String    @id @map("asset_id") @db.Uuid
+  /// INTUNE · JAMF
+  provider    String
+  osName      String?   @map("os_name")
+  osVersion   String?   @map("os_version")
+  encrypted   Boolean?
+  /// 관리 프로그램의 준수 판정. 판정이 없는 제품(Jamf Pro)은 비움
+  compliant   Boolean?
+  /// 기기가 관리 프로그램에 마지막으로 보고한 시각
+  lastSeenAt  DateTime? @map("last_seen_at")
+  collectedAt DateTime  @map("collected_at")
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@map("endpoint_status")
+}
+
+/// PC 보안 상태 수집 실행 — 하루 한 줄. 원장에 없는 기기는 건수만(02-data-model, 13-278). 1년 뒤 지운다
+model EndpointCollectRun {
+  id           String   @id @default(uuid()) @db.Uuid
+  provider     String
+  startedAt    DateTime @default(now()) @map("started_at")
+  ok           Boolean
+  devices      Int      @default(0)
+  matched      Int      @default(0)
+  changed      Int      @default(0)
+  noncompliant Int      @default(0)
+  unmatched    Int      @default(0)
+  /// CONFIG · AUTH · HTTP · NETWORK · PARSE — 응답 본문 · 주소 · 자격은 적지 않는다(절대 규칙 9)
+  failReason   String?  @map("fail_reason")
+
+  @@index([startedAt])
+  @@map("endpoint_collect_run")
 }
