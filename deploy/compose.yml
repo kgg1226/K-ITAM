@@ -147,8 +147,12 @@ services:
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       BACKUP_LOCAL_DIR: /backups
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL}
+      # 경보 기록 · 용량 기록(05-operations "장애 기록", review R-223) — 호스트 스크립트와 같은 run/ops 폴더에 남긴다
+      ALERT_LOG: /ops-log/alerts.log
+      CAPACITY_LOG: /ops-log/capacity.log
     volumes:
       - ./certs:/certs:ro
+      - ./run/ops:/ops-log
       # BACKUP_TARGET=local 일 때 덤프가 쌓이는 곳. 운영 디스크와 다른 디스크 · NAS 를 BACKUP_LOCAL_PATH 로 붙인다
       - ${BACKUP_LOCAL_PATH:-./run/backups}:/backups
 

@@ -775,3 +775,104 @@ echo "System time     : 0.000012345 seconds fast of NTP time"
     expect(leaks(r.stdout + r.stderr)).toEqual([])
   })
 })
+
+/**
+ * 경보 기록 · 용량 기록(05-operations "장애 기록", 03-decisions 13-273, review R-223). 가짜 curl · psql 을 둔 PATH 로 돌린다.
+ * 기록 파일에 웹훅 주소 · 비밀 모양 값 · 내부 IP 가 남지 않는지 본다.
+ */
+describe('경보 기록 · 용량 기록 — ops/alert.sh · backup/check.sh', () => {
+  const WEBHOOK = 'https://hooks.slack.com/services/T0000/B0000/abcdefXYZ'
+  const fakeBin = (files: Record<string, string>) => {
+    const bin = mkdtempSync(join(tmpdir(), 'r223-bin-'))
+    for (const [name, body] of Object.entries(files)) writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 })
+    return bin
+  }
+  const alert = (msg: string, env: Record<string, string>) => {
+    const dir = mkdtempSync(join(tmpdir(), 'r223-log-'))
+    const log = join(dir, 'ops', 'alerts.log')
+    const out = spawnSync('sh', [join(ROOT, 'deploy/ops/alert.sh'), msg], {
+      cwd: dir, encoding: 'utf8',
+      env: { PATH: `${env.BIN ?? ''}:/usr/bin:/bin`, ALERT_LOG: log, ...env } as unknown as NodeJS.ProcessEnv,
+    })
+    return { status: out.status, stderr: String(out.stderr), log: existsSync(log) ? readFileSync(log, 'utf8') : '' }
+  }
+  const LINE = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ \| [^|]+ \| (보냄|보내지 못함|웹훅 없음) \| .+$/
+
+  it('웹훅이 없어도 · 보내지 못해도 · 보내도 한 줄씩 남는다', () => {
+    const none = alert('디스크 85% — 정리한다', {})
+    expect(none.status).toBe(1)
+    expect(none.log.trim()).toMatch(LINE)
+    expect(none.log).toContain('| 웹훅 없음 | 디스크 85% — 정리한다')
+
+    const fail = alert('백업 실패', { SLACK_WEBHOOK_URL: WEBHOOK, BIN: fakeBin({ curl: `echo "curl: (6) ${WEBHOOK}" >&2; exit 6` }) })
+    expect(fail.status).toBe(1)
+    expect(fail.log).toContain('| 보내지 못함 | 백업 실패')
+
+    const ok = alert('배포 복귀', { SLACK_WEBHOOK_URL: WEBHOOK, ALERT_HOST: 'ledger-host', BIN: fakeBin({ curl: 'exit 0' }) })
+    expect(ok.status).toBe(0)
+    expect(ok.log.trim()).toMatch(LINE)
+    expect(ok.log).toContain('| ledger-host | 보냄 | 배포 복귀')
+  })
+
+  it('기록에 웹훅 주소 · 내부 IP 가 남지 않고, 호스트는 ALERT_HOST 만 쓴다', () => {
+    const r = alert('복구 실패 10.0.1.23 에서', { SLACK_WEBHOOK_URL: WEBHOOK, BIN: fakeBin({ curl: `echo "${WEBHOOK}" >&2; exit 22` }) })
+    expect(r.log).not.toContain('hooks.slack.com')
+    expect(r.log).not.toMatch(/10\.0\.1\.23|ip-\d/)
+    expect(r.log).toContain('복구 실패 [IP] 에서')
+    expect(r.log.split(' | ')[1]).toBe('-')
+    expect(r.stderr).not.toContain('hooks.slack.com')
+  })
+
+  it('ALERT_LOG 가 없고 배포 폴더에 run/ 이 없으면(저장소) 파일을 만들지 않는다', () => {
+    const out = spawnSync('sh', [join(ROOT, 'deploy/ops/alert.sh'), '시험'], {
+      cwd: ROOT, encoding: 'utf8', env: { PATH: '/usr/bin:/bin' } as unknown as NodeJS.ProcessEnv,
+    })
+    expect(out.status).toBe(1)
+    expect(existsSync(join(ROOT, 'deploy/run'))).toBe(false)
+  })
+
+  it('backup 컨테이너는 호스트와 같은 run/ops 에 남긴다 — compose 의 ALERT_LOG · CAPACITY_LOG · 마운트', () => {
+    const yml = read('deploy/compose.yml')
+    expect(yml).toMatch(/^\s+ALERT_LOG: \/ops-log\/alerts\.log$/m)
+    expect(yml).toMatch(/^\s+CAPACITY_LOG: \/ops-log\/capacity\.log$/m)
+    expect(yml).toMatch(/^\s+- \.\/run\/ops:\/ops-log$/m)
+    expect(read('deploy/deploy.sh')).toMatch(/mkdir -p [^\n]*run\/ops/)
+  })
+
+  it('용량 한 줄 — 날짜 | 디스크 % | DB 크기 | 마지막 백업 크기, 읽지 못한 칸은 ?, 비밀 · 주소가 없다', () => {
+    const run = (bin: Record<string, string>, withDump: boolean) => {
+      const dir = mkdtempSync(join(tmpdir(), 'r223-cap-'))
+      const backups = join(dir, 'backups')
+      if (withDump) {
+        spawnSync('mkdir', ['-p', join(backups, 'daily')])
+        writeFileSync(join(backups, 'daily', 'ledger-daily-20261218T190000Z.dump'), 'x'.repeat(100))
+        writeFileSync(join(backups, 'daily', 'ledger-daily-20261219T190000Z.dump'), 'x'.repeat(4321))
+      }
+      const log = join(dir, 'ops', 'capacity.log')
+      const out = spawnSync('sh', [join(ROOT, 'deploy/backup/check.sh')], {
+        cwd: ROOT, encoding: 'utf8',
+        env: {
+          PATH: `${fakeBin(bin)}:/usr/bin:/bin`, BACKUP_HOME: join(ROOT, 'deploy/backup'),
+          POSTGRES_USER: 'ledger', POSTGRES_DB: 'ledger', PGPASSWORD: 'pw-owner-Zq81xk',
+          BACKUP_TARGET: 'local', BACKUP_LOCAL_DIR: backups, CAPACITY_LOG: log, CERT_FILE: join(dir, 'none.crt'),
+        } as unknown as NodeJS.ProcessEnv,
+      })
+      return { status: out.status, log: existsSync(log) ? readFileSync(log, 'utf8') : '' }
+    }
+    const ok = run({ psql: 'echo " 52428800"' }, true)
+    const cells = ok.log.trim().split(' | ')
+    expect(cells).toHaveLength(4)
+    expect(cells[0]).toMatch(/^\d{4}-\d\d-\d\d$/)
+    expect(cells[1]).toMatch(/^\d{1,3}$/)
+    expect(cells[2]).toBe('52428800')
+    expect(cells[3]).toBe('4321')
+    expect(ok.log).not.toMatch(/pw-owner|postgres:\/\/|10\.0\./)
+
+    const blank = run({ psql: 'echo "psql: error: connection to postgresql://ledger:pw-owner-Zq81xk@10.0.1.23 failed" >&2; exit 2' }, false)
+    const b = blank.log.trim().split(' | ')
+    expect(b).toHaveLength(4)
+    expect(b[2]).toBe('?')
+    expect(b[3]).toBe('?')
+    expect(blank.log).not.toMatch(/pw-owner|postgres:\/\/|10\.0\./)
+  })
+})
