@@ -123,6 +123,8 @@ if [ -n "$(compose ps -q --status running backup 2>/dev/null)" ]; then
   compose exec -T backup sh /backup/upload.sh predeploy < "$dump" || alert "배포 전 덤프를 백업 위치로 보내지 못했다 — 서버에는 남아 있다($dump)"
 fi
 find run/dumps -name 'predeploy-*' -mtime +"$DUMP_KEEP_DAYS" -delete
+# 복구 직전 덤프(restore.sh live)도 같은 기간이 지나면 지운다(13-276 · 리뷰 R-226)
+find run/dumps -name 'before-restore-*' -mtime +"$DUMP_KEEP_DAYS" -delete
 
 # 2 · 마이그레이션 — 새 이미지로, 이미지 교체보다 먼저. 소유 역할로 돈다(앱 역할은 표를 만들 수 없다, 13-268).
 # 접속 문자열은 환경변수로만 넘긴다(-e DATABASE_URL 에 값을 적지 않는다) — 명령줄 · ps 에 비밀번호가 보이지 않게.

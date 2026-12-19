@@ -876,3 +876,26 @@ describe('경보 기록 · 용량 기록 — ops/alert.sh · backup/check.sh', (
     expect(blank.log).not.toMatch(/pw-owner|postgres:\/\/|10\.0\./)
   })
 })
+
+describe('배포 스크립트 — 서버에 남는 덤프 보관 기간(13-276 · review R-226)', () => {
+  /**
+   * 서버의 run/dumps 에는 배포 전 덤프(predeploy-*)와 복구 직전 덤프(before-restore-*, restore.sh live)가 쌓인다.
+   * 둘 다 운영 DB 전체 사본이므로 같은 기간(DUMP_KEEP_DAYS)이 지나면 지운다 — 하나만 지우면 다른 하나가 서버에 무기한 남는다.
+   */
+  const lines = read('deploy/deploy.sh').split('\n').map((l) => l.replace(/(^|\s)#.*$/, '').trim())
+  const keepRule = (prefix: string) =>
+    lines.some((l) => l === `find run/dumps -name '${prefix}-*' -mtime +"$DUMP_KEEP_DAYS" -delete`)
+
+  it('보관 기간 값이 있다', () => {
+    expect(lines.some((l) => /^DUMP_KEEP_DAYS=\$\{DUMP_KEEP_DAYS:-\d+\}$/.test(l))).toBe(true)
+  })
+  it('배포 전 덤프를 보관 기간이 지나면 지운다', () => {
+    expect(keepRule('predeploy')).toBe(true)
+  })
+  it('복구 직전 덤프도 같은 보관 기간으로 지운다', () => {
+    expect(keepRule('before-restore')).toBe(true)
+  })
+  it('restore.sh 가 만드는 복구 직전 덤프 이름이 위 규칙과 맞는다', () => {
+    expect(read('deploy/restore.sh')).toMatch(/run\/dumps\/before-restore-\$stamp\.dump/)
+  })
+})
