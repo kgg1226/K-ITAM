@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **59개**(2026-12-20 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **62개**(2026-12-20 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 형운님, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
 
@@ -788,7 +788,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 ---
 
-## 2026-12 결정 뒤 (7)
+## 2026-12 결정 뒤 (10)
 
 ### log_review — 로그 점검 기록 · ISMS-P 2.9.5 (2026-12-16, 03-decisions 13-241 · 리뷰 R-177)
 
@@ -891,6 +891,42 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 `core` 의 표다. 외부 연동 줄의 "마지막 수집 시각 · 수집 실패 · n일" 이 읽는다. 1년 뒤 지운다(하루 한 줄).
 
+### cloud_resource — 클라우드 자원 목록 · ISMS-P 2.1.3 (2026-12-20, 03-decisions 13-280 · 리뷰 R-233)
+
+| 칸 | 비고 |
+|---|---|
+| provider · resourceId | **PK** 함께. 공급자 `AWS` 와 자원 ID(ARN 의 마지막 칸 — 예 `i-0a1b2c3d4e5f`, 버킷 이름) |
+| arn | 공급자가 준 전체 식별자 |
+| resourceType | 공급자가 준 종류 그대로(예 `ec2:instance` · `s3:bucket`). 화면은 앞부분을 "서버 · 저장소 · DB …" 로 바꿔 적는다 |
+| region | 리전. 리전이 없는 자원은 `global` |
+| accountId | 자원이 속한 계정 번호 |
+| tags | 태그 `{ 키: 값 }`. 결과 표의 태그 칸과 일괄 등록의 이름(`Name` 태그)이 읽는다 |
+| firstSeenAt · lastSeenAt | 처음 · 마지막으로 목록에 보인 시각 |
+
+매일 대조가 성공하면 그날 목록으로 **바꿔 쓴다** — 목록에서 사라진 자원은 지운다(지난 목록은 남기지 않는다. 대조 결과는 `cloud_sync_run` 건수로 남는다). 원장 자산과의 짝은 클라우드 분류 템플릿의 속성 `resource_id`(자원 ID, 03-flows 23)로 맞춘다 — 짝이 없는 줄이 결과 화면의 "새로 생김" 이다. `core` 의 표다.
+
+### cloud_missing — 목록에 없음 표시 (2026-12-20, 03-decisions 13-280 · 리뷰 R-233)
+
+| 칸 | 비고 |
+|---|---|
+| assetId | `asset.id`, **PK**. 자산을 지우면 함께 지운다 |
+| since | 처음 "목록에 없음" 이 된 대조 시각 |
+
+속성 `resource_id` 가 있고 폐기하지 않은 자산 중 그날 목록에 그 자원 ID 가 없는 자산 한 줄. 매일 대조가 다시 계산해 바꿔 쓴다 — 다음 대조에서 다시 보이면 지운다(태그가 사라진다). 자동 폐기는 하지 않는다(기존 폐기 흐름). `core` 의 표다 — 자산 목록 태그 · 거르기 · 상세 머리가 읽는다.
+
+### cloud_sync_run — 클라우드 목록 대조 실행 (2026-12-20, 03-decisions 13-280 · 리뷰 R-233)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| provider | `AWS` |
+| startedAt | 실행 시각 |
+| ok | 성공 여부 |
+| resources · added · missing · same · errors | 받은 자원 수 · 새로 생김 · 목록에 없음 · 그대로 · 오류 건수. 오류는 자원 ID 를 읽지 못한 자원과 같은 자원 ID 를 둘 이상의 자산이 가진 경우 |
+| failReason? | 실패 까닭 코드 `CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE` — 응답 본문 · 주소 · 자격 · 역할 ARN 은 적지 않는다(절대 규칙 9) |
+
+`core` 의 표다. 결과 화면 머리의 "yyyy/mm/dd HH:mm 자동 대조" · 건수와 외부 연동 줄이 읽는다. 1년 뒤 지운다(하루 한 줄).
+
 ---
 
 ## 보관 기간 정리
@@ -908,6 +944,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 알림 기록(`notification_log`) | 1년 |
 | 접속 위치 기록(`access_location`) | 1년 (13-257) |
 | PC 보안 상태 수집 실행(`endpoint_collect_run`) | 1년 (13-278). `endpoint_status` 는 자산당 한 줄이라 지우지 않는다 |
+| 클라우드 목록 대조 실행(`cloud_sync_run`) | 1년 (13-280). `cloud_resource` · `cloud_missing` 은 매일 바꿔 쓰므로 따로 지우지 않는다 |
 | 월간 내보내기 | 5년 |
 | 원본 CSV | 1개월 (지금은 DB `stored_file`, 나중에 S3) |
 | 가져오기 묶음·충돌 기록 | 적용 뒤 3개월 — 되돌리기 기간과 같다. 적용하지 않은 묶음은 올린 뒤 3개월 |
@@ -941,7 +978,8 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 13-253 네트워크 구성도 (리뷰 R-191) | network_map_version (1) | 54 |
 | 13-257 접속 위치 기록 (리뷰 R-195) | work_location, access_location (2) | 56 |
 | 13-278 PC 보안 상태 (리뷰 R-231) | endpoint_status, endpoint_collect_run (2) | 58 |
+| 13-280 클라우드 목록 대조 (리뷰 R-233) | cloud_resource, cloud_missing, cloud_sync_run (3) | 61 |
 
-Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 59개는 이 표의 누적 58개에 `user` 를 더한 것이다(2026-12-17 13-253 줄 누락을 함께 바로잡음)(2026-12-14 `cpi_rate` 누락을 바로잡음 — `docs/review/model-survey.md`). `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
+Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 62개는 이 표의 누적 61개에 `user` 를 더한 것이다(2026-12-17 13-253 줄 누락을 함께 바로잡음)(2026-12-14 `cpi_rate` 누락을 바로잡음 — `docs/review/model-survey.md`). `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
 
 단계 1 에 `ip_allowlist` 와 `ip_setting` 이 들어가는 이유는 `proxy.ts` 가 그것을 읽기 때문이다. 화면은 단계 6 에서 만든다.

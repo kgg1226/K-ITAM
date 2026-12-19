@@ -11,7 +11,7 @@ import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { canDisposeAsset } from '@/core/domain/auth/policy'
 import { ManagerHead, ManagerTransferBox } from '@/core/ui/manager'
 import { PersonSub } from '@/core/ui/person-sub'
-import { endpointText, managerText } from '@/core/locales/ko'
+import { cloudText, endpointText, managerText } from '@/core/locales/ko'
 import { EndpointLine } from '@/core/ui/endpoint-line'
 import { securityGrade } from '@/core/domain/security-grade'
 import { DaysLeftBare } from '@/core/ui/days-left'
@@ -107,6 +107,8 @@ export default async function AssetDetailPage(props: {
             {a.auditUnchecked && <span className="tag">{ko.auditTag}</span>}
             {/* 반출 태그(13-256 ②) — "반출 중" 무채색, 반입 예정일이 지나면 "반입 지연" 주황 */}
             {carry && <span className={`tag${carry.tag === 'LATE' ? ' tag--late' : ''}`}>{carry.tag === 'LATE' ? ko.carry.tagLate : ko.carry.tagOut}</span>}
+            {/* 목록에 없음(13-280 ④) — 목록 행과 같은 주황 태그. 폐기는 기존 폐기 흐름 */}
+            {a.cloudMissing && a.opStatus !== 'DISPOSED' && <span className="tag tag--late">{cloudText.tagMissing}</span>}
             {/* 시안의 "번호 수정" — 제목은 자산번호 글자 그대로 두고(읽기 · 찾기) 아래 줄 끝에 둔다 */}
             {canWrite && <Link className="btn btn--sm asset-page__head-link" href={`${editHref}#assetNo`}>{ko.editAssetNo}</Link>}
           </>

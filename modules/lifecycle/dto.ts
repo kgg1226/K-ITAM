@@ -42,6 +42,8 @@ export type AssetRowDto = {
   carry: 'OUT' | 'LATE' | null
   /** 태그 "보안 미준수"(13-278 ④) — 연동했고 암호화 안 됨 또는 정책 미준수. 연동 안 한 설치처는 늘 false */
   securityFail: boolean
+  /** 태그 "목록에 없음"(13-280 ④) — 클라우드 목록 대조에서 자원 ID 가 목록에 없었다. 연동 안 한 설치처는 늘 false */
+  cloudMissing: boolean
   warrantyUntil: string | null
   /** 무상 수리 만료까지 남은 날. 지난 건은 음수. 없으면 null. */
   warrantyDays: number | null
@@ -195,6 +197,8 @@ export type AssetDetailDto = {
   carry: { outAt: string; dueAt: string; tag: 'OUT' | 'LATE'; extendCount: number } | null
   /** PC 보안 상태(13-278 · R-231) — 연동했고 수집 기록이 있을 때만. 없으면 null(줄을 그리지 않는다) */
   security: EndpointStatusDto | null
+  /** 상세 머리 태그 "목록에 없음"(13-280 ④) */
+  cloudMissing: boolean
 }
 
 /** 대시보드의 자산 상태 막대 — 오늘 할 일 카드는 각 모듈의 조각이다(단계 U-7) */

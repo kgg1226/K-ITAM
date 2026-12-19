@@ -65,6 +65,8 @@ export const ATTR_TEMPLATES: readonly AttrTemplateDto[] = [
   {
     name: '클라우드',
     attrs: [
+      // 자원 ID — 클라우드 목록 대조의 열쇠(03-flows 31 · 13-280). 예 i-0a1b2c3d4e5f · 버킷 이름
+      text('resource_id', '자원 ID'),
       pick('provider', '제공자', ['AWS', 'GCP', 'Azure', '기타']),
       text('cloud_account', '계정 ID'),
       text('region', '리전'),

@@ -717,15 +717,15 @@ main { padding: 28px 32px 48px; min-width: 0; }
    좁은 화면만 스크롤 래퍼(리뷰 R-65 라 · R-63 다와 같은 규칙). 줄어든 폭은 말줄임 칸이 나눠 지고 전체 글은 title 로 준다(R-65 마) */
 .assets__table { min-width: 920px; }
 .events__table { min-width: 560px; }
-.assets__table th, .events__table th, .disposed__table th {
+.assets__table th, .events__table th, .disposed__table th, .cloud-check__table th {
   text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--bd);
   font-size: 12px; font-weight: 600; color: var(--tx3);
 }
-.assets__table td, .events__table td, .dash__table td, .disposed__table td {
+.assets__table td, .events__table td, .dash__table td, .disposed__table td, .cloud-check__table td {
   padding: 7px 10px; border-bottom: 1px solid var(--bd); font-size: 14px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.assets__table tbody tr:hover, .disposed__table tbody tr:hover { background: var(--hover); }
+.assets__table tbody tr:hover, .disposed__table tbody tr:hover, .cloud-check__table tbody tr:hover { background: var(--hover); }
 .assets__no a { color: var(--tx); text-decoration: none; }
 .assets__no a:hover { text-decoration: underline; }
 .assets__no, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
@@ -4317,3 +4317,19 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .endpoint-line__warn { color: var(--amber); font-weight: 600; }
 /* 일반 설정 › 외부 연동 줄 — 상태 태그 + 마지막 수집 시각(13-278 ④, Slack 연결 줄과 같은 꼴) */
 .integration-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* 클라우드 목록 대조 결과(13-280 ④ · 리뷰 R-233) — 건수 줄은 가져오기 결과 줄과 같은 꼴, 오류만 붉은색 · 목록에 없음은 주황 */
+.cloud-check__counts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.cloud-check__counts .is-warn { color: var(--amber); }
+.cloud-check__counts .is-error { color: var(--red); }
+.cloud-check__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 16px; }
+.cloud-check__head .import__sub { margin: 0; }
+.cloud-check__act { display: flex; align-items: center; gap: 8px; }
+/* 새로 생김 표 — 자산 목록 표와 같은 줄 꼴(머리 12px · 본문 14px · 줄 선). 열 다섯: 체크 칸 · 자원 ID · 종류 · 리전 · 태그 */
+.cloud-check__table { width: 100%; min-width: 640px; border-collapse: collapse; table-layout: fixed; }
+.cloud-check__table th:nth-child(1) { width: 40px; }
+.cloud-check__table th:nth-child(2) { width: 30%; }
+.cloud-check__table th:nth-child(3) { width: 14%; }
+.cloud-check__table th:nth-child(4) { width: 18%; }
+.cloud-check__pick { width: 40px; }
+.cloud-check__id { font-family: var(--mono); max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

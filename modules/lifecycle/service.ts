@@ -46,6 +46,9 @@ import { MANAGER_INCLUDE, fields, holderOf, managerOf, pickName } from './visibi
 import { ko } from './locales/ko'
 import { actorPersonIds } from '@/core/app/account/names'
 import { ENDPOINT_FAIL_WHERE, endpointConfigured, endpointHiddenAttrKeys, endpointStatusOf, isNoncompliant } from '@/core/app/endpoint/read'
+import { CLOUD_MISSING_WHERE, cloudConfigured, cloudMissingOf, cloudRegisterItems } from '@/core/app/cloud/read'
+import { RESOURCE_ID_KEY } from '@/core/app/cloud'
+import { CLOUD_PROVIDER_LABEL, cloudProviderOf } from '@/core/domain/cloud/parse'
 
 function requireRead(ctx: Ctx) {
   if (!canReadAsset(ctx)) throw new NotFound()
@@ -140,6 +143,8 @@ export type AssetFilter = {
   carry?: boolean
   /** 보안 미준수만(13-278 ④) — 오늘 할 일 "보안 미준수 n대" 에서 온다. 필터 줄 조작은 없다 */
   security?: boolean
+  /** 목록에 없음만(13-280 ④) — 결과 화면 · 오늘 할 일에서 온다. 필터 줄 조작은 없다 */
+  cloudMissing?: boolean
 }
 
 /** 자산 목록의 필터 버튼 값(03-decisions 13-2) — 운영 상태 다섯과 분실 */
@@ -252,6 +257,8 @@ function multiWhere(f: AssetFilter): Prisma.AssetWhereInput[] {
   if (f.carry) out.push({ carryInDueAt: { not: null } })
   // 보안 미준수(13-278 ④) — 오늘 할 일 "보안 미준수 n대" 와 같은 조건. 연동 안 한 설치처는 거르지 않는다
   if (f.security && endpointConfigured()) out.push(ENDPOINT_FAIL_WHERE)
+  // 목록에 없음(13-280 ④) — 오늘 할 일 "클라우드 목록 확인" 과 같은 조건. 연동 안 한 설치처는 거르지 않는다
+  if (f.cloudMissing && cloudConfigured()) out.push(CLOUD_MISSING_WHERE)
   return out
 }
 
@@ -301,7 +308,7 @@ async function classPaths(ctx: Ctx, ids: (string | null)[]): Promise<Map<string,
   return out
 }
 
-const ROW_INCLUDE = { holder: { select: { name: true } }, ...MANAGER_INCLUDE, endpoint: { select: { encrypted: true, compliant: true } } } as const
+const ROW_INCLUDE = { holder: { select: { name: true } }, ...MANAGER_INCLUDE, endpoint: { select: { encrypted: true, compliant: true } }, cloudMissing: { select: { since: true } } } as const
 type RowSource = Prisma.AssetGetPayload<{ include: typeof ROW_INCLUDE }>
 
 /** 목록 한 줄 — 목록 api 와 자산 목록 화면(쪽 구분)이 같은 모양을 쓴다. */
@@ -310,6 +317,7 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
   const shown = rows.flatMap((r) => [('holderName' in holderOf(ctx, r) ? r.holderId : null), r.managerId])
   const [paths, subs] = await Promise.all([classPaths(ctx, rows.map((r) => r.classId)), sameNameSubs(ctx, shown)])
   const secured = endpointConfigured()
+  const clouded = cloudConfigured()
   return rows.map((r) => {
     const warrantyUntil = dayOf(r.warrantyUntil)
     const holder = holderOf(ctx, r)
@@ -330,6 +338,8 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
       carry: carryTag(dayOf(r.carryInDueAt), kstToday()),
       // 보안 미준수 태그(13-278 ④) — 연동하지 않았으면 남은 기록이 있어도 그리지 않는다
       securityFail: secured && r.endpoint !== null && isNoncompliant(r.endpoint),
+      // 목록에 없음 태그(13-280 ④) — 폐기한 자산은 태그를 그리지 않는다(기존 폐기 흐름이 끝난 것)
+      cloudMissing: clouded && r.cloudMissing !== null && r.opStatus !== 'DISPOSED',
       warrantyUntil,
       warrantyDays: daysUntil(warrantyUntil),
       // 동작 api(`runAction`)가 받는 사람과 같은 판정 — `asset` 수정 또는 그 자산의 관리 책임자(07-permissions)
@@ -691,6 +701,7 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     removable,
     carry,
     security: await endpointStatusOf(r.id),
+    cloudMissing: await cloudMissingOf(r.id),
   }
 }
 
@@ -1785,4 +1796,76 @@ export async function listPersonAssets(ctx: Ctx, personId: string): Promise<Pers
     const at = assignedAt.get(a.id)
     return { id: a.id, assetNo: a.assetNo, name: a.name, assignedOn: at ? kstToday(at) : null }
   })
+}
+
+/** 일괄 등록이 고를 수 있는 분류 — 속성 `resource_id`(자원 ID)가 있는 말단 분류(03-flows 23 · 31). 보통 "클라우드" 하나 */
+export async function listCloudClasses(ctx: Ctx): Promise<{ id: string; label: string }[]> {
+  if (!canRegisterAsset(ctx)) return []
+  const out: { id: string; label: string }[] = []
+  for (const c of await listLeafClasses(ctx)) {
+    const defs = await listResolvedAttrDefs(ctx, c.id)
+    if (!defs.some((d) => d.key === RESOURCE_ID_KEY)) continue
+    const path = await getClassPath(ctx, c.id)
+    out.push({ id: c.id, label: path.names.join(' > ') })
+  }
+  return out
+}
+
+/** 한 번에 등록하는 자원 수의 상한 — 한 트랜잭션이 너무 길어지지 않게 */
+export const CLOUD_REGISTER_MAX = 200
+
+/**
+ * 클라우드 목록 대조 결과의 "일괄 등록"(03-flows 31 · 13-280 ①) — 고른 자원을 그 분류의 자산으로 등록한다. 자원 ID · 제공자 · 계정 ·
+ * 리전 · 자원 종류를 그 분류에 있는 속성에만 채운다. 이름은 `Name` 태그, 없으면 자원 ID. 재고로 등록(`registerAsset` 과 같은 규칙) —
+ * 이미 원장에 있는 자원은 건너뛴다. 등록 · 이력 · 위 층 연결이 한 트랜잭션이다(절대 규칙 6)
+ */
+export async function registerCloudAssets(ctx: Ctx, input: { classId: string; resourceIds: string[] }): Promise<{ created: number }> {
+  requireRegister(ctx)
+  const provider = cloudProviderOf(process.env.CLOUD_PROVIDER)
+  if (!provider) throw new NotFound()
+  if (input.resourceIds.length === 0) throw new Invalid('등록할 자원을 선택하십시오.')
+  if (input.resourceIds.length > CLOUD_REGISTER_MAX) throw new Invalid(`한 번에 ${CLOUD_REGISTER_MAX}개까지 등록합니다.`)
+  const classes = await listCloudClasses(ctx)
+  if (!classes.some((c) => c.id === input.classId)) throw new Invalid('자원 ID 속성이 있는 분류를 선택하십시오.')
+  const defs = await listResolvedAttrDefs(ctx, input.classId)
+  const keys = new Set(defs.map((d) => d.key))
+  const providerDef = defs.find((d) => d.key === 'provider')
+  const items = await cloudRegisterItems(input.resourceIds)
+  if (items.length === 0) throw new Conflict('선택한 자원은 이미 등록되어 있습니다.')
+
+  const label = CLOUD_PROVIDER_LABEL[provider]
+  const attrsOf = (i: (typeof items)[number]): Record<string, unknown> => {
+    const a: Record<string, unknown> = { [RESOURCE_ID_KEY]: i.resourceId }
+    // 선택 칸이면 선택지에 있을 때만(03-flows 23 "AWS · GCP · Azure · 기타")
+    if (keys.has('provider') && (providerDef?.type !== 'select' || providerDef.options?.includes(label))) a.provider = label
+    if (keys.has('cloud_account') && i.accountId) a.cloud_account = i.accountId
+    if (keys.has('region')) a.region = i.region
+    if (keys.has('resource_type')) a.resource_type = i.resourceType
+    return a
+  }
+  // 속성 값 검사는 하나씩 — 필수 칸이 빈 분류면 여기서 막힌다(등록 화면과 같은 검사)
+  for (const i of items) await assertClassAndAttrs(ctx, input.classId, attrsOf(i))
+  const classCode = await getClassCode(ctx, input.classId)
+
+  const created = await prisma.$transaction(async (tx) => {
+    const { asset, event, assetNo } = reposIn(tx)
+    let n = 0
+    for (const i of items) {
+      const made = await asset.create({
+        assetNo: await assetNo.issue(classCode),
+        serial: null,
+        name: i.name,
+        classId: input.classId,
+        attrs: attrsOf(i),
+        opStatus: 'IN_STOCK', incidentStatus: 'NONE', auditUnchecked: false, holderId: null,
+        cia: STOCK_CIA, ciaSource: 'INHERITED', inheritedFrom: null,
+        warrantyUntil: null, eolUntil: null, model: null, osProduct: null, osRelease: null, osEdition: null,
+      })
+      await event.append({ assetId: made.id, type: 'REGISTER', before: null, after: made, actorId: ctx.userId, source: 'ui' })
+      await runCreateHooks('asset', tx, ctx, made.id, undefined)
+      n++
+    }
+    return n
+  }, { timeout: 120_000 })
+  return { created }
 }

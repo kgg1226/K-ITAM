@@ -47,7 +47,7 @@ export function issueLabels(kind: FeedbackKind): string[] {
  */
 export const ID_ROUTE_PARENTS = ['assets', 'contracts', 'import', 'people', 'software'] as const
 /** 같은 자리의 고정 화면 — ID 가 아니다(`/assets/new`). 시험이 위 첫 칸 아래 `[id]` 밖의 폴더와 견준다 */
-export const ID_ROUTE_STATIC = ['new', 'import'] as const
+export const ID_ROUTE_STATIC = ['new', 'import', 'cloud'] as const
 /** ID 자리에 대신 적는 글자(13-145) */
 export const ID_SEGMENT = ':id'
 /** 글자 검사에서 넘기는 ID 자리 — 위 첫 칸 바로 아래의 `:id` 하나뿐 */

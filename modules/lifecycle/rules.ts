@@ -4,7 +4,7 @@ import { DAY_RE, daysBetween, isRealDay, kstDayOf, kstToday } from '@/core/domai
 import type { AssetDetailDto, IncidentStatus, OpStatus } from './dto'
 import { ko } from './locales/ko'
 import { listOf, pickMany, pickOp, type FilterOp, type QueryValue, type SentenceRow } from '@/core/domain/multi-filter'
-import { endpointText, managerText } from '@/core/locales/ko'
+import { cloudText, endpointText, managerText } from '@/core/locales/ko'
 import type { AssetButton, AssetFilter, DateWindow, EolWindow } from './service'
 import { lifeEndOf } from '@/core/domain/depreciation'
 
@@ -256,7 +256,7 @@ export const ASSET_BUTTONS: readonly AssetButton[] = ['IN_USE', 'IN_STOCK', 'WIP
 /** 자산 목록 주소의 거르기 이름 — 쪽 번호(`page`) · 쪽 크기(`size`)는 거르기가 아니라 없다. 이 밖의 이름은 버린다 */
 export const ASSET_QUERY_KEYS = [
   'classId', 'status', 'statusOp', 'opStatus', 'holderId', 'orgId', 'warranty', 'eol', 'auditUnchecked', 'managerLeft', 'managerId',
-  'attrEmpty', 'q', 'media', 'carry', 'security',
+  'attrEmpty', 'q', 'media', 'carry', 'security', 'cloud',
 ] as const
 export type AssetQuery = Partial<Record<(typeof ASSET_QUERY_KEYS)[number], QueryValue>>
 
@@ -307,6 +307,8 @@ export function assetFilterOf(q: AssetQuery, c: AssetQueryChoices): AssetQueryFi
       carry: one(q.carry) === '1' || undefined,
       // 보안 미준수(13-278 ④) — 오늘 할 일 "보안 미준수 n대" 에서 온다(`security=fail`). 연동 안 한 설치처는 service 가 거르지 않는다
       security: one(q.security) === 'fail' || undefined,
+      // 목록에 없음(13-280 ④) — 결과 화면 건수 · 오늘 할 일에서 온다(`cloud=missing`). 연동 안 한 설치처는 service 가 거르지 않는다
+      cloudMissing: one(q.cloud) === 'missing' || undefined,
     },
   }
 }
@@ -326,6 +328,7 @@ export function assetQueryOf(f: AssetQueryFilter): Record<string, string[]> {
     media: x.media ? ['1'] : [],
     carry: x.carry ? ['1'] : [],
     security: x.security ? ['fail'] : [],
+    cloud: x.cloudMissing ? ['missing'] : [],
   }
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v.length > 0))
 }
@@ -354,6 +357,7 @@ export function assetSentenceRows(
     { labels: x.media ? [ko.filterMedia] : [], op: 'or' },
     { labels: x.carry ? [ko.filterCarry] : [], op: 'or' },
     { labels: x.security ? [endpointText.tagFail] : [], op: 'or' },
+    { labels: x.cloudMissing ? [cloudText.tagMissing] : [], op: 'or' },
     { labels: x.managerLeft ? [managerText.left] : [], op: 'or' },
     {
       subject: managerText.sentence,
