@@ -28,10 +28,13 @@ log=${ALERT_LOG:-}
 if [ -z "$log" ] && [ -d "$(dirname "$0")/../run" ]; then
   log="$(dirname "$0")/../run/ops/alerts.log"
 fi
+# 가림 — 글 속 IPv4(10.0.1.23)와 EC2 기본 호스트 이름 꼴(ip-10-0-1-23)을 [IP] 로 바꾼다.
+# 서버 기록 줄과 Slack 으로 보내는 글이 같이 쓴다 — 회사 밖 메신저로 내부 IP 가 나가지 않게(13-277 · 리뷰 R-227).
+mask() { sed -E -e 's/ip-[0-9]{1,3}(-[0-9]{1,3}){3}/[IP]/g' -e 's/[0-9]{1,3}(\.[0-9]{1,3}){3}/[IP]/g'; }
 record() {
   [ -n "$log" ] || return 0
   line=$(printf '%s | %s | %s | %s' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${ALERT_HOST:--}" "$1" "$msg" \
-    | tr '\n' ' ' | sed -E 's/[0-9]{1,3}(\.[0-9]{1,3}){3}/[IP]/g')
+    | tr '\n' ' ' | mask)
   { mkdir -p "$(dirname "$log")" && printf '%s\n' "$line" >> "$log"; } 2>/dev/null || true
 }
 
@@ -44,7 +47,7 @@ if [ -z "$url" ]; then
 fi
 
 # JSON 문자열로 옮긴다 — 역슬래시·따옴표·줄바꿈만 다루면 된다(글은 우리가 만든 한 줄이다).
-esc=$(printf '%s' "[K-ITAM · $host] $msg" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr '\n' ' ')
+esc=$(printf '%s' "[K-ITAM · $host] $msg" | tr '\n' ' ' | mask | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')
 if curl -fsS --max-time 10 -X POST -H 'content-type: application/json' \
   --data "{\"text\":\"$esc\"}" "$url" > /dev/null 2>&1; then
   record "보냄"
