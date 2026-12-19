@@ -2334,14 +2334,16 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 /* 지금 화면을 밑줄로 드러낸다. 색만으로 구분하면 어디 있는지 모른다. */
 .tabs a.tabs__on { color: var(--tx); font-weight: 600; border-bottom-color: var(--a700); }
 
-/* 고르기 단추 — 화면 시안 일반 설정의 "화면 테마". 시안의 흰 바탕은 다크 짝이 없어 --bg 로 둔다. */
-.seg { display: flex; gap: 8px; flex-wrap: wrap; }
-.seg button {
-  height: 30px; padding: 0 14px; border: 1px solid var(--bd2); background: var(--bg);
-  border-radius: 999px; font: inherit; font-size: 13px; color: var(--tx2); cursor: pointer;
+/* 세그먼트의 단추 칸 — 일반 설정의 "화면 테마"(리뷰 R-214). 틀 · 칸 나눔 · 고른 칸은 위 계약 기간 세그먼트(.seg · .seg__item)와 같은 꼴이다 —
+   한 테두리 안을 세로선으로 나누고, 칸마다 다시 테두리를 두르지 않는다(13-251 같은 요소 같은 꼴). */
+.seg > button {
+  display: inline-flex; align-items: center; height: 32px; margin: 0; padding: 0 14px; border: 0; border-radius: 0;
+  background: var(--bg); font: inherit; font-size: 14px; color: var(--tx2); cursor: pointer;
 }
-.seg button:hover { background: var(--hover); }
-.seg button.on { border-color: var(--a700); background: var(--a50); color: var(--a900); font-weight: 600; }
+.seg > button + button { border-left: 1px solid var(--bd2); }
+.seg > button:hover { background: var(--hover); }
+.seg > button.on { background: var(--a700); color: var(--on-a); font-weight: 600; }
+.seg > button:focus-visible { outline: 2px solid var(--a400); outline-offset: -2px; }
 
 /* 일반 설정 */
 .settings { max-width: 900px; }
