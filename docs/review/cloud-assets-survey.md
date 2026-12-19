@@ -1,6 +1,6 @@
 # 클라우드 자산 목록 — 조사
 
-> v0.3 · 2026-12-18 (권고를 자동 대조로 바꿈, 7절) · v0.2 · 2026-12-17 (디자인 상의 · 결정 보드 게시, 6절) · v0.1 · 2026-12-17 · 기획 후보 P-14 의 첫 걸음(`planning-backlog.md`). 코드 · 화면은 바꾸지 않는다.
+> v0.4 · 2026-12-20 (형운님 1안 채택 · 가능 여부 확인, 8절) · v0.3 · 2026-12-18 (권고를 자동 대조로 바꿈, 7절) · v0.2 · 2026-12-17 (디자인 상의 · 결정 보드 게시, 6절) · v0.1 · 2026-12-17 · 기획 후보 P-14 의 첫 걸음(`planning-backlog.md`). 코드 · 화면은 바꾸지 않는다.
 
 ## 1. 왜
 
@@ -48,3 +48,10 @@
 - 형운님이 Q41 보드 댓글에서 "자동으로 긁어오는 정보인지", "수동입력이면 의미없음"이라고 하셨다. 같은 원칙을 이 보드에도 적용했다.
 - Q42 권고를 ② 읽기 전용 권한으로 매일 자동 대조로 바꿨다. 운영 서버(EC2)의 기존 인스턴스 역할에 목록 조회 권한만 더하고, 오래 쓰는 접근 키는 두지 않는다. CSV 매달 대조는 2안, 분기 점검은 3안으로 내렸다.
 - 보드 맨 위에 바꾼 까닭 한 줄을 적었다. 답이 오면 결정 · 지적 · mockup cloud-assets-1217 로 남긴다.
+
+## 8. 결정 (v0.4 · 2026-12-20)
+
+- 형운님 Q42 댓글 "이게 가능하다면 1안 진행" → 03-decisions 13-280 · 지적 R-233 · 03-flows 31 · 기준 그림 `docs/design/mockup/cloud-assets-1217/`.
+- 가능 여부: AWS Resource Explorer `ListResources` 를 관리형 정책 `AWSResourceExplorerReadOnlyAccess` 로 조회할 수 있고, Organizations 다중 계정 검색도 공식 기능이다. 출처 — https://docs.aws.amazon.com/resource-explorer/latest/apireference/API_ListResources.html · https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AWSResourceExplorerReadOnlyAccess.html · https://docs.aws.amazon.com/resource-explorer/latest/userguide/manage-service-multi-account.html
+- 4절 1번(쓰는 클라우드 · 자원 규모)은 묻지 않는다 — 설치처 설정값(13-244 · 13-278 원칙, 2026/12/20 형운님 "특정 회사를 위한 시스템이 아님"). 첫 어댑터 AWS, GCP · Azure 는 뒤에.
+
