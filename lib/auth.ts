@@ -9,6 +9,8 @@ import { SESSION_IDLE_SEC, SESSION_TOUCH_SEC } from '@/core/domain/auth/session'
 import { DENIED_CODE, DENIED_MESSAGE } from '@/core/app/access/guard'
 import { authText } from '@/core/locales/ko'
 import { DEVICE_COOKIE, onSignIn } from '@/core/app/access/sign-in'
+import { rehashOnSignIn } from '@/core/app/access/rehash'
+import { errFields, log } from '@/core/infra/log'
 import { PASSWORD_MIN_LENGTH, isShortPassword, skipsLengthCheck } from '@/core/domain/access/password'
 import { demoEmail } from '@/core/infra/demo'
 import { hashPassword, verifyPassword } from './password'
@@ -118,6 +120,13 @@ export const auth = betterAuth({
         if (verdict.code === DENIED_CODE) throw new APIError('FORBIDDEN', { message: DENIED_MESSAGE, code: DENIED_CODE })
         throw new APIError('FORBIDDEN', { message: authText.cannotSignIn, code: verdict.code })
       }
+      // 해시를 목표 매개변수로 다시 저장한다(13-271, R-221) — 맞춰 본 비밀번호는 이 요청의 본문에만 있다. 들이기로 한 뒤에만,
+      // 실패해도 로그인은 그대로 둔다(다음 로그인 때 다시 한다). 로그에는 오류 종류만 남긴다(절대 규칙 9)
+      const pw = (ctx.body as { password?: unknown } | undefined)?.password
+      if (typeof pw === 'string') {
+        await rehashOnSignIn(fresh.user.id, pw).catch((e: unknown) => log.warn({ ...errFields(e) }, '로그인 뒤 해시 재저장 실패'))
+      }
+
       if (verdict.setDeviceToken) {
         ctx.setCookie(DEVICE_COOKIE, verdict.setDeviceToken, {
           httpOnly: true,
