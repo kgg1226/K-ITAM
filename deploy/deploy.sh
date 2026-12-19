@@ -28,7 +28,7 @@ DUMP_KEEP_DAYS=${DUMP_KEEP_DAYS:-30}
 [ -f .env ] || { echo ".env 가 없다 — env.example 을 보고 만든다" >&2; exit 2; }
 # 앱 · 백업 DB 역할 이름 · 비밀번호가 비었으면 채운다(13-268). 있는 값은 그대로 둔다
 sh ./ops/db-roles.sh env .env
-mkdir -p run/nginx run/dumps
+mkdir -p run/nginx run/dumps run/ops
 STATE=run/images.env
 touch "$STATE"
 

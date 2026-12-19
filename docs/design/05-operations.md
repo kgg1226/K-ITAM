@@ -92,6 +92,8 @@ client_max_body_size 11m;                        # 첨부 10MB(03-flows 16) + �
 | SSM 세션 · 배포 명령 | AWS 콘솔(Run Command 기록) · CloudTrail 기본 이벤트 기록 | 90일(AWS 기본값 — CloudTrail 추적은 만들지 않는다, 08-cloud 결정 1-3) | 없음 |
 | 컨테이너 표준 출력(nginx 접근 로그 · app · backup · acme · postgres) | Docker `json-file` | **컨테이너당 10MB × 5개(50MB)**. 넘으면 오래된 파일부터 지워진다 | `deploy/compose.yml` 의 `x-logging` — 모든 서비스에 `logging: *logging`(tests/arch/deploy.test.ts 가 본다) |
 | 배포 · 복구 · 교체 기록 | 서버 `run/`(dumps · rehearsals · rotations) | dumps 30일, 나머지는 지우지 않는다 | `deploy.sh` · `restore.sh` · `ops/rotate-secret.sh` |
+| 경보 기록(시각 · 결과 · 경보 글) | 서버 `run/ops/alerts.log` | 지우지 않는다(한 해 수백 줄) — 아래 "장애 기록" | `ops/alert.sh`(호스트 스크립트 · backup 컨테이너 모두) · `deploy/compose.yml` 의 `ALERT_LOG` |
+| 용량 기록(디스크 % · DB 크기 · 마지막 백업 크기) | 서버 `run/ops/capacity.log` | 지우지 않는다(하루 한 줄) — 아래 "장애 기록" | `backup/check.sh`(매일 05:30) · `deploy/compose.yml` 의 `CAPACITY_LOG` |
 
 - **컨테이너를 다시 만들면 그 컨테이너의 로그는 사라진다**(배포의 두 벌 번갈아 띄우기 · 비밀값 교체). 장애 원인을 볼 로그가 필요하면 다시 만들기 전에 `docker compose logs <서비스> > run/<이름>.log` 로 꺼내 둔다. 컨테이너 로그는 장애 조사용이고 증적이 아니다 — 증적은 앱 안의 기록과 서버 접속 기록이다.
 - 상한이 없으면 nginx 접근 로그가 요청마다 쌓여 디스크를 채우고, 디스크가 차면 postgres 가 쓰기를 멈춘다(아래 "장애별 복구 — 디스크 가득"). backup `check.sh` 의 80% 경보는 원인이 로그인지 알려 주지 않는다.
@@ -126,6 +128,24 @@ client_max_body_size 11m;                        # 첨부 10MB(03-flows 16) + �
 디스크 가득은 1인 운영에서 자주 터진다. 80% 시점에 알림을 건다.
 
 **복구 절차를 `restore.sh` 한 명령으로 만들어 둔다.** 장애 시점에 문서를 읽으며 단계를 밟으면 시간이 배로 든다.
+
+
+## 장애 기록 (2026-12-19, 03-decisions 13-273 · review R-223)
+
+경보는 Slack 에만 남으면 메신저 보존 기간에 따라 사라진다. 서버에 기계가 두 기록을 남기고, 사람은 장애가 났을 때 원인 · 조치 한 줄만 적는다(ISMS-P 2.9.2 [불확실: 2차 자료]).
+
+| 기록 | 남기는 것 | 한 줄 | 위치 |
+|---|---|---|---|
+| 경보 기록 | `ops/alert.sh` — 경보를 보낼 때마다(웹훅이 없거나 Slack 으로 보내지 못해도) | `시각(UTC) \| 호스트(ALERT_HOST, 없으면 -) \| 결과(보냄 · 보내지 못함 · 웹훅 없음) \| 경보 글` | `run/ops/alerts.log` |
+| 용량 기록 | `backup/check.sh` — 매일 05:30(KST) | `날짜(KST) \| 디스크 사용률 % \| DB 크기(바이트) \| 마지막 일일 백업 파일 크기(바이트)`, 읽지 못한 칸은 `?` | `run/ops/capacity.log` |
+
+- 호스트에서 부르는 스크립트(`deploy.sh` · `restore.sh` · `ops/rotate-secret.sh` · `ops/time-check.sh`)는 배포 폴더의 `run/ops/` 에, backup 컨테이너는 같은 폴더를 `/ops-log` 로 붙여 그곳에 쓴다(`compose.yml` 의 `ALERT_LOG` · `CAPACITY_LOG`). 두 기록 모두 지우지 않는다.
+- 두 파일에 웹훅 주소 · 비밀번호 · 접속 문자열을 넣지 않는다. 경보 글 속 IPv4 는 `[IP]` 로 가리고, 호스트 이름은 `ALERT_HOST` 만 쓴다 — EC2 기본 이름에 내부 IP 가 들어 있다. 기록에 실패해도 경보 발송은 그대로 한다.
+- **장애가 나면** 아래 표에 한 줄을 더한다. 감지 시각은 경보 기록에서 옮기고, 사람은 원인 · 조치만 적는다. 위 "장애별 복구" 의 목표(예: 디스크 가득 10분)와 실제 복구 시간을 비교하는 근거가 된다 — 잠정값(디스크 손상 4시간)도 여기서 고친다.
+- **연 1회** 경보 기록과 이 표를 대조한다 — 장애 경보마다 원인 · 조치 줄이 있는지, 용량 기록으로 디스크를 늘릴 때가 다가오는지(`docs/review/ops-calendar.md`).
+
+| 날짜 | 유형("장애별 복구" 표의 유형) | 감지(경보 기록의 시각) | 복구 | 원인 | 조치 |
+|---|---|---|---|---|---|
 
 ## 스케줄 작업
 
