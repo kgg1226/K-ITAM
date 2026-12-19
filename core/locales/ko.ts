@@ -498,6 +498,40 @@ export const endpointText = {
   enc: { true: '됨', false: '안 됨', null: '모름' } as Record<string, string>,
 }
 
+/** 클라우드 목록 대조(03-decisions 13-280 · 리뷰 R-233, 시안 cloud-assets-1217) */
+export const cloudText = {
+  menu: '클라우드 목록 대조',
+  title: '클라우드 목록 대조',
+  auto: (at: string) => `${at} 자동 대조`,
+  noRun: '대조 기록 없음',
+  failed: (at: string) => `${at} 대조 실패`,
+  added: '새로 생김',
+  missing: '목록에 없음',
+  same: '그대로',
+  errors: '오류',
+  register: '일괄 등록',
+  registerClass: '등록할 분류',
+  registered: (n: number) => `${n}개를 등록했습니다.`,
+  noClass: '자원 ID 속성(resource_id)이 있는 분류가 없습니다. 분류 › 속성 정의에서 더하십시오.',
+  colPick: '선택',
+  colId: '자원 ID',
+  colType: '자원 종류',
+  colRegion: '리전',
+  colTags: '태그',
+  noTags: '태그 없음',
+  addedNone: '새로 생긴 자원이 없습니다.',
+  tagMissing: '목록에 없음',
+  todayLabel: '클라우드 목록 확인',
+  todaySub: '새로 생김 · 목록에 없음',
+  rowLabel: '클라우드',
+  provider: { AWS: 'AWS' } as Record<string, string>,
+  lastSynced: (at: string) => `마지막 대조 ${at}`,
+  failing: (days: number) => `대조 실패 · ${days}일`,
+  failTodayLabel: '클라우드 목록 대조 실패',
+  failTodaySub: (days: number) => `${days}일째 실패`,
+  noSync: '대조 기록 없음',
+}
+
 export const settingsText = {
   searchPlaceholder: '설정 검색 (예: Slack, IP, 세션)',
   searchLabel: '설정 검색',

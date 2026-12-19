@@ -39,6 +39,11 @@ x-app: &app
     JAMF_URL: ${JAMF_URL:-}
     JAMF_CLIENT_ID: ${JAMF_CLIENT_ID:-}
     JAMF_CLIENT_SECRET: ${JAMF_CLIENT_SECRET:-}
+    # 클라우드 목록 대조(13-280 · R-233). 공급자가 비면 대조하지 않는다. 자격은 인스턴스 역할뿐(홉 제한 2, 08-cloud)
+    CLOUD_PROVIDER: ${CLOUD_PROVIDER:-}
+    CLOUD_AWS_REGION: ${CLOUD_AWS_REGION:-}
+    CLOUD_AWS_VIEW_ARN: ${CLOUD_AWS_VIEW_ARN:-}
+    CLOUD_AWS_ROLE_ARN: ${CLOUD_AWS_ROLE_ARN:-}
     # 접속 위치 기록의 IP 위치 DB(06-tech-choices "IP 위치 DB", 리뷰 R-195). 운영자가 ./geo 에 받아 두고 파일 이름을 적는다. 비면 판정하지 않는다.
     ACCESS_GEO_CSV: ${ACCESS_GEO_CSV:-}
     # 중요 알림 5종을 Slack 으로도 알린다(03-flows 17). 비어 있으면 보내지 못하고 알림함에만 남는다.

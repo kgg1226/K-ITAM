@@ -1478,9 +1478,10 @@ flowchart LR
 | 모니터 | `maker` 제조사 · text(필수) / `screen_inch` 화면 크기(인치) · number / `resolution` 해상도 · select(FHD · QHD · 4K · 5K) / `ports` 입력 단자 · text |
 | 모바일 | `maker` 제조사 · text(필수) / `storage` 저장 공간 · select(128 GB · 256 GB · 512 GB) / `mdm` MDM 등록 · boolean / `imei` 단말 식별번호(IMEI) · text |
 | 서버 · 네트워크 | `maker` 제조사 · text(필수) / `install_location` 설치 위치 · text / `rack` 랙 위치 · text / `mgmt_ip` 관리 IP · text / `firmware` 펌웨어 버전 · text |
-| 클라우드 | `provider` 제공자 · select(AWS · GCP · Azure · 기타) / `cloud_account` 계정 ID · text / `region` 리전 · text / `resource_type` 자원 종류 · text / `environment` 환경 · select(운영 · 검증 · 개발) / `stores_pii` 개인정보 저장 · boolean / `backup` 백업 · boolean |
+| 클라우드 | `resource_id` 자원 ID · text / `provider` 제공자 · select(AWS · GCP · Azure · 기타) / `cloud_account` 계정 ID · text / `region` 리전 · text / `resource_type` 자원 종류 · text / `environment` 환경 · select(운영 · 검증 · 개발) / `stores_pii` 개인정보 저장 · boolean / `backup` 백업 · boolean |
 | 도메인 | `registrar` 등록 기관 · text / `domain_expires` 만료일 · date / `auto_renew` 자동 갱신 · boolean / `dns_provider` DNS 관리처 · text / `ssl_expires` SSL 인증서 만료일 · date |
 
+- **클라우드의 `resource_id`(자원 ID)는 클라우드 목록 대조(31)의 열쇠다**(2026-12-20, 13-280 · 리뷰 R-233). 이미 템플릿을 적용한 분류에는 저절로 더해지지 않는다 — 속성 정의에서 같은 키로 더한다.
 - **비밀 값은 템플릿에 넣지 않는다.** 라이선스 키 · 계정 비밀번호 대신 "보관 위치" 를 적는다(절대 규칙 9 의 취지).
 - 키는 `modules/classification/rules.ts` 의 키 규칙(`/^[a-z][a-z0-9_]{0,29}$/`)을 지킨다. 아키텍처 검사가 템플릿의 키 · 형식 · 예약 키를 확인한다.
 
@@ -1621,12 +1622,12 @@ flowchart TD
 
 | 무엇 | 규칙 |
 |---|---|
-| 켜기 | 설치처 `.env` 에 공급자(첫 어댑터 AWS)와, 다른 계정이면 역할 ARN. 없으면 기능 전체가 보이지 않는다 |
+| 켜기 | 설치처 `.env` 에 공급자 `CLOUD_PROVIDER`(첫 어댑터 `aws`) · 리전 `CLOUD_AWS_REGION`(검색 색인 · 기본 보기가 있는 리전), 선택으로 보기 `CLOUD_AWS_VIEW_ARN`, 다른 계정이면 역할 `CLOUD_AWS_ROLE_ARN`. 자격은 운영 서버의 인스턴스 역할뿐이다 — 오래 쓰는 접근 키를 받지 않는다(08-cloud). 없으면 기능 전체가 보이지 않는다 |
 | 수집 | 하루 한 번 새벽, 읽기 전용 권한으로 자원 목록(자원 ID · 종류 · 리전 · 태그) |
-| 대조 | 자원 ID 로 "클라우드" 분류 자산과 맞춤 → 새로 생김 · 목록에 없음 · 그대로 · 오류 |
-| 새로 생김 | 결과 화면 표에만. "일괄 등록" 으로 선택한 자원을 클라우드 자산으로 등록(자원 ID · 종류 · 리전 채움) |
+| 대조 | 자원 ID(ARN 의 마지막 칸)로 속성 `resource_id`(23) 가 있는 폐기하지 않은 자산과 맞춤 → 새로 생김 · 목록에 없음 · 그대로 · 오류. 속성 `provider` 가 다른 공급자로 적힌 자산은 맞추지 않는다(비었으면 맞춘다). 오류 = 자원 ID 를 읽지 못한 자원 + 같은 자원 ID 를 둘 이상의 자산이 가진 경우(그 자산들은 목록에 없음 · 그대로에 넣지 않는다) |
+| 새로 생김 | 결과 화면 표에만(지금 원장에 짝이 없는 자원 — 등록하면 빠진다). "일괄 등록" 으로 선택한 자원을 속성 `resource_id` 가 있는 분류의 자산으로 재고 등록(자원 ID · 제공자 · 계정 ID · 리전 · 자원 종류를 그 분류에 있는 속성에만 채움, 이름은 `Name` 태그 · 없으면 자원 ID). 그런 분류가 둘 이상이면 버튼 옆에서 고르고, 없으면 버튼이 막힌다. 한 번에 200개까지, 이력은 `REGISTER`(`source = ui`) |
 | 목록에 없음 | 원장 자산에 주황 태그. 자동 폐기 없음 — 기존 폐기 흐름. 다음 대조에서 다시 보이면 태그가 사라진다 |
-| 표시 | 오늘 할 일 "클라우드 목록 확인 n건", 일반 설정 › 외부 연동 줄(실패 2일 넘으면 주황) |
+| 표시 | 오늘 할 일 "클라우드 목록 확인 n건"(새로 생김 미등록 + 목록에 없음, 자산을 등록할 수 있는 사람), 일반 설정 › 외부 연동 줄(실패 2일 넘으면 주황) · 2일 넘은 실패는 최고 관리자 오늘 할 일 원 하나. 결과 화면 · ⋯ 메뉴도 자산을 등록할 수 있는 사람만 |
 
 ## 32 회사 계정으로 로그인 (2026-12-20, 03-decisions 13-282 — ISMS-P 2.5.1 · 2.5.3)
 

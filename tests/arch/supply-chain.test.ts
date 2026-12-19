@@ -163,7 +163,8 @@ describe('공급망 가드 — 의존성 허용 목록(13-130 ④)', () => {
 
 describe('공급망 가드 — 바깥 주소 허용 목록(13-130 ④)', () => {
   const rows = tableRows('바깥 주소 허용 목록')
-  const hosts = new Set(rows.flatMap((r) => ticks(r[0] ?? '')).filter((h) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(h)))
+  // 호스트 이름 또는 IPv4(인스턴스 메타데이터 `169.254.169.254` — 13-280)
+  const hosts = new Set(rows.flatMap((r) => ticks(r[0] ?? '')).filter((h) => /^([a-z0-9.-]+\.[a-z]{2,}|\d{1,3}(\.\d{1,3}){3})$/.test(h)))
   const callers = new Set(rows.flatMap((r) => ticks(r[1] ?? '')).filter((f) => CODE_EXT.test(f)))
   const SERVER_DIRS = ['app', 'core', 'modules', 'lib', 'scripts']
   const ROOT_FILES = ['proxy.ts', 'instrumentation.ts', 'next.config.ts', 'prisma.config.ts']
@@ -172,8 +173,8 @@ describe('공급망 가드 — 바깥 주소 허용 목록(13-130 ④)', () => {
   const scanned = [...server, ...walk(join(ROOT, 'prisma')), ...(existsSync(join(ROOT, 'tools')) ? walk(join(ROOT, 'tools')) : [])].filter((f) => !isTest(rel(f)))
 
   it('표를 읽었다 — 호스트와 부르는 파일', () => {
-    expect([...hosts].sort()).toEqual(['api.github.com', 'db-ip.com', 'docs.slack.dev', 'ecos.bok.or.kr', 'endoflife.date', 'github.com', 'graph.microsoft.com', 'hooks.slack.com', 'login.microsoftonline.com', 'oapi.koreaexim.go.kr'])
-    expect(callers.size).toBe(6)
+    expect([...hosts].sort()).toEqual(['169.254.169.254', 'api.github.com', 'db-ip.com', 'docs.slack.dev', 'ecos.bok.or.kr', 'endoflife.date', 'github.com', 'graph.microsoft.com', 'hooks.slack.com', 'login.microsoftonline.com', 'oapi.koreaexim.go.kr', 'sts.amazonaws.com'])
+    expect(callers.size).toBe(7)
     expect(server.length).toBeGreaterThan(200)
   })
 

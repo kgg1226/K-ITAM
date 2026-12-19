@@ -70,9 +70,13 @@ export type AssetListQuery = {
   carry?: string
   /** 보안 미준수(13-278) — `fail` */
   security?: string
+  /** 목록에 없음(13-280) — `missing` */
+  cloud?: string
 }
 /** 자산 목록 — 조건이 없으면 거르지 않은 목록 */
 export const assetListHref = (locale: string, q: AssetListQuery = {}) => at(locale, '/assets', q)
+/** 클라우드 목록 대조 결과(13-280 ④) — 자산 ⋯ */
+export const cloudCheckHref = (locale: string) => at(locale, '/assets/cloud', {})
 
 // ── 소프트웨어 · 계약 · 계정 ──────────────────────────
 

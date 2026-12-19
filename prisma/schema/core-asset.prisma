@@ -62,6 +62,7 @@ model Asset {
   managerPending   Person?          @relation("AssetManagerPending", fields: [managerPendingId], references: [id], onDelete: Restrict)
   events           AssetEvent[]
   endpoint         EndpointStatus?
+  cloudMissing     CloudMissing?
   attachments      Attachment[]
   // 계약 대상. 자산을 지울 때 계약이 걸려 있으면 DB 가 막는다.
   contractTargets  ContractTarget[]
@@ -170,4 +171,50 @@ model EndpointCollectRun {
 
   @@index([startedAt])
   @@map("endpoint_collect_run")
+}
+
+/// 클라우드 자원 목록(02-data-model, 13-280 · 리뷰 R-233). 매일 대조가 그날 목록으로 바꿔 쓴다
+model CloudResource {
+  provider     String
+  resourceId   String   @map("resource_id")
+  arn          String
+  /// 공급자가 준 종류 그대로(예 ec2:instance)
+  resourceType String   @map("resource_type")
+  region       String
+  accountId    String   @map("account_id")
+  /// 태그 { 키: 값 }
+  tags         Json     @default("{}")
+  firstSeenAt  DateTime @map("first_seen_at")
+  lastSeenAt   DateTime @map("last_seen_at")
+
+  @@id([provider, resourceId])
+  @@map("cloud_resource")
+}
+
+/// 목록에 없음 — 자원 ID 가 그날 목록에 없는 자산(13-280). 매일 대조가 다시 계산한다
+model CloudMissing {
+  assetId String   @id @map("asset_id") @db.Uuid
+  since   DateTime
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@map("cloud_missing")
+}
+
+/// 클라우드 목록 대조 실행 — 하루 한 줄(13-280). 1년 뒤 지운다
+model CloudSyncRun {
+  id         String   @id @default(uuid()) @db.Uuid
+  provider   String
+  startedAt  DateTime @default(now()) @map("started_at")
+  ok         Boolean
+  resources  Int      @default(0)
+  added      Int      @default(0)
+  missing    Int      @default(0)
+  same       Int      @default(0)
+  errors     Int      @default(0)
+  /// CONFIG · AUTH · HTTP · NETWORK · PARSE — 응답 본문 · 주소 · 자격 · 역할 ARN 은 적지 않는다(절대 규칙 9)
+  failReason String?  @map("fail_reason")
+
+  @@index([startedAt])
+  @@map("cloud_sync_run")
 }

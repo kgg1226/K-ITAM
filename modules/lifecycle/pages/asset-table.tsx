@@ -11,7 +11,7 @@ import { BULK_STATUS_ACTIONS, dayClass, daysLeftText, type BulkStatusAction } fr
 import { ko } from '../locales/ko'
 import { sendAction, type ActionBody } from './action-send'
 import { assetHref, classHref, personHref } from '@/core/ui/links'
-import { endpointText, managerText } from '@/core/locales/ko'
+import { cloudText, endpointText, managerText } from '@/core/locales/ko'
 import { PersonSub } from '@/core/ui/person-sub'
 import { personOptionLabel, withPersonSub } from '@/core/domain/person-sub'
 
@@ -22,11 +22,12 @@ type Outcome = { id: string; assetNo: string; elsewhere: boolean; ok: boolean; m
 type Result = { label: string | null; outcomes: Outcome[] }
 
 /** 꼬리표 칸의 전체 글(사고 상태 · 실사 미확인) — 둘 다 없으면 title 을 달지 않는다(리뷰 R-89 다) */
-function tagsTitle(r: Pick<AssetRowDto, 'incidentStatus' | 'auditUnchecked' | 'carry' | 'securityFail'>): string | undefined {
+function tagsTitle(r: Pick<AssetRowDto, 'incidentStatus' | 'auditUnchecked' | 'carry' | 'securityFail' | 'cloudMissing'>): string | undefined {
   const words = [
     r.incidentStatus !== 'NONE' ? ko.incidentStatus[r.incidentStatus] : undefined, r.auditUnchecked ? ko.auditTag : undefined,
     r.carry === 'LATE' ? ko.carry.tagLate : r.carry === 'OUT' ? ko.carry.tagOut : undefined,
     r.securityFail ? endpointText.tagFail : undefined,
+    r.cloudMissing ? cloudText.tagMissing : undefined,
   ]
   return words.filter(Boolean).join(' · ') || undefined
 }
@@ -268,6 +269,8 @@ export function AssetTable({ rows, locale, people, canExport = false, empty }: {
                       {r.carry && <span className={`tag${r.carry === 'LATE' ? ' tag--late' : ''}`}>{r.carry === 'LATE' ? ko.carry.tagLate : ko.carry.tagOut}</span>}
                       {/* 보안 미준수(13-278 ④) — 주황. 누르면 걸러지는 칩이 아니라 태그 */}
                       {r.securityFail && <span className="tag tag--late">{endpointText.tagFail}</span>}
+                      {/* 목록에 없음(13-280 ④) — 클라우드 목록 대조에서 자원 ID 가 빠졌다. 주황 태그 */}
+                      {r.cloudMissing && <span className="tag tag--late">{cloudText.tagMissing}</span>}
                     </td>
                     <td className="assets__num">
                       {r.warrantyUntil ? (

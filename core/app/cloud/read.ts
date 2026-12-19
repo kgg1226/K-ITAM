@@ -1,0 +1,133 @@
+// 클라우드 목록 대조 읽기 — 결과 화면 · 자산 목록 태그 · 상세 머리 · 오늘 할 일 · 설정 › 외부 연동 줄(03-decisions 13-280 ④ · 리뷰 R-233).
+// 연동하지 않은 설치처(공급자 없음)는 모두 null · 0 — 화면이 메뉴 · 태그 · 원을 그리지 않는다.
+import type { Prisma } from '@prisma/client'
+import { prisma } from '@/core/infra/db'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { canRegisterAsset, isSuperadmin } from '@/core/domain/auth/policy'
+import { daysBetween, kstToday } from '@/core/domain/day'
+import { CLOUD_FAIL_WARN_DAYS, cloudAssetName, cloudProviderOf, cloudTypeWord, type CloudProvider } from '@/core/domain/cloud/parse'
+import { ledgerCloudIn } from './index'
+
+const provider = (): CloudProvider | null => cloudProviderOf(process.env.CLOUD_PROVIDER)
+
+/** 연동했는가 — 자산 ⋯ 메뉴 · 목록 태그 · `cloud=missing` 거르기 · 오늘 할 일이 본다 */
+export const cloudConfigured = (): boolean => provider() !== null
+
+/**
+ * 결과 화면 · 오늘 할 일을 보는 사람 — 자산을 등록할 수 있는 사람(일괄 등록이 자산 등록이다). 태그는 자산을 보는 사람 모두에게
+ * 보인다(자산 목록 · 상세의 한 칸)
+ */
+export const canSeeCloudCheck = (ctx: Ctx): boolean => cloudConfigured() && canRegisterAsset(ctx)
+
+/** 목록에 없음 자산의 조건 — 목록 거르기와 오늘 할 일 건수가 같은 것을 쓴다(04-ui "같은 조건") */
+export const CLOUD_MISSING_WHERE: Prisma.AssetWhereInput = { cloudMissing: { isNot: null } }
+
+/** 자산 하나가 목록에 없음인가 — 상세 머리 태그 */
+export async function cloudMissingOf(assetId: string): Promise<boolean> {
+  if (!provider()) return false
+  return (await prisma.cloudMissing.count({ where: { assetId, asset: { opStatus: { not: 'DISPOSED' } } } })) > 0
+}
+
+/** 결과 표 "새로 생김" 한 줄 */
+export type CloudAddedDto = { resourceId: string; type: string; region: string; tags: string; firstSeenAt: string }
+
+/** 결과 화면 */
+export type CloudResultDto = {
+  provider: CloudProvider
+  /** 마지막 성공 대조 — 없으면 아직 대조 전 */
+  last: { at: string; added: number; missing: number; same: number; errors: number } | null
+  /** 마지막 실행이 실패면 그 까닭 코드 · 시각 */
+  failed: { at: string; reason: string } | null
+  /** 지금 원장에 짝이 없는 자원(일괄 등록 뒤 줄어든다) */
+  added: CloudAddedDto[]
+}
+
+/** 태그 칸 — 값만 " · " 로, `Name` 먼저 · 나머지는 키 순(DB 가 키 순서를 바꾸므로 정한다). 없으면 빈 글자(화면이 "태그 없음") */
+const tagsText = (t: unknown): string => {
+  const entries = Object.entries((t ?? {}) as Record<string, unknown>)
+    .filter((e): e is [string, string] => typeof e[1] === 'string' && e[1].trim() !== '')
+    .sort(([a], [b]) => (a === 'Name' ? -1 : b === 'Name' ? 1 : a.localeCompare(b)))
+  return entries.slice(0, 4).map(([, v]) => v).join(' · ')
+}
+
+/** 지금 원장에 짝이 없는 자원 — 마지막 성공 목록에서 원장(폐기 제외) 자원 ID 를 뺀 것 */
+async function unregistered(p: CloudProvider) {
+  const [rows, ledger] = await Promise.all([
+    prisma.cloudResource.findMany({ where: { provider: p }, orderBy: [{ firstSeenAt: 'desc' }, { resourceId: 'asc' }] }),
+    ledgerCloudIn(prisma, p),
+  ])
+  const have = new Set(ledger.map((l) => l.resourceId))
+  return rows.filter((r) => !have.has(r.resourceId))
+}
+
+export async function cloudResult(): Promise<CloudResultDto | null> {
+  const p = provider()
+  if (!p) return null
+  const [lastOk, last, rows] = await Promise.all([
+    prisma.cloudSyncRun.findFirst({ where: { provider: p, ok: true }, orderBy: { startedAt: 'desc' } }),
+    prisma.cloudSyncRun.findFirst({ where: { provider: p }, orderBy: { startedAt: 'desc' } }),
+    unregistered(p),
+  ])
+  return {
+    provider: p,
+    last: lastOk ? { at: lastOk.startedAt.toISOString(), added: lastOk.added, missing: lastOk.missing, same: lastOk.same, errors: lastOk.errors } : null,
+    failed: last && !last.ok ? { at: last.startedAt.toISOString(), reason: last.failReason ?? 'NETWORK' } : null,
+    added: rows.map((r) => ({
+      resourceId: r.resourceId, type: cloudTypeWord(r.resourceType), region: r.region, tags: tagsText(r.tags), firstSeenAt: r.firstSeenAt.toISOString(),
+    })),
+  }
+}
+
+/** 일괄 등록이 쓰는 자원 값 — 고른 자원 ID 중 아직 원장에 없는 것만 */
+export type CloudRegisterItem = { resourceId: string; resourceType: string; region: string; accountId: string; name: string }
+
+export async function cloudRegisterItems(ids: readonly string[]): Promise<CloudRegisterItem[]> {
+  const p = provider()
+  if (!p || ids.length === 0) return []
+  const want = new Set(ids)
+  return (await unregistered(p)).filter((r) => want.has(r.resourceId)).map((r) => {
+    const tags = (r.tags ?? {}) as Record<string, unknown>
+    return {
+      resourceId: r.resourceId, resourceType: r.resourceType, region: r.region, accountId: r.accountId,
+      name: cloudAssetName({ resourceId: r.resourceId, tags: Object.fromEntries(Object.entries(tags).filter((e): e is [string, string] => typeof e[1] === 'string')) }),
+    }
+  })
+}
+
+/** 오늘 할 일 "클라우드 목록 확인 n건" — 원장에 짝이 없는 자원 + 목록에 없음 자산(폐기 제외) */
+export async function countCloudTodo(): Promise<number> {
+  const p = provider()
+  if (!p) return 0
+  const [added, missing] = await Promise.all([
+    unregistered(p),
+    prisma.asset.count({ where: { ...CLOUD_MISSING_WHERE, opStatus: { not: 'DISPOSED' } } }),
+  ])
+  return added.length + missing
+}
+
+/** 설정 › 외부 연동 줄 "클라우드" — PC 관리 프로그램 줄과 같은 꼴 */
+export type CloudIntegrationDto =
+  | { state: 'NONE' }
+  | { state: 'NO_RUN'; provider: CloudProvider }
+  | { state: 'OK'; provider: CloudProvider; lastOkAt: string }
+  | { state: 'FAILING'; provider: CloudProvider; lastOkAt: string | null; days: number; warn: boolean }
+
+/** 최고 관리자만(연동 설정 권한 — `.env` 를 넣는 사람) */
+export const canSeeCloudIntegration = (ctx: Ctx): boolean => isSuperadmin(ctx)
+
+export async function cloudIntegration(now = new Date()): Promise<CloudIntegrationDto> {
+  const p = provider()
+  if (!p) return { state: 'NONE' }
+  const [lastOk, last] = await Promise.all([
+    prisma.cloudSyncRun.findFirst({ where: { provider: p, ok: true }, orderBy: { startedAt: 'desc' }, select: { startedAt: true } }),
+    prisma.cloudSyncRun.findFirst({ where: { provider: p }, orderBy: { startedAt: 'desc' }, select: { ok: true, startedAt: true } }),
+  ])
+  if (!last) return { state: 'NO_RUN', provider: p }
+  if (last.ok) return { state: 'OK', provider: p, lastOkAt: last.startedAt.toISOString() }
+  const firstFail = await prisma.cloudSyncRun.findFirst({
+    where: { provider: p, ok: false, ...(lastOk ? { startedAt: { gt: lastOk.startedAt } } : {}) },
+    orderBy: { startedAt: 'asc' }, select: { startedAt: true },
+  })
+  const days = daysBetween(kstToday(firstFail?.startedAt ?? last.startedAt), kstToday(now))
+  return { state: 'FAILING', provider: p, lastOkAt: lastOk?.startedAt.toISOString() ?? null, days, warn: days > CLOUD_FAIL_WARN_DAYS }
+}

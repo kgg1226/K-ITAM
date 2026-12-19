@@ -1,0 +1,54 @@
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { requireCtx } from '@/core/auth/require-ctx'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
+import { PageHead } from '@/core/ui/page-head'
+import { showDate } from '@/core/ui/date'
+import { assetListHref } from '@/core/ui/links'
+import { canSeeCloudCheck, cloudResult } from '@/core/app/cloud/read'
+import { cloudText as t } from '@/core/locales/ko'
+import { listCloudClasses } from '../service'
+import { CloudAddedTable } from './cloud-added'
+
+/**
+ * 클라우드 목록 대조 결과(03-decisions 13-280 ④ · 03-flows 31 · 리뷰 R-233, 시안 cloud-assets-1217 1안) — 자산 ⋯ "클라우드 목록 대조".
+ * 상단 한 줄 "yyyy/mm/dd HH:mm 자동 대조" + 건수 넷(새로 생김 · 목록에 없음 · 그대로 · 오류), "목록에 없음" 은 1 이상이면 주황 · 누르면 자산 목록
+ * `?cloud=missing`, 오류는 1 이상이면 붉은색(가져오기 결과 줄과 같은 꼴, 13-239). 아래 "새로 생김" 표 위 "일괄 등록".
+ * 연동하지 않은 설치처 · 자산을 등록할 수 없는 사람은 404 — 메뉴도 없다.
+ */
+export default async function CloudCheckPage(props: { params: Promise<{ locale: string }> }) {
+  const ctx = await requireCtx()
+  const { locale } = await props.params
+  if (!canSeeCloudCheck(ctx)) notFound()
+  const [r, classes] = await Promise.all([cloudResult(), listCloudClasses(ctx)])
+  if (!r) notFound()
+  const last = r.last
+  const missingHref = assetListHref(locale, { cloud: 'missing' })
+
+  return (
+    <section className="assets cloud-check">
+      <Tabs items={tabsOf(ctx, '/assets')} current="/assets" locale={locale} />
+      <PageHead title={t.title} />
+
+      <p className="import__counts num cloud-check__counts">
+        <span className="import__when">{last ? t.auto(showDate(last.at, { time: true })) : t.noRun}</span>
+        {r.failed && <span className="tag tag--late">{t.failed(showDate(r.failed.at, { time: true }))}</span>}
+        {last && (
+          <>
+            <span>{t.added} {r.added.length}</span>
+            <span>
+              {last.missing > 0 ? <Link className="is-warn" href={missingHref}>{t.missing} {last.missing}</Link> : <>{t.missing} 0</>}
+            </span>
+            <span>{t.same} {last.same}</span>
+            <span className={last.errors > 0 ? 'is-error' : undefined}>{t.errors} {last.errors}</span>
+          </>
+        )}
+      </p>
+
+      {last && (
+        <CloudAddedTable rows={r.added} classes={classes} />
+      )}
+    </section>
+  )
+}
