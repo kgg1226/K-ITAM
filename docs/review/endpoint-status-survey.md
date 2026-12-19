@@ -1,6 +1,6 @@
 # 업무용 단말 보안 상태 — 조사
 
-> v0.3 · 2026-12-17 (2절 바로잡음 — 기존 속성 칸) · v0.2 · 2026-12-17 (디자인 상의 · 결정 보드 게시, 6절) · v0.1 · 2026-12-17 · 기획 후보 P-13 의 첫 걸음(`planning-backlog.md`). 코드 · 화면은 바꾸지 않는다.
+> v0.4 · 2026-12-20 (형운님 답 — 자동 수집, 7절) · v0.3 · 2026-12-17 (2절 바로잡음 — 기존 속성 칸) · v0.2 · 2026-12-17 (디자인 상의 · 결정 보드 게시, 6절) · v0.1 · 2026-12-17 · 기획 후보 P-13 의 첫 걸음(`planning-backlog.md`). 코드 · 화면은 바꾸지 않는다.
 
 ## 1. 왜
 
@@ -47,3 +47,29 @@
 결정 보드 Q41-EndpointSecurity 를 기획 캔버스에 올림 — 권고 1안(가져오기 + 분기 점검), 2안(분기 점검만), 함께 여쭘: 관리 · 백신 프로그램 CSV 내보내기 가능 여부.
 
 디자인 보충(2026/12/17 16:28): 첫 가져오기 전까지 기존 `disk_enc` 체크 값은 "암호화 · 확인일 없음"(확인일 주황)으로 보여 직접 체크만으로 "준수" 가 되지 않게 한다. `mdm` 체크는 따로 줄을 두지 않고 건수 줄 "미등록" 으로 대신한다. Q41 보드 1안 설명에 반영해 다시 게시함.
+
+## 7. 형운님 답 — 자동 수집 (v0.4, 2026-12-20)
+
+형운님 Q41 댓글(2026/12/18 "수동입력이면 의미없음", 2026/12/20 "이건 자동으로 수집하는 방향. 자산 한 두대면 몰라도 10대 100대를 수동으로 하려면 평생 해도 못함") → 03-decisions 13-278. 1안(CSV 를 매달 올림) · 2안(분기 점검만) 모두 버리고, 관리 프로그램 조회 API 에서 매일 자동으로 받는다.
+
+### 조회 API 확인 (공개 문서, 2026-12-20)
+
+| 제품 | 받는 곳 | 받을 값 | 출처 |
+|---|---|---|---|
+| Microsoft Intune | Microsoft Graph `deviceManagement/managedDevices` (읽기 전용 앱 권한) | `serialNumber` · `operatingSystem` · `osVersion` · `isEncrypted` · `complianceState` · `lastSyncDateTime` | [managedDevice resource type](https://learn.microsoft.com/en-us/graph/api/resources/intune-devices-manageddevice) · [List managedDevices](https://learn.microsoft.com/graph/api/intune-devices-manageddevice-list) |
+| Jamf Pro (Mac) | Jamf Pro API computers-inventory(섹션 HARDWARE · OPERATING_SYSTEM · DISK_ENCRYPTION), FileVault 전용 조회 | 일련번호 · OS 판 · FileVault 상태 · 마지막 인벤토리 시각 | [computers-inventory FileVault (v4)](https://developer.jamf.com/jamf-pro/reference/get_v4-computers-inventory-filevault) · [Classic API 인벤토리 폐지 안내](https://developer.jamf.com/jamf-pro/docs/deprecation-of-classic-api-computer-inventory-endpoints) |
+| 국내 백신 콘솔(예: 기업용 백신 관리 서버) | 제품마다 다름 | — | [불확실 — 공개 API 문서를 찾지 못함. 설치처가 쓰는 제품이 생기면 확인] |
+
+필드 이름은 문서 기준이며 실제 응답과의 대조는 개발 때 시험 계정 · 모의 응답으로 한다.
+
+### 설계 방향 (기획 판단 — 화면 밖)
+
+- 공급자 하나 = 어댑터 하나. 어댑터는 "기기 목록 → {일련번호, OS, 암호화, 준수, 마지막 확인}" 으로 맞춰 돌려준다. 대조 열쇠는 일련번호(조사 6절과 같음).
+- 공급자 · 자격은 `.env`(예 `ENDPOINT_PROVIDER=intune|jamf`, 자격은 업체 키 이름으로) — 13-244 처럼 설치처마다 다른 값은 설정. 비밀값은 저장소 · 화면 · 로그에 남기지 않는다(절대 규칙 9).
+- 매일 한 번 서버 스케줄로 받는다. 실패하면 운영 경보(Slack 한 줄, 개인정보 없음 — 13-277). 수집 결과는 자산 이력에 "이전 → 새"(OS · 암호화)로 남긴다.
+- 백신 상태는 Intune 은 준수 상태(`complianceState`)에 포함되는 경우가 많고, 별도 백신 콘솔은 [불확실]이라 첫 지적에는 넣지 않는다.
+
+### 다음 걸음
+
+1. 디자인 상의 — "보안 상태 가져오기" 메뉴를 없앤 자리의 수집 상태 표시(마지막 수집 시각 · 실패 · 연동 안 됨)를 어디에 둘지(일반 설정 › 외부 연동 줄인지, 자산 목록 머리인지).
+2. 그 뒤 지적 개설 — 02-data-model(보안 상태 · 마지막 수집) · 03-flows 7 "설치 OS 버전 — MDM 수집기" 줄 고침 · 05-operations 외부 연동 표 · 증적 대응표 2.10.6 줄.
