@@ -649,3 +649,129 @@ describe('서버 시계 점검 — ops/time-check.sh', () => {
     expect(read('deploy/ops/time-check.service')).toMatch(/^ExecStart=\/bin\/sh \/srv\/ledger\/ops\/time-check\.sh$/m)
   })
 })
+
+/**
+ * 운영 첫날 확인(step-9-ec2 6단계, review R-220). 명령 자리에 가짜 실행 파일을 둔 PATH 로 돌린다 — 이 작업 환경에는 EC2 · Compose 배포가 없다.
+ * PATH 에는 가짜 명령 폴더와 스크립트가 쓰는 기본 도구(sed · awk · grep …)만 둔다. 가짜가 없는 명령은 "없음" 으로 보여 확인 불가 갈래가 돈다.
+ * 가짜 .env 에는 비밀 모양 값을 넣고, 표에 그 값이 하나도 새지 않는지 본다.
+ */
+describe('운영 첫날 확인 — ops/first-day-check.sh', () => {
+  const SCRIPT = join(ROOT, 'deploy/ops/first-day-check.sh')
+  const SECRETS = {
+    POSTGRES_PASSWORD: 'pw-owner-Zq81xk',
+    DB_APP_PASSWORD: 'pw-app-Lm42vd',
+    DB_BACKUP_PASSWORD: 'pw-backup-Tr77ac',
+    BETTER_AUTH_SECRET: 'auth-secret-9f8e7d6c5b4a',
+    SLACK_WEBHOOK_URL: 'https://hooks.slack.com/services/T0000/B0000/abcdefXYZ',
+    CF_DNS_API_TOKEN: 'cf-token-q1w2e3r4',
+  }
+  const ENV = [
+    'LEDGER_HOST=asset.example.com',
+    'POSTGRES_USER=ledger', 'POSTGRES_DB=ledger', 'DB_APP_USER=ledger_app', 'DB_BACKUP_USER=ledger_backup',
+    ...Object.entries(SECRETS).map(([k, v]) => `${k}=${v}`),
+    'BACKUP_S3_URI=s3://ledger-backup-bucket-example/ledger',
+  ].join('\n')
+  // 가짜 명령 — FAKE=pass 면 기준을 채우는 출력, fail 이면 어긋나는 출력. 비밀 모양 값을 표준 오류 · 메타데이터 토큰 자리에 일부러 섞는다
+  const FAKES: Record<string, string> = {
+    curl: `case "$*" in
+  *-I*) [ "$FAKE" = pass ] && printf 'HTTP/2 200\\r\\nstrict-transport-security: max-age=31536000\\r\\nserver: nginx\\r\\n' || printf 'HTTP/2 200\\r\\nserver: nginx\\r\\n'; exit 0 ;;
+  *127.0.0.1/*) echo "curl: (35) handshake failure asset.example.com 10.0.1.23" >&2; [ "$FAKE" = pass ] && exit 35 || exit 0 ;;
+  *) printf '%s' 200; exit 0 ;;
+esac`,
+    openssl: `case "$1" in
+  s_client) echo "CONNECTED 10.0.1.23 asset.example.com" ;;
+  x509) printf 'issuer=C = US, O = Example CA, CN = R11\\nnotAfter=Mar 19 03:00:00 2027 GMT\\n' ;;
+esac`,
+    docker: `case "$*" in
+  *backup.sh*) echo "백업 — daily ledger-20261219.dump 123456 bytes → s3://ledger-backup-bucket-example/ledger"; [ "$FAKE" = pass ] ;;
+  *verify.sh*) echo "postgresql://ledger:pw-owner-Zq81xk@postgres:5432/ledger" >&2; [ "$FAKE" = pass ] ;;
+  *node\\ -e*) echo "AQAEAFAKEMETADATATOKEN" >&2; echo 200 ;;
+  *psql*) [ "$FAKE" = pass ] && echo "ok ok" || echo "bad ok" ;;
+  "stats --no-stream"*) printf '512.5MiB / 1.9GiB\\n1.2GiB / 1.9GiB\\n800KiB / 1.9GiB\\n' ;;
+  "image ls"*) echo "111122223333.dkr.ecr.ap-northeast-2.amazonaws.com/ledger:aaa"; echo "111122223333.dkr.ecr.ap-northeast-2.amazonaws.com/ledger:bbb"
+    [ "$FAKE" = pass ] || echo "111122223333.dkr.ecr.ap-northeast-2.amazonaws.com/ledger:ccc"; echo "111122223333.dkr.ecr.ap-northeast-2.amazonaws.com/ledger:<none>" ;;
+esac`,
+    free: `printf '              total        used        free      shared  buff/cache   available\\nMem:           1910         900         300           1         700         950\\n'
+[ "$FAKE" = pass ] && echo "Swap:             0           0           0" || echo "Swap:          1023          64         959"`,
+    dmesg: `[ "$FAKE" = pass ] && echo "[  1.0] eth0: link up" || echo "[ 99.0] Out of memory: Killed process 1234 (node)"`,
+    df: `printf 'Filesystem Size Used Avail Use%% Mounted on\\n/dev/nvme0n1p1 30G 9.1G 21G 31%% /\\n'`,
+    chronyc: `echo "Reference ID    : A9FEA97B (169.254.169.123)"
+echo "System time     : 0.000012345 seconds fast of NTP time"
+[ "$FAKE" = pass ] && echo "Leap status     : Normal" || echo "Leap status     : Not synchronised"`,
+    systemctl: `case "$1" in list-timers) echo "Sat 2026-12-20 05:40:00 KST 17h left - - time-check.timer time-check.service" ;; esac; exit 0`,
+    journalctl: `echo "점검 — 서버 시계 동기화 정상, 오차 0.000012345초"`,
+  }
+  const TOOLS = ['sed', 'awk', 'grep', 'tail', 'head', 'tr', 'paste', 'cat', 'wc']
+
+  const setup = (fakes: string[]) => {
+    const dir = mkdtempSync(join(tmpdir(), 'first-day-'))
+    const bin = join(dir, 'bin')
+    const site = join(dir, 'srv')
+    for (const d of [bin, join(site, 'run')]) spawnSync('mkdir', ['-p', d])
+    for (const t of TOOLS) {
+      const at = spawnSync('sh', ['-c', `command -v ${t}`], { encoding: 'utf8', env: { PATH: '/usr/bin:/bin' } as unknown as NodeJS.ProcessEnv }).stdout.trim()
+      spawnSync('ln', ['-s', at, join(bin, t)])
+    }
+    for (const name of fakes) {
+      writeFileSync(join(bin, name), `#!/bin/sh\n${FAKES[name]}\n`)
+      spawnSync('chmod', ['+x', join(bin, name)])
+    }
+    writeFileSync(join(site, '.env'), `${ENV}\n`)
+    writeFileSync(join(site, 'run/images.env'), 'BLUE_IMAGE=111122223333.dkr.ecr.ap-northeast-2.amazonaws.com/ledger:aaa\nGREEN_IMAGE=111122223333.dkr.ecr.ap-northeast-2.amazonaws.com/ledger:bbb\nACTIVE=green\n')
+    return { bin, site }
+  }
+  const run = (fake: 'pass' | 'fail', fakes = Object.keys(FAKES)) => {
+    const { bin, site } = setup(fakes)
+    const out = spawnSync('/bin/sh', [SCRIPT], {
+      encoding: 'utf8',
+      env: { PATH: bin, LEDGER_DIR: site, FAKE: fake } as unknown as NodeJS.ProcessEnv,
+    })
+    const rows = new Map(String(out.stdout).split('\n').filter((l) => /^6-\d+ \| /.test(l)).map((l) => {
+      const [n, verdict, why] = l.split(' | ')
+      return [n!, { verdict: verdict!, why: why! }] as const
+    }))
+    return { status: out.status, stdout: String(out.stdout), stderr: String(out.stderr), rows }
+  }
+  const LINES = ['6-3', '6-4', '6-5', '6-7', '6-13', '6-15', '6-16', '6-17']
+  const leaks = (text: string) => [
+    ...Object.values(SECRETS).filter((v) => text.includes(v)),
+    ...['asset.example.com', '10.0.1.23', '169.254', 'postgresql://', 'hooks.slack', 's3://', 'AQAEA', 'dkr.ecr'].filter((v) => text.includes(v)),
+  ]
+
+  it('기준을 채우면 여덟 줄 모두 통과, 종료 코드 0 — 표에 비밀 · 주소 · 이름 원문이 없다', () => {
+    const r = run('pass')
+    expect(r.status, r.stdout + r.stderr).toBe(0)
+    expect([...r.rows.keys()]).toEqual(LINES)
+    for (const n of LINES) expect(r.rows.get(n)?.verdict, `${n}: ${r.rows.get(n)?.why}`).toBe('통과')
+    expect(r.rows.get('6-3')?.why).toBe('운영 이름 응답 200 · IP 로는 거절됨 · 발급자 Example CA/R11 · 만료 Mar 19 03:00:00 2027 GMT')
+    expect(r.rows.get('6-4')?.why).toBe('덤프 성공 · 검증 성공 · 덤프 크기 123456 bytes')
+    expect(r.rows.get('6-5')?.why).toBe('응답 코드 200')
+    expect(r.rows.get('6-7')?.why).toBe('컨테이너 메모리 합 1742MiB · 전체 1910MiB · 남은 950MiB · 스왑 사용 0MiB · 죽인 기록 0건 · 디스크 31%')
+    expect(r.rows.get('6-13')?.why).toBe('app 이미지 2개')
+    expect(r.rows.get('6-17')?.why).toBe('Strict-Transport-Security: max-age=31536000')
+    expect(leaks(r.stdout + r.stderr)).toEqual([])
+  })
+
+  it('어긋나면 그 줄이 실패, 나머지 줄도 끝까지 돌고 종료 코드는 0 이 아니다 — 실패 글에도 비밀이 없다', () => {
+    const r = run('fail')
+    expect(r.status).toBe(1)
+    expect([...r.rows.keys()]).toEqual(LINES)
+    for (const n of ['6-3', '6-4', '6-7', '6-13', '6-15', '6-16', '6-17']) expect(r.rows.get(n)?.verdict, n).toBe('실패')
+    expect(r.rows.get('6-3')?.why).toContain('IP 로는 열림')
+    expect(r.rows.get('6-7')?.why).toContain('스왑 사용 64MiB · 죽인 기록 1건')
+    expect(r.rows.get('6-13')?.why).toBe('app 이미지 3개 — 둘을 넘는다')
+    expect(r.rows.get('6-16')?.why).toBe('앱 역할 권한 bad · 백업 역할 읽기 ok')
+    expect(r.stdout).toContain('실패 7줄')
+    expect(leaks(r.stdout + r.stderr)).toEqual([])
+  })
+
+  it('명령이 없는 곳은 확인 불가 — 실패로 세지 않고 나머지 줄은 돈다', () => {
+    const r = run('pass', ['curl', 'openssl'])
+    expect(r.status, r.stdout + r.stderr).toBe(0)
+    expect([...r.rows.keys()]).toEqual(LINES)
+    expect(r.rows.get('6-3')?.verdict).toBe('통과')
+    expect(r.rows.get('6-17')?.verdict).toBe('통과')
+    for (const n of ['6-4', '6-5', '6-7', '6-13', '6-15', '6-16']) expect(r.rows.get(n)?.verdict, n).toBe('확인 불가')
+    expect(leaks(r.stdout + r.stderr)).toEqual([])
+  })
+})
