@@ -24,6 +24,8 @@ const LINK: Partial<Record<CheckTask, string>> = {
   MONTHLY_EXPORT: '/exports',
   ASSET_AUDIT: '/audit',
   PERMISSION_REVIEW: '/admin/log',
+  // 운영 권한 목록 확인(13-274) — 권한 검토 줄과 같은 "실제 권한 내보내기". AWS · GitHub · 서버 접속은 앱 밖이라 완료 기록 메모로
+  OPS_ACCESS_REVIEW: '/admin/log',
   NETWORK_MAP_REVIEW: '/network-map',
 }
 
@@ -81,7 +83,7 @@ export default async function PeriodicChecksPage(props: { params: Promise<{ loca
               const link = hrefOf(locale, r.task)
               return (
                 <tr key={r.task} className="checks__row" data-task={r.task}>
-                  <th scope="row" className="checks__task">{name}</th>
+                  <th scope="row" className="checks__task" title={t.taskTitle[r.task]}>{name}</th>
                   <td className="checks__period num">{r.periodLabel}</td>
                   <td className="checks__state"><State r={r} /></td>
                   <td className="checks__act">

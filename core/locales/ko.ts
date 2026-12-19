@@ -38,7 +38,10 @@ export const common = {
       REMOVABLE_MEDIA_REVIEW: '보조저장매체 실태 점검',
       CARRY_REVIEW: '반출입 이력 점검',
       ACCOUNT_REVIEW: '계정 검토',
+      OPS_ACCESS_REVIEW: '운영 권한 목록 확인',
     },
+    /** 업무 이름의 title — 확인 대상을 줄 글자로 늘어놓지 않는다(design-system v3.9, 13-274) */
+    taskTitle: { OPS_ACCESS_REVIEW: '확인 대상 · AWS · GitHub · 서버 접속 · 최고 관리자' } as Partial<Record<string, string>>,
     colTask: '업무',
     colPeriod: '대상 기간',
     colState: '상태',
@@ -50,7 +53,7 @@ export const common = {
     accountCounts: { accounts: '계정', adminOnly: '관리 전용', needsCheck: '확인 필요' },
     dialogTitle: (task: string, period: string) => `${task} · ${period} 완료 기록`,
     /** 앱 안 업무의 줄 끝 링크 — 가는 화면 이름(screens "정기 점검" 업무(고정)) */
-    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록', ACCOUNT_REVIEW: '계정' },
+    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록', ACCOUNT_REVIEW: '계정', OPS_ACCESS_REVIEW: '권한 내보내기' },
     todayLabel: '정기 점검',
     todayOverdue: (n: number) => `기한 지남 ${n}`,
     todayOpen: '미완료',

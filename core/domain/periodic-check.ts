@@ -6,7 +6,7 @@ export const CHECK_TASKS = [
   'LOG_REVIEW', 'MONTHLY_EXPORT',
   'RESTORE_REHEARSAL', 'CLOUD_REVIEW',
   'ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW',
-  'REMOVABLE_MEDIA_REVIEW', 'CARRY_REVIEW', 'ACCOUNT_REVIEW',
+  'REMOVABLE_MEDIA_REVIEW', 'CARRY_REVIEW', 'ACCOUNT_REVIEW', 'OPS_ACCESS_REVIEW',
 ] as const
 export type CheckTask = (typeof CHECK_TASKS)[number]
 
@@ -45,6 +45,8 @@ export const CHECK_CYCLE_OF: Readonly<Record<FixedCycleTask, CheckCycle>> = {
   CARRY_REVIEW: 'QUARTERLY',
   // 계정 검토(03-decisions 13-259, 리뷰 R-197) — 완료 때 계정 건수를 함께 남긴다(`periodic_check.counts`)
   ACCOUNT_REVIEW: 'HALF',
+  // 운영 권한 목록 확인(03-decisions 13-274, 리뷰 R-224) — 운영자 교체 직후의 완료 기록도 이 줄에 남긴다
+  OPS_ACCESS_REVIEW: 'YEARLY',
 }
 
 /**
