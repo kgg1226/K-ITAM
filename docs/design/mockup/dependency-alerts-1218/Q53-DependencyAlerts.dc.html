@@ -1,0 +1,47 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>결정 요청 · 라이브러리 취약점 자동 알림</title><script src="./support.js"></script></head>
+<body><x-dc><helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&amp;display=swap"><style>body{margin:0}</style></helmet>
+<div style="width:1760px;box-sizing:border-box;padding:48px;display:flex;flex-direction:column;gap:8px;background:#fff;color:#1f2328;font-family:'Noto Sans KR',sans-serif">
+<div style="font-size:15px;color:#57606a">결정 요청 · 2026/12/20 — K-ITAM 자체 패치 관리(ISMS-P 2.10.8)를 기획 검토하며 나왔습니다. 앱 화면 변화는 없습니다.</div>
+<h1 style="margin:0;font-size:32px">K-ITAM 이 쓰는 라이브러리의 취약점을 자동으로 알림 받고 버전 업데이트 PR 을 받습니까?</h1>
+<p style="margin:0 0 8px;font-size:16px;line-height:1.6;color:#424a53">맞는 안을 선택하시거나 바꿀 곳이 있으면 그 자리에 댓글을 달아 주십시오.</p>
+<div style="display:grid;grid-template-columns:40px 640px minmax(0,1fr);gap:24px;padding:24px 0;border-top:1px solid #d0d7de;align-items:start">
+<b style="font-size:22px;color:#0E5C55">1</b>
+<div style="display:flex;flex-direction:column;gap:10px">
+<b style="font-size:18px">K-ITAM 저장소 · CI</b>
+<div style="font-size:13px;line-height:1.65;background:#F6F8FA;border-radius:8px;padding:10px 12px"><b>검토 배경</b><br>2026/12/18 기획 조사에서 운영에 쓰는 라이브러리에 치명 취약점 2건이 있는 것을 우연히 찾았습니다(버전 업데이트 지적으로 넘김). 지금은 알려 주는 장치가 없어, 다음 취약점도 누가 우연히 보기 전까지 남습니다. 심사(2.10.8)에서 패치를 언제 확인했는지 물으면 내보일 기록도 없습니다.</div>
+<span style="font-size:14px;line-height:1.6">현재: 취약점 알림 설정 · CI 검사 · 정기 점검 줄이 모두 없습니다.</span>
+<div style="border:1px solid #d0d7de;border-radius:10px;background:#fff;overflow:hidden"><div style="padding:8px 12px;font-size:11px;color:#57606a;background:#FAFBFC">ledger-app 저장소 › 보안 (예시)</div><div style="padding:6px 12px;border-top:1px solid #F0F1F3;display:flex;gap:10px;align-items:baseline"><span style="color:#57606a;font-size:12px">2026/12/18</span><span style="font-size:13px">운영 의존 치명 <b style="color:#B5392B">2</b> · 높음 3</span><span style="color:#57606a;font-size:12px">기획 조사 중 우연히 발견</span></div><div style="padding:6px 12px;border-top:1px solid #F0F1F3;font-size:12px;display:flex;gap:10px"><span style="color:#57606a;white-space:nowrap;font-size:12px">그 전</span><span style="color:#57606a;font-size:13px">— 알림 없음 · 확인 기록 없음 —</span></div></div>
+<div style="font-size:13px;background:#FFF8E6;border:1px solid #F0D9A8;border-radius:6px;padding:7px 10px">심사 때 내보일 것: 없음</div>
+<div style="border:1px solid #d0d7de;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px">
+<b style="font-size:15px">2안 · CI 에서 치명만 막기</b>
+<span style="font-size:14px;line-height:1.6">저장소 설정은 그대로 두고, CI 에 취약점 검사 한 줄을 넣어 치명 취약점이 있으면 병합을 막습니다.</span>
+<div style="border:1px solid #d0d7de;border-radius:10px;background:#fff;overflow:hidden"><div style="padding:8px 12px;font-size:11px;color:#57606a;background:#FAFBFC">ledger-app 저장소 › CI (예시)</div><div style="padding:6px 12px;border-top:1px solid #F0F1F3;font-size:12px;display:flex;gap:10px"><span style="color:#57606a;white-space:nowrap;font-size:12px">PR #5xx</span><span style="color:#B5392B;font-size:13px">운영 의존 치명 취약점 1건 — CI 실패, 병합 막힘</span></div><div style="padding:6px 12px;border-top:1px solid #F0F1F3;font-size:12px;display:flex;gap:10px"><span style="color:#57606a;white-space:nowrap;font-size:12px">새 PR 없는 주</span><span style="color:#57606a;font-size:13px">— 검사 안 돎 —</span></div></div>
+<div style="font-size:13px;background:#FFF8E6;border:1px solid #F0D9A8;border-radius:6px;padding:7px 10px">심사 때 내보일 것: CI 기록(새 PR 이 있을 때만)</div>
+<div style="font-size:13px;line-height:1.65;background:#F6F8FA;border-radius:8px;padding:10px 12px"><b>이 안이 맞는 경우</b><br>저장소 보안 설정을 회사 정책상 켤 수 없는 경우입니다. 새 PR 이 없는 동안에는 검사가 돌지 않아, 새로 알려진 취약점은 다음 PR 까지 남습니다.</div>
+</div>
+<div style="border:1px solid #d0d7de;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px">
+<b style="font-size:15px">3안 · 반기마다 사람이 점검</b>
+<span style="font-size:14px;line-height:1.6">정기 점검 탭 반기 구획에 "라이브러리 취약점 점검" 줄을 더해, 담당자가 결과를 보고 완료 기록을 남깁니다.</span>
+<div style="border:1px solid #d0d7de;border-radius:10px;background:#fff;overflow:hidden"><div style="padding:8px 12px;font-size:11px;color:#57606a;background:#FAFBFC">K-ITAM › 기록 묶음 › 정기 점검 › 반기 (예시)</div><div style="padding:6px 12px;border-top:1px solid #F0F1F3;display:grid;grid-template-columns:1fr 100px 56px 84px;gap:8px;align-items:center"><span style="font-size:13px">백업 복구 시험</span><span style="color:#57606a;font-size:12px">2026 하반기</span><span style="font-size:13px">완료</span><span style="font-size:13px">—</span></div><div style="padding:6px 12px;border-top:1px solid #F0F1F3;display:grid;grid-template-columns:1fr 100px 56px 84px;gap:8px;align-items:center"><span style="font-size:13px">라이브러리 취약점 점검</span><span style="color:#57606a;font-size:12px">2026 하반기</span><span style="font-size:13px">미완료</span><span style="font-size:13px"><span style="border:1px solid #d0d7de;background:#fff;border-radius:6px;padding:4px 9px;font-size:12px;white-space:nowrap">완료 기록</span></span></div></div>
+<div style="font-size:13px;background:#FFF8E6;border:1px solid #F0D9A8;border-radius:6px;padding:7px 10px">심사 때 내보일 것: 반기 점검 기록 2건/년 · 발견까지 최대 6개월</div>
+<div style="font-size:13px;line-height:1.65;background:#F6F8FA;border-radius:8px;padding:10px 12px"><b>이 안이 맞는 경우</b><br>외부 알림 · 자동 PR 을 모두 쓸 수 없는 경우입니다. 사람 손이 들고 확인 사이 공백이 길어 권하지 않습니다.</div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:16px">
+<div style="border:2px solid #0E5C55;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px">
+<b style="font-size:16px;color:#0E5C55">1안 · 자동 알림 + 주 1회 버전 업데이트 PR + CI 에서 치명 막기 (권고)</b>
+<span style="font-size:14px;line-height:1.6">GitHub 저장소의 취약점 경고와 보안 업데이트(Dependabot)를 켜고, 라이브러리 · 컨테이너 이미지 · CI 작업의 버전 업데이트를 주 1회 PR 로 받습니다. 개발 예약이 다른 PR 처럼 검토 · 병합합니다. CI 의 치명 검사(2안)도 함께 둡니다.</span>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div style="border:1px solid #d0d7de;border-radius:10px;background:#fff;overflow:hidden"><div style="padding:8px 12px;font-size:11px;color:#57606a;background:#FAFBFC">ledger-app 저장소 › 열린 PR (예시)</div><div style="padding:6px 12px;border-top:1px solid #F0F1F3;font-size:12px;display:flex;gap:10px"><span style="color:#57606a;white-space:nowrap;font-size:12px">월 09:00</span><span style="color:#1f2328;font-size:13px">자동 PR · 버전 업데이트 example-pdf-lib 2.4.1 → 2.4.3 (보안)</span></div><div style="padding:6px 12px;border-top:1px solid #F0F1F3;font-size:12px;display:flex;gap:10px"><span style="color:#57606a;white-space:nowrap;font-size:12px">월 09:00</span><span style="color:#1f2328;font-size:13px">자동 PR · 버전 업데이트 example-web-image 1.8.0 → 1.8.1</span></div><div style="padding:6px 12px;border-top:1px solid #F0F1F3;font-size:12px;display:flex;gap:10px"><span style="color:#57606a;white-space:nowrap;font-size:12px">월 10:11</span><span style="color:#0E5C55;font-size:13px">개발 예약 검토 · CI 통과 · 병합</span></div></div><div style="border:1px solid #d0d7de;border-radius:10px;background:#fff;overflow:hidden"><div style="padding:8px 12px;font-size:11px;color:#57606a;background:#FAFBFC">ledger-app 저장소 › CI (예시)</div><div style="padding:6px 12px;border-top:1px solid #F0F1F3;font-size:12px;display:flex;gap:10px"><span style="color:#57606a;white-space:nowrap;font-size:12px">PR #5xx</span><span style="color:#B5392B;font-size:13px">운영 의존 치명 취약점 1건 — CI 실패, 병합 막힘</span></div></div></div>
+<div style="border:1px solid #d0d7de;border-radius:10px;background:#fff;overflow:hidden"><div style="padding:8px 12px;font-size:11px;color:#57606a;background:#FAFBFC">K-ITAM › 기록 묶음 › 정기 점검 › 반기 (예시)</div><div style="padding:6px 12px;border-top:1px solid #F0F1F3;display:grid;grid-template-columns:1fr 100px 56px 84px;gap:8px;align-items:center"><span style="font-size:13px">백업 복구 시험</span><span style="color:#57606a;font-size:12px">2026 하반기</span><span style="font-size:13px">완료</span><span style="font-size:13px">—</span></div></div>
+<span style="font-size:13px;color:#57606a">정기 점검 탭에 사람이 할 취약점 점검 줄이 없습니다.</span>
+<div style="font-size:13px;background:#FFF8E6;border:1px solid #F0D9A8;border-radius:6px;padding:7px 10px">심사 때 내보일 것: 저장소 보안 탭 경고 기록 · 병합된 버전 업데이트 PR 기록</div>
+<div style="font-size:14px;line-height:1.7;border-top:1px solid #d0d7de;padding-top:10px"><b>권고 사유</b><br>
+첫째, 취약점이 공개되면 사람이 찾지 않아도 경고와 PR 이 옵니다. 2026/12/18 처럼 우연히 발견하는 일이 없어지고, 사람 손은 병합 확인만 남습니다.<br>
+둘째, 경고 · PR · 병합이 모두 저장소에 날짜와 함께 남아 2.10.8 증적을 따로 만들 필요가 없습니다.<br>
+셋째, 개발 규모가 작습니다. 설정 파일 하나와 CI 한 줄이며, 앱 화면 · 운영 서버는 바뀌지 않습니다.</div>
+</div>
+</div></div>
+<div style="border-top:1px solid #d0d7de;padding-top:16px;font-size:16px;line-height:1.6;color:#424a53"><b>함께 여쭐 것</b> — 1안을 선택하시면 저장소 Settings › Code security 에서 "Dependabot alerts" 와 "Dependabot security updates" 를 켜 주셔야 합니다(저장소 관리자만 가능). 설정 파일 · CI 한 줄은 개발 지적으로 넘깁니다. 자동 PR 을 주 1회보다 자주 · 드물게 받기를 원하시면 함께 알려 주십시오.</div>
+</div></x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1760,"height":1340}}'>class Component extends DCLogic { renderVals() { return {}; } }</script>
+</body></html>
