@@ -468,19 +468,21 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .people__num, .org__num, .role__num { font-variant-numeric: tabular-nums; }
 
 /* 이름 · 이메일 · 조직 · 직책(리뷰 R-54) · 직무 · 상태 · 보유 자산 · 동작 — 칸을 더하면 여기도 함께 나눈다(합 100%).
-   메일 칸은 1280px(본문 약 980px)에서 흔한 길이의 주소가 한 줄에 들게 넓다(리뷰 R-65 마) */
-.people__table th:nth-child(1) { width: 11%; }
-.people__table th:nth-child(2) { width: 21%; }
-.people__table th:nth-child(3) { width: 12%; }
-.people__table th:nth-child(4) { width: 8%; }
-.people__table th:nth-child(5) { width: 10%; }
+   1280px(표 약 950px)에서 이름 13자(약 177px) · 메일 30자(14px 고정폭, 약 230px)가 한 줄에 들게 앞 두 칸을 넓히고, 짧은 값이 드는
+   조직 · 직책 · 직무 칸을 줄였다(리뷰 R-216). 줄인 칸의 긴 값은 말줄임 + title 그대로. 상태 칸은 파기 예정일 꼬리표가 두 줄에 드는 폭을
+   지킨다. 390px 의 가로 스크롤 안(표 최소 폭 940px)에서도 이름 · 메일이 한 줄에 든다. 1280px 에서 남는 폭이 몇 px 뿐이라 칸 하나를 넓히려면 다른 칸을 같은 만큼 줄인다(e2e r216-people-cols 가 잰다) */
+.people__table th:nth-child(1) { width: 19.1%; }
+.people__table th:nth-child(2) { width: 24.6%; }
+.people__table th:nth-child(3) { width: 5.5%; }
+.people__table th:nth-child(4) { width: 5.5%; }
+.people__table th:nth-child(5) { width: 6%; }
 .people__table th:nth-child(6) { width: 11%; }
 .people__table th:nth-child(7) { width: 7%; }
 /* 퇴사 처리에 들어가면 날짜 칸과 버튼 둘이 함께 들어온다.
    한 줄로 묶으면 칸을 넘쳐 눌리지 않으므로 여기만 줄바꿈을 허용한다. */
-.people__actions { text-align: right; width: 20%; white-space: normal; }
+.people__actions { text-align: right; width: 21.3%; white-space: normal; }
 /* 동작 칸은 말줄임하지 않는다 — 단추 줄이 칸 안쪽 끝을 조금이라도 넘으면 말줄임표 자리가 단추를 덮어 눌리지 않는다(리뷰 R-65 마).
-   단추 사이에는 줄을 바꿀 틈이 없어 넘친 단추가 다음 줄로 내려가지 않는다. 폭 20% 는 "퇴사 되돌리기 · 파기" 한 줄이 드는 폭이다 */
+   단추 사이에는 줄을 바꿀 틈이 없어 넘친 단추가 다음 줄로 내려가지 않는다. 폭 21.3%(1280px 에서 약 202px)는 "퇴사 되돌리기 · 파기" 한 줄과 칸 여백(약 196px)이 드는 폭이다(R-216 — 20% 는 6px 모자랐다) */
 .people__table td.people__actions { text-overflow: clip; }
 .people__actions .btn, .people__actions input { margin: 2px 0 2px 4px; }
 /* 파기 확인 — 되돌릴 수 없다는 한 줄(03-flows 18). */
