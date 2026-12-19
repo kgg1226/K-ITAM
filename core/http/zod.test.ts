@@ -26,7 +26,7 @@ describe('zPriceCurrency', () => {
   it('KRW · USD · JPY · EUR · CNH · GBP 는 받고, 그 밖은 고를 수 있는 목록을 말한다', () => {
     for (const ok of ['KRW', 'USD', 'JPY', 'EUR', 'CNH', 'GBP']) expect(zPriceCurrency.safeParse(ok).success).toBe(true)
     for (const bad of ['ABC', 'CNY', 'usd', '']) {
-      expect(first(zPriceCurrency.safeParse(bad))).toBe('통화는 KRW · USD · JPY · EUR · CNH · GBP 가운데 하나로 고르십시오.')
+      expect(first(zPriceCurrency.safeParse(bad))).toBe('통화는 KRW · USD · JPY · EUR · CNH · GBP 가운데 하나로 선택하십시오.')
     }
   })
 })

@@ -50,7 +50,7 @@ test('계정 목록 — 고른 줄이 쪽을 넘겨도 남고, 칩을 바꾸면 
 
   const rows = page.locator('table.accounts tbody tr')
   const pager = page.getByRole('navigation', { name: '쪽 이동' })
-  const bar = page.getByRole('region', { name: '고른 항목 일괄 처리' })
+  const bar = page.getByRole('region', { name: '선택한 항목 일괄 처리' })
   const chips = page.getByRole('list', { name: '플랜 필터' }).getByRole('link')
   const pick = (n: number) => page.getByRole('checkbox', { name: `${swName} ${nameOf(n)} 선택` })
 
@@ -67,10 +67,10 @@ test('계정 목록 — 고른 줄이 쪽을 넘겨도 남고, 칩을 바꾸면 
   await pager.getByRole('link', { name: '2쪽' }).click()
   await expect(page).toHaveURL(/page=2/)
   await expect(rows).toHaveCount(3)
-  await expect(bar).toContainText('2개 선택 · 플랜 가 2 · 다른 쪽에서 고른 2개 포함')
+  await expect(bar).toContainText('2개 선택 · 플랜 가 2 · 다른 쪽에서 선택한 2개 포함')
   // 2쪽에서 하나 더 — 플랜별 수는 다른 쪽의 것까지 센다
   await pick(21).check()
-  await expect(bar).toContainText('3개 선택 · 플랜 가 2 · 플랜 나 1 · 다른 쪽에서 고른 2개 포함')
+  await expect(bar).toContainText('3개 선택 · 플랜 가 2 · 플랜 나 1 · 다른 쪽에서 선택한 2개 포함')
   await expect(bar.getByRole('button', { name: '선택한 3개 해제' })).toBeVisible()
 
   // ── 1쪽으로 돌아가면 둘이 여전히 골라져 있다 ──
@@ -78,7 +78,7 @@ test('계정 목록 — 고른 줄이 쪽을 넘겨도 남고, 칩을 바꾸면 
   await expect(page).not.toHaveURL(/page=2/)
   await expect(pick(1)).toBeChecked()
   await expect(pick(2)).toBeChecked()
-  await expect(bar).toContainText('3개 선택 · 플랜 가 2 · 플랜 나 1 · 다른 쪽에서 고른 1개 포함')
+  await expect(bar).toContainText('3개 선택 · 플랜 가 2 · 플랜 나 1 · 다른 쪽에서 선택한 1개 포함')
 
   // ── 칩을 바꾸면 다른 목록이다 — 선택이 풀린다 ──
   await chips.nth(2).click()
@@ -89,8 +89,8 @@ test('계정 목록 — 고른 줄이 쪽을 넘겨도 남고, 칩을 바꾸면 
 
   // ── 직무로 고르기는 지금 목록(칩으로 좁힌 것) 안에서 — "플랜 나" 에는 그 직무의 계정이 하나다 ──
   const rolePick = page.locator('.role-pick')
-  await rolePick.getByLabel('직무로 고르기').selectOption({ label: `${role} (재직 4명)` })
-  await rolePick.getByRole('button', { name: '고르기' }).click()
+  await rolePick.getByLabel('직무로 선택').selectOption({ label: `${role} (재직 4명)` })
+  await rolePick.getByRole('button', { name: '선택', exact: true }).click()
   await expect(page.locator('.field-done')).toHaveText(`${role} 재직자의 계정 1건을 골랐습니다.`)
   await expect(bar).toContainText('1개 선택 · 플랜 나 1')
   await expect(bar).not.toContainText('다른 쪽')
@@ -100,16 +100,16 @@ test('계정 목록 — 고른 줄이 쪽을 넘겨도 남고, 칩을 바꾸면 
   await expect(page).not.toHaveURL(/plan=/)
   await expect(rows).toHaveCount(20)
   await expect(bar).toHaveCount(0)
-  // 직무로 고를 수 없는 계정 수는 직무별 막대 머리 한 곳에만 — 고르기 칸 아래에는 없다(13-247, R-184). 지금 목록 전체에서 센다(23 − 4)
+  // 직무로 선택할 수 없는 계정 수는 직무별 막대 머리 한 곳에만 — 고르기 칸 아래에는 없다(13-247, R-184). 지금 목록 전체에서 센다(23 − 4)
   await expect(rolePick.locator('.role-pick__outside')).toHaveCount(0)
-  await expect(page.locator('.sd-jobs__note')).toHaveText('직무로 고를 수 없는 계정 19건')
-  await rolePick.getByLabel('직무로 고르기').selectOption({ label: `${role} (재직 4명)` })
-  await rolePick.getByRole('button', { name: '고르기' }).click()
+  await expect(page.locator('.sd-jobs__note')).toHaveText('직무로 선택할 수 없는 계정 19건')
+  await rolePick.getByLabel('직무로 선택').selectOption({ label: `${role} (재직 4명)` })
+  await rolePick.getByRole('button', { name: '선택', exact: true }).click()
   await expect(page.locator('.field-done')).toHaveText(`${role} 재직자의 계정 4건을 골랐습니다.`)
   await expect(pick(1)).toBeChecked()
   await expect(pick(2)).toBeChecked()
   await expect(pick(3)).not.toBeChecked()
-  await expect(bar).toContainText('4개 선택 · 플랜 가 3 · 플랜 나 1 · 다른 쪽에서 고른 2개 포함')
+  await expect(bar).toContainText('4개 선택 · 플랜 가 3 · 플랜 나 1 · 다른 쪽에서 선택한 2개 포함')
 
   // ── 여러 명 해제 — 다른 쪽의 둘까지 풀린다 ──
   await bar.getByRole('button', { name: '선택한 4개 해제' }).click()

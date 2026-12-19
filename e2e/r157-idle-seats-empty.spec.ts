@@ -42,7 +42,7 @@ test('값이 적을 때 — 단가 플랜이 없으면 안내 줄, 지금 미사
 
   // ① 단가 플랜 없음
   await eachView(page, 'empty', async () => {
-    await expect(page.locator('.fin-page__empty')).toHaveText('고른 기간에 미사용 시트가 있었던 단가 플랜이 없습니다.')
+    await expect(page.locator('.fin-page__empty')).toHaveText('선택한 기간에 미사용 시트가 있었던 단가 플랜이 없습니다.')
     await expect(page.locator('.idle-figs')).toHaveCount(0)
     await expect(page.locator('.idle-plans')).toHaveCount(0)
     await expect(page.locator('.fin-stack')).toHaveCount(0)

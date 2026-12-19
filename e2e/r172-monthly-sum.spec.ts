@@ -3,10 +3,10 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-172(03-decisions 13-238 ①) — 계약 상세 합계 칸 "관리용 월간 비용" 금액 옆에 "· n개월 합"(n = 계약 개월 수)을 붙이고,
- * 설명은 "실제 지출은 결제한 금액의 합이고, 월간 비용은 결제 금액을 사용한 달마다 나눈 몫의 합입니다." 다. 일회성 계약에는 꼬리가 없다.
+ * 설명은 "실제 지출은 결제한 금액의 합이고, 월간 비용은 결제 금액을 사용한 달마다 나눈 배분액의 합입니다." 다. 일회성 계약에는 꼬리가 없다.
  * 계약 둘(연 결제 12개월 · 일회성)을 이 시험이 만든다(지어낸 이름). 캡처는 `SHOT_DIR` 이 있을 때만.
  */
-const NOTE = '실제 지출은 결제한 금액의 합이고, 월간 비용은 결제 금액을 사용한 달마다 나눈 몫의 합입니다.'
+const NOTE = '실제 지출은 결제한 금액의 합이고, 월간 비용은 결제 금액을 사용한 달마다 나눈 배분액의 합입니다.'
 
 async function contract(page: Page, assetId: string, name: string, cycle: 'ANNUAL' | 'ONETIME', endDate: string) {
   const res = await page.request.post('/api/cost/contracts', {

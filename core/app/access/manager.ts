@@ -41,7 +41,7 @@ export function managerReasonOf(raw: string | null | undefined, fallback?: strin
  */
 export async function assertManagerCandidate(db: Db, personId: string): Promise<void> {
   if (!(await linkedUsersByPerson(db, [personId])).has(personId)) {
-    throw new Conflict('로그인 계정이 이어지지 않았거나 재직 중이 아닌 사람은 관리 책임자로 지정할 수 없습니다.')
+    throw new Conflict('로그인 계정이 연결되지 않았거나 재직 중이 아닌 사람은 관리 책임자로 지정할 수 없습니다.')
   }
 }
 

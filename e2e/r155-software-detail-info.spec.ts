@@ -136,7 +136,7 @@ test('소프트웨어 상세 — 요약 카드 다섯 · 플랜 요약 카드 ·
   // 직무별 막대 — 개발자 5 · 디자이너 2 · 직무 없음 1
   const jobs = page.getByRole('region', { name: '계정 8개 · 직무별' })
   await expect(jobs.getByRole('img')).toHaveAttribute('aria-label', `직무별 계정 수 — 예시 개발자 ${tag} 5, 예시 디자이너 ${tag} 2, 직무 없음 1`)
-  await expect(jobs).toContainText('직무로 고를 수 없는 계정 1건')
+  await expect(jobs).toContainText('직무로 선택할 수 없는 계정 1건')
   await shot(page, 'r155-detail-light-1280')
 
   // 플랜 이름을 누르면 아래 목록이 그 플랜으로 좁혀진다(13-64) — 직무 막대도 같은 목록을 센다

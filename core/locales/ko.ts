@@ -65,7 +65,7 @@ export const common = {
   accessLocation: {
     label: '접속 위치 기록',
     noticeMissing: '공지문 파일 · 공지일 · 공지 방법이 모두 있어야 켤 수 있습니다.',
-    noticeDateFuture: '공지일은 오늘 또는 앞이어야 합니다.',
+    noticeDateFuture: '공지일 — 미래 날짜 불가',
     noticeKind: 'PDF · PNG · JPG 파일만 올릴 수 있습니다.',
     noticeTooBig: '공지문은 10MB까지입니다.',
     offReasonMissing: '끄는 사유를 적어야 합니다.',
@@ -121,7 +121,7 @@ export const common = {
    * 낙관적 잠금이 막은 저장(다른 사람이 먼저 고친 줄) — 여러 모듈 service 와 자산 저장소가 함께 쓴다(리뷰 R-67).
    * 동사가 다른 안내("다시 옮기십시오" 등)는 그 자리에 둔다.
    */
-  stale: '다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 저장하십시오.',
+  stale: '다른 사람이 먼저 수정했습니다. 새로 불러온 뒤 다시 저장하십시오.',
 
   // ── 여러 모듈이 보여주는 이름 ──────────────────────
   accountTitle: '계정',
@@ -156,7 +156,7 @@ export const common = {
   moreFilters: '0건인 필터 더 보기',
   /** 필터 줄의 접는 단추(03-decisions 13-118, 리뷰 R-47) — 720px 아래에서만 보인다. 고른 칸 수는 숫자로 붙이고 읽기 프로그램에는 말로 */
   filterFold: '필터',
-  filterFoldPicked: (n: number) => `고른 조건 ${n}개`,
+  filterFoldPicked: (n: number) => `선택한 조건 ${n}개`,
   /**
    * 필터 여러 개 고르기(03-decisions 13-7, R-36) — 말은 AND · OR 그대로(06-glossary), 처음 보이는 곳에 뜻을 붙인다.
    * 줄 끝 전환 · 잠근 줄 · 체크 펼침 목록 · 결과 문장이 쓴다.
@@ -168,11 +168,11 @@ export const common = {
     orName: 'OR — 하나라도 맞음',
     andName: 'AND — 모두 맞음',
     andLockedName: 'AND — 값이 하나뿐인 줄이라 쓸 수 없음',
-    help: '여러 개를 고르면 OR(하나라도 맞음) 또는 AND(모두 맞음)로 묶습니다. 줄과 줄 사이는 늘 AND 입니다.',
-    lockedHelp: '한 건이 값을 하나만 가지는 줄이라 OR(하나라도 맞음)로 묶습니다. AND 면 늘 0건입니다.',
-    menuNote: '여러 개를 고르면 OR(하나라도 맞음)로 묶습니다.',
+    help: '여러 개를 선택하면 OR(하나라도 맞음) 또는 AND(모두 맞음)로 묶습니다. 줄과 줄 사이는 항상 AND 입니다.',
+    lockedHelp: '한 건이 값을 하나만 가지는 줄이라 OR(하나라도 맞음)로 묶습니다. AND 면 항상 0건입니다.',
+    menuNote: '여러 개를 선택하면 OR(하나라도 맞음)로 묶습니다.',
     menuMore: (first: string, rest: number) => `${first} 외 ${rest}`,
-    sentenceLabel: '고른 조건',
+    sentenceLabel: '선택한 조건',
   },
   /** 쪽 이동(core/ui/pager.tsx, 03-decisions S-5 · step-U U-12c) — 시안 Ex02 "24건 중 1–8 · 이전 1 2 3 다음" */
   pagerLabel: '쪽 이동',
@@ -185,7 +185,7 @@ export const common = {
   pageN: (n: number) => `${n}쪽`,
   /** 일괄 처리 막대(core/ui/bulk-bar.tsx, 03-decisions S-5) — 시안 Ex02 "2개 선택" */
   bulkPicked: (n: number) => `${n}개 선택`,
-  bulkLabel: '고른 항목 일괄 처리',
+  bulkLabel: '선택한 항목 일괄 처리',
   bulkClear: '선택 해제',
   datePlaceholder: '예: 2026/11/25',
   dateMonthPlaceholder: '예: 2026/11',
@@ -194,7 +194,7 @@ export const common = {
   periodReversed: '종료일이 시작일보다 앞섭니다.',
   // 변경 이력의 기간 버튼(03-decisions 13-232) — 앞의 셋은 내보내기의 기간 버튼(13-107)과 같은 말
   changePeriods: { thisMonth: '이번 달', lastMonth: '지난달', thisYear: '올해', all: '전체 기간' },
-  changePeriodsLabel: '기간 빠르게 고르기',
+  changePeriodsLabel: '기간 빠르게 선택',
   dateMonthInvalid: '달은 2026/11 꼴로 적으십시오.',
   // 금액 칸의 틀림 — 무엇이 틀렸는지 가른다(03-decisions 13-176 ④, 리뷰 R-90 마). 까닭은 core/domain/money-input `moneyProblem`, 문장을 고르는 것은 core/http/zod `zMoney`
   moneyNegative: '금액은 0 이상으로 적으십시오.',
@@ -202,9 +202,9 @@ export const common = {
   moneyFraction: '소수점은 두 자리까지입니다.',
   moneyNotNumber: '금액은 숫자로 적으십시오.',
   // 단가 칸이 받는 통화 밖(03-decisions 13-176 ③, 리뷰 R-90 라) — 목록은 core/domain/price-currency
-  priceCurrencyOnly: (codes: readonly string[]) => `통화는 ${codes.join(' · ')} 가운데 하나로 고르십시오.`,
+  priceCurrencyOnly: (codes: readonly string[]) => `통화는 ${codes.join(' · ')} 가운데 하나로 선택하십시오.`,
   // 날짜 칸 옆 달력 단추(03-decisions 13-57, 리뷰 R-40) — 칸 이름을 앞에 붙여 읽는다(같은 폼의 시작 · 끝 날짜를 가르게)
-  datePick: (field: string) => (field ? `${field} 달력에서 고르기` : '달력에서 고르기'),
+  datePick: (field: string) => (field ? `${field} 달력에서 선택` : '달력에서 선택'),
 
   // ── 여러 모듈이 보여주는 값 라벨 ───────────────────
   /** 계정 상태. RELEASED 는 단추 "해제"·동작 `releaseAccount` 와 같은 말이다 — 전에는 CLOSED 였다(2026-11-13, 06-glossary "이름은 뜻을 담는다"). */
@@ -243,7 +243,7 @@ export const common = {
     LOST_REPORT: '분실 신고', LOST_CONFIRM: '분실 확정', LOST_DISMISS: '분실 종결',
     AUDIT_CHECK: '실사 확인', AUDIT_MISS: '실사 미확인', AUDIT_ESCALATE: '실사 조사 대상',
     GRADE_CHANGE: '등급 변경', ATTR_CHANGE: '속성 변경', FIELD_CHANGE: '정보 수정', ASSET_NO_CHANGE: '자산번호 변경', MANAGER_CHANGE: '관리 책임자 변경',
-    IMPORT_UPDATE: 'CSV 가져오기 수정', REVERT: '되돌리기', LOAN_EXTEND: '대여 연장',
+    IMPORT_UPDATE: 'CSV 가져오기 수정', REVERT: '가져오기 취소', LOAN_EXTEND: '대여 연장',
     CARRY_OUT: '반출', CARRY_IN: '반입', CARRY_EXTEND: '반입 연장',
   } as Record<string, string>,
   /** 변경 이력의 동작. 화면의 말은 06-glossary 의 "상태값" 표와 같다(생성 · 수정 · 삭제). */
@@ -316,7 +316,7 @@ export function transitionText(d: {
   }
   // 퇴사는 상태 바꾸기로 되돌리지 않는다 — 임직원 상세의 "퇴사 되돌리기"(03-flows 18, R-23)
   if (d.subject === 'person' && d.from === 'LEFT') {
-    return '퇴사한 사람의 상태는 바꾸지 않습니다. 파기 전이면 임직원 상세의 "퇴사 되돌리기"를 쓰십시오.'
+    return '퇴사한 사람의 상태는 바꾸지 않습니다. 파기 전이면 임직원 상세의 "퇴사 취소"를 쓰십시오.'
   }
   const now = `지금 상태는 ${name(d.from)}입니다.`
   const who = d.subject === 'asset' ? '자산' : '사람'
@@ -443,10 +443,10 @@ export const inboxText = {
   slack: 'Slack 발송',
   /** 관리 책임자 처리 내역 — 최고 관리자 전원에게 가는 알림(03-flows 17) */
   superTag: '최고 관리자 알림',
-  foot: '빨간 점은 Slack으로도 알리는 알림입니다. Slack에는 종류 · 건수 · 이 화면 주소만 갑니다. 받을 알림은 일반 설정에서 고릅니다.',
+  foot: '빨간 점은 Slack으로도 알리는 알림입니다. Slack에는 종류 · 건수 · 이 화면 주소만 갑니다. 받을 알림은 일반 설정에서 선택합니다.',
   failed: '처리하지 못했습니다.',
   // 관리자 설정 › 알림 · Slack 의 받는 계정 줄(core/ui/receiver-table.tsx)
-  fallback: '아무도 고르지 않으면 최고 관리자가 받습니다.',
+  fallback: '아무도 선택하지 않으면 최고 관리자가 받습니다.',
   fallbackNow: '지금은 최고 관리자가 받습니다.',
   noCandidate: '받을 수 있는 계정이 없습니다.',
   saved: '저장했습니다. 다음 알림부터 적용됩니다.',
@@ -554,11 +554,11 @@ export const settingsText = {
   slackUrlTail: (tail: string) => `…${tail}`,
   // 받는 계정 표의 "저장" 과 갈리게 — 같은 화면에 저장 단추가 둘이다
   slackUrlSave: '주소 저장',
-  slackUrlChange: '바꾸기',
+  slackUrlChange: '변경',
   slackUrlClear: '지우기',
   slackUrlSaved: '저장했습니다.',
   slackUrlCleared: 'Slack 주소를 지웠습니다.',
-  slackUrlHow: 'Slack 에서 앱 만들기 → Incoming Webhooks 켜기 → 채널을 골라 주소 복사',
+  slackUrlHow: 'Slack 에서 앱 만들기 → Incoming Webhooks 켜기 → 채널을 선택해 주소 복사',
   slackUrlDoc: 'Slack 안내 문서',
   newWindow: '(새 창)',
   slackTest: '시험 발송',
@@ -572,7 +572,7 @@ export const AREA_HELP: Partial<Record<Area, string>> = {
   loss: '분실 신고의 판정과 종결',
   software: '플랜 · 계정 할당과 해제',
   cost: '구매가 · 계약 금액 포함',
-  export: '심사용 기록 내려받기',
+  export: '심사용 기록 다운로드',
   classification: '자산번호 규칙 포함',
   login_log: '접속 IP · 기기 정보 포함',
   company: '회사명 · 아이콘',
@@ -603,11 +603,11 @@ export const managerText = {
   /** 관리 책임자로 거른 결과 문장 — 자산 목록 · 소프트웨어 현황(step-U U-12k) */
   sentence: '관리 책임자가',
   /** 거른 사람의 이름을 목록에서 찾지 못했을 때 */
-  picked: '고른 사람',
+  picked: '선택한 사람',
   pending: (name: string) => `이관 대기 — ${name}`,
   pick: '맡길 사람',
-  pickNone: '고르십시오',
-  pickHelp: '로그인 계정이 이어진 재직 · 휴직자만 고를 수 있습니다. 받는 사람이 "이관 확인" 을 눌러야 맡습니다.',
+  pickNone: '선택하십시오',
+  pickHelp: '로그인 계정이 연결된 재직 · 휴직자만 선택할 수 있습니다. 받는 사람이 "이관 확인" 을 눌러야 맡습니다.',
   reason: '사유 (필수)',
   reasonPlaceholder: '예: 디자인팀 도구 담당 변경',
   assign: '지정',
@@ -631,7 +631,7 @@ export const adminText = {
   superadmin: '최고 관리자',
   noGroup: '권한 그룹 없음',
   locked: '퇴사 · 로그인 막음',
-  pick: '왼쪽에서 사람을 고르십시오.',
+  pick: '왼쪽에서 사람을 선택하십시오.',
   groupsLabel: '권한 그룹',
   addGroup: '그룹 추가',
   removeGroup: (name: string) => `${name} 빼기`,
@@ -683,12 +683,12 @@ export const adminText = {
   reissueConfirm: '임시 비밀번호를 새로 만듭니다. 이 사람의 로그인 세션이 끊기고, 다음 로그인 때 비밀번호를 바꿔야 합니다. 계속하시겠습니까?',
   tempTitle: '임시 비밀번호',
   tempHelp: '이 화면을 닫으면 다시 볼 수 없습니다. 본인에게만 전달하고, 첫 로그인 때 바꾸게 하십시오.',
-  tempNone: '이미 로그인 계정이 있어 임직원과 잇기만 했습니다. 아래에서 권한을 주십시오.',
+  tempNone: '이미 로그인 계정이 있어 임직원과 연결만 했습니다. 아래에서 권한을 주십시오.',
   mustChange: '임시 비밀번호 — 아직 바꾸지 않음',
   grantTitle: '권한 부여',
-  grantHelp: '임직원을 고르면 그 이메일의 로그인 계정을 찾고, 없으면 임시 비밀번호로 만듭니다.',
+  grantHelp: '임직원을 선택하면 그 이메일의 로그인 계정을 찾고, 없으면 임시 비밀번호로 만듭니다.',
   grantPick: '임직원',
-  grantPickNone: '고르십시오',
+  grantPickNone: '선택하십시오',
   grantHasAccount: '계정 있음',
   grantDo: '계정 확인 · 만들기',
   close: '닫기',
@@ -698,7 +698,7 @@ export const adminText = {
   builtIn: '기본 제공',
   readOnly: '조회 전용',
   people: (n: number) => `${n}명`,
-  groupsHelp: '권한 그룹은 자주 쓰는 권한 묶음을 한 번에 부여하기 위한 것입니다. 기본 제공 그룹도 이름과 권한을 수정할 수 있습니다.',
+  groupsHelp: '권한 그룹은 자주 쓰는 권한 묶음을 일괄 부여하기 위한 것입니다. 기본 제공 그룹도 이름과 권한을 수정할 수 있습니다.',
   groupName: '그룹 이름',
   groupDesc: '설명',
   members: '소속 인원',
@@ -730,22 +730,22 @@ export const adminText = {
   colReason: '사유',
   showDiff: '전 · 후 보기',
   exportCsv: '실제 권한 내보내기',
-  exportHelp: '사람마다 실제 권한과 그 근거(권한 그룹 · 개별 추가 · 관리 책임자)를 CSV 로 내려받습니다. 연 1회 권한 검토의 증적입니다.',
+  exportHelp: '사람마다 실제 권한과 그 근거(권한 그룹 · 개별 추가 · 관리 책임자)를 CSV 로 다운로드합니다. 연 1회 권한 검토의 증적입니다.',
   // 정보 공개 범위(시안 SuperAdminVisibility, 단계 U-4)
   visInfo: '화면에 표시되는 정보마다 누구에게 보일지를 정합니다. 숨김으로 정한 정보는 화면에서 가리는 데 그치지 않고, 서버가 해당 사용자에게 보내는 값에서 제외합니다.',
-  visInfoNote: '자산번호 · 모델 · 상태, 서비스 이름, 임직원 이름 · 소속처럼 목록 그 자체인 정보는 늘 보이며 이 표에 없습니다.',
+  visInfoNote: '자산번호 · 모델 · 상태, 서비스 이름, 임직원 이름 · 소속처럼 목록 그 자체인 정보는 항상 보이며 이 표에 없습니다.',
   colInfo: '정보',
   colGeneral: '일반 사용자',
   colManager: '관리 책임자',
   colManagerHelp: '맡은 자산에 한함',
   colHoldersHelp: '해당 항목 조회 이상',
   always: '항상 보임',
-  alwaysTitle: (area: string) => `${area} 조회 이상 권한이 있으면 늘 보입니다.`,
+  alwaysTitle: (area: string) => `${area} 조회 이상 권한이 있으면 항상 보입니다.`,
   shown: '보임',
   hidden: '숨김',
   pii: '개인정보',
   noManager: '관리 책임자가 없는 정보입니다.',
-  visFoot: '관리 권한이 있는 사람은 권한 그룹에서 해당 항목의 조회 이상 권한을 받은 사람이며 항상 볼 수 있습니다. 개인정보로 표시된 정보를 공개로 바꾸면 저장 전에 한 번 더 확인합니다. 비용 정보는 모두 기본 숨김이며, 공개 여부는 최고 관리자가 정보마다 고릅니다.',
+  visFoot: '관리 권한이 있는 사람은 권한 그룹에서 해당 항목의 조회 이상 권한을 받은 사람이며 항상 볼 수 있습니다. 개인정보로 표시된 정보를 공개로 바꾸면 저장 전에 한 번 더 확인합니다. 비용 정보는 모두 기본 숨김이며, 공개 여부는 최고 관리자가 정보마다 선택합니다.',
   visDirty: (n: number) => `저장하지 않은 변경 ${n}건 — 노란색 행입니다.`,
   reasonVisPlaceholder: '예: 임직원 요청에 따라 시트 현황 공개',
   piiConfirm: (labels: string) => `개인정보(${labels})를 공개로 바꿉니다. 저장하면 다음 요청부터 해당 사용자에게 보입니다. 계속하시겠습니까?`,

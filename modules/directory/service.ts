@@ -408,7 +408,7 @@ export async function revertPersonLeft(
 ): Promise<void> {
   if (!canMarkPersonLeft(ctx)) throw new Forbidden()
   const reason = input.reason.trim()
-  if (!reason) throw new Invalid('퇴사를 되돌리는 사유를 적어야 합니다.')
+  if (!reason) throw new Invalid('퇴사 취소 사유를 적어야 합니다.')
   if (reason.length > REVERT_REASON_MAX) throw new Invalid(`사유는 ${REVERT_REASON_MAX}자까지 적을 수 있습니다.`)
 
   await prisma.$transaction(async (tx) => {
@@ -418,20 +418,20 @@ export async function revertPersonLeft(
     })
     if (!found) throw new NotFound(input.id)
     const { _count, ...before } = found
-    if (_count.disposals > 0) throw new Conflict('파기한 사람은 퇴사를 되돌릴 수 없습니다. 새 사람으로 등록하십시오.')
-    if (before.status !== 'LEFT') throw new Conflict('퇴사한 사람만 되돌릴 수 있습니다.')
+    if (_count.disposals > 0) throw new Conflict('파기한 사람은 퇴사를 취소할 수 없습니다. 새 사람으로 등록하십시오.')
+    if (before.status !== 'LEFT') throw new Conflict('퇴사한 사람만 퇴사를 취소할 수 있습니다.')
 
     const { count } = await tx.person.updateMany({
       where: { id: before.id, version: input.version },
       data: { status: 'ACTIVE', retainUntil: null, version: { increment: 1 } },
     })
-    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 하십시오.')
+    if (count === 0) throw new Conflict('다른 사람이 먼저 수정했습니다. 새로 불러온 뒤 다시 하십시오.')
     await unlockLoginOfPerson(tx, ctx, { email: before.email })
 
     const after = await tx.person.findUniqueOrThrow({ where: { id: before.id } })
     await writeChangeLog(tx, ctx, {
       entity: 'person', entityId: before.id, type: 'PERSON_STATUS',
-      label: `${before.name} → ${changeEnumWord('person', 'status', 'ACTIVE')} (퇴사 되돌리기)`,
+      label: `${before.name} → ${changeEnumWord('person', 'status', 'ACTIVE')} (퇴사 취소)`,
       action: 'UPDATE', before, after: { ...after, reason },
     })
   })
@@ -462,7 +462,7 @@ export async function disposePerson(ctx: Ctx, input: { id: string; version: numb
       where: { id: p.id, version: input.version },
       data: { name: DISPOSED_NAME, email: disposedEmail(p.id), title: null, workLocationId: null, version: { increment: 1 } },
     })
-    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 하십시오.')
+    if (count === 0) throw new Conflict('다른 사람이 먼저 수정했습니다. 새로 불러온 뒤 다시 하십시오.')
     // 가리기 **전의** 이메일로 계정을 찾는다.
     await maskLoginOfEmail(tx, ctx, p.email)
     await tx.personDisposal.create({
@@ -734,8 +734,8 @@ export async function updateOrg(
       await tx.$queryRaw`SELECT 1 FROM person WHERE id = ${input.headId}::uuid FOR UPDATE`
       const head = await tx.person.findUnique({ where: { id: input.headId }, select: { orgId: true, status: true } })
       if (!head) throw new NotFound(input.headId)
-      if (head.orgId !== input.id) throw new Conflict('조직장은 이 조직에 바로 속한 임직원 가운데 고르십시오.')
-      if (head.status !== 'ACTIVE') throw new Conflict('조직장은 재직 중인 임직원 가운데 고르십시오.')
+      if (head.orgId !== input.id) throw new Conflict('조직장은 이 조직에 바로 속한 임직원 가운데 선택하십시오.')
+      if (head.status !== 'ACTIVE') throw new Conflict('조직장은 재직 중인 임직원 가운데 선택하십시오.')
     }
 
     const { count } = await tx.org.updateMany({

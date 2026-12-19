@@ -47,13 +47,13 @@ async function diagram(browser: Browser, extra: string): Promise<Buffer> {
 const DRAWIO = '<?xml version="1.0" encoding="UTF-8"?>\n<mxfile host="example.com"><diagram name="망 구성"/></mxfile>\n'
 
 async function upload(page: Page, file: { name: string; mimeType: string; buffer: Buffer }, note: string, capture?: string) {
-  await page.getByRole('button', { name: '새 판 올리기' }).click()
-  const dlg = page.getByRole('dialog', { name: '새 판 올리기' })
+  await page.getByRole('button', { name: '새 판 업로드' }).click()
+  const dlg = page.getByRole('dialog', { name: '새 판 업로드' })
   await expect(dlg).toBeVisible()
   await dlg.getByLabel('파일 (PNG · PDF · .drawio)').setInputFiles(file)
   await dlg.getByLabel('바뀐 점').fill(note)
   if (capture) await shot(page, capture, false)
-  await dlg.getByRole('button', { name: '올리기' }).click()
+  await dlg.getByRole('button', { name: '업로드' }).click()
   await expect(dlg).toBeHidden()
 }
 
@@ -81,14 +81,14 @@ test('최고 관리자 — 빈 상태, 새 판 셋, 현재 판 · 판 목록 순
   await shot(page, 'r191-empty-light-1280')
 
   // 바뀐 점 없이 · 형식이 다른 파일은 받지 않는다
-  await page.getByRole('button', { name: '새 판 올리기' }).click()
-  const dlg = page.getByRole('dialog', { name: '새 판 올리기' })
+  await page.getByRole('button', { name: '새 판 업로드' }).click()
+  const dlg = page.getByRole('dialog', { name: '새 판 업로드' })
   await dlg.getByLabel('파일 (PNG · PDF · .drawio)').setInputFiles({ name: '망.png', mimeType: 'image/png', buffer: await diagram(browser, '') })
-  await dlg.getByRole('button', { name: '올리기' }).click()
+  await dlg.getByRole('button', { name: '업로드' }).click()
   await expect(dlg.getByRole('alert')).toHaveText('바뀐 점을 적어야 합니다.')
   await dlg.getByLabel('파일 (PNG · PDF · .drawio)').setInputFiles({ name: '망.png', mimeType: 'image/png', buffer: Buffer.from('<html></html>') })
   await dlg.getByLabel('바뀐 점').fill('형식 다름')
-  await dlg.getByRole('button', { name: '올리기' }).click()
+  await dlg.getByRole('button', { name: '업로드' }).click()
   await expect(dlg.getByRole('alert')).toHaveText('PNG · PDF · .drawio 파일만 받습니다.')
   await dlg.getByRole('button', { name: '취소' }).click()
   await expect(listRows(page)).toHaveCount(0)
@@ -118,7 +118,7 @@ test('최고 관리자 — 빈 상태, 새 판 셋, 현재 판 · 판 목록 순
     .toEqual([200, 'image/png', 'inline', 'nosniff'])
   const dl = await page.request.get(src.replace('?view=1', ''))
   expect(dl.headers()['content-disposition']).toMatch(/^attachment;/)
-  const href = (await listRows(page).nth(1).getByRole('link', { name: '내려받기' }).getAttribute('href'))!
+  const href = (await listRows(page).nth(1).getByRole('link', { name: '다운로드' }).getAttribute('href'))!
   const drawio = await page.request.get(`${href}?view=1`) // draw.io 는 미리보기를 청해도 내려받기
   expect([drawio.headers()['content-type'], drawio.headers()['content-disposition']]).toEqual(['application/octet-stream', expect.stringMatching(/^attachment;/)])
   expect(await drawio.text()).toBe(DRAWIO)

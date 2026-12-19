@@ -76,9 +76,9 @@ test('적용한 묶음 — 결과 줄 다섯 항목 · 순서 · 적용 일시 �
   expect(r.status()).toBe(200)
   expect(await r.json()).toEqual({ reverted: 1, skipped: 0 })
   await page.goto(url)
-  await expect(page.locator('main h1 .tag')).toHaveText('되돌림')
+  await expect(page.locator('main h1 .tag')).toHaveText('취소됨')
   await expect(counts(page)).toContainText(/^신규 1 · 변경 1 · 그대로 0 · 충돌 1 · 오류 1 · /)
-  await expect(page.locator('main .import__note')).toHaveText('변경 1건을 되돌렸습니다. 신규 등록 1건은 그대로입니다.')
+  await expect(page.locator('main .import__note')).toHaveText('변경 1건을 취소했습니다. 신규 등록 1건은 그대로입니다.')
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/r175-reverted-light-1280.png`, fullPage: true })
 
   // 충돌 · 오류가 0 이면 주의색 없음, 버린 묶음은 건수 줄 없음

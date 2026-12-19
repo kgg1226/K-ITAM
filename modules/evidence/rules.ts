@@ -378,7 +378,7 @@ export function instantChangesFile(file: ChangeExportFile): CsvFile {
 
 /** 로그인 이력 — 시각 · 결과 · 실패 까닭 · 계정 · IP · 기기 · 새 기기(13-30). IP 는 가리지 않는다(조사에 쓰는 값) */
 export function instantLoginsFile(rows: LoginLogExportDto[], look: InstantLookup): CsvFile {
-  const header = ['시각', '결과', '실패 까닭', '계정', 'IP', '기기', '새 기기']
+  const header = ['시각', '결과', '실패 사유', '계정', 'IP', '기기', '새 기기']
   const out: CsvCell[][] = rows.map((r) => [
     r.at, r.result, r.failReason, look.loginAccount(r.userId, r.maskedId), r.ip, r.device, r.newDevice ? look.yes : look.no,
   ])
@@ -474,18 +474,18 @@ export function instantManifestText(input: {
     `대상: ${input.targets}`,
     ...(input.period ? [`기간: ${periodText(input.period)} (한국 날짜, 변경 이력 · 로그인 이력 · 비용에 적용)`] : []),
     ...(input.changesFilter ? [`변경 이력 필터: ${changesFilterText(input.changesFilter)}`] : []),
-    `개인정보 가림: ${input.masked ? '켬 — 이름은 가운데 글자, 로그인 아이디 · 이메일은 앞 3글자를 남기고 가렸다' : '끔'}`,
+    `개인정보 마스킹: ${input.masked ? '켬 — 이름은 가운데 글자, 로그인 아이디 · 이메일은 앞 3글자를 남기고 마스킹했다' : '끔'}`,
     ...(input.dropped.length > 0
-      ? [`  변경 이력 — 가림으로 ${input.dropped.join(' · ')} 칸을 뺐다. 그 칸에는 이름 · 이메일이 정해진 자리 없이 들어 있다.`]
+      ? [`  변경 이력 — 마스킹으로 ${input.dropped.join(' · ')} 칸을 뺐다. 그 칸에는 이름 · 이메일이 정해진 자리 없이 들어 있다.`]
       : []),
     ...(input.hasLogins
-      ? ['  로그인 이력 — 등록되지 않은 아이디는 가림과 상관없이 늘 가렸다. 입력한 아이디 원문은 넣지 않는다.']
+      ? ['  로그인 이력 — 등록되지 않은 아이디는 마스킹 설정과 상관없이 항상 마스킹했다. 입력한 아이디 원문은 넣지 않는다.']
       : []),
     '',
     '파일:',
     ...input.files.map((f) => `  ${f.name}  ${f.rows}행  sha256 ${f.sha256}`),
     '',
-    '이 파일은 서버에 보관하지 않는다. 만든 사실(대상 · 기간 · 가림 · 행 수 · 묶음의 sha256)만 변경 이력에 남는다.',
+    '이 파일은 서버에 보관하지 않는다. 만든 사실(대상 · 기간 · 마스킹 · 행 수 · 묶음의 sha256)만 변경 이력에 남는다.',
     input.withEmail
       ? '사용자는 이름 · 조직 · 직책만 적는다. 변경 이력의 수행자와 로그인 이력의 계정은 "이름 (이메일)" 로 적는다.'
       : '사용자는 이름 · 조직 · 직책만 적는다. 이메일은 넣지 않는다.',

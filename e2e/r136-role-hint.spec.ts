@@ -50,7 +50,7 @@ async function gradeViewer(browser: Browser, page: Page, tag: string) {
 }
 
 const MANAGE_EMPTY = '등록된 직무가 없습니다. 머리의 "직무 추가" 로 만듭니다.'
-const MANAGE_SIDE = '표에서 직무를 고르면 여기서 이름 · 점수와 기본 라이선스를 고칩니다.'
+const MANAGE_SIDE = '표에서 직무를 선택하면 여기서 이름 · 점수와 기본 라이선스를 수정합니다.'
 const VIEW_EMPTY = '등록된 직무가 없습니다.'
 const VIEW_SIDE = '직무를 선택하면 상세가 표시됩니다.'
 
@@ -81,7 +81,7 @@ test('조회만 있으면 "직무 추가" · "고칩니다" 를 말하지 않는
       await expect(user.locator('.split-pane__side .split-pane__empty')).toHaveCount(0)
     }
     await expect(user.locator('main')).not.toContainText('"직무 추가"')
-    await expect(user.locator('main')).not.toContainText('고칩니다')
+    await expect(user.locator('main')).not.toContainText('수정합니다')
     await shot(user, 'r136-role-view-light-1280')
   } finally {
     await ctx.close()

@@ -557,9 +557,9 @@ export async function createAttrDefsFromTemplate(
 ): Promise<{ created: number }> {
   requireManage(ctx)
   const tpl = ATTR_TEMPLATES.find((t) => t.name === input.template)
-  if (!tpl) throw new Invalid('없는 템플릿입니다. 화면을 새로 고친 뒤 다시 고르십시오.')
+  if (!tpl) throw new Invalid('없는 템플릿입니다. 화면을 새로고침한 뒤 다시 선택하십시오.')
   const wanted = new Set(input.keys)
-  if (wanted.size === 0) throw new Invalid('추가할 항목을 하나 이상 고르십시오.')
+  if (wanted.size === 0) throw new Invalid('추가할 항목을 하나 이상 선택하십시오.')
   const unknown = [...wanted].filter((k) => !tpl.attrs.some((a) => a.key === k))
   if (unknown.length > 0) throw new Invalid(`템플릿 "${tpl.name}" 에 없는 항목입니다: ${unknown.join(', ')}`)
   // 템플릿의 순서대로
@@ -571,7 +571,7 @@ export async function createAttrDefsFromTemplate(
       const cls = chain.at(-1)!
       const taken = rows.filter((a) => a.key in existing)
       if (taken.length > 0) {
-        throw new Conflict(`이미 있는 키는 추가할 수 없습니다: ${taken.map((a) => a.key).join(', ')}. 화면을 새로 고친 뒤 다시 고르십시오.`)
+        throw new Conflict(`이미 있는 키는 추가할 수 없습니다: ${taken.map((a) => a.key).join(', ')}. 화면을 새로고침한 뒤 다시 선택하십시오.`)
       }
       const last = await tx.attrDef.findFirst({ where: { classId: cls.id }, orderBy: { order: 'desc' } })
       let order = (last?.order ?? -1) + 1
@@ -596,7 +596,7 @@ export async function createAttrDefsFromTemplate(
       return { created: rows.length }
     })
   } catch (e) {
-    if (isUniqueViolation(e)) throw new Conflict('이미 있는 키가 있어 추가하지 못했습니다. 화면을 새로 고친 뒤 다시 고르십시오.')
+    if (isUniqueViolation(e)) throw new Conflict('이미 있는 키가 있어 추가하지 못했습니다. 화면을 새로고침한 뒤 다시 선택하십시오.')
     throw e
   }
 }
@@ -733,7 +733,7 @@ export async function moveClass(
         version: { increment: 1 },
       },
     })
-    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 옮기십시오.')
+    if (count === 0) throw new Conflict('다른 사람이 먼저 수정했습니다. 새로 불러온 뒤 다시 옮기십시오.')
 
     // 하위 분류 전체의 단계를 같은 만큼 옮긴다. 단계가 그대로면 고칠 것이 없다.
     const delta = plan.toLevel - plan.fromLevel

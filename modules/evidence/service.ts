@@ -191,10 +191,10 @@ export async function createExport(ctx: Ctx, input: { period: string }, now = ne
   if (!PERIOD_RE.test(input.period)) throw new Invalid('기간은 YYYY-MM 으로 적으십시오.')
   const existing = await prisma.exportSnapshot.findMany({ select: { period: true } })
   if (!manualPeriods(now, new Set(existing.map((e) => e.period))).includes(input.period)) {
-    throw new Conflict('이미 묶음이 있거나 만들 수 없는 달입니다. 지난 12개월 중 묶음이 없는 달만 고르십시오.')
+    throw new Conflict('이미 묶음이 있거나 만들 수 없는 달입니다. 지난 12개월 중 묶음이 없는 달만 선택하십시오.')
   }
   const r = await saveBundle(input.period, 'MANUAL', ctx, now)
-  if (!r.created) throw new Conflict('그 사이 같은 달 묶음이 만들어졌습니다. 화면을 새로 고치십시오.')
+  if (!r.created) throw new Conflict('그 사이 같은 달 묶음이 만들어졌습니다. 화면을 새로고침하십시오.')
   return { id: r.id }
 }
 

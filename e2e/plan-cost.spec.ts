@@ -63,7 +63,7 @@ test('단가 플랜 — 요약 표의 월 환산 · 덮인 계약의 비교 줄 
   const row = (name: string) => summary.locator('tbody tr').filter({ hasText: name })
   await expect(row('단가 둘').locator('td[data-label="월간 비용"] b')).toHaveText('₩20,000')
   await expect(row('단가 둘').locator('td[data-label="월간 비용"] .plan-summary__cost')).toHaveText('2시트 × ₩10,000')
-  await expect(row('단가 없음').locator('td[data-label="월간 비용"]')).toHaveText('계약으로 셈')
+  await expect(row('단가 없음').locator('td[data-label="월간 비용"]')).toHaveText('계약 기준')
   await expect(summary.locator('tbody tr').filter({ hasText: '기본 플랜' })).toHaveCount(0)
   // 계약이 아직 없으니 섞인 계약 경고도 없다
   await expect(page.getByText(/단가 없는 플랜\(.*\)의 비용이 빠집니다/)).toHaveCount(0)
@@ -218,7 +218,7 @@ test('기본 플랜만 있는 소프트웨어 — 할당 묶음 · 임직원 부
   await ex.getByRole('button', { name: '파일 생성' }).click()
   const result = page.locator('.exports__result')
   await expect(result).toContainText('생성 완료', { timeout: 30_000 })
-  const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '내려받기' }).click()])
+  const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '다운로드' }).click()])
   const zip = await readFile((await download.path())!)
   const linesOf = (file: string) => zipText(zip, file).replace(/^\uFEFF/, '').split('\r\n').filter((l) => l.startsWith(`"${swName}"`))
   const cell = (line: string, i: number) => line.split(',')[i]!.replaceAll('"', '')

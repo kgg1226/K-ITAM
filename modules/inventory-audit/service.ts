@@ -153,7 +153,7 @@ async function checkItemIn(tx: Prisma.TransactionClient, ctx: Ctx, item: ItemRow
     where: { id: item.id, status: item.status },
     data: { status: 'CHECKED', checkedBy: ctx.userId, checkedAt: at, graceUntil: null },
   })
-  if (r.count === 0) throw new Conflict('그 사이 항목이 바뀌었습니다. 화면을 새로 고치십시오.')
+  if (r.count === 0) throw new Conflict('그 사이 항목이 바뀌었습니다. 화면을 새로고침하십시오.')
   await recordAuditCheck(reposIn(tx), { assetId: item.assetId, actorId: ctx.userId })
 }
 
@@ -215,7 +215,7 @@ export async function closeAuditRound(ctx: Ctx, input: { roundId: string; versio
       where: { id: before.id, status: 'OPEN', version: input.version },
       data: { status: 'CLOSED', closedBy: ctx.userId, closedAt: now, version: { increment: 1 } },
     })
-    if (r.count === 0) throw new Conflict('그 사이 회차가 바뀌었습니다. 화면을 새로 고치십시오.')
+    if (r.count === 0) throw new Conflict('그 사이 회차가 바뀌었습니다. 화면을 새로고침하십시오.')
 
     const pending = await tx.auditItem.findMany({ where: { roundId: before.id, status: 'PENDING' }, select: { id: true, assetId: true } })
     const graceUntil = graceUntilOf(now)

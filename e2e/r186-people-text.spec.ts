@@ -12,7 +12,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
  * 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r186/).
  */
 
-const PEOPLE_GONE = ['임직원 상세의 "정보 수정" 에서 고칩니다', '누르면 목록이 좁혀집니다']
+const PEOPLE_GONE = ['임직원 상세의 "정보 수정" 에서 수정합니다', '누르면 목록이 좁혀집니다']
 const ORG_GONE = [
   '조직 구조와 구성원을 관리합니다', '막대 길이 =', '숫자는 하위 조직을 포함한 인원입니다',
   '공통 계약은 넣지 않습니다', '이 조직에 바로 속한 임직원입니다',

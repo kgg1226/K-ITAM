@@ -86,6 +86,6 @@ test('나 — 직무 수정 칸의 기본 라이선스(읽기 · 고치기)도 �
     expect(await overflowsX(page), `${width}px 읽기`).toBe(false)
     await panel.getByRole('button', { name: '기본 구성 수정' }).click()
     await expect(panel.getByRole('checkbox', { name: SW })).toBeChecked()
-    expect(await overflowsX(page), `${width}px 고치기`).toBe(false)
+    expect(await overflowsX(page), `${width}px 수정`).toBe(false)
   }
 })

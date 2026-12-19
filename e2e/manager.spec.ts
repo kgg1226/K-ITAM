@@ -173,7 +173,7 @@ test('공용 계정을 만들 때 다른 사람을 고르면 만든 사람이 �
 
   await page.goto('/ko/accounts/shared')
   await page.click('button:has-text("공용 계정 등록")')
-  await expect(page.locator('#shared-responsible-help')).toHaveText('다른 사람을 고르면 그 사람이 이관 확인할 때까지 내가 맡습니다')
+  await expect(page.locator('#shared-responsible-help')).toHaveText('다른 사람을 선택하면 그 사람이 이관 확인할 때까지 내가 맡습니다')
   // 고르기 목록은 지정할 수 있는 사람만 — 로그인 계정이 없는 점검 대상 3 은 없다
   await expect(page.locator('#shared-responsible option', { hasText: '점검 대상 3' })).toHaveCount(0)
   await page.locator('#shared-sw').selectOption({ label: sw })

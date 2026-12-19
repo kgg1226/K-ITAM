@@ -49,7 +49,7 @@ test('분류 화면 — "분류 추가" 로 만들면 그 분류를 고른 채 �
   const t = await freshLetters(page)
   await page.goto('/ko/settings/classification')
   const side = page.getByRole('complementary', { name: '분류 수정 영역' })
-  await expect(side).toContainText('목록에서 분류를 고르면')
+  await expect(side).toContainText('목록에서 분류를 선택하면')
 
   // 머리의 주 버튼 — 오른쪽에 새 분류 칸(S-2)
   await page.getByRole('link', { name: '분류 추가' }).click()

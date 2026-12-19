@@ -8,7 +8,7 @@ export const ko = {
   swEmpty: '등록된 소프트웨어가 없습니다.',
 
   addShared: '공용 계정 등록',
-  pickSoftware: '소프트웨어를 골라야 합니다.',
+  pickSoftware: '소프트웨어를 선택해야 합니다.',
   colNote: '메모',
 
   // 플랜
@@ -22,7 +22,7 @@ export const ko = {
   // 소프트웨어 등록 · 수정 칸의 기본 플랜(03-decisions 13-123, 리뷰 R-38)
   defaultPlanLegend: '기본 플랜 — 시트 · 단가',
   defaultPlanHelp: '플랜을 따로 두지 않는 소프트웨어도 이 상한 · 단가로 셉니다. 플랜을 더하면 플랜 요약 표의 "기본 플랜" 줄이 됩니다.',
-  defaultPlanFailed: (why: string) => `소프트웨어는 고쳤지만 기본 플랜은 고치지 못했습니다 — ${why}`,
+  defaultPlanFailed: (why: string) => `소프트웨어는 수정했지만 기본 플랜은 수정하지 못했습니다 — ${why}`,
   currency: '통화',
   // 예전에 받은, 고시 환율이 없는 통화가 저장된 플랜(03-decisions 13-176 ③ — 바꾸지 않는다, 리뷰 R-90 라)
   currencyNoFx: '환율 없음 — 비용에 넣지 않습니다',
@@ -36,7 +36,7 @@ export const ko = {
   basisYear: '연',
   basisOther: '기타',
   basisOtherPick: '기타 단가 기준',
-  basisOtherHelp: '기타 — 분기 · 반기 · 2년 … 10년 가운데 하나를 고릅니다.',
+  basisOtherHelp: '기타 — 분기 · 반기 · 2년 … 10년 가운데 하나를 선택합니다.',
   /** 단가 기준의 이름 — 3 분기 · 6 반기 · 24 이상은 n년 */
   basisName: (months: number) => (months === 1 ? '월' : months === 3 ? '분기' : months === 6 ? '반기' : months === 12 ? '연' : `${months / 12}년`),
   monthly: '월로 환산',
@@ -44,7 +44,7 @@ export const ko = {
   monthlyNone: '월간 비용',
   monthlyCalc: (price: string, months: number) => `${price} ÷ ${months}개월`,
   planDeleteAsk: (name: string) => `"${name}" 플랜을 삭제합니다.`,
-  planDeleteHelp: '이 플랜을 쓰는 계정 · 계약 · 직무 기본 라이선스가 있으면 삭제할 수 없습니다. 삭제하면 되돌릴 수 없습니다.',
+  planDeleteHelp: '이 플랜을 쓰는 계정 · 계약 · 직무 기본 라이선스가 있으면 삭제할 수 없습니다. 삭제하면 복원할 수 없습니다.',
   planSaved: '저장했습니다.',
 
   // 계정
@@ -70,12 +70,12 @@ export const ko = {
   clearPick: '선택 비우기',
   releasedMany: (n: number) => `${n}건을 해제했습니다.`,
   assign: '계정 할당',
-  pickPeople: '사람 고르기',
+  pickPeople: '사람 선택',
   searchPeople: '이름으로 찾기',
   pickAll: '보이는 사람 전체 선택',
   unpickAll: '전체 해제',
   noSearchHit: '이름이 맞는 사람이 없습니다.',
-  pickPerson: '한 명 이상 골라야 합니다.',
+  pickPerson: '한 명 이상 선택해야 합니다.',
   noPeople: '등록된 임직원이 없습니다.',
   assigned: (n: number) => `${n}명에게 붙였습니다.`,
   // 시트 상한 — 넘는 할당은 막는다(03-decisions 13-222 ⑩ · 13-223, 리뷰 R-123). 화면은 글 없이 "{플랜} {사용}/{상한}" 을 붉게 보이고,
@@ -87,10 +87,10 @@ export const ko = {
   seatCapHidden: '시트 상한 초과로 할당 불가',
 
   // 직무로 고르기 — 직무를 그룹으로 쓴다(03-flows 10 "여러 건을 한 번에")
-  pickByJobRole: '직무로 고르기',
-  jobRolePlaceholder: '직무 고르기',
+  pickByJobRole: '직무로 선택',
+  jobRolePlaceholder: '직무 선택',
   jobRoleOption: (name: string, n: number) => `${name} (재직 ${n}명)`,
-  pickJobRole: '고르기',
+  pickJobRole: '선택',
   noJobRole: '재직자가 있는 직무가 없습니다.',
   jobRolePeoplePicked: (name: string, n: number) => `${name} 재직자 ${n}명을 골랐습니다.`,
   jobRolePeopleOutside: (noRole: number, onLeave: number) =>
@@ -98,7 +98,7 @@ export const ko = {
   jobRoleAccountsPicked: (name: string, n: number) =>
     n > 0 ? `${name} 재직자의 계정 ${n}건을 골랐습니다.` : `${name} 재직자가 든 계정이 없습니다.`,
   /** 일괄 처리 막대의 덧붙임 — 지금 쪽에 없는 계정을 함께 골랐다(03-decisions 13-82). 세는 말은 막대의 "개" 하나다(13-86) */
-  pickedElsewhere: (m: number) => `다른 쪽에서 고른 ${m}개 포함`,
+  pickedElsewhere: (m: number) => `다른 쪽에서 선택한 ${m}개 포함`,
   /** 여러 명 해제가 막힌 계정이 한 번도 화면에 보인 적이 없을 때 — 가벼운 목록에는 이름이 없다(13-82) */
   elsewhereAccount: '다른 쪽의 계정',
 
@@ -109,12 +109,12 @@ export const ko = {
   pickAllSoftware: '보이는 소프트웨어 전체 선택',
   noSoftwareHit: '이름이 맞는 소프트웨어가 없습니다.',
   hasAccount: '계정 있음',
-  pickOneSoftware: '소프트웨어를 하나 이상 골라야 합니다.',
+  pickOneSoftware: '소프트웨어를 하나 이상 선택해야 합니다.',
   assignedSoftware: (n: number) => `소프트웨어 ${n}개에 계정을 할당했습니다.`,
   assignManyHelp:
-    '소프트웨어마다 플랜을 고릅니다. 관리자 여부와 시트 소비는 한 번에 정합니다. 이미 계정이 있는 소프트웨어도 다른 플랜이면 할당됩니다.',
+    '소프트웨어마다 플랜을 선택합니다. 관리자 여부와 시트 소비는 일괄 지정합니다. 이미 계정이 있는 소프트웨어도 다른 플랜이면 할당됩니다.',
   // 삭제 칸 설명과 막힐 때의 문장(03-decisions 13-176 ⑦, 리뷰 R-90 다) — 막힐 때는 걸린 것만 한 문장에. 고르는 것은 rules `softwareDeleteBlocked`
-  deleteSoftwareHelp: '플랜 · 계정 · 계약 대상 · 지난 달 비용 기록이 없는 소프트웨어만 지울 수 있습니다. 되돌릴 수 없습니다.',
+  deleteSoftwareHelp: '플랜 · 계정 · 계약 대상 · 지난 달 비용 기록이 없는 소프트웨어만 지울 수 있습니다. 복원할 수 없습니다.',
   deleteSoftwareBlocked: (parts: string[]) => `지울 수 없습니다 — ${parts.join(' · ')}`,
   deleteBlockPlans: (n: number) => `플랜 ${n}개`,
   deleteBlockAccounts: (n: number) => `계정 ${n}개`,
@@ -133,17 +133,17 @@ export const ko = {
   sharedNoneMine: '맡은 공용 계정이 없습니다.',
   // 공용계정 책임자를 바꾸는 길은 최고 관리자 지정 → 받는 사람의 이관 확인 하나다(03-decisions 8-3, 단계 U-5b)
   recordAccess: '명단 기록',
-  recordAccessHelp: '지금 이 계정을 쓰는 사람을 고릅니다. 기록은 시점마다 쌓이고 지난 명단을 덮어쓰지 않습니다(03-flows 11).',
+  recordAccessHelp: '지금 이 계정을 쓰는 사람을 선택합니다. 기록은 시점마다 쌓이고 지난 명단을 덮어쓰지 않습니다(03-flows 11).',
   // 받는 사람 상자의 문장은 지정한 사람을 따른다 — 최고 관리자의 지정 · 공용 계정을 만들며 고른 것(알림 `REASON_SHARED_CREATE` 와
   // 같은 말, 리뷰 R-76 나)
-  sharedTransferBody: '최고 관리자가 회원님을 이 공용 계정의 책임자로 지정했습니다. 지금 이 계정을 쓰는 사람(접근 가능자)을 고르고 확인하면 맡습니다.',
-  sharedTransferBodyByCreator: '공용 계정을 만든 사람이 회원님을 이 공용 계정의 책임자로 지정했습니다. 지금 이 계정을 쓰는 사람(접근 가능자)을 고르고 확인하면 맡습니다.',
+  sharedTransferBody: '최고 관리자가 회원님을 이 공용 계정의 책임자로 지정했습니다. 지금 이 계정을 쓰는 사람(접근 가능자)을 선택하고 확인하면 맡습니다.',
+  sharedTransferBodyByCreator: '공용 계정을 만든 사람이 회원님을 이 공용 계정의 책임자로 지정했습니다. 지금 이 계정을 쓰는 사람(접근 가능자)을 선택하고 확인하면 맡습니다.',
   // 임직원과 이어지지 않은 계정(설치 때의 기본 계정)에게 "공용계정 등록" 단추 대신 — 폼을 다 채운 뒤 막지 않는다(03-decisions 13-171 ③).
   // 서버의 막음(`assignAccount`)과 같은 말
-  sharedNeedsPerson: '임직원과 이어진 계정만 공용 계정을 만들 수 있습니다.',
-  responsibleRequired: '책임자를 골라야 합니다.',
-  sharedMakerHolds: '다른 사람을 고르면 그 사람이 이관 확인할 때까지 내가 맡습니다',
-  accessRequired: '접근 가능자를 한 명 이상 골라야 합니다.',
+  sharedNeedsPerson: '임직원과 연결된 계정만 공용 계정을 만들 수 있습니다.',
+  responsibleRequired: '책임자를 선택해야 합니다.',
+  sharedMakerHolds: '다른 사람을 선택하면 그 사람이 이관 확인할 때까지 내가 맡습니다',
+  accessRequired: '접근 가능자를 한 명 이상 선택해야 합니다.',
   noAccessYet: '아직 기록된 명단이 없습니다.',
   accessHistory: '지난 기록',
   accessHistoryCount: (n: number) => `이전 기록 ${n}건`,
@@ -154,12 +154,12 @@ export const ko = {
   reclaimDone: '회수 완료',
   reclaimDoneHint: '이 계정을 해제합니다. 공급자 쪽 계정을 지운 뒤에 누릅니다.',
   // 계정 관리의 일괄 막대 — 회수 필요 줄만 고른다(03-decisions 13-47)
-  reclaimMany: (n: number) => `고른 ${n}건 회수 완료`,
+  reclaimMany: (n: number) => `선택한 ${n}건 회수 완료`,
   reclaimedMany: (n: number) => `${n}건을 회수 완료했습니다.`,
   // 계정 관리 머리 "계정 할당" 칸(13-47) — 소프트웨어 → 플랜 → 사용자
   assignNewClose: '할당 칸 닫기',
-  pickSoftwareFirst: '소프트웨어를 고르십시오',
-  assignNewHelp: '소프트웨어를 고르면 플랜과 사용자를 고르는 칸이 열립니다.',
+  pickSoftwareFirst: '소프트웨어를 선택하십시오',
+  assignNewHelp: '소프트웨어를 선택하면 플랜과 사용자를 선택하는 칸이 열립니다.',
   pickOwner: '책임자 지정',
   personLeftMark: '(퇴사)',
   rowActionCol: '처리',
@@ -176,7 +176,7 @@ export const ko = {
   unmarkAdmin: '관리자 표시 해제',
   toSuspended: '비활성으로',
   toActive: '활성으로',
-  changePlan: '플랜 바꾸기',
+  changePlan: '플랜 변경',
   closeRowMore: '접기',
   adminOnlyCount: (n: number) => `관리 전용 계정 ${n}`,
 
@@ -257,15 +257,15 @@ export const ko = {
   basisCompany: '전사 공통',
   basisIndividual: '개별 부여',
   basisJob: '직무 기본',
-  pickAccount: (software: string) => `${software} 계정 고르기`,
+  pickAccount: (software: string) => `${software} 계정 선택`,
   personPlanNote: '플랜은 소프트웨어 상세에서 바꿉니다 — 플랜 이름을 누르면 그 화면으로 갑니다.',
   personLicensesNote: '부여 근거는 라이선스를 부여한 사유입니다. 퇴사 처리하면 부여 근거와 관계없이 모든 계정이 회수 대기로 올라옵니다.',
   personWaiting: '할당 요청 대기 (직무 기본)',
   grantTitle: '라이선스 부여',
-  grantSub: '여러 개를 한 번에',
-  grantDefaults: (job: string) => `직무 ${job}의 기본 라이선스를 미리 골라 두었습니다.`,
+  grantSub: '일괄 지정',
+  grantDefaults: (job: string) => `직무 ${job}의 기본 라이선스를 미리 선택해 두었습니다.`,
   grantNoDefaults: (job: string) => `직무 ${job}에는 기본 라이선스가 없습니다.`,
-  grantNoJob: '직무가 정해지지 않아 미리 고른 라이선스가 없습니다.',
+  grantNoJob: '직무가 정해지지 않아 미리 선택한 라이선스가 없습니다.',
   grantDefaultTag: '기본',
   grantFree: (n: number) => `빈 시트 ${n}`,
   // 선택만으로 부여(03-decisions ⑩ S-8, U-12f)

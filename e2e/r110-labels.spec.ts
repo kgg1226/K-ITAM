@@ -151,7 +151,7 @@ test('대시보드 — 곧 만료 칸 넷(종류 꼬리표 · "n일 남음" · 7
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto('/ko')
     const soon = page.getByRole('region', { name: '곧 만료' })
-    await expect(soon.locator('thead th')).toHaveText(['종류', '대상', '날짜', '남은 날'])
+    await expect(soon.locator('thead th')).toHaveText(['종류', '대상', '날짜', '잔여일'])
     for (const row of await soon.locator('tbody tr').all()) {
       await expect(row.locator('td').first()).toHaveText(/^(계약 갱신|무상 수리)$/)
       await expect(row.locator('td').last()).toHaveText(/^(\d+일 남음|오늘|\d+일 지남)$/)

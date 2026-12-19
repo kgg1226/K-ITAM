@@ -13,12 +13,12 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
  * 값이 적을 때는 **빈 시험 DB 에서만** — `E2E_EMPTY_DB=1`. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r185/).
  */
 
-const COST_GONE = ['결제한 금액의 합이고', '회계 전표와 맞추는', '그 달에 실제로 나간 돈', '계약 금액을 기간으로 나눈 관리용 숫자', '환산액 중 한 번만 나가는 몫']
+const COST_GONE = ['결제한 금액의 합이고', '회계 전표와 맞추는', '그 달에 실제로 나간 돈', '계약 금액을 기간으로 나눈 관리용 숫자', '환산액 중 한 번만 나가는 비용']
 const IDLE_GONE = ['사놓고 할당하지 않은 시트가', '색 칸은 사용', '매달 말 플랜별 시트 수를', '줄을 누르면 그 플랜의 계정 목록으로']
 const HELPS: [string, string][] = [
   ['실제 지출', '그 달에 실제로 나간 돈. 환불은 음수로 빠집니다.'],
   ['관리용 월간 비용', '계약 금액을 기간으로 나눈 관리용 숫자.'],
-  ['일회성 몫', '환산액 중 한 번만 나가는 몫.'],
+  ['일회성 비용', '환산액 중 한 번만 나가는 비용.'],
 ]
 
 async function post<T = { id: string }>(page: Page, url: string, data: unknown): Promise<T> {

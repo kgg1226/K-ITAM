@@ -74,7 +74,7 @@ test('직무 화면 — 기준 편집으로 칸을 고치면 저장 뒤 점수�
   await expect(about).toContainText('결제 · 정산이 멈춤 (E2E)')
   // 다른 시험이 기본 문구를 보도록 되돌린다
   await about.getByRole('button', { name: '기준 편집' }).click()
-  await about.getByRole('button', { name: '기본 문구로 되돌리기' }).click()
+  await about.getByRole('button', { name: '기본 문구 복원' }).click()
   await about.getByRole('button', { name: '저장' }).click()
   await expect(about).toContainText('고객이 쓰는 서비스가 멈추거나 결제 · 정산이 안 됨 (서비스 불가)')
 })
@@ -104,7 +104,7 @@ test('임직원 상세 — 머리 · 보유 자산 · 보유 계정, 직무 기�
   // 라이선스 부여는 평소 접혀 있다 — "라이선스 부여" 단추를 눌러 펼친다(13-119, 리뷰 R-47)
   await page.locator('.person-grant > summary').click()
   const grant = page.getByRole('region', { name: /라이선스 부여/ })
-  await expect(grant).toContainText(`직무 ${w.roleName}의 기본 라이선스를 미리 골라 두었습니다.`)
+  await expect(grant).toContainText(`직무 ${w.roleName}의 기본 라이선스를 미리 선택해 두었습니다.`)
   await expect(grant.getByRole('checkbox', { name: w.swName })).toBeChecked()
   await grant.getByRole('button', { name: '1개 부여' }).click()
   await expect(owned.getByRole('row', { name: new RegExp(w.swName) })).toContainText(w.roleName)

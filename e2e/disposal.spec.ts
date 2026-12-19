@@ -32,7 +32,7 @@ test('보유기간이 지난 퇴사자를 파기하면 이름 · 이메일이 �
   const row = page.locator('tr').filter({ hasText: name })
   await row.getByRole('button', { name: '파기' }).click()
   // 되돌릴 수 없다는 것을 한 번 더 알린다
-  await expect(row).toContainText('되돌릴 수 없습니다')
+  await expect(row).toContainText('복원할 수 없습니다')
   await row.getByRole('button', { name: '파기 확정' }).click()
 
   // 이름 · 이메일이 가려진 줄
@@ -41,7 +41,7 @@ test('보유기간이 지난 퇴사자를 파기하면 이름 · 이메일이 �
   await expect(page.locator('tr').filter({ hasText: name })).toHaveCount(0)
   await expect(masked.getByRole('button', { name: '파기' })).toHaveCount(0)
   // 파기한 사람은 되돌리지 못한다(R-23)
-  await expect(masked.getByRole('button', { name: '퇴사 되돌리기' })).toHaveCount(0)
+  await expect(masked.getByRole('button', { name: '퇴사 취소' })).toHaveCount(0)
 
   // 변경 이력에는 이름이 없다
   await page.goto('/ko/settings/changes')
@@ -54,11 +54,11 @@ test('보유기간이 지난 퇴사자를 파기하면 이름 · 이메일이 �
 
 /**
  * R-23(03-decisions "확정 (2026-11-19, 셋째)") — 파기 전의 퇴사자는 사유를 적고 재직으로 되돌린다.
- * 파기한 사람에게 "퇴사 되돌리기" 가 없는 것은 위 시험이 본다.
+ * 파기한 사람에게 "퇴사 취소" 가 없는 것은 위 시험이 본다.
  */
 test('파기 전의 퇴사자는 사유를 적어야 재직으로 되돌릴 수 있고, 변경 이력에 남는다', async ({ page }) => {
   const tag = uniqueTag(7)
-  const name = `되돌리기 시험 ${tag}`
+  const name = `취소 시험 ${tag}`
   const res = await page.request.post('/api/directory/people', {
     data: { email: `e2e-revert-${tag}@example.com`, name, orgId: null, jobRoleId: null },
   })
@@ -71,13 +71,13 @@ test('파기 전의 퇴사자는 사유를 적어야 재직으로 되돌릴 수 
   await page.goto('/ko/people?status=LEFT')
   const row = page.locator('tr').filter({ hasText: name })
   await expect(row).toContainText('퇴사')
-  await row.getByRole('button', { name: '퇴사 되돌리기' }).click()
+  await row.getByRole('button', { name: '퇴사 취소' }).click()
   // 로그인 막음도 풀린다는 것을 알린다
   await expect(page.locator('.people__notice')).toContainText('로그인 계정 막음도 풀립니다')
   // 사유를 적기 전에는 누를 수 없다
-  const confirm = row.getByRole('button', { name: '되돌리기 확정' })
+  const confirm = row.getByRole('button', { name: '취소 확정' })
   await expect(confirm).toBeDisabled()
-  await row.getByRole('textbox', { name: `${name} 되돌리는 사유` }).fill(`E2E 시험 — 퇴사를 잘못 눌렀다 ${tag}`)
+  await row.getByRole('textbox', { name: `${name} 취소 사유` }).fill(`E2E 시험 — 퇴사를 잘못 눌렀다 ${tag}`)
   await confirm.click()
 
   // 퇴사 목록에서 빠지고, 재직 목록에 파기 예정일 없이 나온다
@@ -87,10 +87,10 @@ test('파기 전의 퇴사자는 사유를 적어야 재직으로 되돌릴 수 
   await expect(back).toContainText('재직')
   await expect(back).not.toContainText('파기 예정일')
 
-  // 변경 이력에 "퇴사 되돌리기" 가 남는다
+  // 변경 이력에 "퇴사 취소" 가 남는다
   await page.goto('/ko/settings/changes')
   // 작업명은 "수정", 고유한 말 "상태 변경" 은 내용 맨 앞(03-decisions 13-100)
   const log = page.locator('.changes__table tbody tr').filter({ has: page.locator('.changes__work', { hasText: /^수정$/ }) })
     .filter({ has: page.locator('.changes__what', { hasText: /^상태 변경$/ }) }).filter({ hasText: name })
-  await expect(log.first()).toContainText('퇴사 되돌리기')
+  await expect(log.first()).toContainText('퇴사 취소')
 })

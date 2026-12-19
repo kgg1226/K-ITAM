@@ -119,10 +119,10 @@ describe('임직원 상태를 바꿀 수 없을 때의 문장(리뷰 50) — 화
     expect(seen).toBe(5) // 같은 상태 셋 + 퇴사에서 나가는 둘
   })
 
-  it('그 상태로 바꿀 수 있는 상태와 지금 상태를 말한다 — 퇴사는 "퇴사 되돌리기" 를 가리킨다', async () => {
+  it('그 상태로 바꿀 수 있는 상태와 지금 상태를 말한다 — 퇴사는 "퇴사 취소" 를 가리킨다', async () => {
     expect(await text('ON_LEAVE', 'ON_LEAVE')).toBe('재직인 사람만 휴직으로 바꿀 수 있습니다. 지금 상태는 휴직입니다.')
     expect(await text('ACTIVE', 'ACTIVE')).toBe('휴직인 사람만 재직으로 돌릴 수 있습니다. 지금 상태는 재직입니다.')
-    expect(await text('LEFT', 'ACTIVE')).toContain('퇴사 되돌리기')
+    expect(await text('LEFT', 'ACTIVE')).toContain('퇴사 취소')
   })
 })
 

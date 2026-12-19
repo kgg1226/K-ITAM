@@ -148,7 +148,7 @@ describe('값 검증 — 경계', () => {
     expect(one({}, 3)).toEqual(['속성 CPU: 글자여야 합니다.'])
     expect(one({}, 'a'.repeat(501))).toEqual(['속성 CPU: 500자를 넘을 수 없습니다.'])
     expect(one({ type: 'number' }, 'x')).toEqual(['속성 CPU: 유한한 숫자여야 합니다.'])
-    expect(one({ type: 'select', options: [] }, 'A')).toEqual(['속성 CPU: 선택지가 비어 있습니다. 속성 정의를 고쳐야 합니다.'])
+    expect(one({ type: 'select', options: [] }, 'A')).toEqual(['속성 CPU: 선택지가 비어 있습니다. 속성 정의를 수정해야 합니다.'])
     expect(one({ type: 'select', options: ['A'] }, 'B')).toEqual(['속성 CPU: 목록에 있는 값이어야 합니다.'])
     expect(one({ type: 'date' }, '2026-02-31')).toEqual(['속성 CPU: YYYY-MM-DD 형식의 실제 날짜여야 합니다.'])
     expect(one({ type: 'boolean' }, '예')).toEqual(['속성 CPU: 예/아니오여야 합니다.'])

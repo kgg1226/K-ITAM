@@ -116,7 +116,7 @@ test('소프트웨어 상세의 계정 탭 — 플랜 요약 표 · 플랜 칩, 
 
   // ── 여러 명 해제 — 계정 관리와 같은 방식 ──
   for (let i = 0; i < 2; i++) await bodyRows.nth(i).locator('input[type=checkbox]').first().check()
-  await page.getByRole('region', { name: '고른 항목 일괄 처리' }).getByRole('button', { name: '선택한 2개 해제' }).click()
+  await page.getByRole('region', { name: '선택한 항목 일괄 처리' }).getByRole('button', { name: '선택한 2개 해제' }).click()
   await expect(page.locator('.field-done')).toContainText('2건')
   await expect(bodyRows).toHaveCount(0)
 })

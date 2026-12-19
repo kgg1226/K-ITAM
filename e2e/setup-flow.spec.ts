@@ -124,6 +124,6 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   for (let i = 0; i < Math.min(2, count); i++) {
     await rows.nth(i).locator('td:first-child input[type=checkbox]').check()
   }
-  await page.getByRole('region', { name: '고른 항목 일괄 처리' }).getByRole('button', { name: /^선택한 \d+개 해제$/ }).click()
+  await page.getByRole('region', { name: '선택한 항목 일괄 처리' }).getByRole('button', { name: /^선택한 \d+개 해제$/ }).click()
   await expect(page.locator('.field-done')).toContainText('해제')
 })

@@ -26,7 +26,7 @@ test('등록 칸에서 관리 책임자를 고르면 이관 대기 — 상세에
   const pick = page.getByLabel('관리 책임자', { exact: true })
   // 처음 값은 "나중에 지정", 도움말은 칸에 이어진 설명이다
   await expect(pick.locator('option:checked')).toHaveText('나중에 지정')
-  await expect(pick).toHaveAccessibleDescription('고른 사람이 자산 상세에서 이관을 확인해야 맡습니다.')
+  await expect(pick).toHaveAccessibleDescription('선택한 사람이 자산 상세에서 이관을 확인해야 맡습니다.')
   await page.getByLabel('이름', { exact: true }).fill(name)
   const myValue = await pick.locator('option', { hasText: me }).first().getAttribute('value')
   await pick.selectOption(myValue!)

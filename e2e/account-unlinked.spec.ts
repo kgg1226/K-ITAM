@@ -20,7 +20,7 @@ test('임직원과 이어지지 않은 시드 최고 관리자 — 공용계정 
 
   await page.goto('/ko/accounts/shared')
   const create = page.getByRole('button', { name: '공용 계정 등록' })
-  const line = page.getByText('임직원과 이어진 계정만 공용 계정을 만들 수 있습니다.', { exact: true })
+  const line = page.getByText('임직원과 연결된 계정만 공용 계정을 만들 수 있습니다.', { exact: true })
   if (linked) {
     await expect(create).toHaveCount(1)
     await expect(line).toHaveCount(0)
@@ -44,6 +44,6 @@ test('임직원과 이어지지 않은 시드 최고 관리자 — 공용계정 
     },
   })
   expect(res.status()).toBe(400)
-  expect(((await res.json()) as { message?: string }).message).toBe('임직원과 이어진 계정만 공용 계정을 만들 수 있습니다.')
+  expect(((await res.json()) as { message?: string }).message).toBe('임직원과 연결된 계정만 공용 계정을 만들 수 있습니다.')
   expect(errors).toEqual([])
 })

@@ -11,7 +11,7 @@ import { ensurePeople, watchErrors } from './helpers'
  * 소프트웨어는 이름으로 찾아 다시 쓴다 — 돌릴 때마다 쌓이지 않게. 실제 개인정보를 쓰지 않는다.
  */
 
-const SW = 'E2E R-90 고르기 칸'
+const SW = 'E2E R-90 선택 칸'
 const PLAN = 'Team'
 
 async function ok<T>(page: Page, method: 'post' | 'get', url: string, data?: unknown): Promise<T> {
@@ -83,7 +83,7 @@ test('다 — 삭제 칸 설명은 넷을 적고, 막히면 걸린 것을 다 �
   const { id } = await r90Software(page)
   await page.goto(`/ko/software/${id}?do=delete`)
   const box = page.getByRole('region', { name: '소프트웨어 삭제' })
-  await expect(box.locator('.contract__confirm > p')).toHaveText('플랜 · 계정 · 계약 대상 · 지난 달 비용 기록이 없는 소프트웨어만 지울 수 있습니다. 되돌릴 수 없습니다.')
+  await expect(box.locator('.contract__confirm > p')).toHaveText('플랜 · 계정 · 계약 대상 · 지난 달 비용 기록이 없는 소프트웨어만 지울 수 있습니다. 복원할 수 없습니다.')
   await box.getByRole('button', { name: '삭제' }).click()
   await expect(box.locator('.field-error')).toHaveText('지울 수 없습니다 — 플랜 1개 · 계정 1개')
   // 지워지지 않았다

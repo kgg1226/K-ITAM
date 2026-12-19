@@ -101,8 +101,8 @@ test('소프트웨어 상세 — 딱 채우는 할당은 되고, 넘게 되면 �
 
   // ── 직무로 여럿 — 빈 시트가 남았어도 고른 수가 넘으면 줄이 선다(0/1). 붙인 뒤라 고른 사람은 비어 있다 ──
   await form.getByRole('searchbox').fill('')
-  await form.getByLabel('직무로 고르기').selectOption({ label: `${role} (재직 2명)` })
-  await form.getByRole('button', { name: '고르기' }).click()
+  await form.getByLabel('직무로 선택').selectOption({ label: `${role} (재직 2명)` })
+  await form.getByRole('button', { name: '선택', exact: true }).click()
   await expect(form.getByLabel(r1.name, { exact: true })).toBeChecked()
   await form.getByLabel('플랜', { exact: true }).selectOption({ label: '상한 하나' })
   await expect(cap.locator('.seat-cap__num')).toHaveText('0/1')

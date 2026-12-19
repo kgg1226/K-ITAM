@@ -96,7 +96,7 @@ test('관리자 — ⋯ 에서 열어 예시 파일을 고쳐 올리고, 네 가
   await expect(errs.nth(0)).toContainText(`자산번호를 찾을 수 없습니다: "없는-${tag}"`)
   await expect(errs.nth(1)).toContainText('7행')
   await expect(errs.nth(1)).toContainText('구매가는 0 이상의 원 단위 정수로 적으십시오.')
-  await expect(errs.nth(1)).toContainText('취득일이 오늘 뒤입니다.')
+  await expect(errs.nth(1)).toContainText('취득일 — 미래 날짜 불가')
   const apply = preview.getByRole('button', { name: '오류 2줄을 빼고 2대 적용' })
   await expect(apply).toBeEnabled()
 

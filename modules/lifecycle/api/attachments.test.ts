@@ -15,7 +15,7 @@ const { ATTACHMENT_BODY_MAX_BYTES, ATTACHMENT_MAX_BYTES, createAttachment } = aw
 
 /**
  * 첨부 본문 상한(리뷰 R-87 · 03-decisions 13-176 ① · 03-flows 16). 상한과 같은 10MB 파일은 받는다. 10MB 를 넘은 파일은 어디서
- * 막히든 "10MB 까지 받습니다." 다. 본문이 상한(11MB)을 넘으면 읽기 전에 413, 읽지 못한 본문은 "파일을 골라야 합니다." 가 아니다.
+ * 막히든 "10MB 까지 받습니다." 다. 본문이 상한(11MB)을 넘으면 읽기 전에 413, 읽지 못한 본문은 "파일을 선택해야 합니다." 가 아니다.
  */
 
 const ASSET = '00000000-0000-4000-8000-0000000000aa'
@@ -67,7 +67,7 @@ describe('첨부 본문 상한 — 파일 크기별 (R-87)', () => {
     expect(createAttachment).not.toHaveBeenCalled()
   })
 
-  it('proxy 가 10MB 에서 자른 본문(고치기 전의 모습)은 "파일을 골라야 합니다." 가 아니라 읽지 못했다고 말한다', async () => {
+  it('proxy 가 10MB 에서 자른 본문(고치기 전의 모습)은 "파일을 선택해야 합니다." 가 아니라 읽지 못했다고 말한다', async () => {
     const { bytes, type } = await body(10_485_760)
     const cut = bytes.slice(0, ATTACHMENT_MAX_BYTES)
     expect(await send(request(cut, type, bytes.byteLength))).toEqual({
@@ -75,12 +75,12 @@ describe('첨부 본문 상한 — 파일 크기별 (R-87)', () => {
     })
   })
 
-  it('파일 칸이 없으면 지금처럼 "파일을 골라야 합니다."', async () => {
+  it('파일 칸이 없으면 지금처럼 "파일을 선택해야 합니다."', async () => {
     const form = new FormData()
     form.set('assetId', ASSET)
     const res = new Response(form)
     const bytes = new Uint8Array(await res.arrayBuffer())
-    expect(await send(request(bytes, res.headers.get('content-type')!))).toEqual({ status: 400, message: '파일을 골라야 합니다.' })
+    expect(await send(request(bytes, res.headers.get('content-type')!))).toEqual({ status: 400, message: '파일을 선택해야 합니다.' })
   })
 })
 
@@ -103,7 +103,7 @@ describe('화면의 말 — 413 은 어디서 막혔든 같은 말 (R-87)', () =
 
   it('api 의 말은 그대로, JSON 이 아닌 다른 실패는 지금처럼 "처리하지 못했습니다."', async () => {
     const { attachmentMessage } = await import('../pages/attachment-actions')
-    expect(await attachmentMessage(Response.json({ message: '파일을 골라야 합니다.' }, { status: 400 }))).toBe('파일을 골라야 합니다.')
+    expect(await attachmentMessage(Response.json({ message: '파일을 선택해야 합니다.' }, { status: 400 }))).toBe('파일을 선택해야 합니다.')
     expect(await attachmentMessage(new Response('<html>502</html>', { status: 502 }))).toBe('처리하지 못했습니다. 잠시 뒤 다시 시도하십시오.')
   })
 })

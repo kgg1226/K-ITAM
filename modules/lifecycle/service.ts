@@ -914,7 +914,7 @@ export async function updateAsset(
       const { asset, event, assetNo } = reposIn(tx)
       const before = await asset.findById(input.id)
       if (!before) throw new NotFound(input.id)
-      if (before.opStatus === 'DISPOSED') throw new Conflict('폐기된 자산은 고칠 수 없습니다.')
+      if (before.opStatus === 'DISPOSED') throw new Conflict('폐기된 자산은 수정할 수 없습니다.')
 
       if (input.serial && input.serial !== before.serial) {
         const dup = await asset.findBySerial(input.serial)
@@ -926,7 +926,7 @@ export async function updateAsset(
       // ── 자산번호 ──
       const typedChange = typedNo !== undefined && typedNo !== before.assetNo
       if (input.reissueAssetNo) {
-        if (typedChange) throw new Invalid('자산번호를 직접 고쳤으면 새 번호를 함께 받을 수 없습니다. 둘 중 하나만 고르십시오.')
+        if (typedChange) throw new Invalid('자산번호를 직접 수정했으면 새 번호를 함께 받을 수 없습니다. 둘 중 하나만 선택하십시오.')
         if (input.classId === before.classId) throw new Invalid('새 번호는 분류를 바꿀 때만 받을 수 있습니다.')
       }
       let nextNo = before.assetNo
@@ -988,7 +988,7 @@ export async function updateAsset(
   const sent = transfer as { asset: ManagerRow; personId: string; reason: string } | null
   if (sent) await notifyManagerTransfer(sent.asset, sent.personId, sent.reason)
   // 관리 책임자 자격으로 고쳤으면 최고 관리자에게 알린다 — 커밋 뒤(03-flows 21 "보고")
-  if (byManager) await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, '자산 정보를 고쳤습니다', PATH_EDIT)
+  if (byManager) await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, '자산 정보를 수정했습니다', PATH_EDIT)
 }
 
 /**
@@ -1003,7 +1003,7 @@ export async function updateAssetNoReplace(ctx: Ctx, input: { id: string; versio
     const { asset, event } = reposIn(tx)
     const before = await asset.findById(input.id)
     if (!before) throw new NotFound(input.id)
-    if (before.opStatus === 'DISPOSED') throw new Conflict('폐기된 자산은 고칠 수 없습니다.')
+    if (before.opStatus === 'DISPOSED') throw new Conflict('폐기된 자산은 수정할 수 없습니다.')
     if (before.version !== input.version) throw new Conflict(ko.stale)
     if (before.noReplace === input.noReplace) return false
     const after = { ...before, noReplace: input.noReplace }
@@ -1016,7 +1016,7 @@ export async function updateAssetNoReplace(ctx: Ctx, input: { id: string; versio
     return true
   })
   if (changed && byManager) {
-    await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, '자산 정보를 고쳤습니다', PATH_DETAIL)
+    await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, '자산 정보를 수정했습니다', PATH_DETAIL)
   }
 }
 
@@ -1075,7 +1075,7 @@ export async function runAction(
     let note: string | null = null
     switch (input.action) {
       case 'ASSIGN': {
-        if (!input.holderId) throw new Invalid('사용자를 골라야 합니다.')
+        if (!input.holderId) throw new Invalid('사용자를 선택해야 합니다.')
         const loan = before.classId && removable.has(before.classId) ? await loanOf(ctx, input.loan ?? {}, kstToday(now)) : null
         after = ruleAssign(before, input.holderId, grade, loan)
         break
@@ -1329,7 +1329,7 @@ async function notifyManagerTransfer(a: AssetBrief, personId: string, reason: st
     href: `/assets/${a.id}`,
     title: `관리 책임 이관 요청 — ${labelOf(a)}`,
     body: `최고 관리자가 회원님을 ${labelOf(a)} 의 관리 책임자로 지정했습니다. 사유: ${reason}\n` +
-      '자산 상세의 "관리 책임 이관 요청" 상자에서 확인하면 수정 · 할당 · 회수 · 초기화 완료와 첨부 올리기를 맡습니다.',
+      '자산 상세의 "관리 책임 이관 요청" 상자에서 확인하면 수정 · 할당 · 회수 · 초기화 완료와 첨부 업로드를 맡습니다.',
     targetId: a.id,
     toPersonIds: [personId],
   })

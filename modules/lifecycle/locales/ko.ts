@@ -12,7 +12,7 @@ export const ko = {
   listEmptyFiltered: '조건에 맞는 자산이 없습니다.',
   colNo: '자산번호',
   colOpStatus: '운영 상태',
-  colTags: '꼬리표',
+  colTags: '태그',
   colWarranty: '무상 수리 만료',
   // 자산 목록 위 세 카드(03-decisions 13-234 · 리뷰 R-152, 시안 AssetsInfo) — 글은 시안 그대로
   infoStatus: '운영 상태',
@@ -50,7 +50,7 @@ export const ko = {
   attrEmptyClear: (label: string) => `${label} 값이 빈 자산 필터 해제`,
   attrEmptyClearBlocked: '필터 해제',
   attrEmptyBlocked: {
-    gone: '필터를 걸 속성이 없습니다 — 지워졌거나 주소가 틀렸습니다. 그래서 목록이 비어 있습니다.',
+    gone: '필터를 걸 속성이 없습니다 — 지워졌거나 주소가 잘못되었습니다. 그래서 목록이 비어 있습니다.',
     hidden: '상세 정보(분류별 속성)를 볼 수 없어 이 필터를 쓸 수 없습니다. 그래서 목록이 비어 있습니다.',
   } as Record<'gone' | 'hidden', string>,
   // 날짜 거르기의 값 — 무상 수리 만료는 앞 둘, 내용연수 만료는 넷("올해" · "내년" — 한국 시간 달력 해, 03-decisions 13-199 ①)
@@ -62,14 +62,14 @@ export const ko = {
 
   assetNewTitle: '자산 등록',
   editTitle: '자산 수정',
-  formHelp: '분류를 먼저 고르면 그 분류의 입력칸이 나타납니다. 자산번호는 저장할 때 양식에서 자동으로 붙습니다.',
+  formHelp: '분류를 먼저 선택하면 그 분류의 입력칸이 나타납니다. 자산번호는 저장할 때 양식에서 자동으로 붙습니다.',
   fieldName: '이름',
   fieldSerial: '시리얼',
   fieldAssetNo: '자산번호',
   reissueAssetNo: '새 자산번호 받기',
-  reissueHelp: '분류를 바꿨습니다. 켜면 새 분류의 코드로 번호를 새로 받습니다. 실물에 라벨을 붙였다면 번호를 바꾸면 라벨과 어긋납니다.',
-  reissueBlocked: '자산번호를 직접 고쳤으면 새 번호를 함께 받을 수 없습니다.',
-  assetNoHelp: '실물에 라벨을 붙였다면 번호를 바꾸면 라벨과 어긋납니다. 바뀌기 전 번호는 이력에 남습니다.',
+  reissueHelp: '분류를 바꿨습니다. 켜면 새 분류의 코드로 번호를 새로 받습니다. 실물에 라벨을 붙였다면 번호를 바꾸면 라벨과 불일치합니다.',
+  reissueBlocked: '자산번호를 직접 수정했으면 새 번호를 함께 받을 수 없습니다.',
+  assetNoHelp: '실물에 라벨을 붙였다면 번호를 바꾸면 라벨과 불일치합니다. 바뀌기 전 번호는 이력에 남습니다.',
   // 자산번호 · 시리얼이 겹쳤을 때 안내 줄 아래 두 가지(screens "자산 등록·수정", 리뷰 R-65 다)
   dupGoExisting: '기존 자산으로 이동',
   dupKeepEditing: '그대로 편집',
@@ -89,7 +89,7 @@ export const ko = {
   historyAll: '전체 보기',
   historyFold: '접기',
   editAssetNo: '번호 수정',
-  changeClass: '분류 바꾸기',
+  changeClass: '분류 변경',
 
   detailBasic: '기본 정보',
   // 끝나는 날의 정의 — 라이프사이클 ◆ 이름의 `title`(03-decisions 13-252 · 13-247)
@@ -102,7 +102,7 @@ export const ko = {
   // 등록 · 수정 칸의 관리 책임자 고르기(03-flows 21 "자산 등록 · 수정 칸에서 지정할 때", 03-decisions 13-98 · 리뷰 R-53)
   formManagerLater: '나중에 지정',
   formManagerKeep: '바꾸지 않음',
-  formManagerHelp: '고른 사람이 자산 상세에서 이관을 확인해야 맡습니다.',
+  formManagerHelp: '선택한 사람이 자산 상세에서 이관을 확인해야 맡습니다.',
   formManagerNow: (manager: string | null, pending: string | null) =>
     `지금 ${manager ?? '없음'}${pending ? ` · 이관 대기 — ${pending}` : ''}`,
   /** 정보 상자 하나의 이름(13-63 원칙 ④, 리뷰 R-47) — 기본 정보 · 상세 정보 · 구매 정보 · 첨부를 묶는다 */
@@ -153,7 +153,7 @@ export const ko = {
   pickHolder: '사용자',
   repairTo: '어디로 돌려보낼지',
   wipeNote: '초기화를 완료하면 사용자가 비워지고 등급이 1/1/1 로 내려갑니다.',
-  disposeNote: '폐기는 되돌릴 수 없습니다.',
+  disposeNote: '폐기는 복원할 수 없습니다.',
   // 폐기 확인(03-decisions 13-10 · R-35) — 자산번호 · 시리얼을 다시 적고 사유를 받는다
   disposeConfirmHelp: '맞는 자산인지 확인하려고 자산번호와 시리얼을 다시 적습니다. 대소문자와 앞뒤 빈칸은 따지지 않습니다.',
   disposeConfirmNo: '자산번호 다시 적기',
@@ -179,15 +179,15 @@ export const ko = {
     metaLeft: (n: number) => (n === 0 ? '오늘' : `${n}일 남음`),
     metaPast: (n: number) => `${n}일 지남`,
     history: (from: string, to: string) => `${from} → ${to}`,
-    pick: '고르기',
+    pick: '선택',
   },
-  loanApproverMissing: '승인자를 골라야 합니다.',
+  loanApproverMissing: '승인자를 선택해야 합니다.',
   loanReasonMissing: '사유를 적어야 합니다.',
   loanReasonTooLong: (max: number) => `사유는 ${max}자까지입니다.`,
-  loanDueMissing: '반납 예정일을 골라야 합니다.',
+  loanDueMissing: '반납 예정일을 선택해야 합니다.',
   loanDueAfterToday: '오늘보다 뒤여야 합니다',
   loanDueAfter: '지금 예정일보다 뒤여야 합니다',
-  loanApproverLeft: '퇴사한 임직원은 승인자로 고를 수 없습니다.',
+  loanApproverLeft: '퇴사한 임직원은 승인자로 선택할 수 없습니다.',
   loanExtendReport: '대여를 연장했습니다',
   // ── 기기 반출입(screens "자산 상세" 2026-12-17, 03-flows 29, 03-decisions 13-256, 리뷰 R-194) ──
   carry: {
@@ -212,14 +212,14 @@ export const ko = {
   },
   /** 반출 사유(06-glossary "상태값" `CarryOutReason`) */
   carryReason: { REPAIR: '수리 맡김', INSTALL: '외부 설치', TRIP: '출장/행사', OTHER: '기타' } as Record<string, string>,
-  carryOutMissing: '반출일을 골라야 합니다.',
-  carryNotFuture: '오늘 또는 앞이어야 합니다',
-  carryReasonMissing: '사유를 골라야 합니다.',
+  carryOutMissing: '반출일을 선택해야 합니다.',
+  carryNotFuture: '미래 날짜 불가',
+  carryReasonMissing: '사유를 선택해야 합니다.',
   carryMemoMissing: '메모를 적어야 합니다.',
   carryMemoTooLong: (max: number) => `메모는 ${max}자까지입니다.`,
-  carryDueMissing: '반입 예정일을 골라야 합니다.',
+  carryDueMissing: '반입 예정일을 선택해야 합니다.',
   carryBeforeOut: '반출일보다 앞설 수 없습니다',
-  carryInMissing: '반입일을 골라야 합니다.',
+  carryInMissing: '반입일을 선택해야 합니다.',
   carryExtendReport: '반입을 연장했습니다',
   carryOutReport: '반출을 기록했습니다',
   carryInReport: '반입을 기록했습니다',
@@ -261,7 +261,7 @@ export const ko = {
   addAsset: '자산 등록',
   back: '목록으로',
   // 관리 책임 이관 확인 상자의 본문 — 하드웨어 자산을 맡으면 하는 일(나머지 말은 core 의 managerText, 단계 U-5b)
-  assetTransferBody: '최고 관리자가 회원님을 이 자산의 관리 책임자로 지정했습니다. 확인하면 수정 · 할당 · 회수 · 초기화 완료와 첨부 올리기를 맡습니다.',
+  assetTransferBody: '최고 관리자가 회원님을 이 자산의 관리 책임자로 지정했습니다. 확인하면 수정 · 할당 · 회수 · 초기화 완료와 첨부 업로드를 맡습니다.',
 
 
   // 첨부 (03-flows 16)
@@ -270,10 +270,10 @@ export const ko = {
   /** 첨부 0건의 한 줄(13-119, 리뷰 R-47) — "첨부자료 0건" */
   attachNone: (title: string) => `${title} 0건`,
   attachHelp: '10MB 까지',
-  attachUpload: '올리기',
+  attachUpload: '업로드',
   attachFile: '파일',
   attachDelete: '지우기',
-  attachDeleteConfirm: (name: string) => `첨부 파일(${name})을 지울까요? 되돌릴 수 없습니다.`,
+  attachDeleteConfirm: (name: string) => `첨부 파일(${name})을 지울까요? 복원할 수 없습니다.`,
   attachFailed: '처리하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
   /** 본문이 상한을 넘어 막혔을 때(413) — nginx 가 막으면 본문이 우리 JSON 이 아니다(13-176 ①). api 의 말과 같다 */
   attachTooBig: '10MB 까지 받습니다.',
@@ -302,19 +302,19 @@ export const ko = {
   classAssetsHolder: '사용자',
   classAssetsStatus: '상태',
   // 일괄 처리(03-decisions ⑩ S-5, step-U U-12c) — 건마다 동작 api 를 부르고 건별 결과를 보인다
-  pickAllAssets: '이 쪽의 자산 모두 고르기',
-  pickAsset: (no: string) => `${no} 고르기`,
+  pickAllAssets: '이 쪽의 자산 모두 선택',
+  pickAsset: (no: string) => `${no} 선택`,
   bulkAssign: '사용자 지정',
   bulkAssignTo: '지정할 사용자',
-  bulkAssignPick: '사용자를 고르십시오',
+  bulkAssignPick: '사용자를 선택하십시오',
   bulkAssignRun: '지정',
-  bulkAssignHelp: '고른 자산마다 따로 할당합니다. 재고가 아니거나 분실 처리 중인 자산은 지정하지 않고 이유를 보입니다.',
+  bulkAssignHelp: '선택한 자산마다 따로 할당합니다. 재고가 아니거나 분실 처리 중인 자산은 지정하지 않고 이유를 보입니다.',
   bulkRunning: (done: number, all: number) => `처리 중 ${done} / ${all}`,
   bulkDone: (ok: number) => `${ok}대를 지정했습니다.`,
-  bulkFailed: (n: number) => `${n}대는 지정하지 못했습니다 — 고른 채로 남겨 두었습니다.`,
+  bulkFailed: (n: number) => `${n}대는 지정하지 못했습니다 — 선택한 채로 남겨 두었습니다.`,
   bulkFailedOne: (no: string, why: string) => `${no} — ${why}`,
   /** 고른 행이 쪽을 넘어 남을 때(03-decisions 13-13) — 막대의 "n개 선택" 뒤 */
-  bulkElsewhere: (m: number) => `다른 쪽에서 고른 ${m}대 포함`,
+  bulkElsewhere: (m: number) => `다른 쪽에서 선택한 ${m}대 포함`,
   /** 결과 목록의 한 줄 — 지금 쪽에 없는 자산은 표에서 보이지 않으므로 표시한다 */
   bulkOtherPage: '다른 쪽',
   // 일괄 상태 변경(03-decisions 13-10) — 폐기는 없다
@@ -323,9 +323,9 @@ export const ko = {
   // 자산 목록의 거르기를 그대로 내보내기 화면으로(03-decisions 13-183) — 거르기가 걸렸고 `export` 수정이 있을 때만
   exportFiltered: '이 조건으로 내보내기 →',
   bulkStatusTo: '할 처리',
-  bulkStatusPick: '처리를 고르십시오',
-  bulkStatusRun: '바꾸기',
-  bulkStatusHelp: '고른 자산마다 따로 처리합니다. 그 처리를 할 수 없는 상태의 자산은 바꾸지 않고 까닭을 보입니다. 폐기는 자산 상세에서 한 대씩 합니다.',
+  bulkStatusPick: '처리를 선택하십시오',
+  bulkStatusRun: '변경',
+  bulkStatusHelp: '선택한 자산마다 따로 처리합니다. 그 처리를 할 수 없는 상태의 자산은 바꾸지 않고 사유를 보입니다. 폐기는 자산 상세에서 한 대씩 합니다.',
   bulkStatusDone: (label: string, ok: number) => `${label} — ${ok}대를 처리했습니다.`,
-  bulkStatusFailed: (n: number) => `${n}대는 처리하지 못했습니다 — 고른 채로 남겨 두었습니다.`,
+  bulkStatusFailed: (n: number) => `${n}대는 처리하지 못했습니다 — 선택한 채로 남겨 두었습니다.`,
 } as const

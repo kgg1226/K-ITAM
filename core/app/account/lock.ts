@@ -109,7 +109,7 @@ export async function unlockLoginOfPerson(
   // 대상 글은 그 사람 이름(13-159 ④). 이메일은 적지 않는다
   await writeChangeLog(tx, ctx, {
     entity: 'user', entityId: login.id, type: 'LOGIN_UNLOCK',
-    label: `로그인 막음 풀림 — 퇴사 되돌리기(${await loginWordOf(tx, login.id)})`,
+    label: `로그인 막음 풀림 — 퇴사 취소(${await loginWordOf(tx, login.id)})`,
     action: 'UPDATE', before: { reason: 'PERSON_LEFT' }, after: null,
   })
   return { unlockedUserId: login.id }
@@ -127,7 +127,7 @@ export async function maskLoginOfEmail(tx: Tx, ctx: Ctx, email: string): Promise
   // 파기 — 가릴 것이 이름이라 id 앞 여덟 자리로 둔다(13-159 ④ 의 예외)
   await writeChangeLog(tx, ctx, {
     entity: 'user', entityId: login.id, type: 'LOGIN_MASK',
-    label: `계정 가림 — 파기(계정 ${login.id.slice(0, 8)})`,
+    label: `계정 마스킹 — 파기(계정 ${login.id.slice(0, 8)})`,
     action: 'UPDATE', before: null, after: { masked: true },
   })
   return { maskedUserId: login.id }

@@ -182,7 +182,7 @@ describe('최고 관리자 지정 · 해제(03-decisions 8-2)', () => {
     // 이 파일의 SU 를 설치 때의 기본 계정처럼 둔다(사람과 이어지지 않은 최고 관리자)
     await expect(saveUserPermissions(su, {
       userId: A, groupIds: [], levels: {}, ipRestricted: false, superadmin: true, reason: '운영 이관',
-    })).rejects.toThrow(/임직원과 이어진 계정만/)
+    })).rejects.toThrow(/임직원과 연결된 계정만/)
 
     const p = await person(`${A}@example.com`)
     await prisma.session.create({ data: { id: id('s2'), token: id('t2'), userId: A, expiresAt: new Date(Date.now() + 3_600_000) } })

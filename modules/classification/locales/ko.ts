@@ -18,7 +18,7 @@ export const ko = {
   classColCode: '코드',
   classColAssets: '자산',
   classSideLabel: '분류 수정 영역',
-  classPickHint: '목록에서 분류를 고르면 여기서 이름 · 코드를 고치고 옮깁니다.',
+  classPickHint: '목록에서 분류를 선택하면 여기서 이름 · 코드를 수정하고 옮깁니다.',
   classPickHintView: '분류를 선택하면 상세가 표시됩니다.', // 수정 권한이 없는 사람(13-230)
   classEditTitle: '분류 수정',
   classNewTitle: '새 분류',
@@ -59,7 +59,7 @@ export const ko = {
   moveTitle: '옮기기',
   moveTo: '새 상위 분류',
   moveToRoot: '(맨 위 — 대분류로)',
-  movePick: '새 상위를 고르면 옮기면 바뀌는 것이 나옵니다.',
+  movePick: '새 상위를 선택하면 옮기면 바뀌는 것이 나옵니다.',
   classMoveConfirm: '옮기기 확정',
   moveLevel: '단계',
   moveChildren: '함께 옮겨지는 하위 분류',
@@ -92,8 +92,8 @@ export const ko = {
   // 빈 분류 — "속성 추가" 는 머리의 주 단추다(13-119). 추가할 수 없는 사람에게는 할 일을 적지 않는다(리뷰 R-77 라)
   attrEmpty: "이 분류에는 속성이 없습니다. 머리의 '속성 추가' 로 첫 속성을 추가하십시오.",
   attrEmptyReadOnly: '이 분류에는 속성이 없습니다.',
-  attrPickClass: '분류를 먼저 고르십시오.',
-  attrClassGone: '고른 분류가 없습니다. 지워졌을 수 있습니다. 다시 고르십시오.',
+  attrPickClass: '분류를 먼저 선택하십시오.',
+  attrClassGone: '선택한 분류가 없습니다. 지워졌을 수 있습니다. 다시 선택하십시오.',
   /** 머리 주 단추 · 추가 칸(13-119, 리뷰 R-47) — 예전에는 표 아래 늘 펼쳐진 폼, 분류 고르기는 "불러오기" 단추였다 */
   attrAdd: '속성 추가',
   attrAddClose: '속성 추가 닫기',
@@ -118,7 +118,7 @@ export const ko = {
   attrTplTitle: '기본 속성 템플릿',
   attrTplTarget: (name: string) => `${name}에 추가`,
   attrTplClose: '닫기',
-  attrTplHelp: '자산 관리에서 자주 쓰는 속성을 묶어 둔 양식입니다. 필요한 항목만 골라 지금 분류에 추가하고, 나머지는 직접 추가하십시오.',
+  attrTplHelp: '자산 관리에서 자주 쓰는 속성을 묶어 둔 양식입니다. 필요한 항목만 선택해 지금 분류에 추가하고, 나머지는 직접 추가하십시오.',
   attrTplCount: (all: number, free: number) => `${all}개 · 새로 추가할 수 있는 것 ${free}개`,
   attrTplAll: '전체 선택',
   attrTplExists: '이미 있음',
@@ -126,7 +126,7 @@ export const ko = {
   // 타입의 다섯 값(06-glossary "화면 표기 단어집", 리뷰 R-44) — 기술 용어는 옮기지 않는다: 텍스트 · 선택 목록
   attrTplType: { text: '텍스트', number: '숫자', date: '날짜', boolean: '예 / 아니요', select: '선택 목록' } as Record<string, string>,
   attrTplSelect: (options: string) => `선택 목록 (${options})`,
-  attrTplNote: '이미 있는 항목(이 분류나 상위 분류에 같은 키가 있음)은 고를 수 없습니다. 가져온 항목은 직접 추가한 항목과 똑같이 고치고 지울 수 있습니다.',
+  attrTplNote: '이미 있는 항목(이 분류나 상위 분류에 같은 키가 있음)은 선택할 수 없습니다. 가져온 항목은 직접 추가한 항목과 똑같이 수정하고 지울 수 있습니다.',
   /** 항목 체크 칸 묶음의 이름(화면에는 숨김 — 읽기 프로그램용) */
   attrTplRows: (name: string) => `${name} 템플릿 항목`,
   attrTplPicked: (n: number) => `${n}개 선택`,
@@ -138,7 +138,7 @@ export const ko = {
   attrEdit: '수정',
   attrEditTitle: '속성 수정',
   attrEditSide: '속성 수정 칸',
-  attrEditPick: '줄 끝의 "수정" 을 누르면 여기에서 고칩니다.',
+  attrEditPick: '줄 끝의 "수정" 을 누르면 여기에서 수정합니다.',
   attrEditGone: '고칠 속성이 없습니다. 지워졌을 수 있습니다.',
   attrEditClose: '속성 수정 닫기',
   attrMore: (label: string) => `${label} 더 보기`,

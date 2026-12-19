@@ -95,9 +95,9 @@ test('비용 월별 — 위 세 카드 · 달별 막대(기록 없음 · ₩0) �
   await expect(accrued.locator('.info-card__big')).toHaveText('₩4,550,000')
   await expect(accrued.getByRole('img')).toHaveAttribute('aria-label', '관리용 월간 비용 구성 — 연 결제 2 ₩3,100,000, 월 결제 1 ₩1,050,000, 일회성 1 ₩400,000')
   await expect(accrued.locator('.sw-legend li')).toHaveText(['연 결제 2 ₩3,100,000', '월 결제 1 ₩1,050,000', '일회성 1 ₩400,000'])
-  const onetime = card(page, '일회성 몫')
+  const onetime = card(page, '일회성 비용')
   await expect(onetime.locator('.info-card__big')).toHaveText('₩400,000')
-  await expect(onetime.getByRole('img')).toHaveAttribute('aria-label', '일회성 몫 — 관리용 월간 비용의 9%')
+  await expect(onetime.getByRole('img')).toHaveAttribute('aria-label', '일회성 비용 — 관리용 월간 비용의 9%')
 
   // 달별 — 1 · 2월은 기록 시작 전 "기록 없음", 6 · 7월은 기록이 있는 0원 달 "₩0"(리뷰 207 ①), 나머지는 막대와 숨은 글
   const months = page.locator('.bars li')
@@ -151,7 +151,7 @@ test('값이 적을 때 — 기록이 없는 기간은 세 카드 ₩0, 그래�
       await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
       await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(23, 24, 28)')
     }
-    for (const name of ['실제 지출', '관리용 월간 비용', '일회성 몫']) await expect(card(page, name).locator('.info-card__big'), name).toHaveText('₩0')
+    for (const name of ['실제 지출', '관리용 월간 비용', '일회성 비용']) await expect(card(page, name).locator('.info-card__big'), name).toHaveText('₩0')
     await expect(page.locator('.cost-figs [role=img]')).toHaveCount(0)
     await expect(page.locator('.costs__block--card .empty')).toHaveText(['이 기간에 잡힌 비용이 없습니다.', '이 기간에 잡힌 비용이 없습니다.'])
     expect(await overflowsX(page)).toBe(false)

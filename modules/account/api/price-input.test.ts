@@ -22,7 +22,7 @@ const { createPlan, updatePlan, createSoftware } = await import('../service')
 
 const SW = '00000000-0000-4000-8000-0000000000aa'
 const PLAN = '00000000-0000-4000-8000-0000000000bb'
-const ONLY = '통화는 KRW · USD · JPY · EUR · CNH · GBP 가운데 하나로 고르십시오.'
+const ONLY = '통화는 KRW · USD · JPY · EUR · CNH · GBP 가운데 하나로 선택하십시오.'
 
 const json = (url: string, method: string, data: unknown) =>
   new Request(`http://localhost${url}`, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) })
