@@ -3934,11 +3934,6 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .sw-legend li { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
 .sw-legend__name { overflow: hidden; text-overflow: ellipsis; margin-right: 6px; }
 .sw-legend b { font-weight: 600; }
-.sw-seatbar { display: flex; height: 12px; gap: 2px; border-radius: 4px; overflow: hidden; }
-.sw-seatbar span { display: block; min-width: 2px; }
-.sw-seatbar__used { background: var(--a400); }
-.sw-seatbar__free { background: var(--a50); box-shadow: inset 0 0 0 1px var(--bd2); }
-.sw-seatbar__over { background: var(--red); }
 .sw-renewline { position: relative; height: 40px; margin: 4px 7px 0; }
 .sw-renewline__rule { position: absolute; left: 0; right: 0; top: 7px; height: 2px; background: var(--a200); }
 .sw-renewline__dot { position: absolute; top: 1px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--a700); }
