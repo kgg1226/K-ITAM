@@ -14,6 +14,7 @@ import { GuideReset, GuideSwitch, MuteList } from '@/core/ui/general-settings'
 import { Integrations } from '@/core/ui/integrations'
 import { canSeeEndpointIntegration, endpointIntegration } from '@/core/app/endpoint/read'
 import { canSeeCloudIntegration, cloudIntegration } from '@/core/app/cloud/read'
+import { findRemoteAccessIntegration } from '@/modules/ip-guard/reads'
 
 export default async function SettingsPage(props: { params: Promise<{ locale: string }> }) {
   const ctx = await requireCtx()
@@ -23,12 +24,14 @@ export default async function SettingsPage(props: { params: Promise<{ locale: st
   // 관리 책임자로 맡은 소프트웨어 — 받을 알림의 "관리 책임자 · Slack 외 1건" 꼬리표. 소프트웨어는 모듈의 표라 core 창구로 받는다.
   const managed = ctx.personId ? ((await managedByOf(ctx, [ctx.personId])).get(ctx.personId) ?? []) : []
   const software = managed.filter((m) => m.kind === 'software').map((m) => m.label)
-  const [rows, guides, endpoint, cloud] = await Promise.all([
+  const [rows, guides, endpoint, cloud, remote] = await Promise.all([
     listMyNotifications(ctx, software), dismissedGuidesOf(ctx),
     // 외부 연동(13-278 ④) — 연동 설정 권한자(최고 관리자)만
     canSeeEndpointIntegration(ctx) ? endpointIntegration() : Promise.resolve(null),
     // 클라우드 목록 대조(13-280 ④) — 같은 카드의 둘째 줄
     canSeeCloudIntegration(ctx) ? cloudIntegration() : Promise.resolve(null),
+    // 원격 접속 기록(13-281 · 리뷰 R-235) — 같은 카드의 셋째 줄, 접속 위치를 켰을 때만
+    canSeeEndpointIntegration(ctx) ? findRemoteAccessIntegration() : Promise.resolve(null),
   ])
 
   return (
@@ -62,7 +65,7 @@ export default async function SettingsPage(props: { params: Promise<{ locale: st
           </div>
         </div>
       </div>
-      {endpoint && cloud && <Integrations endpoint={endpoint} cloud={cloud} />}
+      {endpoint && cloud && <Integrations endpoint={endpoint} cloud={cloud} remote={remote} />}
     </section>
   )
 }

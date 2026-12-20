@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
+import { toCsv } from '@/core/domain/csv/write'
 import { ipKey, isPrivateIp } from '@/core/domain/ip/addr'
 import { geoSourcePath, lookupGeo } from '@/core/infra/ip-geo'
 import { accessLocationMode } from '@/core/app/settings/access-location'
@@ -26,7 +27,7 @@ import { invalidateBlocks, invalidateGuard, loadGuard } from '@/core/app/access/
 import type {
   LoginFilterCountsDto, LoginFilterDto, LoginLogExportDto, LoginLogRowDto, LoginTagDto, LoginWeekCountsDto,
   BlockDto, IpAllowDto, IpGuardDto, IpGuardState, LogReviewDto,
-  AccessImportApplyDto, AccessImportPreviewDto, AccessListDto,
+  AccessImportApplyDto, AccessImportPreviewDto, AccessListDto, RemoteAccessSourceDto,
 } from './dto'
 import { ko } from './locales/ko'
 import {
@@ -729,7 +730,7 @@ export async function getAccessImportPreview(ctx: Ctx, bytes: Uint8Array, now = 
  * 줄 넣기와 `ACCESS_LOCATION_IMPORT` 한 줄(건수만 — 이메일 · IP 는 싣지 않는다)이 한 트랜잭션.
  */
 export async function applyAccessImport(
-  ctx: Ctx, input: { bytes: Uint8Array; fingerprint: string }, now = new Date(),
+  ctx: Ctx, input: { bytes: Uint8Array; fingerprint: string; source: RemoteAccessSourceDto }, now = new Date(),
 ): Promise<AccessImportApplyDto> {
   requireAccess(ctx)
   const { cityCheck } = await requireOn()
@@ -743,13 +744,13 @@ export async function applyAccessImport(
     const r = await tx.accessLocation.createMany({
       data: take.map((d) => ({
         at: d.at, personId: d.personId, assetId: d.assetId, ip: d.ip, country: d.country, city: d.city,
-        workLocationId: d.workLocationId, status: d.status, abroad: d.abroad, importBatchId: batchId,
+        workLocationId: d.workLocationId, status: d.status, abroad: d.abroad, importBatchId: batchId, source: input.source,
       })),
       skipDuplicates: true,
     })
     await writeChangeLog(tx, ctx, {
       entity: 'access_location', entityId: batchId, type: 'ACCESS_LOCATION_IMPORT', label: ko.access.importTitle, action: 'CREATE',
-      after: { added: r.count, ...preview.counts, unconfirmed },
+      after: { added: r.count, ...preview.counts, unconfirmed, source: input.source },
     })
     return r.count
   }, { timeout: 120_000, maxWait: 10_000 })
@@ -812,11 +813,46 @@ export async function listAccessLocations(ctx: Ctx, q: AccessListQuery = {}): Pr
       return {
         id: r.id, at: kstStamp(r.at), person: { id: r.personId, name: names.get(r.personId) ?? '' },
         asset: a ? { id: a.id, assetNo: a.assetNo } : null,
-        region: regionText(r.country, r.city), place: r.workLocation?.name ?? null, status: r.status,
+        region: regionText(r.country, r.city), place: r.workLocation?.name ?? null, source: r.source, status: r.status,
         review: r.reviewResult && r.reviewedAt ? { result: r.reviewResult, at: kstToday(r.reviewedAt), by: actor(r.reviewedBy) } : null,
       }
     }),
   }
+}
+
+/**
+ * 예시 CSV(리뷰 R-235) — 파일 형식 안내 문장 대신 받는 파일(design-system v3.9). 머리는 화면 말 열 이름, 값은 지어낸 계정(example.com) ·
+ * 문서용 IP(RFC 5737)뿐이고 원장 값은 없다(임직원 가져오기 예시와 같은 꼴, 07-permissions "내려받기 지점").
+ */
+export function getAccessImportTemplate(ctx: Ctx): { body: string; filename: string } {
+  if (!canSeeAccessLocation(ctx)) throw new NotFound()
+  return {
+    filename: 'remote-access-example.csv',
+    body: toCsv(['일시', '계정', '출발지 IP', '기기'], [
+      ['2026-12-01 09:02', 'kim.minsu@example.com', '203.0.113.10', 'NB-0001'],
+      ['2026-12-01 21:40', 'lee.jiwon@example.com', '198.51.100.24', ''],
+    ]),
+  }
+}
+
+/**
+ * 가져오기 첫 단계 "출처" 칸의 기본값 — 지난번 가져온 기록의 출처(리뷰 R-235, 디자인 합의: 설치처는 대개 제품 하나라 두 번째부터는
+ * 고를 일이 없게). 처음이면 null(칸을 비워 두고 고르게 한다).
+ */
+export async function findLastAccessSource(ctx: Ctx): Promise<RemoteAccessSourceDto | null> {
+  requireAccess(ctx)
+  const last = await prisma.accessLocation.findFirst({ orderBy: { createdAt: 'desc' }, select: { source: true } })
+  return last?.source ?? null
+}
+
+/**
+ * 일반 설정 › 외부 연동 "원격 접속 기록" 줄(리뷰 R-235, 13-278 줄 꼴) — 접속 위치를 켰을 때만. 조회 API 어댑터가 아직 없어 가져오기로만
+ * 넣으므로 마지막으로 넣은 시각만 돌려준다. 최고 관리자 화면이라 권한은 부르는 쪽(일반 설정 화면)이 본다.
+ */
+export async function findRemoteAccessIntegration(): Promise<{ lastImportedAt: string | null } | null> {
+  if (!(await accessLocationMode()).on) return null
+  const last = await prisma.accessLocation.findFirst({ orderBy: { createdAt: 'desc' }, select: { createdAt: true } })
+  return { lastImportedAt: last ? kstToday(last.createdAt) : null }
 }
 
 /** 미확인 수 — 대시보드 오늘 할 일 "해외 접속 n건". 꺼져 있으면 0(03-flows 30 "끄기" — 오늘 할 일이 멈춘다) */

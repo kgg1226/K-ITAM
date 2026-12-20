@@ -44,6 +44,11 @@ export const ko = {
     colRegion: '지역',
     colPlace: '근무지',
     colReview: '확인',
+    // 원격 접속 기록의 출처(리뷰 R-235, 06-glossary RemoteAccessSource) — 기록 탭 "출처" 열 · 가져오기 "출처" 칸. 글자만, 태그 · 색 없음
+    colSource: '출처',
+    source: { VPN: 'VPN', SECURE_ACCESS: '보안 접속 서비스' } as Record<'VPN' | 'SECURE_ACCESS', string>,
+    sourcePick: '선택',
+    sourceRequired: '출처를 선택해야 합니다.',
     // 06-glossary "상태값" AccessLocationStatus — 화면에는 미확인 · 알 수 없음만 글자로 나온다
     status: { OK: '정상', UNCONFIRMED: '미확인', UNKNOWN: '알 수 없음', REVIEWED: '확인함' } as Record<'OK' | 'UNCONFIRMED' | 'UNKNOWN' | 'REVIEWED', string>,
     unconfirmed: '미확인',
@@ -56,15 +61,16 @@ export const ko = {
     filterAll: '전체',
     empty: '접속 위치 기록이 없습니다.',
     more: (n: number) => `전체 ${n}건 →`,
-    importOpen: '가져오기',
+    importOpen: '원격 접속 기록 가져오기',
     attribution: 'IP Geolocation by DB-IP',
     today: '해외 접속',
     // 가져오기
-    importTitle: '접속 위치 가져오기',
+    importTitle: '원격 접속 기록 가져오기',
     importSteps: ['파일 업로드', '미리보기', '적용', '결과'] as readonly string[],
     importStepsLabel: '가져오기 단계',
-    importCols: '열 — 일시 · 계정(이메일) · 출발지 IP · 기기 이름 또는 자산번호(선택)',
-    importFile: 'VPN 연결 기록 CSV',
+    // 파일 형식 안내는 화면 글 대신 예시 CSV 다운로드(design-system v3.9, 리뷰 R-235)
+    importExample: '예시 CSV 다운로드',
+    importFile: '원격 접속 기록 CSV',
     importLimit: 'CSV, 5MB · 20,000줄까지',
     importRun: '미리보기',
     importNoFile: '파일을 선택해야 합니다.',

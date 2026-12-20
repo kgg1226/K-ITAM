@@ -201,7 +201,7 @@ model LogReview {
 }
 
 /// 접속 위치 기록(02-data-model `access_location`, 03-flows 30, 03-decisions 13-257 · 리뷰 R-195). ip-guard 의 표 — 로그인 이력과 같은 권한 · 같은 1년 보관.
-/// VPN 접속 기록 CSV 를 가져와 한 줄씩 남긴다. (사람, 일시, IP) 가 같은 줄은 한 번만. reviewedBy 는 외래 키 없이 user.id 를 적는다(log_review 와 같은 까닭).
+/// 원격 접속 기록 CSV(VPN · 보안 접속 서비스, 리뷰 R-235)를 가져와 한 줄씩 남긴다. (사람, 일시, IP) 가 같은 줄은 한 번만. reviewedBy 는 외래 키 없이 user.id 를 적는다(log_review 와 같은 까닭).
 /// importBatchId 는 한 번의 적용을 묶는 값이다 — 자산 가져오기 표(import_batch, integrity)와 잇지 않는다(임직원 가져오기 13-240 과 같이 파일을 남기지 않음).
 model AccessLocation {
   id             String               @id @default(uuid()) @db.Uuid
@@ -222,6 +222,8 @@ model AccessLocation {
   reviewedBy     String?              @map("reviewed_by")
   reviewedAt     DateTime?            @map("reviewed_at")
   importBatchId  String               @map("import_batch_id") @db.Uuid
+  /// 원격 접속 기록의 출처(03-flows 30, 03-decisions 13-281 · 리뷰 R-235). 가져오기 한 번에 한 값 — 파일 하나는 제품 하나에서 나온다. 예전 기록은 VPN
+  source         RemoteAccessSource   @default(VPN)
   createdAt      DateTime             @default(now()) @map("created_at")
 
   person       Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
@@ -233,6 +235,12 @@ model AccessLocation {
   @@index([assetId])
   @@index([status])
   @@map("access_location")
+}
+
+/// 원격 접속 기록의 출처(리뷰 R-235) — VPN · 보안 접속 서비스(ZTNA · SSE 등). 화면에는 이 값의 말만 보이고 색 · 태그는 쓰지 않는다
+enum RemoteAccessSource {
+  VPN
+  SECURE_ACCESS
 }
 
 /// 접속 위치 판정 — 정상 · 미확인(근무지와 다른 나라) · 알 수 없음(사설 · 판정 불가 · 근무지 없음) · 확인함

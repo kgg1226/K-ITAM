@@ -24,7 +24,12 @@ export { checkMemoError as reviewMemoError } from '@/core/domain/periodic-check'
 
 // ── 접속 위치 기록(03-flows 30, 03-decisions 13-257 · 리뷰 R-195) ─────────
 
-/** 가져오기 파일 상한 — 자산 가져오기(1MB · 2,000줄)보다 크게. VPN 기록은 한 달에 사람 수 × 근무일이라 줄이 많다 */
+/** 원격 접속 기록의 출처(리뷰 R-235) — 화면 선택 칸의 순서 */
+export const REMOTE_ACCESS_SOURCES = ['VPN', 'SECURE_ACCESS'] as const
+export type RemoteAccessSource = (typeof REMOTE_ACCESS_SOURCES)[number]
+export const isRemoteAccessSource = (v: unknown): v is RemoteAccessSource => (REMOTE_ACCESS_SOURCES as readonly unknown[]).includes(v)
+
+/** 가져오기 파일 상한 — 자산 가져오기(1MB · 2,000줄)보다 크게. 원격 접속 기록은 한 달에 사람 수 × 근무일이라 줄이 많다 */
 export const ACCESS_IMPORT_MAX_BYTES = 5 * 1024 * 1024
 export const ACCESS_IMPORT_MAX_ROWS = 20_000
 
@@ -32,7 +37,7 @@ export const ACCESS_IMPORT_MAX_ROWS = 20_000
 export const ACCESS_COLUMNS = ['at', 'email', 'ip', 'device'] as const
 export type AccessColumn = (typeof ACCESS_COLUMNS)[number]
 
-/** 머리 이름 — 화면 말이 정본이고, VPN 내보내기에 흔한 영문 이름도 받는다(소문자 · 공백 · 밑줄 무시) */
+/** 머리 이름 — 화면 말이 정본이고, VPN · 보안 접속 서비스 내보내기에 흔한 영문 이름도 받는다(소문자 · 공백 · 밑줄 무시) */
 const HEADER_NAMES: Record<AccessColumn, string[]> = {
   at: ['일시', '접속일시', '시각', 'time', 'timestamp', 'datetime', 'date', 'logintime', 'connecttime'],
   email: ['계정', '이메일', '계정(이메일)', 'email', 'user', 'username', 'account', 'login'],

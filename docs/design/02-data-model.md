@@ -852,7 +852,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 칸 | 비고 |
 |---|---|
 | id | uuid |
-| at | 접속 일시(CSV 의 값, 한국 시각으로 저장) |
+| at | 접속 일시(원격 접속 기록 CSV 의 값, 한국 시각으로 저장) |
 | personId | `person.id` |
 | assetId? | `asset.id` — CSV 에 자산번호 · 기기 이름이 있고 찾았을 때만 |
 | ip | 출발지 공인 IP(문자열). 1년 뒤 줄째 지운다 |
@@ -861,6 +861,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | abroad | 해외 여부(기본 false). 가져올 때 `country` 를 그 일시 근무지의 나라와 비교해 정한다 — 근무지가 없으면 `KR` 기준. 기록 탭 "해외" 필터와 가져오기 건수 줄의 기준 |
 | status | `OK` · `UNCONFIRMED` · `UNKNOWN`(판정 불가) · `REVIEWED` |
 | reviewResult? · reviewMemo? · reviewedBy? · reviewedAt? | 확인. 결과 `APPROVED` · `ISSUE`, `ISSUE` 면 메모 필수(500자). `reviewedBy` 는 `user.id`, 외래 키 없음 |
+| source | `RemoteAccessSource` — `VPN` · `SECURE_ACCESS`(보안 접속 서비스). 원격 접속 기록을 내보낸 제품의 종류(2026-12-20, 03-decisions 13-281 · 리뷰 R-235). 가져오기 첫 단계에서 고르고 그 파일의 모든 줄에 같은 값. 기본 `VPN` — 출처를 두기 전 기록은 모두 VPN 기록이었다 |
 | importBatchId | 적용마다 만든 묶음 값(uuid). `import_batch` 와 잇지 않는다 — 13-240 임직원 가져오기와 같이 파일을 남기지 않는다 |
 
 (personId, at, ip) 유일. `ip-guard` 모듈(층 2 — 자산 · 임직원을 함께 읽음)의 표다. `work_location` 은 `directory`(층 0). 화면 조각은 임직원 상세(`person.detail`) · 자산 상세에 끼운다.

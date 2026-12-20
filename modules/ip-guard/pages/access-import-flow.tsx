@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { StepList } from '@/core/ui/step-list'
 import { accessLocationHref } from '@/core/ui/links'
-import type { AccessImportApplyDto, AccessImportPreviewDto } from '../dto'
+import type { AccessImportApplyDto, AccessImportPreviewDto, RemoteAccessSourceDto } from '../dto'
+import { REMOTE_ACCESS_SOURCES, isRemoteAccessSource } from '../rules'
 import { ko } from '../locales/ko'
 
 const t = ko.access
@@ -19,8 +20,10 @@ async function message(res: Response) {
  * 접속 위치 가져오기의 네 단계(03-flows 30 · 14). 고른 파일은 이 화면이 들고 있다 — 미리보기와 적용에 같은 파일을 보낸다. 적용 때 서버가 다시
  * 판정해 미리보기와 다르면 적용하지 않고 새 미리보기를 돌려준다. 건수 줄은 해외만 주황, 오류만 붉은색(기준 그림 Q40).
  */
-export function AccessImportFlow({ locale }: { locale: string }) {
+export function AccessImportFlow({ locale, lastSource }: { locale: string; lastSource: RemoteAccessSourceDto | null }) {
   const [file, setFile] = useState<File | null>(null)
+  // 출처 — 처음 가져올 때만 비워 두고 고르게 하고, 두 번째부터는 지난번 값을 미리 채운다(리뷰 R-235 디자인 합의)
+  const [source, setSource] = useState<RemoteAccessSourceDto | ''>(lastSource ?? '')
   const [preview, setPreview] = useState<AccessImportPreviewDto | null>(null)
   const [stale, setStale] = useState(false)
   const [done, setDone] = useState<{ added: number; unconfirmed: number } | null>(null)
@@ -41,8 +44,10 @@ export function AccessImportFlow({ locale }: { locale: string }) {
 
   async function runPreview(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const picked = new FormData(e.currentTarget).get('file')
+    const data = new FormData(e.currentTarget)
+    const picked = data.get('file')
     if (!(picked instanceof File) || picked.size === 0) { setError(t.importNoFile); return }
+    if (!isRemoteAccessSource(data.get('source'))) { setError(t.sourceRequired); return }
     setDone(null); setStale(false)
     const p = (await send(new FormData(e.currentTarget))) as AccessImportPreviewDto | null
     if (!p) return
@@ -54,6 +59,7 @@ export function AccessImportFlow({ locale }: { locale: string }) {
     const body = new FormData()
     body.set('file', file)
     body.set('fingerprint', preview.fingerprint)
+    body.set('source', source)
     const r = (await send(body)) as AccessImportApplyDto | null
     if (!r) return
     if (!r.applied) { setPreview(r.preview); setStale(true); return }
@@ -78,8 +84,16 @@ export function AccessImportFlow({ locale }: { locale: string }) {
 
       <section className="card people-import__card" aria-labelledby="access-upload-title">
         <h2 id="access-upload-title">{t.importFile}</h2>
-        <p className="form-help">{t.importCols}</p>
+        <p className="access-import__example"><a className="btn btn--sm" href={`${API}/template`} download>{t.importExample}</a></p>
         <form ref={form} className="import__form" onSubmit={runPreview} method="post" encType="multipart/form-data">
+          <label className="access-import__source">
+            <span>{t.colSource}</span>
+            <select name="source" required value={source} disabled={preview !== null}
+              onChange={(e) => setSource(isRemoteAccessSource(e.target.value) ? e.target.value : '')}>
+              <option value="" disabled>{t.sourcePick}</option>
+              {REMOTE_ACCESS_SOURCES.map((s) => <option key={s} value={s}>{t.source[s]}</option>)}
+            </select>
+          </label>
           <label className="import__drop" htmlFor="access-import-file">
             <span>{t.importFile}</span>
             <input id="access-import-file" type="file" name="file" accept=".csv,text/csv" required aria-describedby="access-import-limit"

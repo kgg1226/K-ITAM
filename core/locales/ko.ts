@@ -487,6 +487,10 @@ export const endpointText = {
   integrationTitle: '외부 연동',
   integrationScope: '최고 관리자',
   rowLabel: 'PC 관리 프로그램',
+  // 원격 접속 기록 줄(리뷰 R-235) — 조회 API 어댑터가 생기면 "마지막 수집" 으로 바뀐다
+  remoteLabel: '원격 접속 기록',
+  remoteImported: (at: string) => `가져오기로 넣음 · 마지막 ${at}`,
+  remoteNone: '가져온 기록 없음',
   provider: { INTUNE: 'Microsoft Intune', JAMF: 'Jamf Pro' } as Record<string, string>,
   lastCollected: (at: string) => `마지막 수집 ${at}`,
   failing: (days: number) => `수집 실패 · ${days}일`,
