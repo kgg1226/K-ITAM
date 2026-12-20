@@ -2532,6 +2532,18 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .login .btn { inline-size: 100%; height: 44px; font-size: 14px; }
 .login__forgot { margin: 14px 0 0; font-size: 13px; color: var(--tx3); text-align: center; text-wrap: pretty; word-break: keep-all; }
 .login__foot { margin: 16px 0 0; font-size: 13px; color: var(--tx3); text-align: center; }
+.login__company-btn { margin-top: 22px; }
+/* 회사 계정이 켜진 설치처 — 아이디 · 비밀번호는 "관리자 로그인" 을 눌러야 펼쳐진다(03-flows 32, 13-282 ①) */
+.login__admin { margin-top: 14px; }
+.login__admin > summary {
+  inline-size: fit-content; margin-inline: auto; padding: 4px 8px; border-radius: var(--r);
+  font-size: 13px; color: var(--tx2); cursor: pointer; list-style: none;
+}
+.login__admin > summary::-webkit-details-marker { display: none; }
+.login__admin > summary:hover { background: var(--hover); color: var(--tx); }
+.login__admin > summary:focus-visible { outline: 2px solid var(--a400); outline-offset: 2px; }
+.login__admin[open] > summary { color: var(--tx); }
+.login__admin form { margin-top: 12px; }
 .ip-guard__blocks { margin-top: 28px; }
 .ip-guard__session { margin-top: 28px; }
 .ip-guard__session-value { margin: 6px 0 4px; font-weight: 600; }
@@ -2553,6 +2565,10 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 /* ── 접근 통제 — IP 제한 (단계 6) ─────────────────────────── */
 /* 접속 보안 탭(.ip-guard.settings)은 관리자 설정의 다른 탭과 같은 900px 을 쓴다 — 탭을 오가도 머리가 움직이지 않는다(리뷰 R-66 사) */
 .login-log { max-width: 1100px; }
+.ip-guard__company { margin: 0 0 16px; font-size: 14px; color: var(--tx2); }
+.ip-guard__company b { font-weight: 600; }
+.ip-guard__company-on { color: var(--a700); }
+.ip-guard__company-error { color: var(--red); }
 .ip-guard__head p, .login-log__head p { margin: 0 0 14px; color: var(--tx2); font-size: 14px; }
 .ip-guard__head .ip-guard__scope { color: var(--tx); font-weight: 600; margin-bottom: 6px; }
 

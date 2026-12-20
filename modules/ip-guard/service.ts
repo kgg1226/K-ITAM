@@ -281,11 +281,15 @@ function ipWhere(scope: LoginIpScope): Prisma.LoginLogWhereInput {
   return ip ? { ip } : {}
 }
 
+/** 회사 계정 로그인 거절 사유 — 이력의 `failReason` 이 그대로 꼬리표다(03-flows 32) */
+const COMPANY_TAGS = ['COMPANY_NOT_LISTED', 'COMPANY_ON_LEAVE', 'COMPANY_LEFT', 'COMPANY_LOGIN_REQUIRED'] as const
+
 /** 결과 꼬리표(06-glossary "로그인 이력의 결과 꼬리표") — 실패는 입력한 아이디가 지금 있는 계정이면 비밀번호 틀림, 아니면 없는 아이디 */
 function tagOf(result: string, failReason: string | null, registered: boolean): LoginTagDto {
   if (result === 'SUCCESS') return 'SUCCESS'
   if (result === 'FAIL') return registered ? 'WRONG_PASSWORD' : 'UNKNOWN_ID'
   if (failReason === 'IP_NOT_ALLOWED' || failReason === 'ACCOUNT_LOCKED') return failReason
+  if (failReason && (COMPANY_TAGS as readonly string[]).includes(failReason)) return failReason as LoginTagDto
   return 'BLOCKED'
 }
 

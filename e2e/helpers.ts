@@ -31,6 +31,9 @@ function must(name: string): string {
  */
 async function submitLogin(page: Page, password: string): Promise<boolean> {
   if (!page.url().includes('/login')) await page.goto('/ko/login')
+  // 회사 계정을 켠 서버(03-flows 32, R-236)는 아이디 · 비밀번호 칸이 "관리자 로그인" 아래 접혀 있다 — 펼친다
+  const admin = page.locator('details.login__admin:not([open]) > summary')
+  if (await admin.count()) await admin.click()
   const button = page.locator('button[type=submit]')
   for (let i = 0; i < 4; i++) {
     await page.fill('#email', ADMIN.email)

@@ -35,7 +35,10 @@ export type LoginResultDto = 'SUCCESS' | 'FAIL' | 'BLOCKED'
  * 로그인 이력 화면의 결과 꼬리표(06-glossary "로그인 이력의 결과 꼬리표", 03-decisions 13-42). 결과 · 까닭 · 입력한 아이디가 등록된
  * 계정인지로 정한다. `BLOCKED` 는 까닭을 모르는 거부(지금은 생기지 않는다 — 거부 까닭은 둘뿐이다).
  */
-export type LoginTagDto = 'SUCCESS' | 'WRONG_PASSWORD' | 'UNKNOWN_ID' | 'IP_NOT_ALLOWED' | 'ACCOUNT_LOCKED' | 'BLOCKED'
+export type LoginTagDto =
+  | 'SUCCESS' | 'WRONG_PASSWORD' | 'UNKNOWN_ID' | 'IP_NOT_ALLOWED' | 'ACCOUNT_LOCKED' | 'BLOCKED'
+  /** 회사 계정 로그인 거절 사유(03-flows 32, 03-decisions 13-282 ②) — 명단 밖 · 휴직 · 퇴사, 회사 계정 설치처의 일반 사용자 비밀번호 로그인 */
+  | 'COMPANY_NOT_LISTED' | 'COMPANY_ON_LEAVE' | 'COMPANY_LEFT' | 'COMPANY_LOGIN_REQUIRED'
 
 /** 결과 버튼 · 요약 카드의 값(13-41 · 13-42) — 성공 · 비밀번호 틀림(실패 전부) · 허용되지 않은 IP · 잠김 */
 export type LoginFilterDto = 'SUCCESS' | 'FAIL' | 'IP_NOT_ALLOWED' | 'ACCOUNT_LOCKED'

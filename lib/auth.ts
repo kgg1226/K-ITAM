@@ -4,7 +4,7 @@ import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api'
 import { deleteSessionCookie } from 'better-auth/cookies'
 import { prisma } from '@/core/infra/db'
 import { CLIENT_IP_HEADER, clientIp } from '@/core/http/client-ip'
-import { AUTH_DEFAULT_LIMIT, CHANGE_PASSWORD_LIMIT, SIGN_IN_LIMIT } from '@/core/domain/access/limits'
+import { AUTH_DEFAULT_LIMIT, CHANGE_PASSWORD_LIMIT, COMPANY_SIGN_IN_LIMIT, SIGN_IN_LIMIT } from '@/core/domain/access/limits'
 import { SESSION_IDLE_SEC, SESSION_TOUCH_SEC } from '@/core/domain/auth/session'
 import { DENIED_CODE, DENIED_MESSAGE } from '@/core/app/access/guard'
 import { authText } from '@/core/locales/ko'
@@ -13,7 +13,19 @@ import { rehashOnSignIn } from '@/core/app/access/rehash'
 import { errFields, log } from '@/core/infra/log'
 import { PASSWORD_MIN_LENGTH, isShortPassword, skipsLengthCheck } from '@/core/domain/access/password'
 import { demoEmail } from '@/core/infra/demo'
+import { genericOAuth } from 'better-auth/plugins'
+import { COMPANY_DENIED_CODE, COMPANY_PROVIDER_ID, discoveryUrlOf } from '@/core/domain/auth/company-login'
+import { activePersonOfEmail, afterCompanySignIn, checkCompanyAccount, companyLogin } from '@/core/app/access/company'
 import { hashPassword, verifyPassword } from './password'
+
+// 회사 계정으로 로그인(03-flows 32, 03-decisions 13-282 — 리뷰 R-236). `.env` 의 OIDC 세 값이 모두 있을 때만 켠다 — 없으면 지금 로그인 그대로.
+const company = companyLogin()
+
+/** 로그인 화면 주소. 회사 계정 거절 · 오류는 여기로 돌아와 `?error=` 로 한 문장을 보인다 */
+const LOGIN_PATH = '/ko/login'
+
+/** 회사 계정이 돌려준 토큰은 쓰지 않는다 — 계정 연결 줄에 남기지 않는다(공급자 토큰 보관 위험만 생긴다) */
+const NO_TOKENS = { accessToken: null, refreshToken: null, idToken: null, accessTokenExpiresAt: null, refreshTokenExpiresAt: null }
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: 'postgresql' }),
@@ -42,7 +54,65 @@ export const auth = betterAuth({
     updateAge: SESSION_TOUCH_SEC,
   },
 
+  // 회사 계정 공급자 — 표준 OIDC 하나(13-281 설치처 설정값). 발견 문서에서 주소 · 서명 키를 읽고, ID 토큰 서명을 검증하지 못하면
+  // 공급자를 등록하지 않는다(requireIdTokenVerification). 가입 막기(disableSignUp)는 비밀번호 쪽 설정이고, 회사 계정 첫 로그인의 계정 생성은
+  // 아래 user.validateUserInfo 가 임직원 명단으로 판정한다.
+  plugins: company
+    ? [genericOAuth({
+        config: [{
+          providerId: COMPANY_PROVIDER_ID,
+          name: company.name,
+          discoveryUrl: discoveryUrlOf(company.issuer),
+          clientId: company.clientId,
+          clientSecret: company.clientSecret,
+          scopes: ['openid', 'email', 'profile'],
+          requireIdTokenVerification: true,
+          pkce: true,
+          disableProviderLogout: true,
+        }],
+      })]
+    : [],
+
+  // 같은 이메일의 기존 계정(권한 부여로 미리 만든 계정 · 로컬 계정)에 회사 계정을 잇는다(13-282 ②) — 새 계정을 만들지 않는다.
+  // 회사 계정 공급자만 믿는다. 이 앱의 이메일 확인 기능은 없으므로(가입 없음) 로컬 계정의 확인 여부는 보지 않는다.
+  account: {
+    accountLinking: {
+      enabled: true,
+      trustedProviders: company ? [COMPANY_PROVIDER_ID] : [],
+      requireLocalEmailVerified: false,
+    },
+  },
+
+  databaseHooks: {
+    // 회사 계정 첫 로그인으로 만드는 계정을 그 임직원과 잇는다(03-flows 22 "로그인 계정과 사람 잇기") — 역할은 일반 사용자 그대로
+    user: {
+      create: {
+        before: async (user, ctx) => {
+          if (!ctx?.path?.startsWith('/callback/')) return
+          return { data: { ...user, personId: await activePersonOfEmail(String(user.email)) } }
+        },
+      },
+    },
+    account: {
+      create: {
+        before: async (account) => (account.providerId === COMPANY_PROVIDER_ID ? { data: { ...account, ...NO_TOKENS } } : undefined),
+      },
+      update: {
+        before: async (account) => (account.providerId === COMPANY_PROVIDER_ID ? { data: { ...account, ...NO_TOKENS } } : undefined),
+      },
+    },
+  },
+
   user: {
+    // 회사 계정 첫 로그인 · 연결 · 다시 로그인마다 임직원 명단을 본다(13-282 ②) — 재직만 들인다. 거절 사유는 로그인 이력에만 남기고
+    // 화면으로는 사유 없는 코드 하나만 보낸다. 회사 계정이 아닌 길(비밀번호)은 여기를 지나지 않는다.
+    validateUserInfo: async ({ user, source }, ctx) => {
+      if (source.method !== 'oauth' || source.oauth?.providerId !== COMPANY_PROVIDER_ID) return
+      const email = typeof user.email === 'string' ? user.email : ''
+      const headers = ctx.headers ?? new Headers()
+      const reason = await checkCompanyAccount({ email, ip: clientIp(headers), userAgent: headers.get('user-agent') })
+      if (reason) return { error: COMPANY_DENIED_CODE }
+    },
     additionalFields: {
       role: { type: 'string', defaultValue: 'USER', input: false },
       mustChangePassword: { type: 'boolean', defaultValue: false, input: false },
@@ -59,6 +129,7 @@ export const auth = betterAuth({
     customRules: {
       '/sign-in/email': SIGN_IN_LIMIT,
       '/change-password': CHANGE_PASSWORD_LIMIT,
+      '/sign-in/social': COMPANY_SIGN_IN_LIMIT,
     },
   },
 
@@ -86,6 +157,7 @@ export const auth = betterAuth({
     }),
 
     after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path.startsWith('/callback/')) return afterCompanyCallback(ctx)
       if (ctx.path !== '/sign-in/email') return
       const headers = ctx.headers ?? new Headers()
       const ip = clientIp(headers)
@@ -108,6 +180,7 @@ export const auth = betterAuth({
         role: (fresh.user as { role?: string }).role,
         sessionToken: fresh.session.token,
         deviceToken: ctx.getCookie(DEVICE_COOKIE),
+        method: 'password',
       })
 
       if (verdict.deny) {
@@ -127,17 +200,47 @@ export const auth = betterAuth({
         await rehashOnSignIn(fresh.user.id, pw).catch((e: unknown) => log.warn({ ...errFields(e) }, '로그인 뒤 해시 재저장 실패'))
       }
 
-      if (verdict.setDeviceToken) {
-        ctx.setCookie(DEVICE_COOKIE, verdict.setDeviceToken, {
-          httpOnly: true,
-          sameSite: 'lax',
-          secure: process.env.NODE_ENV === 'production',
-          path: '/',
-          maxAge: 60 * 60 * 24 * 400, // 브라우저가 허용하는 최대(400일)
-        })
-      }
+      if (verdict.setDeviceToken) setDeviceCookie(ctx, verdict.setDeviceToken)
     }),
   },
 })
+
+type HookCtx = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0]
+
+function setDeviceCookie(ctx: HookCtx, token: string) {
+  ctx.setCookie(DEVICE_COOKIE, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: 60 * 60 * 24 * 400, // 브라우저가 허용하는 최대(400일)
+  })
+}
+
+/**
+ * 회사 계정에서 돌아온 뒤(`/callback/company`). 세션이 생겼으면 비밀번호 로그인과 같은 뒤처리(로그인 이력 · 퇴사 잠금 · IP 제한 · 기기)를 한다.
+ * 들이지 않으면 세션을 지우고 로그인 화면으로 돌려보낸다. 명단 판정으로 거절한 경우는 검사(validateUserInfo)가 이미 이력을 남겼다.
+ */
+async function afterCompanyCallback(ctx: HookCtx) {
+  const fresh = ctx.context.newSession
+  if (!fresh) return
+  const headers = ctx.headers ?? new Headers()
+  const verdict = await onSignIn({
+    ip: clientIp(headers), userAgent: headers.get('user-agent'), email: null, ok: true,
+    userId: fresh.user.id,
+    role: (fresh.user as { role?: string }).role,
+    sessionToken: fresh.session.token,
+    deviceToken: ctx.getCookie(DEVICE_COOKIE),
+    method: 'company',
+  })
+  if (verdict.deny) {
+    await ctx.context.internalAdapter.deleteSession(fresh.session.token)
+    deleteSessionCookie(ctx)
+    const code = verdict.code === DENIED_CODE ? DENIED_CODE : COMPANY_DENIED_CODE
+    throw ctx.redirect(`${LOGIN_PATH}?error=${encodeURIComponent(code)}`)
+  }
+  await afterCompanySignIn(fresh.user.id)
+  if (verdict.setDeviceToken) setDeviceCookie(ctx, verdict.setDeviceToken)
+}
 
 export type Session = typeof auth.$Infer.Session

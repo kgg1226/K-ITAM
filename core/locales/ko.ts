@@ -340,6 +340,8 @@ export const authText = {
   serverConfig: '서버 설정 문제로 로그인할 수 없습니다. 관리자에게 알려 주십시오.',
   /** 가를 수 없는 403. 모르는 것을 IP 탓으로 돌리지 않는다(R-21). */
   cannotSignIn: '로그인할 수 없습니다.',
+  /** 회사 계정 로그인 거절 · 오류(03-flows 32, 13-282 ②) — 명단 밖 · 휴직 · 퇴사 · 잠김을 가리지 않는 한 문장. 사유는 로그인 이력에만 */
+  companyDenied: '이 계정으로는 로그인할 수 없습니다. 관리자에게 문의하십시오.',
   /** 429 — 속도 제한(03-flows 1 "로그인 속도"). 남은 초를 세어 보여 준다. "먹통" 으로 읽히지 않게. */
   tooMany: (sec: number) => `시도가 잦아 잠시 막혔습니다. ${sec}초 뒤에 다시 시도할 수 있습니다.`,
   waitButton: (sec: number) => `${sec}초 뒤 다시 시도`,
@@ -363,6 +365,10 @@ export const loginText = {
   capsLock: 'Caps Lock 이 켜져 있습니다',
   submit: '로그인',
   checking: '확인 중',
+  /** 회사 계정이 켜진 설치처의 주 버튼(13-282 ①) */
+  company: '회사 계정으로 로그인',
+  /** 아이디 · 비밀번호 칸을 펼치는 줄 — 비상용 최고 관리자만 쓴다 */
+  adminSignIn: '관리자 로그인',
   /** 스스로 찾기는 두지 않는다 — 안내 한 줄만(13-191 ②) */
   forgot: '비밀번호를 잊으셨으면 관리자에게 임시 비밀번호를 요청하십시오.',
   foot: 'K-ITAM · ISMS-P IT 자산 관리',
@@ -768,6 +774,11 @@ export const adminText = {
   mustChange: '임시 비밀번호 — 아직 바꾸지 않음',
   grantTitle: '권한 부여',
   grantHelp: '임직원을 선택하면 그 이메일의 로그인 계정을 찾고, 없으면 임시 비밀번호로 만듭니다.',
+  /** 회사 계정이 켜진 설치처(13-282 ③) — 임시 비밀번호 대신 첫 로그인 때 이어진다 */
+  grantHelpCompany: '임직원을 선택하면 그 이메일의 로그인 계정을 찾고, 없으면 만듭니다. 회사 계정으로 첫 로그인할 때 이 계정에 이어집니다.',
+  /** 사용자별 권한 목록의 로그인 칸(13-282 ③) */
+  lastLogin: (day: string) => `마지막 로그인 ${day}`,
+  beforeFirstLogin: '첫 로그인 전',
   grantPick: '임직원',
   grantPickNone: '선택하십시오',
   grantHasAccount: '계정 있음',

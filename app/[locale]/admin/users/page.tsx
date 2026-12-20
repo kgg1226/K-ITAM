@@ -11,6 +11,11 @@ import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { GrantAccount, UserPermEditor } from '@/core/ui/admin-users'
 import { adminText as t } from '@/core/locales/ko'
+import { isCompanyLoginOn } from '@/core/app/access/company'
+import { kstDayOf } from '@/core/domain/day'
+
+/** 로그인 칸 — "마지막 로그인 yyyy/mm/dd" · "첫 로그인 전"(03-flows 32 "표시", 13-282 ③) */
+const loginText = (at: string | null) => (at ? t.lastLogin(kstDayOf(new Date(at))!.replaceAll('-', '/')) : t.beforeFirstLogin)
 
 export default async function AdminUsersPage(props: {
   params: Promise<{ locale: string }>
@@ -37,7 +42,7 @@ export default async function AdminUsersPage(props: {
         <aside className="card admin__list">
           <div className="admin__list-head">
             <h2 title={t.holdersTitle}>{t.holders}</h2>
-            <GrantAccount locale={locale} candidates={candidates} />
+            <GrantAccount locale={locale} candidates={candidates} companyLogin={isCompanyLoginOn()} />
           </div>
           <ul>
             {holders.map((h) => (
@@ -51,6 +56,7 @@ export default async function AdminUsersPage(props: {
                     <b>{h.name}</b>
                     {/* 같은 이름이면 조직 자리에 "조직 · 직책"(리뷰 R-57) — 줄 전체가 링크라 조직 링크 없이 글자로 */}
                     <small>{h.sub ? personSubText(h.sub) : (h.org ?? '—')}{!h.superadmin && h.tags.length === 0 ? ` · ${t.noGroup}` : ''}</small>
+                    <small>{loginText(h.lastLoginAt)}</small>
                   </span>
                   <span className="admin__tags">
                     {h.superadmin && <span className="tag tag--warn">{t.superadmin}</span>}

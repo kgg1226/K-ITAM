@@ -9,6 +9,12 @@ export type Limit = { window: number; max: number }
 /** 로그인. 비밀번호를 한 번 틀리면 10초를 기다린다 — 화면이 남은 초를 보여 준다. */
 export const SIGN_IN_LIMIT: Limit = { window: 10, max: 1 }
 
+/**
+ * 회사 계정으로 로그인 시작(03-flows 32). 공급자로 보내는 주소를 만들 뿐이라 비밀번호 대입 통로가 아니다 — 두 번 눌러도 막히지 않게
+ * 이메일 로그인보다 넉넉히 둔다. 라이브러리의 `/sign-in` 기본값(10초 3회)에 기대지 않고 명시한다.
+ */
+export const COMPANY_SIGN_IN_LIMIT: Limit = { window: 10, max: 3 }
+
 /** 비밀번호 변경. 현재 비밀번호를 받으므로 세션을 훔친 사람의 대입 통로가 될 수 있다. */
 export const CHANGE_PASSWORD_LIMIT: Limit = { window: 10, max: 3 }
 

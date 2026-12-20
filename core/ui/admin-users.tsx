@@ -39,7 +39,12 @@ function TempPassword({ value, onClose }: { value: string | null; onClose: () =>
 }
 
 /** 권한 부여 — 임직원을 고르면 로그인 계정을 찾거나 만든다(03-flows 22). */
-export function GrantAccount({ locale, candidates }: { locale: string; candidates: GrantCandidateDto[] }) {
+export function GrantAccount({ locale, candidates, companyLogin = false }: {
+  locale: string
+  candidates: GrantCandidateDto[]
+  /** 회사 계정이 켜진 설치처 — 비밀번호 없이 계정만 만들고 바로 권한 편집으로 간다(13-282 ③) */
+  companyLogin?: boolean
+}) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [personId, setPersonId] = useState('')
@@ -54,7 +59,15 @@ export function GrantAccount({ locale, candidates }: { locale: string; candidate
     const r = await send('/api/admin/accounts', 'POST', { personId })
     setBusy(false)
     if (!r.ok) return setError(r.message)
-    setMade(r.json as { userId: string; tempPassword: string | null })
+    const made = r.json as { userId: string; tempPassword: string | null; companyLogin?: boolean }
+    // 회사 계정 — 전달할 비밀번호가 없다. 권한 그룹을 미리 배정하도록 그 사람의 편집으로 바로 간다
+    if (made.companyLogin) {
+      setOpen(false)
+      setPersonId('')
+      router.push(`/${locale}/admin/users?user=${encodeURIComponent(made.userId)}`)
+      return
+    }
+    setMade(made)
   }
 
   function done() {
@@ -75,7 +88,7 @@ export function GrantAccount({ locale, candidates }: { locale: string; candidate
           ) : (
             <form onSubmit={grant}>
               <h2>{t.grantTitle}</h2>
-              <p className="form-help">{t.grantHelp}</p>
+              <p className="form-help">{companyLogin ? t.grantHelpCompany : t.grantHelp}</p>
               <label className="admin__field">
                 <span>{t.grantPick}</span>
                 <select value={personId} onChange={(e) => setPersonId(e.target.value)} required>
@@ -231,7 +244,7 @@ export function UserPermEditor({ dto, managed }: { dto: UserPermDto; managed: Ma
           <div><span>{t.counts.read}</span><b>{counts.read}</b></div>
           <div><span>{t.counts.none}</span><b>{counts.none}</b></div>
         </div>
-        {!dto.superadmin && (
+        {dto.canReissue && (
           <div className="admin__actions admin__actions--start">
             <button type="button" className="btn btn--sm" disabled={busy || dto.locked} onClick={reissue}>{t.reissue}</button>
           </div>

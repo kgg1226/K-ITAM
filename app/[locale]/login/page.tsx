@@ -1,11 +1,19 @@
 // 로그인(screens.md "로그인"). 제목 아래에 회사명(app_setting.companyName)을 보인다(2026-11-24, 05-questions U6-3).
-// 로그인 전 화면이라 세션을 읽지 않는다 — 회사명 한 줄만 읽어 입력 조각에 넘긴다.
+// 로그인 전 화면이라 세션을 읽지 않는다 — 회사명 한 줄과 회사 계정이 켜졌는지만 읽어 입력 조각에 넘긴다.
+// 회사 계정에서 거절 · 오류로 돌아오면 주소에 `?error=` 가 붙는다 — 사유를 가리지 않는 한 문장으로만 보인다(03-flows 32, 13-282 ②).
 import { connection } from 'next/server'
 import { readCompanyName } from '@/core/app/settings/company'
+import { isCompanyLoginOn } from '@/core/app/access/company'
+import { COMPANY_PROVIDER_ID } from '@/core/domain/auth/company-login'
+import { IP_DENIED_CODE } from '@/core/domain/access/sign-in-error'
+import { authText } from '@/core/locales/ko'
 import { LoginForm } from '@/core/ui/login-form'
 
-export default async function LoginPage() {
+export default async function LoginPage(props: { searchParams: Promise<{ error?: string }> }) {
   // 요청 때 읽는다 — 빌드 때 미리 그리면 DB 가 없는 빌드에서 깨지고, 바꾼 회사명이 보이지 않는다.
   await connection()
-  return <LoginForm companyName={await readCompanyName()} />
+  const { error } = await props.searchParams
+  const company = isCompanyLoginOn() ? { providerId: COMPANY_PROVIDER_ID } : null
+  const initialError = typeof error === 'string' && error ? (error === IP_DENIED_CODE ? authText.denied : authText.companyDenied) : ''
+  return <LoginForm companyName={await readCompanyName()} company={company} initialError={initialError} />
 }

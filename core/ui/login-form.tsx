@@ -17,13 +17,23 @@ type Field = 'email' | 'password'
  * 문구 · 동작 규칙(없는 계정 = 틀린 비밀번호 같은 문구 · 속도 제한 남은 초 · 403 코드 표)과 자동완성 속성은 그대로다.
  * 보기 단추는 `type` 만 바꾼다 — 값은 이 칸의 상태에만 있고 주소 · 로그 · 저장소 어디에도 남기지 않는다.
  */
-export function LoginForm({ companyName }: { companyName: string }) {
+/** 회사 계정 로그인(03-flows 32, 13-282) — 켜진 설치처만. 공급자 id 는 lib/auth.ts 와 같은 값 */
+export type CompanySignIn = { providerId: string } | null
+
+export function LoginForm({ companyName, company = null, initialError = '' }: {
+  companyName: string
+  company?: CompanySignIn
+  /** 회사 계정에서 돌아올 때 주소의 `?error=` 로 고른 문장(서버 화면이 고른다) */
+  initialError?: string
+}) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState(initialError)
   const [busy, setBusy] = useState(false)
   const [shown, setShown] = useState(false)
   const [caps, setCaps] = useState(false)
+  // 관리자 로그인 펼침 — 비밀번호 로그인이 실패해 다시 그려도 펼친 채로 둔다
+  const [adminOpen, setAdminOpen] = useState(false)
   const [blank, setBlank] = useState<Partial<Record<Field, true>>>({})
   const emailRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
@@ -82,8 +92,59 @@ export function LoginForm({ companyName }: { companyName: string }) {
     setCaps(e.getModifierState('CapsLock'))
   }
 
+  /** 회사 계정으로 — 공급자로 보낸다. 돌아올 곳은 첫 화면, 거절 · 오류면 이 화면(`?error=`) */
+  async function companySignIn() {
+    if (!company) return
+    setBusy(true)
+    setError('')
+    const res = await signIn.social({ provider: company.providerId as 'google', callbackURL: '/ko', errorCallbackURL: '/ko/login' })
+    if (res.error) {
+      setBusy(false)
+      setError(authText.companyDenied)
+    }
+  }
+
   const waiting = wait.left > 0
   const notice = waiting ? authText.tooMany(wait.left) : error
+
+  const passwordForm = (
+    <>
+      {/* 빈 칸 알림은 이 화면의 문구로 한다 — 브라우저 말풍선 대신(noValidate). required 는 의미로 남긴다 */}
+      <form onSubmit={submit} noValidate>
+        <div className="login__field">
+          <label htmlFor="email">{loginText.email}</label>
+          <input id="email" ref={emailRef} type="email" value={email} autoComplete="username" spellCheck={false} required
+            aria-invalid={blank.email ? true : false} aria-describedby={blank.email ? 'email-blank' : undefined}
+            onChange={(e) => { setEmail(e.target.value); if (blank.email) setBlank((b) => ({ ...b, email: undefined })) }} />
+          {blank.email && <p id="email-blank" className="login__blank">{loginText.emailBlank}</p>}
+        </div>
+
+        <div className="login__field">
+          <label htmlFor="password">{loginText.password}</label>
+          <div className="login__pw">
+            <input id="password" ref={passwordRef} type={shown ? 'text' : 'password'} value={password} autoComplete="current-password"
+              spellCheck={false} required
+              aria-invalid={blank.password ? true : false}
+              aria-describedby={[blank.password ? 'password-blank' : '', caps ? 'password-caps' : ''].filter(Boolean).join(' ') || undefined}
+              onKeyDown={readCaps} onKeyUp={readCaps} onBlur={() => setCaps(false)}
+              onChange={(e) => { setPassword(e.target.value); if (blank.password) setBlank((b) => ({ ...b, password: undefined })) }} />
+            <button type="button" className="login__show" aria-pressed={shown} aria-label={loginText.showLabel}
+              aria-controls="password" onClick={toggleShown}>
+              {shown ? loginText.hide : loginText.show}
+            </button>
+          </div>
+          {blank.password && <p id="password-blank" className="login__blank">{loginText.passwordBlank}</p>}
+          {/* 켜졌다는 사실만 조용히 — 소리 내어 끊지 않는다(aria-live polite) */}
+          <p id="password-caps" className="login__caps" aria-live="polite">{caps ? loginText.capsLock : ''}</p>
+        </div>
+
+        <button type="submit" className={company ? 'btn' : 'btn btn--primary'} disabled={busy || waiting}>
+          {busy ? loginText.checking : waiting ? authText.waitButton(wait.left) : loginText.submit}
+        </button>
+      </form>
+      <p className="login__forgot">{loginText.forgot}</p>
+    </>
+  )
 
   return (
     <main className="login">
@@ -97,40 +158,18 @@ export function LoginForm({ companyName }: { companyName: string }) {
         </div>
         {/* 오류 · 대기 문구는 머리 바로 아래 한 곳(13-191) */}
         {notice && <p role="alert" className={waiting ? 'login__notice login__notice--wait' : 'login__notice'}>{notice}</p>}
-        {/* 빈 칸 알림은 이 화면의 문구로 한다 — 브라우저 말풍선 대신(noValidate). required 는 의미로 남긴다 */}
-        <form onSubmit={submit} noValidate>
-          <div className="login__field">
-            <label htmlFor="email">{loginText.email}</label>
-            <input id="email" ref={emailRef} type="email" value={email} autoComplete="username" spellCheck={false} required
-              aria-invalid={blank.email ? true : false} aria-describedby={blank.email ? 'email-blank' : undefined}
-              onChange={(e) => { setEmail(e.target.value); if (blank.email) setBlank((b) => ({ ...b, email: undefined })) }} />
-            {blank.email && <p id="email-blank" className="login__blank">{loginText.emailBlank}</p>}
-          </div>
-
-          <div className="login__field">
-            <label htmlFor="password">{loginText.password}</label>
-            <div className="login__pw">
-              <input id="password" ref={passwordRef} type={shown ? 'text' : 'password'} value={password} autoComplete="current-password"
-                spellCheck={false} required
-                aria-invalid={blank.password ? true : false}
-                aria-describedby={[blank.password ? 'password-blank' : '', caps ? 'password-caps' : ''].filter(Boolean).join(' ') || undefined}
-                onKeyDown={readCaps} onKeyUp={readCaps} onBlur={() => setCaps(false)}
-                onChange={(e) => { setPassword(e.target.value); if (blank.password) setBlank((b) => ({ ...b, password: undefined })) }} />
-              <button type="button" className="login__show" aria-pressed={shown} aria-label={loginText.showLabel}
-                aria-controls="password" onClick={toggleShown}>
-                {shown ? loginText.hide : loginText.show}
-              </button>
-            </div>
-            {blank.password && <p id="password-blank" className="login__blank">{loginText.passwordBlank}</p>}
-            {/* 켜졌다는 사실만 조용히 — 소리 내어 끊지 않는다(aria-live polite) */}
-            <p id="password-caps" className="login__caps" aria-live="polite">{caps ? loginText.capsLock : ''}</p>
-          </div>
-
-          <button type="submit" className="btn btn--primary" disabled={busy || waiting}>
-            {busy ? loginText.checking : waiting ? authText.waitButton(wait.left) : loginText.submit}
-          </button>
-        </form>
-        <p className="login__forgot">{loginText.forgot}</p>
+        {company ? (
+          <>
+            {/* 회사 계정이 켜진 설치처(13-282 ①) — 주 버튼 하나. 아이디 · 비밀번호는 "관리자 로그인" 을 눌러야 펼쳐진다(비상용 최고 관리자) */}
+            <button type="button" className="btn btn--primary login__company-btn" disabled={busy || waiting} onClick={companySignIn}>
+              {loginText.company}
+            </button>
+            <details className="login__admin" open={adminOpen} onToggle={(e) => setAdminOpen(e.currentTarget.open)}>
+              <summary>{loginText.adminSignIn}</summary>
+              {passwordForm}
+            </details>
+          </>
+        ) : passwordForm}
       </div>
       <p className="login__foot">{loginText.foot}</p>
     </main>

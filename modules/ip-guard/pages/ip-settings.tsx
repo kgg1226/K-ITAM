@@ -6,6 +6,8 @@ import { adminSettingsHead } from '@/core/app/settings/admin-head'
 import { AdminSettingsHead } from '@/core/ui/admin-settings-head'
 import { canAddIpAllow, canManageIpGuard, canReleaseBlock, canSeeLoginLog } from '@/core/domain/auth/policy'
 import { sessionPolicyText } from '@/core/domain/auth/session'
+import { findCompanyLoginState } from '@/core/app/access/company'
+import { kstDayOf } from '@/core/domain/day'
 import { getIpGuard, listBlocks } from '../service'
 import { ko } from '../locales/ko'
 import { IpGuardEditor } from './ip-settings-form'
@@ -23,10 +25,22 @@ export default async function IpSettingsPage(props: { params: Promise<{ locale: 
   const [dto, blocks] = await orNotFound(Promise.all([getIpGuard(ctx, clientIp(await headers())), listBlocks(ctx)]))
   const head = await adminSettingsHead(ctx)
   const manage = canManageIpGuard(ctx)
+  const company = await findCompanyLoginState()
+  const companyDay = company?.lastLoginAt ? kstDayOf(new Date(company.lastLoginAt))!.replaceAll('-', '/') : null
 
   return (
     <section className="ip-guard settings">
       <AdminSettingsHead head={head} current="/settings/ip" locale={locale} />
+      {/* 회사 계정 로그인 상태 한 줄(13-282 ④) — 켜진 설치처만. 켜짐만 청록, 오류만 붉은색. 편집 칸 없음(.env 값) */}
+      {company && (
+        <p className="ip-guard__company">
+          {ko.companyLabel} · {company.ready
+            ? <b className="ip-guard__company-on">{ko.companyOn}</b>
+            : <b className="ip-guard__company-error">{ko.companyError}</b>}
+          {' · '}{ko.companyProvider(company.provider)}
+          {' · '}{companyDay ? (company.ready ? ko.companyLast(companyDay) : ko.companyLastOk(companyDay)) : ko.companyNone}
+        </p>
+      )}
       <header className="ip-guard__head" id="allow">
         {/* 본문 안내 문단 대신 제목 `title`(03-decisions 13-264 ② · 리뷰 R-206) */}
         <h2 title={[ko.ipScopeHelp, ko.ipHelp, manage ? null : ko.ipReadOnly, ko.ipRecover].filter(Boolean).join(' ')}>{ko.ipTitle}</h2>
