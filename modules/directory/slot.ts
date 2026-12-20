@@ -16,6 +16,8 @@ export const slot: Slot = {
     // `job_grade` 조회가 있어야 그린다 — 화면 · api 가 같은 판정으로 404 다(03-decisions 13-171 ①)
     { label: '직무 및 보안 등급', href: '/settings/job-roles', order: 85, icon: 'job', can: canReadJobGrade },
   ],
+  // 정기 점검 "교육 이수 확인" 완료 때 함께 남길 건수(04-architecture `checkCounts`, 03-flows 34 · 리뷰 R-238)
+  checkCounts: { TRAINING_REVIEW: async () => (await import('./hooks')).trainingReviewCounts },
   jobs: [
     {
       // person.retainUntil 경과 — 지우지 않고 알린다(05-operations "보관 기간 정리 작업").

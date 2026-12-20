@@ -14,7 +14,7 @@ import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { CheckRecord } from '@/core/ui/check-dialog'
 import { showDate } from '@/core/ui/date'
-import { accountListHref, assetListHref } from '@/core/ui/links'
+import { accountListHref, assetListHref, peopleHref } from '@/core/ui/links'
 
 const t = common.checks
 
@@ -35,10 +35,19 @@ const hrefOf = (locale: string, task: CheckTask): string | null =>
     : task === 'CARRY_REVIEW' ? assetListHref(locale, { carry: '1' })
     // 계정 검토(13-259 ①) — 개인 계정 탭에 "관리 전용 + 확인 필요" 두 필터를 건 주소(필터 버튼으로 보이므로 안내 문구 없음)
     : task === 'ACCOUNT_REVIEW' ? accountListHref(locale, { view: ['check', 'admin'] })
+    // 교육 이수 확인(13-284 · 리뷰 R-238) — 임직원 목록 "보안: 올해 교육 미이수"
+    : task === 'TRAINING_REVIEW' ? peopleHref(locale, { security: 'training' })
     : LINK[task] ? `/${locale}${LINK[task]}` : null
 
-/** 계정 검토 완료 상태 뒤 한 줄(13-259 ②) — 무채색 13px, 확인 필요가 0 이 아니면 그 숫자만 주황(13-222) */
+/**
+ * 완료 상태 뒤 한 줄 — 무채색 13px. 계정 검토(13-259 ②)는 확인 필요가 0 이 아니면 그 숫자만 주황(13-222),
+ * 교육 이수 확인(13-284 · 리뷰 R-238)은 이수 · 미이수 수(기준 그림 `pledge-training-1217` — 주황 없음)
+ */
 function Counts({ c }: { c: NonNullable<PeriodicCheckRowDto['counts']> }) {
+  if ('completed' in c) {
+    const w = t.trainingCounts
+    return <span className="checks__counts num">{w.completed} {c.completed} · {w.missing} {c.missing}</span>
+  }
   const w = t.accountCounts
   return (
     <span className="checks__counts num">

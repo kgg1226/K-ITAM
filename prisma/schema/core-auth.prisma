@@ -284,7 +284,7 @@ model PeriodicCheck {
 }
 
 /// 정기 점검 업무(03-flows 26) — 코드에 고정된 열이다. 로그 점검(`LOG_REVIEW`)은 `log_review` 라 여기 없다.
-/// 구성도 현행화는 R-191, 보조저장매체 실태 점검은 R-193, 반출입 이력 점검은 R-194, 계정 검토는 R-197, 운영 권한 목록 확인은 R-224 가 더했다.
+/// 구성도 현행화는 R-191, 보조저장매체 실태 점검은 R-193, 반출입 이력 점검은 R-194, 계정 검토는 R-197, 운영 권한 목록 확인은 R-224, 교육 이수 확인은 R-238 이 더했다.
 enum PeriodicCheckTask {
   MONTHLY_EXPORT
   RESTORE_REHEARSAL
@@ -297,4 +297,6 @@ enum PeriodicCheckTask {
   CARRY_REVIEW
   ACCOUNT_REVIEW
   OPS_ACCESS_REVIEW
+  /// 교육 이수 확인(03-decisions 13-284 · 리뷰 R-238) — 교육 이수 가져오기를 적용하면 올해 줄이 저절로 완료된다
+  TRAINING_REVIEW
 }

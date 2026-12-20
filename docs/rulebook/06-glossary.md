@@ -378,6 +378,8 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `PERSON_STATUS` | 수정 | 상태 변경 |
 | `PERSON_LEFT` | 수정 | 퇴사 처리 |
 | `PERSON_DISPOSE` | 폐기 | 파기 |
+| `PERSON_PLEDGE` | 생성 | 보안 서약 |
+| `TRAINING_IMPORT` | 생성 | 교육 이수 가져오기 |
 | `PLAN_CREATE` | 생성 | — |
 | `PLAN_UPDATE` | 수정 | — |
 | `PLAN_DELETE` | 삭제 | — |
@@ -456,6 +458,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `log_review` | 로그 점검 |
 | `periodic_check` | 정기 점검 |
 | `access_location` | 접속 위치 |
+| `training_completion` | 교육 이수 |
 | `work_location` | 근무지 |
 | `network_map_version` | 네트워크 구성도 |
 | `notification_log` | 알림 이력 |
@@ -817,6 +820,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `PeriodicCheckTask` | `CARRY_REVIEW` | 반출입 이력 점검 | 분기 — 반출 · 반입 · 반입 연장 기록과 반출 중 · 반입 지연 자산을 점검했다(2.4.6, 13-256) |
 | `PeriodicCheckTask` | `ACCOUNT_REVIEW` | 계정 검토 | 반기 — 소프트웨어 계정(관리 전용 · 확인 필요)을 검토했다(2.5.6, 13-259). 완료 때 계정 수 · 관리 전용 수 · 확인 필요 수를 함께 남긴다 |
 | `PeriodicCheckTask` | `OPS_ACCESS_REVIEW` | 운영 권한 목록 확인 | 연 1회 — AWS · GitHub · 서버 접속 · 최고 관리자 권한 목록을 확인했다(2.2.5, 13-274). 운영자 교체 직후에도 이 줄에 완료 기록을 남긴다. 앱 밖 셋은 완료 기록 메모로 |
+| `PeriodicCheckTask` | `TRAINING_REVIEW` | 교육 이수 확인 | 연 1회 — 보안 교육 이수 현황을 확인했다(2.2.4, 13-284 · 리뷰 R-238). 교육 이수 가져오기를 적용하면 올해 줄이 저절로 완료되고, 완료 때 재직자 이수 · 미이수 수를 남긴다 |
 | `AccessLocationStatus` | `OK` | 정상 | 접속 지역이 그 사람의 근무지와 맞는다(03-flows 30, 13-257) |
 | `AccessLocationStatus` | `UNCONFIRMED` | 미확인 | 근무지와 다른 나라(도시 판정을 켰으면 다른 도시)에서 접속했고 아직 확인하지 않았다(주황) |
 | `AccessLocationStatus` | `UNKNOWN` | 알 수 없음 | 판정하지 않았다 — IP 위치를 찾지 못했거나(사설 대역 · IP 위치 DB 없음) 그 사람의 근무지가 비어 있다 |

@@ -8,6 +8,8 @@ import {
   keepEditOpen, regradeOutcome, retainUntilFrom, showRegradeLine, statusDenied,
   countSiblingDupes, findSiblingNamed, orgLabels, orgPeopleCounts, peopleFigures, orgSplit, sharePct,
   PEOPLE_IMPORT_COLUMNS, PEOPLE_TEMPLATE_ROWS, countJudged, judgePeopleRows, orgLookup, peopleTemplateFilename, readPeopleHeader,
+  TRAINING_IMPORT_COLUMNS, TRAINING_TEMPLATE_ROWS, countTraining, isThisYear, judgeTrainingRows, pledgeDayError, readDayCell, readTrainingHeader,
+  securityFilterOf, trainingTemplateFilename, yearRange,
 } from './rules'
 import { ko } from './locales/ko'
 
@@ -391,5 +393,71 @@ describe('임직원 가져오기 — 판정 규칙', () => {
     expect(peopleTemplateFilename('2026-12-16')).toBe('임직원 가져오기 예시_2026-12-16.csv')
     expect(PEOPLE_TEMPLATE_ROWS).toHaveLength(2)
     expect(PEOPLE_TEMPLATE_ROWS.every((r) => r.length === PEOPLE_IMPORT_COLUMNS.length && r[1]!.endsWith('@example.com'))).toBe(true)
+  })
+})
+
+describe('보안 서약 · 교육 이수(03-flows 34, 리뷰 R-238)', () => {
+  it('보안 필터 값은 둘뿐이다 — 그 밖은 거르지 않는다', () => {
+    expect(securityFilterOf('pledge')).toBe('pledge')
+    expect(securityFilterOf('training')).toBe('training')
+    expect(securityFilterOf('PLEDGE')).toBeUndefined()
+    expect(securityFilterOf(undefined)).toBeUndefined()
+  })
+
+  it('올해는 한국 날짜의 연도 — 12/31 과 1/1 이 갈린다', () => {
+    expect(yearRange('2026-12-20')).toEqual({ from: '2026-01-01', to: '2026-12-31' })
+    expect(isThisYear('2026-01-01', '2026-12-31')).toBe(true)
+    expect(isThisYear('2025-12-31', '2026-01-01')).toBe(false)
+    expect(isThisYear(null, '2026-01-01')).toBe(false)
+  })
+
+  it('날짜 칸은 - / . 세 꼴을 받고 없는 날은 거절한다', () => {
+    expect(readDayCell('2026-03-14')).toBe('2026-03-14')
+    expect(readDayCell('2026/3/4')).toBe('2026-03-04')
+    expect(readDayCell(' 2026.03.14 ')).toBe('2026-03-14')
+    expect(readDayCell('2026-02-30')).toBeNull()
+    expect(readDayCell('14/03/2026')).toBeNull()
+  })
+
+  it('서약일 — 형식 · 미래 날짜를 막고 오늘은 받는다', () => {
+    expect(pledgeDayError('2026-12-20', '2026-12-20')).toBeNull()
+    expect(pledgeDayError('2026-12-21', '2026-12-20')).toBe('future')
+    expect(pledgeDayError('2026/12/01', '2026-12-20')).toBe('shape')
+  })
+
+  it('예시 파일 — 열 둘, example.com 만', () => {
+    expect(trainingTemplateFilename('2026-12-20')).toBe('교육 이수 가져오기 예시_2026-12-20.csv')
+    for (const r of TRAINING_TEMPLATE_ROWS) {
+      expect(r).toHaveLength(TRAINING_IMPORT_COLUMNS.length)
+      expect(r[0]).toMatch(/@example\.com$/)
+    }
+    expect(readTrainingHeader(['이수일', ' 이메일 ', '비고'])).toEqual({ at: { 이메일: 1, 이수일: 0 } })
+    expect(readTrainingHeader(['이메일'])).toEqual({ missing: ['이수일'] })
+  })
+
+  it('줄 판정 — 이수 · 미등록 · 오류, 이미 있는 줄은 이수로 세되 새로 만들지 않는다', () => {
+    const at = { 이메일: 0, 이수일: 1 }
+    const people = [
+      { id: 'p1', email: 'Seoyun.Lee@example.com', status: 'ACTIVE' as const },
+      { id: 'p2', email: 'dohyun.park@example.com', status: 'ACTIVE' as const },
+      { id: 'p3', email: 'left@example.com', status: 'LEFT' as const },
+    ]
+    const rows = judgeTrainingRows(at, [
+      ['seoyun.lee@example.com', '2026/03/14'],
+      ['dohyun.park@example.com', '2026-03-15'],
+      ['dohyun.park@example.com', '2026-03-15'],
+      ['nobody@example.com', '2026-03-15'],
+      ['left@example.com', '2026-03-15'],
+      ['seoyun.lee@example.com', '2026-12-21'],
+      ['not-an-email', ''],
+      ['', ''],
+    ], { people, existing: new Set(['p1|2026-03-14']), today: '2026-12-20' })
+    expect(rows.map((r) => r.kind)).toEqual(['DONE', 'DONE', 'DONE', 'UNKNOWN', 'ERROR', 'ERROR', 'ERROR'])
+    expect(rows[0]).toEqual({ rowNo: 2, kind: 'DONE', personId: 'p1', day: '2026-03-14', exists: true })
+    expect(rows[4]).toMatchObject({ rowNo: 6, reasons: [ko.trainingLeft] })
+    expect(rows[5]).toMatchObject({ reasons: [ko.trainingDayFuture('2026-12-21')] })
+    expect(rows[6]).toMatchObject({ rowNo: 8, reasons: [ko.importBlank('이수일'), ko.importEmailShape] })
+    // 같은 파일 안 같은 (사람, 이수일) 두 줄은 새 줄 하나, 이미 있는 줄은 새로 만들지 않는다
+    expect(countTraining(rows)).toEqual({ done: 3, unknown: 1, error: 3, added: 1 })
   })
 })

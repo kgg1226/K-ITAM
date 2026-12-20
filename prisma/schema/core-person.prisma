@@ -44,6 +44,9 @@ model Person {
   // 쓰는 사람이 있는 근무지는 지우지 않고 숨긴다(03-flows 30) — DB 도 막는다
   workLocation              WorkLocation?         @relation(fields: [workLocationId], references: [id], onDelete: Restrict)
   accessLocations           AccessLocation[]
+  /// 보안 서약 · 교육 이수(03-flows 34, 03-decisions 13-284 · 리뷰 R-238)
+  pledges                   SecurityPledge[]
+  trainings                 TrainingCompletion[]
   /// 이 사람이 조직장인 조직(03-decisions 13-43)
   headOf                    Org[]                 @relation("OrgHead")
   // 직무를 지울 때 소속 임직원이 있으면 DB 가 막는다. 선택 관계의 기본값 SetNull 을 쓰지 않는다.
@@ -92,4 +95,40 @@ model WorkLocation {
   accessLocations AccessLocation[]
 
   @@map("work_location")
+}
+
+/// 보안 서약 기록(02-data-model `security_pledge`, 03-flows 34, 03-decisions 13-284 · 리뷰 R-238 — ISMS-P 2.2.3). directory 의 표.
+/// 서약할 때마다 한 줄 — 고치거나 지우지 않는다(사람 파기 때만 지운다). 서약서 파일은 FileStore(`pledges/<id>`).
+model SecurityPledge {
+  id        String   @id @default(uuid()) @db.Uuid
+  personId  String   @map("person_id") @db.Uuid
+  /// 서약일(한국 날짜)
+  signedOn  DateTime @map("signed_on") @db.Date
+  fileKey   String?  @map("file_key")
+  filename  String?
+  size      Int?
+  createdBy String   @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  person Person @relation(fields: [personId], references: [id], onDelete: Restrict)
+
+  @@index([personId])
+  @@map("security_pledge")
+}
+
+/// 보안 교육 이수 기록(02-data-model `training_completion`, 03-flows 34, 03-decisions 13-284 · 리뷰 R-238 — ISMS-P 2.2.4). directory 의 표.
+/// 해마다 줄이 쌓여 연도별 이력이 남는다. 같은 사람 · 같은 이수일은 한 줄.
+model TrainingCompletion {
+  id          String   @id @default(uuid()) @db.Uuid
+  personId    String   @map("person_id") @db.Uuid
+  /// 이수일(한국 날짜)
+  completedOn DateTime @map("completed_on") @db.Date
+  createdBy   String   @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  person Person @relation(fields: [personId], references: [id], onDelete: Restrict)
+
+  @@unique([personId, completedOn])
+  @@index([completedOn])
+  @@map("training_completion")
 }

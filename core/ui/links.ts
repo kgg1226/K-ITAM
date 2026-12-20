@@ -34,7 +34,11 @@ export const personHref = (locale: string, id: string) => at(locale, `/people/${
  */
 export const peopleHref = (
   locale: string,
-  q: { orgId?: string; jobRoleId?: string; status?: 'CURRENT' | 'ACTIVE' | 'ON_LEAVE' | 'LEFT'; new?: '1' } = {},
+  q: {
+    orgId?: string; jobRoleId?: string; status?: 'CURRENT' | 'ACTIVE' | 'ON_LEAVE' | 'LEFT'; new?: '1'
+    /** 보안 필터(03-flows 34 · 리뷰 R-238) — 서약 없음 · 올해 교육 미이수 */
+    security?: 'pledge' | 'training'
+  } = {},
 ) => at(locale, '/people', q)
 
 // ── 자산 ──────────────────────────────────────────────

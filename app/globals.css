@@ -4362,3 +4362,8 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .cloud-check__table th:nth-child(4) { width: 18%; }
 .cloud-check__pick { width: 40px; }
 .cloud-check__id { font-family: var(--mono); max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 임직원 상세 머리의 보안 서약 · 교육(리뷰 R-238) — 빠진 것만 주황 글자, 서약서가 있으면 날짜가 다운로드 링크 */
+.person__meta .person__sec { gap: 4px; }
+.person__meta .person__warn { color: var(--amber); }
+/* 배정 창 — 받는 사람에게 서약 기록이 없으면 칸 아래 주황 한 줄(막지 않는다) */
+.assign-pledge, .actions__panel .assign-pledge { margin: 0; font-size: 13px; color: var(--amber); }

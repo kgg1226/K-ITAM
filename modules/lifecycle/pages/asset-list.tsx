@@ -24,6 +24,7 @@ import { canSeeCloudCheck } from '@/core/app/cloud/read'
 import { ko } from '../locales/ko'
 import { fields } from '../visibility'
 import { assetHref, assetListHref, assetNewHref, cloudCheckHref } from '@/core/ui/links'
+import { listPledgelessIds } from '@/modules/directory/reads'
 
 /** 필터 버튼의 값과 순서(03-decisions 13-2) — 주소 풀기와 같은 목록(service) */
 const BUTTONS = ASSET_BUTTONS
@@ -76,6 +77,8 @@ export default async function AssetListPage(props: {
   const choices = await listAssetQueryChoices(ctx)
   const { classes, people, orgs, canRegister } = choices
   const parsed = assetFilterOf(q, choices)
+  // 일괄 지정 칸의 서약 안내 줄(03-flows 34, 리뷰 R-238) — 고를 사람 중 서약 줄이 없는 사람
+  const noPledge = new Set(seeHolder && people.length > 0 ? await listPledgelessIds(ctx, people.map((p) => p.id)) : [])
 
   // 버튼 밖의 조건 — 목록과 건수가 같은 것을 쓴다(04-ui "필터 버튼": 같은 조건 · 같은 권한).
   // 여러 개 고르기(R-36) — 분류 · 사용자 · 조직은 값이 하나뿐인 줄(OR 잠금), 필터 버튼 줄은 겹칠 수 있다(OR · AND)
@@ -244,7 +247,7 @@ export default async function AssetListPage(props: {
       <AssetTable
         key={JSON.stringify({ ...keep, ...statusKeep })}
         rows={rows} locale={locale}
-        people={seeHolder ? people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title })) : null}
+        people={seeHolder ? people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title, noPledge: noPledge.has(p.id) })) : null}
         canExport={canExport(ctx)}
         empty={
           <ListEmpty

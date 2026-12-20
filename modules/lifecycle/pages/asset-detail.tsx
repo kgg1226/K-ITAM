@@ -17,7 +17,7 @@ import { EndpointLine } from '@/core/ui/endpoint-line'
 import { securityGrade } from '@/core/domain/security-grade'
 import { DaysLeftBare } from '@/core/ui/days-left'
 import { common } from '@/core/locales/ko'
-import { listAssignablePeople } from '@/modules/directory/reads'
+import { listAssignablePeople, listPledgelessIds } from '@/modules/directory/reads'
 import { getAsset, getAssetLife, listAssetManagerCandidates } from '../service'
 import { ciaSourceText, dayClass, daysUntil, loanDueState } from '../rules'
 import { kstToday } from '@/core/domain/day'
@@ -51,6 +51,8 @@ export default async function AssetDetailPage(props: {
     getAssetLife(ctx, id),
     assetDaysOf(ctx, id),
   ])
+  // 배정 창의 서약 안내 줄(03-flows 34, 리뷰 R-238) — 고를 사람 중 서약 줄이 없는 사람
+  const noPledge = new Set(people.length > 0 ? await listPledgelessIds(ctx, people.map((p) => p.id)) : [])
   const managerApi = `/api/lifecycle/assets/${a.id}/manager`
   const base = assetHref(locale, a.id)
   // 수정 화면의 그 칸으로 가는 링크 — 번호 · 분류는 지금처럼 수정 화면에서 고친다(03-decisions 13-38 · 6-1)
@@ -164,7 +166,7 @@ export default async function AssetDetailPage(props: {
           assetNo={a.assetNo}
           serial={'serial' in a ? a.serial ?? null : null}
           allowed={allowed}
-          people={people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))}
+          people={people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title, noPledge: noPledge.has(p.id) }))}
           hasHolder={Boolean(a.holderId)}
           removable={a.removable}
           today={today}
