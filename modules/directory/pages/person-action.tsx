@@ -107,6 +107,11 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
   const [roleId, setRoleId] = useState(person.job?.id ?? '')
   const [placeId, setPlaceId] = useState(person.workLocation?.id ?? '')
   const showPlace = person.workLocation !== undefined
+  // 보안 서약(03-flows 34 "서약 입력", 리뷰 R-238) — `directory` 수정일 때만 칸이 있다. 넣으면 새 서약 줄 하나(앞 줄은 남는다)
+  const showPledge = person.security !== undefined
+  const [pledgeDay, setPledgeDay] = useState('')
+  const [pledgeFile, setPledgeFile] = useState<File | null>(null)
+  const [pledgeKey, setPledgeKey] = useState(0)
   const [confirmRole, setConfirmRole] = useState<number | null>(null)
   // 퇴사 칸은 파기 예정일을 오늘(한국 날짜) + 보유기간으로 채워 연다 — 서버 기본값과 같은 함수 · 같은 값(03-decisions 13-172 ②)
   const [today] = useState(() => kstToday())
@@ -139,6 +144,11 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
       const affected = res.ok ? ((await res.json()).affected as number) : 0
       if (affected > 0) { setConfirmRole(affected); return }
     }
+    // 서약을 먼저 남긴다 — 남으면 칸을 비워, 아래 저장이 틀려 다시 눌러도 같은 서약이 두 번 남지 않는다
+    if (showPledge && (pledgeDay || pledgeFile)) {
+      if (!pledgeDay) { setError(ko.pledgeNeedDay); return }
+      if (!(await savePledge())) return
+    }
     const body: Record<string, unknown> = { version: person.version }
     if (name.trim() !== person.name) body.name = name
     if ((person.orgId ?? '') !== orgId) body.orgId = orgId || null
@@ -160,6 +170,23 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
       return
     }
     done()
+  }
+
+  /** 서약 줄 하나 — multipart(서약일 · 서약서). 파일은 고르지 않아도 된다 */
+  async function savePledge(): Promise<boolean> {
+    setBusy(true); setError(''); setNotice('')
+    const form = new FormData()
+    form.set('signedOn', pledgeDay)
+    if (pledgeFile) form.set('file', pledgeFile)
+    const res = await fetch(`/api/directory/people/${person.id}/pledges`, { method: 'POST', body: form }).catch(() => null)
+    setBusy(false)
+    if (!res || !res.ok) {
+      const j = res ? await res.json().catch(() => ({ message: ko.failed })) : { message: ko.failed }
+      setError(j.message ?? ko.failed)
+      return false
+    }
+    setPledgeDay(''); setPledgeFile(null); setPledgeKey((n) => n + 1)
+    return true
   }
 
   async function status(to: 'ACTIVE' | 'ON_LEAVE' | 'LEFT') {
@@ -245,6 +272,21 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
                 {places.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
               </select>
             </div>
+          )}
+          {showPledge && (
+            <>
+              <div>
+                {/* 보안 서약(03-flows 34) — 서약일과 서약서 파일. 비워 두면 서약 줄을 남기지 않는다 */}
+                <label htmlFor="person-edit-pledge-day">{ko.pledgeLabel} · {ko.pledgeDay}</label>
+                <DateInput key={`d${pledgeKey}`} id="person-edit-pledge-day" value={pledgeDay} onChange={(v) => { setPledgeDay(v); setError('') }} />
+              </div>
+              <div>
+                <label htmlFor="person-edit-pledge-file">{ko.pledgeLabel} · {ko.pledgeFile}</label>
+                <input key={`f${pledgeKey}`} id="person-edit-pledge-file" type="file" aria-describedby="person-edit-pledge-hint"
+                  onChange={(e) => { setPledgeFile(e.target.files?.[0] ?? null); setError('') }} />
+                <span id="person-edit-pledge-hint" className="form-help">{ko.pledgeFileHint}</span>
+              </div>
+            </>
           )}
           {/* 직책 도움말 — 칸 안에 두면 그 칸만 길어져 옆 칸과 줄이 어긋난다. 격자 전체 폭 한 줄 */}
           <p id="person-edit-title-help" className="form-help">{ko.titleHelp}</p>

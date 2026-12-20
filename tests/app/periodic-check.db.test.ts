@@ -19,11 +19,11 @@ afterAll(async () => { await cleanDb(); await prisma.$disconnect() })
 const row = async (ctx = sup, task: string) => (await listPeriodicChecks(ctx, now)).rows.find((r) => r.task === task)!
 
 describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는다', () => {
-  it('최고 관리자는 열두 줄(구성도 현행화 R-191 · 보조저장매체 실태 점검 R-193 · 반출입 이력 점검 R-194 · 계정 검토 R-197 · 운영 권한 목록 확인 R-224) — 기록이 없으면 앞 기간이 기한 지남으로 남는다', async () => {
+  it('최고 관리자는 열세 줄(구성도 현행화 R-191 · 보조저장매체 실태 점검 R-193 · 반출입 이력 점검 R-194 · 계정 검토 R-197 · 운영 권한 목록 확인 R-224 · 교육 이수 확인 R-238) — 기록이 없으면 앞 기간이 기한 지남으로 남는다', async () => {
     const { rows } = await listPeriodicChecks(sup, now)
     expect(rows.map((r) => r.task)).toEqual([
       'LOG_REVIEW', 'MONTHLY_EXPORT', 'RESTORE_REHEARSAL', 'CLOUD_REVIEW', 'ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW',
-      'REMOVABLE_MEDIA_REVIEW', 'CARRY_REVIEW', 'ACCOUNT_REVIEW', 'OPS_ACCESS_REVIEW',
+      'REMOVABLE_MEDIA_REVIEW', 'CARRY_REVIEW', 'ACCOUNT_REVIEW', 'OPS_ACCESS_REVIEW', 'TRAINING_REVIEW',
     ])
     // 설정 주기 기본 반기 — 앞 반기(상반기)가 미완료면 그 반기가 기한 지남
     expect(rows.find((r) => r.task === 'REMOVABLE_MEDIA_REVIEW')).toMatchObject({ cycle: 'HALF', period: '2026-H1', deadline: '2026-06-30', overdue: true })

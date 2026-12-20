@@ -151,6 +151,8 @@ export const ko = {
     REPAIR_IN: '수리 입고', REPAIR_OUT: '수리 완료', DISPOSE: '폐기',
   } as Record<string, string>,
   pickHolder: '사용자',
+  // 배정 창(03-flows 34 "배정", 리뷰 R-238) — 받는 사람에게 서약 줄이 없으면 칸 아래 주황 한 줄. 막지 않는다
+  holderNoPledge: '보안 서약 기록이 없는 사람입니다',
   repairTo: '어디로 돌려보낼지',
   wipeNote: '초기화를 완료하면 사용자가 비워지고 등급이 1/1/1 로 내려갑니다.',
   disposeNote: '폐기는 복원할 수 없습니다.',

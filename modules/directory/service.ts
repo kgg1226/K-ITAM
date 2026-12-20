@@ -1403,8 +1403,8 @@ export async function getPledgeFile(ctx: Ctx, personId: string, pledgeId: string
  * 이 판정은 배정 창을 그리는 모듈이 자기 권한으로 이미 막았다 — 여기서는 사람 목록 조회(`directory` 조회)만 본다.
  */
 export async function listPledgelessIds(ctx: Ctx, ids: readonly string[]): Promise<string[]> {
-  requireRead(ctx)
-  if (ids.length === 0) return []
+  // 안내 줄일 뿐이다 — 임직원 조회가 없으면 막지 않고 아무도 표시하지 않는다(배정 화면이 404 가 되지 않게)
+  if (!canReadDirectory(ctx) || ids.length === 0) return []
   const rows = await prisma.person.findMany({ where: { id: { in: [...ids] }, pledges: { none: {} } }, select: { id: true } })
   return rows.map((r) => r.id)
 }

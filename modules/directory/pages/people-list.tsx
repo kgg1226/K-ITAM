@@ -14,14 +14,14 @@ import { ko } from '../locales/ko'
 import { PeopleEditor } from './people-editor'
 import { PersonNew } from './person-new'
 import { assetHolderRef, fields } from '../visibility'
-import { orgPeopleCounts, peopleFigures } from '../rules'
+import { orgPeopleCounts, peopleFigures, securityFilterOf } from '../rules'
 import { PeopleInfoCards } from './people-info'
 
 const STATUSES: PersonStatus[] = ['ACTIVE', 'ON_LEAVE', 'LEFT']
 
 export default async function PeopleListPage(props: {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ status?: string; orgId?: string; jobRoleId?: string; new?: string }>
+  searchParams: Promise<{ status?: string; orgId?: string; jobRoleId?: string; security?: string; new?: string }>
 }) {
   const ctx = await requireCtx()
   const [{ locale }, q] = await Promise.all([props.params, props.searchParams])
@@ -37,10 +37,13 @@ export default async function PeopleListPage(props: {
   // 조직 · 직무 필터(step-U U-12k) — 목록에 있는 값만 받는다. 조직은 하위 조직까지(13-44), 직무는 직무가 보일 때만
   const orgTreeId = orgs.some((o) => o.id === q.orgId) ? q.orgId : undefined
   const jobRoleId = showJob && roles.some((r) => r.id === q.jobRoleId) ? q.jobRoleId : undefined
-  const filtered = Boolean(status || current || orgTreeId || jobRoleId)
+  // 보안 필터(03-flows 34 · 리뷰 R-238) — `directory` 수정일 때만 칸이 있고 값을 받는다
+  const canManage = canManageDirectory(ctx)
+  const security = canManage ? securityFilterOf(q.security) : undefined
+  const filtered = Boolean(status || current || orgTreeId || jobRoleId || security)
   // 위 세 카드는 거르기와 무관하게 전체 임직원으로 센다(R-158) — 거르기가 없으면 같은 줄을 다시 읽지 않는다
   const [people, everyone] = await Promise.all([
-    listPeople(ctx, { status, current, orgTreeId, jobRoleId }),
+    listPeople(ctx, { status, current, orgTreeId, jobRoleId, security }),
     filtered ? listPeople(ctx) : null,
   ])
   const showAssets = canSeeField(ctx, assetHolderRef)
@@ -49,8 +52,7 @@ export default async function PeopleListPage(props: {
   const figures = peopleFigures(everyone ?? people, { job: showJob, assets: showAssets },
     orgs.map((o) => ({ id: o.id, name: o.name, n: orgCount.get(o.id) ?? 0 })))
   // 임직원 추가(13-119) — 머리 주 단추와 추가 칸을 같은 판정으로 그린다. 권한 없이 `?new=1` 이면 칸을 그리지 않는다
-  const canManage = canManageDirectory(ctx)
-  const filterNow = { status: current ? ('CURRENT' as const) : status, orgId: orgTreeId, jobRoleId }
+  const filterNow = { status: current ? ('CURRENT' as const) : status, orgId: orgTreeId, jobRoleId, security }
   const adding = canManage && q.new === '1'
 
   return (
@@ -61,7 +63,11 @@ export default async function PeopleListPage(props: {
         title={ko.peopleTitle}
         primary={canManage ? <Link className="btn btn--primary" href={peopleHref(locale, { ...filterNow, new: '1' })} scroll={false}>{ko.personAdd}</Link> : undefined}
         // 임직원 CSV 가져오기(03-flows 14-1, 리뷰 R-176) — 추가와 같은 `directory` 수정 판정. 없으면 ⋯ 자체를 그리지 않는다
-        more={canManage ? [{ label: ko.peopleImport, href: `/${locale}/people/import` }] : undefined}
+        // 교육 이수 가져오기(03-flows 34, 리뷰 R-238) — 같은 판정, 같은 ⋯ 안
+        more={canManage ? [
+          { label: ko.peopleImport, href: `/${locale}/people/import` },
+          { label: ko.trainingImport, href: `/${locale}/people/training-import` },
+        ] : undefined}
       />
 
       {adding && (
@@ -76,7 +82,7 @@ export default async function PeopleListPage(props: {
       {/* 필터 줄(13-118) — 상태 · 조직 · 직무를 고르면 곧바로 거른다("조회" 단추 없음, S-1). 720px 아래에서는 "거르기 n" 으로 접는다 */}
 
       {/* 칩 · 링크로 거르기가 바뀌면 고르기 칸을 새로 그린다 — defaultValue 는 처음 그릴 때만 읽힌다 */}
-      <FilterBar key={`${filterNow.status ?? ''}|${orgTreeId ?? ''}|${jobRoleId ?? ''}`} label={ko.peopleTitle} picked={[current || status, orgTreeId, jobRoleId].filter(Boolean).length}>
+      <FilterBar key={`${filterNow.status ?? ''}|${orgTreeId ?? ''}|${jobRoleId ?? ''}|${security ?? ''}`} label={ko.peopleTitle} picked={[current || status, orgTreeId, jobRoleId, security].filter(Boolean).length}>
         <div>
           <label htmlFor="status">{ko.colStatus}</label>
           <select id="status" name="status" defaultValue={current ? 'CURRENT' : (status ?? '')}>
@@ -102,6 +108,16 @@ export default async function PeopleListPage(props: {
             <select id="jobRoleId" name="jobRoleId" defaultValue={jobRoleId ?? ''}>
               <option value="">{ko.filterAll}</option>
               {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </select>
+          </div>
+        )}
+        {canManage && (
+          <div>
+            <label htmlFor="security">{ko.securityFilter}</label>
+            <select id="security" name="security" defaultValue={security ?? ''}>
+              <option value="">{ko.filterAll}</option>
+              <option value="pledge">{ko.securityFilterValues.pledge}</option>
+              <option value="training">{ko.securityFilterValues.training}</option>
             </select>
           </div>
         )}

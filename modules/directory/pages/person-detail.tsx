@@ -15,6 +15,7 @@ import { PersonAction, RegradeLine, type PersonActionKind } from './person-actio
 import { showRegradeLine } from '../rules'
 import { assetListHref, jobRoleHref, orgHref, peopleHref, personHref, softwareListHref } from '@/core/ui/links'
 import { managedByOf } from '@/core/slots'
+import { showDate } from '@/core/ui/date'
 
 /** 관리 책임자 자산 목록의 상태 — 폐기를 뺀 넷(맡은 자산 수가 폐기를 빼고 세므로 목록 건수를 맞춘다) */
 const MANAGED_ASSET_STATUSES = ['IN_USE', 'IN_STOCK', 'WIPE_REQUIRED', 'REPAIR'] as const
@@ -124,6 +125,24 @@ export default async function PersonDetailPage(props: {
                 p.workLocation
                   ? <span className="person__place">{ko.colWorkLocation} {p.workLocation.name}</span>
                   : <span className="tag person__place">{ko.noWorkLocation}</span>
+              )}
+              {/* 보안 서약 · 교육(03-flows 34, 13-284 · 리뷰 R-238) — `directory` 수정일 때만 실린다. 빠진 것만 주황 */}
+              {p.security && (
+                <>
+                  <span className="person__sec">
+                    {ko.pledgeLabel}{' '}
+                    {p.security.pledge
+                      ? p.security.pledge.hasFile
+                        ? <a href={`/api/directory/people/${p.id}/pledges/${p.security.pledge.id}`} title={ko.pledgeFileTitle(showDate(p.security.pledge.day))}>{showDate(p.security.pledge.day)}</a>
+                        : showDate(p.security.pledge.day)
+                      : <span className="person__warn">{ko.pledgeNone}</span>}
+                  </span>
+                  <span className="person__sec">
+                    {ko.trainingLabel}
+                    {p.security.trainedOn && <> {showDate(p.security.trainedOn)}</>}
+                    {!p.security.trainedThisYear && <> <span className="person__warn">{ko.trainingMissing}</span></>}
+                  </span>
+                </>
               )}
               <span className="person__managed">
                 {ko.managedLabel}{' '}

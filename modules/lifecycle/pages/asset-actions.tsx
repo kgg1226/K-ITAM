@@ -10,7 +10,7 @@ import { EMPTY_LOAN, LoanFields, type LoanValue } from './loan-parts'
 import { loanProblem } from '../rules'
 
 type Action = 'ASSIGN' | 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' | 'REPAIR_OUT' | 'DISPOSE'
-type Person = { id: string; name: string; orgName: string | null; title: string | null }
+type Person = { id: string; name: string; orgName: string | null; title: string | null; noPledge?: boolean }
 
 /** 전이표에서 허용된 동작만 버튼으로 받는다. 화면이 규칙을 다시 판단하지 않는다. */
 export function AssetActions({
@@ -88,6 +88,7 @@ export function AssetActions({
               </option>
             ))}
           </select>
+          {people.find((p) => p.id === holderId)?.noPledge && <p className="assign-pledge" role="status">{ko.holderNoPledge}</p>}
           {removable && <LoanFields people={people} value={loan} onChange={setLoan} today={today} />}
           <button type="button" className="btn btn--primary" disabled={busy || !holderId || loanBad}
             onClick={() => run(removable ? { action: 'ASSIGN', holderId, loan } : { action: 'ASSIGN', holderId })}>{ko.action.ASSIGN}</button>
