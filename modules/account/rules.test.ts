@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { seatOverAfter } from '@/core/domain/seat'
-import { JOB_DEFAULT_MAX_ITEMS, parseJobDefaultItems } from './rules'
+import { JOB_DEFAULT_MAX_ITEMS, countSoftwareReviews, isSoftwareReviewResult, parseJobDefaultItems, reviewDayError, reviewFilterOf } from './rules'
 import { ko } from './locales/ko'
 import {
   CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, accountPool, assignChoicesOf, filterSoftwareAccounts,
@@ -311,5 +311,21 @@ describe('퇴사 정리 상자의 해제할 계정 · 맡은 공용 계정(03-de
 
   it('맡은 공용 계정 — 해제 전 공용 계정만(비활성 포함)', () => {
     expect(leaveSharedOf(rows).map((r) => r.id)).toEqual(['shared', 'shared-off'])
+  })
+})
+
+describe('도입 보안 검토(03-flows 35 · 리뷰 R-239)', () => {
+  it('검토일 — 형식 · 미래 날짜', () => {
+    expect(reviewDayError('2026-12-20', '2026-12-20')).toBeNull()
+    expect(reviewDayError('2026-12-21', '2026-12-20')).toBe('future')
+    expect(reviewDayError('2026-02-30', '2026-12-20')).toBe('shape')
+    expect(reviewDayError('2026/12/01', '2026-12-20')).toBe('shape')
+  })
+  it('필터 값 · 결론 · 건수', () => {
+    expect(reviewFilterOf('none')).toBe('none')
+    expect(reviewFilterOf('APPROVED')).toBeUndefined()
+    expect(isSoftwareReviewResult('ON_HOLD')).toBe(true)
+    expect(isSoftwareReviewResult('OK')).toBe(false)
+    expect(countSoftwareReviews([null, 'CONDITIONAL', 'APPROVED', null, 'ON_HOLD'])).toEqual({ software: 5, noReview: 2, conditional: 1 })
   })
 })

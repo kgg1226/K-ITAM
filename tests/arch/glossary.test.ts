@@ -6,6 +6,7 @@ import { screenSources, stripComments } from './source-text'
 import { ROLE_LABEL, common, settingsText } from '@/core/locales/ko'
 import { MESSENGER_LABEL } from '@/core/domain/notify/messenger'
 import { ko as ipGuard } from '@/modules/ip-guard/locales/ko'
+import { ko as account } from '@/modules/account/locales/ko'
 import { ko as integrity } from '@/modules/integrity/locales/ko'
 import { ko as inventoryAudit } from '@/modules/inventory-audit/locales/ko'
 import { ko as evidence } from '@/modules/evidence/locales/ko'
@@ -84,6 +85,8 @@ const SCREEN: Record<string, Record<string, string>> = {
   AccountRequestStatus: common.accountRequestStatus,
   AccountRequestSource: common.accountRequestSource,
   SoftwareType: common.softwareType,
+  // 도입 보안 검토 결론(리뷰 R-239)
+  SoftwareReviewResult: account.swReviewResult,
   ContractCycle: common.contractCycle,
   EolVerdict: common.eolVerdict,
   ChangeAction: common.changeAction,

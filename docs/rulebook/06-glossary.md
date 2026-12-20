@@ -469,7 +469,6 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `person` | 임직원 |
 | `software` | 소프트웨어 |
 | `software_account` | 계정 |
-| `software_review` | 보안 검토 |
 | `user` | 로그인 계정 |
 
 ### 항목 이름
@@ -708,7 +707,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `app_setting` | `mediaReviewCycle` | `MediaReviewCycle` |
 | `person` | `status` | `PersonStatus` |
 | `software` | `type` | `SoftwareType` |
-| `software_review` | `result` | `SoftwareReviewResult` |
+| `software` | `result` | `SoftwareReviewResult` |
 | `software_account` | `status` | `AccountStatus` |
 | `user` | `role` | `Role` |
 

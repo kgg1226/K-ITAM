@@ -116,6 +116,7 @@ export const CHANGE_TYPE_WORDS: Readonly<Record<string, ChangeWork>> = {
   SOFTWARE_MANAGER_CHANGE: '이동',
   SW_CREATE: '생성',
   SW_UPDATE: '수정',
+  SW_REVIEW: '생성',
   SW_DELETE: '삭제',
 }
 
@@ -168,6 +169,7 @@ export const CHANGE_TYPE_DETAILS: Readonly<Record<string, string>> = {
   PERSON_LEFT: '퇴사 처리',
   PERSON_DISPOSE: '파기',
   PERSON_PLEDGE: '보안 서약',
+  SW_REVIEW: '보안 검토',
   TRAINING_IMPORT: '교육 이수 가져오기',
   SHARED_ACCESS_RECORD: '접근자 기록',
   SHARED_RESPONSIBLE_CHANGE: '관리 책임자 이관',
@@ -410,6 +412,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   retainUntil: '파기 예정일',
   revertedAt: '취소 시각',
   revertedBy: '취소한 사람',
+  reviewedOn: '검토일',
   role: '사용자 종류',
   rowCount: '줄 수',
   scope: '범위',
@@ -512,6 +515,8 @@ export const CHANGE_ENUM_AXES: Readonly<Record<string, string>> = {
   'import_batch.status': 'ImportStatus',
   'person.status': 'PersonStatus',
   'software.type': 'SoftwareType',
+  // 보안 검토 기록(SW_REVIEW)의 결론(리뷰 R-239)
+  'software.result': 'SoftwareReviewResult',
   'software_account.status': 'AccountStatus',
   'user.role': 'Role',
 }
@@ -536,10 +541,12 @@ export const CHANGE_ENUM_WORDS: Readonly<Record<string, Readonly<Record<string, 
     NETWORK_MAP_REVIEW: '구성도 현행화', REMOVABLE_MEDIA_REVIEW: '보조저장매체 실태 점검',
     CARRY_REVIEW: '반출입 이력 점검',
     ACCOUNT_REVIEW: '계정 검토', OPS_ACCESS_REVIEW: '운영 권한 목록 확인', TRAINING_REVIEW: '교육 이수 확인',
+    SOFTWARE_REVIEW: '도입 소프트웨어 재검토',
   },
   MediaReviewCycle: { QUARTER: '분기', HALF: '반기', YEAR: '연 1회' },
   PersonStatus: { ACTIVE: '재직', ON_LEAVE: '휴직', LEFT: '퇴사' },
   SoftwareType: { SAAS: 'SaaS', INTERNAL: '내부 시스템', PACKAGE: '패키지' },
+  SoftwareReviewResult: { APPROVED: '승인', CONDITIONAL: '조건부', ON_HOLD: '보류' },
   AccountStatus: { ACTIVE: '활성', SUSPENDED: '비활성', RELEASED: '해제됨' },
   Role: { SUPERADMIN: '최고 관리자', USER: '일반 사용자' },
 }

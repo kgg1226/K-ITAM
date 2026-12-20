@@ -8,7 +8,9 @@ import {
 } from '@/core/domain/auth/policy'
 import { parseRaise } from '@/core/domain/raise'
 import { seatOverAfter } from '@/core/domain/seat'
-import { kstDayOf, kstToday } from '@/core/domain/day'
+import { dayOf, dayToDate, kstDayOf, kstToday } from '@/core/domain/day'
+import { fileStore } from '@/core/infra/file-store'
+import { log, errFields } from '@/core/infra/log'
 import { PRICE_BASIS_DEFAULT, isPriceBasisMonths } from '@/core/domain/plan-price'
 import { readJobDefaultRequestsFrom, saveJobDefaultRequests } from '@/core/app/settings/module-setting'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
@@ -27,6 +29,7 @@ import {
 import {
   SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, accountPool, assignChoicesOf, filterSoftwareAccounts, grantBasisOf, jobDefaultSince, pickAccountChip,
   JOB_DEFAULT_MAX_ITEMS, PLAN_ORDER_KEYS, leaveAccountsOf, leaveSharedOf, softwareDeleteBlocked, type JobDefaultItem,
+  REVIEW_FILTER_RESULT, SOFTWARE_REVIEW_FILE_MAX_BYTES, countSoftwareReviews, reviewDayError, type ReviewFilter, type SoftwareReviewResult,
 } from './rules'
 import { pageRange } from '@/core/domain/page-range'
 import { personSubText, withPersonSub } from '@/core/domain/person-sub'
@@ -34,6 +37,7 @@ import type {
   AccessRecordDto, AccountDto, AccountExportRowDto, AccountRequestKind, AccountRequestStatus, AccountStatus, AssignChoicesDto, AssignResultDto,
   JobDefaultChoiceDto, JobDefaultRequestsDto, JobDefaultsDto, LeaveAccountsDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PersonLicensesDto, PlanDto, ReclaimRowDto,
   RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareAccountPageDto, SoftwareDto, SoftwareType, PlanCostBasisDto, PlanMonthBasisDto,
+  SoftwareReviewDto,
 } from './dto'
 import { fields, managerFilterOf } from './visibility'
 import { ko } from './locales/ko'
@@ -243,6 +247,8 @@ const NO_SEATS = { used: 0, members: 0 }
  */
 export type SoftwareFilter = {
   type?: SoftwareType; q?: string; managerLeft?: boolean; managerId?: string
+  /** 보안 검토(03-flows 35 · 리뷰 R-239) — 검토 없음 · 가장 늦은 결론이 조건부 · 보류 */
+  review?: ReviewFilter
   /** 읽을 줄 수(기본 500). 즉시 내보내기는 상한보다 한 줄 더 읽어 넘침을 안다 — 몰래 자르지 않는다(03-flows 15) */
   limit?: number
 }
@@ -319,8 +325,10 @@ export async function listSoftwareHits(ctx: Ctx, q: string, limit: number): Prom
 
 export async function listSoftware(ctx: Ctx, f: SoftwareFilter = {}): Promise<SoftwareDto[]> {
   requireRead(ctx)
+  const byReview = f.review ? await reviewWhere(f.review) : null
   const rows = await prisma.software.findMany({
     where: {
+      ...(byReview ?? {}),
       ...(f.type ? { type: f.type } : {}),
       ...(f.q
         ? {
@@ -367,14 +375,117 @@ export async function getSoftware(ctx: Ctx, id: string): Promise<SoftwareDto> {
     },
   })
   if (!r) throw new NotFound(id)
-  const [used, [manager]] = await Promise.all([planCounts([r.id]), withManagerSubs(ctx, [{ part: managerPart(ctx, r), r }])])
+  const [used, [manager], review] = await Promise.all([
+    planCounts([r.id]), withManagerSubs(ctx, [{ part: managerPart(ctx, r), r }]), latestReviewOf(r.id),
+  ])
   return {
     id: r.id, version: r.version, name: r.name, vendor: r.vendor,
     type: r.type as SoftwareType, note: r.note, companyWide: r.companyWide,
     plans: r.plans.map((p) => toPlanDto(ctx, p, used.get(p.id) ?? NO_SEATS)),
     ...countOf(ctx, r._count.accounts),
     ...manager!,
+    review,
   }
+}
+
+// ── 도입 보안 검토(03-flows 35, 03-decisions 13-285 · 리뷰 R-239) ──────────────
+
+/** 가장 늦은 기록의 순서 — 검토일이 늦은 것, 같은 날이면 늦게 기록한 것 */
+const REVIEW_ORDER = [{ reviewedOn: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }] satisfies Prisma.SoftwareReviewOrderByWithRelationInput[]
+
+async function latestReviewOf(softwareId: string): Promise<SoftwareReviewDto | null> {
+  const row = await prisma.softwareReview.findFirst({
+    where: { softwareId }, orderBy: REVIEW_ORDER, select: { id: true, reviewedOn: true, result: true, fileKey: true },
+  })
+  return row ? { id: row.id, day: dayOf(row.reviewedOn)!, result: row.result, hasFile: row.fileKey !== null } : null
+}
+
+/** 소프트웨어마다 가장 늦은 결론 — 기록이 있는 소프트웨어만. 한 해 수십 줄이라 한 번에 읽는다 */
+async function latestResults(db: Pick<Prisma.TransactionClient, 'softwareReview'> = prisma): Promise<Map<string, SoftwareReviewResult>> {
+  const rows = await db.softwareReview.findMany({
+    orderBy: [{ softwareId: 'asc' }, ...REVIEW_ORDER], distinct: ['softwareId'], select: { softwareId: true, result: true },
+  })
+  return new Map(rows.map((r) => [r.softwareId, r.result]))
+}
+
+/** 목록 "보안 검토" 선택 칸 — 검토 없음은 기록이 없는 것, 조건부 · 보류는 가장 늦은 결론 */
+async function reviewWhere(f: ReviewFilter): Promise<Prisma.SoftwareWhereInput> {
+  const want = REVIEW_FILTER_RESULT[f]
+  if (want === null) return { reviews: { none: {} } }
+  const ids = [...(await latestResults())].filter(([, r]) => r === want).map(([id]) => id)
+  return { id: { in: ids } }
+}
+
+/** 파일 이름 — 경로를 떼고 200자로, 보이지 않는 글자는 지운다(첨부와 같다) */
+function cleanFileName(name: string): string {
+  const base = name.split(/[\\/]/).pop() ?? ''
+  const v = base.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200)
+  return v || 'file'
+}
+
+export type SoftwareReviewInput = {
+  softwareId: string
+  /** 한국 날짜 `YYYY-MM-DD` */
+  reviewedOn: string
+  result: SoftwareReviewResult
+  file?: { name: string; bytes: Uint8Array }
+}
+
+/**
+ * 보안 검토 기록(03-flows 35) — `software` 수정 또는 그 소프트웨어의 관리 책임자(할당과 같은 사람). 다시 검토하면 새 줄을 더하고
+ * 지난 줄은 남긴다. 문서는 FileStore `software-reviews/<id>` 에 먼저 두고, 트랜잭션이 실패하면 지운다(서약서와 같은 순서).
+ */
+export async function recordSoftwareReview(ctx: Ctx, input: SoftwareReviewInput, now: Date = new Date()): Promise<{ id: string }> {
+  requireRead(ctx)
+  const bad = reviewDayError(input.reviewedOn, kstToday(now))
+  if (bad) throw new Invalid(bad === 'future' ? ko.reviewFuture : ko.reviewDayShape)
+  const file = input.file
+  if (file && file.bytes.byteLength === 0) throw new Invalid(ko.reviewEmptyFile)
+  if (file && file.bytes.byteLength > SOFTWARE_REVIEW_FILE_MAX_BYTES) throw new Invalid(ko.reviewTooBig)
+  const sw = await prisma.software.findUnique({ where: { id: input.softwareId }, select: { id: true, name: true, managerId: true } })
+  if (!sw) throw new NotFound(input.softwareId)
+  requireManageOf(ctx, sw)
+  const id = crypto.randomUUID()
+  const fileKey = file ? `software-reviews/${id}` : null
+  const filename = file ? cleanFileName(file.name) : null
+  if (file && fileKey) await fileStore().put(fileKey, file.bytes, 'application/octet-stream')
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.softwareReview.create({
+        data: {
+          id, softwareId: sw.id, reviewedOn: dayToDate(input.reviewedOn), result: input.result, fileKey, filename,
+          size: file?.bytes.byteLength ?? null, createdBy: ctx.userId, createdAt: now,
+        },
+      })
+      await writeChangeLog(tx, ctx, {
+        entity: 'software', entityId: sw.id, type: 'SW_REVIEW', label: sw.name, action: 'CREATE',
+        after: { reviewedOn: input.reviewedOn, result: input.result, filename, ...markOf({ byManager: asManager(ctx, sw) }) },
+      })
+    })
+  } catch (e) {
+    if (fileKey) await fileStore().delete(fileKey).catch(() => {})
+    throw e
+  }
+  return { id }
+}
+
+/**
+ * 검토 문서 다운로드 — 절대 규칙 7 의 "첨부 다운로드" 지점(07-permissions "내려받기 지점"). 정책을 먼저 묻고, 검토 행이 주소의
+ * 소프트웨어 것인지 확인한 뒤에 파일을 읽는다. 아니면 없는 것과 같다.
+ */
+export async function getSoftwareReviewFile(ctx: Ctx, softwareId: string, reviewId: string): Promise<{ filename: string; bytes: Uint8Array }> {
+  if (!canReadSoftware(ctx)) throw new NotFound()
+  const row = await prisma.softwareReview.findUnique({ where: { id: reviewId }, select: { softwareId: true, fileKey: true, filename: true } })
+  if (!row || row.softwareId !== softwareId || !row.fileKey) throw new NotFound()
+  const bytes = await fileStore().get(row.fileKey)
+  if (!bytes) throw new NotFound()
+  return { filename: row.filename ?? 'file', bytes }
+}
+
+/** 정기 점검 "도입 소프트웨어 재검토" 건수(04-architecture `checkCounts`) — 받은 `tx` 로만 */
+export async function countSoftwareReviewTx(tx: Prisma.TransactionClient): Promise<{ software: number; noReview: number; conditional: number }> {
+  const [ids, latest] = await Promise.all([tx.software.findMany({ select: { id: true } }), latestResults(tx)])
+  return countSoftwareReviews(ids.map((r) => latest.get(r.id) ?? null))
 }
 
 /**
@@ -534,6 +645,7 @@ export async function updateSoftware(
 
 export async function deleteSoftware(ctx: Ctx, id: string): Promise<void> {
   requireDelete(ctx)
+  const reviewKeys: string[] = []
   await prisma.$transaction(async (tx) => {
     const before = await tx.software.findUnique({ where: { id } })
     if (!before) throw new NotFound(id)
@@ -552,6 +664,10 @@ export async function deleteSoftware(ctx: Ctx, id: string): Promise<void> {
     if (blocked) throw new Conflict(blocked)
     await tx.planSeatMonth.deleteMany({ where: { softwareId: id } })
     await tx.licensePlan.deleteMany({ where: { softwareId: id, isDefault: true } })
+    // 보안 검토 줄은 함께 지운다(03-flows 35 "지움") — 파일은 트랜잭션 뒤에
+    const reviews = await tx.softwareReview.findMany({ where: { softwareId: id, fileKey: { not: null } }, select: { fileKey: true } })
+    reviewKeys.push(...reviews.map((r) => r.fileKey!))
+    await tx.softwareReview.deleteMany({ where: { softwareId: id } })
 
     await tx.software.delete({ where: { id } })
     await writeChangeLog(tx, ctx, {
@@ -559,6 +675,11 @@ export async function deleteSoftware(ctx: Ctx, id: string): Promise<void> {
       label: before.name, action: 'DELETE', before,
     })
   })
+  for (const k of reviewKeys) {
+    await fileStore().delete(k).catch((e) => {
+      log.warn({ softwareId: id, ...errFields(e) }, '검토 줄은 지웠으나 검토 문서 파일을 지우지 못했다')
+    })
+  }
 }
 
 // ── 플랜 ──────────────────────────────────────────────

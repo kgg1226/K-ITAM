@@ -28,6 +28,7 @@ model Software {
   targets        ContractTarget[]
   requests       AccountRequest[]
   jobDefaults    JobDefaultPlan[]
+  reviews        SoftwareReview[]
   manager        Person?           @relation("SoftwareManager", fields: [managerId], references: [id], onDelete: Restrict)
   managerPending Person?           @relation("SoftwareManagerPending", fields: [managerPendingId], references: [id], onDelete: Restrict)
 
@@ -141,6 +142,32 @@ model SharedAccountAccess {
   @@index([accountId, recordedAt])
   @@index([personId])
   @@map("shared_account_access")
+}
+
+/// 도입 보안 검토 기록(02-data-model software_review, 03-decisions 13-285 · 리뷰 R-239). 다시 검토하면 새 줄 — 고치거나 지우지 않는다.
+/// 문서는 FileStore 열쇠 software-reviews/<id>. 소프트웨어를 지우면 함께 지운다.
+model SoftwareReview {
+  id         String               @id @default(uuid()) @db.Uuid
+  softwareId String               @map("software_id") @db.Uuid
+  /// 검토일(한국 날짜)
+  reviewedOn DateTime             @map("reviewed_on") @db.Date
+  result     SoftwareReviewResult
+  fileKey    String?              @map("file_key")
+  filename   String?
+  size       Int?
+  createdBy  String               @map("created_by")
+  createdAt  DateTime             @default(now()) @map("created_at")
+
+  software Software @relation(fields: [softwareId], references: [id], onDelete: Restrict)
+
+  @@index([softwareId, reviewedOn])
+  @@map("software_review")
+}
+
+enum SoftwareReviewResult {
+  APPROVED
+  CONDITIONAL
+  ON_HOLD
 }
 
 enum SoftwareType {

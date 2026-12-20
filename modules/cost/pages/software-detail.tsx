@@ -17,7 +17,9 @@ import {
   CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE,
   getAssignChoices, getRequestBox, getSoftware, listManagerCandidates, listSeatHolders, listSoftwareAccountPage, type PlanDto,
 } from '@/modules/account/reads'
-import { AccountRows, AssignBlock, ManagerHead, ManagerTransferBox, PlanForm, RequestBox, SoftwareEdit } from '@/modules/account/ui'
+import {
+  AccountRows, AssignBlock, ManagerHead, ManagerTransferBox, PlanForm, RequestBox, SoftwareEdit, SoftwareReviewForm, SoftwareReviewMark, SOFTWARE_REVIEW_WORDS,
+} from '@/modules/account/ui'
 import { getSoftwarePlanCosts, findSoftwareRaiseSummary, findSoftwareSummaryCost, getTargetCosts, listContracts, listPlanRenewals } from '../service'
 import { jobShares, monthOf, softwareMark, termProgress, topShares } from '../rules'
 import { ko } from '../locales/ko'
@@ -106,6 +108,8 @@ export default async function SoftwareDetailPage(props: {
 
   // 머리 아래에 여는 칸 — 더 보기(⋯)의 "소프트웨어 수정" · "삭제"(13-35). 권한이 없으면 주소에 있어도 열지 않는다
   const opening = q.edit === '1' && canEditSoftware ? 'edit' : q.do === 'delete' && canDelete ? 'delete' : null
+  // ⋯ "보안 검토 기록"(03-flows 35 · 리뷰 R-239) — 할당과 같은 사람(`software` 수정 또는 관리 책임자)
+  const reviewing = q.do === 'review' && canWrite
   // 내년 예상 인상률(리뷰 R-101 · R-125) — 요약 줄 칸과 수정 칸이 같은 값을 쓴다. 금액이 보이지 않으면 null(관리 책임자는 맡은
   // 소프트웨어의 공개 범위로, 13-221 — 판정은 service 가 `managerId` 로 한다). 값 글: 관리자 값 "n%", 없으면 "자동 — 근거 이름 n%", 그것도 없으면 "—"
   const raise = await findSoftwareRaiseSummary(ctx, id)
@@ -149,6 +153,7 @@ export default async function SoftwareDetailPage(props: {
   const raiseText = !raise ? '' : raise.admin !== null ? `${raise.admin}%` : raise.auto.source !== 'NONE' ? raiseAutoText : '—'
   const more = [
     ...(canEditSoftware ? [{ label: ko.editSoftware, href: `${base}?edit=1` }] : []),
+    ...(canWrite ? [{ label: SOFTWARE_REVIEW_WORDS.record, href: `${base}?do=review` }] : []),
     ...(canDelete ? [{ label: ko.deleteSoftware, href: `${base}?do=delete`, danger: true }] : []),
   ]
 
@@ -217,7 +222,11 @@ export default async function SoftwareDetailPage(props: {
         // 소프트웨어 수정 · 삭제는 더 보기(⋯) — 누르면 주소가 바뀌고 머리 아래에 그 칸이 열린다
         more={more}
       >
-        <ManagerHead software={software} candidates={candidates} locale={locale} />
+        {/* 관리 책임자 줄 끝에 보안 검토 한 조각(13-285 ①, 기준 그림 saas-review-1218) */}
+        <div className="sw-head-line">
+          <ManagerHead software={software} candidates={candidates} locale={locale} />
+          <SoftwareReviewMark softwareId={software.id} review={software.review ?? null} />
+        </div>
       </PageHead>
 
       {/* 메모는 머리 아래 한 줄 — 탭과 관계없이 보인다(03-decisions 13-54) */}
@@ -230,6 +239,8 @@ export default async function SoftwareDetailPage(props: {
           raise={opening === 'edit' && raise && showContracts ? { admin: raise.admin, autoText: raiseAutoText } : undefined}
         />
       )}
+
+      {reviewing && <SoftwareReviewForm softwareId={software.id} today={kstToday()} closeHref={base} />}
 
       {/* 받는 사람에게만 — 대기 칸이 자기 사람일 때(03-decisions 8-3) */}
       <ManagerTransferBox software={software} />

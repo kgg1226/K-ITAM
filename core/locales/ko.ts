@@ -40,6 +40,7 @@ export const common = {
       ACCOUNT_REVIEW: '계정 검토',
       OPS_ACCESS_REVIEW: '운영 권한 목록 확인',
       TRAINING_REVIEW: '교육 이수 확인',
+      SOFTWARE_REVIEW: '도입 소프트웨어 재검토',
     },
     /** 업무 이름의 title — 확인 대상을 줄 글자로 늘어놓지 않는다(design-system v3.9, 13-274) */
     taskTitle: { OPS_ACCESS_REVIEW: '확인 대상 · AWS · GitHub · 서버 접속 · 최고 관리자' } as Partial<Record<string, string>>,
@@ -54,9 +55,11 @@ export const common = {
     accountCounts: { accounts: '계정', adminOnly: '관리 전용', needsCheck: '확인 필요' },
     /** 교육 이수 확인 완료 상태 뒤 한 줄(13-284 · 리뷰 R-238) */
     trainingCounts: { completed: '이수', missing: '미이수' },
+    /** 도입 소프트웨어 재검토 완료 상태 뒤 한 줄(13-285 ④ · 리뷰 R-239) */
+    softwareCounts: { software: '소프트웨어', noReview: '검토 없음', conditional: '조건부' },
     dialogTitle: (task: string, period: string) => `${task} · ${period} 완료 기록`,
     /** 앱 안 업무의 줄 끝 링크 — 가는 화면 이름(screens "정기 점검" 업무(고정)) */
-    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록', ACCOUNT_REVIEW: '계정', OPS_ACCESS_REVIEW: '권한 내보내기', TRAINING_REVIEW: '임직원 목록' },
+    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록', ACCOUNT_REVIEW: '계정', OPS_ACCESS_REVIEW: '권한 내보내기', TRAINING_REVIEW: '임직원 목록', SOFTWARE_REVIEW: '소프트웨어 목록' },
     todayLabel: '정기 점검',
     todayOverdue: (n: number) => `기한 지남 ${n}`,
     todayOpen: '미완료',

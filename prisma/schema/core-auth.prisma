@@ -299,4 +299,6 @@ enum PeriodicCheckTask {
   OPS_ACCESS_REVIEW
   /// 교육 이수 확인(03-decisions 13-284 · 리뷰 R-238) — 교육 이수 가져오기를 적용하면 올해 줄이 저절로 완료된다
   TRAINING_REVIEW
+  /// 도입 소프트웨어 재검토(03-decisions 13-285 · 리뷰 R-239) — 완료 때 소프트웨어 · 검토 없음 · 조건부 수를 counts 에 남긴다
+  SOFTWARE_REVIEW
 }

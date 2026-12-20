@@ -38,6 +38,7 @@ export { listAccounts }
 /** 소프트웨어 상세의 계정 목록 한 쪽 — 플랜 칩 · 검색 · 20명씩(03-decisions 13-64, 리뷰 R-37). 칩 값과 한 쪽 건수도 함께 연다 */
 export { listSoftwareAccountPage }
 export { CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE } from './rules'
+export { REVIEW_FILTERS, reviewFilterOf, type ReviewFilter } from './rules'
 
 /** 좌석 사용자 이름 — `software.holder` 를 공개했을 때 소프트웨어 상세가 쓴다. 이 모듈이 걸러서 낸다(05-questions U4-4). */
 export { listSeatHolders }

@@ -62,7 +62,11 @@ export const slot: Slot = {
   // 직무를 만든 같은 트랜잭션에서 기본 라이선스를 쓴다(04-architecture `onCreate`, 03-decisions 13-93). service 를 정적으로 들이지 않는다
   onCreate: { job_role: async () => (await import('./hooks')).onJobRoleCreate },
   // 정기 점검 "계정 검토" 완료 때 함께 남길 건수(04-architecture `checkCounts`, 03-decisions 13-259 · 리뷰 R-197)
-  checkCounts: { ACCOUNT_REVIEW: async () => (await import('./hooks')).accountReviewCounts },
+  // 도입 소프트웨어 재검토(03-flows 35 · 리뷰 R-239) — 소프트웨어 · 검토 없음 · 조건부 수
+  checkCounts: {
+    ACCOUNT_REVIEW: async () => (await import('./hooks')).accountReviewCounts,
+    SOFTWARE_REVIEW: async () => (await import('./hooks')).softwareReviewCounts,
+  },
   settings: [
     {
       label: '직무 기본 라이선스 자동 요청', path: '관리자 설정 › 라이선스',

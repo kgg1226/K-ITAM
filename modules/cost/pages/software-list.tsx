@@ -3,9 +3,9 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { canManageAccount, canSeeField } from '@/core/domain/auth/policy'
 import { dayClass, daysLeftText } from '@/core/domain/day'
 import { DaysLeftBare } from '@/core/ui/days-left'
-import { canSeePlanPrice, getAssignChoices, listSoftware, managerFilterOf, type SoftwareType } from '@/modules/account/reads'
+import { REVIEW_FILTERS, canSeePlanPrice, getAssignChoices, listSoftware, managerFilterOf, reviewFilterOf, type SoftwareType } from '@/modules/account/reads'
 import { uuidOrUndefined } from '@/core/http/page-guard'
-import { AssignBlock, SoftwareNew } from '@/modules/account/ui'
+import { AssignBlock, SOFTWARE_REVIEW_WORDS, SoftwareNew } from '@/modules/account/ui'
 import { getTargetCosts } from '../service'
 import { addMonths, monthOf, renewSoon, RENEW_SOON_DAYS, softwareMark } from '../rules'
 import { kstToday } from '@/core/domain/day'
@@ -38,13 +38,15 @@ type State = 'renew' | 'over' | 'idle'
  */
 type Query = {
   type?: string; q?: string; managerLeft?: string; managerId?: string; state?: QueryValue; stateOp?: QueryValue; new?: string; assign?: string
+  /** 보안 검토(03-flows 35 · 리뷰 R-239) — none · conditional · hold */
+  review?: string
   // 예전 카드 · 목록 보기의 `view` 는 받아도 버린다 — 목록 하나만 둔다(03-decisions 13-251, 리뷰 R-189)
 }
 
 /** 거르기 조건을 그대로 든 검색 문자열 — 등록 폼 · 할당 영역을 열고 닫아도 거른 목록이 그대로다. */
 function keepQuery(q: Query): string {
-  const { type, q: search, managerLeft, managerId, state, stateOp, new: open, assign } = q
-  return appendKeep(new URLSearchParams(), { type, q: search, managerLeft, managerId, state, stateOp, new: open, assign }).toString()
+  const { type, q: search, managerLeft, managerId, state, stateOp, new: open, assign, review } = q
+  return appendKeep(new URLSearchParams(), { type, q: search, managerLeft, managerId, review, state, stateOp, new: open, assign }).toString()
 }
 
 function withQuery(path: string, q: Query): string {
@@ -86,6 +88,8 @@ export default async function SoftwareListPage(props: {
   const thisMonth = monthOf(kstToday())
   // 관리 책임자로 거르기(임직원 상세 "관리하는 소프트웨어 n개" 에서 옴) — 이름이 보이지 않으면 service 가 무시한다
   const managerId = managerFilterOf(ctx, uuidOrUndefined(q.managerId))
+  // 보안 검토(13-285 ③) — 목록 값은 누구나(소프트웨어 조회와 같다). 모르는 값은 무시한다
+  const review = reviewFilterOf(q.review)
 
   const [all, choices] = await Promise.all([
     listSoftware(ctx, {
@@ -94,6 +98,7 @@ export default async function SoftwareListPage(props: {
       // 관리 책임자 재지정 필요 — 맡은 사람이 퇴사한 소프트웨어만(05-questions U5-7 (나)). 관리하는 사람에게만 보인다
       managerLeft: canWrite && q.managerLeft === '1' ? true : undefined,
       managerId,
+      review,
     }),
     // 고를 사람은 한 번만 읽는다 — 행마다 읽지 않는다.
     canWrite ? getAssignChoices(ctx) : Promise.resolve(null),
@@ -135,13 +140,14 @@ export default async function SoftwareListPage(props: {
   const sentence = filterSentence([
     { labels: states.map((v) => stateLabel[v]), op: stateOp },
     { subject: ko.sentenceType, labels: type ? [ko.softwareType[type]] : [], op: 'or' },
+    { subject: SOFTWARE_REVIEW_WORDS.filter, labels: review ? [SOFTWARE_REVIEW_WORDS.values[review]] : [], op: 'or' },
     { labels: canWrite && q.managerLeft === '1' ? [ko.managerLeftFilter] : [], op: 'or' },
     { subject: managerText.sentence, labels: managerId ? [all.find((s) => s.manager?.id === managerId)?.manager?.name ?? managerText.picked] : [], op: 'or' },
     { subject: ko.sentenceSearch, labels: q.q?.trim() ? [`"${q.q.trim()}"`] : [], op: 'or' },
   ], rows.length)
 
   // ── 요약 띠(S-3 → 13-117) — 필터 버튼과 같은 줄(`all`)을 센다. 누르면 그 버튼만 고른 목록. 합계 · 금액이라 필터 버튼과 기준이 달라 띠로 남는다 ──
-  const base: Query = { type: q.type, q: q.q, managerLeft: q.managerLeft, managerId, assign: q.assign }
+  const base: Query = { type: q.type, q: q.q, managerLeft: q.managerLeft, managerId, review, assign: q.assign }
   const onlyState = (v: State) => withQuery(listPath, { ...base, state: v })
   const sums = all.map((s) => seatSum(s.plans))
   const seatTotals = sums.reduce(
@@ -192,7 +198,7 @@ export default async function SoftwareListPage(props: {
         buttons={offered.length > 0 && (
           <StatusFilter
             path={listPath} param="state" selected={states} op={stateOp} overlappable label={ko.softwareTitle}
-            keep={{ type: q.type, q: q.q, managerLeft: q.managerLeft, managerId, assign: q.assign }}
+            keep={{ type: q.type, q: q.q, managerLeft: q.managerLeft, managerId, review, assign: q.assign }}
             disableEmpty
             items={[
               { value: null, label: ko.filterAll, count: all.length },
@@ -201,7 +207,7 @@ export default async function SoftwareListPage(props: {
           />
         )}
         keep={{ state: states, stateOp: states.length > 0 && stateOp === 'and' ? 'and' : undefined, managerId, assign: q.assign }}
-        picked={[Boolean(q.type), canWrite && q.managerLeft === '1'].filter(Boolean).length}
+        picked={[Boolean(q.type), Boolean(review), canWrite && q.managerLeft === '1'].filter(Boolean).length}
         search={(
           <div>
             <label htmlFor="q">{ko.search}</label>
@@ -218,6 +224,14 @@ export default async function SoftwareListPage(props: {
                 {ko.softwareType[t]}
               </option>
             ))}
+          </select>
+        </div>
+        {/* 보안 검토(13-285 ③) — 새 태그 · 열 없이 기존 선택 칸에 값만 더한다 */}
+        <div>
+          <label htmlFor="review">{SOFTWARE_REVIEW_WORDS.filter}</label>
+          <select id="review" name="review" defaultValue={review ?? ''}>
+            <option value="">{ko.filterAll}</option>
+            {REVIEW_FILTERS.map((v) => <option key={v} value={v}>{SOFTWARE_REVIEW_WORDS.values[v]}</option>)}
           </select>
         </div>
         {canWrite && (

@@ -3,6 +3,7 @@
 import type { PersonDto } from '@/modules/directory/reads'
 import type { AccountPickDto, AccountStatus, AssignChoicesDto, JobRolePickDto } from './dto'
 import { isPriceCurrency } from '@/core/domain/price-currency'
+import { isRealDay } from '@/core/domain/day'
 import { ko } from './locales/ko'
 
 /**
@@ -252,4 +253,45 @@ export function leaveAccountsOf<T extends { isShared: boolean; status: AccountSt
 /** 퇴사 정리 상자의 "맡은 것" 가운데 공용 계정 — 책임자로 맡은 해제 전 공용 계정(해제된 계정은 맡을 일이 없다, `listManagedShared` 와 같다) */
 export function leaveSharedOf<T extends { isShared: boolean; status: AccountStatus }>(rows: readonly T[]): T[] {
   return rows.filter((r) => r.isShared && r.status !== 'RELEASED')
+}
+
+// ── 도입 보안 검토(03-flows 35, 03-decisions 13-285 · 리뷰 R-239) ──────────────
+
+/** 검토 결론 — 06-glossary `SoftwareReviewResult` */
+export const SOFTWARE_REVIEW_RESULTS = ['APPROVED', 'CONDITIONAL', 'ON_HOLD'] as const
+export type SoftwareReviewResult = (typeof SOFTWARE_REVIEW_RESULTS)[number]
+
+export function isSoftwareReviewResult(v: unknown): v is SoftwareReviewResult {
+  return typeof v === 'string' && (SOFTWARE_REVIEW_RESULTS as readonly string[]).includes(v)
+}
+
+/** 검토 문서 상한 — 첨부와 같은 10MB(03-flows 16) */
+export const SOFTWARE_REVIEW_FILE_MAX_BYTES = 10 * 1024 * 1024
+
+/** 목록 "보안 검토" 선택 칸의 값(`?review=`) — 검토 없음 · 조건부 · 보류(가장 늦은 기록의 결론 기준) */
+export const REVIEW_FILTERS = ['none', 'conditional', 'hold'] as const
+export type ReviewFilter = (typeof REVIEW_FILTERS)[number]
+
+export function reviewFilterOf(v: string | undefined | null): ReviewFilter | undefined {
+  return (REVIEW_FILTERS as readonly string[]).includes(v ?? '') ? (v as ReviewFilter) : undefined
+}
+
+/** 필터 값 → 가장 늦은 기록의 결론(검토 없음은 null) */
+export const REVIEW_FILTER_RESULT: Readonly<Record<ReviewFilter, SoftwareReviewResult | null>> = {
+  none: null, conditional: 'CONDITIONAL', hold: 'ON_HOLD',
+}
+
+/** 검토일 검사 — 날짜 형식 · 미래 날짜. 맞으면 null */
+export function reviewDayError(day: string, today: string): 'shape' | 'future' | null {
+  if (!isRealDay(day)) return 'shape'
+  return day > today ? 'future' : null
+}
+
+/** 정기 점검 "도입 소프트웨어 재검토" 건수 — 소프트웨어마다 가장 늦은 결론(없으면 null)을 받아 센다 */
+export function countSoftwareReviews(latest: readonly (SoftwareReviewResult | null)[]): { software: number; noReview: number; conditional: number } {
+  return {
+    software: latest.length,
+    noReview: latest.filter((r) => r === null).length,
+    conditional: latest.filter((r) => r === 'CONDITIONAL').length,
+  }
 }

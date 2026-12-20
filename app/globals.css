@@ -3546,6 +3546,14 @@ a.op-toggle__btn:hover { background: var(--hover); }
 /* 소프트웨어 상세 — 머리 아래에 여는 수정 · 삭제 칸(13-35)과 변경 이력 탭(13-34) */
 .software-edit { margin: 0 0 16px; }
 .software-edit h2 { margin: 0 0 10px; }
+/* 도입 보안 검토(03-flows 35 · 리뷰 R-239, 기준 그림 saas-review-1218) — 관리 책임자 줄 끝 한 조각. 승인 외는 주황 */
+.sw-head-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; color: var(--tx2); }
+.sw-head-line > .mgr-head { margin: 0; }
+.sw-head-line > .mgr-head + .sw-review::before { content: '·'; margin-right: 6px; color: var(--tx3); }
+.sw-review.is-warn, .sw-review.is-warn a { color: var(--amber); }
+.sw-review a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.sw-review-form__grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 12px; align-items: center; margin-bottom: 12px; max-width: 32rem; }
+.sw-review-form__grid > label, .sw-review-form__grid > span { font-size: 13px; font-weight: 600; color: var(--tx2); }
 .software-detail__history p { margin: 0 0 10px; font-size: 14px; color: var(--tx2); }
 .asset-page__head-link { margin-left: 8px; vertical-align: middle; }
 .asset-page__inline-link { margin-left: 8px; font-size: 13px; font-weight: 600; color: var(--a700); }
