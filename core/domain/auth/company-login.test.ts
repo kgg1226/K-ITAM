@@ -24,12 +24,20 @@ describe('companyLoginConfig — .env 세 값이 모두 있을 때만 켠다', (
   })
 })
 
-describe('companyVerdict — 재직만 들인다(13-282 ②)', () => {
+describe('companyVerdict — 이메일 확인 · 최고 관리자 · 재직 순(13-282 ②, 리뷰 296)', () => {
+  const ok = { emailVerified: true, superadmin: false }
   it('재직이면 null, 아니면 사유', () => {
-    expect(companyVerdict(['ACTIVE'])).toBeNull()
-    expect(companyVerdict(['ON_LEAVE'])).toBe('COMPANY_ON_LEAVE')
-    expect(companyVerdict(['LEFT'])).toBe('COMPANY_LEFT')
-    expect(companyVerdict([])).toBe('COMPANY_NOT_LISTED')
-    expect(companyVerdict(['LEFT', 'ACTIVE'])).toBeNull()
+    expect(companyVerdict({ ...ok, statuses: ['ACTIVE'] })).toBeNull()
+    expect(companyVerdict({ ...ok, statuses: ['ON_LEAVE'] })).toBe('COMPANY_ON_LEAVE')
+    expect(companyVerdict({ ...ok, statuses: ['LEFT'] })).toBe('COMPANY_LEFT')
+    expect(companyVerdict({ ...ok, statuses: [] })).toBe('COMPANY_NOT_LISTED')
+    expect(companyVerdict({ ...ok, statuses: ['LEFT', 'ACTIVE'] })).toBeNull()
+  })
+  it('이메일을 확인하지 않은 공급자 응답은 재직이어도 거절', () => {
+    expect(companyVerdict({ emailVerified: false, superadmin: false, statuses: ['ACTIVE'] })).toBe('COMPANY_EMAIL_UNVERIFIED')
+    expect(companyVerdict({ emailVerified: false, superadmin: true, statuses: [] })).toBe('COMPANY_EMAIL_UNVERIFIED')
+  })
+  it('같은 이메일이 최고 관리자 계정이면 재직이어도 거절', () => {
+    expect(companyVerdict({ emailVerified: true, superadmin: true, statuses: ['ACTIVE'] })).toBe('COMPANY_SUPERADMIN')
   })
 })

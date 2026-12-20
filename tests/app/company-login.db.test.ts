@@ -3,7 +3,7 @@
 // 사람 · 이메일은 example.com 지어낸 값만.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
-import { startMockOidc, type MockOidc } from '@/e2e/fixtures/mock-oidc'
+import { startMockOidc, type MockOidc, type MockProfile } from '@/e2e/fixtures/mock-oidc'
 import { hashPassword } from '@/lib/password'
 import { asSuper } from '@/tests/ctx'
 
@@ -40,7 +40,7 @@ function jar() {
 }
 
 /** 회사 계정 로그인 한 번 — 공급자에서 되돌아온 뒤 앱이 보낸 곳(Location)과 쿠키 병 */
-async function companySignIn(p: { sub: string; email: string; name: string }) {
+async function companySignIn(p: MockProfile) {
   mock.setNextUser(p)
   const c = jar()
   const IP = nextIp()
@@ -144,6 +144,42 @@ describe('회사 계정 로그인 — 명단 판정(13-282 ②)', () => {
     const r = await companySignIn({ sub: `${tag}-l`, email: p.email, name: '회사 later' })
     expect(r.location.startsWith('/ko/login?error=')).toBe(true)
     expect((await lastLog(p.email))?.failReason).toBe('COMPANY_LEFT')
+  })
+})
+
+describe('회사 계정 로그인 — 이메일 확인 · 최고 관리자 계정(리뷰 296)', () => {
+  it.each([
+    ['false', false],
+    ['클레임 없음', null],
+  ] as const)('email_verified %s — 재직이어도 새 계정을 만들지 않는다', async (n, emailVerified) => {
+    const p = await person(`unv-new-${n === 'false' ? 'f' : 'n'}`)
+    const r = await companySignIn({ sub: `${tag}-unv-${n === 'false' ? 'f' : 'n'}`, email: p.email, name: '미확인', emailVerified })
+    expect(r.location.startsWith('/ko/login?error=company_account_denied')).toBe(true)
+    expect(await userOf(p.email)).toBeNull()
+    expect((await lastLog(p.email))?.failReason).toBe('COMPANY_EMAIL_UNVERIFIED')
+  })
+
+  it('email_verified 가 거짓이면 같은 이메일의 기존 계정에 잇지 않는다', async () => {
+    const p = await person('unv-link')
+    const id = `${tag}-unv-link`
+    await prisma.user.create({ data: { id, name: '기존', email: p.email, role: 'USER', personId: p.id } })
+    const r = await companySignIn({ sub: `${tag}-unv-l`, email: p.email, name: '기존', emailVerified: false })
+    expect(r.location.startsWith('/ko/login?error=company_account_denied')).toBe(true)
+    expect(r.jar.has('session_token')).toBe(false)
+    expect(await prisma.account.count({ where: { userId: id } })).toBe(0)
+    expect(await prisma.session.count({ where: { userId: id } })).toBe(0)
+    expect((await lastLog(p.email))?.failReason).toBe('COMPANY_EMAIL_UNVERIFIED')
+  })
+
+  it('같은 이메일이 최고 관리자 계정이면 재직이어도 잇지 않는다 — 비상용 계정은 비밀번호로만', async () => {
+    const p = await person('super')
+    const id = `${tag}-super`
+    await prisma.user.create({ data: { id, name: '최고 관리자', email: p.email, role: 'SUPERADMIN', personId: p.id } })
+    const r = await companySignIn({ sub: `${tag}-sup`, email: p.email.toUpperCase(), name: '최고 관리자' })
+    expect(r.location.startsWith('/ko/login?error=company_account_denied')).toBe(true)
+    expect(await prisma.account.count({ where: { userId: id } })).toBe(0)
+    expect(await prisma.session.count({ where: { userId: id } })).toBe(0)
+    expect((await lastLog(p.email))?.failReason).toBe('COMPANY_SUPERADMIN')
   })
 })
 

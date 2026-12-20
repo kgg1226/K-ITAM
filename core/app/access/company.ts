@@ -31,12 +31,21 @@ async function peopleOfEmail(email: string) {
  */
 export async function checkCompanyAccount(input: {
   email: string
+  /** 공급자가 준 `email_verified`(ID 토큰 · 사용자 정보). 참이 아니면 거절 */
+  emailVerified: boolean
   ip: string | null
   userAgent: string | null
 }): Promise<CompanyDenyReason | null> {
   const email = input.email.trim().toLowerCase()
-  const people = await peopleOfEmail(email)
-  const reason = companyVerdict(people.map((p) => p.status as CompanyPersonStatus))
+  const [people, superadmin] = await Promise.all([
+    peopleOfEmail(email),
+    prisma.user.count({ where: { email: { equals: email, mode: 'insensitive' }, role: 'SUPERADMIN' } }),
+  ])
+  const reason = companyVerdict({
+    emailVerified: input.emailVerified,
+    superadmin: superadmin > 0,
+    statuses: people.map((p) => p.status as CompanyPersonStatus),
+  })
   if (reason) {
     await prisma.loginLog.create({
       data: {

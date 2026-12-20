@@ -844,6 +844,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `BLOCKED` · `IP_NOT_ALLOWED` | 허용되지 않은 IP | 허용되지 않은 IP |
 | `BLOCKED` · `ACCOUNT_LOCKED` | 잠긴 계정 | 잠김(버튼) · 잠긴 계정(카드) |
 | `BLOCKED` · `COMPANY_NOT_LISTED` · `COMPANY_ON_LEAVE` · `COMPANY_LEFT` (2026-12-20, 03-flows 32 · 13-282) | 명단 밖 · 휴직 · 퇴사 — 회사 계정 로그인 거절 사유 | 버튼 · 카드 없음 |
+| `BLOCKED` · `COMPANY_EMAIL_UNVERIFIED` · `COMPANY_SUPERADMIN` (같은 날, 리뷰 296) | 이메일 미확인 · 최고 관리자 계정 — 공급자가 이메일을 확인했다고 하지 않음 · 같은 이메일이 최고 관리자 계정 | 버튼 · 카드 없음 |
 | `BLOCKED` · `COMPANY_LOGIN_REQUIRED` (같은 날) | 회사 계정 전용 — 회사 계정을 켠 설치처에서 일반 사용자의 비밀번호 로그인 | 버튼 · 카드 없음 |
 
 `EXPIRED` 라는 상태는 없다. 보증과 내용연수는 날짜일 뿐 상태가 아니다.

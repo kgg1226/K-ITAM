@@ -25,6 +25,7 @@ import { ko } from '../locales/ko'
 /** 결과 꼬리표의 색 — 성공은 칠하지 않는다(04-ui "상태 표시": 급한 것만 색), 실패는 주황, 거부는 빨강 */
 const TAG_TONE: Record<LoginTagDto, 'plain' | 'warn' | 'danger'> = {
   SUCCESS: 'plain', WRONG_PASSWORD: 'warn', UNKNOWN_ID: 'warn', IP_NOT_ALLOWED: 'danger', ACCOUNT_LOCKED: 'danger', BLOCKED: 'danger',
+  COMPANY_EMAIL_UNVERIFIED: 'danger', COMPANY_SUPERADMIN: 'danger',
   COMPANY_NOT_LISTED: 'danger', COMPANY_ON_LEAVE: 'danger', COMPANY_LEFT: 'danger', COMPANY_LOGIN_REQUIRED: 'danger',
 }
 

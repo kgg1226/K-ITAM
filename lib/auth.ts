@@ -104,13 +104,15 @@ export const auth = betterAuth({
   },
 
   user: {
-    // 회사 계정 첫 로그인 · 연결 · 다시 로그인마다 임직원 명단을 본다(13-282 ②) — 재직만 들인다. 거절 사유는 로그인 이력에만 남기고
+    // 회사 계정 첫 로그인 · 연결 · 다시 로그인마다 임직원 명단을 본다(13-282 ②) — 재직만 들인다. 공급자가 이메일을 확인했다고
+    // 하지 않거나(`email_verified`) 같은 이메일이 최고 관리자 계정이면 연결 전에 거절한다(리뷰 296). 거절 사유는 로그인 이력에만 남기고
     // 화면으로는 사유 없는 코드 하나만 보낸다. 회사 계정이 아닌 길(비밀번호)은 여기를 지나지 않는다.
     validateUserInfo: async ({ user, source }, ctx) => {
       if (source.method !== 'oauth' || source.oauth?.providerId !== COMPANY_PROVIDER_ID) return
       const email = typeof user.email === 'string' ? user.email : ''
       const headers = ctx.headers ?? new Headers()
-      const reason = await checkCompanyAccount({ email, ip: clientIp(headers), userAgent: headers.get('user-agent') })
+      const emailVerified = (user as { emailVerified?: unknown }).emailVerified === true
+      const reason = await checkCompanyAccount({ email, emailVerified, ip: clientIp(headers), userAgent: headers.get('user-agent') })
       if (reason) return { error: COMPANY_DENIED_CODE }
     },
     additionalFields: {
