@@ -1,6 +1,6 @@
 # 특정 회사 전제 점검 — 범용 제품으로 방향 수정
 
-> v0.2 · 2026-12-20 (디자인 합의 · 지적 R-234 · R-235, 5절) · v0.1 · 2026-12-20 · 형운님 지시(2026/12/20 04:12 — "기존 생성 페이지들 중에서 내가 현재 다니고있는 특정 회사만을 위한 설계가 있다면 방향성 수정해. 나는 누구나 쓸 수 있는 시스템을 만들거야") · 03-decisions 13-281 · 기획 후보 P-54. 코드는 바꾸지 않는다.
+> v0.3 · 2026-12-20 (원격 접속 제품 조회 API 조사, 6절) · v0.2 · 2026-12-20 (디자인 합의 · 지적 R-234 · R-235, 5절) · v0.1 · 2026-12-20 · 형운님 지시(2026/12/20 04:12 — "기존 생성 페이지들 중에서 내가 현재 다니고있는 특정 회사만을 위한 설계가 있다면 방향성 수정해. 나는 누구나 쓸 수 있는 시스템을 만들거야") · 03-decisions 13-281 · 기획 후보 P-54. 코드는 바꾸지 않는다.
 
 ## 1. 원칙
 
@@ -30,7 +30,7 @@
 
 1. 2절 1 · 3 을 디자인과 상의 → 지적 개설.
 2. 2절 5 를 디자인과 상의 → 결정 보드.
-3. 2절 3 은 원격 접속 제품의 조회 API 를 공개 문서로 확인한 뒤 첫 어댑터를 정한다.
+3. 2절 3 은 원격 접속 제품의 조회 API 를 공개 문서로 확인한 뒤 첫 어댑터를 정한다 → 6절(v0.3).
 
 ## 5. 디자인 합의 (v0.2 · 2026-12-20)
 
@@ -50,4 +50,30 @@
 **③ 지원 브라우저 → 결정 보드(2026/12/20 게시 — 1안은 주요 화면 순회만 세 엔진으로 줄여 시험 시간 증가를 약 20분으로 잡음, 기획 판단)**
 - "현재" 회색 카드 한 장: "지원: 크로미움 계열(Chrome · Edge) · 사파리 · 파이어폭스는 확인 안 함"(뒷부분 주황), 심사 줄 "지원 브라우저 문서(크로미움만)".
 - 안 셋(화면이 같으므로 "바꾼 뒤" 칸은 지원 목록 한 줄 + 시험 비용 한 줄): 1안 크로미움 · 사파리 · 파이어폭스 최신 두 판, e2e 세 엔진(시험 시간 약 3배, Playwright 가 세 엔진 지원 — 권고) / 2안 크로미움 e2e + 출시 전 수동 확인 1회 / 3안 지금대로. 심사 줄 1안 "세 엔진 e2e 결과" · 2안 "크로미움 e2e + 수동 확인 기록" · 3안 "지원 문서만".
+
+## 6. 원격 접속 제품 조회 API 조사 (v0.3 · 2026-12-20)
+
+목적: R-235 로 일반화한 "원격 접속 기록" 을 사람이 CSV 로 올리지 않고 매일 자동 수집하려면(2026-12-18 원칙), 어느 제품부터 어댑터를 만들지 공개 문서로 정한다. 필요한 값은 03-flows 30 의 가져오기 열과 같다 — **일시 · 계정(이메일) · 출발지 공인 IP**(기기 이름은 선택). 회사가 무엇을 쓰는지는 묻지 않는다(13-281).
+
+| 제품 | 출처 값 | 조회 방식(공개 문서) | 필요한 값이 있는가 | 판단 |
+|---|---|---|---|---|
+| Cloudflare Zero Trust(Access) | 보안 접속 서비스 | REST `GET /accounts/{account_id}/access/logs/access_requests` — `since` · `until` · `page` · `per_page`. 토큰 권한 `Access: Audit Logs Read`(읽기 전용) | 있음 — `created_at` · `user_email` · `ip_address`. 국가 값은 응답에 없을 수 있어 K-ITAM 이 IP 로 판정(지금 방식 그대로) | **첫 어댑터 권고** — 단순 GET · 읽기 전용 토큰 · 기간 조회 |
+| Palo Alto GlobalProtect(PAN-OS) | VPN | XML API `type=log&log-type=globalprotect` → 작업 번호를 받고 `action=get&job-id=` 로 결과를 받는 비동기 조회 | 있음 — GlobalProtect 로그 필드(사용자 · 공인 IP · 일시). 필드 이름은 판(9.1.3 이후)에 따라 다름 [불확실 — 어댑터 지적 때 판별 대조] | 둘째 후보 — 방화벽 관리 주소에 K-ITAM 서버가 닿아야 하고 API 키 권한을 로그 읽기로 좁혀야 함 |
+| Fortinet FortiGate(SSL-VPN) | VPN | REST `/api/v2/log/<저장 위치>/event/...` — `access_token` · `filter=_metadata.timestamp>=` 로 기간 조회. VPN 하위 종류 경로(`event/vpn`)는 공개 예시에 없음 [불확실] | 있을 것으로 봄 — VPN 이벤트 로그의 사용자 · 원격 IP [불확실] | 셋째 후보 — 경로 · 필드 확인 뒤 |
+| Microsoft Entra Global Secure Access | 보안 접속 서비스 | Graph `networkAccess/logs/traffics` — **beta 만**(운영 사용 지원 안 함 문구) | 있음 — `sourceIp` · `userPrincipalName` | 보류 — v1.0 정식판 뒤 |
+| Zscaler ZPA | 보안 접속 서비스 | Log Streaming Service — 수신기로 밀어 보내는 방식. 조회(pull) API 는 확인 못 함 [불확실 — 도움말 원문을 읽지 못함] | — | 보류 — 수신 서버를 따로 둬야 해 1인 운영과 맞지 않음 |
+| Cisco Secure Client(ASA) · 국내 VPN 제품 | VPN | 공개 조회 API 문서를 찾지 못함 — syslog 내보내기가 일반적 [불확실] | — | 가져오기(CSV) 유지 |
+
+**판단(기획)**
+- 첫 어댑터는 **Cloudflare Access** 로 한다. 바깥 주소는 `api.cloudflare.com` 하나, 키는 설치처 `.env`(읽기 전용 토큰), 수집은 하루 한 번 전날 분(13-278 외부 연동 줄 "마지막 수집" — R-235 디자인 합의 ② 그대로).
+- 어댑터는 공급자 설정값으로 고른다(13-278 · 13-280 과 같은 꼴). 공급자 선택이 없으면 가져오기만 보인다 — 화면 변화는 R-235 합의 범위(설정 줄 제품 이름 · 수집 시각) 안.
+- 수집한 줄은 가져오기와 같은 판정(국내 · 해외 · 미등록, 같은 줄 한 번만)을 거친다. 이메일 · IP 는 이력에 싣지 않는다(R-235).
+- 남은 확인: 공급자 선택 칸 위치(설정 › 외부 연동 줄 안 선택 칸인지)를 디자인과 상의한 뒤 지적을 연다. PAN-OS · FortiGate 는 수요가 확인되면 같은 어댑터 틀에 추가.
+
+**근거(공개 문서)**
+- Cloudflare — [List Access authentication logs](https://developers.cloudflare.com/api/zero-trust/access/logs/access-requests/methods/list/)
+- Palo Alto — [PAN-OS XML API: Retrieve Logs](https://docs.paloaltonetworks.com/ngfw/api/pan-os-xml-api-request-types-and-actions/retrieve-logs) · [GlobalProtect Log Fields](https://docs.paloaltonetworks.com/pan-os/11-0/pan-os-admin/monitoring/use-syslog-for-monitoring/syslog-field-descriptions/globalprotect-log-fields)
+- Fortinet — [Retrieve event logs using an API GET request](https://community.fortinet.com/t5/FortiGate/Technical-Tip-Retrieve-event-logs-using-an-API-GET-request-with/ta-p/333027)
+- Microsoft — [networkAccessTraffic resource type (beta)](https://learn.microsoft.com/en-us/graph/api/resources/networkaccess-networkaccesstraffic)
+- Zscaler — [About Log Streaming Service](https://help.zscaler.com/zpa/about-log-streaming-service)
 
