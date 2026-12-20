@@ -1,6 +1,6 @@
 # 보안 교육 이수 · 서약 자동 수집 어댑터 — 조사
 
-> v0.2 · 2026-12-20 (6절 디자인 합의 · 지적 개설 — 13-290 · R-244) · v0.1 · 2026-12-20 · 기획 후보 P-55 의 첫 걸음(`planning-backlog.md`). 13-284 ⑤ 가 별도로 넘긴 "이수 명단 · 서명 완료를 API 로 받는 어댑터" 를 공개 자료로 조사한다. 코드 · 화면은 바꾸지 않는다.
+> v0.3 · 2026-12-20 (7절 — [불확실] API 셋 1차 문서 확인) · v0.2 · 2026-12-20 (6절 디자인 합의 · 지적 개설 — 13-290 · R-244) · v0.1 · 2026-12-20 · 기획 후보 P-55 의 첫 걸음(`planning-backlog.md`). 13-284 ⑤ 가 별도로 넘긴 "이수 명단 · 서명 완료를 API 로 받는 어댑터" 를 공개 자료로 조사한다. 코드 · 화면은 바꾸지 않는다.
 
 ## 1. 왜
 
@@ -26,7 +26,7 @@
 |---|---|---|---|
 | Moodle(오픈소스, 자체 설치 많음) | 웹 서비스 함수 `core_completion_get_course_completion_status`(과정 · 사용자별 이수 상태) | 웹 서비스 토큰 | 과정 전체 명단을 한 번에 주는 함수는 없어 사용자마다 부름 [불확실 — 판에 따라 다름, 포럼 · 트래커 자료] |
 | iSpring Learn | "Getting a List of Course Completion Statuses" REST | API 자격 | 과정 이수 상태 목록을 한 번에 받음 |
-| TalentLMS | User API(사용자별 과정 상태) | API 키 | 사용자 단위 조회 [불확실 — 1차 문서 미확인, 2차 목록 자료] |
+| TalentLMS | v1 `courses/id:{과정}` 이 과정의 `users` 배열(`completed_on` · `completion_percentage`)을 줌 — 과정 하나에 한 번 부름. 사용자 단위는 `getuserstatusincourse` | API 키(최고 관리자만 발급, https 만) | 1차 문서 확인(7절). v2 개발자 문서도 있음 |
 | 표준 xAPI(LRS) | LRS 의 statements 조회에서 동사 `completed` · `passed` | LRS 자격(Basic · OAuth) | 제품과 무관하게 xAPI 를 내보내는 LMS 면 하나의 어댑터로 받음 [불확실 — 설치처 LMS 가 LRS 를 두는지에 달림] |
 | 국내 위탁 교육(사이버 연수원 등) | 공개 API 를 찾지 못함 | — | 이수 명단 파일(엑셀 · CSV)을 내려 주는 경우가 대부분으로 보임 [불확실] → 13-284 ④ 가져오기가 그대로 맞음 |
 
@@ -35,8 +35,8 @@
 | 제품 | 완료 조회 길 | 인증 | 비고 |
 |---|---|---|---|
 | Docusign eSignature | `GET /accounts/{accountId}/envelopes` 에 `from_date` · `status=completed` 로 기간 안 완료 봉투 목록, 서명본은 envelope documents | OAuth(JWT) | 개발자 블로그 · 커뮤니티에 같은 사용 예. 페이지 넘김 필요 |
-| Dropbox Sign | signature request 목록 · 서명본 파일 조회 API | API 키 | [불확실 — 1차 문서 미확인] |
-| 모두싸인(국내) | 개발자 API 존재(서명 요청 · 상태 조회) | API 키 | [불확실 — 공개 검색으로 API 문서 본문을 확인하지 못함, 고객 지원 문서만 확인] |
+| Dropbox Sign | `GET /v3/signature_request/list`(페이지당 최대 100, `account_id=all` 로 팀 전체) — 요청마다 `is_complete`, 서명자마다 `signed_at`. 서명본은 Download Files | API 키(Basic, 비밀번호 빈칸) 또는 OAuth | 1차 문서 확인(7절) |
+| 모두싸인(국내) | 문서 리스트 조회(진행 상태별 필터) · 문서 상세 조회 · 웹훅(실패 시 5회 재시도) — 모두싸인 고객 지원 문서로 확인 | API 키 [불확실 — 이메일 + API 키 Basic 은 2차 자료뿐] | API 기능이 포함된 요금제에서만. 응답 칸 · 서명본 다운로드는 API 문서 본문 미확인(7절) |
 | 카카오 · 토스 인증서 서명 | 본인 인증 서명 API(주로 웹 서비스가 직접 서명을 받을 때) | 제휴 계약 | 서약 "완료 명단 조회" 용도와 맞지 않음 — 범위 밖 |
 
 ## 4. 안 (기획 판단 재료)
@@ -55,7 +55,7 @@
 
 - 디자인 스레드와 상의: "외부 연동" 줄 재사용으로 충분한지, 임직원 상세 "보안 교육" 칸에 출처(가져오기 · 자동 수집) 표시가 필요한지.
 - 화면이 늘지 않고 13-284 · 13-278 틀 안이면 결정 보드 없이 기획 판단(①)으로 지적 개설. 새 화면이 생기면 결정 보드 필요 — 질문: 첫 어댑터 범위(① · ②).
-- [불확실] 표시한 API(Dropbox Sign · 모두싸인 · TalentLMS)는 1차 문서로 다시 확인한 뒤 어댑터 후보에 넣는다.
+- ~~[불확실] 표시한 API(Dropbox Sign · 모두싸인 · TalentLMS)는 1차 문서로 다시 확인한 뒤 어댑터 후보에 넣는다.~~ — 7절.
 
 ## 6. 디자인 합의 · 결정 (v0.2 · 2026-12-20)
 
@@ -63,6 +63,26 @@
 - 출처는 값의 title 에만, 자동 수집 값은 편집 칸 없는 글자, 변경 이력 수행자 "자동 수집".
 - 원장에 없는 이메일은 외부 연동 줄 보조 글(숫자만 주황) → 13-241 모달 표(이메일 가림). 오늘 할 일 원은 두지 않음. 30일 넘으면 매월 로그 점검 줄 건수에.
 - 새 화면이 없어 기획 판단으로 03-decisions 13-290 · 지적 R-244 를 열었다.
+
+## 7. [불확실] API 셋 1차 문서 확인 (v0.3 · 2026-12-20)
+
+| 제품 | 확인한 것 | 출처 | 남은 [불확실] |
+|---|---|---|---|
+| Dropbox Sign | 목록 `GET https://api.hellosign.com/v3/signature_request/list` — `page_size` 1~100, `account_id=all`(팀 전체), `query` 검색. 요청 `is_complete`, 서명자 `signed_at`(유닉스 시각, 서명 전 null). 인증 Basic(API 키 + 빈 비밀번호) 또는 OAuth | 공식 개발자 문서 | 검색 문법(`complete:true` 등)은 별도 안내 페이지 — 미확인. 기간 필터 없이 페이지를 넘겨 `signed_at` 으로 기간을 판정한다 |
+| TalentLMS | v1 API 키 방식, `https://{도메인}.talentlms.com/api/v1/…`. `courses/id:{과정}` 의 `users[]` 에 `completed_on` · `completion_percentage` — 보안 교육 과정 하나면 하루 한 번 호출로 명단 전체를 받음 | 공식 API 문서(PDF, market.talentlms.com) · v2 개발자 문서(developers.talentlms.io) | PDF 에 판 · 날짜 표기 없음(예시 데이터 2018). v2 의 과정 명단 함수는 미확인 — 어댑터는 v1 기준으로 쓰고 v2 전환은 개발 때 판단 |
+| 모두싸인 | 문서 리스트 조회(진행 상태별 필터) · 문서 상세 조회(상태 · 거절 사유) · 웹훅(POST, 10초 무응답 · 실패 시 최대 5회 재시도, 워크스페이스 소유자만 설정). API 기능 포함 요금제에서만 | 모두싸인 고객 지원 문서(채널톡 도움말) | 인증(이메일 + API 키 Basic)은 2차 자료뿐 · 응답 칸 이름 · 서명본 다운로드 함수는 API 문서 본문(developers.modusign.co.kr)을 열지 못해 미확인 |
+
+**기획 판단(화면 변화 없음).**
+- R-244 의 첫 어댑터(교육 xAPI · 서약 Docusign)는 그대로 둔다 — 13-290 범위를 바꾸지 않는다.
+- 공급자 선택 값에 더할 후보: 서약 **Dropbox Sign**(확인 끝), 교육 **TalentLMS**(확인 끝). 6절 합의대로 공급자 선택 값이 하나 느는 것이라 새 화면은 없다. R-244 가 닫힌 뒤 "공급자 값 추가" 지적 하나로 연다(어댑터마다 시험 · 판 관리가 느는 1인 운영 부담을 보고 동시에 둘까지).
+- **모두싸인**은 인증 · 응답 칸을 1차 문서로 확인한 뒤에만 넣는다. 웹훅이 있어 하루 한 번 조회 대신 웹훅을 받을 수도 있으나, 받는 주소를 밖에 열어야 해 13-277(밖으로 나가는 것 · 들어오는 것) 판단이 따로 필요하다 — 지금은 조회 방식만 후보.
+
+출처(7절)
+- Dropbox Sign — List Signature Requests: https://developers.hellosign.com/api/signature-request/list
+- TalentLMS API 문서(PDF): https://market.talentlms.com/pages/docs/TalentLMS-API-Documentation.pdf
+- TalentLMS Developer Hub(v2): https://developers.talentlms.io/api/update-user/
+- 모두싸인 고객 지원 — 웹훅 · 문서 리스트 조회 안내: https://docs.channel.io/modusign_faq/ko/articles/71169628
+- 모두싸인 API 2차 자료(인증 방식): https://jentic.com/apis/modusign.co.kr/modusign.md
 
 ## 출처
 
