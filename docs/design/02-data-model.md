@@ -375,7 +375,7 @@ id, name(유일), ciaC, ciaI, ciaA, order, version, createdAt, updatedAt. 자산
 
 ---
 
-## 페이즈 1 (11)
+## 페이즈 1 (12)
 
 ### software — 소프트웨어
 
@@ -393,6 +393,20 @@ id, name, vendor, type(saas / internal / package), note?, **managerId?**, **mana
 **계약을 가리키는 칸을 두지 않는다.** 소프트웨어 ↔ 계약은 `contract_target` **하나로만** 잇는다. 양쪽에 적으면 한쪽만 고쳐졌을 때 어느 짝이 맞는지 알 수 없다 — 연간에서 월간으로 새 계약을 맺으면서 `software.contractId` 만 바꾸고 `contract_target` 을 그대로 두는 식이다. 한 소프트웨어에 계약이 여러 개일 수 있고(월간 계약 + 좌석 추가 계약) 한 계약이 여러 대상을 덮을 수도 있으므로 관계표가 맞는 모양이다.
 
 "지금 유효한 계약" 은 `contract_target` 을 타고 `contract.endDate` 로 고른다. 칸으로 들고 있지 않는다.
+
+### software_review — 도입 소프트웨어 보안 검토 기록 · ISMS-P 2.8.1 (2026-12-20, 03-decisions 13-285 · 리뷰 R-239)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| softwareId | `software.id` |
+| reviewedOn | 검토일(한국 날짜). 미래 날짜는 받지 않는다 |
+| result | `APPROVED`(승인) · `CONDITIONAL`(조건부) · `ON_HOLD`(보류) |
+| fileKey? · filename? · size? | 검토 문서(FileStore 열쇠 `software-reviews/<id>`, 10MB 까지). 없으면 날짜 · 결론만. 조건 내용은 문서에 둔다(13-285 ①) |
+| createdBy | 기록한 로그인 계정(`user.id`) |
+| createdAt | 기록 시각 |
+
+`account` 모듈의 표다(`software` 옆). 다시 검토하면 새 줄을 더하고 지난 줄은 남는다 — 화면은 검토일이 가장 늦은 줄(같은 날이면 늦게 기록한 줄)을 보인다. 소프트웨어를 지우면 줄과 파일을 함께 지운다. 저장은 `change_log` `SW_REVIEW` 와 같은 트랜잭션(03-flows 35). 첨부(`attachment`)는 lifecycle 의 표라 account(층 1)가 쓸 수 없어 서약서(`security_pledge`)와 같이 `FileStore` 에 직접 둔다.
 
 ### license_plan — 라이선스 플랜
 
@@ -809,11 +823,11 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 칸 | 비고 |
 |---|---|
 | id | uuid |
-| task | `MONTHLY_EXPORT` · `RESTORE_REHEARSAL` · `CLOUD_REVIEW` · `ASSET_AUDIT` · `PERMISSION_REVIEW` · `SECRET_ROTATION` · `NETWORK_MAP_REVIEW`(13-253) · `REMOVABLE_MEDIA_REVIEW`(13-255) · `ACCOUNT_REVIEW`(13-259) · `CARRY_REVIEW`(13-256) · `OPS_ACCESS_REVIEW`(13-274) · `TRAINING_REVIEW`(13-284)(로그 점검은 `log_review`) |
+| task | `MONTHLY_EXPORT` · `RESTORE_REHEARSAL` · `CLOUD_REVIEW` · `ASSET_AUDIT` · `PERMISSION_REVIEW` · `SECRET_ROTATION` · `NETWORK_MAP_REVIEW`(13-253) · `REMOVABLE_MEDIA_REVIEW`(13-255) · `ACCOUNT_REVIEW`(13-259) · `CARRY_REVIEW`(13-256) · `OPS_ACCESS_REVIEW`(13-274) · `TRAINING_REVIEW`(13-284) · `SOFTWARE_REVIEW`(13-285)(로그 점검은 `log_review`) |
 | period | `YYYY-MM` · `YYYY-Qn` · `YYYY-Hn`(반기, 13-255) · `YYYY`(업무 주기에 맞는 꼴). **(task, period) 유일** |
 | result | `OK` · `ISSUE` |
 | memo? | 500자까지. `ISSUE` 이면 비울 수 없다 |
-| counts? | `ACCOUNT_REVIEW`(13-259) — 저장 시점 `{accounts, adminOnly, needsCheck}` 숫자 셋, `TRAINING_REVIEW`(13-284) — 저장 시점 재직자의 올해 `{completed, missing}` 숫자 둘(json). 다른 업무는 비운다 |
+| counts? | `ACCOUNT_REVIEW`(13-259) — 저장 시점 `{accounts, adminOnly, needsCheck}` 숫자 셋, `TRAINING_REVIEW`(13-284) — 저장 시점 재직자의 올해 `{completed, missing}` 숫자 둘, `SOFTWARE_REVIEW`(13-285) — 저장 시점 `{software, noReview, conditional}` 숫자 셋(json). 다른 업무는 비운다 |
 | checkedBy | 저장한 로그인 계정(`user.id`). 외래 키 없음 — `log_review.reviewedBy` 와 같은 까닭 |
 | checkedAt | 저장 시각 |
 

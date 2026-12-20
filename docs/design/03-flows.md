@@ -303,7 +303,7 @@ flowchart TD
 | 임직원 | `PERSON_CREATE` `PERSON_UPDATE` `PERSON_STATUS` `PERSON_LEFT` `PERSON_DISPOSE` `PERSON_PLEDGE`(보안 서약 기록, 34) `TRAINING_IMPORT`(교육 이수 가져오기 — 건수만, 34) — 파기는 이름 · 이메일을 적지 않는다. 퇴사 되돌리기는 `PERSON_STATUS` 이고 사유를 함께 적는다(18) |
 | 조직 | `ORG_CREATE` `ORG_UPDATE` `ORG_DELETE` — 조직장을 고르거나 비운 것도 `ORG_UPDATE` 다. 조직장이 퇴사 · 조직 이동으로 비워지면 `after.reason` 에 "PERSON_LEFT" · "PERSON_MOVED" 를 함께 적는다(이력 종류가 아니라 사유 값 — 6 "임직원의 조직이 바뀔 때", 2026-11-29) |
 | 직무 | `ROLE_CREATE` `ROLE_UPDATE` `ROLE_DELETE` · `JOB_DEFAULT_UPDATE` — 직무 기본 라이선스를 통째로 바꿨다(전 · 후 목록, 단계 U-8) |
-| 소프트웨어 | `SW_CREATE` `SW_UPDATE` `SW_DELETE` `SOFTWARE_MANAGER_CHANGE` — 이관 확인으로 관리 책임자가 바뀌었다. 지정 요청 · 거절 · 취소는 `permission_change`(`MANAGER`)에만 남는다(21, 2026-11-24 05-questions U5-6) |
+| 소프트웨어 | `SW_CREATE` `SW_UPDATE` `SW_DELETE` `SW_REVIEW`(보안 검토 기록, 35) `SOFTWARE_MANAGER_CHANGE` — 이관 확인으로 관리 책임자가 바뀌었다. 지정 요청 · 거절 · 취소는 `permission_change`(`MANAGER`)에만 남는다(21, 2026-11-24 05-questions U5-6) |
 | 라이선스 플랜 | `PLAN_CREATE` `PLAN_UPDATE` `PLAN_DELETE` |
 | 계정 | `ACCOUNT_ASSIGN` `ACCOUNT_UPDATE` `ACCOUNT_RELEASE` — 관리 책임자 자격으로 했으면 `after.byManager`, 요청을 처리했으면 `after.requestId` 와 경로를 함께 적는다(21) |
 | 할당·해제 요청 | `ACCOUNT_REQUEST_CREATE` `ACCOUNT_REQUEST_REJECT` `ACCOUNT_REQUEST_CANCEL` — 처리(할당 · 해제)는 위 `ACCOUNT_ASSIGN` · `ACCOUNT_RELEASE` 한 줄이 요청 id 를 들고 남는다(21, 2026-11-24 05-questions U5-6). 직무 기본 요청의 만들기 · 정리는 `source = system` 이고, 정리 · 대기 취소는 `after.reason`(퇴사 · 직무 변경 · 계정 생김)을 적는다(21, 단계 U-8) |
@@ -1555,10 +1555,10 @@ flowchart TD
 
 | 무엇 | 규칙 |
 |---|---|
-| 업무 | 코드에 고정된 열 — `LOG_REVIEW`(매월, 25 의 `log_review`) · `MONTHLY_EXPORT`(매월) · `RESTORE_REHEARSAL`(분기) · `CLOUD_REVIEW`(분기) · `ASSET_AUDIT`(연 1회) · `PERMISSION_REVIEW`(연 1회) · `SECRET_ROTATION`(연 1회) · `NETWORK_MAP_REVIEW`(연 1회 "구성도 현행화", 13-253 — 누르면 네트워크 구성도 화면) · `REMOVABLE_MEDIA_REVIEW`("보조저장매체 실태 점검", 13-255 — 주기는 `app_setting.mediaReviewCycle` 분기 · 반기 · 연 1회, 기본 반기. 누르면 보조저장매체 표시 분류로 거른 자산 목록) · `CARRY_REVIEW`(분기 "반출입 이력 점검", 13-256 — 누르면 반출 중 · 반입 지연 자산 목록) · `ACCOUNT_REVIEW`(반기 "계정 검토", 13-259 — 누르면 계정 화면 개인 계정 탭 "관리 전용 + 확인 필요". 완료 때 건수 세 개를 `counts` 에 남긴다 — 활성 · 정지 계정 수, 관리 전용 수, 확인 필요 수. 이 업무만의 예외) · `OPS_ACCESS_REVIEW`(연 1회 "운영 권한 목록 확인", 13-274 — 확인 대상 AWS · GitHub · 서버 접속 · 최고 관리자는 업무 이름의 title, 누르면 "실제 권한 내보내기"(권한 검토와 같은 곳). 운영자 교체 직후에도 완료 기록을 남긴다) · `TRAINING_REVIEW`(연 1회 "교육 이수 확인", 13-284 — 누르면 임직원 목록 "보안: 올해 교육 미이수". 교육 이수 가져오기를 적용하면 올해 줄이 저절로 완료된다. 완료 때 재직자 올해 이수 · 미이수 수를 `counts` 에 남긴다 — 34). 운영자가 늘리거나 지우지 않는다 |
+| 업무 | 코드에 고정된 열 — `LOG_REVIEW`(매월, 25 의 `log_review`) · `MONTHLY_EXPORT`(매월) · `RESTORE_REHEARSAL`(분기) · `CLOUD_REVIEW`(분기) · `ASSET_AUDIT`(연 1회) · `PERMISSION_REVIEW`(연 1회) · `SECRET_ROTATION`(연 1회) · `NETWORK_MAP_REVIEW`(연 1회 "구성도 현행화", 13-253 — 누르면 네트워크 구성도 화면) · `REMOVABLE_MEDIA_REVIEW`("보조저장매체 실태 점검", 13-255 — 주기는 `app_setting.mediaReviewCycle` 분기 · 반기 · 연 1회, 기본 반기. 누르면 보조저장매체 표시 분류로 거른 자산 목록) · `CARRY_REVIEW`(분기 "반출입 이력 점검", 13-256 — 누르면 반출 중 · 반입 지연 자산 목록) · `ACCOUNT_REVIEW`(반기 "계정 검토", 13-259 — 누르면 계정 화면 개인 계정 탭 "관리 전용 + 확인 필요". 완료 때 건수 세 개를 `counts` 에 남긴다 — 활성 · 정지 계정 수, 관리 전용 수, 확인 필요 수. 이 업무만의 예외) · `OPS_ACCESS_REVIEW`(연 1회 "운영 권한 목록 확인", 13-274 — 확인 대상 AWS · GitHub · 서버 접속 · 최고 관리자는 업무 이름의 title, 누르면 "실제 권한 내보내기"(권한 검토와 같은 곳). 운영자 교체 직후에도 완료 기록을 남긴다) · `TRAINING_REVIEW`(연 1회 "교육 이수 확인", 13-284 — 누르면 임직원 목록 "보안: 올해 교육 미이수". 교육 이수 가져오기를 적용하면 올해 줄이 저절로 완료된다. 완료 때 재직자 올해 이수 · 미이수 수를 `counts` 에 남긴다 — 34) · `SOFTWARE_REVIEW`(연 1회 "도입 소프트웨어 재검토", 13-285 — 누르면 소프트웨어 목록 "보안 검토: 검토 없음". 완료 때 전체 · 검토 없음 · 조건부 수를 `counts` 에 남긴다 — 35). 운영자가 늘리거나 지우지 않는다 |
 | 대상 기간 · 기한 | 매월 — 지난달(`YYYY-MM`), 기한 이번 달 10일. 분기 — 이번 분기(`YYYY-Qn`), 기한 분기 마지막 날. 반기 — 이번 반기(`YYYY-Hn`), 기한 반기 마지막 날(13-255). 연 1회 — 올해(`YYYY`), 기한 12월 31일. 모두 한국 날짜 |
 | 기한 지남 | 바로 앞 기간이 기한까지 미완료면 그 기간을 "기한 지남" 으로 보인다. 그 기간을 완료하면 지금 기간으로 넘어간다. 두 기간 앞은 묻지 않는다 — 빠진 기간은 기록이 없는 채로 남는다 |
-| 누가 | `LOG_REVIEW` 는 로그인 이력 조회 권한, `MONTHLY_EXPORT` 는 `export` 조회, `TRAINING_REVIEW` 는 `directory` 수정(34절), 나머지는 최고 관리자. 점검자는 저장한 로그인 계정(자동) |
+| 누가 | `LOG_REVIEW` 는 로그인 이력 조회 권한, `MONTHLY_EXPORT` 는 `export` 조회, `TRAINING_REVIEW` 는 `directory` 수정(34절), `SOFTWARE_REVIEW` 는 `software` 수정(35절), 나머지는 최고 관리자. 점검자는 저장한 로그인 계정(자동) |
 | 입력 | 결과 `OK` · `ISSUE`, 메모는 `ISSUE` 일 때 필수(500자까지). 점검일은 저장 시각 |
 | 고침 · 지움 | 하지 않는다. 같은 업무 · 같은 기간 두 번째 저장은 "이미 점검 기록이 있습니다" 로 거절 |
 | 자동 완료 없음 | 실사 회차를 닫거나 권한 내보내기를 받아도 저절로 완료되지 않는다 — 사람이 기록한다 |
@@ -1686,10 +1686,15 @@ flowchart TD
 
 | 무엇 | 규칙 |
 |---|---|
-| 기록 | 소프트웨어마다 검토일 · 결론(승인 · 조건부 · 보류) · 문서(선택). 다시 검토하면 새 기록, 지난 것은 변경 이력 |
-| 표시 | 상세 상단 요약 줄 "보안 검토 날짜 · 결론"(승인 외 주황), 기록 없으면 "보안 검토 없음"(주황) |
-| 목록 | 기존 선택 칸에 "보안 검토: 검토 없음 · 조건부 · 보류" |
-| 정기 점검 | 연 1회 "도입 소프트웨어 재검토" — 완료 때 전체 · 검토 없음 · 조건부 건수 저장(26절) |
+| 기록 | 소프트웨어마다 검토일 · 결론(승인 · 조건부 · 보류) · 문서(선택, 10MB 까지). 상세 ⋯ "보안 검토 기록" 대화상자에서 적는다. 다시 검토하면 `software_review` 에 새 줄이 생기고 지난 줄은 그대로 남는다(고치거나 지우지 않음). 검토일은 미래 날짜를 받지 않는다 |
+| 누가 | 소프트웨어 수정 권한 또는 그 소프트웨어의 관리 책임자(`canManageAccountOf` — 할당과 같은 사람, 판단: 도입 담당이 문서를 받는 사람이므로). 보는 것은 그 소프트웨어를 보는 모든 사람 |
+| 표시 | 상세 상단 요약 줄에 "보안 검토 yyyy/mm/dd · 결론" 한 조각. 검토일이 가장 늦은 줄(같은 날이면 늦게 기록한 줄)을 보인다. 승인은 무채색, 조건부 · 보류는 주황. 기록이 없으면 "보안 검토 없음"(주황). 문서가 있으면 날짜가 다운로드 링크다(계약 첨부와 같은 방식). 조건 내용은 화면에 적지 않는다 |
+| 다운로드 | `GET /api/account/software/{id}/reviews/{reviewId}` — 그 소프트웨어를 볼 수 있고 기록이 그 소프트웨어의 것일 때만(07-permissions 내려받기 지점) |
+| 목록 | 소프트웨어 목록의 기존 선택 칸 "보안 검토" 에 검토 없음 · 조건부 · 보류(가장 늦은 기록의 결론 기준). 새 태그 · 열은 없다 |
+| 정기 점검 | 연 1회 `SOFTWARE_REVIEW` "도입 소프트웨어 재검토"(26절) — 누르면 소프트웨어 목록 "보안 검토: 검토 없음". 완료 때 전체 소프트웨어 수 · 검토 없음 수 · 조건부 수를 `counts` 에 남긴다. 화면 줄 "소프트웨어 n · 검토 없음 n · 조건부 n", 검토 없음이 0 보다 크면 그 숫자만 주황 |
+| 기록 | `software_review` 한 줄 + 같은 트랜잭션에 `change_log` `SW_REVIEW`(entity `software`, after = 검토일 · 결론 · 문서 이름) |
+| 지움 | 소프트웨어를 지우면 그 소프트웨어의 검토 줄과 파일을 함께 지운다 |
+| 위탁 | 개인정보 처리 위탁 표시는 넣지 않는다(13-285 ⑤) |
 
 ## 36 개인정보 접속기록 (2026-12-20, 03-decisions 13-289 — ISMS-P 2.9.4 · 안전성 확보조치 기준 제8조)
 

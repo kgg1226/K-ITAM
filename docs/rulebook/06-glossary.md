@@ -392,6 +392,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `SOFTWARE_MANAGER_CHANGE` | 이동 | 관리 책임자 이관 |
 | `SW_CREATE` | 생성 | — |
 | `SW_UPDATE` | 수정 | — |
+| `SW_REVIEW` | 생성 | 보안 검토 |
 | `SW_DELETE` | 삭제 | — |
 
 ### 자산 이력의 작업명 (2026-12-01, 03-decisions 13-101, 리뷰 R-44)
@@ -468,6 +469,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `person` | 임직원 |
 | `software` | 소프트웨어 |
 | `software_account` | 계정 |
+| `software_review` | 보안 검토 |
 | `user` | 로그인 계정 |
 
 ### 항목 이름
@@ -603,6 +605,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `retainUntil` | 파기 예정일 |
 | `revertedAt` | 취소 시각 |
 | `revertedBy` | 취소한 사람 |
+| `reviewedOn` | 검토일 |
 | `role` | 사용자 종류 |
 | `rowCount` | 줄 수 |
 | `scope` | 범위 |
@@ -705,6 +708,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `app_setting` | `mediaReviewCycle` | `MediaReviewCycle` |
 | `person` | `status` | `PersonStatus` |
 | `software` | `type` | `SoftwareType` |
+| `software_review` | `result` | `SoftwareReviewResult` |
 | `software_account` | `status` | `AccountStatus` |
 | `user` | `role` | `Role` |
 
@@ -820,6 +824,10 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `PeriodicCheckTask` | `CARRY_REVIEW` | 반출입 이력 점검 | 분기 — 반출 · 반입 · 반입 연장 기록과 반출 중 · 반입 지연 자산을 점검했다(2.4.6, 13-256) |
 | `PeriodicCheckTask` | `ACCOUNT_REVIEW` | 계정 검토 | 반기 — 소프트웨어 계정(관리 전용 · 확인 필요)을 검토했다(2.5.6, 13-259). 완료 때 계정 수 · 관리 전용 수 · 확인 필요 수를 함께 남긴다 |
 | `PeriodicCheckTask` | `OPS_ACCESS_REVIEW` | 운영 권한 목록 확인 | 연 1회 — AWS · GitHub · 서버 접속 · 최고 관리자 권한 목록을 확인했다(2.2.5, 13-274). 운영자 교체 직후에도 이 줄에 완료 기록을 남긴다. 앱 밖 셋은 완료 기록 메모로 |
+| `PeriodicCheckTask` | `SOFTWARE_REVIEW` | 도입 소프트웨어 재검토 | 연 1회 — 도입한 소프트웨어의 보안 검토 기록을 다시 확인했다(2.8.1, 13-285 · 리뷰 R-239). 완료 때 소프트웨어 수 · 검토 없음 수 · 조건부 수를 남긴다 |
+| `SoftwareReviewResult` | `APPROVED` | 승인 | 보안 검토에서 도입을 승인했다(무채색) |
+| `SoftwareReviewResult` | `CONDITIONAL` | 조건부 | 조건을 붙여 승인했다. 조건은 검토 문서에 둔다(주황) |
+| `SoftwareReviewResult` | `ON_HOLD` | 보류 | 도입을 보류했다(주황) |
 | `PeriodicCheckTask` | `TRAINING_REVIEW` | 교육 이수 확인 | 연 1회 — 보안 교육 이수 현황을 확인했다(2.2.4, 13-284 · 리뷰 R-238). 교육 이수 가져오기를 적용하면 올해 줄이 저절로 완료되고, 완료 때 재직자 이수 · 미이수 수를 남긴다 |
 | `AccessLocationStatus` | `OK` | 정상 | 접속 지역이 그 사람의 근무지와 맞는다(03-flows 30, 13-257) |
 | `AccessLocationStatus` | `UNCONFIRMED` | 미확인 | 근무지와 다른 나라(도시 판정을 켰으면 다른 도시)에서 접속했고 아직 확인하지 않았다(주황) |
