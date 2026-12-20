@@ -1,5 +1,6 @@
 # 공개 서버 보안 — 외부에 열린 자산 구분 — 조사
 
+> v0.2 · 2026-12-21 · 6절 A 가능 여부 문서 대조(EC2 · 로드 밸런서 읽기 API, 최소 권한).
 > v0.1 · 2026-12-20 · 기획 후보 P-66 의 첫 걸음(`planning-backlog.md`). 코드 · 화면은 바꾸지 않는다. 증적 대응표(`isms-evidence-map.md`)에 2.10.3 줄이 없어, 원장이 "외부에 열린 서버" 를 구분해 보여 줄 수 있는지 대조했다.
 
 ## 1. 인증기준이 묻는 것 (2.10.3 공개서버 보안)
@@ -50,7 +51,25 @@
 - 디자인 상의(태그 모양 · 필터 값 · 점검 줄은 기존 꼴 재사용) 뒤 **결정 보드 필요 — 질문: 외부에 열린 서버를 원장이 자동으로 구분해 보여 줄지(A), 사람이 표시할지(B), 앱 밖에 둘지(C)**.
 - 빈 곳 3 은 보드와 별개로 기획 판단 지적 후보.
 
+## 6. A 가능 여부 — 문서 대조 (v0.2 · 2026-12-21)
+
+| 판정 재료 | 읽는 곳 | 권한 | 확인 |
+|---|---|---|---|
+| 인스턴스에 공인 IP 가 붙었는지 | EC2 `DescribeInstances` 의 공인 IP 칸 | `ec2:DescribeInstances` | AWS 관리형 정책 `AmazonEC2ReadOnlyAccess` 가 `ec2:Describe*` 를 허용함을 확인(출처 3). 칸 이름은 [불확실 — API 문서 대조 전] |
+| 보안그룹이 모든 주소(`0.0.0.0/0` · `::/0`)에서 들어오는 규칙을 가졌는지 | EC2 `DescribeSecurityGroups`(또는 규칙 단위 `DescribeSecurityGroupRules`) | `ec2:DescribeSecurityGroups` 등 | 같은 정책의 `ec2:Describe*` 범위 |
+| 로드 밸런서가 인터넷에 열렸는지 | Elastic Load Balancing `DescribeLoadBalancers` 의 구성(인터넷 연결 · 내부) | `elasticloadbalancing:DescribeLoadBalancers` | 같은 정책이 `elasticloadbalancing:Describe*` 를 허용함을 확인(출처 3) |
+| DB 가 공개 접근을 허용하는지 | RDS `DescribeDBInstances` | `rds:DescribeDBInstances` | `AmazonEC2ReadOnlyAccess` 에 없음 — 따로 더해야 함 [불확실 — 문서 대조 전] |
+
+정리:
+
+- **가능하다.** 판정에 쓰는 API 는 모두 읽기(Describe)이고, 13-280 의 원칙(읽기 전용 · 오래 쓰는 접근 키 없음 · 다른 계정은 `sts:AssumeRole`)을 그대로 따른다.
+- **최소 권한은 관리형 정책 대신 위 네 동작만 적은 정책**을 권한다. `AmazonEC2ReadOnlyAccess` 는 CloudWatch · Auto Scaling 읽기까지 넓다(출처 3). 정책 원문은 08-cloud "IAM" 절에 적는다(지적 때).
+- **판정 규칙(초안)**: 공인 IP 가 있고 연결된 보안그룹에 모든 주소 인바운드가 하나라도 있으면 "외부 공개", 인터넷 연결 로드 밸런서 뒤의 대상도 "외부 공개". 공인 IP 만 있고 인바운드가 제한되면 태그를 달지 않고 근거 줄에만 남긴다(오탐 줄이기). 규칙은 기획 판단 — 화면 모양이 아니다.
+- 다른 클라우드는 공급자마다 어댑터 하나(13-280 ③). 이번 대조는 AWS 만이다.
+- 다음: 디자인 상의(태그 · 필터 값 · 정기 점검 줄은 기존 꼴 재사용, 보드 "지금" 칸) 뒤 결정 보드.
+
 ## 출처
 
 1. itwiki, "ISMS-P 인증 기준 2.10.3.공개서버 보안" — https://itwiki.kr/w/ISMS-P_%EC%9D%B8%EC%A6%9D_%EA%B8%B0%EC%A4%80_2.10.3.%EA%B3%B5%EA%B0%9C%EC%84%9C%EB%B2%84_%EB%B3%B4%EC%95%88 (2차 자료)
 2. AWS Resource Explorer API, `IncludedProperty` — https://docs.aws.amazon.com/resource-explorer/latest/apireference/API_IncludedProperty.html ("tags" 만 지정 가능)
+3. AWS 관리형 정책 `AmazonEC2ReadOnlyAccess` — https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonEC2ReadOnlyAccess.html (`ec2:Describe*` · `elasticloadbalancing:Describe*` 등)
