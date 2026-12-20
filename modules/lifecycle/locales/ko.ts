@@ -310,7 +310,7 @@ export const ko = {
   bulkAssignTo: '지정할 사용자',
   bulkAssignPick: '사용자를 선택하십시오',
   bulkAssignRun: '지정',
-  bulkAssignHelp: '선택한 자산마다 따로 할당합니다. 재고가 아니거나 분실 처리 중인 자산은 지정하지 않고 이유를 보입니다.',
+  bulkAssignHelp: '선택한 자산마다 따로 할당합니다. 재고가 아니거나 사고 처리 중인 자산은 지정하지 않고 이유를 보입니다.',
   bulkRunning: (done: number, all: number) => `처리 중 ${done} / ${all}`,
   bulkDone: (ok: number) => `${ok}대를 지정했습니다.`,
   bulkFailed: (n: number) => `${n}대는 지정하지 못했습니다 — 선택한 채로 남겨 두었습니다.`,

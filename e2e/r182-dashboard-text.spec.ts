@@ -22,7 +22,7 @@ const GONE = [
   '취득가 · 취득일 · 내용연수가 모두 있는',
   '이번 달에 걸친 계약의',
 ]
-const TODAY = ['분실 자산', '초기화 필요', '30일 안에 만료', '실사 미확인']
+const TODAY = ['판정 대기', '초기화 필요', '30일 안에 만료', '실사 미확인']
 
 async function shot(page: Page, name: string) {
   if (!process.env.SHOT_DIR) return

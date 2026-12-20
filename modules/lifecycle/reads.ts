@@ -2,7 +2,8 @@
 import { prisma } from '@/core/infra/db'
 import { dayOf, dayOfJson, daysBetween, kstDayOf, kstStamp, kstToday } from '@/core/domain/day'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import type { IncidentStatus, OpStatus } from '@/core/domain/asset/types'
+import type { IncidentKind, IncidentStatus, OpStatus } from '@/core/domain/asset/types'
+import { incidentKindOf } from '@/core/domain/asset/incident'
 import { canReadAsset, canSeeField } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
 import { fields, holderOf } from './visibility'
@@ -235,6 +236,8 @@ export type IncidentAssetDto = {
   holderName?: string | null
   opStatus: string
   incidentStatus: 'NONE' | 'SUSPECT_LOST' | 'INVESTIGATING' | 'LOST'
+  /** 사고 종류(03-flows 8, 리뷰 R-240). 사고 상태가 NONE 이면 null */
+  incidentKind: IncidentKind | null
   auditUnchecked: boolean
   /** 기밀성 등급. 체크리스트에서 개인정보·기밀 확인을 먼저 할 자산을 가린다(03-flows 8). */
   ciaC: number
@@ -242,17 +245,19 @@ export type IncidentAssetDto = {
 }
 
 const INCIDENT_SELECT = {
-  id: true, assetNo: true, name: true, holderId: true, opStatus: true, incidentStatus: true,
+  id: true, assetNo: true, name: true, holderId: true, opStatus: true, incidentStatus: true, incidentKind: true,
   auditUnchecked: true, ciaC: true, version: true, holder: { select: { name: true } },
 } as const
 
 function toIncidentDto(ctx: Ctx, r: {
   id: string; assetNo: string; name: string; holderId: string | null; opStatus: string
-  incidentStatus: IncidentAssetDto['incidentStatus']; auditUnchecked: boolean; ciaC: number; version: number
+  incidentStatus: IncidentAssetDto['incidentStatus']; incidentKind: IncidentKind | null; auditUnchecked: boolean; ciaC: number; version: number
   holder: { name: string } | null
 }): IncidentAssetDto {
   return {
     id: r.id, assetNo: r.assetNo, name: r.name, opStatus: r.opStatus, incidentStatus: r.incidentStatus,
+    // 마이그레이션이 채우지만, 사고 중인데 비어 있으면 분실로 읽는다(02-data-model)
+    incidentKind: r.incidentStatus === 'NONE' ? null : (r.incidentKind ?? 'LOSS'),
     auditUnchecked: r.auditUnchecked, ciaC: r.ciaC, version: r.version,
     ...holderOf(ctx, r),
   }
@@ -286,9 +291,17 @@ export type IncidentEventDto = {
   note: string | null
   actorId: string | null
   source: string
+  /** 그 사고의 종류 — 신고 · 승격은 후, 판정은 전 스냅숏에서(칸이 없던 때는 분실, 리뷰 R-240) */
+  kind: IncidentKind
 }
 
-/** 최근 사고 이력(신고·승격·확정·종결). 분실 처리 화면의 아래쪽이다. */
+const REPORT_TYPES = ['LOST_REPORT', 'AUDIT_ESCALATE'] as const
+
+/** 이력 한 줄의 사고 종류 — 신고 · 승격은 그 뒤 자산, 판정은 그 앞 자산에 종류가 있다. */
+const eventKind = (r: { type: string; before: unknown; after: unknown }): IncidentKind =>
+  incidentKindOf((REPORT_TYPES as readonly string[]).includes(r.type) ? r.after : r.before)
+
+/** 최근 사고 이력(신고·승격·확정·종결). 보안 사고 화면의 아래쪽이다. */
 export async function listIncidentEvents(ctx: Ctx, limit = 50): Promise<IncidentEventDto[]> {
   requireRead(ctx)
   const rows = await prisma.assetEvent.findMany({
@@ -297,13 +310,26 @@ export async function listIncidentEvents(ctx: Ctx, limit = 50): Promise<Incident
     take: limit,
     select: {
       id: true, occurredAt: true, assetId: true, type: true, note: true, actorId: true, source: true,
-      asset: { select: { assetNo: true } },
+      before: true, after: true, asset: { select: { assetNo: true } },
     },
   })
   return rows.map((r) => ({
     id: r.id, at: kstStamp(r.occurredAt), assetId: r.assetId, assetNo: r.asset.assetNo,
-    type: r.type, note: r.note, actorId: r.actorId, source: r.source,
+    type: r.type, note: r.note, actorId: r.actorId, source: r.source, kind: eventKind(r),
   }))
+}
+
+/**
+ * 기간 안의 사고 신고(신고 · 실사 승격) 종류 — 보안 사고 탭 머리의 "올해 종류별 건수" 값 줄(screens "보안 사고", 리뷰 R-240).
+ * 종류만 돌려준다(자산 · 사람을 싣지 않는다).
+ */
+export async function listIncidentReportKinds(ctx: Ctx, from: Date, to: Date): Promise<IncidentKind[]> {
+  requireRead(ctx)
+  const rows = await prisma.assetEvent.findMany({
+    where: { type: { in: [...REPORT_TYPES] }, occurredAt: { gte: from, lt: to } },
+    select: { type: true, before: true, after: true },
+  })
+  return rows.map(eventKind)
 }
 
 // ── 실사 (단계 7) — inventory-audit 가 쓴다 ──

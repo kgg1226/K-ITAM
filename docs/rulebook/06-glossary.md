@@ -747,6 +747,11 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `IncidentStatus` | `SUSPECT_LOST` | 분실 의심 | 분실 신고가 들어왔고 사용자가 다시 확인하는 중이다 |
 | `IncidentStatus` | `INVESTIGATING` | 조사 중 | 담당자가 판정하기 전이다. 실사에서 유예가 지난 자산도 여기로 온다 |
 | `IncidentStatus` | `LOST` | 분실 | 분실로 확정했다 |
+| `IncidentKind` | `LOSS` | 분실 | 기기를 잃어버렸거나 찾지 못한다. 실사 승격도 분실이다(03-flows 8) |
+| `IncidentKind` | `MALWARE` | 악성코드 | 기기에서 악성코드가 발견됐다 |
+| `IncidentKind` | `LEAK` | 유출 의심 | 정보가 밖으로 나갔을 수 있다 |
+| `IncidentKind` | `CARRY` | 무단 반출 | 승인 없이 기기를 밖으로 가져갔다 |
+| `IncidentKind` | `OTHER` | 기타 | 그 밖의 보안 사고 — 한 조치를 사유에 적는다 |
 | `CiaSource` | `INHERITED` | 직무에서 물려받음 | 등급을 사용자의 직무에서 받았다 |
 | `CiaSource` | `MANUAL` | 직접 지정 | 등급을 사람이 손으로 정했다 |
 | `LoginResult` | `SUCCESS` | 성공 | 로그인했다 |

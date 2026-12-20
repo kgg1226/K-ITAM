@@ -306,7 +306,7 @@ describe('권한 변경 기록과 실제 권한 내보내기(07-permissions "ISM
     await giveGroup([A], ASSET_MANAGER)
     await prisma.loginLock.create({ data: { userId: A, reason: 'PERSON_LEFT' } })
     const [head, ...rows] = parseCsv((await exportEffectivePermissions(su)).replace(/^\uFEFF/, ''))
-    expect(head!.slice(0, 8)).toEqual(['이름', '이메일', '소속', '상태', '최고 관리자', 'IP 제한 대상', '자산', '분실 판정'])
+    expect(head!.slice(0, 8)).toEqual(['이름', '이메일', '소속', '상태', '최고 관리자', 'IP 제한 대상', '자산', '보안 사고 판정'])
     const a = rows.find((r) => r[1] === `${A}@example.com`)!
     expect(a[3]).toBe('퇴사 · 로그인 막음')
     expect(a.slice(6, 11)).toEqual(['삭제', '수정', '삭제', '조회', '수정'])

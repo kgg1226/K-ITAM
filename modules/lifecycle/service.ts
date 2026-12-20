@@ -669,6 +669,7 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     attrDefs,
     opStatus: r.opStatus as OpStatus,
     incidentStatus: r.incidentStatus as IncidentStatus,
+    incidentKind: r.incidentStatus === 'NONE' ? null : (r.incidentKind ?? 'LOSS'),
     auditUnchecked: r.auditUnchecked,
     ...holder,
     ...('holderName' in holder && r.holderId && subs.has(r.holderId) ? { holderSub: subs.get(r.holderId)! } : {}),

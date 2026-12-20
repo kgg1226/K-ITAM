@@ -26,6 +26,7 @@ function toDomain(r: Row): Asset {
     attrs: (r.attrs ?? {}) as Record<string, unknown>,
     opStatus: r.opStatus,
     incidentStatus: r.incidentStatus,
+    incidentKind: r.incidentKind,
     auditUnchecked: r.auditUnchecked,
     holderId: r.holderId,
     cia: { c: r.ciaC as Grade, i: r.ciaI as Grade, a: r.ciaA as Grade },
@@ -76,7 +77,7 @@ class PrismaAssetRepo implements AssetRepo {
     return this.tx.asset.count({ where })
   }
 
-  async create(a: Omit<Asset, 'id' | 'version' | 'purchasePrice' | 'purchasedAt' | 'noReplace' | 'loanApproverId' | 'loanReason' | 'loanDueAt' | CarryKeys>) {
+  async create(a: Omit<Asset, 'id' | 'version' | 'incidentKind' | 'purchasePrice' | 'purchasedAt' | 'noReplace' | 'loanApproverId' | 'loanReason' | 'loanDueAt' | CarryKeys>) {
     const r = await this.tx.asset.create({
       data: {
         assetNo: a.assetNo, serial: a.serial, name: a.name,
@@ -104,7 +105,7 @@ class PrismaAssetRepo implements AssetRepo {
         assetNo: a.assetNo, serial: a.serial, name: a.name,
         classId: a.classId,
         attrs: a.attrs as Prisma.InputJsonValue,
-        opStatus: a.opStatus, incidentStatus: a.incidentStatus,
+        opStatus: a.opStatus, incidentStatus: a.incidentStatus, incidentKind: a.incidentKind,
         auditUnchecked: a.auditUnchecked, holderId: a.holderId,
         ciaC: a.cia.c, ciaI: a.cia.i, ciaA: a.cia.a, ciaSource: a.ciaSource,
         inheritedFrom: a.inheritedFrom,

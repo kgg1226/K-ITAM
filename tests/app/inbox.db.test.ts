@@ -131,7 +131,7 @@ describe('받는 계정 정하기 — 시스템 운영자만, 볼 권한이 있�
     })
     expect(logs).toHaveLength(2)
     expect([logs[1]!.entity, logs[1]!.entityId, logs[1]!.label, logs[1]!.actorId])
-      .toEqual(['notification_receiver', 'LOST_REPORTED', '분실 신고', SU])
+      .toEqual(['notification_receiver', 'LOST_REPORTED', '보안 사고 신고', SU])
     expect(logs[1]!.before).toEqual({ userIds: [AD] })
     expect(logs[1]!.after).toEqual({ userIds: [AD, AD2].sort() })
   })
@@ -152,7 +152,7 @@ describe('받는 계정 정하기 — 시스템 운영자만, 볼 권한이 있�
     const ipRow = rows.find((r) => r.kind === 'IP_BLOCKED')!
     expect(lostRow.receiverIds).toEqual([AD])
     expect(lostRow.slack).toBe(true)
-    expect(lostRow.need).toBe('분실 판정 수정')
+    expect(lostRow.need).toBe('보안 사고 판정 수정')
     expect(lostRow.candidates.map((c) => c.userId)).toEqual(expect.arrayContaining([AD, AD2, SU]))
     expect(lostRow.candidates.map((c) => c.userId)).not.toContain(US)
     expect(ipRow.need).toBe('접속 보안 수정')
@@ -271,7 +271,7 @@ describe('Slack — 종류 · 건수 · 알림함 주소만(5-2)', () => {
     const sent: string[] = []
     const r = await flushNotifications(new Date(Date.now() + 1_000), async (text) => { sent.push(text) })
     expect(r.sent).toBe(3)
-    expect(sent).toEqual([`[K-ITAM] 분실 신고 2건 — 알림함에서 확인하십시오: ${inboxUrl()}`])
+    expect(sent).toEqual([`[K-ITAM] 보안 사고 신고 2건 — 알림함에서 확인하십시오: ${inboxUrl()}`])
     // 자산 이름 · IP · 사람 이름이 하나도 가지 않는다
     for (const secret of ['노바북', 'A-0007', '203.0.113.7', '택시', '홍길동']) {
       expect(sent.join('\n'), secret).not.toContain(secret)

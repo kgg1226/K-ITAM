@@ -9,6 +9,9 @@ import type { Area, Level, Role } from '@/core/domain/auth/ctx'
 // 값은 docs/review/02-terms.md 의 확정분을 따른다. 미결(M-1~M-5)은 지금 값을 둔다.
 // 이 파일은 순수 값만 둔다. 모듈도 외부 라이브러리도 import 하지 않는다.
 
+/** 보안 사고 종류의 화면 말(06-glossary `IncidentKind`) */
+const INCIDENT_KIND: Record<string, string> = { LOSS: '분실', MALWARE: '악성코드', LEAK: '유출 의심', CARRY: '무단 반출', OTHER: '기타' }
+
 export const common = {
   // ── 점검 기록 창(03-flows 25 · 26, 03-decisions 13-241 · 13-249) — 로그인 이력 점검 한 줄(ip-guard)과 정기 점검 탭(core)이 같은 창을 쓴다
   reviewPending: '미완료',
@@ -233,12 +236,16 @@ export const common = {
    * 리뷰 50 에서 directory 의 `statusLabel` 을 올렸다. core 는 모듈 locales 를 읽지 못한다.
    */
   personStatus: { ACTIVE: '재직', ON_LEAVE: '휴직', LEFT: '퇴사' } as Record<string, string>,
-  /** 사고 상태. 자산 화면과 분실 처리 화면이 함께 보여 준다(단계 7). NONE 은 표시하지 않는다. */
+  /** 사고 상태. 자산 화면과 보안 사고 화면이 함께 보여 준다(단계 7). NONE 은 표시하지 않는다. */
   incidentStatus: {
     NONE: '', SUSPECT_LOST: '분실 의심', INVESTIGATING: '조사 중', LOST: '분실',
   } as Record<string, string>,
   /** 계약 결제 주기(13-217 — "월간 비용" 과 겹치지 않게 "월 결제 · 연 결제"). 계약 화면과 월간 내보내기의 계약·비용 파일이 함께 쓴다(단계 8 에서 cost 에서 올렸다). */
   contractCycle: { ANNUAL: '연 결제', MONTHLY: '월 결제', ONETIME: '일회성' } as Record<string, string>,
+  /** 보안 사고 종류(03-flows 8, 03-decisions 13-286 · 리뷰 R-240). 보안 사고 탭 · 신고 화면 · 자산 상세 머리가 같은 말을 쓴다 */
+  incidentKind: INCIDENT_KIND,
+  /** 자산 상세 머리의 분실 외 사고 태그(13-286 ②) — "사고 · 악성코드" */
+  incidentKindTag: (k: string) => `사고 · ${INCIDENT_KIND[k] ?? k}`,
   /**
    * asset_event.type 의 이름(03-flows 6 의 목록 전부). 자산 상세의 이력과 월간 내보내기의 변동 이력이
    * 같은 말을 쓴다(단계 8 에서 lifecycle 에서 올렸다 — 07-pitfalls 52).
@@ -261,7 +268,7 @@ export const common = {
    * 정본은 03-flows 17 이고 tests/app 이 그 표와 맞댄다.
    */
   notifyKind: {
-    LOST_REPORTED: '분실 신고',
+    LOST_REPORTED: '보안 사고 신고',
     WIPE_REQUIRED: '초기화 필요',
     AUDIT_ESCALATED: '실사 조사 대상',
     IP_BLOCKED: 'IP 자동 차단',
@@ -320,7 +327,7 @@ export function transitionText(d: {
   const name = (s: string) => status[s] ?? '다른 상태'
   const verb = TRANSITION_DO[d.subject][d.action] ?? '처리할'
   if (d.incident && d.incident !== 'NONE') {
-    return `${common.incidentStatus[d.incident] || '사고'} 상태인 자산은 ${verb} 수 없습니다. 분실 처리를 먼저 끝내십시오.`
+    return `${common.incidentStatus[d.incident] || '사고'} 상태인 자산은 ${verb} 수 없습니다. 보안 사고 판정을 먼저 끝내십시오.`
   }
   // 퇴사는 상태 바꾸기로 되돌리지 않는다 — 임직원 상세의 "퇴사 되돌리기"(03-flows 18, R-23)
   if (d.subject === 'person' && d.from === 'LEFT') {
@@ -387,7 +394,7 @@ export const ROLE_LABEL: Record<Role, string> = { SUPERADMIN: '최고 관리자'
 /** 권한 항목의 화면 이름(07-permissions "권한 항목과 단계", 시안 SuperAdminUsers · SuperAdminGroups). */
 export const AREA_LABEL: Record<Area, string> = {
   asset: '자산',
-  loss: '분실 판정',
+  loss: '보안 사고 판정',
   software: '소프트웨어 · 계정',
   cost: '비용 · 계약',
   export: '내보내기',

@@ -10,7 +10,7 @@ import type { Asset, Cia, OpStatus } from './types'
 
 const base: Asset = {
   id: 'a1', version: 0, assetNo: 'NB-0001', serial: 'SN1', name: 'Novabook Pro 14',
-  classId: null, attrs: {}, opStatus: 'IN_STOCK', incidentStatus: 'NONE', auditUnchecked: false,
+  classId: null, attrs: {}, opStatus: 'IN_STOCK', incidentStatus: 'NONE', incidentKind: null, auditUnchecked: false,
   holderId: null, cia: { c: 1, i: 1, a: 1 }, ciaSource: 'INHERITED', inheritedFrom: null,
   warrantyUntil: null, eolUntil: null,
   model: null, osProduct: null, osRelease: null, osEdition: null,

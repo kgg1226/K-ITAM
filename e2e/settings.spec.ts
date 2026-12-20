@@ -200,8 +200,8 @@ test('받을 알림 — 수신 계정으로 지정된 종류는 끌 수 있고, 
   const meName = new RegExp(ADMIN.email.replace(/[.]/g, '\\.'))
   // 분실 신고의 받는 계정에 시험 계정을 넣는다
   await page.goto('/ko/settings/admin/notify')
-  const lostRow = page.locator('.receivers__table tbody tr').filter({ hasText: '분실 신고' })
-  await lostRow.getByRole('button', { name: '분실 신고 받는 계정 변경' }).click()
+  const lostRow = page.locator('.receivers__table tbody tr').filter({ hasText: '보안 사고 신고' })
+  await lostRow.getByRole('button', { name: '보안 사고 신고 받는 계정 변경' }).click()
   const me = lostRow.getByRole('checkbox', { name: meName })
   // 앞선 실행이 남긴 상태를 견딘다 — 이미 받는 계정이면 저장할 것이 없다
   if (!(await me.isChecked())) {
@@ -210,14 +210,14 @@ test('받을 알림 — 수신 계정으로 지정된 종류는 끌 수 있고, 
   }
 
   await page.goto('/ko/settings')
-  const lostBox = () => page.locator('.mute-list__row').filter({ hasText: '분실 신고' }).getByRole('checkbox', { name: '분실 신고' })
+  const lostBox = () => page.locator('.mute-list__row').filter({ hasText: '보안 사고 신고' }).getByRole('checkbox', { name: '보안 사고 신고' })
   const flip = async (on: boolean) => {
     const done = page.waitForResponse((r) => r.url().endsWith('/api/settings/mutes') && r.request().method() === 'PUT')
     await lostBox().setChecked(on)
     expect((await done).status()).toBe(204)
     await page.reload()
   }
-  await expect(page.locator('.mute-list__row').filter({ hasText: '분실 신고' })).toContainText('수신 계정 지정')
+  await expect(page.locator('.mute-list__row').filter({ hasText: '보안 사고 신고' })).toContainText('수신 계정 지정')
   await expect(lostBox()).toBeEnabled()
   if (!(await lostBox().isChecked())) await flip(true)
   // 끄면 새로 불러와도 꺼져 있고, 켜면 다시 받는다
@@ -232,14 +232,14 @@ test('받을 알림 — 수신 계정으로 지정된 종류는 끌 수 있고, 
   await expect(action.getByRole('checkbox')).toBeDisabled()
 
   // ── 최고 관리자에게는 줄마다 "메신저 발송" 스위치(S-12) — 관리자 설정 › 알림 · 메신저와 같은 값이고 누르면 곧바로 저장된다 ──
-  const lostSlack = page.locator('.mute-list__row').filter({ hasText: '분실 신고' }).getByRole('switch', { name: '분실 신고 메신저 발송' })
+  const lostSlack = page.locator('.mute-list__row').filter({ hasText: '보안 사고 신고' }).getByRole('switch', { name: '보안 사고 신고 메신저 발송' })
   await expect(action.getByRole('switch', { name: '관리 책임자 처리 내역 메신저 발송' })).toBeVisible()
   const slackWas = (await lostSlack.getAttribute('aria-checked')) === 'true'
   const put = page.waitForResponse((r) => r.url().endsWith('/api/notifications/slack') && r.request().method() === 'PUT')
   await lostSlack.click()
   expect((await put).status()).toBe(204)
   await page.goto('/ko/settings/admin/notify')
-  await expect(lostRow.getByRole('switch', { name: '분실 신고 메신저 발송' })).toHaveAttribute('aria-checked', String(!slackWas))
+  await expect(lostRow.getByRole('switch', { name: '보안 사고 신고 메신저 발송' })).toHaveAttribute('aria-checked', String(!slackWas))
   await page.goto('/ko/settings')
   const back1 = page.waitForResponse((r) => r.url().endsWith('/api/notifications/slack') && r.request().method() === 'PUT')
   await lostSlack.click()
@@ -249,7 +249,7 @@ test('받을 알림 — 수신 계정으로 지정된 종류는 끌 수 있고, 
 
   // 되돌린다
   await page.goto('/ko/settings/admin/notify')
-  await lostRow.getByRole('button', { name: '분실 신고 받는 계정 변경' }).click()
+  await lostRow.getByRole('button', { name: '보안 사고 신고 받는 계정 변경' }).click()
   await lostRow.getByRole('checkbox', { name: meName }).uncheck()
   await saveNotify(page)
 })

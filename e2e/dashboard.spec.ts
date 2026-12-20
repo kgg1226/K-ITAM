@@ -30,7 +30,7 @@ test('대시보드 — 오늘 할 일 넷 · 인포그래픽 카드 · 재무 �
   // 머리에 "자산 등록" 단추가 없다 — 자산 등록은 자산 화면에서(03-decisions 13-58, 리뷰 R-41). 시험 계정은 등록할 수 있는 최고 관리자다
   await expect(page.getByRole('heading', { level: 1, name: '대시보드' })).toBeVisible()
   await expect(page.locator('.dash').getByRole('link', { name: '자산 등록' })).toHaveCount(0)
-  for (const label of ['분실 자산', '초기화 필요', '30일 안에 만료', '실사 미확인']) {
+  for (const label of ['판정 대기', '초기화 필요', '30일 안에 만료', '실사 미확인']) {
     // 카드 전체가 목록으로 가는 링크 — "목록 보기 →" 글은 없다(03-decisions 13-247, R-182). 숫자 아래 보조 설명 한 줄은 0 일 때도 비지 않는다(⑩ S-16)
     const card = page.getByRole('link', { name: new RegExp(`^${label} \\d+$`) })
     await expect(card).toBeVisible()
@@ -104,7 +104,7 @@ test('대시보드 — 곧 만료 · 최근 변경이 오늘 할 일과 재무 �
   await expect(recent).toBeVisible()
   // 자리 — 오늘 할 일 다음, 재무 개요 앞(step-U U-7b · 리뷰 R-98)
   const top = async (l: ReturnType<Page['getByRole']>) => (await l.boundingBox())!.y
-  expect(await top(page.getByRole('link', { name: /^분실 자산 \d+$/ }))).toBeLessThan(await top(soon))
+  expect(await top(page.getByRole('link', { name: /^판정 대기 \d+$/ }))).toBeLessThan(await top(soon))
   expect(await top(soon)).toBeLessThan(await top(page.getByRole('region', { name: '재무 개요' })))
 
   const first = recent.getByRole('listitem').first()

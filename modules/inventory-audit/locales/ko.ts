@@ -28,7 +28,7 @@ export const ko = {
   auditGraceLeft: (n: number) => (n > 0 ? `유예 ${n}일 남음` : '유예 끝 — 다음 03:00 에 조사 대상'),
   auditPast: '지난 회차',
   auditPastLine: (missing: number, escalated: number) => `미확인 ${missing}대 · 조사 대상 ${escalated}대`,
-  auditToIncidents: '분실 처리에서 판정',
+  auditToIncidents: '보안 사고에서 판정',
   auditShared: '공용 계정 접근자도 함께 확인합니다',
   auditSharedLink: '공용 계정 화면으로',
   auditDone: '모든 자산을 확인했습니다. 마감하면 미확인 없이 닫힙니다.',

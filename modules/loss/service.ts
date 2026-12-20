@@ -1,4 +1,4 @@
-// 분실 신고와 판정(03-flows 8). 층 2.
+// 보안 사고 신고와 판정(03-flows 8, 03-decisions 13-286 — 리뷰 R-240 에서 분실 처리를 넓힘). 층 2.
 //
 // 사고 상태는 자산(lifecycle 의 표)의 칸이다. 이 모듈은 자산을 직접 고치지 않는다 — 읽기는
 // lifecycle.reads, 쓰기는 core/app/asset 의 changeIncident(상태 변경과 이력이 한 트랜잭션).
@@ -11,9 +11,13 @@ import { Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { changeIncident } from '@/core/app/asset/incident'
 import { notify } from '@/core/app/notify'
 import { actorPersonIds, listAccountLabels } from '@/core/app/account/names'
-import { findIncidentAsset, listIncidentAssets, listIncidentEvents } from '@/modules/lifecycle/reads'
+import { findIncidentAsset, listIncidentAssets, listIncidentEvents, listIncidentReportKinds } from '@/modules/lifecycle/reads'
+import type { IncidentKind } from '@/core/domain/asset/types'
+import { kstToday } from '@/core/domain/day'
+import { kindCounts } from './rules'
+import { ko } from './locales/ko'
 import { sameNameSubs } from '@/modules/directory/reads'
-import type { IncidentEventRowDto, IncidentRowDto, ReportTargetDto } from './dto'
+import type { IncidentEventRowDto, IncidentRowDto, IncidentYearDto, ReportTargetDto } from './dto'
 
 /** 신고 목록은 `loss` 조회(05-questions U3-9). 권한이 없으면 404 — 화면이 있다는 것도 드러내지 않는다(07-permissions). */
 function requireRead(ctx: Ctx) {
@@ -58,38 +62,53 @@ export async function getReportTarget(ctx: Ctx, assetId: string): Promise<Report
   }
 }
 
-export async function reportLoss(ctx: Ctx, input: { assetId: string; reason: string }): Promise<void> {
+export async function reportLoss(ctx: Ctx, input: { assetId: string; reason: string; kind?: IncidentKind }): Promise<void> {
   const a = await reportable(ctx, input.assetId)
   const note = reasonOf(input.reason)
+  const kind = input.kind ?? 'LOSS'
   await changeIncident(unitOfWork, {
-    assetId: a.id, action: 'REPORT', actorId: ctx.userId, note, source: 'ui',
+    assetId: a.id, action: 'REPORT', actorId: ctx.userId, note, source: 'ui', kind,
   })
   // 커밋 뒤에 알린다 — 알림 실패가 신고를 되돌리지 않게(04-architecture "트랜잭션 경계").
+  const asset = `${a.assetNo} ${a.name}`
   await notify({
     kind: 'LOST_REPORTED',
     href: '/incidents',
-    title: `분실 신고 — ${a.assetNo} ${a.name}`,
-    body: `분실 의심 신고가 들어왔습니다 — ${a.assetNo} ${a.name}. 사유: ${note}\n분실 처리 화면에서 체크리스트를 보고 판정하십시오.`,
+    title: ko.notifyTitle(ko.incidentKind[kind]!, asset),
+    body: ko.notifyBody(ko.incidentKind[kind]!, asset, note),
     targetId: a.id,
   })
 }
 
 // ── 판정 (확인 2: 관리자) ─────────────────────────────────
 
-export async function listIncidents(ctx: Ctx): Promise<{
+/** 올해(한국 날짜) 1월 1일 0시부터 내년 1월 1일 0시 — 값 줄의 기간 */
+function kstYear(): { year: string; from: Date; to: Date } {
+  const year = kstToday().slice(0, 4)
+  return { year, from: new Date(`${year}-01-01T00:00:00+09:00`), to: new Date(`${Number(year) + 1}-01-01T00:00:00+09:00`) }
+}
+
+export async function listIncidents(ctx: Ctx, filter: { kind?: IncidentKind | null } = {}): Promise<{
   awaiting: IncidentRowDto[]
   lost: IncidentRowDto[]
   recent: IncidentEventRowDto[]
+  year: IncidentYearDto
 }> {
   requireRead(ctx)
-  const [assets, events] = await Promise.all([listIncidentAssets(ctx), listIncidentEvents(ctx, 100)])
+  const y = kstYear()
+  const [assets, allEvents, yearKinds] = await Promise.all([
+    listIncidentAssets(ctx), listIncidentEvents(ctx, 100), listIncidentReportKinds(ctx, y.from, y.to),
+  ])
+  // "종류" 선택 칸 — 판정 대기 표 · 최근 처리에 건다(분실로 확정한 자산 표는 분실뿐이라 걸지 않는다)
+  const kindOk = (k: IncidentKind | null) => !filter.kind || k === filter.kind
+  const events = allEvents.filter((e) => kindOk(e.kind))
   // 자산마다 지금 상태가 된 가장 최근 사건 — 신고 사유나 실사 승격을 함께 보여 준다
   const cause = new Map<string, (typeof events)[number]>()
   for (const e of events) {
     if ((e.type === 'LOST_REPORT' || e.type === 'AUDIT_ESCALATE') && !cause.has(e.assetId)) cause.set(e.assetId, e)
   }
   const recent = events.slice(0, 30)
-  const awaiting = assets.filter((a) => a.incidentStatus === 'SUSPECT_LOST' || a.incidentStatus === 'INVESTIGATING')
+  const awaiting = assets.filter((a) => (a.incidentStatus === 'SUSPECT_LOST' || a.incidentStatus === 'INVESTIGATING') && kindOk(a.incidentKind))
   const shownActor = (e: (typeof events)[number]) => e.source !== 'system' && e.actorId
   const [names, persons] = await Promise.all([
     actorNames(events.map((e) => e.actorId)),
@@ -107,6 +126,7 @@ export async function listIncidents(ctx: Ctx): Promise<{
     ...('holderId' in a ? { holderId: a.holderId } : {}),
     ...(withSub && 'holderId' in a && a.holderId && subs.has(a.holderId) ? { holderSub: subs.get(a.holderId)! } : {}),
     incidentStatus: a.incidentStatus as IncidentRowDto['incidentStatus'],
+    kind: a.incidentKind ?? 'LOSS',
     auditUnchecked: a.auditUnchecked,
     highConfidentiality: a.ciaC >= 3,
     version: a.version,
@@ -123,15 +143,16 @@ export async function listIncidents(ctx: Ctx): Promise<{
     lost: assets.filter((a) => a.incidentStatus === 'LOST').map((a) => row(a, false)),
     recent: recent.map((e) => ({
       id: e.id, at: e.at, assetId: e.assetId, assetNo: e.assetNo,
-      type: e.type as IncidentEventRowDto['type'], note: e.note,
+      type: e.type as IncidentEventRowDto['type'], note: e.note, kind: e.kind,
       actor: e.source === 'system' ? null : (e.actorId ? names.get(e.actorId) ?? null : null),
       ...actorSubOf(e),
     })),
+    year: { year: y.year, counts: kindCounts(yearKinds) },
   }
 }
 
 /**
- * 오늘 할 일의 "분실 자산" 카드(screens.md "대시보드", 단계 U-7) — 판정을 기다리는 자산(분실 의심 · 조사 중)과 그 가운데
+ * 오늘 할 일의 "판정 대기" 카드(screens.md "대시보드", 단계 U-7 · 13-286 ②) — 판정을 기다리는 사고(분실 의심 · 조사 중 — 분실 외 종류 포함)와 그 가운데
  * 아직 조사를 시작하지 않은(분실 의심) 수. 확정된 분실(`LOST`)은 폐기를 기다리는 것이라 세지 않는다.
  */
 export async function countOpenIncidents(ctx: Ctx): Promise<{ open: number; notStarted: number }> {
@@ -141,7 +162,7 @@ export async function countOpenIncidents(ctx: Ctx): Promise<{ open: number; notS
   return { open: open.length, notStarted: open.filter((a) => a.incidentStatus === 'SUSPECT_LOST').length }
 }
 
-/** 분실 확정 — 분실 의심·조사 중에서. */
+/** 확정 — 분실 의심·조사 중에서. 분실은 분실(LOST)로, 다른 종류는 "조치 완료" 로 없음으로 돌아간다(03-flows 8). */
 export async function confirmLoss(
   ctx: Ctx,
   input: { assetId: string; reason: string; version: number },

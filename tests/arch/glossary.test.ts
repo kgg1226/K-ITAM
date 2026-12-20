@@ -80,6 +80,8 @@ function schemaEnums(): Record<string, string[]> {
 const SCREEN: Record<string, Record<string, string>> = {
   OpStatus: common.opStatus,
   IncidentStatus: common.incidentStatus,
+  // 보안 사고 종류(리뷰 R-240)
+  IncidentKind: common.incidentKind,
   AccountStatus: common.accountStatus,
   AccountRequestKind: common.accountRequestKind,
   AccountRequestStatus: common.accountRequestStatus,
