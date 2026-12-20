@@ -24,10 +24,14 @@ const shot = async (page: Page, name: string) => {
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png`, fullPage: true })
 }
 
+/** 어두운 테마는 앱의 `data-theme` 로 켠다(리뷰 301 — 브라우저 색 설정만 바꾸면 밝은 화면 그대로였다) */
 async function view(page: Page, url: string, theme: 'light' | 'dark', width: number) {
-  await page.emulateMedia({ colorScheme: theme })
   await page.setViewportSize({ width, height: 900 })
   await page.goto(url)
+  if (theme === 'dark') {
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(23, 24, 28)')
+  }
 }
 
 const kstToday = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)
@@ -56,8 +60,16 @@ test('관리자 — 보안 검토 기록 · 머리 조각 · 목록 선택 칸 �
   await page.click('.page-head .more__btn')
   await page.click('.page-head .pop__item:has-text("보안 검토 기록")')
   await page.waitForURL(/do=review/)
-  const form = page.locator('.sw-review-form')
-  await expect(form.getByRole('heading', { name: '보안 검토 기록' })).toBeVisible()
+  // 모달 창(보드 1안) — 검토일 · 결론 세그먼트 · 문서
+  const form = page.getByRole('dialog', { name: '보안 검토 기록' })
+  await expect(form).toBeVisible()
+  expect(await form.evaluate((d) => d.matches(':modal'))).toBe(true)
+  await expect(form.getByRole('group', { name: '결론' }).getByRole('radio')).toHaveCount(3)
+  // Esc 로 닫으면 주소에서 do=review 가 빠진다
+  await page.keyboard.press('Escape')
+  await page.waitForURL((u) => !u.search.includes('do=review'))
+  await page.goto(`/ko/software/${pixel.id}?do=review`)
+  await expect(form).toBeVisible()
   // 결론을 고르지 않으면 저장하지 않는다
   await form.getByRole('button', { name: '저장' }).click()
   await expect(form.getByRole('alert')).toHaveText('결론을 선택해야 합니다.')
@@ -169,7 +181,7 @@ test('권한 — 사용자는 조각 · 문서를 보고, 기록 메뉴 · 기�
     await expect(user.locator('.page-head .sw-review')).toHaveText(`보안 검토 ${slash(kstToday())} · 보류`)
     await expect(user.locator('.page-head .pop__item:has-text("보안 검토 기록")')).toHaveCount(0)
     await user.goto(`/ko/software/${sw.id}?do=review`)
-    await expect(user.locator('.sw-review-form')).toHaveCount(0)
+    await expect(user.getByRole('dialog')).toHaveCount(0)
     expect((await user.request.get(`/api/account/software/${sw.id}/reviews/${id}`)).status()).toBe(200)
     expect((await user.request.post(`/api/account/software/${sw.id}/reviews`, { multipart: { reviewedOn: kstToday(), result: 'APPROVED' } })).status()).toBe(404)
     // 다른 소프트웨어 주소로는 없는 것과 같다

@@ -3552,10 +3552,7 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .sw-head-line > .mgr-head + .sw-review::before { content: '·'; margin-right: 6px; color: var(--tx3); }
 .sw-review.is-warn, .sw-review.is-warn a { color: var(--amber); }
 .sw-review a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-.sw-review-form__grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 12px; align-items: center; margin-bottom: 12px; max-width: 32rem; }
-.sw-review-form__grid > label, .sw-review-form__grid > span { font-size: 13px; font-weight: 600; color: var(--tx2); }
-.sw-review-form__grid > .date-field { justify-self: start; width: 12rem; }
-.sw-review-form__result { grid-column: 1 / -1; }
+.sw-review-form .date-field { width: 12rem; }
 .software-detail__history p { margin: 0 0 10px; font-size: 14px; color: var(--tx2); }
 .asset-page__head-link { margin-left: 8px; vertical-align: middle; }
 .asset-page__inline-link { margin-left: 8px; font-size: 13px; font-weight: 600; color: var(--a700); }

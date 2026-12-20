@@ -406,7 +406,7 @@ id, name, vendor, type(saas / internal / package), note?, **managerId?**, **mana
 | createdBy | 기록한 로그인 계정(`user.id`) |
 | createdAt | 기록 시각 |
 
-`account` 모듈의 표다(`software` 옆). 다시 검토하면 새 줄을 더하고 지난 줄은 남는다 — 화면은 검토일이 가장 늦은 줄(같은 날이면 늦게 기록한 줄)을 보인다. 소프트웨어를 지우면 줄과 파일을 함께 지운다. 저장은 `change_log` `SW_REVIEW` 와 같은 트랜잭션(03-flows 35). 첨부(`attachment`)는 lifecycle 의 표라 account(층 1)가 쓸 수 없어 서약서(`security_pledge`)와 같이 `FileStore` 에 직접 둔다.
+`account` 모듈의 표다(`software` 옆). 다시 검토하면 새 줄을 더하고 지난 줄은 남는다 — 화면은 검토일이 가장 늦은 줄(같은 날이면 늦게 기록한 줄)을 보인다. 소프트웨어를 지우면 줄과 파일을 함께 지운다. 저장은 `change_log` `SW_REVIEW` 와 같은 트랜잭션(03-flows 35). 첨부(`attachment`)는 lifecycle 의 표이고 lifecycle 은 account 와 같은 층 1 이라(같은 층끼리 참조 금지) 쓸 수 없어 서약서(`security_pledge`)와 같이 `FileStore` 에 직접 둔다.
 
 ### license_plan — 라이선스 플랜
 
