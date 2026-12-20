@@ -51,15 +51,18 @@ export function SoftwareReviewForm({ softwareId, today, closeHref }: { softwareI
         <div className="sw-review-form__grid">
           <label htmlFor={`${id}-day`}>{ko.swReviewDay}</label>
           <DateInput id={`${id}-day`} value={day} onChange={(v) => { setDay(v); setError('') }} />
-          <span id={`${id}-res`}>{ko.swReviewConclusion}</span>
-          <div className="log-review__seg" role="radiogroup" aria-labelledby={`${id}-res`}>
-            {RESULTS.map((v) => (
-              <label key={v} className={result === v ? 'log-review__opt is-on' : 'log-review__opt'}>
-                <input type="radio" name="result" value={v} checked={result === v} onChange={() => { setResult(v); setError('') }} />
-                <span>{ko.swReviewResult[v]}</span>
-              </label>
-            ))}
-          </div>
+          {/* 하나만 고르는 결론 셋 — fieldset · legend 로 묶는다(Modern Web Guidance `forms`) */}
+          <fieldset className="log-review__seg-box sw-review-form__result">
+            <legend>{ko.swReviewConclusion}</legend>
+            <div className="log-review__seg">
+              {RESULTS.map((v) => (
+                <label key={v} className={result === v ? 'log-review__opt is-on' : 'log-review__opt'}>
+                  <input type="radio" name="result" value={v} checked={result === v} onChange={() => { setResult(v); setError('') }} />
+                  <span>{ko.swReviewResult[v]}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <label htmlFor={`${id}-file`}>{ko.swReviewFile}</label>
           <input
             id={`${id}-file`} type="file" accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx,application/pdf,image/png,image/jpeg"

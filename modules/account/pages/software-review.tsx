@@ -20,4 +20,4 @@ export function SoftwareReviewMark({ softwareId, review }: { softwareId: string;
 }
 
 /** 목록 "보안 검토" 선택 칸의 이름 · 값 */
-export const SOFTWARE_REVIEW_WORDS = { filter: ko.swReviewFilter, values: ko.swReviewFilterValues, record: ko.swReviewRecord } as const
+export const SOFTWARE_REVIEW_WORDS = { filter: ko.swReviewFilter, values: ko.swReviewFilterValues, record: ko.swReviewRecord, sentence: ko.swReviewSentence } as const

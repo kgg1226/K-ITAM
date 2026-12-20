@@ -297,4 +297,6 @@ export const ko = {
   reviewNeedResult: '결론을 선택해야 합니다.',
   swReviewFilter: '보안 검토',
   swReviewFilterValues: { none: '검토 없음', conditional: '조건부', hold: '보류' } as Record<'none' | 'conditional' | 'hold', string>,
+  /** 결과 문장의 말 — "보안 검토 검토 없음" 처럼 겹치지 않게 */
+  swReviewSentence: { none: '보안 검토 없음', conditional: '보안 검토 조건부', hold: '보안 검토 보류' } as Record<'none' | 'conditional' | 'hold', string>,
 } as const

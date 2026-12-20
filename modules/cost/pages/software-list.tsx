@@ -140,7 +140,7 @@ export default async function SoftwareListPage(props: {
   const sentence = filterSentence([
     { labels: states.map((v) => stateLabel[v]), op: stateOp },
     { subject: ko.sentenceType, labels: type ? [ko.softwareType[type]] : [], op: 'or' },
-    { subject: SOFTWARE_REVIEW_WORDS.filter, labels: review ? [SOFTWARE_REVIEW_WORDS.values[review]] : [], op: 'or' },
+    { labels: review ? [SOFTWARE_REVIEW_WORDS.sentence[review]] : [], op: 'or' },
     { labels: canWrite && q.managerLeft === '1' ? [ko.managerLeftFilter] : [], op: 'or' },
     { subject: managerText.sentence, labels: managerId ? [all.find((s) => s.manager?.id === managerId)?.manager?.name ?? managerText.picked] : [], op: 'or' },
     { subject: ko.sentenceSearch, labels: q.q?.trim() ? [`"${q.q.trim()}"`] : [], op: 'or' },
