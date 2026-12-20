@@ -46,7 +46,8 @@ test('연동하지 않은 설치처 — 보안 상태 줄 · 태그 · 오늘 �
   await page.goto('/ko/settings#integrations')
   const row = page.locator('#integrations')
   await expect(row).toContainText('PC 관리 프로그램')
-  await expect(row.locator('.tag--quiet')).toHaveText('연동 안 됨')
+  // 카드에 클라우드(R-233) · 원격 접속 기록(R-235) 줄도 있어 PC 관리 프로그램 줄만 본다
+  await expect(row.locator('.settings__row', { hasText: 'PC 관리 프로그램' }).locator('.tag--quiet')).toHaveText('연동 안 됨')
   await row.scrollIntoViewIfNeeded()
   await shot(page, 'integration-none-1280')
   expect(errs).toEqual([])

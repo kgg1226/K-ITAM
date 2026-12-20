@@ -2704,6 +2704,14 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .import__upload p { margin: 0 0 6px; }
 .import__form, .import__apply { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 8px 0 14px; }
 .import__form label span { display: block; font-size: 12px; color: var(--tx2); margin-bottom: 4px; }
+/* 원격 접속 기록 가져오기 — 출처 칸은 파일 칸 위 한 줄(리뷰 R-235). 다른 선택 칸과 같은 높이 · 테두리 */
+.access-import__example { margin: 0 0 4px; }
+.access-import__source { flex: 1 1 100%; }
+.access-import__source select {
+  min-width: 12rem; max-width: 100%; height: 32px; padding: 0 8px; border: 1px solid var(--bd2); border-radius: var(--r);
+  background: var(--bg); color: var(--tx); font: inherit; font-size: 14px;
+}
+.access-import__source select:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
 .import__sub { font-size: 14px; margin: 24px 0 8px; }
 .import__counts { margin: 0 0 6px; font-size: 14px; }
 .import__counts .is-warn { color: var(--amber); } /* 결과 줄 충돌 · 오류 1 이상 — 주의는 주황(design-system, 13-239) */

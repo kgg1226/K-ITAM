@@ -14,8 +14,10 @@ import {
 import { createWorkLocation, deleteWorkLocation, getPersonDetail, updatePerson } from '@/modules/directory/service'
 import {
   applyAccessImport, confirmAccessLocation, countAccessFilters, countUnconfirmedAccess, getAccessImportPreview,
-  listAccessLocations, runAccessLocationCleanup,
+  listAccessLocations, runAccessLocationCleanup, findLastAccessSource, findRemoteAccessIntegration, getAccessImportTemplate,
 } from '../service'
+import { readAccessHeader } from '../rules'
+import { parseCsv } from '@/core/domain/csv/parse'
 
 const sup = asSuper('u-super')
 const viewer = asCtx('u-viewer', { login_log: 1 })
@@ -113,8 +115,13 @@ describe('가져오기 · 판정 · 확인(03-flows 30)', () => {
   it('적용 — 근무지와 다른 나라만 미확인, 근무지 없으면 판정 안 함. 이력에는 건수만', async () => {
     const { a, pc } = await setup()
     const p = await getAccessImportPreview(viewer, csv(FILE), now)
-    const r = await applyAccessImport(viewer, { bytes: csv(FILE), fingerprint: p.fingerprint }, now)
+    expect(await findLastAccessSource(viewer)).toBeNull()
+    const r = await applyAccessImport(viewer, { bytes: csv(FILE), fingerprint: p.fingerprint, source: 'SECURE_ACCESS' }, now)
     expect(r).toEqual({ applied: true, added: 4, unconfirmed: 1 })
+    // 출처는 줄마다 · 목록 dto · 이력에 남고, 다음 가져오기의 기본값이 된다(리뷰 R-235)
+    expect(new Set((await prisma.accessLocation.findMany({ select: { source: true } })).map((x) => x.source))).toEqual(new Set(['SECURE_ACCESS']))
+    expect(await findLastAccessSource(viewer)).toBe('SECURE_ACCESS')
+    expect((await findRemoteAccessIntegration())?.lastImportedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     const rows = await prisma.accessLocation.findMany({ orderBy: { at: 'asc' } })
     expect(rows.map((x) => [x.ip, x.country, x.status, x.abroad])).toEqual([
       ['198.51.100.10', 'KR', 'OK', false], ['203.0.113.10', 'JP', 'UNCONFIRMED', true],
@@ -123,6 +130,8 @@ describe('가져오기 · 판정 · 확인(03-flows 30)', () => {
     expect(rows[0]!.assetId).toBe(pc.id)
     const log = await prisma.changeLog.findFirstOrThrow({ where: { type: 'ACCESS_LOCATION_IMPORT' } })
     expect(JSON.stringify(log.after)).not.toMatch(/example\.com|198\.51|203\.0/)
+    expect((log.after as { source?: string }).source).toBe('SECURE_ACCESS')
+    expect((await listAccessLocations(viewer)).rows.every((x) => x.source === 'SECURE_ACCESS')).toBe(true)
     // 다시 넣어도 겹치지 않는다
     const again = await getAccessImportPreview(viewer, csv(FILE), now)
     expect(again.counts).toEqual({ domestic: 0, abroad: 0, unregistered: 1, error: 2 })
@@ -133,10 +142,20 @@ describe('가져오기 · 판정 · 확인(03-flows 30)', () => {
     expect(await countUnconfirmedAccess(viewer)).toBe(1)
   })
 
+  it('예시 CSV — 머리는 가져오기가 읽는 열 이름, 값은 지어낸 것뿐. 로그인 이력 권한이 없으면 404(리뷰 R-235)', () => {
+    const f = getAccessImportTemplate(viewer)
+    expect(f.filename).toBe('remote-access-example.csv')
+    const [head, ...rows] = parseCsv(f.body.replace(/^\uFEFF/, ''))
+    expect(readAccessHeader(head!).missing).toEqual([])
+    expect(rows.filter((r) => r.some((c) => c !== ''))).toHaveLength(2)
+    for (const r of rows.filter((x) => x.some((c) => c !== ''))) expect(`${r[1]} ${r[2]}`).toMatch(/@example\.com (203\.0\.113|198\.51\.100)\./)
+    expect(() => getAccessImportTemplate(asUser('u-plain'))).toThrow(NotFound)
+  })
+
   it('지문이 달라지면 넣지 않고 새 미리보기를 돌려준다', async () => {
     await setup()
     const p = await getAccessImportPreview(viewer, csv(FILE), now)
-    const r = await applyAccessImport(viewer, { bytes: csv(FILE), fingerprint: `${p.fingerprint}-old` }, now)
+    const r = await applyAccessImport(viewer, { bytes: csv(FILE), fingerprint: `${p.fingerprint}-old`, source: 'VPN' }, now)
     expect(r.applied).toBe(false)
     expect(await prisma.accessLocation.count()).toBe(0)
   })
@@ -144,7 +163,7 @@ describe('가져오기 · 판정 · 확인(03-flows 30)', () => {
   it('확인 — 이상 있음은 메모 필수. 확인하면 오늘 할 일에서 빠지고, 두 번 확인하지 않는다', async () => {
     await setup()
     const p = await getAccessImportPreview(viewer, csv(FILE), now)
-    await applyAccessImport(viewer, { bytes: csv(FILE), fingerprint: p.fingerprint }, now)
+    await applyAccessImport(viewer, { bytes: csv(FILE), fingerprint: p.fingerprint, source: 'VPN' }, now)
     const row = await prisma.accessLocation.findFirstOrThrow({ where: { status: 'UNCONFIRMED' } })
     await expect(confirmAccessLocation(viewer, { id: row.id, result: 'ISSUE', memo: ' ' }, now)).rejects.toBeInstanceOf(Invalid)
     await confirmAccessLocation(viewer, { id: row.id, result: 'OK', memo: '출장 신고 확인' }, now)

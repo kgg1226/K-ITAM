@@ -4,7 +4,7 @@ import { overflowsX, uniqueTag, unusedClassCode, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-195 — 접속 위치 기록(screens "접속 위치", 03-flows 30, 03-decisions 13-257, 기준 그림 external-access-1217).
- * 공지 첨부 없이 켜지지 않음 → 공지 세 칸으로 켬 → 근무지 "재택 · 서울" → 임직원에 근무지 → VPN 연결 기록 CSV(서울 한 줄 · 일본 한 줄)
+ * 공지 첨부 없이 켜지지 않음 → 공지 세 칸으로 켬 → 근무지 "재택 · 서울" → 임직원에 근무지 → 원격 접속 기록 CSV(출처 VPN, 서울 한 줄 · 일본 한 줄)
  * 가져오기 → 임직원 · 자산 상세 구획에 미확인 → 오늘 할 일 "해외 접속" → 확인 → 오늘 할 일에서 빠짐.
  * 서버는 `ACCESS_GEO_CSV=e2e/fixtures/geo-doc.csv`(문서용 대역 198.51.100.0/24 = KR · 203.0.113.0/24 = JP 두 줄)로 띄운다 — 실제 IP 위치 DB 를
  * 싣지 않는다. 켜기는 설치마다 한 번이라 **빈 시험 DB 에서만 돈다**(`E2E_EMPTY_DB=1`). 이름은 지어낸 것, 메일은 example.com.
@@ -101,6 +101,8 @@ test('접속 위치 기록 — 공지 첨부로 켜고, 가져온 해외 접속�
   ].join('\n')
   await page.goto('/ko/settings/access-location/import')
   await page.locator('#access-import-file').setInputFiles({ name: 'vpn.csv', mimeType: 'text/csv', buffer: Buffer.from(file) })
+  // 출처(리뷰 R-235) — 처음 가져올 때는 비어 있어 골라야 한다
+  await page.locator('select[name="source"]').selectOption('VPN')
   await page.getByRole('button', { name: '미리보기' }).click()
   const counts = page.locator('.access-import__counts')
   await expect(counts).toHaveText(/국내\s*1\s*해외\s*1\s*미등록\s*1\s*오류\s*0/)
@@ -139,9 +141,9 @@ test('접속 위치 기록 — 공지 첨부로 켜고, 가져온 해외 접속�
   await expect(row).toHaveCount(1)
   await expect(page.locator('.access-credit a')).toHaveText('IP Geolocation by DB-IP')
   // 가져오기는 머리 ⋯ 안(screens "접속 위치" — 다른 가져오기와 같은 꼴). 보이는 버튼으로 두지 않는다
-  await expect(page.locator('.page-head').getByRole('link', { name: '가져오기' })).toBeHidden()
+  await expect(page.locator('.page-head').getByRole('link', { name: '원격 접속 기록 가져오기' })).toBeHidden()
   await page.locator('.more__btn').first().click()
-  await expect(page.getByRole('menuitem', { name: '가져오기' }).or(page.getByRole('link', { name: '가져오기' }))).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: '원격 접속 기록 가져오기' }).or(page.getByRole('link', { name: '원격 접속 기록 가져오기' }))).toBeVisible()
   await page.keyboard.press('Escape')
 
   // ⑧ 확인 — 업무 승인됨
