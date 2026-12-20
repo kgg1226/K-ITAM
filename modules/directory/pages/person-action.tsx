@@ -146,7 +146,8 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
     }
     // 서약을 먼저 남긴다 — 남으면 칸을 비워, 아래 저장이 틀려 다시 눌러도 같은 서약이 두 번 남지 않는다
     if (showPledge && (pledgeDay || pledgeFile)) {
-      if (!pledgeDay) { setError(ko.pledgeNeedDay); return }
+      // 서약서만 고르고 서약일이 비면 보내지 않고 서약일 칸으로 초점을 옮긴다(Modern Web Guidance `forms`)
+      if (!pledgeDay) { setError(ko.pledgeNeedDay); document.getElementById('person-edit-pledge-day')?.focus(); return }
       if (!(await savePledge())) return
     }
     const body: Record<string, unknown> = { version: person.version }
@@ -282,9 +283,9 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
               </div>
               <div>
                 <label htmlFor="person-edit-pledge-file">{ko.pledgeLabel} · {ko.pledgeFile}</label>
-                <input key={`f${pledgeKey}`} id="person-edit-pledge-file" type="file" aria-describedby="person-edit-pledge-hint"
+                {/* 10MB 를 넘으면 서버가 "10MB 까지 받습니다." 로 거절한다 — 칸 아래 안내 글은 두지 않는다(design-system "화면 글") */}
+                <input key={`f${pledgeKey}`} id="person-edit-pledge-file" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
                   onChange={(e) => { setPledgeFile(e.target.files?.[0] ?? null); setError('') }} />
-                <span id="person-edit-pledge-hint" className="form-help">{ko.pledgeFileHint}</span>
               </div>
             </>
           )}

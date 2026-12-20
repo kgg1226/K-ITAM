@@ -4366,4 +4366,4 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .person__meta .person__sec { gap: 4px; }
 .person__meta .person__warn { color: var(--amber); }
 /* 배정 창 — 받는 사람에게 서약 기록이 없으면 칸 아래 주황 한 줄(막지 않는다) */
-.assign-pledge { margin: 4px 0 0; font-size: 13px; color: var(--amber); }
+.assign-pledge, .actions__panel .assign-pledge { margin: 0; font-size: 13px; color: var(--amber); }

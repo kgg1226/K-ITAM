@@ -32,16 +32,16 @@ describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는�
     expect(rows.find((r) => r.task === 'SECRET_ROTATION')).toMatchObject({ period: '2025', overdue: true })
     expect(rows.find((r) => r.task === 'ACCOUNT_REVIEW')).toMatchObject({ cycle: 'HALF', period: '2026-H1', overdue: true, done: null })
     expect(rows.find((r) => r.task === 'OPS_ACCESS_REVIEW')).toMatchObject({ cycle: 'YEARLY', period: '2025', periodLabel: '2025', overdue: true, done: null })
-    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 12, overdue: 12 })
+    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 13, overdue: 13 })
   })
 
   it('운영 권한 목록 확인(R-224) — 연 1회 줄, 완료 기록 · 다음 기간 · 오늘 할 일 수 · 변경 이력 작업명', async () => {
     await createPeriodicCheck(sup, { task: 'OPS_ACCESS_REVIEW', period: '2025', result: 'OK', memo: '' }, now)
     expect(await row(sup, 'OPS_ACCESS_REVIEW')).toMatchObject({ period: '2026', overdue: false, done: null })
-    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 12, overdue: 11 })
+    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 13, overdue: 12 })
     await createPeriodicCheck(sup, { task: 'OPS_ACCESS_REVIEW', period: '2026', result: 'ISSUE', memo: '이전 운영자 GitHub 권한 회수' }, now)
     expect(await row(sup, 'OPS_ACCESS_REVIEW')).toMatchObject({ period: '2026', done: { day: '2026-12-17', result: 'ISSUE' } })
-    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 11, overdue: 11 })
+    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 12, overdue: 12 })
     const log = await prisma.changeLog.findFirst({ where: { type: 'PERIODIC_CHECK' }, orderBy: { at: 'desc' } })
     expect(log).toMatchObject({ entity: 'periodic_check', action: 'CREATE', label: '운영 권한 목록 확인 · 2026' })
     expect(log!.after).toEqual({ task: 'OPS_ACCESS_REVIEW', period: '2026', result: 'ISSUE', memo: '이전 운영자 GitHub 권한 회수' })
@@ -76,7 +76,7 @@ describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는�
   it('로그 점검 줄은 log_review 와 같은 기록 — 로그인 이력 화면에서 남겨도 완료로 보인다', async () => {
     await createLogReview(sup, { result: 'OK', memo: '' }, now)
     expect(await row(sup, 'LOG_REVIEW')).toMatchObject({ period: '2026-11', overdue: false, done: { day: '2026-12-17', result: 'OK' } })
-    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 11, overdue: 11 })
+    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 12, overdue: 12 })
   })
 
   it('권한 — 로그인 이력 조회는 로그 점검 줄만, export 조회는 월간 내보내기 확인만, 남의 줄은 저장도 거절(404)', async () => {

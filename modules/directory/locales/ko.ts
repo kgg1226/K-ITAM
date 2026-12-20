@@ -270,7 +270,6 @@ export const ko = {
   pledgeFileTitle: (day: string) => `${day} 서약서 다운로드`,
   pledgeDay: '서약일',
   pledgeFile: '서약서',
-  pledgeFileHint: '10MB 까지',
   pledgeDayShape: '서약일 형식이 맞지 않습니다.',
   pledgeNeedDay: '서약서를 올리려면 서약일을 입력해야 합니다.',
   pledgeFuture: '서약일은 오늘 이후로 적을 수 없습니다.',

@@ -204,7 +204,7 @@ function issueLabels(kind) {
     return [exports.INBOX_LABEL, KIND_LABEL[kind]];
 }
 exports.ID_ROUTE_PARENTS = ['assets', 'contracts', 'import', 'people', 'software'];
-exports.ID_ROUTE_STATIC = ['new', 'import', 'cloud'];
+exports.ID_ROUTE_STATIC = ['new', 'import', 'cloud', 'training-import'];
 exports.ID_SEGMENT = ':id';
 const ID_AT = new RegExp(`^/(${exports.ID_ROUTE_PARENTS.join('|')})/${exports.ID_SEGMENT}(?=/|$)`);
 function cleanScreenPath(raw) {
