@@ -20,5 +20,10 @@ export { AccountRows } from './pages/account-rows'
 // 관리 책임자 머리 · 이관 확인 상자 · 할당 · 해제 요청 묶음(03-flows 21, 단계 U-5) — 소프트웨어 상세(cost)가 끼운다
 export { ManagerHead, ManagerTransferBox } from './pages/manager-head'
 export { RequestBox } from './pages/request-box'
+// 도입 보안 검토 머리 조각 · 기록 칸(03-flows 35 · 리뷰 R-239) — 소프트웨어 상세(cost)가 끼운다
+export { SoftwareReviewMark } from './pages/software-review'
+export { SoftwareReviewForm } from './pages/software-review-form'
 // 계정 하나 해제 단추 — 퇴사 정리 상자의 "해제할 계정" 줄(03-decisions 13-179, 리뷰 R-94). 줄마다 월 비용을 붙여 cost 가 그 묶음을 그린다
 export { ReleaseButton } from './pages/release-button'
+// 소프트웨어 목록 "보안 검토" 선택 칸의 말(03-flows 35 · 리뷰 R-239) — 목록(cost)이 그린다
+export { SOFTWARE_REVIEW_WORDS } from './pages/software-review'

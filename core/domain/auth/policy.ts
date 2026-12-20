@@ -215,12 +215,14 @@ export const canReadAccessNotice = (ctx: Ctx) => isSuperadmin(ctx) || canSeeLogi
 
 /**
  * 정기 점검 줄 하나를 보고 기록할 수 있는가 — 조회와 저장이 같은 판정이다. 로그 점검은 로그인 이력 조회, 월간 내보내기 확인은
- * `export` 조회, 교육 이수 확인은 `directory` 수정, 나머지는 최고 관리자.
+ * `export` 조회, 교육 이수 확인은 `directory` 수정, 도입 소프트웨어 재검토는 `software` 수정, 나머지는 최고 관리자.
  */
 export const canCheckTask = (ctx: Ctx, task: CheckTask) =>
   task === 'LOG_REVIEW' ? canSeeLoginLog(ctx) : task === 'MONTHLY_EXPORT' ? canReadExports(ctx)
     // 교육 이수 확인(13-284 · 리뷰 R-238) — 이수 명단을 가져오는 사람(`directory` 수정)이 완료한다(03-flows 34)
-    : task === 'TRAINING_REVIEW' ? canManageDirectory(ctx) : isSuperadmin(ctx)
+    : task === 'TRAINING_REVIEW' ? canManageDirectory(ctx)
+    // 도입 소프트웨어 재검토(13-285 · 리뷰 R-239) — 소프트웨어를 관리하는 사람(`software` 수정)이 완료한다(03-flows 35)
+    : task === 'SOFTWARE_REVIEW' ? canManageAccount(ctx) : isSuperadmin(ctx)
 
 // ── 네트워크 구성도(03-flows 27, 03-decisions 13-253, 리뷰 R-191) ──
 

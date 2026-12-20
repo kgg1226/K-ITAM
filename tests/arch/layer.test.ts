@@ -106,6 +106,7 @@ const TABLE_OWNER: Record<string, string> = {
   sharedAccountAccess: 'account',
   // 플랜의 달별 좌석 · 단가(리뷰 R-38, 03-decisions 13-125) — 좌석 · 단가를 바꾸는 account 가 같은 트랜잭션에서 쓴다. 원화는 cost 가 읽을 때 센다
   planSeatMonth: 'account',
+  softwareReview: 'account',
   contract: 'cost',
   contractTarget: 'cost',
   payment: 'cost',

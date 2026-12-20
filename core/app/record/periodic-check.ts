@@ -30,7 +30,7 @@ export type PeriodicCheckRowDto = {
   deadline: string
   overdue: boolean
   done: { day: string; checker: string; result: CheckResult } | null
-  /** 완료 때 함께 남긴 건수 — 계정 검토(13-259) · 교육 이수 확인(13-284). 그 밖의 업무 · 미완료는 null. 모양은 `task` 로 가른다 */
+  /** 완료 때 함께 남긴 건수 — 계정 검토(13-259) · 교육 이수 확인(13-284) · 도입 소프트웨어 재검토(13-285). 그 밖의 업무 · 미완료는 null. 모양은 `task` 로 가른다 */
   counts: CheckCounts[CountedCheck] | null
 }
 
@@ -89,6 +89,10 @@ function countsOf(task: CheckTask, v: unknown): CheckCounts[CountedCheck] | null
   if (task === 'TRAINING_REVIEW') {
     const [completed, missing] = [n('completed'), n('missing')]
     return completed === null || missing === null ? null : { completed, missing }
+  }
+  if (task === 'SOFTWARE_REVIEW') {
+    const [software, noReview, conditional] = [n('software'), n('noReview'), n('conditional')]
+    return software === null || noReview === null || conditional === null ? null : { software, noReview, conditional }
   }
   return null
 }

@@ -7,6 +7,7 @@ export const CHECK_TASKS = [
   'RESTORE_REHEARSAL', 'CLOUD_REVIEW',
   'ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW',
   'REMOVABLE_MEDIA_REVIEW', 'CARRY_REVIEW', 'ACCOUNT_REVIEW', 'OPS_ACCESS_REVIEW', 'TRAINING_REVIEW',
+  'SOFTWARE_REVIEW',
 ] as const
 export type CheckTask = (typeof CHECK_TASKS)[number]
 
@@ -49,6 +50,8 @@ export const CHECK_CYCLE_OF: Readonly<Record<FixedCycleTask, CheckCycle>> = {
   OPS_ACCESS_REVIEW: 'YEARLY',
   // 교육 이수 확인(03-decisions 13-284, 리뷰 R-238) — 교육 이수 가져오기를 적용하면 올해 줄이 저절로 완료된다(03-flows 34)
   TRAINING_REVIEW: 'YEARLY',
+  // 도입 소프트웨어 재검토(03-decisions 13-285, 리뷰 R-239) — 완료 때 소프트웨어 · 검토 없음 · 조건부 수를 남긴다(03-flows 35)
+  SOFTWARE_REVIEW: 'YEARLY',
 }
 
 /**

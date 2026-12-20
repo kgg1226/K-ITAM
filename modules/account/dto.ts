@@ -63,7 +63,15 @@ export type SoftwareDto = {
   managerPending?: { name: string; sub?: PersonSubParts } | null
   /** 이 사람이 이 소프트웨어에 할 수 있는 것 — 판정은 서버가 한다(07-permissions). 화면은 이것으로 단추를 고른다 */
   can: { manage: boolean; assignManager: boolean; acceptManager: boolean; seePlanPrice: boolean }
+  /**
+   * 가장 늦은 보안 검토(03-flows 35, 13-285 · 리뷰 R-239) — 상세(`getSoftware`)만 싣는다. 기록이 없으면 null. 조건 내용 · 기록한 사람은 싣지 않는다.
+   * 기록 권한은 `can.manage`(할당과 같은 사람)
+   */
+  review?: SoftwareReviewDto | null
 }
+
+/** 보안 검토 한 줄 — `day` 는 한국 날짜 `YYYY-MM-DD`, `hasFile` 이면 날짜가 다운로드 링크 */
+export type SoftwareReviewDto = { id: string; day: string; result: 'APPROVED' | 'CONDITIONAL' | 'ON_HOLD'; hasFile: boolean }
 
 /**
  * `id` 는 이름과 같은 판정으로 싣는다 — 이름이 가려지면 칸째 없다(rulebook 04-ui "연결 이동"). `sub` 는 같은 이름의 사람이 둘 이상일

@@ -108,6 +108,8 @@
 | 계정 조회 | **자기 계정만** | `software` 조회, 또는 그 소프트웨어의 관리 책임자 |
 | 공용 계정 접근자 명단 · 회수 대기 조회 | — | `software` 조회, 또는 그 계정의 관리 책임자 |
 | 계정 할당·해제 · 할당·해제 요청 처리 | — | `software` 수정 또는 그 소프트웨어의 관리 책임자 |
+| 소프트웨어 보안 검토 보기 · 검토 문서 다운로드 · 목록 "보안 검토" 값(2026-12-20, 03-decisions 13-285 · 리뷰 R-239) | 전체 — 소프트웨어 조회와 같다 | — |
+| 소프트웨어 보안 검토 기록 (상세 ⋯ "보안 검토 기록") | — | `software` 수정 또는 그 소프트웨어의 관리 책임자(할당과 같은 사람 — 판단: 도입 담당이 검토 문서를 받는다) |
 | 할당·해제 요청 보내기 | **자기 것만** (직무 기본 라이선스 요청은 시스템이 만든다 — 03-flows 21) | — |
 | 비용 조회 · 소프트웨어 현황의 비용 열 · 대시보드 비용 | — | `cost` 조회 |
 | 계약 등록·수정 | — | `cost` 수정 (지우기는 `cost` 삭제) |
@@ -224,6 +226,7 @@
 | `/api/cost/purchase-import/template` | `getPurchaseImportTemplate` | `canManageCost` | — (구매 정보 가져오기 예시 CSV. 구매가와 취득일이 둘 다 빈 자산의 자산번호 · 이름만 담는다. 자산마다 `canWritePurchase`(관리 책임자)로 걸러 쓸 수 없는 자산과 계약 연동 자산은 넣지 않는다 — 2026-12-17 리뷰 R-192, 03-flows 14-2) |
 | `/api/directory/people/import/template` | `getPeopleImportTemplate` | `canManageDirectory` | — (임직원 가져오기 예시 CSV. 열 다섯 개와 지어낸 예시 두 줄만, 원장 값은 없다 — 2026-12-16 리뷰 R-176, 03-flows 14-1) |
 | `/api/directory/people/[id]/pledges/[pledgeId]` | `getPledgeFile` | `canManageDirectory` | — (서약서. 정책은 사람마다 다르지 않다 — 대신 서약 행의 사람이 주소의 사람 id 와 같아야 하고, 아니면 404. 2026-12-20, 03-decisions 13-284 · 리뷰 R-238) |
+| `/api/account/software/[id]/reviews/[reviewId]` | `getSoftwareReviewFile` | `canReadSoftware` | — (보안 검토 문서. 소프트웨어 조회는 누구나라 정책이 소프트웨어마다 다르지 않다 — 대신 검토 행의 소프트웨어가 주소의 소프트웨어 id 와 같아야 하고, 아니면 404. 2026-12-20, 03-decisions 13-285 · 리뷰 R-239) |
 | `/api/directory/training-import/template` | `getTrainingImportTemplate` | `canManageDirectory` | — (교육 이수 가져오기 예시 CSV. 열 둘과 지어낸 예시 두 줄(example.com)만, 원장 값은 없다 — 리뷰 R-238) |
 | `/api/ip-guard/access-location/import/template` | `getAccessImportTemplate` | `canSeeAccessLocation` | — (원격 접속 기록 가져오기 예시 CSV. 열 넷과 지어낸 예시 두 줄(example.com · 문서용 IP)만, 기록 값은 없다 — 2026-12-20 리뷰 R-235, 03-flows 30) |
 | `/api/network-map/[id]` | `getNetworkMapFile` | `canManageNetworkMap` | — (네트워크 구성도 판 파일. 판마다 다른 판정이 없어 최고 관리자 여부만 보고, 판 행 · 파일보다 먼저 묻는다. `?view=1` 은 PNG · PDF 미리보기 — 2026-12-17 리뷰 R-191, 03-flows 27) |

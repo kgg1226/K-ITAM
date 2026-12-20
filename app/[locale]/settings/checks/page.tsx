@@ -14,7 +14,7 @@ import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { CheckRecord } from '@/core/ui/check-dialog'
 import { showDate } from '@/core/ui/date'
-import { accountListHref, assetListHref, peopleHref } from '@/core/ui/links'
+import { accountListHref, assetListHref, peopleHref, softwareListHref } from '@/core/ui/links'
 
 const t = common.checks
 
@@ -37,13 +37,25 @@ const hrefOf = (locale: string, task: CheckTask): string | null =>
     : task === 'ACCOUNT_REVIEW' ? accountListHref(locale, { view: ['check', 'admin'] })
     // 교육 이수 확인(13-284 · 리뷰 R-238) — 임직원 목록 "보안: 올해 교육 미이수"
     : task === 'TRAINING_REVIEW' ? peopleHref(locale, { security: 'training' })
+    // 도입 소프트웨어 재검토(13-285 ④ · 리뷰 R-239) — 소프트웨어 목록 "보안 검토: 검토 없음"
+    : task === 'SOFTWARE_REVIEW' ? softwareListHref(locale, { review: 'none' })
     : LINK[task] ? `/${locale}${LINK[task]}` : null
 
 /**
  * 완료 상태 뒤 한 줄 — 무채색 13px. 계정 검토(13-259 ②)는 확인 필요가 0 이 아니면 그 숫자만 주황(13-222),
- * 교육 이수 확인(13-284 · 리뷰 R-238)은 이수 · 미이수 수(기준 그림 `pledge-training-1217` — 주황 없음)
+ * 교육 이수 확인(13-284 · 리뷰 R-238)은 이수 · 미이수 수(기준 그림 `pledge-training-1217` — 주황 없음),
+ * 도입 소프트웨어 재검토(13-285 ④ · 리뷰 R-239)는 검토 없음이 0 이 아니면 그 숫자만 주황(기준 그림 `saas-review-1218`)
  */
 function Counts({ c }: { c: NonNullable<PeriodicCheckRowDto['counts']> }) {
+  if ('noReview' in c) {
+    const w = t.softwareCounts
+    return (
+      <span className="checks__counts num">
+        {w.software} {c.software} · {w.noReview}{' '}
+        <span className={c.noReview > 0 ? 'checks__counts-warn' : undefined}>{c.noReview}</span> · {w.conditional} {c.conditional}
+      </span>
+    )
+  }
   if ('completed' in c) {
     const w = t.trainingCounts
     return <span className="checks__counts num">{w.completed} {c.completed} · {w.missing} {c.missing}</span>
