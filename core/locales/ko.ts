@@ -246,6 +246,7 @@ export const common = {
     IMPORT_UPDATE: 'CSV 가져오기 수정', REVERT: '가져오기 취소', LOAN_EXTEND: '대여 연장',
     CARRY_OUT: '반출', CARRY_IN: '반입', CARRY_EXTEND: '반입 연장',
     ENDPOINT_SYNC: '보안 상태 수집',
+    DOMAIN_CHECK: '자동 확인',
   } as Record<string, string>,
   /** 변경 이력의 동작. 화면의 말은 06-glossary 의 "상태값" 표와 같다(생성 · 수정 · 삭제). */
   changeAction: { CREATE: '생성', UPDATE: '수정', DELETE: '삭제' } as Record<string, string>,
@@ -506,6 +507,26 @@ export const endpointText = {
   historyOs: (from: string, to: string) => `OS ${from} → ${to}`,
   historyEnc: (from: string, to: string) => `암호화 ${from} → ${to}`,
   enc: { true: '됨', false: '안 됨', null: '모름' } as Record<string, string>,
+}
+
+/** 도메인 · 인증서 만료일 자동 확인(03-flows 33 · 03-decisions 13-283 · 리뷰 R-237). 상세 머리 줄 · 실패 태그 · 양식 체크 칸 · 곧 만료 · 오늘 할 일 */
+export const domainCheckText = {
+  auto: '자동 확인',
+  checked: (day: string) => `자동 확인 · ${day}`,
+  notYet: '자동 확인 · 확인 전',
+  notYetValue: '확인 전',
+  autoTitle: '인증서 · 도메인 만료일을 매일 확인합니다',
+  noRdap: '도메인 만료일은 직접 입력(등록 정보 조회 미지원)',
+  sourceTitle: (at: string | null) => (at ? `자동 확인 · 마지막 확인 ${at}` : '자동 확인 · 확인 전'),
+  fail: (days: number) => `확인 실패 · ${days}일`,
+  failTitle: (day: string | null) => (day ? `마지막으로 읽은 날 ${day}` : '읽은 기록 없음'),
+  actor: '자동 확인',
+  tagDomain: '도메인',
+  tagCert: '인증서',
+  autoRenew: '자동 갱신',
+  filterFail: '자동 확인 실패',
+  todayLabel: '자동 확인 실패',
+  todaySub: '도메인 · 인증서',
 }
 
 /** 클라우드 목록 대조(03-decisions 13-280 · 리뷰 R-233, 시안 cloud-assets-1217) */

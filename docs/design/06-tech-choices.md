@@ -170,6 +170,8 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 | `login.microsoftonline.com` | `core/app/endpoint/index.ts` | PC 보안 상태 수집 — Microsoft Intune 앱 자격 토큰(읽기 전용 `DeviceManagementManagedDevices.Read.All`). `ENDPOINT_PROVIDER=intune` 일 때만. 자격은 `.env`, 로그 · 오류에 남기지 않는다 | 05-operations "PC 보안 상태 수집" · 03-decisions 13-278 |
 | `graph.microsoft.com` | `core/app/endpoint/index.ts` | PC 보안 상태 수집 — Graph `deviceManagement/managedDevices` 조회. 다음 쪽 주소도 이 호스트만 따른다 | 05-operations "PC 보안 상태 수집" · 03-decisions 13-278 |
 | (설치처 Jamf Pro 주소 `JAMF_URL`) | `core/app/endpoint/index.ts` | PC 보안 상태 수집 — Jamf Pro API 토큰 · computers-inventory 조회. 호스트는 설치처 설정이라 코드에 글자가 없다. `https://` 만 받는다 | 05-operations "PC 보안 상태 수집" · 03-decisions 13-278 |
+| `data.iana.org` | `core/app/domain-check/index.ts` | 도메인 · 인증서 만료 확인 — IANA RDAP 부트스트랩(`/rdap/dns.json`, 주소 글자는 `core/domain/domain-check.ts`). 실행마다 한 번, 10초 | 05-operations "도메인 · 인증서 만료 확인" · 03-flows 33 |
+| (부트스트랩이 가리키는 등록 기관 RDAP 서버 · 자산 이름의 443) | `core/app/domain-check/index.ts` | 도메인 · 인증서 만료 확인 — RDAP `domain/{이름}`(https 만, 리디렉션 세 번까지) · 인증서 만료일(TLS 접속만, 본문 없음). 호스트는 자산 이름 · 부트스트랩 값이라 코드에 글자가 없다. 이름이 공인 IP 로만 풀릴 때만 접속 | 05-operations "외부 연동" · 03-flows 33 |
 | (설치처 회사 계정 공급자 `OIDC_ISSUER`) | `core/app/access/company.ts` | 회사 계정 로그인 — 이 파일은 접속 보안 상태 줄의 발견 문서 확인(3초)만 부르고, 로그인은 Better Auth `genericOAuth` 플러그인이 부른다(설정은 lib/auth.ts). 발견 문서 · 서명 키(JWKS) · 토큰 교환 · 사용자 정보. 호스트는 설치처 설정이라 코드에 글자가 없다. `https://` 만 받는다(같은 서버 안 127.0.0.1 · localhost 만 http — 시험용) | 03-flows 32 · 03-decisions 13-282 |
 | `api.github.com` | `modules/feedback/github.ts` | 의견함의 비슷한 묶음 · 묶음 현황(토큰 없음, 3초) | 03-decisions 13-131 |
 | `github.com` | — | 새 이슈 · 비공개 신고 화면 링크. 서버가 부르지 않는다 — 브라우저가 새 창으로 연다 | 13-71 · 13-129 |

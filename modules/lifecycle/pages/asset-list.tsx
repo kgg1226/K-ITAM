@@ -46,6 +46,8 @@ type Query = {
   security?: string
   /** 목록에 없음(13-280) — 클라우드 목록 대조 결과 · 오늘 할 일에서 온다(`missing`) */
   cloud?: string
+  /** 자동 확인 실패(03-flows 33) — 오늘 할 일에서 온다(`fail`) */
+  domain?: string
   /** 관리 책임자(임직원 상세 "관리하는 자산 n개" 에서 옴, step-U U-12k) */
   managerId?: string
   /** 속성 정의 id — 그 속성 값이 빈 자산만(속성 수정 칸의 "빈 자산 n대 보기 →", 03-decisions 13-69 · 13-95, 리뷰 R-43) */
@@ -95,6 +97,7 @@ export default async function AssetListPage(props: {
     auditUnchecked: q.auditUnchecked, managerLeft: q.managerLeft, managerId: filter.managerId, attrEmpty: filter.attrEmpty, q: q.q,
     security: filter.security ? 'fail' : undefined,
     cloud: filter.cloudMissing ? 'missing' : undefined,
+    domain: filter.domainFail ? 'fail' : undefined,
   }
   // 필터 버튼 줄의 고른 값 — 고르기 칸 · 쪽 이동이 들고 간다. 묶음은 고른 값이 있을 때만
   const statusKeep = { status: statuses, statusOp: statuses.length > 0 && statusOp === 'and' ? 'and' : undefined }

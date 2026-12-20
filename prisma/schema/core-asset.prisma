@@ -63,6 +63,7 @@ model Asset {
   events           AssetEvent[]
   endpoint         EndpointStatus?
   cloudMissing     CloudMissing?
+  domainCheck      DomainCheck?
   attachments      Attachment[]
   // 계약 대상. 자산을 지울 때 계약이 걸려 있으면 DB 가 막는다.
   contractTargets  ContractTarget[]
@@ -153,6 +154,26 @@ model EndpointStatus {
   asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
 
   @@map("endpoint_status")
+}
+
+/// 도메인 · 인증서 자동 확인 상태(02-data-model, 13-283 · 리뷰 R-237). 날짜 값은 자산 속성에 있다
+model DomainCheck {
+  assetId    String    @id @map("asset_id") @db.Uuid
+  /// 자동 확인 켜짐. 줄이 없으면 켜짐으로 본다
+  auto       Boolean   @default(true)
+  /// 최상위 도메인의 RDAP 서버가 있는가. false 면 도메인 만료일은 직접 입력
+  rdap       Boolean?
+  checkedAt  DateTime? @map("checked_at")
+  okAt       DateTime? @map("ok_at")
+  /// 이어진 실패의 첫날. 모두 성공하면 비운다
+  failSince  DateTime? @map("fail_since")
+  /// NAME · PRIVATE · DNS · TLS · RDAP · PARSE — 주소 · 응답은 적지 않는다
+  failReason String?   @map("fail_reason")
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([failSince])
+  @@map("domain_check")
 }
 
 /// PC 보안 상태 수집 실행 — 하루 한 줄. 원장에 없는 기기는 건수만(02-data-model, 13-278). 1년 뒤 지운다

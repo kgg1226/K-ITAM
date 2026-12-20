@@ -806,6 +806,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .asset-form input[type=checkbox] { width: auto; height: auto; }
 /* 관리 책임자 수정 칸의 지금 값 — 이름표와 고르기 칸 사이 한 줄(리뷰 R-80 나). 이름표와 같은 4px 로 칸에서 띄운다 */
 .asset-form__now { margin: -2px 0 4px; }
+.asset-form__auto-row { grid-column: 1 / -1; }
+.asset-form__auto-value { margin: 0; height: 32px; display: flex; align-items: center; font-size: 14px; color: var(--tx); }
 .asset-form__buttons { display: flex; gap: 8px; margin-top: 24px; }
 .asset-form__error { color: var(--red); font-size: 13px; margin: 12px 0 0; }
 /* 겹친 자산의 두 갈래 — 안내 줄 바로 아래(리뷰 R-65 다) */
@@ -3538,6 +3540,7 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .asset-page__card-head h2 { margin: 0; }
 .asset-page__card-help { font-size: 13px; font-weight: 400; color: var(--tx3); }
 .asset-page__card-link { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--a700); text-decoration: none; }
+.asset-page__auto-check { font-size: 12px; color: var(--tx3); white-space: nowrap; }
 .asset-page__ciaSrc { margin-left: 8px; font-size: 13px; color: var(--tx2); }
 .asset-page__card-btn { margin-left: auto; }
 /* 소프트웨어 상세 — 머리 아래에 여는 수정 · 삭제 칸(13-35)과 변경 이력 탭(13-34) */

@@ -17,6 +17,8 @@ const AssetInput = z.object({
   eolUntil: zDay.nullable(),
   // 등록 · 수정 칸의 관리 책임자 고르기(03-flows 21, 리뷰 R-53) — 최고 관리자가 아니면 service 가 404 로 거절한다
   manager: z.object({ personId: z.string().uuid(), reason: z.string().max(200).nullable().optional() }).optional(),
+  // 도메인 · 인증서 자동 확인 켜고 끄기(03-flows 33 · R-237) — 대상 분류가 아니면 service 가 무시한다
+  domainAuto: z.boolean().optional(),
 })
 
 // 질의도 검증한다. 걸러내지 않으면 uuid 가 아닌 classId 가 Prisma 까지 내려가 500 이 된다.

@@ -203,6 +203,8 @@ export const ASSET_EVENT_WORKS: Readonly<Record<string, { work: ChangeWork; deta
   CARRY_EXTEND: { work: '수정', detail: '반입 연장' },
   // PC 보안 상태 수집(03-flows 6, 03-decisions 13-278)
   ENDPOINT_SYNC: { work: '수정', detail: '보안 상태 수집' },
+  // 도메인 · 인증서 만료일 자동 확인(03-flows 33 · 리뷰 R-237) — 수행자는 "자동 확인"
+  DOMAIN_CHECK: { work: '수정', detail: '자동 확인' },
 }
 
 /** 기록의 대상(`change_log.entity`) → 대상 종류의 말 */
@@ -374,6 +376,8 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   noticeMutedAt: '안내 끈 시각',
   // 자산의 교체 안 함 · 분류의 내용연수(02-data-model, 리뷰 R-99)
   noReplace: '교체 안 함',
+  // 자동 확인 켜고 끄기(03-flows 33) — 수정 이력 스냅숏 칸
+  domainAuto: '자동 확인',
   openedAt: '연 시각',
   openedBy: '연 사람',
   options: '선택지',
