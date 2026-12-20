@@ -11,7 +11,8 @@ import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { canDisposeAsset } from '@/core/domain/auth/policy'
 import { ManagerHead, ManagerTransferBox } from '@/core/ui/manager'
 import { PersonSub } from '@/core/ui/person-sub'
-import { cloudText, endpointText, managerText } from '@/core/locales/ko'
+import { cloudText, domainCheckText, endpointText, managerText } from '@/core/locales/ko'
+import { autoKeysOf } from '@/core/domain/domain-check'
 import { EndpointLine } from '@/core/ui/endpoint-line'
 import { securityGrade } from '@/core/domain/security-grade'
 import { DaysLeftBare } from '@/core/ui/days-left'
@@ -255,6 +256,15 @@ export default async function AssetDetailPage(props: {
               <h2>{ko.detailAttrsTitle}</h2>
               <span className="asset-page__card-help">{ko.attrsHelp}</span>
               <Link className="asset-page__card-link" href={`/${locale}/settings/attributes`}>{ko.attrsManage}</Link>
+              {/* 도메인 · 인증서 자동 확인(03-flows 33 · R-237) — 켠 자산만, 마지막 확인일 */}
+              {a.domainCheck?.auto && (
+                <span
+                  className="asset-page__auto-check"
+                  title={a.domainCheck.rdap === false ? domainCheckText.noRdap : domainCheckText.sourceTitle(a.domainCheck.checkedAt ? showDate(a.domainCheck.checkedAt, { time: true }) : null)}
+                >
+                  {a.domainCheck.checkedDay ? domainCheckText.checked(showDate(a.domainCheck.checkedDay)) : domainCheckText.notYet}
+                </span>
+              )}
             </div>
             <dl>
               {a.attrDefs.map((d) => (
@@ -264,6 +274,12 @@ export default async function AssetDetailPage(props: {
                   <dd>
                     {formatAttr(a.attrs?.[d.key])}
                     {d.inherited && <span className="tag">상위</span>}
+                    {/* 자동으로 읽는 칸에만 — 사흘 이상 실패(7일 넘으면 주황) */}
+                    {a.domainCheck?.fail && autoKeysOf(a.domainCheck).includes(d.key) && (
+                      <span className={a.domainCheck.fail.warn ? 'tag tag--late' : 'tag'} title={domainCheckText.failTitle(a.domainCheck.fail.lastOkDay ? showDate(a.domainCheck.fail.lastOkDay) : null)}>
+                        {domainCheckText.fail(a.domainCheck.fail.days)}
+                      </span>
+                    )}
                   </dd>
                 </Fragment>
               ))}

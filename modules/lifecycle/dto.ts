@@ -3,6 +3,7 @@ import type { PageRange } from '@/core/domain/page-range'
 import type { PersonSubParts } from '@/modules/directory/reads'
 import type { AttrDefDto } from '@/modules/classification/reads'
 import type { EndpointStatusDto } from '@/core/app/endpoint/read'
+import type { DomainCheckDto } from '@/core/app/domain-check/read'
 
 export type OpStatus = 'IN_USE' | 'WIPE_REQUIRED' | 'IN_STOCK' | 'REPAIR' | 'DISPOSED'
 export type IncidentStatus = 'NONE' | 'SUSPECT_LOST' | 'INVESTIGATING' | 'LOST'
@@ -199,6 +200,8 @@ export type AssetDetailDto = {
   security: EndpointStatusDto | null
   /** 상세 머리 태그 "목록에 없음"(13-280 ④) */
   cloudMissing: boolean
+  /** 도메인 · 인증서 자동 확인(03-flows 33 · R-237) — 대상 분류가 아니면 null */
+  domainCheck: DomainCheckDto | null
 }
 
 /** 대시보드의 자산 상태 막대 — 오늘 할 일 카드는 각 모듈의 조각이다(단계 U-7) */

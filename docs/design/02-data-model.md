@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **62개**(2026-12-20 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **63개**(2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 형운님, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
 
@@ -879,6 +879,20 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | collectedAt | K-ITAM 이 이 값을 받은 시각 |
 
 일련번호(`asset.serial`)로 짝을 맞춘다. 매일 수집이 덮어쓴다 — 지난 값은 남기지 않고, OS · 암호화가 바뀌면 자산 이력(`asset_event` `ENDPOINT_SYNC`, `source = system`)에 이전 → 새를 남긴다. `core` 의 표다 — 자산과 같은 자리.
+
+### domain_check — 도메인 · 인증서 자동 확인 상태 (2026-12-20, 03-decisions 13-283 · 리뷰 R-237)
+
+| 칸 | 비고 |
+|---|---|
+| assetId | `asset.id`, **PK** — 자산당 한 줄. 줄이 없으면 켜짐으로 본다(매일 확인이 처음 돌 때 만든다) |
+| auto | 자동 확인 켜짐(기본 `true`). 등록 · 수정 양식의 체크 칸 |
+| rdap? | 최상위 도메인의 RDAP 서버가 있는가. 없음(`false`)이면 도메인 만료일은 직접 입력. 모르면 비움 |
+| checkedAt? | 마지막으로 확인을 시도한 시각 — 상세 머리 줄 "자동 확인 · yyyy/mm/dd" |
+| okAt? | 마지막으로 모두 읽은 시각 |
+| failSince? | 이어진 실패의 첫날 시각 — 하루라도 모두 성공하면 비움. 사흘 이상이면 "확인 실패 · n일" |
+| failReason? | 마지막 실패 사유 코드 `NAME` · `PRIVATE` · `DNS` · `TLS` · `RDAP` · `PARSE` — 주소 · 응답은 적지 않는다 |
+
+날짜 값은 이 표가 아니라 자산 속성(`ssl_expires` · `domain_expires`)에 있다 — 곧 만료 · 상세 · CSV 가 같은 값을 본다. 바뀌면 자산 이력 `DOMAIN_CHECK`. `core` 의 표다 — 자산과 같은 자리. 자산당 한 줄이라 지우지 않는다.
 
 ### endpoint_collect_run — PC 보안 상태 수집 실행 (2026-12-20, 03-decisions 13-278 · 리뷰 R-231)
 

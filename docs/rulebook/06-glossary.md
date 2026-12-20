@@ -423,6 +423,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `CARRY_IN` | 수정 | 반입 |
 | `CARRY_EXTEND` | 수정 | 반입 연장 |
 | `ENDPOINT_SYNC` | 수정 | 보안 상태 수집 |
+| `DOMAIN_CHECK` | 수정 | 자동 확인 |
 
 ### 대상 종류
 
@@ -571,6 +572,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `notifyChannels` | 메신저 발송 종류 |
 | `noticeMutedAt` | 안내 끈 시각 |
 | `noReplace` | 교체 안 함 |
+| `domainAuto` | 자동 확인 |
 | `openedAt` | 연 시각 |
 | `openedBy` | 연 사람 |
 | `options` | 선택지 |

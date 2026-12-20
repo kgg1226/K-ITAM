@@ -54,6 +54,7 @@ export default async function SoonExpiry({ ctx, locale }: PanelProps) {
                     <Link id={`due-${r.kind}-${r.id}-name`} className="soon-card__name" href={r.kind === 'CONTRACT' ? contractHref(locale, r.id) : assetHref(locale, r.id)} title={r.label}>
                       {r.label}
                     </Link>
+                    {r.autoRenew && <span className="tag tag--quiet">{ko.soonAutoRenew}</span>}
                   </div>
                 </td>
                 <td className="tnum">{showDate(r.on)}</td>

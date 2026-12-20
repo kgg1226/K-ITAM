@@ -494,6 +494,12 @@ const coreJobs: Job[] = [
     run: async () => (await import('@/core/app/endpoint')).purgeEndpointRuns(),
   },
   {
+    name: 'domain-check',
+    // 매일 06:30 — 도메인 · 인증서 만료일을 공개 조회(DNS · TLS · RDAP)로 확인한다(03-flows 33 · R-237). 대상 분류가 없으면 아무것도 하지 않는다
+    cron: '30 6 * * *',
+    run: async () => (await import('@/core/app/domain-check')).checkDomains(),
+  },
+  {
     name: 'cloud-sync',
     // 매일 06:00 — 클라우드 자원 목록을 읽기 전용 권한으로 받아 원장과 대조한다(13-280 · R-233). 공급자가 없으면 아무것도 하지 않는다
     cron: '0 6 * * *',
@@ -627,6 +633,7 @@ const corePanels: Panel[] = [
   { place: 'dashboard.today', order: 50, can: canSeePeriodicChecks, load: () => import('@/core/ui/today-checks') },
   // PC 보안 상태(13-278 ④ · R-231) — 연동하지 않은 설치처는 조각이 아무것도 그리지 않는다
   { place: 'dashboard.today', order: 55, load: () => import('@/core/ui/today-endpoint') },
+  { place: 'dashboard.today', order: 56, load: () => import('@/core/ui/today-domain') },
   // 클라우드 목록 대조(13-280 ④ · R-233) — 연동하지 않은 설치처 · 자산을 등록할 수 없는 사람에게는 아무것도 그리지 않는다
   { place: 'dashboard.today', order: 56, load: () => import('@/core/ui/today-cloud') },
 ]

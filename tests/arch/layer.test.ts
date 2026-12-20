@@ -157,6 +157,7 @@ const CORE_TABLE: Record<string, string> = {
   changeLog: '변경 이력. core/app/record/change-log 의 writeChangeLog() 로만 쓴다',
   endpointStatus: 'PC 보안 상태(02-data-model, 13-278 · 리뷰 R-231). 자산과 같은 자리 — core/app/endpoint 가 매일 수집으로 쓰고 자산 상세 · 목록 · 오늘 할 일이 읽는다',
   endpointCollectRun: 'PC 보안 상태 수집 실행 기록(13-278). core/app/endpoint 만 쓰고 외부 연동 줄이 읽는다',
+  domainCheck: '도메인 · 인증서 자동 확인 상태(02-data-model, 13-283 · 리뷰 R-237). 자산과 같은 자리 — core/app/domain-check 가 매일 확인으로 쓰고 자산 상세 · 양식 · 목록 · 오늘 할 일이 읽는다',
   cloudResource: '클라우드 자원 목록(02-data-model, 13-280 · 리뷰 R-233). core/app/cloud 가 매일 대조로 바꿔 쓰고 결과 화면 · 일괄 등록이 읽는다',
   cloudMissing: '목록에 없음 표시(13-280). 자산과 같은 자리 — core/app/cloud 가 쓰고 자산 목록 태그 · 거르기 · 상세 머리 · 오늘 할 일이 읽는다',
   cloudSyncRun: '클라우드 목록 대조 실행 기록(13-280). core/app/cloud 만 쓰고 결과 화면 머리 · 외부 연동 줄이 읽는다',

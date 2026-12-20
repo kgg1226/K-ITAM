@@ -14,6 +14,7 @@ import { withPersonSub } from '@/core/domain/person-sub'
 import { listRenewals } from '@/modules/cost/reads'
 import { listEolDue } from '@/modules/eol/reads'
 import { listCarryDue, listLoanDue, listWarrantyDue } from '@/modules/lifecycle/reads'
+import { listDomainDue } from '@/core/app/domain-check/read'
 import type { DueSoonDto, ExpiryDigestDto, ExpiryItemDto } from './dto'
 import { ko } from './locales/ko'
 
@@ -95,16 +96,17 @@ export async function countDueSoon(ctx: Ctx): Promise<{ contracts: number | null
 const SOON_ROWS = 5
 
 /**
- * 대시보드 "곧 만료"(screens.md "대시보드", 단계 U-7b) — 30일 안에 끝나는 보증 · 계약 · 보조저장매체 반납(R-193) · 반출 기기 반입(R-194)을 가까운 순 5건. 지난 것이 맨 위다
+ * 대시보드 "곧 만료"(screens.md "대시보드", 단계 U-7b) — 30일 안에 끝나는 보증 · 계약 · 보조저장매체 반납(R-193) · 반출 기기 반입(R-194) · 도메인 · 인증서(R-237)를 가까운 순 5건. 지난 것이 맨 위다
  * (03-flows 13 "갱신이 지난 계약"). **계약은 `cost` 조회 권한이 있을 때만 읽는다** — 권한이 없으면 계약 창구를 부르지도
  * 않는다(요청에 담기지 않음).
  */
 export async function listDueSoon(ctx: Ctx): Promise<DueSoonDto[]> {
-  const [warranty, contracts, loans, carries] = await Promise.all([
+  const [warranty, contracts, loans, carries, domains] = await Promise.all([
     listWarrantyDue(ctx, TODAY_DAYS),
     canSeeCost(ctx) ? listRenewals(ctx, TODAY_DAYS) : Promise.resolve([]),
     listLoanDue(ctx, TODAY_DAYS),
     listCarryDue(ctx, TODAY_DAYS),
+    listDomainDue(ctx, TODAY_DAYS),
   ])
   const rows: DueSoonDto[] = [
     ...warranty.map((w) => ({ kind: 'WARRANTY' as const, id: w.assetId, label: `${w.assetNo} ${w.name}`, on: w.on, days: w.days })),
@@ -113,6 +115,8 @@ export async function listDueSoon(ctx: Ctx): Promise<DueSoonDto[]> {
     // 반출 기기 반입 예정일이 30일 안이거나 지난 것(03-flows 29, 13-256)
     ...carries.map((c) => ({ kind: 'CARRY' as const, id: c.assetId, label: `${c.assetNo} ${c.name}`, on: c.on, days: c.days })),
     ...contracts.map((c) => ({ kind: 'CONTRACT' as const, id: c.contractId, label: c.name, on: c.on, days: c.days })),
+    // 도메인 · 인증서 만료(03-flows 33, 13-283) — 대상 칸은 자산 이름, 한 자산의 두 날짜가 모두 가까우면 두 줄
+    ...domains.map((d) => ({ kind: d.kind, id: d.assetId, label: d.name, on: d.on, days: d.days, ...(d.autoRenew ? { autoRenew: true } : {}) })),
   ]
   return rows.sort((a, b) => a.days - b.days || a.label.localeCompare(b.label, 'ko')).slice(0, SOON_ROWS)
 }

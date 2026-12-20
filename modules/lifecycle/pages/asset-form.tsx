@@ -1,13 +1,15 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { DuplicateAssetDto } from '@/core/domain/errors'
 import type { AttrDefDto } from '@/modules/classification/reads'
 import type { AssetDetailDto, ManagerCandidateDto } from '../dto'
 import { ko } from '../locales/ko'
-import { managerText } from '@/core/locales/ko'
+import { domainCheckText, managerText } from '@/core/locales/ko'
+import { DOMAIN_EXPIRES_KEY, DOMAIN_KEYS, autoKeysOf } from '@/core/domain/domain-check'
+import { showDate } from '@/core/ui/date'
 import { personOptionLabel } from '@/core/domain/person-sub'
 import { DateInput } from '@/core/ui/date-input'
 import { AcquiredOnBridge } from '@/core/ui/asset-new-bridge'
@@ -48,6 +50,11 @@ export function AssetForm({
   const [attrDefs, setAttrDefs] = useState<AttrDefDto[]>(defs)
   const shownDefs = attrDefs.filter((d) => !hiddenAttrKeys.includes(d.key))
   const [attrs, setAttrs] = useState<Record<string, unknown>>(asset?.attrs ?? {})
+  // 도메인 · 인증서 자동 확인(03-flows 33 · R-237) — 분류에 두 날짜 속성이 있을 때만. 켜면 자동 칸은 글자, 끄면 마지막 값을 채운 입력 칸
+  const [domainAuto, setDomainAuto] = useState(asset?.domainCheck?.auto ?? true)
+  const domainKeys = shownDefs.filter((d) => (DOMAIN_KEYS as readonly string[]).includes(d.key)).map((d) => d.key)
+  const domainRdap = asset?.classId === (classId || null) ? asset?.domainCheck?.rdap ?? null : null
+  const autoKeys = autoKeysOf({ keys: domainKeys, auto: domainAuto, rdap: domainRdap })
   // 수정에서만 — 자산번호를 직접 고치거나, 분류를 바꿨을 때 새 번호를 받는다(03-flows "자산번호를 바꿀 때").
   const [assetNo, setAssetNo] = useState(asset?.assetNo ?? '')
   const [reissue, setReissue] = useState(false)
@@ -126,6 +133,7 @@ export function AssetForm({
       eolUntil: f.eolUntil || null,
       ...(managerId ? { manager: { personId: managerId, ...(asset ? { reason: managerReason } : {}) } } : {}),
       ...(extra ? { extra } : {}),
+      ...(domainKeys.length > 0 ? { domainAuto } : {}),
       ...(asset
         ? {
             version: asset.version,
@@ -271,13 +279,32 @@ export function AssetForm({
             {shownDefs.map((d) => {
               const id = `attr-${d.key}`
               const v = attrs[d.key]
+              const auto = autoKeys.includes(d.key)
+              // RDAP 없는 도메인 — 도메인 만료일만 직접 입력(라벨 title)
+              const manualTitle = domainAuto && d.key === DOMAIN_EXPIRES_KEY && domainRdap === false ? domainCheckText.noRdap : undefined
               return (
-                <div key={d.key}>
-                  <label htmlFor={id}>
+                <Fragment key={d.key}>
+                {d.key === domainKeys[0] && (
+                  // 두 날짜 칸 바로 위 한 줄(설명 문장 없음 — 대상은 title)
+                  <div className="asset-form__auto-row">
+                    <label className="inline-check" title={domainCheckText.autoTitle}>
+                      <input id="domainAuto" type="checkbox" checked={domainAuto} onChange={(e) => setDomainAuto(e.target.checked)} />
+                      {domainCheckText.auto}
+                    </label>
+                  </div>
+                )}
+                <div>
+                  <label htmlFor={auto ? undefined : id} title={manualTitle}>
                     {d.label}{d.required && ' *'}
                     {d.inherited && <span className="tag">상위</span>}
                   </label>
-                  {d.type === 'select' ? (
+                  {auto ? (
+                    // 켜짐 — 입력 칸 대신 글자. 저장도 이 칸의 값을 받지 않는다(service keepAutoAttrs)
+                    <p className="asset-form__auto-value" id={id}
+                      title={domainCheckText.sourceTitle(asset?.domainCheck?.checkedAt ? showDate(asset.domainCheck.checkedAt) : null)}>
+                      {showDate(typeof v === 'string' ? v : null, { empty: domainCheckText.notYetValue })}
+                    </p>
+                  ) : d.type === 'select' ? (
                     <select id={id} value={(v as string) ?? ''} required={d.required}
                       onChange={(e) => setAttr(d.key, e.target.value)}>
                       <option value="">—</option>
@@ -303,6 +330,7 @@ export function AssetForm({
                     />
                   )}
                 </div>
+                </Fragment>
               )
             })}
           </div>

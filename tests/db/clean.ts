@@ -41,6 +41,7 @@ export async function cleanDb(): Promise<void> {
   // 자산 (층 1)
   // PC 보안 상태(리뷰 R-231) — 자산을 물고 있으므로 자산보다 먼저
   await prisma.endpointStatus.deleteMany()
+  await prisma.domainCheck.deleteMany()
   await prisma.endpointCollectRun.deleteMany()
   // 클라우드 목록 대조(리뷰 R-233) — 목록에 없음은 자산을 물고 있으므로 자산보다 먼저
   await prisma.cloudMissing.deleteMany()

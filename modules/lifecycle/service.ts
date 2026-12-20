@@ -47,6 +47,10 @@ import { ko } from './locales/ko'
 import { actorPersonIds } from '@/core/app/account/names'
 import { ENDPOINT_FAIL_WHERE, endpointConfigured, endpointHiddenAttrKeys, endpointStatusOf, isNoncompliant } from '@/core/app/endpoint/read'
 import { CLOUD_MISSING_WHERE, cloudConfigured, cloudMissingOf, cloudRegisterItems } from '@/core/app/cloud/read'
+import { autoKeysOf, domainCheckOf, domainFailWhere, domainKeysOf } from '@/core/app/domain-check/read'
+import { saveDomainAutoIn } from '@/core/app/domain-check/auto'
+import { DOMAIN_AUTO_FIELD, DOMAIN_EVENT } from '@/core/domain/domain-check'
+import { domainCheckText } from '@/core/locales/ko'
 import { RESOURCE_ID_KEY } from '@/core/app/cloud'
 import { CLOUD_PROVIDER_LABEL, cloudProviderOf } from '@/core/domain/cloud/parse'
 
@@ -145,6 +149,8 @@ export type AssetFilter = {
   security?: boolean
   /** 목록에 없음만(13-280 ④) — 결과 화면 · 오늘 할 일에서 온다. 필터 줄 조작은 없다 */
   cloudMissing?: boolean
+  /** 도메인 · 인증서 자동 확인 사흘 이상 실패만(03-flows 33 · R-237) — 오늘 할 일에서 온다. 필터 줄 조작은 없다 */
+  domainFail?: boolean
 }
 
 /** 자산 목록의 필터 버튼 값(03-decisions 13-2) — 운영 상태 다섯과 분실 */
@@ -259,6 +265,8 @@ function multiWhere(f: AssetFilter): Prisma.AssetWhereInput[] {
   if (f.security && endpointConfigured()) out.push(ENDPOINT_FAIL_WHERE)
   // 목록에 없음(13-280 ④) — 오늘 할 일 "클라우드 목록 확인" 과 같은 조건. 연동 안 한 설치처는 거르지 않는다
   if (f.cloudMissing && cloudConfigured()) out.push(CLOUD_MISSING_WHERE)
+  // 자동 확인 실패(03-flows 33) — 오늘 할 일 "자동 확인 실패 n건" 과 같은 조건
+  if (f.domainFail) out.push(domainFailWhere())
   return out
 }
 
@@ -686,7 +694,8 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
       const pid = e.actorId ? persons.get(e.actorId) : undefined
       return {
         id: e.id, type: e.type, at: e.occurredAt.toISOString(),
-        actor: actor(e.actorId), source: e.source,
+        // 자동 확인(03-flows 33)은 수행자가 없다 — "시스템" 대신 "자동 확인"
+        actor: e.type === DOMAIN_EVENT ? domainCheckText.actor : actor(e.actorId), source: e.source,
         ...(pid ? { actorPersonId: pid } : {}),
         ...(pid && subs.has(pid) ? { actorSub: subs.get(pid)! } : {}),
         ...eventMark(e.after),
@@ -702,6 +711,7 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     carry,
     security: await endpointStatusOf(r.id),
     cloudMissing: await cloudMissingOf(r.id),
+    domainCheck: await domainCheckOf(r.id, r.classId),
   }
 }
 
@@ -822,6 +832,35 @@ export type AssetInput = {
    * **열어 보지 않고** core 의 갈고리(`runCreateHooks('asset', …)`)로 같은 트랜잭션에서 넘긴다
    */
   extra?: unknown
+  /** 도메인 · 인증서 자동 확인(03-flows 33 · R-237) — 대상 분류일 때만 본다. 빠지면 그대로(등록은 켜짐) */
+  domainAuto?: boolean
+}
+
+/**
+ * 자동 확인 대상 분류의 저장 준비(03-flows 33 "켜고 끄기") — 켜짐이면 자동으로 채우는 날짜 칸은 사람 값을 받지 않고 원장 값을 둔다.
+ * 화면을 거치지 않은 요청이 날짜를 바꿔 넣어도 같다. 대상 분류가 아니면 null
+ */
+async function domainSaveOf(
+  classId: string | null, assetId: string | null, wanted: boolean | undefined,
+): Promise<{ prevAuto: boolean | null; auto: boolean; keep: string[] } | null> {
+  const keys = await domainKeysOf(classId)
+  if (keys.length === 0) return null
+  // 기록이 없으면 켜짐(domainCheckOf 의 기본값)
+  const prev = assetId ? await domainCheckOf(assetId, classId) : null
+  const prevAuto = prev ? prev.auto : null
+  const auto = wanted ?? prevAuto ?? true
+  return { prevAuto, auto, keep: autoKeysOf({ keys, auto, rdap: prev?.rdap ?? null }) }
+}
+
+/** 켜짐이면 자동 칸을 원장 값(등록이면 빈 값)으로 */
+function keepAutoAttrs(attrs: Record<string, unknown>, from: Record<string, unknown>, keep: readonly string[]): Record<string, unknown> {
+  if (keep.length === 0) return attrs
+  const out = { ...attrs }
+  for (const k of keep) {
+    if (from[k] === undefined) delete out[k]
+    else out[k] = from[k]
+  }
+  return out
 }
 
 /** 등록 칸에서 지정했을 때 `permission_change` 에 남는 사유(03-flows 21 — 공용 계정 만들기와 같은 모양) */
@@ -854,6 +893,8 @@ export async function registerAsset(ctx: Ctx, input: AssetInput): Promise<{ id: 
   // 분류는 classification 의 창구로만 읽는다 — `prisma.classification` 을 직접 쓰면
   // 층 방향은 맞아도 모듈 경계가 뚫린다(절대 규칙 3, 07-pitfalls 45).
   const classCode = input.classId ? await getClassCode(ctx, input.classId) : null
+  const domain = await domainSaveOf(input.classId, null, input.domainAuto)
+  const attrs = domain ? keepAutoAttrs(input.attrs, {}, domain.keep) : input.attrs
 
   // 자산번호 발급·자산 생성·이력 기록 — 등록 칸에서 관리 책임자를 골랐으면 이관 대기 · permission_change 까지 — 이 한
   // 트랜잭션이다(절대 규칙 6). 받을 수 없는 사람이면 자산도 만들어지지 않는다(03-flows 21).
@@ -873,7 +914,7 @@ export async function registerAsset(ctx: Ctx, input: AssetInput): Promise<{ id: 
       serial: input.serial,
       name,
       classId: input.classId,
-      attrs: input.attrs,
+      attrs,
       // 등록 직후는 사용자 없는 재고다. 배정에서 비로소 등급을 물려받는다.
       opStatus: 'IN_STOCK',
       incidentStatus: 'NONE',
@@ -892,9 +933,10 @@ export async function registerAsset(ctx: Ctx, input: AssetInput): Promise<{ id: 
 
     await event.append({
       assetId: created.id, type: 'REGISTER',
-      before: null, after: created,
+      before: null, after: domain ? { ...created, [DOMAIN_AUTO_FIELD]: domain.auto } : created,
       actorId: ctx.userId, source: 'ui',
     })
+    if (domain) await saveDomainAutoIn(tx, created.id, domain.auto)
     // 위 층 모듈이 같은 트랜잭션에서 잇는다(등록 칸의 취득일 → 개별 취득일, 04-architecture `onCreate`). 하나라도 막히면 자산도 만들어지지 않는다
     await runCreateHooks('asset', tx, ctx, created.id, input.extra)
     if (!input.manager) return { id: created.id, transfer: null }
@@ -942,6 +984,7 @@ export async function updateAsset(
   await assertClassAndAttrs(ctx, input.classId, input.attrs)
   // 새 번호를 받을 때만 새 분류의 코드를 읽는다. 분류는 classification 의 창구로(절대 규칙 3).
   const classCode = input.reissueAssetNo && input.classId ? await getClassCode(ctx, input.classId) : null
+  const domain = await domainSaveOf(input.classId, input.id, input.domainAuto)
 
   let transfer: { asset: ManagerRow; personId: string; reason: string } | null = null
   try {
@@ -983,7 +1026,7 @@ export async function updateAsset(
         name,
       serial: input.serial,
       classId: input.classId,
-      attrs: input.attrs,
+      attrs: domain ? keepAutoAttrs(input.attrs, before.attrs, domain.keep) : input.attrs,
       model: input.model,
       osProduct: input.osProduct,
       osRelease: input.osRelease,
@@ -996,13 +1039,18 @@ export async function updateAsset(
 
       // 이름을 가른다 — 03-flows 의 이벤트 목록. 번호가 바뀌었으면 그 이름 하나로 남긴다.
       const attrChanged = JSON.stringify(before.attrs) !== JSON.stringify(after.attrs)
+      // 자동 확인 켜고 끄기는 스냅숏 칸 `domainAuto` 로 남는다(03-flows 33) — 대상 분류일 때만
+      const autoMark = (v: boolean | null) => (domain && v !== null ? { [DOMAIN_AUTO_FIELD]: v } : {})
       await event.append({
         assetId: input.id,
         type: nextNo !== before.assetNo ? 'ASSET_NO_CHANGE' : attrChanged ? 'ATTR_CHANGE' : 'FIELD_CHANGE',
-        before,
-        after: { ...after, version: input.version + 1, ...markOf(byManager, PATH_EDIT) },
+        before: { ...before, ...autoMark(domain?.prevAuto ?? null) },
+        after: { ...after, version: input.version + 1, ...markOf(byManager, PATH_EDIT), ...autoMark(domain?.auto ?? null) },
         actorId: ctx.userId, source: 'ui',
       })
+      if (domain && domain.auto !== domain.prevAuto) {
+        await saveDomainAutoIn(tx, input.id, domain.auto)
+      }
       // 수정 칸에서 고른 사람 — 지금 관리 책임자나 대기 중인 사람과 다를 때만 지정한다(같으면 바꾸지 않음과 같다)
       if (pick) {
         const row = await managerRowIn(tx, input.id)
