@@ -1,5 +1,5 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
-import { dayOf, dayToDate, shiftDays } from '@/core/domain/day'
+import { dayOf, dayToDate, isRealDay, shiftDays } from '@/core/domain/day'
 import { TransitionDenied } from '@/core/domain/errors'
 import type { Cia, CiaCriteria, CriteriaRow, Grade, PersonDto, PersonStatus } from './dto'
 import { ko } from './locales/ko'
@@ -494,4 +494,116 @@ export function workLocationError(input: { name: string; country: string; city: 
   if (!/^[A-Za-z]{2}$/.test(input.country.trim())) return 'country'
   if ((input.city?.trim().length ?? 0) > WORK_LOCATION_CITY_MAX) return 'city'
   return null
+}
+
+// ── 보안 서약 · 교육 이수(03-flows 34, 03-decisions 13-284 · 리뷰 R-238) ──────────────
+
+/** 서약서 파일 상한 — 첨부와 같은 10MB(03-flows 16) */
+export const PLEDGE_FILE_MAX_BYTES = 10 * 1024 * 1024
+
+/** 목록 "보안" 필터 값(`?security=`) — 서약 없음 · 올해 교육 미이수 */
+export const SECURITY_FILTERS = ['pledge', 'training'] as const
+export type SecurityFilter = (typeof SECURITY_FILTERS)[number]
+
+export function securityFilterOf(v: string | undefined | null): SecurityFilter | undefined {
+  return (SECURITY_FILTERS as readonly string[]).includes(v ?? '') ? (v as SecurityFilter) : undefined
+}
+
+/** 올해(한국 날짜) 1월 1일 · 12월 31일 — "올해 미이수" 판정의 범위 */
+export function yearRange(today: string): { from: string; to: string } {
+  const y = today.slice(0, 4)
+  return { from: `${y}-01-01`, to: `${y}-12-31` }
+}
+
+/** 이수일이 올해인가 — 연도 경계는 한국 날짜 */
+export function isThisYear(day: string | null, today: string): boolean {
+  return day !== null && day.slice(0, 4) === today.slice(0, 4)
+}
+
+/** 날짜 칸 — `YYYY-MM-DD` · `YYYY/MM/DD` · `YYYY.MM.DD` 를 받아 `YYYY-MM-DD` 로. 없는 날이면 null */
+export function readDayCell(v: string): string | null {
+  const m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(v.trim())
+  if (!m) return null
+  const day = `${m[1]}-${m[2]!.padStart(2, '0')}-${m[3]!.padStart(2, '0')}`
+  return isRealDay(day) ? day : null
+}
+
+/** 서약 입력 검사 — 날짜 형식 · 미래 날짜. 맞으면 null */
+export function pledgeDayError(day: string, today: string): 'shape' | 'future' | null {
+  if (!isRealDay(day)) return 'shape'
+  return day > today ? 'future' : null
+}
+
+/** 교육 이수 가져오기 열 — 이 순서로 예시 파일을 만든다 */
+export const TRAINING_IMPORT_COLUMNS = ['이메일', '이수일'] as const
+export type TrainingImportColumn = (typeof TRAINING_IMPORT_COLUMNS)[number]
+
+/** 예시 파일 이름 — `교육 이수 가져오기 예시_<YYYY-MM-DD>.csv` */
+export function trainingTemplateFilename(today: string): string {
+  return `교육 이수 가져오기 예시_${today}.csv`
+}
+
+/** 예시 두 줄 — `example.com` 과 지어낸 이름만(13-150) */
+export const TRAINING_TEMPLATE_ROWS: readonly (readonly string[])[] = [
+  ['seoyun.lee@example.com', '2026-03-14'],
+  ['dohyun.park@example.com', '2026-03-15'],
+]
+
+/** 머리글을 열 위치로. 빠진 열이 있으면 그 이름들 */
+export function readTrainingHeader(cells: readonly string[]): { at: Record<TrainingImportColumn, number> } | { missing: TrainingImportColumn[] } {
+  const names = cells.map((c) => c.trim())
+  const at = {} as Record<TrainingImportColumn, number>
+  const missing: TrainingImportColumn[] = []
+  for (const col of TRAINING_IMPORT_COLUMNS) {
+    const i = names.indexOf(col)
+    if (i < 0) missing.push(col)
+    else at[col] = i
+  }
+  return missing.length > 0 ? { missing } : { at }
+}
+
+export type TrainingPerson = { id: string; email: string; status: PersonStatus }
+
+export type JudgedTrainingRow =
+  | { rowNo: number; kind: 'ERROR'; reasons: string[] }
+  | { rowNo: number; kind: 'UNKNOWN' }
+  | { rowNo: number; kind: 'DONE'; personId: string; day: string; exists: boolean }
+
+/**
+ * 줄마다 판정(03-flows 34). 칸이 모두 빈 줄은 건너뛴다. 미등록 = 이메일로 사람을 못 찾은 줄(적용하지 않음, 오류가 아니다).
+ * 오류 = 빈 칸 · 이메일 모양 · 날짜 형식 · 미래 날짜 · 퇴사자. `exists` 는 같은 (사람, 이수일) 줄이 이미 있는지 — 이수에 세되 새로 만들지 않는다.
+ */
+export function judgeTrainingRows(
+  at: Record<TrainingImportColumn, number>,
+  rows: readonly (readonly string[])[],
+  look: { people: readonly TrainingPerson[]; existing: ReadonlySet<string>; today: string },
+): JudgedTrainingRow[] {
+  const cell = (r: readonly string[], c: TrainingImportColumn) => (r[at[c]] ?? '').trim()
+  const byEmail = new Map(look.people.map((p) => [p.email.toLowerCase(), p]))
+  return rows
+    .map((r, i) => ({ r, rowNo: i + 2 }))
+    .filter(({ r }) => TRAINING_IMPORT_COLUMNS.some((c) => cell(r, c) !== ''))
+    .map(({ r, rowNo }): JudgedTrainingRow => {
+      const email = cell(r, '이메일').toLowerCase()
+      const raw = cell(r, '이수일')
+      const reasons: string[] = []
+      for (const [c, v] of [['이메일', email], ['이수일', raw]] as const) if (!v) reasons.push(ko.importBlank(c))
+      if (email && !EMAIL_SHAPE.test(email)) reasons.push(ko.importEmailShape)
+      const day = raw ? readDayCell(raw) : null
+      if (raw && !day) reasons.push(ko.trainingDayShape(raw))
+      else if (day && day > look.today) reasons.push(ko.trainingDayFuture(raw))
+      const found = email ? byEmail.get(email) : undefined
+      if (found?.status === 'LEFT') reasons.push(ko.trainingLeft)
+      if (reasons.length > 0) return { rowNo, kind: 'ERROR', reasons }
+      if (!found) return { rowNo, kind: 'UNKNOWN' }
+      return { rowNo, kind: 'DONE', personId: found.id, day: day!, exists: look.existing.has(`${found.id}|${day}`) }
+    })
+}
+
+/** 미리보기 건수 줄 "이수 · 미등록 · 오류"(03-flows 34) — 이수는 이미 있는 줄도 센다. `added` 는 새로 만들 줄 수(이력에만 남긴다) */
+export function countTraining(rows: readonly JudgedTrainingRow[]): { done: number; unknown: number; error: number; added: number } {
+  const done = rows.filter((r): r is Extract<JudgedTrainingRow, { kind: 'DONE' }> => r.kind === 'DONE')
+  // 같은 파일 안에서 같은 (사람, 이수일) 이 두 번 나오면 새 줄은 하나다
+  const added = new Set(done.filter((r) => !r.exists).map((r) => `${r.personId}|${r.day}`)).size
+  return { done: done.length, unknown: rows.filter((r) => r.kind === 'UNKNOWN').length, error: rows.filter((r) => r.kind === 'ERROR').length, added }
 }

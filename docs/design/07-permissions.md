@@ -115,6 +115,7 @@
 | 임직원 조회 | 전체 (이메일·직무는 정보 공개 범위가 거른다) | — |
 | 전체 검색 (`/api/search`, 상단 칸) | 전체 — 묶음(자산 · 사람 · 소프트웨어)마다 **그 목록과 같은 조회 권한 · 정보 공개 범위**로 거른다. 숨긴 칸(일련번호 · 사용자 이름 · 이메일)으로는 찾지 않고, 파기한 사람은 찾지 않는다(2026-11-25 단계 U-10) | — (`canReadAsset` · `canReadDirectory` · `canReadSoftware` 를 묶음마다) |
 | 임직원 등록·수정 · 조직 편집(조직장 고르기 포함 — 2026-11-29, 03-decisions 13-43) | — | `directory` 수정 |
+| 보안 서약 · 교육 이수 보기 · 서약 기록 · 서약서 내려받기 · 교육 이수 가져오기 · 목록 "보안" 필터(2026-12-20, 03-decisions 13-284 · 리뷰 R-238) | — | `directory` 수정. 배정 창의 "보안 서약 기록이 없는 사람입니다" 한 줄은 배정하는 사람에게 보인다(기록 유무만) |
 | 퇴사 처리 · 퇴사 되돌리기 · 파기 | — | 최고 관리자 |
 | 직무 · CIA 점수 · 기본 라이선스 · 점수 기준 문구 편집 | — | `job_grade` 수정 |
 | 직무 기본 라이선스 자동 요청 켜기 · 끄기 (관리자 설정 › 라이선스) | — | `software` 수정 (2026-11-25, 05-questions U8-2 (나)) |
@@ -222,6 +223,8 @@
 | `/api/import/template` | `getImportTemplate` | `canImportAssets` | — (CSV 예시 파일. 고른 분류의 속성 정의와 예시 값만 담고 자산 값은 없다 — 2026-11-25 단계 U-9) |
 | `/api/cost/purchase-import/template` | `getPurchaseImportTemplate` | `canManageCost` | — (구매 정보 가져오기 예시 CSV. 구매가와 취득일이 둘 다 빈 자산의 자산번호 · 이름만 담는다. 자산마다 `canWritePurchase`(관리 책임자)로 걸러 쓸 수 없는 자산과 계약 연동 자산은 넣지 않는다 — 2026-12-17 리뷰 R-192, 03-flows 14-2) |
 | `/api/directory/people/import/template` | `getPeopleImportTemplate` | `canManageDirectory` | — (임직원 가져오기 예시 CSV. 열 다섯 개와 지어낸 예시 두 줄만, 원장 값은 없다 — 2026-12-16 리뷰 R-176, 03-flows 14-1) |
+| `/api/directory/people/[id]/pledges/[pledgeId]` | `getPledgeFile` | `canManageDirectory` | — (서약서. 정책은 사람마다 다르지 않다 — 대신 서약 행의 사람이 주소의 사람 id 와 같아야 하고, 아니면 404. 2026-12-20, 03-decisions 13-284 · 리뷰 R-238) |
+| `/api/directory/training-import/template` | `getTrainingImportTemplate` | `canManageDirectory` | — (교육 이수 가져오기 예시 CSV. 열 둘과 지어낸 예시 두 줄(example.com)만, 원장 값은 없다 — 리뷰 R-238) |
 | `/api/ip-guard/access-location/import/template` | `getAccessImportTemplate` | `canSeeAccessLocation` | — (원격 접속 기록 가져오기 예시 CSV. 열 넷과 지어낸 예시 두 줄(example.com · 문서용 IP)만, 기록 값은 없다 — 2026-12-20 리뷰 R-235, 03-flows 30) |
 | `/api/network-map/[id]` | `getNetworkMapFile` | `canManageNetworkMap` | — (네트워크 구성도 판 파일. 판마다 다른 판정이 없어 최고 관리자 여부만 보고, 판 행 · 파일보다 먼저 묻는다. `?view=1` 은 PNG · PDF 미리보기 — 2026-12-17 리뷰 R-191, 03-flows 27) |
 | `/api/ip-guard/access-location/notice` | `getAccessNoticeFile` | `canReadAccessNotice` | — (접속 위치 기록을 켤 때 첨부한 임직원 공지문 한 장. 최고 관리자 또는 로그인 이력 조회 권한 — 기록을 보는 사람이 그 근거도 본다. 설정 행 · 파일보다 먼저 묻는다 — 2026-12-17 리뷰 R-195, 03-flows 30) |

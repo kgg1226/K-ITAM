@@ -809,11 +809,11 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 칸 | 비고 |
 |---|---|
 | id | uuid |
-| task | `MONTHLY_EXPORT` · `RESTORE_REHEARSAL` · `CLOUD_REVIEW` · `ASSET_AUDIT` · `PERMISSION_REVIEW` · `SECRET_ROTATION` · `NETWORK_MAP_REVIEW`(13-253) · `REMOVABLE_MEDIA_REVIEW`(13-255) · `ACCOUNT_REVIEW`(13-259) · `CARRY_REVIEW`(13-256) · `OPS_ACCESS_REVIEW`(13-274)(로그 점검은 `log_review`) |
+| task | `MONTHLY_EXPORT` · `RESTORE_REHEARSAL` · `CLOUD_REVIEW` · `ASSET_AUDIT` · `PERMISSION_REVIEW` · `SECRET_ROTATION` · `NETWORK_MAP_REVIEW`(13-253) · `REMOVABLE_MEDIA_REVIEW`(13-255) · `ACCOUNT_REVIEW`(13-259) · `CARRY_REVIEW`(13-256) · `OPS_ACCESS_REVIEW`(13-274) · `TRAINING_REVIEW`(13-284)(로그 점검은 `log_review`) |
 | period | `YYYY-MM` · `YYYY-Qn` · `YYYY-Hn`(반기, 13-255) · `YYYY`(업무 주기에 맞는 꼴). **(task, period) 유일** |
 | result | `OK` · `ISSUE` |
 | memo? | 500자까지. `ISSUE` 이면 비울 수 없다 |
-| counts? | `ACCOUNT_REVIEW`(13-259)만 — 저장 시점 `{accounts, adminOnly, needsCheck}` 숫자 셋(json). 다른 업무는 비운다 |
+| counts? | `ACCOUNT_REVIEW`(13-259) — 저장 시점 `{accounts, adminOnly, needsCheck}` 숫자 셋, `TRAINING_REVIEW`(13-284) — 저장 시점 재직자의 올해 `{completed, missing}` 숫자 둘(json). 다른 업무는 비운다 |
 | checkedBy | 저장한 로그인 계정(`user.id`). 외래 키 없음 — `log_review.reviewedBy` 와 같은 까닭 |
 | checkedAt | 저장 시각 |
 
@@ -846,6 +846,31 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | archivedAt? | 숨김. 쓰는 사람이 있으면 지우지 않고 숨긴다 |
 
 `directory` 모듈의 표다(`person.workLocationId` 가 가리킴). 최고 관리자 설정 "접속 위치" 에서 관리하고 `change_log` `SETTING_UPDATE` 에 남긴다.
+
+### security_pledge — 보안 서약 기록 · ISMS-P 2.2.3 (2026-12-20, 03-decisions 13-284 · 리뷰 R-238)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| personId | `person.id` |
+| signedOn | 서약일(한국 날짜). 미래 날짜는 받지 않는다 |
+| fileKey? · filename? · size? | 서약서 파일(FileStore 열쇠 `pledges/<id>`, 10MB 까지). 없으면 날짜만 |
+| createdBy | 기록한 로그인 계정(`user.id`) |
+| createdAt | 기록 시각 |
+
+`directory` 모듈의 표다. 서약할 때마다 한 줄을 더하고(다시 서약해도 지난 줄은 남는다) 화면은 서약일이 가장 늦은 줄을 보인다. 사람을 파기하면 줄과 파일을 함께 지운다(03-flows 9). 저장은 `change_log` `PERSON_PLEDGE` 와 같은 트랜잭션.
+
+### training_completion — 보안 교육 이수 기록 · ISMS-P 2.2.4 (2026-12-20, 03-decisions 13-284 · 리뷰 R-238)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| personId | `person.id` |
+| completedOn | 이수일(한국 날짜). **(personId, completedOn) 유일** — 같은 줄을 두 번 가져와도 한 줄 |
+| createdBy | 가져온 로그인 계정(`user.id`) |
+| createdAt | 가져온 시각 |
+
+`directory` 모듈의 표다. 해마다 줄이 쌓여 연도별 이수 이력이 남는다(사람 칸 하나로 두면 지난해 기록이 덮인다). "올해 미이수" 는 이수일이 한국 날짜 올해인 줄이 없다는 뜻이다. 사람을 파기하면 함께 지운다. 가져오기는 `change_log` `TRAINING_IMPORT`(건수만) 한 줄.
 
 ### access_location — 접속 위치 기록 (2026-12-17, 03-decisions 13-257 · 리뷰 R-195)
 

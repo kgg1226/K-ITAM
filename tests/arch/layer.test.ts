@@ -89,6 +89,9 @@ const TABLE_OWNER: Record<string, string> = {
   org: 'directory',
   jobRole: 'directory',
   personDisposal: 'directory',
+  // 보안 서약 · 교육 이수(리뷰 R-238)
+  securityPledge: 'directory',
+  trainingCompletion: 'directory',
   // 근무지(리뷰 R-195) — 사람 머리의 칸이 고르는 목록
   workLocation: 'directory',
   asset: 'lifecycle',

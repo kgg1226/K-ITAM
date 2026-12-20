@@ -15,6 +15,9 @@ import { dayOf, dayToDate, kstToday } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { changeEnumWord } from '@/core/domain/change-words'
 import { notify, resolveNotices } from '@/core/app/notify'
+import { fileStore } from '@/core/infra/file-store'
+import { errFields, log } from '@/core/infra/log'
+import { completeCheckByImportIn } from '@/core/app/record/periodic-check'
 import {
   DISPOSED_NAME, disposedEmail, lockLoginOfPerson, maskLoginOfEmail, unlockLoginOfPerson,
 } from '@/core/app/account/lock'
@@ -30,13 +33,15 @@ import { countActiveAccountsOf } from '@/core/app/software/held'
 import { sameNameSubs } from '@/core/app/person/same-name'
 import type {
   Cia, CiaCriteria, CriteriaDto, Grade, GradeImpactDto, JobRoleDto, OrgMemberDto, OrgNodeDto, PeopleImportApplyDto, PeopleImportPreviewDto,
-  PersonDetailDto, PersonDto, PersonStatus, WorkLocationDto,
+  PersonDetailDto, PersonDto, PersonStatus, WorkLocationDto, TrainingImportApplyDto, TrainingImportPreviewDto,
 } from './dto'
 import {
   REVERT_REASON_MAX, canChangeStatus, statusDenied, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, defaultRetainUntil, isRetainTooEarly,
   findSiblingNamed, orgNameKey,
   PEOPLE_IMPORT_COLUMNS, PEOPLE_TEMPLATE_ROWS, countJudged, judgePeopleRows, orgLookup, peopleTemplateFilename, readPeopleHeader,
   type JudgedPersonRow, type PeopleImportColumn, workLocationError,
+  PLEDGE_FILE_MAX_BYTES, TRAINING_IMPORT_COLUMNS, TRAINING_TEMPLATE_ROWS, countTraining, judgeTrainingRows, pledgeDayError, readTrainingHeader,
+  trainingTemplateFilename, yearRange, isThisYear, type JudgedTrainingRow, type SecurityFilter, type TrainingImportColumn,
 } from './rules'
 import { runCreateHooks, type SearchHit } from '@/core/slots'
 import { ko } from './locales/ko'
@@ -89,9 +94,12 @@ export async function listPeople(
     jobRoleId?: string
     /** 퇴사 제외(재직 + 휴직) — 소속 인원 숫자와 같은 범위(03-decisions 13-53). `status` 와 함께 오면 `status` 가 이긴다 */
     current?: boolean
+    /** 보안 필터(03-flows 34 · 리뷰 R-238) — 서약 없음 · 올해 교육 미이수. 퇴사자는 빠진다. `directory` 수정이 아니면 무시한다 */
+    security?: SecurityFilter
   } = {},
 ): Promise<PersonDto[]> {
   requireRead(ctx)
+  const sec = filter.security && canManageDirectory(ctx) ? securityWhere(filter.security, kstToday()) : null
   const tree = filter.orgTreeId ? await subtreeOrgIdsOf([filter.orgTreeId]) : null
   const job = filter.jobRoleId && canSeeField(ctx, fields.job) ? filter.jobRoleId : undefined
   const rows = await prisma.person.findMany({
@@ -100,6 +108,7 @@ export async function listPeople(
       ...(filter.orgId ? { orgId: filter.orgId } : {}),
       ...(tree ? { orgId: { in: tree } } : {}),
       ...(job ? { jobRoleId: job } : {}),
+      ...(sec ? { AND: [sec] } : {}),
     },
     include: {
       org: { select: { name: true } },
@@ -445,6 +454,7 @@ export async function revertPersonLeft(
  */
 export async function disposePerson(ctx: Ctx, input: { id: string; version: number }, now = new Date()): Promise<void> {
   if (!canMarkPersonLeft(ctx)) throw new Forbidden()
+  let pledgeFiles: string[] = []
   await prisma.$transaction(async (tx) => {
     const p = await tx.person.findUnique({
       where: { id: input.id },
@@ -468,6 +478,11 @@ export async function disposePerson(ctx: Ctx, input: { id: string; version: numb
     await tx.personDisposal.create({
       data: { personId: p.id, retainedUntil: p.retainUntil!, disposedAt: now, disposedBy: ctx.userId, method: 'MASK' },
     })
+    // 보안 서약 · 교육 이수(03-flows 18 · 34, 리뷰 R-238) — 줄을 지우고, 서약서 파일은 커밋 뒤 지운다
+    pledgeFiles = (await tx.securityPledge.findMany({ where: { personId: p.id, fileKey: { not: null } }, select: { fileKey: true } }))
+      .map((f) => f.fileKey!)
+    await tx.securityPledge.deleteMany({ where: { personId: p.id } })
+    await tx.trainingCompletion.deleteMany({ where: { personId: p.id } })
     // 파기할 사람이 0명이 되면 — 보유기간 경과 묶음 알림을 같은 트랜잭션에서 처리 완료로(03-decisions 13-28, 03-flows 17)
     if ((await tx.person.count({ where: retentionOverdue(kstToday(now)) })) === 0) {
       await resolveNotices(tx, 'PERSON_RETENTION', null, now)
@@ -480,6 +495,7 @@ export async function disposePerson(ctx: Ctx, input: { id: string; version: numb
       after: { method: 'MASK' },
     })
   })
+  await deletePledgeFiles(input.id, pledgeFiles)
 }
 
 // ── 조직 ──────────────────────────────────────────────
@@ -1160,6 +1176,7 @@ export async function getPersonDetail(ctx: Ctx, personId: string): Promise<Perso
     disposed,
     disposable: isDisposable(p.status as PersonStatus, p.retainUntil, disposed, dayToDate(kstToday())),
     ...(place ? { workLocation: p.workLocation } : {}),
+    ...(canManageDirectory(ctx) ? { security: await securityOf(p.id) } : {}),
   }
 }
 
@@ -1278,4 +1295,217 @@ export async function deleteWorkLocation(ctx: Ctx, id: string): Promise<{ archiv
 export async function listWorkLocationOptions(ctx: Ctx): Promise<{ id: string; name: string }[]> {
   if (!canSeeAccessLocation(ctx)) throw new NotFound()
   return prisma.workLocation.findMany({ where: { archivedAt: null }, orderBy: { name: 'asc' }, select: { id: true, name: true } })
+}
+
+// ── 보안 서약 · 교육 이수(03-flows 34, 03-decisions 13-284 · 리뷰 R-238 — ISMS-P 2.2.3 · 2.2.4) ─────────
+// 보기 · 기록 · 내려받기 · 가져오기는 모두 `directory` 수정이다(07-permissions). 아니면 없는 것과 같다(404).
+
+function requireSecurity(ctx: Ctx) {
+  if (!canManageDirectory(ctx)) throw new NotFound()
+}
+
+/** 목록 "보안" 필터의 조건 — 퇴사자는 두 값 모두에서 빠진다 */
+function securityWhere(f: SecurityFilter, today: string): Prisma.PersonWhereInput {
+  const y = yearRange(today)
+  return f === 'pledge'
+    ? { status: { not: 'LEFT' }, pledges: { none: {} } }
+    : { status: { not: 'LEFT' }, trainings: { none: { completedOn: { gte: dayToDate(y.from), lte: dayToDate(y.to) } } } }
+}
+
+/** 임직원 상세 머리의 두 칸 — 서약일이 가장 늦은 줄 · 이수일이 가장 늦은 줄 */
+async function securityOf(personId: string): Promise<NonNullable<PersonDetailDto['security']>> {
+  const [pledge, training] = await Promise.all([
+    prisma.securityPledge.findFirst({
+      where: { personId }, orderBy: [{ signedOn: 'desc' }, { createdAt: 'desc' }], select: { id: true, signedOn: true, fileKey: true },
+    }),
+    prisma.trainingCompletion.findFirst({ where: { personId }, orderBy: { completedOn: 'desc' }, select: { completedOn: true } }),
+  ])
+  const trainedOn = training ? dayOf(training.completedOn) : null
+  return {
+    pledge: pledge ? { id: pledge.id, day: dayOf(pledge.signedOn)!, hasFile: pledge.fileKey !== null } : null,
+    trainedOn,
+    trainedThisYear: isThisYear(trainedOn, kstToday()),
+  }
+}
+
+/** 파일 이름 — 경로를 떼고 200자로, 보이지 않는 글자는 지운다(첨부와 같다) */
+function cleanFileName(name: string): string {
+  const base = name.split(/[\\/]/).pop() ?? ''
+  const v = base.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200)
+  return v || 'file'
+}
+
+async function deletePledgeFiles(personId: string, keys: readonly string[]): Promise<void> {
+  for (const k of keys) {
+    await fileStore().delete(k).catch((e) => {
+      log.warn({ personId, ...errFields(e) }, '서약 줄은 지웠으나 서약서 파일을 지우지 못했다')
+    })
+  }
+}
+
+/**
+ * 보안 서약 기록(03-flows 34 "서약 입력") — 새 줄 하나. 파일이 있으면 저장소에 먼저 두고 줄을 만든다(못 만들면 파일을 지운다 — 첨부와 같다).
+ * 퇴사자 · 파기한 사람은 받지 않는다. 미래 날짜 · 빈 파일 · 10MB 초과는 거절. 저장과 `PERSON_PLEDGE` 가 한 트랜잭션.
+ */
+export async function recordPledge(
+  ctx: Ctx, input: { personId: string; signedOn: string; file?: { name: string; bytes: Uint8Array } }, now: Date = new Date(),
+): Promise<{ id: string }> {
+  requireSecurity(ctx)
+  const bad = pledgeDayError(input.signedOn, kstToday(now))
+  if (bad) throw new Invalid(bad === 'future' ? ko.pledgeFuture : ko.pledgeDayShape)
+  const file = input.file
+  if (file && file.bytes.byteLength === 0) throw new Invalid(ko.pledgeEmptyFile)
+  if (file && file.bytes.byteLength > PLEDGE_FILE_MAX_BYTES) throw new Invalid(ko.pledgeTooBig)
+  const person = await prisma.person.findUnique({
+    where: { id: input.personId }, select: { id: true, name: true, email: true, status: true, _count: { select: { disposals: true } } },
+  })
+  if (!person) throw new NotFound()
+  if (person.status === 'LEFT' || person._count.disposals > 0) throw new Conflict(ko.pledgeLeft)
+  const id = crypto.randomUUID()
+  const fileKey = file ? `pledges/${id}` : null
+  const filename = file ? cleanFileName(file.name) : null
+  if (file && fileKey) await fileStore().put(fileKey, file.bytes, 'application/octet-stream')
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.securityPledge.create({
+        data: {
+          id, personId: person.id, signedOn: dayToDate(input.signedOn), fileKey, filename, size: file?.bytes.byteLength ?? null,
+          createdBy: ctx.userId, createdAt: now,
+        },
+      })
+      await writeChangeLog(tx, ctx, {
+        entity: 'person', entityId: person.id, type: 'PERSON_PLEDGE', label: `${person.name} <${person.email}>`, action: 'CREATE',
+        after: { signedOn: input.signedOn, filename, size: file?.bytes.byteLength ?? null },
+      })
+    })
+  } catch (e) {
+    if (fileKey) await fileStore().delete(fileKey).catch(() => {})
+    throw e
+  }
+  return { id }
+}
+
+/**
+ * 서약서 내려받기 — 절대 규칙 7 의 "첨부 다운로드" 지점(07-permissions "내려받기 지점"). 정책을 먼저 묻고, 서약 행이 주소의 사람 것인지
+ * 확인한 뒤에 파일을 읽는다. 아니면 없는 것과 같다.
+ */
+export async function getPledgeFile(ctx: Ctx, personId: string, pledgeId: string): Promise<{ filename: string; bytes: Uint8Array }> {
+  if (!canManageDirectory(ctx)) throw new NotFound()
+  const row = await prisma.securityPledge.findUnique({ where: { id: pledgeId }, select: { personId: true, fileKey: true, filename: true } })
+  if (!row || row.personId !== personId || !row.fileKey) throw new NotFound()
+  const bytes = await fileStore().get(row.fileKey)
+  if (!bytes) throw new NotFound()
+  return { filename: row.filename ?? 'file', bytes }
+}
+
+/**
+ * 배정 창 한 줄(03-flows 34 "배정") — 고른 사람들 가운데 서약 줄이 없는 사람 id. 배정하는 사람에게 기록 유무만 알린다(날짜 · 파일은 싣지 않는다).
+ * 이 판정은 배정 창을 그리는 모듈이 자기 권한으로 이미 막았다 — 여기서는 사람 목록 조회(`directory` 조회)만 본다.
+ */
+export async function listPledgelessIds(ctx: Ctx, ids: readonly string[]): Promise<string[]> {
+  requireRead(ctx)
+  if (ids.length === 0) return []
+  const rows = await prisma.person.findMany({ where: { id: { in: [...ids] }, pledges: { none: {} } }, select: { id: true } })
+  return rows.map((r) => r.id)
+}
+
+/** 정기 점검 "교육 이수 확인" 건수(04-architecture `checkCounts`) — 받은 `tx` 로만. 재직자(ACTIVE)의 올해 이수 · 미이수 */
+export async function countTrainingReviewTx(tx: Prisma.TransactionClient): Promise<{ completed: number; missing: number }> {
+  const y = yearRange(kstToday())
+  const range = { gte: dayToDate(y.from), lte: dayToDate(y.to) }
+  const [all, completed] = await Promise.all([
+    tx.person.count({ where: { status: 'ACTIVE' } }),
+    tx.person.count({ where: { status: 'ACTIVE', trainings: { some: { completedOn: range } } } }),
+  ])
+  return { completed, missing: all - completed }
+}
+
+// 교육 이수 가져오기 — 임직원 가져오기(14-1)와 같은 크기 · 행 수 상한, 같은 네 단계. 묶음 · 이력 · 되돌리기 없음
+
+function readTrainingCsv(bytes: Uint8Array): { at: Record<TrainingImportColumn, number>; rows: string[][] } {
+  if (bytes.byteLength > PEOPLE_IMPORT_MAX_BYTES) throw new Invalid(ko.importTooBig)
+  let text: string
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    throw new Invalid(ko.importNotUtf8)
+  }
+  let table: string[][]
+  try {
+    table = parseCsv(text)
+  } catch (e) {
+    if (e instanceof CsvError) throw new Invalid(e.message)
+    throw e
+  }
+  if (table.length < 2) throw new Invalid(ko.importNeedRows)
+  if (table.length - 1 > PEOPLE_IMPORT_MAX_ROWS) throw new Invalid(ko.importTooManyRows)
+  const head = readTrainingHeader(table[0]!)
+  if ('missing' in head) throw new Invalid(ko.importMissingCols(head.missing.join(', ')))
+  return { at: head.at, rows: table.slice(1) }
+}
+
+async function judgeTrainingFile(tx: Prisma.TransactionClient, file: ReturnType<typeof readTrainingCsv>, today: string): Promise<JudgedTrainingRow[]> {
+  const people = await tx.person.findMany({ select: { id: true, email: true, status: true } })
+  const existing = await tx.trainingCompletion.findMany({ select: { personId: true, completedOn: true } })
+  return judgeTrainingRows(file.at, file.rows, {
+    people: people.map((p) => ({ ...p, status: p.status as PersonStatus })),
+    existing: new Set(existing.map((e) => `${e.personId}|${dayOf(e.completedOn)}`)),
+    today,
+  })
+}
+
+function trainingPreviewOf(rows: readonly JudgedTrainingRow[]): TrainingImportPreviewDto {
+  const { done, unknown, error } = countTraining(rows)
+  return {
+    counts: { done, unknown, error },
+    errors: rows.flatMap((r) => (r.kind === 'ERROR' ? [{ rowNo: r.rowNo, reasons: r.reasons }] : [])),
+    fingerprint: createHash('sha256').update(JSON.stringify(rows)).digest('hex'),
+  }
+}
+
+/** 미리보기 — 저장하지 않는다. 파일 원문도 남기지 않는다 */
+export async function getTrainingImportPreview(ctx: Ctx, bytes: Uint8Array): Promise<TrainingImportPreviewDto> {
+  requireSecurity(ctx)
+  return trainingPreviewOf(await judgeTrainingFile(prisma, readTrainingCsv(bytes), kstToday()))
+}
+
+/**
+ * 적용 — 트랜잭션 하나(03-flows 34). 같은 파일을 다시 판정해 지문이 다르면 아무것도 바꾸지 않고 새 미리보기를 돌려준다. 이수 줄만 넣고
+ * (이미 있는 줄은 건너뜀), `TRAINING_IMPORT` 한 줄(건수만)을 남긴 뒤 정기 점검 "교육 이수 확인" 올해 줄이 비었으면 완료한다(같은 트랜잭션).
+ */
+export async function applyTrainingImport(
+  ctx: Ctx, input: { bytes: Uint8Array; fingerprint: string }, now: Date = new Date(),
+): Promise<TrainingImportApplyDto> {
+  requireSecurity(ctx)
+  const file = readTrainingCsv(input.bytes)
+  return prisma.$transaction(async (tx): Promise<TrainingImportApplyDto> => {
+    const rows = await judgeTrainingFile(tx, file, kstToday(now))
+    const preview = trainingPreviewOf(rows)
+    if (preview.fingerprint !== input.fingerprint) return { applied: false, preview }
+    const add = new Map<string, { personId: string; day: string }>()
+    for (const r of rows) if (r.kind === 'DONE' && !r.exists) add.set(`${r.personId}|${r.day}`, { personId: r.personId, day: r.day })
+    if (add.size > 0) {
+      await tx.trainingCompletion.createMany({
+        data: [...add.values()].map((a) => ({ personId: a.personId, completedOn: dayToDate(a.day), createdBy: ctx.userId, createdAt: now })),
+        skipDuplicates: true,
+      })
+    }
+    const counts = countTraining(rows)
+    await writeChangeLog(tx, ctx, {
+      entity: 'training_completion', entityId: crypto.randomUUID(), type: 'TRAINING_IMPORT',
+      label: ko.trainingImportTitle, action: 'CREATE',
+      after: { done: counts.done, added: counts.added, unknown: counts.unknown, error: counts.error },
+    })
+    const checked = await completeCheckByImportIn(tx, ctx, 'TRAINING_REVIEW', now)
+    return { applied: true, counts: { done: counts.done, unknown: counts.unknown, error: counts.error }, checked }
+  }, { timeout: 120_000, maxWait: 10_000 })
+}
+
+/** 예시 CSV(07-permissions "내려받기 지점") — 열 둘 · 예시 두 줄. 원장 값은 담지 않는다 */
+export async function getTrainingImportTemplate(ctx: Ctx): Promise<{ filename: string; body: string }> {
+  if (!canManageDirectory(ctx)) throw new NotFound()
+  return {
+    filename: trainingTemplateFilename(kstToday()),
+    body: toCsv([...TRAINING_IMPORT_COLUMNS], TRAINING_TEMPLATE_ROWS.map((r) => [...r])),
+  }
 }

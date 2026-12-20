@@ -127,6 +127,11 @@ export type PersonDetailDto = {
    * 그리지 않는다. null 이면 "근무지 없음"
    */
   workLocation?: { id: string; name: string } | null
+  /**
+   * 보안 서약 · 교육(03-flows 34, 13-284 · 리뷰 R-238) — `directory` 수정일 때만 칸이 있다. 서약은 서약일이 가장 늦은 줄(없으면 null),
+   * 교육은 이수일이 가장 늦은 날(없으면 null)과 올해 이수 여부
+   */
+  security?: { pledge: { id: string; day: string; hasFile: boolean } | null; trainedOn: string | null; trainedThisYear: boolean }
 }
 
 /**
@@ -143,3 +148,15 @@ export type PeopleImportPreviewDto = {
 export type PeopleImportApplyDto =
   | { applied: true; counts: PeopleImportPreviewDto['counts'] }
   | { applied: false; preview: PeopleImportPreviewDto }
+
+/** 교육 이수 가져오기 미리보기(03-flows 34, 리뷰 R-238) — 저장하지 않는다. 오류 줄은 행 번호와 이유만(이메일은 싣지 않는다) */
+export type TrainingImportPreviewDto = {
+  counts: { done: number; unknown: number; error: number }
+  errors: { rowNo: number; reasons: string[] }[]
+  fingerprint: string
+}
+
+/** 적용 결과 — 판정이 달라졌으면 새 미리보기. `checked` 는 정기 점검 "교육 이수 확인" 올해 줄을 이번에 완료했는지 */
+export type TrainingImportApplyDto =
+  | { applied: true; counts: TrainingImportPreviewDto['counts']; checked: boolean }
+  | { applied: false; preview: TrainingImportPreviewDto }

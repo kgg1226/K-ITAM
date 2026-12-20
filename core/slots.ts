@@ -102,11 +102,15 @@ export type Slot = {
 }
 
 /** 완료 때 건수를 남기는 정기 점검 업무 — **core 가 정한 이름만**(13-259 "이 줄만"). 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
-export const COUNTED_CHECKS = ['ACCOUNT_REVIEW'] as const
+export const COUNTED_CHECKS = ['ACCOUNT_REVIEW', 'TRAINING_REVIEW'] as const
 export type CountedCheck = (typeof COUNTED_CHECKS)[number]
 
 /** 업무마다 남기는 건수의 모양(02-data-model `periodic_check.counts`) */
-export type CheckCounts = { ACCOUNT_REVIEW: { accounts: number; adminOnly: number; needsCheck: number } }
+export type CheckCounts = {
+  ACCOUNT_REVIEW: { accounts: number; adminOnly: number; needsCheck: number }
+  /** 교육 이수 확인(13-284 · 리뷰 R-238) — 그 시점 재직자의 올해 이수 · 미이수 수 */
+  TRAINING_REVIEW: { completed: number; missing: number }
+}
 
 /** 건수 세기 — **받은 `tx` 로만 읽는다**(`tests/arch/hooks.test.ts`). 권한 판정은 정기 점검이 먼저 한다(최고 관리자) */
 export type CheckCounter = (tx: Prisma.TransactionClient) => Promise<CheckCounts[CountedCheck]>

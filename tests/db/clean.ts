@@ -52,6 +52,9 @@ export async function cleanDb(): Promise<void> {
   // 임직원·조직 (층 0)
   await prisma.changeLog.deleteMany()
   await prisma.personDisposal.deleteMany()
+  // 보안 서약 · 교육 이수(리뷰 R-238) — 사람을 물고 있어 사람 앞에
+  await prisma.securityPledge.deleteMany()
+  await prisma.trainingCompletion.deleteMany()
   await prisma.person.deleteMany()
   // 근무지(리뷰 R-195) — 사람이 물고 있어 사람 뒤에
   await prisma.workLocation.deleteMany()

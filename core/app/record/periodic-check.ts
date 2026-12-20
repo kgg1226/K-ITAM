@@ -17,7 +17,7 @@ import { common } from '@/core/locales/ko'
 import { prisma } from '@/core/infra/db'
 import { actorNameLabeler } from '@/core/app/account/names'
 import { writeChangeLog } from '@/core/app/record/change-log'
-import { runCheckCounts, type CheckCounts } from '@/core/slots'
+import { runCheckCounts, type CheckCounts, type CountedCheck } from '@/core/slots'
 
 /** 정기 점검 줄 하나 — 화면으로 보내는 값(절대 규칙 2). 메모는 싣지 않는다 — 변경 이력 · 내보내기에 남는다 */
 export type PeriodicCheckRowDto = {
@@ -30,8 +30,8 @@ export type PeriodicCheckRowDto = {
   deadline: string
   overdue: boolean
   done: { day: string; checker: string; result: CheckResult } | null
-  /** 완료 때 함께 남긴 건수 — 계정 검토(13-259)만. 그 밖의 업무 · 미완료는 null */
-  counts: CheckCounts['ACCOUNT_REVIEW'] | null
+  /** 완료 때 함께 남긴 건수 — 계정 검토(13-259) · 교육 이수 확인(13-284). 그 밖의 업무 · 미완료는 null. 모양은 `task` 로 가른다 */
+  counts: CheckCounts[CountedCheck] | null
 }
 
 export type PeriodicChecksDto = { rows: PeriodicCheckRowDto[] }
@@ -77,13 +77,20 @@ async function doneOf(tasks: readonly CheckTask[], today: string, media: MediaRe
   return out
 }
 
-/** 저장된 건수(json)를 계정 검토의 모양으로 — 모양이 아니면 null(그리지 않는다) */
-function accountCounts(v: unknown): CheckCounts['ACCOUNT_REVIEW'] | null {
+/** 저장된 건수(json)를 그 업무의 모양으로 — 모양이 아니면 null(그리지 않는다) */
+function countsOf(task: CheckTask, v: unknown): CheckCounts[CountedCheck] | null {
   if (typeof v !== 'object' || v === null) return null
   const o = v as Record<string, unknown>
   const n = (k: string) => (typeof o[k] === 'number' ? o[k] : null)
-  const [accounts, adminOnly, needsCheck] = [n('accounts'), n('adminOnly'), n('needsCheck')]
-  return accounts === null || adminOnly === null || needsCheck === null ? null : { accounts, adminOnly, needsCheck }
+  if (task === 'ACCOUNT_REVIEW') {
+    const [accounts, adminOnly, needsCheck] = [n('accounts'), n('adminOnly'), n('needsCheck')]
+    return accounts === null || adminOnly === null || needsCheck === null ? null : { accounts, adminOnly, needsCheck }
+  }
+  if (task === 'TRAINING_REVIEW') {
+    const [completed, missing] = [n('completed'), n('missing')]
+    return completed === null || missing === null ? null : { completed, missing }
+  }
+  return null
 }
 
 /** 정기 점검 탭(screens "정기 점검") — 볼 수 있는 업무마다 오늘의 줄 하나 */
@@ -101,7 +108,7 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
     return {
       task, cycle, period: target.period, periodLabel: periodLabel(target.period), deadline: target.deadline, overdue: target.overdue,
       done: hit ? { day: kstToday(hit.at), checker: name(hit.by), result: hit.result } : null,
-      counts: hit ? accountCounts(hit.counts) : null,
+      counts: hit ? countsOf(task, hit.counts) : null,
     }
   })
   return { rows }
@@ -155,4 +162,29 @@ export async function createPeriodicCheck(
     if (typeof e === 'object' && e !== null && (e as { code?: string }).code === 'P2002') throw new Conflict(common.reviewDone)
     throw e
   }
+}
+
+/**
+ * 가져오기가 남기는 완료 기록(03-flows 34 — 교육 이수 가져오기를 적용하면 "교육 이수 확인" 올해 줄이 완료된다, 리뷰 R-238).
+ * **부르는 쪽의 트랜잭션 안에서** 쓴다 — 가져오기와 완료 기록이 한 경계다(절대 규칙 6). 올해(`currentPeriod`) 줄이 이미 있으면
+ * 아무것도 하지 않는다(덮지 않는다). 그 업무를 기록할 수 없는 사람이면 남기지 않는다(가져오기는 그대로). 결과는 `OK`, 메모 없음,
+ * 건수는 직접 완료와 같은 세기(`runCheckCounts`). 변경 이력 `PERIODIC_CHECK` 의 `after.via = "import"`.
+ */
+export async function completeCheckByImportIn(
+  tx: Prisma.TransactionClient, ctx: Ctx, task: StoredCheckTask, now: Date = new Date(),
+): Promise<boolean> {
+  if (!canCheckTask(ctx, task)) return false
+  const period = currentPeriod(checkCycleOf(task, await mediaCycle(tx)), kstToday(now))
+  const done = await tx.periodicCheck.findUnique({ where: { task_period: { task, period } }, select: { id: true } })
+  if (done) return false
+  const counts = await runCheckCounts(task, tx)
+  const row = await tx.periodicCheck.create({
+    data: { task, period, result: 'OK', memo: null, checkedBy: ctx.userId, checkedAt: now, ...(counts ? { counts } : {}) },
+  })
+  await writeChangeLog(tx, ctx, {
+    entity: 'periodic_check', entityId: row.id, type: 'PERIODIC_CHECK',
+    label: `${common.checks.task[task]} · ${periodLabel(period)}`, action: 'CREATE',
+    after: { task, period, result: 'OK', memo: null, via: 'import', ...(counts ?? {}) },
+  })
+  return true
 }
