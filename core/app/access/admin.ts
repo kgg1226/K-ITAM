@@ -26,6 +26,7 @@ import { AREA_LABEL, LEVEL_LABEL } from '@/core/locales/ko'
 import { LINKABLE_STATUS, effectiveByUser, grantsOf, linkedUsersByPerson, permsOf } from './perms'
 import { managedByOf, type ManagedItem } from '@/core/slots'
 import { loadGuard } from './guard'
+import { isCompanyLoginOn } from './company'
 
 type Tx = Prisma.TransactionClient
 
@@ -91,6 +92,11 @@ export type HolderRowDto = {
   tags: string[]
   /** 퇴사로 로그인이 막혔는가 — 권한은 그대로 두고 함께 보인다(05-questions U3-7) */
   locked: boolean
+  /**
+   * 마지막으로 로그인에 성공한 때(ISO). 아직 없으면 null — 화면은 "첫 로그인 전"(03-flows 32 "표시", 13-282 ③).
+   * 권한 그룹을 미리 배정한 계정이 실제로 들어왔는지를 본다.
+   */
+  lastLoginAt: string | null
 }
 
 /**
@@ -128,6 +134,11 @@ export async function listPermissionHolders(ctx: Ctx): Promise<HolderRowDto[]> {
   const ids = [...new Set([
     ...supers.map((u) => u.id), ...members.map((m) => m.userId), ...own.map((g) => g.userId), ...managed.keys(),
   ])]
+  // 마지막 로그인 — 성공한 로그인 이력의 가장 최근 시각(13-282 ③)
+  const lastLogins = await prisma.loginLog.groupBy({
+    by: ['userId'], where: { userId: { in: ids }, result: 'SUCCESS' }, _max: { at: true },
+  })
+  const lastAt = new Map(lastLogins.map((l) => [l.userId, l._max.at]))
   const users = await prisma.user.findMany({
     where: { id: { in: ids } },
     select: { id: true, name: true, email: true, role: true, personId: true },
@@ -154,6 +165,7 @@ export async function listPermissionHolders(ctx: Ctx): Promise<HolderRowDto[]> {
         userId: u.id, name: u.name || u.email, org: people.get(u.id)?.org?.name ?? null,
         ...(pid && subs.has(pid) ? { sub: subs.get(pid)! } : {}),
         superadmin, tags, locked: locked.has(u.id),
+        lastLoginAt: lastAt.get(u.id)?.toISOString() ?? null,
       }
     })
     .sort((a, b) => Number(b.superadmin) - Number(a.superadmin) || a.name.localeCompare(b.name, 'ko'))
@@ -185,6 +197,11 @@ export type UserPermDto = {
   locked: boolean
   /** 임시 비밀번호로 만든 뒤 아직 바꾸지 않았는가 */
   mustChangePassword: boolean
+  /**
+   * 임시 비밀번호를 다시 발급할 수 있는가 — 회사 계정이 켜진 설치처는 일반 사용자에게 발급하지 않는다(13-282 ③). 최고 관리자는
+   * 이 화면이 아니라 서버 명령으로 받는다(03-flows 19)
+   */
+  canReissue: boolean
   ipRestricted: boolean
   /** 켜면 다음 로그인부터 막히는가 — IP 제한이 켜져 있고 최근 로그인 IP 가 목록 밖이다(03-flows 2 "2026-11-24 더함") */
   ipWarning: boolean
@@ -261,6 +278,7 @@ export async function getUserPermissions(ctx: Ctx, userId: string): Promise<User
     userId: u.id, personId, name: u.name || u.email, email: u.email, org: people.get(u.id)?.org?.name ?? null,
     ...(sub ? { sub } : {}),
     superadmin, locked: lock > 0, mustChangePassword: u.mustChangePassword,
+    canReissue: !superadmin && !isCompanyLoginOn(),
     ipRestricted: listed > 0,
     ipWarning: !superadmin && listed === 0 && (await lastLoginOutside(userId)),
     groups,
@@ -473,11 +491,18 @@ export async function listGrantCandidates(ctx: Ctx): Promise<GrantCandidateDto[]
  * 권한 부여(03-flows 22). 그 임직원의 로그인 계정이 없으면 **임시 비밀번호로 만든다**(`mustChangePassword`) —
  * 계정 · 비밀번호 · 이력(`USER_CREATE`)이 한 트랜잭션이다(05-questions U3-3). 있으면 사람과 잇기만 한다.
  * 임시 비밀번호는 돌려주기만 하고 저장하지 않는다 — 화면에 한 번만 보인다.
+ *
+ * 회사 계정이 켜진 설치처(03-flows 32, 13-282 ③)는 **비밀번호 없이** 계정만 만든다 — 권한 그룹을 미리 배정해 두면 그 사람이
+ * 회사 계정으로 처음 로그인할 때 이 계정에 이어진다. 임시 비밀번호는 만들지 않는다(`companyLogin: true`).
  */
-export async function grantAccount(ctx: Ctx, input: { personId: string }): Promise<{ userId: string; tempPassword: string | null }> {
+export async function grantAccount(
+  ctx: Ctx,
+  input: { personId: string },
+): Promise<{ userId: string; tempPassword: string | null; companyLogin: boolean }> {
   requireAdmin(ctx)
-  const password = tempPassword()
-  const hash = await hashPassword(password)
+  const companyLogin = isCompanyLoginOn()
+  const password = companyLogin ? null : tempPassword()
+  const hash = password ? await hashPassword(password) : null
   return prisma.$transaction(async (tx) => {
     const p = await tx.person.findUnique({ where: { id: input.personId }, select: { id: true, name: true, email: true, status: true } })
     if (!p) throw new NotFound()
@@ -486,22 +511,25 @@ export async function grantAccount(ctx: Ctx, input: { personId: string }): Promi
     const existing = await tx.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } }, select: { id: true, personId: true } })
     if (existing) {
       if (existing.personId !== p.id) await tx.user.update({ where: { id: existing.id }, data: { personId: p.id } })
-      return { userId: existing.id, tempPassword: null }
+      return { userId: existing.id, tempPassword: null, companyLogin }
     }
     const userId = randomUUID()
     await tx.user.create({
-      data: { id: userId, name: p.name, email, emailVerified: false, role: 'USER', mustChangePassword: true, personId: p.id },
+      data: { id: userId, name: p.name, email, emailVerified: false, role: 'USER', mustChangePassword: hash !== null, personId: p.id },
     })
-    await tx.account.create({
-      data: { id: randomUUID(), accountId: userId, providerId: 'credential', userId, password: hash },
-    })
+    if (hash) {
+      await tx.account.create({
+        data: { id: randomUUID(), accountId: userId, providerId: 'credential', userId, password: hash },
+      })
+    }
     // 대상 글은 그 사람 이름(13-159 ④). 이메일 · 비밀번호는 적지 않는다
     await writeChangeLog(tx, ctx, {
       entity: 'user', entityId: userId, type: 'USER_CREATE',
       label: `계정 만듦 — 권한 부여(${p.name})`,
-      action: 'CREATE', before: null, after: { personId: p.id, mustChangePassword: true },
+      action: 'CREATE', before: null,
+      after: companyLogin ? { personId: p.id, companyLogin: true } : { personId: p.id, mustChangePassword: true },
     })
-    return { userId, tempPassword: password }
+    return { userId, tempPassword: password, companyLogin }
   })
 }
 
@@ -513,11 +541,14 @@ export async function reissuePassword(ctx: Ctx, input: { userId: string }): Prom
   requireAdmin(ctx)
   if (input.userId === ctx.userId) throw new Invalid('자기 계정은 "비밀번호 변경" 에서 바꾸십시오.')
   const password = tempPassword()
+  const companyLogin = isCompanyLoginOn()
   const hash = await hashPassword(password)
   await prisma.$transaction(async (tx) => {
-    const u = await tx.user.findUnique({ where: { id: input.userId }, select: { id: true } })
+    const u = await tx.user.findUnique({ where: { id: input.userId }, select: { id: true, role: true } })
     if (!u) throw new NotFound()
     if ((await tx.loginLock.count({ where: { userId: u.id } })) > 0) throw new Conflict('로그인이 막힌 계정입니다.')
+    // 회사 계정이 켜진 설치처 — 비밀번호 로그인은 비상용 최고 관리자만이라 일반 사용자에게 임시 비밀번호를 주지 않는다(13-282 ③)
+    if (companyLogin && u.role !== 'SUPERADMIN') throw new Conflict('회사 계정으로 로그인하는 계정입니다. 임시 비밀번호를 발급하지 않습니다.')
     const acc = await tx.account.findFirst({ where: { userId: u.id, providerId: 'credential' }, select: { id: true } })
     if (acc) await tx.account.update({ where: { id: acc.id }, data: { password: hash } })
     else await tx.account.create({ data: { id: randomUUID(), accountId: u.id, providerId: 'credential', userId: u.id, password: hash } })

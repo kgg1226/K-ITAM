@@ -128,6 +128,15 @@ export const ko = {
   sessionTitle: '세션 정책',
   sessionHelp: '로그인한 뒤 8시간이 지나거나 30분 동안 아무것도 하지 않으면 다시 로그인해야 합니다. 이 값은 이 화면에서 바꿀 수 없습니다.',
 
+  // 회사 계정 로그인 상태 한 줄(03-flows 32, 03-decisions 13-282 ④) — `.env` 값이라 표시만
+  companyLabel: '회사 계정 로그인',
+  companyOn: '켜짐',
+  companyError: '오류',
+  companyProvider: (name: string) => `공급자 ${name}`,
+  companyLast: (day: string) => `마지막 로그인 ${day}`,
+  companyLastOk: (day: string) => `마지막 성공 ${day}`,
+  companyNone: '첫 로그인 전',
+
   // ── 로그인 이력 ──────────────────────────────────────
   logTitle: '로그인 이력',
   logHelp: '로그인 성공 및 실패 내역을 기록합니다. 허용되지 않은 IP에서의 접속 시도도 함께 기록됩니다.',
@@ -142,6 +151,12 @@ export const ko = {
     INVALID_EMAIL_OR_PASSWORD: '이메일 또는 비밀번호 오류',
     IP_NOT_ALLOWED: '허용 목록 밖 최고 관리자',
     IP_BLOCKED: '차단된 IP',
+    COMPANY_EMAIL_UNVERIFIED: '회사 계정 · 이메일 미확인',
+    COMPANY_SUPERADMIN: '회사 계정 · 최고 관리자 계정',
+    COMPANY_NOT_LISTED: '회사 계정 · 명단 밖',
+    COMPANY_ON_LEAVE: '회사 계정 · 휴직',
+    COMPANY_LEFT: '회사 계정 · 퇴사',
+    COMPANY_LOGIN_REQUIRED: '회사 계정 전용',
   } as Record<string, string>,
   logNewDevice: '새 기기',
   logEmpty: '아직 로그인 기록이 없습니다. 누군가 로그인하면 여기에 쌓입니다.',
@@ -152,6 +167,8 @@ export const ko = {
   logTag: {
     SUCCESS: '성공', WRONG_PASSWORD: '비밀번호 오류', UNKNOWN_ID: '없는 아이디',
     IP_NOT_ALLOWED: '허용되지 않은 IP', ACCOUNT_LOCKED: '잠긴 계정', BLOCKED: '거부',
+    COMPANY_EMAIL_UNVERIFIED: '이메일 미확인', COMPANY_SUPERADMIN: '최고 관리자 계정',
+    COMPANY_NOT_LISTED: '명단 밖', COMPANY_ON_LEAVE: '휴직', COMPANY_LEFT: '퇴사', COMPANY_LOGIN_REQUIRED: '회사 계정 전용',
   },
   logFilterName: { SUCCESS: '성공', FAIL: '비밀번호 오류', IP_NOT_ALLOWED: '허용되지 않은 IP', ACCOUNT_LOCKED: '잠김' },
   logCardName: {

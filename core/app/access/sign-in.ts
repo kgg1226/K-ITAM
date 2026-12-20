@@ -10,6 +10,9 @@ import { notifiesNewDevice } from '@/core/domain/auth/policy'
 import { roleCtx } from '@/core/domain/auth/ctx'
 import { isOutsideAllowlist } from './guard'
 import { isLoginLocked } from '@/core/app/account/lock'
+import { COMPANY_LOGIN_REQUIRED } from '@/core/domain/auth/company-login'
+import { isSuperadmin } from '@/core/domain/auth/policy'
+import { isCompanyLoginOn } from './company'
 
 /** 기기 쿠키 이름. 원문 토큰은 쿠키에만 있고 표에는 SHA-256 만 남는다(02-data-model). */
 export const DEVICE_COOKIE = 'ledger_device'
@@ -26,7 +29,11 @@ export type SignInInput = {
   email: string | null
 } & (
   | { ok: false; reason: string }
-  | { ok: true; userId: string; role: string | undefined; sessionToken: string; deviceToken: string | null }
+  | {
+      ok: true; userId: string; role: string | undefined; sessionToken: string; deviceToken: string | null
+      /** 들어온 길 — 비밀번호(기본) · 회사 계정(03-flows 32). 회사 계정이 켜진 설치처의 비밀번호 로그인은 최고 관리자만 */
+      method?: 'password' | 'company'
+    }
 )
 
 export type SignInVerdict =
@@ -34,7 +41,7 @@ export type SignInVerdict =
    * 비밀번호는 맞았지만 들이지 않는다. 훅이 만든 세션을 지우고 403 을 낸다.
    * `code` 는 응답 본문에 실려 로그인 화면이 문구를 고른다(R-21) — `IP_NOT_ALLOWED` 만 네트워크 문구다.
    */
-  | { deny: true; code: 'IP_NOT_ALLOWED' | 'ACCOUNT_LOCKED' }
+  | { deny: true; code: 'IP_NOT_ALLOWED' | 'ACCOUNT_LOCKED' | typeof COMPANY_LOGIN_REQUIRED }
   /** 들인다. `setDeviceToken` 이 있으면 새 기기이므로 쿠키를 심는다. */
   | { deny: false; setDeviceToken: string | null }
 
@@ -58,6 +65,15 @@ export async function onSignIn(input: SignInInput): Promise<SignInVerdict> {
       data: { ip, userAgent, userId: input.userId, sessionHash, result: 'BLOCKED', failReason: 'ACCOUNT_LOCKED' },
     })
     return { deny: true, code: 'ACCOUNT_LOCKED' }
+  }
+
+  // 회사 계정이 켜진 설치처 — 아이디 · 비밀번호는 비상용 최고 관리자만(03-flows 32, 13-282 ①). 일반 사용자는 회사 계정으로 들어온다.
+  // 비밀번호가 맞은 **뒤**에 묻는다 — 앞에서 막으면 어느 이메일이 최고 관리자인지 드러난다.
+  if (input.method !== 'company' && isCompanyLoginOn() && !isSuperadmin(roleCtx(input.userId, input.role))) {
+    await prisma.loginLog.create({
+      data: { ip, userAgent, userId: input.userId, sessionHash, result: 'BLOCKED', failReason: COMPANY_LOGIN_REQUIRED },
+    })
+    return { deny: true, code: COMPANY_LOGIN_REQUIRED }
   }
 
   // 목록 밖의 IP 제한 대상(최고 관리자 · 지정한 사람) — 비밀번호가 맞은 **뒤**에 거부한다. 앞에서 거부하면

@@ -158,7 +158,7 @@ describe('권한 부여 — 로그인 계정 만들기와 임시 비밀번호(03
   it('이미 계정이 있으면 만들지 않고 사람과 잇기만 한다', async () => {
     const p = await person(`${A}@example.com`)
     const out = await grantAccount(su, { personId: p.id })
-    expect(out).toEqual({ userId: A, tempPassword: null })
+    expect(out).toEqual({ userId: A, tempPassword: null, companyLogin: false })
     expect((await prisma.user.findUniqueOrThrow({ where: { id: A } })).personId).toBe(p.id)
   })
 

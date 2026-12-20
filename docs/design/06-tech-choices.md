@@ -38,6 +38,8 @@
 
 **탈락**: Auth.js v5(npm 정식 태그가 아직 `4.24.15`, v5 는 `beta.32`, 코어는 `0.41.3`), Clerk·Auth0(외부 의존 + 수탁자 증가), 직접 구현(세션 실수가 바로 침해).
 
+**회사 계정 로그인 연결 기능**(2026-12-20, 03-decisions 13-282 · 리뷰 R-236): 같은 패키지의 `genericOAuth` 플러그인(`better-auth/plugins`)을 쓴다. 설치처 하나가 공급자 하나를 `.env` 로 정하는 모양이라, 공급자를 DB 에 등록하고 이메일 도메인으로 고르는 SSO 플러그인(`@better-auth/sso`, 별도 패키지)은 필요하지 않다 — 패키지를 하나 더 들이지 않는다. 발견 문서 · ID 토큰 서명 검증(`requireIdTokenVerification`) · PKCE 를 쓰고, 계정 생성 판정은 `user.validateUserInfo` 에서 임직원 명단으로 한다. SAML 만 쓰는 설치처가 생기면 SSO 플러그인을 다시 본다.
+
 **CLI 패키지 이름**: 스키마 생성기는 `@better-auth/cli` 에서 `auth` 로 옮겨갔음. `@better-auth/cli` 는 `latest` 가 1.4.21 에서 멈춰 1.7.x 와 짝이 맞지 않으므로 `npx auth@1.7.17 generate` 를 씀.
 
 ### Prisma 7
@@ -168,6 +170,7 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 | `login.microsoftonline.com` | `core/app/endpoint/index.ts` | PC 보안 상태 수집 — Microsoft Intune 앱 자격 토큰(읽기 전용 `DeviceManagementManagedDevices.Read.All`). `ENDPOINT_PROVIDER=intune` 일 때만. 자격은 `.env`, 로그 · 오류에 남기지 않는다 | 05-operations "PC 보안 상태 수집" · 03-decisions 13-278 |
 | `graph.microsoft.com` | `core/app/endpoint/index.ts` | PC 보안 상태 수집 — Graph `deviceManagement/managedDevices` 조회. 다음 쪽 주소도 이 호스트만 따른다 | 05-operations "PC 보안 상태 수집" · 03-decisions 13-278 |
 | (설치처 Jamf Pro 주소 `JAMF_URL`) | `core/app/endpoint/index.ts` | PC 보안 상태 수집 — Jamf Pro API 토큰 · computers-inventory 조회. 호스트는 설치처 설정이라 코드에 글자가 없다. `https://` 만 받는다 | 05-operations "PC 보안 상태 수집" · 03-decisions 13-278 |
+| (설치처 회사 계정 공급자 `OIDC_ISSUER`) | `core/app/access/company.ts` | 회사 계정 로그인 — 이 파일은 접속 보안 상태 줄의 발견 문서 확인(3초)만 부르고, 로그인은 Better Auth `genericOAuth` 플러그인이 부른다(설정은 lib/auth.ts). 발견 문서 · 서명 키(JWKS) · 토큰 교환 · 사용자 정보. 호스트는 설치처 설정이라 코드에 글자가 없다. `https://` 만 받는다(같은 서버 안 127.0.0.1 · localhost 만 http — 시험용) | 03-flows 32 · 03-decisions 13-282 |
 | `api.github.com` | `modules/feedback/github.ts` | 의견함의 비슷한 묶음 · 묶음 현황(토큰 없음, 3초) | 03-decisions 13-131 |
 | `github.com` | — | 새 이슈 · 비공개 신고 화면 링크. 서버가 부르지 않는다 — 브라우저가 새 창으로 연다 | 13-71 · 13-129 |
 | `hooks.slack.com` | `core/app/notify/index.ts` | 중요 알림 · 시험 발송(메신저 Slack). 주소는 비밀이라 코드에는 받는 꼴의 앞부분(`https://hooks.slack.com/services/`)만 있다 — 서버 설정 `MESSENGER_WEBHOOK_URL`(옛 이름 `SLACK_WEBHOOK_URL`)이 먼저, 없으면 관리자 설정의 "웹훅 주소"(13-147 · 13-281). 선택한 메신저의 꼴로 시작하지 않는 주소는 저장하지 않아 서버가 다른 곳으로 보내지 않는다 | 05-operations "외부 연동" · 13-147 · 리뷰 R-234 |
