@@ -6132,3 +6132,19 @@ Dependabot 버전 업데이트 설정 파일(npm · Docker · GitHub Actions, �
 - 07-permissions "테스트로 못 박을 것" 절의 예시 목록과 겹치면 그 절은 추적표를 가리키게 줄인다.
 - 증적 대응표(`docs/review/isms-evidence-map.md`) 2.8.2 줄의 꺼내는 곳을 추적표 절로 바꾸고, 3절 빈 곳 줄을 닫힘으로 바꾼다.
 
+## R-248 · 화면 파일의 한국어 문구를 locales 로 · 구조 시험
+
+**상태**: 열림 · **중요도**: 하 · 근거 03-decisions 13-294(2026-12-21 기획 판단 — 새 화면 없음) · `docs/review/i18n-survey.md` v0.2 · **순서**: R-247 뒤. 개발 도구: 없음.
+
+### 무엇
+
+rulebook 04-ui "라벨" 은 문구가 있는 곳을 `core/locales/ko.ts` · `modules/<이름>/locales/ko.ts` 로 정했지만, 화면 파일(.tsx)에 직접 쓴 한국어가 남아 있다(2026-12-21 main, 주석 제외 어림 21개 파일 약 60줄). 많은 곳은 `app/[locale]/settings/changes/page.tsx`(화면 머리 · 표 머리글 · 빈 목록 · "관리 책임자" · " 외 n" 등), `core/ui/password-form.tsx`(오류 문장), `core/ui/theme-toggle.tsx`(라이트 · 다크 · 기기 설정 따름), 메뉴 · 탭 · 위치 줄의 `aria-label`(`core/ui/sidebar-nav.tsx` · `tabs.tsx` · `top-bar.tsx` · `work-tag.tsx` · `app/[locale]/layout.tsx`), 가져오기 화면의 "(빈 칸)" · 칸 이름 배열, 자산 상세 · 등록의 "상위" · "예" · "아니오" 다. 이 자리는 locales 한 곳에서 문구를 수정할 때(13-279 문구 기준 등) 빠지고, 둘째 언어를 넣을 때 번역되지 않는다.
+
+### 완료 조건
+
+- 설계 먼저: rulebook 04-ui "라벨" 절 끝에 한 줄 — "화면 파일에 한국어 문구를 직접 쓰지 않는다. aria-label · title · placeholder 도 문구다. 개발자에게만 보이는 로그 · 내부 오류 문장(`log.*` · `throw new Error`)은 예외."
+- 위 자리를 모두 그 모듈의 locales(여러 모듈이 쓰는 것은 `common`)로 옮긴다. **보이는 글자는 그대로** — 문구를 다듬지 않는다(06-glossary · 13-279 기준 위반을 발견하면 PR 에 적기만 한다). 두 모듈에 같은 열쇠가 생기면 `tests/arch/shared.test.ts` 규칙대로 `common` 으로 올린다.
+- 시험: `tests/arch` 에 검사 하나 — `app` · `core` · `modules` 의 `.tsx`(시험 · locales 제외)에서 주석 밖 한글을 찾으면 실패한다. 예외는 위 두 꼴만. 옮긴 한 곳을 화면 파일에 다시 쓰면 실패하는 것을 확인한다.
+- 화면 변화 없음 확인: 변경 이력 · 비밀번호 변경 · 테마 선택 화면을 옮기기 전후로 캡처해 글자가 같음을 PR 에 적는다(390 · 1280 각 한 장).
+- `.ts` 의 서버 문구(오류 문장 · CSV 머리글 · 알림 글)는 이 지적의 범위 밖이다 — 영어 화면 결정이 나면 따로 연다.
+

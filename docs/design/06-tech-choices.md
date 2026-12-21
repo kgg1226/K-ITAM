@@ -226,32 +226,34 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 
 ## 다국어 처리
 
-라이브러리를 쓰지 않는다. MVP 는 한국어 한 가지이고, 필요한 것이 "키로 문자열 꺼내기"뿐이다.
+라이브러리를 쓰지 않는다. 지원 언어는 한국어 한 가지이고, 필요한 것이 "이름으로 문구 꺼내기" 뿐이다.
+
+**지금 코드(2026-12-21 바로잡음, 기획 후보 P-76 · 03-decisions 13-294).** 처음 설계는 `core/i18n.ts` 의 `t(locale, key)` 로 `locales/ko.json` 에서 꺼내는 방식이었으나, 구현은 **TS 객체**로 갔다 — 함수 값(`(day, who) => …`)을 함께 둘 수 있고 열쇠 오타를 타입 검사가 잡기 때문이다. 이 방식을 정본으로 둔다.
 
 ```ts
-// core/i18n.ts
-import ko from '@/locales/ko.json'
+// modules/<이름>/locales/ko.ts — rulebook 04-ui "라벨"
+import { common } from '@/core/locales/ko'
 
-const DICTS: Record<string, Record<string, string>> = { ko }
-export const LOCALES = ['ko'] as const
-export const DEFAULT_LOCALE = 'ko'
-
-export function t(locale: string, key: string): string {
-  return DICTS[locale]?.[key] ?? DICTS[DEFAULT_LOCALE][key] ?? key
+export const ko = {
+  ...common,
+  listTitle: '자산',
 }
+
+// 화면 — 객체를 직접 부른다
+import { ko } from '../locales/ko'
+<h1>{ko.listTitle}</h1>
 ```
 
 | 항목 | 값 |
 |---|---|
-| 지원 locale | `ko` 만. `en` 은 페이즈 3 |
-| 기본 | `ko` |
-| 모르는 locale 로 접근 | `/ko` 로 리다이렉트 |
-| 메시지 키 | `<모듈>.<화면>.<요소>` — 예: `lifecycle.assetList.emptyTitle` |
-| 모듈 번역 | `modules/<이름>/locales/ko.json` 을 빌드 시 `locales/ko.json` 으로 병합 |
+| 지원 언어 | `ko` 만. 영어 화면은 제품 범위 결정 대기(P-76 — 수요가 확인되면 결정 보드) |
+| 주소 | 모든 화면이 `app/[locale]/…` 아래, 링크 함수(`core/ui/links.ts`)의 첫 인자가 언어 — 둘째 언어를 넣을 때 주소 구조는 그대로 쓴다 |
+| 문구가 있는 곳 | 여러 모듈이 쓰는 것은 `core/locales/ko.ts` 의 `common`, 그 모듈만 쓰는 것은 `modules/<이름>/locales/ko.ts`(rulebook 04-ui "라벨"). **화면 파일(.tsx)에 한국어 문구를 직접 쓰지 않는다** — aria-label · title · placeholder 도 문구다. 개발자에게만 보이는 로그 · 내부 오류 문장은 예외 |
+| 서버가 만드는 문구 | 오류 문장 · CSV 머리글 · 내보내기 파일 이름 · 알림 글은 한국어로 서버에서 만든다. 둘째 언어를 넣으려면 언어 값을 service 까지 넘겨야 한다(P-76 조사 3절) |
 
-사용자 정의 데이터(분류명·속성 라벨·직무명)의 다국어는 MVP 에 넣지 않는다. 라벨 조회를 한 함수로 모아 나중에 그 함수만 고치면 되게 한다.
+사용자 정의 데이터(분류명 · 속성 라벨 · 직무명 · 조직명)의 다국어는 지금 넣지 않는다(P-76 안 C — 범위 결정 대기). 설치처가 입력하는 값이라 번역도 설치처가 하고, 언어별 이름 칸은 입력을 늘린다(2026-12-18 사람 손 줄이기 원칙).
 
-`next-intl` 을 쓰지 않은 이유는 단일 언어에 의존성을 더할 이유가 없기 때문이다. 언어가 둘 이상 되고 복수형·날짜 형식이 필요해지면 그때 바꾼다 — 교체 비용은 `t()` 호출부뿐이다.
+`next-intl` 을 쓰지 않은 이유는 단일 언어에 의존성을 더할 이유가 없기 때문이다. 언어가 둘 이상 되고 복수형 · 날짜 형식이 필요해지면 그때 교체한다 — 화면이 문구를 locales 객체로만 부르면 교체 비용은 그 import 자리뿐이다.
 
 ## TypeScript 타깃 — ES2022
 
