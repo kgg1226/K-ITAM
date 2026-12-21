@@ -1,0 +1,47 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>결정 요청 · 핵심 자산 복구 계획</title><script src="./support.js"></script></head>
+<body><x-dc><helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&amp;display=swap"><style>body{margin:0}</style></helmet>
+<div style="width:1760px;box-sizing:border-box;padding:48px;display:flex;flex-direction:column;gap:8px;background:#fff;color:#1f2328;font-family:'Noto Sans KR',sans-serif">
+<div style="font-size:15px;color:#57606a">결정 요청 · 2026/12/18 — 심사 증적 대응표에서 재해 대비 항목의 빈 곳을 기획 검토하며 나왔습니다. 디자인과 먼저 상의했습니다.</div>
+<h1 style="margin:0;font-size:32px">가용성 3 자산을 핵심 자산으로 보고, 자산마다 복구 계획을 앱에 적습니까?</h1>
+<p style="margin:0 0 8px;font-size:16px;line-height:1.6;color:#424a53">맞는 안을 고르시거나 바꿀 곳이 있으면 그 자리에 댓글을 달아 주십시오.</p>
+<div style="display:grid;grid-template-columns:40px 640px minmax(0,1fr);gap:24px;padding:24px 0;border-top:1px solid #d0d7de;align-items:start">
+<b style="font-size:22px;color:#0E5C55">1</b>
+<div style="display:flex;flex-direction:column;gap:10px">
+<b style="font-size:18px">자산 › 상세 · 자산 › 목록 · 기록 › 정기 점검</b>
+<div style="font-size:13px;line-height:1.65;background:#F6F8FA;border-radius:8px;padding:10px 12px"><b>검토 배경</b><br>인증 심사에서 핵심 정보시스템 목록과 자산별 복구 목표 시간, 복구 시험 기록을 요구받는 경우입니다. 자산마다 가용성 점수는 이미 매겨져 있지만, 복구 목표와 대체 수단은 운영 문서와 담당자 기억에만 있어 심사 전에 표를 새로 만들어야 합니다.</div>
+<span style="font-size:14px;line-height:1.6">현재: 서버 상세에는 보안 등급과 가용성 점수만 있고, 복구 목표 · 대체 수단 · 복구 담당을 적을 자리가 없습니다.</span>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div style="border:1px solid #d0d7de;border-radius:10px;background:#fff;overflow:hidden"><div style="padding:8px 12px;font-size:11px;color:#57606a;background:#FAFBFC">자산 › 상세</div><div style="padding:12px 14px;display:flex;flex-direction:column;gap:6px"><b style="font-size:16px">서버 SV-0031</b><span style="font-size:12px;color:#57606a">서버 · 사용 중 · 인프라팀</span></div><div style="padding:0 14px 10px;font-size:12px;display:flex;align-items:center;gap:8px"><span style="color:#57606a;white-space:nowrap">보안 등급</span><span style="display:inline-block;width:120px;height:8px;background:#eaeef2;border-radius:4px"><span style="display:block;width:100%;height:8px;background:#0E5C55;border-radius:4px"></span></span><span style="white-space:nowrap">1등급 · 가용성 3</span></div><div style="padding:0 14px 12px;font-size:12px;color:#57606a">장애가 나면 몇 시간 안에 복구해야 하는지, 대체 수단과 담당자가 누구인지 적을 자리가 없습니다.</div></div><div style="border:1px solid #d0d7de;border-radius:10px;background:#fff;overflow:hidden"><div style="padding:8px 12px;font-size:11px;color:#57606a;background:#FAFBFC">앱 밖 · 운영 문서 (예시)</div><div style="padding:10px 12px;font-size:12px;color:#57606a;display:flex;flex-direction:column;gap:4px"><span>복구 절차는 운영 문서 일부와 담당자 기억에 있습니다.</span><span>어느 자산이 핵심 자산인지 목록이 따로 없습니다.</span></div></div></div>
+<div style="font-size:13px;background:#FFF8E6;border:1px solid #F0D9A8;border-radius:6px;padding:7px 10px">현재: 정기 점검의 복구 리허설은 이 앱 자체만 다루며, 심사 때 내보일 자산별 복구 목표가 없습니다</div>
+<div style="border:1px solid #d0d7de;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px">
+<b style="font-size:15px">2안 · 정기 점검 한 줄만</b>
+<span style="font-size:14px;line-height:1.6">자산 화면은 그대로 두고, 정기 점검에 연 1회 "재해 복구 시험" 줄만 더합니다. 핵심 자산 목록과 복구 목표 표는 앱 밖 문서로 관리합니다.</span>
+<div style="border:1px solid #d0d7de;border-radius:10px;background:#fff;overflow:hidden"><div style="padding:8px 12px;font-size:11px;color:#57606a;background:#FAFBFC">기록 › 정기 점검 › 연 1회</div><div style="padding:10px 12px;font-size:12px">재해 복구 시험 · 2026 · 미완료 <span style="border:1px solid #d0d7de;background:#fff;border-radius:6px;padding:4px 9px;font-size:12px;white-space:nowrap">완료 기록</span></div></div>
+<div style="font-size:13px;background:#FFF8E6;border:1px solid #F0D9A8;border-radius:6px;padding:7px 10px">심사 때 내보일 것: 연 1회 시험 기록 + 앱 밖 복구 계획 문서</div>
+<div style="font-size:13px;line-height:1.65;background:#F6F8FA;border-radius:8px;padding:10px 12px"><b>이 안이 맞는 경우</b><br>회사에 업무 연속성 계획 문서가 이미 있고 핵심 자산 목록도 그 문서에서 관리하고 있어, 앱에는 시험했다는 기록만 남기면 되는 경우입니다. 개발 규모가 작습니다.</div>
+</div>
+<div style="border:1px solid #d0d7de;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px">
+<b style="font-size:15px">3안 · 앱에 두지 않음</b>
+<span style="font-size:14px;line-height:1.6">재해 대비는 업무 연속성 계획 문서로만 관리하고, 앱은 지금처럼 자기 복구 리허설만 기록합니다. 화면 변경이 없습니다.</span>
+<div style="font-size:13px;line-height:1.65;background:#F6F8FA;border-radius:8px;padding:10px 12px"><b>이 안이 맞는 경우</b><br>핵심 자산이 서버 몇 대뿐이라 심사 때 문서와 자산 목록을 직접 맞춰 보아도 부담이 작은 경우입니다.</div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:16px">
+<div style="border:2px solid #0E5C55;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px">
+<b style="font-size:16px;color:#0E5C55">1안 · 가용성 3 자산에 복구 계획 (권고)</b>
+<span style="font-size:14px;line-height:1.6">핵심 자산을 따로 표시하지 않고, 가용성 점수가 3 인 자산을 핵심 자산으로 봅니다. 그 자산의 상세에만 보안 등급 바로 아래 "복구 계획" 구획이 생기고, 복구 목표 · 대체 수단 · 복구 담당 세 줄을 보입니다. 입력은 구획 ⋯ 메뉴 "복구 계획 수정"에서 합니다.</span>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div style="border:1px solid #d0d7de;border-radius:10px;background:#fff;overflow:hidden"><div style="padding:8px 12px;font-size:11px;color:#57606a;background:#FAFBFC">자산 › 상세 › 복구 계획</div><div style="padding:10px 14px;font-size:12px;display:grid;grid-template-columns:90px 1fr;gap:6px"><span style="color:#57606a">복구 목표</span><span>4시간</span><span style="color:#57606a">대체 수단</span><span>예비 서버 SV-0032 로 전환</span><span style="color:#57606a">복구 담당</span><span><u>오세훈</u></span></div></div><div style="border:1px solid #d0d7de;border-radius:10px;background:#fff;overflow:hidden"><div style="padding:8px 12px;font-size:11px;color:#57606a;background:#FAFBFC">자산 › 상세 › 복구 계획</div><div style="padding:10px 14px;font-size:12px;display:flex;justify-content:space-between"><b>복구 계획</b><span style="color:#9D640C">복구 계획 없음</span></div></div></div>
+<span style="font-size:14px;line-height:1.6">비어 있으면 빈 줄 대신 구획 오른쪽에 주황 "복구 계획 없음" 하나만 보입니다. 목록에는 태그를 붙이지 않고 기존 선택 칸에 "핵심 자산 · 복구 계획 없음" 값을 더하며, 즉시 내보내기에 "핵심 자산 복구 계획"을 둡니다.</span>
+<div style="border:1px solid #d0d7de;border-radius:10px;background:#fff;overflow:hidden"><div style="padding:8px 12px;font-size:11px;color:#57606a;background:#FAFBFC">자산 › 목록</div><div style="padding:10px 12px;font-size:12px;display:flex;gap:8px;align-items:center"><span style="border:1px solid #d0d7de;border-radius:6px;padding:4px 8px">상태: 사용 중</span><span style="border:1px solid #0E5C55;border-radius:6px;padding:4px 8px">보안: 핵심 자산</span><span style="color:#57606a">22대 (예시)</span><span style="margin-left:auto"><u>핵심 자산 복구 계획 내보내기</u></span></div></div>
+<span style="font-size:14px;line-height:1.6">정기 점검 연 1회 구획에는 지금의 "복구 리허설" 옆에 "재해 복구 시험" 줄이 생기고, 완료하면 그 시점의 건수가 함께 남습니다.</span>
+<div style="border:1px solid #d0d7de;border-radius:10px;background:#fff;overflow:hidden"><div style="padding:8px 12px;font-size:11px;color:#57606a;background:#FAFBFC">기록 › 정기 점검 › 연 1회</div><div style="padding:10px 12px;font-size:12px">재해 복구 시험 · 2026 · 완료 · 2026/12/05 · 점검자<br><span style="color:#57606a;font-size:11px">핵심 자산 22 · 복구 계획 없음 <span style="color:#9D640C">2</span> · 시험 실시 6 (예시)</span></div></div>
+<div style="font-size:13px;background:#FFF8E6;border:1px solid #F0D9A8;border-radius:6px;padding:7px 10px">심사 때 내보일 것: 핵심 자산 복구 계획 명단 + 자산별 목표 · 담당 + 연 1회 시험 기록</div>
+<div style="font-size:14px;line-height:1.7;border-top:1px solid #d0d7de;padding-top:10px"><b>권고 사유</b><br>
+첫째, 가용성 점수가 이미 자산마다 있으므로 핵심 자산을 새로 지정하는 작업 없이 필터 한 번으로 명단이 나오고, 점수를 고치면 명단이 바로 따라갑니다. 보안 등급 1등급 직무에서 주요 직무자를 뽑는 방식과도 같은 구조입니다.<br>
+둘째, 심사 전에 복구 목표 표를 새로 만들던 작업이 "핵심 자산 복구 계획" 내보내기 한 번으로 바뀌고, 계획이 빠진 자산은 필터와 연 1회 점검 건수로 드러납니다.<br>
+셋째, 입력은 핵심 자산마다 처음 한 번(자산 20대 기준 한 시간 안팎)입니다. 자산 칸 셋과 구획 하나, 필터 값 둘, 내보내기 하나, 정기 점검 줄 하나가 늘어 개발 규모는 중간입니다.</div>
+</div>
+</div></div>
+<div style="border-top:1px solid #d0d7de;padding-top:16px;font-size:16px;line-height:1.6;color:#424a53"><b>함께 여쭐 것</b> — 회사에 업무 연속성 · 재해 복구 문서가 따로 있는지, 가용성 3 자산이 대략 몇 대인지 알려 주십시오. 주요 소프트웨어도 같은 구획을 둘지 여쭙습니다. 소프트웨어에는 가용성 점수가 없어, 둔다면 "전사 공통" 소프트웨어를 기준으로 하는 것을 권합니다.</div>
+</div></x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1760,"height":1289}}'>class Component extends DCLogic { renderVals() { return {}; } }</script>
+</body></html>
