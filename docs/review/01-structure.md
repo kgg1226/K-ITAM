@@ -6106,7 +6106,7 @@ Dependabot 버전 업데이트 설정 파일(npm · Docker · GitHub Actions, �
 
 ## R-246 · 설치처 설정값 정본 표 · 운영 배포 설정 대조
 
-**상태**: 열림 · **중요도**: 중 · 근거 03-decisions 13-292(2026-12-20 기획 판단 — 13-281 · 13-129 · 13-189, 새 화면 없음) · `docs/review/install-settings-survey.md` v0.1 · **순서**: R-241 뒤(13-332). 개발 도구: security-audit 안내 모드(비밀값 · 환경 변수 · 배포 설정).
+**상태**: 닫힘(2026-12-22, PR #730) · **중요도**: 중 · 근거 03-decisions 13-292(2026-12-20 기획 판단 — 13-281 · 13-129 · 13-189, 새 화면 없음) · `docs/review/install-settings-survey.md` v0.1 · **순서**: R-241 뒤(13-332). 개발 도구: security-audit 안내 모드(비밀값 · 환경 변수 · 배포 설정).
 
 ### 무엇
 
@@ -6119,6 +6119,8 @@ Dependabot 버전 업데이트 설정 파일(npm · Docker · GitHub Actions, �
 - 시험: 앱 코드(`app` · `core` · `lib` · `modules`)의 `process.env.X` 가 `deploy/env.example` 또는 시험 안 "개발 · 검증 전용" 목록(`NODE_ENV` · `NEXT_RUNTIME` · `DEMO_*` · `E2E_*` · `SCHEDULER` · `FILE_STORE` · `DATABASE_URL` 등)에 있고, 개발 · 검증 전용이 아닌 값은 앱 컨테이너 `environment` 에도 있는지 대조하는 구조 시험(`tests/arch`). 지금 두 값을 빼면 실패하는 것을 확인한다.
 - 열린 지적(R-237 · R-244 · R-245)이 먼저 닫혀 값이 늘었으면 그 값도 표 · 시험에 함께 넣는다.
 - 증적 대응표 1절 해당 없음(설정 문서) — 05-operations 표가 생긴 것만 PR 에 적는다.
+
+> **리뷰 307 확인(2026-12-22) — 받아들임.** 설치처 설정값 정본 표(05-operations) · 앱 컨테이너에 두 값 전달 · 예시 파일 ⇄ 앱 컨테이너 ⇄ 표 구조 시험. 운영 경보 기준은 기본값만 적었다. CI 통과 · 충돌 없음.
 
 ## R-247 · 보안 요구사항 추적표 · 구조 시험
 

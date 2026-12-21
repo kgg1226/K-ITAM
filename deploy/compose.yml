@@ -31,6 +31,10 @@ x-app: &app
     BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
     BETTER_AUTH_URL: https://${LEDGER_HOST}
     KOREAEXIM_API_KEY: ${KOREAEXIM_API_KEY:-}
+    # 소비자물가 수집(13-189). 비면 수집을 건너뛰고 "내년 예상 인상률" 은 직접 입력(R-246 전에는 넘기지 않아 늘 건너뜀)
+    ECOS_API_KEY: ${ECOS_API_KEY:-}
+    # 제보 저장소(13-129) — owner/name, `off` 면 의견함의 Git 작업 · 비공개 신고를 잠근다, 비면 제품 제보 저장소
+    FEEDBACK_REPO: ${FEEDBACK_REPO:-}
     # 회사 계정 로그인(13-282 · R-236). 셋 가운데 하나라도 비면 꺼짐
     OIDC_ISSUER: ${OIDC_ISSUER:-}
     OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
