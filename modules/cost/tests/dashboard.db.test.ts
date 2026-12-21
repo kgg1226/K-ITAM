@@ -308,7 +308,7 @@ describe('단가 플랜은 단가로 센다 — 월 단가 × 셀 시트(03-deci
 })
 
 describe('R-41 — 이번 달에 걸친 계약(이번 달에 행이 있는 계약)이 있으면 연 비용 > 0 일 때 월 환산 > 0(03-decisions 13-58 · 13-77 · 13-78)', () => {
-  // 형운님 화면 점검(2026-11-30)의 날 — 연 비용 기간이 2026/11/01~2027/10/31 이다
+  // 운영자 화면 점검(2026-11-30)의 날 — 연 비용 기간이 2026/11/01~2027/10/31 이다
   const DAY = '2026-11-30'
   const base = { vendor: null, renewDate: null, currency: 'KRW', cycle: 'ANNUAL' as const, autoRenew: false }
 
