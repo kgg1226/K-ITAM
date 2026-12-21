@@ -26,6 +26,7 @@ import { CHANGE_PERIODS, changePeriod, periodProblem, pressedChangePeriods } fro
 import { PeriodButtons } from '@/core/ui/period-buttons'
 import { Icon } from '@/core/ui/nav-icon'
 import type { ChangeSummary } from '@/core/domain/change-diff'
+import type { DeployMark } from '@/core/domain/deploy-record'
 import { ListEmpty } from '@/core/ui/list-empty'
 import { withPersonSub } from '@/core/domain/person-sub'
 
@@ -61,11 +62,37 @@ function summaryPlain(s: ChangeSummary | null): string {
  */
 function rowTitles(r: ChangeRowDto): { actor: string; target: string; summary: string } {
   const what = changeTypeDetail(r.type)
+  if (r.deploy) {
+    return {
+      actor: r.actor,
+      target: [changeEntityWord(r.entity), r.label ?? ''].filter(Boolean).join(' · '),
+      summary: deployPlain(r.deploy),
+    }
+  }
   return {
     actor: [withPersonSub(r.actor, r.actorSub), r.byManager ? '관리 책임자' : '', r.path ?? ''].filter(Boolean).join(' · '),
     target: [changeEntityWord(r.entity), r.label ? withPersonSub(r.label, r.targetSub) : ''].filter(Boolean).join(' · '),
     summary: [what, r.summary || !what ? summaryPlain(r.summary) : ''].filter(Boolean).join(' · '),
   }
+}
+
+/** 운영 배포 줄의 변경 내용 글자 — "PR #n · 성공", PR 이 없으면 결과만, 복귀면 끝에 "이전 판으로 복귀"(screens "변경 이력" 운영 배포 줄) */
+function deployPlain(d: DeployMark): string {
+  return [d.pr ? `PR #${d.pr}` : '', d.ok ? '성공' : '실패', d.restored ? '이전 판으로 복귀' : ''].filter(Boolean).join(' · ')
+}
+
+/**
+ * 운영 배포 줄의 변경 내용(13-304, 디자인 합의 change-control-survey 6절) — 성공은 무채색, 실패는 붉은 글자,
+ * 이전 판으로 자동 복귀는 주황 태그. 색만으로 뜻을 전하지 않는다 — 글자 "실패" · 태그 글이 같은 뜻이다(design-system 13-222 ⑩)
+ */
+function DeployLine({ d }: { d: DeployMark }) {
+  return (
+    <>
+      {d.pr ? `PR #${d.pr} · ` : ''}
+      {d.ok ? '성공' : <span className="changes__deploy-fail">실패</span>}
+      {d.restored && <span className="tag tag--caution">이전 판으로 복귀</span>}
+    </>
+  )
 }
 
 /** 변경 이력 행의 대상 이름 — 상세가 있고 지워지지 않은 대상이면 그 상세로 가는 링크 */
@@ -229,15 +256,22 @@ export default async function ChangesPage(props: {
                       <td><WorkTag work={changeTypeWord(r.type)} className="changes__work" /></td>
                       <td title={t.target}>
                         <span className="changes__kind">{changeEntityWord(r.entity)}</span>
+                        {/* 운영 배포 줄은 "K-ITAM · 커밋 7자" 를 고정폭으로(13-304 디자인 합의) */}
                         {/* 대상 → 그 상세(step-U 연결 이동 표). 상세가 없는 종류 · 지워진 대상은 글자 */}
-                        {r.label ? <> · <TargetName locale={locale} row={r} /></> : null}
+                        {r.label ? (r.deploy
+                          ? <> · <span className="changes__commit">{r.label}</span></>
+                          : <> · <TargetName locale={locale} row={r} /></>) : null}
                       </td>
                       {/* 변경 내용 한 줄 — core 가 전 · 후를 견줘 만든다(03-decisions 13-25) */}
                       {/* 이벤트의 고유한 말(해지 · 퇴사 처리 …)을 맨 앞에 — 작업명이 열 가지로 모인 만큼 무엇을 했는지 여기서 가른다(13-100) */}
                       <td className="changes__summary" title={t.summary}>
-                        {changeTypeDetail(r.type) && <strong className="changes__what">{changeTypeDetail(r.type)}</strong>}
-                        {changeTypeDetail(r.type) && r.summary && ' · '}
-                        {(r.summary || !changeTypeDetail(r.type)) && <SummaryText s={r.summary} />}
+                        {r.deploy ? <DeployLine d={r.deploy} /> : (
+                          <>
+                            {changeTypeDetail(r.type) && <strong className="changes__what">{changeTypeDetail(r.type)}</strong>}
+                            {changeTypeDetail(r.type) && r.summary && ' · '}
+                            {(r.summary || !changeTypeDetail(r.type)) && <SummaryText s={r.summary} />}
+                          </>
+                        )}
                       </td>
                       <td className="changes__actions">
                         {/* 정본 Ex10 의 줄 끝 ▸ · ▾ — 주소를 바꾸는 링크라 상태는 이름("상세" · "접기")으로 알린다 */}

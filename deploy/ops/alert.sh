@@ -4,6 +4,8 @@
 # 내보내면 메신저 회사가 개인정보 수탁자가 된다(06-tech-choices 와 같은 기준).
 #
 #   sh ops/alert.sh "<한 줄>"
+#   sh ops/alert.sh --notice "<한 줄>"   경보가 아닌 알림(배포 성공 — 05-operations "배포 기록과 성공 알림", 13-304).
+#                                         같은 메신저로 보내되 경보 기록(run/ops/alerts.log — 장애 기록)에는 남기지 않는다
 #
 # 메신저와 웹훅 주소는 앱과 같은 서버 설정을 쓴다 — MESSENGER(slack · teams · google-chat, 비면 slack)와
 # MESSENGER_WEBHOOK_URL(없으면 예전 이름 SLACK_WEBHOOK_URL). 환경변수에서, 없으면 배포 폴더의 .env 에서 읽는다.
@@ -11,6 +13,8 @@
 # 웹훅 주소는 비밀이다. 주소를 출력하거나 로그에 남기지 않는다(절대 규칙 9 의 취지).
 set -eu
 
+kind_of_msg=경보
+if [ "${1:-}" = --notice ]; then kind_of_msg=알림; shift; fi
 msg=${1:?보낼 글을 적는다}
 # ALERT_HOST — 경보 머리에 붙일 이름. 호스트에서 부를 때(서버 시계 점검)는 EC2 기본 이름(내부 IP 가 들어 있다) 대신 이것을 쓴다.
 host=${ALERT_HOST:-$(hostname 2>/dev/null || echo '?')}
@@ -46,16 +50,17 @@ fi
 mask() { sed -E -e 's/ip-[0-9]{1,3}(-[0-9]{1,3}){3}/[IP]/g' -e 's/[0-9]{1,3}(\.[0-9]{1,3}){3}/[IP]/g'; }
 record() {
   [ -n "$log" ] || return 0
+  [ "$kind_of_msg" = 경보 ] || return 0
   line=$(printf '%s | %s | %s | %s' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${ALERT_HOST:--}" "$1" "$msg" \
     | tr '\n' ' ' | mask)
   { mkdir -p "$(dirname "$log")" && printf '%s\n' "$line" >> "$log"; } 2>/dev/null || true
 }
 
 # 늘 표준 오류로도 남긴다 — 메신저가 막혀도 서버 로그에는 남는다.
-echo "[경보] $msg" >&2
+echo "[$kind_of_msg] $msg" >&2
 if [ -z "$url" ]; then
   record "웹훅 없음"
-  echo "[경보] MESSENGER_WEBHOOK_URL 이 없어 메신저로 보내지 못했다" >&2
+  echo "[$kind_of_msg] MESSENGER_WEBHOOK_URL 이 없어 메신저로 보내지 못했다" >&2
   exit 1
 fi
 if [ -z "$name" ]; then

@@ -6,10 +6,11 @@ import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadChangeLog } from '@/core/domain/auth/policy'
 import { Forbidden, Invalid } from '@/core/domain/errors'
-import { SEED_ACTOR, actorLabeler, actorPersonIds } from '@/core/app/account/names'
+import { DEPLOY_ACTOR, SEED_ACTOR, actorLabeler, actorPersonIds } from '@/core/app/account/names'
 import { kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
 import { changeEntityWord, changeTypeDetail, changeTypeWord } from '@/core/domain/change-words'
 import { viewChange, type ChangeItem, type ChangeSummary } from '@/core/domain/change-diff'
+import { deployMarkOf, type DeployMark } from '@/core/domain/deploy-record'
 
 export type ChangeAction = 'CREATE' | 'UPDATE' | 'DELETE'
 
@@ -28,6 +29,8 @@ export type ChangeLogInput = {
 
 /** 시드가 남긴 줄의 `source` — 화면의 수행자는 "시스템(초기 자료)"(02-data-model `change_log.source`, 03-decisions 13-26) */
 export const SEED_SOURCE = 'seed'
+/** 운영 배포가 남긴 줄의 `source` — 화면 · 내보내기의 수행자는 "자동 배포"(03-flows 6 `DEPLOY`, 03-decisions 13-304 · 리뷰 R-258) */
+export const DEPLOY_SOURCE = 'deploy'
 
 /** 목록용 — 전후 값을 담지 않는다. */
 export type ChangeRowDto = {
@@ -61,6 +64,11 @@ export type ChangeRowDto = {
   path: string | null
   /** 변경 내용 한 줄 — core 가 전 · 후를 견줘 만든다(03-decisions 13-25). 바뀐 것이 없으면 null */
   summary: ChangeSummary | null
+  /**
+   * 운영 배포 줄(`DEPLOY`)일 때만 — 화면이 변경 내용 칸을 "PR #n · 성공" · 붉은 "실패" · 주황 "이전 판으로 복귀" 로 그린다
+   * (screens "변경 이력" 운영 배포 줄, 13-304). 다른 줄에는 없다
+   */
+  deploy?: DeployMark
 }
 
 /** 상세용 — 전후 값을 담는다. */
@@ -145,9 +153,40 @@ export async function writeSeedChangeLog(
   })
 }
 
-/** 수행자 표시 — 시드 줄은 "시스템(초기 자료)", 그 밖은 계정 이름 · 이메일(screens "수행자 표시") */
+/**
+ * 운영 배포가 남기는 줄(03-flows 6 `DEPLOY`, 03-decisions 13-304 · 리뷰 R-258) — 서버 명령 `deploy:record` 만 부른다. 수행자가 없고
+ * `source` 가 `deploy` 다. 화면 · 내보내기의 수행자는 "자동 배포". 배포 기록 표(`deploy_record`)와 같은 트랜잭션이다(절대 규칙 6).
+ */
+export async function writeDeployChangeLog(
+  tx: Prisma.TransactionClient,
+  input: Omit<ChangeLogInput, 'source'>,
+): Promise<void> {
+  await tx.changeLog.create({
+    data: {
+      entity: input.entity,
+      entityId: input.entityId,
+      type: input.type,
+      label: input.label,
+      action: input.action,
+      before: toJson(input.before),
+      after: toJson(input.after),
+      actorId: null,
+      source: DEPLOY_SOURCE,
+    },
+  })
+}
+
+/** 수행자 표시 — 시드 줄은 "시스템(초기 자료)", 운영 배포 줄은 "자동 배포", 그 밖은 계정 이름 · 이메일(screens "수행자 표시") */
 function actorOf(actor: (id: string | null) => string, r: { actorId: string | null; source: string }): string {
-  return r.source === SEED_SOURCE ? SEED_ACTOR : actor(r.actorId)
+  if (r.source === SEED_SOURCE) return SEED_ACTOR
+  if (r.source === DEPLOY_SOURCE) return DEPLOY_ACTOR
+  return actor(r.actorId)
+}
+
+/** 운영 배포 줄의 표시 — `DEPLOY` 이고 `after` 가 그 모양일 때만 */
+function deployOf(r: { type: string; after: unknown }): { deploy?: DeployMark } {
+  const mark = r.type === 'DEPLOY' ? deployMarkOf(r.after) : null
+  return mark ? { deploy: mark } : {}
 }
 
 /** 수행자 이름 링크의 사람 id(13-51) — 시드 줄 · 수행자 없음 · 이어진 사람이 없는 계정은 칸이 없다 */
@@ -261,6 +300,7 @@ export async function listChanges(ctx: Ctx, f: ChangeFilter = {}): Promise<Chang
     hasDetail: r.before !== null || r.after !== null,
     ...managerMark(r.after),
     summary: viewChange(r.entity, r.before, r.after).summary,
+    ...deployOf(r),
     ...(live.has(`${r.entity}:${r.entityId}`) ? { targetId: r.entityId } : {}),
     ...(r.entity === 'person' && r.label && live.has(`person:${r.entityId}`) && subs.has(r.entityId) ? { targetSub: subs.get(r.entityId)! } : {}),
   }))
@@ -307,6 +347,7 @@ export async function getChange(ctx: Ctx, id: string): Promise<ChangeDetailDto |
     hasDetail: r.before !== null || r.after !== null,
     ...managerMark(r.after),
     ...viewChange(r.entity, r.before, r.after),
+    ...deployOf(r),
   }
 }
 
@@ -360,7 +401,7 @@ export async function listChangesForExport(
 }
 
 /** 보관 기간 정리 함수가 받는 기록 표 — 마이그레이션 `log_purge_function` 의 허용 목록과 같다. */
-export type PurgeLogTable = 'asset_event' | 'change_log' | 'login_log'
+export type PurgeLogTable = 'asset_event' | 'change_log' | 'login_log' | 'deploy_record'
 
 /**
  * 기록 표에서 `before` 보다 이른 줄을 지우고 지운 건수를 돌려준다(03-decisions 13-268, 리뷰 R-218).
@@ -384,6 +425,7 @@ const CHANGE_LOG_RETAIN_YEARS = 3
  * 지운 뒤 `CHANGE_LOG_PURGE` 한 줄(지운 건수 · 기준일)을 남기고, 이 줄도 `_PURGE` 라 다음 정리에서 남는다.
  *
  * 퇴사자의 이름 · 이메일이 라벨과 전 · 후 값에 남아도 늦어도 3년 안에 사라진다(5-3 (가)).
+ * 운영 배포 기록(`deploy_record`)도 같은 기준으로 함께 지운다 — 보관이 변경 이력과 같다(02-data-model, 13-304 ②). 지운 건수는 정리 기록에 함께 적는다.
  * 기준은 다른 정리 작업과 같다 — 오늘(한국 날짜)에서 3년 전 같은 날의 00:00. 그날 다시 돌면 지울 것이 없다.
  */
 export async function purgeChangeLog(now = new Date()): Promise<{ deleted: number; before: string }> {
@@ -391,11 +433,12 @@ export async function purgeChangeLog(now = new Date()): Promise<{ deleted: numbe
   const deleted = await prisma.$transaction(async (tx) => {
     // 정리 기록(type 이 `_PURGE` 로 끝나는 줄)은 함수가 남긴다
     const r = { count: await purgeLogBefore(tx, 'change_log', kstDayStart(before)) }
-    if (r.count === 0) return 0
+    const deploys = await purgeLogBefore(tx, 'deploy_record', kstDayStart(before))
+    if (r.count === 0 && deploys === 0) return 0
     await writeSystemChangeLog(tx, {
       entity: 'change_log', entityId: before, type: 'CHANGE_LOG_PURGE',
-      label: `변경 이력 ${r.count}건 삭제 — ${before} 이전(보관 ${CHANGE_LOG_RETAIN_YEARS}년, 정리 기록은 남김)`,
-      action: 'DELETE', before: { count: r.count, before },
+      label: `변경 이력 ${r.count}건${deploys > 0 ? ` · 배포 기록 ${deploys}건` : ''} 삭제 — ${before} 이전(보관 ${CHANGE_LOG_RETAIN_YEARS}년, 정리 기록은 남김)`,
+      action: 'DELETE', before: { count: r.count, before, ...(deploys > 0 ? { deploys } : {}) },
     })
     return r.count
   })

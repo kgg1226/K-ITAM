@@ -111,7 +111,7 @@ if [ "$MODE" = live ]; then
     sh ./ops/db-roles.sh sql | compose exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U "$PGU" -d "$PGD" > /dev/null
   }
   APPU=$(envval DB_APP_USER)
-  # 앱 역할: 기록 표 셋은 INSERT · SELECT 만, 일반 표(app_setting)는 쓰기 가능, 정리 함수 실행 가능 — 하나라도 어긋나면 'bad'
+  # 앱 역할: 기록 표(셋 + 운영 배포 기록 — 그 판 덤프에 있는 것만)는 INSERT · SELECT 만, 일반 표(app_setting)는 쓰기 가능, 정리 함수 실행 가능 — 하나라도 어긋나면 'bad'
   ROLE_CHECK_SQL="
 SELECT CASE WHEN
   NOT bool_or(has_table_privilege('$APPU', 'public.' || t, 'UPDATE') OR has_table_privilege('$APPU', 'public.' || t, 'DELETE'))
@@ -119,7 +119,8 @@ SELECT CASE WHEN
   AND has_table_privilege('$APPU', 'public.app_setting', 'UPDATE')
   AND has_function_privilege('$APPU', 'public.ledger_purge_log(text, timestamp)', 'EXECUTE')
   THEN 'ok' ELSE 'bad' END
-  FROM unnest(ARRAY['asset_event', 'change_log', 'login_log']) AS t"
+  FROM unnest(ARRAY['asset_event', 'change_log', 'login_log', 'deploy_record']) AS t
+  WHERE to_regclass('public.' || t) IS NOT NULL"
   load() { # 덤프 하나를 운영 DB 에 통째로 넣는다
     compose exec -T postgres psql -U "$PGU" -d postgres -v ON_ERROR_STOP=1 -q \
       -c "DROP DATABASE \"$PGD\" WITH (FORCE)" -c "CREATE DATABASE \"$PGD\" OWNER \"$PGU\"" &&

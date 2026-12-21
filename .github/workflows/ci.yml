@@ -125,7 +125,12 @@ jobs:
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
           echo "REGISTRY=$REGISTRY" >> "$GITHUB_ENV"
       - name: 배포(SSM) — 덤프·마이그레이션·두 벌 번갈아 띄우기·헬스체크·복귀는 deploy.sh 가 한다
+        env:
+          # 배포 기록의 PR 번호(05-operations "배포 기록과 성공 알림", 13-304 · 리뷰 R-258). 커밋 제목은 사람이 쓴 글이라
+          # 셸 명령에 끼우지 않고 환경변수로 받아 "Merge pull request #n" 의 숫자만 꺼낸다. 병합 커밋이 아니면 비운다
+          HEAD_SUBJECT: ${{ github.event.head_commit.message }}
         run: |
+          PR=$(printf '%s\n' "$HEAD_SUBJECT" | head -1 | sed -n 's/^Merge pull request #\([1-9][0-9]*\) .*/\1/p')
           # 배포 파일(Compose·nginx·스크립트)은 이미지와 같은 판으로 꺼낸다. .env·certs·run 은 서버에만 있다.
           cat > cmd.json <<JSON
           {"commands":[
@@ -134,7 +139,7 @@ jobs:
             "aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $REGISTRY",
             "docker pull $IMAGE",
             "docker run --rm --entrypoint tar $IMAGE -C /app/deploy -cf - . | tar -xf - -C /srv/ledger",
-            "bash /srv/ledger/deploy.sh $IMAGE"
+            "bash /srv/ledger/deploy.sh $IMAGE $PR"
           ]}
           JSON
           id=$(aws ssm send-command --instance-ids "$EC2_INSTANCE_ID" --document-name AWS-RunShellScript \

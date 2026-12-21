@@ -50,14 +50,16 @@ let app: PrismaClient
 let bak: PrismaClient
 const OLD = new Date('1941-03-01T00:00:00Z') // 다른 시험의 줄은 모두 이보다 늦다 — 정리 함수가 이 시험의 줄만 지운다
 const CUT = '1950-01-01T00:00:00Z'
-// 정리 함수(마이그레이션 20261219070000_log_purge_function)가 지키는 표별 보관 기간(년)
+// 정리 함수가 지키는 표별 보관 기간(년) — 함수를 마지막으로 바꾼 마이그레이션(20261222071500_deploy_record, 리뷰 R-258)에서 읽는다
 const KEEP_YEARS = (() => {
-  const sql = readFileSync('prisma/migrations/20261219070000_log_purge_function/migration.sql', 'utf8')
+  const sql = readFileSync('prisma/migrations/20261222071500_deploy_record/migration.sql', 'utf8')
   const years = (t: string) => {
     const m = sql.match(new RegExp(`WHEN '${t}' THEN INTERVAL '(\\d+) years?'`))
     return Number(m?.[1])
   }
-  return { asset_event: years('asset_event'), change_log: years('change_log'), login_log: years('login_log') }
+  return {
+    asset_event: years('asset_event'), change_log: years('change_log'), login_log: years('login_log'), deploy_record: years('deploy_record'),
+  }
 })()
 const tag = `roles-${Date.now().toString(36)}`
 
@@ -100,6 +102,10 @@ describe('앱 역할 — 기록 표는 INSERT · SELECT 만(13-268)', () => {
     expect(await codeOf(app.$executeRaw`UPDATE login_log SET ip = ip WHERE false`)).toBe('42501')
     expect(await codeOf(app.$executeRaw`DELETE FROM login_log WHERE false`)).toBe('42501')
     expect(await codeOf(app.$executeRaw`TRUNCATE change_log`)).toBe('42501')
+    // 운영 배포 기록도 기록 표다(13-304 · 리뷰 R-258)
+    expect(await codeOf(app.$executeRaw`UPDATE deploy_record SET pr = pr WHERE false`)).toBe('42501')
+    expect(await codeOf(app.$executeRaw`DELETE FROM deploy_record WHERE false`)).toBe('42501')
+    expect(await codeOf(app.$executeRaw`TRUNCATE deploy_record`)).toBe('42501')
   })
 
   it('기록 표에 쓰고 읽는 일, 일반 표 고치기는 된다', async () => {
@@ -152,6 +158,8 @@ describe('정리 함수 ledger_purge_log — 앱 역할이 지우는 유일한 �
       asset_event: constant('modules/lifecycle/service.ts', 'EVENT_RETAIN_YEARS'),
       change_log: constant('core/app/record/change-log.ts', 'CHANGE_LOG_RETAIN_YEARS'),
       login_log: constant('modules/ip-guard/service.ts', 'LOGIN_LOG_RETAIN_YEARS'),
+      // 배포 기록은 변경 이력 정리 작업이 같은 기준으로 함께 지운다(13-304 ②)
+      deploy_record: constant('core/app/record/change-log.ts', 'CHANGE_LOG_RETAIN_YEARS'),
     }).toEqual(KEEP_YEARS)
   })
 

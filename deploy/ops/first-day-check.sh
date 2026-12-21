@@ -122,7 +122,7 @@ check_615() {
   fi
 }
 
-# 6-16 DB 역할 셋 — restore.sh 의 역할 권한 확인과 같은 판정(앱 역할: 기록 표 셋 INSERT 만 · 일반 표 쓰기 · 정리 함수 실행)에
+# 6-16 DB 역할 셋 — restore.sh 의 역할 권한 확인과 같은 판정(앱 역할: 기록 표 INSERT 만 · 일반 표 쓰기 · 정리 함수 실행)에
 # 백업 역할이 기록 표를 읽을 수 있는지를 더한다. 역할 이름 · 비밀번호 · 접속 문자열은 찍지 않는다. "다음 날 정기 덤프 성공" 은 날이 지나야 본다
 check_616() {
   if ! has docker; then row 6-16 '확인 불가' 'docker 없음'; return; fi
@@ -135,7 +135,8 @@ check_616() {
   AND has_function_privilege('$appu', 'public.ledger_purge_log(text, timestamp)', 'EXECUTE')
   THEN 'ok' ELSE 'bad' END || ' ' ||
   CASE WHEN bool_and(has_table_privilege('$baku', 'public.' || t, 'SELECT')) THEN 'ok' ELSE 'bad' END
-  FROM unnest(ARRAY['asset_event', 'change_log', 'login_log']) AS t"
+  FROM unnest(ARRAY['asset_event', 'change_log', 'login_log', 'deploy_record']) AS t
+  WHERE to_regclass('public.' || t) IS NOT NULL"
   got=$(compose exec -T postgres psql -X -U "$pgu" -d "$pgd" -v ON_ERROR_STOP=1 -At -c "$sql" 2>/dev/null | tail -1)
   case "$got" in
     'ok ok') row 6-16 통과 '앱 역할 권한 ok · 백업 역할 읽기 ok — 다음 날 정기 덤프 성공은 따로 본다' ;;

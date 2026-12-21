@@ -1067,3 +1067,88 @@ describe('감시 신호 — ops/heartbeat.sh · backup/backup.sh', () => {
     for (const k of ['HEARTBEAT_URL', 'BACKUP_HEARTBEAT_URL']) expect(read('deploy/env.example')).toMatch(new RegExp(`^${k}=$`, 'm'))
   })
 })
+
+/**
+ * 운영 배포 기록 · 성공 알림(05-operations "배포 기록과 성공 알림", 03-decisions 13-304 · 리뷰 R-258).
+ * 배포의 실패 길 넷이 모두 단계를 붙여 기록하고, 성공은 요청을 넘긴 뒤 기록 · 알림하며, 둘 다 배포 결과를 바꾸지 않는다.
+ * 커밋 · PR 값은 꼴이 맞을 때만 넘긴다 — 커밋 제목(사람이 쓴 글)은 셸 명령에 끼우지 않는다.
+ */
+describe('배포 기록 · 성공 알림 — deploy.sh · ci.yml · ops/alert.sh', () => {
+  const lines = read('deploy/deploy.sh').split('\n').map((l) => l.replace(/(^|\s)#.*$/, '').trim())
+  const at = (re: RegExp) => lines.findIndex((l) => re.test(l))
+
+  it('실패 길은 모두 fail <단계> 로 끝난다 — 경보만 내고 끝나는 실패가 없다', () => {
+    expect(lines.filter((l) => /^alert "배포 실패/.test(l)), '기록 없이 경보만 내는 실패').toEqual([])
+    const stages = lines.map((l) => /^(?:db_roles \|\| )?fail (\w+) /.exec(l)?.[1]).filter(Boolean)
+    expect(stages).toEqual(['ROLES', 'MIGRATE', 'ROLES', 'HEALTH', 'NGINX'])
+    // 이전 판으로 복귀는 요청을 넘겼다가 되돌린 NGINX 에서만, 이전 벌이 있을 때만
+    expect(lines.find((l) => l.startsWith('fail NGINX '))).toMatch(/"\$\(\[ "\$ACTIVE" != none \] && echo yes\)"$/)
+    expect(lines.filter((l) => /^fail (ROLES|MIGRATE|HEALTH) /.test(l)).every((l) => !l.includes('echo yes'))).toBe(true)
+  })
+
+  it('성공 기록 · 알림은 요청을 넘긴 뒤, 지난 이미지 정리 앞 — 실패해도 경보만', () => {
+    const done = at(/^setstate ACTIVE "\$NEXT"$/)
+    const rec = at(/^record_deploy OK "app-\$NEXT" \|\| alert /)
+    const note = at(/^notice "배포 완료 · /)
+    const prune = at(/^prune_old_images \|\| alert /)
+    expect(done).toBeGreaterThan(-1)
+    expect(rec).toBeGreaterThan(done)
+    expect(note).toBeGreaterThan(rec)
+    expect(prune).toBeGreaterThan(note)
+    expect(lines.find((l) => l.startsWith('notice() {'))).toContain('|| true')
+  })
+
+  /** deploy.sh 머리의 커밋 · PR 읽기를 그대로 떼어 bash 로 돌린다 */
+  const parse = (image: string, pr: string) => {
+    const from = at(/^COMMIT=\$\{IMAGE##\*:\}$/)
+    const to = at(/^case "\$PR" in /)
+    const snippet = lines.slice(from, to + 1).join('\n')
+    const r = spawnSync('bash', ['-euc', `IMAGE="$1"; set -- "$1" "$2"\n${snippet}\nprintf '%s|%s' "$COMMIT" "$PR"`, 'x', image, pr], { encoding: 'utf8' })
+    return r.stdout
+  }
+  it('커밋은 이미지 태그가 16진수 7 ~ 40자일 때만, PR 은 0 으로 시작하지 않는 숫자만', () => {
+    const sha = '9f3c2e1aa0b1c2d3e4f5061728394a5b6c7d8e9f'
+    expect(parse(`123456789012.dkr.ecr.ap-northeast-2.amazonaws.com/ledger:${sha}`, '131')).toBe(`${sha}|131`)
+    expect(parse('registry.example.com/ledger:latest', '')).toBe('|')
+    expect(parse('registry.example.com/ledger:abc', '7')).toBe('|7')
+    expect(parse(`registry.example.com/ledger:${sha}0`, '')).toBe('|')
+    expect(parse(`registry.example.com/ledger:${sha}`, '12;rm')).toBe(`${sha}|`)
+    expect(parse(`registry.example.com/ledger:${sha}`, '012')).toBe(`${sha}|`)
+  })
+
+  it('CI 는 병합 커밋 제목에서 PR 번호의 숫자만 꺼낸다 — 제목은 환경변수로 받는다', () => {
+    const ci = read('.github/workflows/ci.yml')
+    expect(ci).toMatch(/^\s+HEAD_SUBJECT: \$\{\{ github\.event\.head_commit\.message \}\}$/m)
+    expect(ci).toMatch(/"bash \/srv\/ledger\/deploy\.sh \$IMAGE \$PR"/)
+    expect(ci).not.toMatch(/run: [^\n]*\$\{\{ github\.event\.head_commit/)
+    const line = ci.split('\n').map((l) => l.trim()).find((l) => l.startsWith('PR=$(printf'))!
+    const pr = (subject: string) => spawnSync('bash', ['-c', `${line}\nprintf '%s' "$PR"`], {
+      encoding: 'utf8', env: { PATH: '/usr/bin:/bin', HEAD_SUBJECT: subject } as unknown as NodeJS.ProcessEnv,
+    }).stdout
+    expect(pr('Merge pull request #131 from kgg1226/claude/r258-deploy-log\n\n본문')).toBe('131')
+    expect(pr('문서: 고침')).toBe('')
+    expect(pr('Merge pull request #0 from x')).toBe('')
+    expect(pr('x\nMerge pull request #5 from y')).toBe('')
+    expect(pr('Merge pull request #12$(id) from y')).toBe('')
+  })
+
+  it('성공 알림(--notice)은 같은 메신저로 보내되 경보 기록에는 남기지 않는다', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'r258-'))
+    const bin = mkdtempSync(join(tmpdir(), 'r258-bin-'))
+    const sent = join(dir, 'sent')
+    writeFileSync(join(bin, 'curl'), `#!/bin/sh\nfor a in "$@"; do printf '%s\\n' "$a"; done > "${sent}"; exit 0\n`, { mode: 0o755 })
+    const log = join(dir, 'ops', 'alerts.log')
+    const run = (...args: string[]) => spawnSync('sh', [join(ROOT, 'deploy/ops/alert.sh'), ...args], {
+      cwd: dir, encoding: 'utf8',
+      env: { PATH: `${bin}:/usr/bin:/bin`, ALERT_LOG: log, ALERT_HOST: 'ledger-host', SLACK_WEBHOOK_URL: 'https://hooks.slack.com/services/T0/B0/x' } as unknown as NodeJS.ProcessEnv,
+    })
+    const ok = run('--notice', '배포 완료 · PR #131 · 9f3c2e1 · 2026/12/19 21:05')
+    expect(ok.status).toBe(0)
+    expect(ok.stderr).toContain('[알림] 배포 완료')
+    expect(readFileSync(sent, 'utf8')).toContain('{"text":"[K-ITAM · ledger-host] 배포 완료 · PR #131 · 9f3c2e1 · 2026/12/19 21:05"}')
+    expect(existsSync(log)).toBe(false)
+    // 경보는 그대로 남는다
+    expect(run('배포 실패 — 시험').status).toBe(0)
+    expect(readFileSync(log, 'utf8')).toContain('| 보냄 | 배포 실패 — 시험')
+  })
+})

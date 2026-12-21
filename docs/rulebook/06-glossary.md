@@ -312,6 +312,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `CHANGE_LOG_PURGE` | 시스템 | 보관 기간 정리 |
 | `LOGIN_LOG_PURGE` | 시스템 | 보관 기간 정리 |
 | `LOG_REVIEW` | 생성 | 로그 점검 |
+| `DEPLOY` | 시스템 | — |
 | `PERIODIC_CHECK` | 생성 | 정기 점검 |
 | `ACCESS_LOCATION_IMPORT` | 생성 | 접속 위치 가져오기 |
 | `ACCESS_LOCATION_REVIEW` | 수정 | 접속 위치 확인 |
@@ -457,6 +458,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `license_plan` | 플랜 |
 | `login_log` | 로그인 이력 |
 | `log_review` | 로그 점검 |
+| `deploy` | 배포 |
 | `periodic_check` | 정기 점검 |
 | `access_location` | 접속 위치 |
 | `training_completion` | 교육 이수 |
@@ -516,6 +518,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `closedAt` | 마감 시각 |
 | `closedBy` | 마감한 사람 |
 | `code` | 코드 |
+| `commit` | 커밋 |
 | `companyName` | 회사명 |
 | `companyWide` | 전사 공통 |
 | `confirmedAt` | 확정 시각 |
@@ -525,6 +528,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `createdCount` | 생성 건수 |
 | `currency` | 통화 |
 | `cycle` | 주기 |
+| `deploys` | 배포 기록 수 |
 | `email` | 이메일 |
 | `enabled` | 켜짐 |
 | `endDate` | 종료일 |
@@ -591,6 +595,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `permanent` | 영구 |
 | `personId` | 임직원 |
 | `planId` | 플랜 |
+| `pr` | PR |
 | `previousId` | 이전 계약 |
 | `reason` | 사유 |
 | `releasedAt` | 해제 시각 |
@@ -600,6 +605,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `requestedAt` | 요청 시각 |
 | `requestedBy` | 요청한 사람 |
 | `required` | 필수 |
+| `restored` | 이전 판 복귀 |
 | `result` | 결과 |
 | `retainUntil` | 파기 예정일 |
 | `revertedAt` | 취소 시각 |
@@ -620,6 +626,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `softwareId` | 소프트웨어 |
 | `sortOrder` | 순서 |
 | `source` | 출처 |
+| `stage` | 실패 단계 |
 | `startDate` | 시작일 |
 | `rejectReason` | 반려 사유 |
 | `status` | 상태 |
@@ -694,6 +701,8 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `account_request` | `source` | `AccountRequestSource` |
 | `account_request` | `status` | `AccountRequestStatus` |
 | `contract` | `cycle` | `ContractCycle` |
+| `deploy` | `result` | `DeployResult` |
+| `deploy` | `stage` | `DeployStage` |
 | `export_snapshot` | `origin` | `ExportOrigin` |
 | `feedback` | `kind` | `FeedbackKind` |
 | `feedback` | `status` | `FeedbackStatus` |
@@ -806,6 +815,12 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `FeedbackStatus` | `GIT_REGISTERED` | Git 작업 등록 | GitHub 이슈로 올렸다 — 개발이 진행 중이다(파랑) |
 | `FeedbackStatus` | `DONE` | 완료 | 반영을 확인했다(초록 — 초록은 완료에만, 13-71) |
 | `FeedbackStatus` | `REJECTED` | 반려 | 하지 않기로 했다. 사유가 있다(회색, 13-113) |
+| `DeployResult` | `OK` | 성공 | 운영 배포가 끝났고 새 판이 요청을 받는다(05-operations "배포 기록과 성공 알림", 13-304) |
+| `DeployResult` | `FAIL` | 실패 | 운영 배포가 실패했다. 이전 판이 그대로(또는 되돌려) 요청을 받는다. 변경 이력에서 붉은 글자 |
+| `DeployStage` | `ROLES` | DB 역할 | 배포가 DB 역할 · 권한을 맞추다 멈췄다 |
+| `DeployStage` | `MIGRATE` | 마이그레이션 | 마이그레이션이 실패했다. 스키마는 앞으로만 간다(05-operations "배포") |
+| `DeployStage` | `HEALTH` | 새 판 헬스체크 | 새 벌이 헬스체크를 통과하지 못해 요청을 넘기지 않았다 |
+| `DeployStage` | `NGINX` | 전환 뒤 헬스체크 | 요청을 새 벌로 넘긴 뒤 nginx 를 거친 헬스체크가 실패해 이전 벌로 되돌렸다(이전 판으로 복귀) |
 | `LogReviewResult` | `OK` | 이상 없음 | 지난달 로그인 이력 · 변경 이력을 점검했고 이상이 없었다(03-flows 25) |
 | `LogReviewResult` | `ISSUE` | 이상 있음 | 점검에서 이상을 찾았다. 메모에 내용과 조치를 적는다(주황, 13-241) |
 | `RemoteAccessSource` | `VPN` | VPN | 원격 접속 기록을 VPN 에서 내보냈다. 출처를 두기 전(리뷰 R-235)의 기록도 이 값이다 |

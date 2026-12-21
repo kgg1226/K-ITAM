@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **63개**(2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **64개**(2026-12-22 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 운영자, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
 
@@ -983,6 +983,20 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 `core` 의 표다. 결과 화면 머리의 "yyyy/mm/dd HH:mm 자동 대조" · 건수와 외부 연동 줄이 읽는다. 1년 뒤 지운다(하루 한 줄).
 
+### deploy_record — 운영 배포 기록 · ISMS-P 2.8.6 · 2.9.1 (2026-12-22, 03-decisions 13-304 · 리뷰 R-258)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| at | 기록 시각 — 배포가 끝난(성공 또는 실패가 정해진) 시각 |
+| commit | 배포한 커밋. 소문자 16진수 7 ~ 40자 — 이미지 태그(CI 는 커밋 전체 40자)와 같다 |
+| pr? | 그 커밋을 main 에 넣은 PR 번호. CI 가 병합 커밋 제목("Merge pull request #n …")에서 읽는다. 병합 커밋이 아니면(직접 푸시 · 손으로 돌린 배포) 비운다 |
+| result | `OK` · `FAIL` |
+| restored | 이전 판으로 자동 복귀했나. 요청을 새 벌로 넘겼다가 nginx 를 거친 헬스체크가 실패해 이전 벌로 되돌렸을 때만 참이다. 넘기기 전에 멈춘 실패(역할 · 마이그레이션 · 새 벌 헬스체크)는 이전 벌이 그대로 받았으므로 거짓 |
+| stage? | 실패한 단계 `ROLES` · `MIGRATE` · `HEALTH` · `NGINX`(05-operations "배포 기록과 성공 알림"). 성공이면 비운다 |
+
+`core` 의 표다. `deploy.sh` 가 배포 끝에 요청을 받는 벌 컨테이너에서 서버 명령(`npm run deploy:record`)으로 한 줄 넣고, 같은 트랜잭션에서 `change_log` `DEPLOY`(대상 종류 `deploy`, `source = deploy`, 수행자 없음 → 화면 "자동 배포")를 남긴다(03-flows 6). 고치거나 지우지 않는다 — **기록 표**다(앱 역할은 INSERT · SELECT 만, 13-268 · `deploy/ops/db-roles.sh`). 변경 이력과 같이 3년 뒤 변경 이력 정리 작업이 정리 함수로 함께 지운다. 월간 내보내기의 `배포 기록.csv` 가 읽는다(03-flows 15).
+
 ---
 
 ## 보관 기간 정리
@@ -993,6 +1007,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 |---|---|
 | 자산 이력 | 3년 |
 | 변경 이력(`change_log`) | 3년 — 보관 기간 정리 줄(`*_PURGE`)은 남긴다 |
+| 운영 배포 기록(`deploy_record`) | 3년 — 변경 이력과 같다. 변경 이력 정리 작업이 함께 지운다(13-304 ②) |
 | 권한 변경 (그룹·개별 권한·공개 범위 포함) | 5년 |
 | 할당·해제 요청 | 3년 |
 | 의견(닫힌 것 — 완료 · 반려, 마지막으로 바뀐 날부터) | 3년 |
