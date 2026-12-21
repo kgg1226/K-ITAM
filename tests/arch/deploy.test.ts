@@ -962,3 +962,108 @@ describe('배포 스크립트 — 서버에 남는 덤프 보관 기간(13-276 �
     expect(read('deploy/restore.sh')).toMatch(/run\/dumps\/before-restore-\$stamp\.dump/)
   })
 })
+
+/**
+ * 감시 신호(03-decisions 13-287 · 리뷰 R-241, 05-operations "감시 신호가 끊겼을 때"). 가짜 curl 을 둔 PATH 로 돌린다.
+ * 주소가 없으면 아무것도 하지 않고, 가동 신호는 /api/health 가 ok 일 때만, 백업 신호는 백업이 성공한 뒤에만 보낸다.
+ * 어느 경우든 0 으로 끝나고(백업 · 앱에 영향 없음) 주소를 출력하지 않는다.
+ */
+describe('감시 신호 — ops/heartbeat.sh · backup/backup.sh', () => {
+  const UP = 'https://hc.example.com/ping/up-secretEXAMPLE'
+  const BK = 'https://hc.example.com/ping/backup-secretEXAMPLE'
+  const fakeBin = (files: Record<string, string>) => {
+    const bin = mkdtempSync(join(tmpdir(), 'r241-bin-'))
+    for (const [name, body] of Object.entries(files)) writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 })
+    return bin
+  }
+  /** 가짜 curl — 부른 인자를 한 번에 한 줄로 적는다. health 가 들어간 호출은 HEALTH 로, 그 밖은 SEND 로 끝난다. */
+  const beat = (kind: string, env: Record<string, string>, health = 0, send = 0) => {
+    const dir = mkdtempSync(join(tmpdir(), 'r241-'))
+    const calls = join(dir, 'calls')
+    const bin = fakeBin({
+      curl: `printf '%s\\n' "$*" >> "${calls}"; case "$*" in *api/health*) exit ${health} ;; *) echo "curl: (7) $*" >&2; exit ${send} ;; esac`,
+    })
+    const out = spawnSync('sh', [join(ROOT, 'deploy/ops/heartbeat.sh'), kind], {
+      cwd: dir, encoding: 'utf8',
+      // 바깥 환경을 물려받지 않는다 — 돌리는 사람의 HEARTBEAT_URL 로 신호가 나가지 않게
+      env: { PATH: `${bin}:/usr/bin:/bin`, ...env } as unknown as NodeJS.ProcessEnv,
+    })
+    const list = existsSync(calls) ? readFileSync(calls, 'utf8').trim().split('\n') : []
+    return { status: out.status, out: String(out.stdout) + String(out.stderr), calls: list }
+  }
+
+  it('주소가 없으면 아무것도 보내지 않고 조용히 끝난다', () => {
+    for (const kind of ['up', 'backup']) {
+      const r = beat(kind, { LEDGER_HOST: 'itam.example.com' })
+      expect(r.status).toBe(0)
+      expect(r.calls).toEqual([])
+      expect(r.out).toBe('')
+    }
+  })
+
+  it('가동 신호 — nginx 를 거친 /api/health 가 ok 일 때만, 이름 · 인증서는 접속 주소로 확인한다', () => {
+    const ok = beat('up', { HEARTBEAT_URL: UP, LEDGER_HOST: 'itam.example.com' })
+    expect(ok.status).toBe(0)
+    expect(ok.calls).toHaveLength(2)
+    expect(ok.calls[0]).toContain('--connect-to itam.example.com:443:nginx:443 https://itam.example.com/api/health')
+    expect(ok.calls[0]).not.toMatch(/(^| )-k( |$)|--insecure/)
+    expect(ok.calls[1]).toContain(UP)
+    expect(ok.calls.join('\n')).toContain('--max-time 5')
+
+    const down = beat('up', { HEARTBEAT_URL: UP, LEDGER_HOST: 'itam.example.com' }, 22)
+    expect(down.status).toBe(0)
+    expect(down.calls).toHaveLength(1)
+    expect(down.out).toContain('가동 신호를 보내지 않았다')
+    expect(down.out).not.toContain('secretEXAMPLE')
+
+    const noHost = beat('up', { HEARTBEAT_URL: UP })
+    expect(noHost.status).toBe(0)
+    expect(noHost.calls).toEqual([])
+  })
+
+  it('보내지 못해도 0 으로 끝나고 주소를 출력하지 않는다 · https:// 만 받는다', () => {
+    const fail = beat('backup', { BACKUP_HEARTBEAT_URL: BK }, 0, 7)
+    expect(fail.status).toBe(0)
+    expect(fail.calls).toHaveLength(1)
+    expect(fail.out).toContain('보내지 못했다(backup)')
+    expect(fail.out).not.toContain('secretEXAMPLE')
+
+    const plain = beat('backup', { BACKUP_HEARTBEAT_URL: 'http://hc.example.com/ping/x' })
+    expect(plain.status).toBe(0)
+    expect(plain.calls).toEqual([])
+    expect(plain.out).toContain('https:// 로 시작해야 한다')
+    expect(plain.out).not.toContain('hc.example.com')
+  })
+
+  it('백업 신호는 덤프가 백업 위치에 올라간 뒤에만 — pg_dump · 올리기가 실패하면 보내지 않는다', () => {
+    const run = (env: Record<string, string>) => {
+      const dir = mkdtempSync(join(tmpdir(), 'r241-bk-'))
+      const marks = join(dir, 'beats')
+      // backup.sh 를 그대로 쓰되 /backup/ 자리를 시험 폴더로 바꾼다. env.sh · heartbeat.sh 는 가짜
+      writeFileSync(join(dir, 'backup.sh'), read('deploy/backup/backup.sh').replaceAll('/backup/', `${dir}/`))
+      writeFileSync(join(dir, 'env.sh'), [
+        'alert() { :; }', 'BACKUP_TARGET=local',
+        'store_put() { [ -z "${PUT_FAIL:-}" ]; }', 'store_prune() { :; }',
+      ].join('\n'))
+      writeFileSync(join(dir, 'heartbeat.sh'), `echo "$1" >> "${marks}"`)
+      const bin = fakeBin({ pg_dump: '[ -z "${DUMP_FAIL:-}" ] || exit 1; while [ $# -gt 0 ]; do [ "$1" = -f ] && echo x > "$2"; shift; done; exit 0' })
+      const out = spawnSync('sh', [join(dir, 'backup.sh'), 'daily'], {
+        cwd: dir, encoding: 'utf8',
+        env: { PATH: `${bin}:/usr/bin:/bin`, POSTGRES_USER: 'u', POSTGRES_DB: 'd', ...env } as unknown as NodeJS.ProcessEnv,
+      })
+      return { status: out.status, beats: existsSync(marks) ? readFileSync(marks, 'utf8').trim() : '' }
+    }
+    expect(run({})).toEqual({ status: 0, beats: 'backup' })
+    expect(run({ DUMP_FAIL: '1' })).toEqual({ status: 1, beats: '' })
+    expect(run({ PUT_FAIL: '1' })).toEqual({ status: 1, beats: '' })
+  })
+
+  it('backup 컨테이너가 스크립트와 주소를 받는다 — Dockerfile · compose · crontab · env.example', () => {
+    expect(read('deploy/backup/Dockerfile')).toMatch(/^COPY ops\/heartbeat\.sh \/backup\/heartbeat\.sh$/m)
+    const yml = read('deploy/compose.yml')
+    expect(yml).toMatch(/^\s+HEARTBEAT_URL: \$\{HEARTBEAT_URL:-\}$/m)
+    expect(yml).toMatch(/^\s+BACKUP_HEARTBEAT_URL: \$\{BACKUP_HEARTBEAT_URL:-\}$/m)
+    expect(read('deploy/backup/crontab')).toMatch(/^\*\/5 \* \* \* \*\s+\/backup\/heartbeat\.sh up\b/m)
+    for (const k of ['HEARTBEAT_URL', 'BACKUP_HEARTBEAT_URL']) expect(read('deploy/env.example')).toMatch(new RegExp(`^${k}=$`, 'm'))
+  })
+})

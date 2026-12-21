@@ -173,6 +173,11 @@ services:
       # 경보 기록 · 용량 기록(05-operations "장애 기록", review R-223) — 호스트 스크립트와 같은 run/ops 폴더에 남긴다
       ALERT_LOG: /ops-log/alerts.log
       CAPACITY_LOG: /ops-log/capacity.log
+      # 감시 신호(13-287 · 리뷰 R-241) — 설치처가 고른 감시 서비스의 신호 주소 둘. 비면 보내지 않는다.
+      # LEDGER_HOST 는 가동 신호 전에 nginx 를 거친 /api/health 를 이 이름 · 인증서로 확인하는 데 쓴다
+      HEARTBEAT_URL: ${HEARTBEAT_URL:-}
+      BACKUP_HEARTBEAT_URL: ${BACKUP_HEARTBEAT_URL:-}
+      LEDGER_HOST: ${LEDGER_HOST}
     volumes:
       - ./certs:/certs:ro
       - ./run/ops:/ops-log

@@ -3,3 +3,5 @@
 0  4 * * *  /backup/backup.sh daily  >> /proc/1/fd/1 2>&1
 0  5 * * *  /backup/verify.sh        >> /proc/1/fd/1 2>&1
 30 5 * * *  /backup/check.sh         >> /proc/1/fd/1 2>&1
+# 가동 신호(13-287 · 리뷰 R-241) — HEARTBEAT_URL 이 없으면 아무것도 하지 않는다
+*/5 * * * *  /backup/heartbeat.sh up    >> /proc/1/fd/1 2>&1
