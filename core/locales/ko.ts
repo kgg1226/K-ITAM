@@ -346,6 +346,8 @@ export function transitionText(d: {
 export const authText = {
   wrongCredentials: '아이디 또는 비밀번호가 올바르지 않습니다.',
   wrongCurrentPassword: '현재 비밀번호가 올바르지 않습니다.',
+  /** 비밀번호 변경 — 새 비밀번호가 내장 목록에 있다(03-decisions 13-305). 저장을 누른 뒤에만 */
+  commonPassword: '자주 쓰이거나 유출된 비밀번호입니다',
   /** 비밀번호 변경 화면 — `mustChangePassword` 가 참일 때만(강제로 온 사람). 스스로 들어온 사람에게는 문장이 없다(리뷰 R-80 다). */
   mustChangePassword: '최초 로그인입니다. 비밀번호를 바꿔야 다음으로 넘어갑니다.',
   /** 403. 차단된 IP 의 모든 요청과, 목록 밖 시스템 운영자 로그인에 같은 문구로 답한다(03-flows 2). */
