@@ -2,7 +2,7 @@
 
 테이블 **63개**(2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
-> **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 형운님, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
+> **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 운영자, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
 
 > **이름 충돌 주의.** Better Auth 가 `account` 테이블을 만든다. 소프트웨어 계정 테이블은 `software_account` 로 둔다. 모듈 이름은 `account` 로 쓰되 테이블만 다르게 한다.
 
@@ -91,7 +91,7 @@ append-only. 수정·삭제하지 않는다. **DB 권한으로 막는다(13-268)
 
 ### org — 조직
 
-id, parentId(자기참조), name, sortOrder, headId, version, createdAt, updatedAt. 상·하위 구조이며 조직 수와 이름 모두 편집 가능. **같은 상위(최상위끼리 포함) 아래 같은 이름을 둘 수 없다**(2026-12-04 형운님, 03-decisions 13-178) — 앞뒤 공백을 뺀 이름으로, 대소문자는 가린다. 이미 겹쳐 있는 행이 있을 수 있어 DB 유일 인덱스가 아니라 service 가 만들기 · 이름 바꾸기 · 상위 옮기기에서 같은 트랜잭션 안에 확인한다. 상위가 다르면 같은 이름을 허용한다.
+id, parentId(자기참조), name, sortOrder, headId, version, createdAt, updatedAt. 상·하위 구조이며 조직 수와 이름 모두 편집 가능. **같은 상위(최상위끼리 포함) 아래 같은 이름을 둘 수 없다**(2026-12-04 운영자, 03-decisions 13-178) — 앞뒤 공백을 뺀 이름으로, 대소문자는 가린다. 이미 겹쳐 있는 행이 있을 수 있어 DB 유일 인덱스가 아니라 service 가 만들기 · 이름 바꾸기 · 상위 옮기기에서 같은 트랜잭션 안에 확인한다. 상위가 다르면 같은 이름을 허용한다.
 
 | 칸 | 타입 | 비고 |
 |---|---|---|
@@ -207,7 +207,7 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | assetNoSeq | 일련번호 카운터 |
 | notifyChannels | jsonb. 채널별로 보낼 알림 종류. 지금은 `{"slack": [...]}` 하나다 — **메신저로도 보낼 종류의 목록이 여기 한 곳에 있다**(5-2, 열쇠 이름 `slack` 은 메신저 선택 이전 그대로 — 리뷰 R-234). 기본값은 5-2 의 기본 5종이고 마이그레이션이 넣는다. 코드는 이 값을 읽고, 목록을 따로 적지 않는다. 고치는 화면은 관리자 설정 › 알림 · 메신저다(2026-11-23, U-22) |
 | messenger | `Messenger` enum(`NONE` · `SLACK` · `TEAMS` · `GOOGLE_CHAT`), 기본 `SLACK`. 알림을 보낼 메신저(2026-12-20, 03-decisions 13-281 · 리뷰 R-234). `NONE` 이면 새 알림은 `SYSTEM` 으로만 만든다. 바꾸면 웹훅 주소를 함께 지운다(03-flows 17) |
-| messengerWebhookUrl | text, 빈 값 허용. 열 이름은 `slack_webhook_url` 그대로(이름 바꾸기 마이그레이션은 두 판으로 나눠야 해 운영 전에는 하지 않는다 — tests/arch/migration). 관리자 설정 › 알림 · 메신저의 "웹훅 주소" 칸에 넣은 주소(2026-12-02 형운님, 03-decisions 13-147 · 13-281). 선택한 메신저가 만드는 꼴만 받는다(03-flows 17). **서버 설정 `MESSENGER_WEBHOOK_URL`(옛 이름 `SLACK_WEBHOOK_URL`)이 있으면 그것이 먼저다.** 화면 · dto · 로그 · 변경 이력에 값을 싣지 않는다(끝 네 자리만 화면에) |
+| messengerWebhookUrl | text, 빈 값 허용. 열 이름은 `slack_webhook_url` 그대로(이름 바꾸기 마이그레이션은 두 판으로 나눠야 해 운영 전에는 하지 않는다 — tests/arch/migration). 관리자 설정 › 알림 · 메신저의 "웹훅 주소" 칸에 넣은 주소(2026-12-02 운영자, 03-decisions 13-147 · 13-281). 선택한 메신저가 만드는 꼴만 받는다(03-flows 17). **서버 설정 `MESSENGER_WEBHOOK_URL`(옛 이름 `SLACK_WEBHOOK_URL`)이 있으면 그것이 먼저다.** 화면 · dto · 로그 · 변경 이력에 값을 싣지 않는다(끝 네 자리만 화면에) |
 | visibility | jsonb. **정보 공개 범위**(2026-11-23, U-11). `{ "software.holder": { "general": false, "manager": true }, … }`(키 이름 2026-11-24 — 05-questions U4-6). 키가 없으면 그 정보를 가진 모듈이 선언한 기본값을 쓴다. 바꾸면 `permission_change`(`VISIBILITY`)에 남는다 |
 | jobDefaultRequestsFrom | timestamptz? (2026-11-25, 05-questions U8-2 (나)). 직무 기본 라이선스 자동 요청을 켠 시각. **비면 꺼짐**(기본). `jobAssignedAt` 이 이 시각 이후인 사람만 대상이다(03-flows 21). `account` 가 `software` 수정 권한으로 관리자 설정 › 라이선스에서 켜고 끄며, `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다 |
 | mediaReviewCycle | `QUARTER` · `HALF` · `YEAR`, 기본 `HALF`(2026-12-17, 03-decisions 13-255). 정기 점검 "보조저장매체 실태 점검" 주기. 최고 관리자 설정에서 바꾸고 `change_log` `SETTING_UPDATE` 에 남는다 |
@@ -773,7 +773,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 ---
 
-## 형운님 화면 점검 뒤 (1)
+## 운영자 화면 점검 뒤 (1)
 
 ### feedback — 의견 (2026-12-01, 리뷰 R-46 · 03-decisions 13-71 · 13-75 · 13-111 ~ 13-115)
 

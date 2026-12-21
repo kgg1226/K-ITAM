@@ -1,6 +1,6 @@
 # 회사 계정으로 로그인(SSO) — 조사
 
-> v0.3 · 2026-12-20 — 형운님 Q43 "1안" → 03-decisions 13-282 · 지적 R-236.
+> v0.3 · 2026-12-20 — 운영자 Q43 "1안" → 03-decisions 13-282 · 지적 R-236.
 > v0.2 · 2026-12-17 (디자인 상의 · 결정 보드 Q43 게시, 7절) · v0.1 · 2026-12-17 · 기획 후보 P-15 의 첫 걸음(`planning-backlog.md`). 코드 · 화면은 바꾸지 않는다.
 
 ## 1. 왜
@@ -25,7 +25,7 @@
 ## 3. 바깥 사실
 
 - Better Auth SSO 플러그인은 OIDC · SAML 공급자 등록, 이메일 도메인으로 공급자 고르기, 첫 로그인 때 사용자 만들기(provisioning)를 문서로 안내한다. 사용자 목록을 공급자 쪽에서 밀어 넣는 SCIM 플러그인도 따로 있다. 출처: [SSO](https://www.better-auth.com/docs/plugins/sso) · [SSO users and organizations](https://better-auth.com/docs/plugins/sso/provisioning) · [SCIM](https://better-auth.com/docs/plugins/scim). 1.7 에서의 세부 옵션 이름은 개발 때 확인 [불확실].
-- Google Workspace · Microsoft Entra ID 등 주요 회사 계정 서비스는 OIDC 를 지원한다. **어느 서비스를 쓰는지는 설치처마다 다르다** — 2026-12-16 형운님 "이용자 별로 달라야" 원칙(13-244)에 따라 공급자 주소 · 발급 정보는 `.env` 설정값으로 두고 형운님께 묻지 않는다.
+- Google Workspace · Microsoft Entra ID 등 주요 회사 계정 서비스는 OIDC 를 지원한다. **어느 서비스를 쓰는지는 설치처마다 다르다** — 2026-12-16 운영자 "이용자 별로 달라야" 원칙(13-244)에 따라 공급자 주소 · 발급 정보는 `.env` 설정값으로 두고 운영자에게 묻지 않는다.
 
 ## 4. 안
 

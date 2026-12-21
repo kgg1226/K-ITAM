@@ -148,7 +148,7 @@ export const kindLabelOf = (kind: Exclude<FeedbackKind, 'SECURITY'>) => KIND_LAB
 /** `FEEDBACK_REPO` 를 끄는 값(03-decisions 13-129) — 대소문자를 가리지 않는다 */
 export const FEEDBACK_REPO_OFF = 'off'
 
-/** 제보 저장소의 기본값(03-decisions 13-137) — 형운님이 만든 공개 제보 저장소. 설치본이 자기 저장소로 바꾸거나 `off` 로 끈다 */
+/** 제보 저장소의 기본값(03-decisions 13-137) — 운영자가 만든 공개 제보 저장소. 설치본이 자기 저장소로 바꾸거나 `off` 로 끈다 */
 export const DEFAULT_FEEDBACK_REPO = 'kgg1226/K-ITAM-feedback'
 
 /** 제보 저장소 설정의 상태 — 준비됨 · 꺼 둠(`off`) · 꼴이 틀림(03-flows 24 "저장소 설정"). 비면 기본값이라 준비됨이다 */
