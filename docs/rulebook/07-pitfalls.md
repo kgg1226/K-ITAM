@@ -757,7 +757,7 @@ PR #16 은 "화면이 용어집과 어긋나면 `test:arch` 가 빨개진다" �
 
 - **통계는 늘 끈다** — modern-web-guidance 명령 앞에 `DISABLE_TELEMETRY=1`.
 - **판은 고정한다** — `@latest` 를 부르지 않는다(`modern-web-guidance@1.0.2`, security-audit 커밋 `c1c8a8c`). 판 올림은 PR 로. `tests/arch/dev-tools.test.ts` 가 본다.
-- **감사 결과물은 저장소 밖에 둔다** — 전체 감사(형운님이 시킬 때만)의 산출물은 `~/security-audit-skill/` 같은 저장소 밖 폴더.
+- **감사 결과물은 저장소 밖에 둔다** — 전체 감사(운영자가 시킬 때만)의 산출물은 `~/security-audit-skill/` 같은 저장소 밖 폴더.
 - **확정된 것만 R-지적으로 옮긴다** — 공격 방법 · 재현 절차는 저장소 · PR 에 적지 않는다. 막힌 사실이 남은 것은 05-questions 로 묻는다.
 
 ## 76 e2e 가 헤더 없는 문맥에서 비밀번호를 바꿈 — 다른 시험과 한 속도 제한 버킷을 나눠 씀

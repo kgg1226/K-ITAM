@@ -1975,7 +1975,7 @@ export async function rejectSoftwareManager(ctx: Ctx, input: { softwareId: strin
 
 // ── 공용계정 책임자의 지정과 이관 확인 (03-flows 21 · 11, 03-decisions 8-3, 단계 U-5b) ─────────────
 // 소프트웨어 · 자산과 같은 흐름이다. 다른 점 하나 — 받는 사람이 **접근자 명단을 함께 적어야** 확인한다(05-questions U5-9 (ㄱ)).
-// 공용 계정을 **만들 때**의 책임자는 형운님 결정 대기(캔버스 9-2)라 지금처럼 만든 사람이 정한다.
+// 공용 계정을 **만들 때**의 책임자는 운영자 결정 대기(캔버스 9-2)라 지금처럼 만든 사람이 정한다.
 
 type SharedRow = {
   id: string; isShared: boolean; status: string; sharedAccountResponsibleId: string | null
