@@ -81,21 +81,21 @@ test('CSV — 신규는 등록하고, 한쪽만 맞는 행은 충돌로 잡아 �
   expect(errors).toEqual([])
 })
 
-test('분실 — 자산 화면에서 신고하고 분실 처리 화면에서 확정한다', async ({ page }) => {
+test('분실 — 자산 화면에서 신고하고 보안 사고 화면에서 확정한다', async ({ page }) => {
   const t = tagOf()
   const L = `E2E-${t}-L`
   await upload(page, `e2e-${t}-loss.csv`, ['자산번호,시리얼,이름', `${L},SL-${t},E2E 분실 대상`])
   await applyHere(page)
 
   await openAsset(page, L)
-  // 분실 신고는 머리의 더 보기(⋯) 안에 있다(03-decisions S-2)
+  // 사고 신고는 머리의 더 보기(⋯) 안에 있다(03-decisions S-2)
   await page.click('.page-head .more__btn')
-  await page.click('.page-head .pop__item:has-text("분실 신고")')
+  await page.click('.page-head .pop__item:has-text("사고 신고")')
   await page.fill('.incidents__report input', '회의실에 두고 나옴')
   await page.click('.incidents__report button[type=submit]')
   await expect(page.locator('.page-head .chip--suspect_lost')).toHaveText('분실 의심')
   // 판정 중에는 다시 신고하지 않는다
-  await expect(page.locator('.page-head .pop__item:has-text("분실 신고")')).toHaveCount(0)
+  await expect(page.locator('.page-head .pop__item:has-text("사고 신고")')).toHaveCount(0)
 
   await page.goto('/ko/incidents')
   const row = page.locator('.incidents__table tr').filter({ hasText: L })

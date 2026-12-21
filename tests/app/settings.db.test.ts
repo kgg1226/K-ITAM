@@ -197,7 +197,7 @@ describe('관리자 설정 › 알림 · 메신저(03-flows 17, U6-2 · U6-3)', 
     expect(recv.map((r) => r.entityId)).toEqual(['LOST_REPORTED'])
     const set = await prisma.changeLog.findMany({ where: { type: 'SETTING_UPDATE', entityId: 'notifyChannels' } })
     expect(set).toHaveLength(1)
-    expect(set[0]!.label).toBe('메신저 발송 — 분실 신고 끔 · 만료 알림 켬')
+    expect(set[0]!.label).toBe('메신저 발송 — 보안 사고 신고 끔 · 만료 알림 켬')
     // 한 번의 저장에서 나온 이력은 같은 시각 · 같은 수행자다
     expect(new Set([...recv, ...set].map((r) => r.actorId))).toEqual(new Set([editor.userId]))
   })

@@ -2,6 +2,8 @@
 
 export type OpStatus = 'IN_USE' | 'WIPE_REQUIRED' | 'IN_STOCK' | 'REPAIR' | 'DISPOSED'
 export type IncidentStatus = 'NONE' | 'SUSPECT_LOST' | 'INVESTIGATING' | 'LOST'
+/** 보안 사고 종류(03-flows 8, 03-decisions 13-286). 사고 상태가 NONE 이면 비어 있다. */
+export type IncidentKind = 'LOSS' | 'MALWARE' | 'LEAK' | 'CARRY' | 'OTHER'
 export type CiaSource = 'INHERITED' | 'MANUAL'
 
 export type Grade = 1 | 2 | 3
@@ -19,6 +21,8 @@ export type Asset = {
   attrs: Record<string, unknown>
   opStatus: OpStatus
   incidentStatus: IncidentStatus
+  /** 사고 종류 — 신고 때 채우고 NONE 으로 돌아가면 비운다(리뷰 R-240) */
+  incidentKind: IncidentKind | null
   auditUnchecked: boolean
   holderId: string | null
   cia: Cia

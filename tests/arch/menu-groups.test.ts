@@ -79,11 +79,11 @@ describe('사이드바 아홉 줄 · 묶음 메뉴의 탭(리뷰 R-50)', () => {
     }
   })
 
-  it('분실 신고 화면은 상단 경로 끝이 화면 제목 — 분실 처리 목록을 못 보는 사람도 같다(R-215)', () => {
+  it('보안 사고 신고 화면은 상단 경로 끝이 화면 제목 — 보안 사고 목록을 못 보는 사람도 같다(R-215)', () => {
     for (const ctx of [asSuper('arch-test'), asUser('arch-test')]) {
       const m = navMatches(ctx).find((x) => x.href === '/incidents/report')
       expect(m?.root).toBe('/assets')
-      expect(m?.trail?.at(-1)).toBe('분실 신고')
+      expect(m?.trail?.at(-1)).toBe('보안 사고 신고')
       expect(m?.trail?.slice(0, -1)).toEqual(navMatches(asSuper('arch-test')).find((x) => x.href === '/incidents')?.trail?.slice(0, -1))
     }
   })

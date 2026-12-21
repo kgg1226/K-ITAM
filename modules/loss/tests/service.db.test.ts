@@ -67,10 +67,10 @@ describe('분실 신고 — 확인 1: 사용자 재확인 (03-flows 8)', () => {
     await expect(reportLoss(user, { assetId, reason: '   ' })).rejects.toThrow(Invalid)
   })
 
-  it('자산 상세의 "분실 신고" 는 신고할 수 있을 때만 보인다 (assetActions)', async () => {
+  it('자산 상세의 "사고 신고" 는 신고할 수 있을 때만 보인다 (assetActions)', async () => {
     const { assetId, user, personId } = await held()
     const brief = { id: assetId, holderId: personId, opStatus: 'IN_USE', incidentStatus: 'NONE' }
-    expect(assetActionsOf(user, brief).map((a) => a.label)).toContain('분실 신고')
+    expect(assetActionsOf(user, brief).map((a) => a.label)).toContain('사고 신고')
     expect(assetActionsOf(user, { ...brief, holderId: 'someone-else' })).toEqual([])
     expect(assetActionsOf(user, { ...brief, incidentStatus: 'SUSPECT_LOST' })).toEqual([])
     expect(assetActionsOf(admin, { ...brief, opStatus: 'DISPOSED' })).toEqual([])
@@ -146,5 +146,65 @@ describe('판정 — 확인 2: 관리자 (03-flows 8)', () => {
     expect(awaiting[0]!.highConfidentiality).toBe(true)
     expect(lost.map((r) => r.assetId)).toEqual([b.assetId])
     expect(recent[0]!.type).toBe('LOST_CONFIRM')
+  })
+})
+
+describe('보안 사고 종류 — 13-286 · R-240', () => {
+  it('종류를 골라 신고하면 자산과 이력에 종류가 남고, 알림 글도 그 종류다', async () => {
+    const { assetId, user } = await held()
+    await reportLoss(user, { assetId, reason: '수상한 첨부 파일 실행', kind: 'MALWARE' })
+    const a = await assetOf(assetId)
+    expect([a.incidentStatus, a.incidentKind]).toEqual(['SUSPECT_LOST', 'MALWARE'])
+    const e = (await events(assetId)).at(-1)!
+    expect((e.after as { incidentKind?: string }).incidentKind).toBe('MALWARE')
+    const n = await prisma.notificationLog.findFirstOrThrow({ where: { kind: 'LOST_REPORTED', targetId: assetId } })
+    expect(JSON.stringify(n)).toContain('악성코드')
+  })
+
+  it('악성코드 조치 완료는 사고 없음으로 돌아가고 종류를 지운다 — 분실 확정 표에 오르지 않는다', async () => {
+    const { assetId, user } = await held()
+    await reportLoss(user, { assetId, reason: 'x', kind: 'MALWARE' })
+    await confirmLoss(admin, { assetId, reason: '백신 검사 · 재설치', version: (await assetOf(assetId)).version })
+    const a = await assetOf(assetId)
+    expect([a.incidentStatus, a.incidentKind]).toEqual(['NONE', null])
+    expect((await events(assetId)).at(-1)!.type).toBe('LOST_CONFIRM')
+    const { lost, recent } = await listIncidents(admin)
+    expect(lost).toEqual([])
+    expect(recent[0]!.kind).toBe('MALWARE')
+  })
+
+  it('마이그레이션 앞의 기록 — 종류가 비어 있는 신고는 분실로 읽는다', async () => {
+    const { assetId, user } = await held()
+    await reportLoss(user, { assetId, reason: '예전 신고' })
+    // 13-286 앞에 쌓인 자산과 이력을 흉내 낸다 — 종류 칸 없음
+    await prisma.asset.update({ where: { id: assetId }, data: { incidentKind: null } })
+    const e = (await events(assetId)).at(-1)!
+    const { incidentKind: _drop, ...after } = e.after as Record<string, unknown>
+    await prisma.assetEvent.update({ where: { id: e.id }, data: { after: after as object } })
+
+    const { awaiting, recent, year } = await listIncidents(admin)
+    expect(awaiting.map((r) => [r.assetId, r.kind])).toEqual([[assetId, 'LOSS']])
+    expect(recent[0]!.kind).toBe('LOSS')
+    expect(year.counts).toEqual([{ kind: 'LOSS', n: 1 }])
+  })
+
+  it('값 줄은 올해 종류별 신고 건수 — 0 인 종류는 빠진다', async () => {
+    for (const kind of ['LOSS', 'LEAK', 'LEAK'] as const) {
+      const { assetId, user } = await held()
+      await reportLoss(user, { assetId, reason: 'x', kind })
+    }
+    const { year } = await listIncidents(admin)
+    expect(year.counts).toEqual([{ kind: 'LOSS', n: 1 }, { kind: 'LEAK', n: 2 }])
+  })
+
+  it('"종류" 선택은 판정 대기 표와 최근 처리에 걸린다', async () => {
+    const a = await held()
+    await reportLoss(a.user, { assetId: a.assetId, reason: 'x', kind: 'CARRY' })
+    const b = await held()
+    await reportLoss(b.user, { assetId: b.assetId, reason: 'y' })
+    const r = await listIncidents(admin, { kind: 'CARRY' })
+    expect(r.awaiting.map((x) => x.assetId)).toEqual([a.assetId])
+    expect(r.recent.every((x) => x.kind === 'CARRY')).toBe(true)
+    expect(r.year.counts).toEqual([{ kind: 'LOSS', n: 1 }, { kind: 'CARRY', n: 1 }])
   })
 })

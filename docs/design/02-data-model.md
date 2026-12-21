@@ -31,6 +31,7 @@
 | attrs | jsonb | 분류별 속성. GIN 인덱스 |
 | opStatus | enum | IN_USE / WIPE_REQUIRED / IN_STOCK / REPAIR / DISPOSED |
 | incidentStatus | enum | NONE / SUSPECT_LOST / INVESTIGATING / LOST |
+| incidentKind | enum? | **사고 종류**(2026-12-20, 03-decisions 13-286 — 리뷰 R-240). LOSS / MALWARE / LEAK / CARRY / OTHER. 신고 때 채우고(실사 승격은 LOSS), 사고 상태가 NONE 으로 돌아가면 비운다. 이력의 전 · 후에 함께 남아 "올해 종류별 건수" 를 센다. 마이그레이션은 사고 상태가 NONE 이 아닌 자산을 LOSS 로 채운다. 칸이 없던 때의 이력은 분실로 읽는다 |
 | auditUnchecked | boolean | 실사 미확인 |
 | warrantyUntil | date? | **무상 수리(보증) 만료** — 제조사 무상 A/S 가 끝나는 날(화면 이름, 2026-12-01 13-97). 상태가 아님. 지나도 사용 중 |
 | eolUntil | date? | **내용연수 만료** — 회계상 쓰는 기간이 끝나는 날(13-97). 상태가 아님. 이름의 `eol` 은 보안 지원 종료(`eol` 모듈)와 다르다 — 코드 이름은 바꾸지 않는다 |

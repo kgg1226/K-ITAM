@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { applyIncident, nextIncident, type IncidentAction } from './incident'
+import { applyIncident, incidentKindOf, nextIncident, type IncidentAction } from './incident'
 import type { Asset, IncidentStatus } from './types'
 
 const base: Asset = {
   id: 'a1', version: 0, assetNo: 'NB-2026-0001', serial: null, name: '노트북', classId: null, attrs: {},
-  opStatus: 'IN_USE', incidentStatus: 'NONE', auditUnchecked: false, holderId: 'p1',
+  opStatus: 'IN_USE', incidentStatus: 'NONE', incidentKind: null, auditUnchecked: false, holderId: 'p1',
   cia: { c: 2, i: 2, a: 2 }, ciaSource: 'INHERITED', inheritedFrom: null,
   warrantyUntil: null, eolUntil: null, model: null, osProduct: null, osRelease: null, osEdition: null,
   purchasePrice: null, purchasedAt: null, noReplace: false,
@@ -51,5 +51,45 @@ describe('사고 상태와 다른 축', () => {
   it('신고와 승격은 실사 표시를 건드리지 않는다', () => {
     expect(applyIncident({ ...base, auditUnchecked: true }, 'ESCALATE').auditUnchecked).toBe(true)
     expect(applyIncident({ ...base, auditUnchecked: true }, 'REPORT').auditUnchecked).toBe(true)
+  })
+})
+
+describe('사고 종류 — 13-286 · R-240', () => {
+  it('신고는 고른 종류를 적는다', () => {
+    const a = applyIncident(base, 'REPORT', 'MALWARE')
+    expect(a.incidentStatus).toBe('SUSPECT_LOST')
+    expect(a.incidentKind).toBe('MALWARE')
+  })
+
+  it('종류를 주지 않은 신고는 분실이다', () => {
+    expect(applyIncident(base, 'REPORT').incidentKind).toBe('LOSS')
+  })
+
+  it('실사 승격은 언제나 분실이다', () => {
+    expect(applyIncident(base, 'ESCALATE', 'LEAK').incidentKind).toBe('LOSS')
+  })
+
+  it('분실 확정은 분실 상태로 남는다', () => {
+    const a = applyIncident({ ...base, incidentStatus: 'INVESTIGATING', incidentKind: 'LOSS' }, 'CONFIRM')
+    expect(a.incidentStatus).toBe('LOST')
+    expect(a.incidentKind).toBe('LOSS')
+  })
+
+  it.each(['MALWARE', 'LEAK', 'CARRY', 'OTHER'] as const)('%s 조치 완료는 사고 없음으로 돌아가고 종류를 지운다', (k) => {
+    const a = applyIncident({ ...base, incidentStatus: 'SUSPECT_LOST', incidentKind: k }, 'CONFIRM')
+    expect(a.incidentStatus).toBe('NONE')
+    expect(a.incidentKind).toBeNull()
+  })
+
+  it('종결은 종류를 지운다', () => {
+    const a = applyIncident({ ...base, incidentStatus: 'SUSPECT_LOST', incidentKind: 'LEAK' }, 'DISMISS')
+    expect(a.incidentStatus).toBe('NONE')
+    expect(a.incidentKind).toBeNull()
+  })
+
+  it('종류가 없는 예전 기록은 분실로 읽는다', () => {
+    expect(incidentKindOf({})).toBe('LOSS')
+    expect(incidentKindOf({ incidentKind: 'CARRY' })).toBe('CARRY')
+    expect(incidentKindOf({ incidentKind: 'XYZ' })).toBe('LOSS')
   })
 })

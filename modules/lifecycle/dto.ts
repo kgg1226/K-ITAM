@@ -7,6 +7,7 @@ import type { DomainCheckDto } from '@/core/app/domain-check/read'
 
 export type OpStatus = 'IN_USE' | 'WIPE_REQUIRED' | 'IN_STOCK' | 'REPAIR' | 'DISPOSED'
 export type IncidentStatus = 'NONE' | 'SUSPECT_LOST' | 'INVESTIGATING' | 'LOST'
+export type IncidentKind = 'LOSS' | 'MALWARE' | 'LEAK' | 'CARRY' | 'OTHER'
 export type Grade = 1 | 2 | 3
 
 /** 목록 한 줄. docs/screens.md 의 열 목록을 그대로 따른다. */
@@ -151,6 +152,8 @@ export type AssetDetailDto = {
   attrDefs: AttrDefDto[]
   opStatus: OpStatus
   incidentStatus: IncidentStatus
+  /** 사고 종류 — 머리 태그가 분실 외 종류면 "사고 · 악성코드"(13-286 ②, 리뷰 R-240). 사고 상태가 NONE 이면 null */
+  incidentKind: IncidentKind | null
   auditUnchecked: boolean
   /** `asset.holder` 가 숨김이면 id 와 이름을 **함께** 뺀다 — id 를 임직원 목록과 맞대 알아내지 못하게(U4-3). 본인 자산은 늘 온다. */
   holderId?: string | null

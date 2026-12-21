@@ -9,6 +9,8 @@ model Asset {
   attrs              Json            @default("{}")
   opStatus           OpStatus        @default(IN_STOCK) @map("op_status")
   incidentStatus     IncidentStatus  @default(NONE) @map("incident_status")
+  /// 사고 종류(02-data-model, 03-decisions 13-286, 리뷰 R-240). 신고 때 채우고(실사 승격은 LOSS) 사고 상태가 NONE 이 되면 비운다
+  incidentKind       IncidentKind?   @map("incident_kind")
   auditUnchecked     Boolean         @default(false) @map("audit_unchecked")
   warrantyUntil      DateTime?       @map("warranty_until") @db.Date
   eolUntil           DateTime?       @map("eol_until") @db.Date
@@ -130,6 +132,15 @@ enum IncidentStatus {
   SUSPECT_LOST
   INVESTIGATING
   LOST
+}
+
+/// 보안 사고 종류(03-flows 8, 03-decisions 13-286)
+enum IncidentKind {
+  LOSS
+  MALWARE
+  LEAK
+  CARRY
+  OTHER
 }
 
 enum CiaSource {

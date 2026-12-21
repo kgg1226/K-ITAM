@@ -104,7 +104,8 @@ export default async function AssetDetailPage(props: {
             <span className={`chip chip--${a.opStatus.toLowerCase()}`}>{ko.opStatus[a.opStatus]}</span>
             {a.incidentStatus !== 'NONE' && (
               <span className={`chip chip--${a.incidentStatus.toLowerCase()}`}>
-                {ko.incidentStatus[a.incidentStatus]}
+                {/* 분실은 상태 말, 다른 종류는 "사고 · 악성코드"(13-286 ②) */}
+                {a.incidentKind && a.incidentKind !== 'LOSS' ? ko.incidentKindTag(a.incidentKind) : ko.incidentStatus[a.incidentStatus]}
               </span>
             )}
             {a.auditUnchecked && <span className="tag">{ko.auditTag}</span>}

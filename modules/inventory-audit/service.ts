@@ -164,7 +164,7 @@ export async function checkAuditItem(ctx: Ctx, input: { itemId: string }): Promi
     const item = await tx.auditItem.findUnique({ where: { id: input.itemId }, include: { round: true } })
     if (!item) throw new NotFound()
     if (!checkable(item)) {
-      throw new Conflict(item.status === 'CHECKED' ? '이미 확인한 자산입니다.' : '조사 대상으로 넘어간 자산은 분실 처리 화면에서 판정합니다.')
+      throw new Conflict(item.status === 'CHECKED' ? '이미 확인한 자산입니다.' : '조사 대상으로 넘어간 자산은 보안 사고 화면에서 판정합니다.')
     }
     await checkItemIn(tx, ctx, item, new Date())
   })
@@ -264,7 +264,7 @@ export async function runAuditEscalation(now = new Date()): Promise<{ escalated:
       kind: 'AUDIT_ESCALATED',
       href: '/incidents',
       title: `실사 미확인 자산 ${escalated}대가 조사 대상이 되었습니다`,
-      body: `유예(1개월)가 지나도록 확인되지 않은 자산 ${escalated}대를 조사 대상으로 올렸습니다. 분실 처리 화면에서 확정하거나 정상 종결하십시오.`,
+      body: `유예(1개월)가 지나도록 확인되지 않은 자산 ${escalated}대를 조사 대상으로 올렸습니다. 보안 사고 화면에서 확정하거나 종결하십시오.`,
       dedupeKey: `audit-escalate:${kstToday(now)}`,
     })
   }

@@ -3,45 +3,82 @@ import { common } from '@/core/locales/ko'
 export const ko = {
   ...common,
 
-  lossTitle: '분실 처리',
-  lossHelp: '분실 신고와 실사에서 확인하지 못한 자산입니다. 체크리스트를 보고 확정하거나 종결합니다. 자동으로 확정하지 않습니다.',
-  lossAwaiting: '판정을 기다리는 자산',
-  lossAwaitingEmpty: '판정을 기다리는 자산이 없습니다. 자산 상세의 "분실 신고" 나 실사 마감 뒤 유예가 지나면 여기에 올라옵니다.',
+  // 보안 사고 탭(03-flows 8, 03-decisions 13-286 · 리뷰 R-240). 화면 글은 13-247 대로 — 머리 설명 문장을 두지 않는다
+  lossTitle: '보안 사고',
+  lossAwaiting: '판정을 기다리는 사고',
+  lossAwaitingEmpty: '판정을 기다리는 사고가 없습니다.',
   lossLostTitle: '분실로 확정한 자산',
   lossLostEmpty: '분실로 확정한 자산이 없습니다.',
   lossRecent: '최근 처리',
+  lossColKind: '종류',
   lossColAsset: '자산',
   lossColCause: '경위',
   lossColActions: '판정',
   lossReason: '사유',
-  lossReasonHelp: '무엇을 확인하고 어떻게 판단했는지 적습니다. 체크리스트에서 한 일을 함께 적습니다.',
+  // 판정 버튼 — 꼴과 순서는 종류와 상관없이 같다(확정이 주 버튼, 종결이 보조 버튼)
   lossConfirm: '분실 확정',
   lossDismiss: '종결 — 분실 아님',
+  incidentDone: '조치 완료',
+  incidentDismiss: '종결 — 사고 아님',
   lossRecover: '되찾음',
   lossHighC: '기밀성 3',
   lossAuditCause: '실사 미확인 — 유예가 지남',
+  /** 분실 외 종류의 판정 대기 칩 — 분실은 "분실 의심 · 조사 중"(상태 말) */
+  incidentAwaiting: '판정 대기',
   lossEvent: {
     LOST_REPORT: '신고',
     AUDIT_ESCALATE: '실사 승격',
-    LOST_CONFIRM: '분실 확정',
+    LOST_CONFIRM: '확정',
     LOST_DISMISS: '종결',
   } as Record<string, string>,
   lossSystem: '시스템',
 
-  checklistTitle: '체크리스트',
-  checklist: [
-    '사용자에게 마지막으로 쓴 곳과 시각을 확인한다',
-    '그 기기에서 쓰던 계정의 비밀번호를 바꾸고 세션을 끊게 한다',
-    '원격 잠금·초기화가 되면 실행한다 (MDM 을 붙이기 전에는 수동)',
-    '기기에 개인정보·기밀이 있었는지 본다 — 기밀성 등급이 높을수록 먼저. 유출이면 법정 기한 안에 통지·신고한다',
-    '필요하면 경찰 신고와 보험 처리를 한다',
-  ],
+  // 머리 아래 값 줄 — 올해 종류별 신고 건수(0 인 종류는 뺌)
+  yearLine: (year: string) => `${year}년`,
+  yearNone: '신고 없음',
+  yearTitle: '올해(한국 날짜) 들어온 신고와 실사 승격의 수입니다.',
+  kindAll: '전체',
 
-  reportTitle: '분실 신고',
-  reportReason: '언제, 어디서 마지막으로 봤는지',
-  reportSubmit: '분실 신고',
+  /** 확인 항목(03-flows 8 "확인 항목") — 판정 대기 표의 행마다 접힌 목록. 상태를 저장하지 않는다 */
+  checksTitle: (n: number) => `확인 항목 ${n}`,
+  checklist: {
+    LOSS: [
+      '사용자에게 마지막으로 쓴 곳과 시각을 확인한다',
+      '그 기기에서 쓰던 계정의 비밀번호를 바꾸고 세션을 끊게 한다',
+      '원격 잠금·초기화가 되면 실행한다 (MDM 을 붙이기 전에는 수동)',
+      '기기에 개인정보·기밀이 있었는지 본다 — 기밀성 등급이 높을수록 먼저. 유출이면 법정 기한 안에 통지·신고한다',
+      '필요하면 경찰 신고와 보험 처리를 한다',
+    ],
+    MALWARE: [
+      '기기를 네트워크에서 분리한다',
+      '기기를 초기화하거나 치료한다',
+      '사용자 계정의 비밀번호를 바꾼다',
+    ],
+    LEAK: [
+      '유출 범위(어떤 정보 · 누구에게)를 확인한다',
+      '관련 계정의 비밀번호를 바꾼다',
+      '개인정보가 포함되었는지 확인한다 — 포함이면 법정 기한 안에 통지·신고한다',
+    ],
+    CARRY: [
+      '반출한 사람을 확인한다',
+      '기기를 회수한다',
+      '반출입 기록을 바로잡는다',
+    ],
+    OTHER: [
+      '한 조치를 사유에 적는다',
+    ],
+  } as Record<string, string[]>,
+
+  reportTitle: '보안 사고 신고',
+  reportKind: '종류',
+  reportReason: '언제, 어디서, 무슨 일이 있었는지',
+  reportSubmit: '신고',
   reportCancel: '돌아가기',
-  // 대시보드 "오늘 할 일" 카드(screens.md "대시보드", 단계 U-7)
-  lossTodayLabel: '분실 자산',
+  // 대시보드 "오늘 할 일" 카드(screens.md "대시보드") — 분실 외 종류도 함께 센다(13-286 ②)
+  lossTodayLabel: '판정 대기',
   lossTodayNotStarted: (n: number) => `조사 시작 전 ${n}`,
+  // 알림 글(03-flows 17 `LOST_REPORTED`) — 종류 이름을 앞에
+  notifyTitle: (kind: string, asset: string) => `${kind} 신고 — ${asset}`,
+  notifyBody: (kind: string, asset: string, note: string) =>
+    `${kind} 신고가 들어왔습니다 — ${asset}. 사유: ${note}\n보안 사고 화면에서 확인 항목을 보고 판정하십시오.`,
 }
