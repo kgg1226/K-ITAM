@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseCsv } from '@/core/domain/csv/parse'
 import type { AssetEventRowDto, AssetShapeDto } from '@/modules/lifecycle/reads'
 import {
-  assetsFile, changeSummary, changesFile, costsFile, disposedFile, isLastMonthlyAttempt, manifestText, manualPeriods,
+  assetsFile, changeSummary, changesFile, costsFile, deploysFile, disposedFile, isLastMonthlyAttempt, manifestText, manualPeriods,
   periodRange, previousPeriod, retentionCutoff, type Lookup,
   changesFilterOf, changesFilterText, defaultPeriod, instantFilename, instantLoginsFile, instantManifestText, orderTargets,
   periodProblem, periodText, type InstantLookup,
@@ -126,6 +126,29 @@ describe('계약·비용', () => {
     expect(rows[1]).toEqual(['Sketchline', 'Sketchline Inc.', 'Sketchline', '연간', '2026-01-01', '2026-12-31', '1200000', 'KRW', '', '100000', '', '0', '진행'])
     expect(rows[2]!.at(-2)).toBe('-5000') // 음수 금액에 ' 가 붙지 않는다
     expect(rows[2]!.at(-1)).toBe('해지')
+  })
+})
+
+describe('배포 기록(03-flows 15 "배포 기록", 13-304 ② · 리뷰 R-258)', () => {
+  it('배포가 없던 달은 파일을 넣지 않는다', () => {
+    expect(deploysFile([], look)).toBeNull()
+  })
+  it('시각 · 커밋 40자 · PR · 결과 · 복귀 · 실패 단계 — 화면과 같은 말, 수행자 칸은 없다', () => {
+    const sha = '9f3c2e1aa0b1c2d3e4f5061728394a5b6c7d8e9f'
+    const f = deploysFile([
+      { at: new Date('2026-10-19T12:05:00Z'), commit: sha, pr: 131, result: 'OK', restored: false, stage: null },
+      { at: new Date('2026-10-19T02:18:00Z'), commit: sha.slice(0, 7), pr: null, result: 'FAIL', restored: true, stage: 'NGINX' },
+    ], look)!
+    expect(f.name).toBe('배포 기록.csv')
+    expect(f.rows).toBe(2)
+    const [head, ok, fail] = csv(f.text)
+    expect(head).toEqual(['시각', '커밋', 'PR', '결과', '이전 판 복귀', '실패 단계'])
+    expect(ok).toEqual(['2026-10-19 21:05', sha, '131', '성공', '아니오', ''])
+    expect(fail).toEqual(['2026-10-19 11:18', sha.slice(0, 7), '', '실패', '예', '전환 뒤 헬스체크'])
+  })
+  it('목록.txt — 배포가 없던 달은 "이달 배포 없음"', () => {
+    const t = manifestText({ period: '2026-10', generatedAt: new Date('2026-11-01T00:00:00Z'), origin: '자동', files: [], disposedNone: false, deploysNone: true })
+    expect(t).toContain('배포 기록.csv  — 이달 배포 없음')
   })
 })
 

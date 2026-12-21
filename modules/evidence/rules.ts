@@ -3,7 +3,7 @@
 import { toCsv, type CsvCell } from '@/core/domain/csv/write'
 import { kstDayOf, kstMonthStart, kstPeriod, kstStamp, kstToday, shiftPeriod } from '@/core/domain/day'
 import { pickMany, type QueryValue } from '@/core/domain/multi-filter'
-import { CHANGE_ENTITY_WORDS, changeEntityWord } from '@/core/domain/change-words'
+import { CHANGE_ENTITY_WORDS, CHANGE_ENUM_WORDS, changeEntityWord } from '@/core/domain/change-words'
 import { changeTarget, type ChangeTarget } from '@/core/domain/change-target'
 import type { AssetEventRowDto, AssetNowDto, AssetShapeDto } from '@/modules/lifecycle/reads'
 import type { CostExportDto, MonthlyCostDto } from '@/modules/cost/reads'
@@ -12,6 +12,7 @@ import type { AuditExportDto } from '@/modules/inventory-audit/reads'
 import type { LoginLogExportDto } from '@/modules/ip-guard/reads'
 import type { ChangeExportFile } from '@/core/app/record/change-log'
 import type { LedgerUserRow } from '@/core/app/access/ledger-users'
+import type { DeployRow } from '@/core/app/record/deploy-record'
 
 /** 묶음 안의 파일 이름(03-flows 15 의 표). */
 export const FILES = {
@@ -19,6 +20,8 @@ export const FILES = {
   changes: '자산 변동 이력.csv',
   disposed: '폐기 자산.csv',
   costs: '계약·비용.csv',
+  // 운영 배포 기록(2026-12-22, 03-decisions 13-304 ② · 리뷰 R-258) — 배포가 있던 달에만
+  deploys: '배포 기록.csv',
   manifest: '목록.txt',
 } as const
 
@@ -204,6 +207,20 @@ export function costsFile(costs: MonthlyCostDto[], look: Lookup): CsvFile {
   return { name: FILES.costs, text: toCsv(header, rows), rows: rows.length }
 }
 
+/**
+ * 그달 운영 배포 기록(03-flows 15 "배포 기록", 13-304 ②) — 없으면 null(폐기 자산과 같이 파일을 넣지 않는다). 오래된 순.
+ * 결과 · 실패 단계는 변경 이력 화면과 같은 말(06-glossary "상태값"), 수행자 칸은 없다(모두 "자동 배포"). 커밋은 40자 그대로.
+ */
+export function deploysFile(rows: DeployRow[], look: Pick<Lookup, 'yes' | 'no'>): CsvFile | null {
+  if (rows.length === 0) return null
+  const header = ['시각', '커밋', 'PR', '결과', '이전 판 복귀', '실패 단계']
+  const cells: CsvCell[][] = rows.map((d) => [
+    kstStamp(d.at), d.commit, d.pr, CHANGE_ENUM_WORDS.DeployResult![d.result] ?? d.result,
+    d.restored ? look.yes : look.no, d.stage ? CHANGE_ENUM_WORDS.DeployStage![d.stage] ?? d.stage : null,
+  ])
+  return { name: FILES.deploys, text: toCsv(header, cells), rows: cells.length }
+}
+
 /** 목록.txt — 기간·만든 시각·파일별 행 수와 SHA-256. 받은 파일이 그때 만든 것과 같은지 보는 자리. */
 export function manifestText(input: {
   period: string
@@ -211,6 +228,8 @@ export function manifestText(input: {
   origin: string
   files: { name: string; rows: number; sha256: string }[]
   disposedNone: boolean
+  /** 그달 운영 배포가 없었다 — "배포 없음" 한 줄(03-flows 15, 13-304 ②). 옛 호출은 넘기지 않는다 */
+  deploysNone?: boolean
 }): string {
   const { from, to } = periodRange(input.period)
   const lines = [
@@ -222,6 +241,7 @@ export function manifestText(input: {
     '파일:',
     ...input.files.map((f) => `  ${f.name}  ${f.rows}행  sha256 ${f.sha256}`),
     ...(input.disposedNone ? [`  ${FILES.disposed}  — 이달 폐기 없음`] : []),
+    ...(input.deploysNone ? [`  ${FILES.deploys}  — 이달 배포 없음`] : []),
     '',
     `보관: 만든 뒤 ${RETENTION_YEARS}년. 지나면 지우고 그 기록을 남긴다.`,
     '사용자는 이름 · 조직 · 직책만 적는다. 이메일은 넣지 않는다.',

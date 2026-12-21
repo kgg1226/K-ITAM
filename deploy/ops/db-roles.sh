@@ -2,8 +2,8 @@
 # DB 접속 역할 셋(03-decisions 13-268, 리뷰 R-218 · 05-operations "환경과 비밀").
 #
 #   소유 역할  POSTGRES_USER     postgres 이미지가 처음 만든 초기 관리자. 마이그레이션 · 배포 전 덤프 · 복구만 쓴다
-#   앱 역할    DB_APP_USER       app 컨테이너. 일반 표 조회 · 쓰기, 기록 표 셋(asset_event · change_log · login_log)은
-#                                INSERT · SELECT 만. 보관 기간 정리는 정리 함수 ledger_purge_log 로만 지운다
+#   앱 역할    DB_APP_USER       app 컨테이너. 일반 표 조회 · 쓰기, 기록 표(asset_event · change_log · login_log ·
+#                                deploy_record)는 INSERT · SELECT 만. 보관 기간 정리는 정리 함수 ledger_purge_log 로만 지운다
 #   백업 역할  DB_BACKUP_USER    backup 컨테이너. 읽기만(pg_read_all_data — 뒤에 생기는 표도 따로 GRANT 없이 읽는다)
 #
 #   sh ops/db-roles.sh env  <.env 파일>   앱 · 백업 역할 이름 · 비밀번호가 비어 있으면 채운다(비밀번호는 영숫자 48자).
@@ -57,13 +57,13 @@ GRANT USAGE ON SCHEMA public TO "$app", "$bak";
 -- 앱: 일반 표 조회 · 쓰기 · 지우기, 일련번호
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "$app";
 GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO "$app";
--- 기록 표 셋은 INSERT · SELECT 만(02-data-model "수정 · 삭제하지 않는다" 를 DB 가 막는다), 마이그레이션 기록은 소유 역할만,
+-- 기록 표(셋 + 운영 배포 기록 deploy_record — 13-304 · 리뷰 R-258)는 INSERT · SELECT 만(02-data-model "수정 · 삭제하지 않는다" 를 DB 가 막는다), 마이그레이션 기록은 소유 역할만,
 -- 보관 기간 정리는 정리 함수로만. 첫 설치(빈 DB — 마이그레이션 전)에는 표 · 함수가 아직 없어 건너뛰고,
 -- 마이그레이션 뒤 다시 돌 때 붙는다(deploy.sh 0 · 2)
 DO \$\$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['asset_event', 'change_log', 'login_log'] LOOP
+  FOREACH t IN ARRAY ARRAY['asset_event', 'change_log', 'login_log', 'deploy_record'] LOOP
     IF to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE format('REVOKE UPDATE, DELETE, TRUNCATE ON public.%I FROM %I', t, '$app');
     END IF;

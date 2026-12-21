@@ -15,6 +15,7 @@ import {
   createExport, getExportFile, listExports, runExportCatchUp, runExportCleanup, runMonthlyExport,
 } from '../service'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
+import { recordDeploy } from '@/core/app/record/deploy-record'
 
 /** 폐기 확인(R-35) — 자산번호 · 시리얼을 다시 적고 사유를 붙여 폐기한다 */
 async function disposeAsset(ctx: Parameters<typeof runAction>[0], id: string, reason = '시험 폐기') {
@@ -154,6 +155,31 @@ describe('월간 묶음 — 내보내기 한 번으로 증적 세 건 (완료 �
     const { files } = await filesOf(P0)
     expect(files.has('폐기 자산.csv')).toBe(false)
     expect(files.get('목록.txt')).toContain('폐기 자산.csv  — 이달 폐기 없음')
+    // 배포가 없던 달도 같다(13-304 ②)
+    expect(files.has('배포 기록.csv')).toBe(false)
+    expect(files.get('목록.txt')).toContain('배포 기록.csv  — 이달 배포 없음')
+  })
+
+  it('운영 배포가 있던 달은 배포 기록 파일이 들어가고, 없던 달은 목록에 적는다(13-304 ② · 리뷰 R-258)', async () => {
+    const sha1 = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678'
+    await recordDeploy({ commit: sha1, pr: 131, result: 'OK', restored: false, stage: null }, new Date(kstMonthStart(P0).getTime() + 2 * DAY))
+    await recordDeploy({ commit: sha1, pr: 130, result: 'FAIL', restored: true, stage: 'NGINX' }, new Date(kstMonthStart(P0).getTime() + DAY))
+    // 지난달 배포는 이번 달 묶음에 들어가지 않는다
+    await recordDeploy({ commit: sha1, pr: 129, result: 'OK', restored: false, stage: null }, inPm1)
+    await runMonthlyExport(nextMonth9)
+    const { files } = await filesOf(P0)
+    expect([...files.keys()]).toEqual(['자산 현황.csv', '자산 변동 이력.csv', '계약·비용.csv', '배포 기록.csv', '목록.txt'])
+    const rows = table(files.get('배포 기록.csv')!)
+    expect(rows[0]).toEqual(['시각', '커밋', 'PR', '결과', '이전 판 복귀', '실패 단계'])
+    expect(rows.slice(1).map((r) => [r[1], r[2], r[3], r[4], r[5]])).toEqual([
+      [sha1, '130', '실패', '예', '전환 뒤 헬스체크'],
+      [sha1, '131', '성공', '아니오', ''],
+    ])
+    expect(files.get('목록.txt')).toContain('배포 기록.csv  2행')
+
+    await runMonthlyExport(thisMonth9)
+    const prev = (await filesOf(Pm1)).files
+    expect(table(prev.get('배포 기록.csv')!).slice(1).map((r) => r[2])).toEqual(['129'])
   })
 
   it('수식으로 읽힐 자산 이름은 작은따옴표가 붙어 나간다', async () => {

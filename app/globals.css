@@ -431,6 +431,9 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .changes__items tbody tr:last-child th, .changes__items tbody tr:last-child td { border-bottom: 0; }
 .changes__work { white-space: nowrap; }
 .changes__kind { color: var(--tx2); }
+/* 운영 배포 줄(13-304 디자인 합의) — 커밋은 고정폭, 실패는 붉은 글자. 성공은 무채색(글자색 그대로) */
+.changes__commit { font-family: var(--mono); }
+.changes__deploy-fail { color: var(--red); font-weight: 600; }
 .changes__actions { text-align: right; white-space: nowrap; width: 10%; }
 .changes__key { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .changes__num { font-variant-numeric: tabular-nums; }
@@ -1388,6 +1391,8 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .grade--2 { background: var(--amberF); border-color: var(--amberB); color: var(--amber); }
 .grade--3 { background: var(--neutF); border-color: var(--bd2); color: var(--tx2); }
 .tag--warn { background: var(--redF); color: var(--red); }
+/* 주의 태그 — 주황(design-system "상태는 색으로" 주황 주의). 변경 이력 운영 배포 줄의 "이전 판으로 복귀"(13-304) */
+.tag--caution { background: var(--amberF); color: var(--amber); }
 /* 일회성은 매달 나가는 돈이 아니다. 채우지 않고 테두리만 둔다. */
 .tag--onetime { background: transparent; border: 1px dashed var(--bd2); color: var(--tx2); }
 .tag + .tag, a + .tag, .num .tag { margin-left: 6px; }

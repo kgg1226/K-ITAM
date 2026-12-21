@@ -5,6 +5,7 @@ import { screenSources, stripComments } from './source-text'
 // 화면 라벨은 런타임 값으로 읽는다 — 공유 라벨과 모듈 라벨에 흩어져 있다.
 import { ROLE_LABEL, common, settingsText } from '@/core/locales/ko'
 import { MESSENGER_LABEL } from '@/core/domain/notify/messenger'
+import { CHANGE_ENUM_WORDS } from '@/core/domain/change-words'
 import { ko as ipGuard } from '@/modules/ip-guard/locales/ko'
 import { ko as account } from '@/modules/account/locales/ko'
 import { ko as integrity } from '@/modules/integrity/locales/ko'
@@ -89,6 +90,9 @@ const SCREEN: Record<string, Record<string, string>> = {
   SoftwareType: common.softwareType,
   // 도입 보안 검토 결론(리뷰 R-239)
   SoftwareReviewResult: account.swReviewResult,
+  // 운영 배포 기록(리뷰 R-258) — 화면은 변경 이력(펼친 행 · 내보내기)뿐이라 core 의 변경 이력 말이 라벨이다
+  DeployResult: CHANGE_ENUM_WORDS.DeployResult!,
+  DeployStage: CHANGE_ENUM_WORDS.DeployStage!,
   ContractCycle: common.contractCycle,
   EolVerdict: common.eolVerdict,
   ChangeAction: common.changeAction,

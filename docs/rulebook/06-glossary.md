@@ -528,6 +528,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `createdCount` | 생성 건수 |
 | `currency` | 통화 |
 | `cycle` | 주기 |
+| `deploys` | 배포 기록 수 |
 | `email` | 이메일 |
 | `enabled` | 켜짐 |
 | `endDate` | 종료일 |

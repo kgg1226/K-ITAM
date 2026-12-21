@@ -17,6 +17,7 @@ import { kstStamp, kstToday } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { storeZip } from '@/core/domain/archive/zip'
 import { listChangesForExport, listOwnChanges, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
+import { listDeploysBetween } from '@/core/app/record/deploy-record'
 import { notify } from '@/core/app/notify'
 import { actorLabeler, actorNameLabeler, listAccountLabels, listAccountNames, unknownActor } from '@/core/app/account/names'
 import { maskLogin, maskName } from '@/core/domain/mask'
@@ -36,7 +37,7 @@ import type {
   AssetsPresetDto, ExportDto, ExportListDto, ExportOrigin, InstantExportDto, InstantRecordDto, InstantSummaryDto, InstantTargetDto,
 } from './dto'
 import {
-  assetsFile, changesFile, changesFilterOf, changesFilterText, costsFile, defaultPeriod, disposedFile, FILES,
+  assetsFile, changesFile, changesFilterOf, changesFilterText, costsFile, defaultPeriod, deploysFile, disposedFile, FILES,
   INSTANT_FILES, INSTANT_ROW_LIMIT, instantAccountsFile, instantAssetsFile, instantAuditFile, instantChangesFile,
   instantCostsFile, instantFilename, instantLoginsFile, instantManifestText, instantSoftwareFile, instantUsersFile, isLastMonthlyAttempt,
   manifestText, manualPeriods,
@@ -72,10 +73,12 @@ const actorNames = (ids: (string | null)[]) => actorNameLabeler(ids)
 /** 그 달의 파일을 만들어 zip 하나로. 아래 층은 reads 로만 읽는다. */
 async function buildBundle(ctx: Ctx, period: string, generatedAt: Date, origin: ExportOrigin) {
   const { from, to } = periodRange(period)
-  const [assets, events, costs] = await Promise.all([
+  const [assets, events, costs, deploys] = await Promise.all([
     listAssetsAsOf(ctx, to),
     listAssetEventsBetween(ctx, from, to),
     listMonthlyCosts(ctx, period),
+    // 운영 배포 기록(13-304 ②) — core 의 기록 표, 사람 정보가 없다
+    listDeploysBetween(from, to),
   ])
 
   const shapes = [...assets, ...events.flatMap((e) => [e.before, e.after])].filter((s) => s !== null)
@@ -99,7 +102,11 @@ async function buildBundle(ctx: Ctx, period: string, generatedAt: Date, origin: 
   }
 
   const disposed = disposedFile(events, look)
-  const csvs = [assetsFile(assets, look), changesFile(events, look), ...(disposed ? [disposed] : []), costsFile(costs, look)]
+  const deployed = deploysFile(deploys, look)
+  const csvs = [
+    assetsFile(assets, look), changesFile(events, look), ...(disposed ? [disposed] : []), costsFile(costs, look),
+    ...(deployed ? [deployed] : []),
+  ]
   const enc = new TextEncoder()
   const files = csvs.map((f) => {
     const bytes = enc.encode(f.text)
@@ -107,7 +114,7 @@ async function buildBundle(ctx: Ctx, period: string, generatedAt: Date, origin: 
   })
   const manifest = manifestText({
     period, generatedAt, origin: ko.exportOrigin[origin] ?? origin,
-    files, disposedNone: disposed === null,
+    files, disposedNone: disposed === null, deploysNone: deployed === null,
   })
   // zip 의 시각 칸은 시간대가 없다 — 받는 사람이 보는 한국 시각으로 옮겨 적는다
   const zip = storeZip(
