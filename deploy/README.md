@@ -9,6 +9,7 @@ EC2 한 대 + Docker Compose(05-operations "서버 구성"). 설계와 실측은
 1. **DNS 설정** — 아래 "DNS 설정" 절. 이름 · DNS 업체는 설치하는 조직이 고른다(03-decisions 13-244). 접속 기기에는 아무것도 설치하지 않는다 — 공인 인증서라 브라우저가 그대로 믿는다.
 2. **서버** — Docker·Compose 플러그인·SSM 에이전트·**AWS CLI**(자동 배포가 서버에서 `aws ecr get-login-password` 를 부른다). `bash`·`flock`·`curl`·`openssl`·`tar`·`sha256sum` 도 있어야 한다 — `deploy.sh` 와 `restore.sh` 가 쓴다. 탄력적 IP·보안그룹·IAM 은 08-cloud 대로. **chrony** 로 서버 시계를 Amazon Time Sync Service 에 맞춘다(Amazon Linux 2023 은 기본 — 확인만, 05-operations "시각과 날짜").
 3. **배포 폴더**
+   값마다 필수 여부 · 비우면 어떻게 되는지 · 비밀 여부는 05-operations "설치처 설정값" 표가 정본이다(13-292).
    ```bash
    sudo install -d -m 750 /srv/ledger && cd /srv/ledger
    # deploy/ 의 내용을 여기에 놓는다(첫 번은 손으로, 그다음부터는 배포가 이미지에서 꺼낸다)
