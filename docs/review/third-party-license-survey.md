@@ -1,5 +1,6 @@
 # 배포물 제3자 라이선스 고지 — 현황 조사
 
+> v0.2 · 2026-12-21 · 6절 — Prisma Studio 패키지를 지웠을 때 Prisma CLI 가 도는지 로컬에서 확인함.
 > v0.1 · 2026-12-21 · 기획 후보 P-81 의 첫 걸음(`planning-backlog.md`). 코드 · 화면은 바꾸지 않는다. K-ITAM 은 MIT 라이선스(저장소 `LICENSE`)의 범용 제품이라(13-281) 설치처에 Docker 이미지로 배포된다. 이미지에 들어가는 제3자 패키지 · 글꼴 · 데이터의 라이선스 고지가 어디에 있는지 확인했다.
 
 ## 1. 출처와 전제
@@ -30,7 +31,7 @@
 1. **제3자 고지 파일이 없다.** 저장소 · 이미지 어디에도 패키지 · 판 · 라이선스를 모은 목록(THIRD_PARTY_NOTICES 등)이 없다. 각 패키지 폴더의 LICENSE 파일에 기대는데, 270개 중 **17개는 폴더에 라이선스 파일이 없다**(`pretendard` · `@img/sharp-libvips-*` · `postgres` · `pg-types` 등).
 2. **라이선스 허용 목록 검사가 없다.** GPL · AGPL 처럼 MIT 배포와 맞지 않을 수 있는 라이선스가 새 의존성으로 들어와도 CI 가 막지 않는다. 06-tech-choices 표는 2026-11-04 에 직접 확인한 라이선스만 적고, 하위 의존성은 보지 않는다.
 3. **`package.json` 에 `license` 칸이 없다**(`private: true`). SBOM 도구가 K-ITAM 자신의 라이선스를 읽지 못한다.
-4. **운영에서 쓰지 않는 EPL 패키지.** `elkjs` 는 Prisma Studio(화면 DB 편집기)용인데 운영에서는 Studio 를 띄우지 않는다. 다만 Prisma CLI 가 마이그레이션에 필요해 함께 들어간다 [불확실 — Studio 패키지만 지워도 CLI 가 도는지 미확인].
+4. **운영에서 쓰지 않는 EPL 패키지.** `elkjs` 는 Prisma Studio(화면 DB 편집기)용인데 운영에서는 Studio 를 띄우지 않는다. 다만 Prisma CLI 가 마이그레이션에 필요해 함께 들어간다 — v0.2 6절에서 `elkjs` 만 지우면 CLI 가 돌고, `@prisma/studio-core` 까지 지우면 CLI 가 뜨지 않음을 확인했다.
 
 ## 4. 안
 
@@ -44,5 +45,24 @@
 
 ## 5. 다음 걸음
 
-1. Prisma Studio 패키지(`@prisma/studio-core` · `elkjs`)를 운영 이미지에서 지워도 `prisma migrate deploy` 가 도는지 확인(문서 · 로컬 실행만).
-2. 허용 목록 초안(MIT · ISC · BSD · 0BSD · Apache-2.0 · Unlicense · MPL-2.0 · OFL-1.1 · CC-BY-4.0 · LGPL-3.0-or-later(동적 연결만) · EPL-2.0)을 정해 03-decisions 기획 판단 줄과 01-structure 지적(고지 파일 생성 · 허용 목록 구조 시험 · `license` 칸)을 연다.
+1. ~~Prisma Studio 패키지를 지워도 CLI 가 도는지 확인~~ — v0.2 6절: `elkjs` 만 지울 수 있음.
+2. 허용 목록 초안(MIT · ISC · BSD · 0BSD · Apache-2.0 · Unlicense · MPL-2.0 · OFL-1.1 · CC-BY-4.0 · LGPL-3.0-or-later(동적 연결만) · EPL-2.0)을 정해 03-decisions 기획 판단 줄과 01-structure 지적(고지 파일 생성 · 허용 목록 구조 시험 · `license` 칸 · 운영 이미지에서 `elkjs` 지우기)을 연다. 허용 목록에서 EPL-2.0 은 `elkjs` 를 지우면 뺄 수 있다.
+
+## 6. Studio 패키지를 지워도 되는가(v0.2, 로컬 실행)
+
+`prisma` 7.10.1 은 `@prisma/studio-core` 를 **일반 의존성**(선택 아님)으로 두고, `elkjs` 는 그 아래에만 매인다(`npm ls elkjs`). 로컬에서 패키지를 잠시 옮겨 두고 CLI 를 돌린 뒤 되돌렸다(가짜 연결 문자열, DB 는 띄우지 않음).
+
+| 지운 것 | `prisma --version` | `prisma migrate status` | 판단 |
+|---|---|---|---|
+| 없음(지금) | 됨 | 연결 단계까지 감(P1001 연결 실패 — 가짜 주소라 정상) | — |
+| `elkjs` 만 | 됨 | 연결 단계까지 감 — 같음 | **지워도 CLI 가 뜬다** |
+| `@prisma/studio-core` 까지 | 뜨지 않음(Node 오류로 종료) | 뜨지 않음 | CLI 번들이 시작할 때 studio-core 를 불러온다 — 지울 수 없음 |
+
+남은 확인:
+
+- 실제 DB 에 `prisma migrate deploy` 를 끝까지 돌린 것은 아니다 [불확실 — 이 실행 환경에 Postgres 가 없음, Node 22 로 실행(운영은 26)]. 지적을 열면 완료 조건에 "elkjs 를 지운 이미지로 빈 DB 에 migrate deploy" 를 넣는다.
+- `elkjs` 를 지우면 `npm ls` 에 "missing" 문제가 생긴다. Dockerfile 의 빌드 멈춤 검사는 "extraneous" 만 보므로 걸리지 않지만, 시험 도구 지우기(R-15)처럼 지운 이유와 이름을 Dockerfile 주석 · `tests/arch/deploy.test.ts` 에 남겨야 한다.
+- 크기: `elkjs` 7.7MB.
+
+판단(기획): 고지 파일 안(A)과 별개로 **운영 이미지에서 `elkjs` 를 지운다** — 운영에서 쓰지 않는 패키지라 취약점 관리 대상만 늘리고(ISMS-P 2.10.8 · 2.11.2, R-15 와 같은 이유), EPL 고지 대상도 하나 준다. `@prisma/studio-core`(Apache-2.0)는 남긴다. 화면 변화가 없어 다음 걸음의 지적 개설에 함께 넣는다.
+
