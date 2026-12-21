@@ -1,8 +1,8 @@
 // 최초 설치용 계정을 만든다.
 //
 // **길이 제한을 낮춘 별도 인스턴스를 쓰지만, 그것이 짧은 비밀번호를 허용한다는
-// 뜻은 아니다.** 로그인은 `lib/auth.ts` 의 운영 인스턴스를 타고 거기 `minPasswordLength`
-// 가 12 다. 12자 미만으로 시드하면 **계정은 만들어지는데 로그인에서 막히는**
+// 뜻은 아니다.** 로그인은 `lib/auth.ts` 의 운영 인스턴스를 타고, 거기서
+// 로그인 길이가 12자다(새로 정할 때는 15, 13-306). 12자 미만으로 시드하면 **계정은 만들어지는데 로그인에서 막히는**
 // 상태가 된다 — 검증 환경에 `1234` 를 넣어 실제로 그랬다(07-pitfalls 49).
 //
 // 그래서 아래에서 길이를 먼저 본다. 별도 인스턴스는 해시 함수를 운영과 맞추기
@@ -12,7 +12,7 @@ import { prismaAdapter } from 'better-auth/adapters/prisma'
 import { prisma } from '../core/infra/db'
 import { writeSeedChangeLog } from '../core/app/record/change-log'
 import { resetDemoAccountTx } from '../core/app/access/demo'
-import { PASSWORD_MIN_LENGTH } from '../core/domain/access/password'
+import { LOGIN_MIN_LENGTH as LOGIN_MIN } from '../core/domain/access/password'
 import { assertDemoPlace, demoAccount, demoOn, onVercel } from '../core/infra/demo'
 import { SYSTEM_CTX } from '../core/domain/auth/ctx'
 import { listStaleMonthContracts, rebuildStaleMonths } from '../modules/cost/service'
@@ -28,8 +28,11 @@ function mustEnv(name: string): string {
   return v
 }
 
-/** 로그인이 요구하는 최소 길이 — `lib/auth.ts` 와 같은 값 하나를 읽는다(07-pitfalls 49). */
-const LOGIN_MIN_LENGTH = PASSWORD_MIN_LENGTH
+/**
+ * 로그인이 요구하는 최소 길이 — `lib/auth.ts` 와 같은 값 하나를 읽는다(07-pitfalls 49). 새로 정할 때의 15자(13-306)가 아니라 로그인 값이다 —
+ * 시드 계정은 첫 로그인 때 비밀번호 변경이 강제되어 그때 15자 · 흔한 비밀번호 거절을 거친다.
+ */
+const LOGIN_MIN_LENGTH = LOGIN_MIN
 
 const ADMIN_PASSWORD = mustEnv('SEED_ADMIN_PASSWORD')
 if (ADMIN_PASSWORD.length < LOGIN_MIN_LENGTH) {

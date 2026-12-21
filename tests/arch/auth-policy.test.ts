@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { PASSWORD_MIN_LENGTH } from '@/core/domain/access/password'
+import { COMMON_PASSWORD_COUNT } from '@/core/domain/access/common-passwords'
 
 /**
  * 로그인 · 비밀번호 규칙 절 — R-222(03-decisions 13-272). **정본은 docs/design/07-permissions.md "로그인 · 비밀번호 규칙" 표다.**
@@ -8,6 +9,7 @@ import { PASSWORD_MIN_LENGTH } from '@/core/domain/access/password'
  * 그 절은 규칙을 한눈에 보는 자리라 값을 원래 정한 곳에서 가리키기만 한다. 문서가 코드와 어긋나지 않게 두 가지를 본다.
  * 1. "지키는 곳" · "시험" 열에 적힌 파일이 모두 저장소에 있다 — 파일을 옮기거나 지우면 표도 고쳐야 한다
  * 2. 최소 길이 줄의 숫자 = `core/domain/access/password.ts` 의 `PASSWORD_MIN_LENGTH`
+ * 3. 06-tech-choices "흔한 · 유출된 비밀번호 목록" 의 건수 = 목록 파일의 건수(R-259, 13-305 — 심사 때 내보이는 숫자)
  */
 const DOC = 'docs/design/07-permissions.md'
 const HEAD = '## 로그인 · 비밀번호 규칙'
@@ -69,5 +71,16 @@ describe('07-permissions "로그인 · 비밀번호 규칙" 표가 코드와 맞
     expect(m, row.value).not.toBeNull()
     expect(Number(m![1])).toBe(PASSWORD_MIN_LENGTH)
     expect(row.keepers).toContain('core/domain/access/password.ts')
+  })
+
+  it('흔한 · 유출된 비밀번호 줄은 목록 파일을 가리키고, 06-tech-choices 의 건수가 목록과 같다 (R-259)', () => {
+    const row = rows().find((r) => r.item === '흔한 · 유출된 비밀번호 거절')!
+    expect(row.keepers).toContain('core/domain/access/common-passwords.ts')
+    const doc = readFileSync('docs/design/06-tech-choices.md', 'utf8')
+    const at = doc.indexOf('### 흔한 · 유출된 비밀번호 목록')
+    expect(at, '06-tech-choices 에 목록 절이 없다').toBeGreaterThanOrEqual(0)
+    const m = /\*\*([\d,]+)건\*\*/.exec(doc.slice(at))
+    expect(m, '목록 절에 **n건** 이 없다').not.toBeNull()
+    expect(Number(m![1]!.replace(/,/g, ''))).toBe(COMMON_PASSWORD_COUNT)
   })
 })

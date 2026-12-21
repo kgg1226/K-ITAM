@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { authClient } from '@/lib/auth-client'
 import { authText } from '@/core/locales/ko'
 import { retryAfterOf, useRetryWait } from '@/core/ui/use-retry-wait'
-import { PASSWORD_MIN_LENGTH, isShortPassword } from '@/core/domain/access/password'
+import { COMMON_PASSWORD_CODE, PASSWORD_MIN_LENGTH, isShortPassword } from '@/core/domain/access/password'
 
 /**
  * 비밀번호 변경 입력(screens.md "비밀번호 변경"). 로그인과 같은 카드다(13-143). 강제 변경인지는 서버 화면이 세션에서 읽어 넘긴다 —
@@ -32,7 +32,7 @@ export function PasswordForm({ forced }: { forced: boolean }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (next !== again) { setError('새 비밀번호가 서로 다릅니다.'); return }
-    // 시연 모드에서도 12자 그대로다 — 길이 예외는 로그인 하나뿐(03-decisions 13-76)
+    // 시연 모드에서도 15자 그대로다 — 길이 예외는 로그인 하나뿐(03-decisions 13-76)
     if (isShortPassword(next)) { setError(`비밀번호는 ${PASSWORD_MIN_LENGTH}자 이상이어야 합니다.`); return }
     setBusy(true)
     setError('')
@@ -48,7 +48,8 @@ export function PasswordForm({ forced }: { forced: boolean }) {
     if (res.error) {
       setBusy(false)
       if (retry !== null) { wait.waitFor(retry); return }
-      setError(authText.wrongCurrentPassword)
+      // 흔한 · 유출된 비밀번호는 서버가 저장할 때 판정한다(13-305) — 목록은 화면으로 보내지 않는다
+      setError(res.error.code === COMMON_PASSWORD_CODE ? authText.commonPassword : authText.wrongCurrentPassword)
       return
     }
 

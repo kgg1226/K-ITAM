@@ -11,7 +11,7 @@ import { PrismaClient } from '@prisma/client'
 export const ADMIN = {
   email: process.env.E2E_EMAIL ?? 'admin@asset-ledger.local',
   password: must('E2E_PASSWORD'),
-  /** 최초 로그인 뒤 강제되는 변경에 쓸 값. 12자 이상이어야 한다. */
+  /** 최초 로그인 뒤 강제되는 변경에 쓸 값. 15자 이상이어야 한다(13-306). */
   newPassword: must('E2E_NEW_PASSWORD'),
 }
 

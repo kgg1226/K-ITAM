@@ -31,7 +31,7 @@ import { isCompanyLoginOn } from './company'
 type Tx = Prisma.TransactionClient
 
 export const REASON_MAX = 200
-/** 임시 비밀번호 길이. 로그인 최소 길이(12, lib/auth.ts)보다 길게 — 첫 로그인 때 바꾸게 한다. */
+/** 임시 비밀번호 길이. base64url 로 16자 — 새로 정할 때의 최소 길이(15자, 13-306)보다 길다. 첫 로그인 때 바꾸게 한다. */
 const TEMP_PASSWORD_BYTES = 12
 
 function requireAdmin(ctx: Ctx) {
