@@ -621,6 +621,7 @@ bash ops/rotate-secret.sh auth      [수행자]    # BETTER_AUTH_SECRET
 | `DB_BACKUP_PASSWORD` | 백업 역할 — backup 의 덤프 | `.env` 만 바꾸면 다음 백업이 실패한다 | `rotate-secret.sh backup-db` — 새 값 → 백업 역할 비밀번호 → `.env` → backup 다시 만듦 → backup 접속 확인 |
 | `BETTER_AUTH_SECRET` | 로그인 쿠키 서명 | **모든 사용자가 다시 로그인한다.** 이 값으로 암호화해 저장하는 데이터는 없다(2단계 인증 · OAuth 토큰 플러그인을 쓰지 않음) — 데이터는 그대로다(R-209 로컬 확인: 교체 전 쿠키의 세션이 없음으로 바뀜) | `rotate-secret.sh auth` — 새 값(base64 32바이트) → `.env` → app 다시 만듦 → 앱 헬스체크 |
 | `MESSENGER_WEBHOOK_URL`(옛 이름 `SLACK_WEBHOOK_URL`) | 운영 경보 · 중요 알림 5종 | 예전 주소는 메신저에서 폐기하기 전까지 살아 있다 | 메신저에서 새 웹훅(Slack 앱 설정 · Teams 워크플로 · Google Chat 스페이스 설정) → `.env` → app · backup 다시 만듦 → 예전 웹훅 폐기 |
+| `HEARTBEAT_URL` · `BACKUP_HEARTBEAT_URL` | backup 컨테이너의 감시 신호(13-287 · 리뷰 R-241, 감시 서비스를 쓰는 설치처만) | 예전 주소는 감시 서비스에서 폐기하기 전까지 살아 있다. 틀리면 신호가 닿지 않아 감시 서비스가 끊김으로 알린다 | 감시 서비스에서 새 신호 주소 → `.env` → backup 다시 만듦 → 감시 서비스에서 신호 도착 확인(가동 10분 안 · 백업 다음 날) → 예전 주소 폐기 |
 | `CF_DNS_API_TOKEN`(cloudflare 설치처) | 인증서 갱신(DNS-01) | 틀리면 다음 갱신(만료 30일 전)이 실패하고 경보 | 새 토큰(그 영역 DNS 편집만) → `.env` → acme 다시 만듦 → 예전 토큰 폐기 |
 | `AWS_ACCESS_KEY_ID` · `AWS_SECRET_ACCESS_KEY` | AWS 밖 S3 호환 저장소 · 키를 쓰는 route53 설치처만 | AWS 에서는 비어 있다(08-cloud "장기 액세스 키를 만들지 않는다") | 저장소 콘솔에서 새 키 → `.env` → backup · acme 다시 만듦 → 예전 키 폐기 |
 | `KOREAEXIM_API_KEY` | 환율 수집 | 넣은 뒤부터 대상(2026-12-17 지금은 넣지 않음) | 발급처에서 재발급 → `.env` → app 다시 만듦 |
