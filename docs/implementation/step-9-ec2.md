@@ -80,7 +80,7 @@
 | 4-1 | 위 "서버 OS 가 갖춰야 하는 것" 을 깐다. 비밀번호 로그인을 끈다. 서버 접속 기록을 1년 남기게 OS 로그 보관을 설정한다(05-operations "로그 보관" — OS 설정 예). 서버 시계 매일 점검을 켠다 — 4-3 뒤에 `sudo cp /srv/ledger/ops/time-check.service /srv/ledger/ops/time-check.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now time-check.timer`(R-211) |
 | 4-2 | ~~사내 CA 와 서버 인증서를 오프라인 자리에서 만든다~~ → **2026-12-16(13-243)**: 회사 도메인 아래 이름의 DNS 기록을 서버 IP 로 걸고, 갱신용 DNS 접근 키(그 이름의 확인 기록만)를 `.env` 에 둔다. 서버가 공인 인증서를 받는다(R-178) |
 | 4-3 | `/srv/ledger` 를 만들고 `.env`(권한 600)를 채운다. `certs/` 에 `server.crt`·`server.key`·`root.crt` 를 놓는다 |
-| 4-4 | Slack 웹훅을 발급해 `.env` 에 적는다 |
+| 4-4 | Slack 웹훅을 발급해 `.env` 에 적는다 . 바깥 감시 서비스를 쓰면 그 서비스에서 신호 주소 둘(가동 · 백업)을 만들어 `HEARTBEAT_URL` · `BACKUP_HEARTBEAT_URL` 에 적는다 — 감시 서비스에는 "가동 10분 · 백업 하루 끊기면 알림" 과 받을 메일 · 메신저를 둔다(2026-12-22, 03-decisions 13-287 · 리뷰 R-241. 05-operations "감시 신호가 끊겼을 때") |
 | 4-5 | ~~접속 기기마다 `root.crt` 를 설치하고 hosts 에 한 줄을 적는다.~~ **2026-12-16(13-243) 할 일 없음.** 자산 원장에 그 기기의 `사내 접속 설정일` 을 적는 것은 첫 배포 뒤다 |
 | 4-6 | **`.env` 의 사본을 오프라인에 둔다**(2026-12-16 R-178 — 인증서는 새 서버에서 다시 받으므로 사본이 필요 없다). 스냅샷을 두지 않으므로 이 사본이 없으면 서버를 새로 세울 수 없다(05-operations "백업"). 바꿀 때마다 사본도 바꾼다 |
 
@@ -119,6 +119,7 @@ step-9 "EC2 에서만 볼 수 있는 것" 표의 줄마다다. **운영자가 �
 | 6-15 | 서버 시계가 Amazon Time Sync 에 맞춰져 있고 매일 점검이 도는가 — ISMS-P 2.9.6 증적 | 운영자 | `chronyc tracking` 의 `Reference ID` · `Leap status` · `System time` 세 줄을 본다. `systemctl list-timers time-check.timer` 로 다음 실행 시각, `sudo systemctl start time-check.service && journalctl -u time-check.service -n 1` 로 "점검 — 서버 시계 동기화 정상" 한 줄을 본다 | 기준(169.254.169.123 인지) · Normal 인지 · 오차(초) · 점검 한 줄이 나왔는지 | 예 — `first-day-check.sh` |
 | 6-16 | DB 역할 셋(소유 · 앱 · 백업)이 실제 Compose 배포에서 맞춰졌는가 — R-218 대체 확인의 본 확인, ISMS-P 2.6.4 증적 | 운영자 | 첫 배포 뒤 `/srv/ledger` 에서 `docker compose exec postgres psql -U <소유 역할> -d <DB> -c '\du'` 와 `-c '\dp asset_event\|change_log\|login_log'`, 다음 날 backup 컨테이너의 정기 덤프가 성공했는지(Slack 운영 경보가 없었는지) | 출력 두 개와 덤프 성공 여부. 비밀번호 · 접속 문자열 원문은 넘기지 않는다 | 예 — `first-day-check.sh`(다음 날 덤프 성공은 따로) |
 | 6-17 | 운영 nginx 가 HSTS 를 붙이는가 — R-219 대체 확인의 본 확인, ISMS-P 2.7.1 증적 | 에이전트 | 첫 배포 뒤 `curl -sI https://<운영 이름>/` 의 응답 머리 | `Strict-Transport-Security: max-age=31536000` 한 줄(이름은 example.com 으로 가림) | 예 — `first-day-check.sh` |
+| 6-18 | 감시 신호가 감시 서비스에 닿는가 — 13-287 | 운영자 | 첫 배포 뒤 10분 안에 감시 서비스 화면에서 가동 신호가 들어오는지, 다음 날 04:00 뒤 백업 신호가 들어오는지 본다. 주소를 적지 않았으면 건너뛴다 | 왔다/안 왔다 | 아니오 — 감시 서비스 화면에서 사람이 본다 |
 
 **6-4 의 명령** (서버 `/srv/ledger` 에서)
 

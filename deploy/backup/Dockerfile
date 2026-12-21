@@ -11,6 +11,8 @@ RUN --mount=type=secret,id=extra_ca,required=false \
 ENV TZ=Asia/Seoul
 COPY backup/ /backup/
 COPY ops/alert.sh /backup/alert.sh
+# 감시 신호(13-287 · 리뷰 R-241) — 가동 5분마다(crontab) · 백업 성공 뒤(backup.sh)
+COPY ops/heartbeat.sh /backup/heartbeat.sh
 RUN chmod 755 /backup/*.sh && cp /backup/crontab /etc/crontabs/root
 # 컨테이너 헬스체크 — crond 가 살아 있는가.
 HEALTHCHECK --interval=30s --timeout=5s CMD pgrep crond > /dev/null || exit 1
