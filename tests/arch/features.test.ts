@@ -3,7 +3,12 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { slots } from '@/modules'
-import { allJobs, allNavs, navItems, panelsOf, settingsOf, tabsOf } from '@/core/slots'
+import { adminSettingsTabs, allJobs, allNavs, featureFootprint, navItems, panelsOf, settingsOf, tabsOf } from '@/core/slots'
+import { CHECK_FEATURE } from '@/core/domain/periodic-check'
+import { canCheckTask } from '@/core/domain/auth/policy'
+import { asCtx } from '@/tests/ctx'
+import { MAX_LEVEL } from '@/core/domain/auth/ctx'
+import { common } from '@/core/locales/ko'
 import { DEFAULT_ON, FEATURES, isFeatureId, featureOfPath, type FeatureId } from '@/core/domain/features'
 import { asSuper } from '@/tests/ctx'
 
@@ -79,5 +84,38 @@ describe('꺼진 기능의 줄은 모음 함수에서 빠진다', () => {
     const f = new Map(allJobs().map((j) => [j.name, j.feature]))
     expect([f.get('export-monthly'), f.get('export-catch-up'), f.get('export-cleanup'), f.get('feedback-cleanup')])
       .toEqual(['monthly-export', 'monthly-export', 'monthly-export', 'feedback'])
+  })
+})
+
+describe('기능 탭 · 확인 창 숫자 · 점검 줄 (2차)', () => {
+  it('기능 탭은 최고 관리자에게만, 회사 정보 다음에 있다', () => {
+    const su = adminSettingsTabs(withFeatures([...DEFAULT_ON])).map((x) => x.href)
+    expect(su.indexOf('/settings/admin/features')).toBe(su.indexOf('/settings/admin/company') + 1)
+    expect(adminSettingsTabs(asCtx('arch-admin', MAX_LEVEL)).some((x) => x.href === '/settings/admin/features')).toBe(false)
+  })
+
+  it('확인 창 숫자 — 보안 지원 종료는 탭 1 · 자산 상세 구획(종료일) 1, 자산 실사는 정기 점검 1줄, 기본 기능은 다른 기능과 겹치지 않는다', () => {
+    expect(featureFootprint('eol')).toMatchObject({ menus: 0, tabs: 1 })
+    expect(featureFootprint('eol').assetParts).toBeGreaterThanOrEqual(1)
+    expect(featureFootprint('inventory-audit').checks).toBe(1)
+    expect(featureFootprint('monthly-export')).toEqual({ menus: 0, tabs: 0, checks: 1, assetParts: 0, cards: 0 })
+    expect(featureFootprint('network-map')).toMatchObject({ menus: 1, checks: 1 })
+  })
+
+  it('점검 줄의 기능은 모두 끌 수 있는 기능이고, 꺼지면 그 줄을 볼 수 없다', () => {
+    for (const [task, f] of Object.entries(CHECK_FEATURE)) {
+      expect(isFeatureId(f) && DEFAULT_ON.includes(f as FeatureId)).toBe(true)
+      expect(canCheckTask(withFeatures([...DEFAULT_ON]), task as never)).toBe(true)
+      expect(canCheckTask(withFeatures([]), task as never)).toBe(false)
+    }
+  })
+
+  it('기능마다 화면 이름 · 설명이 있다(locales)', () => {
+    for (const f of FEATURES) {
+      expect([f.id, typeof common.features.name[f.id]]).toEqual([f.id, 'string'])
+      expect([f.id, typeof common.features.desc[f.id]]).toEqual([f.id, 'string'])
+    }
+    expect(common.features.offTitle('자산 실사')).toBe('자산 실사를 끕니다')
+    expect(common.features.offTitle('의견함')).toBe('의견함을 끕니다')
   })
 })

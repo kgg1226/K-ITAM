@@ -5,7 +5,10 @@ import { cleanDb as clean } from '@/tests/db/clean'
 import { asCtx, asSuper, asUser } from '@/tests/ctx'
 import { Invalid, NotFound } from '@/core/domain/errors'
 import { DEFAULT_ON } from '@/core/domain/features'
-import { featuresNow, saveFeature } from '@/core/app/settings/features'
+import { featureOnSince, featuresNow, listFeatures, saveFeature } from '@/core/app/settings/features'
+import { listPeriodicChecks } from '@/core/app/record/periodic-check'
+import { runJob } from '@/core/app/scheduler'
+import { vi } from 'vitest'
 import { ctxOfUser } from '@/core/app/access/perms'
 import { navItems } from '@/core/slots'
 import { MAX_LEVEL } from '@/core/domain/auth/ctx'
@@ -72,5 +75,44 @@ describe('기능 켜고 끄기 저장 (R-287)', () => {
     expect(ctx.features?.has('eol')).toBe(true)
     expect(navItems(ctx).some((n) => n.href === '/feedback')).toBe(false)
     expect(navItems({ ...ctx, features: undefined }).some((n) => n.href === '/feedback')).toBe(true)
+  })
+})
+
+describe('기능 탭 · 예약 작업 · 정기 점검 (2차)', () => {
+  const withOn = async () => ctxOfUser(prisma, await prisma.user.findUniqueOrThrow({ where: { id: SU } }))
+
+  it('기능 탭 목록 — 최고 관리자만, 기본은 잠김 · 운영은 켬, 보안과 심사는 기능이 없어 묶음째 없다', async () => {
+    await expect(listFeatures(asCtx(`${tag}-ad`, MAX_LEVEL))).rejects.toBeInstanceOf(NotFound)
+    const dto = await listFeatures(su)
+    expect(dto.groups.map((g) => g.group)).toEqual(['BASIC', 'OPS'])
+    expect(dto.groups[0]!.rows.every((r) => r.on && r.locked === 'basic')).toBe(true)
+    expect(dto.groups[1]!.rows.every((r) => r.on && r.locked === null)).toBe(true)
+    await saveFeature(su, { id: 'eol', on: false, reason: '시험' })
+    const after = await listFeatures(su)
+    expect(after.groups[1]!.rows.find((r) => r.id === 'eol')!.on).toBe(false)
+  })
+
+  it('꺼진 기능의 작업은 건너뛰고, 보관 기간 정리 작업은 돈다(13-345)', async () => {
+    await saveFeature(su, { id: 'feedback', on: false, reason: '시험' })
+    const plain = vi.fn(async () => 'ran')
+    const purge = vi.fn(async () => 'ran')
+    await runJob({ name: `${tag}-plain`, cron: '0 2 * * *', feature: 'feedback', run: plain })
+    await runJob({ name: `${tag}-purge`, cron: '0 2 * * *', feature: 'feedback', purge: true, run: purge })
+    expect(plain).not.toHaveBeenCalled()
+    expect(purge).toHaveBeenCalledOnce()
+  })
+
+  it('자산 실사를 끄면 정기 점검의 실사 줄이 없고, 다시 켜면 꺼져 있던 동안 끝난 해는 묻지 않는다', async () => {
+    const has = async () => (await listPeriodicChecks(await withOn())).rows.some((r) => r.task === 'ASSET_AUDIT')
+    expect(await has()).toBe(true)
+    await saveFeature(su, { id: 'inventory-audit', on: false, reason: '시험' })
+    expect(await has()).toBe(false)
+    await saveFeature(su, { id: 'inventory-audit', on: true, reason: '시험' })
+    const since = (await featureOnSince(['inventory-audit'])).get('inventory-audit')
+    expect(since).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    const row = (await listPeriodicChecks(await withOn())).rows.find((r) => r.task === 'ASSET_AUDIT')!
+    // 오늘 켰으므로 올해 줄이고 기한 지남이 아니다(지난해는 꺼진 동안 끝남)
+    expect(row.period).toBe(since!.slice(0, 4))
+    expect(row.overdue).toBe(false)
   })
 })

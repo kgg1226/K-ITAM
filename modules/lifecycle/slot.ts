@@ -60,6 +60,7 @@ export const slot: Slot = {
     {
       // asset_event 3년(05-operations "보관 기간 정리 작업").
       name: 'asset-event-cleanup',
+      purge: true,
       cron: '0 2 * * *',
       run: async () => (await import('./service')).runAssetEventCleanup(),
     },

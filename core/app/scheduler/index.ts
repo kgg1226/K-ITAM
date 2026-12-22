@@ -16,8 +16,9 @@ export const TIMEZONE = 'Asia/Seoul'
 export async function runJob(job: Job): Promise<void> {
   const started = Date.now()
   try {
-    // 꺼진 기능의 작업은 돌지 않는다(03-flows 37). 돌 때마다 읽는다 — 켜고 끄기가 재시작 없이 걸린다
-    if (job.feature && !isFeatureOn(await featuresNow(), job.feature)) {
+    // 꺼진 기능의 작업은 돌지 않는다(03-flows 37). 돌 때마다 읽는다 — 켜고 끄기가 재시작 없이 걸린다.
+    // 보관 기간 정리 작업은 예외 — 기능과 관계없이 돈다(03-decisions 13-345)
+    if (job.feature && !job.purge && !isFeatureOn(await featuresNow(), job.feature)) {
       log.debug({ job: job.name, feature: job.feature }, '기능이 꺼져 있어 건너뜀')
       return
     }
