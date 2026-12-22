@@ -4225,6 +4225,10 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .log-review__dialog::backdrop { background: color-mix(in srgb, var(--bg) 72%, transparent); overflow: hidden; overscroll-behavior: contain; }
 .log-review__dialog-title { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
 .log-review__auto { margin: 0 0 14px; font-size: 13px; color: var(--tx3); }
+/* 서버 OS 업데이트 완료 창의 자동 줄(13-312 · 리뷰 R-264) — 위 자동 줄과 붙이고 판 번호는 고정폭 */
+.log-review__auto:has(+ .log-review__auto-line) { margin-bottom: 4px; }
+.log-review__auto-val { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--tx2); }
+.log-review__auto-val.is-warn { font-family: inherit; color: var(--amber); font-weight: 600; }
 .log-review__form { display: grid; gap: 14px; }
 .log-review__seg-box { margin: 0; padding: 0; border: 0; min-width: 0; }
 .log-review__seg-box legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--tx2); }

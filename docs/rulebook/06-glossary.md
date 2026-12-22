@@ -575,6 +575,9 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `mustChangePassword` | 비밀번호 변경 필요 |
 | `name` | 이름 |
 | `needsCheck` | 확인 필요 수 |
+| `osFrom` | 적용 전 판 |
+| `osTo` | 적용 뒤 판 |
+| `osResult` | 적용 결과 |
 | `newlyRequired` | 새로 필수 |
 | `note` | 메모 |
 | `notifyChannels` | 메신저 발송 종류 |
@@ -710,6 +713,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `log_review` | `result` | `LogReviewResult` |
 | `periodic_check` | `result` | `LogReviewResult` |
 | `periodic_check` | `task` | `PeriodicCheckTask` |
+| `periodic_check` | `osResult` | `OsUpdateResult` |
 | `access_location` | `status` | `AccessLocationStatus` |
 | `access_location` | `reviewResult` | `AccessReviewResult` |
 | `app_setting` | `noticeMethod` | `AccessNoticeMethod` |

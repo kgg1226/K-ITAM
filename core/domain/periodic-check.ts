@@ -3,7 +3,7 @@
 
 /** 업무 — 코드에 고정된 열(03-flows 26). `LOG_REVIEW` 는 `log_review`(03-flows 25), 나머지는 `periodic_check` 에 남는다 */
 export const CHECK_TASKS = [
-  'LOG_REVIEW', 'MONTHLY_EXPORT',
+  'LOG_REVIEW', 'MONTHLY_EXPORT', 'SERVER_OS_UPDATE',
   'RESTORE_REHEARSAL', 'CLOUD_REVIEW',
   'ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW',
   'REMOVABLE_MEDIA_REVIEW', 'CARRY_REVIEW', 'ACCOUNT_REVIEW', 'OPS_ACCESS_REVIEW', 'TRAINING_REVIEW',
@@ -35,6 +35,8 @@ type FixedCycleTask = Exclude<CheckTask, 'REMOVABLE_MEDIA_REVIEW'>
 export const CHECK_CYCLE_OF: Readonly<Record<FixedCycleTask, CheckCycle>> = {
   LOG_REVIEW: 'MONTHLY',
   MONTHLY_EXPORT: 'MONTHLY',
+  // 서버 OS 업데이트(03-decisions 13-312, 리뷰 R-264) — 그 달 적용 기록(os_update_record)을 완료 창에 미리 채운다
+  SERVER_OS_UPDATE: 'MONTHLY',
   RESTORE_REHEARSAL: 'QUARTERLY',
   CLOUD_REVIEW: 'QUARTERLY',
   ASSET_AUDIT: 'YEARLY',

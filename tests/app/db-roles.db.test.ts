@@ -106,6 +106,9 @@ describe('앱 역할 — 기록 표는 INSERT · SELECT 만(13-268)', () => {
     expect(await codeOf(app.$executeRaw`UPDATE deploy_record SET pr = pr WHERE false`)).toBe('42501')
     expect(await codeOf(app.$executeRaw`DELETE FROM deploy_record WHERE false`)).toBe('42501')
     expect(await codeOf(app.$executeRaw`TRUNCATE deploy_record`)).toBe('42501')
+    // 서버 OS 적용 기록도 기록 표다(13-312 · 리뷰 R-264)
+    expect(await codeOf(app.$executeRaw`UPDATE os_update_record SET result = result WHERE false`)).toBe('42501')
+    expect(await codeOf(app.$executeRaw`DELETE FROM os_update_record WHERE false`)).toBe('42501')
   })
 
   it('기록 표에 쓰고 읽는 일, 일반 표 고치기는 된다', async () => {

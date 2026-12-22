@@ -1,0 +1,11 @@
+# 매일 05:50(KST) — 서버 시계 점검(05:40) 뒤. 서버 TZ 는 UTC 라 시간대를 적는다. 05-operations "서버 OS 업데이트"(13-312 · 리뷰 R-264).
+# Persistent — 서버가 꺼져 있어 지나친 확인은 켜진 뒤 한 번 돈다.
+[Unit]
+Description=K-ITAM server OS release check, daily
+
+[Timer]
+OnCalendar=*-*-* 05:50:00 Asia/Seoul
+Persistent=true
+
+[Install]
+WantedBy=timers.target

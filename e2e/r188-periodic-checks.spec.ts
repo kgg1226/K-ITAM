@@ -27,7 +27,7 @@ async function view(page: Page, url: string, theme: 'light' | 'dark', width: num
 const todayCard = (page: Page) => page.getByRole('link', { name: /^정기 점검 \d+$/ })
 const row = (page: Page, task: string) => page.locator(`tr.checks__row[data-task="${task}"]`)
 
-test('최고 관리자 — 네 구획 열네 줄, 분기 업무 완료 기록, 오늘 할 일이 준다 (R-188)', async ({ page }) => {
+test('최고 관리자 — 네 구획 열다섯 줄, 분기 업무 완료 기록, 오늘 할 일이 준다 (R-188)', async ({ page }) => {
   test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 시험 DB 에서만 — E2E_EMPTY_DB=1')
   test.setTimeout(180_000)
   const errors = watchErrors(page)
@@ -35,20 +35,20 @@ test('최고 관리자 — 네 구획 열네 줄, 분기 업무 완료 기록, �
   // 대시보드 — "정기 점검 n건", 무채색 카드(기한 지남이 있으면 숫자만 주황)
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/ko')
-  await expect(todayCard(page)).toHaveAccessibleName('정기 점검 14')
+  await expect(todayCard(page)).toHaveAccessibleName('정기 점검 15')
   await expect(todayCard(page)).not.toHaveClass(/today-card--/)
   await expect(todayCard(page).locator('.today-card__num')).toHaveClass(/is-warn/)
   await expect(todayCard(page)).toContainText(/기한 지남 \d+/)
   await expect(page.getByRole('link', { name: /^로그 점검 \d+$/ })).toHaveCount(0)
   const before = await page.locator('.today-card__sub', { hasText: /기한 지남/ }).textContent()
 
-  // 탭 — 기록 묶음의 넷째 탭, 구획 넷 · 열네 줄, 머리 설명 없음(13-247)
+  // 탭 — 기록 묶음의 넷째 탭, 구획 넷 · 열다섯 줄, 머리 설명 없음(13-247)
   await page.goto('/ko/settings/checks')
   await expect(page.getByRole('heading', { level: 1, name: '정기 점검' })).toBeVisible()
   await expect(page.locator('.tabs').getByRole('link')).toHaveText(['변경 이력', '로그인 이력', '접속 위치', '내보내기', '정기 점검'])
   await expect(page.locator('.checks__group th')).toHaveText(['매월', '분기', '반기', '연 1회'])
   await expect(page.locator('.checks__task')).toHaveText([
-    '로그 점검', '월간 내보내기 확인', '복구 리허설', '클라우드 보안 설정 점검', '반출입 이력 점검', '보조저장매체 실태 점검', '계정 검토',
+    '로그 점검', '월간 내보내기 확인', '서버 OS 업데이트', '복구 리허설', '클라우드 보안 설정 점검', '반출입 이력 점검', '보조저장매체 실태 점검', '계정 검토',
     '자산 실사', '권한 검토', '비밀 값 교체', '구성도 현행화', '운영 권한 목록 확인', '교육 이수 확인', '도입 소프트웨어 재검토',
   ])
   await expect(page.locator('.page-head__text p')).toHaveCount(0)
@@ -106,9 +106,9 @@ test('최고 관리자 — 네 구획 열네 줄, 분기 업무 완료 기록, �
     await shot(page, `r188-checks-${theme}-${width}`)
   }
 
-  // 대시보드 — 두 줄(클라우드 · 로그 점검)이 끝나 n 이 12(열넷에서 둘, 반출입 이력 점검 R-194 · 운영 권한 목록 확인 R-224 · 교육 이수 확인 R-238 · 도입 소프트웨어 재검토 R-239 포함)
+  // 대시보드 — 두 줄(클라우드 · 로그 점검)이 끝나 n 이 13(열다섯에서 둘, 서버 OS 업데이트 R-264 · 반출입 이력 점검 R-194 · 운영 권한 목록 확인 R-224 · 교육 이수 확인 R-238 · 도입 소프트웨어 재검토 R-239 포함)
   await view(page, '/ko', 'light', 1280)
-  await expect(todayCard(page)).toHaveAccessibleName('정기 점검 12')
+  await expect(todayCard(page)).toHaveAccessibleName('정기 점검 13')
   expect(await page.locator('.today-card__sub', { hasText: /기한 지남/ }).textContent()).not.toBe(before)
   await shot(page, 'r188-dashboard-light-1280')
 

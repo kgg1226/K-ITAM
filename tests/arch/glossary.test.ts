@@ -93,6 +93,8 @@ const SCREEN: Record<string, Record<string, string>> = {
   // 운영 배포 기록(리뷰 R-258) — 화면은 변경 이력(펼친 행 · 내보내기)뿐이라 core 의 변경 이력 말이 라벨이다
   DeployResult: CHANGE_ENUM_WORDS.DeployResult!,
   DeployStage: CHANGE_ENUM_WORDS.DeployStage!,
+  // 서버 OS 적용 결과(리뷰 R-264) — 정기 점검 완료 창의 자동 줄
+  OsUpdateResult: common.checks.osUpdate.result,
   ContractCycle: common.contractCycle,
   EolVerdict: common.eolVerdict,
   ChangeAction: common.changeAction,

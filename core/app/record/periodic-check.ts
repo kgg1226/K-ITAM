@@ -17,6 +17,7 @@ import { common } from '@/core/locales/ko'
 import { prisma } from '@/core/infra/db'
 import { actorNameLabeler } from '@/core/app/account/names'
 import { writeChangeLog } from '@/core/app/record/change-log'
+import { latestOsUpdateFor, type OsUpdateRow } from '@/core/app/record/os-update'
 import { runCheckCounts, type CheckCounts, type CountedCheck } from '@/core/slots'
 
 /** 정기 점검 줄 하나 — 화면으로 보내는 값(절대 규칙 2). 메모는 싣지 않는다 — 변경 이력 · 내보내기에 남는다 */
@@ -32,6 +33,11 @@ export type PeriodicCheckRowDto = {
   done: { day: string; checker: string; result: CheckResult } | null
   /** 완료 때 함께 남긴 건수 — 계정 검토(13-259) · 교육 이수 확인(13-284) · 도입 소프트웨어 재검토(13-285). 그 밖의 업무 · 미완료는 null. 모양은 `task` 로 가른다 */
   counts: CheckCounts[CountedCheck] | null
+  /**
+   * 서버 OS 업데이트 줄(13-312 · 리뷰 R-264)만 — 그 대상 기간의 가장 늦은 적용 기록(03-flows 26 "서버 OS 업데이트 줄").
+   * 이 줄인데 null 이면 화면이 주황 "적용 기록 없음" 을 그린다. 다른 업무는 늘 null
+   */
+  osUpdate: { from: string; to: string; ok: boolean } | null
 }
 
 export type PeriodicChecksDto = { rows: PeriodicCheckRowDto[] }
@@ -97,6 +103,16 @@ function countsOf(task: CheckTask, v: unknown): CheckCounts[CountedCheck] | null
   return null
 }
 
+/** 서버 OS 업데이트 줄이 보이면 그 줄의 대상 기간 적용 기록(13-312 · 리뷰 R-264) — 기간 → 가장 늦은 한 줄 */
+async function osUpdatesOf(tasks: readonly CheckTask[], today: string, done: Map<CheckTask, DoneRow[]>): Promise<Map<string, OsUpdateRow>> {
+  const out = new Map<string, OsUpdateRow>()
+  if (!tasks.includes('SERVER_OS_UPDATE')) return out
+  const target = checkTarget('MONTHLY', today, new Set((done.get('SERVER_OS_UPDATE') ?? []).map((d) => d.period)))
+  const row = await latestOsUpdateFor(target.period)
+  if (row) out.set(target.period, row)
+  return out
+}
+
 /** 정기 점검 탭(screens "정기 점검") — 볼 수 있는 업무마다 오늘의 줄 하나 */
 export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Promise<PeriodicChecksDto> {
   const tasks = visibleTasks(ctx)
@@ -104,15 +120,18 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
   const media = await mediaCycle()
   const done = await doneOf(tasks, today, media)
   const name = await actorNameLabeler([...done.values()].flat().map((d) => d.by))
+  const osRows = await osUpdatesOf(tasks, today, done)
   const rows = tasks.map((task): PeriodicCheckRowDto => {
     const cycle = checkCycleOf(task, media)
     const mine = done.get(task) ?? []
     const target = checkTarget(cycle, today, new Set(mine.map((d) => d.period)))
     const hit = mine.find((d) => d.period === target.period)
+    const os = task === 'SERVER_OS_UPDATE' ? osRows.get(target.period) ?? null : null
     return {
       task, cycle, period: target.period, periodLabel: periodLabel(target.period), deadline: target.deadline, overdue: target.overdue,
       done: hit ? { day: kstToday(hit.at), checker: name(hit.by), result: hit.result } : null,
       counts: hit ? countsOf(task, hit.counts) : null,
+      osUpdate: os ? { from: os.from, to: os.to, ok: os.result === 'OK' } : null,
     }
   })
   return { rows }
@@ -150,6 +169,8 @@ export async function createPeriodicCheck(
       const target = checkTarget(cycle, today, new Set(done.map((d) => d.period)))
       if (target.period !== input.period || done.some((d) => d.period === target.period)) throw new Conflict(common.reviewDone)
       const counts = await runCheckCounts(task, tx)
+      // 서버 OS 업데이트(13-312 · 리뷰 R-264) — 그 달 적용 기록을 완료 기록과 함께 남긴다(없으면 null). 완료는 막지 않는다
+      const os = task === 'SERVER_OS_UPDATE' ? await latestOsUpdateFor(target.period, tx) : undefined
       const row = await tx.periodicCheck.create({
         data: {
           task, period: target.period, result: input.result, memo, checkedBy: ctx.userId, checkedAt: now,
@@ -159,7 +180,10 @@ export async function createPeriodicCheck(
       await writeChangeLog(tx, ctx, {
         entity: 'periodic_check', entityId: row.id, type: 'PERIODIC_CHECK',
         label: `${common.checks.task[task]} · ${periodLabel(target.period)}`, action: 'CREATE',
-        after: { task, period: target.period, result: input.result, memo, ...(counts ?? {}) },
+        after: {
+          task, period: target.period, result: input.result, memo, ...(counts ?? {}),
+          ...(os === undefined ? {} : { osFrom: os?.from ?? null, osTo: os?.to ?? null, osResult: os?.result ?? null }),
+        },
       })
     })
   } catch (e) {
