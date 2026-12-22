@@ -249,6 +249,9 @@ export const canReadIpGuard = (ctx: Ctx) => canRead(ctx, 'access_security')
 /** 허용 IP 추가 — `access_security` 수정. 추가로는 아무도 잠기지 않는다(03-decisions 8-1). */
 export const canAddIpAllow = (ctx: Ctx) => canEdit(ctx, 'access_security')
 
+/** 비밀번호 최소 길이 변경 — `access_security` 수정(03-decisions 13-338). 값을 보는 것은 접속 보안 탭을 여는 사람 누구나 */
+export const canSetPasswordLength = (ctx: Ctx) => canEdit(ctx, 'access_security')
+
 /** 허용 IP 고치기 · 지우기 · IP 제한 켜기 · 끄기 · 확인 — **최고 관리자 전용**(03-decisions 8-1). 목록을 줄이면 잠길 수 있다. */
 export const canManageIpGuard = (ctx: Ctx) => isSuperadmin(ctx)
 

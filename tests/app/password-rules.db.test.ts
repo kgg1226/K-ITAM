@@ -1,5 +1,6 @@
 // 비밀번호 규칙(03-decisions 13-305 · 13-306, 리뷰 R-259) — 실제 Better Auth 로그인 · 비밀번호 변경으로 확인한다. DB 를 쓰는 테스트다.
-// ① 15자 전에 정한 12자 비밀번호는 그대로 로그인된다 ② 새 비밀번호는 15자 이상 ③ 내장 목록의 흔한 · 유출된 비밀번호는 저장할 때 거절한다.
+// ① 15자 전에 정한 12자 비밀번호는 그대로 로그인된다 ② 새 비밀번호는 설정값(기본 15자) 이상 ③ 내장 목록의 흔한 · 유출된 비밀번호는 저장할 때 거절한다.
+// 설정값을 바꾼 경우는 tests/app/password-length.db.test.ts(13-338, 리뷰 R-285). 로그인 하한은 8자(13-338 ④).
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isAPIError } from 'better-auth/api'
 import { prisma } from '@/core/infra/db'
@@ -75,17 +76,17 @@ afterAll(async () => {
   await prisma.$disconnect()
 })
 
-describe('비밀번호 규칙 — 로그인 12자 · 새로 정할 때 15자 · 흔한 비밀번호 거절', () => {
+describe('비밀번호 규칙 — 로그인 8자 · 새로 정할 때 기본 15자 · 흔한 비밀번호 거절', () => {
   it('15자 전에 정한 12자 비밀번호로 로그인된다(13-306 ①)', async () => {
     const cookie = await signIn(OLD12)
     expect(cookie).toMatch(/session_token=/)
   })
 
-  it('11자는 로그인에서 맞춰 보지도 않고 틀린 비밀번호와 같은 답을 준다', async () => {
-    expect(await codeOf(signIn('kettle-2026'))).toBe('INVALID_EMAIL_OR_PASSWORD')
+  it('7자는 로그인에서 맞춰 보지도 않고 틀린 비밀번호와 같은 답을 준다(하한 8자, 13-338 ④)', async () => {
+    expect(await codeOf(signIn('kettle7'))).toBe('INVALID_EMAIL_OR_PASSWORD')
   })
 
-  it('새 비밀번호 14자는 거절하고 15자는 받는다 — 저장값이 바뀐다', async () => {
+  it('기본 설정에서 새 비밀번호 14자는 거절하고 15자는 받는다 — 저장값이 바뀐다', async () => {
     const cookie = await signIn(OLD12)
     const before = await stored()
     tick()

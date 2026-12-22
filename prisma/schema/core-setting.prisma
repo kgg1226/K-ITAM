@@ -32,6 +32,9 @@ model AppSetting {
   accessLocationNoticeMethod   AccessNoticeMethod? @map("access_location_notice_method")
   /// 도시도 판정(기본 꺼짐) — 켜면 같은 나라 다른 도시도 미확인
   accessLocationCityCheck      Boolean             @default(false) @map("access_location_city_check")
+  /// 비밀번호를 새로 정하거나 바꿀 때의 최소 길이(02-data-model, 03-decisions 13-338 · 리뷰 R-285). 8 ~ 64, 기본 15. 접속 보안 수정 권한으로
+  /// core/app/settings/password-length 에서만 바꾸고, 바꿀 때마다 변경 사유와 함께 `SETTING_UPDATE` 한 줄. 기존 비밀번호는 다음 변경 때부터 적용
+  passwordMinLength            Int                 @default(15) @map("password_min_length")
   updatedAt                    DateTime            @updatedAt @map("updated_at")
 
   @@map("app_setting")

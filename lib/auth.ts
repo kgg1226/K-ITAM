@@ -11,7 +11,11 @@ import { authText } from '@/core/locales/ko'
 import { DEVICE_COOKIE, onSignIn } from '@/core/app/access/sign-in'
 import { rehashOnSignIn } from '@/core/app/access/rehash'
 import { errFields, log } from '@/core/infra/log'
-import { COMMON_PASSWORD_CODE, PASSWORD_MIN_LENGTH, isCommonPassword, isShortForLogin, skipsLengthCheck } from '@/core/domain/access/password'
+import {
+  COMMON_PASSWORD_CODE, PASSWORD_MIN_FLOOR, SHORT_PASSWORD_CODE, isShortForLogin, isShortPassword, skipsLengthCheck,
+} from '@/core/domain/access/password'
+import { isCommonPassword } from '@/core/domain/access/password-list'
+import { passwordMinLength } from '@/core/app/settings/password-length'
 import { demoEmail } from '@/core/infra/demo'
 import { genericOAuth } from 'better-auth/plugins'
 import { COMPANY_DENIED_CODE, COMPANY_PROVIDER_ID, discoveryUrlOf } from '@/core/domain/auth/company-login'
@@ -38,10 +42,11 @@ export const auth = betterAuth({
     // 임직원 이름 · 이메일과 자산 목록을 읽는다. 계정은 시드(별도 인스턴스)와 나중의 SSO · 계정 만들기로만 생긴다
     // (07-permissions "계정은 어디서 생기나"). e2e/access.spec.ts 가 실제 주소로 거절되는지 본다.
     disableSignUp: true,
-    // 새로 정할 때 15자(core/domain/access/password.ts 한 곳, 13-306). 비밀번호 변경 · 계정 만들기가 이 값을 본다.
-    // **로그인은 이 값을 보지 않는다**(1.7.16 — 07-pitfalls 49 바로잡음) — 아래 before 훅이 로그인 값(12자)으로 막는다.
-    // 시연 계정 하나의 예외(03-decisions 13-76) 때문에 이 값을 낮추지 않는다 — 낮추면 모든 계정이 풀린다.
-    minPasswordLength: PASSWORD_MIN_LENGTH,
+    // 라이브러리에는 설정 하한 8자만 준다(core/domain/access/password.ts 한 곳, 13-338). 새로 정할 때의 실제 최소 길이는 관리자 설정값이라
+    // (기본 15, 8 ~ 64) 라이브러리 설정에 고정할 수 없다 — 아래 before 훅이 비밀번호 변경 때 설정값을 읽어 막는다.
+    // **로그인은 이 값을 보지 않는다**(1.7.16 — 07-pitfalls 49 바로잡음) — 아래 before 훅이 로그인 값(8자)으로 막는다.
+    // 시연 계정 하나의 예외(03-decisions 13-76) 때문에 이 값을 하한 밑으로 낮추지 않는다 — 낮추면 모든 계정이 풀린다.
+    minPasswordLength: PASSWORD_MIN_FLOOR,
     autoSignIn: false,
     password: { hash: hashPassword, verify: verifyPassword },
   },
@@ -144,15 +149,21 @@ export const auth = betterAuth({
   // 로그인 한 번의 뒤처리 — 로그인 이력·시스템 운영자 IP 거부·기기 등록(03-flows 1·2).
   // after 훅은 비밀번호가 틀려 엔드포인트가 오류를 던져도 불린다. 그 오류가 context.returned 에 있다.
   hooks: {
-    // 로그인 길이 검사(03-flows 1 "비밀번호 길이", 12자 — 13-306 ① 기존 비밀번호). 라이브러리의 로그인은 최소 길이를 보지 않으므로 여기서 본다 — 비밀번호를
+    // 로그인 길이 검사(03-flows 1 "비밀번호 길이", 8자 — 설정 하한, 13-338 ④). 라이브러리의 로그인은 최소 길이를 보지 않으므로 여기서 본다 — 비밀번호를
     // 맞춰 보기 전에, 세션을 만들기 전에 막는다. 답은 틀린 비밀번호와 같다(401 INVALID_EMAIL_OR_PASSWORD) — 길이 규칙에 걸렸다는 것을
     // 밝히지 않는다. 예외는 검증 환경의 시연 계정 하나(DEMO_MODE 이고 이메일이 DEMO_ADMIN_EMAIL 과 같을 때, core/infra/demo.ts).
     // 흔한 · 유출된 비밀번호 거절(13-305) — 비밀번호 변경을 저장할 때 내장 목록과 맞댄다. 현재 비밀번호를 맞춰 보기 전에 막는다 —
-    // 이 답은 새 비밀번호에 대한 것이라 현재 비밀번호를 몰라도 알 수 있는 사실만 밝힌다. 길이는 라이브러리(minPasswordLength)가 본다.
+    // 이 답은 새 비밀번호에 대한 것이라 현재 비밀번호를 몰라도 알 수 있는 사실만 밝힌다. 길이도 같은 자리에서 관리자 설정값(13-338)으로 본다 —
+    // 화면을 거치지 않은 요청도 막는다. 하한 8자 미만은 라이브러리(minPasswordLength)도 거절한다.
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path === '/change-password') {
         const next = (ctx.body as { newPassword?: unknown } | undefined)?.newPassword
-        if (typeof next === 'string' && isCommonPassword(next)) {
+        if (typeof next !== 'string') return
+        const min = await passwordMinLength()
+        if (isShortPassword(next, min)) {
+          throw new APIError('BAD_REQUEST', { message: authText.shortPassword(min), code: SHORT_PASSWORD_CODE })
+        }
+        if (isCommonPassword(next)) {
           throw new APIError('BAD_REQUEST', { message: authText.commonPassword, code: COMMON_PASSWORD_CODE })
         }
         return

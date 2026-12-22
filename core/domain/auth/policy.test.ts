@@ -96,6 +96,8 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
     'canManageNetworkMap',
     // 접속 위치 기록(리뷰 R-195, 03-decisions 13-257 ⑤) — 보기는 로그인 이력 조회와 같고, 설정은 최고 관리자만
     'canManageAccessLocation', 'canSeeAccessLocation', 'canReadAccessNotice',
+    // 비밀번호 최소 길이(리뷰 R-285, 03-decisions 13-338) — `access_security` 수정. 자산 담당자 기본값에는 접속 보안이 없다
+    'canSetPasswordLength',
   ]
 
   /**

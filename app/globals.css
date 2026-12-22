@@ -2601,6 +2601,12 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
   background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 14px;
 }
 .ip-guard__add input:focus { border-color: var(--a400); outline: 2px solid var(--a200); }
+/* 비밀번호 최소 길이(13-338 · R-285) — 허용 IP 추가 칸과 같은 꼴. 숫자 칸은 4자 폭에 단위 "자", 범위 오류는 칸 줄 아래 한 줄 */
+.ip-guard__pwlen { margin-top: 10px; }
+.ip-guard__pwlen-field { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.ip-guard__pwlen-field input { width: calc(4ch + 18px); text-align: right; font-variant-numeric: tabular-nums; }
+.ip-guard__pwlen-reason input { width: 18rem; max-width: 100%; }
+.ip-guard__pwlen :is(.field-error, .form-help) { flex-basis: 100%; margin: 0; }
 
 .ip-guard__list, .login-log__blocks, .login-log__table {
   width: 100%; border-collapse: collapse; font-size: 14px;
