@@ -18,6 +18,9 @@
 #   store_prune <종류> <날 수>          그 날 수보다 오래된 것을 지운다(local 만 — s3 는 수명 주기 규칙)
 : "${POSTGRES_USER:?}" "${POSTGRES_DB:?}" "${PGPASSWORD:?}"
 export PGHOST=${PGHOST:-postgres}
+# 덤프는 DB 전체다 — 만드는 파일 · 폴더를 주인만 읽게 한다. `docker exec`(배포 전 덤프 올리기 · 손으로 돌린 백업)는 umask 0000 으로
+# 돌아 BACKUP_TARGET=local 의 덤프가 누구나 읽고 쓰는 파일(666 · 폴더 777)로 남았다(2026-12-22 배포 리허설, 리뷰 R-284)
+umask 077
 alert() { sh /backup/alert.sh "$1" || true; }
 
 BACKUP_TARGET=${BACKUP_TARGET:-s3}
