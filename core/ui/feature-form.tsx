@@ -60,7 +60,7 @@ export function FeatureForm({ dto }: { dto: FeaturesDto }) {
       {dto.groups.map((g) => (
         <fieldset key={g.group} className="features__group">
           <legend className="features__legend">{t.group[g.group]}</legend>
-          <ul className="features__list">
+          {g.rows.length > 0 && <ul className="features__list">
             {g.rows.map((r) => (
               <li key={r.id}>
                 <label className="features__item" title={lockTitle(r)}>
@@ -73,7 +73,7 @@ export function FeatureForm({ dto }: { dto: FeaturesDto }) {
                 </label>
               </li>
             ))}
-          </ul>
+          </ul>}
         </fieldset>
       ))}
 

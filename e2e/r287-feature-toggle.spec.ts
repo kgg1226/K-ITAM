@@ -51,6 +51,7 @@ for (const [w, theme] of [[1280, 'light'], [1280, 'dark'], [390, 'light']] as co
     await page.goto('/ko/settings/admin/features')
     const box = page.locator('.features')
     await expect(box.getByRole('group', { name: '기본 — 항상 켬' })).toBeVisible()
+    await expect(box.getByRole('group', { name: '보안과 심사 — 처음 설치 때 꺼짐' })).toBeVisible()
     await expect(box.getByRole('checkbox', { name: '자산', exact: true })).toBeDisabled()
     await expect(box.getByRole('checkbox', { name: '보안 지원 종료' })).toBeChecked()
     await page.screenshot({ path: `${DIR}/tab-${w}-${theme}.png`, fullPage: true })

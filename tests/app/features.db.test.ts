@@ -10,7 +10,7 @@ import { listPeriodicChecks } from '@/core/app/record/periodic-check'
 import { runJob } from '@/core/app/scheduler'
 import { vi } from 'vitest'
 import { ctxOfUser } from '@/core/app/access/perms'
-import { navItems } from '@/core/slots'
+import { allJobs, navItems } from '@/core/slots'
 import { MAX_LEVEL } from '@/core/domain/auth/ctx'
 
 const tag = `feat-${Date.now().toString(36)}`
@@ -81,10 +81,11 @@ describe('기능 켜고 끄기 저장 (R-287)', () => {
 describe('기능 탭 · 예약 작업 · 정기 점검 (2차)', () => {
   const withOn = async () => ctxOfUser(prisma, await prisma.user.findUniqueOrThrow({ where: { id: SU } }))
 
-  it('기능 탭 목록 — 최고 관리자만, 기본은 잠김 · 운영은 켬, 보안과 심사는 기능이 없어 묶음째 없다', async () => {
+  it('기능 탭 목록 — 최고 관리자만, 묶음 셋(기본 잠김 · 운영 켬 · 보안과 심사는 아직 기능 없음)', async () => {
     await expect(listFeatures(asCtx(`${tag}-ad`, MAX_LEVEL))).rejects.toBeInstanceOf(NotFound)
     const dto = await listFeatures(su)
-    expect(dto.groups.map((g) => g.group)).toEqual(['BASIC', 'OPS'])
+    expect(dto.groups.map((g) => g.group)).toEqual(['BASIC', 'OPS', 'AUDIT'])
+    expect(dto.groups[2]!.rows).toEqual([])
     expect(dto.groups[0]!.rows.every((r) => r.on && r.locked === 'basic')).toBe(true)
     expect(dto.groups[1]!.rows.every((r) => r.on && r.locked === null)).toBe(true)
     await saveFeature(su, { id: 'eol', on: false, reason: '시험' })
@@ -100,6 +101,25 @@ describe('기능 탭 · 예약 작업 · 정기 점검 (2차)', () => {
     await runJob({ name: `${tag}-purge`, cron: '0 2 * * *', feature: 'feedback', purge: true, run: purge })
     expect(plain).not.toHaveBeenCalled()
     expect(purge).toHaveBeenCalledOnce()
+  })
+
+  it('월간 내보내기를 끈 채 실제 정리 작업(export-cleanup)을 돌리면 5년 지난 묶음이 지워지고 EXPORT_PURGE 가 남는다(13-345)', async () => {
+    await saveFeature(su, { id: 'monthly-export', on: false, reason: '시험' })
+    expect((await featuresNow()).has('monthly-export')).toBe(false)
+    const sixYearsAgo = new Date(Date.now() - 6 * 366 * 24 * 60 * 60 * 1000)
+    const old = await prisma.exportSnapshot.create({
+      data: { period: '1990-01', fileKey: `${tag}-old`, sha256: '0'.repeat(64), size: 0, files: [], hasCost: false, origin: 'SCHEDULE', generatedAt: sixYearsAgo },
+    })
+    const fresh = await prisma.exportSnapshot.create({
+      data: { period: '1990-02', fileKey: `${tag}-new`, sha256: '0'.repeat(64), size: 0, files: [], hasCost: false, origin: 'SCHEDULE' },
+    })
+    const job = allJobs().find((j) => j.name === 'export-cleanup')!
+    expect(job.feature).toBe('monthly-export')
+    await runJob(job)
+    expect(await prisma.exportSnapshot.findUnique({ where: { id: old.id } })).toBeNull()
+    expect(await prisma.exportSnapshot.findUnique({ where: { id: fresh.id } })).not.toBeNull()
+    const purge = await prisma.changeLog.findMany({ where: { type: 'EXPORT_PURGE', entityId: old.id } })
+    expect(purge).toHaveLength(1)
   })
 
   it('자산 실사를 끄면 정기 점검의 실사 줄이 없고, 다시 켜면 꺼져 있던 동안 끝난 해는 묻지 않는다', async () => {

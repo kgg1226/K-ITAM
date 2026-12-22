@@ -38,7 +38,7 @@ export type FeatureRowDto = {
 }
 export type FeaturesDto = { groups: { group: FeatureGroup; rows: FeatureRowDto[] }[] }
 
-/** 기능 탭 — 최고 관리자만. 아니면 404. 기능이 하나도 없는 묶음은 보내지 않는다 */
+/** 기능 탭 — 최고 관리자만. 아니면 404. 묶음 셋은 기능이 없어도 이름을 그린다(screens 관리자 설정 "기능", 리뷰 343) */
 export async function listFeatures(ctx: Ctx): Promise<FeaturesDto> {
   if (!isSuperadmin(ctx)) throw new NotFound()
   const on = await featuresNow()
@@ -55,7 +55,7 @@ export async function listFeatures(ctx: Ctx): Promise<FeaturesDto> {
       }
     }),
   }))
-  return { groups: groups.filter((g) => g.rows.length > 0) }
+  return { groups }
 }
 
 /**
