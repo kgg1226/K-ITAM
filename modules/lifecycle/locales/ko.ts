@@ -273,6 +273,8 @@ export const ko = {
   attachNone: (title: string) => `${title} 0건`,
   attachHelp: '10MB 까지',
   attachUpload: '업로드',
+  /** 받는 형식 — 업로드 버튼 · 거절 줄의 title 로만 보인다(13-310 ②, 평소 화면 글에 적지 않음) */
+  attachTypes: 'pdf · 이미지 · 오피스 · csv · zip',
   attachFile: '파일',
   attachDelete: '지우기',
   attachDeleteConfirm: (name: string) => `첨부 파일(${name})을 지울까요? 복원할 수 없습니다.`,

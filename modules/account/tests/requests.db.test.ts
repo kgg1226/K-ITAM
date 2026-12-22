@@ -291,12 +291,12 @@ describe('할당 · 해제 요청(03-flows 21)', () => {
 describe('첨부 올리기와 지우기를 가른다(05-questions U5-3)', () => {
   it('자산의 관리 책임자는 올리되 지우지 못한다 — 지우기는 asset 삭제', async () => {
     const asset = await prisma.asset.create({ data: { assetNo: `${tag}-A`, name: '노트북', managerId: mgr.id }, select: { id: true } })
-    const { id } = await createAttachment(mgCtx, { target: { assetId: asset.id }, filename: 'a.txt', bytes: new TextEncoder().encode('x') })
+    const { id } = await createAttachment(mgCtx, { target: { assetId: asset.id }, filename: 'a.csv', bytes: new TextEncoder().encode('x') })
     await expect(deleteAttachment(mgCtx, { id })).rejects.toBeInstanceOf(NotFound)
     await expect(deleteAttachment(asCtx('e', { asset: 2 }), { id })).rejects.toBeInstanceOf(NotFound)
     await deleteAttachment(asCtx('d', { asset: 3 }), { id })
     // 맡지 않은 사람은 올리지 못한다
-    await expect(createAttachment(usCtx, { target: { assetId: asset.id }, filename: 'b.txt', bytes: new TextEncoder().encode('y') }))
+    await expect(createAttachment(usCtx, { target: { assetId: asset.id }, filename: 'b.csv', bytes: new TextEncoder().encode('y') }))
       .rejects.toBeInstanceOf(NotFound)
   })
 })

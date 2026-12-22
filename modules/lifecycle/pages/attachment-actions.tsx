@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { ATTACHMENT_ACCEPT, ATTACHMENT_REJECTED } from '@/core/domain/attachment-kind'
 import { ko } from '../locales/ko'
 
 /** 실패한 응답의 말 — 올리기 · 지우기가 같이 쓴다 */
@@ -31,9 +32,10 @@ export function AttachmentUpload({ target }: { target: { assetId?: string; contr
   }
   return (
     <form className="attachments__form" onSubmit={submit}>
-      <label><span className="sr-only">{ko.attachFile}</span><input type="file" name="file" required /></label>
-      <button type="submit" className="btn btn--sm" disabled={busy}>{ko.attachUpload}</button>
-      {error && <p className="field-error" role="alert">{error}</p>}
+      <label><span className="sr-only">{ko.attachFile}</span><input type="file" name="file" accept={ATTACHMENT_ACCEPT} required /></label>
+      <button type="submit" className="btn btn--sm" title={ko.attachTypes} disabled={busy}>{ko.attachUpload}</button>
+      {/* 형식 거절이면 받는 형식을 title 로만(13-310 ②) — 사유는 나누지 않는다 */}
+      {error && <p className="field-error" role="alert" title={error.startsWith(ATTACHMENT_REJECTED) ? ko.attachTypes : undefined}>{error}</p>}
     </form>
   )
 }

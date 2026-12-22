@@ -49,13 +49,14 @@ test('첨부 — 자산에 올리고, 늘 파일로 받고, 지운다', async ({
 
   const panel = page.locator('.attachments')
   await panel.locator('input[type=file]').setInputFiles({
-    name: `구매 영수증 ${t}.html`, mimeType: 'text/html', buffer: Buffer.from('<script>alert(1)</script>', 'utf8'),
+    // 글자 파일(csv)에 HTML 을 담아 올린다 — html 자체는 이제 받지 않는다(13-310), 내려받기 머리는 그대로 본다
+    name: `구매 영수증 ${t}.csv`, mimeType: 'text/csv', buffer: Buffer.from('<script>alert(1)</script>', 'utf8'),
   })
   await panel.locator('button:has-text("업로드")').click()
-  const link = panel.locator('.attachments__list a').filter({ hasText: `구매 영수증 ${t}.html` })
+  const link = panel.locator('.attachments__list a').filter({ hasText: `구매 영수증 ${t}.csv` })
   await expect(link).toHaveCount(1, { timeout: 15_000 })
 
-  // HTML 을 올려도 브라우저에서 열리지 않고 파일로 온다(03-flows 16)
+  // HTML 이 든 파일을 올려도 브라우저에서 열리지 않고 파일로 온다(03-flows 16)
   const res = await page.request.get((await link.getAttribute('href'))!)
   expect(res.status()).toBe(200)
   expect(res.headers()['content-disposition']).toMatch(/^attachment;/)
@@ -63,14 +64,14 @@ test('첨부 — 자산에 올리고, 늘 파일로 받고, 지운다', async ({
   expect(res.headers()['x-content-type-options']).toBe('nosniff')
   expect(await res.text()).toBe('<script>alert(1)</script>')
   const [download] = await Promise.all([page.waitForEvent('download'), link.click()])
-  expect(download.suggestedFilename()).toBe(`구매 영수증 ${t}.html`)
+  expect(download.suggestedFilename()).toBe(`구매 영수증 ${t}.csv`)
 
   // 없는 첨부는 404, uuid 아닌 id 는 400 — 어느 쪽도 500 이 아니다
   expect((await page.request.get(`/api/attachments/${crypto.randomUUID()}`)).status()).toBe(404)
   expect((await page.request.get('/api/attachments/nope')).status()).toBe(400)
 
   page.once('dialog', (d) => d.accept())
-  await panel.locator('li').filter({ hasText: `구매 영수증 ${t}.html` }).locator('button:has-text("지우기")').click()
+  await panel.locator('li').filter({ hasText: `구매 영수증 ${t}.csv` }).locator('button:has-text("지우기")').click()
   await expect(link).toHaveCount(0, { timeout: 15_000 })
   expect(errors).toEqual([])
 })
@@ -97,7 +98,7 @@ test('첨부 — 상한과 같은 10MB 파일도 운영 빌드의 proxy 를 지�
   // 한 파일 상한과 같은 10,485,760 바이트 — 양식 머리까지 더하면 Next 의 proxy 기본 상한(10MB)을 넘는다(13-176 ①)
   const size = 10 * 1024 * 1024
   const res = await page.request.post('/api/attachments', {
-    multipart: { assetId, file: { name: '상한 10MB.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(size, 7) } },
+    multipart: { assetId, file: { name: '상한 10MB.csv', mimeType: 'text/csv', buffer: Buffer.alloc(size, 0x41) } },
   })
   const body = (await res.json()) as { id?: string; message?: string }
   expect(res.status(), body.message).toBe(201)

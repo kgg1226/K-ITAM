@@ -60,17 +60,17 @@ describe('자산 첨부 (03-flows 16)', () => {
 
   it('자산 첨부는 전사 공개 — 일반 사용자도 보고 받는다. 올리기·지우기는 못 한다', async () => {
     const a = await asset()
-    const { id } = await createAttachment(admin, { target: { assetId: a.id }, filename: 'a.txt', bytes: bytes('hello') })
+    const { id } = await createAttachment(admin, { target: { assetId: a.id }, filename: 'a.csv', bytes: bytes('hello') })
     expect(await listAttachments(user, { assetId: a.id })).toHaveLength(1)
     const f = await getAttachmentFile(user, id)
-    expect([f.filename, new TextDecoder().decode(f.bytes)]).toEqual(['a.txt', 'hello'])
-    await expect(createAttachment(user, { target: { assetId: a.id }, filename: 'b.txt', bytes: bytes('x') })).rejects.toThrow(NotFound)
+    expect([f.filename, new TextDecoder().decode(f.bytes)]).toEqual(['a.csv', 'hello'])
+    await expect(createAttachment(user, { target: { assetId: a.id }, filename: 'b.csv', bytes: bytes('x') })).rejects.toThrow(NotFound)
     await expect(deleteAttachment(user, { id })).rejects.toThrow(NotFound)
   })
 
   it('지우면 행·파일이 사라지고 ATTACHMENT_DELETE 가 남는다', async () => {
     const a = await asset()
-    const { id } = await createAttachment(admin, { target: { assetId: a.id }, filename: 'a.txt', bytes: bytes('x') })
+    const { id } = await createAttachment(admin, { target: { assetId: a.id }, filename: 'a.csv', bytes: bytes('x') })
     const key = (await prisma.attachment.findUniqueOrThrow({ where: { id } })).fileKey
     await deleteAttachment(admin, { id })
     expect(await prisma.attachment.count()).toBe(0)
@@ -81,8 +81,8 @@ describe('자산 첨부 (03-flows 16)', () => {
 
   it('파일 이름은 경로를 떼고 보이지 않는 글자를 지운다', async () => {
     const a = await asset()
-    const { id } = await createAttachment(admin, { target: { assetId: a.id }, filename: '../../etc/pass\u0000wd.txt', bytes: bytes('x') })
-    expect((await getAttachmentFile(admin, id)).filename).toBe('passwd.txt')
+    const { id } = await createAttachment(admin, { target: { assetId: a.id }, filename: '../../etc/pass\u0000wd.csv', bytes: bytes('x') })
+    expect((await getAttachmentFile(admin, id)).filename).toBe('passwd.csv')
   })
 
   it('빈 파일·10MB 초과·없는 자산은 받지 않는다', async () => {
@@ -93,10 +93,21 @@ describe('자산 첨부 (03-flows 16)', () => {
     expect(await prisma.storedFile.count()).toBe(0)
   })
 
+  it('받지 않는 형식은 파일 · 행 · 이력을 남기지 않고 같은 한 줄로 거절한다 (13-310 · R-262)', async () => {
+    const a = await asset()
+    const MZ = new Uint8Array([0x4d, 0x5a, 0x90, 0x00])
+    for (const [filename, b] of [['계약서 사본.pdf.exe', MZ], ['견적서.pdf', MZ], ['a.html', bytes('<html>')], ['a.xlsm', bytes('PK')]] as const) {
+      await expect(createAttachment(admin, { target: { assetId: a.id }, filename, bytes: b })).rejects.toThrow(`받지 않는 형식입니다 · ${filename}`)
+    }
+    expect(await prisma.storedFile.count()).toBe(0)
+    expect(await prisma.attachment.count({ where: { assetId: a.id } })).toBe(0)
+    expect(await prisma.changeLog.count({ where: { type: 'ATTACHMENT_ADD' } })).toBe(0)
+  })
+
   it('행을 만들지 못하면 올린 파일도 지운다', async () => {
     const a = await asset()
     fault.failLog = true
-    await expect(createAttachment(admin, { target: { assetId: a.id }, filename: 'a.txt', bytes: bytes('x') })).rejects.toThrow(/이력 기록 실패/)
+    await expect(createAttachment(admin, { target: { assetId: a.id }, filename: 'a.csv', bytes: bytes('x') })).rejects.toThrow(/이력 기록 실패/)
     expect(await prisma.attachment.count()).toBe(0)
     expect(await prisma.storedFile.count()).toBe(0)
   })
